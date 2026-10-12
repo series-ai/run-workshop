@@ -22,6 +22,25 @@ describe('R32 independent production detector units', () => {
     expect(actual).toEqual({ lightPopIn: 3, lightPopOut: 3, lightFlicker: 1, readbacks: 6 });
     expect(row.expected.events.some(event => event.cls === 'same_car_impostor')).toBe(true);
     expect(row.expected.events.some(event => event.cls === 'stream')).toBe(true);
+    if (!('attributions' in result) || !('sourceRows' in result) || !Array.isArray(result.sourceRows)) throw Error('R32_NATIVE_ATTRIBUTION_OUTPUT_MISSING');
+    const expectedNative = (classification: string) => {
+      switch (classification) {
+        case 'same_car_impostor': return { permanentId: 'cpu:1', namespace: 'cpu', nativeSlot: 1, idx: null };
+        case 'stream': return { permanentId: 'gpu:0', namespace: 'gpu', nativeSlot: 2, idx: 0 };
+        case 'lane': return { permanentId: 'gpu:1', namespace: 'gpu', nativeSlot: 3, idx: 1 };
+        default: throw Error('R32_FROZEN_CLASS_UNEXPECTED:' + classification);
+      }
+    };
+    expect(result.attributions).toEqual(row.expected.events.map(event => ({
+      tick: event.tick, type: event.type, cls: event.cls, ...expectedNative(event.cls),
+    })));
+    const identities = result.sourceRows.map((source: unknown) => {
+      if (typeof source !== 'object' || source === null || !('id' in source) || !('namespace' in source)
+        || !('slot' in source) || !('carId' in source)) throw Error('R32_NATIVE_SOURCE_IDENTITY_MISSING');
+      return [source.id, source.namespace, source.slot, source.carId];
+    });
+    expect(identities).toEqual([['cpu:1', 'cpu', 1, 1], ['gpu:0', 'gpu', 2, 0], ['gpu:1', 'gpu', 3, 1]]);
+
   });
 
   it('keeps the held-out thresholds, neighborhood rules, and real-time schedule', () => {

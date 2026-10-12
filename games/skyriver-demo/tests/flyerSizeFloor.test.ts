@@ -292,7 +292,7 @@ describe('R28b actual traffic batches', () => {
 
   it('uses fixed head and tail quads per logical car with full twenty-thousand capacity', () => {
     expect(gpu.geometry.getAttribute('aCorner').count).toBe(8);
-    expect(gpu.geometry.getAttribute('position').count).toBe(8);
+    expect(gpu.geometry.getAttribute('aCorner').itemSize).toBe(2);
     expect(gpu.geometry.getIndex()!.count).toBe(12);
     expect(Array.from(gpu.geometry.getIndex()!.array)).toEqual([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     const lamp = gpu.geometry.getAttribute('aLamp');

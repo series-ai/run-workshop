@@ -70,12 +70,20 @@ describe('R30 independent fixed lamp groups', () => {
     }
     const main = shader.slice(shader.lastIndexOf('void main()'));
     expect(main).toMatch(/bool\s+head\s*=\s*aLamp\s*<\s*0\.5/);
-    expect(main).toMatch(/trafficLampKernel\(pos,\s*dir,\s*0\.0,\s*type,\s*scale,\s*head\s*,/);
+    expect(main).toMatch(/trafficLampKernel\(pos,\s*dir,\s*bank,\s*type,\s*scale,\s*head\s*,/);
+    expect(main).toMatch(/float\s+bank\s*=\s*isTwin\s*\?\s*aTwinLight\.y\s*:\s*0\.0/);
     expect(main).not.toContain('frontMix');
     expect(shader).toMatch(/bool\s+front,\s*float\s+lampSide/);
     expect(shader).toContain('TrafficLampShape profile = trafficLampProfile(type, front);');
     expect(shader).toContain('vec3 group = pos + scale * (forward * shape.w + upW * profile.y);');
-    expect(main).toMatch(/vWarm\s*=\s*head\s*\?\s*1\.0\s*:\s*0\.0/);
+    expect(main).toMatch(/vWarm\s*=\s*isTwin\s*\?\s*aTwinLight\.x\s*:\s*0\.0/);
+    expect(main).toMatch(/vHead\s*=\s*head\s*\?\s*1\.0\s*:\s*0\.0/);
+    const fragment = material('skyriver.traffic.impostors').fragmentShader;
+    const colors = fragment.match(/vec3 headColor = mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), vWarm\);/);
+    if (!colors) throw Error('R30_NATIVE_HEAD_COLORS_REQUIRED');
+    expect(colors[1]!.split(',').map(Number)).toEqual([1, 0.97, 0.93]);
+    expect(fragment).toContain('vec3 lampColor = mix(tailColor, headColor, vHead);');
+    expect(fragment).toContain('vec3 tailColor = vec3(1.000, 0.070, 0.045);');
   });
 
   it('uses the existing CPU facing curves in both actual materials at side and quarter views', () => {
@@ -133,15 +141,23 @@ describe('R30 independent fixed lamp groups', () => {
       actual.update(0, camera); actual.setImpostorCount(5); actual.update(0, camera); actual.update(0.3, camera);
       actual.setImpostorCount(3); actual.update(0.3, camera);
       const alpha = geometry.getAttribute('aFromAlpha');
+      const prefix = shader.uniforms.uCpuTwinCount!.value;
+      expect(prefix).toBe(600);
       expect(shader.uniforms.uTargetCount!.value).toBe(3);
-      expect(geometry.instanceCount).toBe(5);
-      for (let car = 0; car < 5; car += 1) expect(alpha.getX(car)).toBeCloseTo(0.25, 6);
+      expect(geometry.instanceCount).toBe(prefix + 5);
+      for (let car = 0; car < 5; car += 1) expect(alpha.getX(prefix + car)).toBeCloseTo(0.25, 6);
       actual.update(1.5, camera);
-      expect(geometry.instanceCount).toBe(3); expect(actual.stats().impostors).toBe(3);
+      expect(geometry.instanceCount).toBe(prefix + 3); expect(actual.stats().impostors).toBe(prefix + 3);
       actual.setImpostorCount(1); actual.update(1.5, camera); actual.update(2.7, camera);
-      expect(geometry.instanceCount).toBe(1); expect(actual.stats().impostors).toBe(1);
-      expect(geometry.getIndex()!.count / 3 * geometry.instanceCount).toBe(4);
-      expect(shader.vertexShader).toMatch(/float\(\s*gl_InstanceID\s*\)\s*<\s*uTargetCount/);
+      expect(geometry.instanceCount).toBe(prefix + 1); expect(actual.stats().impostors).toBe(prefix + 1);
+      expect(geometry.getIndex()!.count / 3 * geometry.instanceCount).toBe(4 * (prefix + 1));
+      expect(shader.vertexShader).toMatch(/float\s+localID\s*=\s*float\(\s*gl_InstanceID\s*\)\s*-\s*uCpuTwinCount/);
+      expect(shader.vertexShader).toMatch(/float\s+toAlpha\s*=\s*localID\s*<\s*uTargetCount/);
+      const twins = geometry.getAttribute('aTwinState');
+      for (let car = 0; car < prefix; car += 1) {
+        expect(twins.getW(car)).toBe(car);
+        expect(twins.getX(car) + twins.getY(car)).toBeCloseTo(twins.getZ(car), 6);
+      }
     } finally { actual.dispose(); }
   });
 });

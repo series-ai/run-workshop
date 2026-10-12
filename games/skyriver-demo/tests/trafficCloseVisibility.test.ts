@@ -115,9 +115,12 @@ function smooth(a: number, b: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 }
-function expectedVisibility(_distance: number, presence: number, css: number): number {
+function expectedSupport(presence: number, css: number): number {
   if (presence <= 0) return 0;
   return smooth(0.125, 0.5, css);
+}
+function expectedVisibility(distance: number, presence: number, css: number): number {
+  return expectedSupport(presence, css) * (1 - smooth(1080, 1300, distance));
 }
 function initialise(traffic: Traffic, id: number, time: number, distance: number, fov = 8, dpr = 1) {
   const view = camera(fov);
@@ -153,7 +156,7 @@ describe('R44 close visibility from actual traffic buffers', () => {
     const samples = [];
     for (const distance of [50, 200, 400, 700, 1200, 1500]) for (const presence of [0, 0.143, 0.5, 1]) {
       for (const css of [0, 0.125, 0.25, 0.3125, 0.5, 2, 6, 8]) samples.push({ distance, presence, css,
-        actual: trafficHullVisibility(distance, presence, css), expected: expectedVisibility(distance, presence, css) });
+        actual: trafficHullVisibility(distance, presence, css), expected: expectedSupport(presence, css) });
     }
     receipt('scalar-limits', { samples });
     for (const sample of samples) expect(sample.actual).toBeCloseTo(sample.expected, 12);
@@ -173,9 +176,9 @@ describe('R44 close visibility from actual traffic buffers', () => {
     try {
       const samples = [];
       for (const fixture of [
-        { fov: 20, distance: 4000, targetCss: 0.2 },
-        { fov: 62, distance: 8000, targetCss: 0.3125 },
-        { fov: 115, distance: 12000, targetCss: 0.4 },
+        { fov: 20, distance: 400, targetCss: 0.2 },
+        { fov: 62, distance: 800, targetCss: 0.3125 },
+        { fov: 115, distance: 1000, targetCss: 0.4 },
       ]) {
         const { view, initial } = initialise(traffic, 1000, 10, 200, fixture.fov);
         place(view, initial.position, fixture.distance);
@@ -249,7 +252,7 @@ describe('R44 close visibility from actual traffic buffers', () => {
     }
   });
 
-  it.each([1, 1.25, 1.5])('keeps all six real profiles opaque at 1200 m in three views at DPR %s', dpr => {
+  it.each([1, 1.25, 1.5])('shares all six real profiles with their twins at 1200 m in three views at DPR %s', dpr => {
     const traffic = factory();
     try {
       const view = camera(62);
@@ -259,15 +262,23 @@ describe('R44 close visibility from actual traffic buffers', () => {
       const streak = traffic.objects.find(object => object.name === 'skyriver.traffic.streaks');
       if (!(streak instanceof Mesh) || !(streak.geometry instanceof InstancedBufferGeometry)) throw Error('CLOSE_REAL_STREAK_REQUIRED');
       const ids = streak.geometry.getAttribute('aCarLod'), profiles = streak.geometry.getAttribute('aCarShape');
+      const field = traffic.objects.find(object => object.name === 'skyriver.traffic.impostors');
+      if (!(field instanceof Mesh)) throw Error('CLOSE_NATIVE_TWIN_FIELD_REQUIRED');
+      const appearance = field.geometry.getAttribute('aAppearance');
       const selectedIds = Array.from({ length: 6 }, (_, profile) => {
-        for (let slot = 0; slot < streak.geometry.instanceCount; slot += 1) {
-          if (ids.getZ(slot) >= 114 && profiles.getX(slot) === profile) return ids.getZ(slot);
+        for (let id = 114; id < 2400; id += 1) {
+          if (Math.floor(appearance.getX(id)) === profile && traffic.carEvidence(id)?.admitted) return id;
         }
         throw Error('CLOSE_REAL_PROFILE_REQUIRED:' + profile);
       });
       const samples = [];
-      // Save each native row before another profile moves the test camera.
-      const initialRows = new Map(selectedIds.map(id => [id, requiredRow(traffic, id)]));
+      const initialRows = new Map(selectedIds.map(id => {
+        const evidence = traffic.carEvidence(id);
+        if (!evidence) throw Error('CLOSE_REAL_PROFILE_POSE_REQUIRED');
+        place(view, new Vector3(...evidence.position), 200);
+        update(traffic, 12, view, dpr);
+        return [id, requiredRow(traffic, id)] as const;
+      }));
       for (const id of selectedIds) {
         const initial = initialRows.get(id)!;
         const forward = new Vector3(initial.matrix[8]!, initial.matrix[9]!, initial.matrix[10]!).normalize();
@@ -282,8 +293,8 @@ describe('R44 close visibility from actual traffic buffers', () => {
           expect(actual.matrix).toEqual(initial.matrix);
           expect(projected.behind).toBe(false);
           expect(projected.css).toBeGreaterThanOrEqual(0.5);
-          expect(actual.hullFade).toBe(1);
-          expect(actual.lampFade).toBe(1);
+          expect(actual.hullFade).toBeCloseTo(1 - smooth(1080, 1300, 1200), 6);
+          expect(actual.lampFade).toBe(actual.hullFade);
           expect(actual.trailWeight).toBe(1);
           assertPhysical(actual, initial);
           samples.push({ id, profile: actual.profile, angle, dpr, projectedExtentCss: projected.css,
@@ -324,7 +335,7 @@ describe('R44 close visibility from actual traffic buffers', () => {
         const fades = samples.map(sample => sample.actual!.hullFade);
         expect(Math.max(...fades) - Math.min(...fades)).toBeLessThanOrEqual(0.01);
         expect(previous.distanceTo(initial.position)).toBeGreaterThan(1);
-        expect(traffic.stats().impostors).toBe(8);
+        expect(traffic.stats().impostors).toBe(2400);
         expect(traffic.stats().drawCalls).toBeLessThanOrEqual(32);
       } finally { traffic.dispose(); }
     });
@@ -369,8 +380,8 @@ describe('R44 close visibility from actual traffic buffers', () => {
         expect(sample.actual).not.toBeNull(); const actual = sample.actual!;
         const expected = expectedVisibility(sample.distance!, 1, sample.projected!.css);
         expect(sample.projected!.css).toBeGreaterThanOrEqual(0.5);
-        expect(actual.hullFade).toBe(1);
-        expect(actual.lampFade).toBe(1);
+        expect(actual.hullFade).toBeCloseTo(expected, 6);
+        expect(actual.lampFade).toBe(actual.hullFade);
         expect(Math.abs(actual.hullFade - expected)).toBeLessThanOrEqual(0.002);
         expect(Math.abs(actual.lampFade - actual.hullFade)).toBeLessThanOrEqual(0.02);
         expect(actual.trailWeight).toBe(1); assertPhysical(actual, initial);

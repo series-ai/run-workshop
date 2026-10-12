@@ -84,6 +84,41 @@ export function impostorSupportTaperAlpha(normalizedDistance: number): number {
   return 1 - smoothstep(start, end, normalizedDistance);
 }
 
+export interface SameCarShares {
+  hull: number;
+  twin: number;
+  sum: number;
+}
+
+/**
+ * Calculates same-car light shares for hull and impostor twin.
+ * All shares are numbers from 0 to 1.
+ */
+export function trafficSameCarShares(
+  distanceM: number,
+  admitted: boolean,
+  projectedExtentCssPx = 0,
+  allBehindNear = false,
+  outside = false,
+  out?: SameCarShares,
+): SameCarShares {
+  const result = out ?? { hull: 0, twin: 0, sum: 0 };
+  if (!admitted || allBehindNear || outside) {
+    result.hull = 0;
+    result.twin = 0;
+    result.sum = 0;
+    return result;
+  }
+  const sum = farImpostorBrightness(distanceM);
+  const rawH = trafficHullVisibility(distanceM, 1, projectedExtentCssPx) * hullLodAlpha(distanceM);
+  const hull = Math.min(rawH, sum);
+  const twin = Math.max(0, sum - hull);
+  result.hull = hull;
+  result.twin = twin;
+  result.sum = sum;
+  return result;
+}
+
 export interface SameCarLightLod {
   nearAlpha: number;
   impostorAlpha: number;

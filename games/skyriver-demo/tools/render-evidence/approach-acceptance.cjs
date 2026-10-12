@@ -10,8 +10,8 @@ function smoothstep(start, end, value) {
 
 // These are CPU scalar checks. They do not prove raster visibility.
 function shippedHullResponse(distanceM, sourceTierFade, projectedExtentCssPx = 0) {
-  const distanceCoverage = 1 - smoothstep(750, 1300, distanceM);
-  const hullFade = sourceTierFade <= 0 ? 0 : smoothstep(0.125, 0.5, projectedExtentCssPx);
+  const distanceCoverage = 1 - smoothstep(1080, 1300, distanceM);
+  const hullFade = sourceTierFade <= 0 ? 0 : smoothstep(0.125, 0.5, projectedExtentCssPx) * distanceCoverage;
   return { hullFade, distanceCoverage,
     lifecyclePresence: sourceTierFade, distanceScale: 1, lifecycleScale: 1 };
 }

@@ -128,7 +128,7 @@ import {
   TRAFFIC_TRAIL_TAIL_FADE_EXPONENT,
   TRAFFIC_TRAIL_WARM_FACING_BAND,
 } from './trafficAppearance';
-import { TRAFFIC_TICK_RATE_HZ } from './trafficTypes';
+import { TRAFFIC_TICK_RATE_HZ, type TrafficCpuTwinEvidence } from './trafficTypes';
 import {
   createImpostorTierTransition,
   IMPOSTOR_FAR_FALLOFF_BAND_M,
@@ -136,8 +136,10 @@ import {
   IMPOSTOR_SUPPORT_TAPER_BAND,
   IMPOSTOR_TIER_FADE_S,
   trafficHullVisibility,
+  trafficSameCarShares,
   writeSameCarLightLod,
   type SameCarLightLod,
+  type SameCarShares,
 } from './lightHandover';
 import {
   FORK_RAMP_M,
@@ -1391,6 +1393,9 @@ attribute vec4 aFlow;        // sub-row, effective speed m/s, signed pass period
 attribute vec4 aRoute;       // baked row A, baked row B, hop start m, hop ramp m
 attribute float aAppearance; // type + physical scale / 8, scale in [1, 6]
 attribute float aFromAlpha;  // captured tier alpha at start of retarget
+attribute mat4 aTwinPose;    // exact CPU hull matrix per permanent ID
+attribute vec4 aTwinState;   // CPU twin state: x=hull, y=twin, z=sum, w=carID
+attribute vec2 aTwinLight;   // CPU twin light: x=warmth, y=bank
 
 uniform sampler2D uPaths;    // 8 streams x 4 variants, then 6 lanes, then the canyon warp row
 uniform vec4 uStreamA[ NSTREAMS ]; // direction, nominal speed, sub-rows, width
@@ -1412,9 +1417,11 @@ uniform vec2 uFarFalloff;    // brightness fades over [x, y] metres from the cam
 uniform float uFadeFrom;     // kept for legacy / probe compatibility
 uniform float uFadeK;        // tier crossfade progress 0..1
 uniform float uTargetCount;  // target instance count for current transition
+uniform float uCpuTwinCount;
 
 varying vec2 vCoreUv;
 varying vec2 vPairOffset;
+varying float vHead;
 varying float vWarm;
 varying float vIntensity;
 
@@ -1515,69 +1522,71 @@ void ringPose( int ring, out vec3 pos, out vec3 dir, out float arcM ) {
 }
 
 void main() {
-  int k = int( aImp.x + 0.5 );
-  float row = aFlow.x;
-  float phase = aImp.z;
-  float seed = aImp.w;
   vec3 pos;
   vec3 dir;
-  // Nominal canyon progress, unwrapped and signed, metres. It advances at exactly the car's
-  // effective speed, so a probe can read it apart from the geometric world speed. Rings report
-  // their circumferential arc. This is the variable in scope at the position capture anchor below.
   float canyonArcM = 0.0;
-  if ( k >= NSTREAMS ) {
-    ringPose( k - NSTREAMS, pos, dir, canyonArcM );
+  bool isTwin = float( gl_InstanceID ) < uCpuTwinCount;
+
+  if ( isTwin ) {
+    if ( aTwinState.y <= 0.0 ) {
+      gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+      return;
+    }
+    pos = aTwinPose[3].xyz;
+    vec3 fwd = aTwinPose[2].xyz;
+    float fwdLen = length( fwd );
+    dir = fwdLen > 1e-4 ? fwd / fwdLen : vec3( 0.0, 0.0, 1.0 );
   } else {
-  vec4 st = uStreamA[ k ];
-  // R21: one seeded cruise speed per car, inside its class band. The R18 longitudinal surge is gone
-  // (its derivative reached 60.5 m/s, which put most express cars outside their band).
-  float speed = aFlow.y;
-  float q = aImp.y * uLoop + st.x * speed * uTime;
-  float lapIndex = floor( q / uLoop );
-  float p = q - lapIndex * uLoop;
-  canyonArcM = q;
-  float f = p / uPathStep;
-  int rowA = int( aRoute.x + 0.5 );
-  int rowB = int( aRoute.y + 0.5 );
-  int streamB = rowB < LANE_ROW_0 ? rowB / NVARIANTS : rowB - LANE_ROW_0 + NFORKS;
-  int forkBits = k < NFORKS ? rowA - k * NVARIANTS : 0;
-  float scatter = fract( aImp.z * 41.7 + aImp.w * 17.3 );
-  // One course change per lap. Even laps run A -> B, odd laps B -> A: at the lap seam the ramp
-  // weight and the lap parity flip together, so the weight is continuous and the car never snaps
-  // back to its source stream. A weight that reset to zero each lap would teleport it.
-  float u = ( p - aRoute.z ) / aRoute.w;
-  float s = quintic( u );
-  float sRate = quinticRate( u ) / aRoute.w;
-  bool evenLap = mod( lapIndex, 2.0 ) < 0.5;
-  float hopW = evenLap ? s : 1.0 - s;
-  float hopRate = evenLap ? sRate : - sRate;
-  vec4 offA;
-  pathOffset( rowA, k, forkBits, row, seed, scatter, p, f, offA );
-  vec4 offB = offA;
-  if ( rowB != rowA ) pathOffset( rowB, streamB, forkBits, row, seed, scatter, p, f, offB );
-  // Passing: a faster-than-median car slides to one side and back, with no neighbour query.
-  float passPeriod = abs( aFlow.z );
-  float passAmp = aFlow.z < 0.0 ? - aFlow.w : aFlow.w;
-  float passArg = 6.28318530718 * ( uTime / passPeriod + phase );
-  float passSin = sin( passArg * 0.5 );
-  float pass = passAmp * passSin * passSin;
-  float passRate = passAmp * ( 3.14159265359 / passPeriod ) * sin( passArg );
-  float driftArg = uTime * 0.4 + phase * 31.0;
-  float bobArg = uTime * 0.33 + phase * 17.0;
-  float x = offA.x + ( offB.x - offA.x ) * hopW + pass + 3.0 * sin( driftArg );
-  float y = offA.y + ( offB.y - offA.y ) * hopW + ( fract( seed * 7.3 ) - 0.5 ) * 6.0 + 2.0 * sin( bobArg );
-  float dxdv = offA.z + ( offB.z - offA.z ) * hopW + ( offB.x - offA.x ) * hopRate;
-  float dydv = offA.w + ( offB.w - offA.w ) * hopW + ( offB.y - offA.y ) * hopRate;
-  x = clamp( x, - uCorridor, uCorridor );
-  vec4 w = pathAt( WARP_ROW, f );
-  vec2 h = normalize( w.zw );
-  pos = vec3( w.x + x * h.x, y, w.y - x * h.y );
-  // Heading from the car's own path, branch and course-change slopes included, so a branching car
-  // never faces along the stream it left.
-  float along = st.x * speed;
-  float across = dxdv * along + passRate + 1.2 * cos( driftArg );
-  float up = dydv * along + 0.66 * cos( bobArg );
-  dir = normalize( vec3( along * h.y + across * h.x, up, along * h.x - across * h.y ) );
+    int k = int( aImp.x + 0.5 );
+    float row = aFlow.x;
+    float phase = aImp.z;
+    float seed = aImp.w;
+    if ( k >= NSTREAMS ) {
+      ringPose( k - NSTREAMS, pos, dir, canyonArcM );
+    } else {
+      vec4 st = uStreamA[ k ];
+      float speed = aFlow.y;
+      float q = aImp.y * uLoop + st.x * speed * uTime;
+      float lapIndex = floor( q / uLoop );
+      float p = q - lapIndex * uLoop;
+      canyonArcM = q;
+      float f = p / uPathStep;
+      int rowA = int( aRoute.x + 0.5 );
+      int rowB = int( aRoute.y + 0.5 );
+      int streamB = rowB < LANE_ROW_0 ? rowB / NVARIANTS : rowB - LANE_ROW_0 + NFORKS;
+      int forkBits = k < NFORKS ? rowA - k * NVARIANTS : 0;
+      float scatter = fract( aImp.z * 41.7 + aImp.w * 17.3 );
+      float u = ( p - aRoute.z ) / aRoute.w;
+      float s = quintic( u );
+      float sRate = quinticRate( u ) / aRoute.w;
+      bool evenLap = mod( lapIndex, 2.0 ) < 0.5;
+      float hopW = evenLap ? s : 1.0 - s;
+      float hopRate = evenLap ? sRate : - sRate;
+      vec4 offA;
+      pathOffset( rowA, k, forkBits, row, seed, scatter, p, f, offA );
+      vec4 offB = offA;
+      if ( rowB != rowA ) pathOffset( rowB, streamB, forkBits, row, seed, scatter, p, f, offB );
+      float passPeriod = abs( aFlow.z );
+      float passAmp = aFlow.z < 0.0 ? - aFlow.w : aFlow.w;
+      float passArg = 6.28318530718 * ( uTime / passPeriod + phase );
+      float passSin = sin( passArg * 0.5 );
+      float pass = passAmp * passSin * passSin;
+      float passRate = passAmp * ( 3.14159265359 / passPeriod ) * sin( passArg );
+      float driftArg = uTime * 0.4 + phase * 31.0;
+      float bobArg = uTime * 0.33 + phase * 17.0;
+      float x = offA.x + ( offB.x - offA.x ) * hopW + pass + 3.0 * sin( driftArg );
+      float y = offA.y + ( offB.y - offA.y ) * hopW + ( fract( seed * 7.3 ) - 0.5 ) * 6.0 + 2.0 * sin( bobArg );
+      float dxdv = offA.z + ( offB.z - offA.z ) * hopW + ( offB.x - offA.x ) * hopRate;
+      float dydv = offA.w + ( offB.w - offA.w ) * hopW + ( offB.y - offA.y ) * hopRate;
+      x = clamp( x, - uCorridor, uCorridor );
+      vec4 w = pathAt( WARP_ROW, f );
+      vec2 h = normalize( w.zw );
+      pos = vec3( w.x + x * h.x, y, w.y - x * h.y );
+      float along = st.x * speed;
+      float across = dxdv * along + passRate + 1.2 * cos( driftArg );
+      float up = dydv * along + 0.66 * cos( bobArg );
+      dir = normalize( vec3( along * h.y + across * h.x, up, along * h.x - across * h.y ) );
+    }
   }
 
   vec3 toCam = cameraPosition - pos;
@@ -1597,7 +1606,8 @@ void main() {
   vec2 halfSize;
   vec2 pairOffset;
   float lampGain;
-  if (!trafficLampKernel(pos, dir, 0.0, type, scale, head, lampSide,
+  float bank = isTwin ? aTwinLight.y : 0.0;
+  if (!trafficLampKernel(pos, dir, bank, type, scale, head, lampSide,
     uCssPixelAngle, lamp, v0, lampFootprint, halfSize, pairOffset, lampGain)) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
@@ -1612,20 +1622,30 @@ void main() {
   vCoreUv = inverse(lampFootprint) * local;
   vPairOffset = inverse(lampFootprint) * pairOffset;
 
-  vWarm = head ? 1.0 : 0.0;
-  float toAlpha = float( gl_InstanceID ) < uTargetCount ? 1.0 : 0.0;
-  float tierPresence = mix( aFromAlpha, toAlpha, uFadeK );
-  // Far impostors integrate into the haze instead of stacking into a bloom wash. Their brightness
-  // falls over the shared 2.5–6.5 km band and reaches zero with a smooth derivative.
-  float handover = smoothstep( uBand.x, uBand.y, dist );
-  float farBrightness = 1.0 - smoothstep( uFarFalloff.x, uFarFalloff.y, dist );
-  vIntensity = (${TRAFFIC_GPU_SEED_BRIGHTNESS_BASE.toFixed(2)} + ${TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN.toFixed(1)} * fract(seed * ${TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER.toFixed(1)})) * lampGain
-    * trafficLampFacingGain(facing, head) * handover * tierPresence * farBrightness;
-  if ( vIntensity <= ${TRAFFIC_GPU_IMPOSTOR_INTENSITY_CUTOFF.toFixed(3)} ) {
-    // Inside the CPU cars' band (or faded out): no fragments at all.
-    gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
-    return;
+  vHead = head ? 1.0 : 0.0;
+  vWarm = isTwin ? aTwinLight.x : 0.0;
+
+  if ( isTwin ) {
+    vIntensity = aTwinState.y * lampGain * trafficLampFacingGain(facing, head);
+    if ( vIntensity <= 0.0 ) {
+      gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+      return;
+    }
+  } else {
+    float localID = float( gl_InstanceID ) - uCpuTwinCount;
+    float toAlpha = localID < uTargetCount ? 1.0 : 0.0;
+    float tierPresence = mix( aFromAlpha, toAlpha, uFadeK );
+    float handover = smoothstep( uBand.x, uBand.y, dist );
+    float farBrightness = 1.0 - smoothstep( uFarFalloff.x, uFarFalloff.y, dist );
+    float seed = aImp.w;
+    vIntensity = (${TRAFFIC_GPU_SEED_BRIGHTNESS_BASE.toFixed(2)} + ${TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN.toFixed(1)} * fract(seed * ${TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER.toFixed(1)})) * lampGain
+      * trafficLampFacingGain(facing, head) * handover * tierPresence * farBrightness;
+    if ( vIntensity <= ${TRAFFIC_GPU_IMPOSTOR_INTENSITY_CUTOFF.toFixed(3)} ) {
+      gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+      return;
+    }
   }
+
   #ifdef USE_FOG
     vFogDepth = - vv.z;
     vSkyFogHeight = pos.y;
@@ -1640,6 +1660,7 @@ uniform float uFogPenetration;
 
 varying vec2 vCoreUv;
 varying vec2 vPairOffset;
+varying float vHead;
 varying float vWarm;
 varying float vIntensity;
 
@@ -1649,7 +1670,9 @@ ${LAMP_FILTER_GLSL}
 
 void main() {
   vec2 filtered = trafficLampPair(vCoreUv, vPairOffset);
-  vec3 lampColor = mix(vec3(${TRAFFIC_STREAK_TAIL_RGB.map((value) => value.toFixed(3)).join(', ')}), vec3(${TRAFFIC_STREAK_HEAD_WHITE_RGB.map((value) => value.toFixed(2)).join(', ')}), vWarm);
+  vec3 headColor = mix(vec3(${TRAFFIC_STREAK_HEAD_WHITE_RGB.map((value) => value.toFixed(2)).join(', ')}), vec3(${TRAFFIC_STREAK_HEAD_WARM_RGB.map((value) => value.toFixed(2)).join(', ')}), vWarm);
+  vec3 tailColor = vec3(${TRAFFIC_STREAK_TAIL_RGB.map((value) => value.toFixed(3)).join(', ')});
+  vec3 lampColor = mix(tailColor, headColor, vHead);
   vec3 color = lampColor * filtered.x + mix(lampColor, vec3(1.0), ${TRAFFIC_LAMP_KERNEL_CORE_WHITE_MIX.toFixed(1)}) * filtered.y * ${TRAFFIC_LAMP_KERNEL_CORE_SHARE.toFixed(1)};
   gl_FragColor = vec4( color * ( vIntensity * uIntensity ), 1.0 );
 ${SKYRIVER_OUTPUT_APPLY_GLSL}
@@ -1732,24 +1755,69 @@ export function trafficHopCensus(seed: number, carCount: number): HopCensus {
   return { carCount, streamCars, hopCars, share: streamCars === 0 ? 0 : hopCars / streamCars };
 }
 
-function buildImpostorGeometry(model: RenderTrafficModel, capacity: number): InstancedBufferGeometry {
+function buildImpostorGeometry(
+  model: RenderTrafficModel,
+  cpuTwinCount: number,
+  independentCapacity: number,
+  renderArchetypes: ArrayLike<number>,
+  sizeScales: ArrayLike<number>,
+): InstancedBufferGeometry {
+  const totalCount = cpuTwinCount + independentCapacity;
   const geometry = new InstancedBufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(8 * 3), 3));
+  // The position attribute is omitted to fit the WebGL attribute limit.
   geometry.setAttribute('aCorner', new BufferAttribute(new Float32Array([
     0, -1, 0, 1, 1, 1, 1, -1,
     0, -1, 0, 1, 1, 1, 1, -1,
   ]), 2));
   geometry.setAttribute('aLamp', new BufferAttribute(new Float32Array([0, 0, 0, 0, 1, 1, 1, 1]), 1));
   geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-  // R21: the same model instance the CPU cars read, so neither population rebakes the path table.
-  const attrs = deriveImpostorAttributes(model.seed, capacity, model);
-  geometry.setAttribute('aImp', new InstancedBufferAttribute(attrs.streamArcPhaseSeed, 4));
-  geometry.setAttribute('aFlow', new InstancedBufferAttribute(attrs.flow, 4));
-  geometry.setAttribute('aRoute', new InstancedBufferAttribute(attrs.route, 4));
-  geometry.setAttribute('aAppearance', new InstancedBufferAttribute(attrs.appearance, 1));
-  const fromAlpha = new InstancedBufferAttribute(new Float32Array(capacity), 1);
-  fromAlpha.setUsage(DynamicDrawUsage);
-  geometry.setAttribute('aFromAlpha', fromAlpha);
+
+  const attrs = deriveImpostorAttributes(model.seed, independentCapacity, model);
+
+  const impArray = new Float32Array(totalCount * 4);
+  impArray.set(attrs.streamArcPhaseSeed, cpuTwinCount * 4);
+  geometry.setAttribute('aImp', new InstancedBufferAttribute(impArray, 4));
+
+  const flowArray = new Float32Array(totalCount * 4);
+  flowArray.set(attrs.flow, cpuTwinCount * 4);
+  geometry.setAttribute('aFlow', new InstancedBufferAttribute(flowArray, 4));
+
+  const routeArray = new Float32Array(totalCount * 4);
+  routeArray.set(attrs.route, cpuTwinCount * 4);
+  geometry.setAttribute('aRoute', new InstancedBufferAttribute(routeArray, 4));
+
+  const appearanceArray = new Float32Array(totalCount);
+  for (let car = 0; car < cpuTwinCount; car += 1) {
+    appearanceArray[car] = renderArchetypes[car]! + sizeScales[car]! / 8.0;
+  }
+  appearanceArray.set(attrs.appearance, cpuTwinCount);
+  geometry.setAttribute('aAppearance', new InstancedBufferAttribute(appearanceArray, 1));
+
+  const fromAlphaArray = new Float32Array(totalCount);
+  const fromAlphaAttr = new InstancedBufferAttribute(fromAlphaArray, 1);
+  fromAlphaAttr.setUsage(DynamicDrawUsage);
+  geometry.setAttribute('aFromAlpha', fromAlphaAttr);
+
+  const twinPoseArray = new Float32Array(totalCount * 16);
+  const twinPoseAttr = new InstancedBufferAttribute(twinPoseArray, 16);
+  twinPoseAttr.setUsage(DynamicDrawUsage);
+  geometry.setAttribute('aTwinPose', twinPoseAttr);
+
+  const twinStateArray = new Float32Array(totalCount * 4);
+  for (let car = 0; car < cpuTwinCount; car += 1) {
+    twinStateArray[car * 4 + 3] = car;
+  }
+  const twinStateAttr = new InstancedBufferAttribute(twinStateArray, 4);
+  twinStateAttr.setUsage(DynamicDrawUsage);
+  geometry.setAttribute('aTwinState', twinStateAttr);
+
+  const twinLightArray = new Float32Array(totalCount * 2);
+  const twinLightAttr = new InstancedBufferAttribute(twinLightArray, 2);
+  twinLightAttr.setUsage(DynamicDrawUsage);
+  geometry.setAttribute('aTwinLight', twinLightAttr);
+
+  geometry.userData.cpuTwinCount = cpuTwinCount;
+  geometry.userData.uploadGeneration = 0;
   geometry.instanceCount = 0;
   return geometry;
 }
@@ -2174,16 +2242,31 @@ if (vTrafficGlass > 0.5) {
   const streakLodArray = streakLod.array as Float32Array;
   const streakShape = streakGeometry.getAttribute('aCarShape') as InstancedBufferAttribute;
   const streakShapeArray = streakShape.array as Float32Array;
-  const sameCarLodScratch: SameCarLightLod = { nearAlpha: 0, impostorAlpha: 0, totalAlpha: 0 };
+  const sameCarSharesScratch: SameCarShares = { hull: 0, twin: 0, sum: 0 };
 
-  // ---- R18 GPU impostor cars, on the R21 shared model.
-  const impostorCapacity = Math.max(0, options.maxImpostors ?? options.quality.impostors);
+  // ---- R18 GPU impostor cars, on the R21 shared model with R44b CPU twin prefix.
+  const cpuTwinCount = maxCarCount;
+  const totalImpostorBudget = Math.max(cpuTwinCount, options.maxImpostors ?? options.quality.impostors);
+  const independentCapacity = Math.max(0, totalImpostorBudget - cpuTwinCount);
   const table = model.table;
   const pathTexture = new DataTexture(table.data, table.width, table.height, RGBAFormat, FloatType);
   pathTexture.minFilter = NearestFilter;
   pathTexture.magFilter = NearestFilter;
   pathTexture.needsUpdate = true;
-  const impostorGeometry = buildImpostorGeometry(model, impostorCapacity);
+  const impostorGeometry = buildImpostorGeometry(
+    model,
+    cpuTwinCount,
+    independentCapacity,
+    renderArchetype,
+    sizeScale,
+  );
+  const aTwinPoseAttr = impostorGeometry.getAttribute('aTwinPose') as InstancedBufferAttribute;
+  const aTwinPoseArray = aTwinPoseAttr.array as Float32Array;
+  const aTwinStateAttr = impostorGeometry.getAttribute('aTwinState') as InstancedBufferAttribute;
+  const aTwinStateArray = aTwinStateAttr.array as Float32Array;
+  const aTwinLightAttr = impostorGeometry.getAttribute('aTwinLight') as InstancedBufferAttribute;
+  const aTwinLightArray = aTwinLightAttr.array as Float32Array;
+
   const impostorMaterial = new ShaderMaterial({
     name: 'skyriver.traffic.impostors',
     vertexShader: IMPOSTOR_VERTEX,
@@ -2217,6 +2300,7 @@ if (vTrafficGlass > 0.5) {
       uFadeFrom: { value: 0 },
       uFadeK: { value: 1 },
       uTargetCount: { value: 0 },
+      uCpuTwinCount: { value: cpuTwinCount },
       // Dim on purpose: tens of thousands of sub-pixel dots must integrate into the haze as light-river
       // texture, not bloom the sky into foam (the R12 sign-core lesson). Tuned in the R18 bloom A/B.
       uIntensity: { value: IMPOSTOR_INTENSITY * SKYRIVER_EMISSIVE_GAIN },
@@ -2242,10 +2326,10 @@ if (vTrafficGlass > 0.5) {
   const impostorFromAlphaAttr = impostorGeometry.getAttribute('aFromAlpha') as InstancedBufferAttribute;
   const impostorFromAlphaArray = impostorFromAlphaAttr.array as Float32Array;
   const impostorTransition = createImpostorTierTransition(
-    impostorCapacity,
+    independentCapacity,
     0,
     IMPOSTOR_FADE_S,
-    impostorFromAlphaArray,
+    impostorFromAlphaArray.subarray(cpuTwinCount),
   );
   let impostorTier = 0;
   let impostorOverride: number | null = null;
@@ -2256,8 +2340,13 @@ if (vTrafficGlass > 0.5) {
    * crossfade on a tier change (on/off), so the far lights never switch in one frame.
    */
   let impostorPresence = 0;
+  function independentBudgetOf(count: number): number {
+    if (count >= cpuTwinCount) return Math.min(independentCapacity, count - cpuTwinCount);
+    return Math.min(independentCapacity, Math.max(0, count));
+  }
   function retargetImpostors(): void {
-    const target = Math.min(impostorCapacity, impostorOverride ?? impostorTier);
+    const requested = impostorOverride ?? impostorTier;
+    const target = independentBudgetOf(requested);
     if (target === impostorTransition.targetCount) {
       impostorPending = false;
       return;
@@ -2281,8 +2370,8 @@ if (vTrafficGlass > 0.5) {
     u.uFadeK!.value = state.k;
     u.uTargetCount!.value = state.targetCount;
     u.uFadeFrom!.value = state.targetCount;
-    impostorGeometry.instanceCount = state.drawnCount;
-    impostorMesh.visible = state.drawnCount > 0;
+    impostorGeometry.instanceCount = cpuTwinCount + state.drawnCount;
+    impostorMesh.visible = true;
     impostorPresence = state.presence;
   }
 
@@ -2578,7 +2667,6 @@ if (vTrafficGlass > 0.5) {
   function setTrailsAllowed(allowed: boolean): void {
     trailsAllowed = allowed;
   }
-
   function setActiveCount(n: number): void {
     activeCars = n;
     for (let archetype = 0; archetype < RENDER_ARCHETYPES; archetype += 1) {
@@ -2721,6 +2809,14 @@ if (vTrafficGlass > 0.5) {
 
     applyTrailModeTransition(t);
     applyImpostors(t);
+
+    for (let c = 0; c < cpuTwinCount; c += 1) {
+      const o = c * 4;
+      aTwinStateArray[o] = 0;
+      aTwinStateArray[o + 1] = 0;
+      aTwinStateArray[o + 2] = 0;
+      aTwinStateArray[o + 3] = c;
+    }
 
     carArchetypeSlot.fill(-1);
     carStreakSlot.fill(-1);
@@ -2919,6 +3015,9 @@ if (vTrafficGlass > 0.5) {
             : clamp((-carDriftA[car]! * carDriftW[car]! * carDriftW[car]! * Math.sin(driftArg)) / Math.max(20, speed) * 40 * direction, -0.45, 0.45);
         }
 
+        px = Math.fround(px);
+        py = Math.fround(py);
+        pz = Math.fround(pz);
         const dx = px - camX;
         const dy = py - camY;
         const dz = pz - camZ;
@@ -2929,9 +3028,9 @@ if (vTrafficGlass > 0.5) {
         poseGeneration[car] = currentPoseGeneration;
         sourceSignedSpeed[car] = car < ESCORT_COUNT - 1 && anchorValid ? 0
           : car === ESCORT_COUNT - 1 && anchorValid ? -330 : direction * speed;
-        evidencePx[car] = px;
-        evidencePy[car] = py;
-        evidencePz[car] = pz;
+        evidencePx[car] = Math.fround(px);
+        evidencePy[car] = Math.fround(py);
+        evidencePz[car] = Math.fround(pz);
         evidenceStream[car] = sourceStream;
         evidenceOriginM[car] = sourceOrigin;
         evidenceVisibility[car] = 0;
@@ -2957,50 +3056,73 @@ if (vTrafficGlass > 0.5) {
         const ux = (u0x * cb - r0x * sb) * scale;
         const uy = (u0y * cb) * scale;
         const uz = (u0z * cb - r0z * sb) * scale;
-        const offset = slot * 16;
-        matrices[offset] = rx;
-        matrices[offset + 1] = ry;
-        matrices[offset + 2] = rz;
-        matrices[offset + 3] = 0;
-        matrices[offset + 4] = ux;
-        matrices[offset + 5] = uy;
-        matrices[offset + 6] = uz;
-        matrices[offset + 7] = 0;
-        matrices[offset + 8] = f0 * scale;
-        matrices[offset + 9] = f1 * scale;
-        matrices[offset + 10] = f2 * scale;
-        matrices[offset + 11] = 0;
-        matrices[offset + 12] = px;
-        matrices[offset + 13] = py;
-        matrices[offset + 14] = pz;
-        matrices[offset + 15] = 1;
-        for (let element = 0; element < 16; element++) evidenceHullMatrix[car * 16 + element] = matrices[offset + element]!;
+        const carOffset = car * 16;
+        evidenceHullMatrix[carOffset] = rx;
+        evidenceHullMatrix[carOffset + 1] = ry;
+        evidenceHullMatrix[carOffset + 2] = rz;
+        evidenceHullMatrix[carOffset + 3] = 0;
+        evidenceHullMatrix[carOffset + 4] = ux;
+        evidenceHullMatrix[carOffset + 5] = uy;
+        evidenceHullMatrix[carOffset + 6] = uz;
+        evidenceHullMatrix[carOffset + 7] = 0;
+        evidenceHullMatrix[carOffset + 8] = f0 * scale;
+        evidenceHullMatrix[carOffset + 9] = f1 * scale;
+        evidenceHullMatrix[carOffset + 10] = f2 * scale;
+        evidenceHullMatrix[carOffset + 11] = 0;
+        evidenceHullMatrix[carOffset + 12] = px;
+        evidenceHullMatrix[carOffset + 13] = py;
+        evidenceHullMatrix[carOffset + 14] = pz;
+        evidenceHullMatrix[carOffset + 15] = 1;
 
-        const projectedExtent = projectedHullExtent(archetype, matrices, offset, scale, distanceM);
+        for (let element = 0; element < 16; element += 1) {
+          aTwinPoseArray[carOffset + element] = evidenceHullMatrix[carOffset + element]!;
+        }
+
+        const projectedExtent = projectedHullExtent(archetype, aTwinPoseArray, carOffset, scale, distanceM);
         evidenceExtentCss[car] = projectedExtent;
         evidenceAllBehind[car] = projectionAllBehind ? 1 : 0;
         evidenceCrossesNear[car] = projectionCrossesNear ? 1 : 0;
-        const prospectiveVisibility = projectionAllBehind ? 0 : trafficHullVisibility(distanceM, 1, projectedExtent);
-        prospectivePresence[car] = prospectiveVisibility;
-        const outside = envelopeOutside(car, matrices[offset + 12]!, matrices[offset + 13]!, matrices[offset + 14]!);
+        const outside = envelopeOutside(car, px, py, pz);
         envelopeHidden[car] = outside ? 1 : 0;
         envelopeRadius[car] = testedEnvelopeRadius;
+
+        trafficSameCarShares(distanceM, wasAdmitted, projectedExtent, projectionAllBehind, outside, sameCarSharesScratch);
+        const H = sameCarSharesScratch.hull;
+        const T = sameCarSharesScratch.twin;
+        const sum = sameCarSharesScratch.sum;
+
+        prospectivePresence[car] = H;
+        evidenceVisibility[car] = H;
+        evidenceLampFade[car] = H;
+
+        const stateOffset = car * 4;
+        aTwinStateArray[stateOffset] = H;
+        aTwinStateArray[stateOffset + 1] = T;
+        aTwinStateArray[stateOffset + 2] = sum;
+        aTwinStateArray[stateOffset + 3] = car;
+
+        const lightOffset = car * 2;
+        aTwinLightArray[lightOffset] = carWarm[car]!;
+        aTwinLightArray[lightOffset + 1] = bank;
+
         if (wasAdmitted && !requested && outside) { admitted[car] = 0; continue; }
         // Logical admission survives culling. The native buffers contain only positive visible rows.
-        if (prospectiveVisibility === 0 || outside) continue;
-        const visibility = prospectiveVisibility;
-        evidenceVisibility[car] = visibility;
-        evidenceLampFade[car] = visibility;
+        if (H <= 0 || outside) continue;
+
+        const hullOffset = slot * 16;
+        for (let element = 0; element < 16; element += 1) {
+          matrices[hullOffset + element] = evidenceHullMatrix[carOffset + element]!;
+        }
         carArchetypeSlot[car] = slot;
 
-        hullFades[slot] = visibility;
+        hullFades[slot] = H;
         const distanceDim = trafficDistanceDim(distanceSq);
         const colorOffset = slot * 3;
         colors[colorOffset] = tintR[car] * distanceDim;
         colors[colorOffset + 1] = tintG[car] * distanceDim;
         colors[colorOffset + 2] = tintB[car] * distanceDim;
 
-        const canDrawStreak = visibility > 0 && streaksUsed < streakCapacity;
+        const canDrawStreak = streaksUsed < streakCapacity;
         if (canDrawStreak) {
           carStreakSlot[car] = streaksUsed;
           streakShapeArray[streaksUsed * 2] = archetype;
@@ -3015,7 +3137,7 @@ if (vTrafficGlass > 0.5) {
           streakDirArray[d + 2] = fz;
           streakDirArray[d + 3] = streakSpeed;
           const f4 = streaksUsed * 4;
-          streakFadeArray[f4] = visibility;
+          streakFadeArray[f4] = H;
           streakFadeArray[f4 + 1] = scale;
           streakFadeArray[f4 + 2] = carWarm[car]!;
           const cls = car < ESCORT_COUNT && anchorValid ? 0 : carStream[car]! !== 255 ? 1 : 2;
@@ -3047,6 +3169,19 @@ if (vTrafficGlass > 0.5) {
     streakFade.needsUpdate = true;
     streakShape.needsUpdate = true;
     streakLod.needsUpdate = true;
+
+    impostorGeometry.userData.uploadGeneration = currentPoseGeneration;
+    aTwinPoseAttr.clearUpdateRanges();
+    aTwinPoseAttr.addUpdateRange(0, cpuTwinCount * 16);
+    aTwinPoseAttr.needsUpdate = true;
+
+    aTwinStateAttr.clearUpdateRanges();
+    aTwinStateAttr.addUpdateRange(0, cpuTwinCount * 4);
+    aTwinStateAttr.needsUpdate = true;
+
+    aTwinLightAttr.clearUpdateRanges();
+    aTwinLightAttr.addUpdateRange(0, cpuTwinCount * 2);
+    aTwinLightAttr.needsUpdate = true;
   }
 
   /** Inverse vertical focal lengths per drawing-buffer pixel and CSS pixel. Call on resize. */
@@ -3095,6 +3230,22 @@ if (vTrafficGlass > 0.5) {
       pos = [evidencePx[permanentID]!, evidencePy[permanentID]!, evidencePz[permanentID]!];
     }
     const id = permanentID;
+    const stateOffset = id * 4;
+    const hShare = aTwinStateArray[stateOffset]!;
+    const tShare = aTwinStateArray[stateOffset + 1]!;
+    const totalShare = aTwinStateArray[stateOffset + 2]!;
+    const twinPose = poseGeneration[id] === currentPoseGeneration && currentPoseGeneration > 0
+      ? Array.from(aTwinPoseArray.subarray(id * 16, id * 16 + 16)) : null;
+    const twinState = [hShare, tShare, totalShare, id];
+    const cpuTwinEvidence: TrafficCpuTwinEvidence = {
+      twinSlot: id,
+      hullShare: hShare,
+      twinShare: tShare,
+      totalShare: totalShare,
+      uploadGeneration: impostorGeometry.userData.uploadGeneration,
+      twinPose,
+      twinState,
+    };
     return {
       carId: permanentID,
       admissionPhase: adm ? (entryWitness[id] !== null ? 'route-entry' : 'initial')
@@ -3132,6 +3283,7 @@ if (vTrafficGlass > 0.5) {
       projectionMode: cameraFrameBound ? 'view-frame' : 'sphere-compatibility',
       trailMode: admittedTrailPolicy[id]!,
       trailModeWeight: sSlot >= 0 ? streakFadeArray[sSlot * 4 + 3]! : 0,
+      cpu: cpuTwinEvidence,
     };
   }
 

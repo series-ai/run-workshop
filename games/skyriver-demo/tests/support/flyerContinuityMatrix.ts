@@ -34,6 +34,12 @@ export function appearanceMetrics(output: SameCarTrafficAppearance, headWidth: n
     { size: Math.max(output.streak.trail.lengthInRadii * (output.streak.trail.startRadiusCssPx + output.streak.trail.endRadiusCssPx) * 0.5,
       output.streak.trail.startRadiusCssPx * 2), peak: continuityLuminance(output.streak.trail.renderedPeakEstimateRgb), energy: continuityLuminance(output.streak.trail.renderedContinuousEnergyRgb) },
   ];
+  if (!output.twin) throw Error('R44B_SAME_CAR_TWIN_MODEL_REQUIRED');
+  for (const [lamp, width, height] of [[output.twin.head, headWidth, headHeight],
+    [output.twin.tail, tailWidth, tailHeight]] as const) {
+    components.push({ size: Math.max(width, height), peak: continuityLuminance(lamp.renderedPeakEstimateRgb),
+      energy: continuityLuminance(lamp.renderedContinuousEnergyRgb) });
+  }
   for (const patches of output.hull.patches) {
     for (const patch of patches) {
       const visible = patch.facesCameraOnOutwardSide && patch.hasHullRecord
@@ -143,7 +149,8 @@ export function independentSmoothstep(a: number, b: number, value: number): numb
 export function shippedHullResponse(distanceM: number, sourceFade = 1, tierFade = 1, extentCssPx = 0) {
   const distanceCoverage = independentSmoothstep(0.125, 0.5, extentCssPx);
   const lifecyclePresence = sourceFade * tierFade > 0 ? 1 : 0;
-  const fade = lifecyclePresence === 0 ? 0 : distanceCoverage;
+  const hullShare = 1 - independentSmoothstep(1080, 1300, distanceM);
+  const fade = lifecyclePresence === 0 ? 0 : distanceCoverage * hullShare;
   return { fade, distanceCoverage, lifecyclePresence,
     distanceScale: 1, lifecycleScale: 1, scale: 1 };
 }
@@ -155,15 +162,16 @@ function referenceTierFade(input: SameCarTrafficAppearanceInput): number {
   const target = input.carIndex < tier.targetCount ? 1 : 0;
   return from * (1 - tier.progress) + target * tier.progress;
 }
-function referenceTarget(_input: SameCarTrafficAppearanceInput): number {
-  return 1;
+function referenceTarget(input: SameCarTrafficAppearanceInput): number {
+  const admitted = input.admitted ?? (input.sourceFade * referenceTierFade(input) > 0);
+  return admitted && !input.allBehindNear && !input.envelopeOutside ? 1 - independentSmoothstep(2500, 6500, input.distanceM) : 0;
 }
 function referenceVisibility(input: SameCarTrafficAppearanceInput): number {
   const admitted = input.admitted ?? (input.sourceFade * referenceTierFade(input) > 0);
-  return input.allBehindNear ? 0 : shippedHullResponse(input.distanceM, admitted ? 1 : 0,
+  return input.allBehindNear || input.envelopeOutside ? 0 : shippedHullResponse(input.distanceM, admitted ? 1 : 0,
     1, input.projectedExtentCssPx ?? 0).fade;
 }
-export function referenceLampEnergy(input: SameCarTrafficAppearanceInput, head: boolean, independentGpu = false): number {
+export function referenceLampEnergy(input: SameCarTrafficAppearanceInput, head: boolean, independentGpu = false, twin = false): number {
   const p = independentLampProjection(input.typeIndex, head, input.sizeScale, input.camera,
     independentGpu ? { ...input, bankRadians: 0, clampPitch: false } : input);
   const band = head ? TRAFFIC_LAMP_HEAD_FACING_BAND : TRAFFIC_LAMP_TAIL_FACING_BAND;
@@ -182,7 +190,8 @@ export function referenceLampEnergy(input: SameCarTrafficAppearanceInput, head: 
     * (0.314159 * TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER - Math.floor(0.314159 * TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER));
   const handover = independentSmoothstep(IMPOSTOR_LIGHT_HANDOVER_BAND_M[0], IMPOSTOR_LIGHT_HANDOVER_BAND_M[1], input.distanceM);
   const far = 1 - independentSmoothstep(IMPOSTOR_FAR_FALLOFF_BAND_M[0], IMPOSTOR_FAR_FALLOFF_BAND_M[1], input.distanceM);
-  const share = independentGpu ? input.impostorPresence * handover * far * gpuSeedBrightness : referenceVisibility(input);
+  const share = independentGpu ? input.impostorPresence * handover * far * gpuSeedBrightness
+    : twin ? referenceTarget(input) - referenceVisibility(input) : referenceVisibility(input);
   return kernelArea * radiance * IMPOSTOR_INTENSITY * input.emissiveGain * share
     * facing * floorGain * (1 - input.fogFactor) ** TRAFFIC_FOG_PENETRATION;
 }
@@ -198,7 +207,7 @@ export function continuityViolations(rows: readonly ContinuityRow[], probe: (inp
     const row = rows[i]!, lod = row.output.lod;
     check(row.distanceM, 'same-car sum', Math.abs(lod.nearAlpha + lod.impostorProxyAlpha - lod.totalAlpha), 1e-12);
     check(row.distanceM, 'target brightness', Math.abs(lod.totalAlpha - referenceTarget(row.input)), 1e-12);
-    const expectedNear = 1;
+    const expectedNear = referenceVisibility(row.input);
     check(row.distanceM, 'near handover assignment', Math.abs(lod.nearAlpha - expectedNear), 1e-12);
     const expectedResponse = { ...shippedHullResponse(row.distanceM), fade: referenceVisibility(row.input) };
     check(row.distanceM, 'physical hull scale', Math.abs(row.output.hull.scale - row.input.sizeScale * expectedResponse.scale), 1e-12);
@@ -211,7 +220,7 @@ export function continuityViolations(rows: readonly ContinuityRow[], probe: (inp
         const actual = [patch.preFogRgb.r, patch.preFogRgb.g, patch.preFogRgb.b];
         const tint = [row.input.tint.r, row.input.tint.g, row.input.tint.b];
         for (let channel = 0; channel < 3; channel += 1) check(row.distanceM, 'hull lamp radiance',
-          Math.abs(actual[channel]! - color[channel]! * tint[channel]! * expectedDim * expectedNear), 1e-12);
+          Math.abs(actual[channel]! - color[channel]! * tint[channel]! * expectedDim), 1e-12);
       }
     }
 
@@ -227,6 +236,10 @@ export function continuityViolations(rows: readonly ContinuityRow[], probe: (inp
       const actualEnergy = continuityLuminance((head ? row.output.streak.head : row.output.streak.tail).renderedContinuousEnergyRgb);
       const expectedEnergy = referenceLampEnergy(row.input, head);
       check(row.distanceM, channel + ' pipeline energy', relative(actualEnergy, expectedEnergy), 1e-5);
+      const twin = row.output.twin;
+      if (!twin) throw Error('R44B_SAME_CAR_TWIN_MODEL_REQUIRED');
+      const twinEnergy = continuityLuminance((head ? twin.head : twin.tail).renderedContinuousEnergyRgb);
+      check(row.distanceM, channel + ' twin pipeline energy', relative(twinEnergy, referenceLampEnergy(row.input, head, false, true)), 1e-5);
       const gpu = head ? row.independentGpu.head : row.independentGpu.tail;
       const gpuSupport = lampSupportCss(gpu.projection, row.input.camera);
       check(row.distanceM, 'independent GPU projected width', relative(gpuSupport[0], 2 * reference.supportHalfX), 1e-6);
@@ -261,7 +274,7 @@ export function continuityViolations(rows: readonly ContinuityRow[], probe: (inp
     check(row.distanceM, 'trail source gain', Math.abs(row.output.streak.trail.sourceGain - trailGain), 1e-9);
     const parent = baseTrail;
     check(row.distanceM, 'trail clip eligibility', row.output.streak.trail.clippedByAttributeCutoff === (parent <= TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF) ? 0 : 1, 0);
-    const declaredFadeComplete = referenceVisibility(row.input) === 0;
+    const declaredFadeComplete = referenceTarget(row.input) === 0;
     if (declaredFadeComplete) check(row.distanceM, 'emission after declared complete fade', row.metrics.energyY, 0);
     if (!declaredFadeComplete) check(row.distanceM, 'unassigned same-car light', lod.totalAlpha > 0 ? 0 : 1, 0);
     const previous = rows[i - 1];
@@ -280,7 +293,7 @@ export function continuityViolations(rows: readonly ContinuityRow[], probe: (inp
     if (previous && inRawFadeBand && !row.input.thinFar) {
       const step = (a: number, b: number) => Math.abs(b - a) / Math.max(Math.abs(a), 1e-6);
       const resolved = (previous.input.projectedExtentCssPx ?? 0) >= 0.5 && (row.input.projectedExtentCssPx ?? 0) >= 0.5;
-      const previousVisibility = referenceVisibility(previous.input), visibility = referenceVisibility(row.input);
+      const previousVisibility = referenceTarget(previous.input), visibility = referenceTarget(row.input);
       if (resolved || (previousVisibility > 0 && visibility > 0)) {
         const beforeWeight = resolved ? 1 : previousVisibility, afterWeight = resolved ? 1 : visibility;
         check(row.distanceM, 'combined size step in handover', step(previous.metrics.sizeCssPx, row.metrics.sizeCssPx), FLYER_HANDOVER_STEP_LIMIT);

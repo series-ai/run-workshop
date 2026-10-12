@@ -40,6 +40,7 @@ if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
   const logs = []; page.on('console', m => { if (m.type() === 'error' || m.text().includes('gl adapter')) logs.push(m.text()); }); page.on('pageerror', e => logs.push('PAGEERROR '+e.message));
   await page.goto(url);
   await page.addScriptTag({ content: fs.readFileSync(path.join(__dirname, 'pop-continuity.cjs'), 'utf8') });
+  await page.addScriptTag({ content: fs.readFileSync(path.join(__dirname, 'traffic-native.cjs'), 'utf8') });
   await page.evaluate((e) => { window.__POP_LAYER = e.LAYER || ''; window.__POP_ONLY = e.ONLY || ''; window.__POP_DUMP = e.DUMP || ''; window.__POP_NOCARDS = e.NOCARDS || ''; }, { NOCARDS: process.env.NOCARDS, LAYER: process.env.LAYER, ONLY: process.env.ONLY, DUMP: process.env.DUMP });
   await page.waitForFunction(() => window.__skyriver && window.__skyriver.stats().firstFrameMs !== null, null, { timeout: 20000 });
   if (process.env.TIER_TEST) await page.evaluate(() => { const t = window.__skyriver.tiers; setTimeout(() => t.pin('medium'), 3000); setTimeout(() => t.pin('low'), 7000); setTimeout(() => t.pin('high'), 11000); });
@@ -75,6 +76,24 @@ if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
       return hit;
     };
     const counts = { teleport: 0, blink: 0, fadeJump: 0, countChange: 0, cameraInsideBuilding: 0, frames: 0, lightPopIn: 0, lightPopOut: 0, lightFlicker: 0, readbacks: 0 };
+    function readSources() {
+      const adapter = window.__skyriverNativeProof;
+      if (!adapter || typeof adapter.readSources !== 'function') throw Error('SKYRIVER_POP_NATIVE_READER_REQUIRED');
+      const rows = adapter.readSources();
+      if (!Array.isArray(rows)) throw Error('SKYRIVER_POP_NATIVE_ROWS_INVALID');
+      const ids = new Set(), slots = new Set();
+      for (const row of rows) {
+        if (!row || !['cpu', 'gpu'].includes(row.namespace)
+          || !Number.isInteger(row.carId) || row.carId < 0 || row.id !== `${row.namespace}:${row.carId}`
+          || !Number.isInteger(row.slot) || row.slot < 0 || ids.has(row.id) || slots.has(row.slot)
+          || !Array.isArray(row.position) || row.position.length !== 3 || !row.position.every(Number.isFinite)
+          || ![row.hullShare, row.twinShare, row.sum].every(value => Number.isFinite(value) && value >= 0 && value <= 1.000001)) {
+          throw Error('SKYRIVER_POP_NATIVE_ROW_INVALID');
+        }
+        ids.add(row.id); slots.add(row.slot);
+      }
+      return rows;
+    }
     const HI = +(window.__POP_HI || 170); const LO = +(window.__POP_LO || 60); const C = 4; const R = 3;
     const gl = a.scene.renderer.getContext();
     const cssSize = { x: 0, y: 0, set(x, y) { this.x = x; this.y = y; return this; } };
@@ -118,15 +137,20 @@ if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
       }
       prev2 = prevCells; prevCells = cells;
       vpPrev = vpCur; invVPPrev = invVPCur; camPrevPos = camCurPos;
-      if (window.__POP_LAYER === 'traffic' && lightEvents.length > attributed) attribute();
+      if (window.__POP_LAYER === 'traffic') {
+        currentSources = readSources();
+        if (lightEvents.length > attributed) attribute();
+        previousSources = currentSources;
+      }
       prevCam = [cam.position.x, cam.position.y, cam.position.z]; prevT = impMesh.material.uniforms.uTime.value; prevVP = cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse);
     };
     // Attribution: for each new event pixel, the nearest projected light source within 10 CSS px — an
     // impostor (CPU mirror at the shader's uTime) or a CPU streak lamp — with its camera distance and
     // class (stream / lane / ring / free / cpu). Prev-frame events (popOut) use this frame's sources.
     let attributed = 0;
-    const D = window.__skyriverDiag; const impMesh = s.scene.getObjectByName('skyriver.traffic.impostors');
-    let attrs = null; const ip = { x: 0, y: 0, z: 0, dx: 0, dz: 0 }; const V3 = cam.position.constructor; const pv = new V3();
+    const impMesh = s.scene.getObjectByName('skyriver.traffic.impostors');
+    const V3 = cam.position.constructor; const pv = new V3();
+    let currentSources = [], previousSources = [];
     const segOccluded = (ax, ay, az, bx, by, bz) => {
       // Segment camera->source against every tower box (unit box in instance space), 2 m short of the source.
       const L = Math.hypot(bx - ax, by - ay, bz - az); const k = Math.max(0, (L - 2) / L);
@@ -147,19 +171,25 @@ if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
     };
     let prevCam = null; let prevT = 0; let prevVP = null;
     const attribute = () => {
-      const n = impMesh.geometry.instanceCount; const t = impMesh.material.uniforms.uTime.value;
-      if (!attrs || attrs.count < n) attrs = D.deriveImpostorAttributes(424242, Math.max(n, 1));
-      const src = [];
       const useImp = !only || only.has('skyriver.traffic.impostors'); const useCpu = !only || only.has('skyriver.traffic.streaks');
-      if (useImp) for (let i = 0; i < n; i += 1) { D.impostorPosition(attrs, i, t, ip); pv.set(ip.x, ip.y, ip.z).project(cam); if (pv.z < 1 && Math.abs(pv.x) < 1.05 && Math.abs(pv.y) < 1.05) { const k = (attrs.pathArcPhaseSeed || attrs.streamArcPhaseSeed)[i * 4]; src.push([(pv.x + 1) * cssW / 2, (pv.y + 1) * cssH / 2, Math.hypot(ip.x - cam.position.x, ip.y - cam.position.y, ip.z - cam.position.z), k < 8 ? 'stream' : k < 14 ? 'lane' : k < 20 ? 'ring' : 'free', i, ip.x, ip.y, ip.z]); } }
-      const g = streak.geometry; const P = g.getAttribute('aCarPos').array; const L = g.getAttribute('aCarLod')?.array;
-      if (useCpu) for (let i = 0; i < g.instanceCount; i += 1) { pv.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).project(cam); if (pv.z < 1 && Math.abs(pv.x) < 1.05 && Math.abs(pv.y) < 1.05) src.push([(pv.x + 1) * cssW / 2, (pv.y + 1) * cssH / 2, Math.hypot(P[i * 3] - cam.position.x, P[i * 3 + 1] - cam.position.y, P[i * 3 + 2] - cam.position.z), L && L[i * 3 + 1] > 0.001 ? 'same_car_impostor' : 'cpu', -1, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); }
+      const candidates = (rows, oldFrame) => rows.flatMap(row => {
+        if (!(useImp && row.twinShare > 0 || useCpu && row.namespace === 'cpu' && row.hullShare > 0)) return [];
+        pv.fromArray(row.position); if (oldFrame && prevVP) pv.applyMatrix4(prevVP); else pv.project(cam);
+        if (pv.z >= 1 || Math.abs(pv.x) >= 1.05 || Math.abs(pv.y) >= 1.05) return [];
+        const k = impMesh.geometry.getAttribute('aImp').getX(row.slot);
+        const cls = row.namespace === 'cpu' ? row.twinShare > 0 ? 'same_car_impostor' : 'cpu' : k < 8 ? 'stream' : k < 14 ? 'lane' : k < 20 ? 'ring' : 'free';
+        const observer = oldFrame && prevCam ? prevCam : cam.position.toArray();
+        return [[(pv.x + 1) * cssW / 2, (pv.y + 1) * cssH / 2,
+          Math.hypot(...row.position.map((v, i) => v - observer[i])), cls, row.slot, ...row.position, row.id, row.namespace, row.carId]];
+      });
+      const current = candidates(currentSources, false), previous = candidates(previousSources, true);
       for (; attributed < lightEvents.length; attributed += 1) {
         const e = lightEvents[attributed]; const ex = e.px[0] + C / 2; const ey = cssH - e.px[1] - C / 2;
-        let best = null; let bd = 100;
-        for (const q of src) { const d2 = (q[0] - ex) ** 2 + (q[1] - ey) ** 2; if (d2 < bd) { bd = d2; best = q; } }
+        let best = null; let bd = 100; let candidateCount = 0;
+        for (const q of e.type === 'lightPopOut' ? previous : current) { const d2 = (q[0] - ex) ** 2 + (q[1] - ey) ** 2; if (d2 < 100) candidateCount++; if (d2 < bd) { bd = d2; best = q; } }
+        e.candidateCount = candidateCount; e.pixelOwnership = 'nearest source candidate';
         if (best) {
-          e.dist = Math.round(best[2]); e.cls = best[3];
+          e.dist = Math.round(best[2]); e.cls = best[3]; e.permanentId = best[8]; e.namespace = best[9]; e.nativeSlot = best[4];
           if (window.__POP_DUMP && e.type === 'lightPopIn' && e.dist > 450 && e.dist < 1300 && (window.__dumps ??= []).length < +window.__POP_DUMP) {
             const centreBuffer = [(e.px[0] + C / 2) * scaleX, H - (e.px[1] + C / 2) * scaleY];
             const crop = (b) => { const out = []; for (let y = 0; y < 48; y += 1) for (let x = 0; x < 48; x += 1) { const px = Math.min(W - 1, Math.max(0, Math.round(centreBuffer[0] - 24 + x))); const py = Math.min(H - 1, Math.max(0, Math.round(centreBuffer[1] + 23 - y))); const o = (py * W + px) * 4; out.push(b[o], b[o + 1], b[o + 2]); } return out; };
@@ -167,9 +197,10 @@ if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
           }
           // Occlusion reveal / hide: popIn whose source was behind a tower last frame, popOut whose
           // source is behind one now. Those are correct occlusion, not pops.
-          if (best[4] >= 0 && prevVP) { D.impostorPosition(attrs, best[4], prevT, ip); const q = new V3(ip.x, ip.y, ip.z).applyMatrix4(prevVP); e.idx = best[4]; e.prevPx = [Math.round((q.x + 1) * cssW / 2), Math.round((1 - q.y) * cssH / 2)]; e.prevDist = Math.round(Math.hypot(ip.x - prevCam[0], ip.y - prevCam[1], ip.z - prevCam[2])); e.curPxTop = [Math.round(best[0]), Math.round(cssH - best[1])]; e.t = [prevT, impMesh.material.uniforms.uTime.value]; e.prevLumaAtSrc = e.type === 'lightPopIn' && prev2 ? nbMax(prev2, Math.round(e.prevPx[0] / C), Math.round(e.prevPx[1] / C), 1) : null; }
-          if (e.type === 'lightPopOut') e.occluded = segOccluded(cam.position.x, cam.position.y, cam.position.z, best[5], best[6], best[7]);
-          else if (prevCam) { let q = [best[5], best[6], best[7]]; if (best[4] >= 0) { D.impostorPosition(attrs, best[4], prevT, ip); q = [ip.x, ip.y, ip.z]; } e.occluded = segOccluded(prevCam[0], prevCam[1], prevCam[2], q[0], q[1], q[2]); }
+          const prior = previousSources.find(row => row.id === best[8]), now = currentSources.find(row => row.id === best[8]);
+          if (prior && prevVP) { const q = new V3(...prior.position).applyMatrix4(prevVP); e.idx = best[9] === 'gpu' ? best[10] : null; e.prevPx = [Math.round((q.x + 1) * cssW / 2), Math.round((1 - q.y) * cssH / 2)]; e.prevDist = Math.round(Math.hypot(...prior.position.map((v, i) => v - prevCam[i]))); e.curPxTop = [Math.round(best[0]), Math.round(cssH - best[1])]; e.t = [prevT, impMesh.material.uniforms.uTime.value]; e.prevLumaAtSrc = e.type === 'lightPopIn' && prev2 ? nbMax(prev2, Math.round(e.prevPx[0] / C), Math.round(e.prevPx[1] / C), 1) : null; }
+          if (e.type === 'lightPopOut' && now) e.occluded = segOccluded(...cam.position.toArray(), ...now.position);
+          else if (prevCam && prior) e.occluded = segOccluded(...prevCam, ...prior.position);
         } else e.cls = 'none';
       }
     };

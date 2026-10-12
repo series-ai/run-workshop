@@ -297,11 +297,11 @@ describe('R39 independent physical vehicle output', () => {
             : behind ? 0 : crossing ? 6 : Math.max(
               (Math.max(...projected.map(point => point.x)) - Math.min(...projected.map(point => point.x))) * 640,
               (Math.max(...projected.map(point => point.y)) - Math.min(...projected.map(point => point.y))) * 360);
-          const expected = behind ? 0 : smooth(0.125, 0.5, extent);
-          expect(owner.prospectiveVisibility).toBeCloseTo(expected, 5);
           const outside = mode === 'view-frame'
             ? !frustum.intersectsSphere(new Sphere(center, owner.envelopeRadiusM))
             : false;
+          const expected = behind || outside ? 0 : smooth(0.125, 0.5, extent) * (1 - smooth(1080, 1300, distance));
+          expect(owner.prospectiveVisibility).toBeCloseTo(expected, 5);
           if (mode === 'view-frame') expect(owner.envelopeOutside).toBe(outside);
           const mustDraw = expected > 0 && !outside;
           expect(owner.drawn).toBe(mustDraw);

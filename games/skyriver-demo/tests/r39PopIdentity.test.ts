@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Mesh, PerspectiveCamera, ShaderLib, UniformsUtils, Vector3 } from 'three';
+import { InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Mesh, PerspectiveCamera, ShaderMaterial, ShaderLib, UniformsUtils, Vector3 } from 'three';
 import { createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
 import { TRAFFIC_APPEARANCE_PROFILES } from '../src/render/trafficAppearance';
 import { trafficHullIgnNoise, trafficHullFragmentDiscarded } from '../src/render/trafficAppearanceModel';
@@ -11,6 +11,7 @@ type Position = [number, number, number];
 interface StreakSample {
   carId: number;
   fade: number;
+  hullFade: number;
   position: Position;
   profile: number;
   lod: [number, number];
@@ -76,10 +77,27 @@ function snapshot(traffic: ReturnType<typeof createSkyriverTraffic>): Frame {
   const streak = traffic.objects.find(o => o.name === 'skyriver.traffic.streaks');
   if (!(streak instanceof Mesh) || !(streak.geometry instanceof InstancedBufferGeometry)) throw new Error('R39_STREAK_BUFFER_MISSING');
   const g = streak.geometry, pos = g.getAttribute('aCarPos'), fade = g.getAttribute('aCarFade'), lod = g.getAttribute('aCarLod'), shape = g.getAttribute('aCarShape');
-  const streaks: StreakSample[] = Array.from({ length: g.instanceCount }, (_, slot) => ({
-    carId: lod.getZ(slot), fade: fade.getX(slot), position: [pos.getX(slot), pos.getY(slot), pos.getZ(slot)],
+  const cpuStreaks: StreakSample[] = Array.from({ length: g.instanceCount }, (_, slot) => ({
+    carId: lod.getZ(slot), fade: fade.getX(slot), hullFade: fade.getX(slot), position: [pos.getX(slot), pos.getY(slot), pos.getZ(slot)],
     profile: shape.getX(slot), lod: [lod.getX(slot), lod.getY(slot)], slot,
   }));
+  const twinMesh = traffic.objects.find(object => object.name === 'skyriver.traffic.impostors');
+  if (!(twinMesh instanceof Mesh) || !(twinMesh.material instanceof ShaderMaterial)) throw Error('R39_NATIVE_TWIN_BUFFER_MISSING');
+  const twinState = twinMesh.geometry.getAttribute('aTwinState'), twinPose = twinMesh.geometry.getAttribute('aTwinPose');
+  const prefix: unknown = twinMesh.material.uniforms.uCpuTwinCount?.value;
+  if (!(twinState instanceof InstancedBufferAttribute) || !(twinPose instanceof InstancedBufferAttribute)
+    || typeof prefix !== 'number') throw Error('R39_NATIVE_TWIN_PREFIX_MISSING');
+  const nativeCpuById = new Map(cpuStreaks.map(row => [row.carId, row]));
+  const streaks: StreakSample[] = Array.from({ length: prefix }, (_, carId) => {
+    const cpu = nativeCpuById.get(carId);
+    if (twinState.getX(carId) > 0 && !cpu) throw Error('R39_POSITIVE_TWIN_HULL_SHARE_WITHOUT_CPU_ROW');
+    const hullFade = cpu?.fade ?? 0;
+    const matrixOffset = carId * 16;
+    return { carId, hullFade, fade: hullFade + twinState.getY(carId),
+      position: cpu?.position ?? [twinPose.array[matrixOffset + 12]!, twinPose.array[matrixOffset + 13]!, twinPose.array[matrixOffset + 14]!],
+      profile: cpu?.profile ?? Math.floor(twinMesh.geometry.getAttribute('aAppearance').getX(carId)),
+      lod: cpu?.lod ?? [0, 0], slot: cpu?.slot ?? prefix + carId };
+  });
   const hulls: HullSample[] = [];
   const streakById = new Map<number, StreakSample>();
   for (const row of streaks) {
@@ -123,7 +141,7 @@ function snapshot(traffic: ReturnType<typeof createSkyriverTraffic>): Frame {
       hulls.push({ mesh: object.name, slot, carId: owner.carId, matrix, fade: hullFade.getX(slot) });
     }
   }
-  if (matchedStreakIds.size !== streaks.length) throw Error('R39_STREAK_HULL_OWNER_MISSING');
+  if (cpuStreaks.some(row => !matchedStreakIds.has(row.carId))) throw Error('R39_STREAK_HULL_OWNER_MISSING');
   if (new Set(streaks.map(s => s.carId)).size !== streaks.length) throw new Error('R39_REAL_CAR_IDS_NOT_UNIQUE');
   return { streaks, hulls };
 }
@@ -131,7 +149,7 @@ function snapshot(traffic: ReturnType<typeof createSkyriverTraffic>): Frame {
 function relocationFaultCar(frame: Frame, project: (p: Position) => number[] | null): StreakSample | undefined {
   return frame.streaks.find(row => {
     const before = project(row.position), after = project([row.position[0] + 100, row.position[1], row.position[2]]);
-    return row.fade > 0.9 && before !== null && after !== null
+    return row.hullFade > 0.9 && before !== null && after !== null
       && Math.hypot(after[0]! - before[0]!, after[1]! - before[1]!) > 60;
   });
 }
@@ -176,10 +194,20 @@ describe('R39 independent real-buffer pop identity', () => {
           for (const row of current.hulls) initialOwners.set(row.carId, row.mesh + ':' + row.slot);
         }
         expect(current.streaks).toHaveLength(2400);
-        expect(current.hulls).toHaveLength(2400);
-        expect(current.streaks.every((row, slot) => row.fade === 1 && row.carId === initialIds[slot])).toBe(true);
-        expect(current.hulls.every(row => row.fade === 1
-          && initialOwners.get(row.carId) === row.mesh + ':' + row.slot)).toBe(true);
+        expect(current.hulls.length).toBeLessThanOrEqual(2400);
+        expect(current.streaks.every((row, slot) => row.carId === initialIds[slot])).toBe(true);
+        const twinMesh = traffic.objects.find(object => object.name === 'skyriver.traffic.impostors');
+        if (!(twinMesh instanceof Mesh)) throw Error('R39_NATIVE_TWIN_BUFFER_MISSING');
+        const twinState = twinMesh.geometry.getAttribute('aTwinState');
+        if (!(twinState instanceof InstancedBufferAttribute)) throw Error('R39_NATIVE_TWIN_STATE_MISSING');
+        for (const row of current.streaks) {
+          expect(twinState.getW(row.carId)).toBe(row.carId);
+          expect(twinState.getX(row.carId)).toBe(row.hullFade);
+          expect(row.fade).toBeCloseTo(twinState.getZ(row.carId), 6);
+          expect(twinState.getZ(row.carId)).toBeGreaterThanOrEqual(0);
+          expect(twinState.getZ(row.carId)).toBeLessThanOrEqual(1);
+        }
+        expect(current.hulls.every(row => row.carId !== null && row.fade === twinState.getX(row.carId))).toBe(true);
         if (tier) transitions.push({ frame, time, tier, actualCars: current.streaks.length });
         if (prior) {
           const sameCar = new Map(prior.streaks.map(row => [row.carId, row]));
@@ -218,7 +246,7 @@ describe('R39 independent real-buffer pop identity', () => {
     const { traffic, project } = setup();
     try {
       const initial = snapshot(traffic);
-      const visible = initial.streaks.filter(row => row.fade > 0.9 && project(row.position));
+      const visible = initial.streaks.filter(row => row.hullFade > 0.9 && project(row.position));
       const first = visible[0], second = visible[1];
       if (!first || !second) throw Error('R39_TWO_VISIBLE_REAL_CARS_REQUIRED');
       const geometry = actualStreak(traffic);
@@ -252,7 +280,7 @@ describe('R39 independent real-buffer pop identity', () => {
   it.each([[0.3499, 0], [0.3501, 1]])('keeps the actual same-ID fade limit at step %f', (step, expected) => {
     const { traffic, project } = setup();
     try {
-      const before = snapshot(traffic), car = before.streaks.find(row => row.fade > 0.9 && project(row.position));
+      const before = snapshot(traffic), car = before.streaks.find(row => row.hullFade > 0.9 && project(row.position));
       if (!car) throw new Error('R39_VISIBLE_REAL_CAR_MISSING');
       actualStreak(traffic).getAttribute('aCarFade').setX(car.slot, car.fade - step);
       const after = snapshot(traffic), events = detector.compareStreakFrames(before.streaks, after.streaks, project);
@@ -265,7 +293,7 @@ describe('R39 independent real-buffer pop identity', () => {
   it.each([[0.5001, 0], [0.4999, 1]])('keeps physical scale blink limits at scale ratio %f', (ratio, expected) => {
     const { traffic, project } = setup();
     try {
-      const before = snapshot(traffic), car = before.streaks.find(row => row.fade > 0.9 && project(row.position)), hull = before.hulls.find(row => row.carId === car?.carId);
+      const before = snapshot(traffic), car = before.streaks.find(row => row.hullFade > 0.9 && project(row.position)), hull = before.hulls.find(row => row.carId === car?.carId);
       if (!car || !hull) throw new Error('R39_VISIBLE_REAL_HULL_MISSING');
       const mesh = actualHull(traffic, hull);
       for (let k = 0; k < 12; k += 1) mesh.instanceMatrix.array[hull.slot * 16 + k] = hull.matrix[k]! * ratio;
@@ -309,7 +337,7 @@ describe('R39 independent real-buffer pop identity', () => {
     try {
       let before = snapshot(traffic);
       const firstProjection = projection(cam);
-      const car = before.streaks.find(row => row.fade > 0.9 && firstProjection(row.position));
+      const car = before.streaks.find(row => row.hullFade > 0.9 && firstProjection(row.position));
       if (!car) throw new Error('R39_VISIBLE_REAL_CAR_MISSING');
       if (unit === 'metres') {
         cam.position.fromArray(car.position).add(new Vector3(0, 0, 150));

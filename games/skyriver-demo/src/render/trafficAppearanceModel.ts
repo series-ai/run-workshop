@@ -8,7 +8,7 @@ import {
   impostorLightHandoverAlpha,
   impostorSupportTaperAlpha,
   trafficHullVisibility,
-  writeSameCarLightLod,
+  trafficSameCarShares,
   computeInstanceAlpha,
   IMPOSTOR_TIER_FADE_S,
   type SameCarLightLod,
@@ -284,6 +284,8 @@ export interface SameCarTrafficAppearanceInput {
   readonly projectedExtentCssPx?: number;
   /** True when all 8 bounding box corners are behind the camera near plane. */
   readonly allBehindNear?: boolean;
+  /** True when the complete car envelope is outside the view. */
+  readonly envelopeOutside?: boolean;
 }
 
 export interface SameCarTrafficAppearance {
@@ -326,12 +328,19 @@ export interface SameCarTrafficAppearance {
     readonly tailPickup: number;
     readonly trail: TrafficTrailAppearance;
   };
-  /** Exact values uploaded into aFade, aCarFade, and aCarLod. */
+  readonly twin?: {
+    readonly head: TrafficLampRadiance;
+    readonly tail: TrafficLampRadiance;
+    readonly share: number;
+  };
+  /** Exact values uploaded into aFade, aCarFade, aCarLod, aTwinState, and aTwinLight. */
   readonly uploaded: {
     readonly hasRecord: boolean;
     readonly aFade: number | null;
     readonly aCarFade: TrafficVec4 | null;
     readonly aCarLod: TrafficVec3 | null;
+    readonly aTwinState?: TrafficVec4 | null;
+    readonly aTwinLight?: TrafficVec2 | null;
   };
 }
 
@@ -1379,11 +1388,17 @@ export function evaluateSameCarTrafficAppearance(input: SameCarTrafficAppearance
   const admittedPresence = admitted ? 1 : 0;
   const projectedExtent = input.projectedExtentCssPx ?? 0;
   const allBehindNear = input.allBehindNear === true;
-  const visibility = allBehindNear ? 0 : trafficHullVisibility(input.distanceM, admittedPresence, projectedExtent);
+  const shares = trafficSameCarShares(
+    input.distanceM,
+    admitted,
+    projectedExtent,
+    allBehindNear,
+    input.envelopeOutside === true,
+  );
+  const visibility = shares.hull;
   const finalFade = visibility;
   const legacyFarAlpha = evaluateThinFarAlpha(distanceSq, input.thinFar);
-  // Actual CPU attributes: near share 1, impostor proxy share 0, total 1.
-  const lod = { nearAlpha: 1, impostorAlpha: 0, totalAlpha: 1 };
+  const lod = { nearAlpha: shares.hull, impostorAlpha: shares.twin, totalAlpha: shares.sum };
   const hullLod = trafficHullVisibility(input.distanceM, 1, projectedExtent);
   const distanceScale = 1;
   const lifecycleScale = 1;
@@ -1415,6 +1430,13 @@ export function evaluateSameCarTrafficAppearance(input: SameCarTrafficAppearance
     IMPOSTOR_INTENSITY * input.emissiveGain, input.fogFactor, hasStreakRecord);
   const trail = cpuTrailAppearance(input, lod, visibility, distanceSq);
   const aCarFade: TrafficVec4 = [visibility, input.sizeScale, input.warmth, trail.modeWeight];
+
+  const twinHeadGain = shares.twin * headProjection.facingGain * headProjection.lampGain;
+  const twinTailGain = shares.twin * tailProjection.facingGain * tailProjection.lampGain;
+  const twinHead = evaluateLampRadiance(headProjection, lightColor('head', input.warmth), twinHeadGain,
+    IMPOSTOR_INTENSITY * input.emissiveGain, input.fogFactor, true);
+  const twinTail = evaluateLampRadiance(tailProjection, lightColor('tail', input.warmth), twinTailGain,
+    IMPOSTOR_INTENSITY * input.emissiveGain, input.fogFactor, true);
   return {
     identity: { kind: 'same-car', carIndex: input.carIndex },
     lod: {
@@ -1440,11 +1462,14 @@ export function evaluateSameCarTrafficAppearance(input: SameCarTrafficAppearance
       patches: [hullHead, hullTail],
     },
     streak: { hasRecord: hasStreakRecord, head, tail, headPickup, tailPickup, trail },
+    twin: { head: twinHead, tail: twinTail, share: shares.twin },
     uploaded: {
       hasRecord: hasStreakRecord,
       aFade: hasHullRecord ? hullCoverage : null,
       aCarFade: hasStreakRecord ? aCarFade : null,
       aCarLod: hasStreakRecord ? [1, 0, input.carIndex] : null,
+      aTwinState: [shares.hull, shares.twin, shares.sum, input.carIndex],
+      aTwinLight: [input.warmth, input.bankRadians],
     },
   };
 }

@@ -209,7 +209,23 @@ describe('R15 chase traffic in the R21 model', () => {
         for (const distance of distances) {
           camera.position.copy(initialPosition).add(new Vector3(0, 0, distance)); camera.lookAt(initialPosition); update(24);
           const current = traffic.carEvidence(id); if (!current) throw Error('R15_PERMANENT_ID_LOST');
-          expect(current.admitted).toBe(true); expect(current.hullMeshName).toBe(hull.name);
+          expect(current.admitted).toBe(true);
+          if (distance >= 1300) {
+            const field = traffic.objects.find(object => object.name === 'skyriver.traffic.impostors');
+            if (!(field instanceof Mesh)) throw Error('R15_NATIVE_TWIN_REQUIRED');
+            const twinPose = field.geometry.getAttribute('aTwinPose'), twinState = field.geometry.getAttribute('aTwinState');
+            if (!(twinPose instanceof InstancedBufferAttribute) || !(twinState instanceof InstancedBufferAttribute)) throw Error('R15_NATIVE_TWIN_ATTRIBUTES_REQUIRED');
+            expect(Array.from(twinPose.array.slice(id * 16, id * 16 + 16))).toEqual(initialMatrix);
+            expect(twinState.getW(id)).toBe(id);
+            expect(twinState.getX(id)).toBe(0);
+            expect(twinState.getY(id)).toBe(1);
+            expect(twinState.getZ(id)).toBe(1);
+            expect(current.hullSlot).toBe(-1); expect(current.hullMeshName).toBeNull();
+            expect(Array.from({ length: geometry.instanceCount }, (_, slot) => lod.getZ(slot)).includes(id)).toBe(false);
+            previous = 0;
+            continue;
+          }
+          expect(current.hullMeshName).toBe(hull.name);
           const native = Array.from(hull.instanceMatrix.array.slice(current.hullSlot * 16, current.hullSlot * 16 + 16));
           expect(native).toEqual(initialMatrix);
           const matrix = new Matrix4().fromArray(native), points = [];
@@ -218,7 +234,7 @@ describe('R15 chase traffic in the R21 model', () => {
           }
           const extent = Math.max((Math.max(...points.map(point => point.x)) - Math.min(...points.map(point => point.x))) * 640,
             (Math.max(...points.map(point => point.y)) - Math.min(...points.map(point => point.y))) * 360);
-          const expected = smooth(0.125, 0.5, extent);
+          const expected = smooth(0.125, 0.5, extent) * (1 - smooth(1080, 1300, distance));
           const hullFade = hull.geometry.getAttribute('aFade').getX(current.hullSlot);
           expect(hullFade).toBeCloseTo(expected, 5); expect(hullFade).toBeLessThanOrEqual(previous + 1e-6); previous = hullFade;
           const rows = Array.from({ length: geometry.instanceCount }, (_, slot) => slot).filter(slot => lod.getZ(slot) === id);
@@ -232,7 +248,7 @@ describe('R15 chase traffic in the R21 model', () => {
           expect(lod.getX(slot)).toBe(1); expect(lod.getY(slot)).toBe(0);
           expect(fades.getX(slot)).toBeCloseTo(expected, 5); expect(fades.getX(slot)).toBeCloseTo(hullFade, 5);
           expect(fades.getW(slot)).toBe(initialTrail);
-          if (extent >= 0.5) { expect(hullFade).toBe(1); expect(fades.getX(slot)).toBe(1); }
+          if (extent >= 0.5 && distance <= 1080) { expect(hullFade).toBe(1); expect(fades.getX(slot)).toBe(1); }
         }
       }
       expect(slots.size).toBeGreaterThan(1);
@@ -312,7 +328,8 @@ describe('R15 chase traffic in the R21 model', () => {
       expect(vs).toContain('attribute float aFromAlpha;');
       expect(vs).toContain('uniform float uFadeK;');
       expect(vs).toContain('uniform float uTargetCount;');
-      expect(vs).toContain('float toAlpha = float( gl_InstanceID ) < uTargetCount ? 1.0 : 0.0;');
+      expect(vs).toContain('uniform float uCpuTwinCount;');
+      expect(vs).toMatch(/float\(\s*gl_InstanceID\s*\)\s*-\s*uCpuTwinCount/);
       expect(vs).toContain('float tierPresence = mix( aFromAlpha, toAlpha, uFadeK );');
     } finally {
       traffic.dispose();
@@ -339,8 +356,8 @@ describe('R15 chase traffic in the R21 model', () => {
     try {
       // Settle at Low (0 impostors)
       traffic.update(0, cam);
-      expect(impostorMesh.visible).toBe(false);
-      expect(impostorGeom.instanceCount).toBe(0);
+      expect(impostorMesh.visible).toBe(true);
+      expect(impostorGeom.instanceCount).toBe(TRAFFIC_QUALITY_TIERS.high.carCount);
 
       // Begin transition to High (20000) at t = 0
       traffic.setQuality(TRAFFIC_QUALITY_TIERS.high);
@@ -349,7 +366,7 @@ describe('R15 chase traffic in the R21 model', () => {
       expect(impostorMesh.visible).toBe(true);
       expect(impostorGeom.instanceCount).toBe(TRAFFIC_QUALITY_TIERS.high.impostors);
       expect(mat.uniforms.uFadeK!.value).toBeCloseTo(0.25, 6);
-      expect(mat.uniforms.uTargetCount!.value).toBe(TRAFFIC_QUALITY_TIERS.high.impostors);
+      expect(mat.uniforms.uTargetCount!.value).toBe(TRAFFIC_QUALITY_TIERS.high.impostors - TRAFFIC_QUALITY_TIERS.high.carCount);
 
       // Snapshot streak LOD at t = 0.3 right before retarget
       const snapLodBefore = new Float32Array(lodAttr.array.slice(0, streakGeom.instanceCount * 3));
@@ -363,8 +380,8 @@ describe('R15 chase traffic in the R21 model', () => {
       expect(mat.uniforms.uTargetCount!.value).toBe(0);
 
       // aFromAlpha buffer was captured with the interrupted 0.25 value
-      expect(fromAlphaAttr.array[0]).toBeCloseTo(0.25, 6);
-      expect(fromAlphaAttr.array[1000]).toBeCloseTo(0.25, 6);
+      expect(fromAlphaAttr.array[TRAFFIC_QUALITY_TIERS.high.carCount]).toBeCloseTo(0.25, 6);
+      expect(fromAlphaAttr.array[TRAFFIC_QUALITY_TIERS.high.carCount + 1000]).toBeCloseTo(0.25, 6);
       expect(fromAlphaAttr.array[19999]).toBeCloseTo(0.25, 6);
 
       // In shader: mix(aFromAlpha, 0, 0) = 0.25, zero jump in effective presence!
@@ -377,12 +394,12 @@ describe('R15 chase traffic in the R21 model', () => {
       // Advance through returning fade to Low
       traffic.update(0.6, cam);
       expect(mat.uniforms.uFadeK!.value).toBeCloseTo(0.25, 6);
-      expect(fromAlphaAttr.array[0]).toBeCloseTo(0.25, 6);
+      expect(fromAlphaAttr.array[TRAFFIC_QUALITY_TIERS.high.carCount]).toBeCloseTo(0.25, 6);
 
       // Settle at Low at t = 1.5
       traffic.update(1.5, cam);
-      expect(impostorGeom.instanceCount).toBe(0);
-      expect(impostorMesh.visible).toBe(false);
+      expect(impostorGeom.instanceCount).toBe(TRAFFIC_QUALITY_TIERS.high.carCount);
+      expect(impostorMesh.visible).toBe(true);
     } finally {
       traffic.dispose();
     }
@@ -413,15 +430,15 @@ describe('R15 chase traffic in the R21 model', () => {
       traffic.update(0.3, cam);
 
       expect(mat.uniforms.uFadeK!.value).toBe(0);
-      expect(mat.uniforms.uTargetCount!.value).toBe(TRAFFIC_QUALITY_TIERS.medium.impostors);
+      expect(mat.uniforms.uTargetCount!.value).toBe(TRAFFIC_QUALITY_TIERS.medium.impostors - TRAFFIC_QUALITY_TIERS.high.carCount);
       expect(impostorGeom.instanceCount).toBe(TRAFFIC_QUALITY_TIERS.high.impostors); // retains fading
-      expect(fromAlphaAttr.array[0]).toBeCloseTo(0.25, 6);
+      expect(fromAlphaAttr.array[TRAFFIC_QUALITY_TIERS.high.carCount]).toBeCloseTo(0.25, 6);
       expect(fromAlphaAttr.array[15000]).toBeCloseTo(0.25, 6);
 
       // Advance to settled Medium
       traffic.update(1.5, cam);
       expect(mat.uniforms.uFadeK!.value).toBe(1);
-      expect(mat.uniforms.uTargetCount!.value).toBe(TRAFFIC_QUALITY_TIERS.medium.impostors);
+      expect(mat.uniforms.uTargetCount!.value).toBe(TRAFFIC_QUALITY_TIERS.medium.impostors - TRAFFIC_QUALITY_TIERS.high.carCount);
       expect(impostorGeom.instanceCount).toBe(TRAFFIC_QUALITY_TIERS.medium.impostors);
     } finally {
       traffic.dispose();
@@ -445,8 +462,8 @@ describe('R15 chase traffic in the R21 model', () => {
       // Settled Low: reverse time produces 0 impostors, finite attributes
       for (const time of [0, -10, -50, 20]) {
         traffic.update(time, cam);
-        expect(impostorGeom.instanceCount).toBe(0);
-        expect(impostorMesh.visible).toBe(false);
+        expect(impostorGeom.instanceCount).toBe(TRAFFIC_QUALITY_TIERS.high.carCount);
+        expect(impostorMesh.visible).toBe(true);
       }
 
       // Settled High: reverse time in stable tier does not disrupt count or uniforms

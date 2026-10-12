@@ -43,6 +43,16 @@ sustained across a 10-minute thermal window, with adaptive DPR and quality
 tiers (traffic count, god rays) so render quality degrades before frame rate
 does.
 
+## Verification
+
+Run `node scripts/check-traffic.cjs` for the traffic gate. This gate includes
+R30 lamps, R32 pop detection, approach capture acceptance, the five repaired
+suites, and the near-field suites. It fails if a required suite is absent.
+
+Run the full `npm test` suite before you merge a traffic change. Run
+`npm run typecheck` and `npm run build`. Regenerate both sealed snapshots
+after source changes. Keep browser evidence outside Git.
+
 ## Visual reference (README-only credit)
 
 The visual bar is inspired by the Megacity demo (Unity GDC 2019 / Three.js

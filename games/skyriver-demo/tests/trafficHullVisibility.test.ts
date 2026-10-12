@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { InstancedBufferGeometry, InstancedMesh, Mesh, Vector3 } from 'three';
+import { InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Mesh, Vector3 } from 'three';
 import { createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
 import type { SkyriverTraffic, TrafficQuality } from '../src/render/trafficTypes';
 import { TRAFFIC_APPEARANCE_PROFILES } from '../src/render/trafficAppearance';
@@ -43,7 +43,23 @@ function record(traffic: SkyriverTraffic, carId: number) {
     return { carId, row, position, baseScale: lamp.getY(row), lampFade: lamp.getX(row),
       lifecycle: lamp.getX(row) / totalShare, profile: shape.getX(row), hull: matches[0]! };
   }
-  throw Error('R44_CAR_ID_MISSING:' + carId);
+  const field = traffic.objects.find(object => object.name === 'skyriver.traffic.impostors');
+  const evidence = traffic.carEvidence(carId);
+  if (!(field instanceof Mesh) || !evidence?.admitted) throw Error('R44_CAR_ID_MISSING:' + carId);
+  const pose = field.geometry.getAttribute('aTwinPose'), state = field.geometry.getAttribute('aTwinState');
+  if (!(pose instanceof InstancedBufferAttribute) || !(state instanceof InstancedBufferAttribute) || state.getW(carId) !== carId) throw Error('R44_PERMANENT_TWIN_REQUIRED');
+  expect(state.getX(carId)).toBe(0);
+  const matrix = Array.from(pose.array.slice(carId * 16, carId * 16 + 16));
+  const hullGeometry = traffic.objects.find(object => object.name === 'skyriver.traffic.' + TRAFFIC_APPEARANCE_PROFILES[evidence.profileIndex]!.name);
+  if (!(hullGeometry instanceof InstancedMesh)) throw Error('R44_PROFILE_GEOMETRY_REQUIRED');
+  hullGeometry.geometry.computeBoundingBox();
+  const box = hullGeometry.geometry.boundingBox;
+  if (!box) throw Error('R44_HULL_BOUNDS_MISSING');
+  return { carId, row: -1, position: new Vector3(matrix[12]!, matrix[13]!, matrix[14]!),
+    baseScale: evidence.physicalScale, lampFade: 0, lifecycle: 0, profile: evidence.profileIndex,
+    hull: { mesh: hullGeometry.name, slot: -1, localDiagonal: box.getSize(new Vector3()).length(),
+      scales: [0, 4, 8].map(column => Math.hypot(matrix[column]!, matrix[column + 1]!, matrix[column + 2]!)),
+      fade: 0, color: [] } };
 }
 
 function createTraffic(quality: TrafficQuality = TRAFFIC_QUALITY_TIERS.high) {

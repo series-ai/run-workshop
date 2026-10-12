@@ -335,7 +335,7 @@ describe('R28 Float32 appearance codec', () => {
 });
 
 function addedAppearanceAttribute(geometry: BufferGeometry): InstancedBufferAttribute {
-  const original = new Set(['position', 'aCorner', 'aLamp', 'aImp', 'aFlow', 'aRoute', 'aFromAlpha']);
+  const original = new Set(['position', 'aCorner', 'aLamp', 'aImp', 'aFlow', 'aRoute', 'aFromAlpha', 'aTwinPose', 'aTwinState', 'aTwinLight']);
   const added = Object.entries(geometry.attributes).filter(([name]) => !original.has(name));
   expect(added).toHaveLength(1);
   const attribute = added[0]![1];
@@ -363,9 +363,9 @@ describe('R28 actual GPU storage and frozen motion identity', () => {
       const added = addedAppearanceAttribute(gpu.geometry);
       expect(added.count).toBe(20000);
       expect(added.array.byteLength).toBe(80000);
-      expect(hash(added.array)).toBe(hash(derived));
+      expect(hash(added.array.slice(2400))).toBe(hash(derived.slice(0, 17600)));
       for (const [name, source] of [['aImp', 'streamArcPhaseSeed'], ['aFlow', 'flow'], ['aRoute', 'route']] as const) {
-        expect(hash(gpu.geometry.getAttribute(name).array)).toBe(hash(attrs[source]));
+        expect(hash(gpu.geometry.getAttribute(name).array.slice(2400 * 4))).toBe(hash(attrs[source].slice(0, 17600 * 4)));
       }
     });
   });

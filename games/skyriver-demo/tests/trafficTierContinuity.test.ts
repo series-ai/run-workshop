@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { InstancedBufferGeometry, Mesh, Vector3 } from 'three';
+import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector3 } from 'three';
 import { carTrafficPlan, type CarPlan, createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
 import type { SkyriverTraffic, TrafficQuality } from '../src/render/trafficTypes';
 
@@ -11,7 +11,16 @@ function carRecord(traffic: SkyriverTraffic, id: number) {
   for (let row = 0; row < g.instanceCount; row += 1) {
     if (lod.getZ(row) === id) return { id, row, position: new Vector3(pos.getX(row), pos.getY(row), pos.getZ(row)), fade: fade.getX(row), sizeScale: fade.getY(row), trail: fade.getW(row), near: lod.getX(row), proxy: lod.getY(row), profile: g.getAttribute('aCarShape').getX(row) };
   }
-  throw new Error('R33_ACTUAL_CAR_ROW_MISSING:' + id);
+  const field = traffic.objects.find(object => object.name === 'skyriver.traffic.impostors');
+  const evidence = traffic.carEvidence(id);
+  if (!(field instanceof Mesh) || !evidence?.admitted) throw Error('R33_ACTUAL_CAR_ROW_MISSING:' + id);
+  const pose = field.geometry.getAttribute('aTwinPose'), state = field.geometry.getAttribute('aTwinState');
+  if (!pose || !state || state.getW(id) !== id) throw Error('R33_REAL_TWIN_REQUIRED');
+  expect(state.getX(id)).toBe(0);
+  const offset = id * 16;
+  return { id, row: -1, position: new Vector3(pose.array[offset + 12]!, pose.array[offset + 13]!, pose.array[offset + 14]!),
+    fade: state.getX(id), sizeScale: evidence.physicalScale, trail: evidence.trailModeWeight,
+    near: 1, proxy: 0, profile: evidence.profileIndex };
 }
 function createTraffic(quality: TrafficQuality = TRAFFIC_QUALITY_TIERS.high) {
   return createSkyriverTraffic({ seed: 424242, quality, maxCarCount: 2400, maxThrusterBudget: 2400, maxImpostors: 20000 });
@@ -75,7 +84,9 @@ describe('flyer continuity: actual interrupted tier transitions', () => {
       traffic.update(0, camera); traffic.setQuality(TRAFFIC_QUALITY_TIERS.low); traffic.update(0, camera); traffic.update(0.6, camera);
       traffic.setQuality(TRAFFIC_QUALITY_TIERS.high); traffic.update(0.6, camera); traffic.update(2, camera);
       save('count-retarget', traffic.stats());
-      expect(traffic.stats().activeCars).toBe(TRAFFIC_QUALITY_TIERS.high.carCount);
+      const admittedRequested = Array.from({ length: 2400 }, (_, id) => traffic.carEvidence(id))
+        .filter(evidence => evidence?.admitted && evidence.requested).length;
+      expect(admittedRequested).toBe(TRAFFIC_QUALITY_TIERS.high.carCount);
     } finally { traffic.dispose(); }
   });
 
@@ -166,10 +177,6 @@ describe('R33 actual rear approach at timed closure speed', () => {
         return Math.hypot(a[j + 12]! - target.position.x, a[j + 13]! - target.position.y, a[j + 14]! - target.position.z) < 0.01;
       }).some(Boolean));
       if (!(mesh instanceof InstancedMesh)) throw Error('R33_HULL_MISSING');
-      const slot = Array.from({ length: mesh.count }, (_, i) => i).find(i => {
-        const a = mesh.instanceMatrix.array, j = i * 16;
-        return Math.hypot(a[j + 12]! - target.position.x, a[j + 13]! - target.position.y, a[j + 14]! - target.position.z) < 0.01;
-      })!;
       let previousFade = Number.NaN, maxFrameFadeStep = 0;
       mesh.geometry.computeBoundingBox();
       const bounds = mesh.geometry.boundingBox;
@@ -179,17 +186,29 @@ describe('R33 actual rear approach at timed closure speed', () => {
         // Advance the real traffic. Then place the camera behind this same car.
         traffic.update(10 + sample.timeS, target.position);
         const current = carRecord(traffic, 100);
-        const streak = traffic.objects.find(o => o.name === 'skyriver.traffic.streaks') as Mesh;
-        const direction = streak.geometry.getAttribute('aCarDir');
-        const forward = new Vector3(direction.getX(current.row), direction.getY(current.row), direction.getZ(current.row)).normalize();
+        const field = traffic.objects.find(o => o.name === 'skyriver.traffic.impostors');
+        if (!(field instanceof Mesh)) throw Error('R33_NATIVE_TWIN_REQUIRED');
+        const pose = field.geometry.getAttribute('aTwinPose');
+        if (!(pose instanceof InstancedBufferAttribute)) throw Error('R33_NATIVE_TWIN_POSE_REQUIRED');
+        const offset = 100 * 16;
+        const forward = new Vector3(pose.array[offset + 8]!, pose.array[offset + 9]!, pose.array[offset + 10]!).normalize();
         const camera = current.position.clone().addScaledVector(forward, -sample.distanceM);
         traffic.update(10 + sample.timeS, camera);
-        const matrix = mesh.instanceMatrix.array, j = slot * 16;
+        const owner = traffic.carEvidence(100);
+        if (!owner?.admitted) throw Error('R33_PERMANENT_HULL_OWNER_MISSING');
+        const slot = owner.hullSlot;
+        const matrix = owner.drawn ? mesh.instanceMatrix.array : pose.array;
+        const j = (owner.drawn ? slot : 100) * 16;
+        if (owner.drawn) expect(owner.hullMeshName).toBe(mesh.name);
+        else { expect(sample.distanceM).toBe(1300); expect(slot).toBe(-1); }
         const scale = Math.hypot(matrix[j]!, matrix[j + 1]!, matrix[j + 2]!);
         const uploadedFade = mesh.geometry.getAttribute('aFade');
         expect(uploadedFade.itemSize).toBe(1);
         expect(uploadedFade.array).toBeInstanceOf(Float32Array);
-        const alpha = uploadedFade.getX(slot);
+        const twinState = field.geometry.getAttribute('aTwinState');
+        if (!(twinState instanceof InstancedBufferAttribute)) throw Error('R33_NATIVE_TWIN_STATE_REQUIRED');
+        const alpha = owner.drawn ? uploadedFade.getX(slot) : twinState.getX(100);
+        expect(alpha + twinState.getY(100)).toBeCloseTo(twinState.getZ(100), 6);
         const projectedExtentCssPx = bounds.getSize(new Vector3()).length() * current.sizeScale / (sample.distanceM * 0.0012);
         const expected = shippedHullResponse(sample.distanceM, 1, 1, projectedExtentCssPx);
         expect(scale).toBeCloseTo(current.sizeScale * expected.scale, 5);

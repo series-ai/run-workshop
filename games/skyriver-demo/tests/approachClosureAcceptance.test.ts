@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { InstancedBufferGeometry, InstancedMesh, Mesh, ShaderMaterial, Vector3 } from 'three';
+import { InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Mesh, ShaderMaterial, Vector3 } from 'three';
 import { createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
 import { TRAFFIC_APPEARANCE_PROFILES } from '../src/render/trafficAppearance';
 import { shippedHullResponse } from './support/flyerContinuityMatrix';
@@ -69,7 +69,18 @@ function actualCar(traffic: Traffic, carId: number) {
       sourceTierFade: traffic.carEvidence(carId)?.admitted ? 1 : 0,
       fade: fade.getX(slot), trailWeight: fade.getW(slot), totalShare };
   }
-  throw new Error('APPROACH_REAL_CAR_MISSING:' + carId);
+  const field = traffic.objects.find(object => object.name === 'skyriver.traffic.impostors');
+  const evidence = traffic.carEvidence(carId);
+  if (!(field instanceof Mesh) || !evidence?.admitted) throw Error('APPROACH_REAL_CAR_MISSING:' + carId);
+  const pose = field.geometry.getAttribute('aTwinPose'), state = field.geometry.getAttribute('aTwinState');
+  if (!(pose instanceof InstancedBufferAttribute) || !(state instanceof InstancedBufferAttribute)) throw Error('APPROACH_NATIVE_TWIN_REQUIRED');
+  expect(state.getW(carId)).toBe(carId); expect(state.getX(carId)).toBe(0);
+  const offset = carId * 16;
+  return { carId, slot: -1, position: new Vector3(pose.array[offset + 12]!, pose.array[offset + 13]!, pose.array[offset + 14]!),
+    direction: new Vector3(pose.array[offset + 8]!, pose.array[offset + 9]!, pose.array[offset + 10]!).normalize(),
+    profile: evidence.profileIndex, baseScale: Math.fround(evidence.physicalScale), sourceTierFade: 1,
+    fade: state.getX(carId), trailWeight: evidence.trailModeWeight, totalShare: state.getZ(carId) };
+
 }
 function actualHull(traffic: Traffic, car: ReturnType<typeof actualCar>) {
   let found: { mesh: InstancedMesh; slot: number } | null = null;
@@ -83,7 +94,7 @@ function actualHull(traffic: Traffic, car: ReturnType<typeof actualCar>) {
       found = { mesh: object, slot };
     }
   }
-  if (!found) throw new Error('APPROACH_REAL_HULL_MISSING');
+  if (!found && car.fade > 0) throw new Error('APPROACH_REAL_HULL_MISSING');
   return found;
 }
 function scaleSample(traffic: Traffic, carId: number, time: number, distanceM: number) {
@@ -91,9 +102,22 @@ function scaleSample(traffic: Traffic, carId: number, time: number, distanceM: n
   const camera = before.position.clone().addScaledVector(before.direction.clone().normalize(), -distanceM);
   traffic.update(time, camera);
   const car = actualCar(traffic, carId), hull = actualHull(traffic, car);
-  const matrix = hull.mesh.instanceMatrix.array, offset = hull.slot * 16;
-  hull.mesh.geometry.computeBoundingBox();
-  const box = hull.mesh.geometry.boundingBox;
+  const field = traffic.objects.find(object => object.name === 'skyriver.traffic.impostors');
+  if (!(field instanceof Mesh)) throw Error('APPROACH_NATIVE_TWIN_REQUIRED');
+  const pose = field.geometry.getAttribute('aTwinPose'), state = field.geometry.getAttribute('aTwinState');
+  if (!(pose instanceof InstancedBufferAttribute) || !(state instanceof InstancedBufferAttribute)) throw Error('APPROACH_NATIVE_TWIN_ATTRIBUTES_REQUIRED');
+  const matrix = hull ? hull.mesh.instanceMatrix.array : pose.array, offset = (hull ? hull.slot : carId) * 16;
+  const profile = hull?.mesh ?? traffic.objects.find(object => object.name === 'skyriver.traffic.' + TRAFFIC_APPEARANCE_PROFILES[car.profile]!.name);
+  if (!(profile instanceof InstancedMesh)) throw Error('APPROACH_NATIVE_PROFILE_REQUIRED');
+  profile.geometry.computeBoundingBox();
+  const box = profile.geometry.boundingBox;
+  expect(state.getW(carId)).toBe(carId);
+  expect(car.fade).toBe(state.getX(carId));
+  expect(car.fade + state.getY(carId)).toBeCloseTo(state.getZ(carId), 6);
+  expect(state.getZ(carId)).toBe(1);
+  expect(Array.from(matrix.slice(offset, offset + 16))).toEqual(Array.from(pose.array.slice(carId * 16, carId * 16 + 16)));
+  if (!hull) { expect(car.slot).toBe(-1); expect(state.getX(carId)).toBe(0); expect(state.getY(carId)).toBe(1); }
+
   if (!box) throw Error('APPROACH_REAL_HULL_BOUNDS_MISSING');
   const actualDistance = camera.distanceTo(car.position);
   const material = actualStreak(traffic).material;
@@ -103,7 +127,8 @@ function scaleSample(traffic: Traffic, carId: number, time: number, distanceM: n
   return { carId, distanceM: camera.distanceTo(car.position),
     scale: Math.hypot(matrix[offset]!, matrix[offset + 1]!, matrix[offset + 2]!),
     baseScale: car.baseScale, sourceTierFade: car.sourceTierFade, projectedExtentCssPx,
-    aFade: hull.mesh.geometry.getAttribute('aFade').getX(hull.slot),
+    aFade: hull ? hull.mesh.geometry.getAttribute('aFade').getX(hull.slot) : state.getX(carId),
+    twinShare: state.getY(carId), totalShare: state.getZ(carId), nativeSource: hull ? 'hull' : 'twin',
     matrix: Array.from(matrix.slice(offset, offset + 16)), camera: camera.toArray(),
     rendererTimeSeconds: time, hull };
 }
@@ -184,6 +209,7 @@ describe('capture acceptance: actual constant-size traffic buffers', () => {
     try {
       traffic.update(10, { x: 0, y: 1500, z: 0 });
       const sample = scaleSample(traffic, 100, 10, 200);
+      if (!sample.hull) throw Error('APPROACH_FAULT_CONTROL_HULL_REQUIRED');
       const attribute = sample.hull.mesh.geometry.getAttribute('aFade');
       const original = attribute.getX(sample.hull.slot);
       const input = { distanceM: sample.distanceM, sourceTierFade: sample.sourceTierFade, projectedExtentCssPx: sample.projectedExtentCssPx, fade: original };
@@ -229,6 +255,7 @@ describe('capture acceptance: actual constant-size traffic buffers', () => {
       traffic.update(10, { x: 0, y: 1500, z: 0 });
       const sample = scaleSample(traffic, 100, 10, 1190);
       expect(acceptance.checkPhysicalScale([sample]).pass).toBe(true);
+      if (!sample.hull) throw Error('APPROACH_FAULT_CONTROL_HULL_REQUIRED');
       const matrix = sample.hull.mesh.instanceMatrix.array, offset = sample.hull.slot * 16;
       for (let component = 0; component < 12; component += 1) matrix[offset + component] = matrix[offset + component]! * 1.2;
       const fault = { ...sample, scale: Math.hypot(matrix[offset]!, matrix[offset + 1]!, matrix[offset + 2]!) };

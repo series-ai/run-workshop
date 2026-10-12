@@ -164,6 +164,17 @@ export interface TrafficCarEvidence {
   readonly projectionMode: 'view-frame' | 'sphere-compatibility';
   readonly trailMode: TrafficTrailMode;
   readonly trailModeWeight: number;
+  readonly cpu?: TrafficCpuTwinEvidence;
+}
+
+export interface TrafficCpuTwinEvidence {
+  readonly twinSlot: number;
+  readonly hullShare: number;
+  readonly twinShare: number;
+  readonly totalShare: number;
+  readonly uploadGeneration: number;
+  readonly twinPose?: readonly number[] | null;
+  readonly twinState?: readonly number[] | null;
 }
 
 /**
