@@ -77,8 +77,6 @@ import {
   IMPOSTOR_INTENSITY as SHARED_IMPOSTOR_INTENSITY,
   TRAIL_MAX_CAR_LENGTHS as SHARED_TRAIL_MAX_CAR_LENGTHS,
   trafficRenderProfile,
-  trafficCpuTierFade,
-  trafficCpuTierProgress,
   trafficDistanceDim,
   trafficThinFarAlpha,
   trafficTrailModeBaseWeight,
@@ -2401,11 +2399,7 @@ if (vTrafficGlass > 0.5) {
   // ---- Mutable tier state. Written by setQuality(), read by the hot loop.
   const groupActive = new Int32Array(RENDER_ARCHETYPES);
   let activeCars = 0;
-  let streakBudget = 0;
   let streaksUsed = 0;
-  const cpuTierAlpha = new Float32Array(maxCarCount);
-  const cpuTierFromAlpha = new Float32Array(maxCarCount);
-  for (let car = 0; car < options.quality.carCount; car += 1) cpuTierAlpha[car] = 1;
 
 
   // ---- R11 stream geometry: centre (x across, y) of stream k at canyon arc length v.
@@ -2603,32 +2597,7 @@ if (vTrafficGlass > 0.5) {
   // ---- R15 tier transitions (glitch fix): a quality change no longer drops or adds 1,200 cars in one
   // frame. The larger set stays drawn for TIER_FADE_S while the cars beyond the smaller count fade.
   const TIER_FADE_S = IMPOSTOR_TIER_FADE_S;
-  let tierFrom = -1;
-  let tierTo = options.quality.carCount;
-  let tierChangeT = -1;
-  let tierPending = false;
-  let tierBudget = 0;
-  function applyTierTransition(t: number): void {
-    if (tierPending) { tierChangeT = t; tierPending = false; }
-    if (tierFrom < 0) return;
-    const progress = trafficCpuTierProgress(t, tierChangeT, TIER_FADE_S);
-    for (let car = 0; car < maxCarCount; car += 1) {
-      cpuTierAlpha[car] = trafficCpuTierFade(car, tierFrom, tierTo, progress, cpuTierFromAlpha);
-    }
-    if (t - tierChangeT >= TIER_FADE_S || t < tierChangeT) {
-      if (t < tierChangeT) {
-        for (let car = 0; car < maxCarCount; car += 1) cpuTierAlpha[car] = car < tierTo ? 1 : 0;
-      }
-      tierFrom = -1;
-      streakBudget = tierBudget;
-      setActiveCount(tierTo);
-    }
-  }
-  function tierFadeFor(car: number): number {
-    return cpuTierAlpha[car] ?? 0;
-  }
-
-  // ---- R16 light trails: per-tier budget, crossfaded on a tier change like the car counts.
+  // R16 light trails: per-tier budget, crossfaded on a tier change like the car counts.
   let trailFrom: TrafficTrailMode = options.quality.trails;
   let trailTo: TrafficTrailMode = options.quality.trails;
   let trailChangeT = -1e9;
@@ -2666,16 +2635,6 @@ if (vTrafficGlass > 0.5) {
   }
   function setTrailsAllowed(allowed: boolean): void {
     trailsAllowed = allowed;
-  }
-  function setActiveCount(n: number): void {
-    activeCars = n;
-    for (let archetype = 0; archetype < RENDER_ARCHETYPES; archetype += 1) {
-      const group = groupCars[archetype];
-      let active = 0;
-      while (active < group.length && group[active] < n) active += 1;
-      groupActive[archetype] = active;
-      meshes[archetype].count = active;
-    }
   }
   // R12 perf: each stream's centre line is baked once into a path table (8 m steps around the loop),
   // so a car costs one table lookup. R18: the table is shared with the GPU impostor cars
@@ -2767,7 +2726,6 @@ if (vTrafficGlass > 0.5) {
     if (quality.thrusterBudget > streakCapacity) fail('SKYRIVER_TRAFFIC_TIER_GLOW_OVER_CAPACITY');
 
     requestedPrefix = quality.carCount;
-    streakBudget = quality.thrusterBudget;
     impostorTier = quality.impostors;
     retargetImpostors();
     if (quality.trails !== trailTo) {
