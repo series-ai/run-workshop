@@ -14,7 +14,7 @@ vi.mock('../src/render/signMedia', async importOriginal => {
   const original = await importOriginal<typeof import('../src/render/signMedia')>();
   return { ...original, createSignMediaAtlas: () => ({ ...original.deriveSignMediaLayout(), texture: new THREE.Texture(), dispose() {} }) };
 });
-import { SkyriverCity, deriveRoofDetails, deriveCityMasses, deriveCityTrims, deriveFacadeFaces, deriveFarTowers, deriveHeroBlades, deriveNeonSigns, skyriverTrimBlocksHero, trimMaterialOwnerSeed, buildingSeedOf, skyriverTrimSourceTermId, placeNeonSign, warpBoxPoint, warpRigid, SKYRIVER_CITY, SKYRIVER_CITY_SHADER_SOURCE, SKYRIVER_TRIM_ROOF_PLANT } from '../src/render/city';
+import { SkyriverCity, deriveRoofDetails, deriveCityMasses, deriveCityTrims, deriveFacadeFaces, deriveFarTowers, deriveHeroBlades, deriveNeonSigns, skyriverTrimBlocksHero, trimMaterialOwnerSeed, buildingSeedOf, skyriverTrimSourceTermId, placeNeonSign, warpBoxPoint, warpRigid, SKYRIVER_CITY, SKYRIVER_CITY_SHADER_SOURCE, SKYRIVER_TRIM_ROOF_PLANT, SKYRIVER_TRIM_SKYBRIDGE } from '../src/render/city';
 import { deriveCityLayout } from '../src/sim/derive';
 import { canyonBendApexes, warpCanyon } from '../src/render/canyonWarp';
 import { presentCityLayout } from '../src/render/presentationLayout';
@@ -42,14 +42,18 @@ describe('R35 independent dark roof details', () => {
   it.each(SEEDS)('preserves identity and appends bounded real supported primitives to the rebuilt geometry for seed %i', seed => {
     const old = baseline.seeds.find(r => r.seed === seed)!;
     const layout = presentCityLayout(deriveCityLayout(seed)), masses = deriveCityMasses(layout), trims = deriveCityTrims(layout), detail = deriveRoofDetails(layout);
-    expect(detail.oldTrimCount).toBe(trims.count - detail.records.length); expect(detail.totalTrimCount).toBe(trims.count);
+    expect(detail.oldTrimCount).toBe(detail.totalTrimCount - detail.records.length);
+    // The roof-detail suffix owns [oldTrimCount, totalTrimCount); the R49 kit owns every row past it.
+    const kitRows = Array.from({ length: trims.count - detail.totalTrimCount }, (_, i) => detail.totalTrimCount + i);
+    expect(kitRows.length).toBeGreaterThan(0);
+    for (const row of kitRows) expect(trims.kind[row]).toBe(SKYRIVER_TRIM_SKYBRIDGE);
     assertR36PreservedIdentity(layout);
     expect(jsonHash(deriveFarTowers(layout))).toBe(old.hashes.far);
     expect(deriveFacadeFaces(layout).length).toBeGreaterThan(0);
     expect(deriveHeroBlades(layout)).toHaveLength(42);
     expect(deriveNeonSigns(layout).count).toBeGreaterThan(0);
     expect(detail.records.length).toBeGreaterThan(0);
-    expect(detail.records.length).toBe(trims.count - detail.oldTrimCount);
+    expect(detail.records.length).toBe(detail.totalTrimCount - detail.oldTrimCount);
     expect(detail.records.length).toBeLessThanOrEqual(Math.min(1800, SKYRIVER_CITY.maxTrims - detail.oldTrimCount));
     expect(trims.count).toBeLessThanOrEqual(SKYRIVER_CITY.maxTrims);
     expect(new Set(detail.records.map(r => r.trimIndex)).size).toBe(detail.records.length);
@@ -94,7 +98,7 @@ describe('R35 independent dark roof details', () => {
         const prior = baseline.factory.find(r => r.seed === seed && r.mode === mode)!, packed = city.getRoofDetailEvidence(), trim = instanced(city.group, 'skyriver.city.trim'), tower = instanced(city.group, 'skyriver.city.towers');
         const heroesDerived = deriveHeroBlades(layout), legacySourceIds = Array.from({ length: derivation.oldTrimCount }, (_, i) => i).filter(i => !skyriverTrimBlocksHero(trims, i, heroesDerived));
         const legacyDrawnCount = legacySourceIds.length;
-        expect(packed.oldTrimCount).toBe(derivation.oldTrimCount); expect(packed.legacyDrawnCount).toBe(legacyDrawnCount); expect(packed.totalTrimCount).toBe(trims.count); expect(packed.uploadedTotalCount).toBe(trim.count);
+        expect(packed.oldTrimCount).toBe(derivation.oldTrimCount); expect(packed.legacyDrawnCount).toBe(legacyDrawnCount); expect(packed.totalTrimCount).toBeLessThanOrEqual(trims.count); expect(packed.uploadedTotalCount).toBe(trim.count);
         expect(packed.records.length).toBe(derivation.records.length); expect(packed.acceptedByStratum).toEqual(derivation.acceptedByStratum);
         const heroes = sourceArtworkBoxes(heroesDerived, deriveFacadeFaces(layout), canyonBendApexes(900), warpRigid, warpCanyon), uploaded = [0, 0, 0], excluded = [0, 0, 0], drawnBoxes: RoofBox[] = [];
         const signs = mesh(city.group, 'skyriver.city.signs'), draw = city.signMountEvidence();
@@ -124,7 +128,9 @@ describe('R35 independent dark roof details', () => {
           for (const key of ['x', 'y', 'z', 'hx', 'hy', 'hz', 'c', 's'] as const) expect(Math.abs(box[key] - expected[key])).toBeLessThanOrEqual(tolerance);
           drawnBoxes.push(box);
         }
-        expect(uploaded).toEqual(packed.uploadedByStratum); expect(excluded).toEqual(packed.heroExcludedByStratum); expect(trim.count).toBe(legacyDrawnCount + drawnBoxes.length);
+        const kitRows2 = Array.from({ length: trims.count - derivation.totalTrimCount }, (_, i) => derivation.totalTrimCount + i);
+        const kitDrawnCount = kitRows2.filter(row => !skyriverTrimBlocksHero(trims, row, heroesDerived)).length;
+        expect(uploaded).toEqual(packed.uploadedByStratum); expect(excluded).toEqual(packed.heroExcludedByStratum); expect(trim.count).toBe(legacyDrawnCount + drawnBoxes.length + kitDrawnCount);
         for (const i of [0, 1, 2]) expect(uploaded[i]! + excluded[i]!).toBe(packed.acceptedByStratum[i]);
         const counts = city.sourceCounts();
         expect(counts.heroSigns).toBe(prior.sourceCounts.heroSigns); expect(counts.heroSpillSlots).toBe(prior.sourceCounts.heroSpillSlots);

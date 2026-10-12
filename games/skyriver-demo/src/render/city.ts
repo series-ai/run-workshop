@@ -5356,7 +5356,15 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
     retainedMassSupportCache.delete(layout.seed);
     throw error;
   }
-  count = detailResult.totalTrimCount;
+  const skybridgeKit = appendSkybridgeKit(
+    rows,
+    { cx, cy, cz, sx, sy, sz, kind, seedValue, owner: finalOwners, spanTo },
+    detailResult.totalTrimCount,
+    cap,
+    ownerOf,
+    new DeterministicRandom(layout.seed).fork('skyriver.city.skybridge.kit'),
+  );
+  count = skybridgeKit.totalTrimCount;
   roofDetailCache.set(layout.seed, detailResult.derivation);
 
   const trims: SkyriverCityTrims = { ...legacyTrims, count };
@@ -6496,6 +6504,129 @@ function roofDetailMakeCandidateObb(
   if (frame) warpBoxPoint(frame, fx, fz, roofDetailWarp);
   else warpRigid(fx, fz, anchorV, roofDetailWarp);
   return roofDetailBox(roofDetailWarp.x, fy, roofDetailWarp.z, fsx, fsy, fsz, roofDetailWarp.heading);
+}
+
+/** R49 skybridge kit record: one structural or decorative box, tied to the deck it belongs to. */
+export interface SkybridgeKitRecord {
+  readonly trimIndex: number;
+  readonly deckIndex: number;
+  readonly type: 'deck' | 'stack' | 'pod' | 'hanger' | 'pylon';
+  readonly seed: number;
+}
+
+/**
+ * R49 skybridge kit: extra spans of varied sizes and structures, appended AFTER the roof-detail
+ * suffix so the legacy prefix and the shared seeded stream stay byte-identical. Placement is
+ * restricted to traffic-free height windows measured in
+ * .plans/skybridges-clearance-proof.md: the traffic strata leave empty bands, so a bridge whose
+ * whole group stays inside one window cannot touch any traffic envelope at any x/z. Every box
+ * draws from the kit's own forked stream; one seed per bridge keeps its boxes on one lighting look.
+ */
+function appendSkybridgeKit(
+  rows: readonly { readonly left: SkyriverTower; readonly right: SkyriverTower }[],
+  storage: RoofDetailStorage,
+  startIndex: number,
+  capacity: number,
+  ownerOf: (tower: SkyriverTower) => SkyriverTrimOwner,
+  random: DeterministicRandom,
+): { readonly totalTrimCount: number; readonly records: SkybridgeKitRecord[] } {
+  const records: SkybridgeKitRecord[] = [];
+  const placed: { readonly x: number; readonly y: number; readonly z: number;
+    readonly ex: number; readonly ey: number; readonly ez: number }[] = [];
+  // Kit boxes may touch the ledges and bands of the tower faces they attach to (that is what holds
+  // them to their owner), so the collision check is against kit boxes only.
+  const clashes = (x: number, y: number, z: number, ex: number, ey: number, ez: number): boolean => {
+    for (const box of placed) {
+      if (Math.abs(x - box.x) * 2 < ex + box.ex && Math.abs(y - box.y) * 2 < ey + box.ey
+        && Math.abs(z - box.z) * 2 < ez + box.ez) return true;
+    }
+    return false;
+  };
+  let next = startIndex;
+  const write = (
+    type: SkybridgeKitRecord['type'], x: number, y: number, z: number,
+    ex: number, ey: number, ez: number,
+    owner: SkyriverTrimOwner, to: SkyriverTrimOwner | null, seed: number, deckIndex: number,
+  ): void => {
+    // Hard invariants: the free-flight box is untouched, and no kit box ever overlaps another box.
+    if (Math.abs(z) - Math.abs(ez) <= 400) {
+      fail('SKYRIVER_SKYBRIDGE_KIT_FREE_FLIGHT');
+    }
+    if (clashes(x, y, z, ex, ey, ez)) return;
+    if (next >= capacity) fail('SKYRIVER_SKYBRIDGE_KIT_CAP_EXCEEDED');
+    storage.cx[next] = x; storage.cy[next] = y; storage.cz[next] = z;
+    storage.sx[next] = ex; storage.sy[next] = ey; storage.sz[next] = ez;
+    storage.kind[next] = SKYRIVER_TRIM_SKYBRIDGE;
+    storage.seedValue[next] = seed;
+    storage.owner[next] = owner; storage.spanTo[next] = to;
+    records.push({ trimIndex: next, deckIndex, type, seed });
+    placed.push({ x, y, z, ex, ey, ez });
+    next += 1;
+  };
+
+  // Traffic-free deck-centre windows. A bridge group reaches ~60 m below its deck centre (the end
+  // columns) and ~32 m above (the end houses), so these are the measured windows already shrunk by
+  // those extents. Proven by .plans/skybridges-clearance-proof.md; tests/r49BridgeClearance.test.ts
+  // re-proves the windows on every run.
+  const WINDOWS: ReadonlyArray<readonly [number, number]> = [[3017, 3089], [3267, 3309], [3547, 5200]];
+
+  let deckIndex = 0;
+  for (const { left, right } of rows) {
+    if (deckIndex >= 12) break;
+    const leftFace = -(Math.abs(left.x) - left.width * 0.5);
+    const rightFace = Math.abs(right.x) - right.width * 0.5;
+    const span = rightFace - leftFace;
+    if (span <= 60) continue;
+    const top = Math.min(left.height, right.height) - 30;
+    const open: Array<readonly [number, number]> = [];
+    for (const [lo, hi] of WINDOWS) {
+      const upper = Math.min(hi, top - 20);
+      if (upper >= lo + 24) open.push([lo, upper]);
+    }
+    if (open.length === 0) continue;
+    // One bridge per open window on this row, so short rows still contribute more than one span.
+    for (const band of open) {
+      if (deckIndex >= 12) break;
+    const level = band[0] + random.nextInt(0, 1000) / 1000 * Math.max(band[1] - band[0], 0);
+    const mid = (leftFace + rightFace) * 0.5;
+    const z = left.z + (random.nextInt(-1000, 1000) / 1000) * 20;
+    const owner = ownerOf(left);
+    const to = ownerOf(right);
+    const seed = random.nextInt(0, 9999) / 9999;
+    // A thin walkway up to a multi-deck block: the silhouette has to differ at distance.
+    const ey = 9 + random.nextInt(0, 140) / 10;
+    const ez = 16 + random.nextInt(0, 180) / 10;
+    write('deck', mid, level, z, span, ey, ez, owner, to, seed, deckIndex);
+    // Double deck: a second, thinner span stacked below with an air gap. Full span, so it also
+    // holds both owners.
+    if (random.nextInt(0, 99) < 30) {
+      const stackEy = ey * 0.8;
+      write('stack', mid, level - (ey + stackEy) * 0.5 - (6 + random.nextInt(0, 60) / 10), z,
+        span, stackEy, ez * 0.8, owner, to, seed, deckIndex);
+    }
+    // Girders: full-span beams below the deck.
+    const ribs = 1 + random.nextInt(0, 2);
+    for (let r = 0; r < ribs; r += 1) {
+      const drop = 12 + random.nextInt(0, 180) / 10;
+      write('hanger', mid, level - ey * 0.5 - drop * 0.5, z, span, drop, ez * 0.55, owner, to, seed, deckIndex);
+    }
+    // End houses and columns at both faces: wide enough to touch the tower they hold to.
+    for (const sideSign of [-1, 1] as const) {
+      const endX = mid + sideSign * span * 0.44;
+      const near = sideSign < 0 ? owner : to;
+      const far = sideSign < 0 ? to : owner;
+      if (random.nextInt(0, 99) < 45) {
+        write('pod', endX, level + ey * 0.3, z, Math.max(span * 0.14, 12), ey * 2.2, ez * 1.5,
+          near, far, seed, deckIndex);
+      }
+      const columnEy = ey + 24 + random.nextInt(0, 200) / 10;
+      write('pylon', endX, level - ey * 0.5 - columnEy * 0.5 + 4, z, Math.max(span * 0.13, 11),
+        columnEy, ez * 1.1, near, far, seed, deckIndex);
+    }
+    deckIndex += 1;
+    }
+  }
+  return { totalTrimCount: next, records };
 }
 
 function appendRoofDetailSuffix(

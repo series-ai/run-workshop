@@ -66,8 +66,8 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "d67e3bb8c51015987cfacdb440e85d2f8ec2bc6c7dc37e3050dc045eee7e7eea",
-    "byteLength": 662245
+    "sha256": "a5ffef1deaed4de4356e6363269deca26ed1443e0cc3d0b148fb7f057247c4c7",
+    "byteLength": 668566
   },
   {
     "path": "src/render/citySnapshotCodec.ts",

@@ -9,9 +9,12 @@ import { quantize, windowCellProfile } from '../src/render/structureMaterial';
 import { readActualCityAsset } from './support/r40AssetOracle';
 import { withoutR43bWindowCells } from './support/r43bTowerSeparation';
 
+// Re-recorded when the R49 skybridge kit first extended the derived trims: the kit appends rows
+// after the roof-detail suffix on its own seeded stream, so the derived graph changes deliberately
+// while the legacy prefix stays byte-identical.
 const SEALED_GRAPH_HASHES = {
-  node: '8274354bfae5f02aa6b7b7af1e60360cbbf8938280a65ac88a4c8c4582fe238e',
-  browser: 'aac02ce040fff65ea202b509b5264c17d5d2fb1b339276fbba54be6886be1742',
+  node: 'a87ea996cf6829b64f792c7e22dc543b98d018f3eb264d78dc3e968875e2b165',
+  browser: '02c246f77af85e8b1f0c471c467b2e3305ee84b023a915421646efe36a24273a',
 } as const;
 
 describe('R43b independent tower window contracts', () => {

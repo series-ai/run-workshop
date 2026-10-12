@@ -163,7 +163,9 @@ describe('R29 independent building palette and value controls', () => {
       const detail = city.getRoofDetailEvidence();
       const prefixIds = Array.from({ length: detail.oldTrimCount }, (_, i) => i).filter(i => !skyriverTrimBlocksHero(trims, i, heroes));
       const suffixRows = detail.records.filter(r => r.drawState === 'drawn').sort((a, b) => a.drawIndex! - b.drawIndex!);
-      const sourceIds = [...prefixIds, ...suffixRows.map(r => r.trimIndex)];
+      const sourceIds = [...prefixIds, ...suffixRows.map(r => r.trimIndex),
+        ...Array.from({ length: trims.count - detail.totalTrimCount }, (_, i) => detail.totalTrimCount + i)
+          .filter(row => !skyriverTrimBlocksHero(trims, row, heroes))];
       for (const [i, row] of suffixRows.entries()) expect(row.drawIndex).toBe(prefixIds.length + i);
       expect(trim.count).toBe(sourceIds.length);
       for (let i = 0; i < trim.count; i += 1) {

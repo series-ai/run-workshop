@@ -313,7 +313,11 @@ describe('R37 real full-loop sign mounts', () => {
     expect(scene.signs.count).toBe(313);
     expect(scene.signs.heroCount).toBe(42);
     expect(scene.signs.ordinaryCount).toBe(271);
-    expect(scene.solids).toHaveLength(20684);
+    // The R49 skybridge kit appends trim solids after the frozen inventory; the inventory itself
+    // stays bound by the identity hash below.
+    const detail = C.deriveRoofDetails(scene.layout);
+    const trims = C.deriveCityTrims(scene.layout);
+    expect(scene.solids).toHaveLength(20684 + (trims.count - detail.totalTrimCount));
     expect(scene.signs.acceptedByLoopSection).toEqual([17, 40, 30, 36, 10, 82, 34, 22]);
     // The frozen CPU source anchor differs from the frozen browser source at slot 7.
     expect(identityHash(scene.signs)).toBe('e262f3e635495911b5a251dbe953b48c4f63217bd0a78e6c5ecae4a195395b8e');
