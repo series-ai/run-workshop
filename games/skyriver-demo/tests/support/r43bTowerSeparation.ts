@@ -1,3 +1,4 @@
+import { withoutR43cFacadeGrammar } from './r43cFacadeGrammar';
 import windowDeltas from '../fixtures/r43b-window-shader-deltas.json';
 import materialChromaDeltas from '../fixtures/r43b-material-chroma-shader-deltas.json';
 
@@ -15,6 +16,7 @@ export function withoutR43bMaterialChroma(source: string, key: string): string {
 
 /** Restore only the frozen R43b window changes before the R29 shader hash check. */
 export function withoutR43bWindowCells(source: string, key: string): string {
+  source = withoutR43cFacadeGrammar(source, key);
   const deltas = key === 'towerVertex' ? windowDeltas.towerVertex
     : key === 'towerFragment' ? windowDeltas.towerFragment : [];
   for (const { approved } of deltas) {

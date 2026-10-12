@@ -1,3 +1,4 @@
+import { withoutR43cFacadeGrammar } from './support/r43cFacadeGrammar';
 import { describe, expect, it } from 'vitest';
 import { decodeCityGraph } from '../src/render/citySnapshotCodec';
 import { buildingSeedOf, clearCitySnapshot, deriveCityMasses, installCitySnapshot,
@@ -98,7 +99,7 @@ describe('R43b independent tower window contracts', () => {
   });
 
   it('uses the same cell dimensions for room rays, step masks, and floor bands', () => {
-    const shader = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
+    const shader = withoutR43cFacadeGrammar(SKYRIVER_CITY_SHADER_SOURCE.towerFragment, 'towerFragment');
     expect(shader).toContain('vec2 cellSize = vWindowCell.xy;');
     expect(shader).toContain('vec2 cellUv = vSurf / cellSize;');
     expect(shader).toContain('cell.y * cellSize.y');

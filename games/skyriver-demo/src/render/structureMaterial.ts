@@ -383,3 +383,108 @@ void structureMaterialProfile( float q, float faceId, out float family, out floa
   }
 }
 `;
+
+export interface WindowPaneProfile {
+  readonly family: number;
+  readonly secondary: number;
+  readonly bandFloors: 3 | 4;
+  readonly corner: 0 | 1;
+}
+
+/** Return the pane grammar profile from the owner seed, apart from its material family. */
+export function windowPaneProfile(q: number): WindowPaneProfile {
+  // The largest intermediate is 4,112,230, below the Float32 exact integer limit.
+  const owner = ((q % 16384) * 251 + 97) % 16384;
+  const family = owner % 4;
+  const secondary = (family + 1 + Math.floor(owner / 4) % 3) % 4;
+  return {
+    family,
+    secondary,
+    bandFloors: 3 + Math.floor(owner / 12) % 2 as 3 | 4,
+    corner: Math.floor(owner / 24) % 2 as 0 | 1,
+  };
+}
+
+/** This profile uses exact integer arithmetic on both CPU and GPU. */
+export const WINDOW_PANE_PROFILE_GLSL = /* glsl */ `
+vec4 windowPaneProfile( float q ) {
+  float owner = mod( mod( q, 16384.0 ) * 251.0 + 97.0, 16384.0 );
+  float family = mod( owner, 4.0 );
+  float secondary = mod( family + 1.0 + mod( floor( owner / 4.0 ), 3.0 ), 4.0 );
+  float bandFloors = 3.0 + mod( floor( owner / 12.0 ), 2.0 );
+  float corner = mod( floor( owner / 24.0 ), 2.0 );
+  return vec4( family, secondary, bandFloors, corner );
+}
+`;
+
+/** One rectangular room belongs to each pane in a band and bay. */
+export const WINDOW_PANE_GEOMETRY_GLSL = /* glsl */ `
+struct WindowPane {
+  vec2 uv;
+  vec2 roomSize;
+  vec2 bayId;
+  vec2 roomId;
+  float sd;
+  float area;
+};
+
+WindowPane windowPaneGeometry(
+  vec2 surf, vec2 cellSize, vec2 faceHalf, float floorWorldOffset, vec4 profile
+) {
+  const float area = 0.4756;
+  float floorIndex = floor( ( surf.y + floorWorldOffset ) / cellSize.y );
+  float bandIndex = floor( floorIndex / profile.z );
+  float family = mod( bandIndex, 2.0 ) < 0.5 ? profile.x : profile.y;
+  float bayWidth;
+  if ( family < 0.5 ) bayWidth = clamp( 3.0 * cellSize.x, 2.0 * cellSize.y, 2.9 * cellSize.y );
+  else if ( family < 1.5 ) bayWidth = clamp( cellSize.x, 0.8 * cellSize.y, 1.25 * cellSize.y );
+  else if ( family < 2.5 ) bayWidth = clamp( cellSize.x, 0.7 * cellSize.y, 1.2 * cellSize.y );
+  else bayWidth = clamp( cellSize.x, 0.59 * cellSize.y, 0.82 * cellSize.y );
+  float bayX = floor( ( surf.x + faceHalf.x ) / bayWidth );
+  float bayStart = bayX * bayWidth - faceHalf.x;
+  float bayLocal = ( surf.x - bayStart ) / bayWidth;
+  float paneId = 0.0;
+  vec2 center = vec2( bayStart + 0.5 * bayWidth,
+    ( floorIndex + 0.5 ) * cellSize.y - floorWorldOffset );
+  vec2 size;
+  if ( family < 0.5 ) {
+    float paneShare;
+    if ( bayLocal < 0.2 ) { paneShare = 0.2; center.x = bayStart + 0.1 * bayWidth; }
+    else if ( bayLocal < 0.8 ) { paneShare = 0.6; paneId = 1.0; }
+    else { paneShare = 0.2; paneId = 2.0; center.x = bayStart + 0.9 * bayWidth; }
+    size = vec2( paneShare * bayWidth * area / 0.72, 0.72 * cellSize.y );
+  } else if ( family < 1.5 ) {
+    size = vec2( 0.97 * bayWidth, area / 0.97 * cellSize.y );
+  } else if ( family < 2.5 ) {
+    if ( mod( bayX, 2.0 ) < 0.5 ) {
+      size = vec2( area / 0.86 * bayWidth, 0.86 * cellSize.y );
+    } else {
+      paneId = step( 0.5, fract( ( surf.y + floorWorldOffset ) / cellSize.y ) );
+      center.y = ( floorIndex + 0.25 + 0.5 * paneId ) * cellSize.y - floorWorldOffset;
+      size = vec2( area / 0.68 * bayWidth, 0.34 * cellSize.y );
+    }
+  } else {
+    size = vec2( area / 0.89 * bayWidth, 0.89 * cellSize.y );
+  }
+  float cornerBay = step( faceHalf.x - 1.25 * bayWidth, abs( bayStart + 0.5 * bayWidth ) );
+  if ( cornerBay > 0.5 && profile.w > 0.5 ) {
+    center = vec2( bayStart + 0.5 * bayWidth, ( floorIndex + 0.5 ) * cellSize.y - floorWorldOffset );
+    size = vec2( area / 0.8 * bayWidth, 0.8 * cellSize.y );
+    paneId = 3.0;
+  } else if ( cornerBay > 0.5 ) {
+    float aspect = size.x / size.y;
+    float stretch = min( 1.12, sqrt( 2.5 / aspect ) );
+    size *= vec2( stretch, 1.0 / stretch );
+  }
+  WindowPane pane;
+  vec2 local = surf - center;
+  vec2 edge = abs( local ) - 0.5 * size;
+  pane.uv = local / size + 0.5;
+  pane.roomSize = size;
+  pane.bayId = vec2( bayX, floorIndex );
+  pane.roomId = vec2( bayX * 4.0 + paneId, floorIndex );
+  pane.sd = ( length( max( edge, vec2( 0.0 ) ) ) + min( max( edge.x, edge.y ), 0.0 ) ) / cellSize.y;
+  pane.area = area;
+  return pane;
+}
+`;

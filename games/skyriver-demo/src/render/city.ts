@@ -34,7 +34,7 @@
 import { DeterministicRandom } from '@series-inc/rundot-syncplay';
 import * as THREE from 'three';
 
-import { decodeCard, encodeCard, MATERIAL_CHROMA_GLSL, quantize, SKYRIVER_STRUCTURE_MATERIAL_GLSL, windowCellProfile, WINDOW_CELL_PROFILE_GLSL } from './structureMaterial.js';
+import { decodeCard, encodeCard, MATERIAL_CHROMA_GLSL, quantize, SKYRIVER_STRUCTURE_MATERIAL_GLSL, windowCellProfile, WINDOW_CELL_PROFILE_GLSL, WINDOW_PANE_PROFILE_GLSL, WINDOW_PANE_GEOMETRY_GLSL } from './structureMaterial.js';
 import { WINDOW_PALETTE_GLSL, windowPaletteCode, windowPaletteCodeFromQ, windowPaletteHash, windowPaletteMean } from './windowPalette';
 
 import type { SkyriverCityLayout, SkyriverTower } from '../sim/derive';
@@ -9716,11 +9716,13 @@ varying float vDistrict;
 flat varying float vMaterial;
 flat varying float vWindowPalette;
 flat varying vec4 vWindowCell;
+flat varying vec4 vWindowPane;
 flat varying float vEmissionAllowed;
 
 #include <fog_pars_vertex>
 ${WINDOW_PALETTE_GLSL}
 ${WINDOW_CELL_PROFILE_GLSL}
+${WINDOW_PANE_PROFILE_GLSL}
 
 void main() {
   vec3 transformed = vec3( position );
@@ -9759,6 +9761,7 @@ void main() {
   float ownerQ = floor(clamp(aMaterial, 0.0, 1.0 - 1.0 / 65536.0) * 65536.0);
   vWindowPalette = windowPaletteCodeFromQ(ownerQ, aDistrict);
   vWindowCell = windowCellProfile(ownerQ);
+  vWindowPane = windowPaneProfile(ownerQ);
 
   vec4 world = modelMatrix * instanceMatrix * vec4( transformed, 1.0 );
   vWorldPos = world.xyz;
@@ -9811,6 +9814,7 @@ varying float vDistrict;
 flat varying float vMaterial;
 flat varying float vWindowPalette;
 flat varying vec4 vWindowCell;
+flat varying vec4 vWindowPane;
 flat varying float vEmissionAllowed;
 
 // --- T7-4 interior mapping ------------------------------------------------------------------------
@@ -9901,6 +9905,7 @@ ${SKYRIVER_STRUCTURE_MATERIAL_GLSL}
 ${MATERIAL_CHROMA_GLSL}
 ${WINDOW_PALETTE_GLSL}
 ${SKYRIVER_DISTANCE_GRADE_GLSL}
+${WINDOW_PANE_GEOMETRY_GLSL}
 
 /** Rounded-box signed distance in cell units; the window glass. */
 float windowSdf( vec2 cellLocal, float ribbon ) {
@@ -10006,9 +10011,13 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
 
   vec2 cell = floor( cellUv );
   vec2 cellLocal = fract( cellUv );
+  vec4 paneProfile = vWindowPane;
+  if ( ( floor( vWorldPos.y / cellSize.y ) + 0.5 ) * cellSize.y < 150.0 ) paneProfile.x = paneProfile.y;
+  WindowPane pane = windowPaneGeometry( vSurf, cellSize, vFaceHalf,
+    vWorldPos.y - vSurf.y, paneProfile );
   float paneStepMask = 1.0;
-  float bottomStepClearance = vFaceHalf.y + cell.y * cellSize.y;
-  float topStepClearance = vFaceHalf.y - ( cell.y + 1.0 ) * cellSize.y;
+  float bottomStepClearance = vFaceHalf.y + vSurf.y - pane.uv.y * pane.roomSize.y;
+  float topStepClearance = vFaceHalf.y - vSurf.y - ( 1.0 - pane.uv.y ) * pane.roomSize.y;
   if ( vIsSide > 0.5 && vStepEdges.x > 0.5 && bottomStepClearance < ${FACADE_STEP_MASK_BAND_M.toFixed(1)} ) paneStepMask = 0.0;
   if ( vIsSide > 0.5 && vStepEdges.y > 0.5 && topStepClearance < ${FACADE_STEP_MASK_BAND_M.toFixed(1)} ) paneStepMask = 0.0;
   // Per-face offset so opposite facades never mirror each other.
@@ -10090,7 +10099,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   concrete = mix( concrete, cleanTone * ( 0.55 + 0.45 * faceShade ), pristine * vIsSide );
 
   // R12: the structural bands are a darker, smoother concrete with a thin lit soffit line under each.
-  float bandRow = mod( floor( vSurf.y / cellSize.y + vSeed * 37.0 ), 12.0 );
+  float bandRow = mod( floor( pane.bayId.y + vSeed * 37.0 ), 12.0 );
   concrete *= mix( 1.0, 0.55, step( bandRow, 1.4 ) * vIsSide );
 
   // --- wet reflection ---------------------------------------------------------------------------
@@ -10158,19 +10167,19 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // --- window grid ------------------------------------------------------------------------------
   // Coarse blocks gate whole stacks dark, so the lit windows stay sparse and clustered instead of
   // speckling evenly over every slab.
-  float blockHash = skyHash12( floor( cellUv / vec2( 4.0, 7.0 ) ) + faceOffset * 0.37 );
+  float blockHash = skyHash12( floor( pane.bayId / vec2( 4.0, 7.0 ) ) + faceOffset * 0.37 );
   float blockLive = step( blockGate, blockHash );
 
-  float sd = windowSdf( cellLocal, pristine );
+  float sd = pane.sd;
   // R12: no glass in the structural bands (spandrel), computed again below for the lit gate.
-  float bandFloor = mod( floor( vSurf.y / cellSize.y + vSeed * 37.0 ), 12.0 );
+  float bandFloor = mod( floor( pane.bayId.y + vSeed * 37.0 ), 12.0 );
   sd = mix( sd, 1.0, step( bandFloor, 1.4 ) * vIsSide );
   float paneAa = max( 0.012, 0.5 * fwidth( sd ) );
   float glass = ( 1.0 - smoothstep( -paneAa, paneAa, sd ) ) * vIsSide * blockLive * paneStepMask;
   // Soft halo: the glow the wet haze smears around every lit pane.
   float halo = ( 1.0 - smoothstep( -0.02, 0.3, sd ) ) * vIsSide * blockLive * paneStepMask;
 
-  float paneHash = skyHash12( cell + faceOffset );
+  float paneHash = skyHash12( pane.bayId + faceOffset );
   // Dark at street level, brightest through the mid-high floors, thinning again at the parapet.
   // T7-3 strata: the grime is crowded with small warm lit rooms (and carries city light down into
   // the void), the mid city is as before, the pristine heights are nearly dark glass.
@@ -10182,9 +10191,9 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     + 0.04 * ( 1.0 - smoothstep( -600.0, 0.0, vWorldPos.y ) ) ) * litScale;
   // T7-2 lit runs: a floor lights in runs of 3-9 panes (an office, a corridor) sharing one colour
   // temperature, with the odd dark pane inside a run. Per-pane hashing read as confetti noise.
-  float runLength = 3.0 + floor( skyHash12( vec2( cell.y, faceOffset.x ) ) * 7.0 );
-  float runId = floor( ( cell.x + floor( skyHash11( cell.y * 7.3 + faceOffset.y ) * 9.0 ) ) / runLength );
-  float runHash = skyHash12( vec2( runId, cell.y ) + faceOffset * 1.31 );
+  float runLength = 3.0 + floor( skyHash12( vec2( pane.bayId.y, faceOffset.x ) ) * 7.0 );
+  float runId = floor( ( pane.bayId.x + floor( skyHash11( pane.bayId.y * 7.3 + faceOffset.y ) * 9.0 ) ) / runLength );
+  float runHash = skyHash12( vec2( runId, pane.bayId.y ) + faceOffset * 1.31 );
   float lit = step( 1.0 - litShare * 1.15, runHash ) * step( 0.12, paneHash );
 
   // --- R12 tower shape hierarchy -----------------------------------------------------------------
@@ -10192,7 +10201,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // no windows. Between bands, each zone of a tower is either a lit zone or a dark-glass run, so a
   // tower reads as stacked shapes in depth rather than one even noise of windows. Mid-city lit
   // fraction drops to about half (the dark zones), the grime stays crowded.
-  float floorIndex = floor( vSurf.y / cellSize.y + vSeed * 37.0 );
+  float floorIndex = floor( pane.bayId.y + vSeed * 37.0 );
   float bandPhase = mod( floorIndex, 12.0 );
   float structuralBand = step( bandPhase, 1.4 ) * vIsSide;
   float zone = floor( floorIndex / 12.0 );
@@ -10234,7 +10243,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   lit *= 1.0 - crownGap;
   float glassRaw = ( 1.0 - smoothstep( -paneAa, paneAa, sd ) ) * paneStepMask;
   float interiorDepthMix = interiorDepthWeight( viewDepth, uInteriorFade );
-  float roomHash = skyHash12( cell * vec2( 1.7, 2.3 ) + faceOffset * 0.71 );
+  float roomHash = skyHash12( pane.roomId * vec2( 1.7, 2.3 ) + faceOffset * 0.71 );
   float dimShare = mix( ${SKYRIVER_INTERIOR_DIM_SHARE.mid.toFixed(2)}, ${SKYRIVER_INTERIOR_DIM_SHARE.grime.toFixed(2)}, grime );
   dimShare = mix( dimShare, ${SKYRIVER_INTERIOR_DIM_SHARE.pristine.toFixed(2)}, pristine );
   float dim = ( 1.0 - lit ) * step( 1.0 - dimShare, skyHash11( roomHash * 53.0 + 11.0 ) );
@@ -10256,7 +10265,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
 
   // --- T7-4 interiors: within uInteriorFade of the camera, the glass shows a traced room. -----------
   if ( S > 0.001 && glassRaw > 0.001 ) {
-    vec3 ray = vec3( dot( d, vTangentW ) / cellSize.x, d.y / cellSize.y, - dot( d, vNormalW ) / ROOM_DEPTH_M );
+    vec3 ray = vec3( dot( d, vTangentW ) / pane.roomSize.x, d.y / pane.roomSize.y, - dot( d, vNormalW ) / ROOM_DEPTH_M );
     // Strata pick the room set: grime 0-9, mid 10-21, pristine 22-31 (dithered at the borders).
     float bandPick = vWorldPos.y + ( skyHash11( roomHash * 91.0 ) - 0.5 ) * 160.0;
     // R16: each stratum's set includes the new archetypes (grime + noodle, laundry, workshop; mid +
@@ -10271,7 +10280,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
         : ( k < 12.0 ? 10.0 + k : ( k < 14.5 ? 32.0 + 2.0 * ( k - 12.0 ) : 37.0 ) ) );
     float mirror = step( 0.5, skyHash11( roomHash * 37.0 + 3.0 ) );
     float depth01;
-    vec3 roomColor = traceRoom( cellLocal, ray, room, mirror, fRatio, depth01 );
+    vec3 roomColor = traceRoom( pane.uv, ray, room, mirror, fRatio, depth01 );
     // Existing lit runs stay intact. Non-screen dim lamps keep their pane tint.
     vec3 screenSource = interiorScreenSource( interiorDepthMix, sin( uTime * 7.0 + roomHash * 40.0 ) );
     vec3 dimLight = mix( paneColor * 0.55, screenSource, screenActive );
