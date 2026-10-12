@@ -46,8 +46,8 @@
   },
   {
     "path": "src/render/atmosphere.ts",
-    "sha256": "9c935dd50b3ea7487c0dbaa8beaf74f7f50d80f4c6c011a6f344648edca0de96",
-    "byteLength": 74704
+    "sha256": "b1ee6c1df7a8390c4125371649ab5cb09047aa02e1e8bc16a0d1e7c72e659ec4",
+    "byteLength": 75765
   },
   {
     "path": "src/render/blueNoiseTile.ts",
@@ -241,8 +241,8 @@
   },
   {
     "path": "src/render/volumeFog.ts",
-    "sha256": "6f4a0a6c0da863fd6f616576f91e82bdda17e35b57224a11681ba3691dfc5d32",
-    "byteLength": 78036
+    "sha256": "a58b0e420c5df8da86de74f6f8de85aedda9020b9ad3a4484d650fed638d1035",
+    "byteLength": 90247
   },
   {
     "path": "src/render/windowPalette.ts",

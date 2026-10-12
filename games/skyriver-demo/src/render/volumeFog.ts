@@ -26,9 +26,8 @@
  *   - A valid opaque depth snapshot is a PRECONDITION, not an optimisation. Without one the pass
  *     composes nothing and records the skip; the plan is what keeps a frame on the legacy analytic
  *     path instead.
- *   - The local light term is a bounded geometric proxy: a source's own emission times the share of
- *     the sphere its lit area subtends at the sample's world distance. It is not a photometric
- *     measurement and it has no orientation term.
+ *   - The local light term is a bounded geometric proxy for area sources. Searchlights use analytic
+ *     ray-cone intersection and bounded interval quadrature with Henyey-Greenstein forward phase.
  *   - History convergence is only established by measured static-camera evidence. The weight
  *     formula on its own proves nothing, and this module makes no moving-camera reprojection claim.
  *     There is no reprojection at all: the history resets on any camera matrix change, so in
@@ -55,6 +54,12 @@ import {
 } from './renderLightSet';
 import type { SkyriverBeamView } from './atmosphere';
 import type { SkyriverHeldHazeTint } from './districts';
+
+/** Five live searchlights are integrated directly in the volume march. */
+export const SKYRIVER_SEARCHLIGHT_LIMIT = 5;
+export const SKYRIVER_CONE_INTERVAL_SAMPLES_HIGH = 6;
+export const SKYRIVER_CONE_INTERVAL_SAMPLES_MEDIUM = 4;
+export const SKYRIVER_CONE_INTERVAL_SAMPLES_REFERENCE = 32;
 
 // --- the R22 density field, as one definition --------------------------------------------------
 
@@ -623,6 +628,10 @@ const RAYMARCH_FRAGMENT = /* glsl */ `
 precision highp float;
 
 #define LIGHT_LIMIT ${SKYRIVER_RENDER_LIGHT_LIMIT}
+#define SEARCHLIGHT_LIMIT ${SKYRIVER_SEARCHLIGHT_LIMIT}
+#ifndef CONE_MAX_STEPS
+  #define CONE_MAX_STEPS ${SKYRIVER_CONE_INTERVAL_SAMPLES_HIGH}
+#endif
 #define JITTER_PHASES ${SKYRIVER_VOLUME_JITTER_PHASES.toFixed(1)}
 #define DECK_FALLOFF_M ${SKYRIVER_VOLUME_DECK_FALLOFF_M.toFixed(1)}
 #define DECK_BASE_Y ${SKYRIVER_VOLUME_DECK_BASE_Y.toFixed(1)}
@@ -661,6 +670,12 @@ uniform vec4 uLightPosition[ LIGHT_LIMIT ];   // xyz world, w kind: 0 sign/area,
 uniform vec4 uLightAxis[ LIGHT_LIMIT ];       // xyz axis, w half length (area) or length (cone)
 uniform vec4 uLightColor[ LIGHT_LIMIT ];      // rgb the source's own linear emission, a selection weight
 uniform vec4 uLightShape[ LIGHT_LIMIT ];      // area: x lit area m^2, y scatter radius m. cone: x widthStart, y widthEnd, z softness, w fadeStart
+uniform int uSearchlightCount;
+uniform int uSearchlightSteps;
+uniform vec4 uSearchlightOrigin[ SEARCHLIGHT_LIMIT ];   // xyz origin, w active
+uniform vec4 uSearchlightAxis[ SEARCHLIGHT_LIMIT ];     // xyz axis, w lengthM
+uniform vec4 uSearchlightColor[ SEARCHLIGHT_LIMIT ];    // rgb color, w intensity
+uniform vec4 uSearchlightParams[ SEARCHLIGHT_LIMIT ];   // x widthStartM, y widthEndM, z softness, w fadeStart
 
 ${SKYRIVER_VOLUME_DENSITY_GLSL}
 ${SKYRIVER_SCATTER_RESPONSE_GLSL}
@@ -684,19 +699,8 @@ vec3 localRadiance( vec3 world ) {
     float kind = positionKind.w;
 
     if ( kind > 0.5 && kind < 1.5 ) {
-      // Cone: the drawn beam's own response, from BEAM_FRAGMENT. radial = exp( -s*s*softness )
-      // with s = 2r/width, and along = smoothstep(0,0.14,t) * (1 - smoothstep(fadeStart,1,t)).
-      float lengthM = max( axisLength.w, 1.0 );
-      float along = dot( toPoint, axisLength.xyz );
-      float t = along / lengthM;
-      if ( t < 0.0 || t > 1.0 ) continue;
-      vec3 radialVec = toPoint - axisLength.xyz * along;
-      float r = length( radialVec );
-      float width = mix( shape.x, shape.y, t );
-      float s = 2.0 * r / max( width, 1e-3 );
-      float radial = exp( - s * s * shape.z );
-      float alongFade = smoothstep( 0.0, 0.14, t ) * ( 1.0 - smoothstep( shape.w, 1.0, t ) );
-      sum += colorWeight.rgb * ( radial * alongFade * colorWeight.a );
+      // Searchlights integrate through bounded cone quadrature in main.
+      // Skip here to prevent double counting cone energy in the ranked source loop.
       continue;
     }
 
@@ -723,6 +727,113 @@ vec3 localRadiance( vec3 world ) {
   sum += uDeckGlow * deck;
 
   return sum * uDistrictTint * ( uScatterGain * uScatterScale );
+}
+
+bool intersectCone(
+  vec3 rayOrigin,
+  vec3 rayDir,
+  float maxDist,
+  vec3 coneOrigin,
+  vec3 coneAxis,
+  float coneLen,
+  float r0,
+  float r1,
+  out float tStart,
+  out float tEnd
+) {
+  vec3 V0 = rayOrigin - coneOrigin;
+  float dA = dot( rayDir, coneAxis );
+  float h0 = dot( V0, coneAxis );
+
+  float sHMin = 0.0;
+  float sHMax = maxDist;
+  if ( abs( dA ) > 1e-6 ) {
+    float sh0 = - h0 / dA;
+    float shL = ( coneLen - h0 ) / dA;
+    sHMin = max( sHMin, min( sh0, shL ) );
+    sHMax = min( sHMax, max( sh0, shL ) );
+  } else {
+    if ( h0 < 0.0 || h0 > coneLen ) return false;
+  }
+  if ( sHMin >= sHMax ) return false;
+
+  float k = ( r1 - r0 ) / max( coneLen, 1.0 );
+  float a = ( 1.0 - dA * dA ) - k * k * dA * dA;
+  vec3 P0 = V0 - h0 * coneAxis;
+  vec3 Pd = rayDir - dA * coneAxis;
+  float r_0 = r0 + k * h0;
+  float r_d = k * dA;
+  float b = 2.0 * ( dot( P0, Pd ) - r_0 * r_d );
+  float c = dot( P0, P0 ) - r_0 * r_0;
+
+  if ( abs( a ) < 1e-5 ) {
+    if ( abs( b ) > 1e-5 ) {
+      float t0 = - c / b;
+      if ( b > 0.0 ) {
+        tStart = sHMin;
+        tEnd = min( sHMax, t0 );
+      } else {
+        tStart = max( sHMin, t0 );
+        tEnd = sHMax;
+      }
+      return tStart < tEnd;
+    }
+    if ( c <= 0.0 ) {
+      tStart = sHMin;
+      tEnd = sHMax;
+      return true;
+    }
+    return false;
+  }
+
+  float discr = b * b - 4.0 * a * c;
+  if ( discr < 0.0 ) {
+    if ( a < 0.0 ) {
+      tStart = sHMin;
+      tEnd = sHMax;
+      return true;
+    }
+    return false;
+  }
+
+  float sqrtD = sqrt( max( discr, 0.0 ) );
+  float root1 = ( - b - sqrtD ) / ( 2.0 * a );
+  float root2 = ( - b + sqrtD ) / ( 2.0 * a );
+  float s1 = min( root1, root2 );
+  float s2 = max( root1, root2 );
+
+  if ( a > 0.0 ) {
+    tStart = max( sHMin, s1 );
+    tEnd = min( sHMax, s2 );
+    return tStart < tEnd;
+  } else {
+    // a < 0: ray is inside the cone outside the roots
+    float seg1End = min( sHMax, s1 );
+    if ( sHMin < seg1End ) {
+      tStart = sHMin;
+      tEnd = seg1End;
+      return true;
+    }
+    float seg2Start = max( sHMin, s2 );
+    if ( seg2Start < sHMax ) {
+      tStart = seg2Start;
+      tEnd = sHMax;
+      return true;
+    }
+    return false;
+  }
+}
+
+// Three density samples approximate absorption before the cone entry.
+float cameraOpticalDepth( vec3 origin, vec3 dir, float dist ) {
+  if ( dist <= 0.0 ) return 0.0;
+  float y0 = origin.y + dist * 0.15 * dir.y;
+  float y1 = origin.y + dist * 0.50 * dir.y;
+  float y2 = origin.y + dist * 0.85 * dir.y;
+  float d0 = volumeDensity( y0 );
+  float d1 = volumeDensity( y1 );
+  float d2 = volumeDensity( y2 );
+  return dist * ( d0 * 0.28 + d1 * 0.44 + d2 * 0.28 );
 }
 
 void main() {
@@ -774,6 +885,96 @@ void main() {
   }
   scatter = max( scatter, vec3( 0.0 ) );
   transmittance = clamp( transmittance, 0.0, 1.0 );
+
+  vec3 searchlightScatter = vec3( 0.0 );
+  // Fixed spatial samples keep a held source tick independent of the render count.
+  float coneJitter = tile * ( 255.0 / 256.0 ) + ( 0.5 / 256.0 );
+  for ( int s = 0; s < SEARCHLIGHT_LIMIT; s ++ ) {
+    if ( s >= uSearchlightCount ) break;
+    vec4 sOrigin = uSearchlightOrigin[ s ];
+    if ( sOrigin.w < 0.5 ) continue;
+    vec4 sAxis = uSearchlightAxis[ s ];
+    vec4 sColor = uSearchlightColor[ s ];
+    vec4 sParams = uSearchlightParams[ s ];
+
+    vec3 conePos = sOrigin.xyz;
+    vec3 coneDir = sAxis.xyz;
+    float lengthM = max( sAxis.w, 1.0 );
+    vec3 colorLinear = sColor.rgb;
+    float intensity = sColor.a;
+    float widthStartM = sParams.x;
+    float widthEndM = sParams.y;
+    float softness = sParams.z;
+    float fadeStart = sParams.w;
+
+    float r0 = max( widthStartM * 0.5, 0.1 );
+    float r1 = max( widthEndM * 0.5, r0 );
+
+    float tStart, tEnd;
+    if ( ! intersectCone( uCameraPosition, worldDir, rayLength, conePos, coneDir, lengthM, r0, r1, tStart, tEnd ) ) {
+      continue;
+    }
+
+    float deltaT = tEnd - tStart;
+    if ( deltaT <= 1e-3 ) continue;
+
+    int coneSamples = clamp( uSearchlightSteps, 4, CONE_MAX_STEPS );
+    float dt = deltaT / float( coneSamples );
+    float optDepth = cameraOpticalDepth( uCameraPosition, worldDir, tStart );
+    float coneTransmittance = exp( - optDepth );
+
+    for ( int j = 0; j < CONE_MAX_STEPS; j ++ ) {
+      if ( j >= coneSamples ) break;
+      float distM = tStart + ( float( j ) + coneJitter ) * dt;
+      vec3 sampleWorld = uCameraPosition + worldDir * distM;
+      float sampleDensity = volumeDensity( sampleWorld.y );
+      float deltaTau = max( sampleDensity * dt, 0.0 );
+      float absorbed = 1.0 - exp( - deltaTau );
+
+      vec3 toPoint = sampleWorld - conePos;
+      float along = dot( toPoint, coneDir );
+      float alongNorm = clamp( along / lengthM, 0.0, 1.0 );
+      vec3 radialVec = toPoint - coneDir * along;
+      float r = length( radialVec );
+      float coneRadius = mix( r0, r1, alongNorm );
+      float u = clamp( r / max( coneRadius, 1e-3 ), 0.0, 1.0 );
+
+      // Smooth hot core and penumbra
+      float penumbra = exp( - 3.0 * u * u * softness / 8.0 ) * ( 1.0 - smoothstep( 0.7, 1.0, u ) );
+      float core = exp( - 16.0 * u * u * softness / 8.0 );
+      float radial = penumbra + 1.5 * core;
+
+      // Bounded inverse-square source falloff with finite emitter radius
+      float falloff = ( r0 * r0 ) / max( coneRadius * coneRadius, 1e-4 );
+
+      // Emitter glow connection
+      float distToEmitter = length( toPoint );
+      float emitterGlow = exp( - distToEmitter / max( 4.0 * r0, 1.0 ) );
+
+      // Along fade
+      float alongFade = 1.0 - smoothstep( fadeStart, 1.0, alongNorm );
+
+      // Combined beam spatial shape
+      float beamSpatial = alongFade * ( radial * falloff ) + emitterGlow * 0.4;
+
+      // Henyey-Greenstein forward phase (camera looking toward emitter gives forward peak)
+      vec3 lightDir = distToEmitter > 1e-3 ? toPoint / distToEmitter : coneDir;
+      float cosTheta = - dot( worldDir, lightDir );
+      float g = 0.55;
+      float hg = ( 1.0 - g * g ) / pow( max( 1.0 + g * g - 2.0 * g * cosTheta, 1e-3 ), 1.5 );
+
+      // Source colour tending toward neutral haze with distance
+      vec3 hazeTint = vec3( dot( colorLinear, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * uDistrictTint;
+      float hazeMix = 1.0 - exp( - ( distToEmitter + distM ) * 0.0004 );
+      vec3 beamColor = mix( colorLinear, hazeTint, hazeMix );
+
+      vec3 beamRadiance = beamColor * ( intensity * beamSpatial * hg * uScatterGain * uScatterScale );
+      searchlightScatter += coneTransmittance * absorbed * beamRadiance;
+      coneTransmittance *= exp( - deltaTau );
+    }
+  }
+
+  scatter += searchlightScatter;
 
   // Fuse the static-camera history in this same draw: no extra pass, no extra copy.
   vec4 previous = texture2D( uHistory, vUv );
@@ -891,6 +1092,8 @@ export interface SkyriverVolumeFogStats {
   readonly rangeM: number;
   readonly depthValid: boolean;
   readonly selectedCount: number;
+  readonly searchlightCount: number;
+  readonly activeSearchlights: number;
   readonly historyValid: boolean;
   readonly historyWeight: number;
   readonly historyResets: number;
@@ -931,6 +1134,13 @@ export class SkyriverVolumeFogPass extends Pass {
   private readonly lightAxis: THREE.Vector4[] = [];
   private readonly lightColor: THREE.Vector4[] = [];
   private readonly lightShape: THREE.Vector4[] = [];
+  private readonly searchlightOrigin: THREE.Vector4[] = [];
+  private readonly searchlightAxis: THREE.Vector4[] = [];
+  private readonly searchlightColor: THREE.Vector4[] = [];
+  private readonly searchlightParams: THREE.Vector4[] = [];
+  private searchlightSteps = SKYRIVER_CONE_INTERVAL_SAMPLES_HIGH;
+  private searchlightCount = 0;
+  private activeSearchlights = 0;
   private readonly beamScratch: SkyriverMutableBeamRecord = {
     slot: 0,
     start: [0, 0, 0],
@@ -1009,6 +1219,13 @@ export class SkyriverVolumeFogPass extends Pass {
       this.lightShape.push(new THREE.Vector4(1, 1, 1, 0.5));
     }
 
+    for (let i = 0; i < SKYRIVER_SEARCHLIGHT_LIMIT; i += 1) {
+      this.searchlightOrigin.push(new THREE.Vector4(0, 0, 0, 0));
+      this.searchlightAxis.push(new THREE.Vector4(0, 1, 0, 0));
+      this.searchlightColor.push(new THREE.Vector4(0, 0, 0, 0));
+      this.searchlightParams.push(new THREE.Vector4(1, 1, 1, 0.5));
+    }
+
     this.historyRead = this.createHistoryTarget('a');
     this.historyWrite = this.createHistoryTarget('b');
 
@@ -1046,6 +1263,12 @@ export class SkyriverVolumeFogPass extends Pass {
         uLightAxis: { value: this.lightAxis },
         uLightColor: { value: this.lightColor },
         uLightShape: { value: this.lightShape },
+        uSearchlightCount: { value: 0 },
+        uSearchlightSteps: { value: this.searchlightSteps },
+        uSearchlightOrigin: { value: this.searchlightOrigin },
+        uSearchlightAxis: { value: this.searchlightAxis },
+        uSearchlightColor: { value: this.searchlightColor },
+        uSearchlightParams: { value: this.searchlightParams },
       },
     });
 
@@ -1113,6 +1336,19 @@ export class SkyriverVolumeFogPass extends Pass {
     const stepsChanged = clamped !== this.steps;
     this.profile = profile;
     this.steps = clamped;
+    if (this.referenceMode) {
+      this.searchlightSteps = SKYRIVER_CONE_INTERVAL_SAMPLES_REFERENCE;
+    } else if (profile.id === 'high') {
+      this.searchlightSteps = SKYRIVER_CONE_INTERVAL_SAMPLES_HIGH;
+    } else if (profile.id === 'medium') {
+      this.searchlightSteps = SKYRIVER_CONE_INTERVAL_SAMPLES_MEDIUM;
+    } else {
+      this.searchlightSteps = SKYRIVER_CONE_INTERVAL_SAMPLES_MEDIUM;
+    }
+    if (profile.id === 'off') {
+      this.options.beamView().setSearchlightQuadEnergy?.(1);
+    }
+    this.raymarchMaterial.uniforms.uSearchlightSteps!.value = this.searchlightSteps;
     if (profileChanged) {
       this.resizeVolume();
       this.resetHistory('profile');
@@ -1166,7 +1402,14 @@ export class SkyriverVolumeFogPass extends Pass {
     this.raymarchMaterial.defines.VOL_MAX_STEPS = enabled
       ? SKYRIVER_VOLUME_REFERENCE_STEPS
       : SKYRIVER_VOLUME_HIGH_STEPS_MAX;
+    this.raymarchMaterial.defines.CONE_MAX_STEPS = enabled
+      ? SKYRIVER_CONE_INTERVAL_SAMPLES_REFERENCE
+      : SKYRIVER_CONE_INTERVAL_SAMPLES_HIGH;
     this.raymarchMaterial.needsUpdate = true;
+    this.searchlightSteps = enabled
+      ? SKYRIVER_CONE_INTERVAL_SAMPLES_REFERENCE
+      : (this.profile.id === 'medium' ? SKYRIVER_CONE_INTERVAL_SAMPLES_MEDIUM : SKYRIVER_CONE_INTERVAL_SAMPLES_HIGH);
+    this.raymarchMaterial.uniforms.uSearchlightSteps!.value = this.searchlightSteps;
     if (enabled && this.referenceTarget === null) {
       this.referenceTarget = this.createHistoryTarget('reference', THREE.FloatType);
       this.referenceTarget.setSize(this.volumeWidth, this.volumeHeight);
@@ -1240,6 +1483,54 @@ export class SkyriverVolumeFogPass extends Pass {
     this.districtId = district.id;
 
     this.uploadLights(selected, districtColourAllowed);
+    this.uploadSearchlights();
+  }
+
+  /**
+   * Upload all live searchlights from the beam view.
+   * Suppress the drawn quad energy to prevent double counting.
+   */
+  private uploadSearchlights(): void {
+    const view = this.options.beamView();
+    view.setSearchlightQuadEnergy?.(0);
+    const count = Math.min(SKYRIVER_SEARCHLIGHT_LIMIT, view.searchlightCount);
+    let active = 0;
+    for (let i = 0; i < count; i += 1) {
+      const beam = view.read(i, this.beamScratch);
+      this.searchlightOrigin[i]!.set(beam.start[0], beam.start[1], beam.start[2], 1);
+      this.searchlightAxis[i]!.set(beam.axis[0], beam.axis[1], beam.axis[2], beam.lengthM);
+      this.searchlightColor[i]!.set(beam.colorLinear[0], beam.colorLinear[1], beam.colorLinear[2], beam.intensity);
+      this.searchlightParams[i]!.set(beam.widthStartM, beam.widthEndM, beam.softness, beam.fadeStart);
+      if (beam.intensity > 0) active += 1;
+    }
+    for (let i = count; i < SKYRIVER_SEARCHLIGHT_LIMIT; i += 1) {
+      this.searchlightOrigin[i]!.set(0, 0, 0, 0);
+      this.searchlightAxis[i]!.set(0, 1, 0, 0);
+      this.searchlightColor[i]!.set(0, 0, 0, 0);
+      this.searchlightParams[i]!.set(1, 1, 1, 0.5);
+    }
+    this.searchlightCount = count;
+    this.activeSearchlights = active;
+    const uniforms = this.raymarchMaterial.uniforms;
+    uniforms.uSearchlightCount!.value = count;
+    uniforms.uSearchlightSteps!.value = this.referenceMode
+      ? SKYRIVER_CONE_INTERVAL_SAMPLES_REFERENCE
+      : this.searchlightSteps;
+  }
+
+  /**
+   * Clear all searchlight uniforms.
+   */
+  private clearSearchlights(): void {
+    for (let i = 0; i < SKYRIVER_SEARCHLIGHT_LIMIT; i += 1) {
+      this.searchlightOrigin[i]!.set(0, 0, 0, 0);
+      this.searchlightAxis[i]!.set(0, 1, 0, 0);
+      this.searchlightColor[i]!.set(0, 0, 0, 0);
+      this.searchlightParams[i]!.set(1, 1, 1, 0.5);
+    }
+    this.searchlightCount = 0;
+    this.activeSearchlights = 0;
+    this.raymarchMaterial.uniforms.uSearchlightCount!.value = 0;
   }
 
   /**
@@ -1267,8 +1558,8 @@ export class SkyriverVolumeFogPass extends Pass {
         const beam = view.read(source.beamSlot, this.beamScratch);
         this.lightPosition[i]!.set(beam.start[0], beam.start[1], beam.start[2], 1);
         this.lightAxis[i]!.set(beam.axis[0], beam.axis[1], beam.axis[2], beam.lengthM);
-        // The cone keeps the drawn beam formula: its radiance is the drawn colour times the drawn
-        // intensity, and the shader's radial Gaussian and along fade are the beam's own.
+        // Cones integrate through searchlight bounded quadrature.
+        // The shader skips kind 1 in localRadiance to prevent double counting.
         this.lightColor[i]!.set(
           beam.colorLinear[0] * beam.intensity * importance,
           beam.colorLinear[1] * beam.intensity * importance,
@@ -1317,6 +1608,8 @@ export class SkyriverVolumeFogPass extends Pass {
     }
     this.selectedCount = 0;
     this.raymarchMaterial.uniforms.uLightCount!.value = 0;
+    this.clearSearchlights();
+    this.options.beamView().setSearchlightQuadEnergy?.(1);
   }
 
   render(
@@ -1535,6 +1828,35 @@ export class SkyriverVolumeFogPass extends Pass {
     return bound;
   }
 
+  /** The searchlight records actually bound, for the evidence. */
+  searchlightUniforms(): readonly {
+    readonly origin: readonly [number, number, number];
+    readonly active: boolean;
+    readonly axis: readonly [number, number, number];
+    readonly lengthM: number;
+    readonly colour: readonly [number, number, number];
+    readonly intensity: number;
+    readonly params: readonly [number, number, number, number];
+  }[] {
+    const bound = [];
+    for (let i = 0; i < this.searchlightCount; i += 1) {
+      const o = this.searchlightOrigin[i]!;
+      const a = this.searchlightAxis[i]!;
+      const c = this.searchlightColor[i]!;
+      const p = this.searchlightParams[i]!;
+      bound.push({
+        origin: [o.x, o.y, o.z] as readonly [number, number, number],
+        active: o.w > 0.5,
+        axis: [a.x, a.y, a.z] as readonly [number, number, number],
+        lengthM: a.w,
+        colour: [c.x, c.y, c.z] as readonly [number, number, number],
+        intensity: c.w,
+        params: [p.x, p.y, p.z, p.w] as readonly [number, number, number, number],
+      });
+    }
+    return bound;
+  }
+
   /** The live material references the component GPU timers bind to. Names alone prove nothing. */
   componentBindings(): {
     readonly raymarch: THREE.ShaderMaterial;
@@ -1637,6 +1959,9 @@ export class SkyriverVolumeFogPass extends Pass {
       densityField: { ...SKYRIVER_VOLUME_FIELD },
       lightCount: uniforms.uLightCount!.value,
       lights: this.lightUniforms(),
+      searchlightCount: uniforms.uSearchlightCount!.value,
+      searchlightSteps: uniforms.uSearchlightSteps!.value,
+      searchlights: this.searchlightUniforms(),
       depthValid: uniforms.uDepthValid!.value,
       shaderFingerprint: skyriverShaderFingerprint(this.raymarchMaterial.fragmentShader),
       // Excluded on purpose: these are the only inputs allowed to advance during a freeze.
@@ -1666,6 +1991,8 @@ export class SkyriverVolumeFogPass extends Pass {
       rangeM: SKYRIVER_VOLUME_RANGE_M,
       depthValid: (this.raymarchMaterial.uniforms.uDepthValid!.value as number) > 0.5,
       selectedCount: this.selectedCount,
+      searchlightCount: this.searchlightCount,
+      activeSearchlights: this.activeSearchlights,
       historyValid: this.historyValid,
       historyWeight: this.raymarchMaterial.uniforms.uHistoryWeight!.value as number,
       historyResets: this.historyResets,
@@ -1691,6 +2018,7 @@ export class SkyriverVolumeFogPass extends Pass {
   }
 
   dispose(): void {
+    this.options.beamView().setSearchlightQuadEnergy?.(1);
     this.historyRead.dispose();
     this.historyWrite.dispose();
     this.referenceTarget?.dispose();

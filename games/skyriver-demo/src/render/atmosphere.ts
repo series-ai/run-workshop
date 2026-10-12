@@ -483,12 +483,14 @@ attribute vec3 aSize;   // length, width at the source, width at the far end
 attribute vec3 aColor;
 attribute float aSeed;
 attribute vec3 aParams; // R18: intensity, softness, fade start (per beam; god rays and searchlights share one draw)
+attribute float aIsSearchlight;
 
 varying float vBeamT;
 varying float vBeamS;
 varying vec3 vBeamColor;
 varying float vBeamSeed;
 varying vec3 vBeamParams;
+varying float vIsSearchlight;
 
 #include <fog_pars_vertex>
 
@@ -512,6 +514,7 @@ void main() {
   vBeamColor = aColor;
   vBeamSeed = aSeed;
   vBeamParams = aParams;
+  vIsSearchlight = aIsSearchlight;
 
   vec4 mvPosition = viewMatrix * vec4( world, 1.0 );
   #ifdef USE_FOG
@@ -524,12 +527,14 @@ void main() {
 
 const BEAM_FRAGMENT = /* glsl */ `
 uniform float uTime;
+uniform float uSearchlightQuadEnergy;
 
 varying float vBeamT;
 varying float vBeamS;
 varying vec3 vBeamColor;
 varying float vBeamSeed;
 varying vec3 vBeamParams;
+varying float vIsSearchlight;
 
 #include <fog_pars_fragment>
 ${SKYRIVER_DEPTH_FADE_GLSL}
@@ -545,7 +550,8 @@ void main() {
   float flicker = 1.0 + 0.05 * sin( uTime * 1.9 + vBeamSeed * 6.2831853 );
 
   float nearFade = smoothstep( 60.0, 420.0, vFogDepth );
-  gl_FragColor = vec4( vBeamColor * ( radial * along * drift * flicker * vBeamParams.x * nearFade ), 1.0 );
+  float quadEnergy = mix( 1.0, uSearchlightQuadEnergy, vIsSearchlight );
+  gl_FragColor = vec4( vBeamColor * ( radial * along * drift * flicker * vBeamParams.x * nearFade * quadEnergy ), 1.0 );
 
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -613,6 +619,8 @@ export interface SkyriverMutableBeamRecord {
 export interface SkyriverBeamView {
   readonly searchlightCount: number;
   read(slot: number, out: SkyriverMutableBeamRecord): SkyriverBeamRecord;
+  /** Sets drawn searchlight quad energy. Staged volume fog sets zero to avoid double counting. */
+  setSearchlightQuadEnergy?(energy: number): void;
 }
 
 /** Allocates one mutable beam record. Handy for callers that need a scratch slot. */
@@ -656,6 +664,8 @@ class BeamField {
   private readonly sizeAttr: THREE.InstancedBufferAttribute;
   private readonly colorAttr: THREE.InstancedBufferAttribute;
   private readonly seedAttr: THREE.InstancedBufferAttribute;
+  private readonly isSearchlight: Float32Array;
+  private readonly isSearchlightAttr: THREE.InstancedBufferAttribute;
 
   constructor(options: BeamFieldOptions) {
     installSkyriverFogChunks();
@@ -674,6 +684,8 @@ class BeamField {
     this.seed = new Float32Array(options.capacity);
     this.params = new Float32Array(options.capacity * 3);
     this.paramsAttr = new THREE.InstancedBufferAttribute(this.params, 3);
+    this.isSearchlight = new Float32Array(options.capacity);
+    this.isSearchlightAttr = new THREE.InstancedBufferAttribute(this.isSearchlight, 1);
 
     this.startAttr = new THREE.InstancedBufferAttribute(this.start, 3);
     this.axisAttr = new THREE.InstancedBufferAttribute(this.axis, 3);
@@ -688,6 +700,7 @@ class BeamField {
     this.geometry.setAttribute('aColor', this.colorAttr);
     this.geometry.setAttribute('aSeed', this.seedAttr);
     this.geometry.setAttribute('aParams', this.paramsAttr);
+    this.geometry.setAttribute('aIsSearchlight', this.isSearchlightAttr);
 
     this.material = new THREE.ShaderMaterial({
       name: options.name,
@@ -695,6 +708,7 @@ class BeamField {
       fragmentShader: BEAM_FRAGMENT,
       uniforms: {
         uTime: { value: 0 },
+        uSearchlightQuadEnergy: { value: 1 },
         ...options.depthFade.uniforms,
         ...ownFogUniforms(),
       },
@@ -735,6 +749,7 @@ class BeamField {
     color: THREE.Color,
     seed: number,
     look: BeamLook,
+    isSearchlight = 0,
   ): void {
     const v = index * 3;
     this.params[v] = look.intensity;
@@ -753,6 +768,7 @@ class BeamField {
     this.color[v + 1] = color.g;
     this.color[v + 2] = color.b;
     this.seed[index] = seed;
+    this.isSearchlight[index] = isSearchlight;
   }
 
   /** Call once after a batch of `write`s. */
@@ -763,6 +779,7 @@ class BeamField {
     this.colorAttr.needsUpdate = true;
     this.seedAttr.needsUpdate = true;
     this.paramsAttr.needsUpdate = true;
+    this.isSearchlightAttr.needsUpdate = true;
   }
 
   /** Cheap per-frame path: only the axes moved. */
@@ -1334,6 +1351,9 @@ export class SkyriverAtmosphere {
     return {
       searchlightCount: this.searchlightOrigins.length,
       read: (slot, out) => beams.readRecord(slot, out),
+      setSearchlightQuadEnergy: (energy: number) => {
+        beams.material.uniforms.uSearchlightQuadEnergy.value = energy;
+      },
     };
   }
 
@@ -1658,6 +1678,7 @@ export class SkyriverAtmosphere {
         this.scratchColor,
         jitter,
         GOD_RAY_LOOK,
+        0,
       );
     }
     this.beams.commit();
@@ -1717,6 +1738,7 @@ export class SkyriverAtmosphere {
         this.scratchColor,
         seed,
         SEARCHLIGHT_LOOK,
+        1,
       );
     }
     // First write seeds every attribute; later frames only move the axes.
