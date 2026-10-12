@@ -830,6 +830,8 @@ uniform vec2 uForward;
 uniform float uSkylineSeed;
 uniform float uSkylineYaw;
 uniform float uSkylineAltitude;
+uniform vec3 uSkyFogRegionTint;
+uniform float uSkyFogMurkAllowed;
 
 varying vec3 vSkyWorld;
 
@@ -847,6 +849,19 @@ float skylineProfile( float azimuth, float cells, float seed ) {
   float crown = step( 0.57, identity ) * ( 1.0 - smoothstep( 0.13, 0.28, abs( local - 0.5 ) ) ) * 0.026;
   float spire = step( 0.86, identity ) * ( 1.0 - smoothstep( 0.015, 0.07, abs( local - 0.5 ) ) ) * 0.027;
   return top + crown + spire;
+}
+
+// Periodic identities close both bridge bands at the azimuth seam.
+float skylineBridgeRoof( float azimuth, float cells, float seed, float slab ) {
+  float station = fract( azimuth / 6.28318530718 ) * cells;
+  float block = floor( station );
+  float local = fract( station );
+  float identity = skyHash11( mod( block, cells ) + seed );
+  float district = 0.5 + 0.5 * sin( azimuth * 5.0 + seed );
+  float roof = mix( 3800.0, 5000.0, slab ) + identity * mix( 1300.0, 2200.0, slab ) + district * 600.0;
+  float crown = step( 0.65, identity ) * ( 1.0 - smoothstep( 0.14, 0.26, abs( local - 0.5 ) ) );
+  float spire = step( 0.93, identity ) * ( 1.0 - smoothstep( 0.02, 0.06, abs( local - 0.5 ) ) );
+  return roof + crown * slab * 550.0 + spire * slab * 900.0;
 }
 
 void main() {
@@ -887,6 +902,24 @@ void main() {
     // Fade below the band into the existing canyon haze.
     float band = smoothstep( -0.32, -0.06, h );
     color = mix( color, silhouette, coverage * band * ( 0.56 + depth * 0.09 ) );
+  }
+
+  // Draw the pale bridge first. The lower, wider foreground band overlaps its base.
+  for ( int layer = 0; layer < 2; layer ++ ) {
+    float nearBand = float( layer );
+    float distanceM = mix( 12000.0, 9000.0, nearBand );
+    float roof = skylineBridgeRoof( azimuth + nearBand * 0.73,
+      mix( 139.0, 83.0, nearBand ), uSkylineSeed + 311.0 + nearBand * 197.0, 1.0 - nearBand );
+    float slope = ( roof - uSkylineAltitude ) / distanceM;
+    float top = slope / sqrt( 1.0 + slope * slope );
+    float edge = max( fwidth( h ) * 1.5, 0.0015 );
+    float coverage = 1.0 - smoothstep( top - edge, top + edge, h );
+    float grade = smoothstep( 40.0, 1940.0, uSkylineAltitude );
+    vec3 silhouette = mix( uDepths, uHorizon, mix( 0.74, 0.52, nearBand ) * mix( 0.78, 1.0, grade ) );
+    silhouette *= mix( vec3( 1.0 ), uSkyFogRegionTint, ${skyriverGlslFloat(SKYRIVER_FOG_REGION_TINT_WEIGHT)} * uSkyFogMurkAllowed );
+    // Wide fades hide the base of each layer in the existing depth haze.
+    float base = smoothstep( -0.48, -0.08, h );
+    color = mix( color, silhouette, coverage * base * mix( 0.68, 0.78, nearBand ) );
   }
 
   gl_FragColor = vec4( max( color, vec3( 0.0 ) ), 1.0 );
@@ -1205,6 +1238,8 @@ export class SkyriverAtmosphere {
         uSkylineSeed: { value: layout.seed % 997 },
         uSkylineYaw: { value: 0 },
         uSkylineAltitude: { value: 0 },
+        uSkyFogRegionTint: fogExtraUniforms.uSkyFogRegionTint,
+        uSkyFogMurkAllowed: fogExtraUniforms.uSkyFogMurkAllowed,
         uTime: { value: 0 },
       },
       side: THREE.BackSide,

@@ -46,8 +46,8 @@
   },
   {
     "path": "src/render/atmosphere.ts",
-    "sha256": "19ba6f9a81a5de9f684429ac67f5f6214b45ace9795a6fc1ffdb9adc8a7968d9",
-    "byteLength": 72626
+    "sha256": "9c935dd50b3ea7487c0dbaa8beaf74f7f50d80f4c6c011a6f344648edca0de96",
+    "byteLength": 74704
   },
   {
     "path": "src/render/blueNoiseTile.ts",
