@@ -15,6 +15,25 @@ export function withoutR46bFarHaze(source: string, key: string): string {
   return source.replace(approved, '');
 }
 
+/**
+ * Remove only the R49 bridge-looks block from the trim fragment shader. The block carries its own
+ * start and end markers and both must appear exactly once; anything else is a changed delta.
+ */
+export function withoutR49BridgeLooks(source: string, key: string): string {
+  if (key !== 'trimFragment') return source;
+  const start = '  // R49 bridge looks: seeded per-bridge lighting language for kind 6.';
+  const end = '  // R49 bridge looks end.';
+  const startCount = source.split(start).length - 1;
+  const endCount = source.split(end).length - 1;
+  if (startCount !== 1 || endCount !== 1) {
+    throw new Error(`R49_BRIDGE_LOOKS_DELTA_CHANGED:${key}`);
+  }
+  const from = source.indexOf(start);
+  const to = source.indexOf(end) + end.length;
+  const after = source[to] === '\n' ? to + 1 : to;
+  return source.slice(0, from) + source.slice(after);
+}
+
 /** Remove only the frozen added material chroma slices. Keep all old shader bytes checked. */
 export function withoutR43bMaterialChroma(source: string, key: string): string {
   const deltas = key === 'towerFragment' ? materialChromaDeltas.towerFragment : [];

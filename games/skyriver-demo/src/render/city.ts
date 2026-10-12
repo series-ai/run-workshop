@@ -10693,6 +10693,26 @@ void main() {
     vDistrict, DISTRICT_TRIM_LARGE_SATURATION );
   float under = step( vNormalW.y, -0.5 ) * ( 1.0 - smoothstep( 0.0, 0.1, abs( fract( run / 12.0 ) - 0.5 ) ) );
   color += vec3( 0.3, 0.6, 1.0 ) * ( isBridge * under * 1.4 * EMISSIVE_GAIN );
+  // R49 bridge looks: seeded per-bridge lighting language for kind 6. Additive only: the approved
+  // bridge terms above stay byte-exact, and the restyled looks cancel them exactly before adding
+  // their own light. Top faces stay unlit in every look, so no deck ever reads as a road.
+  float bridgeLook = step( 0.34, vSeed ) + step( 0.67, vSeed );
+  float lookRestyle = step( 0.5, bridgeLook );
+  float look1 = step( 0.5, bridgeLook ) * ( 1.0 - step( 1.5, bridgeLook ) );
+  float look2 = step( 1.5, bridgeLook );
+  float topFace = step( 0.5, vNormalW.y );
+  float notTop = 1.0 - topFace;
+  color -= skyriverDistrictTint( vec3( 0.72, 0.86, 1.0 ) * ( isBridge * lookRestyle * sideFace * ribbon * pane * 1.1 * EMISSIVE_GAIN ),
+    vDistrict, DISTRICT_TRIM_LARGE_SATURATION );
+  color -= vec3( 0.3, 0.6, 1.0 ) * ( isBridge * lookRestyle * under * 1.4 * EMISSIVE_GAIN );
+  float slotLights = step( 0.3, fract( run / 3.0 ) ) * step( 0.35, skyHash11( floor( run / 3.0 ) + vSeed * 31.0 ) );
+  color += skyriverDistrictTint( vec3( 1.0, 0.68, 0.33 ) * ( isBridge * look1 * sideFace * notTop * slotLights * 1.1 * EMISSIVE_GAIN ),
+    vDistrict, DISTRICT_TRIM_LARGE_SATURATION );
+  color += vec3( 1.0, 0.62, 0.28 ) * ( isBridge * look1 * notTop * under * 0.9 * EMISSIVE_GAIN );
+  float arris = smoothstep( 0.12, 0.06, min( vTrimLocal.y, 1.0 - vTrimLocal.y ) );
+  color += vec3( 0.65, 0.85, 1.0 ) * ( isBridge * look2 * notTop * arris * 1.1 * EMISSIVE_GAIN );
+  color += vec3( 1.0, 0.16, 0.12 ) * ( isBridge * look2 * sideFace * notTop * slotLights * 0.7 * EMISSIVE_GAIN );
+  // R49 bridge looks end.
 
   gl_FragColor = vec4( max( color, vec3( 0.0 ) ), 1.0 );
 
