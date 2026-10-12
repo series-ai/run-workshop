@@ -163,6 +163,67 @@ function validateBoundaryInputs(args, env) {
   };
 }
 
+async function waitForTierPin(page, requestedTier) {
+  await page.evaluate(tier => {
+    const a = window.__skyriver;
+    if (!a) throw new Error('App absent');
+    if (!a.tiers) throw new Error('Tier manager absent');
+    a.tiers.pin(tier);
+  }, requestedTier);
+
+  const expectedWidth = requestedTier === 'low' ? 1024 : 2048;
+  const timeoutMs = 10000;
+  const start = Date.now();
+
+  while (true) {
+    const status = await page.evaluate(() => {
+      const a = window.__skyriver;
+      if (!a) throw new Error('App absent');
+      const failure = a.tiers?.failure;
+      if (failure) {
+        const cause = failure.cause;
+        const causeText = cause instanceof Error
+          ? cause.message
+          : (typeof cause === 'object' && cause !== null && 'message' in cause)
+            ? String(cause.message)
+            : String(cause);
+        return {
+          failed: true,
+          diagnostic: `Tier transition failed for "${failure.requestedTier}" during phase "${failure.phase}": ${causeText}`
+        };
+      }
+      const s = a.scene;
+      const atlasWidth = s?.city?.signMesh?.material?.uniforms?.uMediaAtlas?.value?.image?.width ?? null;
+      return {
+        managerTier: a.tiers?.tier ?? null,
+        sceneTier: s?.currentQuality?.tier ?? null,
+        atlasWidth
+      };
+    });
+
+    if (status.failed) {
+      throw new Error(status.diagnostic);
+    }
+
+    if (
+      status.managerTier === requestedTier &&
+      status.sceneTier === requestedTier &&
+      status.atlasWidth === expectedWidth
+    ) {
+      break;
+    }
+
+    if (Date.now() - start > timeoutMs) {
+      throw new Error(
+        `Timeout waiting for tier "${requestedTier}": manager=${status.managerTier}, scene=${status.sceneTier}, atlasWidth=${status.atlasWidth}, expectedWidth=${expectedWidth}`
+      );
+    }
+
+    await page.clock.runFor(16);
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+}
+
 (async () => {
   const config = validateBoundaryInputs(process.argv.slice(2), process.env);
   const { url, out, caseName, dpr, expectedSeed, expectedCount, onlyGpuCar, cameraOverride, tierSchedule, preserveFade, blankSource } = config;
@@ -411,6 +472,14 @@ function validateBoundaryInputs(args, env) {
 
     for (let frame = 0; frame < 180; frame++) {
       await page.clock.runFor(frame % 3 === 2 ? 16 : 17);
+
+      if (caseName === 'tier') {
+        const pin = tierSchedule.find(p => p.frame === frame);
+        if (pin) {
+          await waitForTierPin(page, pin.tier);
+        }
+      }
+
       const result = await page.evaluate(({ frame }) => {
         const a = window.__skyriver;
         const s = a.scene;
@@ -418,11 +487,6 @@ function validateBoundaryInputs(args, env) {
         const h = window.__r42;
         const D = window.__skyriverDiag;
         const time = h.t0 + frame / 60;
-
-        if (h.caseName === 'tier') {
-          const pin = h.tierSchedule.find(p => p.frame === frame);
-          if (pin) a.tiers.pin(pin.tier);
-        }
 
         c.position.fromArray(h.cam.position);
         c.quaternion.fromArray(h.cam.quaternion);
