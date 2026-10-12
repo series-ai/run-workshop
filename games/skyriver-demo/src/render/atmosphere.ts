@@ -54,6 +54,10 @@ import {
 } from './depthFade';
 import { skyriverDeclareStageRole } from './stageRoles';
 import { podiumLotHeight } from './presentationLayout';
+import {
+  SKYRIVER_BEAM_OPTICS_GLSL,
+  SKYRIVER_VOLUME_DENSITY_GLSL,
+} from './volumetricLight';
 
 /** T7-3: god rays and searchlights are derived in canyon space and bent onto the loop here. */
 const atmosphereWarp: WarpOut = { x: 0, z: 0, heading: 0 };
@@ -472,9 +476,9 @@ export function applySkyriverFog(material: THREE.Material): void {
 // --- shared beam pass (god rays and searchlights) --------------------------------------------------
 
 /**
- * Axial billboard: the quad keeps its long axis pinned to the beam direction and spins about that
- * axis to face the camera. That is the right primitive for a light shaft — a cone shell rendered
- * additively reads as a hollow tube, this reads as volume — and it costs one quad per beam.
+ * Low searchlights and god rays use one axial quad per shaft.
+ * High and Medium searchlights use the fog march.
+ * The quad estimates the fog chord and camera absorption.
  */
 const BEAM_VERTEX = /* glsl */ `
 attribute vec3 aStart;
@@ -485,40 +489,56 @@ attribute float aSeed;
 attribute vec3 aParams; // R18: intensity, softness, fade start (per beam; god rays and searchlights share one draw)
 attribute float aIsSearchlight;
 
-varying float vBeamT;
-varying float vBeamS;
+varying vec3 vWorldPos;
+varying vec3 vBeamOrigin;
+varying vec3 vBeamAxis;
+varying vec3 vBeamSize;
 varying vec3 vBeamColor;
 varying float vBeamSeed;
 varying vec3 vBeamParams;
 varying float vIsSearchlight;
+#ifndef USE_FOG
+  varying float vFogDepth;
+#endif
 
 #include <fog_pars_vertex>
 
 void main() {
-  float t = position.y + 0.5;
-  float s = position.x * 2.0;
-
   vec3 axis = normalize( aAxis );
-  vec3 centre = aStart + axis * ( aSize.x * t );
+  float lengthM = max( aSize.x, 1.0 );
+  float r0 = max( aSize.y * 0.5, 0.1 );
+
+  // Soft emitter cap extends the quad 1 source radius behind the emitter
+  float t = position.y + 0.5;
+  float along = - r0 + t * ( lengthM + r0 );
+  float alongNorm = clamp( along / lengthM, 0.0, 1.0 );
+  float width = along <= 0.0 ? aSize.y : mix( aSize.y, aSize.z, alongNorm );
+
+  vec3 centre = aStart + axis * along;
   vec3 toCam = cameraPosition - centre;
   vec3 right = cross( axis, toCam );
   float len = length( right );
-  // Dead-on view down the axis: any perpendicular will do, and the beam is invisible there anyway.
-  right = len > 1e-4 ? right / len : normalize( cross( axis, vec3( 0.0, 0.0, 1.0 ) ) );
 
-  float width = mix( aSize.y, aSize.z, t );
+  // Handle axial cross-product degeneracy with a finite perpendicular
+  vec3 fallbackPerp = abs( axis.y ) < 0.99 ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 );
+  vec3 perp = normalize( cross( axis, fallbackPerp ) );
+  right = len > 1e-4 ? right / len : perp;
+
+  float s = position.x * 2.0;
   vec3 world = centre + right * ( s * 0.5 * width );
 
-  vBeamT = t;
-  vBeamS = s;
+  vWorldPos = world;
+  vBeamOrigin = aStart;
+  vBeamAxis = axis;
+  vBeamSize = aSize;
   vBeamColor = aColor;
   vBeamSeed = aSeed;
   vBeamParams = aParams;
   vIsSearchlight = aIsSearchlight;
 
   vec4 mvPosition = viewMatrix * vec4( world, 1.0 );
+  vFogDepth = - mvPosition.z;
   #ifdef USE_FOG
-    vFogDepth = - mvPosition.z;
     vSkyFogHeight = world.y;
   #endif
   gl_Position = projectionMatrix * mvPosition;
@@ -529,36 +549,102 @@ const BEAM_FRAGMENT = /* glsl */ `
 uniform float uTime;
 uniform float uSearchlightQuadEnergy;
 
-varying float vBeamT;
-varying float vBeamS;
+varying vec3 vWorldPos;
+varying vec3 vBeamOrigin;
+varying vec3 vBeamAxis;
+varying vec3 vBeamSize;
 varying vec3 vBeamColor;
 varying float vBeamSeed;
 varying vec3 vBeamParams;
 varying float vIsSearchlight;
+#ifndef USE_FOG
+  varying float vFogDepth;
+#endif
 
+${SKYRIVER_VOLUME_DENSITY_GLSL}
 #include <fog_pars_fragment>
+#ifndef USE_FOG
+  uniform vec3 uSkyFogRegionTint;
+#endif
+${SKYRIVER_BEAM_OPTICS_GLSL}
 ${SKYRIVER_DEPTH_FADE_GLSL}
 ${SKYRIVER_OUTPUT_PARS_GLSL}
 ${SKYRIVER_HASH_GLSL}
 
 void main() {
-  // Gaussian across the shaft keeps the quad edges from ever showing.
-  float radial = exp( - vBeamS * vBeamS * vBeamParams.y );
-  float along = smoothstep( 0.0, 0.14, vBeamT ) * ( 1.0 - smoothstep( vBeamParams.z, 1.0, vBeamT ) );
-  // Rain drifting through the shaft: slow banding plus a touch of flicker.
-  float drift = 0.88 + 0.12 * skyValueNoise( vec2( vBeamT * 7.0, uTime * 0.35 + vBeamSeed * 31.0 ) );
+  if ( vIsSearchlight > 0.5 && uSearchlightQuadEnergy <= 0.0 ) discard;
+  vec3 camToPoint = vWorldPos - cameraPosition;
+  float camDist = length( camToPoint );
+  vec3 camDir = camDist > 1e-4 ? camToPoint / camDist : vec3( 0.0, 1.0, 0.0 );
+
+  vec3 toPoint = vWorldPos - vBeamOrigin;
+  float along = dot( toPoint, vBeamAxis );
+  float lengthM = max( vBeamSize.x, 1.0 );
+  float alongNorm = clamp( along / lengthM, 0.0, 1.0 );
+  vec3 radialVec = toPoint - vBeamAxis * along;
+  float r = length( radialVec );
+
+  float r0 = max( vBeamSize.y * 0.5, 0.1 );
+  float r1 = max( vBeamSize.z * 0.5, r0 );
+  float coneRadius = mix( r0, r1, alongNorm );
+  float localWidth = mix( vBeamSize.y, vBeamSize.z, alongNorm );
+  float distToEmitter = length( toPoint );
+
+  // Hot core plus soft penumbra, falloff, along fade and emitter glow
+  float softness = vBeamParams.y;
+  float radial = skyriverBeamRadial( r, coneRadius, softness );
+  float falloff = skyriverBeamFalloff( r0, coneRadius );
+  float alongFade = along >= 0.0 ? skyriverBeamAlongFade( alongNorm, vBeamParams.z ) : 0.0;
+  float capFade = along < 0.0 ? smoothstep( - r0, 0.0, along ) : 1.0;
+  float emitterGlow = skyriverEmitterGlow( distToEmitter, r0 ) * capFade;
+  float beamSpatial = skyriverBeamSpatial( radial, falloff, alongFade, emitterGlow );
+
+  // Henyey-Greenstein forward phase
+  vec3 lightDir = distToEmitter > 1e-3 ? toPoint / distToEmitter : vBeamAxis;
+  float cosTheta = - dot( camDir, lightDir );
+  float hg = skyriverPhaseHG( cosTheta );
+
+  // Source colour tending toward neutral haze with distance
+  vec3 beamColor = skyriverBeamColor( vBeamColor, uSkyFogRegionTint, distToEmitter, camDist );
+
+  // Clip the camera chord at both ends of the source cone.
+  float sinViewAxis = max( length( cross( camDir, vBeamAxis ) ), 0.12 );
+  float halfChord = localWidth * 0.5 / sinViewAxis;
+  float axialSpeed = max( abs( dot( camDir, vBeamAxis ) ), 1e-4 );
+  float chordBefore = min( halfChord, max( along, 0.0 ) / axialSpeed );
+  float chordAfter = min( halfChord, max( lengthM - along, 0.0 ) / axialSpeed );
+  // The core and penumbra average about 0.32 of their central value across a chord.
+  float chordLength = min( chordBefore + chordAfter, lengthM ) * 0.32;
+
+  // Local density and density-dependent integrated path response: 1 - exp(-density * pathLength)
+  float localDensity = volumeDensity( vWorldPos.y );
+  float deltaTau = max( localDensity * chordLength, 0.0 );
+  float pathResponse = 1.0 - exp( - deltaTau );
+
+  // Approximate fog path optical depth using the SAME shared density (camera/midpoint/point Simpson samples)
+  float fogOpticalDepth = skyriverPathOpticalDepth( cameraPosition.y, vWorldPos.y, camDist );
+  float cameraTransmission = exp( - fogOpticalDepth );
+
+  // Animated breakup: pure function of world position and uTime (tick/alpha)
+  float drift = 0.88 + 0.12 * skyValueNoise( vec2( alongNorm * 7.0 + dot( vWorldPos.xz, vec2( 0.003, 0.007 ) ), uTime * 0.35 + vBeamSeed * 31.0 ) );
   float flicker = 1.0 + 0.05 * sin( uTime * 1.9 + vBeamSeed * 6.2831853 );
+  float breakup = drift * flicker;
 
   float nearFade = smoothstep( 60.0, 420.0, vFogDepth );
-  float quadEnergy = mix( 1.0, uSearchlightQuadEnergy, vIsSearchlight );
-  gl_FragColor = vec4( vBeamColor * ( radial * along * drift * flicker * vBeamParams.x * nearFade * quadEnergy ), 1.0 );
+
+  // Searchlight quads multiply uSearchlightQuadEnergy; god rays use separate modest gain
+  float intensity = vBeamParams.x;
+  float quadGain = vIsSearchlight > 0.5
+    ? ( SEARCHLIGHT_RADIANCE_GAIN * uSearchlightQuadEnergy )
+    : GOD_RAY_RADIANCE_GAIN;
+
+  vec3 radiance = beamColor * ( intensity * quadGain * beamSpatial * hg * BEAM_SCATTER_GAIN );
+  vec3 scatter = radiance * ( pathResponse * breakup * nearFade * cameraTransmission );
+
+  gl_FragColor = vec4( scatter, 1.0 );
 
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  #ifdef USE_FOG
-    // Additive: fade the beam out with distance instead of mixing it toward the haze colour.
-    gl_FragColor.rgb *= 1.0 - skyriverFogFactor();
-  #endif
   gl_FragColor.rgb *= skyriverVisibilityFade();
 }
 `;

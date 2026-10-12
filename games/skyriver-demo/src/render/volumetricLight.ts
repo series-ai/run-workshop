@@ -1,0 +1,124 @@
+/**
+ * @file volumetricLight.ts — Shared volumetric lighting constants, density field, and beam optics.
+ *
+ * This module defines shared constants and GLSL helpers for volume fog and atmosphere passes.
+ */
+
+/**
+ * Fog field constants from R22.
+ * The volume fog pass and atmosphere shaders use these values.
+ */
+export const SKYRIVER_VOLUME_FIELD = Object.freeze({
+  densityLow: 0.00078,
+  densityHigh: 0.0001,
+  floorY: 40,
+  rangeY: 1900,
+  /** Deep void thinning factor. */
+  deepThinning: 0.45,
+  /** Deep edge elevation in metres. */
+  deepEdgeY: -900,
+  /** Deck gain multiplier. */
+  deckGain: 0.45,
+  deckStartY: 120,
+  deckEndY: 600,
+});
+
+/** Source radiance scale for the measured cone response. */
+export const SEARCHLIGHT_RADIANCE_GAIN = 3072;
+
+/** Shared conversion from source radiance to fog scatter. */
+export const SKYRIVER_VOLUME_SCATTER_GAIN = 0.55;
+
+/** Radiance gain for god rays. */
+export const GOD_RAY_RADIANCE_GAIN = 8;
+
+/** Common Henyey-Greenstein asymmetry parameter. */
+export const SKYRIVER_BEAM_HG_G = 0.55;
+
+/** GLSL definition of the shared volume density field. */
+export const SKYRIVER_VOLUME_DENSITY_GLSL = /* glsl */ `
+#define VOL_DENSITY_LOW ${SKYRIVER_VOLUME_FIELD.densityLow.toExponential(6)}
+#define VOL_DENSITY_HIGH ${SKYRIVER_VOLUME_FIELD.densityHigh.toExponential(6)}
+#define VOL_FLOOR_Y ${SKYRIVER_VOLUME_FIELD.floorY.toFixed(1)}
+#define VOL_RANGE_Y ${SKYRIVER_VOLUME_FIELD.rangeY.toFixed(1)}
+#define VOL_DEEP_THINNING ${SKYRIVER_VOLUME_FIELD.deepThinning.toFixed(4)}
+#define VOL_DEEP_EDGE_Y ${SKYRIVER_VOLUME_FIELD.deepEdgeY.toFixed(1)}
+#define VOL_DECK_GAIN ${SKYRIVER_VOLUME_FIELD.deckGain.toFixed(4)}
+#define VOL_DECK_START_Y ${SKYRIVER_VOLUME_FIELD.deckStartY.toFixed(1)}
+#define VOL_DECK_END_Y ${SKYRIVER_VOLUME_FIELD.deckEndY.toFixed(1)}
+
+float volumeGrade( float h ) {
+  float t = clamp( ( h - VOL_FLOOR_Y ) / VOL_RANGE_Y, 0.0, 1.0 );
+  return t * t * ( 3.0 - 2.0 * t );
+}
+
+// The legacy field writes this as smoothstep( 0.0, -900.0, h ). GLSL leaves edge0 >= edge1
+// undefined, so the intended inverse ratio is written out and then smoothed by hand.
+float volumeDeep( float h ) {
+  float t = clamp( h / VOL_DEEP_EDGE_Y, 0.0, 1.0 );
+  return t * t * ( 3.0 - 2.0 * t );
+}
+
+float volumeDensity( float h ) {
+  float grade = volumeGrade( h );
+  float deep = volumeDeep( h );
+  float density = mix( VOL_DENSITY_LOW, VOL_DENSITY_HIGH, grade );
+  density *= 1.0 - VOL_DEEP_THINNING * deep;
+  density *= 1.0 + VOL_DECK_GAIN * ( 1.0 - smoothstep( VOL_DECK_START_Y, VOL_DECK_END_Y, h ) ) * ( 1.0 - deep );
+  return max( density, 0.0 );
+}
+`;
+
+/** Shared GLSL beam optics helpers. */
+export const SKYRIVER_BEAM_OPTICS_GLSL = /* glsl */ `
+#define SEARCHLIGHT_RADIANCE_GAIN ${SEARCHLIGHT_RADIANCE_GAIN.toFixed(1)}
+#define GOD_RAY_RADIANCE_GAIN ${GOD_RAY_RADIANCE_GAIN.toFixed(1)}
+#define BEAM_HG_G ${SKYRIVER_BEAM_HG_G.toFixed(2)}
+#define BEAM_SCATTER_GAIN ${SKYRIVER_VOLUME_SCATTER_GAIN.toFixed(2)}
+
+float skyriverPhaseHG( float cosTheta ) {
+  float g = BEAM_HG_G;
+  return ( 1.0 - g * g ) / pow( max( 1.0 + g * g - 2.0 * g * cosTheta, 1e-3 ), 1.5 );
+}
+
+float skyriverBeamRadialProfile( float u, float softness ) {
+  float penumbra = exp( - 3.0 * u * u * softness / 8.0 ) * ( 1.0 - smoothstep( 0.7, 1.0, u ) );
+  float core = exp( - 16.0 * u * u * softness / 8.0 );
+  return penumbra + 1.5 * core;
+}
+
+float skyriverBeamRadial( float r, float coneRadius, float softness ) {
+  float u = clamp( r / max( coneRadius, 1e-3 ), 0.0, 1.0 );
+  return skyriverBeamRadialProfile( u, softness );
+}
+
+float skyriverBeamFalloff( float r0, float coneRadius ) {
+  return ( r0 * r0 ) / max( coneRadius * coneRadius, 1e-4 );
+}
+
+float skyriverEmitterGlow( float distToEmitter, float r0 ) {
+  return exp( - distToEmitter / max( 4.0 * r0, 1.0 ) );
+}
+
+float skyriverBeamAlongFade( float alongNorm, float fadeStart ) {
+  return 1.0 - smoothstep( fadeStart, 1.0, alongNorm );
+}
+
+float skyriverBeamSpatial( float radial, float falloff, float alongFade, float emitterGlow ) {
+  return alongFade * ( radial * falloff ) + emitterGlow * 0.4 * radial / 2.5;
+}
+
+vec3 skyriverBeamColor( vec3 colorLinear, vec3 tint, float distToEmitter, float distToCamera ) {
+  vec3 hazeTint = vec3( dot( colorLinear, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * tint;
+  float hazeMix = 1.0 - exp( - ( distToEmitter + distToCamera ) * 0.0004 );
+  return mix( colorLinear, hazeTint, hazeMix );
+}
+
+float skyriverPathOpticalDepth( float y0, float y1, float pathDistanceM ) {
+  float yMid = 0.5 * ( y0 + y1 );
+  float d0 = volumeDensity( y0 );
+  float dMid = volumeDensity( yMid );
+  float d1 = volumeDensity( y1 );
+  return pathDistanceM * ( d0 + 4.0 * dMid + d1 ) / 6.0;
+}
+`;

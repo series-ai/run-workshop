@@ -38,6 +38,18 @@
 import * as THREE from 'three';
 import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
+import {
+  SKYRIVER_BEAM_OPTICS_GLSL,
+  SKYRIVER_VOLUME_DENSITY_GLSL,
+  SKYRIVER_VOLUME_FIELD,
+  SKYRIVER_VOLUME_SCATTER_GAIN,
+} from './volumetricLight';
+
+export {
+  SKYRIVER_VOLUME_DENSITY_GLSL,
+  SKYRIVER_VOLUME_FIELD,
+  SKYRIVER_VOLUME_SCATTER_GAIN,
+} from './volumetricLight';
 
 import {
   SKYRIVER_BLUE_NOISE_BYTES,
@@ -62,25 +74,6 @@ export const SKYRIVER_CONE_INTERVAL_SAMPLES_MEDIUM = 4;
 export const SKYRIVER_CONE_INTERVAL_SAMPLES_REFERENCE = 32;
 
 // --- the R22 density field, as one definition --------------------------------------------------
-
-/**
- * The actual R22 fog field constants (atmosphere.ts:67-83 and the `skyriverFogFactor` body). R23
- * reuses them; it does not introduce a second density.
- */
-export const SKYRIVER_VOLUME_FIELD = Object.freeze({
-  densityLow: 0.00078,
-  densityHigh: 0.0001,
-  floorY: 40,
-  rangeY: 1900,
-  /** `density *= 1.0 - 0.45 * deep`: the deep-void guard, so its floor multiplier is 0.55. */
-  deepThinning: 0.45,
-  /** The inverse smoothstep's far edge: `smoothstep( 0.0, -900.0, height )`. */
-  deepEdgeY: -900,
-  /** `density *= 1.0 + 0.45 * (1 - smoothstep(120, 600, h)) * (1 - deep)`: deck peak 1.45. */
-  deckGain: 0.45,
-  deckStartY: 120,
-  deckEndY: 600,
-});
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
   const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
@@ -144,39 +137,7 @@ float scatterResponse( float litAreaM2, float distanceM ) {
 }
 `;
 
-/** The GLSL twin. Built from the same constants, so the two implementations cannot drift apart. */
-export const SKYRIVER_VOLUME_DENSITY_GLSL = /* glsl */ `
-#define VOL_DENSITY_LOW ${SKYRIVER_VOLUME_FIELD.densityLow.toExponential(6)}
-#define VOL_DENSITY_HIGH ${SKYRIVER_VOLUME_FIELD.densityHigh.toExponential(6)}
-#define VOL_FLOOR_Y ${SKYRIVER_VOLUME_FIELD.floorY.toFixed(1)}
-#define VOL_RANGE_Y ${SKYRIVER_VOLUME_FIELD.rangeY.toFixed(1)}
-#define VOL_DEEP_THINNING ${SKYRIVER_VOLUME_FIELD.deepThinning.toFixed(4)}
-#define VOL_DEEP_EDGE_Y ${SKYRIVER_VOLUME_FIELD.deepEdgeY.toFixed(1)}
-#define VOL_DECK_GAIN ${SKYRIVER_VOLUME_FIELD.deckGain.toFixed(4)}
-#define VOL_DECK_START_Y ${SKYRIVER_VOLUME_FIELD.deckStartY.toFixed(1)}
-#define VOL_DECK_END_Y ${SKYRIVER_VOLUME_FIELD.deckEndY.toFixed(1)}
 
-float volumeGrade( float h ) {
-  float t = clamp( ( h - VOL_FLOOR_Y ) / VOL_RANGE_Y, 0.0, 1.0 );
-  return t * t * ( 3.0 - 2.0 * t );
-}
-
-// The legacy field writes this as smoothstep( 0.0, -900.0, h ). GLSL leaves edge0 >= edge1
-// undefined, so the intended inverse ratio is written out and then smoothed by hand.
-float volumeDeep( float h ) {
-  float t = clamp( h / VOL_DEEP_EDGE_Y, 0.0, 1.0 );
-  return t * t * ( 3.0 - 2.0 * t );
-}
-
-float volumeDensity( float h ) {
-  float grade = volumeGrade( h );
-  float deep = volumeDeep( h );
-  float density = mix( VOL_DENSITY_LOW, VOL_DENSITY_HIGH, grade );
-  density *= 1.0 - VOL_DEEP_THINNING * deep;
-  density *= 1.0 + VOL_DECK_GAIN * ( 1.0 - smoothstep( VOL_DECK_START_Y, VOL_DECK_END_Y, h ) ) * ( 1.0 - deep );
-  return max( density, 0.0 );
-}
-`;
 
 // --- step integration, as one definition -------------------------------------------------------
 
@@ -400,12 +361,6 @@ export function skyriverDistrictFogProfileFrom(held: SkyriverHeldHazeTint): Skyr
     deckGlowHeightM: SKYRIVER_VOLUME_DECK_BASE_Y,
   };
 }
-
-/**
- * Converts local source radiance into scatter. One knob, so the look is tuned without touching the
- * field, the district colours or any source emission.
- */
-export const SKYRIVER_VOLUME_SCATTER_GAIN = 0.55;
 
 // --- the bilateral upsample policy, as one definition -------------------------------------------
 
@@ -680,6 +635,7 @@ uniform vec4 uSearchlightParams[ SEARCHLIGHT_LIMIT ];   // x widthStartM, y widt
 ${SKYRIVER_VOLUME_DENSITY_GLSL}
 ${SKYRIVER_SCATTER_RESPONSE_GLSL}
 ${SKYRIVER_STRUCTURED_LIGHT_GLSL}
+${SKYRIVER_BEAM_OPTICS_GLSL}
 
 float linearViewDepth( float depth01 ) {
   float nearPlane = uCameraRange.x;
@@ -937,38 +893,20 @@ void main() {
       vec3 radialVec = toPoint - coneDir * along;
       float r = length( radialVec );
       float coneRadius = mix( r0, r1, alongNorm );
-      float u = clamp( r / max( coneRadius, 1e-3 ), 0.0, 1.0 );
-
-      // Smooth hot core and penumbra
-      float penumbra = exp( - 3.0 * u * u * softness / 8.0 ) * ( 1.0 - smoothstep( 0.7, 1.0, u ) );
-      float core = exp( - 16.0 * u * u * softness / 8.0 );
-      float radial = penumbra + 1.5 * core;
-
-      // Bounded inverse-square source falloff with finite emitter radius
-      float falloff = ( r0 * r0 ) / max( coneRadius * coneRadius, 1e-4 );
-
-      // Emitter glow connection
+      float radial = skyriverBeamRadial( r, coneRadius, softness );
+      float falloff = skyriverBeamFalloff( r0, coneRadius );
       float distToEmitter = length( toPoint );
-      float emitterGlow = exp( - distToEmitter / max( 4.0 * r0, 1.0 ) );
+      float emitterGlow = skyriverEmitterGlow( distToEmitter, r0 );
+      float alongFade = skyriverBeamAlongFade( alongNorm, fadeStart );
+      float beamSpatial = skyriverBeamSpatial( radial, falloff, alongFade, emitterGlow );
 
-      // Along fade
-      float alongFade = 1.0 - smoothstep( fadeStart, 1.0, alongNorm );
-
-      // Combined beam spatial shape
-      float beamSpatial = alongFade * ( radial * falloff ) + emitterGlow * 0.4;
-
-      // Henyey-Greenstein forward phase (camera looking toward emitter gives forward peak)
       vec3 lightDir = distToEmitter > 1e-3 ? toPoint / distToEmitter : coneDir;
       float cosTheta = - dot( worldDir, lightDir );
-      float g = 0.55;
-      float hg = ( 1.0 - g * g ) / pow( max( 1.0 + g * g - 2.0 * g * cosTheta, 1e-3 ), 1.5 );
+      float hg = skyriverPhaseHG( cosTheta );
 
-      // Source colour tending toward neutral haze with distance
-      vec3 hazeTint = vec3( dot( colorLinear, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * uDistrictTint;
-      float hazeMix = 1.0 - exp( - ( distToEmitter + distM ) * 0.0004 );
-      vec3 beamColor = mix( colorLinear, hazeTint, hazeMix );
+      vec3 beamColor = skyriverBeamColor( colorLinear, uDistrictTint, distToEmitter, distM );
 
-      vec3 beamRadiance = beamColor * ( intensity * beamSpatial * hg * uScatterGain * uScatterScale );
+      vec3 beamRadiance = beamColor * ( intensity * SEARCHLIGHT_RADIANCE_GAIN * beamSpatial * hg * uScatterGain * uScatterScale );
       searchlightScatter += coneTransmittance * absorbed * beamRadiance;
       coneTransmittance *= exp( - deltaTau );
     }
