@@ -17,7 +17,7 @@ export function assertR36UnchangedGroups(layout: SkyriverCityLayout): void {
   const landmarkOwners = new Set(saved.landmarkOwners);
   const r27Saved = r27Before.rows.find(row => row.seed === layout.seed);
   if (!r27Saved) throw new Error('R36_R27_BASELINE_MISSING');
-  const allMasses = deriveCityMasses(layout);
+  const allMasses = deriveCityMasses(layout).filter(mass => mass.layer !== 4);
   const baseRecords = allMasses.filter(m => m.baseRecord);
   expect(baseRecords.length, `${layout.seed}:fixed-R27-count`).toBe(r27Saved.count);
   expect(sha(baseRecords), `${layout.seed}:fixed-R27-fields`).toBe(r27Saved.sha256);

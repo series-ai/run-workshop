@@ -787,12 +787,55 @@ export function deriveLegacyFacadeFaces(layout: SkyriverCityLayout): readonly Sk
   return faces;
 }
 
+/** A render suffix from sealed far masses. Keep the source graph and all old ordinals. */
+const farDepthMassCache = new WeakMap<readonly SkyriverMass[], readonly SkyriverMass[]>();
+const FAR_DEPTH_LAYER = 4;
+
+function withFarDepthMasses(layout: SkyriverCityLayout, source: readonly SkyriverMass[]): readonly SkyriverMass[] {
+  const cached = farDepthMassCache.get(source);
+  if (cached !== undefined) return cached;
+  const templates = source.filter(mass => mass.layer === 3 && mass.y0 === SKYRIVER_CITY_VOID_BASE_Y);
+  if (templates.length === 0) return source;
+  const centre = { x: 0, z: 0 };
+  const placed: WarpOut = { x: 0, z: 0, heading: 0 };
+  for (const tower of layout.towers) {
+    warpCanyon(tower.x, tower.z, placed);
+    centre.x += placed.x / layout.towers.length;
+    centre.z += placed.z / layout.towers.length;
+  }
+  const masses = source.slice();
+  for (let index = 0; index < 128; index += 1) {
+    const template = templates[index % templates.length]!;
+    const identity = template.x * 0.0131 + template.z * 0.0071 + layout.seed + index * 31.7;
+    const h = hash1(identity);
+    const angle = (index + hash1(identity + 97.1)) * Math.PI * 2 / 128;
+    const radius = 8200 + hash1(identity + 173.3) * 2400;
+    const x = centre.x + Math.cos(angle) * radius;
+    const z = centre.z + Math.sin(angle) * radius;
+    const width = 240 + hash1(identity + 47.7) * 620;
+    const top = 4800 + h * 2600;
+    const depth = width * (0.65 + hash1(identity + 213.7) * 0.7);
+    const yawRad = hash1(identity + 11.3) * Math.PI;
+    const materialOwner = template.materialOwner ?? buildingSeedOf(template.x, template.z);
+    const common = { x, z, tint: template.tint, layer: FAR_DEPTH_LAYER, anchorV: 0, yawRad, materialOwner };
+    masses.push({ ...common, y0: SKYRIVER_CITY_VOID_BASE_Y, width, height: top - SKYRIVER_CITY_VOID_BASE_Y, depth });
+    if (h > 0.78) {
+      const crownH = 240 + hash1(identity + 61.1) * 650;
+      masses.push({ ...common, y0: top - 2, width: width * 0.45, height: crownH, depth: depth * 0.45 });
+      if (h > 0.92) masses.push({ ...common, y0: top + crownH - 2, width: width * 0.1,
+        height: 400 + hash1(identity + 137.9) * 800, depth: depth * 0.1 });
+    }
+  }
+  farDepthMassCache.set(source, masses);
+  return masses;
+}
+
 /** All drawn concrete masses for a layout. Pure and cached; derived alongside the trims. */
 export function deriveCityMasses(layout: SkyriverCityLayout): readonly SkyriverMass[] {
   deriveCityTrims(layout);
   const masses = massCache.get(layout.seed);
   if (masses === undefined) fail('SKYRIVER_CITY_MASSES_MISSING');
-  return masses;
+  return withFarDepthMasses(layout, masses);
 }
 
 /** Return the support records from the complete trim derivation. */
@@ -9992,6 +10035,9 @@ void main() {
     }
     // R17: far layers grade further toward steel per layer (0.35 / 0.55 / 0.7 on top of distance).
     farColor = skyriverDistanceGrade( farColor, max( vFogDepth, 1.0 ), vLayer < 1.5 ? 0.35 : ( vLayer < 2.5 ? 0.55 : 0.7 ) );
+    #ifdef USE_FOG
+      farColor = mix( farColor, skyriverDepthBridgeColor(), step( ${(FAR_DEPTH_LAYER - 0.5).toFixed(1)}, vLayer ) );
+    #endif
     gl_FragColor = vec4( farColor, 1.0 );
 ${SKYRIVER_OUTPUT_APPLY_GLSL}
     #include <fog_fragment>
@@ -14667,7 +14713,7 @@ export class SkyriverCity {
     for (let m = 0; m < masses.length; m += 1) {
       const mass = masses[m]!;
       // R16: in impostor mode the far layers are cards (writeImpostors), not boxes.
-      if (this.farMode === 'impostor' && (mass.layer ?? 0) >= IMPOSTOR_MIN_LAYER) continue;
+      if (this.farMode === 'impostor' && (mass.layer ?? 0) >= IMPOSTOR_MIN_LAYER && (mass.layer ?? 0) < FAR_DEPTH_LAYER) continue;
       layers[i] = mass.layer ?? 0;
       stepEdges[i * 2] = mass.stepBottom ? 1 : 0;
       stepEdges[i * 2 + 1] = mass.stepTop ? 1 : 0;
@@ -14675,7 +14721,7 @@ export class SkyriverCity {
       buildings[i] = mass.building ?? buildingSeedOf(mass.x, mass.z);
       // R25 material identity: canonical owner seed, separate from interior culture.
       materials[i] = Math.fround(mass.materialOwner ?? mass.building ?? buildingSeedOf(mass.x, mass.z));
-      emissionAllowed[i] = mass.baseRecord?.kind === 'equipment'
+      emissionAllowed[i] = (mass.layer ?? 0) >= FAR_DEPTH_LAYER || mass.baseRecord?.kind === 'equipment'
         || mass.supportRole !== undefined
         || mass.crownRole === 'ordinary-dark-crown' || mass.artBacking !== undefined ? 0 : 1;
       // R22: the base building's own canyon anchor, so a slab, its tiers, its crowns and its annexes

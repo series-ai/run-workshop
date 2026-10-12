@@ -2,6 +2,19 @@ import { withoutR43cFacadeGrammar } from './r43cFacadeGrammar';
 import windowDeltas from '../fixtures/r43b-window-shader-deltas.json';
 import materialChromaDeltas from '../fixtures/r43b-material-chroma-shader-deltas.json';
 
+/** Remove only the approved far haze lines before the frozen shader checks. */
+export function withoutR46bFarHaze(source: string, key: string): string {
+  if (key !== 'towerFragment') return source;
+  const approved = '    #ifdef USE_FOG\n'
+    + '      farColor = mix( farColor, skyriverDepthBridgeColor(), step( 3.5, vLayer ) );\n'
+    + '    #endif\n';
+  const output = '    gl_FragColor = vec4( farColor, 1.0 );';
+  if (source.split(approved).length !== 2 || source.split(approved + output).length !== 2) {
+    throw new Error(`R46B_FAR_HAZE_DELTA_CHANGED:${key}`);
+  }
+  return source.replace(approved, '');
+}
+
 /** Remove only the frozen added material chroma slices. Keep all old shader bytes checked. */
 export function withoutR43bMaterialChroma(source: string, key: string): string {
   const deltas = key === 'towerFragment' ? materialChromaDeltas.towerFragment : [];
@@ -17,6 +30,7 @@ export function withoutR43bMaterialChroma(source: string, key: string): string {
 /** Restore only the frozen R43b window changes before the R29 shader hash check. */
 export function withoutR43bWindowCells(source: string, key: string): string {
   source = withoutR43cFacadeGrammar(source, key);
+  source = withoutR46bFarHaze(source, key);
   const deltas = key === 'towerVertex' ? windowDeltas.towerVertex
     : key === 'towerFragment' ? windowDeltas.towerFragment : [];
   for (const { approved } of deltas) {

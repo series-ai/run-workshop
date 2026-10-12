@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import materialBaseline from './fixtures/r29b-material-baseline.json';
 import { withoutR32RoofPolicy } from './support/r32RoofPolicy';
 import { withoutR43EdgeLighting } from './support/r43EdgeLighting';
-import { withoutR43bWindowCells, withoutR43bMaterialChroma } from './support/r43bTowerSeparation';
+import { withoutR43bWindowCells, withoutR43bMaterialChroma, withoutR46bFarHaze } from './support/r43bTowerSeparation';
 import * as THREE from 'three';
 // These external texture stubs permit real geometry construction. They do not supply an oracle.
 vi.mock('../src/render/signAtlas', async importOriginal => {
@@ -51,6 +51,25 @@ function actualMesh(city: SkyriverCity, name: string): THREE.InstancedMesh {
 }
 
 describe('R29 independent building palette and value controls', () => {
+  it('allows only the exact far haze lines before the frozen shader checks', () => {
+    const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
+    const approved = '    #ifdef USE_FOG\n'
+      + '      farColor = mix( farColor, skyriverDepthBridgeColor(), step( 3.5, vLayer ) );\n'
+      + '    #endif\n';
+    expect(source.split(approved)).toHaveLength(2);
+    const original = source.replace(approved, '');
+    expect(withoutR46bFarHaze(source, 'towerFragment')).toBe(original);
+    for (const changed of [
+      original,
+      source.replace(approved, approved + approved),
+      source.replace(approved, approved.replace('3.5', '2.5')),
+      source.replace(approved, approved.replace('USE_FOG', 'USE_COLOR')),
+      source.replace(approved, approved.replace('skyriverDepthBridgeColor()', 'vec3( 0.0 )')),
+      approved + original,
+    ]) expect(() => withoutR46bFarHaze(changed, 'towerFragment')).toThrow('R46B_FAR_HAZE_DELTA_CHANGED');
+    expect(withoutR46bFarHaze(SKYRIVER_CITY_SHADER_SOURCE.towerVertex, 'towerVertex')).toBe(SKYRIVER_CITY_SHADER_SOURCE.towerVertex);
+  });
+
   it('keeps the material oracle outside the R31 and R32 roof policies with the approved R38 lighting', () => {
     for (const file of ['windowPalette.ts'] as const) {
       expect(createHash('sha256').update(readFileSync(new URL('../src/render/' + file, import.meta.url))).digest('hex')).toBe(materialBaseline.sourceHashes[file]);

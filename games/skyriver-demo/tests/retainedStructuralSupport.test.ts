@@ -153,7 +153,7 @@ describe('R36 independent short structural support geometry', () => {
       for (const mode of ['impostor', 'geometry'] as const) {
         city.setFarMode(mode); expect(city.group.children.map(child => child.name).sort()).toEqual(names);
         const mesh = city.group.getObjectByName('skyriver.city.towers'); if (!(mesh instanceof THREE.InstancedMesh)) throw new Error('R36_SUPPORT_REAL_TOWER_BATCH');
-        const draw = new Map<number, number>(); let next = 0; d.masses.forEach((mass, index) => { if (mode === 'geometry' || (mass.layer ?? 0) < 2) draw.set(index, next++); }); expect(mesh.count).toBe(next);
+        const draw = new Map<number, number>(); let next = 0; d.masses.forEach((mass, index) => { if (mode === 'geometry' || (mass.layer ?? 0) < 2 || mass.layer === 4) draw.set(index, next++); }); expect(mesh.count).toBe(next);
         const seedAttr = mesh.geometry.getAttribute('aSeed'), emission = mesh.geometry.getAttribute('aEmissionAllowed'), sizes = mesh.geometry.getAttribute('aSize'), material = mesh.geometry.getAttribute('aMaterial'), district = mesh.geometry.getAttribute('aDistrict');
         if (!(emission instanceof THREE.InstancedBufferAttribute) || emission.itemSize !== 1 || !(emission.array instanceof Float32Array)) throw new Error('R36_SUPPORT_REAL_EMISSION_ATTRIBUTE');
         for (const row of d.matching.matched) { const slot = draw.get(row.finalIndex); if (slot !== undefined) expect(seedAttr.getX(slot), `seed:${mode}:${row.record.originalIndex}`).toBe(oldSeedByIndex.get(row.record.originalIndex)); }
@@ -166,7 +166,26 @@ describe('R36 independent short structural support geometry', () => {
           expect([sizes.getX(slot), sizes.getY(slot), sizes.getZ(slot)]).toEqual([mass.width, mass.height, mass.depth].map(Math.fround));
           expect(material.getX(slot)).toBe(Math.fround(record.owner)); expect(district.getX(slot)).toBe(skyriverDistrictIdAt(districts, record.anchorV));
         }
-        for (const [index, slot] of draw) { const mass = d.masses[index]!; expect(emission.getX(slot)).toBe(verifiedDarkIds.has(index) || mass.baseRecord?.kind === 'equipment' ? 0 : 1); }
+        const suffixStart = d.masses.findIndex(mass => mass.layer === 4);
+        expect(suffixStart).toBeGreaterThan(0);
+        expect(d.masses.slice(suffixStart).every(mass => mass.layer === 4)).toBe(true);
+        const suffixSlot = draw.get(suffixStart);
+        if (suffixSlot === undefined) throw new Error('R46_DEPTH_SUFFIX_NOT_UPLOADED');
+        expect(mesh.count - suffixSlot).toBe(d.masses.length - suffixStart);
+        for (const [index, slot] of draw) {
+          const mass = d.masses[index]!;
+          expect(mesh.geometry.getAttribute('aLayer').getX(slot)).toBe(mass.layer ?? 0);
+          if (mass.layer === 4) {
+            expect(slot).toBe(suffixSlot + index - suffixStart);
+            expect(emission.getX(slot), `depth:${mode}:${index}`).toBe(0);
+            const actual = uploadedRoofBox(mesh.instanceMatrix.array, slot * 16), expected = d.boxes[index]!, tolerance = Math.max(roofBoxTolerance(actual), roofBoxTolerance(expected));
+            for (const key of ['x', 'y', 'z', 'hx', 'hy', 'hz', 'c', 's'] as const) expect(Math.abs(actual[key] - expected[key])).toBeLessThanOrEqual(tolerance);
+            expect([sizes.getX(slot), sizes.getY(slot), sizes.getZ(slot)]).toEqual([mass.width, mass.height, mass.depth].map(Math.fround));
+          } else {
+            expect(slot).toBeLessThan(suffixSlot);
+            expect(emission.getX(slot)).toBe(verifiedDarkIds.has(index) || mass.baseRecord?.kind === 'equipment' ? 0 : 1);
+          }
+        }
         assertUploadedSignClearance(city);
       }
     } finally { city.dispose(); }

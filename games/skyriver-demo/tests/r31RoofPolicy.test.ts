@@ -55,11 +55,24 @@ describe('R31 independent roof emission policy', () => {
         if (!(tower instanceof THREE.InstancedMesh)) throw new Error('R31_REAL_TOWER_MESH_MISSING');
         const mask = tower.geometry.getAttribute('aEmissionAllowed');
         expect(mask).toBeInstanceOf(THREE.InstancedBufferAttribute); expect(mask.itemSize).toBe(1); expect(mask.array).toBeInstanceOf(Float32Array);
-        const rows = masses.filter(m => mode === 'geometry' || (m.layer ?? 0) < 2);
+        const rows = masses.filter(m => mode === 'geometry' || (m.layer ?? 0) < 2 || m.layer === 4);
         expect(tower.count).toBe(rows.length);
-        let equipment = 0, structuralSupports = 0, ordinaryCrowns = 0, auxiliary = 0, cells = 0; const kept = new Set<string>();
+        const suffixStart = masses.findIndex(mass => mass.layer === 4);
+        expect(suffixStart).toBeGreaterThan(0);
+        expect(masses.slice(suffixStart).every(mass => mass.layer === 4)).toBe(true);
+        const drawnSuffixStart = rows.findIndex(mass => mass.layer === 4);
+        expect(drawnSuffixStart).toBe(rows.length - (masses.length - suffixStart));
+        let equipment = 0, structuralSupports = 0, ordinaryCrowns = 0, auxiliary = 0, depthMasses = 0, cells = 0; const kept = new Set<string>();
         for (let i = 0; i < rows.length; i += 1) {
           const mass = rows[i]!, allowed = mass.baseRecord?.kind === 'equipment' || darkMasses.has(mass) ? 0 : 1;
+          expect(tower.geometry.getAttribute('aLayer').getX(i), `actual layer${i}`).toBe(mass.layer ?? 0);
+          if (mass.layer === 4) {
+            expect(i).toBeGreaterThanOrEqual(drawnSuffixStart);
+            expect(mask.getX(i), `actual depth row${i}`).toBe(0);
+            depthMasses += 1;
+            continue;
+          }
+          expect(i).toBeLessThan(drawnSuffixStart);
           expect(mask.getX(i), `actual row${i}`).toBe(allowed);
           if (mass.baseRecord?.kind === 'equipment') equipment += 1; else if (mass.supportRole === 'retained-child-bridge') structuralSupports += 1; else if (Reflect.get(mass, 'crownRole') === 'ordinary-dark-crown') ordinaryCrowns += 1; else if (darkMasses.has(mass)) auxiliary += 1; else kept.add(mass.baseRecord?.kind ?? 'legacy');
           if ((mass.layer ?? 0) === 0 && allowed) cells += Math.floor(2 * (mass.width + mass.depth) * mass.height / expectedCellArea(tower.geometry.getAttribute('aMaterial').getX(i)));
@@ -103,7 +116,7 @@ describe('R31 independent roof emission policy', () => {
         mask.setX(at, 0); expect(city.geometryIdentity()).toEqual(identity);
         expect(city.sourceEvidence().roles.map(role => role.id)).not.toContain('tower-parapet');
         expect(city.sourceEvidence().roles.map(role => role.id)).not.toContain('deck-skylight');
-        evidence.push({ seed, mode, drawnMasses: rows.length, equipment, structuralSupports, ordinaryCrowns, emittingRows: rows.length - equipment - structuralSupports - ordinaryCrowns - auxiliary, paneCells: cells, emissionPolicy, mutationPolicy: changedPolicy, identity: oldIdentity });
+        evidence.push({ seed, mode, drawnMasses: rows.length, equipment, structuralSupports, ordinaryCrowns, depthMasses, emittingRows: rows.length - equipment - structuralSupports - ordinaryCrowns - auxiliary - depthMasses, paneCells: cells, emissionPolicy, mutationPolicy: changedPolicy, identity: oldIdentity });
       }
     } finally { city.dispose(); }
     if (process.env.SKYRIVER_ROOF_POLICY_OUT) writeFileSync(`${process.env.SKYRIVER_ROOF_POLICY_OUT}-${seed}.json`, JSON.stringify(evidence, null, 2));

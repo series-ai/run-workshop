@@ -51,7 +51,7 @@ describe('R36 actual packed shape geometry', () => {
     try {
       for (const mode of ['impostor', 'geometry'] as const) {
         city.setFarMode(mode);
-        const tower = towerMesh(city.group), rows = masses.map((mass, index) => ({ mass, index })).filter(r => mode === 'geometry' || (r.mass.layer ?? 0) < 2);
+        const tower = towerMesh(city.group), rows = masses.map((mass, index) => ({ mass, index })).filter(r => mode === 'geometry' || (r.mass.layer ?? 0) < 2 || r.mass.layer === 4);
         const slots = new Map(rows.map((r, i) => [r.index, i]));
         assertR36UnchangedPackedTower(layout, tower, mode);
         expect(tower.count).toBe(rows.length); expect(tower.instanceMatrix.count).toBeGreaterThanOrEqual(rows.length);
@@ -62,7 +62,8 @@ describe('R36 actual packed shape geometry', () => {
           expect([size.getX(slot), size.getY(slot), size.getZ(slot)]).toEqual([r.mass.width, r.mass.height, r.mass.depth].map(Math.fround));
           expect(material.getX(slot)).toBe(Math.fround(r.mass.materialOwner ?? r.mass.building ?? buildingSeedOf(r.mass.x, r.mass.z)));
           expect(building.getX(slot)).toBe(Math.fround(r.mass.building ?? buildingSeedOf(r.mass.x, r.mass.z)));
-          expect(emission.getX(slot)).toBe(r.mass.baseRecord?.kind === 'equipment' || verifiedDarkIds.has(r.index) || backingIds.has(r.index) || capIds.has(r.index) || ledgeIds.has(r.index) ? 0 : 1);
+          if (r.mass.layer === 4) expect(emission.getX(slot), `depth${r.index}:${mode}`).toBe(0);
+          else expect(emission.getX(slot)).toBe(r.mass.baseRecord?.kind === 'equipment' || verifiedDarkIds.has(r.index) || backingIds.has(r.index) || capIds.has(r.index) || ledgeIds.has(r.index) ? 0 : 1);
           expect([edges.getX(slot), edges.getY(slot)]).toEqual([r.mass.stepBottom ? 1 : 0, r.mass.stepTop ? 1 : 0]);
         }
         for (const index of backingIds) {

@@ -189,6 +189,27 @@ function requireExactSnapshot(reference: SkyriverCitySnapshot, value: unknown): 
   expect(result.equal, JSON.stringify(result.differences)).toBe(true);
 }
 
+function expectCanonicalMassPrefix(
+  layout: ReturnType<typeof presentCityLayout>, snapshot: SkyriverCitySnapshot,
+  expectedSuffix: ReturnType<typeof deriveCityMasses>,
+): void {
+  expect(readCitySnapshot(layout)?.masses).toBe(snapshot.masses);
+  const rendered = deriveCityMasses(layout);
+  expect(deriveCityMasses(layout)).toBe(rendered);
+  expect(rendered.length).toBeGreaterThan(snapshot.masses.length);
+  for (const [index, mass] of snapshot.masses.entries()) {
+    expect(mass.layer).not.toBe(4);
+    expect(rendered[index], `canonical mass${index}`).toBe(mass);
+  }
+  const suffix = rendered.slice(snapshot.masses.length);
+  expect(suffix).toEqual(expectedSuffix);
+  for (const mass of suffix) {
+    expect(mass.layer).toBe(4);
+    expect([mass.x, mass.z, mass.y0, mass.width, mass.height, mass.depth].every(Number.isFinite)).toBe(true);
+    for (const size of [mass.width, mass.height, mass.depth]) expect(size).toBeGreaterThan(0);
+  }
+}
+
 function withPool(payload: CityGraphPayload, pool: readonly CityGraphNode[]): CityGraphPayload {
   const body = { version: payload.version, keys: payload.keys, root: payload.root, pool };
   return { ...body, hash: createHash('sha256').update(JSON.stringify(body)).digest('hex') };
@@ -203,11 +224,12 @@ function changedNode(payload: CityGraphPayload, index: number, node: CityGraphNo
 describe('R40 actual city codec and installation', () => {
   it('roundtrips every canonical family and keeps public access order exact', () => {
     const layout = presentCityLayout(deriveCityLayout(424242));
+    const expectedSuffix = deriveCityMasses(layout).slice(pure.masses.length);
     const decoded = decodeCityGraph(canonicalPayload);
     requireExactSnapshot(pure, decoded);
     const queries = [
       () => expect(deriveNeonSigns(layout)).toBe(decoded.signs),
-      () => expect(deriveCityMasses(layout)).toBe(decoded.masses),
+      () => expectCanonicalMassPrefix(layout, decoded, expectedSuffix),
       () => expect(deriveRoofDetails(layout)).toBe(decoded.roofDetails),
       () => expect(deriveFacadeFaces(layout)).toBe(decoded.facadeFaces),
       () => expect(deriveCityTrims(layout)).toBe(decoded.trims),
@@ -231,12 +253,13 @@ describe('R40 actual city codec and installation', () => {
   it.each([0, 123456])('roundtrips real fallback seed %i once', seed => {
     const layout = presentCityLayout(deriveCityLayout(seed));
     const reference = pureCitySnapshot(layout);
+    const expectedSuffix = deriveCityMasses(layout).slice(reference.masses.length);
     const decoded = decodeCityGraph(encodeCityGraph(reference));
     requireExactSnapshot(reference, decoded);
     clearCitySnapshot(seed);
     installCitySnapshot(layout, decoded);
     expect(deriveNeonSigns(layout)).toBe(decoded.signs);
-    expect(deriveCityMasses(layout)).toBe(decoded.masses);
+    expectCanonicalMassPrefix(layout, decoded, expectedSuffix);
     requireExactSnapshot(reference, readCitySnapshot(layout));
     clearCitySnapshot(seed);
   }, 90_000);
@@ -471,6 +494,7 @@ describe('R40 committed real assets and common loader', () => {
     const layout = presentCityLayout(deriveCityLayout(424242));
     expect(encodeCityGraph(layout).hash).toBe(nodeAsset.binding.layoutSignature);
     expect(canonicalPayload.hash).toBe(nodeAsset.binding.payloadHash);
+    const expectedSuffix = deriveCityMasses(layout).slice(pure.masses.length);
     clearCitySnapshot(layout.seed);
     const observed = await measureCityCalls(async () => {
       const result = await prepareCitySnapshot(layout, nodeAsset.binding, nodeAsset.compressed, 'node');
@@ -478,7 +502,7 @@ describe('R40 committed real assets and common loader', () => {
       const installed = readCitySnapshot(layout);
       requireExactSnapshot(pure, installed);
       expect(deriveNeonSigns(layout)).toBe(installed.signs);
-      expect(deriveCityMasses(layout)).toBe(installed.masses);
+      expectCanonicalMassPrefix(layout, installed, expectedSuffix);
       expect(deriveRoofDetails(layout)).toBe(installed.roofDetails);
       expect(deriveFacadeFaces(layout)).toBe(installed.facadeFaces);
       expect(deriveLegacyFacadeFaces(layout)).toBe(installed.legacyFaces);

@@ -744,7 +744,14 @@ describe('R22 haze tint weight', () => {
     // The shader reads the constant, so the evidence that reads it cannot report a stale weight.
     expect(SKYRIVER_FOG_PARS_FRAGMENT_SOURCE)
       .toContain(`${skyriverGlslFloat(SKYRIVER_FOG_REGION_TINT_WEIGHT)} * uSkyFogMurkAllowed`);
-    expect(SKYRIVER_FOG_PARS_FRAGMENT_SOURCE.split('uSkyFogRegionTint,')).toHaveLength(2);
+    const tint = `return color * mix( vec3( 1.0 ), uSkyFogRegionTint, ${skyriverGlslFloat(SKYRIVER_FOG_REGION_TINT_WEIGHT)} * uSkyFogMurkAllowed );`;
+    for (const name of ['skyriverFogColor', 'skyriverDepthBridgeColor']) {
+      const functions = [...SKYRIVER_FOG_PARS_FRAGMENT_SOURCE.matchAll(new RegExp(`vec3 ${name}\\(\\) \\{([\\s\\S]*?)\\n  \\}`, 'g'))];
+      expect(functions).toHaveLength(1);
+      expect(functions[0]![1]!.split('uSkyFogRegionTint,')).toHaveLength(2);
+      expect(functions[0]![1]!).toContain(tint);
+    }
+    expect(SKYRIVER_FOG_PARS_FRAGMENT_SOURCE.split('uSkyFogRegionTint,')).toHaveLength(3);
   });
 
   it('bounds what the tint does to the haze, with no exact fog-luminance claim', () => {

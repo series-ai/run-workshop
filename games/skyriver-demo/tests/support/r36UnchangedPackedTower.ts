@@ -16,7 +16,7 @@ export function assertR36UnchangedPackedTower(
   const saved = before.rows.find(row => row.seed === layout.seed && row.mode === mode);
   if (!saved) throw new Error('R36_PROTECTED_PACKED_BASELINE_MISSING');
   const ordinary = new Set(layout.towers.map(t => buildingSeedOf(t.x, t.z)));
-  const drawn = deriveCityMasses(layout).filter(m => mode === 'geometry' || (m.layer ?? 0) < 2);
+  const drawn = deriveCityMasses(layout).filter(m => m.layer !== 4 && (mode === 'geometry' || (m.layer ?? 0) < 2));
   const protectedSlots = drawn.flatMap((mass, slot) => {
     const owner = mass.materialOwner ?? mass.building ?? buildingSeedOf(mass.x, mass.z);
     return !mass.baseRecord && !ordinary.has(owner) ? [slot] : [];

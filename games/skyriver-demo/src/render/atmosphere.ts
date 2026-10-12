@@ -279,6 +279,7 @@ const FOG_PARS_FRAGMENT = /* glsl */ `
   uniform float uSkyFogMurkAllowed;
   uniform vec3 uSkyFogRegionTint;
   uniform float uSkyFogBypass;
+  uniform vec3 uSkyFogBridgeHorizon;
   varying float vFogDepth;
   varying float vSkyFogHeight;
 
@@ -344,6 +345,13 @@ const FOG_PARS_FRAGMENT = /* glsl */ `
     // 'distance' the operator read (same luminance, no hue).
     color += vec3( 0.0083, 0.0079, 0.0086 ) * exp( - max( h - 40.0, 0.0 ) / 220.0 ) * ( 1.0 - skyriverFogDeep() * 0.6 );
     color = mix( color, uSkyFogColorDeep, skyriverFogDeep() );
+    return color * mix( vec3( 1.0 ), uSkyFogRegionTint, ${skyriverGlslFloat(SKYRIVER_FOG_REGION_TINT_WEIGHT)} * uSkyFogMurkAllowed );
+  }
+  // The extra city layer takes its color from the horizon haze.
+  vec3 skyriverDepthBridgeColor() {
+    float depth = 1.0 - exp( - max( vFogDepth, 0.0 ) * uSkyFogDensityHigh );
+    float grade = mix( 0.65, 1.0, skyriverFogGrade() );
+    vec3 color = mix( uSkyFogColorDeep, uSkyFogBridgeHorizon, ( 0.24 + 0.5 * depth ) * grade );
     return color * mix( vec3( 1.0 ), uSkyFogRegionTint, ${skyriverGlslFloat(SKYRIVER_FOG_REGION_TINT_WEIGHT)} * uSkyFogMurkAllowed );
   }
   float skyriverFogInterleavedGradient( vec2 pixel ) {
@@ -415,6 +423,7 @@ const fogExtraUniforms: Record<string, THREE.IUniform> = {
   uSkyFogFloorY: { value: SKYRIVER_ATMOSPHERE.fogFloorY },
   uSkyFogRangeY: { value: SKYRIVER_ATMOSPHERE.fogRangeY },
   uSkyFogColorDeep: { value: new THREE.Color(COLOR_FOG_DEEP) },
+  uSkyFogBridgeHorizon: { value: new THREE.Color(COLOR_SKY_HORIZON) },
   uSkyFogRegionTint: { value: new THREE.Color(1, 1, 1) },
   uSkyFogMurkAllowed: { value: 1 },
   /** R23 opaque-stage analytic bypass. See `skyriverFogBypassGate` in the fog chunk. */

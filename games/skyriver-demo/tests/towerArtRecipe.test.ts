@@ -311,9 +311,11 @@ describe('R36 independent resolved upper-shape art recipe', () => {
       const mask = mesh.geometry.getAttribute('aEmissionAllowed'); if (!(mask instanceof THREE.InstancedBufferAttribute)) throw new Error('R36_ART_REAL_MASK');
       let slot = 0, crownDrawn = 0;
       d.masses.forEach((mass, index) => {
-        if (mode === 'impostor' && (mass.layer ?? 0) >= 2) return;
+        if (mode === 'impostor' && ((mass.layer ?? 0) === 2 || mass.layer === 3)) return;
         const dark = mass.baseRecord?.kind === 'equipment' || supportIds.has(index) || crownIds.has(index) || backingIds.has(index) || capIds.has(index) || ledgeIds.has(index);
-        expect(mask.getX(slot), `seed${seed}:${mode}:mass${index}`).toBe(dark ? 0 : 1);
+        expect(mesh.geometry.getAttribute('aLayer').getX(slot)).toBe(mass.layer ?? 0);
+        if (mass.layer === 4) expect(mask.getX(slot), `seed${seed}:${mode}:depth${index}`).toBe(0);
+        else expect(mask.getX(slot), `seed${seed}:${mode}:mass${index}`).toBe(dark ? 0 : 1);
         expect(crownRole(mass) === 'ordinary-dark-crown').toBe(crownIds.has(index));
         if (stageIds.has(index)) {
           const actual = uploadedRoofBox(mesh.instanceMatrix.array, slot * 16), expected = independentMassRoofBox(mass), tolerance = Math.max(roofBoxTolerance(actual), roofBoxTolerance(expected));
@@ -371,7 +373,7 @@ describe('R36 independent resolved upper-shape art recipe', () => {
       if (!(tower instanceof THREE.InstancedMesh) || !(trim instanceof THREE.InstancedMesh) || !(sign instanceof THREE.Mesh)) throw new Error('R37_UPLOADED_PHYSICAL_BATCHES');
       const draw = city.signMountEvidence();
       const massIndices = draw.towers, trimIndices = draw.trims;
-      expect(massIndices).toEqual(d.masses.flatMap((mass, index) => mode === 'geometry' || (mass.layer ?? 0) < 2 ? [index] : []));
+      expect(massIndices).toEqual(d.masses.flatMap((mass, index) => mode === 'geometry' || (mass.layer ?? 0) < 2 || mass.layer === 4 ? [index] : []));
       expect(trimIndices).toEqual(rawSolids.filter(solid => solid.host.kind === 'trim').map(solid => solid.host.index));
       expect(tower.count).toBe(massIndices.length); expect(trim.count).toBe(trimIndices.length); expect(signs.heroCount).toBe(42);
       const read = (name: string) => Array.from(sign.geometry.getAttribute(name).array, Number).slice(0, signs.count * sign.geometry.getAttribute(name).itemSize);
