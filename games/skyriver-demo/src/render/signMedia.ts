@@ -75,6 +75,11 @@ export interface MediaAdMetadata {
   readonly isHologram: boolean;
 }
 
+export interface SignMediaResolutionHandle {
+  commit(): void;
+  dispose(): void;
+}
+
 export interface SignMediaAtlas {
   readonly texture: THREE.Texture;
   readonly horizontalAds: readonly MediaAdMetadata[];
@@ -82,20 +87,20 @@ export interface SignMediaAtlas {
   readonly allAds: readonly MediaAdMetadata[];
   readonly width: number;
   readonly height: number;
-  setResolution(size: SignMediaAtlasSize): void;
+  prepareResolution(size: SignMediaAtlasSize, signal?: AbortSignal): Promise<SignMediaResolutionHandle>;
   dispose(): void;
 }
 
 export type SignMediaCanvas = HTMLCanvasElement | OffscreenCanvas;
 export type SignMediaContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-export interface SignMediaWorkerRequest {
-  readonly type: 'render';
-  readonly size: SignMediaAtlasSize;
-}
+export type SignMediaWorkerRequest =
+  | { readonly type: 'boot'; readonly size: SignMediaAtlasSize }
+  | { readonly type: 'media'; readonly size: SignMediaAtlasSize };
 
 export type SignMediaWorkerResponse =
-  | { readonly status: 'success'; readonly bitmap: ImageBitmap; readonly signBitmap: ImageBitmap }
+  | { readonly status: 'success'; readonly type: 'boot'; readonly bitmap: ImageBitmap; readonly signBitmap: ImageBitmap }
+  | { readonly status: 'success'; readonly type: 'media'; readonly bitmap: ImageBitmap }
   | { readonly status: 'error'; readonly error: string };
 
 /** Definitions for the ten categories of advertisements. */
@@ -988,26 +993,16 @@ export function deriveSignMediaLayout(): SignMediaLayout {
   return { horizontalAds, hologramAds, allAds: [...horizontalAds, ...hologramAds], width: MEDIA_ATLAS_WIDTH, height: MEDIA_ATLAS_HEIGHT };
 }
 
-// Each size has one immutable canvas and each material owns its GPU texture.
-interface SignMediaCacheEntry {
-  canvas: HTMLCanvasElement | null;
-  preparation: Promise<void> | null;
-}
+export const MEDIA_TILE_COUNT = 48;
 
-const mediaCaches: Record<SignMediaAtlasSize, SignMediaCacheEntry> = {
-  1024: { canvas: null, preparation: null },
-  2048: { canvas: null, preparation: null },
-};
-
-// Store the boot size preference.
-let bootSizePreference: SignMediaAtlasSize = 2048;
-
-/** Paint the same ad frames in the browser or worker. */
-export function paintSignMediaAtlas(canvas: SignMediaCanvas, size: SignMediaAtlasSize = 2048): void {
+/** Initializes canvas dimensions and scales context when size is not 2048. */
+export function initializeMediaCanvasContext(
+  canvas: SignMediaCanvas,
+  size: SignMediaAtlasSize,
+): SignMediaContext {
   canvas.width = size;
   canvas.height = size;
-  const ctx = 'transferToImageBitmap' in canvas
-    ? canvas.getContext('2d') : canvas.getContext('2d');
+  const ctx = canvas.getContext('2d') as SignMediaContext | null;
   if (ctx === null) throw new Error('SKYRIVER_SIGN_MEDIA_ATLAS_NO_2D_CONTEXT');
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1015,38 +1010,461 @@ export function paintSignMediaAtlas(canvas: SignMediaCanvas, size: SignMediaAtla
     const scale = size / 2048;
     ctx.scale(scale, scale);
   }
-  for (let i = 0; i < AD_DEFINITIONS.length; i += 1) {
-    for (let f = 0; f < 4; f += 1) {
-      drawHorizontalAdFrame(ctx, AD_DEFINITIONS[i]!, f * 512, i * 128, 512, 128, f);
-    }
-  }
-  for (let i = 0; i < 8; i += 1) {
-    drawHologramFrame(ctx, AD_DEFINITIONS[i % AD_DEFINITIONS.length]!, i * 256, 1792, 256, 256, i);
+  return ctx;
+}
+
+/** Draws one tile out of 48 tiles. */
+export function drawMediaTile(ctx: SignMediaContext, tileIndex: number): void {
+  if (tileIndex < 40) {
+    const adIndex = Math.floor(tileIndex / 4);
+    const frameIndex = tileIndex % 4;
+    drawHorizontalAdFrame(
+      ctx,
+      AD_DEFINITIONS[adIndex]!,
+      frameIndex * 512,
+      adIndex * 128,
+      512,
+      128,
+      frameIndex,
+    );
+  } else if (tileIndex < 48) {
+    const holoIndex = tileIndex - 40;
+    drawHologramFrame(
+      ctx,
+      AD_DEFINITIONS[holoIndex % AD_DEFINITIONS.length]!,
+      holoIndex * 256,
+      1792,
+      256,
+      256,
+      holoIndex,
+    );
   }
 }
 
-function signMediaCanvas(size: SignMediaAtlasSize = bootSizePreference): HTMLCanvasElement {
+/** Paint all 48 ad frames in the browser or worker. */
+export function paintSignMediaAtlas(canvas: SignMediaCanvas, size: SignMediaAtlasSize = 2048): void {
+  const ctx = initializeMediaCanvasContext(canvas, size);
+  for (let tile = 0; tile < MEDIA_TILE_COUNT; tile += 1) {
+    drawMediaTile(ctx, tile);
+  }
+}
+
+function scheduleYield(callback: () => void): () => void {
+  if (typeof requestIdleCallback === 'function') {
+    const handle = requestIdleCallback(() => callback(), { timeout: 16 });
+    return () => cancelIdleCallback(handle);
+  }
+  const timer = setTimeout(callback, 0);
+  return () => clearTimeout(timer);
+}
+
+function paintSignMediaAtlasIncremental(
+  size: SignMediaAtlasSize,
+): { promise: Promise<HTMLCanvasElement>; cancel: () => void } {
+  let cancelScheduled: (() => void) | null = null;
+  let isCancelled = false;
+  let rejectPromise: ((reason: unknown) => void) | null = null;
+  let canvas: HTMLCanvasElement | null = null;
+
+  const cancel = (): void => {
+    if (isCancelled) return;
+    isCancelled = true;
+    if (cancelScheduled !== null) {
+      cancelScheduled();
+      cancelScheduled = null;
+    }
+    if (canvas !== null) {
+      canvas.width = 0;
+      canvas.height = 0;
+      canvas = null;
+    }
+    if (rejectPromise !== null) {
+      const reject = rejectPromise;
+      rejectPromise = null;
+      reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED'));
+    }
+  };
+
+  const promise = new Promise<HTMLCanvasElement>((resolve, reject) => {
+    rejectPromise = reject;
+    if (isCancelled) {
+      reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED'));
+      return;
+    }
+
+    canvas = document.createElement('canvas');
+    let ctx: SignMediaContext;
+    try {
+      ctx = initializeMediaCanvasContext(canvas, size);
+    } catch (err) {
+      if (canvas !== null) {
+        canvas.width = 0;
+        canvas.height = 0;
+        canvas = null;
+      }
+      reject(err);
+      return;
+    }
+
+    let tile = 0;
+
+    const step = (): void => {
+      if (isCancelled) {
+        if (canvas !== null) {
+          canvas.width = 0;
+          canvas.height = 0;
+          canvas = null;
+        }
+        reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED'));
+        return;
+      }
+
+      try {
+        drawMediaTile(ctx, tile);
+        tile += 1;
+        if (tile < MEDIA_TILE_COUNT) {
+          cancelScheduled = scheduleYield(step);
+        } else {
+          const completedCanvas = canvas;
+          canvas = null;
+          rejectPromise = null;
+          resolve(completedCanvas!);
+        }
+      } catch (err) {
+        if (canvas !== null) {
+          canvas.width = 0;
+          canvas.height = 0;
+          canvas = null;
+        }
+        reject(err);
+      }
+    };
+
+    cancelScheduled = scheduleYield(step);
+  });
+
+  promise.catch(() => {});
+
+  return { promise, cancel };
+}
+
+function prepareMediaInWorker(
+  size: SignMediaAtlasSize,
+): { promise: Promise<HTMLCanvasElement>; cancel: () => void } {
+  let worker: Worker | null = null;
+  let isCancelled = false;
+  let rejectPromise: ((reason: unknown) => void) | null = null;
+
+  const cleanup = (): void => {
+    if (worker !== null) {
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.onmessageerror = null;
+      worker.terminate();
+      worker = null;
+    }
+  };
+
+  const cancel = (): void => {
+    if (isCancelled) return;
+    isCancelled = true;
+    cleanup();
+    if (rejectPromise !== null) {
+      const reject = rejectPromise;
+      rejectPromise = null;
+      reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED'));
+    }
+  };
+
+  const promise = new Promise<HTMLCanvasElement>((resolve, reject) => {
+    rejectPromise = reject;
+    if (isCancelled) {
+      reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED'));
+      return;
+    }
+
+    if (
+      typeof Worker === 'undefined'
+      || typeof OffscreenCanvas === 'undefined'
+      || typeof ImageBitmap === 'undefined'
+    ) {
+      reject(new Error('SKYRIVER_SIGN_MEDIA_NO_WORKER_SUPPORT'));
+      return;
+    }
+
+    try {
+      worker = new Worker(new URL('./signMediaWorker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = (event: MessageEvent<unknown>): void => {
+        let bitmap: ImageBitmap | null = null;
+        try {
+          if (isCancelled) {
+            throw new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED');
+          }
+          const data = event.data;
+          if (data === null || typeof data !== 'object') {
+            throw new Error('SKYRIVER_SIGN_MEDIA_WORKER_MESSAGE');
+          }
+          if (!('status' in data) || data.status !== 'success') {
+            throw new Error('SKYRIVER_SIGN_MEDIA_WORKER_STATUS');
+          }
+          if (!('type' in data) || data.type !== 'media') {
+            throw new Error('SKYRIVER_SIGN_MEDIA_WORKER_TYPE');
+          }
+          if (!('bitmap' in data) || !(data.bitmap instanceof ImageBitmap)) {
+            throw new Error('SKYRIVER_SIGN_MEDIA_WORKER_BITMAP');
+          }
+          bitmap = data.bitmap;
+          if (bitmap.width !== size || bitmap.height !== size) {
+            throw new Error('SKYRIVER_SIGN_MEDIA_WORKER_DIMENSIONS');
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          if (ctx === null) throw new Error('SKYRIVER_SIGN_MEDIA_ATLAS_NO_2D_CONTEXT');
+          ctx.drawImage(bitmap, 0, 0);
+          rejectPromise = null;
+          resolve(canvas);
+        } catch (err) {
+          reject(err);
+        } finally {
+          try {
+            bitmap?.close();
+          } finally {
+            cleanup();
+          }
+        }
+      };
+
+      const fail = (): void => {
+        cleanup();
+        reject(new Error('SKYRIVER_SIGN_MEDIA_WORKER_FAILED'));
+      };
+
+      worker.onerror = fail;
+      worker.onmessageerror = fail;
+      const request: SignMediaWorkerRequest = { type: 'media', size };
+      worker.postMessage(request);
+    } catch (err) {
+      cleanup();
+      reject(err);
+    }
+  });
+
+  promise.catch(() => {});
+
+  return { promise, cancel };
+}
+
+function prepareMediaCanvasAsync(
+  size: SignMediaAtlasSize,
+): { promise: Promise<HTMLCanvasElement>; cancel: () => void } {
+  let activeCancel: (() => void) | null = null;
+  let isCancelled = false;
+  let rejectPromise: ((reason: unknown) => void) | null = null;
+
+  const cancel = (): void => {
+    if (isCancelled) return;
+    isCancelled = true;
+    if (activeCancel !== null) {
+      activeCancel();
+      activeCancel = null;
+    }
+    if (rejectPromise !== null) {
+      const reject = rejectPromise;
+      rejectPromise = null;
+      reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED'));
+    }
+  };
+
+  const promise = new Promise<HTMLCanvasElement>((resolve, reject) => {
+    rejectPromise = reject;
+    if (isCancelled) {
+      reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED'));
+      return;
+    }
+
+    const workerJob = prepareMediaInWorker(size);
+    activeCancel = workerJob.cancel;
+
+    workerJob.promise
+      .then((canvas) => {
+        if (isCancelled) {
+          canvas.width = 0;
+          canvas.height = 0;
+          reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED'));
+        } else {
+          rejectPromise = null;
+          resolve(canvas);
+        }
+      })
+      .catch(() => {
+        if (isCancelled) {
+          reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED'));
+          return;
+        }
+        const fallbackJob = paintSignMediaAtlasIncremental(size);
+        activeCancel = fallbackJob.cancel;
+        fallbackJob.promise
+          .then((canvas) => {
+            if (isCancelled) {
+              canvas.width = 0;
+              canvas.height = 0;
+              reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED'));
+            } else {
+              rejectPromise = null;
+              resolve(canvas);
+            }
+          })
+          .catch((err) => {
+            if (isCancelled) {
+              reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_CANCELLED'));
+            } else {
+              reject(err);
+            }
+          });
+      });
+  });
+
+  promise.catch(() => {});
+
+  return { promise, cancel };
+}
+
+interface SignMediaPendingJob {
+  promise: Promise<HTMLCanvasElement>;
+  cancel: () => void;
+}
+
+interface SignMediaCacheEntry {
+  canvas: HTMLCanvasElement | null;
+  readonly leases: Set<object>;
+  pending: SignMediaPendingJob | null;
+  bootPreparation: Promise<void> | null;
+}
+
+const mediaCaches: Record<SignMediaAtlasSize, SignMediaCacheEntry> = {
+  1024: { canvas: null, leases: new Set(), pending: null, bootPreparation: null },
+  2048: { canvas: null, leases: new Set(), pending: null, bootPreparation: null },
+};
+
+const pendingRequesters: Record<SignMediaAtlasSize, Set<object>> = {
+  1024: new Set(),
+  2048: new Set(),
+};
+
+let bootHoldToken: { size: SignMediaAtlasSize; token: object } | null = null;
+let bootSizePreference: SignMediaAtlasSize = 2048;
+
+function releaseBootHoldIfDifferent(size: SignMediaAtlasSize): void {
+  if (bootHoldToken !== null && bootHoldToken.size !== size) {
+    const oldHold = bootHoldToken;
+    bootHoldToken = null;
+    releaseLease(oldHold.size, oldHold.token);
+  }
+}
+
+function establishBootHold(size: SignMediaAtlasSize): void {
+  if (bootSizePreference !== size) {
+    checkCleanup(size);
+    return;
+  }
+  releaseBootHoldIfDifferent(size);
+  if (bootHoldToken === null) {
+    const token = {};
+    bootHoldToken = { size, token };
+    acquireLease(size, token);
+  }
+}
+
+export function configureInitialSignMediaSize(size: SignMediaAtlasSize): void {
+  bootSizePreference = size;
+  releaseBootHoldIfDifferent(size);
+}
+
+function checkCleanup(size: SignMediaAtlasSize): void {
   const entry = mediaCaches[size];
-  if (entry.canvas !== null) return entry.canvas;
-  const canvas = document.createElement('canvas');
-  paintSignMediaAtlas(canvas, size);
-  entry.canvas = canvas;
-  return canvas;
+  if (entry.leases.size === 0 && pendingRequesters[size].size === 0) {
+    if (entry.pending !== null) {
+      const job = entry.pending;
+      entry.pending = null;
+      job.cancel();
+    }
+    if (entry.canvas !== null) {
+      const canvas = entry.canvas;
+      entry.canvas = null;
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    entry.bootPreparation = null;
+  }
+}
+
+function acquireLease(size: SignMediaAtlasSize, token: object): void {
+  mediaCaches[size].leases.add(token);
+}
+
+function releaseLease(size: SignMediaAtlasSize, token: object): void {
+  mediaCaches[size].leases.delete(token);
+  checkCleanup(size);
+}
+
+async function acquireCanvasAsync(size: SignMediaAtlasSize): Promise<HTMLCanvasElement> {
+  const entry = mediaCaches[size];
+  if (entry.canvas !== null) {
+    return entry.canvas;
+  }
+  if (entry.pending !== null) {
+    return entry.pending.promise;
+  }
+  const job = prepareMediaCanvasAsync(size);
+  entry.pending = job;
+  job.promise
+    .then((canvas) => {
+      if (entry.pending === job) {
+        entry.canvas = canvas;
+        entry.pending = null;
+      } else {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    })
+    .catch(() => {
+      if (entry.pending === job) {
+        entry.pending = null;
+        checkCleanup(size);
+      }
+    });
+  return job.promise;
 }
 
 /** Prepare the atlas while the city cache loads. */
 export function prepareSignMediaAtlas(size: SignMediaAtlasSize = 2048): Promise<void> {
   bootSizePreference = size;
+  releaseBootHoldIfDifferent(size);
   const entry = mediaCaches[size];
-  if (entry.canvas !== null) return Promise.resolve();
-  if (entry.preparation !== null) return entry.preparation;
-  if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined'
-    || typeof ImageBitmap === 'undefined') {
-    signMediaCanvas(size);
-    entry.preparation = Promise.resolve();
-    return entry.preparation;
+  if (entry.canvas !== null && entry.canvas.width > 0 && entry.canvas.height > 0) {
+    return entry.bootPreparation ?? Promise.resolve();
   }
-  entry.preparation = new Promise<void>((resolve, reject) => {
+  if (entry.bootPreparation !== null) {
+    return entry.bootPreparation;
+  }
+
+  if (
+    typeof Worker === 'undefined'
+    || typeof OffscreenCanvas === 'undefined'
+    || typeof ImageBitmap === 'undefined'
+  ) {
+    const canvas = document.createElement('canvas');
+    paintSignMediaAtlas(canvas, size);
+    entry.canvas = canvas;
+    establishBootHold(size);
+    const completed = Promise.resolve();
+    entry.bootPreparation = completed;
+    return completed;
+  }
+
+  const preparation = new Promise<void>((resolve, reject) => {
     let worker: Worker | null = null;
     const cleanup = (): void => {
       if (worker === null) return;
@@ -1060,6 +1478,7 @@ export function prepareSignMediaAtlas(size: SignMediaAtlasSize = 2048): Promise<
       cleanup();
       reject(new Error('SKYRIVER_SIGN_MEDIA_WORKER_FAILED'));
     };
+
     try {
       worker = new Worker(new URL('./signMediaWorker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = (event: MessageEvent<unknown>): void => {
@@ -1070,25 +1489,26 @@ export function prepareSignMediaAtlas(size: SignMediaAtlasSize = 2048): Promise<
           if (data === null || typeof data !== 'object') {
             throw new Error('SKYRIVER_SIGN_MEDIA_WORKER_MESSAGE');
           }
-          if ('bitmap' in data && data.bitmap instanceof ImageBitmap) {
-            bitmap = data.bitmap;
-          }
-          if ('signBitmap' in data && data.signBitmap instanceof ImageBitmap) {
-            signBitmap = data.signBitmap;
-          }
           if (
             !('status' in data)
             || data.status !== 'success'
-            || bitmap === null
-            || signBitmap === null
-            || bitmap.width !== size
-            || bitmap.height !== size
-            || signBitmap.width !== SIGN_ATLAS_WIDTH
-            || signBitmap.height !== SIGN_ATLAS_HEIGHT
+            || !('type' in data)
+            || data.type !== 'boot'
+            || !('bitmap' in data)
+            || !(data.bitmap instanceof ImageBitmap)
+            || !('signBitmap' in data)
+            || !(data.signBitmap instanceof ImageBitmap)
+            || data.bitmap.width !== size
+            || data.bitmap.height !== size
+            || data.signBitmap.width !== SIGN_ATLAS_WIDTH
+            || data.signBitmap.height !== SIGN_ATLAS_HEIGHT
           ) {
             throw new Error('SKYRIVER_SIGN_MEDIA_WORKER_IMAGE');
           }
+          bitmap = data.bitmap;
+          signBitmap = data.signBitmap;
           installSignAtlasBitmap(signBitmap);
+
           if (entry.canvas === null) {
             const canvas = document.createElement('canvas');
             canvas.width = size;
@@ -1098,6 +1518,7 @@ export function prepareSignMediaAtlas(size: SignMediaAtlasSize = 2048): Promise<
             ctx.drawImage(bitmap, 0, 0);
             entry.canvas = canvas;
           }
+          establishBootHold(size);
           resolve();
         } catch (error: unknown) {
           reject(error);
@@ -1115,28 +1536,60 @@ export function prepareSignMediaAtlas(size: SignMediaAtlasSize = 2048): Promise<
       };
       worker.onerror = fail;
       worker.onmessageerror = fail;
-      const request: SignMediaWorkerRequest = { type: 'render', size };
+      const request: SignMediaWorkerRequest = { type: 'boot', size };
       worker.postMessage(request);
     } catch {
       fail();
     }
   }).catch(() => {
-    signMediaCanvas(size);
+    // Boot fallback paints fully before first frame.
+    if (entry.canvas === null) {
+      const canvas = document.createElement('canvas');
+      paintSignMediaAtlas(canvas, size);
+      entry.canvas = canvas;
+    }
+    establishBootHold(size);
   });
-  return entry.preparation;
+
+  entry.bootPreparation = preparation;
+  return preparation;
+}
+
+function getInitialCanvas(size: SignMediaAtlasSize): HTMLCanvasElement {
+  const entry = mediaCaches[size];
+  if (entry.canvas !== null) {
+    return entry.canvas;
+  }
+  const canvas = document.createElement('canvas');
+  paintSignMediaAtlas(canvas, size);
+  entry.canvas = canvas;
+  return canvas;
 }
 
 /** Create one material-owned texture from the cached procedural frames. */
 export function createSignMediaAtlas(size: SignMediaAtlasSize = bootSizePreference): SignMediaAtlas {
   let currentSize: SignMediaAtlasSize = size;
-  const texture = new THREE.CanvasTexture(signMediaCanvas(currentSize));
+  const canvas = getInitialCanvas(currentSize);
+  let currentLeaseToken: object | null = {};
+  acquireLease(currentSize, currentLeaseToken);
+
+  // Initial material creation claims any boot preparation hold.
+  if (bootHoldToken !== null) {
+    const hold = bootHoldToken;
+    bootHoldToken = null;
+    releaseLease(hold.size, hold.token);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
   texture.name = 'skyriver.signMediaAtlas';
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.anisotropy = 8;
   texture.needsUpdate = true;
+
   const layout = deriveSignMediaLayout();
+
   return {
     ...layout,
     texture,
@@ -1146,18 +1599,107 @@ export function createSignMediaAtlas(size: SignMediaAtlasSize = bootSizePreferen
     get height(): number {
       return currentSize;
     },
-    setResolution(nextSize: SignMediaAtlasSize): void {
-      if (nextSize === currentSize) {
-        return;
+    prepareResolution(nextSize: SignMediaAtlasSize, signal?: AbortSignal): Promise<SignMediaResolutionHandle> {
+      if (signal?.aborted) {
+        return Promise.reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_ABORTED'));
       }
-      const nextCanvas = signMediaCanvas(nextSize);
-      // Resolution changes require fresh immutable GPU storage.
-      texture.dispose();
-      texture.image = nextCanvas;
-      texture.needsUpdate = true;
-      currentSize = nextSize;
+
+      if (nextSize === currentSize) {
+        return Promise.resolve({
+          commit(): void {},
+          dispose(): void {},
+        });
+      }
+
+      return new Promise<SignMediaResolutionHandle>((resolve, reject) => {
+        let settled = false;
+        const reqToken = {};
+        pendingRequesters[nextSize].add(reqToken);
+
+        let preparedLeaseToken: object | null = null;
+        let onAbort: (() => void) | null = null;
+
+        const cleanupRequester = (): void => {
+          if (onAbort !== null && signal !== undefined) {
+            signal.removeEventListener('abort', onAbort);
+            onAbort = null;
+          }
+          pendingRequesters[nextSize].delete(reqToken);
+          if (preparedLeaseToken === null) {
+            checkCleanup(nextSize);
+          }
+        };
+
+        if (signal !== undefined) {
+          onAbort = (): void => {
+            if (settled) return;
+            settled = true;
+            cleanupRequester();
+            reject(new Error('SKYRIVER_SIGN_MEDIA_PREPARATION_ABORTED'));
+          };
+          signal.addEventListener('abort', onAbort, { once: true });
+        }
+
+        acquireCanvasAsync(nextSize)
+          .then((preparedCanvas) => {
+            if (settled) {
+              return;
+            }
+            if (preparedCanvas.width === 0 || preparedCanvas.height === 0) {
+              settled = true;
+              cleanupRequester();
+              reject(new Error('SKYRIVER_SIGN_MEDIA_ZERO_SIZE_CANVAS'));
+              return;
+            }
+
+            preparedLeaseToken = {};
+            acquireLease(nextSize, preparedLeaseToken);
+            settled = true;
+            cleanupRequester();
+
+            let committed = false;
+            let disposed = false;
+            const token = preparedLeaseToken;
+
+            resolve({
+              commit(): void {
+                if (committed || disposed) return;
+                committed = true;
+
+                const oldSize = currentSize;
+                const oldToken = currentLeaseToken;
+                currentSize = nextSize;
+                currentLeaseToken = token;
+
+                if (oldToken !== null) {
+                  releaseLease(oldSize, oldToken);
+                }
+
+                texture.dispose();
+                texture.image = preparedCanvas;
+                texture.needsUpdate = true;
+              },
+              dispose(): void {
+                if (committed || disposed) return;
+                disposed = true;
+                releaseLease(nextSize, token);
+              },
+            });
+          })
+          .catch((err) => {
+            if (settled) return;
+            settled = true;
+            cleanupRequester();
+            reject(err);
+          });
+      });
     },
     dispose(): void {
+      if (currentLeaseToken !== null) {
+        const token = currentLeaseToken;
+        currentLeaseToken = null;
+        releaseLease(currentSize, token);
+      }
       texture.dispose();
     },
   };

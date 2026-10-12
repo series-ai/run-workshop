@@ -5,8 +5,14 @@
  * media animations, screen displays, and floating holograms.
  */
 
-import { CustomBlending, DataTexture, FloatType, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, type ShaderMaterial } from 'three';
-import { createSignMediaAtlas, deriveMediaMotion, type SignMediaAtlas, type SignMediaAtlasSize } from './signMedia';
+import { CustomBlending, DataTexture, FloatType, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, type Material, type ShaderMaterial } from 'three';
+import {
+  createSignMediaAtlas,
+  deriveMediaMotion,
+  type SignMediaAtlas,
+  type SignMediaAtlasSize,
+  type SignMediaResolutionHandle,
+} from './signMedia';
 
 function replace(source: string, before: string, after: string): string {
   if (!source.includes(before)) throw new Error('SIGN_DESIGN_SHADER_CONTRACT');
@@ -371,6 +377,24 @@ uniform float uQualityTier;
   return source;
 }
 
+const materialAtlases = new WeakMap<Material, SignMediaAtlas>();
+
+/** Prepares sign media resolution for a material asynchronously. */
+export function prepareSignMaterialResolution(
+  material: Material | Material[],
+  size: SignMediaAtlasSize,
+  signal?: AbortSignal,
+): Promise<SignMediaResolutionHandle> {
+  if (Array.isArray(material)) {
+    return Promise.reject(new Error('SKYRIVER_SIGN_MATERIAL_ARRAY_UNSUPPORTED'));
+  }
+  const atlas = materialAtlases.get(material);
+  if (!atlas) {
+    return Promise.reject(new Error('SKYRIVER_SIGN_MATERIAL_NOT_REGISTERED'));
+  }
+  return atlas.prepareResolution(size, signal);
+}
+
 export interface ApplySignDesignMaterialFn {
   (material: ShaderMaterial, data: Float32Array<ArrayBuffer>, mediaAtlas?: SignMediaAtlas): void;
   getMediaAtlas(): SignMediaAtlas;
@@ -394,6 +418,7 @@ export const applySignDesignMaterial: ApplySignDesignMaterialFn = Object.assign(
     material.uniforms.uSignDesignWidth = { value: width };
 
     const atlas = mediaAtlas ?? createSignMediaAtlas();
+    materialAtlases.set(material, atlas);
     material.uniforms.uMediaAtlas = { value: atlas.texture };
     material.uniforms.uQualityTier = { value: 2.0 };
     // Zero alpha adds light. Screen alpha blocks the facade behind the panel.
@@ -402,6 +427,7 @@ export const applySignDesignMaterial: ApplySignDesignMaterialFn = Object.assign(
     material.blendDst = OneMinusSrcAlphaFactor;
 
     material.addEventListener('dispose', () => {
+      materialAtlases.delete(material);
       texture.dispose();
       atlas.dispose();
     });
@@ -416,8 +442,6 @@ export const applySignDesignMaterial: ApplySignDesignMaterialFn = Object.assign(
         if (material.uniforms.uQualityTier) {
           material.uniforms.uQualityTier.value = tier;
         }
-        const resolution: SignMediaAtlasSize = tier === 0 ? 1024 : 2048;
-        atlas.setResolution(resolution);
       }
     };
 

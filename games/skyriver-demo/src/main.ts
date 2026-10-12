@@ -39,7 +39,8 @@ import type {
   SkyriverLightSource,
 } from './render/city';
 import { prepareBrowserCitySnapshot, type SkyriverColdStartDiagnostic } from './render/citySnapshotLoader';
-import { prepareSignMediaAtlas, type SignMediaAtlasSize } from './render/signMedia';
+import { configureInitialSignMediaSize, prepareSignMediaAtlas, type SignMediaAtlasSize } from './render/signMedia';
+import { prepareSignMaterialResolution } from './render/signShaders';
 import { type SkyriverDistrict, type SkyriverDistrictModel } from './render/districts';
 import type { SkyriverDistrictHazeEvidence } from './render/atmosphere';
 import { TRAFFIC_QUALITY_TIERS, createSkyriverTraffic } from './render/traffic';
@@ -197,6 +198,89 @@ function nextTierUp(tier: SkyriverQualityTier): SkyriverQualityTier | null {
   return index > 0 ? TIER_LADDER[index - 1]! : null;
 }
 
+/**
+ * Detects initial quality tier from device hints.
+ * Touch-only coarse, memory <= 4GiB, or cores <= 4 select Low.
+ * Unknown hints are ignored and default to High.
+ */
+export function detectDeviceTier(): SkyriverQualityTier {
+  if (typeof window === 'undefined') return SkyriverQualityTier.High;
+
+  if (typeof window.matchMedia === 'function') {
+    try {
+      const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+      const hasFine = window.matchMedia('(any-pointer: fine)').matches;
+      if (isCoarse && !hasFine) {
+        return SkyriverQualityTier.Low;
+      }
+    } catch {
+      // Ignore matchMedia evaluation errors.
+    }
+  }
+
+  if (typeof navigator !== 'undefined') {
+    const memory: unknown = Reflect.get(navigator, 'deviceMemory');
+    if (typeof memory === 'number' && Number.isFinite(memory) && memory > 0) {
+      if (memory <= 4) {
+        return SkyriverQualityTier.Low;
+      }
+    }
+  }
+
+  if (
+    typeof navigator.hardwareConcurrency === 'number'
+    && Number.isFinite(navigator.hardwareConcurrency)
+    && navigator.hardwareConcurrency > 0
+  ) {
+    if (navigator.hardwareConcurrency <= 4) {
+      return SkyriverQualityTier.Low;
+    }
+  }
+
+  return SkyriverQualityTier.High;
+}
+
+export interface InitialTierDecision {
+  readonly tier: SkyriverQualityTier;
+  readonly isPinned: boolean;
+}
+
+/**
+ * Resolves initial tier for boot or app creation.
+ * Checks explicit ?tier=low|medium|high override first, otherwise falls back to device hints.
+ */
+export function resolveInitialTier(
+  searchParams?: URLSearchParams | null,
+  optionsTier?: SkyriverQualityTier,
+): InitialTierDecision {
+  if (optionsTier !== undefined) {
+    return { tier: optionsTier, isPinned: false };
+  }
+
+  const rawTier = searchParams?.get('tier');
+  if (rawTier === 'low') {
+    return { tier: SkyriverQualityTier.Low, isPinned: true };
+  }
+  if (rawTier === 'medium') {
+    return { tier: SkyriverQualityTier.Medium, isPinned: true };
+  }
+  if (rawTier === 'high') {
+    return { tier: SkyriverQualityTier.High, isPinned: true };
+  }
+
+  return { tier: detectDeviceTier(), isPinned: false };
+}
+
+export interface SkyriverTierPreparationHandle {
+  commit(): void;
+  dispose(): void;
+}
+
+export type SkyriverTierPreparationCallback = (
+  nextTier: SkyriverQualityTier,
+  signal?: AbortSignal,
+) => Promise<SkyriverTierPreparationHandle>;
+
 export interface SkyriverTierManager {
   /** Feeds one frame time, in milliseconds. Returns the tier to use from now on. */
   sample(frameMs: number): SkyriverQualityTier;
@@ -211,6 +295,7 @@ export interface SkyriverTierManager {
   resumeAuto(): void;
   /** Drops the window. Call after a pause, a tier change, or anything that poisoned the samples. */
   reset(): void;
+  dispose(): void;
 }
 
 /**
@@ -223,6 +308,7 @@ export interface SkyriverTierManager {
 export function createSkyriverTierManager(
   initialTier: SkyriverQualityTier,
   onChange: (tier: SkyriverQualityTier) => void,
+  onPrepare?: SkyriverTierPreparationCallback,
 ): SkyriverTierManager {
   const samples = new Float64Array(TIER_WINDOW_SAMPLES);
   let head = 0;
@@ -232,7 +318,11 @@ export function createSkyriverTierManager(
   let headroomMs = 0;
   let cooldownMs = 0;
   let tier = initialTier;
+  let targetTier = initialTier;
   let auto = true;
+  let pendingHandle: SkyriverTierPreparationHandle | null = null;
+  let pendingController: AbortController | null = null;
+  let isDisposed = false;
 
   function reset(): void {
     head = 0;
@@ -240,6 +330,18 @@ export function createSkyriverTierManager(
     windowMs = 0;
     sum = 0;
     headroomMs = 0;
+  }
+
+  function abortPending(): void {
+    if (pendingController !== null) {
+      const controller = pendingController;
+      pendingController = null;
+      controller.abort();
+    }
+    if (pendingHandle !== null) {
+      pendingHandle.dispose();
+      pendingHandle = null;
+    }
   }
 
   function push(frameMs: number): void {
@@ -267,13 +369,57 @@ export function createSkyriverTierManager(
     }
   }
 
-  function change(next: SkyriverQualityTier): void {
+  function applyTierChange(next: SkyriverQualityTier, handle?: SkyriverTierPreparationHandle): void {
+    handle?.commit();
     tier = next;
+    targetTier = next;
     cooldownMs = TIER_COOLDOWN_MS;
     // A tier change moves the DPR and the car count, so every retained sample describes a renderer
     // that no longer exists.
     reset();
     onChange(next);
+  }
+
+  function requestChange(next: SkyriverQualityTier): void {
+    if (isDisposed) return;
+    if (next === tier) {
+      abortPending();
+      targetTier = tier;
+      return;
+    }
+
+    if (onPrepare === undefined) {
+      abortPending();
+      applyTierChange(next);
+      return;
+    }
+
+    if (next === targetTier && pendingController !== null) {
+      return;
+    }
+
+    abortPending();
+    targetTier = next;
+    const controller = new AbortController();
+    pendingController = controller;
+
+    onPrepare(next, controller.signal)
+      .then((handle) => {
+        if (isDisposed || controller.signal.aborted || pendingController !== controller) {
+          handle.dispose();
+          return;
+        }
+        pendingController = null;
+        pendingHandle = handle;
+        applyTierChange(next, handle);
+        pendingHandle = null;
+      })
+      .catch(() => {
+        if (pendingController === controller) {
+          pendingController = null;
+          targetTier = tier;
+        }
+      });
   }
 
   return {
@@ -287,7 +433,7 @@ export function createSkyriverTierManager(
       if (average > TIER_DOWNGRADE_FRAME_MS) {
         headroomMs = 0;
         const down = skyriverNextTierDown(tier);
-        if (down !== null) change(down);
+        if (down !== null) requestChange(down);
         return tier;
       }
 
@@ -296,7 +442,7 @@ export function createSkyriverTierManager(
         if (headroomMs >= TIER_UPGRADE_SUSTAIN_MS) {
           const up = nextTierUp(tier);
           headroomMs = 0;
-          if (up !== null) change(up);
+          if (up !== null) requestChange(up);
         }
         return tier;
       }
@@ -325,16 +471,30 @@ export function createSkyriverTierManager(
 
     pin(next: SkyriverQualityTier): void {
       auto = false;
-      if (next !== tier) change(next);
+      if (next === tier) {
+        abortPending();
+        targetTier = tier;
+      } else {
+        requestChange(next);
+      }
     },
 
     resumeAuto(): void {
       auto = true;
       reset();
       cooldownMs = TIER_COOLDOWN_MS;
+      if (pendingController !== null) {
+        abortPending();
+        targetTier = tier;
+      }
     },
 
     reset,
+
+    dispose(): void {
+      isDisposed = true;
+      abortPending();
+    },
   };
 }
 
@@ -405,7 +565,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const doc = root.ownerDocument;
   const seed = options.seed ?? SKYRIVER_DEMO_SEED;
   const startMode = options.startMode ?? 'autopilot';
-  const initialTier = options.tier ?? SkyriverQualityTier.High;
+  const initialTier = options.tier ?? (typeof window !== 'undefined' ? detectDeviceTier() : SkyriverQualityTier.High);
+  const initialMediaSize: SignMediaAtlasSize = initialTier === SkyriverQualityTier.Low ? 1024 : 2048;
+  configureInitialSignMediaSize(initialMediaSize);
 
   // Only a default: boot() pins the root to the viewport before calling in, and an embedding host may
   // have positioned it already. The HUD only needs *some* containing block.
@@ -429,11 +591,13 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const topQuality = trafficQualityForTier(SkyriverQualityTier.High);
   const traffic = createSkyriverTraffic({
     seed,
-    quality: trafficQualityForTier(initialTier),
+    quality: topQuality,
     maxCarCount: topQuality.carCount,
     maxThrusterBudget: topQuality.thrusterBudget,
     maxImpostors: Math.max(topQuality.impostors, options.impostors ?? 0),
   });
+  // Keep the initial admission history before setting the initial tier quality.
+  traffic.setQuality(trafficQualityForTier(initialTier));
   if (options.impostors !== undefined) traffic.setImpostorCount(options.impostors);
   for (const object of traffic.objects) scene.scene.add(object);
   // R23: bind each traffic mesh's declared draw role, so the staged opaque/transparent split draws
@@ -484,10 +648,18 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     onBoostUp: () => session.setBoost(false),
   });
 
-  const tiers = createSkyriverTierManager(initialTier, (tier) => {
-    scene.setTier(tier);
-    traffic.setQuality(trafficQualityForTier(tier));
-  });
+  const tiers = createSkyriverTierManager(
+    initialTier,
+    (tier) => {
+      scene.setTier(tier);
+      traffic.setQuality(trafficQualityForTier(tier));
+    },
+    async (nextTier, signal) => {
+      const nextSize: SignMediaAtlasSize = nextTier === SkyriverQualityTier.Low ? 1024 : 2048;
+      const material = scene.city.signMesh.material;
+      return prepareSignMaterialResolution(material, nextSize, signal);
+    },
+  );
 
   const poseScratch = createCameraPoseScratch();
   let renderState: SkyriverRenderState | null = null;
@@ -946,6 +1118,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       running = false;
       if (rafHandle !== null && view !== null) view.cancelAnimationFrame(rafHandle);
       rafHandle = null;
+      tiers.dispose();
       resetPresentationTimeline();
       unsubscribeEvents();
       doc.removeEventListener('visibilitychange', onVisibilityChange);
@@ -1073,7 +1246,13 @@ function createStartupBoundary(root: HTMLElement): SkyriverStartupBoundary {
   return boundary;
 }
 
-function bootWithBoundary(root: HTMLElement, boundary: SkyriverStartupBoundary): SkyriverApp {
+function bootWithBoundary(
+  root: HTMLElement,
+  boundary: SkyriverStartupBoundary,
+  initialDecision: InitialTierDecision = resolveInitialTier(
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null,
+  ),
+): SkyriverApp {
   try {
     // index.html is T1's and ships no stylesheet, so #app has no height of its own. The page layout is
     // applied here rather than there: it is this entry point's business how the demo fills the webview,
@@ -1095,6 +1274,7 @@ function bootWithBoundary(root: HTMLElement, boundary: SkyriverStartupBoundary):
       seed: SKYRIVER_DEMO_SEED,
       startMode: params.get('mode') === 'freefly' ? 'freefly' : 'autopilot',
       debug: params.get('debug') === '1',
+      tier: initialDecision.tier,
       onFirstFrameSubmitted: (firstFrameMs: number): void => {
         boundary.markReady(firstFrameMs);
       },
@@ -1107,6 +1287,9 @@ function bootWithBoundary(root: HTMLElement, boundary: SkyriverStartupBoundary):
         : {}),
     });
 
+    if (initialDecision.isPinned) {
+      app.tiers.pin(initialDecision.tier);
+    }
 
   // T7 A/B evidence: ?bloom=0 renders the same frame without the post chain.
   if (params.get('bloom') === '0') app.scene.setBloomAllowed(false);
@@ -1114,12 +1297,6 @@ function bootWithBoundary(root: HTMLElement, boundary: SkyriverStartupBoundary):
   if (params.get('depthfade') === '0') app.scene.setVisibilityAllowed(false);
   if (params.get('contact') === '0') app.scene.setContactAllowed(false);
   if (params.get('murk') === '0') app.scene.setMurkAllowed(false);
-  // R14 device testing: ?tier=high|medium|low pins a quality tier (auto-tiering off), so each tier
-  // can be checked on a phone deterministically without waiting for the frame-time manager.
-  const tierParam = params.get('tier');
-  if (tierParam === 'high' || tierParam === 'medium' || tierParam === 'low') {
-    app.tiers.pin(tierParam === 'high' ? SkyriverQualityTier.High : tierParam === 'medium' ? SkyriverQualityTier.Medium : SkyriverQualityTier.Low);
-  }
   // T7-4 A/B: ?interiors=0 renders the same frames with the emissive window term only.
   if (params.get('interiors') === '0') app.scene.setInteriorsAllowed(false);
   // R16 A/B and fill-rate probe: ?trails=0 draws no light trails (the lamp dots stay).
@@ -1279,7 +1456,10 @@ export function boot(): SkyriverApp {
   const root = document.getElementById('app');
   if (root === null) fail('SKYRIVER_ROOT_MISSING: #app');
   const boundary = createStartupBoundary(root);
-  return bootWithBoundary(root, boundary);
+  const initialDecision = resolveInitialTier(
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null,
+  );
+  return bootWithBoundary(root, boundary, initialDecision);
 }
 
 if (typeof document !== 'undefined') {
@@ -1291,10 +1471,12 @@ if (typeof document !== 'undefined') {
     boundary.setStage(SKYRIVER_LOADING_STAGE.verifyingSnapshot);
     await boundary.flush();
 
+    const initialBootDecision = resolveInitialTier(new URLSearchParams(window.location.search));
     const mediaBootSize: SignMediaAtlasSize =
-      new URLSearchParams(window.location.search).get('tier') === 'low'
+      initialBootDecision.tier === SkyriverQualityTier.Low
         ? 1024
         : 2048;
+    configureInitialSignMediaSize(mediaBootSize);
 
     let prepResult: Awaited<ReturnType<typeof prepareBrowserCitySnapshot>> | null = null;
     let prepEnd = performance.now();
@@ -1313,7 +1495,7 @@ if (typeof document !== 'undefined') {
     boundary.setStage(SKYRIVER_LOADING_STAGE.raisingSkyline);
     await boundary.flush();
 
-    bootWithBoundary(root, boundary);
+    bootWithBoundary(root, boundary, initialBootDecision);
     const appPublishMs = performance.now();
 
     if (prepResult !== null) {

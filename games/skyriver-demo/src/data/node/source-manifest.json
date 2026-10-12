@@ -41,8 +41,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "b6f927693bce692a1507db4cf39ff44a5cdea8202e537747abd7dff21d61b9b8",
-    "byteLength": 53195
+    "sha256": "9686f033d0df30ba86ff9e82838f243b7569f97d356161cb21087dae14ed421b",
+    "byteLength": 58316
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -171,18 +171,18 @@
   },
   {
     "path": "src/render/signMedia.ts",
-    "sha256": "7074be1d237bdd56a0091aabeb4dac62e212932f93eef213c0afdec45010d7f9",
-    "byteLength": 37063
+    "sha256": "ee58be495fa4538e80cbd5b5315ea5eaa73cf402d89abbb8e7271036e57e7596",
+    "byteLength": 52176
   },
   {
     "path": "src/render/signMediaWorker.ts",
-    "sha256": "8fa5e4f89a72888e69381410fac8dd12cba9f5a60dde995d49196e7779372b7b",
-    "byteLength": 1669
+    "sha256": "1c2e09438f2961c311fda47480021b2726c07b9d5507f9bff6313e20aa398d61",
+    "byteLength": 2314
   },
   {
     "path": "src/render/signShaders.ts",
-    "sha256": "b181dc44c8190aafe788244fa6ded42d4b92b4484f252534b2ce963b57119cab",
-    "byteLength": 19533
+    "sha256": "fffd6f40575a08b0c047cd37cd9a19034e351da50219dc4aeefce3c97c0bc892",
+    "byteLength": 20184
   },
   {
     "path": "src/render/smog.ts",
