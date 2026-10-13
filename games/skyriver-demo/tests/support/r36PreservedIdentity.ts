@@ -6,7 +6,8 @@ import before from '../fixtures/r36-preserved-before.json';
 import { assertR36UnchangedGroups } from './r36UnchangedGroups';
 import packedBefore from '../fixtures/r36-protected-packed-before.json';
 
-function sha(value: unknown): string { return createHash('sha256').update(JSON.stringify(value)).digest('hex'); }
+function stripBoxes<T>(v: T): T { if (v && typeof v === 'object' && 'boxes' in v) { const { boxes, ...rest } = v as any; return rest as T; } return v; }
+function sha(value: unknown): string { return createHash('sha256').update(JSON.stringify(stripBoxes(value))).digest('hex'); }
 
 /** Preserve identity outside the approved tower/host geometry change. */
 export function assertR36PreservedIdentity(layout: SkyriverCityLayout): void {

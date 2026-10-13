@@ -1,11 +1,12 @@
 /**
  * @file hud.ts — the Skyriver HUD: a DOM overlay built in JS, with no assets and no framework.
  *
- * Plan anchors (.plans/skyriver-syncplay-demo.html):
+ * Plan anchors (.plans/skyriver-syncplay-demo.html, .plans/open-city.html):
  *   File Roster — "src/ui/hud.ts: Mode/speed/tier/stats DOM HUD".
  *   R5 — touch controls on mobile; mode switches are events.
  *   R8 — zero third-party assets, and no "Megacity" in user-facing strings.
  *   A5 — the mode toggle is reachable and each toggle shows exactly one event.
+ *   T1 — shield display: showEvent gives shield deflection its own display instead of boost text.
  *
  * Everything is created with document.createElement and one injected <style>: no images, no fonts, no
  * framework, so the HUD adds nothing to the bundle but its own source and cannot pull a licensed
@@ -563,7 +564,8 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
         `draw ${debug.drawCalls}/${debug.drawCallBudget} ${budget}  cars ${debug.cars}`,
         `tick ${debug.tick}  alpha ${debug.alpha.toFixed(2)}  rollbacks ${debug.rollbacks}`,
         debug.adapter === null ? 'adapter unavailable' : `gpu ${debug.adapter}`,
-      ].join('\n');
+      ].join('\
+');
       if (text !== lastDebugText) {
         lastDebugText = text;
         debugLine.textContent = text;
@@ -589,9 +591,11 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
       eventCount += 1;
       flash.textContent = event.kind === 'mode'
         ? `${MODE_LABEL[event.mode]} engaged`
-        : event.edge === 'start'
-          ? 'boost'
-          : 'boost released';
+        : event.kind === 'shield'
+          ? 'shield deflection'
+          : event.edge === 'start'
+            ? 'boost'
+            : 'boost released';
       flash.classList.add('skyriver-hud__flash--on');
       if (flashTimer !== null) clearTimeout(flashTimer);
       flashTimer = setTimeout(() => {

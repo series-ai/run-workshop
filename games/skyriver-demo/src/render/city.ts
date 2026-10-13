@@ -123,6 +123,8 @@ import {
 } from './districts';
 import { ROUTE_MAX_ALTITUDE_M, STRATA_GRIME_TOP_M, STRATA_PRISTINE_BASE_M, routeAltitude, routeLateral } from './routeProfile';
 import { podiumLotHeight } from './presentationLayout';
+import { SKYRIVER_SHOWCASE_BEND_V } from './flightConstants';
+export { SKYRIVER_SHOWCASE_BEND_V } from './flightConstants';
 import { autopilotTrackPose } from './flightPresentation';
 import { createCameraPoseScratch, writeCameraPose } from './cameraRig';
 import { CLEARANCE_CAMERA_RADIUS_M, CLEARANCE_SHUTTLE_RADIUS_M } from './clearance';
@@ -701,13 +703,6 @@ const GRIME_TINT = 0x6a5440;
 const MEGA_TINT = 0x9aa3ad;
 /** R14: the showcase tower's base, metres (others are 240 m). */
 export const SKYRIVER_SHOWCASE_BASE_M = 340;
-/** R13: the showcase bend (the lap's second tight bend, reached ~15 s in). */
-export const SKYRIVER_SHOWCASE_BEND_V = (() => {
-  const apexes = canyonBendApexes(900).map((a) => a.v).map((v) => ((v % CANYON_LOOP_LENGTH_M) + CANYON_LOOP_LENGTH_M) % CANYON_LOOP_LENGTH_M).sort((a, b) => a - b);
-  const second = apexes[1] ?? apexes[0] ?? 0;
-  return second > CANYON_LOOP_LENGTH_M / 2 ? second - CANYON_LOOP_LENGTH_M : second;
-})();
-
 /** |x| of the inner column on a tower's side (for telling inner-wall slabs from outer columns). */
 function innerWallX(layout: SkyriverCityLayout, tower: SkyriverTower): number {
   const wall = innerWallOf(layout, (Math.sign(tower.x) || 1) as -1 | 1);

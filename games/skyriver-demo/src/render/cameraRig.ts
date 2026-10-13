@@ -28,9 +28,10 @@
 import type { PerspectiveCamera } from 'three';
 
 import type { SkyriverProjection } from '../sim/runtime';
-import { interpolateSkyriverFlight } from '../sim/session';
-import { CHASM_BOUNDS, type SkyriverCamera, type SkyriverFlight } from '../sim/systems';
-import { SKYRIVER_ROOFLINE_MIN_M } from './presentationLayout';
+import { interpolateSkyriverFlight } from '../sim/presentation';
+import type { SkyriverCamera, SkyriverFlight } from '../sim/systems';
+import { CHASM_BOUNDS } from '../sim/bounds';
+import { SKYRIVER_ROOFLINE_MIN_M } from './flightConstants';
 
 const TURNS_TO_RADIANS = Math.PI * 2;
 

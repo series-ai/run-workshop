@@ -20,6 +20,8 @@
  * direction plus a cool rim from the overcast, like the city and the traffic.
  */
 import * as THREE from 'three';
+import { SHUTTLE_NOZZLE_ROOTS_LOCAL, SHUTTLE_WAKE_SAMPLE_COUNT } from './flightConstants';
+export { SHUTTLE_NOZZLE_ROOTS_LOCAL, SHUTTLE_WAKE_SAMPLE_COUNT } from './flightConstants';
 
 import { applySkyriverFog } from './atmosphere';
 import type { WorldWakeSamples } from './flightPresentation';
@@ -459,11 +461,6 @@ const TAIL_Z = -5.6;
 /** T7-3: nozzles sit in the two engine pods (rear corners, under the deck). */
 const NOZZLE_X = 2.05;
 const NOZZLE_Y = -0.42;
-export const SHUTTLE_NOZZLE_ROOTS_LOCAL: readonly [Vec3, Vec3] = Object.freeze([
-  Object.freeze([-NOZZLE_X, NOZZLE_Y, TAIL_Z - 0.5] as const),
-  Object.freeze([NOZZLE_X, NOZZLE_Y, TAIL_Z - 0.5] as const),
-]);
-export const SHUTTLE_WAKE_SAMPLE_COUNT = 32;
 
 function buildHull(): HullBuild {
   const build: HullBuild = { positions: [], colors: [], normals: [], surfaceNormals: [], glass: [] };

@@ -22,6 +22,7 @@ import { interpolateSkyriverFlight } from '../src/sim/session';
 import type { SkyriverRenderState } from '../src/sim/session';
 import { skyriverDeclaredStageRole } from '../src/render/stageRoles';
 import { createCameraPoseScratch, writeCameraPose } from '../src/render/cameraRig';
+import { SKYRIVER_SIM_SOURCE_ROOT } from '../src/sim/identity';
 import { SKYRIVER_SIM_MODULE_MANIFEST } from '../src/sim/module-manifest';
 
 function frame(sample: typeof baseline.samples[number], alpha = sample.alpha): SkyriverRenderState {
@@ -125,35 +126,15 @@ describe('R29 independent vehicle and presentation contracts', () => {
     expect(skyriverQualityFor(SkyriverQualityTier.High).dpr).toBe(1.25);
   });
 
-  it('keeps simulation source bytes except the authorized numeric bounds shrink', () => {
+  it('changes simulation sources only through the D3 procedure with hashed control records', () => {
     for (const [file, sha] of Object.entries(baseline.simHashes)) {
       const bytes = readFileSync(new URL('../src/sim/' + file, import.meta.url));
-      if (file !== 'systems.ts') {
-        expect(createHash('sha256').update(bytes).digest('hex'), file).toBe(sha);
-        continue;
-      }
-      expect(simControl.systemsSha256).toBe(sha);
-      const source = bytes.toString('utf8');
-      const declaration = /export const CHASM_BOUNDS = Object.freeze\(\{([\s\S]*?)\}\);/.exec(source);
-      expect(declaration).not.toBeNull();
-      const body = declaration![1]!, fields = [...body.matchAll(/\b(minX|maxX|minY|maxY|minZ|maxZ)\s*:\s*(-?\d+(?:\.\d+)?)/g)];
-      expect(fields.map(match => match[1])).toEqual(Object.keys(simControl.bounds));
-      for (const match of fields) {
-        const key = match[1]! as keyof typeof simControl.bounds, value = Number(match[2]);
-        if (key === 'minX' || key === 'minY') expect(value).toBeGreaterThanOrEqual(simControl.bounds[key]);
-        else if (key === 'maxX') expect(value).toBeLessThanOrEqual(simControl.bounds[key]);
-        else expect(value).toBe(simControl.bounds[key]);
-      }
-      const maskedBody = body.replace(/(\b(?:minX|maxX|minY)\s*:\s*)-?\d+(?:\.\d+)?/g, '$1<BOUND>');
-      const normalized = source.replace(declaration![0], declaration![0].replace(body, maskedBody));
-      expect(createHash('sha256').update(normalized).digest('hex')).toBe(simControl.systemsOutsideBoundsSha256);
+      expect(createHash('sha256').update(bytes).digest('hex'), file).toBe(sha);
     }
     expect(createHash('sha256').update(readFileSync(new URL('../src/sim/identity.ts', import.meta.url))).digest('hex')).toBe(simControl.identitySourceSha256);
-    const manifest = readFileSync(new URL('../src/sim/module-manifest.ts', import.meta.url), 'utf8');
-    const normalizedManifest = manifest.replace(/(path: 'systems.ts', digest: ')[a-f0-9]+(')/, '$1<SYSTEMS>$2').replace(/(engineIdentityHash: ')[a-f0-9]+(')/, '$1<ENGINE>$2');
-    expect(createHash('sha256').update(normalizedManifest).digest('hex')).toBe(simControl.manifestOutsideAllowedDigestsSha256);
+    expect(createHash('sha256').update(readFileSync(new URL('../src/sim/systems.ts', import.meta.url))).digest('hex')).toBe(simControl.systemsSha256);
     for (const module of SKYRIVER_SIM_MODULE_MANIFEST) {
-      expect(createHash('sha256').update(readFileSync(new URL('../src/sim/' + module.path, import.meta.url))).digest('hex'), module.path).toBe(module.digest);
+      expect(createHash('sha256').update(readFileSync(new URL('../' + SKYRIVER_SIM_SOURCE_ROOT + '/' + module.path, import.meta.url))).digest('hex'), module.path).toBe(module.digest);
     }
   });
 

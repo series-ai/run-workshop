@@ -1,17 +1,25 @@
 import * as THREE from 'three';
-import { deriveCityLayout } from '../../src/sim/derive';
-import { presentCityLayout } from '../../src/render/presentationLayout';
-import { deriveCityMasses, warpBoxPoint } from '../../src/render/city';
+import { deriveBlockBoxes, type SkyriverBlockBox } from '../../src/sim/derive';
+
+export function authoritativeBlockBoxes(seed = 424242): readonly SkyriverBlockBox[] {
+  return deriveBlockBoxes(seed);
+}
 
 export function indexedDrawnBoxes(seed = 424242) {
-  return deriveCityMasses(presentCityLayout(deriveCityLayout(seed))).map((mass, index) => {
-    const warped = warpBoxPoint(mass, mass.x, mass.z, { x: 0, z: 0, heading: 0 });
-    const inverse = new THREE.Matrix4().compose(
-      new THREE.Vector3(warped.x, mass.y0 + mass.height / 2, warped.z),
-      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), warped.heading),
-      new THREE.Vector3(1, 1, 1),
-    ).invert();
-    return { index, inverse, half: new THREE.Vector3(mass.width / 2, mass.height / 2, mass.depth / 2) };
+  return authoritativeBlockBoxes(seed).map((box, index) => {
+    const cx = (box.minX + box.maxX) / 2;
+    const cy = (box.minY + box.maxY) / 2;
+    const cz = (box.minZ + box.maxZ) / 2;
+    const hx = (box.maxX - box.minX) / 2;
+    const hy = (box.maxY - box.minY) / 2;
+    const hz = (box.maxZ - box.minZ) / 2;
+    const inverse = new THREE.Matrix4().makeTranslation(-cx, -cy, -cz);
+    return {
+      index,
+      id: box.id,
+      inverse,
+      half: new THREE.Vector3(hx, hy, hz),
+    };
   });
 }
 

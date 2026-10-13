@@ -1,12 +1,13 @@
 /**
  * @file session.ts — the Skyriver syncplay runner session: offline wiring, pulse input, presentation.
  *
- * Plan anchors (.plans/skyriver-syncplay-demo.html):
+ * Plan anchors (.plans/skyriver-syncplay-demo.html, .plans/open-city.html):
  *   File Roster — "src/sim/session.ts: createSyncplayRunner offline wiring, checksumMode:'per-tick',
  *     projection adapter, pause/resume".
  *   R2 — input reaches the sim only through step(inputs), with pulse semantics via localInputForTick;
  *     presentation events emit only from confirmed frames as DeterministicEventRecords with stable
- *     dedupeKeys (mode/boost edges only).
+ *     dedupeKeys (mode/boost/shield edges).
+ *   R3 — free flight with mass invariant: shield event dispatch to presentation and HUD.
  *   R5 — chase-cam smoothing is a pure function of (previous projection, current projection, alpha)
  *     with explicit reset on restore/rollback; mode switches are replay-safe events.
  *   R6 — checksumMode: 'per-tick' for this session.
@@ -44,6 +45,9 @@
  * codec fails that probe and the wrapper below passes it. input.ts is a T2 file, so the fix lives
  * here as a thin strict-shape gate that delegates every value judgement to T2's decoder.
  */
+import { SKYRIVER_TICK_RATE } from './bounds';
+import { interpolateSkyriverFlight } from './presentation';
+export { interpolateSkyriverFlight } from './presentation';
 import { createSyncplayRunner } from '@series-inc/rundot-syncplay';
 import type {
   DeterministicEventRecord,
@@ -64,7 +68,6 @@ import {
 import type { SkyriverProjection } from './runtime';
 import { createSkyriverRuntime } from './runtime';
 import {
-  SKYRIVER_TICK_RATE,
   type SkyriverCamera,
   type SkyriverFlight,
   type SkyriverMode,
@@ -86,10 +89,11 @@ export const SKYRIVER_MAX_STEPS_PER_UPDATE = 2;
 /** Delta clamp applied before update(), so the cap above is reached by design rather than by luck. */
 export const SKYRIVER_MAX_DELTA_MS = SKYRIVER_MAX_STEPS_PER_UPDATE * SKYRIVER_TICK_MS;
 
-/** HUD-facing event payloads. Mode and boost edges only (R2). */
+/** HUD-facing event payloads. Mode, boost, and shield contact edges. */
 export type SkyriverHudEvent =
   | { readonly kind: 'mode'; readonly mode: SkyriverMode; readonly tick: number }
-  | { readonly kind: 'boost'; readonly edge: 'start' | 'end'; readonly tick: number };
+  | { readonly kind: 'boost'; readonly edge: 'start' | 'end'; readonly tick: number }
+  | { readonly kind: 'shield'; readonly tick: number };
 
 /**
  * What the renderer reads each frame.
@@ -200,62 +204,6 @@ export function decodeSkyriverInputStrict(value: unknown): SkyriverInput {
   return decodeInput(value);
 }
 
-/** Shortest-arc interpolation for an angle in turns, wrapped to [-0.5, 0.5). */
-function lerpTurns(from: number, to: number, alpha: number): number {
-  let delta = to - from;
-  // One wrap is enough: both inputs are already wrapped into a single turn by the sim.
-  if (delta > 0.5) delta -= 1;
-  else if (delta < -0.5) delta += 1;
-  const value = from + delta * alpha;
-  if (value >= 0.5) return value - 1;
-  if (value < -0.5) return value + 1;
-  return value;
-}
-
-function lerp(from: number, to: number, alpha: number): number {
-  return from + (to - from) * alpha;
-}
-
-/**
- * Interpolates two projections. Pure: no persistent smoothing state, so a restore or a replay cannot
- * carry a stale value across the seam (plan P2-13, R5).
- *
- * Only consecutive ticks interpolate. A gap — a rollback, a hydration, a bounded-step catch-up that
- * dropped a frame — snaps to the current projection instead of sweeping across a discontinuity.
- */
-export function interpolateSkyriverFlight(
-  previous: SkyriverProjection,
-  current: SkyriverProjection,
-  alpha: number,
-): { readonly flight: SkyriverFlight; readonly camera: SkyriverCamera; readonly alpha: number } {
-  const clampedAlpha = alpha <= 0 ? 0 : alpha >= 1 ? 1 : alpha;
-  if (current.tick - previous.tick !== 1 || clampedAlpha === 0) {
-    return { flight: current.flight, camera: current.camera, alpha: 0 };
-  }
-
-  const from = previous.flight;
-  const to = current.flight;
-  return {
-    alpha: clampedAlpha,
-    flight: {
-      x: lerp(from.x, to.x, clampedAlpha),
-      y: lerp(from.y, to.y, clampedAlpha),
-      z: lerp(from.z, to.z, clampedAlpha),
-      yaw: lerpTurns(from.yaw, to.yaw, clampedAlpha),
-      pitch: lerp(from.pitch, to.pitch, clampedAlpha),
-      speed: lerp(from.speed, to.speed, clampedAlpha),
-      // Discrete fields take the current tick's value: half a mode is not a state.
-      mode: to.mode,
-      autopilotT: to.autopilotT,
-      boostT: lerp(from.boostT, to.boostT, clampedAlpha),
-    },
-    camera: {
-      orbitYaw: lerpTurns(previous.camera.orbitYaw, current.camera.orbitYaw, clampedAlpha),
-      orbitPitch: lerp(previous.camera.orbitPitch, current.camera.orbitPitch, clampedAlpha),
-    },
-  };
-}
-
 /**
  * The HUD's event records.
  *
@@ -287,6 +235,18 @@ export function skyriverPresentationEvents(
       payload: { kind: 'boost', edge: projection.boostEdge, tick: projection.tick },
       predictionState: 'confirmed',
       dedupeKey: `skyriver:boost:${projection.boostEdge}:${projection.tick}`,
+      notHashedKeys: [],
+    });
+  }
+
+  if (projection.shieldPulse === true) {
+    records.push({
+      eventId: 'skyriver.shield',
+      frame: projection.tick,
+      sequence: records.length,
+      payload: { kind: 'shield', tick: projection.tick },
+      predictionState: 'confirmed',
+      dedupeKey: `skyriver:shield:${projection.tick}`,
       notHashedKeys: [],
     });
   }

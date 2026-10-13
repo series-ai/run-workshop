@@ -41,8 +41,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "35563040b6122c17d64a2c44c17c84670b8379b04825cb066059a945e12b2ec4",
-    "byteLength": 58435
+    "sha256": "405e2aff5d187caf1d84cedcebd1afac860bb4f3aadd19820a9e99babfbe181b",
+    "byteLength": 59649
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -56,8 +56,8 @@
   },
   {
     "path": "src/render/cameraRig.ts",
-    "sha256": "264ec00a7ec6b861a93ed42973162cd7eda0028f4e5eaacc136292402681e6dc",
-    "byteLength": 14983
+    "sha256": "ea56ae6200637c5ad660d4000bc4ebee4eaa77a839e8a5a1398d2c567849ff3b",
+    "byteLength": 15012
   },
   {
     "path": "src/render/canyonWarp.ts",
@@ -66,8 +66,8 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "b79ff8a46489eb2d7f0eb7399d2a3018c0371a5964ba29287735e75d6ce380e1",
-    "byteLength": 672606
+    "sha256": "f5b1c411c3e21b5c9fb7af32be74fd067cf954e0d8804a77a03e6a4c0fc0c33e",
+    "byteLength": 672299
   },
   {
     "path": "src/render/citySnapshotCodec.ts",
@@ -105,9 +105,14 @@
     "byteLength": 8993
   },
   {
+    "path": "src/render/flightConstants.ts",
+    "sha256": "3b50a33cc0dd89629f783f361626422430799158d2aecf86556c78db4527580f",
+    "byteLength": 853
+  },
+  {
     "path": "src/render/flightPresentation.ts",
-    "sha256": "4d480c22653a9d81ea8d3dd3861ddfc2948bc284b5541baf32c3b1f67b95b995",
-    "byteLength": 33932
+    "sha256": "55982bbd4d8c7b43d3648305189ed138bda932f8a76575cf6ee98449bfc74241",
+    "byteLength": 33880
   },
   {
     "path": "src/render/impostorAtlas.ts",
@@ -131,8 +136,8 @@
   },
   {
     "path": "src/render/presentationLayout.ts",
-    "sha256": "3eb697820b1a5e6cfb1d5d064cbb8003c67e8213819ea3062a4a01bfe75c7287",
-    "byteLength": 9828
+    "sha256": "c8dd9ef6c40fce37f97aaf71728fc6b15d1d1529a5dd8cfb0b1c4d547030f34a",
+    "byteLength": 9930
   },
   {
     "path": "src/render/renderLightSet.ts",
@@ -150,9 +155,14 @@
     "byteLength": 88422
   },
   {
+    "path": "src/render/shieldPulse.ts",
+    "sha256": "db1ec3cd02fbfb427883cba55713f6eceeb344dcde980736d9afc6784e4bab47",
+    "byteLength": 2665
+  },
+  {
     "path": "src/render/shuttle.ts",
-    "sha256": "ee7fc1349c9396779f42707611763452dca03bd7c3f4f2b236a3fb5aab26b363",
-    "byteLength": 48769
+    "sha256": "e5ed86c74fad903976f304291bfa75a337b4344b0cd0ea06285987b63da8c625",
+    "byteLength": 48696
   },
   {
     "path": "src/render/signArt.ts",
@@ -255,14 +265,19 @@
     "byteLength": 8728
   },
   {
+    "path": "src/sim/bounds.ts",
+    "sha256": "44bdeaa6017c15bddba523a54a95068b5054fceb7f725edb9f55d8a58b92d8f8",
+    "byteLength": 438
+  },
+  {
     "path": "src/sim/derive.ts",
-    "sha256": "d851f1a95f766bc88df9484a4148498f23b9dff1197988f3b0f273f3bda72ded",
-    "byteLength": 9183
+    "sha256": "4662866da717a81c8e00b8ec12f415a77077913a7f127d937b47a23467d760e0",
+    "byteLength": 22338
   },
   {
     "path": "src/sim/identity.ts",
-    "sha256": "a8b88d907eeaaf6b9f545166f23180a810e90db0c8dad0b22df5e5716d79407d",
-    "byteLength": 8176
+    "sha256": "8bc2a81cc0f1d7da5e2c83d8c97a335d313e9190cc78a552e8b9dc118e618d0c",
+    "byteLength": 8451
   },
   {
     "path": "src/sim/input.ts",
@@ -271,28 +286,38 @@
   },
   {
     "path": "src/sim/module-manifest.ts",
-    "sha256": "fa67e4deb40e0db3f11ec84fa39011b777f9f9857e842bf7883123c214e26d71",
-    "byteLength": 2080
+    "sha256": "94533106c15c553b537dd54169f4b9664df99b14f43891db4f936881cce05f59",
+    "byteLength": 3241
+  },
+  {
+    "path": "src/sim/presentation.ts",
+    "sha256": "344b50f8573eb3b4d271d0241903a73ad8c621034ff6b52b46d358111c30c0c9",
+    "byteLength": 3685
   },
   {
     "path": "src/sim/runtime.ts",
-    "sha256": "dd7ba63859ab81016ca5894db6ff73cea9cad76db1f491f53d665a57bbe10f0a",
-    "byteLength": 13169
+    "sha256": "56a499a3bdb2ebceb882dbcc5c556a02f90033dcce036b8966d3c3cefca7ea76",
+    "byteLength": 12563
   },
   {
     "path": "src/sim/session.ts",
-    "sha256": "d270ab8fd1abb3bf5cab8c39362d74890fad1cc364939a14f1bdb3cb005a77c2",
-    "byteLength": 19031
+    "sha256": "3206c7e9ceeb4dfff110980b2e8934ec9f66b2db3b96aa086361b0986fdcb47f",
+    "byteLength": 17506
   },
   {
     "path": "src/sim/systems.ts",
-    "sha256": "147eb556eb81d38ba4e03443029a25ee3e3d573ce7e58bbcbcffd7c268b6dc48",
-    "byteLength": 19365
+    "sha256": "0a3ce67ca8fb1e04b5279167c83ff828b8f95b6e65239379b1f349661c56a9b3",
+    "byteLength": 556
+  },
+  {
+    "path": "src/sim/systemsCore.ts",
+    "sha256": "e5f0807427e1a4b0047ca4d3e3ed776d132ceab866ca4eaf5612d6c01cab0eff",
+    "byteLength": 28537
   },
   {
     "path": "src/ui/hud.ts",
-    "sha256": "0b8745ad71c1677bc5d4d7070bc76d04ec7ad664bf72dba6d94b23cf2316c0bf",
-    "byteLength": 20841
+    "sha256": "ec5ff003e75d634a42080d223ebc57274fd9f49f627527d6f6d616ffe46c4a5d",
+    "byteLength": 21037
   },
   {
     "path": "src/ui/loadingVeil.ts",

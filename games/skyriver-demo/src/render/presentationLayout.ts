@@ -13,6 +13,7 @@
  *   - The inner wall is set back 70 m so setback tiers (city.ts) can project into the canyon.
  *   - Outer towers that would reach across into another stretch of the loop are dropped.
  */
+import { SKYRIVER_ROOFLINE_MIN_M } from './flightConstants';
 import type { SkyriverCityLayout, SkyriverTower } from '../sim/derive';
 import { CHASM_BOUNDS } from '../sim/systems';
 import { CANYON_LOOP_LENGTH_M, foldsInsideBend, intrudesOtherStretch, wrapCanyonV } from './canyonWarp';
@@ -41,7 +42,7 @@ const DERIVED_MAX_HEIGHT_M = 1900;
 const DERIVED_WALL_OFFSET_M = 560;
 
 /** Lowest roof of the inner wall: above the route's highest climb and the free-flight ceiling. */
-export const SKYRIVER_ROOFLINE_MIN_M = 2500;
+export { SKYRIVER_ROOFLINE_MIN_M } from './flightConstants';
 
 const INNER_SETBACK_M = 70;
 
@@ -199,6 +200,7 @@ export function presentCityLayout(layout: SkyriverCityLayout): SkyriverCityLayou
     cell,
     maxHeight: SKYRIVER_PRESENTED_MAX_HEIGHT_M,
     towers: Object.freeze(towers),
+    boxes: layout.boxes,
   });
   cache.set(layout.seed, presented);
   return presented;

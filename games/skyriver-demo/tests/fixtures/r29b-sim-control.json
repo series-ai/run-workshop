@@ -1,15 +1,22 @@
 {
-  "revision": "4bd2cc8",
-  "systemsSha256": "9939001678327ad9963d9376d2893d3275b3c78d5a9615cda88a7f044b98868d",
-  "systemsOutsideBoundsSha256": "18d735d0a5105e62d9c0094cc4c4a8c0ce18396ba5d9ef2b024163283f2b875e",
-  "bounds": {
-    "minX": -400.0,
-    "maxX": 400.0,
-    "minY": 60.0,
-    "maxY": 2000.0,
-    "minZ": -400.0,
-    "maxZ": 400.0
-  },
-  "manifestOutsideAllowedDigestsSha256": "d4e17b761f69ffd55840cd9f0b9471140e4e7c65ff84391d7fab294b6f8ae7b5",
-  "identitySourceSha256": "a8b88d907eeaaf6b9f545166f23180a810e90db0c8dad0b22df5e5716d79407d"
+  "revision": "open-city-t1-camera-envelope",
+  "procedure": "D3",
+  "systemsSha256": "0a3ce67ca8fb1e04b5279167c83ff828b8f95b6e65239379b1f349661c56a9b3",
+  "deriveSha256": "4662866da717a81c8e00b8ec12f415a77077913a7f127d937b47a23467d760e0",
+  "runtimeSha256": "56a499a3bdb2ebceb882dbcc5c556a02f90033dcce036b8966d3c3cefca7ea76",
+  "sessionSha256": "3206c7e9ceeb4dfff110980b2e8934ec9f66b2db3b96aa086361b0986fdcb47f",
+  "identitySourceSha256": "8bc2a81cc0f1d7da5e2c83d8c97a335d313e9190cc78a552e8b9dc118e618d0c",
+  "changes": [
+    "Clear the full camera swing envelope from the drawn block mass.",
+    "Clear interrupted handoffs across the open-city volume.",
+    "Bind every clearance source to the sim identity.",
+    "Use shared bounds and flight constants to remove import cycles.",
+    "Require clearance convergence and cache frozen boxes by seed.",
+    "Use shared mode constants to keep the session schema equal across module entry orders.",
+    "Round cleared roofs down to whole metres.",
+    "Separate pure flight physics and frame projection from world construction to prevent fresh-import deadlocks."
+  ],
+  "systemsCoreSha256": "e5f0807427e1a4b0047ca4d3e3ed776d132ceab866ca4eaf5612d6c01cab0eff",
+  "presentationSha256": "344b50f8573eb3b4d271d0241903a73ad8c621034ff6b52b46d358111c30c0c9",
+  "boundsSha256": "44bdeaa6017c15bddba523a54a95068b5054fceb7f725edb9f55d8a58b92d8f8"
 }

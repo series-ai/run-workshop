@@ -22,12 +22,10 @@ import type { SkyriverRenderState } from '../sim/session';
 import {
   deriveFlightPath,
   type SkyriverFlight,
-} from '../sim/systems';
+} from '../sim/systemsCore';
 import { CANYON_LOOP_LENGTH_M, canyonBendApexes, canyonHeading, warpCanyon, wrapCanyonV, type WarpOut } from './canyonWarp';
-import { SKYRIVER_ROOFLINE_MIN_M } from './presentationLayout';
-import { SKYRIVER_SHOWCASE_BEND_V } from './city';
+import { SKYRIVER_ROOFLINE_MIN_M, SKYRIVER_SHOWCASE_BEND_V, SHUTTLE_NOZZLE_ROOTS_LOCAL, SHUTTLE_WAKE_SAMPLE_COUNT } from './flightConstants';
 import { ROUTE_MAX_ALTITUDE_M, routeAltitude, routeAltitudeSlope, routeLateral, routeLateralSlope } from './routeProfile';
-import { SHUTTLE_NOZZLE_ROOTS_LOCAL, SHUTTLE_WAKE_SAMPLE_COUNT } from './shuttle';
 
 const TAU = Math.PI * 2;
 

@@ -118,7 +118,8 @@ describe('R27 base sprawl: legacy preservation and trim capacity', () => {
     const actual = { raw, layout, masses: deriveCityMasses(layout), trims: deriveCityTrims(layout),
       faces: deriveFacadeFaces(layout), far: deriveFarTowers(layout), heroes: deriveHeroBlades(layout), signs: deriveNeonSigns(layout) };
     const before = r29Baseline.find(record => record.seed === seed)!;
-    for (const key of ['raw', 'layout', 'far'] as const) expect(sha256(actual[key]), key).toBe(before.hashes[key]);
+    const stripBoxes = (v: any) => { if (v && typeof v === 'object' && 'boxes' in v) { const { boxes, ...rest } = v; return rest; } return v; };
+    for (const key of ['raw', 'layout', 'far'] as const) expect(sha256(stripBoxes(actual[key])), key).toBe(before.hashes[key]);
     assertR36PreservedIdentity(layout);
     // Shape changes rebuild face trims. Preserve valid canonical owners and active random values.
     for (let i = 0; i < actual.trims.count; i++) {

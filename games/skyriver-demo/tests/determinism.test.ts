@@ -168,7 +168,7 @@ describe('skyriver identity and session config (T2, plan Design "Identity & sess
       'new Date(',
     ];
 
-    for (const path of [...SKYRIVER_SIM_MODULE_PATHS, 'module-manifest.ts']) {
+    for (const path of [...SKYRIVER_SIM_MODULE_PATHS, 'sim/module-manifest.ts']) {
       const source = readFileSync(join(simRoot, path), 'utf8');
       for (const needle of forbidden) {
         expect(source, `${path} must not use ${needle}`).not.toContain(needle);

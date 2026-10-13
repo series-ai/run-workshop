@@ -47,6 +47,7 @@ import { TRAFFIC_QUALITY_TIERS, createSkyriverTraffic } from './render/traffic';
 import { deriveImpostorAttributes, impostorFlow, impostorPosition } from './render/trafficStreams';
 import type { SkyriverTraffic, TrafficQuality } from './render/trafficTypes';
 import { createSkyriverShuttle } from './render/shuttle';
+import { createSkyriverShieldPulse, type SkyriverShieldPulse } from './render/shieldPulse';
 import { createFlightPresenter, createWorldWakeSamples, sampleWorldWake, SHUTTLE_DRAW_PITCH_SHARE } from './render/flightPresentation';
 import { warpCanyon } from './render/canyonWarp';
 import {
@@ -547,6 +548,8 @@ export interface SkyriverApp {
   readonly session: SkyriverRunnerSession;
   readonly hud: SkyriverHud;
   readonly tiers: SkyriverTierManager;
+  readonly shieldPulse: SkyriverShieldPulse;
+  triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }): void;
   /** Boots the session and starts the frame loop. */
   start(): Promise<void>;
   /** Webview lifecycle (plan Design, A6). Both are idempotent. */
@@ -612,6 +615,10 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   // The plume is a child of the hull and carries the other role, so this traverses the subtree.
   scene.registerStageRoles(shuttle.objects);
 
+  const shieldPulse = createSkyriverShieldPulse();
+  scene.scene.add(shieldPulse.mesh);
+  scene.registerStageRoles([shieldPulse.mesh]);
+
   const session = createSkyriverRunnerSession(seed, startMode);
   let presentationEpoch = 0;
   presenter.resetTimeline(presentationEpoch);
@@ -664,6 +671,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
   const poseScratch = createCameraPoseScratch();
   let renderState: SkyriverRenderState | null = null;
+  let lastPresentedPose: { readonly x: number; readonly y: number; readonly z: number } | null = null;
   let frames = 0;
   let maxTickJump = 0;
   let lastTick = -1;
@@ -690,6 +698,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     frame.camera.updateMatrixWorld(true);
     traffic.setCameraFrame(frame.camera.matrixWorldInverse.elements, frame.camera.near, frame.camera.projectionMatrix.elements);
     traffic.update({ tick: frame.tick, alpha: frame.alpha }, frame.camera.position);
+    shieldPulse.update(frame.dt);
   };
   scene.addFrameListener(onFrame);
 
@@ -697,6 +706,10 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     eventCount += 1;
     const event = record.payload as SkyriverHudEvent;
     syncPresentationTimeline();
+    if (event.kind === 'shield') {
+      const fallback = session.runner.getRenderState()?.current.flight ?? { x: 0, y: 1007, z: 209 };
+      shieldPulse.trigger(lastPresentedPose ?? fallback);
+    }
     if (event.kind === 'mode') {
       // The SDK dispatches after it installs this stepped frame as current, even if the display skips it.
       const edge = session.runner.getRenderState();
@@ -934,6 +947,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           lastTick = state.current.tick;
 
           const presented = presenter.present(state, presentationEpoch);
+          lastPresentedPose = presented;
           scene.atmosphere.setBoost(presented.boostVisual);
           writeCameraPose(poseScratch, presented, state.camera, {
             boost: presented.boostVisual,
@@ -1117,6 +1131,13 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       return renderState;
     },
 
+    shieldPulse,
+
+    triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }): void {
+      const fallback = lastPresentedPose ?? session.runner.getRenderState()?.current.flight ?? { x: 0, y: 1007, z: 209 };
+      shieldPulse.trigger(pose ?? fallback);
+    },
+
     dispose(): void {
       running = false;
       if (rafHandle !== null && view !== null) view.cancelAnimationFrame(rafHandle);
@@ -1135,6 +1156,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       canvas.removeEventListener('pointercancel', onPointerUp);
       observer?.disconnect();
       scene.removeFrameListener(onFrame);
+      shieldPulse.dispose();
       hud.dispose();
       void session.dispose();
       traffic.dispose();
@@ -1322,6 +1344,9 @@ function bootWithBoundary(
   // browser probe can park a diagnostic camera at a real wall in the production build.
   (window as unknown as { __skyriverDiag?: unknown }).__skyriverDiag = {
     warpCanyon,
+    triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }) {
+      app.triggerShieldPulse(pose);
+    },
     carEvidence(permanentID: number) {
       return app.traffic.carEvidence(permanentID);
     },

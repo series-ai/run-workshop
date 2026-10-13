@@ -6,13 +6,15 @@
  * module-level mutable reference to a frozen root, a fresh frozen root per tick, capture by
  * reference via capturedStateIsDetached, a binary serialize/hydrate codec, and projectState.
  *
- * Plan anchors (.plans/skyriver-syncplay-demo.html):
+ * Plan anchors (.plans/skyriver-syncplay-demo.html, .plans/open-city.html):
  *   Design "Runtime (P0 fix)" — build directly on createInstalledRuntimeAdapter; captureState returns
  *     the frozen root (capturedStateIsDetached → O(1) capture with structural sharing);
  *     serialize/hydrateState are a fixed-layout DataView codec with 1e-6 quantization and no JSON in
  *     the hot path; projectState emits a compact render projection. createDeterministicFrameRuntime
  *     is deliberately not used.
  *   R2 — input reaches the sim only through step(inputs); there is no side channel.
+ *   R3 — free flight with mass invariant: shield event in encoder, decoder, projection.
+ *   D2 — shield event kind accepted in codecs and presentation projection.
  *
  * API anchors (games/skyriver-demo/node_modules/@series-inc/rundot-syncplay):
  *   core/runtime.d.ts:169-174   — InstalledRuntimeAdapterBaseOptions { identity, sessionConfigBytes, step, decodeCommand? }.
@@ -37,11 +39,14 @@ import {
   decodeSkyriverSessionConfig,
 } from './identity';
 import { type SkyriverInput, decodeInput } from './input';
+import { projectSkyriverState } from './presentation';
+export { projectSkyriverState } from './presentation';
 import {
   MAX_EVENT_HISTORY,
   SKYRIVER_EVENT_BOOST_END,
   SKYRIVER_EVENT_BOOST_START,
   SKYRIVER_EVENT_MODE_CHANGE,
+  SKYRIVER_EVENT_SHIELD_PULSE,
   SKYRIVER_TICK_RATE,
   type SkyriverCamera,
   type SkyriverEvent,
@@ -89,6 +94,8 @@ export interface SkyriverProjection {
   readonly modeChanged?: boolean;
   /** Present only on a boost edge. */
   readonly boostEdge?: 'start' | 'end';
+  /** Present only on a shield pulse contact deflection. */
+  readonly shieldPulse?: boolean;
 }
 
 export interface SkyriverRuntimeOptions {
@@ -107,7 +114,8 @@ function isUint32(value: number): boolean {
 function isEventKind(value: number): value is SkyriverEventKind {
   return value === SKYRIVER_EVENT_MODE_CHANGE
     || value === SKYRIVER_EVENT_BOOST_START
-    || value === SKYRIVER_EVENT_BOOST_END;
+    || value === SKYRIVER_EVENT_BOOST_END
+    || value === SKYRIVER_EVENT_SHIELD_PULSE;
 }
 
 /**
@@ -253,31 +261,6 @@ export function decodeSkyriverState(frame: number, bytes: Uint8Array): SkyriverS
  */
 export function skyriverChecksumBytes(state: SkyriverState): Uint8Array {
   return encodeSkyriverState(state);
-}
-
-/**
- * The presentation projection. Pure, and it never mutates either argument: the renderer reads this,
- * and the adapter's project() hook may hand it internal roots that must stay frozen.
- */
-export function projectSkyriverState(state: SkyriverState, previous: SkyriverState | null): SkyriverProjection {
-  const modeChanged = previous !== null && previous.flight.mode !== state.flight.mode;
-  const boostEdge = boostEdgeOf(state, previous);
-
-  return Object.freeze({
-    tick: state.tick,
-    // Shared by reference: both branches are frozen, so the renderer cannot disturb the simulation.
-    flight: state.flight,
-    camera: state.camera,
-    ...(modeChanged ? { modeChanged: true as const } : {}),
-    ...(boostEdge !== null ? { boostEdge } : {}),
-  });
-}
-
-function boostEdgeOf(state: SkyriverState, previous: SkyriverState | null): 'start' | 'end' | null {
-  if (previous === null) return null;
-  if (previous.flight.boostT === 0 && state.flight.boostT > 0) return 'start';
-  if (previous.flight.boostT > 0 && state.flight.boostT === 0) return 'end';
-  return null;
 }
 
 /**

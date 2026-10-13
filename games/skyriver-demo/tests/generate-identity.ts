@@ -69,6 +69,6 @@ export const SKYRIVER_RUNTIME_IDENTITY: KinetixRuntimeIdentity = Object.freeze({
 });
 `;
 
-const target = resolve(simRoot, 'module-manifest.ts');
+const target = resolve(projectRoot, 'src/sim/module-manifest.ts');
 writeFileSync(target, source, 'utf8');
 process.stdout.write(`wrote ${target}\n  engineIdentityHash ${identity.engineIdentityHash}\n`);

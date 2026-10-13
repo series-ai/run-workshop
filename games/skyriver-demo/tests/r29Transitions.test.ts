@@ -217,8 +217,8 @@ describe('R29 independent interrupted mode transitions', () => {
     expect(hits, `real mass sphere violations for toggles ${toggles}`).toEqual([]);
   });
 
-  it('keeps the formerly unsafe raw endpoint and its handoffs clear inside the smaller free-flight volume', () => {
-    const frames = realFrames([600, 610, 620]), presenter = initializedPresenter(424242), target = initializedPresenter(424242), boxes = indexedDrawnBoxes();
+  it('keeps safe hull and camera endpoints and handoffs clear across the open-city volume', () => {
+    const frames = realFrames([600, 610, 620], 1200), presenter = initializedPresenter(424242), target = initializedPresenter(424242), boxes = indexedDrawnBoxes();
     const camera = createCameraPoseScratch();
     const rows = frames.map(frame => {
       ingestModeEdge(presenter, frame);

@@ -64,6 +64,18 @@ describe('deriveCityLayout', () => {
     }
   });
 
+  it('enforces block-box clearance over the volume (D2 successor to corridor-clear)', () => {
+    const layout = deriveCityLayout(7);
+    expect(layout.boxes).toBeDefined();
+    expect(layout.boxes!.length).toBeGreaterThan(20);
+    for (const box of layout.boxes!) {
+      const nearSpawnX = 0 >= box.minX - 25 && 0 <= box.maxX + 25;
+      const nearSpawnY = 1007 >= box.minY - 25 && 1007 <= box.maxY + 25;
+      const nearSpawnZ = 209 >= box.minZ - 25 && 209 <= box.maxZ + 25;
+      expect(nearSpawnX && nearSpawnY && nearSpawnZ, 'box ' + box.id + ' must not intrude spawn').toBe(false);
+    }
+  });
+
   it('produces kilometre-scale towers that read as a canyon wall', () => {
     const layout = deriveCityLayout(7);
     const tallest = layout.towers.reduce((max, tower) => Math.max(max, tower.height), 0);

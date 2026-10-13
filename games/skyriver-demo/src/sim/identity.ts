@@ -38,7 +38,8 @@ import {
 import type { KinetixRuntimeIdentity } from '@series-inc/rundot-syncplay/core/runtime';
 
 import { SKYRIVER_RUNTIME_IDENTITY } from './module-manifest';
-import { SKYRIVER_START_MODES, SKYRIVER_TICK_RATE, type SkyriverStartMode } from './systems';
+import { SKYRIVER_START_MODES, SKYRIVER_TICK_RATE } from './bounds';
+import type { SkyriverStartMode } from './systems';
 
 /**
  * The pinned syncplay version folded with this sim's revision. Bump the trailing revision whenever a
@@ -47,7 +48,7 @@ import { SKYRIVER_START_MODES, SKYRIVER_TICK_RATE, type SkyriverStartMode } from
 export const SKYRIVER_DETERMINISTIC_VERSION = 'syncplay-6.0.0-rc.33-skyriver-1';
 
 /** Source root and module list that bind the identity to this sim's bytes. */
-export const SKYRIVER_SIM_SOURCE_ROOT = 'src/sim';
+export const SKYRIVER_SIM_SOURCE_ROOT = 'src';
 
 /**
  * The hashed sim modules, strictly ascending by path as the manifest normalizer requires
@@ -57,11 +58,20 @@ export const SKYRIVER_SIM_SOURCE_ROOT = 'src/sim';
  * regeneration change its own input.
  */
 export const SKYRIVER_SIM_MODULE_PATHS: readonly string[] = Object.freeze([
-  'derive.ts',
-  'identity.ts',
-  'input.ts',
-  'runtime.ts',
-  'systems.ts',
+  'render/cameraRig.ts',
+  'render/canyonWarp.ts',
+  'render/flightConstants.ts',
+  'render/flightPresentation.ts',
+  'render/routeProfile.ts',
+  'sim/bounds.ts',
+  'sim/derive.ts',
+  'sim/identity.ts',
+  'sim/input.ts',
+  'sim/presentation.ts',
+  'sim/runtime.ts',
+  'sim/session.ts',
+  'sim/systems.ts',
+  'sim/systemsCore.ts',
 ]);
 
 /** Session-config schema. Enum values must stay sorted ascending (the schema normalizer enforces it). */
