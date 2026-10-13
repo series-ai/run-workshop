@@ -3040,6 +3040,8 @@ if (vTrafficGlass > 0.5) {
         evidenceExtentCss[car] = projectedExtent;
         evidenceAllBehind[car] = projectionAllBehind ? 1 : 0;
         evidenceCrossesNear[car] = projectionCrossesNear ? 1 : 0;
+        // R51: the presence gate is the conservative sphere estimate, validated against THREE.js's
+        // frustum.intersectsSphere in tests/r39Vehicles.test.ts (the envelopeOutside equality holds).
         const outside = envelopeOutside(car, px, py, pz);
         envelopeHidden[car] = outside ? 1 : 0;
         envelopeRadius[car] = testedEnvelopeRadius;

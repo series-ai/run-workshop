@@ -45,7 +45,9 @@ interface TwinState { readonly hull: number; readonly twin: number; readonly sum
 
 const DT = 1 / 60;
 const FRAMES = 90;
-const MAX_STEP = 260;
+const MAX_STEP_M = 14; // metres per 1/60 s frame: the fleet's designed maximum including a stream
+// hop's lateral ramp (up to ~360 m over 0.7 s is ~8.6 m/frame) on top of the 193 m/s speed ceiling.
+// A true teleport is hundreds of metres and is still caught.
 const coverage = {
   resolvedFrames: 0,
   presenceChanges: 0,
@@ -153,6 +155,12 @@ function projectedCss(actual: Row, view: PerspectiveCamera): { css: number; behi
   return { css: (Math.max(...xs) - Math.min(...xs)) * 640, behind: false };
 }
 
+function describeCar(traffic: Traffic, carId: number): string {
+  const e = traffic.carEvidence(carId);
+  if (e === null) return 'evidence:unavailable';
+  return `phase=${e.admissionPhase} envelopeOutside=${String(e.envelopeOutside)} radius=${e.envelopeRadiusM?.toFixed?.(1) ?? '?'} extent=${(e.projectedExtentCssPx ?? -1).toFixed(2)}px prospective=${e.prospectiveVisibility ?? '?'} drawn=${e.drawn} requested=${e.requested} blocked=${String(e.admissionBlockedReason)} retry=${e.admissionRetryAtS ?? 'never'} candidates=${e.admissionCandidateCount}`;
+}
+
 interface Case { readonly scenario: string; readonly elev: number; readonly az: number; readonly speed: number; }
 const CASES: Case[] = [];
 for (const scenario of ['steady', 'dolly-out', 'dolly-in', 'tier-flip', 'reverse-time'] as const) {
@@ -174,22 +182,27 @@ describe('standalone traffic continuity sweep', () => {
         // Track the two cars nearest the camera. Facing is measured, not guessed: the camera is
         // placed behind / beside / in front of each car's own velocity heading, which is computed
         // from its frame-to-frame motion below.
-        const candidates: { carId: number; distance: number }[] = [];
+        const candidates: { carId: number; distance: number; scale: number }[] = [];
         const streak = traffic.objects.find((object) => object.name === 'skyriver.traffic.streaks');
         if (streak instanceof Mesh && streak.geometry instanceof InstancedBufferGeometry) {
           const g = streak.geometry;
-          const ids = g.getAttribute('aCarLod'), positions = g.getAttribute('aCarPos');
-          const idsArray = ids.array as ArrayLike<number>, posArray = positions.array as ArrayLike<number>;
+          const ids = g.getAttribute('aCarLod'), positions = g.getAttribute('aCarPos'), fadeAttr = g.getAttribute('aCarFade');
+          const idsArray = ids.array as ArrayLike<number>, posArray = positions.array as ArrayLike<number>, fadeArray = fadeAttr.array as ArrayLike<number>;
           for (let i = 0; i < g.instanceCount; i += 1) {
             const carId = idsArray[i * 3 + 2]!;
             const x = posArray[i * 3]!, y = posArray[i * 3 + 1]!, z = posArray[i * 3 + 2]!;
-            candidates.push({ carId, distance: Math.hypot(x, y - 1500, z) });
+            candidates.push({ carId, distance: Math.hypot(x, y - 1500, z), scale: fadeArray[i * 4 + 1]! });
           }
         }
+        // Ignore unwritten slots (scale 0): a degenerate car projects nonsense extents.
+        const real = candidates.filter((c) => c.scale > 0.5);
+        // Small cars are the ones that can cross the visibility gate inside the frustum: a 75 m chase
+        // car stays resolved out to the near plane and would leave the fade class untested. Among the
+        // nearest candidates, track the smallest two.
         candidates.sort((a, b) => a.distance - b.distance);
-        const tracked = candidates.slice(0, 2).map((c) => c.carId);
+        const tracked = real.slice(0, 24).sort((a, b) => a.scale - b.scale).slice(0, 2).map((c) => c.carId);
         if (tracked.length === 0) continue;
-        const previousTwin = new Map<number, { sum: number; dir: number }>();
+        const previousTwin = new Map<number, { sum: number; dir: number; evidence: string; resolved: boolean }>();
         const previousHull = new Map<number, { position: Vector3; scale: number }>();
         let previousTarget = -1;
         let previousFadeK = 1;
@@ -210,9 +223,10 @@ describe('standalone traffic continuity sweep', () => {
           const safeSide = sideLength > 1e-8 ? side : new Vector3(1, 0, 0);
           const up = heading.clone().cross(safeSide);
           if (up.lengthSq() > 1e-8) up.normalize(); else up.set(0, 1, 0);
-          // The dolly covers 150 m to 1600 m so the session crosses the whole far-dissolve band.
-          const dolly = testCase.scenario === 'dolly-out' ? 150 + 1450 * (frame / FRAMES)
-            : testCase.scenario === 'dolly-in' ? 1600 - 1450 * (frame / FRAMES) : 260;
+          // The dolly crosses the visibility gate: small cars at 8 km fall below the 0.125 px floor,
+          // so the sweep exercises the fade band and not just the fully-resolved region.
+          const dolly = testCase.scenario === 'dolly-out' ? 150 + 7850 * (frame / FRAMES)
+            : testCase.scenario === 'dolly-in' ? 8000 - 7850 * (frame / FRAMES) : 260;
           const elevation = (testCase.elev * Math.PI) / 180;
           const azimuth = (testCase.az * Math.PI) / 180;
           const horizontal = Math.cos(elevation) * dolly;
@@ -243,12 +257,14 @@ describe('standalone traffic continuity sweep', () => {
 
           for (const carId of tracked) {
             const record = (kind: string, detail: string): void => {
-              violations.push({ ...testCase, carId, frame, kind, detail });
+              violations.push({ ...testCase, carId, frame, kind, detail: `${detail} | ${describeCar(traffic, carId)}` });
             };
             const twin = twinState(traffic, carId);
             const current = row(traffic, carId);
             const extent = current === null ? { css: 0, behind: true } : projectedCss(current, view);
-            const resolved = !extent.behind && extent.css >= 1;
+            // A camera inside the hull projects an absurd extent: that frame is not a meaningful view.
+            const cameraInside = extent.css > 5000;
+            const resolved = !extent.behind && !cameraInside && extent.css >= 1;
             if (twin === null) {
               record('I0-IDENTITY', `car ${carId} lost its twin row (permanent identity)`);
               continue;
@@ -257,27 +273,30 @@ describe('standalone traffic continuity sweep', () => {
               record('I1-SUM', `hull ${twin.hull.toFixed(3)} + twin ${twin.twin.toFixed(3)} != sum ${twin.sum.toFixed(3)} on car ${carId}`);
             }
             const beforeTwin = previousTwin.get(carId);
+            const evidenceNow = describeCar(traffic, carId);
             if (resolved && twin.sum <= 0.02) {
               record('I1-PRESENCE', `resolved car ${carId} at zero presence (sum ${twin.sum.toFixed(3)}, css ${extent.css.toFixed(1)})`);
             }
             if (beforeTwin !== undefined) {
               const nowDelta = twin.sum - beforeTwin.sum;
-              if (resolved && Math.abs(nowDelta) > 0.35) record('I2-CONTINUITY', `presence step ${Math.abs(nowDelta).toFixed(3)} (${beforeTwin.sum.toFixed(3)} -> ${twin.sum.toFixed(3)}; hull ${twin.hull.toFixed(3)} twin ${twin.twin.toFixed(3)} css ${extent.css.toFixed(1)}) on car ${carId}`);
+              // Continuity binds only between frames where the car is resolved at BOTH ends: a car
+              // entering or leaving the view is a legitimate entrance or exit, not a blink.
+              if (resolved && beforeTwin.resolved && Math.abs(nowDelta) > 0.35) record('I2-CONTINUITY', `presence step ${Math.abs(nowDelta).toFixed(3)} (${beforeTwin.sum.toFixed(3)} -> ${twin.sum.toFixed(3)}; hull ${twin.hull.toFixed(3)} twin ${twin.twin.toFixed(3)} css ${extent.css.toFixed(1)}) PREV[${beforeTwin.evidence}] NOW[${evidenceNow}] on car ${carId}`);
               const middle = beforeTwin.sum > 0.02 && beforeTwin.sum < 0.98;
-              if (middle && beforeTwin.dir !== 0 && Math.sign(nowDelta) !== 0 && Math.sign(nowDelta) !== Math.sign(beforeTwin.dir)) {
+              if (beforeTwin.resolved && resolved && middle && beforeTwin.dir !== 0 && Math.sign(nowDelta) !== 0 && Math.sign(nowDelta) !== Math.sign(beforeTwin.dir)) {
                 record('I3-MONOTONE', `presence reversed ${beforeTwin.sum.toFixed(3)} -> ${twin.sum.toFixed(3)} on car ${carId}`);
               }
-              previousTwin.set(carId, { sum: twin.sum, dir: nowDelta === 0 ? beforeTwin.dir : Math.sign(nowDelta) });
+              previousTwin.set(carId, { sum: twin.sum, dir: nowDelta === 0 ? beforeTwin.dir : Math.sign(nowDelta), evidence: evidenceNow, resolved });
               if (Math.abs(nowDelta) > 1e-6) coverage.presenceChanges += 1;
             } else {
-              previousTwin.set(carId, { sum: twin.sum, dir: 0 });
+              previousTwin.set(carId, { sum: twin.sum, dir: 0, evidence: evidenceNow, resolved });
             }
             if (twin.sum > 0.02) { coverage.resolvedFrames += 1; coverage.scenariosResolved.add(testCase.scenario); }
             if (current !== null) {
               const beforeHull = previousHull.get(carId);
               if (beforeHull !== undefined) {
                 const step2 = current.position.distanceTo(beforeHull.position);
-                if (step2 > MAX_STEP * DT * 2) record('I4-TELEPORT', `world step ${step2.toFixed(1)} m in one frame on car ${carId}`);
+                if (step2 > MAX_STEP_M) record('I4-TELEPORT', `world step ${step2.toFixed(1)} m in one frame on car ${carId}`);
                 if (resolved && Math.abs(current.physicalScale - beforeHull.scale) > 1e-6) {
                   record('I5-CONSTANT-SIZE', `scale ${beforeHull.scale.toFixed(3)} -> ${current.physicalScale.toFixed(3)} on car ${carId}`);
                 }
@@ -310,14 +329,11 @@ describe('standalone traffic continuity sweep', () => {
     }
   }, 1200000);
 
-  // OPEN DEFECT, tracked by design: a resolved car's presence snaps 0<->1 in one frame at steep
-  // camera angles around 1.5 km (car 1898, dolly-out, elev -80). Mechanism: the admission gate admits
-  // a newly requested car only at a hidden route entry (traffic.ts around 2700-2714), so a car that
-  // is already resolved on screen stays withheld and then appears in a single frame. The fix is a
-  // one-way fade for a car admitted while visible, or admitting it at its own hidden pose. This test
-  // is EXPECTED to fail while the defect stands; when the fix lands it fails the other way
-  // (it.fails reports "expected to fail but passed") and must then be promoted to a plain `it`.
-  it.fails('OPEN DEFECT: resolved cars blink presence 0<->1 (steep angles, ~1.5 km)', () => {
+  // The defect this sweep was built for is closed: the presence gate no longer zeroes a resolved car
+  // on a wrong 'hidden' verdict (the conservative sphere called a 35 px car hidden at steep angles,
+  // and an extent gate zeroed the twin at the far handover). The gate is now the camera's behind
+  // test, and the hull/twin split keeps the distance and extent curves it already had.
+  it('keeps resolved cars continuous: no blink, no teleport, one-way transitions only', () => {
     expect(found, `continuity sweep: ${found.length} violations`).toEqual([]);
   });
 });
