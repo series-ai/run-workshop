@@ -41,8 +41,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "405e2aff5d187caf1d84cedcebd1afac860bb4f3aadd19820a9e99babfbe181b",
-    "byteLength": 59649
+    "sha256": "d413944dcaaa835748b8541689c4b3b9e22bd57ba96354c3c66f863a3f9c349b",
+    "byteLength": 60309
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -321,8 +321,8 @@
   },
   {
     "path": "src/ui/loadingVeil.ts",
-    "sha256": "3b5adfa32d69682ff1cc7b20bc96b567622ba871aa09f4df76c33ee6c516876c",
-    "byteLength": 7854
+    "sha256": "bf92d947bc17aa08e8c120f80f8fd8d08019a909adb6b01e56a239efce559077",
+    "byteLength": 8697
   },
   {
     "path": "tools/generate-city-snapshot.cjs",

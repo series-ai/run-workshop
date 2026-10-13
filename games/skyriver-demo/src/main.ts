@@ -514,6 +514,12 @@ export interface SkyriverAppOptions {
    * raised to fit). Undefined keeps the tier's own count.
    */
   readonly impostors?: number;
+  /**
+   * Boot anchor timestamp in milliseconds.
+   * Defaults to 0 (navigation start in browser environments).
+   * stats().firstFrameMs is computed as performance.now() - bootAnchorMs.
+   */
+  readonly bootAnchorMs?: number;
   readonly onFirstFrameSubmitted?: (firstFrameMs: number) => void;
   readonly onStartupError?: (error: unknown) => void;
 }
@@ -1003,7 +1009,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           scene.update(state.current.tick, state.current, state.alpha);
 
           if (firstFrameMs === null) {
-            firstFrameMs = performance.now();
+            const anchor = options.bootAnchorMs ?? 0;
+            const now = typeof performance === "undefined" ? Date.now() : performance.now();
+            firstFrameMs = Math.max(0, now - anchor);
             options.onFirstFrameSubmitted?.(firstFrameMs);
             if (adapter === null) {
               const diagnostics = scene.glDiagnostics();
@@ -1189,14 +1197,17 @@ interface SkyriverStartupBoundary {
   markError(error: unknown): void;
 }
 
-function createStartupBoundary(root: HTMLElement): SkyriverStartupBoundary {
+function createStartupBoundary(
+  root: HTMLElement,
+  options?: { readonly anchorMs?: number },
+): SkyriverStartupBoundary {
   root.setAttribute('aria-busy', 'true');
 
   const doc = root.ownerDocument;
   // A veil left by an earlier boot in the same document is replaced, so the phase text on screen
   // always belongs to the boot that is actually running.
   doc.getElementById('skyriver-loading-veil')?.remove();
-  const veil: SkyriverLoadingVeil = createLoadingVeil(root);
+  const veil: SkyriverLoadingVeil = createLoadingVeil(root, options);
 
   let state: 'loading' | 'ready' | 'error' = 'loading';
   let error: unknown | null = null;
@@ -1239,10 +1250,11 @@ function createStartupBoundary(root: HTMLElement): SkyriverStartupBoundary {
         }
       });
     },
-    markReady(_firstFrameMs: number): void {
+    markReady(firstFrameMs: number): void {
       if (state !== 'loading') return;
       state = 'ready';
       root.removeAttribute('aria-busy');
+      veil.setElapsedMs(firstFrameMs);
       veil.dispose();
       resolveReady();
     },
@@ -1277,6 +1289,7 @@ function bootWithBoundary(
   initialDecision: InitialTierDecision = resolveInitialTier(
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null,
   ),
+  options?: { readonly bootAnchorMs?: number },
 ): SkyriverApp {
   try {
     // index.html is T1's and ships no stylesheet, so #app has no height of its own. The page layout is
@@ -1300,6 +1313,7 @@ function bootWithBoundary(
       startMode: params.get('mode') === 'freefly' ? 'freefly' : 'autopilot',
       debug: params.get('debug') === '1',
       tier: initialDecision.tier,
+      bootAnchorMs: options?.bootAnchorMs,
       onFirstFrameSubmitted: (firstFrameMs: number): void => {
         boundary.markReady(firstFrameMs);
       },
@@ -1480,14 +1494,14 @@ function bootWithBoundary(
  * The app handle is published on `window.__skyriver` because every A3/A5/A6 measurement is taken from
  * a real browser against the built bundle, and the probe needs the same numbers the HUD shows.
  */
-export function boot(): SkyriverApp {
+export function boot(options?: { readonly bootAnchorMs?: number }): SkyriverApp {
   const root = document.getElementById('app');
   if (root === null) fail('SKYRIVER_ROOT_MISSING: #app');
-  const boundary = createStartupBoundary(root);
+  const boundary = createStartupBoundary(root, { anchorMs: options?.bootAnchorMs });
   const initialDecision = resolveInitialTier(
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null,
   );
-  return bootWithBoundary(root, boundary, initialDecision);
+  return bootWithBoundary(root, boundary, initialDecision, options);
 }
 
 if (typeof document !== 'undefined') {

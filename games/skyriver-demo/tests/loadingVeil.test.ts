@@ -3,14 +3,14 @@
  *
  * The veil replaced a single static "Loading city..." line. Its value rests on two promises: every
  * stage names work this build really performs at that boundary, and the step/elapsed readouts stay
- * truthful. This test pins the stage identity and order plus the formatter edges. The DOM rendering
- * is exercised in the browser probes, where a real document exists.
+ * truthful. This test pins the stage identity and order plus the formatter edges.
  */
 import { describe, expect, it } from 'vitest';
 
 import {
   SKYRIVER_LOADING_STAGE,
   SKYRIVER_LOADING_STAGES,
+  createLoadingVeil,
   formatLoadingElapsed,
   formatLoadingStep,
 } from '../src/ui/loadingVeil';
@@ -56,5 +56,129 @@ describe('startup loading veil stages', () => {
     expect(formatLoadingElapsed(65000)).toBe('1m 5s');
     expect(formatLoadingElapsed(Number.NaN)).toBe('0.0s');
     expect(formatLoadingElapsed(-1200)).toBe('0.0s');
+  });
+});
+
+/* -------------------------------------------------------------------------------------------------
+ * DOM and anchor integration tests
+ * ------------------------------------------------------------------------------------------------*/
+
+class MockClassList {
+  private readonly classes = new Set<string>();
+
+  add(...tokens: string[]): void {
+    for (const t of tokens) this.classes.add(t);
+  }
+
+  remove(...tokens: string[]): void {
+    for (const t of tokens) this.classes.delete(t);
+  }
+
+  get value(): string {
+    return [...this.classes].join(' ');
+  }
+}
+
+class MockElement {
+  readonly children: MockElement[] = [];
+  parentNode: MockElement | null = null;
+  textContent: string = '';
+  id: string = '';
+  className: string = '';
+  readonly classList = new MockClassList();
+  readonly attributes = new Map<string, string>();
+
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value);
+  }
+
+  getAttribute(name: string): string | undefined {
+    return this.attributes.get(name);
+  }
+
+  appendChild<T extends MockElement>(child: T): T {
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+
+  append(...items: MockElement[]): void {
+    for (const item of items) {
+      this.appendChild(item);
+    }
+  }
+
+  removeChild<T extends MockElement>(child: T): T {
+    const idx = this.children.indexOf(child);
+    if (idx >= 0) this.children.splice(idx, 1);
+    child.parentNode = null;
+    return child;
+  }
+}
+
+class MockDocument {
+  readonly head = new MockElement();
+  private readonly elementsById = new Map<string, MockElement>();
+
+  createElement(_tag: string): MockElement {
+    return new MockElement();
+  }
+
+  getElementById(id: string): MockElement | null {
+    return this.elementsById.get(id) ?? null;
+  }
+}
+
+function createMockRoot(): { root: HTMLElement; doc: MockDocument } {
+  const doc = new MockDocument();
+  const root = new MockElement();
+  (root as unknown as { ownerDocument: MockDocument }).ownerDocument = doc;
+  return { root: root as unknown as HTMLElement, doc };
+}
+
+describe('startup loading veil DOM and anchor behavior', () => {
+  it('creates the veil and renders initial stage and elapsed time', () => {
+    const { root } = createMockRoot();
+    const veil = createLoadingVeil(root, { anchorMs: 0 });
+
+    expect(veil.element).toBeDefined();
+    expect((root as unknown as MockElement).children).toContain(veil.element as unknown as MockElement);
+
+    const elapsedEl = (veil.element as unknown as MockElement).children.find(
+      (c) => c.className === 'skyriver-veil-elapsed',
+    );
+    expect(elapsedEl).toBeDefined();
+    expect(elapsedEl?.textContent).toContain('elapsed');
+
+    veil.dispose();
+    expect((root as unknown as MockElement).children).not.toContain(veil.element as unknown as MockElement);
+  });
+
+  it('updates stage details when setStage is called', () => {
+    const { root } = createMockRoot();
+    const veil = createLoadingVeil(root);
+
+    veil.setStage(SKYRIVER_LOADING_STAGE.raisingSkyline);
+
+    const stageEl = (veil.element as unknown as MockElement).children.find(
+      (c) => c.className === 'skyriver-veil-stage',
+    );
+    expect(stageEl?.textContent).toBe(SKYRIVER_LOADING_STAGES[1].label);
+
+    veil.dispose();
+  });
+
+  it('sets and freezes elapsed time when setElapsedMs is called', () => {
+    const { root } = createMockRoot();
+    const veil = createLoadingVeil(root);
+
+    veil.setElapsedMs(1420);
+
+    const elapsedEl = (veil.element as unknown as MockElement).children.find(
+      (c) => c.className === 'skyriver-veil-elapsed',
+    );
+    expect(elapsedEl?.textContent).toBe('1.4s elapsed');
+
+    veil.dispose();
   });
 });

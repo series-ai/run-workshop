@@ -136,11 +136,23 @@ function clampStageIndex(stageIndex: number): number {
   return Math.min(Math.max(Math.trunc(stageIndex), 0), last);
 }
 
+/** Configuration options for the startup loading veil. */
+export interface SkyriverLoadingVeilOptions {
+  /**
+   * Anchor timestamp in milliseconds. The elapsed readout measures from this timestamp.
+   * Defaults to 0 when performance.now() is available (navigation start).
+   * Defaults to Date.now() when performance is undefined.
+   */
+  readonly anchorMs?: number;
+}
+
 /** The veil as the boot drives it: advance the phase, report elapsed time, then remove it. */
 export interface SkyriverLoadingVeil {
   readonly element: HTMLElement;
   /** Names the phase now in progress and marks the progress track up to it. */
   setStage(stageIndex: number): void;
+  /** Sets the elapsed readout to an explicit millisecond value before disposal. */
+  setElapsedMs(elapsedMs: number): void;
   /** Removes the veil and stops the elapsed readout. Safe to call more than once. */
   dispose(): void;
 }
@@ -157,7 +169,10 @@ function injectVeilStyle(doc: Document): void {
  * Builds the veil inside `root` and starts its elapsed readout. The readout runs on an interval, so
  * it keeps ticking through the long synchronous build; it stops the moment the veil is disposed.
  */
-export function createLoadingVeil(root: HTMLElement): SkyriverLoadingVeil {
+export function createLoadingVeil(
+  root: HTMLElement,
+  options?: SkyriverLoadingVeilOptions,
+): SkyriverLoadingVeil {
   const doc = root.ownerDocument;
   injectVeilStyle(doc);
 
@@ -195,13 +210,16 @@ export function createLoadingVeil(root: HTMLElement): SkyriverLoadingVeil {
   element.append(title, stageLine, detailLine, track, stepLine, elapsedLine);
   root.appendChild(element);
 
-  const startedAtMs = typeof performance === 'undefined' ? Date.now() : performance.now();
+  const defaultAnchor = typeof performance === 'undefined' ? Date.now() : 0;
+  const anchorMs = options?.anchorMs ?? defaultAnchor;
   const now = (): number => (typeof performance === 'undefined' ? Date.now() : performance.now());
   let currentStageIndex = 0;
   let disposed = false;
+  let explicitElapsedMs: number | null = null;
 
   function renderElapsed(): void {
-    elapsedLine.textContent = `${formatLoadingElapsed(now() - startedAtMs)} elapsed`;
+    const elapsed = explicitElapsedMs ?? Math.max(0, now() - anchorMs);
+    elapsedLine.textContent = `${formatLoadingElapsed(elapsed)} elapsed`;
   }
 
   function renderStage(): void {
@@ -229,6 +247,11 @@ export function createLoadingVeil(root: HTMLElement): SkyriverLoadingVeil {
       if (disposed) return;
       currentStageIndex = clampStageIndex(stageIndex);
       renderStage();
+    },
+    setElapsedMs(elapsedMs: number): void {
+      if (disposed) return;
+      explicitElapsedMs = Math.max(0, elapsedMs);
+      renderElapsed();
     },
     dispose(): void {
       if (disposed) return;
