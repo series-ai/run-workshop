@@ -354,10 +354,10 @@ describe('R15 chase traffic in the R21 model', () => {
     const mat = impostorMesh.material as ShaderMaterial;
 
     try {
-      // Settle at Low (0 impostors)
+      // Low allocates 2400 twins and 2000 independent sprites.
       traffic.update(0, cam);
       expect(impostorMesh.visible).toBe(true);
-      expect(impostorGeom.instanceCount).toBe(TRAFFIC_QUALITY_TIERS.high.carCount);
+      expect(impostorGeom.instanceCount).toBe(4400);
 
       // Begin transition to High (20000) at t = 0
       traffic.setQuality(TRAFFIC_QUALITY_TIERS.high);
@@ -375,16 +375,16 @@ describe('R15 chase traffic in the R21 model', () => {
       traffic.setQuality(TRAFFIC_QUALITY_TIERS.low);
       traffic.update(0.3, cam); // frame immediately after retarget
 
-      // Shader uniforms: uFadeK is reset to 0, target count to 0
+      // The fade restarts from the captured alpha. Low retains 2000 independent sprites.
       expect(mat.uniforms.uFadeK!.value).toBe(0);
-      expect(mat.uniforms.uTargetCount!.value).toBe(0);
+      expect(mat.uniforms.uTargetCount!.value).toBe(2000);
 
       // aFromAlpha buffer was captured with the interrupted 0.25 value
       expect(fromAlphaAttr.array[TRAFFIC_QUALITY_TIERS.high.carCount]).toBeCloseTo(0.25, 6);
       expect(fromAlphaAttr.array[TRAFFIC_QUALITY_TIERS.high.carCount + 1000]).toBeCloseTo(0.25, 6);
       expect(fromAlphaAttr.array[19999]).toBeCloseTo(0.25, 6);
 
-      // In shader: mix(aFromAlpha, 0, 0) = 0.25, zero jump in effective presence!
+      // The retained and removed rows both keep their captured alpha.
       // Streak LOD values before and after retarget at t = 0.3 are strictly equal
       const snapLodAfter = new Float32Array(lodAttr.array.slice(0, streakGeom.instanceCount * 3));
       for (let i = 0; i < snapLodBefore.length; i += 1) {
@@ -398,7 +398,9 @@ describe('R15 chase traffic in the R21 model', () => {
 
       // Settle at Low at t = 1.5
       traffic.update(1.5, cam);
-      expect(impostorGeom.instanceCount).toBe(TRAFFIC_QUALITY_TIERS.high.carCount);
+      expect(impostorGeom.instanceCount).toBe(4400);
+      expect(mat.uniforms.uTargetCount!.value).toBe(2000);
+      expect(mat.uniforms.uFadeK!.value).toBe(1);
       expect(impostorMesh.visible).toBe(true);
     } finally {
       traffic.dispose();
@@ -459,10 +461,10 @@ describe('R15 chase traffic in the R21 model', () => {
     const mat = impostorMesh.material as ShaderMaterial;
 
     try {
-      // Settled Low: reverse time produces 0 impostors, finite attributes
+      // Stable Low retains its exact allocation during reverse-time updates.
       for (const time of [0, -10, -50, 20]) {
         traffic.update(time, cam);
-        expect(impostorGeom.instanceCount).toBe(TRAFFIC_QUALITY_TIERS.high.carCount);
+        expect(impostorGeom.instanceCount).toBe(4400);
         expect(impostorMesh.visible).toBe(true);
       }
 

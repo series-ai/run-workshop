@@ -80,6 +80,7 @@ import {
 import {
   IMPOSTORS_HIGH as SHARED_IMPOSTORS_HIGH,
   IMPOSTORS_MEDIUM as SHARED_IMPOSTORS_MEDIUM,
+  IMPOSTORS_LOW as SHARED_IMPOSTORS_LOW,
   IMPOSTOR_INTENSITY as SHARED_IMPOSTOR_INTENSITY,
   TRAIL_MAX_CAR_LENGTHS as SHARED_TRAIL_MAX_CAR_LENGTHS,
   trafficRenderProfile,
@@ -216,6 +217,7 @@ const TRAFFIC_DRAW_CALLS = RENDER_ARCHETYPES + 2;
  */
 export const IMPOSTORS_HIGH = SHARED_IMPOSTORS_HIGH;
 export const IMPOSTORS_MEDIUM = SHARED_IMPOSTORS_MEDIUM;
+export const IMPOSTORS_LOW = SHARED_IMPOSTORS_LOW;
 /**
  * Impostors fade in over the shared band; the CPU cars' lights use its exact complement. Their hulls
  * are drawn to 1.3 km either way, so the mid range carries bodies while lights hand over smoothly.
@@ -1652,7 +1654,7 @@ void main() {
 
   #ifdef USE_FOG
     vFogDepth = - vv.z;
-    vSkyFogHeight = pos.y;
+    vSkyFogHeight = lamp.y;
   #endif
   gl_Position = projectionMatrix * vv;
 }
@@ -1776,7 +1778,7 @@ function buildImpostorGeometry(
   geometry.setAttribute('aLamp', new BufferAttribute(new Float32Array([0, 0, 0, 0, 1, 1, 1, 1]), 1));
   geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
 
-  const attrs = deriveImpostorAttributes(model.seed, independentCapacity, model);
+  const attrs = deriveImpostorAttributes(model.seed, independentCapacity, model, 'city');
 
   const impArray = new Float32Array(totalCount * 4);
   impArray.set(attrs.streamArcPhaseSeed, cpuTwinCount * 4);

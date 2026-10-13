@@ -42,6 +42,7 @@ export function trafficRenderProfile(archetype: number, variant: boolean, freigh
 
 export const IMPOSTORS_HIGH = 20000;
 export const IMPOSTORS_MEDIUM = 10000;
+export const IMPOSTORS_LOW = 2000;
 export const TRAFFIC_QUALITY_SETTINGS: {
   readonly high: TrafficQuality;
   readonly medium: TrafficQuality;
@@ -49,7 +50,7 @@ export const TRAFFIC_QUALITY_SETTINGS: {
 } = Object.freeze({
   high: Object.freeze({ carCount: 2400, thrusterBudget: 2400, trails: 'all' as const, impostors: IMPOSTORS_HIGH }),
   medium: Object.freeze({ carCount: 1200, thrusterBudget: 1200, trails: 'streams' as const, impostors: IMPOSTORS_MEDIUM }),
-  low: Object.freeze({ carCount: 600, thrusterBudget: 600, trails: 'near' as const, impostors: 0 }),
+  low: Object.freeze({ carCount: 600, thrusterBudget: 600, trails: 'near' as const, impostors: IMPOSTORS_LOW }),
 });
 
 /** Renderer values for traffic appearance. Keep GL-free models and shaders on this source. */
@@ -79,7 +80,7 @@ export const TRAFFIC_TRAIL_HEAD_FADE_EXPONENT = 0.7;
 export const TRAFFIC_TRAIL_TAIL_FADE_EXPONENT = 1.2;
 export const TRAFFIC_TRAIL_WARM_FACING_BAND = Object.freeze([-0.2, 0.4] as const);
 export const TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF = 0.001;
-export const TRAFFIC_GPU_IMPOSTOR_INTENSITY_CUTOFF = 0.001;
+export const TRAFFIC_GPU_IMPOSTOR_INTENSITY_CUTOFF = 0;
 export const IMPOSTOR_INTENSITY = 1.7;
 export const TRAFFIC_GPU_SEED_BRIGHTNESS_BASE = 0.55;
 export const TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN = 0.6;

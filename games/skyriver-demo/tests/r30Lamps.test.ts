@@ -132,8 +132,9 @@ describe('R30 independent fixed lamp groups', () => {
     }
   });
 
-  it('preserves odd logical counts and captured tier alpha through interrupted transitions', () => {
-    const actual = createSkyriverTraffic({ seed: 424242, quality: TRAFFIC_QUALITY_TIERS.low, maxImpostors: 20000 });
+  it.each([{ prefix: 600, allocated: 2000 }, { prefix: 2400, allocated: 4400 }])(
+    'preserves odd counts and interrupted alpha with $prefix twin rows', ({ prefix: expectedPrefix, allocated }) => {
+    const actual = createSkyriverTraffic({ seed: 424242, quality: TRAFFIC_QUALITY_TIERS.low, maxCarCount: expectedPrefix, maxImpostors: 20000 });
     try {
       const gpu = actual.objects.find(o => o.name === 'skyriver.traffic.impostors') as Mesh;
       const geometry = gpu.geometry as InstancedBufferGeometry, shader = gpu.material as ShaderMaterial;
@@ -142,9 +143,10 @@ describe('R30 independent fixed lamp groups', () => {
       actual.setImpostorCount(3); actual.update(0.3, camera);
       const alpha = geometry.getAttribute('aFromAlpha');
       const prefix = shader.uniforms.uCpuTwinCount!.value;
-      expect(prefix).toBe(600);
+      expect(prefix).toBe(expectedPrefix);
       expect(shader.uniforms.uTargetCount!.value).toBe(3);
-      expect(geometry.instanceCount).toBe(prefix + 5);
+      expect(geometry.instanceCount).toBe(allocated);
+      for (let car = 5; car < allocated - prefix; car += 1) expect(alpha.getX(prefix + car)).toBe(0);
       for (let car = 0; car < 5; car += 1) expect(alpha.getX(prefix + car)).toBeCloseTo(0.25, 6);
       actual.update(1.5, camera);
       expect(geometry.instanceCount).toBe(prefix + 3); expect(actual.stats().impostors).toBe(prefix + 3);

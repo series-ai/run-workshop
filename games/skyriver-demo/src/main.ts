@@ -1365,7 +1365,7 @@ function bootWithBoundary(
       return app.traffic.carEvidence(permanentID);
     },
     // R18: the GPU impostor cars' CPU mirror (density and continuity probes).
-    deriveImpostorAttributes,
+    deriveImpostorAttributes: (seed: number, count: number) => deriveImpostorAttributes(seed, count, undefined, 'city'),
     impostorPosition,
     // R21: the same cars' read-only flow metadata (speed band, convoy, branch and course change).
     // It reads the cached model for the attributes' own seed, so it never rebakes the path table.

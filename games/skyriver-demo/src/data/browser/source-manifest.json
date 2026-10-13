@@ -41,8 +41,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "d413944dcaaa835748b8541689c4b3b9e22bd57ba96354c3c66f863a3f9c349b",
-    "byteLength": 60309
+    "sha256": "fc15ac90cd9c33e13b0f672b0f832f6bd3b0affd39e9f2efc11be79a33f7f328",
+    "byteLength": 60400
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -221,13 +221,13 @@
   },
   {
     "path": "src/render/traffic.ts",
-    "sha256": "1eff5b8c181404593c86bda6551ef2756163aa20bda4ba5d62a648801e4c4c3d",
-    "byteLength": 145159
+    "sha256": "e68194efd0f5e3ef4f9d52550f04efd5ceaf8f8b2e5c77acb5ec99cbda902c10",
+    "byteLength": 145260
   },
   {
     "path": "src/render/trafficAppearance.ts",
-    "sha256": "2a16653ab105d229e21848942434e02d3a555c3a0f6039b7a1f0e84e640c542a",
-    "byteLength": 18790
+    "sha256": "08fcc3662577a87989cde366968ae584b16bb6b9a4be7e9be386d9899648d557",
+    "byteLength": 18833
   },
   {
     "path": "src/render/trafficAppearanceModel.ts",
@@ -241,8 +241,8 @@
   },
   {
     "path": "src/render/trafficStreams.ts",
-    "sha256": "af5f4bc024cf087b977d5206e52da8f1cc602b9524195f62896f5e54241a2103",
-    "byteLength": 67080
+    "sha256": "1f6f216c6f8f1eef9bcbc74a00b3050c7558d8317303696ebe89181187fd7feb",
+    "byteLength": 67689
   },
   {
     "path": "src/render/trafficTypes.ts",

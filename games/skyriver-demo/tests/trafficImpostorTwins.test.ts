@@ -91,7 +91,7 @@ describe('R44b actual same-car impostor field', () => {
     const traffic = factory();
     try {
       traffic.update(10, { x: 0, y: 1500, z: 0 });
-      const { geometry } = field(traffic), reference = deriveImpostorAttributes(seed, 32);
+      const { geometry } = field(traffic), reference = deriveImpostorAttributes(seed, 32, undefined, 'city');
       for (const [nativeName, expected, size] of [
         ['aImp', reference.streamArcPhaseSeed, 4], ['aFlow', reference.flow, 4],
         ['aRoute', reference.route, 4], ['aAppearance', reference.appearance, 1],

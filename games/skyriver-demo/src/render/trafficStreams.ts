@@ -1236,7 +1236,10 @@ export function evaluateCanyonPose(
  * R21 keeps aImp and row bit-identical to R18-R20 for every index, so the population, the path
  * shares and the density pulses are unchanged.
  */
+export type ImpostorPlacement = 'sky' | 'city';
+
 export interface ImpostorAttributes {
+  readonly placement: ImpostorPlacement;
   readonly seed: number;
   readonly count: number;
   readonly streamArcPhaseSeed: Float32Array;
@@ -1282,13 +1285,21 @@ const flowInput: FlowInput = { path: 0, index: 0, salt: 0, pulse: 0, row: 0, pha
  * One impostor, from the model and its index alone. Attributes for a count N are the first N of
  * these, so every tier draws a prefix and no car moves when the tier changes.
  */
-export function deriveImpostorCar(model: RenderTrafficModel, index: number, out: ImpostorCar): void {
+export function deriveImpostorCar(model: RenderTrafficModel, index: number, out: ImpostorCar, placement: ImpostorPlacement = 'sky'): void {
   if (!Number.isInteger(index) || index < 0) fail('SKYRIVER_IMPOSTOR_INDEX_INVALID');
   const { total, shares } = impostorShares();
   const h = (channel: number): number => impostorHash((index + model.impostorSalt) | 0, channel);
   const pick = h(FLOW_CHANNELS.path) * total;
   let k = 0;
   while (k < IMPOSTOR_PATH_COUNT - 1 && shares[k]! <= pick) k += 1;
+  // City traffic assigns the sky cohort to clear streams within the light range.
+  if (placement === 'city' && k >= IMPOSTOR_PATHS.length) {
+    const cityEnd = shares[IMPOSTOR_PATHS.length - 1]!;
+    const streamEnd = shares[STREAMS.length - 1]!;
+    const cityPick = (pick - cityEnd) / (total - cityEnd) * streamEnd;
+    k = 0;
+    while (k < STREAMS.length - 1 && shares[k]! <= cityPick) k += 1;
+  }
   // Clumps: rings use 6-10 pulses (their [8] is the meander lobe count).
   const pulses = k < IMPOSTOR_PATHS.length ? IMPOSTOR_PATHS[k]![8]! : 6 + (k % 5);
   const slot = h(FLOW_CHANNELS.pulse) * pulses;
@@ -1317,7 +1328,7 @@ export function deriveImpostorCar(model: RenderTrafficModel, index: number, out:
  * (clumps and gaps), and the R21 flow and route the vertex shader reads. Pure. The model is built
  * once per seed and cached, so this never rebakes the path table.
  */
-export function deriveImpostorAttributes(seed: number, count: number, model?: RenderTrafficModel): ImpostorAttributes {
+export function deriveImpostorAttributes(seed: number, count: number, model?: RenderTrafficModel, placement: ImpostorPlacement = 'sky'): ImpostorAttributes {
   if (!Number.isInteger(count) || count < 0) throw new Error('SKYRIVER_IMPOSTOR_COUNT_INVALID');
   const resolved = model ?? renderTrafficModel(seed);
   if (resolved.seed !== assertSeed(seed)) fail('SKYRIVER_IMPOSTOR_MODEL_SEED_MISMATCH');
@@ -1328,7 +1339,7 @@ export function deriveImpostorAttributes(seed: number, count: number, model?: Re
   const appearance = new Float32Array(count);
   const car = newImpostorCar();
   for (let i = 0; i < count; i += 1) {
-    deriveImpostorCar(resolved, i, car);
+    deriveImpostorCar(resolved, i, car, placement);
     // Separate avalanche channels. Motion and route records do not read these values.
     const type = car.flow.kind === 'freight' ? 5 : Math.floor(impostorHash(i ^ resolved.carSalt, 0x201) * 5);
     const scale = 1.5 + impostorHash(i ^ resolved.carSalt, 0x202);
@@ -1348,7 +1359,7 @@ export function deriveImpostorAttributes(seed: number, count: number, model?: Re
     route[i * 4 + 2] = car.flow.hopStartM;
     route[i * 4 + 3] = car.flow.hopRampM;
   }
-  return { seed: resolved.seed, count, streamArcPhaseSeed, row, flow, route, appearance };
+  return { seed: resolved.seed, count, placement, streamArcPhaseSeed, row, flow, route, appearance };
 }
 
 /** The pose `impostorPosition` writes. `dy` is the vertical travel component (R21 branch slopes). */
@@ -1502,7 +1513,7 @@ const flowPose = newCanyonPose();
  */
 export function impostorFlow(attrs: ImpostorAttributes, i: number, t: number, out: ImpostorFlowReport): ImpostorFlowReport {
   const model = renderTrafficModel(attrs.seed);
-  deriveImpostorCar(model, i, flowCar);
+  deriveImpostorCar(model, i, flowCar, attrs.placement);
   const flow = flowCar.flow;
   const report = out;
   report.path = flow.path;

@@ -358,14 +358,15 @@ describe('R28 actual GPU storage and frozen motion identity', () => {
     const derived = newArrays[0]![1] as Float32Array;
     expect(derived).toHaveLength(20000);
     expect(derived.byteLength).toBe(80000);
+    const cityAttrs = deriveImpostorAttributes(before.seed, 20000, undefined, 'city');
     withTraffic(before.seed, traffic => {
       const gpu = meshNamed(traffic, 'skyriver.traffic.impostors');
       const added = addedAppearanceAttribute(gpu.geometry);
       expect(added.count).toBe(20000);
       expect(added.array.byteLength).toBe(80000);
-      expect(hash(added.array.slice(2400))).toBe(hash(derived.slice(0, 17600)));
+      expect(hash(added.array.slice(2400))).toBe(hash(cityAttrs.appearance.slice(0, 17600)));
       for (const [name, source] of [['aImp', 'streamArcPhaseSeed'], ['aFlow', 'flow'], ['aRoute', 'route']] as const) {
-        expect(hash(gpu.geometry.getAttribute(name).array.slice(2400 * 4))).toBe(hash(attrs[source].slice(0, 17600 * 4)));
+        expect(hash(gpu.geometry.getAttribute(name).array.slice(2400 * 4))).toBe(hash(cityAttrs[source].slice(0, 17600 * 4)));
       }
     });
   });
@@ -552,7 +553,7 @@ describe('R28 stable per-index appearance', () => {
   });
 
   it('keeps the actual GPU buffer fixed through fork, hop, lap, override and tier updates', () => {
-    const attrs = deriveImpostorAttributes(424242, 20000);
+    const attrs = deriveImpostorAttributes(424242, 20000, undefined, 'city');
     const out = newImpostorFlowReport();
     let branchTime: number | undefined, hopTime: number | undefined;
     for (let i = 0; i < 300 && (branchTime === undefined || hopTime === undefined); i += 1) {

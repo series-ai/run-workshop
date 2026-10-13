@@ -42,7 +42,7 @@
     if (cached?.seed === seed) return cached;
     const imp = geometry.getAttribute('aImp').array;
     const flow = geometry.getAttribute('aFlow').array;
-    const result = { seed, count: imp.length / 4, streamArcPhaseSeed: imp, row: Float32Array.from({ length: imp.length / 4 }, (_, i) => flow[i * 4]), flow,
+    const result = { seed, placement: 'city', count: imp.length / 4, streamArcPhaseSeed: imp, row: Float32Array.from({ length: imp.length / 4 }, (_, i) => flow[i * 4]), flow,
       route: geometry.getAttribute('aRoute').array, appearance: geometry.getAttribute('aAppearance').array };
     mirrors.set(geometry, result); return result;
   }
