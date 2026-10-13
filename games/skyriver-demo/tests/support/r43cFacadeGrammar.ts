@@ -1,5 +1,29 @@
-import { WINDOW_DENSITY_GRADIENT_GLSL } from '../../src/render/structureMaterial';
+import { PODIUM_BASE_GRADIENT_GLSL, WINDOW_DENSITY_GRADIENT_GLSL } from '../../src/render/structureMaterial';
 import deltas from '../fixtures/r43c-pane-shader-deltas.json';
+
+/**
+ * R43c part 2 adds the podium / base treatment to the tower fragment shader. It is purely
+ * additive, so historical pane checks strip it first and then see the approved source unchanged.
+ */
+const PODIUM_BASE_ADDITIONS: readonly string[] = [
+  `
+${PODIUM_BASE_GRADIENT_GLSL}`,
+  `
+  // R43c part 2 — podium / base treatment: lower floors form an active, brightly lit podium.
+  float podiumTaper = podiumBaseTaper( heightFrac, skyHash11( vSeed * 19.3 + 0.7 ) );
+  lit = min( 1.0, lit * podiumTaper );`,
+  `
+  brightness *= podiumTaper;`,
+];
+
+/** Remove the R43c part 2 podium / base treatment from the tower fragment shader. */
+export function withoutR43cPodiumBase(source: string): string {
+  for (const addition of PODIUM_BASE_ADDITIONS) {
+    if (source.split(addition).length !== 2) throw new Error('R43C_PODIUM_BASE_CHANGED');
+    source = source.replace(addition, '');
+  }
+  return source;
+}
 
 /**
  * R43c part 2 adds the vertical density gradient to the tower fragment shader. It is purely
@@ -7,14 +31,17 @@ import deltas from '../fixtures/r43c-pane-shader-deltas.json';
  * The slices are exact: if the term is edited without editing them, the strip throws.
  */
 const DENSITY_GRADIENT_ADDITIONS: readonly string[] = [
-  `\n${WINDOW_DENSITY_GRADIENT_GLSL}`,
-  `\n  // R43c part 2 — vertical density gradient: real buildings are not equally lit to the roof.
+  `
+${WINDOW_DENSITY_GRADIENT_GLSL}`,
+  `
+  // R43c part 2 — vertical density gradient: real buildings are not equally lit to the roof.
   // Each face thins and dims its lit floors toward a seeded crown, so neighbours end their lit
   // runs at different heights. heightFrac is the pane height within its own facade face.
   float heightFrac = clamp( ( vSurf.y + vFaceHalf.y ) / max( 2.0 * vFaceHalf.y, 0.001 ), 0.0, 1.0 );
   float crownTaper = windowDensityTaper( heightFrac, skyHash11( vSeed * 13.7 + 0.5 ) );
   lit *= step( skyHash11( paneHash * 3.7 + 11.0 ), crownTaper );`,
-  `\n  brightness *= crownTaper;`,
+  `
+  brightness *= crownTaper;`,
 ];
 
 /** Remove the R43c part 2 vertical density gradient from the tower fragment shader. */
@@ -28,7 +55,10 @@ export function withoutR43cDensityGradient(source: string): string {
 
 /** Restore only the frozen pane grammar slices for historical shader checks. */
 export function withoutR43cFacadeGrammar(source: string, key: string): string {
-  if (key === 'towerFragment') source = withoutR43cDensityGradient(source);
+  if (key === 'towerFragment') {
+    source = withoutR43cPodiumBase(source);
+    source = withoutR43cDensityGradient(source);
+  }
   const rows = key === 'towerVertex' ? deltas.towerVertex
     : key === 'towerFragment' ? deltas.towerFragment : [];
   for (const { approved } of rows) {

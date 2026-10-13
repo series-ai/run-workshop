@@ -34,7 +34,7 @@
 import { DeterministicRandom } from '@series-inc/rundot-syncplay';
 import * as THREE from 'three';
 
-import { decodeCard, encodeCard, MATERIAL_CHROMA_GLSL, quantize, SKYRIVER_STRUCTURE_MATERIAL_GLSL, windowCellProfile, WINDOW_CELL_PROFILE_GLSL, WINDOW_DENSITY_GRADIENT_GLSL, WINDOW_PANE_PROFILE_GLSL, WINDOW_PANE_GEOMETRY_GLSL } from './structureMaterial.js';
+import { decodeCard, encodeCard, MATERIAL_CHROMA_GLSL, quantize, SKYRIVER_STRUCTURE_MATERIAL_GLSL, windowCellProfile, WINDOW_CELL_PROFILE_GLSL, WINDOW_DENSITY_GRADIENT_GLSL, PODIUM_BASE_GRADIENT_GLSL, WINDOW_PANE_PROFILE_GLSL, WINDOW_PANE_GEOMETRY_GLSL } from './structureMaterial.js';
 import { WINDOW_PALETTE_GLSL, windowPaletteCode, windowPaletteCodeFromQ, windowPaletteHash, windowPaletteMean } from './windowPalette';
 
 import type { SkyriverCityLayout, SkyriverTower } from '../sim/derive';
@@ -10081,6 +10081,7 @@ ${WINDOW_PALETTE_GLSL}
 ${SKYRIVER_DISTANCE_GRADE_GLSL}
 ${WINDOW_PANE_GEOMETRY_GLSL}
 ${WINDOW_DENSITY_GRADIENT_GLSL}
+${PODIUM_BASE_GRADIENT_GLSL}
 
 /** Rounded-box signed distance in cell units; the window glass. */
 float windowSdf( vec2 cellLocal, float ribbon ) {
@@ -10379,6 +10380,9 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   float heightFrac = clamp( ( vSurf.y + vFaceHalf.y ) / max( 2.0 * vFaceHalf.y, 0.001 ), 0.0, 1.0 );
   float crownTaper = windowDensityTaper( heightFrac, skyHash11( vSeed * 13.7 + 0.5 ) );
   lit *= step( skyHash11( paneHash * 3.7 + 11.0 ), crownTaper );
+  // R43c part 2 — podium / base treatment: lower floors form an active, brightly lit podium.
+  float podiumTaper = podiumBaseTaper( heightFrac, skyHash11( vSeed * 19.3 + 0.7 ) );
+  lit = min( 1.0, lit * podiumTaper );
 
   // --- R12 tower shape hierarchy -----------------------------------------------------------------
   // Structural bands: every ~12 floors (per-tower phase) a floor-and-a-half of dark spandrel with
@@ -10418,6 +10422,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
 
   float brightness = ( 0.45 + 0.55 * skyHash11( runHash * 71.3 + 2.0 ) ) * ( 0.85 + 0.15 * paneHash ) * brightScale;
   brightness *= crownTaper;
+  brightness *= podiumTaper;
   // A handful of panes buzz. Cheap, and it stops the grid reading as a static decal.
   float buzzing = step( 0.965, skyHash11( paneHash * 17.7 + 9.0 ) );
   float buzz = 1.0 - buzzing * 0.55 * ( 0.5 + 0.5 * sin( uTime * 23.0 + paneHash * 120.0 ) );

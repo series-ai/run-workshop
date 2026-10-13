@@ -445,6 +445,35 @@ float windowDensityTaper( float heightFrac, float seedHash ) {
 }
 `;
 
+/** R43c part 2: podium and base treatment — the lower floors form an active, brightly lit street-level podium. */
+export const PODIUM_BASE_GRADIENT = Object.freeze({
+  /** Height fraction of a face where the podium transition ends at its shallowest seed. */
+  podiumStartMin: 0.06,
+  /** Seeded range of the podium height above its minimum. */
+  podiumStartRange: 0.08,
+  /** Height fraction over which the podium transitions into the regular shaft. */
+  podiumFade: 0.04,
+  /** Activity and brightness boost factor at the very base of the podium. */
+  podiumBoostFloor: 1.45,
+});
+
+/** Lit activity factor within a facade face: podiumBoostFloor at the base, falling smoothly to 1.0 above the podium. */
+export function podiumBaseTaper(heightFrac: number, seedHash: number): number {
+  const g = PODIUM_BASE_GRADIENT;
+  const start = g.podiumStartMin + g.podiumStartRange * seedHash;
+  const t = Math.min(1, Math.max(0, (heightFrac - start) / g.podiumFade));
+  return 1.0 + (g.podiumBoostFloor - 1.0) * (1 - t * t * (3 - 2 * t));
+}
+
+/** This mirror uses the same four constants as podiumBaseTaper. */
+export const PODIUM_BASE_GRADIENT_GLSL = /* glsl */ `
+float podiumBaseTaper( float heightFrac, float seedHash ) {
+  float start = ${PODIUM_BASE_GRADIENT.podiumStartMin} + ${PODIUM_BASE_GRADIENT.podiumStartRange} * seedHash;
+  float t = clamp( ( heightFrac - start ) / ${PODIUM_BASE_GRADIENT.podiumFade}, 0.0, 1.0 );
+  return 1.0 + ( ${PODIUM_BASE_GRADIENT.podiumBoostFloor} - 1.0 ) * ( 1.0 - t * t * ( 3.0 - 2.0 * t ) );
+}
+`;
+
 /** One rectangular room belongs to each pane in a band and bay. */
 export const WINDOW_PANE_GEOMETRY_GLSL = /* glsl */ `
 struct WindowPane {
