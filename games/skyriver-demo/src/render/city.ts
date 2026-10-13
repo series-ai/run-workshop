@@ -6510,7 +6510,7 @@ function roofDetailMakeCandidateObb(
 export interface SkybridgeKitRecord {
   readonly trimIndex: number;
   readonly deckIndex: number;
-  readonly type: 'deck' | 'stack' | 'pod' | 'hanger' | 'pylon';
+  readonly type: 'deck' | 'stack' | 'pod' | 'hanger' | 'pylon' | 'truss' | 'tube' | 'sign';
   readonly seed: number;
 }
 
@@ -6572,7 +6572,7 @@ function appendSkybridgeKit(
 
   let deckIndex = 0;
   for (const { left, right } of rows) {
-    if (deckIndex >= 12) break;
+    if (deckIndex >= 10) break;
     const leftFace = -(Math.abs(left.x) - left.width * 0.5);
     const rightFace = Math.abs(right.x) - right.width * 0.5;
     const span = rightFace - leftFace;
@@ -6584,46 +6584,75 @@ function appendSkybridgeKit(
       if (upper >= lo + 24) open.push([lo, upper]);
     }
     if (open.length === 0) continue;
-    // One bridge per open window on this row, so short rows still contribute more than one span.
+    const hostDepth = Math.min(left.depth, right.depth);
+    const zOffsets = hostDepth >= 110 && deckIndex < 8 ? [-28, 28] : [0];
     for (const band of open) {
-      if (deckIndex >= 12) break;
-    const level = band[0] + random.nextInt(0, 1000) / 1000 * Math.max(band[1] - band[0], 0);
-    const mid = (leftFace + rightFace) * 0.5;
-    const z = left.z + (random.nextInt(-1000, 1000) / 1000) * 20;
-    const owner = ownerOf(left);
-    const to = ownerOf(right);
-    const seed = random.nextInt(0, 9999) / 9999;
-    // A thin walkway up to a multi-deck block: the silhouette has to differ at distance.
-    const ey = 9 + random.nextInt(0, 140) / 10;
-    const ez = 16 + random.nextInt(0, 180) / 10;
-    write('deck', mid, level, z, span, ey, ez, owner, to, seed, deckIndex);
-    // Double deck: a second, thinner span stacked below with an air gap. Full span, so it also
-    // holds both owners.
-    if (random.nextInt(0, 99) < 30) {
-      const stackEy = ey * 0.8;
-      write('stack', mid, level - (ey + stackEy) * 0.5 - (6 + random.nextInt(0, 60) / 10), z,
-        span, stackEy, ez * 0.8, owner, to, seed, deckIndex);
-    }
-    // Girders: full-span beams below the deck.
-    const ribs = 1 + random.nextInt(0, 2);
-    for (let r = 0; r < ribs; r += 1) {
-      const drop = 12 + random.nextInt(0, 180) / 10;
-      write('hanger', mid, level - ey * 0.5 - drop * 0.5, z, span, drop, ez * 0.55, owner, to, seed, deckIndex);
-    }
-    // End houses and columns at both faces: wide enough to touch the tower they hold to.
-    for (const sideSign of [-1, 1] as const) {
-      const endX = mid + sideSign * span * 0.44;
-      const near = sideSign < 0 ? owner : to;
-      const far = sideSign < 0 ? to : owner;
-      if (random.nextInt(0, 99) < 45) {
-        write('pod', endX, level + ey * 0.3, z, Math.max(span * 0.14, 12), ey * 2.2, ez * 1.5,
-          near, far, seed, deckIndex);
+      for (const zOffset of zOffsets) {
+        if (deckIndex >= 10) break;
+        const level = band[0] + random.nextInt(0, 1000) / 1000 * Math.max(band[1] - band[0], 0);
+        const mid = (leftFace + rightFace) * 0.5;
+        const z = left.z + zOffset + (random.nextInt(-1000, 1000) / 1000) * 10;
+        const owner = ownerOf(left);
+        const to = ownerOf(right);
+        const seed = random.nextInt(0, 9999) / 9999;
+        // A thin walkway up to a multi-deck block: the silhouette has to differ at distance.
+        const ey = 9 + random.nextInt(0, 140) / 10;
+        const ez = 16 + random.nextInt(0, 180) / 10;
+        write('deck', mid, level, z, span, ey, ez, owner, to, seed, deckIndex);
+
+        const archetype = deckIndex % 4;
+        if (archetype === 0) {
+          // Girder with drop hangers
+          const ribs = 1 + random.nextInt(0, 2);
+          for (let r = 0; r < ribs; r += 1) {
+            const drop = 10 + random.nextInt(0, 120) / 10;
+            write('hanger', mid, level - ey * 0.5 - drop * 0.5, z, span, drop, ez * 0.55, owner, to, seed, deckIndex);
+          }
+        } else if (archetype === 1) {
+          // Stacked double deck with air gap
+          const stackEy = ey * 0.75;
+          const gap = 4 + random.nextInt(0, 40) / 10;
+          write('stack', mid, level - (ey + stackEy) * 0.5 - gap, z, span, stackEy, ez * 0.8, owner, to, seed, deckIndex);
+        } else if (archetype === 2) {
+          // Truss bridge with upper chord framework
+          const trussH = 4 + random.nextInt(0, 50) / 10;
+          write('truss', mid, level + ey * 0.5 + trussH * 0.5, z, span, trussH, ez * 0.85, owner, to, seed, deckIndex);
+          const drop = 8 + random.nextInt(0, 80) / 10;
+          write('hanger', mid, level - ey * 0.5 - drop * 0.5, z, span, drop, ez * 0.6, owner, to, seed, deckIndex);
+        } else if (archetype === 3) {
+          // Enclosed tube
+          const tubeRoofH = 3 + random.nextInt(0, 40) / 10;
+          const tubeClimb = 8 + random.nextInt(0, 60) / 10;
+          write('tube', mid, level + ey * 0.5 + tubeClimb + tubeRoofH * 0.5, z, span, tubeRoofH, ez * 0.95, owner, to, seed, deckIndex);
+        }
+
+        // End houses and columns at both faces: wide enough to touch the tower they hold to.
+        for (const sideSign of [-1, 1] as const) {
+          const endX = mid + sideSign * span * 0.44;
+          const near = sideSign < 0 ? owner : to;
+          const far = sideSign < 0 ? to : owner;
+          if (random.nextInt(0, 99) < 45) {
+            write('pod', endX, level + ey * 0.3, z, Math.max(span * 0.14, 12), ey * 2.2, ez * 1.5,
+              near, far, seed, deckIndex);
+          }
+          const columnEy = ey + 20 + random.nextInt(0, 160) / 10;
+          write('pylon', endX, level - ey * 0.5 - columnEy * 0.5 + 4, z, Math.max(span * 0.13, 11),
+            columnEy, ez * 1.1, near, far, seed, deckIndex);
+        }
+
+        // Sparse ledge-mounted signs: respect sign ledge-mount law (mount on ledge, zero penetration)
+        if (random.nextInt(0, 99) < 50) {
+          const signSide = random.nextInt(0, 1) === 0 ? -1 : 1;
+          const signThick = 1.0;
+          const signW = Math.min(span * 0.2, 32);
+          const signH = ey * 0.7;
+          const signX = mid + (random.nextInt(-30, 30) / 100) * span * 0.3;
+          const signZ = z + signSide * (ez * 0.5 + signThick * 0.5);
+          write('sign', signX, level, signZ, signW, signH, signThick, owner, null, seed, deckIndex);
+        }
+
+        deckIndex += 1;
       }
-      const columnEy = ey + 24 + random.nextInt(0, 200) / 10;
-      write('pylon', endX, level - ey * 0.5 - columnEy * 0.5 + 4, z, Math.max(span * 0.13, 11),
-        columnEy, ez * 1.1, near, far, seed, deckIndex);
-    }
-    deckIndex += 1;
     }
   }
   return { totalTrimCount: next, records };

@@ -13,8 +13,8 @@ import { withoutR43bWindowCells } from './support/r43bTowerSeparation';
 // after the roof-detail suffix on its own seeded stream, so the derived graph changes deliberately
 // while the legacy prefix stays byte-identical.
 const SEALED_GRAPH_HASHES = {
-  node: 'a87ea996cf6829b64f792c7e22dc543b98d018f3eb264d78dc3e968875e2b165',
-  browser: '02c246f77af85e8b1f0c471c467b2e3305ee84b023a915421646efe36a24273a',
+  node: 'fec919ecd2ac22b9b2d5a8312a49e6f2918553703ef33b1d611f8cb839bf6817',
+  browser: 'a47953e0a70f3857738b4ff4d5fd4ed52da7fd5e94e9abaff9a9d4a99e56be63',
 } as const;
 
 describe('R43b independent tower window contracts', () => {
