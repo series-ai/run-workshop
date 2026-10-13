@@ -1,9 +1,14 @@
 /** Stable building window palettes. All colours are linear and have unit luminance. */
 import { SKYRIVER_DISTRICT_PLAN } from './districts';
+import type { SkyriverDistrictHue, SkyriverWindowShade } from './districts';
 import { quantize, linearLuminance } from './structureMaterial';
 
 type Rgb = readonly [number, number, number];
 interface PaletteSource {
+  /** The shade name a district plan entry asks for. Also this row's identity in the evidence. */
+  readonly shade: SkyriverWindowShade;
+  /** The approved hue family this shade belongs to. A district's own three shades share its family. */
+  readonly family: SkyriverDistrictHue;
   readonly primary: Rgb;
   readonly accents: readonly [Rgb, Rgb];
 }
@@ -15,24 +20,32 @@ const MAGENTA: Rgb = [1, 0.24, 0.72];
 const VIOLET: Rgb = [0.65, 0.34, 1];
 const AMBER: Rgb = [1, 0.6, 0.24];
 
-/** Four building choices per district family. The last choice is a sparse contrast. */
+/**
+ * The twelve window shades, one per packed variant row. The row index IS the variant, so this order
+ * is the encoding: never reorder a row without re-recording every palette baseline.
+ *
+ * Six rows carry the cyan family because three districts share it and each one needs its own
+ * dominant tone; magenta and amber take three rows each. A district reads four of these rows (see
+ * SKYRIVER_DISTRICT_PLAN.windowShades), so the twelve rows serve five district identities without
+ * widening the packed code.
+ */
 const PALETTE_SOURCES: readonly PaletteSource[] = [
-  { primary: [0.32, 0.84, 1], accents: [AMBER, VIOLET] },
-  { primary: [0.46, 0.66, 1], accents: [CYAN, MAGENTA] },
-  { primary: TEAL, accents: [ICE, AMBER] },
-  { primary: [0.95, 0.72, 0.47], accents: [CYAN, MAGENTA] },
-  { primary: MAGENTA, accents: [ICE, AMBER] },
-  { primary: VIOLET, accents: [MAGENTA, TEAL] },
-  { primary: [1, 0.45, 0.55], accents: [ICE, CYAN] },
-  { primary: ICE, accents: [MAGENTA, AMBER] },
-  { primary: AMBER, accents: [TEAL, MAGENTA] },
-  { primary: [1, 0.42, 0.1], accents: [ICE, TEAL] },
-  { primary: [1, 0.78, 0.54], accents: [AMBER, CYAN] },
-  { primary: TEAL, accents: [AMBER, VIOLET] },
+  { shade: 'ice-pale', family: 'cyan', primary: [0.84, 0.92, 1], accents: [AMBER, CYAN] },
+  { shade: 'ice-steel', family: 'cyan', primary: [0.66, 0.8, 1], accents: [CYAN, MAGENTA] },
+  { shade: 'azure', family: 'cyan', primary: [0.34, 0.58, 1], accents: [CYAN, AMBER] },
+  { shade: 'cyan', family: 'cyan', primary: [0.22, 0.86, 1], accents: [AMBER, VIOLET] },
+  { shade: 'aqua', family: 'cyan', primary: [0.2, 0.98, 0.84], accents: [ICE, MAGENTA] },
+  { shade: 'teal', family: 'cyan', primary: [0.18, 1, 0.56], accents: [ICE, AMBER] },
+  { shade: 'magenta', family: 'magenta', primary: MAGENTA, accents: [ICE, AMBER] },
+  { shade: 'violet', family: 'magenta', primary: VIOLET, accents: [MAGENTA, TEAL] },
+  { shade: 'rose', family: 'magenta', primary: [1, 0.45, 0.55], accents: [ICE, CYAN] },
+  { shade: 'amber', family: 'amber', primary: AMBER, accents: [TEAL, MAGENTA] },
+  { shade: 'sodium', family: 'amber', primary: [1, 0.42, 0.1], accents: [ICE, TEAL] },
+  { shade: 'sand-pale', family: 'amber', primary: [1, 0.78, 0.54], accents: [AMBER, CYAN] },
 ];
 const frozenRgb = (rgb: Rgb): Rgb => Object.freeze([rgb[0], rgb[1], rgb[2]] as const);
 export const WINDOW_PALETTE_SOURCES: readonly PaletteSource[] = Object.freeze(PALETTE_SOURCES.map((source) =>
-  Object.freeze({ primary: frozenRgb(source.primary),
+  Object.freeze({ shade: source.shade, family: source.family, primary: frozenRgb(source.primary),
     accents: Object.freeze([frozenRgb(source.accents[0]), frozenRgb(source.accents[1])] as const) })));
 
 export const WINDOW_PALETTE_VARIANT_SHARES = Object.freeze([0.5, 0.2, 0.2, 0.1] as const);
@@ -41,8 +54,37 @@ export const WINDOW_PALETTE_TWO_ACCENT_WEIGHTS = Object.freeze([0.82, 0.12, 0.06
 export const WINDOW_PALETTE_SATURATION = Object.freeze({ primary: 0.45, primaryStep: 0.02, primaryVariants: 7, accent: 0.62 });
 const PICK_ENDS = WINDOW_PALETTE_VARIANT_SHARES.map((_, i) =>
   Math.round(WINDOW_PALETTE_VARIANT_SHARES.slice(0, i + 1).reduce((sum, share) => sum + share, 0) * 100));
-const DISTRICT_FAMILY = SKYRIVER_DISTRICT_PLAN.map((district) =>
-  district.primary === 'cyan' ? 0 : district.primary === 'magenta' ? 1 : 2);
+
+const SHADE_ROW = new Map<SkyriverWindowShade, number>(PALETTE_SOURCES.map((source, row) => [source.shade, row]));
+if (SHADE_ROW.size !== PALETTE_SOURCES.length) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_DUPLICATE');
+
+/**
+ * The four variant rows each district draws, in variant-share order. This replaces the old
+ * family-block base: three districts share the cyan family, and one base per family gave all three
+ * the same four rows, so they could not read as different places.
+ *
+ * The table is checked here, once, at module load: every shade name resolves, the rows a district
+ * reads are distinct, its first three carry its own family, its fourth does not, and no two
+ * districts share a dominant shade. A district that lost its colour identity therefore fails to
+ * start instead of drawing the wrong city.
+ */
+const DISTRICT_SHADE_ROWS: readonly (readonly [number, number, number, number])[] =
+  Object.freeze(SKYRIVER_DISTRICT_PLAN.map((district) => {
+    const rows = district.windowShades.map((shade) => {
+      const row = SHADE_ROW.get(shade);
+      if (row === undefined) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_UNKNOWN');
+      return row;
+    });
+    if (new Set(rows).size !== rows.length) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_REPEATED');
+    for (const row of rows.slice(0, 3)) {
+      if (PALETTE_SOURCES[row]!.family !== district.primary) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_OFF_FAMILY');
+    }
+    if (PALETTE_SOURCES[rows[3]!]!.family === district.primary) throw new Error('SKYRIVER_WINDOW_PALETTE_CONTRAST_IN_FAMILY');
+    return Object.freeze([rows[0]!, rows[1]!, rows[2]!, rows[3]!] as const);
+  }));
+if (new Set(DISTRICT_SHADE_ROWS.map((rows) => rows[0])).size !== DISTRICT_SHADE_ROWS.length) {
+  throw new Error('SKYRIVER_WINDOW_PALETTE_DOMINANT_SHARED');
+}
 
 export interface WindowPaletteIdentity {
   readonly ownerQ: number;
@@ -53,13 +95,13 @@ export interface WindowPaletteIdentity {
 /** Arithmetic stays below 2^24, including intermediate products. */
 export function windowPaletteCodeFromQ(ownerQ: number, districtId: number): number {
   if (!Number.isInteger(ownerQ) || ownerQ < 0 || ownerQ > 65535
-    || !Number.isInteger(districtId) || districtId < 0 || districtId >= DISTRICT_FAMILY.length) {
+    || !Number.isInteger(districtId) || districtId < 0 || districtId >= DISTRICT_SHADE_ROWS.length) {
     throw new Error('SKYRIVER_WINDOW_PALETTE_IDENTITY_INVALID');
   }
   const pick = ((ownerQ * 73 + districtId * 139 + 19) % 65521) % 100;
   const choice = PICK_ENDS.findIndex((end) => pick < end);
   const second = ((ownerQ * 151 + districtId * 197 + 73) % 65521) % 2;
-  return ownerQ * 32 + DISTRICT_FAMILY[districtId]! * 4 + choice + second * 12;
+  return ownerQ * 32 + DISTRICT_SHADE_ROWS[districtId]![choice]! + second * 12;
 }
 
 export function windowPaletteCode(ownerSeed32: number, districtId: number): number {
@@ -129,10 +171,12 @@ float windowPaletteCodeFromQ(float q, float district) {
   float pick = mod(mod(q * 73.0 + district * 139.0 + 19.0, 65521.0), 100.0);
   float choice = 3.0;
 ${PICK_ENDS.slice(0, -1).map((end, i) => `  ${i === 0 ? 'if' : 'else if'} (pick < ${literal(end)}) choice = ${literal(i)};`).join('\n')}
-  float family = 0.0;
-${DISTRICT_FAMILY.map((family, i) => `  if (district > ${literal(i - 0.5)} && district < ${literal(i + 0.5)}) family = ${literal(family)};`).join('\n')}
+  float variant = 0.0;
+${DISTRICT_SHADE_ROWS.map((rows, i) => `  if (district > ${literal(i - 0.5)} && district < ${literal(i + 0.5)}) variant = `
+  + `choice < 0.5 ? ${literal(rows[0])} : choice < 1.5 ? ${literal(rows[1])}`
+  + ` : choice < 2.5 ? ${literal(rows[2])} : ${literal(rows[3])};`).join('\n')}
   float second = mod(mod(q * 151.0 + district * 197.0 + 73.0, 65521.0), 2.0);
-  return q * 32.0 + family * 4.0 + choice + second * 12.0;
+  return q * 32.0 + variant + second * 12.0;
 }
 vec3 windowPaletteSource(float variant, float slot) {
 ${WINDOW_PALETTE_SOURCES.map((source, i) => `  if (variant < ${literal(i + 0.5)}) {
@@ -165,6 +209,17 @@ vec3 windowPaletteMean(float code) {
     + windowPaletteSlot(code, 1.0) * weights.y + windowPaletteSlot(code, 2.0) * weights.z;
 }
 vec3 recolourWindow(vec3 source, vec3 unitHue, float enabled) {
-  return mix(source, dot(source, vec3(0.2126, 0.7152, 0.0722)) * unitHue, enabled);
+  if (enabled <= 0.0) return source;
+  float retainedY = dot(source, vec3(0.2126, 0.7152, 0.0722));
+  vec3 colour = mix(source, retainedY * unitHue, enabled);
+  // Use the exact Rec.709 coefficient ratio for the chroma change.
+  colour.g = source.g - ((colour.r - source.r) * 1063.0 + (colour.b - source.b) * 361.0) / 3576.0;
+  uint beforeWord = floatBitsToUint(retainedY);
+  uint afterWord = floatBitsToUint(dot(colour, vec3(0.2126, 0.7152, 0.0722)));
+  // Correct one green step if the GPU sum exceeds the one-step limit.
+  if (max(beforeWord, afterWord) - min(beforeWord, afterWord) > 1u) {
+    colour.g = uintBitsToFloat(floatBitsToUint(colour.g) + (beforeWord > afterWord ? 1u : 0xffffffffu));
+  }
+  return colour;
 }
 `;

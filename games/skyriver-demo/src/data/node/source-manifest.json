@@ -96,8 +96,8 @@
   },
   {
     "path": "src/render/districts.ts",
-    "sha256": "3a6e7adbd37fa9e9c0f11f03e6e7b88aee84e93738db3eb35dcdd9e480c6d667",
-    "byteLength": 45674
+    "sha256": "330b4ac2865709f4fe520f2e132f8406fad66d26541188764d5a04fa8a8d89bb",
+    "byteLength": 47632
   },
   {
     "path": "src/render/facadeGeometry.ts",
@@ -261,8 +261,8 @@
   },
   {
     "path": "src/render/windowPalette.ts",
-    "sha256": "de8d4b9af88795f862f07bf0f6386873ceb7bda0690a448428078f288342ad03",
-    "byteLength": 8728
+    "sha256": "56545c134027d30abd2a346f2e3403354edf6a8438ed28207fef461e9ff13e3b",
+    "byteLength": 12429
   },
   {
     "path": "src/sim/bounds.ts",

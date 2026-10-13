@@ -1,4 +1,5 @@
 {
+  "provenance": "T2 successor: updated only the four shared palette shader hashes on 2026-10-13. All geometry data, counts and other hashes stay fixed.",
   "commit": "14c458bea8c5b337843850ba80942a3841bd8f65",
   "sourceHashes": {
     "src/render/city.ts": "634d0f33ac5ad1eaa6c7d38e60d942ed9de7e53d7125987106470051f063a917",
@@ -10,17 +11,17 @@
     "src/sim/systems.ts": "147eb556eb81d38ba4e03443029a25ee3e3d573ce7e58bbcbcffd7c268b6dc48"
   },
   "shaderHashes": {
-    "towerVertex": "9cf010a690d6394cd9048c141e2974d0e5fc06947447ba3f66f8006ef6ba9760",
-    "towerFragment": "61a573805f866fd659e3a3c3f52d82709feca4090ec97dbed6390bc8c1aa1ee0",
+    "towerVertex": "e3bd5123e1cffa273d336e8403f1ff442e5f073f0c6a9a2805fc77ccae425f96",
+    "towerFragment": "e7c22e0dd6528c66862eb50044cf93eb33f8c29ed535bca2d42953f5cee561e3",
     "trimVertex": "d0ffee8f790a551af95c333dd4ec895a033accb5cea9a9cdab9516b646418b03",
     "trimFragment": "63bc1df082457731686d702ccfaa7b08f69f4425675c30660607daf2827a82aa",
     "signVertex": "b14b03b960c311a458b84cf7fe168a3e37b6b7f5d5d524a580783f32ff38d57e",
     "signFragment": "82d421bf62ee121e19c97368f34f57fa91607f632d02d8341941fd8a6de2a3cd",
     "impostorVertex": "dacc61fadf59ae59efaa94f59e88a0840f65531cc658d079592546198d787ba7",
-    "impostorFragment": "8992a4538d4922f5e228cf6aa80caf546a46fb42d4a72a9af224aa74baf60c02",
+    "impostorFragment": "e3b3e42e4c15566b7317657dd497671c8472fa952d68f3a474bf25e30f6682fb",
     "districtColour": "905a45c717badd7b1394d7231fd497ed8696c689e7ef018e288ced9d0b5116ae",
     "distanceGrade": "3459c1defa5e90dd6c62e60460117923927da0dbaa47afbb73abcccf23a44a33",
-    "windowPalette": "915e8d85fbff6fa86ea6be2d8bcdafdf84bf5a76b204d2e47ec18397211052db"
+    "windowPalette": "1a657dbd37433135f457bc26ff7aff4d05480f161f9facfa2e8eff13d91dba30"
   },
   "seeds": [
     {

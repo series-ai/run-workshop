@@ -1,5 +1,5 @@
 {
-  "provenance": "Actual R29 committed4bd2cc8 material GLSL in unchanged city source. esbuild replaces only the helper with the frozen commit text.",
+  "provenance": "R29 baseline: committed4bd2cc8. T2 changes the five district shade tables and the 12 packed rows. T2 corrects Float32 emission Y to one ULP in shared GLSL. On 2026-10-13, only windowPalette.ts and its four affected shader hashes were recorded again. The test keeps the R32, R43, R43B and R49 normalizers and removes the 0.65 base gain. All other hashes and family gains stay fixed.",
   "familyGains": [
     0.4,
     0.9,
@@ -7,21 +7,21 @@
     0.6
   ],
   "shaderHashes": {
-    "towerVertex": "f723c841e82faad0c10236d7d9d20ec9ce492687b3cbb29e4d5d14a0c3e0d2af",
-    "towerFragment": "75e1b8fed01e1700abaeffaab3ce2d728df3391ec60d0c121716cb63d619250b",
+    "towerVertex": "a74ae7f45f60228e8caa404fc83473dd821f562d6fa4ad6f6676490f207ad5b9",
+    "towerFragment": "ec95f63cde02e1e78a56b0b049c54ec126cbea8e3e8a04f651271b61a418893a",
     "trimVertex": "d0ffee8f790a551af95c333dd4ec895a033accb5cea9a9cdab9516b646418b03",
     "trimFragment": "38ca0995df96114151b27624b2defc400c5df983e95c37cc0a7562e2bac2d938",
     "signVertex": "b14b03b960c311a458b84cf7fe168a3e37b6b7f5d5d524a580783f32ff38d57e",
     "signFragment": "82d421bf62ee121e19c97368f34f57fa91607f632d02d8341941fd8a6de2a3cd",
     "impostorVertex": "dacc61fadf59ae59efaa94f59e88a0840f65531cc658d079592546198d787ba7",
-    "impostorFragment": "63a9c2c04d9c28fd794258e4dfdd972a6ea06e3607d14ff5173163cfd9fbcb28",
+    "impostorFragment": "71391eb44005ae05302c96847513b35c7a76a01f5cc5555b360c918d3636f17c",
     "districtColour": "905a45c717badd7b1394d7231fd497ed8696c689e7ef018e288ced9d0b5116ae",
     "distanceGrade": "3459c1defa5e90dd6c62e60460117923927da0dbaa47afbb73abcccf23a44a33",
-    "windowPalette": "915e8d85fbff6fa86ea6be2d8bcdafdf84bf5a76b204d2e47ec18397211052db"
+    "windowPalette": "1a657dbd37433135f457bc26ff7aff4d05480f161f9facfa2e8eff13d91dba30"
   },
   "sourceHashes": {
     "city.ts": "44b9cc4c5c0055959ed5316e90622b9b15b6f1af3874ba829e6ae95cc13ecb91",
-    "windowPalette.ts": "de8d4b9af88795f862f07bf0f6386873ceb7bda0690a448428078f288342ad03",
+    "windowPalette.ts": "56545c134027d30abd2a346f2e3403354edf6a8438ed28207fef461e9ff13e3b",
     "structureMaterial.ts": "2ea1d7c7565c504d206f80bf2cff471d6794ff5c8997c9a10f4270925cc67b86"
   }
 }

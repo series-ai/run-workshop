@@ -1,5 +1,5 @@
 {
-  "provenance": "Actual R30 a92a414 city module. Only external atlas constructors are texture stubs. Geometry, attribute writes and shaders are real.",
+  "provenance": "Actual R30 a92a414 city module. Only external atlas constructors are texture stubs. Geometry, attribute writes and shaders are real. T2 successor: updated only the four shared palette shader hashes on 2026-10-13. All geometry data, counts and other hashes stay fixed.",
   "rows": [
     {
       "seed": 424242,
@@ -1733,16 +1733,16 @@
   "sourceSha256": "44b9cc4c5c0055959ed5316e90622b9b15b6f1af3874ba829e6ae95cc13ecb91",
   "parapetBlock": "  // Lit parapets on some crowns and terrace tops: a cold line along the top edge that silhouettes\n  // the roofline against the haze once bloom catches it.\n  float parapetLive = step( 0.6, skyHash11( vSeed * 97.0 + 3.0 ) ) * step( 700.0, vWorldPos.y );\n  float parapet = 1.0 - smoothstep( 0.6, 2.2, vFaceHalf.y - vSurf.y );\n  color += skyriverDistrictTint( vec3( 0.75, 0.9, 1.0 ) * parapet * parapetLive * vIsSide * 2.4 * EMISSIVE_GAIN,\n    vDistrict, DISTRICT_TRIM_LARGE_SATURATION );\n\n",
   "shaderHashes": {
-    "towerVertex": "f723c841e82faad0c10236d7d9d20ec9ce492687b3cbb29e4d5d14a0c3e0d2af",
-    "towerFragment": "15f198345c9c37648c5859d0b02494058318a9fee7e05d38048896164298a985",
+    "towerVertex": "a74ae7f45f60228e8caa404fc83473dd821f562d6fa4ad6f6676490f207ad5b9",
+    "towerFragment": "9bc71c5a4358aaddcd538c47e0d13fe33006ea562c27dcb56b8b8ceb65de7891",
     "trimVertex": "d0ffee8f790a551af95c333dd4ec895a033accb5cea9a9cdab9516b646418b03",
     "trimFragment": "63bc1df082457731686d702ccfaa7b08f69f4425675c30660607daf2827a82aa",
     "signVertex": "b14b03b960c311a458b84cf7fe168a3e37b6b7f5d5d524a580783f32ff38d57e",
     "signFragment": "82d421bf62ee121e19c97368f34f57fa91607f632d02d8341941fd8a6de2a3cd",
     "impostorVertex": "dacc61fadf59ae59efaa94f59e88a0840f65531cc658d079592546198d787ba7",
-    "impostorFragment": "4c69c913d1cf6fd0dc50197aba9de4d0447f5a88ac27cc01ea5c853d06fa1819",
+    "impostorFragment": "31eceeab7636bf91c94ce314e02781f3ca9cf5a76a1039697c058deeb7f5425a",
     "districtColour": "905a45c717badd7b1394d7231fd497ed8696c689e7ef018e288ced9d0b5116ae",
     "distanceGrade": "3459c1defa5e90dd6c62e60460117923927da0dbaa47afbb73abcccf23a44a33",
-    "windowPalette": "915e8d85fbff6fa86ea6be2d8bcdafdf84bf5a76b204d2e47ec18397211052db"
+    "windowPalette": "1a657dbd37433135f457bc26ff7aff4d05480f161f9facfa2e8eff13d91dba30"
   }
 }

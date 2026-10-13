@@ -7,8 +7,8 @@
  *         district instead of globally, and every colour change preserves the FINAL linear
  *         luminance of the emission it replaces.
  *
- * Ownership. This module owns the district model, the single district query, the sign hue quota and
- * the colour maths. It is pure and GL-free (so a node check can assert all of it), it imports no
+ * Ownership. This module owns the district model, the single district query, the sign hue quota, the
+ * per-district window shade identity (T2) and the colour maths. It is pure and GL-free (so a node check can assert all of it), it imports no
  * render module except the loop length, and it never reads a warped world position: a mass, tier,
  * room, sign or trim is classified by its own canyon anchor, never by where the bend warp put it.
  *
@@ -26,6 +26,26 @@ import { CANYON_LOOP_LENGTH_M } from './canyonWarp';
 
 /** The three district primaries. Green is a group inside a district, never a district of its own. */
 export type SkyriverDistrictHue = 'cyan' | 'magenta' | 'amber';
+
+/**
+ * The named window shades a building facade can take. The three approved hue families stay the
+ * three above; a shade is one source tone inside a family, so a district can read as its own place
+ * without leaving its family. `windowPalette.ts` owns the linear RGB of each shade and the row it
+ * packs into; this module owns which district draws which shades.
+ */
+export type SkyriverWindowShade =
+  | 'ice-pale' | 'ice-steel' | 'azure' | 'cyan' | 'aqua' | 'teal'
+  | 'magenta' | 'violet' | 'rose'
+  | 'amber' | 'sodium' | 'sand-pale';
+
+/**
+ * A district's four window shades, in the order the palette's variant shares read them: the
+ * dominant shade, two supporting shades of the same family, then ONE sparse cross-family contrast.
+ * The first three must belong to the district's own family and the fourth must not; `windowPalette`
+ * asserts both at module load, so a district that lost its identity cannot start.
+ */
+export type SkyriverDistrictWindowShades =
+  readonly [SkyriverWindowShade, SkyriverWindowShade, SkyriverWindowShade, SkyriverWindowShade];
 
 export interface SkyriverDistrict {
   /** 0 .. 4, in route order. Also the shader's palette index. */
@@ -57,12 +77,22 @@ export const SKYRIVER_DISTRICT_PLAN: readonly {
   readonly lengthM: number;
   readonly primary: SkyriverDistrictHue;
   readonly greenGroups: number;
+  /** The window shade quartet, dominant first. See SkyriverDistrictWindowShades. */
+  readonly windowShades: SkyriverDistrictWindowShades;
 }[] = Object.freeze([
-  Object.freeze({ name: 'ice-towers', lengthM: 3400, primary: 'cyan' as const, greenGroups: 0 }),
-  Object.freeze({ name: 'market', lengthM: 2800, primary: 'magenta' as const, greenGroups: 2 }),
-  Object.freeze({ name: 'mid-city', lengthM: 2600, primary: 'cyan' as const, greenGroups: 0 }),
-  Object.freeze({ name: 'dock', lengthM: 1800, primary: 'amber' as const, greenGroups: 1 }),
-  Object.freeze({ name: 'upper-city', lengthM: 2200, primary: 'cyan' as const, greenGroups: 0 }),
+  // Three districts share the cyan family, so each one takes its own dominant shade: pale white-blue
+  // on the ice towers, clear cyan in mid-city, deep teal up top. The supporting shades overlap by
+  // one between neighbours, which keeps the family readable while the dominants stay unique.
+  Object.freeze({ name: 'ice-towers', lengthM: 3400, primary: 'cyan' as const, greenGroups: 0,
+    windowShades: Object.freeze(['ice-pale', 'ice-steel', 'azure', 'sodium'] as const) }),
+  Object.freeze({ name: 'market', lengthM: 2800, primary: 'magenta' as const, greenGroups: 2,
+    windowShades: Object.freeze(['magenta', 'rose', 'violet', 'teal'] as const) }),
+  Object.freeze({ name: 'mid-city', lengthM: 2600, primary: 'cyan' as const, greenGroups: 0,
+    windowShades: Object.freeze(['cyan', 'azure', 'aqua', 'rose'] as const) }),
+  Object.freeze({ name: 'dock', lengthM: 1800, primary: 'amber' as const, greenGroups: 1,
+    windowShades: Object.freeze(['amber', 'sodium', 'sand-pale', 'violet'] as const) }),
+  Object.freeze({ name: 'upper-city', lengthM: 2200, primary: 'cyan' as const, greenGroups: 0,
+    windowShades: Object.freeze(['teal', 'aqua', 'cyan', 'amber'] as const) }),
 ]);
 
 export const SKYRIVER_DISTRICT_COUNT = SKYRIVER_DISTRICT_PLAN.length;

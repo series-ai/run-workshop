@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import materialBaseline from './fixtures/r29b-material-baseline.json';
 import { withoutR32RoofPolicy } from './support/r32RoofPolicy';
 import { withoutR43EdgeLighting } from './support/r43EdgeLighting';
@@ -29,20 +30,44 @@ import { SkyriverCity, buildingSeedOf, deriveCityMasses, deriveFarTowers, derive
 import { deriveCityLayout } from '../src/sim/derive';
 import { presentCityLayout } from '../src/render/presentationLayout';
 import { skyriverQualityFor, SkyriverQualityTier } from '../src/render/scene';
-import { SkyriverDistrictColourSwitch, deriveSkyriverDistrictModel, skyriverDistrictIdAt } from '../src/render/districts';
-import { windowPaletteCode, windowPaletteCodeFromQ, windowPaletteHash, windowPaletteMean, windowPaletteUnit, recolourWindow, decodeWindowPalette } from '../src/render/windowPalette';
+import { SkyriverDistrictColourSwitch, deriveSkyriverDistrictModel, skyriverDistrictIdAt, SKYRIVER_DISTRICT_PLAN } from '../src/render/districts';
+import { windowPaletteCode, windowPaletteCodeFromQ, windowPaletteHash, windowPaletteMean, windowPaletteUnit, recolourWindow, decodeWindowPalette, WINDOW_PALETTE_GLSL } from '../src/render/windowPalette';
 import { normalizeFamilyMaterial, normalizeMaterial, STRUCTURE_MATERIAL_FAMILY_GAINS, STRUCTURE_MATERIAL_COMBINED_GAIN_RANGE, STRUCTURE_MATERIAL_BASE_GAIN } from '../src/render/structureMaterial';
 import { SKYRIVER_INTERIOR_SCREEN_NEAR_SCALE } from '../src/render/interiorResponse';
 
 const y = (rgb: readonly number[]) => rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722;
-const familyByDistrict = [0, 1, 0, 2, 0];
+// T2 succeeds the R29 family-block oracle. These approved values are independent source data.
+const t2Districts = [
+  { name: 'ice-towers', family: 'cyan', rows: [0, 1, 2, 10], shades: ['ice-pale', 'ice-steel', 'azure', 'sodium'] },
+  { name: 'market', family: 'magenta', rows: [6, 8, 7, 5], shades: ['magenta', 'rose', 'violet', 'teal'] },
+  { name: 'mid-city', family: 'cyan', rows: [3, 2, 4, 8], shades: ['cyan', 'azure', 'aqua', 'rose'] },
+  { name: 'dock', family: 'amber', rows: [9, 10, 11, 7], shades: ['amber', 'sodium', 'sand-pale', 'violet'] },
+  { name: 'upper-city', family: 'cyan', rows: [5, 4, 3, 9], shades: ['teal', 'aqua', 'cyan', 'amber'] },
+] as const;
+const t2Sources = [
+  [[0.84, 0.92, 1], [1, 0.6, 0.24], [0.22, 0.95, 1]],
+  [[0.66, 0.8, 1], [0.22, 0.95, 1], [1, 0.24, 0.72]],
+  [[0.34, 0.58, 1], [0.22, 0.95, 1], [1, 0.6, 0.24]],
+  [[0.22, 0.86, 1], [1, 0.6, 0.24], [0.65, 0.34, 1]],
+  [[0.2, 0.98, 0.84], [0.5, 0.68, 1], [1, 0.24, 0.72]],
+  [[0.18, 1, 0.56], [0.5, 0.68, 1], [1, 0.6, 0.24]],
+  [[1, 0.24, 0.72], [0.5, 0.68, 1], [1, 0.6, 0.24]],
+  [[0.65, 0.34, 1], [1, 0.24, 0.72], [0.28, 1, 0.76]],
+  [[1, 0.45, 0.55], [0.5, 0.68, 1], [0.22, 0.95, 1]],
+  [[1, 0.6, 0.24], [0.28, 1, 0.76], [1, 0.24, 0.72]],
+  [[1, 0.42, 0.1], [0.5, 0.68, 1], [0.28, 1, 0.76]],
+  [[1, 0.78, 0.54], [1, 0.6, 0.24], [0.22, 0.95, 1]],
+] as const;
+const bits32 = (value: number): number => new Uint32Array(new Float32Array([value]).buffer)[0]!;
+const ySteps32 = (before: readonly number[], after: readonly number[]): number =>
+  Math.abs(bits32(y(before)) - bits32(y(after)));
 // This oracle uses the public contract integers. It does not call the implementation codec.
 function expectedCode(seed: number, district: number): number {
   const q = Math.floor(Math.min(Math.max(Math.fround(seed), 0), 1 - 1 / 65536) * 65536);
   const pick = ((q * 73 + district * 139 + 19) % 65521) % 100;
   const choice = pick < 50 ? 0 : pick < 70 ? 1 : pick < 90 ? 2 : 3;
   const accent = ((q * 151 + district * 197 + 73) % 65521) % 2;
-  return q * 32 + familyByDistrict[district]! * 4 + choice + accent * 12;
+  return q * 32 + t2Districts[district]!.rows[choice]! + accent * 12;
 }
 function actualMesh(city: SkyriverCity, name: string): THREE.InstancedMesh {
   const object = city.group.getObjectByName(name);
@@ -51,6 +76,164 @@ function actualMesh(city: SkyriverCity, name: string): THREE.InstancedMesh {
 }
 
 describe('R29 independent building palette and value controls', () => {
+  it('uses the approved T2 district quartets and exact owner packing for all owners', () => {
+    expect(SKYRIVER_DISTRICT_PLAN.map(d => ({ name: d.name, family: d.primary, shades: d.windowShades })))
+      .toEqual(t2Districts.map(({ name, family, shades }) => ({ name, family, shades })));
+    expect(new Set(t2Districts.map(d => d.rows[0])).size).toBe(5);
+    for (let q = 0; q <= 65535; q += 1) for (let d = 0; d < 5; d += 1) {
+      const expected = expectedCode((q + 0.5) / 65536, d), actual = windowPaletteCodeFromQ(q, d);
+      if (actual !== expected || Math.fround(actual) !== actual) throw new Error(`T2_OWNER_CODE:${q}:${d}:${actual}:${expected}`);
+      const identity = decodeWindowPalette(actual);
+      if (identity.ownerQ !== q || identity.variant !== expected % 32 % 12
+        || identity.accentCount !== (expected % 32 >= 12 ? 2 : 1)) throw new Error(`T2_OWNER_DECODE:${q}:${d}`);
+    }
+  });
+
+  it('matches every approved T2 room colour and accent boundary independently', () => {
+    for (let row = 0; row < 12; row += 1) for (let q = 0; q < 7; q += 1) for (const second of [0, 1]) {
+      const code = q * 32 + row + second * 12, mainWeight = second ? 0.82 : 0.86;
+      const cases = [[0, 0], [mainWeight - 1e-10, 0], [mainWeight, 1], [0.94 - 1e-10, 1], [0.94, second ? 2 : 1], [0.999, second ? 2 : 1]];
+      for (const [key, slot] of cases) {
+        const rgb = t2Sources[row]![slot!]!, saturation = slot === 0 ? 0.45 + q * 0.02 : 0.62;
+        const expected = rgb.map(c => 1 + (c / y(rgb) - 1) * saturation);
+        windowPaletteUnit(code, key!).forEach((c, i) => expect(c, `${row}:${q}:${second}:${key}:${i}`).toBeCloseTo(expected[i]!, 12));
+      }
+    }
+  });
+
+  it('keeps actual Float32 recoloured emission Y within one Float32 step', () => {
+    const emissions = [[0, 0, 0], [0.22, 0.05, 0.008], [0.017, 0.029, 0.1], [0.04, 0.012, 0.006],
+      [1, 0.42, 0.1], [0.86, 0.72, 0.56], [8, 0.125, 2], [1e-6, 3e-6, 2e-6]] as const;
+    for (let row = 0; row < 12; row += 1) for (let q = 0; q < 7; q += 1) for (const second of [0, 1]) {
+      const code = q * 32 + row + second * 12;
+      const hues = [windowPaletteUnit(code, 0.4), windowPaletteUnit(code, 0.9), windowPaletteUnit(code, 0.99), windowPaletteMean(code)];
+      for (const emission of emissions) for (const [slot, hue] of hues.entries()) for (const enabled of [0, 0.1, 0.5, 1]) {
+        const before = emission.map(Math.fround) as [number, number, number];
+        const after = recolourWindow(before, hue, enabled).map(Math.fround);
+        expect(ySteps32(before, after), `${code}:${slot}:${enabled}:${before}:${after}`).toBeLessThanOrEqual(1);
+        if (enabled === 0) expect(after.map(bits32)).toEqual(before.map(bits32));
+      }
+    }
+  });
+
+  // The module is external, as in tools/render-evidence. No browser dependency is added.
+  it.skipIf(!process.env.PLAYWRIGHT_MODULE)('keeps actual shared GLSL RGB and dot Y within one Float32 step', async () => {
+    const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE!);
+    const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+    try {
+      const page = await browser.newPage();
+      const result = await page.evaluate(({ chunk, districts, palette }: { chunk: string; districts: typeof t2Districts; palette: typeof t2Sources }) => {
+        const gl = document.createElement('canvas').getContext('webgl2');
+        if (!gl) throw new Error('T2_WEBGL2_REQUIRED');
+        const vertex = `#version 300 es
+precision highp float;
+in vec4 aInput;
+in vec3 aEmission;
+out float probeCode;
+out vec3 probeRgb;
+out float probeBeforeY;
+out float probeAfterY;
+${chunk}
+void main() {
+  probeCode = windowPaletteCodeFromQ(aInput.x, aInput.y);
+  vec3 hue = aInput.z < 0.0 ? windowPaletteMean(probeCode) : windowPaletteUnit(probeCode, aInput.z);
+  probeRgb = recolourWindow(aEmission, hue, aInput.w);
+  probeBeforeY = dot(aEmission, vec3(0.2126, 0.7152, 0.0722));
+  probeAfterY = dot(probeRgb, vec3(0.2126, 0.7152, 0.0722));
+  gl_Position = vec4(0.0);
+}`;
+        const compile = (kind: number, source: string) => {
+          const shader = gl.createShader(kind)!;
+          gl.shaderSource(shader, source); gl.compileShader(shader);
+          if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader)!);
+          return shader;
+        };
+        const vs = compile(gl.VERTEX_SHADER, vertex);
+        const fs = compile(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;\nout vec4 color;\nvoid main(){color=vec4(0.0);}');
+        const program = gl.createProgram()!;
+        gl.attachShader(program, vs); gl.attachShader(program, fs);
+        gl.transformFeedbackVaryings(program, ['probeCode', 'probeRgb', 'probeBeforeY', 'probeAfterY'], gl.INTERLEAVED_ATTRIBS);
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)!);
+        gl.useProgram(program);
+        const inputs: number[] = [], emissions: number[] = [], labels: string[] = [];
+        const sources = [[0, 0, 0], [0.22, 0.05, 0.008], [0.017, 0.029, 0.1], [0.04, 0.012, 0.006],
+          [1, 0.42, 0.1], [0.86, 0.72, 0.56], [8, 0.125, 2], [1e-6, 3e-6, 2e-6]];
+        for (let q = 0; q <= 65535; q += 257) for (let d = 0; d < 5; d += 1)
+          for (const key of [0.4, 0.9, 0.99, -1]) for (const enabled of [0, 0.25, 0.5, 1]) for (const source of sources) {
+            inputs.push(q, d, key, enabled); emissions.push(...source);
+            labels.push(`${q}:${d}:${key}:${enabled}:${source}`);
+          }
+        const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+        const buffers: WebGLBuffer[] = [];
+        for (const [name, size, values] of [['aInput', 4, inputs], ['aEmission', 3, emissions]] as const) {
+          const buffer = gl.createBuffer()!; buffers.push(buffer); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.STATIC_DRAW);
+          const location = gl.getAttribLocation(program, name);
+          gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0);
+        }
+        const output = new Float32Array(labels.length * 6), buffer = gl.createBuffer()!;
+        buffers.push(buffer); gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, buffer);
+        gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, output.byteLength, gl.STREAM_READ);
+        const feedback = gl.createTransformFeedback(); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, feedback);
+        gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, buffer);
+        gl.enable(gl.RASTERIZER_DISCARD); gl.beginTransformFeedback(gl.POINTS);
+        gl.drawArrays(gl.POINTS, 0, labels.length); gl.endTransformFeedback();
+        gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, output);
+        const word = (v: number) => new Uint32Array(new Float32Array([v]).buffer)[0]!;
+        const luminance = (rgb: readonly number[]) => rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722;
+        let maxRgbYSteps = 0, maxDotYSteps = 0, rgbYFailures = 0, dotYFailures = 0;
+        const failures: { label: string; before: number[]; after: number[]; rgbYSteps: number; dotYSteps: number; gpuY: number[] }[] = [];
+        let worstRgb: (typeof failures)[number] | null = null, worstDot: (typeof failures)[number] | null = null;
+        for (let i = 0; i < labels.length; i += 1) {
+          const q = inputs[i * 4]!, d = inputs[i * 4 + 1]!;
+          const pick = ((q * 73 + d * 139 + 19) % 65521) % 100;
+          const choice = pick < 50 ? 0 : pick < 70 ? 1 : pick < 90 ? 2 : 3;
+          const expectedCode = q * 32 + districts[d]!.rows[choice]! + (((q * 151 + d * 197 + 73) % 65521) % 2) * 12;
+          if (output[i * 6] !== expectedCode) throw new Error(`T2_GPU_CODE:${labels[i]}:${output[i * 6]}:${expectedCode}`);
+          const before = emissions.slice(i * 3, i * 3 + 3).map(Math.fround), after = Array.from(output.slice(i * 6 + 1, i * 6 + 4));
+          const style = expectedCode % 32, weights = style >= 12 ? [0.82, 0.12, 0.06] : [0.86, 0.14, 0];
+          const hues = palette[style % 12]!.map((rgb, slot) => {
+            const saturation = slot === 0 ? 0.45 + 0.02 * (q % 7) : 0.62;
+            return rgb.map(c => 1 + (c / luminance(rgb) - 1) * saturation);
+          });
+          const key = Math.fround(inputs[i * 4 + 2]!);
+          const hue = key < 0 ? [0, 1, 2].map(c => hues.reduce((sum, rgb, slot) => sum + rgb[c]! * weights[slot]!, 0))
+            : hues[key < weights[0]! ? 0 : key < weights[0]! + weights[1]! ? 1 : 2]!;
+          const enabled = inputs[i * 4 + 3]!;
+          const expectedRgb = before.map((c, channel) => c + (hue[channel]! * luminance(before) - c) * enabled);
+          for (let c = 0; c < 3; c += 1) {
+            if (Math.abs(after[c]! - expectedRgb[c]!) > 1e-6 * Math.max(1e-6, Math.abs(expectedRgb[c]!)))
+              throw new Error(`T2_GPU_COLOUR:${labels[i]}:${c}:${after[c]}:${expectedRgb[c]}`);
+            if (inputs[i * 4 + 3] === 0 && word(after[c]!) !== word(before[c]!))
+              throw new Error(`T2_GPU_DISABLED:${labels[i]}:${c}`);
+          }
+          const rgbYSteps = Math.abs(word(luminance(before)) - word(luminance(after)));
+          const dotYSteps = Math.abs(word(output[i * 6 + 4]!) - word(output[i * 6 + 5]!));
+          const sample = { label: labels[i]!, before, after, rgbYSteps, dotYSteps, gpuY: Array.from(output.slice(i * 6 + 4, i * 6 + 6)) };
+          if (rgbYSteps > 1) rgbYFailures += 1;
+          if (dotYSteps > 1) dotYFailures += 1;
+          if (rgbYSteps > maxRgbYSteps) worstRgb = sample;
+          if (dotYSteps > maxDotYSteps) worstDot = sample;
+          maxRgbYSteps = Math.max(maxRgbYSteps, rgbYSteps); maxDotYSteps = Math.max(maxDotYSteps, dotYSteps);
+          if ((rgbYSteps > 1 || dotYSteps > 1) && failures.length < 8) failures.push(sample);
+        }
+        const error = gl.getError();
+        gl.disable(gl.RASTERIZER_DISCARD); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+        gl.deleteTransformFeedback(feedback); buffers.forEach(b => gl.deleteBuffer(b));
+        gl.deleteVertexArray(vao); gl.deleteProgram(program); gl.deleteShader(vs); gl.deleteShader(fs);
+        return { count: labels.length, maxRgbYSteps, maxDotYSteps, rgbYFailures, dotYFailures, worstRgb, worstDot, failures, error };
+      }, { chunk: WINDOW_PALETTE_GLSL, districts: t2Districts, palette: t2Sources });
+      expect(result.error).toBe(0);
+      expect(result.count).toBe(163840);
+      const evidence = JSON.stringify({ count: result.count, maxRgbYSteps: result.maxRgbYSteps,
+        maxDotYSteps: result.maxDotYSteps, rgbYFailures: result.rgbYFailures, dotYFailures: result.dotYFailures,
+        worstRgb: result.worstRgb, worstDot: result.worstDot, samples: result.failures });
+      expect.soft(result.maxRgbYSteps, evidence).toBeLessThanOrEqual(1);
+      expect.soft(result.maxDotYSteps, evidence).toBeLessThanOrEqual(1);
+    } finally { await browser.close(); }
+  }, 30000);
+
   it('allows only the exact far haze lines before the frozen shader checks', () => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
     const approved = '    #ifdef USE_FOG\n'
@@ -136,8 +319,7 @@ describe('R29 independent building palette and value controls', () => {
         const counts = variantsByDistrict[d]!;
         expect(counts.size).toBe(4);
         const total = [...counts.values()].reduce((a, b) => a + b, 0);
-        const base = familyByDistrict[d]! * 4;
-        const dominant = [base, base + 1, base + 2].reduce((sum, v) => sum + (counts.get(v) ?? 0), 0);
+        const dominant = t2Districts[d]!.rows.slice(0, 3).reduce<number>((sum, v) => sum + (counts.get(v) ?? 0), 0);
         expect(dominant / total).toBeGreaterThan(0.75);
       }
       const cardMesh = actualMesh(city, 'skyriver.city.impostors'), cards = cardMesh.geometry.getAttribute('aCard');
@@ -178,7 +360,7 @@ describe('R29 independent building palette and value controls', () => {
 
   it('matches independent palette source fixtures and keeps visible building colour diversity', () => {
     const cases = [
-      { q: 0, d: 0, rgb: [0.32, 0.84, 1] },
+      { q: 0, d: 0, rgb: [0.84, 0.92, 1] },
       { q: 1000, d: 1, rgb: [1, 0.24, 0.72] },
       { q: 0, d: 3, rgb: [1, 0.6, 0.24] },
     ];
