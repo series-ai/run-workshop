@@ -1,3 +1,5 @@
+// @lab-runtime labTrafficState.test.ts#observes admitted hull rows through tier changes
+// The state case checks admitted traffic rows after real tier changes. Pure geometry and path controls remain separate.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
@@ -60,6 +62,7 @@ function maxArrayDelta(a: Float32Array, b: Float32Array): number {
 }
 
 describe('analytic shuttle exhaust', () => {
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('welds both world ribbons to the actual nozzle roots at nonzero pitch and bank', () => {
     const pose = makeWakePose();
     const wake = createWorldWakeSamples();
@@ -88,6 +91,7 @@ describe('analytic shuttle exhaust', () => {
     shuttle.dispose();
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('uses the exact autopilot route mapping after the weld', () => {
     const pose = poseAtTrack(2345.75, { boostVisual: 0.7 });
     const wake = createWorldWakeSamples();
@@ -108,6 +112,7 @@ describe('analytic shuttle exhaust', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('repeats after rewind and keeps the tail independent of current bank', () => {
     const pose = poseAtTrack(1960.5, { boostVisual: 0.8 });
     const wake = createWorldWakeSamples();
@@ -134,6 +139,7 @@ describe('analytic shuttle exhaust', () => {
     expect(banked.leftCenters[0]).not.toBe(unbanked.leftCenters[0]);
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('stays continuous across the canyon loop seam', () => {
     const epsilon = 0.02;
     const before = createWorldWakeSamples();

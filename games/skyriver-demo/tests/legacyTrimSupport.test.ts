@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -47,6 +49,7 @@ const actual = new Map(seeds.map(seed => {
 
 for (const saved of before.rows) {
   for (const category of ['roof', 'side'] as const) {
+    // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
     it(`retains baseline-relative ${category} support at seed ${saved.seed}`, () => {
       const current = actual.get(saved.seed)![category];
       const baseline = savedGroups(saved.owners, saved[category]);
@@ -94,6 +97,7 @@ for (const saved of before.rows) {
 
 
 for (const saved of beforeSpans.rows) {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it(`retains real span endpoint contact at seed ${saved.seed}`, () => {
     const layout = presentCityLayout(deriveCityLayout(saved.seed));
     const records = inspectLegacySpanContacts(deriveCityMasses(layout), deriveCityTrims(layout),

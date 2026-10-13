@@ -143,6 +143,7 @@ describe('skyriver identity and session config (T2, plan Design "Identity & sess
     expect(base.identity.engineIdentityHash).toMatch(/^[0-9a-f]{64}$/u);
   });
 
+  // @lab-companion determinism.test.ts#derives a stable 30 Hz identity and round-trips the session config
   it('keeps the committed identity artifact equal to one derived from the sim sources now', () => {
     // Source-bound identity, verified rather than assumed. Both helpers are node-only
     // (core/src/kinetix-source-snapshot.mjs reads files; core/src/kinetix-product-contract.mjs
@@ -159,6 +160,7 @@ describe('skyriver identity and session config (T2, plan Design "Identity & sess
     expect(createSkyriverIdentity(1, 'autopilot').identity).toStrictEqual({ ...SKYRIVER_RUNTIME_IDENTITY });
   });
 
+  // @lab-companion determinism.test.ts#derives a stable 30 Hz identity and round-trips the session config
   it('keeps wall-clock and ambient entropy out of the sim sources', () => {
     const simRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', SKYRIVER_SIM_SOURCE_ROOT);
     const forbidden = [
@@ -210,6 +212,7 @@ describe('skyriver determinism acceptance (A1/A2)', () => {
     right.session.dispose();
   });
 
+  // @lab-companion determinism.test.ts#A1: two runtimes with the same seed and trace produce an identical checksum sequence
   it('A1: a different world seed diverges, so the checksum is actually seed-bound', () => {
     const trace = buildInputTrace(TRACE_SEED, TRACE_FRAMES);
     const base = runTrace(runtimeForSeed(TRACE_SEED), trace);
@@ -245,6 +248,7 @@ describe('skyriver determinism acceptance (A1/A2)', () => {
     expect(result.finalChecksum).toBe(recorded.checksums[TRACE_FRAMES - 1]);
   });
 
+  // @lab-companion determinism.test.ts#A1: two runtimes with the same seed and trace produce an identical checksum sequence
   it('A2: a replay whose recorded checksum was tampered with fails loudly', () => {
     const trace = buildInputTrace(TRACE_SEED, 12);
     const recorded = runTrace(runtimeForSeed(TRACE_SEED), trace);
@@ -300,6 +304,7 @@ describe('skyriver checkpoint codec', () => {
       .toStrictEqual(encodeSkyriverState(advanceState(state, neutral, config)));
   });
 
+  // @lab-companion determinism.test.ts#A1: two runtimes with the same seed and trace produce an identical checksum sequence
   it('round-trips through the runtime checkpoint codec with an identical checksum', () => {
     const trace = buildInputTrace(TRACE_SEED, 25);
     const runtime = runtimeForSeed(TRACE_SEED);
@@ -315,6 +320,7 @@ describe('skyriver checkpoint codec', () => {
     run.session.dispose();
   });
 
+  // @lab-companion determinism.test.ts#A1: two runtimes with the same seed and trace produce an identical checksum sequence
   it('rejects a wrong magic tag and a wrong frame', () => {
     const { identity, sessionConfigBytes } = createSkyriverIdentity(3, 'autopilot');
     const runtime = createSkyriverRuntime({ identity, sessionConfigBytes });
@@ -411,6 +417,7 @@ describe('skyriver sim semantics', () => {
     session.dispose();
   });
 
+  // @lab-companion determinism.test.ts#A1: two runtimes with the same seed and trace produce an identical checksum sequence
   it('boost raises the distance covered over the same number of ticks', () => {
     const distance = (boost: boolean): number => {
       const runtime = createSkyriverRuntime(createSkyriverIdentity(11, 'freefly'));
@@ -429,6 +436,7 @@ describe('skyriver sim semantics', () => {
     expect(distance(true)).toBeGreaterThan(distance(false));
   });
 
+  // @lab-companion determinism.test.ts#A1: two runtimes with the same seed and trace produce an identical checksum sequence
   it('clamps free flight to the chasm volume', () => {
     const runtime = createSkyriverRuntime(createSkyriverIdentity(11, 'freefly'));
     const session = createSyncplaySession<SkyriverState, SkyriverInput, unknown, SkyriverProjection>(
@@ -476,6 +484,7 @@ describe('skyriver sim semantics', () => {
     session.dispose();
   });
 
+  // @lab-companion determinism.test.ts#A1: two runtimes with the same seed and trace produce an identical checksum sequence
   it('rejects an input that is off the 0.01 quantization grid', () => {
     const runtime = createSkyriverRuntime(createSkyriverIdentity(11, 'freefly'));
     const session = createSyncplaySession<SkyriverState, SkyriverInput, unknown, SkyriverProjection>(
@@ -489,6 +498,7 @@ describe('skyriver sim semantics', () => {
     session.dispose();
   });
 
+  // @lab-companion determinism.test.ts#A1: two runtimes with the same seed and trace produce an identical checksum sequence
   it('bounds the state: event history and checkpoint size stay flat over a 10-minute run', () => {
     const runtime = createSkyriverRuntime(createSkyriverIdentity(99, 'freefly'));
     const session = createSyncplaySession<SkyriverState, SkyriverInput, unknown, SkyriverProjection>(
@@ -570,6 +580,7 @@ describe('skyriver input codec', () => {
     expect(Object.is(quantizeAxis(-0.001), 0)).toBe(true);
   });
 
+  // @lab-companion determinism.test.ts#A1: two runtimes with the same seed and trace produce an identical checksum sequence
   it('rejects a malformed input loudly', () => {
     expect(() => decodeInput({ ...SKYRIVER_NEUTRAL_INPUT, throttle: Number.NaN })).toThrow(/SKYRIVER_INPUT_INVALID/u);
     expect(() => decodeInput({ ...SKYRIVER_NEUTRAL_INPUT, boost: 1 })).toThrow(/SKYRIVER_INPUT_INVALID/u);

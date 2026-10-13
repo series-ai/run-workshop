@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 import { podiumBaseTaper, PODIUM_BASE_GRADIENT, PODIUM_BASE_GRADIENT_GLSL } from '../src/render/structureMaterial';
@@ -19,6 +21,7 @@ describe('R43c part 2 podium and base treatment', () => {
     expect(podiumBaseTaper(0.25, 1)).toBe(1);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('moves the podium transition height with the tower seed so neighbours differ', () => {
     const podiumAt = (seedHash: number): number => {
       for (let i = 0; i <= 1000; i += 1) {
@@ -34,6 +37,7 @@ describe('R43c part 2 podium and base treatment', () => {
     expect(podiumAt(1)).toBeGreaterThan(podiumAt(0));
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('strips cleanly so the frozen pane grammar stays binding', () => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
     const stripped = withoutR43cPodiumBase(source);

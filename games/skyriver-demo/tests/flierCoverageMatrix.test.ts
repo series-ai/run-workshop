@@ -7,13 +7,14 @@ import { projectTrafficLampKernel } from '../src/render/trafficAppearanceModel';
 import { deriveBlockBoxes } from '../src/sim/derive';
 import { autopilotTrackPose } from '../src/render/flightPresentation';
 import type { TrafficCarEvidence, TrafficQuality } from '../src/render/trafficTypes';
+import { assertBandPopulation, assertNearHullShare, observesResolvedUpload } from './support/labTrafficRegimes';
 
 type Traffic = ReturnType<typeof createSkyriverTraffic>;
 type Direction = 'toward' | 'receding' | 'left-to-right' | 'right-to-left' | 'ascending' | 'descending' | 'head-on' | 'tail-away';
 interface Band { name: string; min: number; max: number; distance: number; }
 interface Case { band: Band; direction: Direction; elevation: number; azimuth: number; speed: number; }
 interface Frame { relative: Vector3; position: Vector3; hull: number; twin: number; sum: number; distance: number; brightness: number; }
-interface Coverage { cases: number; resolved: number; changes: number; fadeFrames: number; bands: Map<string, number>; directions: Map<Direction, number>; angles: Set<string>; speeds: Set<number>; }
+interface Coverage { cases: number; resolved: number; changes: number; fadeFrames: number; bands: Map<string, number>; populations: Map<string, Set<number>>; directions: Map<Direction, number>; angles: Set<string>; speeds: Set<number>; }
 
 const SEED = 424242;
 const DT = 1 / 60;
@@ -133,6 +134,7 @@ function cpuFrame(traffic: Traffic, view: PerspectiveCamera, geometry: Instanced
   expect(state.getW(0), 'Permanent row identity changed').toBe(0);
   expect(hull + twin, 'Hull and twin shares do not sum').toBeCloseTo(sum, 5);
   const distance = position.distanceTo(view.position);
+  assertNearHullShare(distance, hull);
   const expected = 1 - smooth(2500, 6500, distance);
   expect(sum, `No replacement at ${distance.toFixed(2)} m`).toBeCloseTo(expected, 5);
   expect(car.allBehindNear, 'Tracked car is behind the near plane').toBe(false);
@@ -168,6 +170,7 @@ function alpha(geometry: InstancedBufferGeometry, material: ShaderMaterial, cpuC
   return from * (1 - k) + (id < target ? 1 : 0) * k;
 }
 
+// @lab-companion labTrafficState.test.ts#observes distinct resolved cars in each distance band
 function populationAudit(buffers: ReturnType<typeof gpu>): () => number {
   let capturedTarget = -1;
   let fromSum = 0;
@@ -308,7 +311,12 @@ function runCase(traffic: Traffic, buffers: ReturnType<typeof gpu>, testCase: Ca
         }
       }
       const actualBand = BANDS.find((band) => current.distance > band.min && current.distance <= band.max);
-      if (actualBand) coverage.bands.set(actualBand.name, (coverage.bands.get(actualBand.name) ?? 0) + 1);
+      if (actualBand) {
+        coverage.bands.set(actualBand.name, (coverage.bands.get(actualBand.name) ?? 0) + 1);
+        const ids = coverage.populations.get(actualBand.name) ?? new Set<number>();
+        if (observesResolvedUpload(traffic, evidence(traffic).carId)) ids.add(evidence(traffic).carId);
+        coverage.populations.set(actualBand.name, ids);
+      }
       resolved += 1;
       coverage.resolved += 1;
       coverage.directions.set(testCase.direction, (coverage.directions.get(testCase.direction) ?? 0) + 1);
@@ -508,6 +516,8 @@ describe('permanent flier coverage matrix', () => {
         }
       }
       expect(observations, 'Collision seam observers were skipped').toBe(2 * 5 * 25 * 3 * 2);
+      expect(observations, 'LAB-SEAM-POPULATION: lamp observations are present').toBeGreaterThan(0);
+      expect(resolvedTriples, 'LAB-SEAM-REGIME: resolved triples are present').toBeGreaterThan(0);
       expect(resolvedTriples, 'Collision seam test did not resolve its cars').toBe(2 * 5 * 25);
       expect(failures, 'Collision clearance causes three-frame lamp flicker').toEqual([]);
     } finally { traffic.dispose(); }
@@ -515,7 +525,7 @@ describe('permanent flier coverage matrix', () => {
 
   it('covers every distance, movement, angle and speed, plus both complete tier fades', () => {
     const traffic = create(CPU_COUNT);
-    const coverage: Coverage = { cases: 0, resolved: 0, changes: 0, fadeFrames: 0, bands: new Map(), directions: new Map(), angles: new Set(), speeds: new Set() };
+    const coverage: Coverage = { cases: 0, resolved: 0, changes: 0, fadeFrames: 0, bands: new Map(), populations: new Map(), directions: new Map(), angles: new Set(), speeds: new Set() };
     const failures: string[] = [];
     try {
       const buffers = gpu(traffic);
@@ -542,6 +552,24 @@ describe('permanent flier coverage matrix', () => {
       expect(coverage.angles.size, 'Missing open-city angles').toBe(25);
       expect(coverage.speeds.size, 'Missing cruise or boost speeds').toBe(3);
       for (const band of BANDS) expect(coverage.bands.get(band.name), `No resolved ${band.name} observations`).toBeGreaterThanOrEqual(1000);
+      for (const band of BANDS) assertBandPopulation(band.name, coverage.populations.get(band.name) ?? new Set(), 1);
+      // Each band also observes eight source identities through the real upload path.
+      const populationView = new PerspectiveCamera(62, 1280 / 720, 0.1, 14000);
+      update(traffic, populationView, time);
+      for (const band of BANDS) {
+        const population = new Set<number>();
+        for (const id of [10, 11, 12, 13, 14, 15, 16, 17]) {
+          const car = traffic.carEvidence(id)!;
+          populationView.position.copy(new Vector3(...car.position)).add(new Vector3(0, 0, band.distance));
+          populationView.lookAt(new Vector3(...car.position));
+          update(traffic, populationView, time);
+          const distance = new Vector3(...traffic.carEvidence(id)!.position).distanceTo(populationView.position);
+          expect(distance, 'LAB-POPULATION-BAND: source remains in its band').toBeGreaterThan(band.min);
+          expect(distance, 'LAB-POPULATION-BAND: source remains in its band').toBeLessThanOrEqual(band.max);
+          if (observesResolvedUpload(traffic, id)) population.add(id);
+        }
+        assertBandPopulation(band.name, population, 8);
+      }
       for (const direction of DIRECTIONS) expect(coverage.directions.get(direction), `No measured ${direction} observations`).toBeGreaterThanOrEqual(3000);
       expect(failures, 'Flier matrix defects').toEqual([]);
     } finally { traffic.dispose(); }

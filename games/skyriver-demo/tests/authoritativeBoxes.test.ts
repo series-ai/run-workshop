@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks uploaded world geometry. Box counts and width guard common empty agreement here.
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { createSkyriverSimConfig } from '../src/sim/systems';
@@ -18,6 +20,12 @@ describe('Authoritative block box set digest equality across consumers', () => {
       const layout = deriveCityLayout(seed);
       const presented = presentCityLayout(layout);
       const presentedBoxes = presented.boxes;
+
+      expect(simBoxes.length, 'LAB-WORLD-POPULATION: collision space is present').toBeGreaterThan(0);
+      expect(oracleBoxes.length, 'LAB-WORLD-POPULATION: oracle space is present').toBeGreaterThan(0);
+      expect(presentedBoxes.length, 'LAB-WORLD-POPULATION: presentation space is present').toBeGreaterThan(0);
+      expect(Math.max(...simBoxes.map(box => box.maxX)) - Math.min(...simBoxes.map(box => box.minX)),
+        'LAB-WORLD-EXTENT: collision space has width').toBeGreaterThan(100);
 
       expect(simBoxes).toBeDefined();
       expect(oracleBoxes).toBeDefined();

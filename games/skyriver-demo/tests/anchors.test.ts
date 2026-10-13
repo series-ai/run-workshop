@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 /**
  * @file anchors.test.ts — R16 global anchor pass: every trim holds its place on its owner through
  * the full loop's warp (operator report: masts and vents floating off their buildings at bends).
@@ -153,6 +155,7 @@ describe('exposed facade levels and hero rows', () => {
 });
 
 describe('physical sign ledges and source artwork roofs', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('mounts final boards on actual ledges and keeps source hero art below its original roof', () => {
     const layout = presentCityLayout(deriveCityLayout(DEMO_SEED));
     const signs = deriveNeonSigns(layout);

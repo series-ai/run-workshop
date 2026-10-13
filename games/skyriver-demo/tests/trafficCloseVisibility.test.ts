@@ -152,6 +152,7 @@ function assertPhysical(actual: Row, initial: Row): void {
 }
 
 describe('R44 close visibility from actual traffic buffers', () => {
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('has exact unresolved and resolved CSS limits and continuous zoom weights', () => {
     const samples = [];
     for (const distance of [50, 200, 400, 700, 1200, 1500]) for (const presence of [0, 0.143, 0.5, 1]) {
@@ -236,6 +237,7 @@ describe('R44 close visibility from actual traffic buffers', () => {
     } finally { traffic.dispose(); }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('keeps both CSS boundary values and slopes continuous without a metre gate', () => {
     const epsilon = 1e-8;
     for (const distance of [50, 200, 400, 700, 1200, 3000]) {
@@ -340,6 +342,7 @@ describe('R44 close visibility from actual traffic buffers', () => {
       } finally { traffic.dispose(); }
     });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('does not introduce a newly requested close car', () => {
     const reference = factory(), traffic = factory(TRAFFIC_QUALITY_TIERS.low);
     try {

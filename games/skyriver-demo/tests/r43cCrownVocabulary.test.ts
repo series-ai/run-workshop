@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 import { crownVocabularyTaper, CROWN_VOCABULARY_GRADIENT, CROWN_VOCABULARY_GRADIENT_GLSL } from '../src/render/structureMaterial';
@@ -27,6 +29,7 @@ describe('R43c part 2 crown vocabulary', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('moves the crown signature height with the tower seed so neighbours differ', () => {
     const crownAt = (seedHash: number): number => {
       for (let i = 0; i <= 1000; i += 1) {
@@ -38,6 +41,7 @@ describe('R43c part 2 crown vocabulary', () => {
     expect(crownAt(0.3)).toBeGreaterThan(crownAt(0.0));
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('strips cleanly so the frozen pane grammar stays binding', () => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
     const stripped = withoutR43cCrownVocabulary(source);

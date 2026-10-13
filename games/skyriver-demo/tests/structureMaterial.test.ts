@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -19,6 +21,7 @@ import { SKYRIVER_INTERIOR_FADE } from '../src/render/interiorResponse';
 const SEEDS = [424242, 0, 2147483647, 4294967295] as const;
 
 describe('structure material profile and codec', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('correctly encodes and decodes card variants and quantized seeds in Float32', () => {
     for (let variant = 0; variant < 64; variant += 7) {
       for (let q = 0; q < 65536; q += 257) {
@@ -98,6 +101,7 @@ describe('structure material profile and codec', () => {
     expect(tinyResult.every((c) => c >= 0 && Number.isFinite(c))).toBe(true);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('maintains interior stage weight invariants: 0 <= F <= S <= 1 and monotone decay', () => {
     for (const mode of ['full', 'near'] as const) {
       const band = SKYRIVER_INTERIOR_FADE[mode];
@@ -133,6 +137,7 @@ describe('structure material profile and codec', () => {
     expect(stageWeights({ mode: 'off', strength: 1, grazing: 1, isSide: 1, cellPixels: 10, viewDepth: 200 })).toEqual({ s: 0, f: 0 });
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('guarantees identical far tower owner q across body, cap, spire and card', () => {
     for (const seed of SEEDS) {
       const layout = presentCityLayout(deriveCityLayout(seed));

@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -190,6 +192,7 @@ describe('R42 independent full drawn-solid path clearance', () => {
     expect(audit.hitCount, JSON.stringify(audit.hits.slice(0, 3))).toBe(0);
   }, 60000);
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(SEEDS)('keeps every ring floor above all drawn solids for seed %i', seed => {
     const solids = drawnSolids(seed);
     const cityTop = Math.max(...solids.map(solid => solid.y1));
@@ -202,6 +205,7 @@ describe('R42 independent full drawn-solid path clearance', () => {
     expect(minimumFloor - HULL_MARGIN_M).toBeGreaterThan(cityTop);
   }, 60000);
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects real moved-solid penetration and accepts exact margin contact', () => {
     const model = renderTrafficModel(424242), solids = drawnSolids(424242);
     const envelope = expanded(pathEnvelope(model, 0, 1000), HULL_MARGIN_M);

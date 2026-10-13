@@ -1,9 +1,12 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 import { Matrix4, Vector3 } from 'three';
 import { warpBoxPoint, warpRigid } from '../src/render/city';
 import { warpCanyon } from '../src/render/canyonWarp';
 
 describe('box yaw placement', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each([
     { x: 630, z: -960, anchorV: -1280, yawRad: 0.2 },
     { x: -630, z: 640, anchorV: 960, yawRad: -0.15 },
@@ -27,6 +30,7 @@ describe('box yaw placement', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('keeps the zero-yaw canyon transform exact', () => {
     const box = { x: 630, z: -960, anchorV: -1280 };
     expect(warpBoxPoint(box, 655, -975, { x: 0, z: 0, heading: 0 }))

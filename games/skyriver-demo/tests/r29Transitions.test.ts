@@ -43,6 +43,7 @@ function ingestModeEdge(presenter: ReturnType<typeof createFlightPresenter>, sta
 }
 
 describe('R29 independent interrupted mode transitions', () => {
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it.each([{ toggles: [600, 740] }, { toggles: [600, 610, 620] }, { toggles: [600, 740, 750] }])('keeps actual camera position and aim continuous at real mode edges $toggles', ({ toggles }) => {
     const frames = realFrames(toggles), presenter = initializedPresenter(424242), camera = createCameraPoseScratch();
     frames.forEach(frame => { ingestModeEdge(presenter, frame); presenter.present(frame, 1); });
@@ -152,6 +153,7 @@ describe('R29 independent interrupted mode transitions', () => {
     expect(hits, `full drawn-box safe-endpoint violations for seed${seed}`).toEqual([]);
   }, 60_000);
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('keeps a real free-flight return continuous at the target half-loop boundary and after reverse seeks', () => {
     const frames = realFrames([1030], 1130, 'freefly'), presenter = initializedPresenter(424242);
     frames.forEach(frame => { ingestModeEdge(presenter, frame); presenter.present(frame, 1); });
@@ -220,6 +222,7 @@ describe('R29 independent interrupted mode transitions', () => {
   it('keeps safe hull and camera endpoints and handoffs clear across the open-city volume', () => {
     const frames = realFrames([600, 610, 620], 1200), presenter = initializedPresenter(424242), target = initializedPresenter(424242), boxes = indexedDrawnBoxes();
     const camera = createCameraPoseScratch();
+    // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
     const rows = frames.map(frame => {
       ingestModeEdge(presenter, frame);
       const pose = { ...presenter.present(frame, 1) }, unblended = { ...target.present(frame, 1) };
@@ -239,6 +242,7 @@ describe('R29 independent interrupted mode transitions', () => {
     if (process.env.SKYRIVER_HANDOFF_CLEARANCE_OUT) writeFileSync(process.env.SKYRIVER_HANDOFF_CLEARANCE_OUT, JSON.stringify({ radii: { hull: 14, camera: 8 }, frames: rows.length, rawViolations: 0, drawnViolations: 0, cameraViolations: 0, globalClearancePass: false, scope: 'One real neutral interrupted trace. All drawn rigid boxes.', rows }, null, 2));
   }, 15_000);
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it.each([{ toggles: [600, 610, 620] }, { toggles: [600, 740, 750] }])('keeps the presented hull continuous at real toggles $toggles', ({ toggles }) => {
     const frames = realFrames(toggles), presenter = initializedPresenter(424242);
     const poses = frames.map(frame => { ingestModeEdge(presenter, frame); return { ...presenter.present(frame, 1) }; });
@@ -248,6 +252,7 @@ describe('R29 independent interrupted mode transitions', () => {
     }
   });
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('recovers an observed rejoin pose after the rejoin completes and time seeks back', () => {
     const frames = realFrames([600, 740]), presenter = initializedPresenter(424242);
     const poses = frames.map(frame => { ingestModeEdge(presenter, frame); return { ...presenter.present(frame, 1) }; });
@@ -276,6 +281,7 @@ describe('R29 independent interrupted mode transitions', () => {
     }
   });
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('replaces observed mode edges when real replay removes those edges', () => {
     const frames = realFrames([600, 740]), changed = realFrames([]);
     const presenter = initializedPresenter(424242), fresh = initializedPresenter(424242);
@@ -291,6 +297,7 @@ describe('R29 independent interrupted mode transitions', () => {
     expect({ ...presenter.present(changed[759]!, 2) }).toEqual(expected[759]);
   });
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('resets a replaced timeline directly inside an old rejoin without intermediate draws', () => {
     const frames = realFrames([600, 740]), changed = realFrames([]);
     const presenter = initializedPresenter(424242), fresh = initializedPresenter(424242);
@@ -301,6 +308,7 @@ describe('R29 independent interrupted mode transitions', () => {
     expect({ ...presenter.present(changed[759]!, 2) }).toEqual(expected);
   });
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('rejects stale timeline inputs before they can change the active journal', () => {
     const frames = realFrames([600, 740]), presenter = initializedPresenter(424242);
     frames.forEach(frame => { ingestModeEdge(presenter, frame); presenter.present(frame, 1); });
@@ -311,6 +319,7 @@ describe('R29 independent interrupted mode transitions', () => {
     expect({ ...presenter.present(frames[849]!, 2) }).toEqual(expected);
   });
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('keeps the rejoin wake near the drawn hull with short adjacent samples', () => {
     const frames = realFrames([600, 740]), presenter = initializedPresenter(424242);
     const wake = createWorldWakeSamples();

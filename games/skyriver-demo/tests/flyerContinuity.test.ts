@@ -1,3 +1,5 @@
+// @lab-runtime labTrafficState.test.ts#observes admitted hull rows through tier changes
+// The state case checks admitted traffic rows after real tier changes. Pure geometry and path controls remain separate.
 /** Pure traffic continuity checks. Runtime wiring is in trafficTierContinuity.test.ts. */
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -44,6 +46,7 @@ describe('flyer continuity: pure share and boundary controls', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('has continuous values and slopes at both handover and far-fade edges', () => {
     const functions = [hullLodAlpha, farImpostorBrightness,
       (d: number) => sampleDistanceShares(d, 1).nearAlpha,
@@ -84,6 +87,7 @@ const cases = TRAFFIC_APPEARANCE_PROFILES.flatMap((profile, type) => FLYER_MATRI
   FLYER_MATRIX_FACINGS.flatMap(facing => FLYER_MATRIX_TIERS.map(tier => ({ name: profile.name, type, dpr, facing, tier })))));
 
 describe('flyer continuity: full pure distance matrix', () => {
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it.each(cases)('$name DPR$dpr facing$facing $tier: all 159 distance cells', ({ type, dpr, facing, tier }) => {
     const rows = continuityProfile(type, dpr, facing, tier);
     expect(rows).toHaveLength(FLYER_MATRIX_DISTANCES.length);
@@ -96,6 +100,7 @@ describe('flyer continuity: full pure distance matrix', () => {
     expect(continuityViolations(rows)).toEqual([]);
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('covers the low-tier thin-car fade without treating its zero target as a gap', () => {
     for (const dpr of FLYER_MATRIX_DPRS) {
       for (let type = 0; type < TRAFFIC_APPEARANCE_PROFILES.length; type += 1) {
@@ -104,6 +109,7 @@ describe('flyer continuity: full pure distance matrix', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('rejects real evaluator output mutations through the same matrix acceptance path', () => {
     const rows = continuityProfile(0, 1, 0, 'high');
     const at = rows.findIndex(row => row.distanceM === 1200);
@@ -144,6 +150,7 @@ describe('flyer continuity: full pure distance matrix', () => {
     expect(continuityViolations([partial]).some(failure => failure.channel === 'hull distance fade')).toBe(true);
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('keeps physical front and rear source centres fixed across each facing-curve endpoint', () => {
     for (let type = 0; type < TRAFFIC_APPEARANCE_PROFILES.length; type += 1) {
       for (const head of [true, false]) {
@@ -171,6 +178,7 @@ describe('flyer continuity: full pure distance matrix', () => {
 });
 
 describe('flyer continuity: full pipeline boundary values', () => {
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('has C0 and C1 combined-energy limits at smooth handover and far-fade edges', () => {
     const h = 0.02;
     for (const { type, dpr, facing, tier } of cases) {
@@ -215,6 +223,7 @@ describe('flyer continuity: positive source cutoffs and whole evaluator faults',
       expect(result.sourceNormalizedJump).toBeLessThan(FLYER_RESIDUAL_STEP_LIMIT);
     }
   });
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('rejects a discontinuity inside an actual evaluator, using the same transport oracle', () => {
     const rows = continuityProfile(0, 1, 0, 'high');
     const faulty = (input: Parameters<typeof continuityMetrics>[0]) => {
@@ -231,15 +240,19 @@ describe('flyer continuity: positive source cutoffs and whole evaluator faults',
 import { cpuTemporalFailures, trailTemporalFailures, appearanceRetargetFailures } from './support/flyerContinuityTemporal';
 
 describe('flyer continuity: captured temporal state', () => {
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('keeps every tier retarget continuous through the full 1.2s count progression', () => {
     expect(cpuTemporalFailures()).toEqual([]);
   });
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('keeps captured trail coefficients on the live class and distance response', () => {
     expect(trailTemporalFailures()).toEqual([]);
   });
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('keeps full same-car appearance at the retarget instant, including low thin-far cars', () => {
     expect(appearanceRetargetFailures()).toEqual([]);
   });
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('rejects positive emission at the declared zero-alpha low-tier endpoint', () => {
     const rows = continuityProfile(0, 1.25, 180, 'low', true);
     const at = rows.findIndex(row => row.distanceM === 4000);
@@ -255,6 +268,7 @@ import { trafficTrailViewGain } from '../src/render/trafficAppearance';
 import { evaluateSameCarTrafficAppearance } from '../src/render/trafficAppearanceModel';
 
 describe('R33 hull dissolve and R44 constant size contract', () => {
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('uses admitted presence without a second color fade', () => {
     for (const distance of [200, 750, 900, 1190, 1300]) {
       for (const sourceFade of [0, 0.143, 0.5, 1]) {
@@ -304,6 +318,7 @@ describe('R33 hull dissolve and R44 constant size contract', () => {
     expect(zero.uploaded.aCarFade?.[0]).toBe(0);
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('keeps continuous distance fade and scale at the shipped boundaries', () => {
     for (const edge of [750, 1080, 1300]) {
       for (const field of ['fade', 'distanceScale'] as const) {
@@ -319,6 +334,7 @@ describe('R33 hull dissolve and R44 constant size contract', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('rejects physical size collapse and a narrow hull dissolve band', () => {
     const actual = continuityRow({ ...continuityInput(0, 1, 45, 'high', 900), projectedExtentCssPx: 0 });
     const collapsedScale = { ...actual, output: { ...actual.output,

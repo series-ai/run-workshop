@@ -1,3 +1,5 @@
+// @lab-runtime labTrafficState.test.ts#observes admitted hull rows through tier changes
+// The state case checks admitted traffic rows after real tier changes. Pure geometry and path controls remain separate.
 /**
  * @file impostors.test.ts — R18 GPU impostor traffic: the attribute generation is pure and seeded,
  * the paths' shares come out as designed, motion is continuous (no teleports, including across the
@@ -111,6 +113,7 @@ describe('impostor light response', () => {
     expect(partialCpu + partialGpu).toBeLessThan(1);
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('limits CPU fade changes to 0.1 per frame through a full 1.2 s tier transition', () => {
     const frames = Math.round(1.2 * 30);
     const distancesM = [900, 1080, 1190, 1300, 1800];
@@ -255,6 +258,7 @@ describe('R24 same-car light LOD handover', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('guarantees total light conservation and nonnegativity across dense distance/presence grid', () => {
     const out: SameCarLightLod = { nearAlpha: 0, impostorAlpha: 0, totalAlpha: 0 };
     const presences = [0, 0.05, 0.2, 0.5, 0.8, 1];
@@ -273,6 +277,7 @@ describe('R24 same-car light LOD handover', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('enforces zero near share beyond 1300 m at full presence', () => {
     const out: SameCarLightLod = { nearAlpha: 0, impostorAlpha: 0, totalAlpha: 0 };
     for (let distanceM = 1300; distanceM <= 7000; distanceM += 50) {
@@ -282,6 +287,7 @@ describe('R24 same-car light LOD handover', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('reaches strictly zero far brightness and zero impostor share at and beyond 6500 m', () => {
     const out: SameCarLightLod = { nearAlpha: 0, impostorAlpha: 0, totalAlpha: 0 };
     for (const presence of [0, 0.25, 0.5, 0.75, 1]) {
@@ -355,6 +361,7 @@ describe('GPU impostor traffic', () => {
     expect(share.reduce((sum, value) => sum + value, 0)).toBeCloseTo(1, 12);
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('never stacks impostors on one spot (no correlated attributes)', () => {
     const a = deriveImpostorAttributes(DEMO_SEED, 20000);
     const p = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
@@ -372,6 +379,7 @@ describe('GPU impostor traffic', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('moves continuously: no step over 25 m per 1/30 s, across the loop seam included', () => {
     const a = deriveImpostorAttributes(DEMO_SEED, 3000);
     const p = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };

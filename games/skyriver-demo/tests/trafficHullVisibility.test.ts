@@ -8,6 +8,7 @@ import { trafficHullVisibility } from '../src/render/lightHandover';
 import { shippedHullResponse } from './support/flyerContinuityMatrix';
 import { R44_LAMP_PROFILES } from './support/r44LampProfiles';
 
+// @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
 function record(traffic: SkyriverTraffic, carId: number) {
   const streak = traffic.objects.find(object => object.name === 'skyriver.traffic.streaks');
   if (!(streak instanceof Mesh) || !(streak.geometry instanceof InstancedBufferGeometry)) throw Error('R44_STREAK_MISSING');
@@ -72,6 +73,7 @@ function save(name: string, rows: readonly unknown[]): void {
 }
 
 describe('R44 constant hull size and lifecycle coverage: real traffic buffers', () => {
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('keeps unresolved lifecycle and resolved CSS visibility endpoints', () => {
     for (const distance of [200, 750, 900, 1080, 1190, 1300, 1500]) {
       for (const source of [0, 0.143, 0.5, 1]) {
@@ -84,11 +86,13 @@ describe('R44 constant hull size and lifecycle coverage: real traffic buffers', 
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('preserves the six frozen physical lamp profiles', () => {
     expect(TRAFFIC_APPEARANCE_PROFILES.map(profile => ({ name: profile.name,
       front: profile.front, rear: profile.rear }))).toEqual(R44_LAMP_PROFILES);
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it.each([0, 1, 2, 3, 4, 5])('keeps profile %s at its base size through distance fade', profile => {
     const traffic = createTraffic();
     try {
@@ -113,6 +117,7 @@ describe('R44 constant hull size and lifecycle coverage: real traffic buffers', 
     } finally { traffic.dispose(); }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('keeps the same physical hull size at every distance', () => {
     const traffic = createTraffic();
     const rows: ReturnType<typeof record>[] = [];

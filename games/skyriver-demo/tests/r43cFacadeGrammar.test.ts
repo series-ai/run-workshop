@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 import { windowPaneProfile } from '../src/render/structureMaterial';

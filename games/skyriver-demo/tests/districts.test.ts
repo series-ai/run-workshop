@@ -1,3 +1,5 @@
+// @lab-runtime postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
+// The state case binds positive source energy to the real volume pass. Its renderer substitute does not prove GPU pixels.
 /**
  * @file districts.test.ts — R22 acceptance for the render colour districts.
  *
@@ -154,6 +156,7 @@ describe('R22 district model', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('is the same map for the same seed, and a different map for different seeds', () => {
     for (const seed of SEEDS) {
       expect(skyriverDistrictBoundaries(seed)).toEqual(skyriverDistrictBoundaries(seed));
@@ -183,6 +186,7 @@ describe('R22 district model', () => {
     expect(skyriverDistrictIdAt(model, 0)).toBe(0);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('uses a positive modulo, so a negative canyon anchor lands in the same district as its wrap', () => {
     const model = deriveSkyriverDistrictModel(SEED);
     for (let v = -CANYON_LOOP_LENGTH_M * 1.5; v < CANYON_LOOP_LENGTH_M * 1.5; v += 37) {
@@ -266,6 +270,7 @@ describe('R22 equal-luminance recolour', () => {
     expect(Math.max(...hdr)).toBeGreaterThan(1);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('moves the chroma it is asked to move', () => {
     const source = skyriverHexToLinear(0xffb13c);
     const neutral = skyriverRecolorPreservingY(source, SKYRIVER_DISTRICT_UNIT_HUE.cyan, 0);
@@ -279,6 +284,7 @@ describe('R22 equal-luminance recolour', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('keeps the complete sign emission at equal luminance, core squaring included', () => {
     expect(SKYRIVER_SIGN_EMISSION_REFERENCE.gain).toBeCloseTo(SKYRIVER_EMISSIVE_GAIN, 12);
     const source = skyriverHexToLinear(0x2ff2ff);
@@ -456,6 +462,7 @@ describe('R22 sign hue quota', () => {
     expect(assignment.brightAccentProxy).toContain('not a rendered');
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('is a pure function of the finished signs: no sign buffer and no draw sequence moves', () => {
     const model = deriveSkyriverDistrictModel(SEED);
     const { signs, input } = signInputFor(SEED);
@@ -695,6 +702,7 @@ describe('R22 drawn trim sources', () => {
 });
 
 describe('R22 one colour switch', () => {
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('holds the flag once and tells every subscriber about a change', () => {
     const colourSwitch = new SkyriverDistrictColourSwitch();
     expect(colourSwitch.allowed).toBe(true);
@@ -716,6 +724,7 @@ describe('R22 one colour switch', () => {
     expect(haze).toEqual(city);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('starts in the state it was constructed with', () => {
     expect(new SkyriverDistrictColourSwitch(false).allowed).toBe(false);
     expect(new SkyriverDistrictColourSwitch(true).allowed).toBe(true);
@@ -882,6 +891,7 @@ describe('R22 shader colour paths', () => {
     expect(source.impostorFragment).toContain('skyriverDistrictTint( card.rgb * 1.1 * dim * uEmissive, vCardDistrict, DISTRICT_FAR_CARD_SATURATION )');
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('leaves the red warnings and the blue skybridge underlight out of every recolour', () => {
     const untouched = [
       'color += vec3( 1.0, 0.16, 0.12 ) * ( isAntenna * head * blink * 1.5 * EMISSIVE_GAIN );',

@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 /**
  * @file clearance.test.ts — R17 permanent loop-wide clearance: the autopilot camera sphere and the
  * shuttle hull stay outside every drawn concrete mass all the way around the loop (cycle-7: the

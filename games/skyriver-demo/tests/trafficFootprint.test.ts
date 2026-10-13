@@ -28,6 +28,7 @@ function matrixError(a: TrafficSymmetric2, b: TrafficSymmetric2): number {
   return Math.hypot(a[0] - b[0], Math.SQRT2 * (a[1] - b[1]), a[2] - b[2]);
 }
 
+// @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
 function expectMatrix(actual: TrafficSymmetric2, expected: TrafficSymmetric2, limit = 1e-10): void {
   for (const value of actual) expect(Number.isFinite(value)).toBe(true);
   const reference = Math.max(Math.hypot(expected[0], Math.SQRT2 * expected[1], expected[2]), 1e-30);
@@ -54,6 +55,7 @@ describe('R44 physical covariance and principal footprint', () => {
     expectMatrix(trafficPsdRoot([10, 6, 10]), [3, 1, 3]);
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('has exact zero and known rank-one limits without a selected direction', () => {
     expect(trafficPsdRoot([0, 0, 0])).toEqual([0, 0, 0]);
     expectMatrix(trafficPsdRoot([9, 12, 16]), [1.8, 2.4, 3.2]);
@@ -76,6 +78,7 @@ describe('R44 physical covariance and principal footprint', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('retains physical support lengths in independent test directions', () => {
     const right: TrafficProjectionVec2 = [3, 1], up: TrafficProjectionVec2 = [-2, 4];
     const root = trafficPsdRoot(trafficFootprintCovariance(right, up));
@@ -125,6 +128,7 @@ describe('R44 spectral floor limits', () => {
     expectMatrix(trafficSpectralFloor([0, 0, 0], floorHalfCss, blendShare), [floorHalfCss, 0, floorHalfCss]);
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('keeps equal-value derivatives continuous across both principal orders', () => {
     for (const mean of [0.52, 0.6, 0.65, 0.7, 0.78]) {
       for (const delta of [1e-4, 1e-7, 1e-10, 1e-13]) {
@@ -148,6 +152,7 @@ describe('R44 spectral floor limits', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('recovers specified source coordinates from finite floored footprints', () => {
     for (const angle of angles) {
       const footprint = trafficSpectralFloor(knownMatrix(0, 3, angle), floorHalfCss, blendShare);

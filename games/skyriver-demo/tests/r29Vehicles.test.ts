@@ -126,6 +126,7 @@ describe('R29 independent vehicle and presentation contracts', () => {
     expect(skyriverQualityFor(SkyriverQualityTier.High).dpr).toBe(1.25);
   });
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('changes simulation sources only through the D3 procedure with hashed control records', () => {
     for (const [file, sha] of Object.entries(baseline.simHashes)) {
       const bytes = readFileSync(new URL('../src/sim/' + file, import.meta.url));
@@ -158,6 +159,7 @@ describe('R29 independent vehicle and presentation contracts', () => {
     }
   });
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('keeps autopilot poses equal after reverse seeks and fresh presenter creation', () => {
     const samples = baseline.samples.filter(s => s.seed === 424242 && s.alpha === 0.5);
     const presenter = initializedPresenter(424242);
@@ -166,6 +168,7 @@ describe('R29 independent vehicle and presentation contracts', () => {
     for (let i = 0; i < samples.length; i += 1) expect({ ...presenter.present(frame(samples[i]!), 1) }).toEqual(expected[i]);
   });
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('crosses the presentation lap seam without a pose jump', () => {
     const seed = 424242, path = deriveFlightPath(seed);
     const ringLength = Array.from(path.segmentLength).reduce((sum, x) => sum + x, 0);
@@ -184,6 +187,7 @@ describe('R29 independent vehicle and presentation contracts', () => {
     }
   });
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('replays real mode transitions after explicit event ingestion', () => {
     const seed = 424242, config = createSkyriverSimConfig(seed, 'autopilot');
     let previous = createInitialState(config);

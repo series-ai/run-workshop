@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 /**
  * R49 skybridge clearance guard. This is the permanent form of the standalone proof in
  * .plans/skybridges-clearance-proof.md: every skybridge kit box must clear the traffic path

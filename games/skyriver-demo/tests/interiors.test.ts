@@ -1,3 +1,5 @@
+// @lab-runtime postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
+// The state case binds positive source energy to the real volume pass. Its renderer substitute does not prove GPU pixels.
 import { describe, expect, it } from 'vitest';
 
 import { SKYRIVER_EMISSIVE_GAIN } from '../src/render/atmosphere';
@@ -47,6 +49,7 @@ describe('city interior response', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('keeps fractional fade powers finite near the far limit at float precision', () => {
     const f = Math.fround;
     for (const [start, end] of [SKYRIVER_INTERIOR_FADE.full, SKYRIVER_INTERIOR_FADE.near]) {
@@ -84,6 +87,7 @@ describe('city interior response', () => {
     expect(paneOutput).toBeCloseTo(averageOutput, 12);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('scales the original screen source to one third near and blends from the pane mean', () => {
     const farSource = interiorScreenSource(0, 0);
     const nearSource = interiorScreenSource(1, 0);

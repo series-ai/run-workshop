@@ -1,3 +1,5 @@
+// @lab-runtime postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
+// The state case binds positive source energy to the real volume pass. Its renderer substitute does not prove GPU pixels.
 import { describe, expect, it } from 'vitest';
 import {
   CORRIDOR_PROBE_CONSTANTS,
@@ -35,6 +37,7 @@ describe('1-D corridor probe ring and lighting contracts', () => {
     expect(sky[2]).toBeGreaterThan(sky[0]); // blue dominant
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('evaluates ground bounce tracking district primary hue', () => {
     const unitCyan: readonly [number, number, number] = [0.34, 1.76, 1.86];
     const unitMagenta: readonly [number, number, number] = [2.22, 0.41, 1.57];
@@ -53,6 +56,7 @@ describe('1-D corridor probe ring and lighting contracts', () => {
     expect(bounceAmber[0]).toBeGreaterThan(bounceAmber[2]);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('maintains toroidal continuity across loop wrap at 0 and 12800 m', () => {
     const ring = createCorridorProbeRing(424242);
     const sample0 = ring.sample(0, 0, 'high');
@@ -71,6 +75,7 @@ describe('1-D corridor probe ring and lighting contracts', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('tracks district bounce change across district boundary', () => {
     const ring = createCorridorProbeRing(424242);
     // Boundary 1 is near 3400 m (ice-towers cyan -> market magenta)
@@ -81,6 +86,7 @@ describe('1-D corridor probe ring and lighting contracts', () => {
     expect(undersidesMagenta[0]).toBeGreaterThan(undersidesCyan[0]);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('collapses low tier to single global ambient without lifting negative normal bounce', () => {
     const ring = createCorridorProbeRing(424242);
     const low0 = ring.sample(1000, 0, 'low');

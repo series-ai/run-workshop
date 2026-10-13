@@ -1,3 +1,5 @@
+// @lab-runtime labTrafficState.test.ts#observes admitted hull rows through tier changes
+// The state case checks admitted traffic rows after real tier changes. Pure geometry and path controls remain separate.
 /** R26 source contracts. These tests use actual seeded traffic, not GPU output. */
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -116,6 +118,7 @@ function count(list: Counts[], path: number, bits: number): void {
 }
 
 describe('R26 fork visibility contracts', () => {
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('keeps all 80000 spawn, speed, convoy, passing, fork and hop records unchanged', () => {
     for (const before of BEFORE) {
       const model = renderTrafficModel(before.seed);
@@ -290,6 +293,7 @@ describe('R26 fork visibility contracts', () => {
   it('keeps mirrored 600 m ramps with continuous position, slope and analytic curvature', () => {
     for (const before of BEFORE) {
       const model = renderTrafficModel(before.seed);
+      // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
       model.forks.forEach((forks, path) => forks.forEach((fork, f) => {
         for (const d of [0, 120, 240, 360, 480, 600]) {
           const entry = offset(model, path, f, fork.startM + d);

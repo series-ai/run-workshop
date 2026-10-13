@@ -1,3 +1,5 @@
+// @lab-runtime labTrafficState.test.ts#observes admitted hull rows through tier changes
+// The state case checks admitted traffic rows after real tier changes. Pure geometry and path controls remain separate.
 /**
  * @file trails.test.ts — R17: light trails stay rods (cycle-7: long thin trails read as lane lines).
  * The browser road-gate probe measures the on-screen ratio; this holds the limits it relies on.

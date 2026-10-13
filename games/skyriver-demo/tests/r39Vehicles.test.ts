@@ -188,6 +188,7 @@ describe('R39 independent physical vehicle output', () => {
     }
   });
 
+  // @lab-companion r39Vehicles.test.ts#closes both bus window to body and window to roof side joints
   it('keeps both rear roof chamfer triangles visible from above', () => {
     const g = geometry('skyriver.traffic.bus');
     for (const side of [-1, 1]) {
@@ -205,6 +206,7 @@ describe('R39 independent physical vehicle output', () => {
     }
   });
 
+  // @lab-companion r39Vehicles.test.ts#closes both bus window to body and window to roof side joints
   it('closes the bus front window and roof lip with real surfaces', () => {
     const g = geometry('skyriver.traffic.bus');
     for (const x of [-0.98, -0.5, 0, 0.5, 0.98])

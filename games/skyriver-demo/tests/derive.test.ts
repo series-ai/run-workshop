@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 /**
  * @file derive.test.ts — seeded derivation sanity for the Skyriver sim (plan T2).
  *
@@ -29,10 +31,12 @@ import {
 import { CHASM_BOUNDS } from '../src/sim/systems';
 
 describe('deriveCityLayout', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('is pure: the same seed gives a structurally identical layout', () => {
     expect(deriveCityLayout(4242)).toStrictEqual(deriveCityLayout(4242));
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('varies with the seed', () => {
     expect(deriveCityLayout(4242)).not.toStrictEqual(deriveCityLayout(4243));
   });
@@ -55,6 +59,7 @@ describe('deriveCityLayout', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('leaves the flight corridor clear, so the canyon is flyable', () => {
     const layout = deriveCityLayout(7);
 
@@ -84,6 +89,7 @@ describe('deriveCityLayout', () => {
     expect(tallest).toBeLessThanOrEqual(layout.maxHeight);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('holds plain data only, with no renderer types', () => {
     const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'sim', 'derive.ts'), 'utf8');
 
@@ -93,6 +99,7 @@ describe('deriveCityLayout', () => {
 });
 
 describe('deriveTrafficParams', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('is pure: the same seed and count give identical arrays', () => {
     const left = deriveTrafficParams(99, 2400);
     const right = deriveTrafficParams(99, 2400);
@@ -105,6 +112,7 @@ describe('deriveTrafficParams', () => {
     expect([...left.archetype]).toStrictEqual([...right.archetype]);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('varies with the seed', () => {
     expect([...deriveTrafficParams(99, 512).phase]).not.toStrictEqual([...deriveTrafficParams(100, 512).phase]);
   });
@@ -145,18 +153,21 @@ describe('deriveTrafficParams', () => {
     expect(bandsSeen.size).toBe(TRAFFIC_BAND_COUNT);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('uses all three archetypes', () => {
     const traffic = deriveTrafficParams(99, 2400);
 
     expect(new Set(traffic.archetype).size).toBe(TRAFFIC_ARCHETYPE_COUNT);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects an out-of-contract car count loudly', () => {
     expect(() => deriveTrafficParams(99, 0)).toThrow(/SKYRIVER_TRAFFIC_COUNT_INVALID/u);
     expect(() => deriveTrafficParams(99, 1.5)).toThrow(/SKYRIVER_TRAFFIC_COUNT_INVALID/u);
     expect(() => deriveTrafficParams(99, TRAFFIC_MAX_CARS + 1)).toThrow(/SKYRIVER_TRAFFIC_COUNT_INVALID/u);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects a seed that is not a 32-bit integer', () => {
     expect(() => deriveTrafficParams(1.5, 10)).toThrow(/SKYRIVER_SEED_INVALID/u);
     expect(() => deriveCityLayout(-1)).toThrow(/SKYRIVER_SEED_INVALID/u);

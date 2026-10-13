@@ -1,3 +1,5 @@
+// @lab-runtime labUiState.test.ts#uses session mode transitions and measured startup time in UI values
+// The state case drives UI values from a real session. Browser boot timing remains a separate evidence check.
 /**
  * @file firstFrameMeasurement.test.ts — verification of the firstFrameMs measurement contract.
  *
@@ -30,6 +32,7 @@ describe('firstFrameMs measurement and anchor contract', () => {
     expect(firstFrameMs).toBe(1600);
   });
 
+  // @lab-companion labUiState.test.ts#uses session mode transitions and measured startup time in UI values
   it('clamps firstFrameMs to zero if anchor is in the future', () => {
     const fakeNow = 1000;
     const futureAnchor = 2000;
@@ -37,6 +40,7 @@ describe('firstFrameMs measurement and anchor contract', () => {
     expect(firstFrameMs).toBe(0);
   });
 
+  // @lab-companion labUiState.test.ts#uses session mode transitions and measured startup time in UI values
   it('guarantees agreement between harness wall clock and firstFrameMs within 200 ms', () => {
     // Simulate navigation start at t0
     const t0 = 10000;

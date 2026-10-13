@@ -343,6 +343,7 @@ describe('standalone traffic continuity sweep', () => {
   // on a wrong 'hidden' verdict (the conservative sphere called a 35 px car hidden at steep angles,
   // and an extent gate zeroed the twin at the far handover). The gate is now the camera's behind
   // test, and the hull/twin split keeps the distance and extent curves it already had.
+  // @lab-companion trafficContinuitySweep.test.ts#runs every scenario, angle, velocity and facing with real coverage
   it('keeps resolved cars continuous: no blink, no teleport, one-way transitions only', () => {
     expect(found, `continuity sweep: ${found.length} violations`).toEqual([]);
   });

@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -29,6 +31,7 @@ describe('R41 permanent tower census', () => {
     for (const row of cohort.rows) expect(row.baselineFingerprint).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('keeps the complete capture archive with its recorded hash', () => {
     const bytes = readFileSync(new URL('../tools/render-evidence/tower-cohort-baseline.zip', import.meta.url));
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(cohort.archive.sha256);

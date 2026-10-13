@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,12 +20,14 @@ const owner = (mass: typeof DATA[number]['masses'][number]) => mass.materialOwne
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 describe('R36 retained child mass support from actual c6 occurrences', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(DATA)('keeps each exact source occurrence once at seed $oracle.seed', ({ oracle, matching }) => {
     expect(matching.missing).toEqual([]); expect(matching.matched).toHaveLength(oracle.retainedCount);
     expect(new Set(matching.matched.map(row => row.finalIndex)).size).toBe(oracle.retainedCount);
     expect(hash(matching.matched.map(row => [row.record.originalIndex, row.mass]))).toBe(oracle.indexedRetainedInventorySha256);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(DATA)('passes every original support witness with the same oracle at seed $oracle.seed', ({ oracle, matching, witnesses }) => {
     expect(matching.missing).toEqual([]);
     let supported = 0, foundation = 0, inherited = 0, edgeOnly = 0;
@@ -40,6 +44,7 @@ describe('R36 retained child mass support from actual c6 occurrences', () => {
     expect({ supported, foundation, inherited, edgeOnly }).toEqual({ supported: oracle.counts.supported, foundation: oracle.counts.foundation, inherited: oracle.counts.inheritedUnsupported, edgeOnly: oracle.counts.edgeOnly });
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(DATA)('does not detach any previously supported retained child at seed $oracle.seed', ({ oracle, masses, matching, boxes, contact }) => {
     expect(matching.missing).toEqual([]);
     const lost: unknown[] = []; let checked = 0, sameOwnerLostWithForeignContact = 0;
@@ -65,6 +70,7 @@ describe('R36 retained child mass support from actual c6 occurrences', () => {
     expect(matchRetainedMassOccurrences(data.records, removed).missing.length).toBeGreaterThan(0);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects physical detachment and corner-only contact', () => {
     const data = DATA[0]!, supported = data.matching.matched.find(row => row.record.baselineClass === 'supported');
     if (!supported || supported.record.witnessHostIndex === null) throw new Error('R36_CHILD_CONTROL_SOURCE');

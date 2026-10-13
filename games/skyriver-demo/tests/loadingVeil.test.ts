@@ -1,3 +1,5 @@
+// @lab-runtime labUiState.test.ts#uses session mode transitions and measured startup time in UI values
+// The state case drives UI values from a real session. Browser boot timing remains a separate evidence check.
 /**
  * @file loadingVeil.test.ts — the startup loading veil reports real boot phases.
  *
@@ -154,6 +156,7 @@ describe('startup loading veil DOM and anchor behavior', () => {
     expect((root as unknown as MockElement).children).not.toContain(veil.element as unknown as MockElement);
   });
 
+  // @lab-companion labUiState.test.ts#uses session mode transitions and measured startup time in UI values
   it('updates stage details when setStage is called', () => {
     const { root } = createMockRoot();
     const veil = createLoadingVeil(root);

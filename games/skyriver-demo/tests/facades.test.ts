@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -40,6 +42,7 @@ const reservation = (overrides: Partial<FacadeReservation> = {}): FacadeReservat
 });
 
 describe('facade geometry', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('fits a full sign at the exact face margin and rejects narrow or vertical overruns', () => {
     expect(facadeFaceContains(face(), { u0: -96, u1: 96, y0: 104, y1: 896 })).toBe(true);
     expect(facadeFaceContains(face({ u0: -30, u1: 30 }), { u0: -27, u1: 27, y0: 200, y1: 300 })).toBe(false);
@@ -83,6 +86,7 @@ describe('facade geometry', () => {
     expect(facadeReservationsConflict(heroUnion, { ...heroUnion, u0: 20, u1: 30 }, 1000)).toBe(false);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('exempts only blades in one planned row and spaces different hero compositions', () => {
     const rowBlade = reservation({ role: 'hero', compositionId: 'hero-row-1', u0: 0, u1: 6, y0: 0, y1: 400, heightM: 400 });
     const sameRowBlade = { ...rowBlade, u0: 38, u1: 44 };

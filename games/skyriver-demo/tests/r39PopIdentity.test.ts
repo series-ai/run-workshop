@@ -277,6 +277,7 @@ describe('R39 independent real-buffer pop identity', () => {
     } finally { traffic.dispose(); }
   });
 
+  // @lab-companion r39PopIdentity.test.ts#rejects packed-slot identity after a real-buffer repack fault
   it.each([[0.3499, 0], [0.3501, 1]])('keeps the actual same-ID fade limit at step %f', (step, expected) => {
     const { traffic, project } = setup();
     try {

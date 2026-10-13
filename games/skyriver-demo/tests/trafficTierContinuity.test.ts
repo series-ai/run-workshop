@@ -4,6 +4,7 @@ import { InstancedBufferAttribute, InstancedBufferGeometry, Mesh, Vector3 } from
 import { carTrafficPlan, type CarPlan, createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
 import type { SkyriverTraffic, TrafficQuality } from '../src/render/trafficTypes';
 
+// @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
 function carRecord(traffic: SkyriverTraffic, id: number) {
   const mesh = traffic.objects.find(object => object.name === 'skyriver.traffic.streaks');
   if (!(mesh instanceof Mesh) || !(mesh.geometry instanceof InstancedBufferGeometry)) throw new Error('R33_REAL_STREAK_BATCH_MISSING');
@@ -48,6 +49,7 @@ describe('flyer continuity: actual interrupted tier transitions', () => {
     } finally { traffic.dispose(); }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('keeps newly requested close IDs pending through low-high-medium requests', () => {
     const reference = createTraffic(), traffic = createTraffic(TRAFFIC_QUALITY_TIERS.low);
     try {
@@ -67,6 +69,7 @@ describe('flyer continuity: actual interrupted tier transitions', () => {
     } finally { reference.dispose(); traffic.dispose(); }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it.each(['low', 'medium'] as const)('retains the still-fading CPU population when the request is %s', tier => {
     const traffic = createTraffic(), camera = { x: 0, y: 1500, z: 0 };
     try {
@@ -78,6 +81,7 @@ describe('flyer continuity: actual interrupted tier transitions', () => {
     } finally { traffic.dispose(); }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('keeps the requested high count after a high-to-low-to-high interruption', () => {
     const traffic = createTraffic(), camera = { x: 0, y: 1500, z: 0 };
     try {

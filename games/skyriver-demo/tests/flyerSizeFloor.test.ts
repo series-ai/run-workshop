@@ -115,6 +115,7 @@ describe('R28b actual material floor', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('equals the real size or minimum outside the twenty-percent neighbourhood', () => {
     for (const minimum of [0.65, 2, 41]) {
       for (const ratio of [0, 0.4, 0.8, 1.2, 1.6, 10]) {
@@ -123,6 +124,7 @@ describe('R28b actual material floor', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('has continuous first derivatives at both ends and at the crossover', () => {
     for (const minimum of [0.65, 2, 41]) {
       const h = minimum * 1e-6;
@@ -157,6 +159,7 @@ describe('R28b actual material floor', () => {
 });
 
 describe('R28b actual pixel-box algebra', () => {
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('matches numerical integration of the independent compact quartic kernel', () => {
     for (const centre of [-2, -1.1, -1, -0.7, -0.3, 0, 0.25, 0.8, 1, 1.2, 2]) {
       for (const halfPixel of [0.01, 0.1, 0.5, 1, 2]) {
@@ -166,6 +169,7 @@ describe('R28b actual pixel-box algebra', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('preserves axis-aligned total pair energy across separation and pixel phase', () => {
     // Integral from -1 to 1 of the independent quartic kernel is 16/15.
     for (const [hx, hy] of [[0.65, 0.65], [0.6825, 0.9], [1, 2.4], [3, 0.65]] as const) {
@@ -178,6 +182,7 @@ describe('R28b actual pixel-box algebra', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('keeps coincident pair peak equal to one kernel and separated peak below one', () => {
     const core = integral(0, 0.5 / 0.65);
     expect(pairWeight * (core + core)).toBeCloseTo(core, 12);
@@ -197,6 +202,7 @@ describe('R28b actual pixel-box algebra', () => {
 });
 
 describe('R28b actual shared floor gain', () => {
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('uses the actual principal-radius expression for rotated matrices', () => {
     for (const angle of [0, 0.13, Math.PI / 4, Math.PI / 2, 2.3]) {
       for (const high of [0.4, 0.8, 0.9, 1, 1.1, 1.2, 4]) {
@@ -230,6 +236,7 @@ describe('R28b actual shared floor gain', () => {
     expect(independentBranch).not.toMatch(/\b(?:handover|uBand)\b/);
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('has continuous first derivatives at the scalar extent thresholds', () => {
     // This tests the scalar extent curve. max(x,y) is not jointly C1 at x=y.
     for (const minimum of [0.65, 2, 41]) {
@@ -433,6 +440,7 @@ const badCameras = [
 ];
 
 describe('R28b independent physical frustum bound', () => {
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('bounds the original constructor lamp vertices and extra physical trail length', () => {
     for (const [type, vertices] of physicalVertices.entries()) {
       const realRadius = Math.max(...vertices.map(v => v.length()));
@@ -480,6 +488,7 @@ describe('R28b independent physical frustum bound', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('keeps physical corners and plane crossings at all six boundaries with skew projections', () => {
     for (const camera of [cameraForGuard(), cameraForGuard(62, 390 / 844), cameraForGuard(90, 390 / 844, true)]) {
       const frustum = independentFrustum(camera);
@@ -497,6 +506,7 @@ describe('R28b independent physical frustum bound', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('covers the floor, filter, and trail cap padding without changing physical dimensions', () => {
     for (const pixelM of [1e-5, 0.01, 1, 20]) {
       const minimum = 0.65 * pixelM;

@@ -1,3 +1,5 @@
+// @lab-runtime postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
+// The state case binds positive source energy to the real volume pass. Its renderer substitute does not prove GPU pixels.
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -24,6 +26,7 @@ import {
 } from '../src/render/depthFade';
 
 describe('R20 visibility response', () => {
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('linearizes perspective depth across near, middle, and far view distances', () => {
     const near = 1;
     const far = 14000;
@@ -86,6 +89,7 @@ describe('R20 contact shading and haze', () => {
     expect(contactTopEdgeFactor(0, false)).toBe(1);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('widens midband haze without lifting the low gate or changing the legacy path', () => {
     const oldAtHighMid = Math.exp(-(((1500 - SKYRIVER_FOG_MIDBAND.center) / SKYRIVER_FOG_MIDBAND.legacySpread) ** 2));
     expect(skyriverFogMidbandResponse(1500, false)).toBeCloseTo(oldAtHighMid, 12);
@@ -419,6 +423,7 @@ describe('R23 depth snapshot: the beam fade and the volume are separate readers'
     });
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('skips the copy when neither reader wants it', () => {
     const { fake, source, snapshot, camera } = createSnapshot();
     snapshot.setSnapshotRequired(false);
@@ -434,6 +439,7 @@ describe('R23 depth snapshot: the beam fade and the volume are separate readers'
     expect(snapshot.canCaptureOpaqueDepth()).toBe(true);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('reports no capability on a context that cannot copy depth, before any capture runs', () => {
     // What the composition plan reads BEFORE the frame's own capture: a capability, so there is no
     // first-frame chicken and egg. A WebGL 1 context can never produce the snapshot.
@@ -442,6 +448,7 @@ describe('R23 depth snapshot: the beam fade and the volume are separate readers'
     expect(snapshot.opaqueSnapshotValid()).toBe(false);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('drops the capability after a copy failure, so the next frame plans legacy', () => {
     const { fake, source, snapshot, camera } = createSnapshot();
     snapshot.setSnapshotRequired(true);
@@ -531,6 +538,7 @@ describe('R21 depth snapshot capture', () => {
     expect(fake.copies).toEqual([]);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('uses the public copy path for a layout the adapter does not own', () => {
     const fake = createFakeRenderer();
     const source = new THREE.WebGLRenderTarget(8, 4);
@@ -631,6 +639,7 @@ describe('R21 depth snapshot capture', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('keeps the fade off and copies nothing without WebGL 2', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
@@ -645,6 +654,7 @@ describe('R21 depth snapshot capture', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('skips the copy when the frame does not own the active render target', () => {
     const { fake, source, snapshot, camera } = createSnapshot();
     const other = new THREE.WebGLRenderTarget(8, 4);

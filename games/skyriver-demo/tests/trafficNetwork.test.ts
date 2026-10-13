@@ -1,3 +1,5 @@
+// @lab-runtime labTrafficState.test.ts#observes admitted hull rows through tier changes
+// The state case checks admitted traffic rows after real tier changes. Pure geometry and path controls remain separate.
 /**
  * @file trafficNetwork.test.ts — R21 living traffic: the shared render traffic model.
  *
@@ -149,6 +151,7 @@ describe('R21 traffic model: seeds and placement', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('never leaks one seed\'s branches into another, and rebuilds the same table', () => {
     const model0VariantRow = bakedPathRow(0, 1);
     const first = renderTrafficModel(HELD_OUT_SEEDS[0]!);
@@ -617,6 +620,7 @@ describe('R21 course changes', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('keeps a car\'s role, route and speed independent of the tier it is drawn in', () => {
     const plan: CarPlan = { role: 'free', stream: 255 };
     const other: CarPlan = { role: 'free', stream: 255 };
@@ -729,6 +733,7 @@ describe('R21 stated limits', () => {
     expect(worstSlope).toBeGreaterThan(0.5);
   });
 
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('never makes the corridor guard work harder on a branch than on the main line', () => {
     const sample = { cx: 0, cy: 0, sx: 0, sy: 0 };
     for (const seed of HELD_OUT_SEEDS) {
@@ -762,6 +767,7 @@ describe('R21 stated limits', () => {
 });
 
 describe('R21 shared sampling and shader contract', () => {
+  // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
   it('samples the baked table by the same rule on the CPU and in the shader', () => {
     const model = renderTrafficModel(HELD_OUT_SEEDS[3]!);
     const sample = { cx: 0, cy: 0, sx: 0, sy: 0 };

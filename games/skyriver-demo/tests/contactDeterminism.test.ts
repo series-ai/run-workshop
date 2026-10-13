@@ -74,6 +74,7 @@ describe('Contact Determinism Invariant (D2)', () => {
     }
   });
 
+  // @lab-companion contactDeterminism.test.ts#straight execution produces deterministic contact, deflection, and shield event without penetration
   it('replay determinism: running the identical trace produces strictly equal states', () => {
     const runA = runContactTrace(60, SEED);
     const runB = runContactTrace(60, SEED);
@@ -98,6 +99,7 @@ describe('Contact Determinism Invariant (D2)', () => {
     }
   });
 
+  // @lab-companion contactDeterminism.test.ts#straight execution produces deterministic contact, deflection, and shield event without penetration
   it('hydration determinism: encodes and decodes contact state with bounded checkpoint size', () => {
     const { states, contactTicks } = runContactTrace(60, SEED);
     const contactTick = contactTicks[0]!;
@@ -162,6 +164,7 @@ describe('Contact Determinism Invariant (D2)', () => {
     expect(hydrated).toEqual(state);
   });
 
+  // @lab-companion contactDeterminism.test.ts#straight execution produces deterministic contact, deflection, and shield event without penetration
   it('boosted swept-contact trace prevents tunnel-through and guarantees non-negative clearance', () => {
     const boxes = indexedDrawnBoxes(SEED);
     const config = createSkyriverSimConfig(SEED, 'freefly');
@@ -182,6 +185,7 @@ describe('Contact Determinism Invariant (D2)', () => {
     }
   });
 
+  // @lab-companion contactDeterminism.test.ts#straight execution produces deterministic contact, deflection, and shield event without penetration
   it('quantization clearance recheck invariant holds across all contact states', () => {
     const { states } = runContactTrace(60, SEED);
     const boxes = indexedDrawnBoxes(SEED);

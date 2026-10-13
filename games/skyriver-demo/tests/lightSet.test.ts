@@ -113,6 +113,7 @@ describe('R23 stable light identity', () => {
     for (const entry of pool.slice(0, 4)) expect(entry.id).toBe(`${heroKey}#${entry.ordinal}`);
   });
 
+  // @lab-companion lightSet.test.ts#keeps a hero wall’s four blades four separate sources
   it('is stable across rebuilds and unaffected by selection order', () => {
     const sources = [sign({ id: 'a|0|0' }), sign({ id: 'a|0|0' }), trim({ id: 'trim:3:9', role: 'trim-flood' })];
     const first = skyriverBuildLightPool({ sources, beams: [beam(0)] });
@@ -158,6 +159,7 @@ describe('R23 source energy', () => {
     expect(coefficients.pulseMean).toBe(0.85);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('keeps both colour states on every record, so the shared flag is read at upload time', () => {
     const pool = skyriverBuildLightPool({
       sources: [sign({ id: 's|0|0' }), trim({ id: 'trim:2:4', role: 'trim-band-cold' })],
@@ -230,6 +232,7 @@ describe('R23 source-to-scatter unit proxy', () => {
     expect(skyriverScatterResponse(100, -10)).toBeCloseTo(1, 12);
   });
 
+  // @lab-companion lightSet.test.ts#applies each gain exactly once, and never re-scales sign emission
   it('responds linearly when the source RGB doubles at fixed geometry', () => {
     // The failure squared brightness: energy carried Y(emission) and was multiplied into the RGB
     // again. Doubling the source must double the rank and the radiance, never quadruple it.
@@ -528,6 +531,7 @@ describe('R23 bounded selection', () => {
    *
    * The walk is the evidence: a pure-ranker loop never touches the hold at all.
    */
+  // @lab-companion lightSet.test.ts#keeps every source id continuous over a camera walk across three refresh buckets
   function walkWorstStep(options: {
     readonly selection: SkyriverLightSelection;
     readonly frames: number;
@@ -563,6 +567,7 @@ describe('R23 bounded selection', () => {
     return { worstStep, worstId, entries, exits, ids: seen.size };
   }
 
+  // @lab-companion lightSet.test.ts#keeps every source id continuous over a camera walk across three refresh buckets
   it('keeps every id continuous when the candidate set turns over fast', () => {
     // The harsh case the ramp exists for: a source outside the live candidate set is NOT being
     // scored, so at the next bucket refresh it can enter already far above the boundary. The live
@@ -631,6 +636,7 @@ describe('R23 bounded selection', () => {
     expect(selection.stats().worstWeightStep).toBeLessThanOrEqual(SKYRIVER_LIGHT_WEIGHT_MAX_STEP + 1e-12);
   });
 
+  // @lab-companion lightSet.test.ts#keeps every source id continuous over a camera walk across three refresh buckets
   it('never reuses a slot before the leaving source has reached zero', () => {
     // "No pop" is exactly this: an uploaded id is never replaced while it still carries light.
     const pool = skyriverBuildLightPool({ sources: manySigns(80), beams: [] });
@@ -727,6 +733,7 @@ describe('R23 bounded selection', () => {
     expect(cone.lengthM).toBe(2600);
   });
 
+  // @lab-companion lightSet.test.ts#keeps a hero wall’s four blades four separate sources
   it('never lights the air from a sign that is not drawn', () => {
     // The getter omits removed signs and hero-cleared trims, so the pool cannot contain them.
     const pool = skyriverBuildLightPool({ sources: [], beams: [] });

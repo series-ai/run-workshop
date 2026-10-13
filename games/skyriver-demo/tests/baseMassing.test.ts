@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 /**
  * @file baseMassing.test.ts — R27 low-city base sprawl independent contracts:
  * validates asymmetric skirts, lower infill subgrids, covered links, equipment,
@@ -400,6 +402,7 @@ describe('R27 base sprawl: skirt roof exposure against old low architecture', ()
     expect(exposedShare).toBeGreaterThanOrEqual(0.80);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(TEST_SEEDS)('strictly verifies zero skirts are wholly buried within old low architecture for seed %i', (seed) => {
     const layout = presentCityLayout(deriveCityLayout(seed));
     const allMasses = deriveCityMasses(layout);
@@ -574,6 +577,7 @@ function roofFootprintsOverlap(a: PlacedBox, b: PlacedBox): boolean {
 }
 
 describe('R27 base sprawl: added roof plane separation', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(TEST_SEEDS)('separates overlapping added world roof planes by at least 0.25 m for seed %i', (seed) => {
     const layout = presentCityLayout(deriveCityLayout(seed));
     const masses = deriveCityMasses(layout);

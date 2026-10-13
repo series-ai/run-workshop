@@ -1,3 +1,5 @@
+// @lab-runtime labUiState.test.ts#uses session mode transitions and measured startup time in UI values
+// The state case drives UI values from a real session. Browser boot timing remains a separate evidence check.
 /**
  * @file hud.test.ts — mode-aware help text and prominent mode badge behavior.
  *

@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 import { finsPilastersTaper, FINS_PILASTERS_GRADIENT, FINS_PILASTERS_GRADIENT_GLSL } from '../src/render/structureMaterial';
@@ -18,12 +20,14 @@ describe('R43c part 2 fins and pilasters', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('modulates bay fin phase with the tower seed so neighbours show different rib rhythms', () => {
     const v0 = finsPilastersTaper(0.35, 0.0);
     const v1 = finsPilastersTaper(0.35, 0.8);
     expect(v0).not.toBeCloseTo(v1, 3);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('strips cleanly so the frozen pane grammar stays binding', () => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
     const stripped = withoutR43cFinsPilasters(source);

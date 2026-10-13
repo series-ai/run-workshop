@@ -289,6 +289,7 @@ describe('R23 stage role registry', () => {
     expect(registry.coverage(scene).unregistered).toEqual(['undeclared']);
   });
 
+  // @lab-companion postChain.test.ts#draws every declared mesh exactly once across the two stages
   it('refuses a conflicting re-declaration rather than silently reclassifying', () => {
     const object = mesh('city.towers', 'opaque');
     expect(() => skyriverDeclareStageRole(object, 'transparent'))
@@ -387,6 +388,7 @@ describe('R23 opaque and transparent stages', () => {
     expect(plume.visible).toBe(true);
   });
 
+  // @lab-companion postChain.test.ts#draws every declared mesh exactly once across the two stages
   it('respects an already hidden mesh and never restores it to visible', () => {
     const { scene, registry, hiddenCard } = buildScene();
     const { opaque, transparent } = stages(scene, registry);
@@ -396,6 +398,7 @@ describe('R23 opaque and transparent stages', () => {
     expect(renderer.drawnLabels()).not.toContain('city.farCards');
   });
 
+  // @lab-companion postChain.test.ts#draws every declared mesh exactly once across the two stages
   it('keeps the analytic haze when the plan has no volume pass to replace it', () => {
     // The opaque stage's bypass used to be the constant `() => true`, so the shared haze and the
     // far card's layer haze were dropped whether or not anything was going to march absorption.
@@ -466,6 +469,7 @@ describe('R23 opaque and transparent stages', () => {
     expect(renderer.draws).toHaveLength(4);
   });
 
+  // @lab-companion postChain.test.ts#draws every declared mesh exactly once across the two stages
   it('bypasses analytic fog in the opaque stage only, and clears it for the transparent stage', () => {
     const { scene, registry } = buildScene();
     const { opaque, transparent, fog } = stages(scene, registry);
@@ -518,6 +522,7 @@ describe('R23 opaque and transparent stages', () => {
     expect(depthFade.beginIsSuppressed()).toBe(false);
   });
 
+  // @lab-companion postChain.test.ts#draws every declared mesh exactly once across the two stages
   it('holds the same readBuffer and depth attachment across both stages', () => {
     const { scene, registry } = buildScene();
     const { opaque, transparent } = stages(scene, registry);
@@ -530,6 +535,7 @@ describe('R23 opaque and transparent stages', () => {
     expect(after?.depthTextureUuid).toBe(readBuffer.depthTexture!.uuid);
   });
 
+  // @lab-companion postChain.test.ts#draws every declared mesh exactly once across the two stages
   it('restores every piece of state exactly, including after a throw mid-draw', () => {
     const { scene, registry } = buildScene();
     const background = new THREE.Color(0x123456);
@@ -558,6 +564,7 @@ describe('R23 opaque and transparent stages', () => {
     expect(depthFade.beginIsSuppressed()).toBe(false);
   });
 
+  // @lab-companion postChain.test.ts#draws every declared mesh exactly once across the two stages
   it('never swaps the composer buffers', () => {
     const { scene, registry } = buildScene();
     const { opaque, transparent } = stages(scene, registry);
@@ -707,6 +714,8 @@ describe('R23 volume fog pass', () => {
     expect(pass.referenceEvidence().blend.dstAlpha).toBe(THREE.OneFactor);
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('restores every blend field it changed for the probe, and on a fault', () => {
     const material = pass.componentBindings().raymarch;
     const before = {
@@ -1042,6 +1051,8 @@ describe('R23 volume fog pass', () => {
     expect(pass.stats().referencePhasesCompleted).toBe(16);
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('restores autoClear exactly, including when a draw throws mid-pass', () => {
     const frame = {
       wallDeltaS: 1 / 60,
@@ -1225,6 +1236,8 @@ describe('R23 volume fog pass', () => {
     expect(bound[0]!.kind).toBe(0);
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('doubles the bound radiance when the source RGB doubles, and never squares it', () => {
     const single = bindSources([heroBlade]).bound[0]!;
     const doubled = bindSources([{
@@ -1372,6 +1385,7 @@ describe('R23 analytic fog bypass', () => {
       .toContain('skyriverFogColor(), haze * skyriverFogBypassGate()');
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
   it('is off by default, and only the opaque stage ever sets it', () => {
     setSkyriverFogBypass(false);
     expect(skyriverFogBypassed()).toBe(false);
@@ -1495,6 +1509,7 @@ describe('R23 composition plan', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
   it('keeps the staged frame inside 32 draws and the legacy frame exactly at the ceiling', () => {
     const sceneDrawsHigh = 18;
     const staged = plan(SkyriverQualityTier.High, true);
@@ -1505,6 +1520,7 @@ describe('R23 composition plan', () => {
     expect(sceneDrawsHigh + legacy.postDraws).toBe(32);
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
   it('is idempotent and bloom-ease safe: mid-ease, the plan never enables two bloom passes', () => {
     for (const tier of [SkyriverQualityTier.High, SkyriverQualityTier.Medium, SkyriverQualityTier.Low]) {
       for (const chain of SKYRIVER_PRESENTATION_CHAINS) {
@@ -1593,6 +1609,7 @@ describe('R23 composition plan: depth availability', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
   it('never claims a blocker on a chain or tier that was not asking to be staged', () => {
     // Low and the legacy chains are legacy by choice, not because depth is missing. Reporting a
     // blocker there would make the fallback record meaningless.
@@ -1677,6 +1694,7 @@ describe('R23 composition plan: step and cloud overrides', () => {
     }).clouds).toBe(0);
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
   it('stays pure and idempotent with the overrides in place', () => {
     for (const steps of [null, 8, 12]) {
       for (const clouds of [null, 0, 320]) {
@@ -1762,6 +1780,7 @@ describe('R23 presentation chain', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
   it('never enables two bloom implementations, and reports no mips when neither runs', () => {
     for (const tier of [SkyriverQualityTier.High, SkyriverQualityTier.Medium, SkyriverQualityTier.Low]) {
       for (const chain of SKYRIVER_PRESENTATION_CHAINS) {
@@ -1780,6 +1799,7 @@ describe('R23 presentation chain', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
   it('keeps every normal chain inside the 32-draw frame budget', () => {
     // Arithmetic over the declared constants, as the budget check above is. The browser frame is
     // the acceptance evidence.
@@ -1818,6 +1838,7 @@ describe('R23 presentation chain', () => {
     expect(diagnostic.mode).toBe('legacy');
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
   it('restores the default settings when the default chain is selected again', () => {
     // "Restore cleanly" means every chain-dependent value comes back, not just the bloom choice.
     for (const tier of [SkyriverQualityTier.High, SkyriverQualityTier.Medium, SkyriverQualityTier.Low]) {
@@ -1834,12 +1855,14 @@ describe('R23 presentation chain', () => {
 // --- presented source time (R23 repair) ---------------------------------------------------------
 
 describe('R23 presented source time', () => {
+  // @lab-companion postChain.test.ts#needs the presented-time check to drop history on a seek with a fixed camera
   it('detects a tick that moves backwards', () => {
     expect(skyriverSourceTimeReversed(120, 0.5, 119, 0.5)).toBe(true);
     expect(skyriverSourceTimeReversed(120, 0.5, 0, 0)).toBe(true);
     expect(skyriverSourceTimeReversed(120, 0.5, 121, 0)).toBe(false);
   });
 
+  // @lab-companion postChain.test.ts#needs the presented-time check to drop history on a seek with a fixed camera
   it('detects a lower alpha at the SAME tick, which a tick comparison alone would miss', () => {
     expect(skyriverSourceTimeReversed(120, 0.75, 120, 0.25)).toBe(true);
     expect(skyriverSourceTimeReversed(120, 0.75, 120, 0.75)).toBe(false);
@@ -1848,18 +1871,21 @@ describe('R23 presented source time', () => {
     expect((120 + 0.25) / 30).toBeLessThan((120 + 0.75) / 30);
   });
 
+  // @lab-companion postChain.test.ts#needs the presented-time check to drop history on a seek with a fixed camera
   it('leaves a frozen frame alone, however many times it is drawn', () => {
     // The convergence capture redraws the same tick and alpha while only the history delta and the
     // jitter phase advance. Treating that as a discontinuity would reset the history it measures.
     for (let i = 0; i < 8; i += 1) expect(skyriverSourceTimeReversed(600, 0.5, 600, 0.5)).toBe(false);
   });
 
+  // @lab-companion postChain.test.ts#needs the presented-time check to drop history on a seek with a fixed camera
   it('treats a missing or non-finite pair as "nothing presented yet"', () => {
     expect(skyriverSourceTimeReversed(Number.NaN, 0, 10, 0)).toBe(false);
     expect(skyriverSourceTimeReversed(10, Number.NaN, 10, 0)).toBe(false);
     expect(skyriverSourceTimeReversed(10, 0, Number.NaN, 0)).toBe(false);
   });
 
+  // @lab-companion postChain.test.ts#needs the presented-time check to drop history on a seek with a fixed camera
   it('is monotone over a normal 30 Hz source replayed at 60 Hz', () => {
     let tick = 0;
     let alpha = 0;

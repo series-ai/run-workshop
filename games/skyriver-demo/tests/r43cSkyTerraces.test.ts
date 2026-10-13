@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 import { skyTerraceTaper, SKY_TERRACE_GRADIENT, SKY_TERRACE_GRADIENT_GLSL } from '../src/render/structureMaterial';
@@ -17,6 +19,7 @@ describe('R43c part 2 sky terraces at setbacks', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('moves the terrace band center with the tower seed so setbacks vary across towers', () => {
     const peakAt = (seedHash: number): number => {
       let maxVal = -1;
@@ -36,6 +39,7 @@ describe('R43c part 2 sky terraces at setbacks', () => {
     expect(peakAt(1)).toBeGreaterThan(peakAt(0));
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('strips cleanly so the frozen pane grammar stays binding', () => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
     const stripped = withoutR43cSkyTerrace(source);

@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -63,6 +65,7 @@ function realLinks(root: object): { first: readonly string[]; second: readonly s
   return link;
 }
 
+// @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
 function expectRule(candidate: unknown, rule: string): void {
   const result = compareCityGraphs(pure, candidate);
   expect(result.equal).toBe(false);
@@ -87,6 +90,7 @@ describe('R40 independent graph controls from the real city', () => {
     expect(result.sharedReferences).toBeGreaterThan(0);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects swapped actual trim coordinate fields', () => {
     expect(compareCityGraphs(pure.trims.cx, pure.trims.cy).equal).toBe(false);
     const trims = replaceGraphField(pure.trims, 'cx', pure.trims.cy);
@@ -99,6 +103,7 @@ describe('R40 independent graph controls from the real city', () => {
     expectRule(replaceGraphField(pure, 'trims', replaceGraphField(pure.trims, 'cx', cx)), 'buffer-byte');
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects a changed real mass ordinal', () => {
     const ordinals = [...pure.massSeedOrdinals];
     const index = ordinals.findIndex(value => value !== undefined);
@@ -114,6 +119,7 @@ describe('R40 independent graph controls from the real city', () => {
     expectRule(changeAt(pure, link.second, duplicate), 'reference-alias');
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects an accidental alias between distinct real masses', () => {
     expect(pure.masses[0]).not.toBe(pure.masses[1]);
     expectRule(changeAt(pure, ['masses', '1'], pure.masses[0]), 'reference-alias');
@@ -151,6 +157,7 @@ describe('R40 independent graph controls from the real city', () => {
       replaceGraphField(mass, 'x', numberWithNanPayload(2))).equal).toBe(false);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('distinguishes a real field with undefined from an absent field', () => {
     const mass = pure.masses[0]!;
     const withUndefined = replaceGraphField(mass, 'x', undefined);
@@ -162,6 +169,7 @@ describe('R40 independent graph controls from the real city', () => {
     expect(compareCityGraphs(withUndefined, absent).equal).toBe(false);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects lost backing-buffer sharing for views of real uploaded source bytes', () => {
     const real = pure.trims.cx;
     const shared = [new Uint8Array(real.buffer, real.byteOffset, real.byteLength),
@@ -184,6 +192,7 @@ describe('R40 independent graph controls from the real city', () => {
   });
 });
 
+// @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
 function requireExactSnapshot(reference: SkyriverCitySnapshot, value: unknown): asserts value is SkyriverCitySnapshot {
   const result = compareCityGraphs(reference, value);
   expect(result.equal, JSON.stringify(result.differences)).toBe(true);
@@ -222,6 +231,7 @@ function changedNode(payload: CityGraphPayload, index: number, node: CityGraphNo
 }
 
 describe('R40 actual city codec and installation', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('roundtrips every canonical family and keeps public access order exact', () => {
     const layout = presentCityLayout(deriveCityLayout(424242));
     const expectedSuffix = deriveCityMasses(layout).slice(pure.masses.length);
@@ -264,6 +274,7 @@ describe('R40 actual city codec and installation', () => {
     clearCitySnapshot(seed);
   }, 90_000);
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(['sync', 'async'] as const)('preserves real Number and shared-view contracts through %s', async mode => {
     const mass = pure.masses[0]!;
     const source = pure.trims.cx;
@@ -283,6 +294,7 @@ describe('R40 actual city codec and installation', () => {
     expect(result.equal, JSON.stringify(result.differences)).toBe(true);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('keeps existing complete state and other seeds after rejected installation', () => {
     const layout = presentCityLayout(deriveCityLayout(424242));
     installCitySnapshot(layout, pure);
@@ -308,6 +320,7 @@ describe('R40 actual city codec and installation', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects stale and malformed real payloads with valid independent outer hashes', () => {
     const payload = encodeCityGraph({ mass: pure.masses[0], bytes: pure.trims.kind,
       tiers: new Map([...pure.tiers].slice(0, 1)) });
@@ -339,6 +352,7 @@ describe('R40 actual city codec and installation', () => {
 
 
 describe('R40 untrusted wire boundary controls', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each([['sync', 'getter'], ['sync', 'toJSON'], ['async', 'getter'], ['async', 'toJSON']] as const)(
     'rejects %s nested %s without execution', async (mode, fault) => {
     const payload = encodeCityGraph(pure.masses[0]);
@@ -363,6 +377,7 @@ describe('R40 untrusted wire boundary controls', () => {
     expect(rejected, `${fault} wire was accepted`).toBe(true);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each([['sync', 'map-size'], ['sync', 'typed-buffer'], ['sync', 'view-buffer'],
     ['async', 'map-size'], ['async', 'typed-buffer'], ['async', 'view-buffer']] as const)(
     '%s roundtrips a real record on the valid own custom key %s', async (mode, kind) => {
@@ -383,6 +398,7 @@ describe('R40 untrusted wire boundary controls', () => {
 
 
 describe('R40 async integrity and detached input', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('matches every real canonical graph value and installs async output', async () => {
     const decoded = await decodeCityGraphAsync(canonicalPayload);
     requireExactSnapshot(pure, decoded);
@@ -394,6 +410,7 @@ describe('R40 async integrity and detached input', () => {
     expect(Object.values(citySnapshotFamilyPresence(layout.seed))).toEqual(Array(15).fill(true));
   }, 30_000);
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('uses the exact validated graph when the caller changes input during await', async () => {
     const reference = pure.masses[0]!;
     const payload = encodeCityGraph(reference);
@@ -410,6 +427,7 @@ describe('R40 async integrity and detached input', () => {
     await expect(decodeCityGraphAsync(payload)).rejects.toThrow();
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects a changed hash asynchronously', async () => {
     const payload = encodeCityGraph(pure.masses[0]);
     await expect(decodeCityGraphAsync({ ...payload, hash: '0'.repeat(64) })).rejects.toThrow();
@@ -481,6 +499,7 @@ describe('R40 committed real assets and common loader', () => {
       gzipBytes: asset.compressed.byteLength, payloadBytes: asset.raw.byteLength });
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects actual asset hash and manifest fault controls independently', () => {
     const bytes = nodeAsset.compressed.slice();
     bytes[Math.floor(bytes.length / 2)]! ^= 1;
@@ -651,6 +670,7 @@ describe('R40 invalid domain records before cache publication', () => {
     expect(rows.every(row => row.unchanged), JSON.stringify(rows)).toBe(true);
   }, 30_000);
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(CITY_DOMAIN_FAULTS)('rejects valid codec wire with $label before any cache write', fault => {
     const layout = presentCityLayout(deriveCityLayout(424242));
     const wire = mutateCityDomainWire(canonicalPayload, pure, fault);
@@ -686,6 +706,7 @@ describe('R40 invalid domain records before cache publication', () => {
 
 
 describe('R40 invalid domain assets through the real common loader', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(CITY_DOMAIN_FAULTS.slice(0, 3))('rejects a rehashed real asset with $label before publication', async fault => {
     const layout = presentCityLayout(deriveCityLayout(424242));
     const asset = readActualCityAsset(join(__dirname, '..'), 'node');

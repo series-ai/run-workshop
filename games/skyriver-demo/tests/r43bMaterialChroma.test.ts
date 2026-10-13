@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 import { profile, rotateMaterialChroma, STRUCTURE_MATERIAL_BASE_GAIN,
   STRUCTURE_MATERIAL_FAMILY_GAINS, MATERIAL_CHROMA_FAMILIES } from '../src/render/structureMaterial';
@@ -25,6 +27,7 @@ describe('R43b independent material chroma contracts', () => {
     expect(MATERIAL_CHROMA_FAMILIES.map(row => row.factor)).toEqual([4, 2, 0.75, 1.5]);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('keeps rotated RGB inside the approved material gamut', () => {
     for (const base of BASES) for (let family = 0; family < 4; family += 1) {
       for (const protection of [0, 0.25, 0.5, 1]) {
@@ -69,6 +72,7 @@ describe('R43b independent material chroma contracts', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('retains the original Y word separately from reconstructed RGB', () => {
     for (const base of BASES) for (let family = 0; family < 4; family += 1) {
       const expectedY = Math.fround(luminance(base));
@@ -89,6 +93,7 @@ describe('R43b independent material chroma contracts', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('bounds reconstructed RGB Y error by eight Float32 steps', () => {
     for (const base of BASES) for (let family = 0; family < 4; family += 1) {
       for (const protection of [0, 0.25, 0.5, 0.999, 1]) {
@@ -103,6 +108,7 @@ describe('R43b independent material chroma contracts', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('shows that equal Y and max RGB do not preserve the neon saturation mask', () => {
     const original = [0.6, 0.42, 0.38] as const;
     const y = luminance(original);

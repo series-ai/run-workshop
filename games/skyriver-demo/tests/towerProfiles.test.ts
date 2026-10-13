@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -172,6 +174,7 @@ describe('R36 independent ordinary tower geometry', () => {
     expect(grimeWings, 'No actual grime deck wing can be tested').toBeGreaterThan(0);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(SEEDS)('backs every cached facade rectangle with actual emitted box surface at seed %i', seed => {
     const layout = presentCityLayout(deriveCityLayout(seed)), masses = City.deriveCityMasses(layout), faces = City.deriveFacadeFaces(layout);
     const errors: string[] = [], hosts = masses.map(mass => ({ mass, box: independentMassRoofBox(mass) }));
@@ -227,6 +230,7 @@ describe('R36 independent ordinary tower geometry', () => {
     expect(massIntersectsPrism(square, { x0: -1, x1: 1, z0: -1, z1: 1, y0: 2, y1: 3 })).toBe(false);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('uses true rotated wing-air cells after the broad query', () => {
     const air = { x: 0, z: 0, y0: 2, width: 4, depth: 4, height: 8, owner: 1, anchorV: 0, yawRad: Math.PI / 4 };
     const cells = addedVolumeCells(air, []), boxes = cells.map(cell => ({ ...addedCellRoofBox(cell), cell })), query = roofConflictQuery(boxes);

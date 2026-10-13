@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks sign uploads. The physical faults below check finite support.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -13,7 +15,7 @@ import {
   mountedSpacingFailures, type MountedReservation,
   heroBoardOverlaps,
   normalTransformResidual,
-  type Board, type Segment, type PhysicalSolid, type CanonicalSignPoint,
+  type Board, type Segment, type PhysicalSolid, type PhysicalMount, type CanonicalSignPoint,
 } from './support/r37SignOracle';
 
 const SEEDS = [424242, 0, 2147483647, 4294967295, 20240917] as const;
@@ -31,6 +33,8 @@ function realScene(seed: number) {
   const signs = C.deriveNeonSigns(layout);
   const rawSolids = C.deriveSignMountSolids(layout);
   const scene = canonicalPhysicalScene(signs, rawSolids, C.placeNeonSign, worldPoint);
+  expect(scene.boards.length, 'LAB-SIGN-POPULATION: physical boards are present').toBeGreaterThan(300);
+  expect(scene.mounts.length, 'LAB-MOUNT-POPULATION: physical supports are present').toBeGreaterThan(300);
   return { layout, signs, rawSolids, ...scene };
 }
 
@@ -270,6 +274,8 @@ describe('R37 independent physical sign oracle', () => {
   it('accepts transform round-off near zero and rejects a changed uploaded normal', () => {
     const actual = [1, -1.8947806851624636e-14] as const;
     const expected = [1, -1.93918960614747e-14] as const;
+    expect(Math.hypot(...actual), 'LAB-SIGN-NORMAL-DIRECTION: the actual normal has a direction').toBeGreaterThan(0.9);
+    expect(Math.hypot(...expected), 'LAB-SIGN-NORMAL-DIRECTION: the reference normal has a direction').toBeGreaterThan(0.9);
     expect(normalTransformResidual(actual, expected, [1, 0]).pass).toBe(true);
     expect(normalTransformResidual([Math.cos(1e-5), Math.sin(1e-5)], expected, [1, 0]).pass).toBe(false);
     expect(normalTransformResidual([1 + 3 * 2 ** -23, actual[1]], expected, [1, 0]).pass).toBe(false);
@@ -343,6 +349,37 @@ describe('R37 real full-loop sign mounts', () => {
     expect(overlapVolume(penetrated, host)).toBeGreaterThan(0);
     const moved: Board = { ...board, centre: [board.centre[0], board.centre[1] + 3.1, board.centre[2]] };
     expect(physicalMountFailures(moved, mount, scene.solids).failures).toContain('root-off-finite-edge');
+  }, 180000);
+
+  it('proves the full physical sign gate rejects a detached board and a broken mount', () => {
+    const scene = realScene(424242);
+    const assertGate = (boards: readonly Board[], mounts: readonly PhysicalMount[]): void => {
+      expect(boards.length, 'LAB-SIGN-POPULATION').toBeGreaterThan(300);
+      expect(mounts.length, 'LAB-MOUNT-POPULATION').toBeGreaterThan(300);
+      const audit = physicalSignAudit(boards, mounts, scene.solids);
+      expect(audit.overlaps, 'LAB-SIGN-PENETRATION').toEqual([]);
+      expect(audit.roots.filter(root => root.failures.length), 'LAB-SIGN-MOUNT').toEqual([]);
+    };
+    assertGate(scene.boards, scene.mounts);
+    const detached = scene.boards.map((board, index) => index === 3
+      ? { ...board, centre: [board.centre[0], board.centre[1] + 100, board.centre[2]] as const } : board);
+    expect(() => assertGate(detached, scene.mounts)).toThrow('LAB-SIGN-MOUNT');
+    const root = scene.mounts[3]!.root!;
+    const brokenRoot: Segment = [[root[0][0], root[0][1] + 100, root[0][2]], [root[1][0], root[1][1] + 100, root[1][2]]];
+    const broken = scene.mounts.map((mount, index) => index === 3 ? { ...mount, root: brokenRoot } : mount);
+    expect(() => assertGate(scene.boards, broken)).toThrow('LAB-SIGN-MOUNT');
+    expect(() => assertGate([], [])).toThrow('LAB-SIGN-POPULATION');
+    const record = (name: string, boards: readonly Board[], mounts: readonly PhysicalMount[]): void => {
+      const old = physicalSignAudit(boards, mounts, scene.solids);
+      const before = old.overlaps.length === 0 && old.roots.every(row => row.failures.length === 0) ? 'GREEN' : 'RED';
+      let after = 'GREEN';
+      try { assertGate(boards, mounts); } catch { after = 'RED'; }
+      expect(after, 'LAB-SIGN-MUTATION-RED').toBe('RED');
+      console.log(`LAB MUTATION ${name}: before=${before} after=${after}`);
+    };
+    record('detach-physical-sign', detached, scene.mounts);
+    record('break-physical-mount', scene.boards, broken);
+    record('clear-physical-signs', [], []);
   }, 180000);
 });
 

@@ -34,6 +34,7 @@ const DATA = new Map(SEEDS.map(seed => {
 }));
 
 describe('R36 D1 original trim inventory and real side hosts', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(SEEDS)('retains every original index and full source identity at seed %i', seed => {
     const { layout, evidence, trims, masses } = DATA.get(seed)!;
     assertLegacyTrimOneToOne(evidence, trims, deriveRoofDetails(layout).oldTrimCount, masses);
@@ -94,6 +95,7 @@ describe('R36 D1 original trim inventory and real side hosts', () => {
     expect(moved).toBe(evidence.dispositions.filter(row => row.kind === 'side-rehosted').length);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(SEEDS)('packs actual repaired dimensions and preserves fixed groups at seed %i', seed => {
     const { layout, evidence, trims, masses, heroes } = DATA.get(seed)!;
     const oracle = before.rows.find(row => row.seed === seed)!;
@@ -142,6 +144,7 @@ describe('R36 D1 original trim inventory and real side hosts', () => {
   });
 
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects an altered final yaw host frame while preserving source provenance', () => {
     const d = DATA.get(424242)!;
     const repaired = d.evidence.dispositions.find(row => (row.kind === 'side-rehosted' || row.kind === 'roof-rehosted') && (d.masses[row.hostMassIndex]!.yawRad ?? 0) !== 0);

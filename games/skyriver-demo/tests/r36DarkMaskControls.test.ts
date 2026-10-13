@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 import { deriveCityLayout } from '../src/sim/derive';
 import { presentCityLayout } from '../src/render/presentationLayout';
@@ -12,6 +14,7 @@ const crownIndex = row.crown.massIndices[0], stageIndex = row.stages[0]?.massInd
 if (stageIndex === undefined) throw new Error('R36_MASK_REAL_STAGE_CONTROL');
 
 describe('R36 actual mask domain negative controls', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('accepts actual supported crown and bridge members', () => {
     const ids = verifiedR36DarkMassIds(layout, masses, profiles, records);
     expect(ids.has(crownIndex)).toBe(true);

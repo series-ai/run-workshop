@@ -181,6 +181,7 @@ function measurePatches(geometry: BufferGeometry, rgb: readonly number[]): Patch
 
 describe('R28 actual hull lamp geometry', () => {
   it('matches the approved six-type R39 indexed hull fixture', () => {
+    // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
     withTraffic(424242, traffic => {
       for (const before of GEOMETRY_BEFORE) {
         const mesh = meshNamed(traffic, 'skyriver.traffic.' + before.name);
@@ -227,6 +228,7 @@ describe('R28 actual hull lamp geometry', () => {
   });
 
   it('projects the measured metre spans with the real perspective matrix at all required distances', () => {
+    // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
     withTraffic(424242, traffic => {
       const height = 900, width = 1600, fov = 62;
       const camera = new PerspectiveCamera(fov, width / height, 1, 14000);

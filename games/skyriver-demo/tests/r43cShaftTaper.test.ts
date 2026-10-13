@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 import { shaftTaperFactor, SHAFT_TAPER_GRADIENT, SHAFT_TAPER_GRADIENT_GLSL } from '../src/render/structureMaterial';
@@ -24,6 +26,7 @@ describe('R43c part 2 shaft taper', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('moves the taper start height with the tower seed so neighbours differ', () => {
     const taperAt = (seedHash: number): number => {
       for (let i = 0; i <= 1000; i += 1) {
@@ -36,6 +39,7 @@ describe('R43c part 2 shaft taper', () => {
     expect(Math.abs(taperAt(0) - SHAFT_TAPER_GRADIENT.taperStartMin)).toBeLessThan(0.04);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('strips cleanly so the frozen pane grammar stays binding', () => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
     const stripped = withoutR43cShaftTaper(source);

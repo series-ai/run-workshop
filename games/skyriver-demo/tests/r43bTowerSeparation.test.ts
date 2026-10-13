@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { withoutR43cFacadeGrammar } from './support/r43cFacadeGrammar';
 import { describe, expect, it } from 'vitest';
 import { decodeCityGraph } from '../src/render/citySnapshotCodec';
@@ -25,6 +27,7 @@ describe('R43b independent tower window contracts', () => {
     expect(() => withoutR43bWindowCells(changed, 'towerVertex')).toThrow('R43B_WINDOW_DELTA_CHANGED');
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('keeps the sealed city graphs unchanged in both runtimes', () => {
     const project = new URL('..', import.meta.url).pathname;
     for (const runtime of ['node', 'browser'] as const) {
@@ -59,6 +62,7 @@ describe('R43b independent tower window contracts', () => {
     expect(Math.max(...heights) / Math.min(...heights)).toBeGreaterThan(1.25);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('matches fixed owner fixtures with independent cell and pane dimensions', () => {
     const fixtures = [
       [0, 0, 5, 4.75, 392 / 1024],

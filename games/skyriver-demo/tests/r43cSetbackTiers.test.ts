@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 import {
   SETBACK_TIERS_GRADIENT,
@@ -8,6 +10,7 @@ import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 import { withoutR43cFacadeGrammar, withoutR43cSetbackTiers } from './support/r43cFacadeGrammar';
 
 describe('R43c part 2 setback tiers', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('modulates luminance across three distinct volumetric tiers', () => {
     // For default hash 0.5:
     // Lower tier (height < 0.40): factor is 1.15
@@ -24,6 +27,7 @@ describe('R43c part 2 setback tiers', () => {
     expect(mid).toBeGreaterThan(high);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('moves the tier transitions with the tower seed so setbacks vary across towers', () => {
     // With seed 0: tier1 is at 0.35
     // With seed 1: tier1 is at 0.45
@@ -33,6 +37,7 @@ describe('R43c part 2 setback tiers', () => {
     expect(factorSeed0).toBeLessThan(factorSeed1);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('strips cleanly so the frozen pane grammar stays binding', () => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
     const stripped = withoutR43cSetbackTiers(source);

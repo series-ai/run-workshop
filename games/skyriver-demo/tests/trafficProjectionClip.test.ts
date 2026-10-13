@@ -13,6 +13,7 @@ function vertex(x: number, y: number, z: number, u: number, v: number): TrafficC
   return { view: [x, y, z, 1], kernel: [u, v] };
 }
 
+// @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
 function expectVertex(actual: TrafficClipVertex, expected: TrafficClipVertex): void {
   for (let index = 0; index < 4; index++) expect(actual.view[index]).toBeCloseTo(expected.view[index]!, 12);
   for (let index = 0; index < 2; index++) expect(actual.kernel[index]).toBeCloseTo(expected.kernel[index]!, 12);
@@ -31,6 +32,7 @@ function cameraFrame(camera: PerspectiveCamera): TrafficCameraProjection {
 }
 
 describe('R44 physical clipping before perspective division', () => {
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('cuts the physical near-plane segment at its declared t=0.2 in both orders', () => {
     const outside = vertex(-2, 1, -0.5, -1, 0.25);
     const inside = vertex(4, 3, -3, 1, 0.75);
@@ -48,6 +50,7 @@ describe('R44 physical clipping before perspective division', () => {
     expect(inside).toEqual(vertex(4, 3, -3, 1, 0.75));
   });
 
+  // @lab-companion trafficProjectionClip.test.ts#bounds a large eye-crossing patch with real homogeneous camera planes before division
   it('retains exact contact and rejects both-behind segments without moving their anchors', () => {
     const contact = vertex(7, -4, -1, 0.3, -0.2);
     const inside = vertex(2, 1, -3, 1, 1);
@@ -64,6 +67,7 @@ describe('R44 physical clipping before perspective division', () => {
     expect(trafficClipSegment(vertex(0, 0, 1, -1, -1), vertex(1, 1, 2, 1, 1), eyePlane)).toBeNull();
   });
 
+  // @lab-companion trafficProjectionClip.test.ts#bounds a large eye-crossing patch with real homogeneous camera planes before division
   it('keeps an exact eye-plane cut unprojected and clips again at the actual near plane', () => {
     const outside = vertex(0, 1, 0.5, -1, 0);
     const inside = vertex(2, 3, -2.5, 1, 1);
@@ -100,6 +104,7 @@ describe('R44 physical clipping before perspective division', () => {
     expect(renormalizedFault.some((point, index) => Math.abs(point.kernel[0] - clipped[index]!.kernel[0]) > 0.1)).toBe(true);
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('projects the original unequal-depth anchors and clips screen edges in homogeneous space', () => {
     const camera = new PerspectiveCamera(90, 1, 1, 1000);
     const leftPlane = [1, 0, -1, 0] as const;
@@ -125,6 +130,7 @@ describe('R44 physical clipping before perspective division', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('uses the real projection near plane at different focal lengths and zoom values', () => {
     for (const fov of [30, 62, 115]) for (const near of [0.1, 1, 5]) for (const zoom of [0.5, 1, 4]) {
       const camera = new PerspectiveCamera(fov, 1280 / 720, near, 10000);
@@ -143,6 +149,7 @@ describe('R44 physical clipping before perspective division', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('keeps the original one-corner and three-corner physical polygon cuts', () => {
     const oneOutside = [vertex(-2, -2, 0.5, -1, -1), vertex(2, -2, -1.5, 1, -1),
       vertex(2, 2, -3.5, 1, 1), vertex(-2, 2, -1.5, -1, 1)];
@@ -243,6 +250,7 @@ describe('R44 group-bound halo limit at a physical corner contact', () => {
     expect(projected.centerView[2]).toBeCloseTo(-1, 12);
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('reduces the halo gain to zero with the known triangle fraction and no reversal', () => {
     // The unchanged cab head group has half-width 1.62 m and half-height 0.3 m at scale 2.
     const depthSlope = 0.1;

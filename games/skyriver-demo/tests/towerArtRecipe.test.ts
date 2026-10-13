@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it, vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -292,11 +294,14 @@ describe('R36 independent resolved upper-shape art recipe', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(SEEDS)('uploads only the approved dark classes in both actual factory modes at seed %i', seed => {
     const d = data(seed), crownIds = new Set(d.profiles.flatMap(row => [...row.crown.massIndices]));
     const supportIds = verifiedSupportNonHostIds(C.deriveRetainedMassSupportRecords(d.layout), d.masses);
+    // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
     const backingIds = new Set(d.masses.flatMap((mass, index) => { if (!mass.artBacking) return []; expect(fixedArtBackingFailures(mass, d.masses, C.deriveFacadeFaces(d.layout), C.deriveHeroBlades(d.layout)), `backing${index}`).toEqual([]); return [index]; }));
     const capIds = verifiedYawRoofCapIds(d.profiles, d.masses, seed);
+    // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
     const ledgeIds = new Set(d.masses.flatMap((mass, index) => {
       if (mass.supportRole !== 'yaw-span-ledge') return [];
       const host = massAt(d.masses, mass.supportHostMassIndex!);
@@ -310,6 +315,7 @@ describe('R36 independent resolved upper-shape art recipe', () => {
       const mesh = city.group.getObjectByName('skyriver.city.towers'); if (!(mesh instanceof THREE.InstancedMesh)) throw new Error('R36_ART_REAL_MESH');
       const mask = mesh.geometry.getAttribute('aEmissionAllowed'); if (!(mask instanceof THREE.InstancedBufferAttribute)) throw new Error('R36_ART_REAL_MASK');
       let slot = 0, crownDrawn = 0;
+      // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
       d.masses.forEach((mass, index) => {
         if (mode === 'impostor' && ((mass.layer ?? 0) === 2 || mass.layer === 3)) return;
         const dark = mass.baseRecord?.kind === 'equipment' || supportIds.has(index) || crownIds.has(index) || backingIds.has(index) || capIds.has(index) || ledgeIds.has(index);
@@ -423,6 +429,7 @@ describe('R36 independent resolved upper-shape art recipe', () => {
     expect(wingSectionContractFailures(parts.map(part => ({ ...part, yawRad: -part.yawRad! })), original, model)).toContain('roof:yawRad');
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(SEEDS)('classifies every optional refinement by actual frozen geometry at seed %i', seed => {
     const d = data(seed), retained: number[] = [], refined: number[] = [];
     for (const row of d.profiles) {
@@ -464,6 +471,7 @@ describe('R36 independent resolved upper-shape art recipe', () => {
     expect(actualHeroRootFailures(legalRoot, face, cut)).toContain('real-surface-fit');
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects an unchanged-height, false-host or closed-gap crown control', () => {
     const d = data(424242), row = d.profiles.find(profile => profile.crown.kind === 'split'); if (!row) throw new Error('R36_ART_SPLIT_CONTROL');
     const crown = massAt(d.masses, row.crown.massIndices[0]!), hosts = row.stages.at(-1)!.massIndices.map(index => massAt(d.masses, index));
@@ -525,6 +533,7 @@ describe('independent yaw surface controls', () => {
     const cornerFace = { ...face, plane: 10 * Math.SQRT2 };
     expect(uploadedHeroRootFailures(root, cornerFace, hosts)).toContain('uploaded-real-surface-fit');
   });
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('detects a blocked rotated notch that the old notch cannot see', () => {
     const notch = { ...host, width: 2, depth: 10, yawRad: Math.PI / 4 };
     const blocker = { ...host, x: 3, z: 3, width: .2, depth: .2 };

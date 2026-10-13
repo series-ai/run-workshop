@@ -101,6 +101,7 @@ describe('R29 independent building palette and value controls', () => {
     }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('keeps actual Float32 recoloured emission Y within one Float32 step', () => {
     const emissions = [[0, 0, 0], [0.22, 0.05, 0.008], [0.017, 0.029, 0.1], [0.04, 0.012, 0.006],
       [1, 0.42, 0.1], [0.86, 0.72, 0.56], [8, 0.125, 2], [1e-6, 3e-6, 2e-6]] as const;
@@ -253,6 +254,7 @@ void main() {
     expect(withoutR46bFarHaze(SKYRIVER_CITY_SHADER_SOURCE.towerVertex, 'towerVertex')).toBe(SKYRIVER_CITY_SHADER_SOURCE.towerVertex);
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('keeps the material oracle outside the R31 and R32 roof policies with the approved R38 lighting', () => {
     for (const file of ['windowPalette.ts'] as const) {
       expect(createHash('sha256').update(readFileSync(new URL('../src/render/' + file, import.meta.url))).digest('hex')).toBe(materialBaseline.sourceHashes[file]);
@@ -273,6 +275,7 @@ void main() {
     } finally { city.dispose(); }
   });
 
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('dims non-emissive RGB by thirty-five percent and preserves every family separation ratio', () => {
     const nominal = [0.4, 0.9, 2.1, 0.6];
     for (const c0 of [[0.2, 0.4, 0.6], [0.03, 0.012, 0.007], [0.8, 0.02, 0.01]] as const) {

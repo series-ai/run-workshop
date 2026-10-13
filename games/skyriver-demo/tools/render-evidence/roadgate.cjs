@@ -8,9 +8,12 @@ const { createRequire } = require('module');
 const req = require;
 const { chromium } = req(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('fs');
+const { observeLab } = require('./lab-observe.cjs');
+const { assertLab } = require('./lab-gates.cjs');
 const [url, out] = [process.argv[2], process.argv[3]];
 (async () => {
   const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+  try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const logs = [];
   page.on('console', m => { if (m.type() === 'error' || m.text().includes('gl adapter')) logs.push(m.text()); });
@@ -122,7 +125,7 @@ const [url, out] = [process.argv[2], process.argv[3]];
       profileSource: profiles ? 'live streak vertexShader trafficLampProfile' : 'legacy uHeadOffset/uTailOffset fallback', profileCount: profiles?.length ?? null,
       perTypeMeasured: typeCounts, maxKernelWidthsFromLiveProfile: profiles ? profiles.map((p) => ({ typeIndex: p.index, frontZ: p.front.zM, rearZ: p.rear.zM, rearY: p.rear.yM, lengthM: p.front.zM - p.rear.zM })) : null, camera, source: a.renderState(), captureClockMs: performance.now(), settings: s.renderSettings(), glError: s.renderer.getContext().getError() };
   });
-  const report = {};
+  const report = { lab: assertLab(await observeLab(page)) };
   report.chase = await measure();
   await page.screenshot({ path: `${out}-chase.png` });
   const render = (cfg) => page.evaluate((cfg) => {
@@ -176,6 +179,6 @@ const [url, out] = [process.argv[2], process.argv[3]];
   report.logs = logs;
   fs.writeFileSync(`${out}-trails.json`, JSON.stringify(report, null, 1));
   console.log(JSON.stringify(report));
-  await browser.close();
-  process.exit(ok ? 0 : 1);
-})();
+  process.exitCode = ok ? 0 : 1;
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

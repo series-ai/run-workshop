@@ -1,3 +1,5 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+// The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,6 +23,7 @@ function recordApi(layout: ReturnType<typeof presentCityLayout>) {
 function originalUnion(saved: typeof before.rows[number]['towers'][number]) { return [...saved.stages.flatMap(stage => stage.boxes), ...saved.crown.boxes, ...saved.companions, ...(saved.spine === null ? [] : [saved.spine])].map(readArtVolumeBox); }
 
 describe('R36 independent added profile volume', () => {
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it.each(SEEDS)('checks every new stage and crown cell against actual other solids at seed %i', seed => {
     const layout = presentCityLayout(deriveCityLayout(seed)), masses = C.deriveCityMasses(layout), profiles = C.deriveTowerProfiles(layout), bridges = recordApi(layout);
     const verified = verifiedSupportNonHostIds(bridges, masses), actualBoxes = masses.map(independentMassRoofBox), query = supportConflictQuery(actualBoxes);
@@ -77,6 +80,7 @@ describe('R36 independent added profile volume', () => {
 
 describe('yaw added-volume controls', () => {
   const source = { x: 0, z: 0, y0: 0, width: 10, depth: 10, height: 10, owner: 1, anchorV: 0 };
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('detects a rotated wedge with unchanged source dimensions', () => {
     expect(addedVolumeCells(source, [source])).toEqual([]);
     const rotated = { ...source, yawRad: Math.PI / 4 };
@@ -103,6 +107,7 @@ describe('yaw added-volume controls', () => {
     const inside = addedCellRoofBox({ ...source, x: 2, z: -2, width: 0.2, depth: 0.2 });
     expect(addedVolumeConflicts(cells, supportConflictQuery([inside]), new Set(), [inside])).toHaveLength(1);
   });
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('excludes edge contact at the existing physical tolerance', () => {
     const cells = addedVolumeCells({ ...source, yawRad: Math.PI / 2 }, []);
     const touching = addedCellRoofBox({ ...source, x: 6, width: 2 });

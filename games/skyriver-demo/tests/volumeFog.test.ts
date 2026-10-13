@@ -1,3 +1,5 @@
+// @lab-runtime postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
+// The state case binds positive source energy to the real volume pass. Its renderer substitute does not prove GPU pixels.
 /**
  * R23 volume fog: the density field, the step integrator, the depth conversion, the history policy,
  * the blue-noise tile, the smog records, and the shader-source invariants.
@@ -82,6 +84,7 @@ import { SKYRIVER_MAX_FRAME_DT_S } from '../src/render/scene';
 const ZERO: readonly [number, number, number] = [0, 0, 0];
 
 describe('R23 density field', () => {
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('is finite and non-negative everywhere, including far outside the drawn volume', () => {
     for (const height of [-1e6, -100000, -5000, -900, -450, 0, 40, 120, 600, 1900, 3500, 14000, 1e6]) {
       const density = skyriverVolumeDensity(height);
@@ -115,6 +118,7 @@ describe('R23 density field', () => {
     expect(high).toBeCloseTo(0.0001, 9);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('is monotone non-increasing from the deck up to clear air', () => {
     let previous = Number.POSITIVE_INFINITY;
     for (let h = SKYRIVER_VOLUME_FIELD.floorY; h <= 3000; h += 10) {
@@ -124,6 +128,7 @@ describe('R23 density field', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('records the legacy deep-void thinning as a limit, not a monotone profile below the deck', () => {
     // A strictly monotone profile would keep getting denser all the way down. The R22 field does
     // not: below the floor band the deep-void guard thins it again, by design (T7-3: the depths
@@ -258,6 +263,7 @@ describe('R23 step integration', () => {
     expect(result.scatter[0] + result.transmittance * opaque).toBe(opaque);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('gives S = 0 at zero source energy while still attenuating opaque colour through T', () => {
     const result = skyriverIntegrateVolume({
       steps: 8,
@@ -272,6 +278,7 @@ describe('R23 step integration', () => {
     expect(result.transmittance).toBeCloseTo(Math.exp(-2.6), 10);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('matches the analytic integral exactly for a constant density and constant radiance', () => {
     // The step recurrence telescopes when deltaTau is constant, so there is no step error at all in
     // this case — for any step count and any jitter. That is the reference identity.
@@ -291,6 +298,7 @@ describe('R23 step integration', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('integrates opaque absorption exactly once along a ray', () => {
     // Splitting one ray into two halves and composing them must give the same transmittance as
     // marching it whole. A second absorption term anywhere would break this identity.
@@ -307,6 +315,7 @@ describe('R23 step integration', () => {
     expect(whole.transmittance).toBeCloseTo(first.transmittance * second.transmittance, 6);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('stays within the declared step error of the 128-step 16-phase reference', () => {
     // Declared bounds, measured on the real height-varying field with a bounded local source at
     // 400 m. Single-phase error is the worst case a frame can show before any history; the
@@ -566,6 +575,7 @@ describe('R23 bilateral upsample', () => {
     return { nearest, linear };
   }
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('fetches one marched texel per tap, at that texel\u2019s own centre', () => {
     // Every tap uv is a texel centre, so a tap is one marched sample under EITHER filter. The
     // earlier version offset the full-resolution uv by one volume texel, which lands between
@@ -645,6 +655,7 @@ describe('R23 bilateral upsample', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('rejects a near or far surface tap beyond the reject distance', () => {
     const volumeWidth = 8;
     const volumeHeight = 8;
@@ -723,6 +734,7 @@ describe('R23 bilateral upsample', () => {
     expect(isolated.resolved.transmittance).toBe(1);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it.each([0.5, 0.25])('keeps fog on continuous far walls at scale %s', (scale) => {
     const width = 1216;
     const focalPx = 1011;
@@ -802,6 +814,7 @@ describe('R23 history policy', () => {
 });
 
 describe('R23 reference accumulation blend', () => {
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('sums the sixteen phases with ONE / ONE ADD on RGB and on alpha', () => {
     // The accumulation is a plain SUM of 16 pre-scaled phases, so every factor must be one.
     // THREE.AdditiveBlending is SRC_ALPHA / ONE here, because premultipliedAlpha is false: each
@@ -934,6 +947,7 @@ describe('R23 blue-noise tile', () => {
 describe('R23 smog records', () => {
   const clouds = skyriverBuildSmogClouds(11, SKYRIVER_VOLUME_PROFILES.high.clouds);
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('is seeded and pure: the same seed and count rebuild the same records', () => {
     const again = skyriverBuildSmogClouds(11, SKYRIVER_VOLUME_PROFILES.high.clouds);
     expect(again).toEqual(clouds);
@@ -941,6 +955,7 @@ describe('R23 smog records', () => {
     expect(different[0]!.centre).not.toEqual(clouds[0]!.centre);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('keeps a count inside the requested 200-400 band on high, and half of it on medium', () => {
     expect(clouds.length).toBeGreaterThanOrEqual(SKYRIVER_SMOG_HIGH_MIN);
     expect(clouds.length).toBeLessThanOrEqual(SKYRIVER_SMOG_HIGH_MAX);
@@ -1004,6 +1019,7 @@ describe('R23 smog records', () => {
     expect(moved).toBeGreaterThan(10);
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('keeps a frozen frame frozen: no drift at all without a time change', () => {
     const out: [number, number, number] = [0, 0, 0];
     for (const cloud of clouds.slice(0, 20)) {
@@ -1032,6 +1048,7 @@ describe('R23 post chain shape', () => {
     expect(SKYRIVER_VOLUME_NORMAL_DRAWS).toBe(2);
   });
 
+  // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
   it('adds the staged high frame budget up to 31: an estimate the browser must confirm', () => {
     // This is ARITHMETIC over the declared budget constants: 18 existing scene draws at high + 1
     // smog + 2 volume + 9 bloom + 1 output = 31. It shows the budget is self-consistent and nothing
@@ -1088,6 +1105,7 @@ describe('R23 district fog profile', () => {
     expect(skyriverDistrictFogProfileFrom(held).id).toBe('district:colour-off');
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('is pure: the same held record always builds the same profile', () => {
     const held = skyriverHeldHazeTint();
     skyriverWriteHeldHazeTint(held, true, 4, 1.02, 0.99, 0.97, 300, 10);
@@ -1117,6 +1135,7 @@ describe('R23 smog drift', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('carries the band rate on every cloud record', () => {
     for (const cloud of clouds) {
       const band = SKYRIVER_SMOG_BANDS[cloud.band]!;
@@ -1125,6 +1144,7 @@ describe('R23 smog drift', () => {
     }
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('separates the middle band from the deck layer at the same moment', () => {
     // The point of the faster rate: at a shared time the two bands are not at the same phase of the
     // same path, so they cross instead of moving as one sheet.
@@ -1193,6 +1213,7 @@ describe('R23 smog drift', () => {
     expect(SKYRIVER_SMOG_VERTEX_SOURCE).not.toContain('uDriftPeriod');
   });
 
+  // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('stays pure, periodic and accumulator-free per band', () => {
     const out: [number, number, number] = [0, 0, 0];
     for (const band of [0, 1, 2]) {

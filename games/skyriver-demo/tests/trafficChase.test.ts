@@ -4,9 +4,11 @@ import { carTrafficPlan, createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '..
 import { HOP_COHORT_BOUNDS, newFlowSample, renderTrafficModel, sampleStreamFlow, STREAMS, streamCentreAnalytic } from '../src/render/trafficStreams';
 
 describe('R15 chase traffic in the R21 model', () => {
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('keeps hop cohorts equal to the actual tier sizes', () => {
     expect(HOP_COHORT_BOUNDS).toEqual([TRAFFIC_QUALITY_TIERS.low.carCount, TRAFFIC_QUALITY_TIERS.medium.carCount]);
   });
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('keeps chase cars on their assigned stream', () => {
     const model = renderTrafficModel(424242);
     const flow = newFlowSample();
@@ -23,6 +25,7 @@ describe('R15 chase traffic in the R21 model', () => {
     }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it.each([0, 424242, 2147483647, 4294967295].flatMap(seed =>
     [560, 2240].map(height => ({ seed, height }))))
     ('binds the initial nearest stream pair for seed $seed at height $height', ({ seed, height }) => {
@@ -147,6 +150,7 @@ describe('R15 chase traffic in the R21 model', () => {
       quality: { carCount: 600, thrusterBudget: 600, trails: 'all', impostors: 0 },
     });
     const camera = { x: 0, y: 1100, z: 0 };
+    // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
     const check = (): void => {
       for (const object of traffic.objects) {
         if (object instanceof InstancedMesh) {
@@ -255,6 +259,7 @@ describe('R15 chase traffic in the R21 model', () => {
     } finally { traffic.dispose(); }
   });
 
+  // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('guarantees deterministic state restoration and reverse-time evaluation', () => {
     const traffic = createSkyriverTraffic({
       seed: 424242,
