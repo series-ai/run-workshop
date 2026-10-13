@@ -503,6 +503,164 @@ float skyTerraceTaper( float heightFrac, float seedHash ) {
 }
 `;
 
+/** R43c part 2: setback tiers — stepped massing breaks that give towers distinct volumetric tiers. */
+export const SETBACK_TIERS_GRADIENT = Object.freeze({
+  /** Height fraction of lower tier transition at shallowest seed. */
+  tier1Base: 0.35,
+  /** Seeded variation of the tier 1 transition height. */
+  tier1Range: 0.10,
+  /** Height fraction of upper tier transition at shallowest seed. */
+  tier2Base: 0.70,
+  /** Seeded variation of the tier 2 transition height. */
+  tier2Range: 0.10,
+  /** Half-width of the step transition between tiers. */
+  stepHalfWidth: 0.02,
+  /** Modulation factor for the lower tier (active, solid base). */
+  lowerTierFactor: 1.15,
+  /** Modulation factor for the mid tier (standard shaft). */
+  midTierFactor: 1.0,
+  /** Modulation factor for the upper tier (thinned crown setback). */
+  upperTierFactor: 0.88,
+});
+
+/** Volumetric tier factor across a facade face: stepped values across setback tiers. */
+export function setbackTiersTaper(heightFrac: number, seedHash: number): number {
+  const g = SETBACK_TIERS_GRADIENT;
+  const t1 = g.tier1Base + g.tier1Range * seedHash;
+  const t2 = g.tier2Base + g.tier2Range * (1.0 - seedHash);
+  const s1 = Math.min(1, Math.max(0, (heightFrac - (t1 - g.stepHalfWidth)) / (2 * g.stepHalfWidth)));
+  const smooth1 = s1 * s1 * (3 - 2 * s1);
+  const factor1 = g.lowerTierFactor + (g.midTierFactor - g.lowerTierFactor) * smooth1;
+  const s2 = Math.min(1, Math.max(0, (heightFrac - (t2 - g.stepHalfWidth)) / (2 * g.stepHalfWidth)));
+  const smooth2 = s2 * s2 * (3 - 2 * s2);
+  return factor1 + (g.upperTierFactor - g.midTierFactor) * smooth2;
+}
+
+/** This mirror uses the same constants as setbackTiersTaper. */
+export const SETBACK_TIERS_GRADIENT_GLSL = /* glsl */ `
+float setbackTiersTaper( float heightFrac, float seedHash ) {
+  float t1 = ${SETBACK_TIERS_GRADIENT.tier1Base.toFixed(2)} + ${SETBACK_TIERS_GRADIENT.tier1Range.toFixed(2)} * seedHash;
+  float t2 = ${SETBACK_TIERS_GRADIENT.tier2Base.toFixed(2)} + ${SETBACK_TIERS_GRADIENT.tier2Range.toFixed(2)} * ( 1.0 - seedHash );
+  float s1 = clamp( ( heightFrac - ( t1 - ${SETBACK_TIERS_GRADIENT.stepHalfWidth.toFixed(2)} ) ) / ( 2.0 * ${SETBACK_TIERS_GRADIENT.stepHalfWidth.toFixed(2)} ), 0.0, 1.0 );
+  float smooth1 = s1 * s1 * ( 3.0 - 2.0 * s1 );
+  float factor1 = ${SETBACK_TIERS_GRADIENT.lowerTierFactor.toFixed(2)} + ( ${SETBACK_TIERS_GRADIENT.midTierFactor.toFixed(2)} - ${SETBACK_TIERS_GRADIENT.lowerTierFactor.toFixed(2)} ) * smooth1;
+  float s2 = clamp( ( heightFrac - ( t2 - ${SETBACK_TIERS_GRADIENT.stepHalfWidth.toFixed(2)} ) ) / ( 2.0 * ${SETBACK_TIERS_GRADIENT.stepHalfWidth.toFixed(2)} ), 0.0, 1.0 );
+  float smooth2 = s2 * s2 * ( 3.0 - 2.0 * s2 );
+  return factor1 + ( ${SETBACK_TIERS_GRADIENT.upperTierFactor.toFixed(2)} - ${SETBACK_TIERS_GRADIENT.midTierFactor.toFixed(2)} ) * smooth2;
+}
+`;
+
+/** R43c part 2: shaft taper — a narrowing taper toward the top that gives towers visual height. */
+export const SHAFT_TAPER_GRADIENT = Object.freeze({
+  /** Height fraction where the shaft taper starts at shallowest seed. */
+  taperStartMin: 0.18,
+  /** Seeded range of the taper start height. */
+  taperStartRange: 0.16,
+  /** Minimum luminance factor at the very top of the shaft taper. */
+  taperFloor: 0.72,
+});
+
+/** Continuous shaft taper factor across a facade face: 1.0 at base, falling smoothly to taperFloor at the top. */
+export function shaftTaperFactor(heightFrac: number, seedHash: number): number {
+  const g = SHAFT_TAPER_GRADIENT;
+  const start = g.taperStartMin + g.taperStartRange * seedHash;
+  const t = Math.min(1, Math.max(0, (heightFrac - start) / (1.0 - start)));
+  return 1.0 - (1.0 - g.taperFloor) * (t * t * (3 - 2 * t));
+}
+
+/** This mirror uses the same constants as shaftTaperFactor. */
+export const SHAFT_TAPER_GRADIENT_GLSL = /* glsl */ `
+float shaftTaperFactor( float heightFrac, float seedHash ) {
+  float start = ${SHAFT_TAPER_GRADIENT.taperStartMin} + ${SHAFT_TAPER_GRADIENT.taperStartRange} * seedHash;
+  float t = clamp( ( heightFrac - start ) / ( 1.0 - start ), 0.0, 1.0 );
+  return 1.0 - ( 1.0 - ${SHAFT_TAPER_GRADIENT.taperFloor} ) * ( t * t * ( 3.0 - 2.0 * t ) );
+}
+`;
+
+/** R43c part 2: crown vocabulary — seeded roofline signatures with mechanical penthouse, stepped cap, or lantern lighting. */
+export const CROWN_VOCABULARY_GRADIENT = Object.freeze({
+  /** Height fraction where the crown signature begins. */
+  crownZoneMin: 0.88,
+  /** Seeded variation of the crown zone start height. */
+  crownZoneRange: 0.05,
+  /** Lantern crown boost factor (brightly illuminated lantern). */
+  lanternBoost: 1.55,
+  /** Stepped crown modulation factor. */
+  steppedBoost: 1.25,
+  /** Mechanical penthouse attenuation factor (recessed dark penthouse). */
+  penthouseDim: 0.65,
+});
+
+/** Crown vocabulary factor across the upper roofline: distinct treatments seeded per tower. */
+export function crownVocabularyTaper(heightFrac: number, seedHash: number): number {
+  const g = CROWN_VOCABULARY_GRADIENT;
+  const start = g.crownZoneMin + g.crownZoneRange * (seedHash % 0.5) * 2;
+  const t = Math.min(1, Math.max(0, (heightFrac - start) / (1.0 - start)));
+  const smooth = t * t * (3 - 2 * t);
+  if (seedHash < 0.33) {
+    return 1.0 + (g.lanternBoost - 1.0) * smooth;
+  } else if (seedHash < 0.67) {
+    const stepT = Math.min(1, Math.max(0, (heightFrac - (start + 0.04)) / (1.0 - start - 0.04)));
+    const stepSmooth = stepT * stepT * (3 - 2 * stepT);
+    return 1.0 + (g.steppedBoost - 1.0) * stepSmooth;
+  } else {
+    return 1.0 - (1.0 - g.penthouseDim) * smooth;
+  }
+}
+
+/** This mirror uses the same constants as crownVocabularyTaper. */
+export const CROWN_VOCABULARY_GRADIENT_GLSL = /* glsl */ `
+float crownVocabularyTaper( float heightFrac, float seedHash ) {
+  float start = ${CROWN_VOCABULARY_GRADIENT.crownZoneMin} + ${CROWN_VOCABULARY_GRADIENT.crownZoneRange} * mod( seedHash, 0.5 ) * 2.0;
+  float t = clamp( ( heightFrac - start ) / ( 1.0 - start ), 0.0, 1.0 );
+  float smoothT = t * t * ( 3.0 - 2.0 * t );
+  if ( seedHash < 0.33 ) {
+    return 1.0 + ( ${CROWN_VOCABULARY_GRADIENT.lanternBoost} - 1.0 ) * smoothT;
+  } else if ( seedHash < 0.67 ) {
+    float stepT = clamp( ( heightFrac - ( start + 0.04 ) ) / ( 1.0 - start - 0.04 ), 0.0, 1.0 );
+    float stepSmooth = stepT * stepT * ( 3.0 - 2.0 * stepT );
+    return 1.0 + ( ${CROWN_VOCABULARY_GRADIENT.steppedBoost} - 1.0 ) * stepSmooth;
+  } else {
+    return 1.0 - ( 1.0 - ${CROWN_VOCABULARY_GRADIENT.penthouseDim} ) * smoothT;
+  }
+}
+`;
+
+/** R43c part 2: fins and pilasters — vertical ribs at edges and bays providing edge separation and relief. */
+export const FINS_PILASTERS_GRADIENT = Object.freeze({
+  /** Relative edge width of corner pilasters across the facade face. */
+  pilasterWidth: 0.035,
+  /** Luminance / relief boost factor at edge pilasters. */
+  pilasterBoost: 1.35,
+  /** Base frequency of vertical fin ribs across bays. */
+  bayFinFrequency: 12.0,
+  /** Modulation amplitude of vertical bay fin ribs. */
+  bayFinModulation: 0.15,
+});
+
+/** Fins and pilasters factor across facade width: edge pilasters and periodic bay ribs. */
+export function finsPilastersTaper(uFrac: number, seedHash: number): number {
+  const g = FINS_PILASTERS_GRADIENT;
+  const edgeDist = Math.min(uFrac, 1.0 - uFrac);
+  const pilasterT = Math.min(1, Math.max(0, edgeDist / g.pilasterWidth));
+  const pilasterFactor = 1.0 + (g.pilasterBoost - 1.0) * (1 - pilasterT * pilasterT * (3 - 2 * pilasterT));
+  const bayPhase = uFrac * g.bayFinFrequency * (1.0 + 0.5 * seedHash);
+  const finRib = 1.0 + g.bayFinModulation * Math.cos(bayPhase * 2 * Math.PI);
+  return pilasterFactor * finRib;
+}
+
+/** This mirror uses the same constants as finsPilastersTaper. */
+export const FINS_PILASTERS_GRADIENT_GLSL = /* glsl */ `
+float finsPilastersTaper( float uFrac, float seedHash ) {
+  float edgeDist = min( uFrac, 1.0 - uFrac );
+  float pilasterT = clamp( edgeDist / ${FINS_PILASTERS_GRADIENT.pilasterWidth.toFixed(3)}, 0.0, 1.0 );
+  float pilasterFactor = 1.0 + ( ${FINS_PILASTERS_GRADIENT.pilasterBoost.toFixed(2)} - 1.0 ) * ( 1.0 - pilasterT * pilasterT * ( 3.0 - 2.0 * pilasterT ) );
+  float bayPhase = uFrac * ${FINS_PILASTERS_GRADIENT.bayFinFrequency.toFixed(1)} * ( 1.0 + 0.5 * seedHash );
+  float finRib = 1.0 + ${FINS_PILASTERS_GRADIENT.bayFinModulation.toFixed(2)} * cos( bayPhase * 6.2831853 );
+  return pilasterFactor * finRib;
+}
+`;
+
 /** One rectangular room belongs to each pane in a band and bay. */
 export const WINDOW_PANE_GEOMETRY_GLSL = /* glsl */ `
 struct WindowPane {

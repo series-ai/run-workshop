@@ -34,7 +34,7 @@
 import { DeterministicRandom } from '@series-inc/rundot-syncplay';
 import * as THREE from 'three';
 
-import { decodeCard, encodeCard, MATERIAL_CHROMA_GLSL, quantize, SKYRIVER_STRUCTURE_MATERIAL_GLSL, windowCellProfile, WINDOW_CELL_PROFILE_GLSL, WINDOW_DENSITY_GRADIENT_GLSL, PODIUM_BASE_GRADIENT_GLSL, SKY_TERRACE_GRADIENT_GLSL, WINDOW_PANE_PROFILE_GLSL, WINDOW_PANE_GEOMETRY_GLSL } from './structureMaterial.js';
+import { decodeCard, encodeCard, MATERIAL_CHROMA_GLSL, quantize, SKYRIVER_STRUCTURE_MATERIAL_GLSL, windowCellProfile, WINDOW_CELL_PROFILE_GLSL, WINDOW_DENSITY_GRADIENT_GLSL, PODIUM_BASE_GRADIENT_GLSL, SKY_TERRACE_GRADIENT_GLSL, SETBACK_TIERS_GRADIENT_GLSL, SHAFT_TAPER_GRADIENT_GLSL, CROWN_VOCABULARY_GRADIENT_GLSL, FINS_PILASTERS_GRADIENT_GLSL, WINDOW_PANE_PROFILE_GLSL, WINDOW_PANE_GEOMETRY_GLSL } from './structureMaterial.js';
 import { WINDOW_PALETTE_GLSL, windowPaletteCode, windowPaletteCodeFromQ, windowPaletteHash, windowPaletteMean } from './windowPalette';
 
 import type { SkyriverCityLayout, SkyriverTower } from '../sim/derive';
@@ -10112,6 +10112,10 @@ ${WINDOW_PANE_GEOMETRY_GLSL}
 ${WINDOW_DENSITY_GRADIENT_GLSL}
 ${PODIUM_BASE_GRADIENT_GLSL}
 ${SKY_TERRACE_GRADIENT_GLSL}
+${SETBACK_TIERS_GRADIENT_GLSL}
+${SHAFT_TAPER_GRADIENT_GLSL}
+${CROWN_VOCABULARY_GRADIENT_GLSL}
+${FINS_PILASTERS_GRADIENT_GLSL}
 
 /** Rounded-box signed distance in cell units; the window glass. */
 float windowSdf( vec2 cellLocal, float ribbon ) {
@@ -10456,6 +10460,19 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // R43c part 2 — sky terraces at setbacks: an illuminated band marking designed massing breaks.
   float terraceTaper = skyTerraceTaper( heightFrac, skyHash11( vSeed * 29.1 + 0.3 ) );
   brightness *= terraceTaper;
+  // R43c part 2 — setback tiers: stepped massing breaks that give each tower distinct volumetric tiers.
+  float setbackTier = setbackTiersTaper( heightFrac, skyHash11( vSeed * 37.3 + 0.9 ) );
+  brightness *= setbackTier;
+  // R43c part 2 — shaft taper: a narrowing taper toward the top that gives towers visual height.
+  float shaftTaper = shaftTaperFactor( heightFrac, skyHash11( vSeed * 43.1 + 0.4 ) );
+  brightness *= shaftTaper;
+  // R43c part 2 — crown vocabulary: seeded roofline signatures with penthouse, stepped cap, or lantern lighting.
+  float crownVocab = crownVocabularyTaper( heightFrac, skyHash11( vSeed * 47.9 + 0.9 ) );
+  brightness *= crownVocab;
+  // R43c part 2 — fins and pilasters: vertical ribs at edges and bays providing edge separation.
+  float uFrac = clamp( ( vSurf.x + vFaceHalf.x ) / max( 2.0 * vFaceHalf.x, 0.001 ), 0.0, 1.0 );
+  float finPilaster = finsPilastersTaper( uFrac, skyHash11( vSeed * 53.3 + 0.3 ) );
+  brightness *= finPilaster;
   // A handful of panes buzz. Cheap, and it stops the grid reading as a static decal.
   float buzzing = step( 0.965, skyHash11( paneHash * 17.7 + 9.0 ) );
   float buzz = 1.0 - buzzing * 0.55 * ( 0.5 + 0.5 * sin( uTime * 23.0 + paneHash * 120.0 ) );
