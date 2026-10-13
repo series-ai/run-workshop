@@ -34,7 +34,7 @@
 import { DeterministicRandom } from '@series-inc/rundot-syncplay';
 import * as THREE from 'three';
 
-import { decodeCard, encodeCard, MATERIAL_CHROMA_GLSL, quantize, SKYRIVER_STRUCTURE_MATERIAL_GLSL, windowCellProfile, WINDOW_CELL_PROFILE_GLSL, WINDOW_DENSITY_GRADIENT_GLSL, PODIUM_BASE_GRADIENT_GLSL, WINDOW_PANE_PROFILE_GLSL, WINDOW_PANE_GEOMETRY_GLSL } from './structureMaterial.js';
+import { decodeCard, encodeCard, MATERIAL_CHROMA_GLSL, quantize, SKYRIVER_STRUCTURE_MATERIAL_GLSL, windowCellProfile, WINDOW_CELL_PROFILE_GLSL, WINDOW_DENSITY_GRADIENT_GLSL, PODIUM_BASE_GRADIENT_GLSL, SKY_TERRACE_GRADIENT_GLSL, WINDOW_PANE_PROFILE_GLSL, WINDOW_PANE_GEOMETRY_GLSL } from './structureMaterial.js';
 import { WINDOW_PALETTE_GLSL, windowPaletteCode, windowPaletteCodeFromQ, windowPaletteHash, windowPaletteMean } from './windowPalette';
 
 import type { SkyriverCityLayout, SkyriverTower } from '../sim/derive';
@@ -10082,6 +10082,7 @@ ${SKYRIVER_DISTANCE_GRADE_GLSL}
 ${WINDOW_PANE_GEOMETRY_GLSL}
 ${WINDOW_DENSITY_GRADIENT_GLSL}
 ${PODIUM_BASE_GRADIENT_GLSL}
+${SKY_TERRACE_GRADIENT_GLSL}
 
 /** Rounded-box signed distance in cell units; the window glass. */
 float windowSdf( vec2 cellLocal, float ribbon ) {
@@ -10423,6 +10424,9 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   float brightness = ( 0.45 + 0.55 * skyHash11( runHash * 71.3 + 2.0 ) ) * ( 0.85 + 0.15 * paneHash ) * brightScale;
   brightness *= crownTaper;
   brightness *= podiumTaper;
+  // R43c part 2 — sky terraces at setbacks: an illuminated band marking designed massing breaks.
+  float terraceTaper = skyTerraceTaper( heightFrac, skyHash11( vSeed * 29.1 + 0.3 ) );
+  brightness *= terraceTaper;
   // A handful of panes buzz. Cheap, and it stops the grid reading as a static decal.
   float buzzing = step( 0.965, skyHash11( paneHash * 17.7 + 9.0 ) );
   float buzz = 1.0 - buzzing * 0.55 * ( 0.5 + 0.5 * sin( uTime * 23.0 + paneHash * 120.0 ) );

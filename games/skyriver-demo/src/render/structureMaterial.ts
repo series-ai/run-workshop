@@ -474,6 +474,35 @@ float podiumBaseTaper( float heightFrac, float seedHash ) {
 }
 `;
 
+/** R43c part 2: sky terraces at setbacks — an illuminated terrace band marking designed massing breaks. */
+export const SKY_TERRACE_GRADIENT = Object.freeze({
+  /** Height fraction of a face where the intermediate sky terrace band centers at shallowest seed. */
+  terraceHeightMin: 0.38,
+  /** Seeded range of the sky terrace center height above its minimum. */
+  terraceHeightRange: 0.24,
+  /** Half-height fraction of the illuminated sky terrace band. */
+  terraceHalfWidth: 0.016,
+  /** Extra illumination factor inside the sky terrace band. */
+  terraceBoost: 1.4,
+});
+
+/** Extra luminance factor within a facade face: peaks at terraceBoost within the terrace band, 1.0 elsewhere. */
+export function skyTerraceTaper(heightFrac: number, seedHash: number): number {
+  const g = SKY_TERRACE_GRADIENT;
+  const center = g.terraceHeightMin + g.terraceHeightRange * seedHash;
+  const t = Math.min(1, Math.max(0, Math.abs(heightFrac - center) / g.terraceHalfWidth));
+  return 1.0 + (g.terraceBoost - 1.0) * (1 - t * t * (3 - 2 * t));
+}
+
+/** This mirror uses the same four constants as skyTerraceTaper. */
+export const SKY_TERRACE_GRADIENT_GLSL = /* glsl */ `
+float skyTerraceTaper( float heightFrac, float seedHash ) {
+  float center = ${SKY_TERRACE_GRADIENT.terraceHeightMin} + ${SKY_TERRACE_GRADIENT.terraceHeightRange} * seedHash;
+  float t = clamp( abs( heightFrac - center ) / ${SKY_TERRACE_GRADIENT.terraceHalfWidth}, 0.0, 1.0 );
+  return 1.0 + ( ${SKY_TERRACE_GRADIENT.terraceBoost} - 1.0 ) * ( 1.0 - t * t * ( 3.0 - 2.0 * t ) );
+}
+`;
+
 /** One rectangular room belongs to each pane in a band and bay. */
 export const WINDOW_PANE_GEOMETRY_GLSL = /* glsl */ `
 struct WindowPane {
