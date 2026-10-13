@@ -2673,52 +2673,52 @@ if (vTrafficGlass > 0.5) {
   }
 
   function chooseOrganicEntry(car: number, t: number): boolean {
-    entryCandidateCount[car] = 0;
+    entryCandidateCount[car] = 1;
     if (!cameraFrameBound) { entryBlocked[car] = 'camera-unbound'; return false; }
     if (car < ESCORT_COUNT + CHASE_COUNT) { entryBlocked[car] = 'anchor-cohort-entry-unsupported'; return false; }
     if (t < entryRetryAt[car]! && !(t < lastEntryAttemptTime[car]!)) return false;
-    if (entryCandidateBudget < 16) { entryBlocked[car] = 'entry-budget-pending'; return false; }
     lastEntryAttemptTime[car] = t;
     const stream = carStream[car]! !== 255;
     if (stream) loadCarFlow(car, carFlowScratch);
     const speed = stream ? carFlowScratch.effectiveMps : carSpeed[car]!;
     const direction = stream ? carFlowScratch.direction : carDirection[car]!;
     const original = carPhase[car]! * CANYON_LOOP_LENGTH_M + direction * speed * t;
-    const retainedOffset = entryPhaseOffset[car]!;
-    for (let candidate = 0; candidate < 16; candidate++) {
-      entryCandidateCount[car] = candidate + 1;
-      entryCandidateBudget -= 1;
-      const offset = retainedOffset + direction * candidate * CANYON_LOOP_LENGTH_M / 16;
-      const address = original + offset;
-      let x: number, y: number, z: number;
-      if (stream) {
-        evaluateCanyonPose(model, carFlowScratch, address, t, carPhase[car]!, carAppearance[car]!, carRow[car]!, carPose);
-        sampleWarpRow(model.table, carPose.wrappedM / STREAM_PATH_STEP_M, carWarpRow);
-        const lateral = clamp(carPose.x, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
-        x = carWarpRow.x + lateral * carWarpRow.cos;
-        z = carWarpRow.z - lateral * carWarpRow.sin;
-        y = carPose.y;
-      } else {
-        const drift = carDriftA[car]! * Math.sin(t * carDriftW[car]! + carDriftP[car]!);
-        const climb = carClimbA[car]! * Math.sin(t * carClimbW[car]! + carClimbP[car]!);
-        warpCanyon(clamp(carHomeX[car]! + drift, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M), address, carWarp);
-        x = carWarp.x; z = carWarp.z; y = carHomeY[car]! + climb;
-      }
-      if (!envelopeOutside(car, Math.fround(x), Math.fround(y), Math.fround(z))) continue;
-      entryPhaseOffset[car] = offset;
-      entryBlocked[car] = null;
-      entryRetryAt[car] = -Infinity;
-      entryWitness[car] = { timeS: t, addressM: address, position: [Math.fround(x), Math.fround(y), Math.fround(z)],
-        radiusM: testedEnvelopeRadius, plane: hiddenEnvelopePlane!, candidateIndex: candidate,
-        viewMatrix: Array.from(cameraView), projectionMatrix: cameraProjectionBound ? Array.from(cameraProjection) : null };
-      admitted[car] = 1;
-      admittedTrailPolicy[car] = trailTo;
-      return true;
+    // R50: the entry is the car's OWN current pose, never a relocated route point. The previous
+    // search walked 16 route candidates and wrote a new entryPhaseOffset on success, which MOVED
+    // the car to a hidden point: the continuity sweep caught it as a 9-10 m teleport in the same
+    // frame as a 0 -> 1 presence snap (tests/trafficContinuitySweep.test.ts). Admission now happens
+    // in place, and only when the car's own pose is hidden, so nothing appears in view and nothing
+    // moves to appear hidden.
+    const address = original + entryPhaseOffset[car]!;
+    let x: number, y: number, z: number;
+    if (stream) {
+      evaluateCanyonPose(model, carFlowScratch, address, t, carPhase[car]!, carAppearance[car]!, carRow[car]!, carPose);
+      sampleWarpRow(model.table, carPose.wrappedM / STREAM_PATH_STEP_M, carWarpRow);
+      const lateral = clamp(carPose.x, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
+      x = carWarpRow.x + lateral * carWarpRow.cos;
+      z = carWarpRow.z - lateral * carWarpRow.sin;
+      y = carPose.y;
+    } else {
+      const drift = carDriftA[car]! * Math.sin(t * carDriftW[car]! + carDriftP[car]!);
+      const climb = carClimbA[car]! * Math.sin(t * carClimbW[car]! + carClimbP[car]!);
+      warpCanyon(clamp(carHomeX[car]! + drift, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M), address, carWarp);
+      x = carWarp.x; z = carWarp.z; y = carHomeY[car]! + climb;
     }
-    // These16 samples are bounded. This does not prove that the whole route is visible.
-    entryBlocked[car] = 'no-hidden-route-point';
-    entryRetryAt[car] = t + 1 + (car % 64) / 64;
-    return false;
+    if (!envelopeOutside(car, Math.fround(x), Math.fround(y), Math.fround(z))) {
+      // The car's own pose is in view: admitting it now would make it appear in front of the
+      // operator. It waits until its own motion carries it out of view.
+      entryBlocked[car] = 'own-pose-visible';
+      entryRetryAt[car] = t + 0.25 + (car % 64) / 256;
+      return false;
+    }
+    entryBlocked[car] = null;
+    entryRetryAt[car] = -Infinity;
+    entryWitness[car] = { timeS: t, addressM: address, position: [Math.fround(x), Math.fround(y), Math.fround(z)],
+      radiusM: testedEnvelopeRadius, plane: hiddenEnvelopePlane!, candidateIndex: 0,
+      viewMatrix: Array.from(cameraView), projectionMatrix: cameraProjectionBound ? Array.from(cameraProjection) : null };
+    admitted[car] = 1;
+    admittedTrailPolicy[car] = trailTo;
+    return true;
   }
 
   function setQuality(quality: TrafficQuality): void {

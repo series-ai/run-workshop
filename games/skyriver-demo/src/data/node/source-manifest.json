@@ -211,8 +211,8 @@
   },
   {
     "path": "src/render/traffic.ts",
-    "sha256": "2a1be2df0010603ddfb537fe6706c4390119b3b3539033783f7c3dcba588b074",
-    "byteLength": 143201
+    "sha256": "b9209cc728266b0c843184981adeb2c850f9a9365edc4f7614853f344529abe8",
+    "byteLength": 143346
   },
   {
     "path": "src/render/trafficAppearance.ts",
@@ -236,8 +236,8 @@
   },
   {
     "path": "src/render/trafficTypes.ts",
-    "sha256": "51e3c44ecccc983708905f3931f6b91c79fceccc9d5a96a2774d80e01a425bab",
-    "byteLength": 10111
+    "sha256": "40489b5951aebf08d65738b63d6f6e9b7e71d006c331e4c79fcc548d2bdfc9eb",
+    "byteLength": 10132
   },
   {
     "path": "src/render/volumeFog.ts",

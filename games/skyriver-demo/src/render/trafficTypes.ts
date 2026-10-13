@@ -113,7 +113,7 @@ export interface SkyriverTrafficOptions {
   readonly bounds?: TrafficBounds;
 }
 
-export type TrafficAdmissionBlockedReason = 'camera-unbound' | 'anchor-cohort-entry-unsupported' | 'no-hidden-route-point' | 'entry-budget-pending';
+export type TrafficAdmissionBlockedReason = 'camera-unbound' | 'anchor-cohort-entry-unsupported' | 'no-hidden-route-point' | 'entry-budget-pending' | 'own-pose-visible';
 export interface TrafficAdmissionEntryWitness {
   readonly timeS: number;
   readonly addressM: number;
