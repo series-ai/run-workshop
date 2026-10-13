@@ -643,6 +643,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const hud = createSkyriverHud({
     root,
     debug: options.debug === true,
+    initialMode: startMode === "freefly" ? 1 : 0,
     onModeTap: () => session.queueModeToggle(),
     onBoostDown: () => session.setBoost(true),
     onBoostUp: () => session.setBoost(false),

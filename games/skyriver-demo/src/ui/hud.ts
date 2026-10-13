@@ -48,15 +48,35 @@ const HUD_CSS = `
   align-items: flex-start;
 }
 .skyriver-hud__badge {
-  padding: 4px 9px;
-  border: 1px solid rgba(150, 180, 220, 0.35);
-  border-radius: 3px;
-  background: rgba(8, 12, 20, 0.55);
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1.5px solid rgba(79, 210, 255, 0.7);
+  border-radius: 4px;
+  background: rgba(6, 16, 28, 0.85);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #cce9ff;
+  box-shadow: 0 0 10px rgba(79, 210, 255, 0.25);
+  transition: border-color 120ms ease-out, background 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out;
 }
 .skyriver-hud__badge--mode-freefly {
-  border-color: rgba(255, 126, 92, 0.55);
-  color: #ffb49c;
+  border-color: rgba(255, 126, 92, 0.85);
+  background: rgba(32, 12, 8, 0.85);
+  color: #ffd0c2;
+  box-shadow: 0 0 10px rgba(255, 126, 92, 0.35);
+}
+.skyriver-hud__mode-hint {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #8ea2bd;
+  text-transform: uppercase;
+}
+.skyriver-hud__mode-hint kbd {
+  font: inherit;
+  color: #ffffff;
+  font-weight: 700;
 }
 .skyriver-hud__speed {
   font-size: 26px;
@@ -196,6 +216,7 @@ const HUD_CSS = `
 /* Touch devices get touch instructions, never desktop keys (T6R P1). */
 @media (hover: none) and (pointer: coarse) {
   .skyriver-hud__controls { display: flex; }
+  .skyriver-hud__mode-hint { display: none; }
   .skyriver-hud__hint-desktop { display: none; }
   .skyriver-hud__hint-touch { display: inline; }
   /* T7: one line, top-centre above the shuttle — never over the lower-third boost zone. */
@@ -246,6 +267,8 @@ export interface SkyriverHudOptions {
   readonly root: HTMLElement;
   /** Start with the debug line visible. */
   readonly debug?: boolean;
+  /** Starting flight mode (0 = autopilot, 1 = free flight). */
+  readonly initialMode?: SkyriverMode;
   /** MODE button. One tap must queue exactly one toggle. */
   readonly onModeTap: () => void;
   /** BOOST button, held: down and up are separate, because boost is a level not a pulse. */
@@ -270,10 +293,62 @@ export interface SkyriverHud {
   dispose(): void;
 }
 
-const MODE_LABEL: Readonly<Record<SkyriverMode, string>> = Object.freeze({
+export const MODE_LABEL: Readonly<Record<SkyriverMode, string>> = Object.freeze({
   0: 'autopilot',
-  1: 'fly',
+  1: 'free flight',
 });
+
+export interface SkyriverHelpItem {
+  readonly key: string;
+  readonly label: string;
+}
+
+export interface SkyriverModeHelp {
+  readonly desktop: readonly SkyriverHelpItem[];
+  readonly touch: string;
+  readonly toggleHint: string;
+}
+
+export const SKYRIVER_MODE_HELP: Readonly<Record<SkyriverMode, SkyriverModeHelp>> = Object.freeze({
+  0: Object.freeze({
+    desktop: Object.freeze([
+      Object.freeze({ key: 'wasd', label: ' orbit camera · ' }),
+      Object.freeze({ key: 'shift z', label: ' speed · ' }),
+      Object.freeze({ key: 'm', label: ' switch to free flight · ' }),
+      Object.freeze({ key: 'f3', label: ' stats' }),
+    ]),
+    touch: 'drag: orbit camera · mode: switch to free flight',
+    toggleHint: 'press M for free flight',
+  }),
+  1: Object.freeze({
+    desktop: Object.freeze([
+      Object.freeze({ key: 'wasd', label: ' steer · ' }),
+      Object.freeze({ key: 'shift z', label: ' throttle · ' }),
+      Object.freeze({ key: 'b', label: ' boost · ' }),
+      Object.freeze({ key: 'm', label: ' back to autopilot · ' }),
+      Object.freeze({ key: 'f3', label: ' stats' }),
+    ]),
+    touch: 'drag: steer · hold low: boost · mode: back to autopilot',
+    toggleHint: 'press M for autopilot',
+  }),
+});
+
+export function formatModeBadge(mode: SkyriverMode, paused = false): string {
+  if (paused) return 'paused';
+  return MODE_LABEL[mode] ?? 'autopilot';
+}
+
+export function formatModeHelpDesktop(mode: SkyriverMode): readonly SkyriverHelpItem[] {
+  return (SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0]).desktop;
+}
+
+export function formatModeHelpTouch(mode: SkyriverMode): string {
+  return (SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0]).touch;
+}
+
+export function formatModeToggleHint(mode: SkyriverMode): string {
+  return (SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0]).toggleHint;
+}
 
 function installStyle(doc: Document): void {
   if (doc.getElementById(HUD_STYLE_ID) !== null) return;
@@ -299,10 +374,16 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   const doc = options.root.ownerDocument;
   installStyle(doc);
 
+  const initialMode = options.initialMode ?? 0;
   const element_ = element(doc, 'div', 'skyriver-hud');
 
   const readout = element(doc, 'div', 'skyriver-hud__readout');
-  const modeBadge = element(doc, 'div', 'skyriver-hud__badge', MODE_LABEL[0]);
+  const modeBadge = element(doc, 'div', 'skyriver-hud__badge', formatModeBadge(initialMode));
+  if (initialMode === 1) {
+    modeBadge.classList.add('skyriver-hud__badge--mode-freefly');
+  }
+  const modeHint = element(doc, 'div', 'skyriver-hud__mode-hint');
+
   const speed = element(doc, 'div', 'skyriver-hud__speed');
   const speedValue = doc.createElement('b');
   const speedUnit = doc.createElement('span');
@@ -318,7 +399,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   boost.append(boostLabel, boostBar);
 
   const flash = element(doc, 'div', 'skyriver-hud__flash');
-  readout.append(modeBadge, speed, boost, flash);
+  readout.append(modeBadge, modeHint, speed, boost, flash);
 
   const debugLine = element(doc, 'div', 'skyriver-hud__debug');
   const fpsChip = element(doc, 'div', 'skyriver-hud__fps');
@@ -332,27 +413,48 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
 
   const hint = element(doc, 'div', 'skyriver-hud__hint');
   const hintDesktop = element(doc, 'span', 'skyriver-hud__hint-desktop');
-  const desktopParts: readonly (readonly [string, string])[] = [
-    ['wasd', ' steer in free flight · '],
-    ['b', ' boost · '],
-    ['m', ' fly / autopilot · '],
-    ['shift z', ' throttle in free flight · '],
-    ['f3', ' stats'],
-  ];
-  for (const [key, label] of desktopParts) {
-    hintDesktop.append(element(doc, 'kbd', '', key), doc.createTextNode(label));
-  }
-  const hintTouch = element(
-    doc,
-    'span',
-    'skyriver-hud__hint-touch',
-    'drag: steer · hold low: boost · mode: fly',
-  );
+  const hintTouch = element(doc, 'span', 'skyriver-hud__hint-touch');
   hint.append(hintDesktop, hintTouch);
+
+  function renderModeHelp(mode: SkyriverMode): void {
+    const help = SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0];
+    hintDesktop.replaceChildren();
+    for (const item of help.desktop) {
+      hintDesktop.append(element(doc, 'kbd', '', item.key), doc.createTextNode(item.label));
+    }
+    hintTouch.textContent = help.touch;
+
+    modeHint.replaceChildren();
+    modeHint.append(
+      doc.createTextNode('press '),
+      element(doc, 'kbd', '', 'm'),
+      doc.createTextNode(mode === 0 ? ' for free flight' : ' for autopilot'),
+    );
+  }
+
+  renderModeHelp(initialMode);
+
   const fadeHint = (): void => hint.classList.add('skyriver-hud__hint--faded');
-  const hintTimer = doc.defaultView?.setTimeout(fadeHint, HINT_FADE_MS) ?? null;
-  options.root.addEventListener('pointerdown', fadeHint, { once: true, capture: true });
-  doc.defaultView?.addEventListener('keydown', fadeHint, { once: true });
+  let hintTimer = doc.defaultView?.setTimeout(fadeHint, HINT_FADE_MS) ?? null;
+
+  function resetHintFadeTimer(): void {
+    if (hintTimer !== null && doc.defaultView != null) {
+      doc.defaultView.clearTimeout(hintTimer);
+      hintTimer = doc.defaultView.setTimeout(fadeHint, HINT_FADE_MS) ?? null;
+    }
+  }
+
+  const onPointerDownFade = (): void => {
+    fadeHint();
+  };
+  const onKeyDownFade = (event: KeyboardEvent): void => {
+    if (event.code !== 'KeyM' && event.code !== 'F3') {
+      fadeHint();
+    }
+  };
+
+  options.root.addEventListener('pointerdown', onPointerDownFade, { once: true, capture: true });
+  doc.defaultView?.addEventListener('keydown', onKeyDownFade);
 
   element_.append(readout, fpsChip, debugLine, controls, hint);
   options.root.appendChild(element_);
@@ -411,8 +513,11 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     update(state: SkyriverHudState): void {
       if (state.mode !== lastMode) {
         lastMode = state.mode;
-        modeBadge.textContent = MODE_LABEL[state.mode];
+        modeBadge.textContent = state.paused ? 'paused' : formatModeBadge(state.mode);
         modeBadge.classList.toggle('skyriver-hud__badge--mode-freefly', state.mode === 1);
+        renderModeHelp(state.mode);
+        hint.classList.remove('skyriver-hud__hint--faded');
+        resetHintFadeTimer();
       }
 
       const speedText = String(Math.round(state.speed * (state.mode === 1 && state.boosting ? 1.8 : 1)));
@@ -436,7 +541,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
 
       if (state.paused !== lastPaused) {
         lastPaused = state.paused;
-        modeBadge.textContent = state.paused ? 'paused' : MODE_LABEL[state.mode];
+        modeBadge.textContent = state.paused ? 'paused' : formatModeBadge(state.mode);
       }
     },
 
@@ -501,9 +606,11 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
 
     dispose(): void {
       if (flashTimer !== null) clearTimeout(flashTimer);
-      if (hintTimer !== null) clearTimeout(hintTimer);
-      options.root.removeEventListener('pointerdown', fadeHint, { capture: true });
-      doc.defaultView?.removeEventListener('keydown', fadeHint);
+      if (hintTimer !== null && doc.defaultView != null) {
+        doc.defaultView.clearTimeout(hintTimer);
+      }
+      options.root.removeEventListener('pointerdown', onPointerDownFade, { capture: true });
+      doc.defaultView?.removeEventListener('keydown', onKeyDownFade);
       modeButton.removeEventListener('click', onModeClick);
       boostButton.removeEventListener('pointerdown', onBoostDown);
       boostButton.removeEventListener('pointerup', onBoostUp);

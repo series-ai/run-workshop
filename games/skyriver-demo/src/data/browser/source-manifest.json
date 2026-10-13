@@ -41,8 +41,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "9686f033d0df30ba86ff9e82838f243b7569f97d356161cb21087dae14ed421b",
-    "byteLength": 58316
+    "sha256": "4a6eca7c430e9e4dcc8a41dfbe827eff49bbadc33441bfeff8771bde10a3d3b6",
+    "byteLength": 58366
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -291,8 +291,8 @@
   },
   {
     "path": "src/ui/hud.ts",
-    "sha256": "b950651792bd84bad8a57b66e0498ce47c895a0503dd3f20d3f9a396cf09f66c",
-    "byteLength": 17211
+    "sha256": "0b8745ad71c1677bc5d4d7070bc76d04ec7ad664bf72dba6d94b23cf2316c0bf",
+    "byteLength": 20841
   },
   {
     "path": "src/ui/loadingVeil.ts",
