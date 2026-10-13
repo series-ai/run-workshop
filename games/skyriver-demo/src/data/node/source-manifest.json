@@ -41,8 +41,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "4a6eca7c430e9e4dcc8a41dfbe827eff49bbadc33441bfeff8771bde10a3d3b6",
-    "byteLength": 58366
+    "sha256": "35563040b6122c17d64a2c44c17c84670b8379b04825cb066059a945e12b2ec4",
+    "byteLength": 58435
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -146,13 +146,13 @@
   },
   {
     "path": "src/render/scene.ts",
-    "sha256": "722d30174d9ab6c371fbafefb801d93d6aeec109209f8dce76bf300ee7450993",
-    "byteLength": 88351
+    "sha256": "8cbbad4ceceff91ae813fdeafde31542eecd9c759cdb1516d17566005abf1333",
+    "byteLength": 88422
   },
   {
     "path": "src/render/shuttle.ts",
-    "sha256": "d6bcbb9829e5a5d7e88d7bdad313a3f5e4840c496b315e7817e72dd49c05d711",
-    "byteLength": 47308
+    "sha256": "ee7fc1349c9396779f42707611763452dca03bd7c3f4f2b236a3fb5aab26b363",
+    "byteLength": 48769
   },
   {
     "path": "src/render/signArt.ts",
@@ -196,8 +196,8 @@
   },
   {
     "path": "src/render/structureMaterial.ts",
-    "sha256": "8624b94f8bd0663bffcee4893fce3d0f98840a6aab1c593a9f2efc21444d3358",
-    "byteLength": 33210
+    "sha256": "ff6ce32dfbfdac92c7c3701e558e7e9bce01e9f0dcc8eadcf5a56077f3e50e84",
+    "byteLength": 42845
   },
   {
     "path": "src/render/structuredLight.ts",
@@ -211,8 +211,8 @@
   },
   {
     "path": "src/render/traffic.ts",
-    "sha256": "cc89ea1bc635d0c08e9c3523a0d7280e426c14e8553989a91c5b2e82f1299804",
-    "byteLength": 143549
+    "sha256": "1eff5b8c181404593c86bda6551ef2756163aa20bda4ba5d62a648801e4c4c3d",
+    "byteLength": 145159
   },
   {
     "path": "src/render/trafficAppearance.ts",
@@ -236,8 +236,8 @@
   },
   {
     "path": "src/render/trafficTypes.ts",
-    "sha256": "40489b5951aebf08d65738b63d6f6e9b7e71d006c331e4c79fcc548d2bdfc9eb",
-    "byteLength": 10132
+    "sha256": "2234b37f6ebc306dfe8ad06257e79caaa2748eb3ad9fe202c81e4130da3be4b7",
+    "byteLength": 10314
   },
   {
     "path": "src/render/volumeFog.ts",

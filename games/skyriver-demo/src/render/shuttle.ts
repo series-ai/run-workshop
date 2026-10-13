@@ -27,6 +27,11 @@ import type { SkyriverLightSource } from './city';
 import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
 import { SKYRIVER_DEPTH_FADE_GLSL, SkyriverDepthSnapshot } from './depthFade';
 import { skyriverDeclareStageRole } from './stageRoles';
+import {
+  createCorridorProbeRing,
+  CORRIDOR_PROBE_RING_GLSL,
+  type CorridorProbeRing,
+} from './structureMaterial.js';
 
 export interface SkyriverShuttleUpdate {
   /** Shared 0..1 boost presentation value for the core plume and the world wake. */
@@ -36,6 +41,8 @@ export interface SkyriverShuttleUpdate {
   readonly districtAllowed?: boolean;
   /** Reused world wake buffer from flightPresentation.sampleWorldWake(). */
   readonly wake: WorldWakeSamples;
+  readonly routeV?: number;
+  readonly tier?: string;
 }
 
 export interface SkyriverShuttle {
@@ -867,7 +874,14 @@ const PLUME_CRUISE = Object.freeze({ length: 8, width: 0.85, flare: 0.7, intensi
 // R13: boost glare capped (cycle-6: the boost plume bloomed into a white blob over the craft).
 const PLUME_BOOST = Object.freeze({ length: 15, width: 1.1, flare: 0.85, intensity: 0.8 });
 
-export function createSkyriverShuttle(options: { readonly depthFade?: SkyriverDepthSnapshot; readonly lights?: readonly SkyriverLightSource[] } = {}): SkyriverShuttle {
+export interface SkyriverShuttleOptions {
+  readonly depthFade?: SkyriverDepthSnapshot;
+  readonly lights?: readonly SkyriverLightSource[];
+  readonly probeRing?: CorridorProbeRing;
+  readonly seed?: number;
+}
+
+export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): SkyriverShuttle {
   const build = buildHull();
   const indexedHull = indexHull(build);
   const hullGeometry = new THREE.BufferGeometry();
@@ -886,11 +900,21 @@ export function createSkyriverShuttle(options: { readonly depthFade?: SkyriverDe
   const pickupColor = Array.from({ length: 8 }, () => new THREE.Vector3());
   const pickupCount = { value: 0 };
   const pickupOrder: { source: SkyriverLightSource; distance: number }[] = pickupSources.map(source => ({ source, distance: Infinity }));
+
+  const probeRing = options.probeRing ?? createCorridorProbeRing(options.seed ?? 424242);
+  const probeL0 = { value: new THREE.Vector3(probeRing.globalL0[0], probeRing.globalL0[1], probeRing.globalL0[2]) };
+  const probeL1 = { value: new THREE.Vector3(probeRing.globalL1[0], probeRing.globalL1[1], probeRing.globalL1[2]) };
+  const probeTier = { value: 2.0 };
+  hullMaterial.userData = { probeL0, probeL1, probeTier };
+
   hullMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.uPickupCount = pickupCount;
     shader.uniforms.uPickupPosition = { value: pickupPosition };
     shader.uniforms.uPickupAxis = { value: pickupAxis };
     shader.uniforms.uPickupColor = { value: pickupColor };
+    shader.uniforms.uProbeL0 = probeL0;
+    shader.uniforms.uProbeL1 = probeL1;
+    shader.uniforms.uProbeTier = probeTier;
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       '#include <common>\nattribute vec3 aSurfaceNormal;\nattribute float aGlass;\nvarying vec3 vGlassNormal;\nvarying vec3 vGlassWorldPosition;\nvarying float vGlass;',
@@ -906,10 +930,14 @@ uniform int uPickupCount;
 uniform vec4 uPickupPosition[8];
 uniform vec4 uPickupAxis[8];
 uniform vec3 uPickupColor[8];
+uniform vec3 uProbeL0;
+uniform vec3 uProbeL1;
+uniform float uProbeTier;
 varying vec3 vGlassNormal;
 varying vec3 vGlassWorldPosition;
 varying float vGlass;
-${SKYRIVER_STRUCTURED_LIGHT_GLSL}`,
+${SKYRIVER_STRUCTURED_LIGHT_GLSL}
+${CORRIDOR_PROBE_RING_GLSL}`,
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
@@ -934,7 +962,9 @@ for ( int i = 0; i < 8; i++ ) {
   float detail = wetMicrodetail(vGlassWorldPosition, 0.37);
   pickup += uPickupColor[i] * response * detail * ( facing * 0.06 + streak * (0.18 + glassGrazing * 0.45) );
 }
-diffuseColor.rgb += pickup;`,
+diffuseColor.rgb += pickup;
+vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, pickupNormal.y, uProbeTier );
+diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;`,
     );
   };
   hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v3';
@@ -1005,7 +1035,15 @@ diffuseColor.rgb += pickup;`,
       hull.position.set(x, y, z);
       hull.rotation.set(-pitchTurns * Math.PI * 2, yawTurns * Math.PI * 2, rollTurns * Math.PI * 2);
     },
-    update({ boostVisual, time, districtAllowed = true, wake }: SkyriverShuttleUpdate): void {
+    update({ boostVisual, time, districtAllowed = true, wake, routeV, tier }: SkyriverShuttleUpdate): void {
+      if (routeV !== undefined) {
+        const { L0, L1 } = probeRing.sampleL0L1(routeV, tier);
+        probeL0.value.set(L0[0], L0[1], L0[2]);
+        probeL1.value.set(L1[0], L1[1], L1[2]);
+      }
+      if (tier !== undefined) {
+        probeTier.value = tier === 'low' ? 0.0 : tier === 'medium' ? 1.0 : 2.0;
+      }
       // Pure function of the arguments: no accumulators, so a restore cannot leave a stale flare.
       for (const row of pickupOrder) {
         const source = row.source;

@@ -14,6 +14,7 @@
  *   Design "Performance" — quality tiers cars 2,400 -> 1,200 -> 600, presentation-only.
  */
 import type { Object3D } from 'three';
+import type { CorridorProbeRing } from './structureMaterial.js';
 
 /**
  * Sim tick rate, hertz. Mirrors the `tickRate: 30` in the runtime identity (src/sim/identity.ts).
@@ -111,6 +112,8 @@ export interface SkyriverTrafficOptions {
    * layout bounding box. The swarm is inset from it so vehicles never clip the tower walls.
    */
   readonly bounds?: TrafficBounds;
+  /** Optional 1-D corridor probe ring for ambient and bounce lighting. */
+  readonly probeRing?: CorridorProbeRing;
 }
 
 export type TrafficAdmissionBlockedReason = 'camera-unbound' | 'anchor-cohort-entry-unsupported' | 'no-hidden-route-point' | 'entry-budget-pending' | 'own-pose-visible';

@@ -6,6 +6,14 @@
  */
 
 import { interiorDepthWeight, SKYRIVER_INTERIOR_FADE } from './interiorResponse.js';
+import { CANYON_LOOP_LENGTH_M } from './canyonWarp.js';
+import {
+  deriveSkyriverDistrictModel,
+  skyriverDistrictAt,
+  skyriverDistrictUnitHue,
+  skyriverInGreenGroup,
+  type SkyriverDistrictModel,
+} from './districts.js';
 
 export const REC709_LUMINANCE_WEIGHTS = Object.freeze([0.2126, 0.7152, 0.0722] as const);
 
@@ -730,5 +738,243 @@ WindowPane windowPaneGeometry(
   pane.sd = ( length( max( edge, vec2( 0.0 ) ) ) + min( max( edge.x, edge.y ), 0.0 ) ) / cellSize.y;
   pane.area = area;
   return pane;
+}
+`;
+
+/**
+ * 1-D corridor probe ring constants.
+ * Single source of truth for CPU and GPU evaluation.
+ */
+export const CORRIDOR_PROBE_CONSTANTS = Object.freeze({
+  stationCount: 64,
+  loopLengthM: CANYON_LOOP_LENGTH_M,
+  stationSpacingM: CANYON_LOOP_LENGTH_M / 64,
+  sunColor: Object.freeze([0.18, 0.22, 0.28] as const),
+  sunAngle: 0.85,
+  bounceScale: 0.55,
+  shadowScale: 0.45,
+  skyBaseColor: Object.freeze([0.014, 0.022, 0.044] as const),
+  fogGlowBase: Object.freeze([0.004, 0.005, 0.007] as const),
+  districtBaseGroundAlbedo: Object.freeze([0.012, 0.012, 0.014] as const),
+  neonStripWeight: 0.045,
+  districtSkyWeight: 0.25,
+  lowAmbientScale: 0.4,
+});
+
+export interface CorridorProbeStation {
+  readonly routeV: number;
+  readonly districtId: number;
+  readonly unitHue: readonly [number, number, number];
+  readonly neonDensity: number;
+  readonly skyColor: readonly [number, number, number];
+  readonly groundColor: readonly [number, number, number];
+  readonly fogGlow: readonly [number, number, number];
+  /** Isotropic ambient term L0 (RGB). */
+  readonly L0: readonly [number, number, number];
+  /** Directional vertical ambient term L1 (RGB). */
+  readonly L1: readonly [number, number, number];
+}
+
+export interface CorridorProbeRing {
+  readonly stationCount: number;
+  readonly loopLengthM: number;
+  readonly stationSpacingM: number;
+  readonly stations: readonly CorridorProbeStation[];
+  readonly globalL0: readonly [number, number, number];
+  readonly globalL1: readonly [number, number, number];
+  sample(routeV: number, normalY: number, tier?: string): readonly [number, number, number];
+  sampleL0L1(routeV: number, tier?: string): { readonly L0: readonly [number, number, number]; readonly L1: readonly [number, number, number] };
+}
+
+/** Project the sky gradient to zonal constants. Tops of hulls take the sky colour. */
+export function evaluateAnalyticSkyTerm(
+  unitHue: readonly [number, number, number],
+  neonDensity: number,
+): readonly [number, number, number] {
+  const c = CORRIDOR_PROBE_CONSTANTS;
+  const w = c.districtSkyWeight * neonDensity;
+  return Object.freeze([
+    c.skyBaseColor[0] * (1 - w) + unitHue[0] * w * 0.02,
+    c.skyBaseColor[1] * (1 - w) + unitHue[1] * w * 0.02,
+    c.skyBaseColor[2] * (1 - w) + unitHue[2] * w * 0.02,
+  ]);
+}
+
+/** Evaluate ground bounce: sunColour * sunAngle * groundAlbedo * bounceScale * shadow. */
+export function evaluateGroundBounceTerm(
+  unitHue: readonly [number, number, number],
+  neonDensity: number,
+): readonly [number, number, number] {
+  const c = CORRIDOR_PROBE_CONSTANTS;
+  const neonFactor = c.neonStripWeight * neonDensity;
+  const albedoR = c.districtBaseGroundAlbedo[0] + unitHue[0] * (0.015 + neonFactor);
+  const albedoG = c.districtBaseGroundAlbedo[1] + unitHue[1] * (0.015 + neonFactor);
+  const albedoB = c.districtBaseGroundAlbedo[2] + unitHue[2] * (0.015 + neonFactor);
+  const factor = c.sunAngle * c.bounceScale * c.shadowScale;
+  return Object.freeze([
+    c.sunColor[0] * albedoR * factor,
+    c.sunColor[1] * albedoG * factor,
+    c.sunColor[2] * albedoB * factor,
+  ]);
+}
+
+/** Evaluate one probe station along the corridor loop. */
+export function evaluateProbeStation(
+  routeV: number,
+  model: SkyriverDistrictModel,
+): CorridorProbeStation {
+  const c = CORRIDOR_PROBE_CONSTANTS;
+  const district = skyriverDistrictAt(model, routeV);
+  const unitHue = skyriverDistrictUnitHue(district);
+  let neonDensity = 0.5;
+  if (district.name === "market") neonDensity = 0.85;
+  else if (district.name === "dock") neonDensity = 0.65;
+  else if (district.name === "ice-towers") neonDensity = 0.45;
+  else if (district.name === "mid-city") neonDensity = 0.55;
+  else if (district.name === "upper-city") neonDensity = 0.5;
+  if (skyriverInGreenGroup(model, district, routeV)) {
+    neonDensity = Math.min(1.0, neonDensity + 0.25);
+  }
+
+  const skyColor = evaluateAnalyticSkyTerm(unitHue, neonDensity);
+  const groundColor = evaluateGroundBounceTerm(unitHue, neonDensity);
+  const fogGlow: readonly [number, number, number] = Object.freeze([
+    c.fogGlowBase[0] * (0.8 + 0.2 * neonDensity),
+    c.fogGlowBase[1] * (0.8 + 0.2 * neonDensity),
+    c.fogGlowBase[2] * (0.8 + 0.2 * neonDensity),
+  ]);
+
+  const L0: readonly [number, number, number] = Object.freeze([
+    0.5 * (skyColor[0] + groundColor[0]) + fogGlow[0],
+    0.5 * (skyColor[1] + groundColor[1]) + fogGlow[1],
+    0.5 * (skyColor[2] + groundColor[2]) + fogGlow[2],
+  ]);
+  const L1: readonly [number, number, number] = Object.freeze([
+    0.5 * (skyColor[0] - groundColor[0]),
+    0.5 * (skyColor[1] - groundColor[1]),
+    0.5 * (skyColor[2] - groundColor[2]),
+  ]);
+
+  return Object.freeze({
+    routeV,
+    districtId: district.id,
+    unitHue,
+    neonDensity,
+    skyColor,
+    groundColor,
+    fogGlow,
+    L0,
+    L1,
+  });
+}
+
+/** Construct the 1-D corridor probe ring along the route loop. */
+export function createCorridorProbeRing(seed = 424242): CorridorProbeRing {
+  const c = CORRIDOR_PROBE_CONSTANTS;
+  const model = deriveSkyriverDistrictModel(seed, c.loopLengthM);
+  const stations: CorridorProbeStation[] = [];
+  let sumL0R = 0, sumL0G = 0, sumL0B = 0;
+  let sumL1R = 0, sumL1G = 0, sumL1B = 0;
+
+  for (let i = 0; i < c.stationCount; i += 1) {
+    const routeV = i * c.stationSpacingM;
+    const station = evaluateProbeStation(routeV, model);
+    stations.push(station);
+    sumL0R += station.L0[0]; sumL0G += station.L0[1]; sumL0B += station.L0[2];
+    sumL1R += station.L1[0]; sumL1G += station.L1[1]; sumL1B += station.L1[2];
+  }
+
+  const count = c.stationCount;
+  const globalL0: readonly [number, number, number] = Object.freeze([
+    sumL0R / count, sumL0G / count, sumL0B / count,
+  ]);
+  const globalL1: readonly [number, number, number] = Object.freeze([
+    sumL1R / count, sumL1G / count, sumL1B / count,
+  ]);
+
+  function sampleL0L1(routeV: number, tier?: string) {
+    if (tier === "low") {
+      return { L0: globalL0, L1: globalL1 };
+    }
+    const loopM = c.loopLengthM;
+    const normV = ((routeV % loopM) + loopM) % loopM;
+    const s = normV / c.stationSpacingM;
+    const i0 = Math.floor(s) % count;
+    const i1 = (i0 + 1) % count;
+    const alpha = s - Math.floor(s);
+    const st0 = stations[i0]!;
+    const st1 = stations[i1]!;
+    const L0: readonly [number, number, number] = [
+      st0.L0[0] * (1 - alpha) + st1.L0[0] * alpha,
+      st0.L0[1] * (1 - alpha) + st1.L0[1] * alpha,
+      st0.L0[2] * (1 - alpha) + st1.L0[2] * alpha,
+    ];
+    const L1: readonly [number, number, number] = [
+      st0.L1[0] * (1 - alpha) + st1.L1[0] * alpha,
+      st0.L1[1] * (1 - alpha) + st1.L1[1] * alpha,
+      st0.L1[2] * (1 - alpha) + st1.L1[2] * alpha,
+    ];
+    return { L0, L1 };
+  }
+
+  function sample(routeV: number, normalY: number, tier?: string): readonly [number, number, number] {
+    const { L0, L1 } = sampleL0L1(routeV, tier);
+    if (tier === "low") {
+      // The low tier collapses to global ambient. Negative normalY bounce is gated to preserve the black floor.
+      const skyPart = Math.max(0, normalY);
+      return [
+        Math.max(0, L0[0] * c.lowAmbientScale + L1[0] * skyPart),
+        Math.max(0, L0[1] * c.lowAmbientScale + L1[1] * skyPart),
+        Math.max(0, L0[2] * c.lowAmbientScale + L1[2] * skyPart),
+      ];
+    }
+    return [
+      Math.max(0, L0[0] + L1[0] * normalY),
+      Math.max(0, L0[1] + L1[1] * normalY),
+      Math.max(0, L0[2] + L1[2] * normalY),
+    ];
+  }
+
+  return Object.freeze({
+    stationCount: count,
+    loopLengthM: c.loopLengthM,
+    stationSpacingM: c.stationSpacingM,
+    stations: Object.freeze(stations),
+    globalL0,
+    globalL1,
+    sample,
+    sampleL0L1,
+  });
+}
+
+/** GLSL mirror for corridor probe ring evaluation. Generated from the same constants. */
+export const CORRIDOR_PROBE_RING_GLSL = /* glsl */ `
+const float PROBE_LOOP_M = ${CORRIDOR_PROBE_CONSTANTS.loopLengthM.toFixed(1)};
+const float PROBE_STATIONS = ${CORRIDOR_PROBE_CONSTANTS.stationCount.toFixed(1)};
+const float PROBE_SPACING_M = ${CORRIDOR_PROBE_CONSTANTS.stationSpacingM.toFixed(1)};
+const vec3 PROBE_SUN_COLOR = vec3( ${CORRIDOR_PROBE_CONSTANTS.sunColor.join(", ")} );
+const float PROBE_SUN_ANGLE = ${CORRIDOR_PROBE_CONSTANTS.sunAngle.toFixed(2)};
+const float PROBE_BOUNCE_SCALE = ${CORRIDOR_PROBE_CONSTANTS.bounceScale.toFixed(2)};
+const float PROBE_SHADOW_SCALE = ${CORRIDOR_PROBE_CONSTANTS.shadowScale.toFixed(2)};
+const vec3 PROBE_SKY_BASE = vec3( ${CORRIDOR_PROBE_CONSTANTS.skyBaseColor.join(", ")} );
+const vec3 PROBE_FOG_BASE = vec3( ${CORRIDOR_PROBE_CONSTANTS.fogGlowBase.join(", ")} );
+
+vec3 corridorProbeSky( vec3 unitHue, float neonDensity ) {
+  float w = ${CORRIDOR_PROBE_CONSTANTS.districtSkyWeight.toFixed(2)} * neonDensity;
+  return PROBE_SKY_BASE * ( 1.0 - w ) + unitHue * ( w * 0.02 );
+}
+
+vec3 corridorProbeBounce( vec3 unitHue, float neonDensity ) {
+  float neonFactor = ${CORRIDOR_PROBE_CONSTANTS.neonStripWeight.toFixed(3)} * neonDensity;
+  vec3 albedo = vec3( ${CORRIDOR_PROBE_CONSTANTS.districtBaseGroundAlbedo.join(", ")} ) + unitHue * ( 0.015 + neonFactor );
+  float factor = PROBE_SUN_ANGLE * PROBE_BOUNCE_SCALE * PROBE_SHADOW_SCALE;
+  return PROBE_SUN_COLOR * albedo * factor;
+}
+
+vec3 corridorProbeAmbient( vec3 l0, vec3 l1, float normalY, float tier ) {
+  if ( tier < 0.5 ) {
+    return max( vec3( 0.0 ), l0 * ${CORRIDOR_PROBE_CONSTANTS.lowAmbientScale.toFixed(2)} + l1 * max( 0.0, normalY ) );
+  }
+  return max( vec3( 0.0 ), l0 + l1 * normalY );
 }
 `;

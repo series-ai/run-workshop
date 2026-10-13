@@ -1076,6 +1076,10 @@ export class SkyriverScene {
   get presentationChain(): SkyriverPresentationChain {
     return this.chain;
   }
+  get tier(): SkyriverQualityTier {
+    return this.quality.tier;
+  }
+
 
   /**
    * The reversible R23 A/B switch, in terms of the chain: false is the verified R22 analytic scene

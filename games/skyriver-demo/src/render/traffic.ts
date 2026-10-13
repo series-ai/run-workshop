@@ -53,6 +53,7 @@ import {
   NearestFilter,
   RGBAFormat,
   Vector2,
+  Vector3,
   Vector4,
 } from 'three';
 import type { Object3D } from 'three';
@@ -71,6 +72,11 @@ import {
 import { skyriverDeclareStageRole } from './stageRoles';
 import { CANYON_LOOP_LENGTH_M, warpCanyon, type WarpOut } from './canyonWarp';
 import { routeAltitude, routeLateral } from './routeProfile';
+import {
+  createCorridorProbeRing,
+  CORRIDOR_PROBE_RING_GLSL,
+  type CorridorProbeRing,
+} from './structureMaterial.js';
 import {
   IMPOSTORS_HIGH as SHARED_IMPOSTORS_HIGH,
   IMPOSTORS_MEDIUM as SHARED_IMPOSTORS_MEDIUM,
@@ -2098,14 +2104,24 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
   }
 
   // ---- Geometry, materials, meshes.
+  const probeRing = options.probeRing ?? createCorridorProbeRing(options.seed);
+  let currentTier: 'low' | 'medium' | 'high' = options.quality.carCount <= 600 ? 'low' : options.quality.carCount <= 1200 ? 'medium' : 'high';
+  const carProbeL0 = { value: new Vector3(probeRing.globalL0[0], probeRing.globalL0[1], probeRing.globalL0[2]) };
+  const carProbeL1 = { value: new Vector3(probeRing.globalL1[0], probeRing.globalL1[1], probeRing.globalL1[2]) };
+  const carProbeTier = { value: currentTier === 'low' ? 0.0 : currentTier === 'medium' ? 1.0 : 2.0 };
+
   const carMaterial = new MeshBasicMaterial({ vertexColors: true, fog: true });
   carMaterial.name = 'skyriver.traffic.hull';
+  carMaterial.userData = { probeL0: carProbeL0, probeL1: carProbeL1, probeTier: carProbeTier };
   // T6R: the shared fog was never wired to the hulls, so distant cars stayed full-bright pills.
   applySkyriverFog(carMaterial);
   const fogCompile = carMaterial.onBeforeCompile;
   carMaterial.onBeforeCompile = (shader, renderer) => {
     fogCompile.call(carMaterial, shader, renderer);
     shader.uniforms.uTrafficGlassReflection = { value: 1 };
+    shader.uniforms.uProbeL0 = carProbeL0;
+    shader.uniforms.uProbeL1 = carProbeL1;
+    shader.uniforms.uProbeTier = carProbeTier;
     shader.vertexShader = 'attribute float aGlass;\nvarying float vTrafficGlass;\nvarying vec3 vTrafficWorld;\nvarying vec3 vTrafficNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
       `#include <begin_vertex>
@@ -2119,15 +2135,22 @@ trafficNormal = mat3(instanceMatrix) * trafficNormal;
 vTrafficWorld = (modelMatrix * trafficWorld).xyz;
 vTrafficNormal = normalize(mat3(modelMatrix) * trafficNormal);`);
     shader.fragmentShader = `uniform float uTrafficGlassReflection;
+uniform vec3 uProbeL0;
+uniform vec3 uProbeL1;
+uniform float uProbeTier;
 varying float vTrafficGlass;
 varying vec3 vTrafficWorld;
 varying vec3 vTrafficNormal;
 ${SKYRIVER_STRUCTURED_LIGHT_GLSL}
+${CORRIDOR_PROBE_RING_GLSL}
 ` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
 #include <color_fragment>
+vec3 carNormal = normalize(vTrafficNormal);
+vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, carNormal.y, uProbeTier );
+diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;
 if (vTrafficGlass > 0.5) {
-  vec3 paneNormal = normalize(vTrafficNormal);
+  vec3 paneNormal = carNormal;
   vec3 paneView = normalize(cameraPosition - vTrafficWorld);
   vec3 paneReflection = reflect(-paneView, paneNormal);
   float paneFresnel = pow(1.0 - abs(dot(paneNormal, paneView)), 3.0);
@@ -2723,6 +2746,8 @@ if (vTrafficGlass > 0.5) {
 
   function setQuality(quality: TrafficQuality): void {
     assertQuality(quality, maxCarCount);
+    currentTier = quality.carCount <= 600 ? 'low' : quality.carCount <= 1200 ? 'medium' : 'high';
+    carProbeTier.value = currentTier === 'low' ? 0.0 : currentTier === 'medium' ? 1.0 : 2.0;
     if (quality.thrusterBudget > streakCapacity) fail('SKYRIVER_TRAFFIC_TIER_GLOW_OVER_CAPACITY');
 
     requestedPrefix = quality.carCount;
@@ -2764,6 +2789,11 @@ if (vTrafficGlass > 0.5) {
     }
     lastSourceTimeS = t;
     currentSourceTimeS = t;
+
+    const focusV = anchorValid ? anchor[6]! : 0;
+    const { L0, L1 } = probeRing.sampleL0L1(focusV, currentTier);
+    carProbeL0.value.set(L0[0], L0[1], L0[2]);
+    carProbeL1.value.set(L1[0], L1[1], L1[2]);
 
     applyTrailModeTransition(t);
     applyImpostors(t);

@@ -978,6 +978,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
             time,
             districtAllowed,
             wake: wakeSamples,
+            routeV: presented.canyonV,
+            tier: scene.tier,
           });
 
           // R22: the colour districts and the district haze are queried with the presented canyon route
