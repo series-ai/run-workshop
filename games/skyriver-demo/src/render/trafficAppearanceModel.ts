@@ -5,7 +5,6 @@ import { trafficFootprintCovariance, trafficPsdRoot, trafficSpectralFloor, traff
  */
 import {
   farImpostorBrightness,
-  impostorLightHandoverAlpha,
   impostorSupportTaperAlpha,
   trafficHullVisibility,
   trafficSameCarShares,
@@ -364,7 +363,6 @@ export interface IndependentImpostorAppearanceInput {
 export interface IndependentImpostorAppearance {
   readonly identity: { readonly kind: 'independent-impostor'; readonly instanceIndex: number };
   readonly tierAlpha: number;
-  readonly handover: number;
   readonly farBrightness: number;
   readonly seedBuzz: number;
   readonly projection: TrafficLampKernelProjection;
@@ -1488,14 +1486,13 @@ export function evaluateIndependentImpostorAppearance(input: IndependentImpostor
     camera: input.camera,
   });
   const tierAlpha = computeInstanceAlpha(input.fromAlpha, input.instanceIndex, input.targetCount, input.transitionProgress);
-  const handover = impostorLightHandoverAlpha(input.distanceM, 1);
   const farBrightness = farImpostorBrightness(input.distanceM);
   const seedBuzz = TRAFFIC_GPU_SEED_BRIGHTNESS_BASE
     + TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN * ((input.seed * TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER)
       - Math.floor(input.seed * TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER));
   const color = input.side === 'head' ? rgb(...TRAFFIC_STREAK_HEAD_WHITE_RGB) : rgb(...TRAFFIC_STREAK_TAIL_RGB);
-  const gain = seedBuzz * projection.lampGain * projection.facingGain * handover * tierAlpha * farBrightness;
-  const intensity = seedBuzz * projection.lampGain * projection.facingGain * handover * tierAlpha * farBrightness;
+  const gain = seedBuzz * projection.lampGain * projection.facingGain * tierAlpha * farBrightness;
+  const intensity = gain;
   const clippedByIntensityCutoff = intensity <= TRAFFIC_GPU_IMPOSTOR_INTENSITY_CUTOFF;
   const lamp = evaluateLampRadiance(
     projection,
@@ -1509,7 +1506,6 @@ export function evaluateIndependentImpostorAppearance(input: IndependentImpostor
   return {
     identity: { kind: 'independent-impostor', instanceIndex: input.instanceIndex },
     tierAlpha,
-    handover,
     farBrightness,
     seedBuzz,
     projection,

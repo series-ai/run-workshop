@@ -188,9 +188,8 @@ export function referenceLampEnergy(input: SameCarTrafficAppearanceInput, head: 
     * TRAFFIC_LAMP_KERNEL_CORE_SHARE / TRAFFIC_LAMP_KERNEL_CORE_SCALE ** 2;
   const gpuSeedBrightness = TRAFFIC_GPU_SEED_BRIGHTNESS_BASE + TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN
     * (0.314159 * TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER - Math.floor(0.314159 * TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER));
-  const handover = independentSmoothstep(IMPOSTOR_LIGHT_HANDOVER_BAND_M[0], IMPOSTOR_LIGHT_HANDOVER_BAND_M[1], input.distanceM);
   const far = 1 - independentSmoothstep(IMPOSTOR_FAR_FALLOFF_BAND_M[0], IMPOSTOR_FAR_FALLOFF_BAND_M[1], input.distanceM);
-  const share = independentGpu ? input.impostorPresence * handover * far * gpuSeedBrightness
+  const share = independentGpu ? input.impostorPresence * far * gpuSeedBrightness
     : twin ? referenceTarget(input) - referenceVisibility(input) : referenceVisibility(input);
   return kernelArea * radiance * IMPOSTOR_INTENSITY * input.emissiveGain * share
     * facing * floorGain * (1 - input.fogFactor) ** TRAFFIC_FOG_PENETRATION;

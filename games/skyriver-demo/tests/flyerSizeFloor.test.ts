@@ -225,7 +225,9 @@ describe('R28b actual shared floor gain', () => {
       }
     }
     expect(cpuMaterial.vertexShader).toContain('vIntensity *= lampGain;');
-    expect(gpuMaterial.vertexShader).toMatch(/vIntensity\s*=\s*[^;]*lampGain\s*\*\s*trafficLampFacingGain\(facing,\s*head\)\s*\*\s*handover\s*\*\s*tierPresence\s*\*\s*farBrightness/);
+    expect(gpuMaterial.vertexShader).toMatch(/vIntensity\s*=\s*[^;]*lampGain\s*\*\s*trafficLampFacingGain\(facing,\s*head\)\s*\*\s*tierPresence\s*\*\s*farBrightness/);
+    const independentBranch = gpuMaterial.vertexShader.split('float localID =')[1]!;
+    expect(independentBranch).not.toMatch(/\b(?:handover|uBand)\b/);
   });
 
   it('has continuous first derivatives at the scalar extent thresholds', () => {

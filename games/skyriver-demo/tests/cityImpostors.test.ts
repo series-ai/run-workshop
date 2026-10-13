@@ -158,7 +158,8 @@ describe('City impostor placement', () => {
       }
     }
     expect(Math.min(...counts)).toBeGreaterThan(0);
-    expect(counts).toEqual([393, 400, 354, 360, 374, 375, 407, 404, 391, 404, 356, 341, 253, 247, 221, 215, 233, 244]);
+    // These fixed counts include the rise above authoritative box roofs.
+    expect(counts).toEqual([341, 363, 334, 339, 355, 351, 278, 261, 316, 305, 236, 251, 122, 136, 121, 98, 134, 143]);
   });
 
   it('keeps positive lamp intensity and uses equal fog source heights', () => {

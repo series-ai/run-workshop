@@ -36,6 +36,7 @@
  * instance matrices and streak attributes by index arithmetic and allocates nothing.
  */
 import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
+import { createTrafficBlockField, writeTrafficBlockClearance, TRAFFIC_BLOCK_CLEARANCE_GLSL } from './trafficBlockClearance';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -96,7 +97,6 @@ import {
   TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF,
   TRAFFIC_CPU_TRAIL_PICKUP_BAND_M,
   TRAFFIC_FOG_PENETRATION,
-  TRAFFIC_GPU_IMPOSTOR_INTENSITY_CUTOFF,
   TRAFFIC_GPU_SEED_BRIGHTNESS_BASE,
   TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER,
   TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN,
@@ -1418,7 +1418,6 @@ uniform float uPathLast;
 uniform float uCorridor;
 uniform float uPixelAngle;
 uniform float uCssPixelAngle;
-uniform vec2 uBand;          // impostors fade in over [x, y] metres from the camera
 uniform vec2 uFarFalloff;    // brightness fades over [x, y] metres from the camera
 uniform float uFadeFrom;     // kept for legacy / probe compatibility
 uniform float uFadeK;        // tier crossfade progress 0..1
@@ -1433,6 +1432,7 @@ varying float vIntensity;
 
 #include <fog_pars_vertex>
 ${TRAFFIC_APPEARANCE_GLSL}
+${TRAFFIC_BLOCK_CLEARANCE_GLSL}
 
 vec4 pathAt( int row, float f ) {
   float i0 = min( floor( f ), uPathLast - 1.0 );
@@ -1595,6 +1595,12 @@ void main() {
     }
   }
 
+  if (!isTwin) {
+    float bodyScale = fract(aAppearance) * 8.0;
+    vec4 clearance = trafficBlockClearance(pos, 5.0 * bodyScale + 0.5);
+    pos.y = clearance.x;
+    dir = normalize(vec3(dir.x, dot(clearance.yzw, dir), dir.z));
+  }
   vec3 toCam = cameraPosition - pos;
   float dist = length( toCam );
   bool head = aLamp < 0.5;
@@ -1641,12 +1647,13 @@ void main() {
     float localID = float( gl_InstanceID ) - uCpuTwinCount;
     float toAlpha = localID < uTargetCount ? 1.0 : 0.0;
     float tierPresence = mix( aFromAlpha, toAlpha, uFadeK );
-    float handover = smoothstep( uBand.x, uBand.y, dist );
     float farBrightness = 1.0 - smoothstep( uFarFalloff.x, uFarFalloff.y, dist );
     float seed = aImp.w;
     vIntensity = (${TRAFFIC_GPU_SEED_BRIGHTNESS_BASE.toFixed(2)} + ${TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN.toFixed(1)} * fract(seed * ${TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER.toFixed(1)})) * lampGain
-      * trafficLampFacingGain(facing, head) * handover * tierPresence * farBrightness;
-    if ( vIntensity <= ${TRAFFIC_GPU_IMPOSTOR_INTENSITY_CUTOFF.toFixed(3)} ) {
+      * trafficLampFacingGain(facing, head) * tierPresence * farBrightness;
+    // Independent cars have no hull replacement. Retain their lamps at every near distance.
+    // Remove a tier instance only after its intensity reaches zero.
+    if ( vIntensity <= 0.0 ) {
       gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
       return;
     }
@@ -1919,6 +1926,8 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
    * they fly exactly the same corridors. The simulation never sees it.
    */
   const model = renderTrafficModel(options.seed);
+  const blockField = createTrafficBlockField(options.seed);
+  const blockClearance = { y: 0, dYdx: 0, dYdy: 1, dYdz: 0 };
 
   const seedSalt = options.seed | 0;
 
@@ -2318,7 +2327,11 @@ if (vTrafficGlass > 0.5) {
       uCorridor: { value: STREAM_CORRIDOR_HALF_M },
       uPixelAngle: { value: 0.0012 },
       uCssPixelAngle: { value: 0.0012 },
+      // The native evidence tools read the CPU hull band from this diagnostic value.
       uBand: { value: new Vector2(...IMPOSTOR_LIGHT_HANDOVER_BAND_M) },
+      uTrafficBlockExtents: { value: blockField.extents.map((box) => new Vector4(...box)) },
+      uTrafficBlockRoofs: { value: blockField.roofs },
+      uTrafficBlockCount: { value: blockField.boxes.length },
       uFarFalloff: { value: new Vector2(...IMPOSTOR_FAR_FALLOFF_BAND_M) },
       uFadeFrom: { value: 0 },
       uFadeK: { value: 1 },
@@ -2729,6 +2742,8 @@ if (vTrafficGlass > 0.5) {
       warpCanyon(clamp(carHomeX[car]! + drift, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M), address, carWarp);
       x = carWarp.x; z = carWarp.z; y = carHomeY[car]! + climb;
     }
+    writeTrafficBlockClearance(blockField, x, y, z, 5 * sizeScale[car]! + 0.5, blockClearance);
+    y = blockClearance.y;
     if (!envelopeOutside(car, Math.fround(x), Math.fround(y), Math.fround(z))) {
       // The car's own pose is in view: admitting it now would make it appear in front of the
       // operator. It waits until its own motion carries it out of view.
@@ -3005,6 +3020,9 @@ if (vTrafficGlass > 0.5) {
             : clamp((-carDriftA[car]! * carDriftW[car]! * carDriftW[car]! * Math.sin(driftArg)) / Math.max(20, speed) * 40 * direction, -0.45, 0.45);
         }
 
+        writeTrafficBlockClearance(blockField, px, py, pz, 5 * sizeScale[car]! + 0.5, blockClearance);
+        py = blockClearance.y;
+        fy = blockClearance.dYdx * fx + blockClearance.dYdy * fy + blockClearance.dYdz * fz;
         px = Math.fround(px);
         py = Math.fround(py);
         pz = Math.fround(pz);

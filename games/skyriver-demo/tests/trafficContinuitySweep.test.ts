@@ -177,6 +177,8 @@ describe('standalone traffic continuity sweep', () => {
     for (const testCase of CASES) {
       const traffic = factory();
       const view = camera();
+      view.position.set(0, 1500, 0);
+      view.lookAt(0, 1500, -1000);
       try {
         step(traffic, 0, view);
         // Track the two cars nearest the camera. Facing is measured, not guessed: the camera is
@@ -292,16 +294,24 @@ describe('standalone traffic continuity sweep', () => {
               previousTwin.set(carId, { sum: twin.sum, dir: 0, evidence: evidenceNow, resolved });
             }
             if (twin.sum > 0.02) { coverage.resolvedFrames += 1; coverage.scenariosResolved.add(testCase.scenario); }
-            if (current !== null) {
+            const prospective = traffic.carEvidence(carId);
+            const currentPose = prospective?.poseEvaluated === true && prospective.poseTimeS !== null && Math.abs(prospective.poseTimeS - time) < 1e-9;
+            if (current !== null && !currentPose) record('I0-CURRENT-POSE', 'drawn row has no source pose at the sampled time');
+            const sourcePosition = current?.position ?? (currentPose ? new Vector3(...prospective!.position) : null);
+            if (sourcePosition !== null) {
               const beforeHull = previousHull.get(carId);
               if (beforeHull !== undefined) {
-                const step2 = current.position.distanceTo(beforeHull.position);
+                const step2 = sourcePosition.distanceTo(beforeHull.position);
                 if (step2 > MAX_STEP_M) record('I4-TELEPORT', `world step ${step2.toFixed(1)} m in one frame on car ${carId}`);
-                if (resolved && Math.abs(current.physicalScale - beforeHull.scale) > 1e-6) {
+                if (current !== null && resolved && Math.abs(current.physicalScale - beforeHull.scale) > 1e-6) {
                   record('I5-CONSTANT-SIZE', `scale ${beforeHull.scale.toFixed(3)} -> ${current.physicalScale.toFixed(3)} on car ${carId}`);
                 }
               }
-              previousHull.set(carId, { position: current.position, scale: current.physicalScale });
+              // Use the current source pose when the hull is not drawn. The next row then compares
+              // adjacent frames, rather than the last two drawn rows across a visibility gap.
+              previousHull.set(carId, { position: sourcePosition, scale: current?.physicalScale ?? prospective!.physicalScale });
+            } else {
+              previousHull.delete(carId);
             }
           }
         }
