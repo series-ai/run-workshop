@@ -417,6 +417,34 @@ vec4 windowPaneProfile( float q ) {
 }
 `;
 
+/** R43c part 2: the vertical density gradient — lit floors thin and dim toward a seeded crown. */
+export const WINDOW_DENSITY_GRADIENT = Object.freeze({
+  /** Height fraction of a face where the crown thinning starts at its shallowest seed. */
+  crownStartMin: 0.55,
+  /** Seeded range of the crown start above its minimum. */
+  crownStartRange: 0.3,
+  /** Height fraction over which the lit share fades out at the crown. */
+  crownFade: 0.22,
+  /** Brightness factor at the very top of the fade (1 = no dimming). */
+  crownDimFloor: 0.35,
+});
+
+/** Lit brightness factor within a facade face: 1 at the base, crownDimFloor at the very top. */
+export function windowDensityTaper(heightFrac: number, seedHash: number): number {
+  const g = WINDOW_DENSITY_GRADIENT;
+  const t = Math.min(1, Math.max(0, (heightFrac - (g.crownStartMin + g.crownStartRange * seedHash)) / g.crownFade));
+  return g.crownDimFloor + (1 - g.crownDimFloor) * (1 - t * t * (3 - 2 * t));
+}
+
+/** This mirror uses the same four constants as windowDensityTaper. */
+export const WINDOW_DENSITY_GRADIENT_GLSL = /* glsl */ `
+float windowDensityTaper( float heightFrac, float seedHash ) {
+  float start = ${WINDOW_DENSITY_GRADIENT.crownStartMin} + ${WINDOW_DENSITY_GRADIENT.crownStartRange} * seedHash;
+  float t = clamp( ( heightFrac - start ) / ${WINDOW_DENSITY_GRADIENT.crownFade}, 0.0, 1.0 );
+  return ${WINDOW_DENSITY_GRADIENT.crownDimFloor} + ( 1.0 - ${WINDOW_DENSITY_GRADIENT.crownDimFloor} ) * ( 1.0 - t * t * ( 3.0 - 2.0 * t ) );
+}
+`;
+
 /** One rectangular room belongs to each pane in a band and bay. */
 export const WINDOW_PANE_GEOMETRY_GLSL = /* glsl */ `
 struct WindowPane {
