@@ -23,6 +23,7 @@ import { SkyriverDistrictColourSwitch, deriveSkyriverDistrictModel, skyriverDist
 import { skyriverQualityFor, SkyriverQualityTier } from '../src/render/scene';
 import occurrenceBefore from './fixtures/r36-retained-child-support-before.json';
 import physicalBefore from './fixtures/r36-retained-support-c6-physical.json';
+import migration from './fixtures/r36-retained-c6-d3-migration.json';
 import { matchRetainedMassOccurrences, readRetainedMassRecords, retainedMassContact, retainedMassContactQuery } from './support/retainedMassContact';
 import { massRoofBox, roofBoxTolerance, roofRouteClearance, trimRoofBox, uploadedRoofBox } from './support/rooftopDetailsGeometry';
 import { expectedTowerYaw } from './support/towerProfileGeometry';
@@ -31,6 +32,24 @@ import { readRetainedBridgeRecords, sourceSolid, supportConflictQuery, supportCr
 
 const SEEDS = [424242, 0, 2147483647, 4294967295, 20240917] as const;
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
+
+/**
+ * The D3 numeric-boundary migration ledger. See tests/retainedMassSupport.test.ts for the
+ * bijection law. Here it supplies, per migrated occurrence, the frozen canonical uploaded
+ * Float32 words: the instance matrix and the shader seed.
+ */
+const LEDGER = new Map(migration.seeds.map(row => [row.seed, row]));
+function ledgerFor(seed: number): typeof migration.seeds[number] {
+  const row = LEDGER.get(seed);
+  if (!row) throw new Error(`D3_MIGRATION_LEDGER_SEED_MISSING:${seed}`);
+  return row;
+}
+/** The exact 32-bit word of a Float32, read from the real uploaded buffer. */
+function float32Bits(value: number): string {
+  const view = new DataView(new ArrayBuffer(4));
+  view.setFloat32(0, value);
+  return '0x' + view.getUint32(0).toString(16).padStart(8, '0');
+}
 const massOwner = (m: C.SkyriverMass) => m.materialOwner ?? m.building ?? C.buildingSeedOf(m.x, m.z);
 const frame = (m: C.SkyriverMass) => JSON.stringify([massOwner(m), m.anchorV ?? m.z]);
 const role = (mass: C.SkyriverMass): unknown => Reflect.get(mass, 'supportRole');
@@ -46,8 +65,24 @@ function build(seed: typeof SEEDS[number]) {
   const old = occurrenceBefore.seeds.find(row => row.seed === seed), physical = physicalBefore.rows.find(row => row.seed === seed);
   if (!old || !physical) throw new Error('R36_SUPPORT_SEED_AUTHORITY');
   const original = readRetainedMassRecords(old.records, old.originalMassCount), matching = matchRetainedMassOccurrences(original, masses), boxes = masses.map(massRoofBox);
+  /**
+   * D3 numeric-boundary migration. An occurrence whose C6 bytes the pinned boundary moved no
+   * longer matches by identity, so the ledger names its one canonical current occurrence. The
+   * resolved list keeps every old occurrence exactly once, which is what the geometric laws
+   * below iterate.
+   */
+  const ledgerRow = ledgerFor(seed);
+  const canonical = new Map<number, number>(ledgerRow.migrated.map(row => [row.oldOriginalIndex, row.newIndex]));
+  for (const row of matching.matched) canonical.set(row.record.originalIndex, row.finalIndex);
+  const resolved = original.map(record => {
+    const finalIndex = canonical.get(record.originalIndex);
+    if (finalIndex === undefined) throw new Error(`D3_MIGRATION_UNRESOLVED:${seed}:${record.originalIndex}`);
+    const mass = masses[finalIndex];
+    if (!mass) throw new Error(`D3_MIGRATION_INDEX_RANGE:${seed}:${record.originalIndex}`);
+    return { record, finalIndex, mass };
+  });
   const artwork = sourceArtworkBoxes(C.deriveHeroBlades(layout), C.deriveFacadeFaces(layout), canyonBendApexes(900), C.warpRigid, warpCanyon);
-  return { sourceArtworkConflicts: supportConflictQuery(artwork), seed, layout, bridges, trims, masses, old, physical, original, matching, boxes, contacts: retainedMassContactQuery(boxes), conflicts: supportConflictQuery(boxes), details: C.deriveRoofDetails(layout), heroes: C.deriveHeroBlades(layout) };
+  return { sourceArtworkConflicts: supportConflictQuery(artwork), seed, layout, bridges, trims, masses, old, physical, original, matching, resolved, boxes, contacts: retainedMassContactQuery(boxes), conflicts: supportConflictQuery(boxes), details: C.deriveRoofDetails(layout), heroes: C.deriveHeroBlades(layout) };
 }
 function data(seed: typeof SEEDS[number]) { let result = CACHE.get(seed); if (!result) { result = build(seed); CACHE.set(seed, result); } return result; }
 function oldSeedValues(row: typeof physicalBefore.rows[number]): Float32Array {
@@ -87,6 +122,19 @@ describe('R36 independent short structural support geometry', () => {
     const old = occurrenceBefore.seeds.find(row => row.seed === seed), physical = physicalBefore.rows.find(row => row.seed === seed);
     if (!old || !physical) throw new Error('R36_SUPPORT_BASELINE');
     expect(physicalBefore.sourceSha256).toBe('c21b0bab5f530a5441d1f5277fb1176c4ba4e8bb5233a070621b779becdfaf2b');
+    // The D3 numeric-boundary migration must not touch the old C6 union or seed authority.
+    const ledger = ledgerFor(seed);
+    expect(ledger.oldSeedValuesSha256).toBe((physical.seedValues as { sha256: string }).sha256);
+    expect(ledger.oldChildRecordsSha256).toBe(old.records.sha256);
+    expect(ledger.oldHostsSha256).toBe(old.hosts.sha256);
+    expect(ledger.ambiguities).toEqual([]);
+    expect(ledger.containedDriftCount, 'the old C6 union stays the contained-support authority').toBe(0);
+    // The whole-mass identity law is total: no property is left unknown.
+    expect(ledger.reconstructionProof.failed).toBe(0);
+    expect(ledger.reconstructionProof.matched).toBe(old.retainedCount);
+    expect(ledger.reconstructionProof.substitutedScalars)
+      .toEqual(['x', 'y0', 'z', 'width', 'height', 'depth', 'anchorV', 'materialOwner', 'building']);
+    expect(ledger.authoredOrdinals.equalsOldOriginalIndex).toBe(old.retainedCount);
     expect(physical.retainedCount).toBe(old.retainedCount); expect(oldSeedValues(physical)).toHaveLength(old.retainedCount);
     for (const union of physical.ownerUnions) { expect(Number.isFinite(union.owner)).toBe(true); expect(Number.isFinite(union.anchorV)).toBe(true); expect(new Set(union.boxes.map(row => sourceSolid(row).index)).size).toBe(union.boxes.length); }
   });
@@ -96,12 +144,47 @@ describe('R36 independent short structural support geometry', () => {
     expect(result.length).toBeGreaterThan(0);
   });
 
+  /**
+   * The exact support census after the rooted-component repair.
+   *
+   * These counts are deliberate real root support, recorded per seed. They are exact numbers,
+   * not caps, so a silent change in how many children get a bridge fails here.
+   */
+  it.each(SEEDS)('keeps the exact recomputed support census at seed %i', seed => {
+    const d = data(seed), ledger = ledgerFor(seed);
+    const contained = d.bridges.filter(record => record.geometry.kind === 'original-owner-contained');
+    const strictClear = d.bridges.filter(record => record.geometry.kind === 'strict-clear');
+    expect(d.bridges).toHaveLength(ledger.support.recordCount);
+    expect(contained).toHaveLength(ledger.support.containedCount);
+    expect(strictClear).toHaveLength(ledger.support.strictClearCount);
+    expect(contained.length + strictClear.length).toBe(ledger.support.recordCount);
+    // The short retained-child-bridge height law is unchanged.
+    for (const record of d.bridges) {
+      const support = d.masses[record.supportMassIndex]!;
+      expect(support.height, `height:${record.childSourceIndex}`).toBeGreaterThan(0);
+      expect(support.height, `height:${record.childSourceIndex}`).toBeLessThanOrEqual(4);
+    }
+    expect(Math.max(...d.bridges.map(record => d.masses[record.supportMassIndex]!.height)))
+      .toBe(ledger.support.maxChildBridgeHeight);
+    // The tall rooted-pier API is a separate source role with its own test. Read the census
+    // from the production record stream, which carries the field, rather than through the
+    // validated child-bridge reader, which deliberately drops it.
+    const production = C.deriveRetainedMassSupportRecords(d.layout);
+    expect(production.filter(record => record.rootedPier !== undefined))
+      .toHaveLength(ledger.support.rootedPierRecordCount);
+    expect(d.masses.filter(mass => mass.supportRole === 'retained-void-pier')).toHaveLength(0);
+  });
+
   it.each(SEEDS)('restores real short contacts and passes final guard geometry at seed %i', seed => {
     const d = data(seed), bridgeIds = new Set(d.bridges.map(row => row.supportMassIndex));
-    expect(d.matching.missing).toEqual([]);
+    // Every old occurrence resolves exactly once: the unchanged ones by identity, the moved
+    // ones by the D3 ledger. The bijection itself is proved in retainedMassSupport.test.ts.
+    expect(d.resolved).toHaveLength(d.old.retainedCount);
+    expect(new Set(d.resolved.map(row => row.finalIndex)).size).toBe(d.old.retainedCount);
+    expect(d.matching.missing).toHaveLength(ledgerFor(seed).migratedCount);
     expect(d.bridges.length).toBeGreaterThan(0);
     expect(d.masses.flatMap((mass, index) => role(mass) === 'retained-child-bridge' ? [index] : [])).toEqual([...bridgeIds].sort((a, b) => a - b));
-    const byOriginal = new Map(d.matching.matched.map(row => [row.record.originalIndex, row]));
+    const byOriginal = new Map(d.resolved.map(row => [row.record.originalIndex, row]));
     const bridgeBoxes = d.bridges.map(row => d.boxes[row.supportMassIndex]!);
     const pairConflict = supportConflictQuery(bridgeBoxes), voidConflict = supportConflictQuery(legacyRoofVoidBoxes(d.masses, C.deriveTowerProfiles(d.layout)));
     const prefix = Array.from({ length: d.details.oldTrimCount }, (_, index) => C.skyriverTrimBlocksHero(d.trims, index, d.heroes) ? null : trimRoofBox(d.trims, index));
@@ -142,10 +225,10 @@ describe('R36 independent short structural support geometry', () => {
         expect(uncoveredSupportVolume(support, claimed), `contained:${record.childSourceIndex}`).toBe(0);
       }
     }
-    for (const row of d.matching.matched) if (row.record.baselineClass === 'supported') expect(d.contacts(d.boxes[row.finalIndex]!, row.finalIndex).length, `retained:${row.record.originalIndex}`).toBeGreaterThan(0);
+    for (const row of d.resolved) if (row.record.baselineClass === 'supported') expect(d.contacts(d.boxes[row.finalIndex]!, row.finalIndex).length, `retained:${row.record.originalIndex}`).toBeGreaterThan(0);
     expect(d.details.records.filter(row => bridgeIds.has(row.supportMassIndex))).toEqual([]);
     const route = roofRouteClearance(bridgeBoxes); expect(route.violations).toBe(0);
-    output(seed, { seed, supportCount: d.bridges.length, contained, checkedRetained: d.matching.matched.filter(row => row.record.baselineClass === 'supported').length, rootedHosts: connection.size, route });
+    output(seed, { seed, supportCount: d.bridges.length, contained, checkedRetained: d.resolved.filter(row => row.record.baselineClass === 'supported').length, rootedHosts: connection.size, route });
   });
 
   it.each(SEEDS)('packs dark supports and preserves every old shader seed in both far modes at seed %i', seed => {
@@ -158,7 +241,33 @@ describe('R36 independent short structural support geometry', () => {
         const draw = new Map<number, number>(); let next = 0; d.masses.forEach((mass, index) => { if (mode === 'geometry' || (mass.layer ?? 0) < 2 || mass.layer === 4) draw.set(index, next++); }); expect(mesh.count).toBe(next);
         const seedAttr = mesh.geometry.getAttribute('aSeed'), emission = mesh.geometry.getAttribute('aEmissionAllowed'), sizes = mesh.geometry.getAttribute('aSize'), material = mesh.geometry.getAttribute('aMaterial'), district = mesh.geometry.getAttribute('aDistrict');
         if (!(emission instanceof THREE.InstancedBufferAttribute) || emission.itemSize !== 1 || !(emission.array instanceof Float32Array)) throw new Error('R36_SUPPORT_REAL_EMISSION_ATTRIBUTE');
-        for (const row of d.matching.matched) { const slot = draw.get(row.finalIndex); if (slot !== undefined) expect(seedAttr.getX(slot), `seed:${mode}:${row.record.originalIndex}`).toBe(oldSeedByIndex.get(row.record.originalIndex)); }
+        /**
+         * D3 numeric-boundary migration: the shader seed law, in two exact halves.
+         *
+         * An occurrence whose C6 bytes did not move keeps the old frozen seed exactly. An
+         * occurrence the pinned boundary moved carries its own frozen canonical seed word in
+         * the ledger. Neither half is a tolerance and neither half is a cap.
+         */
+        const ledger = ledgerFor(seed);
+        const migratedByOld = new Map(ledger.migrated.map(row => [row.oldOriginalIndex, row]));
+        for (const row of d.matching.matched) {
+          const slot = draw.get(row.finalIndex);
+          if (slot === undefined) continue;
+          expect(migratedByOld.has(row.record.originalIndex), `unmigrated:${row.record.originalIndex}`).toBe(false);
+          expect(seedAttr.getX(slot), `seed:${mode}:${row.record.originalIndex}`).toBe(oldSeedByIndex.get(row.record.originalIndex));
+        }
+        for (const row of ledger.migrated) {
+          const slot = draw.get(row.newIndex);
+          const frozen = mode === 'impostor' ? row.uploads.impostor : row.uploads.geometry;
+          if (slot === undefined) { expect(frozen, `migrated slot:${row.oldOriginalIndex}`).toBeNull(); continue; }
+          if (!frozen) throw new Error(`D3_MIGRATION_UPLOAD_MISSING:${mode}:${row.oldOriginalIndex}`);
+          expect(slot, `migrated draw slot:${mode}:${row.oldOriginalIndex}`).toBe(frozen.drawSlot);
+          expect(float32Bits(seedAttr.getX(slot)), `migrated seed:${mode}:${row.oldOriginalIndex}`).toBe(frozen.canonicalSeedBits);
+          // The actual uploaded affine, word for word, against the frozen canonical bits. The
+          // expectation is a frozen constant, so no production matrix builder defines it.
+          const actualWords = Array.from({ length: 16 }, (_, at) => float32Bits(mesh.instanceMatrix.array[slot * 16 + at]!));
+          expect(actualWords, `migrated matrix:${mode}:${row.oldOriginalIndex}`).toEqual(frozen.canonicalMatrixBits);
+        }
         for (const record of d.bridges) {
           const slot = draw.get(record.supportMassIndex), mass = d.masses[record.supportMassIndex]; if (slot === undefined || !mass) throw new Error('R36_SUPPORT_DRAW_MAP');
           expect(emission.getX(slot)).toBe(0);

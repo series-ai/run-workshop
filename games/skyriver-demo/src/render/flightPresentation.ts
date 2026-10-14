@@ -21,11 +21,30 @@
 import type { SkyriverRenderState } from '../sim/session';
 import {
   deriveFlightPath,
+  skyriverTourArcMps,
   type SkyriverFlight,
 } from '../sim/systemsCore';
-import { CANYON_LOOP_LENGTH_M, canyonBendApexes, canyonHeading, warpCanyon, wrapCanyonV, type WarpOut } from './canyonWarp';
+import {
+  CANYON_LOOP_LENGTH_M, canyonBendApexes, unwarpCanyon, warpCanyon,
+  type UnwarpOut, type WarpOut,
+} from './canyonWarp';
 import { SKYRIVER_ROOFLINE_MIN_M, SKYRIVER_SHOWCASE_BEND_V, SHUTTLE_NOZZLE_ROOTS_LOCAL, SHUTTLE_WAKE_SAMPLE_COUNT } from './flightConstants';
-import { ROUTE_MAX_ALTITUDE_M, routeAltitude, routeAltitudeSlope, routeLateral, routeLateralSlope } from './routeProfile';
+import {
+  ROUTE_MAX_ALTITUDE_M,
+  autopilotTrackPose,
+  emptyTrackPose,
+  routeAltitude,
+  routeAltitudeSlope,
+  routeHeading,
+  routeLateral,
+  routeLateralSlope,
+  routePitch,
+  type TrackPose,
+} from './routeProfile';
+// The tour pose lives with the route now (render/routeProfile.ts). Re-exported so every existing
+// `flightPresentation` import of it keeps resolving.
+export { autopilotTrackPose, emptyTrackPose, type TrackPose } from './routeProfile';
+import { skyMath } from '../world/pinnedMath';
 
 const TAU = Math.PI * 2;
 
@@ -99,17 +118,6 @@ export interface PresentedFlight extends SkyriverFlight {
 
 type MutablePresented = { -readonly [K in keyof PresentedFlight]: PresentedFlight[K] };
 
-export interface TrackPose {
-  cutFade: number;
-  v: number;
-  lateral: number;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  pitch: number;
-  roll: number;
-}
 
 /** Minimal current render pose needed to sample the world-space exhaust. */
 export interface ShuttleWakePose {
@@ -143,56 +151,28 @@ export interface WorldWakeSamples {
   tailWidthM: number;
 }
 
-interface TransitionPose {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  readonly yaw: number;
-  readonly pitch: number;
-  readonly roll: number;
-  readonly canyonV: number;
-  readonly canyonX: number;
-}
-
-type MutableTransitionPose = { -readonly [K in keyof TransitionPose]: TransitionPose[K] };
-
-interface ModeTransition {
-  readonly startTick: number;
-  readonly fromMode: SkyriverFlight['mode'];
-  readonly toMode: SkyriverFlight['mode'];
-  readonly previousFlightKey: string;
-  readonly targetFlightKey: string;
-  readonly targetAnchorV: number;
-  readonly initialArcDelta: number;
-  readonly sourceCameraFreeFlightWeight: number;
-  readonly sourceCameraSpeedMps: number;
-  readonly source: TransitionPose;
-}
-
-interface TransitionEvaluation {
-  active: boolean;
-  progress: number;
-  cameraFreeFlightWeight: number;
-  cameraSpeedMps: number;
-}
-
 export interface SkyriverFlightPresenter {
   /**
-   * Starts a new simulation timeline. The epoch must increase after rollback, history replacement,
-   * or restore. A seek within the same history keeps its epoch. A fresh restore inside a blend still
-   * needs the source mode event; projections do not include that event's history.
+   * Starts a new simulation timeline. The epoch must increase after rollback, history replacement or
+   * restore. A seek within the same history keeps its epoch.
+   *
+   * There is no transition history to clear any more — the simulation owns the mode join — so this
+   * only resets the boost-release observation and re-arms the epoch guard.
    */
   resetTimeline(epoch: number): void;
   /**
-   * Records an authoritative adjacent mode edge from the runner event callback. It reads only
-   * previous/current; render alpha is not part of the event timestamp.
+   * Accepts an authoritative adjacent mode edge from the runner event callback.
+   *
+   * Kept in the interface because the runner's event wiring calls it, but a mode edge no longer
+   * starts a presentation blend: `flight.freeWeight` is simulated state, so the camera policy swing
+   * survives a rollback or a hydration without the presenter remembering anything.
    */
   observeModeEdge(state: Pick<SkyriverRenderState, 'previous' | 'current'>, epoch: number): void;
   /** Writes the drawn pose for this frame into an internal scratch object and returns it. */
   present(state: SkyriverRenderState, epoch: number): PresentedFlight;
-  /** Track length, metres (for probes). */
+  /** Route length, metres (for probes). */
   readonly trackLength: number;
-  /** Cruise speed used by the pure tick-based autopilot route. */
+  /** The tour's cruise rate for this seed, metres per second. */
   readonly autopilotSpeedMps: number;
 }
 
@@ -222,45 +202,6 @@ function wrapTurns(turns: number): number {
 }
 
 /** Heading of the route itself (canyon heading plus the snake's angle), radians. */
-function routeHeading(v: number): number {
-  return canyonHeading(v) + Math.atan(routeLateralSlope(v));
-}
-
-const poseWarp: WarpOut = { x: 0, z: 0, heading: 0 };
-
-/**
- * The autopilot's drawn pose at track arc length `uIn` (0 = the lap start). Pure; exported so the
- * loop-wide clearance test (tests/clearance.test.ts) sweeps exactly the poses the game draws.
- */
-export function autopilotTrackPose(uIn: number, out: TrackPose): TrackPose {
-  const trackLength = CANYON_LOOP_LENGTH_M;
-  const v = wrap(uIn + trackLength / 2, trackLength) - trackLength / 2;
-  warpCanyon(routeLateral(v), v, poseWarp);
-  const heading = routeHeading(v);
-  // Bank into the turn: signed curvature of the route in the horizontal plane.
-  let dh = routeHeading(v + CURVATURE_STEP_M) - routeHeading(v - CURVATURE_STEP_M);
-  dh -= TAU * Math.round(dh / TAU);
-  const curvature = dh / (2 * CURVATURE_STEP_M);
-  const character = 0.7 + 0.3 * Math.sin((TAU * v) / BANK_VARIATION_WAVELENGTH_M + 0.8);
-  const bank = BANK_MAX_TURNS * Math.tanh((-curvature * BANK_TURNS_PER_CURVATURE * character) / BANK_MAX_TURNS);
-  const lateralSlope = routeLateralSlope(v);
-  out.cutFade = 0;
-  out.v = v;
-  out.lateral = routeLateral(v);
-  out.x = poseWarp.x;
-  out.y = routeAltitude(v);
-  out.z = poseWarp.z;
-  // Sim basis: yaw 0 faces +Z, forward x = sin(yaw).
-  out.yaw = wrapTurns(heading / TAU);
-  out.pitch = Math.atan(routeAltitudeSlope(v) / Math.sqrt(1 + lateralSlope * lateralSlope)) / TAU;
-  out.roll = bank;
-  return out;
-}
-
-function emptyTrackPose(): TrackPose {
-  return { cutFade: 0, v: 0, lateral: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
-}
-
 /** Allocate once and reuse for each frame's world-space exhaust update. */
 export function createWorldWakeSamples(): WorldWakeSamples {
   const floats = SHUTTLE_WAKE_SAMPLE_COUNT * 3;
@@ -298,12 +239,12 @@ export function sampleWorldWake(pose: ShuttleWakePose, time: number, out: WorldW
   const pitch = pose.pitch * SHUTTLE_DRAW_PITCH_SHARE * TAU;
   const yaw = pose.yaw * TAU;
   const roll = pose.roll * TAU;
-  const cp = Math.cos(pitch);
-  const sp = Math.sin(pitch);
-  const cy = Math.cos(yaw);
-  const sy = Math.sin(yaw);
-  const cr = Math.cos(roll);
-  const sr = Math.sin(roll);
+  const cp = skyMath.cos(pitch);
+  const sp = skyMath.sin(pitch);
+  const cy = skyMath.cos(yaw);
+  const sy = skyMath.sin(yaw);
+  const cr = skyMath.cos(roll);
+  const sr = skyMath.sin(roll);
   // Match hull.rotation.order = 'YXZ', including the negative draw pitch in setPose().
   for (let nozzle = 0; nozzle < 2; nozzle += 1) {
     const [localX, localY, localZ] = SHUTTLE_NOZZLE_ROOTS_LOCAL[nozzle]!;
@@ -317,9 +258,9 @@ export function sampleWorldWake(pose: ShuttleWakePose, time: number, out: WorldW
     root[2] = pose.z - rzX * sy + rxZ * cy;
   }
 
-  const forwardX = Math.sin(yaw) * cp;
+  const forwardX = skyMath.sin(yaw) * cp;
   const forwardY = sp;
-  const forwardZ = Math.cos(yaw) * cp;
+  const forwardZ = skyMath.cos(yaw) * cp;
   const trackWeight = Math.min(1, Math.max(0, pose.wakeTrackWeight));
   const trackV = pose.wakeTrackV;
   const hasTrack = trackWeight > 0;
@@ -352,8 +293,8 @@ export function sampleWorldWake(pose: ShuttleWakePose, time: number, out: WorldW
     const routeDeltaX = out.routeCenters[offset]! - freeX;
     const routeDeltaY = out.routeCenters[offset + 1]! - freeY;
     const routeDeltaZ = out.routeCenters[offset + 2]! - freeZ;
-    const routeGap = Math.hypot(routeDeltaX, routeDeltaY, routeDeltaZ);
-    const boundedWeight = trackWeight < 1 && routeGap > 0
+    const routeGap = skyMath.hypot(routeDeltaX, routeDeltaY, routeDeltaZ);
+    const boundedWeight = trackWeight > 0 && routeGap > 0
       ? Math.min(trackWeight, WAKE_ROUTE_BLEND_MAX_OFFSET_M / routeGap)
       : trackWeight;
     out.centers[offset] = i === 0 ? pose.x : freeX + routeDeltaX * boundedWeight;
@@ -368,7 +309,7 @@ export function sampleWorldWake(pose: ShuttleWakePose, time: number, out: WorldW
     let tx = out.centers[before]! - out.centers[after]!;
     let ty = out.centers[before + 1]! - out.centers[after + 1]!;
     let tz = out.centers[before + 2]! - out.centers[after + 2]!;
-    let tangentLength = Math.hypot(tx, ty, tz) || 1;
+    let tangentLength = skyMath.hypot(tx, ty, tz) || 1;
     tx /= tangentLength;
     ty /= tangentLength;
     tz /= tangentLength;
@@ -378,12 +319,12 @@ export function sampleWorldWake(pose: ShuttleWakePose, time: number, out: WorldW
 
     const t = i / (SHUTTLE_WAKE_SAMPLE_COUNT - 1);
     const distance = sampleLengthM * t;
-    const horizontalLength = Math.hypot(tx, tz);
-    const rightX = horizontalLength > 1e-4 ? tz / horizontalLength : Math.cos(yaw);
-    const rightZ = horizontalLength > 1e-4 ? -tx / horizontalLength : -Math.sin(yaw);
+    const horizontalLength = skyMath.hypot(tx, tz);
+    const rightX = horizontalLength > 1e-4 ? tz / horizontalLength : skyMath.cos(yaw);
+    const rightZ = horizontalLength > 1e-4 ? -tx / horizontalLength : -skyMath.sin(yaw);
     const arc = (hasTrack ? trackV : pose.canyonV) - distance;
     const phase = (TAU * WAKE_TURBULENCE_CYCLES * arc) / CANYON_LOOP_LENGTH_M + time * WAKE_TURBULENCE_RATE;
-    const turbulence = Math.sin(phase) * WAKE_TURBULENCE_M * smoothstep01(distance / SHUTTLE_WAKE_WELD_BLEND_M);
+    const turbulence = skyMath.sin(phase) * WAKE_TURBULENCE_M * smoothstep01(distance / SHUTTLE_WAKE_WELD_BLEND_M);
     out.centers[current] += rightX * turbulence;
     out.centers[current + 2] += rightZ * turbulence;
   }
@@ -415,7 +356,7 @@ export function sampleWorldWake(pose: ShuttleWakePose, time: number, out: WorldW
     let tx = out.centers[before]! - out.centers[after]!;
     let ty = out.centers[before + 1]! - out.centers[after + 1]!;
     let tz = out.centers[before + 2]! - out.centers[after + 2]!;
-    const centerLength = Math.hypot(tx, ty, tz) || 1;
+    const centerLength = skyMath.hypot(tx, ty, tz) || 1;
     tx /= centerLength;
     ty /= centerLength;
     tz /= centerLength;
@@ -429,7 +370,7 @@ export function sampleWorldWake(pose: ShuttleWakePose, time: number, out: WorldW
       let ribbonX = centers[before]! - centers[after]!;
       let ribbonY = centers[before + 1]! - centers[after + 1]!;
       let ribbonZ = centers[before + 2]! - centers[after + 2]!;
-      const ribbonLength = Math.hypot(ribbonX, ribbonY, ribbonZ) || 1;
+      const ribbonLength = skyMath.hypot(ribbonX, ribbonY, ribbonZ) || 1;
       ribbonX /= ribbonLength;
       ribbonY /= ribbonLength;
       ribbonZ /= ribbonLength;
@@ -440,19 +381,58 @@ export function sampleWorldWake(pose: ShuttleWakePose, time: number, out: WorldW
   }
 }
 
+/**
+ * The drawn pose for a frame.
+ *
+ * This used to be a mapping: it drew the shuttle on the warp route at its own tick-based arc length
+ * while the simulation flew a seeded ring somewhere else, and blended between the two over 75 ticks
+ * on a mode change. The simulation now flies the route itself, in world coordinates, so there is
+ * nothing left to map — the position, heading and speed are read straight out of the interpolated
+ * state. What remains here is presentation that has no physical meaning:
+ *
+ *   roll         — the bank into the turn, from the route's curvature at the carrier's arc length,
+ *                  faded out as the camera policy swings to free flight.
+ *   boostVisual  — the boost drama ramp, observed from boost edges.
+ *   reveal       — the landmark the camera leans its aim toward at a bend entry.
+ *   canyonV/X    — the craft's own position expressed in canyon space, for the traffic anchor and
+ *                  the wake. Projected from the world position in both modes.
+ */
 export function createFlightPresenter(seed: number): SkyriverFlightPresenter {
-  const path = deriveFlightPath(seed);
   const trackLength = CANYON_LOOP_LENGTH_M;
-  const ringLength = path.segmentLength.reduce((sum, length) => sum + length, 0);
-  const autopilotSpeedMps = SKYRIVER_AUTOPILOT_PRESENTATION_SHARE * SKYRIVER_AUTOPILOT_REFERENCE_SPEED_MPS * trackLength / ringLength;
+  const autopilotSpeedMps = skyriverTourArcMps(deriveFlightPath(seed));
 
   const result: MutablePresented = {
-    x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, mode: 0, autopilotT: 0, boostT: 0, roll: 0, boostVisual: 0, cutFade: 0, canyonV: 0, canyonX: 0, wakeTrackV: 0, wakeTrackWeight: 1, revealX: 0, revealZ: 0, revealWeight: 0, cameraFreeFlightWeight: 0, cameraSpeedMps: autopilotSpeedMps,
+    x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, mode: 0, routeU: 0, boostT: 0, freeWeight: 0,
+    roll: 0, boostVisual: 0, cutFade: 0, canyonV: 0, canyonX: 0, wakeTrackV: 0, wakeTrackWeight: 1,
+    revealX: 0, revealZ: 0, revealWeight: 0, cameraFreeFlightWeight: 0,
+    cameraSpeedMps: autopilotSpeedMps,
   };
   const apexes = canyonBendApexes(900);
   const revealWarp: WarpOut = { x: 0, z: 0, heading: 0 };
-  // Observed like handoffTick: the tick a boost release was seen, dropped when the tick runs back.
+  const poseA: TrackPose = emptyTrackPose();
+  const projected: UnwarpOut = { v: 0, lateral: 0, distanceM: 0, residualM: 0, converged: true };
+  // Observed like a mode edge: the tick a boost release was seen, dropped when the tick runs back.
   let boostEndTick: number | null = null;
+  let timelineEpoch = -1;
+
+  function requireTimelineEpoch(epoch: number): void {
+    if (!Number.isSafeInteger(epoch) || epoch !== timelineEpoch) {
+      throw new Error('SKYRIVER_PRESENTATION_TIMELINE_EPOCH_MISMATCH');
+    }
+  }
+
+  function resetTimeline(epoch: number): void {
+    if (!Number.isSafeInteger(epoch) || epoch <= timelineEpoch) {
+      throw new Error('SKYRIVER_PRESENTATION_TIMELINE_EPOCH_MUST_INCREASE');
+    }
+    boostEndTick = null;
+    timelineEpoch = epoch;
+  }
+
+  function observeModeEdge(state: Pick<SkyriverRenderState, 'previous' | 'current'>, epoch: number): void {
+    requireTimelineEpoch(epoch);
+    void state;
+  }
 
   function boostVisualOf(state: SkyriverRenderState): number {
     const current = state.current;
@@ -466,310 +446,62 @@ export function createFlightPresenter(seed: number): SkyriverFlightPresenter {
     const k = (current.tick - boostEndTick + state.alpha) / BOOST_RELEASE_TICKS;
     return k >= 1 ? 0 : 1 - k * k * (3 - 2 * k);
   }
-  const poseA: TrackPose = { cutFade: 0, v: 0, lateral: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
-  const targetPose: MutableTransitionPose = {
-    x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, canyonV: 0, canyonX: 0,
-  };
-  const sourcePose: MutableTransitionPose = {
-    x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, canyonV: 0, canyonX: 0,
-  };
-  const projectedFree: { v: number; lateral: number } = { v: 0, lateral: 0 };
-  const inverseWarp: WarpOut = { x: 0, z: 0, heading: 0 };
-  const sourceWarp: WarpOut = { x: 0, z: 0, heading: 0 };
-  const targetWarp: WarpOut = { x: 0, z: 0, heading: 0 };
-  const blendWarp: WarpOut = { x: 0, z: 0, heading: 0 };
-  // Keep one edge per observed tick for reverse seeks in this epoch. Evaluation scans this history.
-  const transitions = new Map<number, ModeTransition>();
-  const currentEvaluation: TransitionEvaluation = { active: false, progress: 0, cameraFreeFlightWeight: 0, cameraSpeedMps: autopilotSpeedMps };
-  const sourceEvaluation: TransitionEvaluation = { active: false, progress: 0, cameraFreeFlightWeight: 0, cameraSpeedMps: autopilotSpeedMps };
-  let timelineEpoch = -1;
 
-  function requireTimelineEpoch(epoch: number): void {
-    if (!Number.isSafeInteger(epoch) || epoch !== timelineEpoch) {
-      throw new Error('SKYRIVER_PRESENTATION_TIMELINE_EPOCH_MISMATCH');
-    }
-  }
-
-  function resetTimeline(epoch: number): void {
-    if (!Number.isSafeInteger(epoch) || epoch <= timelineEpoch) {
-      throw new Error('SKYRIVER_PRESENTATION_TIMELINE_EPOCH_MUST_INCREASE');
-    }
-    transitions.clear();
-    boostEndTick = null;
-    timelineEpoch = epoch;
-  }
-
-  function projectFreePoint(x: number, z: number, out: { v: number; lateral: number }): void {
-    // Free flight is bounded to the straight canyon zone. Start near its world-z coordinate, then
-    // solve for the nearest centreline point in the canyon's local tangent frame.
-    let v = wrapCanyonV(z);
-    for (let iteration = 0; iteration < 8; iteration += 1) {
-      warpCanyon(0, v, inverseWarp);
-      const dx = x - inverseWarp.x;
-      const dz = z - inverseWarp.z;
-      const along = dx * Math.sin(inverseWarp.heading) + dz * Math.cos(inverseWarp.heading);
-      if (Math.abs(along) < 1e-5) break;
-      v = wrapCanyonV(v + along);
-    }
-    warpCanyon(0, v, inverseWarp);
-    const dx = x - inverseWarp.x;
-    const dz = z - inverseWarp.z;
-    out.v = v;
-    out.lateral = dx * Math.cos(inverseWarp.heading) - dz * Math.sin(inverseWarp.heading);
-  }
-
-  function routePitch(v: number): number {
-    return Math.atan(routeAltitudeSlope(v) / Math.sqrt(1 + routeLateralSlope(v) ** 2)) / TAU;
-  }
-
-  function wrappedArcDelta(fromV: number, toV: number): number {
-    let delta = toV - fromV;
-    delta -= trackLength * Math.round(delta / trackLength);
-    return delta;
-  }
-
-  function copyTransitionPose(source: TransitionPose, out: MutableTransitionPose): void {
-    out.x = source.x;
-    out.y = source.y;
-    out.z = source.z;
-    out.yaw = source.yaw;
-    out.pitch = source.pitch;
-    out.roll = source.roll;
-    out.canyonV = source.canyonV;
-    out.canyonX = source.canyonX;
-  }
-
-  function blendTransitionPose(
-    source: TransitionPose,
-    target: TransitionPose,
-    progress: number,
-    arcDelta: number,
-    out: MutableTransitionPose,
-  ): void {
-    if (progress <= 0) {
-      copyTransitionPose(source, out);
-      return;
-    }
-    if (progress >= 1) {
-      copyTransitionPose(target, out);
-      return;
-    }
-
-    const ingress = smoothstep01(progress / ROUTE_INGRESS_PROGRESS);
-    const egress = smoothstep01((progress - (1 - ROUTE_EGRESS_PROGRESS)) / ROUTE_EGRESS_PROGRESS);
-    const routeProgress = smoothstep01(
-      (progress - ROUTE_INGRESS_PROGRESS) / (1 - ROUTE_INGRESS_PROGRESS - ROUTE_EGRESS_PROGRESS),
-    );
-    const v = wrapCanyonV(source.canyonV + arcDelta * routeProgress);
-    const routeWeight = ingress * (1 - egress);
-    const endpointLateral = source.canyonX + (target.canyonX - source.canyonX) * progress;
-    const lateral = endpointLateral + (routeLateral(v) - endpointLateral) * routeWeight;
-    warpCanyon(lateral, v, blendWarp);
-    warpCanyon(source.canyonX, source.canyonV, sourceWarp);
-    warpCanyon(target.canyonX, target.canyonV, targetWarp);
-
-    const sourceYawLocal = wrapTurns(source.yaw - routeHeading(source.canyonV) / TAU);
-    const targetYawLocal = wrapTurns(target.yaw - routeHeading(target.canyonV) / TAU);
-    const endpointYawLocal = sourceYawLocal + wrapTurns(targetYawLocal - sourceYawLocal) * progress;
-    out.yaw = wrapTurns(routeHeading(v) / TAU + endpointYawLocal * (1 - routeWeight));
-    const endpointPitch = source.pitch + (target.pitch - source.pitch) * progress;
-    out.pitch = endpointPitch + (routePitch(v) - endpointPitch) * routeWeight;
-    const endpointRoll = source.roll + (target.roll - source.roll) * progress;
-    autopilotTrackPose(v, poseA);
-    out.roll = endpointRoll + (poseA.roll - endpointRoll) * routeWeight;
-    out.canyonV = v;
-    out.canyonX = lateral;
-
-    // Keep exact endpoint positions while the path follows the bent canyon between them.
-    const sourceResidualX = source.x - sourceWarp.x;
-    const targetResidualX = target.x - targetWarp.x;
-    const sourceResidualZ = source.z - sourceWarp.z;
-    const targetResidualZ = target.z - targetWarp.z;
-    out.x = blendWarp.x + sourceResidualX * (1 - ingress) + targetResidualX * egress;
-    out.z = blendWarp.z + sourceResidualZ * (1 - ingress) + targetResidualZ * egress;
-    const endpointHeight = source.y + (target.y - source.y) * progress;
-    out.y = endpointHeight + (routeAltitude(v) - endpointHeight) * routeWeight;
-  }
-
-  function writeModeTarget(
-    timeTick: number,
-    mode: SkyriverFlight['mode'],
-    flight: SkyriverFlight,
-    out: MutableTransitionPose,
-  ): void {
-    if (mode === 0) {
-      autopilotTrackPose(skyriverAutopilotArc(timeTick, 0, autopilotSpeedMps, trackLength), poseA);
-      out.x = poseA.x;
-      out.y = poseA.y;
-      out.z = poseA.z;
-      out.yaw = poseA.yaw;
-      out.pitch = poseA.pitch;
-      out.roll = poseA.roll;
-      out.canyonV = poseA.v;
-      out.canyonX = poseA.lateral;
-      return;
-    }
-    out.x = flight.x;
-    out.y = flight.y;
-    out.z = flight.z;
-    out.yaw = flight.yaw;
-    out.pitch = flight.pitch;
-    out.roll = 0;
-    projectFreePoint(flight.x, flight.z, projectedFree);
-    out.canyonV = projectedFree.v;
-    out.canyonX = projectedFree.lateral;
-  }
-
-  function removeTransitionsFrom(startTick: number): void {
-    for (const tick of transitions.keys()) if (tick >= startTick) transitions.delete(tick);
-  }
-
-  function latestTransition(
-    timeTick: number,
-    startBefore: number,
-    targetMode: SkyriverFlight['mode'],
-  ): ModeTransition | null {
-    let latest: ModeTransition | null = null;
-    for (const transition of transitions.values()) {
-      if (transition.startTick > timeTick || transition.startTick >= startBefore || transition.toMode !== targetMode) continue;
-      if (latest === null || transition.startTick > latest.startTick) latest = transition;
-    }
-    return latest;
-  }
-
-  function evaluatePose(
-    timeTick: number,
-    flight: SkyriverFlight,
-    out: MutableTransitionPose,
-    startBefore = Number.POSITIVE_INFINITY,
-    evaluation?: TransitionEvaluation,
-  ): void {
-    const transition = latestTransition(timeTick, startBefore, flight.mode);
-    if (transition === null) {
-      writeModeTarget(timeTick, flight.mode, flight, out);
-      if (evaluation) {
-        evaluation.active = false;
-        evaluation.progress = flight.mode === 0 ? 1 : 0;
-        evaluation.cameraFreeFlightWeight = flight.mode === 1 ? 1 : 0;
-        evaluation.cameraSpeedMps = flight.mode === 0 ? autopilotSpeedMps : flight.speed;
-      }
-      return;
-    }
-
-    const elapsed = timeTick - transition.startTick;
-    if (elapsed >= HANDOFF_TICKS) {
-      writeModeTarget(timeTick, flight.mode, flight, out);
-      if (evaluation) {
-        evaluation.active = false;
-        evaluation.progress = flight.mode === 0 ? 1 : 0;
-        evaluation.cameraFreeFlightWeight = flight.mode === 1 ? 1 : 0;
-        evaluation.cameraSpeedMps = flight.mode === 0 ? autopilotSpeedMps : flight.speed;
-      }
-      return;
-    }
-
-    const progress = smoothstep01(elapsed / HANDOFF_TICKS);
-    writeModeTarget(timeTick, transition.toMode, flight, targetPose);
-    const targetMovement = wrappedArcDelta(transition.targetAnchorV, targetPose.canyonV);
-    blendTransitionPose(transition.source, targetPose, progress, transition.initialArcDelta + targetMovement, out);
-    if (evaluation) {
-      evaluation.active = true;
-      evaluation.progress = progress;
-      const ingress = smoothstep01(progress / ROUTE_INGRESS_PROGRESS);
-      const egress = smoothstep01((progress - (1 - ROUTE_EGRESS_PROGRESS)) / ROUTE_EGRESS_PROGRESS);
-      const targetCameraWeight = transition.toMode === 1 ? 1 : 0;
-      evaluation.cameraFreeFlightWeight = transition.sourceCameraFreeFlightWeight * (1 - ingress) + targetCameraWeight * egress;
-      const targetCameraSpeed = transition.toMode === 0 ? autopilotSpeedMps : flight.speed;
-      evaluation.cameraSpeedMps = transition.sourceCameraSpeedMps + (targetCameraSpeed - transition.sourceCameraSpeedMps) * progress;
-    }
-  }
-
-  function flightKey(flight: SkyriverFlight): string {
-    return JSON.stringify([
-      flight.mode, flight.x, flight.y, flight.z, flight.yaw, flight.pitch,
-      flight.speed, flight.autopilotT, flight.boostT,
-    ]);
-  }
-
-  function samePose(a: TransitionPose, b: TransitionPose): boolean {
-    return a.x === b.x && a.y === b.y && a.z === b.z && a.yaw === b.yaw &&
-      a.pitch === b.pitch && a.roll === b.roll && a.canyonV === b.canyonV && a.canyonX === b.canyonX;
-  }
-
-  function observeModeEdge(state: Pick<SkyriverRenderState, 'previous' | 'current'>, epoch: number): void {
-    requireTimelineEpoch(epoch);
-    const previous = state.previous;
-    const current = state.current;
-    if (current.tick - previous.tick !== 1) return;
-    const startTick = previous.tick;
-    const old = transitions.get(startTick);
-    if (previous.flight.mode === current.flight.mode) {
-      if (old && (old.fromMode !== previous.flight.mode || old.toMode !== current.flight.mode)) {
-        removeTransitionsFrom(startTick);
-      }
-      return;
-    }
-
-    evaluatePose(startTick, previous.flight, sourcePose, startTick, sourceEvaluation);
-    const previousFlightKey = flightKey(previous.flight);
-    writeModeTarget(current.tick, current.flight.mode, current.flight, targetPose);
-    const targetFlightKey = flightKey(current.flight);
-    const targetAnchorV = targetPose.canyonV;
-    const initialArcDelta = wrappedArcDelta(sourcePose.canyonV, targetAnchorV);
-    if (old && old.fromMode === previous.flight.mode && old.toMode === current.flight.mode &&
-      old.previousFlightKey === previousFlightKey && old.targetFlightKey === targetFlightKey &&
-      old.targetAnchorV === targetAnchorV && old.initialArcDelta === initialArcDelta &&
-      old.sourceCameraFreeFlightWeight === sourceEvaluation.cameraFreeFlightWeight &&
-      old.sourceCameraSpeedMps === sourceEvaluation.cameraSpeedMps &&
-      samePose(old.source, sourcePose)) return;
-
-    removeTransitionsFrom(startTick);
-    transitions.set(startTick, {
-      startTick,
-      fromMode: previous.flight.mode,
-      toMode: current.flight.mode,
-      previousFlightKey,
-      targetFlightKey,
-      targetAnchorV,
-      initialArcDelta,
-      sourceCameraFreeFlightWeight: sourceEvaluation.cameraFreeFlightWeight,
-      sourceCameraSpeedMps: sourceEvaluation.cameraSpeedMps,
-      source: {
-        x: sourcePose.x, y: sourcePose.y, z: sourcePose.z, yaw: sourcePose.yaw, pitch: sourcePose.pitch,
-        roll: sourcePose.roll, canyonV: sourcePose.canyonV, canyonX: sourcePose.canyonX,
-      },
-    });
+  /**
+   * The craft's world position in canyon space.
+   *
+   * The old solve started from world z. World z is not the loop's arc length, so it could settle on
+   * a different stretch of the loop and report a district the craft is nowhere near. The exact
+   * inverse in canyonWarp.ts chooses the stretch by a full deterministic scan instead.
+   *
+   * `hintV` is the carrier's own arc length. It is a branch hint only: it can settle a point that
+   * lies almost exactly abeam of the centreline, and it can never pull the answer onto a route the
+   * craft has been deflected away from.
+   */
+  function projectFreePoint(x: number, z: number, out: UnwarpOut, hintV?: number): void {
+    unwarpCanyon(x, z, out, hintV);
   }
 
   function present(state: SkyriverRenderState, epoch: number): PresentedFlight {
     requireTimelineEpoch(epoch);
     const flight = state.flight;
-    const timeTick = state.current.tick - 1 + state.alpha;
-    result.boostT = flight.boostT;
+    // The simulated pose, drawn as it is. No presenter-owned physical displacement remains.
+    result.x = flight.x;
+    result.y = flight.y;
+    result.z = flight.z;
+    result.yaw = flight.yaw;
+    result.pitch = flight.pitch;
+    result.speed = flight.speed;
     result.mode = flight.mode;
-    result.autopilotT = flight.autopilotT;
+    result.routeU = flight.routeU;
+    result.boostT = flight.boostT;
+    result.freeWeight = flight.freeWeight;
     result.cutFade = 0;
+    result.boostVisual = boostVisualOf(state);
+
+    const tourWeight = 1 - Math.min(1, Math.max(0, flight.freeWeight));
+    result.cameraFreeFlightWeight = 1 - tourWeight;
+    result.cameraSpeedMps = flight.speed;
+
+    // Bank: cosmetic, from the route's own curvature at the carrier's arc length. Faded out with the
+    // camera policy, so a pilot flying by hand is never rolled by a route they are not following.
+    autopilotTrackPose(flight.routeU, poseA);
+
+    // The actual interpolated world position is projected. In tour motion the carrier's arc length
+    // is passed as a branch hint; in free flight there is no hint at all.
+    projectFreePoint(flight.x, flight.z, projected, tourWeight > 0 ? poseA.v : undefined);
+    result.canyonV = projected.v;
+    result.canyonX = projected.lateral;
+    result.wakeTrackV = projected.v;
+    result.wakeTrackWeight = tourWeight;
+    result.roll = poseA.roll * tourWeight;
+
     result.revealX = 0;
     result.revealZ = 0;
     result.revealWeight = 0;
-    result.boostVisual = boostVisualOf(state);
+    if (tourWeight <= 0) return result;
 
-    evaluatePose(timeTick, flight, result, Number.POSITIVE_INFINITY, currentEvaluation);
-    result.cameraFreeFlightWeight = currentEvaluation.cameraFreeFlightWeight;
-    result.cameraSpeedMps = currentEvaluation.cameraSpeedMps;
-    if (flight.mode !== 0 && !currentEvaluation.active) {
-      // Keep the steady free-flight traffic anchor and pose contract unchanged.
-      result.canyonV = flight.z;
-      result.canyonX = flight.x;
-    }
-    result.speed = flight.mode === 0 ? autopilotSpeedMps : flight.speed;
-    result.wakeTrackV = result.canyonV;
-    result.wakeTrackWeight = flight.mode === 0 && !currentEvaluation.active ? 1 : 0;
-
-    if (flight.mode !== 0) return result;
-    autopilotTrackPose(skyriverAutopilotArc(timeTick, 0, autopilotSpeedMps, trackLength), poseA);
-
-    // R13 reveal. Scale the route reveal until the hull completes its return to that route.
+    // R13 reveal, measured at the carrier's arc length rather than a presenter clock.
     let best = 0;
     for (const apex of apexes) {
       let d = apex.v - poseA.v;
@@ -782,7 +514,7 @@ export function createFlightPresenter(seed: number): SkyriverFlightPresenter {
       if (d <= end - tail || d > far) continue;
       const ease = smoothstep01((far - d) / (far - hold));
       const release = smoothstep01((d - (end - tail)) / tail);
-      const weight = ease * release * (showcase ? 1 : 0.55) * currentEvaluation.progress;
+      const weight = ease * release * (showcase ? 1 : 0.55) * tourWeight;
       if (weight > best) {
         best = weight;
         warpCanyon(apex.side * apex.radius * 0.995, apex.v, revealWarp);

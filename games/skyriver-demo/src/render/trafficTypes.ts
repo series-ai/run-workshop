@@ -14,6 +14,7 @@
  *   Design "Performance" — quality tiers cars 2,400 -> 1,200 -> 600, presentation-only.
  */
 import type { Object3D } from 'three';
+import type { ImpostorPlacement } from './trafficStreams';
 import type { CorridorProbeRing } from './structureMaterial.js';
 
 /**
@@ -107,6 +108,8 @@ export interface SkyriverTrafficOptions {
   readonly maxThrusterBudget?: number;
   /** R18: impostor capacity (the largest impostor count setQuality or setImpostorCount will be given). */
   readonly maxImpostors?: number;
+  /** City cars by default. Sky placement also retains the upper ring sources. */
+  readonly impostorPlacement?: ImpostorPlacement;
   /**
    * The volume the swarm flows inside, normally the sim's CHASM_BOUNDS (the default) or T3's city
    * layout bounding box. The swarm is inset from it so vehicles never clip the tower walls.

@@ -45,7 +45,7 @@ import type { SkyriverStartMode } from './systems';
  * The pinned syncplay version folded with this sim's revision. Bump the trailing revision whenever a
  * sim change must refuse to share a session with the previous build.
  */
-export const SKYRIVER_DETERMINISTIC_VERSION = 'syncplay-6.0.0-rc.33-skyriver-1';
+export const SKYRIVER_DETERMINISTIC_VERSION = 'syncplay-6.0.0-rc.33-skyriver-2';
 
 /** Source root and module list that bind the identity to this sim's bytes. */
 export const SKYRIVER_SIM_SOURCE_ROOT = 'src';
@@ -56,12 +56,26 @@ export const SKYRIVER_SIM_SOURCE_ROOT = 'src';
  *
  * module-manifest.ts is deliberately absent: it *holds* the digests, so hashing it would make every
  * regeneration change its own input.
+ *
+ * T2 binds the full physical recipe. The source list includes the lot grid, masses, trim,
+ * roof details, sign mounts, route, camera policy, pinned math, and contact geometry.
+ * Peers must use the same source bytes to share a session.
+ *
+ * render/city.ts holds shaders and draw batches. It does not define solid components.
+ * world/signAtlasLayout.ts supplies the physical atlas cell counts.
+ * The list also binds the public layout boundary and its physical audit modules.
  */
 export const SKYRIVER_SIM_MODULE_PATHS: readonly string[] = Object.freeze([
   'render/cameraRig.ts',
   'render/canyonWarp.ts',
+  'render/citySnapshotSchema.ts',
+  'render/clearance.ts',
+  'render/districts.ts',
+  'render/facadeGeometry.ts',
   'render/flightConstants.ts',
   'render/flightPresentation.ts',
+  'render/interiorResponse.ts',
+  'render/presentationLayout.ts',
   'render/routeProfile.ts',
   'sim/bounds.ts',
   'sim/derive.ts',
@@ -72,6 +86,19 @@ export const SKYRIVER_SIM_MODULE_PATHS: readonly string[] = Object.freeze([
   'sim/session.ts',
   'sim/systems.ts',
   'sim/systemsCore.ts',
+  'world/affine.ts',
+  'world/affineContact.ts',
+  'world/cityAuthority.ts',
+  'world/cityGeometry.ts',
+  'world/componentKind.ts',
+  'world/contactRadii.ts',
+  'world/corridor.ts',
+  'world/flightBounds.ts',
+  'world/layout.ts',
+  'world/pinnedMath.ts',
+  'world/signAtlasLayout.ts',
+  'world/solidQuery.ts',
+  'world/solids.ts',
 ]);
 
 /** Session-config schema. Enum values must stay sorted ascending (the schema normalizer enforces it). */
@@ -105,9 +132,9 @@ export const SKYRIVER_INPUT_SCHEMA = {
 
 /** State contract, hashed into stateSchemaId. Mirrors the frozen state shape in systems.ts. */
 export const SKYRIVER_STATE_SCHEMA = {
-  id: 'skyriver-state/v1',
+  id: 'skyriver-state/v2',
   quantum: 0.000001,
-  checkpointCodec: 'skyriver-binary/v1',
+  checkpointCodec: 'skyriver-binary/v2',
   fields: {
     tick: { type: 'uint32' },
     flight: {
@@ -120,11 +147,19 @@ export const SKYRIVER_STATE_SCHEMA = {
         pitch: 'f64-turns',
         speed: 'f64-mps',
         mode: 'uint8-enum',
-        autopilotT: 'f64',
+        // v2: the tour is flown, not drawn, so this is an arc length along the world route in
+        // [0, 12800) metres, not the old 0..24 index into a seeded ring.
+        routeU: 'f64-metres',
         boostT: 'f64-seconds',
+        // v2: the canonical camera-policy weight, 0 = route policy, 1 = free-flight policy.
+        freeWeight: 'f64-unit',
       },
     },
     camera: { type: 'object', fields: { orbitYaw: 'f64-turns', orbitPitch: 'f64-turns' } },
+    // v2: the corners the tick's motion turned at, so a deflected tick is interpolated along its own
+    // path instead of across the chord that cuts through the component that deflected it.
+    contactPath: { type: 'bounded-contact-path-3', fields: { x: 'f64', y: 'f64', z: 'f64', t: 'f64-tick-fraction' } },
+    contactSnap: { type: 'boolean', semantics: 'snap-to-current-after-unsafe-contact-path' },
     eventSeq: { type: 'object', fields: { emitted: 'uint32', recent: 'bounded-event-list-64' } },
   },
 } as const;

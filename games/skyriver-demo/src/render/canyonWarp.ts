@@ -21,6 +21,7 @@
  *
  * Pure and GL-free: one lookup table, built once at module load.
  */
+import { skyMath } from '../world/pinnedMath';
 
 /** Loop length, metres: 40 rows of the derived 320 m tower grid. */
 export const CANYON_LOOP_LENGTH_M = 12800;
@@ -42,14 +43,14 @@ const tableHeading = new Float64Array(TABLE_SIZE + 1);
 const tableCurvature = new Float64Array(TABLE_SIZE + 1);
 
 function rawHeading(v: number, phase: number): number {
-  return (TAU * v) / L + SNAKE_AMPLITUDE * Math.sin((TAU * SNAKES * v) / L + phase);
+  return (TAU * v) / L + SNAKE_AMPLITUDE * skyMath.sin((TAU * SNAKES * v) / L + phase);
 }
 
 (function build(): void {
   // Pick the snake phase so that v = 0 is an inflection point (curvature zero, rising): a straight
   // stretch at the origin for the free-flight box.
   // curvature = 2pi/L * (1 + B*M*cos(2pi*M*v/L + phase)) = 0 at v = 0  =>  cos(phase) = -1/(B*M).
-  const phase = -Math.acos(-1 / (SNAKE_AMPLITUDE * SNAKES));
+  const phase = -skyMath.acos(-1 / (SNAKE_AMPLITUDE * SNAKES));
   const dv = L / TABLE_SIZE;
   let x = 0;
   let z = 0;
@@ -60,8 +61,8 @@ function rawHeading(v: number, phase: number): number {
     rawZ[i] = z;
     // Midpoint rule: heading in the sim basis (0 faces +z, x = sin).
     const h = rawHeading((i + 0.5) * dv, phase);
-    x += Math.sin(h) * dv;
-    z += Math.cos(h) * dv;
+    x += skyMath.sin(h) * dv;
+    z += skyMath.cos(h) * dv;
   }
   // Close the loop: spread the end-point error linearly over the lap.
   const errX = rawX[TABLE_SIZE]!;
@@ -74,12 +75,12 @@ function rawHeading(v: number, phase: number): number {
   for (let i = 0; i <= TABLE_SIZE; i += 1) {
     const a = (i - 1 + TABLE_SIZE) % TABLE_SIZE;
     const b = (i + 1) % TABLE_SIZE;
-    tableHeading[i] = Math.atan2(tableX[b]! - tableX[a]!, tableZ[b]! - tableZ[a]!);
+    tableHeading[i] = skyMath.atan2(tableX[b]! - tableX[a]!, tableZ[b]! - tableZ[a]!);
   }
   // Rotate so v = 0 heads +z, then translate so v = 0 sits at the origin.
   const rotate = -tableHeading[0]!;
-  const c = Math.cos(rotate);
-  const s = Math.sin(rotate);
+  const c = skyMath.cos(rotate);
+  const s = skyMath.sin(rotate);
   const x0 = tableX[0]!;
   const z0 = tableZ[0]!;
   for (let i = 0; i <= TABLE_SIZE; i += 1) {
@@ -142,16 +143,144 @@ export function warpCanyon(x: number, v: number, out: WarpOut): WarpOut {
   const cx = sample(tableX, v);
   const cz = sample(tableZ, v);
   // Right-hand normal in the sim basis: (cos h, 0, -sin h).
-  out.x = cx + x * Math.cos(heading);
-  out.z = cz - x * Math.sin(heading);
+  out.x = cx + x * skyMath.cos(heading);
+  out.z = cz - x * skyMath.sin(heading);
   out.heading = heading;
+  return out;
+}
+
+/** Table pitch, metres. The centreline is arc-length parameterised, so this is a real distance. */
+export const CANYON_TABLE_PITCH_M = L / TABLE_SIZE;
+
+/**
+ * A segment is preferred over the nearest one only when it is this close to it, metres.
+ *
+ * Stretches of the loop stay at least 1.5 km apart, so this band can never reach another stretch.
+ * It only settles a point that sits almost exactly abeam of the centreline.
+ */
+export const UNWARP_TIE_BAND_M = 1;
+
+/** Cells either side of the chosen basin that may hold the smooth root, tried in this order. */
+const UNWARP_BRACKET_CELLS: readonly number[] = Object.freeze([1, 2, 4, 8, 32]);
+const UNWARP_REFINE_STEPS = 40;
+
+export interface UnwarpOut {
+  /** Along-canyon arc length, metres, wrapped to [-L/2, L/2). */
+  v: number;
+  /** Across-canyon offset, metres, positive toward the right-hand normal. */
+  lateral: number;
+  /** Distance from the point to the chosen centreline segment, metres. */
+  distanceM: number;
+  /** The along-centreline residual at the answer, metres. Zero at a true foot of perpendicular. */
+  residualM: number;
+  /** False when no sign change was bracketed and the segment answer was kept. */
+  converged: boolean;
+}
+
+/** Signed along-centreline residual at v: positive when the point lies ahead of c(v). */
+function alongAt(x: number, z: number, v: number): number {
+  const heading = canyonHeading(v);
+  return (x - sample(tableX, v)) * skyMath.sin(heading)
+    + (z - sample(tableZ, v)) * skyMath.cos(heading);
+}
+
+/**
+ * World xz to canyon space: the inverse of `warpCanyon`.
+ *
+ * World z is not the loop's arc length. The loop snakes, so one world z meets several stretches of
+ * it, and a solve that starts from z can settle on the wrong one. Measured on seed 424242 the
+ * shipped solve reported v 4013.75 at tick 666 and 1228.89 at tick 667 while the craft moved
+ * 6.97 m, which crosses from the market district into ice-towers.
+ *
+ * So the whole centreline is scanned once, as the polyline the table actually holds. Each segment
+ * is projected exactly, by the chord, and the nearest segment wins. The scan is deterministic and
+ * it cannot miss a basin.
+ *
+ * The scan only chooses the basin. The answer itself comes from the smooth centreline, by bisecting
+ * the along residual inside that basin. The polyline has a kink at every sample, and a point tens
+ * of metres off-axis on a tight bend is nearest a kink rather than a segment, which would quantise
+ * the answer to the 3.125 m pitch and make it jump. The smooth solve removes that.
+ *
+ * A round trip through `warpCanyon` is not used to accept the answer. Many values of v reproduce
+ * the same world point, because the normal line through it meets the centreline more than once, so
+ * a round trip cannot tell a near basin from a far one. Only the scanned distance can.
+ *
+ * Pure and allocation-free: the answer depends on the point alone, so a restore, a reset and a
+ * replay all produce the same value. `hintV` never moves the answer to another stretch; it only
+ * settles a point that is almost exactly abeam of the centreline.
+ */
+export function unwarpCanyon(x: number, z: number, out: UnwarpOut, hintV?: number): UnwarpOut {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) throw new Error('SKYRIVER_UNWARP_INPUT_NOT_FINITE');
+
+  let bestIndex = 0;
+  let bestS = 0;
+  let bestDistSq = Infinity;
+  let hintIndex = -1;
+  let hintS = 0;
+  let hintDistSq = Infinity;
+  const hintW = hintV === undefined ? 0 : ((hintV % L) + L) % L;
+
+  for (let i = 0; i < TABLE_SIZE; i += 1) {
+    const ax = tableX[i]!;
+    const az = tableZ[i]!;
+    const ex = tableX[i + 1]! - ax;
+    const ez = tableZ[i + 1]! - az;
+    const lenSq = ex * ex + ez * ez;
+    if (lenSq <= 0) continue;
+    const raw = ((x - ax) * ex + (z - az) * ez) / lenSq;
+    const s = raw < 0 ? 0 : raw > 1 ? 1 : raw;
+    const dx = x - (ax + s * ex);
+    const dz = z - (az + s * ez);
+    const distSq = dx * dx + dz * dz;
+    // Strict, so the lowest index wins a tie and the scan stays order-independent.
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq; bestIndex = i; bestS = s;
+    }
+    if (hintV !== undefined) {
+      let along = Math.abs(i * CANYON_TABLE_PITCH_M - hintW);
+      if (along > L * 0.5) along = L - along;
+      if (along <= CANYON_TABLE_PITCH_M && distSq < hintDistSq) {
+        hintDistSq = distSq; hintIndex = i; hintS = s;
+      }
+    }
+  }
+  // The carrier's own arc length settles an abeam point, and only then.
+  if (hintIndex >= 0 && skyMath.sqrt(hintDistSq) - skyMath.sqrt(bestDistSq) <= UNWARP_TIE_BAND_M) {
+    bestIndex = hintIndex; bestS = hintS; bestDistSq = hintDistSq;
+  }
+
+  // The basin is settled. Now find the smooth foot of the perpendicular inside it.
+  const seed = (bestIndex + bestS) * CANYON_TABLE_PITCH_M;
+  let v = seed;
+  let converged = false;
+  for (const cells of UNWARP_BRACKET_CELLS) {
+    let lo = seed - cells * CANYON_TABLE_PITCH_M;
+    let hi = seed + cells * CANYON_TABLE_PITCH_M;
+    if (!(alongAt(x, z, lo) > 0) || !(alongAt(x, z, hi) < 0)) continue;
+    for (let step = 0; step < UNWARP_REFINE_STEPS; step += 1) {
+      const mid = (lo + hi) * 0.5;
+      if (alongAt(x, z, mid) > 0) lo = mid; else hi = mid;
+    }
+    v = (lo + hi) * 0.5;
+    converged = true;
+    break;
+  }
+  const heading = canyonHeading(v);
+  const cx = sample(tableX, v);
+  const cz = sample(tableZ, v);
+  out.v = wrapCanyonV(v);
+  // The lateral offset keeps the forward map's own basis, so `warpCanyon` reads it back.
+  out.lateral = (x - cx) * skyMath.cos(heading) - (z - cz) * skyMath.sin(heading);
+  out.distanceM = skyMath.sqrt(bestDistSq);
+  out.residualM = Math.abs(alongAt(x, z, v));
+  out.converged = converged;
   return out;
 }
 
 /** Rotates a canyon-space horizontal direction (dx across, dv along) into world xz. */
 export function warpDirection(dx: number, dv: number, heading: number, out: { x: number; z: number }): void {
-  const c = Math.cos(heading);
-  const s = Math.sin(heading);
+  const c = skyMath.cos(heading);
+  const s = skyMath.sin(heading);
   // along = (sin h, cos h), across = (cos h, -sin h)
   out.x = dv * s + dx * c;
   out.z = dv * c - dx * s;
@@ -172,7 +301,7 @@ export function intrudesOtherStretch(x: number, v: number, halfFootprint: number
     let along = Math.abs(at - own);
     along = Math.min(along, L - along);
     if (along < 1500) continue;
-    const d = Math.hypot(tableX[i]! - o.x, tableZ[i]! - o.z);
+    const d = skyMath.hypot(tableX[i]! - o.x, tableZ[i]! - o.z);
     if (d < corridorHalf + halfFootprint) return true;
   }
   return false;
@@ -234,7 +363,7 @@ export function canyonLoopStats(): { minRadius: number; maxRadius: number; signC
     for (let j = i + step; j < TABLE_SIZE; j += step) {
       const along = Math.min(j - i, TABLE_SIZE - (j - i)) * (L / TABLE_SIZE);
       if (along < 2000) continue;
-      minSelf = Math.min(minSelf, Math.hypot(tableX[i]! - tableX[j]!, tableZ[i]! - tableZ[j]!));
+      minSelf = Math.min(minSelf, skyMath.hypot(tableX[i]! - tableX[j]!, tableZ[i]! - tableZ[j]!));
     }
   }
   return {

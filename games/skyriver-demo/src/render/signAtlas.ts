@@ -9,14 +9,20 @@ import * as THREE from 'three';
 import { signCellSpecies } from './signDesign';
 import { drawSignArt } from './signArt';
 
+import { HERO_HORIZONTAL_CELLS } from '../world/signAtlasLayout';
+
 export const SIGN_ATLAS_WIDTH = 2048;
 export const SIGN_ATLAS_HEIGHT = 2048;
 const VERTICAL_CELL = { w: 128, h: 768, count: 32, perRow: 16 } as const;
 const HORIZONTAL_CELL = { w: 512, h: 128, columns: 4, rows: 4 } as const;
-/** Cells reserved for hero signs, so their text appears nowhere else in the canyon. */
-/** R12: 16 reserved vertical cells — more hero blades (near-wall clusters), still no text repeats nearby. */
-export const HERO_VERTICAL_CELLS = 16;
-export const HERO_HORIZONTAL_CELLS = 4;
+/**
+ * Cells reserved for hero signs, so their text appears nowhere else in the canyon.
+ *
+ * R12: 16 reserved vertical cells — more hero blades (near-wall clusters), still no text repeats
+ * nearby. The counts live in world/signAtlasLayout.ts, because the physical recipe reads them and
+ * must not import this module (ARCH-4). They are re-exported here, so every old reader still works.
+ */
+export { HERO_HORIZONTAL_CELLS, HERO_VERTICAL_CELLS } from '../world/signAtlasLayout';
 
 /** Stacked top-to-bottom, the way vertical shop signs read. */
 const VERTICAL_STACKED: readonly string[] = Object.freeze([

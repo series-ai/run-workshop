@@ -2,14 +2,191 @@ import { buildingSeedOf, type SkyriverFacadeFace, type SkyriverMass, type Skyriv
 import { deriveCityLayout } from '../../src/sim/derive';
 import { presentCityLayout } from '../../src/render/presentationLayout';
 import beforeArt from '../fixtures/r36-resolved-art-before.json';
+import d3AuthoringMigration from '../fixtures/r36-d3-authoring-input-migration.json';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { SKYRIVER_PINNED_MATH_PROFILE, SKYRIVER_PINNED_MATH_VERSION } from '../../src/world/pinnedMath';
+import { installDeterministicMath, isDeterministicMathInstalled } from '@series-inc/rundot-syncplay/core/deterministic-math';
 import { retainedMassContact } from './retainedMassContact';
 import { FACADE_FACE_EDGE_MARGIN_M } from '../../src/render/facadeGeometry';
-import { independentMassRoofBox, physicalFacadeRectangles, sectionUnionArea, massSection, sectionUnionBounds, expectedBoundedStageFit, expectedTowerYaw } from './towerProfileGeometry';
+import { independentMassRoofBox, physicalFacadeRectangles, sectionUnionArea, massSection, sectionUnionBounds, expectedBoundedStageFit } from './towerProfileGeometry';
 import { roofBoxTolerance, roofSupportFailures } from './rooftopDetailsGeometry';
 
 export const ART_CROWN_HEIGHT_M = 200;
 export const ART_HERO_MARGIN_M = FACADE_FACE_EDGE_MARGIN_M + 0.25;
 export interface ActualHeroRoot { readonly u0: number; readonly u1: number; readonly y0: number; readonly y1: number }
+
+export interface SavedAuthoringInput {
+  readonly owner: number;
+  readonly anchorV: number;
+  readonly stages: readonly {
+    readonly actual: { readonly x: number; readonly z: number; readonly width: number; readonly depth: number; readonly y0: number; readonly y1: number; readonly height: number };
+    readonly offset: null | { readonly axis: 'x' | 'z'; readonly parentKind: 'stage' | 'original-footprint'; readonly parentStageIndex: number; readonly parentSpanM: number; readonly deltaM: number; readonly ratio: number };
+    readonly boxes: readonly (readonly number[])[];
+  }[];
+  readonly crown: { readonly kind: 'split' | 'unsplit-fin'; readonly axis: 'x' | 'z'; readonly boxes: readonly (readonly number[])[] };
+  readonly companions: readonly (readonly number[])[];
+  readonly lean: null | { readonly axis: 'z'; readonly angleDeg: number; readonly riseM: number; readonly totalOffsetM: number };
+  readonly spine: null | readonly number[];
+}
+export interface AuthoringInputView {
+  get(seed: number, towerIndex: number): SavedAuthoringInput | undefined;
+}
+const OLD_AUTHORING_SHA = 'd196e2f0feff1d5fe5bbf086d493eba2569d1dfb42c6ddfbc9f54ddfb64f88a6';
+const D3_SOURCE_DIGEST = '5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039';
+const inputHash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const bytesHash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
+function oldAuthoringInput(tower: typeof beforeArt.rows[number]['towers'][number]): SavedAuthoringInput {
+  return readAuthoringInput({ owner: tower.owner, anchorV: tower.anchorV,
+    stages: tower.stages.map(stage => ({ actual: stage.actual, offset: stage.offset, boxes: stage.boxes })),
+    crown: { kind: tower.crown.kind, axis: tower.crown.axis, boxes: tower.crown.boxes },
+    companions: tower.companions, lean: tower.lean, spine: tower.spine });
+}
+function inputObject(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('D3_AUTHORING_INPUT_OBJECT');
+  return value as Record<string, unknown>;
+}
+function inputArray(value: unknown): unknown[] {
+  if (!Array.isArray(value)) throw new Error('D3_AUTHORING_INPUT_ARRAY');
+  return value;
+}
+function inputNumber(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('D3_AUTHORING_INPUT_FINITE');
+  return value;
+}
+function readAuthoringInput(value: unknown): SavedAuthoringInput {
+  const row = inputObject(value), owner = inputNumber(row.owner), anchorV = inputNumber(row.anchorV);
+  if (owner < 0 || owner >= 1) throw new Error('D3_AUTHORING_INPUT_OWNER');
+  const boxes = (value: unknown) => Object.freeze(inputArray(value).map(value => {
+    const box = inputArray(value).map(inputNumber);
+    if (box.length !== 8 || box[3]! <= 0 || box[4]! <= 0 || box[5]! <= 0 || box[6] !== owner || box[7] !== anchorV)
+      throw new Error('D3_AUTHORING_INPUT_BOX');
+    return Object.freeze(box);
+  }));
+  const axis = (value: unknown): 'x' | 'z' => {
+    if (value !== 'x' && value !== 'z') throw new Error('D3_AUTHORING_INPUT_AXIS');
+    return value;
+  };
+  const stages = Object.freeze(inputArray(row.stages).map(value => {
+    const stage = inputObject(value), raw = inputObject(stage.actual), members = boxes(stage.boxes);
+    const actual = Object.freeze({ x: inputNumber(raw.x), z: inputNumber(raw.z), width: inputNumber(raw.width), depth: inputNumber(raw.depth),
+      y0: inputNumber(raw.y0), y1: inputNumber(raw.y1), height: inputNumber(raw.height) });
+    if (members.length === 0 || actual.width <= 0 || actual.depth <= 0 || actual.height <= 0 || actual.y1 - actual.y0 !== actual.height)
+      throw new Error('D3_AUTHORING_INPUT_STAGE');
+    let offset: SavedAuthoringInput['stages'][number]['offset'] = null;
+    if (stage.offset !== null) {
+      const raw = inputObject(stage.offset), parentKind = raw.parentKind;
+      if (parentKind !== 'stage' && parentKind !== 'original-footprint') throw new Error('D3_AUTHORING_INPUT_PARENT');
+      offset = Object.freeze({ axis: axis(raw.axis), parentKind, parentStageIndex: inputNumber(raw.parentStageIndex),
+        parentSpanM: inputNumber(raw.parentSpanM), deltaM: inputNumber(raw.deltaM), ratio: inputNumber(raw.ratio) });
+    }
+    return Object.freeze({ actual, offset, boxes: members });
+  }));
+  const rawCrown = inputObject(row.crown), kind = rawCrown.kind;
+  if (kind !== 'split' && kind !== 'unsplit-fin') throw new Error('D3_AUTHORING_INPUT_CROWN');
+  const crown = Object.freeze({ kind, axis: axis(rawCrown.axis), boxes: boxes(rawCrown.boxes) });
+  if (stages.length < 2 || crown.boxes.length < 1) throw new Error('D3_AUTHORING_INPUT_PROFILE');
+  let lean: SavedAuthoringInput['lean'] = null;
+  if (row.lean !== null) {
+    const raw = inputObject(row.lean);
+    if (raw.axis !== 'z') throw new Error('D3_AUTHORING_INPUT_LEAN');
+    lean = Object.freeze({ axis: 'z', angleDeg: inputNumber(raw.angleDeg), riseM: inputNumber(raw.riseM), totalOffsetM: inputNumber(raw.totalOffsetM) });
+  }
+  const spine = row.spine === null ? null : boxes([row.spine])[0]!;
+  return Object.freeze({ owner, anchorV, stages, crown, companions: boxes(row.companions), lean, spine });
+}
+
+function inputDeltas(before: unknown, after: unknown, path = ''): { path: string; before: number; after: number; delta: number; unit: string }[] {
+  if (Object.is(before, after)) return [];
+  if (typeof before === 'number' && typeof after === 'number') {
+    if (Object.is(before, after)) return [];
+    const owner = path === 'owner' || /\.boxes\.\d+\.6$/.test(path) || /^companions\.\d+\.6$/.test(path) || path === 'spine.6';
+    return [{ path, before, after, delta: after - before, unit: owner ? 'owner' : path.endsWith('.ratio') ? 'ratio' : path.endsWith('.angleDeg') ? 'deg' : 'm' }];
+  }
+  const old = Array.isArray(before) ? before : inputObject(before), next = Array.isArray(after) ? after : inputObject(after);
+  const keys = Object.keys(old);
+  if (Array.isArray(old) !== Array.isArray(next) || JSON.stringify(keys) !== JSON.stringify(Object.keys(next)))
+    throw new Error('D3_AUTHORING_INPUT_STRUCTURE');
+  return keys.flatMap(key => inputDeltas(Reflect.get(old, key), Reflect.get(next, key), path ? path + '.' + key : key));
+}
+
+/** Validate the named input migration. The old authoring bytes remain authoritative. */
+export function parseD3AuthoringInputMigration(value: unknown): AuthoringInputView {
+  const fixture = inputObject(value);
+  if (fixture.schema !== 'r36/d3-authoring-input-migration/v2'
+    || fixture.oldFixturePath !== 'tests/fixtures/r36-resolved-art-before.json'
+    || fixture.oldFixtureSha256 !== OLD_AUTHORING_SHA
+    || bytesHash(readFileSync(new URL('../fixtures/r36-resolved-art-before.json', import.meta.url))) !== OLD_AUTHORING_SHA)
+    throw new Error('D3_AUTHORING_INPUT_OLD_AUTHORITY');
+  if (fixture.boundSourceManifestDigest !== D3_SOURCE_DIGEST || inputHash(fixture.boundSourceFiles) !== D3_SOURCE_DIGEST)
+    throw new Error('D3_AUTHORING_INPUT_SOURCE_BINDING');
+  const profile = inputObject(fixture.pinnedNumericProfile), observer = inputObject(fixture.observer);
+  if (profile.profile !== SKYRIVER_PINNED_MATH_PROFILE || profile.version !== SKYRIVER_PINNED_MATH_VERSION
+    || observer.sourcePath !== 'src/world/cityGeometry.ts'
+    || observer.sourceSha256 !== 'd9e487487c2438337b50466b43067f1fc3096216264384f1da601b3546cbb2e9'
+    || observer.anchor !== '    const resolved = r36DataByTower.get(key);'
+    || observer.anchorOccurrences !== 1 || bytesHash(String(observer.anchor)) !== observer.anchorSha256)
+    throw new Error('D3_AUTHORING_INPUT_OBSERVER');
+  const proof = inputObject(fixture.freshCaptureProof), { freshCaptureProof: ignored, ...captured } = fixture;
+  if (proof.freshProcesses !== 2 || proof.equalBytes !== true || proof.equalValues !== true
+    || bytesHash(JSON.stringify(captured, null, 2) + '\n') !== proof.captureSha256)
+    throw new Error('D3_AUTHORING_INPUT_FRESH_CAPTURE');
+  const selected = new Map<string, SavedAuthoringInput>(), seenSeeds = new Set<number>();
+  for (const value of inputArray(fixture.rows)) {
+    const row = inputObject(value), seed = inputNumber(row.seed), old = beforeArt.rows.find(row => row.seed === seed);
+    if (!old || seenSeeds.has(seed)) throw new Error('D3_AUTHORING_INPUT_SEED');
+    seenSeeds.add(seed);
+    const towers = inputArray(row.towers), seen = new Set<number>();
+    let maximum = 0;
+    if (row.authoringCount !== old.towers.length || row.migratedCount !== towers.length
+      || row.unchangedCount !== old.towers.length - towers.length) throw new Error('D3_AUTHORING_INPUT_CENSUS');
+    for (const value of towers) {
+      const tower = inputObject(value), index = inputNumber(tower.towerIndex), original = old.towers.find(tower => tower.towerIndex === index);
+      if (!original || seen.has(index) || tower.towerKey !== original.towerKey) throw new Error('D3_AUTHORING_INPUT_TOWER');
+      seen.add(index);
+      const input = readAuthoringInput(tower.input), authority = oldAuthoringInput(original), changes = inputDeltas(authority, input);
+      if (changes.length === 0 || tower.beforeInputSha256 !== inputHash(authority) || tower.afterInputSha256 !== inputHash(input)
+        || JSON.stringify(tower.changes) !== JSON.stringify(changes)) throw new Error('D3_AUTHORING_INPUT_DELTA');
+      maximum = Math.max(maximum, ...changes.filter(change => change.unit === 'm').map(change => Math.abs(change.delta)));
+      selected.set(`${seed}:${index}`, input);
+    }
+    if (row.maxMetreDelta !== maximum) throw new Error('D3_AUTHORING_INPUT_METRE_DELTA');
+  }
+  if (seenSeeds.size !== beforeArt.rows.length) throw new Error('D3_AUTHORING_INPUT_SEED_CENSUS');
+  return Object.freeze({ get(seed: number, towerIndex: number) {
+    const current = selected.get(`${seed}:${towerIndex}`);
+    if (current) return current;
+    const old = beforeArt.rows.find(row => row.seed === seed)?.towers.find(tower => tower.towerIndex === towerIndex);
+    return old === undefined ? undefined : readAuthoringInput(oldAuthoringInput(old));
+  } });
+}
+const authoringInputs = parseD3AuthoringInputMigration(d3AuthoringMigration);
+export const readD3AuthoringInput = (seed: number, towerIndex: number) => authoringInputs.get(seed, towerIndex);
+
+/** Apply the named D3 inputs. Keep the saved tower identity and family. */
+export function readD3ResolvedAuthoringTower(seed: number, towerIndex: number) {
+  const original = beforeArt.rows.find(row => row.seed === seed)?.towers.find(tower => tower.towerIndex === towerIndex);
+  const input = readD3AuthoringInput(seed, towerIndex);
+  if (!original || !input) throw new Error('D3_AUTHORING_INPUT_IDENTITY');
+  return Object.freeze({ ...original, ...input });
+}
+
+const yawRealm: { Math: typeof Math } = { Math: Object.create(Math) };
+installDeterministicMath({ target: yawRealm, profile: SKYRIVER_PINNED_MATH_PROFILE, version: SKYRIVER_PINNED_MATH_VERSION });
+if (!isDeterministicMathInstalled({ target: yawRealm, profile: SKYRIVER_PINNED_MATH_PROFILE, version: SKYRIVER_PINNED_MATH_VERSION })
+  || yawRealm.Math.sin === Math.sin) throw new Error('D3_ORACLE_MATH_NOT_ISOLATED');
+Object.freeze(yawRealm.Math);
+
+/** Evaluate the saved yaw rule with the pinned SDK profile in a separate realm. */
+export function expectedD3TowerYaw(seed: number, tower: { readonly x: number; readonly z: number }, salt: number, grime: boolean): number {
+  const sample = (offset: number) => {
+    const n = seed * .0001 + tower.x * .0173 + tower.z * .00911 + offset * 37.19;
+    const value = yawRealm.Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return value - Math.floor(value);
+  };
+  return (sample(salt + 1000) < .5 ? -1 : 1) * ((grime ? 8 : 2) + (grime ? 4 : 10) * sample(salt)) * Math.PI / 180;
+}
+
 
 /** Grade actual crown geometry. The old outer top stays fixed. */
 export function crownCarveFailures(crown: SkyriverMass, oldGeometry: readonly number[], hosts: readonly SkyriverMass[]): readonly string[] {
@@ -134,7 +311,7 @@ export function yawSpanLedgeFailures(ledge: SkyriverMass, host: SkyriverMass, ap
 
 /** Decode an accepted pre-yaw stage only from saved inputs and the bounded recipe choices. */
 export function independentApprovedStages(row: SkyriverEligibleTowerProfile, masses: readonly SkyriverMass[], seed: number): readonly (readonly (readonly number[])[])[] {
-  const saved = beforeArt.rows.find(item => item.seed === seed)?.towers.find(tower => tower.towerIndex === row.towerIndex);
+  const saved = readD3AuthoringInput(seed, row.towerIndex);
   if (!saved) throw new Error('YAW_SAVED_STAGE_INPUT');
   const tower = presentCityLayout(deriveCityLayout(seed)).towers[row.towerIndex]!;
   const originals: (readonly (readonly number[])[])[] = [];
@@ -159,7 +336,7 @@ export function independentApprovedStages(row: SkyriverEligibleTowerProfile, mas
     const cap = stage.massIndices.map(index => masses[index]!).find(mass => mass.supportRole === 'yaw-roof-cap');
     const offset = stage.offset; if (!offset) throw new Error('YAW_STAGE_SOURCE_OFFSET');
     const parentBounds = offset.parentKind === 'original-footprint' ? massSection(tower) : sectionUnionBounds(row.stages[offset.parentStageIndex]!.massIndices.map(index => massSection(masses[index]!)));
-    const yaw = expectedTowerYaw(seed, tower, 170 + stageIndex * 17, actual.y0 + actual.height < 600);
+    const yaw = expectedD3TowerYaw(seed, tower, 170 + stageIndex * 17, actual.y0 + actual.height < 600);
     const selected = candidates.find(old => {
       if (cap && (cap.x !== old[0] || cap.z !== old[1] || cap.width !== old[3] || cap.depth !== old[4])) return false;
       const next = row.stages[stageIndex + 1], child = next?.offset;
@@ -198,7 +375,7 @@ export function independentApprovedStages(row: SkyriverEligibleTowerProfile, mas
 export function approvedYawHostEnvelope(host: SkyriverMass, hostIndex: number, profiles: readonly SkyriverTowerProfileRow[], seed: number, masses: readonly SkyriverMass[]): SkyriverMass {
   const row = profiles.find(profile => profile.eligibility.kind === 'eligible' && 'stages' in profile && [...profile.crown.massIndices, ...profile.stages.flatMap(stage => [...stage.massIndices]), ...profile.companionMassIndices].includes(hostIndex));
   if (!row || row.eligibility.kind !== 'eligible' || !('stages' in row)) throw new Error('YAW_LEDGE_UNPUBLISHED_HOST');
-  const saved = beforeArt.rows.find(item => item.seed === seed)?.towers.find(tower => tower.towerIndex === row.towerIndex);
+  const saved = readD3AuthoringInput(seed, row.towerIndex);
   if (!saved) throw new Error('YAW_LEDGE_SAVED_HOST');
   const crownOrdinal = row.crown.massIndices.indexOf(hostIndex);
   if (crownOrdinal >= 0) {

@@ -1,3 +1,5 @@
+// @lab-runtime r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
+// The state case checks real vehicle presentation and mode transitions.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -15,20 +17,140 @@ import { createSkyriverShuttle, SHUTTLE_NOZZLE_ROOTS_LOCAL } from '../src/render
 import { createFlightPresenter, createWorldWakeSamples, sampleWorldWake, SHUTTLE_DRAW_PITCH_SHARE } from '../src/render/flightPresentation';
 import { CLEARANCE_SHUTTLE_RADIUS_M } from '../src/render/clearance';
 import { CANYON_LOOP_LENGTH_M } from '../src/render/canyonWarp';
-import { deriveFlightPath, createSkyriverSimConfig, createInitialState, advanceState } from '../src/sim/systems';
+import {
+  deriveFlightPath, createSkyriverSimConfig, createInitialState, advanceState,
+  skyriverTourArcMps, skyriverTourCruiseMps,
+  SKYRIVER_TOUR_PRESENTATION_SHARE, SKYRIVER_TOUR_REFERENCE_SPEED_MPS,
+  type SkyriverMode, type SkyriverFlight, type SkyriverContactPoint, type SkyriverState,
+} from '../src/sim/systems';
 import { SKYRIVER_NEUTRAL_INPUT } from '../src/sim/input';
 import { projectSkyriverState } from '../src/sim/runtime';
+import type { SkyriverProjection } from '../src/sim/runtime';
 import { interpolateSkyriverFlight } from '../src/sim/session';
 import type { SkyriverRenderState } from '../src/sim/session';
 import { skyriverDeclaredStageRole } from '../src/render/stageRoles';
-import { createCameraPoseScratch, writeCameraPose } from '../src/render/cameraRig';
+import { createCameraPoseScratch, writeCameraPose, SKYRIVER_CAMERA_NO_SOLID_PLANNING } from '../src/render/cameraRig';
 import { SKYRIVER_SIM_SOURCE_ROOT } from '../src/sim/identity';
 import { SKYRIVER_SIM_MODULE_MANIFEST } from '../src/sim/module-manifest';
 
-function frame(sample: typeof baseline.samples[number], alpha = sample.alpha): SkyriverRenderState {
-  return { tick: sample.tick, alpha, previous: sample.previous, current: sample.current,
-    flight: sample.current.flight as SkyriverRenderState['flight'], camera: sample.current.camera,
-    localSlot: 0, status: 'offline' } as SkyriverRenderState;
+
+const cameraHullReachM = (() => {
+  const shuttle = createSkyriverShuttle();
+  try { return shuttle.hullReachM; } finally { shuttle.dispose(); }
+})();
+
+type FixtureSample = typeof baseline.samples[number];
+/**
+ * The canonical projection shape, taken from the one place the fixture carries a real corner.
+ *
+ * A deflection belongs to the tick that turned, so only `contactSamples[].current` holds a
+ * non-empty `contactPath`: 75 of 75 rows there, against 0 of 204 neutral samples and 0 of the
+ * 75 `previous` projections. Reading the element type from there keeps the corner fields typed
+ * without a hand-written shape and without a cast, and an empty `contactPath` stays assignable.
+ */
+type FixtureProjection = typeof baseline.contactSamples[number]['current'];
+/** Just the part of a sample the frame builder needs. Both cohorts satisfy it. */
+interface FixtureFrameSample {
+  readonly seed: number;
+  readonly tick: number;
+  readonly alpha: number;
+  readonly previous: FixtureProjection;
+  readonly current: FixtureProjection;
+}
+
+/** The fixture is a boundary. Narrow the discrete mode at run time, never with a cast. */
+function fixtureMode(value: number): SkyriverMode {
+  if (value === 0) return 0;
+  if (value === 1) return 1;
+  throw new Error(`R29_FIXTURE_MODE:${value}`);
+}
+function fixtureBoostEdge(value: string | null): 'start' | 'end' | undefined {
+  if (value === null) return undefined;
+  if (value === 'start' || value === 'end') return value;
+  throw new Error(`R29_FIXTURE_BOOST_EDGE:${value}`);
+}
+function fixtureFlight(row: FixtureProjection['flight']): SkyriverFlight {
+  return { x: row.x, y: row.y, z: row.z, yaw: row.yaw, pitch: row.pitch, speed: row.speed,
+    mode: fixtureMode(row.mode), routeU: row.routeU, boostT: row.boostT, freeWeight: row.freeWeight };
+}
+function fixtureContactPath(rows: FixtureProjection['contactPath']): readonly SkyriverContactPoint[] {
+  return rows.map(point => ({ x: point.x, y: point.y, z: point.z, t: point.t }));
+}
+/** Build the canonical projection the runner builds, with its real contact path. */
+function fixtureProjection(row: FixtureProjection): SkyriverProjection {
+  const boostEdge = fixtureBoostEdge(row.boostEdge);
+  const contactSnap: unknown = Reflect.get(row, 'contactSnap');
+  if (typeof contactSnap !== 'boolean') throw new Error('R29_CONTACT_SNAP_FIXTURE_MISSING');
+  return {
+    tick: row.tick,
+    flight: fixtureFlight(row.flight),
+    camera: { orbitYaw: row.camera.orbitYaw, orbitPitch: row.camera.orbitPitch },
+    contactPath: fixtureContactPath(row.contactPath),
+    contactSnap,
+    ...(row.modeChanged ? { modeChanged: true as const } : {}),
+    ...(boostEdge === undefined ? {} : { boostEdge }),
+    ...(row.shieldPulse ? { shieldPulse: true as const } : {}),
+  };
+}
+/**
+ * The app frame. It carries the real interpolated flight, not the current tick's
+ * discrete state, so a sample at alpha 0.5 exercises the interpolation the renderer
+ * really receives.
+ */
+function frame(sample: FixtureFrameSample, alpha = sample.alpha): SkyriverRenderState {
+  const previous = fixtureProjection(sample.previous);
+  const current = fixtureProjection(sample.current);
+  const interpolation = interpolateSkyriverFlight(previous, current, alpha);
+  return { tick: current.tick, alpha: interpolation.alpha, previous, current,
+    flight: interpolation.flight, camera: interpolation.camera, localSlot: 0, status: 'offline' };
+}
+
+/**
+ * Independent manual knot interpolation of the canonical contact path.
+ *
+ * This repeats no production call and no second presenter call. It walks the corner
+ * list the simulation stored, so it is a genuinely separate opinion on the drawn
+ * position. Both branches of the contract are stated: a non-adjacent pair or a
+ * clamped alpha of 0 draws the current tick, because half a tick of a discrete state
+ * is not a state.
+ */
+function manualDrawnPoint(sample: FixtureFrameSample, alpha: number): { x: number; y: number; z: number; branch: string } {
+  const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+  const from = sample.previous.flight, to = sample.current.flight;
+  const path = sample.current.contactPath;
+  const clamped = alpha <= 0 ? 0 : alpha >= 1 ? 1 : alpha;
+  if (sample.current.tick - sample.previous.tick !== 1 || clamped === 0) {
+    return { x: to.x, y: to.y, z: to.z, branch: 'snap-current' };
+  }
+  let prev = { x: from.x, y: from.y, z: from.z, t: 0 };
+  for (const corner of path) {
+    if (clamped <= corner.t) {
+      const span = corner.t - prev.t;
+      const local = span > 0 ? (clamped - prev.t) / span : 1;
+      return { x: lerp(prev.x, corner.x, local), y: lerp(prev.y, corner.y, local),
+        z: lerp(prev.z, corner.z, local), branch: 'contact-path' };
+    }
+    prev = { x: corner.x, y: corner.y, z: corner.z, t: corner.t };
+  }
+  const span = 1 - prev.t;
+  const local = span > 0 ? (clamped - prev.t) / span : 1;
+  return { x: lerp(prev.x, to.x, local), y: lerp(prev.y, to.y, local), z: lerp(prev.z, to.z, local),
+    branch: path.length === 0 ? 'chord' : 'contact-path' };
+}
+
+/** Analytic velocity of the canonical path, metres per unit alpha. */
+function manualSegmentVelocity(sample: FixtureFrameSample, alpha: number): readonly [number, number, number] {
+  const from = sample.previous.flight, to = sample.current.flight, path = sample.current.contactPath;
+  let prev = { x: from.x, y: from.y, z: from.z, t: 0 };
+  for (const corner of path) {
+    if (alpha <= corner.t) {
+      const span = corner.t - prev.t;
+      return [(corner.x - prev.x) / span, (corner.y - prev.y) / span, (corner.z - prev.z) / span];
+    }
+    prev = { x: corner.x, y: corner.y, z: corner.z, t: corner.t };
+  }
+  const span = 1 - prev.t;
+  return [(to.x - prev.x) / span, (to.y - prev.y) / span, (to.z - prev.z) / span];
 }
 function routeDelta(a: number, b: number): number {
   const d = b - a;
@@ -109,16 +231,79 @@ function ingestModeEdge(presenter: ReturnType<typeof createFlightPresenter>, sta
 }
 
 describe('R29 independent vehicle and presentation contracts', () => {
-  it('keeps steady camera endpoints equal to the frozen pre-R29 rig in both modes', () => {
+  /**
+   * D2 full-authority camera successor.
+   *
+   * This supersedes the pre-R29 law "keeps steady camera endpoints equal to the frozen
+   * pre-R29 rig in both modes". That law called writeCameraPose with four arguments, so the
+   * rig fell back to its named no-solid planning path and swept nothing. The successor passes
+   * the component set as argument five. It passes the real hull reach as argument six.
+   * Both arguments are required. Each endpoint includes the real contact back-off.
+   *
+   * All 64 samples and the whole seed, start mode, tick and boost cohort are retained, and
+   * every comparison is still an exact endpoint equality. The authority is the component rows
+   * themselves, never a broad-phase AABB: the fixture carries a digest of the exact rows, and
+   * this test rebuilds that digest from config.boxes.
+   */
+  it('keeps all 64 steady camera endpoints equal to the D2 full-authority rig in both modes', () => {
     expect(cameraBaseline.samples).toHaveLength(64);
     expect(new Set(cameraBaseline.samples.map(sample => sample.flight.mode))).toEqual(new Set([0, 1]));
-    const camera = createCameraPoseScratch();
+    expect(cameraBaseline.authorityArgument).toEqual({
+      index: 5, name: 'authority', value: 'config.boxes', type: 'readonly SkyriverSolidComponent[]', required: true,
+    });
+    expect(cameraBaseline.framingArgument).toEqual({
+      index: 6, name: 'hullReachM', value: cameraHullReachM, source: 'createSkyriverShuttle().hullReachM',
+      type: 'number', required: true,
+      planningPath: { authority: 'SKYRIVER_CAMERA_NO_SOLID_PLANNING', hullReachM: 0 },
+    });
+    // The fixture is bound to the live rig source, not to a frozen copy of an older one.
+    expect(createHash('sha256').update(readFileSync(new URL('../src/render/cameraRig.ts', import.meta.url))).digest('hex'))
+      .toBe(cameraBaseline.oracleSourceSha256);
+
+    const configs = new Map<string, ReturnType<typeof createSkyriverSimConfig>>();
+    const configFor = (seed: number, startMode: 'autopilot' | 'freefly'): ReturnType<typeof createSkyriverSimConfig> => {
+      const key = `${seed}:${startMode}`;
+      let config = configs.get(key);
+      if (!config) { config = createSkyriverSimConfig(seed, startMode); configs.set(key, config); }
+      return config;
+    };
+    const boxesDigest = (boxes: ReturnType<typeof createSkyriverSimConfig>['boxes']): string =>
+      createHash('sha256').update(JSON.stringify(boxes.map(box => [box.id, box.sourceKind, box.sourceIndex,
+        ...box.matrix, box.minX, box.maxX, box.minY, box.maxY, box.minZ, box.maxZ]))).digest('hex');
+
+    let authorityChanged = 0;
     for (const sample of cameraBaseline.samples) {
-      const flight = { ...sample.flight, mode: sample.flight.mode === 0 ? 0 as const : 1 as const };
-      expect(writeCameraPose(camera, flight, sample.camera, sample.effects), `seed${sample.seed} mode${flight.mode} tick${sample.tick} boost${sample.effects.boost}`).toEqual(sample.expected);
+      const startMode = sample.startMode === 'autopilot' ? 'autopilot' as const
+        : sample.startMode === 'freefly' ? 'freefly' as const
+        : (() => { throw new Error(`R29_FIXTURE_START_MODE:${sample.startMode}`); })();
+      const config = configFor(sample.seed, startMode);
+      const label = `seed${sample.seed} ${startMode} tick${sample.tick} boost${sample.effects.boost}`;
+      // The declared authority is exactly the rows this config holds.
+      expect(sample.authority.argument, label).toBe(5);
+      expect(sample.authority.source, label).toBe('createSkyriverSimConfig(seed, startMode).boxes');
+      expect(sample.framingArgument, `${label} real hull reach`).toEqual({
+        argument: 6, name: 'hullReachM', source: 'createSkyriverShuttle().hullReachM', value: cameraHullReachM,
+      });
+      expect(sample.authority.componentCount, label).toBe(config.boxes.length);
+      expect(boxesDigest(config.boxes), `${label} authority rows`).toBe(sample.authority.boxesSha256);
+
+      const flight = { ...sample.flight, mode: fixtureMode(sample.flight.mode) };
+      const actual = writeCameraPose(createCameraPoseScratch(), flight, sample.camera, sample.effects, config.boxes, cameraHullReachM);
+      expect({ position: { x: actual.position.x, y: actual.position.y, z: actual.position.z },
+        target: { x: actual.target.x, y: actual.target.y, z: actual.target.z },
+        distance: actual.distance, fov: actual.fov, roll: actual.roll }, label).toEqual(sample.expected);
+
+      // This comparison reads only the declared planning camera.
+      const planning = writeCameraPose(createCameraPoseScratch(), flight, sample.camera, sample.effects,
+        SKYRIVER_CAMERA_NO_SOLID_PLANNING, 0);
+      if (planning.position.x !== actual.position.x || planning.position.y !== actual.position.y
+        || planning.position.z !== actual.position.z || planning.distance !== actual.distance) authorityChanged += 1;
     }
+    // The fifth argument must have force. A no-op authority would make this law the old one.
+    expect(authorityChanged, 'the full authority must change at least one recorded pose').toBeGreaterThan(0);
   });
 
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('keeps old public exports and the selected high DPR cap', () => {
     for (const [key, module] of [['traffic', trafficExports], ['shuttle', shuttleExports], ['flight', flightExports]] as const) {
       for (const name of exportsBefore[key]) expect(Object.keys(module)).toContain(name);
@@ -128,6 +313,7 @@ describe('R29 independent vehicle and presentation contracts', () => {
 
   // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('changes simulation sources only through the D3 procedure with hashed control records', () => {
+    expect(Object.keys(baseline.simHashes).length, 'LAB-SOURCE-POPULATION: sim hashes present').toBeGreaterThan(0);
     for (const [file, sha] of Object.entries(baseline.simHashes)) {
       const bytes = readFileSync(new URL('../src/sim/' + file, import.meta.url));
       expect(createHash('sha256').update(bytes).digest('hex'), file).toBe(sha);
@@ -139,51 +325,163 @@ describe('R29 independent vehicle and presentation contracts', () => {
     }
   });
 
-  it('reduces real neutral-state route and mean world pose derivatives by 25 to 35 percent', () => {
-    for (const seed of [424242, 0, 2147483647, 4294967295]) {
-      const presenter = initializedPresenter(seed);
-      let oldWorld = 0, newWorld = 0;
-      for (const sample of baseline.samples.filter(s => s.seed === seed)) {
-        const a = { ...presenter.present(frame(sample), 1) };
-        const epsilon = 0.0001;
-        const b = { ...presenter.present(frame(sample, sample.alpha + epsilon), 1) };
-        const route = routeDelta(a.canyonV, b.canyonV) / epsilon;
-        const oldRoute = routeDelta(0, sample.routeDerivative * epsilon) / epsilon;
-        expect(route / oldRoute).toBeGreaterThanOrEqual(0.65);
-        expect(route / oldRoute).toBeLessThanOrEqual(0.75);
-        newWorld += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / epsilon;
-        oldWorld += Math.hypot(...sample.derivative);
-      }
-      expect(newWorld / oldWorld).toBeGreaterThanOrEqual(0.65);
-      expect(newWorld / oldWorld).toBeLessThanOrEqual(0.75);
+  /**
+   * D2 drawn-pose successor. This supersedes the pre-R29 law
+   * "reduces real neutral-state route and mean world pose derivatives by 25 to 35 percent".
+   *
+   * That law compared the presenter against a phantom ring pose through a ratio band. The
+   * presenter no longer owns any physical displacement, so a ratio band is both weaker and
+   * meaningless: it would pass on any pose near the old one. The successor is exact on two
+   * counts.
+   *
+   *   1. The tour carrier rate stays exactly 0.7 of the old 150 m/s reference. No band.
+   *   2. The drawn world pose equals the canonical contact-path interpolation of the real
+   *      fixture state, to the last bit, measured with an independent manual knot walk.
+   *
+   * The pre-R29 numbers stay in the fixture under preR29PhantomReference as provenance. No
+   * assertion here reads them as a description of the physical world.
+   */
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
+  it('keeps the carrier rate at exactly 0.7 of the old reference and draws the canonical contact path', () => {
+    expect(baseline.samples.length, 'LAB-SAMPLE-POPULATION: baseline samples present').toBeGreaterThan(0);
+    const seeds = [424242, 0, 2147483647, 4294967295];
+    const exactReference = SKYRIVER_TOUR_PRESENTATION_SHARE * SKYRIVER_TOUR_REFERENCE_SPEED_MPS;
+    expect(exactReference).toBe(105);
+    for (const seed of seeds) {
+      const path = deriveFlightPath(seed);
+      let ringLength = 0;
+      for (let index = 0; index < path.count; index += 1) ringLength += path.segmentLength[index]!;
+      // Exact: the arc rate scaled back by the ring length is the old reference times the share.
+      expect(skyriverTourArcMps(path) * ringLength / CANYON_LOOP_LENGTH_M, `carrier${seed}`).toBe(exactReference);
+      expect(createSkyriverSimConfig(seed, 'autopilot').cruiseMps, `cruise${seed}`).toBe(skyriverTourCruiseMps(path));
     }
+
+    const branches = new Set<string>();
+    for (const seed of seeds) {
+      const presenter = initializedPresenter(seed);
+      const samples = baseline.samples.filter(sample => sample.seed === seed);
+      expect(samples).toHaveLength(51);
+      for (const sample of samples) {
+        const pose = presenter.present(frame(sample), 1);
+        const expected = manualDrawnPoint(sample, sample.alpha);
+        branches.add(expected.branch);
+        const label = `seed${seed} tick${sample.tick} alpha${sample.alpha}`;
+        expect([pose.x, pose.y, pose.z], `${label} drawn pose`).toEqual([expected.x, expected.y, expected.z]);
+        expect(expected.branch, `${label} branch`).toBe(sample.drawnBranch);
+        // The simulated state is drawn as it is: no presenter-owned displacement remains.
+        expect([pose.x, pose.y, pose.z, pose.yaw, pose.pitch, pose.speed, pose.routeU, pose.freeWeight], label)
+          .toEqual([sample.interpolated.flight.x, sample.interpolated.flight.y, sample.interpolated.flight.z,
+            sample.interpolated.flight.yaw, sample.interpolated.flight.pitch, sample.interpolated.flight.speed,
+            sample.interpolated.flight.routeU, sample.interpolated.flight.freeWeight]);
+        if (sample.canonicalSegmentVelocity === null) {
+          expect(expected.branch, label).toBe('snap-current');
+        } else {
+          expect(manualSegmentVelocity(sample, sample.alpha), `${label} velocity`).toEqual(sample.canonicalSegmentVelocity);
+        }
+        // Provenance stays. It is recorded, named and never read as physical truth.
+        expect(sample.preR29PhantomReference.derivative, `${label} provenance`).toHaveLength(3);
+        expect(typeof sample.preR29PhantomReference.routeDerivative).toBe('number');
+      }
+    }
+    // The law must not go vacuous: both branches of the contract appear in this cohort.
+    expect([...branches].sort()).toEqual(['chord', 'snap-current']);
+  });
+
+  /**
+   * The contact-path branch of the same D2 successor.
+   *
+   * Neutral autopilot never deflects, so the 204-sample cohort exercises only the chord and
+   * the discrete snap. These named samples come from real deflected free-flight ticks, where
+   * the stored corner list decides the drawn path.
+   */
+  // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
+  it('draws every deflected tick along the stored corner list', () => {
+    expect(baseline.contactSamples.length).toBeGreaterThan(0);
+    const corners = new Set<string>();
+    for (const sample of baseline.contactSamples) {
+      const presenter = initializedPresenter(sample.seed);
+      const pose = presenter.present(frame(sample), 1);
+      const expected = manualDrawnPoint(sample, sample.alpha);
+      const label = `seed${sample.seed} tick${sample.tick} alpha${sample.alpha}`;
+      expect(sample.current.contactPath.length, label).toBe(sample.cornerCount);
+      expect(sample.cornerCount).toBeGreaterThan(0);
+      expect([pose.x, pose.y, pose.z], `${label} deflected pose`).toEqual([expected.x, expected.y, expected.z]);
+      expect(expected.branch, `${label} branch`).toBe(sample.drawnBranch);
+      corners.add(expected.branch);
+      // Every stored corner lies on the drawn path at its own t.
+      for (const corner of sample.current.contactPath) {
+        const at = manualDrawnPoint(sample, corner.t);
+        expect([at.x, at.y, at.z], `${label} corner${corner.t}`).toEqual([corner.x, corner.y, corner.z]);
+      }
+    }
+    expect(corners.has('contact-path')).toBe(true);
   });
 
   // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
   it('keeps autopilot poses equal after reverse seeks and fresh presenter creation', () => {
     const samples = baseline.samples.filter(s => s.seed === 424242 && s.alpha === 0.5);
+    expect(samples.length, 'LAB-SAMPLE-POPULATION: autopilot samples present').toBeGreaterThan(0);
     const presenter = initializedPresenter(424242);
     const expected = samples.map(s => ({ ...initializedPresenter(s.seed).present(frame(s), 1) }));
     for (let i = samples.length - 1; i >= 0; i -= 1) expect({ ...presenter.present(frame(samples[i]!), 1) }).toEqual(expected[i]);
     for (let i = 0; i < samples.length; i += 1) expect({ ...presenter.present(frame(samples[i]!), 1) }).toEqual(expected[i]);
   });
 
+  /**
+   * The routeU seam, measured on real states.
+   *
+   * The pre-R29 test rewrote the tick numbers on one fixed projection, so the pair it
+   * compared had never been simulated and the route coordinate it crossed was arithmetic
+   * rather than measured. This version runs the real neutral simulation, finds every tick
+   * where routeU actually wraps the loop, and compares the two drawn poses that straddle
+   * that wrap. The 0.01 m continuity threshold is unchanged.
+   */
   // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
-  it('crosses the presentation lap seam without a pose jump', () => {
+  it('crosses the real routeU seam without a pose jump', () => {
     const seed = 424242, path = deriveFlightPath(seed);
-    const ringLength = Array.from(path.segmentLength).reduce((sum, x) => sum + x, 0);
-    const lapTicks = ringLength / (0.7 * 150) * 30;
-    const sample = baseline.samples.find(s => s.seed === seed)!;
-    const presenter = initializedPresenter(seed);
-    function at(time: number) {
-      const state = frame(sample, time - Math.floor(time));
-      const tick = Math.floor(time);
-      return { ...presenter.present({ ...state, tick, previous: { ...state.previous, tick: tick - 1 }, current: { ...state.current, tick } }, 1) };
+    let ringLength = 0;
+    for (let index = 0; index < path.count; index += 1) ringLength += path.segmentLength[index]!;
+    const lapTicks = ringLength / (SKYRIVER_TOUR_PRESENTATION_SHARE * SKYRIVER_TOUR_REFERENCE_SPEED_MPS) * 30;
+    const config = createSkyriverSimConfig(seed, 'autopilot');
+    const maxTick = Math.ceil(lapTicks * 3) + 4;
+
+    const states: SkyriverState[] = [createInitialState(config)];
+    for (let tick = 1; tick <= maxTick; tick += 1) {
+      states.push(advanceState(states[tick - 1]!, [SKYRIVER_NEUTRAL_INPUT], config));
     }
-    for (const lap of [1, 2, 5]) {
-      const a = at(lap * lapTicks - 0.0001), b = at(lap * lapTicks + 0.0001);
-      expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)).toBeLessThan(0.01);
-      expect(Math.abs(routeDelta(a.canyonV, b.canyonV))).toBeLessThan(0.01);
+    const projectionAt = (tick: number): SkyriverProjection =>
+      projectSkyriverState(states[tick]!, tick === 0 ? null : states[tick - 1]!);
+    const windowAt = (tick: number): { previous: SkyriverProjection; current: SkyriverProjection } =>
+      ({ previous: projectionAt(tick - 1), current: projectionAt(tick) });
+
+    const period = CANYON_LOOP_LENGTH_M;
+    const wraps: number[] = [];
+    for (let tick = 2; tick < maxTick; tick += 1) {
+      const before = states[tick - 1]!.flight.routeU, after = states[tick]!.flight.routeU;
+      if (after < before - period / 2) wraps.push(tick);
+    }
+    expect(wraps.length, 'the neutral tour must wrap the route at least twice in three laps').toBeGreaterThanOrEqual(2);
+
+    const presenter = initializedPresenter(seed);
+    const edge = 0.000001;
+    const present = (window: { previous: SkyriverProjection; current: SkyriverProjection }, alpha: number) => {
+      const interpolation = interpolateSkyriverFlight(window.previous, window.current, alpha);
+      return { ...presenter.present({ tick: window.current.tick, alpha: interpolation.alpha,
+        previous: window.previous, current: window.current, flight: interpolation.flight,
+        camera: interpolation.camera, localSlot: 0, status: 'offline' }, 1) };
+    };
+    for (const tick of wraps) {
+      // The wrap really happened on this adjacent pair, and the short arc is the small one.
+      const wrapWindow = windowAt(tick);
+      expect(wrapWindow.current.flight.routeU).toBeLessThan(wrapWindow.previous.flight.routeU);
+      expect(Math.abs(routeDelta(wrapWindow.previous.flight.routeU, wrapWindow.current.flight.routeU)))
+        .toBeLessThan(period / 2);
+      // End of the wrapping tick against the very start of the next one.
+      const a = present(wrapWindow, 1);
+      const b = present(windowAt(tick + 1), edge);
+      expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), `seam${tick} world`).toBeLessThan(0.01);
+      expect(Math.abs(routeDelta(a.canyonV, b.canyonV)), `seam${tick} route`).toBeLessThan(0.01);
+      expect(Math.abs(routeDelta(a.routeU, b.routeU)), `seam${tick} routeU`).toBeLessThan(0.01);
     }
   });
 
@@ -199,6 +497,7 @@ describe('R29 independent vehicle and presentation contracts', () => {
       frames.push({ tick: c.tick, previous: p, current: c, ...interpolation, localSlot: 0, status: 'offline' });
       previous = current;
     }
+    expect(frames.length, 'LAB-FRAME-POPULATION: real frames present').toBeGreaterThan(0);
     const presenter = initializedPresenter(seed), expected = frames.map(f => { ingestModeEdge(presenter, f); return { ...presenter.present(f, 1) }; });
     for (let i = 0; i < frames.length; i += 1) expect({ ...presenter.present(frames[i]!, 1) }).toEqual(expected[i]);
     const clean = initializedPresenter(seed);

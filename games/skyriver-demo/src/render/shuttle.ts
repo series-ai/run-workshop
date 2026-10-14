@@ -47,10 +47,43 @@ export interface SkyriverShuttleUpdate {
   readonly tier?: string;
 }
 
+/**
+ * The merged hull's own local bounding box, as plain numbers.
+ *
+ * The camera framing fit needs a finite, conservative bound on the drawn craft. The hull has 4078
+ * vertices, so the rig must never loop them, and the rig must not import this module at all: it sits
+ * in the simulation closure and may load no Three and no canvas code. A box is the smallest honest
+ * bound that answers both: its 8 corners contain every vertex.
+ */
+export interface SkyriverHullBound {
+  readonly minX: number;
+  readonly minY: number;
+  readonly minZ: number;
+  readonly maxX: number;
+  readonly maxY: number;
+  readonly maxZ: number;
+}
+
 export interface SkyriverShuttle {
   readonly objects: readonly THREE.Object3D[];
   /** The hull and short core flames follow this pose. The world wake uses explicit samples. */
   setPose(x: number, y: number, z: number, yawTurns: number, pitchTurns: number, rollTurns?: number): void;
+  /** The merged hull's local bounding box. Measured once at creation, never per frame. */
+  readonly hullBound: SkyriverHullBound;
+  /**
+   * The farthest bound corner's distance from the hull origin, metres.
+   *
+   * The chase boom must stand outside this, or part of the craft sits at or behind the lens plane
+   * and no bounded lens can frame it.
+   */
+  readonly hullReachM: number;
+  /**
+   * Writes the 8 world corners of `hullBound` into `out`, as x, y, z triples.
+   *
+   * The corners come from the hull's own drawn matrix, so they are the exact pose the frame draws.
+   * Call this after `setPose`. Allocation-free.
+   */
+  writeHullCorners(out: number[]): void;
   update(update: SkyriverShuttleUpdate): void;
   dispose(): void;
 }
@@ -889,6 +922,36 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
   hullGeometry.setAttribute('aGlass', new THREE.Float32BufferAttribute(indexedHull.glass, 1));
   hullGeometry.setIndex(indexedHull.indices);
   hullGeometry.computeBoundingSphere();
+  // The local bound, measured once over the merged positions. The camera reads this, not the mesh.
+  const hullBound = (() => {
+    const p = indexedHull.positions;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (let i = 0; i + 2 < p.length; i += 3) {
+      const x = p[i]!, y = p[i + 1]!, z = p[i + 2]!;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    if (!Number.isFinite(minX)) throw new Error('SKYRIVER_SHUTTLE_HULL_BOUND_EMPTY');
+    return Object.freeze({ minX, minY, minZ, maxX, maxY, maxZ });
+  })();
+  const hullReachM = (() => {
+    let worst = 0;
+    for (const x of [hullBound.minX, hullBound.maxX]) {
+      for (const y of [hullBound.minY, hullBound.maxY]) {
+        for (const z of [hullBound.minZ, hullBound.maxZ]) {
+          const d = Math.sqrt(x * x + y * y + z * z);
+          if (d > worst) worst = d;
+        }
+      }
+    }
+    return worst;
+  })();
+  const hullCornerScratch = new THREE.Vector3();
   const hullMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide });
   hullMaterial.name = 'skyriver.shuttle.hull';
   const pickupSources = (options.lights ?? []).filter(source => source.role === 'hero-sign' || source.role === 'ordinary-sign');
@@ -1031,6 +1094,24 @@ diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;`,
     setPose(x: number, y: number, z: number, yawTurns: number, pitchTurns: number, rollTurns = 0): void {
       hull.position.set(x, y, z);
       hull.rotation.set(-pitchTurns * Math.PI * 2, yawTurns * Math.PI * 2, rollTurns * Math.PI * 2);
+    },
+    hullBound,
+    hullReachM,
+    writeHullCorners(out: number[]): void {
+      // The drawn matrix itself, so the corners cannot drift from the pose the frame renders.
+      hull.updateMatrixWorld(true);
+      let slot = 0;
+      for (const x of [hullBound.minX, hullBound.maxX]) {
+        for (const y of [hullBound.minY, hullBound.maxY]) {
+          for (const z of [hullBound.minZ, hullBound.maxZ]) {
+            hullCornerScratch.set(x, y, z).applyMatrix4(hull.matrixWorld);
+            out[slot] = hullCornerScratch.x;
+            out[slot + 1] = hullCornerScratch.y;
+            out[slot + 2] = hullCornerScratch.z;
+            slot += 3;
+          }
+        }
+      }
     },
     update({ boostVisual, time, districtAllowed = true, wake, routeV, tier }: SkyriverShuttleUpdate): void {
       if (routeV !== undefined) {

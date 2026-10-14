@@ -32,6 +32,7 @@
  *      1e-6 grid (systems.ts quantize) instead of being rounded on the way out.
  */
 import { createInstalledRuntimeAdapter } from '@series-inc/rundot-syncplay/core/runtime';
+import { CANYON_LOOP_LENGTH_M } from '../render/canyonWarp';
 import type { KinetixRuntimeIdentity } from '@series-inc/rundot-syncplay/core/runtime';
 
 import {
@@ -42,6 +43,7 @@ import { type SkyriverInput, decodeInput } from './input';
 import { projectSkyriverState } from './presentation';
 export { projectSkyriverState } from './presentation';
 import {
+  MAX_CONTACT_PATH,
   MAX_EVENT_HISTORY,
   SKYRIVER_EVENT_BOOST_END,
   SKYRIVER_EVENT_BOOST_START,
@@ -49,6 +51,7 @@ import {
   SKYRIVER_EVENT_SHIELD_PULSE,
   SKYRIVER_TICK_RATE,
   type SkyriverCamera,
+  type SkyriverContactPoint,
   type SkyriverEvent,
   type SkyriverEventKind,
   type SkyriverFlight,
@@ -62,9 +65,26 @@ import {
 
 /** 'SKYR'. A checkpoint from another game, or another codec revision, must not decode as Skyriver. */
 const CHECKPOINT_MAGIC = 0x534b5952;
-const CHECKPOINT_VERSION = 1;
+/**
+ * v2: the flight state grew `routeU`, `freeWeight` and the bounded contact path, and an event's kind
+ * went from a uint32 to a uint8.
+ *
+ * The byte budget is a hard ceiling of 1380 (the checkpoint-size invariant), and v1 spent all of it:
+ * 20 header + 10 doubles + 64 events at 20 bytes each = 1380 exactly. An event kind only ever takes
+ * one of four values, so three of its four bytes were always zero; dropping them frees 192 bytes at
+ * a full event tail, which is what pays for the new floats:
+ *
+ *   header 20 + floats 23*8 = 184 + events 64*17 = 1088  ->  1292 bytes, 88 under the ceiling.
+ */
+const CHECKPOINT_VERSION = 2;
 
-/** Fixed header: magic, version, mode, event count, frame, total events emitted, reserved. */
+/** The hard checkpoint ceiling this codec is held under, bytes. */
+export const SKYRIVER_CHECKPOINT_MAX_BYTES = 1380;
+
+/**
+ * Fixed header: magic, version, mode, event count, frame, total events emitted, contact-path length
+ * and three reserved bytes.
+ */
 const HEADER_BYTES = 20;
 const OFFSET_MAGIC = 0;
 const OFFSET_VERSION = 4;
@@ -72,14 +92,34 @@ const OFFSET_MODE = 6;
 const OFFSET_EVENT_COUNT = 7;
 const OFFSET_FRAME = 8;
 const OFFSET_EMITTED = 12;
-const OFFSET_RESERVED = 16;
+const OFFSET_PATH_COUNT = 16;
+/**
+ * One fixed boolean byte, taken from the former reserved run: 0 or 1, nothing else.
+ *
+ * The header keeps its size, so every later offset and the buffer bound are unchanged. The two
+ * bytes that are still reserved stay strictly zero.
+ */
+const OFFSET_CONTACT_SNAP = 17;
+const OFFSET_RESERVED = 18;
+const RESERVED_BYTES = 2;
 
-/** flight x,y,z,yaw,pitch,speed,autopilotT,boostT then camera orbitYaw,orbitPitch. */
-const FLOAT_COUNT = 10;
+/**
+ * flight x,y,z,yaw,pitch,speed,routeU,boostT,freeWeight; camera orbitYaw,orbitPitch; then
+ * MAX_CONTACT_PATH corners of x,y,z,t. The path slots are always present and always encoded, so the
+ * layout is fixed and the canonical bytes for one state are unique: unused slots are exact zeros.
+ */
+const FLIGHT_FLOAT_COUNT = 9;
+const CAMERA_FLOAT_COUNT = 2;
+const PATH_FLOATS = 4;
+const FLOAT_COUNT = FLIGHT_FLOAT_COUNT + CAMERA_FLOAT_COUNT + MAX_CONTACT_PATH * PATH_FLOATS;
 const FLOAT_OFFSET = HEADER_BYTES;
 const EVENT_OFFSET = FLOAT_OFFSET + FLOAT_COUNT * 8;
-/** id, tick, kind as uint32s then the value as a double. */
-const EVENT_BYTES = 20;
+/** id and tick as uint32s, kind as a uint8, then the value as a double. */
+const EVENT_BYTES = 17;
+
+if (EVENT_OFFSET + MAX_EVENT_HISTORY * EVENT_BYTES > SKYRIVER_CHECKPOINT_MAX_BYTES) {
+  throw new Error('SKYRIVER_CHECKPOINT_CEILING_EXCEEDED');
+}
 
 /** Big-endian throughout, matching the counter example's `view.setUint32(offset, value, false)`. */
 const BIG_ENDIAN = false;
@@ -90,6 +130,16 @@ export interface SkyriverProjection {
   readonly tick: number;
   readonly flight: SkyriverFlight;
   readonly camera: SkyriverCamera;
+  /**
+   * The corners this tick's motion turned at, oldest first; empty on a clear tick. The renderer
+   * interpolates along it so a deflected tick is never drawn as a chord through the geometry.
+   */
+  readonly contactPath: readonly SkyriverContactPoint[];
+  /**
+   * True when this tick has no safe swept polyline, so the frame snaps to this tick's pose.
+   * Canonical, not a presentation hint: it comes from the state and survives a restore.
+   */
+  readonly contactSnap: boolean;
   /** Present only on the tick the flight mode flipped. */
   readonly modeChanged?: boolean;
   /** Present only on a boost edge. */
@@ -131,18 +181,40 @@ export function encodeSkyriverState(state: SkyriverState): Uint8Array {
   if (!isUint32(eventSeq.emitted)) fail('SKYRIVER_STATE_INVALID: emitted');
   if (eventSeq.recent.length > MAX_EVENT_HISTORY) fail('SKYRIVER_STATE_INVALID: event history overflow');
 
-  const floats = [
+  const path = state.contactPath;
+  if (path.length > MAX_CONTACT_PATH) fail('SKYRIVER_STATE_INVALID: contact path overflow');
+  if (typeof state.contactSnap !== 'boolean') fail('SKYRIVER_STATE_INVALID: contactSnap');
+  // A snapped tick is drawn at its own pose, so it may not also carry a polyline.
+  if (state.contactSnap && path.length !== 0) fail('SKYRIVER_STATE_INVALID: contactSnap path');
+  if (flight.freeWeight < 0 || flight.freeWeight > 1) fail('SKYRIVER_STATE_INVALID: freeWeight');
+  if (!(flight.routeU >= 0) || flight.routeU >= ROUTE_PERIOD_M) fail('SKYRIVER_STATE_INVALID: routeU');
+
+  const floats: number[] = [
     flight.x,
     flight.y,
     flight.z,
     flight.yaw,
     flight.pitch,
     flight.speed,
-    flight.autopilotT,
+    flight.routeU,
     flight.boostT,
+    flight.freeWeight,
     camera.orbitYaw,
     camera.orbitPitch,
   ];
+  for (let slot = 0; slot < MAX_CONTACT_PATH; slot += 1) {
+    const corner = path[slot];
+    if (corner === undefined) {
+      floats.push(0, 0, 0, 0);
+      continue;
+    }
+    // A corner must sit strictly inside the tick and after the one before it, or the renderer's walk
+    // along the path would be ambiguous.
+    const before = slot === 0 ? 0 : path[slot - 1]!.t;
+    if (!(corner.t > before) || corner.t > 1) fail('SKYRIVER_STATE_INVALID: contact path order');
+    floats.push(corner.x, corner.y, corner.z, corner.t);
+  }
+  if (floats.length !== FLOAT_COUNT) fail('SKYRIVER_STATE_INVALID: float count');
   for (const value of floats) {
     if (!isQuantized(value)) fail('SKYRIVER_STATE_INVALID: float is off the 1e-6 grid');
   }
@@ -155,7 +227,9 @@ export function encodeSkyriverState(state: SkyriverState): Uint8Array {
   view.setUint8(OFFSET_EVENT_COUNT, eventSeq.recent.length);
   view.setUint32(OFFSET_FRAME, tick, BIG_ENDIAN);
   view.setUint32(OFFSET_EMITTED, eventSeq.emitted, BIG_ENDIAN);
-  view.setUint32(OFFSET_RESERVED, 0, BIG_ENDIAN);
+  view.setUint8(OFFSET_PATH_COUNT, path.length);
+  view.setUint8(OFFSET_CONTACT_SNAP, state.contactSnap ? 1 : 0);
+  for (let byte = 0; byte < RESERVED_BYTES; byte += 1) view.setUint8(OFFSET_RESERVED + byte, 0);
 
   for (let index = 0; index < FLOAT_COUNT; index += 1) {
     view.setFloat64(FLOAT_OFFSET + index * 8, floats[index]!, BIG_ENDIAN);
@@ -169,8 +243,8 @@ export function encodeSkyriverState(state: SkyriverState): Uint8Array {
     const base = EVENT_OFFSET + index * EVENT_BYTES;
     view.setUint32(base, event.id, BIG_ENDIAN);
     view.setUint32(base + 4, event.tick, BIG_ENDIAN);
-    view.setUint32(base + 8, event.kind, BIG_ENDIAN);
-    view.setFloat64(base + 12, event.value, BIG_ENDIAN);
+    view.setUint8(base + 8, event.kind);
+    view.setFloat64(base + 9, event.value, BIG_ENDIAN);
   }
 
   return bytes;
@@ -180,7 +254,8 @@ export function encodeSkyriverState(state: SkyriverState): Uint8Array {
  * Decodes canonical bytes back to a frozen state.
  *
  * Rejects a wrong magic, a wrong codec version, a frame that disagrees with the caller, a truncated
- * or misaligned buffer, a non-zero reserved word, and any float that is not on the state grid.
+ * or misaligned buffer, a non-zero reserved byte, a contact-snap byte that is not 0 or 1, and any
+ * float that is not on the state grid.
  */
 export function decodeSkyriverState(frame: number, bytes: Uint8Array): SkyriverState {
   if (bytes.byteLength < EVENT_OFFSET || (bytes.byteLength - EVENT_OFFSET) % EVENT_BYTES !== 0) {
@@ -193,8 +268,8 @@ export function decodeSkyriverState(frame: number, bytes: Uint8Array): SkyriverS
   if (view.getUint16(OFFSET_VERSION, BIG_ENDIAN) !== CHECKPOINT_VERSION) {
     fail('SKYRIVER_CHECKPOINT_INVALID: version');
   }
-  if (view.getUint32(OFFSET_RESERVED, BIG_ENDIAN) !== 0) {
-    fail('SKYRIVER_CHECKPOINT_INVALID: reserved');
+  for (let byte = 0; byte < RESERVED_BYTES; byte += 1) {
+    if (view.getUint8(OFFSET_RESERVED + byte) !== 0) fail('SKYRIVER_CHECKPOINT_INVALID: reserved');
   }
 
   const encodedFrame = view.getUint32(OFFSET_FRAME, BIG_ENDIAN);
@@ -202,6 +277,8 @@ export function decodeSkyriverState(frame: number, bytes: Uint8Array): SkyriverS
 
   const mode = view.getUint8(OFFSET_MODE);
   if (mode !== 0 && mode !== 1) fail('SKYRIVER_CHECKPOINT_INVALID: mode');
+  const pathCount = view.getUint8(OFFSET_PATH_COUNT);
+  if (pathCount > MAX_CONTACT_PATH) fail('SKYRIVER_CHECKPOINT_INVALID: contact path count');
   const eventCount = view.getUint8(OFFSET_EVENT_COUNT);
   if (eventCount > MAX_EVENT_HISTORY
     || eventCount !== (bytes.byteLength - EVENT_OFFSET) / EVENT_BYTES) {
@@ -218,9 +295,9 @@ export function decodeSkyriverState(frame: number, bytes: Uint8Array): SkyriverS
   const recent: SkyriverEvent[] = [];
   for (let index = 0; index < eventCount; index += 1) {
     const base = EVENT_OFFSET + index * EVENT_BYTES;
-    const kind = view.getUint32(base + 8, BIG_ENDIAN);
+    const kind = view.getUint8(base + 8);
     if (!isEventKind(kind)) fail('SKYRIVER_CHECKPOINT_INVALID: event kind');
-    const value = view.getFloat64(base + 12, BIG_ENDIAN);
+    const value = view.getFloat64(base + 9, BIG_ENDIAN);
     if (!isQuantized(value)) fail('SKYRIVER_CHECKPOINT_INVALID: event value');
     recent.push(Object.freeze({
       id: view.getUint32(base, BIG_ENDIAN),
@@ -230,6 +307,11 @@ export function decodeSkyriverState(frame: number, bytes: Uint8Array): SkyriverS
     }));
   }
 
+  const freeWeight = floats[8]!;
+  const routeU = floats[6]!;
+  if (freeWeight < 0 || freeWeight > 1) fail('SKYRIVER_CHECKPOINT_INVALID: freeWeight');
+  if (!(routeU >= 0) || routeU >= ROUTE_PERIOD_M) fail('SKYRIVER_CHECKPOINT_INVALID: routeU');
+
   const flight: SkyriverFlight = Object.freeze({
     x: floats[0]!,
     y: floats[1]!,
@@ -238,20 +320,51 @@ export function decodeSkyriverState(frame: number, bytes: Uint8Array): SkyriverS
     pitch: floats[4]!,
     speed: floats[5]!,
     mode: mode as SkyriverMode,
-    autopilotT: floats[6]!,
+    routeU,
     boostT: floats[7]!,
+    freeWeight,
   });
+
+  // The path slots are fixed-width, so a declared length shorter than MAX_CONTACT_PATH requires its
+  // unused slots to be exact zeros; otherwise two different byte strings would decode to one state
+  // and the adapter's canonical re-encode check would fail.
+  const pathBase = FLIGHT_FLOAT_COUNT + CAMERA_FLOAT_COUNT;
+  const contactPath: SkyriverContactPoint[] = [];
+  for (let slot = 0; slot < MAX_CONTACT_PATH; slot += 1) {
+    const base = pathBase + slot * PATH_FLOATS;
+    const x = floats[base]!;
+    const y = floats[base + 1]!;
+    const z = floats[base + 2]!;
+    const t = floats[base + 3]!;
+    if (slot >= pathCount) {
+      if (x !== 0 || y !== 0 || z !== 0 || t !== 0) fail('SKYRIVER_CHECKPOINT_INVALID: contact path slot');
+      continue;
+    }
+    const before = slot === 0 ? 0 : contactPath[slot - 1]!.t;
+    if (!(t > before) || t > 1) fail('SKYRIVER_CHECKPOINT_INVALID: contact path order');
+    contactPath.push(Object.freeze({ x, y, z, t }));
+  }
+
+  const snapByte = view.getUint8(OFFSET_CONTACT_SNAP);
+  if (snapByte !== 0 && snapByte !== 1) fail('SKYRIVER_CHECKPOINT_INVALID: contactSnap');
+  const contactSnap = snapByte === 1;
+  if (contactSnap && contactPath.length !== 0) fail('SKYRIVER_CHECKPOINT_INVALID: contactSnap path');
 
   return Object.freeze({
     tick: encodedFrame,
     flight,
-    camera: Object.freeze({ orbitYaw: floats[8]!, orbitPitch: floats[9]! }),
+    camera: Object.freeze({ orbitYaw: floats[9]!, orbitPitch: floats[10]! }),
+    contactPath: Object.freeze(contactPath) as readonly SkyriverContactPoint[],
+    contactSnap,
     eventSeq: Object.freeze({
       emitted: view.getUint32(OFFSET_EMITTED, BIG_ENDIAN),
       recent: Object.freeze(recent) as readonly SkyriverEvent[],
     }),
   });
 }
+
+/** Use the same route period as the simulation. */
+const ROUTE_PERIOD_M = CANYON_LOOP_LENGTH_M;
 
 /**
  * The checksum preimage: exactly the canonical checkpoint bytes.

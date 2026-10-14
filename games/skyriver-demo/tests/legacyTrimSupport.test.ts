@@ -5,11 +5,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { deriveCityLayout } from '../src/sim/derive';
 import { presentCityLayout } from '../src/render/presentationLayout';
-import { buildingSeedOf, deriveCityMasses, deriveCityTrims, deriveHeroBlades, deriveRoofDetails } from '../src/render/city';
+import { buildingSeedOf, deriveCityMasses, deriveCityTrims, deriveHeroBlades, deriveRoofDetails, deriveLegacyTrimReconciliation } from '../src/render/city';
 import before from './fixtures/r36-legacy-trim-support-before.json';
 import beforeSpans from './fixtures/r36-span-contact-before.json';
 import { inspectLegacySpanContacts, type LegacySpanContactRecord } from './support/legacySpanContact';
 import { legacySideContactArea, inspectLegacyTrimSupport, legacyTrimSupportKey, type LegacyTrimSupportGroup } from './support/legacyTrimSupport';
+import { legacyD3Input } from './support/legacyInputMigration';
 
 interface SavedGroup {
   readonly valid: number;
@@ -43,8 +44,11 @@ const actual = new Map(seeds.map(seed => {
   const layout = presentCityLayout(deriveCityLayout(seed));
   const trims = deriveCityTrims(layout);
   const ordinary = new Set(layout.towers.map(tower => buildingSeedOf(tower.x, tower.z)));
-  return [seed, inspectLegacyTrimSupport(deriveCityMasses(layout), trims,
-    deriveRoofDetails(layout).oldTrimCount, deriveHeroBlades(layout), ordinary)];
+  const migration = legacyD3Input(seed);
+  migration.assertCurrentSources(deriveLegacyTrimReconciliation(layout).sourceInventory);
+  const inspected = inspectLegacyTrimSupport(deriveCityMasses(layout), trims,
+    deriveRoofDetails(layout).oldTrimCount, deriveHeroBlades(layout), ordinary);
+  return [seed, { roof: migration.supportGroups(inspected.roof), side: migration.supportGroups(inspected.side) }];
 }));
 
 for (const saved of before.rows) {

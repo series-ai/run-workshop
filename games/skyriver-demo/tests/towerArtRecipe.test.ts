@@ -20,9 +20,9 @@ import { SkyriverDistrictColourSwitch } from '../src/render/districts';
 import before from './fixtures/r36-resolved-art-before.json';
 import { retainedMassContact } from './support/retainedMassContact';
 import { legacyTrimExposedContact, verifiedSupportNonHostIds } from './support/legacyTrimFaceGeometry';
-import { ART_CROWN_HEIGHT_M, ART_HERO_MARGIN_M, crownCarveFailures, retainedCrownFailures, actualHeroRootFailures, fixedArtBackingFailures, expectedCrownFit, yawRoofCapFailures, verifiedYawRoofCapIds, yawSpanLedgeFailures, approvedYawHostEnvelope, independentApprovedStages } from './support/towerCrownCarve';
+import { ART_CROWN_HEIGHT_M, ART_HERO_MARGIN_M, crownCarveFailures, retainedCrownFailures, actualHeroRootFailures, fixedArtBackingFailures, expectedCrownFit, yawRoofCapFailures, verifiedYawRoofCapIds, yawSpanLedgeFailures, approvedYawHostEnvelope, independentApprovedStages, readD3ResolvedAuthoringTower, expectedD3TowerYaw as expectedTowerYaw } from './support/towerCrownCarve';
 import { uploadedHeroRootFailures, heroFacadeCoordinates, type UploadedHeroHost } from './support/towerHeroUploadedGeometry';
-import { massSection, sourceBoxSection, sectionUnionBounds, independentMassRoofBox, expectedTowerYaw, expectedBoundedStageFit, independentMaximumAreaSize, type IndependentStageFitContext } from './support/towerProfileGeometry';
+import { massSection, sourceBoxSection, sectionUnionBounds, independentMassRoofBox, expectedBoundedStageFit, independentMaximumAreaSize, type IndependentStageFitContext } from './support/towerProfileGeometry';
 import { roofBoxesConflict, roofSupportFailures, roofBoxTolerance, uploadedRoofBox, roofRouteClearance } from './support/rooftopDetailsGeometry';
 
 import { independentWingSections, wingSectionContractFailures } from './support/towerWingGeometry';
@@ -39,7 +39,8 @@ function eligible(row: C.SkyriverTowerProfileRow): row is C.SkyriverEligibleTowe
 const CACHE = new Map<number, ReturnType<typeof build>>();
 function build(seed: number) {
   const layout = presentCityLayout(deriveCityLayout(seed)), masses = C.deriveCityMasses(layout), profiles = C.deriveTowerProfiles(layout).filter(eligible);
-  const saved = before.rows.find(row => row.seed === seed); if (!saved) throw new Error('R36_ART_REFERENCE_SEED');
+  const historical = before.rows.find(row => row.seed === seed); if (!historical) throw new Error('R36_ART_REFERENCE_SEED');
+  const saved = { ...historical, towers: historical.towers.map(tower => readD3ResolvedAuthoringTower(seed, tower.towerIndex)) };
   return { layout, masses, profiles, saved };
 }
 function data(seed: number) { let result = CACHE.get(seed); if (!result) { result = build(seed); CACHE.set(seed, result); } return result; }
@@ -48,7 +49,7 @@ function measuredStage(stage: C.SkyriverStageProfile, masses: readonly C.Skyrive
   const members = stage.massIndices.map(index => massAt(masses, index)), bounds = sectionUnionBounds(members.map(massSection));
   return { x: (bounds.x0 + bounds.x1) / 2, z: (bounds.z0 + bounds.z1) / 2, width: bounds.x1 - bounds.x0, depth: bounds.z1 - bounds.z0, y0: Math.min(...members.map(mass => mass.y0)), y1: Math.max(...members.map(mass => mass.y0 + mass.height)) };
 }
-type ResolvedTower = (typeof before.rows)[number]['towers'][number];
+type ResolvedTower = ReturnType<typeof readD3ResolvedAuthoringTower>;
 const CANONICAL_TEN = [106, 112, 116, 120, 124, 128, 132, 137, 144, 151] as const;
 function logicalStageMembers(stage: C.SkyriverStageProfile, masses: readonly C.SkyriverMass[]) {
   const groups = new Map<number, number[]>();
@@ -123,13 +124,13 @@ function assertSavedYawStage(stage: C.SkyriverStageProfile, masses: readonly C.S
   if (profile && old.length === 1 && stageIndex !== profile.stages.length - 1) {
     const offset = stage.offset, sourceTower = presentCityLayout(deriveCityLayout(seed)).towers[profile.towerIndex]!;
     const parent = !offset || offset.parentKind === 'original-footprint' ? massSection(sourceTower) : sectionUnionBounds(profile.stages[offset.parentStageIndex]!.massIndices.map(index => massSection(massAt(masses, index))));
-    const saved = before.rows.find(item => item.seed === seed)!.towers.find(item => item.towerIndex === profile.towerIndex)!;
+    const saved = readD3ResolvedAuthoringTower(seed, profile.towerIndex);
     const originals = independentApprovedStages(profile, masses, seed), next = profile.stages[stageIndex + 1]?.offset;
     context = { parent, axis: offset?.axis ?? 'x', skipParent: offset === null, direction: offset ? Math.sign(offset.deltaM) : undefined,
       broadAxis: profile.family === 'broad-shelf' && stageIndex === 1 ? old[0]![3]! > (saved.stages[0]!.boxes.length === 1 ? saved.stages[0]!.boxes[0]![3]! : saved.stages[0]!.actual.width) ? 'x' : 'z' : undefined,
       ...(next?.parentKind === 'stage' && next.parentStageIndex === stageIndex ? { next: { axis: next.axis, centre: originals[stageIndex + 1]![0]![next.axis === 'x' ? 0 : 1]!, direction: Math.sign(next.deltaM) } } : {}) };
   }
-  const saved = profile ? before.rows.find(item => item.seed === seed)!.towers.find(item => item.towerIndex === profile.towerIndex)! : undefined;
+  const saved = profile ? readD3ResolvedAuthoringTower(seed, profile.towerIndex) : undefined;
   const finalRoofY = profile && saved && stageIndex === profile.stages.length - 1
     ? Math.max(...saved.crown.boxes.map(box => box[2]! + box[5]!)) - masses[profile.crown.massIndices[0]!]!.height : undefined;
   const expected = expectedYawRows(seed, tower, old, stageIndex, false, context, finalRoofY);
@@ -181,7 +182,7 @@ function assertDividedYawStages(row: C.SkyriverEligibleTowerProfile, saved: Reso
 function crownRole(mass: C.SkyriverMass): unknown { return Reflect.get(mass, 'crownRole'); }
 function crownContact(crown: C.SkyriverMass, hosts: readonly C.SkyriverMass[]): boolean { return hosts.some(host => roofSupportFailures(independentMassRoofBox(crown), independentMassRoofBox(host), 0).length === 0); }
 
-describe('R36 independent resolved upper-shape art recipe', () => {
+describe('R36 D3 successor: independent resolved upper-shape art recipe', () => {
   it.each(SEEDS)('preserves every resolved lower input at seed %i', seed => {
     const d = data(seed);
     expect(before.sourceSha256).toBe('9d03845893bda7583b77563379b999ca8b428288c7fbc3b5410224bc71c6a2ef');
