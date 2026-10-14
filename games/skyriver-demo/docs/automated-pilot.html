@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SkyRiver automated pilot</title>
+<style>body{background:#0b1017;color:#d8e2ef;font:15px/1.5 system-ui;max-width:900px;margin:auto;padding:24px}h1,h2{color:#8fe3ff}table{border-collapse:collapse;width:100%}td,th{padding:10px;border:1px solid #223041;text-align:left}pre{overflow:auto}@media(max-width:500px){body{padding:12px}}</style>
+<h1>SkyRiver automated pilot</h1>
+<p>Run the pilot after the build and before a landing. A failed guard returns exit code 1. The output has one HTML evidence strip per scenario, PNG files, file hashes, measurements, and a frame trace.</p>
+<pre>npm run build
+PLAYWRIGHT_MODULE=/path/to/playwright node tools/render-evidence/pilot.cjs http://127.0.0.1:4979/ .plans/pilot/healthy</pre>
+<p>Serve the local dist directory at the supplied URL. The pilot runs the build before it starts the browser. It hashes the source before and after the build. A source change fails the run. The fault copy must have the same source identity and HEAD. A dirty checkout returns a non-landing result. The pilot checks the served document and scripts against local build hashes. It loads local Three.js through the existing library shim. It does not use a development server.</p>
+<table>
+<tr><th>Order</th><th>Scenario</th><th>Guard</th></tr>
+<tr><td>1</td><td>Boot in autopilot</td><td>Visible help says orbit camera and speed. The first submitted frame takes at most 60 seconds. The scene has cars. The console has no errors.</td></tr>
+<tr><td>2</td><td>Free flight</td><td>The M key changes mode. Help says steer, throttle, and boost. Each WASD key changes the craft within 12 ticks.</td></tr>
+<tr><td>3</td><td>Boost and throttle</td><td>Z reduces throttle. Shift increases throttle. B increases travel speed and shows the active boost state.</td></tr>
+<tr><td>4</td><td>Building contact</td><td>The craft approaches an uploaded tower with input axes. A real shield event occurs near its drawn surface. The craft changes direction. Its submitted movement stays bounded. The shield pulse has visible geometry, positive opacity, and isolated pixels with code luminance at least 24. Steering axes are zero during the final contact approach.</td></tr>
+<tr><td>5</td><td>District boundary</td><td>The craft returns to autopilot through M and crosses a district boundary. The hull pixel mask has at least 100 pixels. At least 100 pixels show the live probe contribution. Its normalized RGB energy changes.</td></tr>
+<tr><td>6</td><td>High to Low</td><td>The same flight continues through the tier fade. The measuring camera stays fixed. Every sampled frame has distant light sources and neon pixels. The exact R43 detector checks p5 and a 0.9% neon floor. The p5 ceiling is 12. An isolated draw retains city depth and requires distance light pixels on every frame. Fade progress must rise without a step over 0.1.</td></tr>
+<tr><td>7</td><td>Volume top</td><td>The craft climbs through the input path. It reaches the current declared ceiling and stays there for three observations. The pilot bundles bounds.ts when it starts. It does not store world extents.</td></tr>
+<tr><td>8</td><td>Flight matrix</td><td>Every flight frame checks actual hull rows and fades. Near normalized hull shares are at least 0.5 inside 250 m and 0.9 inside 50 m. Normalized hull and twin shares sum to one. Uploaded total follows the admission and tier fade. The session must observe both distance bands.</td></tr>
+</table>
+<h2>Clock and evidence</h2>
+<p>The build and session have a 180-second deadline. Real time measures boot and the session budget. After boot, the test supplies RAF timestamps at 30 Hz. The normal product frame loop consumes keyboard handlers, simulation inputs, events, camera updates, and HUD updates. No simulation position or camera position drives the flight.</p>
+<p>Diagnostic camera views only measure hull pixels. They restore the flight camera. The tier assay holds only its measuring camera. The normal frame loop advances the flight. These views do not move the craft.</p>
+<h2>Pixel rules</h2>
+<p>The black-floor detector uses a 1600 by 900 drawing buffer. Its crop is [160,90,1407,810). It uses display RGB with Rec.709 weights times 255. It sorts the samples and interpolates percentile 5 at (count minus one) times 0.05. Neon requires maximum channel at least 0.45 and saturation at least 0.35. The R46b camera [0,850,0], FOV 65, route 0, tick 120 is separate provenance. Its historical Low p5 is not a floor for a flight view.</p>
+<p>The hull detector masks the actual hull draw. It subtracts probe-off pixels from probe-on pixels at the same pose. It requires positive mask size, changed pixels, and channel energy before it compares normalized tint. The prior manual hull strip had no pixel verdict.</p>
+<h2>Forced regression</h2><pre>PLAYWRIGHT_MODULE=/path/to/playwright node tools/render-evidence/pilot.cjs http://127.0.0.1:4979/ .plans/pilot/proof --prove-shield-mutation</pre><p>The proof first requires a healthy session. It copies dist, removes one built shield trigger, and serves the copy on a private port. A child pilot must return exit code 1. Scenario 4 must fail at PILOT_VISIBLE_SHIELD_PULSE. The first three scenarios must stay GREEN. The proof uses a new folder for each fault run. It binds the child build manifest and served script to the changed hash. It saves both strips and the changed script hashes. It closes its server and browser.</p><p>Run the browser landing test with SKYRIVER_LAB_URL and PLAYWRIGHT_MODULE set. The default unit run skips this browser case when no build URL is supplied.</p><pre>SKYRIVER_LAB_URL=http://127.0.0.1:4979/ PLAYWRIGHT_MODULE=/path/to/playwright npm test -- tests/pilotBrowser.test.ts</pre><h2>Limits</h2>
+<p>The matrix checks submitted geometry. It does not prove that each hull is free of pixel occlusion. The contact target uses uploaded unit-box tower geometry. The session samples one seed and one route. The report names HEAD at run time and records dirty state. It retains the build manifest hash and each observed camera pose.</p>
+</html>
