@@ -221,8 +221,8 @@
   },
   {
     "path": "src/render/traffic.ts",
-    "sha256": "d1aaa6d25ee30f89e11ea9afb6242c09264e3f8ee4a84c40b07e2f1be2d788f0",
-    "byteLength": 146334
+    "sha256": "d785b2433d427dd20ac3dff9648254392ba791e7d626f2235262f6d3e1809263",
+    "byteLength": 154387
   },
   {
     "path": "src/render/trafficAppearance.ts",

@@ -136,6 +136,7 @@ import {
 import { TRAFFIC_TICK_RATE_HZ, type TrafficCpuTwinEvidence } from './trafficTypes';
 import {
   createImpostorTierTransition,
+  HULL_DRAW_DISTANCE_M,
   IMPOSTOR_FAR_FALLOFF_BAND_M,
   IMPOSTOR_LIGHT_HANDOVER_BAND_M,
   IMPOSTOR_SUPPORT_TAPER_BAND,
@@ -164,6 +165,7 @@ import {
   cpuHopShare,
   deriveImpostorAttributes,
   evaluateCanyonPose,
+  impostorPosition,
   loopCentroid,
   newCanyonPose,
   newFlowSample,
@@ -175,6 +177,7 @@ import {
   sampleWarpRow,
   scatterRowOf,
   type FlowInput,
+  type ImpostorAttributes,
   type RenderTrafficModel,
 } from './trafficStreams';
 import type {
@@ -1532,9 +1535,10 @@ void main() {
   vec3 dir;
   float canyonArcM = 0.0;
   bool isTwin = float( gl_InstanceID ) < uCpuTwinCount;
+  bool hasNearPose = !isTwin && aTwinState.z > 0.0;
 
-  if ( isTwin ) {
-    if ( aTwinState.y <= 0.0 ) {
+  if ( isTwin || hasNearPose ) {
+    if ( isTwin && aTwinState.y <= 0.0 ) {
       gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
       return;
     }
@@ -1595,7 +1599,7 @@ void main() {
     }
   }
 
-  if (!isTwin) {
+  if (!isTwin && !hasNearPose) {
     float bodyScale = fract(aAppearance) * 8.0;
     vec4 clearance = trafficBlockClearance(pos, 5.0 * bodyScale + 0.5);
     pos.y = clearance.x;
@@ -1648,10 +1652,14 @@ void main() {
     float toAlpha = localID < uTargetCount ? 1.0 : 0.0;
     float tierPresence = mix( aFromAlpha, toAlpha, uFadeK );
     float farBrightness = 1.0 - smoothstep( uFarFalloff.x, uFarFalloff.y, dist );
+    if ( hasNearPose ) {
+      tierPresence = aTwinState.x + aTwinState.y;
+      farBrightness = 1.0;
+    }
     float seed = aImp.w;
     vIntensity = (${TRAFFIC_GPU_SEED_BRIGHTNESS_BASE.toFixed(2)} + ${TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN.toFixed(1)} * fract(seed * ${TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER.toFixed(1)})) * lampGain
       * trafficLampFacingGain(facing, head) * tierPresence * farBrightness;
-    // Independent cars have no hull replacement. Retain their lamps at every near distance.
+    // Add both shares on the same lamp row. The hull and its lamp use one pose.
     // Remove a tier instance only after its intensity reaches zero.
     if ( vIntensity <= 0.0 ) {
       gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
@@ -1771,11 +1779,11 @@ export function trafficHopCensus(seed: number, carCount: number): HopCensus {
 function buildImpostorGeometry(
   model: RenderTrafficModel,
   cpuTwinCount: number,
-  independentCapacity: number,
+  attrs: ImpostorAttributes,
   renderArchetypes: ArrayLike<number>,
   sizeScales: ArrayLike<number>,
 ): InstancedBufferGeometry {
-  const totalCount = cpuTwinCount + independentCapacity;
+  const totalCount = cpuTwinCount + attrs.count;
   const geometry = new InstancedBufferGeometry();
   // The position attribute is omitted to fit the WebGL attribute limit.
   geometry.setAttribute('aCorner', new BufferAttribute(new Float32Array([
@@ -1785,7 +1793,6 @@ function buildImpostorGeometry(
   geometry.setAttribute('aLamp', new BufferAttribute(new Float32Array([0, 0, 0, 0, 1, 1, 1, 1]), 1));
   geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
 
-  const attrs = deriveImpostorAttributes(model.seed, independentCapacity, model, 'city');
 
   const impArray = new Float32Array(totalCount * 4);
   impArray.set(attrs.streamArcPhaseSeed, cpuTwinCount * 4);
@@ -2114,6 +2121,13 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
     }
   }
 
+  const cpuTwinCount = maxCarCount;
+  const totalImpostorBudget = Math.max(cpuTwinCount, options.maxImpostors ?? options.quality.impostors);
+  const independentCapacity = totalImpostorBudget - cpuTwinCount;
+  const independentAttrs = deriveImpostorAttributes(model.seed, independentCapacity, model, 'city');
+  const independentTotals = new Int32Array(RENDER_ARCHETYPES);
+  for (const appearance of independentAttrs.appearance) independentTotals[Math.floor(appearance)]! += 1;
+
   // ---- Geometry, materials, meshes.
   const probeRing = options.probeRing ?? createCorridorProbeRing(options.seed);
   let currentTier: 'low' | 'medium' | 'high' = options.quality.carCount <= 600 ? 'low' : options.quality.carCount <= 1200 ? 'medium' : 'high';
@@ -2206,7 +2220,7 @@ if (vTrafficGlass > 0.5) {
     hullLocalBounds.push(new Float64Array([box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z]));
     geometries.push(geometry);
 
-    const capacity = Math.max(1, archetypeTotals[archetype]);
+    const capacity = Math.max(1, archetypeTotals[archetype]! + independentTotals[archetype]!);
     const hullFade = new InstancedBufferAttribute(new Float32Array(capacity), 1);
     hullFade.setUsage(DynamicDrawUsage);
     geometry.setAttribute('aFade', hullFade);
@@ -2277,9 +2291,6 @@ if (vTrafficGlass > 0.5) {
   const sameCarSharesScratch: SameCarShares = { hull: 0, twin: 0, sum: 0 };
 
   // ---- R18 GPU impostor cars, on the R21 shared model with R44b CPU twin prefix.
-  const cpuTwinCount = maxCarCount;
-  const totalImpostorBudget = Math.max(cpuTwinCount, options.maxImpostors ?? options.quality.impostors);
-  const independentCapacity = Math.max(0, totalImpostorBudget - cpuTwinCount);
   const table = model.table;
   const pathTexture = new DataTexture(table.data, table.width, table.height, RGBAFormat, FloatType);
   pathTexture.minFilter = NearestFilter;
@@ -2288,7 +2299,7 @@ if (vTrafficGlass > 0.5) {
   const impostorGeometry = buildImpostorGeometry(
     model,
     cpuTwinCount,
-    independentCapacity,
+    independentAttrs,
     renderArchetype,
     sizeScale,
   );
@@ -2583,13 +2594,16 @@ if (vTrafficGlass > 0.5) {
 
   /** This bound includes hulls, both lamp groups, maximum trail and screen filter/cap support. */
   function envelopeOutside(car: number, x: number, y: number, z: number): boolean {
+    return profileEnvelopeOutside(renderArchetype[car]!, sizeScale[car]!, x, y, z);
+  }
+
+  function profileEnvelopeOutside(profile: number, scale: number, x: number, y: number, z: number): boolean {
     hiddenEnvelopePlane = null;
     if (!cameraFrameBound) { testedEnvelopeRadius = 0; return false; }
     const vx = cameraView[0]! * x + cameraView[4]! * y + cameraView[8]! * z + cameraView[12]!;
     const vy = cameraView[1]! * x + cameraView[5]! * y + cameraView[9]! * z + cameraView[13]!;
     const vz = cameraView[2]! * x + cameraView[6]! * y + cameraView[10]! * z + cameraView[14]!;
-    const base = wholeEnvelopeBase[renderArchetype[car]!]!;
-    const scale = sizeScale[car]!;
+    const base = wholeEnvelopeBase[profile]!;
     const physical = Math.max(base.hullRadius * scale, base.lampBound * scale + TRAFFIC_TRAIL_MAX_M);
     const pixelMargin = Math.max(-vz + physical, cameraNearM) * cssPixelAngle
       * (TRAFFIC_LAMP_FRUSTUM_MARGIN_CSS_PX + TRAFFIC_TRAIL_START_CSS_PIXEL_SCALE);
@@ -3172,7 +3186,9 @@ if (vTrafficGlass > 0.5) {
       if (mesh.instanceColor !== null) mesh.instanceColor.needsUpdate = true;
     }
 
-    activeCars = totalActiveCars;
+    totalIndependentHulls = 0;
+    uploadIndependentHulls(t, camX, camY, camZ);
+    activeCars = totalActiveCars + totalIndependentHulls;
     streakGeometry.instanceCount = streaksUsed;
     streakPos.needsUpdate = true;
     streakDir.needsUpdate = true;
@@ -3182,11 +3198,11 @@ if (vTrafficGlass > 0.5) {
 
     impostorGeometry.userData.uploadGeneration = currentPoseGeneration;
     aTwinPoseAttr.clearUpdateRanges();
-    aTwinPoseAttr.addUpdateRange(0, cpuTwinCount * 16);
+    aTwinPoseAttr.addUpdateRange(0, impostorGeometry.instanceCount * 16);
     aTwinPoseAttr.needsUpdate = true;
 
     aTwinStateAttr.clearUpdateRanges();
-    aTwinStateAttr.addUpdateRange(0, cpuTwinCount * 4);
+    aTwinStateAttr.addUpdateRange(0, impostorGeometry.instanceCount * 4);
     aTwinStateAttr.needsUpdate = true;
 
     aTwinLightAttr.clearUpdateRanges();
@@ -3223,8 +3239,130 @@ if (vTrafficGlass > 0.5) {
     };
   }
 
+  const independentSlots = new Int32Array(independentCapacity).fill(-1);
+  const independentEvaluated = new Uint8Array(independentCapacity);
+  const independentExtents = new Float32Array(independentCapacity);
+  const independentOutside = new Uint8Array(independentCapacity);
+  const independentBehind = new Uint8Array(independentCapacity);
+  const independentCrossing = new Uint8Array(independentCapacity);
+  const independentPose = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
+  const independentPoseTimes = new Float64Array(independentCapacity).fill(NaN);
+  const independentPoseCache = new Float64Array(independentCapacity * 6);
+  const independentWarp = { x: 0, z: 0, cos: 0, sin: 0 };
+
+  function sampleIndependentPose(i: number, t: number): void {
+    const offset = i * 6;
+    if (independentPoseTimes[i] === t) {
+      independentPose.x = independentPoseCache[offset]!;
+      independentPose.y = independentPoseCache[offset + 1]!;
+      independentPose.z = independentPoseCache[offset + 2]!;
+      independentPose.dx = independentPoseCache[offset + 3]!;
+      independentPose.dy = independentPoseCache[offset + 4]!;
+      independentPose.dz = independentPoseCache[offset + 5]!;
+      return;
+    }
+    impostorPosition(independentAttrs, i, t, independentPose);
+    independentPoseCache[offset] = independentPose.x;
+    independentPoseCache[offset + 1] = independentPose.y;
+    independentPoseCache[offset + 2] = independentPose.z;
+    independentPoseCache[offset + 3] = independentPose.dx;
+    independentPoseCache[offset + 4] = independentPose.dy;
+    independentPoseCache[offset + 5] = independentPose.dz;
+    independentPoseTimes[i] = t;
+  }
+
+  function uploadIndependentHulls(t: number, camX: number, camY: number, camZ: number): void {
+    independentSlots.fill(-1);
+    independentEvaluated.fill(0);
+    aTwinStateArray.fill(0, cpuTwinCount * 4);
+    const count = impostorGeometry.instanceCount - cpuTwinCount;
+    const k = impostorMaterial.uniforms.uFadeK!.value as number;
+    const target = impostorMaterial.uniforms.uTargetCount!.value as number;
+    for (let i = 0; i < count; i += 1) {
+      const presence = impostorFromAlphaArray[cpuTwinCount + i]! * (1 - k) + (i < target ? k : 0);
+      if (presence <= 0) continue;
+      const path = independentAttrs.streamArcPhaseSeed[i * 4]!;
+      if (path < IMPOSTOR_PATHS.length) {
+        // Clearance changes only Y. This horizontal bound includes every canyon lane.
+        const arc = independentAttrs.streamArcPhaseSeed[i * 4 + 1]! * CANYON_LOOP_LENGTH_M
+          + IMPOSTOR_PATHS[path]![2]! * independentAttrs.flow[i * 4 + 1]! * t;
+        const wrapped = ((arc % CANYON_LOOP_LENGTH_M) + CANYON_LOOP_LENGTH_M) % CANYON_LOOP_LENGTH_M;
+        sampleWarpRow(model.table, wrapped / STREAM_PATH_STEP_M, independentWarp);
+        if (Math.hypot(independentWarp.x - camX, independentWarp.z - camZ)
+          > HULL_DRAW_DISTANCE_M + STREAM_CORRIDOR_HALF_M + 1) continue;
+      }
+      sampleIndependentPose(i, t);
+      const px = Math.fround(independentPose.x), py = Math.fround(independentPose.y), pz = Math.fround(independentPose.z);
+      const distanceM = Math.hypot(px - camX, py - camY, pz - camZ);
+      if (distanceM >= HULL_DRAW_DISTANCE_M) continue;
+      const appearance = independentAttrs.appearance[i]!;
+      const profile = Math.floor(appearance);
+      const scale = (appearance - profile) * 8;
+      const horizontal = Math.hypot(independentPose.dx, independentPose.dz) || 1;
+      const fx = independentPose.dx / horizontal, fz = independentPose.dz / horizontal;
+      const pitch = independentPose.dy / horizontal;
+      const length = Math.hypot(1, pitch);
+      const f0 = fx / length, f1 = pitch / length, f2 = fz / length;
+      const row = cpuTwinCount + i;
+      const offset = row * 16;
+      aTwinPoseArray.set([fz * scale, 0, -fx * scale, 0,
+        -f1 * fx * scale, scale / length, -f1 * fz * scale, 0,
+        f0 * scale, f1 * scale, f2 * scale, 0, px, py, pz, 1], offset);
+      const extent = projectedHullExtent(profile, aTwinPoseArray, offset, scale, distanceM);
+      independentExtents[i] = extent;
+      independentBehind[i] = projectionAllBehind ? 1 : 0;
+      independentCrossing[i] = projectionCrossesNear ? 1 : 0;
+      const outside = profileEnvelopeOutside(profile, scale, px, py, pz);
+      independentOutside[i] = outside ? 1 : 0;
+      independentEvaluated[i] = 1;
+      trafficSameCarShares(distanceM, true, extent, projectionAllBehind, outside, sameCarSharesScratch);
+      const hull = sameCarSharesScratch.hull * presence;
+      const total = sameCarSharesScratch.sum * presence;
+      aTwinStateArray.set([hull, total - hull, total, row], row * 4);
+      if (hull <= 0) continue;
+      const slot = meshes[profile]!.count;
+      matrixArrays[profile]!.set(aTwinPoseArray.subarray(offset, offset + 16), slot * 16);
+      hullFadeArrays[profile]![slot] = hull;
+      const dim = trafficDistanceDim(distanceM * distanceM);
+      colorArrays[profile]!.set([dim, dim, dim * 1.1], slot * 3);
+      meshes[profile]!.count += 1;
+      groupActive[profile]! += 1;
+      independentSlots[i] = slot;
+      totalIndependentHulls += 1;
+    }
+  }
+  let totalIndependentHulls = 0;
+
+  function independentEvidence(id: number): TrafficCarEvidence | null {
+    const i = id - cpuTwinCount;
+    if (i < 0 || i >= independentCapacity || !independentEvaluated[i]) return null;
+    const offset = id * 16;
+    const slot = independentSlots[i]!;
+    const profile = Math.floor(independentAttrs.appearance[i]!);
+    const hull = aTwinStateArray[id * 4]!, twin = aTwinStateArray[id * 4 + 1]!, total = aTwinStateArray[id * 4 + 2]!;
+    const matrix = Array.from(aTwinPoseArray.subarray(offset, offset + 16));
+    return {
+      carId: id, admissionPhase: total > 0 ? 'initial' : 'inactive', presentationPhaseOffsetM: 0,
+      admissionBlockedReason: null, admissionEntryWitness: null, admissionCandidateCount: 0,
+      admissionRetryAtS: null, prospectiveVisibility: hull, envelopeOutside: independentOutside[i] === 1,
+      envelopeRadiusM: 0, sourceSignedSpeedMps: IMPOSTOR_PATHS[independentAttrs.streamArcPhaseSeed[i * 4]!]![2]! * independentAttrs.flow[i * 4 + 1]!,
+      poseTimeS: currentSourceTimeS, poseEvaluated: true, prospectiveHullMatrix: matrix,
+      drawn: slot >= 0, requested: i < impostorTransition.targetCount, admitted: total > 0,
+      hullMeshName: slot >= 0 ? meshes[profile]!.name : null, hullSlot: slot, streakSlot: -1,
+      position: [matrix[12]!, matrix[13]!, matrix[14]!], physicalScale: (independentAttrs.appearance[i]! - profile) * 8,
+      profileIndex: profile, visibility: hull, lampFade: total, sourceStream: independentAttrs.streamArcPhaseSeed[i * 4]!,
+      sourceOriginM: independentAttrs.streamArcPhaseSeed[i * 4 + 1]! * CANYON_LOOP_LENGTH_M,
+      sourceTimeS: currentSourceTimeS, projectedExtentCssPx: independentExtents[i]!,
+      allBehindNear: independentBehind[i] === 1, nearCrossing: independentCrossing[i] === 1,
+      projectionMode: cameraFrameBound ? 'view-frame' : 'sphere-compatibility', trailMode: 'near', trailModeWeight: 0,
+      cpu: { twinSlot: id, hullShare: hull, twinShare: twin, totalShare: total,
+        uploadGeneration: currentPoseGeneration, twinPose: matrix, twinState: [hull, twin, total, id] },
+    };
+  }
+
   function carEvidence(permanentID: number): TrafficCarEvidence | null {
-    if (!Number.isInteger(permanentID) || permanentID < 0 || permanentID >= maxCarCount) return null;
+    if (!Number.isInteger(permanentID) || permanentID < 0) return null;
+    if (permanentID >= cpuTwinCount) return independentEvidence(permanentID);
     const req = permanentID < requestedPrefix;
     const adm = admitted[permanentID] === 1;
     const archetype = renderArchetype[permanentID]!;

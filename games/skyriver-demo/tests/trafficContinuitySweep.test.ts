@@ -26,6 +26,9 @@ import {
 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
+import { impostorPosition, type ImpostorAttributes, type ImpostorPose } from '../src/render/trafficStreams';
+import { autopilotTrackPose } from '../src/render/flightPresentation';
+import { deriveFlightPath, samplePath } from '../src/sim/systemsCore';
 import type { TrafficQuality } from '../src/render/trafficTypes';
 
 type Traffic = ReturnType<typeof createSkyriverTraffic>;
@@ -122,9 +125,11 @@ function row(traffic: Traffic, carId: number): Row | null {
     if (object.name === 'skyriver.traffic.streaks' || object.name === 'skyriver.traffic.impostors') continue;
     const matrix = object.instanceMatrix.array as ArrayLike<number>;
     for (let s = 0; s < object.count; s += 1) {
-      const candidate = Array.from(object.instanceMatrix.array.slice(s * 16, s * 16 + 16));
       if (Math.hypot(matrix[s * 16 + 12]! - streak.position.x, matrix[s * 16 + 13]! - streak.position.y,
-        matrix[s * 16 + 14]! - streak.position.z) < 1e-4) matches.push({ mesh: object, slot: s, matrix: candidate });
+        matrix[s * 16 + 14]! - streak.position.z) < 1e-4) {
+        const candidate = Array.from(object.instanceMatrix.array.slice(s * 16, s * 16 + 16));
+        matches.push({ mesh: object, slot: s, matrix: candidate });
+      }
     }
   }
   if (matches.length !== 1) return null;
@@ -159,6 +164,81 @@ function describeCar(traffic: Traffic, carId: number): string {
   const e = traffic.carEvidence(carId);
   if (e === null) return 'evidence:unavailable';
   return `phase=${e.admissionPhase} envelopeOutside=${String(e.envelopeOutside)} radius=${e.envelopeRadiusM?.toFixed?.(1) ?? '?'} extent=${(e.projectedExtentCssPx ?? -1).toFixed(2)}px prospective=${e.prospectiveVisibility ?? '?'} drawn=${e.drawn} requested=${e.requested} blocked=${String(e.admissionBlockedReason)} retry=${e.admissionRetryAtS ?? 'never'} candidates=${e.admissionCandidateCount}`;
+}
+
+function nearFleet(count: number): Traffic {
+  return createSkyriverTraffic({ seed: 424242, quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: count, thrusterBudget: count }, maxCarCount: count, maxThrusterBudget: count, maxImpostors: 20000 });
+}
+
+function uploadedTraffic(traffic: Traffic): { geometry: InstancedBufferGeometry; material: ShaderMaterial; attrs: ImpostorAttributes } {
+  const mesh = traffic.objects.find((object) => object.name === 'skyriver.traffic.impostors');
+  if (!(mesh instanceof Mesh) || !(mesh.geometry instanceof InstancedBufferGeometry) || !(mesh.material instanceof ShaderMaterial)) throw new Error('Missing uploaded impostor buffers');
+  const geometry = mesh.geometry;
+  const cpuCount = Number(geometry.userData.cpuTwinCount);
+  const attr = (name: string, width: number): Float32Array => {
+    const value = geometry.getAttribute(name);
+    if (!(value instanceof InstancedBufferAttribute) || !(value.array instanceof Float32Array)) throw new Error(`Missing ${name}`);
+    return value.array.subarray(cpuCount * width);
+  };
+  const flow = attr('aFlow', 4);
+  const count = flow.length / 4;
+  return { geometry, material: mesh.material, attrs: { seed: 424242, placement: 'city', count, streamArcPhaseSeed: attr('aImp', 4), flow, route: attr('aRoute', 4), appearance: attr('aAppearance', 1), row: Float32Array.from({ length: count }, (_, i) => flow[i * 4]!) } };
+}
+
+function sourcePose(attrs: ImpostorAttributes, id: number, time: number): ImpostorPose {
+  const result = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
+  impostorPosition(attrs, id, time, result);
+  return result;
+}
+
+function populationAlpha(buffers: ReturnType<typeof uploadedTraffic>, cpuCount: number, id: number): number {
+  const from = buffers.geometry.getAttribute('aFromAlpha').getX(cpuCount + id);
+  const target = Number(buffers.material.uniforms.uTargetCount!.value);
+  const k = Number(buffers.material.uniforms.uFadeK!.value);
+  return from * (1 - k) + (id < target ? 1 : 0) * k;
+}
+
+function assertCloseHull(traffic: Traffic, buffers: ReturnType<typeof uploadedTraffic>, id: number, position: Vector3, range: number, sourcePresence: number, label: string): string {
+  const state = buffers.geometry.getAttribute('aTwinState');
+  expect(sourcePresence, `${label}: observed source presence floor`).toBeGreaterThan(0);
+  expect(id + 1, `${label}: observed uploaded car index floor`).toBeGreaterThan(0);
+  const poses = buffers.geometry.getAttribute('aTwinPose');
+  const appearances = buffers.geometry.getAttribute('aAppearance');
+  const meshes = traffic.objects.filter((object): object is InstancedMesh => object instanceof InstancedMesh);
+  expect(meshes.length, `${label}: observed hull mesh families floor`).toBeGreaterThan(0);
+  const minimum = range <= 50 ? 0.95 : 0.5;
+  const hull = state.getX(id), total = state.getZ(id);
+  expect(state.getW(id), `${label}: missing permanent twin row`).toBe(id);
+  expect(total, `${label}: total differs from source presence`).toBeCloseTo(sourcePresence, 5);
+  expect(hull + state.getY(id), `${label}: inconsistent twin shares`).toBeCloseTo(total, 5);
+  expect(hull / sourcePresence, `${label}: close car is light-only`).toBeGreaterThanOrEqual(minimum - 1e-6);
+  const uploaded = Array.from(poses.array.slice(id * 16, id * 16 + 16));
+  expect(new Vector3(uploaded[12], uploaded[13], uploaded[14]).distanceTo(position), `${label}: twin pose differs from source`).toBeLessThan(0.002);
+  const car = traffic.carEvidence(id);
+  expect(car, `${label}: no evidence for uploaded source`).not.toBeNull();
+  if (!car) throw new Error(`${label}: missing hull evidence`);
+  expect(car.poseEvaluated, `${label}: stale evidence`).toBe(true);
+  expect(car.drawn, `${label}: no allocated hull row`).toBe(true);
+  const profile = Math.floor(appearances.getX(id));
+  expect(car.profileIndex, `${label}: wrong hull profile`).toBe(profile);
+  const mesh = meshes[profile]!;
+  expect(car.hullMeshName, `${label}: wrong hull mesh`).toBe(mesh.name);
+  expect(car.hullSlot, `${label}: invalid hull slot`).toBeGreaterThanOrEqual(0);
+  expect(car.hullSlot, `${label}: hull slot exceeds drawn count`).toBeLessThan(mesh.count);
+  const matrix = Array.from(mesh.instanceMatrix.array.slice(car.hullSlot * 16, car.hullSlot * 16 + 16));
+  expect(matrix, `${label}: allocated hull pose differs from twin`).toEqual(uploaded);
+  const prefix = Number(buffers.geometry.userData.cpuTwinCount);
+  if (id >= prefix) {
+    if (car.poseTimeS === null) throw new Error(`${label}: missing source time`);
+    const source = sourcePose(buffers.attrs, id - prefix, car.poseTimeS);
+    const expected = new Vector3(source.dx, source.dy ?? 0, source.dz).normalize();
+    const forward = new Vector3(uploaded[8], uploaded[9], uploaded[10]).normalize();
+    expect(forward.distanceTo(expected), `${label}: hull and lamp directions differ`).toBeLessThan(1e-6);
+  }
+  const fade = mesh.geometry.getAttribute('aFade').getX(car.hullSlot);
+  expect(fade, `${label}: hull fade differs from uploaded share`).toBeCloseTo(hull, 5);
+  expect(fade / sourcePresence, `${label}: allocated hull is transparent`).toBeGreaterThanOrEqual(minimum - 1e-6);
+  return `${car.profileIndex}/${car.hullSlot}`;
 }
 
 interface Case { readonly scenario: string; readonly elev: number; readonly az: number; readonly speed: number; }
@@ -347,4 +427,191 @@ describe('standalone traffic continuity sweep', () => {
   it('keeps resolved cars continuous: no blink, no teleport, one-way transitions only', () => {
     expect(found, `continuity sweep: ${found.length} violations`).toEqual([]);
   });
+});
+
+describe('close traffic mesh coverage', () => {
+  it('uploads a physical hull for every close visible CPU and independent car in every tier and flight mode', () => {
+    const count = 2400;
+    const shaderTraffic = nearFleet(count);
+    try {
+      const shader = uploadedTraffic(shaderTraffic).material.vertexShader;
+      expect(shader).toContain('if ( isTwin || hasNearPose )');
+      expect(shader).toContain('tierPresence = aTwinState.x + aTwinState.y');
+    } finally { shaderTraffic.dispose(); }
+    const modes = ['anchor-canyon', 'anchor-ring', 'open-city'] as const;
+    const tiers = ['high', 'medium', 'low'] as const;
+    const distances = [40, 245];
+    const failures: string[] = [];
+    const observations = new Map<string, number>();
+    const completeCases = new Set<string>();
+    let audited = 0;
+    const recordFailure = (label: string, error: unknown): void => {
+      if (failures.length < 20) failures.push(`${label}: ${String(error)}`);
+      if (failures.length === 20) throw new Error(`Close hull defects:\n${failures.join('\n')}`);
+    };
+    for (const mode of modes) {
+      const traffic = nearFleet(count);
+      const buffers = uploadedTraffic(traffic);
+      const view = new PerspectiveCamera(62, 1280 / 720, 0.1, 14000);
+      const state = buffers.geometry.getAttribute('aTwinState');
+      const appearances = buffers.geometry.getAttribute('aAppearance');
+      const lowIndependentCount = TRAFFIC_QUALITY_TIERS.low.impostors >= count ? TRAFFIC_QUALITY_TIERS.low.impostors - count : TRAFFIC_QUALITY_TIERS.low.impostors;
+      const cpuIds = new Map<number, number>();
+      const independentIds = new Map<number, number>();
+      for (let id = 0; id < TRAFFIC_QUALITY_TIERS.low.carCount; id += 1) {
+        const profile = Math.floor(appearances.getX(id));
+        if (!cpuIds.has(profile)) cpuIds.set(profile, id);
+      }
+      for (let id = 0; id < lowIndependentCount; id += 1) {
+        const profile = Math.floor(buffers.attrs.appearance[id]!);
+        if (!independentIds.has(profile)) independentIds.set(profile, id);
+      }
+      expect(cpuIds.size, 'CPU fixtures omit a physical profile').toBe(6);
+      expect(independentIds.size, 'Independent fixtures omit a physical profile').toBe(6);
+      const targets = [
+        ...[...cpuIds].map(([profile, id]) => ({ source: 'cpu', path: 'canyon', profile, id })),
+        ...[...independentIds].map(([profile, localId]) => ({ source: 'independent', path: 'city', profile, id: count + localId })),
+      ];
+      const ring = deriveFlightPath(424242);
+      let time = 1.4;
+      const track = { cutFade: 0, v: 0, lateral: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 };
+      const positionOf = (id: number): Vector3 => {
+        if (id < count) {
+          const car = traffic.carEvidence(id);
+          if (!car?.poseEvaluated) throw new Error(`Missing CPU source pose ${id}`);
+          return new Vector3(...car.position);
+        }
+        const p = sourcePose(buffers.attrs, id - count, time);
+        return new Vector3(p.x, p.y, p.z);
+      };
+      const anchor = (): void => {
+        if (mode === 'anchor-canyon') {
+          autopilotTrackPose(time * 260, track);
+          traffic.setAnchor(track.x, track.y, track.z, track.yaw, 260, track.v, track.lateral);
+        } else if (mode === 'anchor-ring') {
+          const p = samplePath(ring, time * 0.1);
+          const next = samplePath(ring, (time + DT) * 0.1);
+          traffic.setAnchor(p.x, p.y, p.z, Math.atan2(next.x - p.x, next.z - p.z) / (2 * Math.PI), 260);
+        }
+      };
+      try {
+        step(traffic, 0, view);
+        step(traffic, 1.3, view);
+        for (const tierName of tiers) {
+          traffic.setQuality(quality(TRAFFIC_QUALITY_TIERS[tierName]));
+          time += 1.3;
+          for (const target of targets) for (const distance of distances) {
+            const caseKey = `${mode}/${tierName}/${target.source}/${target.path}/p${target.profile}/d${distance}`;
+            for (let frame = 0; frame < 2; frame += 1) {
+              anchor();
+              step(traffic, time, view);
+              const targetPosition = positionOf(target.id);
+              view.position.copy(targetPosition).add(new Vector3(0, distance * 0.15, -distance * Math.sqrt(1 - 0.15 ** 2)));
+              view.lookAt(targetPosition);
+              step(traffic, time, view);
+              const usedSlots = new Set<string>();
+              let targetSeen = false;
+              const audit = (id: number, position: Vector3, sourcePresence: number): void => {
+                const range = position.distanceTo(view.position);
+                if (range > 250 || sourcePresence <= 0) return;
+                const depth = position.clone().applyMatrix4(view.matrixWorldInverse).z;
+                const projected = position.clone().project(view);
+                if (depth >= -view.near || Math.abs(projected.x) > 0.95 || Math.abs(projected.y) > 0.95) return;
+                if (id === target.id) targetSeen = true;
+                audited += 1;
+                const source = id < count ? 'cpu' : 'independent';
+                const band = range <= 50 ? 'inside50' : 'inside250';
+                const coverageKey = `${mode}/${tierName}/${source}/${band}`;
+                observations.set(coverageKey, (observations.get(coverageKey) ?? 0) + 1);
+                const label = `${caseKey}/f${frame}/id${id}/range${range.toFixed(2)}`;
+                try {
+                  const slotKey = assertCloseHull(traffic, buffers, id, position, range, sourcePresence, label);
+                  expect(usedSlots.has(slotKey), `${label}: hull row belongs to another car`).toBe(false);
+                  usedSlots.add(slotKey);
+                } catch (error) { recordFailure(label, error); }
+              };
+              for (let id = 0; id < count; id += 1) {
+                const car = traffic.carEvidence(id);
+                if (car?.poseEvaluated) audit(id, new Vector3(...car.position), state.getZ(id));
+                else expect(state.getZ(id), `Inactive CPU source ${id} has stale presence`).toBe(0);
+              }
+              for (let id = 0; id < buffers.attrs.count; id += 1) {
+                const p = sourcePose(buffers.attrs, id, time);
+                audit(count + id, new Vector3(p.x, p.y, p.z), populationAlpha(buffers, count, id));
+              }
+              expect(targetSeen, `${caseKey}: close source fixture was not observed`).toBe(true);
+              completeCases.add(`${caseKey}/f${frame}`);
+              time += DT;
+            }
+          }
+        }
+      } finally { traffic.dispose(); }
+    }
+    expect(completeCases.size, 'A tier, mode, source, path, profile or distance was skipped').toBe(3 * 3 * 12 * 2 * 2);
+    expect(audited, 'Close hull audit has no real fleet observations').toBeGreaterThanOrEqual(432);
+    for (const mode of modes) for (const tierName of tiers) for (const source of ['cpu', 'independent']) for (const band of ['inside50', 'inside250']) {
+      expect(observations.get(`${mode}/${tierName}/${source}/${band}`), `No close ${mode}/${tierName}/${source}/${band} observations`).toBeGreaterThanOrEqual(12);
+    }
+    console.log(`CLOSE HULL MATRIX: cases=${completeCases.size}, observations=${audited}`);
+    expect(failures, 'Close cars have no physical hull coverage').toEqual([]);
+  }, 1200000);
+
+  it('keeps persistent and retiring independent hull rows allocated through both close tier fades', () => {
+    const count = 2400;
+    const failures: string[] = [];
+    let fadeFrames = 0;
+    let retiringFadeFrames = 0;
+    let observations = 0;
+    for (const localId of [0, TRAFFIC_QUALITY_TIERS.low.impostors + 300]) for (const distance of [40, 245]) {
+      const traffic = nearFleet(count);
+      const buffers = uploadedTraffic(traffic);
+      const view = new PerspectiveCamera(62, 1280 / 720, 0.1, 14000);
+      let previous: { position: Vector3; hull: number; total: number } | undefined;
+      try {
+        step(traffic, 0, view);
+        step(traffic, 1.3, view);
+        for (let frame = 0; frame < 180; frame += 1) {
+          if (frame === 8) traffic.setQuality(quality(TRAFFIC_QUALITY_TIERS.low));
+          if (frame === 96) traffic.setQuality(quality(TRAFFIC_QUALITY_TIERS.high));
+          const time = 1.4 + frame * DT;
+          const p = sourcePose(buffers.attrs, localId, time);
+          const position = new Vector3(p.x, p.y, p.z);
+          view.position.copy(position).add(new Vector3(0, 0, -distance));
+          view.lookAt(position);
+          step(traffic, time, view);
+          const presence = populationAlpha(buffers, count, localId);
+          const state = buffers.geometry.getAttribute('aTwinState');
+          const hull = state.getX(count + localId);
+          const total = state.getZ(count + localId);
+          const k = Number(buffers.material.uniforms.uFadeK!.value);
+          if (k > 0 && k < 1) {
+            fadeFrames += 1;
+            if (localId >= TRAFFIC_QUALITY_TIERS.low.impostors) retiringFadeFrames += 1;
+          }
+          const label = `independent/id${localId}/d${distance}/f${frame}`;
+          try {
+            if (presence > 0) {
+              observations += 1;
+              assertCloseHull(traffic, buffers, count + localId, position, distance, presence, label);
+            }
+            if (previous) {
+              expect(position.distanceTo(previous.position), `${label}: close source teleports`).toBeLessThan(14);
+              expect(Math.abs(total - previous.total), `${label}: tier presence changes in one frame`).toBeLessThan(0.035);
+              expect(Math.abs(hull - previous.hull), `${label}: tier hull changes in one frame`).toBeLessThan(0.035);
+            }
+          } catch (error) {
+            if (failures.length < 20) failures.push(`${label}: ${String(error)}`);
+            if (failures.length === 20) throw new Error(`Close tier fade defects:\n${failures.join('\n')}`);
+          }
+          previous = { position, hull, total };
+        }
+        expect(populationAlpha(buffers, count, localId), 'High did not restore the close independent source').toBeCloseTo(1, 5);
+      } finally { traffic.dispose(); }
+    }
+    expect(fadeFrames, 'Persistent and retiring close fixtures skipped a complete tier fade').toBeGreaterThanOrEqual(4 * 140);
+    expect(retiringFadeFrames, 'No retiring close source traversed both fades').toBeGreaterThanOrEqual(2 * 140);
+    expect(observations, 'Near tier fade checked too few allocated hull rows').toBeGreaterThanOrEqual(600);
+    expect(failures, 'Close tier fades lose their physical hull rows').toEqual([]);
+  }, 1200000);
+
 });

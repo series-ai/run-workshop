@@ -212,16 +212,16 @@ describe('lab traffic state mutations', () => {
     } catch (error) { traffic.dispose(); throw error; }
   }
 
-  it('validates the blocked independent setup and its exact failure reason', () => {
+  it('validates the independent setup without an allocation error', () => {
     const fixture = independentFixture();
     try {
-      expect(fixture.gate, 'LAB-BLOCKER-REASON: setup errors must fail this control')
-        .toThrow(/^(LAB-INDEPENDENT-ALLOCATION|LAB-HULL-ALLOCATION|LAB-HULL-REGIME):/);
+      expect(() => fixture.gate(), 'LAB-SETUP-CLEAN: the allocation fix must not throw')
+        .not.toThrow(/^(LAB-INDEPENDENT-ALLOCATION|LAB-HULL-ALLOCATION|LAB-HULL-REGIME):/);
     } finally { fixture.traffic.dispose(); }
   });
 
-  // LAB-BLOCKED: independent cars lack hull allocation at cb3c1daf; thr_k7bfuw9cd5 owns the fix.
-  it.fails('requires an allocated near hull for an independent admitted car', () => {
+  // Promoted with the hull allocation fix (3fed4f40): independent cars now have a hull allocation path.
+  it('requires an allocated near hull for an independent admitted car', () => {
     const fixture = independentFixture();
     try { fixture.gate(); } finally { fixture.traffic.dispose(); }
   });

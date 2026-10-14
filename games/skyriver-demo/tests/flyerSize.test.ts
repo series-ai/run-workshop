@@ -382,6 +382,13 @@ const CPU_IDENTITY_R39 = [
 ] as const;
 
 function cpuAppearanceRecords(traffic: ReturnType<typeof createSkyriverTraffic>): Float32Array {
+  const impostors = meshNamed(traffic, 'skyriver.traffic.impostors');
+  const cpuTwinCount = Number(impostors.geometry.userData.cpuTwinCount);
+  const appearance = impostors.geometry.getAttribute('aAppearance');
+  const twinState = impostors.geometry.getAttribute('aTwinState');
+  expect(Number.isInteger(cpuTwinCount)).toBe(true);
+  expect(cpuTwinCount).toBeGreaterThan(0);
+  expect(cpuTwinCount).toBeLessThanOrEqual(appearance.count);
   const streak = meshNamed(traffic, 'skyriver.traffic.streaks');
   const lod = streak.geometry.getAttribute('aCarLod');
   const fade = streak.geometry.getAttribute('aCarFade');
@@ -395,8 +402,7 @@ function cpuAppearanceRecords(traffic: ReturnType<typeof createSkyriverTraffic>)
     byId.set(id, slot);
   }
   const owners = new Map<string, ReturnType<typeof traffic.carEvidence>>();
-  const capacity = traffic.objects.reduce((sum, object) => sum + (object instanceof InstancedMesh ? object.instanceMatrix.count : 0), 0);
-  for (let id = 0; id < capacity; id += 1) {
+  for (let id = 0; id < appearance.count; id += 1) {
     const evidence = traffic.carEvidence(id);
     if (!evidence || evidence.hullMeshName === null || evidence.hullSlot < 0) continue;
     const key = evidence.hullMeshName + ':' + evidence.hullSlot;
@@ -421,6 +427,18 @@ function cpuAppearanceRecords(traffic: ReturnType<typeof createSkyriverTraffic>)
       for (const column of [0, 4, 8]) expect(Math.abs(Math.hypot(matrix[offset + column]!,
         matrix[offset + column + 1]!, matrix[offset + column + 2]!) - physicalScale)).toBeLessThanOrEqual(1e-5);
       const row = byId.get(evidence.carId);
+      if (evidence.carId >= cpuTwinCount) {
+        const uploaded = unpackTrafficAppearance(appearance.getX(evidence.carId));
+        expect(uploaded.type).toBe(before.renderId);
+        expect(Math.fround(uploaded.scale)).toBe(physicalScale);
+        expect(twinState.getW(evidence.carId)).toBe(evidence.carId);
+        expect(twinState.getX(evidence.carId)).toBeGreaterThan(0);
+        expect(hullFade.getX(slot)).toBeGreaterThan(0);
+        expect(hullFade.getX(slot)).toBe(twinState.getX(evidence.carId));
+        expect(row).toBeUndefined();
+        expect(evidence.streakSlot).toBe(-1);
+        continue;
+      }
       if (hullFade.getX(slot) > 0) { positiveHulls += 1; expect(row).toBeDefined(); } else zeroHulls += 1;
       if (row !== undefined) {
         expect(usedStreakIds.has(evidence.carId)).toBe(false);
@@ -439,7 +457,7 @@ function cpuAppearanceRecords(traffic: ReturnType<typeof createSkyriverTraffic>)
   expect(usedStreakIds.size).toBe(count);
   expect(positiveHulls + zeroHulls).toBe(records.length);
   const nativeIds = new Set(records.map(record => record[0]));
-  for (let id = 0; id < capacity; id += 1) {
+  for (let id = 0; id < cpuTwinCount; id += 1) {
     const evidence = traffic.carEvidence(id);
     if (!evidence || !evidence.admitted || nativeIds.has(id)) continue;
     expect(evidence.drawn).toBe(false);
