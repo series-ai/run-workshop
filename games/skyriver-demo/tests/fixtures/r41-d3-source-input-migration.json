@@ -3,9 +3,9 @@
   "migrationName": "D3 source-input pin migration",
   "provenance": "The permanent R41 census pinned the raw presented lot nodes that fed the physical recipe, taken with native Math. Production now pins its transcendental boundary, so some node dimensions moved by small computed amounts. This record keeps the historical input and adds the new pinned input beside it, with an exact before and after word per changed field. It replays no baseline capture and rewrites no past imagery.",
   "seed": 424242,
-  "boundSourceManifestDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
-  "boundSourceFileCount": 83,
-  "sealedSourceManifestDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
+  "boundSourceManifestDigest": "e8263fa35c088518c62d738286e5ece949e026552ea184e83eeb5a59d8b4aedc",
+  "boundSourceFileCount": 84,
+  "sealedSourceManifestDigest": "e8263fa35c088518c62d738286e5ece949e026552ea184e83eeb5a59d8b4aedc",
   "bindingStatus": "bound",
   "sourceManifestParseBoundary": "computeSourceManifest from games/skyriver-demo/tools/generate-city-snapshot.cjs, the same authority tests/r40GraphOracle.test.ts binds through tests/support/r40AssetOracle.ts",
   "oldCohort": {
@@ -7681,5 +7681,10 @@
       "maskFile": "tower-210-r41-mask.png",
       "maskSha256": "51e0c87f8e2d8aef41e46783c2a9ba4ae70498a660e86f6c3d5a2b2f7970cc15"
     }
-  ]
+  ],
+  "controlContactSourceBinding": {
+    "previousDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
+    "digest": "e8263fa35c088518c62d738286e5ece949e026552ea184e83eeb5a59d8b4aedc",
+    "reason": "Add the control mapping source. Preserve every physical census value."
+  }
 }

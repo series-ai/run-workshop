@@ -5,7 +5,7 @@
   "oldFixtureCommit": "1b6dc5c02b09f3f41fa5ccb7bfdd48794677a525",
   "oldCitySourceSha256": "c21b0bab5f530a5441d1f5277fb1176c4ba4e8bb5233a070621b779becdfaf2b",
   "reason": "The pinned transcendental profile changes factory scalar values. Hash and branch calculations can amplify them. The source162 cy delta is119.73583984375 m. This is a named input migration, not a tolerance change.",
-  "boundSourceManifestDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
+  "boundSourceManifestDigest": "e8263fa35c088518c62d738286e5ece949e026552ea184e83eeb5a59d8b4aedc",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -48,9 +48,14 @@
       "byteLength": 723
     },
     {
+      "path": "src/controls.ts",
+      "sha256": "fc54f1745746c831727fa70afc231d54c138a4e16a9cdfe8cf828c741be12c54",
+      "byteLength": 1337
+    },
+    {
       "path": "src/main.ts",
-      "sha256": "aa117c7bfd9a029d4cfe44e7986db9f7c067e13270bea7ded6d87fee1120e8d7",
-      "byteLength": 62777
+      "sha256": "7db265b2a37372e3e0865712910cec9911fd016624b422ed1e36b2292a87d55a",
+      "byteLength": 62336
     },
     {
       "path": "src/render/atmosphere.ts",
@@ -299,7 +304,7 @@
     },
     {
       "path": "src/sim/module-manifest.ts",
-      "sha256": "e9460d35f72a29abe2c09f589e3af29435c4e7b6627b74192d7d8d195e4d4c93",
+      "sha256": "36224404b1fda835a539adf7b39666cb18bb1b5771921a04f02fee1ed650a2ca",
       "byteLength": 5671
     },
     {
@@ -324,8 +329,8 @@
     },
     {
       "path": "src/sim/systemsCore.ts",
-      "sha256": "33c26a91f7f7004c0421b1e6ce83f2f00938889330c1264287ff541b3e1bbf6b",
-      "byteLength": 41820
+      "sha256": "d2bb9993d6c3783b83961c49796b98ba6794d2883d86aa43a99e275d9d1b996c",
+      "byteLength": 43792
     },
     {
       "path": "src/ui/hud.ts",
@@ -432,7 +437,7 @@
     "sourceSha256": "d9e487487c2438337b50466b43067f1fc3096216264384f1da601b3546cbb2e9",
     "anchor": "  const sourceInventory = reconciliationD2.sourceInventory;",
     "anchorOccurrences": 1,
-    "boundSourceManifestDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
+    "boundSourceManifestDigest": "e8263fa35c088518c62d738286e5ece949e026552ea184e83eeb5a59d8b4aedc",
     "boundSourceFiles": [
       {
         "path": "index.html",
@@ -475,9 +480,14 @@
         "byteLength": 723
       },
       {
+        "path": "src/controls.ts",
+        "sha256": "fc54f1745746c831727fa70afc231d54c138a4e16a9cdfe8cf828c741be12c54",
+        "byteLength": 1337
+      },
+      {
         "path": "src/main.ts",
-        "sha256": "aa117c7bfd9a029d4cfe44e7986db9f7c067e13270bea7ded6d87fee1120e8d7",
-        "byteLength": 62777
+        "sha256": "7db265b2a37372e3e0865712910cec9911fd016624b422ed1e36b2292a87d55a",
+        "byteLength": 62336
       },
       {
         "path": "src/render/atmosphere.ts",
@@ -726,7 +736,7 @@
       },
       {
         "path": "src/sim/module-manifest.ts",
-        "sha256": "e9460d35f72a29abe2c09f589e3af29435c4e7b6627b74192d7d8d195e4d4c93",
+        "sha256": "36224404b1fda835a539adf7b39666cb18bb1b5771921a04f02fee1ed650a2ca",
         "byteLength": 5671
       },
       {
@@ -751,8 +761,8 @@
       },
       {
         "path": "src/sim/systemsCore.ts",
-        "sha256": "33c26a91f7f7004c0421b1e6ce83f2f00938889330c1264287ff541b3e1bbf6b",
-        "byteLength": 41820
+        "sha256": "d2bb9993d6c3783b83961c49796b98ba6794d2883d86aa43a99e275d9d1b996c",
+        "byteLength": 43792
       },
       {
         "path": "src/ui/hud.ts",
@@ -856,7 +866,8 @@
     "processes": 2,
     "equalBytes": true,
     "inputAnalysisSha256": "69ac125ab3f1246cb25bc2f45d4ce149a87968b03e1d408f4d4e8a2a5e649b18",
-    "canonicalFixtureSha256": "cb290f62166167a310427dc6ebea2583a7fa93858d17e96919ee6038f05c05aa"
+    "canonicalFixtureSha256": "e11cea6751a1c907bb15a534de8ef04d7f263a4698c0c4c9b072e2ecadec229d",
+    "controlContactPreviousFixtureSha256": "cb290f62166167a310427dc6ebea2583a7fa93858d17e96919ee6038f05c05aa"
   },
   "oldPrefixFixture": {
     "encoding": "gzip-base64",
@@ -1352,5 +1363,16 @@
         "newForeignOwners": 0
       }
     }
-  ]
+  ],
+  "controlContactSourceBinding": {
+    "previousDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
+    "digest": "e8263fa35c088518c62d738286e5ece949e026552ea184e83eeb5a59d8b4aedc",
+    "changedSources": [
+      "src/controls.ts",
+      "src/main.ts",
+      "src/sim/module-manifest.ts",
+      "src/sim/systemsCore.ts"
+    ],
+    "scope": "Flight controls and motion only. Preserve every captured physical input."
+  }
 }

@@ -40,9 +40,14 @@
     "byteLength": 723
   },
   {
+    "path": "src/controls.ts",
+    "sha256": "fc54f1745746c831727fa70afc231d54c138a4e16a9cdfe8cf828c741be12c54",
+    "byteLength": 1337
+  },
+  {
     "path": "src/main.ts",
-    "sha256": "aa117c7bfd9a029d4cfe44e7986db9f7c067e13270bea7ded6d87fee1120e8d7",
-    "byteLength": 62777
+    "sha256": "7db265b2a37372e3e0865712910cec9911fd016624b422ed1e36b2292a87d55a",
+    "byteLength": 62336
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -291,7 +296,7 @@
   },
   {
     "path": "src/sim/module-manifest.ts",
-    "sha256": "e9460d35f72a29abe2c09f589e3af29435c4e7b6627b74192d7d8d195e4d4c93",
+    "sha256": "36224404b1fda835a539adf7b39666cb18bb1b5771921a04f02fee1ed650a2ca",
     "byteLength": 5671
   },
   {
@@ -316,8 +321,8 @@
   },
   {
     "path": "src/sim/systemsCore.ts",
-    "sha256": "33c26a91f7f7004c0421b1e6ce83f2f00938889330c1264287ff541b3e1bbf6b",
-    "byteLength": 41820
+    "sha256": "d2bb9993d6c3783b83961c49796b98ba6794d2883d86aa43a99e275d9d1b996c",
+    "byteLength": 43792
   },
   {
     "path": "src/ui/hud.ts",

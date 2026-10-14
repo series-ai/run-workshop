@@ -38,8 +38,8 @@
  *
  * Determinism rules (plan Design, and the brief's constraints):
  *   - No wall-clock reads and no ambient entropy anywhere in this file.
- *   - Angles go through DeterministicMath's integer trig (sinTurns/cosTurns/atan2Signed); every other
- *     transcendental goes through world/pinnedMath.ts. IEEE-754 + - * / and sqrt are exact, so the
+ *   - Input and tour angles use integer trig. Contact angles use pinned atan2 for surface precision.
+ *     Other transcendental functions use world/pinnedMath.ts. IEEE-754 + - * / and sqrt are exact, so the
  *     rest of the kinematics is plain float math.
  *   - Every float that lands in state is quantized to the 1e-6 grid, so the binary checkpoint codec
  *     in runtime.ts is lossless and a hydrated state resimulates bit-identically.
@@ -57,6 +57,7 @@ import {
 } from '../render/routeProfile';
 import { SKYRIVER_FLIGHT_BOUNDS } from '../world/flightBounds';
 import { SKYRIVER_SHUTTLE_CONTACT_RADIUS_M } from '../world/contactRadii';
+import { skyMath } from '../world/pinnedMath';
 import type { SkyriverSolidComponent, SkyriverSolidQuery } from '../world/solidQuery';
 
 export { CHASM_BOUNDS, SKYRIVER_TICK_RATE, SKYRIVER_START_MODES, SKYRIVER_VISUAL_CORRIDOR } from './bounds';
@@ -221,6 +222,13 @@ const BOOST_MULTIPLIER = 1.8;
 const BOOST_MAX_SECONDS = 3;
 
 const YAW_TURNS_PER_SECOND = 0.12;
+const CONTACT_SLIDE = Object.freeze({
+  grazingSpeedShare: 0.65,
+  headOnSpeedShare: 0.25,
+  horizontalShare: 0.8,
+  minimumSpeedMps: 10,
+  outwardShare: 1e-5,
+});
 const PITCH_TURNS_PER_SECOND = 0.06;
 const PITCH_LIMIT_TURNS = 0.15;
 
@@ -615,7 +623,7 @@ interface ContactResolution {
  *
  * The craft advances along its forward vector; each swept step is tested as a sphere of
  * FLYER_COLLISION_RADIUS_M against the exact component shapes, and a contact deflects the forward
- * vector specularly off the contacted face, edge or corner normal. Bounded to
+ * vector along the contacted surface and toward horizontal. Bounded to
  * MAX_COLLISION_ITERATIONS, so the work per tick is bounded whatever the geometry does.
  *
  * Every corner the craft turns at is recorded, because the renderer has to follow the same polyline:
@@ -711,29 +719,54 @@ function resolveFlightContact(
       t: cornerT,
     }));
 
-    // Specular deflection of the forward vector off the contacted feature's normal.
+    // Project onto the surface. Blend with its horizontal tangent to reduce pitch.
     const dot = fwdX * normalX + fwdY * normalY + fwdZ * normalZ;
-    if (dot < 0) {
-      fwdX = fwdX - 2 * dot * normalX;
-      fwdY = fwdY - 2 * dot * normalY;
-      fwdZ = fwdZ - 2 * dot * normalZ;
-      const len = Math.sqrt(fwdX * fwdX + fwdY * fwdY + fwdZ * fwdZ);
-      if (len > 1e-6) {
-        fwdX /= len;
-        fwdY /= len;
-        fwdZ /= len;
+    const incidence = clamp01(-dot);
+    let tangentX = fwdX - dot * normalX;
+    let tangentY = fwdY - dot * normalY;
+    let tangentZ = fwdZ - dot * normalZ;
+    const tangentLength = Math.sqrt(tangentX * tangentX + tangentY * tangentY + tangentZ * tangentZ);
+    const horizontalNormalLength = Math.sqrt(normalX * normalX + normalZ * normalZ);
+    const horizontalForwardLength = Math.sqrt(fwdX * fwdX + fwdZ * fwdZ);
+    let levelX = horizontalNormalLength > 1e-6 ? normalZ / horizontalNormalLength : fwdX / horizontalForwardLength;
+    let levelZ = horizontalNormalLength > 1e-6 ? -normalX / horizontalNormalLength : fwdZ / horizontalForwardLength;
+    if (tangentLength > 1e-6) {
+      tangentX /= tangentLength;
+      tangentY /= tangentLength;
+      tangentZ /= tangentLength;
+      if (levelX * tangentX + levelZ * tangentZ < 0) {
+        levelX = -levelX;
+        levelZ = -levelZ;
       }
+    } else {
+      // A head-on hit has no incoming tangent. The normal fixes the fallback direction.
+      tangentX = levelX;
+      tangentY = 0;
+      tangentZ = levelZ;
     }
+    fwdX = tangentX * (1 - CONTACT_SLIDE.horizontalShare) + levelX * CONTACT_SLIDE.horizontalShare;
+    fwdY = tangentY * (1 - CONTACT_SLIDE.horizontalShare);
+    fwdZ = tangentZ * (1 - CONTACT_SLIDE.horizontalShare) + levelZ * CONTACT_SLIDE.horizontalShare;
+    // Keep the quantized heading outside the surface.
+    fwdX += normalX * CONTACT_SLIDE.outwardShare;
+    fwdY += normalY * CONTACT_SLIDE.outwardShare;
+    fwdZ += normalZ * CONTACT_SLIDE.outwardShare;
+    const length = Math.sqrt(fwdX * fwdX + fwdY * fwdY + fwdZ * fwdZ);
+    fwdX /= length;
+    fwdY /= length;
+    fwdZ /= length;
 
-    curYaw = wrapSignedTurns(directionTurns(fwdX, fwdZ));
+    curYaw = wrapSignedTurns(skyMath.atan2(fwdX, fwdZ) / (2 * Math.PI));
     curPitch = clamp(
-      directionTurns(fwdY, Math.sqrt(fwdX * fwdX + fwdZ * fwdZ)),
+      skyMath.atan2(fwdY, Math.sqrt(fwdX * fwdX + fwdZ * fwdZ)) / (2 * Math.PI),
       -PITCH_LIMIT_TURNS,
       PITCH_LIMIT_TURNS,
     );
 
-    // Bounded arcade deflection: slight speed dampening.
-    curSpeed = Math.max(SPEED_MIN_MPS, curSpeed * 0.9);
+    // Stronger normal impacts remove more speed. Keep contact motion above zero.
+    const speedShare = CONTACT_SLIDE.grazingSpeedShare
+      - (CONTACT_SLIDE.grazingSpeedShare - CONTACT_SLIDE.headOnSpeedShare) * incidence * incidence;
+    curSpeed = Math.max(CONTACT_SLIDE.minimumSpeedMps, curSpeed * speedShare);
     if (unrepresentable) break;
   }
 
@@ -892,13 +925,14 @@ export function advanceState(
   }
 
   // Speed approaches its target at a fixed rate per tick, the same law in both modes.
-  const speed = clamp(flight.speed + (targetSpeed - flight.speed) * SPEED_LERP, SPEED_MIN_MPS, SPEED_MAX_MPS);
+  const speed = clamp(flight.speed + (targetSpeed - flight.speed) * SPEED_LERP, CONTACT_SLIDE.minimumSpeedMps, SPEED_MAX_MPS);
   const effectiveSpeed = boosting ? speed * BOOST_MULTIPLIER : speed;
 
-  const cosPitch = cosTurns(pitch);
-  const forwardX = sinTurns(yaw) * cosPitch;
-  const forwardY = sinTurns(pitch);
-  const forwardZ = cosTurns(yaw) * cosPitch;
+  // Use the pinned angle profile for motion and for the stored contact heading.
+  const cosPitch = skyMath.cos(pitch * 2 * Math.PI);
+  const forwardX = skyMath.sin(yaw * 2 * Math.PI) * cosPitch;
+  const forwardY = skyMath.sin(pitch * 2 * Math.PI);
+  const forwardZ = skyMath.cos(yaw * 2 * Math.PI) * cosPitch;
 
   // One integration law for both modes, always collision-checked against the authoritative set.
   const contact = resolveFlightContact(

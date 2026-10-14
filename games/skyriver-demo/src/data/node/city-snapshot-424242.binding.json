@@ -2,11 +2,11 @@
   "codecVersion": 2,
   "runtime": "node",
   "canonicalSeed": 424242,
-  "sourceManifestDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
+  "sourceManifestDigest": "e8263fa35c088518c62d738286e5ece949e026552ea184e83eeb5a59d8b4aedc",
   "layoutSignature": "8eb64309695b5d05339f1446ef08665d6b41b50eb60f6c9ed7c330d015230333",
   "payloadHash": "87bdf68db4955b5c792f7dff66e7af3298523b289c0bf31b995e2f62f73e181e",
   "payloadBytes": 13408585,
-  "payloadSha256": "1e7e83b8c21476c3fe6161e2d83bb0f1eb03f482fea1810304d76727c36144b3",
-  "gzipBytes": 2024866,
-  "gzipSha256": "975e28b6999f3e165a037d71da42e6a6f597c0e6dfb4a84fd7edc139aae5ef2e"
+  "payloadSha256": "55d8b26e0693989ca2cd48b590f426e80d052eb143879c0942d52decbd0b1cc9",
+  "gzipBytes": 2024861,
+  "gzipSha256": "37298b4eae7a087be7f7b2fe0eacf58935f3394d8f40c876807d0a04014a4e09"
 }

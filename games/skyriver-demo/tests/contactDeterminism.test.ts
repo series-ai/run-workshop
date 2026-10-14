@@ -129,6 +129,21 @@ describe('Contact Determinism Invariant (D2)', () => {
     }
     throw new Error(`REAL_DRAWN_AIR_SPECIMEN_MISSING:${kind}`);
   }
+  function assertCrownSlide(before: SkyriverState, after: SkyriverState, seed = SEED): void {
+    const specimen = crownSpecimen(seed);
+    const forward = new THREE.Vector3(
+      Math.sin(after.flight.yaw * Math.PI * 2) * Math.cos(after.flight.pitch * Math.PI * 2),
+      Math.sin(after.flight.pitch * Math.PI * 2),
+      Math.cos(after.flight.yaw * Math.PI * 2) * Math.cos(after.flight.pitch * Math.PI * 2),
+    );
+    expect(before.flight.speed, 'LAB-SLIDE-IMPACT-FLOOR: fast incoming craft').toBeGreaterThanOrEqual(200);
+    expect(after.flight.speed, 'LAB-SLIDE-MOTION-FLOOR: craft continues to move').toBeGreaterThanOrEqual(40);
+    expect(forward.length(), 'LAB-SLIDE-HEADING-FLOOR: unit forward direction').toBeGreaterThanOrEqual(0.99);
+    expect(after.flight.speed, 'Head-on crown contact removes at least 30 percent of speed').toBeLessThanOrEqual(before.flight.speed * 0.7);
+    expect(Math.abs(forward.dot(specimen.direction)), 'Crown slide follows the uploaded surface tangent').toBeLessThanOrEqual(2e-5);
+    expect(Math.abs(after.flight.pitch), 'Crown slide stays near horizontal').toBeLessThanOrEqual(0.04);
+  }
+
   function runContactTrace(length = 60, seed = SEED): {
     readonly states: SkyriverState[];
     readonly inputs: SkyriverInput[];
@@ -153,11 +168,46 @@ describe('Contact Determinism Invariant (D2)', () => {
 
       if (state.eventSeq.recent.some((e) => e.kind === SKYRIVER_EVENT_SHIELD_PULSE && e.tick === tick)) {
         contactTicks.push(tick);
+        if (contactTicks.length === 1) assertCrownSlide(states[tick - 1]!, state, seed);
       }
     }
 
     return { states, inputs, contactTicks };
   }
+
+  it.each([0, 45, 75])('slides along a real crown at impact angle %s with an incoming climb', angle => {
+    const config = createSkyriverSimConfig(SEED, 'freefly'), specimen = crownSpecimen();
+    const tangent = new THREE.Vector3(specimen.direction.z, 0, -specimen.direction.x);
+    const direction = specimen.direction.clone().multiplyScalar(Math.cos(angle * Math.PI / 180))
+      .addScaledVector(tangent, Math.sin(angle * Math.PI / 180));
+    const incoming = crownState();
+    const state = { ...incoming, flight: { ...incoming.flight,
+      yaw: Math.round(Math.atan2(direction.x, direction.z) / (2 * Math.PI) * 1e6) / 1e6, pitch: 0.05 } };
+    const after = advanceState(state, [{ ...SKYRIVER_NEUTRAL_INPUT, throttle: 1 }], config);
+    const forward = new THREE.Vector3(Math.sin(after.flight.yaw * Math.PI * 2) * Math.cos(after.flight.pitch * Math.PI * 2),
+      Math.sin(after.flight.pitch * Math.PI * 2), Math.cos(after.flight.yaw * Math.PI * 2) * Math.cos(after.flight.pitch * Math.PI * 2));
+    expect(after.eventSeq.recent.length, 'LAB-ANGLE-CONTACT-FLOOR: real crown hit').toBeGreaterThanOrEqual(1);
+    expect(state.flight.speed, 'LAB-ANGLE-SPEED-FLOOR: fast incoming craft').toBe(260);
+    expect(after.flight.speed, 'LAB-ANGLE-SLIDE-FLOOR: moving after contact').toBeGreaterThanOrEqual(60);
+    expect(after.flight.speed, 'Each incidence loses at least 35 percent of speed').toBeLessThanOrEqual(169);
+    expect(Math.abs(forward.dot(specimen.direction)), 'The heading follows the real surface tangent').toBeLessThanOrEqual(2e-5);
+    expect(Math.abs(after.flight.pitch), 'Contact reduces the climb toward horizontal').toBeLessThanOrEqual(0.04);
+    expect(config.solids.gap(after.flight.x, after.flight.y, after.flight.z), 'Quantized slide clears the full solid set').toBeGreaterThanOrEqual(FLYER_COLLISION_RADIUS_M);
+  });
+
+  it('slows a minimum-throttle crown hit and recovers speed without a jump', () => {
+    const config = createSkyriverSimConfig(SEED, 'freefly'), fixture = crownState();
+    const incoming = { ...fixture, flight: { ...fixture.flight, speed: 40 } };
+    const input = { ...SKYRIVER_NEUTRAL_INPUT, throttle: -1 };
+    const after = advanceState(incoming, [input], config);
+    const next = advanceState(after, [input], config);
+    expect(after.eventSeq.recent.length, 'LAB-LOW-SPEED-CONTACT-FLOOR: real crown hit').toBeGreaterThanOrEqual(1);
+    expect(Math.hypot(after.flight.x - incoming.flight.x, after.flight.y - incoming.flight.y, after.flight.z - incoming.flight.z),
+      'LAB-LOW-SPEED-MOTION-FLOOR: contact motion continues').toBeGreaterThanOrEqual(0.5);
+    expect(after.flight.speed, 'Contact floor retains motion').toBe(10);
+    expect(next.flight.speed, 'Normal acceleration recovers speed over time').toBe(12.4);
+    expect(config.solids.gap(next.flight.x, next.flight.y, next.flight.z), 'Low-speed slide clears the full solid set').toBeGreaterThanOrEqual(FLYER_COLLISION_RADIUS_M);
+  });
 
   it('T1 real uploaded crown skim produces contact, deflection, and a shield event without penetration', () => {
     const boxes = indexedDrawnBoxes(SEED);
@@ -241,6 +291,7 @@ describe('Contact Determinism Invariant (D2)', () => {
     for (let tick = 1; tick <= 65; tick += 1) {
       const incoming = { ...state, flight: fixture.flight, contactPath: [], contactSnap: false };
       state = advanceState(incoming, [SKYRIVER_NEUTRAL_INPUT], config);
+      assertCrownSlide(incoming, state);
       expect(state.tick).toBe(tick);
       const emitted = state.eventSeq.recent.filter(event => event.tick === tick);
       expect(emitted.length, `real contact tick${tick}`).toBe(1);
@@ -281,7 +332,9 @@ describe('Contact Determinism Invariant (D2)', () => {
         pitchRate: 0,
         boost: true,
       };
+      const previous = state;
       state = advanceState(state, [input], config);
+      if (tick === 1) assertCrownSlide(previous, state);
 
       const hit = nearestDrawnBox(boxes, state.flight);
       expect(hit.gapM - FLYER_COLLISION_RADIUS_M, `boosted sweep tick ${tick}`).toBeGreaterThanOrEqual(-1e-5);
