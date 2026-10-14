@@ -46,8 +46,8 @@
   },
   {
     "path": "src/render/atmosphere.ts",
-    "sha256": "65bbf1dd7e726c8ad657088f2fed19727722b59d583094ceca9572541c78e7e2",
-    "byteLength": 79760
+    "sha256": "d641f9a2680bb2e1616ff1918a786faa9247a723ecd0ad0f9b60abadcfd0dd8c",
+    "byteLength": 80116
   },
   {
     "path": "src/render/blueNoiseTile.ts",
@@ -56,8 +56,8 @@
   },
   {
     "path": "src/render/cameraRig.ts",
-    "sha256": "5a4921f4e520c2f4f9bfa0aedbe983a6236bd3cfb453670f3a54fda28469f2e4",
-    "byteLength": 53917
+    "sha256": "7e1f9767be8a1db1654df3f90558add99e9bf62983cdc9d70f79c7aa95455be8",
+    "byteLength": 53903
   },
   {
     "path": "src/render/canyonWarp.ts",
@@ -66,8 +66,8 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "f646327568f1c477b037d226e1306124b18237b7678ee88d03b127131a2b52b4",
-    "byteLength": 157604
+    "sha256": "d2d7d0e53c6800aab082607651668dcda01381d3c4207e7e4595eaf689119313",
+    "byteLength": 157962
   },
   {
     "path": "src/render/citySnapshotCodec.ts",
@@ -271,7 +271,7 @@
   },
   {
     "path": "src/sim/bounds.ts",
-    "sha256": "dab81b89cc6c4f908ee49b2f8150e0b04d11729b621f4bf7112da7abece46b18",
+    "sha256": "3ff0f9e279d89a2ffabcda6a9110a8aed5cb79cee9ed8830e46e87fe74fff4e8",
     "byteLength": 783
   },
   {
@@ -291,7 +291,7 @@
   },
   {
     "path": "src/sim/module-manifest.ts",
-    "sha256": "71affce477e59574da60a4b382cf79de32d9280e7cb21b1caa941b16e8c8388d",
+    "sha256": "468f88f9240d4d0a212eddb8a44d3c37a62c81b4edba0b6ac3b20ae43e08ff77",
     "byteLength": 5671
   },
   {
@@ -371,8 +371,8 @@
   },
   {
     "path": "src/world/flightBounds.ts",
-    "sha256": "97207e3f26e0ef2b0d1bfbb0083ef303cb2093a2e88d855e65ea9f3b45d91af0",
-    "byteLength": 6492
+    "sha256": "a7ef214014a94ac97b5d026c8ba57a3097b5786a7bfc5ac5eb346d0b6b847729",
+    "byteLength": 6457
   },
   {
     "path": "src/world/layout.ts",

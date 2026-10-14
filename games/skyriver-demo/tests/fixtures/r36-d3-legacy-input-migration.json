@@ -5,7 +5,7 @@
   "oldFixtureCommit": "1b6dc5c02b09f3f41fa5ccb7bfdd48794677a525",
   "oldCitySourceSha256": "c21b0bab5f530a5441d1f5277fb1176c4ba4e8bb5233a070621b779becdfaf2b",
   "reason": "The pinned transcendental profile changes factory scalar values. Hash and branch calculations can amplify them. The source162 cy delta is119.73583984375 m. This is a named input migration, not a tolerance change.",
-  "boundSourceManifestDigest": "13c00e51f3e934d22f46910f0085c06bbfa0619603d78dda567dc21cb3a56c39",
+  "boundSourceManifestDigest": "082e4a7ebf811434ba13f9a95d5f9659e726df1572dfd78c1c988968fdfe1d14",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -54,8 +54,8 @@
     },
     {
       "path": "src/render/atmosphere.ts",
-      "sha256": "65bbf1dd7e726c8ad657088f2fed19727722b59d583094ceca9572541c78e7e2",
-      "byteLength": 79760
+      "sha256": "d641f9a2680bb2e1616ff1918a786faa9247a723ecd0ad0f9b60abadcfd0dd8c",
+      "byteLength": 80116
     },
     {
       "path": "src/render/blueNoiseTile.ts",
@@ -64,8 +64,8 @@
     },
     {
       "path": "src/render/cameraRig.ts",
-      "sha256": "5a4921f4e520c2f4f9bfa0aedbe983a6236bd3cfb453670f3a54fda28469f2e4",
-      "byteLength": 53917
+      "sha256": "7e1f9767be8a1db1654df3f90558add99e9bf62983cdc9d70f79c7aa95455be8",
+      "byteLength": 53903
     },
     {
       "path": "src/render/canyonWarp.ts",
@@ -74,8 +74,8 @@
     },
     {
       "path": "src/render/city.ts",
-      "sha256": "f646327568f1c477b037d226e1306124b18237b7678ee88d03b127131a2b52b4",
-      "byteLength": 157604
+      "sha256": "d2d7d0e53c6800aab082607651668dcda01381d3c4207e7e4595eaf689119313",
+      "byteLength": 157962
     },
     {
       "path": "src/render/citySnapshotCodec.ts",
@@ -279,7 +279,7 @@
     },
     {
       "path": "src/sim/bounds.ts",
-      "sha256": "dab81b89cc6c4f908ee49b2f8150e0b04d11729b621f4bf7112da7abece46b18",
+      "sha256": "3ff0f9e279d89a2ffabcda6a9110a8aed5cb79cee9ed8830e46e87fe74fff4e8",
       "byteLength": 783
     },
     {
@@ -299,7 +299,7 @@
     },
     {
       "path": "src/sim/module-manifest.ts",
-      "sha256": "71affce477e59574da60a4b382cf79de32d9280e7cb21b1caa941b16e8c8388d",
+      "sha256": "468f88f9240d4d0a212eddb8a44d3c37a62c81b4edba0b6ac3b20ae43e08ff77",
       "byteLength": 5671
     },
     {
@@ -379,8 +379,8 @@
     },
     {
       "path": "src/world/flightBounds.ts",
-      "sha256": "97207e3f26e0ef2b0d1bfbb0083ef303cb2093a2e88d855e65ea9f3b45d91af0",
-      "byteLength": 6492
+      "sha256": "a7ef214014a94ac97b5d026c8ba57a3097b5786a7bfc5ac5eb346d0b6b847729",
+      "byteLength": 6457
     },
     {
       "path": "src/world/layout.ts",
@@ -432,7 +432,7 @@
     "sourceSha256": "d9e487487c2438337b50466b43067f1fc3096216264384f1da601b3546cbb2e9",
     "anchor": "  const sourceInventory = reconciliationD2.sourceInventory;",
     "anchorOccurrences": 1,
-    "boundSourceManifestDigest": "13c00e51f3e934d22f46910f0085c06bbfa0619603d78dda567dc21cb3a56c39",
+    "boundSourceManifestDigest": "082e4a7ebf811434ba13f9a95d5f9659e726df1572dfd78c1c988968fdfe1d14",
     "boundSourceFiles": [
       {
         "path": "index.html",
@@ -481,8 +481,8 @@
       },
       {
         "path": "src/render/atmosphere.ts",
-        "sha256": "65bbf1dd7e726c8ad657088f2fed19727722b59d583094ceca9572541c78e7e2",
-        "byteLength": 79760
+        "sha256": "d641f9a2680bb2e1616ff1918a786faa9247a723ecd0ad0f9b60abadcfd0dd8c",
+        "byteLength": 80116
       },
       {
         "path": "src/render/blueNoiseTile.ts",
@@ -491,8 +491,8 @@
       },
       {
         "path": "src/render/cameraRig.ts",
-        "sha256": "5a4921f4e520c2f4f9bfa0aedbe983a6236bd3cfb453670f3a54fda28469f2e4",
-        "byteLength": 53917
+        "sha256": "7e1f9767be8a1db1654df3f90558add99e9bf62983cdc9d70f79c7aa95455be8",
+        "byteLength": 53903
       },
       {
         "path": "src/render/canyonWarp.ts",
@@ -501,8 +501,8 @@
       },
       {
         "path": "src/render/city.ts",
-        "sha256": "f646327568f1c477b037d226e1306124b18237b7678ee88d03b127131a2b52b4",
-        "byteLength": 157604
+        "sha256": "d2d7d0e53c6800aab082607651668dcda01381d3c4207e7e4595eaf689119313",
+        "byteLength": 157962
       },
       {
         "path": "src/render/citySnapshotCodec.ts",
@@ -706,7 +706,7 @@
       },
       {
         "path": "src/sim/bounds.ts",
-        "sha256": "dab81b89cc6c4f908ee49b2f8150e0b04d11729b621f4bf7112da7abece46b18",
+        "sha256": "3ff0f9e279d89a2ffabcda6a9110a8aed5cb79cee9ed8830e46e87fe74fff4e8",
         "byteLength": 783
       },
       {
@@ -726,7 +726,7 @@
       },
       {
         "path": "src/sim/module-manifest.ts",
-        "sha256": "71affce477e59574da60a4b382cf79de32d9280e7cb21b1caa941b16e8c8388d",
+        "sha256": "468f88f9240d4d0a212eddb8a44d3c37a62c81b4edba0b6ac3b20ae43e08ff77",
         "byteLength": 5671
       },
       {
@@ -806,8 +806,8 @@
       },
       {
         "path": "src/world/flightBounds.ts",
-        "sha256": "97207e3f26e0ef2b0d1bfbb0083ef303cb2093a2e88d855e65ea9f3b45d91af0",
-        "byteLength": 6492
+        "sha256": "a7ef214014a94ac97b5d026c8ba57a3097b5786a7bfc5ac5eb346d0b6b847729",
+        "byteLength": 6457
       },
       {
         "path": "src/world/layout.ts",
@@ -856,23 +856,25 @@
     "processes": 2,
     "equalBytes": true,
     "inputAnalysisSha256": "69ac125ab3f1246cb25bc2f45d4ce149a87968b03e1d408f4d4e8a2a5e649b18",
-    "canonicalFixtureSha256": "cee52a1752015939c328bbf6bc70443b722e17e9974eea675efcbd4a87af91e4",
+    "canonicalFixtureSha256": "bfc8c04a177d0087a16b81a73342ada39ee26b2f422be03a81a086d7eca1e5d9",
     "historicalCanonicalFixtureSha256": "cb290f62166167a310427dc6ebea2583a7fa93858d17e96919ee6038f05c05aa",
     "sourceRebindingReceipt": {
       "schema": "r36/t3-source-rebinding/v1",
-      "stage": "open-city-t3-s1",
-      "priorD3ManifestDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
-      "priorRetainedManifestDigest": "e82c14fde15d4b7c1a93017cb8b6cb942ac020c6ed247663d75c3bb7395b3ebe",
-      "currentManifestDigest": "13c00e51f3e934d22f46910f0085c06bbfa0619603d78dda567dc21cb3a56c39",
-      "sourceRebindCount": 4,
+      "stage": "open-city-t3-s2",
+      "priorD3ManifestDigest": "13c00e51f3e934d22f46910f0085c06bbfa0619603d78dda567dc21cb3a56c39",
+      "priorRetainedManifestDigest": "13c00e51f3e934d22f46910f0085c06bbfa0619603d78dda567dc21cb3a56c39",
+      "currentManifestDigest": "082e4a7ebf811434ba13f9a95d5f9659e726df1572dfd78c1c988968fdfe1d14",
+      "sourceRebindCount": 6,
       "sourceManifestRecordCount": 83,
       "sourceReboundPaths": [
+        "src/render/atmosphere.ts",
         "src/render/cameraRig.ts",
+        "src/render/city.ts",
         "src/sim/bounds.ts",
         "src/sim/module-manifest.ts",
         "src/world/flightBounds.ts"
       ],
-      "idempotentRepeat": true,
+      "idempotentRepeat": false,
       "historicalCaptureProofRetained": true,
       "verification": {
         "freshProcesses": 2,

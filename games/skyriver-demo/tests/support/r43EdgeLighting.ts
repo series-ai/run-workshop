@@ -1,4 +1,6 @@
-/** Reverse only the exact approved R43 shader delta before the old hash guard. */
+import { withoutD8SightlineFog } from './d8SightlineFog';
+
+/** Reverse only the exact approved D8 and R43 shader changes before the old hash guard. */
 const VERTEX_DELTA = [
   "  // Unit-box axial normals stay correct after scale and yaw. Normalize the result.",
   "  // Axis-aligned extents only, so normalising after the scale is enough — no inverse transpose."
@@ -19,6 +21,7 @@ const FRAGMENT_DELTAS = [
 ] as const;
 
 export function withoutR43EdgeLighting(source: string, key: string): string {
+  source = withoutD8SightlineFog(source, key);
   if (key === 'towerFragment') {
     const debugDeltas = [
       ['uniform float uRimAmplitude;\n', ''],

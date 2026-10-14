@@ -31,8 +31,8 @@ import { autopilotTrackPose, type TrackPose } from '../render/routeProfile';
 import { SKYRIVER_PRESENTED_MAX_HEIGHT_M } from './layout';
 import { SKYRIVER_VISUAL_CORRIDOR } from './corridor';
 
-/** T3 S1: centreline margin, metres. V10 must pass before this scale is declared. */
-export const CITY_CANYON_HALF_WIDTH_M = 6000;
+/** T3 S2: centreline margin, metres. V10 must pass before declaration. */
+export const CITY_CANYON_HALF_WIDTH_M = 9200;
 
 /**
  * Tallest crown kit the recipe stacks above a lot's own height, metres.
@@ -112,7 +112,7 @@ export const SKYRIVER_FLIGHT_CEILING_M = Math.max(SKYRIVER_PRESENTED_MAX_HEIGHT_
 export const SKYRIVER_FLIGHT_BOUNDS: SkyriverBounds = Object.freeze({
   minX: Math.floor(SKYRIVER_CENTRELINE_EXTENT.minX) - CITY_CANYON_HALF_WIDTH_M,
   maxX: Math.ceil(SKYRIVER_CENTRELINE_EXTENT.maxX) + CITY_CANYON_HALF_WIDTH_M,
-  minY: SKYRIVER_VISUAL_CORRIDOR.minY,
+  minY: -2800,
   maxY: SKYRIVER_FLIGHT_CEILING_M,
   minZ: Math.floor(SKYRIVER_CENTRELINE_EXTENT.minZ) - CITY_CANYON_HALF_WIDTH_M,
   maxZ: Math.ceil(SKYRIVER_CENTRELINE_EXTENT.maxZ) + CITY_CANYON_HALF_WIDTH_M,

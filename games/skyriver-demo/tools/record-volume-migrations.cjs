@@ -84,6 +84,30 @@ function assertObserver(source, observer, label) {
   if (observer.anchorSha256 && sha256(observer.anchor) !== observer.anchorSha256) throw Error(label + ' observer anchor hash is stale.');
 }
 
+// Successor to the fixed initial-source guard: all three receipts prove each stage.
+function assertStageLineage({ stage, manifestDigest, legacyDigest, authoringDigest, retainedDigest, receipts }) {
+  const stageNumber = Number(/^open-city-t3-s([123])$/.exec(stage)?.[1]);
+  if (!stageNumber) throw Error('Invalid volume stage.');
+  if (legacyDigest !== authoringDigest) throw Error('The D3 source fixtures have different manifests.');
+  if (stageNumber === 1 && legacyDigest === '5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039') return;
+  if (legacyDigest !== retainedDigest || receipts.length !== 3 || receipts.some(receipt => !receipt)) {
+    throw Error('Three equal R36 source receipts are required.');
+  }
+  const previousStage = `open-city-t3-s${stageNumber - 1}`;
+  const receiptStage = receipts[0].stage;
+  if (receiptStage !== stage && receiptStage !== previousStage) throw Error('The volume stage skips its predecessor.');
+  if (receipts.some(receipt => receipt.stage !== receiptStage || receipt.currentManifestDigest !== legacyDigest)) {
+    throw Error('The three R36 receipts do not match the prior source stage.');
+  }
+  if (receipts.some(receipt => receipt.schema !== 'r36/t3-source-rebinding/v1'
+    || receipt.verification?.freshProcesses !== 2 || receipt.verification.equalBytes !== true
+    || receipt.verification.equalValues !== true
+    || receipt.verification.physicalLayoutSignature !== EXPECTED_LAYOUT_SIGNATURE)) {
+    throw Error('Each prior R36 receipt needs two equal physical source checks.');
+  }
+  if (manifestDigest === legacyDigest && receiptStage !== stage) throw Error('The next volume stage needs a source change.');
+}
+
 function candidateFixtures(manifest, stage, changedPaths) {
   const legacy = readJson(fixturePath(LEGACY_FILE));
   const authoring = readJson(fixturePath(AUTHORING_FILE));
@@ -105,14 +129,10 @@ function candidateFixtures(manifest, stage, changedPaths) {
     || authoring.freshCaptureProof.captureSha256;
   const priorD3Digest = legacy.boundSourceManifestDigest;
   const previousRetainedDigest = retained.boundSourceManifestDigest;
-  const priorReceipts = [legacy.freshCaptureProof.sourceRebindingReceipt,
-    authoring.freshCaptureProof.sourceRebindingReceipt, retained.sourceRebindingReceipt].filter(Boolean);
-  const priorReceipt = priorReceipts.find(receipt => receipt.stage === stage && receipt.currentManifestDigest === manifest.digest);
-  if (legacy.boundSourceManifestDigest !== authoring.boundSourceManifestDigest
-    || (legacy.boundSourceManifestDigest !== '5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039'
-      && (!priorReceipt || legacy.boundSourceManifestDigest !== manifest.digest))) {
-    throw Error('The D3 source fixtures do not share the expected prior or current manifest.');
-  }
+  assertStageLineage({ stage, manifestDigest: manifest.digest, legacyDigest: priorD3Digest,
+    authoringDigest: authoring.boundSourceManifestDigest, retainedDigest: previousRetainedDigest,
+    receipts: [legacy.freshCaptureProof.sourceRebindingReceipt,
+      authoring.freshCaptureProof.sourceRebindingReceipt, retained.sourceRebindingReceipt] });
 
   const sourceBytes = new Map(manifest.records.map(row => [row.path, fs.readFileSync(path.join(PROJECT, row.path))]));
   const cityGeometry = sourceBytes.get('src/world/cityGeometry.ts')?.toString('utf8');
@@ -368,4 +388,5 @@ async function main(argv) {
     note: 'The original capture receipts remain historical. The new receipt records source rebinding and two fresh source-derived checks.' }, null, 2));
 }
 
-main(process.argv.slice(2)).catch(error => { console.error(error.stack || error); process.exitCode = 1; });
+module.exports = { assertStageLineage };
+if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.stack || error); process.exitCode = 1; });

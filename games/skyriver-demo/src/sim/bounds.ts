@@ -1,5 +1,5 @@
 /**
- * Simulation rate and T3 S1 flight limits.
+ * Simulation rate and T3 S2 flight limits.
  * D3 authorizes this volume stage. V10 must pass before declaration.
  * The law "free-flight box untouched" is superseded by Open City T3 volume stages.
  * The visual recipe uses separate corridor constants.

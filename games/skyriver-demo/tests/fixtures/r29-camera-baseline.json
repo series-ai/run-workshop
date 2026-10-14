@@ -1,7 +1,7 @@
 {
   "provenance": "Actual frozen pre-R29 camera function. Inputs use real R29b bounded neutral sim states and steady presentation poses. Old removed-domain y60 inputs are preserved separately. No mode edges are ingested.",
   "successorProvenance": "R29 D2 full-authority camera successor. The rig receives the frozen authoritative component set at argument five and the real shuttle hull reach at argument six. Both are required on the solid path: an omitted authority or a zero reach is not a production call. The recorded endpoints therefore include every real contact back-off and the real craft size. The old no-authority oracle is superseded. The sample count stays 64 and the seed, start mode, tick and boost cohort is unchanged.",
-  "oracleSourceSha256": "5a4921f4e520c2f4f9bfa0aedbe983a6236bd3cfb453670f3a54fda28469f2e4",
+  "oracleSourceSha256": "7e1f9767be8a1db1654df3f90558add99e9bf62983cdc9d70f79c7aa95455be8",
   "priorOracleSourceSha256": "3ebd656a22423ba53bd9594059362a78c911957e30ee26cc2930d62406fb199b",
   "authorityArgument": {
     "index": 5,
@@ -5386,5 +5386,5 @@
       }
     }
   ],
-  "volumeStage": "open-city-t3-s1"
+  "volumeStage": "open-city-t3-s2"
 }

@@ -90,6 +90,10 @@ export const SKYRIVER_ATMOSPHERE = Object.freeze({
   fogDensityLow: 0.00078,
   // R12 height fog: clears quickly above ~1800 m so the pristine tops read clean.
   fogDensityHigh: 0.0001,
+  /** D8: distant surfaces reach opaque fog at this view depth, metres. */
+  sightlineEndM: 18000,
+  /** Start the smooth transition to opaque fog, metres. */
+  sightlineStartM: 12000,
   /**
    * Must sit between the camera's near and far planes: the dome is drawn with depth testing off,
    * but the near plane still clips it in the vertex stage, and a radius under `camera.near` leaves
@@ -313,7 +317,8 @@ const FOG_PARS_FRAGMENT = /* glsl */ `
     density *= 1.0 + 0.45 * ( 1.0 - smoothstep( 120.0, 600.0, vSkyFogHeight ) ) * ( 1.0 - skyriverFogDeep() );
     // The one gate: at bypass the shared analytic haze contributes nothing, in this single place,
     // so the opaque mix, the landmark wash's penetration term and every other reader agree.
-    return clamp( 1.0 - exp( - density * vFogDepth ), 0.0, 1.0 ) * skyriverFogBypassGate();
+    float depthClosure = smoothstep( ${SKYRIVER_ATMOSPHERE.sightlineStartM.toFixed(1)}, ${SKYRIVER_ATMOSPHERE.sightlineEndM.toFixed(1)}, vFogDepth );
+    return max( clamp( 1.0 - exp( - density * vFogDepth ), 0.0, 1.0 ), depthClosure ) * skyriverFogBypassGate();
   }
   vec3 skyriverFogColor() {
     vec3 color = mix( fogColor, uSkyFogColorHigh, skyriverFogGrade() );

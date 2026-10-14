@@ -66,6 +66,7 @@ import {
   SKYRIVER_EMISSIVE_GAIN,
   SKYRIVER_OUTPUT_APPLY_GLSL,
   SKYRIVER_OUTPUT_PARS_GLSL,
+  SKYRIVER_ATMOSPHERE,
   applySkyriverFog,
   installSkyriverFogChunks,
   skyriverFogUniforms,
@@ -472,6 +473,15 @@ vec3 familyEdgeLight( vec3 base, vec3 chroma, float catchWeight ) {
 }
 
 void main() {
+  // D8: opaque fog removes distant surface detail before material work.
+  #ifdef USE_FOG
+    if ( vFogDepth >= ${SKYRIVER_ATMOSPHERE.sightlineEndM.toFixed(1)} && skyriverFogBypassGate() > 0.5 ) {
+      gl_FragColor = vec4( 0.0, 0.0, 0.0, 1.0 );
+${SKYRIVER_OUTPUT_APPLY_GLSL}
+      #include <fog_fragment>
+      return;
+    }
+  #endif
   // R15 far-city layers: near-black massing with a sparse, coarse window grid, dimmer and hazier per
   // layer; no interiors, signs or wet sheen. Same fog as the city, so depth still grades with haze.
   if ( vLayer > 0.5 ) {
