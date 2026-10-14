@@ -2,7 +2,7 @@ import type { SkyriverMass, SkyriverCityTrims } from '../../src/render/city';
 import { placeTrim, warpBoxPoint } from '../../src/render/city';
 import { CANYON_LOOP_LENGTH_M } from '../../src/render/canyonWarp';
 import { autopilotTrackPose, type TrackPose } from '../../src/render/flightPresentation';
-import { createCameraPoseScratch, writeCameraPose } from '../../src/render/cameraRig';
+import { createCameraPoseScratch, writeCameraPose, SKYRIVER_CAMERA_NO_SOLID_PLANNING } from '../../src/render/cameraRig';
 import { CLEARANCE_CAMERA_RADIUS_M, CLEARANCE_SHUTTLE_RADIUS_M } from '../../src/render/clearance';
 
 export interface RoofBox {
@@ -98,7 +98,9 @@ export function roofRouteClearance(boxes: readonly RoofBox[]): { samples: number
     autopilotTrackPose(u, pose); samples++;
     const hull = gap(pose.x, pose.y, pose.z, CLEARANCE_SHUTTLE_RADIUS_M); minHull = Math.min(minHull, hull); if (hull < 0) violations++;
     for (const [speed, boostT] of [[40, 0], [260, 0], [260, 1]] as const) {
-      writeCameraPose(camera, { ...pose, speed, mode: 0, autopilotT: 0, boostT }, { orbitYaw: 0, orbitPitch: 0 });
+      // This roof audit reads only the declared planning camera.
+      writeCameraPose(camera, { ...pose, speed, mode: 0, routeU: u, freeWeight: 0, boostT },
+        { orbitYaw: 0, orbitPitch: 0 }, { boost: 0, time: 0 }, SKYRIVER_CAMERA_NO_SOLID_PLANNING, 0);
       const d = gap(camera.position.x, camera.position.y, camera.position.z, CLEARANCE_CAMERA_RADIUS_M); minCamera = Math.min(minCamera, d); if (d < 0) violations++;
     }
   }

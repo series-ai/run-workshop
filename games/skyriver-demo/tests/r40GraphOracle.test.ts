@@ -10,7 +10,7 @@ import { clearCitySnapshot, pureCitySnapshot, readCitySnapshot, installCitySnaps
   deriveLegacyFacadeFaces, deriveHeroBlades, deriveFarTowers, deriveTowerProfiles,
   deriveLegacyTrimReconciliation, deriveRetainedMassSupportRecords, type SkyriverCitySnapshot,
 } from '../src/render/city';
-import { encodeCityGraph, decodeCityGraph, decodeCityGraphAsync, type CityGraphPayload, type CityGraphNode }
+import { encodeCityGraph, decodeCityGraph, decodeCityGraphAsync, cityLayoutAuthoritySignature, type CityGraphPayload, type CityGraphNode }
   from '../src/render/citySnapshotCodec';
 import { deriveCityLayout } from '../src/sim/derive';
 import { presentCityLayout } from '../src/render/presentationLayout';
@@ -511,7 +511,7 @@ describe('R40 committed real assets and common loader', () => {
 
   it('loads the actual Node cache and public queries with no pure city work', async () => {
     const layout = presentCityLayout(deriveCityLayout(424242));
-    expect(encodeCityGraph(layout).hash).toBe(nodeAsset.binding.layoutSignature);
+    expect(cityLayoutAuthoritySignature(layout)).toBe(nodeAsset.binding.layoutSignature);
     expect(canonicalPayload.hash).toBe(nodeAsset.binding.payloadHash);
     const expectedSuffix = deriveCityMasses(layout).slice(pure.masses.length);
     clearCitySnapshot(layout.seed);
@@ -533,6 +533,7 @@ describe('R40 committed real assets and common loader', () => {
       expect(deriveCityTrims(layout)).toBe(installed.trims);
       return result;
     });
+    expect(observed.calls.get('deriveCityMasses'), 'Track the real moved geometry reader').toBeGreaterThan(0);
     expectNoPureCityCalls(observed.calls);
     r40Receipt('node-loader', { result: observed.value, calls: Object.fromEntries(observed.calls),
       note: 'V8 call coverage adds measurement cost. These intervals are not cold performance acceptance.' });

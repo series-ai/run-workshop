@@ -2,13 +2,13 @@
   "provenance": "T2 successor: updated only the four shared palette shader hashes on 2026-10-13. All geometry data, counts and other hashes stay fixed.",
   "commit": "14c458bea8c5b337843850ba80942a3841bd8f65",
   "sourceHashes": {
-    "src/render/city.ts": "634d0f33ac5ad1eaa6c7d38e60d942ed9de7e53d7125987106470051f063a917",
-    "src/render/presentationLayout.ts": "3eb697820b1a5e6cfb1d5d064cbb8003c67e8213819ea3062a4a01bfe75c7287",
-    "src/render/canyonWarp.ts": "3c4bbdf99588244d3681d2ce438d5b19b03395769c0e624af5f632e700b55670",
-    "src/render/structureMaterial.ts": "caec1b77a1b17870f235ca1c66df621c8b91ab160e915568f068cbbfc46b9a7e",
-    "src/render/windowPalette.ts": "de8d4b9af88795f862f07bf0f6386873ceb7bda0690a448428078f288342ad03",
-    "src/sim/derive.ts": "d851f1a95f766bc88df9484a4148498f23b9dff1197988f3b0f273f3bda72ded",
-    "src/sim/systems.ts": "147eb556eb81d38ba4e03443029a25ee3e3d573ce7e58bbcbcffd7c268b6dc48"
+    "src/render/city.ts": "4e04c04597a4194cb512bc44f4452695f97b3be66f4a3cd6667d7f9794fd5656",
+    "src/render/presentationLayout.ts": "20c053f87403f657aec4ef6a6a6d246e4868391f4b778788f5e7ff2d9c14b07c",
+    "src/render/canyonWarp.ts": "c16fd60ddac98f11a0c4c612b3ad32aeeb568770647db17d09bb707b8257e7a2",
+    "src/render/structureMaterial.ts": "ff6ce32dfbfdac92c7c3701e558e7e9bce01e9f0dcc8eadcf5a56077f3e50e84",
+    "src/render/windowPalette.ts": "56545c134027d30abd2a346f2e3403354edf6a8438ed28207fef461e9ff13e3b",
+    "src/sim/derive.ts": "c895a82838063baeae6e8be2968f9ee56d1d4e40de6891723a6cc299903880e7",
+    "src/sim/systems.ts": "d4000bbeb69d1ae19ce546b8ea29660293a30c159222642baccc671c95356647"
   },
   "shaderHashes": {
     "towerVertex": "e3bd5123e1cffa273d336e8403f1ff442e5f073f0c6a9a2805fc77ccae425f96",
@@ -185,19 +185,19 @@
       "seed": 424242,
       "mode": "impostor",
       "identity": {
-        "towers": "e4947915",
-        "towerAttributes": "810a8688",
-        "emissionPolicy": "d546c8b5",
-        "trims": "66abce4c",
-        "trimAttributes": "b121dea3",
-        "signPlacement": "b68b104a",
-        "signText": "16bb2bd4",
+        "towers": "53c71fe6",
+        "towerAttributes": "6aee9f1d",
+        "emissionPolicy": "46564f08",
+        "trims": "82146fbb",
+        "trimAttributes": "28ba0963",
+        "signPlacement": "fff78221",
+        "signText": "f7283f2c",
         "impostors": "1d893787",
         "impostorCards": "b84bbdb9",
         "counts": {
-          "towers": 6575,
-          "trims": 13599,
-          "signs": 361,
+          "towers": 6389,
+          "trims": 14631,
+          "signs": 321,
           "impostors": 70
         },
         "excludes": [
@@ -208,42 +208,42 @@
         ]
       },
       "sourceCounts": {
-        "masses": 6575,
+        "masses": 6389,
         "massesByDistrict": [
-          1860,
-          1173,
-          1542,
-          849,
-          1151
+          1917,
+          1106,
+          1441,
+          812,
+          1113
         ],
-        "trims": 13599,
+        "trims": 14631,
         "trimsByKind": [
           916,
           244,
-          2872,
-          1420,
-          3883,
+          3852,
+          1441,
+          3890,
           68,
-          6,
+          30,
           2007,
           2007,
           176
         ],
         "trimsByDistrict": [
-          3952,
-          2497,
-          3287,
-          1831,
-          2032
+          4204,
+          2719,
+          3496,
+          1975,
+          2237
         ],
-        "ordinarySigns": 319,
+        "ordinarySigns": 271,
         "heroSigns": 42,
         "signsByDistrict": [
-          123,
-          53,
-          79,
-          36,
-          70
+          122,
+          47,
+          45,
+          32,
+          67
         ],
         "heroesByDistrict": [
           14,
@@ -261,22 +261,22 @@
           8,
           10
         ],
-        "paneCells": 78647732,
-        "roomCells": 78647732,
+        "paneCells": 80958052,
+        "roomCells": 80958052,
         "meaning": {
           "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
           "trims": "Drawn trim instances after the hero-sign clearance pass.",
           "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
-          "paneCells": "Facade window cells on emitting near-city masses, from side area / (7.2 m x 5.4 m). Equipment is excluded. This is procedural source capacity, not a per-instance population.",
+          "paneCells": "Facade window cells on emitting near-city masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.",
           "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
           "farCards": "R16 impostor card instances in the far-city draw."
         }
       },
       "meshes": {
         "skyriver.city.towers": {
-          "count": 6575,
+          "count": 6389,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "8243f43f91c64eb722caa807114864cb51736471c08ac0e9368bedc6849ebb8e",
+          "matrix": "f1e3fc6446be3b756f902b6de5e1ffc033182a6fa7023500fefd6824d98f2634",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -301,73 +301,73 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "35c1da0365ec556f737671d9af86644545aa6baa12afa873f52fccc898c1bb75",
-              "activeSha256": "35c1da0365ec556f737671d9af86644545aa6baa12afa873f52fccc898c1bb75"
+              "sha256": "bd0f24b1a39516c25ca495c89e2bfa68d503eea7cf964e0e4a788ae461505975",
+              "activeSha256": "bd0f24b1a39516c25ca495c89e2bfa68d503eea7cf964e0e4a788ae461505975"
             },
             "aTint": {
               "itemSize": 3,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "0b1423c71d6d8e7d4db7770772a17cf27c656c791c5f339f37b115f782377ed0",
-              "activeSha256": "0b1423c71d6d8e7d4db7770772a17cf27c656c791c5f339f37b115f782377ed0"
+              "sha256": "ab7629cc8ed1df87f533c4c93005c4e47decd515428737471cc3da6d1e9222cf",
+              "activeSha256": "ab7629cc8ed1df87f533c4c93005c4e47decd515428737471cc3da6d1e9222cf"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "3654e9a5ede68873478c4a724baa9e4671d20f141f0196c6db64e00b47276209",
-              "activeSha256": "3654e9a5ede68873478c4a724baa9e4671d20f141f0196c6db64e00b47276209"
+              "sha256": "4a52cde3c41107c36e1ee4a382b0c9c88fea0063ab32e49ae2ed1234dbc144a7",
+              "activeSha256": "4a52cde3c41107c36e1ee4a382b0c9c88fea0063ab32e49ae2ed1234dbc144a7"
             },
             "aLayer": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "e41d63e3d8fb781be8d195ad9358259fc82c3c73445b233767f30e5758b2cc31",
-              "activeSha256": "e41d63e3d8fb781be8d195ad9358259fc82c3c73445b233767f30e5758b2cc31"
+              "sha256": "34ef767ea0d8a6f4cc8012fb7d4dbd18b54fe9baac4ac57ae759fb23b4568b51",
+              "activeSha256": "34ef767ea0d8a6f4cc8012fb7d4dbd18b54fe9baac4ac57ae759fb23b4568b51"
             },
             "aBuilding": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "f2218bf2f9ad23cadd6f864e6c52385bbb526a5bc1d252b3dc1203a49751d3fb",
-              "activeSha256": "f2218bf2f9ad23cadd6f864e6c52385bbb526a5bc1d252b3dc1203a49751d3fb"
+              "sha256": "60a923a504d4dada2dcaf8f83ef3516a1c3a4901d1a3c9a466072528e06087f5",
+              "activeSha256": "60a923a504d4dada2dcaf8f83ef3516a1c3a4901d1a3c9a466072528e06087f5"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "0570ea22ac4557cb53947d71dd68378dcb8684eacf0431a42f69b395189b75b1",
-              "activeSha256": "0570ea22ac4557cb53947d71dd68378dcb8684eacf0431a42f69b395189b75b1"
+              "sha256": "5e4c3a606f82c77d8bab0ced3ca39f883cfce4b933288d0ec4f4dea02ff3b0f6",
+              "activeSha256": "5e4c3a606f82c77d8bab0ced3ca39f883cfce4b933288d0ec4f4dea02ff3b0f6"
             },
             "aEmissionAllowed": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "e3bd96d2b3fb9c793423d8ab0cd87aece7fd4ec7af167a1e159e6edb7fd13345",
-              "activeSha256": "e3bd96d2b3fb9c793423d8ab0cd87aece7fd4ec7af167a1e159e6edb7fd13345"
+              "sha256": "141ffbe2d18ddf22276181faf237cbdee40a2b69bf22d06a7eff838601862f57",
+              "activeSha256": "141ffbe2d18ddf22276181faf237cbdee40a2b69bf22d06a7eff838601862f57"
             },
             "aStepEdges": {
               "itemSize": 2,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "293e22fe14f759ae058ca217713b06e8343c4f86e013f91dc7400cbf010f2b07",
-              "activeSha256": "293e22fe14f759ae058ca217713b06e8343c4f86e013f91dc7400cbf010f2b07"
+              "sha256": "0e7b609417f6e333e5573ef6baccdffd61411151b24ee73099b3f83169f2cd9e",
+              "activeSha256": "0e7b609417f6e333e5573ef6baccdffd61411151b24ee73099b3f83169f2cd9e"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "331218643f06fee5298df24bf01a21b2fe2c6d2a689cc2d41d7d0188785cb38b",
-              "activeSha256": "331218643f06fee5298df24bf01a21b2fe2c6d2a689cc2d41d7d0188785cb38b"
+              "sha256": "854a02661363062a2c9ed1294acaad5be4dfe774a480bab43238618342df6ba6",
+              "activeSha256": "854a02661363062a2c9ed1294acaad5be4dfe774a480bab43238618342df6ba6"
             }
           }
         },
         "skyriver.city.trim": {
-          "count": 13599,
+          "count": 14631,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "7a6d240b29675f1947c20f24840b64552a8a4d37f79e19f85b7a14b609765fb0",
+          "matrix": "cb8a21a3fcd6e8554dd36991f3fd8552ce9d685be01e3d2d454d5ca691e35f75",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -392,44 +392,43 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 13734,
+              "count": 14738,
               "isInstanced": true,
-              "sha256": "b8bc091beeb0c72d368f7be722fd02662211fda7a30d936608c6e07e953270f0",
-              "activeSha256": "847848d76399e98dc8586860bac133952dbc1746d96ffdfb6609795d21e191cd"
+              "sha256": "64982d7f7f505f6290a588316da8bdc052bec0426cfe687a0905537e375b316f",
+              "activeSha256": "64982d7f7f505f6290a588316da8bdc052bec0426cfe687a0905537e375b316f"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 13734,
+              "count": 14738,
               "isInstanced": true,
-              "sha256": "f438081838b40c9b12ad9915e5c94d0eefdbd8838a148b43f7737748c3ae7aaa",
-              "activeSha256": "16e37028c32d83a01e33fc1bade6e49db3b557ef7983ce528f960e0c19601df1"
+              "sha256": "261e8a98f1f6f9ff19b40512e1e87df88403657fa0ac3a1a5ab6aa2e1df044ca",
+              "activeSha256": "261e8a98f1f6f9ff19b40512e1e87df88403657fa0ac3a1a5ab6aa2e1df044ca"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 13734,
+              "count": 14738,
               "isInstanced": true,
-              "sha256": "c75c0858308faaa00fb2ea088eac93ba3a262ed771f818a9d48256cf6cff3cf0",
-              "activeSha256": "c2c2894047859741c6948223560d7aa48b816fd2ed710008bb9493775f08e963"
+              "sha256": "952f135159173c70fc3e7f146ee839a1a1f317ad4b02830a56bec30c1daf6bfb",
+              "activeSha256": "952f135159173c70fc3e7f146ee839a1a1f317ad4b02830a56bec30c1daf6bfb"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 13734,
+              "count": 14738,
               "isInstanced": true,
-              "sha256": "f07920fb5181853680974780bab5ec84bd6566a4316a761b87d71ae5879163f0",
-              "activeSha256": "7c6e2323f1b2c3d9d48ecb3ba5795d6d20cceae11853b7093e88489f56668c3e"
+              "sha256": "a84db3951cf27785c015573994b6aefc191d6a0b45b6f42f1a8c52249ef7e69e",
+              "activeSha256": "a84db3951cf27785c015573994b6aefc191d6a0b45b6f42f1a8c52249ef7e69e"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 13734,
+              "count": 14738,
               "isInstanced": true,
-              "sha256": "aa4721e2b7d3d7c7344868052da33665c1a3af4a0fc5c913e41cd4dd442f018d",
-              "activeSha256": "4c64c6da8d5e2dcc74d3dc2d4b4cc2df1c6a3a7b32782fd0cc07cdebfa61300b"
+              "sha256": "f2c6f2de441d5b0c5b66b556d784baa6cf7f43e58c069e909ba32a098d26dae3",
+              "activeSha256": "f2c6f2de441d5b0c5b66b556d784baa6cf7f43e58c069e909ba32a098d26dae3"
             }
-          },
-          "activeMatrix": "1f14a9f3814175df136da938712e686ffc02eeda1d5ba55e43f9c7df3fa91350"
+          }
         },
         "skyriver.city.signs": {
-          "count": 361,
+          "count": 321,
           "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
           "matrix": null,
           "attributes": {
@@ -449,59 +448,59 @@
             },
             "aCentre": {
               "itemSize": 3,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "0dba7d096afffeb195a2d86201202be39b6348838ed875db28f81383db0de4a8",
-              "activeSha256": "0dba7d096afffeb195a2d86201202be39b6348838ed875db28f81383db0de4a8"
+              "sha256": "04992b82a0c4df691cb4b9b27a677bd2482b7406564111fe494ed25a9c89619c",
+              "activeSha256": "04992b82a0c4df691cb4b9b27a677bd2482b7406564111fe494ed25a9c89619c"
             },
             "aNormal": {
               "itemSize": 2,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "bbf6b05cc66d72d6bd1bff5afd59be90d257f2f4dfe8e9bd9bb18926cbb67684",
-              "activeSha256": "bbf6b05cc66d72d6bd1bff5afd59be90d257f2f4dfe8e9bd9bb18926cbb67684"
+              "sha256": "b91397235d6dcf882487982c107c4b9eb742837cfe6b008d72577eebd3d160f5",
+              "activeSha256": "b91397235d6dcf882487982c107c4b9eb742837cfe6b008d72577eebd3d160f5"
             },
             "aSize": {
               "itemSize": 2,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "711cbda2023c7833183c7eef9c89a87955c7fa2404ffd6dc984730535a47e1a1",
-              "activeSha256": "711cbda2023c7833183c7eef9c89a87955c7fa2404ffd6dc984730535a47e1a1"
+              "sha256": "169f7220329802ec6cd2a0c723ce4006e5297059ec1bec3c4650dc2ee9712c5f",
+              "activeSha256": "169f7220329802ec6cd2a0c723ce4006e5297059ec1bec3c4650dc2ee9712c5f"
             },
             "aColor": {
               "itemSize": 3,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "ce952558cbeb6a44771aa8f95a3a8ab34dded3607c885899b14ebce1075369d6",
-              "activeSha256": "ce952558cbeb6a44771aa8f95a3a8ab34dded3607c885899b14ebce1075369d6"
+              "sha256": "6dae37b1b58de71e0a0e5be2edddd5e02e2bf1ca686098a33783327d9ca8af0d",
+              "activeSha256": "6dae37b1b58de71e0a0e5be2edddd5e02e2bf1ca686098a33783327d9ca8af0d"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "9db6deee4e0cd0237cd313f9cc70ca6788baf000315d20444ea8bb6823e8e74a",
-              "activeSha256": "9db6deee4e0cd0237cd313f9cc70ca6788baf000315d20444ea8bb6823e8e74a"
+              "sha256": "c302c6313d2b3474fab488de4d3dae5e101182fe524954a8f3f60acf37079d0f",
+              "activeSha256": "c302c6313d2b3474fab488de4d3dae5e101182fe524954a8f3f60acf37079d0f"
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "8323e456c62232e80135116ed15a62da399d87dd152e7e82194fba5b8b024802",
-              "activeSha256": "8323e456c62232e80135116ed15a62da399d87dd152e7e82194fba5b8b024802"
+              "sha256": "ec06993e0da9f95dcfae4892016208a621e631624f10d37efa3ca5760f3016e5",
+              "activeSha256": "ec06993e0da9f95dcfae4892016208a621e631624f10d37efa3ca5760f3016e5"
             },
             "aAtlas": {
               "itemSize": 4,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "d9ed0fa72bb3febb4037c2a4ae754bdfd06725be92d356614f5c12765e31dbf4",
-              "activeSha256": "d9ed0fa72bb3febb4037c2a4ae754bdfd06725be92d356614f5c12765e31dbf4"
+              "sha256": "91c27a56123e832d614d59c85b635c6e1bccc3fbc117dcafa26483a4076fa165",
+              "activeSha256": "91c27a56123e832d614d59c85b635c6e1bccc3fbc117dcafa26483a4076fa165"
             },
             "aDistrictTint": {
               "itemSize": 4,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "a8014c04085a322b0f074b3287ce4e76c625155c8a491a95b97f5fbb2da612b9",
-              "activeSha256": "a8014c04085a322b0f074b3287ce4e76c625155c8a491a95b97f5fbb2da612b9"
+              "sha256": "8f60afae6f49c70d9bfeb7909842466d6e9cc8d1cbeb37078b0a12887891f86f",
+              "activeSha256": "8f60afae6f49c70d9bfeb7909842466d6e9cc8d1cbeb37078b0a12887891f86f"
             }
           }
         },
@@ -533,26 +532,25 @@
             }
           }
         }
-      },
-      "lightSourcesHash": "0bfb1e0d11fb9b6f8f4725a3380d42ae107b34262f551b20c6756e02f352f543"
+      }
     },
     {
       "seed": 424242,
       "mode": "geometry",
       "identity": {
-        "towers": "02f85fae",
-        "towerAttributes": "80b123df",
-        "emissionPolicy": "764450e5",
-        "trims": "66abce4c",
-        "trimAttributes": "b121dea3",
-        "signPlacement": "b68b104a",
-        "signText": "16bb2bd4",
+        "towers": "974602c1",
+        "towerAttributes": "d5532042",
+        "emissionPolicy": "3fb70f38",
+        "trims": "82146fbb",
+        "trimAttributes": "28ba0963",
+        "signPlacement": "fff78221",
+        "signText": "f7283f2c",
         "impostors": "1d893787",
         "impostorCards": "b84bbdb9",
         "counts": {
-          "towers": 6705,
-          "trims": 13599,
-          "signs": 361,
+          "towers": 6519,
+          "trims": 14631,
+          "signs": 321,
           "impostors": 70
         },
         "excludes": [
@@ -563,42 +561,42 @@
         ]
       },
       "sourceCounts": {
-        "masses": 6705,
+        "masses": 6519,
         "massesByDistrict": [
-          1899,
-          1199,
-          1567,
-          866,
-          1174
+          1956,
+          1132,
+          1466,
+          829,
+          1136
         ],
-        "trims": 13599,
+        "trims": 14631,
         "trimsByKind": [
           916,
           244,
-          2872,
-          1420,
-          3883,
+          3852,
+          1441,
+          3890,
           68,
-          6,
+          30,
           2007,
           2007,
           176
         ],
         "trimsByDistrict": [
-          3952,
-          2497,
-          3287,
-          1831,
-          2032
+          4204,
+          2719,
+          3496,
+          1975,
+          2237
         ],
-        "ordinarySigns": 319,
+        "ordinarySigns": 271,
         "heroSigns": 42,
         "signsByDistrict": [
-          123,
-          53,
-          79,
-          36,
-          70
+          122,
+          47,
+          45,
+          32,
+          67
         ],
         "heroesByDistrict": [
           14,
@@ -616,22 +614,22 @@
           8,
           10
         ],
-        "paneCells": 78647732,
-        "roomCells": 78647732,
+        "paneCells": 80958052,
+        "roomCells": 80958052,
         "meaning": {
           "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
           "trims": "Drawn trim instances after the hero-sign clearance pass.",
           "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
-          "paneCells": "Facade window cells on emitting near-city masses, from side area / (7.2 m x 5.4 m). Equipment is excluded. This is procedural source capacity, not a per-instance population.",
+          "paneCells": "Facade window cells on emitting near-city masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.",
           "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
           "farCards": "R16 impostor card instances in the far-city draw."
         }
       },
       "meshes": {
         "skyriver.city.towers": {
-          "count": 6705,
+          "count": 6519,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "e1c7dbcb81e1eab45d97abdfef0648682437a65ad09d0f665993dae3d5fc8260",
+          "matrix": "7e5ff0ce8ccbddfd16a3455974a2bcfeb4dfc61160ad6288a40468f8d31a4661",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -656,73 +654,73 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "6c18293a234ebfdfc4781fdd05b401809d178aa978f244ebc39b0a9a94153a8c",
-              "activeSha256": "6c18293a234ebfdfc4781fdd05b401809d178aa978f244ebc39b0a9a94153a8c"
+              "sha256": "14056494fdc2c2b4bf2d330ae6117719f3909f8ccd38adfa12f5f9df3257460e",
+              "activeSha256": "14056494fdc2c2b4bf2d330ae6117719f3909f8ccd38adfa12f5f9df3257460e"
             },
             "aTint": {
               "itemSize": 3,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "ac3e69d14981c28fcef023cbd2927fd3ad3e2e4da0ac046b22a5ad632755d07f",
-              "activeSha256": "ac3e69d14981c28fcef023cbd2927fd3ad3e2e4da0ac046b22a5ad632755d07f"
+              "sha256": "a0bee1b2c34dcaeaebb953a69e73d3cca8e8024c2433623fefa9d6621cda81c5",
+              "activeSha256": "a0bee1b2c34dcaeaebb953a69e73d3cca8e8024c2433623fefa9d6621cda81c5"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "f53fd3e3f2dc5b6827302a90c7689e2f14f895400e045f40bfb93f2846bab9db",
-              "activeSha256": "f53fd3e3f2dc5b6827302a90c7689e2f14f895400e045f40bfb93f2846bab9db"
+              "sha256": "2031023a126f69fa1598b0561a3318a74bbbba5df8b14b33be1bf45468ad2db3",
+              "activeSha256": "2031023a126f69fa1598b0561a3318a74bbbba5df8b14b33be1bf45468ad2db3"
             },
             "aLayer": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "74e73e703a2f44ce5aa353f7fe81cb714740dcc2b6ba30c2083ffbff430ba4c3",
-              "activeSha256": "74e73e703a2f44ce5aa353f7fe81cb714740dcc2b6ba30c2083ffbff430ba4c3"
+              "sha256": "28db6052be2f622a1e90f4af2d425b7bc1d4ff4766af769e10e3023eb2fb3ead",
+              "activeSha256": "28db6052be2f622a1e90f4af2d425b7bc1d4ff4766af769e10e3023eb2fb3ead"
             },
             "aBuilding": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "db285b6393ad99b0d92b0e14dab0513ecc823b0263c346740bcb85bce9a201c9",
-              "activeSha256": "db285b6393ad99b0d92b0e14dab0513ecc823b0263c346740bcb85bce9a201c9"
+              "sha256": "8eab6eedf7ab2d53f5cb2e7814fd60dd8c733a3cc8810e6589dee7bae83de5a5",
+              "activeSha256": "8eab6eedf7ab2d53f5cb2e7814fd60dd8c733a3cc8810e6589dee7bae83de5a5"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "27e736e520e03d8d2c9c3a2931094e75da83c8ef4204715078c26653f262e5a9",
-              "activeSha256": "27e736e520e03d8d2c9c3a2931094e75da83c8ef4204715078c26653f262e5a9"
+              "sha256": "457d7d16f885966edf6a3ed26eb32fbe1505894bd2196fea841cf7b0d227e30e",
+              "activeSha256": "457d7d16f885966edf6a3ed26eb32fbe1505894bd2196fea841cf7b0d227e30e"
             },
             "aEmissionAllowed": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "595545514b03bbad06f5f2885b393abf02636ef5aacbf21a24dcf052569fdb2b",
-              "activeSha256": "595545514b03bbad06f5f2885b393abf02636ef5aacbf21a24dcf052569fdb2b"
+              "sha256": "aa5014a9ae4ec0a388b9b7cb088814c1fee148f6aa178ac36fcb8cf5b83bba11",
+              "activeSha256": "aa5014a9ae4ec0a388b9b7cb088814c1fee148f6aa178ac36fcb8cf5b83bba11"
             },
             "aStepEdges": {
               "itemSize": 2,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "293e22fe14f759ae058ca217713b06e8343c4f86e013f91dc7400cbf010f2b07",
-              "activeSha256": "293e22fe14f759ae058ca217713b06e8343c4f86e013f91dc7400cbf010f2b07"
+              "sha256": "4203a8ea35653d38ddc8bf938f47d98e6afddf02c32f73aeb55a5e3e4072f683",
+              "activeSha256": "4203a8ea35653d38ddc8bf938f47d98e6afddf02c32f73aeb55a5e3e4072f683"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 6705,
+              "count": 6519,
               "isInstanced": true,
-              "sha256": "db29893eea099fa5fc46a3629be7810c335121d9715dbc237db0238f18a08b50",
-              "activeSha256": "db29893eea099fa5fc46a3629be7810c335121d9715dbc237db0238f18a08b50"
+              "sha256": "66babe45b3fac6e8596ac04f3cc1a0ad2a32a8c0480d11155fa46e19f14493e7",
+              "activeSha256": "66babe45b3fac6e8596ac04f3cc1a0ad2a32a8c0480d11155fa46e19f14493e7"
             }
           }
         },
         "skyriver.city.trim": {
-          "count": 13599,
+          "count": 14631,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "7a6d240b29675f1947c20f24840b64552a8a4d37f79e19f85b7a14b609765fb0",
+          "matrix": "cb8a21a3fcd6e8554dd36991f3fd8552ce9d685be01e3d2d454d5ca691e35f75",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -747,44 +745,43 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 13734,
+              "count": 14738,
               "isInstanced": true,
-              "sha256": "b8bc091beeb0c72d368f7be722fd02662211fda7a30d936608c6e07e953270f0",
-              "activeSha256": "847848d76399e98dc8586860bac133952dbc1746d96ffdfb6609795d21e191cd"
+              "sha256": "64982d7f7f505f6290a588316da8bdc052bec0426cfe687a0905537e375b316f",
+              "activeSha256": "64982d7f7f505f6290a588316da8bdc052bec0426cfe687a0905537e375b316f"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 13734,
+              "count": 14738,
               "isInstanced": true,
-              "sha256": "f438081838b40c9b12ad9915e5c94d0eefdbd8838a148b43f7737748c3ae7aaa",
-              "activeSha256": "16e37028c32d83a01e33fc1bade6e49db3b557ef7983ce528f960e0c19601df1"
+              "sha256": "261e8a98f1f6f9ff19b40512e1e87df88403657fa0ac3a1a5ab6aa2e1df044ca",
+              "activeSha256": "261e8a98f1f6f9ff19b40512e1e87df88403657fa0ac3a1a5ab6aa2e1df044ca"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 13734,
+              "count": 14738,
               "isInstanced": true,
-              "sha256": "c75c0858308faaa00fb2ea088eac93ba3a262ed771f818a9d48256cf6cff3cf0",
-              "activeSha256": "c2c2894047859741c6948223560d7aa48b816fd2ed710008bb9493775f08e963"
+              "sha256": "952f135159173c70fc3e7f146ee839a1a1f317ad4b02830a56bec30c1daf6bfb",
+              "activeSha256": "952f135159173c70fc3e7f146ee839a1a1f317ad4b02830a56bec30c1daf6bfb"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 13734,
+              "count": 14738,
               "isInstanced": true,
-              "sha256": "f07920fb5181853680974780bab5ec84bd6566a4316a761b87d71ae5879163f0",
-              "activeSha256": "7c6e2323f1b2c3d9d48ecb3ba5795d6d20cceae11853b7093e88489f56668c3e"
+              "sha256": "a84db3951cf27785c015573994b6aefc191d6a0b45b6f42f1a8c52249ef7e69e",
+              "activeSha256": "a84db3951cf27785c015573994b6aefc191d6a0b45b6f42f1a8c52249ef7e69e"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 13734,
+              "count": 14738,
               "isInstanced": true,
-              "sha256": "aa4721e2b7d3d7c7344868052da33665c1a3af4a0fc5c913e41cd4dd442f018d",
-              "activeSha256": "4c64c6da8d5e2dcc74d3dc2d4b4cc2df1c6a3a7b32782fd0cc07cdebfa61300b"
+              "sha256": "f2c6f2de441d5b0c5b66b556d784baa6cf7f43e58c069e909ba32a098d26dae3",
+              "activeSha256": "f2c6f2de441d5b0c5b66b556d784baa6cf7f43e58c069e909ba32a098d26dae3"
             }
-          },
-          "activeMatrix": "1f14a9f3814175df136da938712e686ffc02eeda1d5ba55e43f9c7df3fa91350"
+          }
         },
         "skyriver.city.signs": {
-          "count": 361,
+          "count": 321,
           "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
           "matrix": null,
           "attributes": {
@@ -804,59 +801,59 @@
             },
             "aCentre": {
               "itemSize": 3,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "0dba7d096afffeb195a2d86201202be39b6348838ed875db28f81383db0de4a8",
-              "activeSha256": "0dba7d096afffeb195a2d86201202be39b6348838ed875db28f81383db0de4a8"
+              "sha256": "04992b82a0c4df691cb4b9b27a677bd2482b7406564111fe494ed25a9c89619c",
+              "activeSha256": "04992b82a0c4df691cb4b9b27a677bd2482b7406564111fe494ed25a9c89619c"
             },
             "aNormal": {
               "itemSize": 2,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "bbf6b05cc66d72d6bd1bff5afd59be90d257f2f4dfe8e9bd9bb18926cbb67684",
-              "activeSha256": "bbf6b05cc66d72d6bd1bff5afd59be90d257f2f4dfe8e9bd9bb18926cbb67684"
+              "sha256": "b91397235d6dcf882487982c107c4b9eb742837cfe6b008d72577eebd3d160f5",
+              "activeSha256": "b91397235d6dcf882487982c107c4b9eb742837cfe6b008d72577eebd3d160f5"
             },
             "aSize": {
               "itemSize": 2,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "711cbda2023c7833183c7eef9c89a87955c7fa2404ffd6dc984730535a47e1a1",
-              "activeSha256": "711cbda2023c7833183c7eef9c89a87955c7fa2404ffd6dc984730535a47e1a1"
+              "sha256": "169f7220329802ec6cd2a0c723ce4006e5297059ec1bec3c4650dc2ee9712c5f",
+              "activeSha256": "169f7220329802ec6cd2a0c723ce4006e5297059ec1bec3c4650dc2ee9712c5f"
             },
             "aColor": {
               "itemSize": 3,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "ce952558cbeb6a44771aa8f95a3a8ab34dded3607c885899b14ebce1075369d6",
-              "activeSha256": "ce952558cbeb6a44771aa8f95a3a8ab34dded3607c885899b14ebce1075369d6"
+              "sha256": "6dae37b1b58de71e0a0e5be2edddd5e02e2bf1ca686098a33783327d9ca8af0d",
+              "activeSha256": "6dae37b1b58de71e0a0e5be2edddd5e02e2bf1ca686098a33783327d9ca8af0d"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "9db6deee4e0cd0237cd313f9cc70ca6788baf000315d20444ea8bb6823e8e74a",
-              "activeSha256": "9db6deee4e0cd0237cd313f9cc70ca6788baf000315d20444ea8bb6823e8e74a"
+              "sha256": "c302c6313d2b3474fab488de4d3dae5e101182fe524954a8f3f60acf37079d0f",
+              "activeSha256": "c302c6313d2b3474fab488de4d3dae5e101182fe524954a8f3f60acf37079d0f"
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "8323e456c62232e80135116ed15a62da399d87dd152e7e82194fba5b8b024802",
-              "activeSha256": "8323e456c62232e80135116ed15a62da399d87dd152e7e82194fba5b8b024802"
+              "sha256": "ec06993e0da9f95dcfae4892016208a621e631624f10d37efa3ca5760f3016e5",
+              "activeSha256": "ec06993e0da9f95dcfae4892016208a621e631624f10d37efa3ca5760f3016e5"
             },
             "aAtlas": {
               "itemSize": 4,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "d9ed0fa72bb3febb4037c2a4ae754bdfd06725be92d356614f5c12765e31dbf4",
-              "activeSha256": "d9ed0fa72bb3febb4037c2a4ae754bdfd06725be92d356614f5c12765e31dbf4"
+              "sha256": "91c27a56123e832d614d59c85b635c6e1bccc3fbc117dcafa26483a4076fa165",
+              "activeSha256": "91c27a56123e832d614d59c85b635c6e1bccc3fbc117dcafa26483a4076fa165"
             },
             "aDistrictTint": {
               "itemSize": 4,
-              "count": 361,
+              "count": 321,
               "isInstanced": true,
-              "sha256": "a8014c04085a322b0f074b3287ce4e76c625155c8a491a95b97f5fbb2da612b9",
-              "activeSha256": "a8014c04085a322b0f074b3287ce4e76c625155c8a491a95b97f5fbb2da612b9"
+              "sha256": "8f60afae6f49c70d9bfeb7909842466d6e9cc8d1cbeb37078b0a12887891f86f",
+              "activeSha256": "8f60afae6f49c70d9bfeb7909842466d6e9cc8d1cbeb37078b0a12887891f86f"
             }
           }
         },
@@ -888,26 +885,25 @@
             }
           }
         }
-      },
-      "lightSourcesHash": "0bfb1e0d11fb9b6f8f4725a3380d42ae107b34262f551b20c6756e02f352f543"
+      }
     },
     {
       "seed": 0,
       "mode": "impostor",
       "identity": {
-        "towers": "37fa35e0",
-        "towerAttributes": "2ddff6ba",
-        "emissionPolicy": "01c96e55",
-        "trims": "c85a447d",
-        "trimAttributes": "77adcb33",
-        "signPlacement": "89602502",
-        "signText": "6c4ad7b0",
+        "towers": "64693730",
+        "towerAttributes": "990e6724",
+        "emissionPolicy": "f4806bc8",
+        "trims": "c9cfdd73",
+        "trimAttributes": "b869d6a4",
+        "signPlacement": "611fb603",
+        "signText": "d03afff6",
         "impostors": "e453bcbd",
         "impostorCards": "2a6b4153",
         "counts": {
-          "towers": 6538,
-          "trims": 13726,
-          "signs": 436,
+          "towers": 6364,
+          "trims": 14745,
+          "signs": 338,
           "impostors": 73
         },
         "excludes": [
@@ -918,42 +914,42 @@
         ]
       },
       "sourceCounts": {
-        "masses": 6538,
+        "masses": 6364,
         "massesByDistrict": [
-          1770,
-          1307,
-          1403,
-          845,
-          1213
+          1826,
+          1218,
+          1358,
+          808,
+          1154
         ],
-        "trims": 13726,
+        "trims": 14745,
         "trimsByKind": [
           963,
           235,
-          2831,
-          1463,
-          3853,
+          3805,
+          1488,
+          3852,
           59,
-          6,
+          27,
           2070,
           2070,
           176
         ],
         "trimsByDistrict": [
-          3709,
-          2725,
-          3021,
-          1913,
-          2358
+          3959,
+          2882,
+          3251,
+          2113,
+          2540
         ],
-        "ordinarySigns": 394,
+        "ordinarySigns": 288,
         "heroSigns": 42,
         "signsByDistrict": [
-          150,
-          85,
-          74,
-          49,
-          78
+          117,
+          69,
+          58,
+          24,
+          62
         ],
         "heroesByDistrict": [
           13,
@@ -971,22 +967,22 @@
           8,
           11
         ],
-        "paneCells": 77479925,
-        "roomCells": 77479925,
+        "paneCells": 79858307,
+        "roomCells": 79858307,
         "meaning": {
           "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
           "trims": "Drawn trim instances after the hero-sign clearance pass.",
           "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
-          "paneCells": "Facade window cells on emitting near-city masses, from side area / (7.2 m x 5.4 m). Equipment is excluded. This is procedural source capacity, not a per-instance population.",
+          "paneCells": "Facade window cells on emitting near-city masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.",
           "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
           "farCards": "R16 impostor card instances in the far-city draw."
         }
       },
       "meshes": {
         "skyriver.city.towers": {
-          "count": 6538,
+          "count": 6364,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "eee1aaa5329bc5faaf912cf61153416d68206d41ff11ce693346a6c44655c961",
+          "matrix": "b2448f7abed92bdf434cae3c606beb640ef0a366feac945f541eb0baf9c4ff6e",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -1011,73 +1007,73 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "b34d525d60430ab5eaea9c29a323be78f8c3b2dc0fd789ef4ebe1d0314177662",
-              "activeSha256": "b34d525d60430ab5eaea9c29a323be78f8c3b2dc0fd789ef4ebe1d0314177662"
+              "sha256": "dccfdbd0d83d67f6fcb39ec04f5ef6f575de7d5c90262a540d603493c0317892",
+              "activeSha256": "dccfdbd0d83d67f6fcb39ec04f5ef6f575de7d5c90262a540d603493c0317892"
             },
             "aTint": {
               "itemSize": 3,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "2868857532772289577e77cad3fc9e6980e937e91974732b5cb16c4f9f7f038c",
-              "activeSha256": "2868857532772289577e77cad3fc9e6980e937e91974732b5cb16c4f9f7f038c"
+              "sha256": "7e68fe6a91503b84b4db35d1a97c7dcd41d0d8769d189b7aa7cc5cf204c8be18",
+              "activeSha256": "7e68fe6a91503b84b4db35d1a97c7dcd41d0d8769d189b7aa7cc5cf204c8be18"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "8a060de0256308434d65e77f0d6e8d8e5a4297ad066d8e687db148aabc0a6c02",
-              "activeSha256": "8a060de0256308434d65e77f0d6e8d8e5a4297ad066d8e687db148aabc0a6c02"
+              "sha256": "22c64ea12bb3a88543f310507b3c436566b2c759c17f58f9c7717ddadade4ab0",
+              "activeSha256": "22c64ea12bb3a88543f310507b3c436566b2c759c17f58f9c7717ddadade4ab0"
             },
             "aLayer": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "5462c47aa60aa899d079e47c43a06e885407105b6683c9c0ab2958a5121b9038",
-              "activeSha256": "5462c47aa60aa899d079e47c43a06e885407105b6683c9c0ab2958a5121b9038"
+              "sha256": "32866bd6c4cc851a5692d59344fb11cca79fbb39fb0169e4b65d2a180184feaa",
+              "activeSha256": "32866bd6c4cc851a5692d59344fb11cca79fbb39fb0169e4b65d2a180184feaa"
             },
             "aBuilding": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "f59ba88d2b4bdbb356c528b38e1769c5a8ef4d504032e32e61355c7135f5d1b2",
-              "activeSha256": "f59ba88d2b4bdbb356c528b38e1769c5a8ef4d504032e32e61355c7135f5d1b2"
+              "sha256": "49e32f14ed01e35b0fe5c1b59c4a303ca7cacfd0df23d9547f889045fc5146fa",
+              "activeSha256": "49e32f14ed01e35b0fe5c1b59c4a303ca7cacfd0df23d9547f889045fc5146fa"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "3df5668ac9f50fcd72acd5b6b82a5f2e54f15b0ceedc02d8e956925c1d41d3c4",
-              "activeSha256": "3df5668ac9f50fcd72acd5b6b82a5f2e54f15b0ceedc02d8e956925c1d41d3c4"
+              "sha256": "cecc1716e40a445470dd72e1744f8f7cc21c81fc001f1932151a55a8ffa06460",
+              "activeSha256": "cecc1716e40a445470dd72e1744f8f7cc21c81fc001f1932151a55a8ffa06460"
             },
             "aEmissionAllowed": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "7ee5c884920d64d3da6d25d6422ff039a135e1a0015e0fb2acdc96d8b45851cd",
-              "activeSha256": "7ee5c884920d64d3da6d25d6422ff039a135e1a0015e0fb2acdc96d8b45851cd"
+              "sha256": "edcf3c773e65fa60ddf52abff52603d2dbfd2960fcaf002f115d5393e57ede0d",
+              "activeSha256": "edcf3c773e65fa60ddf52abff52603d2dbfd2960fcaf002f115d5393e57ede0d"
             },
             "aStepEdges": {
               "itemSize": 2,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "0fb3675173b648a7c6a6f2ef636d9a311a739adbe34f6eea5a98471cfb498c84",
-              "activeSha256": "0fb3675173b648a7c6a6f2ef636d9a311a739adbe34f6eea5a98471cfb498c84"
+              "sha256": "755d6ca8a83d93391ecaf44ec306ea1416cdf45ed7d09d1fa03f1110c2ca586e",
+              "activeSha256": "755d6ca8a83d93391ecaf44ec306ea1416cdf45ed7d09d1fa03f1110c2ca586e"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "bfea25143b693494b5ba55d7e82403252165d22726e08c883190d102c2735f8b",
-              "activeSha256": "bfea25143b693494b5ba55d7e82403252165d22726e08c883190d102c2735f8b"
+              "sha256": "597ca10d556092e5a5b2cda2bd4154e0428cf74a3ec570cec6d41645e1505126",
+              "activeSha256": "597ca10d556092e5a5b2cda2bd4154e0428cf74a3ec570cec6d41645e1505126"
             }
           }
         },
         "skyriver.city.trim": {
-          "count": 13726,
+          "count": 14745,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "5a5d7091dae636eb53d52ce939fe5ec030cc600616c52858217f391783ec8895",
+          "matrix": "c1993c54793e41ad075b300b718bfa1a93f058bfc18f96da2b93b6563354cd21",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -1102,44 +1098,43 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 13855,
+              "count": 14850,
               "isInstanced": true,
-              "sha256": "bf74af359d6a95940e0bf5b4b61a7ca196c9260c740fd5234f420126d47e51fc",
-              "activeSha256": "a44655c77775ab6e328b8f721632c8a23318afd1c5b8f9bd51a2f8ae7e1ff24a"
+              "sha256": "3aa77b33d845277701249890a9d511dcf9e007ceae8961c8708bd4c628e9991d",
+              "activeSha256": "3aa77b33d845277701249890a9d511dcf9e007ceae8961c8708bd4c628e9991d"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 13855,
+              "count": 14850,
               "isInstanced": true,
-              "sha256": "9faa6d85d2623da9e70840cbe64d1e74cba2578076b7f156861f7e61fe1fc56a",
-              "activeSha256": "29a0d8ee77966644333fb2fe47b0187d1b9f4e79385b9d22d3e9613bcca9d3b1"
+              "sha256": "71613eb6103396fae2c0b23a54fea64f2c7cf804a292c7e0889dab6cc2d7768f",
+              "activeSha256": "71613eb6103396fae2c0b23a54fea64f2c7cf804a292c7e0889dab6cc2d7768f"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 13855,
+              "count": 14850,
               "isInstanced": true,
-              "sha256": "83f2411e222a51375f77eca547bf1875b835b5c2c9080b7fd1825357f601f738",
-              "activeSha256": "a14ebc98844d5cdaf2003ab686261f0fd0e59f6d8365f7d7dc8cf1d4d91aeea2"
+              "sha256": "acd2c04a63c37a212e6d8f62a32db92b327db62685517e4da5de12a9292cf672",
+              "activeSha256": "acd2c04a63c37a212e6d8f62a32db92b327db62685517e4da5de12a9292cf672"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 13855,
+              "count": 14850,
               "isInstanced": true,
-              "sha256": "4c68cf221a91a1e2cde3a454e611d50564de1d30aba08bafe5b3e091d58e1c8e",
-              "activeSha256": "2ddb7569dfde54aa82e18b1262d11fc97ea72550801e253143a3d33937bc1478"
+              "sha256": "7cfadabfa085529d21ce1c5c3e485afa27b1c2d2da2469cc98b5721ea72d87bb",
+              "activeSha256": "7cfadabfa085529d21ce1c5c3e485afa27b1c2d2da2469cc98b5721ea72d87bb"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 13855,
+              "count": 14850,
               "isInstanced": true,
-              "sha256": "73a57d7b77bcb6d166129bbbe3726f4b9893085c5b17ee1efaa55f245145ec2e",
-              "activeSha256": "a95a5ef85297754717b1745e8d217f9a2fc27b11441a456a968d69bd9fc68f68"
+              "sha256": "858a5c970375b5b4c4acc8ecfb8f15cb12b417bc53abeed82342a874944d1bcb",
+              "activeSha256": "858a5c970375b5b4c4acc8ecfb8f15cb12b417bc53abeed82342a874944d1bcb"
             }
-          },
-          "activeMatrix": "8413fcb10aea0bbcf3eb91cb83f80b0afee31d288b0fa130401fa7bba09b33ad"
+          }
         },
         "skyriver.city.signs": {
-          "count": 436,
+          "count": 338,
           "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
           "matrix": null,
           "attributes": {
@@ -1159,59 +1154,59 @@
             },
             "aCentre": {
               "itemSize": 3,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "aa99b343af565932b3208ad1329be48b5560e0520ba831207879f4d6d36196a8",
-              "activeSha256": "aa99b343af565932b3208ad1329be48b5560e0520ba831207879f4d6d36196a8"
+              "sha256": "995cf9cbd258ab4e5f10bc16438d2440f35eb2e09b641c7d4b7ec20f1005caae",
+              "activeSha256": "995cf9cbd258ab4e5f10bc16438d2440f35eb2e09b641c7d4b7ec20f1005caae"
             },
             "aNormal": {
               "itemSize": 2,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "d58bca0b33166c0b522c219bf13997a2af9e7041ff55fb21a729714f40533feb",
-              "activeSha256": "d58bca0b33166c0b522c219bf13997a2af9e7041ff55fb21a729714f40533feb"
+              "sha256": "e9d31b14120f4aeafbe91d935d283596d89a6d44f339d406f9e5b472998e7b1e",
+              "activeSha256": "e9d31b14120f4aeafbe91d935d283596d89a6d44f339d406f9e5b472998e7b1e"
             },
             "aSize": {
               "itemSize": 2,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "a47cf6b492c7aaae446770bd27bf6825b229805133e5d38d4a7bce67db3679d6",
-              "activeSha256": "a47cf6b492c7aaae446770bd27bf6825b229805133e5d38d4a7bce67db3679d6"
+              "sha256": "e0c6d7de2df2c654a43fae708796f3eafcf1027e04f78b25facd85427037fc57",
+              "activeSha256": "e0c6d7de2df2c654a43fae708796f3eafcf1027e04f78b25facd85427037fc57"
             },
             "aColor": {
               "itemSize": 3,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "a378f8f6bfde120e79625c7b9bb9cb979be33a873039b26356942f519f66838d",
-              "activeSha256": "a378f8f6bfde120e79625c7b9bb9cb979be33a873039b26356942f519f66838d"
+              "sha256": "f9e7feeac791cea357fba9fc9367c55e99385375f7dca7a689f6e5dc5f23cb6a",
+              "activeSha256": "f9e7feeac791cea357fba9fc9367c55e99385375f7dca7a689f6e5dc5f23cb6a"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "7e3ad3ac0fd496646ae4da7430480bd6c0d7a56471e63b4b2e91bc09dcc7179c",
-              "activeSha256": "7e3ad3ac0fd496646ae4da7430480bd6c0d7a56471e63b4b2e91bc09dcc7179c"
+              "sha256": "e405d404ef5d4865727c6403fc292e18ecd0363a20b4e7f38b9722939d38451a",
+              "activeSha256": "e405d404ef5d4865727c6403fc292e18ecd0363a20b4e7f38b9722939d38451a"
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "94122b22181020867729cb37465ec9f93162d5acc78f1bd0b45c579709174e49",
-              "activeSha256": "94122b22181020867729cb37465ec9f93162d5acc78f1bd0b45c579709174e49"
+              "sha256": "ccf8edd28094c89dac228a83391880b87f8b6898caef9e811f5f04000bd9ee8e",
+              "activeSha256": "ccf8edd28094c89dac228a83391880b87f8b6898caef9e811f5f04000bd9ee8e"
             },
             "aAtlas": {
               "itemSize": 4,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "a22f960c07cd583c7232683da72869bb3e7d9d96b2145c3aa96dd1d6eebfc5b2",
-              "activeSha256": "a22f960c07cd583c7232683da72869bb3e7d9d96b2145c3aa96dd1d6eebfc5b2"
+              "sha256": "4fb593839bf529ad4e01c0f4ac15968043b0f539eadad56c18230679dcd78c77",
+              "activeSha256": "4fb593839bf529ad4e01c0f4ac15968043b0f539eadad56c18230679dcd78c77"
             },
             "aDistrictTint": {
               "itemSize": 4,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "89aaba17f77321bfb64711a49978a403b35e30e4d64eb51fa3823ddfbcbb4c4a",
-              "activeSha256": "89aaba17f77321bfb64711a49978a403b35e30e4d64eb51fa3823ddfbcbb4c4a"
+              "sha256": "16572a4a8e2b3fd4ee2148de1cf6fbf3485812cec097c1204d81c107e1a2d77a",
+              "activeSha256": "16572a4a8e2b3fd4ee2148de1cf6fbf3485812cec097c1204d81c107e1a2d77a"
             }
           }
         },
@@ -1243,26 +1238,25 @@
             }
           }
         }
-      },
-      "lightSourcesHash": "7891a4ee4f5eef3136e164c261dea2fe2cbab3bb76b8038103aea22914ecfdbe"
+      }
     },
     {
       "seed": 0,
       "mode": "geometry",
       "identity": {
-        "towers": "13ba820f",
-        "towerAttributes": "e9fb4215",
-        "emissionPolicy": "0f3e58b5",
-        "trims": "c85a447d",
-        "trimAttributes": "77adcb33",
-        "signPlacement": "89602502",
-        "signText": "6c4ad7b0",
+        "towers": "38c88bdf",
+        "towerAttributes": "89a6907b",
+        "emissionPolicy": "b42a7528",
+        "trims": "c9cfdd73",
+        "trimAttributes": "b869d6a4",
+        "signPlacement": "611fb603",
+        "signText": "d03afff6",
         "impostors": "e453bcbd",
         "impostorCards": "2a6b4153",
         "counts": {
-          "towers": 6670,
-          "trims": 13726,
-          "signs": 436,
+          "towers": 6496,
+          "trims": 14745,
+          "signs": 338,
           "impostors": 73
         },
         "excludes": [
@@ -1273,42 +1267,42 @@
         ]
       },
       "sourceCounts": {
-        "masses": 6670,
+        "masses": 6496,
         "massesByDistrict": [
-          1807,
-          1338,
-          1428,
-          860,
-          1237
+          1863,
+          1249,
+          1383,
+          823,
+          1178
         ],
-        "trims": 13726,
+        "trims": 14745,
         "trimsByKind": [
           963,
           235,
-          2831,
-          1463,
-          3853,
+          3805,
+          1488,
+          3852,
           59,
-          6,
+          27,
           2070,
           2070,
           176
         ],
         "trimsByDistrict": [
-          3709,
-          2725,
-          3021,
-          1913,
-          2358
+          3959,
+          2882,
+          3251,
+          2113,
+          2540
         ],
-        "ordinarySigns": 394,
+        "ordinarySigns": 288,
         "heroSigns": 42,
         "signsByDistrict": [
-          150,
-          85,
-          74,
-          49,
-          78
+          117,
+          69,
+          58,
+          24,
+          62
         ],
         "heroesByDistrict": [
           13,
@@ -1326,22 +1320,22 @@
           8,
           11
         ],
-        "paneCells": 77479925,
-        "roomCells": 77479925,
+        "paneCells": 79858307,
+        "roomCells": 79858307,
         "meaning": {
           "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
           "trims": "Drawn trim instances after the hero-sign clearance pass.",
           "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
-          "paneCells": "Facade window cells on emitting near-city masses, from side area / (7.2 m x 5.4 m). Equipment is excluded. This is procedural source capacity, not a per-instance population.",
+          "paneCells": "Facade window cells on emitting near-city masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.",
           "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
           "farCards": "R16 impostor card instances in the far-city draw."
         }
       },
       "meshes": {
         "skyriver.city.towers": {
-          "count": 6670,
+          "count": 6496,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "a8d7221a171cbd9618ee927a924e9d899a786a35b52cdb8d7a43a37de97ac8cc",
+          "matrix": "d74501e0d54a7f984a472a39fed31cbeafa60052d9011b29a90d00e0c1210eb1",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -1366,73 +1360,73 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "4a149ca5eed7a88ee27f07839e3c0ef63afb3df5d09b1d64e34f92e81e324b1c",
-              "activeSha256": "4a149ca5eed7a88ee27f07839e3c0ef63afb3df5d09b1d64e34f92e81e324b1c"
+              "sha256": "b1ab607af11bb1ac6ce5def59cf4ae7fe47a5f57bee1f03232a5b11aae7fc3fe",
+              "activeSha256": "b1ab607af11bb1ac6ce5def59cf4ae7fe47a5f57bee1f03232a5b11aae7fc3fe"
             },
             "aTint": {
               "itemSize": 3,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "f1a332e1c528f17d5889f81e9774620e7e99d163c77cd0274e66be2e2bbd469e",
-              "activeSha256": "f1a332e1c528f17d5889f81e9774620e7e99d163c77cd0274e66be2e2bbd469e"
+              "sha256": "44888a0235527966609b459e30b215fa587bdc9118106d5ab48d36d48180e998",
+              "activeSha256": "44888a0235527966609b459e30b215fa587bdc9118106d5ab48d36d48180e998"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "d4f4829f8371f10feb6b398fa6c22acb85fa58776fd0422ef753e3e3c19f5adc",
-              "activeSha256": "d4f4829f8371f10feb6b398fa6c22acb85fa58776fd0422ef753e3e3c19f5adc"
+              "sha256": "b99288ec79a46ed2aa34f8a2af72ef946038e4567c0e6857dec2feceb2d9b178",
+              "activeSha256": "b99288ec79a46ed2aa34f8a2af72ef946038e4567c0e6857dec2feceb2d9b178"
             },
             "aLayer": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "35231f98b8503d4c668fbef2dc2eec4e8753fa41d8a424df15cce860e5c734e1",
-              "activeSha256": "35231f98b8503d4c668fbef2dc2eec4e8753fa41d8a424df15cce860e5c734e1"
+              "sha256": "0533ac80c2604c70ca7ef638eb7bfbf7f7b40a17a621e0697d035f82cd50d14c",
+              "activeSha256": "0533ac80c2604c70ca7ef638eb7bfbf7f7b40a17a621e0697d035f82cd50d14c"
             },
             "aBuilding": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "4b853f4de03dc3480fc6ae96e0e965142b8691d6624106416242a96ec3574548",
-              "activeSha256": "4b853f4de03dc3480fc6ae96e0e965142b8691d6624106416242a96ec3574548"
+              "sha256": "c5134a4766cada0a4931cdaf1ac75b6e88c80b40281e32d241ec732a0b22eb54",
+              "activeSha256": "c5134a4766cada0a4931cdaf1ac75b6e88c80b40281e32d241ec732a0b22eb54"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "90b72491b53d1fa83f08fe7ef0f56af7417c6a937229052a3e3bff905ccf5cc6",
-              "activeSha256": "90b72491b53d1fa83f08fe7ef0f56af7417c6a937229052a3e3bff905ccf5cc6"
+              "sha256": "05764f12b634d8abe9c1e508cf87fd986b91cc39dd643bcc7c4d5aedd4758977",
+              "activeSha256": "05764f12b634d8abe9c1e508cf87fd986b91cc39dd643bcc7c4d5aedd4758977"
             },
             "aEmissionAllowed": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "fbc4801cb302c747fe2c88e2cc2a2553179f9fc52c96b9ba6ed2a2e1cdcf5ea4",
-              "activeSha256": "fbc4801cb302c747fe2c88e2cc2a2553179f9fc52c96b9ba6ed2a2e1cdcf5ea4"
+              "sha256": "b0202e7d45833ed1d8a8773ec89f537fea303e5149e159c8fc35c12f2773f94a",
+              "activeSha256": "b0202e7d45833ed1d8a8773ec89f537fea303e5149e159c8fc35c12f2773f94a"
             },
             "aStepEdges": {
               "itemSize": 2,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "0fb3675173b648a7c6a6f2ef636d9a311a739adbe34f6eea5a98471cfb498c84",
-              "activeSha256": "0fb3675173b648a7c6a6f2ef636d9a311a739adbe34f6eea5a98471cfb498c84"
+              "sha256": "40d486fcd8bc61132c3b6c907558e1b368b66ed03ee0e524a61bbfd747ac6141",
+              "activeSha256": "40d486fcd8bc61132c3b6c907558e1b368b66ed03ee0e524a61bbfd747ac6141"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 6670,
+              "count": 6496,
               "isInstanced": true,
-              "sha256": "67bbe34171e1eebdc4f1188475c7cb5c0c8c57814d4180498cd68b9354df624f",
-              "activeSha256": "67bbe34171e1eebdc4f1188475c7cb5c0c8c57814d4180498cd68b9354df624f"
+              "sha256": "14113f1506a3549adf51de3548a243c426a882b5190463922469453dada6a377",
+              "activeSha256": "14113f1506a3549adf51de3548a243c426a882b5190463922469453dada6a377"
             }
           }
         },
         "skyriver.city.trim": {
-          "count": 13726,
+          "count": 14745,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "5a5d7091dae636eb53d52ce939fe5ec030cc600616c52858217f391783ec8895",
+          "matrix": "c1993c54793e41ad075b300b718bfa1a93f058bfc18f96da2b93b6563354cd21",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -1457,44 +1451,43 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 13855,
+              "count": 14850,
               "isInstanced": true,
-              "sha256": "bf74af359d6a95940e0bf5b4b61a7ca196c9260c740fd5234f420126d47e51fc",
-              "activeSha256": "a44655c77775ab6e328b8f721632c8a23318afd1c5b8f9bd51a2f8ae7e1ff24a"
+              "sha256": "3aa77b33d845277701249890a9d511dcf9e007ceae8961c8708bd4c628e9991d",
+              "activeSha256": "3aa77b33d845277701249890a9d511dcf9e007ceae8961c8708bd4c628e9991d"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 13855,
+              "count": 14850,
               "isInstanced": true,
-              "sha256": "9faa6d85d2623da9e70840cbe64d1e74cba2578076b7f156861f7e61fe1fc56a",
-              "activeSha256": "29a0d8ee77966644333fb2fe47b0187d1b9f4e79385b9d22d3e9613bcca9d3b1"
+              "sha256": "71613eb6103396fae2c0b23a54fea64f2c7cf804a292c7e0889dab6cc2d7768f",
+              "activeSha256": "71613eb6103396fae2c0b23a54fea64f2c7cf804a292c7e0889dab6cc2d7768f"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 13855,
+              "count": 14850,
               "isInstanced": true,
-              "sha256": "83f2411e222a51375f77eca547bf1875b835b5c2c9080b7fd1825357f601f738",
-              "activeSha256": "a14ebc98844d5cdaf2003ab686261f0fd0e59f6d8365f7d7dc8cf1d4d91aeea2"
+              "sha256": "acd2c04a63c37a212e6d8f62a32db92b327db62685517e4da5de12a9292cf672",
+              "activeSha256": "acd2c04a63c37a212e6d8f62a32db92b327db62685517e4da5de12a9292cf672"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 13855,
+              "count": 14850,
               "isInstanced": true,
-              "sha256": "4c68cf221a91a1e2cde3a454e611d50564de1d30aba08bafe5b3e091d58e1c8e",
-              "activeSha256": "2ddb7569dfde54aa82e18b1262d11fc97ea72550801e253143a3d33937bc1478"
+              "sha256": "7cfadabfa085529d21ce1c5c3e485afa27b1c2d2da2469cc98b5721ea72d87bb",
+              "activeSha256": "7cfadabfa085529d21ce1c5c3e485afa27b1c2d2da2469cc98b5721ea72d87bb"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 13855,
+              "count": 14850,
               "isInstanced": true,
-              "sha256": "73a57d7b77bcb6d166129bbbe3726f4b9893085c5b17ee1efaa55f245145ec2e",
-              "activeSha256": "a95a5ef85297754717b1745e8d217f9a2fc27b11441a456a968d69bd9fc68f68"
+              "sha256": "858a5c970375b5b4c4acc8ecfb8f15cb12b417bc53abeed82342a874944d1bcb",
+              "activeSha256": "858a5c970375b5b4c4acc8ecfb8f15cb12b417bc53abeed82342a874944d1bcb"
             }
-          },
-          "activeMatrix": "8413fcb10aea0bbcf3eb91cb83f80b0afee31d288b0fa130401fa7bba09b33ad"
+          }
         },
         "skyriver.city.signs": {
-          "count": 436,
+          "count": 338,
           "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
           "matrix": null,
           "attributes": {
@@ -1514,59 +1507,59 @@
             },
             "aCentre": {
               "itemSize": 3,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "aa99b343af565932b3208ad1329be48b5560e0520ba831207879f4d6d36196a8",
-              "activeSha256": "aa99b343af565932b3208ad1329be48b5560e0520ba831207879f4d6d36196a8"
+              "sha256": "995cf9cbd258ab4e5f10bc16438d2440f35eb2e09b641c7d4b7ec20f1005caae",
+              "activeSha256": "995cf9cbd258ab4e5f10bc16438d2440f35eb2e09b641c7d4b7ec20f1005caae"
             },
             "aNormal": {
               "itemSize": 2,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "d58bca0b33166c0b522c219bf13997a2af9e7041ff55fb21a729714f40533feb",
-              "activeSha256": "d58bca0b33166c0b522c219bf13997a2af9e7041ff55fb21a729714f40533feb"
+              "sha256": "e9d31b14120f4aeafbe91d935d283596d89a6d44f339d406f9e5b472998e7b1e",
+              "activeSha256": "e9d31b14120f4aeafbe91d935d283596d89a6d44f339d406f9e5b472998e7b1e"
             },
             "aSize": {
               "itemSize": 2,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "a47cf6b492c7aaae446770bd27bf6825b229805133e5d38d4a7bce67db3679d6",
-              "activeSha256": "a47cf6b492c7aaae446770bd27bf6825b229805133e5d38d4a7bce67db3679d6"
+              "sha256": "e0c6d7de2df2c654a43fae708796f3eafcf1027e04f78b25facd85427037fc57",
+              "activeSha256": "e0c6d7de2df2c654a43fae708796f3eafcf1027e04f78b25facd85427037fc57"
             },
             "aColor": {
               "itemSize": 3,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "a378f8f6bfde120e79625c7b9bb9cb979be33a873039b26356942f519f66838d",
-              "activeSha256": "a378f8f6bfde120e79625c7b9bb9cb979be33a873039b26356942f519f66838d"
+              "sha256": "f9e7feeac791cea357fba9fc9367c55e99385375f7dca7a689f6e5dc5f23cb6a",
+              "activeSha256": "f9e7feeac791cea357fba9fc9367c55e99385375f7dca7a689f6e5dc5f23cb6a"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "7e3ad3ac0fd496646ae4da7430480bd6c0d7a56471e63b4b2e91bc09dcc7179c",
-              "activeSha256": "7e3ad3ac0fd496646ae4da7430480bd6c0d7a56471e63b4b2e91bc09dcc7179c"
+              "sha256": "e405d404ef5d4865727c6403fc292e18ecd0363a20b4e7f38b9722939d38451a",
+              "activeSha256": "e405d404ef5d4865727c6403fc292e18ecd0363a20b4e7f38b9722939d38451a"
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "94122b22181020867729cb37465ec9f93162d5acc78f1bd0b45c579709174e49",
-              "activeSha256": "94122b22181020867729cb37465ec9f93162d5acc78f1bd0b45c579709174e49"
+              "sha256": "ccf8edd28094c89dac228a83391880b87f8b6898caef9e811f5f04000bd9ee8e",
+              "activeSha256": "ccf8edd28094c89dac228a83391880b87f8b6898caef9e811f5f04000bd9ee8e"
             },
             "aAtlas": {
               "itemSize": 4,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "a22f960c07cd583c7232683da72869bb3e7d9d96b2145c3aa96dd1d6eebfc5b2",
-              "activeSha256": "a22f960c07cd583c7232683da72869bb3e7d9d96b2145c3aa96dd1d6eebfc5b2"
+              "sha256": "4fb593839bf529ad4e01c0f4ac15968043b0f539eadad56c18230679dcd78c77",
+              "activeSha256": "4fb593839bf529ad4e01c0f4ac15968043b0f539eadad56c18230679dcd78c77"
             },
             "aDistrictTint": {
               "itemSize": 4,
-              "count": 436,
+              "count": 338,
               "isInstanced": true,
-              "sha256": "89aaba17f77321bfb64711a49978a403b35e30e4d64eb51fa3823ddfbcbb4c4a",
-              "activeSha256": "89aaba17f77321bfb64711a49978a403b35e30e4d64eb51fa3823ddfbcbb4c4a"
+              "sha256": "16572a4a8e2b3fd4ee2148de1cf6fbf3485812cec097c1204d81c107e1a2d77a",
+              "activeSha256": "16572a4a8e2b3fd4ee2148de1cf6fbf3485812cec097c1204d81c107e1a2d77a"
             }
           }
         },
@@ -1598,26 +1591,25 @@
             }
           }
         }
-      },
-      "lightSourcesHash": "7891a4ee4f5eef3136e164c261dea2fe2cbab3bb76b8038103aea22914ecfdbe"
+      }
     },
     {
       "seed": 2147483647,
       "mode": "impostor",
       "identity": {
-        "towers": "282a897e",
-        "towerAttributes": "add1c8e8",
-        "emissionPolicy": "dbb943a5",
-        "trims": "557c0a7b",
-        "trimAttributes": "0d687f8e",
-        "signPlacement": "cc7bef46",
-        "signText": "47c0c723",
+        "towers": "b03d75d0",
+        "towerAttributes": "9c00e0ee",
+        "emissionPolicy": "1d451758",
+        "trims": "bbd4aec1",
+        "trimAttributes": "2f3a7993",
+        "signPlacement": "cd0e8fb3",
+        "signText": "0ca05e69",
         "impostors": "f1d49a0a",
         "impostorCards": "c364d7f6",
         "counts": {
-          "towers": 6680,
-          "trims": 13818,
-          "signs": 406,
+          "towers": 6571,
+          "trims": 14902,
+          "signs": 356,
           "impostors": 69
         },
         "excludes": [
@@ -1628,42 +1620,42 @@
         ]
       },
       "sourceCounts": {
-        "masses": 6680,
+        "masses": 6571,
         "massesByDistrict": [
-          1818,
-          1520,
-          1315,
-          857,
-          1170
+          1914,
+          1465,
+          1280,
+          810,
+          1102
         ],
-        "trims": 13818,
+        "trims": 14902,
         "trimsByKind": [
           939,
           252,
-          2923,
-          1526,
-          3721,
+          3966,
+          1540,
+          3725,
           59,
-          6,
+          29,
           2108,
           2108,
           176
         ],
         "trimsByDistrict": [
-          3989,
-          3090,
-          2669,
-          1946,
-          2124
+          4304,
+          3309,
+          2884,
+          2069,
+          2336
         ],
-        "ordinarySigns": 364,
+        "ordinarySigns": 306,
         "heroSigns": 42,
         "signsByDistrict": [
-          119,
-          96,
-          88,
-          38,
-          65
+          122,
+          81,
+          62,
+          29,
+          54
         ],
         "heroesByDistrict": [
           11,
@@ -1681,22 +1673,22 @@
           8,
           10
         ],
-        "paneCells": 79382976,
-        "roomCells": 79382976,
+        "paneCells": 81851558,
+        "roomCells": 81851558,
         "meaning": {
           "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
           "trims": "Drawn trim instances after the hero-sign clearance pass.",
           "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
-          "paneCells": "Facade window cells on emitting near-city masses, from side area / (7.2 m x 5.4 m). Equipment is excluded. This is procedural source capacity, not a per-instance population.",
+          "paneCells": "Facade window cells on emitting near-city masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.",
           "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
           "farCards": "R16 impostor card instances in the far-city draw."
         }
       },
       "meshes": {
         "skyriver.city.towers": {
-          "count": 6680,
+          "count": 6571,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "43894455f7acb608c8ae66418399adad6b8b224fb91c0dce10d7ff345c1bb3eb",
+          "matrix": "7db81640f53a3b365378a45e8047bc4f14c332cf084098101c8844ee0aff1205",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -1721,73 +1713,73 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "3bfd60beda1a60ce73745644764a16ba5d54f812fdb39bff971d8112471dc124",
-              "activeSha256": "3bfd60beda1a60ce73745644764a16ba5d54f812fdb39bff971d8112471dc124"
+              "sha256": "bc7fe3a7a94ccd20073141b7b3befc2b1feb3369b9153fe561706585eed16e46",
+              "activeSha256": "bc7fe3a7a94ccd20073141b7b3befc2b1feb3369b9153fe561706585eed16e46"
             },
             "aTint": {
               "itemSize": 3,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "c0b3dc077399bdeadc36405203810cb3d65942852bccdb598f1ca3b25d985224",
-              "activeSha256": "c0b3dc077399bdeadc36405203810cb3d65942852bccdb598f1ca3b25d985224"
+              "sha256": "66fbd2da966bf0419e55b724b504b70fd8fb17b2542587d4016464ddf7b95911",
+              "activeSha256": "66fbd2da966bf0419e55b724b504b70fd8fb17b2542587d4016464ddf7b95911"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "9a02a21759ac30ec569e48301e1fae3631b15c67a18c24d07a154828782ea7f4",
-              "activeSha256": "9a02a21759ac30ec569e48301e1fae3631b15c67a18c24d07a154828782ea7f4"
+              "sha256": "6130655ac768b340112bc72612757a436132718f2b16f93a85a51011143c7851",
+              "activeSha256": "6130655ac768b340112bc72612757a436132718f2b16f93a85a51011143c7851"
             },
             "aLayer": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "b63ac8fd2fddea76667a75a286896951904dd26cbc5609aff3c3596c28b873b3",
-              "activeSha256": "b63ac8fd2fddea76667a75a286896951904dd26cbc5609aff3c3596c28b873b3"
+              "sha256": "67782a10a574e33e8cd2720cf7f523dbd96b3be997a1ba40228b98a0b0a1d5a5",
+              "activeSha256": "67782a10a574e33e8cd2720cf7f523dbd96b3be997a1ba40228b98a0b0a1d5a5"
             },
             "aBuilding": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "90f04490c26e0d363a4a2d97d8bc2270f7502fb918bc6f4428c3366ead168e2e",
-              "activeSha256": "90f04490c26e0d363a4a2d97d8bc2270f7502fb918bc6f4428c3366ead168e2e"
+              "sha256": "928ce98ea19739f823fb997a5fd72680ac22da544bcaf32b98738396e679b799",
+              "activeSha256": "928ce98ea19739f823fb997a5fd72680ac22da544bcaf32b98738396e679b799"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "e1969d262eefca04c352c8cd639c8b5ea877550d4a74180e6e7ec5fe839405e5",
-              "activeSha256": "e1969d262eefca04c352c8cd639c8b5ea877550d4a74180e6e7ec5fe839405e5"
+              "sha256": "489e7449ef71f19d6366889f581864ad9e7945a7774c470622eb4cd4ae2a775a",
+              "activeSha256": "489e7449ef71f19d6366889f581864ad9e7945a7774c470622eb4cd4ae2a775a"
             },
             "aEmissionAllowed": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "c594182819886172a2e2cdfb0a73222a3da2ccd186fb8046b0554052bc9ceb50",
-              "activeSha256": "c594182819886172a2e2cdfb0a73222a3da2ccd186fb8046b0554052bc9ceb50"
+              "sha256": "c2519c83891e61228c4824694bdb3c31fc334dfd380f5110fbb496c2557ad861",
+              "activeSha256": "c2519c83891e61228c4824694bdb3c31fc334dfd380f5110fbb496c2557ad861"
             },
             "aStepEdges": {
               "itemSize": 2,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "1d185100844510c7ec2d413a99140d894dec96b77580c3ce18351d9c8c75ff13",
-              "activeSha256": "1d185100844510c7ec2d413a99140d894dec96b77580c3ce18351d9c8c75ff13"
+              "sha256": "654f212cbbee40d21661dca86f5cba6422e79004e57f6a851351b24084e95eb7",
+              "activeSha256": "654f212cbbee40d21661dca86f5cba6422e79004e57f6a851351b24084e95eb7"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "c8d5df4ba6bdb6aad473e1613a445cc203b7e30d8294d1aaf37b9799eb9ed131",
-              "activeSha256": "c8d5df4ba6bdb6aad473e1613a445cc203b7e30d8294d1aaf37b9799eb9ed131"
+              "sha256": "64773932d7a310af9a49563d3d4084690db842ed356130ed4ff6d61d6279dd61",
+              "activeSha256": "64773932d7a310af9a49563d3d4084690db842ed356130ed4ff6d61d6279dd61"
             }
           }
         },
         "skyriver.city.trim": {
-          "count": 13818,
+          "count": 14902,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "b0a201acc539a6b4fb36b35283e87763904be1a5cb94bdfec04f283dea28b153",
+          "matrix": "9814562f827c70e275c4cfe9c63b8131e5f86d9252d69a78b7603a04a95c2a27",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -1812,44 +1804,43 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 13948,
+              "count": 15014,
               "isInstanced": true,
-              "sha256": "2978456425d6a0f76914734d066d5c66cfc60d231574896e5569c9e642d3aa68",
-              "activeSha256": "7499e04c3f2f412175b9d6d57f5ba59322017595f9a95e1cf915f9c56df94e3d"
+              "sha256": "78d7213726c1a40ceb0e14e31f37babc3fd1e1ea2fb33d54ddb42c5c0bfd9897",
+              "activeSha256": "78d7213726c1a40ceb0e14e31f37babc3fd1e1ea2fb33d54ddb42c5c0bfd9897"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 13948,
+              "count": 15014,
               "isInstanced": true,
-              "sha256": "d9c64d26e063e829ec166e6871c9969069e63a32d38dcc2158985bd2a71f44f3",
-              "activeSha256": "7ccf2f9b2e7eba67659be2ed63632a94490f657e340ac4198c5cd5267bfe7573"
+              "sha256": "af1ebbc6ae82585e7237b1044cc79e41dbbfca10ee7d8ccb7ea567b0efce2ece",
+              "activeSha256": "af1ebbc6ae82585e7237b1044cc79e41dbbfca10ee7d8ccb7ea567b0efce2ece"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 13948,
+              "count": 15014,
               "isInstanced": true,
-              "sha256": "c3cab3e1f0964c463394991e03aa03420dd5e102c6746975a2efd2e11fbfd158",
-              "activeSha256": "3c32471eaf059701ec54830fd86a5bfe3afd90038ac5eee3de66e1ee639f7d46"
+              "sha256": "9fb1b07c5ab6cbd8163d06035f04be31ed95eabe42bfe46fb5ca6908635dd295",
+              "activeSha256": "9fb1b07c5ab6cbd8163d06035f04be31ed95eabe42bfe46fb5ca6908635dd295"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 13948,
+              "count": 15014,
               "isInstanced": true,
-              "sha256": "8cd05b14951d6134c8cda5f38576b12606e253fa61de49bc7d830a741ac168a8",
-              "activeSha256": "050874056abdb51383d9d7266233959bc98641046592b6b6e7dc889bdced51d8"
+              "sha256": "c1ab509eda1319f7a0aa1ae375810b10e6d31eec5da255853a14b32cfaea952b",
+              "activeSha256": "c1ab509eda1319f7a0aa1ae375810b10e6d31eec5da255853a14b32cfaea952b"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 13948,
+              "count": 15014,
               "isInstanced": true,
-              "sha256": "b733b5088e5e24933710400eff34f0849bcce6c4e2ed7fb85a42b10e43329614",
-              "activeSha256": "d23e8dbe928b1cfc021e322c69d0a65f5f18c087e78254e1764d96ec12c7b686"
+              "sha256": "6c887df246e17c87ce4d036cf3f3ae770e9dcfd53ce06fa7efbfb5eaad1d9d8e",
+              "activeSha256": "6c887df246e17c87ce4d036cf3f3ae770e9dcfd53ce06fa7efbfb5eaad1d9d8e"
             }
-          },
-          "activeMatrix": "4dfb6dab043b17e53b90e8e14884b6b5e11461ff1c621573ebd2715f475d127e"
+          }
         },
         "skyriver.city.signs": {
-          "count": 406,
+          "count": 356,
           "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
           "matrix": null,
           "attributes": {
@@ -1869,59 +1860,59 @@
             },
             "aCentre": {
               "itemSize": 3,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "2217a819f9cbef432c897b61481c84603cde43dd7470af07101ea48f2470bbab",
-              "activeSha256": "2217a819f9cbef432c897b61481c84603cde43dd7470af07101ea48f2470bbab"
+              "sha256": "93440d7eef1546b1e9d66e7c47164eea60cf420e902b1b62c80ab1ae2aa282c5",
+              "activeSha256": "93440d7eef1546b1e9d66e7c47164eea60cf420e902b1b62c80ab1ae2aa282c5"
             },
             "aNormal": {
               "itemSize": 2,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "e8ba22fbd87d008d45f730afcb4a877ba73424c422b1cb73492939798f50f546",
-              "activeSha256": "e8ba22fbd87d008d45f730afcb4a877ba73424c422b1cb73492939798f50f546"
+              "sha256": "07b4904b6177c3b9305326dbfcd82a86e81d7ecf4ede690c5aaf3074cd739e45",
+              "activeSha256": "07b4904b6177c3b9305326dbfcd82a86e81d7ecf4ede690c5aaf3074cd739e45"
             },
             "aSize": {
               "itemSize": 2,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "847735d32f08f93d82aa598fd7c492210014b99adb5e659189a3bb54ca88596b",
-              "activeSha256": "847735d32f08f93d82aa598fd7c492210014b99adb5e659189a3bb54ca88596b"
+              "sha256": "86781c8af37e34ee7da27c5354567a6f4039750e9365ad9e789c51ab1e01ca36",
+              "activeSha256": "86781c8af37e34ee7da27c5354567a6f4039750e9365ad9e789c51ab1e01ca36"
             },
             "aColor": {
               "itemSize": 3,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "a3b362522080fa2f8f52df034591171ad1772c3248b87f3a8b9be7b45bc13698",
-              "activeSha256": "a3b362522080fa2f8f52df034591171ad1772c3248b87f3a8b9be7b45bc13698"
+              "sha256": "61cceaac843667091a6cfa3c05c7a92fcbdcb8e9bd52074dd4b20a5c929ba088",
+              "activeSha256": "61cceaac843667091a6cfa3c05c7a92fcbdcb8e9bd52074dd4b20a5c929ba088"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "aaaa432ab7bd9ebc757ed9c664d78478c9d0f303196e25feaab3c4e38e1c415a",
-              "activeSha256": "aaaa432ab7bd9ebc757ed9c664d78478c9d0f303196e25feaab3c4e38e1c415a"
+              "sha256": "a44101517ca64f165269a3462e5a66ccd19ba8c0f1d38c439072c7eadaeb8c48",
+              "activeSha256": "a44101517ca64f165269a3462e5a66ccd19ba8c0f1d38c439072c7eadaeb8c48"
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "271044dfd39ae98acd9007991a182ec3683408f7078b44b4d4b9e1c83bd18ae8",
-              "activeSha256": "271044dfd39ae98acd9007991a182ec3683408f7078b44b4d4b9e1c83bd18ae8"
+              "sha256": "545585b1efd9cc81b4e4e434b0bdf2b5711a86fe5a146a3a1e90f36f512b9c29",
+              "activeSha256": "545585b1efd9cc81b4e4e434b0bdf2b5711a86fe5a146a3a1e90f36f512b9c29"
             },
             "aAtlas": {
               "itemSize": 4,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "351d9f31726479dd0bbe5c610197623b9a1e8f7b7f02f19fd2a2e39cc89c645c",
-              "activeSha256": "351d9f31726479dd0bbe5c610197623b9a1e8f7b7f02f19fd2a2e39cc89c645c"
+              "sha256": "2e1ee2c3c8f2b61fa037dd161592610288368a0c882509baf4bcbe71f6dae0ec",
+              "activeSha256": "2e1ee2c3c8f2b61fa037dd161592610288368a0c882509baf4bcbe71f6dae0ec"
             },
             "aDistrictTint": {
               "itemSize": 4,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "72f681a250da7b4ad539bd3214b07998b9b219af9860c5d22caedf5fa812d6a9",
-              "activeSha256": "72f681a250da7b4ad539bd3214b07998b9b219af9860c5d22caedf5fa812d6a9"
+              "sha256": "1a07e7b79542cdfb812edcb8404f2a5b57468967e52cbb396c63a8543d5215af",
+              "activeSha256": "1a07e7b79542cdfb812edcb8404f2a5b57468967e52cbb396c63a8543d5215af"
             }
           }
         },
@@ -1953,26 +1944,25 @@
             }
           }
         }
-      },
-      "lightSourcesHash": "511771f3794dd5e589067204708d160e3af98cd3cfc9462df1a6f86abbe08bb5"
+      }
     },
     {
       "seed": 2147483647,
       "mode": "geometry",
       "identity": {
-        "towers": "b8a3acb9",
-        "towerAttributes": "54dc9fc2",
-        "emissionPolicy": "ae304765",
-        "trims": "557c0a7b",
-        "trimAttributes": "0d687f8e",
-        "signPlacement": "cc7bef46",
-        "signText": "47c0c723",
+        "towers": "4b318ad7",
+        "towerAttributes": "e41d5a90",
+        "emissionPolicy": "13865e98",
+        "trims": "bbd4aec1",
+        "trimAttributes": "2f3a7993",
+        "signPlacement": "cd0e8fb3",
+        "signText": "0ca05e69",
         "impostors": "f1d49a0a",
         "impostorCards": "c364d7f6",
         "counts": {
-          "towers": 6816,
-          "trims": 13818,
-          "signs": 406,
+          "towers": 6707,
+          "trims": 14902,
+          "signs": 356,
           "impostors": 69
         },
         "excludes": [
@@ -1983,42 +1973,42 @@
         ]
       },
       "sourceCounts": {
-        "masses": 6816,
+        "masses": 6707,
         "massesByDistrict": [
-          1858,
-          1554,
-          1348,
-          869,
-          1187
+          1954,
+          1499,
+          1313,
+          822,
+          1119
         ],
-        "trims": 13818,
+        "trims": 14902,
         "trimsByKind": [
           939,
           252,
-          2923,
-          1526,
-          3721,
+          3966,
+          1540,
+          3725,
           59,
-          6,
+          29,
           2108,
           2108,
           176
         ],
         "trimsByDistrict": [
-          3989,
-          3090,
-          2669,
-          1946,
-          2124
+          4304,
+          3309,
+          2884,
+          2069,
+          2336
         ],
-        "ordinarySigns": 364,
+        "ordinarySigns": 306,
         "heroSigns": 42,
         "signsByDistrict": [
-          119,
-          96,
-          88,
-          38,
-          65
+          122,
+          81,
+          62,
+          29,
+          54
         ],
         "heroesByDistrict": [
           11,
@@ -2036,22 +2026,22 @@
           8,
           10
         ],
-        "paneCells": 79382976,
-        "roomCells": 79382976,
+        "paneCells": 81851558,
+        "roomCells": 81851558,
         "meaning": {
           "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
           "trims": "Drawn trim instances after the hero-sign clearance pass.",
           "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
-          "paneCells": "Facade window cells on emitting near-city masses, from side area / (7.2 m x 5.4 m). Equipment is excluded. This is procedural source capacity, not a per-instance population.",
+          "paneCells": "Facade window cells on emitting near-city masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.",
           "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
           "farCards": "R16 impostor card instances in the far-city draw."
         }
       },
       "meshes": {
         "skyriver.city.towers": {
-          "count": 6816,
+          "count": 6707,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "7b8660cda069e99b488d966f514650f42237dc716a12d2269f25ed98e1ab9b8f",
+          "matrix": "c73e400606563ec773322437bf2ebe113798167d7e2fd7fb543b52bbee918dc7",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -2076,73 +2066,73 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "773147f413ef05129086043d1c5ec4bc2d396fb9ed9bbced46fadd07f7d04738",
-              "activeSha256": "773147f413ef05129086043d1c5ec4bc2d396fb9ed9bbced46fadd07f7d04738"
+              "sha256": "32626314ebd682dcafb28c1c022741de2c5cc767c6f8f427cf8c86df4d250928",
+              "activeSha256": "32626314ebd682dcafb28c1c022741de2c5cc767c6f8f427cf8c86df4d250928"
             },
             "aTint": {
               "itemSize": 3,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "cd5bb67b787e9c7c47ffc717cfcab34d426a5524b42d9e0878c78d97615e9d5a",
-              "activeSha256": "cd5bb67b787e9c7c47ffc717cfcab34d426a5524b42d9e0878c78d97615e9d5a"
+              "sha256": "590d47afcc5eff95b0c174900a0abbee07961582cee3453a6675ed0483c9d848",
+              "activeSha256": "590d47afcc5eff95b0c174900a0abbee07961582cee3453a6675ed0483c9d848"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "f11e9c8b51235cee573f4391574f07bed8675f206ce576ffa27978939689646a",
-              "activeSha256": "f11e9c8b51235cee573f4391574f07bed8675f206ce576ffa27978939689646a"
+              "sha256": "d21d63aad932391b603c339c955d62b208fbe569f412c710b50b030f50092368",
+              "activeSha256": "d21d63aad932391b603c339c955d62b208fbe569f412c710b50b030f50092368"
             },
             "aLayer": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "254df78df4760dd773226cbf4eb2f6c9fa086ea0eae8ef4234d2672a38419327",
-              "activeSha256": "254df78df4760dd773226cbf4eb2f6c9fa086ea0eae8ef4234d2672a38419327"
+              "sha256": "88176d1dbc7c3ab5e8824c5859291fe3738f7ca8f10a3d3ca0ef4367da8f3199",
+              "activeSha256": "88176d1dbc7c3ab5e8824c5859291fe3738f7ca8f10a3d3ca0ef4367da8f3199"
             },
             "aBuilding": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "a2df32246f43cec2ca801631cfcbcd38b6d17b0e7c3a1d7181b41747d4da1d6d",
-              "activeSha256": "a2df32246f43cec2ca801631cfcbcd38b6d17b0e7c3a1d7181b41747d4da1d6d"
+              "sha256": "9b80d3d0a23819ca6c21247c67f6ad1159bc6916f451cc05e2fc7c3c47f5d29e",
+              "activeSha256": "9b80d3d0a23819ca6c21247c67f6ad1159bc6916f451cc05e2fc7c3c47f5d29e"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "c870c6ecde6f31a896766db329563af6c7a84d9793f37fa066b74f475eb46e7f",
-              "activeSha256": "c870c6ecde6f31a896766db329563af6c7a84d9793f37fa066b74f475eb46e7f"
+              "sha256": "61f2149356f7227d43fd0d233b271a61a1236f68b78dcc5cb700b8788a06c179",
+              "activeSha256": "61f2149356f7227d43fd0d233b271a61a1236f68b78dcc5cb700b8788a06c179"
             },
             "aEmissionAllowed": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "ca52cf06ce1d62a24240da9c6e2687b784059237cf7dab81c1cfd5c7563fbe15",
-              "activeSha256": "ca52cf06ce1d62a24240da9c6e2687b784059237cf7dab81c1cfd5c7563fbe15"
+              "sha256": "32f60320c8d2a52e1d1b9819ac51147c15d69cd76255ff1106c1defd3b6b4652",
+              "activeSha256": "32f60320c8d2a52e1d1b9819ac51147c15d69cd76255ff1106c1defd3b6b4652"
             },
             "aStepEdges": {
               "itemSize": 2,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "1d185100844510c7ec2d413a99140d894dec96b77580c3ce18351d9c8c75ff13",
-              "activeSha256": "1d185100844510c7ec2d413a99140d894dec96b77580c3ce18351d9c8c75ff13"
+              "sha256": "8ad246fe1f9ac77dcdbc8095d0357edbc70fd5190c3817f703ff2dac16dac185",
+              "activeSha256": "8ad246fe1f9ac77dcdbc8095d0357edbc70fd5190c3817f703ff2dac16dac185"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 6816,
+              "count": 6707,
               "isInstanced": true,
-              "sha256": "d969cb8445a4a477256dce70412789476c60edb0d7cb773c1b9d7f9c1cb9186a",
-              "activeSha256": "d969cb8445a4a477256dce70412789476c60edb0d7cb773c1b9d7f9c1cb9186a"
+              "sha256": "de21ca76bae821e9b979a31b495c58f4017f33b07866c8098e02d17e59c4c0f6",
+              "activeSha256": "de21ca76bae821e9b979a31b495c58f4017f33b07866c8098e02d17e59c4c0f6"
             }
           }
         },
         "skyriver.city.trim": {
-          "count": 13818,
+          "count": 14902,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "b0a201acc539a6b4fb36b35283e87763904be1a5cb94bdfec04f283dea28b153",
+          "matrix": "9814562f827c70e275c4cfe9c63b8131e5f86d9252d69a78b7603a04a95c2a27",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -2167,44 +2157,43 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 13948,
+              "count": 15014,
               "isInstanced": true,
-              "sha256": "2978456425d6a0f76914734d066d5c66cfc60d231574896e5569c9e642d3aa68",
-              "activeSha256": "7499e04c3f2f412175b9d6d57f5ba59322017595f9a95e1cf915f9c56df94e3d"
+              "sha256": "78d7213726c1a40ceb0e14e31f37babc3fd1e1ea2fb33d54ddb42c5c0bfd9897",
+              "activeSha256": "78d7213726c1a40ceb0e14e31f37babc3fd1e1ea2fb33d54ddb42c5c0bfd9897"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 13948,
+              "count": 15014,
               "isInstanced": true,
-              "sha256": "d9c64d26e063e829ec166e6871c9969069e63a32d38dcc2158985bd2a71f44f3",
-              "activeSha256": "7ccf2f9b2e7eba67659be2ed63632a94490f657e340ac4198c5cd5267bfe7573"
+              "sha256": "af1ebbc6ae82585e7237b1044cc79e41dbbfca10ee7d8ccb7ea567b0efce2ece",
+              "activeSha256": "af1ebbc6ae82585e7237b1044cc79e41dbbfca10ee7d8ccb7ea567b0efce2ece"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 13948,
+              "count": 15014,
               "isInstanced": true,
-              "sha256": "c3cab3e1f0964c463394991e03aa03420dd5e102c6746975a2efd2e11fbfd158",
-              "activeSha256": "3c32471eaf059701ec54830fd86a5bfe3afd90038ac5eee3de66e1ee639f7d46"
+              "sha256": "9fb1b07c5ab6cbd8163d06035f04be31ed95eabe42bfe46fb5ca6908635dd295",
+              "activeSha256": "9fb1b07c5ab6cbd8163d06035f04be31ed95eabe42bfe46fb5ca6908635dd295"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 13948,
+              "count": 15014,
               "isInstanced": true,
-              "sha256": "8cd05b14951d6134c8cda5f38576b12606e253fa61de49bc7d830a741ac168a8",
-              "activeSha256": "050874056abdb51383d9d7266233959bc98641046592b6b6e7dc889bdced51d8"
+              "sha256": "c1ab509eda1319f7a0aa1ae375810b10e6d31eec5da255853a14b32cfaea952b",
+              "activeSha256": "c1ab509eda1319f7a0aa1ae375810b10e6d31eec5da255853a14b32cfaea952b"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 13948,
+              "count": 15014,
               "isInstanced": true,
-              "sha256": "b733b5088e5e24933710400eff34f0849bcce6c4e2ed7fb85a42b10e43329614",
-              "activeSha256": "d23e8dbe928b1cfc021e322c69d0a65f5f18c087e78254e1764d96ec12c7b686"
+              "sha256": "6c887df246e17c87ce4d036cf3f3ae770e9dcfd53ce06fa7efbfb5eaad1d9d8e",
+              "activeSha256": "6c887df246e17c87ce4d036cf3f3ae770e9dcfd53ce06fa7efbfb5eaad1d9d8e"
             }
-          },
-          "activeMatrix": "4dfb6dab043b17e53b90e8e14884b6b5e11461ff1c621573ebd2715f475d127e"
+          }
         },
         "skyriver.city.signs": {
-          "count": 406,
+          "count": 356,
           "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
           "matrix": null,
           "attributes": {
@@ -2224,59 +2213,59 @@
             },
             "aCentre": {
               "itemSize": 3,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "2217a819f9cbef432c897b61481c84603cde43dd7470af07101ea48f2470bbab",
-              "activeSha256": "2217a819f9cbef432c897b61481c84603cde43dd7470af07101ea48f2470bbab"
+              "sha256": "93440d7eef1546b1e9d66e7c47164eea60cf420e902b1b62c80ab1ae2aa282c5",
+              "activeSha256": "93440d7eef1546b1e9d66e7c47164eea60cf420e902b1b62c80ab1ae2aa282c5"
             },
             "aNormal": {
               "itemSize": 2,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "e8ba22fbd87d008d45f730afcb4a877ba73424c422b1cb73492939798f50f546",
-              "activeSha256": "e8ba22fbd87d008d45f730afcb4a877ba73424c422b1cb73492939798f50f546"
+              "sha256": "07b4904b6177c3b9305326dbfcd82a86e81d7ecf4ede690c5aaf3074cd739e45",
+              "activeSha256": "07b4904b6177c3b9305326dbfcd82a86e81d7ecf4ede690c5aaf3074cd739e45"
             },
             "aSize": {
               "itemSize": 2,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "847735d32f08f93d82aa598fd7c492210014b99adb5e659189a3bb54ca88596b",
-              "activeSha256": "847735d32f08f93d82aa598fd7c492210014b99adb5e659189a3bb54ca88596b"
+              "sha256": "86781c8af37e34ee7da27c5354567a6f4039750e9365ad9e789c51ab1e01ca36",
+              "activeSha256": "86781c8af37e34ee7da27c5354567a6f4039750e9365ad9e789c51ab1e01ca36"
             },
             "aColor": {
               "itemSize": 3,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "a3b362522080fa2f8f52df034591171ad1772c3248b87f3a8b9be7b45bc13698",
-              "activeSha256": "a3b362522080fa2f8f52df034591171ad1772c3248b87f3a8b9be7b45bc13698"
+              "sha256": "61cceaac843667091a6cfa3c05c7a92fcbdcb8e9bd52074dd4b20a5c929ba088",
+              "activeSha256": "61cceaac843667091a6cfa3c05c7a92fcbdcb8e9bd52074dd4b20a5c929ba088"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "aaaa432ab7bd9ebc757ed9c664d78478c9d0f303196e25feaab3c4e38e1c415a",
-              "activeSha256": "aaaa432ab7bd9ebc757ed9c664d78478c9d0f303196e25feaab3c4e38e1c415a"
+              "sha256": "a44101517ca64f165269a3462e5a66ccd19ba8c0f1d38c439072c7eadaeb8c48",
+              "activeSha256": "a44101517ca64f165269a3462e5a66ccd19ba8c0f1d38c439072c7eadaeb8c48"
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "271044dfd39ae98acd9007991a182ec3683408f7078b44b4d4b9e1c83bd18ae8",
-              "activeSha256": "271044dfd39ae98acd9007991a182ec3683408f7078b44b4d4b9e1c83bd18ae8"
+              "sha256": "545585b1efd9cc81b4e4e434b0bdf2b5711a86fe5a146a3a1e90f36f512b9c29",
+              "activeSha256": "545585b1efd9cc81b4e4e434b0bdf2b5711a86fe5a146a3a1e90f36f512b9c29"
             },
             "aAtlas": {
               "itemSize": 4,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "351d9f31726479dd0bbe5c610197623b9a1e8f7b7f02f19fd2a2e39cc89c645c",
-              "activeSha256": "351d9f31726479dd0bbe5c610197623b9a1e8f7b7f02f19fd2a2e39cc89c645c"
+              "sha256": "2e1ee2c3c8f2b61fa037dd161592610288368a0c882509baf4bcbe71f6dae0ec",
+              "activeSha256": "2e1ee2c3c8f2b61fa037dd161592610288368a0c882509baf4bcbe71f6dae0ec"
             },
             "aDistrictTint": {
               "itemSize": 4,
-              "count": 406,
+              "count": 356,
               "isInstanced": true,
-              "sha256": "72f681a250da7b4ad539bd3214b07998b9b219af9860c5d22caedf5fa812d6a9",
-              "activeSha256": "72f681a250da7b4ad539bd3214b07998b9b219af9860c5d22caedf5fa812d6a9"
+              "sha256": "1a07e7b79542cdfb812edcb8404f2a5b57468967e52cbb396c63a8543d5215af",
+              "activeSha256": "1a07e7b79542cdfb812edcb8404f2a5b57468967e52cbb396c63a8543d5215af"
             }
           }
         },
@@ -2308,26 +2297,25 @@
             }
           }
         }
-      },
-      "lightSourcesHash": "511771f3794dd5e589067204708d160e3af98cd3cfc9462df1a6f86abbe08bb5"
+      }
     },
     {
       "seed": 4294967295,
       "mode": "impostor",
       "identity": {
-        "towers": "bc56b24f",
-        "towerAttributes": "d11d30a1",
-        "emissionPolicy": "74d89228",
-        "trims": "64e1ff2d",
-        "trimAttributes": "0b837652",
-        "signPlacement": "d1aafc76",
-        "signText": "f52631b3",
+        "towers": "86fce178",
+        "towerAttributes": "c8d15b73",
+        "emissionPolicy": "8749bfb5",
+        "trims": "9a162431",
+        "trimAttributes": "40ceaa00",
+        "signPlacement": "7c455267",
+        "signText": "414eeb01",
         "impostors": "8ef69e4b",
         "impostorCards": "42370e99",
         "counts": {
-          "towers": 6761,
-          "trims": 13852,
-          "signs": 355,
+          "towers": 6544,
+          "trims": 14931,
+          "signs": 331,
           "impostors": 70
         },
         "excludes": [
@@ -2338,752 +2326,748 @@
         ]
       },
       "sourceCounts": {
-        "masses": 6761,
+        "masses": 6544,
         "massesByDistrict": [
-          1866,
-          1530,
-          1323,
-          973,
+          1910,
+          1416,
+          1266,
+          929,
+          1023
+        ],
+        "trims": 14931,
+        "trimsByKind": [
+          969,
+          252,
+          4170,
+          1296,
+          3946,
+          58,
+          28,
+          2018,
+          2018,
+          176
+        ],
+        "trimsByDistrict": [
+          3956,
+          3501,
+          3045,
+          2332,
+          2097
+        ],
+        "ordinarySigns": 281,
+        "heroSigns": 42,
+        "signsByDistrict": [
+          127,
+          69,
+          45,
+          35,
+          47
+        ],
+        "heroesByDistrict": [
+          12,
+          12,
+          5,
+          7,
+          6
+        ],
+        "heroSpillSlots": 12,
+        "farCards": 70,
+        "farCardsByDistrict": [
+          19,
+          15,
+          15,
+          11,
+          10
+        ],
+        "paneCells": 82828216,
+        "roomCells": 82828216,
+        "meaning": {
+          "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
+          "trims": "Drawn trim instances after the hero-sign clearance pass.",
+          "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
+          "paneCells": "Facade window cells on emitting near-city masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.",
+          "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
+          "farCards": "R16 impostor card instances in the far-city draw."
+        }
+      },
+      "meshes": {
+        "skyriver.city.towers": {
+          "count": 6544,
+          "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
+          "matrix": "f9f8673cea0f70a5f46dd7dbeeee131714c9c45591d9fac0154c255440135426",
+          "attributes": {
+            "position": {
+              "itemSize": 3,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd",
+              "activeSha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd"
+            },
+            "normal": {
+              "itemSize": 3,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593",
+              "activeSha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593"
+            },
+            "uv": {
+              "itemSize": 2,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a",
+              "activeSha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a"
+            },
+            "aSeed": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "ad49026b7cd597e966842f883ca1eefda8532b3bb57cd96584921b42bbb3097e",
+              "activeSha256": "ad49026b7cd597e966842f883ca1eefda8532b3bb57cd96584921b42bbb3097e"
+            },
+            "aTint": {
+              "itemSize": 3,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "29e90e94ba3a68155eaa1034c32879e04fdbac291546cb6d813c9ba18c1bd5dd",
+              "activeSha256": "29e90e94ba3a68155eaa1034c32879e04fdbac291546cb6d813c9ba18c1bd5dd"
+            },
+            "aSize": {
+              "itemSize": 3,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "60bc26303847a7d7d97dca6a7f95900438aba0ebcb56e270701e919bcc194847",
+              "activeSha256": "60bc26303847a7d7d97dca6a7f95900438aba0ebcb56e270701e919bcc194847"
+            },
+            "aLayer": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "db2c463d6a515f53732cc0a197dbdd27f6e3aad031bbb5498ecd0797343848a3",
+              "activeSha256": "db2c463d6a515f53732cc0a197dbdd27f6e3aad031bbb5498ecd0797343848a3"
+            },
+            "aBuilding": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "1b51c88d4006f5752b2a724432e6aaf085420cc5172545b736b319f79e0f6fcc",
+              "activeSha256": "1b51c88d4006f5752b2a724432e6aaf085420cc5172545b736b319f79e0f6fcc"
+            },
+            "aMaterial": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "e274d5c54cb7fcf0ab22e9a0f34e399c5cef11cadf74c52f8a69022ac1564554",
+              "activeSha256": "e274d5c54cb7fcf0ab22e9a0f34e399c5cef11cadf74c52f8a69022ac1564554"
+            },
+            "aEmissionAllowed": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "5d4b08f95a3eb73b19ebe4f518caedb0ad2e47ad779d55758c45d72e2c903bc0",
+              "activeSha256": "5d4b08f95a3eb73b19ebe4f518caedb0ad2e47ad779d55758c45d72e2c903bc0"
+            },
+            "aStepEdges": {
+              "itemSize": 2,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "ac17801fcba08b14937d41f16d0bc2cac85408e0281795d8bf838d353edf95d0",
+              "activeSha256": "ac17801fcba08b14937d41f16d0bc2cac85408e0281795d8bf838d353edf95d0"
+            },
+            "aDistrict": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "45e7cd2208419efc816c6d46fa62736d084980807ce0b430c6b73c26a7275d07",
+              "activeSha256": "45e7cd2208419efc816c6d46fa62736d084980807ce0b430c6b73c26a7275d07"
+            }
+          }
+        },
+        "skyriver.city.trim": {
+          "count": 14931,
+          "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
+          "matrix": "935ac6b4de6e8aa40f5643030069949305001fd58293433ec1f6fe04660605b0",
+          "attributes": {
+            "position": {
+              "itemSize": 3,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd",
+              "activeSha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd"
+            },
+            "normal": {
+              "itemSize": 3,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593",
+              "activeSha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593"
+            },
+            "uv": {
+              "itemSize": 2,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a",
+              "activeSha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a"
+            },
+            "aSeed": {
+              "itemSize": 1,
+              "count": 15037,
+              "isInstanced": true,
+              "sha256": "733d5f34dfe73b3bfae0f71f95540fbaf3f978e0c1799595ad046418b6ffd2ce",
+              "activeSha256": "733d5f34dfe73b3bfae0f71f95540fbaf3f978e0c1799595ad046418b6ffd2ce"
+            },
+            "aMaterial": {
+              "itemSize": 1,
+              "count": 15037,
+              "isInstanced": true,
+              "sha256": "5d5d638402d27b6a93bfe73477ff81ad96f95dd3c8c4785ae9d73a0381a2cbb5",
+              "activeSha256": "5d5d638402d27b6a93bfe73477ff81ad96f95dd3c8c4785ae9d73a0381a2cbb5"
+            },
+            "aKind": {
+              "itemSize": 1,
+              "count": 15037,
+              "isInstanced": true,
+              "sha256": "93a2e980a6dd0252daf0aaed73bea679a22ad3e93b6763de73c7752f7985e78d",
+              "activeSha256": "93a2e980a6dd0252daf0aaed73bea679a22ad3e93b6763de73c7752f7985e78d"
+            },
+            "aSize": {
+              "itemSize": 3,
+              "count": 15037,
+              "isInstanced": true,
+              "sha256": "2d2d113eb6e40647da896ff91e4354e69bcbd2ea55a02a3bcdec40fec3de5f74",
+              "activeSha256": "2d2d113eb6e40647da896ff91e4354e69bcbd2ea55a02a3bcdec40fec3de5f74"
+            },
+            "aDistrict": {
+              "itemSize": 1,
+              "count": 15037,
+              "isInstanced": true,
+              "sha256": "7703c321bc78cd45132e93038e6b669ed95b867bf392035821a25117b28a3aa5",
+              "activeSha256": "7703c321bc78cd45132e93038e6b669ed95b867bf392035821a25117b28a3aa5"
+            }
+          }
+        },
+        "skyriver.city.signs": {
+          "count": 331,
+          "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
+          "matrix": null,
+          "attributes": {
+            "position": {
+              "itemSize": 3,
+              "count": 4,
+              "isInstanced": false,
+              "sha256": "790d89949ccfb2fa2c3a7bb089a2ee773bc38e58b93ddacf647fa0896b103952",
+              "activeSha256": "790d89949ccfb2fa2c3a7bb089a2ee773bc38e58b93ddacf647fa0896b103952"
+            },
+            "uv": {
+              "itemSize": 2,
+              "count": 4,
+              "isInstanced": false,
+              "sha256": "f3a0a46301c6859e5b64beadee234c4eeec1dec8c4735dc7bf40ea09e762e189",
+              "activeSha256": "f3a0a46301c6859e5b64beadee234c4eeec1dec8c4735dc7bf40ea09e762e189"
+            },
+            "aCentre": {
+              "itemSize": 3,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "6c3432cf1a2be08eed97bc20bc45493f26c9059eea79928382c0956b6cef7f4d",
+              "activeSha256": "6c3432cf1a2be08eed97bc20bc45493f26c9059eea79928382c0956b6cef7f4d"
+            },
+            "aNormal": {
+              "itemSize": 2,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "556b6425a6f5b1f5d5100064a36e088ab4e56710e335aeee0cb52c998a07e5be",
+              "activeSha256": "556b6425a6f5b1f5d5100064a36e088ab4e56710e335aeee0cb52c998a07e5be"
+            },
+            "aSize": {
+              "itemSize": 2,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "eb0c25c86658b4d0f350826fb5188ce9adec40c71b2c412d076eaa4d4fad9b6a",
+              "activeSha256": "eb0c25c86658b4d0f350826fb5188ce9adec40c71b2c412d076eaa4d4fad9b6a"
+            },
+            "aColor": {
+              "itemSize": 3,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "172826ca0d8f6043c3d2d445ae343f30f371329363a5137d50bc9bfe676bd1b4",
+              "activeSha256": "172826ca0d8f6043c3d2d445ae343f30f371329363a5137d50bc9bfe676bd1b4"
+            },
+            "aKind": {
+              "itemSize": 1,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "cc0f57b9844565511edba49fa28c9d2d147ba21305228383af77869bf3d7fc6c",
+              "activeSha256": "cc0f57b9844565511edba49fa28c9d2d147ba21305228383af77869bf3d7fc6c"
+            },
+            "aSeed": {
+              "itemSize": 1,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "5f5ca8f1a5611f577ba30ba04bd7c1f2a1956d872ce7591197e72ed80d89b7df",
+              "activeSha256": "5f5ca8f1a5611f577ba30ba04bd7c1f2a1956d872ce7591197e72ed80d89b7df"
+            },
+            "aAtlas": {
+              "itemSize": 4,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "db3407cbdcbe217f99f2ce3f9c747d9551801e8612c1c047f906651c20e4a944",
+              "activeSha256": "db3407cbdcbe217f99f2ce3f9c747d9551801e8612c1c047f906651c20e4a944"
+            },
+            "aDistrictTint": {
+              "itemSize": 4,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "a447deee9ecc07f1a9141e38b1b9b123ed50a1e0f1462dd16db32d9892af9b01",
+              "activeSha256": "a447deee9ecc07f1a9141e38b1b9b123ed50a1e0f1462dd16db32d9892af9b01"
+            }
+          }
+        },
+        "skyriver.city.impostors": {
+          "count": 70,
+          "index": "668b099db30af4b0b9773a52497c73bca667af4084a84d8ddd703b94890b06fd",
+          "matrix": "70c04e74bb5ad2771c9330b15a8cd187273fbd323d146abb7e298508ac70fc71",
+          "attributes": {
+            "position": {
+              "itemSize": 3,
+              "count": 8,
+              "isInstanced": false,
+              "sha256": "2636e8a334c783a04b2effbb56681152788abd52ed9066e180c135c09589e57d",
+              "activeSha256": "2636e8a334c783a04b2effbb56681152788abd52ed9066e180c135c09589e57d"
+            },
+            "uv": {
+              "itemSize": 2,
+              "count": 8,
+              "isInstanced": false,
+              "sha256": "1e0421f45188da013b4bf20b1fd044feea42e93b83723f4168d3daac8d1a1e56",
+              "activeSha256": "1e0421f45188da013b4bf20b1fd044feea42e93b83723f4168d3daac8d1a1e56"
+            },
+            "aCard": {
+              "itemSize": 4,
+              "count": 70,
+              "isInstanced": true,
+              "sha256": "989f23af2d86aa2ca19f2bb3d65b3daef1a22dd9be5ae00514aed0af033e80cd",
+              "activeSha256": "989f23af2d86aa2ca19f2bb3d65b3daef1a22dd9be5ae00514aed0af033e80cd"
+            }
+          }
+        }
+      }
+    },
+    {
+      "seed": 4294967295,
+      "mode": "geometry",
+      "identity": {
+        "towers": "35d828dc",
+        "towerAttributes": "7067ef59",
+        "emissionPolicy": "4d2562d8",
+        "trims": "9a162431",
+        "trimAttributes": "40ceaa00",
+        "signPlacement": "7c455267",
+        "signText": "414eeb01",
+        "impostors": "8ef69e4b",
+        "impostorCards": "42370e99",
+        "counts": {
+          "towers": 6677,
+          "trims": 14931,
+          "signs": 331,
+          "impostors": 70
+        },
+        "excludes": [
+          "aColor (the drawn source colour)",
+          "aDistrictTint (R22 target hue and saturation)",
+          "aDistrict (R22 district id on towers and trims)",
+          "aCard.w (R22 district id on far cards)"
+        ]
+      },
+      "sourceCounts": {
+        "masses": 6677,
+        "massesByDistrict": [
+          1946,
+          1443,
+          1295,
+          951,
+          1042
+        ],
+        "trims": 14931,
+        "trimsByKind": [
+          969,
+          252,
+          4170,
+          1296,
+          3946,
+          58,
+          28,
+          2018,
+          2018,
+          176
+        ],
+        "trimsByDistrict": [
+          3956,
+          3501,
+          3045,
+          2332,
+          2097
+        ],
+        "ordinarySigns": 281,
+        "heroSigns": 42,
+        "signsByDistrict": [
+          127,
+          69,
+          45,
+          35,
+          47
+        ],
+        "heroesByDistrict": [
+          12,
+          12,
+          5,
+          7,
+          6
+        ],
+        "heroSpillSlots": 12,
+        "farCards": 70,
+        "farCardsByDistrict": [
+          19,
+          15,
+          15,
+          11,
+          10
+        ],
+        "paneCells": 82828216,
+        "roomCells": 82828216,
+        "meaning": {
+          "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
+          "trims": "Drawn trim instances after the hero-sign clearance pass.",
+          "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
+          "paneCells": "Facade window cells on emitting near-city masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.",
+          "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
+          "farCards": "R16 impostor card instances in the far-city draw."
+        }
+      },
+      "meshes": {
+        "skyriver.city.towers": {
+          "count": 6677,
+          "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
+          "matrix": "ea68ed503b3d52cda9d70548ddf3c22d1ca5ac6ca9b3c267f268e24080364a68",
+          "attributes": {
+            "position": {
+              "itemSize": 3,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd",
+              "activeSha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd"
+            },
+            "normal": {
+              "itemSize": 3,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593",
+              "activeSha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593"
+            },
+            "uv": {
+              "itemSize": 2,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a",
+              "activeSha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a"
+            },
+            "aSeed": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "4fa289ed95513915e6089341a4273a10d3d76eeb10b1459e45d284a78a118263",
+              "activeSha256": "4fa289ed95513915e6089341a4273a10d3d76eeb10b1459e45d284a78a118263"
+            },
+            "aTint": {
+              "itemSize": 3,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "5dd6d6bcdca8c76899b20530ddcd15f9b3261ec6293be5fb7ca27ed87fc40cce",
+              "activeSha256": "5dd6d6bcdca8c76899b20530ddcd15f9b3261ec6293be5fb7ca27ed87fc40cce"
+            },
+            "aSize": {
+              "itemSize": 3,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "de1b15514ec67b6c77a6ad3424d12b90475866fdce2b428d3e2356d3d2686186",
+              "activeSha256": "de1b15514ec67b6c77a6ad3424d12b90475866fdce2b428d3e2356d3d2686186"
+            },
+            "aLayer": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "914c59422f5230cd9d4d7437cdcfefb94a929eaab568ac6e7d56df9506aa7e59",
+              "activeSha256": "914c59422f5230cd9d4d7437cdcfefb94a929eaab568ac6e7d56df9506aa7e59"
+            },
+            "aBuilding": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "60422668f97dba45c7990da97f3df541b1171cf268f9e57bcfc40383d179623b",
+              "activeSha256": "60422668f97dba45c7990da97f3df541b1171cf268f9e57bcfc40383d179623b"
+            },
+            "aMaterial": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "542d302453839b6e3810e7d63d98dd36f6a07d02c58608936e5e18e274071023",
+              "activeSha256": "542d302453839b6e3810e7d63d98dd36f6a07d02c58608936e5e18e274071023"
+            },
+            "aEmissionAllowed": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "f24dd2a066d96da360e1f9bf85ea9a58b56f09d67e842ad6f4fafcc3e436db0e",
+              "activeSha256": "f24dd2a066d96da360e1f9bf85ea9a58b56f09d67e842ad6f4fafcc3e436db0e"
+            },
+            "aStepEdges": {
+              "itemSize": 2,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "da108278cb4ffec168365e0195c7cc9259f15762d4446f898f3e134100740386",
+              "activeSha256": "da108278cb4ffec168365e0195c7cc9259f15762d4446f898f3e134100740386"
+            },
+            "aDistrict": {
+              "itemSize": 1,
+              "count": 6677,
+              "isInstanced": true,
+              "sha256": "e5d35d44612a77c1673703232e334979ba329ebdc6e2f7f63b32032b28c1b98b",
+              "activeSha256": "e5d35d44612a77c1673703232e334979ba329ebdc6e2f7f63b32032b28c1b98b"
+            }
+          }
+        },
+        "skyriver.city.trim": {
+          "count": 14931,
+          "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
+          "matrix": "935ac6b4de6e8aa40f5643030069949305001fd58293433ec1f6fe04660605b0",
+          "attributes": {
+            "position": {
+              "itemSize": 3,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd",
+              "activeSha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd"
+            },
+            "normal": {
+              "itemSize": 3,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593",
+              "activeSha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593"
+            },
+            "uv": {
+              "itemSize": 2,
+              "count": 24,
+              "isInstanced": false,
+              "sha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a",
+              "activeSha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a"
+            },
+            "aSeed": {
+              "itemSize": 1,
+              "count": 15037,
+              "isInstanced": true,
+              "sha256": "733d5f34dfe73b3bfae0f71f95540fbaf3f978e0c1799595ad046418b6ffd2ce",
+              "activeSha256": "733d5f34dfe73b3bfae0f71f95540fbaf3f978e0c1799595ad046418b6ffd2ce"
+            },
+            "aMaterial": {
+              "itemSize": 1,
+              "count": 15037,
+              "isInstanced": true,
+              "sha256": "5d5d638402d27b6a93bfe73477ff81ad96f95dd3c8c4785ae9d73a0381a2cbb5",
+              "activeSha256": "5d5d638402d27b6a93bfe73477ff81ad96f95dd3c8c4785ae9d73a0381a2cbb5"
+            },
+            "aKind": {
+              "itemSize": 1,
+              "count": 15037,
+              "isInstanced": true,
+              "sha256": "93a2e980a6dd0252daf0aaed73bea679a22ad3e93b6763de73c7752f7985e78d",
+              "activeSha256": "93a2e980a6dd0252daf0aaed73bea679a22ad3e93b6763de73c7752f7985e78d"
+            },
+            "aSize": {
+              "itemSize": 3,
+              "count": 15037,
+              "isInstanced": true,
+              "sha256": "2d2d113eb6e40647da896ff91e4354e69bcbd2ea55a02a3bcdec40fec3de5f74",
+              "activeSha256": "2d2d113eb6e40647da896ff91e4354e69bcbd2ea55a02a3bcdec40fec3de5f74"
+            },
+            "aDistrict": {
+              "itemSize": 1,
+              "count": 15037,
+              "isInstanced": true,
+              "sha256": "7703c321bc78cd45132e93038e6b669ed95b867bf392035821a25117b28a3aa5",
+              "activeSha256": "7703c321bc78cd45132e93038e6b669ed95b867bf392035821a25117b28a3aa5"
+            }
+          }
+        },
+        "skyriver.city.signs": {
+          "count": 331,
+          "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
+          "matrix": null,
+          "attributes": {
+            "position": {
+              "itemSize": 3,
+              "count": 4,
+              "isInstanced": false,
+              "sha256": "790d89949ccfb2fa2c3a7bb089a2ee773bc38e58b93ddacf647fa0896b103952",
+              "activeSha256": "790d89949ccfb2fa2c3a7bb089a2ee773bc38e58b93ddacf647fa0896b103952"
+            },
+            "uv": {
+              "itemSize": 2,
+              "count": 4,
+              "isInstanced": false,
+              "sha256": "f3a0a46301c6859e5b64beadee234c4eeec1dec8c4735dc7bf40ea09e762e189",
+              "activeSha256": "f3a0a46301c6859e5b64beadee234c4eeec1dec8c4735dc7bf40ea09e762e189"
+            },
+            "aCentre": {
+              "itemSize": 3,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "6c3432cf1a2be08eed97bc20bc45493f26c9059eea79928382c0956b6cef7f4d",
+              "activeSha256": "6c3432cf1a2be08eed97bc20bc45493f26c9059eea79928382c0956b6cef7f4d"
+            },
+            "aNormal": {
+              "itemSize": 2,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "556b6425a6f5b1f5d5100064a36e088ab4e56710e335aeee0cb52c998a07e5be",
+              "activeSha256": "556b6425a6f5b1f5d5100064a36e088ab4e56710e335aeee0cb52c998a07e5be"
+            },
+            "aSize": {
+              "itemSize": 2,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "eb0c25c86658b4d0f350826fb5188ce9adec40c71b2c412d076eaa4d4fad9b6a",
+              "activeSha256": "eb0c25c86658b4d0f350826fb5188ce9adec40c71b2c412d076eaa4d4fad9b6a"
+            },
+            "aColor": {
+              "itemSize": 3,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "172826ca0d8f6043c3d2d445ae343f30f371329363a5137d50bc9bfe676bd1b4",
+              "activeSha256": "172826ca0d8f6043c3d2d445ae343f30f371329363a5137d50bc9bfe676bd1b4"
+            },
+            "aKind": {
+              "itemSize": 1,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "cc0f57b9844565511edba49fa28c9d2d147ba21305228383af77869bf3d7fc6c",
+              "activeSha256": "cc0f57b9844565511edba49fa28c9d2d147ba21305228383af77869bf3d7fc6c"
+            },
+            "aSeed": {
+              "itemSize": 1,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "5f5ca8f1a5611f577ba30ba04bd7c1f2a1956d872ce7591197e72ed80d89b7df",
+              "activeSha256": "5f5ca8f1a5611f577ba30ba04bd7c1f2a1956d872ce7591197e72ed80d89b7df"
+            },
+            "aAtlas": {
+              "itemSize": 4,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "db3407cbdcbe217f99f2ce3f9c747d9551801e8612c1c047f906651c20e4a944",
+              "activeSha256": "db3407cbdcbe217f99f2ce3f9c747d9551801e8612c1c047f906651c20e4a944"
+            },
+            "aDistrictTint": {
+              "itemSize": 4,
+              "count": 331,
+              "isInstanced": true,
+              "sha256": "a447deee9ecc07f1a9141e38b1b9b123ed50a1e0f1462dd16db32d9892af9b01",
+              "activeSha256": "a447deee9ecc07f1a9141e38b1b9b123ed50a1e0f1462dd16db32d9892af9b01"
+            }
+          }
+        },
+        "skyriver.city.impostors": {
+          "count": 70,
+          "index": "668b099db30af4b0b9773a52497c73bca667af4084a84d8ddd703b94890b06fd",
+          "matrix": "70c04e74bb5ad2771c9330b15a8cd187273fbd323d146abb7e298508ac70fc71",
+          "attributes": {
+            "position": {
+              "itemSize": 3,
+              "count": 8,
+              "isInstanced": false,
+              "sha256": "2636e8a334c783a04b2effbb56681152788abd52ed9066e180c135c09589e57d",
+              "activeSha256": "2636e8a334c783a04b2effbb56681152788abd52ed9066e180c135c09589e57d"
+            },
+            "uv": {
+              "itemSize": 2,
+              "count": 8,
+              "isInstanced": false,
+              "sha256": "1e0421f45188da013b4bf20b1fd044feea42e93b83723f4168d3daac8d1a1e56",
+              "activeSha256": "1e0421f45188da013b4bf20b1fd044feea42e93b83723f4168d3daac8d1a1e56"
+            },
+            "aCard": {
+              "itemSize": 4,
+              "count": 70,
+              "isInstanced": true,
+              "sha256": "989f23af2d86aa2ca19f2bb3d65b3daef1a22dd9be5ae00514aed0af033e80cd",
+              "activeSha256": "989f23af2d86aa2ca19f2bb3d65b3daef1a22dd9be5ae00514aed0af033e80cd"
+            }
+          }
+        }
+      }
+    },
+    {
+      "seed": 20240917,
+      "mode": "impostor",
+      "identity": {
+        "towers": "568d2cb9",
+        "towerAttributes": "0e01568b",
+        "emissionPolicy": "5c430458",
+        "trims": "00caec39",
+        "trimAttributes": "4af2be9b",
+        "signPlacement": "b1d5c1f9",
+        "signText": "94169ff6",
+        "impostors": "efa190dd",
+        "impostorCards": "c54c31bc",
+        "counts": {
+          "towers": 6427,
+          "trims": 14901,
+          "signs": 337,
+          "impostors": 72
+        },
+        "excludes": [
+          "aColor (the drawn source colour)",
+          "aDistrictTint (R22 target hue and saturation)",
+          "aDistrict (R22 district id on towers and trims)",
+          "aCard.w (R22 district id on far cards)"
+        ]
+      },
+      "sourceCounts": {
+        "masses": 6427,
+        "massesByDistrict": [
+          1879,
+          1414,
+          1256,
+          809,
           1069
         ],
-        "trims": 13852,
-        "trimsByKind": [
-          969,
-          252,
-          3147,
-          1272,
-          3936,
-          58,
-          6,
-          2018,
-          2018,
-          176
-        ],
-        "trimsByDistrict": [
-          3693,
-          3274,
-          2839,
-          2122,
-          1924
-        ],
-        "ordinarySigns": 313,
-        "heroSigns": 42,
-        "signsByDistrict": [
-          103,
-          101,
-          57,
-          46,
-          48
-        ],
-        "heroesByDistrict": [
-          12,
-          12,
-          5,
-          7,
-          6
-        ],
-        "heroSpillSlots": 12,
-        "farCards": 70,
-        "farCardsByDistrict": [
-          19,
-          15,
-          15,
-          11,
-          10
-        ],
-        "paneCells": 79176837,
-        "roomCells": 79176837,
-        "meaning": {
-          "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
-          "trims": "Drawn trim instances after the hero-sign clearance pass.",
-          "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
-          "paneCells": "Facade window cells on emitting near-city masses, from side area / (7.2 m x 5.4 m). Equipment is excluded. This is procedural source capacity, not a per-instance population.",
-          "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
-          "farCards": "R16 impostor card instances in the far-city draw."
-        }
-      },
-      "meshes": {
-        "skyriver.city.towers": {
-          "count": 6761,
-          "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "b85cc785d317962d7fd18fe5d0e0b7c1832dcc7b5f6514bce02c8e78f27bd24a",
-          "attributes": {
-            "position": {
-              "itemSize": 3,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd",
-              "activeSha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd"
-            },
-            "normal": {
-              "itemSize": 3,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593",
-              "activeSha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593"
-            },
-            "uv": {
-              "itemSize": 2,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a",
-              "activeSha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a"
-            },
-            "aSeed": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "622fe31f341b0f571d5ae5146f5b4f208843f361284e524531920736a6f3d2cb",
-              "activeSha256": "622fe31f341b0f571d5ae5146f5b4f208843f361284e524531920736a6f3d2cb"
-            },
-            "aTint": {
-              "itemSize": 3,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "4cbdf39daeca00708a35458ce2919e2b896ae284315c392ed405f093007c8379",
-              "activeSha256": "4cbdf39daeca00708a35458ce2919e2b896ae284315c392ed405f093007c8379"
-            },
-            "aSize": {
-              "itemSize": 3,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "a22a918fc1646fe8fae54785ff8f8618bd0c8d0ddd78b949280908b83346d143",
-              "activeSha256": "a22a918fc1646fe8fae54785ff8f8618bd0c8d0ddd78b949280908b83346d143"
-            },
-            "aLayer": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "d922feab824d61c57714101452727a570ca72f607d0451f0712472763eecb434",
-              "activeSha256": "d922feab824d61c57714101452727a570ca72f607d0451f0712472763eecb434"
-            },
-            "aBuilding": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "194f61f35965d9757421451e33f86f708250c3be6a99b747eaf2a0c4556b394d",
-              "activeSha256": "194f61f35965d9757421451e33f86f708250c3be6a99b747eaf2a0c4556b394d"
-            },
-            "aMaterial": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "26a1cd0e44aee105bfcf014e0c2f34ca9377b1e9ffd4621b93bfd03b13634bb9",
-              "activeSha256": "26a1cd0e44aee105bfcf014e0c2f34ca9377b1e9ffd4621b93bfd03b13634bb9"
-            },
-            "aEmissionAllowed": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "c4fc1b88e6f309af2fc2100e2da6b4fa41750a88f15ce7cb74b1a0c19a42d80d",
-              "activeSha256": "c4fc1b88e6f309af2fc2100e2da6b4fa41750a88f15ce7cb74b1a0c19a42d80d"
-            },
-            "aStepEdges": {
-              "itemSize": 2,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "eee1e549772fbd22542df77b9d2685a71b72018594d26251276840d7a1fd379c",
-              "activeSha256": "eee1e549772fbd22542df77b9d2685a71b72018594d26251276840d7a1fd379c"
-            },
-            "aDistrict": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "6b578b347293d70e5a0114cdd76eb5874242b5ec631e6266dcffbe3687a58a5f",
-              "activeSha256": "6b578b347293d70e5a0114cdd76eb5874242b5ec631e6266dcffbe3687a58a5f"
-            }
-          }
-        },
-        "skyriver.city.trim": {
-          "count": 13852,
-          "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "2a08bfb337a349fc31e999a3b8a0894d8b78430c61e32b41b6cf3cc1f1b86c59",
-          "attributes": {
-            "position": {
-              "itemSize": 3,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd",
-              "activeSha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd"
-            },
-            "normal": {
-              "itemSize": 3,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593",
-              "activeSha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593"
-            },
-            "uv": {
-              "itemSize": 2,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a",
-              "activeSha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a"
-            },
-            "aSeed": {
-              "itemSize": 1,
-              "count": 13992,
-              "isInstanced": true,
-              "sha256": "1f0f5150d74ab7d52cc7f014287079b8e8d7d28fd0a2fca4ba4e40d1cb0bf6c5",
-              "activeSha256": "e3e87c4d344ba26fcf4ef31cefd17abe5e44cbc09c3689796b531e91b1232435"
-            },
-            "aMaterial": {
-              "itemSize": 1,
-              "count": 13992,
-              "isInstanced": true,
-              "sha256": "272d4b790e8bc64eedf50a4f954c317a76ad8943970cb48233054a97ad989178",
-              "activeSha256": "3424ffbf9f6391824e8092f43cb4d18b214cf34a769865671f96874f60559f7d"
-            },
-            "aKind": {
-              "itemSize": 1,
-              "count": 13992,
-              "isInstanced": true,
-              "sha256": "afd439afd278928ab4f5eac6e05f122fa8b8a61d09c3f0a1e5998033170490b8",
-              "activeSha256": "136e3ec6641e317a348d2aeccfe79f1b1252eddcdb58bb9454935d352e99d233"
-            },
-            "aSize": {
-              "itemSize": 3,
-              "count": 13992,
-              "isInstanced": true,
-              "sha256": "e0dafc1e5217cf8321335dad2c3012ed5dea297c75e2a30eae1c2965ccc9388d",
-              "activeSha256": "dd651ce0cfd2ad9c8e5e9655e0e93a88557e91ed46eadd120d0b4e3839dee569"
-            },
-            "aDistrict": {
-              "itemSize": 1,
-              "count": 13992,
-              "isInstanced": true,
-              "sha256": "b8f42590ba4e9380468c4c6c2c4087b1fdf4ffdeffec44b1f441969c5dad11bb",
-              "activeSha256": "7130ee112f13a86f62a5ad5cc8ad1db1c2a5a74b03fe12481e8e7923c8e0ecff"
-            }
-          },
-          "activeMatrix": "8bbc75b0d63fd139b77514480cb4b8518aa59daeffcea85a549e80f0cd850e59"
-        },
-        "skyriver.city.signs": {
-          "count": 355,
-          "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
-          "matrix": null,
-          "attributes": {
-            "position": {
-              "itemSize": 3,
-              "count": 4,
-              "isInstanced": false,
-              "sha256": "790d89949ccfb2fa2c3a7bb089a2ee773bc38e58b93ddacf647fa0896b103952",
-              "activeSha256": "790d89949ccfb2fa2c3a7bb089a2ee773bc38e58b93ddacf647fa0896b103952"
-            },
-            "uv": {
-              "itemSize": 2,
-              "count": 4,
-              "isInstanced": false,
-              "sha256": "f3a0a46301c6859e5b64beadee234c4eeec1dec8c4735dc7bf40ea09e762e189",
-              "activeSha256": "f3a0a46301c6859e5b64beadee234c4eeec1dec8c4735dc7bf40ea09e762e189"
-            },
-            "aCentre": {
-              "itemSize": 3,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "aeffc7ed1f98a9eb411304aecaa6ede082050b5a6237c149c3b02a12d8b997bc",
-              "activeSha256": "aeffc7ed1f98a9eb411304aecaa6ede082050b5a6237c149c3b02a12d8b997bc"
-            },
-            "aNormal": {
-              "itemSize": 2,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "7d00be1be8e9115d583f2f1fc00bfffc4848b3ca1f689eb54b7bce1084f420b5",
-              "activeSha256": "7d00be1be8e9115d583f2f1fc00bfffc4848b3ca1f689eb54b7bce1084f420b5"
-            },
-            "aSize": {
-              "itemSize": 2,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "b83410321c7bb12dd81da140ead582905f46af8e4100835a5c46832e85188eb0",
-              "activeSha256": "b83410321c7bb12dd81da140ead582905f46af8e4100835a5c46832e85188eb0"
-            },
-            "aColor": {
-              "itemSize": 3,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "ad64062480268a5522e8eedb3f680df27ede5fca20391f695373043cc7b19134",
-              "activeSha256": "ad64062480268a5522e8eedb3f680df27ede5fca20391f695373043cc7b19134"
-            },
-            "aKind": {
-              "itemSize": 1,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "13f6de0ced1e1eb319fa62f60156e63dc09ab8c9762f4a1befaa8c77c3cedb9f",
-              "activeSha256": "13f6de0ced1e1eb319fa62f60156e63dc09ab8c9762f4a1befaa8c77c3cedb9f"
-            },
-            "aSeed": {
-              "itemSize": 1,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "f8b838d7a085d7b256a87a17fe25d4f8517248447d334630132af6f0afffef13",
-              "activeSha256": "f8b838d7a085d7b256a87a17fe25d4f8517248447d334630132af6f0afffef13"
-            },
-            "aAtlas": {
-              "itemSize": 4,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "2d4022c7a14ba8d5c0aa7c4020dd27a43729a2b5f41cdb38cfbe7d4b34393afa",
-              "activeSha256": "2d4022c7a14ba8d5c0aa7c4020dd27a43729a2b5f41cdb38cfbe7d4b34393afa"
-            },
-            "aDistrictTint": {
-              "itemSize": 4,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "1c118b564fd0aba54c79f841e0fa61707beb31c26130718707783181a5b746a0",
-              "activeSha256": "1c118b564fd0aba54c79f841e0fa61707beb31c26130718707783181a5b746a0"
-            }
-          }
-        },
-        "skyriver.city.impostors": {
-          "count": 70,
-          "index": "668b099db30af4b0b9773a52497c73bca667af4084a84d8ddd703b94890b06fd",
-          "matrix": "70c04e74bb5ad2771c9330b15a8cd187273fbd323d146abb7e298508ac70fc71",
-          "attributes": {
-            "position": {
-              "itemSize": 3,
-              "count": 8,
-              "isInstanced": false,
-              "sha256": "2636e8a334c783a04b2effbb56681152788abd52ed9066e180c135c09589e57d",
-              "activeSha256": "2636e8a334c783a04b2effbb56681152788abd52ed9066e180c135c09589e57d"
-            },
-            "uv": {
-              "itemSize": 2,
-              "count": 8,
-              "isInstanced": false,
-              "sha256": "1e0421f45188da013b4bf20b1fd044feea42e93b83723f4168d3daac8d1a1e56",
-              "activeSha256": "1e0421f45188da013b4bf20b1fd044feea42e93b83723f4168d3daac8d1a1e56"
-            },
-            "aCard": {
-              "itemSize": 4,
-              "count": 70,
-              "isInstanced": true,
-              "sha256": "989f23af2d86aa2ca19f2bb3d65b3daef1a22dd9be5ae00514aed0af033e80cd",
-              "activeSha256": "989f23af2d86aa2ca19f2bb3d65b3daef1a22dd9be5ae00514aed0af033e80cd"
-            }
-          }
-        }
-      },
-      "lightSourcesHash": "e70992b3722d1771d1c6927db3b61a63985098ba7b70e6bda9b007f75cba674c"
-    },
-    {
-      "seed": 4294967295,
-      "mode": "geometry",
-      "identity": {
-        "towers": "7811025b",
-        "towerAttributes": "5bbe4dc3",
-        "emissionPolicy": "e330e2c5",
-        "trims": "64e1ff2d",
-        "trimAttributes": "0b837652",
-        "signPlacement": "d1aafc76",
-        "signText": "f52631b3",
-        "impostors": "8ef69e4b",
-        "impostorCards": "42370e99",
-        "counts": {
-          "towers": 6894,
-          "trims": 13852,
-          "signs": 355,
-          "impostors": 70
-        },
-        "excludes": [
-          "aColor (the drawn source colour)",
-          "aDistrictTint (R22 target hue and saturation)",
-          "aDistrict (R22 district id on towers and trims)",
-          "aCard.w (R22 district id on far cards)"
-        ]
-      },
-      "sourceCounts": {
-        "masses": 6894,
-        "massesByDistrict": [
-          1902,
-          1557,
-          1352,
-          995,
-          1088
-        ],
-        "trims": 13852,
-        "trimsByKind": [
-          969,
-          252,
-          3147,
-          1272,
-          3936,
-          58,
-          6,
-          2018,
-          2018,
-          176
-        ],
-        "trimsByDistrict": [
-          3693,
-          3274,
-          2839,
-          2122,
-          1924
-        ],
-        "ordinarySigns": 313,
-        "heroSigns": 42,
-        "signsByDistrict": [
-          103,
-          101,
-          57,
-          46,
-          48
-        ],
-        "heroesByDistrict": [
-          12,
-          12,
-          5,
-          7,
-          6
-        ],
-        "heroSpillSlots": 12,
-        "farCards": 70,
-        "farCardsByDistrict": [
-          19,
-          15,
-          15,
-          11,
-          10
-        ],
-        "paneCells": 79176837,
-        "roomCells": 79176837,
-        "meaning": {
-          "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
-          "trims": "Drawn trim instances after the hero-sign clearance pass.",
-          "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
-          "paneCells": "Facade window cells on emitting near-city masses, from side area / (7.2 m x 5.4 m). Equipment is excluded. This is procedural source capacity, not a per-instance population.",
-          "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
-          "farCards": "R16 impostor card instances in the far-city draw."
-        }
-      },
-      "meshes": {
-        "skyriver.city.towers": {
-          "count": 6894,
-          "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "329a1582a45fec5eba89d21ba03de2d7fb4710ed9f17f3e0ea5690b7aab9091f",
-          "attributes": {
-            "position": {
-              "itemSize": 3,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd",
-              "activeSha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd"
-            },
-            "normal": {
-              "itemSize": 3,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593",
-              "activeSha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593"
-            },
-            "uv": {
-              "itemSize": 2,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a",
-              "activeSha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a"
-            },
-            "aSeed": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "ae460543d8edb5f85daac0b29171cccc045b8da450502ca26a42592b6f36718a",
-              "activeSha256": "ae460543d8edb5f85daac0b29171cccc045b8da450502ca26a42592b6f36718a"
-            },
-            "aTint": {
-              "itemSize": 3,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "4098978bea1b94075e9156c3524b03e5a5732a284675dfe4fd67834a0e544d5b",
-              "activeSha256": "4098978bea1b94075e9156c3524b03e5a5732a284675dfe4fd67834a0e544d5b"
-            },
-            "aSize": {
-              "itemSize": 3,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "1afef9c8ffce038072822345107bf2b60da01d23061e52ad64c6e0653cf64353",
-              "activeSha256": "1afef9c8ffce038072822345107bf2b60da01d23061e52ad64c6e0653cf64353"
-            },
-            "aLayer": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "07369c983c096434ebc2c2efe35750ae858afc83e0761f3310171ab957d1f4bb",
-              "activeSha256": "07369c983c096434ebc2c2efe35750ae858afc83e0761f3310171ab957d1f4bb"
-            },
-            "aBuilding": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "e6108793e31659cc7cef36def593a70cce428135dddbb96c3c6f9a4e2af52c1b",
-              "activeSha256": "e6108793e31659cc7cef36def593a70cce428135dddbb96c3c6f9a4e2af52c1b"
-            },
-            "aMaterial": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "048534c3d2f4156f28f386217f475f0e4774e8554a4254082360576a8269e189",
-              "activeSha256": "048534c3d2f4156f28f386217f475f0e4774e8554a4254082360576a8269e189"
-            },
-            "aEmissionAllowed": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "5122e06779997d2dce421ec7deec1ffd0129dbbc39fef5d861ac37fe2e442c75",
-              "activeSha256": "5122e06779997d2dce421ec7deec1ffd0129dbbc39fef5d861ac37fe2e442c75"
-            },
-            "aStepEdges": {
-              "itemSize": 2,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "eee1e549772fbd22542df77b9d2685a71b72018594d26251276840d7a1fd379c",
-              "activeSha256": "eee1e549772fbd22542df77b9d2685a71b72018594d26251276840d7a1fd379c"
-            },
-            "aDistrict": {
-              "itemSize": 1,
-              "count": 6894,
-              "isInstanced": true,
-              "sha256": "bfbcbf52e1d0fb72dba03446b15d2247b9978fb9de4babe1f366c89e9f8118e6",
-              "activeSha256": "bfbcbf52e1d0fb72dba03446b15d2247b9978fb9de4babe1f366c89e9f8118e6"
-            }
-          }
-        },
-        "skyriver.city.trim": {
-          "count": 13852,
-          "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "2a08bfb337a349fc31e999a3b8a0894d8b78430c61e32b41b6cf3cc1f1b86c59",
-          "attributes": {
-            "position": {
-              "itemSize": 3,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd",
-              "activeSha256": "684624d0687cbb7ce0a1119f1588586e3d1d758cf5bee26b78af640572a1e1bd"
-            },
-            "normal": {
-              "itemSize": 3,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593",
-              "activeSha256": "cf38d80691f04d52b9686807b830aec77584c7ecdc0ceed56144923548dd5593"
-            },
-            "uv": {
-              "itemSize": 2,
-              "count": 24,
-              "isInstanced": false,
-              "sha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a",
-              "activeSha256": "9acbda3fe508de1f96b8f061ef5888cfba15a3e6ae752467e73665e4dfe3182a"
-            },
-            "aSeed": {
-              "itemSize": 1,
-              "count": 13992,
-              "isInstanced": true,
-              "sha256": "1f0f5150d74ab7d52cc7f014287079b8e8d7d28fd0a2fca4ba4e40d1cb0bf6c5",
-              "activeSha256": "e3e87c4d344ba26fcf4ef31cefd17abe5e44cbc09c3689796b531e91b1232435"
-            },
-            "aMaterial": {
-              "itemSize": 1,
-              "count": 13992,
-              "isInstanced": true,
-              "sha256": "272d4b790e8bc64eedf50a4f954c317a76ad8943970cb48233054a97ad989178",
-              "activeSha256": "3424ffbf9f6391824e8092f43cb4d18b214cf34a769865671f96874f60559f7d"
-            },
-            "aKind": {
-              "itemSize": 1,
-              "count": 13992,
-              "isInstanced": true,
-              "sha256": "afd439afd278928ab4f5eac6e05f122fa8b8a61d09c3f0a1e5998033170490b8",
-              "activeSha256": "136e3ec6641e317a348d2aeccfe79f1b1252eddcdb58bb9454935d352e99d233"
-            },
-            "aSize": {
-              "itemSize": 3,
-              "count": 13992,
-              "isInstanced": true,
-              "sha256": "e0dafc1e5217cf8321335dad2c3012ed5dea297c75e2a30eae1c2965ccc9388d",
-              "activeSha256": "dd651ce0cfd2ad9c8e5e9655e0e93a88557e91ed46eadd120d0b4e3839dee569"
-            },
-            "aDistrict": {
-              "itemSize": 1,
-              "count": 13992,
-              "isInstanced": true,
-              "sha256": "b8f42590ba4e9380468c4c6c2c4087b1fdf4ffdeffec44b1f441969c5dad11bb",
-              "activeSha256": "7130ee112f13a86f62a5ad5cc8ad1db1c2a5a74b03fe12481e8e7923c8e0ecff"
-            }
-          },
-          "activeMatrix": "8bbc75b0d63fd139b77514480cb4b8518aa59daeffcea85a549e80f0cd850e59"
-        },
-        "skyriver.city.signs": {
-          "count": 355,
-          "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
-          "matrix": null,
-          "attributes": {
-            "position": {
-              "itemSize": 3,
-              "count": 4,
-              "isInstanced": false,
-              "sha256": "790d89949ccfb2fa2c3a7bb089a2ee773bc38e58b93ddacf647fa0896b103952",
-              "activeSha256": "790d89949ccfb2fa2c3a7bb089a2ee773bc38e58b93ddacf647fa0896b103952"
-            },
-            "uv": {
-              "itemSize": 2,
-              "count": 4,
-              "isInstanced": false,
-              "sha256": "f3a0a46301c6859e5b64beadee234c4eeec1dec8c4735dc7bf40ea09e762e189",
-              "activeSha256": "f3a0a46301c6859e5b64beadee234c4eeec1dec8c4735dc7bf40ea09e762e189"
-            },
-            "aCentre": {
-              "itemSize": 3,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "aeffc7ed1f98a9eb411304aecaa6ede082050b5a6237c149c3b02a12d8b997bc",
-              "activeSha256": "aeffc7ed1f98a9eb411304aecaa6ede082050b5a6237c149c3b02a12d8b997bc"
-            },
-            "aNormal": {
-              "itemSize": 2,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "7d00be1be8e9115d583f2f1fc00bfffc4848b3ca1f689eb54b7bce1084f420b5",
-              "activeSha256": "7d00be1be8e9115d583f2f1fc00bfffc4848b3ca1f689eb54b7bce1084f420b5"
-            },
-            "aSize": {
-              "itemSize": 2,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "b83410321c7bb12dd81da140ead582905f46af8e4100835a5c46832e85188eb0",
-              "activeSha256": "b83410321c7bb12dd81da140ead582905f46af8e4100835a5c46832e85188eb0"
-            },
-            "aColor": {
-              "itemSize": 3,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "ad64062480268a5522e8eedb3f680df27ede5fca20391f695373043cc7b19134",
-              "activeSha256": "ad64062480268a5522e8eedb3f680df27ede5fca20391f695373043cc7b19134"
-            },
-            "aKind": {
-              "itemSize": 1,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "13f6de0ced1e1eb319fa62f60156e63dc09ab8c9762f4a1befaa8c77c3cedb9f",
-              "activeSha256": "13f6de0ced1e1eb319fa62f60156e63dc09ab8c9762f4a1befaa8c77c3cedb9f"
-            },
-            "aSeed": {
-              "itemSize": 1,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "f8b838d7a085d7b256a87a17fe25d4f8517248447d334630132af6f0afffef13",
-              "activeSha256": "f8b838d7a085d7b256a87a17fe25d4f8517248447d334630132af6f0afffef13"
-            },
-            "aAtlas": {
-              "itemSize": 4,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "2d4022c7a14ba8d5c0aa7c4020dd27a43729a2b5f41cdb38cfbe7d4b34393afa",
-              "activeSha256": "2d4022c7a14ba8d5c0aa7c4020dd27a43729a2b5f41cdb38cfbe7d4b34393afa"
-            },
-            "aDistrictTint": {
-              "itemSize": 4,
-              "count": 355,
-              "isInstanced": true,
-              "sha256": "1c118b564fd0aba54c79f841e0fa61707beb31c26130718707783181a5b746a0",
-              "activeSha256": "1c118b564fd0aba54c79f841e0fa61707beb31c26130718707783181a5b746a0"
-            }
-          }
-        },
-        "skyriver.city.impostors": {
-          "count": 70,
-          "index": "668b099db30af4b0b9773a52497c73bca667af4084a84d8ddd703b94890b06fd",
-          "matrix": "70c04e74bb5ad2771c9330b15a8cd187273fbd323d146abb7e298508ac70fc71",
-          "attributes": {
-            "position": {
-              "itemSize": 3,
-              "count": 8,
-              "isInstanced": false,
-              "sha256": "2636e8a334c783a04b2effbb56681152788abd52ed9066e180c135c09589e57d",
-              "activeSha256": "2636e8a334c783a04b2effbb56681152788abd52ed9066e180c135c09589e57d"
-            },
-            "uv": {
-              "itemSize": 2,
-              "count": 8,
-              "isInstanced": false,
-              "sha256": "1e0421f45188da013b4bf20b1fd044feea42e93b83723f4168d3daac8d1a1e56",
-              "activeSha256": "1e0421f45188da013b4bf20b1fd044feea42e93b83723f4168d3daac8d1a1e56"
-            },
-            "aCard": {
-              "itemSize": 4,
-              "count": 70,
-              "isInstanced": true,
-              "sha256": "989f23af2d86aa2ca19f2bb3d65b3daef1a22dd9be5ae00514aed0af033e80cd",
-              "activeSha256": "989f23af2d86aa2ca19f2bb3d65b3daef1a22dd9be5ae00514aed0af033e80cd"
-            }
-          }
-        }
-      },
-      "lightSourcesHash": "e70992b3722d1771d1c6927db3b61a63985098ba7b70e6bda9b007f75cba674c"
-    },
-    {
-      "seed": 20240917,
-      "mode": "impostor",
-      "identity": {
-        "towers": "1fc2b111",
-        "towerAttributes": "23009914",
-        "emissionPolicy": "bf73fb65",
-        "trims": "47c55837",
-        "trimAttributes": "401e6e42",
-        "signPlacement": "aa90af55",
-        "signText": "397bd817",
-        "impostors": "efa190dd",
-        "impostorCards": "c54c31bc",
-        "counts": {
-          "towers": 6550,
-          "trims": 13872,
-          "signs": 400,
-          "impostors": 72
-        },
-        "excludes": [
-          "aColor (the drawn source colour)",
-          "aDistrictTint (R22 target hue and saturation)",
-          "aDistrict (R22 district id on towers and trims)",
-          "aCard.w (R22 district id on far cards)"
-        ]
-      },
-      "sourceCounts": {
-        "masses": 6550,
-        "massesByDistrict": [
-          1814,
-          1503,
-          1283,
-          828,
-          1122
-        ],
-        "trims": 13872,
+        "trims": 14901,
         "trimsByKind": [
           941,
           255,
-          2984,
-          1370,
+          3978,
+          1391,
           3726,
           66,
-          6,
+          20,
           2174,
           2174,
           176
         ],
         "trimsByDistrict": [
-          3889,
-          3340,
-          2512,
-          1947,
-          2184
+          4123,
+          3608,
+          2695,
+          2100,
+          2375
         ],
-        "ordinarySigns": 358,
+        "ordinarySigns": 287,
         "heroSigns": 42,
         "signsByDistrict": [
-          144,
-          85,
-          62,
-          46,
-          63
+          118,
+          76,
+          50,
+          35,
+          50
         ],
         "heroesByDistrict": [
           13,
@@ -3101,22 +3085,22 @@
           7,
           14
         ],
-        "paneCells": 79354977,
-        "roomCells": 79354977,
+        "paneCells": 81670009,
+        "roomCells": 81670009,
         "meaning": {
           "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
           "trims": "Drawn trim instances after the hero-sign clearance pass.",
           "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
-          "paneCells": "Facade window cells on emitting near-city masses, from side area / (7.2 m x 5.4 m). Equipment is excluded. This is procedural source capacity, not a per-instance population.",
+          "paneCells": "Facade window cells on emitting near-city masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.",
           "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
           "farCards": "R16 impostor card instances in the far-city draw."
         }
       },
       "meshes": {
         "skyriver.city.towers": {
-          "count": 6550,
+          "count": 6427,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "a274345d277fc95db17a6e22423898342ea1379a081f0b99b788626aae708e09",
+          "matrix": "601d0de8e5bf15fce8527aa6ca2c8986ee010a00a0821a39263436ab34eed716",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -3141,73 +3125,73 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "81687bca14856956caad506da6ad688c571e4ac439bb6ff5bd957513a46ea77e",
-              "activeSha256": "81687bca14856956caad506da6ad688c571e4ac439bb6ff5bd957513a46ea77e"
+              "sha256": "efe8c1b7380545c9c32e7d9072d35fb8886d8caedd07e9971005fb1aa27ba858",
+              "activeSha256": "efe8c1b7380545c9c32e7d9072d35fb8886d8caedd07e9971005fb1aa27ba858"
             },
             "aTint": {
               "itemSize": 3,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "18555a827c63d5476e7d886a7eb3899dfcf8dcbe788dabd39b94c9701b88afff",
-              "activeSha256": "18555a827c63d5476e7d886a7eb3899dfcf8dcbe788dabd39b94c9701b88afff"
+              "sha256": "1428cddf629d4111765a5d9150ec4891ce219db4ff93ca0bd0ca8b53f921a6b2",
+              "activeSha256": "1428cddf629d4111765a5d9150ec4891ce219db4ff93ca0bd0ca8b53f921a6b2"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "b17e5f46a93f3351214ed4c68631ed54695ac5f11eec3ab716f00fbe48cf10b1",
-              "activeSha256": "b17e5f46a93f3351214ed4c68631ed54695ac5f11eec3ab716f00fbe48cf10b1"
+              "sha256": "3d5709c0d93e5f4b69693873c5dffddd4bd47cf360560c4a8274e943231ca5c6",
+              "activeSha256": "3d5709c0d93e5f4b69693873c5dffddd4bd47cf360560c4a8274e943231ca5c6"
             },
             "aLayer": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "af8cb90e2acde30ed976586075ef0e60c18e5e88de1a51d7e52cd0d9889e3267",
-              "activeSha256": "af8cb90e2acde30ed976586075ef0e60c18e5e88de1a51d7e52cd0d9889e3267"
+              "sha256": "e7369d51669c9a3b9b50f207a4af7c87337b0c54db555324d440cae9b98ca79b",
+              "activeSha256": "e7369d51669c9a3b9b50f207a4af7c87337b0c54db555324d440cae9b98ca79b"
             },
             "aBuilding": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "0ee3bde4a5b0a19d32f6202a5198d67cbdc670a0e9a75715fc128663c7226ab1",
-              "activeSha256": "0ee3bde4a5b0a19d32f6202a5198d67cbdc670a0e9a75715fc128663c7226ab1"
+              "sha256": "43a28def11b675079b75b11d1b1be19b805f7e6ec0060324921ae152de022ef6",
+              "activeSha256": "43a28def11b675079b75b11d1b1be19b805f7e6ec0060324921ae152de022ef6"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "57704464f685d6735f8e6ff2f3a37ed912f30c3a5bc57ac892816a2a612daa0b",
-              "activeSha256": "57704464f685d6735f8e6ff2f3a37ed912f30c3a5bc57ac892816a2a612daa0b"
+              "sha256": "a49a4c298d1b5742da1997d07d3164dfc4d4a6cda63f27eb1a02a1c695efce4a",
+              "activeSha256": "a49a4c298d1b5742da1997d07d3164dfc4d4a6cda63f27eb1a02a1c695efce4a"
             },
             "aEmissionAllowed": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "a477791cd3f37fb4f6c51ed2be9a362157ce8206d381a6e7a73187923710b81c",
-              "activeSha256": "a477791cd3f37fb4f6c51ed2be9a362157ce8206d381a6e7a73187923710b81c"
+              "sha256": "d8eeab6daad6af7232ddbe8ecf9d4def08bb795cd6b7f9806c5e692152c6e21e",
+              "activeSha256": "d8eeab6daad6af7232ddbe8ecf9d4def08bb795cd6b7f9806c5e692152c6e21e"
             },
             "aStepEdges": {
               "itemSize": 2,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "f56926f6ef559c536437cb2d63b56ec18549c8ec41ecd890185a9e44fc41efa5",
-              "activeSha256": "f56926f6ef559c536437cb2d63b56ec18549c8ec41ecd890185a9e44fc41efa5"
+              "sha256": "c2375b3b180e4f8b246c92b0f80268deb0da3f3f7c1cec9412ba7ad3ce3e2ca8",
+              "activeSha256": "c2375b3b180e4f8b246c92b0f80268deb0da3f3f7c1cec9412ba7ad3ce3e2ca8"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "b583c0cf7a58dbfb50fe4b7f713df203c3ac06bdecfb253d18098eb7c287c78f",
-              "activeSha256": "b583c0cf7a58dbfb50fe4b7f713df203c3ac06bdecfb253d18098eb7c287c78f"
+              "sha256": "5b099b4f7df127b15f9c6765c285c36825e902cef0343123fb53fa292a97dcc8",
+              "activeSha256": "5b099b4f7df127b15f9c6765c285c36825e902cef0343123fb53fa292a97dcc8"
             }
           }
         },
         "skyriver.city.trim": {
-          "count": 13872,
+          "count": 14901,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "5afc42b813027fe6e0137934c76e524e8bd417dedf5349b70b4fdcc285e2a211",
+          "matrix": "1edb99420973eb41e765ba70d0ccbd8ce3b6578d32f6e84ada91a878eb511660",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -3232,44 +3216,43 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 14011,
+              "count": 15023,
               "isInstanced": true,
-              "sha256": "56a4719e84861e5b554d928f8575c490e1c0f001d1242be7f32311fd9e469c4b",
-              "activeSha256": "f757203bb8dcd2a1a6cff68b7b093cdf3ddf2c2ea169d7b9e5a75f6cf3b173a3"
+              "sha256": "a2e0b9e6d4f94f67c2ca4121355ad407ddc1fcd5ce166e61aa4d266f586b97b6",
+              "activeSha256": "a2e0b9e6d4f94f67c2ca4121355ad407ddc1fcd5ce166e61aa4d266f586b97b6"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 14011,
+              "count": 15023,
               "isInstanced": true,
-              "sha256": "9289d8bc5c355a1f3f1a39537bfd9e7aa1ea03e4928070944ca35705c85b6ee9",
-              "activeSha256": "2b6ce0fe4474fa42ba2bb8ae2b325d1112571f252c0e9b3ca8968dc5ff65807e"
+              "sha256": "9b9553c794a4fd39e4204b11faff0829903e72fd8dc14a2fa8cdf4571b3b9b5e",
+              "activeSha256": "9b9553c794a4fd39e4204b11faff0829903e72fd8dc14a2fa8cdf4571b3b9b5e"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 14011,
+              "count": 15023,
               "isInstanced": true,
-              "sha256": "82ea26012a823d7871b581c49038ef2ff789135f32c3735e984643ddfed5d216",
-              "activeSha256": "f0b7fd3bd868167b0c7cfa46a5d22078091032d1b6e94e0aa313892e71474355"
+              "sha256": "4cdacc781b18cc242c5c34b0e842747ad27c48dbcc78b6e9a6a1ba7fa4eca9fe",
+              "activeSha256": "4cdacc781b18cc242c5c34b0e842747ad27c48dbcc78b6e9a6a1ba7fa4eca9fe"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 14011,
+              "count": 15023,
               "isInstanced": true,
-              "sha256": "b04376d6897dbc1dc4833131eedbabfa765dddce4f98bdc856f7b649f0e871cc",
-              "activeSha256": "2a698f871b7e8abf1a5411bf611e4a3a5afd8c239f6b7da37f39176d6a669f76"
+              "sha256": "313d9cc84ad859c3c070220783ccd997681308ec1804e155d9279bdef25c9b0d",
+              "activeSha256": "313d9cc84ad859c3c070220783ccd997681308ec1804e155d9279bdef25c9b0d"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 14011,
+              "count": 15023,
               "isInstanced": true,
-              "sha256": "003254c254e5eafdac9beac13f2561eb5b1663639238a3f2fcfd00bc131d4efc",
-              "activeSha256": "669f8b85883676d310fc964e41a237184f50c66deb071febe2293ce61786a0d4"
+              "sha256": "5a8a771fb911649c35e70ad4a7a686973d18d96f36add6b7eb06abe8237ca91d",
+              "activeSha256": "5a8a771fb911649c35e70ad4a7a686973d18d96f36add6b7eb06abe8237ca91d"
             }
-          },
-          "activeMatrix": "c187751ba9ec962ee1b71366a36602d2b341f08c7e28c371b1b3fc26ab4fe3b2"
+          }
         },
         "skyriver.city.signs": {
-          "count": 400,
+          "count": 337,
           "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
           "matrix": null,
           "attributes": {
@@ -3289,59 +3272,59 @@
             },
             "aCentre": {
               "itemSize": 3,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "01ed8a8ecb7d70efc1e740d9a3082201b1286e0ff61376079f895e3e35ac4839",
-              "activeSha256": "01ed8a8ecb7d70efc1e740d9a3082201b1286e0ff61376079f895e3e35ac4839"
+              "sha256": "f44e4a75325fd57fb6c7e197a21bb482c44963e0acb1c8410a52e31343283fbd",
+              "activeSha256": "f44e4a75325fd57fb6c7e197a21bb482c44963e0acb1c8410a52e31343283fbd"
             },
             "aNormal": {
               "itemSize": 2,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "e49ae70317af6548ff9ff780d7ee43bf4e89a4c3df6191da6bd4ff6a52b6460b",
-              "activeSha256": "e49ae70317af6548ff9ff780d7ee43bf4e89a4c3df6191da6bd4ff6a52b6460b"
+              "sha256": "567c61a8ca2f3694256e9b5e5c7dc315d0cad807aa939721f624e7a3e94b7fbe",
+              "activeSha256": "567c61a8ca2f3694256e9b5e5c7dc315d0cad807aa939721f624e7a3e94b7fbe"
             },
             "aSize": {
               "itemSize": 2,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "5d6443de3e6d796698bb7ebdb79d937010db073ee341fe8746960846211a06e6",
-              "activeSha256": "5d6443de3e6d796698bb7ebdb79d937010db073ee341fe8746960846211a06e6"
+              "sha256": "2f6e9cacefd3c02312c9c7b4ed6490aa86b152eced7bd9df6a36db0895654dcd",
+              "activeSha256": "2f6e9cacefd3c02312c9c7b4ed6490aa86b152eced7bd9df6a36db0895654dcd"
             },
             "aColor": {
               "itemSize": 3,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "c2f3e0a3c448eca09ee41410d2b4d693913fa5cb263ae0e774b6cd25114c350a",
-              "activeSha256": "c2f3e0a3c448eca09ee41410d2b4d693913fa5cb263ae0e774b6cd25114c350a"
+              "sha256": "4ecadd1ba2e7ed98d8794a58c4d30380bd78b5bd9b55b6ceb92a9f1681765f8d",
+              "activeSha256": "4ecadd1ba2e7ed98d8794a58c4d30380bd78b5bd9b55b6ceb92a9f1681765f8d"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "0b93eec1799436081fd87c70f1171d58367462ab29532e458993e3ddc26e9edb",
-              "activeSha256": "0b93eec1799436081fd87c70f1171d58367462ab29532e458993e3ddc26e9edb"
+              "sha256": "72a0955ae60d8206b2e8299b2a720376b0b1e97165c3402fd498eba5320742cd",
+              "activeSha256": "72a0955ae60d8206b2e8299b2a720376b0b1e97165c3402fd498eba5320742cd"
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "a4c624c3930af562752675cd915595b7ab80eea109abe49b10765ac6ef57f134",
-              "activeSha256": "a4c624c3930af562752675cd915595b7ab80eea109abe49b10765ac6ef57f134"
+              "sha256": "70d9d86030924f4e3f62fd565b821afad9268abeed56ffe2a8bf2eac2ea1e70f",
+              "activeSha256": "70d9d86030924f4e3f62fd565b821afad9268abeed56ffe2a8bf2eac2ea1e70f"
             },
             "aAtlas": {
               "itemSize": 4,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "19695d08a55c7e82364fdd3b950ebb739c7350d07b026bd0cce3a910833a20f7",
-              "activeSha256": "19695d08a55c7e82364fdd3b950ebb739c7350d07b026bd0cce3a910833a20f7"
+              "sha256": "770cda6b5ff1ac9602e46999c001f7ae2eb55bf64c1b316ee7899ccfb8ad883e",
+              "activeSha256": "770cda6b5ff1ac9602e46999c001f7ae2eb55bf64c1b316ee7899ccfb8ad883e"
             },
             "aDistrictTint": {
               "itemSize": 4,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "08f6a90fb20952840cc8b723621a72ed12a07815c654a6452c5c4226d0e8cba1",
-              "activeSha256": "08f6a90fb20952840cc8b723621a72ed12a07815c654a6452c5c4226d0e8cba1"
+              "sha256": "1628da3e580a997f55d5c6fa9e27ded4c032a77d5170d1617f9bbe3a54d4b855",
+              "activeSha256": "1628da3e580a997f55d5c6fa9e27ded4c032a77d5170d1617f9bbe3a54d4b855"
             }
           }
         },
@@ -3373,26 +3356,25 @@
             }
           }
         }
-      },
-      "lightSourcesHash": "9baa426ac2a3854daefaae1186bfd14e494b8d5f8007406daa41fe59b6285d66"
+      }
     },
     {
       "seed": 20240917,
       "mode": "geometry",
       "identity": {
-        "towers": "7230331f",
-        "towerAttributes": "079fdb78",
-        "emissionPolicy": "41696768",
-        "trims": "47c55837",
-        "trimAttributes": "401e6e42",
-        "signPlacement": "aa90af55",
-        "signText": "397bd817",
+        "towers": "35536c43",
+        "towerAttributes": "7e2ab3c3",
+        "emissionPolicy": "400740d5",
+        "trims": "00caec39",
+        "trimAttributes": "4af2be9b",
+        "signPlacement": "b1d5c1f9",
+        "signText": "94169ff6",
         "impostors": "efa190dd",
         "impostorCards": "c54c31bc",
         "counts": {
-          "towers": 6675,
-          "trims": 13872,
-          "signs": 400,
+          "towers": 6552,
+          "trims": 14901,
+          "signs": 337,
           "impostors": 72
         },
         "excludes": [
@@ -3403,42 +3385,42 @@
         ]
       },
       "sourceCounts": {
-        "masses": 6675,
+        "masses": 6552,
         "massesByDistrict": [
-          1847,
-          1534,
-          1308,
-          839,
-          1147
+          1912,
+          1445,
+          1281,
+          820,
+          1094
         ],
-        "trims": 13872,
+        "trims": 14901,
         "trimsByKind": [
           941,
           255,
-          2984,
-          1370,
+          3978,
+          1391,
           3726,
           66,
-          6,
+          20,
           2174,
           2174,
           176
         ],
         "trimsByDistrict": [
-          3889,
-          3340,
-          2512,
-          1947,
-          2184
+          4123,
+          3608,
+          2695,
+          2100,
+          2375
         ],
-        "ordinarySigns": 358,
+        "ordinarySigns": 287,
         "heroSigns": 42,
         "signsByDistrict": [
-          144,
-          85,
-          62,
-          46,
-          63
+          118,
+          76,
+          50,
+          35,
+          50
         ],
         "heroesByDistrict": [
           13,
@@ -3456,22 +3438,22 @@
           7,
           14
         ],
-        "paneCells": 79354977,
-        "roomCells": 79354977,
+        "paneCells": 81670009,
+        "roomCells": 81670009,
         "meaning": {
           "masses": "Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).",
           "trims": "Drawn trim instances after the hero-sign clearance pass.",
           "signs": "Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.",
-          "paneCells": "Facade window cells on emitting near-city masses, from side area / (7.2 m x 5.4 m). Equipment is excluded. This is procedural source capacity, not a per-instance population.",
+          "paneCells": "Facade window cells on emitting near-city masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.",
           "roomCells": "The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.",
           "farCards": "R16 impostor card instances in the far-city draw."
         }
       },
       "meshes": {
         "skyriver.city.towers": {
-          "count": 6675,
+          "count": 6552,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "e937bebb6c0b23d2a0cc828ae2aaab24d646897db4088886c10bbf3a7a952632",
+          "matrix": "993f8643d6099d7b1a7b2854b18bea0fe0fb0ea5829b933fe85ea83c22fa5c15",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -3496,73 +3478,73 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "2c63f5594fdab5deb75d43b6f96c90e10aef72351dd20eea96478a7bb3300ff0",
-              "activeSha256": "2c63f5594fdab5deb75d43b6f96c90e10aef72351dd20eea96478a7bb3300ff0"
+              "sha256": "951d60bda835265438e0a8344ed50b3f58cadc97fa67418e3791c5e0cbef3946",
+              "activeSha256": "951d60bda835265438e0a8344ed50b3f58cadc97fa67418e3791c5e0cbef3946"
             },
             "aTint": {
               "itemSize": 3,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "134d437bddd2ff399e958f033839ab9554a5170927d2f60f89b5b4155ec17ad3",
-              "activeSha256": "134d437bddd2ff399e958f033839ab9554a5170927d2f60f89b5b4155ec17ad3"
+              "sha256": "97a7a0bb464716fdc0c1c8165d805e7deb65744e721aaa93962a45622a7a9fb5",
+              "activeSha256": "97a7a0bb464716fdc0c1c8165d805e7deb65744e721aaa93962a45622a7a9fb5"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "349791a0f81d54576b83c5f29208223cde0d95e23e6bde09653dde1afbb806a8",
-              "activeSha256": "349791a0f81d54576b83c5f29208223cde0d95e23e6bde09653dde1afbb806a8"
+              "sha256": "73b3d945690d87ef2552220a4f70b27103915474e3c9b1d6f827c4ead09dedf1",
+              "activeSha256": "73b3d945690d87ef2552220a4f70b27103915474e3c9b1d6f827c4ead09dedf1"
             },
             "aLayer": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "a98f9a402fa0c284fd3a90bd6235fde2934caae21ba0b67235470154294d5363",
-              "activeSha256": "a98f9a402fa0c284fd3a90bd6235fde2934caae21ba0b67235470154294d5363"
+              "sha256": "b3b215123ee50169de72e68e829d52aa8eacd50238662244d538d41e9b2488b4",
+              "activeSha256": "b3b215123ee50169de72e68e829d52aa8eacd50238662244d538d41e9b2488b4"
             },
             "aBuilding": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "4817ebf5bdcb48995b636b54b11d3361f108f78f4fcd4083bdd32235c69b5bd3",
-              "activeSha256": "4817ebf5bdcb48995b636b54b11d3361f108f78f4fcd4083bdd32235c69b5bd3"
+              "sha256": "047e065384285cfb7948ede1ac23f2aba9f13df41b892131fc2134a471887f6f",
+              "activeSha256": "047e065384285cfb7948ede1ac23f2aba9f13df41b892131fc2134a471887f6f"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "3e8b009b331b257758de6609225a6e893606e9f7bbb8fc4f03a9ff7928f326bb",
-              "activeSha256": "3e8b009b331b257758de6609225a6e893606e9f7bbb8fc4f03a9ff7928f326bb"
+              "sha256": "170afa6312633faa2b83736746679b78ab26bb94759f98428ce93bf6c1041b04",
+              "activeSha256": "170afa6312633faa2b83736746679b78ab26bb94759f98428ce93bf6c1041b04"
             },
             "aEmissionAllowed": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "3f55dcb8d524bc8ce4ad8e936bfd6746ffc2453eb74eb9b4c0f7557f8a5f203b",
-              "activeSha256": "3f55dcb8d524bc8ce4ad8e936bfd6746ffc2453eb74eb9b4c0f7557f8a5f203b"
+              "sha256": "ebf910aad86bb6bc96d5130e921bccd9869d00191b05b910ee4a3cdaa48f7b7d",
+              "activeSha256": "ebf910aad86bb6bc96d5130e921bccd9869d00191b05b910ee4a3cdaa48f7b7d"
             },
             "aStepEdges": {
               "itemSize": 2,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "f56926f6ef559c536437cb2d63b56ec18549c8ec41ecd890185a9e44fc41efa5",
-              "activeSha256": "f56926f6ef559c536437cb2d63b56ec18549c8ec41ecd890185a9e44fc41efa5"
+              "sha256": "c892002997f09ea375c086899df7ce2708e063d0ad15b3372ffe4b26d5eb65e8",
+              "activeSha256": "c892002997f09ea375c086899df7ce2708e063d0ad15b3372ffe4b26d5eb65e8"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 6675,
+              "count": 6552,
               "isInstanced": true,
-              "sha256": "ecb0c5f56856a01d9786e98ce02c6b98c48ed2ae1beed87ba36f79218cf9d660",
-              "activeSha256": "ecb0c5f56856a01d9786e98ce02c6b98c48ed2ae1beed87ba36f79218cf9d660"
+              "sha256": "ca8aa5894d2782e18f13c246929e87876901b8836b889854e3ad97d73500bf8a",
+              "activeSha256": "ca8aa5894d2782e18f13c246929e87876901b8836b889854e3ad97d73500bf8a"
             }
           }
         },
         "skyriver.city.trim": {
-          "count": 13872,
+          "count": 14901,
           "index": "7d2c65fffb490f18b89d5d949a36ac6fe37f052789bdc3ad49759abb3ecd0898",
-          "matrix": "5afc42b813027fe6e0137934c76e524e8bd417dedf5349b70b4fdcc285e2a211",
+          "matrix": "1edb99420973eb41e765ba70d0ccbd8ce3b6578d32f6e84ada91a878eb511660",
           "attributes": {
             "position": {
               "itemSize": 3,
@@ -3587,44 +3569,43 @@
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 14011,
+              "count": 15023,
               "isInstanced": true,
-              "sha256": "56a4719e84861e5b554d928f8575c490e1c0f001d1242be7f32311fd9e469c4b",
-              "activeSha256": "f757203bb8dcd2a1a6cff68b7b093cdf3ddf2c2ea169d7b9e5a75f6cf3b173a3"
+              "sha256": "a2e0b9e6d4f94f67c2ca4121355ad407ddc1fcd5ce166e61aa4d266f586b97b6",
+              "activeSha256": "a2e0b9e6d4f94f67c2ca4121355ad407ddc1fcd5ce166e61aa4d266f586b97b6"
             },
             "aMaterial": {
               "itemSize": 1,
-              "count": 14011,
+              "count": 15023,
               "isInstanced": true,
-              "sha256": "9289d8bc5c355a1f3f1a39537bfd9e7aa1ea03e4928070944ca35705c85b6ee9",
-              "activeSha256": "2b6ce0fe4474fa42ba2bb8ae2b325d1112571f252c0e9b3ca8968dc5ff65807e"
+              "sha256": "9b9553c794a4fd39e4204b11faff0829903e72fd8dc14a2fa8cdf4571b3b9b5e",
+              "activeSha256": "9b9553c794a4fd39e4204b11faff0829903e72fd8dc14a2fa8cdf4571b3b9b5e"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 14011,
+              "count": 15023,
               "isInstanced": true,
-              "sha256": "82ea26012a823d7871b581c49038ef2ff789135f32c3735e984643ddfed5d216",
-              "activeSha256": "f0b7fd3bd868167b0c7cfa46a5d22078091032d1b6e94e0aa313892e71474355"
+              "sha256": "4cdacc781b18cc242c5c34b0e842747ad27c48dbcc78b6e9a6a1ba7fa4eca9fe",
+              "activeSha256": "4cdacc781b18cc242c5c34b0e842747ad27c48dbcc78b6e9a6a1ba7fa4eca9fe"
             },
             "aSize": {
               "itemSize": 3,
-              "count": 14011,
+              "count": 15023,
               "isInstanced": true,
-              "sha256": "b04376d6897dbc1dc4833131eedbabfa765dddce4f98bdc856f7b649f0e871cc",
-              "activeSha256": "2a698f871b7e8abf1a5411bf611e4a3a5afd8c239f6b7da37f39176d6a669f76"
+              "sha256": "313d9cc84ad859c3c070220783ccd997681308ec1804e155d9279bdef25c9b0d",
+              "activeSha256": "313d9cc84ad859c3c070220783ccd997681308ec1804e155d9279bdef25c9b0d"
             },
             "aDistrict": {
               "itemSize": 1,
-              "count": 14011,
+              "count": 15023,
               "isInstanced": true,
-              "sha256": "003254c254e5eafdac9beac13f2561eb5b1663639238a3f2fcfd00bc131d4efc",
-              "activeSha256": "669f8b85883676d310fc964e41a237184f50c66deb071febe2293ce61786a0d4"
+              "sha256": "5a8a771fb911649c35e70ad4a7a686973d18d96f36add6b7eb06abe8237ca91d",
+              "activeSha256": "5a8a771fb911649c35e70ad4a7a686973d18d96f36add6b7eb06abe8237ca91d"
             }
-          },
-          "activeMatrix": "c187751ba9ec962ee1b71366a36602d2b341f08c7e28c371b1b3fc26ab4fe3b2"
+          }
         },
         "skyriver.city.signs": {
-          "count": 400,
+          "count": 337,
           "index": "e6681333c21d3bedc5c5d4ea4503e8acc5b95e8d8e2aabffd97d12425a145443",
           "matrix": null,
           "attributes": {
@@ -3644,59 +3625,59 @@
             },
             "aCentre": {
               "itemSize": 3,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "01ed8a8ecb7d70efc1e740d9a3082201b1286e0ff61376079f895e3e35ac4839",
-              "activeSha256": "01ed8a8ecb7d70efc1e740d9a3082201b1286e0ff61376079f895e3e35ac4839"
+              "sha256": "f44e4a75325fd57fb6c7e197a21bb482c44963e0acb1c8410a52e31343283fbd",
+              "activeSha256": "f44e4a75325fd57fb6c7e197a21bb482c44963e0acb1c8410a52e31343283fbd"
             },
             "aNormal": {
               "itemSize": 2,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "e49ae70317af6548ff9ff780d7ee43bf4e89a4c3df6191da6bd4ff6a52b6460b",
-              "activeSha256": "e49ae70317af6548ff9ff780d7ee43bf4e89a4c3df6191da6bd4ff6a52b6460b"
+              "sha256": "567c61a8ca2f3694256e9b5e5c7dc315d0cad807aa939721f624e7a3e94b7fbe",
+              "activeSha256": "567c61a8ca2f3694256e9b5e5c7dc315d0cad807aa939721f624e7a3e94b7fbe"
             },
             "aSize": {
               "itemSize": 2,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "5d6443de3e6d796698bb7ebdb79d937010db073ee341fe8746960846211a06e6",
-              "activeSha256": "5d6443de3e6d796698bb7ebdb79d937010db073ee341fe8746960846211a06e6"
+              "sha256": "2f6e9cacefd3c02312c9c7b4ed6490aa86b152eced7bd9df6a36db0895654dcd",
+              "activeSha256": "2f6e9cacefd3c02312c9c7b4ed6490aa86b152eced7bd9df6a36db0895654dcd"
             },
             "aColor": {
               "itemSize": 3,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "c2f3e0a3c448eca09ee41410d2b4d693913fa5cb263ae0e774b6cd25114c350a",
-              "activeSha256": "c2f3e0a3c448eca09ee41410d2b4d693913fa5cb263ae0e774b6cd25114c350a"
+              "sha256": "4ecadd1ba2e7ed98d8794a58c4d30380bd78b5bd9b55b6ceb92a9f1681765f8d",
+              "activeSha256": "4ecadd1ba2e7ed98d8794a58c4d30380bd78b5bd9b55b6ceb92a9f1681765f8d"
             },
             "aKind": {
               "itemSize": 1,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "0b93eec1799436081fd87c70f1171d58367462ab29532e458993e3ddc26e9edb",
-              "activeSha256": "0b93eec1799436081fd87c70f1171d58367462ab29532e458993e3ddc26e9edb"
+              "sha256": "72a0955ae60d8206b2e8299b2a720376b0b1e97165c3402fd498eba5320742cd",
+              "activeSha256": "72a0955ae60d8206b2e8299b2a720376b0b1e97165c3402fd498eba5320742cd"
             },
             "aSeed": {
               "itemSize": 1,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "a4c624c3930af562752675cd915595b7ab80eea109abe49b10765ac6ef57f134",
-              "activeSha256": "a4c624c3930af562752675cd915595b7ab80eea109abe49b10765ac6ef57f134"
+              "sha256": "70d9d86030924f4e3f62fd565b821afad9268abeed56ffe2a8bf2eac2ea1e70f",
+              "activeSha256": "70d9d86030924f4e3f62fd565b821afad9268abeed56ffe2a8bf2eac2ea1e70f"
             },
             "aAtlas": {
               "itemSize": 4,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "19695d08a55c7e82364fdd3b950ebb739c7350d07b026bd0cce3a910833a20f7",
-              "activeSha256": "19695d08a55c7e82364fdd3b950ebb739c7350d07b026bd0cce3a910833a20f7"
+              "sha256": "770cda6b5ff1ac9602e46999c001f7ae2eb55bf64c1b316ee7899ccfb8ad883e",
+              "activeSha256": "770cda6b5ff1ac9602e46999c001f7ae2eb55bf64c1b316ee7899ccfb8ad883e"
             },
             "aDistrictTint": {
               "itemSize": 4,
-              "count": 400,
+              "count": 337,
               "isInstanced": true,
-              "sha256": "08f6a90fb20952840cc8b723621a72ed12a07815c654a6452c5c4226d0e8cba1",
-              "activeSha256": "08f6a90fb20952840cc8b723621a72ed12a07815c654a6452c5c4226d0e8cba1"
+              "sha256": "1628da3e580a997f55d5c6fa9e27ded4c032a77d5170d1617f9bbe3a54d4b855",
+              "activeSha256": "1628da3e580a997f55d5c6fa9e27ded4c032a77d5170d1617f9bbe3a54d4b855"
             }
           }
         },
@@ -3728,8 +3709,7 @@
             }
           }
         }
-      },
-      "lightSourcesHash": "9baa426ac2a3854daefaae1186bfd14e494b8d5f8007406daa41fe59b6285d66"
+      }
     }
   ]
 }

@@ -7,7 +7,7 @@ import { presentCityLayout } from '../src/render/presentationLayout';
 import { createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
 import {
   deriveImpostorAttributes, impostorFlow, impostorPosition, newImpostorFlowReport,
-  IMPOSTOR_PATHS, STREAMS,
+  IMPOSTOR_PATHS, IMPOSTOR_PATH_COUNT, IMPOSTOR_RINGS, STREAMS,
 } from '../src/render/trafficStreams';
 
 const columns = ['streamArcPhaseSeed', 'row', 'flow', 'route', 'appearance'] as const;
@@ -15,49 +15,133 @@ const sizes = { streamArcPhaseSeed: 4, row: 1, flow: 4, route: 4, appearance: 1 
 const population = 20000;
 const records = [
   {
-    seed: 424242,
-    counts: [2813, 1500, 2113, 2111, 1533, 2381, 1966, 1955, 788, 782, 656, 552, 464, 386],
-    hashes: {
-      streamArcPhaseSeed: '64a1bdac8de3b1277c99e9ae45ac9ac6f99cf9be207a99b1088580c8d1031d4c',
-      row: '88724d5856f15d643168f3f79660a5447a958aa87a3ab873567c6f910d332273',
-      flow: '11c01d1f646f4fa17647c8660532817b1276f0622c13fb117d94e1a5cfa208b8',
-      route: '980d6e8360d8115e9e2b9ab18947dd05f4370b80108808105cc4e7f17d930330',
-      appearance: 'c84a5b54b0baa20f608407a2c211a5d3863cc927a43d90afa27440f9f497601d',
-    },
+    "seed": 424242,
+    "counts": [
+      1543,
+      856,
+      1225,
+      1146,
+      872,
+      1338,
+      1120,
+      1100,
+      788,
+      782,
+      656,
+      552,
+      464,
+      386,
+      1270,
+      1313,
+      1260,
+      1194,
+      1162,
+      973
+    ],
+    "hashes": {
+      "streamArcPhaseSeed": "85b1a0b7045a61cbadac4f2bd94dbf7dc289383b14bae3202f11efa71aa80a13",
+      "row": "88724d5856f15d643168f3f79660a5447a958aa87a3ab873567c6f910d332273",
+      "flow": "52a7b2f98ccaef24fc9e8810e76e002abc2616ac66a32273e430b6063d607bc7",
+      "route": "36d7c1567046406c5544310eacfbe3e1b452ba5e1466eabd3b6e01630cdbb74a",
+      "appearance": "aad5e5fce2820f15336bec8de09ab40b6b05b3416e6b73dbf4ab50a5e0b8bd97"
+    }
   },
   {
-    seed: 0,
-    counts: [2800, 1534, 2120, 2112, 1368, 2435, 1990, 2058, 803, 714, 583, 584, 504, 395],
-    hashes: {
-      streamArcPhaseSeed: 'd2f3112194d92079237f71433206551b71614295dabb66e78401441e4a3547db',
-      row: '37b6f97bbd489b20198e52b8f1f41967c81de1b9e0695f69edaceeec9394058f',
-      flow: 'd8092ad21b0a544708418867d85bd67d4f573008e060768d4cb0397929994c1f',
-      route: '2d3abecc449775650ff1a56fcdc46f19a9af76eb32f4733892bc0179cf58cde8',
-      appearance: '4b88c48bdc435fedda6e46121ae643022fd7ab59010472703512e03950c55492',
-    },
+    "seed": 0,
+    "counts": [
+      1536,
+      848,
+      1170,
+      1167,
+      732,
+      1325,
+      1108,
+      1121,
+      803,
+      714,
+      583,
+      584,
+      504,
+      395,
+      1264,
+      1431,
+      1231,
+      1218,
+      1176,
+      1090
+    ],
+    "hashes": {
+      "streamArcPhaseSeed": "7ff2955dcfa15cee3ae54c39a236e9dfb1921818a7d434e368e48e8be5e47171",
+      "row": "37b6f97bbd489b20198e52b8f1f41967c81de1b9e0695f69edaceeec9394058f",
+      "flow": "0e6a2ad02302972f66a15f5c1b3ae2fc97836db142144a551622cc686bc75ab7",
+      "route": "f03d91c29b847d34df71ecc5a9f4e8795709dc803df06eb16d1fa97a5816ec0b",
+      "appearance": "fae3e0c5a3b32279828e56686e7feeedec26538acc3b5bdbfdc8291e29c171f8"
+    }
   },
   {
-    seed: 2147483647,
-    counts: [2780, 1438, 2148, 2159, 1404, 2483, 2002, 1958, 819, 773, 607, 607, 457, 365],
-    hashes: {
-      streamArcPhaseSeed: '5f5a4c6a68c4f1e3ed6941a08d42bf42293f29b85a94ef1cc9955de5a64629d9',
-      row: '6ca26df3f27fa9377c586247bd498a4868005b4e37edfe6cbb1cf6fc0bd1ac13',
-      flow: '92942eb1036acd973431bff0296abd66ee8b4cfb36bc056db6ebac7ed275648f',
-      route: '9d6743e58ecf6806045eb64ca6a4d10ffb90003077a93ceabce775da9cf127f5',
-      appearance: 'f0a402a58d42b50115e4a25fef570be35aff74ff7e75f2cb8be95d6394672f19',
-    },
+    "seed": 2147483647,
+    "counts": [
+      1563,
+      800,
+      1173,
+      1225,
+      773,
+      1386,
+      1086,
+      1084,
+      819,
+      773,
+      607,
+      607,
+      457,
+      365,
+      1217,
+      1400,
+      1207,
+      1208,
+      1225,
+      1025
+    ],
+    "hashes": {
+      "streamArcPhaseSeed": "b6f8b688901719f877c84f3b058c9367fd07e636475a7a3506195c72f60c7bcd",
+      "row": "6ca26df3f27fa9377c586247bd498a4868005b4e37edfe6cbb1cf6fc0bd1ac13",
+      "flow": "2fc11a30f576d8cec30e6b45bd3c8abb1177e54e66454923451cc1ed62dc2c59",
+      "route": "fc65d65e56ce9c7b7385eb928f649b5a8d7c457a951947e8db14bdfbbd6a5152",
+      "appearance": "e57602cc74aa286b2a2cbc6979b54b11e536bb5775a13228b234b24b93fdc559"
+    }
   },
   {
-    seed: 4294967295,
-    counts: [2777, 1467, 2153, 2056, 1454, 2449, 1927, 1971, 798, 829, 690, 567, 479, 383],
-    hashes: {
-      streamArcPhaseSeed: 'cd954c5e01fe2d20e27c3a5989989f524a3c5de19285c8311c72473ab0d46b59',
-      row: '2fba128e29f25016adc80d56e745580f279b45f79defdc457e7ceb891311e530',
-      flow: 'c0eeea3606e9e7edfbe79ee037dc321449f0f4f73459e24e3f59d559f72fc4bb',
-      route: 'c263c6a7beeca4ca3cdc5fe598d8ca0f20123bd9a6f2e18d277ade626087a579',
-      appearance: '7a76f5942835ef865a5eef48bc1011be8bfacb33b52572ba9edc0004d1998e10',
-    },
-  },
+    "seed": 4294967295,
+    "counts": [
+      1527,
+      796,
+      1194,
+      1133,
+      798,
+      1363,
+      1095,
+      1133,
+      798,
+      829,
+      690,
+      567,
+      479,
+      383,
+      1250,
+      1420,
+      1195,
+      1283,
+      1081,
+      986
+    ],
+    "hashes": {
+      "streamArcPhaseSeed": "138896b8444b294a51a8fbe58d94355ce25806c0a8839d845532c8ac211033da",
+      "row": "2fba128e29f25016adc80d56e745580f279b45f79defdc457e7ceb891311e530",
+      "flow": "e22f81bcf3fd717c2ceaa5cb271caf0ee98a67b79db9034c1a5840b4af20b51e",
+      "route": "a5f5c4c86d0ff3a00bf11a403d5ad781b49aa0b0bc8fceb20fcdb0e151e7e1d6",
+      "appearance": "ddd58f22dd7eac766c97b4ae958ab5cc988745d8ce039e7647e83b2b67ac5787"
+    }
+  }
 ];
 
 function hash(array: Float32Array): string {
@@ -66,19 +150,18 @@ function hash(array: Float32Array): string {
 
 describe('City impostor placement', () => {
   it.each(records)('keeps exact seeded paths and attributes for seed $seed', record => {
-    const attrs = deriveImpostorAttributes(record.seed, population, undefined, 'city');
-    const repeated = deriveImpostorAttributes(record.seed, population, undefined, 'city');
-    const counts = new Array<number>(IMPOSTOR_PATHS.length).fill(0);
+    const attrs = deriveImpostorAttributes(record.seed, population);
+    const repeated = deriveImpostorAttributes(record.seed, population);
+    const counts = new Array<number>(IMPOSTOR_PATH_COUNT).fill(0);
     let ringCount = 0;
     for (let i = 0; i < population; i += 1) {
       const path = attrs.streamArcPhaseSeed[i * 4]!;
       expect(Number.isInteger(path)).toBe(true);
       expect(path).toBeGreaterThanOrEqual(0);
       if (path >= IMPOSTOR_PATHS.length) ringCount += 1;
-      else counts[path] += 1;
+      counts[path] += 1;
     }
-    expect(attrs.placement).toBe('city');
-    expect(ringCount).toBe(0);
+    expect(ringCount).toBe(record.counts.slice(IMPOSTOR_PATHS.length).reduce((sum, n) => sum + n, 0));
     expect(counts).toEqual(record.counts);
     expect(counts.reduce((sum, value) => sum + value, 0)).toBe(population);
     for (const column of columns) {
@@ -86,7 +169,7 @@ describe('City impostor placement', () => {
       expect(hash(repeated[column])).toBe(hash(attrs[column]));
     }
     for (const count of [0, 1, 17, 600, 1400, 2000, 17600]) {
-      const prefix = deriveImpostorAttributes(record.seed, count, undefined, 'city');
+      const prefix = deriveImpostorAttributes(record.seed, count);
       for (const column of columns) {
         expect(hash(prefix[column])).toBe(hash(attrs[column].subarray(0, count * sizes[column])));
       }
@@ -143,8 +226,60 @@ describe('City impostor placement', () => {
     expect(outsideAltitude).toBe(0);
   });
 
+  it('keeps the seeded ring identity in the source and the flow report', () => {
+    const attrs = deriveImpostorAttributes(424242, 2000);
+    const report = newImpostorFlowReport();
+    let rings = 0;
+    for (let i = 0; i < attrs.count; i += 1) {
+      impostorFlow(attrs, i, 2, report);
+      expect(report.path).toBe(attrs.streamArcPhaseSeed[i * 4]);
+      if (report.path >= IMPOSTOR_PATHS.length) {
+        rings += 1;
+        expect(report.kind).toBe('ring');
+      } else {
+        expect(report.kind).not.toBe('ring');
+        expect(report.traits.bakedRowA).toBe(attrs.route[i * 4]);
+      }
+    }
+    expect(rings).toBe(705);
+  });
+
+  it('binds the canyon and upper ring altitude records and clears drawn masses', () => {
+    const field = createMassField(presentCityLayout(deriveCityLayout(424242)));
+    const attrs = deriveImpostorAttributes(424242, 4000);
+    const pose = { x: 0, y: 0, z: 0, dx: 0, dz: 0, dy: 0 };
+    let samples = 0;
+    let collisions = 0;
+    const extrema = { canyon: [Infinity, -Infinity], ring: [Infinity, -Infinity] };
+    let outsideRingBand = 0;
+    let invalidPoses = 0;
+    for (let i = 0; i < attrs.count; i += 1) {
+      for (let time = 0; time < 120; time += 4) {
+        impostorPosition(attrs, i, time, pose);
+        if (!Object.values(pose).every(Number.isFinite)) invalidPoses += 1;
+        if (field.gap(pose.x, pose.y, pose.z) < 0) collisions += 1;
+        const path = attrs.streamArcPhaseSeed[i * 4]!;
+        const kind = path < IMPOSTOR_PATHS.length ? 'canyon' : 'ring';
+        extrema[kind][0] = Math.min(extrema[kind][0]!, pose.y);
+        extrema[kind][1] = Math.max(extrema[kind][1]!, pose.y);
+        if (kind === 'ring') {
+          const ring = IMPOSTOR_RINGS[path - IMPOSTOR_PATHS.length]!;
+          const low = ring[1]! - ring[7]! - 12 - 15 - 6;
+          const high = ring[1]! + ring[7]! + 12 + 15 + 6;
+          if (pose.y < low || pose.y > high) outsideRingBand += 1;
+        }
+        samples += 1;
+      }
+    }
+    expect(samples).toBe(120000);
+    expect(invalidPoses).toBe(0);
+    expect(collisions).toBe(0);
+    expect(outsideRingBand).toBe(0);
+    expect(extrema).toEqual({"canyon": [167.2013205380633, 3456.9924808885244], "ring": [9988.386786418172, 11930.61041598184]});
+  });
+
   it('keeps exact nearby population at fixed times and cameras', () => {
-    const attrs = deriveImpostorAttributes(424242, 2000, undefined, 'city');
+    const attrs = deriveImpostorAttributes(424242, 2000);
     const pose = { x: 0, y: 0, z: 0, dx: 0, dz: 0, dy: 0 };
     const counts: number[] = [];
     for (const cameraX of [0, 1000, -1000]) {
@@ -158,8 +293,8 @@ describe('City impostor placement', () => {
       }
     }
     expect(Math.min(...counts)).toBeGreaterThan(0);
-    // These fixed counts include the rise above authoritative box roofs.
-    expect(counts).toEqual([341, 363, 334, 339, 355, 351, 278, 261, 316, 305, 236, 251, 122, 136, 121, 98, 134, 143]);
+    // This record contains low city paths and upper rings.
+    expect(counts).toEqual([230, 234, 206, 215, 220, 224, 248, 244, 245, 247, 215, 216, 143, 146, 132, 130, 134, 140]);
   });
 
   it('keeps positive lamp intensity and uses equal fog source heights', () => {

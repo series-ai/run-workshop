@@ -8,17 +8,21 @@
  * writeCameraPose, at the slowest, cruise and boost camera distances) against every mass as it is
  * placed (city.ts warpRigid boxes, turned to their heading), and reports the smallest gap. Pure and
  * GL-free; tests/clearance.test.ts holds it at zero violations.
+ *
+ * SCOPE: the nominal camera. Every pose here goes through the named no-solid planning path, so the
+ * audit sees the boom the route asks for, not a swept lens the authority already moved to safety.
  */
-import type { SkyriverCityLayout } from '../sim/derive';
+import type { SkyriverCityLayout } from '../world/layout';
 import { CANYON_LOOP_LENGTH_M, type WarpOut } from './canyonWarp';
-import { writeCameraPose, createCameraPoseScratch } from './cameraRig';
-import { deriveCityMasses, warpBoxPoint, type SkyriverMass } from './city';
+import { writeCameraPose, createCameraPoseScratch, SKYRIVER_CAMERA_NO_SOLID_PLANNING } from './cameraRig';
+import { deriveCityMasses, warpBoxPoint, type SkyriverMass } from '../world/cityGeometry';
 import { autopilotTrackPose, type TrackPose } from './flightPresentation';
+import { skyMath } from '../world/pinnedMath';
+import { SKYRIVER_CAMERA_CONTACT_RADIUS_M, SKYRIVER_SHUTTLE_CONTACT_RADIUS_M } from '../world/contactRadii';
 
-/** Camera sphere: the near plane and its corners, plus margin, metres. */
-export const CLEARANCE_CAMERA_RADIUS_M = 8;
-/** Shuttle sphere: the hull's half length plus margin, metres. */
-export const CLEARANCE_SHUTTLE_RADIUS_M = 14;
+/** The two contact spheres. Defined once in world/contactRadii.ts; re-exported under the old names. */
+export const CLEARANCE_CAMERA_RADIUS_M = SKYRIVER_CAMERA_CONTACT_RADIUS_M;
+export const CLEARANCE_SHUTTLE_RADIUS_M = SKYRIVER_SHUTTLE_CONTACT_RADIUS_M;
 
 export interface ClearanceHit {
   readonly what: 'camera' | 'shuttle';
@@ -62,11 +66,11 @@ function place(mass: SkyriverMass): PlacedBox {
     cz: boxWarp.z,
     y0: mass.y0,
     y1: mass.y0 + mass.height,
-    c: Math.cos(boxWarp.heading),
-    s: Math.sin(boxWarp.heading),
+    c: skyMath.cos(boxWarp.heading),
+    s: skyMath.sin(boxWarp.heading),
     hx: mass.width * 0.5,
     hz: mass.depth * 0.5,
-    reach: Math.hypot(mass.width, mass.depth) * 0.5,
+    reach: skyMath.hypot(mass.width, mass.depth) * 0.5,
   };
 }
 
@@ -78,7 +82,7 @@ function boxDistance(b: PlacedBox, x: number, y: number, z: number): number {
   const lx = Math.abs(dx * b.c - dz * b.s) - b.hx;
   const lz = Math.abs(dx * b.s + dz * b.c) - b.hz;
   const ly = Math.max(b.y0 - y, y - b.y1);
-  const outside = Math.hypot(Math.max(lx, 0), Math.max(ly, 0), Math.max(lz, 0));
+  const outside = skyMath.hypot(Math.max(lx, 0), Math.max(ly, 0), Math.max(lz, 0));
   return outside > 0 ? outside : Math.max(lx, ly, lz);
 }
 
@@ -164,8 +168,12 @@ export function auditRouteClearance(layout: SkyriverCityLayout, stepM = 2): Clea
       hits.push({ what: 'shuttle', u, v: pose.v, mass: ship.mass, gapM: shipGap, speed: 0 });
     }
     for (const [speed, boostT] of speeds) {
-      const flight = { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, pitch: pose.pitch, speed, mode: 0 as const, autopilotT: 0, boostT, roll: pose.roll };
-      writeCameraPose(camera, flight, rest);
+      const flight = { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, pitch: pose.pitch, speed, mode: 0 as const, routeU: u, boostT, freeWeight: 0, roll: pose.roll };
+      // Named no-solid planning scope. This audit grades the route's own nominal camera: the pose
+      // the boom asks for before any sweep. Handing it the real authority would let the sweep move
+      // the lens to a clear point first, and the audit would then pass by construction.
+      writeCameraPose(camera, flight, rest, { boost: 0, time: 0 },
+        SKYRIVER_CAMERA_NO_SOLID_PLANNING, 0);
       const cam = nearest(camera.position.x, camera.position.y, camera.position.z);
       const camGap = cam.gap - CLEARANCE_CAMERA_RADIUS_M;
       minCamera = Math.min(minCamera, camGap);

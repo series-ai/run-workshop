@@ -43,6 +43,7 @@ import {
 import {
   CHASM_BOUNDS,
   MAX_EVENT_HISTORY,
+  MAX_CONTACT_PATH,
   SKYRIVER_EVENT_BOOST_END,
   SKYRIVER_EVENT_BOOST_START,
   SKYRIVER_EVENT_MODE_CHANGE,
@@ -288,11 +289,15 @@ describe('skyriver checkpoint codec', () => {
     }
 
     expect(state.flight.boostT).toBeGreaterThan(0);
+    expect(state.flight.routeU).toBeGreaterThan(0);
+    expect(state.flight.freeWeight).toBeGreaterThan(0);
+    expect(state.contactPath.length).toBeLessThanOrEqual(MAX_CONTACT_PATH);
     expect(state.camera.orbitYaw === 0 && state.camera.orbitPitch === 0).toBe(false);
     expect(state.eventSeq.recent.length).toBeGreaterThan(0);
     expect(state.eventSeq.emitted).toBeGreaterThan(0);
 
     const bytes = encodeSkyriverState(state);
+    expect(bytes.byteLength).toBeLessThanOrEqual(1380);
     const hydrated = decodeSkyriverState(state.tick, bytes);
 
     expect(hydrated).toStrictEqual(state);
@@ -334,7 +339,7 @@ describe('skyriver checkpoint codec', () => {
   });
 });
 
-describe('skyriver sim semantics', () => {
+describe('D2/D3 successor: physical skyriver sim semantics', () => {
   it('starts at tick 0 in the configured start mode', () => {
     const autopilot = createSkyriverRuntime(createSkyriverIdentity(11, 'autopilot'));
     const freefly = createSkyriverRuntime(createSkyriverIdentity(11, 'freefly'));
@@ -358,6 +363,9 @@ describe('skyriver sim semantics', () => {
       expect(Object.isFrozen(state)).toBe(true);
       expect(Object.isFrozen(state.flight)).toBe(true);
       expect(Object.isFrozen(state.camera)).toBe(true);
+      expect(Object.isFrozen(state.contactPath)).toBe(true);
+      expect(state.contactPath.length).toBeLessThanOrEqual(MAX_CONTACT_PATH);
+      for (const corner of state.contactPath) expect(Object.isFrozen(corner)).toBe(true);
       expect(Object.isFrozen(state.eventSeq)).toBe(true);
       expect(Object.isFrozen(state.eventSeq.recent)).toBe(true);
     }
@@ -467,9 +475,19 @@ describe('skyriver sim semantics', () => {
       { ...policyFor(), checksumIntervalFrames: 1 },
     );
 
+    const initial = session.getState().flight;
+    let previous = initial, distanceM = 0, maximumExcursionM = 0;
     session.setInput(0, { ...SKYRIVER_NEUTRAL_INPUT, throttle: 1 });
     for (let tick = 0; tick < SKYRIVER_TICK_RATE * 60; tick += 1) {
       session.stepFrames(1);
+      const current = session.getState().flight;
+      distanceM += Math.hypot(current.x - previous.x, current.y - previous.y, current.z - previous.z);
+      maximumExcursionM = Math.max(maximumExcursionM, Math.hypot(current.x - initial.x, current.y - initial.y, current.z - initial.z));
+      for (const [axis, minimum, maximum] of [['x', 'minX', 'maxX'], ['y', 'minY', 'maxY'], ['z', 'minZ', 'maxZ']] as const) {
+        expect(current[axis]).toBeGreaterThanOrEqual(CHASM_BOUNDS[minimum]);
+        expect(current[axis]).toBeLessThanOrEqual(CHASM_BOUNDS[maximum]);
+      }
+      previous = current;
     }
     const flight = session.getState().flight;
     expect(flight.x).toBeGreaterThanOrEqual(CHASM_BOUNDS.minX);
@@ -479,7 +497,10 @@ describe('skyriver sim semantics', () => {
     expect(flight.z).toBeGreaterThanOrEqual(CHASM_BOUNDS.minZ);
     expect(flight.z).toBeLessThanOrEqual(CHASM_BOUNDS.maxZ);
     // Autopilot must actually fly the path, not sit still.
-    expect(flight.autopilotT).toBeGreaterThan(0);
+    expect(flight.routeU).toBeGreaterThan(0);
+    expect(flight.freeWeight).toBe(0);
+    expect(distanceM).toBeGreaterThan(1000);
+    expect(maximumExcursionM).toBeGreaterThan(1000);
 
     session.dispose();
   });
@@ -523,6 +544,9 @@ describe('skyriver sim semantics', () => {
     expect(finalState.eventSeq.recent.length).toBeLessThanOrEqual(MAX_EVENT_HISTORY);
     expect(finalState.eventSeq.emitted).toBeGreaterThan(MAX_EVENT_HISTORY);
     expect(encodeSkyriverState(finalState).byteLength).toBe(sizeAfterWarmup);
+    expect(sizeAfterWarmup).toBeLessThanOrEqual(1380);
+    expect(finalState.contactPath.length).toBeLessThanOrEqual(MAX_CONTACT_PATH);
+    expect(decodeSkyriverState(finalState.tick, encodeSkyriverState(finalState))).toStrictEqual(finalState);
 
     session.dispose();
   }, 60_000);

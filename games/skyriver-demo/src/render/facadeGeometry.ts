@@ -1,4 +1,5 @@
 /** The axes of a box in canyon space. */
+import { skyMath } from '../world/pinnedMath';
 export interface BoxLocalFrame {
   readonly x: number;
   readonly z: number;
@@ -6,13 +7,13 @@ export interface BoxLocalFrame {
 }
 
 export function boxLocalPoint(frame: BoxLocalFrame, x: number, z: number): { readonly x: number; readonly z: number } {
-  const c = Math.cos(frame.yawRad ?? 0), s = Math.sin(frame.yawRad ?? 0);
+  const c = skyMath.cos(frame.yawRad ?? 0), s = skyMath.sin(frame.yawRad ?? 0);
   const dx = x - frame.x, dz = z - frame.z;
   return { x: frame.x + dx * c + dz * s, z: frame.z - dx * s + dz * c };
 }
 
 export function boxLocalCoordinates(frame: BoxLocalFrame, x: number, z: number): { readonly x: number; readonly z: number } {
-  const c = Math.cos(frame.yawRad ?? 0), s = Math.sin(frame.yawRad ?? 0);
+  const c = skyMath.cos(frame.yawRad ?? 0), s = skyMath.sin(frame.yawRad ?? 0);
   const dx = x - frame.x, dz = z - frame.z;
   return { x: frame.x + dx * c - dz * s, z: frame.z + dx * s + dz * c };
 }
@@ -78,7 +79,7 @@ export function fitOnNearestFacadeFace(
     if (minU > maxU || minY > maxY) continue;
     const u = Math.max(minU, Math.min(maxU, centreU));
     const y = Math.max(minY, Math.min(maxY, centreY));
-    const offsetM = Math.hypot(u - centreU, y - centreY);
+    const offsetM = skyMath.hypot(u - centreU, y - centreY);
     if (best === undefined || offsetM < best.offsetM
       || (offsetM === best.offsetM && face.id < best.face.id)) {
       best = { face, rect: { u0: u - halfU, u1: u + halfU, y0: y - halfY, y1: y + halfY }, offsetM };
@@ -96,7 +97,7 @@ export function facadeRectEdgeDistance(a: FacadeRect, b: FacadeRect, periodM = 0
   for (const shift of periodM > 0 ? [-periodM, 0, periodM] : [0]) {
     const du = axisGap(a.u0, a.u1, b.u0 + shift, b.u1 + shift);
     const dy = axisGap(a.y0, a.y1, b.y0, b.y1);
-    nearest = Math.min(nearest, Math.hypot(du, dy));
+    nearest = Math.min(nearest, skyMath.hypot(du, dy));
   }
   return nearest;
 }
@@ -205,7 +206,7 @@ export function subtractFootprint(
 
 /** Fit a yaw rectangle inside the accepted rectangle and keep half of its long axis. */
 export function fitCrownFootprint(width: number, depth: number, yawRad: number): { width: number; depth: number } | undefined {
-  const c = Math.cos(yawRad), s = Math.abs(Math.sin(yawRad));
+  const c = skyMath.cos(yawRad), s = Math.abs(skyMath.sin(yawRad));
   const longX = width >= depth;
   const limits: readonly (readonly [number,number,number])[] = [
     [c,s,width],[s,c,depth],[1,0,width],[0,1,depth],

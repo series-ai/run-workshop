@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import * as ts from 'typescript';
 
 import {
   MAX_CITY_TOWERS,
@@ -28,17 +29,63 @@ import {
   deriveCityLayout,
   deriveTrafficParams,
 } from '../src/sim/derive';
-import { CHASM_BOUNDS } from '../src/sim/systems';
+import { SKYRIVER_VISUAL_CORRIDOR } from '../src/world/corridor';
+import { decodeCityGraph, encodeCityGraph } from '../src/render/citySnapshotCodec';
+
+function rendererImports(source: string): string[] {
+  const file = ts.createSourceFile('derive.ts', source, ts.ScriptTarget.Latest, true);
+  const found: string[] = [];
+  const record = (node: ts.Node | undefined) => {
+    if (node && ts.isStringLiteral(node) && /^three(?:\/|$)/u.test(node.text)) found.push(node.text);
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) record(node.moduleSpecifier);
+    if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword
+      || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) record(node.arguments[0]);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+function nonPlainCityValues(root: unknown): string[] {
+  const failures: string[] = [], seen = new Set<object>();
+  const stack: { value: unknown; path: string }[] = [{ value: root, path: 'layout' }];
+  while (stack.length) {
+    const { value, path } = stack.pop()!;
+    if (value === null || typeof value === 'string' || typeof value === 'boolean') continue;
+    if (typeof value === 'number' && Number.isFinite(value)) continue;
+    if (typeof value !== 'object') { failures.push(path); continue; }
+    if (seen.has(value)) continue;
+    seen.add(value);
+    const prototype: unknown = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== Array.prototype && prototype !== null) {
+      failures.push(path); continue;
+    }
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
+      if (typeof key !== 'string' || !('value' in descriptor)) { failures.push(path); continue; }
+      stack.push({ value: descriptor.value, path: `${path}.${key}` });
+    }
+  }
+  return failures;
+}
 
 describe('deriveCityLayout', () => {
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('is pure: the same seed gives a structurally identical layout', () => {
-    expect(deriveCityLayout(4242)).toStrictEqual(deriveCityLayout(4242));
+    const layout = deriveCityLayout(4242);
+    expect(layout.towers.length, 'LAB-LAYOUT-POPULATION: layout towers present').toBeGreaterThan(0);
+    expect(layout).toStrictEqual(deriveCityLayout(4242));
   });
 
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('varies with the seed', () => {
-    expect(deriveCityLayout(4242)).not.toStrictEqual(deriveCityLayout(4243));
+    const a = deriveCityLayout(4242);
+    const b = deriveCityLayout(4243);
+    expect(a.towers.length, 'LAB-LAYOUT-POPULATION: layout towers present').toBeGreaterThan(0);
+    expect(b.towers.length, 'LAB-LAYOUT-POPULATION: layout towers present').toBeGreaterThan(0);
+    expect(a).not.toStrictEqual(b);
   });
 
   it('stays bounded and finite', () => {
@@ -60,12 +107,15 @@ describe('deriveCityLayout', () => {
   });
 
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
-  it('leaves the flight corridor clear, so the canyon is flyable', () => {
+  it('keeps the raw lot corridor clear in source coordinates', () => {
     const layout = deriveCityLayout(7);
+    expect(layout.towers.length, 'LAB-LAYOUT-POPULATION: layout towers present').toBeGreaterThan(0);
+    expect(SKYRIVER_VISUAL_CORRIDOR.maxX).toBe(364);
 
     for (const tower of layout.towers) {
       const nearestX = Math.abs(tower.x) - tower.width / 2;
-      expect(nearestX, `tower at x=${tower.x} intrudes into the chasm`).toBeGreaterThanOrEqual(CHASM_BOUNDS.maxX);
+      expect(nearestX, `source tower at x=${tower.x} intrudes into the lot corridor`)
+        .toBeGreaterThanOrEqual(SKYRIVER_VISUAL_CORRIDOR.maxX);
     }
   });
 
@@ -93,8 +143,27 @@ describe('deriveCityLayout', () => {
   it('holds plain data only, with no renderer types', () => {
     const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'sim', 'derive.ts'), 'utf8');
 
-    expect(source).not.toContain('three');
-    expect(JSON.parse(JSON.stringify(deriveCityLayout(7)))).toStrictEqual(deriveCityLayout(7));
+    expect(rendererImports(source)).toEqual([]);
+    const layout = deriveCityLayout(7);
+    expect(layout.towers.length, 'LAB-LAYOUT-POPULATION: layout towers present').toBeGreaterThan(0);
+    expect(nonPlainCityValues(layout)).toEqual([]);
+    // The sealed graph preserves signed zero in the physical matrix words.
+    expect(decodeCityGraph(encodeCityGraph(layout))).toStrictEqual(layout);
+  });
+
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
+  it('rejects renderer imports and non-data values without reading accessors', () => {
+    expect(rendererImports('// three things\nconst label = "three";')).toEqual([]);
+    expect(rendererImports('import { Vector3 } from "three";')).toEqual(['three']);
+    expect(rendererImports('export { Matrix4 } from "three";')).toEqual(['three']);
+    expect(rendererImports('const load = () => import("three/webgpu");')).toEqual(['three/webgpu']);
+    expect(rendererImports('const load = require("three");')).toEqual(['three']);
+    expect(nonPlainCityValues({ value: new Date(0) })).toEqual(['layout.value']);
+    expect(nonPlainCityValues({ value: Infinity })).toEqual(['layout.value']);
+    let reads = 0;
+    const accessor = Object.defineProperty({}, 'value', { get() { reads++; return 1; } });
+    expect(nonPlainCityValues(accessor)).toEqual(['layout']);
+    expect(reads).toBe(0);
   });
 });
 
@@ -103,6 +172,7 @@ describe('deriveTrafficParams', () => {
   it('is pure: the same seed and count give identical arrays', () => {
     const left = deriveTrafficParams(99, 2400);
     const right = deriveTrafficParams(99, 2400);
+    expect(left.count, 'LAB-TRAFFIC-POPULATION: traffic count present').toBeGreaterThan(0);
 
     expect([...left.lane]).toStrictEqual([...right.lane]);
     expect([...left.speed]).toStrictEqual([...right.speed]);
@@ -114,7 +184,10 @@ describe('deriveTrafficParams', () => {
 
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('varies with the seed', () => {
-    expect([...deriveTrafficParams(99, 512).phase]).not.toStrictEqual([...deriveTrafficParams(100, 512).phase]);
+    const left = deriveTrafficParams(99, 512);
+    const right = deriveTrafficParams(100, 512);
+    expect(left.count, 'LAB-TRAFFIC-POPULATION: traffic count present').toBeGreaterThan(0);
+    expect([...left.phase]).not.toStrictEqual([...right.phase]);
   });
 
   it('is typed-array backed and exactly `count` long', () => {
@@ -156,6 +229,7 @@ describe('deriveTrafficParams', () => {
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('uses all three archetypes', () => {
     const traffic = deriveTrafficParams(99, 2400);
+    expect(traffic.count, 'LAB-TRAFFIC-POPULATION: traffic count present').toBeGreaterThan(0);
 
     expect(new Set(traffic.archetype).size).toBe(TRAFFIC_ARCHETYPE_COUNT);
   });

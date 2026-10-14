@@ -123,8 +123,9 @@ async function deriveInNode(projectDir) {
     `import { pureCitySnapshot } from './src/render/city';`,
     `import { deriveCityLayout } from './src/sim/derive';`,
     `import { presentCityLayout } from './src/render/presentationLayout';`,
-    `import { encodeCityGraph } from './src/render/citySnapshotCodec';`,
+    `import { encodeCityGraph, cityLayoutAuthoritySignature } from './src/render/citySnapshotCodec';`,
     `export { pureCitySnapshot, deriveCityLayout, presentCityLayout, encodeCityGraph };`,
+    `export { cityLayoutAuthoritySignature };`,
   ].join('\n');
 
   try {
@@ -149,8 +150,9 @@ async function deriveInNode(projectDir) {
     const layout = api.presentCityLayout(rawLayout);
     const snapshot = api.pureCitySnapshot(layout);
     const payload = api.encodeCityGraph(snapshot);
-    const layoutPayload = api.encodeCityGraph(layout);
-    const layoutSignature = layoutPayload.hash;
+    // The payload keeps the generic graph codec. The layout authority uses the named signature, the
+    // same function the browser path and the loader use.
+    const layoutSignature = api.cityLayoutAuthoritySignature(layout);
 
     return { payload, layoutSignature };
   } finally {
@@ -175,16 +177,15 @@ async function deriveInBrowser(projectDir) {
     `import { pureCitySnapshot } from './src/render/city';`,
     `import { deriveCityLayout } from './src/sim/derive';`,
     `import { presentCityLayout } from './src/render/presentationLayout';`,
-    `import { encodeCityGraph } from './src/render/citySnapshotCodec';`,
+    `import { encodeCityGraph, cityLayoutAuthoritySignature } from './src/render/citySnapshotCodec';`,
     `try {`,
     `  const rawLayout = deriveCityLayout(${CANONICAL_SEED});`,
     `  const layout = presentCityLayout(rawLayout);`,
     `  const snapshot = pureCitySnapshot(layout);`,
     `  const payload = encodeCityGraph(snapshot);`,
-    `  const layoutPayload = encodeCityGraph(layout);`,
     `  window.__CITY_SNAPSHOT_RESULT__ = {`,
     `    payload,`,
-    `    layoutSignature: layoutPayload.hash,`,
+    `    layoutSignature: cityLayoutAuthoritySignature(layout),`,
     `  };`,
     `} catch (err) {`,
     `  window.__CITY_SNAPSHOT_ERROR__ = String(err && err.stack ? err.stack : err);`,

@@ -23,6 +23,7 @@ import { assertLegacyTrimOneToOne, type LegacyTrimInventoryEvidence, type Legacy
 import { legacyRoofVoidBoxes } from './support/legacyRoofGeometry';
 import { independentSpanPlacement, independentTrimRoofBox, spanExposedLength, legacySpanClaimFailures, spanContactAt, spanFacts, spanMassOwner, spanOwner, type SpanBaseline, type SpanClaim, type SpanFacts } from './support/legacySpanGeometry';
 import { roofBoxTolerance, type RoofBox } from './support/rooftopDetailsGeometry';
+import { legacyD3Input } from './support/legacyInputMigration';
 
 const SEEDS = [424242, 0, 2147483647, 4294967295, 20240917] as const;
 const DATA = new Map(SEEDS.map(seed => {
@@ -41,9 +42,11 @@ const DATA = new Map(SEEDS.map(seed => {
   };
   const oracle = before.rows.find(row => row.seed === seed);
   if (!oracle) throw new Error('R36_D3_BASELINE_SEED');
+  const migration = legacyD3Input(seed);
+  migration.assertCurrentSources(evidence.sourceInventory);
   const baselines = new Map<number, SpanBaseline>(oracle.rows.map(row => {
     if (row.endpoints.length !== 2) throw new Error('R36_D3_BASELINE_ENDPOINT_TUPLE');
-    return [row.index, { ...row, endpoints: [row.endpoints[0]!, row.endpoints[1]!] }];
+    return [row.index, migration.spanBaseline({ ...row, endpoints: [row.endpoints[0]!, row.endpoints[1]!] })];
   }));
   const roofs = evidence.dispositions.filter(row => row.kind === 'roof-rehosted').map(row => independentTrimRoofBox(trims, row.finalIndex));
   return [seed, { seed, layout, trims, original, masses, heroes, evidence, inScope, baselines, roofs, voids: legacyRoofVoidBoxes(masses, deriveTowerProfiles(layout)) }];
@@ -133,7 +136,8 @@ describe('R36 D3 exact span inventory and actual world paths', () => {
       const claim: SpanClaim = { source, geometry: record.newGeometry, facts, hosts: record.hosts, oldWorld: record.oldWorld, newWorld: record.newWorld, endpointContacts: record.endpointContacts };
       // D1 and D2 retain the actual upload and source-index packing checks.
       const failures = legacySpanClaimFailures(claim, data.masses, baseline, data.roofs, obstacles.heroes, data.voids, obstacles.prefix);
-      if (failures.length) errors.push({ index: source.sourceIndex, reasons: failures, hosts: record.hosts, declared: record.newWorld, actual: facts });
+      if (failures.length) errors.push({ index: source.sourceIndex, reasons: failures, hosts: record.hosts,
+        declaredOldWorld: record.oldWorld, independentBeforeWorld: baseline, declaredNewWorld: record.newWorld, actual: facts });
       const oldWidth = source.sz >= source.sx ? source.sx : source.sz;
       if (facts.crossWidthM !== oldWidth) {
         const widthWasEnough = ([0, 1] as const).every(end => {

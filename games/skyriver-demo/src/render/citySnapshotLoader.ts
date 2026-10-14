@@ -1,11 +1,11 @@
-import type { SkyriverCityLayout } from '../sim/derive';
+import type { SkyriverAuthoritativeCityLayout } from '../world/layout';
 import { deriveCityLayout } from '../sim/derive';
 import { presentCityLayout } from './presentationLayout';
 import { installCitySnapshot } from './city';
 import {
   CITY_GRAPH_SCHEMA_VERSION,
+  cityLayoutAuthoritySignature,
   decodeCityGraphAsync,
-  encodeCityGraph,
 } from './citySnapshotCodec';
 
 export interface CitySnapshotBinding {
@@ -23,6 +23,17 @@ export interface CitySnapshotBinding {
 
 export interface CitySnapshotLoadResult {
   readonly mode: 'cache' | 'pure-fallback';
+  /**
+   * Where the physical authority came from.
+   *
+   * `derived` means this call ran the full city recipe from the running source, which is the cold
+   * start case. `supplied` means the caller already held the authority and no recipe ran here.
+   */
+  readonly authoritySource?: 'derived' | 'supplied';
+  /** Running-source authority derivation, milliseconds. Zero when the authority was supplied. */
+  readonly authorityDeriveMs?: number;
+  /** Snapshot admission and cache loading, milliseconds: fetch, verify, decode and install. */
+  readonly admissionMs?: number;
   readonly reason?: string;
   readonly prepareMs: number;
   readonly decompressMs?: number;
@@ -215,7 +226,7 @@ async function decompressGzip(
  * Never executes pure city derivation during validation.
  */
 export async function prepareCitySnapshot(
-  layout: SkyriverCityLayout,
+  layout: SkyriverAuthoritativeCityLayout,
   bindingInput: unknown,
   compressed: Uint8Array,
   expectedRuntime: 'node' | 'browser' = 'browser',
@@ -242,9 +253,9 @@ export async function prepareCitySnapshot(
       throw new Error(`Canonical seed mismatch: expected ${binding.canonicalSeed}, got ${layout.seed}`);
     }
 
-    const layoutGraph = encodeCityGraph(layout);
-    if (layoutGraph.hash !== binding.layoutSignature) {
-      throw new Error(`Layout signature mismatch: expected ${binding.layoutSignature}, got ${layoutGraph.hash}`);
+    const layoutSignature = cityLayoutAuthoritySignature(layout);
+    if (layoutSignature !== binding.layoutSignature) {
+      throw new Error(`Layout signature mismatch: expected ${binding.layoutSignature}, got ${layoutSignature}`);
     }
 
     if (privateCompressed.byteLength !== binding.gzipBytes) {
@@ -375,26 +386,64 @@ export async function prepareCitySnapshot(
  * Fetches canonical assets, prepares snapshot, and returns load diagnostic.
  * Falls back cleanly to pure derivation if assets are missing or invalid.
  */
+/**
+ * THE TWO COLD-START SCOPES
+ * -------------------------
+ * The sealed snapshot does not remove the city recipe from cold start, and this code no longer
+ * claims that it does (review ARCH-1, option b).
+ *
+ * The layout signature is the only runtime proof that the sealed city matches the running source.
+ * The layout carries the full authoritative component set, so computing it runs the whole recipe.
+ * That cost is the price of the proof, and it is measured on its own as `authorityDeriveMs`.
+ *
+ * What the snapshot still saves is every drawn attribute that is not physical: the trims, signs,
+ * tiers, facade faces, hero boxes and roof details it ships instead of deriving. That work is
+ * measured separately as `admissionMs`.
+ *
+ * When a caller supplies the layout, no recipe runs here at all. `authoritySource` reports which
+ * of the two happened, so a measurement can never be read against the wrong scope.
+ */
 export async function prepareBrowserCitySnapshot(
-  layout?: SkyriverCityLayout,
+  layout?: SkyriverAuthoritativeCityLayout,
 ): Promise<CitySnapshotLoadResult> {
   const startMs = performance.now();
+  let authorityDeriveMs = 0;
+  const authoritySource: 'derived' | 'supplied' = layout === undefined ? 'derived' : 'supplied';
   try {
-    const activeLayout = layout ?? presentCityLayout(deriveCityLayout(424242));
-
     const bindingUrl = new URL('../data/browser/city-snapshot-424242.binding.json', import.meta.url);
     const gzipUrl = new URL('../data/browser/city-snapshot-424242.json.gz', import.meta.url);
 
-    const [bindingRes, gzipRes] = await Promise.all([
-      fetch(bindingUrl),
-      fetch(gzipUrl),
-    ]);
+    // W2: neither asset depends on the layout, so the network starts before the derivation and the
+    // two run together. Each promise takes its outcome at creation, so the long synchronous
+    // derivation below cannot leave a rejected promise with no handler.
+    const bindingSettled = fetch(bindingUrl).then(
+      (res) => ({ ok: true as const, res }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    const gzipSettled = fetch(gzipUrl).then(
+      (res) => ({ ok: true as const, res }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+
+    // Scope one: the running-source authority. Nothing is derived when the caller supplied it.
+    const authorityStartMs = performance.now();
+    const activeLayout = layout ?? presentCityLayout(deriveCityLayout(424242));
+    authorityDeriveMs = layout === undefined ? performance.now() - authorityStartMs : 0;
+
+    const [bindingOutcome, gzipOutcome] = await Promise.all([bindingSettled, gzipSettled]);
+    // A fetch that rejected is raised here, so the pure fallback reports it as it did before.
+    if (!bindingOutcome.ok) throw bindingOutcome.error;
+    if (!gzipOutcome.ok) throw gzipOutcome.error;
+    const bindingRes = bindingOutcome.res;
+    const gzipRes = gzipOutcome.res;
 
     if (!bindingRes.ok) {
       return {
         mode: 'pure-fallback',
         reason: `binding-fetch-failed:${bindingRes.status}`,
         prepareMs: performance.now() - startMs,
+        authoritySource,
+        authorityDeriveMs,
       };
     }
     if (!gzipRes.ok) {
@@ -402,6 +451,8 @@ export async function prepareBrowserCitySnapshot(
         mode: 'pure-fallback',
         reason: `gzip-fetch-failed:${gzipRes.status}`,
         prepareMs: performance.now() - startMs,
+        authoritySource,
+        authorityDeriveMs,
       };
     }
 
@@ -411,10 +462,16 @@ export async function prepareBrowserCitySnapshot(
     ]);
 
     const compressed = new Uint8Array(gzipArrayBuffer);
+    // Scope two: admission and cache loading, measured on its own.
+    const admissionStartMs = performance.now();
     const result = await prepareCitySnapshot(activeLayout, bindingJson, compressed, 'browser');
+    const admissionMs = performance.now() - admissionStartMs;
     return {
       ...result,
       prepareMs: performance.now() - startMs,
+      authoritySource,
+      authorityDeriveMs,
+      admissionMs,
     };
   } catch (err: unknown) {
     const reason = err instanceof Error ? err.message : String(err);
@@ -422,6 +479,8 @@ export async function prepareBrowserCitySnapshot(
       mode: 'pure-fallback',
       reason,
       prepareMs: performance.now() - startMs,
+      authoritySource,
+      authorityDeriveMs,
     };
   }
 }

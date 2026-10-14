@@ -1,15 +1,27 @@
-/** Construct the world configuration from pure flight functions and cleared blocks. */
-import { deriveBlockBoxes } from './derive';
-import { deriveFlightPath, startModeToMode, type SkyriverStartMode, type SkyriverSimConfig } from './systemsCore';
+/** Construct the world configuration from the seeded route and the authoritative solid set. */
+import { deriveCitySolids, skyriverSolidQueryFor } from '../world/solids';
+import {
+  deriveFlightPath,
+  skyriverTourCruiseMps,
+  startModeToMode,
+  type SkyriverSimConfig,
+  type SkyriverStartMode,
+} from './systemsCore';
 
 export * from './systemsCore';
 
+/**
+ * One authority per session: `boxes` is the full component set and `solids` is the index built over
+ * that same frozen array, so the simulation, the renderer's uploads and the camera sweep cannot be
+ * looking at different cities.
+ */
 export function createSkyriverSimConfig(seed: number, startMode: SkyriverStartMode): SkyriverSimConfig {
-  const path = deriveFlightPath(seed);
+  const boxes = deriveCitySolids(seed).components;
   return Object.freeze({
     seed,
     startMode: startModeToMode(startMode),
-    path,
-    boxes: deriveBlockBoxes(seed),
+    boxes,
+    solids: skyriverSolidQueryFor(boxes),
+    cruiseMps: skyriverTourCruiseMps(deriveFlightPath(seed)),
   });
 }

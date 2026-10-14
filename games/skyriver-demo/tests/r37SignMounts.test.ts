@@ -18,7 +18,7 @@ import {
   type Board, type Segment, type PhysicalSolid, type PhysicalMount, type CanonicalSignPoint,
 } from './support/r37SignOracle';
 
-const SEEDS = [424242, 0, 2147483647, 4294967295, 20240917] as const;
+const SEEDS = [424242, 0, 2147483647, 4294967295, 20240917, 4242] as const;
 const GAME = join(__dirname, '..');
 const sourceCitySha256 = () => createHash('sha256').update(readFileSync(join(GAME, 'src/render/city.ts'))).digest('hex');
 const CITY_SHA_AT_IMPORT = sourceCitySha256();
@@ -319,13 +319,12 @@ describe('R37 real full-loop sign mounts', () => {
     expect(scene.signs.count).toBe(313);
     expect(scene.signs.heroCount).toBe(42);
     expect(scene.signs.ordinaryCount).toBe(271);
-    // The R49 skybridge kit appends trim solids after the frozen inventory; the inventory itself
-    // stays bound by the identity hash below.
+    // D3 adds 149 physical supports. Keep the exact inventory and sign identity.
     const detail = C.deriveRoofDetails(scene.layout);
     const trims = C.deriveCityTrims(scene.layout);
-    expect(scene.solids).toHaveLength(20684 + (trims.count - detail.totalTrimCount));
+    expect(scene.solids).toHaveLength(20833 + (trims.count - detail.totalTrimCount));
     expect(scene.signs.acceptedByLoopSection).toEqual([17, 40, 30, 36, 10, 82, 34, 22]);
-    // The frozen CPU source anchor differs from the frozen browser source at slot 7.
+    // Pinned math keeps CPU and browser sign identities equal.
     expect(identityHash(scene.signs)).toBe('e262f3e635495911b5a251dbe953b48c4f63217bd0a78e6c5ecae4a195395b8e');
     expect(scene.signs.compositionId[3]).toBe('hero-3');
     expect(scene.signs.compositionId[63]).toBe('ordinary-75');
@@ -390,7 +389,7 @@ describe('R37 actual browser upload', () => {
     expect(source.sourceCitySha256).toBe(sourceCitySha256());
     const signs = readCapturedSigns(source.signs);
     expect(signs.seed).toBe(424242);
-    expect(identityHash(signs)).toBe('6a7cae0e8b3e0cd700b64302b271060fd694f54e41f31beb1d026bd193e48ce5');
+    expect(identityHash(signs)).toBe('e262f3e635495911b5a251dbe953b48c4f63217bd0a78e6c5ecae4a195395b8e');
     expect(signs.count).toBe(313); expect(signs.heroCount).toBe(42); expect(signs.ordinaryCount).toBe(271);
     expect(signs.acceptedByLoopSection).toEqual([17, 40, 30, 36, 10, 82, 34, 22]);
     const worldMatrices = object(uploaded.batchWorldMatrices, 'batch world matrices');
@@ -413,7 +412,7 @@ describe('R37 actual browser upload', () => {
       }
       return uploadedSolids(numbers(batch.matrices, key + '.matrices'), indices, kind);
     });
-    expect(solids).toHaveLength(20684);
+    expect(solids).toHaveLength(21150);
     const rawSolids = solids.map(solid => ({ host: solid.host, footprint: solid.footprint, y0: solid.low, y1: solid.high }));
     const canonical = canonicalPhysicalScene(signs, rawSolids, C.placeNeonSign, worldPoint);
     const normalWitnesses = [];

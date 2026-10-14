@@ -33,7 +33,6 @@
  * Pure, GL-free, node-testable. Everything is a function of the seed.
  */
 import { packTrafficAppearance, unpackTrafficAppearance, TRAFFIC_APPEARANCE_PROFILES } from './trafficAppearance';
-import { createTrafficBlockField, writeTrafficBlockClearance, type TrafficBlockClearance } from './trafficBlockClearance';
 import { CANYON_LOOP_LENGTH_M, warpCanyon, type WarpOut } from './canyonWarp';
 
 const TAU = Math.PI * 2;
@@ -1373,22 +1372,6 @@ export interface ImpostorPose {
   dy?: number;
 }
 
-const mirrorBlockClearance: TrafficBlockClearance = { y: 0, dYdx: 0, dYdy: 1, dYdz: 0 };
-
-function clearCityImpostor(attrs: ImpostorAttributes, index: number, out: ImpostorPose): void {
-  if (attrs.placement !== 'city') return;
-  const scale = unpackTrafficAppearance(attrs.appearance[index]!).scale;
-  writeTrafficBlockClearance(createTrafficBlockField(attrs.seed), out.x, out.y, out.z,
-    5 * scale + 0.5, mirrorBlockClearance);
-  out.y = mirrorBlockClearance.y;
-  const dy = mirrorBlockClearance.dYdx * out.dx
-    + mirrorBlockClearance.dYdy * (out.dy ?? 0) + mirrorBlockClearance.dYdz * out.dz;
-  const length = Math.hypot(out.dx, dy, out.dz) || 1;
-  out.dx /= length;
-  out.dy = dy / length;
-  out.dz /= length;
-}
-
 const mirrorFlow = newFlowSample();
 const mirrorPose = newCanyonPose();
 const mirrorWarp: WarpRowSample = { x: 0, z: 0, cos: 0, sin: 0 };
@@ -1445,7 +1428,6 @@ export function impostorPosition(attrs: ImpostorAttributes, i: number, t: number
     out.dx = -Math.sin(theta) * dir!;
     out.dz = Math.cos(theta) * dir!;
     out.dy = 0;
-    clearCityImpostor(attrs, i, out);
     return;
   }
   flowFromAttributes(attrs, i, k, mirrorFlow);
@@ -1467,7 +1449,6 @@ export function impostorPosition(attrs: ImpostorAttributes, i: number, t: number
   out.dx = wx / length;
   out.dz = wz / length;
   out.dy = up / length;
-  clearCityImpostor(attrs, i, out);
 }
 
 /** Read-only flow metadata of impostor i at time t. No production draw depends on this. */

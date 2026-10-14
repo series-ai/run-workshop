@@ -23,6 +23,7 @@
  * are never clamped. It is applied to ONE complete emission contribution, never factor by factor.
  */
 import { CANYON_LOOP_LENGTH_M } from './canyonWarp';
+import { skyMath } from '../world/pinnedMath';
 
 /** The three district primaries. Green is a group inside a district, never a district of its own. */
 export type SkyriverDistrictHue = 'cyan' | 'magenta' | 'amber';
@@ -232,7 +233,7 @@ export function skyriverHexToLinear(hex: number): SkyriverLinearRgb {
 }
 
 function srgbToLinear(channel: number): number {
-  return channel < 0.04045 ? channel * 0.0773993808 : Math.pow(channel * 0.9478672986 + 0.0521327014, 2.4);
+  return channel < 0.04045 ? channel * 0.0773993808 : skyMath.pow(channel * 0.9478672986 + 0.0521327014, 2.4);
 }
 
 /** Unit-luminance hue per palette entry, in linear Rec.709. The shader uniform carries these. */
@@ -297,7 +298,7 @@ export function skyriverDistrictDistanceGrade(colour: SkyriverLinearRgb, k: numb
 
 /** Deterministic scalar hash, the same shape as city.ts's hash1. Its own stream, consuming no draw. */
 function districtHash(n: number): number {
-  const s = Math.sin(n * 127.1) * 43758.5453123;
+  const s = skyMath.sin(n * 127.1) * 43758.5453123;
   return s - Math.floor(s);
 }
 

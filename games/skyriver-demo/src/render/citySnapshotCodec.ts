@@ -2,6 +2,8 @@
  * Compact generic graph codec for state snapshots (Schema Version 2).
  * Preserves object identities, cycles, prototype fidelity, and descriptors.
  */
+import { packPhysicalAuthorityBytes } from '../world/authorityBytes';
+import type { SkyriverAuthoritativeCityLayout } from '../world/layout';
 
 export const CITY_GRAPH_SCHEMA_VERSION = 2;
 
@@ -265,7 +267,11 @@ function encodeUtf8(text: string): Uint8Array {
 }
 
 export function computeSha256Hex(text: string): string {
-  const data = encodeUtf8(text);
+  return computeSha256HexBytes(encodeUtf8(text));
+}
+
+/** The same SHA-256, over bytes. A byte block does not have to become text first. */
+export function computeSha256HexBytes(data: Uint8Array): string {
   const byteLength = data.length;
   const bitLength = byteLength * 8;
   const paddedLength = ((byteLength + 9 + 63) >>> 6) << 6;
@@ -888,6 +894,68 @@ export function encodeCityGraph(value: unknown): CityGraphPayload {
     pool: poolNodes,
     hash,
   };
+}
+
+/** Names the signature form. The tag, not the binding field name, says which representation it is. */
+export const CITY_LAYOUT_AUTHORITY_TAG = 'skyriver.layout.authority/v1';
+
+/**
+ * Splits a layout into its base fields and its physical authority.
+ *
+ * Every own property except `boxes` is carried over with its own descriptor, so a field this file
+ * has never heard of is still hashed. Nothing is dropped and nothing is cast: a layout with no own
+ * `boxes` data property is refused, because a signature without the physical set would claim to
+ * prove the geometry and would not.
+ */
+function splitLayoutAuthority(layout: object): { readonly base: object; readonly boxes: unknown } {
+  if (layout === null || typeof layout !== 'object' || Array.isArray(layout)) {
+    throw new Error('SKYRIVER_LAYOUT_AUTHORITY_TYPE');
+  }
+  const proto = Object.getPrototypeOf(layout);
+  if (proto !== Object.prototype && proto !== null) {
+    throw new Error('SKYRIVER_LAYOUT_AUTHORITY_PROTOTYPE');
+  }
+
+  const descriptors = Object.getOwnPropertyDescriptors(layout);
+  const base = Object.create(proto) as object;
+  let boxes: unknown;
+  let hasBoxes = false;
+
+  for (const key of Reflect.ownKeys(descriptors)) {
+    if (typeof key !== 'string') throw new Error('SKYRIVER_LAYOUT_AUTHORITY_SYMBOL_FIELD');
+    const descriptor = descriptors[key]!;
+    // An accessor is refused and never called, on the base fields as well as on the rows.
+    if (descriptor.get !== undefined || descriptor.set !== undefined || !('value' in descriptor)) {
+      throw new Error(`SKYRIVER_LAYOUT_AUTHORITY_ACCESSOR_FIELD:${key}`);
+    }
+    if (key === 'boxes') {
+      boxes = descriptor.value;
+      hasBoxes = true;
+      continue;
+    }
+    Object.defineProperty(base, key, descriptor);
+  }
+
+  if (!hasBoxes) throw new Error('SKYRIVER_LAYOUT_AUTHORITY_BOXES_MISSING');
+  return { base, boxes };
+}
+
+/**
+ * The layout authority signature: one SHA-256 over the whole layout and the whole physical set.
+ *
+ * The base fields go through the generic graph codec, exactly as the whole layout used to. The
+ * component rows go through the tagged byte pack instead of that codec, because they are a fixed
+ * record rather than a general graph (world/authorityBytes.ts). The two hashes are then bound
+ * together under the tag, so neither half can be swapped for the other's.
+ *
+ * The derivation is unchanged: the caller still derives the layout from the running source, and a
+ * changed lot, seed, row, order, count, matrix bit or bound still changes this string.
+ */
+export function cityLayoutAuthoritySignature(layout: SkyriverAuthoritativeCityLayout): string {
+  const { base, boxes } = splitLayoutAuthority(layout);
+  const baseHash = encodeCityGraph(base).hash;
+  const physicalHash = computeSha256HexBytes(packPhysicalAuthorityBytes(boxes));
+  return computeSha256Hex(`${CITY_LAYOUT_AUTHORITY_TAG}\n${baseHash}\n${physicalHash}`);
 }
 
 interface PreflightState {

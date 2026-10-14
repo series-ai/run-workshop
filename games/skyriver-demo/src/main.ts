@@ -49,9 +49,12 @@ import type { SkyriverTraffic, TrafficQuality } from './render/trafficTypes';
 import { createSkyriverShuttle } from './render/shuttle';
 import { createSkyriverShieldPulse, type SkyriverShieldPulse } from './render/shieldPulse';
 import { createFlightPresenter, createWorldWakeSamples, sampleWorldWake, SHUTTLE_DRAW_PITCH_SHARE } from './render/flightPresentation';
+import { deriveBlockBoxes } from './world/solids';
 import { warpCanyon } from './render/canyonWarp';
 import {
   applyCameraPose,
+  fitCameraFraming,
+  type SkyriverFramingWitness,
   createCameraPoseScratch,
   writeCameraPose,
 } from './render/cameraRig';
@@ -548,6 +551,13 @@ export interface SkyriverAppStats {
   readonly adapter: string | null;
 }
 
+/** One camera framing measurement, for the capture tools. */
+export interface SkyriverCameraFraming {
+  readonly witness: SkyriverFramingWitness;
+  readonly corners: readonly number[];
+  readonly aspect: number;
+}
+
 export interface SkyriverApp {
   readonly scene: SkyriverScene;
   readonly traffic: SkyriverTraffic;
@@ -566,6 +576,12 @@ export interface SkyriverApp {
   resetTickJump(): void;
   /** The current interpolated render state, or null before the first frame. */
   renderState(): SkyriverRenderState | null;
+  /**
+   * The last camera framing measurement, with the hull corners and aspect it used.
+   *
+   * Read-only for the capture tools. The frame never reads it back, so it is not camera state.
+   */
+  cameraFraming(): SkyriverCameraFraming | null;
   dispose(): void;
 }
 
@@ -616,6 +632,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const shuttle = createSkyriverShuttle({ depthFade: scene.depthFade, lights: scene.city.lightSources() });
   // R29: autopilot uses a slower pure tick route; free flight draws the sim pose.
   const presenter = createFlightPresenter(seed);
+  // The same frozen component rows the simulation collides with, so the camera can never sweep a
+  // different city from the one the shuttle is flying through.
+  const cameraAuthority = deriveBlockBoxes(seed);
   const wakeSamples = createWorldWakeSamples();
   for (const object of shuttle.objects) scene.scene.add(object);
   // The plume is a child of the hull and carries the other role, so this traverses the subtree.
@@ -676,8 +695,12 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   );
 
   const poseScratch = createCameraPoseScratch();
+  // The hull's 8 world corners, rewritten each frame from the drawn matrix. Allocated once.
+  const hullCorners: number[] = new Array<number>(24).fill(0);
   let renderState: SkyriverRenderState | null = null;
   let lastPresentedPose: { readonly x: number; readonly y: number; readonly z: number } | null = null;
+  // The last framing measurement, for the capture tools. A diagnostic only: nothing reads it back.
+  let lastFramingWitness: SkyriverFramingWitness | null = null;
   let frames = 0;
   let maxTickJump = 0;
   let lastTick = -1;
@@ -955,10 +978,17 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           const presented = presenter.present(state, presentationEpoch);
           lastPresentedPose = presented;
           scene.atmosphere.setBoost(presented.boostVisual);
+          // T6R-2: the drawn nose follows under half the climb angle (the sim allows 54 degrees), so the
+          // chase view keeps reading the wedge from behind, never a capsule from above or a belly from below.
+          // Set first, so the camera framing below measures the hull pose this frame actually draws.
+          shuttle.setPose(presented.x, presented.y, presented.z, presented.yaw, presented.pitch * SHUTTLE_DRAW_PITCH_SHARE, presented.roll);
+          // The fifth argument is the authoritative physical set. With it the boom is swept from the
+          // hull to its final shaken pose and stopped at the first exact contact, instead of being
+          // held off the city by the old straight-corridor clamp (render/cameraRig.ts).
           writeCameraPose(poseScratch, presented, state.camera, {
             boost: presented.boostVisual,
             time: (state.current.tick + state.alpha) / 30,
-          });
+          }, cameraAuthority, shuttle.hullReachM);
           if (presented.revealWeight > 0.001) {
             // R12 landmark reveal: lean the aim toward the bend's floodlit mega-tower so its lit edge
             // frames one side of the view (at most ~35% of the way, eased in and out).
@@ -979,13 +1009,14 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
             // Tilt up toward the crown: up to ~12 degrees at the full hold.
             poseScratch.target.y += aimLen * 0.11 * presented.revealWeight;
           }
+          // Framing runs last, so the aim the reveal just moved is the aim that is checked. It only
+          // widens the lens; it never moves it, so the swept clearance above still holds.
+          shuttle.writeHullCorners(hullCorners);
+          lastFramingWitness = fitCameraFraming(poseScratch, hullCorners, scene.camera.aspect);
           applyCameraPose(scene.camera, poseScratch);
 
-          // T6R-2: the drawn nose follows under half the climb angle (the sim allows 54 degrees), so the
-          // chase view keeps reading the wedge from behind, never a capsule from above or a belly from below.
           const time = (state.current.tick + state.alpha) / 30;
           sampleWorldWake(presented, time, wakeSamples);
-          shuttle.setPose(presented.x, presented.y, presented.z, presented.yaw, presented.pitch * SHUTTLE_DRAW_PITCH_SHARE, presented.roll);
           traffic.setAnchor(
             presented.x, presented.y, presented.z, presented.yaw,
             // 1.8 matches the sim's BOOST_MULTIPLIER (systems.ts).
@@ -1137,6 +1168,10 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
     renderState(): SkyriverRenderState | null {
       return renderState;
+    },
+    cameraFraming(): SkyriverCameraFraming | null {
+      if (lastFramingWitness === null) return null;
+      return { witness: lastFramingWitness, corners: [...hullCorners], aspect: scene.camera.aspect };
     },
 
     shieldPulse,
@@ -1358,6 +1393,14 @@ function bootWithBoundary(
   // browser probe can park a diagnostic camera at a real wall in the production build.
   (window as unknown as { __skyriverDiag?: unknown }).__skyriverDiag = {
     warpCanyon,
+    /**
+     * The last camera framing measurement, and the hull corners it was measured from.
+     *
+     * Read-only for the capture tools. The frame never reads it back, so it is not camera state.
+     */
+    cameraFraming(): SkyriverCameraFraming | null {
+      return app.cameraFraming();
+    },
     triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }) {
       app.triggerShieldPulse(pose);
     },

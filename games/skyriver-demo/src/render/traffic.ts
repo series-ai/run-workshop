@@ -36,7 +36,33 @@
  * instance matrices and streak attributes by index arithmetic and allocates nothing.
  */
 import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
-import { createTrafficBlockField, writeTrafficBlockClearance, TRAFFIC_BLOCK_CLEARANCE_GLSL } from './trafficBlockClearance';
+import { createTrafficBlockField, writeTrafficBlockClearance } from './trafficBlockClearance';
+import {
+  certifyTrafficRoutes,
+  createTrafficEscortClearance,
+  deriveTrafficCorridorObstacles,
+  placeFreeCarLateral,
+  placeFreeCarWithinBounds,
+  trafficClearTubeFragments,
+  trafficGpuLampBoxTube,
+  trafficPathTableTube,
+  trafficPathRowBounds,
+  trafficWarpHeadingRangeRad,
+  intervalProduct,
+  trafficTubeCubeBlocker,
+  trafficTubeBlocker,
+  trafficTubeClearWithRefinement,
+  trafficWarpTube,
+  type TrafficCorridorObstacles,
+  type TrafficGpuLampOrientationProof,
+  type TrafficGpuLampTubeInput,
+  type TrafficRouteForkRange,
+  type TrafficRouteRowSlopeRange,
+  type TrafficRouteCertificate,
+  type TrafficRouteBlockerCheck,
+  type TrafficRouteTube,
+  type TrafficWorldPoint,
+} from './trafficBlockClearance';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -61,7 +87,7 @@ import type { Object3D } from 'three';
 import type { TrafficAdmissionBlockedReason, TrafficAdmissionEntryWitness } from './trafficTypes';
 
 import { deriveTrafficParams, TRAFFIC_ARCHETYPE_COUNT, TRAFFIC_MAX_CARS } from '../sim/derive';
-import { CHASM_BOUNDS, SKYRIVER_TICK_RATE } from '../sim/systems';
+import { SKYRIVER_TICK_RATE, SKYRIVER_VISUAL_CORRIDOR } from '../sim/systems';
 
 import {
   SKYRIVER_EMISSIVE_GAIN,
@@ -158,6 +184,7 @@ import {
   STREAM_PATH_SAMPLES,
   STREAM_DESCRIPTORS,
   STREAM_PATH_STEP_M,
+  STREAM_PASS_MAX_M,
   STREAM_VARIANTS,
   WARP_ROW,
   bakedPathRow,
@@ -176,6 +203,9 @@ import {
   sampleStreamPath,
   sampleWarpRow,
   scatterRowOf,
+  forkBump,
+  quintic,
+  quinticRate,
   type FlowInput,
   type ImpostorAttributes,
   type RenderTrafficModel,
@@ -205,6 +235,1127 @@ export type {
 } from './trafficTypes';
 
 const TAU = Math.PI * 2;
+
+interface TrafficSourceBinding {
+  readonly family: string;
+  readonly carrier: string;
+  readonly sourceCount: number;
+  readonly tubeCount: number;
+  readonly motionTerms: readonly string[];
+}
+
+interface TrafficRingProof {
+  readonly ringId: number;
+  readonly footprintKind: 'gpu-lamp-oriented-box';
+  readonly minimumY: number;
+  readonly lampReachM: number;
+  readonly maximumComponentY: number;
+  readonly marginM: number;
+}
+
+interface TrafficRouteBoundaryCertificate extends TrafficRouteCertificate {
+  readonly schema: 'skyriver-traffic-routes-v1';
+  readonly bindings: readonly TrafficSourceBinding[];
+  readonly rings: readonly TrafficRingProof[];
+  readonly escortFollow: Readonly<{ speedMps: number; marginM: number; sourceCount: number }>;
+  readonly chaseLateralShifts: readonly Readonly<{ sourceId: number; shiftM: number }>[];
+  readonly chaseFreeFallbackHomes: readonly Readonly<{
+    sourceId: number;
+    originalHomeX: number;
+    originalHomeY: number;
+    placedHomeX: number;
+    placedHomeY: number;
+  }>[];
+  readonly cpuFreeHomes: readonly Readonly<{
+    sourceId: number;
+    originalHomeX: number;
+    originalHomeY: number;
+    placedHomeX: number;
+    placedHomeY: number;
+    driftM: number;
+    climbM: number;
+  }>[];
+}
+
+interface TrafficRouteCacheEntry {
+  readonly identity: readonly ArrayLike<number>[];
+  readonly homeX: Float32Array;
+  readonly homeY: Float32Array;
+  readonly chaseFreeHomeX: Float32Array;
+  readonly chaseFreeHomeY: Float32Array;
+  readonly chaseLateralShiftM: Float32Array;
+  readonly boundary: TrafficRouteBoundaryCertificate;
+}
+
+interface TrafficGpuTubeSourceBounds {
+  readonly lateralMinM: number;
+  readonly lateralMaxM: number;
+  readonly lateralAMinM?: number;
+  readonly lateralAMaxM?: number;
+  readonly lateralBMinM?: number;
+  readonly lateralBMaxM?: number;
+  readonly reachM: number;
+  readonly startM?: number;
+  readonly endM?: number;
+  readonly scaleM: number;
+  readonly alongMps: number;
+  readonly passRateAbsMps: number;
+  readonly rowAOffset: TrafficGpuSourceOffset;
+  readonly rowBOffset: TrafficGpuSourceOffset;
+}
+
+interface TrafficGpuSourceOffset {
+  readonly rowLatM: number;
+  readonly forkDeltaLatM: number;
+  readonly rowVertM: number;
+  readonly forkDeltaVertM: number;
+}
+
+interface TrafficGpuSourceOffsetRange {
+  readonly rowLatM: readonly [number, number];
+  readonly forkDeltaLatM: readonly [number, number];
+  readonly rowVertM: readonly [number, number];
+  readonly forkDeltaVertM: readonly [number, number];
+}
+
+interface TrafficGpuTubeGroupBounds {
+  readonly lateralMinM: number;
+  readonly lateralMaxM: number;
+  readonly lateralAMinM?: number;
+  readonly lateralAMaxM?: number;
+  readonly lateralBMinM?: number;
+  readonly lateralBMaxM?: number;
+  readonly reachM: number;
+  readonly startM?: number;
+  readonly endM?: number;
+  readonly scaleRangeM: readonly [number, number];
+  readonly alongSpeedRangeMps: readonly [number, number];
+  readonly passRateAbsMps: number;
+  readonly rowAOffset: TrafficGpuSourceOffsetRange;
+  readonly rowBOffset: TrafficGpuSourceOffsetRange;
+}
+
+const trafficRouteCache = new WeakMap<RenderTrafficModel, Map<string, TrafficRouteCacheEntry>>();
+interface TrafficGpuCarrierSlice {
+  readonly rowBounds: ReturnType<typeof trafficPathRowBounds>;
+  readonly warpHeadingRangeRad: readonly [number, number];
+  readonly forkRange: TrafficRouteForkRange;
+}
+const gpuCarrierSliceCache = new WeakMap<RenderTrafficModel, Map<string, TrafficGpuCarrierSlice>>();
+const TRAFFIC_ESCORT_FOLLOW_SPEED_MPS = 360;
+const NO_TRAFFIC_SOURCE_IDS: readonly number[] = Object.freeze([]);
+
+function trafficIdentityMatches(a: readonly ArrayLike<number>[], b: readonly ArrayLike<number>[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let array = 0; array < a.length; array += 1) {
+    const left = a[array]!;
+    const right = b[array]!;
+    if (left.length !== right.length) return false;
+    for (let i = 0; i < left.length; i += 1) if (left[i] !== right[i]) return false;
+  }
+  return true;
+}
+
+function trafficHullOriginReach(bounds: ArrayLike<number>): number {
+  let reach = 0;
+  for (let corner = 0; corner < 8; corner += 1) {
+    const x = bounds[(corner & 1) === 0 ? 0 : 3]!;
+    const y = bounds[(corner & 2) === 0 ? 1 : 4]!;
+    const z = bounds[(corner & 4) === 0 ? 2 : 5]!;
+    reach = Math.max(reach, Math.hypot(x, y, z));
+  }
+  return reach;
+}
+
+function trafficLampOriginReach(profile: (typeof TRAFFIC_APPEARANCE_PROFILES)[number]): number {
+  let reach = 0;
+  for (const lamp of [profile.front, profile.rear]) {
+    const side = lamp.kind === 'pair' ? Math.abs(lamp.centreXM) : 0;
+    const x = side + lamp.widthM * 0.5;
+    const y = Math.abs(lamp.yM) + lamp.heightM * 0.5;
+    const z = Math.abs(lamp.zM) + 0.05;
+    reach = Math.max(reach, Math.hypot(x, y, z));
+  }
+  return reach;
+}
+
+// This bound encloses every world-axis lamp box corner.
+function trafficLampBoxOriginReach(profile: (typeof TRAFFIC_APPEARANCE_PROFILES)[number]): number {
+  let reach = 0;
+  for (const lamp of [profile.front, profile.rear]) {
+    const halfWidth = (lamp.kind === 'pair' ? Math.abs(lamp.centreXM) : 0) + lamp.widthM * 0.5;
+    const halfHeight = lamp.heightM * 0.5;
+    reach = Math.max(reach, Math.hypot(lamp.zM, lamp.yM) + halfWidth + halfHeight);
+  }
+  return reach;
+}
+
+function trafficStreamLateralEnvelope(path: number): number {
+  const stream = STREAM_DESCRIPTORS[path]!;
+  const spacing = stream.widthM / Math.max(1, stream.rows - 1);
+  return stream.widthM * 0.5 + spacing * 0.3 + STREAM_PASS_MAX_M + 3;
+}
+
+function sumRange(a: readonly [number, number], b: readonly [number, number]): readonly [number, number] {
+  return [a[0] + b[0], a[1] + b[1]];
+}
+
+function frozenRange(value: readonly [number, number]): readonly [number, number] {
+  return Object.freeze([value[0], value[1]]);
+}
+
+function subtractRange(a: readonly [number, number], b: readonly [number, number]): readonly [number, number] {
+  return [a[0] - b[1], a[1] - b[0]];
+}
+
+function sharedWeightBlendRange(
+  a: readonly [number, number],
+  b: readonly [number, number],
+  weight: readonly [number, number],
+): readonly [number, number] {
+  const atMin = [(1 - weight[0]) * a[0] + weight[0] * b[0],
+    (1 - weight[0]) * a[1] + weight[0] * b[1]];
+  const atMax = [(1 - weight[1]) * a[0] + weight[1] * b[0],
+    (1 - weight[1]) * a[1] + weight[1] * b[1]];
+  return [Math.min(...atMin, ...atMax), Math.max(...atMin, ...atMax)];
+}
+
+function scalarRange(values: readonly number[]): readonly [number, number] {
+  if (values.length === 0 || !values.every(Number.isFinite)) throw new Error('SKYRIVER_TRAFFIC_RANGE_EMPTY');
+  return [Math.min(...values), Math.max(...values)];
+}
+
+function positiveQuinticRateRange(uStart: number, uEnd: number, rampM: number): readonly [number, number] {
+  if (!(rampM > 0)) throw new Error('SKYRIVER_TRAFFIC_RATE_RAMP_INVALID');
+  const start = Math.max(0, uStart);
+  const end = Math.min(1, uEnd);
+  if (start > end) return [0, 0];
+  const first = quinticRate(start) / rampM;
+  const last = quinticRate(end) / rampM;
+  const peak = start <= 0.5 && end >= 0.5 ? 1.875 / rampM : 0;
+  return [Math.min(first, last), Math.max(first, last, peak)];
+}
+
+function forkWeightAtRange(
+  fork: RenderTrafficModel['forks'][number][number],
+  arcStartM: number,
+  arcEndM: number,
+): readonly [number, number] {
+  let minimum = Infinity;
+  let maximum = -Infinity;
+  for (const lap of [-1, 0, 1]) {
+    const supportStart = fork.startM + lap * CANYON_LOOP_LENGTH_M;
+    const supportEnd = supportStart + fork.lengthM;
+    const start = Math.max(arcStartM, supportStart);
+    const end = Math.min(arcEndM, supportEnd);
+    if (start >= end) continue;
+    const localStart = start - supportStart;
+    const localEnd = end - supportStart;
+    const atStart = forkBump(localStart, fork.lengthM, fork.rampM);
+    const atEnd = forkBump(localEnd, fork.lengthM, fork.rampM);
+    minimum = Math.min(minimum, atStart, atEnd);
+    maximum = Math.max(maximum, atStart, atEnd);
+    if (arcStartM <= supportStart || arcEndM >= supportEnd) minimum = Math.min(minimum, 0);
+    if (start <= supportStart + fork.rampM && end >= supportStart + fork.rampM) maximum = 1;
+    if (start <= supportEnd - fork.rampM && end >= supportEnd - fork.rampM) maximum = 1;
+  }
+  return Number.isFinite(minimum) ? [minimum, maximum] : [0, 0];
+}
+
+function forkRateAtRange(
+  fork: RenderTrafficModel['forks'][number][number],
+  arcStartM: number,
+  arcEndM: number,
+): readonly [number, number] {
+  let minimum = 0;
+  let maximum = 0;
+  for (const lap of [-1, 0, 1]) {
+    const supportStart = fork.startM + lap * CANYON_LOOP_LENGTH_M;
+    const supportEnd = supportStart + fork.lengthM;
+    const firstStart = Math.max(arcStartM, supportStart);
+    const firstEnd = Math.min(arcEndM, supportStart + fork.rampM);
+    if (firstStart < firstEnd) {
+      const range = positiveQuinticRateRange((firstStart - supportStart) / fork.rampM,
+        (firstEnd - supportStart) / fork.rampM, fork.rampM);
+      minimum += range[0];
+      maximum += range[1];
+    }
+    const lastStart = Math.max(arcStartM, supportEnd - fork.rampM);
+    const lastEnd = Math.min(arcEndM, supportEnd);
+    if (lastStart < lastEnd) {
+      const positive = positiveQuinticRateRange((lastStart - (supportEnd - fork.rampM)) / fork.rampM,
+        (lastEnd - (supportEnd - fork.rampM)) / fork.rampM, fork.rampM);
+      minimum -= positive[1];
+      maximum -= positive[0];
+    }
+  }
+  return [minimum, maximum];
+}
+
+function gpuForkRange(
+  model: RenderTrafficModel,
+  row: number,
+  arcStartM: number,
+  arcEndM: number,
+): TrafficRouteForkRange {
+  const path = pathOfBakedRow(row);
+  const bits = row % STREAM_VARIANTS;
+  let weight: readonly [number, number] = [0, 0];
+  let rate: readonly [number, number] = [0, 0];
+  if (path < FORK_STREAM_COUNT) {
+    const forks = model.forks[path]!;
+    for (let forkIndex = 0; forkIndex < forks.length; forkIndex += 1) {
+      if (((bits >> forkIndex) & 1) === 0) continue;
+      weight = sumRange(weight, forkWeightAtRange(forks[forkIndex]!, arcStartM, arcEndM));
+      rate = sumRange(rate, forkRateAtRange(forks[forkIndex]!, arcStartM, arcEndM));
+    }
+  }
+  return Object.freeze({ row, weight: frozenRange(weight), rate: frozenRange(rate) });
+}
+
+function gpuCarrierSlice(
+  model: RenderTrafficModel,
+  row: number,
+  interval: number,
+  arcStartM: number,
+  arcEndM: number,
+): TrafficGpuCarrierSlice {
+  let slices = gpuCarrierSliceCache.get(model);
+  if (slices === undefined) {
+    slices = new Map<string, TrafficGpuCarrierSlice>();
+    gpuCarrierSliceCache.set(model, slices);
+  }
+  const key = `${row}:${interval}:${arcStartM}:${arcEndM}`;
+  const cached = slices.get(key);
+  if (cached !== undefined) return cached;
+  const fractionStart = arcStartM / STREAM_PATH_STEP_M - interval;
+  const fractionEnd = arcEndM / STREAM_PATH_STEP_M - interval;
+  const slice: TrafficGpuCarrierSlice = Object.freeze({
+    rowBounds: trafficPathRowBounds(model.table.data, model.table.width, row, interval, fractionStart, fractionEnd),
+    warpHeadingRangeRad: trafficWarpHeadingRangeRad(model.table.data, model.table.width,
+      WARP_ROW, interval, fractionStart, fractionEnd),
+    forkRange: gpuForkRange(model, row, arcStartM, arcEndM),
+  });
+  slices.set(key, slice);
+  return slice;
+}
+
+function gpuHopRanges(
+  arcStartM: number,
+  arcEndM: number,
+  hopStartM: number,
+  hopEndM: number,
+  lapParity: 'even' | 'odd',
+): Readonly<{ weight: readonly [number, number]; rate: readonly [number, number] }> {
+  const rampM = hopEndM - hopStartM;
+  if (!(rampM > 0)) throw new Error('SKYRIVER_TRAFFIC_GPU_HOP_RANGE_INVALID');
+  const s0 = quintic(clamp((arcStartM - hopStartM) / rampM, 0, 1));
+  const s1 = quintic(clamp((arcEndM - hopStartM) / rampM, 0, 1));
+  const weight = lapParity === 'even' ? [s0, s1] as const : [1 - s1, 1 - s0] as const;
+  const positiveRate = positiveQuinticRateRange((arcStartM - hopStartM) / rampM,
+    (arcEndM - hopStartM) / rampM, rampM);
+  return Object.freeze({
+    weight: frozenRange(weight),
+    rate: frozenRange(lapParity === 'even' ? positiveRate : [-positiveRate[1], -positiveRate[0]]),
+  });
+}
+
+function offsetAxisRange(
+  tableRange: readonly [number, number],
+  rowBaseRange: readonly [number, number],
+  scatterDeltaRange: readonly [number, number],
+  forkWeightRange: readonly [number, number],
+): readonly [number, number] {
+  const sourceOffset = intervalProduct(scatterDeltaRange[0], scatterDeltaRange[1],
+    forkWeightRange[0], forkWeightRange[1]);
+  return [tableRange[0] + rowBaseRange[0] + sourceOffset[0],
+    tableRange[1] + rowBaseRange[1] + sourceOffset[1]];
+}
+
+function rowDerivativeRange(
+  tableSlope: readonly [number, number],
+  scatterDelta: readonly [number, number],
+  forkRate: readonly [number, number],
+): readonly [number, number] {
+  return sumRange(tableSlope, intervalProduct(scatterDelta[0], scatterDelta[1], forkRate[0], forkRate[1]));
+}
+
+function rangeQuotient(
+  numerator: readonly [number, number],
+  denominator: readonly [number, number],
+): readonly [number, number] {
+  if (denominator[0] <= 0 && denominator[1] >= 0) throw new Error('SKYRIVER_TRAFFIC_DIRECTION_SPEED_ZERO');
+  const inverse = scalarRange([1 / denominator[0], 1 / denominator[1]]);
+  return intervalProduct(numerator[0], numerator[1], inverse[0], inverse[1]);
+}
+
+function pitchRangeForRatios(
+  lateral: readonly [number, number],
+  vertical: readonly [number, number],
+): readonly [number, number] {
+  const lateralValues = [lateral[0], lateral[1]];
+  const verticalValues = [vertical[0], vertical[1]];
+  if (lateral[0] <= 0 && lateral[1] >= 0) lateralValues.push(0);
+  if (vertical[0] <= 0 && vertical[1] >= 0) verticalValues.push(0);
+  const angles: number[] = [];
+  for (const q of lateralValues) for (const v of verticalValues) {
+    angles.push(Math.atan2(v, Math.sqrt(1 + q * q)));
+  }
+  const padding = 1e-5;
+  return frozenRange([Math.min(...angles) - padding, Math.max(...angles) + padding]);
+}
+
+function gpuLampOrientationProof(
+  model: RenderTrafficModel,
+  interval: number,
+  arcStartM: number,
+  arcEndM: number,
+  pathRows: readonly number[],
+  bounds: TrafficGpuTubeGroupBounds,
+  lapParity?: 'even' | 'odd',
+): Omit<TrafficGpuLampOrientationProof, 'originBounds'> {
+  const carrierSlices = pathRows.map((row) => gpuCarrierSlice(model, row, interval, arcStartM, arcEndM));
+  const rowBounds = carrierSlices.map((slice) => slice.rowBounds);
+  const rowSlopes: TrafficRouteRowSlopeRange[] = pathRows.map((row, index) => Object.freeze({
+    row,
+    dxdv: frozenRange(rowBounds[index]!.dxdv),
+    dydv: frozenRange(rowBounds[index]!.dydv),
+  }));
+  const forkRanges = carrierSlices.map((slice) => slice.forkRange);
+  const warpHeadingRangeRad = carrierSlices[0]!.warpHeadingRangeRad;
+  const sourceOffsets = [bounds.rowAOffset, bounds.rowBOffset];
+  const dxRanges = pathRows.map((row, index) => rowDerivativeRange(rowBounds[index]!.dxdv,
+    sourceOffsets[index]!.forkDeltaLatM, forkRanges[index]!.rate));
+  const dyRanges = pathRows.map((row, index) => rowDerivativeRange(rowBounds[index]!.dydv,
+    sourceOffsets[index]!.forkDeltaVertM, forkRanges[index]!.rate));
+  let hopWeightRange: readonly [number, number] = [0, 0];
+  let hopRateRange: readonly [number, number] = [0, 0];
+  let dxdvRange = dxRanges[0]!;
+  let dydvRange = dyRanges[0]!;
+  if (pathRows.length === 2) {
+    if (lapParity === undefined) throw new Error('SKYRIVER_TRAFFIC_GPU_HOP_PARITY_MISSING');
+    const hop = gpuHopRanges(arcStartM, arcEndM, bounds.startM!, bounds.endM!, lapParity);
+    hopWeightRange = hop.weight;
+    hopRateRange = hop.rate;
+    const offsetA = offsetAxisRange(rowBounds[0]!.x, bounds.rowAOffset.rowLatM,
+      bounds.rowAOffset.forkDeltaLatM, forkRanges[0]!.weight);
+    const offsetB = offsetAxisRange(rowBounds[1]!.x, bounds.rowBOffset.rowLatM,
+      bounds.rowBOffset.forkDeltaLatM, forkRanges[1]!.weight);
+    const offsetYA = offsetAxisRange(rowBounds[0]!.y, bounds.rowAOffset.rowVertM,
+      bounds.rowAOffset.forkDeltaVertM, forkRanges[0]!.weight);
+    const offsetYB = offsetAxisRange(rowBounds[1]!.y, bounds.rowBOffset.rowVertM,
+      bounds.rowBOffset.forkDeltaVertM, forkRanges[1]!.weight);
+    const dxBlend = sharedWeightBlendRange(dxRanges[0]!, dxRanges[1]!, hop.weight);
+    const dyBlend = sharedWeightBlendRange(dyRanges[0]!, dyRanges[1]!, hop.weight);
+    dxdvRange = sumRange(dxBlend, intervalProduct(...subtractRange(offsetB, offsetA), ...hop.rate));
+    dydvRange = sumRange(dyBlend, intervalProduct(...subtractRange(offsetYB, offsetYA), ...hop.rate));
+  }
+  const passRateRangeMps = frozenRange([-bounds.passRateAbsMps, bounds.passRateAbsMps]);
+  const driftRateRangeMps = frozenRange([-1.2, 1.2]);
+  const bobRateRangeMps = frozenRange([-0.66, 0.66]);
+  const lateralTimeRate = sumRange(passRateRangeMps, driftRateRangeMps);
+  const acrossRange = sumRange(intervalProduct(dxdvRange[0], dxdvRange[1],
+    bounds.alongSpeedRangeMps[0], bounds.alongSpeedRangeMps[1]), lateralTimeRate);
+  const upRange = sumRange(intervalProduct(dydvRange[0], dydvRange[1],
+    bounds.alongSpeedRangeMps[0], bounds.alongSpeedRangeMps[1]), bobRateRangeMps);
+  const normalizedLateralRatio = rangeQuotient(acrossRange, bounds.alongSpeedRangeMps);
+  const absoluteAlong = scalarRange(bounds.alongSpeedRangeMps.map(Math.abs));
+  const normalizedVerticalRatio = rangeQuotient(upRange, absoluteAlong);
+  const directionSign = bounds.alongSpeedRangeMps[0] > 0 ? 1
+    : bounds.alongSpeedRangeMps[1] < 0 ? -1 : 0;
+  if (directionSign === 0) throw new Error('SKYRIVER_TRAFFIC_DIRECTION_SIGN_RANGE');
+  const yawTurn = directionSign > 0 ? 0 : Math.PI;
+  const yawPadding = 1e-5;
+  const yawRangeRad: readonly [number, number] = [
+    warpHeadingRangeRad[0] + yawTurn + Math.atan(normalizedLateralRatio[0]) - yawPadding,
+    warpHeadingRangeRad[1] + yawTurn + Math.atan(normalizedLateralRatio[1]) + yawPadding,
+  ];
+  const pitchRangeRad = pitchRangeForRatios(normalizedLateralRatio, normalizedVerticalRatio);
+  return Object.freeze({
+    warpHeadingRangeRad,
+    rowSlopeRanges: Object.freeze(rowSlopes),
+    forkWeightRanges: Object.freeze(forkRanges.map((range) => Object.freeze({ ...range }))),
+    forkRateRanges: Object.freeze(forkRanges),
+    hopWeightRange,
+    hopRateRange,
+    alongSpeedRangeMps: frozenRange(bounds.alongSpeedRangeMps),
+    passRateRangeMps,
+    driftRateRangeMps,
+    bobRateRangeMps,
+    normalizedLateralRatio: frozenRange(normalizedLateralRatio),
+    normalizedVerticalRatio: frozenRange(normalizedVerticalRatio),
+    yawRangeRad: frozenRange(yawRangeRad),
+    pitchRangeRad: frozenRange(pitchRangeRad),
+  });
+}
+
+function* trafficSourceTubes(
+  model: RenderTrafficModel,
+  obstacles: TrafficCorridorObstacles,
+  source: {
+    readonly homeX: Float32Array;
+    readonly homeY: Float32Array;
+    readonly chaseFreeHomeX: Float32Array;
+    readonly chaseFreeHomeY: Float32Array;
+    readonly drift: Float32Array;
+    readonly climb: Float32Array;
+    readonly reach: Float64Array;
+    readonly stream: Uint8Array;
+    readonly chase: Uint8Array;
+    readonly phase: Float32Array;
+    readonly appearance: Float32Array;
+    readonly chaseLateralShiftM: Float32Array;
+    readonly row: Float32Array;
+    readonly pass: Float32Array;
+    readonly routeA: Uint8Array;
+    readonly routeB: Uint8Array;
+    readonly hopStart: Float32Array;
+    readonly hopRamp: Float32Array;
+    readonly gpuPathLateralMin: Float64Array;
+    readonly gpuPathLateralMax: Float64Array;
+    readonly gpuPathReach: Float64Array;
+    readonly gpuPathNativeIds: readonly (readonly number[])[];
+    readonly gpuPathRecords: readonly ReadonlyMap<number, TrafficGpuTubeSourceBounds>[];
+    readonly gpuHopLateralMin: Float64Array;
+    readonly gpuHopLateralMax: Float64Array;
+    readonly gpuHopReach: Float64Array;
+    readonly gpuHopNativeIds: readonly (readonly number[])[];
+    readonly gpuHopRecords: readonly ReadonlyMap<number, TrafficGpuTubeSourceBounds>[];
+    readonly gpuHopStartMin: Float64Array;
+    readonly gpuHopEndMax: Float64Array;
+    readonly escort3Reach: number;
+    readonly gpuLampReach: number;
+  },
+  blockerCheck: TrafficRouteBlockerCheck = trafficTubeBlocker,
+): Generator<TrafficRouteTube> {
+  const { data, width } = model.table;
+  const intervals = width - 1;
+  const verticalEnvelope = 3 + 3 + 2;
+  const streamRowCount = LANE_ROW_0;
+  const allPathRowCount = WARP_ROW;
+  const cpuRowLateralRange = (car: number, row: number): readonly [number, number] => {
+    const path = pathOfBakedRow(row);
+    const descriptor = STREAM_DESCRIPTORS[path]!;
+    const spacing = descriptor.widthM / Math.max(1, descriptor.rows - 1);
+    const subrow = Math.min(descriptor.rows - 1, Math.floor(source.row[car]! * descriptor.rows));
+    const rowLateral = (subrow - (descriptor.rows - 1) * 0.5) * spacing
+      + (source.appearance[car]! - 0.5) * spacing * 0.6;
+    const scatter = scatterRowOf(source.phase[car]!, source.appearance[car]!);
+    const scatterLateral = (scatter - 0.5) * descriptor.widthM;
+    return [
+      Math.min(rowLateral, scatterLateral) + Math.min(0, source.pass[car]!) - 3,
+      Math.max(rowLateral, scatterLateral) + Math.max(0, source.pass[car]!) + 3,
+    ];
+  };
+  const cpuFallbackRowLateralRange = (car: number, row: number): readonly [number, number] => {
+    const path = pathOfBakedRow(row);
+    const descriptor = STREAM_DESCRIPTORS[path]!;
+    const spacing = descriptor.widthM / Math.max(1, descriptor.rows - 1);
+    const subrow = Math.min(descriptor.rows - 1, Math.floor(source.row[car]! * descriptor.rows));
+    const rowLateral = (subrow - (descriptor.rows - 1) * 0.5) * spacing
+      + (source.appearance[car]! - 0.5) * spacing * 0.6;
+    const forkBits = source.routeA[car]! % STREAM_VARIANTS;
+    const forked = path < FORK_STREAM_COUNT && forkBits !== 0;
+    const scatterLateral = forked
+      ? (scatterRowOf(source.phase[car]!, source.appearance[car]!) - 0.5) * descriptor.widthM
+      : rowLateral;
+    return [
+      Math.min(rowLateral, scatterLateral) + Math.min(0, source.pass[car]!) - 3,
+      Math.max(rowLateral, scatterLateral) + Math.max(0, source.pass[car]!) + 3,
+    ];
+  };
+  const hopWeightRange = (
+    startM: number,
+    endM: number,
+    hopStartM: number,
+    hopEndM: number,
+    lapParity: 'even' | 'odd',
+  ): readonly [number, number] => {
+    const rampM = hopEndM - hopStartM;
+    if (!(rampM > 0)) throw new Error(`SKYRIVER_TRAFFIC_HOP_RANGE_INVALID:${hopStartM}:${hopEndM}`);
+    const s0 = quintic(clamp((startM - hopStartM) / rampM, 0, 1));
+    const s1 = quintic(clamp((endM - hopStartM) / rampM, 0, 1));
+    return lapParity === 'even' ? [s0, s1] : [1 - s1, 1 - s0];
+  };
+  const weightedLateralRange = (
+    a: readonly [number, number],
+    b: readonly [number, number],
+    weights: readonly [number, number],
+  ): readonly [number, number] => {
+    const atMin = [(1 - weights[0]) * a[0] + weights[0] * b[0],
+      (1 - weights[0]) * a[1] + weights[0] * b[1]];
+    const atMax = [(1 - weights[1]) * a[0] + weights[1] * b[0],
+      (1 - weights[1]) * a[1] + weights[1] * b[1]];
+    return [Math.min(...atMin, ...atMax), Math.max(...atMin, ...atMax)];
+  };
+  const tableTubeFragments = function* (
+    interval: number,
+    startM: number,
+    endM: number,
+    pathRows: readonly number[],
+    lateralMinM: number,
+    lateralMaxM: number,
+    verticalMinM: number,
+    verticalMaxM: number,
+    reachM: number,
+    routeClass: string,
+    routeId: number,
+    sourceIds: readonly number[] = NO_TRAFFIC_SOURCE_IDS,
+    nativeIds: readonly number[] = NO_TRAFFIC_SOURCE_IDS,
+    rowWeightRangeForArc?: (startM: number, endM: number) => readonly [number, number],
+    lateralRangeForArc?: (startM: number, endM: number) => readonly [number, number],
+    gpuLampInputForArc?: (startM: number, endM: number) => TrafficGpuLampTubeInput,
+    lapParity?: 'even' | 'odd',
+  ): Generator<TrafficRouteTube> {
+    const build = (start: number, end: number): TrafficRouteTube => {
+      const lateral = lateralRangeForArc?.(start, end) ?? [lateralMinM, lateralMaxM];
+      const originTube = trafficPathTableTube(
+        data, width, WARP_ROW, interval, pathRows, lateral[0], lateral[1],
+        verticalMinM, verticalMaxM, reachM, routeClass, routeId,
+        start / STREAM_PATH_STEP_M - interval, end / STREAM_PATH_STEP_M - interval,
+        sourceIds, nativeIds, rowWeightRangeForArc?.(start, end), undefined, lapParity,
+      );
+      const lampInput = gpuLampInputForArc?.(start, end);
+      return lampInput === undefined ? originTube : trafficGpuLampBoxTube(originTube, lampInput);
+    };
+    yield* trafficClearTubeFragments(obstacles, startM, endM, build, undefined, blockerCheck);
+  };
+  const splitGpuGroup = function* (
+    routeClass: string,
+    routeId: number,
+    nativeIds: readonly number[],
+    records: ReadonlyMap<number, TrafficGpuTubeSourceBounds>,
+    build: (ids: readonly number[], bounds: TrafficGpuTubeGroupBounds) => Generator<TrafficRouteTube>,
+  ): Generator<TrafficRouteTube> {
+    let lateralMinM = Infinity;
+    let lateralMaxM = -Infinity;
+    let reachM = 0;
+    let startM = Infinity;
+    let endM = -Infinity;
+    let scaleMinM = Infinity;
+    let scaleMaxM = -Infinity;
+    let alongMinMps = Infinity;
+    let alongMaxMps = -Infinity;
+    let passRateAbsMps = 0;
+    const offsetMinMax = (): Record<'rowLatM' | 'forkDeltaLatM' | 'rowVertM' | 'forkDeltaVertM', [number, number]> => ({
+      rowLatM: [Infinity, -Infinity], forkDeltaLatM: [Infinity, -Infinity],
+      rowVertM: [Infinity, -Infinity], forkDeltaVertM: [Infinity, -Infinity],
+    });
+    const offsetA = offsetMinMax();
+    const offsetB = offsetMinMax();
+    const collectOffset = (
+      target: ReturnType<typeof offsetMinMax>,
+      value: TrafficGpuSourceOffset,
+    ): void => {
+      for (const key of ['rowLatM', 'forkDeltaLatM', 'rowVertM', 'forkDeltaVertM'] as const) {
+        target[key][0] = Math.min(target[key][0], value[key]);
+        target[key][1] = Math.max(target[key][1], value[key]);
+      }
+    };
+    for (const id of nativeIds) {
+      const bounds = records.get(id);
+      if (bounds === undefined) throw new Error(`SKYRIVER_TRAFFIC_GPU_COHORT_SOURCE_MISSING:${routeClass}:${routeId}:${id}`);
+      lateralMinM = Math.min(lateralMinM, bounds.lateralMinM);
+      lateralMaxM = Math.max(lateralMaxM, bounds.lateralMaxM);
+      reachM = Math.max(reachM, bounds.reachM);
+      startM = Math.min(startM, bounds.startM ?? Infinity);
+      endM = Math.max(endM, bounds.endM ?? -Infinity);
+      scaleMinM = Math.min(scaleMinM, bounds.scaleM);
+      scaleMaxM = Math.max(scaleMaxM, bounds.scaleM);
+      alongMinMps = Math.min(alongMinMps, bounds.alongMps);
+      alongMaxMps = Math.max(alongMaxMps, bounds.alongMps);
+      passRateAbsMps = Math.max(passRateAbsMps, bounds.passRateAbsMps);
+      collectOffset(offsetA, bounds.rowAOffset);
+      collectOffset(offsetB, bounds.rowBOffset);
+    }
+    const offsetRange = (range: ReturnType<typeof offsetMinMax>): TrafficGpuSourceOffsetRange => Object.freeze({
+      rowLatM: Object.freeze(range.rowLatM),
+      forkDeltaLatM: Object.freeze(range.forkDeltaLatM),
+      rowVertM: Object.freeze(range.rowVertM),
+      forkDeltaVertM: Object.freeze(range.forkDeltaVertM),
+    });
+    const first = records.get(nativeIds[0]!)!;
+    const summary: TrafficGpuTubeGroupBounds = Object.freeze({
+      lateralMinM, lateralMaxM,
+      lateralAMinM: first.lateralAMinM === undefined ? undefined : Math.min(...nativeIds.map((id) => records.get(id)!.lateralAMinM!)),
+      lateralAMaxM: first.lateralAMaxM === undefined ? undefined : Math.max(...nativeIds.map((id) => records.get(id)!.lateralAMaxM!)),
+      lateralBMinM: first.lateralBMinM === undefined ? undefined : Math.min(...nativeIds.map((id) => records.get(id)!.lateralBMinM!)),
+      lateralBMaxM: first.lateralBMaxM === undefined ? undefined : Math.max(...nativeIds.map((id) => records.get(id)!.lateralBMaxM!)),
+      reachM, startM, endM, scaleRangeM: [scaleMinM, scaleMaxM] as const,
+      alongSpeedRangeMps: [alongMinMps, alongMaxMps] as const, passRateAbsMps,
+      rowAOffset: offsetRange(offsetA), rowBOffset: offsetRange(offsetB),
+    });
+    const emitted: TrafficRouteTube[] = [];
+    try {
+      for (const tube of build(nativeIds, summary)) emitted.push(tube);
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.startsWith('SKYRIVER_TRAFFIC_ROUTE_BLOCKED:') || nativeIds.length < 2) {
+        throw error;
+      }
+      const middle = Math.floor(nativeIds.length / 2);
+      const splitOrder = [...nativeIds];
+      if (routeClass === 'gpu-path-row') {
+        splitOrder.sort((a, b) => {
+          const left = records.get(a)!;
+          const right = records.get(b)!;
+          const lateralDifference = (left.lateralMinM + left.lateralMaxM) - (right.lateralMinM + right.lateralMaxM);
+          if (lateralDifference !== 0) return lateralDifference;
+          const leftVertical = left.rowAOffset.rowVertM + left.rowAOffset.forkDeltaVertM * 0.5;
+          const rightVertical = right.rowAOffset.rowVertM + right.rowAOffset.forkDeltaVertM * 0.5;
+          if (leftVertical !== rightVertical) return leftVertical - rightVertical;
+          if (left.scaleM !== right.scaleM) return left.scaleM - right.scaleM;
+          return a - b;
+        });
+      }
+      const leftIds = Object.freeze(splitOrder.slice(0, middle).sort((a, b) => a - b));
+      const rightIds = Object.freeze(splitOrder.slice(middle).sort((a, b) => a - b));
+      yield* splitGpuGroup(routeClass, routeId, leftIds, records, build);
+      yield* splitGpuGroup(routeClass, routeId, rightIds, records, build);
+      return;
+    }
+    yield* emitted;
+  };
+  const warpTubeFragments = function* (
+    startM: number,
+    endM: number,
+    lateralMinM: number,
+    lateralMaxM: number,
+    yMinM: number,
+    yMaxM: number,
+    reachM: number,
+    routeClass: string,
+    routeId: number,
+    sourceIds: readonly number[] = NO_TRAFFIC_SOURCE_IDS,
+    nativeIds: readonly number[] = NO_TRAFFIC_SOURCE_IDS,
+    footprintKind: 'cpu-hull-cube' = 'cpu-hull-cube',
+  ): Generator<TrafficRouteTube> {
+    const build = (start: number, end: number): TrafficRouteTube => trafficWarpTube(
+      start, end, lateralMinM, lateralMaxM, yMinM, yMaxM, reachM, routeClass, routeId,
+      sourceIds, nativeIds, footprintKind,
+    );
+    yield* trafficClearTubeFragments(obstacles, startM, endM, build, undefined, blockerCheck);
+  };
+
+  type CpuFixedRowBounds = Readonly<{ lateralMinM: number; lateralMaxM: number; reachM: number }>;
+  type CpuFixedRowSources = Map<number, CpuFixedRowBounds>;
+  const cpuRowSourceBounds = new Map<number, CpuFixedRowSources>();
+  for (let car = 0; car < source.stream.length; car += 1) {
+    if (source.stream[car] === 255 || source.chase[car] === 1) continue;
+    const rows = [source.routeA[car]!, source.routeB[car]!];
+    for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+      const row = rows[rowIndex]!;
+      if (row >= streamRowCount || (rowIndex === 1 && row === rows[0])) continue;
+      const [lateralMin, lateralMax] = cpuRowLateralRange(car, row);
+      let group = cpuRowSourceBounds.get(row);
+      if (group === undefined) {
+        group = new Map();
+        cpuRowSourceBounds.set(row, group);
+      }
+      group.set(car, Object.freeze({ lateralMinM: lateralMin, lateralMaxM: lateralMax, reachM: source.reach[car]! }));
+    }
+  }
+  const emitCpuFixedRowGroup = function* (
+    routeClass: string,
+    routeId: number,
+    row: number,
+    group: CpuFixedRowSources,
+    ids: readonly number[],
+  ): Generator<TrafficRouteTube> {
+    let lateralMinM = Infinity;
+    let lateralMaxM = -Infinity;
+    let reachM = 0;
+    for (const id of ids) {
+      const bounds = group.get(id)!;
+      lateralMinM = Math.min(lateralMinM, bounds.lateralMinM);
+      lateralMaxM = Math.max(lateralMaxM, bounds.lateralMaxM);
+      reachM = Math.max(reachM, bounds.reachM);
+    }
+    const emitted: TrafficRouteTube[] = [];
+    try {
+      for (let interval = 0; interval < intervals; interval += 1) {
+        for (const tube of tableTubeFragments(interval, interval * STREAM_PATH_STEP_M,
+          (interval + 1) * STREAM_PATH_STEP_M, [row], lateralMinM, lateralMaxM,
+          -verticalEnvelope, verticalEnvelope, reachM, routeClass, routeId, ids)) {
+          emitted.push(tube);
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.startsWith('SKYRIVER_TRAFFIC_ROUTE_BLOCKED:') || ids.length < 2) {
+        throw error;
+      }
+      const middle = Math.floor(ids.length / 2);
+      yield* emitCpuFixedRowGroup(routeClass, routeId, row, group, Object.freeze(ids.slice(0, middle)));
+      yield* emitCpuFixedRowGroup(routeClass, routeId, row, group, Object.freeze(ids.slice(middle)));
+      return;
+    }
+    yield* emitted;
+  };
+  for (const [row, group] of [...cpuRowSourceBounds.entries()].sort(([a], [b]) => a - b)) {
+    yield* emitCpuFixedRowGroup('cpu-stream-row', row, row, group, Object.freeze([...group.keys()]));
+  }
+
+  const chasePathRowSources = new Map<number, Map<number, CpuFixedRowSources>>();
+  const chaseFlowInput: FlowInput = {
+    path: 0, index: 0, salt: model.carSalt, pulse: 0, row: 0, phase: 0,
+    appearanceSeed: 0, hopShare: 0, allowForks: false,
+  };
+  const chaseFlow = newFlowSample();
+  for (let path = 0; path < STREAMS.length; path += 1) {
+    const descriptor = STREAM_DESCRIPTORS[path]!;
+    const spacing = descriptor.widthM / Math.max(1, descriptor.rows - 1);
+    for (let car = 0; car < source.stream.length; car += 1) {
+      if (source.chase[car] !== 1 || source.stream[car] === 255) continue;
+      chaseFlowInput.path = path;
+      chaseFlowInput.index = car;
+      chaseFlowInput.pulse = Math.floor(source.phase[car]! * STREAMS[path]![8]!);
+      chaseFlowInput.row = source.row[car]!;
+      chaseFlowInput.phase = source.phase[car]!;
+      chaseFlowInput.appearanceSeed = source.appearance[car]!;
+      sampleStreamFlow(model, chaseFlowInput, chaseFlow);
+      const row = chaseFlow.bakedRowA;
+      if (chaseFlow.bakedRowB !== row) throw new Error(`SKYRIVER_TRAFFIC_CHASE_ROUTE_HOP_INVALID:${car}:${path}`);
+      const rowIndex = Math.min(descriptor.rows - 1, Math.floor(source.row[car]! * descriptor.rows));
+      const rowLateral = (rowIndex - (descriptor.rows - 1) * 0.5) * spacing
+        + (source.appearance[car]! - 0.5) * spacing * 0.6;
+      const lateralMin = rowLateral + source.chaseLateralShiftM[car]! + Math.min(0, chaseFlow.passAmplitudeM) - 3;
+      const lateralMax = rowLateral + source.chaseLateralShiftM[car]! + Math.max(0, chaseFlow.passAmplitudeM) + 3;
+      let rows = chasePathRowSources.get(path);
+      if (rows === undefined) {
+        rows = new Map();
+        chasePathRowSources.set(path, rows);
+      }
+      let group = rows.get(row);
+      if (group === undefined) {
+        group = new Map();
+        rows.set(row, group);
+      }
+      group.set(car, Object.freeze({ lateralMinM: lateralMin, lateralMaxM: lateralMax, reachM: source.reach[car]! }));
+    }
+  }
+
+  for (const [path, rows] of [...chasePathRowSources.entries()].sort(([a], [b]) => a - b)) {
+    for (const [row, group] of [...rows.entries()].sort(([a], [b]) => a - b)) {
+      yield* emitCpuFixedRowGroup('cpu-chase-stream-row', path, row, group,
+        Object.freeze([...group.keys()].sort((a, b) => a - b)));
+    }
+  }
+
+  const chaseFallbackPathRowSources = new Map<number, Map<number, CpuFixedRowSources>>();
+  for (let car = 0; car < source.stream.length; car += 1) {
+    if (source.chase[car] !== 1 || source.stream[car] === 255) continue;
+    const rowA = source.routeA[car]!;
+    const rowB = source.routeB[car]!;
+    const path = source.stream[car]!;
+    if (rowA === rowB) {
+      const [lateralMinM, lateralMaxM] = cpuFallbackRowLateralRange(car, rowA);
+      let rows = chaseFallbackPathRowSources.get(path);
+      if (rows === undefined) {
+        rows = new Map();
+        chaseFallbackPathRowSources.set(path, rows);
+      }
+      let group = rows.get(rowA);
+      if (group === undefined) {
+        group = new Map();
+        rows.set(rowA, group);
+      }
+      group.set(car, Object.freeze({ lateralMinM, lateralMaxM, reachM: source.reach[car]! }));
+      continue;
+    }
+    const sourceIds = Object.freeze([car]);
+    const rows = [rowA, rowB];
+    for (const row of rows) {
+      const [lateralMin, lateralMax] = cpuFallbackRowLateralRange(car, row);
+      for (let interval = 0; interval < intervals; interval += 1) {
+        yield* tableTubeFragments(interval, interval * STREAM_PATH_STEP_M, (interval + 1) * STREAM_PATH_STEP_M,
+          [row], lateralMin, lateralMax, -verticalEnvelope, verticalEnvelope,
+          source.reach[car]!, 'cpu-chase-stream-fallback', path, sourceIds);
+      }
+    }
+    const startM = source.hopStart[car]!;
+    const endM = startM + source.hopRamp[car]!;
+    const ranges: Array<readonly [number, number]> = endM <= CANYON_LOOP_LENGTH_M
+      ? [[startM, endM]]
+      : [[startM, CANYON_LOOP_LENGTH_M], [0, endM - CANYON_LOOP_LENGTH_M]];
+    const lateralA = cpuFallbackRowLateralRange(car, rowA);
+    const lateralB = cpuFallbackRowLateralRange(car, rowB);
+    for (const lapParity of ['even', 'odd'] as const) for (const [start, end] of ranges) {
+      const first = Math.max(0, Math.floor(start / STREAM_PATH_STEP_M));
+      const last = Math.min(intervals - 1, Math.floor(Math.max(start, end - 1e-9) / STREAM_PATH_STEP_M));
+      for (let interval = first; interval <= last; interval += 1) {
+        const segmentStart = Math.max(start, interval * STREAM_PATH_STEP_M);
+        const segmentEnd = Math.min(end, (interval + 1) * STREAM_PATH_STEP_M);
+        const weightRange = (arcStart: number, arcEnd: number): readonly [number, number] =>
+          hopWeightRange(arcStart, arcEnd, startM, endM, lapParity);
+        const lateralRange = (arcStart: number, arcEnd: number): readonly [number, number] =>
+          weightedLateralRange(lateralA, lateralB, weightRange(arcStart, arcEnd));
+        yield* tableTubeFragments(interval, segmentStart, segmentEnd, [rowA, rowB],
+          -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M, -verticalEnvelope, verticalEnvelope,
+          source.reach[car]!, 'cpu-chase-stream-fallback', path, sourceIds,
+          NO_TRAFFIC_SOURCE_IDS, weightRange, lateralRange, undefined, lapParity);
+      }
+    }
+  }
+
+  for (const [path, rows] of [...chaseFallbackPathRowSources.entries()].sort(([a], [b]) => a - b)) {
+    for (const [row, group] of [...rows.entries()].sort(([a], [b]) => a - b)) {
+      yield* emitCpuFixedRowGroup('cpu-chase-stream-fallback', path, row, group,
+        Object.freeze([...group.keys()].sort((a, b) => a - b)));
+    }
+  }
+
+  for (let row = 0; row < allPathRowCount; row += 1) {
+    for (let profileIndex = 0; profileIndex < TRAFFIC_APPEARANCE_PROFILES.length; profileIndex += 1) {
+      const cohort = row * TRAFFIC_APPEARANCE_PROFILES.length + profileIndex;
+      const nativeIds = source.gpuPathNativeIds[cohort]!;
+      if (nativeIds.length === 0) continue;
+      for (const lampSide of ['front', 'rear'] as const) {
+        const profile = TRAFFIC_APPEARANCE_PROFILES[profileIndex]![lampSide];
+        yield* splitGpuGroup('gpu-path-row', row, nativeIds, source.gpuPathRecords[cohort]!, (ids, bounds) => (function* () {
+          for (let interval = 0; interval < intervals; interval += 1) {
+            const lampInputForArc = (startM: number, endM: number): TrafficGpuLampTubeInput => ({
+              lampSide,
+              profile,
+              scaleRangeM: bounds.scaleRangeM,
+              orientationProof: gpuLampOrientationProof(model, interval, startM, endM, [row], bounds),
+            });
+            yield* tableTubeFragments(interval, interval * STREAM_PATH_STEP_M, (interval + 1) * STREAM_PATH_STEP_M,
+              [row], bounds.lateralMinM, bounds.lateralMaxM, -verticalEnvelope, verticalEnvelope,
+              0, 'gpu-path-row', row, NO_TRAFFIC_SOURCE_IDS, ids,
+              undefined, undefined, lampInputForArc);
+          }
+        })());
+      }
+    }
+  }
+
+  for (let car = 0; car < source.stream.length; car += 1) {
+    if (source.stream[car] === 255 || source.chase[car] === 1) continue;
+    const rowA = source.routeA[car]!;
+    const rowB = source.routeB[car]!;
+    if (rowA === rowB || rowA >= streamRowCount || rowB >= streamRowCount) continue;
+    const path = pathOfBakedRow(rowA);
+    const routeId = path * STREAM_VARIANTS + (rowA % STREAM_VARIANTS);
+    const startM = source.hopStart[car]!;
+    const endM = startM + source.hopRamp[car]!;
+    const ranges: Array<readonly [number, number]> = endM <= CANYON_LOOP_LENGTH_M
+      ? [[startM, endM]]
+      : [[startM, CANYON_LOOP_LENGTH_M], [0, endM - CANYON_LOOP_LENGTH_M]];
+    const [latAMin, latAMax] = cpuRowLateralRange(car, rowA);
+    const [latBMin, latBMax] = cpuRowLateralRange(car, rowB);
+    const sourceIds = Object.freeze([car]);
+    for (const lapParity of ['even', 'odd'] as const) for (const [start, end] of ranges) {
+      const first = Math.max(0, Math.floor(start / STREAM_PATH_STEP_M));
+      const last = Math.min(intervals - 1, Math.floor(Math.max(start, end - 1e-9) / STREAM_PATH_STEP_M));
+      for (let interval = first; interval <= last; interval += 1) {
+        const segmentStart = Math.max(start, interval * STREAM_PATH_STEP_M);
+        const segmentEnd = Math.min(end, (interval + 1) * STREAM_PATH_STEP_M);
+        const weightRange = (arcStart: number, arcEnd: number): readonly [number, number] =>
+          hopWeightRange(arcStart, arcEnd, startM, endM, lapParity);
+        const lateralRange = (arcStart: number, arcEnd: number): readonly [number, number] =>
+          weightedLateralRange([latAMin, latAMax], [latBMin, latBMax], weightRange(arcStart, arcEnd));
+        yield* tableTubeFragments(interval, segmentStart, segmentEnd, [rowA, rowB], -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M,
+          -verticalEnvelope, verticalEnvelope, source.reach[car]!, 'cpu-hop', routeId, sourceIds,
+          NO_TRAFFIC_SOURCE_IDS, weightRange, lateralRange, undefined, lapParity);
+      }
+    }
+  }
+
+  for (let path = 0; path < model.hops.length; path += 1) {
+    const hop = model.hops[path]!;
+    for (let variant = 0; variant < STREAM_VARIANTS; variant += 1) {
+      const rowA = hop.a * STREAM_VARIANTS + variant;
+      const rowB = hop.b * STREAM_VARIANTS + variant;
+      const lateral = Math.max(trafficStreamLateralEnvelope(hop.a), trafficStreamLateralEnvelope(hop.b));
+      const routeId = path * STREAM_VARIANTS + variant;
+      for (let profileIndex = 0; profileIndex < TRAFFIC_APPEARANCE_PROFILES.length; profileIndex += 1) {
+        const cohort = routeId * TRAFFIC_APPEARANCE_PROFILES.length + profileIndex;
+        const nativeIds = source.gpuHopNativeIds[cohort]!;
+        if (nativeIds.length === 0) continue;
+        const records = source.gpuHopRecords[cohort]!;
+        const rangesByStartEnd = new Map<string, number[]>();
+        for (const id of nativeIds) {
+          const record = records.get(id)!;
+          const key = `${record.startM}:${record.endM}`;
+          const ids = rangesByStartEnd.get(key) ?? [];
+          ids.push(id);
+          rangesByStartEnd.set(key, ids);
+        }
+        for (const rangeIds of rangesByStartEnd.values()) {
+          for (const lampSide of ['front', 'rear'] as const) {
+            const lampProfile = TRAFFIC_APPEARANCE_PROFILES[profileIndex]![lampSide];
+            yield* splitGpuGroup('gpu-hop', routeId, Object.freeze(rangeIds), records, (ids, bounds) => (function* () {
+              const startM = bounds.startM!;
+              const endM = bounds.endM!;
+              const ranges: Array<readonly [number, number]> = endM <= CANYON_LOOP_LENGTH_M
+                ? [[startM, endM]]
+                : [[startM, CANYON_LOOP_LENGTH_M], [0, endM - CANYON_LOOP_LENGTH_M]];
+              for (const lapParity of ['even', 'odd'] as const) for (const [start, end] of ranges) {
+                const first = Math.max(0, Math.floor(start / STREAM_PATH_STEP_M));
+                const last = Math.min(intervals - 1, Math.floor(Math.max(start, end - 1e-9) / STREAM_PATH_STEP_M));
+                for (let interval = first; interval <= last; interval += 1) {
+                  const segmentStart = Math.max(start, interval * STREAM_PATH_STEP_M);
+                  const segmentEnd = Math.min(end, (interval + 1) * STREAM_PATH_STEP_M);
+                  const weightRangeForArc = (arcStart: number, arcEnd: number): readonly [number, number] =>
+                    hopWeightRange(arcStart, arcEnd, startM, endM, lapParity);
+                  const lateralRangeForArc = (arcStart: number, arcEnd: number): readonly [number, number] => {
+                    let lateralMin = Infinity;
+                    let lateralMax = -Infinity;
+                    for (const id of ids) {
+                      const record = records.get(id)!;
+                      const weights = hopWeightRange(arcStart, arcEnd, record.startM!, record.endM!, lapParity);
+                      const sourceRange = weightedLateralRange(
+                        [record.lateralAMinM!, record.lateralAMaxM!],
+                        [record.lateralBMinM!, record.lateralBMaxM!],
+                        weights,
+                      );
+                      lateralMin = Math.min(lateralMin, sourceRange[0]);
+                      lateralMax = Math.max(lateralMax, sourceRange[1]);
+                    }
+                    return [lateralMin, lateralMax];
+                  };
+                  const lampInputForArc = (arcStartM: number, arcEndM: number): TrafficGpuLampTubeInput => ({
+                    lampSide,
+                    profile: lampProfile,
+                    scaleRangeM: bounds.scaleRangeM,
+                    orientationProof: gpuLampOrientationProof(model, interval, arcStartM, arcEndM, [rowA, rowB], bounds, lapParity),
+                  });
+                  yield* tableTubeFragments(interval, segmentStart, segmentEnd, [rowA, rowB],
+                    -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M,
+                    -verticalEnvelope, verticalEnvelope, 0, 'gpu-hop', routeId, NO_TRAFFIC_SOURCE_IDS, ids,
+                    weightRangeForArc, lateralRangeForArc, lampInputForArc, lapParity);
+                }
+              }
+            })());
+          }
+        }
+      }
+    }
+  }
+
+  const lateralK = (TAU / CANYON_LOOP_LENGTH_M) * (150 * 5 + 30 * 11)
+    + 180 * 0.85 * Math.sqrt(2 / Math.E) / 1100
+    + 255 * Math.sqrt(2 / Math.E) / 1100;
+  const altitudeK = (TAU / CANYON_LOOP_LENGTH_M) * (900 + 120 * 4);
+  for (let car = 0; car < source.stream.length; car += 1) {
+    if (source.chase[car] !== 1 || source.stream[car] !== 255) continue;
+    const sourceIds = Object.freeze([car]);
+    for (let interval = 0; interval < intervals; interval += 1) {
+      const start = interval * STREAM_PATH_STEP_M;
+      const end = start + STREAM_PATH_STEP_M;
+      const mid = (start + end) * 0.5;
+      const latMin = clamp(routeLateral(mid) - lateralK * 4 + source.homeX[car]! - source.drift[car]! * 0.6,
+        -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
+      const latMax = clamp(routeLateral(mid) + lateralK * 4 + source.homeX[car]! + source.drift[car]! * 0.6,
+        -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
+      const yMin = routeAltitude(mid) - altitudeK * 4 + source.homeY[car]! - source.climb[car]! * 0.6;
+      const yMax = routeAltitude(mid) + altitudeK * 4 + source.homeY[car]! + source.climb[car]! * 0.6;
+      yield* warpTubeFragments(start, end, latMin, latMax, yMin, yMax,
+        source.reach[car]!, 'cpu-chase-free', car, sourceIds);
+    }
+  }
+
+  for (let car = 0; car < source.stream.length; car += 1) {
+    if (source.chase[car] !== 1 || source.stream[car] !== 255) continue;
+    const sourceIds = Object.freeze([car]);
+    for (let interval = 0; interval < intervals; interval += 1) {
+      const start = interval * STREAM_PATH_STEP_M;
+      const end = start + STREAM_PATH_STEP_M;
+      yield* warpTubeFragments(start, end,
+        source.chaseFreeHomeX[car]! - source.drift[car]!, source.chaseFreeHomeX[car]! + source.drift[car]!,
+        source.chaseFreeHomeY[car]! - source.climb[car]!, source.chaseFreeHomeY[car]! + source.climb[car]!,
+        source.reach[car]!, 'cpu-chase-free-fallback', car, sourceIds);
+    }
+  }
+
+  const cpuFreeSourceBounds = new Map<number, CpuFixedRowBounds & {
+    readonly verticalMinM: number;
+    readonly verticalMaxM: number;
+  }>();
+  for (let car = 0; car < source.stream.length; car += 1) {
+    if (source.stream[car] !== 255 || source.chase[car] === 1) continue;
+    cpuFreeSourceBounds.set(car, Object.freeze({
+      lateralMinM: source.homeX[car]! - source.drift[car]!,
+      lateralMaxM: source.homeX[car]! + source.drift[car]!,
+      verticalMinM: source.homeY[car]! - source.climb[car]!,
+      verticalMaxM: source.homeY[car]! + source.climb[car]!,
+      reachM: source.reach[car]!,
+    }));
+  }
+  const spreadMortonBits = (value: number): number => {
+    let bits = value & 0xffff;
+    bits = (bits | (bits << 8)) & 0x00ff00ff;
+    bits = (bits | (bits << 4)) & 0x0f0f0f0f;
+    bits = (bits | (bits << 2)) & 0x33333333;
+    bits = (bits | (bits << 1)) & 0x55555555;
+    return bits >>> 0;
+  };
+  const cpuFreeEntries = [...cpuFreeSourceBounds.entries()];
+  const minHomeX = Math.min(...cpuFreeEntries.map(([, bounds]) => (bounds.lateralMinM + bounds.lateralMaxM) * 0.5));
+  const maxHomeX = Math.max(...cpuFreeEntries.map(([, bounds]) => (bounds.lateralMinM + bounds.lateralMaxM) * 0.5));
+  const minHomeY = Math.min(...cpuFreeEntries.map(([, bounds]) => (bounds.verticalMinM + bounds.verticalMaxM) * 0.5));
+  const maxHomeY = Math.max(...cpuFreeEntries.map(([, bounds]) => (bounds.verticalMinM + bounds.verticalMaxM) * 0.5));
+  const mortonCoordinate = (value: number, minimum: number, maximum: number): number => maximum > minimum
+    ? Math.max(0, Math.min(0xffff, Math.round((value - minimum) * 0xffff / (maximum - minimum)))) : 0;
+  const cpuFreeSpatialMembers = cpuFreeEntries.map(([car, bounds]) => {
+    const x = mortonCoordinate((bounds.lateralMinM + bounds.lateralMaxM) * 0.5, minHomeX, maxHomeX);
+    const y = mortonCoordinate((bounds.verticalMinM + bounds.verticalMaxM) * 0.5, minHomeY, maxHomeY);
+    return { car, bounds, key: (spreadMortonBits(x) | (spreadMortonBits(y) << 1)) >>> 0 };
+  }).sort((a, b) => a.key - b.key || a.car - b.car);
+  const emitCpuFreeCohort = function* (
+    members: readonly (typeof cpuFreeSpatialMembers)[number][],
+  ): Generator<TrafficRouteTube> {
+    let lateralMinM = Infinity;
+    let lateralMaxM = -Infinity;
+    let verticalMinM = Infinity;
+    let verticalMaxM = -Infinity;
+    let reachM = 0;
+    for (const member of members) {
+      lateralMinM = Math.min(lateralMinM, member.bounds.lateralMinM);
+      lateralMaxM = Math.max(lateralMaxM, member.bounds.lateralMaxM);
+      verticalMinM = Math.min(verticalMinM, member.bounds.verticalMinM);
+      verticalMaxM = Math.max(verticalMaxM, member.bounds.verticalMaxM);
+      reachM = Math.max(reachM, member.bounds.reachM);
+    }
+    const sourceIds = Object.freeze(members.map((member) => member.car).sort((a, b) => a - b));
+    const routeId = sourceIds[0]!;
+    const emitted: TrafficRouteTube[] = [];
+    try {
+      for (let interval = 0; interval < intervals; interval += 1) {
+        const start = interval * STREAM_PATH_STEP_M;
+        const end = start + STREAM_PATH_STEP_M;
+        for (const tube of warpTubeFragments(start, end,
+          lateralMinM, lateralMaxM, verticalMinM, verticalMaxM,
+          reachM, 'cpu-free', routeId, sourceIds)) {
+          emitted.push(tube);
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.startsWith('SKYRIVER_TRAFFIC_ROUTE_BLOCKED:') || members.length < 2) {
+        throw error;
+      }
+      const middle = Math.floor(members.length / 2);
+      yield* emitCpuFreeCohort(members.slice(0, middle));
+      yield* emitCpuFreeCohort(members.slice(middle));
+      return;
+    }
+    yield* emitted;
+  };
+  const cpuFreeCohortSize = 8;
+  for (let start = 0; start < cpuFreeSpatialMembers.length; start += cpuFreeCohortSize) {
+    yield* emitCpuFreeCohort(cpuFreeSpatialMembers.slice(start, start + cpuFreeCohortSize));
+  }
+
+  const escortSourceIds = Object.freeze([ESCORT_COUNT - 1]);
+  for (let interval = 0; interval < intervals; interval += 1) {
+    const start = interval * STREAM_PATH_STEP_M;
+    const end = start + STREAM_PATH_STEP_M;
+    const mid = (start + end) * 0.5;
+    const yMin = routeAltitude(mid) - altitudeK * 4 + ESCORTS[13]! - 1.2;
+    const yMax = routeAltitude(mid) + altitudeK * 4 + ESCORTS[13]! + 1.2;
+    yield* warpTubeFragments(start, end, ESCORTS[12]!, ESCORTS[12]!, yMin, yMax,
+      source.escort3Reach, 'cpu-escort3', ESCORT_COUNT - 1, escortSourceIds);
+  }
+}
 
 /** Per-archetype triangle ceiling from the brief. Exceeding it is a build error, not a warning. */
 const MAX_TRIANGLES_PER_ARCHETYPE = 800;
@@ -1435,7 +2586,7 @@ varying float vIntensity;
 
 #include <fog_pars_vertex>
 ${TRAFFIC_APPEARANCE_GLSL}
-${TRAFFIC_BLOCK_CLEARANCE_GLSL}
+
 
 vec4 pathAt( int row, float f ) {
   float i0 = min( floor( f ), uPathLast - 1.0 );
@@ -1599,12 +2750,6 @@ void main() {
     }
   }
 
-  if (!isTwin && !hasNearPose) {
-    float bodyScale = fract(aAppearance) * 8.0;
-    vec4 clearance = trafficBlockClearance(pos, 5.0 * bodyScale + 0.5);
-    pos.y = clearance.x;
-    dir = normalize(vec3(dir.x, dot(clearance.yzw, dir), dir.z));
-  }
   vec3 toCam = cameraPosition - pos;
   float dist = length( toCam );
   bool head = aLamp < 0.5;
@@ -1660,6 +2805,7 @@ void main() {
     vIntensity = (${TRAFFIC_GPU_SEED_BRIGHTNESS_BASE.toFixed(2)} + ${TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN.toFixed(1)} * fract(seed * ${TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER.toFixed(1)})) * lampGain
       * trafficLampFacingGain(facing, head) * tierPresence * farBrightness;
     // Add both shares on the same lamp row. The hull and its lamp use one pose.
+    // Independent cars have no hull replacement. Retain their lamps at every near distance.
     // Remove a tier instance only after its intensity reaches zero.
     if ( vIntensity <= 0.0 ) {
       gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
@@ -1837,6 +2983,7 @@ function buildImpostorGeometry(
   geometry.setAttribute('aTwinLight', twinLightAttr);
 
   geometry.userData.cpuTwinCount = cpuTwinCount;
+  geometry.userData.impostorPlacement = attrs.placement;
   geometry.userData.uploadGeneration = 0;
   geometry.instanceCount = 0;
   return geometry;
@@ -1921,7 +3068,9 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
   }
   assertQuality(options.quality, maxCarCount);
 
-  const bounds: TrafficBounds = options.bounds ?? CHASM_BOUNDS;
+  // The swarm flows in the straight canyon stretch, which is the visual corridor rather than the
+// flyable volume; those were one constant until T2 split them (src/sim/bounds.ts).
+  const bounds: TrafficBounds = options.bounds ?? SKYRIVER_VISUAL_CORRIDOR;
   const laneMinX = bounds.minX + WALL_MARGIN_M;
   const laneMaxX = bounds.maxX - WALL_MARGIN_M;
   if (laneMaxX <= laneMinX) fail('SKYRIVER_TRAFFIC_BOUNDS_TOO_SMALL');
@@ -1935,12 +3084,15 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
   const model = renderTrafficModel(options.seed);
   const blockField = createTrafficBlockField(options.seed);
   const blockClearance = { y: 0, dYdx: 0, dYdy: 1, dYdz: 0 };
+  const routeObstacles = deriveTrafficCorridorObstacles(options.seed);
 
   const seedSalt = options.seed | 0;
 
   // ---- Per-car constants. Indexed by global car index, so a tier change recomputes nothing.
   const carHomeX = new Float32Array(maxCarCount);
   const carHomeY = new Float32Array(maxCarCount);
+  const chaseFreeHomeX = new Float32Array(maxCarCount);
+  const chaseFreeHomeY = new Float32Array(maxCarCount);
   const carPhase = new Float32Array(maxCarCount);
   const carSpeed = new Float32Array(maxCarCount);
   const carDirection = new Float32Array(maxCarCount);
@@ -2081,6 +3233,10 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
       carRouteB[car] = carFlowScratch.bakedRowB;
       carHopStartM[car] = carFlowScratch.hopStartM;
       carHopRampM[car] = carFlowScratch.hopRampM;
+      if (carRouteA[car] !== carRouteB[car]
+        && carHopStartM[car]! + carHopRampM[car]! > CANYON_LOOP_LENGTH_M) {
+        throw new Error(`SKYRIVER_TRAFFIC_CPU_HOP_CROSSES_LAP:${car}:${carHopStartM[car]}:${carHopRampM[car]}`);
+      }
       carSpeed[car] = carFlowScratch.effectiveMps;
       carWarm[car] = carFlowScratch.kind === 'express'
         ? 0
@@ -2124,7 +3280,7 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
   const cpuTwinCount = maxCarCount;
   const totalImpostorBudget = Math.max(cpuTwinCount, options.maxImpostors ?? options.quality.impostors);
   const independentCapacity = totalImpostorBudget - cpuTwinCount;
-  const independentAttrs = deriveImpostorAttributes(model.seed, independentCapacity, model, 'city');
+  const independentAttrs = deriveImpostorAttributes(model.seed, independentCapacity, model, options.impostorPlacement ?? 'city');
   const independentTotals = new Int32Array(RENDER_ARCHETYPES);
   for (const appearance of independentAttrs.appearance) independentTotals[Math.floor(appearance)]! += 1;
 
@@ -2340,9 +3496,6 @@ if (vTrafficGlass > 0.5) {
       uCssPixelAngle: { value: 0.0012 },
       // The native evidence tools read the CPU hull band from this diagnostic value.
       uBand: { value: new Vector2(...IMPOSTOR_LIGHT_HANDOVER_BAND_M) },
-      uTrafficBlockExtents: { value: blockField.extents.map((box) => new Vector4(...box)) },
-      uTrafficBlockRoofs: { value: blockField.roofs },
-      uTrafficBlockCount: { value: blockField.boxes.length },
       uFarFalloff: { value: new Vector2(...IMPOSTOR_FAR_FALLOFF_BAND_M) },
       uFadeFrom: { value: 0 },
       uFadeK: { value: 1 },
@@ -2429,6 +3582,11 @@ if (vTrafficGlass > 0.5) {
   // trails. Offsets are a pure function of time; the anchor is the presented shuttle pose.
   const anchor = new Float64Array(8); // x, y, z, forward x, forward z, speed, canyon v, canyon x
   let anchorValid = false;
+  const escortSafePosition: TrafficWorldPoint[] = Array.from({ length: ESCORT_COUNT - 1 }, () => ({ x: 0, y: 0, z: 0 }));
+  const escortSafeValid = new Uint8Array(ESCORT_COUNT - 1);
+  const escortSafeTime = new Float64Array(ESCORT_COUNT - 1).fill(NaN);
+  const escortGoal: TrafficWorldPoint = { x: 0, y: 0, z: 0 };
+  const escortSource: TrafficWorldPoint = { x: 0, y: 0, z: 0 };
   function setAnchor(x: number, y: number, z: number, yawTurns: number, speed: number, canyonV = z, canyonX = x): void {
     anchor[0] = x;
     anchor[1] = y;
@@ -2588,6 +3746,461 @@ if (vTrafficGlass > 0.5) {
       * TRAFFIC_LAMP_PHYSICAL_RADIUS_CEILING_SCALE) / TRAFFIC_LAMP_PHYSICAL_RADIUS_CEILING_SCALE;
     return { hullRadius, lampBound };
   });
+
+  const hullOriginReach = hullLocalBounds.map((bounds) => trafficHullOriginReach(bounds));
+  const lampOriginReach = TRAFFIC_APPEARANCE_PROFILES.map((profile) => trafficLampOriginReach(profile));
+  const lampBoxOriginReach = TRAFFIC_APPEARANCE_PROFILES.map((profile) => trafficLampBoxOriginReach(profile));
+  const profileOriginReach = hullOriginReach.map((reach, profile) => Math.max(reach, lampOriginReach[profile]!));
+  const carReach = new Float64Array(maxCarCount);
+  const chaseCar = new Uint8Array(maxCarCount);
+  for (let car = 0; car < maxCarCount; car += 1) {
+    carReach[car] = profileOriginReach[renderArchetype[car]!]! * sizeScale[car]!;
+    chaseCar[car] = car >= ESCORT_COUNT && car < ESCORT_COUNT + CHASE_COUNT ? 1 : 0;
+  }
+  let maximumGpuLampReach = 0;
+  const chaseLateralShiftM = new Float32Array(maxCarCount);
+  const chaseRouteSources: Array<readonly { path: number; row: number; lateralMinM: number; lateralMaxM: number }[]> =
+    Array.from({ length: maxCarCount }, () => Object.freeze([]));
+  const chasePlacementInput: FlowInput = {
+    path: 0, index: 0, salt: model.carSalt, pulse: 0, row: 0, phase: 0,
+    appearanceSeed: 0, hopShare: 0, allowForks: false,
+  };
+  const chasePlacementFlow = newFlowSample();
+  for (let car = ESCORT_COUNT; car < maxCarCount && car < ESCORT_COUNT + CHASE_COUNT; car += 1) {
+    if (carStream[car] === 255) continue;
+    const routes: Array<{ path: number; row: number; lateralMinM: number; lateralMaxM: number }> = [];
+    for (let path = 0; path < STREAMS.length; path += 1) {
+      const descriptor = STREAM_DESCRIPTORS[path]!;
+      const spacing = descriptor.widthM / Math.max(1, descriptor.rows - 1);
+      chasePlacementInput.path = path;
+      chasePlacementInput.index = car;
+      chasePlacementInput.pulse = Math.floor(carPhase[car]! * STREAMS[path]![8]!);
+      chasePlacementInput.row = carRow[car]!;
+      chasePlacementInput.phase = carPhase[car]!;
+      chasePlacementInput.appearanceSeed = carAppearance[car]!;
+      sampleStreamFlow(model, chasePlacementInput, chasePlacementFlow);
+      const row = chasePlacementFlow.bakedRowA;
+      if (chasePlacementFlow.bakedRowB !== row) throw new Error(`SKYRIVER_TRAFFIC_CHASE_ROUTE_HOP_INVALID:${car}:${path}`);
+      const rowIndex = Math.min(descriptor.rows - 1, Math.floor(carRow[car]! * descriptor.rows));
+      const rowLateral = (rowIndex - (descriptor.rows - 1) * 0.5) * spacing
+        + (carAppearance[car]! - 0.5) * spacing * 0.6;
+      routes.push({
+        path,
+        row,
+        lateralMinM: rowLateral + Math.min(0, chasePlacementFlow.passAmplitudeM) - 3,
+        lateralMaxM: rowLateral + Math.max(0, chasePlacementFlow.passAmplitudeM) + 3,
+      });
+    }
+    chaseRouteSources[car] = Object.freeze(routes.map((route) => Object.freeze(route)));
+  }
+  const chaseSourceId = (car: number): readonly number[] => Object.freeze([car]);
+  const chaseShiftIsClear = (car: number, shiftM: number): boolean => {
+    const sourceIds = chaseSourceId(car);
+    for (const route of chaseRouteSources[car]!) {
+      const lateralMin = route.lateralMinM + shiftM;
+      const lateralMax = route.lateralMaxM + shiftM;
+      for (let interval = 0; interval < model.table.width - 1; interval += 1) {
+        const startM = interval * STREAM_PATH_STEP_M;
+        const endM = startM + STREAM_PATH_STEP_M;
+        const build = (start: number, end: number): TrafficRouteTube => trafficPathTableTube(
+          model.table.data, model.table.width, WARP_ROW, interval, [route.row],
+          lateralMin, lateralMax, -8, 8, carReach[car]!, 'cpu-chase-stream-row', route.path,
+          start / STREAM_PATH_STEP_M - interval, end / STREAM_PATH_STEP_M - interval, sourceIds,
+        );
+        if (!trafficTubeClearWithRefinement(routeObstacles, startM, endM, build, undefined, trafficTubeCubeBlocker)) return false;
+      }
+    }
+    return true;
+  };
+  const chaseShiftFirstBlocker = (car: number): string => {
+    for (const route of chaseRouteSources[car]!) {
+      const lateralMin = route.lateralMinM;
+      const lateralMax = route.lateralMaxM;
+      for (let interval = 0; interval < model.table.width - 1; interval += 1) {
+        const build = (start: number, end: number): TrafficRouteTube => trafficPathTableTube(
+          model.table.data, model.table.width, WARP_ROW, interval, [route.row],
+          lateralMin, lateralMax, -8, 8, carReach[car]!, 'cpu-chase-stream-row', route.path,
+          start / STREAM_PATH_STEP_M - interval, end / STREAM_PATH_STEP_M - interval, chaseSourceId(car),
+        );
+        const tube = build(interval * STREAM_PATH_STEP_M, (interval + 1) * STREAM_PATH_STEP_M);
+        const blocker = trafficTubeCubeBlocker(routeObstacles, tube);
+        if (blocker !== null) return `${route.path}:${blocker}:${interval * STREAM_PATH_STEP_M}`;
+      }
+    }
+    return 'none';
+  };
+  chaseFreeHomeX.set(carHomeX);
+  chaseFreeHomeY.set(carHomeY);
+  const routeIdentity: ArrayLike<number>[] = [
+    new Float64Array(Array.from(carStream)),
+    new Float64Array(Array.from(renderArchetype)),
+    new Float64Array(Array.from(sizeScale)),
+    new Float64Array(Array.from(carRouteA)),
+    new Float64Array(Array.from(carRouteB)),
+    new Float64Array(Array.from(carPassAmpM)),
+    new Float64Array(Array.from(carRow)),
+    new Float64Array(Array.from(carAppearance)),
+    new Float64Array(Array.from(carPhase)),
+    new Float64Array(Array.from(carHomeX)),
+    new Float64Array(Array.from(carHomeY)),
+    new Float64Array(Array.from(carDriftA)),
+    new Float64Array(Array.from(carClimbA)),
+  ];
+  const uploadedPathArray = (impostorGeometry.getAttribute('aImp') as InstancedBufferAttribute).array as Float32Array;
+  const uploadedFlowArray = (impostorGeometry.getAttribute('aFlow') as InstancedBufferAttribute).array as Float32Array;
+  const uploadedRouteArray = (impostorGeometry.getAttribute('aRoute') as InstancedBufferAttribute).array as Float32Array;
+  const uploadedAppearanceArray = (impostorGeometry.getAttribute('aAppearance') as InstancedBufferAttribute).array as Float32Array;
+  const gpuFirst = cpuTwinCount;
+  routeIdentity.push(
+    new Float64Array(uploadedPathArray.slice(gpuFirst * 4, (gpuFirst + independentCapacity) * 4)),
+    new Float64Array(uploadedFlowArray.slice(gpuFirst * 4, (gpuFirst + independentCapacity) * 4)),
+    new Float64Array(uploadedRouteArray.slice(gpuFirst * 4, (gpuFirst + independentCapacity) * 4)),
+    new Float64Array(uploadedAppearanceArray.slice(gpuFirst, gpuFirst + independentCapacity)),
+  );
+  const gpuProfileCount = TRAFFIC_APPEARANCE_PROFILES.length;
+  const gpuPathCohortCount = WARP_ROW * gpuProfileCount;
+  const gpuHopRouteCount = model.hops.length * STREAM_VARIANTS;
+  const gpuHopCohortCount = gpuHopRouteCount * gpuProfileCount;
+  const gpuPathLateralMin = new Float64Array(gpuPathCohortCount).fill(Infinity);
+  const gpuPathLateralMax = new Float64Array(gpuPathCohortCount).fill(-Infinity);
+  const gpuPathReach = new Float64Array(gpuPathCohortCount);
+  const gpuPathNativeIds: number[][] = Array.from({ length: gpuPathCohortCount }, () => []);
+  const gpuPathRecords: Map<number, TrafficGpuTubeSourceBounds>[] = Array.from({ length: gpuPathCohortCount }, () => new Map());
+  const gpuHopLateralMin = new Float64Array(gpuHopCohortCount).fill(Infinity);
+  const gpuHopLateralMax = new Float64Array(gpuHopCohortCount).fill(-Infinity);
+  const gpuHopReach = new Float64Array(gpuHopCohortCount);
+  const gpuHopNativeIds: number[][] = Array.from({ length: gpuHopCohortCount }, () => []);
+  const gpuHopRecords: Map<number, TrafficGpuTubeSourceBounds>[] = Array.from({ length: gpuHopCohortCount }, () => new Map());
+  const gpuHopStartMin = new Float64Array(gpuHopCohortCount).fill(Infinity);
+  const gpuHopEndMax = new Float64Array(gpuHopCohortCount).fill(-Infinity);
+  const gpuSourceLateralRange = (
+    row: number,
+    phase: number,
+    appearanceSeed: number,
+    rowValue: number,
+    passAmplitude: number,
+  ): Readonly<{ lateral: readonly [number, number]; offset: TrafficGpuSourceOffset }> => {
+    const path = pathOfBakedRow(row);
+    const descriptor = STREAM_DESCRIPTORS[path]!;
+    const spacing = descriptor.widthM / Math.max(1, descriptor.rows - 1);
+    const rowIndex = Math.min(descriptor.rows - 1, Math.floor(rowValue * descriptor.rows));
+    const rowLatM = (rowIndex - (descriptor.rows - 1) * 0.5) * spacing
+      + (appearanceSeed - 0.5) * spacing * 0.6;
+    const rowVertM = rowIndex % 2 === 0 ? -3 : 3;
+    const scatterRow = scatterRowOf(phase, appearanceSeed);
+    const scatterLat = (scatterRow - 0.5) * descriptor.widthM;
+    const scatterVert = (scatterRow - 0.5) * 6;
+    const forkBits = row % STREAM_VARIANTS;
+    const forkCount = path < FORK_STREAM_COUNT ? model.forks[path]!.length : 0;
+    const forkMask = (1 << forkCount) - 1;
+    const forked = path < FORK_STREAM_COUNT && (forkBits & forkMask) !== 0;
+    const forkDeltaLatM = forked ? scatterLat - rowLatM : 0;
+    const forkDeltaVertM = forked ? scatterVert - rowVertM : 0;
+    const low = rowLatM + Math.min(0, forkDeltaLatM);
+    const high = rowLatM + Math.max(0, forkDeltaLatM);
+    return Object.freeze({
+      lateral: Object.freeze([
+        low + Math.min(0, passAmplitude) - 3,
+        high + Math.max(0, passAmplitude) + 3,
+      ] as const),
+      offset: Object.freeze({ rowLatM, forkDeltaLatM, rowVertM, forkDeltaVertM }),
+    });
+  };
+  let gpuCanyonCount = 0;
+  let gpuRingCount = 0;
+  for (let i = 0; i < independentCapacity; i += 1) {
+    const sourceIndex = cpuTwinCount + i;
+    const base = sourceIndex * 4;
+    const path = uploadedPathArray[base]!;
+    if (path >= 0 && path < IMPOSTOR_PATHS.length) gpuCanyonCount += 1;
+    else if (path >= IMPOSTOR_PATHS.length && path < IMPOSTOR_PATHS.length + IMPOSTOR_RINGS.length) gpuRingCount += 1;
+    else throw new Error(`SKYRIVER_TRAFFIC_IMPOSTOR_PATH_INVALID:${i}:${path}`);
+    const packedAppearance = uploadedAppearanceArray[sourceIndex]!;
+    const profileIndex = Math.floor(packedAppearance);
+    const physicalScale = (packedAppearance - profileIndex) * 8;
+    if (profileIndex < 0 || profileIndex >= lampBoxOriginReach.length || !(physicalScale > 0) || !Number.isFinite(physicalScale)) {
+      throw new Error(`SKYRIVER_TRAFFIC_IMPOSTOR_APPEARANCE_INVALID:${i}:${packedAppearance}`);
+    }
+    const reach = lampBoxOriginReach[profileIndex]! * physicalScale + 0.05;
+    if (!Number.isFinite(reach)) throw new Error(`SKYRIVER_TRAFFIC_IMPOSTOR_REACH_INVALID:${i}:${reach}`);
+    maximumGpuLampReach = Math.max(maximumGpuLampReach, reach);
+    if (path >= IMPOSTOR_PATHS.length) continue;
+    const rowA = Math.round(uploadedRouteArray[base]!);
+    const rowB = Math.round(uploadedRouteArray[base + 1]!);
+    const phase = uploadedPathArray[base + 2]!;
+    const appearanceSeed = uploadedPathArray[base + 3]!;
+    const rowValue = uploadedFlowArray[base]!;
+    const signedPeriod = uploadedFlowArray[base + 2]!;
+    const passAmplitude = signedPeriod < 0 ? -uploadedFlowArray[base + 3]! : uploadedFlowArray[base + 3]!;
+    const speed = uploadedFlowArray[base + 1]!;
+    const period = Math.abs(signedPeriod);
+    if (!(period > 0) || !(speed > 0) || !Number.isFinite(period) || !Number.isFinite(speed)) {
+      throw new Error(`SKYRIVER_TRAFFIC_IMPOSTOR_MOTION_INVALID:${i}:${speed}:${signedPeriod}`);
+    }
+    const rows = rowA === rowB ? [rowA] : [rowA, rowB];
+    const rowRanges: Array<readonly [number, number]> = [];
+    const rowOffsets: TrafficGpuSourceOffset[] = [];
+    const directionA = STREAM_DESCRIPTORS[pathOfBakedRow(rowA)]!.direction;
+    const directionB = STREAM_DESCRIPTORS[pathOfBakedRow(rowB)]!.direction;
+    if (directionA !== directionB) throw new Error(`SKYRIVER_TRAFFIC_IMPOSTOR_HOP_DIRECTION_INVALID:${i}`);
+    const alongMps = directionA * speed;
+    const passRateAbsMps = Math.abs(passAmplitude) * 3.14159265359 / period;
+    for (const row of rows) {
+      if (!Number.isInteger(row) || row < 0 || row >= WARP_ROW) throw new Error(`SKYRIVER_TRAFFIC_IMPOSTOR_ROW_INVALID:${i}:${row}`);
+      const sourceRange = gpuSourceLateralRange(row, phase, appearanceSeed, rowValue, passAmplitude);
+      rowRanges.push(sourceRange.lateral);
+      rowOffsets.push(sourceRange.offset);
+      const cohort = row * gpuProfileCount + profileIndex;
+      const ids = gpuPathNativeIds[cohort]!;
+      if (ids.length === 0 || ids[ids.length - 1] !== i) ids.push(i);
+      gpuPathLateralMin[cohort] = Math.min(gpuPathLateralMin[cohort]!, sourceRange.lateral[0]);
+      gpuPathLateralMax[cohort] = Math.max(gpuPathLateralMax[cohort]!, sourceRange.lateral[1]);
+      gpuPathReach[cohort] = Math.max(gpuPathReach[cohort]!, reach);
+      gpuPathRecords[cohort]!.set(i, Object.freeze({
+        lateralMinM: sourceRange.lateral[0], lateralMaxM: sourceRange.lateral[1], reachM: reach,
+        scaleM: physicalScale, alongMps, passRateAbsMps, rowAOffset: sourceRange.offset, rowBOffset: sourceRange.offset,
+      }));
+    }
+    if (rowA !== rowB) {
+      const routePath = pathOfBakedRow(rowA);
+      if (routePath < model.hops.length) {
+        const routeId = routePath * STREAM_VARIANTS + (rowA % STREAM_VARIANTS);
+        const cohort = routeId * gpuProfileCount + profileIndex;
+        const ids = gpuHopNativeIds[cohort]!;
+        if (ids.length === 0 || ids[ids.length - 1] !== i) ids.push(i);
+        gpuHopLateralMin[cohort] = Math.min(gpuHopLateralMin[cohort]!, rowRanges[0]![0], rowRanges[1]![0]);
+        gpuHopLateralMax[cohort] = Math.max(gpuHopLateralMax[cohort]!, rowRanges[0]![1], rowRanges[1]![1]);
+        gpuHopReach[cohort] = Math.max(gpuHopReach[cohort]!, reach);
+        const start = uploadedRouteArray[base + 2]!;
+        const ramp = uploadedRouteArray[base + 3]!;
+        const end = start + ramp;
+        if (!Number.isFinite(start) || !Number.isFinite(ramp) || start < 0 || ramp <= 0 || end > CANYON_LOOP_LENGTH_M) {
+          throw new Error(`SKYRIVER_TRAFFIC_IMPOSTOR_HOP_INVALID:${i}:${start}:${ramp}`);
+        }
+        gpuHopStartMin[cohort] = Math.min(gpuHopStartMin[cohort]!, start);
+        gpuHopEndMax[cohort] = Math.max(gpuHopEndMax[cohort]!, end);
+        gpuHopRecords[cohort]!.set(i, Object.freeze({
+          lateralMinM: Math.min(rowRanges[0]![0], rowRanges[1]![0]),
+          lateralMaxM: Math.max(rowRanges[0]![1], rowRanges[1]![1]),
+          lateralAMinM: rowRanges[0]![0],
+          lateralAMaxM: rowRanges[0]![1],
+          lateralBMinM: rowRanges[1]![0],
+          lateralBMaxM: rowRanges[1]![1],
+          reachM: reach,
+          startM: start,
+          endM: end,
+          scaleM: physicalScale,
+          alongMps,
+          passRateAbsMps,
+          rowAOffset: rowOffsets[0]!,
+          rowBOffset: rowOffsets[1]!,
+        }));
+      }
+    }
+  }
+  let cacheByModel = trafficRouteCache.get(model);
+  if (cacheByModel === undefined) {
+    cacheByModel = new Map<string, TrafficRouteCacheEntry>();
+    trafficRouteCache.set(model, cacheByModel);
+  }
+  const cacheKey = `${maxCarCount}:${independentCapacity}`;
+  const cachedRoute = cacheByModel.get(cacheKey);
+  let trafficRouteCertificate: TrafficRouteBoundaryCertificate;
+  if (cachedRoute !== undefined && trafficIdentityMatches(cachedRoute.identity, routeIdentity)) {
+    carHomeX.set(cachedRoute.homeX);
+    carHomeY.set(cachedRoute.homeY);
+    chaseFreeHomeX.set(cachedRoute.chaseFreeHomeX);
+    chaseFreeHomeY.set(cachedRoute.chaseFreeHomeY);
+    chaseLateralShiftM.set(cachedRoute.chaseLateralShiftM);
+    trafficRouteCertificate = cachedRoute.boundary;
+  } else {
+    const cpuFreeOriginalHomeX = new Float32Array(carHomeX);
+    const cpuFreeOriginalHomeY = new Float32Array(carHomeY);
+    for (let car = ESCORT_COUNT; car < maxCarCount && car < ESCORT_COUNT + CHASE_COUNT; car += 1) {
+      if (carStream[car] === 255 || chaseRouteSources[car]!.length === 0 || chaseShiftIsClear(car, 0)) continue;
+      let meanLateral = 0;
+      for (const route of chaseRouteSources[car]!) meanLateral += (route.lateralMinM + route.lateralMaxM) * 0.5;
+      const direction = meanLateral > 0 ? -1 : meanLateral < 0 ? 1 : (hash01(car ^ seedSalt, 0x21) < 0.5 ? -1 : 1);
+      let found = false;
+      for (let step = 1; step <= 2048; step += 1) {
+        const shiftM = Math.fround(direction * step / 16);
+        if (!chaseShiftIsClear(car, shiftM)) continue;
+        chaseLateralShiftM[car] = shiftM;
+        found = true;
+        break;
+      }
+      if (!found) throw new Error(`SKYRIVER_TRAFFIC_CHASE_SHIFT_NO_CLEAR_ROUTE:${car}:${chaseShiftFirstBlocker(car)}`);
+    }
+    for (let car = 0; car < maxCarCount; car += 1) {
+      if (carStream[car] !== 255) continue;
+      const preferred = carHomeX[car]!;
+      const direction = hash01(car ^ seedSalt, 0x21) < 0.5 ? -1 : 1;
+      if (chaseCar[car] === 1) {
+        const placement = placeFreeCarWithinBounds(routeObstacles, car,
+          chaseFreeHomeX[car]!, carDriftA[car]!, chaseFreeHomeY[car]!,
+          CAR_MIN_Y_M, CAR_MAX_Y_M, carClimbA[car]!, carReach[car]!, direction);
+        chaseFreeHomeX[car] = Math.fround(placement.homeX);
+        chaseFreeHomeY[car] = Math.fround(placement.homeY);
+      } else {
+        carHomeX[car] = Math.fround(placeFreeCarLateral(
+          routeObstacles,
+          car,
+          preferred,
+          carDriftA[car]!,
+          carHomeY[car]!,
+          carClimbA[car]!,
+          carReach[car]!,
+          direction,
+        ));
+      }
+    }
+    const chaseFreeFallbackHomes = Object.freeze(Array.from({ length: maxCarCount }, (_, sourceId) => sourceId)
+      .filter((sourceId) => chaseCar[sourceId] === 1 && carStream[sourceId] === 255)
+      .map((sourceId) => Object.freeze({
+        sourceId,
+        originalHomeX: carHomeX[sourceId]!,
+        originalHomeY: carHomeY[sourceId]!,
+        placedHomeX: chaseFreeHomeX[sourceId]!,
+        placedHomeY: chaseFreeHomeY[sourceId]!,
+      })));
+    const cpuFreeHomes = Object.freeze(Array.from({ length: maxCarCount }, (_, sourceId) => sourceId)
+      .filter((sourceId) => carStream[sourceId] === 255 && chaseCar[sourceId] !== 1)
+      .map((sourceId) => Object.freeze({
+        sourceId,
+        originalHomeX: cpuFreeOriginalHomeX[sourceId]!,
+        originalHomeY: cpuFreeOriginalHomeY[sourceId]!,
+        placedHomeX: carHomeX[sourceId]!,
+        placedHomeY: carHomeY[sourceId]!,
+        driftM: carDriftA[sourceId]!,
+        climbM: carClimbA[sourceId]!,
+      })));
+
+    const sourceSnapshot = Object.freeze({
+      homeX: new Float32Array(carHomeX),
+      homeY: new Float32Array(carHomeY),
+      chaseFreeHomeX: new Float32Array(chaseFreeHomeX),
+      chaseFreeHomeY: new Float32Array(chaseFreeHomeY),
+      drift: new Float32Array(carDriftA),
+      climb: new Float32Array(carClimbA),
+      reach: new Float64Array(carReach),
+      stream: new Uint8Array(carStream),
+      chase: new Uint8Array(chaseCar),
+      phase: new Float32Array(carPhase),
+      appearance: new Float32Array(carAppearance),
+      chaseLateralShiftM: new Float32Array(chaseLateralShiftM),
+      row: new Float32Array(carRow),
+      pass: new Float32Array(carPassAmpM),
+      routeA: new Uint8Array(carRouteA),
+      routeB: new Uint8Array(carRouteB),
+      hopStart: new Float32Array(carHopStartM),
+      hopRamp: new Float32Array(carHopRampM),
+      gpuPathLateralMin,
+      gpuPathLateralMax,
+      gpuPathReach,
+      gpuPathNativeIds: Object.freeze(gpuPathNativeIds.map((ids) => Object.freeze(ids))),
+      gpuPathRecords: Object.freeze(gpuPathRecords),
+      gpuHopLateralMin,
+      gpuHopLateralMax,
+      gpuHopReach,
+      gpuHopNativeIds: Object.freeze(gpuHopNativeIds.map((ids) => Object.freeze(ids))),
+      gpuHopRecords: Object.freeze(gpuHopRecords),
+      gpuHopStartMin,
+      gpuHopEndMax,
+      escort3Reach: carReach[ESCORT_COUNT - 1]!,
+      gpuLampReach: maximumGpuLampReach,
+    });
+    const maximumComponentY = routeObstacles.components.reduce((top, box) => Math.max(top, box.maxY), -Infinity);
+    const rings: TrafficRingProof[] = IMPOSTOR_RINGS.map((ring, ringId) => {
+      const minimumY = ring[1]! - Math.abs(ring[7]!) - 12 - 15 - 6;
+      const marginM = minimumY - maximumGpuLampReach - maximumComponentY;
+      if (marginM < 1) throw new Error(`SKYRIVER_TRAFFIC_RING_BLOCKED:gpu-ring:${ringId}:${maximumComponentY}`);
+      return Object.freeze({ ringId, footprintKind: 'gpu-lamp-oriented-box', minimumY,
+        lampReachM: maximumGpuLampReach, maximumComponentY, marginM });
+    });
+    const routes = certifyTrafficRoutes(routeObstacles,
+      (check) => trafficSourceTubes(model, routeObstacles, sourceSnapshot, check));
+    const tubeCount = (routeClass: string): number => routes.routeClasses.find((entry) => entry.routeClass === routeClass)?.tubeCount ?? 0;
+    let cpuStreamCount = 0;
+    let cpuChaseStreamCount = 0;
+    let cpuChaseFreeCount = 0;
+    let cpuFreeCount = 0;
+    for (let car = 0; car < maxCarCount; car += 1) {
+      if (carStream[car] !== 255) {
+        if (chaseCar[car] === 1) cpuChaseStreamCount += 1;
+        else cpuStreamCount += 1;
+      } else if (chaseCar[car] === 1) cpuChaseFreeCount += 1;
+      else cpuFreeCount += 1;
+    }
+    const binding = (
+      family: string,
+      carrier: string,
+      sourceCount: number,
+      routeClasses: readonly string[],
+      motionTerms: readonly string[],
+    ): TrafficSourceBinding => Object.freeze({
+      family,
+      carrier,
+      sourceCount,
+      tubeCount: routeClasses.reduce((count, routeClass) => count + tubeCount(routeClass), 0),
+      motionTerms: Object.freeze([...motionTerms]),
+    });
+    trafficRouteCertificate = Object.freeze({
+      ...routes,
+      schema: 'skyriver-traffic-routes-v1',
+      bindings: Object.freeze([
+        binding('cpu-stream', 'Float32 table: evaluateCanyonPose and sampleWarpRow', cpuStreamCount,
+          ['cpu-stream-row', 'cpu-hop'], ['baked row and fork centre', 'row and scatter within width/2 + 0.3 spacing',
+            'pass <= 12 m', 'drift <= 3 m', 'vertical offsets <= 8 m', '8 m table intervals']),
+        binding('cpu-chase-stream', 'Float32 table: evaluateCanyonPose and sampleWarpRow', cpuChaseStreamCount,
+          ['cpu-chase-stream-row', 'cpu-chase-stream-fallback'], ['anchored: each of eight paths with fixed certified lateral shift',
+            'unanchored: seed-selected path with zero shift', 'row and scatter within width/2 + 0.3 spacing',
+            'pass <= 12 m', 'drift <= 3 m', 'vertical offsets <= 8 m', '8 m table intervals']),
+        binding('gpu-canyon', 'Float32 table: pathAt and pathOffset', gpuCanyonCount,
+          ['gpu-path-row', 'gpu-hop'], ['all 38 path rows', 'row and scatter within width/2 + 0.3 spacing',
+            'front and rear lamp Box3 use bounded world-axis orientation',
+            '1 m margin covers Float32 remainder', 'pass <= 12 m', 'drift <= 3 m',
+            'vertical offsets <= 8 m', '8 m table intervals']),
+        binding('cpu-chase-free', 'routeProfile and warpCanyon', cpuChaseFreeCount,
+          ['cpu-chase-free', 'cpu-chase-free-fallback'], ['route lateral and altitude analytic bounds',
+            'anchored home offsets stay seeded', '0.6 drift and climb when anchored',
+            'full-loop fallback home may use a certified fixed placement']),
+        binding('cpu-free', 'warpCanyon 4096-knot carrier', cpuFreeCount,
+          ['cpu-free'], ['ordinary free cars plus all 4 unanchored escort fallbacks',
+            'fixed home lateral and altitude', 'full drift and climb bands', '8 m forward intervals']),
+        binding('cpu-escort3', 'routeAltitude and warpCanyon 4096-knot carrier', 1,
+          ['cpu-escort3'], ['lateral 88 m', 'route altitude + 18 m', 'bob +/- 1.2 m', '8 m forward intervals']),
+        binding('gpu-rings', 'GPU ringPose', gpuRingCount, [], ['radial meander', 'vertical wobble',
+          'row parity +/- 12 m', 'seed jitter +/- 15 m', 'bob +/- 6 m']),
+        binding('cpu-twins', 'uploaded CPU pose matrix', maxCarCount, [], ['same source pose as the CPU hull']),
+        binding('anchor-escorts', 'full-AABB safe source centre and swept cube', ESCORT_COUNT - 1, [],
+          ['nearest safe axis exit at initialization', 'goal is admitted before evidence and draw writes',
+            `${TRAFFIC_ESCORT_FOLLOW_SPEED_MPS} m/s source speed bound`, 'full swept cube against all components']),
+      ]),
+      rings: Object.freeze(rings),
+      chaseFreeFallbackHomes,
+      cpuFreeHomes,
+      escortFollow: Object.freeze({
+        speedMps: TRAFFIC_ESCORT_FOLLOW_SPEED_MPS,
+        marginM: 1,
+        sourceCount: ESCORT_COUNT - 1,
+      }),
+      chaseLateralShifts: Object.freeze(Array.from(chaseLateralShiftM, (shiftM, sourceId) => ({ sourceId, shiftM }))
+        .filter((entry) => entry.shiftM !== 0)
+        .map((entry) => Object.freeze(entry))),
+    });
+    cacheByModel.set(cacheKey, Object.freeze({
+      identity: Object.freeze(routeIdentity),
+      homeX: new Float32Array(carHomeX),
+      homeY: new Float32Array(carHomeY),
+      chaseFreeHomeX: new Float32Array(chaseFreeHomeX),
+      chaseFreeHomeY: new Float32Array(chaseFreeHomeY),
+      chaseLateralShiftM: new Float32Array(chaseLateralShiftM),
+      boundary: trafficRouteCertificate,
+    }));
+  }
+  const escortClearance = createTrafficEscortClearance(options.seed);
+  impostorGeometry.userData.trafficRouteCertificate = trafficRouteCertificate;
+
   const frustumPlaneNames = ['left', 'right', 'bottom', 'top', 'near', 'far'] as const;
   let hiddenEnvelopePlane: TrafficAdmissionEntryWitness['plane'] | null = null;
   let testedEnvelopeRadius = 0;
@@ -2756,7 +4369,7 @@ if (vTrafficGlass > 0.5) {
       warpCanyon(clamp(carHomeX[car]! + drift, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M), address, carWarp);
       x = carWarp.x; z = carWarp.z; y = carHomeY[car]! + climb;
     }
-    writeTrafficBlockClearance(blockField, x, y, z, 5 * sizeScale[car]! + 0.5, blockClearance);
+    writeTrafficBlockClearance(blockField, x, y, z, carReach[car]!, blockClearance);
     y = blockClearance.y;
     if (!envelopeOutside(car, Math.fround(x), Math.fround(y), Math.fround(z))) {
       // The car's own pose is in view: admitting it now would make it appear in front of the
@@ -2893,6 +4506,17 @@ if (vTrafficGlass > 0.5) {
           px = anchor[0]! + ax * forward + az * lateral;
           py = anchor[1]! + lift + Math.sin(t * 0.9 + car) * 1.2;
           pz = anchor[2]! + az * forward - ax * lateral;
+          escortGoal.x = px; escortGoal.y = py; escortGoal.z = pz;
+          if (escortSafeValid[car] === 0) {
+            escortClearance.place(px, py, pz, carReach[car]!, escortSource);
+          } else {
+            const elapsed = Math.abs(t - escortSafeTime[car]!);
+            escortClearance.follow(escortSafePosition[car]!, escortGoal, carReach[car]!,
+              TRAFFIC_ESCORT_FOLLOW_SPEED_MPS * elapsed, escortSource);
+          }
+          px = escortSource.x;
+          py = escortSource.y;
+          pz = escortSource.z;
           fx = ax * heading;
           fz = az * heading;
           bank = 0.12 * Math.sin(t * 0.6 + car);
@@ -2977,7 +4601,7 @@ if (vTrafficGlass > 0.5) {
             }
             sourceStream = k;
             evaluateCanyonPose(model, carFlowScratch, v, t, carPhase[car]!, carAppearance[car]!, carRow[car]!, carPose);
-            x = clamp(carPose.x, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
+            x = clamp(carPose.x + (isChase ? chaseLateralShiftM[car]! : 0), -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
             y = carPose.y;
             jink = JINK_RAD * Math.sin(t * (0.5 + 0.4 * carRow[car]!) + carPhase[car]! * 53.0);
           } else if (isChase) {
@@ -2999,8 +4623,11 @@ if (vTrafficGlass > 0.5) {
             v = carPhase[car]! * CANYON_LOOP_LENGTH_M + direction * speed * t + entryPhaseOffset[car]!;
             sourceOrigin = carPhase[car]! * CANYON_LOOP_LENGTH_M + entryPhaseOffset[car]!;
             sourceStream = carStream[car]!;
-            x = clamp(carHomeX[car]! + drift, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
-            y = carHomeY[car]! + climb;
+            const fallbackHome = chaseCar[car] === 1 && carStream[car] === 255;
+            const homeX = fallbackHome ? chaseFreeHomeX[car]! : carHomeX[car]!;
+            const homeY = fallbackHome ? chaseFreeHomeY[car]! : carHomeY[car]!;
+            x = clamp(homeX + drift, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
+            y = homeY + climb;
           }
 
           let headingCos: number;
@@ -3034,12 +4661,20 @@ if (vTrafficGlass > 0.5) {
             : clamp((-carDriftA[car]! * carDriftW[car]! * carDriftW[car]! * Math.sin(driftArg)) / Math.max(20, speed) * 40 * direction, -0.45, 0.45);
         }
 
-        writeTrafficBlockClearance(blockField, px, py, pz, 5 * sizeScale[car]! + 0.5, blockClearance);
+        writeTrafficBlockClearance(blockField, px, py, pz, carReach[car]!, blockClearance);
         py = blockClearance.y;
         fy = blockClearance.dYdx * fx + blockClearance.dYdy * fy + blockClearance.dYdz * fz;
         px = Math.fround(px);
         py = Math.fround(py);
         pz = Math.fround(pz);
+        if (car < ESCORT_COUNT - 1) {
+          const blockerId = escortClearance.blockerId(px, py, pz, carReach[car]!);
+          if (blockerId !== null) fail(`SKYRIVER_TRAFFIC_ESCORT_SOURCE_UNSAFE:car=${car}:anchor=${anchorValid ? 1 : 0}:time=${t.toFixed(9)}:position=${px.toFixed(6)},${py.toFixed(6)},${pz.toFixed(6)}:reach=${carReach[car]!.toFixed(6)}:margin=1:blocker=${blockerId}`);
+          const safe = escortSafePosition[car]!;
+          safe.x = px; safe.y = py; safe.z = pz;
+          escortSafeValid[car] = 1;
+          escortSafeTime[car] = t;
+        }
         const dx = px - camX;
         const dy = py - camY;
         const dz = pz - camZ;
@@ -3341,17 +4976,21 @@ if (vTrafficGlass > 0.5) {
     const profile = Math.floor(independentAttrs.appearance[i]!);
     const hull = aTwinStateArray[id * 4]!, twin = aTwinStateArray[id * 4 + 1]!, total = aTwinStateArray[id * 4 + 2]!;
     const matrix = Array.from(aTwinPoseArray.subarray(offset, offset + 16));
+    const path = independentAttrs.streamArcPhaseSeed[i * 4]!;
+    const ring = path >= IMPOSTOR_PATHS.length ? IMPOSTOR_RINGS[path - IMPOSTOR_PATHS.length]! : null;
+    const direction = ring === null ? IMPOSTOR_PATHS[path]![2]! : ring[2]!;
+    const loopLengthM = ring === null ? CANYON_LOOP_LENGTH_M : TAU * ring[0]!;
     return {
       carId: id, admissionPhase: total > 0 ? 'initial' : 'inactive', presentationPhaseOffsetM: 0,
       admissionBlockedReason: null, admissionEntryWitness: null, admissionCandidateCount: 0,
       admissionRetryAtS: null, prospectiveVisibility: hull, envelopeOutside: independentOutside[i] === 1,
-      envelopeRadiusM: 0, sourceSignedSpeedMps: IMPOSTOR_PATHS[independentAttrs.streamArcPhaseSeed[i * 4]!]![2]! * independentAttrs.flow[i * 4 + 1]!,
+      envelopeRadiusM: 0, sourceSignedSpeedMps: direction * independentAttrs.flow[i * 4 + 1]!,
       poseTimeS: currentSourceTimeS, poseEvaluated: true, prospectiveHullMatrix: matrix,
       drawn: slot >= 0, requested: i < impostorTransition.targetCount, admitted: total > 0,
       hullMeshName: slot >= 0 ? meshes[profile]!.name : null, hullSlot: slot, streakSlot: -1,
       position: [matrix[12]!, matrix[13]!, matrix[14]!], physicalScale: (independentAttrs.appearance[i]! - profile) * 8,
       profileIndex: profile, visibility: hull, lampFade: total, sourceStream: independentAttrs.streamArcPhaseSeed[i * 4]!,
-      sourceOriginM: independentAttrs.streamArcPhaseSeed[i * 4 + 1]! * CANYON_LOOP_LENGTH_M,
+      sourceOriginM: independentAttrs.streamArcPhaseSeed[i * 4 + 1]! * loopLengthM,
       sourceTimeS: currentSourceTimeS, projectedExtentCssPx: independentExtents[i]!,
       allBehindNear: independentBehind[i] === 1, nearCrossing: independentCrossing[i] === 1,
       projectionMode: cameraFrameBound ? 'view-frame' : 'sphere-compatibility', trailMode: 'near', trailModeWeight: 0,

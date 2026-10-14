@@ -17,7 +17,7 @@ export async function measureCityCalls<T>(action: () => Promise<T>): Promise<{ v
     const coverage = await post('Profiler.takePreciseCoverage') as { readonly result: readonly ScriptCoverage[] };
     const calls = new Map<string, number>();
     for (const script of coverage.result) {
-      if (!script.url.includes('/src/render/city')) continue;
+      if (!script.url.includes('/src/render/city') && !script.url.includes('/src/world/cityGeometry')) continue;
       for (const fn of script.functions) {
         calls.set(fn.functionName, (calls.get(fn.functionName) ?? 0) + (fn.ranges[0]?.count ?? 0));
       }
