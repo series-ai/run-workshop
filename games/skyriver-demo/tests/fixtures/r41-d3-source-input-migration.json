@@ -3,9 +3,9 @@
   "migrationName": "D3 source-input pin migration",
   "provenance": "The permanent R41 census pinned the raw presented lot nodes that fed the physical recipe, taken with native Math. Production now pins its transcendental boundary, so some node dimensions moved by small computed amounts. This record keeps the historical input and adds the new pinned input beside it, with an exact before and after word per changed field. It replays no baseline capture and rewrites no past imagery.",
   "seed": 424242,
-  "boundSourceManifestDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
+  "boundSourceManifestDigest": "13c00e51f3e934d22f46910f0085c06bbfa0619603d78dda567dc21cb3a56c39",
   "boundSourceFileCount": 83,
-  "sealedSourceManifestDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
+  "sealedSourceManifestDigest": "13c00e51f3e934d22f46910f0085c06bbfa0619603d78dda567dc21cb3a56c39",
   "bindingStatus": "bound",
   "sourceManifestParseBoundary": "computeSourceManifest from games/skyriver-demo/tools/generate-city-snapshot.cjs, the same authority tests/r40GraphOracle.test.ts binds through tests/support/r40AssetOracle.ts",
   "oldCohort": {

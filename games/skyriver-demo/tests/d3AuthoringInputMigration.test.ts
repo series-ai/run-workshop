@@ -25,7 +25,7 @@ describe('D3 authoring input migration keeps the old authority and independent f
       .toBe('d196e2f0feff1d5fe5bbf086d493eba2569d1dfb42c6ddfbc9f54ddfb64f88a6');
     expect(migration.oldFixtureSha256).toBe('d196e2f0feff1d5fe5bbf086d493eba2569d1dfb42c6ddfbc9f54ddfb64f88a6');
     expect(migration.freshCaptureProof).toMatchObject({ freshProcesses: 2, equalBytes: true, equalValues: true,
-      captureSha256: '453411fc3e4c4d2c740ba0ce6c190eb0bd6c4b70ad72b827c0d4764a12d50799' });
+      captureSha256: 'f57844c4b942d7100e6b7d788cb549c5b85c8b60990787383f3bb635a827dd14' });
     expect(migration.rows.map(row => [row.seed, row.authoringCount, row.migratedCount]))
       .toEqual([[424242, 211, 13], [0, 208, 12], [2147483647, 211, 13], [4294967295, 213, 13], [20240917, 210, 13]]);
     expect(() => parseD3AuthoringInputMigration(migration)).not.toThrow();

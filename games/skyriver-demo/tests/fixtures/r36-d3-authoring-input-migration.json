@@ -3,7 +3,7 @@
   "reason": "Pinned math changes branch results before crown carving. Some stage dimensions change by metres. The old authoring fixture stays unchanged. The independent fit and contact rules still apply.",
   "oldFixturePath": "tests/fixtures/r36-resolved-art-before.json",
   "oldFixtureSha256": "d196e2f0feff1d5fe5bbf086d493eba2569d1dfb42c6ddfbc9f54ddfb64f88a6",
-  "boundSourceManifestDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
+  "boundSourceManifestDigest": "13c00e51f3e934d22f46910f0085c06bbfa0619603d78dda567dc21cb3a56c39",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -62,8 +62,8 @@
     },
     {
       "path": "src/render/cameraRig.ts",
-      "sha256": "ca3c53eaadd854c46806ab1faf9319cd80a06d7d1c18e85203e6bc6ec3ee6397",
-      "byteLength": 53454
+      "sha256": "5a4921f4e520c2f4f9bfa0aedbe983a6236bd3cfb453670f3a54fda28469f2e4",
+      "byteLength": 53917
     },
     {
       "path": "src/render/canyonWarp.ts",
@@ -277,8 +277,8 @@
     },
     {
       "path": "src/sim/bounds.ts",
-      "sha256": "fb2f27033f4cca8cc43d8afd61af38086623bd8706349e18cedb9d40e94791d1",
-      "byteLength": 1267
+      "sha256": "dab81b89cc6c4f908ee49b2f8150e0b04d11729b621f4bf7112da7abece46b18",
+      "byteLength": 783
     },
     {
       "path": "src/sim/derive.ts",
@@ -297,7 +297,7 @@
     },
     {
       "path": "src/sim/module-manifest.ts",
-      "sha256": "e9460d35f72a29abe2c09f589e3af29435c4e7b6627b74192d7d8d195e4d4c93",
+      "sha256": "71affce477e59574da60a4b382cf79de32d9280e7cb21b1caa941b16e8c8388d",
       "byteLength": 5671
     },
     {
@@ -377,8 +377,8 @@
     },
     {
       "path": "src/world/flightBounds.ts",
-      "sha256": "05340c35bdb77be14f600dc56b920f99302a3bf443126b3dc31bf6ab6e14fafd",
-      "byteLength": 6718
+      "sha256": "97207e3f26e0ef2b0d1bfbb0083ef303cb2093a2e88d855e65ea9f3b45d91af0",
+      "byteLength": 6492
     },
     {
       "path": "src/world/layout.ts",
@@ -11674,7 +11674,7 @@
     "freshProcesses": 2,
     "equalBytes": true,
     "equalValues": true,
-    "captureSha256": "453411fc3e4c4d2c740ba0ce6c190eb0bd6c4b70ad72b827c0d4764a12d50799",
+    "captureSha256": "f57844c4b942d7100e6b7d788cb549c5b85c8b60990787383f3bb635a827dd14",
     "recorderSha256": "9bde73de793ea6cb330f44c424d6f2e721b41a5f269c5e00e17fc65641327e4a",
     "nativeMathControl": {
       "freshProcesses": 1,
@@ -11683,6 +11683,43 @@
       "changedFields": 0,
       "captureSha256": "fe6d6f3455879f9b36cc270c52a054e5453bcb64ff10cc2a5144e142a4994147",
       "method": "A read-only transform replaces skyMath calls with native Math. Full pre-carve inputs equal the historical fixture exactly."
+    },
+    "historicalCaptureSha256": "453411fc3e4c4d2c740ba0ce6c190eb0bd6c4b70ad72b827c0d4764a12d50799",
+    "captureSha256Scope": "Canonical source-rebound fixture envelope. The historical two-process capture remains identified by historicalCaptureSha256.",
+    "sourceRebindingReceipt": {
+      "schema": "r36/t3-source-rebinding/v1",
+      "stage": "open-city-t3-s1",
+      "priorD3ManifestDigest": "5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039",
+      "priorRetainedManifestDigest": "e82c14fde15d4b7c1a93017cb8b6cb942ac020c6ed247663d75c3bb7395b3ebe",
+      "currentManifestDigest": "13c00e51f3e934d22f46910f0085c06bbfa0619603d78dda567dc21cb3a56c39",
+      "sourceRebindCount": 4,
+      "sourceManifestRecordCount": 83,
+      "sourceReboundPaths": [
+        "src/render/cameraRig.ts",
+        "src/sim/bounds.ts",
+        "src/sim/module-manifest.ts",
+        "src/world/flightBounds.ts"
+      ],
+      "idempotentRepeat": true,
+      "historicalCaptureProofRetained": true,
+      "verification": {
+        "freshProcesses": 2,
+        "equalBytes": true,
+        "equalValues": true,
+        "resultSha256": "2a36153de3187b3b5c1190945ef455b8951f4271411d5e4323286c907897fccb",
+        "physicalLayoutSignature": "8eb64309695b5d05339f1446ef08665d6b41b50eb60f6c9ed7c330d015230333",
+        "legacySeedCount": 5,
+        "legacySourceCount": 69540,
+        "authoringSeedCount": 5,
+        "authoringInputCount": 64,
+        "censusFloors": {
+          "legacySeedCount": 5,
+          "legacySourceInventoryCount": 69540,
+          "authoringSeedCount": 5,
+          "authoringInputCount": 64
+        }
+      },
+      "captureStatus": "Metadata-only source rebind. No browser or GPU capture was made."
     }
   }
 }

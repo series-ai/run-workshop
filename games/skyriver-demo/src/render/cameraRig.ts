@@ -31,7 +31,7 @@
  * from the hull toward the final desired pose — after the boost shake, so the pose that is checked is
  * the pose that is drawn — and stops at the first exact contact. Shape-generation probes inside the
  * recipe have no access to solids (that would be a generation recursion), so they pass the named
- * no-solid planning path and keep the old clamps.
+ * no-solid planning path and keep the historical recipe limits.
  *
  * Every trigonometric value goes through world/pinnedMath.ts, because the recipe's route planner
  * calls this function and its output therefore reaches physical placement.
@@ -41,7 +41,7 @@ import type { PerspectiveCamera } from 'three';
 import type { SkyriverProjection } from '../sim/runtime';
 import { interpolateSkyriverFlight } from '../sim/presentation';
 import type { SkyriverCamera, SkyriverFlight } from '../sim/systems';
-import { CHASM_BOUNDS } from '../sim/bounds';
+import { CHASM_BOUNDS, SKYRIVER_VISUAL_CORRIDOR } from '../sim/bounds';
 import { SKYRIVER_ROOFLINE_MIN_M } from './flightConstants';
 import { SKYRIVER_CAMERA_CONTACT_RADIUS_M } from '../world/contactRadii';
 import {
@@ -105,17 +105,24 @@ export const CHASE_FLY_YAW_COMPRESSION = 0.45;
 /** T7 fly mode: when the wall ahead is nearer than this, metres, the boom lengthens (up to +14 m). */
 export const CHASE_WALL_PULLBACK_RANGE_M = 380;
 
-/** The camera never drops below this altitude, metres. Keeps a dive out of the city floor. */
-export const CHASE_MIN_ALTITUDE_M = Math.max(12, CHASM_BOUNDS.minY - 40);
-/** The camera never rises above this, metres: under the presented roofline with margin. */
-export const CHASE_MAX_ALTITUDE_M = SKYRIVER_ROOFLINE_MIN_M - 120;
-/**
- * The old straight-corridor side clamp (inner tower faces sat at |x| >= 440).
- *
- * Retained for the no-solid planning path only. On the authority path the boom is swept against the
- * exact components instead, which is what a winding 12.8 km city needs.
- */
-export const CHASE_MAX_ABS_X_M = 425;
+/** Camera limits follow all six flight limits. Allow space for the chase boom. */
+const CHASE_VOLUME_MARGIN_M = 40;
+export const CHASE_WORLD_BOUNDS = Object.freeze({
+  minX: CHASM_BOUNDS.minX - CHASE_VOLUME_MARGIN_M,
+  maxX: CHASM_BOUNDS.maxX + CHASE_VOLUME_MARGIN_M,
+  minY: Math.max(12, CHASM_BOUNDS.minY - CHASE_VOLUME_MARGIN_M),
+  maxY: CHASM_BOUNDS.maxY + CHASE_VOLUME_MARGIN_M,
+  minZ: CHASM_BOUNDS.minZ - CHASE_VOLUME_MARGIN_M,
+  maxZ: CHASM_BOUNDS.maxZ + CHASE_VOLUME_MARGIN_M,
+});
+export const CHASE_MIN_ALTITUDE_M = CHASE_WORLD_BOUNDS.minY;
+export const CHASE_MAX_ALTITUDE_M = CHASE_WORLD_BOUNDS.maxY;
+export const CHASE_MAX_ABS_X_M = Math.max(-CHASE_WORLD_BOUNDS.minX, CHASE_WORLD_BOUNDS.maxX);
+
+// The geometry planner keeps its historical recipe. Live flight uses the world limits.
+const PLANNING_MIN_ALTITUDE_M = Math.max(12, SKYRIVER_VISUAL_CORRIDOR.minY - 40);
+const PLANNING_MAX_ALTITUDE_M = SKYRIVER_ROOFLINE_MIN_M - 120;
+const PLANNING_MAX_ABS_X_M = 425;
 
 /** The chase camera's contact sphere, metres. Defined once in world/contactRadii.ts. */
 export const CHASE_CAMERA_RADIUS_M = SKYRIVER_CAMERA_CONTACT_RADIUS_M;
@@ -444,21 +451,20 @@ export function writeCameraPose(
   if (solids === null) {
     // No-solid planning path: the old straight-corridor clamps, unchanged, so the recipe's route
     // planner keeps producing the poses it has always produced.
-    const clampedCameraX = clamp(rawCameraX, -CHASE_MAX_ABS_X_M, CHASE_MAX_ABS_X_M);
+    const clampedCameraX = clamp(rawCameraX, -PLANNING_MAX_ABS_X_M, PLANNING_MAX_ABS_X_M);
     out.position.x = freeFlightWeight <= 0
       ? rawCameraX
       : freeFlightWeight >= 1
         ? clampedCameraX
         : rawCameraX + (clampedCameraX - rawCameraX) * freeFlightWeight;
-    out.position.y = clamp(rawCameraY, CHASE_MIN_ALTITUDE_M, CHASE_MAX_ALTITUDE_M);
+    out.position.y = clamp(rawCameraY, PLANNING_MIN_ALTITUDE_M, PLANNING_MAX_ALTITUDE_M);
     out.position.z = rawCameraZ;
   } else {
-    // Authority path: no clamp at all. The final desired pose is found first, including the boost
-    // shake below, and the boom is swept to it. Writing the raw pose here and sweeping at the end is
-    // what makes the checked pose and the drawn pose the same pose.
-    out.position.x = rawCameraX;
-    out.position.y = rawCameraY;
-    out.position.z = rawCameraZ;
+    // D4: all six camera limits use the current flight volume and boom margin.
+    // The final pose, with boost shake, still passes the full physical sweep below.
+    out.position.x = clamp(rawCameraX, CHASE_WORLD_BOUNDS.minX, CHASE_WORLD_BOUNDS.maxX);
+    out.position.y = clamp(rawCameraY, CHASE_WORLD_BOUNDS.minY, CHASE_WORLD_BOUNDS.maxY);
+    out.position.z = clamp(rawCameraZ, CHASE_WORLD_BOUNDS.minZ, CHASE_WORLD_BOUNDS.maxZ);
   }
 
   // The aim runs along the *boom*, not along the craft's own heading.

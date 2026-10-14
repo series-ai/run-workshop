@@ -1,0 +1,371 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { spawnSync } = require('node:child_process');
+const { computeSourceManifest } = require('./generate-city-snapshot.cjs');
+
+const PROJECT = path.resolve(__dirname, '..');
+const EXPECTED_LAYOUT_SIGNATURE = '8eb64309695b5d05339f1446ef08665d6b41b50eb60f6c9ed7c330d015230333';
+const EXPECTED_STAGE_SOURCE_PATHS = [
+  'src/render/cameraRig.ts',
+  'src/sim/bounds.ts',
+  'src/sim/module-manifest.ts',
+  'src/world/flightBounds.ts',
+];
+const MIN_LEGACY_SEED_CENSUS = 5;
+const MIN_LEGACY_SOURCE_INVENTORY_CENSUS = 69540;
+const MIN_AUTHORING_SEED_CENSUS = 5;
+const MIN_AUTHORING_INPUT_CENSUS = 64;
+const LEGACY_FILE = 'r36-d3-legacy-input-migration.json';
+const AUTHORING_FILE = 'r36-d3-authoring-input-migration.json';
+const RETAINED_FILE = 'r36-retained-c6-d3-migration.json';
+const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
+const fixturePath = name => path.join(PROJECT, 'tests/fixtures', name);
+const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
+const clone = value => JSON.parse(JSON.stringify(value));
+const proofExcludedHash = (value, proofKey) => {
+  const copy = clone(value);
+  delete copy[proofKey];
+  return sha256(JSON.stringify(copy, null, 2) + '\n');
+};
+
+function parseStage(argv) {
+  if (argv.length !== 1 || !/^open-city-t3-s[123]$/.test(argv[0] || '')) {
+    throw Error('Use record-volume-migrations.cjs open-city-t3-s1|open-city-t3-s2|open-city-t3-s3.');
+  }
+  return argv[0];
+}
+
+function assertSnapshotBinding(manifest) {
+  const node = readJson(path.join(PROJECT, 'src/data/node/city-snapshot-424242.binding.json'));
+  const browser = readJson(path.join(PROJECT, 'src/data/browser/city-snapshot-424242.binding.json'));
+  if (node.sourceManifestDigest !== manifest.digest || browser.sourceManifestDigest !== manifest.digest) {
+    throw Error('Both regenerated snapshots must bind the current source manifest.');
+  }
+  if (node.layoutSignature !== browser.layoutSignature || node.layoutSignature !== EXPECTED_LAYOUT_SIGNATURE) {
+    throw Error('The canonical physical layout signature changed.');
+  }
+  return { node, browser };
+}
+
+function assertSourceDelta(previousRows, manifest, priorReceipt, stage) {
+  const previous = new Map(previousRows.map(row => [row.path, row]));
+  const current = new Map(manifest.records.map(row => [row.path, row]));
+  const changed = [...current.keys()].filter(key => previous.has(key)
+    && JSON.stringify(current.get(key)) !== JSON.stringify(previous.get(key)));
+  const added = [...current.keys()].filter(key => !previous.has(key));
+  const removed = [...previous.keys()].filter(key => !current.has(key));
+  const changedSorted = changed.sort();
+  if (added.length || removed.length) {
+    throw Error('Source rebinding saw source manifest additions or removals.');
+  }
+  if (changedSorted.length === 0) {
+    if (!priorReceipt || priorReceipt.stage !== stage || priorReceipt.currentManifestDigest !== manifest.digest
+      || !Array.isArray(priorReceipt.sourceReboundPaths)) {
+      throw Error('No new source changes exist and no matching source-rebind receipt proves an idempotent run.');
+    }
+    return { paths: priorReceipt.sourceReboundPaths, isRepeat: true, priorReceipt };
+  }
+  if (stage === 'open-city-t3-s1'
+    && JSON.stringify(changedSorted) !== JSON.stringify([...EXPECTED_STAGE_SOURCE_PATHS].sort())) {
+    throw Error('S1 source rebinding did not match its four declared source inputs.');
+  }
+  return { paths: changedSorted, isRepeat: false, priorReceipt };
+}
+
+function assertObserver(source, observer, label) {
+  const count = source.split(observer.anchor).length - 1;
+  if (count !== 1 || observer.anchorOccurrences !== 1) throw Error(label + ' source observer anchor is not unique.');
+  if (sha256(Buffer.from(source)) !== observer.sourceSha256) throw Error(label + ' observer source hash is stale.');
+  if (observer.anchorSha256 && sha256(observer.anchor) !== observer.anchorSha256) throw Error(label + ' observer anchor hash is stale.');
+}
+
+function candidateFixtures(manifest, stage, changedPaths) {
+  const legacy = readJson(fixturePath(LEGACY_FILE));
+  const authoring = readJson(fixturePath(AUTHORING_FILE));
+  const retained = readJson(fixturePath(RETAINED_FILE));
+  if (sha256(JSON.stringify(legacy.boundSourceFiles)) !== legacy.boundSourceManifestDigest
+    || sha256(JSON.stringify(authoring.boundSourceFiles)) !== authoring.boundSourceManifestDigest) {
+    throw Error('An existing D3 source manifest is invalid.');
+  }
+  if (proofExcludedHash(legacy, 'freshCaptureProof') !== legacy.freshCaptureProof.canonicalFixtureSha256) {
+    throw Error('The historical legacy fixture checksum does not match its captured bytes.');
+  }
+  if (proofExcludedHash(authoring, 'freshCaptureProof') !== authoring.freshCaptureProof.captureSha256) {
+    throw Error('The historical authoring fixture checksum does not match its captured bytes.');
+  }
+
+  const historicalLegacyEnvelopeSha256 = legacy.freshCaptureProof.historicalCanonicalFixtureSha256
+    || legacy.freshCaptureProof.canonicalFixtureSha256;
+  const historicalAuthoringEnvelopeSha256 = authoring.freshCaptureProof.historicalCaptureSha256
+    || authoring.freshCaptureProof.captureSha256;
+  const priorD3Digest = legacy.boundSourceManifestDigest;
+  const previousRetainedDigest = retained.boundSourceManifestDigest;
+  const priorReceipts = [legacy.freshCaptureProof.sourceRebindingReceipt,
+    authoring.freshCaptureProof.sourceRebindingReceipt, retained.sourceRebindingReceipt].filter(Boolean);
+  const priorReceipt = priorReceipts.find(receipt => receipt.stage === stage && receipt.currentManifestDigest === manifest.digest);
+  if (legacy.boundSourceManifestDigest !== authoring.boundSourceManifestDigest
+    || (legacy.boundSourceManifestDigest !== '5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039'
+      && (!priorReceipt || legacy.boundSourceManifestDigest !== manifest.digest))) {
+    throw Error('The D3 source fixtures do not share the expected prior or current manifest.');
+  }
+
+  const sourceBytes = new Map(manifest.records.map(row => [row.path, fs.readFileSync(path.join(PROJECT, row.path))]));
+  const cityGeometry = sourceBytes.get('src/world/cityGeometry.ts')?.toString('utf8');
+  if (!cityGeometry) throw Error('Current cityGeometry.ts is missing from the source manifest.');
+  assertObserver(cityGeometry, legacy.observer, 'Legacy');
+  assertObserver(cityGeometry, authoring.observer, 'Authoring');
+  const cityGeometrySha = manifest.records.find(row => row.path === 'src/world/cityGeometry.ts').sha256;
+  const manifestRows = clone(manifest.records);
+
+  for (const fixture of [legacy, authoring]) {
+    fixture.boundSourceFiles = clone(manifestRows);
+    fixture.boundSourceManifestDigest = manifest.digest;
+    fixture.observer.sourceSha256 = cityGeometrySha;
+  }
+  legacy.observer.boundSourceFiles = clone(manifestRows);
+  legacy.observer.boundSourceManifestDigest = manifest.digest;
+  retained.boundSourceManifestDigest = manifest.digest;
+  retained.boundSourceFileCount = manifest.records.length;
+  retained.boundCitySourceSha256 = manifest.records.find(row => row.path === 'src/render/city.ts')?.sha256;
+  retained.boundCityGeometrySourceSha256 = cityGeometrySha;
+
+  legacy.freshCaptureProof.historicalCanonicalFixtureSha256 = historicalLegacyEnvelopeSha256;
+  legacy.freshCaptureProof.canonicalFixtureSha256 = proofExcludedHash(legacy, 'freshCaptureProof');
+  authoring.freshCaptureProof.historicalCaptureSha256 = historicalAuthoringEnvelopeSha256;
+  authoring.freshCaptureProof.captureSha256Scope = 'Canonical source-rebound fixture envelope. The historical two-process capture remains identified by historicalCaptureSha256.';
+  authoring.freshCaptureProof.captureSha256 = proofExcludedHash(authoring, 'freshCaptureProof');
+
+  const paths = changedPaths.paths;
+  const sourceRebindCount = changedPaths.isRepeat ? changedPaths.priorReceipt.sourceRebindCount : paths.length;
+  const receipt = {
+    schema: 'r36/t3-source-rebinding/v1',
+    stage,
+    priorD3ManifestDigest: changedPaths.isRepeat ? changedPaths.priorReceipt.priorD3ManifestDigest : priorD3Digest,
+    priorRetainedManifestDigest: changedPaths.isRepeat ? changedPaths.priorReceipt.priorRetainedManifestDigest : previousRetainedDigest,
+    currentManifestDigest: manifest.digest,
+    sourceRebindCount,
+    sourceManifestRecordCount: manifest.records.length,
+    sourceReboundPaths: clone(paths),
+    idempotentRepeat: changedPaths.isRepeat,
+    historicalCaptureProofRetained: true,
+    verification: null,
+    captureStatus: 'Metadata-only source rebind. No browser or GPU capture was made.',
+  };
+  return { legacy, authoring, retained, receipt, historicalLegacyEnvelopeSha256, historicalAuthoringEnvelopeSha256 };
+}
+
+async function verificationBundle(candidates) {
+  const esbuild = require(path.join(PROJECT, 'node_modules/esbuild'));
+  const entry = `
+    import { createHash } from 'node:crypto';
+    import { deriveCityLayout } from './src/sim/derive.ts';
+    import { presentCityLayout } from './src/render/presentationLayout.ts';
+    import { deriveCityMasses, deriveLegacyTrimReconciliation, deriveTowerProfiles } from './src/world/cityGeometry.ts';
+    import { cityLayoutAuthoritySignature } from './src/render/citySnapshotCodec.ts';
+    import { legacyD3Input } from './tests/support/legacyInputMigration.ts';
+    import { readD3AuthoringInput } from './tests/support/towerCrownCarve.ts';
+    import authoringFixture from './tests/fixtures/r36-d3-authoring-input-migration.json';
+    import legacyFixture from './tests/fixtures/r36-d3-legacy-input-migration.json';
+    const hash = value => createHash('sha256').update(value).digest('hex');
+    const layoutSignature = cityLayoutAuthoritySignature(presentCityLayout(deriveCityLayout(424242)));
+    if (layoutSignature !== '${EXPECTED_LAYOUT_SIGNATURE}') throw new Error('PHYSICAL_LAYOUT_SIGNATURE_CHANGED');
+    const legacyRows = [];
+    for (const row of legacyFixture.seeds) {
+      const layout = presentCityLayout(deriveCityLayout(row.seed));
+      const migration = legacyD3Input(row.seed);
+      const actual = deriveLegacyTrimReconciliation(layout).sourceInventory;
+      migration.assertCurrentSources(actual);
+      legacyRows.push({ seed: row.seed, sourceCount: actual.length, sourceInventorySha256: hash(JSON.stringify(actual)), oldInputSha256: row.historicalInput.sha256, beforeInputSha256: row.beforeR36Input.sha256 });
+    }
+    const authoringRows = [];
+    for (const row of authoringFixture.rows) {
+      const layout = presentCityLayout(deriveCityLayout(row.seed));
+      const masses = deriveCityMasses(layout);
+      const profiles = deriveTowerProfiles(layout);
+      const eligibleProfiles = profiles.filter(item => item.eligibility.kind === 'eligible');
+      if (eligibleProfiles.length !== row.authoringCount) throw new Error('AUTHORING_PROFILE_CENSUS:' + row.seed);
+      for (const tower of row.towers) {
+        const profile = profiles.find(item => item.towerIndex === tower.towerIndex);
+        if (!profile || profile.eligibility.kind !== 'eligible' || !('stages' in profile)) throw new Error('AUTHORING_PROFILE_MISSING:' + row.seed + ':' + tower.towerIndex);
+        const input = readD3AuthoringInput(row.seed, tower.towerIndex);
+        if (!input || JSON.stringify(input) !== JSON.stringify(tower.input)) throw new Error('AUTHORING_INPUT_CHANGED:' + row.seed + ':' + tower.towerIndex);
+        const sourceTower = layout.towers[tower.towerIndex];
+        if (!sourceTower || profile.towerKey !== tower.towerKey || profile.materialOwner !== input.owner || sourceTower.z !== input.anchorV) {
+          throw new Error('AUTHORING_PROFILE_BINDING_CHANGED:' + JSON.stringify({ seed: row.seed, towerIndex: tower.towerIndex,
+            expectedKey: tower.towerKey, actualKey: profile.towerKey, expectedOwner: input.owner, actualOwner: profile.materialOwner,
+            expectedAnchor: input.anchorV, actualAnchor: sourceTower?.z }));
+        }
+        const actualStageMembers = profile.stages.map(stage => stage.massIndices.filter(index => masses[index].supportRole !== 'yaw-roof-cap').length);
+        if (actualStageMembers.some(count => count < 1)) throw new Error('AUTHORING_PROFILE_STAGE_MISSING:' + row.seed + ':' + tower.towerIndex);
+        authoringRows.push({ seed: row.seed, towerIndex: tower.towerIndex, inputSha256: hash(JSON.stringify(input)),
+          profileBindingSha256: hash(JSON.stringify({ towerKey: profile.towerKey, owner: profile.materialOwner, anchorV: sourceTower.z, actualStageMembers })),
+          inputStageCount: input.stages.length, profileStageCount: profile.stages.length });
+      }
+    }
+    const output = { layoutSignature, legacySeedCount: legacyRows.length, legacySourceCount: legacyRows.reduce((sum, row) => sum + row.sourceCount, 0), legacyRows,
+      authoringSeedCount: authoringFixture.rows.length, authoringInputCount: authoringRows.length, authoringRows };
+    console.log(JSON.stringify(output));
+  `;
+  const currentDigest = candidates.legacy.boundSourceManifestDigest;
+  const plugin = {
+    name: 'r36-source-rebind-candidate',
+    setup(build) {
+      build.onLoad({ filter: /r36-d3-legacy-input-migration\.json$/ }, () => ({ contents: JSON.stringify(candidates.legacy), loader: 'json' }));
+      build.onLoad({ filter: /r36-d3-authoring-input-migration\.json$/ }, () => ({ contents: JSON.stringify(candidates.authoring), loader: 'json' }));
+      build.onLoad({ filter: /towerCrownCarve\.ts$/ }, args => {
+        const contents = fs.readFileSync(args.path, 'utf8');
+        const next = contents.replace(/const D3_SOURCE_DIGEST = '[0-9a-f]+';/, `const D3_SOURCE_DIGEST = '${currentDigest}';`);
+        if ((contents.match(/const D3_SOURCE_DIGEST = '[0-9a-f]+';/g) || []).length !== 1) throw Error('Could not bind the authoring verifier to the candidate source manifest.');
+        return { contents: next, loader: 'ts', resolveDir: path.dirname(args.path) };
+      });
+    },
+  };
+  const result = await esbuild.build({
+    stdin: { contents: entry, resolveDir: PROJECT, sourcefile: 'tools/record-volume-migrations-verify.ts', loader: 'ts' },
+    bundle: true, packages: 'external', platform: 'node', format: 'esm', target: 'node20', write: false, logLevel: 'silent', plugins: [plugin],
+  });
+  return result.outputFiles[0].text;
+}
+
+async function freshVerification(candidates) {
+  const bundleFile = path.join(PROJECT, 'tests/support', `.r36-source-rebind-${process.pid}-${crypto.randomBytes(6).toString('hex')}.mjs`);
+  try {
+    fs.writeFileSync(bundleFile, await verificationBundle(candidates));
+    const runOnce = () => {
+      const result = spawnSync(process.execPath, [bundleFile], {
+        cwd: PROJECT,
+        encoding: 'utf8',
+        maxBuffer: 32 * 1024 * 1024,
+        env: { ...process.env, NODE_PATH: path.join(PROJECT, 'node_modules') },
+      });
+      if (result.status !== 0) throw Error('Fresh source verification failed: ' + (result.stderr || result.stdout || result.error?.message));
+      const line = result.stdout.trim();
+      const parsed = JSON.parse(line);
+      return { bytes: Buffer.from(line), parsed };
+    };
+    const first = runOnce();
+    const second = runOnce();
+    if (!first.bytes.equals(second.bytes) || JSON.stringify(first.parsed) !== JSON.stringify(second.parsed)) {
+      throw Error('Two fresh source verification processes did not return equal bytes and values.');
+    }
+    const census = first.parsed;
+    if (census.legacySeedCount < MIN_LEGACY_SEED_CENSUS
+      || census.legacySourceCount < MIN_LEGACY_SOURCE_INVENTORY_CENSUS
+      || census.authoringSeedCount < MIN_AUTHORING_SEED_CENSUS
+      || census.authoringInputCount < MIN_AUTHORING_INPUT_CENSUS) {
+      throw Error('Fresh source verification fell below its named legacy or authoring census floor.');
+    }
+    return {
+      freshProcesses: 2,
+      equalBytes: true,
+      equalValues: true,
+      resultSha256: sha256(first.bytes),
+      physicalLayoutSignature: first.parsed.layoutSignature,
+      legacySeedCount: first.parsed.legacySeedCount,
+      legacySourceCount: first.parsed.legacySourceCount,
+      authoringSeedCount: first.parsed.authoringSeedCount,
+      authoringInputCount: first.parsed.authoringInputCount,
+      censusFloors: {
+        legacySeedCount: MIN_LEGACY_SEED_CENSUS,
+        legacySourceInventoryCount: MIN_LEGACY_SOURCE_INVENTORY_CENSUS,
+        authoringSeedCount: MIN_AUTHORING_SEED_CENSUS,
+        authoringInputCount: MIN_AUTHORING_INPUT_CENSUS,
+      },
+      processResults: [first.parsed, second.parsed],
+    };
+  } finally {
+    fs.rmSync(bundleFile, { force: true });
+  }
+}
+
+function protectHistoricalRows(before, after) {
+  const stripAllowed = (name, value) => {
+    const copy = clone(value);
+    if (name === 'legacy') {
+      delete copy.boundSourceManifestDigest;
+      delete copy.boundSourceFiles;
+      delete copy.observer.sourceSha256;
+      delete copy.observer.boundSourceManifestDigest;
+      delete copy.observer.boundSourceFiles;
+      delete copy.freshCaptureProof.canonicalFixtureSha256;
+      delete copy.freshCaptureProof.historicalCanonicalFixtureSha256;
+      delete copy.freshCaptureProof.sourceRebindingReceipt;
+    } else if (name === 'authoring') {
+      delete copy.boundSourceManifestDigest;
+      delete copy.boundSourceFiles;
+      delete copy.observer.sourceSha256;
+      delete copy.freshCaptureProof.captureSha256;
+      delete copy.freshCaptureProof.historicalCaptureSha256;
+      delete copy.freshCaptureProof.captureSha256Scope;
+      delete copy.freshCaptureProof.sourceRebindingReceipt;
+    } else {
+      delete copy.boundSourceManifestDigest;
+      delete copy.boundSourceFileCount;
+      delete copy.boundCitySourceSha256;
+      delete copy.boundCityGeometrySourceSha256;
+      delete copy.sourceRebindingReceipt;
+    }
+    return copy;
+  };
+  for (const name of ['legacy', 'authoring', 'retained']) {
+    if (JSON.stringify(stripAllowed(name, before[name])) !== JSON.stringify(stripAllowed(name, after[name]))) {
+      throw Error('A historical authority, numeric value, tolerance, geometry row, or migration assertion changed.');
+    }
+  }
+}
+
+async function main(argv) {
+  const stage = parseStage(argv);
+  const manifest = computeSourceManifest(PROJECT);
+  const snapshot = assertSnapshotBinding(manifest);
+  const legacyBefore = readJson(fixturePath(LEGACY_FILE));
+  const authoringBefore = readJson(fixturePath(AUTHORING_FILE));
+  const priorReceipt = legacyBefore.freshCaptureProof.sourceRebindingReceipt;
+  const changedPaths = assertSourceDelta(legacyBefore.boundSourceFiles, manifest, priorReceipt, stage);
+  const candidates = candidateFixtures(manifest, stage, changedPaths);
+  const evidence = await freshVerification(candidates);
+  if (evidence.physicalLayoutSignature !== snapshot.node.layoutSignature) throw Error('Fresh process layout does not match both regenerated snapshots.');
+
+  candidates.receipt.verification = {
+    freshProcesses: evidence.freshProcesses,
+    equalBytes: evidence.equalBytes,
+    equalValues: evidence.equalValues,
+    resultSha256: evidence.resultSha256,
+    physicalLayoutSignature: evidence.physicalLayoutSignature,
+    legacySeedCount: evidence.legacySeedCount,
+    legacySourceCount: evidence.legacySourceCount,
+    authoringSeedCount: evidence.authoringSeedCount,
+    authoringInputCount: evidence.authoringInputCount,
+    censusFloors: evidence.censusFloors,
+  };
+  candidates.legacy.freshCaptureProof.sourceRebindingReceipt = clone(candidates.receipt);
+  candidates.authoring.freshCaptureProof.sourceRebindingReceipt = clone(candidates.receipt);
+  candidates.retained.sourceRebindingReceipt = clone(candidates.receipt);
+
+  const before = {
+    legacy: readJson(fixturePath(LEGACY_FILE)),
+    authoring: readJson(fixturePath(AUTHORING_FILE)),
+    retained: readJson(fixturePath(RETAINED_FILE)),
+  };
+  const after = { legacy: candidates.legacy, authoring: candidates.authoring, retained: candidates.retained };
+  protectHistoricalRows(before, after);
+
+  writeJson(fixturePath(LEGACY_FILE), candidates.legacy);
+  writeJson(fixturePath(AUTHORING_FILE), candidates.authoring);
+  writeJson(fixturePath(RETAINED_FILE), candidates.retained);
+  console.log(JSON.stringify({ stage, sourceManifestDigest: manifest.digest, sourceManifestRecordCount: manifest.records.length,
+    sourceRebindCount: candidates.receipt.sourceRebindCount, sourceReboundPaths: candidates.receipt.sourceReboundPaths,
+    historicalLegacyEnvelopeSha256: candidates.historicalLegacyEnvelopeSha256,
+    currentLegacyEnvelopeSha256: candidates.legacy.freshCaptureProof.canonicalFixtureSha256,
+    historicalAuthoringCaptureSha256: candidates.historicalAuthoringEnvelopeSha256,
+    currentAuthoringEnvelopeSha256: candidates.authoring.freshCaptureProof.captureSha256,
+    verification: candidates.receipt.verification,
+    note: 'The original capture receipts remain historical. The new receipt records source rebinding and two fresh source-derived checks.' }, null, 2));
+}
+
+main(process.argv.slice(2)).catch(error => { console.error(error.stack || error); process.exitCode = 1; });

@@ -56,8 +56,8 @@
   },
   {
     "path": "src/render/cameraRig.ts",
-    "sha256": "ca3c53eaadd854c46806ab1faf9319cd80a06d7d1c18e85203e6bc6ec3ee6397",
-    "byteLength": 53454
+    "sha256": "5a4921f4e520c2f4f9bfa0aedbe983a6236bd3cfb453670f3a54fda28469f2e4",
+    "byteLength": 53917
   },
   {
     "path": "src/render/canyonWarp.ts",
@@ -271,8 +271,8 @@
   },
   {
     "path": "src/sim/bounds.ts",
-    "sha256": "fb2f27033f4cca8cc43d8afd61af38086623bd8706349e18cedb9d40e94791d1",
-    "byteLength": 1267
+    "sha256": "dab81b89cc6c4f908ee49b2f8150e0b04d11729b621f4bf7112da7abece46b18",
+    "byteLength": 783
   },
   {
     "path": "src/sim/derive.ts",
@@ -291,7 +291,7 @@
   },
   {
     "path": "src/sim/module-manifest.ts",
-    "sha256": "e9460d35f72a29abe2c09f589e3af29435c4e7b6627b74192d7d8d195e4d4c93",
+    "sha256": "71affce477e59574da60a4b382cf79de32d9280e7cb21b1caa941b16e8c8388d",
     "byteLength": 5671
   },
   {
@@ -371,8 +371,8 @@
   },
   {
     "path": "src/world/flightBounds.ts",
-    "sha256": "05340c35bdb77be14f600dc56b920f99302a3bf443126b3dc31bf6ab6e14fafd",
-    "byteLength": 6718
+    "sha256": "97207e3f26e0ef2b0d1bfbb0083ef303cb2093a2e88d855e65ea9f3b45d91af0",
+    "byteLength": 6492
   },
   {
     "path": "src/world/layout.ts",

@@ -31,14 +31,8 @@ import { autopilotTrackPose, type TrackPose } from '../render/routeProfile';
 import { SKYRIVER_PRESENTED_MAX_HEIGHT_M } from './layout';
 import { SKYRIVER_VISUAL_CORRIDOR } from './corridor';
 
-/**
- * Canyon-space half-width of the interactive city, metres.
- *
- * The widest layer-0 population the recipe places is the far-spear band at
- * `|x| = 1950 + [0, 900)` with footprints up to 200 m across, so 1950 + 900 + 100. Measured on seed
- * 424242 the layer-0 canyon extent is -2945 .. 2651, which this bounds exactly.
- */
-export const CITY_CANYON_HALF_WIDTH_M = 2950;
+/** T3 S1: centreline margin, metres. V10 must pass before this scale is declared. */
+export const CITY_CANYON_HALF_WIDTH_M = 6000;
 
 /**
  * Tallest crown kit the recipe stacks above a lot's own height, metres.
@@ -109,7 +103,7 @@ export const SKYRIVER_CENTRELINE_EXTENT: SkyriverBounds = sweepCentreline();
 export const SKYRIVER_ROUTE_EXTENT: SkyriverRouteExtent = sweepRoute();
 
 /** The flyable ceiling, metres: the presented lot ceiling plus the tallest crown kit. */
-export const SKYRIVER_FLIGHT_CEILING_M = SKYRIVER_PRESENTED_MAX_HEIGHT_M + CROWN_KIT_MAX_M;
+export const SKYRIVER_FLIGHT_CEILING_M = Math.max(SKYRIVER_PRESENTED_MAX_HEIGHT_M + CROWN_KIT_MAX_M, 10000);
 
 /**
  * The flyable volume. Whole metres, so the limits are exactly representable and a clamp lands on a

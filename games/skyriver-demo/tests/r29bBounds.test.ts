@@ -139,6 +139,12 @@ describe('D2/D3 successor: R29b drawn-world free-flight bounds', () => {
         expect(nearestDrawnBox(boxes, camera.position).gapM - 8, `${face} actual camera`).toBeGreaterThanOrEqual(0);
         expect(sweptDrawnSphereGap(boxes, pose, camera.position, 8), `${face} actual camera boom`).toBeGreaterThanOrEqual(0);
         if (current.flight[axis] === CHASM_BOUNDS[face]) touched.add(face);
+        // T3 flight proof: save the real input result at each new volume face.
+        if (tick === 30) records.push({ direction: sign, tick: current.tick, face,
+          flight: frame.flight, previous: p, current: c, alpha: frame.alpha,
+          camera: { ...camera, position: { ...camera.position }, target: { ...camera.target } },
+          hullSphereGapM: nearestDrawnBox(boxes, pose).gapM - 14,
+          cameraSphereGapM: nearestDrawnBox(boxes, camera.position).gapM - 8 });
         previous = current;
       }
       expect(previous.flight[axis], `${face} must be reached by actual inputs`).toBe(CHASM_BOUNDS[face]);

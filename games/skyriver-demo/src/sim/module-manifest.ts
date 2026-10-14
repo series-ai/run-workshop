@@ -21,7 +21,7 @@ export interface SkyriverModuleDigest {
 }
 
 export const SKYRIVER_SIM_MODULE_MANIFEST: readonly SkyriverModuleDigest[] = Object.freeze([
-  Object.freeze({ path: 'render/cameraRig.ts', digest: 'ca3c53eaadd854c46806ab1faf9319cd80a06d7d1c18e85203e6bc6ec3ee6397' }),
+  Object.freeze({ path: 'render/cameraRig.ts', digest: '5a4921f4e520c2f4f9bfa0aedbe983a6236bd3cfb453670f3a54fda28469f2e4' }),
   Object.freeze({ path: 'render/canyonWarp.ts', digest: '734fa1c35eae68bf281b2ec6c6a35d76ab3394e32b29ed10e9b43897a902815d' }),
   Object.freeze({ path: 'render/citySnapshotSchema.ts', digest: 'd1308db97c4e402dd5760bdf7aff61d42bc44907f67e589b4177636276fc760d' }),
   Object.freeze({ path: 'render/clearance.ts', digest: '3142762ba0a7073fa3d5e8710a86bce8f5d26cb72940a1321a3ca48a1c15686f' }),
@@ -32,7 +32,7 @@ export const SKYRIVER_SIM_MODULE_MANIFEST: readonly SkyriverModuleDigest[] = Obj
   Object.freeze({ path: 'render/interiorResponse.ts', digest: '104203bb157f48f731735956ce6eaffe738438d4df52ed8cb023340a69e66f8c' }),
   Object.freeze({ path: 'render/presentationLayout.ts', digest: '20c053f87403f657aec4ef6a6a6d246e4868391f4b778788f5e7ff2d9c14b07c' }),
   Object.freeze({ path: 'render/routeProfile.ts', digest: 'a619bde375896950bef55d144d3064c20427275d143ef939678640a1106b326a' }),
-  Object.freeze({ path: 'sim/bounds.ts', digest: 'fb2f27033f4cca8cc43d8afd61af38086623bd8706349e18cedb9d40e94791d1' }),
+  Object.freeze({ path: 'sim/bounds.ts', digest: 'dab81b89cc6c4f908ee49b2f8150e0b04d11729b621f4bf7112da7abece46b18' }),
   Object.freeze({ path: 'sim/derive.ts', digest: 'c895a82838063baeae6e8be2968f9ee56d1d4e40de6891723a6cc299903880e7' }),
   Object.freeze({ path: 'sim/identity.ts', digest: '1d3b2a1f74828b358a4841ea0e5c04f532a8a39f1e7e9b071673995b102654b2' }),
   Object.freeze({ path: 'sim/input.ts', digest: 'd6e11404707d6535fe1581b077ad251b771fe56408976fae9a381283dcdc7b8a' }),
@@ -48,7 +48,7 @@ export const SKYRIVER_SIM_MODULE_MANIFEST: readonly SkyriverModuleDigest[] = Obj
   Object.freeze({ path: 'world/componentKind.ts', digest: '015e87a8f9105a82c727a55f5705c9b56259af4daae977ee5e1cba1faef00252' }),
   Object.freeze({ path: 'world/contactRadii.ts', digest: '34f9c6ef3995bff6bcadb00730815d2bb0dbd6dabe917e294dbcd100bc862608' }),
   Object.freeze({ path: 'world/corridor.ts', digest: '3f899030c4d61cbc52de242e19255347eac4077165d1ab4dd6700c8f3a804cd5' }),
-  Object.freeze({ path: 'world/flightBounds.ts', digest: '05340c35bdb77be14f600dc56b920f99302a3bf443126b3dc31bf6ab6e14fafd' }),
+  Object.freeze({ path: 'world/flightBounds.ts', digest: '97207e3f26e0ef2b0d1bfbb0083ef303cb2093a2e88d855e65ea9f3b45d91af0' }),
   Object.freeze({ path: 'world/layout.ts', digest: '1217729048d1f6f34b71bde9afc52d0f767ac2dbc0710a196d8c4a1fe24812aa' }),
   Object.freeze({ path: 'world/pinnedMath.ts', digest: 'cc7f216a1ebd437f0bee808777e56e265d1b99b348e01965446b92e8ad5f5444' }),
   Object.freeze({ path: 'world/signAtlasLayout.ts', digest: 'd0492f7231cf8c110ff5e3e9c7a178d64ada73ac2ecc0487f142cc973d613760' }),
@@ -62,5 +62,5 @@ export const SKYRIVER_RUNTIME_IDENTITY: KinetixRuntimeIdentity = Object.freeze({
   inputSchemaId: 'c85bba6866218cf441ed2fbfeaf7baed178fb1adcbb748a54d3beefb46528c8e',
   stateSchemaId: '56ef42d13e93a47ee625b50e21161614d02ecd10df0b5f548d52f2ce4a6521b2',
   deterministicVersion: 'syncplay-6.0.0-rc.33-skyriver-2',
-  engineIdentityHash: 'ae29596eae494cfefd785682ea64712ac7c4749ba0c1438dbc87b574d045e71c',
+  engineIdentityHash: '558943ba41d80c4d6ae8701a7fa43151480190c098f321dd452515a7dbe2da9d',
 });
