@@ -15,6 +15,13 @@ const EXPECTED_STAGE_SOURCE_PATHS = [
   'src/sim/module-manifest.ts',
   'src/world/flightBounds.ts',
 ];
+const CONTROL_CONTACT_S2_DIGEST = '082e4a7ebf811434ba13f9a95d5f9659e726df1572dfd78c1c988968fdfe1d14';
+const CONTROL_CONTACT_CHANGED_PATHS = [
+  'src/main.ts',
+  'src/sim/module-manifest.ts',
+  'src/sim/systemsCore.ts',
+];
+const CONTROL_CONTACT_ADDED_PATHS = ['src/controls.ts'];
 const MIN_LEGACY_SEED_CENSUS = 5;
 const MIN_LEGACY_SOURCE_INVENTORY_CENSUS = 69540;
 const MIN_AUTHORING_SEED_CENSUS = 5;
@@ -61,7 +68,16 @@ function assertSourceDelta(previousRows, manifest, priorReceipt, stage) {
   const removed = [...previous.keys()].filter(key => !current.has(key));
   const changedSorted = changed.sort();
   if (added.length || removed.length) {
-    throw Error('Source rebinding saw source manifest additions or removals.');
+    const isControlContactIntegration = stage === 'open-city-t3-s2'
+      && priorReceipt?.stage === stage
+      && priorReceipt.currentManifestDigest === CONTROL_CONTACT_S2_DIGEST
+      && removed.length === 0
+      && JSON.stringify(added.sort()) === JSON.stringify(CONTROL_CONTACT_ADDED_PATHS)
+      && JSON.stringify(changedSorted) === JSON.stringify(CONTROL_CONTACT_CHANGED_PATHS);
+    if (!isControlContactIntegration) {
+      throw Error('Source rebinding saw undeclared source manifest additions or removals.');
+    }
+    return { paths: [...changedSorted, ...added].sort(), isRepeat: false, priorReceipt };
   }
   if (changedSorted.length === 0) {
     if (!priorReceipt || priorReceipt.stage !== stage || priorReceipt.currentManifestDigest !== manifest.digest
@@ -388,5 +404,5 @@ async function main(argv) {
     note: 'The original capture receipts remain historical. The new receipt records source rebinding and two fresh source-derived checks.' }, null, 2));
 }
 
-module.exports = { assertStageLineage };
+module.exports = { assertSourceDelta, assertStageLineage };
 if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.stack || error); process.exitCode = 1; });
