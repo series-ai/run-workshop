@@ -8,7 +8,7 @@ const { promisify } = require('node:util');
 const http = require('node:http');
 const { installPilot } = require('../../tests/support/pilot-browser.cjs');
 
-const SCENARIOS = ['Boot in autopilot', 'Free flight with WASD', 'Boost and throttle', 'Drawn building contact',
+const SCENARIOS = ['Boot in autopilot', 'Free flight with WASD', 'Boost and throttle', 'Drawn building contact and slide',
   'District hull bounce', 'High to Low continuity', 'Declared volume clamp', 'Flight flier matrix'];
 const LIMITS = Object.freeze({ sessionMs: 180000, firstFrameMs: 60000, responseTicks: 12, hull250: .5, hull50: .9 });
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -121,7 +121,18 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
       ensure(/orbit camera/i.test(boot.help) && /speed/i.test(boot.help), 'PILOT_AUTOPILOT_HELP', boot);
       ensure(boot.stats.mode === 0 && boot.stats.frames >= 1 && boot.stats.cars >= 1, 'PILOT_BOOT_WORK_FLOOR', boot);
       ensure(boot.stats.firstFrameMs > 0 && boot.stats.firstFrameMs <= LIMITS.firstFrameMs, 'PILOT_FIRST_FRAME_BUDGET', boot);
-      await step(6); return boot;
+      const yawProof = [];
+      for (const key of ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight']) {
+        const before = await page.evaluate(() => window.__skyriver.renderState().current.camera.orbitYaw);
+        await page.keyboard.down(key); await step(3); await page.keyboard.up(key);
+        const after = await page.evaluate(() => window.__skyriver.renderState().current.camera.orbitYaw);
+        const delta = after - before - Math.round(after - before);
+        const left = key === 'KeyA' || key === 'ArrowLeft';
+        ensure(Math.abs(delta) >= .01, 'PILOT_ORBIT_INPUT_FLOOR', { key, delta });
+        ensure(left ? delta > 0 : delta < 0, 'PILOT_ORBIT_YAW_DIRECTION', { key, delta });
+        yawProof.push({ key, delta });
+      }
+      await step(6); return { ...boot, yawProof };
     });
     await scenario(1, async () => {
       await page.keyboard.press('KeyM'); await step(3);
@@ -134,6 +145,10 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
         const after = await page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight, drawnQuaternion: window.__skyriver.scene.scene.getObjectByName('skyriver.shuttle.hull').quaternion.toArray() }));
         ensure(Math.hypot(...after.drawnQuaternion.map((value, i) => value - before.drawnQuaternion[i])) >= .01, 'PILOT_DRAWN_STEER_RESPONSE', { key, before, after });
         const axis = ['KeyW', 'KeyS'].includes(key) ? 'pitch' : 'yaw';
+        if (axis === 'yaw') {
+          const delta = after.yaw - before.yaw - Math.round(after.yaw - before.yaw);
+          ensure(key === 'KeyA' ? delta > 0 : delta < 0, 'PILOT_YAW_DIRECTION', { key, delta });
+        }
         ensure(Math.abs(after[axis] - before[axis]) >= .01, 'PILOT_WASD_RESPONSE_FLOOR', { key, before, after });
         ensure(after.mode === 1 && Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) >= 1, 'PILOT_FREE_MOTION_FLOOR', { key, before, after });
         response.push({ key, before, after });
@@ -149,7 +164,11 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
       ensure(after.frame.flight.speed > before.flight.speed + 10 && after.frame.delta > before.delta * 1.2, 'PILOT_BOOST_SPEED_RISE', { before, after });
       await page.keyboard.up('KeyB'); await page.keyboard.up('Shift'); return { before, after };
     });
-    await scenario(3, async () => page.evaluate(() => window.__pilot.building()));
+    await scenario(3, async () => {
+      const contact = await page.evaluate(() => window.__pilot.building());
+      const followUp = await step(6);
+      return { ...contact, followUp };
+    });
     await scenario(4, async () => {
       await page.keyboard.press('KeyM'); await step(3);
       const before = await page.evaluate(() => ({ district: window.__pilot.trace.at(-1).district, pixels: window.__pilot.hullPixels() }));

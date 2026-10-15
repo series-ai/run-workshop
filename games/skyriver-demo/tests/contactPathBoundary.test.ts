@@ -105,7 +105,7 @@ function measuredSecondContact(initial: SkyriverState) {
 }
 
 describe('real uploaded contact path boundary', () => {
-  it.each([118, 142, 144].flatMap(id => [1e-6, 3e-7].map(airM => ({ id, airM }))))('escapes uploaded face $id with $airM m air after a real contact response', ({ id, airM }) => {
+  it.each([118, 142, 144].flatMap(id => [1e-6, 3e-7].map(airM => ({ id, airM }))))('D2 slide successor: clears uploaded face $id with $airM m air without a repeated pulse', ({ id, airM }) => {
     const specimen = boundaryFaceById(id, airM), initial = specimen.state;
     const incomingYaw = trig.wrapTurns(Math.round(initial.flight.yaw * 1e6));
     const rawHit = config.solids.sweep(initial.flight.x, initial.flight.y, initial.flight.z,
@@ -114,31 +114,47 @@ describe('real uploaded contact path boundary', () => {
     expect(rawHit).not.toBeNull(); expect(rawHit!.componentId).toBe(id); expect(rawHit!.interior).toBe(false);
     expect(rawHit!.fraction).toBeGreaterThan(0); expect(rawHit!.fraction).toBeLessThan(0.5e-6);
     let previous = initial, pulses = 0;
+    const pulseRecords: { tick: number; componentId: number; feature: number }[] = [];
     const states = [initial];
-    for (let tick = 1; tick <= 12; tick += 1) {
+    // This replaces the reflection law: outward heading >0.9 and retained speed 0.9.
+    // Keep the clearance, motion, pulse, replay, and checkpoint limits.
+    // Use 24 ticks because contact now removes at least 35 percent of speed.
+    for (let tick = 1; tick <= 24; tick += 1) {
       const current = advanceState(previous, [SKYRIVER_NEUTRAL_INPUT], config);
       const pulse = current.eventSeq.recent.some(event => event.tick === tick && event.kind === SKYRIVER_EVENT_SHIELD_PULSE);
-      if (pulse) pulses += 1;
+      if (pulse) {
+        pulses += 1;
+        const p = previous.flight, speed = p.speed + (150 - p.speed) * 0.08;
+        const cp = Math.cos(p.pitch * Math.PI * 2);
+        const hit = config.solids.sweep(p.x, p.y, p.z, p.x + Math.sin(p.yaw * Math.PI * 2) * cp * speed / 30,
+          p.y + Math.sin(p.pitch * Math.PI * 2) * speed / 30, p.z + Math.cos(p.yaw * Math.PI * 2) * cp * speed / 30, 14);
+        expect(hit, `face${id}:pulse has a real surface`).not.toBeNull();
+        pulseRecords.push({ tick, componentId: hit!.componentId, feature: hit!.feature });
+      }
       assertCheckpoint(current); assertMotion(previous, current);
       if (tick === 1) {
         expect(pulse).toBe(true);
-        const yaw = trig.wrapTurns(Math.round(current.flight.yaw * 1e6));
-        const outward = (trig.sinTurns(yaw) * specimen.normal.x + trig.cosTurns(yaw) * specimen.normal.z) / 1e6;
-        expect(outward, `face${id}:outward heading`).toBeGreaterThan(0.9);
-        expect(current.flight.speed, `face${id}:contact speed`).toBeCloseTo(251.2 * 0.9, 6);
+        const outward = Math.sin(current.flight.yaw * 2 * Math.PI) * specimen.normal.x + Math.cos(current.flight.yaw * 2 * Math.PI) * specimen.normal.z;
+        expect(outward, `face${id}:quantized heading stays outside`).toBeGreaterThan(0);
+        expect(outward, `face${id}:surface tangent heading`).toBeLessThanOrEqual(2e-5);
+        expect(current.flight.speed, `face${id}:positive slide speed floor`).toBeGreaterThanOrEqual(60);
+        expect(current.flight.speed, `face${id}:strong head-on drag`).toBeLessThanOrEqual(65);
       }
       if (tick >= 3) expect(Math.hypot(current.flight.x - previous.flight.x, current.flight.y - previous.flight.y, current.flight.z - previous.flight.z), `face${id}:escape tick${tick}`).toBeGreaterThan(1);
       expect(Math.hypot(current.flight.x - previous.flight.x, current.flight.y - previous.flight.y, current.flight.z - previous.flight.z)).toBeLessThan(16);
       states.push(current); previous = current;
     }
-    expect(pulses, `face${id}:stationary pulse loop`).toBe(1);
+    expect(pulseRecords.length, 'LAB-SLIDE-SURFACE-FLOOR: real contacts present').toBeGreaterThanOrEqual(1);
+    // Slides from faces 118 and 142 reach a second component. Each surface pulses once.
+    expect(pulseRecords.map(row => row.componentId), `face${id}:distinct surface sequence`).toEqual(id === 118 ? [118, 120] : id === 142 ? [142, 8096] : [id]);
+    expect(pulses, `face${id}:no stationary pulse loop`).toBe(id === 144 ? 1 : 2);
     expect(Math.hypot(previous.flight.x - initial.flight.x, previous.flight.y - initial.flight.y, previous.flight.z - initial.flight.z)).toBeGreaterThan(40);
     let replay = decodeSkyriverState(states[1]!.tick, assertCheckpoint(states[1]!));
-    for (let tick = 2; tick <= 12; tick += 1) {
+    for (let tick = 2; tick <= 24; tick += 1) {
       replay = advanceState(replay, [SKYRIVER_NEUTRAL_INPUT], config);
       expect(replay).toEqual(states[tick]);
     }
-    expect(assertRuntimeTrace(initial, 12, true)).toEqual(states);
+    expect(assertRuntimeTrace(initial, 24, true)).toEqual(states);
     expect(states.length, 'face escape state sequence population').toBeGreaterThan(0);
     nearFaceWitness.push({ id, airM, initialClearanceM: specimen.clearanceM, normal: specimen.normal,
       firstSweep: { ...rawHit! }, pulses, displacementM: Math.hypot(previous.flight.x - initial.flight.x, previous.flight.y - initial.flight.y, previous.flight.z - initial.flight.z), states });
@@ -179,7 +195,7 @@ describe('real uploaded contact path boundary', () => {
     assertCheckpoint(initial); assertCheckpoint(current); assertMotion(initial, current); assertRuntimeTrace(initial);
   }, 60000);
 
-  it('encodes and replays the lawful metre-back-off equal-time second contact without crossing solid mass', () => {
+  it('D2 slide successor: replays the former equal-time reflection corner without crossing solid mass', () => {
     const initial = secondBoundaryState(), boxes = indexedDrawnBoxes();
     expect(nearestDrawnBox(boxes, initial.flight).gapM - 14).toBeGreaterThan(0.00018);
     const { first, second } = measuredSecondContact(initial);

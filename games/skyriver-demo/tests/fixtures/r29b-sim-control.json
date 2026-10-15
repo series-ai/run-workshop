@@ -1,12 +1,12 @@
 {
-  "revision": "open-city-t3-s2",
+  "revision": "open-city-t3-s2-control-and-contact-slide",
   "procedure": "D3",
   "systemsSha256": "d4000bbeb69d1ae19ce546b8ea29660293a30c159222642baccc671c95356647",
   "deriveSha256": "c895a82838063baeae6e8be2968f9ee56d1d4e40de6891723a6cc299903880e7",
   "runtimeSha256": "90d071be4c78d6e283ae524e7b3a27736a7ef8a27560b4665fcaf61b89f08af0",
   "sessionSha256": "3206c7e9ceeb4dfff110980b2e8934ec9f66b2db3b96aa086361b0986fdcb47f",
   "identitySourceSha256": "1d3b2a1f74828b358a4841ea0e5c04f532a8a39f1e7e9b071673995b102654b2",
-  "systemsCoreSha256": "33c26a91f7f7004c0421b1e6ce83f2f00938889330c1264287ff541b3e1bbf6b",
+  "systemsCoreSha256": "d2bb9993d6c3783b83961c49796b98ba6794d2883d86aa43a99e275d9d1b996c",
   "presentationSha256": "eb78a185e2dae525d9171690f4e5bd74d6320cf07393986d80520c9f00385ee2",
   "boundsSha256": "3ff0f9e279d89a2ffabcda6a9110a8aed5cb79cee9ed8830e46e87fe74fff4e8",
   "changes": [
@@ -16,7 +16,23 @@
     "Bind the camera policy and six world limits to the same volume stage.",
     "Keep the historical no-solid recipe camera separate from live camera limits.",
     "Keep the R29 canonical pose and contact samples at their exact recorded values.",
-    "Re-seal identity and both snapshots. Re-bind the R41 census source manifest."
+    "Re-seal identity and both snapshots. Re-bind the R41 census source manifest.",
+    "Use one frozen solid row for each drawn tower and trim part.",
+    "Keep each part separate so the air between parts stays open.",
+    "Use the exact Float32 matrix in the renderer and the contact query.",
+    "Sweep the flyer and camera against the full affine box surface.",
+    "Store world flight coordinates and a bounded contact path in state revision 2.",
+    "Bind the full physical recipe and pinned math to the runtime identity.",
+    "Keep the R29 carrier rate at exactly 0.7 of its original reference.",
+    "Record each affected fixture by name with exact values.",
+    "Map left keys to positive yaw and right keys to negative yaw in both flight modes.",
+    "Map right pointer drag to negative free-flight yaw.",
+    "Replace contact reflection with a surface tangent blended toward horizontal.",
+    "Retain 25 to 65 percent of impact speed from the squared normal incidence, with a 10 m/s contact floor.",
+    "Keep state revision 2, bounded contact paths, quantized clearance, and the 1380-byte checkpoint cap.",
+    "Use pinned angle math for motion and contact headings.",
+    "Bias contact heading outward by 1e-5 before state quantization.",
+    "Map orbit pointer drag to the same yaw sign as the keyboard."
   ],
   "moduleSources": {
     "world/affine.ts": "2b97cc5a08ea98ed4018f261b0f231bfac915367582daf241249331927fbf989",
@@ -33,5 +49,16 @@
     "world/signAtlasLayout.ts": "d0492f7231cf8c110ff5e3e9c7a178d64ada73ac2ecc0487f142cc973d613760",
     "world/solidQuery.ts": "795ac2f376acf4c17827d6573acc8d8b12dbf15a8172d45678649bf7ee3e8f22",
     "world/solids.ts": "e3d1176305413b2dfa404bb9e33b020c1c3d63b9912794f37a9a94585c3b9d7f"
-  }
+  },
+  "controlSources": {
+    "controls.ts": "fc54f1745746c831727fa70afc231d54c138a4e16a9cdfe8cf828c741be12c54",
+    "main.ts": "7db265b2a37372e3e0865712910cec9911fd016624b422ed1e36b2292a87d55a"
+  },
+  "reRecordedFixtures": [
+    "r29-baseline.json: simHashes",
+    "r29b-sim-control.json: source digests and response rules",
+    "r41-d3-source-input-migration.json: 84 source inputs and current sealed digest",
+    "canyonProjectionContinuity.test.ts: neutral tick 666 displacement 7.144819 m at unchanged precision 5",
+    "r36-d3-legacy-input-migration.json: current source binding; captured physical inputs stay unchanged"
+  ]
 }

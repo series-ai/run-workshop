@@ -32,6 +32,7 @@ import {
   decodeSkyriverSessionConfig,
   skyriverIdentityOptions,
 } from '../src/sim/identity';
+import { boundaryFaceById } from './support/contactBoundarySpecimens';
 import { SKYRIVER_RUNTIME_IDENTITY, SKYRIVER_SIM_MODULE_MANIFEST } from '../src/sim/module-manifest';
 import {
   SKYRIVER_NEUTRAL_INPUT,
@@ -47,6 +48,7 @@ import {
   SKYRIVER_EVENT_BOOST_END,
   SKYRIVER_EVENT_BOOST_START,
   SKYRIVER_EVENT_MODE_CHANGE,
+  SKYRIVER_EVENT_SHIELD_PULSE,
   SKYRIVER_TICK_RATE,
   type SkyriverState,
   advanceState,
@@ -196,6 +198,37 @@ describe('skyriver determinism acceptance (A1/A2)', () => {
     expect(result.ok).toBe(true);
     expect(result.seedsRun).toBe(2);
     expect(result.framesChecked).toBe(TRACE_FRAMES * 2);
+  });
+
+  it('D3 forced slide verifies straight execution, rollback, hydration, and replay through the SDK', () => {
+    const fixture = boundaryFaceById(142, 1e-6).state;
+    const bytes = encodeSkyriverState(fixture);
+    const factory = () => {
+      const runtime = createSkyriverRuntime(createSkyriverIdentity(424242, 'freefly'));
+      const checkpoint = runtime.hydrateCheckpoint(0, bytes);
+      runtime.restore(checkpoint);
+      runtime.release(checkpoint);
+      return runtime;
+    };
+    const witness = factory();
+    const result = witness.advance([{ frame: 1, inputs: [SKYRIVER_NEUTRAL_INPUT], commands: [], checksum: true }])[0]!;
+    const after = witness.inspect(result.checkpoint);
+    expect(bytes.byteLength, 'LAB-FORCED-SLIDE-BYTE-FLOOR: nonempty checkpoint').toBeGreaterThanOrEqual(100);
+    expect(after.eventSeq.recent.length, 'LAB-FORCED-SLIDE-CONTACT-FLOOR: real contact event').toBeGreaterThanOrEqual(1);
+    expect(after.eventSeq.recent[0]!.kind).toBe(SKYRIVER_EVENT_SHIELD_PULSE);
+    expect(after.flight.speed, 'Head-on slide retains one quarter of impact speed').toBe(62.8);
+    witness.release(result.checkpoint);
+    const verified = assertDeterministic<SkyriverState, SkyriverInput, unknown, SkyriverProjection>({
+      runtimeFactory: factory,
+      policy: policyFor(),
+      frames: 20,
+      seeds: [424242],
+      inputFuzz: () => SKYRIVER_NEUTRAL_INPUT,
+    });
+    expect(verified.firstDivergence).toBeUndefined();
+    expect(verified.ok).toBe(true);
+    expect(verified.framesChecked).toBe(20);
+    expect(verified.seedsRun).toBe(1);
   });
 
   it('A1: two runtimes with the same seed and trace produce an identical checksum sequence', () => {

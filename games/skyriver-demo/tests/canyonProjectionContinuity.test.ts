@@ -92,7 +92,9 @@ describe('actual canyon projection continuity', () => {
     }
     const before = witnesses[0]!, after = witnesses[1]!;
     expect(witnesses.length, 'presented flight witness population').toBeGreaterThan(0);
-    expect(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)).toBeCloseTo(7.174781, 5);
+    // D3 pinned-motion record. The prior integer-trig step was 7.174781 m.
+    expect(after.speed, 'LAB-PINNED-MOTION-SPEED-FLOOR: actual neutral flight').toBeGreaterThanOrEqual(200);
+    expect(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)).toBeCloseTo(7.144819, 5);
     expect(Math.abs(wrapCanyonV(after.canyonV - before.canyonV))).toBeLessThan(16);
     expect(skyriverDistrictAt(districtModel, before.canyonV).name).toBe('market');
     expect(skyriverDistrictAt(districtModel, after.canyonV).name).toBe('market');

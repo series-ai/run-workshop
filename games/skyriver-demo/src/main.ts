@@ -73,6 +73,7 @@ import {
   type SkyriverLoadingVeil,
 } from './ui/loadingVeil';
 import * as THREE from 'three';
+import { KEY_YAW_LEFT, KEY_YAW_RIGHT, KEY_PITCH_UP, KEY_PITCH_DOWN, keyboardSteerAxes, pointerSteerAxes, pointerOrbitDelta } from './controls';
 
 /** The demo's world. One constant, so every run and every probe sees the same city and swarm. */
 export const SKYRIVER_DEMO_SEED = 424242;
@@ -86,11 +87,6 @@ const BOOST_CAPACITY_SECONDS = 3;
 /** Lower third of the viewport: press and hold there to boost (plan R5, touch controls). */
 const BOOST_ZONE_FRACTION = 2 / 3;
 
-/** Keys that steer. Arrows and WASD, per the brief. */
-const KEY_YAW_LEFT = new Set(['ArrowLeft', 'KeyA']);
-const KEY_YAW_RIGHT = new Set(['ArrowRight', 'KeyD']);
-const KEY_PITCH_UP = new Set(['ArrowUp', 'KeyW']);
-const KEY_PITCH_DOWN = new Set(['ArrowDown', 'KeyS']);
 
 function fail(code: string): never {
   throw new Error(code);
@@ -765,18 +761,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   let boostPointerId: number | null = null;
 
   function applyKeyAxes(): void {
-    let yaw = 0;
-    let pitch = 0;
-    for (const code of heldKeys) {
-      if (KEY_YAW_LEFT.has(code)) yaw -= 1;
-      if (KEY_YAW_RIGHT.has(code)) yaw += 1;
-      if (KEY_PITCH_UP.has(code)) pitch += 1;
-      if (KEY_PITCH_DOWN.has(code)) pitch -= 1;
-    }
-    session.setSteerAxes(
-      yaw === 0 ? 0 : yaw > 0 ? 1 : -1,
-      pitch === 0 ? 0 : pitch > 0 ? 1 : -1,
-    );
+    const { yaw, pitch } = keyboardSteerAxes(heldKeys);
+    session.setSteerAxes(yaw, pitch);
   }
 
   function onKeyDown(event: KeyboardEvent): void {
@@ -867,13 +853,11 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     const freeFlight = renderState !== null && renderState.flight.mode === 1;
     if (freeFlight) {
       const rect = canvas.getBoundingClientRect();
-      const span = Math.max(80, Math.min(rect.width, rect.height) * 0.35);
-      session.setSteerAxes(
-        Math.max(-1, Math.min(1, (event.clientX - dragStartX) / span)),
-        Math.max(-1, Math.min(1, -(event.clientY - dragStartY) / span)),
-      );
+      const { yaw, pitch } = pointerSteerAxes(event.clientX - dragStartX, event.clientY - dragStartY, rect.width, rect.height);
+      session.setSteerAxes(yaw, pitch);
     } else {
-      session.queueOrbitDelta(event.clientX - dragLastX, event.clientY - dragLastY);
+      const delta = pointerOrbitDelta(event.clientX - dragLastX, event.clientY - dragLastY);
+      session.queueOrbitDelta(delta.x, delta.y);
     }
     dragLastX = event.clientX;
     dragLastY = event.clientY;

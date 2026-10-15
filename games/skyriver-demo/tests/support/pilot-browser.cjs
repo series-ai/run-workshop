@@ -32,6 +32,9 @@ function installPilot(bounds) {
     const drawn = hull.getWorldPosition(new V()).toArray();
     const delta = prior ? Math.hypot(...drawn.map((x, i) => x - prior.drawn[i])) : 0;
     const tick = app.renderState().current.tick;
+    const drawCalls = app.stats().drawCalls;
+    check(app.stats().cars >= 1 && boxes.length >= 100, 'PILOT_DRAW_WORK_FLOOR', { cars: app.stats().cars, boxes: boxes.length });
+    check(drawCalls <= 32, 'PILOT_DRAW_BUDGET', { drawCalls });
     for (const [axis, minimum, maximum] of [['x', bounds.minX, bounds.maxX], ['y', bounds.minY, bounds.maxY], ['z', bounds.minZ, bounds.maxZ]]) check(flight[axis] >= minimum - 1e-5 && flight[axis] <= maximum + 1e-5, 'PILOT_DECLARED_VOLUME', { axis, flight, bounds });
     if (prior) {
       const ticks = tick - prior.tick;
@@ -64,7 +67,7 @@ function installPilot(bounds) {
         check(Math.abs(row.sum - before.sum) <= .35, 'PILOT_NO_BLINK', { id, tick });
       }
     }
-    const record = { tick, drawn, delta, flight: { ...flight }, tier: app.stats().tier, live, far, close,
+    const record = { tick, drawCalls, drawn, delta, flight: { ...flight }, tier: app.stats().tier, live, far, close,
       district: window.__skyriverDiag.district.at(scene.routePosition()).id,
       route: scene.routePosition(), pulse: app.shieldPulse.mesh.visible && app.shieldPulse.mesh.material.opacity > 0 };
     trace.push(record); prior = { ...record, native }; frames++;
@@ -97,7 +100,7 @@ function installPilot(bounds) {
     check(candidates.length >= 1, 'PILOT_BUILDING_TARGET_FLOOR', candidates.length);
     const box = candidates[0], target = { x: box.centre.x, y: f.y, z: box.centre.z };
     const start = trace.length, eventStart = events.length;
-    app.session.setThrottle(-1);
+    app.session.setThrottle(0);
     let contact = null;
     for (let i = 0; i < 600; i++) {
       const before = app.renderState().current.flight;
@@ -118,7 +121,19 @@ function installPilot(bounds) {
         check(trace.at(-1).pulse, 'PILOT_VISIBLE_SHIELD_PULSE', { shield, tick: trace.at(-1).tick });
         const pulsePixels = distancePixels('skyriver.shieldPulse', false);
         check(pulsePixels >= 1, 'PILOT_VISIBLE_SHIELD_PULSE', { shield, pulsePixels });
-        contact = { pulsePixels, slot: box.slot, matrix: box.matrix.toArray(), beforeGap, afterGap, shield, before, after };
+        const centre = new V(after.x, after.y, after.z);
+        const nearest = centre.clone().applyMatrix4(box.inverse)
+          .clamp(new V(-.5, -.5, -.5), new V(.5, .5, .5)).applyMatrix4(box.matrix);
+        const normal = centre.clone().sub(nearest).normalize();
+        const forward = new V(Math.sin(after.yaw * Math.PI * 2) * Math.cos(after.pitch * Math.PI * 2),
+          Math.sin(after.pitch * Math.PI * 2), Math.cos(after.yaw * Math.PI * 2) * Math.cos(after.pitch * Math.PI * 2));
+        const headingErrorDegrees = Math.asin(Math.min(1, Math.abs(forward.dot(normal)))) * 180 / Math.PI;
+        check(before.speed >= 100, 'PILOT_IMPACT_SPEED_FLOOR', { before });
+        check(after.speed <= before.speed * .8, 'PILOT_CONTACT_SPEED_DROP', { before, after });
+        check(headingErrorDegrees <= 2, 'PILOT_SURFACE_TANGENT_HEADING', { normal: normal.toArray(), forward: forward.toArray(), headingErrorDegrees });
+        check(Math.abs(after.pitch) <= .04, 'PILOT_LEVEL_CONTACT_SLIDE', { after });
+        contact = { pulsePixels, speedBefore: before.speed, speedAfter: after.speed, headingErrorDegrees,
+          normal: normal.toArray(), forward: forward.toArray(), slot: box.slot, matrix: box.matrix.toArray(), beforeGap, afterGap, shield, before, after };
         break;
       }
     }
