@@ -3,7 +3,7 @@
   "reason": "Pinned math changes branch results before crown carving. Some stage dimensions change by metres. The old authoring fixture stays unchanged. The independent fit and contact rules still apply.",
   "oldFixturePath": "tests/fixtures/r36-resolved-art-before.json",
   "oldFixtureSha256": "d196e2f0feff1d5fe5bbf086d493eba2569d1dfb42c6ddfbc9f54ddfb64f88a6",
-  "boundSourceManifestDigest": "7b7d7fb9c966f8d4a137f04105e9001952c4fc38dfe763b9da14e75bccb26a5d",
+  "boundSourceManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -12,8 +12,8 @@
     },
     {
       "path": "node_modules/@series-inc/rundot-syncplay/dist/index.js",
-      "sha256": "714829dcb29e5209f2bf0e931052081219872f3a3c9b855604378afe982d75ff",
-      "byteLength": 8384
+      "sha256": "36f6ffce853c5a66f633f3cba7e2acc3be66e01962b04eda1dfecbea0af90ddf",
+      "byteLength": 9396
     },
     {
       "path": "node_modules/@series-inc/rundot-syncplay/dist/math.js",
@@ -32,17 +32,17 @@
     },
     {
       "path": "node_modules/@series-inc/rundot-syncplay/package.json",
-      "sha256": "4b10e765989629bfa2eb40a3a21ade80dfde0b48951662efe35b12583f5f040c",
-      "byteLength": 20083
+      "sha256": "6f692337a80f17a3ce34b9b000c714399542f11972e8aa380c75ae68c8b7ca03",
+      "byteLength": 25105
     },
     {
       "path": "package-lock.json",
-      "sha256": "824604718981af7188c52315d352c05536ea81c0d66b3dc6ea08decdc515dbd2",
+      "sha256": "5760b01da6f59883ead4e5b02169c9e3f6bff02297c36ce07865470384cb8070",
       "byteLength": 97221
     },
     {
       "path": "package.json",
-      "sha256": "1dc54d1ed79c0b8be66d0c46005161c2544eadc77a92c518cff54f44d9f6c1dc",
+      "sha256": "83cc51cd765c5101d49411c6db0a887e470cad8ee543b616d124eb12cf6e661f",
       "byteLength": 723
     },
     {
@@ -292,7 +292,7 @@
     },
     {
       "path": "src/sim/identity.ts",
-      "sha256": "1d3b2a1f74828b358a4841ea0e5c04f532a8a39f1e7e9b071673995b102654b2",
+      "sha256": "0d0ebd080bd6585cddc1bf2857f233c1f82117709d7b0656f979af70be32288b",
       "byteLength": 10147
     },
     {
@@ -302,7 +302,7 @@
     },
     {
       "path": "src/sim/module-manifest.ts",
-      "sha256": "f56f06c4d51a766ec6b425b2fb71ed070292414b9b8fd6abff375234b4fc64c4",
+      "sha256": "1f3eeaa2c5934024a20677ddd0abb2135c38be03ff94d09e25f806684d37028d",
       "byteLength": 5671
     },
     {
@@ -11679,7 +11679,7 @@
     "freshProcesses": 2,
     "equalBytes": true,
     "equalValues": true,
-    "captureSha256": "7ddf669fea8eac1b8bc781101f7c86d7848518772664ab53a58e99afbe2f9a7b",
+    "captureSha256": "cabca72503c1b8a329501265d2af21e0910ae95e42bf1e4cbae5a596bb0ac743",
     "recorderSha256": "9bde73de793ea6cb330f44c424d6f2e721b41a5f269c5e00e17fc65641327e4a",
     "nativeMathControl": {
       "freshProcesses": 1,
@@ -11694,16 +11694,18 @@
     "sourceRebindingReceipt": {
       "schema": "r36/t3-source-rebinding/v1",
       "stage": "open-city-t3-s2",
-      "priorD3ManifestDigest": "082e4a7ebf811434ba13f9a95d5f9659e726df1572dfd78c1c988968fdfe1d14",
-      "priorRetainedManifestDigest": "082e4a7ebf811434ba13f9a95d5f9659e726df1572dfd78c1c988968fdfe1d14",
-      "currentManifestDigest": "7b7d7fb9c966f8d4a137f04105e9001952c4fc38dfe763b9da14e75bccb26a5d",
-      "sourceRebindCount": 4,
+      "priorD3ManifestDigest": "7b7d7fb9c966f8d4a137f04105e9001952c4fc38dfe763b9da14e75bccb26a5d",
+      "priorRetainedManifestDigest": "7b7d7fb9c966f8d4a137f04105e9001952c4fc38dfe763b9da14e75bccb26a5d",
+      "currentManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
+      "sourceRebindCount": 6,
       "sourceManifestRecordCount": 84,
       "sourceReboundPaths": [
-        "src/controls.ts",
-        "src/main.ts",
-        "src/sim/module-manifest.ts",
-        "src/sim/systemsCore.ts"
+        "node_modules/@series-inc/rundot-syncplay/dist/index.js",
+        "node_modules/@series-inc/rundot-syncplay/package.json",
+        "package-lock.json",
+        "package.json",
+        "src/sim/identity.ts",
+        "src/sim/module-manifest.ts"
       ],
       "idempotentRepeat": false,
       "historicalCaptureProofRetained": true,

@@ -14,7 +14,7 @@ platform packages:
 
 ## RUN Syncplay & RUN Game SDK
 
-- Packages: `@series-inc/rundot-syncplay` (`6.0.0-rc.33`),
+- Packages: `@series-inc/rundot-syncplay` (`6.0.0-rc.51`),
   `@series-inc/rundot-game-sdk` (`5.29.1`) — Series Entertainment, Inc.
 - License: RUN Repository Supplemental License v1.0
 - Platform components bundled with this game remain under their original

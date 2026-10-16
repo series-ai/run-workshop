@@ -45,7 +45,7 @@ import type { SkyriverStartMode } from './systems';
  * The pinned syncplay version folded with this sim's revision. Bump the trailing revision whenever a
  * sim change must refuse to share a session with the previous build.
  */
-export const SKYRIVER_DETERMINISTIC_VERSION = 'syncplay-6.0.0-rc.33-skyriver-2';
+export const SKYRIVER_DETERMINISTIC_VERSION = 'syncplay-6.0.0-rc.51-skyriver-2';
 
 /** Source root and module list that bind the identity to this sim's bytes. */
 export const SKYRIVER_SIM_SOURCE_ROOT = 'src';

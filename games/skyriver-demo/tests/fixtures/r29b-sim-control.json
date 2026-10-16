@@ -1,11 +1,11 @@
 {
-  "revision": "open-city-t3-s2-control-and-contact-slide",
+  "revision": "syncplay-rc51-open-city-t3-s2",
   "procedure": "D3",
   "systemsSha256": "d4000bbeb69d1ae19ce546b8ea29660293a30c159222642baccc671c95356647",
   "deriveSha256": "c895a82838063baeae6e8be2968f9ee56d1d4e40de6891723a6cc299903880e7",
   "runtimeSha256": "90d071be4c78d6e283ae524e7b3a27736a7ef8a27560b4665fcaf61b89f08af0",
   "sessionSha256": "3206c7e9ceeb4dfff110980b2e8934ec9f66b2db3b96aa086361b0986fdcb47f",
-  "identitySourceSha256": "1d3b2a1f74828b358a4841ea0e5c04f532a8a39f1e7e9b071673995b102654b2",
+  "identitySourceSha256": "0d0ebd080bd6585cddc1bf2857f233c1f82117709d7b0656f979af70be32288b",
   "systemsCoreSha256": "d2bb9993d6c3783b83961c49796b98ba6794d2883d86aa43a99e275d9d1b996c",
   "presentationSha256": "eb78a185e2dae525d9171690f4e5bd74d6320cf07393986d80520c9f00385ee2",
   "boundsSha256": "3ff0f9e279d89a2ffabcda6a9110a8aed5cb79cee9ed8830e46e87fe74fff4e8",
@@ -32,7 +32,11 @@
     "Keep state revision 2, bounded contact paths, quantized clearance, and the 1380-byte checkpoint cap.",
     "Use pinned angle math for motion and contact headings.",
     "Bias contact heading outward by 1e-5 before state quantization.",
-    "Map orbit pointer drag to the same yaw sign as the keyboard."
+    "Map orbit pointer drag to the same yaw sign as the keyboard.",
+    "Pin Syncplay rc.51 and re-seal the engine identity through D3.",
+    "Keep the S2 volume, simulation rules, input codec, event codec, projection, and checkpoint format.",
+    "Re-record r29-baseline.json simHashes with identical values.",
+    "Re-bind both snapshots and the R36 and R41 source records. Keep all captured geometry and contact values."
   ],
   "moduleSources": {
     "world/affine.ts": "2b97cc5a08ea98ed4018f261b0f231bfac915367582daf241249331927fbf989",
@@ -59,6 +63,20 @@
     "r29b-sim-control.json: source digests and response rules",
     "r41-d3-source-input-migration.json: 84 source inputs and current sealed digest",
     "canyonProjectionContinuity.test.ts: neutral tick 666 displacement 7.144819 m at unchanged precision 5",
-    "r36-d3-legacy-input-migration.json: current source binding; captured physical inputs stay unchanged"
-  ]
+    "r36-d3-legacy-input-migration.json: current source binding; captured physical inputs stay unchanged",
+    "r29-baseline.json: simHashes re-recorded without value changes",
+    "r29b-sim-control.json: rc.51 engine declaration and identity source digest",
+    "r36-d3-authoring-input-migration.json, r36-d3-legacy-input-migration.json, r36-retained-c6-d3-migration.json: source bindings verified by two fresh processes",
+    "r41-d3-source-input-migration.json: sealed source digest; census values unchanged"
+  ],
+  "engineUpgrade": {
+    "from": "6.0.0-rc.33",
+    "to": "6.0.0-rc.51",
+    "dependencyManifestChanged": true,
+    "deterministicVersion": "syncplay-6.0.0-rc.51-skyriver-2",
+    "stateRevision": 2,
+    "checkpointByteCap": 1380,
+    "checksumContract": "The 120-tick trace and checkpoint bytes must equal rc.33.",
+    "integration": "session.ts, runtime.ts, and input.ts keep their exact source bytes."
+  }
 }
