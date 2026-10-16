@@ -46,8 +46,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "7db265b2a37372e3e0865712910cec9911fd016624b422ed1e36b2292a87d55a",
-    "byteLength": 62336
+    "sha256": "7200668310fabc5a3acf9f0762a0e3c1c5df2b5987a72dd8ffc4e201375a28eb",
+    "byteLength": 62640
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -226,8 +226,8 @@
   },
   {
     "path": "src/render/traffic.ts",
-    "sha256": "bd193c7b3f0b47a573d8267ab0ebbb38d77c4f4022bce56e5feda4ada6a9386c",
-    "byteLength": 235329
+    "sha256": "9dd720be9ea0417e08b8825a08503645ea5aa949870c6ca183b04ab7730ce4ff",
+    "byteLength": 262054
   },
   {
     "path": "src/render/trafficAppearance.ts",
@@ -241,8 +241,8 @@
   },
   {
     "path": "src/render/trafficBlockClearance.ts",
-    "sha256": "346d9bda4f08f9d6d1e1f356f9fb203932b3afed8ac07161d738855809db4c60",
-    "byteLength": 63480
+    "sha256": "23c55886e890827412dce8538257e2b1653e7f708e37497cb08b0478e697c476",
+    "byteLength": 70344
   },
   {
     "path": "src/render/trafficProjection.ts",
@@ -251,13 +251,18 @@
   },
   {
     "path": "src/render/trafficStreams.ts",
-    "sha256": "aed0aa559f906dadcfb28419083174f8b1c94bbd3822a4b5725722b4d90ec416",
-    "byteLength": 67714
+    "sha256": "e115f27b6ff25bf97c7ec6ecb6207315faa769a445422bba50adac141567a933",
+    "byteLength": 84439
   },
   {
     "path": "src/render/trafficTypes.ts",
-    "sha256": "73c154101403a349feabff554396d2dae3685c0ad875b660f207b6d7d5ebb5e9",
-    "byteLength": 10505
+    "sha256": "602d9647972355fb0b1919c4a26e3ae02887b5a534197ba480643b0416123bee",
+    "byteLength": 11263
+  },
+  {
+    "path": "src/render/trafficWebs.ts",
+    "sha256": "68c7cb2e2beac027e3008e359d11d1b99f7664b824446ae3694c287fc88b3c7b",
+    "byteLength": 73310
   },
   {
     "path": "src/render/volumeFog.ts",

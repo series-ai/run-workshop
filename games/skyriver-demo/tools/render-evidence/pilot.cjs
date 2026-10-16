@@ -206,7 +206,7 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
           const live = { position: c.position.clone(), quaternion: c.quaternion.clone(), fov: c.fov };
           try {
             c.position.copy(p.position); c.quaternion.copy(p.quaternion); c.fov = p.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(true);
-            const rows = window.__skyriverNativeProof.readSources();
+            const rows = window.__skyriverNativeProof.readFlightSources().rows;
             return { ...window.__pilot.pixels(), distancePixels: window.__pilot.distancePixels(), tier: a.stats().tier,
               fade: a.scene.scene.getObjectByName('skyriver.traffic.impostors').material.uniforms.uFadeK.value,
               far: rows.filter(row => row.namespace === 'gpu' && row.onScreen && row.distanceM > 250 && row.sum > .01).length };
@@ -240,8 +240,29 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
     });
     await scenario(7, async () => {
       const summary = await page.evaluate(() => window.__pilot.summary());
+      ensure(summary.cpuNear250 >= 3, 'PILOT_CPU_POPULATION_FLOOR', summary);
+      ensure(summary.gpuNear250 >= 1, 'PILOT_GPU_NEAR250_POPULATION_FLOOR', summary);
+      ensure(summary.gpuNear50 >= 1, 'PILOT_GPU_NEAR50_POPULATION_FLOOR', summary);
       ensure(summary.frames >= 100 && summary.near250 >= 3 && summary.near50 >= 1, 'PILOT_FLIGHT_MATRIX_POPULATION_FLOOR', summary);
-      return summary;
+      const fixedRegion = await page.evaluate(() => {
+        const proof = window.__skyriverNativeProof;
+        const { app, mesh, geometry, prefix } = proof.field();
+        const uniforms = mesh.material.uniforms;
+        const centre = [-7000, 3600, 7000], radiusM = 1800;
+        const sources = proof.readSources().filter(row => {
+          if (row.slot >= geometry.instanceCount) return false;
+          const presence = row.slot < prefix ? row.fadeShare : (() => {
+            const from = geometry.getAttribute('aFromAlpha').getX(row.slot);
+            const target = row.slot - prefix < uniforms.uTargetCount.value ? 1 : 0;
+            return from + (target - from) * uniforms.uFadeK.value;
+          })();
+          return presence > 1e-5 && Math.hypot(...row.position.map((value, axis) => value - centre[axis])) <= radiusM;
+        });
+        return { centre, radiusM, count: sources.length, tick: app.renderState().current.tick,
+          time: uniforms.uTime.value, prefix, ids: sources.map(row => row.id) };
+      });
+      ensure(fixedRegion.count >= 8, 'PILOT_FIXED_REGION_POPULATION_FLOOR', fixedRegion);
+      return { ...summary, fixedRegion };
     });
     report.trace = await page.evaluate(() => window.__pilot.trace);
     await Promise.all(served); ensure(report.errors.length === 0, 'PILOT_ARTIFACT_ERRORS', report.errors);

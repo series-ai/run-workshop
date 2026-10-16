@@ -1,7 +1,10 @@
+import { auditAmbientTraffic, assertAmbientFrames, observeAmbientFrame } from './support/ambientTrafficCoverage';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { Box3, DataTexture, FloatType, RGBAFormat, NearestFilter, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Ray, ShaderChunk, ShaderMaterial, Vector3, Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { carTrafficPlan, createSkyriverTraffic, TRAFFIC_QUALITY_TIERS, type CarPlan } from '../src/render/traffic';
-import { impostorPosition, renderTrafficModel, hash01, newFlowSample, sampleStreamFlow, cpuHopShare, pathOfBakedRow, evaluateCanyonPose, sampleStreamPath, sampleWarpRow, IMPOSTOR_PATHS, IMPOSTOR_RINGS, STREAMS, STREAM_VARIANTS, LANE_ROW_0, WARP_ROW, STREAM_PATH_STEP_M, type ImpostorAttributes, type ImpostorPose } from '../src/render/trafficStreams';
+import { impostorPosition, renderTrafficModel, hash01, newFlowSample, sampleStreamFlow, cpuHopShare, pathOfBakedRow, evaluateCanyonPose, sampleStreamPath, sampleWarpRow, IMPOSTOR_PATHS, IMPOSTOR_RINGS, STREAMS, STREAM_VARIANTS, LANE_ROW_0, WARP_ROW, STREAM_PATH_STEP_M, IMPOSTOR_WEB_PATH, type ImpostorAttributes, type ImpostorPose } from '../src/render/trafficStreams';
 import { TRAFFIC_APPEARANCE_PROFILES } from '../src/render/trafficAppearance';
 import { projectTrafficLampKernel } from '../src/render/trafficAppearanceModel';
 import { deriveBlockBoxes, deriveCitySolidQuery, deriveTrafficParams } from '../src/sim/derive';
@@ -12,6 +15,10 @@ import { routeAltitude, routeLateral } from '../src/render/routeProfile';
 import { autopilotTrackPose } from '../src/render/flightPresentation';
 import type { TrafficCarEvidence, TrafficQuality } from '../src/render/trafficTypes';
 import { assertBandPopulation, assertNearHullShare, observesResolvedUpload } from './support/labTrafficRegimes';
+import { auditOpenCityTrafficVolume, assertRegionBandRuntimeGate, extractGpuBuffers, formatTrafficVolumeReport,
+  independentSourcePose, readGpuPopulation, updateVolumeView, uploadedWebSegmentBounds, uploadedWebRecordOffset } from './support/openCityTrafficCoverage';
+
+import { trafficWebModel, TRAFFIC_WEB_SEGMENTS, TRAFFIC_WEB_FLOAT_MARGIN_M, TRAFFIC_WEB_ROUTE_CLASS, TRAFFIC_WEB_SOURCE_COUNT, TRAFFIC_WEB_FLOAT32_DRIFT_ALLOWANCE_M, TRAFFIC_WEB_CLASSES, TRAFFIC_WEB_CELL_COUNT } from '../src/render/trafficWebs';
 
 type Traffic = ReturnType<typeof createSkyriverTraffic>;
 type Direction = 'toward' | 'receding' | 'left-to-right' | 'right-to-left' | 'ascending' | 'descending' | 'head-on' | 'tail-away';
@@ -351,8 +358,12 @@ describe('permanent flier coverage matrix', () => {
   it('binds the complete source route certificate successor within the WebGL 2 budget', () => {
     const SOURCE_COUNT = TRAFFIC_QUALITY_TIERS.high.carCount;
     expect(SOURCE_COUNT).toBe(2400);
-    for (const placement of ['city', 'sky'] as const) {
-      const constructorStart = performance.now(), traffic = create(SOURCE_COUNT, placement);
+    for (const { placement, cityWebCount } of [
+      { placement: 'city', cityWebCount: 0 },
+      { placement: 'sky', cityWebCount: 0 },
+      { placement: 'city', cityWebCount: TRAFFIC_WEB_SOURCE_COUNT },
+    ] as const) {
+      const constructorStart = performance.now(), traffic = createSkyriverTraffic({ seed: SEED, quality: TRAFFIC_QUALITY_TIERS.high, maxCarCount: SOURCE_COUNT, maxThrusterBudget: SOURCE_COUNT, maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors, impostorPlacement: placement, cityWebCount });
       console.log(`FLIER CERTIFICATE COLD ms=${performance.now() - constructorStart}`);
       try {
         const { material, geometry, attrs } = gpu(traffic), source = deriveBlockBoxes(SEED), obstacles = deriveTrafficCorridorObstacles(SEED);
@@ -360,6 +371,9 @@ describe('permanent flier coverage matrix', () => {
           schema: string;
           bindings: readonly { family: string; sourceCount: number; tubeCount: number }[];
           rings: readonly { ringId: number; minimumY: number; lampReachM: number; maximumComponentY: number; marginM: number }[];
+          webs: readonly { curveId: number; footprintKind: string; cell: number; centre: readonly number[]; radii: readonly number[];
+            lengthM: number; boundRadiusM: number; arcTubeCount: number; sourceCount: number; reachM: number; declaredReachM: number; provenReachM: number; spreadM: number; classIndex: number; className: string; profile: number | null; scale: number | null }[];
+          webVolume: { curveCount: number; populatedCells: number; cellCount: number; componentCount: number; ownerDigest: string; segmentsPerCurve: number };
           escortFollow: { speedMps: number; marginM: number; sourceCount: number };
           chaseLateralShifts: readonly { sourceId: number; shiftM: number }[];
           cpuFreeHomes: readonly { sourceId: number; originalHomeX: number; originalHomeY: number; placedHomeX: number; placedHomeY: number; driftM: number; climbM: number }[];
@@ -796,7 +810,42 @@ describe('permanent flier coverage matrix', () => {
           physicalLampBounds += tube.nativeIds.length;
           orientationChecks++;
         };
-        const nativeWitnesses = [[9232, 1239839.5457741427], [14663, 15]].flatMap(([id, time]) => {
+        const webTexture = material.uniforms.uWebs!.value as DataTexture;
+        expect(webTexture).toBeInstanceOf(DataTexture);
+        expect(webTexture.type).toBe(FloatType); expect(webTexture.format).toBe(RGBAFormat);
+        expect([webTexture.minFilter, webTexture.magFilter]).toEqual([NearestFilter, NearestFilter]);
+        expect(webTexture.flipY).toBe(false); expect(webTexture.generateMipmaps).toBe(false);
+        const webData: unknown = webTexture.image.data;
+        if (!(webData instanceof Float32Array)) throw new Error('TRAFFIC_WEB_TEXTURE_MISSING');
+        const webModel = cityWebCount > 0 ? trafficWebModel(SEED) : null;
+        expect(webTexture.image.width, 'Web texture exceeds the minimum device extent').toBeLessThanOrEqual(2048);
+        expect(webTexture.image.height, 'Web texture exceeds the minimum device extent').toBeLessThanOrEqual(2048);
+        if (webModel) {
+          expect(webModel.curveCount, 'LAB-CERTIFICATE-TEXTURE-POPULATION: packed real curves are present').toBeGreaterThanOrEqual(1);
+          expect(webTexture.image.width % 5, 'Packed row contains complete five-texel records').toBe(0);
+          expect(webTexture.image.height).toBe(Math.ceil(webModel.curveCount / (webTexture.image.width / 5)));
+          expect(material.defines.WEB_CURVES_PER_ROW).toBe(webTexture.image.width / 5);
+          expect(material.defines.WEB_TEXELS_PER_CURVE).toBe(5);
+        } else {
+          expect([webTexture.image.width, webTexture.image.height], 'The caller without web sources has no world cohort texture').toEqual([1, 1]);
+        }
+        const webGroups = new Map<number, { ids: number[]; reach: number }>();
+        for (let id = 0; id < attrs.count; id += 1) if (attrs.streamArcPhaseSeed[id * 4] === IMPOSTOR_WEB_PATH) {
+          const curve = attrs.route[id * 4]!;
+          expect(Number.isInteger(curve)).toBe(true); expect(curve).toBeGreaterThanOrEqual(0); expect(curve).toBeLessThan(webModel!.curveCount);
+          const profile = Math.floor(attrs.appearance[id]!), scale = (attrs.appearance[id]! - profile) * 8;
+          const record = uploadedWebRecordOffset(curve, webTexture.image.width), declared = webData[record + 17]!;
+          const reach = lampBoxLocalReach[profile]! * scale + .05;
+          expect(hullReach[profile]! * scale, 'Real web hull exceeds its curve reach').toBeLessThanOrEqual(declared);
+          expect(reach, 'Real web lamps exceed their curve reach').toBeLessThanOrEqual(declared);
+          const curveDefinition = webModel!.curves[curve]!;
+          if (curveDefinition.profile !== null) { expect(profile).toBe(curveDefinition.profile); expect(scale).toBe(curveDefinition.scale); expect(declared).toBe(Math.fround(5.2)); }
+          const group = webGroups.get(curve) ?? { ids: [], reach: 0 };
+          group.ids.push(id); group.reach = Math.max(group.reach, reach); webGroups.set(curve, group);
+        }
+        const webSegments = new Map<number, Set<number>>();
+        const tourOffset = cityWebCount > 0 ? attrs.streamArcPhaseSeed.findIndex((_, index) => index % 4 === 0 && attrs.streamArcPhaseSeed[index] !== IMPOSTOR_WEB_PATH) / 4 : 0;
+        const nativeWitnesses = [[9232, 1239839.5457741427], [14663, 15]].map(([id, time]) => [id! + tourOffset, time!]).flatMap(([id, time]) => {
           const path = attrs.streamArcPhaseSeed[id! * 4]!, arcM = attrs.streamArcPhaseSeed[id! * 4 + 1]! * CANYON_LOOP_LENGTH_M
             + IMPOSTOR_PATHS[path]![2]! * attrs.flow[id! * 4 + 1]! * time!;
           const lap = Math.floor(arcM / CANYON_LOOP_LENGTH_M), arc = arcM - lap * CANYON_LOOP_LENGTH_M;
@@ -830,12 +879,32 @@ describe('permanent flier coverage matrix', () => {
           const ids = index.query(bounds, 0);
           expect(testedPairs, 'The certificate changed its full source candidate count').toBe(ids.length);
           const cpuFootprint = tube.routeClass.startsWith('cpu-');
-          expect(tube.footprintKind).toBe(cpuFootprint ? 'cpu-hull-cube' : 'gpu-lamp-oriented-box');
+          expect(tube.footprintKind).toBe(cpuFootprint ? 'cpu-hull-cube' : tube.routeClass === TRAFFIC_WEB_ROUTE_CLASS ? 'gpu-lamp-world-cube' : 'gpu-lamp-oriented-box');
           const centers = new Box3(new Vector3(tube.minX, tube.minY, tube.minZ), new Vector3(tube.maxX, tube.maxY, tube.maxZ));
           for (const id of ids) {
             const nearSource = boxes[id]!.clampPoint(centers.getCenter(new Vector3()), new Vector3());
             const nearRoute = centers.clampPoint(nearSource, new Vector3());
             expect(boxes[id]!.intersectsBox(bounds), `Certified complete physical Box3 contacts source ${id}`).toBe(false);
+          }
+          if (tube.routeClass === TRAFFIC_WEB_ROUTE_CLASS) {
+            expect(tube.footprintKind).toBe('gpu-lamp-world-cube');
+            const curveId = Math.floor(tube.routeId / TRAFFIC_WEB_SEGMENTS), segment = tube.routeId % TRAFFIC_WEB_SEGMENTS;
+            const group = webGroups.get(curveId);
+            if (!group) throw new Error(`TRAFFIC_WEB_COHORT_UNKNOWN:${curveId}`);
+            expect(tube.sourceIds).toEqual([]); expect(tube.lapParity).toBeUndefined();
+            expect(tube.nativeIds, 'Web tube native IDs differ from the actual uploaded curve membership').toEqual(group.ids);
+            expect(Object.isFrozen(tube.nativeIds)).toBe(true);
+            const length = webData[uploadedWebRecordOffset(curveId, webTexture.image.width) + 3]!;
+            expect(tube.arcStartM).toBeCloseTo(segment / TRAFFIC_WEB_SEGMENTS * length, 2);
+            expect(tube.arcEndM).toBeCloseTo((segment + 1) / TRAFFIC_WEB_SEGMENTS * length, 2);
+            const independent = uploadedWebSegmentBounds(webData, curveId, segment, TRAFFIC_WEB_SEGMENTS, webTexture.image.width);
+            expect(centers.clone().expandByScalar(TRAFFIC_WEB_FLOAT_MARGIN_M).containsBox(independent), 'Continuous Float32 web envelope is omitted').toBe(true);
+            expect(tube.reachM).toBeCloseTo(group.reach, 12);
+            expect(tube.reachM).toBeGreaterThan(0); expect(tube.reachM).toBeLessThanOrEqual(webData[uploadedWebRecordOffset(curveId, webTexture.image.width) + 17]!);
+            const covered = webSegments.get(curveId) ?? new Set<number>();
+            expect(covered.has(segment), 'Web arc is duplicated').toBe(false); covered.add(segment); webSegments.set(curveId, covered);
+            tubes += 1; pairs += ids.length; classes.set(tube.routeClass, (classes.get(tube.routeClass) ?? 0) + 1);
+            return;
           }
           const sourceIds = tube.sourceIds;
           const nativeIds = tube.nativeIds;
@@ -1021,8 +1090,8 @@ describe('permanent flier coverage matrix', () => {
         }
         expect(observedIntervals).toBe(requiredIntervals);
         expect([...classes.keys()].sort()).toEqual(['cpu-chase-free', 'cpu-chase-free-fallback', 'cpu-chase-stream-row', 'cpu-chase-stream-fallback',
-          'cpu-escort3', 'cpu-free', 'cpu-stream-row', 'cpu-hop', 'gpu-hop', 'gpu-path-row'].sort());
-        let canyonCars = 0, ringCars = 0;
+          'cpu-escort3', 'cpu-free', 'cpu-stream-row', 'cpu-hop', 'gpu-hop', 'gpu-path-row', ...(webGroups.size > 0 ? [TRAFFIC_WEB_ROUTE_CLASS] : [])].sort());
+        let canyonCars = 0, ringCars = 0, webCars = 0;
         for (let id = 0; id < attrs.count; id++) {
           const packed = attrs.appearance[id]!, profile = Math.floor(packed), scale = (packed - profile) * 8;
           expect(profile).toBeGreaterThanOrEqual(0); expect(profile).toBeLessThan(TRAFFIC_APPEARANCE_PROFILES.length);
@@ -1030,8 +1099,8 @@ describe('permanent flier coverage matrix', () => {
           expect(lampBoxLocalReach[profile]! * scale + .05).toBeLessThanOrEqual(lampReach);
           const path = attrs.streamArcPhaseSeed[id * 4]!;
           expect(Number.isInteger(path)).toBe(true);
-          expect(path).toBeGreaterThanOrEqual(0); expect(path).toBeLessThan(IMPOSTOR_PATHS.length + IMPOSTOR_RINGS.length);
-          if (path < IMPOSTOR_PATHS.length) canyonCars++; else ringCars++;
+          expect(path).toBeGreaterThanOrEqual(0); expect(path).toBeLessThanOrEqual(IMPOSTOR_WEB_PATH);
+          if (path === IMPOSTOR_WEB_PATH) webCars++; else if (path < IMPOSTOR_PATHS.length) canyonCars++; else ringCars++;
         }
         expect(canyonCars).toBeGreaterThan(0);
         if (placement === 'sky') expect(ringCars).toBeGreaterThan(0);
@@ -1041,12 +1110,12 @@ describe('permanent flier coverage matrix', () => {
           'cpu-stream': roles.get('stream')!, 'cpu-chase-stream': roles.get('chase-stream')!,
           'gpu-canyon': canyonCars, 'cpu-chase-free': roles.get('chase-free')!,
           'cpu-free': roles.get('free')! + roles.get('escort')!, 'cpu-escort3': 1,
-          'gpu-rings': ringCars, 'cpu-twins': SOURCE_COUNT, 'anchor-escorts': 3,
+          'gpu-city-webs': webCars, 'gpu-rings': ringCars, 'cpu-twins': SOURCE_COUNT, 'anchor-escorts': 3,
         };
         const familyClasses: Record<keyof typeof familyCounts, readonly string[]> = {
           'cpu-stream': ['cpu-stream-row', 'cpu-hop'], 'cpu-chase-stream': ['cpu-chase-stream-row', 'cpu-chase-stream-fallback'],
           'gpu-canyon': ['gpu-path-row', 'gpu-hop'], 'cpu-chase-free': ['cpu-chase-free', 'cpu-chase-free-fallback'],
-          'cpu-free': ['cpu-free'], 'cpu-escort3': ['cpu-escort3'], 'gpu-rings': [], 'cpu-twins': [], 'anchor-escorts': [],
+          'cpu-free': ['cpu-free'], 'cpu-escort3': ['cpu-escort3'], 'gpu-city-webs': [TRAFFIC_WEB_ROUTE_CLASS], 'gpu-rings': [], 'cpu-twins': [], 'anchor-escorts': [],
         };
         expect(certificate.schema).toBe('skyriver-traffic-routes-v1');
         expect(certificate.bindings.map(b => b.family).sort()).toEqual(Object.keys(familyCounts).sort());
@@ -1055,6 +1124,29 @@ describe('permanent flier coverage matrix', () => {
           expect(binding.sourceCount, `Wrong real source count for ${family}`).toBe(familyCounts[family]);
           expect(binding.tubeCount).toBe(familyClasses[family].reduce((n, c) => n + (classes.get(c) ?? 0), 0));
         }
+        expect(certificate.webVolume).toEqual({ curveCount: webModel?.curveCount ?? 0, populatedCells: new Set((webModel?.curves ?? []).map(curve => curve.cell)).size,
+          cellCount: TRAFFIC_WEB_CELL_COUNT, componentCount: source.length, ownerDigest: obstacles.ownerDigest, segmentsPerCurve: TRAFFIC_WEB_SEGMENTS,
+          textureWidth: webTexture.image.width, textureHeight: webTexture.image.height,
+          classCurveCounts: TRAFFIC_WEB_CLASSES.map((_, index) => (webModel?.curves ?? []).filter(curve => curve.classIndex === index).length) });
+        expect(certificate.webs.map(proof => proof.curveId)).toEqual([...webGroups.keys()].sort((a, b) => a - b));
+        for (const proof of certificate.webs) {
+          const group = webGroups.get(proof.curveId)!, base = uploadedWebRecordOffset(proof.curveId, webTexture.image.width);
+          expect(proof.footprintKind).toBe('gpu-lamp-world-cube');
+          expect(proof.sourceCount).toBe(group.ids.length); expect(proof.reachM).toBeCloseTo(group.reach, 12);
+          expect(proof.centre.map(Math.fround)).toEqual(Array.from(webData.slice(base, base + 3)));
+          expect(proof.radii.map(Math.fround)).toEqual(Array.from(webData.slice(base + 4, base + 7)));
+          expect(Math.fround(proof.lengthM)).toBe(webData[base + 3]);
+          expect(proof.cell).toBe(webModel!.curves[proof.curveId]!.cell);
+          expect(proof.arcTubeCount).toBe(TRAFFIC_WEB_SEGMENTS); expect(webSegments.get(proof.curveId)?.size).toBe(TRAFFIC_WEB_SEGMENTS);
+          expect(Math.fround(proof.declaredReachM)).toBe(webData[base + 17]);
+          expect(proof.provenReachM).toBeCloseTo(proof.declaredReachM + TRAFFIC_WEB_FLOAT32_DRIFT_ALLOWANCE_M, 12);
+          expect(Math.fround(proof.spreadM)).toBe(webData[base + 16]);
+          expect(proof.classIndex).toBe(webData[base + 18]); expect(proof.className).toBe(TRAFFIC_WEB_CLASSES[proof.classIndex]!.name);
+          expect(proof.profile).toBe(webModel!.curves[proof.curveId]!.profile); expect(proof.scale).toBe(webModel!.curves[proof.curveId]!.scale);
+        }
+        expect([...webGroups.values()].reduce((count, group) => count + group.ids.length, 0)).toBe(webCars);
+        if (cityWebCount > 0) expect(webCars, 'LAB-WEB-POPULATION: city web sources are present').toBeGreaterThan(0);
+        else expect(webCars, 'The sky placement retains its original sources').toBe(0);
         const maximumY = Math.max(...source.map(box => box.maxY));
         expect(certificate.rings.map(r => r.ringId)).toEqual([0, 1, 2, 3, 4, 5]);
         for (const [id, ring] of IMPOSTOR_RINGS.entries()) {
@@ -1089,7 +1181,7 @@ describe('permanent flier coverage matrix', () => {
         expect(shader).toContain('texelFetch(uPaths,ivec2(int(i0)+1,row),0)');
         expect(shader).toContain('ringPose(k-NSTREAMS,pos,dir,canyonArcM);');
         const budget = uniformVectorBudget([material.vertexShader, material.fragmentShader], material.defines);
-        expect(budget).toEqual({ declared: 75, reserved: 32, total: 107 });
+        expect(budget).toEqual({ declared: 76, reserved: 32, total: 108 });
         expect(budget.total, 'Traffic uniforms exceed the WebGL 2 minimum').toBeLessThanOrEqual(256);
         const oversized = material.vertexShader.replace(/uniform\s+vec4\s+uRingA\s*\[\s*NRINGS\s*\]\s*;/, 'uniform vec4 uRingA[257];')
           .replace('uRingA[ ring ]', 'uRingA[int(mod(uTime, 257.0))]');
@@ -1103,7 +1195,7 @@ describe('permanent flier coverage matrix', () => {
         for (let frame = 0; frame < 30; frame++) {
           traffic.setAnchor(anchor.x + frame * 4.5, anchor.y, anchor.z, 0, 270);
           traffic.update(frame * DT, anchor);
-          for (const id of fallbackIds) checkChaseFreePosition(id, frame * DT, true);
+          for (const id of fallbackIds) checkChaseFreePosition(id, frame * DT, cityWebCount === 0);
           for (let id = 0; id < 3; id++) {
             const car = traffic.carEvidence(id);
             expect(car?.prospectiveHullMatrix, 'The corner anchor lost a real escort source hull').not.toBeNull();
@@ -1556,4 +1648,229 @@ describe('permanent flier coverage matrix', () => {
       expect(violations, 'Source hulls or independent lamps enter authoritative collision boxes').toEqual([]);
     } finally { traffic.dispose(); }
   }, 1200000);
+
+  it('asserts whole-volume S2 grid presence gates with literal per-band per-region population floors', () => {
+    const traffic = createSkyriverTraffic({ seed: SEED, quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 }, maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors, impostorPlacement: 'city', cityWebCount: TRAFFIC_WEB_SOURCE_COUNT });
+    try {
+      const result = auditOpenCityTrafficVolume(traffic, SEED);
+      const reportPath = process.env.T4_TRAFFIC_REPORT_PATH;
+      if (reportPath) {
+        fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+        fs.writeFileSync(reportPath, formatTrafficVolumeReport(result), 'utf8');
+      }
+      console.log(`S2 EXTENSION: cases=${result.extensionCases}, attempted=${result.extensionAttemptedFrames}, resolved=${result.extensionResolvedFrames}, changes=${result.extensionChangeFrames}, fadeFrames=${result.extensionFadeFrames}, traces=${result.tierTraces}, tierChanges=${result.tierChanges}, fixedUpdates=${result.fixedUpdates}`);
+      const fixedPopulation = result.fixedCameraObservations.reduce((sum, row) => sum + row.sourceIds.length, 0);
+      expect(fixedPopulation, 'LAB-VOLUME-POPULATION: fixed submitted population is present').toBeGreaterThan(0);
+      expect(result.worldSourceCount, 'LAB-WORLD-POPULATION: permanent uploaded world sources are present').toBeGreaterThanOrEqual(1);
+      expect(result.worldSourceCount, 'Production world cohort matches the actual uploaded prefix').toBe(TRAFFIC_WEB_SOURCE_COUNT);
+      expect(result.extensionResolvedFrames, 'LAB-EXTENSION-POPULATION: real handover frames are present').toBeGreaterThan(0);
+      expect(result.cameraViolations, 'Fixed S2 cameras must stay in free space').toEqual([]);
+      expect(result.fixedCameraObservations.length, 'Each region must observe all three settled tiers').toBe(54);
+      for (const row of result.fixedCameraObservations) {
+        expect(row.sourceIds.length, `${row.region}/${row.tier}: fixed view has no resolved submitted source within3km`).toBeGreaterThanOrEqual(1);
+        expect(row.fadeK, `${row.region}/${row.tier}: tier did not settle`).toBe(1);
+        expect(row.targetCount, `${row.region}/${row.tier}: actual tier population differs`).toBe(row.expectedTargetCount);
+        expect(row.worldSourceIds.length, `${row.region}/${row.tier}: submitted world sources are present`).toBeGreaterThanOrEqual(1);
+        expect(row.depthVisibleWorldSourceIds.length, `${row.region}/${row.tier}: LAB-DEPTH-POPULATION: world lamps have a clear owner-box ray`).toBeGreaterThanOrEqual(1);
+      }
+      expect(result.bandObservations.length, 'Each region must have five independent band records').toBe(90);
+      for (const row of result.bandObservations) {
+        expect(row.sourceIds.length, `${row.region}/${row.band}: observed identity floor`).toBeGreaterThanOrEqual(8);
+        expect(row.directions.length, `${row.region}/${row.band}: movement directions`).toBe(8);
+        expect(row.angles.length, `${row.region}/${row.band}: elevation and azimuth pairs`).toBe(25);
+        expect(row.speeds.length, `${row.region}/${row.band}: camera speeds`).toBe(3);
+        expect(row.cases, `${row.region}/${row.band}: full Cartesian cases and tier trace`).toBe(601);
+        expect(row.resolvedFrames, `${row.region}/${row.band}: every actual handover frame resolves`).toBe(4976);
+        expect(row.tierTraces, `${row.region}/${row.band}: complete High to Low to High trace`).toBe(1);
+      }
+      expect(result.extensionCases, 'Actual extension case count').toBe(54090);
+      expect(result.extensionAttemptedFrames, 'Actual extension frame count').toBe(447840);
+      expect(result.extensionResolvedFrames, 'Every attempted extension frame resolves').toBe(447840);
+      expect(result.extensionFadeFrames, 'Both real tier fades were observed').toBeGreaterThanOrEqual(90 * 140);
+      expect(result.tierChanges, 'Both tier changes ran in each trace').toBe(180);
+      expect(result.failureCount, 'Submitted traffic and continuity failure count').toBe(0);
+      expect(result.failures, 'Submitted traffic or continuity failures').toEqual([]);
+    } finally { traffic.dispose(); }
+  }, 3600000);
+
+  it('rejects whole-volume S2 coverage mutations when presence or identity is severed', () => {
+    const traffic = createSkyriverTraffic({ seed: SEED, quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 }, maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors, impostorPlacement: 'city', cityWebCount: TRAFFIC_WEB_SOURCE_COUNT });
+    const buffers = extractGpuBuffers(traffic, SEED);
+    const view = new PerspectiveCamera(62, 1280 / 720, 0.1, 14000);
+    const time = 1.4;
+    const sourceId = buffers.cpuCount;
+    try {
+      updateVolumeView(traffic, view, 0);
+      updateVolumeView(traffic, view, 1.3);
+      const place = (distance: number): void => {
+        const p = independentSourcePose(buffers, 0, time);
+        view.position.set(p.x, p.y, p.z + distance);
+        view.lookAt(p.x, p.y, p.z);
+        updateVolumeView(traffic, view, time);
+      };
+      const gate = (): number => assertRegionBandRuntimeGate(traffic, view, sourceId, time, buffers).extent;
+      const prove = (name: string, inject: () => () => void, message: string): void => {
+        expect(gate(), `LAB-MUTATION-CONTROL: ${name} healthy source resolves`).toBeGreaterThanOrEqual(1);
+        const restore = inject();
+        try { expect(gate, `LAB-MUTATION-RED: ${name}`).toThrow(message); }
+        finally { restore(); }
+        expect(gate(), `LAB-MUTATION-RESTORE: ${name} healthy source resolves`).toBeGreaterThanOrEqual(1);
+        console.log(`LAB MUTATION ${name}: healthy=GREEN injected=RED restored=GREEN`);
+      };
+      place(33);
+      prove('volume/sever-near-source-identity', () => {
+        const row = buffers.geometry.getAttribute('aTwinState'); const original = row.getW(sourceId);
+        row.setW(sourceId, -1); return () => row.setW(sourceId, original);
+      }, 'LAB-SOURCE-IDENTITY');
+      prove('volume/remove-hull-prefix', () => {
+        const car = traffic.carEvidence(sourceId)!;
+        const mesh = traffic.objects.find(object => object.name === car.hullMeshName) as InstancedMesh;
+        const count = mesh.count; mesh.count = car.hullSlot; return () => { mesh.count = count; };
+      }, 'LAB-HULL-ALLOCATION');
+      prove('volume/zero-hull-matrix-axes', () => {
+        const car = traffic.carEvidence(sourceId)!;
+        const mesh = traffic.objects.find(object => object.name === car.hullMeshName) as InstancedMesh;
+        const original = new Matrix4(); mesh.getMatrixAt(car.hullSlot, original);
+        const broken = original.clone();
+        for (const axis of [0, 1, 2, 4, 5, 6, 8, 9, 10]) broken.elements[axis] = 0;
+        mesh.setMatrixAt(car.hullSlot, broken); return () => mesh.setMatrixAt(car.hullSlot, original);
+      }, 'LAB-HULL-OWNER');
+      place(2650);
+      prove('volume/sever-native-source-identity', () => {
+        const flow = buffers.geometry.getAttribute('aFlow'); const original = flow.getX(sourceId);
+        flow.setX(sourceId, -1); return () => flow.setX(sourceId, original);
+      }, 'LAB-SOURCE-IDENTITY');
+      prove('volume/zero-native-material-presence', () => {
+        const target = buffers.material.uniforms.uTargetCount!.value, k = buffers.material.uniforms.uFadeK!.value;
+        buffers.material.uniforms.uTargetCount!.value = 0; buffers.material.uniforms.uFadeK!.value = 1;
+        return () => { buffers.material.uniforms.uTargetCount!.value = target; buffers.material.uniforms.uFadeK!.value = k; };
+      }, 'LAB-VISIBLE-PRESENCE');
+      prove('volume/remove-independent-draw-prefix', () => {
+        const count = buffers.geometry.instanceCount; buffers.geometry.instanceCount = sourceId;
+        return () => { buffers.geometry.instanceCount = count; };
+      }, 'LAB-DRAW-PREFIX');
+      const populationGate = (): number => readGpuPopulation(buffers.geometry, buffers.material,
+        buffers.cpuCount, buffers.attrs.count).population;
+      const from = buffers.geometry.getAttribute('aFromAlpha');
+      let invalidFadeControls = 0;
+      for (const local of [0, TRAFFIC_WEB_SOURCE_COUNT - 1, buffers.attrs.count - 1]) {
+        expect(populationGate(), 'Full fade input audit healthy population floor').toBeGreaterThanOrEqual(86000);
+        const row = buffers.cpuCount + local, original = from.getX(row);
+        from.setX(row, NaN);
+        try { expect(populationGate, 'Full fade input audit rejects an invalid first or last cohort row').toThrow('LAB-UPLOAD-CONTRACT'); }
+        finally { from.setX(row, original); }
+        expect(populationGate(), 'Full fade input audit restored population floor').toBeGreaterThanOrEqual(86000);
+        invalidFadeControls += 1;
+      }
+      expect(invalidFadeControls, 'Full fade input audit has three real buffer mutations').toBe(3);
+    } finally { traffic.dispose(); }
+  });
+});
+
+
+describe('ambient world traffic tracking matrix', () => {
+  it('keeps seeded uploaded poses independent of player anchors and camera headings', () => {
+    const options = { seed: SEED, quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 },
+      maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors,
+      impostorPlacement: 'city' as const, cityWebCount: TRAFFIC_WEB_SOURCE_COUNT };
+    const baseline = createSkyriverTraffic(options);
+    const counterfactual = createSkyriverTraffic(options);
+    try {
+      const result = auditAmbientTraffic(baseline, counterfactual);
+      const reportPath = process.env.T4_AMBIENT_REPORT_PATH;
+      if (reportPath) {
+        fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+        fs.writeFileSync(reportPath, JSON.stringify(result, null, 2));
+        const escape = (value: string): string => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+        const summary = { frames: result.frames.length, cpuRows: result.comparedCpuRows,
+          worldNearRows: result.comparedWorldNearRows, nativeRows: result.comparedNativeRows,
+          movedSources: result.movedSources, minNearPoseSectorCount: result.minNearPoseSectorCount,
+          worldCount: result.minWorldCount, nearEntries: result.nearEntries, nearEntrySectors: result.nearEntrySectors, branchNearEntrySectors: result.branchNearEntrySectors, failures: result.failures.length };
+        fs.writeFileSync(reportPath.replace(/\.json$/, '.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Ambient traffic proof</title><style>body{font:16px system-ui;background:#101623;color:#e7edf8;max-width:1100px;margin:40px auto;padding:20px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.table{max-width:100%;overflow-x:auto}table{border-collapse:collapse}td,th{padding:9px;border:1px solid #53617a}a{color:#9bcaff}</style><h1>Ambient traffic proof</h1><p>This probe uses two real traffic runtimes at the same source time. Player anchors and view headings differ. Camera positions agree. Near pose counts include rows rejected by the view. Submitted counts remain separate. All near rows take part in each comparison. First and last frames retain all rows. Other frames retain every entry and eight fixed CPU witnesses. This proof does not measure depth-visible pixels.</p><pre>${escape(JSON.stringify(summary, null, 2))}</pre><div class="table"><table><tr><th>Time</th><th>CPU rows</th><th>World near rows</th><th>Position delta m</th><th>Heading delta</th><th>Changed origins</th><th>Baseline near sectors</th><th>Baseline submitted sectors</th></tr>${result.frames.map(frame => `<tr><td>${frame.baseline.time}</td><td>${frame.comparison.cpuRows}</td><td>${frame.comparison.worldNearRows}</td><td>${frame.comparison.maxPositionDeltaM}</td><td>${frame.comparison.maxHeadingDelta}</td><td>${frame.comparison.changedOrigins}</td><td>${escape(JSON.stringify(frame.baseline.nearPoseSectors))}</td><td>${escape(JSON.stringify(frame.baseline.frustumSubmittedSectors))}</td></tr>`).join('')}</table></div><h2>Failures</h2><pre>${escape(result.failures.join('\n') || 'None')}</pre><p><a href="${escape(path.basename(reportPath))}">Exact row data</a></p></html>`);
+      }
+      expect(result.frames.length, 'Ambient real same-time frame pairs').toBeGreaterThanOrEqual(480);
+      expect(result.comparedCpuRows, 'Ambient uploaded CPU identity floor').toBeGreaterThanOrEqual(30720);
+      expect(result.comparedWorldNearRows, 'Ambient actual near world pose floor').toBeGreaterThanOrEqual(3840);
+      expect(result.comparedNativeRows, 'Ambient uploaded native identity floor').toBeGreaterThanOrEqual(3840);
+      expect(result.minWorldCount, 'Ambient permanent uploaded world population floor').toBeGreaterThanOrEqual(86000);
+      expect(result.nearEntries, 'Ambient actual near pose entry population floor').toBeGreaterThanOrEqual(8);
+      for (const sector of ['front', 'back', 'left', 'right'] as const) {
+        expect(result.nearEntrySectors[sector], `Ambient actual ${sector} near pose entry floor`).toBeGreaterThanOrEqual(1);
+      }
+      for (const [branch, entries] of result.branchNearEntrySectors.entries()) {
+        for (const sector of ['front', 'back', 'left', 'right'] as const) {
+          expect(entries[sector], `Ambient branch${branch} actual ${sector} consecutive entry floor`).toBeGreaterThanOrEqual(1);
+        }
+      }
+      expect(result.movedSources, 'Ambient sources move on real paths').toBeGreaterThanOrEqual(1);
+      expect(result.minNearPoseSectorCount, 'Ambient front back and side near pose floor in every frame').toBeGreaterThanOrEqual(1);
+      expect(result.failures, 'Ambient player and camera pose invariance').toEqual([]);
+      const last = result.frames.at(-1)!;
+      const buffers = extractGpuBuffers(counterfactual, SEED);
+      const view = new PerspectiveCamera(62, 1280 / 720, 0.1, 14000);
+      view.position.fromArray(last.counterfactual.camera);
+      const yaw = last.counterfactual.cameraYawTurns * Math.PI * 2;
+      view.lookAt(view.position.x + Math.sin(yaw), view.position.y, view.position.z + Math.cos(yaw));
+      view.updateMatrixWorld(true);
+      const gate = (): void => assertAmbientFrames(last.baseline, observeAmbientFrame(counterfactual, buffers, view,
+        last.counterfactual.time, last.counterfactual.anchor, last.counterfactual.cameraYawTurns));
+      gate();
+      const poses = buffers.geometry.getAttribute('aTwinPose');
+      const original = Array.from(poses.array.slice(0, 16));
+      // Inject a real uploaded pose that follows the player. Keep the real identity and shares.
+      poses.array[12] = last.counterfactual.anchor.position[0] + 38;
+      poses.array[13] = last.counterfactual.anchor.position[1] + 8;
+      poses.array[14] = last.counterfactual.anchor.position[2] + 60;
+      poses.array[8] = Math.sin(last.counterfactual.anchor.yawTurns * Math.PI * 2);
+      poses.array[9] = 0;
+      poses.array[10] = Math.cos(last.counterfactual.anchor.yawTurns * Math.PI * 2);
+      try { expect(gate, 'Ambient real tracking mutation is red').toThrow('AMBIENT-TRACKING'); }
+      finally { for (let i = 0; i < 16; i += 1) poses.array[i] = original[i]!; }
+      gate();
+      console.log(`AMBIENT MATRIX: frames=${result.frames.length} cpuRows=${result.comparedCpuRows} worldNearRows=${result.comparedWorldNearRows} nativeRows=${result.comparedNativeRows} sectorFloor=${result.minNearPoseSectorCount} branchEntrySectors=${JSON.stringify(result.branchNearEntrySectors)} nearEntries=${result.nearEntries} entrySectors=${JSON.stringify(result.nearEntrySectors)} mutation=GREEN/RED/GREEN`);
+    } finally { baseline.dispose(); counterfactual.dispose(); }
+  }, 300000);
+});
+
+
+describe('fixed off-corridor source regression', () => {
+  it('keeps nonempty off-corridor source membership fixed across camera positions and headings', () => {
+    const options = { seed: SEED, quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 },
+      maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: 20000,
+      impostorPlacement: 'city' as const, cityWebCount: 86000 };
+    const traffic = createSkyriverTraffic(options);
+    const view = new PerspectiveCamera(62, 1280 / 720, 0.1, 14000);
+    const region = new Vector3(-7000, 3600, 7000);
+    const time = 1.3;
+    try {
+      const buffers = gpu(traffic);
+      const observe = (): { id: number; source: number[]; position: number[] }[] => {
+        const members: { id: number; source: number[]; position: number[] }[] = [];
+        const count = Math.min(buffers.attrs.count, buffers.geometry.instanceCount - buffers.cpuCount);
+        for (let id = 0; id < count; id += 1) {
+          if (alpha(buffers.geometry, buffers.material, buffers.cpuCount, id) <= 0) continue;
+          const position = pose(buffers.attrs, id, time);
+          if (new Vector3(position.x, position.y, position.z).distanceTo(region) > 1800) continue;
+          const source = [...buffers.attrs.streamArcPhaseSeed.slice(id * 4, id * 4 + 4),
+            ...buffers.attrs.flow.slice(id * 4, id * 4 + 4), ...buffers.attrs.route.slice(id * 4, id * 4 + 4)];
+          members.push({ id: buffers.cpuCount + id, source, position: [position.x, position.y, position.z] });
+        }
+        return members;
+      };
+      traffic.setAnchor(-7300, 4300, 6500, 0, 90, 2000, 0);
+      view.position.set(-7300, 4300, 6500);
+      view.lookAt(-7300, 4300, 7500);
+      update(traffic, view, 0);
+      update(traffic, view, time);
+      const first = observe();
+      expect(first.length, 'LAB-FIXED-REGION-POPULATION: submitted off-corridor source floor').toBeGreaterThanOrEqual(8);
+      traffic.setAnchor(-6200, 4000, 7600, 0.75, 90, 6000, 0);
+      view.position.set(-6200, 4000, 7600);
+      view.lookAt(-7200, 4000, 7600);
+      update(traffic, view, time);
+      const second = observe();
+      expect(second.length, 'LAB-FIXED-REGION-POPULATION: changed-view submitted source floor').toBeGreaterThanOrEqual(8);
+      expect(second, 'LAB-FIXED-REGION-MEMBERSHIP: same-time source records and world poses stay fixed').toEqual(first);
+    } finally { traffic.dispose(); }
+  }, 300000);
 });

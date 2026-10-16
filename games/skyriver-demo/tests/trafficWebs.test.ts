@@ -1,0 +1,387 @@
+import { Box3, DataTexture, FloatType, RGBAFormat, NearestFilter, InstancedBufferAttribute, InstancedMesh, PerspectiveCamera, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { deriveBlockBoxes } from '../src/sim/derive';
+import { createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
+import { TRAFFIC_APPEARANCE_PROFILES } from '../src/render/trafficAppearance';
+import { IMPOSTOR_WEB_PATH } from '../src/render/trafficStreams';
+import {
+  trafficWebModel, trafficWebSegmentBounds, evaluateTrafficWebPose, newTrafficWebPose, trafficWebTube,
+  TRAFFIC_WEB_SEGMENTS, TRAFFIC_WEB_FLOAT_MARGIN_M, TRAFFIC_WEB_FLOAT32_DRIFT_ALLOWANCE_M, TRAFFIC_WEB_CLASSES,
+  TRAFFIC_WEB_CELL_COUNT, TRAFFIC_WEB_CURVE_FLOATS, TRAFFIC_WEB_SOURCE_COUNT, TRAFFIC_WEB_BASE_TURN_LIMIT_RAD_S, trafficWebRecordOffset,
+} from '../src/render/trafficWebs';
+import { deriveTrafficCorridorObstacles, trafficTubeWorldCubeBlocker, type TrafficRouteTube, type TrafficRouteCertificate } from '../src/render/trafficBlockClearance';
+import { createTrafficFullBoxIndex } from './support/trafficFullBoxOracle';
+import { extractGpuBuffers, uploadedWebSegmentBounds, uploadedWebRecordOffset, independentSourcePose, updateVolumeView } from './support/openCityTrafficCoverage';
+
+const SEED = 424242;
+// This ceiling applies to the new scalar proof. Runtime motion and brightness limits stay fixed.
+const WEB_SCALAR_DIRECTION_ERROR_CEILING = .002;
+
+function liveWebShaderMirror(shader: string, textureWidth: number): (data: ArrayLike<number>, curve: number, arc: number, time: number, speed: number, direction: number, fork: number, row: number, phase: number, seed: number) => { position: number[]; direction: number[] } {
+  const helpers: Record<string, (...args: number[]) => number> = {};
+  const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+  for (const name of ['quintic', 'quinticRate', 'forkBump', 'forkBumpRate']) {
+    const match = shader.match(new RegExp(`float ${name}\\s*\\(([^)]*)\\)\\s*\\{([^}]+)\\}`));
+    if (!match) throw new Error(`LAB-WEB-SHADER: missing${name}`);
+    const args = match[1]!.split(',').map(arg => arg.trim().replace(/^float\s+/, ''));
+    const body = match[2]!.replace(/float\s+(\w+)\s*=\s*([^;]+);/g, 'const $1 = fround($2);');
+    const execute = new Function(...args, 'clamp', 'fround', ...Object.keys(helpers), body) as (...args: unknown[]) => number;
+    const earlier = Object.values(helpers);
+    helpers[name] = (...values: number[]) => Math.fround(execute(...values, clamp, Math.fround, ...earlier));
+  }
+  const web = shader.split('void webPose(')[1]?.split('void ringPose(')[0];
+  if (!web) throw new Error('LAB-WEB-SHADER: missing live webPose');
+  const position = web.match(/pos\s*=\s*vec3\s*\(([\s\S]+?)\)\s*\+\s*spread\s*;/)?.[1]?.split(',');
+  const slope = web.match(/vec3\s+slope\s*=\s*vec3\s*\(([\s\S]+?)\)\s*;/)?.[1]?.split(',');
+  const spread = web.match(/vec3\s+spread\s*=\s*\(\s*vec3\s*\(([^)]*)\)\s*-\s*([-\d.]+)\s*\)\s*\*\s*([-\d.]+)\s*\*\s*([^;]+);/);
+  if (!spread || !position || !slope || position.length !== 3 || slope.length !== 3) throw new Error('LAB-WEB-SHADER: changed vector contract');
+  const declarations = [...web.matchAll(/float\s+(\w+)\s*=\s*([^;]+);/g)].map(match => `const ${match[1]} = fround(${match[2]});`).join('\n');
+  const body = `${declarations}\nconst offset = [${spread[1]}].map(x => fround(fround(x - ${spread[2]}) * ${spread[3]} * (${spread[4]})));\nreturn { position: [${position.join(',')}].map((x,i) => fround(x + offset[i])), direction: [${slope.join(',')}] };`;
+  const execute = new Function('w0', 'w1', 'w2', 'w3', 'w4', 'aImp', 'aFlow', 'aRoute', 'uTime', 'sin', 'cos', 'fract', 'fround', ...Object.keys(helpers), body) as (...args: unknown[]) => { position: number[]; direction: number[] };
+  return (data, curve, arc, time, speed, direction, fork, row, phase, seed) => {
+    const base = uploadedWebRecordOffset(curve, textureWidth);
+    const texel = (offset: number) => ({ x: data[base + offset]!, y: data[base + offset + 1]!, z: data[base + offset + 2]!, w: data[base + offset + 3]! });
+    const result = execute(texel(0), texel(4), texel(8), texel(12), texel(16), { y: arc, z: phase, w: seed }, { x: row, y: speed }, { y: fork, z: direction }, Math.fround(time),
+      (x: number) => Math.fround(Math.sin(x)), (x: number) => Math.fround(Math.cos(x)), (x: number) => Math.fround(x - Math.floor(x)), Math.fround, ...Object.values(helpers));
+    const norm = Math.hypot(...result.direction);
+    result.direction = result.direction.map(value => Math.fround(value / norm * direction));
+    return result;
+  };
+}
+
+describe('city traffic web proof', () => {
+  // @lab-runtime flierCoverageMatrix.test.ts#asserts whole-volume S2 grid presence gates with literal per-band per-region population floors
+  it('bounds every Float32 curve arc at spread corners and both fork paths against the full box set', () => {
+    const model = trafficWebModel(SEED);
+    const boxes = deriveBlockBoxes(SEED).map(b => new Box3(new Vector3(b.minX, b.minY, b.minZ), new Vector3(b.maxX, b.maxY, b.maxZ)));
+    const index = createTrafficFullBoxIndex(boxes);
+    const out = newTrafficWebPose();
+    const failures: string[] = [];
+    let samples = 0, envelopes = 0, nearBoxPairs = 0;
+    for (const curve of model.curves) for (let segment = 0; segment < TRAFFIC_WEB_SEGMENTS; segment += 1) {
+      const interval = trafficWebSegmentBounds(curve, segment);
+      const submitted = new Box3(new Vector3(interval.minX, interval.minY, interval.minZ), new Vector3(interval.maxX, interval.maxY, interval.maxZ));
+      const independent = uploadedWebSegmentBounds(model.data, curve.id, segment, TRAFFIC_WEB_SEGMENTS, model.textureWidth);
+      if (!submitted.clone().expandByScalar(TRAFFIC_WEB_FLOAT_MARGIN_M).containsBox(independent)) failures.push(`curve${curve.id}/segment${segment}: Float32 continuous envelope is omitted`);
+      const physical = submitted.clone().expandByScalar(curve.provenReachM + TRAFFIC_WEB_FLOAT_MARGIN_M);
+      for (const id of index.query(physical, 0)) {
+        nearBoxPairs += 1;
+        if (boxes[id]!.intersectsBox(physical)) failures.push(`curve${curve.id}/segment${segment}: physical envelope contacts box${id}`);
+      }
+      const sampled = submitted.clone().expandByScalar(TRAFFIC_WEB_FLOAT_MARGIN_M);
+      for (let step = 0; step <= 16; step += 1) for (const forkBits of [0, 1]) for (const row of [0, 1]) for (const phase of [0, 1]) for (const seed of [0, 1]) {
+        const arc = (segment + step / 16) / TRAFFIC_WEB_SEGMENTS;
+        evaluateTrafficWebPose(model.data, curve.id, arc, 0, 120, 1, forkBits, row, phase, seed, out);
+        if (out.x < sampled.min.x || out.x > sampled.max.x || out.y < sampled.min.y || out.y > sampled.max.y || out.z < sampled.min.z || out.z > sampled.max.z) failures.push(`curve${curve.id}/segment${segment}/u${arc}: sample leaves its continuous envelope`);
+        samples += 1;
+      }
+      envelopes += 1;
+    }
+    expect(model.curveCount, 'LAB-WEB-CURVES: real seeded curves are present').toBeGreaterThan(0);
+    expect(boxes.length, 'LAB-WEB-BOXES: authoritative collision boxes are present').toBeGreaterThan(0);
+    expect(samples, 'LAB-WEB-SAMPLES: real curve poses are present').toBeGreaterThan(0);
+    expect(envelopes).toBe(model.curveCount * TRAFFIC_WEB_SEGMENTS);
+    expect(samples).toBe(model.curveCount * TRAFFIC_WEB_SEGMENTS * 17 * 16);
+    expect(failures).toEqual([]);
+    console.log(`WEB ENVELOPES: authoredCurves=${model.curveCount}, envelopes=${envelopes}, poseSamples=${samples}, fullBoxPairs=${nearBoxPairs}, floatMarginM=${TRAFFIC_WEB_FLOAT_MARGIN_M}`);
+  }, 120000);
+
+  // @lab-runtime flierCoverageMatrix.test.ts#asserts whole-volume S2 grid presence gates with literal per-band per-region population floors
+  it('keeps the uploaded curve seam and both fork merge ends continuous', () => {
+    const model = trafficWebModel(SEED), epsilon = 1e-7;
+    const a = newTrafficWebPose(), b = newTrafficWebPose(), base = newTrafficWebPose();
+    const failures: string[] = [];
+    let edges = 0, merges = 0, movingCurves = 0;
+    for (const curve of model.curves) {
+      evaluateTrafficWebPose(model.data, curve.id, .19, 0, curve.nominalSpeedMps, 1, 0, .5, .5, .5, a);
+      evaluateTrafficWebPose(model.data, curve.id, .19, curve.lengthM / curve.nominalSpeedMps * .07, curve.nominalSpeedMps, 1, 0, .5, .5, .5, b);
+      if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > .01) movingCurves += 1;
+      for (const direction of [-1, 1]) {
+      const record = uploadedWebRecordOffset(curve.id, model.textureWidth);
+      const start = model.data[record + 11]!, length = model.data[record + 15]!;
+      for (const edge of [0, start, start + length]) {
+        evaluateTrafficWebPose(model.data, curve.id, edge - epsilon, 0, 120, direction, 1, .5, .5, .5, a);
+        evaluateTrafficWebPose(model.data, curve.id, edge + epsilon, 0, 120, direction, 1, .5, .5, .5, b);
+        const positionStep = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+        const directionStep = Math.hypot(a.dx - b.dx, a.dy - b.dy, a.dz - b.dz);
+        if (positionStep >= .01) failures.push(`curve${curve.id}/direction${direction}/edge${edge}: position exceeds the1cm edge ceiling`);
+        evaluateTrafficWebPose(model.data, curve.id, edge - epsilon / 100, 0, 120, direction, 1, .5, .5, .5, a);
+        evaluateTrafficWebPose(model.data, curve.id, edge + epsilon / 100, 0, 120, direction, 1, .5, .5, .5, b);
+        const fineDirectionStep = Math.hypot(a.dx - b.dx, a.dy - b.dy, a.dz - b.dz);
+        if (fineDirectionStep > directionStep * .011 + 1e-10) failures.push(`curve${curve.id}/direction${direction}/edge${edge}: direction does not converge at the edge`);
+        edges += 1;
+      }
+      for (const fork of [0, 1]) {
+        evaluateTrafficWebPose(model.data, curve.id, 0, 0, 120, direction, fork, .5, .5, .5, a);
+        evaluateTrafficWebPose(model.data, curve.id, 1, 0, 120, direction, fork, .5, .5, .5, b);
+        if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1e-6 || Math.hypot(a.dx - b.dx, a.dy - b.dy, a.dz - b.dz) > 1e-6) failures.push(`curve${curve.id}/direction${direction}/fork${fork}: exact seam does not close`);
+      }
+      for (const edge of [start, start + length]) {
+        evaluateTrafficWebPose(model.data, curve.id, edge, 0, 120, direction, 1, .5, .5, .5, a);
+        evaluateTrafficWebPose(model.data, curve.id, edge, 0, 120, direction, 0, .5, .5, .5, base);
+        if (Math.hypot(a.x - base.x, a.y - base.y, a.z - base.z) > 1e-6 || Math.hypot(a.dx - base.dx, a.dy - base.dy, a.dz - base.dz) > 1e-6) failures.push(`curve${curve.id}/direction${direction}/edge${edge}: fork does not rejoin the main path`);
+        merges += 1;
+      }
+    }
+    }
+    expect(movingCurves, 'LAB-WEB-MOTION: real curves move over positive elapsed time').toBeGreaterThanOrEqual(1);
+    expect(movingCurves).toBe(model.curveCount);
+    expect(edges, 'LAB-WEB-EDGES: real seams and fork edges are present').toBeGreaterThan(0);
+    expect(edges).toBe(model.curveCount * 2 * 3);
+    expect(merges).toBe(model.curveCount * 2 * 2);
+    expect(failures).toEqual([]);
+    console.log(`WEB EDGES: seamsAndEdges=${edges}, exactForkMerges=${merges}`);
+  });
+
+  it('rejects malformed world-cube tubes through the real full-box checker', () => {
+    const model = trafficWebModel(SEED), obstacles = deriveTrafficCorridorObstacles(SEED);
+    const tube = trafficWebTube(model.curves[0]!, 0, Object.freeze([0, 1]), model.curves[0]!.provenReachM);
+    expect(model.curveCount, 'LAB-WEB-TUBE-POPULATION: real certified curve is present').toBeGreaterThan(0);
+    expect(obstacles.componentCount, 'LAB-WEB-TUBE-BOXES: real authoritative boxes are present').toBeGreaterThan(0);
+    expect(trafficTubeWorldCubeBlocker(obstacles, tube), 'Healthy control clears the full box set').toBeNull();
+    const faults: ReadonlyArray<Partial<TrafficRouteTube>> = [
+      { nativeIds: [1, 0] }, { nativeIds: [] }, { nativeIds: [0, 0] }, { sourceIds: [0] }, { lapParity: 'even' },
+      { reachM: 0 }, { minX: tube.maxX + 1 }, { arcStartM: NaN },
+    ];
+    for (const fault of faults) expect(() => trafficTubeWorldCubeBlocker(obstacles, { ...tube, ...fault } as TrafficRouteTube)).toThrow('SKYRIVER_TRAFFIC_ROUTE_TUBE_INVALID');
+    expect(trafficTubeWorldCubeBlocker(obstacles, tube), 'Restored control clears the full box set').toBeNull();
+  });
+
+  it('binds actual uploaded world records and complete web certificate counts', () => {
+    const traffic = createSkyriverTraffic({ seed: SEED, quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 }, maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors, impostorPlacement: 'city', cityWebCount: TRAFFIC_WEB_SOURCE_COUNT });
+    try {
+      const buffers = extractGpuBuffers(traffic, SEED), model = trafficWebModel(SEED);
+      const texture = buffers.material.uniforms.uWebs!.value as DataTexture;
+      const certificate = buffers.geometry.userData.trafficRouteCertificate as TrafficRouteCertificate & {
+        webs: readonly { curveId: number; sourceCount: number; arcTubeCount: number }[];
+        webVolume: { curveCount: number; populatedCells: number; cellCount: number; componentCount: number; ownerDigest: string; segmentsPerCurve: number };
+      };
+      expect(texture).toBeInstanceOf(DataTexture);
+      expect(texture.type).toBe(FloatType); expect(texture.format).toBe(RGBAFormat);
+      expect([texture.minFilter, texture.magFilter]).toEqual([NearestFilter, NearestFilter]);
+      expect(texture.flipY).toBe(false); expect(texture.generateMipmaps).toBe(false);
+      expect(Array.from(texture.image.data)).toEqual(Array.from(model.data));
+      expect(model.curveCount, 'LAB-WEB-TEXTURE-POPULATION: packed real curves are present').toBeGreaterThanOrEqual(1);
+      expect(texture.image.width, 'Web texture exceeds the minimum device extent').toBeLessThanOrEqual(2048);
+      expect(texture.image.height, 'Web texture exceeds the minimum device extent').toBeLessThanOrEqual(2048);
+      expect(texture.image.width % 5, 'Packed row contains complete five-texel records').toBe(0);
+      expect(texture.image.height).toBe(Math.ceil(model.curveCount / (texture.image.width / 5)));
+      expect([model.textureWidth, model.textureHeight]).toEqual([texture.image.width, texture.image.height]);
+      expect(texture.image.data.length).toBe(texture.image.width * texture.image.height * 4);
+      expect(buffers.material.defines.WEB_CURVES_PER_ROW).toBe(texture.image.width / 5);
+      expect(buffers.material.defines.WEB_TEXELS_PER_CURVE).toBe(5);
+      const shader = buffers.material.vertexShader.replace(/\s+/g, '');
+      expect(shader).toContain('intwebRow=curve/WEB_CURVES_PER_ROW;');
+      expect(shader).toContain('intwebColumn=(curve-webRow*WEB_CURVES_PER_ROW)*WEB_TEXELS_PER_CURVE;');
+      expect(shader).toContain('returndot(toCentre,toCentre)>limit*limit;');
+      expect(shader).toContain('if(webCurveBeyondZeroLight(int(aRoute.x+0.5)))');
+      const paddingMatch = buffers.material.vertexShader.match(/float limit = uFarFalloff\.y \+ radius \+ ([\d.]+);/);
+      if (!paddingMatch) throw new Error('LAB-WEB-RANGE-GATE: missing live radius margin');
+      const rangePaddingM = Number(paddingMatch[1]);
+      expect(rangePaddingM, 'LAB-WEB-RANGE-MARGIN: physical range margin is present').toBeGreaterThanOrEqual(3);
+      expect(rangePaddingM).toBe(TRAFFIC_WEB_FLOAT32_DRIFT_ALLOWANCE_M + TRAFFIC_WEB_FLOAT_MARGIN_M);
+      const actualWebData: unknown = texture.image.data;
+      if (!(actualWebData instanceof Float32Array)) throw new Error('LAB-WEB-RANGE-GATE: live texture data must use Float32');
+      const curveFitsRangeSphere = (curveId: number): boolean => {
+        const data = actualWebData;
+        const base = uploadedWebRecordOffset(curveId, texture.image.width);
+        const extent = [0, 1, 2].map(axis => Math.abs(data[base + 4 + axis]!)
+          + Math.abs(data[base + 8 + axis]!) + Math.abs(data[base + 12 + axis]!) + data[base + 16]!);
+        return Math.hypot(...extent) <= data[base + 19]! + rangePaddingM;
+      };
+      let rangeSphereChecks = 0;
+      const rangeSphereFailures: number[] = [];
+      for (const curve of model.curves) {
+        expect(trafficWebRecordOffset(curve.id)).toBe(uploadedWebRecordOffset(curve.id, texture.image.width));
+        if (!curveFitsRangeSphere(curve.id)) rangeSphereFailures.push(curve.id);
+        rangeSphereChecks += 1;
+      }
+      expect(rangeSphereChecks, 'LAB-WEB-RANGE-POPULATION: actual uploaded continuous curves are present').toBeGreaterThanOrEqual(1);
+      expect(rangeSphereChecks).toBe(model.curveCount);
+      expect(rangeSphereFailures, 'The zero-light gate must contain every full uploaded curve').toEqual([]);
+      const firstRadiusOffset = uploadedWebRecordOffset(0, texture.image.width) + 19;
+      const firstRadius = actualWebData[firstRadiusOffset]!;
+      try {
+        actualWebData[firstRadiusOffset] = 0;
+        expect(curveFitsRangeSphere(0), 'The real texture radius mutation must fail the same range gate companion').toBe(false);
+      } finally { actualWebData[firstRadiusOffset] = firstRadius; }
+      expect(curveFitsRangeSphere(0), 'The restored real texture must pass the range gate companion').toBe(true);
+      const idsByCurve = new Map<number, number[]>();
+      for (let local = 0; local < buffers.attrs.count; local += 1) if (buffers.attrs.streamArcPhaseSeed[local * 4] === IMPOSTOR_WEB_PATH) {
+        const curve = buffers.attrs.route[local * 4]!;
+        const ids = idsByCurve.get(curve) ?? []; ids.push(local); idsByCurve.set(curve, ids);
+      }
+      const nativeCount = [...idsByCurve.values()].reduce((sum, ids) => sum + ids.length, 0);
+      const classPopulationCounts = TRAFFIC_WEB_CLASSES.map(() => 0);
+      for (const [curve, ids] of idsByCurve) classPopulationCounts[model.curves[curve]!.classIndex]! += ids.length;
+      expect(nativeCount, 'LAB-UPLOADED-WEB-POPULATION: real uploaded rows are present').toBeGreaterThanOrEqual(1);
+      for (const [classIndex, sourceCount] of classPopulationCounts.entries()) if (model.classCurveCounts[classIndex]! > 0) {
+        expect(sourceCount, `LAB-CLASS-POPULATION: uploaded class${TRAFFIC_WEB_CLASSES[classIndex]!.name} has a real source`).toBeGreaterThanOrEqual(1);
+      }
+      console.log(`WEB UPLOADED ALLOCATION: rows=${nativeCount}, occupiedCurves=${idsByCurve.size}, authoredCurves=${model.curveCount}, classSourceCounts=${JSON.stringify(classPopulationCounts)}`);
+
+      const hullMeshes = traffic.objects.filter((object): object is InstancedMesh => object instanceof InstancedMesh);
+      const hullReach = hullMeshes.map(mesh => {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        const b = mesh.geometry.boundingBox!;
+        return Math.max(...[b.min.x, b.max.x].flatMap(x => [b.min.y, b.max.y].flatMap(y => [b.min.z, b.max.z].map(z => Math.hypot(x,y,z)))));
+      });
+      const lampReach = TRAFFIC_APPEARANCE_PROFILES.map(profile => Math.max(...[profile.front, profile.rear].map(lamp =>
+        Math.hypot(lamp.zM,lamp.yM) + (lamp.kind === 'pair' ? Math.abs(lamp.centreXM) : 0) + lamp.widthM/2 + lamp.heightM/2)));
+      let physicalSources = 0, compactSources = 0, worldBusSources = 0;
+      let maximumBaseTurnRateRadS = 0, minimumWorldSpeedMps = Infinity;
+      for (const [curveId, ids] of idsByCurve) {
+        const curve = model.curves[curveId]!, record = uploadedWebRecordOffset(curveId, texture.image.width);
+        const packedReach = texture.image.data[record + 17]!;
+        expect(Math.fround(curve.maxSourceReachM)).toBe(packedReach);
+        expect(texture.image.data[record + 16]).toBe(Math.fround(curve.spreadM));
+        expect(texture.image.data[record + 18]).toBe(curve.classIndex);
+        expect(texture.image.data[record + 19]).toBe(Math.fround(curve.boundRadiusM));
+        const declaredClass = TRAFFIC_WEB_CLASSES[curve.classIndex]!;
+        expect(curve.className).toBe(declaredClass.name);
+        expect(curve.provenReachM).toBeCloseTo(curve.maxSourceReachM + TRAFFIC_WEB_FLOAT32_DRIFT_ALLOWANCE_M, 12);
+        for (const id of ids) {
+          const packed = buffers.attrs.appearance[id]!, profile = Math.floor(packed), scale = (packed-profile)*8;
+          const speed = buffers.attrs.flow[id * 4 + 1]!;
+          const data = texture.image.data;
+          const baseTurnRate = speed / data[record + 3]! * 2 * Math.PI
+            * Math.hypot(Math.max(data[record + 4]!, data[record + 6]!), data[record + 5]!)
+            / Math.min(data[record + 4]!, data[record + 6]!);
+          maximumBaseTurnRateRadS = Math.max(maximumBaseTurnRateRadS, baseTurnRate);
+          minimumWorldSpeedMps = Math.min(minimumWorldSpeedMps, speed);
+          if (profile === 4) {
+            expect(scale, 'World bus uses the existing minimum physical scale').toBe(1.5);
+            worldBusSources += 1;
+          }
+          expect(scale, 'Uploaded source keeps its physical size regime').toBeGreaterThanOrEqual(1.5);
+          expect(scale).toBeLessThanOrEqual(2.5);
+          expect(hullReach[profile]! * scale, `curve${curveId}/native${id}: real hull exceeds declared reach`).toBeLessThanOrEqual(packedReach);
+          expect(lampReach[profile]! * scale + .05, `curve${curveId}/native${id}: real lamps exceed declared reach`).toBeLessThanOrEqual(packedReach);
+          if (curve.profile !== null) {
+            expect(profile).toBe(curve.profile); expect(scale).toBe(curve.scale);
+            expect(packedReach, 'Compact curve retains its own reach ceiling').toBe(Math.fround(5.2));
+            expect(profile, 'Compact curve uses the existing van profile').toBe(3);
+            expect(scale, 'Compact curve uses the declared physical size').toBe(1.5);
+            compactSources += 1;
+          }
+          physicalSources += 1;
+        }
+      }
+      expect(physicalSources, 'LAB-WEB-PHYSICAL-SOURCES: actual hull and lamp profiles are present').toBeGreaterThanOrEqual(1);
+      expect(compactSources, 'LAB-COMPACT-POPULATION: actual compact sources are present').toBeGreaterThanOrEqual(1);
+      expect(worldBusSources, 'LAB-WORLD-BUS-POPULATION: actual bus profiles are present').toBeGreaterThanOrEqual(1);
+      expect(minimumWorldSpeedMps, 'LAB-WORLD-MOTION: every uploaded world source moves').toBeGreaterThan(0);
+      expect(maximumBaseTurnRateRadS, 'LAB-WORLD-TURN-POPULATION: uploaded turn motion is present').toBeGreaterThan(0);
+      expect(maximumBaseTurnRateRadS, 'Actual Float32 base-curve turn rate keeps its limit').toBeLessThanOrEqual(TRAFFIC_WEB_BASE_TURN_LIMIT_RAD_S + 0.00001);
+      expect(physicalSources).toBe(nativeCount);
+
+      const shaderMirror = liveWebShaderMirror(buffers.material.vertexShader, texture.image.width);
+      const cpu = newTrafficWebPose();
+      const parityFaults: string[] = [];
+      let shaderSamples = 0, maximumPoseDeltaM = 0, maximumDirectionDelta = 0;
+      for (const [curve, ids] of idsByCurve) for (const id of ids) for (const time of [0, 17, 1200]) {
+        const data = texture.image.data;
+        const arc = buffers.attrs.streamArcPhaseSeed[id * 4 + 1]!, speed = buffers.attrs.flow[id * 4 + 1]!;
+        const row = buffers.attrs.flow[id * 4]!, phase = buffers.attrs.streamArcPhaseSeed[id * 4 + 2]!, seed = buffers.attrs.streamArcPhaseSeed[id * 4 + 3]!;
+        const fork = buffers.attrs.route[id * 4 + 1]!, direction = buffers.attrs.route[id * 4 + 2]!;
+        const gpu = shaderMirror(data, curve, arc, time, speed, direction, fork, row, phase, seed);
+        evaluateTrafficWebPose(data, curve, arc, time, speed, direction, fork, row, phase, seed, cpu);
+        const poseDelta = Math.hypot(cpu.x - gpu.position[0]!, cpu.y - gpu.position[1]!, cpu.z - gpu.position[2]!);
+        const directionDelta = Math.hypot(cpu.dx - gpu.direction[0]!, cpu.dy - gpu.direction[1]!, cpu.dz - gpu.direction[2]!);
+        maximumPoseDeltaM = Math.max(maximumPoseDeltaM, poseDelta); maximumDirectionDelta = Math.max(maximumDirectionDelta, directionDelta);
+        if (!Number.isFinite(poseDelta) || !Number.isFinite(directionDelta) || poseDelta >= 2 || directionDelta >= WEB_SCALAR_DIRECTION_ERROR_CEILING) parityFaults.push(`native${id}/curve${curve}/t${time}/fork${fork}/direction${direction}: poseDeltaM${poseDelta}, directionDelta${directionDelta}`);
+        shaderSamples += 1;
+      }
+      expect(shaderSamples, 'LAB-WEB-SHADER-SAMPLES: actual uploaded records reach the live shader expression mirror').toBeGreaterThan(0);
+      expect(shaderSamples).toBe(nativeCount * 3);
+      expect(maximumDirectionDelta, 'Live scalar direction agreement ceiling').toBeLessThan(WEB_SCALAR_DIRECTION_ERROR_CEILING);
+      expect(parityFaults).toEqual([]);
+      console.log(`WEB SHADER MIRROR: samples=${shaderSamples}, maximumPoseDeltaM=${maximumPoseDeltaM}, maximumDirectionDelta=${maximumDirectionDelta}, maximumTimeS=1200; this is a scalar expression mirror, not a GPU raster`);
+
+      expect(nativeCount, 'LAB-UPLOADED-WEB-POPULATION: real uploaded web sources are present').toBeGreaterThan(0);
+      expect(certificate.webVolume).toEqual({ curveCount: model.curveCount, populatedCells: new Set(model.curves.map(curve => curve.cell)).size,
+        cellCount: TRAFFIC_WEB_CELL_COUNT, componentCount: deriveBlockBoxes(SEED).length,
+        ownerDigest: deriveTrafficCorridorObstacles(SEED).ownerDigest, segmentsPerCurve: TRAFFIC_WEB_SEGMENTS,
+        textureWidth: texture.image.width, textureHeight: texture.image.height,
+        classCurveCounts: TRAFFIC_WEB_CLASSES.map((_, index) => model.curves.filter(curve => curve.classIndex === index).length) });
+      expect(certificate.webs.map(proof => proof.curveId)).toEqual([...idsByCurve.keys()].sort((a, b) => a - b));
+      let tubes = 0;
+      const covered = new Map<number, Set<number>>();
+      certificate.forEachTube(tube => {
+        if (tube.footprintKind !== 'gpu-lamp-world-cube') return;
+        const curve = Math.floor(tube.routeId / TRAFFIC_WEB_SEGMENTS), segment = tube.routeId % TRAFFIC_WEB_SEGMENTS;
+        expect(tube.nativeIds).toEqual(idsByCurve.get(curve));
+        const segments = covered.get(curve) ?? new Set<number>();
+        expect(segments.has(segment), 'A web arc is duplicated').toBe(false); segments.add(segment); covered.set(curve, segments);
+        tubes += 1;
+      });
+      expect(tubes, 'LAB-UPLOADED-WEB-TUBES: real replayed web arcs are present').toBeGreaterThan(0);
+      expect(tubes).toBe(idsByCurve.size * TRAFFIC_WEB_SEGMENTS);
+      for (const proof of certificate.webs) {
+        expect(proof.sourceCount).toBe(idsByCurve.get(proof.curveId)!.length);
+        expect(proof.arcTubeCount).toBe(TRAFFIC_WEB_SEGMENTS); expect(covered.get(proof.curveId)?.size).toBe(TRAFFIC_WEB_SEGMENTS);
+      }
+      expect(certificate.webs.reduce((sum, proof) => sum + proof.sourceCount, 0)).toBe(nativeCount);
+      console.log(`WEB CERTIFICATE: uploadedSources=${nativeCount}, curves=${idsByCurve.size}, arcTubes=${tubes}, volumeCells=${certificate.webVolume.populatedCells}/${certificate.webVolume.cellCount}`);
+    } finally { traffic.dispose(); }
+  }, 120000);
+
+  it('uploads every changed native state and pose row through camera and tier changes', () => {
+    const traffic = createSkyriverTraffic({ seed: SEED, quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 }, maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors, impostorPlacement: 'city', cityWebCount: TRAFFIC_WEB_SOURCE_COUNT });
+    const buffers = extractGpuBuffers(traffic, SEED);
+    const view = new PerspectiveCamera(62, 1280 / 720, .1, 14000);
+    const state = buffers.geometry.getAttribute('aTwinState') as InstancedBufferAttribute;
+    const pose = buffers.geometry.getAttribute('aTwinPose') as InstancedBufferAttribute;
+    let changedStateRows = 0, changedPoseRows = 0, clearedNativeRows = 0, nativeObservations = 0, steps = 0;
+    const failures: string[] = [];
+    const timeline = [
+      { time: 0, tier: 'high', distance: 33 }, { time: 1.3, tier: 'high', distance: 33 },
+      { time: 1.4, tier: 'high', distance: 5000 }, { time: 1.5, tier: 'low', distance: 33 },
+      { time: 2.9, tier: 'low', distance: 33 }, { time: 3, tier: 'high', distance: 5000 },
+      { time: 4.5, tier: 'high', distance: 33 },
+    ] as const;
+    const covered = (attribute: InstancedBufferAttribute, first: number, width: number, previousVersion: number): boolean => {
+      if (attribute.version <= previousVersion) return false;
+      // Three.js uploads the full buffer when the dirty attribute has no explicit ranges.
+      if (attribute.updateRanges.length === 0) return true;
+      return attribute.updateRanges.some(range => range.start <= first && range.start + range.count >= first + width);
+    };
+    try {
+      for (const step of timeline) {
+        const beforeState = state.array.slice(), beforePose = pose.array.slice();
+        const stateVersion = state.version, poseVersion = pose.version;
+        const quality = TRAFFIC_QUALITY_TIERS[step.tier];
+        traffic.setQuality({ ...quality, carCount: Math.min(64, quality.carCount), thrusterBudget: Math.min(64, quality.thrusterBudget) });
+        const source = independentSourcePose(buffers, 0, step.time);
+        view.position.set(source.x, source.y, source.z + step.distance);
+        view.lookAt(source.x, source.y, source.z);
+        updateVolumeView(traffic, view, step.time);
+        for (let local = 0; local < buffers.attrs.count; local += 1) {
+          const id = buffers.cpuCount + local, stateOffset = id * 4, poseOffset = id * 16;
+          if (state.getZ(id) > 0 && id < buffers.geometry.instanceCount) nativeObservations += 1;
+          const stateChanged = [0, 1, 2, 3].some(component => state.array[stateOffset + component] !== beforeState[stateOffset + component]);
+          let poseChanged = false;
+          for (let component = 0; component < 16; component += 1) if (pose.array[poseOffset + component] !== beforePose[poseOffset + component]) { poseChanged = true; break; }
+          if (beforeState[stateOffset + 2]! > 0 && state.getZ(id) === 0) clearedNativeRows += 1;
+          if (stateChanged) {
+            changedStateRows += 1;
+            if (!covered(state, stateOffset, 4, stateVersion)) failures.push(`t${step.time}/native${local}: changed state row is absent from the dirty upload`);
+          }
+          if (poseChanged) {
+            changedPoseRows += 1;
+            if (!covered(pose, poseOffset, 16, poseVersion)) failures.push(`t${step.time}/native${local}: changed pose row is absent from the dirty upload`);
+          }
+        }
+        steps += 1;
+      }
+      expect(nativeObservations, 'LAB-SPARSE-NATIVE-POPULATION: actual submitted native rows are present').toBeGreaterThanOrEqual(1);
+      expect(clearedNativeRows, 'LAB-SPARSE-CLEAR-POPULATION: real native rows leave the near view').toBeGreaterThanOrEqual(1);
+      expect(changedStateRows, 'LAB-SPARSE-STATE-CHANGES: real native state changes are present').toBeGreaterThanOrEqual(1);
+      expect(changedPoseRows, 'LAB-SPARSE-POSE-CHANGES: real native pose changes are present').toBeGreaterThanOrEqual(1);
+      expect(steps).toBe(7);
+      expect(failures).toEqual([]);
+      console.log(`SPARSE NATIVE UPLOADS: steps=${steps}, nativeObservations=${nativeObservations}, clearedRows=${clearedNativeRows}, changedStateRows=${changedStateRows}, changedPoseRows=${changedPoseRows}; this checks dirty CPU upload ranges, not GL readback`);
+    } finally { traffic.dispose(); }
+  }, 120000);
+
+});

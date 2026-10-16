@@ -168,7 +168,7 @@ describe('R41 permanent tower census', () => {
     expect(migration.bindingStatus, 'the pinned input must come from a sealed source').toBe('bound');
     // The source input manifest is pinned exactly. A new or removed source input must be
     // re-recorded by name, never absorbed by a range.
-    expect(migration.boundSourceFileCount, 'exact source input count with control mapping').toBe(84);
+    expect(migration.boundSourceFileCount, 'T4 source inputs include controls and traffic webs').toBe(85);
     for (const runtime of ['node', 'browser'] as const) {
       expect(migration.boundSourceManifestDigest, runtime).toBe(sealedSourceDigest(runtime));
       expect(migration.sealedSourceManifestDigest, runtime).toBe(sealedSourceDigest(runtime));

@@ -3,9 +3,9 @@
   "migrationName": "D3 source-input pin migration",
   "provenance": "The permanent R41 census pinned the raw presented lot nodes that fed the physical recipe, taken with native Math. Production now pins its transcendental boundary, so some node dimensions moved by small computed amounts. This record keeps the historical input and adds the new pinned input beside it, with an exact before and after word per changed field. It replays no baseline capture and rewrites no past imagery.",
   "seed": 424242,
-  "boundSourceManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
-  "boundSourceFileCount": 84,
-  "sealedSourceManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
+  "boundSourceManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
+  "boundSourceFileCount": 85,
+  "sealedSourceManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
   "bindingStatus": "bound",
   "sourceManifestParseBoundary": "computeSourceManifest from games/skyriver-demo/tools/generate-city-snapshot.cjs, the same authority tests/r40GraphOracle.test.ts binds through tests/support/r40AssetOracle.ts",
   "oldCohort": {
@@ -7681,5 +7681,42 @@
       "maskFile": "tower-210-r41-mask.png",
       "maskSha256": "51e0c87f8e2d8aef41e46783c2a9ba4ae70498a660e86f6c3d5a2b2f7970cc15"
     }
-  ]
+  ],
+  "sourceRebindingReceipt": {
+    "schema": "r36/t3-source-rebinding/v1",
+    "stage": "open-city-t4-traffic-webs",
+    "priorD3ManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
+    "priorRetainedManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
+    "currentManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
+    "sourceRebindCount": 6,
+    "sourceManifestRecordCount": 85,
+    "sourceReboundPaths": [
+      "src/main.ts",
+      "src/render/traffic.ts",
+      "src/render/trafficBlockClearance.ts",
+      "src/render/trafficStreams.ts",
+      "src/render/trafficTypes.ts",
+      "src/render/trafficWebs.ts"
+    ],
+    "idempotentRepeat": false,
+    "historicalCaptureProofRetained": true,
+    "verification": {
+      "freshProcesses": 2,
+      "equalBytes": true,
+      "equalValues": true,
+      "resultSha256": "2a36153de3187b3b5c1190945ef455b8951f4271411d5e4323286c907897fccb",
+      "physicalLayoutSignature": "8eb64309695b5d05339f1446ef08665d6b41b50eb60f6c9ed7c330d015230333",
+      "legacySeedCount": 5,
+      "legacySourceCount": 69540,
+      "authoringSeedCount": 5,
+      "authoringInputCount": 64,
+      "censusFloors": {
+        "legacySeedCount": 5,
+        "legacySourceInventoryCount": 69540,
+        "authoringSeedCount": 5,
+        "authoringInputCount": 64
+      }
+    },
+    "captureStatus": "Metadata-only source rebind. No browser or GPU capture was made."
+  }
 }

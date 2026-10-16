@@ -3,7 +3,7 @@
   "reason": "Pinned math changes branch results before crown carving. Some stage dimensions change by metres. The old authoring fixture stays unchanged. The independent fit and contact rules still apply.",
   "oldFixturePath": "tests/fixtures/r36-resolved-art-before.json",
   "oldFixtureSha256": "d196e2f0feff1d5fe5bbf086d493eba2569d1dfb42c6ddfbc9f54ddfb64f88a6",
-  "boundSourceManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
+  "boundSourceManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -52,8 +52,8 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "7db265b2a37372e3e0865712910cec9911fd016624b422ed1e36b2292a87d55a",
-      "byteLength": 62336
+      "sha256": "7200668310fabc5a3acf9f0762a0e3c1c5df2b5987a72dd8ffc4e201375a28eb",
+      "byteLength": 62640
     },
     {
       "path": "src/render/atmosphere.ts",
@@ -232,8 +232,8 @@
     },
     {
       "path": "src/render/traffic.ts",
-      "sha256": "bd193c7b3f0b47a573d8267ab0ebbb38d77c4f4022bce56e5feda4ada6a9386c",
-      "byteLength": 235329
+      "sha256": "9dd720be9ea0417e08b8825a08503645ea5aa949870c6ca183b04ab7730ce4ff",
+      "byteLength": 262054
     },
     {
       "path": "src/render/trafficAppearance.ts",
@@ -247,8 +247,8 @@
     },
     {
       "path": "src/render/trafficBlockClearance.ts",
-      "sha256": "346d9bda4f08f9d6d1e1f356f9fb203932b3afed8ac07161d738855809db4c60",
-      "byteLength": 63480
+      "sha256": "23c55886e890827412dce8538257e2b1653e7f708e37497cb08b0478e697c476",
+      "byteLength": 70344
     },
     {
       "path": "src/render/trafficProjection.ts",
@@ -257,13 +257,18 @@
     },
     {
       "path": "src/render/trafficStreams.ts",
-      "sha256": "aed0aa559f906dadcfb28419083174f8b1c94bbd3822a4b5725722b4d90ec416",
-      "byteLength": 67714
+      "sha256": "e115f27b6ff25bf97c7ec6ecb6207315faa769a445422bba50adac141567a933",
+      "byteLength": 84439
     },
     {
       "path": "src/render/trafficTypes.ts",
-      "sha256": "73c154101403a349feabff554396d2dae3685c0ad875b660f207b6d7d5ebb5e9",
-      "byteLength": 10505
+      "sha256": "602d9647972355fb0b1919c4a26e3ae02887b5a534197ba480643b0416123bee",
+      "byteLength": 11263
+    },
+    {
+      "path": "src/render/trafficWebs.ts",
+      "sha256": "68c7cb2e2beac027e3008e359d11d1b99f7664b824446ae3694c287fc88b3c7b",
+      "byteLength": 73310
     },
     {
       "path": "src/render/volumeFog.ts",
@@ -11679,7 +11684,7 @@
     "freshProcesses": 2,
     "equalBytes": true,
     "equalValues": true,
-    "captureSha256": "cabca72503c1b8a329501265d2af21e0910ae95e42bf1e4cbae5a596bb0ac743",
+    "captureSha256": "aaac131c9a78f1d78124497cacebc25a692e514c2b4b00b69de3450205231fd1",
     "recorderSha256": "9bde73de793ea6cb330f44c424d6f2e721b41a5f269c5e00e17fc65641327e4a",
     "nativeMathControl": {
       "freshProcesses": 1,
@@ -11693,19 +11698,19 @@
     "captureSha256Scope": "Canonical source-rebound fixture envelope. The historical two-process capture remains identified by historicalCaptureSha256.",
     "sourceRebindingReceipt": {
       "schema": "r36/t3-source-rebinding/v1",
-      "stage": "open-city-t3-s2",
-      "priorD3ManifestDigest": "7b7d7fb9c966f8d4a137f04105e9001952c4fc38dfe763b9da14e75bccb26a5d",
-      "priorRetainedManifestDigest": "7b7d7fb9c966f8d4a137f04105e9001952c4fc38dfe763b9da14e75bccb26a5d",
-      "currentManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
+      "stage": "open-city-t4-traffic-webs",
+      "priorD3ManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
+      "priorRetainedManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
+      "currentManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
       "sourceRebindCount": 6,
-      "sourceManifestRecordCount": 84,
+      "sourceManifestRecordCount": 85,
       "sourceReboundPaths": [
-        "node_modules/@series-inc/rundot-syncplay/dist/index.js",
-        "node_modules/@series-inc/rundot-syncplay/package.json",
-        "package-lock.json",
-        "package.json",
-        "src/sim/identity.ts",
-        "src/sim/module-manifest.ts"
+        "src/main.ts",
+        "src/render/traffic.ts",
+        "src/render/trafficBlockClearance.ts",
+        "src/render/trafficStreams.ts",
+        "src/render/trafficTypes.ts",
+        "src/render/trafficWebs.ts"
       ],
       "idempotentRepeat": false,
       "historicalCaptureProofRetained": true,

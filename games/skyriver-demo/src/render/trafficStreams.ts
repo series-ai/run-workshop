@@ -34,9 +34,21 @@
  */
 import { packTrafficAppearance, unpackTrafficAppearance, TRAFFIC_APPEARANCE_PROFILES } from './trafficAppearance';
 import { CANYON_LOOP_LENGTH_M, warpCanyon, type WarpOut } from './canyonWarp';
+import {
+  TRAFFIC_WEB_BOUNDS,
+  evaluateTrafficWebPose,
+  newTrafficWebAssignment,
+  newTrafficWebPose,
+  trafficWebAssignment,
+  trafficWebModel,
+  type TrafficWebAssignment,
+  type TrafficWebModel,
+} from './trafficWebs';
 
 const TAU = Math.PI * 2;
 const L = CANYON_LOOP_LENGTH_M;
+const WEB_BUS_PROFILE = 4;
+const WEB_BUS_MAX_PHYSICAL_SCALE = 1.5;
 
 function fail(code: string): never {
   throw new Error(code);
@@ -102,12 +114,18 @@ const IMPOSTOR_LANE_SHARE = 0.1 / IMPOSTOR_EXISTING_SHARE;
 const IMPOSTOR_RING_SHARE = 0.2 / IMPOSTOR_EXISTING_SHARE;
 /** Path indices: streams and lanes use the baked table, then the world-space rings (14..19). */
 export const IMPOSTOR_PATH_COUNT = IMPOSTOR_PATHS.length + IMPOSTOR_RINGS.length;
+/**
+ * The reserved logical path of a city web car (20). One id covers every web, because the route a web
+ * car flies is a curve index carried in its own route attribute, not a row in a fixed table: the
+ * webs are seeded per city and there are several hundred of them (trafficWebs.ts).
+ */
+export const IMPOSTOR_WEB_PATH = IMPOSTOR_PATH_COUNT;
 
 /** R18 ring surge amplitude, metres. The canyon paths carry no surge since R21. */
 export const RING_SURGE_M = 110;
 
-/** A path's traffic class. Rings and GPU-only lanes carry no R21 speed band. */
-export type StreamClass = 'freight' | 'standard' | 'express' | 'lane' | 'ring';
+/** A path's traffic class. Rings, GPU-only lanes and city webs carry no R21 speed band. */
+export type StreamClass = 'freight' | 'standard' | 'express' | 'lane' | 'ring' | 'web';
 
 /** A normal cruise band, metres per second. Convoys run below it by design. */
 export interface SpeedBand {
@@ -128,17 +146,18 @@ export const SPEED_BANDS: Readonly<Record<'freight' | 'standard' | 'express', Sp
 
 /** The class of a logical path index. */
 export function streamClass(path: number): StreamClass {
-  if (path >= IMPOSTOR_PATH_COUNT || path < 0) fail('SKYRIVER_STREAM_PATH_OUT_OF_RANGE');
+  if (path > IMPOSTOR_WEB_PATH || path < 0) fail('SKYRIVER_STREAM_PATH_OUT_OF_RANGE');
+  if (path === IMPOSTOR_WEB_PATH) return 'web';
   if (path >= IMPOSTOR_PATHS.length) return 'ring';
   if (path >= STREAMS.length) return 'lane';
   const nominal = STREAMS[path]![5]!;
   return nominal <= 70 ? 'freight' : nominal >= 150 ? 'express' : 'standard';
 }
 
-/** The band of a logical path, or null when the path carries none (lanes and rings). */
+/** The band of a logical path, or null when the path carries none (lanes, rings and webs). */
 export function streamBand(path: number): SpeedBand | null {
   const kind = streamClass(path);
-  return kind === 'lane' || kind === 'ring' ? null : SPEED_BANDS[kind];
+  return kind === 'lane' || kind === 'ring' || kind === 'web' ? null : SPEED_BANDS[kind];
 }
 
 /** A canyon path, by name. The numeric rows above stay the single source of the values. */
@@ -508,6 +527,9 @@ export interface RenderTrafficModel {
   /** Per-car hash salt for the GPU impostor population and for the CPU cars. */
   readonly impostorSalt: number;
   readonly carSalt: number;
+  /** Per-car hash salt of the permanent city-web cohort. Its own channel, so the tour cohort's
+   * population is unchanged by the webs and neither cohort can read the other's choices. */
+  readonly webSalt: number;
 }
 
 /** Seeded integer hash to [0, 1) (the traffic.ts hash01, duplicated so this module stays standalone). */
@@ -846,6 +868,7 @@ function buildRenderTrafficModel(seed: number): RenderTrafficModel {
     table: bakeStreamPathTable(forks),
     impostorSalt: mix32(Math.imul(seed | 0, 0x2545f491) ^ 0x1f2e3d4c),
     carSalt: mix32(mix32(Math.imul(seed | 0, 0x2545f491) ^ 0x1f2e3d4c) ^ 0x3c6ef372),
+    webSalt: mix32(mix32(Math.imul(seed | 0, 0x2545f491) ^ 0x1f2e3d4c) ^ 0x5bd1e995),
   });
 }
 
@@ -964,6 +987,8 @@ export function carHops(index: number, salt: number, hopShare: number): boolean 
 export function sampleStreamFlow(model: RenderTrafficModel, input: FlowInput, out: FlowSample): void {
   const path = input.path;
   const kind = streamClass(path);
+  // A city web car's motion comes from the web model, never from the canyon flow sampler.
+  if (kind === 'web') fail('SKYRIVER_STREAM_FLOW_WEB_PATH');
   out.path = path;
   out.kind = kind;
   out.scatterRow = scatterRowOf(input.phase, input.appearanceSeed);
@@ -1076,7 +1101,8 @@ export function sampleWarpRow(table: StreamPathTable, f: number, out: WarpRowSam
   out.z = d[o0 + 1]! + (d[o1 + 1]! - d[o0 + 1]!) * fr;
   let c = d[o0 + 2]! + (d[o1 + 2]! - d[o0 + 2]!) * fr;
   let s = d[o0 + 3]! + (d[o1 + 3]! - d[o0 + 3]!) * fr;
-  const length = Math.hypot(c, s) || 1;
+  // sqrt of the sum of squares: the pinned profile shims hypot, and this runs for every canyon pose.
+  const length = Math.sqrt(c * c + s * s) || 1;
   c /= length;
   s /= length;
   out.cos = c;
@@ -1259,10 +1285,37 @@ export interface ImpostorCar {
   row: number;
   pulse: number;
   flow: FlowSample;
+  /** The city web route. Meaningful only while `path === IMPOSTOR_WEB_PATH`. */
+  web: TrafficWebAssignment;
 }
 
 export function newImpostorCar(): ImpostorCar {
-  return { path: 0, arc: 0, phase: 0, appearanceSeed: 0, row: 0, pulse: 0, flow: newFlowSample() };
+  return { path: 0, arc: 0, phase: 0, appearanceSeed: 0, row: 0, pulse: 0, flow: newFlowSample(),
+    web: newTrafficWebAssignment() };
+}
+
+/**
+ * Motion of one city web car, in the shape the canyon cars report. A web carries no baked row, no
+ * hop and no passing offset: its branch, direction and speed come from the web model.
+ */
+function webFlow(assignment: TrafficWebAssignment, out: FlowSample): void {
+  out.path = IMPOSTOR_WEB_PATH;
+  out.kind = 'web';
+  out.direction = assignment.direction;
+  out.sampledCruiseMps = assignment.speedMps;
+  out.convoy = false;
+  out.convoyRatio = 1;
+  out.effectiveMps = assignment.speedMps;
+  out.passAmplitudeM = 0;
+  out.passPeriodS = 0;
+  out.forkBits = assignment.forkBits;
+  out.hop = false;
+  out.hopTarget = IMPOSTOR_WEB_PATH;
+  out.bakedRowA = -1;
+  out.bakedRowB = -1;
+  out.hopStartM = 0;
+  out.hopRampM = 0;
+  out.scatterRow = 0;
 }
 
 let shareCache: { total: number; shares: number[] } | null = null;
@@ -1292,7 +1345,10 @@ export function deriveImpostorCar(model: RenderTrafficModel, index: number, out:
   const pick = h(FLOW_CHANNELS.path) * total;
   let k = 0;
   while (k < IMPOSTOR_PATH_COUNT - 1 && shares[k]! <= pick) k += 1;
-  // City traffic assigns the sky cohort to clear streams within the light range.
+  // City traffic assigns the sky cohort to clear streams within the light range. This is the tour
+  // cohort: its population, identity and tier fades are the ones every existing law was recorded
+  // against. The volume away from the tour is filled by the separate permanent city-web cohort
+  // below (deriveCityWebCar), not by moving tour cars out of the corridor.
   if (placement === 'city' && k >= IMPOSTOR_PATHS.length) {
     const cityEnd = shares[IMPOSTOR_PATHS.length - 1]!;
     const streamEnd = shares[STREAMS.length - 1]!;
@@ -1324,10 +1380,236 @@ export function deriveImpostorCar(model: RenderTrafficModel, index: number, out:
 }
 
 /**
+ * One permanent city-web car, from the web model and its index alone.
+ *
+ * This is the world cohort: it exists only under city placement, it is additional to the tour
+ * cohort, and it is the population that fills the declared volume away from the 12.8 km tour loop.
+ * Its route comes from the index itself, so any prefix of the cohort is spread over every stratum of
+ * the volume (trafficWebs.trafficWebAssignment).
+ */
+export function deriveCityWebCar(model: RenderTrafficModel, index: number, out: ImpostorCar): void {
+  if (!Number.isInteger(index) || index < 0) fail('SKYRIVER_IMPOSTOR_INDEX_INVALID');
+  const webs = trafficWebModel(model.seed);
+  const h = (channel: number): number => impostorHash((index + model.webSalt) | 0, channel);
+  trafficWebAssignment(webs, index, model.webSalt, out.web);
+  out.path = IMPOSTOR_WEB_PATH;
+  out.arc = out.web.arcU;
+  out.phase = h(FLOW_CHANNELS.phase);
+  out.appearanceSeed = h(FLOW_CHANNELS.appearance);
+  out.row = h(FLOW_CHANNELS.row);
+  out.pulse = out.web.pulse;
+  webFlow(out.web, out.flow);
+}
+
+/**
+ * Row order of the permanent world cohort: spatial, stable, and independent of the camera.
+ *
+ * Why the order matters. Every frame admits the web curves a camera can reach and writes the rows of
+ * their cars. The record of source `s` is a function of `s` alone, so the derivation interleaves
+ * classes and strata to spread any prefix over the whole volume; that is right for the population
+ * and wrong for the upload, because the rows of one curve then land all over the 86,000-row block
+ * and one dirty span covers almost the whole buffer.
+ *
+ * So the rows are permuted. The complete records are derived first, exactly as before, then placed
+ * at new rows: cars of one curve take consecutive rows, and curves near each other in the world take
+ * neighbouring runs. A camera then touches a few short row ranges instead of the whole block.
+ *
+ * The key is a 30-bit Morton code of the authored curve centre inside the declared flight bounds,
+ * 10 bits an axis. It uses the model and the bounds only, so it is the same on every machine and in
+ * every frame, and it never reads a camera.
+ *
+ * Determinism. The curves are ordered by a three-pass radix sort of the key, which is stable, so
+ * curves that share a bucket keep curve order. The sources are then placed by a counting sort on the
+ * curve rank, which is stable, so cars of one curve keep source order. No comparator and no
+ * floating-point tie-break takes part, so the permutation is fixed by the seed and the count.
+ */
+const MORTON_AXIS_BITS = 10;
+const MORTON_AXIS_BUCKETS = 1 << MORTON_AXIS_BITS;
+const webRowOrderCache = new Map<string, Int32Array>();
+
+/** One 10-bit axis value spread to every third bit. */
+function mortonSpread10(value: number): number {
+  let v = value & 0x3ff;
+  v = (v | (v << 16)) & 0x030000ff;
+  v = (v | (v << 8)) & 0x0300f00f;
+  v = (v | (v << 4)) & 0x030c30c3;
+  v = (v | (v << 2)) & 0x09249249;
+  return v;
+}
+
+function mortonAxisBucket(value: number, min: number, max: number): number {
+  const span = max - min;
+  const scaled = Math.floor(((value - min) / span) * MORTON_AXIS_BUCKETS);
+  return scaled < 0 ? 0 : scaled > MORTON_AXIS_BUCKETS - 1 ? MORTON_AXIS_BUCKETS - 1 : scaled;
+}
+
+/** Stable radix sort of `count` curve indices by a 30-bit key, three passes of ten bits. */
+function radixSortByKey(keys: Uint32Array, count: number): Int32Array {
+  let source = new Int32Array(count);
+  for (let i = 0; i < count; i += 1) source[i] = i;
+  let target = new Int32Array(count);
+  const counts = new Int32Array(MORTON_AXIS_BUCKETS + 1);
+  for (let pass = 0; pass < 3; pass += 1) {
+    const shift = pass * MORTON_AXIS_BITS;
+    counts.fill(0);
+    for (let i = 0; i < count; i += 1) {
+      counts[((keys[source[i]!]! >>> shift) & (MORTON_AXIS_BUCKETS - 1)) + 1]! += 1;
+    }
+    for (let bucket = 0; bucket < MORTON_AXIS_BUCKETS; bucket += 1) counts[bucket + 1]! += counts[bucket]!;
+    for (let i = 0; i < count; i += 1) {
+      const item = source[i]!;
+      const bucket = (keys[item]! >>> shift) & (MORTON_AXIS_BUCKETS - 1);
+      target[counts[bucket]!] = item;
+      counts[bucket]! += 1;
+    }
+    const swap = source;
+    source = target;
+    target = swap;
+  }
+  return source;
+}
+
+/**
+ * `order[row]` is the source index whose complete record belongs at that row. A bijection of
+ * `[0, webCount)`, cached per seed and count.
+ */
+export function cityWebRowOrder(model: RenderTrafficModel, webCount: number): Int32Array {
+  if (!Number.isInteger(webCount) || webCount < 0) fail('SKYRIVER_IMPOSTOR_COUNT_INVALID');
+  const cacheKey = `${model.seed}:${webCount}`;
+  const cached = webRowOrderCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const webs = trafficWebModel(model.seed);
+  const curveCount = webs.curveCount;
+  const keys = new Uint32Array(curveCount);
+  for (let curve = 0; curve < curveCount; curve += 1) {
+    const at = curve * 4;
+    const qx = mortonAxisBucket(webs.centreRadius[at]!, TRAFFIC_WEB_BOUNDS.minX, TRAFFIC_WEB_BOUNDS.maxX);
+    const qy = mortonAxisBucket(webs.centreRadius[at + 1]!, TRAFFIC_WEB_BOUNDS.minY, TRAFFIC_WEB_BOUNDS.maxY);
+    const qz = mortonAxisBucket(webs.centreRadius[at + 2]!, TRAFFIC_WEB_BOUNDS.minZ, TRAFFIC_WEB_BOUNDS.maxZ);
+    keys[curve] = (mortonSpread10(qx) | (mortonSpread10(qy) << 1) | (mortonSpread10(qz) << 2)) >>> 0;
+  }
+  const curveOrder = radixSortByKey(keys, curveCount);
+  const curveRank = new Int32Array(curveCount);
+  for (let rank = 0; rank < curveCount; rank += 1) curveRank[curveOrder[rank]!] = rank;
+  // Counting sort of the sources on the curve rank. Cars of one curve keep their source order, so
+  // every car of a curve holds one row of one run.
+  const runStart = new Int32Array(curveCount + 1);
+  for (let source = 0; source < webCount; source += 1) {
+    runStart[curveRank[webs.slotCurves[source % webs.slotCount]!]! + 1]! += 1;
+  }
+  for (let rank = 0; rank < curveCount; rank += 1) runStart[rank + 1]! += runStart[rank]!;
+  const order = new Int32Array(webCount);
+  const cursor = new Int32Array(runStart.subarray(0, curveCount));
+  for (let source = 0; source < webCount; source += 1) {
+    const rank = curveRank[webs.slotCurves[source % webs.slotCount]!]!;
+    order[cursor[rank]!] = source;
+    cursor[rank]! += 1;
+  }
+  webRowOrderCache.set(cacheKey, order);
+  return order;
+}
+
+/**
  * Impostor population for a seed: normalized path shares, arc offsets squeezed into density pulses
  * (clumps and gaps), and the R21 flow and route the vertex shader reads. Pure. The model is built
  * once per seed and cached, so this never rebakes the path table.
  */
+/** The one uploaded row layout. Both cohorts write it, so neither can drift from the other. */
+function writeImpostorRow(
+  car: ImpostorCar,
+  i: number,
+  appearanceIndex: number,
+  resolved: RenderTrafficModel,
+  streamArcPhaseSeed: Float32Array,
+  row: Float32Array,
+  flow: Float32Array,
+  route: Float32Array,
+  appearance: Float32Array,
+): void {
+  // Separate avalanche channels. Motion and route records do not read these values.
+  // A narrow web class carries one compact car at one physical scale, because its whole-curve
+  // envelope was certified with that car's own reach (trafficWebs.TRAFFIC_WEB_CLASSES).
+  const type = car.web.profile !== null && car.path === IMPOSTOR_WEB_PATH
+    ? car.web.profile
+    : car.flow.kind === 'freight' ? 5 : Math.floor(impostorHash(appearanceIndex ^ resolved.carSalt, 0x201) * 5);
+  const scale = car.web.scale !== null && car.path === IMPOSTOR_WEB_PATH
+    ? car.web.scale
+    : 1.5 + impostorHash(appearanceIndex ^ resolved.carSalt, 0x202);
+  const physicalScale = car.path === IMPOSTOR_WEB_PATH && type === WEB_BUS_PROFILE
+    ? Math.min(scale, WEB_BUS_MAX_PHYSICAL_SCALE) : scale;
+  appearance[i] = packTrafficAppearance(type, physicalScale);
+  streamArcPhaseSeed[i * 4] = car.path;
+  streamArcPhaseSeed[i * 4 + 1] = car.arc;
+  streamArcPhaseSeed[i * 4 + 2] = car.phase;
+  streamArcPhaseSeed[i * 4 + 3] = car.appearanceSeed;
+  row[i] = car.row;
+  flow[i * 4] = car.row;
+  flow[i * 4 + 1] = car.flow.effectiveMps;
+  if (car.path === IMPOSTOR_WEB_PATH) {
+    // A city web car carries its curve, its branch and its travel sign instead of baked rows and a
+    // hop ramp. Both shader and CPU mirror read exactly these four values.
+    flow[i * 4 + 2] = 0;
+    flow[i * 4 + 3] = 0;
+    route[i * 4] = car.web.curve;
+    route[i * 4 + 1] = car.web.forkBits;
+    route[i * 4 + 2] = car.web.direction;
+    route[i * 4 + 3] = 0;
+    return;
+  }
+  // The sign carries the pass direction, the magnitude the period, and aRoute.w the amplitude.
+  flow[i * 4 + 2] = car.flow.passAmplitudeM < 0 ? -car.flow.passPeriodS : car.flow.passPeriodS;
+  flow[i * 4 + 3] = Math.abs(car.flow.passAmplitudeM);
+  route[i * 4] = car.flow.bakedRowA;
+  route[i * 4 + 1] = car.flow.bakedRowB;
+  route[i * 4 + 2] = car.flow.hopStartM;
+  route[i * 4 + 3] = car.flow.hopRampM;
+}
+
+/**
+ * The complete independent GPU block for city placement: the permanent city-web cohort first, then
+ * the tour cohort.
+ *
+ * The web cohort leads the block on purpose. One instance range is submitted per draw, so only the
+ * block's tail can shrink with the tier; the permanent cohort therefore sits in every tier's prefix
+ * and the tour cohort keeps its own prefix fade behind it. Tour row `i` holds exactly the values
+ * `deriveImpostorAttributes(seed, tourCount, model, placement)` writes at `i`, so the tour cohort's
+ * population and identity are the recorded ones, only offset by `webCount` in the upload.
+ */
+export function deriveIndependentAttributes(
+  seed: number,
+  webCount: number,
+  tourCount: number,
+  model?: RenderTrafficModel,
+  placement: ImpostorPlacement = 'city',
+): ImpostorAttributes {
+  if (!Number.isInteger(webCount) || webCount < 0) throw new Error('SKYRIVER_IMPOSTOR_COUNT_INVALID');
+  if (!Number.isInteger(tourCount) || tourCount < 0) throw new Error('SKYRIVER_IMPOSTOR_COUNT_INVALID');
+  // Sky placement keeps its original population exactly: upper rings, no city webs.
+  if (placement === 'sky' && webCount !== 0) fail('SKYRIVER_IMPOSTOR_SKY_WEB_COHORT');
+  const resolved = model ?? renderTrafficModel(seed);
+  if (resolved.seed !== assertSeed(seed)) fail('SKYRIVER_IMPOSTOR_MODEL_SEED_MISMATCH');
+  const count = webCount + tourCount;
+  const streamArcPhaseSeed = new Float32Array(count * 4);
+  const row = new Float32Array(count);
+  const flow = new Float32Array(count * 4);
+  const route = new Float32Array(count * 4);
+  const appearance = new Float32Array(count);
+  const car = newImpostorCar();
+  // The complete records are the derived ones; only the row they sit at changes (cityWebRowOrder).
+  const order = webCount > 0 ? cityWebRowOrder(resolved, webCount) : null;
+  for (let i = 0; i < webCount; i += 1) {
+    const source = order![i]!;
+    deriveCityWebCar(resolved, source, car);
+    // The web cohort reads its own appearance channel, so adding it moves no tour car's profile.
+    writeImpostorRow(car, i, ~source, resolved, streamArcPhaseSeed, row, flow, route, appearance);
+  }
+  for (let i = 0; i < tourCount; i += 1) {
+    deriveImpostorCar(resolved, i, car, placement);
+    writeImpostorRow(car, webCount + i, i, resolved, streamArcPhaseSeed, row, flow, route, appearance);
+  }
+  return { seed: resolved.seed, count, placement, streamArcPhaseSeed, row, flow, route, appearance };
+}
+
 export function deriveImpostorAttributes(seed: number, count: number, model?: RenderTrafficModel, placement: ImpostorPlacement = 'sky'): ImpostorAttributes {
   if (!Number.isInteger(count) || count < 0) throw new Error('SKYRIVER_IMPOSTOR_COUNT_INVALID');
   const resolved = model ?? renderTrafficModel(seed);
@@ -1351,6 +1633,17 @@ export function deriveImpostorAttributes(seed: number, count: number, model?: Re
     row[i] = car.row;
     flow[i * 4] = car.row;
     flow[i * 4 + 1] = car.flow.effectiveMps;
+    if (car.path === IMPOSTOR_WEB_PATH) {
+      // A city web car carries its curve, its branch and its travel sign instead of baked rows and
+      // a hop ramp. Both shader and CPU mirror read exactly these four values.
+      flow[i * 4 + 2] = 0;
+      flow[i * 4 + 3] = 0;
+      route[i * 4] = car.web.curve;
+      route[i * 4 + 1] = car.web.forkBits;
+      route[i * 4 + 2] = car.web.direction;
+      route[i * 4 + 3] = 0;
+      continue;
+    }
     // The sign carries the pass direction, the magnitude the period, and aRoute.w the amplitude.
     flow[i * 4 + 2] = car.flow.passAmplitudeM < 0 ? -car.flow.passPeriodS : car.flow.passPeriodS;
     flow[i * 4 + 3] = Math.abs(car.flow.passAmplitudeM);
@@ -1375,9 +1668,30 @@ export interface ImpostorPose {
 const mirrorFlow = newFlowSample();
 const mirrorPose = newCanyonPose();
 const mirrorWarp: WarpRowSample = { x: 0, z: 0, cos: 0, sin: 0 };
+const mirrorWeb = newTrafficWebPose();
 
 /** Reads one car's flow straight out of its shipped attributes, as the vertex shader does. */
 function flowFromAttributes(attrs: ImpostorAttributes, i: number, path: number, out: FlowSample): void {
+  if (path === IMPOSTOR_WEB_PATH) {
+    out.path = path;
+    out.kind = 'web';
+    out.direction = attrs.route[i * 4 + 2]! > 0 ? 1 : -1;
+    out.effectiveMps = attrs.flow[i * 4 + 1]!;
+    out.sampledCruiseMps = out.effectiveMps;
+    out.convoy = false;
+    out.convoyRatio = 1;
+    out.passPeriodS = 0;
+    out.passAmplitudeM = 0;
+    out.bakedRowA = -1;
+    out.bakedRowB = -1;
+    out.hopStartM = 0;
+    out.hopRampM = 0;
+    out.hop = false;
+    out.hopTarget = path;
+    out.forkBits = Math.round(attrs.route[i * 4 + 1]!);
+    out.scatterRow = 0;
+    return;
+  }
   const period = attrs.flow[i * 4 + 2]!;
   out.path = path;
   out.kind = streamClass(path);
@@ -1409,6 +1723,21 @@ export function impostorPosition(attrs: ImpostorAttributes, i: number, t: number
   const phase = attrs.streamArcPhaseSeed[i * 4 + 2]!;
   const seed = attrs.streamArcPhaseSeed[i * 4 + 3]!;
   const row = attrs.row[i]!;
+  if (k === IMPOSTOR_WEB_PATH) {
+    // City web (world space). CPU mirror of the shader's webPose branch: same Float32 curve record,
+    // same arc, same quintic fork ramp.
+    const webs = trafficWebModel(attrs.seed);
+    evaluateTrafficWebPose(webs.data, Math.round(attrs.route[i * 4]!), arc, t,
+      attrs.flow[i * 4 + 1]!, attrs.route[i * 4 + 2]!, Math.round(attrs.route[i * 4 + 1]!),
+      row, phase, seed, mirrorWeb);
+    out.x = mirrorWeb.x;
+    out.y = mirrorWeb.y;
+    out.z = mirrorWeb.z;
+    out.dx = mirrorWeb.dx;
+    out.dy = mirrorWeb.dy;
+    out.dz = mirrorWeb.dz;
+    return;
+  }
   if (k >= IMPOSTOR_PATHS.length) {
     // Air-traffic ring (world space). Unchanged since R18, surge included.
     const rg = IMPOSTOR_RINGS[k - IMPOSTOR_PATHS.length]!;
@@ -1445,7 +1774,8 @@ export function impostorPosition(attrs: ImpostorAttributes, i: number, t: number
   const up = mirrorPose.dydv * along + mirrorPose.yRate;
   const wx = along * mirrorWarp.sin + across * mirrorWarp.cos;
   const wz = along * mirrorWarp.cos - across * mirrorWarp.sin;
-  const length = Math.hypot(wx, up, wz) || 1;
+  // sqrt of the sum of squares: the pinned profile shims hypot as a software fold.
+  const length = Math.sqrt(wx * wx + up * up + wz * wz) || 1;
   out.dx = wx / length;
   out.dz = wz / length;
   out.dy = up / length;
@@ -1506,6 +1836,20 @@ export function newImpostorFlowReport(): ImpostorFlowReport {
 
 const flowCar = newImpostorCar();
 const flowPose = newCanyonPose();
+const webPrefixCache = new WeakMap<ImpostorAttributes, number>();
+
+/**
+ * Length of the leading permanent city-web cohort in an uploaded independent block. Read from the
+ * rows themselves, so a report never has to be told how the block was assembled.
+ */
+export function independentWebPrefix(attrs: ImpostorAttributes): number {
+  const cached = webPrefixCache.get(attrs);
+  if (cached !== undefined) return cached;
+  let prefix = 0;
+  while (prefix < attrs.count && attrs.streamArcPhaseSeed[prefix * 4]! === IMPOSTOR_WEB_PATH) prefix += 1;
+  webPrefixCache.set(attrs, prefix);
+  return prefix;
+}
 
 /**
  * The speed and route proof's read-side hook. It reports the model's own metadata, so a probe can
@@ -1513,7 +1857,9 @@ const flowPose = newCanyonPose();
  */
 export function impostorFlow(attrs: ImpostorAttributes, i: number, t: number, out: ImpostorFlowReport): ImpostorFlowReport {
   const model = renderTrafficModel(attrs.seed);
-  deriveImpostorCar(model, i, flowCar, attrs.placement);
+  const webPrefix = independentWebPrefix(attrs);
+  if (i < webPrefix) deriveCityWebCar(model, cityWebRowOrder(model, webPrefix)[i]!, flowCar);
+  else deriveImpostorCar(model, i - webPrefix, flowCar, attrs.placement);
   const flow = flowCar.flow;
   const report = out;
   report.path = flow.path;
@@ -1525,7 +1871,16 @@ export function impostorFlow(attrs: ImpostorAttributes, i: number, t: number, ou
   report.convoyRatio = flow.convoyRatio;
   const band = streamBand(flow.path);
   report.normalBandMps = band === null ? null : [band.minMps, band.maxMps];
-  if (flow.kind === 'ring') {
+  if (flow.kind === 'web') {
+    const webs = trafficWebModel(attrs.seed);
+    const curve = webs.curves[flowCar.web.curve]!;
+    report.unwrappedCanyonArcM = flowCar.arc * curve.lengthM + flow.direction * flow.effectiveMps * t;
+    report.wrappedCanyonArcM = report.unwrappedCanyonArcM
+      - Math.floor(report.unwrappedCanyonArcM / curve.lengthM) * curve.lengthM;
+    report.lap = Math.floor(report.unwrappedCanyonArcM / curve.lengthM);
+    report.route = { bakedRowA: -1, bakedRowB: -1, forkBits: flow.forkBits, hop: false,
+      hopTarget: flow.path, hopStartM: 0, hopRampM: 0, hopWeight: 0, branchWeight: flow.forkBits };
+  } else if (flow.kind === 'ring') {
     const rg = IMPOSTOR_RINGS[flow.path - IMPOSTOR_PATHS.length]!;
     const surge = RING_SURGE_M * Math.sin(t * (0.3 + 0.25 * flowCar.row) + flowCar.phase * 97.0);
     report.unwrappedCanyonArcM = flowCar.arc * TAU * rg[0]! + flow.direction * flow.effectiveMps * t + surge;

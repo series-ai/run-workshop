@@ -32,7 +32,15 @@ export interface TrafficWorldPoint {
   z: number;
 }
 
-export type TrafficRouteFootprintKind = 'cpu-hull-cube' | 'gpu-lamp-oriented-box';
+/**
+ * How a route tube's source footprint is bounded.
+ *   - `cpu-hull-cube`: world-axis cube of the source reach around the bounded centre (CPU cars).
+ *   - `gpu-lamp-oriented-box`: the canyon GPU lamp boxes, with their complete orientation proof.
+ *   - `gpu-lamp-world-cube`: world-axis cube of the source reach around the bounded centre of a GPU
+ *     car's route. The cube contains every hull corner and both lamp boxes at any orientation, so a
+ *     world-space route needs no canyon heading proof to be certified (T4 city webs).
+ */
+export type TrafficRouteFootprintKind = 'cpu-hull-cube' | 'gpu-lamp-oriented-box' | 'gpu-lamp-world-cube';
 
 export interface TrafficAxisBounds {
   readonly minX: number;
@@ -94,6 +102,7 @@ interface TrafficRouteTubeBase {
 /** Bounds of the source centre over one complete interval. */
 export type TrafficRouteTube = TrafficRouteTubeBase & (
   | Readonly<{ footprintKind: 'cpu-hull-cube' }>
+  | Readonly<{ footprintKind: 'gpu-lamp-world-cube' }>
   | Readonly<{
     footprintKind: 'gpu-lamp-oriented-box';
     lampSide: 'front' | 'rear';
@@ -165,6 +174,50 @@ interface ObstacleRuntime {
   epoch: number;
 }
 
+/**
+ * Component bounds packed flat, six numbers each, built once per owner set and cached.
+ *
+ * The point query runs once for every car every frame. Its candidate list is short — the measured
+ * mean is under five components for a car-sized box — so the cost is per-query overhead, not scan: a
+ * WeakMap lookup, a visitor closure, an epoch bump, a stamp write per candidate, and six property
+ * loads on a frozen object per candidate. This array removes the property loads and lets the inner
+ * loop stay on one typed array. The values are copied, so every comparison is on the same number
+ * the component carries, and the memory is one flat array of 6 x componentCount, not a grid.
+ */
+const packedComponentBounds = new WeakMap<TrafficCorridorObstacles, Float64Array>();
+
+/**
+ * One-entry memo in front of the map. Production holds one owner set, so the identity test hits on
+ * every query and the map lookup stays out of the per-car path. A miss falls back to the map.
+ */
+let lastBoundsOwner: TrafficCorridorObstacles | null = null;
+let lastBounds: Float64Array | null = null;
+
+function componentBounds(obstacles: TrafficCorridorObstacles): Float64Array {
+  if (obstacles === lastBoundsOwner && lastBounds !== null) return lastBounds;
+  const cached = packedComponentBounds.get(obstacles);
+  if (cached !== undefined) {
+    lastBoundsOwner = obstacles;
+    lastBounds = cached;
+    return cached;
+  }
+  const packed = new Float64Array(obstacles.componentCount * 6);
+  for (let component = 0; component < obstacles.componentCount; component += 1) {
+    const box = obstacles.components[component]!;
+    const at = component * 6;
+    packed[at] = box.minX;
+    packed[at + 1] = box.maxX;
+    packed[at + 2] = box.minY;
+    packed[at + 3] = box.maxY;
+    packed[at + 4] = box.minZ;
+    packed[at + 5] = box.maxZ;
+  }
+  packedComponentBounds.set(obstacles, packed);
+  lastBoundsOwner = obstacles;
+  lastBounds = packed;
+  return packed;
+}
+
 const obstacleCache = new Map<number, TrafficCorridorObstacles>();
 const obstacleRuntime = new WeakMap<TrafficCorridorObstacles, ObstacleRuntime>();
 const immutableTrafficObstacleAuthorities = new WeakSet<TrafficCorridorObstacles>();
@@ -191,7 +244,7 @@ function frozenPair(value: unknown): value is readonly [number, number] {
 function cacheableTrafficTube(tube: TrafficRouteTube): boolean {
   if (immutableTrafficTubes.has(tube)) return true;
   if (!Object.isFrozen(tube) || !Object.isFrozen(tube.sourceIds) || !Object.isFrozen(tube.nativeIds)) return false;
-  if (tube.footprintKind === 'cpu-hull-cube') {
+  if (tube.footprintKind === 'cpu-hull-cube' || tube.footprintKind === 'gpu-lamp-world-cube') {
     immutableTrafficTubes.add(tube);
     return true;
   }
@@ -217,9 +270,17 @@ function cacheableTrafficTube(tube: TrafficRouteTube): boolean {
 
 function fnvStep(hash: number, value: number): number {
   floatBits.setFloat64(0, value, false);
-  let next = hash;
-  for (let i = 0; i < 8; i += 1) next = Math.imul(next ^ floatBits.getUint8(i), 0x01000193) >>> 0;
-  return next;
+  const high = floatBits.getUint32(0, false);
+  const low = floatBits.getUint32(4, false);
+  // Keep the same eight bytes and the same order.
+  let next = Math.imul(hash ^ (high >>> 24), 0x01000193) >>> 0;
+  next = Math.imul(next ^ ((high >>> 16) & 255), 0x01000193) >>> 0;
+  next = Math.imul(next ^ ((high >>> 8) & 255), 0x01000193) >>> 0;
+  next = Math.imul(next ^ (high & 255), 0x01000193) >>> 0;
+  next = Math.imul(next ^ (low >>> 24), 0x01000193) >>> 0;
+  next = Math.imul(next ^ ((low >>> 16) & 255), 0x01000193) >>> 0;
+  next = Math.imul(next ^ ((low >>> 8) & 255), 0x01000193) >>> 0;
+  return Math.imul(next ^ (low & 255), 0x01000193) >>> 0;
 }
 
 function sourceCohortDigest(ids: readonly number[]): number {
@@ -878,6 +939,36 @@ export function trafficTubeCubeBlocker(
   return blocker;
 }
 
+/**
+ * Test one world-space GPU route tube. The footprint is the world-axis cube of the source reach, so
+ * the bound holds for every orientation the car can take on the arc.
+ */
+export function trafficTubeWorldCubeBlocker(
+  obstacles: TrafficCorridorObstacles,
+  tube: TrafficRouteTube,
+  onTest?: (componentIndex: number) => void,
+): number | null {
+  const values = [tube.arcStartM, tube.arcEndM, tube.minX, tube.maxX, tube.minY, tube.maxY,
+    tube.minZ, tube.maxZ, tube.reachM];
+  if (tube.routeClass.length === 0 || tube.footprintKind !== 'gpu-lamp-world-cube'
+    || !Number.isInteger(tube.routeId) || !values.every(Number.isFinite)
+    || tube.arcStartM > tube.arcEndM || tube.minX > tube.maxX || tube.minY > tube.maxY
+    || tube.minZ > tube.maxZ || !(tube.reachM > 0) || tube.lapParity !== undefined
+    || tube.sourceIds.length !== 0 || tube.nativeIds.length === 0
+    || tube.nativeIds.some((id, index) => !Number.isInteger(id) || id < 0 || (index > 0 && tube.nativeIds[index - 1]! >= id))) {
+    throw new Error('SKYRIVER_TRAFFIC_ROUTE_TUBE_INVALID');
+  }
+  const [minX, maxX, minY, maxY, minZ, maxZ] = tubeBounds(tube);
+  let blocker: number | null = null;
+  forEachIndexedComponent(obstacles, minX, maxX, minZ, maxZ, (box, componentIndex) => {
+    onTest?.(componentIndex);
+    if (box.maxY < minY || box.minY > maxY) return false;
+    blocker = box.id;
+    return true;
+  });
+  return blocker;
+}
+
 /** Apply the exact footprint rule carried by each source route. */
 export function trafficTubeBlocker(
   obstacles: TrafficCorridorObstacles,
@@ -886,6 +977,7 @@ export function trafficTubeBlocker(
 ): number | null {
   switch (tube.footprintKind) {
     case 'cpu-hull-cube': return trafficTubeCubeBlocker(obstacles, tube, onTest);
+    case 'gpu-lamp-world-cube': return trafficTubeWorldCubeBlocker(obstacles, tube, onTest);
     case 'gpu-lamp-oriented-box': return trafficTubeOrientedBoxBlocker(obstacles, tube, onTest);
     default: throw new Error('SKYRIVER_TRAFFIC_ROUTE_FOOTPRINT_INVALID');
   }
@@ -897,6 +989,8 @@ export function createTrafficRouteBlockerCheck(
 ): TrafficRouteBlockerCheck {
   const results = new WeakMap<TrafficRouteTube, TrafficTubeCheckResult>();
   return (obstacles, tube, onTest): number | null => {
+    // World tubes have one check per certificate pass. Keep the exact check without a cache entry.
+    if (tube.footprintKind === 'gpu-lamp-world-cube') return trafficTubeBlocker(obstacles, tube, onTest);
     if (obstacles !== authority || !immutableTrafficObstacleAuthorities.has(authority)
       || !cacheableTrafficTube(tube)) {
       return trafficTubeBlocker(obstacles, tube, onTest);
@@ -1218,6 +1312,15 @@ export function placeFreeCarWithinBounds(
   throw new Error(`SKYRIVER_TRAFFIC_FREE_PLACEMENT_NONE:free-car:${carId}`);
 }
 
+/**
+ * First component whose full box reaches the query box, or null.
+ *
+ * Same cells in the same order as `forEachIndexedComponent`, same slot order inside a cell, and the
+ * same comparisons on the same numbers, so the component found is the one that enumerator finds.
+ * The visit stamp is left out on purpose: it only prevented a component listed in two cells from
+ * being examined twice, and a component that reaches the query box returns at its first cell either
+ * way. A component examined twice is rejected twice, which is the same answer for less work.
+ */
 function pointBlocker(
   obstacles: TrafficCorridorObstacles,
   x: number,
@@ -1226,13 +1329,43 @@ function pointBlocker(
   reachM: number,
 ): number | null {
   const radius = reachM + TRAFFIC_CORRIDOR_FLOAT_MARGIN_M;
-  let blocker: number | null = null;
-  forEachIndexedComponent(obstacles, x - radius, x + radius, z - radius, z + radius, (box) => {
-    if (y + radius < box.minY || y - radius > box.maxY) return false;
-    blocker = box.id;
-    return true;
-  });
-  return blocker;
+  if (obstacles !== lastBoundsOwner && !immutableTrafficObstacleAuthorities.has(obstacles)) {
+    let blocker: number | null = null;
+    forEachIndexedComponent(obstacles, x - radius, x + radius, z - radius, z + radius, (box) => {
+      if (y + radius < box.minY || y - radius > box.maxY) return false;
+      blocker = box.id;
+      return true;
+    });
+    return blocker;
+  }
+  const index = obstacles.index;
+  const bounds = componentBounds(obstacles);
+  const lowX = x - radius;
+  const highX = x + radius;
+  const lowY = y - radius;
+  const highY = y + radius;
+  const lowZ = z - radius;
+  const highZ = z + radius;
+  const gx0 = Math.max(0, Math.min(index.cellsX - 1, Math.floor((lowX - index.originX) / index.cellSizeM)));
+  const gx1 = Math.max(0, Math.min(index.cellsX - 1, Math.floor((highX - index.originX) / index.cellSizeM)));
+  const gz0 = Math.max(0, Math.min(index.cellsZ - 1, Math.floor((lowZ - index.originZ) / index.cellSizeM)));
+  const gz1 = Math.max(0, Math.min(index.cellsZ - 1, Math.floor((highZ - index.originZ) / index.cellSizeM)));
+  for (let gz = gz0; gz <= gz1; gz += 1) {
+    const row = gz * index.cellsX;
+    for (let gx = gx0; gx <= gx1; gx += 1) {
+      const cell = row + gx;
+      const end = index.cellStart[cell + 1]!;
+      for (let slot = index.cellStart[cell]!; slot < end; slot += 1) {
+        const component = index.cellItems[slot]!;
+        const at = component * 6;
+        if (bounds[at + 1]! < lowX || bounds[at]! > highX) continue;
+        if (bounds[at + 5]! < lowZ || bounds[at + 4]! > highZ) continue;
+        if (highY < bounds[at + 2]! || lowY > bounds[at + 3]!) continue;
+        return obstacles.components[component]!.id;
+      }
+    }
+  }
+  return null;
 }
 
 function pointIsClear(

@@ -36,7 +36,8 @@
     "Pin Syncplay rc.51 and re-seal the engine identity through D3.",
     "Keep the S2 volume, simulation rules, input codec, event codec, projection, and checkpoint format.",
     "Re-record r29-baseline.json simHashes with identical values.",
-    "Re-bind both snapshots and the R36 and R41 source records. Keep all captured geometry and contact values."
+    "Re-bind both snapshots and the R36 and R41 source records. Keep all captured geometry and contact values.",
+    "Restore T4 render traffic only. Keep simulation sources, identity, control mapping, contact rules, and captured values."
   ],
   "moduleSources": {
     "world/affine.ts": "2b97cc5a08ea98ed4018f261b0f231bfac915367582daf241249331927fbf989",

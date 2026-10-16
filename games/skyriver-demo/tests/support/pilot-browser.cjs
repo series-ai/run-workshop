@@ -9,6 +9,7 @@ function installPilot(bounds) {
   const nativeRaf = window.requestAnimationFrame, nativeCancel = window.cancelAnimationFrame;
   let serial = 0, now = performance.now(), frames = 0, prior = null;
   const pending = new Map(), events = [], trace = [], near250 = new Set(), near50 = new Set();
+  const cpuNear250 = new Set(), gpuNear250 = new Set(), cpuNear50 = new Set(), gpuNear50 = new Set();
   const unsubscribe = app.session.runner.subscribeEvents(record => events.push({ ...record.payload, frame: record.frame }));
   window.requestAnimationFrame = callback => { pending.set(++serial, callback); return serial; };
   window.cancelAnimationFrame = id => pending.delete(id);
@@ -33,7 +34,6 @@ function installPilot(bounds) {
     const delta = prior ? Math.hypot(...drawn.map((x, i) => x - prior.drawn[i])) : 0;
     const tick = app.renderState().current.tick;
     const drawCalls = app.stats().drawCalls;
-    check(app.stats().cars >= 1 && boxes.length >= 100, 'PILOT_DRAW_WORK_FLOOR', { cars: app.stats().cars, boxes: boxes.length });
     check(drawCalls <= 32, 'PILOT_DRAW_BUDGET', { drawCalls });
     for (const [axis, minimum, maximum] of [['x', bounds.minX, bounds.maxX], ['y', bounds.minY, bounds.maxY], ['z', bounds.minZ, bounds.maxZ]]) check(flight[axis] >= minimum - 1e-5 && flight[axis] <= maximum + 1e-5, 'PILOT_DECLARED_VOLUME', { axis, flight, bounds });
     if (prior) {
@@ -41,10 +41,13 @@ function installPilot(bounds) {
       check(ticks >= 0 && ticks <= 2, 'PILOT_TICK_STEP', { tick, prior: prior.tick });
       check(delta <= 32 * Math.max(1, ticks), 'PILOT_BOUNDED_DRAW_STEP', { delta, ticks });
     }
-    const rows = window.__skyriverNativeProof.readSources();
+    const trackedGpuIds = prior ? [...prior.native.keys()].filter(id => id.startsWith('gpu:')).map(id => Number(id.slice(4))) : [];
+    const rows = window.__skyriverNativeProof.readFlightSources(trackedGpuIds).rows;
     let live = 0, far = 0, close = 0;
-    for (const row of rows) {
-      if (row.namespace === 'gpu') { if (row.onScreen && row.sum > .01 && row.distanceM > 250) far++; continue; }
+    for (const source of rows) {
+      if (source.namespace === 'gpu' && source.onScreen && source.sum > .01 && source.distanceM > 250) far++;
+      const row = source.namespace === 'gpu' ? source.physicalHull : source;
+      if (!row) continue;
       if (!row.onScreen || row.admissionPhase !== 'admitted' && row.admissionPhase !== 'initial' || row.fadeShare <= 1e-5) continue;
       live++;
       check(Math.abs(row.hullShare + row.twinShare - row.fadeShare) <= 1e-5, 'PILOT_SHARE_SUM', row);
@@ -58,9 +61,26 @@ function installPilot(bounds) {
         [0, 4, 8].every(i => Math.hypot(...mesh.instanceMatrix.array.slice(offset + i, offset + i + 3)) > .1) &&
         mesh.geometry.getAttribute('aFade').getX(row.hullSlot) >= minimum * row.fadeShare - 1e-5,
       'PILOT_SUBMITTED_HULL_FLOOR', row);
-      near250.add(row.id); if (row.distanceM < 50) { near50.add(row.id); close++; }
+      near250.add(row.id);
+      (row.namespace === 'cpu' ? cpuNear250 : gpuNear250).add(row.id);
+      if (row.distanceM < 50) {
+        near50.add(row.id); close++;
+        (row.namespace === 'cpu' ? cpuNear50 : gpuNear50).add(row.id);
+      }
     }
-    const native = new Map(rows.filter(row => row.namespace === 'cpu').map(row => [row.id, row]));
+    check(live + far >= 1 && boxes.length >= 100, 'PILOT_DRAW_WORK_FLOOR',
+      { visibleHulls: live, distantSources: far, boxes: boxes.length });
+    const native = new Map(rows.map(row => row.namespace === 'gpu' ? row.physicalHull : row).filter(Boolean).map(row => [row.id, row]));
+    if (prior) {
+      const sources = new Map(rows.filter(row => row.namespace === 'gpu').map(row => [row.id, row]));
+      for (const [id, before] of prior.native) {
+        if (before.namespace !== 'gpu' || !before.onScreen || before.sum < .99 || before.distanceM >= 250 || native.has(id)) continue;
+        const source = sources.get(id);
+        check(source, 'PILOT_TRACKED_SOURCE_PRESENT', { id, tick });
+        check(source.distanceM >= 250 || !source.onScreen || source.sourcePresence <= 1e-5,
+          'PILOT_CLOSE_SOURCE_BODY_MISSING', { id, tick, source });
+      }
+    }
     if (prior) for (const [id, row] of native) {
       const before = prior.native.get(id);
       if (before && before.onScreen && row.onScreen && before.sum >= .99 && before.distanceM < 250 && row.distanceM < 250) {
@@ -230,8 +250,10 @@ function installPilot(bounds) {
       neonPixels, litPixels, samples: n, width, height, crop: [160, 90, 1407, 810], tick: app.renderState().current.tick,
       camera: camera.position.toArray(), quaternion: camera.quaternion.toArray(), fov: camera.fov, route: scene.routePosition() };
   }
-  window.__pilot = { step, building, hullPixels, pixels, distancePixels, aim, bounds, trace, events, check,
-    summary: () => ({ frames, near250: near250.size, near50: near50.size, events, bounds }),
+  window.__pilot = { step, observe, building, hullPixels, pixels, distancePixels, aim, bounds, trace, events, check,
+    summary: () => ({ frames, near250: near250.size, near50: near50.size,
+      cpuNear250: cpuNear250.size, gpuNear250: gpuNear250.size,
+      cpuNear50: cpuNear50.size, gpuNear50: gpuNear50.size, events, bounds }),
     close() { app.suspend(); unsubscribe(); window.requestAnimationFrame = nativeRaf; window.cancelAnimationFrame = nativeCancel; },
   };
 }

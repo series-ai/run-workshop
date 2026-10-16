@@ -111,6 +111,18 @@ export interface SkyriverTrafficOptions {
   /** City cars by default. Sky placement also retains the upper ring sources. */
   readonly impostorPlacement?: ImpostorPlacement;
   /**
+   * T4: permanent city-web sources, additional to the tier's impostor budget. Default 0, so every
+   * existing caller keeps its exact allocations; the production boot sets it explicitly
+   * (trafficWebs.TRAFFIC_WEB_SOURCE_COUNT). Only city placement accepts a nonzero count.
+   *
+   * These sources fill the declared flight volume away from the 12.8 km tour loop. They are
+   * instances of the same impostor batch, so the draw-batch count is unchanged, and they lead the
+   * independent block: one instance range is submitted per draw, so only its tail can shrink with
+   * the tier. The permanent cohort is therefore inside every tier's prefix and the tour cohort keeps
+   * its own prefix fade behind it.
+   */
+  readonly cityWebCount?: number;
+  /**
    * The volume the swarm flows inside, normally the sim's CHASM_BOUNDS (the default) or T3's city
    * layout bounding box. The swarm is inset from it so vehicles never clip the tower walls.
    */

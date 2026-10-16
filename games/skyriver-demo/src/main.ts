@@ -45,6 +45,7 @@ import { type SkyriverDistrict, type SkyriverDistrictModel } from './render/dist
 import type { SkyriverDistrictHazeEvidence } from './render/atmosphere';
 import { TRAFFIC_QUALITY_TIERS, createSkyriverTraffic } from './render/traffic';
 import { deriveImpostorAttributes, impostorFlow, impostorPosition } from './render/trafficStreams';
+import { TRAFFIC_WEB_SOURCE_COUNT } from './render/trafficWebs';
 import type { SkyriverTraffic, TrafficQuality } from './render/trafficTypes';
 import { createSkyriverShuttle } from './render/shuttle';
 import { createSkyriverShieldPulse, type SkyriverShieldPulse } from './render/shieldPulse';
@@ -616,6 +617,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     maxCarCount: topQuality.carCount,
     maxThrusterBudget: topQuality.thrusterBudget,
     maxImpostors: Math.max(topQuality.impostors, options.impostors ?? 0),
+    // T4: the permanent city-web cohort that fills the declared volume away from the tour loop. It
+    // is a declared world budget of its own, so the tier impostor budgets keep their meaning.
+    cityWebCount: TRAFFIC_WEB_SOURCE_COUNT,
   });
   // Keep the initial admission history before setting the initial tier quality.
   traffic.setQuality(trafficQualityForTier(initialTier));

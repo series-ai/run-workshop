@@ -50,6 +50,7 @@ import {
   trafficWarpHeadingRangeRad,
   intervalProduct,
   trafficTubeCubeBlocker,
+  TRAFFIC_CORRIDOR_FLOAT_MARGIN_M,
   trafficTubeBlocker,
   trafficTubeClearWithRefinement,
   trafficWarpTube,
@@ -177,6 +178,7 @@ import {
   FORK_RAMP_M,
   FORK_STREAM_COUNT,
   IMPOSTOR_PATHS,
+  IMPOSTOR_WEB_PATH,
   IMPOSTOR_RINGS,
   LANE_ROW_0,
   STREAMS,
@@ -191,6 +193,7 @@ import {
   carHops,
   cpuHopShare,
   deriveImpostorAttributes,
+  deriveIndependentAttributes,
   evaluateCanyonPose,
   impostorPosition,
   loopCentroid,
@@ -210,6 +213,18 @@ import {
   type ImpostorAttributes,
   type RenderTrafficModel,
 } from './trafficStreams';
+import {
+  TRAFFIC_WEB_CELL_COUNT,
+  TRAFFIC_WEB_CLASS_COUNT,
+  TRAFFIC_WEB_FLOAT32_DRIFT_ALLOWANCE_M,
+  trafficWebReachCell,
+  TRAFFIC_WEB_CURVES_PER_ROW,
+  TRAFFIC_WEB_ROUTE_CLASS,
+  TRAFFIC_WEB_SEGMENTS,
+  TRAFFIC_WEB_TEXELS_PER_CURVE,
+  trafficWebModel,
+  trafficWebTube,
+} from './trafficWebs';
 import type {
   SkyriverTraffic,
   SkyriverTrafficOptions,
@@ -253,10 +268,45 @@ interface TrafficRingProof {
   readonly marginM: number;
 }
 
+/** One certified city web: its own clearance accounting over the complete owner set. */
+interface TrafficWebProof {
+  readonly curveId: number;
+  readonly footprintKind: 'gpu-lamp-world-cube';
+  readonly cell: number;
+  readonly centre: readonly [number, number, number];
+  readonly radii: readonly [number, number, number];
+  readonly lengthM: number;
+  readonly boundRadiusM: number;
+  readonly arcTubeCount: number;
+  readonly sourceCount: number;
+  readonly reachM: number;
+  readonly declaredReachM: number;
+  /** Reach the whole-curve envelope was proven with: the ceiling plus the float32 drift allowance. */
+  readonly provenReachM: number;
+  readonly spreadM: number;
+  readonly classIndex: number;
+  readonly className: string;
+  /** Fixed car profile and physical scale of a compact class, or null for the seeded appearance. */
+  readonly profile: number | null;
+  readonly scale: number | null;
+}
+
 interface TrafficRouteBoundaryCertificate extends TrafficRouteCertificate {
   readonly schema: 'skyriver-traffic-routes-v1';
   readonly bindings: readonly TrafficSourceBinding[];
   readonly rings: readonly TrafficRingProof[];
+  readonly webs: readonly TrafficWebProof[];
+  readonly webVolume: Readonly<{
+    curveCount: number;
+    textureWidth: number;
+    textureHeight: number;
+    classCurveCounts: readonly number[];
+    populatedCells: number;
+    cellCount: number;
+    componentCount: number;
+    ownerDigest: string;
+    segmentsPerCurve: number;
+  }>;
   readonly escortFollow: Readonly<{ speedMps: number; marginM: number; sourceCount: number }>;
   readonly chaseLateralShifts: readonly Readonly<{ sourceId: number; shiftM: number }>[];
   readonly chaseFreeFallbackHomes: readonly Readonly<{
@@ -723,6 +773,8 @@ function* trafficSourceTubes(
     readonly gpuHopRecords: readonly ReadonlyMap<number, TrafficGpuTubeSourceBounds>[];
     readonly gpuHopStartMin: Float64Array;
     readonly gpuHopEndMax: Float64Array;
+    readonly gpuWebNativeIds: readonly (readonly number[])[];
+    readonly gpuWebReach: Float64Array;
     readonly escort3Reach: number;
     readonly gpuLampReach: number;
   },
@@ -1345,6 +1397,23 @@ function* trafficSourceTubes(
     yield* emitCpuFreeCohort(cpuFreeSpatialMembers.slice(start, start + cpuFreeCohortSize));
   }
 
+  // T4 city webs. Every arc of every certified curve that carries an uploaded source is replayed
+  // here with that curve's actual sources and actual reach, so the certificate accounts for the new
+  // world-space routes against the complete owner set exactly as it does for the canyon routes.
+  if (source.gpuWebNativeIds.length > 0) {
+    const webs = trafficWebModel(model.seed);
+    if (webs.curveCount !== source.gpuWebNativeIds.length) {
+      throw new Error(`SKYRIVER_TRAFFIC_WEB_MODEL_MISMATCH:${webs.curveCount}:${source.gpuWebNativeIds.length}`);
+    }
+    for (const curve of webs.curves) {
+      const nativeIds = source.gpuWebNativeIds[curve.id]!;
+      if (nativeIds.length === 0) continue;
+      for (let segment = 0; segment < TRAFFIC_WEB_SEGMENTS; segment += 1) {
+        yield trafficWebTube(curve, segment, nativeIds, source.gpuWebReach[curve.id]!);
+      }
+    }
+  }
+
   const escortSourceIds = Object.freeze([ESCORT_COUNT - 1]);
   for (let interval = 0; interval < intervals; interval += 1) {
     const start = interval * STREAM_PATH_STEP_M;
@@ -1362,6 +1431,19 @@ const MAX_TRIANGLES_PER_ARCHETYPE = 800;
 
 /** Six hull batches and the two shared light batches. */
 const RENDER_ARCHETYPES = TRAFFIC_APPEARANCE_PROFILES.length;
+/**
+ * Rows in one world-cohort upload page, and the largest number of world page spans one attribute may
+ * declare in a frame. The page size is fixed, so finding the touched pages is one pass over the
+ * touched rows with no sort; the span bound keeps the driver call count small when a teleport or a
+ * tier change touches rows all over the block.
+ */
+const TWIN_PAGE_ROWS = 1024;
+/**
+ * Bytes, not calls, are the measured submit cost, so the bound is set above the worst traced frame
+ * (15 pages) instead of forcing a fold that would widen every span.
+ */
+const TWIN_WORLD_SPAN_MAX = 24;
+
 const TRAFFIC_DRAW_CALLS = RENDER_ARCHETYPES + 2;
 
 /**
@@ -2565,6 +2647,7 @@ uniform vec4 uRingA[ NRINGS ];     // radius, altitude, direction, speed
 uniform vec4 uRingB[ NRINGS ];     // sub-rows, width, radial meander, wobble
 uniform float uRingLobes[ NRINGS ];
 uniform vec2 uRingCentre;
+uniform sampler2D uWebs;     // one row per city web: four texels of curve parameters
 uniform float uTime;
 uniform float uLoop;
 uniform float uPathStep;
@@ -2657,6 +2740,68 @@ void pathOffset( int bakedRow, int stream, int forkBits, float row, float seed, 
   off.w = c.w + ( scatterVert - rowVert ) * rate;
 }
 
+// SKYRIVER_WEB_ZERO_LIGHT_GATE
+// Skip a curve only when every pose has zero far brightness.
+// The stored sphere contains the full curve and source spread.
+// Add both float margins before the range test.
+bool webCurveBeyondZeroLight( int curve ) {
+  int webRow = curve / WEB_CURVES_PER_ROW;
+  int webColumn = ( curve - webRow * WEB_CURVES_PER_ROW ) * WEB_TEXELS_PER_CURVE;
+  vec3 centre = texelFetch( uWebs, ivec2( webColumn, webRow ), 0 ).xyz;
+  float radius = texelFetch( uWebs, ivec2( webColumn + 4, webRow ), 0 ).w;
+  vec3 toCentre = cameraPosition - centre;
+  float limit = uFarFalloff.y + radius + ${(TRAFFIC_WEB_FLOAT32_DRIFT_ALLOWANCE_M + TRAFFIC_CORRIDOR_FLOAT_MARGIN_M).toFixed(1)};
+  return dot( toCentre, toCentre ) > limit * limit;
+}
+
+// City web (trafficWebs.ts, world space). The CPU mirror is evaluateTrafficWebPose: same Float32
+// curve record, same arc, same quintic fork ramp. Keep the two in step.
+void webPose( int curve, out vec3 pos, out vec3 dir, out float arcM ) {
+  // WEB_CURVES_PER_ROW records share one texture row, so the texture stays inside every device's
+  // extent limit. trafficWebs.trafficWebRecordOffset is the same arithmetic in float units.
+  int webRow = curve / WEB_CURVES_PER_ROW;
+  int webColumn = ( curve - webRow * WEB_CURVES_PER_ROW ) * WEB_TEXELS_PER_CURVE;
+  vec4 w0 = texelFetch( uWebs, ivec2( webColumn, webRow ), 0 );
+  vec4 w1 = texelFetch( uWebs, ivec2( webColumn + 1, webRow ), 0 );
+  vec4 w2 = texelFetch( uWebs, ivec2( webColumn + 2, webRow ), 0 );
+  vec4 w3 = texelFetch( uWebs, ivec2( webColumn + 3, webRow ), 0 );
+  vec4 w4 = texelFetch( uWebs, ivec2( webColumn + 4, webRow ), 0 );
+  float lengthM = w0.w;
+  float speed = aFlow.y;
+  float direction = aRoute.z;
+  float forkBits = aRoute.y;
+  // Wrapped before it reaches the trigonometry: every term of the curve is periodic in u, and an
+  // unwrapped u grows with render time until its float32 step is coarser than the curve itself.
+  float u = fract( aImp.y + direction * speed * uTime / lengthM );
+  float theta = 6.28318530718 * u;
+  float sin1 = sin( theta );
+  float cos1 = cos( theta );
+  // Double-angle identities, the same two forms the CPU mirror uses.
+  float sin2 = 2.0 * sin1 * cos1;
+  float cos2 = 1.0 - 2.0 * sin1 * sin1;
+  float sinY = sin( theta + w1.w );
+  float cosY = cos( theta + w1.w );
+  float len = w3.w;
+  float ramp = len * 0.5;
+  float d = fract( u - w2.w );
+  float bump = forkBits == 0.0 ? 0.0 : forkBump( d, len, ramp );
+  float rate = forkBits == 0.0 ? 0.0 : forkBumpRate( d, len, ramp );
+  // Per-car spread around the centreline: constant in time, so it changes no derivative, and the
+  // certified arc envelopes carry it on every axis. The class declares it per curve in texel 4, so
+  // a narrow route spreads its cars by metres and a sweeping one by a dozen.
+  vec3 spread = ( vec3( aImp.w, aFlow.x, aImp.z ) - 0.5 ) * 2.0 * w4.x;
+  pos = vec3(
+    w0.x + w1.x * cos1 + w2.x * cos2 + w3.x * bump,
+    w0.y + w1.y * sinY + w2.y * sin2 + w3.y * bump,
+    w0.z + w1.z * sin1 + w2.z * sin2 + w3.z * bump ) + spread;
+  vec3 slope = vec3(
+    - 6.28318530718 * w1.x * sin1 - 2.0 * 6.28318530718 * w2.x * sin2 + w3.x * rate,
+    6.28318530718 * w1.y * cosY + 2.0 * 6.28318530718 * w2.y * cos2 + w3.y * rate,
+    6.28318530718 * w1.z * cos1 + 2.0 * 6.28318530718 * w2.z * cos2 + w3.z * rate );
+  dir = normalize( slope ) * direction;
+  arcM = u * lengthM;
+}
+
 void ringPose( int ring, out vec3 pos, out vec3 dir, out float arcM ) {
   // R18 air-traffic ring, world space (trafficStreams.impostorPosition's ring branch). Unchanged by
   // R21: the rings keep logical path ids 14..19, their surge, and their normalized population.
@@ -2702,7 +2847,14 @@ void main() {
     float row = aFlow.x;
     float phase = aImp.z;
     float seed = aImp.w;
-    if ( k >= NSTREAMS ) {
+    if ( k >= NSTREAMS + NRINGS ) {
+      // CPU twins and near poses cannot reach this branch.
+      if ( webCurveBeyondZeroLight( int( aRoute.x + 0.5 ) ) ) {
+        gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+        return;
+      }
+      webPose( int( aRoute.x + 0.5 ), pos, dir, canyonArcM );
+    } else if ( k >= NSTREAMS ) {
       ringPose( k - NSTREAMS, pos, dir, canyonArcM );
     } else {
       vec4 st = uStreamA[ k ];
@@ -2928,6 +3080,7 @@ function buildImpostorGeometry(
   attrs: ImpostorAttributes,
   renderArchetypes: ArrayLike<number>,
   sizeScales: ArrayLike<number>,
+  cohorts: Readonly<{ webCohortCount: number; tourCapacity: number }>,
 ): InstancedBufferGeometry {
   const totalCount = cpuTwinCount + attrs.count;
   const geometry = new InstancedBufferGeometry();
@@ -2984,6 +3137,11 @@ function buildImpostorGeometry(
 
   geometry.userData.cpuTwinCount = cpuTwinCount;
   geometry.userData.impostorPlacement = attrs.placement;
+  // The submitted target equation: instanceCount = cpuTwinCount + webCohortCount + tour budget,
+  // where the permanent web cohort leads the independent block and the tour cohort fades behind it.
+  geometry.userData.webCohortCount = cohorts.webCohortCount;
+  geometry.userData.tourCapacity = cohorts.tourCapacity;
+  geometry.userData.independentCapacity = cohorts.webCohortCount + cohorts.tourCapacity;
   geometry.userData.uploadGeneration = 0;
   geometry.instanceCount = 0;
   return geometry;
@@ -3279,8 +3437,25 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
 
   const cpuTwinCount = maxCarCount;
   const totalImpostorBudget = Math.max(cpuTwinCount, options.maxImpostors ?? options.quality.impostors);
-  const independentCapacity = totalImpostorBudget - cpuTwinCount;
-  const independentAttrs = deriveImpostorAttributes(model.seed, independentCapacity, model, options.impostorPlacement ?? 'city');
+  const impostorPlacement = options.impostorPlacement ?? 'city';
+  /**
+   * T4: the permanent city-web cohort, `options.cityWebCount` (default 0). It is additional to the
+   * tour cohort, it exists only under city placement, and it is present at every tier, because a
+   * tier prefix cannot shrink inside the submitted instance range: the permanent cohort leads the
+   * block and the tour cohort fades behind it. Every original caller keeps its exact allocations.
+   */
+  const webCohortCount = options.cityWebCount ?? 0;
+  if (!Number.isInteger(webCohortCount) || webCohortCount < 0) {
+    throw new Error(`SKYRIVER_TRAFFIC_CITY_WEB_COUNT_INVALID:${webCohortCount}`);
+  }
+  // Sky placement is the original upper-ring population. It never carries city webs.
+  if (webCohortCount > 0 && impostorPlacement !== 'city') {
+    throw new Error(`SKYRIVER_TRAFFIC_CITY_WEB_PLACEMENT:${impostorPlacement}`);
+  }
+  const tourCapacity = totalImpostorBudget - cpuTwinCount;
+  const independentCapacity = webCohortCount + tourCapacity;
+  const independentAttrs = deriveIndependentAttributes(model.seed, webCohortCount, tourCapacity,
+    model, impostorPlacement);
   const independentTotals = new Int32Array(RENDER_ARCHETYPES);
   for (const appearance of independentAttrs.appearance) independentTotals[Math.floor(appearance)]! += 1;
 
@@ -3452,12 +3627,26 @@ if (vTrafficGlass > 0.5) {
   pathTexture.minFilter = NearestFilter;
   pathTexture.magFilter = NearestFilter;
   pathTexture.needsUpdate = true;
+  // T4 city webs: one texture row of four texels per certified curve. The shader's webPose branch
+  // and the CPU mirror read the same Float32 record, so neither can drift from the other.
+  // The world model is built only for a caller that asked for the cohort. A default caller keeps
+  // its old allocations and pays no full-volume search; the unused shader branch samples a 1 x 1
+  // texture it never reads.
+  const webModel = webCohortCount > 0 ? trafficWebModel(options.seed) : null;
+  const webCurveCount = webModel?.curveCount ?? 0;
+  const webTexture = webModel === null
+    ? new DataTexture(new Float32Array(4), 1, 1, RGBAFormat, FloatType)
+    : new DataTexture(webModel.data, webModel.textureWidth, webModel.textureHeight, RGBAFormat, FloatType);
+  webTexture.minFilter = NearestFilter;
+  webTexture.magFilter = NearestFilter;
+  webTexture.needsUpdate = true;
   const impostorGeometry = buildImpostorGeometry(
     model,
     cpuTwinCount,
     independentAttrs,
     renderArchetype,
     sizeScale,
+    { webCohortCount, tourCapacity },
   );
   const aTwinPoseAttr = impostorGeometry.getAttribute('aTwinPose') as InstancedBufferAttribute;
   const aTwinPoseArray = aTwinPoseAttr.array as Float32Array;
@@ -3477,6 +3666,8 @@ if (vTrafficGlass > 0.5) {
       NVARIANTS: STREAM_VARIANTS,
       LANE_ROW_0: LANE_ROW_0,
       WARP_ROW: WARP_ROW,
+      WEB_CURVES_PER_ROW: TRAFFIC_WEB_CURVES_PER_ROW,
+      WEB_TEXELS_PER_CURVE: TRAFFIC_WEB_TEXELS_PER_CURVE,
     },
     uniforms: {
       uPaths: { value: pathTexture },
@@ -3487,6 +3678,7 @@ if (vTrafficGlass > 0.5) {
       uRingB: { value: IMPOSTOR_RINGS.map((r) => new Vector4(r[3]!, r[4]!, r[6]!, r[7]!)) },
       uRingLobes: { value: IMPOSTOR_RINGS.map((r) => r[8]!) },
       uRingCentre: { value: new Vector2(loopCentroid().x, loopCentroid().z) },
+      uWebs: { value: webTexture },
       uTime: { value: 0 },
       uLoop: { value: CANYON_LOOP_LENGTH_M },
       uPathStep: { value: STREAM_PATH_STEP_M },
@@ -3540,9 +3732,16 @@ if (vTrafficGlass > 0.5) {
    * crossfade on a tier change (on/off), so the far lights never switch in one frame.
    */
   let impostorPresence = 0;
+  /**
+   * The independent target for a requested impostor count: the permanent web cohort plus the tour
+   * cohort's own tier budget. The web prefix is inside every target, so the permanent cohort never
+   * fades out and the tour cohort's recorded per-tier counts are unchanged.
+   */
   function independentBudgetOf(count: number): number {
-    if (count >= cpuTwinCount) return Math.min(independentCapacity, count - cpuTwinCount);
-    return Math.min(independentCapacity, Math.max(0, count));
+    const tour = count >= cpuTwinCount
+      ? Math.min(tourCapacity, count - cpuTwinCount)
+      : Math.min(tourCapacity, Math.max(0, count));
+    return webCohortCount + tour;
   }
   function retargetImpostors(): void {
     const requested = impostorOverride ?? impostorTier;
@@ -3655,6 +3854,8 @@ if (vTrafficGlass > 0.5) {
   let entryCandidateBudget = 256;
   const poseGeneration = new Float64Array(maxCarCount);
   const evidenceHullMatrix = new Float32Array(maxCarCount * 16);
+  // The bulk prefix copy depends on this length. Fail at build time, not in a frame.
+  if (evidenceHullMatrix.length !== cpuTwinCount * 16) fail('SKYRIVER_TRAFFIC_EVIDENCE_PREFIX_LENGTH');
   let currentPoseGeneration = 0;
   const envelopeRadius = new Float64Array(maxCarCount);
   const sourceSignedSpeed = new Float64Array(maxCarCount);
@@ -3908,12 +4109,32 @@ if (vTrafficGlass > 0.5) {
   };
   let gpuCanyonCount = 0;
   let gpuRingCount = 0;
+  let gpuWebCount = 0;
+  // Uploaded rows per class. An authored class with no row would mean a whole route family was
+  // allocated and never flown, so it is a loud fault, not a silent one.
+  const gpuWebClassCounts = new Array<number>(TRAFFIC_WEB_CLASS_COUNT).fill(0);
+  const gpuWebNativeIdLists: number[][] = Array.from({ length: webCurveCount }, () => []);
+  const gpuWebReach = new Float64Array(webCurveCount);
   for (let i = 0; i < independentCapacity; i += 1) {
     const sourceIndex = cpuTwinCount + i;
     const base = sourceIndex * 4;
     const path = uploadedPathArray[base]!;
+    const webCurve = path === IMPOSTOR_WEB_PATH ? Math.round(uploadedRouteArray[base]!) : -1;
     if (path >= 0 && path < IMPOSTOR_PATHS.length) gpuCanyonCount += 1;
     else if (path >= IMPOSTOR_PATHS.length && path < IMPOSTOR_PATHS.length + IMPOSTOR_RINGS.length) gpuRingCount += 1;
+    else if (path === IMPOSTOR_WEB_PATH) {
+      if (webCurve < 0 || webCurve >= webCurveCount) {
+        throw new Error(`SKYRIVER_TRAFFIC_WEB_CURVE_INVALID:${i}:${uploadedRouteArray[base]!}`);
+      }
+      const direction = uploadedRouteArray[base + 2]!;
+      const forkBits = uploadedRouteArray[base + 1]!;
+      const speed = uploadedFlowArray[base + 1]!;
+      if ((direction !== 1 && direction !== -1) || (forkBits !== 0 && forkBits !== 1) || !(speed > 0)) {
+        throw new Error(`SKYRIVER_TRAFFIC_WEB_MOTION_INVALID:${i}:${direction}:${forkBits}:${speed}`);
+      }
+      gpuWebCount += 1;
+      gpuWebClassCounts[webModel!.curves[webCurve]!.classIndex]! += 1;
+    }
     else throw new Error(`SKYRIVER_TRAFFIC_IMPOSTOR_PATH_INVALID:${i}:${path}`);
     const packedAppearance = uploadedAppearanceArray[sourceIndex]!;
     const profileIndex = Math.floor(packedAppearance);
@@ -3924,6 +4145,17 @@ if (vTrafficGlass > 0.5) {
     const reach = lampBoxOriginReach[profileIndex]! * physicalScale + 0.05;
     if (!Number.isFinite(reach)) throw new Error(`SKYRIVER_TRAFFIC_IMPOSTOR_REACH_INVALID:${i}:${reach}`);
     maximumGpuLampReach = Math.max(maximumGpuLampReach, reach);
+    if (webCurve >= 0) {
+      // Each curve was certified with its own class reach. An uploaded source that outgrew its
+      // class would make the certificate a claim about a smaller car than the one being drawn.
+      const declared = webModel!.curves[webCurve]!.maxSourceReachM;
+      const hullReach = hullOriginReach[profileIndex]! * physicalScale;
+      if (reach > declared || hullReach > declared) {
+        throw new Error(`SKYRIVER_TRAFFIC_WEB_REACH_EXCEEDED:${i}:${webCurve}:${Math.max(reach, hullReach)}:${declared}`);
+      }
+      gpuWebNativeIdLists[webCurve]!.push(i);
+      gpuWebReach[webCurve] = Math.max(gpuWebReach[webCurve]!, reach);
+    }
     if (path >= IMPOSTOR_PATHS.length) continue;
     const rowA = Math.round(uploadedRouteArray[base]!);
     const rowB = Math.round(uploadedRouteArray[base + 1]!);
@@ -4106,6 +4338,8 @@ if (vTrafficGlass > 0.5) {
       gpuHopRecords: Object.freeze(gpuHopRecords),
       gpuHopStartMin,
       gpuHopEndMax,
+      gpuWebNativeIds: Object.freeze(gpuWebNativeIdLists.map((ids) => Object.freeze(ids))),
+      gpuWebReach,
       escort3Reach: carReach[ESCORT_COUNT - 1]!,
       gpuLampReach: maximumGpuLampReach,
     });
@@ -4117,6 +4351,34 @@ if (vTrafficGlass > 0.5) {
       return Object.freeze({ ringId, footprintKind: 'gpu-lamp-oriented-box', minimumY,
         lampReachM: maximumGpuLampReach, maximumComponentY, marginM });
     });
+    if (webCohortCount > 0) {
+      for (let webClass = 0; webClass < TRAFFIC_WEB_CLASS_COUNT; webClass += 1) {
+        if (webModel!.classCurveCounts[webClass]! > 0 && gpuWebClassCounts[webClass] === 0) {
+          throw new Error(`SKYRIVER_TRAFFIC_WEB_CLASS_UNFLOWN:${webClass}`);
+        }
+      }
+    }
+    const webProofs: TrafficWebProof[] = (webModel?.curves ?? [])
+      .filter((curve) => gpuWebNativeIdLists[curve.id]!.length > 0)
+      .map((curve) => Object.freeze({
+        curveId: curve.id,
+        footprintKind: 'gpu-lamp-world-cube' as const,
+        cell: curve.cell,
+        centre: Object.freeze([curve.cx, curve.cy, curve.cz]) as readonly [number, number, number],
+        radii: Object.freeze([curve.rx, curve.ry, curve.rz]) as readonly [number, number, number],
+        lengthM: curve.lengthM,
+        boundRadiusM: curve.boundRadiusM,
+        arcTubeCount: TRAFFIC_WEB_SEGMENTS,
+        sourceCount: gpuWebNativeIdLists[curve.id]!.length,
+        reachM: gpuWebReach[curve.id]!,
+        declaredReachM: curve.maxSourceReachM,
+        provenReachM: curve.provenReachM,
+        spreadM: curve.spreadM,
+        classIndex: curve.classIndex,
+        className: curve.className,
+        profile: curve.profile,
+        scale: curve.scale,
+      }));
     const routes = certifyTrafficRoutes(routeObstacles,
       (check) => trafficSourceTubes(model, routeObstacles, sourceSnapshot, check));
     const tubeCount = (routeClass: string): number => routes.routeClasses.find((entry) => entry.routeClass === routeClass)?.tubeCount ?? 0;
@@ -4171,12 +4433,30 @@ if (vTrafficGlass > 0.5) {
           ['cpu-escort3'], ['lateral 88 m', 'route altitude + 18 m', 'bob +/- 1.2 m', '8 m forward intervals']),
         binding('gpu-rings', 'GPU ringPose', gpuRingCount, [], ['radial meander', 'vertical wobble',
           'row parity +/- 12 m', 'seed jitter +/- 15 m', 'bob +/- 6 m']),
+        binding('gpu-city-webs', 'Float32 web texture: GPU webPose and evaluateTrafficWebPose',
+          gpuWebCount, [TRAFFIC_WEB_ROUTE_CLASS],
+          ['closed world-space curve across the declared volume', 'second-harmonic deformation',
+            'one quintic fork branch that merges back', `${TRAFFIC_WEB_SEGMENTS} exact arc envelopes per curve`,
+            'world-axis cube footprint of the uploaded source reach']),
         binding('cpu-twins', 'uploaded CPU pose matrix', maxCarCount, [], ['same source pose as the CPU hull']),
         binding('anchor-escorts', 'full-AABB safe source centre and swept cube', ESCORT_COUNT - 1, [],
           ['nearest safe axis exit at initialization', 'goal is admitted before evidence and draw writes',
             `${TRAFFIC_ESCORT_FOLLOW_SPEED_MPS} m/s source speed bound`, 'full swept cube against all components']),
       ]),
       rings: Object.freeze(rings),
+      webs: Object.freeze(webProofs),
+      webVolume: Object.freeze({
+        curveCount: webCurveCount,
+        textureWidth: webTexture.image.width,
+        textureHeight: webTexture.image.height,
+        classCurveCounts: webModel?.classCurveCounts
+          ?? Object.freeze(new Array<number>(TRAFFIC_WEB_CLASS_COUNT).fill(0)),
+        populatedCells: webModel?.populatedCells ?? 0,
+        cellCount: webModel?.cellCount ?? TRAFFIC_WEB_CELL_COUNT,
+        componentCount: routeObstacles.componentCount,
+        ownerDigest: routeObstacles.ownerDigest,
+        segmentsPerCurve: TRAFFIC_WEB_SEGMENTS,
+      }),
       chaseFreeFallbackHomes,
       cpuFreeHomes,
       escortFollow: Object.freeze({
@@ -4231,7 +4511,9 @@ if (vTrafficGlass > 0.5) {
       const b = cameraProjection[7]! + sign * cameraProjection[4 + row]!;
       const c = cameraProjection[11]! + sign * cameraProjection[8 + row]!;
       const d = cameraProjection[15]! + sign * cameraProjection[12 + row]!;
-      if (a * vx + b * vy + c * vz + d < -radius * Math.hypot(a, b, c)) {
+      // sqrt of the sum of squares, not Math.hypot: the pinned numeric profile shims hypot as a
+      // software fold and this runs six times for every evaluated source.
+      if (a * vx + b * vy + c * vz + d < -radius * Math.sqrt(a * a + b * b + c * c)) {
         hiddenEnvelopePlane = frustumPlaneNames[plane]!;
         return true;
       }
@@ -4418,8 +4700,10 @@ if (vTrafficGlass > 0.5) {
     const camX = camera.x;
     const camY = camera.y;
     const camZ = camera.z;
+    // City traffic uses fixed routes. The anchor still selects local light probes.
+    const followsAnchor = anchorValid && webCohortCount === 0;
     streaksUsed = 0;
-    bindInitialChaseStreams();
+    if (webCohortCount === 0) bindInitialChaseStreams();
     if (lastSourceTimeS > -1e8 && t < lastSourceTimeS) {
       const dt = lastSourceTimeS - t;
       if (!isNaN(escort3OriginV)) {
@@ -4495,7 +4779,7 @@ if (vTrafficGlass > 0.5) {
         let fy = 0;
         let fz: number;
 
-        if (car < ESCORT_COUNT - 1 && anchorValid) {
+        if (car < ESCORT_COUNT - 1 && followsAnchor) {
           const e = car * 4;
           const lateral = ESCORTS[e]!;
           const lift = ESCORTS[e + 1]!;
@@ -4523,7 +4807,7 @@ if (vTrafficGlass > 0.5) {
           streakSpeed = anchor[5]! * ESCORT_STREAK_SCALE;
           sourceStream = -1;
           sourceOrigin = anchor[6]!;
-        } else if (car === ESCORT_COUNT - 1 && anchorValid) {
+        } else if (car === ESCORT_COUNT - 1 && followsAnchor) {
           if (isNaN(escort3OriginV)) {
             escort3OriginV = anchor[6]! + 520;
             escort3InitialT = t;
@@ -4548,17 +4832,18 @@ if (vTrafficGlass > 0.5) {
           // Organic motion in canyon space: drift across, climb/dive, travel along the loop.
           const driftArg = t * carDriftW[car]! + carDriftP[car]!;
           const climbArg = t * carClimbW[car]! + carClimbP[car]!;
-          const drift = carDriftA[car]! * Math.sin(driftArg);
-          const driftRate = carDriftA[car]! * carDriftW[car]! * Math.cos(driftArg);
-          const climb = carClimbA[car]! * Math.sin(climbArg);
-          const climbRate = carClimbA[car]! * carClimbW[car]! * Math.cos(climbArg);
+          const isChase = car < ESCORT_COUNT + CHASE_COUNT && followsAnchor;
+          const usesStream = carStream[car]! !== 255 && (followsAnchor || !isChase);
+          const drift = usesStream ? 0 : carDriftA[car]! * Math.sin(driftArg);
+          const driftRate = usesStream ? 0 : carDriftA[car]! * carDriftW[car]! * Math.cos(driftArg);
+          const climb = usesStream ? 0 : carClimbA[car]! * Math.sin(climbArg);
+          const climbRate = usesStream ? 0 : carClimbA[car]! * carClimbW[car]! * Math.cos(climbArg);
           let v: number;
           let x: number;
           let y: number;
-          const isChase = car < ESCORT_COUNT + CHASE_COUNT && anchorValid;
           let inStream = false;
           let jink = 0;
-          if (carStream[car]! !== 255 && (anchorValid || !isChase)) {
+          if (usesStream) {
             inStream = true;
             let k = carStream[car]!;
             if (isChase) {
@@ -4652,7 +4937,7 @@ if (vTrafficGlass > 0.5) {
           if (inStream) streakSpeed = speed;
           carDir.x = along * headingSin + across * headingCos;
           carDir.z = along * headingCos - across * headingSin;
-          const horizontal = Math.hypot(carDir.x, carDir.z) || 1;
+          const horizontal = Math.sqrt(carDir.x * carDir.x + carDir.z * carDir.z) || 1;
           fx = carDir.x / horizontal;
           fz = carDir.z / horizontal;
           fy = up / Math.max(20, Math.abs(speed));
@@ -4683,8 +4968,8 @@ if (vTrafficGlass > 0.5) {
 
         poseTime[car] = t;
         poseGeneration[car] = currentPoseGeneration;
-        sourceSignedSpeed[car] = car < ESCORT_COUNT - 1 && anchorValid ? 0
-          : car === ESCORT_COUNT - 1 && anchorValid ? -330 : direction * speed;
+        sourceSignedSpeed[car] = car < ESCORT_COUNT - 1 && followsAnchor ? 0
+          : car === ESCORT_COUNT - 1 && followsAnchor ? -330 : direction * speed;
         evidencePx[car] = Math.fround(px);
         evidencePy[car] = Math.fround(py);
         evidencePz[car] = Math.fround(pz);
@@ -4731,11 +5016,7 @@ if (vTrafficGlass > 0.5) {
         evidenceHullMatrix[carOffset + 14] = pz;
         evidenceHullMatrix[carOffset + 15] = 1;
 
-        for (let element = 0; element < 16; element += 1) {
-          aTwinPoseArray[carOffset + element] = evidenceHullMatrix[carOffset + element]!;
-        }
-
-        const projectedExtent = projectedHullExtent(archetype, aTwinPoseArray, carOffset, scale, distanceM);
+        const projectedExtent = projectedHullExtent(archetype, evidenceHullMatrix, carOffset, scale, distanceM);
         evidenceExtentCss[car] = projectedExtent;
         evidenceAllBehind[car] = projectionAllBehind ? 1 : 0;
         evidenceCrossesNear[car] = projectionCrossesNear ? 1 : 0;
@@ -4799,7 +5080,7 @@ if (vTrafficGlass > 0.5) {
           streakFadeArray[f4] = H;
           streakFadeArray[f4 + 1] = scale;
           streakFadeArray[f4 + 2] = carWarm[car]!;
-          const cls = car < ESCORT_COUNT && anchorValid ? 0 : carStream[car]! !== 255 ? 1 : 2;
+          const cls = car < ESCORT_COUNT && followsAnchor ? 0 : carStream[car]! !== 255 ? 1 : 2;
           streakFadeArray[f4 + 3] = trailWeight(car, cls, distanceSq);
           const l3 = streaksUsed * 3;
           streakLodArray[l3] = 1;
@@ -4815,34 +5096,148 @@ if (vTrafficGlass > 0.5) {
       meshes[archetype].count = slot;
       totalActiveCars += slot;
 
-      const mesh = meshes[archetype];
-      mesh.geometry.getAttribute('aFade').needsUpdate = true;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor !== null) mesh.instanceColor.needsUpdate = true;
     }
+
+    // One copy of the CPU twin prefix, after every archetype loop and before the independent pass.
+    // Each posed car wrote its own 16 floats into the evidence matrix, and the evidence matrix is
+    // exactly the prefix, so this writes the same values the per-car copy wrote. A car the loops
+    // skipped keeps the values of the frame that last posed it, because nothing else writes the
+    // prefix. The two arrays stay separate: the evidence is never aliased to the uploaded array.
+    aTwinPoseArray.set(evidenceHullMatrix, 0);
 
     totalIndependentHulls = 0;
     uploadIndependentHulls(t, camX, camY, camZ);
+    // After the native pass, because it appends its own hull rows. Only the drawn rows are uploaded:
+    // the row capacity holds every car of every tier, and uploading all of it every frame was most
+    // of the submit cost.
+    for (let archetype = 0; archetype < RENDER_ARCHETYPES; archetype += 1) {
+      uploadMeshRows(meshes[archetype]!, meshes[archetype]!.count);
+    }
     activeCars = totalActiveCars + totalIndependentHulls;
     streakGeometry.instanceCount = streaksUsed;
-    streakPos.needsUpdate = true;
-    streakDir.needsUpdate = true;
-    streakFade.needsUpdate = true;
-    streakShape.needsUpdate = true;
-    streakLod.needsUpdate = true;
+    if (streaksUsed > 0) {
+      for (const [attribute, stride] of [[streakPos, 4], [streakDir, 4], [streakFade, 4],
+        [streakShape, 4], [streakLod, 3]] as const) {
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0, streaksUsed * stride);
+        attribute.needsUpdate = true;
+      }
+    }
 
     impostorGeometry.userData.uploadGeneration = currentPoseGeneration;
+    uploadTwinRanges();
+
+    if (cpuTwinCount > 0) {
+      aTwinLightAttr.clearUpdateRanges();
+      aTwinLightAttr.addUpdateRange(0, cpuTwinCount * 2);
+      aTwinLightAttr.needsUpdate = true;
+    }
+  }
+
+  /**
+   * Uploads the CPU twin prefix, a bounded set of world-cohort page spans, and one tour span. Every
+   * row written this frame or cleared from last frame is inside a declared span, including rows
+   * beyond `instanceCount`, so a row that leaves the submitted prefix and returns cannot bring a
+   * stale pose or share back with it.
+   *
+   * Why pages. The world rows are in spatial order (trafficStreams.cityWebRowOrder), so the cars a
+   * camera reaches sit in a few short row runs. One span from the lowest to the highest touched row
+   * would still cover the block, because the tour cohort sits above the whole world prefix. Fixed
+   * pages keep each run's own min and max instead, and the tour cohort gets its own single span.
+   *
+   * The call count is bounded without a sort and without merging runs against each other: if more
+   * than `TWIN_WORLD_SPAN_MAX` pages are touched, neighbouring pages are folded in pairs until few
+   * enough remain. Folding keeps each page's own min and max, so a coarse page still declares only
+   * the rows between the first and last touched row inside it, never the whole page.
+   */
+  function uploadTwinRanges(): void {
     aTwinPoseAttr.clearUpdateRanges();
-    aTwinPoseAttr.addUpdateRange(0, impostorGeometry.instanceCount * 16);
-    aTwinPoseAttr.needsUpdate = true;
-
     aTwinStateAttr.clearUpdateRanges();
-    aTwinStateAttr.addUpdateRange(0, impostorGeometry.instanceCount * 4);
+    let spans = 0;
+    const declare = (firstRow: number, rowCount: number): void => {
+      const first = cpuTwinCount + firstRow;
+      aTwinPoseAttr.addUpdateRange(first * 16, rowCount * 16);
+      aTwinStateAttr.addUpdateRange(first * 4, rowCount * 4);
+      spans += 1;
+    };
+    if (cpuTwinCount > 0) {
+      // The CPU twin prefix starts at row 0, so it is declared directly, not through `declare`.
+      aTwinPoseAttr.addUpdateRange(0, cpuTwinCount * 16);
+      aTwinStateAttr.addUpdateRange(0, cpuTwinCount * 4);
+      spans += 1;
+    }
+    let pages = twinPageCount;
+    for (let page = 0; page < pages; page += 1) twinPageLow[page] = -1;
+    let tourLow = independentCapacity;
+    let tourHigh = -1;
+    for (let n = 0; n < independentTouchedCount; n += 1) {
+      const row = independentTouched[n]!;
+      if (row >= webCohortCount) {
+        if (row < tourLow) tourLow = row;
+        if (row > tourHigh) tourHigh = row;
+        continue;
+      }
+      const page = (row / TWIN_PAGE_ROWS) | 0;
+      if (twinPageLow[page] === -1) {
+        twinPageLow[page] = row;
+        twinPageHigh[page] = row;
+        continue;
+      }
+      if (row < twinPageLow[page]!) twinPageLow[page] = row;
+      if (row > twinPageHigh[page]!) twinPageHigh[page] = row;
+    }
+    let touched = 0;
+    for (let page = 0; page < pages; page += 1) if (twinPageLow[page] !== -1) touched += 1;
+    while (touched > TWIN_WORLD_SPAN_MAX && pages > 1) {
+      const folded = (pages + 1) >> 1;
+      touched = 0;
+      for (let page = 0; page < folded; page += 1) {
+        const left = page * 2;
+        const right = left + 1;
+        const lowLeft = twinPageLow[left]!;
+        const lowRight = right < pages ? twinPageLow[right]! : -1;
+        if (lowLeft === -1 && lowRight === -1) {
+          twinPageLow[page] = -1;
+          continue;
+        }
+        const highLeft = twinPageHigh[left]!;
+        const highRight = right < pages ? twinPageHigh[right]! : -1;
+        twinPageLow[page] = lowLeft === -1 ? lowRight : lowRight === -1 ? lowLeft
+          : lowLeft < lowRight ? lowLeft : lowRight;
+        twinPageHigh[page] = lowLeft === -1 ? highRight : lowRight === -1 ? highLeft
+          : highLeft > highRight ? highLeft : highRight;
+        touched += 1;
+      }
+      pages = folded;
+    }
+    for (let page = 0; page < pages; page += 1) {
+      const low = twinPageLow[page]!;
+      if (low === -1) continue;
+      declare(low, twinPageHigh[page]! - low + 1);
+    }
+    if (tourHigh >= 0) declare(tourLow, tourHigh - tourLow + 1);
+    // An empty declaration list makes three upload the whole buffer, so the version only moves when
+    // at least one span was declared.
+    if (spans === 0) return;
+    aTwinPoseAttr.needsUpdate = true;
     aTwinStateAttr.needsUpdate = true;
+  }
 
-    aTwinLightAttr.clearUpdateRanges();
-    aTwinLightAttr.addUpdateRange(0, cpuTwinCount * 2);
-    aTwinLightAttr.needsUpdate = true;
+  /** Marks one hull mesh's drawn rows for upload. The rows above `count` are never drawn. */
+  function uploadMeshRows(mesh: InstancedMesh, count: number): void {
+    if (count <= 0) return;
+    const fade = mesh.geometry.getAttribute('aFade') as InstancedBufferAttribute;
+    fade.clearUpdateRanges();
+    fade.addUpdateRange(0, count);
+    fade.needsUpdate = true;
+    mesh.instanceMatrix.clearUpdateRanges();
+    mesh.instanceMatrix.addUpdateRange(0, count * 16);
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor !== null) {
+      mesh.instanceColor.clearUpdateRanges();
+      mesh.instanceColor.addUpdateRange(0, count * 3);
+      mesh.instanceColor.needsUpdate = true;
+    }
   }
 
   /** Inverse vertical focal lengths per drawing-buffer pixel and CSS pixel. Call on resize. */
@@ -4884,6 +5279,50 @@ if (vTrafficGlass > 0.5) {
   const independentPoseTimes = new Float64Array(independentCapacity).fill(NaN);
   const independentPoseCache = new Float64Array(independentCapacity * 6);
   const independentWarp = { x: 0, z: 0, cos: 0, sin: 0 };
+  /**
+   * Camera-local admission of the city webs, one test per curve per frame. Thousands of sources
+   * share a few hundred routes in view, so testing each source's own curve sphere repeated the same
+   * distance test many times over. The stamp is the frame's own generation, so a curve is tested
+   * when its first source is reached and read by every later source on it.
+   */
+  /**
+   * Rows whose near pose and shares were written last frame. Only these need clearing, and only
+   * these plus the rows written this frame need uploading: nearly every world row is far away and
+   * unchanged, so a full-buffer upload per frame is the submit cost, not the traffic.
+   */
+  const independentActive = new Int32Array(independentCapacity);
+  let independentActiveCount = 0;
+  // Last frame's rows plus this frame's, so both fit without a guard.
+  const independentTouched = new Int32Array(independentCapacity * 2);
+  let independentTouchedCount = 0;
+  /**
+   * Upload pages over the world cohort: `twinPageLow[page]` is the lowest row touched inside the
+   * page, or -1 when the page is clean. One pair of numbers a page, no row list and no sort.
+   */
+  const twinPageCount = Math.max(1, Math.ceil(webCohortCount / TWIN_PAGE_ROWS));
+  const twinPageLow = new Int32Array(twinPageCount);
+  const twinPageHigh = new Int32Array(twinPageCount);
+  const webCurveStamp = new Int32Array(webCurveCount);
+  const webCurveAdmitted = new Uint8Array(webCurveCount);
+  let webCurveGeneration = 0;
+  /**
+   * The cars of each web curve, as one compacted list. With it a frame walks the curves a camera can
+   * reach and then only their cars, instead of asking every uploaded row which curve it flies.
+   */
+  const webCarStart = new Int32Array(webCurveCount + 1);
+  const webCarRows = new Int32Array(webCohortCount);
+  for (let i = 0; i < webCohortCount; i += 1) {
+    webCarStart[Math.round(independentAttrs.route[i * 4]!) + 1]! += 1;
+  }
+  for (let curve = 0; curve < webCurveCount; curve += 1) webCarStart[curve + 1]! += webCarStart[curve]!;
+  {
+    const cursor = new Int32Array(webCarStart.subarray(0, webCurveCount));
+    for (let i = 0; i < webCohortCount; i += 1) {
+      const curve = Math.round(independentAttrs.route[i * 4]!);
+      webCarRows[cursor[curve]!] = i;
+      cursor[curve]! += 1;
+    }
+  }
 
   function sampleIndependentPose(i: number, t: number): void {
     const offset = i * 6;
@@ -4906,64 +5345,159 @@ if (vTrafficGlass > 0.5) {
     independentPoseTimes[i] = t;
   }
 
+  /** Evaluates one independent source and uploads its pose, shares and hull row for this frame. */
+  function uploadIndependentHull(
+    i: number,
+    t: number,
+    camX: number,
+    camY: number,
+    camZ: number,
+    presence: number,
+  ): void {
+    sampleIndependentPose(i, t);
+    const px = Math.fround(independentPose.x), py = Math.fround(independentPose.y), pz = Math.fround(independentPose.z);
+    const dxCam = px - camX;
+    const dyCam = py - camY;
+    const dzCam = pz - camZ;
+    const distanceM = Math.sqrt(dxCam * dxCam + dyCam * dyCam + dzCam * dzCam);
+    if (distanceM >= HULL_DRAW_DISTANCE_M) return;
+    const appearance = independentAttrs.appearance[i]!;
+    const profile = Math.floor(appearance);
+    const scale = (appearance - profile) * 8;
+    const horizontal = Math.sqrt(independentPose.dx * independentPose.dx
+      + independentPose.dz * independentPose.dz) || 1;
+    const fx = independentPose.dx / horizontal, fz = independentPose.dz / horizontal;
+    const pitch = independentPose.dy / horizontal;
+    const length = Math.sqrt(1 + pitch * pitch);
+    const f0 = fx / length, f1 = pitch / length, f2 = fz / length;
+    const row = cpuTwinCount + i;
+    const offset = row * 16;
+    aTwinPoseArray[offset] = fz * scale;
+    aTwinPoseArray[offset + 1] = 0;
+    aTwinPoseArray[offset + 2] = -fx * scale;
+    aTwinPoseArray[offset + 3] = 0;
+    aTwinPoseArray[offset + 4] = -f1 * fx * scale;
+    aTwinPoseArray[offset + 5] = scale / length;
+    aTwinPoseArray[offset + 6] = -f1 * fz * scale;
+    aTwinPoseArray[offset + 7] = 0;
+    aTwinPoseArray[offset + 8] = f0 * scale;
+    aTwinPoseArray[offset + 9] = f1 * scale;
+    aTwinPoseArray[offset + 10] = f2 * scale;
+    aTwinPoseArray[offset + 11] = 0;
+    aTwinPoseArray[offset + 12] = px;
+    aTwinPoseArray[offset + 13] = py;
+    aTwinPoseArray[offset + 14] = pz;
+    aTwinPoseArray[offset + 15] = 1;
+    const extent = projectedHullExtent(profile, aTwinPoseArray, offset, scale, distanceM);
+    independentExtents[i] = extent;
+    independentBehind[i] = projectionAllBehind ? 1 : 0;
+    independentCrossing[i] = projectionCrossesNear ? 1 : 0;
+    const outside = profileEnvelopeOutside(profile, scale, px, py, pz);
+    independentOutside[i] = outside ? 1 : 0;
+    independentEvaluated[i] = 1;
+    trafficSameCarShares(distanceM, true, extent, projectionAllBehind, outside, sameCarSharesScratch);
+    const hull = sameCarSharesScratch.hull * presence;
+    const total = sameCarSharesScratch.sum * presence;
+    const stateAt = row * 4;
+    aTwinStateArray[stateAt] = hull;
+    aTwinStateArray[stateAt + 1] = total - hull;
+    aTwinStateArray[stateAt + 2] = total;
+    aTwinStateArray[stateAt + 3] = row;
+    independentActive[independentActiveCount] = i;
+    independentActiveCount += 1;
+    independentTouched[independentTouchedCount] = i;
+    independentTouchedCount += 1;
+    if (hull <= 0) return;
+    const slot = meshes[profile]!.count;
+    matrixArrays[profile]!.set(aTwinPoseArray.subarray(offset, offset + 16), slot * 16);
+    hullFadeArrays[profile]![slot] = hull;
+    const dim = trafficDistanceDim(distanceM * distanceM);
+    const colourAt = slot * 3;
+    const colours = colorArrays[profile]!;
+    colours[colourAt] = dim;
+    colours[colourAt + 1] = dim;
+    colours[colourAt + 2] = dim * 1.1;
+    meshes[profile]!.count += 1;
+    groupActive[profile]! += 1;
+    independentSlots[i] = slot;
+    totalIndependentHulls += 1;
+  }
+
   function uploadIndependentHulls(t: number, camX: number, camY: number, camZ: number): void {
-    independentSlots.fill(-1);
-    independentEvaluated.fill(0);
-    aTwinStateArray.fill(0, cpuTwinCount * 4);
+    webCurveGeneration += 1;
+    // Clear last frame's own rows. A row that was never written still holds its zeros, so nothing
+    // stale can survive a teleport, a tier fade or a prefix recovery.
+    independentTouchedCount = 0;
+    for (let n = 0; n < independentActiveCount; n += 1) {
+      const i = independentActive[n]!;
+      const state = (cpuTwinCount + i) * 4;
+      aTwinStateArray[state] = 0;
+      aTwinStateArray[state + 1] = 0;
+      aTwinStateArray[state + 2] = 0;
+      aTwinStateArray[state + 3] = 0;
+      independentSlots[i] = -1;
+      independentEvaluated[i] = 0;
+      independentTouched[independentTouchedCount] = i;
+      independentTouchedCount += 1;
+    }
+    independentActiveCount = 0;
     const count = impostorGeometry.instanceCount - cpuTwinCount;
     const k = impostorMaterial.uniforms.uFadeK!.value as number;
     const target = impostorMaterial.uniforms.uTargetCount!.value as number;
-    for (let i = 0; i < count; i += 1) {
+    // Camera-local admission of the web cohort. The index lists a curve in every cell its own
+    // bounding sphere touches, so the cells around the camera hold every curve within hull range.
+    if (webCohortCount > 0) {
+      const webs = webModel!;
+      const cells = webs.reachCells;
+      const base = trafficWebReachCell(webs, camX, camY, camZ);
+      const cellX = base % cells[0];
+      const cellY = Math.floor(base / cells[0]) % cells[1];
+      const cellZ = Math.floor(base / (cells[0] * cells[1]));
+      const reach = Math.ceil(HULL_DRAW_DISTANCE_M / webs.reachCellM);
+      for (let iz = Math.max(0, cellZ - reach); iz <= Math.min(cells[2] - 1, cellZ + reach); iz += 1) {
+        for (let iy = Math.max(0, cellY - reach); iy <= Math.min(cells[1] - 1, cellY + reach); iy += 1) {
+          for (let ix = Math.max(0, cellX - reach); ix <= Math.min(cells[0] - 1, cellX + reach); ix += 1) {
+            const cell = (iz * cells[1] + iy) * cells[0] + ix;
+            const end = webs.reachStart[cell + 1]!;
+            for (let slot = webs.reachStart[cell]!; slot < end; slot += 1) {
+              const curve = webs.reachItems[slot]!;
+              if (webCurveStamp[curve] === webCurveGeneration) continue;
+              webCurveStamp[curve] = webCurveGeneration;
+              const row = curve * 4;
+              const limit = HULL_DRAW_DISTANCE_M + webs.centreRadius[row + 3]!;
+              const dx = webs.centreRadius[row]! - camX;
+              const dy = webs.centreRadius[row + 1]! - camY;
+              const dz = webs.centreRadius[row + 2]! - camZ;
+              if (dx * dx + dy * dy + dz * dz > limit * limit) continue;
+              const last = webCarStart[curve + 1]!;
+              for (let entry = webCarStart[curve]!; entry < last; entry += 1) {
+                const i = webCarRows[entry]!;
+                if (i >= count) continue;
+                const presence = impostorFromAlphaArray[cpuTwinCount + i]! * (1 - k) + (i < target ? k : 0);
+                if (presence <= 0) continue;
+                uploadIndependentHull(i, t, camX, camY, camZ, presence);
+              }
+            }
+          }
+        }
+      }
+    }
+    for (let i = webCohortCount; i < count; i += 1) {
+      const path = independentAttrs.streamArcPhaseSeed[i * 4]!;
       const presence = impostorFromAlphaArray[cpuTwinCount + i]! * (1 - k) + (i < target ? k : 0);
       if (presence <= 0) continue;
-      const path = independentAttrs.streamArcPhaseSeed[i * 4]!;
       if (path < IMPOSTOR_PATHS.length) {
         // Clearance changes only Y. This horizontal bound includes every canyon lane.
         const arc = independentAttrs.streamArcPhaseSeed[i * 4 + 1]! * CANYON_LOOP_LENGTH_M
           + IMPOSTOR_PATHS[path]![2]! * independentAttrs.flow[i * 4 + 1]! * t;
         const wrapped = ((arc % CANYON_LOOP_LENGTH_M) + CANYON_LOOP_LENGTH_M) % CANYON_LOOP_LENGTH_M;
         sampleWarpRow(model.table, wrapped / STREAM_PATH_STEP_M, independentWarp);
-        if (Math.hypot(independentWarp.x - camX, independentWarp.z - camZ)
-          > HULL_DRAW_DISTANCE_M + STREAM_CORRIDOR_HALF_M + 1) continue;
+        const warpX = independentWarp.x - camX;
+        const warpZ = independentWarp.z - camZ;
+        const warpLimit = HULL_DRAW_DISTANCE_M + STREAM_CORRIDOR_HALF_M + 1;
+        if (warpX * warpX + warpZ * warpZ > warpLimit * warpLimit) continue;
       }
-      sampleIndependentPose(i, t);
-      const px = Math.fround(independentPose.x), py = Math.fround(independentPose.y), pz = Math.fround(independentPose.z);
-      const distanceM = Math.hypot(px - camX, py - camY, pz - camZ);
-      if (distanceM >= HULL_DRAW_DISTANCE_M) continue;
-      const appearance = independentAttrs.appearance[i]!;
-      const profile = Math.floor(appearance);
-      const scale = (appearance - profile) * 8;
-      const horizontal = Math.hypot(independentPose.dx, independentPose.dz) || 1;
-      const fx = independentPose.dx / horizontal, fz = independentPose.dz / horizontal;
-      const pitch = independentPose.dy / horizontal;
-      const length = Math.hypot(1, pitch);
-      const f0 = fx / length, f1 = pitch / length, f2 = fz / length;
-      const row = cpuTwinCount + i;
-      const offset = row * 16;
-      aTwinPoseArray.set([fz * scale, 0, -fx * scale, 0,
-        -f1 * fx * scale, scale / length, -f1 * fz * scale, 0,
-        f0 * scale, f1 * scale, f2 * scale, 0, px, py, pz, 1], offset);
-      const extent = projectedHullExtent(profile, aTwinPoseArray, offset, scale, distanceM);
-      independentExtents[i] = extent;
-      independentBehind[i] = projectionAllBehind ? 1 : 0;
-      independentCrossing[i] = projectionCrossesNear ? 1 : 0;
-      const outside = profileEnvelopeOutside(profile, scale, px, py, pz);
-      independentOutside[i] = outside ? 1 : 0;
-      independentEvaluated[i] = 1;
-      trafficSameCarShares(distanceM, true, extent, projectionAllBehind, outside, sameCarSharesScratch);
-      const hull = sameCarSharesScratch.hull * presence;
-      const total = sameCarSharesScratch.sum * presence;
-      aTwinStateArray.set([hull, total - hull, total, row], row * 4);
-      if (hull <= 0) continue;
-      const slot = meshes[profile]!.count;
-      matrixArrays[profile]!.set(aTwinPoseArray.subarray(offset, offset + 16), slot * 16);
-      hullFadeArrays[profile]![slot] = hull;
-      const dim = trafficDistanceDim(distanceM * distanceM);
-      colorArrays[profile]!.set([dim, dim, dim * 1.1], slot * 3);
-      meshes[profile]!.count += 1;
-      groupActive[profile]! += 1;
-      independentSlots[i] = slot;
-      totalIndependentHulls += 1;
+      uploadIndependentHull(i, t, camX, camY, camZ, presence);
     }
   }
   let totalIndependentHulls = 0;
@@ -4977,9 +5511,14 @@ if (vTrafficGlass > 0.5) {
     const hull = aTwinStateArray[id * 4]!, twin = aTwinStateArray[id * 4 + 1]!, total = aTwinStateArray[id * 4 + 2]!;
     const matrix = Array.from(aTwinPoseArray.subarray(offset, offset + 16));
     const path = independentAttrs.streamArcPhaseSeed[i * 4]!;
-    const ring = path >= IMPOSTOR_PATHS.length ? IMPOSTOR_RINGS[path - IMPOSTOR_PATHS.length]! : null;
-    const direction = ring === null ? IMPOSTOR_PATHS[path]![2]! : ring[2]!;
-    const loopLengthM = ring === null ? CANYON_LOOP_LENGTH_M : TAU * ring[0]!;
+    const web = path === IMPOSTOR_WEB_PATH
+      ? webModel!.curves[Math.round(independentAttrs.route[i * 4]!)]! : null;
+    const ring = web === null && path >= IMPOSTOR_PATHS.length
+      ? IMPOSTOR_RINGS[path - IMPOSTOR_PATHS.length]! : null;
+    const direction = web !== null ? independentAttrs.route[i * 4 + 2]!
+      : ring === null ? IMPOSTOR_PATHS[path]![2]! : ring[2]!;
+    const loopLengthM = web !== null ? web.lengthM
+      : ring === null ? CANYON_LOOP_LENGTH_M : TAU * ring[0]!;
     return {
       carId: id, admissionPhase: total > 0 ? 'initial' : 'inactive', presentationPhaseOffsetM: 0,
       admissionBlockedReason: null, admissionEntryWitness: null, admissionCandidateCount: 0,
@@ -5085,6 +5624,7 @@ if (vTrafficGlass > 0.5) {
     impostorGeometry.dispose();
     impostorMaterial.dispose();
     pathTexture.dispose();
+    webTexture.dispose();
   }
 
   setQuality(options.quality);
