@@ -3,7 +3,7 @@
   "reason": "Pinned math changes branch results before crown carving. Some stage dimensions change by metres. The old authoring fixture stays unchanged. The independent fit and contact rules still apply.",
   "oldFixturePath": "tests/fixtures/r36-resolved-art-before.json",
   "oldFixtureSha256": "d196e2f0feff1d5fe5bbf086d493eba2569d1dfb42c6ddfbc9f54ddfb64f88a6",
-  "boundSourceManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
+  "boundSourceManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -232,8 +232,8 @@
     },
     {
       "path": "src/render/traffic.ts",
-      "sha256": "9dd720be9ea0417e08b8825a08503645ea5aa949870c6ca183b04ab7730ce4ff",
-      "byteLength": 262054
+      "sha256": "4f6adad4245908080e7010437cb0fdf9d675079888841db2c6e9544d8a8dc96f",
+      "byteLength": 264275
     },
     {
       "path": "src/render/trafficAppearance.ts",
@@ -11684,7 +11684,7 @@
     "freshProcesses": 2,
     "equalBytes": true,
     "equalValues": true,
-    "captureSha256": "aaac131c9a78f1d78124497cacebc25a692e514c2b4b00b69de3450205231fd1",
+    "captureSha256": "fa071d7fdf1699423fac9994fdeb15e60a9ab419a4084644e763e1444c82188c",
     "recorderSha256": "9bde73de793ea6cb330f44c424d6f2e721b41a5f269c5e00e17fc65641327e4a",
     "nativeMathControl": {
       "freshProcesses": 1,
@@ -11699,18 +11699,13 @@
     "sourceRebindingReceipt": {
       "schema": "r36/t3-source-rebinding/v1",
       "stage": "open-city-t4-traffic-webs",
-      "priorD3ManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
-      "priorRetainedManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
-      "currentManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
-      "sourceRebindCount": 6,
+      "priorD3ManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
+      "priorRetainedManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
+      "currentManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
+      "sourceRebindCount": 1,
       "sourceManifestRecordCount": 85,
       "sourceReboundPaths": [
-        "src/main.ts",
-        "src/render/traffic.ts",
-        "src/render/trafficBlockClearance.ts",
-        "src/render/trafficStreams.ts",
-        "src/render/trafficTypes.ts",
-        "src/render/trafficWebs.ts"
+        "src/render/traffic.ts"
       ],
       "idempotentRepeat": false,
       "historicalCaptureProofRetained": true,

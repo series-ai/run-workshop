@@ -5,7 +5,7 @@
   "oldFixtureCommit": "1b6dc5c02b09f3f41fa5ccb7bfdd48794677a525",
   "oldCitySourceSha256": "c21b0bab5f530a5441d1f5277fb1176c4ba4e8bb5233a070621b779becdfaf2b",
   "reason": "The pinned transcendental profile changes factory scalar values. Hash and branch calculations can amplify them. The source162 cy delta is119.73583984375 m. This is a named input migration, not a tolerance change.",
-  "boundSourceManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
+  "boundSourceManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -234,8 +234,8 @@
     },
     {
       "path": "src/render/traffic.ts",
-      "sha256": "9dd720be9ea0417e08b8825a08503645ea5aa949870c6ca183b04ab7730ce4ff",
-      "byteLength": 262054
+      "sha256": "4f6adad4245908080e7010437cb0fdf9d675079888841db2c6e9544d8a8dc96f",
+      "byteLength": 264275
     },
     {
       "path": "src/render/trafficAppearance.ts",
@@ -442,7 +442,7 @@
     "sourceSha256": "d9e487487c2438337b50466b43067f1fc3096216264384f1da601b3546cbb2e9",
     "anchor": "  const sourceInventory = reconciliationD2.sourceInventory;",
     "anchorOccurrences": 1,
-    "boundSourceManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
+    "boundSourceManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
     "boundSourceFiles": [
       {
         "path": "index.html",
@@ -671,8 +671,8 @@
       },
       {
         "path": "src/render/traffic.ts",
-        "sha256": "9dd720be9ea0417e08b8825a08503645ea5aa949870c6ca183b04ab7730ce4ff",
-        "byteLength": 262054
+        "sha256": "4f6adad4245908080e7010437cb0fdf9d675079888841db2c6e9544d8a8dc96f",
+        "byteLength": 264275
       },
       {
         "path": "src/render/trafficAppearance.ts",
@@ -876,23 +876,18 @@
     "processes": 2,
     "equalBytes": true,
     "inputAnalysisSha256": "69ac125ab3f1246cb25bc2f45d4ce149a87968b03e1d408f4d4e8a2a5e649b18",
-    "canonicalFixtureSha256": "33629d09f51133f19cb68dcb83342b429b8a7989fc26c115476b9f7caf75a6dc",
+    "canonicalFixtureSha256": "c8dbef16a5915e2c9a43eddc635ee58a88283dbebebd8140f1f80c3f095a3fc6",
     "historicalCanonicalFixtureSha256": "cb290f62166167a310427dc6ebea2583a7fa93858d17e96919ee6038f05c05aa",
     "sourceRebindingReceipt": {
       "schema": "r36/t3-source-rebinding/v1",
       "stage": "open-city-t4-traffic-webs",
-      "priorD3ManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
-      "priorRetainedManifestDigest": "7d3f75f7d83b466c7e55cc09cd14a7cb1f897b6a78d685573fb49dc78d28f23d",
-      "currentManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
-      "sourceRebindCount": 6,
+      "priorD3ManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
+      "priorRetainedManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
+      "currentManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
+      "sourceRebindCount": 1,
       "sourceManifestRecordCount": 85,
       "sourceReboundPaths": [
-        "src/main.ts",
-        "src/render/traffic.ts",
-        "src/render/trafficBlockClearance.ts",
-        "src/render/trafficStreams.ts",
-        "src/render/trafficTypes.ts",
-        "src/render/trafficWebs.ts"
+        "src/render/traffic.ts"
       ],
       "idempotentRepeat": false,
       "historicalCaptureProofRetained": true,

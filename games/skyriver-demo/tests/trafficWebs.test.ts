@@ -330,8 +330,7 @@ describe('city traffic web proof', () => {
     const traffic = createSkyriverTraffic({ seed: SEED, quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 }, maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors, impostorPlacement: 'city', cityWebCount: TRAFFIC_WEB_SOURCE_COUNT });
     const buffers = extractGpuBuffers(traffic, SEED);
     const view = new PerspectiveCamera(62, 1280 / 720, .1, 14000);
-    const state = buffers.geometry.getAttribute('aTwinState') as InstancedBufferAttribute;
-    const pose = buffers.geometry.getAttribute('aTwinPose') as InstancedBufferAttribute;
+    const previousVersions = new Map<InstancedBufferAttribute, number>();
     let changedStateRows = 0, changedPoseRows = 0, clearedNativeRows = 0, nativeObservations = 0, steps = 0;
     const failures: string[] = [];
     const timeline = [
@@ -348,30 +347,37 @@ describe('city traffic web proof', () => {
     };
     try {
       for (const step of timeline) {
-        const beforeState = state.array.slice(), beforePose = pose.array.slice();
-        const stateVersion = state.version, poseVersion = pose.version;
+        const canonicalState = buffers.geometry.getAttribute('aTwinState') as InstancedBufferAttribute;
+        const canonicalPose = buffers.geometry.getAttribute('aTwinPose') as InstancedBufferAttribute;
+        const beforeState = (canonicalState.array as Float32Array).slice(), beforePose = (canonicalPose.array as Float32Array).slice();
         const quality = TRAFFIC_QUALITY_TIERS[step.tier];
         traffic.setQuality({ ...quality, carCount: Math.min(64, quality.carCount), thrusterBudget: Math.min(64, quality.thrusterBudget) });
         const source = independentSourcePose(buffers, 0, step.time);
         view.position.set(source.x, source.y, source.z + step.distance);
         view.lookAt(source.x, source.y, source.z);
         updateVolumeView(traffic, view, step.time);
+        const currentState = buffers.geometry.getAttribute('aTwinState') as InstancedBufferAttribute;
+        const currentPose = buffers.geometry.getAttribute('aTwinPose') as InstancedBufferAttribute;
+        const stateVersion = previousVersions.get(currentState) ?? -1;
+        const poseVersion = previousVersions.get(currentPose) ?? -1;
         for (let local = 0; local < buffers.attrs.count; local += 1) {
           const id = buffers.cpuCount + local, stateOffset = id * 4, poseOffset = id * 16;
-          if (state.getZ(id) > 0 && id < buffers.geometry.instanceCount) nativeObservations += 1;
-          const stateChanged = [0, 1, 2, 3].some(component => state.array[stateOffset + component] !== beforeState[stateOffset + component]);
+          if (currentState.getZ(id) > 0 && id < buffers.geometry.instanceCount) nativeObservations += 1;
+          const stateChanged = [0, 1, 2, 3].some(component => currentState.array[stateOffset + component] !== beforeState[stateOffset + component]);
           let poseChanged = false;
-          for (let component = 0; component < 16; component += 1) if (pose.array[poseOffset + component] !== beforePose[poseOffset + component]) { poseChanged = true; break; }
-          if (beforeState[stateOffset + 2]! > 0 && state.getZ(id) === 0) clearedNativeRows += 1;
+          for (let component = 0; component < 16; component += 1) if (currentPose.array[poseOffset + component] !== beforePose[poseOffset + component]) { poseChanged = true; break; }
+          if (beforeState[stateOffset + 2]! > 0 && currentState.getZ(id) === 0) clearedNativeRows += 1;
           if (stateChanged) {
             changedStateRows += 1;
-            if (!covered(state, stateOffset, 4, stateVersion)) failures.push(`t${step.time}/native${local}: changed state row is absent from the dirty upload`);
+            if (!covered(currentState, stateOffset, 4, stateVersion)) failures.push(`t${step.time}/native${local}: changed state row is absent from the dirty upload`);
           }
           if (poseChanged) {
             changedPoseRows += 1;
-            if (!covered(pose, poseOffset, 16, poseVersion)) failures.push(`t${step.time}/native${local}: changed pose row is absent from the dirty upload`);
+            if (!covered(currentPose, poseOffset, 16, poseVersion)) failures.push(`t${step.time}/native${local}: changed pose row is absent from the dirty upload`);
           }
         }
+        previousVersions.set(currentState, currentState.version);
+        previousVersions.set(currentPose, currentPose.version);
         steps += 1;
       }
       expect(nativeObservations, 'LAB-SPARSE-NATIVE-POPULATION: actual submitted native rows are present').toBeGreaterThanOrEqual(1);
@@ -382,6 +388,165 @@ describe('city traffic web proof', () => {
       expect(failures).toEqual([]);
       console.log(`SPARSE NATIVE UPLOADS: steps=${steps}, nativeObservations=${nativeObservations}, clearedRows=${clearedNativeRows}, changedStateRows=${changedStateRows}, changedPoseRows=${changedPoseRows}; this checks dirty CPU upload ranges, not GL readback`);
     } finally { traffic.dispose(); }
+  }, 120000);
+
+  it('cycles three ring attribute identities with aliased arrays and full dirty uploads on real geometry', () => {
+    const traffic = createSkyriverTraffic({
+      seed: SEED,
+      quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 },
+      maxCarCount: 64,
+      maxThrusterBudget: 64,
+      maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors,
+      impostorPlacement: 'city',
+      cityWebCount: TRAFFIC_WEB_SOURCE_COUNT,
+    });
+    const buffers = extractGpuBuffers(traffic, SEED);
+    const view = new PerspectiveCamera(62, 1280 / 720, 0.1, 14000);
+    const capturedPoses: InstancedBufferAttribute[] = [];
+    const capturedStates: InstancedBufferAttribute[] = [];
+    const capturedLights: InstancedBufferAttribute[] = [];
+    const previousVersions = new Map<InstancedBufferAttribute, number>();
+
+    let fullDirtyUploadCount = 0;
+    const steps = 6;
+    let disposed = false;
+    try {
+      for (let step = 0; step < steps; step += 1) {
+        const time = step * 0.1;
+        updateVolumeView(traffic, view, time);
+        const currentPose = buffers.geometry.getAttribute('aTwinPose') as InstancedBufferAttribute;
+        const currentState = buffers.geometry.getAttribute('aTwinState') as InstancedBufferAttribute;
+        const currentLight = buffers.geometry.getAttribute('aTwinLight') as InstancedBufferAttribute;
+
+        capturedPoses.push(currentPose);
+        capturedStates.push(currentState);
+        capturedLights.push(currentLight);
+
+        const prevPoseVersion = previousVersions.get(currentPose) ?? -1;
+        const prevStateVersion = previousVersions.get(currentState) ?? -1;
+        const prevLightVersion = previousVersions.get(currentLight) ?? -1;
+
+        if (currentPose.updateRanges.length === 0 && currentPose.version > prevPoseVersion) {
+          fullDirtyUploadCount += 1;
+        }
+        if (currentState.updateRanges.length === 0 && currentState.version > prevStateVersion) {
+          fullDirtyUploadCount += 1;
+        }
+        if (currentLight.updateRanges.length === 0 && currentLight.version > prevLightVersion) {
+          fullDirtyUploadCount += 1;
+        }
+
+        previousVersions.set(currentPose, currentPose.version);
+        previousVersions.set(currentState, currentState.version);
+        previousVersions.set(currentLight, currentLight.version);
+      }
+
+      // Three identities cycle.
+      const uniquePoses = new Set(capturedPoses);
+      const uniqueStates = new Set(capturedStates);
+      const uniqueLights = new Set(capturedLights);
+      expect(uniquePoses.size, 'LAB-TWIN-RING-POSE-IDENTITIES: three distinct pose attributes exist').toBe(3);
+      expect(uniquePoses.size, 'LAB-TWIN-RING-POSE-IDENTITIES-FLOOR: distinct pose count meets literal floor').toBeGreaterThanOrEqual(3);
+      expect(uniqueStates.size, 'LAB-TWIN-RING-STATE-IDENTITIES: three distinct state attributes exist').toBe(3);
+      expect(uniqueStates.size, 'LAB-TWIN-RING-STATE-IDENTITIES-FLOOR: distinct state count meets literal floor').toBeGreaterThanOrEqual(3);
+      expect(uniqueLights.size, 'LAB-TWIN-RING-LIGHT-IDENTITIES: three distinct light attributes exist').toBe(3);
+      expect(uniqueLights.size, 'LAB-TWIN-RING-LIGHT-IDENTITIES-FLOOR: distinct light count meets literal floor').toBeGreaterThanOrEqual(3);
+
+      let cycleMatchCount = 0;
+      for (let i = 0; i < 3; i += 1) {
+        if (capturedPoses[i] === capturedPoses[i + 3]) cycleMatchCount += 1;
+        if (capturedStates[i] === capturedStates[i + 3]) cycleMatchCount += 1;
+        if (capturedLights[i] === capturedLights[i + 3]) cycleMatchCount += 1;
+      }
+      expect(cycleMatchCount, 'LAB-TWIN-RING-CYCLE-MATCH-COUNT: three identities cycle').toBe(9);
+      expect(cycleMatchCount, 'LAB-TWIN-RING-CYCLE-MATCH-FLOOR: cycle match count meets literal floor').toBeGreaterThanOrEqual(9);
+
+      // Arrays alias.
+      const pose0 = capturedPoses[0]!;
+      const pose1 = capturedPoses[1]!;
+      const pose2 = capturedPoses[2]!;
+      const state0 = capturedStates[0]!;
+      const state1 = capturedStates[1]!;
+      const state2 = capturedStates[2]!;
+      const light0 = capturedLights[0]!;
+      const light1 = capturedLights[1]!;
+      const light2 = capturedLights[2]!;
+
+      let aliasedArrayCount = 0;
+      if (pose0.array === pose1.array && pose1.array === pose2.array) aliasedArrayCount += 1;
+      if (state0.array === state1.array && state1.array === state2.array) aliasedArrayCount += 1;
+      if (light0.array === light1.array && light1.array === light2.array) aliasedArrayCount += 1;
+      expect(aliasedArrayCount, 'LAB-TWIN-RING-ARRAY-ALIAS-COUNT: all ring slots share canonical Float32Arrays').toBe(3);
+      expect(aliasedArrayCount, 'LAB-TWIN-RING-ARRAY-ALIAS-FLOOR: aliased array count meets literal floor').toBeGreaterThanOrEqual(3);
+
+      // Full dirty selected uploads.
+      expect(fullDirtyUploadCount, 'LAB-TWIN-RING-FULL-DIRTY-UPLOADS: full dirty selected uploads performed').toBe(18);
+      expect(fullDirtyUploadCount, 'LAB-TWIN-RING-FULL-DIRTY-FLOOR: full dirty uploads meet literal floor').toBeGreaterThanOrEqual(18);
+
+      // Disposal event sees all retained attrs.
+      const retainedAttrsAtDispose: string[] = [];
+      buffers.geometry.addEventListener('dispose', () => {
+        retainedAttrsAtDispose.push(...Object.keys(buffers.geometry.attributes));
+      });
+      traffic.dispose();
+      disposed = true;
+
+      const expectedRingKeys = [
+        '_twinRingPose_0', '_twinRingState_0', '_twinRingLight_0',
+        '_twinRingPose_1', '_twinRingState_1', '_twinRingLight_1',
+        '_twinRingPose_2', '_twinRingState_2', '_twinRingLight_2',
+      ];
+      let retainedRingAttrsFound = 0;
+      for (const key of expectedRingKeys) {
+        if (retainedAttrsAtDispose.includes(key)) retainedRingAttrsFound += 1;
+      }
+      expect(retainedRingAttrsFound, 'LAB-TWIN-RING-DISPOSAL-RETAINED-COUNT: disposal event sees all retained ring attributes').toBe(9);
+      expect(retainedRingAttrsFound, 'LAB-TWIN-RING-DISPOSAL-RETAINED-FLOOR: retained ring attribute count meets literal floor').toBeGreaterThanOrEqual(9);
+
+      expect(buffers.geometry.getAttribute('_twinRingPose_0'), 'LAB-TWIN-RING-DISPOSE-SLOT0-POSE: slot 0 pose attached').toBe(pose0);
+      expect(buffers.geometry.getAttribute('_twinRingPose_1'), 'LAB-TWIN-RING-DISPOSE-SLOT1-POSE: slot 1 pose attached').toBe(pose1);
+      expect(buffers.geometry.getAttribute('_twinRingPose_2'), 'LAB-TWIN-RING-DISPOSE-SLOT2-POSE: slot 2 pose attached').toBe(pose2);
+      expect(buffers.geometry.getAttribute('_twinRingState_0'), 'LAB-TWIN-RING-DISPOSE-SLOT0-STATE: slot 0 state attached').toBe(state0);
+      expect(buffers.geometry.getAttribute('_twinRingState_1'), 'LAB-TWIN-RING-DISPOSE-SLOT1-STATE: slot 1 state attached').toBe(state1);
+      expect(buffers.geometry.getAttribute('_twinRingState_2'), 'LAB-TWIN-RING-DISPOSE-SLOT2-STATE: slot 2 state attached').toBe(state2);
+      expect(buffers.geometry.getAttribute('_twinRingLight_0'), 'LAB-TWIN-RING-DISPOSE-SLOT0-LIGHT: slot 0 light attached').toBe(light0);
+      expect(buffers.geometry.getAttribute('_twinRingLight_1'), 'LAB-TWIN-RING-DISPOSE-SLOT1-LIGHT: slot 1 light attached').toBe(light1);
+      expect(buffers.geometry.getAttribute('_twinRingLight_2'), 'LAB-TWIN-RING-DISPOSE-SLOT2-LIGHT: slot 2 light attached').toBe(light2);
+    } finally {
+      if (!disposed) traffic.dispose();
+    }
+  }, 120000);
+
+  it('preserves legacy single-attribute upload behavior when cityWebCount is zero', () => {
+    const traffic = createSkyriverTraffic({
+      seed: SEED,
+      quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 },
+      maxCarCount: 64,
+      maxThrusterBudget: 64,
+      maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors,
+      impostorPlacement: 'city',
+      cityWebCount: 0,
+    });
+    const buffers = extractGpuBuffers(traffic, SEED);
+    const view = new PerspectiveCamera(62, 1280 / 720, 0.1, 14000);
+    const initialPose = buffers.geometry.getAttribute('aTwinPose');
+    const initialState = buffers.geometry.getAttribute('aTwinState');
+    const initialLight = buffers.geometry.getAttribute('aTwinLight');
+    try {
+      updateVolumeView(traffic, view, 0);
+      updateVolumeView(traffic, view, 0.1);
+      const afterPose = buffers.geometry.getAttribute('aTwinPose');
+      const afterState = buffers.geometry.getAttribute('aTwinState');
+      const afterLight = buffers.geometry.getAttribute('aTwinLight');
+      expect(afterPose.count, 'LAB-LEGACY-TWIN-POSE-POPULATION: real legacy pose rows meet the floor').toBeGreaterThanOrEqual(64);
+      expect(afterState.count, 'LAB-LEGACY-TWIN-STATE-POPULATION: real legacy state rows meet the floor').toBeGreaterThanOrEqual(64);
+      expect(afterLight.count, 'LAB-LEGACY-TWIN-LIGHT-POPULATION: real legacy light rows meet the floor').toBeGreaterThanOrEqual(64);
+      expect(afterPose, 'LAB-LEGACY-TWIN-SAME-POSE: legacy caller retains single pose attribute').toBe(initialPose);
+      expect(afterState, 'LAB-LEGACY-TWIN-SAME-STATE: legacy caller retains single state attribute').toBe(initialState);
+      expect(afterLight, 'LAB-LEGACY-TWIN-SAME-LIGHT: legacy caller retains single light attribute').toBe(initialLight);
+    } finally {
+      traffic.dispose();
+    }
   }, 120000);
 
 });

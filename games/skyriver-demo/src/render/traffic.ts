@@ -3655,6 +3655,36 @@ if (vTrafficGlass > 0.5) {
   const aTwinLightAttr = impostorGeometry.getAttribute('aTwinLight') as InstancedBufferAttribute;
   const aTwinLightArray = aTwinLightAttr.array as Float32Array;
 
+  interface TwinRingSlot {
+    readonly pose: InstancedBufferAttribute;
+    readonly state: InstancedBufferAttribute;
+    readonly light: InstancedBufferAttribute;
+  }
+
+  function createTwinRingAttribute(original: InstancedBufferAttribute): InstancedBufferAttribute {
+    const attribute = new InstancedBufferAttribute(original.array, original.itemSize);
+    attribute.setUsage(DynamicDrawUsage);
+    attribute.name = original.name;
+    return attribute;
+  }
+
+  const twinRing: readonly [TwinRingSlot, TwinRingSlot, TwinRingSlot] | null = webCohortCount > 0
+    ? [
+        { pose: aTwinPoseAttr, state: aTwinStateAttr, light: aTwinLightAttr },
+        {
+          pose: createTwinRingAttribute(aTwinPoseAttr),
+          state: createTwinRingAttribute(aTwinStateAttr),
+          light: createTwinRingAttribute(aTwinLightAttr),
+        },
+        {
+          pose: createTwinRingAttribute(aTwinPoseAttr),
+          state: createTwinRingAttribute(aTwinStateAttr),
+          light: createTwinRingAttribute(aTwinLightAttr),
+        },
+      ]
+    : null;
+  let twinRingSlot = 0;
+
   const impostorMaterial = new ShaderMaterial({
     name: 'skyriver.traffic.impostors',
     vertexShader: IMPOSTOR_VERTEX,
@@ -5125,12 +5155,26 @@ if (vTrafficGlass > 0.5) {
     }
 
     impostorGeometry.userData.uploadGeneration = currentPoseGeneration;
-    uploadTwinRanges();
-
-    if (cpuTwinCount > 0) {
-      aTwinLightAttr.clearUpdateRanges();
-      aTwinLightAttr.addUpdateRange(0, cpuTwinCount * 2);
-      aTwinLightAttr.needsUpdate = true;
+    if (twinRing !== null) {
+      // A reused slot can be three frames old. Upload every row to clear old near states.
+      const slot = twinRing[twinRingSlot]!;
+      twinRingSlot = (twinRingSlot + 1) % 3;
+      slot.pose.clearUpdateRanges();
+      slot.pose.needsUpdate = true;
+      slot.state.clearUpdateRanges();
+      slot.state.needsUpdate = true;
+      slot.light.clearUpdateRanges();
+      slot.light.needsUpdate = true;
+      impostorGeometry.setAttribute('aTwinPose', slot.pose);
+      impostorGeometry.setAttribute('aTwinState', slot.state);
+      impostorGeometry.setAttribute('aTwinLight', slot.light);
+    } else {
+      uploadTwinRanges();
+      if (cpuTwinCount > 0) {
+        aTwinLightAttr.clearUpdateRanges();
+        aTwinLightAttr.addUpdateRange(0, cpuTwinCount * 2);
+        aTwinLightAttr.needsUpdate = true;
+      }
     }
   }
 
@@ -5621,6 +5665,15 @@ if (vTrafficGlass > 0.5) {
     streakGeometry.dispose();
     carMaterial.dispose();
     streakMaterial.dispose();
+    if (twinRing !== null) {
+      // Three frees only attached attributes when the geometry sends its dispose event.
+      for (let slotIndex = 0; slotIndex < twinRing.length; slotIndex += 1) {
+        const slot = twinRing[slotIndex]!;
+        impostorGeometry.setAttribute(`_twinRingPose_${slotIndex}`, slot.pose);
+        impostorGeometry.setAttribute(`_twinRingState_${slotIndex}`, slot.state);
+        impostorGeometry.setAttribute(`_twinRingLight_${slotIndex}`, slot.light);
+      }
+    }
     impostorGeometry.dispose();
     impostorMaterial.dispose();
     pathTexture.dispose();
