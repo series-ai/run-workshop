@@ -22,6 +22,11 @@ const CONTROL_CONTACT_CHANGED_PATHS = [
   'src/sim/systemsCore.ts',
 ];
 const CONTROL_CONTACT_ADDED_PATHS = ['src/controls.ts'];
+const T4_STAGE = 'open-city-t4-traffic-webs';
+const T4_SOURCE_PATHS = new Set([
+  'src/main.ts', 'src/render/traffic.ts', 'src/render/trafficStreams.ts',
+  'src/render/trafficTypes.ts', 'src/render/trafficBlockClearance.ts', 'src/render/trafficWebs.ts',
+]);
 const MIN_LEGACY_SEED_CENSUS = 5;
 const MIN_LEGACY_SOURCE_INVENTORY_CENSUS = 69540;
 const MIN_AUTHORING_SEED_CENSUS = 5;
@@ -41,8 +46,8 @@ const proofExcludedHash = (value, proofKey) => {
 };
 
 function parseStage(argv) {
-  if (argv.length !== 1 || !/^open-city-t3-s[123]$/.test(argv[0] || '')) {
-    throw Error('Use record-volume-migrations.cjs open-city-t3-s1|open-city-t3-s2|open-city-t3-s3.');
+  if (argv.length !== 1 || (!/^open-city-t3-s[123]$/.test(argv[0] || '') && argv[0] !== T4_STAGE)) {
+    throw Error('Use record-volume-migrations.cjs open-city-t3-s1|open-city-t3-s2|open-city-t3-s3|open-city-t4-traffic-webs.');
   }
   return argv[0];
 }
@@ -67,7 +72,14 @@ function assertSourceDelta(previousRows, manifest, priorReceipt, stage) {
   const added = [...current.keys()].filter(key => !previous.has(key));
   const removed = [...previous.keys()].filter(key => !current.has(key));
   const changedSorted = changed.sort();
-  if (added.length || removed.length) {
+  if (stage === T4_STAGE) {
+    if (removed.length || added.some(name => name !== 'src/render/trafficWebs.ts')
+      || changedSorted.some(name => !T4_SOURCE_PATHS.has(name))) {
+      throw Error('T4 source rebinding permits only the declared traffic sources.');
+    }
+    changedSorted.push(...added);
+    changedSorted.sort();
+  } else if (added.length || removed.length) {
     const isControlContactIntegration = stage === 'open-city-t3-s2'
       && priorReceipt?.stage === stage
       && priorReceipt.currentManifestDigest === CONTROL_CONTACT_S2_DIGEST
@@ -103,13 +115,13 @@ function assertObserver(source, observer, label) {
 // Successor to the fixed initial-source guard: all three receipts prove each stage.
 function assertStageLineage({ stage, manifestDigest, legacyDigest, authoringDigest, retainedDigest, receipts }) {
   const stageNumber = Number(/^open-city-t3-s([123])$/.exec(stage)?.[1]);
-  if (!stageNumber) throw Error('Invalid volume stage.');
+  if (!stageNumber && stage !== T4_STAGE) throw Error('Invalid volume stage.');
   if (legacyDigest !== authoringDigest) throw Error('The D3 source fixtures have different manifests.');
   if (stageNumber === 1 && legacyDigest === '5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039') return;
   if (legacyDigest !== retainedDigest || receipts.length !== 3 || receipts.some(receipt => !receipt)) {
     throw Error('Three equal R36 source receipts are required.');
   }
-  const previousStage = `open-city-t3-s${stageNumber - 1}`;
+  const previousStage = stage === T4_STAGE ? 'open-city-t3-s2' : `open-city-t3-s${stageNumber - 1}`;
   const receiptStage = receipts[0].stage;
   if (receiptStage !== stage && receiptStage !== previousStage) throw Error('The volume stage skips its predecessor.');
   if (receipts.some(receipt => receipt.stage !== receiptStage || receipt.currentManifestDigest !== legacyDigest)) {
@@ -122,6 +134,13 @@ function assertStageLineage({ stage, manifestDigest, legacyDigest, authoringDige
     throw Error('Each prior R36 receipt needs two equal physical source checks.');
   }
   if (manifestDigest === legacyDigest && receiptStage !== stage) throw Error('The next volume stage needs a source change.');
+}
+
+function rebindAuthoringVerifier(contents, digest) {
+  if (!/^[0-9a-f]{64}$/.test(digest)) throw Error('Invalid authoring source digest.');
+  const pattern = /const D3_SOURCE_DIGEST = '[0-9a-f]{64}';/g;
+  if ((contents.match(pattern) || []).length !== 1) throw Error('The authoring verifier needs one source digest.');
+  return contents.replace(pattern, `const D3_SOURCE_DIGEST = '${digest}';`);
 }
 
 function candidateFixtures(manifest, stage, changedPaths) {
@@ -207,9 +226,17 @@ async function verificationBundle(candidates) {
     import { readD3AuthoringInput } from './tests/support/towerCrownCarve.ts';
     import authoringFixture from './tests/fixtures/r36-d3-authoring-input-migration.json';
     import legacyFixture from './tests/fixtures/r36-d3-legacy-input-migration.json';
+    import censusFixture from './tests/fixtures/r41-d3-source-input-migration.json';
     const hash = value => createHash('sha256').update(value).digest('hex');
     const layoutSignature = cityLayoutAuthoritySignature(presentCityLayout(deriveCityLayout(424242)));
     if (layoutSignature !== '${EXPECTED_LAYOUT_SIGNATURE}') throw new Error('PHYSICAL_LAYOUT_SIGNATURE_CHANGED');
+    const censusTowers = presentCityLayout(deriveCityLayout(censusFixture.seed)).towers;
+    if (censusTowers.length !== 211 || censusFixture.rows.length !== 211) throw new Error('CENSUS_POPULATION_CHANGED');
+    const censusFields = ['x', 'z', 'width', 'depth', 'height', 'tint'];
+    for (const row of censusFixture.rows) {
+      const tower = censusTowers[row.towerIndex];
+      if (!tower || censusFields.some(field => tower[field] !== row.newNode[field])) throw new Error('CENSUS_PINNED_INPUT_CHANGED:' + row.id);
+    }
     const legacyRows = [];
     for (const row of legacyFixture.seeds) {
       const layout = presentCityLayout(deriveCityLayout(row.seed));
@@ -255,8 +282,7 @@ async function verificationBundle(candidates) {
       build.onLoad({ filter: /r36-d3-authoring-input-migration\.json$/ }, () => ({ contents: JSON.stringify(candidates.authoring), loader: 'json' }));
       build.onLoad({ filter: /towerCrownCarve\.ts$/ }, args => {
         const contents = fs.readFileSync(args.path, 'utf8');
-        const next = contents.replace(/const D3_SOURCE_DIGEST = '[0-9a-f]+';/, `const D3_SOURCE_DIGEST = '${currentDigest}';`);
-        if ((contents.match(/const D3_SOURCE_DIGEST = '[0-9a-f]+';/g) || []).length !== 1) throw Error('Could not bind the authoring verifier to the candidate source manifest.');
+        const next = rebindAuthoringVerifier(contents, currentDigest);
         return { contents: next, loader: 'ts', resolveDir: path.dirname(args.path) };
       });
     },
@@ -390,10 +416,21 @@ async function main(argv) {
   };
   const after = { legacy: candidates.legacy, authoring: candidates.authoring, retained: candidates.retained };
   protectHistoricalRows(before, after);
+  const verifierPath = path.join(PROJECT, 'tests/support/towerCrownCarve.ts');
+  const verifier = rebindAuthoringVerifier(fs.readFileSync(verifierPath, 'utf8'), manifest.digest);
+  const censusPath = fixturePath('r41-d3-source-input-migration.json');
+  const census = readJson(censusPath);
+  if (census.rows.length !== 211 || census.oldCohort.nodeCount !== 211 || census.summary.nodeCount !== 211) throw Error('The permanent census needs 211 nodes.');
+  census.boundSourceManifestDigest = manifest.digest;
+  census.sealedSourceManifestDigest = manifest.digest;
+  census.boundSourceFileCount = manifest.records.length;
+  census.sourceRebindingReceipt = clone(candidates.receipt);
 
   writeJson(fixturePath(LEGACY_FILE), candidates.legacy);
   writeJson(fixturePath(AUTHORING_FILE), candidates.authoring);
   writeJson(fixturePath(RETAINED_FILE), candidates.retained);
+  fs.writeFileSync(verifierPath, verifier);
+  writeJson(censusPath, census);
   console.log(JSON.stringify({ stage, sourceManifestDigest: manifest.digest, sourceManifestRecordCount: manifest.records.length,
     sourceRebindCount: candidates.receipt.sourceRebindCount, sourceReboundPaths: candidates.receipt.sourceReboundPaths,
     historicalLegacyEnvelopeSha256: candidates.historicalLegacyEnvelopeSha256,
@@ -404,5 +441,5 @@ async function main(argv) {
     note: 'The original capture receipts remain historical. The new receipt records source rebinding and two fresh source-derived checks.' }, null, 2));
 }
 
-module.exports = { assertSourceDelta, assertStageLineage };
+module.exports = { assertStageLineage, assertSourceDelta, rebindAuthoringVerifier };
 if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.stack || error); process.exitCode = 1; });

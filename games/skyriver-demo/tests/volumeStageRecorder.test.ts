@@ -6,7 +6,7 @@ import authoringFixture from './fixtures/r36-d3-authoring-input-migration.json';
 import retainedFixture from './fixtures/r36-retained-c6-d3-migration.json';
 
 type Receipt = typeof legacyFixture.freshCaptureProof.sourceRebindingReceipt;
-type Stage = 'open-city-t3-s1' | 'open-city-t3-s2' | 'open-city-t3-s3';
+type Stage = 'open-city-t3-s1' | 'open-city-t3-s2' | 'open-city-t3-s3' | 'open-city-t4-traffic-webs';
 interface StageLineage {
   stage: Stage;
   manifestDigest: string;
@@ -29,6 +29,32 @@ const { assertStageLineage, assertSourceDelta } = require('../tools/record-volum
     priorReceipt: Receipt | undefined, stage: Stage) => { paths: string[]; isRepeat: boolean };
 };
 const initialD3Digest = '5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039';
+const { rebindAuthoringVerifier } = require('../tools/record-volume-migrations.cjs') as {
+  rebindAuthoringVerifier: (contents: string, digest: string) => string;
+};
+
+describe('authoring verifier source binding', () => {
+  it('changes only the source digest and keeps repeated binding stable', () => {
+    const before = `const D3_SOURCE_DIGEST = '${initialD3Digest}';\nconst count = 64;\n`;
+    const after = `const D3_SOURCE_DIGEST = '${legacyFixture.boundSourceManifestDigest}';\nconst count = 64;\n`;
+    const rebound = rebindAuthoringVerifier(before, legacyFixture.boundSourceManifestDigest);
+    const repeated = rebindAuthoringVerifier(after, legacyFixture.boundSourceManifestDigest);
+    expect(rebound.length, 'LAB-VERIFIER-TEXT: rebound source text is present').toBeGreaterThanOrEqual(1);
+    expect(repeated.length, 'LAB-REPEAT-TEXT: repeated source text is present').toBeGreaterThanOrEqual(1);
+    expect(rebound).toBe(after);
+    expect(repeated).toBe(after);
+  });
+
+  it('rejects missing or duplicate source digests', () => {
+    const declaration = `const D3_SOURCE_DIGEST = '${initialD3Digest}';`;
+    expect(() => rebindAuthoringVerifier('', initialD3Digest)).toThrow('one source digest');
+    expect(() => rebindAuthoringVerifier(`${declaration}\n${declaration}`, initialD3Digest)).toThrow('one source digest');
+  });
+
+  it('rejects an invalid replacement digest', () => {
+    expect(() => rebindAuthoringVerifier(`const D3_SOURCE_DIGEST = '${initialD3Digest}';`, 'invalid')).toThrow('Invalid authoring source digest');
+  });
+});
 const s1Digest = legacyFixture.boundSourceManifestDigest;
 const s2Digest = createHash('sha256').update('volume-stage-recorder-s2').digest('hex');
 const s3Digest = createHash('sha256').update('volume-stage-recorder-s3').digest('hex');
@@ -156,7 +182,7 @@ describe('volume recorder stage lineage', () => {
     expect(receipts).toHaveLength(3);
     for (const receipt of receipts) {
       expect(receipt.schema).toBe('r36/t3-source-rebinding/v1');
-      expect(receipt.stage).toMatch(/^open-city-t3-s[123]$/);
+      expect(receipt.stage).toMatch(/^(open-city-t3-s[123]|open-city-t4-traffic-webs)$/);
       expect(receipt.currentManifestDigest).toBe(s1Digest);
       expect(receipt.verification.freshProcesses).toBe(2);
       expect(receipt.verification.equalBytes).toBe(true);
@@ -314,4 +340,26 @@ describe('volume recorder stage lineage', () => {
   it('rejects stage advancement without a source change', () => {
     expect(() => assertStageLineage(lineage('open-city-t3-s2', 'open-city-t3-s1', s1Digest, s1Digest))).toThrow();
   });
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('accepts traffic source rebinding after the fixed S2 stage', () => {
+    expect(() => assertStageLineage(lineage('open-city-t4-traffic-webs', 'open-city-t3-s2', s2Digest, s3Digest))).not.toThrow();
+    expect(() => assertStageLineage(lineage('open-city-t4-traffic-webs', 'open-city-t3-s1', s1Digest, s3Digest))).toThrow();
+    expect(() => assertStageLineage(lineage('open-city-t4-traffic-webs', 'open-city-t3-s3', s3Digest, s2Digest))).toThrow();
+    expect(() => assertStageLineage(lineage('open-city-t4-traffic-webs', 'open-city-t4-traffic-webs', s2Digest, s3Digest))).not.toThrow();
+  });
+
+  it('permits the new traffic module and rejects sim or bounds source changes at T4', () => {
+    const { assertSourceDelta } = require('../tools/record-volume-migrations.cjs');
+    const before = [{ path: 'src/main.ts', sha256: 'before', byteLength: 1 }];
+    const records = [{ path: 'src/main.ts', sha256: 'after', byteLength: 2 },
+      { path: 'src/render/trafficWebs.ts', sha256: 'new', byteLength: 3 }];
+    const result = assertSourceDelta(before, { records }, null, 'open-city-t4-traffic-webs');
+    expect(result.paths.length, 'T4 source population: changed main and new web module').toBe(2);
+    expect(result.paths).toEqual(['src/main.ts', 'src/render/trafficWebs.ts']);
+    for (const path of ['src/sim/bounds.ts', 'src/sim/derive.ts', 'src/world/flightBounds.ts']) {
+      expect(() => assertSourceDelta(before, { records: [...records, { path, sha256: 'new', byteLength: 4 }] }, null, 'open-city-t4-traffic-webs')).toThrow();
+      expect(() => assertSourceDelta([...before, { path, sha256: 'before', byteLength: 4 }], { records: [...records, { path, sha256: 'after', byteLength: 5 }] }, null, 'open-city-t4-traffic-webs')).toThrow();
+    }
+  });
+
 });
