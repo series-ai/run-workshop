@@ -23,24 +23,6 @@ const CONTROL_CONTACT_CHANGED_PATHS = [
 ];
 const CONTROL_CONTACT_ADDED_PATHS = ['src/controls.ts'];
 const T4_STAGE = 'open-city-t4-traffic-webs';
-const CONTINUITY_STAGES = {
-  'city-lighting-continuity': {
-    previous: T4_STAGE,
-    paths: ['src/render/atmosphere.ts', 'src/render/city.ts'],
-  },
-  'world-rain-continuity': {
-    previous: 'city-lighting-continuity',
-    paths: ['src/render/atmosphere.ts', 'src/render/city.ts', 'src/render/scene.ts', 'src/render/volumeFog.ts'],
-  },
-  'world-facade-selection': {
-    previous: 'world-rain-continuity',
-    paths: ['src/render/city.ts'],
-  },
-  'facade-work-budget': {
-    previous: 'world-facade-selection',
-    paths: ['src/render/city.ts'],
-  },
-};
 const T4_SOURCE_PATHS = new Set([
   'src/main.ts', 'src/render/traffic.ts', 'src/render/trafficStreams.ts',
   'src/render/trafficTypes.ts', 'src/render/trafficBlockClearance.ts', 'src/render/trafficWebs.ts',
@@ -74,9 +56,142 @@ const proofExcludedHash = (value, proofKey) => {
   return sha256(JSON.stringify(copy, null, 2) + '\n');
 };
 
+function validateContinuityPaths(paths, { added, removed, changedSorted }) {
+  if (added.length !== 0 || removed.length !== 0
+    || (changedSorted.length !== 0 && JSON.stringify(changedSorted) !== JSON.stringify([...paths].sort()))) {
+    throw Error('Continuity source rebinding needs the exact declared source paths.');
+  }
+  return changedSorted;
+}
+
+function createContinuityEntry(stage, previous, paths) {
+  const sortedPaths = [...paths].sort();
+  return {
+    scope: 'stage',
+    stage,
+    previous,
+    paths: sortedPaths,
+    matches: ({ stage: currentStage }) => currentStage === stage,
+    validate: context => validateContinuityPaths(sortedPaths, context),
+  };
+}
+
+function validateOrdinaryPaths({ added, removed, changedSorted }) {
+  if (added.length !== 0 || removed.length !== 0) {
+    throw Error('Source rebinding saw undeclared source manifest additions or removals.');
+  }
+  return changedSorted;
+}
+
+const DECLARED_DELTA_REGISTRY = {
+  't4-controls': {
+    scope: 'delta',
+    stage: T4_STAGE,
+    priorDigest: T4_CONTROLS_INTEGRATION_DIGEST,
+    paths: T4_CONTROLS_INTEGRATION_PATHS,
+    matches: ({ changedSorted }) => JSON.stringify(changedSorted) === JSON.stringify(T4_CONTROLS_INTEGRATION_PATHS),
+    validate: ({ stage, priorReceipt, added, removed, changedSorted }) => {
+      if (stage !== T4_STAGE
+        || priorReceipt?.stage !== stage
+        || priorReceipt?.currentManifestDigest !== T4_CONTROLS_INTEGRATION_DIGEST
+        || added.length !== 0
+        || removed.length !== 0) {
+        throw Error('T4 controls integration permits only the declared controls sources.');
+      }
+      return changedSorted;
+    },
+  },
+  'city-lighting-continuity': createContinuityEntry(
+    'city-lighting-continuity',
+    T4_STAGE,
+    ['src/render/atmosphere.ts', 'src/render/city.ts'],
+  ),
+  'world-rain-continuity': createContinuityEntry(
+    'world-rain-continuity',
+    'city-lighting-continuity',
+    ['src/render/atmosphere.ts', 'src/render/city.ts', 'src/render/scene.ts', 'src/render/volumeFog.ts'],
+  ),
+  'world-facade-selection': createContinuityEntry(
+    'world-facade-selection',
+    'world-rain-continuity',
+    ['src/render/city.ts'],
+  ),
+  'facade-work-budget': createContinuityEntry(
+    'facade-work-budget',
+    'world-facade-selection',
+    ['src/render/city.ts'],
+  ),
+  'open-city-t4-traffic-webs': {
+    scope: 'stage',
+    stage: T4_STAGE,
+    previous: 'open-city-t3-s2',
+    paths: [...T4_SOURCE_PATHS].sort(),
+    matches: ({ stage }) => stage === T4_STAGE,
+    validate: ({ added, removed, changedSorted }) => {
+      if (removed.length !== 0 || added.some(name => name !== 'src/render/trafficWebs.ts')
+        || changedSorted.some(name => !T4_SOURCE_PATHS.has(name))) {
+        throw Error('T4 source rebinding permits only the declared traffic sources.');
+      }
+      return [...changedSorted, ...added].sort();
+    },
+  },
+  'open-city-t3-s2-control-contact': {
+    scope: 'delta',
+    stage: 'open-city-t3-s2',
+    priorDigest: CONTROL_CONTACT_S2_DIGEST,
+    changedPaths: CONTROL_CONTACT_CHANGED_PATHS,
+    addedPaths: CONTROL_CONTACT_ADDED_PATHS,
+    paths: [...CONTROL_CONTACT_CHANGED_PATHS, ...CONTROL_CONTACT_ADDED_PATHS].sort(),
+    matches: ({ stage, added, removed, changedSorted }) => stage === 'open-city-t3-s2'
+      && removed.length === 0
+      && JSON.stringify(added.slice().sort()) === JSON.stringify(CONTROL_CONTACT_ADDED_PATHS)
+      && JSON.stringify(changedSorted) === JSON.stringify(CONTROL_CONTACT_CHANGED_PATHS),
+    validate: ({ stage, priorReceipt, added, removed, changedSorted }) => {
+      const isControlContactIntegration = stage === 'open-city-t3-s2'
+        && priorReceipt?.stage === stage
+        && priorReceipt?.currentManifestDigest === CONTROL_CONTACT_S2_DIGEST
+        && removed.length === 0
+        && JSON.stringify(added.slice().sort()) === JSON.stringify(CONTROL_CONTACT_ADDED_PATHS)
+        && JSON.stringify(changedSorted) === JSON.stringify(CONTROL_CONTACT_CHANGED_PATHS);
+      if (!isControlContactIntegration) {
+        throw Error('Source rebinding saw undeclared source manifest additions or removals.');
+      }
+      return [...changedSorted, ...added].sort();
+    },
+  },
+  'open-city-t3-s1': {
+    scope: 'stage',
+    stage: 'open-city-t3-s1',
+    paths: [...EXPECTED_STAGE_SOURCE_PATHS].sort(),
+    matches: ({ stage }) => stage === 'open-city-t3-s1',
+    validate: ({ added, removed, changedSorted }) => {
+      if (added.length !== 0 || removed.length !== 0) {
+        throw Error('Source rebinding saw undeclared source manifest additions or removals.');
+      }
+      if (changedSorted.length !== 0
+        && JSON.stringify(changedSorted) !== JSON.stringify([...EXPECTED_STAGE_SOURCE_PATHS].sort())) {
+        throw Error('S1 source rebinding did not match its four declared source inputs.');
+      }
+      return changedSorted;
+    },
+  },
+  'open-city-t3-s2': {
+    scope: 'stage',
+    stage: 'open-city-t3-s2',
+    matches: ({ stage }) => stage === 'open-city-t3-s2',
+    validate: validateOrdinaryPaths,
+  },
+  'open-city-t3-s3': {
+    scope: 'stage',
+    stage: 'open-city-t3-s3',
+    matches: ({ stage }) => stage === 'open-city-t3-s3',
+    validate: validateOrdinaryPaths,
+  },
+};
+
 function parseStage(argv) {
   if (argv.length !== 1 || (!/^open-city-t3-s[123]$/.test(argv[0] || '') && argv[0] !== T4_STAGE
-    && !Object.hasOwn(CONTINUITY_STAGES, argv[0]))) {
+    && !DECLARED_DELTA_REGISTRY[argv[0]]?.previous)) {
     throw Error('Use a declared volume or continuity stage.');
   }
   return argv[0];
@@ -102,54 +217,27 @@ function assertSourceDelta(previousRows, manifest, priorReceipt, stage) {
   const added = [...current.keys()].filter(key => !previous.has(key));
   const removed = [...previous.keys()].filter(key => !current.has(key));
   const changedSorted = changed.sort();
-  const isControlsDelta = JSON.stringify(changedSorted) === JSON.stringify(T4_CONTROLS_INTEGRATION_PATHS);
-  if (isControlsDelta) {
-    if (stage !== T4_STAGE
-      || priorReceipt?.stage !== stage
-      || priorReceipt?.currentManifestDigest !== T4_CONTROLS_INTEGRATION_DIGEST
-      || added.length !== 0
-      || removed.length !== 0) {
-      throw Error('T4 controls integration permits only the declared controls sources.');
-    }
-    return { paths: changedSorted, isRepeat: false, priorReceipt };
-  }
-  const continuity = Object.hasOwn(CONTINUITY_STAGES, stage) ? CONTINUITY_STAGES[stage] : null;
-  if (continuity && (added.length || removed.length || (changedSorted.length
-    && JSON.stringify(changedSorted) !== JSON.stringify([...continuity.paths].sort())))) {
-    throw Error('Continuity source rebinding needs the exact declared source paths.');
-  }
-  if (stage === T4_STAGE) {
-    if (removed.length || added.some(name => name !== 'src/render/trafficWebs.ts')
-      || changedSorted.some(name => !T4_SOURCE_PATHS.has(name))) {
-      throw Error('T4 source rebinding permits only the declared traffic sources.');
-    }
-    changedSorted.push(...added);
-    changedSorted.sort();
-  } else if (added.length || removed.length) {
-    const isControlContactIntegration = stage === 'open-city-t3-s2'
-      && priorReceipt?.stage === stage
-      && priorReceipt.currentManifestDigest === CONTROL_CONTACT_S2_DIGEST
-      && removed.length === 0
-      && JSON.stringify(added.sort()) === JSON.stringify(CONTROL_CONTACT_ADDED_PATHS)
-      && JSON.stringify(changedSorted) === JSON.stringify(CONTROL_CONTACT_CHANGED_PATHS);
-    if (!isControlContactIntegration) {
+  const context = { stage, manifest, priorReceipt, changed, added, removed, changedSorted };
+  const entries = Object.values(DECLARED_DELTA_REGISTRY);
+  const entry = entries.find(candidate => candidate.scope === 'delta' && candidate.matches(context))
+    || entries.find(candidate => candidate.scope === 'stage' && candidate.matches(context));
+  if (!entry) {
+    if (added.length || removed.length) {
       throw Error('Source rebinding saw undeclared source manifest additions or removals.');
     }
-    return { paths: [...changedSorted, ...added].sort(), isRepeat: false, priorReceipt };
+    throw Error('Use a declared volume or continuity stage.');
   }
-  if (changedSorted.length === 0) {
+  const validatedPaths = entry.validate(context);
+  if (validatedPaths.length === 0) {
     if (!priorReceipt || priorReceipt.stage !== stage || priorReceipt.currentManifestDigest !== manifest.digest
       || !Array.isArray(priorReceipt.sourceReboundPaths)) {
       throw Error('No new source changes exist and no matching source-rebind receipt proves an idempotent run.');
     }
     return { paths: priorReceipt.sourceReboundPaths, isRepeat: true, priorReceipt };
   }
-  if (stage === 'open-city-t3-s1'
-    && JSON.stringify(changedSorted) !== JSON.stringify([...EXPECTED_STAGE_SOURCE_PATHS].sort())) {
-    throw Error('S1 source rebinding did not match its four declared source inputs.');
-  }
-  return { paths: changedSorted, isRepeat: false, priorReceipt };
+  return { paths: validatedPaths, isRepeat: false, priorReceipt };
 }
+
 
 function assertObserver(source, observer, label) {
   const count = source.split(observer.anchor).length - 1;
@@ -158,10 +246,10 @@ function assertObserver(source, observer, label) {
   if (observer.anchorSha256 && sha256(observer.anchor) !== observer.anchorSha256) throw Error(label + ' observer anchor hash is stale.');
 }
 
-// Successor to the fixed initial-source guard: all three receipts prove each stage.
+// Three receipts prove each stage.
 function assertStageLineage({ stage, manifestDigest, legacyDigest, authoringDigest, retainedDigest, receipts }) {
   const stageNumber = Number(/^open-city-t3-s([123])$/.exec(stage)?.[1]);
-  const continuity = Object.hasOwn(CONTINUITY_STAGES, stage) ? CONTINUITY_STAGES[stage] : null;
+  const continuity = DECLARED_DELTA_REGISTRY[stage]?.previous ? DECLARED_DELTA_REGISTRY[stage] : null;
   if (!stageNumber && stage !== T4_STAGE && !continuity) throw Error('Invalid volume stage.');
   if (legacyDigest !== authoringDigest) throw Error('The D3 source fixtures have different manifests.');
   if (stageNumber === 1 && legacyDigest === '5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039') return;
@@ -488,5 +576,5 @@ async function main(argv) {
     note: 'The original capture receipts remain historical. The new receipt records source rebinding and two fresh source-derived checks.' }, null, 2));
 }
 
-module.exports = { assertStageLineage, assertSourceDelta, rebindAuthoringVerifier };
+module.exports = { DECLARED_DELTA_REGISTRY, assertStageLineage, assertSourceDelta, rebindAuthoringVerifier };
 if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.stack || error); process.exitCode = 1; });
