@@ -17,6 +17,7 @@
  */
 import type { SkyriverHudEvent } from '../sim/session';
 import type { SkyriverMode } from '../sim/systems';
+import type { ControlPreset } from '../controls';
 
 const HUD_STYLE_ID = 'skyriver-hud-style';
 /** Touch hint lifetime before it fades, milliseconds (unless a touch comes first). */
@@ -79,6 +80,19 @@ const HUD_CSS = `
   color: #ffffff;
   font-weight: 700;
 }
+.skyriver-hud__preset {
+  pointer-events: auto;
+  font: inherit;
+  color: #cce9ff;
+  background: rgba(6, 16, 28, 0.94);
+  border: 1px solid rgba(79, 210, 255, 0.7);
+  border-radius: 4px;
+  padding: 8px 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.skyriver-hud__preset:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
+.skyriver-hud__preset:active { transform: scale(0.97); }
 .skyriver-hud__speed {
   font-size: 26px;
   line-height: 1;
@@ -270,6 +284,8 @@ export interface SkyriverHudOptions {
   readonly debug?: boolean;
   /** Starting flight mode (0 = autopilot, 1 = free flight). */
   readonly initialMode?: SkyriverMode;
+  readonly initialPreset?: ControlPreset;
+  readonly onPresetChange?: (preset: ControlPreset) => void;
   /** MODE button. One tap must queue exactly one toggle. */
   readonly onModeTap: () => void;
   /** BOOST button, held: down and up are separate, because boost is a level not a pulse. */
@@ -281,6 +297,7 @@ export interface SkyriverHud {
   readonly element: HTMLElement;
   /** Per-frame refresh. Writes only the fields that changed, so it does not thrash layout. */
   update(state: SkyriverHudState): void;
+  setControlPreset(preset: ControlPreset): void;
   /** Debug line refresh. Cheap no-op while the line is hidden. */
   setFps(fps: number): void;
   updateDebug(debug: SkyriverHudDebug): void;
@@ -334,12 +351,32 @@ export const SKYRIVER_MODE_HELP: Readonly<Record<SkyriverMode, SkyriverModeHelp>
   }),
 });
 
+const MOUSE_MODE_HELP: Readonly<Record<SkyriverMode, readonly SkyriverHelpItem[]>> = {
+  0: [
+    { key: 'drag', label: ' orbit camera · ' },
+    { key: 'shift', label: ' boost · ' },
+    { key: 'm', label: ' switch to free flight · ' },
+    { key: 'f3', label: ' stats' },
+  ],
+  1: [
+    { key: 'mouse', label: ' aim to steer · ' },
+    { key: 'w s', label: ' throttle · ' },
+    { key: 'a d', label: ' strafe · ' },
+    { key: 'space c', label: ' climb / dive · ' },
+    { key: 'shift', label: ' boost · ' },
+    { key: 'ctrl', label: ' brake · ' },
+    { key: 'm', label: ' back to autopilot · ' },
+    { key: 'f3', label: ' stats' },
+  ],
+};
+
 export function formatModeBadge(mode: SkyriverMode, paused = false): string {
   if (paused) return 'paused';
   return MODE_LABEL[mode] ?? 'autopilot';
 }
 
-export function formatModeHelpDesktop(mode: SkyriverMode): readonly SkyriverHelpItem[] {
+export function formatModeHelpDesktop(mode: SkyriverMode, preset: ControlPreset = 'mouse'): readonly SkyriverHelpItem[] {
+  if (preset === 'mouse') return MOUSE_MODE_HELP[mode];
   return (SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0]).desktop;
 }
 
@@ -384,6 +421,9 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     modeBadge.classList.add('skyriver-hud__badge--mode-freefly');
   }
   const modeHint = element(doc, 'div', 'skyriver-hud__mode-hint');
+  let preset = options.initialPreset ?? 'mouse';
+  const presetButton = element(doc, 'button', 'skyriver-hud__preset');
+  presetButton.type = 'button';
 
   const speed = element(doc, 'div', 'skyriver-hud__speed');
   const speedValue = doc.createElement('b');
@@ -400,7 +440,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   boost.append(boostLabel, boostBar);
 
   const flash = element(doc, 'div', 'skyriver-hud__flash');
-  readout.append(modeBadge, modeHint, speed, boost, flash);
+  readout.append(modeBadge, modeHint, presetButton, speed, boost, flash);
 
   const debugLine = element(doc, 'div', 'skyriver-hud__debug');
   const fpsChip = element(doc, 'div', 'skyriver-hud__fps');
@@ -420,7 +460,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   function renderModeHelp(mode: SkyriverMode): void {
     const help = SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0];
     hintDesktop.replaceChildren();
-    for (const item of help.desktop) {
+    for (const item of formatModeHelpDesktop(mode, preset)) {
       hintDesktop.append(element(doc, 'kbd', '', item.key), doc.createTextNode(item.label));
     }
     hintTouch.textContent = help.touch;
@@ -444,6 +484,26 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
       hintTimer = doc.defaultView.setTimeout(fadeHint, HINT_FADE_MS) ?? null;
     }
   }
+
+  function setControlPreset(next: ControlPreset): void {
+    preset = next;
+    presetButton.textContent = preset === 'mouse' ? 'Mouse flight' : 'Keyboard flight';
+    presetButton.ariaLabel = `Controls: ${presetButton.textContent}. Change preset`;
+    renderModeHelp(lastMode ?? initialMode);
+    hint.classList.remove('skyriver-hud__hint--faded');
+    resetHintFadeTimer();
+  }
+
+  function onPresetClick(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const next = preset === 'mouse' ? 'legacy' : 'mouse';
+    setControlPreset(next);
+    options.onPresetChange?.(next);
+  }
+  presetButton.textContent = preset === 'mouse' ? 'Mouse flight' : 'Keyboard flight';
+  presetButton.ariaLabel = `Controls: ${presetButton.textContent}. Change preset`;
+  presetButton.addEventListener('click', onPresetClick);
 
   const onPointerDownFade = (): void => {
     fadeHint();
@@ -509,6 +569,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   boostButton.addEventListener('lostpointercapture', onBoostUp);
 
   return {
+    setControlPreset,
     element: element_,
 
     update(state: SkyriverHudState): void {
@@ -616,6 +677,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
       options.root.removeEventListener('pointerdown', onPointerDownFade, { capture: true });
       doc.defaultView?.removeEventListener('keydown', onKeyDownFade);
       modeButton.removeEventListener('click', onModeClick);
+      presetButton.removeEventListener('click', onPresetClick);
       boostButton.removeEventListener('pointerdown', onBoostDown);
       boostButton.removeEventListener('pointerup', onBoostUp);
       boostButton.removeEventListener('pointercancel', onBoostUp);

@@ -41,13 +41,13 @@
   },
   {
     "path": "src/controls.ts",
-    "sha256": "fc54f1745746c831727fa70afc231d54c138a4e16a9cdfe8cf828c741be12c54",
-    "byteLength": 1337
+    "sha256": "7f542150fa7379545b4710635f57564defe37aff45cd23ed2027f11145999150",
+    "byteLength": 3110
   },
   {
     "path": "src/main.ts",
-    "sha256": "7200668310fabc5a3acf9f0762a0e3c1c5df2b5987a72dd8ffc4e201375a28eb",
-    "byteLength": 62640
+    "sha256": "ce73d63ee89770ecfabac406864aac05769e604fe340e558c2845320ab09d6d6",
+    "byteLength": 64508
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -291,17 +291,17 @@
   },
   {
     "path": "src/sim/identity.ts",
-    "sha256": "0d0ebd080bd6585cddc1bf2857f233c1f82117709d7b0656f979af70be32288b",
-    "byteLength": 10147
+    "sha256": "635fdd9ee08683d5a8fe202b729dd21692046d7179e3b2fbe0bbb1b93276ba5c",
+    "byteLength": 10316
   },
   {
     "path": "src/sim/input.ts",
-    "sha256": "d6e11404707d6535fe1581b077ad251b771fe56408976fae9a381283dcdc7b8a",
-    "byteLength": 7373
+    "sha256": "418a7571332f12de982ac9d8fe8cd55d8a46eed611d505d0ce9ea60f2dad967e",
+    "byteLength": 8197
   },
   {
     "path": "src/sim/module-manifest.ts",
-    "sha256": "1f3eeaa2c5934024a20677ddd0abb2135c38be03ff94d09e25f806684d37028d",
+    "sha256": "4bd768d792be5416bdffb6f9c7e3c081384eff6ad4231d5bf896210da98819f3",
     "byteLength": 5671
   },
   {
@@ -316,8 +316,8 @@
   },
   {
     "path": "src/sim/session.ts",
-    "sha256": "3206c7e9ceeb4dfff110980b2e8934ec9f66b2db3b96aa086361b0986fdcb47f",
-    "byteLength": 17506
+    "sha256": "a7bc628bff7f42c46e8e083ecc6a9b7eec2cbb205dde41ba86f205e7c3890b9e",
+    "byteLength": 18401
   },
   {
     "path": "src/sim/systems.ts",
@@ -326,13 +326,13 @@
   },
   {
     "path": "src/sim/systemsCore.ts",
-    "sha256": "d2bb9993d6c3783b83961c49796b98ba6794d2883d86aa43a99e275d9d1b996c",
-    "byteLength": 43792
+    "sha256": "a113f2076497156ffa2758bf8e4d9a31ea8d3b33d5b1bda41f445e52ceb8d7b7",
+    "byteLength": 45833
   },
   {
     "path": "src/ui/hud.ts",
-    "sha256": "ec5ff003e75d634a42080d223ebc57274fd9f49f627527d6f6d616ffe46c4a5d",
-    "byteLength": 21037
+    "sha256": "e7768ae86fd98f9b5d47780b0a8c249c91ea5e24c546f45e1357c3f678734c87",
+    "byteLength": 23499
   },
   {
     "path": "src/ui/loadingVeil.ts",

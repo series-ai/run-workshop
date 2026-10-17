@@ -30,11 +30,13 @@ rundot preflight --phase all
 
 ## Controls
 
-- **Autopilot** (default): the shuttle flies the deterministic canyon tour; drag to orbit the camera.
-- **Fly mode** (`M` or the MODE button, touch or key): drag to steer; throttle `Shift` (+) / `Z` (−).
-- **Boost** (`B`, or hold the lower third of the screen on touch): ×1.8 flight speed, plume flare,
-  replay-safe boost events. Boost fuel races 3 s.
-- `F3` or `` ` `` toggles the debug HUD (fps, draw calls, tier, tick jump, adapter).
+The default preset is **Mouse flight**. Move the pointer from the screen center to aim. The center has an 8 percent dead zone. Aim reaches full turn rate at 80 percent of the half-screen span. Left turns left. Up pitches up. No mouse button is required in free flight.
+
+Read the [control preset table](docs/flight-controls.html) for all keys and response rates.
+
+Use the HUD preset button to change controls. Open `?controls=legacy` for **Keyboard flight**. The help text changes with the preset and flight mode. Autopilot starts by default. It controls the route and speed. Touch keeps drag steering, the lower boost zone, and the mode and boost buttons. Boost multiplies forward speed by 1.8. The boost meter fills in 3 seconds.
+
+Edge aim fits the existing turn-rate simulation. It also permits use of the HUD without pointer lock. Lateral thrust gives A/D a direct motion response. The ship keeps its heading during lateral and vertical thrust. All thrust uses the collision sweep and contact slide.
 
 ## Orientation & target device
 

@@ -52,7 +52,7 @@ describe('D2/D3 successor: R29b drawn-world free-flight bounds', () => {
           ? { ...SKYRIVER_NEUTRAL_INPUT, throttle: 1, yawRate: direction, pitchRate: 1 }
           : tick >= 620
             ? { ...SKYRIVER_NEUTRAL_INPUT, modeToggle: tick === 630 }
-            : { throttle: 1, yawRate: quantizeAxis(wrappedYaw / 0.004), pitchRate: quantizeAxis(((tick < 550 ? -0.15 : 0.15) - previous.flight.pitch) / 0.002), boost: tick <= 600, modeToggle: tick === 63 };
+            : { ...SKYRIVER_NEUTRAL_INPUT, throttle: 1, yawRate: quantizeAxis(wrappedYaw / 0.004), pitchRate: quantizeAxis(((tick < 550 ? -0.15 : 0.15) - previous.flight.pitch) / 0.002), boost: tick <= 600, modeToggle: tick === 63 };
         const current = advanceState(previous, [input], config);
         inputs.push(input); states.push(current);
         const p = projectSkyriverState(previous, null), c = projectSkyriverState(current, previous);

@@ -81,6 +81,10 @@ function buildInputTrace(seed: number, frames: number): readonly SkyriverInput[]
 /** One trace frame. Axes land on the 0.01 input grid; pulses fire rarely, as a pilot's would. */
 function traceInput(random: DeterministicRandom): SkyriverInput {
   return Object.freeze({
+    ...SKYRIVER_NEUTRAL_INPUT,
+    strafe: quantizeAxis(random.nextInt(-100, 100) / 100),
+    lift: quantizeAxis(random.nextInt(-100, 100) / 100),
+    brake: random.nextInt(0, 9) === 0,
     throttle: quantizeAxis(random.nextInt(-100, 100) / 100),
     yawRate: quantizeAxis(random.nextInt(-100, 100) / 100),
     pitchRate: quantizeAxis(random.nextInt(-100, 100) / 100),
@@ -313,6 +317,7 @@ describe('skyriver checkpoint codec', () => {
     let state = createInitialState(config);
     for (let tick = 0; tick < 40; tick += 1) {
       state = advanceState(state, [{
+        ...SKYRIVER_NEUTRAL_INPUT,
         throttle: 0.75,
         yawRate: -0.33,
         pitchRate: 0.21,
@@ -616,6 +621,7 @@ describe('skyriver input codec', () => {
     expect(decodeInput(undefined)).toStrictEqual(SKYRIVER_NEUTRAL_INPUT);
 
     const input: SkyriverInput = {
+      ...SKYRIVER_NEUTRAL_INPUT,
       throttle: 0.42,
       yawRate: -0.07,
       pitchRate: 0.99,

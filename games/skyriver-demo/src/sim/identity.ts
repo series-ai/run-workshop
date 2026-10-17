@@ -45,7 +45,7 @@ import type { SkyriverStartMode } from './systems';
  * The pinned syncplay version folded with this sim's revision. Bump the trailing revision whenever a
  * sim change must refuse to share a session with the previous build.
  */
-export const SKYRIVER_DETERMINISTIC_VERSION = 'syncplay-6.0.0-rc.51-skyriver-2';
+export const SKYRIVER_DETERMINISTIC_VERSION = 'syncplay-6.0.0-rc.51-skyriver-3';
 
 /** Source root and module list that bind the identity to this sim's bytes. */
 export const SKYRIVER_SIM_SOURCE_ROOT = 'src';
@@ -119,7 +119,7 @@ export const SKYRIVER_SESSION_SCHEMA = {
  * makes an input change produce a different identity.
  */
 export const SKYRIVER_INPUT_SCHEMA = {
-  id: 'skyriver-input/v1',
+  id: 'skyriver-input/v2',
   axisQuantum: 0.01,
   fields: {
     throttle: { type: 'quantized-axis', min: -1, max: 1 },
@@ -127,6 +127,9 @@ export const SKYRIVER_INPUT_SCHEMA = {
     pitchRate: { type: 'quantized-axis', min: -1, max: 1 },
     boost: { type: 'boolean', semantics: 'held-level' },
     modeToggle: { type: 'boolean', semantics: 'per-tick-pulse' },
+    strafe: { type: 'quantized-axis', min: -1, max: 1 },
+    lift: { type: 'quantized-axis', min: -1, max: 1 },
+    brake: { type: 'boolean', semantics: 'held-level' },
   },
 } as const;
 

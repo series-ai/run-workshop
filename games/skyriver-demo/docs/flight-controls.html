@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SkyRiver flight controls</title>
+<style>
+:root{color-scheme:dark;background:#0b1017;color:#d8e2ef;font:15px/1.5 system-ui}
+body{max-width:1100px;margin:auto;padding:24px}h1,h2,a{color:#8fe3ff}
+.table-scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:640px}
+td,th{padding:10px;border:1px solid #223041;text-align:left;vertical-align:top}
+th:first-child,td:first-child{white-space:nowrap}kbd,code{font:13px ui-monospace,monospace}
+@media(max-width:500px){body{padding:12px}}
+</style>
+</head>
+<body>
+<h1>Flight controls</h1>
+<p>Mouse flight is the default preset. Use the HUD preset button to select Keyboard flight. Open <code>?controls=legacy</code> to select it at boot. The help text follows the active preset and flight mode.</p>
+<p>Scroll the table to see both presets on a small screen. The thrust keys apply in free flight.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Flight control presets">
+<table>
+<thead><tr><th scope="col">Input</th><th scope="col">Mouse flight</th><th scope="col">Keyboard flight</th></tr></thead>
+<tbody>
+<tr><th scope="row">Mouse</th><td>Aim in free flight. Drag to orbit on autopilot.</td><td>Drag to steer or orbit.</td></tr>
+<tr><th scope="row"><kbd>W / S</kbd></th><td>Throttle up / down. Target 260 / 40 m/s.</td><td>Pitch up / down.</td></tr>
+<tr><th scope="row"><kbd>A / D</kbd></th><td>Strafe left / right at 45 m/s.</td><td>Yaw left / right.</td></tr>
+<tr><th scope="row"><kbd>Space / C</kbd></th><td>Climb / dive thrust at 45 m/s.</td><td>No flight action.</td></tr>
+<tr><th scope="row"><kbd>Shift</kbd></th><td>Boost. Forward speed ×1.8.</td><td>Throttle up.</td></tr>
+<tr><th scope="row"><kbd>Ctrl</kbd></th><td>Brake. Target 10 m/s. Suppress boost.</td><td>No flight action.</td></tr>
+<tr><th scope="row"><kbd>Z / B</kbd></th><td>No flight action.</td><td>Throttle down / boost.</td></tr>
+<tr><th scope="row"><kbd>M</kbd></th><td>Switch autopilot and free flight.</td><td>Switch autopilot and free flight.</td></tr>
+<tr><th scope="row"><kbd>F3</kbd> or backquote</th><td>Show stats.</td><td>Show stats.</td></tr>
+</tbody>
+</table>
+</div>
+<h2>Mouse aim</h2>
+<p>Move the pointer from the screen center to steer. No mouse button is required in free flight. The center has an 8 percent dead zone. Aim reaches full turn rate at 80 percent of each half-screen span. Left turns left. Up pitches up. Move the pointer to the center to stop turning.</p>
+<p>Edge aim fits the turn-rate model and permits HUD use without pointer lock. Full yaw rate is 0.12 turn/s. Full pitch rate is 0.06 turn/s. Left yaw stays positive in both presets.</p>
+<h2>Thrust and contact</h2>
+<p>A/D apply lateral thrust. Roll has no independent sim axis. Space/C apply world vertical thrust. The ship keeps its heading during clear translation. All thrust uses the collision sweep and contact slide.</p>
+<p>Neutral throttle returns toward 150 m/s. Ctrl applies the lower speed target and suppresses boost. Boost multiplies forward speed by 1.8. The boost meter fills in 3 seconds.</p>
+<h2>Autopilot and touch</h2>
+<p>Autopilot starts by default. It controls the route and speed. Drag to orbit the camera. Press M to enter free flight. Touch keeps drag steering, the lower boost zone, and the mode and boost buttons. Arrow keys keep steering in Keyboard flight.</p>
+</body>
+</html>

@@ -222,6 +222,8 @@ const BOOST_MULTIPLIER = 1.8;
 const BOOST_MAX_SECONDS = 3;
 
 const YAW_TURNS_PER_SECOND = 0.12;
+/** Translation speed for strafe and lift in metres per second. */
+export const TRANSLATION_SPEED_MPS = 45;
 const CONTACT_SLIDE = Object.freeze({
   grazingSpeedShare: 0.65,
   headOnSpeedShare: 0.25,
@@ -642,6 +644,9 @@ function resolveFlightContact(
   initialSpeed: number,
   boosting: boolean,
   solids: SkyriverSolidQuery,
+  driftX = 0,
+  driftY = 0,
+  driftZ = 0,
 ): ContactResolution {
   let curX = startX;
   let curY = startY;
@@ -652,16 +657,42 @@ function resolveFlightContact(
   let curYaw = initialYaw;
   let curPitch = initialPitch;
   let curSpeed = initialSpeed;
+  let curDriftX = driftX;
+  let curDriftY = driftY;
+  let curDriftZ = driftZ;
   let remainingDt = DT;
   let shieldPulse = false;
   let snap = false;
   const path: SkyriverContactPoint[] = [];
 
   for (let iter = 0; iter < MAX_COLLISION_ITERATIONS && remainingDt > 1e-6; iter += 1) {
-    const stepDist = (boosting ? curSpeed * BOOST_MULTIPLIER : curSpeed) * remainingDt;
-    const targetX = clamp(curX + fwdX * stepDist, SKYRIVER_FLIGHT_BOUNDS.minX, SKYRIVER_FLIGHT_BOUNDS.maxX);
-    const targetY = clamp(curY + fwdY * stepDist, SKYRIVER_FLIGHT_BOUNDS.minY, SKYRIVER_FLIGHT_BOUNDS.maxY);
-    const targetZ = clamp(curZ + fwdZ * stepDist, SKYRIVER_FLIGHT_BOUNDS.minZ, SKYRIVER_FLIGHT_BOUNDS.maxZ);
+    const hasDrift = curDriftX !== 0 || curDriftY !== 0 || curDriftZ !== 0;
+    let moveDirX = fwdX;
+    let moveDirY = fwdY;
+    let moveDirZ = fwdZ;
+    let stepDist: number;
+
+    if (hasDrift) {
+      const effSpeed = boosting ? curSpeed * BOOST_MULTIPLIER : curSpeed;
+      const vx = fwdX * effSpeed + curDriftX;
+      const vy = fwdY * effSpeed + curDriftY;
+      const vz = fwdZ * effSpeed + curDriftZ;
+      const motionSpeed = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      if (motionSpeed > 1e-9) {
+        moveDirX = vx / motionSpeed;
+        moveDirY = vy / motionSpeed;
+        moveDirZ = vz / motionSpeed;
+        stepDist = motionSpeed * remainingDt;
+      } else {
+        stepDist = 0;
+      }
+    } else {
+      stepDist = (boosting ? curSpeed * BOOST_MULTIPLIER : curSpeed) * remainingDt;
+    }
+
+    const targetX = clamp(curX + moveDirX * stepDist, SKYRIVER_FLIGHT_BOUNDS.minX, SKYRIVER_FLIGHT_BOUNDS.maxX);
+    const targetY = clamp(curY + moveDirY * stepDist, SKYRIVER_FLIGHT_BOUNDS.minY, SKYRIVER_FLIGHT_BOUNDS.maxY);
+    const targetZ = clamp(curZ + moveDirZ * stepDist, SKYRIVER_FLIGHT_BOUNDS.minZ, SKYRIVER_FLIGHT_BOUNDS.maxZ);
 
     const hit = solids.sweep(curX, curY, curZ, targetX, targetY, targetZ, FLYER_COLLISION_RADIUS_M);
     if (hit === null) {
@@ -720,16 +751,20 @@ function resolveFlightContact(
     }));
 
     // Project onto the surface. Blend with its horizontal tangent to reduce pitch.
-    const dot = fwdX * normalX + fwdY * normalY + fwdZ * normalZ;
+    const dot = moveDirX * normalX + moveDirY * normalY + moveDirZ * normalZ;
     const incidence = clamp01(-dot);
-    let tangentX = fwdX - dot * normalX;
-    let tangentY = fwdY - dot * normalY;
-    let tangentZ = fwdZ - dot * normalZ;
+    let tangentX = moveDirX - dot * normalX;
+    let tangentY = moveDirY - dot * normalY;
+    let tangentZ = moveDirZ - dot * normalZ;
     const tangentLength = Math.sqrt(tangentX * tangentX + tangentY * tangentY + tangentZ * tangentZ);
     const horizontalNormalLength = Math.sqrt(normalX * normalX + normalZ * normalZ);
-    const horizontalForwardLength = Math.sqrt(fwdX * fwdX + fwdZ * fwdZ);
-    let levelX = horizontalNormalLength > 1e-6 ? normalZ / horizontalNormalLength : fwdX / horizontalForwardLength;
-    let levelZ = horizontalNormalLength > 1e-6 ? -normalX / horizontalNormalLength : fwdZ / horizontalForwardLength;
+    const horizontalMoveLength = Math.sqrt(moveDirX * moveDirX + moveDirZ * moveDirZ);
+    let levelX = horizontalNormalLength > 1e-6
+      ? normalZ / horizontalNormalLength
+      : (horizontalMoveLength > 1e-6 ? moveDirX / horizontalMoveLength : 0);
+    let levelZ = horizontalNormalLength > 1e-6
+      ? -normalX / horizontalNormalLength
+      : (horizontalMoveLength > 1e-6 ? moveDirZ / horizontalMoveLength : 1);
     if (tangentLength > 1e-6) {
       tangentX /= tangentLength;
       tangentY /= tangentLength;
@@ -752,9 +787,15 @@ function resolveFlightContact(
     fwdY += normalY * CONTACT_SLIDE.outwardShare;
     fwdZ += normalZ * CONTACT_SLIDE.outwardShare;
     const length = Math.sqrt(fwdX * fwdX + fwdY * fwdY + fwdZ * fwdZ);
-    fwdX /= length;
-    fwdY /= length;
-    fwdZ /= length;
+    if (length > 1e-6) {
+      fwdX /= length;
+      fwdY /= length;
+      fwdZ /= length;
+    } else {
+      fwdX = 0;
+      fwdY = 0;
+      fwdZ = 1;
+    }
 
     curYaw = wrapSignedTurns(skyMath.atan2(fwdX, fwdZ) / (2 * Math.PI));
     curPitch = clamp(
@@ -767,6 +808,12 @@ function resolveFlightContact(
     const speedShare = CONTACT_SLIDE.grazingSpeedShare
       - (CONTACT_SLIDE.grazingSpeedShare - CONTACT_SLIDE.headOnSpeedShare) * incidence * incidence;
     curSpeed = Math.max(CONTACT_SLIDE.minimumSpeedMps, curSpeed * speedShare);
+
+    // Drop translation for remaining iterations of this tick.
+    curDriftX = 0;
+    curDriftY = 0;
+    curDriftZ = 0;
+
     if (unrepresentable) break;
   }
 
@@ -835,15 +882,17 @@ export function advanceState(
   }
 
   // Boost: boostT is both the fuel clock and the edge latch, so no extra "was held" flag is needed.
+  // In free flight, brake suppresses boost. Autopilot behavior does not change.
+  const boostHeld = input.boost && !(mode === 1 && input.brake);
   let boostT: number;
-  if (input.boost) {
+  if (boostHeld) {
     boostT = Math.min(flight.boostT + DT, BOOST_MAX_SECONDS);
     if (flight.boostT === 0) pending.push({ kind: SKYRIVER_EVENT_BOOST_START, value: flight.speed });
   } else {
     boostT = 0;
     if (flight.boostT > 0) pending.push({ kind: SKYRIVER_EVENT_BOOST_END, value: flight.boostT });
   }
-  const boosting = input.boost && boostT > 0;
+  const boosting = boostHeld && boostT > 0;
 
   let yaw: number;
   let pitch: number;
@@ -918,7 +967,9 @@ export function advanceState(
       -PITCH_LIMIT_TURNS,
       PITCH_LIMIT_TURNS,
     );
-    targetSpeed = SPEED_MIN_MPS + ((input.throttle + 1) / 2) * (SPEED_MAX_MPS - SPEED_MIN_MPS);
+    targetSpeed = input.brake
+      ? CONTACT_SLIDE.minimumSpeedMps
+      : SPEED_MIN_MPS + ((input.throttle + 1) / 2) * (SPEED_MAX_MPS - SPEED_MIN_MPS);
     orbitYaw = wrapSignedTurns(orbitYaw * ORBIT_DECAY);
     orbitPitch = orbitPitch * ORBIT_DECAY;
     freeWeight = clamp01(freeWeight + FREE_WEIGHT_RATE);
@@ -934,6 +985,23 @@ export function advanceState(
   const forwardY = skyMath.sin(pitch * 2 * Math.PI);
   const forwardZ = skyMath.cos(yaw * 2 * Math.PI) * cosPitch;
 
+  // Free flight translation velocity.
+  let driftX = 0;
+  let driftY = 0;
+  let driftZ = 0;
+  if (mode === 1) {
+    if (input.strafe !== 0) {
+      const cosYaw = skyMath.cos(yaw * 2 * Math.PI);
+      const sinYaw = skyMath.sin(yaw * 2 * Math.PI);
+      const strafeSpeed = input.strafe * TRANSLATION_SPEED_MPS;
+      driftX = -cosYaw * strafeSpeed;
+      driftZ = sinYaw * strafeSpeed;
+    }
+    if (input.lift !== 0) {
+      driftY = input.lift * TRANSLATION_SPEED_MPS;
+    }
+  }
+
   // One integration law for both modes, always collision-checked against the authoritative set.
   const contact = resolveFlightContact(
     flight.x,
@@ -947,6 +1015,9 @@ export function advanceState(
     speed,
     boosting,
     config.solids,
+    driftX,
+    driftY,
+    driftZ,
   );
 
   yaw = contact.yaw;

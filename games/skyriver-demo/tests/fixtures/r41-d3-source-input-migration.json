@@ -3,9 +3,9 @@
   "migrationName": "D3 source-input pin migration",
   "provenance": "The permanent R41 census pinned the raw presented lot nodes that fed the physical recipe, taken with native Math. Production now pins its transcendental boundary, so some node dimensions moved by small computed amounts. This record keeps the historical input and adds the new pinned input beside it, with an exact before and after word per changed field. It replays no baseline capture and rewrites no past imagery.",
   "seed": 424242,
-  "boundSourceManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
+  "boundSourceManifestDigest": "0ccc4a59c53bc43100602fb44807fe8de8f61a609a04391f7c362a899beceef0",
   "boundSourceFileCount": 85,
-  "sealedSourceManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
+  "sealedSourceManifestDigest": "0ccc4a59c53bc43100602fb44807fe8de8f61a609a04391f7c362a899beceef0",
   "bindingStatus": "bound",
   "sourceManifestParseBoundary": "computeSourceManifest from games/skyriver-demo/tools/generate-city-snapshot.cjs, the same authority tests/r40GraphOracle.test.ts binds through tests/support/r40AssetOracle.ts",
   "oldCohort": {
@@ -7685,13 +7685,20 @@
   "sourceRebindingReceipt": {
     "schema": "r36/t3-source-rebinding/v1",
     "stage": "open-city-t4-traffic-webs",
-    "priorD3ManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
-    "priorRetainedManifestDigest": "6c6c52146fc4fe907687f217a02cecaeb5d0a38d913273438a72cf8c03500aa0",
-    "currentManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
-    "sourceRebindCount": 1,
+    "priorD3ManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
+    "priorRetainedManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
+    "currentManifestDigest": "0ccc4a59c53bc43100602fb44807fe8de8f61a609a04391f7c362a899beceef0",
+    "sourceRebindCount": 8,
     "sourceManifestRecordCount": 85,
     "sourceReboundPaths": [
-      "src/render/traffic.ts"
+      "src/controls.ts",
+      "src/main.ts",
+      "src/sim/identity.ts",
+      "src/sim/input.ts",
+      "src/sim/module-manifest.ts",
+      "src/sim/session.ts",
+      "src/sim/systemsCore.ts",
+      "src/ui/hud.ts"
     ],
     "idempotentRepeat": false,
     "historicalCaptureProofRetained": true,

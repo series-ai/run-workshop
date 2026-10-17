@@ -1,12 +1,12 @@
 {
-  "revision": "syncplay-rc51-open-city-t3-s2",
+  "revision": "open-city-t4-traffic-webs-rc51-control-contact-mouse-and-keyboard-presets",
   "procedure": "D3",
   "systemsSha256": "d4000bbeb69d1ae19ce546b8ea29660293a30c159222642baccc671c95356647",
   "deriveSha256": "c895a82838063baeae6e8be2968f9ee56d1d4e40de6891723a6cc299903880e7",
   "runtimeSha256": "90d071be4c78d6e283ae524e7b3a27736a7ef8a27560b4665fcaf61b89f08af0",
-  "sessionSha256": "3206c7e9ceeb4dfff110980b2e8934ec9f66b2db3b96aa086361b0986fdcb47f",
-  "identitySourceSha256": "0d0ebd080bd6585cddc1bf2857f233c1f82117709d7b0656f979af70be32288b",
-  "systemsCoreSha256": "d2bb9993d6c3783b83961c49796b98ba6794d2883d86aa43a99e275d9d1b996c",
+  "sessionSha256": "a7bc628bff7f42c46e8e083ecc6a9b7eec2cbb205dde41ba86f205e7c3890b9e",
+  "identitySourceSha256": "635fdd9ee08683d5a8fe202b729dd21692046d7179e3b2fbe0bbb1b93276ba5c",
+  "systemsCoreSha256": "a113f2076497156ffa2758bf8e4d9a31ea8d3b33d5b1bda41f445e52ceb8d7b7",
   "presentationSha256": "eb78a185e2dae525d9171690f4e5bd74d6320cf07393986d80520c9f00385ee2",
   "boundsSha256": "3ff0f9e279d89a2ffabcda6a9110a8aed5cb79cee9ed8830e46e87fe74fff4e8",
   "changes": [
@@ -37,7 +37,11 @@
     "Keep the S2 volume, simulation rules, input codec, event codec, projection, and checkpoint format.",
     "Re-record r29-baseline.json simHashes with identical values.",
     "Re-bind both snapshots and the R36 and R41 source records. Keep all captured geometry and contact values.",
-    "Restore T4 render traffic only. Keep simulation sources, identity, control mapping, contact rules, and captured values."
+    "Restore T4 render traffic only. Keep simulation sources, identity, control mapping, contact rules, and captured values.",
+    "Add strafe and lift axes at 45 m/s through the existing contact sweep.",
+    "Add a held brake with a 10 m/s target and boost suppression in free flight.",
+    "Use input schema revision 2 and deterministic version 3. Keep state revision 2.",
+    "Keep all legacy contact traces and canonical pose samples at unchanged strictness."
   ],
   "moduleSources": {
     "world/affine.ts": "2b97cc5a08ea98ed4018f261b0f231bfac915367582daf241249331927fbf989",
@@ -56,8 +60,8 @@
     "world/solids.ts": "e3d1176305413b2dfa404bb9e33b020c1c3d63b9912794f37a9a94585c3b9d7f"
   },
   "controlSources": {
-    "controls.ts": "fc54f1745746c831727fa70afc231d54c138a4e16a9cdfe8cf828c741be12c54",
-    "main.ts": "7db265b2a37372e3e0865712910cec9911fd016624b422ed1e36b2292a87d55a"
+    "controls.ts": "7f542150fa7379545b4710635f57564defe37aff45cd23ed2027f11145999150",
+    "main.ts": "ce73d63ee89770ecfabac406864aac05769e604fe340e558c2845320ab09d6d6"
   },
   "reRecordedFixtures": [
     "r29-baseline.json: simHashes",

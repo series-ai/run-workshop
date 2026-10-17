@@ -23,7 +23,7 @@ import {
 
 describe('HUD mode-aware help contracts', () => {
   it('supplies truthful autopilot help text in mode 0', () => {
-    const desktop = formatModeHelpDesktop(0);
+    const desktop = formatModeHelpDesktop(0, 'legacy');
     const keys = desktop.map((item) => item.key);
     expect(keys).toEqual(['wasd', 'shift z', 'm', 'f3']);
 
@@ -44,7 +44,7 @@ describe('HUD mode-aware help contracts', () => {
   });
 
   it('supplies truthful free flight help text in mode 1', () => {
-    const desktop = formatModeHelpDesktop(1);
+    const desktop = formatModeHelpDesktop(1, 'legacy');
     const keys = desktop.map((item) => item.key);
     expect(keys).toEqual(['wasd', 'shift z', 'b', 'm', 'f3']);
 
@@ -263,6 +263,7 @@ describe('HUD live DOM flip on mode toggle', () => {
 
     const hud = createSkyriverHud({
       root,
+      initialPreset: 'legacy',
       initialMode: 0,
       onModeTap: () => {},
       onBoostDown: () => {},
