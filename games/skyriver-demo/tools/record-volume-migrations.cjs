@@ -27,6 +27,17 @@ const T4_SOURCE_PATHS = new Set([
   'src/main.ts', 'src/render/traffic.ts', 'src/render/trafficStreams.ts',
   'src/render/trafficTypes.ts', 'src/render/trafficBlockClearance.ts', 'src/render/trafficWebs.ts',
 ]);
+const T4_CONTROLS_INTEGRATION_DIGEST = '86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0';
+const T4_CONTROLS_INTEGRATION_PATHS = [
+  'src/controls.ts',
+  'src/main.ts',
+  'src/sim/identity.ts',
+  'src/sim/input.ts',
+  'src/sim/module-manifest.ts',
+  'src/sim/session.ts',
+  'src/sim/systemsCore.ts',
+  'src/ui/hud.ts',
+];
 const MIN_LEGACY_SEED_CENSUS = 5;
 const MIN_LEGACY_SOURCE_INVENTORY_CENSUS = 69540;
 const MIN_AUTHORING_SEED_CENSUS = 5;
@@ -72,6 +83,17 @@ function assertSourceDelta(previousRows, manifest, priorReceipt, stage) {
   const added = [...current.keys()].filter(key => !previous.has(key));
   const removed = [...previous.keys()].filter(key => !current.has(key));
   const changedSorted = changed.sort();
+  const isControlsDelta = JSON.stringify(changedSorted) === JSON.stringify(T4_CONTROLS_INTEGRATION_PATHS);
+  if (isControlsDelta) {
+    if (stage !== T4_STAGE
+      || priorReceipt?.stage !== stage
+      || priorReceipt?.currentManifestDigest !== T4_CONTROLS_INTEGRATION_DIGEST
+      || added.length !== 0
+      || removed.length !== 0) {
+      throw Error('T4 controls integration permits only the declared controls sources.');
+    }
+    return { paths: changedSorted, isRepeat: false, priorReceipt };
+  }
   if (stage === T4_STAGE) {
     if (removed.length || added.some(name => name !== 'src/render/trafficWebs.ts')
       || changedSorted.some(name => !T4_SOURCE_PATHS.has(name))) {

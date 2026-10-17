@@ -175,6 +175,128 @@ describe('volume recorder control and contact source delta', () => {
   });
 });
 
+const t4ControlsPriorDigest = '86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0';
+const t4ControlsPaths = [
+  'src/controls.ts',
+  'src/main.ts',
+  'src/sim/identity.ts',
+  'src/sim/input.ts',
+  'src/sim/module-manifest.ts',
+  'src/sim/session.ts',
+  'src/sim/systemsCore.ts',
+  'src/ui/hud.ts',
+];
+const t4ControlsManifestDigest = createHash('sha256').update('volume-stage-recorder-t4-controls').digest('hex');
+
+function controlsDelta() {
+  const previousRows = [...t4ControlsPaths, 'src/world/cityGeometry.ts'].map(path => ({
+    path, sha256: '1'.repeat(64), byteLength: 10,
+  }));
+  const records = previousRows.map(row => t4ControlsPaths.includes(row.path)
+    ? { ...row, sha256: '2'.repeat(64), byteLength: 11 } : { ...row });
+  const priorReceipt = structuredClone(legacyFixture.freshCaptureProof.sourceRebindingReceipt);
+  priorReceipt.stage = 'open-city-t4-traffic-webs';
+  priorReceipt.currentManifestDigest = t4ControlsPriorDigest;
+  return { previousRows, manifest: { digest: t4ControlsManifestDigest, records }, priorReceipt };
+}
+
+describe('volume recorder T4 controls integration source delta', () => {
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('records the exact T4 controls integration delta with all eight source paths', () => {
+    const input = controlsDelta();
+    const actual = assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs');
+    expect(actual.paths.length, 'T4 controls population: eight changed paths').toBeGreaterThanOrEqual(8);
+    expect(actual.paths).toEqual(t4ControlsPaths);
+    expect(actual.isRepeat).toBe(false);
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('accepts an idempotent repeat of the T4 controls integration', () => {
+    const input = controlsDelta();
+    input.manifest.records = input.previousRows.map(row => ({ ...row }));
+    input.priorReceipt.currentManifestDigest = input.manifest.digest;
+    input.priorReceipt.sourceReboundPaths = [...t4ControlsPaths];
+    const actual = assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs');
+    expect(actual.paths.length, 'T4 controls population: eight rebound paths on repeat').toBeGreaterThanOrEqual(8);
+    expect(actual.paths).toEqual(t4ControlsPaths);
+    expect(actual.isRepeat).toBe(true);
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it.each(['open-city-t3-s1', 'open-city-t3-s2', 'open-city-t3-s3'] as const)('rejects the controls integration at %s', stage => {
+    const input = controlsDelta();
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, stage)).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it.each(['open-city-t3-s1', 'open-city-t3-s2', 'open-city-t3-s3'] as const)('rejects an integration with a prior %s receipt', stage => {
+    const input = controlsDelta();
+    input.priorReceipt.stage = stage;
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('rejects an integration with a different prior source digest', () => {
+    const input = controlsDelta();
+    input.priorReceipt.currentManifestDigest = s2Digest;
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('rejects an integration with no prior source receipt', () => {
+    const input = controlsDelta();
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, undefined, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it.each(t4ControlsPaths)('rejects an integration without the declared change to %s', path => {
+    const input = controlsDelta();
+    const original = input.previousRows.find(row => row.path === path)!;
+    input.manifest.records = input.manifest.records.map(row => row.path === path ? { ...original } : row);
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('rejects an integration with an extra changed source', () => {
+    const input = controlsDelta();
+    input.manifest.records.find(row => row.path === 'src/world/cityGeometry.ts')!.sha256 = '4'.repeat(64);
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('rejects an integration with an extra added source', () => {
+    const input = controlsDelta();
+    input.manifest.records.push({ path: 'src/extra.ts', sha256: '4'.repeat(64), byteLength: 12 });
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('rejects an integration with a removed source', () => {
+    const input = controlsDelta();
+    input.manifest.records = input.manifest.records.filter(row => row.path !== 'src/world/cityGeometry.ts');
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('rejects an idempotent repeat with a divergent source digest', () => {
+    const input = controlsDelta();
+    input.manifest.records = input.previousRows.map(row => ({ ...row }));
+    input.priorReceipt.currentManifestDigest = s2Digest;
+    input.priorReceipt.sourceReboundPaths = [...t4ControlsPaths];
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('rejects an idempotent repeat with a divergent prior stage', () => {
+    const input = controlsDelta();
+    input.manifest.records = input.previousRows.map(row => ({ ...row }));
+    input.priorReceipt.stage = 'open-city-t3-s2';
+    input.priorReceipt.currentManifestDigest = input.manifest.digest;
+    input.priorReceipt.sourceReboundPaths = [...t4ControlsPaths];
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+});
+
 describe('volume recorder stage lineage', () => {
   // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
   it('has three real receipt controls with a fixed schema and valid stage', () => {
