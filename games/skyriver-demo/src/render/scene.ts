@@ -346,7 +346,7 @@ export interface SkyriverQualitySettings {
   readonly cars: number;
   /** God-ray pass on or off (plan R7). */
   readonly godRays: boolean;
-  /** Screen-space rain streaks. Top tier only: it is the one effect that costs a full-screen pass. */
+  /** World rain streaks. High tier only. The field uses one instanced draw. */
   readonly rainStreaks: boolean;
   /** Device-pixel-ratio clamp. */
   readonly dpr: number;
@@ -975,22 +975,18 @@ export class SkyriverScene {
   /**
    * The district air the marcher scatters in, from the HELD R22 haze tint.
    *
-   * The tint is not re-sampled here. It is read from `atmosphere.heldHazeTint()` — the exact
-   * multiplier bound in the shared fog uniform, which R22 refreshes at most once per second of
-   * simulated time on a tick bucket, and which a colour switch, a time reversal or a scene reset
-   * invalidates synchronously. So the marcher and the fog shader always scatter in the same air, and
-   * the marcher's tint cannot move faster than the haze's declared refresh rate.
-   *
-   * The profile object is rebuilt only when the held record's `version` moves, so a normal frame
-   * allocates nothing. The volume history is dropped on a district change, as before: a tint that
-   * drifts inside one district's 400 m boundary blend is a continuous change the history may carry.
+   * Read the tint already bound by the atmosphere at the current world position.
+   * Fog and volume share this record on each frame. A version change updates the cached profile.
+   * A colour switch clears volume history. World field changes keep that history.
    */
   private syncDistrictProfile(): SkyriverDistrictFogProfile {
     const held = this.atmosphere.heldHazeTint();
     if (held.version === this.districtProfileVersion) return this.districtProfile;
     this.districtProfileVersion = held.version;
     const next = skyriverDistrictFogProfileFrom(held);
-    if (next.id !== this.districtProfile.id) this.volumePass.resetHistory('district');
+    const previousId = this.districtProfile.id;
+    const colourTransition = previousId === 'neutral' || previousId === 'district:colour-off' || next.id === 'district:colour-off';
+    if (next.id !== previousId && colourTransition) this.volumePass.resetHistory('district');
     this.districtProfile = next;
     return next;
   }
@@ -1170,9 +1166,8 @@ export class SkyriverScene {
     // A presented moment that went backwards is a replay seek, a rollback or a restart. It is read
     // off the presented pair alone, so a fixed camera and an unchanged projection cannot hide it:
     // without this, the accumulated volume history and the held light membership would both belong
-    // to a LATER moment than the one being drawn. The haze does its own tick-reversal check on its
-    // refresh bucket, and a seek inside one tick lands in that same bucket, so its held tint is
-    // already the right value for the moment being drawn.
+    // to a LATER moment than the one being drawn. The atmosphere samples the world haze field
+    // at the presented camera position.
     const presented = this.presentedTime;
     if (presented === null) {
       this.presentedTime = { tick, alpha };

@@ -321,8 +321,7 @@ describe('R36 D3 successor: independent resolved upper-shape art recipe', () => 
         if (mode === 'impostor' && ((mass.layer ?? 0) === 2 || mass.layer === 3)) return;
         const dark = mass.baseRecord?.kind === 'equipment' || supportIds.has(index) || crownIds.has(index) || backingIds.has(index) || capIds.has(index) || ledgeIds.has(index);
         expect(mesh.geometry.getAttribute('aLayer').getX(slot)).toBe(mass.layer ?? 0);
-        if (mass.layer === 4) expect(mask.getX(slot), `seed${seed}:${mode}:depth${index}`).toBe(0);
-        else expect(mask.getX(slot), `seed${seed}:${mode}:mass${index}`).toBe(dark ? 0 : 1);
+        expect(mask.getX(slot), `seed${seed}:${mode}:mass${index}`).toBe(dark ? 0 : 1);
         expect(crownRole(mass) === 'ordinary-dark-crown').toBe(crownIds.has(index));
         if (stageIds.has(index)) {
           const actual = uploadedRoofBox(mesh.instanceMatrix.array, slot * 16), expected = independentMassRoofBox(mass), tolerance = Math.max(roofBoxTolerance(actual), roofBoxTolerance(expected));

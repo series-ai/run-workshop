@@ -1,3 +1,4 @@
+import { restoreHistoricalFarFacade } from './support/openCityFacadePolicy';
 import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -236,7 +237,7 @@ void main() {
   }, 30000);
 
   it('allows only the exact far haze lines before the frozen shader checks', () => {
-    const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
+    const source = restoreHistoricalFarFacade(SKYRIVER_CITY_SHADER_SOURCE.towerFragment, 'towerFragment');
     const approved = '    #ifdef USE_FOG\n'
       + '      farColor = mix( farColor, skyriverDepthBridgeColor(), step( 3.5, vLayer ) );\n'
       + '    #endif\n';
@@ -261,7 +262,7 @@ void main() {
     }
     const withoutBaseGain = (source: string) => source.replaceAll('(structureFamilyGain(family) * 0.65)', 'structureFamilyGain(family)');
     for (const [key, source] of Object.entries(SKYRIVER_CITY_SHADER_SOURCE)) {
-      expect(createHash('sha256').update(withoutBaseGain(withoutR32RoofPolicy(withoutR43EdgeLighting(withoutR43bWindowCells(withoutR43bMaterialChroma(withoutR49BridgeLooks(source, key), key), key), key), key))).digest('hex'), key).toBe(materialBaseline.shaderHashes[key as keyof typeof materialBaseline.shaderHashes]);
+      expect(createHash('sha256').update(withoutBaseGain(withoutR32RoofPolicy(withoutR43EdgeLighting(withoutR43bWindowCells(withoutR43bMaterialChroma(withoutR49BridgeLooks(restoreHistoricalFarFacade(source, key), key), key), key), key), key))).digest('hex'), key).toBe(materialBaseline.shaderHashes[key as keyof typeof materialBaseline.shaderHashes]);
     }
     const city = new SkyriverCity({ layout: presentCityLayout(deriveCityLayout(424242)), quality: skyriverQualityFor(SkyriverQualityTier.High), colourSwitch: new SkyriverDistrictColourSwitch(true) });
     try {
@@ -409,8 +410,7 @@ void main() {
     expect(v).toContain('vWindowPalette = windowPaletteCodeFromQ(ownerQ, aDistrict);');
     expect(v).toContain('vBuilding = aBuilding;');
     expect(f).toContain('recolourWindow(resolved, windowPaletteUnit(vWindowPalette, roomHash), uDistrictColour)');
-    expect(f).toContain('recolourWindow(averaged, windowPaletteMean(vWindowPalette), uDistrictColour)');
-    expect(f).toContain('windowPaletteMean(vWindowPalette), windowPaletteUnit(vWindowPalette, farTemp)');
+    expect(f).toContain('averaged = recolourWindow(averaged, windowPaletteMean(vWindowPalette), uDistrictColour);');
     expect(f.indexOf('resolved = recolourWindow')).toBeGreaterThan(f.indexOf('resolved = mix( resolved, resolvedInterior, S )'));
     expect(cv).toContain('vVariant = aCard.x;');
     expect(cf).toContain('windowPaletteCodeFromQ(cardQ, vCardDistrict)');

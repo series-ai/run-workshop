@@ -874,8 +874,8 @@ describe('R22 shader colour paths', () => {
     // Rooms and resolved panes, then the matched far pane average.
     expect(source.towerFragment).toContain('resolved = skyriverDistrictTint( resolved, vDistrict, DISTRICT_PANE_SATURATION );');
     expect(source.towerFragment).toContain('averaged = skyriverDistrictTint( averaged, vDistrict, DISTRICT_PANE_SATURATION );');
-    // R15 far-box windows and the R13 landmark wash stay active.
-    expect(source.towerFragment).toContain('skyriverDistrictTint( farWindow, vDistrict, DISTRICT_PANE_SATURATION )');
+    // All box layers use the resolved and averaged paths above. The landmark wash stays active.
+    expect(source.towerFragment).not.toContain('if ( vLayer > 0.5 )');
     expect(source.towerFragment).not.toContain('parapetLive');
     expect(SKYRIVER_DISTRICT_SOURCE_TERMS.map(term => term.id)).not.toContain('tower-parapet');
     expect(source.towerFragment).not.toContain('skylight * deckRoof');

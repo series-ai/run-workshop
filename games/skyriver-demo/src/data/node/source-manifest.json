@@ -51,8 +51,8 @@
   },
   {
     "path": "src/render/atmosphere.ts",
-    "sha256": "d641f9a2680bb2e1616ff1918a786faa9247a723ecd0ad0f9b60abadcfd0dd8c",
-    "byteLength": 80116
+    "sha256": "fa503e88179fc4d78ff9e7193837307808aafcb8a8baf86e63725f9d6d97c320",
+    "byteLength": 78539
   },
   {
     "path": "src/render/blueNoiseTile.ts",
@@ -71,8 +71,8 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "d2d7d0e53c6800aab082607651668dcda01381d3c4207e7e4595eaf689119313",
-    "byteLength": 157962
+    "sha256": "074fd4a01faf33a4d8440135980f79f90504360b5fa6297dd03a86608b8c35b9",
+    "byteLength": 153860
   },
   {
     "path": "src/render/citySnapshotCodec.ts",
@@ -156,8 +156,8 @@
   },
   {
     "path": "src/render/scene.ts",
-    "sha256": "8cbbad4ceceff91ae813fdeafde31542eecd9c759cdb1516d17566005abf1333",
-    "byteLength": 88422
+    "sha256": "47e8a19f9b97156d0029c44fde5bc8feafbd5e873b3088c183f67e6730e6b910",
+    "byteLength": 87952
   },
   {
     "path": "src/render/shieldPulse.ts",
@@ -266,8 +266,8 @@
   },
   {
     "path": "src/render/volumeFog.ts",
-    "sha256": "d7b3ac1ed41c62eb8a199ead7c3b9b9545e0de8711fe54f0eb0f2e31ab5ac5eb",
-    "byteLength": 87345
+    "sha256": "688a6cda49e3cf277efeb44a16e454c8c57597e5a444159fe54bb736a6247404",
+    "byteLength": 87120
   },
   {
     "path": "src/render/volumetricLight.ts",

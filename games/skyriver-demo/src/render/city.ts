@@ -482,66 +482,6 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
       return;
     }
   #endif
-  // R15 far-city layers: near-black massing with a sparse, coarse window grid, dimmer and hazier per
-  // layer; no interiors, signs or wet sheen. Same fog as the city, so depth still grades with haze.
-  if ( vLayer > 0.5 ) {
-    float layerDim = vLayer < 1.5 ? 0.6 : ( vLayer < 2.5 ? 0.34 : 0.18 );
-    vec2 farCellSize = vec2( 14.0, 9.0 ) * vWindowCell.xy / vec2( 7.2, 5.4 );
-    vec2 farCell = vSurf / farCellSize;
-    vec2 farId = floor( farCell );
-    vec2 farLocal = fract( farCell );
-    float farZone = step( 0.45, skyHash12( vec2( floor( farId.y / 9.0 ), vSeed * 31.0 + vFaceId ) ) );
-    float farLit = step( 0.86, skyHash12( farId + vSeed * 17.0 ) ) * farZone * vIsSide;
-    vec2 farPaneHalf = vWindowCell.zw * vec2( 0.3 / 0.41, 0.2 / 0.29 );
-    vec2 farPaneDistance = abs( farLocal - 0.5 ) - farPaneHalf;
-    vec2 farAa = max( 0.5 * fwidth( farCell ), vec2( 0.001 ) );
-    vec2 farGlassAxes = 1.0 - smoothstep( -farAa, farAa, farPaneDistance );
-    float farGlass = farGlassAxes.x * farGlassAxes.y;
-    vec2 farPixelsXY = min( farCellSize * uProjScale / max( vFogDepth, 1.0 ),
-      1.0 / max( fwidth( farCell ), vec2( 1e-4 ) ) );
-    float farPixels = min( farPixelsXY.x, farPixelsXY.y );
-    float farResolve = smoothstep( 1.5, 4.0, farPixels );
-    float farTemp = skyHash11( farId.x * 3.1 + farId.y * 7.7 + vSeed * 11.0 );
-    vec3 farPane = mix( vec3( 1.0, 0.55, 0.22 ), vec3( 0.45, 0.65, 1.0 ), step( 0.6, farTemp ) );
-    float farAverage = 0.14 * 0.24 * farZone * vIsSide;
-    float farBottomClearance = vFaceHalf.y + farId.y * farCellSize.y;
-    float farTopClearance = vFaceHalf.y - ( farId.y + 1.0 ) * farCellSize.y;
-    float farStepMask = 1.0;
-    if ( vIsSide > 0.5 && vStepEdges.x > 0.5 && farBottomClearance < ${FACADE_STEP_MASK_BAND_M.toFixed(1)} ) farStepMask = 0.0;
-    if ( vIsSide > 0.5 && vStepEdges.y > 0.5 && farTopClearance < ${FACADE_STEP_MASK_BAND_M.toFixed(1)} ) farStepMask = 0.0;
-    // R22: the complete far window emission is desaturated at equal luminance, so the old warm /
-    // cold chroma goes while every per-cell brightness term (zone, lit, resolve, dim) stays.
-    vec3 farWindow = farPane * mix( farAverage, farLit * farGlass, farResolve ) * farStepMask * 1.6 * layerDim * EMISSIVE_GAIN * vEmissionAllowed;
-    vec3 farBase0 = vec3( 0.004, 0.005, 0.007 );
-    // Crown tips catch a little sky so stacked silhouettes separate against the haze band.
-    farBase0 += vec3( 0.012, 0.016, 0.024 ) * layerDim * smoothstep( 0.5, 1.0, vWorldPos.y / 6500.0 ) * ( 1.0 - vIsSide );
-    float farQ = quantizeMaterialSeed( vMaterial );
-    float farFamily, farB, farW, farF, farEdge;
-    vec3 farChroma;
-    structureMaterialProfile( farQ, vFaceId, farFamily, farB, farW, farF, farEdge, farChroma );
-    vec3 farBase1 = farBase0 * farChroma;
-    vec3 farBase = normalizeFamilyMaterial( farBase0, farBase1, farB, farW, farF, farFamily );
-    float farGrain = skyValueNoise( vSurf * 0.07 + vec2( vSeed * 137.0, vFaceId * 19.0 ) );
-    farBase += familyEdgeLight( farBase, farChroma, facadeEdgeCatch( farGrain ) );
-    vec3 farUnit = mix(windowPaletteMean(vWindowPalette), windowPaletteUnit(vWindowPalette, farTemp), farResolve);
-    vec3 farColor = farBase + recolourWindow(
-      skyriverDistrictTint( farWindow, vDistrict, DISTRICT_PANE_SATURATION ), farUnit, uDistrictColour);
-    // R43b: only the material chroma changes where local light is weak.
-    float farProtection = materialChromaProtection( farBase, farColor );
-    if ( farProtection < 1.0 ) {
-      float farRetainedY;
-      farColor += rotateMaterialChroma( farBase, farFamily, farProtection, farRetainedY ) - farBase;
-    }
-    // R17: far layers grade further toward steel per layer (0.35 / 0.55 / 0.7 on top of distance).
-    farColor = skyriverDistanceGrade( farColor, max( vFogDepth, 1.0 ), vLayer < 1.5 ? 0.35 : ( vLayer < 2.5 ? 0.55 : 0.7 ) );
-    #ifdef USE_FOG
-      farColor = mix( farColor, skyriverDepthBridgeColor(), step( ${(FAR_DEPTH_LAYER - 0.5).toFixed(1)}, vLayer ) );
-    #endif
-    gl_FragColor = vec4( farColor, 1.0 );
-${SKYRIVER_OUTPUT_APPLY_GLSL}
-    #include <fog_fragment>
-    return;
-  }
   vec3 viewDir = normalize( cameraPosition - vWorldPos );
 
   // Both cell dimensions must resolve before pane and room detail appears.
@@ -700,7 +640,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     vec3 nearest = vec3( blade.x, clamp( vWorldPos.y, blade.y - blade.w, blade.y + blade.w ), blade.z );
     float d = length( vWorldPos - nearest );
     float response = localAreaLight( max( blade.w * 48.0, 1.0 ), d );
-    heroSpill += uHeroColors[ i ] * response * lightBreakup( vWorldPos, blade.x * 0.01 + blade.z * 0.007 );
+    if ( response > 0.0 ) { heroSpill += uHeroColors[ i ] * response * lightBreakup( vWorldPos, blade.x * 0.01 + blade.z * 0.007 ); }
     heroShadow = max( heroShadow, response * uHeroWeight[ i ] );
   }
   color += heroSpill * 0.2 * contactAo;
@@ -1547,8 +1487,9 @@ export class SkyriverCity {
   private readonly towerMaterial: THREE.ShaderMaterial;
   private readonly impostorMaterial: THREE.ShaderMaterial;
   private readonly impostorAtlas: ImpostorAtlas;
-  /** R16 A/B: far layers as cards ('impostor', default) or as R15's box masses ('geometry'). */
-  private farMode: 'impostor' | 'geometry' = 'impostor';
+  /** Far layers use canonical geometry. Cards remain available for diagnostics. */
+  // Free flight can reach every far tower. Keep its canonical surfaces in the draw.
+  private farMode: 'impostor' | 'geometry' = 'geometry';
   /** Target interior mode. */
   private roomMode: SkyriverInteriorMode = 'full';
   /** Current interpolated interior strength. */
@@ -1855,6 +1796,7 @@ export class SkyriverCity {
     this.impostorMesh = new THREE.InstancedMesh(buildCardGeometry(), this.impostorMaterial,
       Math.max(this.farCards.length, 1));
     this.impostorMesh.name = 'skyriver.city.impostors';
+    this.impostorMesh.visible = this.farMode === 'impostor';
     this.writeImpostors(this.farCards);
     this.impostorMesh.frustumCulled = false;
     // R23 draw role. Opaque despite DoubleSide and the atlas alpha discard: it depth-writes.
@@ -1874,8 +1816,7 @@ export class SkyriverCity {
   }
 
   /**
-   * R16 A/B (and the geometry-vs-impostor cost measurement): draw the far layers as cards (default)
-   * or as R15's box masses in the tower batch.
+   * Use canonical geometry by default. Select cards only for a diagnostic comparison.
    */
   setFarMode(mode: 'impostor' | 'geometry'): void {
     if (mode === this.farMode) return;
@@ -2182,7 +2123,7 @@ export class SkyriverCity {
         masses: 'Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).',
         trims: 'Drawn trim instances after the hero-sign clearance pass.',
         signs: 'Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.',
-        paneCells: 'Facade window cells on emitting near-city masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.',
+        paneCells: 'Facade window cells on emitting masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.',
         roomCells: 'The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.',
         farCards: 'R16 impostor card instances in the far-city draw.',
       }),
@@ -2754,14 +2695,14 @@ export class SkyriverCity {
       buildings[i] = mass.building ?? buildingSeedOf(mass.x, mass.z);
       // R25 material identity: canonical owner seed, separate from interior culture.
       materials[i] = Math.fround(mass.materialOwner ?? mass.building ?? buildingSeedOf(mass.x, mass.z));
-      emissionAllowed[i] = (mass.layer ?? 0) >= FAR_DEPTH_LAYER || mass.baseRecord?.kind === 'equipment'
+      emissionAllowed[i] = mass.baseRecord?.kind === 'equipment'
         || mass.supportRole !== undefined
         || mass.crownRole === 'ordinary-dark-crown' || mass.artBacking !== undefined ? 0 : 1;
       // R22: the base building's own canyon anchor, so a slab, its tiers, its crowns and its annexes
       // always share one district. Never the warped world z this mass is drawn at.
       districts[i] = skyriverDistrictIdAt(this.districts, mass.anchorV ?? mass.z);
       this.drawnMassesByDistrict[districts[i]!] += 1;
-      if ((mass.layer ?? 0) === 0 && emissionAllowed[i] === 1) {
+      if (emissionAllowed[i] === 1) {
         const sideArea = 2 * (mass.width + mass.depth) * mass.height;
         const cellProfile = windowCellProfile(quantize(materials[i]!));
         this.paneCellCapacity += Math.floor(sideArea / (cellProfile.widthM * cellProfile.heightM));

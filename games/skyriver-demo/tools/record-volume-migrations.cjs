@@ -23,6 +23,24 @@ const CONTROL_CONTACT_CHANGED_PATHS = [
 ];
 const CONTROL_CONTACT_ADDED_PATHS = ['src/controls.ts'];
 const T4_STAGE = 'open-city-t4-traffic-webs';
+const CONTINUITY_STAGES = {
+  'city-lighting-continuity': {
+    previous: T4_STAGE,
+    paths: ['src/render/atmosphere.ts', 'src/render/city.ts'],
+  },
+  'world-rain-continuity': {
+    previous: 'city-lighting-continuity',
+    paths: ['src/render/atmosphere.ts', 'src/render/city.ts', 'src/render/scene.ts', 'src/render/volumeFog.ts'],
+  },
+  'world-facade-selection': {
+    previous: 'world-rain-continuity',
+    paths: ['src/render/city.ts'],
+  },
+  'facade-work-budget': {
+    previous: 'world-facade-selection',
+    paths: ['src/render/city.ts'],
+  },
+};
 const T4_SOURCE_PATHS = new Set([
   'src/main.ts', 'src/render/traffic.ts', 'src/render/trafficStreams.ts',
   'src/render/trafficTypes.ts', 'src/render/trafficBlockClearance.ts', 'src/render/trafficWebs.ts',
@@ -57,8 +75,9 @@ const proofExcludedHash = (value, proofKey) => {
 };
 
 function parseStage(argv) {
-  if (argv.length !== 1 || (!/^open-city-t3-s[123]$/.test(argv[0] || '') && argv[0] !== T4_STAGE)) {
-    throw Error('Use record-volume-migrations.cjs open-city-t3-s1|open-city-t3-s2|open-city-t3-s3|open-city-t4-traffic-webs.');
+  if (argv.length !== 1 || (!/^open-city-t3-s[123]$/.test(argv[0] || '') && argv[0] !== T4_STAGE
+    && !Object.hasOwn(CONTINUITY_STAGES, argv[0]))) {
+    throw Error('Use a declared volume or continuity stage.');
   }
   return argv[0];
 }
@@ -93,6 +112,11 @@ function assertSourceDelta(previousRows, manifest, priorReceipt, stage) {
       throw Error('T4 controls integration permits only the declared controls sources.');
     }
     return { paths: changedSorted, isRepeat: false, priorReceipt };
+  }
+  const continuity = Object.hasOwn(CONTINUITY_STAGES, stage) ? CONTINUITY_STAGES[stage] : null;
+  if (continuity && (added.length || removed.length || (changedSorted.length
+    && JSON.stringify(changedSorted) !== JSON.stringify([...continuity.paths].sort())))) {
+    throw Error('Continuity source rebinding needs the exact declared source paths.');
   }
   if (stage === T4_STAGE) {
     if (removed.length || added.some(name => name !== 'src/render/trafficWebs.ts')
@@ -137,13 +161,14 @@ function assertObserver(source, observer, label) {
 // Successor to the fixed initial-source guard: all three receipts prove each stage.
 function assertStageLineage({ stage, manifestDigest, legacyDigest, authoringDigest, retainedDigest, receipts }) {
   const stageNumber = Number(/^open-city-t3-s([123])$/.exec(stage)?.[1]);
-  if (!stageNumber && stage !== T4_STAGE) throw Error('Invalid volume stage.');
+  const continuity = Object.hasOwn(CONTINUITY_STAGES, stage) ? CONTINUITY_STAGES[stage] : null;
+  if (!stageNumber && stage !== T4_STAGE && !continuity) throw Error('Invalid volume stage.');
   if (legacyDigest !== authoringDigest) throw Error('The D3 source fixtures have different manifests.');
   if (stageNumber === 1 && legacyDigest === '5b4aa47159a0f6d7a5b6330b0e51e17fdff3d0faf90d112de9b9e89d8d19c039') return;
   if (legacyDigest !== retainedDigest || receipts.length !== 3 || receipts.some(receipt => !receipt)) {
     throw Error('Three equal R36 source receipts are required.');
   }
-  const previousStage = stage === T4_STAGE ? 'open-city-t3-s2' : `open-city-t3-s${stageNumber - 1}`;
+  const previousStage = continuity?.previous ?? (stage === T4_STAGE ? 'open-city-t3-s2' : `open-city-t3-s${stageNumber - 1}`);
   const receiptStage = receipts[0].stage;
   if (receiptStage !== stage && receiptStage !== previousStage) throw Error('The volume stage skips its predecessor.');
   if (receipts.some(receipt => receipt.stage !== receiptStage || receipt.currentManifestDigest !== legacyDigest)) {

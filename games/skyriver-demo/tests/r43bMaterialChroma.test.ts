@@ -1,3 +1,4 @@
+import { restoreHistoricalFarFacade } from './support/openCityFacadePolicy';
 // @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
 // The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it } from 'vitest';
@@ -53,14 +54,14 @@ describe('R43b independent material chroma contracts', () => {
     expect(source).toContain(original + '\n' + captured);
     expect(source.indexOf(captured)).toBeLessThan(source.indexOf('float materialProtection = materialChromaProtection( materialBase, color );'));
     const changed = source.replace(captured, captured.replace(' * pristine', ''));
-    expect(() => withoutR43bMaterialChroma(changed, 'towerFragment')).toThrow('R43B_MATERIAL_CHROMA_DELTA_CHANGED');
+    expect(() => withoutR43bMaterialChroma(restoreHistoricalFarFacade(changed, 'towerFragment'), 'towerFragment')).toThrow('R43B_MATERIAL_CHROMA_DELTA_CHANGED');
   });
 
   it('rejects a changed protection gate before the old shader hash checks', () => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
     const changed = source.replace('smoothstep( 0.02, 0.04, maximum )', 'smoothstep( 0.02, 0.05, maximum )');
     expect(changed).not.toBe(source);
-    expect(() => withoutR43bMaterialChroma(changed, 'towerFragment')).toThrow('R43B_MATERIAL_CHROMA_DELTA_CHANGED');
+    expect(() => withoutR43bMaterialChroma(restoreHistoricalFarFacade(changed, 'towerFragment'), 'towerFragment')).toThrow('R43B_MATERIAL_CHROMA_DELTA_CHANGED');
   });
 
   it('keeps the original material families and gains', () => {

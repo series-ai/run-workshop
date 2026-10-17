@@ -62,8 +62,7 @@ describe('R36 actual packed shape geometry', () => {
           expect([size.getX(slot), size.getY(slot), size.getZ(slot)]).toEqual([r.mass.width, r.mass.height, r.mass.depth].map(Math.fround));
           expect(material.getX(slot)).toBe(Math.fround(r.mass.materialOwner ?? r.mass.building ?? buildingSeedOf(r.mass.x, r.mass.z)));
           expect(building.getX(slot)).toBe(Math.fround(r.mass.building ?? buildingSeedOf(r.mass.x, r.mass.z)));
-          if (r.mass.layer === 4) expect(emission.getX(slot), `depth${r.index}:${mode}`).toBe(0);
-          else expect(emission.getX(slot)).toBe(r.mass.baseRecord?.kind === 'equipment' || verifiedDarkIds.has(r.index) || backingIds.has(r.index) || capIds.has(r.index) || ledgeIds.has(r.index) ? 0 : 1);
+          expect(emission.getX(slot), `mass${r.index}:${mode}`).toBe(r.mass.baseRecord?.kind === 'equipment' || verifiedDarkIds.has(r.index) || backingIds.has(r.index) || capIds.has(r.index) || ledgeIds.has(r.index) ? 0 : 1);
           expect([edges.getX(slot), edges.getY(slot)]).toEqual([r.mass.stepBottom ? 1 : 0, r.mass.stepTop ? 1 : 0]);
         }
         for (const index of backingIds) {

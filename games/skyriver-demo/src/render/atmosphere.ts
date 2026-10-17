@@ -40,7 +40,6 @@ import {
   skyriverDistrictHazeMixAt,
   skyriverDistrictHazeTint,
   skyriverGlslFloat,
-  skyriverHazeRefresh,
   skyriverHeldHazeTint,
   skyriverWriteHeldHazeTint,
   type SkyriverDistrictColourSwitch,
@@ -207,18 +206,9 @@ export function skyriverFogBypassed(): boolean {
   return (fogExtraUniforms.uSkyFogBypass!.value as number) > 0.5;
 }
 
-/**
- * R16 rain motion. Stylised: the fall is fast against the share of the craft's speed taken off it,
- * so the streaks fall down the frame with a slight spread toward the camera, not as warp lines.
- */
-const RAIN_FALL_MPS = 55;
-const RAIN_WIND_X_MPS = 6;
-const RAIN_CRAFT_SHARE = 0.12;
-/** Bounds on the rain's source point, in half screen heights from the centre. */
-const RAIN_FOE_MIN = 2.2;
-const RAIN_FOE_MAX = 60;
-/** A camera jump larger than this in one frame is a cut, not motion. */
-const RAIN_TELEPORT_M = 200;
+/** Rain velocity and field size use world metres and simulation seconds. */
+const RAIN_FIELD_M = 192;
+const RAIN_DROP_COUNT = 16384;
 
 /** Shared GLSL. city.ts imports these so both modules hash identically and stay cheap. */
 export const SKYRIVER_HASH_GLSL = /* glsl */ `
@@ -1050,69 +1040,65 @@ void main() {
 // --- rain streaks ---------------------------------------------------------------------------------
 
 const RAIN_VERTEX = /* glsl */ `
+attribute vec3 aRainOrigin;
+uniform float uRainTime;
+uniform vec3 uRainCamera;
+uniform float uAspect;
 varying vec2 vRainUv;
+varying float vRainOpacity;
 void main() {
   vRainUv = uv;
-  // Screen-space pass with no render target: the quad is emitted straight in clip space.
-  gl_Position = vec4( position.xy * 2.0, 0.0, 1.0 );
+  vec3 velocity = vec3( 6.0, -55.0, 0.0 );
+  // Camera translation selects the visible periodic volume. Rotation cannot move a drop.
+  vec3 offset = mod( aRainOrigin + velocity * uRainTime - uRainCamera + ${(RAIN_FIELD_M * 0.5).toFixed(1)}, ${RAIN_FIELD_M.toFixed(1)} ) - ${(RAIN_FIELD_M * 0.5).toFixed(1)};
+  vec3 world = uRainCamera + offset;
+  vec4 head = projectionMatrix * viewMatrix * vec4( world, 1.0 );
+  vec4 tail = projectionMatrix * viewMatrix * vec4( world - velocity * 0.07, 1.0 );
+  vRainOpacity = ( 1.0 - smoothstep( ${((RAIN_FIELD_M * 0.35) ** 2).toFixed(2)}, ${((RAIN_FIELD_M * 0.5) ** 2).toFixed(2)}, dot( offset, offset ) ) )
+    * smoothstep( 2.0, 8.0, min( head.w, tail.w ) );
+  if ( head.w <= 1.0 || tail.w <= 1.0 ) {
+    vRainOpacity = 0.0;
+    gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+    return;
+  }
+  vec2 delta = ( head.xy / head.w - tail.xy / tail.w ) * vec2( uAspect, 1.0 );
+  vec2 side = vec2( -delta.y, delta.x ) / max( length( delta ), 0.00001 );
+  vec4 clip = mix( head, tail, uv.y );
+  clip.xy += side / vec2( uAspect, 1.0 ) * position.x * 0.003 * clip.w;
+  gl_Position = clip;
 }
 `;
 
 const RAIN_FRAGMENT = /* glsl */ `
-uniform float uFall;
-uniform float uAspect;
 uniform float uIntensity;
 uniform vec3 uColor;
-uniform vec2 uFoe;
-uniform float uFlow;
-// R16: the boost speed lines share this screen pass (they were their own call), so a boost no
-// longer costs a draw call; uRainOn is 0 on the tiers without rain.
 uniform float uRainOn;
-uniform float uTime;
-uniform float uBoost;
-
 varying vec2 vRainUv;
-
-
+varying float vRainOpacity;
 ${SKYRIVER_OUTPUT_PARS_GLSL}
-${SKYRIVER_HASH_GLSL}
-
-
 void main() {
-  // R16: world-consistent rain. Streaks fall along lines from uFoe, the screen point the rain comes
-  // from (world down plus a little of the craft's own motion, projected through the camera, so it
-  // turns with the camera's roll), and move away from it (uFlow +1) or toward it (-1). Before R16
-  // the streaks ran up the screen at a fixed screen angle: on a bank the rain flew upward.
-  // Coordinates: screen-centred, isotropic, y from -1 (bottom) to 1 (top).
-  vec2 q = ( vRainUv - 0.5 ) * 2.0 * vec2( uAspect, 1.0 );
-  vec2 rel = q - uFoe;
-  float r = length( rel );
-  float foeDist = length( uFoe );
-  vec2 base = - uFoe / foeDist;
-  float angle = atan( base.x * rel.y - base.y * rel.x, dot( base, rel ) );
-  // One hashed lane per ~1/105 of the screen height at the centre.
-  float laneCoord = angle * foeDist * 105.0;
-  float lane = floor( laneCoord );
-  float laneHash = skyHash11( lane );
-  float live = step( 0.7, skyHash11( lane * 1.73 + 3.0 ) );
-
-  float repeats = 1.1 + 1.3 * skyHash11( lane + 7.0 );
-  float fall = fract( r * repeats - uFall * uFlow * ( 1.3 + 1.6 * laneHash ) + laneHash * 13.0 );
-  // Bright head on the leading edge, tail behind it.
-  float lead = uFlow > 0.0 ? fall : 1.0 - fall;
-  float streak = smoothstep( 0.68, 0.98, lead ) * ( 1.0 - smoothstep( 0.98, 1.0, lead ) );
-  float p = laneCoord;
-
-  float across = abs( fract( p ) - 0.5 ) * 2.0;
-  streak *= 1.0 - smoothstep( 0.05, 0.4, across );
-
-  vec3 color = uColor * ( streak * live * uIntensity * uRainOn );
+  float across = 1.0 - smoothstep( 0.05, 0.5, abs( vRainUv.x - 0.5 ) );
+  float tail = 1.0 - smoothstep( 0.0, 1.0, vRainUv.y );
+  vec3 color = uColor * ( across * tail * vRainOpacity * uIntensity * uRainOn );
   gl_FragColor = vec4( color, 1.0 );
-
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
 `;
+
+function createRainGeometry(): THREE.InstancedBufferGeometry {
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+    -0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0,
+  ], 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+  geometry.setIndex([0, 1, 2, 2, 1, 3]);
+  const origins = new Float32Array(RAIN_DROP_COUNT * 3);
+  for (let i = 0; i < origins.length; i += 1) origins[i] = hash1(i * 7.137 + 19.73) * RAIN_FIELD_M;
+  geometry.setAttribute('aRainOrigin', new THREE.InstancedBufferAttribute(origins, 3));
+  geometry.instanceCount = RAIN_DROP_COUNT;
+  return geometry;
+}
 
 // --- god-ray placement ----------------------------------------------------------------------------
 
@@ -1186,6 +1172,9 @@ export interface SkyriverAtmosphereStats {
 /** The actual bound haze tint and its refresh history, in both colour-switch states. */
 export interface SkyriverDistrictHazeEvidence {
   readonly api: string;
+  readonly basis: 'world-xz';
+  readonly spatialSampleCount: number;
+  readonly worldPosition: readonly [number, number];
   readonly districtAllowed: boolean;
   readonly boundTint: readonly [number, number, number];
   readonly tintSaturation: number;
@@ -1203,7 +1192,7 @@ export interface SkyriverDistrictHazeEvidence {
   readonly murkAllowed: boolean;
   readonly blendWidthM: number;
   readonly tickRate: number;
-  readonly refreshHz: number;
+  readonly refreshHz: number | null;
   readonly bucket: number;
   readonly lastTick: number;
   readonly routeV: number;
@@ -1263,19 +1252,15 @@ export class SkyriverAtmosphere {
   readonly skyMesh: THREE.Mesh;
   private readonly beams: BeamField;
   private readonly rainMaterial: THREE.ShaderMaterial;
-  /** Transparent screen overlay (depth off, `fog = false`, renderOrder 1000). Role: transparent. */
+  /** World rain ribbons. The near precipitation layer draws after the city. */
   readonly rainMesh: THREE.Mesh;
 
   private quality: SkyriverQualitySettings;
   private readonly anchors: readonly SkyriverGodRayAnchor[];
 
-  /** R16 rain state: the camera's last position and smoothed world velocity. */
-  private readonly rainCamera = new THREE.Vector3();
-  private readonly rainVelocity = new THREE.Vector3();
   private readonly rainScratch = new THREE.Vector3();
   private skylineYaw = 0;
   private skylineLastYaw: number | null = null;
-  private readonly rainQuaternion = new THREE.Quaternion();
 
   /** Preallocated scratch. The update path must not allocate (plan R7 CPU budget). */
   private readonly scratchStart = new THREE.Vector3();
@@ -1286,19 +1271,16 @@ export class SkyriverAtmosphere {
   private fogTintRegion = Number.NaN;
   private fogTintElapsed = 0;
 
-  /**
-   * R22 district haze. The shared R20 tint API is now driven by the canyon district query instead of
-   * a 5000 m world-Z region, refreshed at most once a second on a tick bucket (not on elapsed wall
-   * time, which a frozen frame never advances). A colour switch, a time reversal, a replay seek or a
-   * scene reset invalidates the bucket, so a tint sampled at a later tick can never survive a
-   * rollback and the next update re-samples at the tick actually being drawn.
-   */
+  /** The district palette forms a continuous world-XZ field. Route data serves diagnostics only. */
   private readonly districts: SkyriverDistrictModel;
+  /** Each site stores world X, world Z, and its three tint channels. */
+  private readonly hazeSites: Float64Array;
   /** R22: the scene's colour flag, held once (see SkyriverDistrictColourSwitch). Read-only here. */
   private readonly colourSwitch: SkyriverDistrictColourSwitch;
   private hazeBucket = Number.NaN;
   private hazeTick = Number.NaN;
   private hazeRouteV = 0;
+  private hazeWorldX = 0;
   private hazeWorldZ = 0;
   /**
    * The held tint record every other module reads instead of re-sampling the district map.
@@ -1331,6 +1313,14 @@ export class SkyriverAtmosphere {
     this.group.name = 'skyriver.atmosphere';
     this.anchors = deriveGodRayAnchors(layout);
     this.districts = deriveSkyriverDistrictModel(layout.seed);
+    this.hazeSites = new Float64Array(64 * 5);
+    const siteWorld: WarpOut = { x: 0, z: 0, heading: 0 };
+    for (let site = 0; site < 64; site += 1) {
+      const routeV = site * CANYON_LOOP_LENGTH_M / 64;
+      warpCanyon(0, routeV, siteWorld);
+      const tint = skyriverDistrictHazeTint(this.districts, routeV);
+      this.hazeSites.set([siteWorld.x, siteWorld.z, tint[0], tint[1], tint[2]], site * 5);
+    }
     this.colourSwitch = colourSwitch;
     // The first update writes the tint for whichever state the switch starts in, so only a change
     // needs applying here.
@@ -1389,21 +1379,19 @@ export class SkyriverAtmosphere {
     this.writeGodRays();
     this.writeSearchlights(0);
 
-    const rainGeometry = new THREE.PlaneGeometry(1, 1);
+    const rainGeometry = createRainGeometry();
     this.rainMaterial = new THREE.ShaderMaterial({
       name: 'skyriver.rain',
       vertexShader: RAIN_VERTEX,
       fragmentShader: RAIN_FRAGMENT,
       uniforms: {
-        uFall: { value: 0 },
+        uRainTime: { value: 0 },
+        uRainCamera: { value: new THREE.Vector3() },
         uAspect: { value: 1 },
         // T7-5: rain at half strength — it was lifting the blacks.
         uIntensity: { value: 0.05 },
         uColor: { value: new THREE.Color(COLOR_RAIN) },
-        uFoe: { value: new THREE.Vector2(0, RAIN_FOE_MIN) },
-        uFlow: { value: 1 },
         uRainOn: { value: 1 },
-        uTime: { value: 0 },
         uBoost: { value: 0 },
       },
       transparent: true,
@@ -1416,7 +1404,7 @@ export class SkyriverAtmosphere {
     this.rainMesh.name = 'skyriver.rain';
     this.rainMesh.frustumCulled = false;
     this.rainMesh.renderOrder = 1000;
-    // R23 draw role. Transparent screen overlay: depth off, fog false, renderOrder 1000.
+    // World rain draws last with depth and fog disabled.
     skyriverDeclareStageRole(this.rainMesh, 'transparent');
     this.group.add(this.rainMesh);
 
@@ -1479,6 +1467,7 @@ export class SkyriverAtmosphere {
   update(frame: SkyriverFrame): void {
     const { time, camera } = frame;
     this.hazeRouteV = frame.routeV;
+    this.hazeWorldX = camera.position.x;
     this.hazeWorldZ = camera.position.z;
     // ARCH-4: the tick is current on both paths, so a 'switch' update entry, its bucket and the
     // reset log can never record a tick from before a stretch with the districts off.
@@ -1515,7 +1504,6 @@ export class SkyriverAtmosphere {
     this.writeSearchlights(time);
 
     if (this.quality.rainStreaks) this.updateRain(frame);
-    this.rainMaterial.uniforms.uTime.value = time;
   }
 
   private updateFogRegionTint(dt: number, worldZ: number): void {
@@ -1583,31 +1571,45 @@ export class SkyriverAtmosphere {
     if (this.hazeResets.length > 16) this.hazeResets.shift();
   }
 
-  /** `previousTick` is the tick the held tint was sampled at; `update` has already advanced it. */
+  /** Bind the tint at the presented position. Fog and volume read the same record. */
   private updateDistrictHazeTint(frame: SkyriverFrame, previousTick: number): void {
-    const decision = skyriverHazeRefresh(
-      { bucket: this.hazeBucket, tick: previousTick },
-      frame.tick,
-      SKYRIVER_TICK_RATE,
-    );
-    // A tick that moved backwards is a rollback or a replay seek: the tint in the uniform was
-    // sampled at a later tick, so it is discarded rather than carried over.
-    if (decision.reset) this.resetDistrictHazeTint('time-reversal');
-    if (!decision.refresh) return;
-    this.applyDistrictHazeTint(frame.routeV, frame.tick, decision.reset ? 'time-reversal' : 'bucket');
+    const reversed = frame.tick < previousTick;
+    if (reversed) this.resetDistrictHazeTint('time-reversal');
+    this.applyDistrictHazeTint(frame.routeV, frame.tick, reversed ? 'time-reversal' : 'position');
+  }
+
+  /** Positive spatial weights keep the tint continuous across route projection changes. */
+  private writeWorldHazeTint(): void {
+    const radius = SKYRIVER_DISTRICT_HAZE_BLEND_M * 0.5;
+    const radiusSquared = radius * radius;
+    let totalWeight = 0;
+    let red = 0;
+    let green = 0;
+    let blue = 0;
+    for (let offset = 0; offset < this.hazeSites.length; offset += 5) {
+      const dx = this.hazeWorldX - this.hazeSites[offset]!;
+      const dz = this.hazeWorldZ - this.hazeSites[offset + 1]!;
+      const ratio = radiusSquared / (radiusSquared + dx * dx + dz * dz);
+      const weight = ratio * ratio;
+      totalWeight += weight;
+      red += weight * this.hazeSites[offset + 2]!;
+      green += weight * this.hazeSites[offset + 3]!;
+      blue += weight * this.hazeSites[offset + 4]!;
+    }
+    this.fogRegionTint.setRGB(red / totalWeight, green / totalWeight, blue / totalWeight);
   }
 
   private applyDistrictHazeTint(routeV: number, tick: number, reason: string): void {
     const bucket = Number.isFinite(tick) ? Math.floor(tick / SKYRIVER_TICK_RATE) : Number.NaN;
     this.hazeBucket = bucket;
     const blend = skyriverDistrictHazeMixAt(this.districts, routeV);
-    const tint = skyriverDistrictHazeTint(this.districts, routeV);
-    this.fogRegionTint.setRGB(tint[0], tint[1], tint[2]);
+    this.writeWorldHazeTint();
+    const { r, g, b } = this.fogRegionTint;
     setSkyriverFogRegionTint(this.fogRegionTint);
     // The same three numbers that just went to the uniform, so a reader of the held record and the
     // fog shader can never scatter in two different districts' air.
     skyriverWriteHeldHazeTint(
-      this.heldTint, true, blend.districtId, tint[0], tint[1], tint[2], tick, bucket,
+      this.heldTint, true, blend.districtId, r, g, b, tick, bucket,
     );
     this.hazeUpdates.push({
       reason,
@@ -1618,7 +1620,7 @@ export class SkyriverAtmosphere {
       neighbourId: blend.neighbourId,
       neighbourWeight: blend.neighbourWeight,
       boundaryDistanceM: blend.boundaryDistanceM,
-      tint: [tint[0], tint[1], tint[2]],
+      tint: [r, g, b],
       atMs: typeof performance === 'undefined' ? 0 : performance.now(),
     });
     if (this.hazeUpdates.length > 16) this.hazeUpdates.shift();
@@ -1634,7 +1636,10 @@ export class SkyriverAtmosphere {
     const weight = murkAllowed ? SKYRIVER_FOG_REGION_TINT_WEIGHT : 0;
     const factors = [bound.r, bound.g, bound.b].map((channel) => 1 + weight * (channel - 1));
     return {
-      api: 'setSkyriverFogRegionTint (the shared R20 tint API; fogColor, density and the height terms are unchanged)',
+      api: 'setSkyriverFogRegionTint (world-XZ tint shared by fog and volume)',
+      basis: 'world-xz',
+      spatialSampleCount: this.hazeSites.length / 5,
+      worldPosition: [this.hazeWorldX, this.hazeWorldZ],
       districtAllowed: this.colourSwitch.allowed,
       boundTint: [bound.r, bound.g, bound.b],
       tintSaturation: SKYRIVER_DISTRICT_SATURATION.haze,
@@ -1645,7 +1650,7 @@ export class SkyriverAtmosphere {
       murkAllowed,
       blendWidthM: SKYRIVER_DISTRICT_HAZE_BLEND_M,
       tickRate: SKYRIVER_TICK_RATE,
-      refreshHz: 1,
+      refreshHz: null,
       bucket: this.hazeBucket,
       lastTick: this.hazeTick,
       routeV: this.hazeRouteV,
@@ -1683,43 +1688,11 @@ export class SkyriverAtmosphere {
     setSkyriverFogRegionTint(this.fogRegionTint);
   }
 
-  /**
-   * R16: the rain's apparent motion relative to the camera. The camera's world velocity is smoothed
-   * from its own motion; a share of it is taken off the rain's fall, and the direction the rain comes
-   * from is projected into view space. That screen point (uFoe) and the flow sign drive the streaks,
-   * so they always fall world-down with a slight toward-camera spread, whatever the camera's roll.
-   */
+  /** Drop positions depend on the presented time and world camera position only. */
   private updateRain(frame: SkyriverFrame): void {
-    const { camera, dt } = frame;
     const u = this.rainMaterial.uniforms;
-    if (dt > 1e-4) {
-      const moved = this.rainCamera.distanceTo(camera.position);
-      // A cut or a restore moves the camera in one frame; that is not velocity.
-      if (moved < RAIN_TELEPORT_M) {
-        this.rainScratch.subVectors(camera.position, this.rainCamera).divideScalar(dt);
-        this.rainVelocity.lerp(this.rainScratch, Math.min(1, dt * 4));
-      }
-      this.rainCamera.copy(camera.position);
-      u.uFall.value += dt * (1 + 0.4 * Math.min(2, this.rainVelocity.length() / 250));
-    }
-    // Where the rain comes from: up, plus the camera's motion (rain velocity relative to the camera,
-    // negated), into view space.
-    this.rainScratch.copy(this.rainVelocity).multiplyScalar(RAIN_CRAFT_SHARE);
-    this.rainScratch.y += RAIN_FALL_MPS;
-    this.rainScratch.x -= RAIN_WIND_X_MPS;
-    this.rainQuaternion.copy(camera.quaternion).invert();
-    this.rainScratch.applyQuaternion(this.rainQuaternion);
-    const focal = 1 / Math.tan(THREE.MathUtils.degToRad(camera.fov) * 0.5);
-    const dz = this.rainScratch.z;
-    const foe = u.uFoe.value as THREE.Vector2;
-    // q = d.xy * focal / -d.z works for both signs of d.z; a source behind the camera means the rain
-    // runs toward the reflected point instead of away from it.
-    const zSafe = Math.abs(dz) < 1e-4 ? -1e-4 : dz;
-    foe.set(this.rainScratch.x, this.rainScratch.y).multiplyScalar(focal / -zSafe);
-    if (foe.lengthSq() < 1e-8) foe.set(0, RAIN_FOE_MIN);
-    // Off screen and above it in practice: the streaks keep reading as rain, not as warp lines.
-    foe.clampLength(RAIN_FOE_MIN, RAIN_FOE_MAX);
-    u.uFlow.value = zSafe < 0 ? 1 : -1;
+    u.uRainTime.value = frame.time;
+    (u.uRainCamera.value as THREE.Vector3).copy(frame.camera.position);
   }
 
   /** T7-2: boost drama level 0..1 (flightPresentation boostVisual). Pure per frame; no state. */

@@ -1,3 +1,4 @@
+import { restoreHistoricalFarFacade } from './support/openCityFacadePolicy';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
@@ -173,7 +174,7 @@ describe('R35 independent dark roof details', () => {
 
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('keeps the approved R38 shader bytes and dark kind2 source rule', () => {
-    for (const [key, source] of Object.entries(SKYRIVER_CITY_SHADER_SOURCE)) expect(sha(withoutR43EdgeLighting(withoutR43bWindowCells(withoutR43bMaterialChroma(withoutR49BridgeLooks(source, key), key), key), key)), key).toBe(baseline.shaderHashes[key as keyof typeof baseline.shaderHashes]);
+    for (const [key, source] of Object.entries(SKYRIVER_CITY_SHADER_SOURCE)) expect(sha(withoutR43EdgeLighting(withoutR43bWindowCells(withoutR43bMaterialChroma(withoutR49BridgeLooks(restoreHistoricalFarFacade(source, key), key), key), key), key)), key).toBe(baseline.shaderHashes[key as keyof typeof baseline.shaderHashes]);
     expect(skyriverTrimSourceTermId(2, 0)).toBeNull(); expect(skyriverTrimSourceTermId(2, 1)).toBeNull();
   });
 

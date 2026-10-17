@@ -6,7 +6,8 @@ import authoringFixture from './fixtures/r36-d3-authoring-input-migration.json';
 import retainedFixture from './fixtures/r36-retained-c6-d3-migration.json';
 
 type Receipt = typeof legacyFixture.freshCaptureProof.sourceRebindingReceipt;
-type Stage = 'open-city-t3-s1' | 'open-city-t3-s2' | 'open-city-t3-s3' | 'open-city-t4-traffic-webs';
+type Stage = 'open-city-t3-s1' | 'open-city-t3-s2' | 'open-city-t3-s3' | 'open-city-t4-traffic-webs'
+  | 'city-lighting-continuity' | 'world-rain-continuity' | 'world-facade-selection' | 'facade-work-budget';
 interface StageLineage {
   stage: Stage;
   manifestDigest: string;
@@ -304,7 +305,7 @@ describe('volume recorder stage lineage', () => {
     expect(receipts).toHaveLength(3);
     for (const receipt of receipts) {
       expect(receipt.schema).toBe('r36/t3-source-rebinding/v1');
-      expect(receipt.stage).toMatch(/^(open-city-t3-s[123]|open-city-t4-traffic-webs)$/);
+      expect(receipt.stage).toMatch(/^(open-city-t3-s[123]|open-city-t4-traffic-webs|city-lighting-continuity|world-rain-continuity|world-facade-selection|facade-work-budget)$/);
       expect(receipt.currentManifestDigest).toBe(s1Digest);
       expect(receipt.verification.freshProcesses).toBe(2);
       expect(receipt.verification.equalBytes).toBe(true);
@@ -484,4 +485,127 @@ describe('volume recorder stage lineage', () => {
     }
   });
 
+});
+
+const continuityStages = [
+  { stage: 'city-lighting-continuity', predecessor: 'open-city-t4-traffic-webs', skipped: 'open-city-t3-s2',
+    paths: ['src/render/atmosphere.ts', 'src/render/city.ts'] },
+  { stage: 'world-rain-continuity', predecessor: 'city-lighting-continuity', skipped: 'open-city-t4-traffic-webs',
+    paths: ['src/render/atmosphere.ts', 'src/render/city.ts', 'src/render/scene.ts', 'src/render/volumeFog.ts'] },
+  { stage: 'world-facade-selection', predecessor: 'world-rain-continuity', skipped: 'city-lighting-continuity',
+    paths: ['src/render/city.ts'] },
+  { stage: 'facade-work-budget', predecessor: 'world-facade-selection', skipped: 'world-rain-continuity',
+    paths: ['src/render/city.ts'] },
+] as const;
+type ContinuityCase = typeof continuityStages[number];
+
+function continuityDelta(spec: ContinuityCase) {
+  const previousRows = ['src/render/atmosphere.ts', 'src/render/city.ts', 'src/render/scene.ts',
+    'src/render/volumeFog.ts', 'src/world/cityGeometry.ts'].map(path => ({ path, sha256: '1'.repeat(64), byteLength: 10 }));
+  const records = previousRows.map(row => (spec.paths as readonly string[]).includes(row.path)
+    ? { ...row, sha256: '2'.repeat(64), byteLength: 11 } : { ...row });
+  const digest = createHash('sha256').update(`source-stage-${spec.stage}`).digest('hex');
+  const priorReceipt = fixtureReceipts()[0]!;
+  priorReceipt.stage = spec.predecessor;
+  priorReceipt.currentManifestDigest = s3Digest;
+  return { previousRows, manifest: { digest, records }, priorReceipt };
+}
+
+function assertContinuitySourcePopulation(input: ReturnType<typeof continuityDelta>): void {
+  expect(input.previousRows.length, 'LAB-CONTINUITY-PRIOR-SOURCE-POPULATION').toBeGreaterThanOrEqual(5);
+  expect(input.manifest.records.length, 'LAB-CONTINUITY-CURRENT-SOURCE-POPULATION').toBeGreaterThanOrEqual(4);
+}
+
+function assertContinuityReceiptPopulation(input: StageLineage): void {
+  expect(input.receipts.length, 'LAB-CONTINUITY-RECEIPT-POPULATION').toBeGreaterThanOrEqual(3);
+}
+
+describe.each(continuityStages)('$stage source boundary', spec => {
+  it('accepts exactly the declared source changes', () => {
+    const input = continuityDelta(spec);
+    assertContinuitySourcePopulation(input);
+    const actual = assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, spec.stage);
+    expect(actual.paths).toEqual([...spec.paths].sort());
+    expect(actual.isRepeat).toBe(false);
+  });
+
+  it('rejects each missing declared source change', () => {
+    for (const path of spec.paths) {
+      const input = continuityDelta(spec);
+      const original = input.previousRows.find(row => row.path === path)!;
+      input.manifest.records = input.manifest.records.map(row => row.path === path ? { ...original } : row);
+      assertContinuitySourcePopulation(input);
+      expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, spec.stage)).toThrow();
+    }
+  });
+
+  it('rejects an extra changed source path', () => {
+    const input = continuityDelta(spec);
+    input.manifest.records.find(row => row.path === 'src/world/cityGeometry.ts')!.sha256 = '3'.repeat(64);
+    assertContinuitySourcePopulation(input);
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, spec.stage)).toThrow();
+  });
+
+  it('rejects a source addition', () => {
+    const input = continuityDelta(spec);
+    input.manifest.records.push({ path: 'src/render/extra.ts', sha256: '3'.repeat(64), byteLength: 12 });
+    assertContinuitySourcePopulation(input);
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, spec.stage)).toThrow();
+  });
+
+  it('rejects removal of any declared or unchanged source', () => {
+    for (const removed of continuityDelta(spec).previousRows) {
+      const input = continuityDelta(spec);
+      input.manifest.records = input.manifest.records.filter(row => row.path !== removed.path);
+      assertContinuitySourcePopulation(input);
+      expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, spec.stage)).toThrow();
+    }
+  });
+
+  it('accepts its immediate predecessor receipts', () => {
+    const input = lineage(spec.stage, spec.predecessor, s2Digest, s3Digest);
+    assertContinuityReceiptPopulation(input);
+    expect(() => assertStageLineage(input)).not.toThrow();
+  });
+
+  it('rejects receipts that skip its immediate predecessor', () => {
+    const input = lineage(spec.stage, spec.skipped, s2Digest, s3Digest);
+    assertContinuityReceiptPopulation(input);
+    expect(() => assertStageLineage(input)).toThrow();
+  });
+
+  it('accepts a current-stage source re-record and matching digest repeat', () => {
+    const rebound = lineage(spec.stage, spec.stage, s2Digest, s3Digest);
+    const repeated = lineage(spec.stage, spec.stage, s3Digest, s3Digest);
+    assertContinuityReceiptPopulation(rebound);
+    assertContinuityReceiptPopulation(repeated);
+    expect(() => assertStageLineage(rebound)).not.toThrow();
+    expect(() => assertStageLineage(repeated)).not.toThrow();
+  });
+
+  it('retains the path receipt on an exact source repeat', () => {
+    const input = continuityDelta(spec);
+    input.previousRows = input.manifest.records.map(row => ({ ...row }));
+    input.priorReceipt.stage = spec.stage;
+    input.priorReceipt.currentManifestDigest = input.manifest.digest;
+    input.priorReceipt.sourceReboundPaths = [...spec.paths];
+    assertContinuitySourcePopulation(input);
+    const actual = assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, spec.stage);
+    expect(actual.paths).toEqual([...spec.paths]);
+    expect(actual.isRepeat).toBe(true);
+  });
+
+  it.each(['receipt', 'stage', 'digest', 'paths'] as const)('rejects a source repeat with invalid %s evidence', fault => {
+    const input = continuityDelta(spec);
+    input.previousRows = input.manifest.records.map(row => ({ ...row }));
+    input.priorReceipt.stage = spec.stage;
+    input.priorReceipt.currentManifestDigest = input.manifest.digest;
+    input.priorReceipt.sourceReboundPaths = [...spec.paths];
+    assertContinuitySourcePopulation(input);
+    if (fault === 'stage') input.priorReceipt.stage = spec.predecessor;
+    if (fault === 'digest') input.priorReceipt.currentManifestDigest = s2Digest;
+    if (fault === 'paths') Reflect.deleteProperty(input.priorReceipt, 'sourceReboundPaths');
+    expect(() => assertSourceDelta(input.previousRows, input.manifest,
+      fault === 'receipt' ? undefined : input.priorReceipt, spec.stage)).toThrow();
+  });
 });

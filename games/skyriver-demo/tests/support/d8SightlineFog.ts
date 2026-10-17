@@ -11,9 +11,8 @@ export function withoutD8SightlineFog(source: string, key: string): string {
     + '    }\n'
     + '  #endif\n';
   const main = 'void main() {\n';
-  const material = '  // R15 far-city layers:';
   if (source.split(approved).length !== 2 || source.split(main).length !== 2
-    || source.split(main + approved + material).length !== 2) {
+    || source.split(main + approved).length !== 2) {
     throw new Error(`D8_SIGHTLINE_FOG_DELTA_CHANGED:${key}`);
   }
   return source.replace(approved, '');

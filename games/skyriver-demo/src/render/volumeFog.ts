@@ -312,9 +312,8 @@ export function skyriverVolumeDimension(physical: number, scale: number): number
 
 /**
  * What the marcher needs about the district air. `tintLinear` is the HELD R22 haze tint — the value
- * already bound in the shared fog uniform, refreshed at most once per second of simulated time —
- * read from `atmosphere.heldHazeTint()` and never re-sampled per frame. No second region map and no
- * world-to-canyon inverse is introduced.
+ * already bound in the shared fog uniform at the current world position.
+ * Read `atmosphere.heldHazeTint()` so both passes use the same sample.
  */
 export interface SkyriverDistrictFogProfile {
   readonly id: string;
@@ -347,9 +346,8 @@ export const SKYRIVER_NEUTRAL_FOG_PROFILE: SkyriverDistrictFogProfile = Object.f
 /**
  * The profile for a held haze-tint record. Pure: data in, data out.
  *
- * Built only when the held record's `version` moves, so a normal frame reuses the previous object
- * and allocates nothing. The colour-off state is one id, not one id per district: with the district
- * colour off the tint is neutral, so the air is the same whatever district the route is crossing.
+ * Build a profile when the bound tint changes. Reuse it while the tint stays fixed.
+ * The colour-off state has one id. Its neutral tint does not depend on the district.
  */
 export function skyriverDistrictFogProfileFrom(held: SkyriverHeldHazeTint): SkyriverDistrictFogProfile {
   return {

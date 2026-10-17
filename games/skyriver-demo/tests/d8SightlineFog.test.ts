@@ -1,3 +1,4 @@
+import { restoreHistoricalFarFacade } from './support/openCityFacadePolicy';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
@@ -33,11 +34,11 @@ describe('D8 sightline fog successor', () => {
   it('removes exactly one approved exit immediately before material work', () => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
     expect(source.split(approvedExit)).toHaveLength(2);
-    expect(source.split('void main() {\n' + approvedExit + '  // R15 far-city layers:')).toHaveLength(2);
+    expect(source.split('void main() {\n' + approvedExit + '  vec3 viewDir = normalize( cameraPosition - vWorldPos );')).toHaveLength(2);
     const original = source.replace(approvedExit, '');
     expect(withoutD8SightlineFog(source, 'towerFragment')).toBe(original);
-    expect(original).toContain('void main() {\n  // R15 far-city layers:');
-    expect(() => withoutR43EdgeLighting(source, 'towerFragment')).not.toThrow();
+    expect(original).toContain('void main() {\n  vec3 viewDir = normalize( cameraPosition - vWorldPos );');
+    expect(() => withoutR43EdgeLighting(restoreHistoricalFarFacade(source, 'towerFragment'), 'towerFragment')).not.toThrow();
   });
 
   it.each([
@@ -66,15 +67,15 @@ describe('D8 sightline fog successor', () => {
 
   it('rejects an exit moved after material work starts', () => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment.replace(approvedExit, '');
-    const changed = source.replace('  if ( vLayer > 0.5 ) {\n', '  if ( vLayer > 0.5 ) {\n' + approvedExit);
+    const changed = source.replace('  // Both cell dimensions must resolve before pane and room detail appears.\n', approvedExit + '  // Both cell dimensions must resolve before pane and room detail appears.\n');
     expect(() => withoutD8SightlineFog(changed, 'towerFragment')).toThrow('D8_SIGHTLINE_FOG_DELTA_CHANGED:towerFragment');
   });
 
   it('keeps all bytes outside the approved exit', () => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
-    const changed = source.replace('float layerDim =', 'float unapprovedLayerDim =');
+    const changed = source.replace('float detail =', 'float unapprovedDetail =');
     expect(withoutD8SightlineFog(changed, 'towerFragment')).toBe(changed.replace(approvedExit, ''));
-    expect(withoutD8SightlineFog(changed, 'towerFragment')).toContain('float unapprovedLayerDim =');
+    expect(withoutD8SightlineFog(changed, 'towerFragment')).toContain('float unapprovedDetail =');
   });
 
   it('leaves every non-tower shader unchanged', () => {

@@ -5,7 +5,7 @@
   "oldFixtureCommit": "1b6dc5c02b09f3f41fa5ccb7bfdd48794677a525",
   "oldCitySourceSha256": "c21b0bab5f530a5441d1f5277fb1176c4ba4e8bb5233a070621b779becdfaf2b",
   "reason": "The pinned transcendental profile changes factory scalar values. Hash and branch calculations can amplify them. The source162 cy delta is119.73583984375 m. This is a named input migration, not a tolerance change.",
-  "boundSourceManifestDigest": "0ccc4a59c53bc43100602fb44807fe8de8f61a609a04391f7c362a899beceef0",
+  "boundSourceManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -59,8 +59,8 @@
     },
     {
       "path": "src/render/atmosphere.ts",
-      "sha256": "d641f9a2680bb2e1616ff1918a786faa9247a723ecd0ad0f9b60abadcfd0dd8c",
-      "byteLength": 80116
+      "sha256": "fa503e88179fc4d78ff9e7193837307808aafcb8a8baf86e63725f9d6d97c320",
+      "byteLength": 78539
     },
     {
       "path": "src/render/blueNoiseTile.ts",
@@ -79,8 +79,8 @@
     },
     {
       "path": "src/render/city.ts",
-      "sha256": "d2d7d0e53c6800aab082607651668dcda01381d3c4207e7e4595eaf689119313",
-      "byteLength": 157962
+      "sha256": "074fd4a01faf33a4d8440135980f79f90504360b5fa6297dd03a86608b8c35b9",
+      "byteLength": 153860
     },
     {
       "path": "src/render/citySnapshotCodec.ts",
@@ -164,8 +164,8 @@
     },
     {
       "path": "src/render/scene.ts",
-      "sha256": "8cbbad4ceceff91ae813fdeafde31542eecd9c759cdb1516d17566005abf1333",
-      "byteLength": 88422
+      "sha256": "47e8a19f9b97156d0029c44fde5bc8feafbd5e873b3088c183f67e6730e6b910",
+      "byteLength": 87952
     },
     {
       "path": "src/render/shieldPulse.ts",
@@ -274,8 +274,8 @@
     },
     {
       "path": "src/render/volumeFog.ts",
-      "sha256": "d7b3ac1ed41c62eb8a199ead7c3b9b9545e0de8711fe54f0eb0f2e31ab5ac5eb",
-      "byteLength": 87345
+      "sha256": "688a6cda49e3cf277efeb44a16e454c8c57597e5a444159fe54bb736a6247404",
+      "byteLength": 87120
     },
     {
       "path": "src/render/volumetricLight.ts",
@@ -442,7 +442,7 @@
     "sourceSha256": "d9e487487c2438337b50466b43067f1fc3096216264384f1da601b3546cbb2e9",
     "anchor": "  const sourceInventory = reconciliationD2.sourceInventory;",
     "anchorOccurrences": 1,
-    "boundSourceManifestDigest": "0ccc4a59c53bc43100602fb44807fe8de8f61a609a04391f7c362a899beceef0",
+    "boundSourceManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
     "boundSourceFiles": [
       {
         "path": "index.html",
@@ -496,8 +496,8 @@
       },
       {
         "path": "src/render/atmosphere.ts",
-        "sha256": "d641f9a2680bb2e1616ff1918a786faa9247a723ecd0ad0f9b60abadcfd0dd8c",
-        "byteLength": 80116
+        "sha256": "fa503e88179fc4d78ff9e7193837307808aafcb8a8baf86e63725f9d6d97c320",
+        "byteLength": 78539
       },
       {
         "path": "src/render/blueNoiseTile.ts",
@@ -516,8 +516,8 @@
       },
       {
         "path": "src/render/city.ts",
-        "sha256": "d2d7d0e53c6800aab082607651668dcda01381d3c4207e7e4595eaf689119313",
-        "byteLength": 157962
+        "sha256": "074fd4a01faf33a4d8440135980f79f90504360b5fa6297dd03a86608b8c35b9",
+        "byteLength": 153860
       },
       {
         "path": "src/render/citySnapshotCodec.ts",
@@ -601,8 +601,8 @@
       },
       {
         "path": "src/render/scene.ts",
-        "sha256": "8cbbad4ceceff91ae813fdeafde31542eecd9c759cdb1516d17566005abf1333",
-        "byteLength": 88422
+        "sha256": "47e8a19f9b97156d0029c44fde5bc8feafbd5e873b3088c183f67e6730e6b910",
+        "byteLength": 87952
       },
       {
         "path": "src/render/shieldPulse.ts",
@@ -711,8 +711,8 @@
       },
       {
         "path": "src/render/volumeFog.ts",
-        "sha256": "d7b3ac1ed41c62eb8a199ead7c3b9b9545e0de8711fe54f0eb0f2e31ab5ac5eb",
-        "byteLength": 87345
+        "sha256": "688a6cda49e3cf277efeb44a16e454c8c57597e5a444159fe54bb736a6247404",
+        "byteLength": 87120
       },
       {
         "path": "src/render/volumetricLight.ts",
@@ -876,25 +876,21 @@
     "processes": 2,
     "equalBytes": true,
     "inputAnalysisSha256": "69ac125ab3f1246cb25bc2f45d4ce149a87968b03e1d408f4d4e8a2a5e649b18",
-    "canonicalFixtureSha256": "5eea3cb128e1375fb07aad252a999cada2b749d5804cc971d7a976beecf7043b",
+    "canonicalFixtureSha256": "ba8ad3d48cd339026a7053b71a9c2d4d727f7ff6ab17a2c9c13abf7cdc09da4f",
     "historicalCanonicalFixtureSha256": "cb290f62166167a310427dc6ebea2583a7fa93858d17e96919ee6038f05c05aa",
     "sourceRebindingReceipt": {
       "schema": "r36/t3-source-rebinding/v1",
-      "stage": "open-city-t4-traffic-webs",
-      "priorD3ManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
-      "priorRetainedManifestDigest": "86a5fb3a8278c1cbdc90ec3bf55d170f7b74ca568a20690553147742fa3a57b0",
-      "currentManifestDigest": "0ccc4a59c53bc43100602fb44807fe8de8f61a609a04391f7c362a899beceef0",
-      "sourceRebindCount": 8,
+      "stage": "world-rain-continuity",
+      "priorD3ManifestDigest": "12bb2a7b5f44d8a96dafafafe2d55bb6346f8c8ad1a3cf64c561ed1b47724ce1",
+      "priorRetainedManifestDigest": "12bb2a7b5f44d8a96dafafafe2d55bb6346f8c8ad1a3cf64c561ed1b47724ce1",
+      "currentManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+      "sourceRebindCount": 4,
       "sourceManifestRecordCount": 85,
       "sourceReboundPaths": [
-        "src/controls.ts",
-        "src/main.ts",
-        "src/sim/identity.ts",
-        "src/sim/input.ts",
-        "src/sim/module-manifest.ts",
-        "src/sim/session.ts",
-        "src/sim/systemsCore.ts",
-        "src/ui/hud.ts"
+        "src/render/atmosphere.ts",
+        "src/render/city.ts",
+        "src/render/scene.ts",
+        "src/render/volumeFog.ts"
       ],
       "idempotentRepeat": false,
       "historicalCaptureProofRetained": true,

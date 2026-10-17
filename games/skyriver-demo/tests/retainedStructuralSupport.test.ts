@@ -288,7 +288,7 @@ describe('R36 independent short structural support geometry', () => {
           expect(mesh.geometry.getAttribute('aLayer').getX(slot)).toBe(mass.layer ?? 0);
           if (mass.layer === 4) {
             expect(slot).toBe(suffixSlot + index - suffixStart);
-            expect(emission.getX(slot), `depth:${mode}:${index}`).toBe(0);
+            expect(emission.getX(slot), `depth:${mode}:${index}`).toBe(verifiedDarkIds.has(index) || mass.baseRecord?.kind === 'equipment' ? 0 : 1);
             const actual = uploadedRoofBox(mesh.instanceMatrix.array, slot * 16), expected = d.boxes[index]!, tolerance = Math.max(roofBoxTolerance(actual), roofBoxTolerance(expected));
             for (const key of ['x', 'y', 'z', 'hx', 'hy', 'hz', 'c', 's'] as const) expect(Math.abs(actual[key] - expected[key])).toBeLessThanOrEqual(tolerance);
             expect([sizes.getX(slot), sizes.getY(slot), sizes.getZ(slot)]).toEqual([mass.width, mass.height, mass.depth].map(Math.fround));
