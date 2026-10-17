@@ -29,3 +29,46 @@ export function pointerSteerAxes(deltaX: number, deltaY: number, width: number, 
 export function pointerOrbitDelta(deltaX: number, deltaY: number): { x: number; y: number } {
   return { x: -deltaX, y: deltaY };
 }
+
+export type ControlPreset = 'mouse' | 'legacy';
+export interface SteerAim { readonly yaw: number; readonly pitch: number; }
+export interface ControlDemand extends SteerAim {
+  readonly throttle: number;
+  readonly boost: boolean;
+  readonly strafe: number;
+  readonly lift: number;
+  readonly brake: boolean;
+}
+
+/** Edge aim has an 8 percent dead zone and reaches full rate at 80 percent. */
+export function mouseAimAxes(x: number, y: number, width: number, height: number): SteerAim {
+  const axis = (offset: number): number => {
+    if (Math.abs(offset) <= 0.08 + Number.EPSILON) return 0;
+    const magnitude = Math.max(0, Math.min(1, (Math.abs(offset) - 0.08) / 0.72));
+    return Math.sign(offset) * magnitude;
+  };
+  return { yaw: axis(1 - 2 * x / Math.max(1, width)), pitch: axis(1 - 2 * y / Math.max(1, height)) };
+}
+
+/** Map each preset at the device boundary. The simulation receives only demands. */
+export function controlDemand(preset: ControlPreset, keys: ReadonlySet<string>, aim: SteerAim = { yaw: 0, pitch: 0 }): ControlDemand {
+  const held = (...codes: string[]): boolean => codes.some(code => keys.has(code));
+  const shift = held('ShiftLeft', 'ShiftRight');
+  if (preset === 'legacy') {
+    const keyboard = keyboardSteerAxes(keys);
+    return {
+      yaw: aim.yaw || keyboard.yaw, pitch: aim.pitch || keyboard.pitch,
+      throttle: Number(shift) - Number(held('KeyZ')), boost: held('KeyB'),
+      strafe: 0, lift: 0, brake: false,
+    };
+  }
+  const brake = held('ControlLeft', 'ControlRight');
+  return {
+    ...aim,
+    throttle: brake ? -1 : Number(held('KeyW')) - Number(held('KeyS')),
+    boost: shift && !brake,
+    strafe: Number(held('KeyD')) - Number(held('KeyA')),
+    lift: Number(held('Space')) - Number(held('KeyC')),
+    brake,
+  };
+}

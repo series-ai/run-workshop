@@ -160,6 +160,11 @@ export interface SkyriverRunnerSession {
   setThrottle(level: number): void;
   /** Held steering axes in [-1, 1], for keyboard/stick input that is not a drag. */
   setSteerAxes(yawRate: number, pitchRate: number): void;
+  /** Translation axes in [-1, 1] for strafe and lift. Quantized on input. */
+  setTranslationAxes(strafe: number, lift: number): void;
+  /** Held brake demand. Suppresses boost and slows to floor in free flight. */
+  setBrake(held: boolean): void;
+  readonly brakeHeld: boolean;
   /** Drops every queued pulse and held axis. For a pointer cancel, a blur, or a pause. */
   resetInput(): void;
   /** The input that will be handed to the next tick, without consuming it. For the HUD and probes. */
@@ -183,6 +188,9 @@ const INPUT_WIRE_KEYS: readonly string[] = Object.freeze([
   'pitchRate',
   'boost',
   'modeToggle',
+  'strafe',
+  'lift',
+  'brake',
 ]);
 
 /**
@@ -271,9 +279,12 @@ export function createSkyriverRunnerSession(
   // Pulse and held state. Per-device, never checksummed (input.ts).
   let pendingModeToggles = 0;
   let boostHeld = false;
+  let brakeHeld = false;
   let throttle = 0;
   let steerYaw = 0;
   let steerPitch = 0;
+  let strafeAxis = 0;
+  let liftAxis = 0;
   let paused = false;
   let started = false;
 
@@ -298,6 +309,9 @@ export function createSkyriverRunnerSession(
       pitchRate,
       boost: boostHeld,
       modeToggle,
+      strafe: strafeAxis,
+      lift: liftAxis,
+      brake: brakeHeld,
     };
   }
 
@@ -356,9 +370,12 @@ export function createSkyriverRunnerSession(
     input.reset();
     pendingModeToggles = 0;
     boostHeld = false;
+    brakeHeld = false;
     throttle = 0;
     steerYaw = 0;
     steerPitch = 0;
+    strafeAxis = 0;
+    liftAxis = 0;
   }
 
   return {
@@ -449,6 +466,19 @@ export function createSkyriverRunnerSession(
       steerPitch = quantizeAxis(pitchRate);
     },
 
+    setTranslationAxes(strafe: number, lift: number): void {
+      strafeAxis = quantizeAxis(strafe);
+      liftAxis = quantizeAxis(lift);
+    },
+
+    setBrake(held: boolean): void {
+      brakeHeld = paused ? false : held === true;
+    },
+
+    get brakeHeld(): boolean {
+      return brakeHeld;
+    },
+
     resetInput,
 
     peekInput(): SkyriverInput {
@@ -458,6 +488,9 @@ export function createSkyriverRunnerSession(
         pitchRate: steerPitch,
         boost: boostHeld,
         modeToggle: pendingModeToggles > 0,
+        strafe: strafeAxis,
+        lift: liftAxis,
+        brake: brakeHeld,
       };
     },
   };

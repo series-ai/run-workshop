@@ -8,7 +8,7 @@ const { promisify } = require('node:util');
 const http = require('node:http');
 const { installPilot } = require('../../tests/support/pilot-browser.cjs');
 
-const SCENARIOS = ['Boot in autopilot', 'Free flight with WASD', 'Boost and throttle', 'Drawn building contact and slide',
+const SCENARIOS = ['Boot in autopilot', 'Mouse aim and both control presets', 'Throttle, thrust, boost, and brake', 'Drawn building contact and slide',
   'District hull bounce', 'High to Low continuity', 'Declared volume clamp', 'Flight flier matrix'];
 const LIMITS = Object.freeze({ sessionMs: 180000, firstFrameMs: 60000, responseTicks: 12, hull250: .5, hull50: .9 });
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -118,51 +118,105 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
     const step = count => page.evaluate(count => window.__pilot.step(count), count);
     await scenario(0, async () => {
       const boot = await page.evaluate(() => ({ stats: window.__skyriver.stats(), help: document.querySelector('.skyriver-hud__hint-desktop')?.textContent ?? document.body.innerText }));
-      ensure(/orbit camera/i.test(boot.help) && /speed/i.test(boot.help), 'PILOT_AUTOPILOT_HELP', boot);
+      ensure(/orbit camera/i.test(boot.help) && /free flight/i.test(boot.help), 'PILOT_AUTOPILOT_HELP', boot);
       ensure(boot.stats.mode === 0 && boot.stats.frames >= 1 && boot.stats.cars >= 1, 'PILOT_BOOT_WORK_FLOOR', boot);
       ensure(boot.stats.firstFrameMs > 0 && boot.stats.firstFrameMs <= LIMITS.firstFrameMs, 'PILOT_FIRST_FRAME_BUDGET', boot);
       const yawProof = [];
-      for (const key of ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight']) {
+      for (const deltaX of [-360, 360]) {
         const before = await page.evaluate(() => window.__skyriver.renderState().current.camera.orbitYaw);
-        await page.keyboard.down(key); await step(3); await page.keyboard.up(key);
+        await page.mouse.move(640, 360); await page.mouse.down();
+        for (let frame = 1; frame <= 3; frame++) {
+          await page.mouse.move(640 + deltaX * frame / 3, 360); await step(1);
+        }
+        await page.mouse.up();
         const after = await page.evaluate(() => window.__skyriver.renderState().current.camera.orbitYaw);
         const delta = after - before - Math.round(after - before);
-        const left = key === 'KeyA' || key === 'ArrowLeft';
-        ensure(Math.abs(delta) >= .01, 'PILOT_ORBIT_INPUT_FLOOR', { key, delta });
-        ensure(left ? delta > 0 : delta < 0, 'PILOT_ORBIT_YAW_DIRECTION', { key, delta });
-        yawProof.push({ key, delta });
+        ensure(Math.abs(delta) >= .01, 'PILOT_ORBIT_INPUT_FLOOR', { deltaX, delta });
+        ensure(deltaX < 0 ? delta > 0 : delta < 0, 'PILOT_ORBIT_YAW_DIRECTION', { deltaX, delta });
+        yawProof.push({ deltaX, delta });
       }
       await step(6); return { ...boot, yawProof };
     });
-    await scenario(1, async () => {
+    await scenario(1, async row => {
       await page.keyboard.press('KeyM'); await step(3);
-      const help = await page.locator('body').innerText();
-      ensure(/steer/i.test(help) && /throttle/i.test(help) && /boost/i.test(help), 'PILOT_FREE_HELP', help);
+      const help = await page.locator('.skyriver-hud__hint-desktop').innerText();
+      ensure(/mouse/i.test(help) && /throttle/i.test(help) && /ctrl/i.test(help), 'PILOT_FREE_HELP', help);
       const response = [];
-      for (const key of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) {
-        const before = await page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight, drawnQuaternion: window.__skyriver.scene.scene.getObjectByName('skyriver.shuttle.hull').quaternion.toArray() }));
-        await page.keyboard.down(key); await step(LIMITS.responseTicks); await page.keyboard.up(key);
-        const after = await page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight, drawnQuaternion: window.__skyriver.scene.scene.getObjectByName('skyriver.shuttle.hull').quaternion.toArray() }));
-        ensure(Math.hypot(...after.drawnQuaternion.map((value, i) => value - before.drawnQuaternion[i])) >= .01, 'PILOT_DRAWN_STEER_RESPONSE', { key, before, after });
-        const axis = ['KeyW', 'KeyS'].includes(key) ? 'pitch' : 'yaw';
-        if (axis === 'yaw') {
-          const delta = after.yaw - before.yaw - Math.round(after.yaw - before.yaw);
-          ensure(key === 'KeyA' ? delta > 0 : delta < 0, 'PILOT_YAW_DIRECTION', { key, delta });
-        }
-        ensure(Math.abs(after[axis] - before[axis]) >= .01, 'PILOT_WASD_RESPONSE_FLOOR', { key, before, after });
-        ensure(after.mode === 1 && Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) >= 1, 'PILOT_FREE_MOTION_FLOOR', { key, before, after });
-        response.push({ key, before, after });
+      const read = () => page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight,
+        drawnQuaternion: window.__skyriver.scene.scene.getObjectByName('skyriver.shuttle.hull').quaternion.toArray() }));
+      await capture(row, 'mouse-before');
+      for (const [label, x, y, axis, sign] of [['left', 128, 360, 'yaw', 1], ['right', 1152, 360, 'yaw', -1],
+        ['up', 640, 72, 'pitch', 1], ['down', 640, 648, 'pitch', -1]]) {
+        await page.mouse.move(640, 360);
+        const before = await read();
+        await page.mouse.move(x, y);
+        const input = await page.evaluate(() => window.__skyriver.session.peekInput());
+        await step(LIMITS.responseTicks / 2);
+        const after = await read();
+        const delta = after[axis] - before[axis] - (axis === 'yaw' ? Math.round(after[axis] - before[axis]) : 0);
+        ensure(sign * delta >= .01, 'PILOT_MOUSE_AIM_RESPONSE_FLOOR', { label, before, after, input });
+        ensure(Math.hypot(...after.drawnQuaternion.map((value, i) => value - before.drawnQuaternion[i])) >= .01,
+          'PILOT_DRAWN_STEER_RESPONSE', { label, before, after });
+        ensure(after.mode === 1 && Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) >= 1,
+          'PILOT_FREE_MOTION_FLOOR', { label, before, after });
+        response.push({ label, input, delta });
+        if (label === 'left') await capture(row, 'mouse-aim-left');
       }
-      return { help, response };
+      await page.mouse.move(640, 360);
+      await page.locator('.skyriver-hud__preset').click(); await step(1);
+      const legacyHelp = await page.locator('.skyriver-hud__hint-desktop').innerText();
+      ensure(/wasd/i.test(legacyHelp) && /shift z/i.test(legacyHelp), 'PILOT_LEGACY_HELP', legacyHelp);
+      await capture(row, 'keyboard-before');
+      const legacy = [];
+      for (const key of ['KeyA', 'KeyD', 'KeyW', 'KeyS']) {
+        const before = await read();
+        await page.keyboard.down(key); await step(LIMITS.responseTicks / 2); await page.keyboard.up(key);
+        const after = await read(), axis = ['KeyA', 'KeyD'].includes(key) ? 'yaw' : 'pitch';
+        const delta = after[axis] - before[axis] - (axis === 'yaw' ? Math.round(after[axis] - before[axis]) : 0);
+        const sign = ['KeyA', 'KeyW'].includes(key) ? 1 : -1;
+        ensure(sign * delta >= .01, 'PILOT_LEGACY_STEER_FLOOR', { key, delta });
+        ensure(Math.hypot(...after.drawnQuaternion.map((value, i) => value - before.drawnQuaternion[i])) >= .01,
+          'PILOT_DRAWN_STEER_RESPONSE', { key, before, after });
+        ensure(after.mode === 1 && Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) >= 1,
+          'PILOT_FREE_MOTION_FLOOR', { key, before, after });
+        legacy.push({ key, delta });
+        if (key === 'KeyA') await capture(row, 'keyboard-left');
+      }
+      await page.locator('.skyriver-hud__preset').click(); await page.mouse.move(640, 360); await step(1);
+      ensure(/mouse/i.test(await page.locator('.skyriver-hud__hint-desktop').innerText()), 'PILOT_PRESET_HELP_REFRESH', {});
+      return { help, response, legacyHelp, legacy };
     });
     await scenario(2, async () => {
-      await page.keyboard.down('KeyZ'); await step(12); await page.keyboard.up('KeyZ');
+      const response = [];
+      for (const key of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'KeyC']) {
+        const before = await page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight }));
+        await page.keyboard.down(key);
+        const input = await page.evaluate(() => window.__skyriver.session.peekInput());
+        await step(3); await page.keyboard.up(key);
+        const after = await page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight }));
+        const yaw = before.yaw * Math.PI * 2, dx = after.x - before.x, dz = after.z - before.z;
+        const lateral = -Math.cos(yaw) * dx + Math.sin(yaw) * dz;
+        const vertical = after.y - before.y - (Math.sin(yaw) * dx + Math.cos(yaw) * dz) * Math.tan(before.pitch * Math.PI * 2);
+        if (key === 'KeyW' || key === 'KeyS') ensure((key === 'KeyW' ? 1 : -1) * (after.speed - before.speed) >= 1,
+          'PILOT_THROTTLE_RESPONSE_FLOOR', { key, input, before, after });
+        if (key === 'KeyA' || key === 'KeyD') ensure((key === 'KeyD' ? 1 : -1) * lateral >= 1,
+          'PILOT_STRAFE_RESPONSE_FLOOR', { key, input, lateral });
+        if (key === 'Space' || key === 'KeyC') ensure((key === 'Space' ? 1 : -1) * vertical >= 1,
+          'PILOT_VERTICAL_THRUST_FLOOR', { key, input, vertical });
+        response.push({ key, input, before, after, lateral, vertical });
+      }
+      await page.keyboard.down('KeyS'); await step(6); await page.keyboard.up('KeyS');
       const before = await page.evaluate(() => window.__pilot.trace.at(-1));
-      await page.keyboard.down('Shift'); await page.keyboard.down('KeyB'); await step(12);
+      await page.keyboard.down('KeyW'); await page.keyboard.down('Shift'); await step(12);
       const after = await page.evaluate(() => ({ frame: window.__pilot.trace.at(-1), active: !!document.querySelector('.skyriver-hud__boost--active'), speed: document.querySelector('.skyriver-hud__speed')?.textContent }));
       ensure(after.active && after.frame.flight.boostT > 0, 'PILOT_VISIBLE_BOOST', after);
       ensure(after.frame.flight.speed > before.flight.speed + 10 && after.frame.delta > before.delta * 1.2, 'PILOT_BOOST_SPEED_RISE', { before, after });
-      await page.keyboard.up('KeyB'); await page.keyboard.up('Shift'); return { before, after };
+      await page.keyboard.down('Control'); await step(6);
+      const brake = await page.evaluate(() => ({ frame: window.__pilot.trace.at(-1), input: window.__skyriver.session.peekInput() }));
+      ensure(brake.input.brake && !brake.input.boost && brake.frame.flight.boostT === 0 &&
+        brake.frame.flight.speed < after.frame.flight.speed - 10, 'PILOT_BRAKE_RESPONSE', { after, brake });
+      await page.keyboard.up('Control'); await page.keyboard.up('Shift'); await page.keyboard.up('KeyW');
+      return { response, before, after, brake };
     });
     await scenario(3, async () => {
       const contact = await page.evaluate(() => window.__pilot.building());
@@ -226,7 +280,8 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
     await scenario(6, async () => {
       await page.keyboard.press('KeyM'); await step(3);
       const before = await page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight }));
-      await page.keyboard.down('Shift'); await page.keyboard.down('KeyW');
+      await page.mouse.move(640, 0);
+      await page.keyboard.down('KeyW');
       let ceilingFrames = 0, last;
       for (let batch = 0; batch < 100; batch++) {
         last = await step(20);
@@ -234,7 +289,7 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
         ensure(last.flight.y <= bounds.maxY + 1e-5, 'PILOT_VOLUME_CEILING', { last, bounds });
         if (Math.abs(last.flight.y - bounds.maxY) <= 1e-5) { ceilingFrames++; if (ceilingFrames >= 3) break; }
       }
-      await page.keyboard.up('KeyW'); await page.keyboard.up('Shift');
+      await page.keyboard.up('KeyW'); await page.mouse.move(640, 360);
       ensure(ceilingFrames >= 3 && last.flight.y - before.y >= 1, 'PILOT_CLAMP_REGIME_FLOOR', { before, last, ceilingFrames });
       return { before, last, ceilingFrames, bounds: await page.evaluate(() => window.__pilot.bounds) };
     });

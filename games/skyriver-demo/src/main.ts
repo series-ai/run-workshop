@@ -73,7 +73,7 @@ import {
   type SkyriverLoadingVeil,
 } from './ui/loadingVeil';
 import * as THREE from 'three';
-import { KEY_YAW_LEFT, KEY_YAW_RIGHT, KEY_PITCH_UP, KEY_PITCH_DOWN, keyboardSteerAxes, pointerSteerAxes, pointerOrbitDelta } from './controls';
+import { controlDemand, mouseAimAxes, pointerSteerAxes, pointerOrbitDelta, type ControlPreset, type SteerAim } from './controls';
 
 /** The demo's world. One constant, so every run and every probe sees the same city and swarm. */
 export const SKYRIVER_DEMO_SEED = 424242;
@@ -506,6 +506,7 @@ export interface SkyriverAppOptions {
   readonly root: HTMLElement;
   readonly seed?: number;
   readonly startMode?: 'autopilot' | 'freefly';
+  readonly controls?: ControlPreset;
   readonly tier?: SkyriverQualityTier;
   readonly debug?: boolean;
   /**
@@ -586,6 +587,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const doc = root.ownerDocument;
   const seed = options.seed ?? SKYRIVER_DEMO_SEED;
   const startMode = options.startMode ?? 'autopilot';
+  let controlsPreset = options.controls ?? 'mouse';
   const initialTier = options.tier ?? (typeof window !== 'undefined' ? detectDeviceTier() : SkyriverQualityTier.High);
   const initialMediaSize: SignMediaAtlasSize = initialTier === SkyriverQualityTier.Low ? 1024 : 2048;
   configureInitialSignMediaSize(initialMediaSize);
@@ -600,6 +602,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
   const canvas = doc.createElement('canvas');
   canvas.id = 'skyriver-canvas';
+  canvas.tabIndex = 0;
+  canvas.ariaLabel = 'Flight view';
   canvas.style.display = 'block';
   canvas.style.width = '100%';
   canvas.style.height = '100%';
@@ -672,9 +676,15 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     root,
     debug: options.debug === true,
     initialMode: startMode === "freefly" ? 1 : 0,
+    initialPreset: controlsPreset,
+    onPresetChange: (preset) => {
+      onBlur();
+      controlsPreset = preset;
+      canvas.focus({ preventScroll: true });
+    },
     onModeTap: () => session.queueModeToggle(),
-    onBoostDown: () => session.setBoost(true),
-    onBoostUp: () => session.setBoost(false),
+    onBoostDown: () => { hudBoost = true; applyControlDemand(); },
+    onBoostUp: () => { hudBoost = false; applyControlDemand(); },
   });
 
   const tiers = createSkyriverTierManager(
@@ -746,6 +756,11 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         fail('SKYRIVER_MODE_EVENT_PROJECTION_MISMATCH');
       }
       presenter.observeModeEdge(edge, presentationEpoch);
+      pointerAim = { yaw: 0, pitch: 0 };
+      aimMarker.style.display = 'none';
+      dragPointerId = null;
+      session.input.reset();
+      applyControlDemand();
     }
     hud.showEvent(event);
   });
@@ -753,28 +768,39 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   /* ---- input ---------------------------------------------------------------------------------- */
 
   const heldKeys = new Set<string>();
+  let pointerAim: SteerAim = { yaw: 0, pitch: 0 };
   let dragPointerId: number | null = null;
   let dragLastX = 0;
   let dragLastY = 0;
   let dragStartX = 0;
   let dragStartY = 0;
   let boostPointerId: number | null = null;
+  let hudBoost = false;
+  const aimMarker = doc.createElement('div');
+  aimMarker.setAttribute('aria-hidden', 'true');
+  aimMarker.style.cssText = 'display:none;position:absolute;width:18px;height:18px;border:1px solid #4fd2ff;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none';
+  root.appendChild(aimMarker);
+  const flightKeys = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+    'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'Space', 'KeyC', 'KeyZ', 'KeyB']);
 
-  function applyKeyAxes(): void {
-    const { yaw, pitch } = keyboardSteerAxes(heldKeys);
-    session.setSteerAxes(yaw, pitch);
+  function applyControlDemand(): void {
+    const demand = controlDemand(controlsPreset, heldKeys, pointerAim);
+    session.setSteerAxes(demand.yaw, demand.pitch);
+    session.setThrottle(demand.throttle);
+    session.setTranslationAxes(demand.strafe, demand.lift);
+    session.setBrake(demand.brake);
+    session.setBoost(!demand.brake && (demand.boost || hudBoost || boostPointerId !== null));
   }
 
   function onKeyDown(event: KeyboardEvent): void {
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
-
+    if (event.metaKey || event.altKey) return;
     if (event.code === 'KeyM') {
-      if (!event.repeat) session.queueModeToggle();
-      event.preventDefault();
-      return;
-    }
-    if (event.code === 'KeyB') {
-      if (!event.repeat) session.setBoost(true);
+      if (!event.repeat) {
+        pointerAim = { yaw: 0, pitch: 0 };
+        aimMarker.style.display = 'none';
+        applyControlDemand();
+        session.queueModeToggle();
+      }
       event.preventDefault();
       return;
     }
@@ -783,78 +809,76 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       event.preventDefault();
       return;
     }
-    if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
-      session.setThrottle(1);
-      return;
-    }
-    if (event.code === 'KeyZ') {
-      session.setThrottle(-1);
-      return;
-    }
-    if (
-      KEY_YAW_LEFT.has(event.code) || KEY_YAW_RIGHT.has(event.code)
-      || KEY_PITCH_UP.has(event.code) || KEY_PITCH_DOWN.has(event.code)
-    ) {
+    if (event.code === 'Space' && event.target instanceof HTMLElement && event.target.closest('button')) return;
+    if (flightKeys.has(event.code)) {
       heldKeys.add(event.code);
-      applyKeyAxes();
+      applyControlDemand();
       event.preventDefault();
     }
   }
 
   function onKeyUp(event: KeyboardEvent): void {
-    if (event.code === 'KeyB') {
-      session.setBoost(false);
-      return;
+    if (heldKeys.delete(event.code)) {
+      applyControlDemand();
+      event.preventDefault();
     }
-    if (
-      event.code === 'ShiftLeft' || event.code === 'ShiftRight' || event.code === 'KeyZ'
-    ) {
-      session.setThrottle(0);
-      return;
-    }
-    if (heldKeys.delete(event.code)) applyKeyAxes();
   }
 
   function onBlur(): void {
     heldKeys.clear();
+    pointerAim = { yaw: 0, pitch: 0 };
+    dragPointerId = null;
+    boostPointerId = null;
+    hudBoost = false;
+    aimMarker.style.display = 'none';
     session.resetInput();
   }
 
-  /**
-   * Touch: a press in the lower third is a boost hold; anywhere else is a steering drag.
-   *
-   * The drag feeds the sim differently per mode, because the sim reads the axes differently (per
-   * systems.ts): on autopilot the axes orbit the chase camera, so the drag sends per-tick orbit
-   * pulses and a still finger stops orbiting; in free flight the axes are the stick, so the drag
-   * sends the held offset from where the finger landed and a still finger keeps turning.
-   */
+  function aimMouse(event: PointerEvent): void {
+    const rect = canvas.getBoundingClientRect();
+    pointerAim = mouseAimAxes(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height);
+    aimMarker.style.left = `${event.clientX - rect.left}px`;
+    aimMarker.style.top = `${event.clientY - rect.top}px`;
+    aimMarker.style.display = 'block';
+    applyControlDemand();
+  }
+
+  /** Touch retains drag steering and the lower boost zone in both presets. */
   function onPointerDown(event: PointerEvent): void {
+    canvas.focus({ preventScroll: true });
+    const freeFlight = renderState?.flight.mode === 1;
+    if (event.pointerType === 'mouse' && controlsPreset === 'mouse' && freeFlight) {
+      aimMouse(event);
+      return;
+    }
     const rect = canvas.getBoundingClientRect();
     const y = event.clientY - rect.top;
-    if (rect.height > 0 && y >= rect.height * BOOST_ZONE_FRACTION && boostPointerId === null) {
+    if ((event.pointerType !== 'mouse' || controlsPreset === 'legacy') && rect.height > 0 && y >= rect.height * BOOST_ZONE_FRACTION && boostPointerId === null) {
       boostPointerId = event.pointerId;
-      session.setBoost(true);
+      applyControlDemand();
       canvas.setPointerCapture(event.pointerId);
       event.preventDefault();
       return;
     }
     if (dragPointerId !== null) return;
     dragPointerId = event.pointerId;
-    dragStartX = event.clientX;
-    dragStartY = event.clientY;
-    dragLastX = event.clientX;
-    dragLastY = event.clientY;
+    dragStartX = dragLastX = event.clientX;
+    dragStartY = dragLastY = event.clientY;
     canvas.setPointerCapture(event.pointerId);
     event.preventDefault();
   }
 
   function onPointerMove(event: PointerEvent): void {
+    const freeFlight = renderState?.flight.mode === 1;
+    if (event.pointerType === 'mouse' && controlsPreset === 'mouse' && freeFlight) {
+      aimMouse(event);
+      return;
+    }
     if (event.pointerId !== dragPointerId) return;
-    const freeFlight = renderState !== null && renderState.flight.mode === 1;
     if (freeFlight) {
       const rect = canvas.getBoundingClientRect();
-      const { yaw, pitch } = pointerSteerAxes(event.clientX - dragStartX, event.clientY - dragStartY, rect.width, rect.height);
-      session.setSteerAxes(yaw, pitch);
+      pointerAim = pointerSteerAxes(event.clientX - dragStartX, event.clientY - dragStartY, rect.width, rect.height);
+      applyControlDemand();
     } else {
       const delta = pointerOrbitDelta(event.clientX - dragLastX, event.clientY - dragLastY);
       session.queueOrbitDelta(delta.x, delta.y);
@@ -867,19 +891,27 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   function onPointerUp(event: PointerEvent): void {
     if (event.pointerId === boostPointerId) {
       boostPointerId = null;
-      session.setBoost(false);
-      return;
+      applyControlDemand();
     }
     if (event.pointerId !== dragPointerId) return;
     dragPointerId = null;
-    session.setSteerAxes(0, 0);
+    pointerAim = { yaw: 0, pitch: 0 };
     session.input.reset();
+    applyControlDemand();
+  }
+
+  function onPointerLeave(): void {
+    if (dragPointerId !== null) return;
+    pointerAim = { yaw: 0, pitch: 0 };
+    aimMarker.style.display = 'none';
+    applyControlDemand();
   }
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   doc.defaultView?.addEventListener('keydown', onKeyDown);
   doc.defaultView?.addEventListener('keyup', onKeyUp);
@@ -904,6 +936,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   function suspend(): void {
     if (suspended) return;
     suspended = true;
+    onBlur();
     session.pause();
     if (rafHandle !== null && view !== null) {
       view.cancelAnimationFrame(rafHandle);
@@ -1181,6 +1214,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
+      aimMarker.remove();
       observer?.disconnect();
       scene.removeFrameListener(onFrame);
       shieldPulse.dispose();
@@ -1330,6 +1365,7 @@ function bootWithBoundary(
       root,
       seed: SKYRIVER_DEMO_SEED,
       startMode: params.get('mode') === 'freefly' ? 'freefly' : 'autopilot',
+      controls: params.get('controls') === 'legacy' ? 'legacy' : 'mouse',
       debug: params.get('debug') === '1',
       tier: initialDecision.tier,
       bootAnchorMs: options?.bootAnchorMs,

@@ -34,6 +34,12 @@ export interface SkyriverInput {
   readonly boost: boolean;
   /** Single-tick pulse: one true flips the flight mode exactly once. */
   readonly modeToggle: boolean;
+  /** Strafe demand in [-1, 1]. Positive value moves right. Free flight only. */
+  readonly strafe: number;
+  /** Lift demand in [-1, 1]. Positive value moves world +Y. Free flight only. */
+  readonly lift: number;
+  /** Held brake demand. True suppresses boost and sets target speed to 10 m/s in free flight. */
+  readonly brake: boolean;
 }
 
 /** The neutral substitute: hands off the controls and leaves the shuttle on autopilot. */
@@ -43,6 +49,9 @@ export const SKYRIVER_NEUTRAL_INPUT: SkyriverInput = Object.freeze({
   pitchRate: 0,
   boost: false,
   modeToggle: false,
+  strafe: 0,
+  lift: 0,
+  brake: false,
 });
 
 function fail(code: string): never {
@@ -79,6 +88,9 @@ export type SkyriverInputWire = {
   readonly pitchRate: number;
   readonly boost: boolean;
   readonly modeToggle: boolean;
+  readonly strafe: number;
+  readonly lift: number;
+  readonly brake: boolean;
 };
 
 export function encodeInput(input: SkyriverInput): SkyriverInputWire {
@@ -88,6 +100,9 @@ export function encodeInput(input: SkyriverInput): SkyriverInputWire {
     pitchRate: quantizeAxis(input.pitchRate),
     boost: input.boost === true,
     modeToggle: input.modeToggle === true,
+    strafe: quantizeAxis(input.strafe),
+    lift: quantizeAxis(input.lift),
+    brake: input.brake === true,
   };
 }
 
@@ -104,24 +119,52 @@ export function decodeInput(value: unknown): SkyriverInput {
 
   // Strict shape: the syncplay runner's codec probe (validateSyncplayInputCodec, dist/input-codec)
   // requires decodeInput to reject an object carrying unknown fields rather than tolerate them,
-  // and step() decoding should fail closed the same way. The five keys below are the entire wire
+  // and step() decoding should fail closed the same way. The eight keys below are the entire wire
   // form — an extra key is a codec mismatch, never a value to ignore.
-  const KNOWN_KEYS = ['throttle', 'yawRate', 'pitchRate', 'boost', 'modeToggle'] as const;
+  const KNOWN_KEYS = [
+    'throttle',
+    'yawRate',
+    'pitchRate',
+    'boost',
+    'modeToggle',
+    'strafe',
+    'lift',
+    'brake',
+  ] as const;
   for (const key of Object.keys(value)) {
     if (!(KNOWN_KEYS as readonly string[]).includes(key)) {
       fail(`SKYRIVER_INPUT_INVALID: unknown field "${key}"`);
     }
   }
 
-  const { throttle, yawRate, pitchRate, boost, modeToggle } = value;
-  if (!isAxis(throttle) || !isAxis(yawRate) || !isAxis(pitchRate)) {
+  const { throttle, yawRate, pitchRate, boost, modeToggle, strafe, lift, brake } = value;
+  if (
+    !isAxis(throttle) ||
+    !isAxis(yawRate) ||
+    !isAxis(pitchRate) ||
+    !isAxis(strafe) ||
+    !isAxis(lift)
+  ) {
     fail('SKYRIVER_INPUT_INVALID: axes must be on the 0.01 grid within [-1, 1]');
   }
-  if (typeof boost !== 'boolean' || typeof modeToggle !== 'boolean') {
-    fail('SKYRIVER_INPUT_INVALID: boost and modeToggle must be booleans');
+  if (
+    typeof boost !== 'boolean' ||
+    typeof modeToggle !== 'boolean' ||
+    typeof brake !== 'boolean'
+  ) {
+    fail('SKYRIVER_INPUT_INVALID: boost, modeToggle, and brake must be booleans');
   }
 
-  return Object.freeze({ throttle, yawRate, pitchRate, boost, modeToggle });
+  return Object.freeze({
+    throttle,
+    yawRate,
+    pitchRate,
+    boost,
+    modeToggle,
+    strafe,
+    lift,
+    brake,
+  });
 }
 
 /** Accumulated pointer or key state, drained once per tick into a quantized input. */
