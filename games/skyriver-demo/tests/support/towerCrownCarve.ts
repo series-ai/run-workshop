@@ -33,7 +33,7 @@ export interface AuthoringInputView {
   get(seed: number, towerIndex: number): SavedAuthoringInput | undefined;
 }
 const OLD_AUTHORING_SHA = 'd196e2f0feff1d5fe5bbf086d493eba2569d1dfb42c6ddfbc9f54ddfb64f88a6';
-const D3_SOURCE_DIGEST = '0ccc4a59c53bc43100602fb44807fe8de8f61a609a04391f7c362a899beceef0';
+const D3_SOURCE_DIGEST = '3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53';
 const inputHash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const bytesHash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 function oldAuthoringInput(tower: typeof beforeArt.rows[number]['towers'][number]): SavedAuthoringInput {

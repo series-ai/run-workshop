@@ -46,12 +46,13 @@ describe('HUD mode-aware help contracts', () => {
   it('supplies truthful free flight help text in mode 1', () => {
     const desktop = formatModeHelpDesktop(1, 'legacy');
     const keys = desktop.map((item) => item.key);
-    expect(keys).toEqual(['wasd', 'shift z', 'b', 'm', 'f3']);
+    expect(keys).toEqual(['wasd', 'shift z', 'b', 'middle drag', 'm', 'f3']);
 
     const fullDesktop = desktop.map((item) => `${item.key}${item.label}`).join('');
     expect(fullDesktop).toContain('wasd steer');
     expect(fullDesktop).toContain('shift z throttle');
     expect(fullDesktop).toContain('b boost');
+    expect(fullDesktop).toContain('middle drag free look');
     expect(fullDesktop).toContain('m back to autopilot');
 
     const touch = formatModeHelpTouch(1);

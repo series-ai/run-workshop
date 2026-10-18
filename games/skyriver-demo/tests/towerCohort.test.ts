@@ -129,7 +129,7 @@ describe('R41 permanent tower census', () => {
     expect(migration.summary.unexpectedVariantCount).toBe(0);
   });
 
-  it('D3 control and contact successor: binds the preserved census to the 84-file sealed source', () => {
+  it('Controls V2 source successor: binds the preserved census to the 86-file sealed source', () => {
     const bytes = readFileSync(new URL('../tools/render-evidence/tower-cohort.json', import.meta.url));
     expect(migration.oldCohort.sha256).toBe(hash(bytes));
     expect(migration.oldCohort.bytes).toBe(bytes.byteLength);
@@ -168,7 +168,7 @@ describe('R41 permanent tower census', () => {
     expect(migration.bindingStatus, 'the pinned input must come from a sealed source').toBe('bound');
     // The source input manifest is pinned exactly. A new or removed source input must be
     // re-recorded by name, never absorbed by a range.
-    expect(migration.boundSourceFileCount, 'T4 source inputs include controls and traffic webs').toBe(85);
+    expect(migration.boundSourceFileCount, 'T4 source inputs include controls and traffic webs').toBe(86);
     for (const runtime of ['node', 'browser'] as const) {
       expect(migration.boundSourceManifestDigest, runtime).toBe(sealedSourceDigest(runtime));
       expect(migration.sealedSourceManifestDigest, runtime).toBe(sealedSourceDigest(runtime));

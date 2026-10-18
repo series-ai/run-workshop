@@ -38,6 +38,9 @@ const T4_CONTROLS_INTEGRATION_PATHS = [
   'src/sim/systemsCore.ts',
   'src/ui/hud.ts',
 ];
+const CONTROLS_V2_PRIOR_DIGEST = '0ccc4a59c53bc43100602fb44807fe8de8f61a609a04391f7c362a899beceef0';
+const CONTROLS_V2_CHANGED_PATHS = ['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'];
+const CONTROLS_V2_ADDED_PATHS = ['src/render/mouseFlight.ts'];
 const MIN_LEGACY_SEED_CENSUS = 5;
 const MIN_LEGACY_SOURCE_INVENTORY_CENSUS = 69540;
 const MIN_AUTHORING_SEED_CENSUS = 5;
@@ -83,6 +86,15 @@ function assertSourceDelta(previousRows, manifest, priorReceipt, stage) {
   const added = [...current.keys()].filter(key => !previous.has(key));
   const removed = [...previous.keys()].filter(key => !current.has(key));
   const changedSorted = changed.sort();
+  if (JSON.stringify(changedSorted) === JSON.stringify(CONTROLS_V2_CHANGED_PATHS)) {
+    if (stage !== T4_STAGE || priorReceipt?.stage !== stage
+      || priorReceipt.currentManifestDigest !== CONTROLS_V2_PRIOR_DIGEST
+      || removed.length !== 0
+      || JSON.stringify(added.sort()) !== JSON.stringify(CONTROLS_V2_ADDED_PATHS)) {
+      throw Error('Controls V2 permits only its declared presentation sources.');
+    }
+    return { paths: [...changedSorted, ...added].sort(), isRepeat: false, priorReceipt };
+  }
   const isControlsDelta = JSON.stringify(changedSorted) === JSON.stringify(T4_CONTROLS_INTEGRATION_PATHS);
   if (isControlsDelta) {
     if (stage !== T4_STAGE
