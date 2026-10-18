@@ -153,12 +153,24 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
         const app = window.__skyriver, state = app.renderState().current;
         const hull = app.scene.scene.getObjectByName('skyriver.shuttle.hull');
         const forward = app.scene.camera.getWorldDirection(new window.THREE.Vector3());
-        return { ...state.flight, input: app.session.peekInput(), orbitYaw: state.camera.orbitYaw,
+        return { ...state.flight, input: app.session.peekInput(), orbitYaw: state.camera.orbitYaw, orbitPitch: state.camera.orbitPitch,
           bank: hull.rotation.z / (2 * Math.PI), drawnQuaternion: hull.quaternion.toArray(),
           cameraYaw: Math.atan2(forward.x, forward.z) / (2 * Math.PI), cameraPosition: app.scene.camera.position.toArray(),
           fov: app.scene.camera.fov };
       });
       const angle = (after, before) => after - before - Math.round(after - before);
+      const orbitSettle = { ticks: 0, before: await read(), after: null };
+      let priorOrbit = orbitSettle.before;
+      let orbitSettled = false;
+      while (orbitSettle.ticks < 160) {
+        await step(1); orbitSettle.ticks++;
+        orbitSettle.after = await read();
+        orbitSettled = orbitSettle.after.orbitYaw === priorOrbit.orbitYaw
+          && orbitSettle.after.orbitPitch === priorOrbit.orbitPitch;
+        if (orbitSettled) break;
+        priorOrbit = orbitSettle.after;
+      }
+      ensure(orbitSettled, 'PILOT_HANDOFF_ORBIT_SETTLED', orbitSettle);
       const response = [];
       const drag = async (preset, label, x, y, axis, sign) => {
         await page.mouse.move(640, 360); await page.mouse.down();
@@ -235,7 +247,7 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
       }
       await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').click(); await page.mouse.move(640, 360); await step(1);
       ensure(/mouse/i.test(await page.locator('.skyriver-hud__hint-desktop').innerText()), 'PILOT_PRESET_HELP_REFRESH', {});
-      return { handoffTicks, handoff, help, response, freeLook: { before: lookBefore, held: lookHeld, returned: lookReturned }, legacyHelp, legacyDrag, legacy,
+      return { handoffTicks, handoff, help, orbitSettle, response, freeLook: { before: lookBefore, held: lookHeld, returned: lookReturned }, legacyHelp, legacyDrag, legacy,
         cameraMeasurement: 'Real Three camera forward yaw and lens position; real hull bank; simulator orbit remains fixed during drag.' };
     });
     await scenario(2, async () => {
