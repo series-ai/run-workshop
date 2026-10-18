@@ -23,6 +23,80 @@ function installPilot(bounds) {
     return { slot, matrix, inverse: matrix.clone().invert(), centre: new V().setFromMatrixPosition(matrix) };
   });
   check(boxes.length >= 100, 'PILOT_DRAWN_MASS_FLOOR', boxes.length);
+  const authority = scene.city.authority;
+  check(Array.isArray(authority) && authority.length >= 100, 'PILOT_FULL_CITY_AUTHORITY_FLOOR', authority?.length);
+  const physical = window.__pilotSolidQueryFactory(authority);
+  const componentById = new Map(authority.map(component => [component.id, component]));
+  function drawnComponent(id) {
+    const component = componentById.get(id);
+    check(component, 'PILOT_CONTACT_COMPONENT_FLOOR', { id });
+    const evidence = scene.city.signMountEvidence();
+    const kind = component.sourceKind === 0 ? 'tower' : 'trim';
+    const indices = kind === 'tower' ? evidence.towers : evidence.trims;
+    const slot = indices.indexOf(component.sourceIndex);
+    const mesh = scene.scene.getObjectByName(`skyriver.city.${kind === 'tower' ? 'towers' : 'trim'}`);
+    check(slot >= 0 && mesh && slot < mesh.count, 'PILOT_CONTACT_DRAWN_COMPONENT_FLOOR', { id, kind, slot });
+    mesh.updateMatrixWorld(true);
+    const matrix = new M().fromArray(mesh.instanceMatrix.array, slot * 16).premultiply(mesh.matrixWorld);
+    const position = mesh.geometry.getAttribute('position'), index = mesh.geometry.getIndex();
+    check(position.count >= 8 && index?.count >= 36, 'PILOT_CONTACT_DRAWN_GEOMETRY_FLOOR', { id, kind });
+    const vertices = Array.from({ length: position.count }, (_, vertex) => new V().fromBufferAttribute(position, vertex).applyMatrix4(matrix));
+    return { id, kind, slot, matrix, inverse: matrix.clone().invert(), vertices, indices: Array.from(index.array) };
+  }
+  function nearestDrawnPoint(box, point) {
+    const nearest = new V(), candidate = new V();
+    let distance = Infinity;
+    for (let face = 0; face < box.indices.length; face += 3) {
+      const triangle = new window.THREE.Triangle(box.vertices[box.indices[face]], box.vertices[box.indices[face + 1]], box.vertices[box.indices[face + 2]]);
+      triangle.closestPointToPoint(point, candidate);
+      const gap = candidate.distanceTo(point);
+      if (gap < distance) { distance = gap; nearest.copy(candidate); }
+    }
+    const local = point.clone().applyMatrix4(box.inverse);
+    const inside = Math.abs(local.x) < .5 && Math.abs(local.y) < .5 && Math.abs(local.z) < .5;
+    return { point: nearest, gap: inside ? -distance : distance };
+  }
+  function flightHeading(flight) {
+    const cp = Math.cos(flight.pitch * Math.PI * 2);
+    return new V(Math.sin(flight.yaw * Math.PI * 2) * cp, Math.sin(flight.pitch * Math.PI * 2), Math.cos(flight.yaw * Math.PI * 2) * cp);
+  }
+  function faceEdgeMargin(box, centre) {
+    const surface = nearestDrawnPoint(box, centre).point;
+    const local = surface.clone().applyMatrix4(box.inverse);
+    const coordinates = local.toArray();
+    const faceAxis = [0, 1, 2].sort((a, b) => Math.abs(coordinates[b]) - Math.abs(coordinates[a]))[0];
+    const free = [0, 1, 2].filter(axis => axis !== faceAxis);
+    let margin = Infinity;
+    for (const edgeAxis of free) for (const sign of [-1, 1]) {
+      const otherAxis = free.find(axis => axis !== edgeAxis);
+      const a = [0, 0, 0], b = [0, 0, 0];
+      a[faceAxis] = b[faceAxis] = Math.sign(coordinates[faceAxis]) * .5;
+      a[edgeAxis] = b[edgeAxis] = sign * .5;
+      a[otherAxis] = -.5; b[otherAxis] = .5;
+      const segment = new window.THREE.Line3(new V(...a).applyMatrix4(box.matrix), new V(...b).applyMatrix4(box.matrix));
+      margin = Math.min(margin, segment.closestPointToPoint(surface, true, new V()).distanceTo(surface));
+    }
+    return margin;
+  }
+  function flatApproach(flight, direction, minimumDistance = 220) {
+    const range = 1200;
+    const hit = physical.sweep(flight.x, flight.y, flight.z,
+      flight.x + direction.x * range, flight.y + direction.y * range, flight.z + direction.z * range, bounds.radius);
+    if (!hit || hit.feature < 0 || hit.feature >= 6 || hit.fraction * range < minimumDistance || hit.fraction * range > 1100) return null;
+    const component = componentById.get(hit.componentId), evidence = scene.city.signMountEvidence();
+    if (!component || !(component.sourceKind === 0 ? evidence.towers : evidence.trims).includes(component.sourceIndex)) return null;
+    const box = drawnComponent(hit.componentId), centre = new V(hit.x, hit.y, hit.z), margin = faceEdgeMargin(box, centre);
+    const normal = centre.clone().sub(nearestDrawnPoint(box, centre).point).normalize();
+    const incidence = Math.abs(direction.dot(normal));
+    if (margin < 20 || incidence < .98 || incidence > .995) return null;
+    const id = hit.componentId, feature = hit.feature, distance = hit.fraction * range;
+    const prefixEnd = centre.clone().addScaledVector(direction, -.01);
+    const prefixClear = physical.sweep(flight.x, flight.y, flight.z, prefixEnd.x, prefixEnd.y, prefixEnd.z, bounds.radius) === null;
+    if (!prefixClear) return null;
+    return { componentId: id, kind: box.kind, feature, distance, incidence, normal: normal.toArray(), faceEdgeMarginM: margin, prefixClear,
+      startClearanceM: physical.gap(flight.x, flight.y, flight.z) - bounds.radius,
+      from: [flight.x, flight.y, flight.z], direction: direction.toArray(), contactCentre: centre.toArray() };
+  }
   function gap(box, point) {
     const local = point.clone().applyMatrix4(box.inverse);
     local.clamp(new V(-.5, -.5, -.5), new V(.5, .5, .5)).applyMatrix4(box.matrix);
@@ -112,29 +186,124 @@ function installPilot(bounds) {
     app.session.setSteerAxes(Math.max(-1, Math.min(1, yaw / .004)), Math.max(-1, Math.min(1, pitch / .002)));
   }
   function building() {
-    const f = app.renderState().current.flight, point = new V(f.x, f.y, f.z);
-    const candidates = boxes.filter(box => {
-      const local = point.clone().applyMatrix4(box.inverse);
-      return Math.abs(local.y) < .35 && gap(box, point) > 80;
-    }).sort((a, b) => gap(a, point) - gap(b, point));
-    check(candidates.length >= 1, 'PILOT_BUILDING_TARGET_FLOOR', candidates.length);
-    const box = candidates[0], target = { x: box.centre.x, y: f.y, z: box.centre.z };
-    const start = trace.length, eventStart = events.length;
-    app.session.setThrottle(0);
+    const start = trace.length, eventStart = events.length, controlSequence = [];
+    const prepareStep = phase => {
+      controlSequence.push({ phase, tick: app.renderState().current.tick, input: { ...app.session.peekInput() } });
+      const before = app.renderState().current.flight;
+      step(1);
+      const after = app.renderState().current.flight;
+      check(physical.sweep(before.x, before.y, before.z, after.x, after.y, after.z, bounds.radius) === null,
+        'PILOT_CONTACT_PREPARATION_SPHERE_CLEAR', { phase, before, after });
+      check(!events.slice(eventStart).some(event => event.kind === 'shield'), 'PILOT_CONTACT_PREPARATION_CLEAR', { phase, tick: trace.at(-1).tick });
+    };
+    app.session.setBrake(true); app.session.setThrottle(-1); app.session.setSteerAxes(0, 0);
+    let brakeTicks = 0;
+    while (app.renderState().current.flight.speed > 15 && brakeTicks < 60) { prepareStep('brake'); brakeTicks++; }
+    const prepared = app.renderState().current.flight;
+    check(prepared.speed >= 10 && prepared.speed <= 15, 'PILOT_CONTACT_ALIGNMENT_SPEED_REGIME', { prepared, brakeTicks });
+    const scanFaces = flight => {
+      const faces = [];
+      for (let quarterDegree = 0; quarterDegree < 1440; quarterDegree++) {
+        const yaw = quarterDegree / 1440;
+        const direction = new V(Math.sin(yaw * Math.PI * 2), 0, Math.cos(yaw * Math.PI * 2));
+        const candidate = flatApproach(flight, direction);
+        if (candidate) faces.push({ yaw, ...candidate });
+      }
+      return faces.sort((a, b) => b.faceEdgeMarginM - a.faceEdgeMarginM || a.componentId - b.componentId || a.yaw - b.yaw);
+    };
+    const headings = Array.from({ length: 12 }, (_, i) => i / 12).sort((a, b) => {
+      const turn = yaw => { const delta = yaw - prepared.yaw; return Math.abs(delta - Math.round(delta)); };
+      return turn(a) - turn(b) || a - b;
+    });
+    let retreat = null;
+    const retreatAudit = [];
+    for (const distance of [100, 140, 180]) {
+      for (const yaw of headings) {
+        const direction = new V(Math.sin(yaw * Math.PI * 2), 0, Math.cos(yaw * Math.PI * 2));
+        const endpoint = { ...prepared, x: prepared.x + direction.x * distance, z: prepared.z + direction.z * distance };
+        const clear = physical.sweep(prepared.x, prepared.y, prepared.z, endpoint.x, endpoint.y, endpoint.z, 60) === null;
+        const faces = clear ? scanFaces(endpoint).filter(face => face.faceEdgeMarginM >= 40) : [];
+        retreatAudit.push({ distance, yaw, clear, faces: faces.length });
+        if (faces.length) { retreat = { distance, yaw, endpoint, face: faces[0] }; break; }
+      }
+      if (retreat) break;
+    }
+    check(retreat, 'PILOT_BUILDING_TARGET_FLOOR', { prepared, retreatAudit });
+    let alignmentTicks = 0, retreatTicks = 0;
+    const turnTo = (yaw, phase) => {
+      // The60m clearance contains the low-speed turn and the contact sphere.
+      const flight = app.renderState().current.flight;
+      check(physical.gap(flight.x, flight.y, flight.z) >= 60,
+        'PILOT_CONTACT_TURN_CORRIDOR', { phase, flight, gap: physical.gap(flight.x, flight.y, flight.z) });
+      for (let turn = 0; turn < 140; turn++) {
+        const current = app.renderState().current.flight;
+        let error = yaw - current.yaw; error -= Math.round(error);
+        if (Math.abs(error) <= .000021 && Math.abs(current.pitch) <= .000011) return;
+        app.session.setSteerAxes(Math.max(-1, Math.min(1, error / .004)),
+          Math.max(-1, Math.min(1, -current.pitch / .002)));
+        prepareStep(phase); alignmentTicks++;
+      }
+      check(false, 'PILOT_CONTACT_ALIGNMENT_LIMIT', { phase, alignmentTicks });
+    };
+    // Move through the checked corridor before selecting the final real-pose face.
+    turnTo(retreat.yaw, 'retreat-align');
+    app.session.setSteerAxes(0, 0);
+    const retreatStart = app.renderState().current.flight, retreatDirection = flightHeading(retreatStart);
+    check(physical.sweep(retreatStart.x, retreatStart.y, retreatStart.z,
+      retreatStart.x + retreatDirection.x * (retreat.distance + 60), retreatStart.y,
+      retreatStart.z + retreatDirection.z * (retreat.distance + 60), bounds.radius) === null,
+      'PILOT_CONTACT_RETREAT_CORRIDOR', { retreatStart, direction: retreatDirection.toArray() });
+    app.session.setBrake(false); app.session.setThrottle(-1);
+    let retreatDistanceM = 0;
+    while (retreatDistanceM < retreat.distance && retreatTicks < 200) {
+      prepareStep('retreat-minimum-throttle'); retreatTicks++;
+      const current = app.renderState().current.flight;
+      retreatDistanceM = Math.hypot(current.x - retreatStart.x, current.y - retreatStart.y, current.z - retreatStart.z);
+    }
+    check(retreatDistanceM >= retreat.distance, 'PILOT_CONTACT_RETREAT_DISTANCE', { retreatDistanceM, retreatTicks, retreat });
+    app.session.setBrake(true);
+    let retreatBrakeTicks = 0;
+    while (app.renderState().current.flight.speed > 15 && retreatBrakeTicks < 60) {
+      prepareStep('retreat-brake'); retreatBrakeTicks++;
+    }
+    check(app.renderState().current.flight.speed <= 15, 'PILOT_CONTACT_ALIGNMENT_SPEED_REGIME',
+      { flight: app.renderState().current.flight, retreatBrakeTicks });
+    let plan = null, specimen = null, candidates = [];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      candidates = scanFaces(app.renderState().current.flight);
+      check(candidates.length, 'PILOT_BUILDING_TARGET_FLOOR', { retreat, retreatAudit, attempt });
+      specimen = candidates[0];
+      turnTo(specimen.yaw, 'approach-align');
+      const aligned = app.renderState().current.flight;
+      plan = flatApproach(aligned, flightHeading(aligned));
+      if (plan && plan.componentId === specimen.componentId) break;
+    }
+    check(plan && plan.componentId === specimen.componentId && plan.distance >= 220 && plan.faceEdgeMarginM >= 20 && plan.prefixClear,
+      'PILOT_DECLARED_FLAT_FACE_APPROACH_FLOOR', { specimen, plan, candidates: candidates.length, alignmentTicks, retreatTicks, retreatAudit });
+    const target = { x: plan.contactCentre[0], y: plan.contactCentre[1], z: plan.contactCentre[2] };
+    app.session.setSteerAxes(0, 0); app.session.setBrake(false); app.session.setThrottle(1);
     let contact = null;
     for (let i = 0; i < 600; i++) {
+      if (i === 10) app.session.setThrottle(0);
       const before = app.renderState().current.flight;
-      const beforeGap = gap(box, new V(before.x, before.y, before.z));
-      const neutralApproach = beforeGap <= bounds.radius + 64;
-      if (neutralApproach) app.session.setSteerAxes(0, 0);
-      step(1, neutralApproach ? undefined : flight => aim(target, flight));
+      const heading = flightHeading(before);
+      const imminent = physical.sweep(before.x, before.y, before.z,
+        before.x + heading.x * 64, before.y + heading.y * 64, before.z + heading.z * 64, bounds.radius);
+      const neutralApproach = imminent !== null;
+      const contactBox = neutralApproach ? drawnComponent(imminent.componentId) : null;
+      const beforeGap = contactBox ? nearestDrawnPoint(contactBox, new V(before.x, before.y, before.z)).gap : null;
+      if (neutralApproach) check(imminent.componentId === plan.componentId, 'PILOT_DECLARED_FIRST_COMPONENT', { plan, imminent });
+      app.session.setSteerAxes(0, 0);
+      controlSequence.push({ phase: i < 10 ? 'throttle-pulse' : 'neutral-approach', tick: app.renderState().current.tick, input: { ...app.session.peekInput() } });
+      step(1);
       const shield = events.slice(eventStart).find(event => event.kind === 'shield');
       if (shield) {
         const after = app.renderState().current.flight;
         check(neutralApproach, 'PILOT_NEUTRAL_CONTACT_INPUT', app.session.peekInput());
-        const afterGap = gap(box, new V(after.x, after.y, after.z));
+        const nearest = nearestDrawnPoint(contactBox, new V(after.x, after.y, after.z));
+        const afterGap = nearest.gap;
         check(beforeGap <= bounds.radius + 32 && afterGap <= bounds.radius + 32,
-          'PILOT_SHIELD_AT_DRAWN_MASS', { beforeGap, afterGap, slot: box.slot, shield });
+          'PILOT_SHIELD_AT_DRAWN_MASS', { beforeGap, afterGap, slot: contactBox.slot, componentId: contactBox.id, kind: contactBox.kind, shield });
         check(afterGap >= bounds.radius - .1, 'PILOT_NO_DRAWN_PENETRATION', { afterGap });
         check(Math.abs(after.yaw - before.yaw) + Math.abs(after.pitch - before.pitch) > .001,
           'PILOT_DEFLECTION_FLOOR', { before, after });
@@ -142,18 +311,22 @@ function installPilot(bounds) {
         const pulsePixels = distancePixels('skyriver.shieldPulse', false);
         check(pulsePixels >= 1, 'PILOT_VISIBLE_SHIELD_PULSE', { shield, pulsePixels });
         const centre = new V(after.x, after.y, after.z);
-        const nearest = centre.clone().applyMatrix4(box.inverse)
-          .clamp(new V(-.5, -.5, -.5), new V(.5, .5, .5)).applyMatrix4(box.matrix);
-        const normal = centre.clone().sub(nearest).normalize();
+        const normal = centre.clone().sub(nearest.point).normalize();
         const forward = new V(Math.sin(after.yaw * Math.PI * 2) * Math.cos(after.pitch * Math.PI * 2),
           Math.sin(after.pitch * Math.PI * 2), Math.cos(after.yaw * Math.PI * 2) * Math.cos(after.pitch * Math.PI * 2));
         const headingErrorDegrees = Math.asin(Math.min(1, Math.abs(forward.dot(normal)))) * 180 / Math.PI;
         check(before.speed >= 100, 'PILOT_IMPACT_SPEED_FLOOR', { before });
         check(after.speed <= before.speed * .8, 'PILOT_CONTACT_SPEED_DROP', { before, after });
+        check(before.speed >= 149.9 && before.speed <= 150.1 && after.speed >= 38 && after.speed <= 40,
+          'PILOT_REFERENCE_SLIDE_SPEED', { before: before.speed, after: after.speed, plan });
         check(headingErrorDegrees <= 2, 'PILOT_SURFACE_TANGENT_HEADING', { normal: normal.toArray(), forward: forward.toArray(), headingErrorDegrees });
         check(Math.abs(after.pitch) <= .04, 'PILOT_LEVEL_CONTACT_SLIDE', { after });
         contact = { pulsePixels, speedBefore: before.speed, speedAfter: after.speed, headingErrorDegrees,
-          normal: normal.toArray(), forward: forward.toArray(), slot: box.slot, matrix: box.matrix.toArray(), beforeGap, afterGap, shield, before, after };
+          normal: normal.toArray(), forward: forward.toArray(), slot: contactBox.slot, matrix: contactBox.matrix.toArray(),
+          componentId: contactBox.id, componentKind: contactBox.kind, physicalComponents: physical.componentCount,
+          approach: 'Brake, turn, and retreat through flight input. Use a ten-tick throttle pulse. Coast with neutral input into a declared flat face. The full city sweep must reach that component first.',
+          plan, preparation: { brakeTicks, alignmentTicks, retreatTicks, retreatBrakeTicks, retreatDistanceM, candidateCount: candidates.length, specimen, retreat, retreatAudit }, controlSequence, firstContact: shield,
+          beforeGap, afterGap, shield, before, after };
         break;
       }
     }

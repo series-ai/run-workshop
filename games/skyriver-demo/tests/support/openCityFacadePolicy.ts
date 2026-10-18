@@ -12,13 +12,18 @@ const workGuardPins = [
     "id": "hero-light-breakup",
     "originalSha256": "437682c25e8b52bb73a9f105eefa417317a33e246224c7693d39ece25e18f5cc",
     "guardedSha256": "e99dbf9f53a3e86b44f623c851ca9b377ef9138ccaae0d0cd22123cb555157bf"
-  }
+  },
+{
+    "id": "pristine-material-fill",
+    "originalSha256": "c2551ce25d8cdc0c2cf0ddba31331a698181336fec2ea15ed605daa35d5e7545",
+    "guardedSha256": "2b831edfb9211e0d97b2761168a45d91e04c59ecebb70dd4eb3dbc5babf5d43b"
+}
 ] as const;
 
 /** Restore only the selected work guard. */
 export function restoreHistoricalFacadeWork(source: string, key: string): string {
   if (key !== 'towerFragment') return source;
-  if (workGuards.schema !== 'facade-work-guards/v1' || workGuards.blocks.length !== 1) {
+  if (workGuards.schema !== 'facade-work-guards/v1' || workGuards.blocks.length !== 2) {
     throw new Error('FACADE_WORK_GUARD_RECEIPT_CHANGED');
   }
   let restored = source;

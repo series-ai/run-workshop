@@ -580,7 +580,8 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     1.0 - smoothstep( 0.0, 0.6, abs( fract( vSurf.x / 36.0 ) - 0.5 ) * 36.0 - 17.4 ),
     1.0 - smoothstep( 0.0, 0.6, abs( fract( vSurf.y / 48.0 ) - 0.5 ) * 48.0 - 23.4 )
   ) * fineDetail;
-  cleanTone *= 1.0 - 0.35 * joint;
+  // Reduce unresolved material fill. Keep the resolved surface level.
+  cleanTone *= ( 1.0 - 0.35 * joint ) * mix( 0.5, 1.0, detail );
   concrete = mix( concrete, cleanTone * ( 0.55 + 0.45 * faceShade ), pristine * vIsSide );
 
   // R12: the structural bands are a darker, smoother concrete with a thin lit soffit line under each.

@@ -41,13 +41,13 @@
   },
   {
     "path": "src/controls.ts",
-    "sha256": "7f542150fa7379545b4710635f57564defe37aff45cd23ed2027f11145999150",
-    "byteLength": 3110
+    "sha256": "5b1197dc837188359ac409aafb210ac063e5a2e80a4f09214490dc6c5a92ce37",
+    "byteLength": 7395
   },
   {
     "path": "src/main.ts",
-    "sha256": "ce73d63ee89770ecfabac406864aac05769e604fe340e558c2845320ab09d6d6",
-    "byteLength": 64508
+    "sha256": "5693f59146901ed9a0d0abaa8f4ca23eefeb4081bd1320fed8ae2029ed400750",
+    "byteLength": 70523
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -71,8 +71,8 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "074fd4a01faf33a4d8440135980f79f90504360b5fa6297dd03a86608b8c35b9",
-    "byteLength": 153860
+    "sha256": "e5bdbbfe359a5bb3a7cff09a50338e4f1dbedccc726a27660f27f848c8462214",
+    "byteLength": 153961
   },
   {
     "path": "src/render/citySnapshotCodec.ts",
@@ -138,6 +138,11 @@
     "path": "src/render/lightHandover.ts",
     "sha256": "4dbdcf0c0d3eb6a86fac024a54ce3a8e928b033fa545214cb2a725f8443cf6ea",
     "byteLength": 10906
+  },
+  {
+    "path": "src/render/mouseFlight.ts",
+    "sha256": "d4756bb9981227813d6a1412695f6d2a247125e21d4c452fdc01d57a04791fd4",
+    "byteLength": 6546
   },
   {
     "path": "src/render/presentationLayout.ts",
@@ -331,8 +336,8 @@
   },
   {
     "path": "src/ui/hud.ts",
-    "sha256": "e7768ae86fd98f9b5d47780b0a8c249c91ea5e24c546f45e1357c3f678734c87",
-    "byteLength": 23499
+    "sha256": "144ade8f3531891bbe46563e22d367b0fb4f0b3e9149a2ffb2e9bafe9670797f",
+    "byteLength": 23645
   },
   {
     "path": "src/ui/loadingVeil.ts",

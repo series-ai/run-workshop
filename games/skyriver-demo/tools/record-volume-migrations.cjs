@@ -38,6 +38,9 @@ const T4_CONTROLS_INTEGRATION_PATHS = [
   'src/sim/systemsCore.ts',
   'src/ui/hud.ts',
 ];
+const CONTROLS_V2_PRIOR_DIGEST = '0ccc4a59c53bc43100602fb44807fe8de8f61a609a04391f7c362a899beceef0';
+const CONTROLS_V2_CHANGED_PATHS = ['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'];
+const CONTROLS_V2_ADDED_PATHS = ['src/render/mouseFlight.ts'];
 const MIN_LEGACY_SEED_CENSUS = 5;
 const MIN_LEGACY_SOURCE_INVENTORY_CENSUS = 69540;
 const MIN_AUTHORING_SEED_CENSUS = 5;
@@ -187,6 +190,26 @@ const DECLARED_DELTA_REGISTRY = {
     matches: ({ stage }) => stage === 'open-city-t3-s3',
     validate: validateOrdinaryPaths,
   },
+  'controls-v2': {
+    scope: 'delta', stage: T4_STAGE, priorDigest: CONTROLS_V2_PRIOR_DIGEST,
+    changedPaths: CONTROLS_V2_CHANGED_PATHS, addedPaths: CONTROLS_V2_ADDED_PATHS,
+    paths: [...CONTROLS_V2_CHANGED_PATHS, ...CONTROLS_V2_ADDED_PATHS].sort(),
+    matches: ({ changedSorted }) => JSON.stringify(changedSorted) === JSON.stringify(CONTROLS_V2_CHANGED_PATHS),
+    validate: ({ stage, priorReceipt, added, removed, changedSorted }) => {
+      if (stage !== T4_STAGE || priorReceipt?.stage !== stage
+        || priorReceipt.currentManifestDigest !== CONTROLS_V2_PRIOR_DIGEST
+        || removed.length !== 0
+        || JSON.stringify(added.slice().sort()) !== JSON.stringify(CONTROLS_V2_ADDED_PATHS)) {
+        throw Error('Controls V2 permits only its declared presentation sources.');
+      }
+      return [...changedSorted, ...added].sort();
+    },
+  },
+  'controls-v2-rain-integration': {
+    ...createContinuityEntry('controls-v2-rain-integration', T4_STAGE,
+      ['src/render/atmosphere.ts', 'src/render/city.ts', 'src/render/scene.ts', 'src/render/volumeFog.ts']),
+    priorDigest: '3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53',
+  },
 };
 
 function parseStage(argv) {
@@ -226,6 +249,10 @@ function assertSourceDelta(previousRows, manifest, priorReceipt, stage) {
       throw Error('Source rebinding saw undeclared source manifest additions or removals.');
     }
     throw Error('Use a declared volume or continuity stage.');
+  }
+  if (entry.scope === 'stage' && entry.priorDigest && changedSorted.length !== 0
+    && (priorReceipt?.stage !== entry.previous || priorReceipt?.currentManifestDigest !== entry.priorDigest)) {
+    throw Error('The integration needs its declared prior source receipt.');
   }
   const validatedPaths = entry.validate(context);
   if (validatedPaths.length === 0) {

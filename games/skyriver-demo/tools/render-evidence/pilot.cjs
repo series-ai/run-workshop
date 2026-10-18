@@ -27,7 +27,7 @@ function localThree() {
 
 function declaredBounds() {
   const { buildSync } = require('esbuild');
-  return buildSync({ stdin: { contents: "import { CHASM_BOUNDS } from './src/sim/bounds'; import { SKYRIVER_SHUTTLE_CONTACT_RADIUS_M } from './src/world/contactRadii'; window.__pilotBounds = { ...CHASM_BOUNDS, radius: SKYRIVER_SHUTTLE_CONTACT_RADIUS_M };",
+  return buildSync({ stdin: { contents: "import { CHASM_BOUNDS } from './src/sim/bounds'; import { SKYRIVER_SHUTTLE_CONTACT_RADIUS_M } from './src/world/contactRadii'; import { createSkyriverSolidQuery } from './src/world/solidQuery'; window.__pilotBounds = { ...CHASM_BOUNDS, radius: SKYRIVER_SHUTTLE_CONTACT_RADIUS_M }; window.__pilotSolidQueryFactory = createSkyriverSolidQuery;",
     resolveDir: path.resolve(__dirname, '../..'), sourcefile: 'pilot-bounds.ts' }, bundle: true, write: false, format: 'iife' }).outputFiles[0].text;
 }
 
@@ -139,54 +139,125 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
     });
     await scenario(1, async row => {
       await page.keyboard.press('KeyM'); await step(3);
+      let handoffTicks = 3;
+      let handoff = await page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight }));
+      while (handoff.freeWeight < 1 && handoffTicks < 80) {
+        await step(1); handoffTicks++;
+        handoff = await page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight }));
+      }
+      ensure(handoff.mode === 1 && handoff.freeWeight === 1 && handoff.speed >= 10,
+        'PILOT_FREE_HANDOFF_MOTION_FLOOR', { handoffTicks, handoff });
       const help = await page.locator('.skyriver-hud__hint-desktop').innerText();
       ensure(/mouse/i.test(help) && /throttle/i.test(help) && /ctrl/i.test(help), 'PILOT_FREE_HELP', help);
+      const read = () => page.evaluate(() => {
+        const app = window.__skyriver, state = app.renderState().current;
+        const hull = app.scene.scene.getObjectByName('skyriver.shuttle.hull');
+        const forward = app.scene.camera.getWorldDirection(new window.THREE.Vector3());
+        return { ...state.flight, input: app.session.peekInput(), orbitYaw: state.camera.orbitYaw,
+          bank: hull.rotation.z / (2 * Math.PI), drawnQuaternion: hull.quaternion.toArray(),
+          cameraYaw: Math.atan2(forward.x, forward.z) / (2 * Math.PI), cameraPosition: app.scene.camera.position.toArray(),
+          fov: app.scene.camera.fov };
+      });
+      const angle = (after, before) => after - before - Math.round(after - before);
       const response = [];
-      const read = () => page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight,
-        drawnQuaternion: window.__skyriver.scene.scene.getObjectByName('skyriver.shuttle.hull').quaternion.toArray() }));
-      await capture(row, 'mouse-before');
-      for (const [label, x, y, axis, sign] of [['left', 128, 360, 'yaw', 1], ['right', 1152, 360, 'yaw', -1],
-        ['up', 640, 72, 'pitch', 1], ['down', 640, 648, 'pitch', -1]]) {
-        await page.mouse.move(640, 360);
+      const drag = async (preset, label, x, y, axis, sign) => {
+        await page.mouse.move(640, 360); await page.mouse.down();
         const before = await read();
-        await page.mouse.move(x, y);
-        const input = await page.evaluate(() => window.__skyriver.session.peekInput());
-        await step(LIMITS.responseTicks / 2);
-        const after = await read();
-        const delta = after[axis] - before[axis] - (axis === 'yaw' ? Math.round(after[axis] - before[axis]) : 0);
-        ensure(sign * delta >= .01, 'PILOT_MOUSE_AIM_RESPONSE_FLOOR', { label, before, after, input });
-        ensure(Math.hypot(...after.drawnQuaternion.map((value, i) => value - before.drawnQuaternion[i])) >= .01,
-          'PILOT_DRAWN_STEER_RESPONSE', { label, before, after });
-        ensure(after.mode === 1 && Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) >= 1,
-          'PILOT_FREE_MOTION_FLOOR', { label, before, after });
-        response.push({ label, input, delta });
-        if (label === 'left') await capture(row, 'mouse-aim-left');
+        await page.mouse.move(640 + x, 360 + y); await step(1);
+        const deflect = await read();
+        if (label === 'left') await capture(row, `${preset}-deflect`);
+        await step(5); const held = await read();
+        const inputAxis = axis === 'yaw' ? 'yawRate' : 'pitchRate';
+        ensure(sign * held.input[inputAxis] >= .99, 'PILOT_STICK_HELD_DEMAND_FLOOR', { preset, label, held });
+        const delta = axis === 'yaw' ? angle(held.yaw, before.yaw) : held.pitch - before.pitch;
+        ensure(sign * delta >= .01, 'PILOT_STICK_RESPONSE_FLOOR', { preset, label, delta, before, held });
+        ensure(Math.hypot(...held.drawnQuaternion.map((value, i) => value - before.drawnQuaternion[i])) >= .01,
+          'PILOT_DRAWN_STEER_RESPONSE', { preset, label, before, held });
+        ensure(held.mode === 1 && Math.hypot(held.x - before.x, held.y - before.y, held.z - before.z) >= 1,
+          'PILOT_FREE_MOTION_FLOOR', { preset, label, before, held });
+        if (axis === 'yaw') {
+          ensure(sign * -held.bank >= .01, 'PILOT_AUTO_BANK_FLOOR', { preset, label, held });
+          ensure(Math.abs(angle(held.orbitYaw, before.orbitYaw)) <= 1e-6,
+            'PILOT_STEERING_HAS_NO_INDEPENDENT_ORBIT', { preset, label, before, held });
+          ensure(Math.abs(angle(held.cameraYaw, held.yaw)) <= .12,
+            'PILOT_CAMERA_FOLLOWS_NOSE', { preset, label, held });
+          ensure(sign * angle(held.cameraYaw, before.cameraYaw) >= .002,
+            'PILOT_CAMERA_TURN_FLOOR', { preset, label, before, held });
+        }
+        if (label === 'left') await capture(row, `${preset}-hold`);
+        await page.mouse.up(); await step(1); const release = await read();
+        const firstReleaseDelta = axis === 'yaw' ? angle(release.yaw, held.yaw) : release.pitch - held.pitch;
+        let prior = release, lastReleaseDelta = firstReleaseDelta;
+        for (let tick = 0; tick < 8; tick++) {
+          await step(1); const sample = await read();
+          lastReleaseDelta = axis === 'yaw' ? angle(sample.yaw, prior.yaw) : sample.pitch - prior.pitch;
+          prior = sample;
+        }
+        ensure(sign * firstReleaseDelta >= .001, 'PILOT_RELEASE_TURN_FLOOR', { preset, label, firstReleaseDelta });
+        ensure(sign * lastReleaseDelta >= 0 && Math.abs(lastReleaseDelta) < Math.abs(firstReleaseDelta) * .4,
+          'PILOT_RELEASE_EASE_OUT', { preset, label, firstReleaseDelta, lastReleaseDelta });
+        ensure(Math.abs(prior.input[inputAxis]) < Math.abs(release.input[inputAxis]) * .4,
+          'PILOT_RELEASE_INPUT_EASE_OUT', { preset, label, release, last: prior });
+        if (label === 'left') await capture(row, `${preset}-release`);
+        const settleTicks = preset === 'legacy' || label === 'down' ? 24 : 0;
+        if (settleTicks > 0) await step(settleTicks);
+        return { preset, label, delta, firstReleaseDelta, lastReleaseDelta, settleTicks, before, deflect, held, release, afterReleaseTail: await read() };
+      };
+      for (const [label, x, y, axis, sign] of [['left', -160, 0, 'yaw', 1], ['right', 160, 0, 'yaw', -1],
+        ['up', 0, -160, 'pitch', 1], ['down', 0, 160, 'pitch', -1]]) {
+        response.push(await drag('mouse', label, x, y, axis, sign));
       }
-      await page.mouse.move(640, 360);
-      await page.locator('.skyriver-hud__preset').click(); await step(1);
+      const lookBefore = await read();
+      await page.mouse.move(640, 360); await page.mouse.down({ button: 'middle' });
+      await page.mouse.move(760, 390); await step(4); const lookHeld = await read();
+      await page.mouse.up({ button: 'middle' }); await step(24); const lookReturned = await read();
+      ensure(Math.abs(angle(lookHeld.cameraYaw, lookBefore.cameraYaw)) >= .01,
+        'PILOT_FREE_LOOK_FLOOR', { lookBefore, lookHeld });
+      ensure(Math.abs(angle(lookReturned.cameraYaw, lookReturned.yaw)) <= .08,
+        'PILOT_FREE_LOOK_RETURN', { lookHeld, lookReturned });
+      await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').click(); await step(1);
       const legacyHelp = await page.locator('.skyriver-hud__hint-desktop').innerText();
       ensure(/wasd/i.test(legacyHelp) && /shift z/i.test(legacyHelp), 'PILOT_LEGACY_HELP', legacyHelp);
-      await capture(row, 'keyboard-before');
+      const legacyDrag = await drag('legacy', 'left', -160, 0, 'yaw', 1);
       const legacy = [];
       for (const key of ['KeyA', 'KeyD', 'KeyW', 'KeyS']) {
         const before = await read();
         await page.keyboard.down(key); await step(LIMITS.responseTicks / 2); await page.keyboard.up(key);
         const after = await read(), axis = ['KeyA', 'KeyD'].includes(key) ? 'yaw' : 'pitch';
-        const delta = after[axis] - before[axis] - (axis === 'yaw' ? Math.round(after[axis] - before[axis]) : 0);
+        const delta = axis === 'yaw' ? angle(after.yaw, before.yaw) : after.pitch - before.pitch;
         const sign = ['KeyA', 'KeyW'].includes(key) ? 1 : -1;
         ensure(sign * delta >= .01, 'PILOT_LEGACY_STEER_FLOOR', { key, delta });
         ensure(Math.hypot(...after.drawnQuaternion.map((value, i) => value - before.drawnQuaternion[i])) >= .01,
           'PILOT_DRAWN_STEER_RESPONSE', { key, before, after });
         ensure(after.mode === 1 && Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) >= 1,
           'PILOT_FREE_MOTION_FLOOR', { key, before, after });
-        legacy.push({ key, delta });
-        if (key === 'KeyA') await capture(row, 'keyboard-left');
+        legacy.push({ key, delta, before, after });
       }
-      await page.locator('.skyriver-hud__preset').click(); await page.mouse.move(640, 360); await step(1);
+      await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').click(); await page.mouse.move(640, 360); await step(1);
       ensure(/mouse/i.test(await page.locator('.skyriver-hud__hint-desktop').innerText()), 'PILOT_PRESET_HELP_REFRESH', {});
-      return { help, response, legacyHelp, legacy };
+      return { handoffTicks, handoff, help, response, freeLook: { before: lookBefore, held: lookHeld, returned: lookReturned }, legacyHelp, legacyDrag, legacy,
+        cameraMeasurement: 'Real Three camera forward yaw and lens position; real hull bank; simulator orbit remains fixed during drag.' };
     });
     await scenario(2, async () => {
+      await page.locator('.skyriver-hud__bindings-toggle').click();
+      const throttleBinding = page.locator('.skyriver-hud__bindings button[data-action="throttleUp"]');
+      await throttleBinding.click(); await page.keyboard.press('KeyT');
+      await page.keyboard.down('KeyW'); await step(1);
+      const oldBindingInput = await page.evaluate(() => window.__skyriver.session.peekInput());
+      await page.keyboard.up('KeyW');
+      await page.keyboard.down('KeyT'); await step(1);
+      const newBindingInput = await page.evaluate(() => window.__skyriver.session.peekInput());
+      await page.keyboard.up('KeyT');
+      ensure(oldBindingInput.throttle === 0 && newBindingInput.throttle === 1,
+        'PILOT_REBIND_EFFECTIVE', { oldBindingInput, newBindingInput });
+      await throttleBinding.click(); await page.keyboard.press('KeyW');
+      await page.keyboard.down('KeyW'); await step(1);
+      const restoredBindingInput = await page.evaluate(() => window.__skyriver.session.peekInput());
+      await page.keyboard.up('KeyW');
+      ensure(restoredBindingInput.throttle === 1, 'PILOT_REBIND_RESTORED', restoredBindingInput);
+      await page.locator('.skyriver-hud__bindings-toggle').click();
+      await page.mouse.click(640, 360); await step(1);
+      const rebind = { action: 'throttleUp', oldCode: 'KeyW', newCode: 'KeyT', oldBindingInput, newBindingInput, restoredBindingInput };
       const response = [];
       for (const key of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'KeyC']) {
         const before = await page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight }));
@@ -216,7 +287,19 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
       ensure(brake.input.brake && !brake.input.boost && brake.frame.flight.boostT === 0 &&
         brake.frame.flight.speed < after.frame.flight.speed - 10, 'PILOT_BRAKE_RESPONSE', { after, brake });
       await page.keyboard.up('Control'); await page.keyboard.up('Shift'); await page.keyboard.up('KeyW');
-      return { response, before, after, brake };
+      await page.keyboard.down('Alt'); await step(1);
+      const altBrake = await page.evaluate(() => ({ frame: window.__pilot.trace.at(-1), input: window.__skyriver.session.peekInput() }));
+      ensure(altBrake.input.brake && !altBrake.input.boost && altBrake.input.throttle === -1,
+        'PILOT_ALT_BRAKE', altBrake);
+      await page.keyboard.up('Alt');
+      const debugBefore = await page.evaluate(() => window.__skyriver.hud.debugVisible);
+      await page.keyboard.press('F3');
+      const debugHeld = await page.evaluate(() => window.__skyriver.hud.debugVisible);
+      await page.keyboard.press('F3');
+      const debugReturned = await page.evaluate(() => window.__skyriver.hud.debugVisible);
+      ensure(debugHeld !== debugBefore && debugReturned === debugBefore,
+        'PILOT_F3_TOGGLE', { debugBefore, debugHeld, debugReturned });
+      return { rebind, response, before, after, brake, altBrake, debug: { before: debugBefore, held: debugHeld, returned: debugReturned } };
     });
     await scenario(3, async () => {
       const contact = await page.evaluate(() => window.__pilot.building());
@@ -280,7 +363,7 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
     await scenario(6, async () => {
       await page.keyboard.press('KeyM'); await step(3);
       const before = await page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight }));
-      await page.mouse.move(640, 0);
+      await page.mouse.move(640, 360); await page.mouse.down(); await page.mouse.move(640, 200);
       await page.keyboard.down('KeyW');
       let ceilingFrames = 0, last;
       for (let batch = 0; batch < 100; batch++) {
@@ -289,7 +372,7 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
         ensure(last.flight.y <= bounds.maxY + 1e-5, 'PILOT_VOLUME_CEILING', { last, bounds });
         if (Math.abs(last.flight.y - bounds.maxY) <= 1e-5) { ceilingFrames++; if (ceilingFrames >= 3) break; }
       }
-      await page.keyboard.up('KeyW'); await page.mouse.move(640, 360);
+      await page.keyboard.up('KeyW'); await page.mouse.up(); await page.mouse.move(640, 360);
       ensure(ceilingFrames >= 3 && last.flight.y - before.y >= 1, 'PILOT_CLAMP_REGIME_FLOOR', { before, last, ceilingFrames });
       return { before, last, ceilingFrames, bounds: await page.evaluate(() => window.__pilot.bounds) };
     });

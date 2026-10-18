@@ -5,7 +5,7 @@
   "oldFixtureCommit": "1b6dc5c02b09f3f41fa5ccb7bfdd48794677a525",
   "oldCitySourceSha256": "c21b0bab5f530a5441d1f5277fb1176c4ba4e8bb5233a070621b779becdfaf2b",
   "reason": "The pinned transcendental profile changes factory scalar values. Hash and branch calculations can amplify them. The source162 cy delta is119.73583984375 m. This is a named input migration, not a tolerance change.",
-  "boundSourceManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+  "boundSourceManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -49,13 +49,13 @@
     },
     {
       "path": "src/controls.ts",
-      "sha256": "7f542150fa7379545b4710635f57564defe37aff45cd23ed2027f11145999150",
-      "byteLength": 3110
+      "sha256": "5b1197dc837188359ac409aafb210ac063e5a2e80a4f09214490dc6c5a92ce37",
+      "byteLength": 7395
     },
     {
       "path": "src/main.ts",
-      "sha256": "ce73d63ee89770ecfabac406864aac05769e604fe340e558c2845320ab09d6d6",
-      "byteLength": 64508
+      "sha256": "5693f59146901ed9a0d0abaa8f4ca23eefeb4081bd1320fed8ae2029ed400750",
+      "byteLength": 70523
     },
     {
       "path": "src/render/atmosphere.ts",
@@ -79,8 +79,8 @@
     },
     {
       "path": "src/render/city.ts",
-      "sha256": "074fd4a01faf33a4d8440135980f79f90504360b5fa6297dd03a86608b8c35b9",
-      "byteLength": 153860
+      "sha256": "e5bdbbfe359a5bb3a7cff09a50338e4f1dbedccc726a27660f27f848c8462214",
+      "byteLength": 153961
     },
     {
       "path": "src/render/citySnapshotCodec.ts",
@@ -146,6 +146,11 @@
       "path": "src/render/lightHandover.ts",
       "sha256": "4dbdcf0c0d3eb6a86fac024a54ce3a8e928b033fa545214cb2a725f8443cf6ea",
       "byteLength": 10906
+    },
+    {
+      "path": "src/render/mouseFlight.ts",
+      "sha256": "d4756bb9981227813d6a1412695f6d2a247125e21d4c452fdc01d57a04791fd4",
+      "byteLength": 6546
     },
     {
       "path": "src/render/presentationLayout.ts",
@@ -339,8 +344,8 @@
     },
     {
       "path": "src/ui/hud.ts",
-      "sha256": "e7768ae86fd98f9b5d47780b0a8c249c91ea5e24c546f45e1357c3f678734c87",
-      "byteLength": 23499
+      "sha256": "144ade8f3531891bbe46563e22d367b0fb4f0b3e9149a2ffb2e9bafe9670797f",
+      "byteLength": 23645
     },
     {
       "path": "src/ui/loadingVeil.ts",
@@ -442,7 +447,7 @@
     "sourceSha256": "d9e487487c2438337b50466b43067f1fc3096216264384f1da601b3546cbb2e9",
     "anchor": "  const sourceInventory = reconciliationD2.sourceInventory;",
     "anchorOccurrences": 1,
-    "boundSourceManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+    "boundSourceManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
     "boundSourceFiles": [
       {
         "path": "index.html",
@@ -486,13 +491,13 @@
       },
       {
         "path": "src/controls.ts",
-        "sha256": "7f542150fa7379545b4710635f57564defe37aff45cd23ed2027f11145999150",
-        "byteLength": 3110
+        "sha256": "5b1197dc837188359ac409aafb210ac063e5a2e80a4f09214490dc6c5a92ce37",
+        "byteLength": 7395
       },
       {
         "path": "src/main.ts",
-        "sha256": "ce73d63ee89770ecfabac406864aac05769e604fe340e558c2845320ab09d6d6",
-        "byteLength": 64508
+        "sha256": "5693f59146901ed9a0d0abaa8f4ca23eefeb4081bd1320fed8ae2029ed400750",
+        "byteLength": 70523
       },
       {
         "path": "src/render/atmosphere.ts",
@@ -516,8 +521,8 @@
       },
       {
         "path": "src/render/city.ts",
-        "sha256": "074fd4a01faf33a4d8440135980f79f90504360b5fa6297dd03a86608b8c35b9",
-        "byteLength": 153860
+        "sha256": "e5bdbbfe359a5bb3a7cff09a50338e4f1dbedccc726a27660f27f848c8462214",
+        "byteLength": 153961
       },
       {
         "path": "src/render/citySnapshotCodec.ts",
@@ -583,6 +588,11 @@
         "path": "src/render/lightHandover.ts",
         "sha256": "4dbdcf0c0d3eb6a86fac024a54ce3a8e928b033fa545214cb2a725f8443cf6ea",
         "byteLength": 10906
+      },
+      {
+        "path": "src/render/mouseFlight.ts",
+        "sha256": "d4756bb9981227813d6a1412695f6d2a247125e21d4c452fdc01d57a04791fd4",
+        "byteLength": 6546
       },
       {
         "path": "src/render/presentationLayout.ts",
@@ -776,8 +786,8 @@
       },
       {
         "path": "src/ui/hud.ts",
-        "sha256": "e7768ae86fd98f9b5d47780b0a8c249c91ea5e24c546f45e1357c3f678734c87",
-        "byteLength": 23499
+        "sha256": "144ade8f3531891bbe46563e22d367b0fb4f0b3e9149a2ffb2e9bafe9670797f",
+        "byteLength": 23645
       },
       {
         "path": "src/ui/loadingVeil.ts",
@@ -876,16 +886,16 @@
     "processes": 2,
     "equalBytes": true,
     "inputAnalysisSha256": "69ac125ab3f1246cb25bc2f45d4ce149a87968b03e1d408f4d4e8a2a5e649b18",
-    "canonicalFixtureSha256": "ba8ad3d48cd339026a7053b71a9c2d4d727f7ff6ab17a2c9c13abf7cdc09da4f",
+    "canonicalFixtureSha256": "b053f03d8f19d4e665ff36eeef8417a89a286013ed7e3483d2c89668e941df5d",
     "historicalCanonicalFixtureSha256": "cb290f62166167a310427dc6ebea2583a7fa93858d17e96919ee6038f05c05aa",
     "sourceRebindingReceipt": {
       "schema": "r36/t3-source-rebinding/v1",
-      "stage": "world-rain-continuity",
-      "priorD3ManifestDigest": "12bb2a7b5f44d8a96dafafafe2d55bb6346f8c8ad1a3cf64c561ed1b47724ce1",
-      "priorRetainedManifestDigest": "12bb2a7b5f44d8a96dafafafe2d55bb6346f8c8ad1a3cf64c561ed1b47724ce1",
-      "currentManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+      "stage": "controls-v2-rain-integration",
+      "priorD3ManifestDigest": "3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53",
+      "priorRetainedManifestDigest": "3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53",
+      "currentManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
       "sourceRebindCount": 4,
-      "sourceManifestRecordCount": 85,
+      "sourceManifestRecordCount": 86,
       "sourceReboundPaths": [
         "src/render/atmosphere.ts",
         "src/render/city.ts",

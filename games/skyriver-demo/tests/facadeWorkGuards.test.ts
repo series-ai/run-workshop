@@ -9,13 +9,14 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 const historicalFragmentSha256 = '9954721a1569b21380a08890098a651b32273f216869bd8572fdbd63e1e8cdc3';
 const pins = [
   ['hero-light-breakup', '437682c25e8b52bb73a9f105eefa417317a33e246224c7693d39ece25e18f5cc', 'e99dbf9f53a3e86b44f623c851ca9b377ef9138ccaae0d0cd22123cb555157bf'],
+  ['pristine-material-fill', 'c2551ce25d8cdc0c2cf0ddba31331a698181336fec2ea15ed605daa35d5e7545', '2b831edfb9211e0d97b2761168a45d91e04c59ecebb70dd4eb3dbc5babf5d43b'],
 ] as const;
 
 describe('facade work receipt', () => {
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('pins the selected original and guarded shader blocks independently', () => {
-    expect(receipt.blocks.length, 'LAB-FACADE-WORK-RECEIPT-BLOCK-FLOOR').toBeGreaterThanOrEqual(1);
-    expect(receipt.blocks.length).toBe(1);
+    expect(receipt.blocks.length, 'LAB-FACADE-WORK-RECEIPT-BLOCK-FLOOR').toBeGreaterThanOrEqual(2);
+    expect(receipt.blocks.length).toBe(2);
     expect(receipt.schema).toBe('facade-work-guards/v1');
     for (const [index, [id, originalSha256, guardedSha256]] of pins.entries()) {
       const block = receipt.blocks[index]!;
@@ -39,15 +40,15 @@ describe('facade work receipt', () => {
       expect(source).not.toContain(block.original);
       guardedBlocks += 1;
     }
-    expect(guardedBlocks, 'LAB-FACADE-WORK-ACTUAL-GUARD-FLOOR').toBeGreaterThanOrEqual(1);
+    expect(guardedBlocks, 'LAB-FACADE-WORK-ACTUAL-GUARD-FLOOR').toBeGreaterThanOrEqual(2);
     expect(hash(restoreHistoricalFarFacade(source, 'towerFragment'))).toBe(historicalFragmentSha256);
   });
 
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('restores only the selected exact approved delta in each combination', () => {
     const original = restoreHistoricalFacadeWork(SKYRIVER_CITY_SHADER_SOURCE.towerFragment, 'towerFragment');
-    const combinations = [0, 1];
-    expect(combinations.length, 'LAB-FACADE-WORK-APPROVED-COMBINATION-FLOOR').toBeGreaterThanOrEqual(2);
+    const combinations = [0, 1, 2, 3];
+    expect(combinations.length, 'LAB-FACADE-WORK-APPROVED-COMBINATION-FLOOR').toBeGreaterThanOrEqual(4);
     expect(original.length, 'LAB-FACADE-WORK-CONTROL-SHADER-BYTE-FLOOR').toBeGreaterThanOrEqual(10000);
     for (const combination of combinations) {
       let candidate = original;
@@ -63,6 +64,8 @@ describe('facade work receipt', () => {
   it.each([
     ['hero-light-breakup', 'if ( response > 0.0 )', 'if ( response > 0.001 )'],
     ['hero-light-breakup', 'response * lightBreakup( vWorldPos, blade.x * 0.01 + blade.z * 0.007 )', 'response * 0.99 * lightBreakup( vWorldPos, blade.x * 0.01 + blade.z * 0.007 )'],
+    ['pristine-material-fill', 'mix( 0.5, 1.0, detail )', 'mix( 0.6, 1.0, detail )'],
+    ['pristine-material-fill', 'mix( 0.5, 1.0, detail )', 'mix( 0.5, 1.0, fineDetail )'],
   ] as const)('rejects an unapproved guard change in %s', (id, from, to) => {
     const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
     expect(source.length, 'LAB-FACADE-WORK-NEGATIVE-CONTROL-SOURCE-FLOOR').toBeGreaterThanOrEqual(10000);
@@ -71,6 +74,20 @@ describe('facade work receipt', () => {
     const changed = source.replace(from, to);
     expect(() => restoreHistoricalFarFacade(changed, 'towerFragment')).toThrow(`FACADE_WORK_GUARD_DELTA_CHANGED:${id}`);
   });
+
+  // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
+  it.each(['hero-light-breakup', 'pristine-material-fill'] as const)(
+    'rejects a missing or duplicate exact block for %s', id => {
+      const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
+      const block = receipt.blocks.find(candidate => candidate.id === id)!;
+      expect(source.length, 'LAB-FACADE-WORK-BLOCK-CONTROL-SOURCE-FLOOR').toBeGreaterThanOrEqual(10000);
+      expect(block.guarded.length, 'LAB-FACADE-WORK-BLOCK-CONTROL-BYTE-FLOOR').toBeGreaterThanOrEqual(100);
+      expect(source.split(block.guarded)).toHaveLength(2);
+      const missing = source.replace(block.guarded, '');
+      const duplicate = source.replace(block.guarded, block.guarded + block.guarded);
+      expect(() => restoreHistoricalFarFacade(missing, 'towerFragment')).toThrow(`FACADE_WORK_GUARD_DELTA_CHANGED:${id}`);
+      expect(() => restoreHistoricalFarFacade(duplicate, 'towerFragment')).toThrow(`FACADE_WORK_GUARD_DELTA_CHANGED:${id}`);
+    });
 
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('preserves common shader mutations outside the approved blocks', () => {

@@ -7,7 +7,7 @@ import retainedFixture from './fixtures/r36-retained-c6-d3-migration.json';
 
 type Receipt = typeof legacyFixture.freshCaptureProof.sourceRebindingReceipt;
 type Stage = 'open-city-t3-s1' | 'open-city-t3-s2' | 'open-city-t3-s3' | 'open-city-t4-traffic-webs'
-  | 'city-lighting-continuity' | 'world-rain-continuity' | 'world-facade-selection' | 'facade-work-budget';
+  | 'controls-v2-rain-integration' | 'city-lighting-continuity' | 'world-rain-continuity' | 'world-facade-selection' | 'facade-work-budget';
 interface StageLineage {
   stage: Stage;
   manifestDigest: string;
@@ -305,7 +305,7 @@ describe('volume recorder stage lineage', () => {
     expect(receipts).toHaveLength(3);
     for (const receipt of receipts) {
       expect(receipt.schema).toBe('r36/t3-source-rebinding/v1');
-      expect(receipt.stage).toMatch(/^(open-city-t3-s[123]|open-city-t4-traffic-webs|city-lighting-continuity|world-rain-continuity|world-facade-selection|facade-work-budget)$/);
+      expect(receipt.stage).toMatch(/^(open-city-t3-s[123]|open-city-t4-traffic-webs|city-lighting-continuity|world-rain-continuity|world-facade-selection|facade-work-budget|controls-v2-rain-integration)$/);
       expect(receipt.currentManifestDigest).toBe(s1Digest);
       expect(receipt.verification.freshProcesses).toBe(2);
       expect(receipt.verification.equalBytes).toBe(true);
@@ -633,7 +633,39 @@ const { DECLARED_DELTA_REGISTRY } = require('../tools/record-volume-migrations.c
   DECLARED_DELTA_REGISTRY: Record<string, DeclaredDeltaEntry>;
 };
 
+const controlsV2PriorDigest = '0ccc4a59c53bc43100602fb44807fe8de8f61a609a04391f7c362a899beceef0';
+const controlsV2ChangedPaths = ['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'];
+const controlsV2AddedPath = 'src/render/mouseFlight.ts';
+const controlsV2Paths = [...controlsV2ChangedPaths, controlsV2AddedPath].sort();
+const controlsV2Digest = createHash('sha256').update('volume-recorder-controls-v2').digest('hex');
+const protectedSimPaths = ['src/sim/systems.ts', 'src/sim/systemsCore.ts', 'src/sim/session.ts',
+  'src/sim/input.ts', 'src/sim/identity.ts', 'src/sim/module-manifest.ts'];
+
+function controlsV2Delta() {
+  const previousRows = [...controlsV2ChangedPaths, ...protectedSimPaths, 'src/world/cityGeometry.ts'].map(path => ({
+    path, sha256: '1'.repeat(64), byteLength: 10,
+  }));
+  const records = previousRows.map(row => controlsV2ChangedPaths.includes(row.path)
+    ? { ...row, sha256: '2'.repeat(64), byteLength: 11 } : { ...row });
+  records.push({ path: controlsV2AddedPath, sha256: '3'.repeat(64), byteLength: 12 });
+  const priorReceipt = structuredClone(legacyFixture.freshCaptureProof.sourceRebindingReceipt);
+  priorReceipt.stage = 'open-city-t4-traffic-webs';
+  priorReceipt.currentManifestDigest = controlsV2PriorDigest;
+  return { previousRows, manifest: { digest: controlsV2Digest, records }, priorReceipt };
+}
+
+
 const expectedRegistryFamilies = {
+  'controls-v2': {
+    scope: 'delta', stage: 'open-city-t4-traffic-webs',
+    priorDigest: controlsV2PriorDigest,
+    changedPaths: controlsV2ChangedPaths, addedPaths: [controlsV2AddedPath], paths: controlsV2Paths,
+  },
+  'controls-v2-rain-integration': {
+    scope: 'stage', stage: 'controls-v2-rain-integration', previous: 'open-city-t4-traffic-webs',
+    priorDigest: '3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53',
+    paths: ['src/render/atmosphere.ts', 'src/render/city.ts', 'src/render/scene.ts', 'src/render/volumeFog.ts'],
+  },
   't4-controls': {
     scope: 'delta',
     stage: 'open-city-t4-traffic-webs',
@@ -856,4 +888,91 @@ describe('declared source delta registry', () => {
       }
       expect(() => assertStageLineage(lineage(stage, 'open-city-t3-s2', s2Digest, s3Digest))).toThrow();
     });
+});
+
+describe('volume recorder Controls V2 presentation source delta', () => {
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('accepts only the declared three changed files and one new presentation module', () => {
+    const input = controlsV2Delta();
+    const result = assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs');
+    expect(result.paths.length, 'LAB-CONTROLS-V2-DECLARATION: four declared source paths').toBe(4);
+    expect(result.paths).toEqual(controlsV2Paths);
+    expect(result.isRepeat).toBe(false);
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it.each(['open-city-t3-s1', 'open-city-t3-s2', 'open-city-t3-s3'] as const)('rejects the declaration at stage %s', stage => {
+    const input = controlsV2Delta();
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, stage)).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it.each(['open-city-t3-s1', 'open-city-t3-s2', 'open-city-t3-s3'] as const)('rejects prior receipt stage %s', stage => {
+    const input = controlsV2Delta();
+    input.priorReceipt.stage = stage;
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('rejects the wrong prior digest or a missing prior receipt', () => {
+    const input = controlsV2Delta();
+    input.priorReceipt.currentManifestDigest = s2Digest;
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, undefined, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it.each(controlsV2ChangedPaths)('rejects an omitted change to %s', path => {
+    const input = controlsV2Delta();
+    const original = input.previousRows.find(row => row.path === path)!;
+    input.manifest.records = input.manifest.records.map(row => row.path === path ? { ...original } : row);
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('rejects a missing or different new presentation module', () => {
+    const missing = controlsV2Delta();
+    missing.manifest.records = missing.manifest.records.filter(row => row.path !== controlsV2AddedPath);
+    expect(() => assertSourceDelta(missing.previousRows, missing.manifest, missing.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+    const different = controlsV2Delta();
+    different.manifest.records.find(row => row.path === controlsV2AddedPath)!.path = 'src/render/otherFlight.ts';
+    expect(() => assertSourceDelta(different.previousRows, different.manifest, different.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('rejects an extra source addition, removal, or changed city source', () => {
+    const added = controlsV2Delta();
+    added.manifest.records.push({ path: 'src/render/trafficWebs.ts', sha256: '4'.repeat(64), byteLength: 13 });
+    expect(() => assertSourceDelta(added.previousRows, added.manifest, added.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+    const removed = controlsV2Delta();
+    removed.manifest.records = removed.manifest.records.filter(row => row.path !== 'src/world/cityGeometry.ts');
+    expect(() => assertSourceDelta(removed.previousRows, removed.manifest, removed.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+    const changed = controlsV2Delta();
+    changed.manifest.records.find(row => row.path === 'src/world/cityGeometry.ts')!.sha256 = '4'.repeat(64);
+    expect(() => assertSourceDelta(changed.previousRows, changed.manifest, changed.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it.each(protectedSimPaths)('rejects mutation of protected simulation source %s', path => {
+    const input = controlsV2Delta();
+    input.manifest.records.find(row => row.path === path)!.sha256 = '4'.repeat(64);
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
+
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('accepts an exact idempotent repeat and rejects a different repeat digest or stage', () => {
+    const input = controlsV2Delta();
+    input.previousRows = input.manifest.records.map(row => ({ ...row }));
+    input.priorReceipt.currentManifestDigest = input.manifest.digest;
+    input.priorReceipt.sourceReboundPaths = [...controlsV2Paths];
+    const result = assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs');
+    expect(result.paths.length, 'LAB-CONTROLS-V2-REPEAT: four retained source paths').toBe(4);
+    expect(result.paths).toEqual(controlsV2Paths);
+    expect(result.isRepeat).toBe(true);
+    input.priorReceipt.currentManifestDigest = controlsV2PriorDigest;
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+    input.priorReceipt.currentManifestDigest = input.manifest.digest;
+    input.priorReceipt.stage = 'open-city-t3-s2';
+    expect(() => assertSourceDelta(input.previousRows, input.manifest, input.priorReceipt, 'open-city-t4-traffic-webs')).toThrow();
+  });
 });
