@@ -41,13 +41,13 @@
   },
   {
     "path": "src/controls.ts",
-    "sha256": "5b1197dc837188359ac409aafb210ac063e5a2e80a4f09214490dc6c5a92ce37",
-    "byteLength": 7395
+    "sha256": "67b041378531a40dbd464a1af6b79ea1d2001d93bbea2a2516c9a32883df2c88",
+    "byteLength": 7867
   },
   {
     "path": "src/main.ts",
-    "sha256": "5693f59146901ed9a0d0abaa8f4ca23eefeb4081bd1320fed8ae2029ed400750",
-    "byteLength": 70523
+    "sha256": "1f0ea68f3ec23508d63469fc78a8365377a65b11706a4626d7bdd21099f5c82f",
+    "byteLength": 73984
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -335,9 +335,14 @@
     "byteLength": 45833
   },
   {
+    "path": "src/touch.ts",
+    "sha256": "498244e671c1b2ee927fcb13e466751ae6abcfbb190a736cbacd8c849940fd1b",
+    "byteLength": 11108
+  },
+  {
     "path": "src/ui/hud.ts",
-    "sha256": "144ade8f3531891bbe46563e22d367b0fb4f0b3e9149a2ffb2e9bafe9670797f",
-    "byteLength": 23645
+    "sha256": "bda52dae88cf04b2e08229ff95c7fad5bb77d09e51567767ed87a743881ebf37",
+    "byteLength": 25744
   },
   {
     "path": "src/ui/loadingVeil.ts",

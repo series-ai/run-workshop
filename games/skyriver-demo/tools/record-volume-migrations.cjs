@@ -603,5 +603,11 @@ async function main(argv) {
     note: 'The original capture receipts remain historical. The new receipt records source rebinding and two fresh source-derived checks.' }, null, 2));
 }
 
-module.exports = { DECLARED_DELTA_REGISTRY, assertStageLineage, assertSourceDelta, rebindAuthoringVerifier };
+module.exports = {
+  DECLARED_DELTA_REGISTRY,
+  assertStageLineage,
+  assertSourceDelta,
+  rebindAuthoringVerifier,
+  freshVerification,
+};
 if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.stack || error); process.exitCode = 1; });

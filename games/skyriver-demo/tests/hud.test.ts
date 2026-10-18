@@ -35,7 +35,8 @@ describe('HUD mode-aware help contracts', () => {
     expect(fullDesktop).not.toContain('throttle in free flight');
 
     const touch = formatModeHelpTouch(0);
-    expect(touch).toContain('orbit camera');
+    expect(touch).toContain('two finger drag: camera');
+    expect(touch).toContain('one finger or release: camera returns slowly');
     expect(touch).toContain('mode: switch to free flight');
     expect(touch).not.toContain('drag: steer');
 
@@ -56,8 +57,11 @@ describe('HUD mode-aware help contracts', () => {
     expect(fullDesktop).toContain('m back to autopilot');
 
     const touch = formatModeHelpTouch(1);
-    expect(touch).toContain('drag: steer');
-    expect(touch).toContain('hold low: boost');
+    expect(touch).toContain('one finger drag: steer');
+    expect(touch).toContain('two finger drag: camera');
+    expect(touch).toContain('boost: button');
+    expect(touch).toContain('tap: no flight action');
+    expect(touch).toContain('one finger or release: camera returns slowly');
     expect(touch).toContain('mode: back to autopilot');
 
     const toggleHint = formatModeToggleHint(1);
@@ -282,7 +286,7 @@ describe('HUD live DOM flip on mode toggle', () => {
     expect(badge?.classList.contains('skyriver-hud__badge--mode-freefly')).toBe(false);
     expect(modeHint?.getAllText()).toBe('press m for free flight');
     expect(hintDesktop?.getAllText()).toContain('wasd orbit camera');
-    expect(hintTouch?.textContent).toBe('drag: orbit camera · mode: switch to free flight');
+    expect(hintTouch?.textContent).toBe('two finger drag: camera · one finger or release: camera returns slowly · hold low: boost · mode: switch to free flight to steer');
 
     const freeFlightState: SkyriverHudState = {
       mode: 1,
@@ -299,7 +303,7 @@ describe('HUD live DOM flip on mode toggle', () => {
     expect(modeHint?.getAllText()).toBe('press m for autopilot');
     expect(hintDesktop?.getAllText()).toContain('wasd steer');
     expect(hintDesktop?.getAllText()).toContain('b boost');
-    expect(hintTouch?.textContent).toBe('drag: steer · hold low: boost · mode: back to autopilot');
+    expect(hintTouch?.textContent).toBe('one finger drag: steer · two finger drag: camera · boost: button · tap: no flight action · one finger or release: camera returns slowly · mode: back to autopilot');
 
     const autopilotState: SkyriverHudState = {
       mode: 0,
@@ -315,7 +319,7 @@ describe('HUD live DOM flip on mode toggle', () => {
     expect(badge?.classList.contains('skyriver-hud__badge--mode-freefly')).toBe(false);
     expect(modeHint?.getAllText()).toBe('press m for free flight');
     expect(hintDesktop?.getAllText()).toContain('wasd orbit camera');
-    expect(hintTouch?.textContent).toBe('drag: orbit camera · mode: switch to free flight');
+    expect(hintTouch?.textContent).toBe('two finger drag: camera · one finger or release: camera returns slowly · hold low: boost · mode: switch to free flight to steer');
 
     const pausedState: SkyriverHudState = {
       ...autopilotState,

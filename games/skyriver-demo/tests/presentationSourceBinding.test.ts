@@ -1,0 +1,278 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import legacy from './fixtures/r36-d3-legacy-input-migration.json';
+
+interface SourceRow { path: string; sha256: string; byteLength: number; }
+interface Manifest { records: SourceRow[]; digest: string; }
+type JsonObject = Record<string, unknown>;
+const require = createRequire(import.meta.url);
+const binding: {
+  assertPresentationDelta(before: unknown, current: unknown): unknown;
+  assertPresentationSourceBinding(before: unknown, digest: unknown, receipt?: unknown): string;
+} = require('../tools/presentation-source-binding.cjs');
+const snapshot: { computeSourceManifest(project: string): Manifest } = require('../tools/generate-city-snapshot.cjs');
+const project = fileURLToPath(new URL('..', import.meta.url));
+const PRIOR = '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8';
+const CURRENT = '5bb6f88809d690ba52bf3c0f7477e1bc33f46d83644c757bc13e8592e0419ebf';
+const LAYOUT = '8eb64309695b5d05339f1446ef08665d6b41b50eb60f6c9ed7c330d015230333';
+const PHYSICAL_RESULT = '2a36153de3187b3b5c1190945ef455b8951f4271411d5e4323286c907897fccb';
+const CHANGED = ['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'];
+const ADDED = ['src/touch.ts'];
+const CENSUS_FLOORS = [
+  ['legacySeedCount', 5], ['legacySourceCount', 69540],
+  ['authoringSeedCount', 5], ['authoringInputCount', 64],
+] as const;
+const malformedCensuses = CENSUS_FLOORS.flatMap(([field, minimum]) => [
+  { field, name: 'undefined', value: undefined },
+  { field, name: 'null', value: null },
+  { field, name: 'NaN', value: Number.NaN },
+  { field, name: 'string', value: String(minimum) },
+  { field, name: 'fraction', value: minimum + 0.5 },
+  { field, name: 'negative', value: -1 },
+  { field, name: 'infinity', value: Number.POSITIVE_INFINITY },
+]);
+const hash = (value: string | Uint8Array): string => createHash('sha256').update(value).digest('hex');
+
+function object(value: unknown): JsonObject {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw Error('TEST_RECEIPT_OBJECT');
+  return value as JsonObject;
+}
+function list(value: unknown): unknown[] {
+  if (!Array.isArray(value)) throw Error('TEST_RECEIPT_ARRAY');
+  return value;
+}
+function receipt(): JsonObject {
+  return object(JSON.parse(readFileSync(new URL('./fixtures/touch-presentation-source-receipt.json', import.meta.url), 'utf8')));
+}
+function current(): Manifest { return snapshot.computeSourceManifest(project); }
+function evidence(): JsonObject {
+  const value = receipt();
+  const proof = object(value.verification);
+  expect(legacy.boundSourceFiles.length, 'LAB-PRESENTATION-PRIOR-SOURCE-POPULATION').toBeGreaterThanOrEqual(86);
+  expect(current().records.length, 'LAB-PRESENTATION-CURRENT-SOURCE-POPULATION').toBeGreaterThanOrEqual(87);
+  expect(list(proof.processResults).length, 'LAB-PRESENTATION-FRESH-PROCESS-POPULATION').toBeGreaterThanOrEqual(2);
+  expect(proof.legacySeedCount, 'LAB-PRESENTATION-LEGACY-SEED-POPULATION').toBeGreaterThanOrEqual(5);
+  expect(proof.legacySourceCount, 'LAB-PRESENTATION-LEGACY-SOURCE-POPULATION').toBeGreaterThanOrEqual(69540);
+  expect(proof.authoringSeedCount, 'LAB-PRESENTATION-AUTHORING-SEED-POPULATION').toBeGreaterThanOrEqual(5);
+  expect(proof.authoringInputCount, 'LAB-PRESENTATION-AUTHORING-INPUT-POPULATION').toBeGreaterThanOrEqual(64);
+  return value;
+}
+function bind(value: unknown, rows: unknown = legacy.boundSourceFiles, digest: unknown = PRIOR): string {
+  return binding.assertPresentationSourceBinding(rows, digest, value);
+}
+function reseal(manifest: Manifest): Manifest {
+  manifest.digest = hash(JSON.stringify(manifest.records));
+  return manifest;
+}
+function rewriteResults(value: JsonObject, mutate: (result: JsonObject) => void): void {
+  const proof = object(value.verification);
+  for (const result of list(proof.processResults)) mutate(object(result));
+  proof.resultSha256 = hash(JSON.stringify(list(proof.processResults)[0]));
+}
+
+describe('touch presentation source receipt', () => {
+  it('binds the real source manifest to the exact historical predecessor', () => {
+    const value = evidence();
+    const manifest = current();
+    expect(hash(JSON.stringify(legacy.boundSourceFiles))).toBe(PRIOR);
+    expect(legacy.boundSourceManifestDigest).toBe(PRIOR);
+    expect(manifest.digest).toBe(CURRENT);
+    expect(manifest.records.length).toBe(87);
+    expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, manifest)).not.toThrow();
+    expect(bind(value)).toBe(PRIOR);
+    expect(binding.assertPresentationSourceBinding(legacy.boundSourceFiles, PRIOR)).toBe(PRIOR);
+    expect(binding.assertPresentationSourceBinding(manifest.records, manifest.digest)).toBe(CURRENT);
+  });
+
+  it('retains two equal process results with the complete physical census', () => {
+    const value = evidence();
+    const proof = object(value.verification);
+    const results = list(proof.processResults);
+    expect(proof.freshProcesses).toBe(2);
+    expect(results.length).toBe(2);
+    expect(results[0]).toEqual(results[1]);
+    expect(proof.resultSha256).toBe(hash(JSON.stringify(results[0])));
+    expect(proof.resultSha256).toBe(PHYSICAL_RESULT);
+    expect(proof.resultSha256).toBe(legacy.freshCaptureProof.sourceRebindingReceipt.verification.resultSha256);
+    expect(proof.physicalLayoutSignature).toBe(LAYOUT);
+    for (const result of results) {
+      const row = object(result);
+      expect(row.layoutSignature).toBe(LAYOUT);
+      expect(row.legacySeedCount, 'LAB-PRESENTATION-PROCESS-LEGACY-SEEDS').toBeGreaterThanOrEqual(5);
+      expect(row.legacySourceCount, 'LAB-PRESENTATION-PROCESS-LEGACY-SOURCES').toBeGreaterThanOrEqual(69540);
+      expect(row.authoringSeedCount, 'LAB-PRESENTATION-PROCESS-AUTHORING-SEEDS').toBeGreaterThanOrEqual(5);
+      expect(row.authoringInputCount, 'LAB-PRESENTATION-PROCESS-AUTHORING-INPUTS').toBeGreaterThanOrEqual(64);
+    }
+  });
+
+  it('declares exactly the three changed files and one new touch file', () => {
+    const value = evidence();
+    expect(value.schema).toBe('touch/presentation-source-successor/v1');
+    expect(value.family).toBe('touch-controls');
+    expect(value.priorDigest).toBe(PRIOR);
+    expect(value.currentDigest).toBe(CURRENT);
+    expect(value.currentRecordCount).toBe(87);
+    const declaration = object(value.declaration);
+    expect(declaration.family).toBe('touch-controls');
+    expect(declaration.changedPaths).toEqual(CHANGED);
+    expect(declaration.addedPaths).toEqual(ADDED);
+    expect(declaration.removedPaths).toEqual([]);
+    expect(declaration.unchangedCount).toBe(83);
+    expect(value.currentManifest).toEqual(current().records);
+  });
+
+  it.each(CHANGED.concat(ADDED))('rejects an altered current receipt hash for %s', path => {
+    const value = evidence();
+    const row = list(value.currentManifest).map(object).find(row => row.path === path);
+    if (!row) throw Error('TEST_CURRENT_SOURCE_MISSING:' + path);
+    row.sha256 = '0'.repeat(64);
+    expect(() => bind(value)).toThrow();
+    expect(bind(receipt())).toBe(PRIOR);
+  });
+
+  it('rejects a stale digest for the actual current manifest rows', () => {
+    evidence();
+    const manifest = current();
+    manifest.digest = '0'.repeat(64);
+    expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, manifest)).toThrow();
+  });
+
+  it.each(['change', 'addition', 'removal'] as const)('rejects an undeclared simulation source %s', mutation => {
+    evidence();
+    const manifest = current();
+    const index = manifest.records.findIndex(row => row.path === 'src/sim/systemsCore.ts');
+    if (index < 0) throw Error('TEST_REAL_SIMULATION_SOURCE_MISSING');
+    if (mutation === 'change') manifest.records[index] = { ...manifest.records[index]!, sha256: '0'.repeat(64) };
+    if (mutation === 'addition') manifest.records.push({ path: 'src/sim/undeclared.ts', sha256: '1'.repeat(64), byteLength: 1 });
+    if (mutation === 'removal') manifest.records.splice(index, 1);
+    expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, reseal(manifest))).toThrow();
+  });
+
+  it.each(['missing-change', 'missing-touch', 'duplicate-row', 'unsafe-path'] as const)('rejects an invalid source census: %s', mutation => {
+    evidence();
+    const manifest = current();
+    if (mutation === 'missing-change') {
+      const index = manifest.records.findIndex(row => row.path === CHANGED[0]);
+      const previous = legacy.boundSourceFiles.find(row => row.path === CHANGED[0]);
+      if (index < 0 || !previous) throw Error('TEST_REAL_CHANGED_SOURCE_MISSING');
+      manifest.records[index] = { ...previous };
+    }
+    if (mutation === 'missing-touch') manifest.records = manifest.records.filter(row => row.path !== ADDED[0]);
+    if (mutation === 'duplicate-row') manifest.records.push({ ...manifest.records[0]! });
+    if (mutation === 'unsafe-path') manifest.records.push({ path: '../src/unsafe.ts', sha256: '1'.repeat(64), byteLength: 1 });
+    expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, reseal(manifest))).toThrow();
+  });
+
+  it.each(['schema', 'family', 'priorDigest', 'currentDigest', 'currentRecordCount', 'currentManifest'] as const)(
+    'rejects an altered receipt declaration: %s', field => {
+      const value = evidence();
+      if (field === 'schema' || field === 'family') value[field] = 'unapproved';
+      if (field === 'priorDigest' || field === 'currentDigest') value[field] = '0'.repeat(64);
+      if (field === 'currentRecordCount') value[field] = 86;
+      if (field === 'currentManifest') value[field] = legacy.boundSourceFiles;
+      expect(() => bind(value)).toThrow();
+    });
+
+  it.each(['family', 'changedPaths', 'addedPaths', 'removedPaths', 'unchangedCount'] as const)(
+    'rejects an altered source declaration: %s', field => {
+      const value = evidence();
+      const declaration = object(value.declaration);
+      if (field === 'family') declaration.family = 'unapproved';
+      if (field === 'changedPaths') declaration.changedPaths = [...CHANGED, 'src/sim/input.ts'];
+      if (field === 'addedPaths') declaration.addedPaths = [];
+      if (field === 'removedPaths') declaration.removedPaths = ['src/sim/input.ts'];
+      if (field === 'unchangedCount') declaration.unchangedCount = 82;
+      expect(() => bind(value)).toThrow();
+    });
+
+  it.each(['empty-proof', 'one-process', 'empty-results', 'one-result', 'unequal-results', 'result-hash', 'layout', 'summary-count-mismatch', 'equal-bytes', 'equal-values'] as const)(
+    'rejects weak physical evidence: %s', mutation => {
+      const value = evidence();
+      const proof = object(value.verification);
+      if (mutation === 'empty-proof') value.verification = {};
+      if (mutation === 'one-process') proof.freshProcesses = 1;
+      if (mutation === 'empty-results') proof.processResults = [];
+      if (mutation === 'one-result') list(proof.processResults).pop();
+      if (mutation === 'unequal-results') object(list(proof.processResults)[1]).legacySourceCount = 69541;
+      if (mutation === 'result-hash') proof.resultSha256 = '0'.repeat(64);
+      if (mutation === 'layout') proof.physicalLayoutSignature = '0'.repeat(64);
+      if (mutation === 'summary-count-mismatch') proof.legacySourceCount = Number(proof.legacySourceCount) + 1;
+      if (mutation === 'equal-bytes') proof.equalBytes = false;
+      if (mutation === 'equal-values') proof.equalValues = false;
+      expect(() => bind(value)).toThrow();
+    });
+
+  it.each([
+    ['legacySeedCount', 4], ['legacySourceCount', 69539],
+    ['authoringSeedCount', 4], ['authoringInputCount', 63],
+  ] as const)('rejects a weak %s census in the summary or both process results', (field, belowFloor) => {
+    const summary = evidence();
+    object(summary.verification)[field] = belowFloor;
+    expect(() => bind(summary)).toThrow();
+    const results = receipt();
+    rewriteResults(results, row => { row[field] = belowFloor; });
+    expect(() => bind(results)).toThrow();
+  });
+
+  it('rejects false process layout evidence after its result hash is updated', () => {
+    const value = evidence();
+    rewriteResults(value, row => { row.layoutSignature = '0'.repeat(64); });
+    expect(() => bind(value)).toThrow();
+  });
+
+  it.each(malformedCensuses)('rejects $name in $field in the summary and rehashed process results', ({ field, value: malformed }) => {
+    const summary = evidence();
+    object(summary.verification)[field] = malformed;
+    expect(() => bind(summary)).toThrow();
+    const results = receipt();
+    rewriteResults(results, row => { row[field] = malformed; });
+    expect(() => bind(results)).toThrow();
+  });
+
+  it.each(CENSUS_FLOORS)('rejects a forged above-floor %s census with matching summary and process results', (field, minimum) => {
+    const value = evidence();
+    object(value.verification)[field] = minimum + 1;
+    rewriteResults(value, row => { row[field] = minimum + 1; });
+    expect(() => bind(value)).toThrow();
+  });
+
+  it('rejects a changed physical source inventory after both process results are rehashed', () => {
+    const value = evidence();
+    const proof = object(value.verification);
+    const first = object(list(proof.processResults)[0]);
+    expect(list(first.legacyRows).length, 'LAB-PRESENTATION-PHYSICAL-LEGACY-ROW-POPULATION').toBeGreaterThanOrEqual(5);
+    rewriteResults(value, row => { object(list(row.legacyRows)[0]).sourceInventorySha256 = '0'.repeat(64); });
+    expect(() => bind(value)).toThrow();
+  });
+
+  it('requires the exact process output hash without a newline', () => {
+    const value = evidence();
+    const proof = object(value.verification);
+    proof.resultSha256 = hash(JSON.stringify(list(proof.processResults)[0]) + '\n');
+    expect(() => bind(value)).toThrow();
+  });
+
+  it('rejects a different predecessor and changed historical source rows', () => {
+    const value = evidence();
+    expect(() => bind(value, legacy.boundSourceFiles, '0'.repeat(64))).toThrow();
+    const before = structuredClone(legacy.boundSourceFiles);
+    before[0]!.sha256 = '0'.repeat(64);
+    expect(() => bind(value, before, hash(JSON.stringify(before)))).toThrow();
+  });
+});
+
+describe('historical physical fixture bytes', () => {
+  it.each([
+    ['r36-d3-legacy-input-migration.json', '194fb3cbc9142f27c82eac3eaca2850ed88a21cfc72788aa3ee4d56645277296'],
+    ['r36-d3-authoring-input-migration.json', 'fd0c832d308b27f18ff970f9c066a87d56d41e0fabffd8fe1cd1b01b4c02a240'],
+    ['r36-retained-c6-d3-migration.json', 'fd32bfebc9c5633726eb7d49992a6cae2fc1d3b92adb13d1b5b3525ce945bf38'],
+    ['r41-d3-source-input-migration.json', '29700c32e7839794488ba885450b996578dcc149fad5f898b14167762b29178d'],
+  ])('keeps the exact 00a26029 bytes for %s', (name, expected) => {
+    const bytes = readFileSync(new URL('./fixtures/' + name, import.meta.url));
+    expect(bytes.byteLength, 'LAB-PRESENTATION-HISTORICAL-FIXTURE-BYTE-POPULATION').toBeGreaterThanOrEqual(1024);
+    expect(hash(bytes)).toBe(expected);
+  });
+});

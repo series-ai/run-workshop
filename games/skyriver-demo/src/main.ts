@@ -77,6 +77,7 @@ import * as THREE from 'three';
 import { controlDemand, createVirtualStick, pointerOrbitDelta, DEFAULT_KEY_BINDINGS, LEGACY_KEY_BINDINGS,
   ACTION_LABELS, FLIGHT_ACTIONS, isFlightBindingCode, type ActionBindings, type FlightAction,
   type ControlPreset, type SteerAim } from './controls';
+import { createTouchController, type SkyriverTouchState } from './touch';
 import { createMouseFlightPresentation, createChasePositionDamping } from './render/mouseFlight';
 import { skyriverSolidQueryFor } from './world/solidQuery';
 
@@ -584,7 +585,17 @@ export interface SkyriverApp {
    * Read-only for the capture tools. The frame never reads it back, so it is not camera state.
    */
   cameraFraming(): SkyriverCameraFraming | null;
+  touchState(): SkyriverTouchState;
   dispose(): void;
+}
+
+export function detectCoarsePointer(win: Window | null): boolean {
+  if (win === null || typeof win.matchMedia !== 'function') return false;
+  try {
+    return win.matchMedia('(pointer: coarse)').matches;
+  } catch {
+    return false;
+  }
 }
 
 export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
@@ -592,7 +603,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const doc = root.ownerDocument;
   const seed = options.seed ?? SKYRIVER_DEMO_SEED;
   const startMode = options.startMode ?? 'autopilot';
-  let controlsPreset = options.controls ?? 'mouse';
+  let controlsPreset: ControlPreset = options.controls ?? (detectCoarsePointer(doc.defaultView) ? 'touch' : 'mouse');
   const initialTier = options.tier ?? (typeof window !== 'undefined' ? detectDeviceTier() : SkyriverQualityTier.High);
   const initialMediaSize: SignMediaAtlasSize = initialTier === SkyriverQualityTier.Low ? 1024 : 2048;
   configureInitialSignMediaSize(initialMediaSize);
@@ -646,7 +657,17 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const cameraSolids = skyriverSolidQueryFor(cameraAuthority);
   const mousePresentation = createMouseFlightPresentation();
   const chasePosition = createChasePositionDamping();
-  const bindingSets: Record<ControlPreset, ActionBindings> = { mouse: DEFAULT_KEY_BINDINGS, legacy: LEGACY_KEY_BINDINGS };
+  const bindingSets: Record<ControlPreset, ActionBindings> = {
+    mouse: DEFAULT_KEY_BINDINGS,
+    legacy: LEGACY_KEY_BINDINGS,
+    touch: DEFAULT_KEY_BINDINGS,
+  };
+  const cameraScratch = { orbitYaw: 0, orbitPitch: 0 };
+  const touchController = createTouchController({
+    canvas,
+    getMode: () => renderState?.flight.mode ?? (startMode === 'freefly' ? 1 : 0),
+    isTouchActive: () => controlsPreset === 'touch',
+  });
   const wakeSamples = createWorldWakeSamples();
   for (const object of shuttle.objects) scene.scene.add(object);
   // The plume is a child of the hull and carries the other role, so this traverses the subtree.
@@ -694,6 +715,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     onPresetChange: (preset) => {
       onBlur();
       controlsPreset = preset;
+      applyControlDemand();
       renderBindings();
       canvas.focus({ preventScroll: true });
     },
@@ -773,6 +795,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       presenter.observeModeEdge(edge, presentationEpoch);
       pointerAim = { yaw: 0, pitch: 0 };
       virtualStick.reset();
+      touchController.reset();
       stickReturning = false;
       freeLookPointerId = null;
       freeLook = { yaw: 0, pitch: 0 };
@@ -789,6 +812,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   /* ---- input ---------------------------------------------------------------------------------- */
 
   const heldKeys = new Set<string>();
+  const neutralAim = { yaw: 0, pitch: 0 };
+  let keyboardDemand = controlDemand(controlsPreset, heldKeys, neutralAim, bindingSets[controlsPreset]);
   let pointerAim: SteerAim = { yaw: 0, pitch: 0 };
   let dragPointerId: number | null = null;
   let dragLastX = 0;
@@ -827,7 +852,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
   function renderBindings(): void {
     pendingBinding = null;
-    bindingStatus.textContent = `${controlsPreset === 'mouse' ? 'Mouse' : 'Keyboard'} flight. Select an action. Bindings last until reload.`;
+    bindingStatus.textContent = `${controlsPreset === 'mouse' ? 'Mouse' : controlsPreset === 'touch' ? 'Touch' : 'Keyboard'} flight. Select an action. Bindings last until reload.`;
     bindingRows.replaceChildren();
     for (const action of FLIGHT_ACTIONS) {
       const button = doc.createElement('button');
@@ -851,18 +876,33 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   };
   bindingReset.onclick = () => {
     onBlur();
-    bindingSets[controlsPreset] = controlsPreset === 'mouse' ? DEFAULT_KEY_BINDINGS : LEGACY_KEY_BINDINGS;
+    bindingSets[controlsPreset] = controlsPreset === 'legacy' ? LEGACY_KEY_BINDINGS : DEFAULT_KEY_BINDINGS;
     renderBindings();
   };
   renderBindings();
 
   function applyControlDemand(): void {
+    keyboardDemand = controlDemand(controlsPreset, heldKeys, neutralAim, bindingSets[controlsPreset]);
+    if (controlsPreset === 'touch' || touchController.ownsInput) {
+      applyTouchDemand();
+      return;
+    }
     const demand = controlDemand(controlsPreset, heldKeys, pointerAim, bindingSets[controlsPreset]);
     session.setSteerAxes(demand.yaw, demand.pitch);
     session.setThrottle(demand.throttle);
     session.setTranslationAxes(demand.strafe, demand.lift);
     session.setBrake(demand.brake);
     session.setBoost(!demand.brake && (demand.boost || hudBoost || boostPointerId !== null));
+  }
+
+  /** Reuse the key demand. Touch frames do not allocate control objects. */
+  function applyTouchDemand(): void {
+    const touch = touchController.state;
+    session.setSteerAxes(touch.yaw || keyboardDemand.yaw, touch.pitch || keyboardDemand.pitch);
+    session.setThrottle(keyboardDemand.throttle);
+    session.setTranslationAxes(keyboardDemand.strafe, keyboardDemand.lift);
+    session.setBrake(keyboardDemand.brake);
+    session.setBoost(!keyboardDemand.brake && (touch.boost || keyboardDemand.boost || hudBoost));
   }
 
   function onKeyDown(event: KeyboardEvent): void {
@@ -906,7 +946,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
   function onBlur(): void {
     heldKeys.clear();
+    keyboardDemand = controlDemand(controlsPreset, heldKeys, neutralAim, bindingSets[controlsPreset]);
     virtualStick.reset();
+    touchController.reset();
     stickReturning = false;
     pointerAim = { yaw: 0, pitch: 0 };
     dragPointerId = null;
@@ -934,6 +976,14 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
   /** Each drag starts at a local center. A held deflection needs no more mouse motion. */
   function onPointerDown(event: PointerEvent): void {
+    if (event.pointerType === 'touch' || controlsPreset === 'touch') return;
+    if (touchController.ownsInput) {
+      touchController.reset();
+      freeLook.yaw = 0;
+      freeLook.pitch = 0;
+      pointerAim = neutralAim;
+      applyControlDemand();
+    }
     canvas.focus({ preventScroll: true });
     const freeFlight = renderState?.flight.mode === 1;
     if (freeFlight && event.pointerType === 'mouse' && event.button === 1) {
@@ -961,6 +1011,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   }
 
   function onPointerMove(event: PointerEvent): void {
+    if (event.pointerType === 'touch' || controlsPreset === 'touch') return;
     if (event.pointerId === freeLookPointerId) {
       freeLook.yaw = Math.max(-0.35, Math.min(0.35, freeLook.yaw - (event.clientX - dragLastX) * 0.0005));
       freeLook.pitch = Math.max(-0.16, Math.min(0.16, freeLook.pitch + (event.clientY - dragLastY) * 0.00035));
@@ -976,6 +1027,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   }
 
   function onPointerUp(event: PointerEvent): void {
+    if (event.pointerType === 'touch' || controlsPreset === 'touch') return;
     if (event.pointerId === freeLookPointerId) {
       freeLookPointerId = null; freeLook = { yaw: 0, pitch: 0 };
     }
@@ -987,10 +1039,12 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   }
 
   function onPointerLeave(): void {
+    if (controlsPreset === 'touch') return;
     if (dragPointerId === null && !stickReturning) aimMarker.style.display = 'none';
   }
 
   function onPointerCancel(event: PointerEvent): void {
+    if (event.pointerType === 'touch' || controlsPreset === 'touch') return;
     if (event.pointerId === dragPointerId || event.pointerId === freeLookPointerId || event.pointerId === boostPointerId) onBlur();
   }
 
@@ -1066,8 +1120,12 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       // which also discards the excess accumulator (maxOfflineStepsPerUpdate). Plan A6.
       const deltaMs = rawDeltaMs < 0 ? 0 : Math.min(rawDeltaMs, SKYRIVER_MAX_DELTA_MS);
 
-      if (stickReturning) {
-        pointerAim = virtualStick.step(deltaMs / 1000);
+      const deltaSec = deltaMs / 1000;
+      touchController.update(deltaSec, renderState?.flight.mode ?? (startMode === 'freefly' ? 1 : 0));
+      if (controlsPreset === 'touch' || touchController.ownsInput) {
+        applyTouchDemand();
+      } else if (stickReturning) {
+        pointerAim = virtualStick.step(deltaSec);
         const markerDecay = Math.exp(-deltaMs / 160);
         markerX *= markerDecay; markerY *= markerDecay;
         const rect = canvas.getBoundingClientRect();
@@ -1094,6 +1152,11 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           }
           lastTick = state.current.tick;
 
+          const isTouchLook = controlsPreset === 'touch' || touchController.ownsInput;
+          if (isTouchLook) {
+            freeLook.yaw = touchController.state.lookYaw;
+            freeLook.pitch = touchController.state.lookPitch;
+          }
           const basePresented = presenter.present(state, presentationEpoch);
           const presented = mousePresentation.update(basePresented, deltaMs / 1000, freeLook);
           lastPresentedPose = presented;
@@ -1105,9 +1168,14 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           // The fifth argument is the authoritative physical set. With it the boom is swept from the
           // hull to its final shaken pose and stopped at the first exact contact, instead of being
           // held off the city by the old straight-corridor clamp (render/cameraRig.ts).
-          writeCameraPose(poseScratch, presented, presented.mode === 1
-            ? { orbitYaw: presented.cameraOrbitYaw, orbitPitch: presented.cameraOrbitPitch }
-            : state.camera, {
+          if (presented.mode === 1) {
+            cameraScratch.orbitYaw = presented.cameraOrbitYaw;
+            cameraScratch.orbitPitch = presented.cameraOrbitPitch;
+          } else {
+            cameraScratch.orbitYaw = state.camera.orbitYaw + touchController.state.lookYaw;
+            cameraScratch.orbitPitch = state.camera.orbitPitch + touchController.state.lookPitch;
+          }
+          writeCameraPose(poseScratch, presented, cameraScratch, {
             boost: presented.boostVisual,
             time: (state.current.tick + state.alpha) / 30,
           }, cameraAuthority, shuttle.hullReachM);
@@ -1300,6 +1368,10 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       return { witness: lastFramingWitness, corners: [...hullCorners], aspect: scene.camera.aspect };
     },
 
+    touchState(): SkyriverTouchState {
+      return touchController.state;
+    },
+
     shieldPulse,
 
     triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }): void {
@@ -1330,6 +1402,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       scene.removeFrameListener(onFrame);
       shieldPulse.dispose();
       hud.dispose();
+      touchController.dispose();
       void session.dispose();
       traffic.dispose();
       shuttle.dispose();
@@ -1471,11 +1544,14 @@ function bootWithBoundary(
     root.style.inset = '0';
 
     const params = new URLSearchParams(window.location.search);
+    const requestedControls = params.get('controls');
     const app = createSkyriverApp({
       root,
       seed: SKYRIVER_DEMO_SEED,
       startMode: params.get('mode') === 'freefly' ? 'freefly' : 'autopilot',
-      controls: params.get('controls') === 'legacy' ? 'legacy' : 'mouse',
+      controls: requestedControls === 'touch' || requestedControls === 'legacy' || requestedControls === 'mouse'
+        ? requestedControls
+        : undefined,
       debug: params.get('debug') === '1',
       tier: initialDecision.tier,
       bootAnchorMs: options?.bootAnchorMs,
@@ -1530,6 +1606,9 @@ function bootWithBoundary(
      */
     cameraFraming(): SkyriverCameraFraming | null {
       return app.cameraFraming();
+    },
+    touchState(): SkyriverTouchState {
+      return app.touchState();
     },
     triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }) {
       app.triggerShieldPulse(pose);

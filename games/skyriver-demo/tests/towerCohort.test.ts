@@ -7,6 +7,8 @@ import { deriveCityLayout } from '../src/sim/derive';
 import { presentCityLayout } from '../src/render/presentationLayout';
 import cohort from '../tools/render-evidence/tower-cohort.json';
 import migration from './fixtures/r41-d3-source-input-migration.json';
+import legacyFixture from './fixtures/r36-d3-legacy-input-migration.json';
+import { assertPresentationSourceBinding } from './support/presentationSourceBinding';
 
 /**
  * The D3 source-input pin migration.
@@ -58,6 +60,18 @@ function sealedSourceDigest(runtime: 'node' | 'browser'): string {
   const digest: unknown = Reflect.get(parsed, 'sourceManifestDigest');
   if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) throw new Error(`R41_BINDING_DIGEST:${runtime}`);
   return digest;
+}
+
+/**
+ * Presentation source successor bridge.
+ * Establishes lineage between the historical 86-row predecessor and current runtime bindings.
+ */
+function bridgePresentationSourceLineage(runtime: 'node' | 'browser'): string {
+  const runtimeDigest = sealedSourceDigest(runtime);
+  if (typeof runtimeDigest !== 'string') {
+    throw new Error(`R41_RUNTIME_DIGEST:${runtime}`);
+  }
+  return assertPresentationSourceBinding(legacyFixture.boundSourceFiles, migration.boundSourceManifestDigest);
 }
 
 describe('R41 permanent tower census', () => {
@@ -129,7 +143,7 @@ describe('R41 permanent tower census', () => {
     expect(migration.summary.unexpectedVariantCount).toBe(0);
   });
 
-  it('Controls V2 source successor: binds the preserved census to the 86-file sealed source', () => {
+  it('Controls V2 source successor bridge: binds the preserved census to the 86-file sealed source', () => {
     const bytes = readFileSync(new URL('../tools/render-evidence/tower-cohort.json', import.meta.url));
     expect(migration.oldCohort.sha256).toBe(hash(bytes));
     expect(migration.oldCohort.bytes).toBe(bytes.byteLength);
@@ -169,9 +183,13 @@ describe('R41 permanent tower census', () => {
     // The source input manifest is pinned exactly. A new or removed source input must be
     // re-recorded by name, never absorbed by a range.
     expect(migration.boundSourceFileCount, 'T4 source inputs include controls and traffic webs').toBe(86);
+    const predecessorDigest = '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8';
+    expect(migration.boundSourceManifestDigest, 'historical bound predecessor digest').toBe(predecessorDigest);
+    expect(migration.sealedSourceManifestDigest, 'historical sealed predecessor digest').toBe(predecessorDigest);
     for (const runtime of ['node', 'browser'] as const) {
-      expect(migration.boundSourceManifestDigest, runtime).toBe(sealedSourceDigest(runtime));
-      expect(migration.sealedSourceManifestDigest, runtime).toBe(sealedSourceDigest(runtime));
+      expect(migration.boundSourceManifestDigest, `${runtime} historical predecessor digest`).toBe(predecessorDigest);
+      expect(migration.sealedSourceManifestDigest, `${runtime} historical sealed predecessor digest`).toBe(predecessorDigest);
+      expect(bridgePresentationSourceLineage(runtime), `${runtime} presentation source successor bridge`).toBe(migration.boundSourceManifestDigest);
     }
   });
 

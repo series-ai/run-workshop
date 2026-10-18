@@ -8,7 +8,7 @@ const { promisify } = require('node:util');
 const http = require('node:http');
 const { installPilot } = require('../../tests/support/pilot-browser.cjs');
 
-const SCENARIOS = ['Boot in autopilot', 'Mouse aim and both control presets', 'Throttle, thrust, boost, and brake', 'Drawn building contact and slide',
+const SCENARIOS = ['Boot in autopilot', 'Mouse aim, control presets, and touch drive', 'Throttle, thrust, boost, and brake', 'Drawn building contact and slide',
   'District hull bounce', 'High to Low continuity', 'Declared volume clamp', 'Flight flier matrix'];
 const LIMITS = Object.freeze({ sessionMs: 180000, firstFrameMs: 60000, responseTicks: 12, hull250: .5, hull50: .9 });
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -59,7 +59,19 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
   const manifest = [];
   const visit = directory => { for (const entry of fs.readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) { const file = path.join(directory, entry.name); if (entry.isDirectory()) visit(file); else manifest.push({ file: path.relative(buildDirectory, file), sha256: sha(fs.readFileSync(file)) }); } };
   let browser, page, timedOut = false;
-  const deadline = setTimeout(() => { timedOut = true; void browser?.close(); }, LIMITS.sessionMs);
+  const touchAbortController = new AbortController();
+  let releaseTouchDrive, rejectTouchDrive;
+  const touchDriveGate = new Promise((resolve, reject) => {
+    releaseTouchDrive = resolve;
+    rejectTouchDrive = reject;
+  });
+  touchDriveGate.catch(() => {});
+  let touchTask;
+  const deadline = setTimeout(() => {
+    timedOut = true;
+    touchAbortController.abort();
+    void browser?.close();
+  }, LIMITS.sessionMs);
   const ensure = (condition, name, detail) => { if (!condition) throw Error(`${name}: ${JSON.stringify(detail)}`); };
   try {
     const identity = sourceIdentity(), stampFile = path.join(buildDirectory, '.pilot-build-identity.json');
@@ -86,11 +98,21 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
     });
     await page.route('**/three/r170/three.min.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: shim }));
     const served = [];
-    page.on('response', response => {
-      if (new URL(response.url()).origin === new URL(url).origin && ['script', 'document'].includes(response.request().resourceType())) {
-        served.push(response.body().then(body => { const relative = decodeURIComponent(new URL(response.url()).pathname).replace(/^\//, '') || 'index.html'; const local = path.resolve(buildDirectory, relative); ensure(local.startsWith(path.resolve(buildDirectory) + path.sep), 'PILOT_ARTIFACT_PATH', relative); ensure(fs.existsSync(local) && sha(fs.readFileSync(local)) === sha(body), 'PILOT_MERGED_BUILD_HASH', relative); report.artifacts.push({ url: response.url(), sha256: sha(body) }); }).catch(error => { report.errors.push(error.message); }));
-      }
+    const bindArtifacts = targetPage => {
+      targetPage.on('response', response => {
+        if (new URL(response.url()).origin === new URL(url).origin && ['script', 'document'].includes(response.request().resourceType())) {
+          served.push(response.body().then(body => { const relative = decodeURIComponent(new URL(response.url()).pathname).replace(/^\//, '') || 'index.html'; const local = path.resolve(buildDirectory, relative); ensure(local.startsWith(path.resolve(buildDirectory) + path.sep), 'PILOT_ARTIFACT_PATH', relative); ensure(fs.existsSync(local) && sha(fs.readFileSync(local)) === sha(body), 'PILOT_MERGED_BUILD_HASH', relative); report.artifacts.push({ url: response.url(), sha256: sha(body) }); }).catch(error => { report.errors.push(error.message); }));
+        }
+      });
+    };
+    bindArtifacts(page);
+    touchTask = require('./touch.cjs').runTouch(url, path.join(folder, '02-touch'), {
+      probeModes: false,
+      beforeDrive: touchDriveGate,
+      signal: touchAbortController.signal,
+      onPage: bindArtifacts,
     });
+    touchTask.catch(() => {});
     const target = new URL(url); target.searchParams.set('tier', 'high'); target.searchParams.set('mode', 'autopilot');
     await page.goto(target.href, { waitUntil: 'load', timeout: 60000 });
     await page.waitForFunction(() => window.__skyriver?.stats().firstFrameMs != null, null, { timeout: 60000 });
@@ -245,9 +267,18 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
           'PILOT_FREE_MOTION_FLOOR', { key, before, after });
         legacy.push({ key, delta, before, after });
       }
-      await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').click(); await page.mouse.move(640, 360); await step(1);
+      await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').click();
+      if (/touch/i.test(await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').innerText())) {
+        await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').click();
+      }
+      await page.mouse.move(640, 360); await step(1);
       ensure(/mouse/i.test(await page.locator('.skyriver-hud__hint-desktop').innerText()), 'PILOT_PRESET_HELP_REFRESH', {});
-      return { handoffTicks, handoff, help, orbitSettle, response, freeLook: { before: lookBefore, held: lookHeld, returned: lookReturned }, legacyHelp, legacyDrag, legacy,
+      releaseTouchDrive();
+      const touchDrive = await touchTask;
+      await Promise.all(served);
+      for (const image of touchDrive.images) row.images.push({ file: `02-touch/${image.file}`, sha256: image.sha256, provenance: { tick: image.tick } });
+      ensure(touchDrive.pass, 'PILOT_TOUCH_DRIVE', { failure: touchDrive.failure, failures: touchDrive.result?.failures });
+      return { touchDrive, handoffTicks, handoff, help, orbitSettle, response, freeLook: { before: lookBefore, held: lookHeld, returned: lookReturned }, legacyHelp, legacyDrag, legacy,
         cameraMeasurement: 'Real Three camera forward yaw and lens position; real hull bank; simulator orbit remains fixed during drag.' };
     });
     await scenario(2, async () => {
@@ -420,6 +451,11 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
   } catch (error) { if (page && !page.isClosed()) { try { report.bootState = await page.locator('body').innerText({ timeout: 1000 }); report.bootDiagnostics = await page.evaluate(() => ({ stats: window.__skyriver?.stats(), coldStart: window.__skyriverColdStart })); await page.screenshot({ path: path.join(folder, 'failure.png'), timeout: 3000 }); } catch {} } report.failure = timedOut ? 'PILOT_SESSION_BUDGET' : error.message;
   } finally {
     clearTimeout(deadline);
+    touchAbortController.abort();
+    rejectTouchDrive(new Error('PILOT_TOUCH_GATE_CLOSED'));
+    if (touchTask) {
+      try { await touchTask; } catch {}
+    }
     if (page && !page.isClosed()) {
       try { report.trace = await page.evaluate(() => window.__pilot?.trace); await page.evaluate(() => window.__pilot?.close()); } catch {}
     }
@@ -483,7 +519,7 @@ async function proveShieldMutation(url, output) {
     return proof;
   } finally { await new Promise(resolve => server.close(resolve)); }
 }
-module.exports = { runPilot, proveShieldMutation, LIMITS, SCENARIOS };
+module.exports = { runPilot, proveShieldMutation, localThree, LIMITS, SCENARIOS };
 if (require.main === module) {
   const args = process.argv.slice(2), [url, output] = args;
   if (!url || !output) throw Error('Usage: PLAYWRIGHT_MODULE=/path/to/playwright node tools/render-evidence/pilot.cjs BUILD_URL OUTPUT_DIRECTORY');

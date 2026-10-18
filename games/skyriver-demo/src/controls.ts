@@ -30,7 +30,7 @@ export function pointerOrbitDelta(deltaX: number, deltaY: number): { x: number; 
   return { x: -deltaX, y: deltaY };
 }
 
-export type ControlPreset = 'mouse' | 'legacy';
+export type ControlPreset = 'mouse' | 'legacy' | 'touch';
 export interface SteerAim { readonly yaw: number; readonly pitch: number; }
 export interface ControlDemand extends SteerAim {
   readonly throttle: number;
@@ -47,6 +47,14 @@ export interface VirtualStick {
   step(dtSeconds: number): SteerAim;
 }
 
+const CONTROL_PRESETS: readonly ControlPreset[] = ['mouse', 'legacy', 'touch'];
+
+export function nextControlPreset(preset: ControlPreset, direction = 1): ControlPreset {
+  const index = CONTROL_PRESETS.indexOf(preset);
+  const nextIndex = (index + direction + CONTROL_PRESETS.length) % CONTROL_PRESETS.length;
+  return CONTROL_PRESETS[nextIndex]!;
+}
+
 /**
  * Make a virtual stick controller.
  * Drag distance calculates steering demand.
@@ -56,6 +64,7 @@ export function createVirtualStick(): VirtualStick {
   let held = false;
   let currentYaw = 0;
   let currentPitch = 0;
+  const stickAim: { yaw: number; pitch: number } = { yaw: 0, pitch: 0 };
 
   return {
     setDeflection(dx: number, dy: number, width: number, height: number): void {
@@ -107,7 +116,9 @@ export function createVirtualStick(): VirtualStick {
         if (Math.abs(currentYaw) < 0.001) currentYaw = 0;
         if (Math.abs(currentPitch) < 0.001) currentPitch = 0;
       }
-      return { yaw: currentYaw, pitch: currentPitch };
+      stickAim.yaw = currentYaw;
+      stickAim.pitch = currentPitch;
+      return stickAim;
     },
   };
 }

@@ -12,6 +12,7 @@ import type { LegacyTrimSupportGroup } from './legacyTrimSupport';
 import { legacyTrimSupportKey } from './legacyTrimSupport';
 import { spanFacts, spanOwner, spanMassOwner, spanContactAt, independentSpanPlacement, type SpanBaseline } from './legacySpanGeometry';
 import { independentMassRoofBox } from './towerProfileGeometry';
+import { assertPresentationSourceBinding } from './presentationSourceBinding';
 
 const OLD_PREFIX_SHA = '86bce92f4750478445348bc73ca31a7d5a0af2eb1ee4a5c9eb8b9ddc28ed2086';
 const OLD_ROOF_SHA = 'c91207c1e241aa49a759fe7897a3ec8ea9cbca9a9a1467867bb15eb43e59a27d';
@@ -104,9 +105,8 @@ export function parseLegacyD3InputMigration(value: unknown): ReadonlyMap<number,
   check(hash(JSON.stringify(manifest)) === root.boundSourceManifestDigest, 'source-manifest');
   for (const file of manifest) {
     check(typeof file.path === 'string' && (SOURCE_INPUTS.has(file.path) || /^(src\/|node_modules\/@series-inc\/rundot-syncplay\/)/.test(file.path)) && !file.path.includes('..'), 'source-path');
-    const bytes = readFileSync(new URL(`../../${file.path}`, import.meta.url));
-    check(bytes.byteLength === file.byteLength && hash(bytes) === file.sha256, `source-bytes:${file.path}`);
   }
+  assertPresentationSourceBinding(root.boundSourceFiles, root.boundSourceManifestDigest);
   check(manifest.some(file => file.path === observer.sourcePath && file.sha256 === observer.sourceSha256), 'observer-source');
   for (const [name, sha256] of Object.entries(OLD_AUTHORITY)) check(hash(readFileSync(new URL(`../fixtures/${name}`, import.meta.url))) === sha256, `old-authority:${name}`);
   const prefix = decode(root.oldPrefixFixture); check(hash(prefix.text) === OLD_PREFIX_SHA, 'old-prefix-authority');

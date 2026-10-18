@@ -17,7 +17,7 @@
  */
 import type { SkyriverHudEvent } from '../sim/session';
 import type { SkyriverMode } from '../sim/systems';
-import type { ControlPreset } from '../controls';
+import { nextControlPreset, type ControlPreset } from '../controls';
 
 const HUD_STYLE_ID = 'skyriver-hud-style';
 /** Touch hint lifetime before it fades, milliseconds (unless a touch comes first). */
@@ -181,9 +181,11 @@ const HUD_CSS = `
   flex-direction: column;
   gap: 10px;
   pointer-events: auto;
+  touch-action: none;
 }
 .skyriver-hud__button {
   min-width: 74px;
+  min-height: 44px;
   padding: 11px 14px;
   border: 1px solid rgba(150, 180, 220, 0.4);
   border-radius: 4px;
@@ -194,7 +196,7 @@ const HUD_CSS = `
   text-transform: uppercase;
   letter-spacing: 0.08em;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
 }
 .skyriver-hud__button:active,
 .skyriver-hud__button--held {
@@ -228,6 +230,20 @@ const HUD_CSS = `
 /* T7-2: the hint fades on every device after the first input or ~5 s (cycle 3 saw it on at 20 s). */
 .skyriver-hud__hint { transition: opacity 600ms ease-out; }
 .skyriver-hud__hint--faded { opacity: 0; }
+.skyriver-hud--preset-touch .skyriver-hud__controls { display: flex; }
+.skyriver-hud--preset-touch .skyriver-hud__hint {
+  top: calc(224px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+  box-sizing: border-box;
+  width: min(350px, calc(100vw - 24px));
+  max-width: min(350px, calc(100vw - 24px));
+  padding: 10px;
+  background: rgba(4, 10, 18, 0.88);
+  border-radius: 8px;
+  white-space: normal;
+  line-height: 1.5;
+  overflow: visible;
+}
 /* Touch devices get touch instructions, never desktop keys (T6R P1). */
 @media (hover: none) and (pointer: coarse) {
   .skyriver-hud__controls { display: flex; }
@@ -335,7 +351,7 @@ export const SKYRIVER_MODE_HELP: Readonly<Record<SkyriverMode, SkyriverModeHelp>
       Object.freeze({ key: 'm', label: ' switch to free flight · ' }),
       Object.freeze({ key: 'f3', label: ' stats' }),
     ]),
-    touch: 'drag: orbit camera · mode: switch to free flight',
+    touch: 'two finger drag: camera · one finger or release: camera returns slowly · hold low: boost · mode: switch to free flight to steer',
     toggleHint: 'press M for free flight',
   }),
   1: Object.freeze({
@@ -347,10 +363,27 @@ export const SKYRIVER_MODE_HELP: Readonly<Record<SkyriverMode, SkyriverModeHelp>
       Object.freeze({ key: 'm', label: ' back to autopilot · ' }),
       Object.freeze({ key: 'f3', label: ' stats' }),
     ]),
-    touch: 'drag: steer · hold low: boost · mode: back to autopilot',
+    touch: 'one finger drag: steer · two finger drag: camera · boost: button · tap: no flight action · one finger or release: camera returns slowly · mode: back to autopilot',
     toggleHint: 'press M for autopilot',
   }),
 });
+
+const TOUCH_MODE_HELP: Readonly<Record<SkyriverMode, readonly SkyriverHelpItem[]>> = {
+  0: [
+    { key: 'two finger drag', label: ' camera · ' },
+    { key: 'one finger or release', label: ' camera returns slowly · ' },
+    { key: 'hold low', label: ' boost · ' },
+    { key: 'mode', label: ' switch to free flight to steer' },
+  ],
+  1: [
+    { key: 'one finger drag', label: ': steer · ' },
+    { key: 'two finger drag', label: ': camera · ' },
+    { key: 'boost', label: ': button · ' },
+    { key: 'tap', label: ': no flight action · ' },
+    { key: 'one finger or release', label: ': camera returns slowly · ' },
+    { key: 'mode', label: ': back to autopilot' },
+  ],
+};
 
 const MOUSE_MODE_HELP: Readonly<Record<SkyriverMode, readonly SkyriverHelpItem[]>> = {
   0: [
@@ -378,6 +411,7 @@ export function formatModeBadge(mode: SkyriverMode, paused = false): string {
 }
 
 export function formatModeHelpDesktop(mode: SkyriverMode, preset: ControlPreset = 'mouse'): readonly SkyriverHelpItem[] {
+  if (preset === 'touch') return TOUCH_MODE_HELP[mode];
   if (preset === 'mouse') return MOUSE_MODE_HELP[mode];
   return (SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0]).desktop;
 }
@@ -468,11 +502,18 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     hintTouch.textContent = help.touch;
 
     modeHint.replaceChildren();
-    modeHint.append(
-      doc.createTextNode('press '),
-      element(doc, 'kbd', '', 'm'),
-      doc.createTextNode(mode === 0 ? ' for free flight' : ' for autopilot'),
-    );
+    if (preset === 'touch') {
+      modeHint.append(
+        doc.createTextNode('mode: '),
+        element(doc, 'kbd', '', mode === 0 ? 'switch to free flight to steer' : 'back to autopilot'),
+      );
+    } else {
+      modeHint.append(
+        doc.createTextNode('press '),
+        element(doc, 'kbd', '', 'm'),
+        doc.createTextNode(mode === 0 ? ' for free flight' : ' for autopilot'),
+      );
+    }
   }
 
   renderModeHelp(initialMode);
@@ -487,9 +528,16 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     }
   }
 
+  function presetLabel(p: ControlPreset): string {
+    if (p === 'touch') return 'Touch flight';
+    if (p === 'mouse') return 'Mouse flight';
+    return 'Keyboard flight';
+  }
+
   function setControlPreset(next: ControlPreset): void {
     preset = next;
-    presetButton.textContent = preset === 'mouse' ? 'Mouse flight' : 'Keyboard flight';
+    element_.classList.toggle('skyriver-hud--preset-touch', preset === 'touch');
+    presetButton.textContent = presetLabel(preset);
     presetButton.ariaLabel = `Controls: ${presetButton.textContent}. Change preset`;
     renderModeHelp(lastMode ?? initialMode);
     hint.classList.remove('skyriver-hud__hint--faded');
@@ -499,15 +547,23 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   function onPresetClick(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
-    const next = preset === 'mouse' ? 'legacy' : 'mouse';
+    const next = nextControlPreset(preset);
     setControlPreset(next);
     options.onPresetChange?.(next);
   }
-  presetButton.textContent = preset === 'mouse' ? 'Mouse flight' : 'Keyboard flight';
+  if (preset === 'touch') {
+    element_.classList.add('skyriver-hud--preset-touch');
+  }
+  presetButton.textContent = presetLabel(preset);
   presetButton.ariaLabel = `Controls: ${presetButton.textContent}. Change preset`;
   presetButton.addEventListener('click', onPresetClick);
 
-  const onPointerDownFade = (): void => {
+  const onPointerDownFade = (event: PointerEvent): void => {
+    if (event.pointerType === 'touch' || preset === 'touch') {
+      hint.classList.remove('skyriver-hud__hint--faded');
+      resetHintFadeTimer();
+      return;
+    }
     fadeHint();
   };
   const onKeyDownFade = (event: KeyboardEvent): void => {
@@ -516,7 +572,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     }
   };
 
-  options.root.addEventListener('pointerdown', onPointerDownFade, { once: true, capture: true });
+  options.root.addEventListener('pointerdown', onPointerDownFade, { capture: true });
   doc.defaultView?.addEventListener('keydown', onKeyDownFade);
 
   element_.append(readout, fpsChip, debugLine, controls, hint);
