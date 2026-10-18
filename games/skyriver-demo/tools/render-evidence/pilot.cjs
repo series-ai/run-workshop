@@ -8,7 +8,7 @@ const { promisify } = require('node:util');
 const http = require('node:http');
 const { installPilot } = require('../../tests/support/pilot-browser.cjs');
 
-const SCENARIOS = ['Boot in autopilot', 'Mouse aim and both control presets', 'Throttle, thrust, boost, and brake', 'Drawn building contact and slide',
+const SCENARIOS = ['Boot in autopilot', 'Mouse, keyboard, and platform controller input', 'Throttle, thrust, boost, and brake', 'Drawn building contact and slide',
   'District hull bounce', 'High to Low continuity', 'Declared volume clamp', 'Flight flier matrix'];
 const LIMITS = Object.freeze({ sessionMs: 180000, firstFrameMs: 60000, responseTicks: 12, hull250: .5, hull50: .9 });
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -84,16 +84,40 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
         manifest: { 'three@0.170.0': { assetKey: 'library:three@0.170.0', cdnPath: 'three/r170/three.min.js', globalVar: 'THREE', loadStage: 0 } },
         cdnBase: 'https://venus-static-01293ak.web.app/libs', useHost: false, debug: false };
     });
+    await page.addInitScript(() => {
+      const send = (type, data) => window.dispatchEvent(new MessageEvent('message', { data: { type, data } }));
+      window.__pilotControllerBridge = { requests: [], publish: snapshot => send('GAMEPAD_SNAPSHOT', snapshot),
+        disconnect: () => send('GAMEPAD_DISCONNECTED', { index: 0, id: 'Pilot RUN controller', source: 'steam-input' }) };
+      window.ReactNativeWebView = { postMessage: wire => {
+        const request = JSON.parse(wire), requestId = request.data?.requestId;
+        if (!requestId) return;
+        window.__pilotControllerBridge.requests.push(request.type);
+        const value = request.type === 'INITIALIZE_SDK' ? {
+          instanceId: 'pilot-platform', profile: { id: 'pilot', username: 'Pilot', isAnonymous: true },
+          device: {}, environment: {}, safeArea: { top: 0, right: 0, bottom: 0, left: 0 }, initializeAsleep: true,
+        } : request.type === 'H5_GAMEPAD_SUBSCRIBE' ? { supported: true, mode: 'tier2' } : {};
+        queueMicrotask(() => send('H5_RESPONSE', { requestId, success: true, value }));
+      } };
+    });
     await page.route('**/three/r170/three.min.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: shim }));
+    const platformPath = '/pilot-bucket/pilot-game/v1/';
+    await page.route('**/pilot-bucket/pilot-game/v1/**', async route => {
+      const local = new URL(route.request().url());
+      local.pathname = local.pathname.slice(platformPath.length - 1);
+      const response = await route.fetch({ url: local.href });
+      await route.fulfill({ response });
+    });
     const served = [];
     page.on('response', response => {
       if (new URL(response.url()).origin === new URL(url).origin && ['script', 'document'].includes(response.request().resourceType())) {
-        served.push(response.body().then(body => { const relative = decodeURIComponent(new URL(response.url()).pathname).replace(/^\//, '') || 'index.html'; const local = path.resolve(buildDirectory, relative); ensure(local.startsWith(path.resolve(buildDirectory) + path.sep), 'PILOT_ARTIFACT_PATH', relative); ensure(fs.existsSync(local) && sha(fs.readFileSync(local)) === sha(body), 'PILOT_MERGED_BUILD_HASH', relative); report.artifacts.push({ url: response.url(), sha256: sha(body) }); }).catch(error => { report.errors.push(error.message); }));
+        served.push(response.body().then(body => { const pathname = decodeURIComponent(new URL(response.url()).pathname); const relative = (pathname.startsWith(platformPath) ? pathname.slice(platformPath.length) : pathname.replace(/^\//, '')) || 'index.html'; const local = path.resolve(buildDirectory, relative); ensure(local.startsWith(path.resolve(buildDirectory) + path.sep), 'PILOT_ARTIFACT_PATH', relative); ensure(fs.existsSync(local) && sha(fs.readFileSync(local)) === sha(body), 'PILOT_MERGED_BUILD_HASH', relative); report.artifacts.push({ url: response.url(), sha256: sha(body) }); }).catch(error => { report.errors.push(error.message); }));
       }
     });
     const target = new URL(url); target.searchParams.set('tier', 'high'); target.searchParams.set('mode', 'autopilot');
+    target.pathname = platformPath;
     await page.goto(target.href, { waitUntil: 'load', timeout: 60000 });
     await page.waitForFunction(() => window.__skyriver?.stats().firstFrameMs != null, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.RundotGameAPI?.gamepad?.isSupported() === true, null, { timeout: 15000 });
     await page.evaluate(() => window.__skyriver.suspend());
     await Promise.all(served);
     await page.addScriptTag({ content: declaredBounds() });
@@ -182,7 +206,7 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
         const inputAxis = axis === 'yaw' ? 'yawRate' : 'pitchRate';
         ensure(sign * held.input[inputAxis] >= .99, 'PILOT_STICK_HELD_DEMAND_FLOOR', { preset, label, held });
         const delta = axis === 'yaw' ? angle(held.yaw, before.yaw) : held.pitch - before.pitch;
-        ensure(sign * delta >= .01, 'PILOT_STICK_RESPONSE_FLOOR', { preset, label, delta, before, held });
+        ensure(sign * delta >= .01, preset === 'mouse' ? 'PILOT_MOUSE_AIM_RESPONSE_FLOOR' : 'PILOT_STICK_RESPONSE_FLOOR', { preset, label, delta, before, held });
         ensure(Math.hypot(...held.drawnQuaternion.map((value, i) => value - before.drawnQuaternion[i])) >= .01,
           'PILOT_DRAWN_STEER_RESPONSE', { preset, label, before, held });
         ensure(held.mode === 1 && Math.hypot(held.x - before.x, held.y - before.y, held.z - before.z) >= 1,
@@ -245,9 +269,86 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
           'PILOT_FREE_MOTION_FLOOR', { key, before, after });
         legacy.push({ key, delta, before, after });
       }
-      await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').click(); await page.mouse.move(640, 360); await step(1);
+      const controller = [];
+      const publish = (axes = {}, buttons = {}) => page.evaluate(({ axes, buttons }) => {
+        window.__pilotControllerBridge.publish({ index: 0, id: 'Pilot RUN controller', connected: true,
+          source: 'steam-input', standardMapping: true, sourceTimestamp: performance.now(), deliveredTimestamp: performance.now(),
+          axes: { leftX: 0, leftY: 0, rightX: 0, rightY: 0, ...axes },
+          buttons: Object.fromEntries(Object.entries(buttons).map(([name, value]) => [name, { pressed: value > .1, value }])) });
+      }, { axes, buttons });
+      const button = async name => { await publish({}, { [name]: 1 }); await step(1); await publish(); await step(1); };
+      await publish(); await step(2);
+      ensure(/controller/i.test(await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').innerText()), 'PILOT_CONTROLLER_AUTO_SELECT', {});
+      const controllerHelp = await page.locator('.skyriver-hud__hint-desktop').innerText();
+      const touchHelp = await page.locator('.skyriver-hud__hint-touch').textContent();
+      ensure(/left stick/i.test(controllerHelp) && /RT/.test(controllerHelp) && /LT \/ B/.test(controllerHelp) && /D-pad/.test(touchHelp), 'PILOT_CONTROLLER_HELP', { controllerHelp, touchHelp });
+      await capture(row, 'controller-before');
+      for (const [label, axes, axis, sign] of [['left', { leftX: -.8 }, 'yaw', 1], ['right', { leftX: .8 }, 'yaw', -1],
+        ['up', { leftY: -.8 }, 'pitch', 1], ['down', { leftY: .8 }, 'pitch', -1]]) {
+        const before = await read(); await publish(axes); await step(6); const after = await read();
+        const input = await page.evaluate(() => window.__skyriver.session.peekInput());
+        const delta = after[axis] - before[axis] - (axis === 'yaw' ? Math.round(after[axis] - before[axis]) : 0);
+        ensure(sign * delta >= .01 && Math.max(Math.abs(input.yawRate), Math.abs(input.pitchRate)) === 1, 'PILOT_CONTROLLER_TURN_FLOOR', { label, before, after, input });
+        await capture(row, `controller-${label}`);
+        await publish(); await step(2);
+        const released = await read(), neutral = await page.evaluate(() => window.__skyriver.session.peekInput());
+        ensure(neutral.yawRate === 0 && neutral.pitchRate === 0 && released.yaw === after.yaw && released.pitch === after.pitch, 'PILOT_CONTROLLER_RELEASE', { after, released, neutral });
+        controller.push({ label, delta, input, neutral });
+      }
+      await publish({}, { rightTrigger: 1, a: 1 }); await step(6);
+      const boosted = await read();
+      ensure(boosted.boostT > 0 && await page.locator('.skyriver-hud__boost--active').count() === 1, 'PILOT_CONTROLLER_BOOST_FLOOR', boosted);
+      for (const brake of ['b', 'leftTrigger']) {
+        await publish({}, { rightTrigger: 1, a: 1, [brake]: 1 }); await step(2);
+        const input = await page.evaluate(() => window.__skyriver.session.peekInput()), flight = await read();
+        ensure(input.brake && !input.boost && input.throttle === -1 && flight.boostT === 0, 'PILOT_CONTROLLER_BRAKE_PRIORITY', { brake, input, flight });
+      }
+      await publish(); await step(24);
+      const pose = () => page.evaluate(() => ({ quaternion: window.__skyriver.scene.camera.quaternion.toArray(),
+        direction: window.__skyriver.scene.camera.getWorldDirection(new window.THREE.Vector3()).toArray(),
+        camera: { ...window.__skyriver.renderState().current.camera }, flight: { ...window.__skyriver.renderState().current.flight } }));
+      const controllerLookBefore = await pose(); await publish({ rightX: .8, rightY: -.8 }); await step(6); const controllerLookAfter = await pose();
+      ensure(Math.hypot(...controllerLookAfter.quaternion.map((value, i) => value - controllerLookBefore.quaternion[i])) >= .01, 'PILOT_CONTROLLER_CAMERA_LOOK_FLOOR', { controllerLookBefore, controllerLookAfter });
+      ensure(controllerLookAfter.direction[1] - controllerLookBefore.direction[1] >= .005, 'PILOT_CONTROLLER_CAMERA_UP_FLOOR', { controllerLookBefore, controllerLookAfter });
+      ensure(controllerLookAfter.flight.yaw === controllerLookBefore.flight.yaw && controllerLookAfter.flight.pitch === controllerLookBefore.flight.pitch && JSON.stringify(controllerLookAfter.camera) === JSON.stringify(controllerLookBefore.camera), 'PILOT_CONTROLLER_LOOK_PRESENTATION_ONLY', { controllerLookBefore, controllerLookAfter });
+      await button('x'); await step(24); const centered = await pose();
+      ensure(Math.hypot(...centered.quaternion.map((value, i) => value - controllerLookBefore.quaternion[i])) < .001, 'PILOT_CONTROLLER_LOOK_RECENTER', { controllerLookBefore, centered });
+      await button('dpadUp'); await publish({ leftX: -.44 }); await step(3);
+      ensure(!await page.locator('.skyriver-hud__hint').evaluate(node => node.classList.contains('skyriver-hud__hint--faded')), 'PILOT_CONTROLLER_HELP_STAYS_VISIBLE', {});
+      await publish(); await step(1); await button('dpadDown');
+      ensure(await page.locator('.skyriver-hud__hint').evaluate(node => node.classList.contains('skyriver-hud__hint--faded')), 'PILOT_CONTROLLER_HELP_HIDE', {});
+      await publish({}, { y: 1 }); await step(6);
+      ensure((await read()).mode === 0, 'PILOT_CONTROLLER_HELD_MODE_EDGE', {});
+      await publish(); await step(1); await button('y');
+      ensure((await read()).mode === 1, 'PILOT_CONTROLLER_MODE_RETURN', {});
+      await page.evaluate(() => window.__skyriver.suspend());
+      await publish({}, { y: 1 });
+      await page.evaluate(() => window.__skyriver.resume()); await step(3);
+      ensure((await read()).mode === 1, 'PILOT_CONTROLLER_RESUME_HELD_MODE', {});
+      await publish(); await step(1);
+      await publish({ leftX: -.8 }, { a: 1 }); await step(1);
+      await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await step(1);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await step(2);
+      const blurInput = await page.evaluate(() => window.__skyriver.session.peekInput());
+      ensure(blurInput.yawRate === 0 && !blurInput.boost, 'PILOT_CONTROLLER_BLUR_REARM', blurInput);
+      await publish(); await step(1); await publish({ leftX: -.8 }, { a: 1 }); await step(1);
+      await page.evaluate(() => window.__pilotControllerBridge.disconnect()); await step(2);
+      const disconnected = await page.evaluate(() => window.__skyriver.session.peekInput());
+      ensure(disconnected.yawRate === 0 && disconnected.pitchRate === 0 && !disconnected.boost && !disconnected.brake, 'PILOT_CONTROLLER_DISCONNECT', disconnected);
+      await publish({}, { y: 1 }); await step(3);
+      ensure((await read()).mode === 1, 'PILOT_CONTROLLER_CONNECT_HELD_MODE', {});
+      await publish(); await step(2);
+      const presets = [];
+      for (let i = 0; i < 3; i++) { await button('dpadRight'); presets.push(await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').innerText()); }
+      ensure(presets.join('|') === 'Mouse flight|Keyboard flight|Controller flight', 'PILOT_CONTROLLER_PRESET_NAVIGATION', presets);
+      await button('dpadRight'); await page.evaluate(() => window.__pilotControllerBridge.disconnect()); await step(1);
+      await page.mouse.move(640, 360);
       ensure(/mouse/i.test(await page.locator('.skyriver-hud__hint-desktop').innerText()), 'PILOT_PRESET_HELP_REFRESH', {});
-      return { handoffTicks, handoff, help, orbitSettle, response, freeLook: { before: lookBefore, held: lookHeld, returned: lookReturned }, legacyHelp, legacyDrag, legacy,
+      const bridgeRequests = await page.evaluate(() => window.__pilotControllerBridge.requests);
+      ensure(bridgeRequests.filter(name => name === 'H5_GAMEPAD_SUBSCRIBE').length === 1, 'PILOT_CONTROLLER_SINGLE_HANDSHAKE', bridgeRequests);
+      return { handoffTicks, handoff, help, orbitSettle, response,
+        freeLook: { before: lookBefore, held: lookHeld, returned: lookReturned }, legacyHelp, legacyDrag, legacy,
+        controllerHelp, touchHelp, controller, boosted, controllerLookBefore, controllerLookAfter, centered, blurInput, disconnected, presets, bridgeRequests,
         cameraMeasurement: 'Real Three camera forward yaw and lens position; real hull bank; simulator orbit remains fixed during drag.' };
     });
     await scenario(2, async () => {
@@ -314,18 +415,55 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
       return { rebind, response, before, after, brake, altBrake, debug: { before: debugBefore, held: debugHeld, returned: debugReturned } };
     });
     await scenario(3, async () => {
-      const contact = await page.evaluate(() => window.__pilot.building());
+      const setup = [];
+      const readiness = () => page.evaluate(() => window.__pilot.buildingReadiness());
+      let ready;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const before = await readiness();
+        if (before.flight.mode === 1) await page.keyboard.press('KeyM');
+        let cruise, cruiseTicks = 0;
+        do {
+          await step(10); cruiseTicks += 10;
+          cruise = await readiness();
+        } while ((cruise.flight.mode !== 0 || cruise.flight.freeWeight !== 0 || !cruise.brakingCorridorClear) && cruiseTicks < 600);
+        ensure(cruise.flight.mode === 0 && cruise.flight.freeWeight === 0 && cruise.brakingCorridorClear,
+          'PILOT_CONTACT_SETUP_AUTOPILOT_CORRIDOR', { attempt, before, cruise, cruiseTicks });
+        await page.keyboard.press('KeyM'); await step(2); await page.keyboard.down('Control');
+        let handoffTicks = 0;
+        try {
+          do {
+            await step(1); handoffTicks++;
+            ready = await readiness();
+          } while ((ready.flight.mode !== 1 || ready.flight.freeWeight !== 1 || ready.flight.speed > 15) && handoffTicks < 80);
+        } finally { await page.keyboard.up('Control'); }
+        setup.push({ attempt, before, cruise, cruiseTicks, ready, handoffTicks });
+        if (ready.flight.mode === 1 && ready.flight.freeWeight === 1 && ready.flight.speed >= 10 && ready.flight.speed <= 15 && ready.gapM >= 90 && ready.retreat) break;
+      }
+      ensure(ready?.flight.mode === 1 && ready.flight.freeWeight === 1 && ready.flight.speed >= 10 && ready.flight.speed <= 15 && ready.gapM >= 90 && ready.retreat,
+        'PILOT_CONTACT_SETUP_READY', setup);
+      await page.evaluate(() => window.__pilotControllerBridge.publish({ index: 0, id: 'Pilot RUN controller', connected: true,
+        source: 'steam-input', standardMapping: true, sourceTimestamp: performance.now(), deliveredTimestamp: performance.now(),
+        axes: { leftX: 0, leftY: 0, rightX: 0, rightY: 0 }, buttons: {} }));
+      await step(2);
+      ensure(/controller/i.test(await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').innerText()), 'PILOT_CONTACT_CONTROLLER_PRESET', {});
+      const contact = await page.evaluate(() => window.__pilot.building(true));
+      ensure(contact.controllerDriveFrames >= 1, 'PILOT_CONTACT_CONTROLLER_INPUT_FLOOR', contact);
       const followUp = await step(6);
-      return { ...contact, followUp };
+      await page.locator('.skyriver-hud__preset[aria-label^="Controls:"]').click();
+      await page.evaluate(() => window.__pilotControllerBridge.disconnect()); await step(1);
+      return { setup, ...contact, followUp };
     });
-    await scenario(4, async () => {
+    await scenario(4, async row => {
+      const exit = await page.evaluate(from => window.__pilot.leaveContact(from), report.scenarios[3].observation.plan.from);
       await page.keyboard.press('KeyM'); await step(3);
       const before = await page.evaluate(() => ({ district: window.__pilot.trace.at(-1).district, pixels: window.__pilot.hullPixels() }));
       const detectorControl = await page.evaluate(() => { try { window.__pilot.hullPixels({ zeroProbe: true }); return 'ESCAPED'; } catch (error) { return error.message; } });
       ensure(detectorControl.startsWith('PILOT_BOUNCE_PIXEL_FLOOR'), 'PILOT_TINT_DETECTOR_FAULT_CONTROL', detectorControl);
       let after;
+      row.progress = { exit, before };
       for (let batch = 0; batch < 100; batch++) {
         const frame = await step(20);
+        row.progress = { exit, before, batch, frame };
         if (frame.district !== before.district) {
           await step(100);
           after = await page.evaluate(() => ({ district: window.__pilot.trace.at(-1).district, pixels: window.__pilot.hullPixels() })); break;
@@ -334,7 +472,7 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
       ensure(after && after.district !== before.district, 'PILOT_DISTRICT_CROSSING_FLOOR', { before, after });
       const change = Math.hypot(...after.pixels.chroma.map((x, i) => x - before.pixels.chroma[i]));
       ensure(change >= .01, 'PILOT_BOUNCE_TINT_CHANGE', { change, before, after });
-      return { before, after, change, detectorControl, detector: 'Live hull mask; probe-on minus probe-off display RGB; normalized channel energy' };
+      return { exit, before, after, change, detectorControl, detector: 'Live hull mask; probe-on minus probe-off display RGB; normalized channel energy' };
     });
     await scenario(5, async () => {
       // Keep the measuring camera fixed while the normal flight loop advances.
@@ -372,21 +510,24 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
       await page.evaluate(() => { const a = window.__skyriver; Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true }); a.scene.resize(1280, 720); });
       return { before, samples, detector: 'R43 pngMetrics; fixed 1600x900 crop; interpolated Rec.709 p5; neon floor 0.9%; isolated distance pixel floor 1; p5 <=12' };
     });
-    await scenario(6, async () => {
+    await scenario(6, async row => {
       await page.keyboard.press('KeyM'); await step(3);
       const before = await page.evaluate(() => ({ ...window.__skyriver.renderState().current.flight }));
       await page.mouse.move(640, 360); await page.mouse.down(); await page.mouse.move(640, 200);
-      await page.keyboard.down('KeyW');
+      await page.keyboard.down('Shift'); await page.keyboard.down('KeyW');
       let ceilingFrames = 0, last;
+      row.progress = { before };
       for (let batch = 0; batch < 100; batch++) {
         last = await step(20);
+        row.progress = { before, batch, ceilingFrames, last };
+        ensure(last.flight.boostT > 0, 'PILOT_CLAMP_BOOST_FLOOR', last);
         const bounds = await page.evaluate(() => window.__pilot.bounds);
         ensure(last.flight.y <= bounds.maxY + 1e-5, 'PILOT_VOLUME_CEILING', { last, bounds });
         if (Math.abs(last.flight.y - bounds.maxY) <= 1e-5) { ceilingFrames++; if (ceilingFrames >= 3) break; }
       }
-      await page.keyboard.up('KeyW'); await page.mouse.up(); await page.mouse.move(640, 360);
+      await page.keyboard.up('KeyW'); await page.keyboard.up('Shift'); await page.mouse.up(); await page.mouse.move(640, 360);
       ensure(ceilingFrames >= 3 && last.flight.y - before.y >= 1, 'PILOT_CLAMP_REGIME_FLOOR', { before, last, ceilingFrames });
-      return { before, last, ceilingFrames, bounds: await page.evaluate(() => window.__pilot.bounds) };
+      return { before, last, ceilingFrames, input: 'W + Shift + upward virtual stick', bounds: await page.evaluate(() => window.__pilot.bounds) };
     });
     await scenario(7, async () => {
       const summary = await page.evaluate(() => window.__pilot.summary());
