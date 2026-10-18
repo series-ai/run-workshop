@@ -30,7 +30,12 @@ export function pointerOrbitDelta(deltaX: number, deltaY: number): { x: number; 
   return { x: -deltaX, y: deltaY };
 }
 
-export type ControlPreset = 'mouse' | 'legacy';
+export type ControlPreset = 'mouse' | 'legacy' | 'controller';
+export const CONTROL_PRESETS: readonly ControlPreset[] = ['mouse', 'legacy', 'controller'];
+
+export function nextControlPreset(preset: ControlPreset, direction = 1): ControlPreset {
+  return CONTROL_PRESETS[(CONTROL_PRESETS.indexOf(preset) + direction + CONTROL_PRESETS.length) % CONTROL_PRESETS.length]!;
+}
 export interface SteerAim { readonly yaw: number; readonly pitch: number; }
 export interface ControlDemand extends SteerAim {
   readonly throttle: number;
@@ -52,6 +57,7 @@ export function mouseAimAxes(x: number, y: number, width: number, height: number
 
 /** Map each preset at the device boundary. The simulation receives only demands. */
 export function controlDemand(preset: ControlPreset, keys: ReadonlySet<string>, aim: SteerAim = { yaw: 0, pitch: 0 }): ControlDemand {
+  if (preset === 'controller') return { yaw: 0, pitch: 0, throttle: 0, boost: false, strafe: 0, lift: 0, brake: false };
   const held = (...codes: string[]): boolean => codes.some(code => keys.has(code));
   const shift = held('ShiftLeft', 'ShiftRight');
   if (preset === 'legacy') {

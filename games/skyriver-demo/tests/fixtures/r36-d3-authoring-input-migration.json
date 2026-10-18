@@ -3,7 +3,7 @@
   "reason": "Pinned math changes branch results before crown carving. Some stage dimensions change by metres. The old authoring fixture stays unchanged. The independent fit and contact rules still apply.",
   "oldFixturePath": "tests/fixtures/r36-resolved-art-before.json",
   "oldFixtureSha256": "d196e2f0feff1d5fe5bbf086d493eba2569d1dfb42c6ddfbc9f54ddfb64f88a6",
-  "boundSourceManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+  "boundSourceManifestDigest": "7de1cb6adaa046f3d9c88e968b1f190f082fc427c893cd7a19a9279317ab8c33",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -46,14 +46,19 @@
       "byteLength": 723
     },
     {
+      "path": "src/controller.ts",
+      "sha256": "531bb8654b403a0f480bd85237e35b9f887caeb3cb7561bbd7ef965c64c694a6",
+      "byteLength": 4319
+    },
+    {
       "path": "src/controls.ts",
-      "sha256": "7f542150fa7379545b4710635f57564defe37aff45cd23ed2027f11145999150",
-      "byteLength": 3110
+      "sha256": "50af547d56e69f05366bc42a647424e7373e8e1c8280386d1b449c40810aa3be",
+      "byteLength": 3554
     },
     {
       "path": "src/main.ts",
-      "sha256": "ce73d63ee89770ecfabac406864aac05769e604fe340e558c2845320ab09d6d6",
-      "byteLength": 64508
+      "sha256": "4d8ff72c0eb3263fb595fd2ec05f396298a878a952c437caf64703fb4a3651ef",
+      "byteLength": 68043
     },
     {
       "path": "src/render/atmosphere.ts",
@@ -337,8 +342,8 @@
     },
     {
       "path": "src/ui/hud.ts",
-      "sha256": "e7768ae86fd98f9b5d47780b0a8c249c91ea5e24c546f45e1357c3f678734c87",
-      "byteLength": 23499
+      "sha256": "fe995d45bfa8375c7b41632f21340796da83a54e0abd6da3ff5315186e22e6f2",
+      "byteLength": 25368
     },
     {
       "path": "src/ui/loadingVeil.ts",
@@ -11684,7 +11689,7 @@
     "freshProcesses": 2,
     "equalBytes": true,
     "equalValues": true,
-    "captureSha256": "c9738aa003bed0e17a310e45cd3c72c07e659a6cacb57c9405a47862fec256f1",
+    "captureSha256": "55a29710bdf8e467a41e521bf9e0f084a777158790b15d4e3e4994487a36220c",
     "recorderSha256": "9bde73de793ea6cb330f44c424d6f2e721b41a5f269c5e00e17fc65641327e4a",
     "nativeMathControl": {
       "freshProcesses": 1,
@@ -11699,16 +11704,16 @@
     "sourceRebindingReceipt": {
       "schema": "r36/t3-source-rebinding/v1",
       "stage": "world-rain-continuity",
-      "priorD3ManifestDigest": "12bb2a7b5f44d8a96dafafafe2d55bb6346f8c8ad1a3cf64c561ed1b47724ce1",
-      "priorRetainedManifestDigest": "12bb2a7b5f44d8a96dafafafe2d55bb6346f8c8ad1a3cf64c561ed1b47724ce1",
-      "currentManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+      "priorD3ManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+      "priorRetainedManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+      "currentManifestDigest": "7de1cb6adaa046f3d9c88e968b1f190f082fc427c893cd7a19a9279317ab8c33",
       "sourceRebindCount": 4,
-      "sourceManifestRecordCount": 85,
+      "sourceManifestRecordCount": 86,
       "sourceReboundPaths": [
-        "src/render/atmosphere.ts",
-        "src/render/city.ts",
-        "src/render/scene.ts",
-        "src/render/volumeFog.ts"
+        "src/controller.ts",
+        "src/controls.ts",
+        "src/main.ts",
+        "src/ui/hud.ts"
       ],
       "idempotentRepeat": false,
       "historicalCaptureProofRetained": true,

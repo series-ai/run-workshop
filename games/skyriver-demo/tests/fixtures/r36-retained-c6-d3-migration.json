@@ -4,8 +4,8 @@
   "oldChildFixtureSha256": "194e0609b0bd4e173820935672091a4d6d6fae0320cc59132258d49a6f7e8878",
   "oldPhysicalFixtureSha256": "021236ae7724cd09c16e865795bf0618399edb033e3d13bbbc116b8725d3588b",
   "oldPhysicalSourceSha256": "c21b0bab5f530a5441d1f5277fb1176c4ba4e8bb5233a070621b779becdfaf2b",
-  "boundSourceManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
-  "boundSourceFileCount": 85,
+  "boundSourceManifestDigest": "7de1cb6adaa046f3d9c88e968b1f190f082fc427c893cd7a19a9279317ab8c33",
+  "boundSourceFileCount": 86,
   "boundCitySourceSha256": "074fd4a01faf33a4d8440135980f79f90504360b5fa6297dd03a86608b8c35b9",
   "boundCityGeometrySourceSha256": "d9e487487c2438337b50466b43067f1fc3096216264384f1da601b3546cbb2e9",
   "seeds": [
@@ -183547,16 +183547,16 @@
   "sourceRebindingReceipt": {
     "schema": "r36/t3-source-rebinding/v1",
     "stage": "world-rain-continuity",
-    "priorD3ManifestDigest": "12bb2a7b5f44d8a96dafafafe2d55bb6346f8c8ad1a3cf64c561ed1b47724ce1",
-    "priorRetainedManifestDigest": "12bb2a7b5f44d8a96dafafafe2d55bb6346f8c8ad1a3cf64c561ed1b47724ce1",
-    "currentManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+    "priorD3ManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+    "priorRetainedManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+    "currentManifestDigest": "7de1cb6adaa046f3d9c88e968b1f190f082fc427c893cd7a19a9279317ab8c33",
     "sourceRebindCount": 4,
-    "sourceManifestRecordCount": 85,
+    "sourceManifestRecordCount": 86,
     "sourceReboundPaths": [
-      "src/render/atmosphere.ts",
-      "src/render/city.ts",
-      "src/render/scene.ts",
-      "src/render/volumeFog.ts"
+      "src/controller.ts",
+      "src/controls.ts",
+      "src/main.ts",
+      "src/ui/hud.ts"
     ],
     "idempotentRepeat": false,
     "historicalCaptureProofRetained": true,

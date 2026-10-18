@@ -104,14 +104,22 @@ function installPilot(bounds) {
     }
     return trace.at(-1);
   }
-  function aim(target, flight) {
+  function aim(target, flight, steer = (yaw, pitch) => app.session.setSteerAxes(yaw, pitch)) {
     const dx = target.x - flight.x, dz = target.z - flight.z, dy = target.y - flight.y;
     let yaw = Math.atan2(dx, dz) / (Math.PI * 2) - flight.yaw;
     yaw -= Math.round(yaw);
     const pitch = Math.max(-.15, Math.min(.15, Math.atan2(dy, Math.hypot(dx, dz)) / (Math.PI * 2))) - flight.pitch;
-    app.session.setSteerAxes(Math.max(-1, Math.min(1, yaw / .004)), Math.max(-1, Math.min(1, pitch / .002)));
+    steer(Math.max(-1, Math.min(1, yaw / .004)), Math.max(-1, Math.min(1, pitch / .002)));
   }
-  function building() {
+  function building(controllerDrive = false) {
+    let controllerDriveFrames = 0;
+    const steer = (yaw, pitch) => {
+      if (!controllerDrive) { app.session.setSteerAxes(yaw, pitch); return; }
+      const stick = rate => rate === 0 ? 0 : -Math.sign(rate) * (.08 + .72 * Math.abs(rate));
+      window.__pilotControllerBridge.publish({ index: 0, id: 'Pilot RUN controller', connected: true,
+        source: 'steam-input', standardMapping: true, sourceTimestamp: performance.now(), deliveredTimestamp: performance.now(),
+        axes: { leftX: stick(yaw), leftY: stick(pitch), rightX: 0, rightY: 0 }, buttons: {} });
+    };
     const f = app.renderState().current.flight, point = new V(f.x, f.y, f.z);
     const candidates = boxes.filter(box => {
       const local = point.clone().applyMatrix4(box.inverse);
@@ -126,8 +134,9 @@ function installPilot(bounds) {
       const before = app.renderState().current.flight;
       const beforeGap = gap(box, new V(before.x, before.y, before.z));
       const neutralApproach = beforeGap <= bounds.radius + 64;
-      if (neutralApproach) app.session.setSteerAxes(0, 0);
-      step(1, neutralApproach ? undefined : flight => aim(target, flight));
+      if (neutralApproach) steer(0, 0);
+      step(1, neutralApproach ? undefined : flight => aim(target, flight, steer));
+      if (controllerDrive && Math.abs(app.session.peekInput().yawRate) + Math.abs(app.session.peekInput().pitchRate) > 0) controllerDriveFrames++;
       const shield = events.slice(eventStart).find(event => event.kind === 'shield');
       if (shield) {
         const after = app.renderState().current.flight;
@@ -152,13 +161,13 @@ function installPilot(bounds) {
         check(after.speed <= before.speed * .8, 'PILOT_CONTACT_SPEED_DROP', { before, after });
         check(headingErrorDegrees <= 2, 'PILOT_SURFACE_TANGENT_HEADING', { normal: normal.toArray(), forward: forward.toArray(), headingErrorDegrees });
         check(Math.abs(after.pitch) <= .04, 'PILOT_LEVEL_CONTACT_SLIDE', { after });
-        contact = { pulsePixels, speedBefore: before.speed, speedAfter: after.speed, headingErrorDegrees,
+        contact = { controllerDriveFrames, pulsePixels, speedBefore: before.speed, speedAfter: after.speed, headingErrorDegrees,
           normal: normal.toArray(), forward: forward.toArray(), slot: box.slot, matrix: box.matrix.toArray(), beforeGap, afterGap, shield, before, after };
         break;
       }
     }
     check(contact !== null, 'PILOT_CONTACT_EVENT_FLOOR', { target, frames: trace.length - start });
-    app.session.setSteerAxes(0, 0); app.session.setThrottle(0);
+    steer(0, 0); app.session.setThrottle(0);
     return contact;
   }
   // Mask the drawn hull. Read the live shader with and without its probe contribution.

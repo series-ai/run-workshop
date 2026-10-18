@@ -5,7 +5,7 @@
   "oldFixtureCommit": "1b6dc5c02b09f3f41fa5ccb7bfdd48794677a525",
   "oldCitySourceSha256": "c21b0bab5f530a5441d1f5277fb1176c4ba4e8bb5233a070621b779becdfaf2b",
   "reason": "The pinned transcendental profile changes factory scalar values. Hash and branch calculations can amplify them. The source162 cy delta is119.73583984375 m. This is a named input migration, not a tolerance change.",
-  "boundSourceManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+  "boundSourceManifestDigest": "7de1cb6adaa046f3d9c88e968b1f190f082fc427c893cd7a19a9279317ab8c33",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -48,14 +48,19 @@
       "byteLength": 723
     },
     {
+      "path": "src/controller.ts",
+      "sha256": "531bb8654b403a0f480bd85237e35b9f887caeb3cb7561bbd7ef965c64c694a6",
+      "byteLength": 4319
+    },
+    {
       "path": "src/controls.ts",
-      "sha256": "7f542150fa7379545b4710635f57564defe37aff45cd23ed2027f11145999150",
-      "byteLength": 3110
+      "sha256": "50af547d56e69f05366bc42a647424e7373e8e1c8280386d1b449c40810aa3be",
+      "byteLength": 3554
     },
     {
       "path": "src/main.ts",
-      "sha256": "ce73d63ee89770ecfabac406864aac05769e604fe340e558c2845320ab09d6d6",
-      "byteLength": 64508
+      "sha256": "4d8ff72c0eb3263fb595fd2ec05f396298a878a952c437caf64703fb4a3651ef",
+      "byteLength": 68043
     },
     {
       "path": "src/render/atmosphere.ts",
@@ -339,8 +344,8 @@
     },
     {
       "path": "src/ui/hud.ts",
-      "sha256": "e7768ae86fd98f9b5d47780b0a8c249c91ea5e24c546f45e1357c3f678734c87",
-      "byteLength": 23499
+      "sha256": "fe995d45bfa8375c7b41632f21340796da83a54e0abd6da3ff5315186e22e6f2",
+      "byteLength": 25368
     },
     {
       "path": "src/ui/loadingVeil.ts",
@@ -442,7 +447,7 @@
     "sourceSha256": "d9e487487c2438337b50466b43067f1fc3096216264384f1da601b3546cbb2e9",
     "anchor": "  const sourceInventory = reconciliationD2.sourceInventory;",
     "anchorOccurrences": 1,
-    "boundSourceManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+    "boundSourceManifestDigest": "7de1cb6adaa046f3d9c88e968b1f190f082fc427c893cd7a19a9279317ab8c33",
     "boundSourceFiles": [
       {
         "path": "index.html",
@@ -485,14 +490,19 @@
         "byteLength": 723
       },
       {
+        "path": "src/controller.ts",
+        "sha256": "531bb8654b403a0f480bd85237e35b9f887caeb3cb7561bbd7ef965c64c694a6",
+        "byteLength": 4319
+      },
+      {
         "path": "src/controls.ts",
-        "sha256": "7f542150fa7379545b4710635f57564defe37aff45cd23ed2027f11145999150",
-        "byteLength": 3110
+        "sha256": "50af547d56e69f05366bc42a647424e7373e8e1c8280386d1b449c40810aa3be",
+        "byteLength": 3554
       },
       {
         "path": "src/main.ts",
-        "sha256": "ce73d63ee89770ecfabac406864aac05769e604fe340e558c2845320ab09d6d6",
-        "byteLength": 64508
+        "sha256": "4d8ff72c0eb3263fb595fd2ec05f396298a878a952c437caf64703fb4a3651ef",
+        "byteLength": 68043
       },
       {
         "path": "src/render/atmosphere.ts",
@@ -776,8 +786,8 @@
       },
       {
         "path": "src/ui/hud.ts",
-        "sha256": "e7768ae86fd98f9b5d47780b0a8c249c91ea5e24c546f45e1357c3f678734c87",
-        "byteLength": 23499
+        "sha256": "fe995d45bfa8375c7b41632f21340796da83a54e0abd6da3ff5315186e22e6f2",
+        "byteLength": 25368
       },
       {
         "path": "src/ui/loadingVeil.ts",
@@ -876,21 +886,21 @@
     "processes": 2,
     "equalBytes": true,
     "inputAnalysisSha256": "69ac125ab3f1246cb25bc2f45d4ce149a87968b03e1d408f4d4e8a2a5e649b18",
-    "canonicalFixtureSha256": "ba8ad3d48cd339026a7053b71a9c2d4d727f7ff6ab17a2c9c13abf7cdc09da4f",
+    "canonicalFixtureSha256": "c3c83a6532126e0923b6be51fb52880c182d58e519ef810985b27f2b7828c58b",
     "historicalCanonicalFixtureSha256": "cb290f62166167a310427dc6ebea2583a7fa93858d17e96919ee6038f05c05aa",
     "sourceRebindingReceipt": {
       "schema": "r36/t3-source-rebinding/v1",
       "stage": "world-rain-continuity",
-      "priorD3ManifestDigest": "12bb2a7b5f44d8a96dafafafe2d55bb6346f8c8ad1a3cf64c561ed1b47724ce1",
-      "priorRetainedManifestDigest": "12bb2a7b5f44d8a96dafafafe2d55bb6346f8c8ad1a3cf64c561ed1b47724ce1",
-      "currentManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+      "priorD3ManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+      "priorRetainedManifestDigest": "79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0",
+      "currentManifestDigest": "7de1cb6adaa046f3d9c88e968b1f190f082fc427c893cd7a19a9279317ab8c33",
       "sourceRebindCount": 4,
-      "sourceManifestRecordCount": 85,
+      "sourceManifestRecordCount": 86,
       "sourceReboundPaths": [
-        "src/render/atmosphere.ts",
-        "src/render/city.ts",
-        "src/render/scene.ts",
-        "src/render/volumeFog.ts"
+        "src/controller.ts",
+        "src/controls.ts",
+        "src/main.ts",
+        "src/ui/hud.ts"
       ],
       "idempotentRepeat": false,
       "historicalCaptureProofRetained": true,

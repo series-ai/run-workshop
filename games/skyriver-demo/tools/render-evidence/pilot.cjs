@@ -8,7 +8,7 @@ const { promisify } = require('node:util');
 const http = require('node:http');
 const { installPilot } = require('../../tests/support/pilot-browser.cjs');
 
-const SCENARIOS = ['Boot in autopilot', 'Mouse aim and both control presets', 'Throttle, thrust, boost, and brake', 'Drawn building contact and slide',
+const SCENARIOS = ['Boot in autopilot', 'Mouse, keyboard, and platform controller input', 'Throttle, thrust, boost, and brake', 'Drawn building contact and slide',
   'District hull bounce', 'High to Low continuity', 'Declared volume clamp', 'Flight flier matrix'];
 const LIMITS = Object.freeze({ sessionMs: 180000, firstFrameMs: 60000, responseTicks: 12, hull250: .5, hull50: .9 });
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -84,16 +84,40 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
         manifest: { 'three@0.170.0': { assetKey: 'library:three@0.170.0', cdnPath: 'three/r170/three.min.js', globalVar: 'THREE', loadStage: 0 } },
         cdnBase: 'https://venus-static-01293ak.web.app/libs', useHost: false, debug: false };
     });
+    await page.addInitScript(() => {
+      const send = (type, data) => window.dispatchEvent(new MessageEvent('message', { data: { type, data } }));
+      window.__pilotControllerBridge = { requests: [], publish: snapshot => send('GAMEPAD_SNAPSHOT', snapshot),
+        disconnect: () => send('GAMEPAD_DISCONNECTED', { index: 0, id: 'Pilot RUN controller', source: 'steam-input' }) };
+      window.ReactNativeWebView = { postMessage: wire => {
+        const request = JSON.parse(wire), requestId = request.data?.requestId;
+        if (!requestId) return;
+        window.__pilotControllerBridge.requests.push(request.type);
+        const value = request.type === 'INITIALIZE_SDK' ? {
+          instanceId: 'pilot-platform', profile: { id: 'pilot', username: 'Pilot', isAnonymous: true },
+          device: {}, environment: {}, safeArea: { top: 0, right: 0, bottom: 0, left: 0 }, initializeAsleep: true,
+        } : request.type === 'H5_GAMEPAD_SUBSCRIBE' ? { supported: true, mode: 'tier2' } : {};
+        queueMicrotask(() => send('H5_RESPONSE', { requestId, success: true, value }));
+      } };
+    });
     await page.route('**/three/r170/three.min.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: shim }));
+    const platformPath = '/pilot-bucket/pilot-game/v1/';
+    await page.route('**/pilot-bucket/pilot-game/v1/**', async route => {
+      const local = new URL(route.request().url());
+      local.pathname = local.pathname.slice(platformPath.length - 1);
+      const response = await route.fetch({ url: local.href });
+      await route.fulfill({ response });
+    });
     const served = [];
     page.on('response', response => {
       if (new URL(response.url()).origin === new URL(url).origin && ['script', 'document'].includes(response.request().resourceType())) {
-        served.push(response.body().then(body => { const relative = decodeURIComponent(new URL(response.url()).pathname).replace(/^\//, '') || 'index.html'; const local = path.resolve(buildDirectory, relative); ensure(local.startsWith(path.resolve(buildDirectory) + path.sep), 'PILOT_ARTIFACT_PATH', relative); ensure(fs.existsSync(local) && sha(fs.readFileSync(local)) === sha(body), 'PILOT_MERGED_BUILD_HASH', relative); report.artifacts.push({ url: response.url(), sha256: sha(body) }); }).catch(error => { report.errors.push(error.message); }));
+        served.push(response.body().then(body => { const pathname = decodeURIComponent(new URL(response.url()).pathname); const relative = (pathname.startsWith(platformPath) ? pathname.slice(platformPath.length) : pathname.replace(/^\//, '')) || 'index.html'; const local = path.resolve(buildDirectory, relative); ensure(local.startsWith(path.resolve(buildDirectory) + path.sep), 'PILOT_ARTIFACT_PATH', relative); ensure(fs.existsSync(local) && sha(fs.readFileSync(local)) === sha(body), 'PILOT_MERGED_BUILD_HASH', relative); report.artifacts.push({ url: response.url(), sha256: sha(body) }); }).catch(error => { report.errors.push(error.message); }));
       }
     });
     const target = new URL(url); target.searchParams.set('tier', 'high'); target.searchParams.set('mode', 'autopilot');
+    target.pathname = platformPath;
     await page.goto(target.href, { waitUntil: 'load', timeout: 60000 });
     await page.waitForFunction(() => window.__skyriver?.stats().firstFrameMs != null, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.RundotGameAPI?.gamepad?.isSupported() === true, null, { timeout: 15000 });
     await page.evaluate(() => window.__skyriver.suspend());
     await Promise.all(served);
     await page.addScriptTag({ content: declaredBounds() });
@@ -182,9 +206,84 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
         legacy.push({ key, delta });
         if (key === 'KeyA') await capture(row, 'keyboard-left');
       }
-      await page.locator('.skyriver-hud__preset').click(); await page.mouse.move(640, 360); await step(1);
+      const controller = [];
+      const publish = (axes = {}, buttons = {}) => page.evaluate(({ axes, buttons }) => {
+        window.__pilotControllerBridge.publish({ index: 0, id: 'Pilot RUN controller', connected: true,
+          source: 'steam-input', standardMapping: true, sourceTimestamp: performance.now(), deliveredTimestamp: performance.now(),
+          axes: { leftX: 0, leftY: 0, rightX: 0, rightY: 0, ...axes },
+          buttons: Object.fromEntries(Object.entries(buttons).map(([name, value]) => [name, { pressed: value > .1, value }])) });
+      }, { axes, buttons });
+      const button = async name => { await publish({}, { [name]: 1 }); await step(1); await publish(); await step(1); };
+      await publish(); await step(2);
+      ensure(/controller/i.test(await page.locator('.skyriver-hud__preset').innerText()), 'PILOT_CONTROLLER_AUTO_SELECT', {});
+      const controllerHelp = await page.locator('.skyriver-hud__hint-desktop').innerText();
+      const touchHelp = await page.locator('.skyriver-hud__hint-touch').textContent();
+      ensure(/left stick/i.test(controllerHelp) && /RT/.test(controllerHelp) && /LT \/ B/.test(controllerHelp) && /D-pad/.test(touchHelp), 'PILOT_CONTROLLER_HELP', { controllerHelp, touchHelp });
+      await capture(row, 'controller-before');
+      for (const [label, axes, axis, sign] of [['left', { leftX: -.8 }, 'yaw', 1], ['right', { leftX: .8 }, 'yaw', -1],
+        ['up', { leftY: -.8 }, 'pitch', 1], ['down', { leftY: .8 }, 'pitch', -1]]) {
+        const before = await read(); await publish(axes); await step(6); const after = await read();
+        const input = await page.evaluate(() => window.__skyriver.session.peekInput());
+        const delta = after[axis] - before[axis] - (axis === 'yaw' ? Math.round(after[axis] - before[axis]) : 0);
+        ensure(sign * delta >= .01 && Math.max(Math.abs(input.yawRate), Math.abs(input.pitchRate)) === 1, 'PILOT_CONTROLLER_TURN_FLOOR', { label, before, after, input });
+        await capture(row, `controller-${label}`);
+        await publish(); await step(2);
+        const released = await read(), neutral = await page.evaluate(() => window.__skyriver.session.peekInput());
+        ensure(neutral.yawRate === 0 && neutral.pitchRate === 0 && released.yaw === after.yaw && released.pitch === after.pitch, 'PILOT_CONTROLLER_RELEASE', { after, released, neutral });
+        controller.push({ label, delta, input, neutral });
+      }
+      await publish({}, { rightTrigger: 1, a: 1 }); await step(6);
+      const boosted = await read();
+      ensure(boosted.boostT > 0 && await page.locator('.skyriver-hud__boost--active').count() === 1, 'PILOT_CONTROLLER_BOOST_FLOOR', boosted);
+      for (const brake of ['b', 'leftTrigger']) {
+        await publish({}, { rightTrigger: 1, a: 1, [brake]: 1 }); await step(2);
+        const input = await page.evaluate(() => window.__skyriver.session.peekInput()), flight = await read();
+        ensure(input.brake && !input.boost && input.throttle === -1 && flight.boostT === 0, 'PILOT_CONTROLLER_BRAKE_PRIORITY', { brake, input, flight });
+      }
+      await publish(); await step(6);
+      const pose = () => page.evaluate(() => ({ quaternion: window.__skyriver.scene.camera.quaternion.toArray(),
+        direction: window.__skyriver.scene.camera.getWorldDirection(new window.THREE.Vector3()).toArray(),
+        camera: { ...window.__skyriver.renderState().current.camera }, flight: { ...window.__skyriver.renderState().current.flight } }));
+      const lookBefore = await pose(); await publish({ rightX: .8, rightY: -.8 }); await step(6); const lookAfter = await pose();
+      ensure(Math.hypot(...lookAfter.quaternion.map((value, i) => value - lookBefore.quaternion[i])) >= .01, 'PILOT_CONTROLLER_CAMERA_LOOK_FLOOR', { lookBefore, lookAfter });
+      ensure(lookAfter.direction[1] - lookBefore.direction[1] >= .005, 'PILOT_CONTROLLER_CAMERA_UP_FLOOR', { lookBefore, lookAfter });
+      ensure(lookAfter.flight.yaw === lookBefore.flight.yaw && lookAfter.flight.pitch === lookBefore.flight.pitch && JSON.stringify(lookAfter.camera) === JSON.stringify(lookBefore.camera), 'PILOT_CONTROLLER_LOOK_PRESENTATION_ONLY', { lookBefore, lookAfter });
+      await button('x'); const centered = await pose();
+      ensure(Math.hypot(...centered.quaternion.map((value, i) => value - lookBefore.quaternion[i])) < .001, 'PILOT_CONTROLLER_LOOK_RECENTER', { lookBefore, centered });
+      await button('dpadUp'); await publish({ leftX: -.44 }); await step(3);
+      ensure(!await page.locator('.skyriver-hud__hint').evaluate(node => node.classList.contains('skyriver-hud__hint--faded')), 'PILOT_CONTROLLER_HELP_STAYS_VISIBLE', {});
+      await publish(); await step(1); await button('dpadDown');
+      ensure(await page.locator('.skyriver-hud__hint').evaluate(node => node.classList.contains('skyriver-hud__hint--faded')), 'PILOT_CONTROLLER_HELP_HIDE', {});
+      await publish({}, { y: 1 }); await step(6);
+      ensure((await read()).mode === 0, 'PILOT_CONTROLLER_HELD_MODE_EDGE', {});
+      await publish(); await step(1); await button('y');
+      ensure((await read()).mode === 1, 'PILOT_CONTROLLER_MODE_RETURN', {});
+      await page.evaluate(() => window.__skyriver.suspend());
+      await publish({}, { y: 1 });
+      await page.evaluate(() => window.__skyriver.resume()); await step(3);
+      ensure((await read()).mode === 1, 'PILOT_CONTROLLER_RESUME_HELD_MODE', {});
+      await publish(); await step(1);
+      await publish({ leftX: -.8 }, { a: 1 }); await step(1);
+      await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await step(1);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await step(2);
+      const blurInput = await page.evaluate(() => window.__skyriver.session.peekInput());
+      ensure(blurInput.yawRate === 0 && !blurInput.boost, 'PILOT_CONTROLLER_BLUR_REARM', blurInput);
+      await publish(); await step(1); await publish({ leftX: -.8 }, { a: 1 }); await step(1);
+      await page.evaluate(() => window.__pilotControllerBridge.disconnect()); await step(2);
+      const disconnected = await page.evaluate(() => window.__skyriver.session.peekInput());
+      ensure(disconnected.yawRate === 0 && disconnected.pitchRate === 0 && !disconnected.boost && !disconnected.brake, 'PILOT_CONTROLLER_DISCONNECT', disconnected);
+      await publish({}, { y: 1 }); await step(3);
+      ensure((await read()).mode === 1, 'PILOT_CONTROLLER_CONNECT_HELD_MODE', {});
+      await publish(); await step(2);
+      const presets = [];
+      for (let i = 0; i < 3; i++) { await button('dpadRight'); presets.push(await page.locator('.skyriver-hud__preset').innerText()); }
+      ensure(presets.join('|') === 'Mouse flight|Keyboard flight|Controller flight', 'PILOT_CONTROLLER_PRESET_NAVIGATION', presets);
+      await button('dpadRight'); await page.evaluate(() => window.__pilotControllerBridge.disconnect()); await step(1);
+      await page.mouse.move(640, 360);
       ensure(/mouse/i.test(await page.locator('.skyriver-hud__hint-desktop').innerText()), 'PILOT_PRESET_HELP_REFRESH', {});
-      return { help, response, legacyHelp, legacy };
+      const bridgeRequests = await page.evaluate(() => window.__pilotControllerBridge.requests);
+      ensure(bridgeRequests.filter(name => name === 'H5_GAMEPAD_SUBSCRIBE').length === 1, 'PILOT_CONTROLLER_SINGLE_HANDSHAKE', bridgeRequests);
+      return { help, response, legacyHelp, legacy, controllerHelp, touchHelp, controller, boosted, lookBefore, lookAfter, centered, blurInput, disconnected, presets, bridgeRequests };
     });
     await scenario(2, async () => {
       const response = [];
@@ -219,8 +318,16 @@ async function runPilot(url, output, { buildDirectory = path.resolve(__dirname, 
       return { response, before, after, brake };
     });
     await scenario(3, async () => {
-      const contact = await page.evaluate(() => window.__pilot.building());
+      await page.evaluate(() => window.__pilotControllerBridge.publish({ index: 0, id: 'Pilot RUN controller', connected: true,
+        source: 'steam-input', standardMapping: true, sourceTimestamp: performance.now(), deliveredTimestamp: performance.now(),
+        axes: { leftX: 0, leftY: 0, rightX: 0, rightY: 0 }, buttons: {} }));
+      await step(2);
+      ensure(/controller/i.test(await page.locator('.skyriver-hud__preset').innerText()), 'PILOT_CONTACT_CONTROLLER_PRESET', {});
+      const contact = await page.evaluate(() => window.__pilot.building(true));
+      ensure(contact.controllerDriveFrames >= 1, 'PILOT_CONTACT_CONTROLLER_INPUT_FLOOR', contact);
       const followUp = await step(6);
+      await page.locator('.skyriver-hud__preset').click();
+      await page.evaluate(() => window.__pilotControllerBridge.disconnect()); await step(1);
       return { ...contact, followUp };
     });
     await scenario(4, async () => {

@@ -187,6 +187,26 @@ const DECLARED_DELTA_REGISTRY = {
     matches: ({ stage }) => stage === 'open-city-t3-s3',
     validate: validateOrdinaryPaths,
   },
+  'controller-flight': {
+    scope: 'delta',
+    stage: 'world-rain-continuity',
+    priorDigest: '79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0',
+    changedPaths: ['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'],
+    addedPaths: ['src/controller.ts'],
+    paths: ['src/controller.ts', 'src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'],
+    matches: ({ stage, added, removed, changedSorted }) => stage === 'world-rain-continuity'
+      && removed.length === 0
+      && JSON.stringify(added) === JSON.stringify(['src/controller.ts'])
+      && JSON.stringify(changedSorted) === JSON.stringify(['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts']),
+    validate(context) {
+      if (!this.matches(context)
+        || context.priorReceipt?.stage !== this.stage
+        || context.priorReceipt?.currentManifestDigest !== this.priorDigest) {
+        throw Error('Controller flight needs the exact declared presentation source delta.');
+      }
+      return [...this.paths];
+    },
+  },
 };
 
 function parseStage(argv) {
