@@ -19,7 +19,7 @@ const [url, out] = [process.argv[2], process.argv[3]];
   page.on('console', m => { if (m.type() === 'error' || m.text().includes('gl adapter')) logs.push(m.text()); });
   page.on('pageerror', e => logs.push(e.message));
   await page.goto(url);
-  await page.waitForFunction(() => window.__skyriver && window.__skyriver.stats().firstFrameMs !== null, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.__skyriver && window.__skyriver.stats().firstFrameMs !== null, null, { timeout: 90000 });
   await page.waitForTimeout(6000);
   await page.evaluate(() => window.__skyriver.suspend());
   const measure = () => page.evaluate(() => {

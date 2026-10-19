@@ -199,7 +199,8 @@ const DECLARED_DELTA_REGISTRY = {
     scope: 'delta', stage: T4_STAGE, priorDigest: CONTROLS_V2_PRIOR_DIGEST,
     changedPaths: CONTROLS_V2_CHANGED_PATHS, addedPaths: CONTROLS_V2_ADDED_PATHS,
     paths: [...CONTROLS_V2_CHANGED_PATHS, ...CONTROLS_V2_ADDED_PATHS].sort(),
-    matches: ({ changedSorted }) => JSON.stringify(changedSorted) === JSON.stringify(CONTROLS_V2_CHANGED_PATHS),
+    matches: ({ stage, changedSorted }) => stage === T4_STAGE
+      && JSON.stringify(changedSorted) === JSON.stringify(CONTROLS_V2_CHANGED_PATHS),
     validate: ({ stage, priorReceipt, added, removed, changedSorted }) => {
       if (stage !== T4_STAGE || priorReceipt?.stage !== stage
         || priorReceipt.currentManifestDigest !== CONTROLS_V2_PRIOR_DIGEST
@@ -214,6 +215,45 @@ const DECLARED_DELTA_REGISTRY = {
     ...createContinuityEntry('controls-v2-rain-integration', T4_STAGE,
       ['src/render/atmosphere.ts', 'src/render/city.ts', 'src/render/scene.ts', 'src/render/volumeFog.ts']),
     priorDigest: '3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53',
+  },
+  'controller-flight': {
+    scope: 'delta',
+    stage: 'world-rain-continuity',
+    priorDigest: '79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0',
+    changedPaths: ['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'],
+    addedPaths: ['src/controller.ts'],
+    paths: ['src/controller.ts', 'src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'],
+    matches: ({ stage, added, removed, changedSorted }) => stage === 'world-rain-continuity'
+      && removed.length === 0
+      && JSON.stringify(added) === JSON.stringify(['src/controller.ts'])
+      && JSON.stringify(changedSorted) === JSON.stringify(['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts']),
+    validate(context) {
+      if (!this.matches(context)
+        || context.priorReceipt?.stage !== this.stage
+        || context.priorReceipt?.currentManifestDigest !== this.priorDigest) {
+        throw Error('Controller flight needs the exact declared presentation source delta.');
+      }
+      return [...this.paths];
+    },
+  },
+  'controller-rain-integration': {
+    scope: 'stage',
+    stage: 'controller-rain-integration',
+    previous: 'controls-v2-rain-integration',
+    priorDigest: '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8',
+    changedPaths: ['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'],
+    addedPaths: ['src/controller.ts'],
+    paths: ['src/controller.ts', 'src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'],
+    matches: ({ stage }) => stage === 'controller-rain-integration',
+    validate({ added, removed, changedSorted }) {
+      if (added.length === 0 && removed.length === 0 && changedSorted.length === 0) return [];
+      if (removed.length !== 0
+        || JSON.stringify(added) !== JSON.stringify(this.addedPaths)
+        || JSON.stringify(changedSorted) !== JSON.stringify(this.changedPaths)) {
+        throw Error('Controller integration needs the exact declared presentation source delta.');
+      }
+      return [...this.paths];
+    },
   },
 };
 

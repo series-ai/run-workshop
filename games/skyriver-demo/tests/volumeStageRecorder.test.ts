@@ -7,7 +7,7 @@ import retainedFixture from './fixtures/r36-retained-c6-d3-migration.json';
 
 type Receipt = typeof legacyFixture.freshCaptureProof.sourceRebindingReceipt;
 type Stage = 'open-city-t3-s1' | 'open-city-t3-s2' | 'open-city-t3-s3' | 'open-city-t4-traffic-webs'
-  | 'controls-v2-rain-integration' | 'off-corridor-flow' | 'city-lighting-continuity' | 'world-rain-continuity' | 'world-facade-selection' | 'facade-work-budget';
+  | 'controls-v2-rain-integration' | 'off-corridor-flow' | 'controller-rain-integration' | 'city-lighting-continuity' | 'world-rain-continuity' | 'world-facade-selection' | 'facade-work-budget';
 interface StageLineage {
   stage: Stage;
   manifestDigest: string;
@@ -305,7 +305,7 @@ describe('volume recorder stage lineage', () => {
     expect(receipts).toHaveLength(3);
     for (const receipt of receipts) {
       expect(receipt.schema).toBe('r36/t3-source-rebinding/v1');
-      expect(receipt.stage).toMatch(/^(open-city-t3-s[123]|open-city-t4-traffic-webs|city-lighting-continuity|world-rain-continuity|world-facade-selection|facade-work-budget|controls-v2-rain-integration|off-corridor-flow)$/);
+      expect(receipt.stage).toMatch(/^(open-city-t3-s[123]|open-city-t4-traffic-webs|city-lighting-continuity|world-rain-continuity|world-facade-selection|facade-work-budget|controls-v2-rain-integration|off-corridor-flow|controller-rain-integration)$/);
       expect(receipt.currentManifestDigest).toBe(s1Digest);
       expect(receipt.verification.freshProcesses).toBe(2);
       expect(receipt.verification.equalBytes).toBe(true);
@@ -661,6 +661,13 @@ const expectedRegistryFamilies = {
     priorDigest: '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8',
     paths: ['src/render/traffic.ts', 'src/render/trafficAppearanceModel.ts', 'src/render/trafficWebs.ts'],
   },
+  'controller-rain-integration': {
+    scope: 'stage', stage: 'controller-rain-integration', previous: 'controls-v2-rain-integration',
+    priorDigest: '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8',
+    changedPaths: ['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'],
+    addedPaths: ['src/controller.ts'],
+    paths: ['src/controller.ts', 'src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'],
+  },
   'controls-v2': {
     scope: 'delta', stage: 'open-city-t4-traffic-webs',
     priorDigest: controlsV2PriorDigest,
@@ -717,6 +724,13 @@ const expectedRegistryFamilies = {
     scope: 'stage',
     stage: 'facade-work-budget', previous: 'world-facade-selection', paths: ['src/render/city.ts'],
   },
+  'controller-flight': {
+    scope: 'delta', stage: 'world-rain-continuity',
+    priorDigest: '79d90ef4026c50d07d23736bb95ecbc275d0cc553663e54150bfd33ff42495a0',
+    changedPaths: ['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'],
+    addedPaths: ['src/controller.ts'],
+    paths: ['src/controller.ts', 'src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'],
+  },
 } as const;
 
 const expectedTrafficPaths = ['src/main.ts', 'src/render/traffic.ts', 'src/render/trafficBlockClearance.ts',
@@ -732,6 +746,27 @@ function declaredTrafficDelta(changedPath: string) {
 }
 
 describe('declared source delta registry', () => {
+  // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
+  it('accepts the controller source family and rejects a simulation source change', () => {
+    const family = expectedRegistryFamilies['controller-flight'];
+    const previousRows = [...family.changedPaths, 'src/sim/input.ts'].map(path => ({
+      path, sha256: '1'.repeat(64), byteLength: 10,
+    }));
+    const records = previousRows.map(row => family.changedPaths.some(path => path === row.path)
+      ? { ...row, sha256: '2'.repeat(64), byteLength: 11 } : row);
+    records.push({ path: 'src/controller.ts', sha256: '3'.repeat(64), byteLength: 12 });
+    const priorReceipt = { ...legacyFixture.freshCaptureProof.sourceRebindingReceipt,
+      stage: family.stage, currentManifestDigest: family.priorDigest };
+    const result = assertSourceDelta(previousRows, { digest: s3Digest, records }, priorReceipt, family.stage);
+    expect(result.paths).toEqual(family.paths);
+    expect(result.isRepeat).toBe(false);
+    const changedSim = records.map(row => row.path === 'src/sim/input.ts'
+      ? { ...row, sha256: '4'.repeat(64) } : row);
+    expect(() => assertSourceDelta(previousRows, { digest: s3Digest, records: changedSim }, priorReceipt, family.stage)).toThrow();
+    expect(() => assertSourceDelta(previousRows, { digest: s3Digest, records },
+      { ...priorReceipt, currentManifestDigest: s2Digest }, family.stage)).toThrow();
+  });
+
   // @lab-companion volumeStageRecorder.test.ts#has three real receipt controls with a fixed schema and valid stage
   it('contains every fixed source family and its declared data', () => {
     expect(Object.keys(DECLARED_DELTA_REGISTRY).sort()).toEqual(Object.keys(expectedRegistryFamilies).sort());
