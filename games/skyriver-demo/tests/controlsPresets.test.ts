@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Matrix4, Vector3 } from 'three';
 import { controlDemand, mouseAimAxes } from '../src/controls';
+import { resolveControllerInput } from '../src/controller';
 import { decodeInput, encodeInput, SKYRIVER_NEUTRAL_INPUT } from '../src/sim/input';
 import { createSkyriverRunnerSession, decodeSkyriverInputStrict } from '../src/sim/session';
 import { advanceState, createInitialState, createSkyriverSimConfig, FLYER_COLLISION_RADIUS_M, SKYRIVER_EVENT_SHIELD_PULSE, SKYRIVER_FLIGHT_BOUNDS } from '../src/sim/systems';
@@ -288,5 +289,71 @@ describe('translation against real city contact surfaces', () => {
       }
       from = { ...from, x: point.x, y: point.y, z: point.z };
     }
+  });
+});
+
+
+describe('controller flight through the real session', () => {
+  function pad(leftX = 0, leftY = 0, buttons: Record<string, { pressed: boolean; value: number }> = {}) {
+    return [{ index: 0, id: 'RUN controller', connected: true, axes: { leftX, leftY, rightX: 0, rightY: 0 }, buttons }];
+  }
+
+  async function apply(session: ReturnType<typeof createSkyriverRunnerSession>, raw: unknown) {
+    const { demand } = resolveControllerInput(raw);
+    session.setSteerAxes(demand.yaw, demand.pitch);
+    session.setThrottle(demand.throttle);
+    session.setTranslationAxes(demand.strafe, demand.lift);
+    session.setBoost(demand.boost);
+    session.setBrake(demand.brake);
+    session.update(TICK_MS);
+    return session.runner.getRenderState().current.flight;
+  }
+
+  it.each([
+    [-0.8, 0, 1, 0], [0.8, 0, -1, 0], [0, -0.8, 0, 1], [0, 0.8, 0, -1],
+    [-0.44, -0.44, 0.5, 0.5], [-0.08, 0.08, 0, 0],
+  ])('maps left stick %s %s to the mouse curve in the real flight', async (x, y, yaw, pitch) => {
+    const session = createSkyriverRunnerSession(424242, 'freefly');
+    try {
+      await session.start();
+      const before = session.runner.getRenderState().current.flight;
+      const after = await apply(session, pad(x, y));
+      expect(after.speed, 'LAB-CONTROLLER-SPEED-FLOOR: real moving flight').toBeGreaterThanOrEqual(10);
+      expect(session.peekInput().yawRate).toBeCloseTo(yaw, 5);
+      expect(session.peekInput().pitchRate).toBeCloseTo(pitch, 5);
+      expect(angleDelta(after.yaw, before.yaw)).toBeCloseTo(yaw * 0.004, 5);
+      expect(after.pitch - before.pitch).toBeCloseTo(pitch * 0.002, 5);
+    } finally { await session.dispose(); }
+  });
+
+  it.each(['release', 'disconnect', 'invalid'])('centers after %s before the next real tick', async kind => {
+    const session = createSkyriverRunnerSession(424242, 'freefly');
+    try {
+      await session.start();
+      const turned = await apply(session, pad(-0.8, -0.8, { a: { pressed: true, value: 1 } }));
+      expect(turned.boostT, 'LAB-CONTROLLER-HELD-FLOOR: controller reaches real flight').toBeGreaterThanOrEqual(0.03);
+      const after = await apply(session, kind === 'release' ? pad() : kind === 'disconnect' ? [] : pad(Number.NaN));
+      expect(session.peekInput().yawRate).toBe(0);
+      expect(session.peekInput().pitchRate).toBe(0);
+      expect(session.peekInput().boost).toBe(false);
+      expect(after.yaw).toBe(turned.yaw);
+      expect(after.pitch).toBe(turned.pitch);
+      expect(after.boostT).toBe(0);
+    } finally { await session.dispose(); }
+  });
+
+  it.each(['b', 'leftTrigger'])('%s brakes before boost and right trigger in real flight', async brake => {
+    const session = createSkyriverRunnerSession(424242, 'freefly');
+    try {
+      await session.start();
+      const before = await apply(session, pad(0, 0, { rightTrigger: { pressed: true, value: 1 }, a: { pressed: true, value: 1 } }));
+      expect(before.boostT, 'LAB-CONTROLLER-BOOST-FLOOR: real boost time').toBeGreaterThanOrEqual(0.03);
+      const after = await apply(session, pad(0, 0, { rightTrigger: { pressed: true, value: 1 }, a: { pressed: true, value: 1 }, [brake]: { pressed: true, value: 1 } }));
+      expect(session.peekInput().throttle).toBe(-1);
+      expect(session.peekInput().brake).toBe(true);
+      expect(session.peekInput().boost).toBe(false);
+      expect(after.boostT).toBe(0);
+      expect(before.speed - after.speed, 'LAB-CONTROLLER-BRAKE-FLOOR: speed decreases').toBeGreaterThanOrEqual(1);
+    } finally { await session.dispose(); }
   });
 });

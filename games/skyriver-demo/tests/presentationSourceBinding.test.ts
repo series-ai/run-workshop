@@ -16,11 +16,11 @@ const binding: {
 const snapshot: { computeSourceManifest(project: string): Manifest } = require('../tools/generate-city-snapshot.cjs');
 const project = fileURLToPath(new URL('..', import.meta.url));
 const PRIOR = '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8';
-const CURRENT = '5bb6f88809d690ba52bf3c0f7477e1bc33f46d83644c757bc13e8592e0419ebf';
+const CURRENT = '410006a868e1e25f68ba564092bb301921033f247602e8269304871b893c3147';
 const LAYOUT = '8eb64309695b5d05339f1446ef08665d6b41b50eb60f6c9ed7c330d015230333';
 const PHYSICAL_RESULT = '2a36153de3187b3b5c1190945ef455b8951f4271411d5e4323286c907897fccb';
 const CHANGED = ['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'];
-const ADDED = ['src/touch.ts'];
+const ADDED = ['src/controller.ts', 'src/touch.ts'];
 const CENSUS_FLOORS = [
   ['legacySeedCount', 5], ['legacySourceCount', 69540],
   ['authoringSeedCount', 5], ['authoringInputCount', 64],
@@ -80,7 +80,7 @@ describe('touch presentation source receipt', () => {
     expect(hash(JSON.stringify(legacy.boundSourceFiles))).toBe(PRIOR);
     expect(legacy.boundSourceManifestDigest).toBe(PRIOR);
     expect(manifest.digest).toBe(CURRENT);
-    expect(manifest.records.length).toBe(87);
+    expect(manifest.records.length).toBe(88);
     expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, manifest)).not.toThrow();
     expect(bind(value)).toBe(PRIOR);
     expect(binding.assertPresentationSourceBinding(legacy.boundSourceFiles, PRIOR)).toBe(PRIOR);
@@ -108,13 +108,13 @@ describe('touch presentation source receipt', () => {
     }
   });
 
-  it('declares exactly the three changed files and one new touch file', () => {
+  it('declares exactly the three changed files and both input files', () => {
     const value = evidence();
     expect(value.schema).toBe('touch/presentation-source-successor/v1');
     expect(value.family).toBe('touch-controls');
     expect(value.priorDigest).toBe(PRIOR);
     expect(value.currentDigest).toBe(CURRENT);
-    expect(value.currentRecordCount).toBe(87);
+    expect(value.currentRecordCount).toBe(88);
     const declaration = object(value.declaration);
     expect(declaration.family).toBe('touch-controls');
     expect(declaration.changedPaths).toEqual(CHANGED);
@@ -151,7 +151,7 @@ describe('touch presentation source receipt', () => {
     expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, reseal(manifest))).toThrow();
   });
 
-  it.each(['missing-change', 'missing-touch', 'duplicate-row', 'unsafe-path'] as const)('rejects an invalid source census: %s', mutation => {
+  it.each(['missing-change', 'missing-touch', 'missing-controller', 'duplicate-row', 'unsafe-path'] as const)('rejects an invalid source census: %s', mutation => {
     evidence();
     const manifest = current();
     if (mutation === 'missing-change') {
@@ -160,7 +160,8 @@ describe('touch presentation source receipt', () => {
       if (index < 0 || !previous) throw Error('TEST_REAL_CHANGED_SOURCE_MISSING');
       manifest.records[index] = { ...previous };
     }
-    if (mutation === 'missing-touch') manifest.records = manifest.records.filter(row => row.path !== ADDED[0]);
+    if (mutation === 'missing-touch') manifest.records = manifest.records.filter(row => row.path !== 'src/touch.ts');
+    if (mutation === 'missing-controller') manifest.records = manifest.records.filter(row => row.path !== 'src/controller.ts');
     if (mutation === 'duplicate-row') manifest.records.push({ ...manifest.records[0]! });
     if (mutation === 'unsafe-path') manifest.records.push({ path: '../src/unsafe.ts', sha256: '1'.repeat(64), byteLength: 1 });
     expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, reseal(manifest))).toThrow();

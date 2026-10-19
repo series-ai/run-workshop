@@ -23,6 +23,7 @@ export interface TouchControllerOptions {
   readonly canvas: HTMLCanvasElement;
   readonly getMode: () => number;
   readonly isTouchActive: () => boolean;
+  readonly canAcquireInput?: () => boolean;
 }
 
 export interface TouchController {
@@ -125,6 +126,7 @@ export function createTouchController(options: TouchControllerOptions): TouchCon
   }
 
   function onPointerDown(event: PointerEvent): void {
+    if (options.canAcquireInput?.() === false) return;
     const isTouch = event.pointerType === 'touch';
     if (!isTouch && !isTouchActive()) return;
     if (!isTouch && event.button !== 0) return;

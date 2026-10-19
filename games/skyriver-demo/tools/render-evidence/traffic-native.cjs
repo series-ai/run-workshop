@@ -82,11 +82,11 @@
     }
     if (!(web.data[base + 3] > 0) || web.data[base + 15] < 0) return -1;
     const offset = slot * 4;
-    for (const value of [attrs.streamArcPhaseSeed[offset + 1], attrs.streamArcPhaseSeed[offset + 2],
-      attrs.streamArcPhaseSeed[offset + 3], attrs.flow[offset], attrs.flow[offset + 1],
-      attrs.route[offset + 1], attrs.route[offset + 2]]) {
-      if (!Number.isFinite(value)) return -1;
-    }
+    if (!Number.isFinite(attrs.streamArcPhaseSeed[offset + 1])
+      || !Number.isFinite(attrs.streamArcPhaseSeed[offset + 2])
+      || !Number.isFinite(attrs.streamArcPhaseSeed[offset + 3])
+      || !Number.isFinite(attrs.flow[offset]) || !Number.isFinite(attrs.flow[offset + 1])
+      || !Number.isFinite(attrs.route[offset + 1]) || !Number.isFinite(attrs.route[offset + 2])) return -1;
     return base;
   }
   function rejectWeb(mesh, view, web, attrs, slot, farLimit, cssPixelScale, camera) {
@@ -94,10 +94,9 @@
     if (base < 0 || !Number.isFinite(farLimit) || farLimit < 0
       || !Number.isFinite(cssPixelScale) || cssPixelScale < 0) return null;
     const offset = slot * 4;
-    for (const value of [attrs.streamArcPhaseSeed[offset + 2],
-      attrs.streamArcPhaseSeed[offset + 3], attrs.flow[offset]]) {
-      if (value < 0 || value > 1) return null;
-    }
+    if (attrs.streamArcPhaseSeed[offset + 2] < 0 || attrs.streamArcPhaseSeed[offset + 2] > 1
+      || attrs.streamArcPhaseSeed[offset + 3] < 0 || attrs.streamArcPhaseSeed[offset + 3] > 1
+      || attrs.flow[offset] < 0 || attrs.flow[offset] > 1) return null;
     const data = web.data;
     // This box contains the full curve, fork interval and spread. Add a 1m numeric margin.
     const spread = Math.abs(data[base + 16]) + 1;

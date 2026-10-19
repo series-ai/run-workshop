@@ -264,6 +264,18 @@ const HUD_CSS = `
 @media (max-width: 520px) {
   .skyriver-hud__speed { font-size: 22px; }
 }
+.skyriver-hud__hint--controller, .skyriver-hud__hint--keys {
+  top: auto;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: min(720px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+@media (hover: none) and (pointer: coarse) {
+  .skyriver-hud__hint--controller, .skyriver-hud__hint--keys { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
 `;
 
 /** What the HUD shows each frame. All presentation values. */
@@ -314,6 +326,8 @@ export interface SkyriverHud {
   /** Per-frame refresh. Writes only the fields that changed, so it does not thrash layout. */
   update(state: SkyriverHudState): void;
   setControlPreset(preset: ControlPreset): void;
+  setHelpVisible(visible: boolean): void;
+  notifyControllerInput(): void;
   /** Debug line refresh. Cheap no-op while the line is hidden. */
   setFps(fps: number): void;
   updateDebug(debug: SkyriverHudDebug): void;
@@ -411,13 +425,21 @@ export function formatModeBadge(mode: SkyriverMode, paused = false): string {
 }
 
 export function formatModeHelpDesktop(mode: SkyriverMode, preset: ControlPreset = 'mouse'): readonly SkyriverHelpItem[] {
+  if (preset === 'controller') return [
+    { key: 'left stick', label: mode === 1 ? ' steer · ' : ' orbit camera · ' },
+    { key: 'right stick', label: ' look · ' },
+    { key: 'RT', label: ' throttle · ' }, { key: 'LT / B', label: ' brake · ' },
+    { key: 'A', label: ' boost · ' }, { key: 'Y', label: ' mode · ' }, { key: 'X', label: ' center look · ' },
+    { key: 'D-pad left / right', label: ' controls · ' }, { key: 'D-pad up / down', label: ' show / hide help' },
+  ];
   if (preset === 'touch') return TOUCH_MODE_HELP[mode];
   if (preset === 'mouse') return MOUSE_MODE_HELP[mode];
   return (SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0]).desktop;
 }
 
-export function formatModeHelpTouch(mode: SkyriverMode): string {
-  return (SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0]).touch;
+export function formatModeHelpTouch(mode: SkyriverMode, preset: ControlPreset = 'touch'): string {
+  if (preset === 'touch') return (SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0]).touch;
+  return formatModeHelpDesktop(mode, preset).map(item => item.key + item.label).join('');
 }
 
 export function formatModeToggleHint(mode: SkyriverMode): string {
@@ -493,13 +515,21 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   const hintTouch = element(doc, 'span', 'skyriver-hud__hint-touch');
   hint.append(hintDesktop, hintTouch);
 
+  function renderPresetControls(): void {
+    element_.classList.toggle('skyriver-hud--preset-touch', preset === 'touch');
+    hint.classList.toggle('skyriver-hud__hint--controller', preset === 'controller');
+    hint.classList.toggle('skyriver-hud__hint--keys', preset === 'mouse' || preset === 'legacy');
+    boostButton.hidden = preset === 'controller';
+    boostButton.disabled = preset === 'controller';
+  }
+  renderPresetControls();
+
   function renderModeHelp(mode: SkyriverMode): void {
-    const help = SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0];
     hintDesktop.replaceChildren();
     for (const item of formatModeHelpDesktop(mode, preset)) {
       hintDesktop.append(element(doc, 'kbd', '', item.key), doc.createTextNode(item.label));
     }
-    hintTouch.textContent = help.touch;
+    hintTouch.textContent = formatModeHelpTouch(mode, preset);
 
     modeHint.replaceChildren();
     if (preset === 'touch') {
@@ -510,7 +540,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     } else {
       modeHint.append(
         doc.createTextNode('press '),
-        element(doc, 'kbd', '', 'm'),
+        element(doc, 'kbd', '', preset === 'controller' ? 'Y' : 'm'),
         doc.createTextNode(mode === 0 ? ' for free flight' : ' for autopilot'),
       );
     }
@@ -518,25 +548,26 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
 
   renderModeHelp(initialMode);
 
-  const fadeHint = (): void => hint.classList.add('skyriver-hud__hint--faded');
+  let explicitHelp: boolean | null = null;
+  const fadeHint = (): void => { if (explicitHelp === null) hint.classList.add('skyriver-hud__hint--faded'); };
   let hintTimer = doc.defaultView?.setTimeout(fadeHint, HINT_FADE_MS) ?? null;
 
   function resetHintFadeTimer(): void {
-    if (hintTimer !== null && doc.defaultView != null) {
-      doc.defaultView.clearTimeout(hintTimer);
-      hintTimer = doc.defaultView.setTimeout(fadeHint, HINT_FADE_MS) ?? null;
-    }
+    if (hintTimer !== null) doc.defaultView?.clearTimeout(hintTimer);
+    hintTimer = explicitHelp === null ? doc.defaultView?.setTimeout(fadeHint, HINT_FADE_MS) ?? null : null;
   }
 
   function presetLabel(p: ControlPreset): string {
     if (p === 'touch') return 'Touch flight';
     if (p === 'mouse') return 'Mouse flight';
+    if (p === 'controller') return 'Controller flight';
     return 'Keyboard flight';
   }
 
   function setControlPreset(next: ControlPreset): void {
     preset = next;
-    element_.classList.toggle('skyriver-hud--preset-touch', preset === 'touch');
+    renderPresetControls();
+    explicitHelp = null;
     presetButton.textContent = presetLabel(preset);
     presetButton.ariaLabel = `Controls: ${presetButton.textContent}. Change preset`;
     renderModeHelp(lastMode ?? initialMode);
@@ -551,9 +582,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     setControlPreset(next);
     options.onPresetChange?.(next);
   }
-  if (preset === 'touch') {
-    element_.classList.add('skyriver-hud--preset-touch');
-  }
+  renderPresetControls();
   presetButton.textContent = presetLabel(preset);
   presetButton.ariaLabel = `Controls: ${presetButton.textContent}. Change preset`;
   presetButton.addEventListener('click', onPresetClick);
@@ -628,6 +657,13 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
 
   return {
     setControlPreset,
+    setHelpVisible(visible: boolean): void {
+      explicitHelp = visible;
+      hint.classList.toggle('skyriver-hud__hint--faded', !visible);
+      if (hintTimer !== null) doc.defaultView?.clearTimeout(hintTimer);
+      hintTimer = null;
+    },
+    notifyControllerInput: fadeHint,
     element: element_,
 
     update(state: SkyriverHudState): void {
@@ -636,7 +672,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
         modeBadge.textContent = state.paused ? 'paused' : formatModeBadge(state.mode);
         modeBadge.classList.toggle('skyriver-hud__badge--mode-freefly', state.mode === 1);
         renderModeHelp(state.mode);
-        hint.classList.remove('skyriver-hud__hint--faded');
+        hint.classList.toggle('skyriver-hud__hint--faded', explicitHelp === false);
         resetHintFadeTimer();
       }
 

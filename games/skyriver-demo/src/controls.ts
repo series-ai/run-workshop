@@ -30,7 +30,15 @@ export function pointerOrbitDelta(deltaX: number, deltaY: number): { x: number; 
   return { x: -deltaX, y: deltaY };
 }
 
-export type ControlPreset = 'mouse' | 'legacy' | 'touch';
+export type ControlPreset = 'mouse' | 'legacy' | 'touch' | 'controller';
+export const CONTROL_PRESETS: readonly ControlPreset[] = ['mouse', 'legacy', 'touch', 'controller'];
+
+export function nextControlPreset(preset: ControlPreset, direction = 1): ControlPreset {
+  const index = CONTROL_PRESETS.indexOf(preset);
+  const nextIndex = (index + direction + CONTROL_PRESETS.length) % CONTROL_PRESETS.length;
+  return CONTROL_PRESETS[nextIndex]!;
+}
+
 export interface SteerAim { readonly yaw: number; readonly pitch: number; }
 export interface ControlDemand extends SteerAim {
   readonly throttle: number;
@@ -45,14 +53,6 @@ export interface VirtualStick {
   release(): void;
   reset(): void;
   step(dtSeconds: number): SteerAim;
-}
-
-const CONTROL_PRESETS: readonly ControlPreset[] = ['mouse', 'legacy', 'touch'];
-
-export function nextControlPreset(preset: ControlPreset, direction = 1): ControlPreset {
-  const index = CONTROL_PRESETS.indexOf(preset);
-  const nextIndex = (index + direction + CONTROL_PRESETS.length) % CONTROL_PRESETS.length;
-  return CONTROL_PRESETS[nextIndex]!;
 }
 
 /**
@@ -182,6 +182,7 @@ export function controlDemand(
   aim: SteerAim = { yaw: 0, pitch: 0 },
   bindings: ActionBindings = preset === 'legacy' ? LEGACY_KEY_BINDINGS : DEFAULT_KEY_BINDINGS,
 ): ControlDemand {
+  if (preset === 'controller') return { yaw: 0, pitch: 0, throttle: 0, boost: false, strafe: 0, lift: 0, brake: false };
   const held = (action: FlightAction): boolean => bindings[action].some(code => keys.has(code));
   const brake = held('brake');
   return {
