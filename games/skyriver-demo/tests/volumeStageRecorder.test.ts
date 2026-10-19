@@ -7,7 +7,7 @@ import retainedFixture from './fixtures/r36-retained-c6-d3-migration.json';
 
 type Receipt = typeof legacyFixture.freshCaptureProof.sourceRebindingReceipt;
 type Stage = 'open-city-t3-s1' | 'open-city-t3-s2' | 'open-city-t3-s3' | 'open-city-t4-traffic-webs'
-  | 'controls-v2-rain-integration' | 'city-lighting-continuity' | 'world-rain-continuity' | 'world-facade-selection' | 'facade-work-budget';
+  | 'controls-v2-rain-integration' | 'off-corridor-flow' | 'city-lighting-continuity' | 'world-rain-continuity' | 'world-facade-selection' | 'facade-work-budget';
 interface StageLineage {
   stage: Stage;
   manifestDigest: string;
@@ -305,7 +305,7 @@ describe('volume recorder stage lineage', () => {
     expect(receipts).toHaveLength(3);
     for (const receipt of receipts) {
       expect(receipt.schema).toBe('r36/t3-source-rebinding/v1');
-      expect(receipt.stage).toMatch(/^(open-city-t3-s[123]|open-city-t4-traffic-webs|city-lighting-continuity|world-rain-continuity|world-facade-selection|facade-work-budget|controls-v2-rain-integration)$/);
+      expect(receipt.stage).toMatch(/^(open-city-t3-s[123]|open-city-t4-traffic-webs|city-lighting-continuity|world-rain-continuity|world-facade-selection|facade-work-budget|controls-v2-rain-integration|off-corridor-flow)$/);
       expect(receipt.currentManifestDigest).toBe(s1Digest);
       expect(receipt.verification.freshProcesses).toBe(2);
       expect(receipt.verification.equalBytes).toBe(true);
@@ -656,6 +656,11 @@ function controlsV2Delta() {
 
 
 const expectedRegistryFamilies = {
+  'off-corridor-flow': {
+    scope: 'stage', stage: 'off-corridor-flow', previous: 'controls-v2-rain-integration',
+    priorDigest: '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8',
+    paths: ['src/render/traffic.ts', 'src/render/trafficAppearanceModel.ts', 'src/render/trafficWebs.ts'],
+  },
   'controls-v2': {
     scope: 'delta', stage: 'open-city-t4-traffic-webs',
     priorDigest: controlsV2PriorDigest,

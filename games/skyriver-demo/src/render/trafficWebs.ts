@@ -13,8 +13,8 @@
  *
  * WHAT A WEB IS
  * -------------
- * One web is a closed analytic curve in world space — an inclined ellipse with a second-harmonic
- * deformation, plus one fork branch that leaves the main line and merges back into it. The curve is
+ * One web is a closed analytic curve in world space. Geometry routes use an inclined ellipse.
+ * Open-air routes also have a second harmonic and a fork that leaves and joins the main line. The curve is
  * periodic in its own arc fraction `u`, so motion is continuous and the seam at u = 0 is exact. The
  * fork uses the same quintic ramp the canyon streams use (zero first and second derivative at both
  * ends), so a branch never kinks and both ends of its support rejoin the main line exactly.
@@ -191,10 +191,10 @@ export const TRAFFIC_WEB_CLASSES: readonly TrafficWebClass[] = Object.freeze([
     radiusM: 15, spanShare: 0,
     verticalM: [110, 460] as const, verticalShare: [0, 0] as const,
     spreadM: 2.5, profile: TRAFFIC_WEB_COMPACT_PROFILE, scale: TRAFFIC_WEB_COMPACT_SCALE,
-    maxSourceReachM: TRAFFIC_WEB_COMPACT_MAX_SOURCE_REACH_M, speedMps: [30, 70] as const,
+    maxSourceReachM: TRAFFIC_WEB_COMPACT_MAX_SOURCE_REACH_M, speedMps: [55, 130] as const,
     faceSearchM: 104,
     alongLadderM: Object.freeze([200, 130, 85, 40, 24, 12]),
-    acrossLadderM: Object.freeze([14, 10, 7]),
+    acrossLadderM: Object.freeze([55, 35, 24, 14, 10, 7]),
     verticalLadderM: Object.freeze([170, 110, 70, 44, 28, 18]),
     facePitchM: 240, faceSampleMax: 4,
     rounds: 4096, subCellM: 400, subCellLimit: 1, minTowerHeightM: 60, minTowerFootprintM: 24 }),
@@ -203,8 +203,8 @@ export const TRAFFIC_WEB_CLASSES: readonly TrafficWebClass[] = Object.freeze([
   Object.freeze({ source: 'geometry' as const, anchor: 'under' as const, name: 'under', carWeight: 1,
     radiusM: 26, spanShare: 0, verticalM: [16, 40] as const, verticalShare: [0, 0] as const,
     spreadM: 2.5, profile: TRAFFIC_WEB_COMPACT_PROFILE, scale: TRAFFIC_WEB_COMPACT_SCALE,
-    maxSourceReachM: TRAFFIC_WEB_COMPACT_MAX_SOURCE_REACH_M, speedMps: [25, 60] as const,
-    acrossLadderM: Object.freeze([26, 16, 10]),
+    maxSourceReachM: TRAFFIC_WEB_COMPACT_MAX_SOURCE_REACH_M, speedMps: [45, 100] as const,
+    acrossLadderM: Object.freeze([180, 120, 80, 52, 40, 26, 16, 10]),
     verticalLadderM: Object.freeze([40, 26, 16]),
     facePitchM: 150, faceSampleMax: 3,
     rounds: 4096, subCellM: 288, subCellLimit: 1, minTowerFootprintM: 24 }),
@@ -260,13 +260,18 @@ export const TRAFFIC_WEB_FLOAT_MARGIN_M = 1;
 /** Smallest accepted horizontal radius, metres. Below this a route reads as a car circling a point. */
 export const TRAFFIC_WEB_MIN_RADIUS_M = 55;
 /**
- * Slowest lap a web may be flown in, seconds. A tight circuit between towers is flown at a city
- * speed, not at an express cruise: without this a 60 m loop would spin a car round twice a second.
+ * Minimum lap time, seconds. Small clear routes must carry moving traffic.
+ * The turn limit also applies to each route.
  */
-export const TRAFFIC_WEB_MIN_LAP_S = 9;
+export const TRAFFIC_WEB_MIN_LAP_S = 6;
 /** First-harmonic turn limit. The full matrix checks forks and harmonics. */
 export const TRAFFIC_WEB_BASE_TURN_LIMIT_RAD_S = 1.5;
+/** Limit the horizontal frame turn on steep geometry routes. */
+const TRAFFIC_WEB_FRAME_YAW_LIMIT_RAD_S = 3;
 const TRAFFIC_WEB_MAX_SPEED_MULTIPLIER = 1.15;
+const TRAFFIC_WEB_MIN_SPEED_MULTIPLIER = 0.85;
+/** Minimum world speed for route admission. This leaves margin for one-second displacement. */
+const TRAFFIC_WEB_MIN_WORLD_SPEED_MPS = 22;
 /** Share of the cars on a web that take its fork branch. The canyon streams use the same share. */
 export const TRAFFIC_WEB_FORK_TAKE_SHARE = 0.27;
 /**
@@ -752,13 +757,17 @@ function buildWebCurve(
 ): TrafficWebCurve {
   const webClass = TRAFFIC_WEB_CLASSES[classIndex]!;
   const { cx, cy, cz, rx, ry, rz } = shape;
-  const hx = rx * (0.05 + 0.10 * h(4));
-  const hy = ry * (0.08 + 0.14 * h(5));
-  const hz = rz * (0.05 + 0.10 * h(6));
-  const forkDx = rx * (0.06 + 0.06 * h(7)) * (h(8) < 0.5 ? -1 : 1);
-  const forkDy = ry * (0.10 + 0.14 * h(9)) * (h(10) < 0.5 ? -1 : 1);
-  const forkDz = rz * (0.06 + 0.06 * h(11)) * (h(12) < 0.5 ? -1 : 1);
-  const phaseY = TAU * h(14);
+  const hx = webClass.source === 'geometry' ? 0 : rx * (0.05 + 0.10 * h(4));
+  const hy = webClass.source === 'geometry' ? 0 : ry * (0.08 + 0.14 * h(5));
+  const hz = webClass.source === 'geometry' ? 0 : rz * (0.05 + 0.10 * h(6));
+  const forkDx = webClass.source === 'geometry' ? 0 : rx * (0.06 + 0.06 * h(7)) * (h(8) < 0.5 ? -1 : 1);
+  const forkDy = webClass.source === 'geometry' ? 0 : ry * (0.10 + 0.14 * h(9)) * (h(10) < 0.5 ? -1 : 1);
+  const forkDz = webClass.source === 'geometry' ? 0 : rz * (0.06 + 0.06 * h(11)) * (h(12) < 0.5 ? -1 : 1);
+  // Put the climb across the thin horizontal axis. This keeps the 3D ellipse from becoming flat.
+  const phaseY = webClass.anchor === 'face'
+    ? (rx >= rz ? 0 : Math.PI / 2) + (h(19) < 0.5 ? 0 : Math.PI) + (h(14) - 0.5) * Math.PI / 3
+    : TAU * h(14);
+  const axes = webPrincipalAxes(rx, ry, rz, phaseY);
   const lengthM = curveLengthM(rx, ry, rz, phaseY, hx, hy, hz);
   const strata = strataCellOf(cx, cy, cz);
   const band = webClass.speedMps;
@@ -795,8 +804,10 @@ function buildWebCurve(
     forkDz,
     lengthM,
     nominalSpeedMps: Math.min(band[0]! + (band[1]! - band[0]!) * h(17), lengthM / TRAFFIC_WEB_MIN_LAP_S,
-      lengthM * TRAFFIC_WEB_BASE_TURN_LIMIT_RAD_S * Math.min(rx, rz)
-        / (TAU * Math.hypot(Math.max(rx, rz), ry) * TRAFFIC_WEB_MAX_SPEED_MULTIPLIER)),
+      lengthM * TRAFFIC_WEB_BASE_TURN_LIMIT_RAD_S
+        / (TAU * axes.ratio * TRAFFIC_WEB_MAX_SPEED_MULTIPLIER),
+      webClass.source === 'geometry' ? lengthM * TRAFFIC_WEB_FRAME_YAW_LIMIT_RAD_S * Math.min(rx, rz)
+        / (TAU * Math.max(rx, rz) * TRAFFIC_WEB_MAX_SPEED_MULTIPLIER) : Infinity),
     direction: h(18) < 0.5 ? -1 : 1,
     boundRadiusM: Math.hypot(rx + hx + Math.abs(forkDx) + webClass.spreadM,
       ry + hy + Math.abs(forkDy) + webClass.spreadM,
@@ -1055,6 +1066,7 @@ function geometryWebCurves(
    * and it is the lever between coverage and submitted rows.
    */
   const offer = (candidate: TrafficWebCurve): boolean => {
+    if (webMinimumSpeedBoundMps(candidate) < TRAFFIC_WEB_MIN_WORLD_SPEED_MPS) return false;
     // Spacing follows the route's own size. A long facade sweep is visible from far away and needs
     // few of its kind; a pocket loop is only visible from inside its own pocket, so those keep the
     // class floor. The vertical pitch follows the loop height for the same reason: a band of height
@@ -1384,6 +1396,7 @@ export function trafficWebModel(seed: number): TrafficWebModel {
           const cell = (cellY * TRAFFIC_WEB_CELLS_Z + cellZ) * TRAFFIC_WEB_CELLS_X + cellX;
           for (let attempt = 0; attempt < TRAFFIC_WEB_ATTEMPTS; attempt += 1) {
             const candidate = candidateCurve(cell, cellX, cellY, cellZ, pass, attempt, seed);
+            if (webMinimumSpeedBoundMps(candidate) < TRAFFIC_WEB_MIN_WORLD_SPEED_MPS) continue;
             if (!curveIsClear(searchIndex, obstacles, candidate, counters)) continue;
             list.push(candidate);
             populated.add(cell);
@@ -1447,9 +1460,9 @@ export function trafficWebModel(seed: number): TrafficWebModel {
   const slots: number[] = [];
   const phases: number[] = [];
   for (let round = 0; round < maxWeight; round += 1) {
-    // Later rounds visit the geometry classes first: they are the pockets that need the dwell.
+    // Long open-air routes receive extra cars before small pockets.
     for (let pass = 0; pass < identified.length; pass += 1) {
-      const list = identified[round === 0 ? pass : identified.length - 1 - pass]!;
+      const list = identified[pass]!;
       for (const curve of list) {
         if (curve.carWeight <= round) continue;
         slots.push(curve.id);
@@ -1522,7 +1535,7 @@ export function trafficWebAssignment(
   out.pulse = pulse;
   out.forkBits = trafficWebHash(index + salt, 0x5704) < TRAFFIC_WEB_FORK_TAKE_SHARE ? 1 : 0;
   out.direction = curve.direction;
-  out.speedMps = curve.nominalSpeedMps * (0.85 + 0.3 * trafficWebHash(index + salt, 0x5705));
+  out.speedMps = curve.nominalSpeedMps * (TRAFFIC_WEB_MIN_SPEED_MULTIPLIER + 0.3 * trafficWebHash(index + salt, 0x5705));
   if (curve.carWeight > 1) {
     // The slot's own phase, with a small seeded jitter inside its share of the loop.
     const share = 1 / curve.carWeight;
@@ -1532,4 +1545,25 @@ export function trafficWebAssignment(
     return;
   }
   out.arcU = (pulse + offset + Math.pow(slot - pulse, 0.8) * fill) / pulses;
+}
+
+/** Principal axes of the full 3D first harmonic, from its two coefficient vectors. */
+function webPrincipalAxes(rx: number, ry: number, rz: number, phase: number): { minorM: number; ratio: number } {
+  const ay = ry * Math.sin(phase), by = ry * Math.cos(phase);
+  const aa = rx * rx + ay * ay, bb = rz * rz + by * by, ab = ay * by;
+  const trace = aa + bb;
+  const gap = Math.hypot(aa - bb, 2 * ab);
+  const major2 = (trace + gap) / 2;
+  const minor2 = (aa * bb - ab * ab) / major2;
+  return { minorM: Math.sqrt(minor2), ratio: Math.sqrt(major2 / minor2) };
+}
+
+/** Bound the derivative over the whole path, then apply the slowest source clock. */
+function webMinimumSpeedBoundMps(curve: TrafficWebCurve): number {
+  const axes = webPrincipalAxes(curve.rx, curve.ry, curve.rz, curve.phaseY);
+  const harmonic = 2 * Math.max(Math.abs(curve.hx), Math.hypot(curve.hy, curve.hz));
+  // Each fork ramp uses half the window. Its maximum derivative is 3.75 / forkLenU.
+  const fork = Math.hypot(curve.forkDx, curve.forkDy, curve.forkDz) * 3.75 / (curve.forkLenU * TAU);
+  return TRAFFIC_WEB_MIN_SPEED_MULTIPLIER * curve.nominalSpeedMps * TAU / curve.lengthM
+    * Math.max(0, axes.minorM - harmonic - fork);
 }

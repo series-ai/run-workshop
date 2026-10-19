@@ -98,7 +98,7 @@ if (!url || !directory || !(closingVelocity > 0)) throw Error('Provide URL, outp
         if (trails) {
           const actualPixels = pixels.slice();
           const productionMaterial = streak.material;
-          const signedTerm = 'vIntensity *= 1.0 - smoothstep( 0.72, 0.90, - facing );';
+          const signedTerm = 'vIntensity *= 1.0 - smoothstep( 0.72, 0.90, - dot( dir, toTrailCam ) );';
           if (productionMaterial.vertexShader.split(signedTerm).length !== 2) throw Error('The shipped signed trail term is absent or repeated.');
           const referenceMaterial = productionMaterial.clone();
           referenceMaterial.vertexShader = referenceMaterial.vertexShader.replace(signedTerm, '');

@@ -139,9 +139,20 @@ function actualShaderTrailSample(traffic: Traffic, carId: number, angle: number)
     .addScaledVector(right, 200 * Math.sin(radians));
   traffic.update(10, camera);
   const car = actualCar(traffic, carId);
-  const facing = car.direction.clone().normalize().dot(camera.clone().sub(car.position).normalize());
-  const shader = actualStreak(traffic).material.vertexShader;
-  const gate = shader.match(/vIntensity \*= 1\.0 - smoothstep\(\s*([\d.]+),\s*([\d.]+),\s*(-?)\s*facing\s*\);/);
+  if (car.slot < 0) throw Error('APPROACH_ACTUAL_TRAIL_ROW_REQUIRED');
+  const streak = actualStreak(traffic), bank = streak.geometry.getAttribute('aCarShape').getY(car.slot);
+  const dir = car.direction.clone();
+  dir.y = Math.max(-0.35, Math.min(0.35, dir.y)); dir.normalize();
+  const side = new Vector3().crossVectors(new Vector3(0, 1, 0), dir).normalize();
+  const up = new Vector3().crossVectors(dir, side).applyAxisAngle(dir, bank);
+  const tail = TRAFFIC_APPEARANCE_PROFILES[car.profile]!.rear;
+  const lamp = car.position.clone().addScaledVector(dir, tail.zM * car.baseScale)
+    .addScaledVector(up, tail.yM * car.baseScale);
+  const facing = dir.dot(camera.clone().sub(lamp).normalize());
+  const shader = streak.material.vertexShader;
+  if (!shader.includes('vec3 toTrail = cameraPosition - lamp;')
+    || !shader.includes('normalize(toTrail)')) throw Error('APPROACH_ACTUAL_TRAIL_RAY_MISSING');
+  const gate = shader.match(/vIntensity \*= 1\.0 - smoothstep\(\s*([\d.]+),\s*([\d.]+),\s*(-?)\s*dot\(\s*dir,\s*toTrailCam\s*\)\s*\);/);
   if (!gate) throw new Error('APPROACH_ACTUAL_SIGNED_TRAIL_TERM_MISSING');
   expect(gate.slice(1)).toEqual(['0.72', '0.90', '-']);
   const x = Math.max(0, Math.min(1, ((gate[3] === '-' ? -facing : facing) - Number(gate[1]))

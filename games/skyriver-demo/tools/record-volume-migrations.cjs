@@ -87,6 +87,11 @@ function validateOrdinaryPaths({ added, removed, changedSorted }) {
 }
 
 const DECLARED_DELTA_REGISTRY = {
+  'off-corridor-flow': {
+    ...createContinuityEntry('off-corridor-flow', 'controls-v2-rain-integration',
+      ['src/render/traffic.ts', 'src/render/trafficAppearanceModel.ts', 'src/render/trafficWebs.ts']),
+    priorDigest: '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8',
+  },
   't4-controls': {
     scope: 'delta',
     stage: T4_STAGE,

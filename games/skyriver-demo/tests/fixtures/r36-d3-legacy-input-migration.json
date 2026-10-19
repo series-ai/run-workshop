@@ -5,7 +5,7 @@
   "oldFixtureCommit": "1b6dc5c02b09f3f41fa5ccb7bfdd48794677a525",
   "oldCitySourceSha256": "c21b0bab5f530a5441d1f5277fb1176c4ba4e8bb5233a070621b779becdfaf2b",
   "reason": "The pinned transcendental profile changes factory scalar values. Hash and branch calculations can amplify them. The source162 cy delta is119.73583984375 m. This is a named input migration, not a tolerance change.",
-  "boundSourceManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
+  "boundSourceManifestDigest": "eef06a8d85acd0605880ca08f0b5e0e53941eaf6bfc6280aa52f2bb95264b476",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -239,8 +239,8 @@
     },
     {
       "path": "src/render/traffic.ts",
-      "sha256": "4f6adad4245908080e7010437cb0fdf9d675079888841db2c6e9544d8a8dc96f",
-      "byteLength": 264275
+      "sha256": "e90792c83892dd3b1f7adba881284352f803b5c84e4e60caa1c91b6af1cfdac2",
+      "byteLength": 264560
     },
     {
       "path": "src/render/trafficAppearance.ts",
@@ -249,8 +249,8 @@
     },
     {
       "path": "src/render/trafficAppearanceModel.ts",
-      "sha256": "4eaff264347b698a924db3ae42ce18b56969a2a91ee7836b1f63d79282af2dcc",
-      "byteLength": 67946
+      "sha256": "698847aac10f9100fa57aaad98b8cf7dcf8b5def1ac0d1d4c4a19dff8e0c5f8e",
+      "byteLength": 67958
     },
     {
       "path": "src/render/trafficBlockClearance.ts",
@@ -274,8 +274,8 @@
     },
     {
       "path": "src/render/trafficWebs.ts",
-      "sha256": "68c7cb2e2beac027e3008e359d11d1b99f7664b824446ae3694c287fc88b3c7b",
-      "byteLength": 73310
+      "sha256": "544e790b7a9eddc885e23e4bfcdea2d22785411ef7c0e15b48b9eb0dbe4c6558",
+      "byteLength": 75562
     },
     {
       "path": "src/render/volumeFog.ts",
@@ -447,7 +447,7 @@
     "sourceSha256": "d9e487487c2438337b50466b43067f1fc3096216264384f1da601b3546cbb2e9",
     "anchor": "  const sourceInventory = reconciliationD2.sourceInventory;",
     "anchorOccurrences": 1,
-    "boundSourceManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
+    "boundSourceManifestDigest": "eef06a8d85acd0605880ca08f0b5e0e53941eaf6bfc6280aa52f2bb95264b476",
     "boundSourceFiles": [
       {
         "path": "index.html",
@@ -681,8 +681,8 @@
       },
       {
         "path": "src/render/traffic.ts",
-        "sha256": "4f6adad4245908080e7010437cb0fdf9d675079888841db2c6e9544d8a8dc96f",
-        "byteLength": 264275
+        "sha256": "e90792c83892dd3b1f7adba881284352f803b5c84e4e60caa1c91b6af1cfdac2",
+        "byteLength": 264560
       },
       {
         "path": "src/render/trafficAppearance.ts",
@@ -691,8 +691,8 @@
       },
       {
         "path": "src/render/trafficAppearanceModel.ts",
-        "sha256": "4eaff264347b698a924db3ae42ce18b56969a2a91ee7836b1f63d79282af2dcc",
-        "byteLength": 67946
+        "sha256": "698847aac10f9100fa57aaad98b8cf7dcf8b5def1ac0d1d4c4a19dff8e0c5f8e",
+        "byteLength": 67958
       },
       {
         "path": "src/render/trafficBlockClearance.ts",
@@ -716,8 +716,8 @@
       },
       {
         "path": "src/render/trafficWebs.ts",
-        "sha256": "68c7cb2e2beac027e3008e359d11d1b99f7664b824446ae3694c287fc88b3c7b",
-        "byteLength": 73310
+        "sha256": "544e790b7a9eddc885e23e4bfcdea2d22785411ef7c0e15b48b9eb0dbe4c6558",
+        "byteLength": 75562
       },
       {
         "path": "src/render/volumeFog.ts",
@@ -886,21 +886,20 @@
     "processes": 2,
     "equalBytes": true,
     "inputAnalysisSha256": "69ac125ab3f1246cb25bc2f45d4ce149a87968b03e1d408f4d4e8a2a5e649b18",
-    "canonicalFixtureSha256": "b053f03d8f19d4e665ff36eeef8417a89a286013ed7e3483d2c89668e941df5d",
+    "canonicalFixtureSha256": "16f0df132d734ded8492c277eb835c63051921c82d8aa121b0c9e801e0ac2f27",
     "historicalCanonicalFixtureSha256": "cb290f62166167a310427dc6ebea2583a7fa93858d17e96919ee6038f05c05aa",
     "sourceRebindingReceipt": {
       "schema": "r36/t3-source-rebinding/v1",
-      "stage": "controls-v2-rain-integration",
-      "priorD3ManifestDigest": "3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53",
-      "priorRetainedManifestDigest": "3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53",
-      "currentManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
-      "sourceRebindCount": 4,
+      "stage": "off-corridor-flow",
+      "priorD3ManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
+      "priorRetainedManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
+      "currentManifestDigest": "eef06a8d85acd0605880ca08f0b5e0e53941eaf6bfc6280aa52f2bb95264b476",
+      "sourceRebindCount": 3,
       "sourceManifestRecordCount": 86,
       "sourceReboundPaths": [
-        "src/render/atmosphere.ts",
-        "src/render/city.ts",
-        "src/render/scene.ts",
-        "src/render/volumeFog.ts"
+        "src/render/traffic.ts",
+        "src/render/trafficAppearanceModel.ts",
+        "src/render/trafficWebs.ts"
       ],
       "idempotentRepeat": false,
       "historicalCaptureProofRetained": true,

@@ -1874,3 +1874,163 @@ describe('fixed off-corridor source regression', () => {
     } finally { traffic.dispose(); }
   }, 300000);
 });
+
+import { auditOffCorridorFlow, uploadedWebPosition, assertOffCorridorIdentity, assertOffCorridorVelocityPair, assertOffCorridorOneSecond,
+  assertOffCorridorSameCar, readOffCorridorFlowRow, type OffCorridorFlowFrame } from './support/offCorridorTrafficFlow';
+
+describe('off-corridor world flow', () => {
+  const factory = (): Traffic => { return createSkyriverTraffic({ seed: SEED,
+    quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 },
+    maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: 20000,
+    impostorPlacement: 'city', cityWebCount: 86000 }); };
+
+  it('keeps natural world speed through nine independent moving-flight traces', () => {
+    const traces = auditOffCorridorFlow(factory);
+    expect(traces.length, 'FLOW-TRACE-POPULATION: three regions and three speeds execute').toBe(9);
+    expect(traces.reduce((sum, trace) => sum + trace.frames, 0), 'FLOW-FRAME-POPULATION: actual added consecutive frames').toBe(4320);
+    for (const trace of traces) {
+      const label = `${trace.region}/v${trace.cameraSpeed}`;
+      expect(trace.witnessIds.length, `${label}: FLOW-ID-POPULATION fixed initial on-screen sources`).toBeGreaterThanOrEqual(8);
+      expect(trace.frames, `${label}: FLOW-FRAME-POPULATION consecutive60Hz observations`).toBe(480);
+      expect(trace.minimumPresent, `${label}: FLOW-RENDER-POPULATION current submitted world sources in every frame`).toBeGreaterThanOrEqual(8);
+      expect(trace.presenceFrames, `${label}: FLOW-RENDER-FRAMES every frame observes live presence`).toBe(480);
+      expect(trace.nativeObservations, `${label}: FLOW-NATIVE-POPULATION fixed source observations`).toBeGreaterThanOrEqual(3840);
+      expect(trace.velocityPairs, `${label}: FLOW-VELOCITY-POPULATION consecutive identity pairs`).toBeGreaterThanOrEqual(3832);
+      expect(trace.oneSecondPairs, `${label}: FLOW-SECOND-POPULATION one-second identity pairs`).toBeGreaterThanOrEqual(3360);
+      expect(trace.hullObservations, `${label}: FLOW-HULL-POPULATION actual allocated hulls`).toBeGreaterThanOrEqual(8);
+      expect(trace.twinObservations, `${label}: FLOW-TWIN-POPULATION actual near-pose rows`).toBeGreaterThanOrEqual(8);
+    }
+    const failures = traces.flatMap(trace => trace.failures.map(failure => `${trace.region}/v${trace.cameraSpeed}: ${failure}`));
+    expect(failures, failures.join('\n')).toEqual([]);
+    expect(traces.reduce((sum, trace) => sum + trace.failureCount, 0), 'Every source obeys the literal20..400m/s product band and same-car pose rules').toBe(0);
+  }, 300000);
+
+  it('rejects parked slowed stepped pinned and missing actual source mutations', () => {
+    const traffic = factory();
+    const buffers = extractGpuBuffers(traffic, SEED);
+    const view = new PerspectiveCamera(62, 1280 / 720, .1, 14000);
+    // The first web native row is fixed by cohort order. It is not selected by observed speed.
+    const id = buffers.cpuCount;
+    const ids = [id];
+    const startTime = 20;
+    const place = (time: number): void => {
+      const source = uploadedWebPosition(buffers, id - buffers.cpuCount, time);
+      view.position.set(source.x, source.y, source.z + 33);
+      view.lookAt(source.x, source.y, source.z);
+      updateVolumeView(traffic, view, time);
+    };
+    const capture = (time: number): OffCorridorFlowFrame => ({ time, rows: [readOffCorridorFlowRow(traffic, buffers, id)] });
+    let mutations = 0;
+    try {
+      place(0); place(1.3); place(startTime);
+      const before = capture(startTime);
+      expect(before.rows.length, 'FLOW-MUTATION-POPULATION actual native identity').toBeGreaterThanOrEqual(1);
+      expect(before.rows.filter(row => row.hullPosition).length, 'FLOW-MUTATION-HULL-POPULATION real allocated hull').toBeGreaterThanOrEqual(1);
+      expect(before.rows.filter(row => row.twinPosition).length, 'FLOW-MUTATION-TWIN-POPULATION real uploaded twin').toBeGreaterThanOrEqual(1);
+      const nextTime = startTime + 1 / 60;
+      const gate = (): void => {
+        const current = capture(nextTime);
+        assertOffCorridorIdentity(current, ids);
+        assertOffCorridorSameCar(current.rows[0]!);
+        assertOffCorridorVelocityPair(before, current, ids);
+      };
+      const prove = (name: string, inject: () => () => void, message: string): void => {
+        place(nextTime); gate();
+        const restore = inject();
+        try { expect(gate, `FLOW-MUTATION-RED ${name}`).toThrow(message); }
+        finally { restore(); place(nextTime); }
+        gate(); mutations += 1;
+        console.log(`FLOW MUTATION ${name}: healthy=GREEN injected=RED restored=GREEN`);
+      };
+      prove('parked-native-clock', () => { place(startTime); return () => {}; }, 'FLOW-STEP');
+      prove('clock0.1', () => { place(startTime + 1 / 600); return () => {}; }, 'FLOW-SPEED');
+      prove('clock-step0.25', () => { place(Math.floor(nextTime * 4) / 4); return () => {}; }, 'FLOW-STEP');
+      prove('pinned-hull', () => {
+        const owner = traffic.carEvidence(id)!;
+        const mesh = traffic.objects.find(object => object.name === owner.hullMeshName);
+        if (!(mesh instanceof InstancedMesh)) throw Error('FLOW-MUTATION-HULL-REQUIRED');
+        const original = new Matrix4(); mesh.getMatrixAt(owner.hullSlot, original);
+        const pinned = original.clone().setPosition(...before.rows[0]!.hullPosition!);
+        mesh.setMatrixAt(owner.hullSlot, pinned);
+        return () => mesh.setMatrixAt(owner.hullSlot, original);
+      }, 'FLOW-OWNER');
+      prove('pinned-twin', () => {
+        const pose = buffers.geometry.getAttribute('aTwinPose');
+        const offset = id * 16 + 12;
+        const original = Array.from(pose.array.slice(offset, offset + 3));
+        pose.array.set(before.rows[0]!.twinPosition!, offset);
+        return () => pose.array.set(original, offset);
+      }, 'FLOW-OWNER');
+      prove('missing-fixed-id', () => {
+        const count = buffers.geometry.instanceCount;
+        buffers.geometry.instanceCount = id;
+        return () => { buffers.geometry.instanceCount = count; };
+      }, 'FLOW-IDENTITY');
+      place(startTime + 1);
+      const oneSecond = capture(startTime + 1);
+      assertOffCorridorOneSecond(before, oneSecond, ids);
+      expect(mutations, 'FLOW-MUTATION-POPULATION all six actual fault controls ran').toBe(6);
+    } finally { traffic.dispose(); }
+  }, 300000);
+});
+
+import { CAPTURED_CLOSE_PASSES, closePassMaterial } from './support/trafficClosePassFixtures';
+
+describe('captured close-pass lamp continuity', () => {
+  it('keeps all four fixed physical pose and camera triples continuous', () => {
+    console.log('CLOSE PASS SOURCE LOADED: captured source modules are fixed for this run');
+    const traffic = createSkyriverTraffic({ seed: SEED,
+      quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 },
+      maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: 20000 });
+    const failures: string[] = [];
+    let frameCount = 0, lampCount = 0, inViewLamps = 0;
+    try {
+      const buffers = extractGpuBuffers(traffic, SEED), installed = closePassMaterial(buffers.material);
+      for (const fixture of CAPTURED_CLOSE_PASSES) {
+        const model: number[] = [], shader: number[] = [], relative: Vector3[] = [];
+        for (const frame of fixture.frames) {
+          const view = new PerspectiveCamera(62, 1280 / 720, .1, 14000);
+          view.position.set(...frame.camera);
+          view.lookAt(view.position.clone().add(new Vector3(...fixture.cameraForward)));
+          view.updateMatrixWorld(true);
+          const angle = 2 / (view.projectionMatrix.elements[5]! * 720);
+          let modelBrightness = 0, shaderBrightness = 0;
+          for (const [sideIndex, side] of (['head', 'tail'] as const).entries()) {
+            const lamp = projectTrafficLampKernel({ position: frame.position, direction: frame.direction,
+              bankRadians: 0, typeIndex: fixture.profileIndex, physicalScale: fixture.physicalScale,
+              side, clampPitch: false, facingLengthFloorM: 1,
+              camera: { position: frame.camera, viewMatrix: view.matrixWorldInverse.elements,
+                projectionMatrix: view.projectionMatrix.elements, pixelAngleBuffer: angle, pixelAngleCss: angle,
+                bufferWidthPx: 1280, bufferHeightPx: 720, cssWidthPx: 1280, cssHeightPx: 720 } });
+            for (let axis = 0; axis < 3; axis += 1) expect(lamp.lampWorld[axis], `${fixture.name}: physical emitter endpoint stays fixed`).toBeCloseTo(frame.physicalLampWorld[sideIndex]![axis]!, 7);
+            for (let axis = 0; axis < 4; axis += 1) expect(lamp.centerClip[axis], `${fixture.name}: actual physical emitter projection stays fixed`).toBeCloseTo(frame.physicalCenterClip[sideIndex]![axis]!, 6);
+            const facing = installed.facing(frame.position, lamp.lampWorld, frame.direction, frame.camera);
+            expect(facing, `${fixture.name}: actual material and model use the same angular origin`).toBeCloseTo(lamp.facing, 7);
+            if (lamp.inView) {
+              inViewLamps += 1;
+              modelBrightness += installed.intensity(fixture.appearanceSeed, lamp.lampGain, lamp.facing, side === 'head');
+              shaderBrightness += installed.intensity(fixture.appearanceSeed, lamp.lampGain, facing, side === 'head');
+            }
+            lampCount += 1;
+          }
+          model.push(modelBrightness); shader.push(shaderBrightness);
+          relative.push(new Vector3(...frame.position).sub(new Vector3(...frame.camera)));
+          frameCount += 1;
+        }
+        const turn = Math.acos(Math.max(-1, Math.min(1, relative[2]!.clone().normalize().dot(relative[1]!.clone().normalize()))));
+        const oldTurn = Math.acos(Math.max(-1, Math.min(1, relative[1]!.clone().normalize().dot(relative[0]!.clone().normalize()))));
+        const allowance = (1.5 / 0.6 + 1.5 / 1.15) * (turn + oldTurn) * 1.15;
+        for (const [channel, values] of [['model', model], ['material', shader]] as const) {
+          const curvature = Math.max(0, Math.abs(values[2]! - 2 * values[1]! + values[0]!) - allowance);
+          if (!(curvature < 0.08)) failures.push(`${fixture.name}/${channel}: curvature${curvature}, light=[${values.join(',')}], allowance${allowance}`);
+          console.log(`CLOSE PASS FACING ${fixture.name}/${channel}: light=[${values.join(',')}] residual=${curvature} limit=0.08`);
+        }
+      }
+      expect(CAPTURED_CLOSE_PASSES.length, 'CLOSE-PASS-CASE-POPULATION: all four captured failures execute').toBe(4);
+      expect(frameCount, 'CLOSE-PASS-FRAME-POPULATION: three actual frames per captured case').toBe(12);
+      expect(lampCount, 'CLOSE-PASS-LAMP-POPULATION: both physical lamp groups in every frame').toBe(24);
+      expect(inViewLamps, 'CLOSE-PASS-VISIBLE-POPULATION: both captured physical lamps stay in view').toBe(24);
+      expect(failures, failures.join('\n')).toEqual([]);
+    } finally { traffic.dispose(); }
+  }, 180000);
+});

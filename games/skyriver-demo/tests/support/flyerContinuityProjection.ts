@@ -51,7 +51,7 @@ import {
 /** Measure the physical endpoint spans. This does not call the model kernel. */
 export function independentLampProjection(typeIndex: number, head: boolean, scale: number, camera: TrafficCameraProjection,
   physical: { readonly position: readonly [number, number, number]; readonly direction: readonly [number, number, number];
-    readonly bankRadians: number; readonly clampPitch?: boolean } = { position: [0, 0, 0], direction: [0, 0, 1], bankRadians: 0 }) {
+    readonly bankRadians: number; readonly clampPitch?: boolean; readonly facingLengthFloorM?: number } = { position: [0, 0, 0], direction: [0, 0, 1], bankRadians: 0 }) {
   const profile = TRAFFIC_APPEARANCE_PROFILES[typeIndex];
   if (!profile) throw new Error('R33_PROFILE_MISSING');
   const p = head ? profile.front : profile.rear;
@@ -109,11 +109,17 @@ export function independentLampProjection(typeIndex: number, head: boolean, scal
   const floorOffDiagonal = (flooredHigh - flooredLow) * cos * sin;
   const delta = camera.position.map((v, i) => v - center[i]!);
   const lampDistance = Math.hypot(...delta);
+  const carDelta = camera.position.map((v, i) => v - physical.position[i]!);
+  const carDistance = Math.hypot(...carDelta);
+  const carFacing = carDistance > 0
+    ? (carDelta[0]! * forward.x + carDelta[1]! * forward.y + carDelta[2]! * forward.z)
+      / Math.max(carDistance, physical.facingLengthFloorM ?? 0)
+    : 0;
   return { sourceHalfX, sourceHalfY, sourceRadius: high,
     floorHalfX, floorHalfY,
     supportHalfX: Math.abs(floorHalfX) + Math.abs(floorOffDiagonal) + Math.abs(pairX),
     supportHalfY: Math.abs(floorHalfY) + Math.abs(floorOffDiagonal) + Math.abs(pairY),
     floorArea: flooredHigh * flooredLow,
-    pairSpan, depth: project(center).depth, lampDistance,
+    pairSpan, depth: project(center).depth, lampDistance, carFacing,
     facing: (delta[0]! * forward.x + delta[1]! * forward.y + delta[2]! * forward.z) / lampDistance };
 }

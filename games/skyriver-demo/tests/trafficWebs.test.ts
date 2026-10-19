@@ -7,15 +7,30 @@ import { IMPOSTOR_WEB_PATH } from '../src/render/trafficStreams';
 import {
   trafficWebModel, trafficWebSegmentBounds, evaluateTrafficWebPose, newTrafficWebPose, trafficWebTube,
   TRAFFIC_WEB_SEGMENTS, TRAFFIC_WEB_FLOAT_MARGIN_M, TRAFFIC_WEB_FLOAT32_DRIFT_ALLOWANCE_M, TRAFFIC_WEB_CLASSES,
-  TRAFFIC_WEB_CELL_COUNT, TRAFFIC_WEB_CURVE_FLOATS, TRAFFIC_WEB_SOURCE_COUNT, TRAFFIC_WEB_BASE_TURN_LIMIT_RAD_S, trafficWebRecordOffset,
+  TRAFFIC_WEB_CELL_COUNT, TRAFFIC_WEB_CURVE_FLOATS, TRAFFIC_WEB_SOURCE_COUNT, trafficWebRecordOffset,
 } from '../src/render/trafficWebs';
 import { deriveTrafficCorridorObstacles, trafficTubeWorldCubeBlocker, type TrafficRouteTube, type TrafficRouteCertificate } from '../src/render/trafficBlockClearance';
 import { createTrafficFullBoxIndex } from './support/trafficFullBoxOracle';
-import { extractGpuBuffers, uploadedWebSegmentBounds, uploadedWebRecordOffset, independentSourcePose, updateVolumeView } from './support/openCityTrafficCoverage';
+import { extractGpuBuffers, uploadedWebSegmentBounds, uploadedWebRecordOffset, independentSourcePose, updateVolumeView, computeGpuAlpha } from './support/openCityTrafficCoverage';
 
 const SEED = 424242;
 // This ceiling applies to the new scalar proof. Runtime motion and brightness limits stay fixed.
 const WEB_SCALAR_DIRECTION_ERROR_CEILING = .002;
+
+// The first harmonic is A*cos(theta) + B*sin(theta). Its tangent norm has two critical phases.
+function firstHarmonicMaximumTurnPerRadian(rx: number, ry: number, rz: number, phaseY: number): number {
+  const a = new Vector3(rx, ry * Math.sin(phaseY), 0);
+  const b = new Vector3(0, ry * Math.cos(phaseY), rz);
+  const phase = Math.atan2(2 * a.dot(b), a.lengthSq() - b.lengthSq()) / 2;
+  let maximum = 0;
+  for (const theta of [phase, phase + Math.PI / 2]) {
+    const tangent = a.clone().multiplyScalar(-Math.sin(theta)).addScaledVector(b, Math.cos(theta));
+    const acceleration = a.clone().multiplyScalar(-Math.cos(theta)).addScaledVector(b, -Math.sin(theta));
+    const angularRate = tangent.clone().cross(acceleration).length() / tangent.lengthSq();
+    maximum = Math.max(maximum, angularRate);
+  }
+  return maximum;
+}
 
 function liveWebShaderMirror(shader: string, textureWidth: number): (data: ArrayLike<number>, curve: number, arc: number, time: number, speed: number, direction: number, fork: number, row: number, phase: number, seed: number) => { position: number[]; direction: number[] } {
   const helpers: Record<string, (...args: number[]) => number> = {};
@@ -229,7 +244,7 @@ describe('city traffic web proof', () => {
       const lampReach = TRAFFIC_APPEARANCE_PROFILES.map(profile => Math.max(...[profile.front, profile.rear].map(lamp =>
         Math.hypot(lamp.zM,lamp.yM) + (lamp.kind === 'pair' ? Math.abs(lamp.centreXM) : 0) + lamp.widthM/2 + lamp.heightM/2)));
       let physicalSources = 0, compactSources = 0, worldBusSources = 0;
-      let maximumBaseTurnRateRadS = 0, minimumWorldSpeedMps = Infinity;
+      let maximumBaseTurnRateRadS = 0, minimumWorldSpeedMps = Infinity, turnEvaluatedSources = 0;
       for (const [curveId, ids] of idsByCurve) {
         const curve = model.curves[curveId]!, record = uploadedWebRecordOffset(curveId, texture.image.width);
         const packedReach = texture.image.data[record + 17]!;
@@ -240,14 +255,14 @@ describe('city traffic web proof', () => {
         const declaredClass = TRAFFIC_WEB_CLASSES[curve.classIndex]!;
         expect(curve.className).toBe(declaredClass.name);
         expect(curve.provenReachM).toBeCloseTo(curve.maxSourceReachM + TRAFFIC_WEB_FLOAT32_DRIFT_ALLOWANCE_M, 12);
+        const data = texture.image.data;
+        const turnPerRadian = firstHarmonicMaximumTurnPerRadian(data[record + 4]!, data[record + 5]!, data[record + 6]!, data[record + 7]!);
         for (const id of ids) {
           const packed = buffers.attrs.appearance[id]!, profile = Math.floor(packed), scale = (packed-profile)*8;
           const speed = buffers.attrs.flow[id * 4 + 1]!;
-          const data = texture.image.data;
-          const baseTurnRate = speed / data[record + 3]! * 2 * Math.PI
-            * Math.hypot(Math.max(data[record + 4]!, data[record + 6]!), data[record + 5]!)
-            / Math.min(data[record + 4]!, data[record + 6]!);
+          const baseTurnRate = Math.abs(speed) / data[record + 3]! * 2 * Math.PI * turnPerRadian;
           maximumBaseTurnRateRadS = Math.max(maximumBaseTurnRateRadS, baseTurnRate);
+          turnEvaluatedSources += 1;
           minimumWorldSpeedMps = Math.min(minimumWorldSpeedMps, speed);
           if (profile === 4) {
             expect(scale, 'World bus uses the existing minimum physical scale').toBe(1.5);
@@ -272,7 +287,9 @@ describe('city traffic web proof', () => {
       expect(worldBusSources, 'LAB-WORLD-BUS-POPULATION: actual bus profiles are present').toBeGreaterThanOrEqual(1);
       expect(minimumWorldSpeedMps, 'LAB-WORLD-MOTION: every uploaded world source moves').toBeGreaterThan(0);
       expect(maximumBaseTurnRateRadS, 'LAB-WORLD-TURN-POPULATION: uploaded turn motion is present').toBeGreaterThan(0);
-      expect(maximumBaseTurnRateRadS, 'Actual Float32 base-curve turn rate keeps its limit').toBeLessThanOrEqual(TRAFFIC_WEB_BASE_TURN_LIMIT_RAD_S + 0.00001);
+      expect(turnEvaluatedSources, 'LAB-WORLD-TURN-SOURCES: actual uploaded sources evaluated at both critical phases').toBeGreaterThanOrEqual(1);
+      expect(turnEvaluatedSources, 'Every uploaded source takes part in the turn oracle').toBe(nativeCount);
+      expect(maximumBaseTurnRateRadS, 'Actual Float32 three-dimensional first-harmonic turn rate keeps its limit').toBeLessThanOrEqual(1.5 + 0.00001);
       expect(physicalSources).toBe(nativeCount);
 
       const shaderMirror = liveWebShaderMirror(buffers.material.vertexShader, texture.image.width);
@@ -549,4 +566,235 @@ describe('city traffic web proof', () => {
     }
   }, 120000);
 
+});
+
+import { uploadedWebPosition, assertOffCorridorVelocityPair } from './support/offCorridorTrafficFlow';
+
+describe('global uploaded world motion contract', () => {
+  it('keeps every actual uploaded web cohort within the world-speed product band', () => {
+    const traffic = createSkyriverTraffic({ seed: SEED,
+      quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 },
+      maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors,
+      impostorPlacement: 'city', cityWebCount: 86000 });
+    interface Cohort { curve: number; fork: number; direction: number; sourceCount: number; sourceIds: number[]; minimumId: number; maximumId: number; }
+    const started = performance.now();
+    const failures: string[] = [];
+    let failureCount = 0, sourceCount = 0, shortPairs = 0, secondPairs = 0;
+    let minimumShort = Infinity, maximumShort = 0, minimumSecond = Infinity, maximumSecond = 0;
+    const cohorts = new Map<string, Cohort>();
+    const occupied = new Set<number>(), sampled = new Set<number>(), sampledSources = new Set<number>(), uploadedSources = new Set<number>();
+    try {
+      const buffers = extractGpuBuffers(traffic, SEED);
+      const view = new PerspectiveCamera(62, 1280 / 720, .1, 14000);
+      updateVolumeView(traffic, view, 0); updateVolumeView(traffic, view, 1.3);
+      const texture: unknown = buffers.material.uniforms.uWebs?.value;
+      if (!(texture instanceof DataTexture) || !(texture.image.data instanceof Float32Array)) throw Error('GLOBAL-FLOW: no uploaded Float32 web texture');
+      const model = trafficWebModel(SEED);
+      console.log(`GLOBAL FLOW START: uploadedRows=${buffers.attrs.count}, authoredCurves=${model.curveCount}`);
+      const speedOf = (id: number): number => buffers.attrs.flow[id * 4 + 1]!;
+      const count = Math.min(buffers.attrs.count, buffers.geometry.instanceCount - buffers.cpuCount);
+      for (let id = 0; id < count; id += 1) {
+        if (buffers.attrs.streamArcPhaseSeed[id * 4] !== IMPOSTOR_WEB_PATH) continue;
+        if (computeGpuAlpha(buffers.geometry, buffers.material, buffers.cpuCount, id) <= 0) continue;
+        const curve = buffers.attrs.route[id * 4]!, fork = buffers.attrs.route[id * 4 + 1]!, direction = buffers.attrs.route[id * 4 + 2]!;
+        if (!Number.isInteger(curve) || curve < 0 || curve >= model.curveCount || ![0, 1].includes(fork)
+          || ![-1, 1].includes(direction) || !Number.isFinite(speedOf(id)) || speedOf(id) <= 0) throw Error(`GLOBAL-FLOW-IDENTITY: invalid actual native row${id}`);
+        const key = `${curve}/${fork}/${direction}`;
+        let cohort = cohorts.get(key);
+        if (!cohort) {
+          cohort = { curve, fork, direction, sourceCount: 0, sourceIds: [], minimumId: id, maximumId: id };
+          cohorts.set(key, cohort);
+        }
+        cohort.sourceCount += 1; cohort.sourceIds.push(id); uploadedSources.add(id);
+        if (speedOf(id) < speedOf(cohort.minimumId)) cohort.minimumId = id;
+        if (speedOf(id) > speedOf(cohort.maximumId)) cohort.maximumId = id;
+        occupied.add(curve); sourceCount += 1;
+      }
+      const unoccupied = model.curves.filter(curve => !occupied.has(curve.id)).map(curve => curve.id);
+      let extremaCount = 0;
+      for (const cohort of cohorts.values()) {
+        const record = uploadedWebRecordOffset(cohort.curve, texture.image.width);
+        const lengthM = texture.image.data[record + 3]!;
+        if (!(lengthM > 0) || !Number.isFinite(lengthM)) throw Error('GLOBAL-FLOW: invalid uploaded curve length');
+        const extrema = [...new Set([cohort.minimumId, cohort.maximumId])];
+        extremaCount += extrema.length;
+        for (const id of cohort.sourceIds) {
+          const arc = buffers.attrs.streamArcPhaseSeed[id * 4 + 1]!, speed = speedOf(id);
+          if (!Number.isFinite(arc)) throw Error('GLOBAL-FLOW: invalid uploaded source arc');
+          for (let phase = 0; phase < 64; phase += 1) {
+            // Select source time from its real arc, direction, and speed. Do not replace source parameters.
+            const turns = ((cohort.direction * (phase / 64 - arc)) % 1 + 1) % 1;
+            const time = turns * lengthM / speed;
+            const a = uploadedWebPosition(buffers, id, time);
+            const b = uploadedWebPosition(buffers, id, time + 1 / 60);
+            const c = uploadedWebPosition(buffers, id, time + 1);
+            const shortDistance = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+            const secondDistance = Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z);
+            const shortSpeed = shortDistance * 60;
+            minimumShort = Math.min(minimumShort, shortSpeed); maximumShort = Math.max(maximumShort, shortSpeed);
+            minimumSecond = Math.min(minimumSecond, secondDistance); maximumSecond = Math.max(maximumSecond, secondDistance);
+            shortPairs += 1; secondPairs += 1;
+            for (const [interval, distanceM] of [[1 / 60, shortDistance], [1, secondDistance]] as const) {
+              // Two Float32 endpoints use the same 0.004 m position allowance as the moving-flight test.
+              if (!Number.isFinite(distanceM) || distanceM + .008 < 20 * interval || distanceM - .008 > 400 * interval) {
+                failureCount += 1;
+                if (failures.length < 16) failures.push(`curve${cohort.curve}/fork${cohort.fork}/native${id}/phase${phase}/dt${interval}: ${(distanceM / interval).toFixed(3)}m/s outside product20..400`);
+              }
+            }
+          }
+          sampledSources.add(id);
+        }
+        sampled.add(cohort.curve);
+      }
+      console.log(`GLOBAL FLOW: nativeSources=${sourceCount}, authoredCurves=${model.curveCount}, occupiedCurves=${occupied.size}, authoredUnoccupied=${unoccupied.length}, actualForkCohorts=${cohorts.size}, extremaSources=${extremaCount}, sampledSources=${sampledSources.size}, shortPairs=${shortPairs}, secondPairs=${secondPairs}, shortSpeed=${minimumShort.toFixed(3)}..${maximumShort.toFixed(3)}, secondSpeed=${minimumSecond.toFixed(3)}..${maximumSecond.toFixed(3)}, failures=${failureCount}, elapsedMs=${(performance.now() - started).toFixed(1)}`);
+      expect(sourceCount, 'LAB-GLOBAL-FLOW-SOURCES: actual uploaded native web rows meet the permanent population floor').toBeGreaterThanOrEqual(86000);
+      expect(occupied.size, 'LAB-GLOBAL-FLOW-CURVES: actual occupied routes are present').toBeGreaterThanOrEqual(1);
+      expect(sampledSources.size, 'LAB-GLOBAL-FLOW-EXTREMA: real uploaded source identities were evaluated').toBeGreaterThanOrEqual(1);
+      expect(sampledSources.size, 'LAB-GLOBAL-FLOW-ALL-SOURCES: every actual native identity is evaluated').toBeGreaterThanOrEqual(86000);
+      expect(shortPairs, 'LAB-GLOBAL-FLOW-SHORT-PAIRS: actual consecutive60Hz displacement pairs').toBeGreaterThanOrEqual(64);
+      expect(secondPairs, 'LAB-GLOBAL-FLOW-SECOND-PAIRS: actual one-second displacement pairs').toBeGreaterThanOrEqual(64);
+      expect(shortPairs + secondPairs, 'LAB-GLOBAL-FLOW-PAIR-POPULATION: both intervals were measured').toBeGreaterThanOrEqual(128);
+      expect(shortPairs, 'LAB-GLOBAL-FLOW-ALL-SHORT-PAIRS: all86000identities have64phases').toBeGreaterThanOrEqual(5504000);
+      expect(secondPairs, 'LAB-GLOBAL-FLOW-ALL-SECOND-PAIRS: all86000identities have64phases').toBeGreaterThanOrEqual(5504000);
+      expect([...sampled].sort((a, b) => a - b), 'Every occupied curve takes part without a speed exclusion').toEqual([...occupied].sort((a, b) => a - b));
+      expect(occupied.size + unoccupied.length, 'Authored routes are accounted for as occupied or potential only').toBe(model.curveCount);
+      expect([...cohorts.values()].reduce((sum, cohort) => sum + cohort.sourceCount, 0), 'Every submitted source belongs to one measured actual fork cohort').toBe(sourceCount);
+      expect([...sampledSources].sort((a, b) => a - b), 'No actual uploaded identity is omitted from the global speed check').toEqual([...uploadedSources].sort((a, b) => a - b));
+      expect(sampledSources.size, 'All actual source identities are sampled, including cohort interior speeds').toBe(sourceCount);
+      expect(shortPairs).toBe(sourceCount * 64); expect(secondPairs).toBe(sourceCount * 64);
+      expect(failures, failures.join('\n')).toEqual([]);
+      expect(failureCount, 'Every sampled displacement keeps the literal20..400m/s product band').toBe(0);
+    } finally { traffic.dispose(); }
+  }, 180000);
+});
+
+describe('uploaded texture motion controls', () => {
+  it('rejects parked and stale submitted texture motion', () => {
+    const traffic = createSkyriverTraffic({ seed: SEED,
+      quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 },
+      maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors,
+      impostorPlacement: 'city', cityWebCount: 86000 });
+    let controls = 0;
+    try {
+      const buffers = extractGpuBuffers(traffic, SEED);
+      const view = new PerspectiveCamera(62, 1280 / 720, .1, 14000);
+      updateVolumeView(traffic, view, 0); updateVolumeView(traffic, view, 1.3);
+      const uniform = buffers.material.uniforms.uWebs!;
+      const original: unknown = uniform.value;
+      if (!(original instanceof DataTexture)) throw Error('FLOW-TEXTURE-CONTROL: actual texture required');
+      const data: unknown = original.image.data;
+      if (!(data instanceof Float32Array)) throw Error('FLOW-TEXTURE-CONTROL: actual Float32 records required');
+      const local = 0;
+      const modelData = trafficWebModel(SEED).data;
+      const record = uploadedWebRecordOffset(buffers.attrs.route[local * 4]!, original.image.width);
+      const modelRecord = Array.from(modelData.slice(record, record + 20));
+      const row = (time: number) => {
+        const position = uploadedWebPosition(buffers, local, time);
+        return { id: local, position: [position.x, position.y, position.z] as const, hullPosition: null, twinPosition: null };
+      };
+      const gate = (): void => { assertOffCorridorVelocityPair({ time: 20, rows: [row(20)] },
+        { time: 20 + 1 / 60, rows: [row(20 + 1 / 60)] }, [local]); };
+      expect(buffers.geometry.instanceCount - buffers.cpuCount, 'FLOW-TEXTURE-NATIVE-POPULATION: actual submitted rows').toBeGreaterThanOrEqual(86000);
+      expect(buffers.attrs.streamArcPhaseSeed[local * 4], 'FLOW-TEXTURE-ID-POPULATION: fixed first native web source').toBe(IMPOSTOR_WEB_PATH);
+      for (const name of ['parked', 'stale-length'] as const) {
+        gate();
+        const changed = data.slice();
+        if (name === 'parked') for (const offset of [4, 5, 6, 8, 9, 10, 12, 13, 14]) changed[record + offset] = 0;
+        else changed[record + 3] = data[record + 3]! * 20;
+        const texture = new DataTexture(changed, original.image.width, original.image.height, RGBAFormat, FloatType);
+        uniform.value = texture;
+        try {
+          expect(uniform.value, 'The submitted sampler points to the changed texture').toBe(texture);
+          expect(texture.image.data, 'The changed texture has isolated storage').not.toBe(data);
+          expect(texture.image.data, 'The changed texture does not alter model storage').not.toBe(modelData);
+          expect(original.image.data, 'The original texture retains its storage').toBe(data);
+          expect(Array.from(modelData.slice(record, record + 20)), 'The production model record stays unchanged').toEqual(modelRecord);
+          expect(gate, `FLOW-TEXTURE-RED ${name}: only submitted texture changes`).toThrow(name === 'parked' ? 'FLOW-STEP' : 'FLOW-SPEED');
+        }
+        finally { uniform.value = original; texture.dispose(); }
+        gate(); controls += 1;
+        console.log(`FLOW TEXTURE MUTATION ${name}: healthy=GREEN injected=RED restored=GREEN`);
+      }
+      expect(controls, 'FLOW-TEXTURE-CONTROL-POPULATION: both actual texture faults execute').toBe(2);
+    } finally { traffic.dispose(); }
+  }, 180000);
+});
+
+describe('uploaded geometry yaw-frame contract', () => {
+  it('bounds every actual geometry source at both horizontal critical phases', () => {
+    const traffic = createSkyriverTraffic({ seed: SEED,
+      quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 },
+      maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: TRAFFIC_QUALITY_TIERS.high.impostors,
+      impostorPlacement: 'city', cityWebCount: 86000 });
+    const ceiling = 3;
+    const criticalYaw = (rx: number, rz: number, lengthM: number, speedMps: number): number => {
+      let maximum = 0;
+      for (const theta of [0, Math.PI / 2]) {
+        const dx = -rx * Math.sin(theta), dz = rz * Math.cos(theta);
+        const ddx = -rx * Math.cos(theta), ddz = -rz * Math.sin(theta);
+        const rate = Math.abs(dz * ddx - dx * ddz) / (dx * dx + dz * dz) * 2 * Math.PI * Math.abs(speedMps) / lengthM;
+        maximum = Math.max(maximum, rate);
+      }
+      return maximum;
+    };
+    try {
+      const buffers = extractGpuBuffers(traffic, SEED);
+      const view = new PerspectiveCamera(62, 1280 / 720, .1, 14000);
+      updateVolumeView(traffic, view, 0); updateVolumeView(traffic, view, 1.3);
+      const texture: unknown = buffers.material.uniforms.uWebs?.value;
+      if (!(texture instanceof DataTexture)) throw Error('GEOMETRY-YAW: uploaded texture required');
+      const data: unknown = texture.image.data;
+      if (!(data instanceof Float32Array)) throw Error('GEOMETRY-YAW: uploaded Float32 texture required');
+      let nativeSources = 0, geometrySources = 0, criticalPhases = 0, maximumRate = 0;
+      const deformedCurves = new Set<number>();
+      let witness: { id: number; record: number } | null = null;
+      const count = Math.min(buffers.attrs.count, buffers.geometry.instanceCount - buffers.cpuCount);
+      for (let id = 0; id < count; id += 1) {
+        if (buffers.attrs.streamArcPhaseSeed[id * 4] !== IMPOSTOR_WEB_PATH
+          || computeGpuAlpha(buffers.geometry, buffers.material, buffers.cpuCount, id) <= 0) continue;
+        nativeSources += 1;
+        const curve = buffers.attrs.route[id * 4]!;
+        const record = uploadedWebRecordOffset(curve, texture.image.width);
+        const classIndex = data[record + 18]!;
+        const sourceClass = TRAFFIC_WEB_CLASSES[classIndex];
+        if (!sourceClass) throw Error('GEOMETRY-YAW: actual source class is absent');
+        if (sourceClass.source !== 'geometry') continue;
+        if ([8, 9, 10, 12, 13, 14].some(offset => data[record + offset] !== 0)) deformedCurves.add(curve);
+        const rx = data[record + 4]!, rz = data[record + 6]!, lengthM = data[record + 3]!, speed = buffers.attrs.flow[id * 4 + 1]!;
+        if (![rx, rz, lengthM, speed].every(value => Number.isFinite(value) && value > 0)) throw Error('GEOMETRY-YAW: source has no finite ellipse or clock');
+        maximumRate = Math.max(maximumRate, criticalYaw(rx, rz, lengthM, speed));
+        geometrySources += 1; criticalPhases += 2;
+        witness ??= { id, record };
+      }
+      console.log(`GEOMETRY YAW: nativeSources=${nativeSources}, geometrySources=${geometrySources}, criticalPhases=${criticalPhases}, maximumRadS=${maximumRate}, ceilingRadS=${ceiling}`);
+      expect(nativeSources, 'LAB-GEOMETRY-YAW-NATIVE-SOURCES: actual permanent native inventory').toBeGreaterThanOrEqual(86000);
+      expect(geometrySources, 'LAB-GEOMETRY-YAW-SOURCES: actual face and under sources').toBeGreaterThanOrEqual(70000);
+      expect(criticalPhases, 'LAB-GEOMETRY-YAW-PHASES: actual evaluated horizontal critical phases').toBeGreaterThanOrEqual(140000);
+      expect(criticalPhases, 'Each actual geometry identity is evaluated at both critical phases').toBe(geometrySources * 2);
+      expect(deformedCurves.size, 'The ellipse yaw oracle requires zero geometry harmonic and fork offsets').toBe(0);
+      expect(maximumRate, 'Actual uploaded geometry yaw-frame rate keeps its literal ceiling').toBeLessThanOrEqual(ceiling + .00001);
+      if (!witness) throw Error('GEOMETRY-YAW: actual mutation witness required');
+      const { id, record } = witness;
+      const offsets = [3, 4, 6] as const;
+      const original = offsets.map(offset => data[record + offset]!);
+      const originalSpeed = buffers.attrs.flow[id * 4 + 1]!;
+      const gate = (): void => {
+        if (criticalYaw(data[record + 4]!, data[record + 6]!, data[record + 3]!, buffers.attrs.flow[id * 4 + 1]!) > ceiling + .00001) {
+          throw Error('GEOMETRY-YAW: actual uploaded source exceeds the yaw-frame ceiling');
+        }
+      };
+      gate();
+      // Candidate1 east-face coefficients. These exact Float32 values do not depend on route IDs.
+      data[record + 3] = 502.0817565917969;
+      data[record + 4] = 13.6325044631958;
+      data[record + 6] = 88.97827911376953;
+      buffers.attrs.flow[id * 4 + 1] = 64.80313110351562;
+      try { expect(gate, 'Captured east-face rate mutation remains RED').toThrow('GEOMETRY-YAW'); }
+      finally {
+        offsets.forEach((offset, index) => { data[record + offset] = original[index]!; });
+        buffers.attrs.flow[id * 4 + 1] = originalSpeed;
+      }
+      gate();
+    } finally { traffic.dispose(); }
+  }, 180000);
 });

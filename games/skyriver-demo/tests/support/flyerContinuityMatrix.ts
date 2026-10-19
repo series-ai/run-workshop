@@ -173,9 +173,9 @@ function referenceVisibility(input: SameCarTrafficAppearanceInput): number {
 }
 export function referenceLampEnergy(input: SameCarTrafficAppearanceInput, head: boolean, independentGpu = false, twin = false): number {
   const p = independentLampProjection(input.typeIndex, head, input.sizeScale, input.camera,
-    independentGpu ? { ...input, bankRadians: 0, clampPitch: false } : input);
+    independentGpu ? { ...input, bankRadians: 0, clampPitch: false, facingLengthFloorM: 1 } : input);
   const band = head ? TRAFFIC_LAMP_HEAD_FACING_BAND : TRAFFIC_LAMP_TAIL_FACING_BAND;
-  const facing = independentSmoothstep(band[0], band[1], head ? p.facing : -p.facing);
+  const facing = independentSmoothstep(band[0], band[1], head ? p.carFacing : -p.carFacing);
   const pickup = independentSmoothstep(TRAFFIC_CPU_LAMP_PICKUP_BAND_M[0], TRAFFIC_CPU_LAMP_PICKUP_BAND_M[1], p.lampDistance);
   const extent = p.sourceRadius / (TRAFFIC_LAMP_MIN_DIAMETER_PX * 0.5);
   const floorGain = TRAFFIC_LAMP_FLOOR_MIN_GAIN + (1 - TRAFFIC_LAMP_FLOOR_MIN_GAIN)

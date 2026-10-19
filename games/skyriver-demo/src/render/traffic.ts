@@ -2516,18 +2516,23 @@ void main() {
   vLamp = kind;
   vWarm = aCarFade.z;
 
-  // Directional lamps: a headlight shows to the front, a taillight to the rear.
-  vec3 toCam = normalize( cameraPosition - lamp );
+  // Both lamp groups use the car's bearing. Close passes must not change their angular origin.
+  vec3 toCar = cameraPosition - aCarPos;
+  float carDistance = length(toCar);
+  vec3 toCam = carDistance > 0.0 ? normalize(toCar) : vec3(0.0);
   float facing = dot( dir, toCam );
   // T7: the red tail trail reads from almost any angle (a long-exposure streak); the white head
   // lamp only toward the front, so crossing rivers read as red ribbons with white oncoming points.
   vIntensity = aCarFade.x * trafficLampFacingGain( facing, head );
   if ( isTrail ) {
+    vec3 toTrail = cameraPosition - lamp;
+    float trailDistance = length(toTrail);
+    vec3 toTrailCam = trailDistance > 0.0 ? normalize(toTrail) : vec3(0.0);
     // Seen from the front the trail is the headlamps' warm white, from behind the tails' red
     // (vWarm carries the blend); it never slices through the camera.
-    vWarm = smoothstep( ${TRAFFIC_TRAIL_WARM_FACING_BAND[0].toFixed(1)}, ${TRAFFIC_TRAIL_WARM_FACING_BAND[1].toFixed(1)}, dot( dir, toCam ) );
+    vWarm = smoothstep( ${TRAFFIC_TRAIL_WARM_FACING_BAND[0].toFixed(1)}, ${TRAFFIC_TRAIL_WARM_FACING_BAND[1].toFixed(1)}, dot( dir, toTrailCam ) );
     vIntensity = aCarFade.x * aCarFade.w * smoothstep( ${TRAFFIC_CPU_TRAIL_PICKUP_BAND_M[0].toFixed(1)}, ${TRAFFIC_CPU_TRAIL_PICKUP_BAND_M[1].toFixed(1)}, length( cameraPosition - lamp ) );
-    vIntensity *= 1.0 - smoothstep( 0.72, 0.90, - facing );
+    vIntensity *= 1.0 - smoothstep( 0.72, 0.90, - dot( dir, toTrailCam ) );
   }
 
   if (!isTrail) vIntensity *= lampGain;
@@ -2925,8 +2930,8 @@ void main() {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
-  vec3 toLamp = cameraPosition - lamp;
-  float facing = dot(dir, toLamp / max(length(toLamp), 1.0));
+  vec3 toCar = cameraPosition - pos;
+  float facing = dot(dir, toCar / max(length(toCar), 1.0));
   vec2 filterSize = abs(lampFootprint[0]) + abs(lampFootprint[1]) + abs(pairOffset)
     + vec2(-v0.z * uPixelAngle * 0.5);
   vec2 local = vec2(end * 2.0 - 1.0, aCorner.y) * filterSize;

@@ -659,9 +659,9 @@ export function projectTrafficLampKernel(input: TrafficLampKernelInput): Traffic
     (1 - (centerNdc[1] * 0.5 + 0.5)) * input.camera.cssHeightPx,
   ];
   const cameraDelta: TrafficVec3 = [
-    input.camera.position[0] - frame.lamp[0],
-    input.camera.position[1] - frame.lamp[1],
-    input.camera.position[2] - frame.lamp[2],
+    input.camera.position[0] - input.position[0],
+    input.camera.position[1] - input.position[1],
+    input.camera.position[2] - input.position[2],
   ];
   const cameraDistance = Math.hypot(cameraDelta[0], cameraDelta[1], cameraDelta[2]);
   const facingLengthFloorM = input.facingLengthFloorM ?? 0;
