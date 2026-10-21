@@ -26,6 +26,11 @@ export { SHUTTLE_NOZZLE_ROOTS_LOCAL, SHUTTLE_WAKE_SAMPLE_COUNT } from './flightC
 import { applySkyriverFog } from './atmosphere';
 import type { WorldWakeSamples } from './flightPresentation';
 import type { SkyriverLightSource } from './city';
+import {
+  createFixtureLightUniforms,
+  SKYRIVER_FIXTURE_LIGHT_GLSL,
+  type SkyriverFixtureLightUniforms,
+} from './fixtureLighting';
 import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
 import { SKYRIVER_DEPTH_FADE_GLSL, SkyriverDepthSnapshot } from './depthFade';
 import { skyriverDeclareStageRole } from './stageRoles';
@@ -124,6 +129,7 @@ interface HullBuild {
   readonly normals: number[];
   readonly surfaceNormals: number[];
   readonly glass: number[];
+  readonly roofSmooth: number[];
 }
 
 interface IndexedHull {
@@ -166,7 +172,7 @@ function indexHull(build: HullBuild): IndexedHull {
 }
 
 /** One flat-shaded triangle. `emissive` colours skip the baked shading entirely. */
-function pushTri(build: HullBuild, a: Vec3, b: Vec3, c: Vec3, color: Rgb, emissive: boolean, glass = 0): void {
+function pushTri(build: HullBuild, a: Vec3, b: Vec3, c: Vec3, color: Rgb, emissive: boolean, glass = 0, roofSmooth = 0): void {
   const e1: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const e2: Vec3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   const n = normalize3([
@@ -199,51 +205,56 @@ function pushTri(build: HullBuild, a: Vec3, b: Vec3, c: Vec3, color: Rgb, emissi
     build.normals.push(n[0], n[1], n[2]);
     build.surfaceNormals.push(n[0], n[1], n[2]);
     build.glass.push(glass);
+    build.roofSmooth.push(roofSmooth);
   }
 }
 
-/** Give the canopy reflection a continuous normal while keeping flat geometry normals for faces. */
+/** Give the canopy and clearcoat roof continuous reflection normals while keeping flat face normals. */
 function smoothGlassNormals(build: HullBuild): void {
-  const sums = new Map<string, [number, number, number]>();
-  for (let vertex = 0; vertex < build.glass.length; vertex += 3) {
-    if (build.glass[vertex] !== 1) continue;
-    const p = vertex * 3;
-    const n = build.normals;
-    const ax = build.positions[p]!;
-    const ay = build.positions[p + 1]!;
-    const az = build.positions[p + 2]!;
-    const e1x = build.positions[p + 3]! - ax;
-    const e1y = build.positions[p + 4]! - ay;
-    const e1z = build.positions[p + 5]! - az;
-    const e2x = build.positions[p + 6]! - ax;
-    const e2y = build.positions[p + 7]! - ay;
-    const e2z = build.positions[p + 8]! - az;
-    const faceArea = Math.hypot(e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x) * 0.5;
-    for (let corner = 0; corner < 3; corner += 1) {
-      const at = p + corner * 3;
-      const key = `${build.positions[at]},${build.positions[at + 1]},${build.positions[at + 2]}`;
-      const sum = sums.get(key) ?? [0, 0, 0];
-      sum[0] += n[p]! * faceArea;
-      sum[1] += n[p + 1]! * faceArea;
-      sum[2] += n[p + 2]! * faceArea;
-      sums.set(key, sum);
+  for (const group of ['glass', 'roof'] as const) {
+    const sums = new Map<string, [number, number, number]>();
+    for (let vertex = 0; vertex < build.glass.length; vertex += 3) {
+      const match = group === 'glass' ? build.glass[vertex] === 1 : build.roofSmooth[vertex] === 1;
+      if (!match) continue;
+      const p = vertex * 3;
+      const n = build.normals;
+      const ax = build.positions[p]!;
+      const ay = build.positions[p + 1]!;
+      const az = build.positions[p + 2]!;
+      const e1x = build.positions[p + 3]! - ax;
+      const e1y = build.positions[p + 4]! - ay;
+      const e1z = build.positions[p + 5]! - az;
+      const e2x = build.positions[p + 6]! - ax;
+      const e2y = build.positions[p + 7]! - ay;
+      const e2z = build.positions[p + 8]! - az;
+      const faceArea = Math.hypot(e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x) * 0.5;
+      for (let corner = 0; corner < 3; corner += 1) {
+        const at = p + corner * 3;
+        const key = `${build.positions[at]},${build.positions[at + 1]},${build.positions[at + 2]}`;
+        const sum = sums.get(key) ?? [0, 0, 0];
+        sum[0] += n[p]! * faceArea;
+        sum[1] += n[p + 1]! * faceArea;
+        sum[2] += n[p + 2]! * faceArea;
+        sums.set(key, sum);
+      }
+    }
+    for (let vertex = 0; vertex < build.glass.length; vertex += 1) {
+      const match = group === 'glass' ? build.glass[vertex] === 1 : build.roofSmooth[vertex] === 1;
+      if (!match) continue;
+      const p = vertex * 3;
+      const key = `${build.positions[p]},${build.positions[p + 1]},${build.positions[p + 2]}`;
+      const sum = sums.get(key)!;
+      const length = Math.hypot(sum[0], sum[1], sum[2]) || 1;
+      build.surfaceNormals[p] = sum[0] / length;
+      build.surfaceNormals[p + 1] = sum[1] / length;
+      build.surfaceNormals[p + 2] = sum[2] / length;
     }
   }
-  for (let vertex = 0; vertex < build.glass.length; vertex += 1) {
-    if (build.glass[vertex] !== 1) continue;
-    const p = vertex * 3;
-    const key = `${build.positions[p]},${build.positions[p + 1]},${build.positions[p + 2]}`;
-    const sum = sums.get(key)!;
-    const length = Math.hypot(sum[0], sum[1], sum[2]) || 1;
-    build.surfaceNormals[p] = sum[0] / length;
-    build.surfaceNormals[p + 1] = sum[1] / length;
-    build.surfaceNormals[p + 2] = sum[2] / length;
-  }
 }
 
-function pushQuad(build: HullBuild, a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: Rgb, emissive = false, glass = 0): void {
-  pushTri(build, a, b, c, color, emissive, glass);
-  pushTri(build, a, c, d, color, emissive, glass);
+function pushQuad(build: HullBuild, a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: Rgb, emissive = false, glass = 0, roofSmooth = 0): void {
+  pushTri(build, a, b, c, color, emissive, glass, roofSmooth);
+  pushTri(build, a, c, d, color, emissive, glass, roofSmooth);
 }
 
 /** Emits the same six flat box faces as the baseline shuttle lights. */
@@ -388,7 +399,10 @@ function loft(build: HullBuild, rings: readonly Ring[], side: Rgb, roof: Rgb, fl
             if (strip === 1 || strip === 3) pushHullRecess(build, corners, 0.14, false, TRIM);
             else pushQuad(build, corners[0], corners[1], corners[2], corners[3], floor);
           }
-        } else pushQuad(build, a.points[j]!, b.points[j]!, b.points[k]!, a.points[k]!, role === 'roof' ? roof : role === 'floor' ? floor : side, false, glass);
+        } else {
+          const smoothRoof = bellyChannels && role === 'roof' ? 1 : 0;
+          pushQuad(build, a.points[j]!, b.points[j]!, b.points[k]!, a.points[k]!, role === 'roof' ? roof : role === 'floor' ? floor : side, false, glass, smoothRoof);
+        }
       }
     }
     return;
@@ -497,7 +511,7 @@ const NOZZLE_X = 2.05;
 const NOZZLE_Y = -0.42;
 
 function buildHull(): HullBuild {
-  const build: HullBuild = { positions: [], colors: [], normals: [], surfaceNormals: [], glass: [] };
+  const build: HullBuild = { positions: [], colors: [], normals: [], surfaceNormals: [], glass: [], roofSmooth: [] };
 
   // Low wedge body: widest over the rear deck, pinching to a blade nose. Nose at +Z.
   // T7-4 rounded wedge: ~10% wider, chamfered roof and floor edges and a softened nose, so the
@@ -905,9 +919,17 @@ const PLUME_CRUISE = Object.freeze({ length: 8, width: 0.85, flare: 0.7, intensi
 // R13: boost glare capped (cycle-6: the boost plume bloomed into a white blob over the craft).
 const PLUME_BOOST = Object.freeze({ length: 15, width: 1.1, flare: 0.85, intensity: 0.8 });
 
+export interface SkyriverShuttleTrafficLamps {
+  readonly count: number;
+  readonly posScale: Float32Array;
+  readonly dirWarm: Float32Array;
+}
+
 export interface SkyriverShuttleOptions {
   readonly depthFade?: SkyriverDepthSnapshot;
   readonly lights?: readonly SkyriverLightSource[];
+  readonly fixtureLights?: SkyriverFixtureLightUniforms;
+  readonly trafficLamps?: SkyriverShuttleTrafficLamps;
   readonly probeRing?: CorridorProbeRing;
   readonly seed?: number;
 }
@@ -961,12 +983,29 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
   const pickupColor = Array.from({ length: 8 }, () => new THREE.Vector3());
   const pickupCount = { value: 0 };
   const pickupOrder: { source: SkyriverLightSource; distance: number }[] = pickupSources.map(source => ({ source, distance: Infinity }));
+  const topNine: { source: SkyriverLightSource; distance: number }[] = [];
 
   const probeRing = options.probeRing ?? createCorridorProbeRing(options.seed ?? 424242);
   const probeL0 = { value: new THREE.Vector3(probeRing.globalL0[0], probeRing.globalL0[1], probeRing.globalL0[2]) };
   const probeL1 = { value: new THREE.Vector3(probeRing.globalL1[0], probeRing.globalL1[1], probeRing.globalL1[2]) };
   const probeTier = { value: 2.0 };
-  hullMaterial.userData = { probeL0, probeL1, probeTier };
+  const hullBoost = { value: 0.0 };
+  const hullTime = { value: 0.0 };
+  const trafficLampCount = { value: 0 };
+  const trafficLampPos = Array.from({ length: 4 }, () => new THREE.Vector4());
+  const trafficLampDir = Array.from({ length: 4 }, () => new THREE.Vector4());
+  const fixtureLights = options.fixtureLights ?? createFixtureLightUniforms();
+  function syncTrafficLamps(lamps: SkyriverShuttleTrafficLamps | undefined): void {
+    const count = lamps === undefined ? 0 : Math.min(4, Math.max(0, lamps.count));
+    trafficLampCount.value = count;
+    if (lamps === undefined) return;
+    for (let i = 0; i < count; i += 1) {
+      const b = i * 4;
+      trafficLampPos[i]!.set(lamps.posScale[b]!, lamps.posScale[b + 1]!, lamps.posScale[b + 2]!, lamps.posScale[b + 3]!);
+      trafficLampDir[i]!.set(lamps.dirWarm[b]!, lamps.dirWarm[b + 1]!, lamps.dirWarm[b + 2]!, lamps.dirWarm[b + 3]!);
+    }
+  }
+  hullMaterial.userData = { probeL0, probeL1, probeTier, hullBoost, hullTime, trafficLampCount, trafficLampPos, trafficLampDir, syncTrafficLamps, fixtureLights };
 
   hullMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.uPickupCount = pickupCount;
@@ -976,13 +1015,19 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
     shader.uniforms.uProbeL0 = probeL0;
     shader.uniforms.uProbeL1 = probeL1;
     shader.uniforms.uProbeTier = probeTier;
+    shader.uniforms.uHullBoost = hullBoost;
+    shader.uniforms.uHullTime = hullTime;
+    shader.uniforms.uTrafficLampCount = trafficLampCount;
+    shader.uniforms.uTrafficLampPos = { value: trafficLampPos };
+    shader.uniforms.uTrafficLampDir = { value: trafficLampDir };
+    Object.assign(shader.uniforms, fixtureLights);
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
-      '#include <common>\nattribute vec3 aSurfaceNormal;\nattribute float aGlass;\nvarying vec3 vGlassNormal;\nvarying vec3 vGlassWorldPosition;\nvarying float vGlass;',
+      '#include <common>\nattribute vec3 aSurfaceNormal;\nattribute float aGlass;\nvarying vec3 vGlassNormal;\nvarying vec3 vGlassWorldPosition;\nvarying vec3 vHullLocal;\nvarying float vGlass;',
     );
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nvGlassNormal = normalize( mat3( modelMatrix ) * aSurfaceNormal );\nvGlassWorldPosition = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\nvGlass = aGlass;',
+      '#include <begin_vertex>\nvGlassNormal = normalize( mat3( modelMatrix ) * aSurfaceNormal );\nvGlassWorldPosition = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\nvHullLocal = transformed;\nvGlass = aGlass;',
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <common>',
@@ -994,11 +1039,18 @@ uniform vec3 uPickupColor[8];
 uniform vec3 uProbeL0;
 uniform vec3 uProbeL1;
 uniform float uProbeTier;
+uniform float uHullBoost;
+uniform float uHullTime;
+uniform int uTrafficLampCount;
+uniform vec4 uTrafficLampPos[4];
+uniform vec4 uTrafficLampDir[4];
 varying vec3 vGlassNormal;
 varying vec3 vGlassWorldPosition;
+varying vec3 vHullLocal;
 varying float vGlass;
 ${SKYRIVER_STRUCTURED_LIGHT_GLSL}
-${CORRIDOR_PROBE_RING_GLSL}`,
+${CORRIDOR_PROBE_RING_GLSL}
+${SKYRIVER_FIXTURE_LIGHT_GLSL}`,
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
@@ -1009,6 +1061,8 @@ float glassGrazing = pow( 1.0 - abs( dot( glassNormal, glassView ) ), 2.0 );
 vec3 pickup = vec3(0.0);
 vec3 pickupNormal = gl_FrontFacing ? glassNormal : -glassNormal;
 vec3 reflectedView = reflect( -glassView, pickupNormal );
+float roofMask = smoothstep( 0.08, 0.72, pickupNormal.y );
+float detail = wetMicrodetail(vGlassWorldPosition, 0.37);
 for ( int i = 0; i < 8; i++ ) {
   if ( i >= uPickupCount ) break;
   vec3 delta = vGlassWorldPosition - uPickupPosition[i].xyz;
@@ -1019,16 +1073,67 @@ for ( int i = 0; i < 8; i++ ) {
   vec3 lightDir = toLight / max(distanceM, 1e-4);
   float facing = max( dot(pickupNormal, lightDir), 0.0 );
   float streak = pow( max(dot(reflectedView, lightDir), 0.0), mix(32.0, 72.0, vGlass) );
+  float clearcoatRibbon = pow( max(dot(reflectedView, lightDir), 0.0), 14.0 ) * roofMask * ( 1.0 - vGlass * 0.5 );
   float response = localAreaLight( uPickupPosition[i].w, distanceM );
-  float detail = wetMicrodetail(vGlassWorldPosition, 0.37);
-  pickup += uPickupColor[i] * response * detail * ( facing * 0.06 + streak * (0.18 + glassGrazing * 0.45) );
+  pickup += uPickupColor[i] * response * detail * ( facing * 0.06 + streak * (0.18 + glassGrazing * 0.45) + clearcoatRibbon * (0.14 + glassGrazing * 0.28) );
 }
 diffuseColor.rgb += pickup;
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, pickupNormal.y, uProbeTier );
-diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;`,
+diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;
+float skyHorizon = exp( -14.0 * pow( reflectedView.y - 0.14, 2.0 ) );
+float skyZenith = smoothstep( 0.0, 0.85, reflectedView.y );
+vec3 envSky = vec3( 0.018, 0.034, 0.062 ) * skyZenith + ( vec3( 0.028, 0.052, 0.088 ) + uProbeL0 * 1.35 ) * skyHorizon;
+vec2 roofProj = vGlassWorldPosition.xz + reflectedView.xz * ( 42.0 / max( abs( reflectedView.y ) + 0.18, 0.18 ) );
+float gantryArch = smoothstep( 0.72, 0.98, sin( roofProj.y * 0.085 ) ) * smoothstep( 0.35, 0.92, cos( roofProj.x * 0.11 ) );
+float neonStreak = smoothstep( 0.78, 0.99, sin( roofProj.y * 0.21 + roofProj.x * 0.07 ) );
+vec3 gantryColor = mix( vec3( 0.06, 0.24, 0.36 ), max( uProbeL0 * 3.2, vec3( 0.22, 0.07, 0.16 ) ), neonStreak );
+vec3 roofEnv = ( envSky + gantryColor * gantryArch * 0.22 * detail ) * roofMask * ( mix( 0.16, 0.44, vGlass ) + glassGrazing * mix( 0.42, 0.78, vGlass ) );
+float rearDeck = smoothstep( -1.2, -5.4, vHullLocal.z ) * roofMask;
+vec3 tailBounce = ( vec3( 0.24, 0.012, 0.016 ) + vec3( 0.14, 0.38, 0.85 ) * uHullBoost ) * rearDeck * ( 0.18 + glassGrazing * 0.32 );
+vec3 fixturePool = fixtureSurfaceLight( vGlassWorldPosition, pickupNormal ) * ( 1.0 + roofMask * ( 0.65 + glassGrazing * 0.85 ) );
+vec3 trafficSweep = vec3( 0.0 );
+for ( int k = 0; k < 4; k++ ) {
+  if ( k >= uTrafficLampCount ) break;
+  vec3 carPos = uTrafficLampPos[k].xyz;
+  float carScale = uTrafficLampPos[k].w;
+  vec3 carDir = normalize( uTrafficLampDir[k].xyz );
+  float carWarm = uTrafficLampDir[k].w;
+  vec3 headPos = carPos + carDir * 2.4;
+  vec3 tailPos = carPos - carDir * 2.4;
+  vec3 toHead = headPos - vGlassWorldPosition;
+  float headDist = length( toHead );
+  vec3 headDir = toHead / max( headDist, 1e-4 );
+  float headBeam = smoothstep( -0.15, 0.65, dot( carDir, -headDir ) );
+  float headSpec = pow( max( dot( reflectedView, headDir ), 0.0 ), mix( 16.0, 48.0, vGlass ) );
+  float headFalloff = clamp( carScale * 18.0 / ( 24.0 + headDist * headDist * 0.045 ), 0.0, 1.2 );
+  vec3 headRgb = mix( vec3( 1.0, 0.96, 0.9 ), vec3( 1.0, 0.68, 0.28 ), carWarm );
+  vec3 toTail = tailPos - vGlassWorldPosition;
+  float tailDist = length( toTail );
+  vec3 tailDir = toTail / max( tailDist, 1e-4 );
+  float tailBeam = smoothstep( -0.25, 0.55, dot( -carDir, -tailDir ) );
+  float tailSpec = pow( max( dot( reflectedView, tailDir ), 0.0 ), mix( 14.0, 42.0, vGlass ) );
+  float tailFalloff = clamp( carScale * 16.0 / ( 24.0 + tailDist * tailDist * 0.045 ), 0.0, 1.2 );
+  vec3 tailRgb = vec3( 1.0, 0.05, 0.035 );
+  float sweepMask = max( roofMask, vGlass ) * ( 0.24 + glassGrazing * 0.62 );
+  trafficSweep += ( headRgb * headSpec * headBeam * headFalloff + tailRgb * tailSpec * tailBeam * tailFalloff ) * sweepMask;
+}
+vec3 rainGlint = vec3( 0.0 );
+if ( vGlass > 0.5 ) {
+  float speedFlow = uHullTime * ( 11.0 + uHullBoost * 9.0 );
+  vec2 streakUv = vec2( vHullLocal.x * 16.0, vHullLocal.z * 3.8 + speedFlow );
+  vec2 cell = floor( streakUv );
+  vec2 localUv = fract( streakUv ) - vec2( 0.5 );
+  float cellSeed = fract( sin( dot( cell, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+  float beadMask = step( 0.58, cellSeed );
+  float beadRibbon = exp( -localUv.x * localUv.x * 54.0 ) * smoothstep( -0.48, 0.36, localUv.y ) * ( 1.0 - smoothstep( 0.36, 0.49, localUv.y ) );
+  float microSpark = beadMask * beadRibbon * ( 0.35 + 0.65 * glassGrazing );
+  vec3 glintSource = max( pickup * 2.2 + fixturePool * 1.8 + trafficSweep * 2.4 + gantryColor * 0.45, vec3( 0.04, 0.09, 0.14 ) );
+  rainGlint = glintSource * microSpark * 0.65;
+}
+diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlint;`,
     );
   };
-  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v3';
+  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v5';
   applySkyriverFog(hullMaterial);
   const hull = new THREE.Mesh(hullGeometry, hullMaterial);
   hull.name = 'skyriver.shuttle.hull';
@@ -1127,19 +1232,33 @@ diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;`,
       if (tier !== undefined) {
         probeTier.value = tier === 'low' ? 0.0 : tier === 'medium' ? 1.0 : 2.0;
       }
-      // Pure function of the arguments: no accumulators, so a restore cannot leave a stale flare.
-      for (const row of pickupOrder) {
+      // Pure function of the arguments: select the nearest 9 sources without sorting the full array.
+      topNine.length = 0;
+      const hx = hull.position.x, hy = hull.position.y, hz = hull.position.z;
+      for (let s = 0; s < pickupOrder.length; s += 1) {
+        const row = pickupOrder[s]!;
         const source = row.source;
-        const dx = hull.position.x - source.x, dy = hull.position.y - source.y, dz = hull.position.z - source.z;
+        const dx = hx - source.x, dy = hy - source.y, dz = hz - source.z;
         const half = Math.max(source.sizeM[0], source.sizeM[1]) * 0.5;
         const along = Math.max(-half, Math.min(half, dx * source.axis[0] + dy * source.axis[1] + dz * source.axis[2]));
-        row.distance = Math.hypot(dx - source.axis[0] * along, dy - source.axis[1] * along, dz - source.axis[2] * along);
+        const distance = Math.hypot(dx - source.axis[0] * along, dy - source.axis[1] * along, dz - source.axis[2] * along);
+        row.distance = distance;
+        if (topNine.length < 9 || distance < topNine[topNine.length - 1]!.distance) {
+          let insertAt = topNine.length;
+          while (insertAt > 0 && distance < topNine[insertAt - 1]!.distance) {
+            insertAt -= 1;
+          }
+          if (topNine.length < 9) topNine.push(row);
+          for (let move = topNine.length - 1; move > insertAt; move -= 1) {
+            topNine[move] = topNine[move - 1]!;
+          }
+          topNine[insertAt] = row;
+        }
       }
-      pickupOrder.sort((a, b) => a.distance - b.distance);
-      const cutoff = pickupOrder[8]?.distance ?? Infinity;
-      pickupCount.value = Math.min(8, pickupOrder.length);
+      const cutoff = topNine[8]?.distance ?? Infinity;
+      pickupCount.value = Math.min(8, topNine.length);
       for (let i = 0; i < pickupCount.value; i++) {
-        const row = pickupOrder[i]!, source = row.source;
+        const row = topNine[i]!, source = row.source;
         const weight = Number.isFinite(cutoff) ? 1 - THREE.MathUtils.smoothstep(row.distance, cutoff * 0.7, cutoff) : 1;
         pickupPosition[i]!.set(source.x, source.y, source.z, source.sizeM[0] * source.sizeM[1]);
         pickupAxis[i]!.set(...source.axis, Math.max(source.sizeM[0], source.sizeM[1]) * 0.5);
@@ -1151,6 +1270,9 @@ diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;`,
         timeline.addPhaseCost('shuttleLightingCostMs', lightingCost);
       }
       const boost = Math.min(1, Math.max(0, boostVisual));
+      hullBoost.value = boost;
+      hullTime.value = time;
+      syncTrafficLamps(options.trafficLamps);
       const flicker = 0.92 + 0.08 * Math.sin(time * 37.0) * Math.sin(time * 11.0);
       const u = plumeMaterial.uniforms;
       u.uLength!.value = THREE.MathUtils.lerp(PLUME_CRUISE.length, PLUME_BOOST.length, boost) * (0.95 + 0.05 * flicker);

@@ -3495,9 +3495,13 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
   const carProbeTier = { value: currentTier === 'low' ? 0.0 : currentTier === 'medium' ? 1.0 : 2.0 };
 
   const trafficTime = { value: 0 };
+  const nearestCarDistSq = new Float32Array(4);
+  const nearestCarPosScale = new Float32Array(16);
+  const nearestCarDirWarm = new Float32Array(16);
+  const nearestCarLamps = { count: 0, posScale: nearestCarPosScale, dirWarm: nearestCarDirWarm };
   const carMaterial = new MeshBasicMaterial({ vertexColors: true, fog: true });
   carMaterial.name = 'skyriver.traffic.hull';
-  carMaterial.userData = { probeL0: carProbeL0, probeL1: carProbeL1, probeTier: carProbeTier };
+  carMaterial.userData = { probeL0: carProbeL0, probeL1: carProbeL1, probeTier: carProbeTier, nearestCarLamps };
   // T6R: the shared fog was never wired to the hulls, so distant cars stayed full-bright pills.
   applySkyriverFog(carMaterial);
   const fogCompile = carMaterial.onBeforeCompile;
@@ -3565,16 +3569,36 @@ if (vTrafficLamp > 0.5) diffuseColor.rgb = vTrafficSourceColor * vTrafficDim * $
 vec3 carNormal = normalize(vTrafficNormal);
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, carNormal.y, uProbeTier );
 diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;
+vec3 toCamVec = cameraPosition - vTrafficWorld;
+float carDistM = length(toCamVec);
+float clearcoatFade = 1.0 - smoothstep(90.0, 340.0, carDistM);
+if (vTrafficLamp < 0.5 && clearcoatFade > 0.001) {
+  vec3 carView = toCamVec / max(carDistM, 1e-4);
+  vec3 carRefl = reflect(-carView, carNormal);
+  float carGrazing = pow(1.0 - abs(dot(carNormal, carView)), 2.5);
+  float roofUp = smoothstep(0.08, 0.75, carNormal.y);
+  float skyHorizon = exp(-14.0 * pow(carRefl.y - 0.14, 2.0));
+  float skyZenith = smoothstep(0.0, 0.85, carRefl.y);
+  vec3 envSky = vec3(0.016, 0.032, 0.058) * skyZenith + (vec3(0.024, 0.046, 0.08) + uProbeL0 * 1.25) * skyHorizon;
+  vec2 roofProj = vTrafficWorld.xz + carRefl.xz * (38.0 / max(abs(carRefl.y) + 0.18, 0.18));
+  float gantryArch = smoothstep(0.72, 0.98, sin(roofProj.y * 0.085)) * smoothstep(0.35, 0.92, cos(roofProj.x * 0.11));
+  float neonStreak = smoothstep(0.78, 0.99, sin(roofProj.y * 0.21 + roofProj.x * 0.07));
+  vec3 gantryColor = mix(vec3(0.05, 0.22, 0.34), max(uProbeL0 * 3.0, vec3(0.2, 0.06, 0.15)), neonStreak);
+  float coatDetail = wetMicrodetail(vTrafficWorld, 0.47);
+  vec3 carClearcoat = (envSky + gantryColor * gantryArch * 0.24 * coatDetail) * roofUp * (0.14 + carGrazing * 0.42) * clearcoatFade;
+  diffuseColor.rgb += carClearcoat * (1.0 - vTrafficGlass * 0.65);
+}
 if (vTrafficGlass > 0.5) {
   vec3 paneNormal = carNormal;
-  vec3 paneView = normalize(cameraPosition - vTrafficWorld);
+  vec3 paneView = toCamVec / max(carDistM, 1e-4);
   vec3 paneReflection = reflect(-paneView, paneNormal);
   float paneFresnel = pow(1.0 - abs(dot(paneNormal, paneView)), 3.0);
   float overcast = smoothstep(-0.15, 0.65, paneReflection.y);
   float paneDetail = wetMicrodetail(vTrafficWorld, 0.61);
   float neutralPane = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(neutralPane * 0.65), vTrafficGlass);
-  diffuseColor.rgb += uTrafficGlassReflection * vTrafficGlass * vec3(0.018) * overcast * (0.18 + 0.82 * paneFresnel) * paneDetail;
+  vec3 paneProbe = (vec3(0.018) + uProbeL0 * 0.85 * clearcoatFade) * overcast;
+  diffuseColor.rgb += uTrafficGlassReflection * vTrafficGlass * paneProbe * (0.18 + 0.82 * paneFresnel) * paneDetail;
 }
 `);
   };
@@ -3588,7 +3612,7 @@ if (vTrafficGlass > 0.5) {
       .replace('#include <common>', '#include <common>\nvarying float vHullFade;\nfloat skyriverIgn(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (vHullFade <= 0.0) discard;\n  if (skyriverIgn(gl_FragCoord.xy) > vHullFade) discard;');
   };
-  carMaterial.customProgramCacheKey = () => 'skyriver-hull-individuality-v7';
+  carMaterial.customProgramCacheKey = () => 'skyriver-hull-individuality-v8';
 
   const archetypeBuilds: MeshBuild[] = [buildCab(), buildInterceptor(), buildCommuter(), buildVan(), buildBus(), buildFlatbed()];
   const archetypeLabels: string[] = ['cab', 'interceptor', 'commuter', 'van', 'bus', 'flatbed'];
@@ -4835,6 +4859,8 @@ if (vTrafficGlass > 0.5) {
 
     carArchetypeSlot.fill(-1);
     carStreakSlot.fill(-1);
+    nearestCarLamps.count = 0;
+    nearestCarDistSq.fill(Infinity);
     let totalActiveCars = 0;
 
     for (let archetype = 0; archetype < RENDER_ARCHETYPES; archetype += 1) {
@@ -5147,6 +5173,39 @@ if (vTrafficGlass > 0.5) {
         if (wasAdmitted && !requested && outside) { admitted[car] = 0; continue; }
         // Logical admission survives culling. The native buffers contain only positive visible rows.
         if (H <= 0 || outside) continue;
+
+        if (anchorValid) {
+          const adx = px - anchor[0]!;
+          const ady = py - anchor[1]!;
+          const adz = pz - anchor[2]!;
+          const anchorDistSq = adx * adx + ady * ady + adz * adz;
+          if (anchorDistSq < 19600 && (nearestCarLamps.count < 4 || anchorDistSq < nearestCarDistSq[nearestCarLamps.count - 1]!)) {
+            let insertAt = nearestCarLamps.count;
+            while (insertAt > 0 && anchorDistSq < nearestCarDistSq[insertAt - 1]!) {
+              insertAt -= 1;
+            }
+            if (nearestCarLamps.count < 4) nearestCarLamps.count += 1;
+            for (let move = nearestCarLamps.count - 1; move > insertAt; move -= 1) {
+              nearestCarDistSq[move] = nearestCarDistSq[move - 1]!;
+              const dst = move * 4;
+              const src = (move - 1) * 4;
+              for (let c = 0; c < 4; c += 1) {
+                nearestCarPosScale[dst + c] = nearestCarPosScale[src + c]!;
+                nearestCarDirWarm[dst + c] = nearestCarDirWarm[src + c]!;
+              }
+            }
+            nearestCarDistSq[insertAt] = anchorDistSq;
+            const base = insertAt * 4;
+            nearestCarPosScale[base] = px;
+            nearestCarPosScale[base + 1] = py;
+            nearestCarPosScale[base + 2] = pz;
+            nearestCarPosScale[base + 3] = scale * H;
+            nearestCarDirWarm[base] = f0;
+            nearestCarDirWarm[base + 1] = f1;
+            nearestCarDirWarm[base + 2] = f2;
+            nearestCarDirWarm[base + 3] = carWarm[car]!;
+          }
+        }
 
         const hullOffset = slot * 16;
         for (let element = 0; element < 16; element += 1) {

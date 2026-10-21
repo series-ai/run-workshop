@@ -16,7 +16,7 @@ const binding: {
 const snapshot: { computeSourceManifest(project: string): Manifest } = require('../tools/generate-city-snapshot.cjs');
 const project = fileURLToPath(new URL('..', import.meta.url));
 const PRIOR = '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8';
-const CURRENT = '856e3d214c339c2b2ea7b11dd80c324ab12007eeeb735aea672658a2f3618442';
+const CURRENT = '69f5bd85e3e7a1b449d5468f0af54eaaf8a22676c5e52cb2f5191a05f7b8cba2';
 const LAYOUT = 'd96d2886d8a9cdedff573a7f88c2def37654c4916b79df10ed13e9e933584a49';
 const PHYSICAL_RESULT = 'ae6ce50aaa9543878588de4d118a30af4ebd200f68c1f3e1eafe04cf8f9553c7';
 const CHANGED = [

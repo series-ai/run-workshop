@@ -47,7 +47,7 @@ import { TRAFFIC_QUALITY_TIERS, createSkyriverTraffic } from './render/traffic';
 import { deriveImpostorAttributes, impostorFlow, impostorPosition } from './render/trafficStreams';
 import { TRAFFIC_WEB_SOURCE_COUNT } from './render/trafficWebs';
 import type { SkyriverTraffic, TrafficQuality } from './render/trafficTypes';
-import { createSkyriverShuttle } from './render/shuttle';
+import { createSkyriverShuttle, type SkyriverShuttleTrafficLamps } from './render/shuttle';
 import { createSkyriverShieldPulse, type SkyriverShieldPulse } from './render/shieldPulse';
 import { createFlightPresenter, createWorldWakeSamples, sampleWorldWake, SHUTTLE_DRAW_PITCH_SHARE } from './render/flightPresentation';
 import { deriveBlockBoxes } from './world/solids';
@@ -652,7 +652,16 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   // every one of them exactly once. The role was declared by traffic.ts at creation.
   scene.registerStageRoles(traffic.objects);
 
-  const shuttle = createSkyriverShuttle({ depthFade: scene.depthFade, lights: scene.city.lightSources() });
+  const trafficHullMaterial = (traffic.objects[0] as THREE.InstancedMesh).material as THREE.MeshBasicMaterial;
+  const trafficLamps = trafficHullMaterial.userData.nearestCarLamps as SkyriverShuttleTrafficLamps | undefined;
+  const shuttle = createSkyriverShuttle({
+    depthFade: scene.depthFade,
+    lights: scene.city.lightSources(),
+    fixtureLights: scene.atmosphere.fixtures.uniforms,
+    trafficLamps,
+  });
+  const shuttleHullMaterial = (shuttle.objects[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+  const syncShuttleTrafficLamps = shuttleHullMaterial.userData.syncTrafficLamps as ((lamps: SkyriverShuttleTrafficLamps | undefined) => void) | undefined;
   // R29: autopilot uses a slower pure tick route; free flight draws the sim pose.
   const presenter = createFlightPresenter(seed);
   // The same frozen component rows the simulation collides with, so the camera can never sweep a
@@ -780,6 +789,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     frame.camera.updateMatrixWorld(true);
     traffic.setCameraFrame(frame.camera.matrixWorldInverse.elements, frame.camera.near, frame.camera.projectionMatrix.elements);
     traffic.update({ tick: frame.tick, alpha: frame.alpha }, frame.camera.position);
+    syncShuttleTrafficLamps?.(trafficLamps);
     shieldPulse.update(frame.dt);
   };
   scene.addFrameListener(onFrame);

@@ -559,6 +559,7 @@ describe('R29 independent vehicle and presentation contracts', () => {
       const key = (i: number) => [p.getX(i), p.getY(i), p.getZ(i)].join(',');
       const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
       let smoothCount = 0;
+      let roofSmoothCount = 0;
       for (let at = 0; at < index.count; at += 3) {
         const ids = [index.getX(at), index.getX(at + 1), index.getX(at + 2)];
         if (glass.getX(ids[0]!) !== 1) continue;
@@ -577,9 +578,12 @@ describe('R29 independent vehicle and presentation contracts', () => {
           const expected = sums.get(key(i))!.clone().normalize();
           expect(actual.distanceTo(expected)).toBeLessThan(2e-6);
           if (actual.distanceTo(new THREE.Vector3().fromBufferAttribute(n, i)) > 0.01) smoothCount += 1;
+        } else if (actual.distanceTo(new THREE.Vector3().fromBufferAttribute(n, i)) > 0.01) {
+          roofSmoothCount += 1;
         }
       }
       expect(smoothCount).toBeGreaterThan(100);
+      expect(roofSmoothCount).toBeGreaterThan(40);
       const material = hull.material as THREE.MeshBasicMaterial;
       const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader, uniforms: {} };
       Reflect.apply(material.onBeforeCompile, material, [shader, null]);
@@ -587,8 +591,13 @@ describe('R29 independent vehicle and presentation contracts', () => {
       expect(shader.fragmentShader).toContain('uniform vec3 uPickupColor[8];');
       expect(shader.fragmentShader).toContain('diffuseColor.rgb += pickup;');
       expect(shader.fragmentShader).toContain('localAreaLight( uPickupPosition[i].w, distanceM )');
+      expect(shader.fragmentShader).toContain('fixtureSurfaceLight( vGlassWorldPosition, pickupNormal )');
+      expect(shader.fragmentShader).toContain('uniform vec4 uTrafficLampPos[4];');
+      expect(shader.fragmentShader).toContain('diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlint;');
       const count = Reflect.get(shader.uniforms, 'uPickupCount') as { value: number };
       expect(count.value).toBe(0);
+      const trafficLampCount = Reflect.get(shader.uniforms, 'uTrafficLampCount') as { value: number };
+      expect(trafficLampCount.value).toBe(0);
     } finally { shuttle.dispose(); }
   });
 
