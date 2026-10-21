@@ -12,7 +12,7 @@
  * neon it scatters. God rays pour through the canyon gaps; two searchlights creep across the towers.
  *
  * Draw-call budget: 4.
- *   skydome 1 + god rays 1 + searchlights 1 + rain streaks 1 (top tier only).
+ *   Sky 1 + beams 1 + fixtures 1 + rain streaks 1 (High only).
  * Every multi-element pass is one instanced mesh, so the count does not move with element counts.
  *
  * Shared fog contract (one implementation, used by city.ts and by T4's traffic materials):
@@ -28,6 +28,8 @@
  * the constructor, before the first program compiles.
  */
 import * as THREE from 'three';
+import { SkyriverLightFixtures } from './lightFixtures';
+import { SKYRIVER_FIXTURE_BEAM_RATIO } from './fixtureLighting';
 
 import type { SkyriverCityLayout } from '../sim/derive';
 import type { SkyriverFrame, SkyriverQualitySettings } from './scene';
@@ -52,7 +54,6 @@ import {
   SkyriverDepthSnapshot,
 } from './depthFade';
 import { skyriverDeclareStageRole } from './stageRoles';
-import { podiumLotHeight } from './presentationLayout';
 import {
   SKYRIVER_BEAM_OPTICS_GLSL,
   SKYRIVER_VOLUME_DENSITY_GLSL,
@@ -872,9 +873,10 @@ class BeamField {
     this.isSearchlightAttr.needsUpdate = true;
   }
 
-  /** Cheap per-frame path: only the axes moved. */
+  /** Upload the current aim and source power. */
   commitAxes(): void {
     this.axisAttr.needsUpdate = true;
+    this.paramsAttr.needsUpdate = true;
   }
 
   /**
@@ -1251,6 +1253,7 @@ export class SkyriverAtmosphere {
    */
   readonly skyMesh: THREE.Mesh;
   private readonly beams: BeamField;
+  readonly fixtures: SkyriverLightFixtures;
   private readonly rainMaterial: THREE.ShaderMaterial;
   /** World rain ribbons. The near precipitation layer draws after the city. */
   readonly rainMesh: THREE.Mesh;
@@ -1267,6 +1270,12 @@ export class SkyriverAtmosphere {
   private readonly scratchAxis = new THREE.Vector3();
   private readonly scratchColor = new THREE.Color();
   private readonly searchlightOrigins: readonly THREE.Vector3[];
+  private readonly searchlightLook = { ...SEARCHLIGHT_LOOK };
+  private readonly searchlightView: SkyriverBeamView = {
+    searchlightCount: SKYRIVER_ATMOSPHERE.searchlightCount,
+    read: (slot, out) => this.beams.readRecord(slot, out),
+    setSearchlightQuadEnergy: energy => { this.beams.material.uniforms.uSearchlightQuadEnergy.value = energy; },
+  };
   private readonly fogRegionTint = new THREE.Color(1, 1, 1);
   private fogTintRegion = Number.NaN;
   private fogTintElapsed = 0;
@@ -1375,7 +1384,9 @@ export class SkyriverAtmosphere {
     // R23 draw role: transparent additive, depth test on, depthWrite off.
     skyriverDeclareStageRole(this.beams.mesh, 'transparent');
     this.group.add(this.beams.mesh);
-    this.searchlightOrigins = this.deriveSearchlightOrigins(layout);
+    this.fixtures = new SkyriverLightFixtures(layout);
+    this.group.add(this.fixtures.mesh);
+    this.searchlightOrigins = this.fixtures.anchors.map(anchor => anchor.lens);
     this.writeGodRays();
     this.writeSearchlights(0);
 
@@ -1435,14 +1446,7 @@ export class SkyriverAtmosphere {
    * is the actual number of origins this layout produced.
    */
   beamView(): SkyriverBeamView {
-    const beams = this.beams;
-    return {
-      searchlightCount: this.searchlightOrigins.length,
-      read: (slot, out) => beams.readRecord(slot, out),
-      setSearchlightQuadEnergy: (energy: number) => {
-        beams.material.uniforms.uSearchlightQuadEnergy.value = energy;
-      },
-    };
+    return this.searchlightView;
   }
 
   /** The widened-haze state actually bound in the shared fog uniforms. */
@@ -1702,8 +1706,8 @@ export class SkyriverAtmosphere {
   }
 
   stats(): SkyriverAtmosphereStats {
-    // Sky, the shared beam field (R18), and the rain pass.
-    const drawCalls = 1
+    // Sky, fixtures, the shared beam field, and optional rain.
+    const drawCalls = 2
       + 1
       + (this.quality.rainStreaks ? 1 : 0);
     return {
@@ -1720,6 +1724,7 @@ export class SkyriverAtmosphere {
     this.skyMesh.geometry.dispose();
     this.skyMaterial.dispose();
     this.beams.dispose();
+    this.fixtures.dispose();
     this.rainMesh.geometry.dispose();
     this.rainMaterial.dispose();
   }
@@ -1757,34 +1762,10 @@ export class SkyriverAtmosphere {
     this.beams.commit();
   }
 
-  /**
-   * T6R-2: mounted on inner-wall roofs at stations along the autopilot straights (|z| <= 1.6 km), so
-   * the beams sweep down through the canyon the camera actually flies, not over distant rooftops.
-   */
-  private deriveSearchlightOrigins(layout: SkyriverCityLayout): readonly THREE.Vector3[] {
-    const count = SKYRIVER_ATMOSPHERE.searchlightCount;
-    const stations: (readonly [number, number])[] = [];
-    for (let k = 0; k < count; k += 1) stations.push([k % 2 === 0 ? -1 : 1, -CANYON_LOOP_LENGTH_M / 2 + ((k + 0.3) / count) * CANYON_LOOP_LENGTH_M]);
-    const origins: THREE.Vector3[] = [];
-    for (const [side, z] of stations.slice(0, SKYRIVER_ATMOSPHERE.searchlightCount)) {
-      // R17: never a podium lot (cut down near route height, the lamp would shine into the camera).
-      const wall = layout.towers.filter((tower) => Math.sign(tower.x) === side && podiumLotHeight(tower) === undefined);
-      if (wall.length === 0) continue;
-      const innerX = Math.min(...wall.map((tower) => Math.abs(tower.x)));
-      const inner = wall.filter((tower) => Math.abs(tower.x) < innerX + layout.cell * 0.5);
-      const tower = inner.reduce((best, c) => (Math.abs(c.z - z) < Math.abs(best.z - z) ? c : best));
-      origins.push(new THREE.Vector3(side * (Math.abs(tower.x) - tower.width * 0.5), tower.height + 14, tower.z));
-    }
-    // A layout with fewer towers than lights would otherwise silently drop beams.
-    while (origins.length < SKYRIVER_ATMOSPHERE.searchlightCount) {
-      origins.push(new THREE.Vector3(0, layout.maxHeight, 0));
-    }
-    return origins;
-  }
-
   /** Slow yaw plus a shallow pitch wobble. Cosmetic per-frame motion, float math, no allocation. */
   private writeSearchlights(time: number): void {
     const period = SKYRIVER_ATMOSPHERE.searchlightPeriodS;
+    this.searchlightLook.intensity = this.fixtures.power.value * SKYRIVER_FIXTURE_BEAM_RATIO;
 
     for (let i = 0; i < this.searchlightOrigins.length; i += 1) {
       const origin = this.searchlightOrigins[i];
@@ -1794,11 +1775,11 @@ export class SkyriverAtmosphere {
       const pitch = -0.75 - 0.35 * (0.5 + 0.5 * Math.sin(phase * 0.61 + seed * 4.0));
 
       const cosPitch = Math.cos(pitch);
-      // Canyon space (across, along), then bent onto the loop with the origin's local heading.
-      warpCanyon(origin.x, origin.z, atmosphereWarp);
-      warpDirection(Math.cos(yaw) * cosPitch * -Math.sign(origin.x || 1), Math.sin(yaw) * cosPitch, atmosphereWarp.heading, atmosphereDir);
+      // Use the mount frame for the horizontal aim.
+      const anchor = this.fixtures.anchors[i]!;
+      warpDirection(Math.cos(yaw) * cosPitch * -anchor.side, Math.sin(yaw) * cosPitch, anchor.heading, atmosphereDir);
       this.scratchAxis.set(atmosphereDir.x, Math.sin(pitch), atmosphereDir.z).normalize();
-      this.scratchStart.set(atmosphereWarp.x, origin.y, atmosphereWarp.z);
+      this.scratchStart.copy(origin);
       this.scratchColor.setRGB(0.62 + seed * 0.2, 0.68, 0.74 - seed * 0.22);
 
       this.beams.write(
@@ -1810,13 +1791,14 @@ export class SkyriverAtmosphere {
         150 + seed * 80,
         this.scratchColor,
         seed,
-        SEARCHLIGHT_LOOK,
+        this.searchlightLook,
         1,
       );
     }
-    // First write seeds every attribute; later frames only move the axes.
+    // Set all attributes at time zero. Later frames update aim and power.
     if (time === 0) this.beams.commit();
     else this.beams.commitAxes();
+    this.fixtures.update(this.beamView());
   }
 }
 

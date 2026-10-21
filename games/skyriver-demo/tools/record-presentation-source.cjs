@@ -137,7 +137,7 @@ async function run(options = {}) {
   assertPresentationDelta(legacy.boundSourceFiles, manifest);
 
   const candidates = buildCandidateFixtures(manifest);
-  const evidence = await freshVerification(candidates);
+  const evidence = await freshVerification(candidates, EXPECTED_LAYOUT_SIGNATURE);
 
   if (evidence.physicalLayoutSignature !== EXPECTED_LAYOUT_SIGNATURE) {
     throw new Error('Physical layout signature mismatch from fresh verification.');

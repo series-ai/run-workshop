@@ -87,6 +87,7 @@ export const TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN = 0.6;
 export const TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER = 29.7;
 export const TRAFFIC_FOG_PENETRATION = 0.2;
 
+export const TRAFFIC_HULL_PRIMARY_LAMP_GAIN = 0.9;
 export const TRAFFIC_HULL_HEADLIGHT_RGB = Object.freeze([2.0, 2.15, 2.3] as const);
 export const TRAFFIC_HULL_TAILLIGHT_RGB = Object.freeze([4.0, 0.3, 0.2] as const);
 export const TRAFFIC_HULL_SIGN_RGB = Object.freeze([1.0, 0.72, 0.2] as const);
@@ -240,6 +241,156 @@ export function unpackTrafficAppearance(packed: number): { type: number; scale: 
   packTrafficAppearance(type, scale);
   return { type, scale };
 }
+
+/** One identity comes from the uploaded type and physical scale. */
+export interface TrafficIndividuality {
+  readonly bodyRgb: readonly [number, number, number];
+  readonly trimRgb: readonly [number, number, number];
+  readonly runningRgb: readonly [number, number, number];
+  readonly silhouette: readonly [number, number, number];
+  readonly marking: number;
+  readonly special: number;
+  readonly strobePhase: number;
+  readonly lightPattern: number;
+  readonly underglow: boolean;
+}
+
+const TRAFFIC_HUE_FAMILIES = [0.015, 0.075, 0.145, 0.34, 0.49, 0.59, 0.72, 0.88] as const;
+const identityFract = (value: number): number => value - Math.floor(value);
+
+function trafficIdentityChannel(packed: number, channel: number, identitySeed: number): number {
+  const entropy = Math.min(16777215, Math.floor(identitySeed * 16777216));
+  const low = entropy % 4096;
+  const high = Math.floor(entropy / 4096);
+  const seed = (Math.floor(identityFract(packed) * 1048576) + Math.floor(packed) * 997) % 4093;
+  const mixed = (seed * (37 + channel * 2) + low * (71 + channel * 4)
+    + high * (101 + channel * 6) + channel * 251) % 4093;
+  return ((mixed * (97 + channel * 2) + channel * 199) % 4093) / 4093;
+}
+
+function trafficIdentityHsv(hue: number, saturation: number, value: number): readonly [number, number, number] {
+  const component = (offset: number): number => value * (1 - saturation
+    + saturation * Math.min(1, Math.max(0, Math.abs(identityFract(hue + offset) * 6 - 3) - 1)));
+  return [component(0), component(2 / 3), component(1 / 3)];
+}
+
+/** Decode the Float32 appearance and seed used by the hull and its lamp twin. */
+export function trafficIndividuality(packedAppearance: number, identitySeed = 0): TrafficIndividuality {
+  const packed = Math.fround(packedAppearance);
+  unpackTrafficAppearance(packed);
+  const channel = (index: number): number => trafficIdentityChannel(packed, index, Math.fround(identitySeed));
+  const family = Math.floor(channel(1) * TRAFFIC_HUE_FAMILIES.length);
+  const hue = identityFract(TRAFFIC_HUE_FAMILIES[family]! + (channel(2) - 0.5) * 0.065);
+  const special = channel(9) > 0.965 ? 1 + Math.floor(channel(10) * 3) : 0;
+  const saturation = special === 1 ? 0.08 : 0.58 + channel(3) * 0.35;
+  const value = special === 2 ? 1.32 : 0.68 + channel(4) * 0.52;
+  const paintHue = special === 2 ? 0.125 : special === 3 ? 0.87 : hue;
+  return {
+    bodyRgb: trafficIdentityHsv(paintHue, saturation, value),
+    trimRgb: trafficIdentityHsv(identityFract(paintHue + 0.08 + channel(5) * 0.38), 0.38 + channel(6) * 0.5, 0.8 + channel(7) * 0.5),
+    runningRgb: trafficIdentityHsv(identityFract(hue + 0.17 + channel(8) * 0.55), 0.7, 1),
+    silhouette: [0.8 + channel(11) * 0.2, 0.78 + channel(12) * 0.22, 0.86 + channel(13) * 0.14],
+    marking: Math.floor(channel(14) * 4),
+    special,
+    strobePhase: channel(15),
+    lightPattern: Math.floor(channel(16) * 3),
+    underglow: channel(17) > 0.72,
+  };
+}
+
+/** Keep lamp luminance constant while its running colour and phase change. */
+export function trafficIdentityLampColor(packed: number, original: readonly [number, number, number], timeS = 0, identitySeed = 0): readonly [number, number, number] {
+  const identity = trafficIndividuality(packed, identitySeed);
+  const beat = identityFract(timeS * (0.65 + identity.lightPattern * 0.45) + identity.strobePhase);
+  const pulse = identity.lightPattern === 0 ? 1 : 0.55 + 0.75 * (1 - trafficAppearanceSmoothstep(0.04, 0.16, beat));
+  const share = 0.2 * pulse;
+  const mixed = original.map((value, i) => value * (1 - share) + identity.runningRgb[i]! * share);
+  const luma = (values: readonly number[]): number => values[0]! * 0.2126 + values[1]! * 0.7152 + values[2]! * 0.0722;
+  const gain = luma(original) / Math.max(luma(mixed), 0.0001);
+  return [mixed[0]! * gain, mixed[1]! * gain, mixed[2]! * gain];
+}
+
+/** Use this identity in every hull shader. The lamp kernel keeps its physical source. */
+export const TRAFFIC_IDENTITY_GLSL = /* glsl */ `
+float trafficIdentityChannel(vec2 packed, float channel) {
+  float entropy = min(16777215.0, floor(packed.y * 16777216.0));
+  float low = mod(entropy, 4096.0);
+  float high = floor(entropy / 4096.0);
+  float seed = mod(floor(fract(packed.x) * 1048576.0) + floor(packed.x) * 997.0, 4093.0);
+  float mixed = mod(seed * (37.0 + channel * 2.0) + low * (71.0 + channel * 4.0)
+    + high * (101.0 + channel * 6.0) + channel * 251.0, 4093.0);
+  return mod(mixed * (97.0 + channel * 2.0) + channel * 199.0, 4093.0) / 4093.0;
+}
+vec3 trafficIdentityHsv(float hue, float saturation, float value) {
+  vec3 wave = clamp(abs(fract(vec3(hue) + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+  return value * mix(vec3(1.0), wave, saturation);
+}
+float trafficIdentityHue(vec2 packed) {
+  float family = floor(trafficIdentityChannel(packed, 1.0) * 8.0);
+  float hue = 0.015;
+${TRAFFIC_HUE_FAMILIES.map((hue, i) => `  if (family > ${(i - 0.5).toFixed(1)}) hue = ${hue.toFixed(3)};`).join('\n')}
+  return fract(hue + (trafficIdentityChannel(packed, 2.0) - 0.5) * 0.065);
+}
+float trafficIdentitySpecial(vec2 packed) {
+  return trafficIdentityChannel(packed, 9.0) > 0.965 ? 1.0 + floor(trafficIdentityChannel(packed, 10.0) * 3.0) : 0.0;
+}
+vec3 trafficIdentityBody(vec2 packed) {
+  float special = trafficIdentitySpecial(packed);
+  float hue = special == 2.0 ? 0.125 : special == 3.0 ? 0.87 : trafficIdentityHue(packed);
+  float saturation = special == 1.0 ? 0.08 : 0.58 + trafficIdentityChannel(packed, 3.0) * 0.35;
+  float value = special == 2.0 ? 1.32 : 0.68 + trafficIdentityChannel(packed, 4.0) * 0.52;
+  return trafficIdentityHsv(hue, saturation, value);
+}
+vec3 trafficIdentityTrim(vec2 packed) {
+  float special = trafficIdentitySpecial(packed);
+  float hue = special == 2.0 ? 0.125 : special == 3.0 ? 0.87 : trafficIdentityHue(packed);
+  return trafficIdentityHsv(fract(hue + 0.08 + trafficIdentityChannel(packed, 5.0) * 0.38),
+    0.38 + trafficIdentityChannel(packed, 6.0) * 0.5, 0.8 + trafficIdentityChannel(packed, 7.0) * 0.5);
+}
+vec3 trafficIdentityRunning(vec2 packed) {
+  return trafficIdentityHsv(fract(trafficIdentityHue(packed) + 0.17 + trafficIdentityChannel(packed, 8.0) * 0.55), 0.7, 1.0);
+}
+vec3 trafficIdentityShape(vec2 packed) {
+  return vec3(0.8 + trafficIdentityChannel(packed, 11.0) * 0.2,
+    0.78 + trafficIdentityChannel(packed, 12.0) * 0.22,
+    0.86 + trafficIdentityChannel(packed, 13.0) * 0.14);
+}
+float trafficIdentityPulse(vec2 packed, float timeS) {
+  float phase = trafficIdentityChannel(packed, 15.0);
+  float pattern = floor(trafficIdentityChannel(packed, 16.0) * 3.0);
+  float beat = fract(timeS * (0.65 + pattern * 0.45) + phase);
+  float flash = 1.0 - smoothstep(0.04, 0.16, beat);
+  return pattern < 0.5 ? 1.0 : 0.55 + 0.75 * flash;
+}
+vec3 trafficIdentityLampColor(vec2 packed, vec3 original, float timeS) {
+  float share = 0.2 * trafficIdentityPulse(packed, timeS);
+  vec3 mixed = mix(original, trafficIdentityRunning(packed), share);
+  vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+  return mixed * dot(original, luma) / max(dot(mixed, luma), 0.0001);
+}
+vec3 trafficIdentityDeform(vec2 packed, vec3 local, float lamp) {
+  float type = floor(packed.x);
+  float front = 1.0;
+  float rear = -1.0;
+${TRAFFIC_APPEARANCE_PROFILES.map((profile, i) => `  if (type > ${(i - 0.5).toFixed(1)}) { front = ${profile.front.zM.toFixed(3)}; rear = ${profile.rear.zM.toFixed(3)}; }`).join('\n')}
+  float end = local.z > 0.0 ? front : -rear;
+  float interior = 1.0 - smoothstep(0.55, 0.92, abs(local.z) / end);
+  // Keep physical lamps fixed. Shrink body vertices inside the original bounds.
+  return local * mix(vec3(1.0), trafficIdentityShape(packed), interior * (1.0 - lamp));
+}
+vec3 trafficIdentityPaint(vec2 packed, vec3 local) {
+  float marking = floor(trafficIdentityChannel(packed, 14.0) * 4.0);
+  float lower = 1.0 - smoothstep(-0.15, 0.18, local.y);
+  float stripe = 1.0 - smoothstep(0.1, 0.19, abs(abs(local.x) - 0.35));
+  float band = 1.0 - smoothstep(0.16, 0.24, abs(local.z - 0.55));
+  float panel = smoothstep(0.96, 0.995, fract(local.z * 1.25 + 0.17));
+  float trim = lower * 0.65;
+  if (marking == 1.0) trim = max(trim, stripe);
+  if (marking == 2.0) trim = max(trim, band);
+  if (marking == 3.0) trim = max(trim, stripe * band + panel * 0.7);
+  return mix(trafficIdentityBody(packed), trafficIdentityTrim(packed), clamp(trim, 0.0, 1.0));
+}
+`;
 
 function glslNumber(value: number): string {
   return value.toFixed(8);

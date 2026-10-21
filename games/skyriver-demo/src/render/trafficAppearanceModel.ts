@@ -13,6 +13,8 @@ import {
   type SameCarLightLod,
 } from './lightHandover';
 import {
+  packTrafficAppearance,
+  trafficIdentityLampColor,
   IMPOSTOR_INTENSITY,
   TRAFFIC_QUALITY_SETTINGS,
   TRAFFIC_APPEARANCE_PROFILES,
@@ -25,6 +27,7 @@ import {
   TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER,
   TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN,
   TRAFFIC_HULL_HEADLIGHT_RGB,
+  TRAFFIC_HULL_PRIMARY_LAMP_GAIN,
   TRAFFIC_HULL_TAILLIGHT_RGB,
   TRAFFIC_LAMP_FLOOR_BLEND_SHARE,
   TRAFFIC_LAMP_FLOOR_MIN_GAIN,
@@ -247,6 +250,8 @@ export interface TrafficTrailTransitionState {
 }
 
 export interface SameCarTrafficAppearanceInput {
+  readonly timeS?: number;
+  readonly identitySeed?: number;
   readonly position: TrafficVec3;
   readonly carIndex: number;
   /** Motion/rank fade before CPU count-tier fade. */
@@ -344,6 +349,7 @@ export interface SameCarTrafficAppearance {
 }
 
 export interface IndependentImpostorAppearanceInput {
+  readonly timeS?: number;
   readonly instanceIndex: number;
   readonly fromAlpha: number;
   readonly targetCount: number;
@@ -908,7 +914,7 @@ function hullPatchAppearance(
   const profile = sourceProfile(profileAt(input.typeIndex), side);
   const centers = profile.kind === 'pair' ? [profile.centreXM, -profile.centreXM] : [0];
   const baseSource = side === 'head' ? rgb(...TRAFFIC_HULL_HEADLIGHT_RGB) : rgb(...TRAFFIC_HULL_TAILLIGHT_RGB);
-  const source = rgb(baseSource.r * input.tint.r, baseSource.g * input.tint.g, baseSource.b * input.tint.b);
+  const source = multiplyRgb(baseSource, TRAFFIC_HULL_PRIMARY_LAMP_GAIN);
   return centers.map((centerX) => {
     const x0 = centerX - profile.widthM / 2;
     const x1 = centerX + profile.widthM / 2;
@@ -1370,6 +1376,11 @@ export function trafficHullFragmentDiscarded(fade: number, fragmentBufferPx: Tra
   return fade <= 0.0 || trafficHullIgnNoise(fragmentBufferPx) > fade;
 }
 
+function individualityLightColor(type: number, scale: number, color: TrafficRgb, timeS = 0, identitySeed = 0): TrafficRgb {
+  const tinted = trafficIdentityLampColor(packTrafficAppearance(type, scale), [color.r, color.g, color.b], timeS, identitySeed);
+  return rgb(...tinted);
+}
+
 /** Full CPU same-car evaluator: hull, streak lamps, the existing proxy share, and near trail. */
 export function evaluateSameCarTrafficAppearance(input: SameCarTrafficAppearanceInput): SameCarTrafficAppearance {
   const distanceSq = input.distanceM * input.distanceM;
@@ -1422,18 +1433,18 @@ export function evaluateSameCarTrafficAppearance(input: SameCarTrafficAppearance
   const tailPickup = 1;
   const headGain = visibility * headPickup * headProjection.facingGain * headProjection.lampGain;
   const tailGain = visibility * tailPickup * tailProjection.facingGain * tailProjection.lampGain;
-  const head = evaluateLampRadiance(headProjection, lightColor('head', input.warmth), headGain,
+  const head = evaluateLampRadiance(headProjection, individualityLightColor(input.typeIndex, input.sizeScale, lightColor('head', input.warmth), input.timeS, input.identitySeed), headGain,
     IMPOSTOR_INTENSITY * input.emissiveGain, input.fogFactor, hasStreakRecord);
-  const tail = evaluateLampRadiance(tailProjection, lightColor('tail', input.warmth), tailGain,
+  const tail = evaluateLampRadiance(tailProjection, individualityLightColor(input.typeIndex, input.sizeScale, lightColor('tail', input.warmth), input.timeS, input.identitySeed), tailGain,
     IMPOSTOR_INTENSITY * input.emissiveGain, input.fogFactor, hasStreakRecord);
   const trail = cpuTrailAppearance(input, lod, visibility, distanceSq);
   const aCarFade: TrafficVec4 = [visibility, input.sizeScale, input.warmth, trail.modeWeight];
 
   const twinHeadGain = shares.twin * headProjection.facingGain * headProjection.lampGain;
   const twinTailGain = shares.twin * tailProjection.facingGain * tailProjection.lampGain;
-  const twinHead = evaluateLampRadiance(headProjection, lightColor('head', input.warmth), twinHeadGain,
+  const twinHead = evaluateLampRadiance(headProjection, individualityLightColor(input.typeIndex, input.sizeScale, lightColor('head', input.warmth), input.timeS, input.identitySeed), twinHeadGain,
     IMPOSTOR_INTENSITY * input.emissiveGain, input.fogFactor, true);
-  const twinTail = evaluateLampRadiance(tailProjection, lightColor('tail', input.warmth), twinTailGain,
+  const twinTail = evaluateLampRadiance(tailProjection, individualityLightColor(input.typeIndex, input.sizeScale, lightColor('tail', input.warmth), input.timeS, input.identitySeed), twinTailGain,
     IMPOSTOR_INTENSITY * input.emissiveGain, input.fogFactor, true);
   return {
     identity: { kind: 'same-car', carIndex: input.carIndex },
@@ -1490,7 +1501,8 @@ export function evaluateIndependentImpostorAppearance(input: IndependentImpostor
   const seedBuzz = TRAFFIC_GPU_SEED_BRIGHTNESS_BASE
     + TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN * ((input.seed * TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER)
       - Math.floor(input.seed * TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER));
-  const color = input.side === 'head' ? rgb(...TRAFFIC_STREAK_HEAD_WHITE_RGB) : rgb(...TRAFFIC_STREAK_TAIL_RGB);
+  const color = individualityLightColor(input.typeIndex, input.physicalScale,
+    input.side === 'head' ? rgb(...TRAFFIC_STREAK_HEAD_WHITE_RGB) : rgb(...TRAFFIC_STREAK_TAIL_RGB), input.timeS, input.seed);
   const gain = seedBuzz * projection.lampGain * projection.facingGain * tierAlpha * farBrightness;
   const intensity = gain;
   const clippedByIntensityCutoff = intensity <= TRAFFIC_GPU_IMPOSTOR_INTENSITY_CUTOFF;

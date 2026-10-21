@@ -29,7 +29,7 @@ const SOURCE_INPUTS = new Set(['index.html', 'package.json', 'package-lock.json'
 function sourceView(seed: number, sources: readonly LegacyTrimSource[]): SkyriverCityTrims {
   const floats = (key: Exclude<typeof ARRAYS[number], 'kind'>) => new Float32Array(sources.map(source => source[key]));
   return { seed, count: sources.length, cx: floats('cx'), cy: floats('cy'), cz: floats('cz'), sx: floats('sx'), sy: floats('sy'), sz: floats('sz'),
-    seedValue: floats('seedValue'), kind: new Uint8Array(sources.map(source => source.kind)), owner: sources.map(source => source.owner), spanTo: sources.map(source => source.spanTo) };
+    seedValue: floats('seedValue'), kind: new Uint8Array(sources.map(source => source.kind)), owner: sources.map(source => source.owner), spanTo: sources.map(source => source.spanTo), greebles: [] };
 }
 const hash = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 function fail(code: string): never { throw new Error(`D3_LEGACY_INPUT:${code}`); }

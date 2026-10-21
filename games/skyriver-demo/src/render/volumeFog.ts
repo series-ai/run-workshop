@@ -29,11 +29,12 @@
  *   - The local light term is a bounded geometric proxy for area sources. Searchlights use analytic
  *     ray-cone intersection and bounded interval quadrature with Henyey-Greenstein forward phase.
  *   - History convergence is only established by measured static-camera evidence. The weight
- *     formula on its own proves nothing, and this module makes no moving-camera reprojection claim.
- *     There is no reprojection at all: the history resets on any camera matrix change, so in
- *     flight every frame is a fresh single-phase result at a new jitter stratum. Frozen-camera
- *     convergence therefore says NOTHING about temporal stability in motion — that needs its own
- *     moving-camera capture in the runtime gate, and this module must not be read as evidence for it.
+ *     formula does not prove temporal stability in motion. Normal volume integration uses a
+ *     continuous phase at the world endpoint, with no frame seed or screen seed. Cone samples
+ *     share this phase. Diagnostic reference mode uses 16 fixed jitter phases. There is no
+ *     reprojection. The history resets on any camera matrix change. Frozen-camera convergence does
+ *     not prove temporal stability in motion. Motion stability requires a moving-camera capture
+ *     in the runtime gate.
  */
 import * as THREE from 'three';
 import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
@@ -256,6 +257,11 @@ export const SKYRIVER_VOLUME_HISTORY_MAX_DELTA_S = 0.25;
 export const SKYRIVER_VOLUME_JITTER_PHASES = 16;
 /** The predeclared reference integrator: 128 steps x 16 fixed phases, history off. */
 export const SKYRIVER_VOLUME_REFERENCE_STEPS = 128;
+/** Three inverse-metre world phase coefficients for continuous volume jitter. */
+export const SKYRIVER_VOLUME_WORLD_PHASE_INV_M: readonly [number, number, number] = Object.freeze([
+  0.0031, 0.0043, 0.0053,
+]);
+const SKYRIVER_VOLUME_WORLD_PHASE_VEC3_GLSL = `vec3(${SKYRIVER_VOLUME_WORLD_PHASE_INV_M[0]}, ${SKYRIVER_VOLUME_WORLD_PHASE_INV_M[1]}, ${SKYRIVER_VOLUME_WORLD_PHASE_INV_M[2]})`;
 
 /**
  * The blend state the reference accumulation needs: ADD with ONE / ONE, for RGB **and** alpha.
@@ -821,10 +827,18 @@ void main() {
   float steps = clamp( uSteps, 1.0, float( VOL_MAX_STEPS ) );
   float stepLength = rayLength / steps;
 
-  // Blue-noise spatial jitter, byte-centred, offset by this frame's stratum.
   vec2 noiseUv = ( floor( vUv * uResolution ) + 0.5 ) / uNoiseSize;
   float tile = texture2D( uNoise, noiseUv ).r;
+
+#if VOL_MAX_STEPS > ${SKYRIVER_VOLUME_HIGH_STEPS_MAX}
+  // Diagnostic reference mode uses 16 fixed jitter phases.
   float jitter = fract( tile * ( 255.0 / 256.0 ) + ( 0.5 / 256.0 ) + uJitterPhase / JITTER_PHASES );
+  float coneJitter = tile * ( 255.0 / 256.0 ) + ( 0.5 / 256.0 );
+#else
+  // Normal samples share a continuous phase at the world endpoint.
+  float jitter = 1.0 - abs(2.0 * fract(dot(uCameraPosition + worldDir * rayLength, ${SKYRIVER_VOLUME_WORLD_PHASE_VEC3_GLSL})) - 1.0);
+  float coneJitter = jitter;
+#endif
 
   vec3 scatter = vec3( 0.0 );
   float transmittance = 1.0;
@@ -841,8 +855,6 @@ void main() {
   transmittance = clamp( transmittance, 0.0, 1.0 );
 
   vec3 searchlightScatter = vec3( 0.0 );
-  // Fixed spatial samples keep a held source tick independent of the render count.
-  float coneJitter = tile * ( 255.0 / 256.0 ) + ( 0.5 / 256.0 );
   for ( int s = 0; s < SEARCHLIGHT_LIMIT; s ++ ) {
     if ( s >= uSearchlightCount ) break;
     vec4 sOrigin = uSearchlightOrigin[ s ];
@@ -1626,6 +1638,59 @@ export class SkyriverVolumeFogPass extends Pass {
   }
 
   /**
+   * Prepares the volume fog shader programs on a linear render target.
+   * Compiles the raymarch and bilateral upsample materials.
+   * Preserves all volume history and invocation state.
+   */
+  async preparePrograms(
+    renderer: THREE.WebGLRenderer,
+    target?: THREE.WebGLRenderTarget,
+  ): Promise<void> {
+    const materials: readonly THREE.Material[] = [
+      this.raymarchMaterial,
+      this.bilateralMaterial,
+    ];
+
+    const renderTarget = target ?? this.historyWrite;
+    const previousTarget = renderer.getRenderTarget();
+    const previousAutoClear = renderer.autoClear;
+    const previousClearColor = renderer.getClearColor(new THREE.Color());
+    const previousClearAlpha = renderer.getClearAlpha();
+    const previousViewport = renderer.getViewport(new THREE.Vector4());
+    const previousScissor = renderer.getScissor(new THREE.Vector4());
+    const previousScissorTest = renderer.getScissorTest();
+
+    const proxyScene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3),
+    );
+    geometry.setAttribute(
+      'uv',
+      new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2),
+    );
+
+    for (let i = 0; i < materials.length; i += 1) {
+      proxyScene.add(new THREE.Mesh(geometry, materials[i]!));
+    }
+
+    try {
+      renderer.setRenderTarget(renderTarget);
+      await renderer.compileAsync(proxyScene, camera);
+    } finally {
+      geometry.dispose();
+      renderer.setRenderTarget(previousTarget);
+      renderer.setViewport(previousViewport);
+      renderer.setScissor(previousScissor);
+      renderer.setScissorTest(previousScissorTest);
+      renderer.setClearColor(previousClearColor, previousClearAlpha);
+      renderer.autoClear = previousAutoClear;
+    }
+  }
+
+  /**
    * What the last invocation actually composed into. See `SkyriverVolumeInvocationRecord`.
    *
    * Null before the first invocation. The record is copied out here, so a diagnostic caller holds a
@@ -1866,10 +1931,12 @@ export class SkyriverVolumeFogPass extends Pass {
         'Its 16 accumulation draws are probes: outside the normal draw count and every timing result.',
         'NOT YET GPU-VERIFIED in this session: a constant-density readback must match the analytic'
           + ' transmittance before this reference is used for any visual acceptance decision.',
-        'Static-camera convergence only. The history resets on any camera matrix change and the'
-          + ' jitter phase advances every integration, so in flight every frame is a single-phase'
-          + ' result. Frozen-frame convergence is NOT flight evidence: temporal stability in motion'
-          + ' needs its own moving-camera capture, which this module does not claim to provide.',
+        'Static-camera convergence only. Normal volume integration uses a continuous world-endpoint'
+          + ' phase with no frame or screen seed. Cone samples share this phase.'
+          + ' Diagnostic reference mode integrates 16 fixed jitter phases.'
+          + ' The history resets on any camera matrix change. Frozen-frame convergence is NOT flight'
+          + ' evidence: temporal stability in motion needs its own moving-camera capture, which'
+          + ' this module does not claim to provide.',
       ]),
     };
   }

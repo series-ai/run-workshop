@@ -5,7 +5,7 @@
   "deriveSha256": "c895a82838063baeae6e8be2968f9ee56d1d4e40de6891723a6cc299903880e7",
   "runtimeSha256": "90d071be4c78d6e283ae524e7b3a27736a7ef8a27560b4665fcaf61b89f08af0",
   "sessionSha256": "a7bc628bff7f42c46e8e083ecc6a9b7eec2cbb205dde41ba86f205e7c3890b9e",
-  "identitySourceSha256": "635fdd9ee08683d5a8fe202b729dd21692046d7179e3b2fbe0bbb1b93276ba5c",
+  "identitySourceSha256": "cf5cff1586477853e6572027e41b65b3ee3b0aee556ed3bc01b42e1babcf5e35",
   "systemsCoreSha256": "a113f2076497156ffa2758bf8e4d9a31ea8d3b33d5b1bda41f445e52ceb8d7b7",
   "presentationSha256": "eb78a185e2dae525d9171690f4e5bd74d6320cf07393986d80520c9f00385ee2",
   "boundsSha256": "3ff0f9e279d89a2ffabcda6a9110a8aed5cb79cee9ed8830e46e87fe74fff4e8",
@@ -41,14 +41,15 @@
     "Add strafe and lift axes at 45 m/s through the existing contact sweep.",
     "Add a held brake with a 10 m/s target and boost suppression in free flight.",
     "Use input schema revision 2 and deterministic version 3. Keep state revision 2.",
-    "Keep all legacy contact traces and canonical pose samples at unchanged strictness."
+    "Keep all legacy contact traces and canonical pose samples at unchanged strictness.",
+    "Add each dark greeble part to the full physical authority. Bind the kit source to the runtime identity. Keep all 64 camera poses and all simulation and contact values unchanged."
   ],
   "moduleSources": {
     "world/affine.ts": "2b97cc5a08ea98ed4018f261b0f231bfac915367582daf241249331927fbf989",
     "world/affineContact.ts": "cfc75dfbb50c5a1fafccbe944e9ab80738e90fe38c3729bc7d135eaae26c3699",
     "world/authorityBytes.ts": "46634f699d9207a08d1550742026bbdbbbee1cfe72ac21cb4c7ca3ed484a3157",
     "world/cityAuthority.ts": "97d2eba4091bb90196e44043ba16827762a4e3d6183af75ea149b62e37d24fc6",
-    "world/cityGeometry.ts": "d9e487487c2438337b50466b43067f1fc3096216264384f1da601b3546cbb2e9",
+    "world/cityGeometry.ts": "defdf55b38b3ace98dbf8a9182fefd6af7826f37f096fdce71e1fc85138538d1",
     "world/componentKind.ts": "015e87a8f9105a82c727a55f5705c9b56259af4daae977ee5e1cba1faef00252",
     "world/contactRadii.ts": "34f9c6ef3995bff6bcadb00730815d2bb0dbd6dabe917e294dbcd100bc862608",
     "world/corridor.ts": "3f899030c4d61cbc52de242e19255347eac4077165d1ab4dd6700c8f3a804cd5",
@@ -57,7 +58,8 @@
     "world/pinnedMath.ts": "cc7f216a1ebd437f0bee808777e56e265d1b99b348e01965446b92e8ad5f5444",
     "world/signAtlasLayout.ts": "d0492f7231cf8c110ff5e3e9c7a178d64ada73ac2ecc0487f142cc973d613760",
     "world/solidQuery.ts": "795ac2f376acf4c17827d6573acc8d8b12dbf15a8172d45678649bf7ee3e8f22",
-    "world/solids.ts": "e3d1176305413b2dfa404bb9e33b020c1c3d63b9912794f37a9a94585c3b9d7f"
+    "world/solids.ts": "e3d1176305413b2dfa404bb9e33b020c1c3d63b9912794f37a9a94585c3b9d7f",
+    "world/greebleKit.ts": "a6d8800e7479b53ea37be4d1e9db4268ab686df9e105affe6210b89819f279f0"
   },
   "controlSources": {
     "controls.ts": "7f542150fa7379545b4710635f57564defe37aff45cd23ed2027f11145999150",
@@ -72,7 +74,8 @@
     "r29-baseline.json: simHashes re-recorded without value changes",
     "r29b-sim-control.json: rc.51 engine declaration and identity source digest",
     "r36-d3-authoring-input-migration.json, r36-d3-legacy-input-migration.json, r36-retained-c6-d3-migration.json: source bindings verified by two fresh processes",
-    "r41-d3-source-input-migration.json: sealed source digest; census values unchanged"
+    "r41-d3-source-input-migration.json: sealed source digest; census values unchanged",
+    "r29-camera-baseline.json: exact greeble authority counts and row digests for all eight seed and start mode pairs; all 64 camera poses unchanged"
   ],
   "engineUpgrade": {
     "from": "6.0.0-rc.33",

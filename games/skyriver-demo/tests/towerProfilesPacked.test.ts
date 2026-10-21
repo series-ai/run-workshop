@@ -91,6 +91,14 @@ describe('R36 actual packed shape geometry', () => {
         expect(detail.uploadedTotalCount).toBeLessThanOrEqual(SKYRIVER_CITY.maxTrims);
         expect(detail.records.filter(r => r.drawState === 'drawn').length + detail.records.filter(r => r.drawState === 'hero-excluded').length).toBe(detail.records.length);
         const trim = towerMesh(city.group, 'skyriver.city.trim');
+        if (seed === 424242) {
+          // The greeble suffix adds 962 instances. Keep exact draw and allocation records.
+          expect(trims.count).toBe(15700);
+          expect(trim.count).toBe(15593);
+          expect(trim.instanceMatrix.count).toBe(15700);
+          expect(trim.instanceMatrix.array.length).toBe(251200);
+          for (const name of ['aKind', 'aSeed', 'aSize', 'aMaterial']) expect(trim.geometry.getAttribute(name).count, name).toBe(15700);
+        }
         const boxes = [...Array.from({ length: tower.count }, (_, i) => uploadedRoofBox(tower.instanceMatrix.array, i * 16)), ...Array.from({ length: trim.count }, (_, i) => uploadedRoofBox(trim.instanceMatrix.array, i * 16))];
         const clearance = roofRouteClearance(boxes);
         expect(clearance.samples).toBe(6400); expect(clearance.violations).toBe(0); expect(clearance.minHull).toBeGreaterThanOrEqual(0); expect(clearance.minCamera).toBeGreaterThanOrEqual(0);

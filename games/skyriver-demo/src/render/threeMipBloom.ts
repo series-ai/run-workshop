@@ -355,6 +355,61 @@ export class SkyriverThreeMipBloomPass extends Pass {
     renderer.autoClear = oldAutoClear;
   }
 
+  /**
+   * Prepares the bloom pass shader programs on a linear render target.
+   * Compiles the high-pass, three blur kernels, composite, and blend materials.
+   * Restores previous renderer target and configuration in a finally block.
+   */
+  async preparePrograms(
+    renderer: THREE.WebGLRenderer,
+    target?: THREE.WebGLRenderTarget,
+  ): Promise<void> {
+    const materials: readonly THREE.Material[] = [
+      this.materialHighPassFilter,
+      ...this.separableBlurMaterials,
+      this.composite,
+      this.blendMaterial,
+    ];
+
+    const renderTarget = target ?? this.renderTargetBright;
+    const previousTarget = renderer.getRenderTarget();
+    const previousAutoClear = renderer.autoClear;
+    const previousClearColor = renderer.getClearColor(new THREE.Color());
+    const previousClearAlpha = renderer.getClearAlpha();
+    const previousViewport = renderer.getViewport(new THREE.Vector4());
+    const previousScissor = renderer.getScissor(new THREE.Vector4());
+    const previousScissorTest = renderer.getScissorTest();
+
+    const proxyScene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3),
+    );
+    geometry.setAttribute(
+      'uv',
+      new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2),
+    );
+
+    for (let i = 0; i < materials.length; i += 1) {
+      proxyScene.add(new THREE.Mesh(geometry, materials[i]!));
+    }
+
+    try {
+      renderer.setRenderTarget(renderTarget);
+      await renderer.compileAsync(proxyScene, camera);
+    } finally {
+      geometry.dispose();
+      renderer.setRenderTarget(previousTarget);
+      renderer.setViewport(previousViewport);
+      renderer.setScissor(previousScissor);
+      renderer.setScissorTest(previousScissorTest);
+      renderer.setClearColor(previousClearColor, previousClearAlpha);
+      renderer.autoClear = previousAutoClear;
+    }
+  }
+
   /** Every declared composite sampler and its bound texture. Three complete bindings, or it fails. */
   evidence(): SkyriverBloomEvidence {
     const samplers: SkyriverBloomSamplerRecord[] = [];

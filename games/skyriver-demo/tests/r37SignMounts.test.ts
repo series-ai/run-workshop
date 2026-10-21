@@ -412,7 +412,7 @@ describe('R37 actual browser upload', () => {
       }
       return uploadedSolids(numbers(batch.matrices, key + '.matrices'), indices, kind);
     });
-    expect(solids).toHaveLength(21150);
+    expect(solids).toHaveLength(22112);
     const rawSolids = solids.map(solid => ({ host: solid.host, footprint: solid.footprint, y0: solid.low, y1: solid.high }));
     const canonical = canonicalPhysicalScene(signs, rawSolids, C.placeNeonSign, worldPoint);
     const normalWitnesses = [];

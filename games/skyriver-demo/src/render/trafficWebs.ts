@@ -573,6 +573,11 @@ function amplitudeRange(amplitude: number, range: readonly [number, number]): re
   return low <= high ? [low, high] : [high, low];
 }
 
+/** A search candidate has no integrated length or speed. */
+type TrafficWebCandidate = Omit<TrafficWebCurve, 'lengthM' | 'nominalSpeedMps'> & {
+  readonly speedPick: number;
+};
+
 interface WebSegmentBasis {
   readonly cos1: readonly [number, number];
   readonly sin1: readonly [number, number];
@@ -614,7 +619,8 @@ function commonWebSegmentBasis(segment: number): WebSegmentBasis {
  * sampled centre takes part: the bound holds for every point of the continuous arc.
  */
 export function trafficWebSegmentBounds(
-  curve: TrafficWebCurve,
+  curve: Pick<TrafficWebCurve, 'cx' | 'cy' | 'cz' | 'rx' | 'ry' | 'rz' | 'phaseY'
+    | 'hx' | 'hy' | 'hz' | 'forkDx' | 'forkDy' | 'forkDz' | 'spreadM'>,
   segment: number,
   segmentCount: number = TRAFFIC_WEB_SEGMENTS,
 ): TrafficWebSegmentBounds {
@@ -750,11 +756,11 @@ interface WebCurveShape {
 }
 
 /** Builds one curve of a class. The harmonics, fork and speed follow from the radii and the seed. */
-function buildWebCurve(
+function buildWebCandidate(
   classIndex: number,
   shape: WebCurveShape,
   h: (channel: number) => number,
-): TrafficWebCurve {
+): TrafficWebCandidate {
   const webClass = TRAFFIC_WEB_CLASSES[classIndex]!;
   const { cx, cy, cz, rx, ry, rz } = shape;
   const hx = webClass.source === 'geometry' ? 0 : rx * (0.05 + 0.10 * h(4));
@@ -767,10 +773,7 @@ function buildWebCurve(
   const phaseY = webClass.anchor === 'face'
     ? (rx >= rz ? 0 : Math.PI / 2) + (h(19) < 0.5 ? 0 : Math.PI) + (h(14) - 0.5) * Math.PI / 3
     : TAU * h(14);
-  const axes = webPrincipalAxes(rx, ry, rz, phaseY);
-  const lengthM = curveLengthM(rx, ry, rz, phaseY, hx, hy, hz);
   const strata = strataCellOf(cx, cy, cz);
-  const band = webClass.speedMps;
   return Object.freeze({
     id: 0,
     cell: strata.cell,
@@ -802,17 +805,34 @@ function buildWebCurve(
     forkDx,
     forkDy,
     forkDz,
-    lengthM,
-    nominalSpeedMps: Math.min(band[0]! + (band[1]! - band[0]!) * h(17), lengthM / TRAFFIC_WEB_MIN_LAP_S,
-      lengthM * TRAFFIC_WEB_BASE_TURN_LIMIT_RAD_S
-        / (TAU * axes.ratio * TRAFFIC_WEB_MAX_SPEED_MULTIPLIER),
-      webClass.source === 'geometry' ? lengthM * TRAFFIC_WEB_FRAME_YAW_LIMIT_RAD_S * Math.min(rx, rz)
-        / (TAU * Math.max(rx, rz) * TRAFFIC_WEB_MAX_SPEED_MULTIPLIER) : Infinity),
+    speedPick: h(17),
     direction: h(18) < 0.5 ? -1 : 1,
     boundRadiusM: Math.hypot(rx + hx + Math.abs(forkDx) + webClass.spreadM,
       ry + hy + Math.abs(forkDy) + webClass.spreadM,
       rz + hz + Math.abs(forkDz) + webClass.spreadM),
     attempt: shape.attempt,
+  });
+}
+
+/** Integrate only an accepted candidate. Keep the final field order. */
+function finalizeWebCurve(candidate: TrafficWebCandidate): TrafficWebCurve {
+  const { direction, boundRadiusM, attempt, speedPick, ...geometry } = candidate;
+  const { rx, ry, rz, phaseY, hx, hy, hz } = candidate;
+  const webClass = TRAFFIC_WEB_CLASSES[candidate.classIndex]!;
+  const band = webClass.speedMps;
+  const axes = webPrincipalAxes(rx, ry, rz, phaseY);
+  const lengthM = curveLengthM(rx, ry, rz, phaseY, hx, hy, hz);
+  return Object.freeze({
+    ...geometry,
+    lengthM,
+    nominalSpeedMps: Math.min(band[0]! + (band[1]! - band[0]!) * speedPick, lengthM / TRAFFIC_WEB_MIN_LAP_S,
+      lengthM * TRAFFIC_WEB_BASE_TURN_LIMIT_RAD_S
+        / (TAU * axes.ratio * TRAFFIC_WEB_MAX_SPEED_MULTIPLIER),
+      webClass.source === 'geometry' ? lengthM * TRAFFIC_WEB_FRAME_YAW_LIMIT_RAD_S * Math.min(rx, rz)
+        / (TAU * Math.max(rx, rz) * TRAFFIC_WEB_MAX_SPEED_MULTIPLIER) : Infinity),
+    direction,
+    boundRadiusM,
+    attempt,
   });
 }
 
@@ -831,7 +851,7 @@ function candidateCurve(
   pass: number,
   attempt: number,
   seed: number,
-): TrafficWebCurve {
+): TrafficWebCandidate {
   const webClass = TRAFFIC_WEB_CLASSES[pass]!;
   const spanX = (TRAFFIC_WEB_BOUNDS.maxX - TRAFFIC_WEB_BOUNDS.minX) / TRAFFIC_WEB_CELLS_X;
   const spanY = (TRAFFIC_WEB_BOUNDS.maxY - TRAFFIC_WEB_BOUNDS.minY) / TRAFFIC_WEB_CELLS_Y;
@@ -877,7 +897,7 @@ function candidateCurve(
     if (last <= first) return Math.max(low + inset, Math.min(high - inset, min + span * 0.5));
     return first + (last - first) * pick;
   };
-  return buildWebCurve(pass, {
+  return buildWebCandidate(pass, {
     cx: place(TRAFFIC_WEB_BOUNDS.minX + cellX * spanX, spanX, insetX, jitter(2, 15),
       TRAFFIC_WEB_BOUNDS.minX, TRAFFIC_WEB_BOUNDS.maxX),
     cy: place(TRAFFIC_WEB_BOUNDS.minY + cellY * spanY, spanY, insetY, jitter(3, 16),
@@ -1065,8 +1085,7 @@ function geometryWebCurves(
    * class's route spacing: it sets how much of the free air between city masses carries traffic,
    * and it is the lever between coverage and submitted rows.
    */
-  const offer = (candidate: TrafficWebCurve): boolean => {
-    if (webMinimumSpeedBoundMps(candidate) < TRAFFIC_WEB_MIN_WORLD_SPEED_MPS) return false;
+  const offer = (candidate: TrafficWebCandidate): boolean => {
     // Spacing follows the route's own size. A long facade sweep is visible from far away and needs
     // few of its kind; a pocket loop is only visible from inside its own pocket, so those keep the
     // class floor. The vertical pitch follows the loop height for the same reason: a band of height
@@ -1089,10 +1108,12 @@ function geometryWebCurves(
       || candidate.cz - candidate.boundRadiusM < TRAFFIC_WEB_BOUNDS.minZ
       || candidate.cz + candidate.boundRadiusM > TRAFFIC_WEB_BOUNDS.maxZ) return false;
     if (!curveIsClear(index, obstacles, candidate, counters)) return false;
+    const finalized = finalizeWebCurve(candidate);
+    if (webMinimumSpeedBoundMps(finalized) < TRAFFIC_WEB_MIN_WORLD_SPEED_MPS) return false;
     subCells.set(sub, (subCells.get(sub) ?? 0) + 1);
     if (long) sweepCells.set(sweepCell, (sweepCells.get(sweepCell) ?? 0) + 1);
     stratumCount[candidate.cell] = (stratumCount[candidate.cell] ?? 0) + 1;
-    accepted.push(candidate);
+    accepted.push(finalized);
     return true;
   };
 
@@ -1129,7 +1150,7 @@ function geometryWebCurves(
               const drop = webHalfWidth(classIndex, vertical) + 2;
               const cy = box.minY - drop;
               if (!free(cx, cy, cz, thinnest)) continue;
-              if (offer(buildWebCurve(classIndex, {
+              if (offer(buildWebCandidate(classIndex, {
                 cx, cy, cz,
                 rx: radius * (0.9 + 0.2 * h(1)),
                 ry: vertical,
@@ -1202,7 +1223,7 @@ function geometryWebCurves(
               for (let order = 0; order < levels; order += 1) {
                 const level = order === 0 ? first : order <= first ? order - 1 : order;
                 const levelY = box.minY + (level + 0.5) * (height / levels);
-                const curve = buildWebCurve(classIndex, {
+                const curve = buildWebCandidate(classIndex, {
                   cx,
                   cy: levelY + (h(13) - 0.5) * pitch * 0.2,
                   cz,
@@ -1242,7 +1263,7 @@ interface WebSearchCounters {
  * clear curve, and a dense stratum is mostly such centres, so this keeps the search affordable
  * without weakening the acceptance test below, which still bounds the complete curve.
  */
-function centreIsClear(index: WebSearchIndex, obstacles: TrafficCorridorObstacles, curve: TrafficWebCurve): boolean {
+function centreIsClear(index: WebSearchIndex, obstacles: TrafficCorridorObstacles, curve: TrafficWebCandidate): boolean {
   return !searchCubeBlocked(index, obstacles, curve.cx, curve.cx, curve.cy, curve.cy,
     curve.cz, curve.cz, curve.provenReachM);
 }
@@ -1251,7 +1272,7 @@ function centreIsClear(index: WebSearchIndex, obstacles: TrafficCorridorObstacle
 function curveIsClear(
   index: WebSearchIndex,
   obstacles: TrafficCorridorObstacles,
-  curve: TrafficWebCurve,
+  curve: TrafficWebCandidate,
   counters: WebSearchCounters,
 ): boolean {
   counters.tested += 1;
@@ -1396,9 +1417,10 @@ export function trafficWebModel(seed: number): TrafficWebModel {
           const cell = (cellY * TRAFFIC_WEB_CELLS_Z + cellZ) * TRAFFIC_WEB_CELLS_X + cellX;
           for (let attempt = 0; attempt < TRAFFIC_WEB_ATTEMPTS; attempt += 1) {
             const candidate = candidateCurve(cell, cellX, cellY, cellZ, pass, attempt, seed);
-            if (webMinimumSpeedBoundMps(candidate) < TRAFFIC_WEB_MIN_WORLD_SPEED_MPS) continue;
             if (!curveIsClear(searchIndex, obstacles, candidate, counters)) continue;
-            list.push(candidate);
+            const finalized = finalizeWebCurve(candidate);
+            if (webMinimumSpeedBoundMps(finalized) < TRAFFIC_WEB_MIN_WORLD_SPEED_MPS) continue;
+            list.push(finalized);
             populated.add(cell);
             break;
           }

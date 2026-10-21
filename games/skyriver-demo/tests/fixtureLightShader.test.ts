@@ -1,0 +1,83 @@
+// @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
+import { describe, expect, it } from 'vitest';
+import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
+import fixtureLightDeltas from './fixtures/fixture-light-shader-deltas.json';
+import { restoreHistoricalFarFacade } from './support/openCityFacadePolicy';
+import { withoutR49BridgeLooks } from './support/r43bTowerSeparation';
+
+const keys = ['towerFragment', 'trimFragment'] as const;
+const historicalFarWithFixture = (): string => {
+  const restored = restoreHistoricalFarFacade(SKYRIVER_CITY_SHADER_SOURCE.towerFragment, 'towerFragment');
+  const output = '    gl_FragColor = vec4( farColor, 1.0 );\n';
+  return restored.replace(output, fixtureLightDeltas.farCall + output);
+};
+
+describe('fixture surface shader byte guards', () => {
+  it('observes two live surface shaders with one frozen light block and call each', () => {
+    expect(keys.length, 'Live surface shader population').toBeGreaterThanOrEqual(2);
+    expect(fixtureLightDeltas.block.length, 'Frozen light block byte floor').toBeGreaterThanOrEqual(1000);
+    expect(fixtureLightDeltas.call.length, 'Frozen light call byte floor').toBeGreaterThanOrEqual(50);
+    expect(fixtureLightDeltas.farCall.length, 'Frozen far light call byte floor').toBeGreaterThanOrEqual(50);
+    expect(historicalFarWithFixture().split(fixtureLightDeltas.farCall).length).toBe(2);
+    for (const key of keys) {
+      const source = SKYRIVER_CITY_SHADER_SOURCE[key];
+      expect(source.split(fixtureLightDeltas.block).length).toBe(2);
+      expect(source.split(fixtureLightDeltas.call).length).toBe(2);
+      const stripped = withoutR49BridgeLooks(source, key);
+      expect(stripped.length, 'Retained surface shader byte floor').toBeGreaterThanOrEqual(1000);
+      expect(stripped).not.toContain('fixtureSurfaceLight');
+      expect(stripped).not.toContain('uFixtureOrigin');
+    }
+  });
+
+  // @lab-companion fixtureLightShader.test.ts#observes two live surface shaders with one frozen light block and call each
+  it.each(keys)('rejects changed light math in %s', key => {
+    const source = SKYRIVER_CITY_SHADER_SOURCE[key];
+    const changed = source.replace('uFixturePower * 0.30 * pool', 'uFixturePower * 0.60 * pool');
+    expect(() => withoutR49BridgeLooks(changed, key)).toThrow('FIXTURE_LIGHT_DELTA_CHANGED');
+  });
+
+  // @lab-companion fixtureLightShader.test.ts#observes two live surface shaders with one frozen light block and call each
+  it.each(keys)('rejects a missing or duplicate light block in %s', key => {
+    const source = SKYRIVER_CITY_SHADER_SOURCE[key];
+    const missing = source.replace(fixtureLightDeltas.block, '');
+    const duplicate = source.replace(fixtureLightDeltas.block, fixtureLightDeltas.block.repeat(2));
+    expect(() => withoutR49BridgeLooks(missing, key)).toThrow('FIXTURE_LIGHT_DELTA_CHANGED');
+    expect(() => withoutR49BridgeLooks(duplicate, key)).toThrow('FIXTURE_LIGHT_DELTA_CHANGED');
+  });
+
+  // @lab-companion fixtureLightShader.test.ts#observes two live surface shaders with one frozen light block and call each
+  it.each(keys)('rejects a changed surface normal in the light call in %s', key => {
+    const source = SKYRIVER_CITY_SHADER_SOURCE[key];
+    const changed = source.replace(fixtureLightDeltas.call, '  color += fixtureSurfaceLight( vWorldPos, -vNormalW );\n');
+    expect(() => withoutR49BridgeLooks(changed, key)).toThrow('FIXTURE_LIGHT_DELTA_CHANGED');
+  });
+
+  // @lab-companion fixtureLightShader.test.ts#observes two live surface shaders with one frozen light block and call each
+  it.each(keys)('rejects a missing or duplicate light call in %s', key => {
+    const source = SKYRIVER_CITY_SHADER_SOURCE[key];
+    const missing = source.replace(fixtureLightDeltas.call, '');
+    const duplicate = source.replace(fixtureLightDeltas.call, fixtureLightDeltas.call.repeat(2));
+    expect(() => withoutR49BridgeLooks(missing, key)).toThrow('FIXTURE_LIGHT_DELTA_CHANGED');
+    expect(() => withoutR49BridgeLooks(duplicate, key)).toThrow('FIXTURE_LIGHT_DELTA_CHANGED');
+  });
+
+  // @lab-companion fixtureLightShader.test.ts#observes two live surface shaders with one frozen light block and call each
+  it('rejects a missing far light call', () => {
+    const missing = historicalFarWithFixture().replace(fixtureLightDeltas.farCall, '');
+    expect(() => withoutR49BridgeLooks(missing, 'towerFragment')).toThrow('FIXTURE_LIGHT_FAR_DELTA_CHANGED');
+  });
+
+  // @lab-companion fixtureLightShader.test.ts#observes two live surface shaders with one frozen light block and call each
+  it('rejects a changed far light call', () => {
+    const changed = historicalFarWithFixture().replace(fixtureLightDeltas.farCall,
+      '    farColor += fixtureSurfaceLight( vWorldPos, -vNormalW );\n');
+    expect(() => withoutR49BridgeLooks(changed, 'towerFragment')).toThrow('FIXTURE_LIGHT_FAR_DELTA_CHANGED');
+  });
+
+  // @lab-companion fixtureLightShader.test.ts#observes two live surface shaders with one frozen light block and call each
+  it('rejects a duplicate far light call', () => {
+    const duplicate = historicalFarWithFixture().replace(fixtureLightDeltas.farCall, fixtureLightDeltas.farCall.repeat(2));
+    expect(() => withoutR49BridgeLooks(duplicate, 'towerFragment')).toThrow('FIXTURE_LIGHT_FAR_DELTA_CHANGED');
+  });
+});

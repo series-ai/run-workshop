@@ -126,7 +126,7 @@ describe('R31 independent roof emission policy', () => {
   });
 
   it('retains the roof shader rules with the approved R38 lighting', () => {
-    for (const [key, source] of Object.entries(SKYRIVER_CITY_SHADER_SOURCE)) expect(createHash('sha256').update(withoutR32RoofPolicy(withoutR43EdgeLighting(withoutR43bWindowCells(withoutR43bMaterialChroma(withoutR49BridgeLooks(restoreHistoricalFarFacade(source, key), key), key), key), key), key)).digest('hex'), key).toBe(baseline.shaderHashes[key as keyof typeof baseline.shaderHashes]);
+    for (const [key, source] of Object.entries(SKYRIVER_CITY_SHADER_SOURCE)) expect(createHash('sha256').update(withoutR32RoofPolicy(withoutR43EdgeLighting(withoutR43bWindowCells(withoutR43bMaterialChroma(restoreHistoricalFarFacade(withoutR49BridgeLooks(source, key), key), key), key), key), key)).digest('hex'), key).toBe(baseline.shaderHashes[key as keyof typeof baseline.shaderHashes]);
     const source = SKYRIVER_CITY_SHADER_SOURCE;
     expect(source.towerVertex).toContain('vEmissionAllowed = aEmissionAllowed;');
     expect(source.towerFragment).toContain('flat varying float vEmissionAllowed;');

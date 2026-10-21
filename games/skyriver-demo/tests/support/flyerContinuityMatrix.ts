@@ -133,7 +133,8 @@ import {
   TRAFFIC_LAMP_MIN_DIAMETER_PX, TRAFFIC_LAMP_HEAD_FACING_BAND, TRAFFIC_LAMP_TAIL_FACING_BAND,
   TRAFFIC_STREAK_HEAD_WHITE_RGB, TRAFFIC_STREAK_HEAD_WARM_RGB, TRAFFIC_STREAK_TAIL_RGB,
   IMPOSTOR_INTENSITY, TRAFFIC_FOG_PENETRATION, TRAFFIC_THIN_FAR_BAND_M,
-  TRAFFIC_HULL_HEADLIGHT_RGB, TRAFFIC_HULL_TAILLIGHT_RGB, TRAFFIC_DISTANCE_DIM_FLOOR, TRAFFIC_DISTANCE_DIM_RANGE_M,
+  TRAFFIC_HULL_HEADLIGHT_RGB, TRAFFIC_HULL_TAILLIGHT_RGB, TRAFFIC_HULL_PRIMARY_LAMP_GAIN,
+  TRAFFIC_DISTANCE_DIM_FLOOR, TRAFFIC_DISTANCE_DIM_RANGE_M,
   TRAFFIC_TRAIL_NEAR_FADE_BAND_M, TRAFFIC_CPU_TRAIL_PICKUP_BAND_M, TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF,
   TRAFFIC_TRAIL_FAR_FADE_BAND_M, TRAFFIC_TRAIL_FAR_FADE_END_LENGTH_SCALE,
   TRAFFIC_LAMP_KERNEL_CORE_SCALE, TRAFFIC_LAMP_KERNEL_CORE_SHARE, TRAFFIC_LAMP_KERNEL_CORE_WHITE_MIX,
@@ -217,9 +218,8 @@ export function continuityViolations(rows: readonly ContinuityRow[], probe: (inp
       const color = side === 0 ? TRAFFIC_HULL_HEADLIGHT_RGB : TRAFFIC_HULL_TAILLIGHT_RGB;
       for (const patch of patches) {
         const actual = [patch.preFogRgb.r, patch.preFogRgb.g, patch.preFogRgb.b];
-        const tint = [row.input.tint.r, row.input.tint.g, row.input.tint.b];
         for (let channel = 0; channel < 3; channel += 1) check(row.distanceM, 'hull lamp radiance',
-          Math.abs(actual[channel]! - color[channel]! * tint[channel]! * expectedDim), 1e-12);
+          Math.abs(actual[channel]! - color[channel]! * TRAFFIC_HULL_PRIMARY_LAMP_GAIN * expectedDim), 1e-12);
       }
     }
 

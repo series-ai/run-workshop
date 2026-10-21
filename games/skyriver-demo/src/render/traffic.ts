@@ -119,6 +119,9 @@ import {
   trafficTrailModeWeights,
   trafficTrailWeightFromModeWeights,
   TRAFFIC_APPEARANCE_GLSL,
+  TRAFFIC_IDENTITY_GLSL,
+  trafficIndividuality,
+  packTrafficAppearance,
   TRAFFIC_APPEARANCE_PROFILES,
   TRAFFIC_CPU_LAMP_PICKUP_BAND_M,
   TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF,
@@ -128,6 +131,7 @@ import {
   TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER,
   TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN,
   TRAFFIC_HULL_HEADLIGHT_RGB,
+  TRAFFIC_HULL_PRIMARY_LAMP_GAIN,
   TRAFFIC_HULL_SIGN_RGB,
   TRAFFIC_HULL_TAILLIGHT_RGB,
   TRAFFIC_LAMP_PHYSICAL_RADIUS_CEILING_SCALE,
@@ -2410,6 +2414,7 @@ attribute vec3 aCarPos;
 attribute vec4 aCarDir;      // xyz unit velocity, w speed (m/s)
 attribute vec4 aCarFade;     // fade, physical scale, warmth, trail weight
 attribute vec2 aCarShape;    // actual hull type, bank radians
+attribute vec2 aCarAppearance;
 
 uniform float uPixelAngle;   // inverse vertical focal length, per drawing-buffer pixel
 uniform float uCssPixelAngle; // inverse vertical focal length, per CSS pixel
@@ -2424,6 +2429,7 @@ varying float vLamp;
 varying vec2 vPairOffset;
 varying float vWarm;
 varying float vIntensity;
+varying vec2 vIdentity;
 
 #include <fog_pars_vertex>
 ${TRAFFIC_APPEARANCE_GLSL}
@@ -2513,6 +2519,7 @@ void main() {
     vLengthR = 0.0;
     vCapsule = uv;
   }
+  vIdentity = aCarAppearance;
   vLamp = kind;
   vWarm = aCarFade.z;
 
@@ -2571,6 +2578,8 @@ vec2 trafficLampPair(vec2 uv, vec2 offset) {
 `;
 
 const STREAK_FRAGMENT = /* glsl */ `
+uniform float uTime;
+${TRAFFIC_IDENTITY_GLSL}
 uniform float uIntensity;
 uniform float uFogPenetration;
 uniform float uTrailAlpha;
@@ -2581,6 +2590,7 @@ varying float vLamp;
 varying vec2 vPairOffset;
 varying float vWarm;
 varying float vIntensity;
+varying vec2 vIdentity;
 
 #include <fog_pars_fragment>
 ${SKYRIVER_OUTPUT_PARS_GLSL}
@@ -2608,6 +2618,7 @@ void main() {
   vec3 headColor = mix( vec3( ${TRAFFIC_STREAK_HEAD_WHITE_RGB.map((value) => value.toFixed(2)).join(', ')} ), vec3( ${TRAFFIC_STREAK_HEAD_WARM_RGB.map((value) => value.toFixed(2)).join(', ')} ), vWarm );
   vec3 tailColor = vec3( ${TRAFFIC_STREAK_TAIL_RGB.map((value) => value.toFixed(3)).join(', ')} );
   vec3 lampColor = vLamp < 0.5 ? headColor : tailColor;
+  lampColor = trafficIdentityLampColor(vIdentity, lampColor, uTime);
   vec3 color = ( lampColor * body + mix( lampColor, vec3( 1.0 ), ${TRAFFIC_LAMP_KERNEL_CORE_WHITE_MIX.toFixed(1)} ) * core * ${TRAFFIC_LAMP_KERNEL_CORE_SHARE.toFixed(1)} ) * trail;
   if ( vLamp > 3.5 ) {
     // R16 trail: soft body only (no hot core), red from behind / warm white from the front, low alpha.
@@ -2671,6 +2682,7 @@ varying vec2 vPairOffset;
 varying float vHead;
 varying float vWarm;
 varying float vIntensity;
+varying vec2 vIdentity;
 
 #include <fog_pars_vertex>
 ${TRAFFIC_APPEARANCE_GLSL}
@@ -2940,6 +2952,7 @@ void main() {
   vCoreUv = inverse(lampFootprint) * local;
   vPairOffset = inverse(lampFootprint) * pairOffset;
 
+  vIdentity = vec2(aAppearance, aImp.w);
   vHead = head ? 1.0 : 0.0;
   vWarm = isTwin ? aTwinLight.x : 0.0;
 
@@ -2979,6 +2992,8 @@ void main() {
 `;
 
 const IMPOSTOR_FRAGMENT = /* glsl */ `
+uniform float uTime;
+${TRAFFIC_IDENTITY_GLSL}
 uniform float uIntensity;
 uniform float uFogPenetration;
 
@@ -2987,6 +3002,7 @@ varying vec2 vPairOffset;
 varying float vHead;
 varying float vWarm;
 varying float vIntensity;
+varying vec2 vIdentity;
 
 #include <fog_pars_fragment>
 ${SKYRIVER_OUTPUT_PARS_GLSL}
@@ -2997,6 +3013,7 @@ void main() {
   vec3 headColor = mix(vec3(${TRAFFIC_STREAK_HEAD_WHITE_RGB.map((value) => value.toFixed(2)).join(', ')}), vec3(${TRAFFIC_STREAK_HEAD_WARM_RGB.map((value) => value.toFixed(2)).join(', ')}), vWarm);
   vec3 tailColor = vec3(${TRAFFIC_STREAK_TAIL_RGB.map((value) => value.toFixed(3)).join(', ')});
   vec3 lampColor = mix(tailColor, headColor, vHead);
+  lampColor = trafficIdentityLampColor(vIdentity, lampColor, uTime);
   vec3 color = lampColor * filtered.x + mix(lampColor, vec3(1.0), ${TRAFFIC_LAMP_KERNEL_CORE_WHITE_MIX.toFixed(1)}) * filtered.y * ${TRAFFIC_LAMP_KERNEL_CORE_SHARE.toFixed(1)};
   gl_FragColor = vec4( color * ( vIntensity * uIntensity ), 1.0 );
 ${SKYRIVER_OUTPUT_APPLY_GLSL}
@@ -3079,6 +3096,10 @@ export function trafficHopCensus(seed: number, carCount: number): HopCensus {
   return { carCount, streamCars, hopCars, share: streamCars === 0 ? 0 : hopCars / streamCars };
 }
 
+function carIdentitySeed(seed: number, car: number): number {
+  return Math.fround(hash01(car ^ (seed | 0), 0x63f1));
+}
+
 function buildImpostorGeometry(
   model: RenderTrafficModel,
   cpuTwinCount: number,
@@ -3100,6 +3121,9 @@ function buildImpostorGeometry(
 
   const impArray = new Float32Array(totalCount * 4);
   impArray.set(attrs.streamArcPhaseSeed, cpuTwinCount * 4);
+  for (let car = 0; car < cpuTwinCount; car += 1) {
+    impArray[car * 4 + 3] = carIdentitySeed(model.seed, car);
+  }
   geometry.setAttribute('aImp', new InstancedBufferAttribute(impArray, 4));
 
   const flowArray = new Float32Array(totalCount * 4);
@@ -3185,6 +3209,9 @@ function buildStreakGeometry(capacity: number): InstancedBufferGeometry {
   geometry.setAttribute('aCarFade', fade);
   geometry.setAttribute('aCarLod', lod);
   geometry.setAttribute('aCarShape', shape);
+  const appearance = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
+  appearance.setUsage(DynamicDrawUsage);
+  geometry.setAttribute('aCarAppearance', appearance);
   geometry.instanceCount = 0;
   return geometry;
 }
@@ -3426,18 +3453,10 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
       ? CHASE_SIZE_MIN + hash01(car, 0x4e8d) * CHASE_SIZE_SPAN
       : SIZE_MIN_SCALE + hash01(car, 0x4e8d) * SIZE_SCALE_SPAN;
 
-    // Dark paint: gunmetal, oxblood, deep teal, near-black. The lamps carry the colour.
-    const paint = hash01(car, 0x33b1);
-    const level = 0.8 + hash01(car, 0x1771) * 0.4;
-    if (paint < 0.4) {
-      tintR[car] = level; tintG[car] = level; tintB[car] = level * 1.1;
-    } else if (paint < 0.65) {
-      tintR[car] = level * 1.5; tintG[car] = level * 0.55; tintB[car] = level * 0.55;
-    } else if (paint < 0.85) {
-      tintR[car] = level * 0.6; tintG[car] = level * 1.05; tintB[car] = level * 1.25;
-    } else {
-      tintR[car] = level * 0.55; tintG[car] = level * 0.55; tintB[car] = level * 0.6;
-    }
+    const identity = trafficIndividuality(packTrafficAppearance(renderArchetype[car]!, sizeScale[car]!), carIdentitySeed(model.seed, car));
+    tintR[car] = identity.bodyRgb[0];
+    tintG[car] = identity.bodyRgb[1];
+    tintB[car] = identity.bodyRgb[2];
   }
 
   const cpuTwinCount = maxCarCount;
@@ -3461,6 +3480,10 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
   const independentCapacity = webCohortCount + tourCapacity;
   const independentAttrs = deriveIndependentAttributes(model.seed, webCohortCount, tourCapacity,
     model, impostorPlacement);
+  const independentBodyColors = new Float32Array(independentCapacity * 3);
+  for (let i = 0; i < independentCapacity; i += 1) {
+    independentBodyColors.set(trafficIndividuality(independentAttrs.appearance[i]!, independentAttrs.streamArcPhaseSeed[i * 4 + 3]!).bodyRgb, i * 3);
+  }
   const independentTotals = new Int32Array(RENDER_ARCHETYPES);
   for (const appearance of independentAttrs.appearance) independentTotals[Math.floor(appearance)]! += 1;
 
@@ -3471,6 +3494,7 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
   const carProbeL1 = { value: new Vector3(probeRing.globalL1[0], probeRing.globalL1[1], probeRing.globalL1[2]) };
   const carProbeTier = { value: currentTier === 'low' ? 0.0 : currentTier === 'medium' ? 1.0 : 2.0 };
 
+  const trafficTime = { value: 0 };
   const carMaterial = new MeshBasicMaterial({ vertexColors: true, fog: true });
   carMaterial.name = 'skyriver.traffic.hull';
   carMaterial.userData = { probeL0: carProbeL0, probeL1: carProbeL1, probeTier: carProbeTier };
@@ -3480,13 +3504,25 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
   carMaterial.onBeforeCompile = (shader, renderer) => {
     fogCompile.call(carMaterial, shader, renderer);
     shader.uniforms.uTrafficGlassReflection = { value: 1 };
+    shader.uniforms.uTime = trafficTime;
     shader.uniforms.uProbeL0 = carProbeL0;
     shader.uniforms.uProbeL1 = carProbeL1;
     shader.uniforms.uProbeTier = carProbeTier;
-    shader.vertexShader = 'attribute float aGlass;\nvarying float vTrafficGlass;\nvarying vec3 vTrafficWorld;\nvarying vec3 vTrafficNormal;\n' + shader.vertexShader;
+    shader.vertexShader = 'attribute vec2 aAppearance;\nvarying vec2 vTrafficAppearance;\nvarying vec3 vTrafficLocal;\nvarying vec3 vTrafficSourceColor;\nvarying float vTrafficLamp;\nvarying float vTrafficDim;\n' + TRAFFIC_IDENTITY_GLSL + '\nattribute float aGlass;\nvarying float vTrafficGlass;\nvarying vec3 vTrafficWorld;\nvarying vec3 vTrafficNormal;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
       `#include <begin_vertex>
 vTrafficGlass = aGlass;
+vTrafficAppearance = aAppearance;
+vTrafficLocal = position;
+vTrafficSourceColor = color;
+vTrafficLamp = step(0.9, max(color.r, max(color.g, color.b)));
+vTrafficDim = 1.0;
+#ifdef USE_INSTANCING_COLOR
+vec3 identityBody = trafficIdentityBody(aAppearance);
+vTrafficDim = max(instanceColor.r, max(instanceColor.g, instanceColor.b))
+  / max(identityBody.r, max(identityBody.g, identityBody.b));
+#endif
+transformed = trafficIdentityDeform(aAppearance, transformed, vTrafficLamp);
 vec4 trafficWorld = vec4(transformed, 1.0);
 vec3 trafficNormal = normal;
 #ifdef USE_INSTANCING
@@ -3495,7 +3531,14 @@ trafficNormal = mat3(instanceMatrix) * trafficNormal;
 #endif
 vTrafficWorld = (modelMatrix * trafficWorld).xyz;
 vTrafficNormal = normalize(mat3(modelMatrix) * trafficNormal);`);
-    shader.fragmentShader = `uniform float uTrafficGlassReflection;
+    shader.fragmentShader = `uniform float uTime;
+varying vec2 vTrafficAppearance;
+varying vec3 vTrafficLocal;
+varying vec3 vTrafficSourceColor;
+varying float vTrafficLamp;
+varying float vTrafficDim;
+${TRAFFIC_IDENTITY_GLSL}
+uniform float uTrafficGlassReflection;
 uniform vec3 uProbeL0;
 uniform vec3 uProbeL1;
 uniform float uProbeTier;
@@ -3507,6 +3550,18 @@ ${CORRIDOR_PROBE_RING_GLSL}
 ` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
 #include <color_fragment>
+if (vTrafficLamp < 0.5 && vTrafficGlass < 0.5) {
+  vec3 paintRatio = trafficIdentityPaint(vTrafficAppearance, vTrafficLocal)
+    / max(trafficIdentityBody(vTrafficAppearance), vec3(0.001));
+  diffuseColor.rgb *= paintRatio * 2.1;
+  float strip = (1.0 - smoothstep(0.025, 0.09, abs(vTrafficLocal.y + 0.18)))
+    * smoothstep(0.55, 0.85, abs(vTrafficLocal.x));
+  float underglow = step(0.72, trafficIdentityChannel(vTrafficAppearance, 17.0))
+    * (1.0 - smoothstep(-0.45, -0.25, vTrafficLocal.y));
+  diffuseColor.rgb += trafficIdentityRunning(vTrafficAppearance)
+    * trafficIdentityPulse(vTrafficAppearance, uTime) * (strip * 0.75 + underglow * 0.22);
+}
+if (vTrafficLamp > 0.5) diffuseColor.rgb = vTrafficSourceColor * vTrafficDim * ${TRAFFIC_HULL_PRIMARY_LAMP_GAIN.toFixed(2)};
 vec3 carNormal = normalize(vTrafficNormal);
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, carNormal.y, uProbeTier );
 diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;
@@ -3533,7 +3588,7 @@ if (vTrafficGlass > 0.5) {
       .replace('#include <common>', '#include <common>\nvarying float vHullFade;\nfloat skyriverIgn(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (vHullFade <= 0.0) discard;\n  if (skyriverIgn(gl_FragCoord.xy) > vHullFade) discard;');
   };
-  carMaterial.customProgramCacheKey = () => 'skyriver-hull-ign-dissolve-glass-v5';
+  carMaterial.customProgramCacheKey = () => 'skyriver-hull-individuality-v7';
 
   const archetypeBuilds: MeshBuild[] = [buildCab(), buildInterceptor(), buildCommuter(), buildVan(), buildBus(), buildFlatbed()];
   const archetypeLabels: string[] = ['cab', 'interceptor', 'commuter', 'van', 'bus', 'flatbed'];
@@ -3544,6 +3599,7 @@ if (vTrafficGlass > 0.5) {
   const matrixArrays: Float32Array[] = [];
   const colorArrays: Float32Array[] = [];
   const hullFadeArrays: Float32Array[] = [];
+  const hullAppearanceArrays: Float32Array[] = [];
 
   for (let archetype = 0; archetype < RENDER_ARCHETYPES; archetype += 1) {
     const build = archetypeBuilds[archetype];
@@ -3560,6 +3616,10 @@ if (vTrafficGlass > 0.5) {
     const hullFade = new InstancedBufferAttribute(new Float32Array(capacity), 1);
     hullFade.setUsage(DynamicDrawUsage);
     geometry.setAttribute('aFade', hullFade);
+    const hullAppearance = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
+    hullAppearance.setUsage(DynamicDrawUsage);
+    geometry.setAttribute('aAppearance', hullAppearance);
+    hullAppearanceArrays.push(hullAppearance.array as Float32Array);
     hullFadeArrays.push(hullFade.array as Float32Array);
     const mesh = new InstancedMesh(geometry, carMaterial, capacity);
     mesh.name = 'skyriver.traffic.' + label;
@@ -3584,6 +3644,7 @@ if (vTrafficGlass > 0.5) {
     vertexShader: STREAK_VERTEX,
     fragmentShader: STREAK_FRAGMENT,
     uniforms: {
+      uTime: trafficTime,
       uPixelAngle: { value: 0.0012 },
       uCssPixelAngle: { value: 0.0012 },
       uTrailSeconds: { value: TRAIL_SECONDS },
@@ -3624,6 +3685,8 @@ if (vTrafficGlass > 0.5) {
   const streakLodArray = streakLod.array as Float32Array;
   const streakShape = streakGeometry.getAttribute('aCarShape') as InstancedBufferAttribute;
   const streakShapeArray = streakShape.array as Float32Array;
+  const streakAppearance = streakGeometry.getAttribute('aCarAppearance') as InstancedBufferAttribute;
+  const streakAppearanceArray = streakAppearance.array as Float32Array;
   const sameCarSharesScratch: SameCarShares = { hull: 0, twin: 0, sum: 0 };
 
   // ---- R18 GPU impostor cars, on the R21 shared model with R44b CPU twin prefix.
@@ -4730,6 +4793,7 @@ if (vTrafficGlass > 0.5) {
    */
   function update(time: TrafficTime, camera: TrafficPoint): void {
     const t = secondsOf(time);
+    trafficTime.value = t;
     entryCandidateBudget = 256;
     currentPoseGeneration += 1;
     const camX = camera.x;
@@ -5091,6 +5155,8 @@ if (vTrafficGlass > 0.5) {
         carArchetypeSlot[car] = slot;
 
         hullFades[slot] = H;
+        hullAppearanceArrays[archetype]![slot * 2] = uploadedAppearanceArray[car]!;
+        hullAppearanceArrays[archetype]![slot * 2 + 1] = uploadedPathArray[car * 4 + 3]!;
         const distanceDim = trafficDistanceDim(distanceSq);
         const colorOffset = slot * 3;
         colors[colorOffset] = tintR[car] * distanceDim;
@@ -5100,6 +5166,8 @@ if (vTrafficGlass > 0.5) {
         const canDrawStreak = streaksUsed < streakCapacity;
         if (canDrawStreak) {
           carStreakSlot[car] = streaksUsed;
+          streakAppearanceArray[streaksUsed * 2] = uploadedAppearanceArray[car]!;
+          streakAppearanceArray[streaksUsed * 2 + 1] = uploadedPathArray[car * 4 + 3]!;
           streakShapeArray[streaksUsed * 2] = archetype;
           streakShapeArray[streaksUsed * 2 + 1] = bank;
           const p = streaksUsed * 3;
@@ -5152,7 +5220,7 @@ if (vTrafficGlass > 0.5) {
     streakGeometry.instanceCount = streaksUsed;
     if (streaksUsed > 0) {
       for (const [attribute, stride] of [[streakPos, 4], [streakDir, 4], [streakFade, 4],
-        [streakShape, 4], [streakLod, 3]] as const) {
+        [streakShape, 4], [streakLod, 3], [streakAppearance, 2]] as const) {
         attribute.clearUpdateRanges();
         attribute.addUpdateRange(0, streaksUsed * stride);
         attribute.needsUpdate = true;
@@ -5275,6 +5343,10 @@ if (vTrafficGlass > 0.5) {
   /** Marks one hull mesh's drawn rows for upload. The rows above `count` are never drawn. */
   function uploadMeshRows(mesh: InstancedMesh, count: number): void {
     if (count <= 0) return;
+    const appearance = mesh.geometry.getAttribute('aAppearance') as InstancedBufferAttribute;
+    appearance.clearUpdateRanges();
+    appearance.addUpdateRange(0, count * 2);
+    appearance.needsUpdate = true;
     const fade = mesh.geometry.getAttribute('aFade') as InstancedBufferAttribute;
     fade.clearUpdateRanges();
     fade.addUpdateRange(0, count);
@@ -5460,12 +5532,14 @@ if (vTrafficGlass > 0.5) {
     const slot = meshes[profile]!.count;
     matrixArrays[profile]!.set(aTwinPoseArray.subarray(offset, offset + 16), slot * 16);
     hullFadeArrays[profile]![slot] = hull;
+    hullAppearanceArrays[profile]![slot * 2] = independentAttrs.appearance[i]!;
+    hullAppearanceArrays[profile]![slot * 2 + 1] = independentAttrs.streamArcPhaseSeed[i * 4 + 3]!;
     const dim = trafficDistanceDim(distanceM * distanceM);
     const colourAt = slot * 3;
     const colours = colorArrays[profile]!;
-    colours[colourAt] = dim;
-    colours[colourAt + 1] = dim;
-    colours[colourAt + 2] = dim * 1.1;
+    colours[colourAt] = dim * independentBodyColors[i * 3]!;
+    colours[colourAt + 1] = dim * independentBodyColors[i * 3 + 1]!;
+    colours[colourAt + 2] = dim * independentBodyColors[i * 3 + 2]!;
     meshes[profile]!.count += 1;
     groupActive[profile]! += 1;
     independentSlots[i] = slot;

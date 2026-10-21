@@ -26,50 +26,50 @@
     {
       "seed": 424242,
       "startMode": "autopilot",
-      "componentCount": 21150,
-      "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+      "componentCount": 22112,
+      "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
     },
     {
       "seed": 424242,
       "startMode": "freefly",
-      "componentCount": 21150,
-      "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+      "componentCount": 22112,
+      "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
     },
     {
       "seed": 0,
       "startMode": "autopilot",
-      "componentCount": 21241,
-      "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+      "componentCount": 22203,
+      "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
     },
     {
       "seed": 0,
       "startMode": "freefly",
-      "componentCount": 21241,
-      "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+      "componentCount": 22203,
+      "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
     },
     {
       "seed": 2147483647,
       "startMode": "autopilot",
-      "componentCount": 21609,
-      "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+      "componentCount": 22571,
+      "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
     },
     {
       "seed": 2147483647,
       "startMode": "freefly",
-      "componentCount": 21609,
-      "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+      "componentCount": 22571,
+      "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
     },
     {
       "seed": 4294967295,
       "startMode": "autopilot",
-      "componentCount": 21608,
-      "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+      "componentCount": 22570,
+      "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
     },
     {
       "seed": 4294967295,
       "startMode": "freefly",
-      "componentCount": 21608,
-      "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+      "componentCount": 22570,
+      "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
     }
   ],
   "samples": [
@@ -127,8 +127,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -210,8 +210,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -293,8 +293,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -376,8 +376,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -459,8 +459,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -542,8 +542,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -625,8 +625,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -708,8 +708,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -791,8 +791,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -874,8 +874,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -957,8 +957,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -1040,8 +1040,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -1123,8 +1123,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -1206,8 +1206,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -1289,8 +1289,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -1372,8 +1372,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21150,
-        "boxesSha256": "ad1b054b5c2a80d0f33c81f936f4d92e8d23c8d96924d37a0b425e8989f467c9"
+        "componentCount": 22112,
+        "boxesSha256": "a7b426e3f22523d0b3e637bf7c70c3215b36e6460bb15ea34f9e9613cc1b7822"
       },
       "framingArgument": {
         "argument": 6,
@@ -1455,8 +1455,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -1538,8 +1538,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -1621,8 +1621,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -1704,8 +1704,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -1787,8 +1787,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -1870,8 +1870,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -1953,8 +1953,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -2036,8 +2036,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -2119,8 +2119,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -2202,8 +2202,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -2285,8 +2285,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -2368,8 +2368,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -2451,8 +2451,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -2534,8 +2534,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -2617,8 +2617,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -2700,8 +2700,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21241,
-        "boxesSha256": "4e6f10aded1f813b51d73e629e8b9b2614421477b356f9c0156a4aa5daab6f8d"
+        "componentCount": 22203,
+        "boxesSha256": "972d5de4e7391e58c4277a8d3494c076107d0196807dd46b6b677ab139a49d19"
       },
       "framingArgument": {
         "argument": 6,
@@ -2783,8 +2783,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -2866,8 +2866,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -2949,8 +2949,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3032,8 +3032,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3115,8 +3115,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3198,8 +3198,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3281,8 +3281,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3364,8 +3364,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3447,8 +3447,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3530,8 +3530,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3613,8 +3613,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3696,8 +3696,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3779,8 +3779,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3862,8 +3862,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -3945,8 +3945,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -4028,8 +4028,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21609,
-        "boxesSha256": "1c7647db7af4e7a47d0814fd90c89b0059ba2497773f9bf8c8d8afc66f8d4893"
+        "componentCount": 22571,
+        "boxesSha256": "a432cbdbd0ffde797f87305a6ac1d4a67b84bc640436d20ef9d8f4c2a2e2fae1"
       },
       "framingArgument": {
         "argument": 6,
@@ -4111,8 +4111,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -4194,8 +4194,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -4277,8 +4277,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -4360,8 +4360,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -4443,8 +4443,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -4526,8 +4526,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -4609,8 +4609,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -4692,8 +4692,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -4775,8 +4775,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -4858,8 +4858,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -4941,8 +4941,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -5024,8 +5024,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -5107,8 +5107,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -5190,8 +5190,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -5273,8 +5273,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,
@@ -5356,8 +5356,8 @@
       "authority": {
         "argument": 5,
         "source": "createSkyriverSimConfig(seed, startMode).boxes",
-        "componentCount": 21608,
-        "boxesSha256": "472dd1b08a5e978a2b88d88baf27249a758effef208de791ccc84a8dc1c3bc06"
+        "componentCount": 22570,
+        "boxesSha256": "8bbae722a68529e58e8ba88a1cb9fd362a7e9860d8fbd868c3c03c91772de9ca"
       },
       "framingArgument": {
         "argument": 6,

@@ -73,6 +73,7 @@ import {
   SKYRIVER_LOADING_STAGE,
   type SkyriverLoadingVeil,
 } from './ui/loadingVeil';
+import { getFrameTimeline, FrameTimeline } from './diagnostics/frameTimeline';
 import * as THREE from 'three';
 import { nextControlPreset, controlDemand, createVirtualStick, pointerOrbitDelta, DEFAULT_KEY_BINDINGS, LEGACY_KEY_BINDINGS,
   ACTION_LABELS, FLIGHT_ACTIONS, isFlightBindingCode, type ActionBindings, type FlightAction,
@@ -569,6 +570,7 @@ export interface SkyriverApp {
   readonly hud: SkyriverHud;
   readonly tiers: SkyriverTierManager;
   readonly shieldPulse: SkyriverShieldPulse;
+  readonly timeline: FrameTimeline;
   triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }): void;
   /** Boots the session and starts the frame loop. */
   start(): Promise<void>;
@@ -681,6 +683,14 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   scene.registerStageRoles([shieldPulse.mesh]);
 
   const session = createSkyriverRunnerSession(seed, startMode);
+  const timeline = getFrameTimeline();
+  let lastRafNowMs: number | null = null;
+  let cachedHullMeshes: THREE.InstancedMesh[] | null = null;
+  let cachedImpostorMesh: THREE.Mesh | null = null;
+  let firstFrameCapacitiesRecorded = false;
+  let cachedHullCapacities: Record<string, number> | null = null;
+  let cachedImpostorCapacity: number | null = null;
+  const prevLabelCounts: Record<string, number> = {};
   let presentationEpoch = 0;
   presenter.resetTimeline(presentationEpoch);
   let observedRollbackCount = session.runner.rollbackCount;
@@ -1170,6 +1180,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     //   - scene.resetFrameClock(): the renderer's dt, for the same reason;
     //   - the tier window: samples taken either side of a 30 s hole are not a frame rate.
     lastFrameMs = null;
+    lastRafNowMs = null;
     scene.resetFrameClock();
     tiers.reset();
     if (running) schedule();
@@ -1187,6 +1198,15 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   function frame(nowMs: number): void {
     rafHandle = null;
     if (!running || suspended) return;
+
+    const timingEnabled = timeline.isEnabled();
+    const frameCpuStart = timingEnabled ? performance.now() : 0;
+    const rafInterval = timingEnabled ? (lastRafNowMs !== null ? Math.max(0, nowMs - lastRafNowMs) : 0) : 0;
+    if (timingEnabled) {
+      lastRafNowMs = nowMs;
+      timeline.begin(nowMs);
+      timeline.setRafInterval(rafInterval);
+    }
 
     try {
       const rawDeltaMs = lastFrameMs === null ? SKYRIVER_MAX_DELTA_MS / 2 : nowMs - lastFrameMs;
@@ -1213,7 +1233,13 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           aimMarker.style.display = 'none';
         }
       }
+      const sessionStart = timingEnabled ? performance.now() : 0;
       session.update(deltaMs);
+      if (timingEnabled) {
+        timeline.addPhaseCost('sessionUpdateCostMs', Math.max(0, performance.now() - sessionStart));
+      }
+
+      let hudCostAcc = 0;
 
       if (session.runner.ready) {
         syncPresentationTimeline();
@@ -1244,6 +1270,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           // The fifth argument is the authoritative physical set. With it the boom is swept from the
           // hull to its final shaken pose and stopped at the first exact contact, instead of being
           // held off the city by the old straight-corridor clamp (render/cameraRig.ts).
+          const cameraStart = timingEnabled ? performance.now() : 0;
           updateControllerLook((state.current.tick + state.alpha) / 30);
           if (presented.mode === 1) {
             cameraScratch.orbitYaw = presented.cameraOrbitYaw + (controlsPreset === 'controller' ? lookYaw : 0);
@@ -1287,6 +1314,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           shuttle.writeHullCorners(hullCorners);
           lastFramingWitness = fitCameraFraming(poseScratch, hullCorners, scene.camera.aspect);
           applyCameraPose(scene.camera, poseScratch);
+          if (timingEnabled) timeline.addPhaseCost('cameraCostMs', performance.now() - cameraStart);
 
           const time = (state.current.tick + state.alpha) / 30;
           sampleWorldWake(presented, time, wakeSamples);
@@ -1331,6 +1359,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
             }
           }
 
+          const hudStart1 = timingEnabled ? performance.now() : 0;
           hud.update({
             mode: state.flight.mode,
             // T7-3: the drawn ground speed (autopilot covers the long winding loop in one sim lap).
@@ -1340,11 +1369,15 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
             boostCapacity: BOOST_CAPACITY_SECONDS,
             paused: suspended,
           });
+          if (timingEnabled) {
+            hudCostAcc += Math.max(0, performance.now() - hudStart1);
+          }
         }
       }
 
       frames += 1;
 
+      const hudStart2 = timingEnabled ? performance.now() : 0;
       tiers.sample(deltaMs);
 
       hud.setFps(tiers.fps);
@@ -1362,6 +1395,92 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           alpha: renderState?.alpha ?? 0,
           adapter,
           rollbacks: session.runner.rollbackCount,
+        });
+      }
+
+      if (timingEnabled) {
+        hudCostAcc += Math.max(0, performance.now() - hudStart2);
+        timeline.addPhaseCost('hudCostMs', hudCostAcc);
+
+        if (cachedHullMeshes === null || cachedImpostorMesh === null) {
+          cachedHullMeshes = [];
+          for (let i = 0; i < traffic.objects.length; i += 1) {
+            const obj = traffic.objects[i]!;
+            if (obj.name.startsWith('skyriver.traffic.') && obj.name !== 'skyriver.traffic.streaks' && obj.name !== 'skyriver.traffic.impostors') {
+              cachedHullMeshes.push(obj as THREE.InstancedMesh);
+            } else if (obj.name === 'skyriver.traffic.impostors') {
+              cachedImpostorMesh = obj as THREE.Mesh;
+            }
+          }
+        }
+
+        if (!firstFrameCapacitiesRecorded && cachedHullMeshes.length > 0 && cachedImpostorMesh !== null) {
+          cachedHullCapacities = {};
+          for (let i = 0; i < cachedHullMeshes.length; i += 1) {
+            const mesh = cachedHullMeshes[i]!;
+            const label = mesh.name.replace('skyriver.traffic.', '');
+            cachedHullCapacities[label] = mesh.instanceMatrix.count;
+          }
+          const impostorGeom = cachedImpostorMesh.geometry as THREE.BufferGeometry;
+          const impAttr = impostorGeom.getAttribute('aFromAlpha') ?? impostorGeom.getAttribute('aImp');
+          cachedImpostorCapacity = impAttr ? impAttr.count : 0;
+          firstFrameCapacitiesRecorded = true;
+          const allocatedAt = performance.now();
+          timeline.recordEvent('traffic:buffer-capacity', allocatedAt, allocatedAt, { hulls: cachedHullCapacities, impostors: cachedImpostorCapacity });
+        }
+
+        let activeHullRows = 0;
+        let countsChanged = false;
+        const currentLabelCounts: Record<string, number> = {};
+
+        for (let i = 0; i < cachedHullMeshes.length; i += 1) {
+          const mesh = cachedHullMeshes[i]!;
+          const label = mesh.name.replace('skyriver.traffic.', '');
+          const count = mesh.count;
+          activeHullRows += count;
+          currentLabelCounts[label] = count;
+          if (prevLabelCounts[label] !== count) {
+            countsChanged = true;
+            prevLabelCounts[label] = count;
+          }
+        }
+
+        const activeImpostorRows = cachedImpostorMesh
+          ? ((cachedImpostorMesh.geometry as THREE.InstancedBufferGeometry).instanceCount ?? 0)
+          : 0;
+
+        const impostorMat = cachedImpostorMesh?.material as THREE.ShaderMaterial | undefined;
+        const uFadeK = typeof impostorMat?.uniforms?.uFadeK?.value === 'number'
+          ? impostorMat.uniforms.uFadeK.value
+          : 1;
+
+        const tick = renderState?.current.tick ?? 0;
+        const mode = renderState?.flight.mode ?? 0;
+        const boost = (renderState?.flight.boostT ?? 0) > 0 ? 1 : 0;
+        const contactPulse = shieldPulse.active ? 1 : 0;
+
+        const totalCpuMs = Math.max(0, performance.now() - frameCpuStart);
+
+        timeline.finish({
+          totalCpuMs,
+          rafIntervalMs: rafInterval,
+          tier: scene.tier,
+          uFadeK,
+          bloomStrength: scene.bloomStrength,
+          activeHullRows,
+          activeImpostorRows,
+          countsChanged,
+          labelCounts: countsChanged ? { ...currentLabelCounts } : null,
+          tick,
+          alpha: renderState?.alpha ?? 0,
+          x: lastPresentedPose?.x ?? 0,
+          y: lastPresentedPose?.y ?? 0,
+          z: lastPresentedPose?.z ?? 0,
+          mode,
+          boost,
+          contactPulse,
+          hullCapacities: cachedHullCapacities,
+          impostorCapacity: cachedImpostorCapacity,
         });
       }
 
@@ -1392,6 +1511,15 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         resetPresentationTimeline();
         await session.start();
         syncPresentationTimeline();
+
+        const previousPulseVisibility = shieldPulse.mesh.visible;
+        try {
+          shieldPulse.mesh.visible = true;
+          await scene.preparePrograms();
+        } finally {
+          shieldPulse.mesh.visible = previousPulseVisibility;
+        }
+
         running = true;
         lastFrameMs = null;
         scene.resetFrameClock();
@@ -1452,6 +1580,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     },
 
     shieldPulse,
+    timeline,
 
     triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }): void {
       const fallback = lastPresentedPose ?? session.runner.getRenderState()?.current.flight ?? { x: 0, y: 1007, z: 209 };
@@ -1485,6 +1614,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       hud.dispose();
       touchController.dispose();
       void session.dispose();
+      timeline.dispose();
       traffic.dispose();
       shuttle.dispose();
       scene.dispose();

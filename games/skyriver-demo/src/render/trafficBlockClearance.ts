@@ -224,6 +224,7 @@ const immutableTrafficObstacleAuthorities = new WeakSet<TrafficCorridorObstacles
 const immutableTrafficTubes = new WeakSet<TrafficRouteTube>();
 const floatBits = new DataView(new ArrayBuffer(8));
 const EMPTY_SOURCE_IDS: readonly number[] = Object.freeze([]);
+const validatedImmutableIdArrays = new WeakSet<readonly number[]>([EMPTY_SOURCE_IDS]);
 const sourceCohortDigestCache = new WeakMap<readonly number[], number>();
 
 interface TrafficTubeCheckResult {
@@ -281,6 +282,20 @@ function fnvStep(hash: number, value: number): number {
   next = Math.imul(next ^ ((low >>> 16) & 255), 0x01000193) >>> 0;
   next = Math.imul(next ^ ((low >>> 8) & 255), 0x01000193) >>> 0;
   return Math.imul(next ^ (low & 255), 0x01000193) >>> 0;
+}
+
+/** Cache only frozen arrays with one own data property per slot. */
+function hasInvalidSortedIds(ids: readonly number[]): boolean {
+  if (validatedImmutableIdArrays.has(ids)) return false;
+  const invalid = ids.some((id, index) => !Number.isInteger(id) || id < 0 || (index > 0 && ids[index - 1]! >= id));
+  if (!invalid && Object.isFrozen(ids)) {
+    for (let index = 0; index < ids.length; index += 1) {
+      const element = Object.getOwnPropertyDescriptor(ids, index);
+      if (element === undefined || !('value' in element)) return false;
+    }
+    validatedImmutableIdArrays.add(ids);
+  }
+  return invalid;
 }
 
 function sourceCohortDigest(ids: readonly number[]): number {
@@ -643,8 +658,8 @@ export function trafficPathTableTube(
     || (rowBlendWeightRange !== undefined && (pathRows.length !== 2 || rowBlendWeightRange.length !== 2
       || !rowBlendWeightRange.every(Number.isFinite) || rowBlendWeightRange[0]! < 0
       || rowBlendWeightRange[1]! > 1 || rowBlendWeightRange[0]! > rowBlendWeightRange[1]!))
-    || sourceIds.some((id, index) => !Number.isInteger(id) || id < 0 || (index > 0 && sourceIds[index - 1]! >= id))
-    || nativeIds.some((id, index) => !Number.isInteger(id) || id < 0 || (index > 0 && nativeIds[index - 1]! >= id))) {
+    || hasInvalidSortedIds(sourceIds)
+    || hasInvalidSortedIds(nativeIds)) {
     throw new Error('SKYRIVER_TRAFFIC_TABLE_TUBE_INPUT_INVALID');
   }
   if (fractionStart < 0 || fractionEnd > 1 || fractionStart >= fractionEnd) {
@@ -849,8 +864,8 @@ export function trafficWarpTube(
   if (![startM, endM, lateralMinM, lateralMaxM, yMinM, yMaxM, reachM].every(Number.isFinite)
     || startM < 0 || endM > CANYON_LOOP_LENGTH_M || startM >= endM || lateralMinM > lateralMaxM
     || yMinM > yMaxM || reachM < 0
-    || sourceIds.some((id, index) => !Number.isInteger(id) || id < 0 || (index > 0 && sourceIds[index - 1]! >= id))
-    || nativeIds.some((id, index) => !Number.isInteger(id) || id < 0 || (index > 0 && nativeIds[index - 1]! >= id))) {
+    || hasInvalidSortedIds(sourceIds)
+    || hasInvalidSortedIds(nativeIds)) {
     throw new Error('SKYRIVER_TRAFFIC_WARP_TUBE_INPUT_INVALID');
   }
   const { minX, maxX, minZ, maxZ, cos, sin } = trafficWarpCarrierBounds(startM, endM);
@@ -893,8 +908,8 @@ export function trafficTubeOrientedBoxBlocker(
     || (tube.routeClass === 'gpu-hop' ? tube.lapParity !== 'even' && tube.lapParity !== 'odd'
       : tube.routeClass === 'gpu-path-row' && tube.lapParity !== undefined)
     || tube.sourceIds.length !== 0 || tube.nativeIds.length === 0
-    || tube.sourceIds.some((id, index) => !Number.isInteger(id) || id < 0 || (index > 0 && tube.sourceIds[index - 1]! >= id))
-    || tube.nativeIds.some((id, index) => !Number.isInteger(id) || id < 0 || (index > 0 && tube.nativeIds[index - 1]! >= id))) {
+    || hasInvalidSortedIds(tube.sourceIds)
+    || hasInvalidSortedIds(tube.nativeIds)) {
     throw new Error('SKYRIVER_TRAFFIC_ROUTE_TUBE_INVALID');
   }
   const [minX, maxX, minY, maxY, minZ, maxZ] = tubeBounds(tube);
@@ -924,8 +939,8 @@ export function trafficTubeCubeBlocker(
     || (tube.routeClass === 'cpu-hop' && tube.lapParity !== 'even' && tube.lapParity !== 'odd')
     || (tube.lapParity !== undefined && tube.lapParity !== 'even' && tube.lapParity !== 'odd')
     || (tube.routeClass !== 'cpu-hop' && tube.routeClass !== 'cpu-chase-stream-fallback' && tube.lapParity !== undefined)
-    || tube.sourceIds.some((id, index) => !Number.isInteger(id) || id < 0 || (index > 0 && tube.sourceIds[index - 1]! >= id))
-    || tube.nativeIds.some((id, index) => !Number.isInteger(id) || id < 0 || (index > 0 && tube.nativeIds[index - 1]! >= id))) {
+    || hasInvalidSortedIds(tube.sourceIds)
+    || hasInvalidSortedIds(tube.nativeIds)) {
     throw new Error('SKYRIVER_TRAFFIC_ROUTE_TUBE_INVALID');
   }
   const [minX, maxX, minY, maxY, minZ, maxZ] = tubeBounds(tube);
@@ -955,7 +970,7 @@ export function trafficTubeWorldCubeBlocker(
     || tube.arcStartM > tube.arcEndM || tube.minX > tube.maxX || tube.minY > tube.maxY
     || tube.minZ > tube.maxZ || !(tube.reachM > 0) || tube.lapParity !== undefined
     || tube.sourceIds.length !== 0 || tube.nativeIds.length === 0
-    || tube.nativeIds.some((id, index) => !Number.isInteger(id) || id < 0 || (index > 0 && tube.nativeIds[index - 1]! >= id))) {
+    || hasInvalidSortedIds(tube.nativeIds)) {
     throw new Error('SKYRIVER_TRAFFIC_ROUTE_TUBE_INVALID');
   }
   const [minX, maxX, minY, maxY, minZ, maxZ] = tubeBounds(tube);
@@ -1358,9 +1373,9 @@ function pointBlocker(
       for (let slot = index.cellStart[cell]!; slot < end; slot += 1) {
         const component = index.cellItems[slot]!;
         const at = component * 6;
+        if (highY < bounds[at + 2]! || lowY > bounds[at + 3]!) continue;
         if (bounds[at + 1]! < lowX || bounds[at]! > highX) continue;
         if (bounds[at + 5]! < lowZ || bounds[at + 4]! > highZ) continue;
-        if (highY < bounds[at + 2]! || lowY > bounds[at + 3]!) continue;
         return obstacles.components[component]!.id;
       }
     }

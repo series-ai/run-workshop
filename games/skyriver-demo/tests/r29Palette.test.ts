@@ -262,7 +262,7 @@ void main() {
     }
     const withoutBaseGain = (source: string) => source.replaceAll('(structureFamilyGain(family) * 0.65)', 'structureFamilyGain(family)');
     for (const [key, source] of Object.entries(SKYRIVER_CITY_SHADER_SOURCE)) {
-      expect(createHash('sha256').update(withoutBaseGain(withoutR32RoofPolicy(withoutR43EdgeLighting(withoutR43bWindowCells(withoutR43bMaterialChroma(withoutR49BridgeLooks(restoreHistoricalFarFacade(source, key), key), key), key), key), key))).digest('hex'), key).toBe(materialBaseline.shaderHashes[key as keyof typeof materialBaseline.shaderHashes]);
+      expect(createHash('sha256').update(withoutBaseGain(withoutR32RoofPolicy(withoutR43EdgeLighting(withoutR43bWindowCells(withoutR43bMaterialChroma(restoreHistoricalFarFacade(withoutR49BridgeLooks(source, key), key), key), key), key), key))).digest('hex'), key).toBe(materialBaseline.shaderHashes[key as keyof typeof materialBaseline.shaderHashes]);
     }
     const city = new SkyriverCity({ layout: presentCityLayout(deriveCityLayout(424242)), quality: skyriverQualityFor(SkyriverQualityTier.High), colourSwitch: new SkyriverDistrictColourSwitch(true) });
     try {

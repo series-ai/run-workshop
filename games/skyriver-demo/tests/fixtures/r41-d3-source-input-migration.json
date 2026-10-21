@@ -3,9 +3,9 @@
   "migrationName": "D3 source-input pin migration",
   "provenance": "The permanent R41 census pinned the raw presented lot nodes that fed the physical recipe, taken with native Math. Production now pins its transcendental boundary, so some node dimensions moved by small computed amounts. This record keeps the historical input and adds the new pinned input beside it, with an exact before and after word per changed field. It replays no baseline capture and rewrites no past imagery.",
   "seed": 424242,
-  "boundSourceManifestDigest": "eef06a8d85acd0605880ca08f0b5e0e53941eaf6bfc6280aa52f2bb95264b476",
+  "boundSourceManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
   "boundSourceFileCount": 86,
-  "sealedSourceManifestDigest": "eef06a8d85acd0605880ca08f0b5e0e53941eaf6bfc6280aa52f2bb95264b476",
+  "sealedSourceManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
   "bindingStatus": "bound",
   "sourceManifestParseBoundary": "computeSourceManifest from games/skyriver-demo/tools/generate-city-snapshot.cjs, the same authority tests/r40GraphOracle.test.ts binds through tests/support/r40AssetOracle.ts",
   "oldCohort": {
@@ -7684,16 +7684,17 @@
   ],
   "sourceRebindingReceipt": {
     "schema": "r36/t3-source-rebinding/v1",
-    "stage": "off-corridor-flow",
-    "priorD3ManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
-    "priorRetainedManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
-    "currentManifestDigest": "eef06a8d85acd0605880ca08f0b5e0e53941eaf6bfc6280aa52f2bb95264b476",
-    "sourceRebindCount": 3,
+    "stage": "controls-v2-rain-integration",
+    "priorD3ManifestDigest": "3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53",
+    "priorRetainedManifestDigest": "3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53",
+    "currentManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
+    "sourceRebindCount": 4,
     "sourceManifestRecordCount": 86,
     "sourceReboundPaths": [
-      "src/render/traffic.ts",
-      "src/render/trafficAppearanceModel.ts",
-      "src/render/trafficWebs.ts"
+      "src/render/atmosphere.ts",
+      "src/render/city.ts",
+      "src/render/scene.ts",
+      "src/render/volumeFog.ts"
     ],
     "idempotentRepeat": false,
     "historicalCaptureProofRetained": true,

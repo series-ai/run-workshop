@@ -81,7 +81,8 @@ describe('R49 skybridge kit clearance', () => {
     const trims = deriveCityTrims(layout);
     const detail = deriveRoofDetails(layout);
     const probes = probesOf(renderTrafficModel(seed)).map((probe) => expanded(probe, HULL_MARGIN_M));
-    const kitRows = Array.from({ length: trims.count - detail.totalTrimCount }, (_, i) => detail.totalTrimCount + i);
+    const bridgeEnd = trims.count - trims.greebles.length;
+    const kitRows = Array.from({ length: bridgeEnd - detail.totalTrimCount }, (_, i) => detail.totalTrimCount + i);
 
     // One seed per bridge: the kit shares a seed across a bridge's boxes so they read as one span.
     const bridges = new Set<number>();
@@ -105,5 +106,6 @@ describe('R49 skybridge kit clearance', () => {
     expect(trafficViolations, 'a kit box touched a traffic path envelope').toBe(0);
     expect(bridges.size, 'the kit must deliver extra spans beyond the legacy six').toBeGreaterThanOrEqual(4);
     expect(kitRows.length).toBeGreaterThan(0);
+    expect(kitRows.length, 'bridge reserve for the complete greeble vocabulary').toBeLessThanOrEqual(100);
   }, 120000);
 });

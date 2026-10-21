@@ -7,7 +7,7 @@ import retainedFixture from './fixtures/r36-retained-c6-d3-migration.json';
 
 type Receipt = typeof legacyFixture.freshCaptureProof.sourceRebindingReceipt;
 type Stage = 'open-city-t3-s1' | 'open-city-t3-s2' | 'open-city-t3-s3' | 'open-city-t4-traffic-webs'
-  | 'controls-v2-rain-integration' | 'off-corridor-flow' | 'controller-rain-integration' | 'city-lighting-continuity' | 'world-rain-continuity' | 'world-facade-selection' | 'facade-work-budget';
+  | 'controls-v2-rain-integration' | 'altitude-fog-continuity' | 'off-corridor-flow' | 'controller-rain-integration' | 'city-lighting-continuity' | 'world-rain-continuity' | 'world-facade-selection' | 'facade-work-budget';
 interface StageLineage {
   stage: Stage;
   manifestDigest: string;
@@ -305,7 +305,7 @@ describe('volume recorder stage lineage', () => {
     expect(receipts).toHaveLength(3);
     for (const receipt of receipts) {
       expect(receipt.schema).toBe('r36/t3-source-rebinding/v1');
-      expect(receipt.stage).toMatch(/^(open-city-t3-s[123]|open-city-t4-traffic-webs|city-lighting-continuity|world-rain-continuity|world-facade-selection|facade-work-budget|controls-v2-rain-integration|off-corridor-flow|controller-rain-integration)$/);
+      expect(receipt.stage).toMatch(/^(open-city-t3-s[123]|open-city-t4-traffic-webs|city-lighting-continuity|world-rain-continuity|world-facade-selection|facade-work-budget|controls-v2-rain-integration|altitude-fog-continuity|off-corridor-flow|controller-rain-integration)$/);
       expect(receipt.currentManifestDigest).toBe(s1Digest);
       expect(receipt.verification.freshProcesses).toBe(2);
       expect(receipt.verification.equalBytes).toBe(true);
@@ -677,6 +677,10 @@ const expectedRegistryFamilies = {
     scope: 'stage', stage: 'controls-v2-rain-integration', previous: 'open-city-t4-traffic-webs',
     priorDigest: '3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53',
     paths: ['src/render/atmosphere.ts', 'src/render/city.ts', 'src/render/scene.ts', 'src/render/volumeFog.ts'],
+  },
+  'altitude-fog-continuity': {
+    scope: 'stage', stage: 'altitude-fog-continuity', previous: 'controls-v2-rain-integration',
+    paths: ['src/render/volumeFog.ts'],
   },
   't4-controls': {
     scope: 'delta',

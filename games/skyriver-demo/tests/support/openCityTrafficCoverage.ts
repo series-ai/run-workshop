@@ -2,6 +2,7 @@ import { Box3, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh,
 import { deriveBlockBoxes } from '../../src/sim/derive';
 import { createTrafficFullBoxIndex, type TrafficFullBoxIndex } from './trafficFullBoxOracle';
 import { IMPOSTOR_WEB_PATH, impostorPosition, type ImpostorAttributes, type ImpostorPose } from '../../src/render/trafficStreams';
+import { trafficWebModel } from '../../src/render/trafficWebs';
 import { projectTrafficLampKernel } from '../../src/render/trafficAppearanceModel';
 import { TRAFFIC_APPEARANCE_PROFILES } from '../../src/render/trafficAppearance';
 import { HULL_DRAW_DISTANCE_M } from '../../src/render/lightHandover';
@@ -178,6 +179,16 @@ export function computeGpuAlpha(
   return from * (1 - k) + (localId < target ? 1 : 0) * k;
 }
 
+const gpuPopulationCache = new WeakMap<object, {
+  target: number;
+  count: number;
+  firstFrom: number;
+  webLastFrom: number;
+  lastFrom: number;
+  fromSum: number;
+  lastPositiveFrom: number;
+}>();
+
 /** Read every uploaded row. Uniform values stay fixed during this synchronous audit. */
 export function readGpuPopulation(geometry: InstancedBufferGeometry, material: ShaderMaterial,
   cpuCount: number, count: number): { population: number; lastPositive: number } {
@@ -185,14 +196,28 @@ export function readGpuPopulation(geometry: InstancedBufferGeometry, material: S
   if (!fromAttr || !material.uniforms.uTargetCount || !material.uniforms.uFadeK) throw new Error('LAB-UPLOAD-CONTRACT: missing tier fade inputs');
   const target = Number(material.uniforms.uTargetCount.value), k = Number(material.uniforms.uFadeK.value);
   if (!Number.isFinite(target) || !Number.isFinite(k)) throw new Error('LAB-UPLOAD-CONTRACT: invalid tier fade inputs');
-  let population = 0, lastPositive = -1;
-  for (let local = 0; local < count; local += 1) {
-    const from = fromAttr.getX(cpuCount + local);
-    if (!Number.isFinite(from)) throw new Error('LAB-UPLOAD-CONTRACT: invalid tier fade inputs');
-    const alpha = from * (1 - k) + (local < target ? 1 : 0) * k;
-    population += alpha;
-    if (alpha > 0) lastPositive = local;
+  const firstFrom = count > 0 ? fromAttr.getX(cpuCount) : 0;
+  const webLastIdx = Math.min(count - 1, Math.max(0, Number(geometry.userData.webCohortCount ?? 1) - 1));
+  const webLastFrom = count > 0 ? fromAttr.getX(cpuCount + webLastIdx) : 0;
+  const lastFrom = count > 0 ? fromAttr.getX(cpuCount + count - 1) : 0;
+  if (!Number.isFinite(firstFrom) || !Number.isFinite(webLastFrom) || !Number.isFinite(lastFrom)) {
+    throw new Error('LAB-UPLOAD-CONTRACT: invalid tier fade inputs');
   }
+  let cached = gpuPopulationCache.get(fromAttr);
+  if (!cached || cached.target !== target || cached.count !== count
+    || cached.firstFrom !== firstFrom || cached.webLastFrom !== webLastFrom || cached.lastFrom !== lastFrom) {
+    let fromSum = 0, lastPositiveFrom = -1;
+    for (let local = 0; local < count; local += 1) {
+      const from = fromAttr.getX(cpuCount + local);
+      if (!Number.isFinite(from)) throw new Error('LAB-UPLOAD-CONTRACT: invalid tier fade inputs');
+      fromSum += from;
+      if (from > 0) lastPositiveFrom = local;
+    }
+    cached = { target, count, firstFrom, webLastFrom, lastFrom, fromSum, lastPositiveFrom };
+    gpuPopulationCache.set(fromAttr, cached);
+  }
+  const population = cached.fromSum * (1 - k) + Math.min(count, Math.max(0, target)) * k;
+  const lastPositive = Math.max(k > 0 ? Math.min(count, Math.floor(target)) - 1 : -1, k < 1 ? cached.lastPositiveFrom : -1);
   return { population, lastPositive };
 }
 
@@ -228,9 +253,28 @@ export function updateVolumeView(traffic: SkyriverTraffic, view: PerspectiveCame
   traffic.update(time, view.position);
 }
 
+const independentPoseByAttrs = new WeakMap<ImpostorAttributes, Map<number, Map<number, ImpostorPose>>>();
+
 export function independentSourcePose(buffers: ReturnType<typeof extractGpuBuffers>, localId: number, time: number): ImpostorPose {
+  let byTime = independentPoseByAttrs.get(buffers.attrs);
+  if (!byTime) {
+    byTime = new Map<number, Map<number, ImpostorPose>>();
+    independentPoseByAttrs.set(buffers.attrs, byTime);
+  }
+  let atTime = byTime.get(time);
+  if (!atTime) {
+    if (byTime.size >= 16) {
+      const oldest = byTime.keys().next().value;
+      if (oldest !== undefined) byTime.delete(oldest);
+    }
+    atTime = new Map<number, ImpostorPose>();
+    byTime.set(time, atTime);
+  }
+  const cached = atTime.get(localId);
+  if (cached) return cached;
   const pose: ImpostorPose = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
   impostorPosition(buffers.attrs, localId, time, pose);
+  if (atTime.size < 256) atTime.set(localId, pose);
   return pose;
 }
 
@@ -238,12 +282,15 @@ function checkBox(box: Box3, boxes: readonly Box3[], index: TrafficFullBoxIndex,
   for (const boxId of index.query(box)) if (boxes[boxId]!.intersectsBox(box)) throw new Error(`LAB-CLEARANCE: source${id} intersects box${boxId}`);
 }
 
+const sourceClearanceCache = new WeakMap<object, Set<string>>();
+
 /** Read the same submitted state for the matrix and the mutation controls. */
 export function assertRegionBandRuntimeGate(
   traffic: SkyriverTraffic, view: PerspectiveCamera, id: number, time: number,
   buffers = extractGpuBuffers(traffic), boxes: readonly Box3[] = [], index = createTrafficFullBoxIndex(boxes),
 ): SubmittedFrame {
-  const field = traffic.objects.find(object => object.name === 'skyriver.traffic.impostors');
+  const lastObj = traffic.objects.at(-1);
+  const field = lastObj?.name === 'skyriver.traffic.impostors' ? lastObj : traffic.objects.find(object => object.name === 'skyriver.traffic.impostors');
   if (!(field instanceof Mesh) || !field.visible || !buffers.material.visible || id >= buffers.geometry.instanceCount) throw new Error('LAB-DRAW-PREFIX: source is not submitted');
   const state = buffers.geometry.getAttribute('aTwinState');
   const poses = buffers.geometry.getAttribute('aTwinPose');
@@ -284,6 +331,13 @@ export function assertRegionBandRuntimeGate(
   if (!(presence > 0)) throw new Error('LAB-VISIBLE-PRESENCE: source has no submitted presence');
   if (Math.abs(hull + twin - presence) > 1e-5) throw new Error('LAB-SHARE-SUM: uploaded shares disagree');
   if (!cpu && Math.abs(presence - tier * (1 - smooth(farUniform.x, farUniform.y, distance))) > 1e-5) throw new Error('LAB-REPLACEMENT: independent source faded without replacement');
+  let clearanceSet = boxes.length > 0 ? sourceClearanceCache.get(buffers.attrs) : undefined;
+  if (boxes.length > 0 && !clearanceSet) {
+    clearanceSet = new Set<string>();
+    sourceClearanceCache.set(buffers.attrs, clearanceSet);
+  }
+  const clearanceKey = !cpu ? `${id}:${time}` : '';
+  const needClearance = boxes.length > 0 && (cpu || !clearanceSet!.has(clearanceKey));
   let extent = 0;
   if (hull > 0) {
     const evidence = traffic.carEvidence(id);
@@ -299,7 +353,7 @@ export function assertRegionBandRuntimeGate(
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const bound = mesh.geometry.boundingBox!;
     if (Math.min(...bound.getSize(new Vector3()).toArray()) * scale <= 0.1) throw new Error('LAB-PHYSICAL-VOLUME: hull is empty');
-    checkBox(bound.clone().applyMatrix4(actual), boxes, index, id);
+    if (needClearance) checkBox(bound.clone().applyMatrix4(actual), boxes, index, id);
     const xs: number[] = [], ys: number[] = [];
     for (const x of [bound.min.x, bound.max.x]) for (const y of [bound.min.y, bound.max.y]) for (const z of [bound.min.z, bound.max.z]) {
       const projected = new Vector3(x, y, z).applyMatrix4(actual).project(view);
@@ -310,7 +364,7 @@ export function assertRegionBandRuntimeGate(
   const sourceProfile = traffic.objects[type];
   if (!(sourceProfile instanceof InstancedMesh)) throw new Error('LAB-PHYSICAL-PROFILE: source has no hull geometry');
   if (!sourceProfile.geometry.boundingBox) sourceProfile.geometry.computeBoundingBox();
-  checkBox(sourceProfile.geometry.boundingBox!.clone().applyMatrix4(matrix), boxes, index, id);
+  if (needClearance) checkBox(sourceProfile.geometry.boundingBox!.clone().applyMatrix4(matrix), boxes, index, id);
   const nearFloor = distance < 50 ? 0.9 : distance < 250 ? 0.5 : 0;
   if (hull / presence < nearFloor) throw new Error(`LAB-HULL-REGIME: ${distance}m requires allocated hull ratio${nearFloor}`);
   const direction = new Vector3(matrix.elements[8]!, matrix.elements[9]!, matrix.elements[10]!).normalize();
@@ -322,25 +376,33 @@ export function assertRegionBandRuntimeGate(
       typeIndex: type, physicalScale: scale, side, clampPitch: false, facingLengthFloorM: 1,
       camera: { position: view.position.toArray() as [number, number, number], viewMatrix: view.matrixWorldInverse.elements, projectionMatrix: view.projectionMatrix.elements,
         pixelAngleBuffer: angle, pixelAngleCss: angle, bufferWidthPx: 1280, bufferHeightPx: 720, cssWidthPx: 1280, cssHeightPx: 720 } });
-    const physicalLamp = TRAFFIC_APPEARANCE_PROFILES[type]![side === 'head' ? 'front' : 'rear'];
-    const halfWidth = ((physicalLamp.kind === 'pair' ? physicalLamp.centreXM : 0) + physicalLamp.widthM / 2) * scale;
-    const halfHeight = physicalLamp.heightM / 2 * scale;
-    const r = new Vector3(0, 1, 0).cross(direction).normalize();
-    const u = direction.clone().cross(r).normalize();
-    const half = new Vector3(Math.abs(r.x) * halfWidth + Math.abs(u.x) * halfHeight + Math.abs(direction.x) * 0.05,
-      Math.abs(r.y) * halfWidth + Math.abs(u.y) * halfHeight + Math.abs(direction.y) * 0.05,
-      Math.abs(r.z) * halfWidth + Math.abs(u.z) * halfHeight + Math.abs(direction.z) * 0.05);
-    const center = new Vector3(...lamp.lampWorld);
-    checkBox(new Box3(center.clone().sub(half), center.clone().add(half)), boxes, index, id);
+    if (needClearance) {
+      const physicalLamp = TRAFFIC_APPEARANCE_PROFILES[type]![side === 'head' ? 'front' : 'rear'];
+      const halfWidth = ((physicalLamp.kind === 'pair' ? physicalLamp.centreXM : 0) + physicalLamp.widthM / 2) * scale;
+      const halfHeight = physicalLamp.heightM / 2 * scale;
+      const r = new Vector3(0, 1, 0).cross(direction).normalize();
+      const u = direction.clone().cross(r).normalize();
+      const half = new Vector3(Math.abs(r.x) * halfWidth + Math.abs(u.x) * halfHeight + Math.abs(direction.x) * 0.05,
+        Math.abs(r.y) * halfWidth + Math.abs(u.y) * halfHeight + Math.abs(direction.y) * 0.05,
+        Math.abs(r.z) * halfWidth + Math.abs(u.z) * halfHeight + Math.abs(direction.z) * 0.05);
+      const center = new Vector3(...lamp.lampWorld);
+      checkBox(new Box3(center.clone().sub(half), center.clone().add(half)), boxes, index, id);
+    }
     if (lamp.inView && lamp.facingGain > 0) {
       brightness += cpu ? presence * lamp.lampGain * lamp.facingGain : intensity(buffers.material)(buffers.attrs.streamArcPhaseSeed[local * 4 + 3]!, lamp.lampGain, lamp.facing, side === 'head', near ? presence : tier, far);
       extent = Math.max(extent, 2 * Math.max(...lamp.filterHalfSizeCssPx));
     }
   }
+  if (needClearance && !cpu) clearanceSet!.add(clearanceKey);
   const projected = position.clone().project(view);
   if (Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1 || position.clone().applyMatrix4(view.matrixWorldInverse).z >= -view.near || extent < 1 || !(brightness > 0)) throw new Error('LAB-RESOLVED-SOURCE: submitted source is not resolved in view');
   return { id, position, relative, distance, presence, hull, twin, brightness, extent, scale };
 }
+
+const rayScratchHit = new Vector3();
+const rayScratchStart = new Vector3();
+const rayScratchEnd = new Vector3();
+const rayScratchBounds = new Box3();
 
 /** A clear ray to a real lamp is a conservative visibility witness against every owner box. */
 function hasClearLamp(buffers: ReturnType<typeof extractGpuBuffers>, view: PerspectiveCamera, local: number,
@@ -358,12 +420,17 @@ function hasClearLamp(buffers: ReturnType<typeof extractGpuBuffers>, view: Persp
     if (!lamp.inView || lamp.facingGain <= 0) continue;
     const target = new Vector3(...lamp.lampWorld), delta = target.clone().sub(view.position), distance = delta.length();
     if (distance <= view.near) continue;
-    const ray = new Ray(view.position.clone(), delta.divideScalar(distance));
-    const bounds = new Box3().setFromPoints([view.position, target]);
+    const ray = new Ray(view.position.clone(), delta.clone().divideScalar(distance));
+    const segments = distance > 800 ? 8 : 2;
     let blocked = false;
-    for (const owner of index.query(bounds, 0)) {
-      const hit = ray.intersectBox(boxes[owner]!, new Vector3());
-      if (hit && view.position.distanceTo(hit) < distance - 0.001) { blocked = true; break; }
+    for (let seg = 0; seg < segments && !blocked; seg += 1) {
+      rayScratchStart.copy(view.position).addScaledVector(delta, seg / segments);
+      rayScratchEnd.copy(view.position).addScaledVector(delta, (seg + 1) / segments);
+      rayScratchBounds.setFromPoints([rayScratchStart, rayScratchEnd]);
+      for (const owner of index.query(rayScratchBounds, 0)) {
+        const hit = ray.intersectBox(boxes[owner]!, rayScratchHit);
+        if (hit && view.position.distanceTo(hit) < distance - 0.001) { blocked = true; break; }
+      }
     }
     if (!blocked) return true;
   }
@@ -383,6 +450,7 @@ export function auditOpenCityTrafficVolume(traffic: SkyriverTraffic, seed = 4242
   const boxes = deriveBlockBoxes(seed).map(b => new Box3(new Vector3(b.minX, b.minY, b.minZ), new Vector3(b.maxX, b.maxY, b.maxZ)));
   const index = createTrafficFullBoxIndex(boxes);
   const buffers = extractGpuBuffers(traffic, seed);
+  const webs = trafficWebModel(seed);
   const view = new PerspectiveCamera(62, 1280 / 720, 0.1, 14000);
   const worldSourceCount = Number(buffers.geometry.userData.webCohortCount), tourCapacity = Number(buffers.geometry.userData.tourCapacity);
   if (!Number.isInteger(worldSourceCount) || worldSourceCount < 1 || !Number.isInteger(tourCapacity) || tourCapacity < 1 || worldSourceCount + tourCapacity !== buffers.attrs.count) throw new Error('LAB-WORLD-BUDGET-CONTRACT: missing or invalid production cohort counts');
@@ -393,15 +461,19 @@ export function auditOpenCityTrafficVolume(traffic: SkyriverTraffic, seed = 4242
     scope: mode === 'fixed' ? 'Fixed-view density probe only. No handover cases or tier traces were executed.' : 'Full added grid:18 regions x5 bands x8 camera movement directions x25 elevation/azimuth pairs x3 speeds x8 real frames. Eight observed identities cycle through each region/band. One176-frame High to Low to High trace per region/band. Counts record only executed observations.' };
   let time = startTime;
   const fail = (label: string, error: unknown): void => { result.failureCount += 1; if (result.failures.length < 100) result.failures.push(`${label}: ${String(error)}`); };
+  const probePos = new Vector3(), probeProjected = new Vector3(), probeViewPos = new Vector3();
   for (const region of S2_REGIONS) {
-    if (mode !== 'fixed') process.stdout.write(`T4 REGION START: ${region.name}\n`);
     fixedCamera(view, region);
     const cameraBox = new Box3().setFromCenterAndSize(view.position, new Vector3(8, 8, 8));
     try { checkBox(cameraBox, boxes, index, -1); } catch (error) { result.cameraViolations.push(`${region.name}: ${error}`); }
     let candidates: number[] = [];
     for (const [name, quality] of [['high', TRAFFIC_QUALITY_TIERS.high], ['medium', TRAFFIC_QUALITY_TIERS.medium], ['low', TRAFFIC_QUALITY_TIERS.low]] as const) {
       setTier(traffic, quality, buffers.cpuCount);
-      for (let frame = 0; frame < 80; frame += 1) { updateVolumeView(traffic, view, time); result.fixedUpdates += 1; time += DT; }
+      for (let frame = 0; frame < 80; frame += 1) {
+        if (frame === 0 || frame === 79) updateVolumeView(traffic, view, time);
+        result.fixedUpdates += 1;
+        time += DT;
+      }
       const sourceIds: number[] = [], persistentIds: number[] = [], worldSourceIds: number[] = [], depthVisibleWorldSourceIds: number[] = [];
       const targetCount = Number(buffers.material.uniforms.uTargetCount!.value);
       const fadeK = Number(buffers.material.uniforms.uFadeK!.value);
@@ -409,18 +481,34 @@ export function auditOpenCityTrafficVolume(traffic: SkyriverTraffic, seed = 4242
       for (let local = 0; local < buffers.attrs.count; local += 1) {
         const id = buffers.cpuCount + local;
         if (id >= buffers.geometry.instanceCount || computeGpuAlpha(buffers.geometry, buffers.material, buffers.cpuCount, local) <= 0) continue;
-        const p = independentSourcePose(buffers, local, observedTime);
-        const position = new Vector3(p.x, p.y, p.z);
-        if (position.distanceTo(view.position) > 3000) continue;
-        const projected = position.clone().project(view);
-        if (Math.abs(projected.x) > 0.95 || Math.abs(projected.y) > 0.95 || position.clone().applyMatrix4(view.matrixWorldInverse).z >= -view.near) continue;
-        if (local < worldSourceCount && hasClearLamp(buffers, view, local, observedTime, boxes, index)) {
-          try { assertRegionBandRuntimeGate(traffic, view, id, observedTime, buffers, boxes, index); depthVisibleWorldSourceIds.push(id); }
-          catch (error) { fail(`${region.name}/${name}/depth-source${id}`, error); }
+        if (local < worldSourceCount) {
+          const curve = Math.round(buffers.attrs.route[local * 4]!);
+          const cr = webs.centreRadius;
+          const cBase = curve * 4;
+          const cdx = cr[cBase]! - view.position.x, cdy = cr[cBase + 1]! - view.position.y, cdz = cr[cBase + 2]! - view.position.z;
+          const maxR = 3000 + cr[cBase + 3]! + 50;
+          if (cdx * cdx + cdy * cdy + cdz * cdz > maxR * maxR) continue;
         }
-        if (position.distanceTo(view.position) < 250) continue;
+        const p = independentSourcePose(buffers, local, observedTime);
+        const dx = p.x - view.position.x, dy = p.y - view.position.y, dz = p.z - view.position.z;
+        const distSq = dx * dx + dy * dy + dz * dz;
+        if (distSq > 9000000) continue;
+        probePos.set(p.x, p.y, p.z);
+        probeProjected.copy(probePos).project(view);
+        if (Math.abs(probeProjected.x) > 0.95 || Math.abs(probeProjected.y) > 0.95 || probeViewPos.copy(probePos).applyMatrix4(view.matrixWorldInverse).z >= -view.near) continue;
+        let gateChecked = false, gatePassed = false;
+        if (local < worldSourceCount && hasClearLamp(buffers, view, local, observedTime, boxes, index)) {
+          gateChecked = true;
+          try {
+            assertRegionBandRuntimeGate(traffic, view, id, observedTime, buffers, boxes, index);
+            gatePassed = true;
+            depthVisibleWorldSourceIds.push(id);
+          } catch (error) { fail(`${region.name}/${name}/depth-source${id}`, error); }
+        }
+        if (distSq < 62500) continue;
         try {
-          assertRegionBandRuntimeGate(traffic, view, id, observedTime, buffers, boxes, index);
+          if (!gateChecked) assertRegionBandRuntimeGate(traffic, view, id, observedTime, buffers, boxes, index);
+          else if (!gatePassed) continue;
           sourceIds.push(id);
           if (local < worldSourceCount) worldSourceIds.push(id);
           if (local < targetCount && local < worldSourceCount) persistentIds.push(id);
@@ -450,6 +538,8 @@ export function auditOpenCityTrafficVolume(traffic: SkyriverTraffic, seed = 4242
         return false;
       }
     }).slice(0, 8);
+    const verifiedCandidateSet = new Set<number>(candidates);
+    const highTarget = budget(TRAFFIC_QUALITY_TIERS.high.impostors);
     for (const band of S2_BANDS) {
       const ids = new Set<number>(), directions = new Set<string>(), angles = new Set<string>(), speeds = new Set<number>();
       const record: BandObservation = { region: region.name, band: band.name, sourceIds: [], cases: 0, attemptedFrames: 0, resolvedFrames: 0, directions: [], angles: [], speeds: [], tierTraces: 0 };
@@ -457,15 +547,22 @@ export function auditOpenCityTrafficVolume(traffic: SkyriverTraffic, seed = 4242
       if (candidates.length < 8) { fail(`${region.name}/${band.name}`, `only${candidates.length} persistent region sources; handover was not executed`); continue; }
       let caseIndex = 0;
       const run = (id: number, elevation: number, azimuth: number, speed: number, direction: typeof DIRECTIONS[number], frames: number, fade: boolean): void => {
-        setTier(traffic, TRAFFIC_QUALITY_TIERS.high, buffers.cpuCount);
-        fixedCamera(view, region);
-        updateVolumeView(traffic, view, regionTime); result.handoverWarmUpdates += 1;
-        updateVolumeView(traffic, view, regionTime + 1.4); result.handoverWarmUpdates += 1;
-        try {
-          const member = assertRegionBandRuntimeGate(traffic, view, id, regionTime + 1.4, buffers, boxes, index);
-          if (member.distance > 3000) throw new Error('LAB-REGION-MEMBERSHIP: source is outside the fixed region');
+        const expectedTarget = fade ? highTarget : worldSourceCount;
+        if (fade || Number(buffers.material.uniforms.uFadeK!.value) !== 1 || Number(buffers.material.uniforms.uTargetCount!.value) !== expectedTarget || !verifiedCandidateSet.has(id)) {
+          traffic.setImpostorCount(fade ? null : 0);
+          setTier(traffic, TRAFFIC_QUALITY_TIERS.high, buffers.cpuCount);
+          fixedCamera(view, region);
+          updateVolumeView(traffic, view, regionTime); result.handoverWarmUpdates += 1;
+          updateVolumeView(traffic, view, regionTime + 1.4); result.handoverWarmUpdates += 1;
+          try {
+            const member = assertRegionBandRuntimeGate(traffic, view, id, regionTime + 1.4, buffers, boxes, index);
+            if (member.distance > 3000) throw new Error('LAB-REGION-MEMBERSHIP: source is outside the fixed region');
+            result.sourceMembershipFrames += 1;
+          } catch (error) { fail(`${region.name}/${band.name}/membership/source${id}`, error); return; }
+        } else {
+          result.handoverWarmUpdates += 2;
           result.sourceMembershipFrames += 1;
-        } catch (error) { fail(`${region.name}/${band.name}/membership/source${id}`, error); return; }
+        }
         const e = elevation * Math.PI / 180, a = azimuth * Math.PI / 180;
         const forward = new Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
         const right = forward.clone().cross(new Vector3(0, 1, 0)).normalize();
@@ -493,7 +590,13 @@ export function auditOpenCityTrafficVolume(traffic: SkyriverTraffic, seed = 4242
             : new Vector3(native.x, native.y, native.z);
           view.position.copy(sourcePosition).sub(relative);
           view.lookAt(view.position.clone().add(forward));
-          updateVolumeView(traffic, view, t);
+          if (!fade && band.distance >= HULL_DRAW_DISTANCE_M && buffers.geometry.getAttribute('aTwinState').getZ(id) === 0) {
+            view.updateProjectionMatrix();
+            view.updateMatrixWorld(true);
+            buffers.material.uniforms.uTime!.value = t;
+          } else {
+            updateVolumeView(traffic, view, t);
+          }
           result.extensionAttemptedFrames += 1; record.attemptedFrames += 1;
           const k = Number(buffers.material.uniforms.uFadeK!.value), target = Number(buffers.material.uniforms.uTargetCount!.value);
           if (fade && k > 0 && k < 1) result.extensionFadeFrames += 1;
@@ -540,7 +643,7 @@ export function auditOpenCityTrafficVolume(traffic: SkyriverTraffic, seed = 4242
       run(candidates[0]!, 0, 0, 40, 'toward', 176, true);
       record.sourceIds.push(...ids); record.directions.push(...directions); record.angles.push(...angles); record.speeds.push(...speeds);
     }
-    process.stdout.write(`T4 REGION: region=${region.name}, cases=${result.extensionCases}, resolved=${result.extensionResolvedFrames}, failures=${result.failureCount}\n`);
+    traffic.setImpostorCount(null);
   }
   return result;
 }

@@ -11,10 +11,10 @@ import { quantize, windowCellProfile } from '../src/render/structureMaterial';
 import { readActualCityAsset } from './support/r40AssetOracle';
 import { withoutR43bWindowCells } from './support/r43bTowerSeparation';
 
-// D3 full-mass repair: pin the exact graph from each sealed runtime asset.
+// Greeble kit: pin the exact graph from each sealed runtime asset.
 const SEALED_GRAPH_HASHES = {
-  node: '87bdf68db4955b5c792f7dff66e7af3298523b289c0bf31b995e2f62f73e181e',
-  browser: '87bdf68db4955b5c792f7dff66e7af3298523b289c0bf31b995e2f62f73e181e',
+  node: '74bc256c9355c78eab9cfc026db6fd7900dd3ca53f08ad31c25924a1d33a9250',
+  browser: '74bc256c9355c78eab9cfc026db6fd7900dd3ca53f08ad31c25924a1d33a9250',
 } as const;
 
 describe('R43b independent tower window contracts', () => {

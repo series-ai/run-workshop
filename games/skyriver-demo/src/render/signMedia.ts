@@ -10,6 +10,7 @@ import {
   SIGN_ATLAS_HEIGHT,
   SIGN_ATLAS_WIDTH,
 } from './signAtlas';
+import { getFrameTimeline } from '../diagnostics/frameTimeline';
 
 export const MEDIA_ATLAS_WIDTH = 2048;
 export const MEDIA_ATLAS_HEIGHT = 2048;
@@ -1043,9 +1044,16 @@ export function drawMediaTile(ctx: SignMediaContext, tileIndex: number): void {
 
 /** Paint all 48 ad frames in the browser or worker. */
 export function paintSignMediaAtlas(canvas: SignMediaCanvas, size: SignMediaAtlasSize = 2048): void {
+  const timeline = getFrameTimeline();
+  const enabled = timeline.isEnabled();
+  const startMs = enabled ? performance.now() : 0;
   const ctx = initializeMediaCanvasContext(canvas, size);
   for (let tile = 0; tile < MEDIA_TILE_COUNT; tile += 1) {
     drawMediaTile(ctx, tile);
+  }
+  if (enabled) {
+    const endMs = performance.now();
+    timeline.recordEvent('signMedia:paintSignMediaAtlas', startMs, endMs, { size });
   }
 }
 
@@ -1120,7 +1128,14 @@ function paintSignMediaAtlasIncremental(
       }
 
       try {
+        const timeline = getFrameTimeline();
+        const enabled = timeline.isEnabled();
+        const startMs = enabled ? performance.now() : 0;
         drawMediaTile(ctx, tile);
+        if (enabled) {
+          const endMs = performance.now();
+          timeline.recordEvent('signMedia:drawMediaTile', startMs, endMs, { tile, size, incremental: true });
+        }
         tile += 1;
         if (tile < MEDIA_TILE_COUNT) {
           cancelScheduled = scheduleYield(step);
@@ -1217,12 +1232,15 @@ function prepareMediaInWorker(
           if (bitmap.width !== size || bitmap.height !== size) {
             throw new Error('SKYRIVER_SIGN_MEDIA_WORKER_DIMENSIONS');
           }
+          const diagnostic = getFrameTimeline();
+          const copyStart = diagnostic.isEnabled() ? performance.now() : 0;
           const canvas = document.createElement('canvas');
           canvas.width = size;
           canvas.height = size;
           const ctx = canvas.getContext('2d');
           if (ctx === null) throw new Error('SKYRIVER_SIGN_MEDIA_ATLAS_NO_2D_CONTEXT');
           ctx.drawImage(bitmap, 0, 0);
+          if (diagnostic.isEnabled()) diagnostic.recordEvent('signMedia:bitmap-copy', copyStart, performance.now(), { size });
           rejectPromise = null;
           resolve(canvas);
         } catch (err) {
@@ -1587,6 +1605,11 @@ export function createSignMediaAtlas(size: SignMediaAtlasSize = bootSizePreferen
   texture.magFilter = THREE.LinearFilter;
   texture.anisotropy = 8;
   texture.needsUpdate = true;
+  const timeline = getFrameTimeline();
+  if (timeline.isEnabled()) {
+    const uploadNowMs = performance.now();
+    timeline.recordEvent('signMedia:upload-request', uploadNowMs, uploadNowMs, { size: currentSize });
+  }
 
   const layout = deriveSignMediaLayout();
 
@@ -1678,6 +1701,11 @@ export function createSignMediaAtlas(size: SignMediaAtlasSize = bootSizePreferen
                 texture.dispose();
                 texture.image = preparedCanvas;
                 texture.needsUpdate = true;
+                const timeline = getFrameTimeline();
+                if (timeline.isEnabled()) {
+                  const uploadNowMs = performance.now();
+                  timeline.recordEvent('signMedia:upload-request', uploadNowMs, uploadNowMs, { size: nextSize });
+                }
               },
               dispose(): void {
                 if (committed || disposed) return;

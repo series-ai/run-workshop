@@ -3,7 +3,7 @@
   "reason": "Pinned math changes branch results before crown carving. Some stage dimensions change by metres. The old authoring fixture stays unchanged. The independent fit and contact rules still apply.",
   "oldFixturePath": "tests/fixtures/r36-resolved-art-before.json",
   "oldFixtureSha256": "d196e2f0feff1d5fe5bbf086d493eba2569d1dfb42c6ddfbc9f54ddfb64f88a6",
-  "boundSourceManifestDigest": "eef06a8d85acd0605880ca08f0b5e0e53941eaf6bfc6280aa52f2bb95264b476",
+  "boundSourceManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
   "boundSourceFiles": [
     {
       "path": "index.html",
@@ -237,8 +237,8 @@
     },
     {
       "path": "src/render/traffic.ts",
-      "sha256": "e90792c83892dd3b1f7adba881284352f803b5c84e4e60caa1c91b6af1cfdac2",
-      "byteLength": 264560
+      "sha256": "4f6adad4245908080e7010437cb0fdf9d675079888841db2c6e9544d8a8dc96f",
+      "byteLength": 264275
     },
     {
       "path": "src/render/trafficAppearance.ts",
@@ -247,8 +247,8 @@
     },
     {
       "path": "src/render/trafficAppearanceModel.ts",
-      "sha256": "698847aac10f9100fa57aaad98b8cf7dcf8b5def1ac0d1d4c4a19dff8e0c5f8e",
-      "byteLength": 67958
+      "sha256": "4eaff264347b698a924db3ae42ce18b56969a2a91ee7836b1f63d79282af2dcc",
+      "byteLength": 67946
     },
     {
       "path": "src/render/trafficBlockClearance.ts",
@@ -272,8 +272,8 @@
     },
     {
       "path": "src/render/trafficWebs.ts",
-      "sha256": "544e790b7a9eddc885e23e4bfcdea2d22785411ef7c0e15b48b9eb0dbe4c6558",
-      "byteLength": 75562
+      "sha256": "68c7cb2e2beac027e3008e359d11d1b99f7664b824446ae3694c287fc88b3c7b",
+      "byteLength": 73310
     },
     {
       "path": "src/render/volumeFog.ts",
@@ -11689,7 +11689,7 @@
     "freshProcesses": 2,
     "equalBytes": true,
     "equalValues": true,
-    "captureSha256": "59ce90ae0c283e8bcc08e0b107c45753bfa5a3c14613fa6167814086ba0ece06",
+    "captureSha256": "bd09c4d479461f169643b7a96b05df66549bd15cf8c30c18794207fd52cb2af6",
     "recorderSha256": "9bde73de793ea6cb330f44c424d6f2e721b41a5f269c5e00e17fc65641327e4a",
     "nativeMathControl": {
       "freshProcesses": 1,
@@ -11703,16 +11703,17 @@
     "captureSha256Scope": "Canonical source-rebound fixture envelope. The historical two-process capture remains identified by historicalCaptureSha256.",
     "sourceRebindingReceipt": {
       "schema": "r36/t3-source-rebinding/v1",
-      "stage": "off-corridor-flow",
-      "priorD3ManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
-      "priorRetainedManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
-      "currentManifestDigest": "eef06a8d85acd0605880ca08f0b5e0e53941eaf6bfc6280aa52f2bb95264b476",
-      "sourceRebindCount": 3,
+      "stage": "controls-v2-rain-integration",
+      "priorD3ManifestDigest": "3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53",
+      "priorRetainedManifestDigest": "3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53",
+      "currentManifestDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
+      "sourceRebindCount": 4,
       "sourceManifestRecordCount": 86,
       "sourceReboundPaths": [
-        "src/render/traffic.ts",
-        "src/render/trafficAppearanceModel.ts",
-        "src/render/trafficWebs.ts"
+        "src/render/atmosphere.ts",
+        "src/render/city.ts",
+        "src/render/scene.ts",
+        "src/render/volumeFog.ts"
       ],
       "idempotentRepeat": false,
       "historicalCaptureProofRetained": true,

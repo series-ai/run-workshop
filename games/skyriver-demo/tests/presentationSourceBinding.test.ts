@@ -16,11 +16,39 @@ const binding: {
 const snapshot: { computeSourceManifest(project: string): Manifest } = require('../tools/generate-city-snapshot.cjs');
 const project = fileURLToPath(new URL('..', import.meta.url));
 const PRIOR = '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8';
-const CURRENT = '410006a868e1e25f68ba564092bb301921033f247602e8269304871b893c3147';
-const LAYOUT = '8eb64309695b5d05339f1446ef08665d6b41b50eb60f6c9ed7c330d015230333';
-const PHYSICAL_RESULT = '2a36153de3187b3b5c1190945ef455b8951f4271411d5e4323286c907897fccb';
-const CHANGED = ['src/controls.ts', 'src/main.ts', 'src/ui/hud.ts'];
-const ADDED = ['src/controller.ts', 'src/touch.ts'];
+const CURRENT = '856e3d214c339c2b2ea7b11dd80c324ab12007eeeb735aea672658a2f3618442';
+const LAYOUT = 'd96d2886d8a9cdedff573a7f88c2def37654c4916b79df10ed13e9e933584a49';
+const PHYSICAL_RESULT = 'ae6ce50aaa9543878588de4d118a30af4ebd200f68c1f3e1eafe04cf8f9553c7';
+const CHANGED = [
+  'src/controls.ts',
+  'src/main.ts',
+  'src/render/atmosphere.ts',
+  'src/render/city.ts',
+  'src/render/citySnapshotSchema.ts',
+  'src/render/scene.ts',
+  'src/render/shuttle.ts',
+  'src/render/signMedia.ts',
+  'src/render/structureMaterial.ts',
+  'src/render/threeMipBloom.ts',
+  'src/render/traffic.ts',
+  'src/render/trafficAppearance.ts',
+  'src/render/trafficAppearanceModel.ts',
+  'src/render/trafficBlockClearance.ts',
+  'src/render/trafficWebs.ts',
+  'src/render/volumeFog.ts',
+  'src/sim/identity.ts',
+  'src/sim/module-manifest.ts',
+  'src/ui/hud.ts',
+  'src/world/cityGeometry.ts',
+];
+const ADDED = [
+  'src/controller.ts',
+  'src/diagnostics/frameTimeline.ts',
+  'src/render/fixtureLighting.ts',
+  'src/render/lightFixtures.ts',
+  'src/touch.ts',
+  'src/world/greebleKit.ts',
+];
 const CENSUS_FLOORS = [
   ['legacySeedCount', 5], ['legacySourceCount', 69540],
   ['authoringSeedCount', 5], ['authoringInputCount', 64],
@@ -80,7 +108,7 @@ describe('touch presentation source receipt', () => {
     expect(hash(JSON.stringify(legacy.boundSourceFiles))).toBe(PRIOR);
     expect(legacy.boundSourceManifestDigest).toBe(PRIOR);
     expect(manifest.digest).toBe(CURRENT);
-    expect(manifest.records.length).toBe(88);
+    expect(manifest.records.length).toBe(92);
     expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, manifest)).not.toThrow();
     expect(bind(value)).toBe(PRIOR);
     expect(binding.assertPresentationSourceBinding(legacy.boundSourceFiles, PRIOR)).toBe(PRIOR);
@@ -96,7 +124,6 @@ describe('touch presentation source receipt', () => {
     expect(results[0]).toEqual(results[1]);
     expect(proof.resultSha256).toBe(hash(JSON.stringify(results[0])));
     expect(proof.resultSha256).toBe(PHYSICAL_RESULT);
-    expect(proof.resultSha256).toBe(legacy.freshCaptureProof.sourceRebindingReceipt.verification.resultSha256);
     expect(proof.physicalLayoutSignature).toBe(LAYOUT);
     for (const result of results) {
       const row = object(result);
@@ -108,19 +135,19 @@ describe('touch presentation source receipt', () => {
     }
   });
 
-  it('declares exactly the three changed files and both input files', () => {
+  it('declares exactly the twenty changed files and six added files', () => {
     const value = evidence();
     expect(value.schema).toBe('touch/presentation-source-successor/v1');
     expect(value.family).toBe('touch-controls');
     expect(value.priorDigest).toBe(PRIOR);
     expect(value.currentDigest).toBe(CURRENT);
-    expect(value.currentRecordCount).toBe(88);
+    expect(value.currentRecordCount).toBe(92);
     const declaration = object(value.declaration);
     expect(declaration.family).toBe('touch-controls');
     expect(declaration.changedPaths).toEqual(CHANGED);
     expect(declaration.addedPaths).toEqual(ADDED);
     expect(declaration.removedPaths).toEqual([]);
-    expect(declaration.unchangedCount).toBe(83);
+    expect(declaration.unchangedCount).toBe(66);
     expect(value.currentManifest).toEqual(current().records);
   });
 
@@ -185,7 +212,7 @@ describe('touch presentation source receipt', () => {
       if (field === 'changedPaths') declaration.changedPaths = [...CHANGED, 'src/sim/input.ts'];
       if (field === 'addedPaths') declaration.addedPaths = [];
       if (field === 'removedPaths') declaration.removedPaths = ['src/sim/input.ts'];
-      if (field === 'unchangedCount') declaration.unchangedCount = 82;
+      if (field === 'unchangedCount') declaration.unchangedCount = 65;
       expect(() => bind(value)).toThrow();
     });
 

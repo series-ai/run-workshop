@@ -55,6 +55,52 @@ Run the full `npm test` suite before you merge a traffic change. Run
 `npm run typecheck` and `npm run build`. Regenerate both sealed snapshots
 after source changes. Keep browser evidence outside Git.
 
+## Searchlight fixtures
+
+Five local searchlights have visible lamp heads. Two lamps use masts. Two lamps
+use wall brackets at finite ledge edges. One lamp hangs below a gantry. Seeded
+placement uses the sealed city surfaces and keeps the hardware clear of other
+structures.
+
+One instanced trim batch draws 45 boxes. Each lamp has a lens, a stepped
+housing, a mounting foot, and two support members. The head follows the actual
+beam axis. One source power controls the lens, fog scatter, and soft surface
+light. Bloom gives each lens a small halo.
+
+Run `npm test -- tests/lightFixtures.test.ts tests/fixtureLightShader.test.ts`
+for fixture alignment, exact allocations, mount contact, power response, and
+shader checks. The alignment limits are 0.002 m and 0.05 degrees. The browser
+capture must also show a fixture in the pilot view. Use the validated R43 crop
+and detector for the Low black floor and neon retention.
+
+After renderer source changes, regenerate both sealed snapshots. Rebind their
+source metadata with
+`node tools/record-volume-migrations.cjs open-city-t5-light-fixtures`.
+This stage permits only the declared lighting sources. It preserves the
+historical geometry values and checks two fresh processes. Simulation changes
+still need the D3 identity procedure.
+
+### Frame cost and movement diagnostics
+
+Run the frame cost budget and movement tools from `games/skyriver-demo`:
+
+```sh
+node tools/render-evidence/frametime.cjs ../../scratch/performance/frametime
+node tools/render-evidence/movement.cjs ../../scratch/performance/movement-before 1.25 high
+node tools/render-evidence/movement.cjs ../../scratch/performance/movement-after 1.25 high ../../scratch/performance/movement-before/trace.json
+```
+
+The budget tool checks all three tiers at DPR 1.0 and 1.25. GPU timer queries
+measure the render pass. CPU render submission is a separate measurement.
+Do not add CPU and GPU quantiles. The movement tool uses the same recorded
+path for static, time, camera, player, and full-motion comparisons.
+
+For renderer source changes, regenerate both snapshots. Then run
+`tools/record-render-source-rebind.cjs` with one `--allow` argument for each
+exact changed source path. This appends a source receipt and keeps the D3
+fixtures unchanged. The recorder rejects simulation, world, dependency, and
+configuration changes. Those changes need their own migration procedure.
+
 ## Visual reference (README-only credit)
 
 The visual bar is inspired by the Megacity demo (Unity GDC 2019 / Three.js

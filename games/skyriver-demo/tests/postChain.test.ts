@@ -992,9 +992,10 @@ describe('R23 volume fog pass', () => {
     expect(evidence.volumeSize).toEqual(pass.stats().volumeSize);
     expect(evidence.shaderFingerprint).toMatch(/^[0-9a-f]{8}$/);
     expect(evidence.limits.join(' ')).toMatch(/not exact ground truth/);
-    // Stated, because it is the easiest thing here to overclaim: the history resets on any camera
-    // matrix change and the jitter phase advances every integration, so in flight every frame is
-    // a single-phase result. Frozen-frame convergence is not evidence for motion.
+    // Normal volume integration uses continuous world-endpoint phase with no frame or screen seed.
+    // Cone samples share this phase.
+    // The history resets on any camera matrix change.
+    // Frozen-frame convergence does not prove stability in motion.
     expect(evidence.limits.join(' ')).toMatch(/Frozen-frame convergence is NOT flight evidence/);
     expect(evidence.limits.join(' ')).toMatch(/moving-camera capture/);
     // And the reference itself is not yet GPU-verified in this round.

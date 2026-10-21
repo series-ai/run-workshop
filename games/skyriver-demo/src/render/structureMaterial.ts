@@ -5,6 +5,7 @@
  * R25 structure material & interior stages.
  */
 
+import { getFrameTimeline } from '../diagnostics/frameTimeline';
 import { interiorDepthWeight, SKYRIVER_INTERIOR_FADE } from './interiorResponse.js';
 import { CANYON_LOOP_LENGTH_M } from './canyonWarp.js';
 import {
@@ -893,6 +894,9 @@ export function createCorridorProbeRing(seed = 424242): CorridorProbeRing {
   ]);
 
   function sampleL0L1(routeV: number, tier?: string) {
+    const diagnostic = getFrameTimeline();
+    const sampleStart = diagnostic.isEnabled() ? performance.now() : 0;
+    try {
     if (tier === "low") {
       return { L0: globalL0, L1: globalL1 };
     }
@@ -915,6 +919,9 @@ export function createCorridorProbeRing(seed = 424242): CorridorProbeRing {
       st0.L1[2] * (1 - alpha) + st1.L1[2] * alpha,
     ];
     return { L0, L1 };
+    } finally {
+      if (diagnostic.isEnabled()) diagnostic.addPhaseCost('probeRingCostMs', performance.now() - sampleStart);
+    }
   }
 
   function sample(routeV: number, normalY: number, tier?: string): readonly [number, number, number] {

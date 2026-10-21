@@ -180,7 +180,7 @@ function createTrace(api, bounds, oldBounds, checkpointPose) {
   });
   const input = Object.freeze({ throttle: 0, yawRate: 0, pitchRate: 0, boost: true, modeToggle: false });
   const massTopY = config.boxes.reduce((highest, component) => Math.max(highest, component.maxY), -Infinity);
-  if (config.boxes.length !== 21150) throw Error('Authoritative component count differs from the flight proof contract.');
+  if (config.boxes.length !== 22112) throw Error('Authoritative component count differs from the flight proof contract.');
   if (massTopY < 9359 || massTopY > 9359.01) throw Error('Authoritative physical mass top differs from the flight proof contract: ' + massTopY);
   if (api.FLYER_COLLISION_RADIUS_M !== 14 || api.SKYRIVER_CAMERA_CONTACT_RADIUS_M !== 8) {
     throw Error('Compiled collision radii differ from the flight proof contract.');

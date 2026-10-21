@@ -73,6 +73,7 @@ import {
 } from './atmosphere';
 import { skyriverDeclareStageRole } from './stageRoles';
 import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
+import { createFixtureLightUniforms, SKYRIVER_FIXTURE_LIGHT_GLSL, type SkyriverFixtureLightUniforms } from './fixtureLighting';
 import type { SkyriverFrame, SkyriverQualitySettings } from './scene';
 import { HERO_HORIZONTAL_CELLS, HERO_VERTICAL_CELLS, createSignAtlas, type SignAtlas } from './signAtlas';
 import { planSignDesign, SIGN_SPECIES, SIGN_SHAPES } from './signDesign';
@@ -426,6 +427,7 @@ uniform vec3 uMegaTint;
 ${SKYRIVER_OUTPUT_PARS_GLSL}
 ${SKYRIVER_HASH_GLSL}
 ${SKYRIVER_STRUCTURED_LIGHT_GLSL}
+${SKYRIVER_FIXTURE_LIGHT_GLSL}
 ${SKYRIVER_INTERIOR_RESPONSE_GLSL}
 ${SKYRIVER_STRUCTURE_MATERIAL_GLSL}
 ${MATERIAL_CHROMA_GLSL}
@@ -850,6 +852,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   }
 
   color = skyriverDistanceGrade( color, viewDepth, 0.0 );
+  color += fixtureSurfaceLight( vWorldPos, vNormalW );
   gl_FragColor = vec4( max( color, vec3( 0.0 ) ), 1.0 );
 
 ${SKYRIVER_OUTPUT_APPLY_GLSL}
@@ -1054,6 +1057,7 @@ void main() {
 `;
 
 const TRIM_FRAGMENT = /* glsl */ `
+${SKYRIVER_FIXTURE_LIGHT_GLSL}
 #define EMISSIVE_GAIN ${SKYRIVER_EMISSIVE_GAIN.toFixed(4)}
 uniform float uTime;
 uniform vec3 uConcreteAmbient;
@@ -1177,6 +1181,7 @@ void main() {
   color += vec3( 1.0, 0.16, 0.12 ) * ( isBridge * look2 * sideFace * notTop * slotLights * 0.7 * EMISSIVE_GAIN );
   // R49 bridge looks end.
 
+  color += fixtureSurfaceLight( vWorldPos, vNormalW );
   gl_FragColor = vec4( max( color, vec3( 0.0 ) ), 1.0 );
 
 ${SKYRIVER_OUTPUT_APPLY_GLSL}
@@ -1422,6 +1427,7 @@ export interface SkyriverCityOptions {
   readonly quality: SkyriverQualitySettings;
   /** The scene's one R22 colour-switch flag. The city reads it and never writes it. */
   readonly colourSwitch: SkyriverDistrictColourSwitch;
+  readonly fixtureLights?: SkyriverFixtureLightUniforms;
 }
 
 
@@ -1578,7 +1584,7 @@ export class SkyriverCity {
   private roofDetailUploadedByStratum: [number, number, number] = [0, 0, 0];
   private roofDetailHeroExcludedByStratum: [number, number, number] = [0, 0, 0];
 
-  constructor({ layout, quality, colourSwitch }: SkyriverCityOptions) {
+  constructor({ layout, quality, colourSwitch, fixtureLights = createFixtureLightUniforms() }: SkyriverCityOptions) {
     installSkyriverFogChunks();
     this.layout = layout;
     this.colourSwitch = colourSwitch;
@@ -1671,6 +1677,7 @@ export class SkyriverCity {
       vertexShader: TOWER_VERTEX,
       fragmentShader: TOWER_FRAGMENT,
       uniforms: {
+        ...fixtureLights,
         uTime: { value: 0 },
         // Nominal pitch stays available to the frame identity report.
         uCellWidth: { value: SKYRIVER_CITY.windowCellWidthM },
@@ -1719,6 +1726,7 @@ export class SkyriverCity {
       vertexShader: TRIM_VERTEX,
       fragmentShader: TRIM_FRAGMENT,
       uniforms: {
+        ...fixtureLights,
         uTime: { value: 0 },
         uConcreteLevel: { value: 0.03 },
         uConcreteAmbient: { value: concreteAmbient },

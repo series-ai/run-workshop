@@ -63,6 +63,7 @@ import {
 import { AFFINE_STRIDE, createAffineBox, packAffineY, readAffineBox } from './affine';
 import type { SkyriverSolidComponent } from './solidQuery';
 import { parseCitySnapshot } from '../render/citySnapshotSchema';
+import { GREEBLE_COPY_BOX_COUNT, GREEBLE_VOCABULARY, createGreeblePart, type GreebleCategory, type GreeblePlacement } from './greebleKit';
 
 
 /** Draw calls this module may spend (plan T3 allows 10 city-only; the shared budget allots 8). */
@@ -184,6 +185,8 @@ export const SKYRIVER_TRIM_BALCONY = 7;
 export const SKYRIVER_TRIM_RAILING = 8;
 /** R11 landmark lighting: emissive floodlight edge strips and spires on the mega-towers. */
 export const SKYRIVER_TRIM_FLOOD = 9;
+/** Ten bridge groups emit fewer than ten boxes each. */
+const SKYRIVER_SKYBRIDGE_KIT_MAX_TRIMS = 100;
 /**
  * The floor band carries two source colours, warm and cold, selected by the instance's own seed.
  * The trim shader interpolates this threshold into its `step( …, vSeed )`, and the source evidence
@@ -258,6 +261,17 @@ export interface SkyriverCityTrims {
   readonly owner: readonly SkyriverTrimOwner[];
   /** R16: for gantries, the second building of the span (its far end is placed in that frame). */
   readonly spanTo: readonly (SkyriverTrimOwner | null)[];
+  readonly greebles: readonly SkyriverGreebleRecord[];
+}
+
+export interface SkyriverGreebleRecord {
+  readonly trimIndex: number;
+  readonly groupId: number;
+  readonly category: GreebleCategory;
+  readonly variant: number;
+  readonly placement: GreeblePlacement;
+  readonly supportMassIndex: number;
+  readonly region: 'lower' | 'middle' | 'upper' | 'roof';
 }
 
 export type SkyriverRoofDetailRole =
@@ -5216,6 +5230,7 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
     seedValue,
     owner:finalOwners,
     spanTo,
+    greebles: [],
   };
   // Make the complete legacy trim prefix visible while deriving the existing heroes. The R35
   // suffix uses those real hero records for its own geometric exclusion, but it never changes the
@@ -5299,7 +5314,7 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
       masses,
       legacyTrims,
       { cx, cy, cz, sx, sy, sz, kind, seedValue, owner:finalOwners, spanTo },
-      cap,
+      cap - GREEBLE_COPY_BOX_COUNT - SKYRIVER_SKYBRIDGE_KIT_MAX_TRIMS - 1,
       collisionIndex,
       new DeterministicRandom(layout.seed).fork('skyriver.city.r35.roof_details'),
     );
@@ -5329,12 +5344,120 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
   count = skybridgeKit.totalTrimCount;
   roofDetailCache.set(layout.seed, detailResult.derivation);
 
-  const trims: SkyriverCityTrims = { ...legacyTrims, count };
-  trimCache.set(layout.seed, trims);
+  const baseTrims: SkyriverCityTrims = { ...legacyTrims, count };
+  trimCache.set(layout.seed, baseTrims);
   trimReconciliationCache.set(layout.seed, reconciliation);
   massSeedIndexCache.set(layout.seed, seedIndices);
   retainedMassSupportCache.set(layout.seed, supportRecords);
-  return trims;
+  try {
+    const signs = deriveNeonSigns(layout);
+    const greebleResult = appendGreebleKit(layout, masses, baseTrims, { cx, cy, cz, sx, sy, sz, kind, seedValue, owner: finalOwners, spanTo }, signs, heroes, cap, shapeRouteBlocked);
+    const trims: SkyriverCityTrims = { ...baseTrims, count: greebleResult.count, greebles: greebleResult.records };
+    trimCache.set(layout.seed, trims);
+    return trims;
+  } catch (error) {
+    clearCitySnapshot(layout.seed);
+    throw error;
+  }
+}
+
+/** Append dark kit parts after the fixed trim prefix. */
+function appendGreebleKit(
+  layout: SkyriverCityLayout,
+  masses: readonly SkyriverMass[],
+  trims: SkyriverCityTrims,
+  storage: RoofDetailStorage,
+  signs: SkyriverNeonSigns,
+  heroes: readonly SkyriverHeroBlade[],
+  capacity: number,
+  routeBlocked: (box: RoofDetailObb) => boolean,
+): { readonly count: number; readonly records: readonly SkyriverGreebleRecord[] } {
+  const copies = Math.min(2, Math.floor((capacity - trims.count - 1) / GREEBLE_COPY_BOX_COUNT));
+  if (copies < 1) fail('SKYRIVER_GREEBLE_KIT_CAP_NO_VOCABULARY');
+  const random = new DeterministicRandom(layout.seed).fork('skyriver.city.greeble.kit');
+  const collision = buildRoofDetailCollisionIndex(masses, trims, heroes, layout);
+  for (let i = 0; i < signs.count; i += 1) {
+    const p = placeNeonSign(signs.owner[i]!, signs.cx[i]!, signs.cy[i]!, signs.cz[i]!, signs.nx[i]!, signs.nz[i]!);
+    roofDetailInsert(collision, roofDetailBox(p.x, p.y, p.z, signs.sw[i]!, signs.sh[i]!, 2,
+      skyMath.atan2(p.nx, p.nz)));
+  }
+  const hosts = masses.map((mass, index) => ({ mass, index })).filter(({ mass }) =>
+    (mass.layer ?? 0) === 0 && mass.artBacking === undefined && mass.baseRecord === undefined
+    && mass.supportRole === undefined && mass.crownRole === undefined
+    && mass.width >= 32 && mass.depth >= 32 && mass.height >= 80
+    && mass.y0 + mass.height > 180 && Math.abs(mass.x) < 1800);
+  const records: SkyriverGreebleRecord[] = [];
+  let count = trims.count;
+  let groupId = 0;
+  for (const entry of GREEBLE_VOCABULARY) {
+    for (const variant of [0, 1, 2] as const) {
+      for (let copy = 0; copy < copies; copy += 1) {
+        const pieces = createGreeblePart(entry.category, variant);
+        const bounds = {
+          x0: Math.min(...pieces.map(p => p.x - p.sx * .5)),
+          x1: Math.max(...pieces.map(p => p.x + p.sx * .5)),
+          y0: Math.min(...pieces.map(p => p.y - p.sy * .5)),
+          y1: Math.max(...pieces.map(p => p.y + p.sy * .5)),
+          z0: Math.min(...pieces.map(p => p.z - p.sz * .5)),
+          z1: Math.max(...pieces.map(p => p.z + p.sz * .5)),
+        };
+        let accepted = false;
+        for (let attempt = 0; attempt < hosts.length * 2; attempt += 1) {
+          const host = hosts[random.nextInt(0, hosts.length - 1)]!;
+          const mass = host.mass;
+          const owner = ownerOf({ ...mass, materialOwner: mass.materialOwner ?? mass.building }, mass.anchorV ?? mass.z);
+          const scale = .85 + random.nextInt(0, 300) / 1000;
+          const roof = entry.placement === 'roof';
+          const side = mass.x < 0 ? 1 : -1;
+          const region = roof ? 'roof' : (['lower', 'middle', 'upper'] as const)[variant];
+          const low = Math.max(80, mass.y0) + 20;
+          const high = mass.y0 + mass.height - 20;
+          const y = roof ? mass.y0 + mass.height : low + (high - low) * (.18 + variant * .32);
+          const xRoom = mass.width * .5 - Math.max(Math.abs(bounds.x0), Math.abs(bounds.x1)) * scale - 4;
+          const zRoom = mass.depth * .5 - Math.max(Math.abs(roof ? bounds.z0 : bounds.x0), Math.abs(roof ? bounds.z1 : bounds.x1)) * scale - 4;
+          if (xRoom <= 0 || zRoom <= 0 || (!roof && (y + bounds.y0 * scale < low || y + bounds.y1 * scale > high))) continue;
+          const x = roof ? mass.x + random.nextInt(-1000, 1000) / 1000 * xRoom : mass.x + side * (mass.width * .5 + .015);
+          const z = mass.z + random.nextInt(-1000, 1000) / 1000 * zRoom;
+          const proposals = pieces.map(piece => {
+            const px = Math.fround(x + (roof ? piece.x : side * piece.z) * scale);
+            const py = Math.fround(y + piece.y * scale);
+            const pz = Math.fround(z + (roof ? piece.z : piece.x) * scale);
+            const sx = Math.fround((roof ? piece.sx : piece.sz) * scale);
+            const sy = Math.fround(piece.sy * scale);
+            const sz = Math.fround((roof ? piece.sz : piece.sx) * scale);
+            return { px, py, pz, sx, sy, sz,
+              obb: roofDetailMakeCandidateObb(px, py, pz, sx, sy, sz, owner.anchorV, owner) };
+          });
+          if (proposals.some(p => roofDetailIndexConflicts(collision, p.obb, .04, host.index)
+            || roofDetailBlocksHero(p.obb, roofDetailHeroBoxCache.get(layout.seed) ?? []) || routeBlocked(p.obb))) continue;
+          if (count + proposals.length > capacity) fail('SKYRIVER_GREEBLE_KIT_CAP_EXCEEDED');
+          const seed = random.nextInt(0, 9999) / 9999;
+          for (const p of proposals) {
+            const i = count++;
+            trims.cx[i] = p.px; trims.cy[i] = p.py; trims.cz[i] = p.pz;
+            trims.sx[i] = p.sx; trims.sy[i] = p.sy; trims.sz[i] = p.sz;
+            trims.kind[i] = SKYRIVER_TRIM_ROOF_PLANT;
+            trims.seedValue[i] = seed;
+            storage.owner[i] = owner;
+            storage.spanTo[i] = null;
+            roofDetailInsert(collision, p.obb);
+            records.push(Object.freeze({ trimIndex: i, groupId, category: entry.category, variant,
+              placement: entry.placement, supportMassIndex: host.index, region }));
+          }
+          accepted = true;
+          groupId += 1;
+          break;
+        }
+        if (!accepted) fail(`SKYRIVER_GREEBLE_KIT_NO_HOST:${entry.category}:${variant}:${copy}`);
+      }
+    }
+  }
+  return { count, records: Object.freeze(records) };
+}
+
+/** Read kit inventory from the same trim records that the snapshot stores. */
+export function deriveCityGreebles(layout: SkyriverCityLayout): readonly SkyriverGreebleRecord[] {
+  return deriveCityTrims(layout).greebles;
 }
 
 /** The cached GL-free R35 derivation. Calling it also completes the existing trim derivation. */
@@ -12178,6 +12301,7 @@ function reconcileLegacyTrimsD3(
     seedValue: new Float32Array(1),
     owner: trialOwner,
     spanTo: trialSpanTo,
+    greebles: [],
   };
   const trialPlacement: SkyriverTrimPlacement = { x: 0, z: 0, heading: 0, length: 0 };
   const origPlacement: SkyriverTrimPlacement = { x: 0, z: 0, heading: 0, length: 0 };

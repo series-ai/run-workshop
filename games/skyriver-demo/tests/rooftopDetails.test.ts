@@ -44,8 +44,9 @@ describe('R35 independent dark roof details', () => {
     const old = baseline.seeds.find(r => r.seed === seed)!;
     const layout = presentCityLayout(deriveCityLayout(seed)), masses = deriveCityMasses(layout), trims = deriveCityTrims(layout), detail = deriveRoofDetails(layout);
     expect(detail.oldTrimCount).toBe(detail.totalTrimCount - detail.records.length);
-    // The roof-detail suffix owns [oldTrimCount, totalTrimCount); the R49 kit owns every row past it.
-    const kitRows = Array.from({ length: trims.count - detail.totalTrimCount }, (_, i) => detail.totalTrimCount + i);
+    // The bridge kit ends at the start of the greeble suffix.
+    const bridgeEnd = trims.count - trims.greebles.length;
+    const kitRows = Array.from({ length: bridgeEnd - detail.totalTrimCount }, (_, i) => detail.totalTrimCount + i);
     expect(kitRows.length).toBeGreaterThan(0);
     for (const row of kitRows) expect(trims.kind[row]).toBe(SKYRIVER_TRIM_SKYBRIDGE);
     assertR36PreservedIdentity(layout);
@@ -174,7 +175,7 @@ describe('R35 independent dark roof details', () => {
 
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('keeps the approved R38 shader bytes and dark kind2 source rule', () => {
-    for (const [key, source] of Object.entries(SKYRIVER_CITY_SHADER_SOURCE)) expect(sha(withoutR43EdgeLighting(withoutR43bWindowCells(withoutR43bMaterialChroma(withoutR49BridgeLooks(restoreHistoricalFarFacade(source, key), key), key), key), key)), key).toBe(baseline.shaderHashes[key as keyof typeof baseline.shaderHashes]);
+    for (const [key, source] of Object.entries(SKYRIVER_CITY_SHADER_SOURCE)) expect(sha(withoutR43EdgeLighting(withoutR43bWindowCells(withoutR43bMaterialChroma(restoreHistoricalFarFacade(withoutR49BridgeLooks(source, key), key), key), key), key)), key).toBe(baseline.shaderHashes[key as keyof typeof baseline.shaderHashes]);
     expect(skyriverTrimSourceTermId(2, 0)).toBeNull(); expect(skyriverTrimSourceTermId(2, 1)).toBeNull();
   });
 

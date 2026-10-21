@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 import receipt from './fixtures/facade-work-guards.json';
 import { restoreHistoricalFacadeWork, restoreHistoricalFarFacade } from './support/openCityFacadePolicy';
+import { withoutR49BridgeLooks } from './support/r43bTowerSeparation';
 
 const hash = (source: string) => createHash('sha256').update(source).digest('hex');
 const historicalFragmentSha256 = '9954721a1569b21380a08890098a651b32273f216869bd8572fdbd63e1e8cdc3';
@@ -41,7 +42,7 @@ describe('facade work receipt', () => {
       guardedBlocks += 1;
     }
     expect(guardedBlocks, 'LAB-FACADE-WORK-ACTUAL-GUARD-FLOOR').toBeGreaterThanOrEqual(2);
-    expect(hash(restoreHistoricalFarFacade(source, 'towerFragment'))).toBe(historicalFragmentSha256);
+    expect(hash(restoreHistoricalFarFacade(withoutR49BridgeLooks(source, 'towerFragment'), 'towerFragment'))).toBe(historicalFragmentSha256);
   });
 
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
@@ -56,7 +57,7 @@ describe('facade work receipt', () => {
         if (combination & (1 << index)) candidate = candidate.replace(block.original, block.guarded);
       }
       expect(restoreHistoricalFacadeWork(candidate, 'towerFragment')).toBe(original);
-      expect(hash(restoreHistoricalFarFacade(candidate, 'towerFragment'))).toBe(historicalFragmentSha256);
+      expect(hash(restoreHistoricalFarFacade(withoutR49BridgeLooks(candidate, 'towerFragment'), 'towerFragment'))).toBe(historicalFragmentSha256);
     }
   });
 

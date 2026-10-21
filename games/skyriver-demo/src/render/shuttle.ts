@@ -34,6 +34,7 @@ import {
   CORRIDOR_PROBE_RING_GLSL,
   type CorridorProbeRing,
 } from './structureMaterial.js';
+import { getFrameTimeline } from '../diagnostics/frameTimeline';
 
 export interface SkyriverShuttleUpdate {
   /** Shared 0..1 boost presentation value for the core plume and the world wake. */
@@ -1114,6 +1115,10 @@ diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;`,
       }
     },
     update({ boostVisual, time, districtAllowed = true, wake, routeV, tier }: SkyriverShuttleUpdate): void {
+      const timeline = getFrameTimeline();
+      const timingEnabled = timeline.isEnabled();
+      const lightingStart = timingEnabled ? performance.now() : 0;
+
       if (routeV !== undefined) {
         const { L0, L1 } = probeRing.sampleL0L1(routeV, tier);
         probeL0.value.set(L0[0], L0[1], L0[2]);
@@ -1140,6 +1145,10 @@ diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;`,
         pickupAxis[i]!.set(...source.axis, Math.max(source.sizeM[0], source.sizeM[1]) * 0.5);
         const color = districtAllowed ? source.emission : source.legacyEmission;
         pickupColor[i]!.set(color[0] * weight, color[1] * weight, color[2] * weight);
+      }
+      if (timingEnabled) {
+        const lightingCost = performance.now() - lightingStart;
+        timeline.addPhaseCost('shuttleLightingCostMs', lightingCost);
       }
       const boost = Math.min(1, Math.max(0, boostVisual));
       const flicker = 0.92 + 0.08 * Math.sin(time * 37.0) * Math.sin(time * 11.0);

@@ -94,6 +94,7 @@ export const SKYRIVER_SIM_MODULE_PATHS: readonly string[] = Object.freeze([
   'world/contactRadii.ts',
   'world/corridor.ts',
   'world/flightBounds.ts',
+  'world/greebleKit.ts',
   'world/layout.ts',
   'world/pinnedMath.ts',
   'world/signAtlasLayout.ts',

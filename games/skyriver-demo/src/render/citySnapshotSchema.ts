@@ -1,4 +1,5 @@
 import type { SkyriverCitySnapshot } from './city';
+import { GREEBLE_VOCABULARY } from '../world/greebleKit';
 
 type TrimsFamily = SkyriverCitySnapshot['trims'];
 type MassesFamily = SkyriverCitySnapshot['masses'];
@@ -314,7 +315,7 @@ function validateTrims(value: unknown, seenOwners: Set<object>): TrimsFamily {
   validateFloat32Array(readRequired(record, 'sy', 'trims'), count, 'trims.sy', 0);
   validateFloat32Array(readRequired(record, 'sz', 'trims'), count, 'trims.sz', 0);
   validateFloat32Array(readRequired(record, 'seedValue', 'trims'), count, 'trims.seedValue');
-  validateUint8Array(readRequired(record, 'kind', 'trims'), count, 'trims.kind', 9);
+  const kinds = validateUint8Array(readRequired(record, 'kind', 'trims'), count, 'trims.kind', 9);
 
   const ownersRaw = readRequired(record, 'owner', 'trims');
   const owners = validateDenseArray(ownersRaw, 'trims.owner', (item, idx) => validateTrimOwner(item, `trims.owner[${idx}]`, seenOwners));
@@ -329,6 +330,33 @@ function validateTrims(value: unknown, seenOwners: Set<object>): TrimsFamily {
   });
   if (spanTo.length < count) {
     fail(`trims.spanTo array length ${spanTo.length} smaller than count ${count}`);
+  }
+
+  const indices = new Set<number>();
+  const groups = new Map<number, string>();
+  const greebles = validateDenseArray(readRequired(record, 'greebles', 'trims'), 'trims.greebles', (item, index) => {
+    const context = `trims.greebles[${index}]`;
+    const row = assertRecord(item, context);
+    const trimIndex = validateIndexBound(readRequired(row, 'trimIndex', context), count, context);
+    if (indices.has(trimIndex)) fail(`${context}: repeated trim index`);
+    indices.add(trimIndex);
+    const groupId = validateSafeNonNegativeInteger(readRequired(row, 'groupId', context), context);
+    const category = validateLiteral(readRequired(row, 'category', context), GREEBLE_VOCABULARY.map(entry => entry.category), context);
+    const entry = GREEBLE_VOCABULARY.find(candidate => candidate.category === category)!;
+    validateLiteral(readRequired(row, 'placement', context), [entry.placement], context);
+    const variant = validateLiteral(readRequired(row, 'variant', context), [0, 1, 2], context);
+    const support = validateSafeNonNegativeInteger(readRequired(row, 'supportMassIndex', context), context);
+    const region = validateLiteral(readRequired(row, 'region', context), ['lower', 'middle', 'upper', 'roof'], context);
+    const identity = `${category}:${variant}:${support}:${region}`;
+    if (groups.has(groupId) && groups.get(groupId) !== identity) fail(`${context}: mixed assembly`);
+    groups.set(groupId, identity);
+    if (kinds[trimIndex] !== 2 || spanTo[trimIndex] !== null) fail(`${context}: invalid dark part`);
+    return item;
+  });
+  if (greebles.length === 0) fail('trims.greebles: empty inventory');
+  for (let index = 0; index < greebles.length; index += 1) {
+    const row = greebles[index] as TrimsFamily['greebles'][number];
+    if (row.trimIndex !== count - greebles.length + index) fail('trims.greebles: invalid suffix');
   }
 
   return value as TrimsFamily;
@@ -952,6 +980,10 @@ export function parseCitySnapshot(value: unknown): SkyriverCitySnapshot {
   const massCount = massesRaw.length;
 
   validateDenseArray(massesRaw, 'masses', (item, idx) => validateMass(item, idx, massCount, trimCount, seenOwners));
+  for (const row of trims.greebles) {
+    validateIndexBound(row.supportMassIndex, massCount, 'trims.greebles.supportMassIndex');
+    if ((row.placement === 'roof') !== (row.region === 'roof')) fail('trims.greebles: wrong support region');
+  }
   validateMassSeedOrdinals(massSeedOrdinalsRaw, massCount);
   validateRoofDetails(roofDetailsRaw, massCount, trimCount);
   validateReconciliation(reconciliationRaw, massCount, seenOwners);

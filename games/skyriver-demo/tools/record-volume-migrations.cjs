@@ -216,6 +216,11 @@ const DECLARED_DELTA_REGISTRY = {
       ['src/render/atmosphere.ts', 'src/render/city.ts', 'src/render/scene.ts', 'src/render/volumeFog.ts']),
     priorDigest: '3c418b4f82e3290e9a3e6a2340a2c315fd4fbb21da154ad0d6960c16a4d4bb53',
   },
+  'altitude-fog-continuity': createContinuityEntry(
+    'altitude-fog-continuity',
+    'controls-v2-rain-integration',
+    ['src/render/volumeFog.ts'],
+  ),
   'controller-flight': {
     scope: 'delta',
     stage: 'world-rain-continuity',
@@ -343,11 +348,19 @@ function assertStageLineage({ stage, manifestDigest, legacyDigest, authoringDige
   if (manifestDigest === legacyDigest && receiptStage !== stage) throw Error('The next volume stage needs a source change.');
 }
 
-function rebindAuthoringVerifier(contents, digest) {
+function rebindAuthoringVerifier(contents, digest, observerSha) {
   if (!/^[0-9a-f]{64}$/.test(digest)) throw Error('Invalid authoring source digest.');
   const pattern = /const D3_SOURCE_DIGEST = '[0-9a-f]{64}';/g;
   if ((contents.match(pattern) || []).length !== 1) throw Error('The authoring verifier needs one source digest.');
-  return contents.replace(pattern, `const D3_SOURCE_DIGEST = '${digest}';`);
+  let rebound = contents.replace(pattern, `const D3_SOURCE_DIGEST = '${digest}';`);
+  if (observerSha !== undefined) {
+    if (!/^[0-9a-f]{64}$/.test(observerSha)) throw Error('Invalid authoring observer sha.');
+    const obsPattern = /observer\.sourceSha256 !== '[0-9a-f]{64}'/g;
+    if ((rebound.match(obsPattern) || []).length === 1) {
+      rebound = rebound.replace(obsPattern, `observer.sourceSha256 !== '${observerSha}'`);
+    }
+  }
+  return rebound;
 }
 
 function candidateFixtures(manifest, stage, changedPaths) {
@@ -421,7 +434,7 @@ function candidateFixtures(manifest, stage, changedPaths) {
   return { legacy, authoring, retained, receipt, historicalLegacyEnvelopeSha256, historicalAuthoringEnvelopeSha256 };
 }
 
-async function verificationBundle(candidates) {
+async function verificationBundle(candidates, expectedSignature = EXPECTED_LAYOUT_SIGNATURE) {
   const esbuild = require(path.join(PROJECT, 'node_modules/esbuild'));
   const entry = `
     import { createHash } from 'node:crypto';
@@ -436,7 +449,7 @@ async function verificationBundle(candidates) {
     import censusFixture from './tests/fixtures/r41-d3-source-input-migration.json';
     const hash = value => createHash('sha256').update(value).digest('hex');
     const layoutSignature = cityLayoutAuthoritySignature(presentCityLayout(deriveCityLayout(424242)));
-    if (layoutSignature !== '${EXPECTED_LAYOUT_SIGNATURE}') throw new Error('PHYSICAL_LAYOUT_SIGNATURE_CHANGED');
+    if (layoutSignature !== '${expectedSignature}') throw new Error('PHYSICAL_LAYOUT_SIGNATURE_CHANGED');
     const censusTowers = presentCityLayout(deriveCityLayout(censusFixture.seed)).towers;
     if (censusTowers.length !== 211 || censusFixture.rows.length !== 211) throw new Error('CENSUS_POPULATION_CHANGED');
     const censusFields = ['x', 'z', 'width', 'depth', 'height', 'tint'];
@@ -489,7 +502,7 @@ async function verificationBundle(candidates) {
       build.onLoad({ filter: /r36-d3-authoring-input-migration\.json$/ }, () => ({ contents: JSON.stringify(candidates.authoring), loader: 'json' }));
       build.onLoad({ filter: /towerCrownCarve\.ts$/ }, args => {
         const contents = fs.readFileSync(args.path, 'utf8');
-        const next = rebindAuthoringVerifier(contents, currentDigest);
+        const next = rebindAuthoringVerifier(contents, currentDigest, candidates.authoring.observer.sourceSha256);
         return { contents: next, loader: 'ts', resolveDir: path.dirname(args.path) };
       });
     },
@@ -501,10 +514,10 @@ async function verificationBundle(candidates) {
   return result.outputFiles[0].text;
 }
 
-async function freshVerification(candidates) {
+async function freshVerification(candidates, expectedSignature = EXPECTED_LAYOUT_SIGNATURE) {
   const bundleFile = path.join(PROJECT, 'tests/support', `.r36-source-rebind-${process.pid}-${crypto.randomBytes(6).toString('hex')}.mjs`);
   try {
-    fs.writeFileSync(bundleFile, await verificationBundle(candidates));
+    fs.writeFileSync(bundleFile, await verificationBundle(candidates, expectedSignature));
     const runOnce = () => {
       const result = spawnSync(process.execPath, [bundleFile], {
         cwd: PROJECT,

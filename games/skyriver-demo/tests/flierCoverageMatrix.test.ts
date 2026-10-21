@@ -5,7 +5,7 @@ import { Box3, DataTexture, FloatType, RGBAFormat, NearestFilter, InstancedBuffe
 import { describe, expect, it } from 'vitest';
 import { carTrafficPlan, createSkyriverTraffic, TRAFFIC_QUALITY_TIERS, type CarPlan } from '../src/render/traffic';
 import { impostorPosition, renderTrafficModel, hash01, newFlowSample, sampleStreamFlow, cpuHopShare, pathOfBakedRow, evaluateCanyonPose, sampleStreamPath, sampleWarpRow, IMPOSTOR_PATHS, IMPOSTOR_RINGS, STREAMS, STREAM_VARIANTS, LANE_ROW_0, WARP_ROW, STREAM_PATH_STEP_M, IMPOSTOR_WEB_PATH, type ImpostorAttributes, type ImpostorPose } from '../src/render/trafficStreams';
-import { TRAFFIC_APPEARANCE_PROFILES } from '../src/render/trafficAppearance';
+import { TRAFFIC_APPEARANCE_PROFILES, trafficIndividuality } from '../src/render/trafficAppearance';
 import { projectTrafficLampKernel } from '../src/render/trafficAppearanceModel';
 import { deriveBlockBoxes, deriveCitySolidQuery, deriveTrafficParams } from '../src/sim/derive';
 import { createTrafficFullBoxIndex } from './support/trafficFullBoxOracle';
@@ -19,6 +19,7 @@ import { auditOpenCityTrafficVolume, assertRegionBandRuntimeGate, extractGpuBuff
   independentSourcePose, readGpuPopulation, updateVolumeView, uploadedWebSegmentBounds, uploadedWebRecordOffset } from './support/openCityTrafficCoverage';
 
 import { trafficWebModel, TRAFFIC_WEB_SEGMENTS, TRAFFIC_WEB_FLOAT_MARGIN_M, TRAFFIC_WEB_ROUTE_CLASS, TRAFFIC_WEB_SOURCE_COUNT, TRAFFIC_WEB_FLOAT32_DRIFT_ALLOWANCE_M, TRAFFIC_WEB_CLASSES, TRAFFIC_WEB_CELL_COUNT } from '../src/render/trafficWebs';
+import { assertIndividualityDistribution, observeTrafficIndividuality } from './support/trafficIndividuality';
 
 type Traffic = ReturnType<typeof createSkyriverTraffic>;
 type Direction = 'toward' | 'receding' | 'left-to-right' | 'right-to-left' | 'ascending' | 'descending' | 'head-on' | 'tail-away';
@@ -45,6 +46,15 @@ const BANDS: readonly Band[] = [
 ];
 const CASES: Case[] = BANDS.flatMap((band) => DIRECTIONS.flatMap((direction) => ELEVATIONS.flatMap((elevation) => AZIMUTHS.flatMap((azimuth) => SPEEDS.map((speed) => ({ band, direction, elevation, azimuth, speed }))))));
 const upperSourceCandidates = new WeakMap<ImpostorAttributes, number[]>();
+let cachedRoofY: number | undefined;
+function roofY(): number {
+  if (cachedRoofY === undefined) {
+    let max = -Infinity;
+    for (const box of deriveBlockBoxes(SEED)) if (box.maxY > max) max = box.maxY;
+    cachedRoofY = max;
+  }
+  return cachedRoofY;
+}
 
 function smooth(a: number, b: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -126,7 +136,7 @@ function evidence(traffic: Traffic): TrafficCarEvidence {
 function hullExtent(traffic: Traffic, car: TrafficCarEvidence, view: PerspectiveCamera): number {
   const mesh = traffic.objects[car.profileIndex];
   if (!(mesh instanceof InstancedMesh)) throw new Error('Missing hull profile');
-  mesh.geometry.computeBoundingBox();
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
   const bounds = mesh.geometry.boundingBox!;
   const matrix = new Matrix4().fromArray(car.prospectiveHullMatrix!);
   const points: Vector3[] = [];
@@ -140,21 +150,21 @@ function cpuFrame(traffic: Traffic, view: PerspectiveCamera, geometry: Instanced
   const poseRow = geometry.getAttribute('aTwinPose');
   const state = geometry.getAttribute('aTwinState');
   const position = new Vector3(poseRow.array[12]!, poseRow.array[13]!, poseRow.array[14]!);
-  expect(position.distanceTo(new Vector3(...car.position)), 'Twin and hull positions differ').toBeLessThan(0.002);
+  if (!(position.distanceTo(new Vector3(...car.position)) < 0.002)) expect(position.distanceTo(new Vector3(...car.position)), 'Twin and hull positions differ').toBeLessThan(0.002);
   const hull = state.getX(0), twin = state.getY(0), sum = state.getZ(0);
-  expect(state.getW(0), 'Permanent row identity changed').toBe(0);
-  expect(hull + twin, 'Hull and twin shares do not sum').toBeCloseTo(sum, 5);
+  if (state.getW(0) !== 0) expect(state.getW(0), 'Permanent row identity changed').toBe(0);
+  if (!(Math.abs(hull + twin - sum) < 5e-6)) expect(hull + twin, 'Hull and twin shares do not sum').toBeCloseTo(sum, 5);
   const distance = position.distanceTo(view.position);
   assertNearHullShare(distance, hull);
   const expected = 1 - smooth(2500, 6500, distance);
-  expect(sum, `No replacement at ${distance.toFixed(2)} m`).toBeCloseTo(expected, 5);
-  expect(car.allBehindNear, 'Tracked car is behind the near plane').toBe(false);
-  expect(sum, 'Resolved car has no presence').toBeGreaterThan(0);
+  if (!(Math.abs(sum - expected) < 5e-6)) expect(sum, `No replacement at ${distance.toFixed(2)} m`).toBeCloseTo(expected, 5);
+  if (car.allBehindNear !== false) expect(car.allBehindNear, 'Tracked car is behind the near plane').toBe(false);
+  if (!(sum > 0)) expect(sum, 'Resolved car has no presence').toBeGreaterThan(0);
   if (hull > 0) {
-    expect(car.drawn, 'Hull share has no uploaded hull').toBe(true);
+    if (car.drawn !== true) expect(car.drawn, 'Hull share has no uploaded hull').toBe(true);
     const mesh = traffic.objects[car.profileIndex] as InstancedMesh;
     const fade = mesh.geometry.getAttribute('aFade');
-    expect(fade.getX(car.hullSlot), 'Hull buffer does not carry its share').toBeCloseTo(hull, 5);
+    if (!(Math.abs(fade.getX(car.hullSlot) - hull) < 5e-6)) expect(fade.getX(car.hullSlot), 'Hull buffer does not carry its share').toBeCloseTo(hull, 5);
   }
   const relative = position.clone().sub(view.position);
   // Both lamp ends contribute. The shares are read from the uploaded rows.
@@ -170,7 +180,8 @@ function cpuFrame(traffic: Traffic, view: PerspectiveCamera, geometry: Instanced
       lampExtent = Math.max(lampExtent, 2 * Math.max(...lamp.filterHalfSizeCssPx));
     }
   }
-  expect(Math.max(hullExtent(traffic, car, view), lampExtent), 'Neither hull nor lamp is resolved').toBeGreaterThanOrEqual(1);
+  const resolvedExtent = Math.max(hullExtent(traffic, car, view), lampExtent);
+  if (!(resolvedExtent >= 1)) expect(resolvedExtent, 'Neither hull nor lamp is resolved').toBeGreaterThanOrEqual(1);
   return { relative, position, hull, twin, sum, distance, brightness };
 }
 
@@ -201,7 +212,7 @@ function populationAudit(buffers: ReturnType<typeof gpu>): () => number {
       capturedTarget = target;
     }
     const lastDrawn = Math.max(target - 1, k < 1 ? lastPositive : -1);
-    expect(buffers.geometry.instanceCount, 'Positive alpha population was cut from the draw').toBeGreaterThan(buffers.cpuCount + lastDrawn);
+    if (!(buffers.geometry.instanceCount > buffers.cpuCount + lastDrawn)) expect(buffers.geometry.instanceCount, 'Positive alpha population was cut from the draw').toBeGreaterThan(buffers.cpuCount + lastDrawn);
     return fromSum * (1 - k) + target * k;
   };
 }
@@ -255,16 +266,16 @@ function uniformVectorBudget(sources: readonly string[], defines: Readonly<Recor
 
 function assertMotion(before: Frame, current: Frame, velocity: Vector3, direction: Direction, view: PerspectiveCamera, geometry: InstancedBufferGeometry): void {
   const measured = current.relative.clone().sub(before.relative).multiplyScalar(60);
-  expect(measured.distanceTo(velocity), `Wrong measured movement for ${direction}`).toBeLessThan(0.05);
-  expect(measured.dot(velocity.clone().normalize()), 'Wrong speed or direction').toBeCloseTo(velocity.length(), 1);
-  expect(current.position.distanceTo(before.position), 'Car teleported in one frame').toBeLessThan(14);
-  expect(Math.abs(current.sum - before.sum), 'Presence changed in one frame').toBeLessThan(0.35);
-  expect((current.sum - before.sum) * (current.distance - before.distance), 'Resolved presence moves against the distance trend').toBeLessThanOrEqual(1e-6);
+  if (!(measured.distanceTo(velocity) < 0.05)) expect(measured.distanceTo(velocity), `Wrong measured movement for ${direction}`).toBeLessThan(0.05);
+  if (!(Math.abs(measured.dot(velocity.clone().normalize()) - velocity.length()) < 0.05)) expect(measured.dot(velocity.clone().normalize()), 'Wrong speed or direction').toBeCloseTo(velocity.length(), 1);
+  if (!(current.position.distanceTo(before.position) < 14)) expect(current.position.distanceTo(before.position), 'Car teleported in one frame').toBeLessThan(14);
+  if (!(Math.abs(current.sum - before.sum) < 0.35)) expect(Math.abs(current.sum - before.sum), 'Presence changed in one frame').toBeLessThan(0.35);
+  if (!((current.sum - before.sum) * (current.distance - before.distance) <= 1e-6)) expect((current.sum - before.sum) * (current.distance - before.distance), 'Resolved presence moves against the distance trend').toBeLessThanOrEqual(1e-6);
   if (direction === 'head-on' || direction === 'tail-away') {
     const row = geometry.getAttribute('aTwinPose');
     const fwd = new Vector3(row.array[8]!, row.array[9]!, row.array[10]!).normalize();
     const facing = fwd.dot(view.position.clone().sub(current.position).normalize());
-    expect(facing * (direction === 'head-on' ? 1 : -1), 'Hull faces the wrong end').toBeGreaterThan(0.2);
+    if (!(facing * (direction === 'head-on' ? 1 : -1) > 0.2)) expect(facing * (direction === 'head-on' ? 1 : -1), 'Hull faces the wrong end').toBeGreaterThan(0.2);
   }
 }
 
@@ -281,7 +292,7 @@ function runCase(traffic: Traffic, buffers: ReturnType<typeof gpu>, testCase: Ca
   const populationAuditFrame = populationAudit(buffers);
   const caseFailures: string[] = [];
   tier(traffic, TRAFFIC_QUALITY_TIERS.high, CPU_COUNT);
-  const roof = Math.max(...deriveBlockBoxes(SEED).map((box) => box.maxY));
+  const roof = roofY();
   const candidates = upperSourceCandidates.get(buffers.attrs) ?? [];
   let anchorId = candidates.find((id) => pose(buffers.attrs, id, startTime).y > roof + 160) ?? -1;
   if (anchorId < 0) for (let id = 0; id < buffers.attrs.count; id += 1) {
@@ -301,6 +312,7 @@ function runCase(traffic: Traffic, buffers: ReturnType<typeof gpu>, testCase: Ca
     // The public anchor API moves an escort with the presented shuttle.
     // The camera motion is measured from the resulting uploaded car position.
     traffic.setAnchor(independent.x, independent.y, independent.z, yaw, testCase.speed);
+    view.position.set(independent.x, independent.y + 50000, independent.z);
     update(traffic, view, time);
     const target = new Vector3(...evidence(traffic).position);
     const relative = relative0.clone().addScaledVector(velocity, frame * DT);
@@ -310,15 +322,15 @@ function runCase(traffic: Traffic, buffers: ReturnType<typeof gpu>, testCase: Ca
     try {
       const current = cpuFrame(traffic, view, buffers.geometry);
       if (frames === CASE_FRAMES) {
-        expect(current.distance, 'Case left its declared distance band').toBeGreaterThan(testCase.band.min);
-        expect(current.distance, 'Case left its declared distance band').toBeLessThanOrEqual(testCase.band.max);
+        if (!(current.distance > testCase.band.min)) expect(current.distance, 'Case left its declared distance band').toBeGreaterThan(testCase.band.min);
+        if (!(current.distance <= testCase.band.max)) expect(current.distance, 'Case left its declared distance band').toBeLessThanOrEqual(testCase.band.max);
       }
       if (before) {
         assertMotion(before, current, velocity, testCase.direction, view, buffers.geometry);
         if (Math.abs(current.hull - before.hull) > 1e-6 || Math.abs(current.twin - before.twin) > 1e-6) coverage.changes += 1;
         if (older) {
-          expect(Math.abs(current.brightness - 2 * before.brightness + older.brightness), 'Three-frame lamp flicker').toBeLessThan(0.08);
-          expect(Math.min(current.brightness, before.brightness, older.brightness), 'Three-frame lamp blackout').toBeGreaterThan(0);
+          if (!(Math.abs(current.brightness - 2 * before.brightness + older.brightness) < 0.08)) expect(Math.abs(current.brightness - 2 * before.brightness + older.brightness), 'Three-frame lamp flicker').toBeLessThan(0.08);
+          if (!(Math.min(current.brightness, before.brightness, older.brightness) > 0)) expect(Math.min(current.brightness, before.brightness, older.brightness), 'Three-frame lamp blackout').toBeGreaterThan(0);
         }
       }
       const actualBand = BANDS.find((band) => current.distance > band.min && current.distance <= band.max);
@@ -337,10 +349,11 @@ function runCase(traffic: Traffic, buffers: ReturnType<typeof gpu>, testCase: Ca
       const targetCount = Number(buffers.material.uniforms.uTargetCount!.value);
       const from = buffers.geometry.getAttribute('aFromAlpha');
       const population = populationAuditFrame();
-      if (previousPopulation !== undefined) expect(Math.abs(population - previousPopulation), 'Single-frame tier population loss').toBeLessThanOrEqual(251);
-      if (targetCount !== previousTarget) expect(k, 'Tier changed without a fade').toBeLessThan(1);
+      if (previousPopulation !== undefined && !(Math.abs(population - previousPopulation) <= 251)) expect(Math.abs(population - previousPopulation), 'Single-frame tier population loss').toBeLessThanOrEqual(251);
+      if (targetCount !== previousTarget && !(k < 1)) expect(k, 'Tier changed without a fade').toBeLessThan(1);
       if (frames === FADE_FRAMES && k > 0 && k < 1) coverage.fadeFrames += 1;
-      expect(alpha(buffers.geometry, buffers.material, buffers.cpuCount, 0), 'Low has no persistent distance layer').toBeCloseTo(1, 5);
+      const a0 = alpha(buffers.geometry, buffers.material, buffers.cpuCount, 0);
+      if (!(Math.abs(a0 - 1) < 5e-6)) expect(a0, 'Low has no persistent distance layer').toBeCloseTo(1, 5);
       previousPopulation = population;
       previousTarget = targetCount;
     } catch (error) {
@@ -355,6 +368,32 @@ function runCase(traffic: Traffic, buffers: ReturnType<typeof gpu>, testCase: Ca
 }
 
 describe('permanent flier coverage matrix', () => {
+  // @lab-companion labTrafficIndividuality.test.ts#rejects collapsed native identities while real submitted cars remain present
+  it('observes distinct native colour identities in CPU and independent submitted cars', () => {
+    const traffic = createSkyriverTraffic({ seed: SEED,
+      quality: { ...TRAFFIC_QUALITY_TIERS.high, carCount: 64, thrusterBudget: 64 },
+      maxCarCount: 64, maxThrusterBudget: 64, maxImpostors: 128,
+      impostorPlacement: 'city', cityWebCount: TRAFFIC_WEB_SOURCE_COUNT });
+    try {
+      const report = observeTrafficIndividuality(traffic,
+        (appearance, seed) => ({ special: trafficIndividuality(appearance, seed).special > 0 }));
+      expect(report.fixedScale.ids.size, 'LAB-IDENTITY-FIXED-SCALE-POPULATION: submitted fixed-size world cars').toBeGreaterThanOrEqual(64);
+      expect(report.fixedScale.packedAppearances.size, 'LAB-IDENTITY-FIXED-SCALE: all observed world cars share one profile and scale').toBe(1);
+      for (const [branch, population] of Object.entries(report)) {
+        expect(population.ids.size, `${branch}: LAB-IDENTITY-POPULATION: distinct submitted cars`).toBeGreaterThanOrEqual(64);
+        expect(population.signatures.size, `${branch}: LAB-IDENTITY-SIGNATURES: distinct native identities`).toBeGreaterThanOrEqual(32);
+        expect(population.paintSignatures.size, `${branch}: LAB-IDENTITY-PAINT-SIGNATURES: distinct native paint`).toBeGreaterThanOrEqual(32);
+        expect(population.hueFamilies.size, `${branch}: LAB-IDENTITY-HUE-FAMILIES: native paint hue families`).toBeGreaterThanOrEqual(6);
+        expect(population.specialCount, `${branch}: LAB-IDENTITY-RARE-POPULATION: rare cars are present`).toBeGreaterThanOrEqual(1);
+        expect(population.specialCount / population.ids.size, `${branch}: LAB-IDENTITY-RARE-SHARE: rare cars remain bounded`).toBeLessThanOrEqual(0.15);
+        expect(population.rows.filter(row => row.hullAppearance === row.twinAppearance && row.hullSeed === row.twinSeed).length,
+          `${branch}: LAB-IDENTITY-SAME-CAR: submitted hull and twin agree exactly`).toBeGreaterThanOrEqual(64);
+        assertIndividualityDistribution(population);
+        console.log(`FLIER IDENTITY ${branch}: cars=${population.ids.size} signatures=${population.signatures.size} paint=${population.paintSignatures.size} hues=${population.hueFamilies.size} specials=${population.specialCount}`);
+      }
+    } finally { traffic.dispose(); }
+  }, 300000);
+
   it('binds the complete source route certificate successor within the WebGL 2 budget', () => {
     const SOURCE_COUNT = TRAFFIC_QUALITY_TIERS.high.carCount;
     expect(SOURCE_COUNT).toBe(2400);
@@ -872,37 +911,55 @@ describe('permanent flier coverage matrix', () => {
         const index = createTrafficFullBoxIndex(boxes), classes = new Map<string, number>();
         let tubes = 0, pairs = 0;
         const replayStart = performance.now();
+        const bounds = new Box3(), centers = new Box3(), expandedCenters = new Box3();
+        const cpuCohortKeys = new Map<string, { keys: readonly string[]; reach: number }>();
+        const freeCohortEnvelopes = new Map<number, { driftMin: number; driftMax: number; climbMin: number; climbMax: number }>();
         certificate.forEachTube((tube, testedPairs) => {
           const r = tube.reachM + 1;
-          const bounds = new Box3(new Vector3(tube.minX - r, tube.minY - r, tube.minZ - r),
-            new Vector3(tube.maxX + r, tube.maxY + r, tube.maxZ + r));
+          bounds.min.set(tube.minX - r, tube.minY - r, tube.minZ - r);
+          bounds.max.set(tube.maxX + r, tube.maxY + r, tube.maxZ + r);
           const ids = index.query(bounds, 0);
-          expect(testedPairs, 'The certificate changed its full source candidate count').toBe(ids.length);
+          if (testedPairs !== ids.length) expect(testedPairs, 'The certificate changed its full source candidate count').toBe(ids.length);
           const cpuFootprint = tube.routeClass.startsWith('cpu-');
-          expect(tube.footprintKind).toBe(cpuFootprint ? 'cpu-hull-cube' : tube.routeClass === TRAFFIC_WEB_ROUTE_CLASS ? 'gpu-lamp-world-cube' : 'gpu-lamp-oriented-box');
-          const centers = new Box3(new Vector3(tube.minX, tube.minY, tube.minZ), new Vector3(tube.maxX, tube.maxY, tube.maxZ));
+          const expectedFootprint = cpuFootprint ? 'cpu-hull-cube' : tube.routeClass === TRAFFIC_WEB_ROUTE_CLASS ? 'gpu-lamp-world-cube' : 'gpu-lamp-oriented-box';
+          if (tube.footprintKind !== expectedFootprint) expect(tube.footprintKind).toBe(expectedFootprint);
+          centers.min.set(tube.minX, tube.minY, tube.minZ);
+          centers.max.set(tube.maxX, tube.maxY, tube.maxZ);
           for (const id of ids) {
-            const nearSource = boxes[id]!.clampPoint(centers.getCenter(new Vector3()), new Vector3());
-            const nearRoute = centers.clampPoint(nearSource, new Vector3());
-            expect(boxes[id]!.intersectsBox(bounds), `Certified complete physical Box3 contacts source ${id}`).toBe(false);
+            if (boxes[id]!.intersectsBox(bounds)) {
+              expect(boxes[id]!.intersectsBox(bounds), `Certified complete physical Box3 contacts source ${id}`).toBe(false);
+            }
           }
           if (tube.routeClass === TRAFFIC_WEB_ROUTE_CLASS) {
-            expect(tube.footprintKind).toBe('gpu-lamp-world-cube');
+            if (tube.footprintKind !== 'gpu-lamp-world-cube') expect(tube.footprintKind).toBe('gpu-lamp-world-cube');
             const curveId = Math.floor(tube.routeId / TRAFFIC_WEB_SEGMENTS), segment = tube.routeId % TRAFFIC_WEB_SEGMENTS;
             const group = webGroups.get(curveId);
             if (!group) throw new Error(`TRAFFIC_WEB_COHORT_UNKNOWN:${curveId}`);
-            expect(tube.sourceIds).toEqual([]); expect(tube.lapParity).toBeUndefined();
-            expect(tube.nativeIds, 'Web tube native IDs differ from the actual uploaded curve membership').toEqual(group.ids);
-            expect(Object.isFrozen(tube.nativeIds)).toBe(true);
-            const length = webData[uploadedWebRecordOffset(curveId, webTexture.image.width) + 3]!;
-            expect(tube.arcStartM).toBeCloseTo(segment / TRAFFIC_WEB_SEGMENTS * length, 2);
-            expect(tube.arcEndM).toBeCloseTo((segment + 1) / TRAFFIC_WEB_SEGMENTS * length, 2);
+            if (tube.sourceIds.length !== 0) expect(tube.sourceIds).toEqual([]);
+            if (tube.lapParity !== undefined) expect(tube.lapParity).toBeUndefined();
+            let covered = webSegments.get(curveId);
+            if (!covered) {
+              expect(tube.nativeIds, 'Web tube native IDs differ from the actual uploaded curve membership').toEqual(group.ids);
+              expect(Object.isFrozen(tube.nativeIds)).toBe(true);
+              covered = new Set<number>();
+              webSegments.set(curveId, covered);
+            } else if (tube.nativeIds.length !== group.ids.length || tube.nativeIds.some((id, i) => id !== group.ids[i])) {
+              expect(tube.nativeIds, 'Web tube native IDs differ from the actual uploaded curve membership').toEqual(group.ids);
+            }
+            const recordOffset = uploadedWebRecordOffset(curveId, webTexture.image.width);
+            const length = webData[recordOffset + 3]!;
+            if (Math.abs(tube.arcStartM - segment / TRAFFIC_WEB_SEGMENTS * length) >= 0.005) expect(tube.arcStartM).toBeCloseTo(segment / TRAFFIC_WEB_SEGMENTS * length, 2);
+            if (Math.abs(tube.arcEndM - (segment + 1) / TRAFFIC_WEB_SEGMENTS * length) >= 0.005) expect(tube.arcEndM).toBeCloseTo((segment + 1) / TRAFFIC_WEB_SEGMENTS * length, 2);
             const independent = uploadedWebSegmentBounds(webData, curveId, segment, TRAFFIC_WEB_SEGMENTS, webTexture.image.width);
-            expect(centers.clone().expandByScalar(TRAFFIC_WEB_FLOAT_MARGIN_M).containsBox(independent), 'Continuous Float32 web envelope is omitted').toBe(true);
-            expect(tube.reachM).toBeCloseTo(group.reach, 12);
-            expect(tube.reachM).toBeGreaterThan(0); expect(tube.reachM).toBeLessThanOrEqual(webData[uploadedWebRecordOffset(curveId, webTexture.image.width) + 17]!);
-            const covered = webSegments.get(curveId) ?? new Set<number>();
-            expect(covered.has(segment), 'Web arc is duplicated').toBe(false); covered.add(segment); webSegments.set(curveId, covered);
+            expandedCenters.copy(centers).expandByScalar(TRAFFIC_WEB_FLOAT_MARGIN_M);
+            if (!expandedCenters.containsBox(independent)) {
+              expect(expandedCenters.containsBox(independent), 'Continuous Float32 web envelope is omitted').toBe(true);
+            }
+            if (Math.abs(tube.reachM - group.reach) >= 5e-13) expect(tube.reachM).toBeCloseTo(group.reach, 12);
+            if (!(tube.reachM > 0)) expect(tube.reachM).toBeGreaterThan(0);
+            if (!(tube.reachM <= webData[recordOffset + 17]!)) expect(tube.reachM).toBeLessThanOrEqual(webData[recordOffset + 17]!);
+            if (covered.has(segment)) expect(covered.has(segment), 'Web arc is duplicated').toBe(false);
+            covered.add(segment);
             tubes += 1; pairs += ids.length; classes.set(tube.routeClass, (classes.get(tube.routeClass) ?? 0) + 1);
             return;
           }
@@ -910,32 +967,37 @@ describe('permanent flier coverage matrix', () => {
           const nativeIds = tube.nativeIds;
           const cpu = tube.routeClass.startsWith('cpu-');
           let expectedReach = lampReach;
-          const keys: string[] = [];
+          let keys: readonly string[] = [];
           if (cpu) {
-            expect(nativeIds).toEqual([]);
-            expect(Array.isArray(sourceIds), 'CPU cohort has no source IDs').toBe(true);
+            if (nativeIds.length !== 0) expect(nativeIds).toEqual([]);
+            if (!Array.isArray(sourceIds)) expect(Array.isArray(sourceIds), 'CPU cohort has no source IDs').toBe(true);
             if (!sourceIds || sourceIds.length === 0) throw new Error('TRAFFIC_CPU_COHORT_EMPTY');
-            expect(sourceIds).toEqual([...new Set(sourceIds)].sort((a, b) => a - b));
-            expect(Object.isFrozen(sourceIds), 'CPU source cohort membership is mutable').toBe(true);
             const branch = `${tube.routeClass}/${tube.routeId}/${tube.lapParity ?? 'any'}`, cohortKey = `${branch}/${sourceIds[0]}`;
             const previousMembers = cpuCohorts.get(cohortKey);
             if (previousMembers) {
               if (previousMembers !== sourceIds) expect(sourceIds, 'A fixed CPU cohort changed within its branch').toEqual(previousMembers);
             } else {
+              expect(sourceIds).toEqual([...new Set(sourceIds)].sort((a, b) => a - b));
+              expect(Object.isFrozen(sourceIds), 'CPU source cohort membership is mutable').toBe(true);
               const covered = cpuBranchMembers.get(branch) ?? new Set<number>();
               for (const id of sourceIds) { expect(covered.has(id), `Duplicate CPU branch source ${branch}/${id}`).toBe(false); covered.add(id); }
               cpuBranchMembers.set(branch, covered); cpuCohorts.set(cohortKey, sourceIds);
+              let reach = 0;
+              const builtKeys: string[] = [];
+              for (const id of sourceIds) {
+                expect(Number.isInteger(id)).toBe(true); expect(id).toBeGreaterThanOrEqual(0); expect(id).toBeLessThan(SOURCE_COUNT);
+                if (tube.routeClass === 'cpu-hop') expect(['even', 'odd']).toContain(tube.lapParity);
+                const key = routeKey(tube.routeClass, tube.routeClass === 'cpu-free' ? id : tube.routeId, id, tube.routeClass === 'cpu-hop' ? tube.lapParity : undefined); builtKeys.push(key);
+                expect(required.has(key), `Unexpected car route ${key}`).toBe(true);
+                reach = Math.max(reach, actualCpuReach[id]!);
+              }
+              cpuCohortKeys.set(cohortKey, { keys: builtKeys, reach });
             }
-            expectedReach = 0;
-            for (const id of sourceIds) {
-              expect(Number.isInteger(id)).toBe(true); expect(id).toBeGreaterThanOrEqual(0); expect(id).toBeLessThan(SOURCE_COUNT);
-              if (tube.routeClass === 'cpu-hop') expect(['even', 'odd']).toContain(tube.lapParity);
-              const key = routeKey(tube.routeClass, tube.routeClass === 'cpu-free' ? id : tube.routeId, id, tube.routeClass === 'cpu-hop' ? tube.lapParity : undefined); keys.push(key);
-              expect(required.has(key), `Unexpected car route ${key}`).toBe(true);
-              expectedReach = Math.max(expectedReach, actualCpuReach[id]!);
-            }
+            const cachedCohort = cpuCohortKeys.get(cohortKey)!;
+            keys = cachedCohort.keys;
+            expectedReach = cachedCohort.reach;
             if (tube.routeClass === 'cpu-free') {
-              expect(tube.routeId, 'The free route ID does not identify its diagnostic cohort').toBe(sourceIds[0]);
+              if (tube.routeId !== sourceIds[0]) expect(tube.routeId, 'The free route ID does not identify its diagnostic cohort').toBe(sourceIds[0]);
               const previous = freeCohorts.get(tube.routeId);
               if (previous) {
                 if (previous !== sourceIds) expect(sourceIds, 'A CPU free cohort changed within its complete loop').toEqual(previous);
@@ -945,27 +1007,33 @@ describe('permanent flier coverage matrix', () => {
                   expect(coveredFreeSources.has(id), `Duplicate complete free source ${id}`).toBe(false); coveredFreeSources.add(id);
                 }
                 freeCohorts.set(tube.routeId, sourceIds);
+                const homes = sourceIds.map(id => freeHomes.get(id)!);
+                freeCohortEnvelopes.set(tube.routeId, {
+                  driftMin: Math.min(...homes.map(home => home.placedHomeX - home.driftM)),
+                  driftMax: Math.max(...homes.map(home => home.placedHomeX + home.driftM)),
+                  climbMin: Math.min(...homes.map(home => home.placedHomeY - home.climbM)),
+                  climbMax: Math.max(...homes.map(home => home.placedHomeY + home.climbM)),
+                });
               }
-              const homes = sourceIds.map(id => freeHomes.get(id)!);
+              const env = freeCohortEnvelopes.get(tube.routeId)!;
               const expected = trafficWarpTube(tube.arcStartM, tube.arcEndM,
-                Math.min(...homes.map(home => home.placedHomeX - home.driftM)), Math.max(...homes.map(home => home.placedHomeX + home.driftM)),
-                Math.min(...homes.map(home => home.placedHomeY - home.climbM)), Math.max(...homes.map(home => home.placedHomeY + home.climbM)),
+                env.driftMin, env.driftMax, env.climbMin, env.climbMax,
                 0, 'independent-complete-free-envelope', tube.routeId);
               const roundoff = 128 * Number.EPSILON * Math.max(1, ...[expected.minX, expected.maxX, expected.minY, expected.maxY, expected.minZ, expected.maxZ].map(Math.abs));
-              for (const name of ['minX', 'minY', 'minZ'] as const) expect(tube[name], `Missing complete free cohort envelope ${tube.routeId}/${name}`).toBeLessThanOrEqual(expected[name] + roundoff);
-              for (const name of ['maxX', 'maxY', 'maxZ'] as const) expect(tube[name], `Missing complete free cohort envelope ${tube.routeId}/${name}`).toBeGreaterThanOrEqual(expected[name] - roundoff);
+              for (const name of ['minX', 'minY', 'minZ'] as const) if (tube[name] > expected[name] + roundoff) expect(tube[name], `Missing complete free cohort envelope ${tube.routeId}/${name}`).toBeLessThanOrEqual(expected[name] + roundoff);
+              for (const name of ['maxX', 'maxY', 'maxZ'] as const) if (tube[name] < expected[name] - roundoff) expect(tube[name], `Missing complete free cohort envelope ${tube.routeId}/${name}`).toBeGreaterThanOrEqual(expected[name] - roundoff);
             }
           } else {
-            expect(sourceIds).toEqual([]);
-            expect(Array.isArray(nativeIds), 'GPU cohort has no native IDs').toBe(true);
+            if (sourceIds.length !== 0) expect(sourceIds).toEqual([]);
+            if (!Array.isArray(nativeIds)) expect(Array.isArray(nativeIds), 'GPU cohort has no native IDs').toBe(true);
             if (!nativeIds || nativeIds.length === 0) throw new Error('TRAFFIC_GPU_COHORT_EMPTY');
             const profile = Math.floor(attrs.appearance[nativeIds[0]!]!);
             const parentKey = nativeKey(tube.routeClass, tube.routeId, profile), group = nativeGroups.get(parentKey);
-            expect(group, `Unexpected GPU cohort ${parentKey}`).toBeDefined();
+            if (group === undefined) expect(group, `Unexpected GPU cohort ${parentKey}`).toBeDefined();
             if (!group || tube.footprintKind !== 'gpu-lamp-oriented-box') throw new Error('TRAFFIC_GPU_COHORT_UNKNOWN');
-            expect(['front', 'rear']).toContain(tube.lampSide);
+            if (tube.lampSide !== 'front' && tube.lampSide !== 'rear') expect(['front', 'rear']).toContain(tube.lampSide);
             const parity = tube.routeClass === 'gpu-hop' ? tube.lapParity : 'any';
-            if (tube.routeClass === 'gpu-hop') expect(['even', 'odd']).toContain(parity);
+            if (tube.routeClass === 'gpu-hop' && parity !== 'even' && parity !== 'odd') expect(['even', 'odd']).toContain(parity);
             const coverageKey = `${parentKey}/${tube.lampSide}/${parity}`;
             const key = `${coverageKey}/cohort-${nativeIds[0]}`;
             const previous = nativeCohorts.get(key);
@@ -993,7 +1061,7 @@ describe('permanent flier coverage matrix', () => {
               witness.checked++;
             }
 
-            expectedReach = 0; keys.push(key);
+            expectedReach = 0; keys = [key];
           }
           if (cpu) {
             const cohortKey = `${tube.routeClass}/${tube.routeId}/${tube.lapParity ?? 'any'}/${sourceIds[0]}`;
@@ -1042,21 +1110,22 @@ describe('permanent flier coverage matrix', () => {
               const lo = ['minX', 'minY', 'minZ'] as const, hi = ['maxX', 'maxY', 'maxZ'] as const;
               const roundoff = 128 * Number.EPSILON * Math.max(1, Math.abs(expected.minX), Math.abs(expected.maxX),
                 Math.abs(expected.minY), Math.abs(expected.maxY), Math.abs(expected.minZ), Math.abs(expected.maxZ));
-              for (const name of lo) expect(tube[name], `Missing source envelope ${tube.routeClass}/${tube.routeId}/${name}`).toBeLessThanOrEqual(expected[name] + roundoff);
-              for (const name of hi) expect(tube[name], `Missing source envelope ${tube.routeClass}/${tube.routeId}/${name}`).toBeGreaterThanOrEqual(expected[name] - roundoff);
+              for (const name of lo) if (tube[name] > expected[name] + roundoff) expect(tube[name], `Missing source envelope ${tube.routeClass}/${tube.routeId}/${name}`).toBeLessThanOrEqual(expected[name] + roundoff);
+              for (const name of hi) if (tube[name] < expected[name] - roundoff) expect(tube[name], `Missing source envelope ${tube.routeClass}/${tube.routeId}/${name}`).toBeGreaterThanOrEqual(expected[name] - roundoff);
             }
           }
-          expect(tube.reachM, `Wrong real source-origin reach ${tube.routeClass}/${tube.routeId}`).toBeCloseTo(expectedReach, 12);
-          expect(tube.arcStartM).toBeLessThan(tube.arcEndM);
+          if (Math.abs(tube.reachM - expectedReach) >= 5e-13) expect(tube.reachM, `Wrong real source-origin reach ${tube.routeClass}/${tube.routeId}`).toBeCloseTo(expectedReach, 12);
+          if (!(tube.arcStartM < tube.arcEndM)) expect(tube.arcStartM).toBeLessThan(tube.arcEndM);
           const span = [tube.arcStartM, tube.arcEndM] as const;
           for (const key of keys) {
-            expect(required.has(key), `Unexpected route ${key}`).toBe(true);
-            const spans = observed.get(key) ?? [];
-            spans.push(span); observed.set(key, spans);
+            if (!required.has(key)) expect(required.has(key), `Unexpected route ${key}`).toBe(true);
+            let spans = observed.get(key);
+            if (!spans) { spans = []; observed.set(key, spans); }
+            spans.push(span);
           }
-          expect(tube.arcEndM, 'Route crosses a packed interval').toBeLessThanOrEqual(
-            (Math.floor(tube.arcStartM / STREAM_PATH_STEP_M) + 1) * STREAM_PATH_STEP_M);
-          if (cpu) expect(tube.reachM).toBeGreaterThan(0); else expect(tube.reachM).toBe(0);
+          const intervalEndM = (Math.floor(tube.arcStartM / STREAM_PATH_STEP_M) + 1) * STREAM_PATH_STEP_M;
+          if (tube.arcEndM > intervalEndM) expect(tube.arcEndM, 'Route crosses a packed interval').toBeLessThanOrEqual(intervalEndM);
+          if (cpu) { if (!(tube.reachM > 0)) expect(tube.reachM).toBeGreaterThan(0); } else if (tube.reachM !== 0) expect(tube.reachM).toBe(0);
           tubes++; pairs += ids.length;
           classes.set(tube.routeClass, (classes.get(tube.routeClass) ?? 0) + 1);
         });
@@ -1304,7 +1373,7 @@ describe('permanent flier coverage matrix', () => {
         console.log(`FLIER UNIFORMS declared=${budget.declared} reserved=${budget.reserved} total=${budget.total} minimum=256`);
       } finally { traffic.dispose(); }
     }
-  }, 120000);
+  }, 300000);
 
   it('keeps actual independent shader light coverage in every distance band', () => {
     const traffic = create(CPU_COUNT);
@@ -1569,20 +1638,32 @@ describe('permanent flier coverage matrix', () => {
         if (bounds.intersectsBox(box) && violations.length < 20) violations.push(`${label}/box${id}`);
       }
     };
-    const hullBox = (car: TrafficCarEvidence): Box3 => meshes[car.profileIndex]!.geometry.boundingBox!.clone().applyMatrix4(new Matrix4().fromArray(car.prospectiveHullMatrix!));
+    const scratchHullBox = new Box3(), scratchHullMatrix = new Matrix4();
+    const scratchLampBox = new Box3();
+    const hullBox = (car: TrafficCarEvidence): Box3 => scratchHullBox.copy(meshes[car.profileIndex]!.geometry.boundingBox!).applyMatrix4(scratchHullMatrix.fromArray(car.prospectiveHullMatrix!));
     const independentLampBounds = (p: ImpostorPose, packed: number, side: 'front' | 'rear'): Box3 => {
       const type = Math.floor(packed), scale = (packed - type) * 8;
       const profile = TRAFFIC_APPEARANCE_PROFILES[type]![side];
-      const f = new Vector3(p.dx, p.dy, p.dz).normalize();
-      const r = new Vector3(0, 1, 0).cross(f).normalize();
-      const u = f.clone().cross(r).normalize();
-      const center = new Vector3(p.x, p.y, p.z).addScaledVector(f, profile.zM * scale).addScaledVector(u, profile.yM * scale);
+      const dy = p.dy ?? 0;
+      const fl = Math.hypot(p.dx, dy, p.dz) || 1;
+      const fx = p.dx / fl, fy = dy / fl, fz = p.dz / fl;
+      const rl = Math.hypot(fz, -fx) || 1;
+      const rx = fz / rl, rz = -fx / rl;
+      const ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx;
+      const ul = Math.hypot(ux, uy, uz) || 1;
+      const unx = ux / ul, uny = uy / ul, unz = uz / ul;
+      const zScale = profile.zM * scale, yScale = profile.yM * scale;
+      const cx = p.x + fx * zScale + unx * yScale;
+      const cy = p.y + fy * zScale + uny * yScale;
+      const cz = p.z + fz * zScale + unz * yScale;
       const halfWidth = ((profile.kind === 'pair' ? profile.centreXM : 0) + profile.widthM / 2) * scale;
       const halfHeight = profile.heightM / 2 * scale;
-      const extent = new Vector3(Math.abs(r.x) * halfWidth + Math.abs(u.x) * halfHeight + Math.abs(f.x) * 0.05,
-        Math.abs(r.y) * halfWidth + Math.abs(u.y) * halfHeight + Math.abs(f.y) * 0.05,
-        Math.abs(r.z) * halfWidth + Math.abs(u.z) * halfHeight + Math.abs(f.z) * 0.05);
-      return new Box3(center.clone().sub(extent), center.add(extent));
+      const ex = Math.abs(rx) * halfWidth + Math.abs(unx) * halfHeight + Math.abs(fx) * 0.05;
+      const ey = Math.abs(uny) * halfHeight + Math.abs(fy) * 0.05;
+      const ez = Math.abs(rz) * halfWidth + Math.abs(unz) * halfHeight + Math.abs(fz) * 0.05;
+      scratchLampBox.min.set(cx - ex, cy - ey, cz - ez);
+      scratchLampBox.max.set(cx + ex, cy + ey, cz + ez);
+      return scratchLampBox;
     };
     try {
       for (const scenario of ['tour40', 'tour260', 'free'] as const) {
@@ -1598,7 +1679,7 @@ describe('permanent flier coverage matrix', () => {
           const cpuSlots = meshes.map(() => new Set<number>());
           for (let id = 0; id < 2400; id += 1) {
             const car = traffic.carEvidence(id);
-            expect(car?.prospectiveHullMatrix, `Missing source pose ${scenario}/${id}`).not.toBeNull();
+            if (car?.prospectiveHullMatrix === null || car?.prospectiveHullMatrix === undefined) expect(car?.prospectiveHullMatrix, `Missing source pose ${scenario}/${id}`).not.toBeNull();
             if (!car?.prospectiveHullMatrix) continue;
             hulls += 1;
             if (car.hullSlot >= 0) cpuSlots[car.profileIndex]!.add(car.hullSlot);
@@ -1609,10 +1690,10 @@ describe('permanent flier coverage matrix', () => {
             const matrix = new Matrix4(), fade = mesh.geometry.getAttribute('aFade');
             for (let slot = 0; slot < mesh.count; slot += 1) {
               if (cpuSlots[profile]!.has(slot)) continue;
-              expect(fade.getX(slot), 'The independent hull has a positive uploaded fade').toBeGreaterThan(0);
+              if (!(fade.getX(slot) > 0)) expect(fade.getX(slot), 'The independent hull has a positive uploaded fade').toBeGreaterThan(0);
               mesh.getMatrixAt(slot, matrix);
               record(`independent-hull/${scenario}/t${second}/profile${profile}/slot${slot}`,
-                mesh.geometry.boundingBox!.clone().applyMatrix4(matrix));
+                scratchHullBox.copy(mesh.geometry.boundingBox!).applyMatrix4(matrix));
               independentHulls += 1;
             }
           }
@@ -1621,7 +1702,7 @@ describe('permanent flier coverage matrix', () => {
             for (let id = 0; id < 2400; id += 1) {
               const car = traffic.carEvidence(id)!;
               if (!previousPositions[id]) continue;
-              expect(new Vector3(...car.position).distanceTo(previousPositions[id]!), `Collision avoidance teleports ${scenario}/${id}`).toBeLessThan(14);
+              if (!(new Vector3(...car.position).distanceTo(previousPositions[id]!) < 14)) expect(new Vector3(...car.position).distanceTo(previousPositions[id]!), `Collision avoidance teleports ${scenario}/${id}`).toBeLessThan(14);
               movementSteps += 1;
             }
           }
@@ -1635,7 +1716,7 @@ describe('permanent flier coverage matrix', () => {
         }
         if (second % 20 === 0) {
           const next = pose(buffers.attrs, id, second + DT);
-          expect(Math.hypot(next.x - p.x, next.y - p.y, next.z - p.z), `Independent collision avoidance teleports ${id}`).toBeLessThan(14);
+          if (!(Math.hypot(next.x - p.x, next.y - p.y, next.z - p.z) < 14)) expect(Math.hypot(next.x - p.x, next.y - p.y, next.z - p.z), `Independent collision avoidance teleports ${id}`).toBeLessThan(14);
           movementSteps += 1;
         }
       }

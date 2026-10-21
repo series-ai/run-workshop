@@ -36,6 +36,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { deriveCityLayout, type SkyriverCityLayout } from '../sim/derive';
 import type { SkyriverProjection } from '../sim/runtime';
 import { SKYRIVER_TICK_RATE } from '../sim/systems';
+import { getFrameTimeline } from '../diagnostics/frameTimeline';
 import {
   SkyriverAtmosphere,
   SKYRIVER_ATMOSPHERE_DRAW_CALL_BUDGET,
@@ -478,7 +479,7 @@ export function skyriverDrawCallEstimate(
   // towers + trim + neon signs + R16 far-city impostor cards
   const city = 4;
   // skydome + the shared beam field (R18: searchlights and god rays in one call), plus rain streaks
-  const atmosphere = 2 + (quality.rainStreaks ? 1 : 0);
+  const atmosphere = 3 + (quality.rainStreaks ? 1 : 0);
   // R23: one instanced batch, so the count does not move with the cloud instance count. Low has
   // no clouds at all, and the R23 off switch hides the batch on every tier.
   const smog = quality.tier === SkyriverQualityTier.Low ? 0 : 1;
@@ -638,6 +639,7 @@ export class SkyriverScene {
   private readonly opaquePass: SkyriverOpaquePass;
   private readonly volumePass: SkyriverVolumeFogPass;
   private readonly transparentPass: SkyriverTransparentPass;
+  private readonly outputPass: OutputPass;
   /** Diagnostic depth-content probe. Owns its target; its draws are never normal frame draws. */
   private readonly depthProbe = new SkyriverDepthProbe();
   /** The armed in-frame depth-content probe, or null. See `armStageDepthProbe`. */
@@ -811,7 +813,8 @@ export class SkyriverScene {
     this.composer.addPass(this.transparentPass);
     this.composer.addPass(this.bloom3Pass);
     this.composer.addPass(this.bloomPass);
-    this.composer.addPass(new OutputPass());
+    this.outputPass = new OutputPass();
+    this.composer.addPass(this.outputPass);
 
     this.atmosphere = new SkyriverAtmosphere({
       layout: this.layout,
@@ -828,6 +831,7 @@ export class SkyriverScene {
       layout: this.layout,
       quality: this.quality,
       colourSwitch: this.colourSwitch,
+      fixtureLights: this.atmosphere.fixtures.uniforms,
     });
     this.scene.add(this.city.group);
     this.city.setInteriorMode(this.quality.interiors, true);
@@ -1186,12 +1190,17 @@ export class SkyriverScene {
     frame.dt = dt;
     frame.projection = projection;
 
-    // Every source update runs ONCE, before the composer stages. The staged path draws the scene
-    // twice, but it never updates the atmosphere, the city, traffic or the shuttle twice.
+    const timeline = getFrameTimeline();
+    const timingEnabled = timeline.isEnabled();
+
+    const prepStart = timingEnabled ? performance.now() : 0;
     this.atmosphere.update(frame);
     this.city.update(frame);
+    const prepPause = timingEnabled ? performance.now() : 0;
+
     for (let i = 0; i < this.listeners.length; i += 1) this.listeners[i](frame);
 
+    const prepResume = timingEnabled ? performance.now() : 0;
     // One plan per frame: the pass flags, the bloom choice and the source updates below all read
     // the same decision, so they cannot disagree about which chain this frame drew. It is APPLIED
     // here as well as read: depth availability is a plan input, so a rejected depth copy moves the
@@ -1255,8 +1264,43 @@ export class SkyriverScene {
     this.bloom3Pass.strength = this.bloomLevel;
     this.bloomPass.enabled = bloom.legacy;
     this.bloom3Pass.enabled = bloom.threeMip;
+
+    if (timingEnabled) {
+      const prepEnd = performance.now();
+      const scenePreparationCost = (prepPause - prepStart) + (prepEnd - prepResume);
+      timeline.addPhaseCost('scenePreparationCostMs', scenePreparationCost);
+    }
+
+    const composerStart = timingEnabled ? performance.now() : 0;
     this.composer.render(dt);
+    if (timingEnabled) {
+      const composerCost = performance.now() - composerStart;
+      timeline.addPhaseCost('composerCostMs', composerCost);
+    }
   }
+
+  /**
+   * Prepares world mesh programs and post-process programs.
+   * Extends startup preparation across all linear and output passes.
+   */
+  async preparePrograms(): Promise<void> {
+    const previousTarget = this.renderer.getRenderTarget();
+    const linearTarget = this.composer.readBuffer;
+    try {
+      this.renderer.setRenderTarget(linearTarget);
+      await this.renderer.compileAsync(this.scene, this.camera);
+      await this.volumePass.preparePrograms(this.renderer, linearTarget);
+      await this.bloom3Pass.preparePrograms(this.renderer, linearTarget);
+      await prepareOutputPassPrograms(this.renderer, this.outputPass);
+      for (const program of this.renderer.info.programs ?? []) {
+        program.getUniforms();
+      }
+    } finally {
+      this.renderer.setRenderTarget(previousTarget);
+    }
+  }
+
+  get bloomStrength(): number { return this.bloomLevel; }
 
   /** True when this frame goes through the bloom composer. */
   get bloomEnabled(): boolean {
@@ -1901,6 +1945,76 @@ export class SkyriverScene {
     }
     this.composer.dispose();
     this.renderer.dispose();
+  }
+}
+
+/**
+ * Prepare the OutputPass material for the default framebuffer.
+ * Set temporary defines for color space and tone mapping.
+ * Compile the program on the default framebuffer.
+ * Restore the original defines object reference and renderer state in a finally block.
+ */
+export async function prepareOutputPassPrograms(
+  renderer: THREE.WebGLRenderer,
+  pass: OutputPass,
+): Promise<void> {
+  const material = pass.material;
+  const originalDefines = material.defines;
+
+  const targetDefines: Record<string, string | number | boolean> = {};
+  if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) {
+    targetDefines.SRGB_TRANSFER = '';
+  }
+
+  if (renderer.toneMapping === THREE.LinearToneMapping) {
+    targetDefines.LINEAR_TONE_MAPPING = '';
+  } else if (renderer.toneMapping === THREE.ReinhardToneMapping) {
+    targetDefines.REINHARD_TONE_MAPPING = '';
+  } else if (renderer.toneMapping === THREE.CineonToneMapping) {
+    targetDefines.CINEON_TONE_MAPPING = '';
+  } else if (renderer.toneMapping === THREE.ACESFilmicToneMapping) {
+    targetDefines.ACES_FILMIC_TONE_MAPPING = '';
+  } else if (renderer.toneMapping === THREE.AgXToneMapping) {
+    targetDefines.AGX_TONE_MAPPING = '';
+  } else if (renderer.toneMapping === THREE.NeutralToneMapping) {
+    targetDefines.NEUTRAL_TONE_MAPPING = '';
+  }
+
+  material.defines = targetDefines;
+
+  const previousTarget = renderer.getRenderTarget();
+  const previousAutoClear = renderer.autoClear;
+  const previousClearColor = renderer.getClearColor(new THREE.Color());
+  const previousClearAlpha = renderer.getClearAlpha();
+  const previousViewport = renderer.getViewport(new THREE.Vector4());
+  const previousScissor = renderer.getScissor(new THREE.Vector4());
+  const previousScissorTest = renderer.getScissorTest();
+
+  const proxyScene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([-1, 3, 0, -1, -1, 0, 3, -1, 0], 3),
+  );
+  geometry.setAttribute(
+    'uv',
+    new THREE.Float32BufferAttribute([0, 2, 0, 0, 2, 0], 2),
+  );
+  proxyScene.add(new THREE.Mesh(geometry, material));
+
+  try {
+    renderer.setRenderTarget(null);
+    await renderer.compileAsync(proxyScene, camera);
+  } finally {
+    geometry.dispose();
+    material.defines = originalDefines;
+    renderer.setRenderTarget(previousTarget);
+    renderer.setViewport(previousViewport);
+    renderer.setScissor(previousScissor);
+    renderer.setScissorTest(previousScissorTest);
+    renderer.setClearColor(previousClearColor, previousClearAlpha);
+    renderer.autoClear = previousAutoClear;
   }
 }
 

@@ -10,7 +10,8 @@ import { certifyTrafficRoutes, createTrafficEscortClearance, deriveTrafficCorrid
   trafficPathTableTube, trafficWarpTube, type TrafficRouteTube } from '../src/render/trafficBlockClearance';
 
 const seeds = [424242, 0, 2147483647, 4294967295, 20240917] as const;
-const counts = [21150, 21241, 21609, 21608, 21453] as const;
+// Each seed adds 962 dark greeble boxes to the complete physical set.
+const counts = [22112, 22203, 22571, 22570, 22415] as const;
 function fullBoxes(seed: number): Box3[] {
   return deriveBlockBoxes(seed).map(b => new Box3(new Vector3(b.minX, b.minY, b.minZ), new Vector3(b.maxX, b.maxY, b.maxZ)));
 }

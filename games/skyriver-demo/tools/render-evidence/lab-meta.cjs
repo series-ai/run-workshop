@@ -61,7 +61,7 @@ function scanSource(text, filename = 'sample.test.ts') {
       if (product && !specifier.isTypeOnly) productBindings.set(specifier.name.text, product);
       if ((module.startsWith('../src/') || module === '@series-inc/rundot-syncplay') && /^(?:createSkyriverTraffic|createSkyriverRuntime|createSkyriverRunnerSession|createSyncplaySession|createSkyriverScene|createSkyriverCity|advanceState)$/.test(original)) runtimeImports.add(specifier.name.text);
       if (module === 'three' && original === 'Scene') sceneImports.add(specifier.name.text);
-      if (module.startsWith('../src/render/') && /^(?:SkyriverCity|SkyriverScene|SkyriverVolumeFogPass|SkyriverThreeMipBloomPass|SkyriverOpaquePass|SkyriverTransparentPass|SkyriverLightSelection)$/.test(original)) stateConstructors.add(specifier.name.text);
+      if (module.startsWith('../src/render/') && /^(?:SkyriverAtmosphere|SkyriverCity|SkyriverScene|SkyriverVolumeFogPass|SkyriverThreeMipBloomPass|SkyriverOpaquePass|SkyriverTransparentPass|SkyriverLightSelection)$/.test(original)) stateConstructors.add(specifier.name.text);
     }
     if (module === 'three' && imported && ts.isNamespaceImport(imported)) sceneImports.add(`${imported.name.text}.Scene`);
   }

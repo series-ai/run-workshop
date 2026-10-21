@@ -194,7 +194,7 @@ describe('R36 D3 exact span inventory and actual world paths', () => {
     const to = { ...owner, z: 20, yawRad: -Math.PI / 2, yawAnchor: { x: 0, z: 20 } };
     const trims: SkyriverCityTrims = { seed: 0, count: 1, cx: new Float32Array([0]), cy: new Float32Array([5]), cz: new Float32Array([10]),
       sx: new Float32Array([2]), sy: new Float32Array([2]), sz: new Float32Array([10]), kind: new Uint8Array([SKYRIVER_TRIM_GANTRY]),
-      seedValue: new Float32Array([0]), owner: [owner], spanTo: [to] };
+      seedValue: new Float32Array([0]), owner: [owner], spanTo: [to], greebles: [] };
     const placed = independentSpanPlacement(trims, 0);
     const low = warpRigid(5, 0, 0, { x: 0, z: 0, heading: 0 }), high = warpRigid(5, 20, 0, { x: 0, z: 0, heading: 0 });
     expect(placed.endpointOwners).toEqual([owner, to]);

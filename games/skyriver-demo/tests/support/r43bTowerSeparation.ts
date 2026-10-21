@@ -1,6 +1,7 @@
 import { withoutR43cFacadeGrammar } from './r43cFacadeGrammar';
 import windowDeltas from '../fixtures/r43b-window-shader-deltas.json';
 import materialChromaDeltas from '../fixtures/r43b-material-chroma-shader-deltas.json';
+import fixtureLightDeltas from '../fixtures/fixture-light-shader-deltas.json';
 
 /** Remove only the approved far haze lines before the frozen shader checks. */
 export function withoutR46bFarHaze(source: string, key: string): string {
@@ -15,11 +16,22 @@ export function withoutR46bFarHaze(source: string, key: string): string {
   return source.replace(approved, '');
 }
 
-/**
- * Remove only the R49 bridge-looks block from the trim fragment shader. The block carries its own
- * start and end markers and both must appear exactly once; anything else is a changed delta.
- */
+/** Remove the approved fixture and bridge blocks before the frozen shader checks. */
 export function withoutR49BridgeLooks(source: string, key: string): string {
+  if (key === 'towerFragment' && source.includes('if ( vLayer > 0.5 )')) {
+    if (source.split(fixtureLightDeltas.farCall).length !== 2) {
+      throw new Error(`FIXTURE_LIGHT_FAR_DELTA_CHANGED:${key}`);
+    }
+    source = source.replace(fixtureLightDeltas.farCall, '');
+  }
+  if (key === 'towerFragment' || key === 'trimFragment') {
+    for (const approved of [fixtureLightDeltas.block, fixtureLightDeltas.call]) {
+      if (source.split(approved).length !== 2) {
+        throw new Error(`FIXTURE_LIGHT_DELTA_CHANGED:${key}`);
+      }
+    }
+    source = source.replace(fixtureLightDeltas.block, '').replace(fixtureLightDeltas.call, '');
+  }
   if (key !== 'trimFragment') return source;
   const start = '  // R49 bridge looks: seeded per-bridge lighting language for kind 6.';
   const end = '  // R49 bridge looks end.';
