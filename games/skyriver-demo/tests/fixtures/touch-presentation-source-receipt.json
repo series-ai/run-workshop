@@ -2,7 +2,7 @@
   "schema": "touch/presentation-source-successor/v1",
   "family": "touch-controls",
   "priorDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
-  "currentDigest": "48f5c4b74bd657026f16d0b05ceef530727e19015f0d431bd5955f830b44783b",
+  "currentDigest": "e510330731b55065d839543365a8bcc55c216fa190c374a4fc6a06631ee02517",
   "currentRecordCount": 92,
   "declaration": {
     "family": "touch-controls",
@@ -129,8 +129,8 @@
     },
     {
       "path": "src/render/city.ts",
-      "sha256": "51681fe1614a872e04e31ac05bba40a2106b531024a8a930c50f52c6fea360cd",
-      "byteLength": 159475
+      "sha256": "3ce8ce82d9d570e750fb0ea22e960a67efa362df4c722a9c2db5080216ee14a3",
+      "byteLength": 160973
     },
     {
       "path": "src/render/citySnapshotCodec.ts",

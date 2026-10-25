@@ -411,6 +411,14 @@ vec3 traceRoom( vec2 cellLocal, vec3 ray, float room, float mirror, float fRatio
       depth01 = mix( depth01, 0.5, f.a );
     }
   }
+  // R50 skyscraper architectural archetypes: 3-stage room LOD (box shell -> wall atlas + soft silhouette -> full furniture)
+  float lodWallMix = smoothstep( 0.08, 0.52, fRatio );
+  float lodSilhouetteMix = smoothstep( 0.18, 0.65, fRatio );
+  float lodFurnitureMix = smoothstep( 0.45, 1.0, fRatio );
+  vec3 midLodRoom = mix( mix( coarseWall, detailedWall, lodWallMix ), coarseRoom, 0.55 * lodSilhouetteMix );
+  coarseRoom = mix( coarseWall, midLodRoom, smoothstep( 0.0, 0.45, fRatio ) );
+  fRatio = lodFurnitureMix;
+  // R50 skyscraper architectural archetypes end.
   return mix( coarseRoom, detailedRoom, fRatio );
 }
 
@@ -842,6 +850,19 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   float furniturePixelMix = smoothstep( 4.0, 10.0, cellPixels );
   float F = clamp( S * furnitureDepthMix * furniturePixelMix, 0.0, 1.0 );
   float fRatio = F / max( S, 1e-4 );
+  // R50 skyscraper architectural archetypes: gradual 3-tier room LOD fade-in
+  float lod2ShellDepth = smoothstep( 1.20 * uInteriorFade.y, 0.85 * uInteriorFade.x, viewDepth );
+  float lod2ShellPixels = smoothstep( 1.3, 4.8, cellPixels );
+  float lod2Shell = pow( lod2ShellDepth * lod2ShellPixels, 1.35 );
+  S = clamp( uInteriorStrength * lod2Shell * grazingFade * vIsSide * vEmissionAllowed, 0.0, 1.0 );
+  float lod1MidDepth = smoothstep( 0.82 * uInteriorFade.y, 0.72 * uInteriorFade.x, viewDepth );
+  float lod1MidPixels = smoothstep( 2.2, 6.2, cellPixels );
+  float lod1Mid = lod1MidDepth * lod1MidPixels;
+  float lod0NearDepth = smoothstep( 1.30 * uInteriorFade.x, 0.32 * uInteriorFade.x, viewDepth );
+  float lod0NearPixels = smoothstep( 3.6, 10.5, cellPixels );
+  float lod0Near = lod0NearDepth * lod0NearPixels;
+  fRatio = clamp( 0.45 * lod1Mid + 0.55 * lod0Near, 0.0, 1.0 );
+  // R50 skyscraper architectural archetypes end.
 
   float screenBlueRoom = interiorScreenBlueEnergy( interiorDepthMix, screenActive, dim, uInteriorStrength ) * vIsSide * paneStepMask;
   float screenBluePane = screenBlueRoom * glassRaw;
