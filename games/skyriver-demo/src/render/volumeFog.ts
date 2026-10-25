@@ -70,8 +70,8 @@ import type { SkyriverHeldHazeTint } from './districts';
 
 /** Five live searchlights are integrated directly in the volume march. */
 export const SKYRIVER_SEARCHLIGHT_LIMIT = 5;
-export const SKYRIVER_CONE_INTERVAL_SAMPLES_HIGH = 6;
-export const SKYRIVER_CONE_INTERVAL_SAMPLES_MEDIUM = 4;
+export const SKYRIVER_CONE_INTERVAL_SAMPLES_HIGH = 20;
+export const SKYRIVER_CONE_INTERVAL_SAMPLES_MEDIUM = 12;
 export const SKYRIVER_CONE_INTERVAL_SAMPLES_REFERENCE = 32;
 
 // --- the R22 density field, as one definition --------------------------------------------------
@@ -647,15 +647,18 @@ float linearViewDepth( float depth01 ) {
   return nearPlane * farPlane / max( farPlane - depth01 * ( farPlane - nearPlane ), 1e-6 );
 }
 
-vec3 localRadiance( vec3 world ) {
+vec3 localRadiance( vec3 world, vec3 worldDir, float stepLength, float jitter ) {
   vec3 sum = vec3( 0.0 );
+  float stepBlur = 0.24 * stepLength;
+  float breakupFade = 1.0 / ( 1.0 + stepLength * 0.05 );
+  vec3 stepCenter = world + worldDir * ( ( 0.5 - jitter ) * stepLength );
+  float axialSigma = max( 0.85 * stepLength, 1.0 );
   for ( int i = 0; i < LIGHT_LIMIT; i ++ ) {
     if ( i >= uLightCount ) break;
     vec4 positionKind = uLightPosition[ i ];
     vec4 axisLength = uLightAxis[ i ];
     vec4 colorWeight = uLightColor[ i ];
     vec4 shape = uLightShape[ i ];
-    vec3 toPoint = world - positionKind.xyz;
     float kind = positionKind.w;
 
     if ( kind > 0.5 && kind < 1.5 ) {
@@ -665,20 +668,32 @@ vec3 localRadiance( vec3 world ) {
     }
 
     float litAreaM2 = shape.x;
-    float distanceM;
+    float rawDistanceM;
+    vec3 evalWorld;
+    float axialWeight = 1.0;
     if ( kind > 1.5 ) {
-      distanceM = length( toPoint );
+      vec3 midToLight = positionKind.xyz - world;
+      float rayProj = clamp( dot( midToLight, worldDir ), - 0.38 * stepLength, 0.38 * stepLength );
+      evalWorld = world + worldDir * rayProj;
+      rawDistanceM = length( evalWorld - positionKind.xyz );
     } else {
-      // A sign or a large trim is a short line light: clamp to its own drawn half length.
-      // 'half' is a reserved word in GLSL ES 1.00, so the extent is named in full.
+      // A sign or a large trim is a short line light: evaluate perpendicular distance at the
+      // exact ray closest approach and weight the step by a smooth unjittered Gaussian window so
+      // world-endpoint phase planes never imprint diagonal bands across building light halos.
+      float dAxial = dot( positionKind.xyz - stepCenter, worldDir );
+      evalWorld = stepCenter + worldDir * dAxial;
+      vec3 toPoint = evalWorld - positionKind.xyz;
       float halfExtent = max( axisLength.w, 0.0 );
       float along = clamp( dot( toPoint, axisLength.xyz ), - halfExtent, halfExtent );
-      distanceM = length( toPoint - axisLength.xyz * along );
+      rawDistanceM = length( toPoint - axisLength.xyz * along );
+      axialWeight = exp( - ( dAxial * dAxial ) / ( 2.0 * axialSigma * axialSigma ) ) * ( 0.48 * stepLength / axialSigma );
     }
+    float distanceM = sqrt( rawDistanceM * rawDistanceM + stepBlur * stepBlur );
+    float breakup = mix( 1.0, lightBreakup( evalWorld, dot( positionKind.xyz, vec3( 0.011, 0.017, 0.023 ) ) ), breakupFade * ( kind > 1.5 ? 1.0 : 0.35 ) );
     // The source's own emission, once, times the bounded area/solid-angle proxy and the cutoff
     // weight. No source luminance and no source area multiplies the colour here.
-    sum += colorWeight.rgb * ( scatterResponse( litAreaM2, distanceM ) * localLightRange( distanceM )
-      * lightBreakup( world, dot( positionKind.xyz, vec3( 0.011, 0.017, 0.023 ) ) ) * colorWeight.a );
+    sum += colorWeight.rgb * ( scatterResponse( litAreaM2, distanceM ) * localLightRange( rawDistanceM )
+      * axialWeight * breakup * colorWeight.a );
   }
 
   // The deck's own scattered light, as the R22 fog colour already carries it, district-tinted.
@@ -757,8 +772,9 @@ bool intersectCone(
   }
 
   float sqrtD = sqrt( max( discr, 0.0 ) );
-  float root1 = ( - b - sqrtD ) / ( 2.0 * a );
-  float root2 = ( - b + sqrtD ) / ( 2.0 * a );
+  float q = - 0.5 * ( b + ( b >= 0.0 ? sqrtD : - sqrtD ) );
+  float root1 = q / a;
+  float root2 = abs( q ) > 1e-8 ? c / q : ( - b + ( b >= 0.0 ? sqrtD : - sqrtD ) ) / ( 2.0 * a );
   float s1 = min( root1, root2 );
   float s2 = max( root1, root2 );
 
@@ -848,7 +864,7 @@ void main() {
     vec3 world = uCameraPosition + worldDir * distanceM;
     float deltaTau = max( volumeDensity( world.y ) * stepLength, 0.0 );
     float absorbed = 1.0 - exp( - deltaTau );
-    scatter += transmittance * absorbed * localRadiance( world );
+    scatter += transmittance * absorbed * localRadiance( world, worldDir, stepLength, jitter );
     transmittance *= exp( - deltaTau );
   }
   scatter = max( scatter, vec3( 0.0 ) );
@@ -884,14 +900,18 @@ void main() {
     float deltaT = tEnd - tStart;
     if ( deltaT <= 1e-3 ) continue;
 
-    int coneSamples = clamp( uSearchlightSteps, 4, CONE_MAX_STEPS );
+    float gameSoft = smoothstep( 1.2, 3.0, softness );
+    int coneSamples = clamp( gameSoft > 0.5 ? max( uSearchlightSteps, 16 ) : uSearchlightSteps, 4, CONE_MAX_STEPS );
     float dt = deltaT / float( coneSamples );
     float optDepth = cameraOpticalDepth( uCameraPosition, worldDir, tStart );
     float coneTransmittance = exp( - optDepth );
+    float stepCross = dt * length( cross( worldDir, coneDir ) );
+    float conePhase = mix( coneJitter, 0.5, gameSoft );
 
     for ( int j = 0; j < CONE_MAX_STEPS; j ++ ) {
       if ( j >= coneSamples ) break;
-      float distM = tStart + ( float( j ) + coneJitter ) * dt;
+      float tA = tStart + float( j ) * dt;
+      float distM = tA + conePhase * dt;
       vec3 sampleWorld = uCameraPosition + worldDir * distM;
       float sampleDensity = volumeDensity( sampleWorld.y );
       float deltaTau = max( sampleDensity * dt, 0.0 );
@@ -903,11 +923,18 @@ void main() {
       vec3 radialVec = toPoint - coneDir * along;
       float r = length( radialVec );
       float coneRadius = mix( r0, r1, alongNorm );
-      float radial = skyriverBeamRadial( r, coneRadius, softness );
+      float sigmaCoreSq = ( coneRadius * coneRadius ) / max( 2.0 * softness, 0.1 ) + ( 0.95 * gameSoft ) * stepCross * stepCross;
+      float filterRadius = max( coneRadius, sqrt( 2.0 * softness * sigmaCoreSq ) * 0.65 );
+      float effSoftness = mix( softness, ( filterRadius * filterRadius ) / max( 2.0 * sigmaCoreSq, 0.01 ), gameSoft );
+      float radialEnergyScale = mix( 1.0, coneRadius / max( sqrt( 2.0 * softness * sigmaCoreSq ), 0.1 ), gameSoft );
+      float chordU = ( float( j ) + 0.5 ) / float( coneSamples );
+      float chordWindow = smoothstep( 0.0, 0.14, chordU ) * smoothstep( 1.0, 0.86, chordU );
+      float edgeEnvelope = mix( 1.0, chordWindow * smoothstep( 1.0, 0.58, r / max( coneRadius, 0.1 ) ) * smoothstep( 0.0, max( r0 * 2.2, 14.0 ), along ), gameSoft );
+      float radial = skyriverBeamRadial( r, filterRadius, effSoftness ) * radialEnergyScale * edgeEnvelope;
       float falloff = skyriverBeamFalloff( r0, coneRadius );
       float distToEmitter = length( toPoint );
-      float emitterGlow = skyriverEmitterGlow( distToEmitter, r0 );
-      float alongFade = skyriverBeamAlongFade( alongNorm, fadeStart );
+      float emitterGlow = skyriverEmitterGlow( distToEmitter, r0 ) * edgeEnvelope;
+      float alongFade = smoothstep( 0.0, max( r0 * 2.0, 10.0 ), along ) * skyriverBeamAlongFade( alongNorm, fadeStart );
       float beamSpatial = skyriverBeamSpatial( radial, falloff, alongFade, emitterGlow );
 
       vec3 lightDir = distToEmitter > 1e-3 ? toPoint / distToEmitter : coneDir;
@@ -980,13 +1007,21 @@ void main() {
   // neighbours BEFORE the depth test is what let sky scatter cross a wall edge through an accepted
   // tap — a probe read 0.25 sky scatter in the last wall pixel, where the wall value was zero.
   vec2 centreTexel = floor( vUv * uVolumeSize );
+  vec2 sub = fract( vUv * uVolumeSize );
 
   vec4 sum = vec4( 0.0 );
   float weightSum = 0.0;
+  vec4 fallbackSum = vec4( 0.0 );
+  float fallbackWeight = 0.0;
   for ( int y = -1; y <= 1; y ++ ) {
     for ( int x = -1; x <= 1; x ++ ) {
       vec2 tapUv = volumeTexelUv( centreTexel + vec2( float( x ), float( y ) ) );
-      float weight = ( x == 0 && y == 0 ) ? 4.0 : ( ( x == 0 || y == 0 ) ? 2.0 : 1.0 );
+      vec2 tent = clamp( 1.5 - abs( ( sub - 0.5 ) - vec2( float( x ), float( y ) ) ), 0.0, 1.5 );
+      float spatialWeight = max( tent.x * tent.y, 0.001 );
+      vec4 tapSample = texture2D( uHistory, tapUv );
+      fallbackSum += tapSample * spatialWeight;
+      fallbackWeight += spatialWeight;
+      float weight = ( ( x == 0 && y == 0 ) ? 4.0 : ( ( x == 0 || y == 0 ) ? 2.0 : 1.0 ) ) * spatialWeight;
       if ( uDepthValid > 0.5 ) {
         // That texel's OWN endpoint depth, from the same footprint its ray used.
         float tapDepth01 = texture2D( uDepth, tapUv ).r;
@@ -997,12 +1032,12 @@ void main() {
         // another surface, so its scatter and transmittance belong to another column of air.
         if ( ! centreSky && abs( linearViewDepth( tapDepth01 ) - centreDepth ) > rejectDistance ) continue;
       }
-      sum += texture2D( uHistory, tapUv ) * weight;
+      sum += tapSample * weight;
       weightSum += weight;
     }
   }
-  // Reject all samples when none ends on this surface. Identity leaves the opaque pixel intact.
-  vec4 resolved = weightSum > 0.0 ? sum / weightSum : vec4( 0.0, 0.0, 0.0, 1.0 );
+  vec4 fallbackVolume = fallbackWeight > 0.0 ? fallbackSum / fallbackWeight : vec4( 0.0, 0.0, 0.0, 1.0 );
+  vec4 resolved = weightSum > 0.0 ? sum / weightSum : fallbackVolume;
 
   vec3 scatter = max( resolved.rgb, vec3( 0.0 ) );
   float transmittance = clamp( resolved.a, 0.0, 1.0 );

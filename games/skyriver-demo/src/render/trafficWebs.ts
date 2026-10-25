@@ -1549,8 +1549,10 @@ export function trafficWebAssignment(
   const pulses = 6 + (curveIndex % 5);
   const slot = trafficWebHash(index + salt, 0x5701) * pulses;
   const pulse = Math.floor(slot);
-  const fill = 0.22 + 0.4 * trafficWebHash(curveIndex * 97 + pulse, 0x5702);
-  const offset = trafficWebHash(curveIndex * 131 + pulse, 0x5703) * (1 - fill);
+  const sub = slot - pulse;
+  const bunch = 0.35 + 0.3 * trafficWebHash(curveIndex * 97 + pulse, 0x5702);
+  const wave = sub - (bunch / TAU) * Math.sin(TAU * sub);
+  const shift = trafficWebHash(curveIndex * 131, 0x5703);
   out.curve = curveIndex;
   out.profile = curve.profile;
   out.scale = curve.scale;
@@ -1566,7 +1568,8 @@ export function trafficWebAssignment(
     out.arcU = arc - Math.floor(arc);
     return;
   }
-  out.arcU = (pulse + offset + Math.pow(slot - pulse, 0.8) * fill) / pulses;
+  const rawArc = (pulse + wave) / pulses + shift;
+  out.arcU = rawArc - Math.floor(rawArc);
 }
 
 /** Principal axes of the full 3D first harmonic, from its two coefficient vectors. */

@@ -7,13 +7,13 @@ const { computeSourceManifest } = require('./generate-city-snapshot.cjs');
 
 const FAMILY = 'touch-controls';
 const BASELINE_DIGEST = '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8';
-const EXACT_CHANGED_PATHS = ['src/controls.ts', 'src/main.ts', 'src/render/atmosphere.ts', 'src/render/city.ts', 'src/render/citySnapshotSchema.ts', 'src/render/scene.ts', 'src/render/shuttle.ts', 'src/render/signMedia.ts', 'src/render/structureMaterial.ts', 'src/render/threeMipBloom.ts', 'src/render/traffic.ts', 'src/render/trafficAppearance.ts', 'src/render/trafficAppearanceModel.ts', 'src/render/trafficBlockClearance.ts', 'src/render/trafficWebs.ts', 'src/render/volumeFog.ts', 'src/sim/identity.ts', 'src/sim/module-manifest.ts', 'src/ui/hud.ts', 'src/world/cityGeometry.ts'];
+const EXACT_CHANGED_PATHS = ['node_modules/@series-inc/rundot-syncplay/dist/math.js','node_modules/@series-inc/rundot-syncplay/package.json','package-lock.json','package.json','src/controls.ts','src/main.ts','src/render/atmosphere.ts','src/render/city.ts','src/render/citySnapshotSchema.ts','src/render/scene.ts','src/render/shieldPulse.ts','src/render/shuttle.ts','src/render/signMedia.ts','src/render/structureMaterial.ts','src/render/threeMipBloom.ts','src/render/traffic.ts','src/render/trafficAppearance.ts','src/render/trafficAppearanceModel.ts','src/render/trafficBlockClearance.ts','src/render/trafficStreams.ts','src/render/trafficWebs.ts','src/render/volumeFog.ts','src/sim/identity.ts','src/sim/module-manifest.ts','src/sim/systemsCore.ts','src/ui/hud.ts','src/world/cityGeometry.ts'];
 const EXACT_ADDED_PATHS = ['src/controller.ts', 'src/diagnostics/frameTimeline.ts', 'src/render/fixtureLighting.ts', 'src/render/lightFixtures.ts', 'src/touch.ts', 'src/world/greebleKit.ts'];
 const EXPECTED_CURRENT_RECORD_COUNT = 92;
 const EXPECTED_LAYOUT_SIGNATURE = 'd96d2886d8a9cdedff573a7f88c2def37654c4916b79df10ed13e9e933584a49';
 const EXPECTED_PAYLOAD_HASH = '74bc256c9355c78eab9cfc026db6fd7900dd3ca53f08ad31c25924a1d33a9250';
 const EXPECTED_PHYSICAL_RESULT_HASH = 'ae6ce50aaa9543878588de4d118a30af4ebd200f68c1f3e1eafe04cf8f9553c7';
-const EXPECTED_UNCHANGED_COUNT = 66;
+const EXPECTED_UNCHANGED_COUNT = 59;
 const RECEIPT_SCHEMA = 'touch/presentation-source-successor/v1';
 const RECEIPT_RELATIVE_PATH = 'tests/fixtures/touch-presentation-source-receipt.json';
 const MIN_LEGACY_SEED_CENSUS = 5;

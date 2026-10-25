@@ -691,6 +691,29 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   scene.scene.add(shieldPulse.mesh);
   scene.registerStageRoles([shieldPulse.mesh]);
 
+  function triggerBuildingSurfacePulse(pose: { readonly x: number; readonly y: number; readonly z: number }): void {
+    const eps = 0.5;
+    const g0 = cameraSolids.gap(pose.x, pose.y, pose.z);
+    const gx = cameraSolids.gap(pose.x + eps, pose.y, pose.z) - cameraSolids.gap(pose.x - eps, pose.y, pose.z);
+    const gy = cameraSolids.gap(pose.x, pose.y + eps, pose.z) - cameraSolids.gap(pose.x, pose.y - eps, pose.z);
+    const gz = cameraSolids.gap(pose.x, pose.y, pose.z + eps) - cameraSolids.gap(pose.x, pose.y, pose.z - eps);
+    const gLen = Math.hypot(gx, gy, gz);
+    if (gLen > 1e-4 && Number.isFinite(g0) && g0 < 40) {
+      const nx = gx / gLen;
+      const ny = gy / gLen;
+      const nz = gz / gLen;
+      const offsetToWall = Math.max(0, g0 - 0.35);
+      shieldPulse.trigger({
+        x: pose.x - nx * offsetToWall,
+        y: pose.y - ny * offsetToWall,
+        z: pose.z - nz * offsetToWall,
+      });
+      shieldPulse.orient?.(nx, ny, nz);
+    } else {
+      shieldPulse.trigger(pose);
+    }
+  }
+
   const session = createSkyriverRunnerSession(seed, startMode);
   const timeline = getFrameTimeline();
   let lastRafNowMs: number | null = null;
@@ -800,7 +823,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     syncPresentationTimeline();
     if (event.kind === 'shield') {
       const fallback = session.runner.getRenderState()?.current.flight ?? { x: 0, y: 1007, z: 209 };
-      shieldPulse.trigger(lastPresentedPose ?? fallback);
+      triggerBuildingSurfacePulse(lastPresentedPose ?? fallback);
     }
     if (event.kind === 'mode') {
       // The SDK dispatches after it installs this stepped frame as current, even if the display skips it.
@@ -1594,7 +1617,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
     triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }): void {
       const fallback = lastPresentedPose ?? session.runner.getRenderState()?.current.flight ?? { x: 0, y: 1007, z: 209 };
-      shieldPulse.trigger(pose ?? fallback);
+      triggerBuildingSurfacePulse(pose ?? fallback);
     },
 
     dispose(): void {

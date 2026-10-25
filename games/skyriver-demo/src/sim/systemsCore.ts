@@ -647,6 +647,8 @@ function resolveFlightContact(
   driftX = 0,
   driftY = 0,
   driftZ = 0,
+  wasSnapped = false,
+  hasPilotDemand = false,
 ): ContactResolution {
   let curX = startX;
   let curY = startY;
@@ -663,6 +665,10 @@ function resolveFlightContact(
   let remainingDt = DT;
   let shieldPulse = false;
   let snap = false;
+  let hasPrevNormal = false;
+  let prevNx = 0;
+  let prevNy = 0;
+  let prevNz = 0;
   const path: SkyriverContactPoint[] = [];
 
   for (let iter = 0; iter < MAX_COLLISION_ITERATIONS && remainingDt > 1e-6; iter += 1) {
@@ -779,13 +785,39 @@ function resolveFlightContact(
       tangentY = 0;
       tangentZ = levelZ;
     }
+    // Multi-plane corner / ledge deflection: if sliding into a second plane, align along the 3D crease or outward bisector
+    if (hasPrevNormal && levelX * prevNx + levelZ * prevNz < 0) {
+      levelX = -levelX;
+      levelZ = -levelZ;
+    }
     fwdX = tangentX * (1 - CONTACT_SLIDE.horizontalShare) + levelX * CONTACT_SLIDE.horizontalShare;
     fwdY = tangentY * (1 - CONTACT_SLIDE.horizontalShare);
     fwdZ = tangentZ * (1 - CONTACT_SLIDE.horizontalShare) + levelZ * CONTACT_SLIDE.horizontalShare;
-    // Keep the quantized heading outside the surface.
-    fwdX += normalX * CONTACT_SLIDE.outwardShare;
-    fwdY += normalY * CONTACT_SLIDE.outwardShare;
-    fwdZ += normalZ * CONTACT_SLIDE.outwardShare;
+    const sustainEscape = wasSnapped || hasPilotDemand || initialSpeed < 120;
+    const outwardBias = (unrepresentable && snap && sustainEscape) ? 0.028 : CONTACT_SLIDE.outwardShare;
+    fwdX += normalX * outwardBias;
+    fwdY += normalY * outwardBias;
+    fwdZ += normalZ * outwardBias;
+    if (hasPrevNormal && (fwdX * prevNx + fwdY * prevNy + fwdZ * prevNz) < 0.02) {
+      const creaseX = prevNy * normalZ - prevNz * normalY;
+      const creaseY = prevNz * normalX - prevNx * normalZ;
+      const creaseZ = prevNx * normalY - prevNy * normalX;
+      const creaseHoriz = Math.sqrt(creaseX * creaseX + creaseZ * creaseZ);
+      if (creaseHoriz > 0.35) {
+        const sign = (creaseX * fwdX + creaseY * fwdY + creaseZ * fwdZ) >= 0 ? 1 : -1;
+        fwdX = (creaseX * sign) / creaseHoriz + (prevNx + normalX) * 0.08;
+        fwdY = clamp((creaseY * sign) / creaseHoriz, -0.35, 0.35) + (prevNy + normalY) * 0.05;
+        fwdZ = (creaseZ * sign) / creaseHoriz + (prevNz + normalZ) * 0.08;
+      } else {
+        fwdX = levelX * 0.72 + (prevNx + normalX) * 0.28;
+        fwdY = (prevNy + normalY) * 0.12;
+        fwdZ = levelZ * 0.72 + (prevNz + normalZ) * 0.28;
+      }
+    }
+    prevNx = normalX;
+    prevNy = normalY;
+    prevNz = normalZ;
+    hasPrevNormal = true;
     const length = Math.sqrt(fwdX * fwdX + fwdY * fwdY + fwdZ * fwdZ);
     if (length > 1e-6) {
       fwdX /= length;
@@ -814,7 +846,7 @@ function resolveFlightContact(
     curDriftY = 0;
     curDriftZ = 0;
 
-    if (unrepresentable) break;
+    if (unrepresentable && (!snap || !sustainEscape)) break;
   }
 
   // A snapped tick is drawn at its own pose, so a partial polyline would never be walked.
@@ -1003,6 +1035,12 @@ export function advanceState(
   }
 
   // One integration law for both modes, always collision-checked against the authoritative set.
+  const hasPilotDemand = mode === 1 && (
+    input.yawRate !== 0 ||
+    input.pitchRate !== 0 ||
+    input.strafe !== 0 ||
+    input.lift !== 0
+  );
   const contact = resolveFlightContact(
     flight.x,
     flight.y,
@@ -1018,6 +1056,8 @@ export function advanceState(
     driftX,
     driftY,
     driftZ,
+    state.contactSnap,
+    hasPilotDemand,
   );
 
   yaw = contact.yaw;

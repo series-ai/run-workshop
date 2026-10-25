@@ -400,7 +400,7 @@ function loft(build: HullBuild, rings: readonly Ring[], side: Rgb, roof: Rgb, fl
             else pushQuad(build, corners[0], corners[1], corners[2], corners[3], floor);
           }
         } else {
-          const smoothRoof = bellyChannels && role === 'roof' ? 1 : 0;
+          const smoothRoof = glass === 0 ? 1 : 0;
           pushQuad(build, a.points[j]!, b.points[j]!, b.points[k]!, a.points[k]!, role === 'roof' ? roof : role === 'floor' ? floor : side, false, glass, smoothRoof);
         }
       }
@@ -428,7 +428,7 @@ function capRing(build: HullBuild, ring: Ring, color: Rgb): void {
 function capPoint(build: HullBuild, ring: Ring, tip: Vec3, color: Rgb): void {
   const { points } = ringOutline(ring);
   for (let i = 0; i < points.length; i += 1) {
-    pushTri(build, points[i]!, points[(i + 1) % points.length]!, tip, color, false);
+    pushTri(build, points[i]!, points[(i + 1) % points.length]!, tip, color, false, 0, 1);
   }
 }
 
@@ -1023,11 +1023,11 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
     Object.assign(shader.uniforms, fixtureLights);
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
-      '#include <common>\nattribute vec3 aSurfaceNormal;\nattribute float aGlass;\nvarying vec3 vGlassNormal;\nvarying vec3 vGlassWorldPosition;\nvarying vec3 vHullLocal;\nvarying float vGlass;',
+      '#include <common>\nattribute vec3 aSurfaceNormal;\nattribute float aGlass;\nvarying vec3 vGlassNormal;\nvarying vec3 vGlassWorldPosition;\nvarying vec3 vHullLocal;\nvarying vec3 vHullForward;\nvarying vec3 vHullRight;\nvarying vec3 vHullUp;\nvarying float vGlass;',
     );
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nvGlassNormal = normalize( mat3( modelMatrix ) * aSurfaceNormal );\nvGlassWorldPosition = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\nvHullLocal = transformed;\nvGlass = aGlass;',
+      '#include <begin_vertex>\nvGlassNormal = normalize( mat3( modelMatrix ) * aSurfaceNormal );\nvGlassWorldPosition = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\nvHullLocal = transformed;\nvHullForward = normalize( mat3( modelMatrix ) * vec3( 0.0, 0.0, 1.0 ) );\nvHullRight = normalize( mat3( modelMatrix ) * vec3( 1.0, 0.0, 0.0 ) );\nvHullUp = normalize( mat3( modelMatrix ) * vec3( 0.0, 1.0, 0.0 ) );\nvGlass = aGlass;',
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <common>',
@@ -1047,6 +1047,9 @@ uniform vec4 uTrafficLampDir[4];
 varying vec3 vGlassNormal;
 varying vec3 vGlassWorldPosition;
 varying vec3 vHullLocal;
+varying vec3 vHullForward;
+varying vec3 vHullRight;
+varying vec3 vHullUp;
 varying float vGlass;
 ${SKYRIVER_STRUCTURED_LIGHT_GLSL}
 ${CORRIDOR_PROBE_RING_GLSL}
@@ -1057,12 +1060,137 @@ ${SKYRIVER_FIXTURE_LIGHT_GLSL}`,
       `#include <color_fragment>
 vec3 glassNormal = normalize( vGlassNormal );
 vec3 glassView = normalize( cameraPosition - vGlassWorldPosition );
+vec3 hullFwd = normalize( vHullForward );
+vec3 hullRt = normalize( vHullRight );
+vec3 hullUpDir = normalize( vHullUp );
+float detail = 0.86 + 0.14 * wetMicrodetail( vHullLocal * 0.9, 1.7 );
+float hullEmissive = step( 0.85, max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) );
+float panelGroove = 0.0;
+float liveryAccent = 0.0;
+float canopyArchMask = 0.0;
+float louverVentMask = 0.0;
+vec3 keyDir = normalize( hullUpDir * 0.75 + hullFwd * 0.35 + hullRt * 0.25 );
+vec3 rimDir = normalize( hullUpDir * 0.52 - hullFwd * 0.48 - hullRt * 0.30 );
+vec3 unperturbedNormal = glassNormal;
+
+if ( vGlass > 0.5 ) {
+  float arch1 = abs( vHullLocal.z + 2.35 );
+  float arch2 = abs( vHullLocal.z + 0.35 );
+  float arch3 = abs( vHullLocal.z - 1.55 );
+  float spineRib = abs( vHullLocal.x ) * 1.35;
+  float minArch = min( min( arch1, arch2 ), min( arch3, spineRib ) );
+  canopyArchMask = ( 1.0 - smoothstep( 0.045, 0.095, minArch ) ) * smoothstep( -3.8, -3.1, vHullLocal.z ) * ( 1.0 - smoothstep( 3.1, 3.8, vHullLocal.z ) );
+  float archGroove = ( 1.0 - smoothstep( 0.015, 0.042, minArch ) ) * canopyArchMask;
+  float archGradZ = ( ( vHullLocal.z + 2.35 ) * exp( -arch1 * arch1 * 180.0 ) + ( vHullLocal.z + 0.35 ) * exp( -arch2 * arch2 * 180.0 ) + ( vHullLocal.z - 1.55 ) * exp( -arch3 * arch3 * 180.0 ) ) * 0.85;
+  float archGradX = vHullLocal.x * exp( -spineRib * spineRib * 220.0 ) * 0.75;
+  glassNormal = normalize( glassNormal + hullFwd * archGradZ + hullRt * archGradX );
+  panelGroove = archGroove;
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.022, 0.028, 0.038 ), canopyArchMask * 0.85 );
+  diffuseColor.rgb *= 1.0 - archGroove * 0.55;
+}
+
+if ( vGlass < 0.5 && hullEmissive < 0.5 ) {
+  float ax = abs( vHullLocal.x );
+  float z = vHullLocal.z;
+  float topSurface = smoothstep( 0.12, 0.55, glassNormal.y );
+
+  // 1. Band-limited C1-continuous aerospace panel seams & wing rib lines (zero step/sign discontinuity)
+  float dz1 = z + 4.85;
+  float dz2 = z + 3.45;
+  float dz3 = z + 1.85;
+  float dz4 = z + 0.25;
+  float dz5 = z - 1.55;
+  float dz6 = z - 3.35;
+  float dz7 = z - 4.85;
+  float minSeamZ = min( min( min( abs( dz1 ), abs( dz2 ) ), min( abs( dz3 ), abs( dz4 ) ) ), min( min( abs( dz5 ), abs( dz6 ) ), abs( dz7 ) ) );
+
+  float canopyEdge = mix( 2.02, 1.12, clamp( ( z + 3.8 ) / 7.5, 0.0, 1.0 ) );
+  float dxShoulder = ax - ( canopyEdge + 0.06 );
+  float dxOuter = ax - ( canopyEdge + 0.46 );
+  float dxWing1 = ( ax - 2.65 ) - ( z + 3.8 ) * 0.22;
+  float dxWing2 = ( ax - 3.35 ) - ( z + 3.8 ) * 0.22;
+  float minSeamX = min( min( abs( dxShoulder ), abs( dxOuter ) ), min( abs( dxWing1 ), abs( dxWing2 ) ) );
+  float minSeam = min( minSeamZ, minSeamX );
+  panelGroove = ( 1.0 - smoothstep( 0.018, 0.058, minSeam ) ) * 0.85;
+
+  // Smooth C1 derivative x * exp(-k * x^2) so adjacent pixels never flip normal direction
+  float gradZ = (
+    dz1 * exp( -dz1 * dz1 * 160.0 ) +
+    dz2 * exp( -dz2 * dz2 * 160.0 ) +
+    dz3 * exp( -dz3 * dz3 * 160.0 ) +
+    dz4 * exp( -dz4 * dz4 * 160.0 ) +
+    dz5 * exp( -dz5 * dz5 * 160.0 ) +
+    dz6 * exp( -dz6 * dz6 * 160.0 ) +
+    dz7 * exp( -dz7 * dz7 * 160.0 )
+  ) * 0.95;
+  float sideSign = smoothstep( -0.05, 0.05, vHullLocal.x ) * 2.0 - 1.0;
+  float gradX = (
+    dxShoulder * exp( -dxShoulder * dxShoulder * 180.0 ) +
+    dxOuter * exp( -dxOuter * dxOuter * 180.0 ) +
+    dxWing1 * exp( -dxWing1 * dxWing1 * 150.0 ) * 0.75 +
+    dxWing2 * exp( -dxWing2 * dxWing2 * 150.0 ) * 0.75
+  ) * sideSign * 0.85;
+
+  // 2. Rear dorsal engine-deck louver grilles (band-limited 3-louver vents)
+  float louverBox = smoothstep( -5.45, -5.28, z ) * ( 1.0 - smoothstep( -4.42, -4.24, z ) )
+    * smoothstep( 0.44, 0.54, ax ) * ( 1.0 - smoothstep( 1.42, 1.54, ax ) ) * topSurface;
+  float louverWave = sin( ( z + 5.45 ) * 16.5 );
+  louverVentMask = louverBox * smoothstep( 0.15, 0.65, louverWave );
+  gradZ += louverBox * cos( ( z + 5.45 ) * 16.5 ) * 0.09;
+  panelGroove = max( panelGroove, louverVentMask * 0.82 );
+
+  // 3. Subtle bump normal + lacquered crimson bevel highlight (keeps deep crimson hull richness)
+  glassNormal = normalize( glassNormal + hullFwd * gradZ + hullRt * gradX );
+  float bumpDeltaKey = dot( glassNormal, keyDir ) - dot( unperturbedNormal, keyDir );
+  float bumpDeltaRim = dot( glassNormal, rimDir ) - dot( unperturbedNormal, rimDir );
+  float bumpHighlight = clamp( bumpDeltaKey * 0.85 + bumpDeltaRim * 0.55, 0.0, 0.22 );
+  float bumpShadow = clamp( -bumpDeltaKey * 0.95 - bumpDeltaRim * 0.55, 0.0, 0.35 );
+
+  // 4. Deep-lacquer aerospace livery decals (warm crimson-gold & charcoal racing stripes, never washed-out white)
+  float shoulderZone = smoothstep( -4.65, -4.15, z ) * ( 1.0 - smoothstep( 3.55, 4.10, z ) ) * topSurface;
+  float primaryDist = abs( ax - ( canopyEdge + 0.24 ) );
+  float primaryStripe = ( 1.0 - smoothstep( 0.11, 0.16, primaryDist ) ) * shoulderZone;
+
+  float pinDist = abs( ax - ( canopyEdge + 0.075 ) );
+  float pinStripe = ( 1.0 - smoothstep( 0.025, 0.052, pinDist ) ) * shoulderZone;
+
+  // Swept wing chevron insignia bars
+  float wingZone = smoothstep( -4.95, -4.70, z ) * ( 1.0 - smoothstep( -2.85, -2.55, z ) )
+    * smoothstep( 2.52, 2.68, ax ) * ( 1.0 - smoothstep( 3.90, 4.06, ax ) ) * topSurface;
+  float wingChevronCoord = ( z + 3.85 ) + ( ax - 3.25 ) * 0.78;
+  float wingBar1 = ( 1.0 - smoothstep( 0.13, 0.20, abs( wingChevronCoord + 0.18 ) ) ) * wingZone;
+  float wingBar2 = ( 1.0 - smoothstep( 0.055, 0.10, abs( wingChevronCoord - 0.18 ) ) ) * wingZone;
+
+  // Rear dorsal deck spine chevron & forward nose anti-glare panel
+  float rearSpineZone = smoothstep( -5.42, -5.25, z ) * ( 1.0 - smoothstep( -4.35, -4.18, z ) )
+    * ( 1.0 - smoothstep( 0.28, 0.36, ax ) ) * topSurface;
+  float rearChevronWave = smoothstep( -0.15, 0.15, sin( ( z + ax * 0.85 ) * 18.0 ) );
+  float rearDeckDecal = rearSpineZone * rearChevronWave;
+
+  float noseZone = smoothstep( 3.85, 4.20, z ) * ( 1.0 - smoothstep( 6.85, 7.15, z ) ) * topSurface;
+  float noseAntiGlare = ( 1.0 - smoothstep( 0.32, 0.42, ax ) ) * noseZone;
+  float noseStripe = ( 1.0 - smoothstep( 0.045, 0.085, abs( ax - 0.52 ) ) ) * noseZone;
+
+  float silverDecalMask = clamp( primaryStripe + wingBar1 + noseStripe, 0.0, 1.0 ) * ( 1.0 - panelGroove * 0.85 );
+  float amberDecalMask = clamp( pinStripe + wingBar2 + rearDeckDecal * 0.85, 0.0, 1.0 ) * ( 1.0 - panelGroove * 0.85 );
+  liveryAccent = clamp( silverDecalMask + amberDecalMask, 0.0, 1.0 );
+
+  // Matte carbon anti-glare & dark louver vents
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012, 0.014, 0.018 ), clamp( noseAntiGlare * 0.78 + louverVentMask * 0.88, 0.0, 1.0 ) );
+  // Gunmetal-platinum racing stripe (subtle contrast against deep crimson paint, never white)
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.11, 0.125, 0.15 ), silverDecalMask * 0.72 );
+  // Deep anodized copper-crimson accent pinstripe
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.28, 0.045, 0.015 ), amberDecalMask * 0.85 );
+  // Warm crimson-tinted bevel catch-light and recessed groove shadow
+  diffuseColor.rgb += vec3( 0.18, 0.04, 0.05 ) * bumpHighlight;
+  diffuseColor.rgb *= 1.0 - clamp( panelGroove * 0.68 + bumpShadow * 0.48, 0.0, 0.82 );
+}
 float glassGrazing = pow( 1.0 - abs( dot( glassNormal, glassView ) ), 2.0 );
 vec3 pickup = vec3(0.0);
 vec3 pickupNormal = gl_FrontFacing ? glassNormal : -glassNormal;
 vec3 reflectedView = reflect( -glassView, pickupNormal );
-float roofMask = smoothstep( 0.08, 0.72, pickupNormal.y );
-float detail = wetMicrodetail(vGlassWorldPosition, 0.37);
+float roofMask = smoothstep( 0.04, 0.62, pickupNormal.y );
+float specExp = mix( mix( 26.0, 48.0, liveryAccent ), 72.0, vGlass ) * ( 1.0 - panelGroove * 0.55 );
 for ( int i = 0; i < 8; i++ ) {
   if ( i >= uPickupCount ) break;
   vec3 delta = vGlassWorldPosition - uPickupPosition[i].xyz;
@@ -1072,7 +1200,7 @@ for ( int i = 0; i < 8; i++ ) {
   float distanceM = length(toLight);
   vec3 lightDir = toLight / max(distanceM, 1e-4);
   float facing = max( dot(pickupNormal, lightDir), 0.0 );
-  float streak = pow( max(dot(reflectedView, lightDir), 0.0), mix(32.0, 72.0, vGlass) );
+  float streak = pow( max(dot(reflectedView, lightDir), 0.0), specExp );
   float clearcoatRibbon = pow( max(dot(reflectedView, lightDir), 0.0), 14.0 ) * roofMask * ( 1.0 - vGlass * 0.5 );
   float response = localAreaLight( uPickupPosition[i].w, distanceM );
   pickup += uPickupColor[i] * response * detail * ( facing * 0.06 + streak * (0.18 + glassGrazing * 0.45) + clearcoatRibbon * (0.14 + glassGrazing * 0.28) );
@@ -1080,14 +1208,39 @@ for ( int i = 0; i < 8; i++ ) {
 diffuseColor.rgb += pickup;
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, pickupNormal.y, uProbeTier );
 diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;
-float skyHorizon = exp( -14.0 * pow( reflectedView.y - 0.14, 2.0 ) );
-float skyZenith = smoothstep( 0.0, 0.85, reflectedView.y );
-vec3 envSky = vec3( 0.018, 0.034, 0.062 ) * skyZenith + ( vec3( 0.028, 0.052, 0.088 ) + uProbeL0 * 1.35 ) * skyHorizon;
-vec2 roofProj = vGlassWorldPosition.xz + reflectedView.xz * ( 42.0 / max( abs( reflectedView.y ) + 0.18, 0.18 ) );
-float gantryArch = smoothstep( 0.72, 0.98, sin( roofProj.y * 0.085 ) ) * smoothstep( 0.35, 0.92, cos( roofProj.x * 0.11 ) );
-float neonStreak = smoothstep( 0.78, 0.99, sin( roofProj.y * 0.21 + roofProj.x * 0.07 ) );
-vec3 gantryColor = mix( vec3( 0.06, 0.24, 0.36 ), max( uProbeL0 * 3.2, vec3( 0.22, 0.07, 0.16 ) ), neonStreak );
-vec3 roofEnv = ( envSky + gantryColor * gantryArch * 0.22 * detail ) * roofMask * ( mix( 0.16, 0.44, vGlass ) + glassGrazing * mix( 0.42, 0.78, vGlass ) );
+vec2 horizFwd = normalize( vec2( hullFwd.x, hullFwd.z ) + vec2( 1e-5, 0.0 ) );
+vec2 horizRight = vec2( horizFwd.y, -horizFwd.x );
+float bankSignal = clamp( hullRt.y * 1.45, -0.65, 0.65 );
+float reflAcross = dot( reflectedView.xz, horizRight ) + bankSignal * 0.42;
+float reflAlong = dot( reflectedView.xz, horizFwd );
+float reflUp = max( reflectedView.y, 0.0 );
+float wallAperture = smoothstep( 0.08, 0.48, abs( reflAcross ) );
+float skySlit = 1.0 - smoothstep( 0.24, 0.68, abs( reflAcross ) );
+float wallHitDist = 145.0 / sqrt( reflAcross * reflAcross + 0.14 );
+float wallCoordZ = dot( vGlassWorldPosition.xz, horizFwd ) + reflAlong * wallHitDist;
+float wallCoordY = vGlassWorldPosition.y + reflectedView.y * wallHitDist + bankSignal * 42.0;
+float tierBands = smoothstep( 0.28, 0.86, 0.5 + 0.5 * sin( wallCoordY * 0.032 + sin( wallCoordZ * 0.008 ) * 1.2 ) );
+float bayColumns = smoothstep( 0.22, 0.82, 0.5 + 0.5 * cos( wallCoordZ * 0.024 ) );
+float neonStreak = smoothstep( 0.60, 0.94, 0.5 + 0.5 * sin( wallCoordY * 0.016 - wallCoordZ * 0.011 ) );
+vec3 gantryColor = mix( vec3( 0.07, 0.28, 0.44 ), max( uProbeL0 * 3.2, vec3( 0.28, 0.09, 0.20 ) ), neonStreak );
+vec3 canyonWallEnv = ( vec3( 0.010, 0.016, 0.028 ) + gantryColor * ( tierBands * bayColumns * 0.34 + neonStreak * 0.22 ) * detail ) * ( 0.28 + 0.72 * wallAperture );
+
+// Smooth, non-flickering overhead skybridge arches & canyon-rim light ribbons across the top of the craft
+float archPhase = dot( vGlassWorldPosition.xz, horizFwd ) * 0.018 + reflAlong * 1.6;
+float skybridgeArch = pow( 0.5 + 0.5 * cos( archPhase * 6.2831853 ), 3.0 ) * smoothstep( 0.68, 0.10, abs( reflAcross ) );
+float rimRibbon = exp( -pow( ( abs( reflAcross ) - 0.20 ) * 6.5, 2.0 ) ) + exp( -pow( reflAcross * 5.5, 2.0 ) ) * 0.45;
+float skyHorizon = exp( -10.0 * pow( reflUp - 0.20, 2.0 ) );
+float skyZenith = smoothstep( 0.05, 0.85, reflUp );
+vec3 envSky = (
+  vec3( 0.024, 0.046, 0.082 ) * skyZenith +
+  ( vec3( 0.048, 0.088, 0.145 ) + uProbeL0 * 1.6 ) * ( skyHorizon * 0.75 + rimRibbon * 0.65 ) +
+  vec3( 0.08, 0.20, 0.32 ) * skybridgeArch * 0.55
+) * skySlit;
+
+// Glossy dark canopy gets strong reflections; crimson painted roof gets a refined clearcoat sheen that preserves the dark red paint
+float clearcoatGain = mix( 0.18 + liveryAccent * 0.08, 0.56, vGlass * ( 1.0 - canopyArchMask * 0.75 ) );
+float fresnelGain = glassGrazing * mix( 0.36, 0.88, vGlass );
+vec3 roofEnv = ( envSky + canyonWallEnv ) * ( 1.0 - panelGroove * 0.68 ) * max( roofMask, vGlass * 0.85 ) * ( clearcoatGain + fresnelGain );
 float rearDeck = smoothstep( -1.2, -5.4, vHullLocal.z ) * roofMask;
 vec3 tailBounce = ( vec3( 0.24, 0.012, 0.016 ) + vec3( 0.14, 0.38, 0.85 ) * uHullBoost ) * rearDeck * ( 0.18 + glassGrazing * 0.32 );
 vec3 fixturePool = fixtureSurfaceLight( vGlassWorldPosition, pickupNormal ) * ( 1.0 + roofMask * ( 0.65 + glassGrazing * 0.85 ) );
@@ -1119,21 +1272,21 @@ for ( int k = 0; k < 4; k++ ) {
 }
 vec3 rainGlint = vec3( 0.0 );
 if ( vGlass > 0.5 ) {
-  float speedFlow = uHullTime * ( 11.0 + uHullBoost * 9.0 );
-  vec2 streakUv = vec2( vHullLocal.x * 16.0, vHullLocal.z * 3.8 + speedFlow );
+  float speedFlow = uHullTime * ( 3.2 + uHullBoost * 2.4 );
+  vec2 streakUv = vec2( vHullLocal.x * 7.5, vHullLocal.z * 1.8 + speedFlow );
   vec2 cell = floor( streakUv );
   vec2 localUv = fract( streakUv ) - vec2( 0.5 );
   float cellSeed = fract( sin( dot( cell, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
-  float beadMask = step( 0.58, cellSeed );
-  float beadRibbon = exp( -localUv.x * localUv.x * 54.0 ) * smoothstep( -0.48, 0.36, localUv.y ) * ( 1.0 - smoothstep( 0.36, 0.49, localUv.y ) );
-  float microSpark = beadMask * beadRibbon * ( 0.35 + 0.65 * glassGrazing );
-  vec3 glintSource = max( pickup * 2.2 + fixturePool * 1.8 + trafficSweep * 2.4 + gantryColor * 0.45, vec3( 0.04, 0.09, 0.14 ) );
-  rainGlint = glintSource * microSpark * 0.65;
+  float beadMask = step( 0.68, cellSeed );
+  float beadRibbon = exp( -localUv.x * localUv.x * 28.0 ) * smoothstep( -0.45, 0.30, localUv.y ) * ( 1.0 - smoothstep( 0.30, 0.48, localUv.y ) );
+  float microSpark = beadMask * beadRibbon * ( 0.25 + 0.55 * glassGrazing );
+  vec3 glintSource = clamp( pickup * 1.4 + fixturePool * 1.2 + trafficSweep * 1.5 + gantryColor * 0.35, vec3( 0.02, 0.05, 0.08 ), vec3( 0.32, 0.38, 0.45 ) );
+  rainGlint = glintSource * microSpark * 0.38;
 }
 diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlint;`,
     );
   };
-  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v5';
+  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v8';
   applySkyriverFog(hullMaterial);
   const hull = new THREE.Mesh(hullGeometry, hullMaterial);
   hull.name = 'skyriver.shuttle.hull';

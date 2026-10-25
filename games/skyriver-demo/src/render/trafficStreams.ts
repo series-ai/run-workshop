@@ -541,6 +541,30 @@ export function hash01(a: number, b: number): number {
   return (h >>> 0) / 4294967296;
 }
 
+/**
+ * Continuous full-support density pulse map over [0, 1).
+ *
+ * Maps a uniform phase `phase01` and `pulses` pulse count into a continuous wrapped arc in [0, 1)
+ * with smooth periodic density modulation. Car density peaks inside each pulse (1.5x-2.9x nominal)
+ * and dips smoothly between pulses (0.6x-0.75x nominal) without creating zero-density vacuums.
+ * Each stream or curve shifts its pulse phase by a seeded offset so pulse troughs do not align at v = 0.
+ */
+export function streamPulseArc(
+  path: number,
+  pulses: number,
+  phase01: number,
+  salt = 0x9a11,
+): { readonly pulse: number; readonly arc: number } {
+  const slot = phase01 * pulses;
+  const pulse = Math.floor(slot);
+  const sub = slot - pulse;
+  const bunch = 0.35 + 0.3 * hash01(path * 97 + pulse, salt);
+  const wave = sub - (bunch / TAU) * Math.sin(TAU * sub);
+  const shift = hash01(path * 131, salt + 1);
+  const raw = (pulse + wave) / pulses + shift;
+  return { pulse, arc: raw - Math.floor(raw) };
+}
+
 /** 32-bit avalanche finaliser (murmur3 fmix32 family). */
 function mix32(x: number): number {
   x ^= x >>> 16;
@@ -1358,20 +1382,17 @@ export function deriveImpostorCar(model: RenderTrafficModel, index: number, out:
   }
   // Clumps: rings use 6-10 pulses (their [8] is the meander lobe count).
   const pulses = k < IMPOSTOR_PATHS.length ? IMPOSTOR_PATHS[k]![8]! : 6 + (k % 5);
-  const slot = h(FLOW_CHANNELS.pulse) * pulses;
-  const pulse = Math.floor(slot);
-  const fill = 0.22 + 0.4 * hash01(k * 97 + pulse, 0x9a11);
-  const offset = hash01(k * 131 + pulse, 0x9a12) * (1 - fill);
+  const pulseSample = streamPulseArc(k, pulses, h(FLOW_CHANNELS.pulse));
   out.path = k;
-  out.arc = (pulse + offset + Math.pow(slot - pulse, 0.8) * fill) / pulses;
+  out.arc = pulseSample.arc;
   out.phase = h(FLOW_CHANNELS.phase);
   out.appearanceSeed = h(FLOW_CHANNELS.appearance);
   out.row = h(FLOW_CHANNELS.row);
-  out.pulse = pulse;
+  out.pulse = pulseSample.pulse;
   flowInput.path = k;
   flowInput.index = index;
   flowInput.salt = model.impostorSalt;
-  flowInput.pulse = pulse;
+  flowInput.pulse = pulseSample.pulse;
   flowInput.row = out.row;
   flowInput.phase = out.phase;
   flowInput.appearanceSeed = out.appearanceSeed;

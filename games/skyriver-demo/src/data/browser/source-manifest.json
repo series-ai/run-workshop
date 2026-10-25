@@ -11,8 +11,8 @@
   },
   {
     "path": "node_modules/@series-inc/rundot-syncplay/dist/math.js",
-    "sha256": "b224798268549bd3fdcf6d1324cc4d7e92847df29d240f9935e2a31b79f615f0",
-    "byteLength": 24107
+    "sha256": "a96e6b034b97a24f27763116a89b24e1e0dc4b1b0be366d0fde766cb824c3fd2",
+    "byteLength": 24165
   },
   {
     "path": "node_modules/@series-inc/rundot-syncplay/dist/noise.js",
@@ -26,17 +26,17 @@
   },
   {
     "path": "node_modules/@series-inc/rundot-syncplay/package.json",
-    "sha256": "6f692337a80f17a3ce34b9b000c714399542f11972e8aa380c75ae68c8b7ca03",
-    "byteLength": 25105
+    "sha256": "1a6c74e380950b99c2d187235bbf360e55d8aa69a0a9f5f143ce0ba6c961b423",
+    "byteLength": 26102
   },
   {
     "path": "package-lock.json",
-    "sha256": "5760b01da6f59883ead4e5b02169c9e3f6bff02297c36ce07865470384cb8070",
+    "sha256": "2c111a21e5d601bc80f5084eb68dc03d623b1f35d77bd8c286b193860c094d85",
     "byteLength": 97221
   },
   {
     "path": "package.json",
-    "sha256": "83cc51cd765c5101d49411c6db0a887e470cad8ee543b616d124eb12cf6e661f",
+    "sha256": "fb67891acffb41929106ae33cff15cb0e0f43325d8e617f9611c895e41d91839",
     "byteLength": 723
   },
   {
@@ -56,13 +56,13 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "c60aaf1061265ea44ca1fdd455e81e4aa56c2e33964ee186ce9d1d08c75f416f",
-    "byteLength": 84650
+    "sha256": "cedcaf06fdbb9694d0226d44704d1a6e629a65f11450ae0bd807c809e0b36a25",
+    "byteLength": 85682
   },
   {
     "path": "src/render/atmosphere.ts",
-    "sha256": "c235d1b13733feacafe6e03b4e0e301dd5dda1637598627dcff1da63fec07643",
-    "byteLength": 77349
+    "sha256": "d7669525237f803a28da4ab68f7b07c3a2fd689342ebf7eecc6d2ed9be538058",
+    "byteLength": 77977
   },
   {
     "path": "src/render/blueNoiseTile.ts",
@@ -186,13 +186,13 @@
   },
   {
     "path": "src/render/shieldPulse.ts",
-    "sha256": "db1ec3cd02fbfb427883cba55713f6eceeb344dcde980736d9afc6784e4bab47",
-    "byteLength": 2665
+    "sha256": "31ea40177857de98f780b145fe778ac093c9a6d39c0d17bb68d036aa425221bc",
+    "byteLength": 3663
   },
   {
     "path": "src/render/shuttle.ts",
-    "sha256": "e6216e546e1a27bdec850da4650005a4685e89f1346f2bf4a125f694b3dad792",
-    "byteLength": 59271
+    "sha256": "cd3a7113fc5328b85c488e8bea0cbfda2ec6f88505bf67f10f321316bc32558b",
+    "byteLength": 68508
   },
   {
     "path": "src/render/signArt.ts",
@@ -251,8 +251,8 @@
   },
   {
     "path": "src/render/traffic.ts",
-    "sha256": "4163c1115dc88323d6c4a47ba155285902bcc693bb95eed77422898eef1c26a3",
-    "byteLength": 271822
+    "sha256": "f04f76b8e3f573faa7c15b0a691e19335af938373e391d4358e70e08d2b8fbdd",
+    "byteLength": 274820
   },
   {
     "path": "src/render/trafficAppearance.ts",
@@ -276,8 +276,8 @@
   },
   {
     "path": "src/render/trafficStreams.ts",
-    "sha256": "e115f27b6ff25bf97c7ec6ecb6207315faa769a445422bba50adac141567a933",
-    "byteLength": 84439
+    "sha256": "f3306aaa5bf978b30f53971fb5e99beae1981844f73c4f45732bdb8945768e02",
+    "byteLength": 85269
   },
   {
     "path": "src/render/trafficTypes.ts",
@@ -286,13 +286,13 @@
   },
   {
     "path": "src/render/trafficWebs.ts",
-    "sha256": "6b6f4a05cc88bcd458fe0e4d65bcd221089cb7b61545de36d20a84bff939e4d5",
-    "byteLength": 76489
+    "sha256": "d3fe5ea8f8a9b9ef0dbdcf215649e294b201dfdf8581d99b5ee771ad1ce9e22b",
+    "byteLength": 76569
   },
   {
     "path": "src/render/volumeFog.ts",
-    "sha256": "327c58a56059ae4ceb066764bc66723ded3970c1873f45b5f7ec0a6274bf0fa9",
-    "byteLength": 89755
+    "sha256": "55490e9aa0eaa815f4f22b9e0ccabfa057284ff90380213f1cacbbedc694ddec",
+    "byteLength": 92495
   },
   {
     "path": "src/render/volumetricLight.ts",
@@ -326,7 +326,7 @@
   },
   {
     "path": "src/sim/module-manifest.ts",
-    "sha256": "17cba716b442d4fa04e62626a7a0fb4532efa810b79166a839968cd6f75ef863",
+    "sha256": "4e4d2e5c081553cba8332cfa7e8c80746d05665f8aef25573704e6f9b522fb70",
     "byteLength": 5797
   },
   {
@@ -351,8 +351,8 @@
   },
   {
     "path": "src/sim/systemsCore.ts",
-    "sha256": "a113f2076497156ffa2758bf8e4d9a31ea8d3b33d5b1bda41f445e52ceb8d7b7",
-    "byteLength": 45833
+    "sha256": "db74ff73d9d64c8b9784de467d6a2fb87b661164c0c9859689986bea4bee17e9",
+    "byteLength": 47491
   },
   {
     "path": "src/touch.ts",

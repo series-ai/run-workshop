@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { Box3, DataTexture, FloatType, RGBAFormat, NearestFilter, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Ray, ShaderChunk, ShaderMaterial, Vector3, Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { carTrafficPlan, createSkyriverTraffic, TRAFFIC_QUALITY_TIERS, type CarPlan } from '../src/render/traffic';
-import { impostorPosition, renderTrafficModel, hash01, newFlowSample, sampleStreamFlow, cpuHopShare, pathOfBakedRow, evaluateCanyonPose, sampleStreamPath, sampleWarpRow, IMPOSTOR_PATHS, IMPOSTOR_RINGS, STREAMS, STREAM_VARIANTS, LANE_ROW_0, WARP_ROW, STREAM_PATH_STEP_M, IMPOSTOR_WEB_PATH, type ImpostorAttributes, type ImpostorPose } from '../src/render/trafficStreams';
+import { impostorPosition, renderTrafficModel, streamPulseArc, hash01, newFlowSample, sampleStreamFlow, cpuHopShare, pathOfBakedRow, evaluateCanyonPose, sampleStreamPath, sampleWarpRow, IMPOSTOR_PATHS, IMPOSTOR_RINGS, STREAMS, STREAM_VARIANTS, LANE_ROW_0, WARP_ROW, STREAM_PATH_STEP_M, IMPOSTOR_WEB_PATH, type ImpostorAttributes, type ImpostorPose } from '../src/render/trafficStreams';
 import { TRAFFIC_APPEARANCE_PROFILES, trafficIndividuality } from '../src/render/trafficAppearance';
 import { projectTrafficLampKernel } from '../src/render/trafficAppearanceModel';
 import { deriveBlockBoxes, deriveCitySolidQuery, deriveTrafficParams } from '../src/sim/derive';
@@ -563,10 +563,9 @@ describe('permanent flier coverage matrix', () => {
               Math.max(fixed, forkBits ? scatter : fixed) + Math.max(0, pass) + 3];
           };
           if (plan.role === 'stream') {
-            const slot = phase * STREAMS[plan.stream]![8]!, pulse = Math.floor(slot);
-            const fill = .22 + .4 * hash01(plan.stream * 97 + pulse, 0x9a11);
-            const offset = hash01(plan.stream * 131 + pulse, 0x9a12) * (1 - fill);
-            const clusteredPhase = Math.fround((pulse + offset + Math.pow(slot - pulse, .8) * fill) / STREAMS[plan.stream]![8]!);
+            const pulseSample = streamPulseArc(plan.stream, STREAMS[plan.stream]![8]!, phase);
+            const pulse = pulseSample.pulse;
+            const clusteredPhase = Math.fround(pulseSample.arc);
             sampleStreamFlow(model, { path: plan.stream, index: id, salt: model.carSalt, pulse,
               row, phase: clusteredPhase, appearanceSeed: appearance, hopShare: cpuHopShare(id), allowForks: true }, flow);
             for (const baked of new Set([flow.bakedRowA, flow.bakedRowB])) {

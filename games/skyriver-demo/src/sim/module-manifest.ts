@@ -40,7 +40,7 @@ export const SKYRIVER_SIM_MODULE_MANIFEST: readonly SkyriverModuleDigest[] = Obj
   Object.freeze({ path: 'sim/runtime.ts', digest: '90d071be4c78d6e283ae524e7b3a27736a7ef8a27560b4665fcaf61b89f08af0' }),
   Object.freeze({ path: 'sim/session.ts', digest: 'a7bc628bff7f42c46e8e083ecc6a9b7eec2cbb205dde41ba86f205e7c3890b9e' }),
   Object.freeze({ path: 'sim/systems.ts', digest: 'd4000bbeb69d1ae19ce546b8ea29660293a30c159222642baccc671c95356647' }),
-  Object.freeze({ path: 'sim/systemsCore.ts', digest: 'a113f2076497156ffa2758bf8e4d9a31ea8d3b33d5b1bda41f445e52ceb8d7b7' }),
+  Object.freeze({ path: 'sim/systemsCore.ts', digest: 'db74ff73d9d64c8b9784de467d6a2fb87b661164c0c9859689986bea4bee17e9' }),
   Object.freeze({ path: 'world/affine.ts', digest: '2b97cc5a08ea98ed4018f261b0f231bfac915367582daf241249331927fbf989' }),
   Object.freeze({ path: 'world/affineContact.ts', digest: 'cfc75dfbb50c5a1fafccbe944e9ab80738e90fe38c3729bc7d135eaae26c3699' }),
   Object.freeze({ path: 'world/cityAuthority.ts', digest: '97d2eba4091bb90196e44043ba16827762a4e3d6183af75ea149b62e37d24fc6' }),
@@ -63,5 +63,5 @@ export const SKYRIVER_RUNTIME_IDENTITY: KinetixRuntimeIdentity = Object.freeze({
   inputSchemaId: '7fdd7f2c1569174475f2d75fc26f199ff0166a60c39ddaf881ec226ce3f19910',
   stateSchemaId: '56ef42d13e93a47ee625b50e21161614d02ecd10df0b5f548d52f2ce4a6521b2',
   deterministicVersion: 'syncplay-6.0.0-rc.51-skyriver-3',
-  engineIdentityHash: '4348685a64bc21132565d6a4133df141ccf2514b70edeaf047fc20628e95c715',
+  engineIdentityHash: 'fc1ef86011e26cf3fe193890ef2b2668ab6348f08eda45b521a7dd037e1f666b',
 });

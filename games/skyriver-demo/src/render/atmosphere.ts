@@ -502,6 +502,7 @@ varying vec3 vBeamColor;
 varying float vBeamSeed;
 varying vec3 vBeamParams;
 varying float vIsSearchlight;
+varying vec2 vBeamCoord; // x: signed lateral offset (m), y: axial distance along shaft (m)
 #ifndef USE_FOG
   varying float vFogDepth;
 #endif
@@ -520,7 +521,10 @@ void main() {
   float width = along <= 0.0 ? aSize.y : mix( aSize.y, aSize.z, alongNorm );
 
   vec3 centre = aStart + axis * along;
-  vec3 toCam = cameraPosition - centre;
+  // Evaluate the billboard lateral vector once per shaft at the closest point along the axis to the
+  // camera, so all four vertices of the 2-triangle quad share one planar basis without bowtie twist.
+  float camAlong = clamp( dot( cameraPosition - aStart, axis ), 0.0, lengthM );
+  vec3 toCam = cameraPosition - ( aStart + axis * camAlong );
   vec3 right = cross( axis, toCam );
   float len = length( right );
 
@@ -530,7 +534,8 @@ void main() {
   right = len > 1e-4 ? right / len : perp;
 
   float s = position.x * 2.0;
-  vec3 world = centre + right * ( s * 0.5 * width );
+  float lateralM = s * 0.5 * width;
+  vec3 world = centre + right * lateralM;
 
   vWorldPos = world;
   vBeamOrigin = aStart;
@@ -540,6 +545,7 @@ void main() {
   vBeamSeed = aSeed;
   vBeamParams = aParams;
   vIsSearchlight = aIsSearchlight;
+  vBeamCoord = vec2( lateralM, along );
 
   vec4 mvPosition = viewMatrix * vec4( world, 1.0 );
   vFogDepth = - mvPosition.z;
@@ -562,6 +568,7 @@ varying vec3 vBeamColor;
 varying float vBeamSeed;
 varying vec3 vBeamParams;
 varying float vIsSearchlight;
+varying vec2 vBeamCoord;
 #ifndef USE_FOG
   varying float vFogDepth;
 #endif
@@ -582,25 +589,26 @@ void main() {
   float camDist = length( camToPoint );
   vec3 camDir = camDist > 1e-4 ? camToPoint / camDist : vec3( 0.0, 1.0, 0.0 );
 
+  vec3 beamAxis = normalize( vBeamAxis );
   vec3 toPoint = vWorldPos - vBeamOrigin;
-  float along = dot( toPoint, vBeamAxis );
+  float along = dot( toPoint, beamAxis );
   float lengthM = max( vBeamSize.x, 1.0 );
   float alongNorm = clamp( along / lengthM, 0.0, 1.0 );
-  vec3 radialVec = toPoint - vBeamAxis * along;
-  float r = length( radialVec );
+  float r = length( toPoint - beamAxis * along );
 
   float r0 = max( vBeamSize.y * 0.5, 0.1 );
   float r1 = max( vBeamSize.z * 0.5, r0 );
   float coneRadius = mix( r0, r1, alongNorm );
   float localWidth = mix( vBeamSize.y, vBeamSize.z, alongNorm );
-  float distToEmitter = length( toPoint );
+  float distToEmitter = length( vec2( r, along ) );
 
-  // Hot core plus soft penumbra, falloff, along fade and emitter glow
+  // Smooth axial entry ramp across the source aperture eliminates the hard step at along = 0.0.
   float softness = vBeamParams.y;
   float radial = skyriverBeamRadial( r, coneRadius, softness );
   float falloff = skyriverBeamFalloff( r0, coneRadius );
-  float alongFade = along >= 0.0 ? skyriverBeamAlongFade( alongNorm, vBeamParams.z ) : 0.0;
-  float capFade = along < 0.0 ? smoothstep( - r0, 0.0, along ) : 1.0;
+  float entryRamp = smoothstep( - r0, max( r0 * 2.5, 14.0 ), along );
+  float alongFade = entryRamp * skyriverBeamAlongFade( alongNorm, vBeamParams.z );
+  float capFade = smoothstep( - r0, r0 * 0.6, along ) * smoothstep( 1.0, 0.65, r / max( coneRadius, 0.1 ) );
   float emitterGlow = skyriverEmitterGlow( distToEmitter, r0 ) * capFade;
   float beamSpatial = skyriverBeamSpatial( radial, falloff, alongFade, emitterGlow );
 
@@ -631,11 +639,11 @@ void main() {
   float cameraTransmission = exp( - fogOpticalDepth );
 
   // Animated breakup: pure function of world position and uTime (tick/alpha)
-  float drift = 0.88 + 0.12 * skyValueNoise( vec2( alongNorm * 7.0 + dot( vWorldPos.xz, vec2( 0.003, 0.007 ) ), uTime * 0.35 + vBeamSeed * 31.0 ) );
+  float drift = 0.95 + 0.05 * skyValueNoise( vec2( ( r / max( coneRadius, 1.0 ) ) * 1.35, alongNorm * 2.2 + uTime * 0.18 + vBeamSeed * 13.0 ) );
   float flicker = 1.0 + 0.05 * sin( uTime * 1.9 + vBeamSeed * 6.2831853 );
   float breakup = drift * flicker;
 
-  float nearFade = smoothstep( 60.0, 420.0, vFogDepth );
+  float nearFade = smoothstep( 28.0, 160.0, vFogDepth );
 
   // Searchlight quads multiply uSearchlightQuadEnergy; god rays use separate modest gain
   float intensity = vBeamParams.x;

@@ -39,7 +39,7 @@ const records = [
       973
     ],
     "hashes": {
-      "streamArcPhaseSeed": "85b1a0b7045a61cbadac4f2bd94dbf7dc289383b14bae3202f11efa71aa80a13",
+      "streamArcPhaseSeed": "783545be87dbda9baea7d4627d754de58de64aa8bcd1fa248c3eb70828cb8fd3",
       "row": "88724d5856f15d643168f3f79660a5447a958aa87a3ab873567c6f910d332273",
       "flow": "52a7b2f98ccaef24fc9e8810e76e002abc2616ac66a32273e430b6063d607bc7",
       "route": "36d7c1567046406c5544310eacfbe3e1b452ba5e1466eabd3b6e01630cdbb74a",
@@ -71,7 +71,7 @@ const records = [
       1090
     ],
     "hashes": {
-      "streamArcPhaseSeed": "7ff2955dcfa15cee3ae54c39a236e9dfb1921818a7d434e368e48e8be5e47171",
+      "streamArcPhaseSeed": "c151312eeabc46a05b6358392171930d60d584ae58e5b16a4c8314a20faa4456",
       "row": "37b6f97bbd489b20198e52b8f1f41967c81de1b9e0695f69edaceeec9394058f",
       "flow": "0e6a2ad02302972f66a15f5c1b3ae2fc97836db142144a551622cc686bc75ab7",
       "route": "f03d91c29b847d34df71ecc5a9f4e8795709dc803df06eb16d1fa97a5816ec0b",
@@ -103,7 +103,7 @@ const records = [
       1025
     ],
     "hashes": {
-      "streamArcPhaseSeed": "b6f8b688901719f877c84f3b058c9367fd07e636475a7a3506195c72f60c7bcd",
+      "streamArcPhaseSeed": "81d24b3e3ed27e85ef4b5745c9684b3cd98078c47e77658671b5bb39819fe866",
       "row": "6ca26df3f27fa9377c586247bd498a4868005b4e37edfe6cbb1cf6fc0bd1ac13",
       "flow": "2fc11a30f576d8cec30e6b45bd3c8abb1177e54e66454923451cc1ed62dc2c59",
       "route": "fc65d65e56ce9c7b7385eb928f649b5a8d7c457a951947e8db14bdfbbd6a5152",
@@ -135,7 +135,7 @@ const records = [
       986
     ],
     "hashes": {
-      "streamArcPhaseSeed": "138896b8444b294a51a8fbe58d94355ce25806c0a8839d845532c8ac211033da",
+      "streamArcPhaseSeed": "29eb697ac2a1fe2b0901608411a939830eb79256c2662dc22e5fc498500400db",
       "row": "2fba128e29f25016adc80d56e745580f279b45f79defdc457e7ceb891311e530",
       "flow": "e22f81bcf3fd717c2ceaa5cb271caf0ee98a67b79db9034c1a5840b4af20b51e",
       "route": "a5f5c4c86d0ff3a00bf11a403d5ad781b49aa0b0bc8fceb20fcdb0e151e7e1d6",
@@ -275,7 +275,7 @@ describe('City impostor placement', () => {
     expect(invalidPoses).toBe(0);
     expect(collisions).toBe(0);
     expect(outsideRingBand).toBe(0);
-    expect(extrema).toEqual({"canyon": [167.2013205380633, 3456.9924808885244], "ring": [9988.386786418172, 11930.61041598184]});
+    expect(extrema).toEqual({"canyon": [167.29369372551864, 3457.2179113533384], "ring": [9988.176991410059, 11930.343021847599]});
   });
 
   it('keeps exact nearby population at fixed times and cameras', () => {
@@ -294,7 +294,7 @@ describe('City impostor placement', () => {
     }
     expect(Math.min(...counts)).toBeGreaterThan(0);
     // This record contains low city paths and upper rings.
-    expect(counts).toEqual([230, 234, 206, 215, 220, 224, 248, 244, 245, 247, 215, 216, 143, 146, 132, 130, 134, 140]);
+    expect(counts).toEqual([221, 225, 216, 219, 220, 206, 220, 225, 195, 208, 216, 222, 135, 127, 120, 148, 152, 119]);
   });
 
   it('keeps positive lamp intensity and uses equal fog source heights', () => {

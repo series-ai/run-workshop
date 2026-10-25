@@ -1,9 +1,9 @@
 /**
- * @file shieldPulse.ts — arcade contact response: expanding wireframe shield pulse.
+ * @file shieldPulse.ts — arcade contact response: building-surface impact shield pulse.
  *
  * Visual companion to the sim's contact response (pure tick event `skyriver.shield`).
- * On trigger, expands an additive energy shell around the flyer position for ~0.45s,
- * with fast expansion and fading opacity.
+ * On trigger, anchors a flat radial/hexagonal wireframe energy ripple onto the struck
+ * building surface at the contact point for ~0.45s, expanding along the wall face.
  *
  * Kept outside `city.group` so it does not alter tower draw-batch hashes.
  * Set `mesh.visible = false` when inactive so it consumes zero draw calls during cruise.
@@ -15,16 +15,32 @@ export interface SkyriverShieldPulse {
   readonly mesh: THREE.Mesh;
   readonly active: boolean;
   trigger(origin: { readonly x: number; readonly y: number; readonly z: number }): void;
+  orient?(nx: number, ny: number, nz: number): void;
   update(deltaSeconds: number): void;
   dispose(): void;
 }
 
 export const SHIELD_PULSE_DURATION_S = 0.45;
-export const SHIELD_PULSE_INITIAL_RADIUS_M = 16;
-export const SHIELD_PULSE_MAX_SCALE = 2.4;
+export const SHIELD_PULSE_INITIAL_RADIUS_M = 6.2;
+export const SHIELD_PULSE_MAX_SCALE = 2.2;
+
+function createSurfaceImpactGeometry(radiusM: number): THREE.BufferGeometry {
+  const geo = new THREE.RingGeometry(radiusM * 0.12, radiusM, 18, 4);
+  const pos = geo.attributes.position!;
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const rNorm = Math.min(1, Math.hypot(x, y) / Math.max(radiusM, 1e-3));
+    const domeZ = Math.cos(rNorm * Math.PI * 0.5) * 0.42 + 0.08;
+    pos.setZ(i, domeZ);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
 
 export function createSkyriverShieldPulse(): SkyriverShieldPulse {
-  const geometry = new THREE.IcosahedronGeometry(SHIELD_PULSE_INITIAL_RADIUS_M, 2);
+  const geometry = createSurfaceImpactGeometry(SHIELD_PULSE_INITIAL_RADIUS_M);
   const material = new THREE.MeshBasicMaterial({
     color: 0x55ccff,
     wireframe: true,
@@ -32,6 +48,7 @@ export function createSkyriverShieldPulse(): SkyriverShieldPulse {
     opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    side: THREE.DoubleSide,
   });
 
   const mesh = new THREE.Mesh(geometry, material);
@@ -42,6 +59,8 @@ export function createSkyriverShieldPulse(): SkyriverShieldPulse {
 
   let active = false;
   let elapsed = 0;
+  const normalVec = new THREE.Vector3(0, 0, 1);
+  const defaultAxis = new THREE.Vector3(0, 0, 1);
 
   return {
     get mesh() {
@@ -80,6 +99,13 @@ export function createSkyriverShieldPulse(): SkyriverShieldPulse {
       material.dispose();
       if (mesh.parent) {
         mesh.parent.remove(mesh);
+      }
+    },
+    orient(nx: number, ny: number, nz: number) {
+      const len = Math.hypot(nx, ny, nz);
+      if (len > 1e-4) {
+        normalVec.set(nx / len, ny / len, nz / len);
+        mesh.quaternion.setFromUnitVectors(defaultAxis, normalVec);
       }
     },
   };

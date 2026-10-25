@@ -207,6 +207,7 @@ import {
   renderTrafficModel,
   sampleStreamFlow,
   streamClass,
+  streamPulseArc,
   sampleStreamPath,
   sampleWarpRow,
   scatterRowOf,
@@ -3392,14 +3393,12 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
       carAppearance[car] = (carHomeX[car]! + 1) * 0.5;
     }
     if (carStream[car] !== 255) {
-      // Density pulses: squeeze the phase into clumps of varying fill, one set per stream.
+      // Density pulses: continuous periodic density modulation, one set per stream.
       const st = STREAMS[carStream[car]!]!;
       const pulses = st[8]!;
-      const slot = carPhase[car]! * pulses;
-      const pulse = Math.floor(slot);
-      const fill = 0.22 + 0.4 * hash01(carStream[car]! * 97 + pulse, 0x9a11);
-      const offset = hash01(carStream[car]! * 131 + pulse, 0x9a12) * (1 - fill);
-      if (!chase) carPhase[car] = (pulse + offset + Math.pow(slot - pulse, 0.8) * fill) / pulses;
+      const pulseSample = streamPulseArc(carStream[car]!, pulses, carPhase[car]!);
+      const pulse = pulseSample.pulse;
+      if (!chase) carPhase[car] = pulseSample.arc;
       // R21 flow: the class band, the convoy, the passing offset, the branch bits, and the course
       // change. The hop share follows the permanent index cohort, so the low tier (cars 0..599)
       // keeps fixed trajectories and the medium and high tiers both land near 15%.
@@ -3512,7 +3511,7 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
     shader.uniforms.uProbeL0 = carProbeL0;
     shader.uniforms.uProbeL1 = carProbeL1;
     shader.uniforms.uProbeTier = carProbeTier;
-    shader.vertexShader = 'attribute vec2 aAppearance;\nvarying vec2 vTrafficAppearance;\nvarying vec3 vTrafficLocal;\nvarying vec3 vTrafficSourceColor;\nvarying float vTrafficLamp;\nvarying float vTrafficDim;\n' + TRAFFIC_IDENTITY_GLSL + '\nattribute float aGlass;\nvarying float vTrafficGlass;\nvarying vec3 vTrafficWorld;\nvarying vec3 vTrafficNormal;\n' + shader.vertexShader;
+    shader.vertexShader = 'attribute vec2 aAppearance;\nvarying vec2 vTrafficAppearance;\nvarying vec3 vTrafficLocal;\nvarying vec3 vTrafficSourceColor;\nvarying float vTrafficLamp;\nvarying float vTrafficDim;\n' + TRAFFIC_IDENTITY_GLSL + '\nattribute float aGlass;\nvarying float vTrafficGlass;\nvarying vec3 vTrafficWorld;\nvarying vec3 vTrafficNormal;\nvarying vec3 vTrafficForward;\nvarying vec3 vTrafficRight;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
       `#include <begin_vertex>
 vTrafficGlass = aGlass;
@@ -3529,12 +3528,18 @@ vTrafficDim = max(instanceColor.r, max(instanceColor.g, instanceColor.b))
 transformed = trafficIdentityDeform(aAppearance, transformed, vTrafficLamp);
 vec4 trafficWorld = vec4(transformed, 1.0);
 vec3 trafficNormal = normal;
+vec3 trafficFwd = vec3(0.0, 0.0, 1.0);
+vec3 trafficRt = vec3(1.0, 0.0, 0.0);
 #ifdef USE_INSTANCING
 trafficWorld = instanceMatrix * trafficWorld;
 trafficNormal = mat3(instanceMatrix) * trafficNormal;
+trafficFwd = mat3(instanceMatrix) * trafficFwd;
+trafficRt = mat3(instanceMatrix) * trafficRt;
 #endif
 vTrafficWorld = (modelMatrix * trafficWorld).xyz;
-vTrafficNormal = normalize(mat3(modelMatrix) * trafficNormal);`);
+vTrafficNormal = normalize(mat3(modelMatrix) * trafficNormal);
+vTrafficForward = normalize(mat3(modelMatrix) * trafficFwd);
+vTrafficRight = normalize(mat3(modelMatrix) * trafficRt);`);
     shader.fragmentShader = `uniform float uTime;
 varying vec2 vTrafficAppearance;
 varying vec3 vTrafficLocal;
@@ -3549,15 +3554,37 @@ uniform float uProbeTier;
 varying float vTrafficGlass;
 varying vec3 vTrafficWorld;
 varying vec3 vTrafficNormal;
+varying vec3 vTrafficForward;
+varying vec3 vTrafficRight;
 ${SKYRIVER_STRUCTURED_LIGHT_GLSL}
 ${CORRIDOR_PROBE_RING_GLSL}
 ` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
 #include <color_fragment>
+vec3 carNormal = normalize(vTrafficNormal);
+vec3 carFwd = normalize(vTrafficForward);
+vec3 carRt = normalize(vTrafficRight);
+float carSeamMask = 0.0;
+float carDecalMask = 0.0;
 if (vTrafficLamp < 0.5 && vTrafficGlass < 0.5) {
   vec3 paintRatio = trafficIdentityPaint(vTrafficAppearance, vTrafficLocal)
     / max(trafficIdentityBody(vTrafficAppearance), vec3(0.001));
   diffuseColor.rgb *= paintRatio * 2.1;
+  float seamZ = abs(fract(vTrafficLocal.z * 0.65 + 0.25) - 0.5);
+  float seamX = abs(abs(vTrafficLocal.x) - 0.72);
+  float seamDist = min(seamZ, seamX);
+  float seamFw = max(fwidth(seamDist), 0.01);
+  carSeamMask = 1.0 - smoothstep(0.016, 0.028 + seamFw, seamDist);
+  float bevelZ = exp(-seamZ * 32.0) * sign(fract(vTrafficLocal.z * 0.65 + 0.25) - 0.5) * 0.065;
+  float bevelX = exp(-seamX * 36.0) * sign(abs(vTrafficLocal.x) - 0.72) * sign(vTrafficLocal.x) * 0.055;
+  carNormal = normalize(carNormal + carFwd * bevelZ + carRt * bevelX);
+  float decalSelect = trafficIdentityChannel(vTrafficAppearance, 29.0);
+  float decalBand = abs(vTrafficLocal.y - 0.06 + vTrafficLocal.z * (decalSelect > 0.5 ? 0.08 : -0.06));
+  float decalFw = max(fwidth(decalBand), 0.012);
+  carDecalMask = step(0.28, decalSelect) * (1.0 - smoothstep(0.085, 0.095 + decalFw, decalBand)) * smoothstep(0.42, 0.78, abs(vTrafficLocal.x));
+  vec3 decalColor = mix(diffuseColor.rgb * 1.42 + vec3(0.02, 0.03, 0.045), trafficIdentityRunning(vTrafficAppearance) * 0.38, 0.35);
+  diffuseColor.rgb = mix(diffuseColor.rgb, decalColor, carDecalMask * 0.68);
+  diffuseColor.rgb *= 1.0 - carSeamMask * 0.55;
   float strip = (1.0 - smoothstep(0.025, 0.09, abs(vTrafficLocal.y + 0.18)))
     * smoothstep(0.55, 0.85, abs(vTrafficLocal.x));
   float underglow = step(0.72, trafficIdentityChannel(vTrafficAppearance, 17.0))
@@ -3566,39 +3593,56 @@ if (vTrafficLamp < 0.5 && vTrafficGlass < 0.5) {
     * trafficIdentityPulse(vTrafficAppearance, uTime) * (strip * 0.75 + underglow * 0.22);
 }
 if (vTrafficLamp > 0.5) diffuseColor.rgb = vTrafficSourceColor * vTrafficDim * ${TRAFFIC_HULL_PRIMARY_LAMP_GAIN.toFixed(2)};
-vec3 carNormal = normalize(vTrafficNormal);
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, carNormal.y, uProbeTier );
 diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;
 vec3 toCamVec = cameraPosition - vTrafficWorld;
 float carDistM = length(toCamVec);
 float clearcoatFade = 1.0 - smoothstep(90.0, 340.0, carDistM);
+vec2 carHorizFwd = normalize(vec2(carFwd.x, carFwd.z) + vec2(1e-5, 0.0));
+vec2 carHorizRight = vec2(carHorizFwd.y, -carHorizFwd.x);
+float carTurnYaw = atan(carHorizFwd.x, carHorizFwd.y);
+float carBank = clamp(carRt.y * 1.45, -0.65, 0.65);
 if (vTrafficLamp < 0.5 && clearcoatFade > 0.001) {
   vec3 carView = toCamVec / max(carDistM, 1e-4);
   vec3 carRefl = reflect(-carView, carNormal);
   float carGrazing = pow(1.0 - abs(dot(carNormal, carView)), 2.5);
-  float roofUp = smoothstep(0.08, 0.75, carNormal.y);
-  float skyHorizon = exp(-14.0 * pow(carRefl.y - 0.14, 2.0));
-  float skyZenith = smoothstep(0.0, 0.85, carRefl.y);
-  vec3 envSky = vec3(0.016, 0.032, 0.058) * skyZenith + (vec3(0.024, 0.046, 0.08) + uProbeL0 * 1.25) * skyHorizon;
-  vec2 roofProj = vTrafficWorld.xz + carRefl.xz * (38.0 / max(abs(carRefl.y) + 0.18, 0.18));
-  float gantryArch = smoothstep(0.72, 0.98, sin(roofProj.y * 0.085)) * smoothstep(0.35, 0.92, cos(roofProj.x * 0.11));
-  float neonStreak = smoothstep(0.78, 0.99, sin(roofProj.y * 0.21 + roofProj.x * 0.07));
+  float roofUp = smoothstep(0.04, 0.72, carNormal.y);
+  float reflAcross = dot(carRefl.xz, carHorizRight) + carBank * 0.42;
+  float reflAlong = dot(carRefl.xz, carHorizFwd);
+  float reflUp = max(carRefl.y, 0.0);
+  float wallAperture = smoothstep(0.14, 0.58, abs(reflAcross));
+  float skySlit = (1.0 - wallAperture) * smoothstep(0.05, 0.7, reflUp - abs(carBank) * 0.12);
+  float wallHitDist = 165.0 / max(abs(reflAcross), 0.12);
+  float wallCoordZ = dot(vTrafficWorld.xz, carHorizFwd) + reflAlong * wallHitDist + carTurnYaw * 85.0;
+  float wallCoordY = vTrafficWorld.y + carRefl.y * wallHitDist + sign(reflAcross) * carBank * 48.0;
+  float tierBands = smoothstep(0.35, 0.88, 0.5 + 0.5 * sin(wallCoordY * 0.042 + sin(wallCoordZ * 0.009) * 1.5));
+  float bayColumns = smoothstep(0.22, 0.82, 0.5 + 0.5 * cos(wallCoordZ * 0.036 + sign(reflAcross) * 1.1));
+  float neonStreak = smoothstep(0.68, 0.96, 0.5 + 0.5 * sin(wallCoordY * 0.019 - wallCoordZ * 0.014));
   vec3 gantryColor = mix(vec3(0.05, 0.22, 0.34), max(uProbeL0 * 3.0, vec3(0.2, 0.06, 0.15)), neonStreak);
-  float coatDetail = wetMicrodetail(vTrafficWorld, 0.47);
-  vec3 carClearcoat = (envSky + gantryColor * gantryArch * 0.24 * coatDetail) * roofUp * (0.14 + carGrazing * 0.42) * clearcoatFade;
+  float coatDetail = wetMicrodetail(vTrafficLocal * 2.4, 0.47 + vTrafficAppearance.y);
+  vec3 canyonWallEnv = (vec3(0.007, 0.012, 0.02) + gantryColor * (tierBands * bayColumns * 0.25 + neonStreak * 0.14) * coatDetail) * wallAperture;
+  float skyHorizon = exp(-12.0 * pow(reflUp - 0.16, 2.0));
+  float skyZenith = smoothstep(0.06, 0.86, reflUp);
+  vec3 envSky = (vec3(0.016, 0.032, 0.058) * skyZenith + (vec3(0.024, 0.046, 0.08) + uProbeL0 * 1.25) * skyHorizon) * skySlit;
+  float decalGloss = 1.0 + carDecalMask * 0.38 - carSeamMask * 0.65;
+  vec3 carClearcoat = (envSky + canyonWallEnv) * decalGloss * roofUp * (0.16 + carGrazing * 0.46) * clearcoatFade;
   diffuseColor.rgb += carClearcoat * (1.0 - vTrafficGlass * 0.65);
 }
 if (vTrafficGlass > 0.5) {
   vec3 paneNormal = carNormal;
   vec3 paneView = toCamVec / max(carDistM, 1e-4);
   vec3 paneReflection = reflect(-paneView, paneNormal);
-  float paneFresnel = pow(1.0 - abs(dot(paneNormal, paneView)), 3.0);
-  float overcast = smoothstep(-0.15, 0.65, paneReflection.y);
-  float paneDetail = wetMicrodetail(vTrafficWorld, 0.61);
+  float paneFresnel = pow(1.0 - abs(dot(paneNormal, paneView)), 2.6);
+  float paneAcross = dot(paneReflection.xz, carHorizRight) + carBank * 0.42;
+  float paneWallMask = smoothstep(0.12, 0.56, abs(paneAcross));
+  float overcast = smoothstep(-0.12, 0.65, paneReflection.y);
+  float paneDetail = wetMicrodetail(vTrafficLocal * 2.8, 0.61 + vTrafficAppearance.y);
   float neutralPane = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(neutralPane * 0.65), vTrafficGlass);
-  vec3 paneProbe = (vec3(0.018) + uProbeL0 * 0.85 * clearcoatFade) * overcast;
-  diffuseColor.rgb += uTrafficGlassReflection * vTrafficGlass * paneProbe * (0.18 + 0.82 * paneFresnel) * paneDetail;
+  vec3 paneSky = (vec3(0.018, 0.028, 0.046) + uProbeL0 * 0.95 * clearcoatFade) * overcast * (1.0 - paneWallMask * 0.45);
+  vec3 paneWall = (vec3(0.012, 0.036, 0.058) + max(uProbeL0 * 1.4, vec3(0.04, 0.08, 0.12)) * clearcoatFade) * paneWallMask;
+  vec3 paneProbe = paneSky + paneWall;
+  diffuseColor.rgb += uTrafficGlassReflection * vTrafficGlass * paneProbe * (0.22 + 0.84 * paneFresnel) * paneDetail;
 }
 `);
   };
@@ -3612,7 +3656,7 @@ if (vTrafficGlass > 0.5) {
       .replace('#include <common>', '#include <common>\nvarying float vHullFade;\nfloat skyriverIgn(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (vHullFade <= 0.0) discard;\n  if (skyriverIgn(gl_FragCoord.xy) > vHullFade) discard;');
   };
-  carMaterial.customProgramCacheKey = () => 'skyriver-hull-individuality-v8';
+  carMaterial.customProgramCacheKey = () => 'skyriver-hull-individuality-v9';
 
   const archetypeBuilds: MeshBuild[] = [buildCab(), buildInterceptor(), buildCommuter(), buildVan(), buildBus(), buildFlatbed()];
   const archetypeLabels: string[] = ['cab', 'interceptor', 'commuter', 'van', 'bus', 'flatbed'];
