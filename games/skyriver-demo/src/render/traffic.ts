@@ -2419,6 +2419,7 @@ attribute vec2 aCarAppearance;
 
 uniform float uPixelAngle;   // inverse vertical focal length, per drawing-buffer pixel
 uniform float uCssPixelAngle; // inverse vertical focal length, per CSS pixel
+uniform float uTime;
 uniform float uTrailSeconds;
 uniform float uTrailMax;
 uniform float uTrailCarLengths;
@@ -2472,9 +2473,17 @@ void main() {
   } else {
     vPairOffset = inverse(lampFootprint) * pairOffset;
   }
+  float bankAccel = smoothstep(0.035, 0.18, abs(aCarShape.y));
+  float climbAccel = smoothstep(0.025, 0.14, aCarDir.y);
+  float surgeWave = sin(uTime * (0.55 + 0.35 * fract(aCarAppearance.y * 13.7)) + aCarAppearance.y * 62.831853);
+  float surgeAccel = smoothstep(95.0, 165.0, speed) * smoothstep(0.45, 0.92, surgeWave);
+  float accelThrust = clamp(max(max(bankAccel, climbAccel * 0.9), surgeAccel), 0.0, 1.0);
+  float farStreamFloor = 0.35 * smoothstep(320.0, 620.0, length(cameraPosition - aCarPos));
+  float trailDrive = max(accelThrust, farStreamFloor);
   float trail = isTrail
     ? min(speed * uTrailSeconds, min(uTrailMax, uTrailCarLengths * trafficCarLength(type) * scale))
       * trafficTrailFarFade(length(cameraPosition - aCarPos))
+      * mix(0.08, 1.0, trailDrive)
     : 0.0;
   vec3 tailEnd = lamp - dir * trail;
   vec4 v1 = viewMatrix * vec4(tailEnd, 1.0);
@@ -2541,6 +2550,7 @@ void main() {
     vWarm = smoothstep( ${TRAFFIC_TRAIL_WARM_FACING_BAND[0].toFixed(1)}, ${TRAFFIC_TRAIL_WARM_FACING_BAND[1].toFixed(1)}, dot( dir, toTrailCam ) );
     vIntensity = aCarFade.x * aCarFade.w * smoothstep( ${TRAFFIC_CPU_TRAIL_PICKUP_BAND_M[0].toFixed(1)}, ${TRAFFIC_CPU_TRAIL_PICKUP_BAND_M[1].toFixed(1)}, length( cameraPosition - lamp ) );
     vIntensity *= 1.0 - smoothstep( 0.72, 0.90, - dot( dir, toTrailCam ) );
+    vIntensity *= trailDrive * mix(1.0, 1.25, accelThrust);
   }
 
   if (!isTrail) vIntensity *= lampGain;

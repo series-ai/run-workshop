@@ -2,7 +2,7 @@
   "codecVersion": 2,
   "runtime": "node",
   "canonicalSeed": 424242,
-  "sourceManifestDigest": "e510330731b55065d839543365a8bcc55c216fa190c374a4fc6a06631ee02517",
+  "sourceManifestDigest": "87fbe5b9b0156a65da4d4b47f141d5a07ec48cf0936993c7ddc68a0460193f70",
   "layoutSignature": "d96d2886d8a9cdedff573a7f88c2def37654c4916b79df10ed13e9e933584a49",
   "payloadHash": "74bc256c9355c78eab9cfc026db6fd7900dd3ca53f08ad31c25924a1d33a9250",
   "payloadBytes": 13528772,
