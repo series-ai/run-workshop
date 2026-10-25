@@ -748,6 +748,76 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   float uFrac = clamp( ( vSurf.x + vFaceHalf.x ) / max( 2.0 * vFaceHalf.x, 0.001 ), 0.0, 1.0 );
   float finPilaster = finsPilastersTaper( uFrac, skyHash11( vSeed * 53.3 + 0.3 ) );
   brightness *= finPilaster;
+  // R50 skyscraper architectural archetypes: 5 distinct megacity styles per building
+  float archStyle = floor( fract( vBuilding * 19.37 + 0.13 ) * 5.0 );
+  float archDetail = smoothstep( 0.6, 2.5, cellPixels ) * vIsSide;
+  float archFarOcc = 1.0;
+  if ( vIsSide > 0.5 ) {
+    float uSym = abs( vSurf.x ) / max( vFaceHalf.x, 1.0 );
+    float archShadow = 0.0;
+    if ( archStyle < 0.5 ) {
+      // Archetype 0: Neo-Militarism Exoskeletal Monolith — diagonal structural X-bracing & mechanical transfer floors
+      float braceWave1 = abs( fract( ( vSurf.x + vSurf.y * 0.72 ) / 72.0 ) - 0.5 ) * 72.0;
+      float braceWave2 = abs( fract( ( vSurf.x - vSurf.y * 0.72 ) / 72.0 ) - 0.5 ) * 72.0;
+      float braceBar = ( 1.0 - smoothstep( 1.1, 2.2, min( braceWave1, braceWave2 ) ) ) * archDetail;
+      float transferFloor = step( 0.88, fract( heightFrac * 4.0 + vSeed * 3.1 ) );
+      float cornerPier = smoothstep( 0.84, 0.90, uSym );
+      float mullionMask = clamp( max( braceBar, max( transferFloor, cornerPier ) ), 0.0, 1.0 );
+      sd = mix( sd, 1.0, mullionMask );
+      glass *= 1.0 - mullionMask;
+      halo *= 1.0 - mullionMask;
+      lit *= 1.0 - max( transferFloor, cornerPier );
+      archShadow = max( braceBar * 0.45, max( transferFloor * 0.38, cornerPier * 0.35 ) );
+      archFarOcc = 0.78;
+    } else if ( archStyle < 1.5 ) {
+      // Archetype 1: Corporate Curtain-Wall Tower — double-height 3D-room sky-lobby atriums & recessed spandrel breaks
+      float atriumPhase = abs( fract( heightFrac * 3.0 + 0.22 ) - 0.5 );
+      float skyLobby = step( atriumPhase, 0.042 ) * smoothstep( 0.14, 0.88, heightFrac ) * ( 1.0 - structuralBand );
+      float mechAbove = step( 0.042, atriumPhase ) * ( 1.0 - step( 0.075, atriumPhase ) ) * smoothstep( 0.14, 0.88, heightFrac );
+      lit = max( lit, skyLobby * step( 0.16, paneHash ) * zoneLit * paneStepMask );
+      lit *= 1.0 - mechAbove;
+      brightness *= 1.0 + skyLobby * 0.45;
+      archShadow = mechAbove * 0.42 * archDetail;
+      archFarOcc = 1.05;
+    } else if ( archStyle < 2.5 ) {
+      // Archetype 2: Brutalist Megablock Hab-Stack — recessed vertical service core shaft & clustered hab blocks
+      float shaftCenter = ( skyHash11( vBuilding * 31.7 ) - 0.5 ) * 0.44;
+      float shaftDist = abs( ( vSurf.x / max( vFaceHalf.x, 1.0 ) ) - shaftCenter );
+      float serviceCore = 1.0 - smoothstep( 0.09, 0.13, shaftDist );
+      float galleryBreak = step( 0.90, fract( floorIndex / 8.0 ) );
+      float coreMask = max( serviceCore, galleryBreak );
+      sd = mix( sd, 1.0, coreMask );
+      glass *= 1.0 - coreMask;
+      halo *= 1.0 - coreMask;
+      lit *= 1.0 - coreMask;
+      archShadow = max( serviceCore * 0.52, galleryBreak * 0.36 ) * archDetail;
+      archFarOcc = 0.82;
+    } else if ( archStyle < 3.5 ) {
+      // Archetype 3: Gotham Vertical Colonnade Spire — fluted concrete pilasters & tall vertical window bays
+      float bayCol = mod( floor( pane.bayId.x + vSeed * 11.0 ), 3.0 );
+      float stonePier = step( 1.9, bayCol );
+      float crownGallery = smoothstep( 0.82, 0.92, heightFrac ) * ( 1.0 - smoothstep( 0.94, 0.98, heightFrac ) ) * ( 1.0 - stonePier );
+      sd = mix( sd, 1.0, stonePier * archDetail );
+      glass *= 1.0 - stonePier * archDetail;
+      halo *= 1.0 - stonePier * archDetail;
+      lit = max( lit * ( 1.0 - stonePier ), crownGallery * step( 0.22, paneHash ) * ( 1.0 - structuralBand ) * paneStepMask );
+      brightness *= 1.0 + crownGallery * 0.38;
+      archShadow = stonePier * 0.38 * archDetail;
+      archFarOcc = 0.76;
+    } else {
+      // Archetype 4: Cyberpunk Fortress / Server Citadel — sheer armored concrete sheer-bays alternating with deep recessed window stacks
+      float sheerBay = step( 0.35, sin( uFrac * 15.7079 + vSeed * 12.0 ) );
+      sd = mix( sd, 1.0, sheerBay );
+      glass *= 1.0 - sheerBay;
+      halo *= 1.0 - sheerBay;
+      lit *= 1.0 - sheerBay;
+      archShadow = sheerBay * 0.44 * archDetail;
+      archFarOcc = 0.68;
+    }
+    color *= 1.0 - archShadow;
+    materialBase *= 1.0 - archShadow;
+  }
+  // R50 skyscraper architectural archetypes end.
   // A handful of panes buzz. Cheap, and it stops the grid reading as a static decal.
   float buzzing = step( 0.965, skyHash11( paneHash * 17.7 + 9.0 ) );
   float buzz = 1.0 - buzzing * 0.55 * ( 0.5 + 0.5 * sin( uTime * 23.0 + paneHash * 120.0 ) );
@@ -842,6 +912,9 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // The same rule for the unresolved mean, so the room fade boundary does not cross a warm average.
   averaged = skyriverDistrictTint( averaged, vDistrict, DISTRICT_PANE_SATURATION );
   averaged = recolourWindow(averaged, windowPaletteMean(vWindowPalette), uDistrictColour);
+  // R50 skyscraper architectural archetypes: far average occupancy
+  averaged *= archFarOcc;
+  // R50 skyscraper architectural archetypes end.
   color += mix( averaged * ( 1.0 - heroShadow ) * ${SKYRIVER_INTERIOR_AVERAGE_GAIN.toFixed(2)}, resolved * EMISSIVE_GAIN, detail ) * 1.55 * ( 1.0 - 0.65 * pristine ) * paneStepMask * vEmissionAllowed;
 
   // R43b: retain the complete light sum and rotate only material chroma.
@@ -1179,6 +1252,16 @@ void main() {
   float arris = smoothstep( 0.12, 0.06, min( vTrimLocal.y, 1.0 - vTrimLocal.y ) );
   color += vec3( 0.65, 0.85, 1.0 ) * ( isBridge * look2 * notTop * arris * 1.1 * EMISSIVE_GAIN );
   color += vec3( 1.0, 0.16, 0.12 ) * ( isBridge * look2 * sideFace * notTop * slotLights * 0.7 * EMISSIVE_GAIN );
+  // Structural shadow relief on skybridges (6) and mechanical greebles (2, 3): non-emissive Warren-truss and louver recesses.
+  float trussCoord = fract( run / 10.0 ) - 0.5;
+  float trussDiag = abs( abs( trussCoord ) * 2.0 - ( vTrimLocal.y + 0.5 ) );
+  float bridgeTruss = isBridge * sideFace * notTop * ( 1.0 - smoothstep( 0.05, 0.12, trussDiag ) );
+  float bridgeAbutment = isBridge * ( 1.0 - smoothstep( 0.0, 0.12, 0.5 - abs( vTrimLocal.x ) ) );
+  color *= 1.0 - clamp( bridgeTruss * 0.42 + bridgeAbutment * 0.32, 0.0, 0.62 );
+  float isMechGreeble = step( 1.5, vKind ) * ( 1.0 - step( 3.5, vKind ) );
+  float louverGrill = ( 1.0 - smoothstep( 0.15, 0.32, abs( fract( ( vTrimLocal.y + 0.5 ) * 9.0 ) - 0.5 ) ) )
+    * step( 0.2, 0.5 - abs( vTrimLocal.x ) );
+  color *= 1.0 - isMechGreeble * louverGrill * 0.35;
   // R49 bridge looks end.
 
   color += fixtureSurfaceLight( vWorldPos, vNormalW );

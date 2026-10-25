@@ -171,6 +171,13 @@ export function withoutR43cDensityGradient(source: string): string {
 /** Restore only the frozen pane grammar slices for historical shader checks. */
 export function withoutR43cFacadeGrammar(source: string, key: string): string {
   if (key === 'towerFragment') {
+    const r50Start = '  // R50 skyscraper architectural archetypes';
+    const r50End = '  // R50 skyscraper architectural archetypes end.\n';
+    while (source.includes(r50Start)) {
+      const from = source.indexOf(r50Start);
+      const to = source.indexOf(r50End, from) + r50End.length;
+      source = source.slice(0, from) + source.slice(to);
+    }
     source = withoutR43cFinsPilasters(source);
     source = withoutR43cCrownVocabulary(source);
     source = withoutR43cShaftTaper(source);

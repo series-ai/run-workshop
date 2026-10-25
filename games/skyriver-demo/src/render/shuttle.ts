@@ -731,27 +731,29 @@ void main() {
 
   vec3 nozzle = ( modelMatrix * vec4( aNozzle, 1.0 ) ).xyz;
   vec3 axis = normalize( mat3( modelMatrix ) * vec3( 0.0, 0.0, -1.0 ) );
+  vec3 toNozzleCam = normalize( cameraPosition - nozzle );
   vec3 world;
   if ( aKind < 0.5 ) {
     float t = aTS.x;
-    vec3 centre = nozzle + axis * ( t * uLength );
+    // Bias the root towards the camera so the Mach cone clears the rear pod collar and deck overhang.
+    float camBias = mix( 0.68, 0.14, smoothstep( 0.0, 0.42, t ) );
+    vec3 centre = nozzle + axis * ( t * uLength ) + toNozzleCam * camBias;
     vec3 toCam = cameraPosition - centre;
     vec3 right = cross( axis, toCam );
     float len = length( right );
     right = len > 1e-4 ? right / len : vec3( 1.0, 0.0, 0.0 );
-    // Bulb just behind the throat, then a long taper to a point.
-    float width = uWidth * ( 1.0 - t ) * ( 0.85 + 0.15 * exp( - t * 12.0 ) );
+    // Full-width plasma expansion right from the nozzle throat tapering down the jet.
+    float width = uWidth * ( 1.0 - t * 0.88 ) * ( 0.94 + 0.18 * exp( - t * 9.0 ) );
     world = centre + right * ( aTS.y * 0.5 * width );
   } else if ( aKind < 1.5 ) {
-    vec3 toCam = normalize( cameraPosition - nozzle );
-    vec3 right = normalize( cross( vec3( 0.0, 1.0, 0.0 ), toCam ) );
-    vec3 up = cross( toCam, right );
-    world = nozzle + toCam * 0.4 + ( right * aTS.x + up * aTS.y ) * uFlare;
+    vec3 right = normalize( cross( vec3( 0.0, 1.0, 0.0 ), toNozzleCam ) );
+    vec3 up = cross( toNozzleCam, right );
+    world = nozzle + toNozzleCam * 0.92 + ( right * aTS.x + up * aTS.y ) * ( uFlare * 1.15 );
   } else {
     // Strip glow: a bar in the tail plane, a little proud of the strip, sized past its ends.
     vec3 right = normalize( mat3( modelMatrix ) * vec3( 1.0, 0.0, 0.0 ) );
     vec3 up = normalize( mat3( modelMatrix ) * vec3( 0.0, 1.0, 0.0 ) );
-    world = nozzle + right * ( aTS.x * uStripSize.x * 0.5 ) + up * ( aTS.y * uStripSize.y * 0.5 );
+    world = nozzle + toNozzleCam * 0.35 + right * ( aTS.x * uStripSize.x * 0.5 ) + up * ( aTS.y * uStripSize.y * 0.5 );
   }
   vTS = aTS;
   vKind = aKind;
@@ -773,30 +775,36 @@ varying float vKind;
 varying float vWakeDistance;
 
 void main() {
-  vec3 outer = vec3( 0.18, 0.5, 1.0 );
-  vec3 hot = vec3( 0.85, 0.95, 1.0 );
+  vec3 outer = vec3( 0.18, 0.52, 1.0 );
+  vec3 hot = vec3( 0.88, 0.96, 1.0 );
+  vec3 afterburnerAmber = vec3( 1.0, 0.42, 0.12 );
   vec3 color;
   float outputIntensity = uIntensity;
   float outputAlpha = 1.0;
   if ( vKind < 0.5 ) {
     float t = vTS.x;
     float s = vTS.y;
-    float sideFade = 1.0 - smoothstep( 0.65, 0.95, abs( s ) );
-    float halo = exp( - s * s * 8.0 ) * sideFade;
+    float sideFade = 1.0 - smoothstep( 0.68, 0.96, abs( s ) );
+    float halo = exp( - s * s * 7.0 ) * sideFade;
     float rest = max( 1.0 - t, 0.0 );
-    float core = exp( - s * s * 26.0 ) * pow( rest, 2.2 );
-    float along = smoothstep( 0.0, 0.03, t ) * pow( rest, 1.25 );
-    // Shock diamonds drifting down the jet.
-    float diamonds = 0.82 + 0.18 * sin( t * 46.0 - uTime * 70.0 );
-    // T6R-2: the first fifth of the jet is white-hot.
-    float throat = ( 1.0 - smoothstep( 0.12, 0.24, t ) ) * exp( - s * s * 5.0 );
-    color = ( outer * halo * along * 0.25 + hot * core * 1.4 ) * diamonds + vec3( 1.0 ) * throat * 1.1;
-    color *= sideFade * smoothstep( 0.01, 0.16, t ) * ( 1.0 - smoothstep( 0.88, 0.98, t ) );
+    float core = exp( - s * s * 24.0 ) * pow( rest, 1.85 );
+    float along = smoothstep( 0.0, 0.015, t ) * pow( rest, 1.15 );
+    // Crisp supersonic Mach shock diamonds along the plasma core.
+    float diamondWave = max( 0.0, cos( t * 44.0 - uTime * 68.0 ) );
+    float diamonds = 0.78 + 0.42 * pow( diamondWave, 3.0 ) * exp( - s * s * 18.0 );
+    // White-hot plasma throat transitioning from warm afterburner collar into electric cyan-blue.
+    float throat = ( 1.0 - smoothstep( 0.0, 0.28, t ) ) * exp( - s * s * 4.5 );
+    float rootCollar = ( 1.0 - smoothstep( 0.0, 0.14, t ) ) * exp( - s * s * 9.0 );
+    color = ( outer * halo * along * 0.34 + hot * core * 1.65 ) * diamonds
+      + vec3( 1.0, 0.98, 0.95 ) * throat * 1.35
+      + afterburnerAmber * rootCollar * 0.55;
+    color *= sideFade * smoothstep( 0.0, 0.025, t ) * ( 1.0 - smoothstep( 0.88, 0.98, t ) );
   } else if ( vKind < 1.5 ) {
     float r = length( vTS );
-    float disc = exp( - r * r * 5.0 );
-    float pin = exp( - r * r * 40.0 );
-    color = ( outer * disc * 0.18 + hot * pin * 0.7 ) * ( 1.0 - smoothstep( 0.65, 0.95, r ) );
+    float disc = exp( - r * r * 4.5 );
+    float ring = exp( - pow( ( r - 0.32 ) * 6.5, 2.0 ) );
+    float pin = exp( - r * r * 32.0 );
+    color = ( outer * disc * 0.28 + afterburnerAmber * ring * 0.24 + hot * pin * 1.05 ) * ( 1.0 - smoothstep( 0.68, 0.96, r ) );
   } else if ( vKind < 2.5 ) {
     // The taillight strip's bloom: a hot red bar fading out vertically and at the ends.
     float across = exp( - vTS.y * vTS.y * 7.0 ) * ( 1.0 - smoothstep( 0.65, 0.95, abs( vTS.y ) ) );
@@ -818,7 +826,13 @@ void main() {
   if ( vKind < 1.5 || vKind > 2.5 ) {
     color *= lightBreakup( vec3( vTS.x * 96.0, vTS.y * 48.0, uTime * 0.6 ), vKind + 0.31 );
   }
-  outputIntensity *= skyriverVisibilityFade();
+  // Only the long world-space wake ribbon (vKind > 2.5) uses the 60 m canyon depth fade.
+  // Applying a 60 m soft-depth fade to the attached nozzle thrusters (vKind < 2.5) attenuated them
+  // by 99% wherever the ship's own hull was 0.1..4.0 m behind the plume in uVisibilityDepth, making
+  // the thrusters appear to draw under the hull mesh rather than over it.
+  if ( vKind > 2.5 ) {
+    outputIntensity *= skyriverVisibilityFade();
+  }
   gl_FragColor = vec4( color * outputIntensity, outputAlpha );
 }
 `;
@@ -1079,111 +1093,138 @@ if ( vGlass > 0.5 ) {
   float arch3 = abs( vHullLocal.z - 1.55 );
   float spineRib = abs( vHullLocal.x ) * 1.35;
   float minArch = min( min( arch1, arch2 ), min( arch3, spineRib ) );
-  canopyArchMask = ( 1.0 - smoothstep( 0.045, 0.095, minArch ) ) * smoothstep( -3.8, -3.1, vHullLocal.z ) * ( 1.0 - smoothstep( 3.1, 3.8, vHullLocal.z ) );
-  float archGroove = ( 1.0 - smoothstep( 0.015, 0.042, minArch ) ) * canopyArchMask;
-  float archGradZ = ( ( vHullLocal.z + 2.35 ) * exp( -arch1 * arch1 * 180.0 ) + ( vHullLocal.z + 0.35 ) * exp( -arch2 * arch2 * 180.0 ) + ( vHullLocal.z - 1.55 ) * exp( -arch3 * arch3 * 180.0 ) ) * 0.85;
-  float archGradX = vHullLocal.x * exp( -spineRib * spineRib * 220.0 ) * 0.75;
+  float archFw = clamp( fwidth( minArch ), 0.003, 0.025 );
+  canopyArchMask = ( 1.0 - smoothstep( 0.038 - archFw, 0.048 + archFw, minArch ) ) * smoothstep( -3.85, -3.2, vHullLocal.z ) * ( 1.0 - smoothstep( 3.2, 3.85, vHullLocal.z ) );
+  float archGroove = ( 1.0 - smoothstep( 0.012, 0.024 + archFw, minArch ) ) * canopyArchMask;
+  float archGradZ = ( ( vHullLocal.z + 2.35 ) * exp( -arch1 * arch1 * 220.0 ) + ( vHullLocal.z + 0.35 ) * exp( -arch2 * arch2 * 220.0 ) + ( vHullLocal.z - 1.55 ) * exp( -arch3 * arch3 * 220.0 ) ) * 0.9;
+  float archGradX = vHullLocal.x * exp( -spineRib * spineRib * 240.0 ) * 0.8;
   glassNormal = normalize( glassNormal + hullFwd * archGradZ + hullRt * archGradX );
   panelGroove = archGroove;
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.022, 0.028, 0.038 ), canopyArchMask * 0.85 );
-  diffuseColor.rgb *= 1.0 - archGroove * 0.55;
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.015, 0.019, 0.026 ), canopyArchMask * 0.92 );
+  diffuseColor.rgb *= 1.0 - archGroove * 0.65;
 }
 
 if ( vGlass < 0.5 && hullEmissive < 0.5 ) {
   float ax = abs( vHullLocal.x );
   float z = vHullLocal.z;
-  float topSurface = smoothstep( 0.12, 0.55, glassNormal.y );
+  float topSurface = smoothstep( 0.08, 0.48, glassNormal.y );
+  float sideSurface = 1.0 - abs( glassNormal.y );
 
-  // 1. Band-limited C1-continuous aerospace panel seams & wing rib lines (zero step/sign discontinuity)
-  float dz1 = z + 4.85;
-  float dz2 = z + 3.45;
-  float dz3 = z + 1.85;
-  float dz4 = z + 0.25;
-  float dz5 = z - 1.55;
-  float dz6 = z - 3.35;
-  float dz7 = z - 4.85;
+  // 1. Precision-machined aerospace panel seams (screen-space fwidth anti-aliased 1.5px grooves)
+  float dz1 = z + 4.82;
+  float dz2 = z + 3.42;
+  float dz3 = z + 1.82;
+  float dz4 = z + 0.22;
+  float dz5 = z - 1.58;
+  float dz6 = z - 3.38;
+  float dz7 = z - 4.88;
   float minSeamZ = min( min( min( abs( dz1 ), abs( dz2 ) ), min( abs( dz3 ), abs( dz4 ) ) ), min( min( abs( dz5 ), abs( dz6 ) ), abs( dz7 ) ) );
 
   float canopyEdge = mix( 2.02, 1.12, clamp( ( z + 3.8 ) / 7.5, 0.0, 1.0 ) );
-  float dxShoulder = ax - ( canopyEdge + 0.06 );
-  float dxOuter = ax - ( canopyEdge + 0.46 );
-  float dxWing1 = ( ax - 2.65 ) - ( z + 3.8 ) * 0.22;
-  float dxWing2 = ( ax - 3.35 ) - ( z + 3.8 ) * 0.22;
-  float minSeamX = min( min( abs( dxShoulder ), abs( dxOuter ) ), min( abs( dxWing1 ), abs( dxWing2 ) ) );
+  float dxShoulder = ax - ( canopyEdge + 0.08 );
+  float dxOuter = ax - ( canopyEdge + 0.48 );
+  // Diagonal chine panel break and wing root structural seam
+  float dxChine = ( ax - 2.38 ) - ( z + 3.6 ) * 0.19;
+  float dxWing = ( ax - 3.18 ) - ( z + 3.8 ) * 0.22;
+  // Staggered cross-joints inside the chine panels so it reads as interlocked armor plates, not a grid
+  float plateStagger = step( 0.0, dxShoulder ) * ( 1.0 - step( 0.0, dxOuter ) ) * abs( z + 1.05 );
+  float minSeamX = min( min( abs( dxShoulder ), abs( dxOuter ) ), min( abs( dxChine ), abs( dxWing ) ) );
   float minSeam = min( minSeamZ, minSeamX );
-  panelGroove = ( 1.0 - smoothstep( 0.018, 0.058, minSeam ) ) * 0.85;
+  if ( plateStagger > 0.001 ) minSeam = min( minSeam, plateStagger );
+  float seamFw = clamp( fwidth( minSeam ), 0.004, 0.028 );
+  panelGroove = ( 1.0 - smoothstep( 0.011, 0.022 + seamFw, minSeam ) ) * 0.92;
 
-  // Smooth C1 derivative x * exp(-k * x^2) so adjacent pixels never flip normal direction
+  // Recessed latch / fastener pockets along the primary panel seams
+  float latchAlongZ = abs( fract( ( z + 5.0 ) * 1.25 ) - 0.5 );
+  float latchPocket = ( 1.0 - smoothstep( 0.03, 0.06, abs( abs( dxOuter ) - 0.06 ) ) )
+    * ( 1.0 - smoothstep( 0.04, 0.08, latchAlongZ ) ) * topSurface;
+  panelGroove = max( panelGroove, latchPocket * 0.88 );
+
+  // Smooth C1 bevel derivative x * exp(-k * x^2) for crisp physical catch-lights along panel edges
   float gradZ = (
-    dz1 * exp( -dz1 * dz1 * 160.0 ) +
-    dz2 * exp( -dz2 * dz2 * 160.0 ) +
-    dz3 * exp( -dz3 * dz3 * 160.0 ) +
-    dz4 * exp( -dz4 * dz4 * 160.0 ) +
-    dz5 * exp( -dz5 * dz5 * 160.0 ) +
-    dz6 * exp( -dz6 * dz6 * 160.0 ) +
-    dz7 * exp( -dz7 * dz7 * 160.0 )
-  ) * 0.95;
-  float sideSign = smoothstep( -0.05, 0.05, vHullLocal.x ) * 2.0 - 1.0;
+    dz1 * exp( -dz1 * dz1 * 240.0 ) +
+    dz2 * exp( -dz2 * dz2 * 240.0 ) +
+    dz3 * exp( -dz3 * dz3 * 240.0 ) +
+    dz4 * exp( -dz4 * dz4 * 240.0 ) +
+    dz5 * exp( -dz5 * dz5 * 240.0 ) +
+    dz6 * exp( -dz6 * dz6 * 240.0 ) +
+    dz7 * exp( -dz7 * dz7 * 240.0 )
+  ) * 1.15;
+  float sideSign = smoothstep( -0.04, 0.04, vHullLocal.x ) * 2.0 - 1.0;
   float gradX = (
-    dxShoulder * exp( -dxShoulder * dxShoulder * 180.0 ) +
-    dxOuter * exp( -dxOuter * dxOuter * 180.0 ) +
-    dxWing1 * exp( -dxWing1 * dxWing1 * 150.0 ) * 0.75 +
-    dxWing2 * exp( -dxWing2 * dxWing2 * 150.0 ) * 0.75
-  ) * sideSign * 0.85;
+    dxShoulder * exp( -dxShoulder * dxShoulder * 260.0 ) +
+    dxOuter * exp( -dxOuter * dxOuter * 260.0 ) +
+    dxChine * exp( -dxChine * dxChine * 220.0 ) * 0.85 +
+    dxWing * exp( -dxWing * dxWing * 220.0 ) * 0.85
+  ) * sideSign * 1.05;
 
-  // 2. Rear dorsal engine-deck louver grilles (band-limited 3-louver vents)
-  float louverBox = smoothstep( -5.45, -5.28, z ) * ( 1.0 - smoothstep( -4.42, -4.24, z ) )
-    * smoothstep( 0.44, 0.54, ax ) * ( 1.0 - smoothstep( 1.42, 1.54, ax ) ) * topSurface;
-  float louverWave = sin( ( z + 5.45 ) * 16.5 );
-  louverVentMask = louverBox * smoothstep( 0.15, 0.65, louverWave );
-  gradZ += louverBox * cos( ( z + 5.45 ) * 16.5 ) * 0.09;
-  panelGroove = max( panelGroove, louverVentMask * 0.82 );
+  // 2. Twin rear dorsal engine-shroud heat-exchanger bays with glowing internal thermal cores
+  float bayZ = smoothstep( -5.48, -5.36, z ) * ( 1.0 - smoothstep( -2.55, -2.42, z ) );
+  float bayX = smoothstep( 0.52, 0.60, ax ) * ( 1.0 - smoothstep( 1.52, 1.60, ax ) );
+  float engineShroudBay = bayZ * bayX * topSurface;
+  float louverCoord = ( z + 5.42 ) * 3.8;
+  float louverCell = fract( louverCoord );
+  float louverFw = clamp( fwidth( louverCoord ), 0.02, 0.18 );
+  float louverSlot = smoothstep( 0.22 - louverFw, 0.28 + louverFw, louverCell )
+    * ( 1.0 - smoothstep( 0.72 - louverFw, 0.78 + louverFw, louverCell ) );
+  float louverRib = 1.0 - louverSlot;
+  float louverWindowZ = smoothstep( -5.28, -5.18, z ) * ( 1.0 - smoothstep( -3.65, -3.55, z ) );
+  float louverWindowX = smoothstep( 0.68, 0.74, ax ) * ( 1.0 - smoothstep( 1.34, 1.40, ax ) );
+  louverVentMask = louverWindowZ * louverWindowX * topSurface * louverSlot;
+  gradZ += louverWindowZ * louverWindowX * topSurface * sin( louverCell * 6.2831853 ) * 0.14;
+  panelGroove = max( panelGroove, louverVentMask * 0.92 );
 
-  // 3. Subtle bump normal + lacquered crimson bevel highlight (keeps deep crimson hull richness)
+  // 3. Multi-material cyberpunk aerospace armor zoning (Stealth Carbon + Titanium + Lacquered Crimson)
+  // Forward nose avionics radome & dorsal spine cap in matte stealth-carbon
+  float radomeEdge = ( z - 4.45 ) - ax * 0.45;
+  float radomeFw = clamp( fwidth( radomeEdge ), 0.008, 0.04 );
+  float noseRadomeMask = smoothstep( -radomeFw, radomeFw, radomeEdge ) * topSurface;
+  float noseSpineMask = smoothstep( 3.2, 3.35, z ) * ( 1.0 - smoothstep( 4.6, 4.75, z ) )
+    * ( 1.0 - smoothstep( 0.44 - seamFw, 0.48 + seamFw, ax ) ) * topSurface;
+  float stealthCarbonMask = clamp( noseRadomeMask + noseSpineMask + engineShroudBay * ( 1.0 - louverVentMask ), 0.0, 1.0 );
+
+  // Crisp geometric chine & wingtip interceptor livery blocks (fwidth anti-aliased, zero blurry sine waves)
+  float shoulderChineZone = smoothstep( -4.78 - seamFw, -4.72 + seamFw, z )
+    * ( 1.0 - smoothstep( 3.32 - seamFw, 3.38 + seamFw, z ) ) * topSurface;
+  float chinePlateMask = smoothstep( -seamFw, seamFw, dxShoulder )
+    * ( 1.0 - smoothstep( -seamFw, seamFw, dxOuter ) ) * shoulderChineZone;
+  // Break the chine plate at panel joints into clean architectural armor segments
+  float chineBreak = ( 1.0 - smoothstep( 0.04, 0.08, abs( dz3 ) ) ) + ( 1.0 - smoothstep( 0.04, 0.08, abs( dz5 ) ) );
+  chinePlateMask *= clamp( 1.0 - chineBreak, 0.0, 1.0 );
+
+  // Precision crimson-copper anodized accent trim along the inner shoulder edge and wing root
+  float innerTrimDist = abs( dxShoulder - 0.055 );
+  float innerTrimMask = ( 1.0 - smoothstep( 0.022 - seamFw, 0.032 + seamFw, innerTrimDist ) ) * shoulderChineZone;
+
+  // Swept wingtip geometric interceptor block with crisp angled leading edge
+  float wingLeading = ( z + 3.95 ) + ( ax - 2.75 ) * 0.72;
+  float wingFw = clamp( fwidth( wingLeading ), 0.008, 0.04 );
+  float wingBlockZone = smoothstep( 2.72 - seamFw, 2.78 + seamFw, ax )
+    * ( 1.0 - smoothstep( 3.96 - seamFw, 4.02 + seamFw, ax ) )
+    * smoothstep( -5.05, -4.95, z ) * ( 1.0 - smoothstep( -2.65, -2.55, z ) ) * topSurface;
+  float wingTitaniumBlock = smoothstep( -0.32 - wingFw, -0.28 + wingFw, wingLeading )
+    * ( 1.0 - smoothstep( 0.12 - wingFw, 0.16 + wingFw, wingLeading ) ) * wingBlockZone;
+  float wingAccentBar = smoothstep( 0.22 - wingFw, 0.26 + wingFw, wingLeading )
+    * ( 1.0 - smoothstep( 0.36 - wingFw, 0.40 + wingFw, wingLeading ) ) * wingBlockZone;
+
   glassNormal = normalize( glassNormal + hullFwd * gradZ + hullRt * gradX );
   float bumpDeltaKey = dot( glassNormal, keyDir ) - dot( unperturbedNormal, keyDir );
   float bumpDeltaRim = dot( glassNormal, rimDir ) - dot( unperturbedNormal, rimDir );
-  float bumpHighlight = clamp( bumpDeltaKey * 0.85 + bumpDeltaRim * 0.55, 0.0, 0.22 );
-  float bumpShadow = clamp( -bumpDeltaKey * 0.95 - bumpDeltaRim * 0.55, 0.0, 0.35 );
+  float bumpHighlight = clamp( bumpDeltaKey * 0.95 + bumpDeltaRim * 0.65, 0.0, 0.26 );
+  float bumpShadow = clamp( -bumpDeltaKey * 1.05 - bumpDeltaRim * 0.65, 0.0, 0.42 );
 
-  // 4. Deep-lacquer aerospace livery decals (warm crimson-gold & charcoal racing stripes, never washed-out white)
-  float shoulderZone = smoothstep( -4.65, -4.15, z ) * ( 1.0 - smoothstep( 3.55, 4.10, z ) ) * topSurface;
-  float primaryDist = abs( ax - ( canopyEdge + 0.24 ) );
-  float primaryStripe = ( 1.0 - smoothstep( 0.11, 0.16, primaryDist ) ) * shoulderZone;
+  float titaniumMask = clamp( chinePlateMask * 0.65 + wingTitaniumBlock, 0.0, 1.0 ) * ( 1.0 - panelGroove * 0.9 );
+  float copperTrimMask = clamp( innerTrimMask + wingAccentBar, 0.0, 1.0 ) * ( 1.0 - panelGroove * 0.9 );
+  liveryAccent = clamp( titaniumMask + copperTrimMask + stealthCarbonMask * 0.5, 0.0, 1.0 );
 
-  float pinDist = abs( ax - ( canopyEdge + 0.075 ) );
-  float pinStripe = ( 1.0 - smoothstep( 0.025, 0.052, pinDist ) ) * shoulderZone;
-
-  // Swept wing chevron insignia bars
-  float wingZone = smoothstep( -4.95, -4.70, z ) * ( 1.0 - smoothstep( -2.85, -2.55, z ) )
-    * smoothstep( 2.52, 2.68, ax ) * ( 1.0 - smoothstep( 3.90, 4.06, ax ) ) * topSurface;
-  float wingChevronCoord = ( z + 3.85 ) + ( ax - 3.25 ) * 0.78;
-  float wingBar1 = ( 1.0 - smoothstep( 0.13, 0.20, abs( wingChevronCoord + 0.18 ) ) ) * wingZone;
-  float wingBar2 = ( 1.0 - smoothstep( 0.055, 0.10, abs( wingChevronCoord - 0.18 ) ) ) * wingZone;
-
-  // Rear dorsal deck spine chevron & forward nose anti-glare panel
-  float rearSpineZone = smoothstep( -5.42, -5.25, z ) * ( 1.0 - smoothstep( -4.35, -4.18, z ) )
-    * ( 1.0 - smoothstep( 0.28, 0.36, ax ) ) * topSurface;
-  float rearChevronWave = smoothstep( -0.15, 0.15, sin( ( z + ax * 0.85 ) * 18.0 ) );
-  float rearDeckDecal = rearSpineZone * rearChevronWave;
-
-  float noseZone = smoothstep( 3.85, 4.20, z ) * ( 1.0 - smoothstep( 6.85, 7.15, z ) ) * topSurface;
-  float noseAntiGlare = ( 1.0 - smoothstep( 0.32, 0.42, ax ) ) * noseZone;
-  float noseStripe = ( 1.0 - smoothstep( 0.045, 0.085, abs( ax - 0.52 ) ) ) * noseZone;
-
-  float silverDecalMask = clamp( primaryStripe + wingBar1 + noseStripe, 0.0, 1.0 ) * ( 1.0 - panelGroove * 0.85 );
-  float amberDecalMask = clamp( pinStripe + wingBar2 + rearDeckDecal * 0.85, 0.0, 1.0 ) * ( 1.0 - panelGroove * 0.85 );
-  liveryAccent = clamp( silverDecalMask + amberDecalMask, 0.0, 1.0 );
-
-  // Matte carbon anti-glare & dark louver vents
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012, 0.014, 0.018 ), clamp( noseAntiGlare * 0.78 + louverVentMask * 0.88, 0.0, 1.0 ) );
-  // Gunmetal-platinum racing stripe (subtle contrast against deep crimson paint, never white)
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.11, 0.125, 0.15 ), silverDecalMask * 0.72 );
-  // Deep anodized copper-crimson accent pinstripe
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.28, 0.045, 0.015 ), amberDecalMask * 0.85 );
-  // Warm crimson-tinted bevel catch-light and recessed groove shadow
-  diffuseColor.rgb += vec3( 0.18, 0.04, 0.05 ) * bumpHighlight;
-  diffuseColor.rgb *= 1.0 - clamp( panelGroove * 0.68 + bumpShadow * 0.48, 0.0, 0.82 );
+  // Modulate existing baked face-shaded hull color so every armor zone preserves 3D directional shading
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.38 + vec3( 0.004, 0.005, 0.007 ), stealthCarbonMask * 0.78 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.003, 0.004, 0.006 ), louverVentMask * 0.92 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3( 0.018, 0.021, 0.027 ), titaniumMask * 0.72 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.45 + vec3( 0.055, 0.005, 0.004 ), copperTrimMask * 0.75 );
+  // Crisp physical bevel catch-light and deep panel seam occlusion
+  diffuseColor.rgb += mix( vec3( 0.16, 0.028, 0.036 ), vec3( 0.07, 0.095, 0.13 ), stealthCarbonMask + titaniumMask * 0.5 ) * bumpHighlight;
+  diffuseColor.rgb *= 1.0 - clamp( panelGroove * 0.76 + bumpShadow * 0.52, 0.0, 0.88 );
 }
 float glassGrazing = pow( 1.0 - abs( dot( glassNormal, glassView ) ), 2.0 );
 vec3 pickup = vec3(0.0);
@@ -1286,7 +1327,7 @@ if ( vGlass > 0.5 ) {
 diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlint;`,
     );
   };
-  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v8';
+  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v9';
   applySkyriverFog(hullMaterial);
   const hull = new THREE.Mesh(hullGeometry, hullMaterial);
   hull.name = 'skyriver.shuttle.hull';

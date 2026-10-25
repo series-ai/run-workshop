@@ -3566,35 +3566,115 @@ vec3 carFwd = normalize(vTrafficForward);
 vec3 carRt = normalize(vTrafficRight);
 float carSeamMask = 0.0;
 float carDecalMask = 0.0;
+float carArmorPlateMask = 0.0;
+vec3 carMicroEmissive = vec3(0.0);
 if (vTrafficLamp < 0.5 && vTrafficGlass < 0.5) {
-  vec3 paintRatio = trafficIdentityPaint(vTrafficAppearance, vTrafficLocal)
-    / max(trafficIdentityBody(vTrafficAppearance), vec3(0.001));
-  diffuseColor.rgb *= paintRatio * 2.1;
-  float seamZ = abs(fract(vTrafficLocal.z * 0.65 + 0.25) - 0.5);
-  float seamX = abs(abs(vTrafficLocal.x) - 0.72);
-  float seamDist = min(seamZ, seamX);
-  float seamFw = max(fwidth(seamDist), 0.01);
-  carSeamMask = 1.0 - smoothstep(0.016, 0.028 + seamFw, seamDist);
-  float bevelZ = exp(-seamZ * 32.0) * sign(fract(vTrafficLocal.z * 0.65 + 0.25) - 0.5) * 0.065;
-  float bevelX = exp(-seamX * 36.0) * sign(abs(vTrafficLocal.x) - 0.72) * sign(vTrafficLocal.x) * 0.055;
+  float carType = floor(vTrafficAppearance.x);
+  float carSeed = trafficIdentityChannel(vTrafficAppearance, 21.0);
+  float liveryMode = floor(trafficIdentityChannel(vTrafficAppearance, 14.0) * 4.0);
+  vec3 rawIdBody = max(trafficIdentityBody(vTrafficAppearance), vec3(0.001));
+  vec3 rawIdTrim = trafficIdentityTrim(vTrafficAppearance);
+  vec3 runColor = trafficIdentityRunning(vTrafficAppearance);
+
+  // Extract pure saturated pigment hue (eliminating chalky/pastel white lift)
+  float bodyHi = max(rawIdBody.r, max(rawIdBody.g, rawIdBody.b));
+  float bodyLo = min(rawIdBody.r, min(rawIdBody.g, rawIdBody.b));
+  vec3 pureHue = bodyHi - bodyLo > 0.02
+    ? clamp((rawIdBody - vec3(bodyLo)) / max(bodyHi - bodyLo, 0.01), vec3(0.0), vec3(1.0))
+    : vec3(0.18, 0.22, 0.28);
+  float trimHi = max(rawIdTrim.r, max(rawIdTrim.g, rawIdTrim.b));
+  float trimLo = min(rawIdTrim.r, min(rawIdTrim.g, rawIdTrim.b));
+  vec3 pureTrimHue = trimHi - trimLo > 0.02
+    ? clamp((rawIdTrim - vec3(trimLo)) / max(trimHi - trimLo, 0.01), vec3(0.0), vec3(1.0))
+    : pureHue;
+
+  // Recover the baked directional face lighting from vertex color / instanceColor
+  float bakedFaceShade = clamp(dot(diffuseColor.rgb / rawIdBody, vec3(0.3333)) * 5.8, 0.06, 1.35);
+
+  // Dark cyberpunk automotive/aerodyne material palette:
+  // 1) Deep obsidian/gunmetal lower chassis & mechanical frame
+  vec3 darkChassis = vec3(0.010, 0.013, 0.018);
+  // 2) Dark metallic anodized upper body (rich dark pigment, never pastel)
+  vec3 anodizedCoat = mix(vec3(0.014, 0.018, 0.025), pureHue * 0.095 + vec3(0.006, 0.008, 0.012), 0.82);
+  // 3) High-contrast secondary livery armor (either brushed dark titanium or deep saturated trim)
+  vec3 liveryCoat = mix(
+    vec3(0.042, 0.048, 0.062),
+    pureTrimHue * 0.14 + vec3(0.010, 0.012, 0.016),
+    step(0.45, carSeed)
+  );
+
+  // Archetype-specific chassis & armor zone masks (sharp fwidth anti-aliased boundaries)
+  float ax = abs(vTrafficLocal.x);
+  float y = vTrafficLocal.y;
+  float z = vTrafficLocal.z;
+  float yFw = clamp(fwidth(y), 0.006, 0.04);
+  float xFw = clamp(fwidth(ax), 0.006, 0.04);
+  float zFw = clamp(fwidth(z), 0.008, 0.05);
+
+  // Lower mechanical skirt / diffuser stays dark carbon-gunmetal on all craft
+  float lowerSkirt = 1.0 - smoothstep(-0.08 - yFw, -0.04 + yFw, y);
+  // Dorsal spine / hood anti-glare carbon bay
+  float spineWidth = carType > 3.5 ? 0.52 : 0.34;
+  float dorsalSpine = (1.0 - smoothstep(spineWidth - xFw, spineWidth + xFw, ax))
+    * smoothstep(-0.6, -0.4, z) * smoothstep(0.05, 0.25, carNormal.y);
+  carArmorPlateMask = clamp(lowerSkirt + dorsalSpine * 0.85, 0.0, 1.0);
+
+  // Crisp geometric two-tone cyberpunk livery blocks per marking class
+  float chineStripe = smoothstep(0.44 - xFw, 0.48 + xFw, ax) * (1.0 - smoothstep(0.76 - xFw, 0.80 + xFw, ax))
+    * smoothstep(-0.04 - yFw, 0.0 + yFw, y);
+  float angledNoseBlock = smoothstep(0.35 - zFw, 0.42 + zFw, z - ax * 0.55) * (1.0 - lowerSkirt);
+  float midBayBand = (1.0 - smoothstep(0.38 - zFw, 0.44 + zFw, abs(z - 0.15))) * (1.0 - lowerSkirt);
+  if (liveryMode < 0.5) {
+    carDecalMask = chineStripe * 0.85;
+  } else if (liveryMode < 1.5) {
+    carDecalMask = clamp(angledNoseBlock + chineStripe * 0.5, 0.0, 1.0);
+  } else if (liveryMode < 2.5) {
+    carDecalMask = midBayBand;
+  } else {
+    carDecalMask = clamp(chineStripe + angledNoseBlock * 0.75, 0.0, 1.0);
+  }
+
+  // Precision-machined panel seams & recessed louver grilles (fwidth AA)
+  float seamZCoord = fract(z * 0.58 + 0.25) - 0.5;
+  float seamZ = abs(seamZCoord);
+  float seamX = min(abs(ax - 0.46), abs(ax - 0.78));
+  float seamY = abs(y + 0.06);
+  float seamDist = min(min(seamZ, seamX), seamY);
+  float seamFw = clamp(fwidth(seamDist), 0.006, 0.032);
+  carSeamMask = 1.0 - smoothstep(0.010, 0.020 + seamFw, seamDist);
+
+  // Rear / side thruster heat-exchanger louver vents
+  float ventZone = smoothstep(-2.2, -0.6, z) * (1.0 - smoothstep(-0.55, -0.35, z))
+    * smoothstep(0.38, 0.46, ax) * (1.0 - smoothstep(0.82, 0.90, ax));
+  float ventWave = abs(fract(z * 4.5) - 0.5);
+  float ventFw = clamp(fwidth(z * 4.5), 0.03, 0.22);
+  float louverSlot = ventZone * (1.0 - smoothstep(0.18 - ventFw, 0.24 + ventFw, ventWave));
+  carSeamMask = max(carSeamMask, louverSlot * 0.92);
+
+  // Smooth C1 bevel normal perturbation along panel seams
+  float bevelZ = seamZCoord * exp(-seamZ * seamZ * 180.0) * 0.45;
+  float bevelX = (ax - 0.62) * exp(-seamX * seamX * 200.0) * sign(vTrafficLocal.x) * 0.40;
   carNormal = normalize(carNormal + carFwd * bevelZ + carRt * bevelX);
-  float decalSelect = trafficIdentityChannel(vTrafficAppearance, 29.0);
-  float decalBand = abs(vTrafficLocal.y - 0.06 + vTrafficLocal.z * (decalSelect > 0.5 ? 0.08 : -0.06));
-  float decalFw = max(fwidth(decalBand), 0.012);
-  carDecalMask = step(0.28, decalSelect) * (1.0 - smoothstep(0.085, 0.095 + decalFw, decalBand)) * smoothstep(0.42, 0.78, abs(vTrafficLocal.x));
-  vec3 decalColor = mix(diffuseColor.rgb * 1.42 + vec3(0.02, 0.03, 0.045), trafficIdentityRunning(vTrafficAppearance) * 0.38, 0.35);
-  diffuseColor.rgb = mix(diffuseColor.rgb, decalColor, carDecalMask * 0.68);
-  diffuseColor.rgb *= 1.0 - carSeamMask * 0.55;
-  float strip = (1.0 - smoothstep(0.025, 0.09, abs(vTrafficLocal.y + 0.18)))
-    * smoothstep(0.55, 0.85, abs(vTrafficLocal.x));
-  float underglow = step(0.72, trafficIdentityChannel(vTrafficAppearance, 17.0))
-    * (1.0 - smoothstep(-0.45, -0.25, vTrafficLocal.y));
-  diffuseColor.rgb += trafficIdentityRunning(vTrafficAppearance)
-    * trafficIdentityPulse(vTrafficAppearance, uTime) * (strip * 0.75 + underglow * 0.22);
+
+  // Compose base hull reflectance from dark anodized coat, carbon chassis, and livery armor
+  vec3 hullAlbedo = mix(anodizedCoat, liveryCoat, carDecalMask * 0.85);
+  hullAlbedo = mix(hullAlbedo, darkChassis, carArmorPlateMask * 0.88);
+  vec3 keyLightDir = normalize(vec3(0.3, 0.85, 0.35));
+  float bevelCatch = clamp(dot(carNormal, keyLightDir) - dot(normalize(vTrafficNormal), keyLightDir), -0.25, 0.25);
+  diffuseColor.rgb = hullAlbedo * bakedFaceShade * vTrafficDim;
+  diffuseColor.rgb += (pureHue * 0.05 + vec3(0.025, 0.032, 0.042)) * max(bevelCatch, 0.0) * vTrafficDim;
+  diffuseColor.rgb *= 1.0 - clamp(carSeamMask * 0.72 + max(-bevelCatch, 0.0) * 0.85, 0.0, 0.86);
+
+  // Subtle underside running-light bounce only; physical lamp patches and streak kernels own direct emission
+  float underglow = step(0.76, trafficIdentityChannel(vTrafficAppearance, 17.0))
+    * (1.0 - smoothstep(-0.45, -0.28, y)) * clamp(-carNormal.y, 0.0, 1.0);
+  float pulse = trafficIdentityPulse(vTrafficAppearance, uTime);
+  carMicroEmissive = runColor * vTrafficDim * (underglow * pulse * 0.08);
+  diffuseColor.rgb += carMicroEmissive;
 }
 if (vTrafficLamp > 0.5) diffuseColor.rgb = vTrafficSourceColor * vTrafficDim * ${TRAFFIC_HULL_PRIMARY_LAMP_GAIN.toFixed(2)};
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, carNormal.y, uProbeTier );
-diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;
+diffuseColor.rgb += (probeAmbient * 0.18 + diffuseColor.rgb * probeAmbient * 0.85) * (1.0 - vTrafficLamp * 0.8);
 vec3 toCamVec = cameraPosition - vTrafficWorld;
 float carDistM = length(toCamVec);
 float clearcoatFade = 1.0 - smoothstep(90.0, 340.0, carDistM);
@@ -3605,44 +3685,47 @@ float carBank = clamp(carRt.y * 1.45, -0.65, 0.65);
 if (vTrafficLamp < 0.5 && clearcoatFade > 0.001) {
   vec3 carView = toCamVec / max(carDistM, 1e-4);
   vec3 carRefl = reflect(-carView, carNormal);
-  float carGrazing = pow(1.0 - abs(dot(carNormal, carView)), 2.5);
-  float roofUp = smoothstep(0.04, 0.72, carNormal.y);
+  float carGrazing = pow(1.0 - abs(dot(carNormal, carView)), 2.2);
+  float roofUp = smoothstep(-0.05, 0.65, carNormal.y);
   float reflAcross = dot(carRefl.xz, carHorizRight) + carBank * 0.42;
   float reflAlong = dot(carRefl.xz, carHorizFwd);
   float reflUp = max(carRefl.y, 0.0);
-  float wallAperture = smoothstep(0.14, 0.58, abs(reflAcross));
-  float skySlit = (1.0 - wallAperture) * smoothstep(0.05, 0.7, reflUp - abs(carBank) * 0.12);
-  float wallHitDist = 165.0 / max(abs(reflAcross), 0.12);
-  float wallCoordZ = dot(vTrafficWorld.xz, carHorizFwd) + reflAlong * wallHitDist + carTurnYaw * 85.0;
-  float wallCoordY = vTrafficWorld.y + carRefl.y * wallHitDist + sign(reflAcross) * carBank * 48.0;
-  float tierBands = smoothstep(0.35, 0.88, 0.5 + 0.5 * sin(wallCoordY * 0.042 + sin(wallCoordZ * 0.009) * 1.5));
-  float bayColumns = smoothstep(0.22, 0.82, 0.5 + 0.5 * cos(wallCoordZ * 0.036 + sign(reflAcross) * 1.1));
-  float neonStreak = smoothstep(0.68, 0.96, 0.5 + 0.5 * sin(wallCoordY * 0.019 - wallCoordZ * 0.014));
-  vec3 gantryColor = mix(vec3(0.05, 0.22, 0.34), max(uProbeL0 * 3.0, vec3(0.2, 0.06, 0.15)), neonStreak);
-  float coatDetail = wetMicrodetail(vTrafficLocal * 2.4, 0.47 + vTrafficAppearance.y);
-  vec3 canyonWallEnv = (vec3(0.007, 0.012, 0.02) + gantryColor * (tierBands * bayColumns * 0.25 + neonStreak * 0.14) * coatDetail) * wallAperture;
-  float skyHorizon = exp(-12.0 * pow(reflUp - 0.16, 2.0));
-  float skyZenith = smoothstep(0.06, 0.86, reflUp);
-  vec3 envSky = (vec3(0.016, 0.032, 0.058) * skyZenith + (vec3(0.024, 0.046, 0.08) + uProbeL0 * 1.25) * skyHorizon) * skySlit;
-  float decalGloss = 1.0 + carDecalMask * 0.38 - carSeamMask * 0.65;
-  vec3 carClearcoat = (envSky + canyonWallEnv) * decalGloss * roofUp * (0.16 + carGrazing * 0.46) * clearcoatFade;
+  float wallAperture = smoothstep(0.10, 0.52, abs(reflAcross));
+  float skySlit = (1.0 - wallAperture * 0.65) * smoothstep(0.02, 0.68, reflUp - abs(carBank) * 0.12);
+  float wallHitDist = 155.0 / sqrt(reflAcross * reflAcross + 0.14);
+  float wallCoordZ = dot(vTrafficWorld.xz, carHorizFwd) + reflAlong * wallHitDist + carTurnYaw * 75.0;
+  float wallCoordY = vTrafficWorld.y + carRefl.y * wallHitDist + carBank * 42.0;
+  float tierBands = smoothstep(0.32, 0.86, 0.5 + 0.5 * sin(wallCoordY * 0.038 + sin(wallCoordZ * 0.009) * 1.3));
+  float bayColumns = smoothstep(0.22, 0.82, 0.5 + 0.5 * cos(wallCoordZ * 0.032));
+  float neonStreak = smoothstep(0.64, 0.95, 0.5 + 0.5 * sin(wallCoordY * 0.018 - wallCoordZ * 0.013));
+  vec3 gantryColor = mix(vec3(0.06, 0.25, 0.40), max(uProbeL0 * 3.2, vec3(0.24, 0.07, 0.18)), neonStreak);
+  float coatDetail = 0.84 + 0.16 * wetMicrodetail(vTrafficLocal * 1.2, 0.47 + vTrafficAppearance.y);
+  vec3 canyonWallEnv = (vec3(0.008, 0.014, 0.024) + gantryColor * (tierBands * bayColumns * 0.30 + neonStreak * 0.18) * coatDetail) * (0.25 + 0.75 * wallAperture);
+  float skyHorizon = exp(-10.0 * pow(reflUp - 0.18, 2.0));
+  float skyZenith = smoothstep(0.05, 0.85, reflUp);
+  vec3 envSky = (vec3(0.018, 0.036, 0.065) * skyZenith + (vec3(0.032, 0.062, 0.110) + uProbeL0 * 1.4) * skyHorizon) * skySlit;
+  float decalGloss = (1.0 + carDecalMask * 0.35 - carArmorPlateMask * 0.45) * (1.0 - carSeamMask * 0.75);
+  vec3 carClearcoat = (envSky + canyonWallEnv) * decalGloss * roofUp * (0.20 + carGrazing * 0.54) * clearcoatFade;
   diffuseColor.rgb += carClearcoat * (1.0 - vTrafficGlass * 0.65);
 }
 if (vTrafficGlass > 0.5) {
   vec3 paneNormal = carNormal;
   vec3 paneView = toCamVec / max(carDistM, 1e-4);
   vec3 paneReflection = reflect(-paneView, paneNormal);
-  float paneFresnel = pow(1.0 - abs(dot(paneNormal, paneView)), 2.6);
+  float paneFresnel = pow(1.0 - abs(dot(paneNormal, paneView)), 2.4);
   float paneAcross = dot(paneReflection.xz, carHorizRight) + carBank * 0.42;
   float paneWallMask = smoothstep(0.12, 0.56, abs(paneAcross));
   float overcast = smoothstep(-0.12, 0.65, paneReflection.y);
-  float paneDetail = wetMicrodetail(vTrafficLocal * 2.8, 0.61 + vTrafficAppearance.y);
-  float neutralPane = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(neutralPane * 0.65), vTrafficGlass);
-  vec3 paneSky = (vec3(0.018, 0.028, 0.046) + uProbeL0 * 0.95 * clearcoatFade) * overcast * (1.0 - paneWallMask * 0.45);
-  vec3 paneWall = (vec3(0.012, 0.036, 0.058) + max(uProbeL0 * 1.4, vec3(0.04, 0.08, 0.12)) * clearcoatFade) * paneWallMask;
-  vec3 paneProbe = paneSky + paneWall;
-  diffuseColor.rgb += uTrafficGlassReflection * vTrafficGlass * paneProbe * (0.22 + 0.84 * paneFresnel) * paneDetail;
+  float paneDetail = 0.85 + 0.15 * wetMicrodetail(vTrafficLocal * 1.5, 0.61 + vTrafficAppearance.y);
+  // Dark armored canopy glass with crisp window mullions and physical sky/canyon Fresnel reflections
+  float mullionX = 1.0 - smoothstep(0.012, 0.026, abs(abs(vTrafficLocal.x) - 0.42));
+  float mullionZ = 1.0 - smoothstep(0.015, 0.032, abs(fract(vTrafficLocal.z * 0.85) - 0.5));
+  float mullionMask = clamp(mullionX + mullionZ * 0.6, 0.0, 1.0);
+  diffuseColor.rgb = mix(vec3(0.008, 0.012, 0.018), vec3(0.016, 0.020, 0.028), mullionMask);
+  vec3 paneSky = (vec3(0.022, 0.036, 0.062) + uProbeL0 * 1.15 * clearcoatFade) * overcast * (1.0 - paneWallMask * 0.42);
+  vec3 paneWall = (vec3(0.016, 0.044, 0.072) + max(uProbeL0 * 1.6, vec3(0.05, 0.10, 0.15)) * clearcoatFade) * paneWallMask;
+  vec3 paneProbe = (paneSky + paneWall) * (1.0 - mullionMask * 0.7);
+  diffuseColor.rgb += uTrafficGlassReflection * vTrafficGlass * paneProbe * (0.26 + 0.88 * paneFresnel) * paneDetail;
 }
 `);
   };
@@ -3656,7 +3739,7 @@ if (vTrafficGlass > 0.5) {
       .replace('#include <common>', '#include <common>\nvarying float vHullFade;\nfloat skyriverIgn(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (vHullFade <= 0.0) discard;\n  if (skyriverIgn(gl_FragCoord.xy) > vHullFade) discard;');
   };
-  carMaterial.customProgramCacheKey = () => 'skyriver-hull-individuality-v9';
+  carMaterial.customProgramCacheKey = () => 'skyriver-hull-individuality-v10';
 
   const archetypeBuilds: MeshBuild[] = [buildCab(), buildInterceptor(), buildCommuter(), buildVan(), buildBus(), buildFlatbed()];
   const archetypeLabels: string[] = ['cab', 'interceptor', 'commuter', 'van', 'bus', 'flatbed'];
