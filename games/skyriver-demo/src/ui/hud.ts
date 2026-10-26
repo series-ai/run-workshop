@@ -395,6 +395,8 @@ export interface SkyriverHudOptions {
   readonly onBoostUp: () => void;
   /** Pause / resume button in the frame inspector bar. */
   readonly onPauseToggle?: () => void;
+  /** Step one simulation tick backward through recorded history ( pauses first if running ). */
+  readonly onStepBackTick?: () => void;
   /** Step one simulation tick forward ( pauses first if running ). */
   readonly onStepTick?: () => void;
 }
@@ -566,9 +568,11 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   const frameNum = element(doc, 'span', 'skyriver-hud__frame-num', 'TICK 0.00');
   const pauseBtn = element(doc, 'button', 'skyriver-hud__frame-btn skyriver-hud__pause-btn', 'Pause (P)');
   pauseBtn.type = 'button';
+  const stepBackBtn = element(doc, 'button', 'skyriver-hud__frame-btn skyriver-hud__step-back-btn', 'Back (,)');
+  stepBackBtn.type = 'button';
   const stepBtn = element(doc, 'button', 'skyriver-hud__frame-btn skyriver-hud__step-btn', 'Step (.)');
   stepBtn.type = 'button';
-  frameTop.append(frameNum, pauseBtn, stepBtn);
+  frameTop.append(frameNum, pauseBtn, stepBackBtn, stepBtn);
   const framePose = element(doc, 'div', 'skyriver-hud__frame-pose', '');
   frameBar.append(frameTop, framePose);
 
@@ -682,6 +686,12 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     options.onPauseToggle?.();
   }
 
+  function onStepBackClick(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    options.onStepBackTick?.();
+  }
+
   function onStepClick(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
@@ -689,6 +699,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   }
 
   pauseBtn.addEventListener('click', onPauseClick);
+  stepBackBtn.addEventListener('click', onStepBackClick);
   stepBtn.addEventListener('click', onStepClick);
 
   const onPointerDownFade = (event: PointerEvent): void => {
@@ -700,7 +711,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     fadeHint();
   };
   const onKeyDownFade = (event: KeyboardEvent): void => {
-    if (event.code !== 'KeyM' && event.code !== 'F3' && event.code !== 'KeyP' && event.code !== 'Period') {
+    if (event.code !== 'KeyM' && event.code !== 'F3' && event.code !== 'KeyP' && event.code !== 'Comma' && event.code !== 'Period') {
       fadeHint();
     }
   };
@@ -903,6 +914,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
       modeButton.removeEventListener('click', onModeClick);
       presetButton.removeEventListener('click', onPresetClick);
       pauseBtn.removeEventListener('click', onPauseClick);
+      stepBackBtn.removeEventListener('click', onStepBackClick);
       stepBtn.removeEventListener('click', onStepClick);
       boostButton.removeEventListener('pointerdown', onBoostDown);
       boostButton.removeEventListener('pointerup', onBoostUp);

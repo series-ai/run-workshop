@@ -279,6 +279,7 @@ describe('HUD live DOM flip on mode toggle', () => {
     (root as any).ownerDocument = doc;
 
     let pauseToggles = 0;
+    let stepBackClicks = 0;
     let stepClicks = 0;
     const hud = createSkyriverHud({
       root,
@@ -288,6 +289,7 @@ describe('HUD live DOM flip on mode toggle', () => {
       onBoostDown: () => {},
       onBoostUp: () => {},
       onPauseToggle: () => { pauseToggles += 1; },
+      onStepBackTick: () => { stepBackClicks += 1; },
       onStepTick: () => { stepClicks += 1; },
     });
 
@@ -299,6 +301,7 @@ describe('HUD live DOM flip on mode toggle', () => {
     const frameNum = rootNode.querySelector('.skyriver-hud__frame-num');
     const framePose = rootNode.querySelector('.skyriver-hud__frame-pose');
     const pauseBtn = rootNode.querySelector('.skyriver-hud__pause-btn');
+    const stepBackBtn = rootNode.querySelector('.skyriver-hud__step-back-btn');
     const stepBtn = rootNode.querySelector('.skyriver-hud__step-btn');
 
     expect(badge).not.toBeNull();
@@ -309,6 +312,7 @@ describe('HUD live DOM flip on mode toggle', () => {
     expect(hintTouch?.textContent).toBe('wasd orbit camera · shift z speed · m switch to free flight · f3 stats');
     expect(frameNum?.textContent).toBe('TICK 0.00');
     expect(pauseBtn?.textContent).toBe('Pause (P)');
+    expect(stepBackBtn?.textContent).toBe('Back (,)');
     expect(stepBtn?.textContent).toBe('Step (.)');
 
     const freeFlightState: SkyriverHudState = {
@@ -371,8 +375,10 @@ describe('HUD live DOM flip on mode toggle', () => {
     expect(pauseBtn?.classList.contains('skyriver-hud__frame-btn--paused')).toBe(true);
 
     pauseBtn?.dispatchEvent('click');
+    stepBackBtn?.dispatchEvent('click');
     stepBtn?.dispatchEvent('click');
     expect(pauseToggles).toBe(1);
+    expect(stepBackClicks).toBe(1);
     expect(stepClicks).toBe(1);
 
     hud.dispose();

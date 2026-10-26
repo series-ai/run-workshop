@@ -769,6 +769,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     onBoostDown: () => { hudBoost = true; applyControlDemand(); },
     onBoostUp: () => { hudBoost = false; applyControlDemand(); },
     onPauseToggle: () => { toggleUserPause(); },
+    onStepBackTick: () => { stepOneTick(-1); },
     onStepTick: () => { stepOneTick(1); },
   });
 
@@ -799,6 +800,44 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   let suspended = false;
   let userPaused = false;
   let steppingOneTick = false;
+  const MAX_TICK_HISTORY = 1800;
+  const tickHistory: SkyriverRenderState[] = [];
+  let replayCursor: number | null = null;
+  let replayOverrideState: SkyriverRenderState | null = null;
+
+  function recordTickHistory(state: SkyriverRenderState): void {
+    if (
+      state.previous.tick < state.current.tick &&
+      (tickHistory.length === 0 || tickHistory[tickHistory.length - 1]!.current.tick < state.previous.tick)
+    ) {
+      tickHistory.push({
+        tick: state.previous.tick,
+        alpha: 0,
+        previous: state.previous,
+        current: state.previous,
+        flight: state.previous.flight,
+        camera: state.previous.camera,
+        localSlot: state.localSlot,
+        status: state.status,
+      });
+    }
+    const discreteCurrent: SkyriverRenderState = {
+      tick: state.current.tick,
+      alpha: 0,
+      previous: state.previous,
+      current: state.current,
+      flight: state.current.flight,
+      camera: state.current.camera,
+      localSlot: state.localSlot,
+      status: state.status,
+    };
+    if (tickHistory.length > 0 && tickHistory[tickHistory.length - 1]!.current.tick === state.current.tick) {
+      tickHistory[tickHistory.length - 1] = discreteCurrent;
+    } else if (tickHistory.length === 0 || tickHistory[tickHistory.length - 1]!.current.tick < state.current.tick) {
+      tickHistory.push(discreteCurrent);
+      while (tickHistory.length > MAX_TICK_HISTORY) tickHistory.shift();
+    }
+  }
   let running = false;
   let rafHandle: number | null = null;
   let lastFrameMs: number | null = null;
@@ -1048,6 +1087,11 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       event.preventDefault();
       return;
     }
+    if (event.code === 'Comma') {
+      stepOneTick(-1);
+      event.preventDefault();
+      return;
+    }
     if (event.code === 'Period') {
       stepOneTick(1);
       event.preventDefault();
@@ -1273,6 +1317,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       }
       syncHudPauseReadout();
     } else if (!suspended) {
+      replayCursor = null;
+      replayOverrideState = null;
       session.resume();
       lastFrameMs = null;
       lastRafNowMs = null;
@@ -1285,20 +1331,61 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
   function stepOneTick(count = 1): void {
     if (!running || suspended) return;
-    const steps = Math.max(1, Math.floor(count));
+    const requested = Math.trunc(count);
+    if (requested === 0) return;
     userPaused = true;
     clearControls();
     if (rafHandle !== null && view !== null) {
       view.cancelAnimationFrame(rafHandle);
       rafHandle = null;
     }
+    const now = typeof performance === 'undefined' ? Date.now() : performance.now();
+    if (requested < 0) {
+      if (tickHistory.length === 0) return;
+      const startIndex = replayCursor === null ? tickHistory.length - 1 : replayCursor;
+      replayCursor = Math.max(0, startIndex + requested);
+      replayOverrideState = tickHistory[replayCursor] ?? null;
+      steppingOneTick = true;
+      try {
+        lastFrameMs = now - SKYRIVER_TICK_MS;
+        frame(now);
+      } finally {
+        steppingOneTick = false;
+        replayOverrideState = null;
+        session.pause();
+      }
+      return;
+    }
+    let liveSteps = requested;
+    if (replayCursor !== null) {
+      const remainingHistory = tickHistory.length - 1 - replayCursor;
+      if (liveSteps <= remainingHistory) {
+        replayCursor += liveSteps;
+        const target = tickHistory[replayCursor] ?? null;
+        if (replayCursor >= tickHistory.length - 1) replayCursor = null;
+        replayOverrideState = target;
+        steppingOneTick = true;
+        try {
+          lastFrameMs = now - SKYRIVER_TICK_MS;
+          frame(now);
+        } finally {
+          steppingOneTick = false;
+          replayOverrideState = null;
+          session.pause();
+        }
+        return;
+      }
+      liveSteps -= remainingHistory;
+      replayCursor = null;
+    }
     session.resume();
     steppingOneTick = true;
     try {
-      for (let i = 0; i < steps - 1; i += 1) {
+      for (let i = 0; i < liveSteps - 1; i += 1) {
         session.update(SKYRIVER_TICK_MS);
+        const intermediate = session.runner.getRenderState();
+        if (intermediate !== null) recordTickHistory(intermediate);
       }
-      const now = typeof performance === 'undefined' ? Date.now() : performance.now();
       lastFrameMs = now - SKYRIVER_TICK_MS;
       frame(now);
     } finally {
@@ -1355,7 +1442,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         }
       }
       const sessionStart = timingEnabled ? performance.now() : 0;
-      session.update(deltaMs);
+      if (replayOverrideState === null) {
+        session.update(deltaMs);
+      }
       if (timingEnabled) {
         timeline.addPhaseCost('sessionUpdateCostMs', Math.max(0, performance.now() - sessionStart));
       }
@@ -1364,7 +1453,10 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
       if (session.runner.ready) {
         syncPresentationTimeline();
-        const state = session.runner.getRenderState();
+        const state = replayOverrideState ?? session.runner.getRenderState();
+        if (replayOverrideState === null && state !== null) {
+          recordTickHistory(state);
+        }
         renderState = state;
 
         if (state !== null) {
