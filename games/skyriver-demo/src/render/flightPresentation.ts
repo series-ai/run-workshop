@@ -55,7 +55,7 @@ const TAU = Math.PI * 2;
 /** T7-5: soft-limited bank (tanh, never rail-hits a clamp) with a slow per-stretch variation. */
 const BANK_TURNS_PER_CURVATURE = 46;
 const BANK_MAX_TURNS = 0.1;
-const BANK_VARIATION_WAVELENGTH_M = 2300;
+const BANK_VARIATION_WAVELENGTH_M = CANYON_LOOP_LENGTH_M / 6;
 /** Arc-length step for the numeric heading derivative, metres. */
 const CURVATURE_STEP_M = 12;
 
@@ -117,7 +117,6 @@ export interface PresentedFlight extends SkyriverFlight {
 }
 
 type MutablePresented = { -readonly [K in keyof PresentedFlight]: PresentedFlight[K] };
-
 
 /** Minimal current render pose needed to sample the world-space exhaust. */
 export interface ShuttleWakePose {
@@ -483,13 +482,16 @@ export function createFlightPresenter(seed: number): SkyriverFlightPresenter {
     result.cameraFreeFlightWeight = 1 - tourWeight;
     result.cameraSpeedMps = flight.speed;
 
-    // Bank: cosmetic, from the route's own curvature at the carrier's arc length. Faded out with the
-    // camera policy, so a pilot flying by hand is never rolled by a route they are not following.
+    // Bank: cosmetic, from the route's own curvature at the continuous projected arc length. Faded out
+    // with the camera policy, so a pilot flying by hand is never rolled by a route they are not following.
     autopilotTrackPose(flight.routeU, poseA);
 
     // The actual interpolated world position is projected. In tour motion the carrier's arc length
     // is passed as a branch hint; in free flight there is no hint at all.
     projectFreePoint(flight.x, flight.z, projected, tourWeight > 0 ? poseA.v : undefined);
+    if (tourWeight > 0) {
+      autopilotTrackPose(projected.v, poseA);
+    }
     result.canyonV = projected.v;
     result.canyonX = projected.lateral;
     result.wakeTrackV = projected.v;

@@ -88,7 +88,8 @@ export const ROUTE_MIN_ALTITUDE_M = ALTITUDE_MEAN_M - ALTITUDE_A_M - ALTITUDE_B_
  */
 const BANK_TURNS_PER_CURVATURE = 46;
 const BANK_MAX_TURNS = 0.1;
-const BANK_VARIATION_WAVELENGTH_M = 2300;
+const BANK_VARIATION_CYCLES = 6;
+const BANK_VARIATION_WAVELENGTH_M = L / BANK_VARIATION_CYCLES;
 /** Arc-length step for the numeric heading derivative, metres. */
 const CURVATURE_STEP_M = 12;
 

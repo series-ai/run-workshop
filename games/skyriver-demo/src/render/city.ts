@@ -824,6 +824,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     }
     color *= 1.0 - archShadow;
     materialBase *= 1.0 - archShadow;
+    halo *= 0.18;
   }
   // R50 skyscraper architectural archetypes end.
   // A handful of panes buzz. Cheap, and it stops the grid reading as a static decal.
@@ -934,7 +935,8 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   averaged = skyriverDistrictTint( averaged, vDistrict, DISTRICT_PANE_SATURATION );
   averaged = recolourWindow(averaged, windowPaletteMean(vWindowPalette), uDistrictColour);
   // R50 skyscraper architectural archetypes: far average occupancy
-  averaged *= archFarOcc;
+  averaged *= archFarOcc * 0.28;
+  resolved *= 0.48;
   // R50 skyscraper architectural archetypes end.
   color += mix( averaged * ( 1.0 - heroShadow ) * ${SKYRIVER_INTERIOR_AVERAGE_GAIN.toFixed(2)}, resolved * EMISSIVE_GAIN, detail ) * 1.55 * ( 1.0 - 0.65 * pristine ) * paneStepMask * vEmissionAllowed;
 
@@ -978,6 +980,9 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     #endif
     // Close by, the wash eases off so the face keeps its windows instead of reading as a flat slab.
     float near = 0.35 + 0.65 * smoothstep( 250.0, 900.0, vFogDepth );
+    // R50 skyscraper architectural archetypes: restrain landmark floodlight wash
+    wash *= 0.22;
+    // R50 skyscraper architectural archetypes end.
     // R22 keeps the face and roof source roles at equal luminance.
     gl_FragColor.rgb += skyriverDistrictTint( washColor * wash * through * near * EMISSIVE_GAIN,
       vDistrict, DISTRICT_WASH_SATURATION );
@@ -1283,6 +1288,9 @@ void main() {
   float louverGrill = ( 1.0 - smoothstep( 0.15, 0.32, abs( fract( ( vTrimLocal.y + 0.5 ) * 9.0 ) - 0.5 ) ) )
     * step( 0.2, 0.5 - abs( vTrimLocal.x ) );
   color *= 1.0 - isMechGreeble * louverGrill * 0.35;
+  color -= floodStrip * isFlood * 0.65;
+  color -= skyriverDistrictTint( bandLight * isBand * runLive * ( soffit * 0.55 + edge * 0.15 ) * EMISSIVE_GAIN,
+    vDistrict, DISTRICT_TRIM_LARGE_SATURATION ) * 0.55;
   // R49 bridge looks end.
 
   color += fixtureSurfaceLight( vWorldPos, vNormalW );

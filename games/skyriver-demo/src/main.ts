@@ -1453,10 +1453,21 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
       if (session.runner.ready) {
         syncPresentationTimeline();
-        const state = replayOverrideState ?? session.runner.getRenderState();
-        if (replayOverrideState === null && state !== null) {
-          recordTickHistory(state);
+        const rawState = replayOverrideState ?? session.runner.getRenderState();
+        if (replayOverrideState === null && rawState !== null) {
+          recordTickHistory(rawState);
         }
+        const state = (
+          replayOverrideState === null &&
+          !steppingOneTick &&
+          frames > 0 &&
+          rawState !== null &&
+          rawState.alpha === 0 &&
+          rawState.current.tick - rawState.previous.tick === 1 &&
+          !rawState.current.contactSnap
+        )
+          ? { ...rawState, flight: rawState.previous.flight, camera: rawState.previous.camera }
+          : rawState;
         renderState = state;
 
         if (state !== null) {

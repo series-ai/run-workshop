@@ -705,6 +705,7 @@ vec3 localRadiance( vec3 rayOrigin, vec3 worldDir, float rayLength ) {
       continue;
     }
 
+    if ( shape.z <= 1e-4 ) continue;
     float litAreaM2 = shape.x;
     float halfExtent = kind > 1.5 ? 0.0 : max( axisLength.w, 0.0 );
     vec3 V0 = rayOrigin - positionKind.xyz;
@@ -1637,7 +1638,8 @@ export class SkyriverVolumeFogPass extends Pass {
       this.lightColor[i]!.set(
         colour[0] * importance, colour[1] * importance, colour[2] * importance, entry.weight,
       );
-      this.lightShape[i]!.set(source.litAreaM2, source.scatterRadiusM, 1, 0.5);
+      const isSignSource = source.role === 'hero-sign' || source.role === 'ordinary-sign';
+      this.lightShape[i]!.set(source.litAreaM2, source.scatterRadiusM, isSignSource ? 1 : 0, 0.5);
     }
     for (let i = count; i < SKYRIVER_RENDER_LIGHT_LIMIT; i += 1) {
       this.lightColor[i]!.set(0, 0, 0, 0);
