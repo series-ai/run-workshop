@@ -673,7 +673,7 @@ void main() {
     }
     right = rightLength > 1e-4 ? right / rightLength : vec3( 1.0, 0.0, 0.0 );
     float t = clamp( aTS.x, 0.0, 1.0 );
-    float halfWidth = 0.5 * mix( uWakeRootWidth * 0.24, uWakeTailWidth * 0.3, t );
+    float halfWidth = 0.5 * mix( uWakeRootWidth * 0.14, uWakeTailWidth * 0.24, t );
     vec3 world = centre + right * ( aTS.y * halfWidth );
     vTS = vec2( t, aTS.y );
     vKind = aKind;
@@ -774,7 +774,7 @@ void main() {
     color = ( outer * halo * 0.12 + hot * core * 0.5 ) * sideFade;
     // Two ribbons overlap after the weld, so each carries half the shared brightness cap.
     outputIntensity = min( uIntensity * 0.16, 0.13 );
-    outputAlpha = tailFade * distanceFade * smoothstep( 0.01, 0.2, t ) * ( 1.0 - smoothstep( 0.9, 0.98, t ) );
+    outputAlpha = tailFade * distanceFade * smoothstep( 0.0, 0.035, t ) * ( 1.0 - smoothstep( 0.9, 0.98, t ) );
   }
   if ( vKind < 1.5 || vKind > 2.5 ) {
     color *= lightBreakup( vec3( vTS.x * 96.0, vTS.y * 48.0, uTime * 0.6 ), vKind + 0.31 );
@@ -1121,7 +1121,7 @@ if ( vGlass < 0.5 && hullEmissive < 0.5 ) {
   glassNormal = normalize( glassNormal + hullFwd * gradZ + hullRt * gradX );
   float bumpDeltaKey = dot( glassNormal, keyDir ) - dot( unperturbedNormal, keyDir );
   float bumpDeltaRim = dot( glassNormal, rimDir ) - dot( unperturbedNormal, rimDir );
-  float bumpHighlight = clamp( bumpDeltaKey * 0.90 + bumpDeltaRim * 0.60, 0.0, 0.24 );
+  float bumpHighlight = clamp( bumpDeltaKey * 0.55 + bumpDeltaRim * 0.35, 0.0, 0.10 );
   float bumpShadow = clamp( -bumpDeltaKey * 0.95 - bumpDeltaRim * 0.60, 0.0, 0.38 );
 
   float titaniumMask = chinePlateMask * 0.62 * ( 1.0 - panelGroove * 0.9 );
@@ -1132,17 +1132,17 @@ if ( vGlass < 0.5 && hullEmissive < 0.5 ) {
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.38 + vec3( 0.004, 0.005, 0.007 ), stealthCarbonMask * 0.78 );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.003, 0.004, 0.006 ), louverVentMask * 0.92 );
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3( 0.018, 0.021, 0.027 ), titaniumMask * 0.72 );
-  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.45 + vec3( 0.055, 0.005, 0.004 ), copperTrimMask * 0.75 );
-  // Crisp physical bevel catch-light and deep panel seam occlusion
-  diffuseColor.rgb += mix( vec3( 0.16, 0.028, 0.036 ), vec3( 0.07, 0.095, 0.13 ), stealthCarbonMask + titaniumMask * 0.5 ) * bumpHighlight;
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.32 + vec3( 0.042, 0.004, 0.003 ), copperTrimMask * 0.72 );
+  // Restrained satin bevel catch-light and deep panel seam occlusion
+  diffuseColor.rgb += mix( vec3( 0.10, 0.018, 0.022 ), vec3( 0.045, 0.06, 0.085 ), stealthCarbonMask + titaniumMask * 0.5 ) * bumpHighlight;
   diffuseColor.rgb *= 1.0 - clamp( panelGroove * 0.76 + bumpShadow * 0.52, 0.0, 0.88 );
 }
-float glassGrazing = pow( 1.0 - abs( dot( glassNormal, glassView ) ), 2.0 );
+float glassGrazing = pow( 1.0 - abs( dot( glassNormal, glassView ) ), 4.0 );
 vec3 pickup = vec3(0.0);
 vec3 pickupNormal = gl_FrontFacing ? glassNormal : -glassNormal;
 vec3 reflectedView = reflect( -glassView, pickupNormal );
-float roofMask = smoothstep( 0.04, 0.62, pickupNormal.y );
-float specExp = mix( mix( 26.0, 48.0, liveryAccent ), 72.0, vGlass ) * ( 1.0 - panelGroove * 0.55 );
+float roofMask = smoothstep( 0.08, 0.66, pickupNormal.y );
+float specExp = mix( mix( 38.0, 58.0, liveryAccent ), 96.0, vGlass ) * ( 1.0 - panelGroove * 0.55 );
 for ( int i = 0; i < 8; i++ ) {
   if ( i >= uPickupCount ) break;
   vec3 delta = vGlassWorldPosition - uPickupPosition[i].xyz;
@@ -1153,13 +1153,14 @@ for ( int i = 0; i < 8; i++ ) {
   vec3 lightDir = toLight / max(distanceM, 1e-4);
   float facing = max( dot(pickupNormal, lightDir), 0.0 );
   float streak = pow( max(dot(reflectedView, lightDir), 0.0), specExp );
-  float clearcoatRibbon = pow( max(dot(reflectedView, lightDir), 0.0), 14.0 ) * roofMask * ( 1.0 - vGlass * 0.5 );
+  float clearcoatRibbon = pow( max(dot(reflectedView, lightDir), 0.0), 22.0 ) * roofMask * ( 1.0 - vGlass * 0.5 );
   float response = localAreaLight( uPickupPosition[i].w, distanceM );
-  pickup += uPickupColor[i] * response * detail * ( facing * 0.06 + streak * (0.18 + glassGrazing * 0.45) + clearcoatRibbon * (0.14 + glassGrazing * 0.28) );
+  float specWeight = mix( 0.035, 0.14, vGlass ) * ( 1.0 + glassGrazing * 0.45 );
+  pickup += uPickupColor[i] * response * detail * ( facing * 0.032 + streak * specWeight + clearcoatRibbon * 0.025 );
 }
 diffuseColor.rgb += pickup;
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, pickupNormal.y, uProbeTier );
-diffuseColor.rgb += probeAmbient * 0.45 + diffuseColor.rgb * probeAmbient;
+diffuseColor.rgb += probeAmbient * 0.15 + diffuseColor.rgb * probeAmbient * 0.65;
 vec2 horizFwd = normalize( vec2( hullFwd.x, hullFwd.z ) + vec2( 1e-5, 0.0 ) );
 vec2 horizRight = vec2( horizFwd.y, -horizFwd.x );
 float bankSignal = clamp( hullRt.y * 1.45, -0.65, 0.65 );
@@ -1189,13 +1190,13 @@ vec3 envSky = (
   vec3( 0.08, 0.20, 0.32 ) * skybridgeArch * 0.55
 ) * skySlit;
 
-// Glossy dark canopy gets strong reflections; crimson painted roof gets a refined clearcoat sheen that preserves the dark red paint
-float clearcoatGain = mix( 0.18 + liveryAccent * 0.08, 0.56, vGlass * ( 1.0 - canopyArchMask * 0.75 ) );
-float fresnelGain = glassGrazing * mix( 0.36, 0.88, vGlass );
+// Satin matte hull paint with subtle smoked-glass canopy reflections
+float clearcoatGain = mix( 0.035 + liveryAccent * 0.02, 0.20, vGlass * ( 1.0 - canopyArchMask * 0.75 ) );
+float fresnelGain = glassGrazing * mix( 0.08, 0.30, vGlass );
 vec3 roofEnv = ( envSky + canyonWallEnv ) * ( 1.0 - panelGroove * 0.68 ) * max( roofMask, vGlass * 0.85 ) * ( clearcoatGain + fresnelGain );
 float rearDeck = smoothstep( -1.2, -5.4, vHullLocal.z ) * roofMask;
-vec3 tailBounce = ( vec3( 0.24, 0.012, 0.016 ) + vec3( 0.14, 0.38, 0.85 ) * uHullBoost ) * rearDeck * ( 0.18 + glassGrazing * 0.32 );
-vec3 fixturePool = fixtureSurfaceLight( vGlassWorldPosition, pickupNormal ) * ( 1.0 + roofMask * ( 0.65 + glassGrazing * 0.85 ) );
+vec3 tailBounce = ( vec3( 0.24, 0.012, 0.016 ) + vec3( 0.14, 0.38, 0.85 ) * uHullBoost ) * rearDeck * ( 0.08 + glassGrazing * 0.14 );
+vec3 fixturePool = fixtureSurfaceLight( vGlassWorldPosition, pickupNormal ) * ( 0.52 + roofMask * ( 0.22 + glassGrazing * 0.25 ) );
 vec3 trafficSweep = vec3( 0.0 );
 for ( int k = 0; k < 4; k++ ) {
   if ( k >= uTrafficLampCount ) break;
@@ -1209,17 +1210,17 @@ for ( int k = 0; k < 4; k++ ) {
   float headDist = length( toHead );
   vec3 headDir = toHead / max( headDist, 1e-4 );
   float headBeam = smoothstep( -0.15, 0.65, dot( carDir, -headDir ) );
-  float headSpec = pow( max( dot( reflectedView, headDir ), 0.0 ), mix( 16.0, 48.0, vGlass ) );
-  float headFalloff = clamp( carScale * 18.0 / ( 24.0 + headDist * headDist * 0.045 ), 0.0, 1.2 );
+  float headSpec = pow( max( dot( reflectedView, headDir ), 0.0 ), mix( 28.0, 64.0, vGlass ) );
+  float headFalloff = clamp( carScale * 18.0 / ( 24.0 + headDist * headDist * 0.045 ), 0.0, 1.0 );
   vec3 headRgb = mix( vec3( 1.0, 0.96, 0.9 ), vec3( 1.0, 0.68, 0.28 ), carWarm );
   vec3 toTail = tailPos - vGlassWorldPosition;
   float tailDist = length( toTail );
   vec3 tailDir = toTail / max( tailDist, 1e-4 );
   float tailBeam = smoothstep( -0.25, 0.55, dot( -carDir, -tailDir ) );
-  float tailSpec = pow( max( dot( reflectedView, tailDir ), 0.0 ), mix( 14.0, 42.0, vGlass ) );
-  float tailFalloff = clamp( carScale * 16.0 / ( 24.0 + tailDist * tailDist * 0.045 ), 0.0, 1.2 );
+  float tailSpec = pow( max( dot( reflectedView, tailDir ), 0.0 ), mix( 24.0, 56.0, vGlass ) );
+  float tailFalloff = clamp( carScale * 16.0 / ( 24.0 + tailDist * tailDist * 0.045 ), 0.0, 1.0 );
   vec3 tailRgb = vec3( 1.0, 0.05, 0.035 );
-  float sweepMask = max( roofMask, vGlass ) * ( 0.24 + glassGrazing * 0.62 );
+  float sweepMask = max( roofMask * 0.35, vGlass * 0.85 ) * ( 0.10 + glassGrazing * 0.22 );
   trafficSweep += ( headRgb * headSpec * headBeam * headFalloff + tailRgb * tailSpec * tailBeam * tailFalloff ) * sweepMask;
 }
 vec3 rainGlint = vec3( 0.0 );
@@ -1231,9 +1232,9 @@ if ( vGlass > 0.5 ) {
   float cellSeed = fract( sin( dot( cell, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
   float beadMask = step( 0.68, cellSeed );
   float beadRibbon = exp( -localUv.x * localUv.x * 28.0 ) * smoothstep( -0.45, 0.30, localUv.y ) * ( 1.0 - smoothstep( 0.30, 0.48, localUv.y ) );
-  float microSpark = beadMask * beadRibbon * ( 0.25 + 0.55 * glassGrazing );
-  vec3 glintSource = clamp( pickup * 1.4 + fixturePool * 1.2 + trafficSweep * 1.5 + gantryColor * 0.35, vec3( 0.02, 0.05, 0.08 ), vec3( 0.32, 0.38, 0.45 ) );
-  rainGlint = glintSource * microSpark * 0.38;
+  float microSpark = beadMask * beadRibbon * ( 0.20 + 0.35 * glassGrazing );
+  vec3 glintSource = clamp( pickup * 1.2 + fixturePool * 1.0 + trafficSweep * 1.2 + gantryColor * 0.25, vec3( 0.02, 0.05, 0.08 ), vec3( 0.24, 0.28, 0.34 ) );
+  rainGlint = glintSource * microSpark * 0.14;
 }
 diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlint;`,
     );
@@ -1388,18 +1389,44 @@ diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlin
       u.uWakeTailWidth!.value = wake.tailWidthM;
       u.uTime!.value = time;
 
-      for (let i = 0; i < SHUTTLE_WAKE_SAMPLE_COUNT; i += 1) {
-        const source = i * 3;
-        for (let ribbon = 0; ribbon < 2; ribbon += 1) {
-          const ribbonCenters = ribbon === 0 ? wake.leftCenters : wake.rightCenters;
-          const ribbonTangents = ribbon === 0 ? wake.leftTangents : wake.rightTangents;
+      hull.updateMatrixWorld(true);
+      const originX = wake.centers[0]!;
+      const originY = wake.centers[1]!;
+      const originZ = wake.centers[2]!;
+      for (let ribbon = 0; ribbon < 2; ribbon += 1) {
+        const side = ribbon === 0 ? -1 : 1;
+        hullCornerScratch.set(side * 4.02, -0.32, -5.10).applyMatrix4(hull.matrixWorld);
+        const dx0 = hullCornerScratch.x - originX;
+        const dy0 = hullCornerScratch.y - originY;
+        const dz0 = hullCornerScratch.z - originZ;
+        const ribbonTangents = ribbon === 0 ? wake.leftTangents : wake.rightTangents;
+        for (let i = 0; i < SHUTTLE_WAKE_SAMPLE_COUNT; i += 1) {
+          const source = i * 3;
+          const t = i / (SHUTTLE_WAKE_SAMPLE_COUNT - 1);
+          const distance = wake.lengthM * t;
+          const blend = THREE.MathUtils.smoothstep(distance, 0, 28);
+          const tx = wake.tangents[source]!;
+          const ty = wake.tangents[source + 1]!;
+          const tz = wake.tangents[source + 2]!;
+          const horiz = Math.hypot(tx, tz);
+          const rightX = horiz > 1e-4 ? tz / horiz : 1;
+          const rightZ = horiz > 1e-4 ? -tx / horiz : 0;
+          const dxFar = side * 4.02 * rightX - tx * 5.10;
+          const dyFar = -0.32 - ty * 5.10;
+          const dzFar = side * 4.02 * rightZ - tz * 5.10;
+          const cx = wake.centers[source]! + dx0 + (dxFar - dx0) * blend;
+          const cy = wake.centers[source + 1]! + dy0 + (dyFar - dy0) * blend;
+          const cz = wake.centers[source + 2]! + dz0 + (dzFar - dz0) * blend;
           const left = (plumeBuild.wakeStartVertices[ribbon] + i * 2) * 3;
           const right = left + 3;
+          plumeBuild.wakeCenters[left] = cx;
+          plumeBuild.wakeCenters[left + 1] = cy;
+          plumeBuild.wakeCenters[left + 2] = cz;
+          plumeBuild.wakeCenters[right] = cx;
+          plumeBuild.wakeCenters[right + 1] = cy;
+          plumeBuild.wakeCenters[right + 2] = cz;
           for (let axis = 0; axis < 3; axis += 1) {
-            const center = ribbonCenters[source + axis]!;
             const tangent = ribbonTangents[source + axis]!;
-            plumeBuild.wakeCenters[left + axis] = center;
-            plumeBuild.wakeCenters[right + axis] = center;
             plumeBuild.wakeTangents[left + axis] = tangent;
             plumeBuild.wakeTangents[right + axis] = tangent;
           }
