@@ -2,7 +2,7 @@
   "schema": "touch/presentation-source-successor/v1",
   "family": "touch-controls",
   "priorDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
-  "currentDigest": "5502f1c8a4dde027d201a69d1a0ce7263a49b6590d8f48a898aac44a1b56f244",
+  "currentDigest": "e82180063c13f7468a280616ab697b2997220350aa3cc53e18bb15d0a82fa001",
   "currentRecordCount": 92,
   "declaration": {
     "family": "touch-controls",
@@ -239,8 +239,8 @@
     },
     {
       "path": "src/render/shuttle.ts",
-      "sha256": "26586ae30ad18e89155e7091c39d5d70e978776e168c9b0b50016f42742b0822",
-      "byteLength": 68450
+      "sha256": "26e0dc4a7ef0109f0118499cb728abf6d341b231bf0cb62f3b37724780385148",
+      "byteLength": 67966
     },
     {
       "path": "src/render/signArt.ts",

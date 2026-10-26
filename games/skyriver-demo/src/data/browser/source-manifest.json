@@ -191,8 +191,8 @@
   },
   {
     "path": "src/render/shuttle.ts",
-    "sha256": "26586ae30ad18e89155e7091c39d5d70e978776e168c9b0b50016f42742b0822",
-    "byteLength": 68450
+    "sha256": "26e0dc4a7ef0109f0118499cb728abf6d341b231bf0cb62f3b37724780385148",
+    "byteLength": 67966
   },
   {
     "path": "src/render/signArt.ts",

@@ -1390,33 +1390,32 @@ diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlin
       u.uTime!.value = time;
 
       hull.updateMatrixWorld(true);
-      const originX = wake.centers[0]!;
-      const originY = wake.centers[1]!;
-      const originZ = wake.centers[2]!;
+      const m = hull.matrixWorld.elements;
+      let fwdX = m[8]!;
+      let fwdY = m[9]!;
+      let fwdZ = m[10]!;
+      const fwdLen = Math.hypot(fwdX, fwdY, fwdZ);
+      if (fwdLen > 1e-4) {
+        fwdX /= fwdLen;
+        fwdY /= fwdLen;
+        fwdZ /= fwdLen;
+      } else {
+        fwdX = 0;
+        fwdY = 0;
+        fwdZ = 1;
+      }
       for (let ribbon = 0; ribbon < 2; ribbon += 1) {
         const side = ribbon === 0 ? -1 : 1;
-        hullCornerScratch.set(side * 4.02, -0.32, -5.10).applyMatrix4(hull.matrixWorld);
-        const dx0 = hullCornerScratch.x - originX;
-        const dy0 = hullCornerScratch.y - originY;
-        const dz0 = hullCornerScratch.z - originZ;
-        const ribbonTangents = ribbon === 0 ? wake.leftTangents : wake.rightTangents;
+        hullCornerScratch.set(side * 4.0, -0.35, -5.15).applyMatrix4(hull.matrixWorld);
+        const tipX = hullCornerScratch.x;
+        const tipY = hullCornerScratch.y;
+        const tipZ = hullCornerScratch.z;
         for (let i = 0; i < SHUTTLE_WAKE_SAMPLE_COUNT; i += 1) {
-          const source = i * 3;
           const t = i / (SHUTTLE_WAKE_SAMPLE_COUNT - 1);
           const distance = wake.lengthM * t;
-          const blend = THREE.MathUtils.smoothstep(distance, 0, 28);
-          const tx = wake.tangents[source]!;
-          const ty = wake.tangents[source + 1]!;
-          const tz = wake.tangents[source + 2]!;
-          const horiz = Math.hypot(tx, tz);
-          const rightX = horiz > 1e-4 ? tz / horiz : 1;
-          const rightZ = horiz > 1e-4 ? -tx / horiz : 0;
-          const dxFar = side * 4.02 * rightX - tx * 5.10;
-          const dyFar = -0.32 - ty * 5.10;
-          const dzFar = side * 4.02 * rightZ - tz * 5.10;
-          const cx = wake.centers[source]! + dx0 + (dxFar - dx0) * blend;
-          const cy = wake.centers[source + 1]! + dy0 + (dyFar - dy0) * blend;
-          const cz = wake.centers[source + 2]! + dz0 + (dzFar - dz0) * blend;
+          const cx = tipX - fwdX * distance;
+          const cy = tipY - fwdY * distance;
+          const cz = tipZ - fwdZ * distance;
           const left = (plumeBuild.wakeStartVertices[ribbon] + i * 2) * 3;
           const right = left + 3;
           plumeBuild.wakeCenters[left] = cx;
@@ -1425,11 +1424,12 @@ diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlin
           plumeBuild.wakeCenters[right] = cx;
           plumeBuild.wakeCenters[right + 1] = cy;
           plumeBuild.wakeCenters[right + 2] = cz;
-          for (let axis = 0; axis < 3; axis += 1) {
-            const tangent = ribbonTangents[source + axis]!;
-            plumeBuild.wakeTangents[left + axis] = tangent;
-            plumeBuild.wakeTangents[right + axis] = tangent;
-          }
+          plumeBuild.wakeTangents[left] = fwdX;
+          plumeBuild.wakeTangents[left + 1] = fwdY;
+          plumeBuild.wakeTangents[left + 2] = fwdZ;
+          plumeBuild.wakeTangents[right] = fwdX;
+          plumeBuild.wakeTangents[right + 1] = fwdY;
+          plumeBuild.wakeTangents[right + 2] = fwdZ;
         }
       }
       wakeCenterAttribute.needsUpdate = true;
