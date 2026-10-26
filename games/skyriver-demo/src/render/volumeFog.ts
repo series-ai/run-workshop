@@ -75,8 +75,8 @@ export const SKYRIVER_CONE_INTERVAL_SAMPLES_MEDIUM = 12;
 export const SKYRIVER_CONE_INTERVAL_SAMPLES_REFERENCE = 32;
 
 /** Default volumetric local-light distance window in metres (fade start and outer cutoff radius). */
-export const SKYRIVER_VOLUME_LIGHT_RANGE = Object.freeze({ fadeStartM: 420, radiusM: 920 });
-export const SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN = 3.8;
+export const SKYRIVER_VOLUME_LIGHT_RANGE = Object.freeze({ fadeStartM: 350, radiusM: 780 });
+export const SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN = 2.4;
 
 export interface SkyriverVolumetricTuning {
   readonly fadeStartM?: number;
@@ -684,8 +684,8 @@ vec3 deckRadiance( vec3 world ) {
   // plus a broader mid-canyon haze envelope so elevated canyon corridors retain atmospheric depth.
   float deep = 1.0 - volumeDeep( world.y ) * 0.6;
   float deck = exp( - max( world.y - uDeckGlowHeightM, 0.0 ) / DECK_FALLOFF_M ) * deep;
-  float canyonBand = exp( - max( world.y - uDeckGlowHeightM, 0.0 ) / ( DECK_FALLOFF_M * 3.4 ) ) * deep;
-  return uDeckGlow * ( ( deck + canyonBand * 1.15 ) * uDeckGlowScale ) * uDistrictTint * ( uScatterGain * uScatterScale );
+  float canyonBand = exp( - max( world.y - uDeckGlowHeightM, 0.0 ) / ( DECK_FALLOFF_M * 2.9 ) ) * deep;
+  return uDeckGlow * ( ( deck + canyonBand * 0.65 ) * uDeckGlowScale ) * uDistrictTint * ( uScatterGain * uScatterScale );
 }
 
 vec3 localRadiance( vec3 rayOrigin, vec3 worldDir, float rayLength ) {
@@ -750,7 +750,7 @@ vec3 localRadiance( vec3 rayOrigin, vec3 worldDir, float rayLength ) {
       float distanceM = sqrt( rawDistanceM * rawDistanceM + 64.0 );
       float rangeWeight = volumeLightRange( rawDistanceM );
       float breakup = mix( 1.0, lightBreakup( evalWorld, seed ), breakupMix );
-      float sliceDensity = max( volumeDensity( evalWorld.y ), 0.00055 );
+      float sliceDensity = max( volumeDensity( evalWorld.y ), 0.00042 );
       float sliceTau = max( sliceDensity * dt, 0.0 );
       float sliceAbsorbed = 1.0 - exp( - sliceTau );
       float sliceTransmittance = exp( - cameraOpticalDepth( rayOrigin, worldDir, tMid ) );
