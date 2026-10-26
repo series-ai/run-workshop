@@ -2,7 +2,7 @@
   "schema": "touch/presentation-source-successor/v1",
   "family": "touch-controls",
   "priorDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
-  "currentDigest": "a873d2c94e63dc089d725098e4d990dddb39f11981f558a304f4f5fd311bbb35",
+  "currentDigest": "b3040d6c85ff4cb8209052411f3200320cc538d841a320b75a1437072a17de45",
   "currentRecordCount": 92,
   "declaration": {
     "family": "touch-controls",
@@ -239,8 +239,8 @@
     },
     {
       "path": "src/render/shuttle.ts",
-      "sha256": "af75097e47c6b46d8dc603ac373fb3ca60715568a763454bc3c97050132ec4f0",
-      "byteLength": 71871
+      "sha256": "7cad5586dcf9e41fe30763d20428fcdd72d85466c26392cff9e147dcc834d299",
+      "byteLength": 67113
     },
     {
       "path": "src/render/signArt.ts",
@@ -299,8 +299,8 @@
     },
     {
       "path": "src/render/traffic.ts",
-      "sha256": "0a15c56b4a2e37c7edd5d5fcb5c550315d23721b747414860874c6b4c7ec34d9",
-      "byteLength": 279838
+      "sha256": "628cdaa0d0f2136a97eb25ae1806bc5116d376f12c602815d114a53f39c4e807",
+      "byteLength": 281400
     },
     {
       "path": "src/render/trafficAppearance.ts",
