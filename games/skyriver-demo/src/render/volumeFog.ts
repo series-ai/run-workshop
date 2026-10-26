@@ -74,6 +74,18 @@ export const SKYRIVER_CONE_INTERVAL_SAMPLES_HIGH = 20;
 export const SKYRIVER_CONE_INTERVAL_SAMPLES_MEDIUM = 12;
 export const SKYRIVER_CONE_INTERVAL_SAMPLES_REFERENCE = 32;
 
+/** Default volumetric local-light distance window in metres (fade start and outer cutoff radius). */
+export const SKYRIVER_VOLUME_LIGHT_RANGE = Object.freeze({ fadeStartM: 420, radiusM: 920 });
+export const SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN = 3.8;
+
+export interface SkyriverVolumetricTuning {
+  readonly fadeStartM?: number;
+  readonly radiusM?: number;
+  readonly localLightGain?: number;
+  readonly searchlightGainScale?: number;
+  readonly deckGlowScale?: number;
+}
+
 // --- the R22 density field, as one definition --------------------------------------------------
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
@@ -624,6 +636,10 @@ uniform float uScatterScale;
 uniform vec3 uDeckGlow;
 uniform float uDeckGlowHeightM;
 uniform float uScatterGain;
+uniform vec2 uVolumeLightRange;   // x fadeStartM, y radiusM
+uniform float uLocalLightGain;
+uniform float uSearchlightGainScale;
+uniform float uDeckGlowScale;
 uniform int uLightCount;
 uniform vec4 uLightPosition[ LIGHT_LIMIT ];   // xyz world, w kind: 0 sign/area, 1 cone, 2 station
 uniform vec4 uLightAxis[ LIGHT_LIMIT ];       // xyz axis, w half length (area) or length (cone)
@@ -647,12 +663,34 @@ float linearViewDepth( float depth01 ) {
   return nearPlane * farPlane / max( farPlane - depth01 * ( farPlane - nearPlane ), 1e-6 );
 }
 
-vec3 localRadiance( vec3 world, vec3 worldDir, float stepLength, float jitter ) {
-  vec3 sum = vec3( 0.0 );
-  float stepBlur = 0.24 * stepLength;
-  float breakupFade = 1.0 / ( 1.0 + stepLength * 0.05 );
-  vec3 stepCenter = world + worldDir * ( ( 0.5 - jitter ) * stepLength );
-  float axialSigma = max( 0.85 * stepLength, 1.0 );
+// Three density samples approximate absorption before the sample point.
+float cameraOpticalDepth( vec3 origin, vec3 dir, float dist ) {
+  if ( dist <= 0.0 ) return 0.0;
+  float y0 = origin.y + dist * 0.15 * dir.y;
+  float y1 = origin.y + dist * 0.50 * dir.y;
+  float y2 = origin.y + dist * 0.85 * dir.y;
+  float d0 = volumeDensity( y0 );
+  float d1 = volumeDensity( y1 );
+  float d2 = volumeDensity( y2 );
+  return dist * ( d0 * 0.28 + d1 * 0.44 + d2 * 0.28 );
+}
+
+float volumeLightRange( float distanceM ) {
+  return 1.0 - smoothstep( uVolumeLightRange.x, uVolumeLightRange.y, distanceM );
+}
+
+vec3 deckRadiance( vec3 world ) {
+  // The deck's own scattered light, as the R22 fog colour already carries it, district-tinted,
+  // plus a broader mid-canyon haze envelope so elevated canyon corridors retain atmospheric depth.
+  float deep = 1.0 - volumeDeep( world.y ) * 0.6;
+  float deck = exp( - max( world.y - uDeckGlowHeightM, 0.0 ) / DECK_FALLOFF_M ) * deep;
+  float canyonBand = exp( - max( world.y - uDeckGlowHeightM, 0.0 ) / ( DECK_FALLOFF_M * 3.4 ) ) * deep;
+  return uDeckGlow * ( ( deck + canyonBand * 1.15 ) * uDeckGlowScale ) * uDistrictTint * ( uScatterGain * uScatterScale );
+}
+
+vec3 localRadiance( vec3 rayOrigin, vec3 worldDir, float rayLength ) {
+  vec3 totalScatter = vec3( 0.0 );
+  float radiusM = max( uVolumeLightRange.y, 1.0 );
   for ( int i = 0; i < LIGHT_LIMIT; i ++ ) {
     if ( i >= uLightCount ) break;
     vec4 positionKind = uLightPosition[ i ];
@@ -668,40 +706,66 @@ vec3 localRadiance( vec3 world, vec3 worldDir, float stepLength, float jitter ) 
     }
 
     float litAreaM2 = shape.x;
-    float rawDistanceM;
-    vec3 evalWorld;
-    float axialWeight = 1.0;
-    if ( kind > 1.5 ) {
-      vec3 midToLight = positionKind.xyz - world;
-      float rayProj = clamp( dot( midToLight, worldDir ), - 0.38 * stepLength, 0.38 * stepLength );
-      evalWorld = world + worldDir * rayProj;
-      rawDistanceM = length( evalWorld - positionKind.xyz );
-    } else {
-      // A sign or a large trim is a short line light: evaluate perpendicular distance at the
-      // exact ray closest approach and weight the step by a smooth unjittered Gaussian window so
-      // world-endpoint phase planes never imprint diagonal bands across building light halos.
-      float dAxial = dot( positionKind.xyz - stepCenter, worldDir );
-      evalWorld = stepCenter + worldDir * dAxial;
+    float halfExtent = kind > 1.5 ? 0.0 : max( axisLength.w, 0.0 );
+    vec3 V0 = rayOrigin - positionKind.xyz;
+    float b = dot( worldDir, axisLength.xyz );
+    float d = dot( worldDir, V0 );
+    float e = dot( axisLength.xyz, V0 );
+    float denom = max( 1.0 - b * b, 0.0 );
+    float s0 = ( halfExtent > 0.0 && denom > 1e-4 )
+      ? clamp( ( e - b * d ) / denom, - halfExtent, halfExtent )
+      : clamp( e, - halfExtent, halfExtent );
+    float t0 = b * s0 - d;
+    float tRef = clamp( t0, 0.0, rayLength );
+    float sClosest = halfExtent > 0.0
+      ? clamp( e + b * tRef, - halfExtent, halfExtent )
+      : 0.0;
+    vec3 segPoint = positionKind.xyz + axisLength.xyz * sClosest;
+    vec3 toSeg = segPoint - rayOrigin;
+    float tLine = dot( toSeg, worldDir );
+    float forwardFade = smoothstep( - 60.0, 60.0, tLine );
+    if ( forwardFade <= 1e-4 ) continue;
+
+    float linePerpSq = max( dot( toSeg, toSeg ) - tLine * tLine, 0.0 );
+    if ( linePerpSq >= radiusM * radiusM ) continue;
+
+    float halfChord = sqrt( max( radiusM * radiusM - linePerpSq, 0.0 ) )
+      + min( halfExtent * abs( b ), radiusM );
+    float tStart = max( 0.0, tLine - halfChord );
+    float tEnd = min( rayLength, tLine + halfChord );
+    if ( tEnd <= tStart ) continue;
+
+    float dt = ( tEnd - tStart ) * 0.25;
+    float seed = dot( positionKind.xyz, vec3( 0.011, 0.017, 0.023 ) );
+    float breakupMix = kind > 1.5 ? 0.65 : 0.30;
+    vec3 lightAccum = vec3( 0.0 );
+    for ( int k = 0; k < 4; k ++ ) {
+      float tMid = tStart + ( float( k ) + 0.5 ) * dt;
+      vec3 evalWorld = rayOrigin + worldDir * tMid;
       vec3 toPoint = evalWorld - positionKind.xyz;
-      float halfExtent = max( axisLength.w, 0.0 );
-      float along = clamp( dot( toPoint, axisLength.xyz ), - halfExtent, halfExtent );
-      rawDistanceM = length( toPoint - axisLength.xyz * along );
-      axialWeight = exp( - ( dAxial * dAxial ) / ( 2.0 * axialSigma * axialSigma ) ) * ( 0.48 * stepLength / axialSigma );
+      float along = halfExtent > 0.0
+        ? clamp( dot( toPoint, axisLength.xyz ), - halfExtent, halfExtent )
+        : 0.0;
+      float rawDistanceM = length( toPoint - axisLength.xyz * along );
+      float distanceM = sqrt( rawDistanceM * rawDistanceM + 64.0 );
+      float rangeWeight = volumeLightRange( rawDistanceM );
+      float breakup = mix( 1.0, lightBreakup( evalWorld, seed ), breakupMix );
+      float sliceDensity = max( volumeDensity( evalWorld.y ), 0.00055 );
+      float sliceTau = max( sliceDensity * dt, 0.0 );
+      float sliceAbsorbed = 1.0 - exp( - sliceTau );
+      float sliceTransmittance = exp( - cameraOpticalDepth( rayOrigin, worldDir, tMid ) );
+      // The source's own emission, once, times the bounded area/solid-angle proxy and the cutoff
+      // weight. Near the source its own hue dominates; across the canyon air it scatters toward
+      // the luminance-preserving district haze tint instead of multiplying complementary RGBs.
+      vec3 litColor = skyriverBeamColor( colorWeight.rgb, uDistrictTint, rawDistanceM * 3.0, tMid * 2.0 );
+      vec3 sampleRad = litColor * ( scatterResponse( litAreaM2, distanceM ) * rangeWeight
+        * forwardFade * breakup * colorWeight.a );
+      lightAccum += sliceTransmittance * sliceAbsorbed * sampleRad;
     }
-    float distanceM = sqrt( rawDistanceM * rawDistanceM + stepBlur * stepBlur );
-    float breakup = mix( 1.0, lightBreakup( evalWorld, dot( positionKind.xyz, vec3( 0.011, 0.017, 0.023 ) ) ), breakupFade * ( kind > 1.5 ? 1.0 : 0.35 ) );
-    // The source's own emission, once, times the bounded area/solid-angle proxy and the cutoff
-    // weight. No source luminance and no source area multiplies the colour here.
-    sum += colorWeight.rgb * ( scatterResponse( litAreaM2, distanceM ) * localLightRange( rawDistanceM )
-      * axialWeight * breakup * colorWeight.a );
+    totalScatter += lightAccum;
   }
 
-  // The deck's own scattered light, as the R22 fog colour already carries it, district-tinted.
-  float deck = exp( - max( world.y - uDeckGlowHeightM, 0.0 ) / DECK_FALLOFF_M )
-    * ( 1.0 - volumeDeep( world.y ) * 0.6 );
-  sum += uDeckGlow * deck;
-
-  return sum * uDistrictTint * ( uScatterGain * uScatterScale );
+  return totalScatter * ( uScatterGain * uScatterScale * uLocalLightGain );
 }
 
 bool intersectCone(
@@ -800,18 +864,6 @@ bool intersectCone(
   }
 }
 
-// Three density samples approximate absorption before the cone entry.
-float cameraOpticalDepth( vec3 origin, vec3 dir, float dist ) {
-  if ( dist <= 0.0 ) return 0.0;
-  float y0 = origin.y + dist * 0.15 * dir.y;
-  float y1 = origin.y + dist * 0.50 * dir.y;
-  float y2 = origin.y + dist * 0.85 * dir.y;
-  float d0 = volumeDensity( y0 );
-  float d1 = volumeDensity( y1 );
-  float d2 = volumeDensity( y2 );
-  return dist * ( d0 * 0.28 + d1 * 0.44 + d2 * 0.28 );
-}
-
 void main() {
   // One world ray per volume pixel, from the inverse projection and the camera's world matrix.
   vec2 ndc = vUv * 2.0 - 1.0;
@@ -864,9 +916,10 @@ void main() {
     vec3 world = uCameraPosition + worldDir * distanceM;
     float deltaTau = max( volumeDensity( world.y ) * stepLength, 0.0 );
     float absorbed = 1.0 - exp( - deltaTau );
-    scatter += transmittance * absorbed * localRadiance( world, worldDir, stepLength, jitter );
+    scatter += transmittance * absorbed * deckRadiance( world );
     transmittance *= exp( - deltaTau );
   }
+  scatter += localRadiance( uCameraPosition, worldDir, rayLength );
   scatter = max( scatter, vec3( 0.0 ) );
   transmittance = clamp( transmittance, 0.0, 1.0 );
 
@@ -943,7 +996,7 @@ void main() {
 
       vec3 beamColor = skyriverBeamColor( colorLinear, uDistrictTint, distToEmitter, distM );
 
-      vec3 beamRadiance = beamColor * ( intensity * SEARCHLIGHT_RADIANCE_GAIN * beamSpatial * hg * uScatterGain * uScatterScale );
+      vec3 beamRadiance = beamColor * ( intensity * SEARCHLIGHT_RADIANCE_GAIN * uSearchlightGainScale * beamSpatial * hg * uScatterGain * uScatterScale );
       searchlightScatter += coneTransmittance * absorbed * beamRadiance;
       coneTransmittance *= exp( - deltaTau );
     }
@@ -1241,6 +1294,12 @@ export class SkyriverVolumeFogPass extends Pass {
         uDeckGlow: { value: new THREE.Vector3(...SKYRIVER_VOLUME_DECK_GLOW) },
         uDeckGlowHeightM: { value: SKYRIVER_VOLUME_DECK_BASE_Y },
         uScatterGain: { value: SKYRIVER_VOLUME_SCATTER_GAIN },
+        uVolumeLightRange: {
+          value: new THREE.Vector2(SKYRIVER_VOLUME_LIGHT_RANGE.fadeStartM, SKYRIVER_VOLUME_LIGHT_RANGE.radiusM),
+        },
+        uLocalLightGain: { value: SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN },
+        uSearchlightGainScale: { value: 1 },
+        uDeckGlowScale: { value: 1 },
         uLightCount: { value: 0 },
         uLightPosition: { value: this.lightPosition },
         uLightAxis: { value: this.lightAxis },
@@ -1346,6 +1405,21 @@ export class SkyriverVolumeFogPass extends Pass {
 
   currentSteps(): number {
     return this.steps;
+  }
+
+  /** Updates volumetric local-light reach and gain scalars, then resets accumulated history. */
+  setVolumetricTuning(tuning: SkyriverVolumetricTuning): void {
+    const uniforms = this.raymarchMaterial.uniforms;
+    const range = uniforms.uVolumeLightRange!.value as THREE.Vector2;
+    const fadeStartM = tuning.fadeStartM ?? range.x;
+    const radiusM = Math.max(fadeStartM + 1, tuning.radiusM ?? range.y);
+    range.set(fadeStartM, radiusM);
+    if (tuning.localLightGain !== undefined) uniforms.uLocalLightGain!.value = tuning.localLightGain;
+    if (tuning.searchlightGainScale !== undefined) {
+      uniforms.uSearchlightGainScale!.value = tuning.searchlightGainScale;
+    }
+    if (tuning.deckGlowScale !== undefined) uniforms.uDeckGlowScale!.value = tuning.deckGlowScale;
+    this.resetHistory('explicit');
   }
 
   /** Physical drawing-buffer size. The volume target is a share of it, clamped to one pixel. */
