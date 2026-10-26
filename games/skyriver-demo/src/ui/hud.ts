@@ -93,6 +93,61 @@ const HUD_CSS = `
 }
 .skyriver-hud__preset:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
 .skyriver-hud__preset:active { transform: scale(0.97); }
+.skyriver-hud__frame-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 1px solid rgba(150, 180, 220, 0.45);
+  border-radius: 4px;
+  background: rgba(6, 12, 22, 0.86);
+  pointer-events: auto;
+}
+.skyriver-hud__frame-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.skyriver-hud__frame-num {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #eaf1fb;
+  min-width: 96px;
+}
+.skyriver-hud__frame-pose {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: #9fb3cc;
+  text-transform: none;
+  white-space: nowrap;
+}
+.skyriver-hud__frame-btn {
+  pointer-events: auto;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #cce9ff;
+  background: rgba(14, 28, 46, 0.92);
+  border: 1px solid rgba(79, 210, 255, 0.65);
+  border-radius: 3px;
+  padding: 3px 8px;
+  min-height: 26px;
+  cursor: pointer;
+}
+.skyriver-hud__frame-btn:hover {
+  background: rgba(24, 48, 76, 0.95);
+  border-color: rgba(120, 225, 255, 0.9);
+}
+.skyriver-hud__frame-btn:active { transform: scale(0.97); }
+.skyriver-hud__frame-btn--paused {
+  border-color: rgba(255, 179, 0, 0.85);
+  background: rgba(44, 28, 6, 0.92);
+  color: #ffe08a;
+}
 .skyriver-hud__speed {
   font-size: 26px;
   line-height: 1;
@@ -278,6 +333,17 @@ const HUD_CSS = `
 }
 `;
 
+/** Exact camera and frame coordinates shown in the HUD for frame reproduction. */
+export interface SkyriverHudFramePose {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly targetX: number;
+  readonly targetY: number;
+  readonly targetZ: number;
+  readonly fov: number;
+}
+
 /** What the HUD shows each frame. All presentation values. */
 export interface SkyriverHudState {
   readonly mode: SkyriverMode;
@@ -290,6 +356,14 @@ export interface SkyriverHudState {
   /** Boost seconds available, for the bar's full-scale. */
   readonly boostCapacity: number;
   readonly paused: boolean;
+  /** Confirmed simulation tick index. */
+  readonly tick?: number;
+  /** Sub-tick interpolation fraction in [0, 1). */
+  readonly alpha?: number;
+  /** Total rendered frames. */
+  readonly frame?: number;
+  /** Camera position, target, and field of view for exact screenshot reproduction. */
+  readonly cameraPose?: SkyriverHudFramePose;
 }
 
 /** The debug line's fields (hidden unless the debug flag is on). */
@@ -319,6 +393,10 @@ export interface SkyriverHudOptions {
   /** BOOST button, held: down and up are separate, because boost is a level not a pulse. */
   readonly onBoostDown: () => void;
   readonly onBoostUp: () => void;
+  /** Pause / resume button in the frame inspector bar. */
+  readonly onPauseToggle?: () => void;
+  /** Step one simulation tick forward ( pauses first if running ). */
+  readonly onStepTick?: () => void;
 }
 
 export interface SkyriverHud {
@@ -483,6 +561,17 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   const presetButton = element(doc, 'button', 'skyriver-hud__preset');
   presetButton.type = 'button';
 
+  const frameBar = element(doc, 'div', 'skyriver-hud__frame-bar');
+  const frameTop = element(doc, 'div', 'skyriver-hud__frame-top');
+  const frameNum = element(doc, 'span', 'skyriver-hud__frame-num', 'TICK 0.00');
+  const pauseBtn = element(doc, 'button', 'skyriver-hud__frame-btn skyriver-hud__pause-btn', 'Pause (P)');
+  pauseBtn.type = 'button';
+  const stepBtn = element(doc, 'button', 'skyriver-hud__frame-btn skyriver-hud__step-btn', 'Step (.)');
+  stepBtn.type = 'button';
+  frameTop.append(frameNum, pauseBtn, stepBtn);
+  const framePose = element(doc, 'div', 'skyriver-hud__frame-pose', '');
+  frameBar.append(frameTop, framePose);
+
   const speed = element(doc, 'div', 'skyriver-hud__speed');
   const speedValue = doc.createElement('b');
   const speedUnit = doc.createElement('span');
@@ -498,7 +587,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   boost.append(boostLabel, boostBar);
 
   const flash = element(doc, 'div', 'skyriver-hud__flash');
-  readout.append(modeBadge, modeHint, presetButton, speed, boost, flash);
+  readout.append(modeBadge, modeHint, presetButton, frameBar, speed, boost, flash);
 
   const debugLine = element(doc, 'div', 'skyriver-hud__debug');
   const fpsChip = element(doc, 'div', 'skyriver-hud__fps');
@@ -587,6 +676,21 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   presetButton.ariaLabel = `Controls: ${presetButton.textContent}. Change preset`;
   presetButton.addEventListener('click', onPresetClick);
 
+  function onPauseClick(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    options.onPauseToggle?.();
+  }
+
+  function onStepClick(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    options.onStepTick?.();
+  }
+
+  pauseBtn.addEventListener('click', onPauseClick);
+  stepBtn.addEventListener('click', onStepClick);
+
   const onPointerDownFade = (event: PointerEvent): void => {
     if (event.pointerType === 'touch' || preset === 'touch') {
       hint.classList.remove('skyriver-hud__hint--faded');
@@ -596,7 +700,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     fadeHint();
   };
   const onKeyDownFade = (event: KeyboardEvent): void => {
-    if (event.code !== 'KeyM' && event.code !== 'F3') {
+    if (event.code !== 'KeyM' && event.code !== 'F3' && event.code !== 'KeyP' && event.code !== 'Period') {
       fadeHint();
     }
   };
@@ -619,6 +723,8 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   let lastBoosting: boolean | null = null;
   let lastBoostPercent = -1;
   let lastPaused: boolean | null = null;
+  let lastFrameNumText = '';
+  let lastFramePoseText = '';
   let lastDebugText = '';
   let lastFpsText = '';
 
@@ -698,6 +804,31 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
       if (state.paused !== lastPaused) {
         lastPaused = state.paused;
         modeBadge.textContent = state.paused ? 'paused' : formatModeBadge(state.mode);
+        pauseBtn.textContent = state.paused ? 'Resume (P)' : 'Pause (P)';
+        pauseBtn.classList.toggle('skyriver-hud__frame-btn--paused', state.paused);
+      }
+
+      if (state.tick !== undefined) {
+        const alphaVal = state.alpha ?? 0;
+        const frameNumText = `TICK ${(state.tick + alphaVal).toFixed(2)}`;
+        if (frameNumText !== lastFrameNumText) {
+          lastFrameNumText = frameNumText;
+          frameNum.textContent = frameNumText;
+        }
+      }
+
+      if (state.cameraPose !== undefined) {
+        const cp = state.cameraPose;
+        const dx = cp.targetX - cp.x;
+        const dy = cp.targetY - cp.y;
+        const dz = cp.targetZ - cp.z;
+        const yawDeg = Math.round((Math.atan2(dx, dz) * 180) / Math.PI);
+        const pitchDeg = Math.round((Math.atan2(dy, Math.hypot(dx, dz)) * 180) / Math.PI);
+        const poseText = `cam ${Math.round(cp.x)},${Math.round(cp.y)},${Math.round(cp.z)} · aim ${yawDeg}°,${pitchDeg}° · fov ${Math.round(cp.fov)}`;
+        if (poseText !== lastFramePoseText) {
+          lastFramePoseText = poseText;
+          framePose.textContent = poseText;
+        }
       }
     },
 
@@ -719,8 +850,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
         `draw ${debug.drawCalls}/${debug.drawCallBudget} ${budget}  cars ${debug.cars}`,
         `tick ${debug.tick}  alpha ${debug.alpha.toFixed(2)}  rollbacks ${debug.rollbacks}`,
         debug.adapter === null ? 'adapter unavailable' : `gpu ${debug.adapter}`,
-      ].join('\
-');
+      ].join('\n');
       if (text !== lastDebugText) {
         lastDebugText = text;
         debugLine.textContent = text;
@@ -772,6 +902,8 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
       doc.defaultView?.removeEventListener('keydown', onKeyDownFade);
       modeButton.removeEventListener('click', onModeClick);
       presetButton.removeEventListener('click', onPresetClick);
+      pauseBtn.removeEventListener('click', onPauseClick);
+      stepBtn.removeEventListener('click', onStepClick);
       boostButton.removeEventListener('pointerdown', onBoostDown);
       boostButton.removeEventListener('pointerup', onBoostUp);
       boostButton.removeEventListener('pointercancel', onBoostUp);

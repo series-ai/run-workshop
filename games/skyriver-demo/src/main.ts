@@ -62,6 +62,7 @@ import {
 import {
   SKYRIVER_MAX_DELTA_MS,
   SKYRIVER_MAX_STEPS_PER_UPDATE,
+  SKYRIVER_TICK_MS,
   createSkyriverRunnerSession,
   type SkyriverHudEvent,
   type SkyriverRenderState,
@@ -577,6 +578,9 @@ export interface SkyriverApp {
   /** Webview lifecycle (plan Design, A6). Both are idempotent. */
   suspend(): void;
   resume(): void;
+  /** Operator pause and single-tick step for screenshot reproduction. */
+  togglePause(): boolean;
+  stepTick(count?: number): void;
   readonly suspended: boolean;
   stats(): SkyriverAppStats;
   resetTickJump(): void;
@@ -764,6 +768,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     onModeTap: () => { clearControls(); session.queueModeToggle(); },
     onBoostDown: () => { hudBoost = true; applyControlDemand(); },
     onBoostUp: () => { hudBoost = false; applyControlDemand(); },
+    onPauseToggle: () => { toggleUserPause(); },
+    onStepTick: () => { stepOneTick(1); },
   });
 
   const tiers = createSkyriverTierManager(
@@ -783,7 +789,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   // The hull's 8 world corners, rewritten each frame from the drawn matrix. Allocated once.
   const hullCorners: number[] = new Array<number>(24).fill(0);
   let renderState: SkyriverRenderState | null = null;
-  let lastPresentedPose: { readonly x: number; readonly y: number; readonly z: number } | null = null;
+  let lastPresentedPose: { readonly x: number; readonly y: number; readonly z: number; readonly speed: number } | null = null;
   // The last framing measurement, for the capture tools. A diagnostic only: nothing reads it back.
   let lastFramingWitness: SkyriverFramingWitness | null = null;
   let frames = 0;
@@ -791,6 +797,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   let lastTick = -1;
   let firstFrameMs: number | null = null;
   let suspended = false;
+  let userPaused = false;
+  let steppingOneTick = false;
   let running = false;
   let rafHandle: number | null = null;
   let lastFrameMs: number | null = null;
@@ -1035,6 +1043,16 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       event.preventDefault();
       return;
     }
+    if (event.code === 'KeyP') {
+      if (!event.repeat) toggleUserPause();
+      event.preventDefault();
+      return;
+    }
+    if (event.code === 'Period') {
+      stepOneTick(1);
+      event.preventDefault();
+      return;
+    }
     if (event.code === 'Space' && event.target instanceof HTMLElement && event.target.closest('button')) return;
     const bindings = controlsPreset === 'controller' ? null : bindingSets[controlsPreset];
     if (bindings && FLIGHT_ACTIONS.some(action => bindings[action].includes(event.code))) {
@@ -1207,6 +1225,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   function resume(): void {
     if (!suspended) return;
     suspended = false;
+    if (userPaused) return;
     session.resume();
     // Three clocks have to forget the gap, or the first frame back spikes:
     //   - lastFrameMs: our own delta, which would otherwise be the whole hidden period;
@@ -1217,6 +1236,75 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     scene.resetFrameClock();
     tiers.reset();
     if (running) schedule();
+  }
+
+  function syncHudPauseReadout(): void {
+    if (renderState === null || lastPresentedPose === null) return;
+    hud.update({
+      mode: renderState.flight.mode,
+      speed: lastPresentedPose.speed,
+      boosting: renderState.flight.boostT > 0,
+      boostT: renderState.flight.boostT,
+      boostCapacity: BOOST_CAPACITY_SECONDS,
+      paused: suspended || userPaused,
+      tick: renderState.current.tick,
+      alpha: renderState.alpha,
+      frame: frames,
+      cameraPose: {
+        x: poseScratch.position.x,
+        y: poseScratch.position.y,
+        z: poseScratch.position.z,
+        targetX: poseScratch.target.x,
+        targetY: poseScratch.target.y,
+        targetZ: poseScratch.target.z,
+        fov: scene.camera.fov,
+      },
+    });
+  }
+
+  function toggleUserPause(): boolean {
+    userPaused = !userPaused;
+    if (userPaused) {
+      clearControls();
+      session.pause();
+      if (rafHandle !== null && view !== null) {
+        view.cancelAnimationFrame(rafHandle);
+        rafHandle = null;
+      }
+      syncHudPauseReadout();
+    } else if (!suspended) {
+      session.resume();
+      lastFrameMs = null;
+      lastRafNowMs = null;
+      scene.resetFrameClock();
+      tiers.reset();
+      if (running) schedule();
+    }
+    return userPaused;
+  }
+
+  function stepOneTick(count = 1): void {
+    if (!running || suspended) return;
+    const steps = Math.max(1, Math.floor(count));
+    userPaused = true;
+    clearControls();
+    if (rafHandle !== null && view !== null) {
+      view.cancelAnimationFrame(rafHandle);
+      rafHandle = null;
+    }
+    session.resume();
+    steppingOneTick = true;
+    try {
+      for (let i = 0; i < steps - 1; i += 1) {
+        session.update(SKYRIVER_TICK_MS);
+      }
+      const now = typeof performance === 'undefined' ? Date.now() : performance.now();
+      lastFrameMs = now - SKYRIVER_TICK_MS;
+      frame(now);
+    } finally {
+      steppingOneTick = false;
+      session.pause();
+    }
   }
 
   function onVisibilityChange(): void {
@@ -1230,7 +1318,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
   function frame(nowMs: number): void {
     rafHandle = null;
-    if (!running || suspended) return;
+    if (!running || suspended || (userPaused && !steppingOneTick)) return;
 
     const timingEnabled = timeline.isEnabled();
     const frameCpuStart = timingEnabled ? performance.now() : 0;
@@ -1400,7 +1488,19 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
             boosting: state.flight.boostT > 0,
             boostT: state.flight.boostT,
             boostCapacity: BOOST_CAPACITY_SECONDS,
-            paused: suspended,
+            paused: suspended || userPaused,
+            tick: state.current.tick,
+            alpha: state.alpha,
+            frame: frames + 1,
+            cameraPose: {
+              x: poseScratch.position.x,
+              y: poseScratch.position.y,
+              z: poseScratch.position.z,
+              targetX: poseScratch.target.x,
+              targetY: poseScratch.target.y,
+              targetZ: poseScratch.target.z,
+              fov: scene.camera.fov,
+            },
           });
           if (timingEnabled) {
             hudCostAcc += Math.max(0, performance.now() - hudStart1);
@@ -1528,7 +1628,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
 
   function schedule(): void {
-    if (!running || suspended || rafHandle !== null || view === null) return;
+    if (!running || suspended || userPaused || rafHandle !== null || view === null) return;
     rafHandle = view.requestAnimationFrame(frame);
   }
 
@@ -1565,6 +1665,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
     suspend,
     resume,
+    togglePause: toggleUserPause,
+    stepTick: stepOneTick,
 
     get suspended(): boolean {
       return suspended;
@@ -1588,7 +1690,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         thrusters: trafficStats.activeThrusters,
         frames,
         rollbacks: session.runner.rollbackCount,
-        paused: suspended,
+        paused: suspended || userPaused,
         maxTickJump,
         firstFrameMs,
         adapter,
@@ -1858,6 +1960,12 @@ function bootWithBoundary(
     },
     triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }) {
       app.triggerShieldPulse(pose);
+    },
+    togglePause(): boolean {
+      return app.togglePause();
+    },
+    stepTick(count = 1): void {
+      app.stepTick(count);
     },
     carEvidence(permanentID: number) {
       return app.traffic.carEvidence(permanentID);

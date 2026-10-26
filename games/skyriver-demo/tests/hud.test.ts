@@ -7,6 +7,7 @@
  * 1. Mode 0 (autopilot) displays truthful camera-orbit and speed controls.
  * 2. Mode 1 (free flight) displays craft-steering, throttle, and boost controls.
  * 3. Mode badge and help bar flip immediately on mode change.
+ * 4. Frame inspector bar displays tick, camera pose, and dispatches pause/step callbacks.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -188,6 +189,17 @@ class MockNode {
     if (idx >= 0) list.splice(idx, 1);
   }
 
+  dispatchEvent(type: string, event: Record<string, unknown> = {}): void {
+    const list = this.eventListeners.get(type) ?? [];
+    for (const fn of list) {
+      fn({
+        preventDefault: () => {},
+        stopPropagation: () => {},
+        ...event,
+      });
+    }
+  }
+
   querySelector(selector: string): MockNode | null {
     if (selector.startsWith('.')) {
       const cls = selector.slice(1);
@@ -221,7 +233,7 @@ class MockNode {
 class MockDocument extends MockNode {
   readonly head: MockNode = new MockNode();
   readonly defaultView = {
-    setTimeout: (fn: Function, _ms?: number) => {
+    setTimeout: (_fn: Function, _ms?: number) => {
       return 1 as unknown as NodeJS.Timeout;
     },
     clearTimeout: (_id: any) => {},
@@ -261,11 +273,13 @@ class MockDocument extends MockNode {
 }
 
 describe('HUD live DOM flip on mode toggle', () => {
-  it('updates the badge and help text immediately on mode change', () => {
+  it('updates the badge, help text, frame readout, and pause/step controls', () => {
     const doc = new MockDocument();
     const root = doc.createElement('div') as unknown as HTMLElement;
     (root as any).ownerDocument = doc;
 
+    let pauseToggles = 0;
+    let stepClicks = 0;
     const hud = createSkyriverHud({
       root,
       initialPreset: 'legacy',
@@ -273,6 +287,8 @@ describe('HUD live DOM flip on mode toggle', () => {
       onModeTap: () => {},
       onBoostDown: () => {},
       onBoostUp: () => {},
+      onPauseToggle: () => { pauseToggles += 1; },
+      onStepTick: () => { stepClicks += 1; },
     });
 
     const rootNode = root as unknown as MockNode;
@@ -280,6 +296,10 @@ describe('HUD live DOM flip on mode toggle', () => {
     const modeHint = rootNode.querySelector('.skyriver-hud__mode-hint');
     const hintDesktop = rootNode.querySelector('.skyriver-hud__hint-desktop');
     const hintTouch = rootNode.querySelector('.skyriver-hud__hint-touch');
+    const frameNum = rootNode.querySelector('.skyriver-hud__frame-num');
+    const framePose = rootNode.querySelector('.skyriver-hud__frame-pose');
+    const pauseBtn = rootNode.querySelector('.skyriver-hud__pause-btn');
+    const stepBtn = rootNode.querySelector('.skyriver-hud__step-btn');
 
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toBe('autopilot');
@@ -287,6 +307,9 @@ describe('HUD live DOM flip on mode toggle', () => {
     expect(modeHint?.getAllText()).toBe('press m for free flight');
     expect(hintDesktop?.getAllText()).toContain('wasd orbit camera');
     expect(hintTouch?.textContent).toBe('wasd orbit camera · shift z speed · m switch to free flight · f3 stats');
+    expect(frameNum?.textContent).toBe('TICK 0.00');
+    expect(pauseBtn?.textContent).toBe('Pause (P)');
+    expect(stepBtn?.textContent).toBe('Step (.)');
 
     const freeFlightState: SkyriverHudState = {
       mode: 1,
@@ -295,6 +318,18 @@ describe('HUD live DOM flip on mode toggle', () => {
       boostT: 0,
       boostCapacity: 3,
       paused: false,
+      tick: 142,
+      alpha: 0.25,
+      frame: 280,
+      cameraPose: {
+        x: 10,
+        y: 1012,
+        z: 340,
+        targetX: 10,
+        targetY: 1012,
+        targetZ: 440,
+        fov: 62,
+      },
     };
     hud.update(freeFlightState);
 
@@ -304,6 +339,8 @@ describe('HUD live DOM flip on mode toggle', () => {
     expect(hintDesktop?.getAllText()).toContain('wasd steer');
     expect(hintDesktop?.getAllText()).toContain('b boost');
     expect(hintTouch?.textContent).toBe('wasd steer · shift z throttle · b boost · middle drag free look · m back to autopilot · f3 stats');
+    expect(frameNum?.textContent).toBe('TICK 142.25');
+    expect(framePose?.textContent).toBe('cam 10,1012,340 · aim 0°,0° · fov 62');
 
     const autopilotState: SkyriverHudState = {
       mode: 0,
@@ -312,6 +349,8 @@ describe('HUD live DOM flip on mode toggle', () => {
       boostT: 0,
       boostCapacity: 3,
       paused: false,
+      tick: 143,
+      alpha: 0,
     };
     hud.update(autopilotState);
 
@@ -320,6 +359,7 @@ describe('HUD live DOM flip on mode toggle', () => {
     expect(modeHint?.getAllText()).toBe('press m for free flight');
     expect(hintDesktop?.getAllText()).toContain('wasd orbit camera');
     expect(hintTouch?.textContent).toBe('wasd orbit camera · shift z speed · m switch to free flight · f3 stats');
+    expect(frameNum?.textContent).toBe('TICK 143.00');
 
     const pausedState: SkyriverHudState = {
       ...autopilotState,
@@ -327,6 +367,13 @@ describe('HUD live DOM flip on mode toggle', () => {
     };
     hud.update(pausedState);
     expect(badge?.textContent).toBe('paused');
+    expect(pauseBtn?.textContent).toBe('Resume (P)');
+    expect(pauseBtn?.classList.contains('skyriver-hud__frame-btn--paused')).toBe(true);
+
+    pauseBtn?.dispatchEvent('click');
+    stepBtn?.dispatchEvent('click');
+    expect(pauseToggles).toBe(1);
+    expect(stepClicks).toBe(1);
 
     hud.dispose();
   });

@@ -2,7 +2,7 @@
   "schema": "touch/presentation-source-successor/v1",
   "family": "touch-controls",
   "priorDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
-  "currentDigest": "87fbe5b9b0156a65da4d4b47f141d5a07ec48cf0936993c7ddc68a0460193f70",
+  "currentDigest": "a873d2c94e63dc089d725098e4d990dddb39f11981f558a304f4f5fd311bbb35",
   "currentRecordCount": 92,
   "declaration": {
     "family": "touch-controls",
@@ -104,8 +104,8 @@
     },
     {
       "path": "src/main.ts",
-      "sha256": "cedcaf06fdbb9694d0226d44704d1a6e629a65f11450ae0bd807c809e0b36a25",
-      "byteLength": 85682
+      "sha256": "320735fc9949c01bff5ff70ec5b84e10a1967c16bd4a2c29ac8cf5c7ae592afc",
+      "byteLength": 88942
     },
     {
       "path": "src/render/atmosphere.ts",
@@ -409,8 +409,8 @@
     },
     {
       "path": "src/ui/hud.ts",
-      "sha256": "4d0873e5e3c0fb203900a621011d1cc17d6e31f8bd544fc07ee93a2229410c8d",
-      "byteLength": 27658
+      "sha256": "8c345233aa0af97676aee100f6dcff28e09bac7e050da81a6ff5729dbcd596af",
+      "byteLength": 32195
     },
     {
       "path": "src/ui/loadingVeil.ts",
