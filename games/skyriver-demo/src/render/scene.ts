@@ -840,6 +840,7 @@ export class SkyriverScene {
       quality: this.quality,
       colourSwitch: this.colourSwitch,
       fixtureLights: this.atmosphere.fixtures.uniforms,
+      volumetricEnv: this.volumetricEnv,
     });
     this.scene.add(this.city.group);
     this.city.setInteriorMode(this.quality.interiors, true);

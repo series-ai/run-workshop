@@ -74,6 +74,12 @@ import {
 import { skyriverDeclareStageRole } from './stageRoles';
 import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
 import { createFixtureLightUniforms, SKYRIVER_FIXTURE_LIGHT_GLSL, type SkyriverFixtureLightUniforms } from './fixtureLighting';
+import {
+  createSkyriverVolumetricEnvironment,
+  SKYRIVER_VOLUME_DENSITY_GLSL,
+  SKYRIVER_VOLUMETRIC_SURFACE_GLSL,
+  type SkyriverVolumetricEnvironment,
+} from './volumetricLight';
 import type { SkyriverFrame, SkyriverQualitySettings } from './scene';
 import { HERO_HORIZONTAL_CELLS, HERO_VERTICAL_CELLS, createSignAtlas, type SignAtlas } from './signAtlas';
 import { planSignDesign, SIGN_SPECIES, SIGN_SHAPES } from './signDesign';
@@ -449,6 +455,10 @@ ${SETBACK_TIERS_GRADIENT_GLSL}
 ${SHAFT_TAPER_GRADIENT_GLSL}
 ${CROWN_VOCABULARY_GRADIENT_GLSL}
 ${FINS_PILASTERS_GRADIENT_GLSL}
+// R50 skyscraper architectural archetypes: unified volumetric surface lighting
+${SKYRIVER_VOLUMETRIC_SURFACE_GLSL}
+${SKYRIVER_VOLUME_DENSITY_GLSL}
+// R50 skyscraper architectural archetypes end.
 
 /** Rounded-box signed distance in cell units; the window glass. */
 float windowSdf( vec2 cellLocal, float ribbon ) {
@@ -645,6 +655,10 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // and beside it go dark so the sign owns its patch of wall.
   vec3 heroSpill = vec3( 0.0 );
   float heroShadow = 0.0;
+  // R50 skyscraper architectural archetypes: volumetric hero haze state
+  float volViewRange = skyriverVolumetricRangeWeight( viewDepth );
+  vec3 volHeroSpill = vec3( 0.0 );
+  // R50 skyscraper architectural archetypes end.
   for ( int i = 0; i < HERO_MAX; i ++ ) {
     if ( i >= uHeroCount ) break;
     vec4 blade = uHeroBlades[ i ];
@@ -653,12 +667,31 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     float response = localAreaLight( max( blade.w * 48.0, 1.0 ), d );
     if ( response > 0.0 ) { heroSpill += uHeroColors[ i ] * response * lightBreakup( vWorldPos, blade.x * 0.01 + blade.z * 0.007 ); }
     heroShadow = max( heroShadow, response * uHeroWeight[ i ] );
+    // R50 skyscraper architectural archetypes: single-loop volumetric hero haze accumulation
+    if ( volViewRange > 0.0 ) {
+      float volArea = skyriverVolumetricAreaResponse( max( blade.w * 48.0, 1.0 ), d );
+      if ( volArea > 0.0 ) {
+        vec3 lightDir = normalize( nearest - vWorldPos + vec3( 0.0, 1e-5, 0.0 ) );
+        float phase = skyriverSurfacePhaseHG( dot( viewDir, -lightDir ) );
+        vec3 hazeCol = skyriverSurfaceHazeColor( uHeroColors[ i ], d, viewDepth );
+        volHeroSpill += hazeCol * pow( volArea, 0.68 ) * ( 0.08 + 0.06 * fresnel * phase );
+      }
+    }
+    // R50 skyscraper architectural archetypes end.
   }
   color += heroSpill * 0.2 * contactAo;
   // T7 wet sheen: the rain-slick facade mirrors the nearest giant sign's colour at grazing angles.
   vec3 wetSpill = heroSpill / ( 1.0 + length( heroSpill ) )
     * ( 0.3 + 0.7 * wet ) * paneStepMask;
   color += wetSpill * fresnel * 0.65 * vIsSide * contactAo;
+  // R50 skyscraper architectural archetypes: volumetric hero haze and altitude density apply
+  if ( volViewRange > 0.0 ) {
+    float altDensityNorm = clamp( volumeDensity( vWorldPos.y ) / VOL_DENSITY_LOW, 0.0, 1.5 );
+    vec3 volHeroTerm = volHeroSpill * volViewRange * ( 0.65 + 0.35 * altDensityNorm ) * contactAo;
+    color += volHeroTerm;
+    materialBase += volHeroTerm;
+  }
+  // R50 skyscraper architectural archetypes end.
 
   // --- window grid ------------------------------------------------------------------------------
   // Coarse blocks gate whole stacks dark, so the lit windows stay sparse and clustered instead of
@@ -948,7 +981,18 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   }
 
   color = skyriverDistanceGrade( color, viewDepth, 0.0 );
+  // R50 skyscraper architectural archetypes: tower district haze rim and volumetric beam envelope
+  vec3 colorBeforeFixture = color;
+  // R50 skyscraper architectural archetypes end.
   color += fixtureSurfaceLight( vWorldPos, vNormalW );
+  // R50 skyscraper architectural archetypes: apply beam gain scale and district haze rim
+  if ( volViewRange > 0.0 ) {
+    float altDensityNorm = clamp( volumeDensity( vWorldPos.y ) / VOL_DENSITY_LOW, 0.0, 1.5 );
+    vec3 fixtureContribution = color - colorBeforeFixture;
+    color += fixtureContribution * ( ( uEnvBeamGain - 1.0 ) * volViewRange );
+    color += uEnvDistrictTint * ( uEnvScatterGain * 0.004 * fresnel * volViewRange * altDensityNorm * contactAo );
+  }
+  // R50 skyscraper architectural archetypes end.
   gl_FragColor = vec4( max( color, vec3( 0.0 ) ), 1.0 );
 
 ${SKYRIVER_OUTPUT_APPLY_GLSL}
@@ -1177,6 +1221,10 @@ ${SKYRIVER_OUTPUT_PARS_GLSL}
 ${SKYRIVER_HASH_GLSL}
 ${SKYRIVER_DISTRICT_COLOUR_GLSL}
 ${SKYRIVER_STRUCTURE_MATERIAL_GLSL}
+// R50 skyscraper architectural archetypes: unified volumetric surface lighting
+${SKYRIVER_VOLUMETRIC_SURFACE_GLSL}
+${SKYRIVER_VOLUME_DENSITY_GLSL}
+// R50 skyscraper architectural archetypes end.
 
 void main() {
   vec3 viewDir = normalize( cameraPosition - vWorldPos );
@@ -1293,7 +1341,24 @@ void main() {
     vDistrict, DISTRICT_TRIM_LARGE_SATURATION ) * 0.55;
   // R49 bridge looks end.
 
+  // R50 skyscraper architectural archetypes: capture color before fixture light
+  vec3 trimColorBeforeFixture = color;
+  // R50 skyscraper architectural archetypes end.
   color += fixtureSurfaceLight( vWorldPos, vNormalW );
+  // R50 skyscraper architectural archetypes: trim searchlight beam gain and district haze rim
+  #ifdef USE_FOG
+    float trimViewDepth = max( vFogDepth, 1.0 );
+  #else
+    float trimViewDepth = length( cameraPosition - vWorldPos );
+  #endif
+  float trimVolRange = skyriverVolumetricRangeWeight( trimViewDepth );
+  if ( trimVolRange > 0.0 ) {
+    float trimAltDensity = clamp( volumeDensity( vWorldPos.y ) / VOL_DENSITY_LOW, 0.0, 1.5 );
+    vec3 trimFixtureContribution = color - trimColorBeforeFixture;
+    color += trimFixtureContribution * ( ( uEnvBeamGain - 1.0 ) * trimVolRange );
+    color += uEnvDistrictTint * ( uEnvScatterGain * 0.005 * fresnel * trimVolRange * trimAltDensity );
+  }
+  // R50 skyscraper architectural archetypes end.
   gl_FragColor = vec4( max( color, vec3( 0.0 ) ), 1.0 );
 
 ${SKYRIVER_OUTPUT_APPLY_GLSL}
@@ -1540,6 +1605,7 @@ export interface SkyriverCityOptions {
   /** The scene's one R22 colour-switch flag. The city reads it and never writes it. */
   readonly colourSwitch: SkyriverDistrictColourSwitch;
   readonly fixtureLights?: SkyriverFixtureLightUniforms;
+  readonly volumetricEnv?: SkyriverVolumetricEnvironment;
 }
 
 
@@ -1696,7 +1762,13 @@ export class SkyriverCity {
   private roofDetailUploadedByStratum: [number, number, number] = [0, 0, 0];
   private roofDetailHeroExcludedByStratum: [number, number, number] = [0, 0, 0];
 
-  constructor({ layout, quality, colourSwitch, fixtureLights = createFixtureLightUniforms() }: SkyriverCityOptions) {
+  constructor({
+    layout,
+    quality,
+    colourSwitch,
+    fixtureLights = createFixtureLightUniforms(),
+    volumetricEnv = createSkyriverVolumetricEnvironment(),
+  }: SkyriverCityOptions) {
     installSkyriverFogChunks();
     this.layout = layout;
     this.colourSwitch = colourSwitch;
@@ -1777,6 +1849,10 @@ export class SkyriverCity {
     heroUniforms.blades = heroUniforms.blades.slice(0, 12);
     heroUniforms.colors = heroUniforms.colors.slice(0, 12);
     heroUniforms.count = Math.min(12, heroUniforms.count);
+    this.heroTopCount = heroUniforms.count;
+    for (let k = 0; k < this.heroTopCount; k += 1) {
+      this.heroTopIndices[k] = k;
+    }
     while (heroUniforms.blades.length < 12) {
       heroUniforms.blades.push(new THREE.Vector4(0, -1e5, 0, 0));
       heroUniforms.colors.push(new THREE.Color(0));
@@ -1790,6 +1866,7 @@ export class SkyriverCity {
       fragmentShader: TOWER_FRAGMENT,
       uniforms: {
         ...fixtureLights,
+        ...volumetricEnv.uniforms,
         uTime: { value: 0 },
         // Nominal pitch stays available to the frame identity report.
         uCellWidth: { value: SKYRIVER_CITY.windowCellWidthM },
@@ -1839,6 +1916,7 @@ export class SkyriverCity {
       fragmentShader: TRIM_FRAGMENT,
       uniforms: {
         ...fixtureLights,
+        ...volumetricEnv.uniforms,
         uTime: { value: 0 },
         uConcreteLevel: { value: 0.03 },
         uConcreteAmbient: { value: concreteAmbient },
@@ -2176,11 +2254,11 @@ export class SkyriverCity {
     const weights = this.towerMaterial.uniforms.uHeroWeight!.value as number[];
     const source = allowed ? this.heroDistrictColours : this.heroWorldColors;
     const count = this.towerMaterial.uniforms.uHeroCount!.value as number;
-    for (let k = 0; k < count && k < this.heroOrder.length; k += 1) {
-      const index = this.heroOrder[k]!;
+    for (let k = 0; k < count && k < this.heroTopCount; k += 1) {
+      const index = this.heroTopIndices[k]!;
       const colour = source[index];
-      // heroOrder indexes the same hero arrays this colour set was built from, so a miss means the
-      // switch would leave the previous colour set bound on that slot: an internal invariant broke.
+      // heroTopIndices indexes the same hero arrays this colour set was built from, so a miss means
+      // the switch would leave the previous colour set bound on that slot: an internal invariant broke.
       if (colour === undefined) throw new Error(`SKYRIVER_HERO_COLOUR_INDEX:${index}`);
       colors[k]!.copy(colour).multiplyScalar(weights[k] ?? 1);
     }
@@ -2658,39 +2736,56 @@ export class SkyriverCity {
   /** One uniform write per material. No allocation, nothing per instance. */
   private heroWorld: THREE.Vector4[] = [];
   private heroWorldColors: THREE.Color[] = [];
-  private readonly heroOrder: number[] = [];
+  private readonly heroTopIndices = new Int32Array(13);
+  private readonly heroTopDistSq = new Float64Array(13);
+  private heroTopCount = 0;
 
   update(frame: SkyriverFrame): void {
     const cam = frame.camera.position;
     // The far representation follows the viewer: a carded structure the camera can approach is
     // redrawn as its canonical boxes before the approach, never during it.
     this.promoteFarRepresentation(cam.x, cam.y, cam.z);
-    // R12: upload the 12 hero signs nearest the camera.
-    const order = this.heroOrder;
-    order.length = 0;
-    for (let i = 0; i < this.heroWorld.length; i += 1) order.push(i);
+    // R12: select the 12 nearest hero signs and the 13th-nearest distance with zero allocations.
     const world = this.heroWorld;
-    const d2 = (i: number): number => {
+    const topIndices = this.heroTopIndices;
+    const topDistSq = this.heroTopDistSq;
+    let topCount = 0;
+    for (let i = 0; i < world.length; i += 1) {
       const h = world[i]!;
-      return (h.x - cam.x) ** 2 + (h.y - cam.y) ** 2 + (h.z - cam.z) ** 2;
-    };
-    order.sort((a, b) => d2(a) - d2(b));
+      const dx = h.x - cam.x;
+      const dy = h.y - cam.y;
+      const dz = h.z - cam.z;
+      const distSq = dx * dx + dy * dy + dz * dz;
+      if (topCount === 13 && distSq >= topDistSq[12]!) continue;
+      let pos = topCount < 13 ? topCount : 12;
+      while (pos > 0 && distSq < topDistSq[pos - 1]!) {
+        topIndices[pos] = topIndices[pos - 1]!;
+        topDistSq[pos] = topDistSq[pos - 1]!;
+        pos -= 1;
+      }
+      topIndices[pos] = i;
+      topDistSq[pos] = distSq;
+      if (topCount < 13) topCount += 1;
+    }
     const u = this.towerMaterial.uniforms;
     const blades = u.uHeroBlades!.value as THREE.Vector4[];
     const colors = u.uHeroColors!.value as THREE.Color[];
-    const n = Math.min(12, order.length);
+    const n = Math.min(12, topCount);
+    this.heroTopCount = n;
     // R15 glitch fix: spill weight falls to zero toward the 12th-nearest sign, so a sign entering or
     // leaving the uploaded set does so with no light on the facades (no one-frame spill pop).
-    const edge = order.length > 12 ? Math.sqrt(d2(order[12]!)) : Infinity;
+    const edge = topCount > 12 ? Math.sqrt(topDistSq[12]!) : Infinity;
+    const heroColours = this.colourSwitch.allowed ? this.heroDistrictColours : this.heroWorldColors;
+    const weights = u.uHeroWeight!.value as number[];
     for (let k = 0; k < n; k += 1) {
-      blades[k]!.copy(world[order[k]!]!);
-      const dist = Math.sqrt(d2(order[k]!));
+      const idx = topIndices[k]!;
+      blades[k]!.copy(world[idx]!);
+      const dist = Math.sqrt(topDistSq[k]!);
       const w = edge === Infinity ? 1 : 1 - THREE.MathUtils.smoothstep(dist, edge * 0.7, edge);
       // R22: the colour-off path uploads the pre-R22 hero colours, so the A/B pair differs in the
       // district recolour alone — same heroes, same order, same spill weights.
-      const heroColours = this.colourSwitch.allowed ? this.heroDistrictColours : this.heroWorldColors;
-      colors[k]!.copy(heroColours[order[k]!]!).multiplyScalar(w);
-      (u.uHeroWeight!.value as number[])[k] = w;
+      colors[k]!.copy(heroColours[idx]!).multiplyScalar(w);
+      weights[k] = w;
     }
     u.uHeroCount!.value = n;
     const { time } = frame;

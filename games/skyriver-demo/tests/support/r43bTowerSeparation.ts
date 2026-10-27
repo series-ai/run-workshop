@@ -1,4 +1,4 @@
-import { withoutR43cFacadeGrammar } from './r43cFacadeGrammar';
+import { withoutR43cFacadeGrammar, withoutR50Archetypes } from './r43cFacadeGrammar';
 import windowDeltas from '../fixtures/r43b-window-shader-deltas.json';
 import materialChromaDeltas from '../fixtures/r43b-material-chroma-shader-deltas.json';
 import fixtureLightDeltas from '../fixtures/fixture-light-shader-deltas.json';
@@ -18,6 +18,7 @@ export function withoutR46bFarHaze(source: string, key: string): string {
 
 /** Remove the approved fixture and bridge blocks before the frozen shader checks. */
 export function withoutR49BridgeLooks(source: string, key: string): string {
+  source = withoutR50Archetypes(source, key);
   if (key === 'towerFragment' && source.includes('if ( vLayer > 0.5 )')) {
     if (source.split(fixtureLightDeltas.farCall).length !== 2) {
       throw new Error(`FIXTURE_LIGHT_FAR_DELTA_CHANGED:${key}`);

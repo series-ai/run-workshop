@@ -11,7 +11,35 @@
  * claimed here.
  */
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/render/signAtlas', async importOriginal => {
+  const original = await importOriginal<typeof import('../src/render/signAtlas')>();
+  return {
+    ...original,
+    createSignAtlas: () => ({
+      texture: new THREE.Texture(),
+      vertical: Array.from({ length: 32 }, () => [0, 0, 1, 1] as const),
+      horizontal: Array.from({ length: 16 }, () => [0, 0, 1, 1] as const),
+      dispose() {},
+    }),
+  };
+});
+vi.mock('../src/render/interiorAtlas', async importOriginal => {
+  const original = await importOriginal<typeof import('../src/render/interiorAtlas')>();
+  return { ...original, createInteriorAtlas: () => ({ texture: new THREE.Texture(), dispose() {} }) };
+});
+vi.mock('../src/render/impostorAtlas', async importOriginal => {
+  const original = await importOriginal<typeof import('../src/render/impostorAtlas')>();
+  return { ...original, createImpostorAtlas: () => ({ texture: new THREE.Texture(), dispose() {} }) };
+});
+vi.mock('../src/render/signMedia', async importOriginal => {
+  const original = await importOriginal<typeof import('../src/render/signMedia')>();
+  return {
+    ...original,
+    createSignMediaAtlas: () => ({ ...original.deriveSignMediaLayout(), texture: new THREE.Texture(), dispose() {} }),
+  };
+});
 
 import {
   SKYRIVER_BLUE_NOISE_BIN_COUNT,
@@ -24,7 +52,11 @@ import {
 } from '../src/render/blueNoiseTile';
 import { linearViewDepth } from '../src/render/depthFade';
 import { canyonHeading, warpDirection } from '../src/render/canyonWarp';
-import { skyriverHeldHazeTint, skyriverWriteHeldHazeTint } from '../src/render/districts';
+import {
+  SkyriverDistrictColourSwitch,
+  skyriverHeldHazeTint,
+  skyriverWriteHeldHazeTint,
+} from '../src/render/districts';
 import {
   SKYRIVER_SMOG_BANDS,
   SKYRIVER_SMOG_DRIFT_ACROSS_LEAN,
@@ -86,8 +118,19 @@ import {
   SKYRIVER_VOLUMETRIC_SURFACE_GLSL,
   updateSkyriverVolumetricEnvironment,
 } from '../src/render/volumetricLight';
-import { SKYRIVER_MAX_FRAME_DT_S, SkyriverScene } from '../src/render/scene';
-import { SkyriverVolumeFogPass } from '../src/render/volumeFog';
+import { SKYRIVER_CITY_SHADER_SOURCE, SkyriverCity } from '../src/render/city';
+import type { SkyriverDepthSnapshot } from '../src/render/depthFade';
+import {
+  SKYRIVER_DEFAULT_PRESENTATION_CHAIN,
+  SKYRIVER_MAX_FRAME_DT_S,
+  skyriverCompositionPlan,
+  skyriverQualityFor,
+  SkyriverQualityTier,
+  SkyriverScene,
+} from '../src/render/scene';
+import { SkyriverVolumeFogPass, SKYRIVER_NEUTRAL_FOG_PROFILE } from '../src/render/volumeFog';
+import { deriveRawCityLayout, presentRawCityLayout } from '../src/world/layout';
+import { withoutR50Archetypes } from './support/r43cFacadeGrammar';
 
 const ZERO: readonly [number, number, number] = [0, 0, 0];
 
@@ -787,7 +830,7 @@ describe('R23 bilateral upsample', () => {
 });
 
 describe('R23 history policy', () => {
-  it('uses a time-based weight, so 30 and 60 FPS converge the same way', () => {
+  it('uses a time-based weight, so 60 and 30 FPS converge the same way', () => {
     const at60 = skyriverVolumeHistoryWeight(1 / 60);
     const at30 = skyriverVolumeHistoryWeight(1 / 30);
     expect(at60).toBeGreaterThan(0);
@@ -1365,5 +1408,324 @@ describe('Shared volumetric environment and surface GLSL', () => {
       pass.dispose();
       depthTex.dispose();
     }
+  });
+});
+
+describe('R50 city volumetric surface lighting and hero ranking', () => {
+  const presentedLots = presentRawCityLayout(deriveRawCityLayout(424242));
+  const layout = Object.freeze({
+    ...presentedLots,
+    boxes: [],
+  });
+
+  it('binds shared volumetricEnv uniforms on towerMaterial and trimMaterial and produces bit-identical top-12 hero selection, tie-breaks, and immediate colourSwitch updates vs Array.prototype.sort', () => {
+    const env = createSkyriverVolumetricEnvironment();
+    const quality = skyriverQualityFor(SkyriverQualityTier.High);
+    const colourSwitch = new SkyriverDistrictColourSwitch(true);
+    const city = new SkyriverCity({
+      layout,
+      quality,
+      colourSwitch,
+      volumetricEnv: env,
+    });
+    try {
+      const cityInternal = city as unknown as {
+        towerMaterial: THREE.ShaderMaterial;
+        trimMaterial: THREE.ShaderMaterial;
+        heroWorld: THREE.Vector4[];
+        heroWorldColors: THREE.Color[];
+        heroDistrictColours: THREE.Color[];
+      };
+      const { towerMaterial, trimMaterial, heroWorld, heroWorldColors, heroDistrictColours } = cityInternal;
+
+      for (const material of [towerMaterial, trimMaterial]) {
+        expect(material.uniforms.uEnvDistrictTint).toBe(env.uniforms.uEnvDistrictTint);
+        expect(material.uniforms.uEnvScatterGain).toBe(env.uniforms.uEnvScatterGain);
+        expect(material.uniforms.uEnvLocalLightGain).toBe(env.uniforms.uEnvLocalLightGain);
+        expect(material.uniforms.uEnvBeamGain).toBe(env.uniforms.uEnvBeamGain);
+        expect(material.uniforms.uEnvLightRange).toBe(env.uniforms.uEnvLightRange);
+      }
+
+      updateSkyriverVolumetricEnvironment(env, 0.88, 1.04, 1.11, 1.15, 0.55, 2.7, 1.4, 340, 760);
+      expect(towerMaterial.uniforms.uEnvDistrictTint!.value.toArray()).toEqual([0.88, 1.04, 1.11]);
+      expect(trimMaterial.uniforms.uEnvDistrictTint!.value.toArray()).toEqual([0.88, 1.04, 1.11]);
+      expect(towerMaterial.uniforms.uEnvLocalLightGain!.value).toBeCloseTo(2.7, 6);
+      expect(trimMaterial.uniforms.uEnvBeamGain!.value).toBeCloseTo(1.4, 6);
+      expect(towerMaterial.uniforms.uEnvLightRange!.value.toArray()).toEqual([340, 760]);
+
+      expect(heroWorld.length).toBeGreaterThan(13);
+
+      // Force an exact distance tie between an early index (2) and a late index (heroWorld.length - 1)
+      // that arrives after the top-13 buffer is already full.
+      const tieIndexEarly = 2;
+      const tieIndexLate = heroWorld.length - 1;
+      heroWorld[tieIndexLate]!.copy(heroWorld[tieIndexEarly]!);
+
+      const camera = new THREE.PerspectiveCamera(62, 16 / 9, 1, 8000);
+      const poses: readonly [number, number, number][] = [
+        [0, 180, 0],
+        [heroWorld[tieIndexEarly]!.x + 15, heroWorld[tieIndexEarly]!.y - 10, heroWorld[tieIndexEarly]!.z + 25],
+        [-220, 420, -1400],
+        [310, 95, -2800],
+      ];
+
+      for (const [cx, cy, cz] of poses) {
+        camera.position.set(cx, cy, cz);
+        city.update({
+          tick: 60,
+          alpha: 0,
+          time: 2,
+          dt: 1 / 30,
+          projection: null,
+          routeV: cz,
+          camera,
+          quality,
+        });
+
+        // Reference Array.prototype.sort implementation (ECMA-262 stable sort).
+        const d2 = (index: number): number => {
+          const b = heroWorld[index]!;
+          const dx = b.x - cx;
+          const dy = b.y - cy;
+          const dz = b.z - cz;
+          return dx * dx + dy * dy + dz * dz;
+        };
+        const refOrder = Array.from({ length: heroWorld.length }, (_, i) => i).sort((a, b) => d2(a) - d2(b));
+        const refCount = Math.min(12, refOrder.length);
+        const refBoundaryD = refOrder.length > 12 ? Math.sqrt(d2(refOrder[12]!)) : Infinity;
+
+        const actualBlades = towerMaterial.uniforms.uHeroBlades!.value as THREE.Vector4[];
+        const actualColors = towerMaterial.uniforms.uHeroColors!.value as THREE.Color[];
+        const actualWeights = towerMaterial.uniforms.uHeroWeight!.value as number[];
+        const actualCount = towerMaterial.uniforms.uHeroCount!.value as number;
+
+        expect(actualCount).toBe(refCount);
+        for (let k = 0; k < refCount; k += 1) {
+          const expectedIdx = refOrder[k]!;
+          expect(actualBlades[k]!.toArray()).toEqual(heroWorld[expectedIdx]!.toArray());
+          const d = Math.sqrt(d2(expectedIdx));
+          const expectedWeight = Number.isFinite(refBoundaryD)
+            ? 1 - THREE.MathUtils.smoothstep(d, refBoundaryD * 0.7, refBoundaryD)
+            : 1;
+          expect(actualWeights[k]).toBe(expectedWeight);
+          const expectedPalette = colourSwitch.allowed ? heroDistrictColours : heroWorldColors;
+          expect(actualColors[k]!.toArray()).toEqual(
+            expectedPalette[expectedIdx]!.clone().multiplyScalar(expectedWeight).toArray(),
+          );
+        }
+
+        // Toggling colourSwitch immediately after city.update() must re-tint the selected top-12 heroes in place.
+        colourSwitch.set(false);
+        for (let k = 0; k < refCount; k += 1) {
+          const expectedIdx = refOrder[k]!;
+          const w = actualWeights[k]!;
+          expect(actualColors[k]!.toArray()).toEqual(
+            heroWorldColors[expectedIdx]!.clone().multiplyScalar(w).toArray(),
+          );
+        }
+        colourSwitch.set(true);
+        for (let k = 0; k < refCount; k += 1) {
+          const expectedIdx = refOrder[k]!;
+          const w = actualWeights[k]!;
+          expect(actualColors[k]!.toArray()).toEqual(
+            heroDistrictColours[expectedIdx]!.clone().multiplyScalar(w).toArray(),
+          );
+        }
+      }
+    } finally {
+      city.dispose();
+    }
+  }, 60000);
+
+  it('propagates SkyriverScene.setVolumetricTuning and SkyriverScene.update changes onto city.towerMaterial and city.trimMaterial in staged and legacy modes', () => {
+    const quality = skyriverQualityFor(SkyriverQualityTier.High);
+    const colourSwitch = new SkyriverDistrictColourSwitch(true);
+    const camera = new THREE.PerspectiveCamera(62, 16 / 9, 1, 14000);
+    const depthTex = new THREE.DepthTexture(16, 16);
+    const depthFade = {
+      uniforms: {},
+      canCaptureOpaqueDepth: () => true,
+      opaqueSnapshotValid: () => true,
+      depthTexture: () => depthTex,
+      setSnapshotRequired: () => {},
+    } as unknown as SkyriverDepthSnapshot;
+
+    const heldTint = skyriverHeldHazeTint();
+    skyriverWriteHeldHazeTint(heldTint, true, 3, 0.91, 1.03, 1.07, 90, 3);
+    const atmosphere = {
+      beamView: () => ({ searchlightCount: 0, read: <T>(_slot: number, out: T): T => out }),
+      update: () => {
+        if (colourSwitch.allowed) {
+          skyriverWriteHeldHazeTint(heldTint, true, 3, 0.91, 1.03, 1.07, 90, 3);
+        } else {
+          skyriverWriteHeldHazeTint(heldTint, false, -1, 1, 1, 1, Number.NaN, Number.NaN);
+        }
+      },
+      heldHazeTint: () => heldTint,
+      dispose: () => {},
+    };
+    const volumetricEnv = createSkyriverVolumetricEnvironment();
+    const volumePass = new SkyriverVolumeFogPass({
+      camera,
+      depthTexture: () => depthTex,
+      depthValid: () => true,
+      beamView: () => atmosphere.beamView(),
+    });
+    const city = new SkyriverCity({
+      layout,
+      quality,
+      colourSwitch,
+      volumetricEnv,
+    });
+
+    try {
+      const cityInternal = city as unknown as {
+        towerMaterial: THREE.ShaderMaterial;
+        trimMaterial: THREE.ShaderMaterial;
+      };
+      const { towerMaterial, trimMaterial } = cityInternal;
+
+      // Verify that SkyriverScene constructor passes volumetricEnv to SkyriverCity and wires update()/setVolumetricTuning().
+      const sceneSource = SkyriverScene.toString();
+      expect(sceneSource).toContain('volumetricEnv: this.volumetricEnv');
+
+      const chain = SKYRIVER_DEFAULT_PRESENTATION_CHAIN;
+      const sceneInstance = Object.assign(Object.create(SkyriverScene.prototype), {
+        quality,
+        chain,
+        bloomAllowed: true,
+        depthFade,
+        volumeStepsOverride: null,
+        cloudCountOverride: null,
+        livePlan: skyriverCompositionPlan({
+          tier: quality.tier,
+          chain,
+          bloomEnabled: true,
+          depthAvailable: true,
+          stepsOverride: null,
+          cloudsOverride: null,
+        }),
+        legacyRenderPass: { enabled: false },
+        opaquePass: { enabled: true },
+        volumePass,
+        transparentPass: { enabled: true },
+        bloom3Pass: { enabled: true, strength: 0 },
+        bloomPass: { enabled: false, strength: 0 },
+        smog: { setCount: () => {}, update: () => {} },
+        atmosphere,
+        city,
+        volumetricEnv,
+        colourSwitch,
+        camera,
+        listeners: [],
+        lastUpdateMs: null,
+        presentedTime: null,
+        sourceReversalCount: 0,
+        sourceReversals: [],
+        lightPool: [],
+        lightSelection: null,
+        selectedLights: [],
+        districtProfile: SKYRIVER_NEUTRAL_FOG_PROFILE,
+        districtProfileVersion: -1,
+        bloomLevel: 0,
+        renderer: { info: { reset: () => {} } },
+        composer: { render: () => {} },
+        frame: {
+          tick: 0,
+          alpha: 0,
+          time: 0,
+          dt: 0,
+          projection: null,
+          routeV: 0,
+          camera,
+          quality,
+        },
+      }) as SkyriverScene;
+
+      expect(sceneInstance.getVolumetricEnvironment()).toBe(volumetricEnv);
+      for (const mat of [towerMaterial, trimMaterial]) {
+        expect(mat.uniforms.uEnvDistrictTint).toBe(volumetricEnv.uniforms.uEnvDistrictTint);
+        expect(mat.uniforms.uEnvScatterGain).toBe(volumetricEnv.uniforms.uEnvScatterGain);
+        expect(mat.uniforms.uEnvLocalLightGain).toBe(volumetricEnv.uniforms.uEnvLocalLightGain);
+        expect(mat.uniforms.uEnvBeamGain).toBe(volumetricEnv.uniforms.uEnvBeamGain);
+        expect(mat.uniforms.uEnvLightRange).toBe(volumetricEnv.uniforms.uEnvLightRange);
+      }
+
+      // 1. Staged mode: scene.setVolumetricTuning() and scene.update() propagate onto both city materials.
+      camera.position.set(120, 240, -600);
+      sceneInstance.setRoutePosition(-600);
+      sceneInstance.setVolumetricTuning({
+        fadeStartM: 360,
+        radiusM: 780,
+        localLightGain: 2.35,
+        searchlightGainScale: 1.65,
+      });
+      sceneInstance.update(90, null, 0);
+
+      const stagedTint = atmosphere.heldHazeTint().tintLinear;
+      for (const mat of [towerMaterial, trimMaterial]) {
+        expect(mat.uniforms.uEnvLocalLightGain!.value).toBeCloseTo(2.35, 6);
+        expect(mat.uniforms.uEnvBeamGain!.value).toBeCloseTo(1.65, 6);
+        expect(mat.uniforms.uEnvLightRange!.value.toArray()).toEqual([360, 780]);
+        expect(mat.uniforms.uEnvDistrictTint!.value.x).toBeCloseTo(stagedTint[0], 6);
+        expect(mat.uniforms.uEnvDistrictTint!.value.y).toBeCloseTo(stagedTint[1], 6);
+        expect(mat.uniforms.uEnvDistrictTint!.value.z).toBeCloseTo(stagedTint[2], 6);
+      }
+
+      // 2. Legacy mode: switching chain to legacy-five and updating tuning/scene propagates neutral/held state onto both city materials.
+      sceneInstance.setPresentationChain('legacy-five');
+      sceneInstance.setDistrictAllowed(false);
+      sceneInstance.setVolumetricTuning({
+        fadeStartM: 290,
+        radiusM: 640,
+        localLightGain: 1.75,
+        searchlightGainScale: 1.15,
+      });
+      sceneInstance.update(91, null, 0);
+
+      for (const mat of [towerMaterial, trimMaterial]) {
+        expect(mat.uniforms.uEnvLocalLightGain!.value).toBeCloseTo(1.75, 6);
+        expect(mat.uniforms.uEnvBeamGain!.value).toBeCloseTo(1.15, 6);
+        expect(mat.uniforms.uEnvLightRange!.value.toArray()).toEqual([290, 640]);
+        expect(mat.uniforms.uEnvDistrictTint!.value.toArray()).toEqual([1, 1, 1]);
+        expect(mat.uniforms.uEnvScatterGain!.value).toBeCloseTo(SKYRIVER_VOLUME_SCATTER_GAIN, 6);
+      }
+    } finally {
+      city.dispose();
+      atmosphere.dispose();
+      volumePass.dispose();
+      depthTex.dispose();
+    }
+  }, 60000);
+
+  it('folds volumetric surface lighting into a single HERO_MAX loop and a single fixtureSurfaceLight call with smooth range attenuation', () => {
+    const { towerFragment, trimFragment } = SKYRIVER_CITY_SHADER_SOURCE;
+    for (const source of [towerFragment, trimFragment]) {
+      expect(source).toContain(SKYRIVER_VOLUMETRIC_SURFACE_GLSL);
+      expect(source).toContain(SKYRIVER_VOLUME_DENSITY_GLSL);
+      expect(source).toContain('volumeDensity( vWorldPos.y )');
+      expect(source).toContain('skyriverSurfaceHazeColor(');
+      expect(source).toContain('uEnvLightRange.x, uEnvLightRange.y');
+      expect(source.split('color += fixtureSurfaceLight( vWorldPos, vNormalW );\n')).toHaveLength(2);
+    }
+    expect(towerFragment.split('for ( int i = 0; i < HERO_MAX; i ++ )')).toHaveLength(2);
+    expect(towerFragment).toContain('skyriverVolumetricAreaResponse(');
+  });
+
+  it('rejects modified, missing, or unapproved R50 shader blocks in withoutR50Archetypes', () => {
+    const tower = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
+    const trim = SKYRIVER_CITY_SHADER_SOURCE.trimFragment;
+
+    const modifiedTower = tower.replace('wash *= 0.22;', 'wash *= 0.35;');
+    expect(() => withoutR50Archetypes(modifiedTower, 'towerFragment')).toThrow('R50_ARCHETYPE_DELTA_CHANGED');
+
+    const modifiedTrim = trim.replace(
+      'color += trimFixtureContribution * ( ( uEnvBeamGain - 1.0 ) * trimVolRange );',
+      'color += trimFixtureContribution * ( ( uEnvBeamGain - 0.5 ) * trimVolRange );',
+    );
+    expect(() => withoutR50Archetypes(modifiedTrim, 'trimFragment')).toThrow('R50_ARCHETYPE_DELTA_CHANGED');
+
+    const unapprovedMarker = `${tower}\n// R50 skyscraper architectural archetypes: unapproved block\n`;
+    expect(() => withoutR50Archetypes(unapprovedMarker, 'towerFragment')).toThrow('R50_ARCHETYPE_UNAPPROVED_BLOCK');
   });
 });
