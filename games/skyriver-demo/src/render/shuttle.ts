@@ -25,7 +25,13 @@ export { SHUTTLE_NOZZLE_ROOTS_LOCAL, SHUTTLE_WAKE_SAMPLE_COUNT } from './flightC
 
 import { applySkyriverFog } from './atmosphere';
 import type { WorldWakeSamples } from './flightPresentation';
-import type { SkyriverLightSource } from './city';
+import type { SkyriverLightSource, SkyriverTrimSourceTermId } from './city';
+import {
+  SKYRIVER_TRIM_SOURCE_COEFFICIENTS,
+  skyriverLinearLuminance,
+  skyriverScatterResponse,
+} from './renderLightSet';
+import { SKYRIVER_VOLUME_LIGHT_RANGE } from './volumeFog';
 import {
   createFixtureLightUniforms,
   SKYRIVER_FIXTURE_LIGHT_GLSL,
@@ -895,6 +901,58 @@ export interface SkyriverShuttleTrafficLamps {
   readonly dirWarm: Float32Array;
 }
 
+interface ShuttlePickupCandidate {
+  readonly source: SkyriverLightSource;
+  readonly litAreaM2: number;
+  readonly halfLengthM: number;
+  readonly emission: readonly [number, number, number];
+  readonly legacyEmission: readonly [number, number, number];
+  readonly peakLuminance: number;
+  readonly legacyLuminance: number;
+  distance: number;
+  score: number;
+}
+
+function buildShuttlePickupCandidate(source: SkyriverLightSource): ShuttlePickupCandidate {
+  const [sx, sy, sz] = source.sizeM;
+  if (source.role === 'hero-sign' || source.role === 'ordinary-sign') {
+    const litAreaM2 = Math.max(1e-3, sx * sy);
+    const emission = source.emission as readonly [number, number, number];
+    const legacyEmission = source.legacyEmission as readonly [number, number, number];
+    return {
+      source,
+      litAreaM2,
+      halfLengthM: Math.max(sx, sy) * 0.5,
+      emission,
+      legacyEmission,
+      peakLuminance: skyriverLinearLuminance(emission),
+      legacyLuminance: skyriverLinearLuminance(legacyEmission),
+      distance: Infinity,
+      score: 0,
+    };
+  }
+  const termId = source.role as SkyriverTrimSourceTermId;
+  const coefficients = SKYRIVER_TRIM_SOURCE_COEFFICIENTS[termId];
+  const sizeBoost = coefficients !== undefined && coefficients.sizeBoostAboveM !== null && sy >= coefficients.sizeBoostAboveM ? 1.5 : 1;
+  const gain = coefficients !== undefined ? coefficients.gain * coefficients.pulseMean * sizeBoost : 1;
+  const faceDuty = coefficients !== undefined ? coefficients.faceDuty : 0.35;
+  const surfaceM2 = 2 * (sx * sy + sy * sz + sx * sz);
+  const litAreaM2 = Math.max(1e-3, surfaceM2 * faceDuty);
+  const emission: readonly [number, number, number] = [source.emission[0] * gain, source.emission[1] * gain, source.emission[2] * gain];
+  const legacyEmission: readonly [number, number, number] = [source.legacyEmission[0] * gain, source.legacyEmission[1] * gain, source.legacyEmission[2] * gain];
+  return {
+    source,
+    litAreaM2,
+    halfLengthM: Math.max(sx, sy, sz) * 0.5,
+    emission,
+    legacyEmission,
+    peakLuminance: skyriverLinearLuminance(emission),
+    legacyLuminance: skyriverLinearLuminance(legacyEmission),
+    distance: Infinity,
+    score: 0,
+  };
+}
+
 export interface SkyriverShuttleOptions {
   readonly depthFade?: SkyriverDepthSnapshot;
   readonly lights?: readonly SkyriverLightSource[];
@@ -947,13 +1005,12 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
   const hullCornerScratch = new THREE.Vector3();
   const hullMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide });
   hullMaterial.name = 'skyriver.shuttle.hull';
-  const pickupSources = (options.lights ?? []).filter(source => source.role === 'hero-sign' || source.role === 'ordinary-sign');
+  const pickupOrder: ShuttlePickupCandidate[] = (options.lights ?? []).map(buildShuttlePickupCandidate);
   const pickupPosition = Array.from({ length: 8 }, () => new THREE.Vector4());
   const pickupAxis = Array.from({ length: 8 }, () => new THREE.Vector4());
   const pickupColor = Array.from({ length: 8 }, () => new THREE.Vector3());
   const pickupCount = { value: 0 };
-  const pickupOrder: { source: SkyriverLightSource; distance: number }[] = pickupSources.map(source => ({ source, distance: Infinity }));
-  const topNine: { source: SkyriverLightSource; distance: number }[] = [];
+  const topNine: ShuttlePickupCandidate[] = [];
 
   const probeRing = options.probeRing ?? createCorridorProbeRing(options.seed ?? 424242);
   const probeL0 = { value: new THREE.Vector3(probeRing.globalL0[0], probeRing.globalL0[1], probeRing.globalL0[2]) };
@@ -1140,12 +1197,15 @@ if ( vGlass < 0.5 && hullEmissive < 0.5 ) {
   diffuseColor.rgb += mix( vec3( 0.10, 0.018, 0.022 ), vec3( 0.045, 0.06, 0.085 ), stealthCarbonMask + titaniumMask * 0.5 ) * bumpHighlight;
   diffuseColor.rgb *= 1.0 - clamp( panelGroove * 0.76 + bumpShadow * 0.52, 0.0, 0.88 );
 }
-float glassGrazing = pow( 1.0 - abs( dot( glassNormal, glassView ) ), 4.0 );
+float glassGrazing = pow( 1.0 - abs( dot( glassNormal, glassView ) ), 3.2 );
 vec3 pickup = vec3(0.0);
 vec3 pickupNormal = gl_FrontFacing ? glassNormal : -glassNormal;
 vec3 reflectedView = reflect( -glassView, pickupNormal );
 float roofMask = smoothstep( 0.08, 0.66, pickupNormal.y );
-float specExp = mix( mix( 38.0, 58.0, liveryAccent ), 96.0, vGlass ) * ( 1.0 - panelGroove * 0.55 );
+float chineSilMask = smoothstep( 0.25, 0.88, abs( pickupNormal.x ) ) * smoothstep( -0.35, 0.55, pickupNormal.y );
+float wingSpanMask = smoothstep( 2.25, 4.15, abs( vHullLocal.x ) );
+float surfaceOcclusion = 1.0 - panelGroove * 0.65;
+float specExp = mix( mix( 34.0, 56.0, liveryAccent ), 92.0, vGlass ) * ( 1.0 - panelGroove * 0.55 );
 for ( int i = 0; i < 8; i++ ) {
   if ( i >= uPickupCount ) break;
   vec3 delta = vGlassWorldPosition - uPickupPosition[i].xyz;
@@ -1154,16 +1214,32 @@ for ( int i = 0; i < 8; i++ ) {
   vec3 toLight = axis * along - delta;
   float distanceM = length(toLight);
   vec3 lightDir = toLight / max(distanceM, 1e-4);
-  float facing = max( dot(pickupNormal, lightDir), 0.0 );
+  float nDotL = dot(pickupNormal, lightDir);
+  float facing = max( nDotL, 0.0 );
+  // Volumetric atmospheric wrap: haze-scattered light wraps softly around chines, winglets, and canopy shoulders
+  float volWrap = clamp( ( nDotL + 0.48 ) / 1.48, 0.0, 1.0 );
+  float volWrapSquared = volWrap * volWrap;
+  // Forward-scatter silhouette rim when a volumetric light source sits behind or beside the craft
+  float forwardEdge = smoothstep( -0.55, 0.45, dot( -glassView, lightDir ) );
+  float volRim = glassGrazing * ( 0.35 + 0.65 * forwardEdge ) * ( 0.30 + 0.70 * volWrap ) * ( 1.0 + wingSpanMask * 0.45 + chineSilMask * 0.35 );
   float streak = pow( max(dot(reflectedView, lightDir), 0.0), specExp );
-  float clearcoatRibbon = pow( max(dot(reflectedView, lightDir), 0.0), 22.0 ) * roofMask * ( 1.0 - vGlass * 0.5 );
+  float clearcoatRibbon = pow( max(dot(reflectedView, lightDir), 0.0), 16.0 ) * max( roofMask, chineSilMask * 0.75 ) * ( 1.0 - vGlass * 0.4 );
   float response = localAreaLight( uPickupPosition[i].w, distanceM );
-  float specWeight = mix( 0.035, 0.14, vGlass ) * ( 1.0 + glassGrazing * 0.45 );
-  pickup += uPickupColor[i] * response * detail * ( facing * 0.032 + streak * specWeight + clearcoatRibbon * 0.025 );
+  float volRange = 1.0 - smoothstep( ${SKYRIVER_VOLUME_LIGHT_RANGE.fadeStartM.toFixed(1)}, ${SKYRIVER_VOLUME_LIGHT_RANGE.radiusM.toFixed(1)}, distanceM );
+  float volArea = uPickupPosition[i].w / max( uPickupPosition[i].w + 12.566370614359172 * distanceM * distanceM, 1e-4 ) * volRange;
+  // Blend direct close-range area response with the volumetric haze scatter envelope
+  float effectiveResponse = max( response, pow( max( volArea, 0.0 ), 0.62 ) * 0.28 );
+  float specWeight = mix( 0.095 + liveryAccent * 0.06, 0.32, vGlass ) * ( 1.0 + glassGrazing * 0.85 );
+  float diffuseTerm = facing * 0.085 + volWrapSquared * 0.075 + volRim * mix( 0.14, 0.28, vGlass );
+  float specTerm = ( streak * specWeight + clearcoatRibbon * 0.085 ) * surfaceOcclusion;
+  vec3 hullTintMix = mix( uPickupColor[i], uPickupColor[i] * ( diffuseColor.rgb * 3.8 + vec3( 0.22 ) ), 0.42 * ( 1.0 - vGlass ) );
+  pickup += ( hullTintMix * diffuseTerm + uPickupColor[i] * specTerm ) * effectiveResponse * detail * ( 1.0 - hullEmissive * 0.85 );
 }
 diffuseColor.rgb += pickup;
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, pickupNormal.y, uProbeTier );
-diffuseColor.rgb += probeAmbient * 0.15 + diffuseColor.rgb * probeAmbient * 0.65;
+float hazeRim = glassGrazing * ( 0.22 + 0.28 * roofMask + 0.18 * wingSpanMask );
+vec3 volumetricProbeWrap = ( uProbeL0 * ( 0.22 + 0.42 * clamp( pickupNormal.y * 0.5 + 0.5, 0.0, 1.0 ) ) + uProbeL1 * 0.25 ) * hazeRim;
+diffuseColor.rgb += probeAmbient * 0.15 + diffuseColor.rgb * probeAmbient * 0.65 + volumetricProbeWrap * ( 1.0 - hullEmissive );
 vec2 horizFwd = normalize( vec2( hullFwd.x, hullFwd.z ) + vec2( 1e-5, 0.0 ) );
 vec2 horizRight = vec2( horizFwd.y, -horizFwd.x );
 float bankSignal = clamp( hullRt.y * 1.45, -0.65, 0.65 );
@@ -1200,6 +1276,21 @@ vec3 roofEnv = ( envSky + canyonWallEnv ) * ( 1.0 - panelGroove * 0.68 ) * max( 
 float rearDeck = smoothstep( -1.2, -5.4, vHullLocal.z ) * roofMask;
 vec3 tailBounce = ( vec3( 0.24, 0.012, 0.016 ) + vec3( 0.14, 0.38, 0.85 ) * uHullBoost ) * rearDeck * ( 0.08 + glassGrazing * 0.14 );
 vec3 fixturePool = fixtureSurfaceLight( vGlassWorldPosition, pickupNormal ) * ( 0.52 + roofMask * ( 0.22 + glassGrazing * 0.25 ) );
+for ( int f = 0; f < 5; f++ ) {
+  vec3 fDelta = vGlassWorldPosition - uFixtureOrigin[f].xyz;
+  float fAlong = dot( fDelta, uFixtureAxis[f].xyz );
+  float fLen = max( uFixtureOrigin[f].w, 1.0 );
+  float fT = clamp( fAlong / fLen, 0.0, 1.0 );
+  float fRadius = mix( uFixtureNearRadius[f], uFixtureAxis[f].w, fT );
+  float fRadial = length( fDelta - uFixtureAxis[f].xyz * fAlong ) / max( fRadius, 1.0 );
+  float fHalo = exp( -0.42 * fRadial * fRadial ) * ( 1.0 - smoothstep( 1.6, 3.2, fRadial ) );
+  float fReach = step( 1.0, uFixtureOrigin[f].w ) * smoothstep( -40.0, 80.0, fAlong ) * ( 1.0 - smoothstep( 0.65, 1.0, fT ) );
+  vec3 fLightDir = -normalize( fDelta + vec3( 0.0, 1e-5, 0.0 ) );
+  float fWrap = clamp( ( dot( pickupNormal, fLightDir ) + 0.55 ) / 1.55, 0.0, 1.0 );
+  float fSpec = pow( max( dot( reflectedView, fLightDir ), 0.0 ), mix( 26.0, 72.0, vGlass ) );
+  float fRim = glassGrazing * ( 0.40 + 0.60 * fWrap );
+  fixturePool += uFixtureColor[f] * ( uFixturePower * fHalo * fReach * ( fWrap * 0.09 + fSpec * mix( 0.14, 0.38, vGlass ) + fRim * 0.16 ) ) * surfaceOcclusion;
+}
 vec3 trafficSweep = vec3( 0.0 );
 for ( int k = 0; k < 4; k++ ) {
   if ( k >= uTrafficLampCount ) break;
@@ -1304,7 +1395,7 @@ if ( vHullLocal.z < -5.58 && vHullLocal.y > -0.15 ) {
 }`,
     );
   };
-  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v10';
+  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v11';
   applySkyriverFog(hullMaterial);
   const hull = new THREE.Mesh(hullGeometry, hullMaterial);
   hull.name = 'skyriver.shuttle.hull';
@@ -1403,20 +1494,31 @@ if ( vHullLocal.z < -5.58 && vHullLocal.y > -0.15 ) {
       if (tier !== undefined) {
         probeTier.value = tier === 'low' ? 0.0 : tier === 'medium' ? 1.0 : 2.0;
       }
-      // Pure function of the arguments: select the nearest 9 sources without sorting the full array.
+      // Pure function of the arguments: select the top 9 volumetric & local light sources without sorting the full array.
       topNine.length = 0;
       const hx = hull.position.x, hy = hull.position.y, hz = hull.position.z;
+      const fadeStartM = SKYRIVER_VOLUME_LIGHT_RANGE.fadeStartM;
+      const radiusM = SKYRIVER_VOLUME_LIGHT_RANGE.radiusM;
       for (let s = 0; s < pickupOrder.length; s += 1) {
         const row = pickupOrder[s]!;
         const source = row.source;
         const dx = hx - source.x, dy = hy - source.y, dz = hz - source.z;
-        const half = Math.max(source.sizeM[0], source.sizeM[1]) * 0.5;
+        const half = row.halfLengthM;
         const along = Math.max(-half, Math.min(half, dx * source.axis[0] + dy * source.axis[1] + dz * source.axis[2]));
         const distance = Math.hypot(dx - source.axis[0] * along, dy - source.axis[1] * along, dz - source.axis[2] * along);
         row.distance = distance;
-        if (topNine.length < 9 || distance < topNine[topNine.length - 1]!.distance) {
+        if (distance >= radiusM) {
+          row.score = 0;
+          continue;
+        }
+        const rangeWeight = 1 - THREE.MathUtils.smoothstep(distance, fadeStartM, radiusM);
+        const lum = districtAllowed ? row.peakLuminance : row.legacyLuminance;
+        const score = skyriverScatterResponse(row.litAreaM2, distance) * rangeWeight * lum;
+        row.score = score;
+        if (score <= 1e-6) continue;
+        if (topNine.length < 9 || score > topNine[topNine.length - 1]!.score) {
           let insertAt = topNine.length;
-          while (insertAt > 0 && distance < topNine[insertAt - 1]!.distance) {
+          while (insertAt > 0 && score > topNine[insertAt - 1]!.score) {
             insertAt -= 1;
           }
           if (topNine.length < 9) topNine.push(row);
@@ -1426,14 +1528,16 @@ if ( vHullLocal.z < -5.58 && vHullLocal.y > -0.15 ) {
           topNine[insertAt] = row;
         }
       }
-      const cutoff = topNine[8]?.distance ?? Infinity;
+      const boundaryScore = topNine.length > 8 ? topNine[8]!.score : 0;
       pickupCount.value = Math.min(8, topNine.length);
       for (let i = 0; i < pickupCount.value; i++) {
         const row = topNine[i]!, source = row.source;
-        const weight = Number.isFinite(cutoff) ? 1 - THREE.MathUtils.smoothstep(row.distance, cutoff * 0.7, cutoff) : 1;
-        pickupPosition[i]!.set(source.x, source.y, source.z, source.sizeM[0] * source.sizeM[1]);
-        pickupAxis[i]!.set(...source.axis, Math.max(source.sizeM[0], source.sizeM[1]) * 0.5);
-        const color = districtAllowed ? source.emission : source.legacyEmission;
+        const weight = boundaryScore > 0
+          ? THREE.MathUtils.smoothstep(row.score, boundaryScore, boundaryScore * 1.5)
+          : 1;
+        pickupPosition[i]!.set(source.x, source.y, source.z, row.litAreaM2);
+        pickupAxis[i]!.set(...source.axis, row.halfLengthM);
+        const color = districtAllowed ? row.emission : row.legacyEmission;
         pickupColor[i]!.set(color[0] * weight, color[1] * weight, color[2] * weight);
       }
       if (timingEnabled) {
