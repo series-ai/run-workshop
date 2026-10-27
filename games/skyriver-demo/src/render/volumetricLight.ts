@@ -1,13 +1,13 @@
 /**
  * @file volumetricLight.ts — Shared volumetric lighting constants, density field, beam optics, and surface environment.
  *
- * This module defines shared constants, uniforms, and GLSL helpers for volume fog, atmosphere, and vehicle surface shaders.
+ * This module defines shared constants, uniforms, and GLSL helpers for volume fog, atmosphere, city, and vehicle surface shaders.
  */
 import * as THREE from 'three';
 
 /**
  * Fog field constants from R22.
- * The volume fog pass and atmosphere shaders use these values.
+ * The volume fog pass, atmosphere shaders, and city shaders use these values.
  */
 export const SKYRIVER_VOLUME_FIELD = Object.freeze({
   densityLow: 0.00078,
@@ -42,33 +42,12 @@ export const SKYRIVER_VOLUME_LIGHT_RANGE = Object.freeze({ fadeStartM: 350, radi
 /** Default volumetric local-light scatter gain multiplier. */
 export const SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN = 2.4;
 
-/**
- * Steradians in a full sphere. The one constant the scatter proxy is normalised by.
- *
- * Exported so `SKYRIVER_SCATTER_RESPONSE_GLSL` is generated from this same value and the two cannot
- * drift apart.
- */
+/** Steradians in a full sphere (`4 * Math.PI`). */
 export const SKYRIVER_SCATTER_SPHERE_SR = 4 * Math.PI;
 
 /**
- * The spatial scatter response of one source at one world distance.
- *
- * Units. `litAreaM2` is square metres of actually lit emitting surface; `distanceM` is metres of
- * world distance; the quotient is dimensionless. It reads as the share of the sphere around the
- * sample that the lit area subtends. It is a bounded geometric proxy, NOT a photometric
- * measurement: the source carries no SI radiometric unit, nothing here is calibrated against a
- * luminance meter, and the proxy has no orientation term, so a sample behind a one-sided facade
- * still receives its response.
- *
- * The two properties it exists for:
- *   - Bounded. 1 at zero distance, falling monotonically, so a sample beside a source receives the
- *     source's own emission and never a multiple of it.
- *   - Area-driven. Far away it goes as `litArea / (4 pi d^2)`, so a large lit facade reaches
- *     further than a small one on its own geometry, with no range clamp to fake the difference.
- *
- * `litArea / (litArea + 4 pi d^2)` is the same curve as `1 / (1 + (d / r)^2)` with
- * `r = skyriverScatterRadiusM(litArea)`. The area form is the one the shader runs, because it keeps
- * the unit visible where it is used.
+ * Computes the bounded geometric scatter response (`litAreaM2 / (litAreaM2 + 4 * pi * distanceM^2)`)
+ * in the range `[0, 1]`.
  */
 export function skyriverScatterResponse(litAreaM2: number, distanceM: number): number {
   const area = Math.max(0, litAreaM2);
@@ -77,10 +56,7 @@ export function skyriverScatterResponse(litAreaM2: number, distanceM: number): n
   return denominator > 0 ? area / denominator : 0;
 }
 
-/**
- * The GLSL twin of `skyriverScatterResponse`, generated from the one exported sphere constant so
- * the marcher, surface shaders, and the CPU rank cannot drift apart.
- */
+/** GLSL twin of `skyriverScatterResponse`. */
 export const SKYRIVER_SCATTER_RESPONSE_GLSL = /* glsl */ `
 #define VOL_SCATTER_SPHERE_SR ${SKYRIVER_SCATTER_SPHERE_SR}
 
@@ -146,7 +122,7 @@ export function updateSkyriverVolumetricEnvironment(
 }
 
 /**
- * Shared GLSL helpers for surface shaders (`shuttle.ts` and `traffic.ts`).
+ * Shared GLSL helpers for surface shaders (`shuttle.ts`, `traffic.ts`, and `city.ts`).
  * Do not include in `volumeFog.ts` or `atmosphere.ts`, which already include `SKYRIVER_SCATTER_RESPONSE_GLSL`.
  */
 export const SKYRIVER_VOLUMETRIC_SURFACE_GLSL = /* glsl */ `
@@ -247,23 +223,5 @@ float skyriverEmitterGlow( float distToEmitter, float r0 ) {
 
 float skyriverBeamAlongFade( float alongNorm, float fadeStart ) {
   return 1.0 - smoothstep( fadeStart, 1.0, alongNorm );
-}
-
-float skyriverBeamSpatial( float radial, float falloff, float alongFade, float emitterGlow ) {
-  return alongFade * ( radial * falloff ) + emitterGlow * 0.4 * radial / 2.5;
-}
-
-vec3 skyriverBeamColor( vec3 colorLinear, vec3 tint, float distToEmitter, float distToCamera ) {
-  vec3 hazeTint = vec3( dot( colorLinear, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * tint;
-  float hazeMix = 1.0 - exp( - ( distToEmitter + distToCamera ) * 0.0004 );
-  return mix( colorLinear, hazeTint, hazeMix );
-}
-
-float skyriverPathOpticalDepth( float y0, float y1, float pathDistanceM ) {
-  float yMid = 0.5 * ( y0 + y1 );
-  float d0 = volumeDensity( y0 );
-  float dMid = volumeDensity( yMid );
-  float d1 = volumeDensity( y1 );
-  return pathDistanceM * ( d0 + 4.0 * dMid + d1 ) / 6.0;
 }
 `;

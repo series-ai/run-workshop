@@ -689,14 +689,7 @@ describe('R29 independent vehicle and presentation contracts', () => {
       });
     }
 
-    // Create an isolated cluster around z = 20000 where ONLY 9 sources exist:
-    // - 7 stronger sources near z = 20000 (ranks 1..7)
-    // - 2 identically-scoring sources tied at the 8th/9th cutoff boundary, placed in DIFFERENT Z buckets:
-    //   * tie-lower-order (earlier in array, lower row.order) is placed in the HIGHER Z bucket (z = 20000 + 620, visited SECOND by bucket loop)
-    //   * tie-higher-order (later in array, higher row.order) is placed in the LOWER Z bucket (z = 20000 - 620, visited FIRST by bucket loop)
-    // Because the bucket scan visits z = 19380 before z = 20620, it sees tie-higher-order first.
-    // Without row.order tie-breaking (or with reversed tie-breaking), tie-higher-order would win 8th place instead of tie-lower-order!
-    // And because they are at d = 620 m (> radiusM / 2 = 390 m), a half-radius query misses them completely!
+    // Isolated 9-source cluster around z = 20000 with two tied 8th/9th-place sources in separate Z buckets (+/-620 m).
     for (let k = 0; k < 7; k += 1) {
       lights.push({
         id: `cluster-top-${k}`,

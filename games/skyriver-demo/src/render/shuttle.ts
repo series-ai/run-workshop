@@ -1298,6 +1298,7 @@ float chineSilMask = smoothstep( 0.25, 0.88, abs( pickupNormal.x ) ) * smoothste
 float wingSpanMask = smoothstep( 2.25, 4.15, abs( vHullLocal.x ) );
 float surfaceOcclusion = 1.0 - panelGroove * 0.65;
 float specExp = mix( mix( 34.0, 56.0, liveryAccent ), 92.0, vGlass ) * ( 1.0 - panelGroove * 0.55 );
+float camDistM = length( cameraPosition - vGlassWorldPosition );
 for ( int i = 0; i < 8; i++ ) {
   if ( i >= uPickupCount ) break;
   vec3 delta = vGlassWorldPosition - uPickupPosition[i].xyz;
@@ -1324,7 +1325,6 @@ for ( int i = 0; i < 8; i++ ) {
   float specWeight = mix( 0.095 + liveryAccent * 0.06, 0.32, vGlass ) * ( 1.0 + glassGrazing * 0.85 );
   float diffuseTerm = facing * 0.085 + volWrapSquared * 0.075 + volRim * mix( 0.14, 0.28, vGlass );
   float specTerm = ( streak * specWeight + clearcoatRibbon * 0.085 ) * surfaceOcclusion;
-  float camDistM = length( cameraPosition - vGlassWorldPosition );
   vec3 hazeShiftedColor = skyriverSurfaceHazeColor( uPickupColor[i], distanceM * 2.5, camDistM );
   vec3 hullTintMix = mix( hazeShiftedColor, hazeShiftedColor * ( diffuseColor.rgb * 3.8 + vec3( 0.22 ) ), 0.42 * ( 1.0 - vGlass ) );
   pickup += ( hullTintMix * diffuseTerm + hazeShiftedColor * specTerm ) * effectiveResponse * detail * ( 1.0 - hullEmissive * 0.85 );
@@ -1591,8 +1591,7 @@ if ( vHullLocal.z < -5.58 && vHullLocal.y > -0.15 ) {
       if (tier !== undefined) {
         probeTier.value = tier === 'low' ? 0.0 : tier === 'medium' ? 1.0 : 2.0;
       }
-      // Deterministic function of hull pose, districtAllowed, and uEnvLightRange: select the top 9 static light sources via Z-bucket spatial index.
-      // Note: row.score and row.distance are updated only for visited candidates and read only from topNine.
+      // Select the top 9 static light sources via the Z-bucket spatial index.
       topNine.length = 0;
       const hx = hull.position.x, hy = hull.position.y, hz = hull.position.z;
       const rangeUniform = volumetricEnv.uniforms.uEnvLightRange.value;

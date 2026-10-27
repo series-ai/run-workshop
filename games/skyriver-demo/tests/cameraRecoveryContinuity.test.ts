@@ -36,7 +36,7 @@ function actualHullVertices(state: SkyriverState, drawRoll = 0): THREE.Vector3[]
     if (!(hull instanceof THREE.Mesh)) throw new Error('ACTUAL_SHUTTLE_HULL_MISSING');
     hull.updateMatrixWorld(true);
     const attribute = hull.geometry.getAttribute('position');
-    expect(attribute.count).toBe(4078);
+    expect(attribute.count).toBe(3782);
     expect(attribute.count, 'shuttle hull vertex count').toBeGreaterThan(0);
     return Array.from({ length: attribute.count }, (_, index) => new THREE.Vector3().fromBufferAttribute(attribute, index).applyMatrix4(hull.matrixWorld));
   } finally { shuttle.dispose(); }

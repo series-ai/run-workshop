@@ -79,8 +79,6 @@ export const SKYRIVER_CONE_INTERVAL_SAMPLES_HIGH = 20;
 export const SKYRIVER_CONE_INTERVAL_SAMPLES_MEDIUM = 12;
 export const SKYRIVER_CONE_INTERVAL_SAMPLES_REFERENCE = 32;
 
-
-
 export interface SkyriverVolumetricTuning {
   readonly fadeStartM?: number;
   readonly radiusM?: number;
