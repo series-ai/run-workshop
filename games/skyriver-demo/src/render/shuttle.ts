@@ -759,10 +759,13 @@ void main() {
     float pin = exp( - r * r * 32.0 );
     color = ( outer * disc * 0.28 + afterburnerAmber * ring * 0.24 + hot * pin * 1.05 ) * ( 1.0 - smoothstep( 0.68, 0.96, r ) );
   } else if ( vKind < 2.5 ) {
-    // The taillight strip's bloom: a hot red bar fading out vertically and at the ends.
-    float across = exp( - vTS.y * vTS.y * 7.0 ) * ( 1.0 - smoothstep( 0.65, 0.95, abs( vTS.y ) ) );
-    float ends = 1.0 - smoothstep( 0.65, 0.95, abs( vTS.x ) );
-    color = vec3( 1.0, 0.04, 0.03 ) * across * ends * 0.3 / max( uIntensity, 0.001 );
+    // Contoured twin-wing crimson atmospheric bloom around the recessed tail light blades.
+    float ax = abs( vTS.x );
+    float yCurve = vTS.y + 0.08 + max( 0.0, ax - 0.34 ) * 0.55;
+    float across = exp( - yCurve * yCurve * 26.0 ) * ( 1.0 - smoothstep( 0.55, 0.92, abs( vTS.y ) ) );
+    float centerSplit = smoothstep( 0.04, 0.12, ax );
+    float wingTaper = 1.0 - smoothstep( 0.42, 0.58, ax );
+    color = vec3( 0.82, 0.008, 0.032 ) * across * centerSplit * wingTaper * 0.055 / max( uIntensity, 0.001 );
   } else {
     float t = clamp( vTS.x, 0.0, 1.0 );
     float side = vTS.y;
@@ -994,7 +997,7 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
     );
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nvGlassNormal = normalize( mat3( modelMatrix ) * aSurfaceNormal );\nvGlassWorldPosition = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\nvHullLocal = transformed;\nvHullForward = normalize( mat3( modelMatrix ) * vec3( 0.0, 0.0, 1.0 ) );\nvHullRight = normalize( mat3( modelMatrix ) * vec3( 1.0, 0.0, 0.0 ) );\nvHullUp = normalize( mat3( modelMatrix ) * vec3( 0.0, 1.0, 0.0 ) );\nvGlass = aGlass;',
+      '#include <begin_vertex>\nif ( transformed.z < -5.61 && transformed.y > 0.15 ) {\n  transformed.x *= 0.68;\n  transformed.z = -5.54;\n}\nvGlassNormal = normalize( mat3( modelMatrix ) * aSurfaceNormal );\nvGlassWorldPosition = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\nvHullLocal = transformed;\nvHullForward = normalize( mat3( modelMatrix ) * vec3( 0.0, 0.0, 1.0 ) );\nvHullRight = normalize( mat3( modelMatrix ) * vec3( 1.0, 0.0, 0.0 ) );\nvHullUp = normalize( mat3( modelMatrix ) * vec3( 0.0, 1.0, 0.0 ) );\nvGlass = aGlass;',
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <common>',
@@ -1236,10 +1239,72 @@ if ( vGlass > 0.5 ) {
   vec3 glintSource = clamp( pickup * 1.2 + fixturePool * 1.0 + trafficSweep * 1.2 + gantryColor * 0.25, vec3( 0.02, 0.05, 0.08 ), vec3( 0.24, 0.28, 0.34 ) );
   rainGlint = glintSource * microSpark * 0.14;
 }
-diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlint;`,
+diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlint;
+
+// 4. Sculpted 3D recessed rear transom bay & gull-wing crimson laser-optic tail assembly
+if ( vHullLocal.z < -5.58 && vHullLocal.y > -0.15 ) {
+  float ax = abs( vHullLocal.x );
+  float y = vHullLocal.y;
+  // Exact octagonal distance inward from the chamfered rear hull edge (body[0])
+  float dTop = 0.82 - y;
+  float dUpperChamfer = ( 2.55 - ax + 0.32 - y ) * 0.70710678;
+  float dSide = ( 2.55 + ( 0.32 - y ) * 0.196 ) - ax;
+  float dBottom = y - 0.08;
+  float dSpine = ax - ( 0.15 + max( 0.0, 0.44 - y ) * 0.18 );
+  float bayOuterDist = min( min( dTop, dUpperChamfer ), min( dSide, dBottom ) );
+  float chamberDist = min( bayOuterDist - 0.11, dSpine );
+  float chamberFw = clamp( fwidth( chamberDist ), 0.004, 0.022 );
+  float inChamber = smoothstep( -chamberFw, chamberFw, chamberDist );
+
+  // 3D beveled cowl lip & recessed matte carbon-titanium diffuser housing
+  float rimBevel = exp( -pow( chamberDist / 0.028, 2.0 ) );
+  float lipHighlight = rimBevel * clamp( ( y - 0.38 ) * -1.4 + ( ax - 1.2 ) * 0.25, -0.5, 0.7 );
+  float cavityAo = 0.32 + 0.68 * smoothstep( 0.0, 0.14, max( chamberDist, 0.0 ) );
+  float finCoord = ( ax * 11.5 - y * 3.8 );
+  float finWave = sin( finCoord * 6.2831853 );
+  float finShade = 0.5 + 0.5 * finWave;
+  vec3 cowlBase = ( vec3( 0.005, 0.006, 0.010 ) + vec3( 0.010, 0.013, 0.020 ) * finShade * 0.45 + pickup * 0.18 + probeAmbient * 0.06 ) * cavityAo;
+
+  // Swept gull-wing crimson light-blade following the upper deck and 45-degree outer chamfer
+  float wingKnee = max( 0.0, ax - 1.76 );
+  float yBlade = 0.50 - 0.04 * smoothstep( 0.28, 1.76, ax ) - 0.82 * wingKnee;
+  float bladeSlope = -0.82 * step( 1.76, ax );
+  float dBlade = abs( y - yBlade ) / sqrt( 1.0 + bladeSlope * bladeSlope );
+  float bladeSpan = smoothstep( 0.22, 0.36, ax ) * smoothstep( 0.06, 0.20, bayOuterDist - 0.11 );
+
+  // Precision optical prism ribs & smooth cylindrical lens falloff (never a flat orange box)
+  float prismRibs = 0.84 + 0.16 * sin( ax * 38.0 );
+  float rubyHalo = exp( -dBlade * dBlade * 520.0 ) * bladeSpan;
+  float rubyLens = exp( -dBlade * dBlade * 3400.0 ) * bladeSpan * prismRibs;
+  float rubyCore = exp( -dBlade * dBlade * 16500.0 ) * bladeSpan * ( 0.90 + 0.10 * prismRibs );
+
+  // Secondary lower micro-telemetry louver slits inside the recessed bay
+  float dSubRail = abs( y - 0.23 );
+  float subSpan = smoothstep( 0.36, 0.48, ax ) * ( 1.0 - smoothstep( 1.68, 1.82, ax ) ) * inChamber;
+  float subTicks = smoothstep( 0.15, 0.55, sin( ax * 28.0 ) );
+  float subGlow = exp( -dSubRail * dSubRail * 5200.0 ) * subSpan * subTicks;
+
+  vec3 tailOptic =
+    vec3( 0.16, 0.002, 0.008 ) * rubyHalo +
+    vec3( 0.68, 0.006, 0.026 ) * rubyLens +
+    vec3( 1.18, 0.016, 0.045 ) * ( rubyCore + subGlow * 0.42 );
+
+  vec3 sculptedCowl = cowlBase + tailOptic;
+  diffuseColor.rgb = mix( diffuseColor.rgb, sculptedCowl, inChamber );
+  diffuseColor.rgb += vec3( 0.045, 0.012, 0.018 ) * max( lipHighlight, 0.0 ) * ( 1.0 - inChamber * 0.5 );
+  diffuseColor.rgb *= 1.0 - 0.55 * rimBevel * max( -lipHighlight, 0.0 );
+} else if ( hullEmissive > 0.5 && vHullLocal.y < -0.1 ) {
+  // Sculpted plasma thruster throat aperture matching the supersonic blue plume
+  float nx = abs( vHullLocal.x ) - 2.05;
+  float ny = ( vHullLocal.y + 0.42 ) * 2.2;
+  float rSq = nx * nx + ny * ny;
+  float coreHot = exp( -rSq * 26.0 );
+  float ringGlow = exp( -rSq * 9.0 );
+  diffuseColor.rgb = vec3( 0.08, 0.26, 0.62 ) * ringGlow + vec3( 0.78, 0.92, 1.15 ) * coreHot;
+}`,
     );
   };
-  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v9';
+  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v10';
   applySkyriverFog(hullMaterial);
   const hull = new THREE.Mesh(hullGeometry, hullMaterial);
   hull.name = 'skyriver.shuttle.hull';
