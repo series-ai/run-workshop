@@ -638,6 +638,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
   // Allocated once for the top tier, so a tier change never allocates (T4's contract).
   const topQuality = trafficQualityForTier(SkyriverQualityTier.High);
+  const volumetricEnv = scene.getVolumetricEnvironment();
   const traffic = createSkyriverTraffic({
     seed,
     quality: topQuality,
@@ -647,6 +648,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     // T4: the permanent city-web cohort that fills the declared volume away from the tour loop. It
     // is a declared world budget of its own, so the tier impostor budgets keep their meaning.
     cityWebCount: TRAFFIC_WEB_SOURCE_COUNT,
+    fixtureLights: scene.atmosphere.fixtures.uniforms,
+    volumetricEnv,
   });
   // Keep the initial admission history before setting the initial tier quality.
   traffic.setQuality(trafficQualityForTier(initialTier));
@@ -663,6 +666,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     lights: scene.city.lightSources(),
     fixtureLights: scene.atmosphere.fixtures.uniforms,
     trafficLamps,
+    volumetricEnv,
   });
   const shuttleHullMaterial = (shuttle.objects[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
   const syncShuttleTrafficLamps = shuttleHullMaterial.userData.syncTrafficLamps as ((lamps: SkyriverShuttleTrafficLamps | undefined) => void) | undefined;

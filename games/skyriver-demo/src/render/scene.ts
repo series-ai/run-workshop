@@ -89,13 +89,20 @@ import {
   SKYRIVER_VOLUME_HIGH_STEPS_MIN,
   SKYRIVER_VOLUME_NORMAL_DRAWS,
   SKYRIVER_VOLUME_PROFILES,
+  SKYRIVER_VOLUME_SCATTER_GAIN,
   skyriverDistrictFogProfileFrom,
   type SkyriverDistrictFogProfile,
+  type SkyriverVolumetricTuning,
   type SkyriverVolumeFogStats,
   type SkyriverVolumeHistoryReset,
   type SkyriverVolumeInvocationRecord,
   type SkyriverVolumeProfile,
 } from './volumeFog';
+import {
+  createSkyriverVolumetricEnvironment,
+  updateSkyriverVolumetricEnvironment,
+  type SkyriverVolumetricEnvironment,
+} from './volumetricLight';
 
 /** Bloom pickup spans a broad luminance range. */
 export const SKYRIVER_BLOOM_PICKUP_WIDTH = 0.2;
@@ -663,6 +670,7 @@ export class SkyriverScene {
   private selectedLights: readonly SkyriverSelectedLight[] = [];
   private readonly beamScratch = skyriverBeamRecord();
   private districtProfile: SkyriverDistrictFogProfile = SKYRIVER_NEUTRAL_FOG_PROFILE;
+  private readonly volumetricEnv = createSkyriverVolumetricEnvironment();
   /** The held-tint version `districtProfile` was built from. -1 means "nothing built yet". */
   private districtProfileVersion = -1;
   /**
@@ -976,6 +984,38 @@ export class SkyriverScene {
     this.lightSelection = new SkyriverLightSelection(this.lightPool);
   }
 
+  /** Shared volumetric surface environment uniforms synchronized with volumePass and district air. */
+  getVolumetricEnvironment(): SkyriverVolumetricEnvironment {
+    return this.volumetricEnv;
+  }
+
+  /** Updates volumetric tuning on the pass and immediately synchronizes the shared environment. */
+  setVolumetricTuning(tuning: SkyriverVolumetricTuning): void {
+    this.volumePass.setVolumetricTuning(tuning);
+    if (this.livePlan.mode === "staged") {
+      this.syncVolumetricEnv(this.districtProfile.tintLinear, this.districtProfile.scatterScale);
+    } else {
+      const held = this.atmosphere.heldHazeTint();
+      this.syncVolumetricEnv(held.tintLinear, 1);
+    }
+  }
+
+  private syncVolumetricEnv(tintLinear: readonly [number, number, number], scatterScale: number): void {
+    const tuning = this.volumePass.getVolumetricTuningState();
+    updateSkyriverVolumetricEnvironment(
+      this.volumetricEnv,
+      tintLinear[0],
+      tintLinear[1],
+      tintLinear[2],
+      scatterScale,
+      SKYRIVER_VOLUME_SCATTER_GAIN,
+      tuning.localLightGain,
+      tuning.searchlightGainScale,
+      tuning.fadeStartM,
+      tuning.radiusM,
+    );
+  }
+
   /**
    * The district air the marcher scatters in, from the HELD R22 haze tint.
    *
@@ -1227,6 +1267,7 @@ export class SkyriverScene {
         // Read from the one shared switch at this moment, never from a cached copy.
         districtColourAllowed: this.colourSwitch.allowed,
       });
+      this.syncVolumetricEnv(district.tintLinear, district.scatterScale);
     } else {
       // Legacy and diagnostic chains: nothing is marched, so the evidence must not report a held
       // membership or a district air this frame never scattered in. Clearing the profile version
@@ -1244,6 +1285,8 @@ export class SkyriverScene {
         this.districtProfile = SKYRIVER_NEUTRAL_FOG_PROFILE;
         this.districtProfileVersion = -1;
       }
+      const held = this.atmosphere.heldHazeTint();
+      this.syncVolumetricEnv(held.tintLinear, 1);
     }
 
     this.renderer.info.reset();

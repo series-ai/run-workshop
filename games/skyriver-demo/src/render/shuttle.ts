@@ -31,7 +31,11 @@ import {
   skyriverLinearLuminance,
   skyriverScatterResponse,
 } from './renderLightSet';
-import { SKYRIVER_VOLUME_LIGHT_RANGE } from './volumeFog';
+import {
+  createSkyriverVolumetricEnvironment,
+  SKYRIVER_VOLUMETRIC_SURFACE_GLSL,
+  type SkyriverVolumetricEnvironment,
+} from './volumetricLight';
 import {
   createFixtureLightUniforms,
   SKYRIVER_FIXTURE_LIGHT_GLSL,
@@ -903,6 +907,7 @@ export interface SkyriverShuttleTrafficLamps {
 
 interface ShuttlePickupCandidate {
   readonly source: SkyriverLightSource;
+  readonly order: number;
   readonly litAreaM2: number;
   readonly halfLengthM: number;
   readonly emission: readonly [number, number, number];
@@ -911,9 +916,12 @@ interface ShuttlePickupCandidate {
   readonly legacyLuminance: number;
   distance: number;
   score: number;
+  visitStamp: number;
 }
 
-function buildShuttlePickupCandidate(source: SkyriverLightSource): ShuttlePickupCandidate {
+const SHUTTLE_BUCKET_SPAN_M = 256;
+
+function buildShuttlePickupCandidate(source: SkyriverLightSource, order: number): ShuttlePickupCandidate {
   const [sx, sy, sz] = source.sizeM;
   if (source.role === 'hero-sign' || source.role === 'ordinary-sign') {
     const litAreaM2 = Math.max(1e-3, sx * sy);
@@ -921,6 +929,7 @@ function buildShuttlePickupCandidate(source: SkyriverLightSource): ShuttlePickup
     const legacyEmission = source.legacyEmission as readonly [number, number, number];
     return {
       source,
+      order,
       litAreaM2,
       halfLengthM: Math.max(sx, sy) * 0.5,
       emission,
@@ -929,6 +938,7 @@ function buildShuttlePickupCandidate(source: SkyriverLightSource): ShuttlePickup
       legacyLuminance: skyriverLinearLuminance(legacyEmission),
       distance: Infinity,
       score: 0,
+      visitStamp: 0,
     };
   }
   const termId = source.role as SkyriverTrimSourceTermId;
@@ -942,6 +952,7 @@ function buildShuttlePickupCandidate(source: SkyriverLightSource): ShuttlePickup
   const legacyEmission: readonly [number, number, number] = [source.legacyEmission[0] * gain, source.legacyEmission[1] * gain, source.legacyEmission[2] * gain];
   return {
     source,
+    order,
     litAreaM2,
     halfLengthM: Math.max(sx, sy, sz) * 0.5,
     emission,
@@ -950,6 +961,7 @@ function buildShuttlePickupCandidate(source: SkyriverLightSource): ShuttlePickup
     legacyLuminance: skyriverLinearLuminance(legacyEmission),
     distance: Infinity,
     score: 0,
+    visitStamp: 0,
   };
 }
 
@@ -958,6 +970,7 @@ export interface SkyriverShuttleOptions {
   readonly lights?: readonly SkyriverLightSource[];
   readonly fixtureLights?: SkyriverFixtureLightUniforms;
   readonly trafficLamps?: SkyriverShuttleTrafficLamps;
+  readonly volumetricEnv?: SkyriverVolumetricEnvironment;
   readonly probeRing?: CorridorProbeRing;
   readonly seed?: number;
 }
@@ -1005,12 +1018,88 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
   const hullCornerScratch = new THREE.Vector3();
   const hullMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true, side: THREE.DoubleSide });
   hullMaterial.name = 'skyriver.shuttle.hull';
-  const pickupOrder: ShuttlePickupCandidate[] = (options.lights ?? []).map(buildShuttlePickupCandidate);
+  const pickupOrder: ShuttlePickupCandidate[] = (options.lights ?? []).map((s, i) => buildShuttlePickupCandidate(s, i));
+  let bucketMinZ = 0;
+  let bucketMaxZ = 0;
+  let bucketCount = 0;
+  const buckets: ShuttlePickupCandidate[][] = [];
+  const unboundedCandidates: ShuttlePickupCandidate[] = [];
+  const bucketIndexOf = (z: number): number =>
+    Math.max(0, Math.min(bucketCount - 1, Math.floor((z - bucketMinZ) / SHUTTLE_BUCKET_SPAN_M)));
+  if (pickupOrder.length > 0) {
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (let i = 0; i < pickupOrder.length; i += 1) {
+      const row = pickupOrder[i]!;
+      const z0 = row.source.z - row.halfLengthM;
+      const z1 = row.source.z + row.halfLengthM;
+      if (z0 < minZ) minZ = z0;
+      if (z1 > maxZ) maxZ = z1;
+    }
+    bucketMinZ = minZ;
+    bucketMaxZ = maxZ;
+    bucketCount = Math.max(1, Math.floor((bucketMaxZ - bucketMinZ) / SHUTTLE_BUCKET_SPAN_M) + 1);
+    for (let b = 0; b < bucketCount; b += 1) buckets.push([]);
+    for (let i = 0; i < pickupOrder.length; i += 1) {
+      const row = pickupOrder[i]!;
+      if (row.halfLengthM > 512) {
+        unboundedCandidates.push(row);
+        continue;
+      }
+      const lo = bucketIndexOf(row.source.z - row.halfLengthM);
+      const hi = bucketIndexOf(row.source.z + row.halfLengthM);
+      for (let b = lo; b <= hi; b += 1) {
+        buckets[b]!.push(row);
+      }
+    }
+  }
+  let queryStamp = 0;
+  let evalHx = 0;
+  let evalHy = 0;
+  let evalHz = 0;
+  let evalFadeStartM = 350;
+  let evalRadiusM = 780;
+  let evalDistrictAllowed = true;
   const pickupPosition = Array.from({ length: 8 }, () => new THREE.Vector4());
   const pickupAxis = Array.from({ length: 8 }, () => new THREE.Vector4());
   const pickupColor = Array.from({ length: 8 }, () => new THREE.Vector3());
   const pickupCount = { value: 0 };
   const topNine: ShuttlePickupCandidate[] = [];
+  const evalCandidate = (row: ShuttlePickupCandidate): void => {
+    if (row.visitStamp === queryStamp) return;
+    row.visitStamp = queryStamp;
+    const source = row.source;
+    const dx = evalHx - source.x, dy = evalHy - source.y, dz = evalHz - source.z;
+    const half = row.halfLengthM;
+    const along = Math.max(-half, Math.min(half, dx * source.axis[0] + dy * source.axis[1] + dz * source.axis[2]));
+    const distance = Math.hypot(dx - source.axis[0] * along, dy - source.axis[1] * along, dz - source.axis[2] * along);
+    row.distance = distance;
+    if (distance >= evalRadiusM) {
+      row.score = 0;
+      return;
+    }
+    const rangeWeight = 1 - THREE.MathUtils.smoothstep(distance, evalFadeStartM, evalRadiusM);
+    const lum = evalDistrictAllowed ? row.peakLuminance : row.legacyLuminance;
+    const score = skyriverScatterResponse(row.litAreaM2, distance) * rangeWeight * lum;
+    row.score = score;
+    if (score <= 1e-6) return;
+    const last = topNine[topNine.length - 1];
+    if (topNine.length < 9 || score > last!.score || (score === last!.score && row.order < last!.order)) {
+      let insertAt = topNine.length;
+      while (
+        insertAt > 0
+        && (score > topNine[insertAt - 1]!.score
+          || (score === topNine[insertAt - 1]!.score && row.order < topNine[insertAt - 1]!.order))
+      ) {
+        insertAt -= 1;
+      }
+      if (topNine.length < 9) topNine.push(row);
+      for (let move = topNine.length - 1; move > insertAt; move -= 1) {
+        topNine[move] = topNine[move - 1]!;
+      }
+      topNine[insertAt] = row;
+    }
+  };
 
   const probeRing = options.probeRing ?? createCorridorProbeRing(options.seed ?? 424242);
   const probeL0 = { value: new THREE.Vector3(probeRing.globalL0[0], probeRing.globalL0[1], probeRing.globalL0[2]) };
@@ -1022,6 +1111,7 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
   const trafficLampPos = Array.from({ length: 4 }, () => new THREE.Vector4());
   const trafficLampDir = Array.from({ length: 4 }, () => new THREE.Vector4());
   const fixtureLights = options.fixtureLights ?? createFixtureLightUniforms();
+  const volumetricEnv = options.volumetricEnv ?? createSkyriverVolumetricEnvironment();
   function syncTrafficLamps(lamps: SkyriverShuttleTrafficLamps | undefined): void {
     const count = lamps === undefined ? 0 : Math.min(4, Math.max(0, lamps.count));
     trafficLampCount.value = count;
@@ -1032,7 +1122,7 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
       trafficLampDir[i]!.set(lamps.dirWarm[b]!, lamps.dirWarm[b + 1]!, lamps.dirWarm[b + 2]!, lamps.dirWarm[b + 3]!);
     }
   }
-  hullMaterial.userData = { probeL0, probeL1, probeTier, hullBoost, hullTime, trafficLampCount, trafficLampPos, trafficLampDir, syncTrafficLamps, fixtureLights };
+  hullMaterial.userData = { probeL0, probeL1, probeTier, hullBoost, hullTime, trafficLampCount, trafficLampPos, trafficLampDir, syncTrafficLamps, fixtureLights, volumetricEnv };
 
   hullMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.uPickupCount = pickupCount;
@@ -1048,6 +1138,7 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
     shader.uniforms.uTrafficLampPos = { value: trafficLampPos };
     shader.uniforms.uTrafficLampDir = { value: trafficLampDir };
     Object.assign(shader.uniforms, fixtureLights);
+    Object.assign(shader.uniforms, volumetricEnv.uniforms);
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       '#include <common>\nattribute vec3 aSurfaceNormal;\nattribute float aGlass;\nvarying vec3 vGlassNormal;\nvarying vec3 vGlassWorldPosition;\nvarying vec3 vHullLocal;\nvarying vec3 vHullForward;\nvarying vec3 vHullRight;\nvarying vec3 vHullUp;\nvarying float vGlass;',
@@ -1080,7 +1171,8 @@ varying vec3 vHullUp;
 varying float vGlass;
 ${SKYRIVER_STRUCTURED_LIGHT_GLSL}
 ${CORRIDOR_PROBE_RING_GLSL}
-${SKYRIVER_FIXTURE_LIGHT_GLSL}`,
+${SKYRIVER_FIXTURE_LIGHT_GLSL}
+${SKYRIVER_VOLUMETRIC_SURFACE_GLSL}`,
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
@@ -1220,20 +1312,22 @@ for ( int i = 0; i < 8; i++ ) {
   float volWrap = clamp( ( nDotL + 0.48 ) / 1.48, 0.0, 1.0 );
   float volWrapSquared = volWrap * volWrap;
   // Forward-scatter silhouette rim when a volumetric light source sits behind or beside the craft
-  float forwardEdge = smoothstep( -0.55, 0.45, dot( -glassView, lightDir ) );
+  float hgPhase = clamp( skyriverSurfacePhaseHG( dot( glassView, -lightDir ) ) * 0.38, 0.45, 1.55 );
+  float forwardEdge = smoothstep( -0.55, 0.45, dot( -glassView, lightDir ) ) * hgPhase;
   float volRim = glassGrazing * ( 0.35 + 0.65 * forwardEdge ) * ( 0.30 + 0.70 * volWrap ) * ( 1.0 + wingSpanMask * 0.45 + chineSilMask * 0.35 );
   float streak = pow( max(dot(reflectedView, lightDir), 0.0), specExp );
   float clearcoatRibbon = pow( max(dot(reflectedView, lightDir), 0.0), 16.0 ) * max( roofMask, chineSilMask * 0.75 ) * ( 1.0 - vGlass * 0.4 );
   float response = localAreaLight( uPickupPosition[i].w, distanceM );
-  float volRange = 1.0 - smoothstep( ${SKYRIVER_VOLUME_LIGHT_RANGE.fadeStartM.toFixed(1)}, ${SKYRIVER_VOLUME_LIGHT_RANGE.radiusM.toFixed(1)}, distanceM );
-  float volArea = uPickupPosition[i].w / max( uPickupPosition[i].w + 12.566370614359172 * distanceM * distanceM, 1e-4 ) * volRange;
+  float volArea = skyriverVolumetricAreaResponse( uPickupPosition[i].w, distanceM );
   // Blend direct close-range area response with the volumetric haze scatter envelope
   float effectiveResponse = max( response, pow( max( volArea, 0.0 ), 0.62 ) * 0.28 );
   float specWeight = mix( 0.095 + liveryAccent * 0.06, 0.32, vGlass ) * ( 1.0 + glassGrazing * 0.85 );
   float diffuseTerm = facing * 0.085 + volWrapSquared * 0.075 + volRim * mix( 0.14, 0.28, vGlass );
   float specTerm = ( streak * specWeight + clearcoatRibbon * 0.085 ) * surfaceOcclusion;
-  vec3 hullTintMix = mix( uPickupColor[i], uPickupColor[i] * ( diffuseColor.rgb * 3.8 + vec3( 0.22 ) ), 0.42 * ( 1.0 - vGlass ) );
-  pickup += ( hullTintMix * diffuseTerm + uPickupColor[i] * specTerm ) * effectiveResponse * detail * ( 1.0 - hullEmissive * 0.85 );
+  float camDistM = length( cameraPosition - vGlassWorldPosition );
+  vec3 hazeShiftedColor = skyriverSurfaceHazeColor( uPickupColor[i], distanceM * 2.5, camDistM );
+  vec3 hullTintMix = mix( hazeShiftedColor, hazeShiftedColor * ( diffuseColor.rgb * 3.8 + vec3( 0.22 ) ), 0.42 * ( 1.0 - vGlass ) );
+  pickup += ( hullTintMix * diffuseTerm + hazeShiftedColor * specTerm ) * effectiveResponse * detail * ( 1.0 - hullEmissive * 0.85 );
 }
 diffuseColor.rgb += pickup;
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, pickupNormal.y, uProbeTier );
@@ -1275,9 +1369,10 @@ float fresnelGain = glassGrazing * mix( 0.08, 0.30, vGlass );
 vec3 roofEnv = ( envSky + canyonWallEnv ) * ( 1.0 - panelGroove * 0.68 ) * max( roofMask, vGlass * 0.85 ) * ( clearcoatGain + fresnelGain );
 float rearDeck = smoothstep( -1.2, -5.4, vHullLocal.z ) * roofMask;
 vec3 tailBounce = ( vec3( 0.24, 0.012, 0.016 ) + vec3( 0.14, 0.38, 0.85 ) * uHullBoost ) * rearDeck * ( 0.08 + glassGrazing * 0.14 );
-vec3 fixturePool = fixtureSurfaceLight( vGlassWorldPosition, pickupNormal ) * ( 0.52 + roofMask * ( 0.22 + glassGrazing * 0.25 ) );
+vec3 fixturePool = fixtureSurfaceLight( vGlassWorldPosition, pickupNormal ) * uEnvBeamGain * ( 0.52 + roofMask * ( 0.22 + glassGrazing * 0.25 ) );
 for ( int f = 0; f < 5; f++ ) {
   vec3 fDelta = vGlassWorldPosition - uFixtureOrigin[f].xyz;
+  float fDistToEmitter = length( fDelta );
   float fAlong = dot( fDelta, uFixtureAxis[f].xyz );
   float fLen = max( uFixtureOrigin[f].w, 1.0 );
   float fT = clamp( fAlong / fLen, 0.0, 1.0 );
@@ -1288,8 +1383,10 @@ for ( int f = 0; f < 5; f++ ) {
   vec3 fLightDir = -normalize( fDelta + vec3( 0.0, 1e-5, 0.0 ) );
   float fWrap = clamp( ( dot( pickupNormal, fLightDir ) + 0.55 ) / 1.55, 0.0, 1.0 );
   float fSpec = pow( max( dot( reflectedView, fLightDir ), 0.0 ), mix( 26.0, 72.0, vGlass ) );
-  float fRim = glassGrazing * ( 0.40 + 0.60 * fWrap );
-  fixturePool += uFixtureColor[f] * ( uFixturePower * fHalo * fReach * ( fWrap * 0.09 + fSpec * mix( 0.14, 0.38, vGlass ) + fRim * 0.16 ) ) * surfaceOcclusion;
+  float fHg = clamp( skyriverSurfacePhaseHG( dot( glassView, -fLightDir ) ) * 0.35, 0.50, 1.60 );
+  float fRim = glassGrazing * ( 0.40 + 0.60 * fWrap ) * fHg;
+  vec3 fBeamColor = skyriverSurfaceHazeColor( uFixtureColor[f], fDistToEmitter, length( cameraPosition - vGlassWorldPosition ) );
+  fixturePool += fBeamColor * ( uFixturePower * uEnvBeamGain * fHalo * fReach * ( fWrap * 0.09 + fSpec * mix( 0.14, 0.38, vGlass ) + fRim * 0.16 ) ) * surfaceOcclusion;
 }
 vec3 trafficSweep = vec3( 0.0 );
 for ( int k = 0; k < 4; k++ ) {
@@ -1395,7 +1492,7 @@ if ( vHullLocal.z < -5.58 && vHullLocal.y > -0.15 ) {
 }`,
     );
   };
-  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v11';
+  hullMaterial.customProgramCacheKey = () => 'skyriver-shuttle-hull-world-glass-v12';
   applySkyriverFog(hullMaterial);
   const hull = new THREE.Mesh(hullGeometry, hullMaterial);
   hull.name = 'skyriver.shuttle.hull';
@@ -1494,38 +1591,33 @@ if ( vHullLocal.z < -5.58 && vHullLocal.y > -0.15 ) {
       if (tier !== undefined) {
         probeTier.value = tier === 'low' ? 0.0 : tier === 'medium' ? 1.0 : 2.0;
       }
-      // Pure function of the arguments: select the top 9 volumetric & local light sources without sorting the full array.
+      // Deterministic function of hull pose, districtAllowed, and uEnvLightRange: select the top 9 static light sources via Z-bucket spatial index.
+      // Note: row.score and row.distance are updated only for visited candidates and read only from topNine.
       topNine.length = 0;
       const hx = hull.position.x, hy = hull.position.y, hz = hull.position.z;
-      const fadeStartM = SKYRIVER_VOLUME_LIGHT_RANGE.fadeStartM;
-      const radiusM = SKYRIVER_VOLUME_LIGHT_RANGE.radiusM;
-      for (let s = 0; s < pickupOrder.length; s += 1) {
-        const row = pickupOrder[s]!;
-        const source = row.source;
-        const dx = hx - source.x, dy = hy - source.y, dz = hz - source.z;
-        const half = row.halfLengthM;
-        const along = Math.max(-half, Math.min(half, dx * source.axis[0] + dy * source.axis[1] + dz * source.axis[2]));
-        const distance = Math.hypot(dx - source.axis[0] * along, dy - source.axis[1] * along, dz - source.axis[2] * along);
-        row.distance = distance;
-        if (distance >= radiusM) {
-          row.score = 0;
-          continue;
+      const rangeUniform = volumetricEnv.uniforms.uEnvLightRange.value;
+      const fadeStartM = rangeUniform.x;
+      const radiusM = rangeUniform.y;
+      if (bucketCount > 0) {
+        queryStamp += 1;
+        evalHx = hx;
+        evalHy = hy;
+        evalHz = hz;
+        evalFadeStartM = fadeStartM;
+        evalRadiusM = radiusM;
+        evalDistrictAllowed = districtAllowed;
+        for (let u = 0; u < unboundedCandidates.length; u += 1) {
+          evalCandidate(unboundedCandidates[u]!);
         }
-        const rangeWeight = 1 - THREE.MathUtils.smoothstep(distance, fadeStartM, radiusM);
-        const lum = districtAllowed ? row.peakLuminance : row.legacyLuminance;
-        const score = skyriverScatterResponse(row.litAreaM2, distance) * rangeWeight * lum;
-        row.score = score;
-        if (score <= 1e-6) continue;
-        if (topNine.length < 9 || score > topNine[topNine.length - 1]!.score) {
-          let insertAt = topNine.length;
-          while (insertAt > 0 && score > topNine[insertAt - 1]!.score) {
-            insertAt -= 1;
+        if (hz + radiusM + 1 >= bucketMinZ && hz - radiusM - 1 <= bucketMaxZ) {
+          const lo = bucketIndexOf(hz - radiusM - 1);
+          const hi = bucketIndexOf(hz + radiusM + 1);
+          for (let b = lo; b <= hi; b += 1) {
+            const bucket = buckets[b]!;
+            for (let k = 0; k < bucket.length; k += 1) {
+              evalCandidate(bucket[k]!);
+            }
           }
-          if (topNine.length < 9) topNine.push(row);
-          for (let move = topNine.length - 1; move > insertAt; move -= 1) {
-            topNine[move] = topNine[move - 1]!;
-          }
-          topNine[insertAt] = row;
         }
       }
       const boundaryScore = topNine.length > 8 ? topNine[8]!.score : 0;

@@ -14,6 +14,9 @@ import * as flightExports from '../src/render/flightPresentation';
 import { skyriverQualityFor, SkyriverQualityTier } from '../src/render/scene';
 import { createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
 import { createSkyriverShuttle, SHUTTLE_NOZZLE_ROOTS_LOCAL } from '../src/render/shuttle';
+import { createSkyriverVolumetricEnvironment } from '../src/render/volumetricLight';
+import { SKYRIVER_TRIM_SOURCE_COEFFICIENTS, skyriverLinearLuminance, skyriverScatterResponse } from '../src/render/renderLightSet';
+import type { SkyriverLightSource, SkyriverTrimSourceTermId } from '../src/render/city';
 import { createFlightPresenter, createWorldWakeSamples, sampleWorldWake, SHUTTLE_DRAW_PITCH_SHARE } from '../src/render/flightPresentation';
 import { CLEARANCE_SHUTTLE_RADIUS_M } from '../src/render/clearance';
 import { CANYON_LOOP_LENGTH_M } from '../src/render/canyonWarp';
@@ -594,6 +597,8 @@ describe('R29 independent vehicle and presentation contracts', () => {
       expect(shader.fragmentShader).toContain('fixtureSurfaceLight( vGlassWorldPosition, pickupNormal )');
       expect(shader.fragmentShader).toContain('uniform vec4 uTrafficLampPos[4];');
       expect(shader.fragmentShader).toContain('diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlint;');
+      expect(shader.fragmentShader).toContain('skyriverVolumetricAreaResponse( uPickupPosition[i].w, distanceM )');
+      expect(shader.fragmentShader).toContain('skyriverSurfaceHazeColor(');
       const count = Reflect.get(shader.uniforms, 'uPickupCount') as { value: number };
       expect(count.value).toBe(0);
       const trafficLampCount = Reflect.get(shader.uniforms, 'uTrafficLampCount') as { value: number };
@@ -653,5 +658,269 @@ describe('R29 independent vehicle and presentation contracts', () => {
         [v.x, v.y, v.z].forEach((x, i) => expect(centers[i]).toBe(Math.fround(x)));
       }
     } finally { shuttle.dispose(); }
+  });
+
+  it('selects the exact same top-8 pickup uniforms via Z-bucket index as the full-array scan across sparse outer-radius, arbitrary-axis, forward/backward, and tied 8th/9th-boundary poses', () => {
+    const lights: SkyriverLightSource[] = [];
+    // Sparse sources spaced every 220 m with varied X/Y/Z and non-Z axes so outer-radius sources (600..770 m) decide the top-8/9 ranking.
+    const axes: readonly (readonly [number, number, number])[] = [
+      [0, 0, 1],
+      [0, 1, 0],
+      [1, 0, 0],
+      [0.6, 0.8, 0],
+      [0.5773502691896258, 0.5773502691896258, 0.5773502691896258],
+    ];
+    for (let i = 0; i < 60; i += 1) {
+      const z = -6600 + i * 220;
+      const x = ((i * 97) % 440) - 220;
+      const y = 120 + ((i * 53) % 500);
+      const isSign = i % 3 !== 0;
+      lights.push({
+        id: `sparse-${i}`,
+        role: isSign ? (i % 7 === 0 ? 'hero-sign' : 'ordinary-sign') : 'trim-flood',
+        districtId: i % 6,
+        x,
+        y,
+        z,
+        axis: axes[i % axes.length]!,
+        sizeM: isSign ? [14 + (i % 5) * 4, 18 + (i % 7) * 3, 1.5] : [8, 60, 8],
+        emission: [0.4 + (i % 5) * 0.25, 0.3 + (i % 4) * 0.2, 0.5 + (i % 3) * 0.3],
+        legacyEmission: [0.35, 0.4, 0.45],
+      });
+    }
+
+    // Create an isolated cluster around z = 20000 where ONLY 9 sources exist:
+    // - 7 stronger sources near z = 20000 (ranks 1..7)
+    // - 2 identically-scoring sources tied at the 8th/9th cutoff boundary, placed in DIFFERENT Z buckets:
+    //   * tie-lower-order (earlier in array, lower row.order) is placed in the HIGHER Z bucket (z = 20000 + 620, visited SECOND by bucket loop)
+    //   * tie-higher-order (later in array, higher row.order) is placed in the LOWER Z bucket (z = 20000 - 620, visited FIRST by bucket loop)
+    // Because the bucket scan visits z = 19380 before z = 20620, it sees tie-higher-order first.
+    // Without row.order tie-breaking (or with reversed tie-breaking), tie-higher-order would win 8th place instead of tie-lower-order!
+    // And because they are at d = 620 m (> radiusM / 2 = 390 m), a half-radius query misses them completely!
+    for (let k = 0; k < 7; k += 1) {
+      lights.push({
+        id: `cluster-top-${k}`,
+        role: 'hero-sign',
+        districtId: 1,
+        x: 20 + k * 15,
+        y: 250,
+        z: 20000 + (k - 3) * 40,
+        axis: [0, 0, 1],
+        sizeM: [30, 30, 1],
+        emission: [3.0 + k * 0.2, 1.5, 1.0],
+        legacyEmission: [2.0 + k * 0.1, 2.0, 2.0],
+      });
+    }
+    // Earlier in array (lower row.order), placed in HIGHER Z bucket (+620 m from 20000):
+    lights.push({
+      id: 'tie-earlier-in-higher-bucket',
+      role: 'hero-sign',
+      districtId: 1,
+      x: 50,
+      y: 250,
+      z: 20620,
+      axis: [0, 1, 0],
+      sizeM: [24, 24, 1],
+      emission: [2.4, 1.1, 0.7],
+      legacyEmission: [1.8, 0.3, 0.2],
+    });
+    // Later in array (higher row.order), placed in LOWER Z bucket (-620 m from 20000):
+    lights.push({
+      id: 'tie-later-in-lower-bucket',
+      role: 'hero-sign',
+      districtId: 1,
+      x: 50,
+      y: 250,
+      z: 19380,
+      axis: [0, 1, 0],
+      sizeM: [24, 24, 1],
+      emission: [2.4, 1.1, 0.7],
+      legacyEmission: [1.8, 0.3, 0.2],
+    });
+
+    // Add an unbounded long source (halfLengthM > 512) near z = 0:
+    lights.push({
+      id: 'unbounded-ribbon',
+      role: 'ordinary-sign',
+      districtId: 2,
+      x: -30,
+      y: 260,
+      z: 100,
+      axis: [0, 0, 1],
+      sizeM: [12, 1200, 2],
+      emission: [1.8, 0.9, 2.1],
+      legacyEmission: [1.1, 1.1, 1.1],
+    });
+
+    const env = createSkyriverVolumetricEnvironment();
+    const shuttle = createSkyriverShuttle({ lights, volumetricEnv: env });
+    const hull = shuttle.objects[0]! as THREE.Mesh;
+    const material = hull.material as THREE.MeshBasicMaterial;
+    const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader, uniforms: {} as Record<string, { value: unknown }> };
+    Reflect.apply(material.onBeforeCompile, material, [shader, null]);
+    const uPickupCount = shader.uniforms.uPickupCount as { value: number };
+    const uPickupPosition = shader.uniforms.uPickupPosition as { value: THREE.Vector4[] };
+    const uPickupAxis = shader.uniforms.uPickupAxis as { value: THREE.Vector4[] };
+    const uPickupColor = shader.uniforms.uPickupColor as { value: THREE.Vector3[] };
+
+    const refCandidates = lights.map((source, order) => {
+      const [sx, sy, sz] = source.sizeM;
+      if (source.role === 'hero-sign' || source.role === 'ordinary-sign') {
+        const litAreaM2 = Math.max(1e-3, sx * sy);
+        const emission = source.emission as readonly [number, number, number];
+        const legacyEmission = source.legacyEmission as readonly [number, number, number];
+        return {
+          source,
+          order,
+          litAreaM2,
+          halfLengthM: Math.max(sx, sy) * 0.5,
+          emission,
+          legacyEmission,
+          peakLuminance: skyriverLinearLuminance(emission),
+          legacyLuminance: skyriverLinearLuminance(legacyEmission),
+        };
+      }
+      const termId = source.role as SkyriverTrimSourceTermId;
+      const coefficients = SKYRIVER_TRIM_SOURCE_COEFFICIENTS[termId];
+      const sizeBoost = coefficients !== undefined && coefficients.sizeBoostAboveM !== null && sy >= coefficients.sizeBoostAboveM ? 1.5 : 1;
+      const gain = coefficients !== undefined ? coefficients.gain * coefficients.pulseMean * sizeBoost : 1;
+      const faceDuty = coefficients !== undefined ? coefficients.faceDuty : 0.35;
+      const surfaceM2 = 2 * (sx * sy + sy * sz + sx * sz);
+      const litAreaM2 = Math.max(1e-3, surfaceM2 * faceDuty);
+      const emission: readonly [number, number, number] = [source.emission[0] * gain, source.emission[1] * gain, source.emission[2] * gain];
+      const legacyEmission: readonly [number, number, number] = [source.legacyEmission[0] * gain, source.legacyEmission[1] * gain, source.legacyEmission[2] * gain];
+      return {
+        source,
+        order,
+        litAreaM2,
+        halfLengthM: Math.max(sx, sy, sz) * 0.5,
+        emission,
+        legacyEmission,
+        peakLuminance: skyriverLinearLuminance(emission),
+        legacyLuminance: skyriverLinearLuminance(legacyEmission),
+      };
+    });
+
+    const bruteForceRank = (hx: number, hy: number, hz: number, districtAllowed: boolean) => {
+      const fadeStartM = env.uniforms.uEnvLightRange.value.x;
+      const radiusM = env.uniforms.uEnvLightRange.value.y;
+      const topNine: { row: (typeof refCandidates)[number]; score: number }[] = [];
+      for (const row of refCandidates) {
+        const source = row.source;
+        const dx = hx - source.x, dy = hy - source.y, dz = hz - source.z;
+        const half = row.halfLengthM;
+        const along = Math.max(-half, Math.min(half, dx * source.axis[0] + dy * source.axis[1] + dz * source.axis[2]));
+        const distance = Math.hypot(dx - source.axis[0] * along, dy - source.axis[1] * along, dz - source.axis[2] * along);
+        if (distance >= radiusM) continue;
+        const rangeWeight = 1 - THREE.MathUtils.smoothstep(distance, fadeStartM, radiusM);
+        const lum = districtAllowed ? row.peakLuminance : row.legacyLuminance;
+        const score = skyriverScatterResponse(row.litAreaM2, distance) * rangeWeight * lum;
+        if (score <= 1e-6) continue;
+        const last = topNine[topNine.length - 1];
+        if (topNine.length < 9 || score > last!.score || (score === last!.score && row.order < last!.row.order)) {
+          let insertAt = topNine.length;
+          while (
+            insertAt > 0
+            && (score > topNine[insertAt - 1]!.score
+              || (score === topNine[insertAt - 1]!.score && row.order < topNine[insertAt - 1]!.row.order))
+          ) {
+            insertAt -= 1;
+          }
+          if (topNine.length < 9) topNine.push({ row, score });
+          for (let move = topNine.length - 1; move > insertAt; move -= 1) topNine[move] = topNine[move - 1]!;
+          topNine[insertAt] = { row, score };
+        }
+      }
+      const boundaryScore = topNine.length > 8 ? topNine[8]!.score : 0;
+      const count = Math.min(8, topNine.length);
+      return {
+        count,
+        positions: topNine.slice(0, count).map(({ row }) => [row.source.x, row.source.y, row.source.z, row.litAreaM2]),
+        axes: topNine.slice(0, count).map(({ row }) => [...row.source.axis, row.halfLengthM]),
+        colors: topNine.slice(0, count).map(({ row, score }) => {
+          const weight = boundaryScore > 0 ? THREE.MathUtils.smoothstep(score, boundaryScore, boundaryScore * 1.5) : 1;
+          const c = districtAllowed ? row.emission : row.legacyEmission;
+          return [c[0] * weight, c[1] * weight, c[2] * weight];
+        }),
+      };
+    };
+
+    const wake = createWorldWakeSamples();
+    const testPoses: readonly [number, number, number, boolean][] = [
+      [0, 250, 0, true],
+      [50, 250, 20000, true], // 8th/9th boundary tie at d = 620 m where later-index source is in lower Z bucket
+      [-120, 310, -2400, true],
+      [85, 190, 3200, false],
+      [50, 250, 20000, false], // backward seek to 8th/9th tie pose with colour-off
+      [0, 250, -500, true], // backward seek across buckets near unbounded ribbon
+      [15, 420, -25000, true], // outside grid bounds
+    ];
+    try {
+      for (const [x, y, z, districtAllowed] of testPoses) {
+        shuttle.setPose(x, y, z, 0, 0, 0);
+        shuttle.update({ boostVisual: 0, time: 1.0, districtAllowed, wake });
+        const expected = bruteForceRank(x, y, z, districtAllowed);
+        expect(uPickupCount.value).toBe(expected.count);
+        for (let i = 0; i < expected.count; i += 1) {
+          expect(uPickupPosition.value[i]!.toArray()).toEqual(expected.positions[i]);
+          expect(uPickupAxis.value[i]!.toArray()).toEqual(expected.axes[i]);
+          const actualColor = uPickupColor.value[i]!.toArray();
+          expected.colors[i]!.forEach((c, ch) => expect(actualColor[ch]).toBeCloseTo(c, 6));
+        }
+      }
+      // Explicitly verify that at [50, 250, 20000], 8th place (index 7) is the earlier-index source at z = 20620:
+      shuttle.setPose(50, 250, 20000, 0, 0, 0);
+      shuttle.update({ boostVisual: 0, time: 1.0, districtAllowed: true, wake });
+      expect(uPickupCount.value).toBe(8);
+      expect(uPickupPosition.value[7]!.z).toBe(20620);
+    } finally {
+      shuttle.dispose();
+    }
+  });
+
+  it('wires volumetric environment and searchlight fixture uniforms into traffic hull material inside the distance gate', () => {
+    const env = createSkyriverVolumetricEnvironment();
+    const fixtureLights = {
+      uFixtureOrigin: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) },
+      uFixtureAxis: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) },
+      uFixtureNearRadius: { value: new Float32Array(5) },
+      uFixtureColor: { value: Array.from({ length: 5 }, () => new THREE.Vector3()) },
+      uFixturePower: { value: 1 },
+    };
+    const traffic = createSkyriverTraffic({
+      seed: 424242,
+      quality: TRAFFIC_QUALITY_TIERS.low,
+      maxImpostors: 64,
+      fixtureLights,
+      volumetricEnv: env,
+    });
+    try {
+      const carMesh = traffic.objects[0] as THREE.InstancedMesh;
+      expect(carMesh).toBeDefined();
+      const material = carMesh.material as THREE.MeshBasicMaterial;
+      expect(material.customProgramCacheKey()).toBe('skyriver-hull-individuality-v11');
+      const shader = {
+        vertexShader: THREE.ShaderLib.basic.vertexShader,
+        fragmentShader: THREE.ShaderLib.basic.fragmentShader,
+        uniforms: {} as Record<string, { value: unknown }>,
+      };
+      Reflect.apply(material.onBeforeCompile, material, [shader, null]);
+      expect(shader.uniforms.uFixtureOrigin).toBe(fixtureLights.uFixtureOrigin);
+      expect(shader.uniforms.uFixtureAxis).toBe(fixtureLights.uFixtureAxis);
+      expect(shader.uniforms.uEnvDistrictTint).toBe(env.uniforms.uEnvDistrictTint);
+      expect(shader.uniforms.uEnvScatterGain).toBe(env.uniforms.uEnvScatterGain);
+      expect(shader.uniforms.uEnvBeamGain).toBe(env.uniforms.uEnvBeamGain);
+      expect(shader.fragmentShader).toContain('float skyriverSurfacePhaseHG(');
+      expect(shader.fragmentShader).toContain('vec3 fixtureSurfaceLight(');
+
+      // Verify searchlight wrap and district haze rim are inside the clearcoatFade > 0.001 gate:
+      const gateIdx = shader.fragmentShader.indexOf('if (vTrafficLamp < 0.5 && clearcoatFade > 0.001) {');
+      expect(gateIdx).toBeGreaterThan(-1);
+      const gatedSlice = shader.fragmentShader.slice(gateIdx);
+      expect(gatedSlice).toContain('fixtureSurfaceLight(vTrafficWorld, carNormal) * uEnvBeamGain');
+      expect(gatedSlice).toContain('uEnvDistrictTint * (uEnvScatterGain');
+    } finally {
+      traffic.dispose();
+    }
   });
 });

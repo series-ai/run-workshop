@@ -76,10 +76,18 @@ import {
   skyriverBilateralResolve,
   skyriverVolumeRayLength,
   skyriverVolumeTexelUv,
+  SKYRIVER_VOLUME_LIGHT_RANGE,
+  SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN,
   SKYRIVER_VOLUME_REFERENCE_BLEND,
   type SkyriverVolumeSample,
 } from '../src/render/volumeFog';
-import { SKYRIVER_MAX_FRAME_DT_S } from '../src/render/scene';
+import {
+  createSkyriverVolumetricEnvironment,
+  SKYRIVER_VOLUMETRIC_SURFACE_GLSL,
+  updateSkyriverVolumetricEnvironment,
+} from '../src/render/volumetricLight';
+import { SKYRIVER_MAX_FRAME_DT_S, SkyriverScene } from '../src/render/scene';
+import { SkyriverVolumeFogPass } from '../src/render/volumeFog';
 
 const ZERO: readonly [number, number, number] = [0, 0, 0];
 
@@ -1226,6 +1234,136 @@ describe('R23 smog drift', () => {
       // A frozen frame does not drift, whichever band it is.
       expect([...skyriverSmogCentreAt(cloud, 42, out)])
         .toEqual([...skyriverSmogCentreAt(cloud, 42, out)]);
+    }
+  });
+});
+
+describe('Shared volumetric environment and surface GLSL', () => {
+  it('initializes with default volumetric fog constants and updates uniforms in place', () => {
+    const env = createSkyriverVolumetricEnvironment();
+    const tintRef = env.uniforms.uEnvDistrictTint.value;
+    const rangeRef = env.uniforms.uEnvLightRange.value;
+    expect(tintRef.toArray()).toEqual([1, 1, 1]);
+    expect(env.uniforms.uEnvScatterGain.value).toBeCloseTo(SKYRIVER_VOLUME_SCATTER_GAIN, 6);
+    expect(env.uniforms.uEnvLocalLightGain.value).toBeCloseTo(SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN, 6);
+    expect(env.uniforms.uEnvBeamGain.value).toBe(1);
+    expect([rangeRef.x, rangeRef.y]).toEqual([
+      SKYRIVER_VOLUME_LIGHT_RANGE.fadeStartM,
+      SKYRIVER_VOLUME_LIGHT_RANGE.radiusM,
+    ]);
+
+    updateSkyriverVolumetricEnvironment(env, 0.92, 1.01, 1.08, 1.2, 0.55, 2.8, 0.75, 320, 720);
+    // In-place mutation: references do not change.
+    expect(env.uniforms.uEnvDistrictTint.value).toBe(tintRef);
+    expect(env.uniforms.uEnvLightRange.value).toBe(rangeRef);
+    expect(tintRef.x).toBeCloseTo(0.92, 6);
+    expect(tintRef.y).toBeCloseTo(1.01, 6);
+    expect(tintRef.z).toBeCloseTo(1.08, 6);
+    expect(env.uniforms.uEnvScatterGain.value).toBeCloseTo(0.55 * 1.2, 6);
+    expect(env.uniforms.uEnvLocalLightGain.value).toBeCloseTo(2.8, 6);
+    expect(env.uniforms.uEnvBeamGain.value).toBeCloseTo(0.75, 6);
+    expect([rangeRef.x, rangeRef.y]).toEqual([320, 720]);
+  });
+
+  it('declares surface volumetric helpers without redefining BEAM_HG_G or structuredLight', () => {
+    expect(SKYRIVER_VOLUMETRIC_SURFACE_GLSL).toContain('uniform vec3 uEnvDistrictTint;');
+    expect(SKYRIVER_VOLUMETRIC_SURFACE_GLSL).toContain('float skyriverSurfacePhaseHG(');
+    expect(SKYRIVER_VOLUMETRIC_SURFACE_GLSL).toContain('vec3 skyriverSurfaceHazeColor(');
+    expect(SKYRIVER_VOLUMETRIC_SURFACE_GLSL).toContain('float skyriverVolumetricAreaResponse(');
+    expect(SKYRIVER_VOLUMETRIC_SURFACE_GLSL).not.toContain('#define BEAM_HG_G');
+    expect(SKYRIVER_VOLUMETRIC_SURFACE_GLSL).not.toContain('localAreaLight');
+  });
+
+  it('reuses a single scratch object in getVolumetricTuningState with zero per-frame allocations and syncs SkyriverScene in staged and legacy modes', () => {
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 8000);
+    const depthTex = new THREE.DepthTexture(16, 16);
+    const pass = new SkyriverVolumeFogPass({
+      camera,
+      depthTexture: () => depthTex,
+      depthValid: () => true,
+      beamView: () => ({ searchlightCount: 0, read: (_slot, out) => out }),
+    });
+    try {
+      const stateA = pass.getVolumetricTuningState();
+      const stateB = pass.getVolumetricTuningState();
+      expect(stateA).toBe(stateB);
+      expect(stateA).toEqual({
+        fadeStartM: SKYRIVER_VOLUME_LIGHT_RANGE.fadeStartM,
+        radiusM: SKYRIVER_VOLUME_LIGHT_RANGE.radiusM,
+        localLightGain: SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN,
+        searchlightGainScale: 1,
+      });
+
+      pass.setVolumetricTuning({
+        fadeStartM: 310,
+        radiusM: 690,
+        localLightGain: 3.1,
+        searchlightGainScale: 0.65,
+      });
+      const stateC = pass.getVolumetricTuningState();
+      expect(stateC).toBe(stateA);
+      expect(stateC).toEqual({
+        fadeStartM: 310,
+        radiusM: 690,
+        localLightGain: 3.1,
+        searchlightGainScale: 0.65,
+      });
+
+      // Verify SkyriverScene.prototype synchronization across staged, legacy (Low tier), and colour-off states.
+      const env = createSkyriverVolumetricEnvironment();
+      const heldTint = skyriverHeldHazeTint();
+      skyriverWriteHeldHazeTint(heldTint, true, 3, 0.91, 1.03, 1.07, 90, 3);
+      const sceneContext = {
+        livePlan: { mode: 'staged' as 'staged' | 'legacy' },
+        volumetricEnv: env,
+        volumePass: pass,
+        atmosphere: {
+          heldHazeTint: () => heldTint,
+        },
+        districtProfile: skyriverDistrictFogProfileFrom(heldTint),
+        syncVolumetricEnv: SkyriverScene.prototype['syncVolumetricEnv' as keyof SkyriverScene] as (
+          tintLinear: readonly [number, number, number],
+          scatterScale: number,
+        ) => void,
+      };
+      expect(SkyriverScene.prototype.getVolumetricEnvironment.call(sceneContext)).toBe(env);
+
+      // 1. Staged mode sync (uses districtProfile.tintLinear and districtProfile.scatterScale)
+      sceneContext.syncVolumetricEnv(
+        sceneContext.districtProfile.tintLinear,
+        sceneContext.districtProfile.scatterScale,
+      );
+      expect(env.uniforms.uEnvDistrictTint.value.x).toBeCloseTo(0.91, 6);
+      expect(env.uniforms.uEnvDistrictTint.value.y).toBeCloseTo(1.03, 6);
+      expect(env.uniforms.uEnvDistrictTint.value.z).toBeCloseTo(1.07, 6);
+      expect(env.uniforms.uEnvScatterGain.value).toBeCloseTo(
+        SKYRIVER_VOLUME_SCATTER_GAIN * sceneContext.districtProfile.scatterScale,
+        6,
+      );
+      expect(env.uniforms.uEnvLocalLightGain.value).toBeCloseTo(3.1, 6);
+      expect(env.uniforms.uEnvBeamGain.value).toBeCloseTo(0.65, 6);
+      expect([env.uniforms.uEnvLightRange.value.x, env.uniforms.uEnvLightRange.value.y]).toEqual([310, 690]);
+
+      // 2. setVolumetricTuning on SkyriverScene updates both volumePass and volumetricEnv immediately
+      SkyriverScene.prototype.setVolumetricTuning.call(sceneContext, {
+        fadeStartM: 400,
+        radiusM: 820,
+        localLightGain: 1.9,
+        searchlightGainScale: 1.25,
+      });
+      expect(env.uniforms.uEnvLocalLightGain.value).toBeCloseTo(1.9, 6);
+      expect(env.uniforms.uEnvBeamGain.value).toBeCloseTo(1.25, 6);
+      expect([env.uniforms.uEnvLightRange.value.x, env.uniforms.uEnvLightRange.value.y]).toEqual([400, 820]);
+
+      // 3. Legacy (Low tier) mode sync via setVolumetricTuning with colour-off neutral [1, 1, 1] tint and scatterScale = 1
+      sceneContext.livePlan = { mode: 'legacy' };
+      skyriverWriteHeldHazeTint(heldTint, false, -1, 1, 1, 1, Number.NaN, Number.NaN);
+      SkyriverScene.prototype.setVolumetricTuning.call(sceneContext, { localLightGain: 2.2 });
+      expect(env.uniforms.uEnvDistrictTint.value.toArray()).toEqual([1, 1, 1]);
+      expect(env.uniforms.uEnvScatterGain.value).toBeCloseTo(SKYRIVER_VOLUME_SCATTER_GAIN, 6);
+    } finally {
+      pass.dispose();
+      depthTex.dispose();
     }
   });
 });

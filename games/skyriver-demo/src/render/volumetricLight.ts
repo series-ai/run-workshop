@@ -1,8 +1,9 @@
 /**
- * @file volumetricLight.ts — Shared volumetric lighting constants, density field, and beam optics.
+ * @file volumetricLight.ts — Shared volumetric lighting constants, density field, beam optics, and surface environment.
  *
- * This module defines shared constants and GLSL helpers for volume fog and atmosphere passes.
+ * This module defines shared constants, uniforms, and GLSL helpers for volume fog, atmosphere, and vehicle surface shaders.
  */
+import * as THREE from 'three';
 
 /**
  * Fog field constants from R22.
@@ -34,6 +35,150 @@ export const GOD_RAY_RADIANCE_GAIN = 8;
 
 /** Common Henyey-Greenstein asymmetry parameter. */
 export const SKYRIVER_BEAM_HG_G = 0.55;
+
+/** Default volumetric local-light distance window in metres (fade start and outer cutoff radius). */
+export const SKYRIVER_VOLUME_LIGHT_RANGE = Object.freeze({ fadeStartM: 350, radiusM: 780 });
+
+/** Default volumetric local-light scatter gain multiplier. */
+export const SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN = 2.4;
+
+/**
+ * Steradians in a full sphere. The one constant the scatter proxy is normalised by.
+ *
+ * Exported so `SKYRIVER_SCATTER_RESPONSE_GLSL` is generated from this same value and the two cannot
+ * drift apart.
+ */
+export const SKYRIVER_SCATTER_SPHERE_SR = 4 * Math.PI;
+
+/**
+ * The spatial scatter response of one source at one world distance.
+ *
+ * Units. `litAreaM2` is square metres of actually lit emitting surface; `distanceM` is metres of
+ * world distance; the quotient is dimensionless. It reads as the share of the sphere around the
+ * sample that the lit area subtends. It is a bounded geometric proxy, NOT a photometric
+ * measurement: the source carries no SI radiometric unit, nothing here is calibrated against a
+ * luminance meter, and the proxy has no orientation term, so a sample behind a one-sided facade
+ * still receives its response.
+ *
+ * The two properties it exists for:
+ *   - Bounded. 1 at zero distance, falling monotonically, so a sample beside a source receives the
+ *     source's own emission and never a multiple of it.
+ *   - Area-driven. Far away it goes as `litArea / (4 pi d^2)`, so a large lit facade reaches
+ *     further than a small one on its own geometry, with no range clamp to fake the difference.
+ *
+ * `litArea / (litArea + 4 pi d^2)` is the same curve as `1 / (1 + (d / r)^2)` with
+ * `r = skyriverScatterRadiusM(litArea)`. The area form is the one the shader runs, because it keeps
+ * the unit visible where it is used.
+ */
+export function skyriverScatterResponse(litAreaM2: number, distanceM: number): number {
+  const area = Math.max(0, litAreaM2);
+  const distance = Math.max(0, distanceM);
+  const denominator = area + SKYRIVER_SCATTER_SPHERE_SR * distance * distance;
+  return denominator > 0 ? area / denominator : 0;
+}
+
+/**
+ * The GLSL twin of `skyriverScatterResponse`, generated from the one exported sphere constant so
+ * the marcher, surface shaders, and the CPU rank cannot drift apart.
+ */
+export const SKYRIVER_SCATTER_RESPONSE_GLSL = /* glsl */ `
+#define VOL_SCATTER_SPHERE_SR ${SKYRIVER_SCATTER_SPHERE_SR}
+
+float scatterResponse( float litAreaM2, float distanceM ) {
+  float area = max( litAreaM2, 0.0 );
+  float denominator = area + VOL_SCATTER_SPHERE_SR * distanceM * distanceM;
+  return denominator > 0.0 ? area / denominator : 0.0;
+}
+`;
+
+export interface SkyriverVolumetricEnvironmentUniforms {
+  /** Linear RGB district haze tint from heldHazeTint (neutral [1, 1, 1] when colour-off). */
+  readonly uEnvDistrictTint: { value: THREE.Vector3 };
+  /** Combined volumetric scatter gain: SKYRIVER_VOLUME_SCATTER_GAIN * district.scatterScale. */
+  readonly uEnvScatterGain: { value: number };
+  /** Volumetric local-light gain: uLocalLightGain (default 2.4). */
+  readonly uEnvLocalLightGain: { value: number };
+  /** Searchlight gain scale: uSearchlightGainScale (default 1.0). */
+  readonly uEnvBeamGain: { value: number };
+  /** Volumetric local-light distance window: x = fadeStartM (350), y = radiusM (780). */
+  readonly uEnvLightRange: { value: THREE.Vector2 };
+}
+
+export interface SkyriverVolumetricEnvironment {
+  readonly uniforms: SkyriverVolumetricEnvironmentUniforms;
+}
+
+export function createSkyriverVolumetricEnvironment(): SkyriverVolumetricEnvironment {
+  return {
+    uniforms: {
+      uEnvDistrictTint: { value: new THREE.Vector3(1, 1, 1) },
+      uEnvScatterGain: { value: SKYRIVER_VOLUME_SCATTER_GAIN },
+      uEnvLocalLightGain: { value: SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN },
+      uEnvBeamGain: { value: 1.0 },
+      uEnvLightRange: {
+        value: new THREE.Vector2(
+          SKYRIVER_VOLUME_LIGHT_RANGE.fadeStartM,
+          SKYRIVER_VOLUME_LIGHT_RANGE.radiusM,
+        ),
+      },
+    },
+  };
+}
+
+export function updateSkyriverVolumetricEnvironment(
+  env: SkyriverVolumetricEnvironment,
+  tintR: number,
+  tintG: number,
+  tintB: number,
+  scatterScale: number,
+  scatterGain: number,
+  localLightGain: number,
+  beamGain: number,
+  fadeStartM: number,
+  radiusM: number,
+): void {
+  const u = env.uniforms;
+  u.uEnvDistrictTint.value.set(tintR, tintG, tintB);
+  u.uEnvScatterGain.value = scatterGain * scatterScale;
+  u.uEnvLocalLightGain.value = localLightGain;
+  u.uEnvBeamGain.value = beamGain;
+  u.uEnvLightRange.value.set(fadeStartM, radiusM);
+}
+
+/**
+ * Shared GLSL helpers for surface shaders (`shuttle.ts` and `traffic.ts`).
+ * Do not include in `volumeFog.ts` or `atmosphere.ts`, which already include `SKYRIVER_SCATTER_RESPONSE_GLSL`.
+ */
+export const SKYRIVER_VOLUMETRIC_SURFACE_GLSL = /* glsl */ `
+uniform vec3 uEnvDistrictTint;
+uniform float uEnvScatterGain;
+uniform float uEnvLocalLightGain;
+uniform float uEnvBeamGain;
+uniform vec2 uEnvLightRange;
+
+${SKYRIVER_SCATTER_RESPONSE_GLSL}
+
+float skyriverSurfacePhaseHG( float cosTheta ) {
+  float g = ${SKYRIVER_BEAM_HG_G};
+  return ( 1.0 - g * g ) / pow( max( 1.0 + g * g - 2.0 * g * cosTheta, 1e-3 ), 1.5 );
+}
+
+vec3 skyriverSurfaceHazeColor( vec3 colorLinear, float distToEmitter, float distToCamera ) {
+  vec3 hazeTint = vec3( dot( colorLinear, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * uEnvDistrictTint;
+  float hazeMix = 1.0 - exp( - ( distToEmitter + distToCamera ) * 0.0004 );
+  return mix( colorLinear, hazeTint, hazeMix );
+}
+
+float skyriverVolumetricRangeWeight( float distanceM ) {
+  return 1.0 - smoothstep( uEnvLightRange.x, uEnvLightRange.y, distanceM );
+}
+
+float skyriverVolumetricAreaResponse( float litAreaM2, float rawDistanceM ) {
+  float softDistM = sqrt( rawDistanceM * rawDistanceM + 64.0 );
+  float gainNorm = ( uEnvScatterGain * uEnvLocalLightGain ) / ${SKYRIVER_VOLUME_SCATTER_GAIN * SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN};
+  return scatterResponse( litAreaM2, softDistM ) * skyriverVolumetricRangeWeight( rawDistanceM ) * gainNorm;
+}
+`;
 
 /** GLSL definition of the shared volume density field. */
 export const SKYRIVER_VOLUME_DENSITY_GLSL = /* glsl */ `

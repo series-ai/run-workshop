@@ -41,14 +41,20 @@ import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import {
   SKYRIVER_BEAM_OPTICS_GLSL,
+  SKYRIVER_SCATTER_RESPONSE_GLSL,
   SKYRIVER_VOLUME_DENSITY_GLSL,
   SKYRIVER_VOLUME_FIELD,
+  SKYRIVER_VOLUME_LIGHT_RANGE,
+  SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN,
   SKYRIVER_VOLUME_SCATTER_GAIN,
 } from './volumetricLight';
 
 export {
+  SKYRIVER_SCATTER_RESPONSE_GLSL,
   SKYRIVER_VOLUME_DENSITY_GLSL,
   SKYRIVER_VOLUME_FIELD,
+  SKYRIVER_VOLUME_LIGHT_RANGE,
+  SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN,
   SKYRIVER_VOLUME_SCATTER_GAIN,
 } from './volumetricLight';
 
@@ -61,7 +67,6 @@ import {
 import {
   SKYRIVER_LIGHT_ROLE_IMPORTANCE,
   SKYRIVER_RENDER_LIGHT_LIMIT,
-  SKYRIVER_SCATTER_SPHERE_SR,
   type SkyriverMutableBeamRecord,
   type SkyriverSelectedLight,
 } from './renderLightSet';
@@ -74,9 +79,7 @@ export const SKYRIVER_CONE_INTERVAL_SAMPLES_HIGH = 20;
 export const SKYRIVER_CONE_INTERVAL_SAMPLES_MEDIUM = 12;
 export const SKYRIVER_CONE_INTERVAL_SAMPLES_REFERENCE = 32;
 
-/** Default volumetric local-light distance window in metres (fade start and outer cutoff radius). */
-export const SKYRIVER_VOLUME_LIGHT_RANGE = Object.freeze({ fadeStartM: 350, radiusM: 780 });
-export const SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN = 2.4;
+
 
 export interface SkyriverVolumetricTuning {
   readonly fadeStartM?: number;
@@ -124,33 +127,6 @@ export function skyriverVolumeDensity(heightM: number): number {
     * (1 - deep);
   return Math.max(0, density);
 }
-
-/**
- * The GLSL twin of `skyriverScatterResponse`, generated from the one exported sphere constant so
- * the marcher and the CPU rank cannot drift apart.
- *
- * `litAreaM2` arrives in the light's shape uniform in square metres and `distanceM` is world
- * metres, so the quotient is the same dimensionless proxy the rank uses. It is 1 at zero distance:
- * the local term can never exceed the source's own emission, whatever the source's luminance or
- * size. That bound is the whole correction — the first R23 build multiplied a flux scalar that
- * already contained the source luminance back into the source RGB, uploaded values up to 1585, and
- * rendered 97.77% exact white.
- *
- * The constant is written at full double precision so the define round-trips to the exported value
- * exactly and a test can compare the two forms without a tolerance. The GPU then rounds it to its
- * own float precision, which is a precision property of the hardware, not a drift between twins.
- */
-export const SKYRIVER_SCATTER_RESPONSE_GLSL = /* glsl */ `
-#define VOL_SCATTER_SPHERE_SR ${SKYRIVER_SCATTER_SPHERE_SR}
-
-float scatterResponse( float litAreaM2, float distanceM ) {
-  float area = max( litAreaM2, 0.0 );
-  float denominator = area + VOL_SCATTER_SPHERE_SR * distanceM * distanceM;
-  return denominator > 0.0 ? area / denominator : 0.0;
-}
-`;
-
-
 
 // --- step integration, as one definition -------------------------------------------------------
 
@@ -1192,6 +1168,18 @@ export class SkyriverVolumeFogPass extends Pass {
     fadeStart: 0.5,
   };
 
+  private readonly tuningStateScratch: {
+    fadeStartM: number;
+    radiusM: number;
+    localLightGain: number;
+    searchlightGainScale: number;
+  } = {
+    fadeStartM: SKYRIVER_VOLUME_LIGHT_RANGE.fadeStartM,
+    radiusM: SKYRIVER_VOLUME_LIGHT_RANGE.radiusM,
+    localLightGain: SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN,
+    searchlightGainScale: 1,
+  };
+
   private profile: SkyriverVolumeProfile = SKYRIVER_VOLUME_PROFILES.high;
   private steps = SKYRIVER_VOLUME_HIGH_STEPS_MIN;
   private physicalWidth = 1;
@@ -1406,6 +1394,23 @@ export class SkyriverVolumeFogPass extends Pass {
 
   currentSteps(): number {
     return this.steps;
+  }
+
+  /** Current volumetric local-light reach and gain scalars (reuses scratch record, zero allocations). */
+  getVolumetricTuningState(): {
+    readonly fadeStartM: number;
+    readonly radiusM: number;
+    readonly localLightGain: number;
+    readonly searchlightGainScale: number;
+  } {
+    const uniforms = this.raymarchMaterial.uniforms;
+    const range = uniforms.uVolumeLightRange!.value as THREE.Vector2;
+    const out = this.tuningStateScratch;
+    out.fadeStartM = range.x;
+    out.radiusM = range.y;
+    out.localLightGain = uniforms.uLocalLightGain!.value as number;
+    out.searchlightGainScale = uniforms.uSearchlightGainScale!.value as number;
+    return out;
   }
 
   /** Updates volumetric local-light reach and gain scalars, then resets accumulated history. */

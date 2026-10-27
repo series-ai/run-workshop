@@ -36,6 +36,8 @@
  * instance matrices and streak attributes by index arithmetic and allocates nothing.
  */
 import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
+import { createFixtureLightUniforms, SKYRIVER_FIXTURE_LIGHT_GLSL } from './fixtureLighting';
+import { createSkyriverVolumetricEnvironment, SKYRIVER_VOLUMETRIC_SURFACE_GLSL } from './volumetricLight';
 import { createTrafficBlockField, writeTrafficBlockClearance } from './trafficBlockClearance';
 import {
   certifyTrafficRoutes,
@@ -3539,9 +3541,11 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
   const nearestCarPosScale = new Float32Array(16);
   const nearestCarDirWarm = new Float32Array(16);
   const nearestCarLamps = { count: 0, posScale: nearestCarPosScale, dirWarm: nearestCarDirWarm };
+  const fixtureLights = options.fixtureLights ?? createFixtureLightUniforms();
+  const volumetricEnv = options.volumetricEnv ?? createSkyriverVolumetricEnvironment();
   const carMaterial = new MeshBasicMaterial({ vertexColors: true, fog: true });
   carMaterial.name = 'skyriver.traffic.hull';
-  carMaterial.userData = { probeL0: carProbeL0, probeL1: carProbeL1, probeTier: carProbeTier, nearestCarLamps };
+  carMaterial.userData = { probeL0: carProbeL0, probeL1: carProbeL1, probeTier: carProbeTier, nearestCarLamps, fixtureLights, volumetricEnv };
   // T6R: the shared fog was never wired to the hulls, so distant cars stayed full-bright pills.
   applySkyriverFog(carMaterial);
   const fogCompile = carMaterial.onBeforeCompile;
@@ -3552,6 +3556,8 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
     shader.uniforms.uProbeL0 = carProbeL0;
     shader.uniforms.uProbeL1 = carProbeL1;
     shader.uniforms.uProbeTier = carProbeTier;
+    Object.assign(shader.uniforms, fixtureLights);
+    Object.assign(shader.uniforms, volumetricEnv.uniforms);
     shader.vertexShader = 'attribute vec2 aAppearance;\nvarying vec2 vTrafficAppearance;\nvarying vec3 vTrafficLocal;\nvarying vec3 vTrafficSourceColor;\nvarying float vTrafficLamp;\nvarying float vTrafficDim;\n' + TRAFFIC_IDENTITY_GLSL + '\nattribute float aGlass;\nvarying float vTrafficGlass;\nvarying vec3 vTrafficWorld;\nvarying vec3 vTrafficNormal;\nvarying vec3 vTrafficForward;\nvarying vec3 vTrafficRight;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
       `#include <begin_vertex>
@@ -3599,6 +3605,8 @@ varying vec3 vTrafficForward;
 varying vec3 vTrafficRight;
 ${SKYRIVER_STRUCTURED_LIGHT_GLSL}
 ${CORRIDOR_PROBE_RING_GLSL}
+${SKYRIVER_FIXTURE_LIGHT_GLSL}
+${SKYRIVER_VOLUMETRIC_SURFACE_GLSL}
 ` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
 #include <color_fragment>
@@ -3747,7 +3755,9 @@ if (vTrafficLamp < 0.5 && clearcoatFade > 0.001) {
   vec3 envSky = (vec3(0.018, 0.036, 0.065) * skyZenith + (vec3(0.032, 0.062, 0.110) + uProbeL0 * 1.4) * skyHorizon) * skySlit;
   float decalGloss = (1.0 + carDecalMask * 0.35 - carArmorPlateMask * 0.45) * (1.0 - carSeamMask * 0.75);
   vec3 carClearcoat = (envSky + canyonWallEnv) * decalGloss * roofUp * (0.20 + carGrazing * 0.54) * clearcoatFade;
-  diffuseColor.rgb += carClearcoat * (1.0 - vTrafficGlass * 0.65);
+  vec3 carFixturePool = fixtureSurfaceLight(vTrafficWorld, carNormal) * uEnvBeamGain * (0.38 + carGrazing * 0.32) * clearcoatFade;
+  vec3 carHazeRim = uEnvDistrictTint * (uEnvScatterGain * 0.018 * carGrazing * roofUp * clearcoatFade);
+  diffuseColor.rgb += (carClearcoat + carFixturePool + carHazeRim) * (1.0 - vTrafficGlass * 0.65);
 }
 if (vTrafficGlass > 0.5) {
   vec3 paneNormal = carNormal;
@@ -3780,7 +3790,7 @@ if (vTrafficGlass > 0.5) {
       .replace('#include <common>', '#include <common>\nvarying float vHullFade;\nfloat skyriverIgn(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (vHullFade <= 0.0) discard;\n  if (skyriverIgn(gl_FragCoord.xy) > vHullFade) discard;');
   };
-  carMaterial.customProgramCacheKey = () => 'skyriver-hull-individuality-v10';
+  carMaterial.customProgramCacheKey = () => 'skyriver-hull-individuality-v11';
 
   const archetypeBuilds: MeshBuild[] = [buildCab(), buildInterceptor(), buildCommuter(), buildVan(), buildBus(), buildFlatbed()];
   const archetypeLabels: string[] = ['cab', 'interceptor', 'commuter', 'van', 'bus', 'flatbed'];

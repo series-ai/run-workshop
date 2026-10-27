@@ -16,6 +16,8 @@
 import type { Object3D } from 'three';
 import type { ImpostorPlacement } from './trafficStreams';
 import type { CorridorProbeRing } from './structureMaterial.js';
+import type { SkyriverFixtureLightUniforms } from './fixtureLighting';
+import type { SkyriverVolumetricEnvironment } from './volumetricLight';
 
 /**
  * Sim tick rate, hertz. Mirrors the `tickRate: 30` in the runtime identity (src/sim/identity.ts).
@@ -129,6 +131,10 @@ export interface SkyriverTrafficOptions {
   readonly bounds?: TrafficBounds;
   /** Optional 1-D corridor probe ring for ambient and bounce lighting. */
   readonly probeRing?: CorridorProbeRing;
+  /** Optional shared searchlight fixture uniforms. */
+  readonly fixtureLights?: SkyriverFixtureLightUniforms;
+  /** Optional shared volumetric environment uniforms. */
+  readonly volumetricEnv?: SkyriverVolumetricEnvironment;
 }
 
 export type TrafficAdmissionBlockedReason = 'camera-unbound' | 'anchor-cohort-entry-unsupported' | 'no-hidden-route-point' | 'entry-budget-pending' | 'own-pose-visible';

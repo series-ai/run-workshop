@@ -30,6 +30,15 @@ import {
   type SkyriverMutableBeamRecord,
 } from './atmosphere';
 import type { SkyriverLightSource, SkyriverTrimSourceTermId } from './city';
+import {
+  SKYRIVER_SCATTER_SPHERE_SR,
+  skyriverScatterResponse,
+} from './volumetricLight';
+
+export {
+  SKYRIVER_SCATTER_SPHERE_SR,
+  skyriverScatterResponse,
+} from './volumetricLight';
 
 /** The marcher's uniform array length. Ten actual nearby sources, as the R23 brief requires. */
 export const SKYRIVER_RENDER_LIGHT_LIMIT = 10;
@@ -73,41 +82,6 @@ export const SKYRIVER_TRIM_SOURCE_COEFFICIENTS: Readonly<Record<SkyriverTrimSour
 });
 
 // --- the source-to-scatter unit proxy ----------------------------------------------------------
-
-/**
- * Steradians in a full sphere. The one constant the scatter proxy is normalised by.
- *
- * Exported so the GLSL twin in `volumeFog.ts` is generated from this same value and the two cannot
- * drift apart. See `SKYRIVER_SCATTER_RESPONSE_GLSL`.
- */
-export const SKYRIVER_SCATTER_SPHERE_SR = 4 * Math.PI;
-
-/**
- * The spatial scatter response of one source at one world distance.
- *
- * Units. `litAreaM2` is square metres of actually lit emitting surface; `distanceM` is metres of
- * world distance; the quotient is dimensionless. It reads as the share of the sphere around the
- * sample that the lit area subtends. It is a bounded geometric proxy, NOT a photometric
- * measurement: the source carries no SI radiometric unit, nothing here is calibrated against a
- * luminance meter, and the proxy has no orientation term, so a sample behind a one-sided facade
- * still receives its response.
- *
- * The two properties it exists for:
- *   - Bounded. 1 at zero distance, falling monotonically, so a sample beside a source receives the
- *     source's own emission and never a multiple of it.
- *   - Area-driven. Far away it goes as `litArea / (4 pi d^2)`, so a large lit facade reaches
- *     further than a small one on its own geometry, with no range clamp to fake the difference.
- *
- * `litArea / (litArea + 4 pi d^2)` is the same curve as `1 / (1 + (d / r)^2)` with
- * `r = skyriverScatterRadiusM(litArea)`. The area form is the one the shader runs, because it keeps
- * the unit visible where it is used.
- */
-export function skyriverScatterResponse(litAreaM2: number, distanceM: number): number {
-  const area = Math.max(0, litAreaM2);
-  const distance = Math.max(0, distanceM);
-  const denominator = area + SKYRIVER_SCATTER_SPHERE_SR * distance * distance;
-  return denominator > 0 ? area / denominator : 0;
-}
 
 /** Half-response distance of that proxy, metres: `sqrt(litArea / 4 pi)`. Derived, never a knob. */
 export function skyriverScatterRadiusM(litAreaM2: number): number {
