@@ -2,7 +2,7 @@
   "schema": "touch/presentation-source-successor/v1",
   "family": "touch-controls",
   "priorDigest": "6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8",
-  "currentDigest": "5c354d1d26c3cd6ad5ad277c80d4ef5dae21157c4756e7fee0bfeffba00113ee",
+  "currentDigest": "3cbebdac40df48b37ba1c2aac0427b30fe578dde7a189994865451b166006fd0",
   "currentRecordCount": 92,
   "declaration": {
     "family": "touch-controls",
@@ -64,8 +64,8 @@
     },
     {
       "path": "node_modules/@series-inc/rundot-syncplay/dist/index.js",
-      "sha256": "9e1f894438d211c2262aa97ec3ffb79085379bfad5c483aa3a5870df72176552",
-      "byteLength": 9550
+      "sha256": "b747799a80f41536277d0995b08def241790c61d929f9b13b85c63d9fc043e20",
+      "byteLength": 9610
     },
     {
       "path": "node_modules/@series-inc/rundot-syncplay/dist/math.js",
@@ -84,7 +84,7 @@
     },
     {
       "path": "node_modules/@series-inc/rundot-syncplay/package.json",
-      "sha256": "ebace9d7c542fe5512c70dc90fa5069512dda3e12aaa22d05552cd599e29f979",
+      "sha256": "cb53c96fa6f2acdbfba5d1c282e04d2c8b8010190cf80449ca8d9dbfdfbbaad1",
       "byteLength": 26837
     },
     {
@@ -94,7 +94,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "0f1952ae545710c88a343522233f88d8e95878b4f621ad43ff8248fda6f66a05",
+      "sha256": "1bb43459cef7bcfd4eb7e1d862b9a8ff31c500d7e3ca78336d887fe924280020",
       "byteLength": 723
     },
     {
@@ -384,7 +384,7 @@
     },
     {
       "path": "src/sim/module-manifest.ts",
-      "sha256": "7e96ae0c0624db169e4fd872e789f20acc03790a2da997acde5713642024606f",
+      "sha256": "39367978d646725aff2b16e4641bae326af8482b949872da958b41705933203e",
       "byteLength": 5797
     },
     {
@@ -469,8 +469,8 @@
     },
     {
       "path": "src/world/flightBounds.ts",
-      "sha256": "9c3f33036182e8ffcfa2ff2cfacde0ab08c178793a5ffb55a65ea188344c339b",
-      "byteLength": 8170
+      "sha256": "3968287d5a17a8aa79c88bdd379988cc1159930c935f8daf93f27c647d8ba335",
+      "byteLength": 7991
     },
     {
       "path": "src/world/greebleKit.ts",
@@ -494,8 +494,8 @@
     },
     {
       "path": "src/world/solidQuery.ts",
-      "sha256": "bdf7acfd61d08a2c4dca90ee7002eb839a7aacc51daca90fe17cd91d61dd5974",
-      "byteLength": 17470
+      "sha256": "6c89e5f6a30da454f5332ac21110d94a31c040dd7e39cc4ce392d34a968accaa",
+      "byteLength": 17402
     },
     {
       "path": "src/world/solids.ts",

@@ -24,7 +24,7 @@
  */
 import {
   nearestPeriodicRenderImage,
-  unwrapPeriodicRenderPolyline,
+  periodicDomainSpans,
   type PeriodicDomainXZ,
 } from '@series-inc/rundot-syncplay';
 import { AFFINE_STRIDE, createAffineBox, readAffineBox, type AffineBox } from './affine';
@@ -205,7 +205,7 @@ export function createSkyriverSolidQuery(
         maxZ: periodicDomain.maxZ,
       })
     : undefined;
-  const spans = domain !== undefined ? (unwrapPeriodicRenderPolyline([], domain), { spanX: domain.maxX - domain.minX, spanZ: domain.maxZ - domain.minZ }) : undefined;
+  const spans = domain !== undefined ? periodicDomainSpans(domain, 'createSkyriverSolidQuery') : undefined;
   const matrices = new Float32Array(components.length * AFFINE_STRIDE);
   for (let i = 0; i < components.length; i += 1) {
     const matrix = components[i]!.matrix;

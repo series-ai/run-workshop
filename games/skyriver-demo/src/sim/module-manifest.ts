@@ -48,12 +48,12 @@ export const SKYRIVER_SIM_MODULE_MANIFEST: readonly SkyriverModuleDigest[] = Obj
   Object.freeze({ path: 'world/componentKind.ts', digest: '015e87a8f9105a82c727a55f5705c9b56259af4daae977ee5e1cba1faef00252' }),
   Object.freeze({ path: 'world/contactRadii.ts', digest: '34f9c6ef3995bff6bcadb00730815d2bb0dbd6dabe917e294dbcd100bc862608' }),
   Object.freeze({ path: 'world/corridor.ts', digest: '3f899030c4d61cbc52de242e19255347eac4077165d1ab4dd6700c8f3a804cd5' }),
-  Object.freeze({ path: 'world/flightBounds.ts', digest: '9c3f33036182e8ffcfa2ff2cfacde0ab08c178793a5ffb55a65ea188344c339b' }),
+  Object.freeze({ path: 'world/flightBounds.ts', digest: '3968287d5a17a8aa79c88bdd379988cc1159930c935f8daf93f27c647d8ba335' }),
   Object.freeze({ path: 'world/greebleKit.ts', digest: 'a6d8800e7479b53ea37be4d1e9db4268ab686df9e105affe6210b89819f279f0' }),
   Object.freeze({ path: 'world/layout.ts', digest: '1217729048d1f6f34b71bde9afc52d0f767ac2dbc0710a196d8c4a1fe24812aa' }),
   Object.freeze({ path: 'world/pinnedMath.ts', digest: 'cc7f216a1ebd437f0bee808777e56e265d1b99b348e01965446b92e8ad5f5444' }),
   Object.freeze({ path: 'world/signAtlasLayout.ts', digest: 'd0492f7231cf8c110ff5e3e9c7a178d64ada73ac2ecc0487f142cc973d613760' }),
-  Object.freeze({ path: 'world/solidQuery.ts', digest: 'bdf7acfd61d08a2c4dca90ee7002eb839a7aacc51daca90fe17cd91d61dd5974' }),
+  Object.freeze({ path: 'world/solidQuery.ts', digest: '6c89e5f6a30da454f5332ac21110d94a31c040dd7e39cc4ce392d34a968accaa' }),
   Object.freeze({ path: 'world/solids.ts', digest: 'e3d1176305413b2dfa404bb9e33b020c1c3d63b9912794f37a9a94585c3b9d7f' }),
 ]);
 
@@ -63,5 +63,5 @@ export const SKYRIVER_RUNTIME_IDENTITY: KinetixRuntimeIdentity = Object.freeze({
   inputSchemaId: '7fdd7f2c1569174475f2d75fc26f199ff0166a60c39ddaf881ec226ce3f19910',
   stateSchemaId: '56ef42d13e93a47ee625b50e21161614d02ecd10df0b5f548d52f2ce4a6521b2',
   deterministicVersion: 'syncplay-6.0.0-rc.51-skyriver-3',
-  engineIdentityHash: '05a7ae6fa8f2b33913fae75a6da9488c133179cffb005a4dfdb5f92ab5972192',
+  engineIdentityHash: '4a30a44916a6e8ea01fd959384f1e32674ccbcdb4a98aaa7a44ee8fc734c7c8c',
 });
