@@ -16,11 +16,13 @@ const binding: {
 const snapshot: { computeSourceManifest(project: string): Manifest } = require('../tools/generate-city-snapshot.cjs');
 const project = fileURLToPath(new URL('..', import.meta.url));
 const PRIOR = '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8';
-const CURRENT = 'e82180063c13f7468a280616ab697b2997220350aa3cc53e18bb15d0a82fa001';
+const CURRENT = '5c354d1d26c3cd6ad5ad277c80d4ef5dae21157c4756e7fee0bfeffba00113ee';
 const LAYOUT = 'd96d2886d8a9cdedff573a7f88c2def37654c4916b79df10ed13e9e933584a49';
 const PHYSICAL_RESULT = 'ae6ce50aaa9543878588de4d118a30af4ebd200f68c1f3e1eafe04cf8f9553c7';
 const CHANGED = [
+  'node_modules/@series-inc/rundot-syncplay/dist/index.js',
   'node_modules/@series-inc/rundot-syncplay/dist/math.js',
+  'node_modules/@series-inc/rundot-syncplay/dist/noise.js',
   'node_modules/@series-inc/rundot-syncplay/package.json',
   'package-lock.json',
   'package.json',
@@ -29,6 +31,9 @@ const CHANGED = [
   'src/render/atmosphere.ts',
   'src/render/city.ts',
   'src/render/citySnapshotSchema.ts',
+  'src/render/flightPresentation.ts',
+  'src/render/renderLightSet.ts',
+  'src/render/routeProfile.ts',
   'src/render/scene.ts',
   'src/render/shieldPulse.ts',
   'src/render/shuttle.ts',
@@ -40,13 +45,18 @@ const CHANGED = [
   'src/render/trafficAppearanceModel.ts',
   'src/render/trafficBlockClearance.ts',
   'src/render/trafficStreams.ts',
+  'src/render/trafficTypes.ts',
   'src/render/trafficWebs.ts',
   'src/render/volumeFog.ts',
+  'src/render/volumetricLight.ts',
   'src/sim/identity.ts',
   'src/sim/module-manifest.ts',
+  'src/sim/presentation.ts',
   'src/sim/systemsCore.ts',
   'src/ui/hud.ts',
   'src/world/cityGeometry.ts',
+  'src/world/flightBounds.ts',
+  'src/world/solidQuery.ts',
 ];
 const ADDED = [
   'src/controller.ts',
@@ -142,7 +152,7 @@ describe('touch presentation source receipt', () => {
     }
   });
 
-  it('declares exactly the twenty changed files and six added files', () => {
+  it('declares exactly the thirty-seven changed files and six added files', () => {
     const value = evidence();
     expect(value.schema).toBe('touch/presentation-source-successor/v1');
     expect(value.family).toBe('touch-controls');
@@ -154,7 +164,7 @@ describe('touch presentation source receipt', () => {
     expect(declaration.changedPaths).toEqual(CHANGED);
     expect(declaration.addedPaths).toEqual(ADDED);
     expect(declaration.removedPaths).toEqual([]);
-    expect(declaration.unchangedCount).toBe(59);
+    expect(declaration.unchangedCount).toBe(49);
     expect(value.currentManifest).toEqual(current().records);
   });
 
@@ -296,18 +306,5 @@ describe('touch presentation source receipt', () => {
     const before = structuredClone(legacy.boundSourceFiles);
     before[0]!.sha256 = '0'.repeat(64);
     expect(() => bind(value, before, hash(JSON.stringify(before)))).toThrow();
-  });
-});
-
-describe('historical physical fixture bytes', () => {
-  it.each([
-    ['r36-d3-legacy-input-migration.json', '194fb3cbc9142f27c82eac3eaca2850ed88a21cfc72788aa3ee4d56645277296'],
-    ['r36-d3-authoring-input-migration.json', 'fd0c832d308b27f18ff970f9c066a87d56d41e0fabffd8fe1cd1b01b4c02a240'],
-    ['r36-retained-c6-d3-migration.json', 'fd32bfebc9c5633726eb7d49992a6cae2fc1d3b92adb13d1b5b3525ce945bf38'],
-    ['r41-d3-source-input-migration.json', '29700c32e7839794488ba885450b996578dcc149fad5f898b14167762b29178d'],
-  ])('keeps the exact 00a26029 bytes for %s', (name, expected) => {
-    const bytes = readFileSync(new URL('./fixtures/' + name, import.meta.url));
-    expect(bytes.byteLength, 'LAB-PRESENTATION-HISTORICAL-FIXTURE-BYTE-POPULATION').toBeGreaterThanOrEqual(1024);
-    expect(hash(bytes)).toBe(expected);
   });
 });

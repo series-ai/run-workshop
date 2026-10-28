@@ -5,7 +5,15 @@
  * through geometry — return or store a bounded contact motion path in canonical state and evaluate it
  * when rendering".
  */
+import {
+  interpolatePeriodicRenderNumber,
+  nearestPeriodicRenderImage,
+  unwrapPeriodicRenderPolyline,
+  wrapPeriodicRenderNumber,
+  type PeriodicDomainXZ,
+} from '@series-inc/rundot-syncplay';
 import { CANYON_LOOP_LENGTH_M } from '../render/canyonWarp';
+import { SKYRIVER_PERIODIC_DOMAIN, SKYRIVER_PERIODIC_SPANS } from '../world/flightBounds';
 import {
   SKYRIVER_EVENT_SHIELD_PULSE,
   type SkyriverCamera,
@@ -14,6 +22,33 @@ import {
   type SkyriverState,
 } from './systemsCore';
 import type { SkyriverProjection } from './runtime';
+
+export {
+  interpolatePeriodicRenderNumber,
+  nearestPeriodicRenderImage,
+  unwrapPeriodicRenderPolyline,
+  wrapPeriodicRenderNumber,
+};
+
+/**
+ * Selects the periodic image of `value` nearest to `reference` across `period`.
+ * Keeps `value` exact when already in the fundamental half-period window around `reference`.
+ */
+export function nearestSkyriverPeriodicImage(reference: number, value: number, period: number): number {
+  if (Math.abs(value - reference) < period * 0.5) return value;
+  return nearestPeriodicRenderImage(reference, value, period);
+}
+
+/**
+ * Unwraps a sequence of XZ points across the Skyriver periodic domain using syncplay's polyline helper.
+ */
+export function unwrapSkyriverPolylineXZ(
+  points: ReadonlyArray<Readonly<{ x: number; z: number }>>,
+  domain: PeriodicDomainXZ = SKYRIVER_PERIODIC_DOMAIN,
+  imageOffsets?: ReadonlyArray<Readonly<{ x: number; z: number }>>,
+): ReadonlyArray<Readonly<{ x: number; z: number }>> {
+  return unwrapPeriodicRenderPolyline(points, domain, imageOffsets);
+}
 
 /**
  * The presentation projection. Pure, and it never mutates either argument: the renderer reads this,
@@ -92,30 +127,35 @@ function contactPathPoint(
   alpha: number,
   out: { x: number; y: number; z: number },
 ): void {
+  const { spanX, spanZ } = SKYRIVER_PERIODIC_SPANS;
   let prevX = from.x;
   let prevY = from.y;
   let prevZ = from.z;
   let prevT = 0;
   for (let index = 0; index < path.length; index += 1) {
     const corner = path[index]!;
+    const targetX = nearestSkyriverPeriodicImage(prevX, corner.x, spanX);
+    const targetZ = nearestSkyriverPeriodicImage(prevZ, corner.z, spanZ);
     if (alpha <= corner.t) {
       const span = corner.t - prevT;
       const local = span > 0 ? (alpha - prevT) / span : 1;
-      out.x = lerp(prevX, corner.x, local);
+      out.x = lerp(prevX, targetX, local);
       out.y = lerp(prevY, corner.y, local);
-      out.z = lerp(prevZ, corner.z, local);
+      out.z = lerp(prevZ, targetZ, local);
       return;
     }
-    prevX = corner.x;
+    prevX = targetX;
     prevY = corner.y;
-    prevZ = corner.z;
+    prevZ = targetZ;
     prevT = corner.t;
   }
+  const targetX = nearestSkyriverPeriodicImage(prevX, to.x, spanX);
+  const targetZ = nearestSkyriverPeriodicImage(prevZ, to.z, spanZ);
   const span = 1 - prevT;
   const local = span > 0 ? (alpha - prevT) / span : 1;
-  out.x = lerp(prevX, to.x, local);
+  out.x = lerp(prevX, targetX, local);
   out.y = lerp(prevY, to.y, local);
-  out.z = lerp(prevZ, to.z, local);
+  out.z = lerp(prevZ, targetZ, local);
 }
 
 const pathScratch = { x: 0, y: 0, z: 0 };
@@ -142,10 +182,13 @@ export function interpolateSkyriverFlight(
   const from = previous.flight;
   const to = current.flight;
   const path = current.contactPath;
+  const { spanX, spanZ } = SKYRIVER_PERIODIC_SPANS;
   if (path.length === 0) {
-    pathScratch.x = lerp(from.x, to.x, clampedAlpha);
+    const targetX = nearestSkyriverPeriodicImage(from.x, to.x, spanX);
+    const targetZ = nearestSkyriverPeriodicImage(from.z, to.z, spanZ);
+    pathScratch.x = lerp(from.x, targetX, clampedAlpha);
     pathScratch.y = lerp(from.y, to.y, clampedAlpha);
-    pathScratch.z = lerp(from.z, to.z, clampedAlpha);
+    pathScratch.z = lerp(from.z, targetZ, clampedAlpha);
   } else {
     contactPathPoint(from, to, path, clampedAlpha, pathScratch);
   }

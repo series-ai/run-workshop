@@ -340,11 +340,11 @@ export function wrapRouteU(u: number): number {
 }
 
 function sinTurns(turns: number): number {
-  return math.sinTurns(math.wrapTurns(Math.round(turns * FIXED_SCALE))) / FIXED_SCALE;
+  return math.sinTurns(math.wrapPeriodic(Math.round(turns * FIXED_SCALE), 0, FIXED_SCALE)) / FIXED_SCALE;
 }
 
 function cosTurns(turns: number): number {
-  return math.cosTurns(math.wrapTurns(Math.round(turns * FIXED_SCALE))) / FIXED_SCALE;
+  return math.cosTurns(math.wrapPeriodic(Math.round(turns * FIXED_SCALE), 0, FIXED_SCALE)) / FIXED_SCALE;
 }
 
 /**

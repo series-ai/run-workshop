@@ -73,9 +73,8 @@ ${SKYRIVER_VOLUME_DENSITY_GLSL}
       float atriumPhase = abs( fract( heightFrac * 3.0 + 0.22 ) - 0.5 );
       float skyLobby = step( atriumPhase, 0.042 ) * smoothstep( 0.14, 0.88, heightFrac ) * ( 1.0 - structuralBand );
       float mechAbove = step( 0.042, atriumPhase ) * ( 1.0 - step( 0.075, atriumPhase ) ) * smoothstep( 0.14, 0.88, heightFrac );
-      lit = max( lit, skyLobby * step( 0.16, paneHash ) * zoneLit * paneStepMask );
       lit *= 1.0 - mechAbove;
-      brightness *= 1.0 + skyLobby * 0.45;
+      brightness *= 1.0 + skyLobby * 0.28;
       archShadow = mechAbove * 0.42 * archDetail;
       archFarOcc = 1.05;
     } else if ( archStyle < 2.5 ) {
@@ -99,8 +98,8 @@ ${SKYRIVER_VOLUME_DENSITY_GLSL}
       sd = mix( sd, 1.0, stonePier * archDetail );
       glass *= 1.0 - stonePier * archDetail;
       halo *= 1.0 - stonePier * archDetail;
-      lit = max( lit * ( 1.0 - stonePier ), crownGallery * step( 0.22, paneHash ) * ( 1.0 - structuralBand ) * paneStepMask );
-      brightness *= 1.0 + crownGallery * 0.38;
+      lit *= 1.0 - stonePier;
+      brightness *= 1.0 + crownGallery * 0.25;
       archShadow = stonePier * 0.38 * archDetail;
       archFarOcc = 0.76;
     } else {

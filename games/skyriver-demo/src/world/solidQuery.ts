@@ -22,6 +22,11 @@
  * the hot path. No public typed view onto the physics data exists, so a caller holding the authority
  * cannot change what the simulation collides with after the session config is built.
  */
+import {
+  nearestPeriodicRenderImage,
+  unwrapPeriodicRenderPolyline,
+  type PeriodicDomainXZ,
+} from '@series-inc/rundot-syncplay';
 import { AFFINE_STRIDE, createAffineBox, readAffineBox, type AffineBox } from './affine';
 import {
   AFFINE_FEATURE_INTERIOR,
@@ -120,6 +125,7 @@ export interface SkyriverSolidQuery {
   readonly digest: string;
   readonly componentCount: number;
   readonly components: readonly SkyriverSolidComponent[];
+  readonly periodicDomain?: PeriodicDomainXZ;
   /**
    * Earliest contact of a sphere of `radius` swept from (x0,y0,z0) to (x1,y1,z1), or null when that
    * motion is clear. The result object is reused; copy what you need before the next call.
@@ -188,8 +194,18 @@ export function buildSkyriverSolidIndex(components: readonly SkyriverSolidCompon
 export function createSkyriverSolidQuery(
   components: readonly SkyriverSolidComponent[],
   digest = '',
+  periodicDomain?: PeriodicDomainXZ,
 ): SkyriverSolidQuery {
   if (components.length === 0) fail('SKYRIVER_SOLIDS_EMPTY');
+  const domain = periodicDomain !== undefined
+    ? Object.freeze({
+        minX: periodicDomain.minX,
+        maxX: periodicDomain.maxX,
+        minZ: periodicDomain.minZ,
+        maxZ: periodicDomain.maxZ,
+      })
+    : undefined;
+  const spans = domain !== undefined ? (unwrapPeriodicRenderPolyline([], domain), { spanX: domain.maxX - domain.minX, spanZ: domain.maxZ - domain.minZ }) : undefined;
   const matrices = new Float32Array(components.length * AFFINE_STRIDE);
   for (let i = 0; i < components.length; i += 1) {
     const matrix = components[i]!.matrix;
@@ -209,12 +225,10 @@ export function createSkyriverSolidQuery(
     x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, interior: false,
   };
 
-  function collect(
+  function collectBoxRange(
     minX: number, minY: number, minZ: number,
     maxX: number, maxY: number, maxZ: number,
   ): void {
-    candidateCount = 0;
-    epoch += 1;
     const gx0 = Math.max(0, Math.min(index.cellsX - 1, Math.floor((minX - index.originX) / index.cellSizeM)));
     const gx1 = Math.max(0, Math.min(index.cellsX - 1, Math.floor((maxX - index.originX) / index.cellSizeM)));
     const gz0 = Math.max(0, Math.min(index.cellsZ - 1, Math.floor((minZ - index.originZ) / index.cellSizeM)));
@@ -240,18 +254,54 @@ export function createSkyriverSolidQuery(
     }
   }
 
+  function collect(
+    minX: number, minY: number, minZ: number,
+    maxX: number, maxY: number, maxZ: number,
+  ): void {
+    candidateCount = 0;
+    epoch += 1;
+    if (spans === undefined || domain === undefined) {
+      collectBoxRange(minX, minY, minZ, maxX, maxY, maxZ);
+      return;
+    }
+    const midX = 0.5 * (minX + maxX);
+    const midZ = 0.5 * (minZ + maxZ);
+    const halfX = 0.5 * (maxX - minX);
+    const halfZ = 0.5 * (maxZ - minZ);
+    const domainMidX = 0.5 * (domain.minX + domain.maxX);
+    const domainMidZ = 0.5 * (domain.minZ + domain.maxZ);
+    const baseX = nearestPeriodicRenderImage(domainMidX, midX, spans.spanX);
+    const baseZ = nearestPeriodicRenderImage(domainMidZ, midZ, spans.spanZ);
+    for (let kz = -1; kz <= 1; kz += 1) {
+      const zLo = baseZ + kz * spans.spanZ - halfZ;
+      const zHi = baseZ + kz * spans.spanZ + halfZ;
+      if (zHi < index.originZ || zLo > index.originZ + index.cellsZ * index.cellSizeM) continue;
+      for (let kx = -1; kx <= 1; kx += 1) {
+        const xLo = baseX + kx * spans.spanX - halfX;
+        const xHi = baseX + kx * spans.spanX + halfX;
+        if (xHi < index.originX || xLo > index.originX + index.cellsX * index.cellSizeM) continue;
+        collectBoxRange(xLo, minY, zLo, xHi, maxY, zHi);
+      }
+    }
+    if (candidateCount > 1) {
+      candidateIds.subarray(0, candidateCount).sort();
+    }
+  }
+
   function sweep(
     x0: number, y0: number, z0: number,
     x1: number, y1: number, z1: number,
     radius: number,
   ): SkyriverSolidContact | null {
     if (!(radius > 0)) fail('SKYRIVER_SOLID_RADIUS_INVALID');
-    const dx = x1 - x0;
+    const dx = spans !== undefined ? nearestPeriodicRenderImage(x0, x1, spans.spanX) - x0 : x1 - x0;
     const dy = y1 - y0;
-    const dz = z1 - z0;
+    const dz = spans !== undefined ? nearestPeriodicRenderImage(z0, z1, spans.spanZ) - z0 : z1 - z0;
+    const endX = x0 + dx;
+    const endZ = z0 + dz;
     collect(
-      Math.min(x0, x1) - radius, Math.min(y0, y1) - radius, Math.min(z0, z1) - radius,
-      Math.max(x0, x1) + radius, Math.max(y0, y1) + radius, Math.max(z0, z1) + radius,
+      Math.min(x0, endX) - radius, Math.min(y0, y1) - radius, Math.min(z0, endZ) - radius,
+      Math.max(x0, endX) + radius, Math.max(y0, y1) + radius, Math.max(z0, endZ) + radius,
     );
     let bestT = 1;
     let bestComponent = -1;
@@ -262,7 +312,9 @@ export function createSkyriverSolidQuery(
     for (let slot = 0; slot < candidateCount; slot += 1) {
       const componentIndex = candidateIds[slot]!;
       readAffineBox(matrices, componentIndex * AFFINE_STRIDE, box);
-      if (!sweepSphereAffineBox(box, x0, y0, z0, dx, dy, dz, radius, bestT, hit)) continue;
+      const qx0 = spans !== undefined ? nearestPeriodicRenderImage(box.cx, x0, spans.spanX) : x0;
+      const qz0 = spans !== undefined ? nearestPeriodicRenderImage(box.cz, z0, spans.spanZ) : z0;
+      if (!sweepSphereAffineBox(box, qx0, y0, qz0, dx, dy, dz, radius, bestT, hit)) continue;
       const id = components[componentIndex]!.id;
       // Fixed tie order: earliest fraction, then lowest component id, then lowest feature index.
       if (bestComponent >= 0 && hit.t === bestT) {
@@ -306,7 +358,9 @@ export function createSkyriverSolidQuery(
       // same way.
       for (let slot = 0; slot < candidateCount; slot += 1) {
         readAffineBox(matrices, candidateIds[slot]! * AFFINE_STRIDE, box);
-        affineBoxClosest(box, out.x, out.y, out.z, closest);
+        const qx = spans !== undefined ? nearestPeriodicRenderImage(box.cx, out.x, spans.spanX) : out.x;
+        const qz = spans !== undefined ? nearestPeriodicRenderImage(box.cz, out.z, spans.spanZ) : out.z;
+        affineBoxClosest(box, qx, out.y, qz, closest);
         if (closest.depth <= 0 && closest.distance >= radius) continue;
         const push = closest.depth > 0
           ? closest.depth + radius + CONTACT_EPSILON_M
@@ -328,7 +382,9 @@ export function createSkyriverSolidQuery(
     let best = Infinity;
     for (let slot = 0; slot < candidateCount; slot += 1) {
       readAffineBox(matrices, candidateIds[slot]! * AFFINE_STRIDE, box);
-      affineBoxClosest(box, x, y, z, closest);
+      const qx = spans !== undefined ? nearestPeriodicRenderImage(box.cx, x, spans.spanX) : x;
+      const qz = spans !== undefined ? nearestPeriodicRenderImage(box.cz, z, spans.spanZ) : z;
+      affineBoxClosest(box, qx, y, qz, closest);
       const distance = closest.depth > 0 ? -closest.depth : closest.distance;
       if (distance < best) best = distance;
     }
@@ -339,6 +395,7 @@ export function createSkyriverSolidQuery(
     digest,
     componentCount: components.length,
     components,
+    ...(domain !== undefined ? { periodicDomain: domain } : {}),
     sweep,
     resolve,
     gap,

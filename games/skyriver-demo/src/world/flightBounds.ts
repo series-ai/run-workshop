@@ -26,6 +26,7 @@
  * same defect as a collision set that excludes the city. So the ceiling comes from the drawn
  * population's own vertical extent instead.
  */
+import { unwrapPeriodicRenderPolyline, type PeriodicDomainXZ } from '@series-inc/rundot-syncplay';
 import { CANYON_LOOP_LENGTH_M, warpCanyon, type WarpOut } from '../render/canyonWarp';
 import { autopilotTrackPose, type TrackPose } from '../render/routeProfile';
 import { SKYRIVER_PRESENTED_MAX_HEIGHT_M } from './layout';
@@ -44,6 +45,9 @@ export const CROWN_KIT_MAX_M = 1400;
 
 /** Sample pitch of the centreline sweep, metres. */
 const SWEEP_STEP_M = 1;
+
+/** Cell pitch alignment for periodic spatial grids, metres. */
+const PERIODIC_GRID_CELL_M = 256;
 
 export interface SkyriverBounds {
   readonly minX: number;
@@ -96,6 +100,14 @@ function sweepRoute(): SkyriverRouteExtent {
   return Object.freeze({ samples, minX, maxX, minY, maxY, minZ, maxZ });
 }
 
+function verifiedPeriodicSpans(domain: PeriodicDomainXZ): Readonly<{ spanX: number; spanZ: number }> {
+  unwrapPeriodicRenderPolyline([], domain);
+  return Object.freeze({
+    spanX: domain.maxX - domain.minX,
+    spanZ: domain.maxZ - domain.minZ,
+  });
+}
+
 /** The loop centreline's world sweep. Exposed so a check can show where the bounds came from. */
 export const SKYRIVER_CENTRELINE_EXTENT: SkyriverBounds = sweepCentreline();
 
@@ -117,6 +129,32 @@ export const SKYRIVER_FLIGHT_BOUNDS: SkyriverBounds = Object.freeze({
   minZ: Math.floor(SKYRIVER_CENTRELINE_EXTENT.minZ) - CITY_CANYON_HALF_WIDTH_M,
   maxZ: Math.ceil(SKYRIVER_CENTRELINE_EXTENT.maxZ) + CITY_CANYON_HALF_WIDTH_M,
 });
+
+/** Horizontal periodic domain matching the flyable XZ bounds. */
+export const SKYRIVER_PERIODIC_DOMAIN: PeriodicDomainXZ = Object.freeze({
+  minX: SKYRIVER_FLIGHT_BOUNDS.minX,
+  maxX: SKYRIVER_FLIGHT_BOUNDS.maxX,
+  minZ: SKYRIVER_FLIGHT_BOUNDS.minZ,
+  maxZ: SKYRIVER_FLIGHT_BOUNDS.maxZ,
+});
+
+/** Verified positive spans of the horizontal periodic domain. */
+export const SKYRIVER_PERIODIC_SPANS: Readonly<{ spanX: number; spanZ: number }> = verifiedPeriodicSpans(
+  SKYRIVER_PERIODIC_DOMAIN,
+);
+
+/** Cell-aligned horizontal periodic domain for 256 m spatial grids. */
+export const SKYRIVER_GRID_PERIODIC_DOMAIN: PeriodicDomainXZ = Object.freeze({
+  minX: Math.floor(SKYRIVER_FLIGHT_BOUNDS.minX / PERIODIC_GRID_CELL_M) * PERIODIC_GRID_CELL_M,
+  maxX: Math.ceil(SKYRIVER_FLIGHT_BOUNDS.maxX / PERIODIC_GRID_CELL_M) * PERIODIC_GRID_CELL_M,
+  minZ: Math.floor(SKYRIVER_FLIGHT_BOUNDS.minZ / PERIODIC_GRID_CELL_M) * PERIODIC_GRID_CELL_M,
+  maxZ: Math.ceil(SKYRIVER_FLIGHT_BOUNDS.maxZ / PERIODIC_GRID_CELL_M) * PERIODIC_GRID_CELL_M,
+});
+
+/** Verified positive spans of the cell-aligned horizontal periodic domain. */
+export const SKYRIVER_GRID_PERIODIC_SPANS: Readonly<{ spanX: number; spanZ: number }> = verifiedPeriodicSpans(
+  SKYRIVER_GRID_PERIODIC_DOMAIN,
+);
 
 // The bounds must contain the tour, or the simulation would clamp the craft off its own route.
 if (SKYRIVER_ROUTE_EXTENT.minY < SKYRIVER_FLIGHT_BOUNDS.minY
