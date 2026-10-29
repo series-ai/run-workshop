@@ -33,6 +33,7 @@ import {
   type SkyriverPresentationChain,
 } from '../src/render/scene';
 import { SKYRIVER_SMOG_FRAGMENT_SOURCE, SKYRIVER_SMOG_HIGH_MAX } from '../src/render/smog';
+import { SkyriverBokehOutputPass } from '../src/render/bokehOutputPass';
 import { SkyriverThreeMipBloomPass } from '../src/render/threeMipBloom';
 import {
   SKYRIVER_OPAQUE_LAYER,
@@ -1897,6 +1898,52 @@ describe('R23 presented source time', () => {
       expect(skyriverSourceTimeReversed(tick, alpha, nextTick, wrapped)).toBe(false);
       tick = nextTick;
       alpha = wrapped;
+    }
+  });
+});
+
+describe('SkyriverBokehOutputPass', () => {
+  it('defaults to subtle fused mode with zero extra draws when depth is valid, and falls back cleanly without depth', () => {
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 14000);
+    const depthTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    let valid = true;
+    const pass = new SkyriverBokehOutputPass({
+      camera,
+      depthTexture: () => (valid ? depthTex : null),
+      depthValid: () => valid,
+    });
+    try {
+      pass.setSize(1280, 720);
+      expect(pass.getMode()).toBe('fused');
+      const fusedState = pass.state();
+      expect(fusedState.mode).toBe('fused');
+      expect(fusedState.extraDraws).toBe(0);
+      expect(fusedState.clearSpanM).toBe(900);
+      expect(fusedState.maxRadiusPx).toBeCloseTo(720 * 0.00257, 2);
+
+      pass.setMode('fused-medium');
+      const mediumState = pass.state();
+      expect(mediumState.extraDraws).toBe(0);
+      expect(mediumState.clearSpanM).toBe(600);
+      expect(mediumState.maxRadiusPx).toBeCloseTo(720 * 0.00403, 2);
+
+      pass.setMode('half-res');
+      expect(pass.state().extraDraws).toBe(1);
+
+      valid = false;
+      const fallbackState = pass.state();
+      expect(fallbackState.extraDraws).toBe(0);
+      expect(fallbackState.maxRadiusPx).toBe(0);
+
+      valid = true;
+      pass.setMode('fused');
+      pass.setFocus(42, 1, 10, 80, -30);
+      const boostState = pass.state();
+      expect(boostState.focusDistanceM).toBe(42);
+      expect(boostState.clearSpanM).toBe(780);
+    } finally {
+      pass.dispose();
+      depthTex.dispose();
     }
   });
 });

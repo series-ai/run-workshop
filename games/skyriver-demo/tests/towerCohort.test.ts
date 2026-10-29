@@ -143,7 +143,7 @@ describe('R41 permanent tower census', () => {
     expect(migration.summary.unexpectedVariantCount).toBe(0);
   });
 
-  it('Controls V2, controller, and touch source successor bridge: binds the preserved census to the 92-file sealed source', () => {
+  it('Controls V2, controller, and touch source successor bridge: binds the preserved census to the 93-file sealed source', () => {
     const bytes = readFileSync(new URL('../tools/render-evidence/tower-cohort.json', import.meta.url));
     expect(migration.oldCohort.sha256).toBe(hash(bytes));
     expect(migration.oldCohort.bytes).toBe(bytes.byteLength);
@@ -188,7 +188,7 @@ describe('R41 permanent tower census', () => {
     expect(migration.sealedSourceManifestDigest, 'historical sealed predecessor digest').toBe(predecessorDigest);
     for (const runtime of ['node', 'browser'] as const) {
       const currentManifest: unknown = JSON.parse(readFileSync(new URL(`../src/data/${runtime}/source-manifest.json`, import.meta.url), 'utf8'));
-      expect(currentManifest, `${runtime} source inputs include touch and controller`).toHaveLength(92);
+      expect(currentManifest, `${runtime} source inputs include touch and controller`).toHaveLength(93);
       expect(migration.boundSourceManifestDigest, `${runtime} historical predecessor digest`).toBe(predecessorDigest);
       expect(migration.sealedSourceManifestDigest, `${runtime} historical sealed predecessor digest`).toBe(predecessorDigest);
       expect(bridgePresentationSourceLineage(runtime), `${runtime} presentation source successor bridge`).toBe(migration.boundSourceManifestDigest);

@@ -16,7 +16,7 @@ const binding: {
 const snapshot: { computeSourceManifest(project: string): Manifest } = require('../tools/generate-city-snapshot.cjs');
 const project = fileURLToPath(new URL('..', import.meta.url));
 const PRIOR = '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8';
-const CURRENT = '3cbebdac40df48b37ba1c2aac0427b30fe578dde7a189994865451b166006fd0';
+const CURRENT = '971bd8e8fe5080db1600b25bb773e0ca0f46716a5eb577e9848dfef21de5c1bd';
 const LAYOUT = 'd96d2886d8a9cdedff573a7f88c2def37654c4916b79df10ed13e9e933584a49';
 const PHYSICAL_RESULT = 'ae6ce50aaa9543878588de4d118a30af4ebd200f68c1f3e1eafe04cf8f9553c7';
 const CHANGED = [
@@ -61,6 +61,7 @@ const CHANGED = [
 const ADDED = [
   'src/controller.ts',
   'src/diagnostics/frameTimeline.ts',
+  'src/render/bokehOutputPass.ts',
   'src/render/fixtureLighting.ts',
   'src/render/lightFixtures.ts',
   'src/touch.ts',
@@ -125,7 +126,7 @@ describe('touch presentation source receipt', () => {
     expect(hash(JSON.stringify(legacy.boundSourceFiles))).toBe(PRIOR);
     expect(legacy.boundSourceManifestDigest).toBe(PRIOR);
     expect(manifest.digest).toBe(CURRENT);
-    expect(manifest.records.length).toBe(92);
+    expect(manifest.records.length).toBe(93);
     expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, manifest)).not.toThrow();
     expect(bind(value)).toBe(PRIOR);
     expect(binding.assertPresentationSourceBinding(legacy.boundSourceFiles, PRIOR)).toBe(PRIOR);
@@ -152,13 +153,13 @@ describe('touch presentation source receipt', () => {
     }
   });
 
-  it('declares exactly the thirty-seven changed files and six added files', () => {
+  it('declares exactly the thirty-seven changed files and seven added files', () => {
     const value = evidence();
     expect(value.schema).toBe('touch/presentation-source-successor/v1');
     expect(value.family).toBe('touch-controls');
     expect(value.priorDigest).toBe(PRIOR);
     expect(value.currentDigest).toBe(CURRENT);
-    expect(value.currentRecordCount).toBe(92);
+    expect(value.currentRecordCount).toBe(93);
     const declaration = object(value.declaration);
     expect(declaration.family).toBe('touch-controls');
     expect(declaration.changedPaths).toEqual(CHANGED);

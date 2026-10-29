@@ -29,7 +29,11 @@
  */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import {
+  SkyriverBokehOutputPass,
+  type SkyriverDofFocusState,
+  type SkyriverDofMode,
+} from './bokehOutputPass';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
@@ -646,7 +650,7 @@ export class SkyriverScene {
   private readonly opaquePass: SkyriverOpaquePass;
   private readonly volumePass: SkyriverVolumeFogPass;
   private readonly transparentPass: SkyriverTransparentPass;
-  private readonly outputPass: OutputPass;
+  private readonly outputPass: SkyriverBokehOutputPass;
   /** Diagnostic depth-content probe. Owns its target; its draws are never normal frame draws. */
   private readonly depthProbe = new SkyriverDepthProbe();
   /** The armed in-frame depth-content probe, or null. See `armStageDepthProbe`. */
@@ -821,7 +825,11 @@ export class SkyriverScene {
     this.composer.addPass(this.transparentPass);
     this.composer.addPass(this.bloom3Pass);
     this.composer.addPass(this.bloomPass);
-    this.outputPass = new OutputPass();
+    this.outputPass = new SkyriverBokehOutputPass({
+      camera: this.camera,
+      depthTexture: () => this.depthFade.depthTexture(),
+      depthValid: () => this.depthFade.opaqueSnapshotValid(),
+    });
     this.composer.addPass(this.outputPass);
 
     this.atmosphere = new SkyriverAtmosphere({
@@ -944,7 +952,8 @@ export class SkyriverScene {
     this.volumePass.setProfile(plan.volumeProfile, plan.volumeSteps);
     this.smog.setCount(plan.clouds);
     // The volume needs the opaque depth copy whether or not the beam-fade A/B wants the fade.
-    this.depthFade.setSnapshotRequired(plan.volumePass);
+    const dofRequiresDepth = plan.opaquePass && (this.outputPass?.getMode() ?? 'off') !== 'off';
+    this.depthFade.setSnapshotRequired(plan.volumePass || dofRequiresDepth);
     return plan;
   }
 
@@ -1335,6 +1344,7 @@ export class SkyriverScene {
       await this.renderer.compileAsync(this.scene, this.camera);
       await this.volumePass.preparePrograms(this.renderer, linearTarget);
       await this.bloom3Pass.preparePrograms(this.renderer, linearTarget);
+      await this.outputPass.preparePrograms(this.renderer);
       await prepareOutputPassPrograms(this.renderer, this.outputPass);
       for (const program of this.renderer.info.programs ?? []) {
         program.getUniforms();
@@ -1345,6 +1355,32 @@ export class SkyriverScene {
   }
 
   get bloomStrength(): number { return this.bloomLevel; }
+
+  /** Set the depth-of-field bokeh output mode (`off`, `fused`, `fused-medium`, or `half-res`). */
+  setDofMode(mode: SkyriverDofMode): void {
+    this.outputPass.setMode(mode);
+    this.applyComposition();
+  }
+
+  get dofMode(): SkyriverDofMode {
+    return this.outputPass.getMode();
+  }
+
+  /** Set the camera-to-shuttle focus distance in meters, boost weight, and shuttle world position. */
+  setDofFocus(
+    focusDistanceM: number,
+    boostVisual = 0,
+    shuttleX?: number,
+    shuttleY?: number,
+    shuttleZ?: number,
+  ): void {
+    this.outputPass.setFocus(focusDistanceM, boostVisual, shuttleX, shuttleY, shuttleZ);
+  }
+
+  /** Return active depth-of-field bokeh state. */
+  dofState(): SkyriverDofFocusState {
+    return this.outputPass.state();
+  }
 
   /** True when this frame goes through the bloom composer. */
   get bloomEnabled(): boolean {
@@ -2000,7 +2036,7 @@ export class SkyriverScene {
  */
 export async function prepareOutputPassPrograms(
   renderer: THREE.WebGLRenderer,
-  pass: OutputPass,
+  pass: { readonly material: THREE.Material },
 ): Promise<void> {
   const material = pass.material;
   const originalDefines = material.defines;
@@ -2097,3 +2133,4 @@ export function skyriverVisibleDrawCount(root: THREE.Object3D): number {
 
 /** Budget constants re-exported so T4/T5 need only one import for the whole render contract. */
 export { SKYRIVER_CITY_DRAW_CALL_BUDGET, SKYRIVER_ATMOSPHERE_DRAW_CALL_BUDGET };
+export type { SkyriverDofFocusState, SkyriverDofMode };

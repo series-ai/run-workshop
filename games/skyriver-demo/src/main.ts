@@ -27,6 +27,7 @@ import {
   SkyriverQualityTier,
   SkyriverScene,
   skyriverNextTierDown,
+  type SkyriverDofMode,
   type SkyriverFrame,
   type SkyriverPresentationChain,
   type SkyriverRenderSettings,
@@ -1542,6 +1543,17 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           shuttle.writeHullCorners(hullCorners);
           lastFramingWitness = fitCameraFraming(poseScratch, hullCorners, scene.camera.aspect);
           applyCameraPose(scene.camera, poseScratch);
+          scene.setDofFocus(
+            Math.hypot(
+              presented.x - poseScratch.position.x,
+              presented.y - poseScratch.position.y,
+              presented.z - poseScratch.position.z,
+            ),
+            presented.boostVisual,
+            presented.x,
+            presented.y,
+            presented.z,
+          );
           if (timingEnabled) timeline.addPhaseCost('cameraCostMs', performance.now() - cameraStart);
 
           const time = (state.current.tick + state.alpha) / 30;
@@ -2048,6 +2060,16 @@ function bootWithBoundary(
   if (chainParam === 'r23-staged' || chainParam === 'legacy-five' || chainParam === 'three-only') {
     app.scene.setPresentationChain(chainParam);
   }
+  const dofParam = params.get('dof');
+  if (dofParam === 'fused' || dofParam === 'subtle') {
+    app.scene.setDofMode('fused');
+  } else if (dofParam === 'fused-medium' || dofParam === 'medium') {
+    app.scene.setDofMode('fused-medium');
+  } else if (dofParam === 'half' || dofParam === 'half-res') {
+    app.scene.setDofMode('half-res');
+  } else if (dofParam === 'off') {
+    app.scene.setDofMode('off');
+  }
 
   (window as unknown as { __skyriver?: SkyriverApp }).__skyriver = app;
   // T7-4 evidence hook (presentation-only, read-only): the canyon warp and a tower raycast, so the
@@ -2073,6 +2095,12 @@ function bootWithBoundary(
     },
     stepTick(count = 1): void {
       app.stepTick(count);
+    },
+    setDofMode(mode: SkyriverDofMode): void {
+      app.scene.setDofMode(mode);
+    },
+    dofState() {
+      return app.scene.dofState();
     },
     carEvidence(permanentID: number) {
       return app.traffic.carEvidence(permanentID);

@@ -224,4 +224,22 @@ float skyriverEmitterGlow( float distToEmitter, float r0 ) {
 float skyriverBeamAlongFade( float alongNorm, float fadeStart ) {
   return 1.0 - smoothstep( fadeStart, 1.0, alongNorm );
 }
+
+float skyriverBeamSpatial( float radial, float falloff, float alongFade, float emitterGlow ) {
+  return alongFade * ( radial * falloff ) + emitterGlow * 0.4 * radial / 2.5;
+}
+
+vec3 skyriverBeamColor( vec3 colorLinear, vec3 tint, float distToEmitter, float distToCamera ) {
+  vec3 hazeTint = vec3( dot( colorLinear, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * tint;
+  float hazeMix = 1.0 - exp( - ( distToEmitter + distToCamera ) * 0.0004 );
+  return mix( colorLinear, hazeTint, hazeMix );
+}
+
+float skyriverPathOpticalDepth( float y0, float y1, float pathDistanceM ) {
+  float yMid = 0.5 * ( y0 + y1 );
+  float d0 = volumeDensity( y0 );
+  float dMid = volumeDensity( yMid );
+  float d1 = volumeDensity( y1 );
+  return pathDistanceM * ( d0 + 4.0 * dMid + d1 ) / 6.0;
+}
 `;

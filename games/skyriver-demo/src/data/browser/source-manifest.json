@@ -56,8 +56,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "12f0986b71a8943799bb2282a9976da307e076c8ae94b8e98798b8bd767be0a8",
-    "byteLength": 92769
+    "sha256": "9fc960da292522e65df2d4bb3a9aa5c211908792379f03a9fc3a5ea14ebff165",
+    "byteLength": 93698
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -68,6 +68,11 @@
     "path": "src/render/blueNoiseTile.ts",
     "sha256": "8061e7b946bbe8935d781ddaf541de6c127932c8153547c81c260b168c815653",
     "byteLength": 20640
+  },
+  {
+    "path": "src/render/bokehOutputPass.ts",
+    "sha256": "6d64cc8f5bc5acad0b6792a840af0eb5827f172d4954844b3b453a867bb1449e",
+    "byteLength": 21878
   },
   {
     "path": "src/render/cameraRig.ts",
@@ -181,8 +186,8 @@
   },
   {
     "path": "src/render/scene.ts",
-    "sha256": "81f80253b8f3309ed89dbdd6e5f221a040380d3bad5a163856a40bfa68c106d5",
-    "byteLength": 93951
+    "sha256": "7f349c96fd6ebb544a2789a9ac088d2cb1182b554528f7e589299e1756de3cf3",
+    "byteLength": 95192
   },
   {
     "path": "src/render/shieldPulse.ts",
@@ -296,8 +301,8 @@
   },
   {
     "path": "src/render/volumetricLight.ts",
-    "sha256": "b128797fc490ffeff8d93473f5e3a1df4119ddbaac9761f2ee7fb0ae27c913aa",
-    "byteLength": 8672
+    "sha256": "6c5e2cb8ce7277a2ee99ed01f05dd7433ead5f1f8e3a9bf5c8e5ce106f4e6153",
+    "byteLength": 9433
   },
   {
     "path": "src/render/windowPalette.ts",
