@@ -56,8 +56,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "9fc960da292522e65df2d4bb3a9aa5c211908792379f03a9fc3a5ea14ebff165",
-    "byteLength": 93698
+    "sha256": "a0ffe5d2f092607c5c015d377e5897f367ef07e465c7e579eae8fd3295304c1a",
+    "byteLength": 94844
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -71,8 +71,8 @@
   },
   {
     "path": "src/render/bokehOutputPass.ts",
-    "sha256": "6d64cc8f5bc5acad0b6792a840af0eb5827f172d4954844b3b453a867bb1449e",
-    "byteLength": 21878
+    "sha256": "63fd06b4f80f9b33e96e3bb220d6165fc9ac2e065ac287362705932fbad33526",
+    "byteLength": 30937
   },
   {
     "path": "src/render/cameraRig.ts",
@@ -186,8 +186,8 @@
   },
   {
     "path": "src/render/scene.ts",
-    "sha256": "7f349c96fd6ebb544a2789a9ac088d2cb1182b554528f7e589299e1756de3cf3",
-    "byteLength": 95192
+    "sha256": "f2d0aef99398a11014064b3cdd7d69cadc3562463e9ddacc40242223d4710b76",
+    "byteLength": 96555
   },
   {
     "path": "src/render/shieldPulse.ts",
@@ -251,8 +251,8 @@
   },
   {
     "path": "src/render/threeMipBloom.ts",
-    "sha256": "530aea6c6b7e7fc5bc412aa5c7e42c8ffd79d07ca2423d5290d226ebbb5e5511",
-    "byteLength": 20502
+    "sha256": "7ee575aaf05d9ff412298a17f257fbc5b351e51a353171b2752f14bc94941b07",
+    "byteLength": 21625
   },
   {
     "path": "src/render/traffic.ts",

@@ -37,6 +37,14 @@ export const SKYRIVER_BLOOM_KERNELS: readonly number[] = Object.freeze([3, 5, 7]
  */
 export const SKYRIVER_BLOOM_FACTORS: readonly number[] = Object.freeze([1.0, 0.8, 0.6]);
 
+const ANAMORPHIC_H_SCALE: readonly number[] = Object.freeze([1.85, 2.35, 2.75]);
+const ANAMORPHIC_V_SCALE: readonly number[] = Object.freeze([0.85, 0.72, 0.65]);
+const ANAMORPHIC_TINTS: readonly (readonly [number, number, number])[] = Object.freeze([
+  [1.0, 0.99, 1.0],
+  [0.92, 0.99, 1.08],
+  [0.84, 0.96, 1.15],
+]);
+
 function blurMaterial(kernelRadius: number): THREE.ShaderMaterial {
   const coefficients: number[] = [];
   for (let i = 0; i < kernelRadius; i += 1) {
@@ -158,6 +166,7 @@ export class SkyriverThreeMipBloomPass extends Pass {
   strength: number;
   radius: number;
   threshold: number;
+  private anamorphic = true;
 
   readonly materialHighPassFilter: THREE.ShaderMaterial;
   readonly resolution = new THREE.Vector2(1, 1);
@@ -239,7 +248,10 @@ export class SkyriverThreeMipBloomPass extends Pass {
     this.composite.uniforms.bloomStrength!.value = strength;
     this.composite.uniforms.bloomRadius!.value = 0.1;
     this.composite.uniforms.bloomFactors!.value = [...SKYRIVER_BLOOM_FACTORS];
-    for (let i = 0; i < SKYRIVER_BLOOM_MIPS; i += 1) this.bloomTintColors.push(new THREE.Vector3(1, 1, 1));
+    for (let i = 0; i < SKYRIVER_BLOOM_MIPS; i += 1) {
+      const tint = ANAMORPHIC_TINTS[i]!;
+      this.bloomTintColors.push(new THREE.Vector3(tint[0], tint[1], tint[2]));
+    }
     this.composite.uniforms.bloomTintColors!.value = this.bloomTintColors;
 
     const copyUniforms = THREE.UniformsUtils.clone(CopyShader.uniforms);
@@ -253,6 +265,24 @@ export class SkyriverThreeMipBloomPass extends Pass {
       depthWrite: false,
       transparent: true,
     });
+  }
+
+  /** Enable or disable anamorphic horizontal blur stride and outer-mip cool tint. */
+  setAnamorphic(enabled: boolean): void {
+    this.anamorphic = enabled;
+    for (let i = 0; i < SKYRIVER_BLOOM_MIPS; i += 1) {
+      if (enabled) {
+        const tint = ANAMORPHIC_TINTS[i]!;
+        this.bloomTintColors[i]!.set(tint[0], tint[1], tint[2]);
+      } else {
+        this.bloomTintColors[i]!.set(1, 1, 1);
+      }
+    }
+  }
+
+  /** Return true when anamorphic horizontal bloom stride is active. */
+  isAnamorphic(): boolean {
+    return this.anamorphic;
   }
 
   /** Matches `UnrealBloomPass.materialHighPassFilter.uniforms.smoothWidth`. */
@@ -320,16 +350,18 @@ export class SkyriverThreeMipBloomPass extends Pass {
     let input = this.renderTargetBright;
     for (let i = 0; i < SKYRIVER_BLOOM_MIPS; i += 1) {
       const material = this.separableBlurMaterials[i]!;
+      const hScale = this.anamorphic ? ANAMORPHIC_H_SCALE[i]! : 1;
+      const vScale = this.anamorphic ? ANAMORPHIC_V_SCALE[i]! : 1;
       this.quad.material = material;
 
       material.uniforms.colorTexture!.value = input.texture;
-      (material.uniforms.direction!.value as THREE.Vector2).set(1, 0);
+      (material.uniforms.direction!.value as THREE.Vector2).set(hScale, 0);
       renderer.setRenderTarget(this.renderTargetsHorizontal[i]!);
       renderer.clear();
       this.quad.render(renderer);
 
       material.uniforms.colorTexture!.value = this.renderTargetsHorizontal[i]!.texture;
-      (material.uniforms.direction!.value as THREE.Vector2).set(0, 1);
+      (material.uniforms.direction!.value as THREE.Vector2).set(0, vScale);
       renderer.setRenderTarget(this.renderTargetsVertical[i]!);
       renderer.clear();
       this.quad.render(renderer);

@@ -29,6 +29,8 @@ import {
   skyriverNextTierDown,
   type SkyriverDofMode,
   type SkyriverFrame,
+  type SkyriverPostFxConfig,
+  type SkyriverPostFxState,
   type SkyriverPresentationChain,
   type SkyriverRenderSettings,
 } from './render/scene';
@@ -2070,6 +2072,29 @@ function bootWithBoundary(
   } else if (dofParam === 'off') {
     app.scene.setDofMode('off');
   }
+  const fxParam = params.get('fx');
+  if (fxParam !== null && fxParam.trim().length > 0) {
+    const tokens = new Set(fxParam.split(',').map((s) => s.trim().toLowerCase()));
+    if (tokens.has('off') || tokens.has('0') || tokens.has('none')) {
+      app.scene.setPostFx({
+        blueNoiseGrain: false,
+        anamorphicBloom: false,
+        chromaticShift: false,
+        vignette: false,
+        canopyDrops: false,
+      });
+    } else {
+      const isAll = tokens.has('all') || tokens.has('1');
+      const isCombo = tokens.has('combo');
+      app.scene.setPostFx({
+        blueNoiseGrain: isAll || isCombo || tokens.has('grain'),
+        anamorphicBloom: isAll || isCombo || tokens.has('anamorphic'),
+        chromaticShift: isAll || isCombo || tokens.has('chromatic'),
+        vignette: isAll || tokens.has('vignette'),
+        canopyDrops: isAll || tokens.has('raindrops'),
+      });
+    }
+  }
 
   (window as unknown as { __skyriver?: SkyriverApp }).__skyriver = app;
   // T7-4 evidence hook (presentation-only, read-only): the canyon warp and a tower raycast, so the
@@ -2101,6 +2126,12 @@ function bootWithBoundary(
     },
     dofState() {
       return app.scene.dofState();
+    },
+    setPostFx(patch: Partial<SkyriverPostFxConfig>): void {
+      app.scene.setPostFx(patch);
+    },
+    postFxState(): SkyriverPostFxState {
+      return app.scene.postFxState();
     },
     carEvidence(permanentID: number) {
       return app.traffic.carEvidence(permanentID);

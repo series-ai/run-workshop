@@ -33,7 +33,19 @@ import {
   SkyriverBokehOutputPass,
   type SkyriverDofFocusState,
   type SkyriverDofMode,
+  type SkyriverLensFxConfig,
 } from './bokehOutputPass';
+
+export type { SkyriverDofFocusState, SkyriverDofMode, SkyriverLensFxConfig };
+
+export interface SkyriverPostFxConfig extends SkyriverLensFxConfig {
+  readonly anamorphicBloom: boolean;
+}
+
+export interface SkyriverPostFxState extends SkyriverPostFxConfig {
+  readonly stagedActive: boolean;
+  readonly rainActive: boolean;
+}
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
@@ -692,6 +704,8 @@ export class SkyriverScene {
   }[] = [];
   /** Debug/A-B override: false forces the bloom chain off regardless of tier. */
   private bloomAllowed = true;
+  /** Zero-draw anamorphic horizontal bloom stride flag for staged frames. */
+  private anamorphicBloomAllowed = true;
   /**
    * Tuning overrides, held as scene state and read by the plan. Null is "the profile's own value".
    *
@@ -944,6 +958,7 @@ export class SkyriverScene {
     this.volumePass.enabled = plan.volumePass;
     this.transparentPass.enabled = plan.transparentPass;
     this.bloom3Pass.enabled = plan.threeMipBloom;
+    this.bloom3Pass.setAnamorphic?.((this.anamorphicBloomAllowed ?? true) && plan.mode === 'staged');
     this.bloomPass.enabled = plan.legacyBloom;
     // The ONE writer of the step count and the cloud count. Both tuning overrides are plan inputs,
     // so a bloom A/B or a tier change re-derives the same numbers instead of quietly putting the
@@ -1324,6 +1339,7 @@ export class SkyriverScene {
       timeline.addPhaseCost('scenePreparationCostMs', scenePreparationCost);
     }
 
+    this.outputPass?.setFrameTiming(frame.time, this.quality.rainStreaks, plan.mode === 'staged');
     const composerStart = timingEnabled ? performance.now() : 0;
     this.composer.render(dt);
     if (timingEnabled) {
@@ -1380,6 +1396,26 @@ export class SkyriverScene {
   /** Return active depth-of-field bokeh state. */
   dofState(): SkyriverDofFocusState {
     return this.outputPass.state();
+  }
+
+  /** Update zero-draw post-processing flags and apply composition settings. */
+  setPostFx(patch: Partial<SkyriverPostFxConfig>): void {
+    this.outputPass.setLensFx(patch);
+    if (patch.anamorphicBloom !== undefined) {
+      this.anamorphicBloomAllowed = patch.anamorphicBloom;
+      this.bloom3Pass.setAnamorphic?.(this.anamorphicBloomAllowed && this.livePlan.mode === 'staged');
+    }
+  }
+
+  /** Return active zero-draw post-processing flags and stage activity. */
+  postFxState(): SkyriverPostFxState {
+    const lens = this.outputPass.getLensFx();
+    return {
+      ...lens,
+      anamorphicBloom: this.anamorphicBloomAllowed,
+      stagedActive: this.livePlan.mode === 'staged',
+      rainActive: this.quality.rainStreaks,
+    };
   }
 
   /** True when this frame goes through the bloom composer. */
@@ -2133,4 +2169,3 @@ export function skyriverVisibleDrawCount(root: THREE.Object3D): number {
 
 /** Budget constants re-exported so T4/T5 need only one import for the whole render contract. */
 export { SKYRIVER_CITY_DRAW_CALL_BUDGET, SKYRIVER_ATMOSPHERE_DRAW_CALL_BUDGET };
-export type { SkyriverDofFocusState, SkyriverDofMode };

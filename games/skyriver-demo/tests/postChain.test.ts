@@ -1946,4 +1946,40 @@ describe('SkyriverBokehOutputPass', () => {
       depthTex.dispose();
     }
   });
+
+  it("enables all zero-draw lens effects and anamorphic bloom by default, and toggles them cleanly", () => {
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 14000);
+    const pass = new SkyriverBokehOutputPass({
+      camera,
+      depthTexture: () => null,
+      depthValid: () => false,
+    });
+    const bloom = new SkyriverThreeMipBloomPass(new THREE.Vector2(16, 16), 0.85, 0.45, 1.2);
+    try {
+      expect(pass.getLensFx()).toEqual({
+        blueNoiseGrain: true,
+        chromaticShift: true,
+        vignette: true,
+        canopyDrops: true,
+      });
+      expect(pass.state().lensFxActive).toBe(true);
+      expect(bloom.isAnamorphic()).toBe(true);
+
+      pass.setLensFx({ blueNoiseGrain: false, canopyDrops: false });
+      pass.setFrameTiming(3.5, false, false);
+      bloom.setAnamorphic(false);
+
+      expect(pass.getLensFx()).toEqual({
+        blueNoiseGrain: false,
+        chromaticShift: true,
+        vignette: true,
+        canopyDrops: false,
+      });
+      expect(pass.state().lensFxActive).toBe(false);
+      expect(bloom.isAnamorphic()).toBe(false);
+    } finally {
+      pass.dispose();
+      bloom.dispose();
+    }
+  });
 });

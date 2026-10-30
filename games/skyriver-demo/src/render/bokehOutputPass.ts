@@ -1,7 +1,7 @@
 /**
- * @file bokehOutputPass.ts - Low-draw-call depth-of-field bokeh and ACES output pass.
+ * @file bokehOutputPass.ts - Low-draw-call depth-of-field bokeh, lens effects, and ACES output pass.
  *
- * Modes:
+ * Depth-of-field modes:
  *   - `off`: 1 draw call. Apply tone mapping and output color transfer with no blur.
  *   - `fused`: 1 draw call (0 extra draws, default). Apply subtle far-canyon optical softening
  *     (1.85 px maximum radius at 720p). Keep 0..930 m geometry and open-sky streaks sharp.
@@ -9,11 +9,36 @@
  *     (2.90 px maximum radius at 720p). Keep 0..630 m geometry and open-sky streaks sharp.
  *   - `half-res`: 2 draw calls (+1 draw). Gather half-resolution 24-tap bokeh and composite it
  *     in the output pass.
+ *
+ * Zero-draw output lens effects (enabled by default on staged frames):
+ *   - `blueNoiseGrain`: Apply blue-noise sky/fog de-banding and micro-grain after sRGB transfer.
+ *   - `chromaticShift`: Apply boost-linked radial red/blue shift near screen corners.
+ *   - `vignette`: Apply speed-linked peripheral linear exposure falloff before tone mapping.
+ *   - `canopyDrops`: Apply peripheral canopy raindrop refraction during High-tier rain.
  */
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
+import {
+  SKYRIVER_BLUE_NOISE_BYTES,
+  SKYRIVER_BLUE_NOISE_HEIGHT,
+  SKYRIVER_BLUE_NOISE_WIDTH,
+} from './blueNoiseTile';
 
 export type SkyriverDofMode = 'off' | 'fused' | 'fused-medium' | 'half-res';
+
+export interface SkyriverLensFxConfig {
+  readonly blueNoiseGrain: boolean;
+  readonly chromaticShift: boolean;
+  readonly vignette: boolean;
+  readonly canopyDrops: boolean;
+}
+
+export const SKYRIVER_DEFAULT_LENS_FX: SkyriverLensFxConfig = Object.freeze({
+  blueNoiseGrain: true,
+  chromaticShift: true,
+  vignette: true,
+  canopyDrops: true,
+});
 
 export interface SkyriverDofFocusState {
   readonly mode: SkyriverDofMode;
@@ -23,6 +48,8 @@ export interface SkyriverDofFocusState {
   readonly bokehBoost: number;
   readonly maxRadiusPx: number;
   readonly extraDraws: number;
+  readonly lensFx: SkyriverLensFxConfig;
+  readonly lensFxActive: boolean;
 }
 
 export interface SkyriverBokehOutputPassOptions {
@@ -180,18 +207,19 @@ void main() {
 
 /**
  * Full-resolution output shader.
- * Mode 0 (`off`): apply tone mapping and sRGB transfer.
- * Mode 1 (`fused` / `fused-medium`): gather 16-tap Gaussian-weighted Vogel bokeh in tone-mapped
- * linear display light, then apply sRGB transfer.
- * Mode 2 (`half-res`): composite sharp foreground with half-resolution bokeh, then apply tone
- * mapping and sRGB transfer.
+ * Combine depth-of-field bokeh, peripheral canopy raindrop refraction, boost-linked radial
+ * chromatic shift, speed-linked corner vignette, ACES tone mapping, sRGB transfer, and
+ * blue-noise de-banding grain in one output draw call.
  */
 const OUTPUT_FRAGMENT = /* glsl */ `
 precision highp float;
 
 uniform sampler2D tDiffuse;
 uniform sampler2D tBokeh;
+uniform sampler2D tBlueNoise;
 uniform int uDofMode;
+uniform vec4 uLensFxFlags; // x: blueNoiseGrain, y: chromaticShift, z: vignette, w: canopyDrops
+uniform vec4 uLensFxState; // x: boostVisual, y: timeSec, z: frameIndex, w: rainActive
 
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
@@ -204,7 +232,69 @@ ${TONE_MAP_FN_GLSL}
 const int FUSED_TAPS = 16;
 const float GOLDEN_ANGLE = 2.39996323;
 
-vec3 gatherFusedDisplayBokeh( vec3 centerDisplayRgb, float centerCoc ) {
+vec2 hash22( vec2 p ) {
+  vec3 p3 = fract( vec3( p.xyx ) * vec3( 0.1031, 0.1030, 0.0973 ) );
+  p3 += dot( p3, p3.yzx + 33.33 );
+  return fract( ( p3.xx + p3.yz ) * p3.zy );
+}
+
+/**
+ * Compute peripheral canopy raindrop normal and specular rim offset.
+ * Mask out the center flight window to keep aiming and canyon depth clear.
+ */
+vec3 evaluateCanopyDrops( vec2 uv, float timeSec, float boost ) {
+  float aspect = uFullResolution.x / max( uFullResolution.y, 1.0 );
+  vec2 centered = ( uv - 0.5 ) * vec2( aspect, 1.0 );
+  float radial = length( centered );
+  float rimMask = smoothstep( 0.44, 0.86, radial );
+  if ( rimMask <= 0.001 ) {
+    return vec3( 0.0 );
+  }
+
+  vec2 accumNormal = vec2( 0.0 );
+  float accumSpec = 0.0;
+
+  // Compute two layers of sliding canopy droplets pushed outward and downward by airspeed.
+  for ( int layer = 0; layer < 2; layer ++ ) {
+    float fl = float( layer );
+    float gridScale = mix( 15.0, 24.0, fl );
+    float fallSpeed = ( 0.55 + 0.35 * fl ) * ( 1.0 + 0.85 * boost );
+
+    vec2 windUv = vec2( uv.x * aspect, uv.y ) * gridScale;
+    windUv.y += timeSec * fallSpeed;
+    windUv.x -= sign( centered.x ) * timeSec * 0.18 * ( 0.4 + boost );
+
+    vec2 cellId = floor( windUv );
+    vec2 cellLocal = fract( windUv ) - 0.5;
+    vec2 rnd = hash22( cellId + fl * 37.0 );
+
+    if ( rnd.x > 0.46 ) {
+      float wiggle = sin( timeSec * ( 1.8 + rnd.y * 2.5 ) + rnd.x * 6.2831 ) * 0.11;
+      vec2 dropPos = vec2( ( rnd.y - 0.5 ) * 0.52 + wiggle, ( fract( rnd.x * 7.13 ) - 0.5 ) * 0.36 );
+      vec2 delta = ( cellLocal - dropPos ) * vec2( 1.0, 0.72 );
+      float dist = length( delta );
+      float dropRadius = mix( 0.13, 0.21, fract( rnd.x * 13.7 ) );
+      float body = smoothstep( dropRadius, dropRadius * 0.18, dist );
+
+      float wakeX = smoothstep( dropRadius * 0.58, 0.0, abs( cellLocal.x - dropPos.x ) );
+      float wakeY = smoothstep( 0.0, 0.42, cellLocal.y - dropPos.y )
+                  * smoothstep( 0.48, 0.08, cellLocal.y - dropPos.y );
+      float wake = wakeX * wakeY * 0.42;
+
+      vec2 n = ( delta / max( dist, 1e-3 ) ) * body;
+      accumNormal += n * ( 1.0 - 0.28 * fl );
+      accumSpec += ( smoothstep( dropRadius * 0.55, dropRadius * 0.92, dist ) * body + wake * 0.35 );
+    }
+  }
+
+  return vec3( accumNormal * rimMask, min( accumSpec * rimMask, 1.0 ) );
+}
+
+vec3 sampleHdrWithVignette( vec2 sampleUv, float vigFactor ) {
+  return texture2D( tDiffuse, sampleUv ).rgb * vigFactor;
+}
+
+vec3 gatherFusedDisplayBokeh( vec2 baseUv, vec3 centerDisplayRgb, float centerCoc, float vigFactor ) {
   float maxRadiusPx = uFocusParams.w;
   float searchRadiusPx = centerCoc * maxRadiusPx;
   if ( searchRadiusPx < 0.30 ) {
@@ -222,7 +312,7 @@ vec3 gatherFusedDisplayBokeh( vec3 centerDisplayRgb, float centerCoc ) {
     float theta = fi * GOLDEN_ANGLE;
     vec2 dir = vec2( cos( theta ), sin( theta ) );
     float tapDistPx = rNorm * searchRadiusPx;
-    vec2 sampleUv = clamp( vUv + dir * ( tapDistPx * texel ), texel * 0.5, 1.0 - texel * 0.5 );
+    vec2 sampleUv = clamp( baseUv + dir * ( tapDistPx * texel ), texel * 0.5, 1.0 - texel * 0.5 );
 
     float sampleDepth01 = texture2D( tDepth, sampleUv ).r;
     float sampleCoc = skyriverCoc01( sampleDepth01, sampleUv );
@@ -232,7 +322,7 @@ vec3 gatherFusedDisplayBokeh( vec3 centerDisplayRgb, float centerCoc ) {
     float visW = smoothstep( tapDistPx - featherPx, tapDistPx + featherPx, sampleRadiusPx );
     float radialW = exp( -2.1 * rNorm * rNorm );
 
-    vec3 sampleDisplayRgb = skyriverToneMap( texture2D( tDiffuse, sampleUv ).rgb );
+    vec3 sampleDisplayRgb = skyriverToneMap( sampleHdrWithVignette( sampleUv, vigFactor ) );
     float luma = dot( sampleDisplayRgb, vec3( 0.2126, 0.7152, 0.0722 ) );
     float hiW = 1.0 + uBokehBoost * smoothstep( 0.55, 0.98, luma ) * sampleCoc;
     float w = visW * radialW * hiW;
@@ -245,29 +335,87 @@ vec3 gatherFusedDisplayBokeh( vec3 centerDisplayRgb, float centerCoc ) {
 }
 
 void main() {
-  vec4 baseSample = texture2D( tDiffuse, vUv );
+  vec2 texel = 1.0 / max( uFullResolution, vec2( 1.0 ) );
+  float boost = uLensFxState.x;
+  float timeSec = uLensFxState.y;
+
+  // Apply peripheral canopy raindrop refraction when High-tier rain is active.
+  vec2 uv = vUv;
+  float dropSpec = 0.0;
+  if ( uLensFxFlags.w > 0.5 && uLensFxState.w > 0.5 ) {
+    vec3 drop = evaluateCanopyDrops( vUv, timeSec, boost );
+    uv = clamp( vUv + drop.xy * ( texel * 20.0 ), texel * 0.5, 1.0 - texel * 0.5 );
+    dropSpec = drop.z;
+  }
+
+  // Apply speed-linked linear-light corner vignette before ACES tone mapping.
+  float vigFactor = 1.0;
+  if ( uLensFxFlags.z > 0.5 ) {
+    vec2 vigDelta = ( vUv - 0.5 ) * vec2( 1.18, 1.0 );
+    float vigR2 = dot( vigDelta, vigDelta );
+    float vigStrength = mix( 0.22, 0.38, boost );
+    vigFactor = clamp( 1.0 - vigStrength * smoothstep( 0.09, 0.62, vigR2 ), 0.68, 1.0 );
+  }
+
+  vec4 baseSample = texture2D( tDiffuse, uv );
+  vec3 baseHdr = baseSample.rgb * vigFactor;
+  if ( dropSpec > 0.001 ) {
+    baseHdr += vec3( 0.055, 0.085, 0.115 ) * dropSpec;
+  }
   vec4 outColor = vec4( 0.0, 0.0, 0.0, baseSample.a );
 
   if ( uDofMode == 1 ) {
-    vec3 centerDisplay = skyriverToneMap( baseSample.rgb );
-    float coc = skyriverCoc01( texture2D( tDepth, vUv ).r, vUv );
-    outColor.rgb = gatherFusedDisplayBokeh( centerDisplay, coc );
+    vec3 centerDisplay = skyriverToneMap( baseHdr );
+    float coc = skyriverCoc01( texture2D( tDepth, uv ).r, uv );
+    outColor.rgb = gatherFusedDisplayBokeh( uv, centerDisplay, coc, vigFactor );
   } else if ( uDofMode == 2 ) {
-    vec3 hdrRgb = baseSample.rgb;
-    float fullCoc = skyriverCoc01( texture2D( tDepth, vUv ).r, vUv );
+    vec3 hdrRgb = baseHdr;
+    float fullCoc = skyriverCoc01( texture2D( tDepth, uv ).r, uv );
     if ( fullCoc > 0.01 ) {
-      vec3 halfBokeh = texture2D( tBokeh, vUv ).rgb;
+      vec3 halfBokeh = texture2D( tBokeh, uv ).rgb * vigFactor;
       float blend = smoothstep( 0.01, 0.25, fullCoc );
       hdrRgb = mix( hdrRgb, halfBokeh, blend );
     }
     outColor.rgb = skyriverToneMap( hdrRgb );
   } else {
-    outColor.rgb = skyriverToneMap( baseSample.rgb );
+    outColor.rgb = skyriverToneMap( baseHdr );
+  }
+
+  // Apply radial chromatic shift near screen corners, scaling up during boost.
+  if ( uLensFxFlags.y > 0.5 ) {
+    vec2 fromCenter = uv - 0.5;
+    float rCorner = length( fromCenter * vec2( 1.15, 1.0 ) );
+    float edgeMask = smoothstep( 0.28, 0.82, rCorner );
+    float maxShiftPx = mix( 0.60, 2.65, boost );
+    float shiftPx = edgeMask * maxShiftPx;
+    if ( shiftPx > 0.08 ) {
+      vec2 dir = normalize( fromCenter + vec2( 1e-6 ) );
+      vec2 shiftUv = dir * ( shiftPx * texel );
+      vec2 uvR = clamp( uv + shiftUv, texel * 0.5, 1.0 - texel * 0.5 );
+      vec2 uvB = clamp( uv - shiftUv, texel * 0.5, 1.0 - texel * 0.5 );
+      outColor.r = skyriverToneMap( sampleHdrWithVignette( uvR, vigFactor ) ).r;
+      outColor.b = skyriverToneMap( sampleHdrWithVignette( uvB, vigFactor ) ).b;
+    }
   }
 
   #ifdef SRGB_TRANSFER
     outColor = sRGBTransferOETF( outColor );
   #endif
+
+  // Apply blue-noise sky/fog de-banding and subtle sensor micro-grain after sRGB transfer.
+  if ( uLensFxFlags.x > 0.5 ) {
+    vec2 framePhi = fract( uLensFxState.z * vec2( 0.754877666, 0.569840291 ) ) * 64.0;
+    vec2 noiseUv = ( floor( vUv * uFullResolution ) + floor( framePhi ) + 0.5 ) / 64.0;
+    float bn = texture2D( tBlueNoise, noiseUv ).r * ( 255.0 / 256.0 ) + ( 0.5 / 256.0 );
+    float bn2 = texture2D( tBlueNoise, noiseUv + vec2( 0.515625, 0.296875 ) ).r * ( 255.0 / 256.0 ) + ( 0.5 / 256.0 );
+    float triNoise = ( bn + bn2 ) - 1.0;
+
+    float srgbLuma = dot( outColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+    float grainEnv = mix( 0.45, 1.0, smoothstep( 0.01, 0.14, srgbLuma ) )
+                   * ( 1.0 - 0.55 * smoothstep( 0.72, 1.0, srgbLuma ) );
+    float amplitude = ( 3.4 / 255.0 ) * grainEnv;
+    outColor.rgb = clamp( outColor.rgb + vec3( triNoise * amplitude ), 0.0, 1.0 );
+  }
 
   gl_FragColor = outColor;
 }
@@ -327,14 +475,20 @@ export class SkyriverBokehOutputPass extends Pass {
   private readonly gatherQuad: FullScreenQuad;
   private readonly halfTarget: THREE.WebGLRenderTarget;
   private readonly fallbackTexture: THREE.DataTexture;
+  private readonly blueNoiseTexture: THREE.DataTexture;
 
   private readonly camera: THREE.PerspectiveCamera;
   private readonly depthTexture: () => THREE.Texture | null;
   private readonly depthValid: () => boolean;
 
   private mode: SkyriverDofMode = 'fused';
+  private lensFx: SkyriverLensFxConfig = SKYRIVER_DEFAULT_LENS_FX;
+  private lensFxActive = true;
   private focusDistanceM = 31;
   private boostVisual = 0;
+  private timeSeconds = 0;
+  private frameCounter = 0;
+  private rainActive = true;
   private hasShuttleWorld = false;
   private readonly shuttleWorld = new THREE.Vector3();
   private readonly shuttleNdc = new THREE.Vector3();
@@ -357,6 +511,24 @@ export class SkyriverBokehOutputPass extends Pass {
       THREE.RGBAFormat,
     );
     this.fallbackTexture.needsUpdate = true;
+
+    this.blueNoiseTexture = new THREE.DataTexture(
+      SKYRIVER_BLUE_NOISE_BYTES,
+      SKYRIVER_BLUE_NOISE_WIDTH,
+      SKYRIVER_BLUE_NOISE_HEIGHT,
+      THREE.RedFormat,
+      THREE.UnsignedByteType,
+    );
+    this.blueNoiseTexture.name = 'skyriver.output.blueNoise';
+    this.blueNoiseTexture.colorSpace = THREE.NoColorSpace;
+    this.blueNoiseTexture.wrapS = THREE.RepeatWrapping;
+    this.blueNoiseTexture.wrapT = THREE.RepeatWrapping;
+    this.blueNoiseTexture.minFilter = THREE.NearestFilter;
+    this.blueNoiseTexture.magFilter = THREE.NearestFilter;
+    this.blueNoiseTexture.generateMipmaps = false;
+    this.blueNoiseTexture.flipY = false;
+    this.blueNoiseTexture.unpackAlignment = 1;
+    this.blueNoiseTexture.needsUpdate = true;
 
     this.halfTarget = new THREE.WebGLRenderTarget(1, 1, {
       type: THREE.HalfFloatType,
@@ -396,6 +568,7 @@ export class SkyriverBokehOutputPass extends Pass {
         tDiffuse: { value: this.fallbackTexture },
         tDepth: { value: this.fallbackTexture },
         tBokeh: { value: this.halfTarget.texture },
+        tBlueNoise: { value: this.blueNoiseTexture },
         toneMappingExposure: { value: 1 },
         uDofMode: { value: 0 },
         uFullResolution: { value: sharedResolution },
@@ -403,6 +576,8 @@ export class SkyriverBokehOutputPass extends Pass {
         uFocusParams: { value: sharedFocusParams },
         uShuttleGuard: { value: sharedShuttleGuard },
         uBokehBoost: { value: 0.25 },
+        uLensFxFlags: { value: new THREE.Vector4(1, 1, 1, 1) },
+        uLensFxState: { value: new THREE.Vector4(0, 0, 0, 1) },
       },
       vertexShader: VERTEX_SHADER,
       fragmentShader: OUTPUT_FRAGMENT,
@@ -420,6 +595,28 @@ export class SkyriverBokehOutputPass extends Pass {
 
   getMode(): SkyriverDofMode {
     return this.mode;
+  }
+
+  setLensFx(patch: Partial<SkyriverLensFxConfig>): void {
+    this.lensFx = Object.freeze({
+      blueNoiseGrain: patch.blueNoiseGrain ?? this.lensFx.blueNoiseGrain,
+      chromaticShift: patch.chromaticShift ?? this.lensFx.chromaticShift,
+      vignette: patch.vignette ?? this.lensFx.vignette,
+      canopyDrops: patch.canopyDrops ?? this.lensFx.canopyDrops,
+    });
+  }
+
+  getLensFx(): SkyriverLensFxConfig {
+    return this.lensFx;
+  }
+
+  /** Set frame time in seconds, High-tier rain status, and staged lens-effect gate. */
+  setFrameTiming(timeSeconds: number, rainActive: boolean, lensFxActive = true): void {
+    if (Number.isFinite(timeSeconds)) {
+      this.timeSeconds = timeSeconds;
+    }
+    this.rainActive = rainActive;
+    this.lensFxActive = lensFxActive;
   }
 
   /** Set focus distance from camera to shuttle, boost weight, and shuttle world position. */
@@ -484,6 +681,8 @@ export class SkyriverBokehOutputPass extends Pass {
       bokehBoost: resolved.bokehBoost,
       maxRadiusPx: resolved.maxRadiusPx,
       extraDraws: activeMode === 'half-res' ? 1 : 0,
+      lensFx: this.lensFx,
+      lensFxActive: this.lensFxActive,
     };
   }
 
@@ -563,6 +762,27 @@ export class SkyriverBokehOutputPass extends Pass {
       guard.set(0.5, 0.35, aspect, 0);
     }
 
+    const flags = this.material.uniforms['uLensFxFlags']!.value as THREE.Vector4;
+    if (this.lensFxActive) {
+      flags.set(
+        this.lensFx.blueNoiseGrain ? 1 : 0,
+        this.lensFx.chromaticShift ? 1 : 0,
+        this.lensFx.vignette ? 1 : 0,
+        this.lensFx.canopyDrops ? 1 : 0,
+      );
+    } else {
+      flags.set(0, 0, 0, 0);
+    }
+
+    const fxState = this.material.uniforms['uLensFxState']!.value as THREE.Vector4;
+    fxState.set(
+      this.boostVisual,
+      this.timeSeconds,
+      this.frameCounter,
+      this.rainActive ? 1 : 0,
+    );
+    this.frameCounter = (this.frameCounter + 1) % 4096;
+
     this.material.uniforms['uBokehBoost']!.value = resolved.bokehBoost;
     this.gatherMaterial.uniforms['uBokehBoost']!.value = resolved.bokehBoost;
 
@@ -577,6 +797,7 @@ export class SkyriverBokehOutputPass extends Pass {
     this.material.uniforms['tDepth']!.value = depthTex;
     this.material.uniforms['tBokeh']!.value =
       activeMode === 'half-res' ? this.halfTarget.texture : this.fallbackTexture;
+    this.material.uniforms['tBlueNoise']!.value = this.blueNoiseTexture;
     this.material.uniforms['toneMappingExposure']!.value = renderer.toneMappingExposure;
     this.material.uniforms['uDofMode']!.value =
       activeMode === 'fused' || activeMode === 'fused-medium'
@@ -624,6 +845,7 @@ export class SkyriverBokehOutputPass extends Pass {
   override dispose(): void {
     this.halfTarget.dispose();
     this.fallbackTexture.dispose();
+    this.blueNoiseTexture.dispose();
     this.gatherMaterial.dispose();
     this.material.dispose();
     this.gatherQuad.dispose();
