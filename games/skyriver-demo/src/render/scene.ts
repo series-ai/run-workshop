@@ -80,7 +80,17 @@ import {
   type SkyriverRenderLightSource,
   type SkyriverSelectedLight,
 } from './renderLightSet';
+import {
+  SkyriverSandboxCity,
+  SKYRIVER_SANDBOX_GATE_COUNT,
+  SKYRIVER_SANDBOX_PAD_COUNT,
+  type SkyriverLandingPad,
+  type SkyriverSkyGate,
+} from './sandboxCity';
 import { SkyriverSmog, SKYRIVER_SMOG_HIGH_MAX } from './smog';
+
+export { SKYRIVER_SANDBOX_GATE_COUNT, SKYRIVER_SANDBOX_PAD_COUNT };
+export type { SkyriverLandingPad, SkyriverSkyGate };
 import {
   SkyriverDepthProbe,
   SkyriverOpaquePass,
@@ -644,6 +654,7 @@ export class SkyriverScene {
   readonly camera: THREE.PerspectiveCamera;
   readonly layout: SkyriverCityLayout;
   readonly city: SkyriverCity;
+  readonly sandboxCity: SkyriverSandboxCity;
   readonly atmosphere: SkyriverAtmosphere;
   readonly depthFade: SkyriverDepthSnapshot;
 
@@ -868,6 +879,12 @@ export class SkyriverScene {
     this.city.setInteriorMode(this.quality.interiors, true);
     this.syncSignMediaTier();
 
+    this.sandboxCity = new SkyriverSandboxCity({
+      layout: this.layout,
+      colourSwitch: this.colourSwitch,
+    });
+    this.scene.add(this.sandboxCity.mesh);
+
     // R23 smog: allocated once at the high count, so a tier change only moves `instanceCount`.
     this.smog = new SkyriverSmog({
       seed,
@@ -960,6 +977,9 @@ export class SkyriverScene {
     this.bloom3Pass.enabled = plan.threeMipBloom;
     this.bloom3Pass.setAnamorphic?.((this.anamorphicBloomAllowed ?? true) && plan.mode === 'staged');
     this.bloomPass.enabled = plan.legacyBloom;
+    // Keep legacy-five diagnostic A/B at the exact R22 32-draw ceiling while drawing sandboxCity
+    // on r23-staged High/Medium (31 / 32), three-only, and Low (19 / 32).
+    this.sandboxCity?.setVisible(!plan.legacyBloom);
     // The ONE writer of the step count and the cloud count. Both tuning overrides are plan inputs,
     // so a bloom A/B or a tier change re-derives the same numbers instead of quietly putting the
     // profile defaults back: `setVolumeSteps(12)` followed by `setBloomAllowed(false)` used to
@@ -1001,7 +1021,10 @@ export class SkyriverScene {
         fadeStart: record.fadeStart,
       });
     }
-    this.lightPool = skyriverBuildLightPool({ sources: this.city.lightSources(), beams });
+    this.lightPool = skyriverBuildLightPool({
+      sources: [...this.city.lightSources(), ...(this.sandboxCity?.lightSources() ?? [])],
+      beams,
+    });
     const duplicates = skyriverLightPoolDuplicates(this.lightPool);
     if (duplicates.length > 0) {
       throw new Error(`SKYRIVER_LIGHT_POOL_DUPLICATE_ID:${duplicates.slice(0, 4).join(',')}`);
@@ -1261,6 +1284,7 @@ export class SkyriverScene {
     const prepStart = timingEnabled ? performance.now() : 0;
     this.atmosphere.update(frame);
     this.city.update(frame);
+    this.sandboxCity.update(frame);
     const prepPause = timingEnabled ? performance.now() : 0;
 
     for (let i = 0; i < this.listeners.length; i += 1) this.listeners[i](frame);
@@ -1286,6 +1310,7 @@ export class SkyriverScene {
         : selection.update(frame.time, camera.position.x, camera.position.y, camera.position.z);
       const district = this.syncDistrictProfile();
       this.volumePass.update({
+        timeS: frame.time,
         wallDeltaS,
         selected: this.selectedLights,
         district,
@@ -2047,6 +2072,7 @@ export class SkyriverScene {
   dispose(): void {
     this.listeners.length = 0;
     this.city.dispose();
+    this.sandboxCity.dispose();
     this.atmosphere.dispose();
     this.smog.dispose();
     this.depthFade.dispose();

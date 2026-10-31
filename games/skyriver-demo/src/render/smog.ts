@@ -95,6 +95,8 @@ export const SKYRIVER_SMOG_DRIFT_RISE_LEAN = 0.16;
 export const SKYRIVER_SMOG_INTENSITY = 0.016;
 /** Half-width of the canyon band clouds are seeded across, metres. */
 export const SKYRIVER_SMOG_HALF_WIDTH_M = 520;
+/** Periodic XZ neighbourhood span around the camera so outer city blocks keep drifting smog. */
+export const SKYRIVER_SMOG_WRAP_SPAN_M = 7200;
 
 /** One seeded cloud, exactly as drawn. */
 export interface SkyriverSmogCloud {
@@ -219,6 +221,24 @@ export function skyriverSmogCentreAt(
   return out;
 }
 
+/**
+ * Wraps a drifted smog cloud centre into the camera's periodic XZ neighbourhood so outer blocks
+ * across the 30 km city always fly through drifting smog layers.
+ */
+export function skyriverWrappedSmogCentreAt(
+  cloud: SkyriverSmogCloud,
+  timeS: number,
+  cameraX: number,
+  cameraZ: number,
+  out: [number, number, number],
+): [number, number, number] {
+  skyriverSmogCentreAt(cloud, timeS, out);
+  const half = SKYRIVER_SMOG_WRAP_SPAN_M * 0.5;
+  out[0] += Math.floor((cameraX - out[0] + half) / SKYRIVER_SMOG_WRAP_SPAN_M) * SKYRIVER_SMOG_WRAP_SPAN_M;
+  out[2] += Math.floor((cameraZ - out[2] + half) / SKYRIVER_SMOG_WRAP_SPAN_M) * SKYRIVER_SMOG_WRAP_SPAN_M;
+  return out;
+}
+
 const SMOG_VERTEX = /* glsl */ `
 attribute vec3 aCentre;
 attribute vec3 aSize;
@@ -241,6 +261,7 @@ void main() {
   float angle = ( uTime / aDriftRate.y ) * 6.2831853 + aPhaseSeed.x;
   float travel = sin( angle ) * aDriftRate.x * aDriftRate.y / 6.2831853;
   vec3 centre = aCentre + aDrift * travel;
+  centre.xz += floor( ( cameraPosition.xz - centre.xz + ${(SKYRIVER_SMOG_WRAP_SPAN_M * 0.5).toFixed(1)} ) / ${SKYRIVER_SMOG_WRAP_SPAN_M.toFixed(1)} ) * ${SKYRIVER_SMOG_WRAP_SPAN_M.toFixed(1)};
 
   // The quad turns to face the camera; its centre stays a world position, so it shows parallax.
   vec3 toCamera = cameraPosition - centre;

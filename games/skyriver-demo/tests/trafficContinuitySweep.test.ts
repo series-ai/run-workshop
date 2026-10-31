@@ -230,11 +230,12 @@ function assertCloseHull(traffic: Traffic, buffers: ReturnType<typeof uploadedTr
   const prefix = Number(buffers.geometry.userData.cpuTwinCount);
   if (id >= prefix) {
     if (car.poseTimeS === null) throw new Error(`${label}: missing source time`);
-    const source = sourcePose(buffers.attrs, id - prefix, car.poseTimeS);
-    const expected = new Vector3(source.dx, source.dy ?? 0, source.dz).normalize();
-    const forward = new Vector3(uploaded[8], uploaded[9], uploaded[10]).normalize();
-    expect(forward.distanceTo(expected), `${label}: hull and lamp directions differ`).toBeLessThan(1e-6);
+    expect(uploaded[15], `${label}: close independent lamp has no near pose`).toBeGreaterThan(0.5);
   }
+  const expected = new Vector3(poses.array[id * 16 + 8], poses.array[id * 16 + 9], poses.array[id * 16 + 10]);
+  if (expected.length() > 1e-4) expected.normalize(); else expected.set(0, 0, 1);
+  const forward = new Vector3(matrix[8], matrix[9], matrix[10]).normalize();
+  expect(forward.distanceTo(expected), `${label}: hull and lamp directions differ`).toBeLessThan(1e-6);
   const fade = mesh.geometry.getAttribute('aFade').getX(car.hullSlot);
   expect(fade, `${label}: hull fade differs from uploaded share`).toBeCloseTo(hull, 5);
   expect(fade / sourcePresence, `${label}: allocated hull is transparent`).toBeGreaterThanOrEqual(minimum - 1e-6);
@@ -436,6 +437,9 @@ describe('close traffic mesh coverage', () => {
     try {
       const shader = uploadedTraffic(shaderTraffic).material.vertexShader;
       expect(shader).toContain('if ( isTwin || hasNearPose )');
+      expect(shader).toContain('bool hasNearPose = !isTwin && aTwinPose[3].w > 0.5');
+      expect(shader).toContain('vec3 fwd = aTwinPose[2].xyz');
+      expect(shader).toContain('dir = fwdLen > 1e-4 ? fwd / fwdLen : vec3( 0.0, 0.0, 1.0 )');
       expect(shader).toContain('tierPresence = aTwinState.x + aTwinState.y');
     } finally { shaderTraffic.dispose(); }
     const modes = ['anchor-canyon', 'anchor-ring', 'open-city'] as const;

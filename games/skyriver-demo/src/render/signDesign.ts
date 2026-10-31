@@ -15,6 +15,22 @@ function buildingHash(building: string): number {
   return hash >>> 0;
 }
 
+/** Related boards use one campaign. Route sections establish the main trade. */
+export function signCampaignIndex(building: string, routeV: number): number {
+  const section = Math.floor(((routeV % 12800) + 12800) % 12800 / 1600);
+  const trades = [0, 4, 2, 7, 5, 6, 3, 9] as const;
+  const hash = buildingHash(building);
+  return hash % 4 === 0 ? (hash >>> 8) % 10 : trades[section]!;
+}
+
+/** Approximate campaign-average RGB for bounded wall and air light proxies. */
+export const SIGN_CAMPAIGN_LIGHT: readonly (readonly [number, number, number])[] = [
+  [0.68, 0.30, 0.09], [0.39, 0.29, 0.46], [0.15, 0.40, 0.43],
+  [0.13, 0.29, 0.39], [0.39, 0.53, 0.39], [0.29, 0.43, 0.31],
+  [0.24, 0.26, 0.40], [0.18, 0.40, 0.35], [0.61, 0.25, 0.12],
+  [0.32, 0.29, 0.22],
+];
+
 /** Hero buildings reserve glyphs as one of their two species. */
 export function planSignDesign(building: string, seed: number, vertical: boolean, heroBuilding: boolean): SignDesign {
   const hash = buildingHash(building);

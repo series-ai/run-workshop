@@ -124,7 +124,7 @@ const BEVEL: Rgb = [0.34, 0.03, 0.035];
 
 /** Key light from above-front-right; a cool rim from the overcast on up-facing faces. */
 const KEY: Vec3 = normalize3([0.35, 0.85, 0.4]);
-const RIM: Rgb = [0.012, 0.022, 0.04];
+const RIM: Rgb = [0.004, 0.005, 0.007];
 
 function normalize3(v: Vec3): Vec3 {
   const length = Math.hypot(v[0], v[1], v[2]);
@@ -903,6 +903,7 @@ export interface SkyriverShuttleTrafficLamps {
   readonly count: number;
   readonly posScale: Float32Array;
   readonly dirWarm: Float32Array;
+  readonly brakeGain: Float32Array;
 }
 
 interface ShuttlePickupCandidate {
@@ -1110,6 +1111,7 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
   const trafficLampCount = { value: 0 };
   const trafficLampPos = Array.from({ length: 4 }, () => new THREE.Vector4());
   const trafficLampDir = Array.from({ length: 4 }, () => new THREE.Vector4());
+  const trafficLampBrakeGain = new Float32Array(4);
   const fixtureLights = options.fixtureLights ?? createFixtureLightUniforms();
   const volumetricEnv = options.volumetricEnv ?? createSkyriverVolumetricEnvironment();
   function syncTrafficLamps(lamps: SkyriverShuttleTrafficLamps | undefined): void {
@@ -1120,9 +1122,10 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
       const b = i * 4;
       trafficLampPos[i]!.set(lamps.posScale[b]!, lamps.posScale[b + 1]!, lamps.posScale[b + 2]!, lamps.posScale[b + 3]!);
       trafficLampDir[i]!.set(lamps.dirWarm[b]!, lamps.dirWarm[b + 1]!, lamps.dirWarm[b + 2]!, lamps.dirWarm[b + 3]!);
+      trafficLampBrakeGain[i] = lamps.brakeGain[i]!;
     }
   }
-  hullMaterial.userData = { probeL0, probeL1, probeTier, hullBoost, hullTime, trafficLampCount, trafficLampPos, trafficLampDir, syncTrafficLamps, fixtureLights, volumetricEnv };
+  hullMaterial.userData = { probeL0, probeL1, probeTier, hullBoost, hullTime, trafficLampCount, trafficLampPos, trafficLampDir, trafficLampBrakeGain, syncTrafficLamps, fixtureLights, volumetricEnv };
 
   hullMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.uPickupCount = pickupCount;
@@ -1137,6 +1140,7 @@ export function createSkyriverShuttle(options: SkyriverShuttleOptions = {}): Sky
     shader.uniforms.uTrafficLampCount = trafficLampCount;
     shader.uniforms.uTrafficLampPos = { value: trafficLampPos };
     shader.uniforms.uTrafficLampDir = { value: trafficLampDir };
+    shader.uniforms.uTrafficLampBrakeGain = { value: trafficLampBrakeGain };
     Object.assign(shader.uniforms, fixtureLights);
     Object.assign(shader.uniforms, volumetricEnv.uniforms);
     shader.vertexShader = shader.vertexShader.replace(
@@ -1162,6 +1166,7 @@ uniform float uHullTime;
 uniform int uTrafficLampCount;
 uniform vec4 uTrafficLampPos[4];
 uniform vec4 uTrafficLampDir[4];
+uniform float uTrafficLampBrakeGain[4];
 varying vec3 vGlassNormal;
 varying vec3 vGlassWorldPosition;
 varying vec3 vHullLocal;
@@ -1289,7 +1294,8 @@ if ( vGlass < 0.5 && hullEmissive < 0.5 ) {
   diffuseColor.rgb += mix( vec3( 0.10, 0.018, 0.022 ), vec3( 0.045, 0.06, 0.085 ), stealthCarbonMask + titaniumMask * 0.5 ) * bumpHighlight;
   diffuseColor.rgb *= 1.0 - clamp( panelGroove * 0.76 + bumpShadow * 0.52, 0.0, 0.88 );
 }
-float glassGrazing = pow( 1.0 - abs( dot( glassNormal, glassView ) ), 3.2 );
+vec3 surfaceAlbedo = diffuseColor.rgb;
+float glassGrazing = pow( 1.0 - abs( dot( glassNormal, glassView ) ), 5.0 );
 vec3 pickup = vec3(0.0);
 vec3 pickupNormal = gl_FrontFacing ? glassNormal : -glassNormal;
 vec3 reflectedView = reflect( -glassView, pickupNormal );
@@ -1297,7 +1303,7 @@ float roofMask = smoothstep( 0.08, 0.66, pickupNormal.y );
 float chineSilMask = smoothstep( 0.25, 0.88, abs( pickupNormal.x ) ) * smoothstep( -0.35, 0.55, pickupNormal.y );
 float wingSpanMask = smoothstep( 2.25, 4.15, abs( vHullLocal.x ) );
 float surfaceOcclusion = 1.0 - panelGroove * 0.65;
-float specExp = mix( mix( 34.0, 56.0, liveryAccent ), 92.0, vGlass ) * ( 1.0 - panelGroove * 0.55 );
+float specExp = mix( mix( 22.0, 32.0, liveryAccent ), 92.0, vGlass ) * ( 1.0 - panelGroove * 0.55 );
 float camDistM = length( cameraPosition - vGlassWorldPosition );
 for ( int i = 0; i < 8; i++ ) {
   if ( i >= uPickupCount ) break;
@@ -1322,18 +1328,19 @@ for ( int i = 0; i < 8; i++ ) {
   float volArea = skyriverVolumetricAreaResponse( uPickupPosition[i].w, distanceM );
   // Blend direct close-range area response with the volumetric haze scatter envelope
   float effectiveResponse = max( response, pow( max( volArea, 0.0 ), 0.62 ) * 0.28 );
-  float specWeight = mix( 0.095 + liveryAccent * 0.06, 0.32, vGlass ) * ( 1.0 + glassGrazing * 0.85 );
+  float specWeight = mix( 0.028 + liveryAccent * 0.012, 0.18, vGlass ) * ( 1.0 + glassGrazing * 0.85 );
   float diffuseTerm = facing * 0.085 + volWrapSquared * 0.075 + volRim * mix( 0.14, 0.28, vGlass );
-  float specTerm = ( streak * specWeight + clearcoatRibbon * 0.085 ) * surfaceOcclusion;
+  float specTerm = ( streak * specWeight + clearcoatRibbon * 0.018 ) * surfaceOcclusion;
   vec3 hazeShiftedColor = skyriverSurfaceHazeColor( uPickupColor[i], distanceM * 2.5, camDistM );
-  vec3 hullTintMix = mix( hazeShiftedColor, hazeShiftedColor * ( diffuseColor.rgb * 3.8 + vec3( 0.22 ) ), 0.42 * ( 1.0 - vGlass ) );
+  // Diffuse light takes the paint colour. Reflections keep the source colour.
+  vec3 hullTintMix = hazeShiftedColor * surfaceAlbedo;
   pickup += ( hullTintMix * diffuseTerm + hazeShiftedColor * specTerm ) * effectiveResponse * detail * ( 1.0 - hullEmissive * 0.85 );
 }
 diffuseColor.rgb += pickup;
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, pickupNormal.y, uProbeTier );
 float hazeRim = glassGrazing * ( 0.22 + 0.28 * roofMask + 0.18 * wingSpanMask );
 vec3 volumetricProbeWrap = ( uProbeL0 * ( 0.22 + 0.42 * clamp( pickupNormal.y * 0.5 + 0.5, 0.0, 1.0 ) ) + uProbeL1 * 0.25 ) * hazeRim;
-diffuseColor.rgb += probeAmbient * 0.15 + diffuseColor.rgb * probeAmbient * 0.65 + volumetricProbeWrap * ( 1.0 - hullEmissive );
+diffuseColor.rgb += surfaceAlbedo * ( probeAmbient * 0.65 + volumetricProbeWrap ) * ( 1.0 - hullEmissive );
 vec2 horizFwd = normalize( vec2( hullFwd.x, hullFwd.z ) + vec2( 1e-5, 0.0 ) );
 vec2 horizRight = vec2( horizFwd.y, -horizFwd.x );
 float bankSignal = clamp( hullRt.y * 1.45, -0.65, 0.65 );
@@ -1364,12 +1371,12 @@ vec3 envSky = (
 ) * skySlit;
 
 // Satin matte hull paint with subtle smoked-glass canopy reflections
-float clearcoatGain = mix( 0.035 + liveryAccent * 0.02, 0.20, vGlass * ( 1.0 - canopyArchMask * 0.75 ) );
-float fresnelGain = glassGrazing * mix( 0.08, 0.30, vGlass );
+float clearcoatGain = mix( 0.018 + liveryAccent * 0.008, 0.075, vGlass * ( 1.0 - canopyArchMask * 0.75 ) );
+float fresnelGain = glassGrazing * mix( 0.12, 0.48, vGlass );
 vec3 roofEnv = ( envSky + canyonWallEnv ) * ( 1.0 - panelGroove * 0.68 ) * max( roofMask, vGlass * 0.85 ) * ( clearcoatGain + fresnelGain );
 float rearDeck = smoothstep( -1.2, -5.4, vHullLocal.z ) * roofMask;
 vec3 tailBounce = ( vec3( 0.24, 0.012, 0.016 ) + vec3( 0.14, 0.38, 0.85 ) * uHullBoost ) * rearDeck * ( 0.08 + glassGrazing * 0.14 );
-vec3 fixturePool = fixtureSurfaceLight( vGlassWorldPosition, pickupNormal ) * uEnvBeamGain * ( 0.52 + roofMask * ( 0.22 + glassGrazing * 0.25 ) );
+vec3 fixturePool = fixtureSurfaceLight( vGlassWorldPosition, pickupNormal ) * surfaceAlbedo * uEnvBeamGain * ( 0.52 + roofMask * ( 0.22 + glassGrazing * 0.25 ) );
 for ( int f = 0; f < 5; f++ ) {
   vec3 fDelta = vGlassWorldPosition - uFixtureOrigin[f].xyz;
   float fDistToEmitter = length( fDelta );
@@ -1386,7 +1393,7 @@ for ( int f = 0; f < 5; f++ ) {
   float fHg = clamp( skyriverSurfacePhaseHG( dot( glassView, -fLightDir ) ) * 0.35, 0.50, 1.60 );
   float fRim = glassGrazing * ( 0.40 + 0.60 * fWrap ) * fHg;
   vec3 fBeamColor = skyriverSurfaceHazeColor( uFixtureColor[f], fDistToEmitter, length( cameraPosition - vGlassWorldPosition ) );
-  fixturePool += fBeamColor * ( uFixturePower * uEnvBeamGain * fHalo * fReach * ( fWrap * 0.09 + fSpec * mix( 0.14, 0.38, vGlass ) + fRim * 0.16 ) ) * surfaceOcclusion;
+  fixturePool += fBeamColor * ( uFixturePower * uEnvBeamGain * fHalo * fReach * ( surfaceAlbedo * fWrap * 0.09 + vec3( fSpec * mix( 0.035, 0.20, vGlass ) + fRim * 0.045 ) ) ) * surfaceOcclusion;
 }
 vec3 trafficSweep = vec3( 0.0 );
 for ( int k = 0; k < 4; k++ ) {
@@ -1412,7 +1419,7 @@ for ( int k = 0; k < 4; k++ ) {
   float tailFalloff = clamp( carScale * 16.0 / ( 24.0 + tailDist * tailDist * 0.045 ), 0.0, 1.0 );
   vec3 tailRgb = vec3( 1.0, 0.05, 0.035 );
   float sweepMask = max( roofMask * 0.35, vGlass * 0.85 ) * ( 0.10 + glassGrazing * 0.22 );
-  trafficSweep += ( headRgb * headSpec * headBeam * headFalloff + tailRgb * tailSpec * tailBeam * tailFalloff ) * sweepMask;
+  trafficSweep += ( headRgb * headSpec * headBeam * headFalloff + tailRgb * tailSpec * tailBeam * tailFalloff * uTrafficLampBrakeGain[k] ) * sweepMask;
 }
 vec3 rainGlint = vec3( 0.0 );
 if ( vGlass > 0.5 ) {

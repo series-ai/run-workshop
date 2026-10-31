@@ -104,6 +104,7 @@ export type SignAtlasCanvas = HTMLCanvasElement | OffscreenCanvas;
 export type SignAtlasContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 const CJK_FONT = '"Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif';
+const SERIF_FONT = '"Hiragino Mincho ProN", "Yu Mincho", Georgia, serif';
 const LATIN_FONT = '"Helvetica Neue", "Arial Narrow", Arial, "Noto Sans", sans-serif';
 
 function rectFor(x: number, y: number, w: number, h: number): AtlasRect {
@@ -180,11 +181,16 @@ export function paintSignAtlas(canvas: HTMLCanvasElement | OffscreenCanvas): Sig
       drawSignArt(ctx, species, x, y, w, h, i - 17);
     } else if (i < VERTICAL_STACKED.length) {
       if (i % 4 === 0) frame(ctx, x, y, w, h);
-      if (i % 4 === 1) { ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.055); ctx.translate(-x - w / 2, -y - h / 2); }
+      if (i % 4 === 1 && i !== 1) { ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.055); ctx.translate(-x - w / 2, -y - h / 2); }
       if (i % 4 === 2) drawSignArt(ctx, 'emblem', x + w * .24, y + 10, w * .52, w * .52, i);
+      if (i === 1) {
+        ctx.strokeStyle = '#a8a8a8'; ctx.lineWidth = 3;
+        ctx.strokeRect(x + 11, y + 16, w - 22, h - 32);
+        drawSignArt(ctx, 'pictogram', x + 20, y + h - 141, w - 40, 112, 1);
+      }
       const chars = [...VERTICAL_STACKED[i]!];
       const pitch = Math.min(118, (h - 60) / chars.length);
-      ctx.font = `800 ${Math.round(pitch * 0.82)}px ${CJK_FONT}`;
+      ctx.font = `${i === 4 || i === 14 ? 500 : 800} ${Math.round(pitch * 0.82)}px ${i === 4 || i === 14 ? SERIF_FONT : CJK_FONT}`;
       const top = y + h / 2 - (pitch * chars.length) / 2 + pitch / 2;
       chars.forEach((ch, k) => neonText(ctx, ch, x + w / 2, top + k * pitch));
     } else {
@@ -224,6 +230,24 @@ export function paintSignAtlas(canvas: HTMLCanvasElement | OffscreenCanvas): Sig
         ctx.restore();
         horizontal.push(rectFor(x, y, w, h));
         continue;
+      }
+      if (index === 4) {
+        ctx.strokeStyle = '#8f8f8f'; ctx.lineWidth = 3;
+        ctx.strokeRect(x + 9, y + 9, w - 18, h - 18);
+        ctx.textAlign = 'left'; ctx.font = `800 61px ${LATIN_FONT}`;
+        ctx.fillStyle = '#c7c7c7'; ctx.fillText(word, x + 22, y + h * .51, 360);
+        ctx.strokeStyle = '#d5d5d5'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.moveTo(x + 403, y + 64); ctx.lineTo(x + 479, y + 64);
+        ctx.moveTo(x + 456, y + 40); ctx.lineTo(x + 481, y + 64); ctx.lineTo(x + 456, y + 88); ctx.stroke();
+        ctx.restore(); horizontal.push(rectFor(x, y, w, h)); continue;
+      }
+      if (index === 10) {
+        ctx.strokeStyle = '#a5a5a5'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x + 15, y + 17); ctx.lineTo(x + w - 15, y + 17);
+        ctx.moveTo(x + 15, y + h - 17); ctx.lineTo(x + w - 15, y + h - 17); ctx.stroke();
+        ctx.font = `600 57px ${CJK_FONT}`; ctx.fillStyle = '#cecece';
+        ctx.fillText(word, x + w * .5, y + h * .51, w - 42);
+        ctx.restore(); horizontal.push(rectFor(x, y, w, h)); continue;
       }
       if (index % 4 === 3) frame(ctx, x, y, w, h);
       const cjk = /[぀-ヿ一-鿿]/u.test(word);

@@ -33,14 +33,14 @@ import { SKYRIVER_FIXTURE_BEAM_RATIO } from './fixtureLighting';
 
 import type { SkyriverCityLayout } from '../sim/derive';
 import type { SkyriverFrame, SkyriverQualitySettings } from './scene';
-import { CANYON_LOOP_LENGTH_M, warpCanyon, warpDirection, type WarpOut } from './canyonWarp';
+import { warpCanyon, warpDirection, type WarpOut } from './canyonWarp';
 import { SKYRIVER_TICK_RATE } from '../sim/systems';
 import {
   SKYRIVER_DISTRICT_HAZE_BLEND_M,
   SKYRIVER_DISTRICT_SATURATION,
   deriveSkyriverDistrictModel,
+  skyriverBuildWorldHazeSites,
   skyriverDistrictHazeMixAt,
-  skyriverDistrictHazeTint,
   skyriverGlslFloat,
   skyriverHeldHazeTint,
   skyriverWriteHeldHazeTint,
@@ -630,18 +630,13 @@ void main() {
   float chordLength = min( chordBefore + chordAfter, lengthM ) * 0.32;
 
   // Local density and density-dependent integrated path response: 1 - exp(-density * pathLength)
-  float localDensity = volumeDensity( vWorldPos.y );
+  float localDensity = volumeDensityAt( vWorldPos, uTime, chordLength );
   float deltaTau = max( localDensity * chordLength, 0.0 );
   float pathResponse = 1.0 - exp( - deltaTau );
 
-  // Approximate fog path optical depth using the SAME shared density (camera/midpoint/point Simpson samples)
-  float fogOpticalDepth = skyriverPathOpticalDepth( cameraPosition.y, vWorldPos.y, camDist );
+  // Sample the same moving air along the camera path.
+  float fogOpticalDepth = volumePathOpticalDepth( cameraPosition, vWorldPos, uTime );
   float cameraTransmission = exp( - fogOpticalDepth );
-
-  // Animated breakup: pure function of world position and uTime (tick/alpha)
-  float drift = 0.95 + 0.05 * skyValueNoise( vec2( ( r / max( coneRadius, 1.0 ) ) * 1.35, alongNorm * 2.2 + uTime * 0.18 + vBeamSeed * 13.0 ) );
-  float flicker = 1.0 + 0.05 * sin( uTime * 1.9 + vBeamSeed * 6.2831853 );
-  float breakup = drift * flicker;
 
   float nearFade = smoothstep( 28.0, 160.0, vFogDepth );
 
@@ -652,7 +647,7 @@ void main() {
     : GOD_RAY_RADIANCE_GAIN;
 
   vec3 radiance = beamColor * ( intensity * quadGain * beamSpatial * hg * BEAM_SCATTER_GAIN );
-  vec3 scatter = radiance * ( pathResponse * breakup * nearFade * cameraTransmission );
+  vec3 scatter = radiance * ( pathResponse * nearFade * cameraTransmission );
 
   gl_FragColor = vec4( scatter, 1.0 );
 
@@ -1330,14 +1325,7 @@ export class SkyriverAtmosphere {
     this.group.name = 'skyriver.atmosphere';
     this.anchors = deriveGodRayAnchors(layout);
     this.districts = deriveSkyriverDistrictModel(layout.seed);
-    this.hazeSites = new Float64Array(64 * 5);
-    const siteWorld: WarpOut = { x: 0, z: 0, heading: 0 };
-    for (let site = 0; site < 64; site += 1) {
-      const routeV = site * CANYON_LOOP_LENGTH_M / 64;
-      warpCanyon(0, routeV, siteWorld);
-      const tint = skyriverDistrictHazeTint(this.districts, routeV);
-      this.hazeSites.set([siteWorld.x, siteWorld.z, tint[0], tint[1], tint[2]], site * 5);
-    }
+    this.hazeSites = skyriverBuildWorldHazeSites(this.districts);
     this.colourSwitch = colourSwitch;
     // The first update writes the tint for whichever state the switch starts in, so only a change
     // needs applying here.

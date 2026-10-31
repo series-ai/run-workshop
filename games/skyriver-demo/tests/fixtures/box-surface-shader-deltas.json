@@ -1,0 +1,108 @@
+{
+  "schema": "box-surface-shader-deltas/v1",
+  "shaders": {
+    "towerVertex": [
+      {
+        "id": "towerVertex-1",
+        "original": "flat varying float vEmissionAllowed;\n\n",
+        "approved": "flat varying float vEmissionAllowed;\n\n\nvarying vec3 vBoxLocalM;\nflat varying vec3 vBoxHalfM;\nflat varying vec3 vBoxAxisX;\nflat varying vec3 vBoxAxisY;\n\n\n"
+      },
+      {
+        "id": "towerVertex-2",
+        "original": "  vec3 transformed = vec3( position );\n  // The slab is a unit box, so object space times the instance extents is metres from the centre.\n",
+        "approved": "  vec3 transformed = vec3( position );\n\n  vBoxLocalM = position * aSize;\n  vBoxHalfM = aSize * 0.5;\n  mat3 boxFrame = mat3( modelMatrix ) * mat3( instanceMatrix );\n  // Remove instance scale before the fragment shader rotates a bevel normal.\n  vBoxAxisX = normalize( boxFrame[ 0 ] );\n  vBoxAxisY = normalize( boxFrame[ 1 ] );\n\n  // The slab is a unit box, so object space times the instance extents is metres from the centre.\n"
+      }
+    ],
+    "towerFragment": [
+      {
+        "id": "towerFragment-1",
+        "original": "uniform vec3 uMegaTint;\n\n",
+        "approved": "uniform vec3 uMegaTint;\n\n\nvarying vec3 vBoxLocalM;\nflat varying vec3 vBoxHalfM;\nflat varying vec3 vBoxAxisX;\nflat varying vec3 vBoxAxisY;\n\n\n"
+      },
+      {
+        "id": "towerFragment-2",
+        "original": "  }\n}\n",
+        "approved": "  }\n}\n\n\nvec3 boxSurfaceNormal( vec3 faceNormal, float radiusM, float strength ) {\n  float radius = min( radiusM, min( vBoxHalfM.x, min( vBoxHalfM.y, vBoxHalfM.z ) ) * 0.24 );\n  radius = max( radius, 1e-5 );\n  vec3 bevel = sign( vBoxLocalM ) * max( abs( vBoxLocalM ) - ( vBoxHalfM - radius ), vec3( 0.0 ) );\n  vec3 axisX = normalize( vBoxAxisX );\n  vec3 axisY = normalize( vBoxAxisY );\n  vec3 axisZ = normalize( cross( axisX, axisY ) );\n  vec3 bevelWorld = normalize( axisX * bevel.x + axisY * bevel.y + axisZ * bevel.z );\n  // Fade unresolved detail. The bevel width stays in metres at every distance.\n  vec3 metresPerPixel = fwidth( vBoxLocalM );\n  float pixelFootprint = max( metresPerPixel.x, max( metresPerPixel.y, metresPerPixel.z ) );\n  float resolved = smoothstep( 0.3, 1.2, radius / max( pixelFootprint, 1e-5 ) );\n  return normalize( mix( faceNormal, bevelWorld, resolved * clamp( strength, 0.0, 1.0 ) ) );\n}\n\nfloat boxSurfaceDiffuse( vec3 surfaceNormal ) {\n  vec3 skyDirection = normalize( vec3( -0.42, 0.8, 0.42 ) );\n  return 0.72 + 0.44 * max( dot( surfaceNormal, skyDirection ), 0.0 )\n    + 0.12 * max( surfaceNormal.y, 0.0 );\n}\n"
+      },
+      {
+        "id": "towerFragment-3",
+        "original": "\n// R43: local edges use the rotated box frame. Noise breaks the added sky light.\nfloat facadeEdgeCatch( float grain ) {\n  vec2 edgeDistance = max( vFaceHalf - abs( vSurf ), vec2( 0.0 ) );\n  vec2 edgePixels = edgeDistance / max( fwidth( vSurf ), vec2( 1e-4 ) );\n  float sideEdge = 1.0 - smoothstep( 1.2, 2.8, edgePixels.x );\n  float topEdge = 1.0 - smoothstep( 1.2, 2.8, min( edgePixels.x, edgePixels.y ) );\n  vec3 viewDir = normalize( cameraPosition - vWorldPos );\n  float grazing = pow( 1.0 - clamp( dot( vNormalW, viewDir ), 0.0, 1.0 ), 2.0 );\n  float faceCatch = vIsSide * sideEdge * ( 0.85 + 0.15 * grazing )\n    + ( 1.0 - vIsSide ) * topEdge * max( vNormalW.y, 0.0 );\n  float brokenCatch = smoothstep( 0.38, 0.56, grain );\n  float distanceGain = smoothstep( 200.0, 500.0, vFogDepth )\n    * mix( 0.06, 0.08, smoothstep( 500.0, 3000.0, vFogDepth ) );\n  return faceCatch * brokenCatch * distanceGain;\n}\n\nvec3 familyEdgeLight( vec3 base, vec3 chroma, float catchWeight ) {\n  float baseY = dot( base, vec3( 0.2126, 0.7152, 0.0722 ) );\n  float chromaY = max( dot( chroma, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-4 );\n  // This term adds at most eight percent of the material light. It has no emission.\n  return uRimAmplitude * min( vec3( 0.04 ), baseY * chroma / chromaY * catchWeight );\n}\n\nvoid main() {\n",
+        "approved": "\nvoid main() {\n"
+      },
+      {
+        "id": "towerFragment-4",
+        "original": "  vec3 viewDir = normalize( cameraPosition - vWorldPos );\n\n",
+        "approved": "  vec3 viewDir = normalize( cameraPosition - vWorldPos );\n  vec3 surfaceNormal = boxSurfaceNormal( vNormalW, 0.9, uRimAmplitude );\n\n"
+      },
+      {
+        "id": "towerFragment-5",
+        "original": "  concrete *= mix( 0.9, 1.0, vIsSide );\n  // T6R-2 face shading: the overcast lights roofs and setback tops, the canyon-facing fronts of\n  // tiers catch the haze glow, and the corridor faces sit darkest. Without this every face of a box\n  // is the same value and stepped massing reads flat.\n  // T7-3: from the object-space face id \u2014 boxes are now turned to the canyon heading, so world axes\n  // no longer say which face looks down the canyon.\n  float faceShade = vFaceId > 3.5 ? 1.0 : ( vFaceId > 2.5 ? 0.5 : ( vFaceId > 1.5 ? 0.62 : 0.3 ) );\n  concrete *= mix( 0.45, 1.6, faceShade );\n\n",
+        "approved": "  concrete *= mix( 0.9, 1.0, vIsSide );\n  // One world light direction shades broad faces and their bevels.\n  float faceShade = boxSurfaceDiffuse( surfaceNormal );\n  concrete *= faceShade;\n\n"
+      },
+      {
+        "id": "towerFragment-6",
+        "original": "  // where the water has had further to run.\n  float fresnel = pow( 1.0 - clamp( dot( vNormalW, viewDir ), 0.0, 1.0 ), 4.0 );\n  float runnel = skyHash11( floor( vSurf.x / 2.6 ) + vSeed * 131.0 + vFaceId * 17.0 );\n",
+        "approved": "  // where the water has had further to run.\n  float fresnel = pow( 1.0 - clamp( dot( surfaceNormal, viewDir ), 0.0, 1.0 ), 4.0 );\n  float runnel = skyHash11( floor( vSurf.x / 2.6 ) + vSeed * 131.0 + vFaceId * 17.0 );\n"
+      },
+      {
+        "id": "towerFragment-7",
+        "original": "  vec3 wetSheen = sheen * fresnel * ( 0.2 + 0.8 * wet ) * vIsSide * paneStepMask * ( 1.0 - 0.6 * smoothstep( 1750.0, 2250.0, vWorldPos.y ) ) * 0.45;\n\n  // Wet arrises: a 1-2 px highlight on every box edge, so each mass separates from the one behind.\n  vec2 edgeDistance = vFaceHalf - abs( vSurf );\n  vec2 surfPerPixel = max( fwidth( vSurf ), vec2( 1e-4 ) );\n  float edgePixels = min( edgeDistance.x / surfPerPixel.x, edgeDistance.y / surfPerPixel.y );\n  float arrisLine = 1.0 - smoothstep( 0.5, 2.0, edgePixels );\n  vec3 wetArris = mix( sheen, vec3( 0.06 ), 0.5 ) * arrisLine * ( 0.1 + 0.18 * faceShade ) * 0.3;\n\n",
+        "approved": "  vec3 wetSheen = sheen * fresnel * ( 0.2 + 0.8 * wet ) * vIsSide * paneStepMask * ( 1.0 - 0.6 * smoothstep( 1750.0, 2250.0, vWorldPos.y ) ) * 0.45;\n\n"
+      },
+      {
+        "id": "towerFragment-8",
+        "original": "  // Combined non-emissive material: C0 reference, C1 proposed with family, edge, weather response\n  vec3 matC0 = ( concrete + wetSheen + wetArris ) * contactAo;\n  float q = quantizeMaterialSeed( vMaterial );\n",
+        "approved": "  // Combined non-emissive material: C0 reference, C1 proposed with family, edge, weather response\n  vec3 matC0 = ( concrete + wetSheen ) * contactAo;\n  float q = quantizeMaterialSeed( vMaterial );\n"
+      },
+      {
+        "id": "towerFragment-9",
+        "original": "  structureMaterialProfile( q, vFaceId, matFamily, matB, matW, matF, matEdge, matChroma );\n  vec3 matC1 = ( concrete * matChroma + wetSheen * matChroma * ( 1.0 + 0.05 * matW ) + wetArris * matChroma * matEdge ) * contactAo;\n  vec3 color = normalizeFamilyMaterial( matC0, matC1, matB, matW, matF, matFamily );\n  color += familyEdgeLight( color, matChroma, facadeEdgeCatch( grain ) );\n  vec3 materialBase = color;\n",
+        "approved": "  structureMaterialProfile( q, vFaceId, matFamily, matB, matW, matF, matEdge, matChroma );\n  vec3 matC1 = ( concrete * matChroma + wetSheen * matChroma * ( 1.0 + 0.05 * matW ) ) * contactAo;\n  vec3 color = normalizeFamilyMaterial( matC0, matC1, matB, matW, matF, matFamily );\n  vec3 materialBase = color;\n"
+      },
+      {
+        "id": "towerFragment-10",
+        "original": "  // R50 skyscraper architectural archetypes end.\n  color += fixtureSurfaceLight( vWorldPos, vNormalW );\n  // R50 skyscraper architectural archetypes: apply beam gain scale and district haze rim\n",
+        "approved": "  // R50 skyscraper architectural archetypes end.\n  color += fixtureSurfaceLight( vWorldPos, surfaceNormal );\n  // R50 skyscraper architectural archetypes: apply beam gain scale and district haze rim\n"
+      }
+    ],
+    "trimVertex": [
+      {
+        "id": "trimVertex-1",
+        "original": "\n#include <fog_pars_vertex>\n",
+        "approved": "\n\nvarying vec3 vBoxLocalM;\nflat varying vec3 vBoxHalfM;\nflat varying vec3 vBoxAxisX;\nflat varying vec3 vBoxAxisY;\n\n\n#include <fog_pars_vertex>\n"
+      },
+      {
+        "id": "trimVertex-2",
+        "original": "  vec3 transformed = vec3( position );\n  vTrimLocal = transformed;\n",
+        "approved": "  vec3 transformed = vec3( position );\n\n  vBoxLocalM = position * aSize;\n  vBoxHalfM = aSize * 0.5;\n  mat3 boxFrame = mat3( modelMatrix ) * mat3( instanceMatrix );\n  // Remove instance scale before the fragment shader rotates a bevel normal.\n  vBoxAxisX = normalize( boxFrame[ 0 ] );\n  vBoxAxisY = normalize( boxFrame[ 1 ] );\n\n  vTrimLocal = transformed;\n"
+      }
+    ],
+    "trimFragment": [
+      {
+        "id": "trimFragment-1",
+        "original": "flat varying float vMaterial;\n\n",
+        "approved": "flat varying float vMaterial;\n\n\nvarying vec3 vBoxLocalM;\nflat varying vec3 vBoxHalfM;\nflat varying vec3 vBoxAxisX;\nflat varying vec3 vBoxAxisY;\n\n\n"
+      },
+      {
+        "id": "trimFragment-2",
+        "original": "\n// R50 skyscraper architectural archetypes: unified volumetric surface lighting\n",
+        "approved": "\n\nvec3 boxSurfaceNormal( vec3 faceNormal, float radiusM, float strength ) {\n  float radius = min( radiusM, min( vBoxHalfM.x, min( vBoxHalfM.y, vBoxHalfM.z ) ) * 0.24 );\n  radius = max( radius, 1e-5 );\n  vec3 bevel = sign( vBoxLocalM ) * max( abs( vBoxLocalM ) - ( vBoxHalfM - radius ), vec3( 0.0 ) );\n  vec3 axisX = normalize( vBoxAxisX );\n  vec3 axisY = normalize( vBoxAxisY );\n  vec3 axisZ = normalize( cross( axisX, axisY ) );\n  vec3 bevelWorld = normalize( axisX * bevel.x + axisY * bevel.y + axisZ * bevel.z );\n  // Fade unresolved detail. The bevel width stays in metres at every distance.\n  vec3 metresPerPixel = fwidth( vBoxLocalM );\n  float pixelFootprint = max( metresPerPixel.x, max( metresPerPixel.y, metresPerPixel.z ) );\n  float resolved = smoothstep( 0.3, 1.2, radius / max( pixelFootprint, 1e-5 ) );\n  return normalize( mix( faceNormal, bevelWorld, resolved * clamp( strength, 0.0, 1.0 ) ) );\n}\n\nfloat boxSurfaceDiffuse( vec3 surfaceNormal ) {\n  vec3 skyDirection = normalize( vec3( -0.42, 0.8, 0.42 ) );\n  return 0.72 + 0.44 * max( dot( surfaceNormal, skyDirection ), 0.0 )\n    + 0.12 * max( surfaceNormal.y, 0.0 );\n}\n\n// R50 skyscraper architectural archetypes: unified volumetric surface lighting\n"
+      },
+      {
+        "id": "trimFragment-3",
+        "original": "  vec3 viewDir = normalize( cameraPosition - vWorldPos );\n  // Metres along the instance's longest axis: the run of a gantry or the rise of a mast.\n",
+        "approved": "  vec3 viewDir = normalize( cameraPosition - vWorldPos );\n  vec3 surfaceNormal = boxSurfaceNormal( vNormalW, 0.14, 1.0 );\n  // Metres along the instance's longest axis: the run of a gantry or the rise of a mast.\n"
+      },
+      {
+        "id": "trimFragment-4",
+        "original": "  base += uConcreteAmbient * 0.2;\n\n  float fresnel = pow( 1.0 - clamp( dot( vNormalW, viewDir ), 0.0, 1.0 ), 4.0 );\n  base += uWetTint * fresnel * 0.2;\n",
+        "approved": "  base += uConcreteAmbient * 0.2;\n  base *= boxSurfaceDiffuse( surfaceNormal );\n\n  float fresnel = pow( 1.0 - clamp( dot( surfaceNormal, viewDir ), 0.0, 1.0 ), 4.0 );\n  base += uWetTint * fresnel * 0.2;\n"
+      },
+      {
+        "id": "trimFragment-5",
+        "original": "  // R50 skyscraper architectural archetypes end.\n  color += fixtureSurfaceLight( vWorldPos, vNormalW );\n  // R50 skyscraper architectural archetypes: trim searchlight beam gain and district haze rim\n",
+        "approved": "  // R50 skyscraper architectural archetypes end.\n  color += fixtureSurfaceLight( vWorldPos, surfaceNormal );\n  // R50 skyscraper architectural archetypes: trim searchlight beam gain and district haze rim\n"
+      }
+    ]
+  }
+}

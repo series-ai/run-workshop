@@ -32,9 +32,10 @@
  * the shared course of the cars on it. Rivers keep clear of the T6R skybridge altitudes, so no car
  * ever rides a structure.
  *
- * GC discipline: per-car constants are precomputed into typed arrays; the per-frame loop writes
- * instance matrices and streak attributes by index arithmetic and allocates nothing.
+ * Per-car constants and render rows reuse typed arrays. Local response state has fixed limits.
  */
+import { TrafficInteraction, newTrafficMotionResult, TRAFFIC_RESPONSE_STEP_S, type TrafficMotionResult } from './trafficInteraction';
+import type { TrafficPlayerMotion, TrafficMotionEvidence } from './trafficTypes';
 import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
 import { createFixtureLightUniforms, SKYRIVER_FIXTURE_LIGHT_GLSL } from './fixtureLighting';
 import { createSkyriverVolumetricEnvironment, SKYRIVER_VOLUMETRIC_SURFACE_GLSL } from './volumetricLight';
@@ -87,7 +88,7 @@ import {
   Vector4,
 } from 'three';
 import type { Object3D } from 'three';
-import type { TrafficAdmissionBlockedReason, TrafficAdmissionEntryWitness } from './trafficTypes';
+import type { TrafficAdmissionBlockedReason, TrafficAdmissionEntryWitness, TrafficPassByState } from './trafficTypes';
 
 import { deriveTrafficParams, TRAFFIC_ARCHETYPE_COUNT, TRAFFIC_MAX_CARS } from '../sim/derive';
 import { SKYRIVER_TICK_RATE, SKYRIVER_VISUAL_CORRIDOR } from '../sim/systems';
@@ -133,6 +134,8 @@ import {
   TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER,
   TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN,
   TRAFFIC_HULL_HEADLIGHT_RGB,
+  TRAFFIC_REAR_RUNNING_GAIN,
+  TRAFFIC_REAR_BRAKE_GAIN,
   TRAFFIC_HULL_PRIMARY_LAMP_GAIN,
   TRAFFIC_HULL_SIGN_RGB,
   TRAFFIC_HULL_TAILLIGHT_RGB,
@@ -2416,8 +2419,10 @@ attribute float aLamp;       // 0 head pair, 1 tail pair, 4 trail
 attribute vec3 aCarPos;
 attribute vec4 aCarDir;      // xyz unit velocity, w speed (m/s)
 attribute vec4 aCarFade;     // fade, physical scale, warmth, trail weight
+attribute vec2 aCarDrive;    // thrust, brake
 attribute vec2 aCarShape;    // actual hull type, bank radians
 attribute vec2 aCarAppearance;
+attribute vec3 aCarLod;      // x=1, y=1 when impostor owns lamp kernels (trail-only), z=permanentID
 
 uniform float uPixelAngle;   // inverse vertical focal length, per drawing-buffer pixel
 uniform float uCssPixelAngle; // inverse vertical focal length, per CSS pixel
@@ -2440,11 +2445,15 @@ varying float vFlare;
 ${TRAFFIC_APPEARANCE_GLSL}
 
 void main() {
-  vec3 dir = normalize(vec3(aCarDir.x, clamp(aCarDir.y, -${TRAFFIC_DIRECTION_PITCH_CLAMP.toFixed(2)}, ${TRAFFIC_DIRECTION_PITCH_CLAMP.toFixed(2)}), aCarDir.z));
+  vec3 dir = normalize(aCarDir.xyz);
   float speed = aCarDir.w;
   // R16: lamp 4 is the car's light trail, a long thin smear from the tail back along the velocity.
   bool isTrail = aLamp > 3.5;
-  if ( isTrail && aCarFade.w <= ${TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF.toFixed(3)} ) {
+  if ( !isTrail && aCarLod.y > 0.5 ) {
+    gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+    return;
+  }
+  if ( isTrail && (aCarDrive.x <= 0.001 || aCarFade.w <= ${TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF.toFixed(3)}) ) {
     // No trail this tier: a degenerate vertex outside the clip volume (no fragments, no fill).
     gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
     return;
@@ -2476,17 +2485,10 @@ void main() {
   } else {
     vPairOffset = inverse(lampFootprint) * pairOffset;
   }
-  float bankAccel = smoothstep(0.035, 0.18, abs(aCarShape.y));
-  float climbAccel = smoothstep(0.025, 0.14, aCarDir.y);
-  float surgeWave = sin(uTime * (0.55 + 0.35 * fract(aCarAppearance.y * 13.7)) + aCarAppearance.y * 62.831853);
-  float surgeAccel = smoothstep(95.0, 165.0, speed) * smoothstep(0.45, 0.92, surgeWave);
-  float accelThrust = clamp(max(max(bankAccel, climbAccel * 0.9), surgeAccel), 0.0, 1.0);
-  float farStreamFloor = 0.35 * smoothstep(320.0, 620.0, length(cameraPosition - aCarPos));
-  float trailDrive = max(accelThrust, farStreamFloor);
+  float accelThrust = aCarDrive.x;
+  float trailDrive = accelThrust;
   float trail = isTrail
-    ? min(speed * uTrailSeconds, min(uTrailMax, uTrailCarLengths * trafficCarLength(type) * scale))
-      * trafficTrailFarFade(length(cameraPosition - aCarPos))
-      * mix(0.08, 1.0, trailDrive)
+    ? min( speed * 0.035, min( 8.0, 0.8 * trafficCarLength(type) * scale ) ) * accelThrust
     : 0.0;
   vec3 tailEnd = lamp - dir * trail;
   vec4 v1 = viewMatrix * vec4(tailEnd, 1.0);
@@ -2548,13 +2550,10 @@ void main() {
     vec3 toTrail = cameraPosition - lamp;
     float trailDistance = length(toTrail);
     vec3 toTrailCam = trailDistance > 0.0 ? normalize(toTrail) : vec3(0.0);
-    // Seen from the front the trail is the headlamps' warm white, from behind the tails' red
-    // (vWarm carries the blend); it never slices through the camera.
-    vWarm = smoothstep( ${TRAFFIC_TRAIL_WARM_FACING_BAND[0].toFixed(1)}, ${TRAFFIC_TRAIL_WARM_FACING_BAND[1].toFixed(1)}, dot( dir, toTrailCam ) );
-    vIntensity = aCarFade.x * aCarFade.w * smoothstep( ${TRAFFIC_CPU_TRAIL_PICKUP_BAND_M[0].toFixed(1)}, ${TRAFFIC_CPU_TRAIL_PICKUP_BAND_M[1].toFixed(1)}, length( cameraPosition - lamp ) );
-    vIntensity *= 1.0 - smoothstep( 0.72, 0.90, - dot( dir, toTrailCam ) );
-    vIntensity *= trailDrive * mix(1.0, 1.25, accelThrust);
+    vWarm = 0.0;
+    vIntensity = aCarFade.x * aCarFade.w * accelThrust;
   }
+  if (!head && !isTrail) vIntensity *= ${TRAFFIC_REAR_RUNNING_GAIN.toFixed(2)} + ${(TRAFFIC_REAR_BRAKE_GAIN - TRAFFIC_REAR_RUNNING_GAIN).toFixed(2)} * aCarDrive.y;
 
   float flareWindow = (!isTrail && head)
     ? smoothstep(0.58, 0.92, facing)
@@ -2665,8 +2664,8 @@ void main() {
     color += ( flareTint * anamorphic * 0.95 + mix( lampColor, vec3( 1.0 ), 0.75 ) * starGlint * 0.65 ) * vFlare;
   }
   if ( vLamp > 3.5 ) {
-    // R16 trail: soft body only (no hot core), red from behind / warm white from the front, low alpha.
-    vec3 trailColor = mix( tailColor, vec3( ${TRAFFIC_STREAK_TRAIL_WARM_RGB.map((value) => value.toFixed(2)).join(', ')} ), vWarm );
+    // Acceleration exhaust stays red from every view.
+    vec3 trailColor = tailColor;
     color = trailColor * body * pow( max( 1.0 - t, 0.0 ), ${TRAFFIC_TRAIL_END_FADE_EXPONENT.toFixed(1)} ) * uTrailAlpha;
   }
 
@@ -2697,7 +2696,7 @@ attribute float aAppearance; // type + physical scale / 8, scale in [1, 6]
 attribute float aFromAlpha;  // captured tier alpha at start of retarget
 attribute mat4 aTwinPose;    // exact CPU hull matrix per permanent ID
 attribute vec4 aTwinState;   // CPU twin state: x=hull, y=twin, z=sum, w=carID
-attribute vec2 aTwinLight;   // CPU twin light: x=warmth, y=bank
+attribute vec4 aTwinLight;   // warmth, bank, thrust, brake
 
 uniform sampler2D uPaths;    // 8 streams x 4 variants, then 6 lanes, then the canyon warp row
 uniform vec4 uStreamA[ NSTREAMS ]; // direction, nominal speed, sub-rows, width
@@ -2892,7 +2891,7 @@ void main() {
   vec3 dir;
   float canyonArcM = 0.0;
   bool isTwin = float( gl_InstanceID ) < uCpuTwinCount;
-  bool hasNearPose = !isTwin && aTwinState.z > 0.0;
+  bool hasNearPose = !isTwin && aTwinPose[3].w > 0.5;
 
   if ( isTwin || hasNearPose ) {
     if ( isTwin && aTwinState.y <= 0.0 ) {
@@ -2980,7 +2979,7 @@ void main() {
   vec2 halfSize;
   vec2 pairOffset;
   float lampGain;
-  float bank = isTwin ? aTwinLight.y : 0.0;
+  float bank = isTwin || hasNearPose ? aTwinLight.y : 0.0;
   if (!trafficLampKernel(pos, dir, bank, type, scale, head, lampSide,
     uCssPixelAngle, lamp, v0, lampFootprint, halfSize, pairOffset, lampGain)) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -2998,7 +2997,7 @@ void main() {
 
   vIdentity = vec2(aAppearance, aImp.w);
   vHead = head ? 1.0 : 0.0;
-  vWarm = isTwin ? aTwinLight.x : 0.0;
+  vWarm = isTwin || hasNearPose ? aTwinLight.x : 0.0;
 
   if ( isTwin ) {
     vIntensity = aTwinState.y * lampGain * trafficLampFacingGain(facing, head);
@@ -3026,6 +3025,8 @@ void main() {
       return;
     }
   }
+
+  if ( !head ) vIntensity *= ${TRAFFIC_REAR_RUNNING_GAIN.toFixed(2)} + ${(TRAFFIC_REAR_BRAKE_GAIN - TRAFFIC_REAR_RUNNING_GAIN).toFixed(2)} * ((isTwin || hasNearPose) ? aTwinLight.w : 0.0);
 
   #ifdef USE_FOG
     vFogDepth = - vv.z;
@@ -3203,8 +3204,8 @@ function buildImpostorGeometry(
   twinStateAttr.setUsage(DynamicDrawUsage);
   geometry.setAttribute('aTwinState', twinStateAttr);
 
-  const twinLightArray = new Float32Array(totalCount * 2);
-  const twinLightAttr = new InstancedBufferAttribute(twinLightArray, 2);
+  const twinLightArray = new Float32Array(totalCount * 4);
+  const twinLightAttr = new InstancedBufferAttribute(twinLightArray, 4);
   twinLightAttr.setUsage(DynamicDrawUsage);
   geometry.setAttribute('aTwinLight', twinLightAttr);
 
@@ -3253,6 +3254,9 @@ function buildStreakGeometry(capacity: number): InstancedBufferGeometry {
   geometry.setAttribute('aCarFade', fade);
   geometry.setAttribute('aCarLod', lod);
   geometry.setAttribute('aCarShape', shape);
+  const drive = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
+  drive.setUsage(DynamicDrawUsage);
+  geometry.setAttribute('aCarDrive', drive);
   const appearance = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
   appearance.setUsage(DynamicDrawUsage);
   geometry.setAttribute('aCarAppearance', appearance);
@@ -3540,7 +3544,105 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
   const nearestCarDistSq = new Float32Array(4);
   const nearestCarPosScale = new Float32Array(16);
   const nearestCarDirWarm = new Float32Array(16);
-  const nearestCarLamps = { count: 0, posScale: nearestCarPosScale, dirWarm: nearestCarDirWarm };
+  const nearestCarBrakeGain = new Float32Array(4);
+  const nearestCarLamps = { count: 0, posScale: nearestCarPosScale, dirWarm: nearestCarDirWarm, brakeGain: nearestCarBrakeGain };
+  function considerNearestCarLamp(
+    px: number,
+    py: number,
+    pz: number,
+    f0: number,
+    f1: number,
+    f2: number,
+    scaledFade: number,
+    warmth: number,
+  ): void {
+    if (!anchorValid) return;
+    const adx = px - anchor[0]!;
+    const ady = py - anchor[1]!;
+    const adz = pz - anchor[2]!;
+    const anchorDistSq = adx * adx + ady * ady + adz * adz;
+    if (anchorDistSq >= 19600 || (nearestCarLamps.count >= 4 && anchorDistSq >= nearestCarDistSq[nearestCarLamps.count - 1]!)) {
+      return;
+    }
+    let insertAt = nearestCarLamps.count;
+    while (insertAt > 0 && anchorDistSq < nearestCarDistSq[insertAt - 1]!) {
+      insertAt -= 1;
+    }
+    if (nearestCarLamps.count < 4) nearestCarLamps.count += 1;
+    for (let move = nearestCarLamps.count - 1; move > insertAt; move -= 1) {
+      nearestCarDistSq[move] = nearestCarDistSq[move - 1]!;
+      nearestCarBrakeGain[move] = nearestCarBrakeGain[move - 1]!;
+      const dst = move * 4;
+      const src = (move - 1) * 4;
+      for (let c = 0; c < 4; c += 1) {
+        nearestCarPosScale[dst + c] = nearestCarPosScale[src + c]!;
+        nearestCarDirWarm[dst + c] = nearestCarDirWarm[src + c]!;
+      }
+    }
+    nearestCarDistSq[insertAt] = anchorDistSq;
+    nearestCarBrakeGain[insertAt] = TRAFFIC_REAR_RUNNING_GAIN + (TRAFFIC_REAR_BRAKE_GAIN - TRAFFIC_REAR_RUNNING_GAIN) * finalMotion.brake;
+    const base = insertAt * 4;
+    nearestCarPosScale[base] = px;
+    nearestCarPosScale[base + 1] = py;
+    nearestCarPosScale[base + 2] = pz;
+    nearestCarPosScale[base + 3] = scaledFade;
+    nearestCarDirWarm[base] = f0;
+    nearestCarDirWarm[base + 1] = f1;
+    nearestCarDirWarm[base + 2] = f2;
+    nearestCarDirWarm[base + 3] = warmth;
+  }
+  let passByValid = false;
+  const passBySnapshot = {
+    carId: -1,
+    distanceM: Infinity,
+    rangeRateMps: 0,
+    relativeSpeedMps: 0,
+    panRight: 0,
+  };
+  function considerPassBy(
+    carId: number,
+    px: number,
+    py: number,
+    pz: number,
+    vx: number,
+    vy: number,
+    vz: number,
+  ): void {
+    if (!anchorValid) return;
+    const rx = px - anchor[0]!;
+    const ry = py - anchor[1]!;
+    const rz = pz - anchor[2]!;
+    const distSq = rx * rx + ry * ry + rz * rz;
+    if (distSq >= 25600 || distSq >= passBySnapshot.distanceM * passBySnapshot.distanceM) return;
+    const dist = Math.sqrt(distSq);
+    const avx = explicitPlayerMotion?.velocity.x ?? anchor[3]! * anchor[5]!;
+    const avy = explicitPlayerMotion?.velocity.y ?? 0;
+    const avz = explicitPlayerMotion?.velocity.z ?? anchor[4]! * anchor[5]!;
+    const rvx = vx - avx;
+    const rvy = vy - avy;
+    const rvz = vz - avz;
+    const relSpeed = Math.sqrt(rvx * rvx + rvy * rvy + rvz * rvz);
+    if (relSpeed < 8) return;
+    const invDist = dist > 1e-3 ? 1 / dist : 0;
+    const rangeRate = (rx * rvx + ry * rvy + rz * rvz) * invDist;
+    const rightDot = (-anchor[4]! * rx + anchor[3]! * rz) * invDist;
+    passByValid = true;
+    passBySnapshot.carId = carId;
+    passBySnapshot.distanceM = dist;
+    passBySnapshot.rangeRateMps = rangeRate;
+    passBySnapshot.relativeSpeedMps = relSpeed;
+    passBySnapshot.panRight = clamp(rightDot, -1, 1);
+  }
+  function nearestPassBy(): TrafficPassByState | null {
+    if (!passByValid) return null;
+    return {
+      carId: passBySnapshot.carId,
+      distanceM: passBySnapshot.distanceM,
+      rangeRateMps: passBySnapshot.rangeRateMps,
+      relativeSpeedMps: passBySnapshot.relativeSpeedMps,
+      panRight: passBySnapshot.panRight,
+    };
+  }
   const fixtureLights = options.fixtureLights ?? createFixtureLightUniforms();
   const volumetricEnv = options.volumetricEnv ?? createSkyriverVolumetricEnvironment();
   const carMaterial = new MeshBasicMaterial({ vertexColors: true, fog: true });
@@ -3558,9 +3660,10 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
     shader.uniforms.uProbeTier = carProbeTier;
     Object.assign(shader.uniforms, fixtureLights);
     Object.assign(shader.uniforms, volumetricEnv.uniforms);
-    shader.vertexShader = 'attribute vec2 aAppearance;\nvarying vec2 vTrafficAppearance;\nvarying vec3 vTrafficLocal;\nvarying vec3 vTrafficSourceColor;\nvarying float vTrafficLamp;\nvarying float vTrafficDim;\n' + TRAFFIC_IDENTITY_GLSL + '\nattribute float aGlass;\nvarying float vTrafficGlass;\nvarying vec3 vTrafficWorld;\nvarying vec3 vTrafficNormal;\nvarying vec3 vTrafficForward;\nvarying vec3 vTrafficRight;\n' + shader.vertexShader;
+    shader.vertexShader = 'attribute vec2 aDrive;\nvarying vec2 vTrafficDrive;\nattribute vec2 aAppearance;\nvarying vec2 vTrafficAppearance;\nvarying vec3 vTrafficLocal;\nvarying vec3 vTrafficSourceColor;\nvarying float vTrafficLamp;\nvarying float vTrafficDim;\n' + TRAFFIC_IDENTITY_GLSL + '\nattribute float aGlass;\nvarying float vTrafficGlass;\nvarying vec3 vTrafficWorld;\nvarying vec3 vTrafficNormal;\nvarying vec3 vTrafficForward;\nvarying vec3 vTrafficRight;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
       `#include <begin_vertex>
+vTrafficDrive = aDrive;
 vTrafficGlass = aGlass;
 vTrafficAppearance = aAppearance;
 vTrafficLocal = position;
@@ -3588,6 +3691,7 @@ vTrafficNormal = normalize(mat3(modelMatrix) * trafficNormal);
 vTrafficForward = normalize(mat3(modelMatrix) * trafficFwd);
 vTrafficRight = normalize(mat3(modelMatrix) * trafficRt);`);
     shader.fragmentShader = `uniform float uTime;
+varying vec2 vTrafficDrive;
 varying vec2 vTrafficAppearance;
 varying vec3 vTrafficLocal;
 varying vec3 vTrafficSourceColor;
@@ -3722,6 +3826,10 @@ if (vTrafficLamp < 0.5 && vTrafficGlass < 0.5) {
   diffuseColor.rgb += carMicroEmissive;
 }
 if (vTrafficLamp > 0.5) diffuseColor.rgb = vTrafficSourceColor * vTrafficDim * ${TRAFFIC_HULL_PRIMARY_LAMP_GAIN.toFixed(2)};
+// Rear patches use the same brake signal as the light kernels.
+if (vTrafficLamp > 0.5 && vTrafficLocal.z < 0.0 && vTrafficSourceColor.r > vTrafficSourceColor.g * 2.0) {
+  diffuseColor.rgb *= ${TRAFFIC_REAR_RUNNING_GAIN.toFixed(2)} + ${(TRAFFIC_REAR_BRAKE_GAIN - TRAFFIC_REAR_RUNNING_GAIN).toFixed(2)} * vTrafficDrive.y;
+}
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, carNormal.y, uProbeTier );
 diffuseColor.rgb += (probeAmbient * 0.18 + diffuseColor.rgb * probeAmbient * 0.85) * (1.0 - vTrafficLamp * 0.8);
 vec3 toCamVec = cameraPosition - vTrafficWorld;
@@ -3802,6 +3910,7 @@ if (vTrafficGlass > 0.5) {
   const colorArrays: Float32Array[] = [];
   const hullFadeArrays: Float32Array[] = [];
   const hullAppearanceArrays: Float32Array[] = [];
+  const hullDriveArrays: Float32Array[] = [];
 
   for (let archetype = 0; archetype < RENDER_ARCHETYPES; archetype += 1) {
     const build = archetypeBuilds[archetype];
@@ -3821,6 +3930,10 @@ if (vTrafficGlass > 0.5) {
     const hullAppearance = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
     hullAppearance.setUsage(DynamicDrawUsage);
     geometry.setAttribute('aAppearance', hullAppearance);
+    const hullDrive = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
+    hullDrive.setUsage(DynamicDrawUsage);
+    geometry.setAttribute('aDrive', hullDrive);
+    hullDriveArrays.push(hullDrive.array as Float32Array);
     hullAppearanceArrays.push(hullAppearance.array as Float32Array);
     hullFadeArrays.push(hullFade.array as Float32Array);
     const mesh = new InstancedMesh(geometry, carMaterial, capacity);
@@ -3839,7 +3952,7 @@ if (vTrafficGlass > 0.5) {
     colorArrays.push(instanceColor.array as Float32Array);
   }
 
-  const streakCapacity = Math.max(1, maxCarCount, options.maxThrusterBudget ?? options.quality.thrusterBudget);
+  const streakCapacity = Math.max(1, maxCarCount + Math.min(independentCapacity, 512), options.maxThrusterBudget ?? options.quality.thrusterBudget);
   const streakGeometry = buildStreakGeometry(streakCapacity);
   const streakMaterial = new ShaderMaterial({
     name: 'skyriver.traffic.streaks',
@@ -3885,6 +3998,8 @@ if (vTrafficGlass > 0.5) {
   const streakDirArray = streakDir.array as Float32Array;
   const streakFadeArray = streakFade.array as Float32Array;
   const streakLodArray = streakLod.array as Float32Array;
+  const streakDrive = streakGeometry.getAttribute('aCarDrive') as InstancedBufferAttribute;
+  const streakDriveArray = streakDrive.array as Float32Array;
   const streakShape = streakGeometry.getAttribute('aCarShape') as InstancedBufferAttribute;
   const streakShapeArray = streakShape.array as Float32Array;
   const streakAppearance = streakGeometry.getAttribute('aCarAppearance') as InstancedBufferAttribute;
@@ -4993,6 +5108,237 @@ if (vTrafficGlass > 0.5) {
    * Re-evaluates every active car: one wrap, one sine for the bob, one matrix write, and one streak
    * record. Allocates nothing.
    */
+  interface CpuSourcePose {
+    x: number; y: number; z: number;
+    fx: number; fy: number; fz: number;
+    direction: number; speed: number; streakSpeed: number; bank: number;
+    sourceStream: number; sourceOrigin: number;
+  }
+  const cpuSource: CpuSourcePose = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1,
+    direction: 1, speed: 0, streakSpeed: 0, bank: 0, sourceStream: -1, sourceOrigin: 0 };
+  const sampledCpuSource: CpuSourcePose = { ...cpuSource };
+  function evaluateCpuSource(car: number, t: number, followsAnchor: boolean, out: CpuSourcePose): void {
+  let direction = carDirection[car]!;
+  let speed = carSpeed[car]!;
+  let streakSpeed = speed;
+  let bank = 0;
+  let sourceStream = -1;
+  let sourceOrigin = 0;
+
+  let px: number;
+  let py: number;
+  let pz: number;
+  let fx: number;
+  let fy = 0;
+  let fz: number;
+
+  if (car < ESCORT_COUNT - 1 && followsAnchor) {
+    const e = car * 4;
+    const lateral = ESCORTS[e]!;
+    const lift = ESCORTS[e + 1]!;
+    const forward = ESCORTS[e + 2]! + ESCORTS[e + 3]! * Math.sin(t * (0.13 + car * 0.04) + car * 1.7);
+    const heading = 1;
+    const ax = anchor[3]!;
+    const az = anchor[4]!;
+    px = anchor[0]! + ax * forward + az * lateral;
+    py = anchor[1]! + lift + Math.sin(t * 0.9 + car) * 1.2;
+    pz = anchor[2]! + az * forward - ax * lateral;
+    escortGoal.x = px; escortGoal.y = py; escortGoal.z = pz;
+    if (escortSafeValid[car] === 0) {
+      escortClearance.place(px, py, pz, carReach[car]!, escortSource);
+    } else {
+      const elapsed = Math.abs(t - escortSafeTime[car]!);
+      escortClearance.follow(escortSafePosition[car]!, escortGoal, carReach[car]!,
+        TRAFFIC_ESCORT_FOLLOW_SPEED_MPS * elapsed, escortSource);
+    }
+    px = escortSource.x;
+    py = escortSource.y;
+    pz = escortSource.z;
+    fx = ax * heading;
+    fz = az * heading;
+    bank = 0.12 * Math.sin(t * 0.6 + car);
+    streakSpeed = anchor[5]! * ESCORT_STREAK_SCALE;
+    sourceStream = -1;
+    sourceOrigin = anchor[6]!;
+  } else if (car === ESCORT_COUNT - 1 && followsAnchor) {
+    if (isNaN(escort3OriginV)) {
+      escort3OriginV = anchor[6]! + 520;
+      escort3InitialT = t;
+    }
+    const v = escort3OriginV - 330 * (t - escort3InitialT);
+    const lateral = ESCORTS[12]!;
+    const lift = ESCORTS[13]!;
+    warpCanyon(lateral, v, carWarp);
+    px = carWarp.x;
+    pz = carWarp.z;
+    py = routeAltitude(v) + lift + Math.sin(t * 0.9 + car) * 1.2;
+    const headingSin = Math.sin(carWarp.heading);
+    const headingCos = Math.cos(carWarp.heading);
+    fx = -headingSin;
+    fz = -headingCos;
+    fy = 0;
+    bank = 0.12 * Math.sin(t * 0.6 + car);
+    streakSpeed = 170 * ESCORT_STREAK_SCALE;
+    sourceStream = -1;
+    sourceOrigin = escort3OriginV;
+  } else {
+    // Organic motion in canyon space: drift across, climb/dive, travel along the loop.
+    const driftArg = t * carDriftW[car]! + carDriftP[car]!;
+    const climbArg = t * carClimbW[car]! + carClimbP[car]!;
+    const isChase = car < ESCORT_COUNT + CHASE_COUNT && followsAnchor;
+    const usesStream = carStream[car]! !== 255 && (followsAnchor || !isChase);
+    const drift = usesStream ? 0 : carDriftA[car]! * Math.sin(driftArg);
+    const driftRate = usesStream ? 0 : carDriftA[car]! * carDriftW[car]! * Math.cos(driftArg);
+    const climb = usesStream ? 0 : carClimbA[car]! * Math.sin(climbArg);
+    const climbRate = usesStream ? 0 : carClimbA[car]! * carClimbW[car]! * Math.cos(climbArg);
+    let v: number;
+    let x: number;
+    let y: number;
+    let inStream = false;
+    let jink = 0;
+    if (usesStream) {
+      inStream = true;
+      let k = carStream[car]!;
+      if (isChase) {
+        const chaseIdx = car - ESCORT_COUNT;
+        if (chaseStreamChosen[chaseIdx] === -1) {
+          const r = carStream[car]!;
+          chaseStreamChosen[chaseIdx] = initialChaseStreams[r]!;
+        }
+        k = chaseStreamChosen[chaseIdx]!;
+        carFlowInput.path = k;
+        carFlowInput.index = car;
+        carFlowInput.salt = model.carSalt;
+        carFlowInput.pulse = Math.floor(carPhase[car]! * STREAMS[k]![8]!);
+        carFlowInput.row = carRow[car]!;
+        carFlowInput.phase = carPhase[car]!;
+        carFlowInput.appearanceSeed = carAppearance[car]!;
+        carFlowInput.hopShare = 0;
+        carFlowInput.allowForks = false;
+        sampleStreamFlow(model, carFlowInput, carFlowScratch);
+      } else {
+        loadCarFlow(car, carFlowScratch);
+      }
+      direction = carFlowScratch.direction;
+      speed = carFlowScratch.effectiveMps;
+      if (isChase) {
+        const chaseIdx = car - ESCORT_COUNT;
+        chaseSignedSpeedMps[chaseIdx] = direction * speed;
+        if (isNaN(chaseOriginV[chaseIdx])) {
+          const absolute0 = carPhase[car]! * CHASE_WINDOW_M + direction * speed * t;
+          let rel0 = (absolute0 - anchor[6]! + CHASE_WINDOW_M * 0.5) % CHASE_WINDOW_M;
+          if (rel0 < 0) rel0 += CHASE_WINDOW_M;
+          rel0 -= CHASE_WINDOW_M * 0.5;
+          chaseOriginV[chaseIdx] = anchor[6]! + rel0 - absolute0;
+        }
+        v = chaseOriginV[chaseIdx]! + carPhase[car]! * CHASE_WINDOW_M + direction * speed * t;
+        sourceOrigin = chaseOriginV[chaseIdx]!;
+      } else {
+        v = carPhase[car]! * CANYON_LOOP_LENGTH_M + direction * speed * t + entryPhaseOffset[car]!;
+        sourceOrigin = carPhase[car]! * CANYON_LOOP_LENGTH_M + entryPhaseOffset[car]!;
+      }
+      sourceStream = k;
+      evaluateCanyonPose(model, carFlowScratch, v, t, carPhase[car]!, carAppearance[car]!, carRow[car]!, carPose);
+      x = clamp(carPose.x + (isChase ? chaseLateralShiftM[car]! : 0), -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
+      y = carPose.y;
+      jink = JINK_RAD * Math.sin(t * (0.5 + 0.4 * carRow[car]!) + carPhase[car]! * 53.0);
+    } else if (isChase) {
+      const chaseIdx = car - ESCORT_COUNT;
+      chaseSignedSpeedMps[chaseIdx] = direction * speed;
+      if (isNaN(chaseOriginV[chaseIdx])) {
+        const absolute0 = carPhase[car]! * CHASE_WINDOW_M + direction * speed * t;
+        let rel0 = (absolute0 - anchor[6]! + CHASE_WINDOW_M * 0.5) % CHASE_WINDOW_M;
+        if (rel0 < 0) rel0 += CHASE_WINDOW_M;
+        rel0 -= CHASE_WINDOW_M * 0.5;
+        chaseOriginV[chaseIdx] = anchor[6]! + rel0 - absolute0;
+      }
+      v = chaseOriginV[chaseIdx]! + carPhase[car]! * CHASE_WINDOW_M + direction * speed * t;
+      sourceOrigin = chaseOriginV[chaseIdx]!;
+      sourceStream = 255;
+      x = clamp(routeLateral(v) + carHomeX[car]! + drift * 0.6, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
+      y = routeAltitude(v) + carHomeY[car]! + climb * 0.6;
+    } else {
+      v = carPhase[car]! * CANYON_LOOP_LENGTH_M + direction * speed * t + entryPhaseOffset[car]!;
+      sourceOrigin = carPhase[car]! * CANYON_LOOP_LENGTH_M + entryPhaseOffset[car]!;
+      sourceStream = carStream[car]!;
+      const fallbackHome = chaseCar[car] === 1 && carStream[car] === 255;
+      const homeX = fallbackHome ? chaseFreeHomeX[car]! : carHomeX[car]!;
+      const homeY = fallbackHome ? chaseFreeHomeY[car]! : carHomeY[car]!;
+      x = clamp(homeX + drift, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
+      y = homeY + climb;
+    }
+
+    let headingCos: number;
+    let headingSin: number;
+    if (inStream) {
+      sampleWarpRow(model.table, carPose.wrappedM / STREAM_PATH_STEP_M, carWarpRow);
+      px = carWarpRow.x + x * carWarpRow.cos;
+      pz = carWarpRow.z - x * carWarpRow.sin;
+      headingCos = carWarpRow.cos;
+      headingSin = carWarpRow.sin;
+    } else {
+      warpCanyon(x, v, carWarp);
+      px = carWarp.x;
+      pz = carWarp.z;
+      headingCos = Math.cos(carWarp.heading);
+      headingSin = Math.sin(carWarp.heading);
+    }
+    py = y;
+    const along = direction * speed;
+    const across = inStream ? (carPose.dxdv + Math.tan(jink)) * along + carPose.xRate : driftRate;
+    const up = inStream ? carPose.dydv * along + carPose.yRate : climbRate;
+    if (inStream) streakSpeed = speed;
+    carDir.x = along * headingSin + across * headingCos;
+    carDir.z = along * headingCos - across * headingSin;
+    const horizontal = Math.sqrt(carDir.x * carDir.x + carDir.z * carDir.z) || 1;
+    fx = carDir.x / horizontal;
+    fz = carDir.z / horizontal;
+    fy = up / Math.max(20, Math.abs(speed));
+    bank = inStream
+      ? clamp(jink * 3.0 * direction, -0.25, 0.25)
+      : clamp((-carDriftA[car]! * carDriftW[car]! * carDriftW[car]! * Math.sin(driftArg)) / Math.max(20, speed) * 40 * direction, -0.45, 0.45);
+  }
+    out.x = px; out.y = py; out.z = pz;
+    out.fx = fx; out.fy = fy; out.fz = fz;
+    out.direction = direction; out.speed = speed; out.streakSpeed = streakSpeed; out.bank = bank;
+    out.sourceStream = sourceStream; out.sourceOrigin = sourceOrigin;
+  }
+
+  function sampleMotionSource(id: number, timeS: number, out: TrafficWorldPoint): void {
+    if (id < cpuTwinCount) {
+      evaluateCpuSource(id, timeS, anchorValid && webCohortCount === 0, sampledCpuSource);
+      out.x = sampledCpuSource.x; out.y = sampledCpuSource.y; out.z = sampledCpuSource.z;
+    } else {
+      impostorPosition(independentAttrs, id - cpuTwinCount, timeS, motionIndependentPose);
+      out.x = motionIndependentPose.x; out.y = motionIndependentPose.y; out.z = motionIndependentPose.z;
+    }
+  }
+  const motionIndependentPose = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
+  const interaction = new TrafficInteraction(sampleMotionSource, escortClearance, cpuTwinCount + independentCapacity);
+  const finalMotion = newTrafficMotionResult();
+  const baseMotionPoint: TrafficWorldPoint = { x: 0, y: 0, z: 0 };
+  const motionEvidence = new Float64Array((cpuTwinCount + independentCapacity) * 16).fill(NaN);
+  function readMotionEvidence(id: number): TrafficMotionEvidence | undefined {
+    const at = id * 16;
+    if (Number.isNaN(motionEvidence[at + 15]!)) return undefined;
+    return { baseVelocity: [motionEvidence[at]!, motionEvidence[at + 1]!, motionEvidence[at + 2]!],
+      velocity: [motionEvidence[at + 3]!, motionEvidence[at + 4]!, motionEvidence[at + 5]!],
+      accelerationMps2: motionEvidence[at + 6]!, thrust: motionEvidence[at + 7]!, brake: motionEvidence[at + 8]!,
+      routeTimeOffsetS: motionEvidence[at + 9]!, offset: [motionEvidence[at + 10]!, motionEvidence[at + 11]!, motionEvidence[at + 12]!],
+      mode: motionEvidence[at + 13] === 0 ? 'cruise' : motionEvidence[at + 13] === 1 ? 'avoid' : 'recover',
+      clearance: motionEvidence[at + 14] === 0 ? 'inactive' : motionEvidence[at + 14] === 2 ? 'blocked' : 'clear',
+      stepTimeS: motionEvidence[at + 15]!, ...interaction.diagnostics(id) };
+  }
+  let explicitPlayerMotion: TrafficPlayerMotion | null = null;
+  const playerQueryBounds = { x: 0, y: 0, z: 0, radiusM: 0 };
+  let playerQueryValid = false;
+  let lastPlayerQueryWindow = NaN;
+  function setPlayerMotion(input: TrafficPlayerMotion | null): void {
+    interaction.setPlayerMotion(input);
+    explicitPlayerMotion = input;
+    if (input === null) { playerQueryValid = false; lastPlayerQueryWindow = NaN; }
+  }
+
   function update(time: TrafficTime, camera: TrafficPoint): void {
     const t = secondsOf(time);
     trafficTime.value = t;
@@ -5006,6 +5352,7 @@ if (vTrafficGlass > 0.5) {
     streaksUsed = 0;
     if (webCohortCount === 0) bindInitialChaseStreams();
     if (lastSourceTimeS > -1e8 && t < lastSourceTimeS) {
+      lastPlayerQueryWindow = NaN;
       const dt = lastSourceTimeS - t;
       if (!isNaN(escort3OriginV)) {
         escort3InitialT -= dt;
@@ -5018,6 +5365,8 @@ if (vTrafficGlass > 0.5) {
     }
     lastSourceTimeS = t;
     currentSourceTimeS = t;
+    interaction.begin(t);
+    considerPlayerSources(t);
 
     const focusV = anchorValid ? anchor[6]! : 0;
     const { L0, L1 } = probeRing.sampleL0L1(focusV, currentTier);
@@ -5039,6 +5388,8 @@ if (vTrafficGlass > 0.5) {
     carStreakSlot.fill(-1);
     nearestCarLamps.count = 0;
     nearestCarDistSq.fill(Infinity);
+    passByValid = false;
+    passBySnapshot.distanceM = Infinity;
     let totalActiveCars = 0;
 
     for (let archetype = 0; archetype < RENDER_ARCHETYPES; archetype += 1) {
@@ -5068,186 +5419,39 @@ if (vTrafficGlass > 0.5) {
           wasAdmitted = true;
         }
 
-        let direction = carDirection[car]!;
-        let speed = carSpeed[car]!;
-        let streakSpeed = speed;
-        let bank = 0;
-        let sourceStream = -1;
-        let sourceOrigin = 0;
-
-        let px: number;
-        let py: number;
-        let pz: number;
-        let fx: number;
-        let fy = 0;
-        let fz: number;
-
-        if (car < ESCORT_COUNT - 1 && followsAnchor) {
-          const e = car * 4;
-          const lateral = ESCORTS[e]!;
-          const lift = ESCORTS[e + 1]!;
-          const forward = ESCORTS[e + 2]! + ESCORTS[e + 3]! * Math.sin(t * (0.13 + car * 0.04) + car * 1.7);
-          const heading = 1;
-          const ax = anchor[3]!;
-          const az = anchor[4]!;
-          px = anchor[0]! + ax * forward + az * lateral;
-          py = anchor[1]! + lift + Math.sin(t * 0.9 + car) * 1.2;
-          pz = anchor[2]! + az * forward - ax * lateral;
-          escortGoal.x = px; escortGoal.y = py; escortGoal.z = pz;
-          if (escortSafeValid[car] === 0) {
-            escortClearance.place(px, py, pz, carReach[car]!, escortSource);
-          } else {
-            const elapsed = Math.abs(t - escortSafeTime[car]!);
-            escortClearance.follow(escortSafePosition[car]!, escortGoal, carReach[car]!,
-              TRAFFIC_ESCORT_FOLLOW_SPEED_MPS * elapsed, escortSource);
+        evaluateCpuSource(car, t, followsAnchor, cpuSource);
+        const direction = cpuSource.direction;
+        let speed = cpuSource.speed;
+        let streakSpeed = cpuSource.streakSpeed;
+        const bank = cpuSource.bank;
+        const sourceStream = cpuSource.sourceStream;
+        const sourceOrigin = cpuSource.sourceOrigin;
+        let px = cpuSource.x, py = cpuSource.y, pz = cpuSource.z;
+        let fx = cpuSource.fx, fy = cpuSource.fy, fz = cpuSource.fz;
+        baseMotionPoint.x = px; baseMotionPoint.y = py; baseMotionPoint.z = pz;
+        if (playerQueryValid && !(car < ESCORT_COUNT - 1 && followsAnchor)) {
+          const dx = px - playerQueryBounds.x, dy = py - playerQueryBounds.y, dz = pz - playerQueryBounds.z;
+          if (dx * dx + dy * dy + dz * dz < playerQueryBounds.radiusM * playerQueryBounds.radiusM) {
+            interaction.consider(car, carReach[car]!, t);
           }
-          px = escortSource.x;
-          py = escortSource.y;
-          pz = escortSource.z;
-          fx = ax * heading;
-          fz = az * heading;
-          bank = 0.12 * Math.sin(t * 0.6 + car);
-          streakSpeed = anchor[5]! * ESCORT_STREAK_SCALE;
-          sourceStream = -1;
-          sourceOrigin = anchor[6]!;
-        } else if (car === ESCORT_COUNT - 1 && followsAnchor) {
-          if (isNaN(escort3OriginV)) {
-            escort3OriginV = anchor[6]! + 520;
-            escort3InitialT = t;
-          }
-          const v = escort3OriginV - 330 * (t - escort3InitialT);
-          const lateral = ESCORTS[12]!;
-          const lift = ESCORTS[13]!;
-          warpCanyon(lateral, v, carWarp);
-          px = carWarp.x;
-          pz = carWarp.z;
-          py = routeAltitude(v) + lift + Math.sin(t * 0.9 + car) * 1.2;
-          const headingSin = Math.sin(carWarp.heading);
-          const headingCos = Math.cos(carWarp.heading);
-          fx = -headingSin;
-          fz = -headingCos;
-          fy = 0;
-          bank = 0.12 * Math.sin(t * 0.6 + car);
-          streakSpeed = 170 * ESCORT_STREAK_SCALE;
-          sourceStream = -1;
-          sourceOrigin = escort3OriginV;
-        } else {
-          // Organic motion in canyon space: drift across, climb/dive, travel along the loop.
-          const driftArg = t * carDriftW[car]! + carDriftP[car]!;
-          const climbArg = t * carClimbW[car]! + carClimbP[car]!;
-          const isChase = car < ESCORT_COUNT + CHASE_COUNT && followsAnchor;
-          const usesStream = carStream[car]! !== 255 && (followsAnchor || !isChase);
-          const drift = usesStream ? 0 : carDriftA[car]! * Math.sin(driftArg);
-          const driftRate = usesStream ? 0 : carDriftA[car]! * carDriftW[car]! * Math.cos(driftArg);
-          const climb = usesStream ? 0 : carClimbA[car]! * Math.sin(climbArg);
-          const climbRate = usesStream ? 0 : carClimbA[car]! * carClimbW[car]! * Math.cos(climbArg);
-          let v: number;
-          let x: number;
-          let y: number;
-          let inStream = false;
-          let jink = 0;
-          if (usesStream) {
-            inStream = true;
-            let k = carStream[car]!;
-            if (isChase) {
-              const chaseIdx = car - ESCORT_COUNT;
-              if (chaseStreamChosen[chaseIdx] === -1) {
-                const r = carStream[car]!;
-                chaseStreamChosen[chaseIdx] = initialChaseStreams[r]!;
-              }
-              k = chaseStreamChosen[chaseIdx]!;
-              carFlowInput.path = k;
-              carFlowInput.index = car;
-              carFlowInput.salt = model.carSalt;
-              carFlowInput.pulse = Math.floor(carPhase[car]! * STREAMS[k]![8]!);
-              carFlowInput.row = carRow[car]!;
-              carFlowInput.phase = carPhase[car]!;
-              carFlowInput.appearanceSeed = carAppearance[car]!;
-              carFlowInput.hopShare = 0;
-              carFlowInput.allowForks = false;
-              sampleStreamFlow(model, carFlowInput, carFlowScratch);
-            } else {
-              loadCarFlow(car, carFlowScratch);
-            }
-            direction = carFlowScratch.direction;
-            speed = carFlowScratch.effectiveMps;
-            if (isChase) {
-              const chaseIdx = car - ESCORT_COUNT;
-              chaseSignedSpeedMps[chaseIdx] = direction * speed;
-              if (isNaN(chaseOriginV[chaseIdx])) {
-                const absolute0 = carPhase[car]! * CHASE_WINDOW_M + direction * speed * t;
-                let rel0 = (absolute0 - anchor[6]! + CHASE_WINDOW_M * 0.5) % CHASE_WINDOW_M;
-                if (rel0 < 0) rel0 += CHASE_WINDOW_M;
-                rel0 -= CHASE_WINDOW_M * 0.5;
-                chaseOriginV[chaseIdx] = anchor[6]! + rel0 - absolute0;
-              }
-              v = chaseOriginV[chaseIdx]! + carPhase[car]! * CHASE_WINDOW_M + direction * speed * t;
-              sourceOrigin = chaseOriginV[chaseIdx]!;
-            } else {
-              v = carPhase[car]! * CANYON_LOOP_LENGTH_M + direction * speed * t + entryPhaseOffset[car]!;
-              sourceOrigin = carPhase[car]! * CANYON_LOOP_LENGTH_M + entryPhaseOffset[car]!;
-            }
-            sourceStream = k;
-            evaluateCanyonPose(model, carFlowScratch, v, t, carPhase[car]!, carAppearance[car]!, carRow[car]!, carPose);
-            x = clamp(carPose.x + (isChase ? chaseLateralShiftM[car]! : 0), -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
-            y = carPose.y;
-            jink = JINK_RAD * Math.sin(t * (0.5 + 0.4 * carRow[car]!) + carPhase[car]! * 53.0);
-          } else if (isChase) {
-            const chaseIdx = car - ESCORT_COUNT;
-            chaseSignedSpeedMps[chaseIdx] = direction * speed;
-            if (isNaN(chaseOriginV[chaseIdx])) {
-              const absolute0 = carPhase[car]! * CHASE_WINDOW_M + direction * speed * t;
-              let rel0 = (absolute0 - anchor[6]! + CHASE_WINDOW_M * 0.5) % CHASE_WINDOW_M;
-              if (rel0 < 0) rel0 += CHASE_WINDOW_M;
-              rel0 -= CHASE_WINDOW_M * 0.5;
-              chaseOriginV[chaseIdx] = anchor[6]! + rel0 - absolute0;
-            }
-            v = chaseOriginV[chaseIdx]! + carPhase[car]! * CHASE_WINDOW_M + direction * speed * t;
-            sourceOrigin = chaseOriginV[chaseIdx]!;
-            sourceStream = 255;
-            x = clamp(routeLateral(v) + carHomeX[car]! + drift * 0.6, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
-            y = routeAltitude(v) + carHomeY[car]! + climb * 0.6;
-          } else {
-            v = carPhase[car]! * CANYON_LOOP_LENGTH_M + direction * speed * t + entryPhaseOffset[car]!;
-            sourceOrigin = carPhase[car]! * CANYON_LOOP_LENGTH_M + entryPhaseOffset[car]!;
-            sourceStream = carStream[car]!;
-            const fallbackHome = chaseCar[car] === 1 && carStream[car] === 255;
-            const homeX = fallbackHome ? chaseFreeHomeX[car]! : carHomeX[car]!;
-            const homeY = fallbackHome ? chaseFreeHomeY[car]! : carHomeY[car]!;
-            x = clamp(homeX + drift, -CAR_CORRIDOR_HALF_M, CAR_CORRIDOR_HALF_M);
-            y = homeY + climb;
-          }
-
-          let headingCos: number;
-          let headingSin: number;
-          if (inStream) {
-            sampleWarpRow(model.table, carPose.wrappedM / STREAM_PATH_STEP_M, carWarpRow);
-            px = carWarpRow.x + x * carWarpRow.cos;
-            pz = carWarpRow.z - x * carWarpRow.sin;
-            headingCos = carWarpRow.cos;
-            headingSin = carWarpRow.sin;
-          } else {
-            warpCanyon(x, v, carWarp);
-            px = carWarp.x;
-            pz = carWarp.z;
-            headingCos = Math.cos(carWarp.heading);
-            headingSin = Math.sin(carWarp.heading);
-          }
-          py = y;
-          const along = direction * speed;
-          const across = inStream ? (carPose.dxdv + Math.tan(jink)) * along + carPose.xRate : driftRate;
-          const up = inStream ? carPose.dydv * along + carPose.yRate : climbRate;
-          if (inStream) streakSpeed = speed;
-          carDir.x = along * headingSin + across * headingCos;
-          carDir.z = along * headingCos - across * headingSin;
-          const horizontal = Math.sqrt(carDir.x * carDir.x + carDir.z * carDir.z) || 1;
-          fx = carDir.x / horizontal;
-          fz = carDir.z / horizontal;
-          fy = up / Math.max(20, Math.abs(speed));
-          bank = inStream
-            ? clamp(jink * 3.0 * direction, -0.25, 0.25)
-            : clamp((-carDriftA[car]! * carDriftW[car]! * carDriftW[car]! * Math.sin(driftArg)) / Math.max(20, speed) * 40 * direction, -0.45, 0.45);
         }
+        const measureMotion = Math.hypot(px - camX, py - camY, pz - camZ) < HULL_DRAW_DISTANCE_M;
+        interaction.resolve(car, t, baseMotionPoint, finalMotion, measureMotion);
+        px = finalMotion.x; py = finalMotion.y; pz = finalMotion.z;
+        const fixedEscort = car < ESCORT_COUNT - 1 && followsAnchor;
+        if (fixedEscort) {
+          finalMotion.acceleration = 0;
+          finalMotion.thrust = 0;
+          finalMotion.brake = 0;
+        }
+        const actualSpeed = Math.hypot(finalMotion.vx, finalMotion.vy, finalMotion.vz);
+        if (actualSpeed > 0.01 && !fixedEscort) {
+          const horizontalSpeed = Math.max(0.01, Math.hypot(finalMotion.vx, finalMotion.vz));
+          fx = finalMotion.vx / horizontalSpeed; fz = finalMotion.vz / horizontalSpeed;
+          fy = finalMotion.vy / horizontalSpeed;
+          speed = actualSpeed; streakSpeed = actualSpeed;
+        }
+        if (measureMotion || interaction.has(car)) interaction.writeEvidence(car, t, finalMotion, motionEvidence);
 
         writeTrafficBlockClearance(blockField, px, py, pz, carReach[car]!, blockClearance);
         py = blockClearance.y;
@@ -5272,7 +5476,7 @@ if (vTrafficGlass > 0.5) {
         poseTime[car] = t;
         poseGeneration[car] = currentPoseGeneration;
         sourceSignedSpeed[car] = car < ESCORT_COUNT - 1 && followsAnchor ? 0
-          : car === ESCORT_COUNT - 1 && followsAnchor ? -330 : direction * speed;
+          : car === ESCORT_COUNT - 1 && followsAnchor ? -330 : direction * cpuSource.speed;
         evidencePx[car] = Math.fround(px);
         evidencePy[car] = Math.fround(py);
         evidencePz[car] = Math.fround(pz);
@@ -5344,46 +5548,22 @@ if (vTrafficGlass > 0.5) {
         aTwinStateArray[stateOffset + 2] = sum;
         aTwinStateArray[stateOffset + 3] = car;
 
-        const lightOffset = car * 2;
+        const lightOffset = car * 4;
         aTwinLightArray[lightOffset] = carWarm[car]!;
         aTwinLightArray[lightOffset + 1] = bank;
+        aTwinLightArray[lightOffset + 2] = finalMotion.thrust;
+        aTwinLightArray[lightOffset + 3] = finalMotion.brake;
+
+        if (anchorValid && !(car < ESCORT_COUNT - 1 && followsAnchor)) {
+          const travelSpeed = car === ESCORT_COUNT - 1 && followsAnchor ? 330 : Math.abs(speed);
+          considerPassBy(car, px, py, pz, finalMotion.vx, finalMotion.vy, finalMotion.vz);
+        }
 
         if (wasAdmitted && !requested && outside) { admitted[car] = 0; continue; }
         // Logical admission survives culling. The native buffers contain only positive visible rows.
         if (H <= 0 || outside) continue;
 
-        if (anchorValid) {
-          const adx = px - anchor[0]!;
-          const ady = py - anchor[1]!;
-          const adz = pz - anchor[2]!;
-          const anchorDistSq = adx * adx + ady * ady + adz * adz;
-          if (anchorDistSq < 19600 && (nearestCarLamps.count < 4 || anchorDistSq < nearestCarDistSq[nearestCarLamps.count - 1]!)) {
-            let insertAt = nearestCarLamps.count;
-            while (insertAt > 0 && anchorDistSq < nearestCarDistSq[insertAt - 1]!) {
-              insertAt -= 1;
-            }
-            if (nearestCarLamps.count < 4) nearestCarLamps.count += 1;
-            for (let move = nearestCarLamps.count - 1; move > insertAt; move -= 1) {
-              nearestCarDistSq[move] = nearestCarDistSq[move - 1]!;
-              const dst = move * 4;
-              const src = (move - 1) * 4;
-              for (let c = 0; c < 4; c += 1) {
-                nearestCarPosScale[dst + c] = nearestCarPosScale[src + c]!;
-                nearestCarDirWarm[dst + c] = nearestCarDirWarm[src + c]!;
-              }
-            }
-            nearestCarDistSq[insertAt] = anchorDistSq;
-            const base = insertAt * 4;
-            nearestCarPosScale[base] = px;
-            nearestCarPosScale[base + 1] = py;
-            nearestCarPosScale[base + 2] = pz;
-            nearestCarPosScale[base + 3] = scale * H;
-            nearestCarDirWarm[base] = f0;
-            nearestCarDirWarm[base + 1] = f1;
-            nearestCarDirWarm[base + 2] = f2;
-            nearestCarDirWarm[base + 3] = carWarm[car]!;
-          }
-        }
+        considerNearestCarLamp(px, py, pz, f0, f1, f2, scale * H, carWarm[car]!);
 
         const hullOffset = slot * 16;
         for (let element = 0; element < 16; element += 1) {
@@ -5392,6 +5572,8 @@ if (vTrafficGlass > 0.5) {
         carArchetypeSlot[car] = slot;
 
         hullFades[slot] = H;
+        hullDriveArrays[archetype]![slot * 2] = finalMotion.thrust;
+        hullDriveArrays[archetype]![slot * 2 + 1] = finalMotion.brake;
         hullAppearanceArrays[archetype]![slot * 2] = uploadedAppearanceArray[car]!;
         hullAppearanceArrays[archetype]![slot * 2 + 1] = uploadedPathArray[car * 4 + 3]!;
         const distanceDim = trafficDistanceDim(distanceSq);
@@ -5403,6 +5585,8 @@ if (vTrafficGlass > 0.5) {
         const canDrawStreak = streaksUsed < streakCapacity;
         if (canDrawStreak) {
           carStreakSlot[car] = streaksUsed;
+          streakDriveArray[streaksUsed * 2] = finalMotion.thrust;
+          streakDriveArray[streaksUsed * 2 + 1] = finalMotion.brake;
           streakAppearanceArray[streaksUsed * 2] = uploadedAppearanceArray[car]!;
           streakAppearanceArray[streaksUsed * 2 + 1] = uploadedPathArray[car * 4 + 3]!;
           streakShapeArray[streaksUsed * 2] = archetype;
@@ -5412,9 +5596,9 @@ if (vTrafficGlass > 0.5) {
           streakPosArray[p + 1] = py;
           streakPosArray[p + 2] = pz;
           const d = streaksUsed * 4;
-          streakDirArray[d] = fx;
-          streakDirArray[d + 1] = fy;
-          streakDirArray[d + 2] = fz;
+          streakDirArray[d] = f0;
+          streakDirArray[d + 1] = f1;
+          streakDirArray[d + 2] = f2;
           streakDirArray[d + 3] = streakSpeed;
           const f4 = streaksUsed * 4;
           streakFadeArray[f4] = H;
@@ -5456,8 +5640,8 @@ if (vTrafficGlass > 0.5) {
     activeCars = totalActiveCars + totalIndependentHulls;
     streakGeometry.instanceCount = streaksUsed;
     if (streaksUsed > 0) {
-      for (const [attribute, stride] of [[streakPos, 4], [streakDir, 4], [streakFade, 4],
-        [streakShape, 4], [streakLod, 3], [streakAppearance, 2]] as const) {
+      for (const [attribute, stride] of [[streakPos, 3], [streakDir, 4], [streakFade, 4],
+        [streakShape, 2], [streakLod, 3], [streakAppearance, 2], [streakDrive, 2]] as const) {
         attribute.clearUpdateRanges();
         attribute.addUpdateRange(0, streaksUsed * stride);
         attribute.needsUpdate = true;
@@ -5480,11 +5664,6 @@ if (vTrafficGlass > 0.5) {
       impostorGeometry.setAttribute('aTwinLight', slot.light);
     } else {
       uploadTwinRanges();
-      if (cpuTwinCount > 0) {
-        aTwinLightAttr.clearUpdateRanges();
-        aTwinLightAttr.addUpdateRange(0, cpuTwinCount * 2);
-        aTwinLightAttr.needsUpdate = true;
-      }
     }
   }
 
@@ -5507,17 +5686,20 @@ if (vTrafficGlass > 0.5) {
   function uploadTwinRanges(): void {
     aTwinPoseAttr.clearUpdateRanges();
     aTwinStateAttr.clearUpdateRanges();
+    aTwinLightAttr.clearUpdateRanges();
     let spans = 0;
     const declare = (firstRow: number, rowCount: number): void => {
       const first = cpuTwinCount + firstRow;
       aTwinPoseAttr.addUpdateRange(first * 16, rowCount * 16);
       aTwinStateAttr.addUpdateRange(first * 4, rowCount * 4);
+      aTwinLightAttr.addUpdateRange(first * 4, rowCount * 4);
       spans += 1;
     };
     if (cpuTwinCount > 0) {
       // The CPU twin prefix starts at row 0, so it is declared directly, not through `declare`.
       aTwinPoseAttr.addUpdateRange(0, cpuTwinCount * 16);
       aTwinStateAttr.addUpdateRange(0, cpuTwinCount * 4);
+      aTwinLightAttr.addUpdateRange(0, cpuTwinCount * 4);
       spans += 1;
     }
     let pages = twinPageCount;
@@ -5575,11 +5757,16 @@ if (vTrafficGlass > 0.5) {
     if (spans === 0) return;
     aTwinPoseAttr.needsUpdate = true;
     aTwinStateAttr.needsUpdate = true;
+    aTwinLightAttr.needsUpdate = true;
   }
 
   /** Marks one hull mesh's drawn rows for upload. The rows above `count` are never drawn. */
   function uploadMeshRows(mesh: InstancedMesh, count: number): void {
     if (count <= 0) return;
+    const drive = mesh.geometry.getAttribute('aDrive') as InstancedBufferAttribute;
+    drive.clearUpdateRanges();
+    drive.addUpdateRange(0, count * 2);
+    drive.needsUpdate = true;
     const appearance = mesh.geometry.getAttribute('aAppearance') as InstancedBufferAttribute;
     appearance.clearUpdateRanges();
     appearance.addUpdateRange(0, count * 2);
@@ -5628,6 +5815,7 @@ if (vTrafficGlass > 0.5) {
   }
 
   const independentSlots = new Int32Array(independentCapacity).fill(-1);
+  const independentStreakSlots = new Int32Array(independentCapacity).fill(-1);
   const independentEvaluated = new Uint8Array(independentCapacity);
   const independentExtents = new Float32Array(independentCapacity);
   const independentOutside = new Uint8Array(independentCapacity);
@@ -5682,6 +5870,68 @@ if (vTrafficGlass > 0.5) {
     }
   }
 
+  function independentReach(i: number): number {
+    const appearance = independentAttrs.appearance[i]!;
+    const profile = Math.floor(appearance), scale = (appearance - profile) * 8;
+    return profileOriginReach[profile]! * scale + 0.05;
+  }
+  function considerPlayerSources(t: number): void {
+    const sampleTime = Math.floor((t + 1e-8) / TRAFFIC_RESPONSE_STEP_S) * TRAFFIC_RESPONSE_STEP_S;
+    playerQueryValid = interaction.queryBounds(sampleTime, playerQueryBounds);
+    if (!playerQueryValid) return;
+    const queryWindow = Math.floor((t + 1e-8) * 10);
+    if (queryWindow === lastPlayerQueryWindow) return;
+    lastPlayerQueryWindow = queryWindow;
+    const playerX = playerQueryBounds.x, playerY = playerQueryBounds.y, playerZ = playerQueryBounds.z;
+    const radius = playerQueryBounds.radiusM;
+    if (webCohortCount > 0) {
+      const webs = webModel!;
+      const cells = webs.reachCells;
+      const cell = trafficWebReachCell(webs, playerX, playerY, playerZ);
+      const cx = cell % cells[0], cy = Math.floor(cell / cells[0]) % cells[1], cz = Math.floor(cell / (cells[0] * cells[1]));
+      const reach = Math.ceil(radius / webs.reachCellM);
+      webCurveGeneration += 1;
+      for (let z = Math.max(0, cz - reach); z <= Math.min(cells[2] - 1, cz + reach); z += 1) {
+        for (let y = Math.max(0, cy - reach); y <= Math.min(cells[1] - 1, cy + reach); y += 1) {
+          for (let x = Math.max(0, cx - reach); x <= Math.min(cells[0] - 1, cx + reach); x += 1) {
+            const at = (z * cells[1] + y) * cells[0] + x;
+            for (let n = webs.reachStart[at]!; n < webs.reachStart[at + 1]!; n += 1) {
+              const curve = webs.reachItems[n]!;
+              if (webCurveStamp[curve] === webCurveGeneration) continue;
+              webCurveStamp[curve] = webCurveGeneration;
+              const row = curve * 4;
+              const limit = radius + webs.centreRadius[row + 3]! + 1;
+              const dx = webs.centreRadius[row]! - playerX;
+              const dy = webs.centreRadius[row + 1]! - playerY;
+              const dz = webs.centreRadius[row + 2]! - playerZ;
+              if (dx * dx + dy * dy + dz * dz > limit * limit) continue;
+              for (let row = webCarStart[curve]!; row < webCarStart[curve + 1]!; row += 1) {
+                const i = webCarRows[row]!;
+                interaction.consider(cpuTwinCount + i, independentReach(i), t);
+              }
+            }
+          }
+        }
+      }
+    }
+    for (let i = webCohortCount; i < independentCapacity; i += 1) {
+      const path = independentAttrs.streamArcPhaseSeed[i * 4]!;
+      if (path < IMPOSTOR_PATHS.length) {
+        const arc = independentAttrs.streamArcPhaseSeed[i * 4 + 1]! * CANYON_LOOP_LENGTH_M
+          + IMPOSTOR_PATHS[path]![2]! * independentAttrs.flow[i * 4 + 1]! * t;
+        const wrapped = ((arc % CANYON_LOOP_LENGTH_M) + CANYON_LOOP_LENGTH_M) % CANYON_LOOP_LENGTH_M;
+        sampleWarpRow(model.table, wrapped / STREAM_PATH_STEP_M, independentWarp);
+        const dx = independentWarp.x - playerX, dz = independentWarp.z - playerZ;
+        const limit = radius + STREAM_CORRIDOR_HALF_M + 1;
+        if (dx * dx + dz * dz > limit * limit) continue;
+      } else {
+        const ring = IMPOSTOR_RINGS[path - IMPOSTOR_PATHS.length];
+        if (ring !== undefined && Math.abs(playerY - ring[1]!) > radius + Math.abs(ring[7]!) + 60) continue;
+      }
+      interaction.consider(cpuTwinCount + i, independentReach(i), t);
+    }
+  }
+
   function sampleIndependentPose(i: number, t: number): void {
     const offset = i * 6;
     if (independentPoseTimes[i] === t) {
@@ -5713,12 +5963,27 @@ if (vTrafficGlass > 0.5) {
     presence: number,
   ): void {
     sampleIndependentPose(i, t);
-    const px = Math.fround(independentPose.x), py = Math.fround(independentPose.y), pz = Math.fround(independentPose.z);
+    baseMotionPoint.x = independentPose.x; baseMotionPoint.y = independentPose.y; baseMotionPoint.z = independentPose.z;
+    const permanentId = cpuTwinCount + i;
+    interaction.consider(permanentId, independentReach(i), t);
+    if (!interaction.has(permanentId)) {
+      const dx = Math.fround(baseMotionPoint.x) - camX;
+      const dy = Math.fround(baseMotionPoint.y) - camY;
+      const dz = Math.fround(baseMotionPoint.z) - camZ;
+      if (dx * dx + dy * dy + dz * dz >= HULL_DRAW_DISTANCE_M * HULL_DRAW_DISTANCE_M) return;
+    }
+    interaction.resolve(permanentId, t, baseMotionPoint, finalMotion, true);
+    interaction.writeEvidence(permanentId, t, finalMotion, motionEvidence);
+    const px = Math.fround(finalMotion.x), py = Math.fround(finalMotion.y), pz = Math.fround(finalMotion.z);
+    const moving = Math.hypot(finalMotion.vx, finalMotion.vy, finalMotion.vz) > 0.01;
+    independentPose.dx = moving ? finalMotion.vx : finalMotion.baseVx;
+    independentPose.dy = moving ? finalMotion.vy : finalMotion.baseVy;
+    independentPose.dz = moving ? finalMotion.vz : finalMotion.baseVz;
     const dxCam = px - camX;
     const dyCam = py - camY;
     const dzCam = pz - camZ;
     const distanceM = Math.sqrt(dxCam * dxCam + dyCam * dyCam + dzCam * dzCam);
-    if (distanceM >= HULL_DRAW_DISTANCE_M) return;
+    if (distanceM >= HULL_DRAW_DISTANCE_M && !interaction.has(permanentId)) return;
     const appearance = independentAttrs.appearance[i]!;
     const profile = Math.floor(appearance);
     const scale = (appearance - profile) * 8;
@@ -5765,13 +6030,27 @@ if (vTrafficGlass > 0.5) {
     independentActiveCount += 1;
     independentTouched[independentTouchedCount] = i;
     independentTouchedCount += 1;
+    const speedMps = Math.hypot(finalMotion.vx, finalMotion.vy, finalMotion.vz);
+    if (anchorValid) {
+      considerPassBy(row, px, py, pz, finalMotion.vx, finalMotion.vy, finalMotion.vz);
+    }
+    const seed = independentAttrs.streamArcPhaseSeed[i * 4 + 3]!;
+    const warmth = profile === 4 || profile === 5 ? 0.85 : profile === 3 ? 0.35 : 0.12 * seed;
+    aTwinLightArray[row * 4] = warmth;
+    aTwinLightArray[row * 4 + 1] = 0;
+    aTwinLightArray[row * 4 + 2] = finalMotion.thrust;
+    aTwinLightArray[row * 4 + 3] = finalMotion.brake;
     if (hull <= 0) return;
+    considerNearestCarLamp(px, py, pz, f0, f1, f2, scale * hull, warmth);
+    const distanceSq = distanceM * distanceM;
     const slot = meshes[profile]!.count;
     matrixArrays[profile]!.set(aTwinPoseArray.subarray(offset, offset + 16), slot * 16);
     hullFadeArrays[profile]![slot] = hull;
-    hullAppearanceArrays[profile]![slot * 2] = independentAttrs.appearance[i]!;
-    hullAppearanceArrays[profile]![slot * 2 + 1] = independentAttrs.streamArcPhaseSeed[i * 4 + 3]!;
-    const dim = trafficDistanceDim(distanceM * distanceM);
+    hullDriveArrays[profile]![slot * 2] = finalMotion.thrust;
+    hullDriveArrays[profile]![slot * 2 + 1] = finalMotion.brake;
+    hullAppearanceArrays[profile]![slot * 2] = appearance;
+    hullAppearanceArrays[profile]![slot * 2 + 1] = seed;
+    const dim = trafficDistanceDim(distanceSq);
     const colourAt = slot * 3;
     const colours = colorArrays[profile]!;
     colours[colourAt] = dim * independentBodyColors[i * 3]!;
@@ -5781,6 +6060,35 @@ if (vTrafficGlass > 0.5) {
     groupActive[profile]! += 1;
     independentSlots[i] = slot;
     totalIndependentHulls += 1;
+    const indTrailWeight = trailsAllowed ? trafficTrailModeBaseWeight(trailTo, 1, distanceSq) : 0;
+    if (streaksUsed < streakCapacity && indTrailWeight > TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF) {
+      independentStreakSlots[i] = streaksUsed;
+      streakDriveArray[streaksUsed * 2] = finalMotion.thrust;
+      streakDriveArray[streaksUsed * 2 + 1] = finalMotion.brake;
+      streakAppearanceArray[streaksUsed * 2] = appearance;
+      streakAppearanceArray[streaksUsed * 2 + 1] = seed;
+      streakShapeArray[streaksUsed * 2] = profile;
+      streakShapeArray[streaksUsed * 2 + 1] = 0;
+      const p = streaksUsed * 3;
+      streakPosArray[p] = px;
+      streakPosArray[p + 1] = py;
+      streakPosArray[p + 2] = pz;
+      const d = streaksUsed * 4;
+      streakDirArray[d] = f0;
+      streakDirArray[d + 1] = f1;
+      streakDirArray[d + 2] = f2;
+      streakDirArray[d + 3] = speedMps;
+      const f4 = streaksUsed * 4;
+      streakFadeArray[f4] = hull;
+      streakFadeArray[f4 + 1] = scale;
+      streakFadeArray[f4 + 2] = warmth;
+      streakFadeArray[f4 + 3] = indTrailWeight;
+      const l3 = streaksUsed * 3;
+      streakLodArray[l3] = 1;
+      streakLodArray[l3 + 1] = 1;
+      streakLodArray[l3 + 2] = row;
+      streaksUsed += 1;
+    }
   }
 
   function uploadIndependentHulls(t: number, camX: number, camY: number, camZ: number): void {
@@ -5795,7 +6103,10 @@ if (vTrafficGlass > 0.5) {
       aTwinStateArray[state + 1] = 0;
       aTwinStateArray[state + 2] = 0;
       aTwinStateArray[state + 3] = 0;
+      aTwinPoseArray[(cpuTwinCount + i) * 16 + 15] = 0;
+      aTwinLightArray.fill(0, state, state + 4);
       independentSlots[i] = -1;
+      independentStreakSlots[i] = -1;
       independentEvaluated[i] = 0;
       independentTouched[independentTouchedCount] = i;
       independentTouchedCount += 1;
@@ -5842,7 +6153,14 @@ if (vTrafficGlass > 0.5) {
         }
       }
     }
+    interaction.forEachActive((id) => {
+      const i = id - cpuTwinCount;
+      if (i < 0 || i >= count || independentEvaluated[i] === 1) return;
+      const presence = impostorFromAlphaArray[id]! * (1 - k) + (i < target ? k : 0);
+      uploadIndependentHull(i, t, camX, camY, camZ, presence);
+    });
     for (let i = webCohortCount; i < count; i += 1) {
+      if (independentEvaluated[i] === 1) continue;
       const path = independentAttrs.streamArcPhaseSeed[i * 4]!;
       const presence = impostorFromAlphaArray[cpuTwinCount + i]! * (1 - k) + (i < target ? k : 0);
       if (presence <= 0) continue;
@@ -5886,13 +6204,14 @@ if (vTrafficGlass > 0.5) {
       envelopeRadiusM: 0, sourceSignedSpeedMps: direction * independentAttrs.flow[i * 4 + 1]!,
       poseTimeS: currentSourceTimeS, poseEvaluated: true, prospectiveHullMatrix: matrix,
       drawn: slot >= 0, requested: i < impostorTransition.targetCount, admitted: total > 0,
-      hullMeshName: slot >= 0 ? meshes[profile]!.name : null, hullSlot: slot, streakSlot: -1,
+      hullMeshName: slot >= 0 ? meshes[profile]!.name : null, hullSlot: slot, streakSlot: independentStreakSlots[i]!,
       position: [matrix[12]!, matrix[13]!, matrix[14]!], physicalScale: (independentAttrs.appearance[i]! - profile) * 8,
       profileIndex: profile, visibility: hull, lampFade: total, sourceStream: independentAttrs.streamArcPhaseSeed[i * 4]!,
       sourceOriginM: independentAttrs.streamArcPhaseSeed[i * 4 + 1]! * loopLengthM,
       sourceTimeS: currentSourceTimeS, projectedExtentCssPx: independentExtents[i]!,
       allBehindNear: independentBehind[i] === 1, nearCrossing: independentCrossing[i] === 1,
-      projectionMode: cameraFrameBound ? 'view-frame' : 'sphere-compatibility', trailMode: 'near', trailModeWeight: 0,
+      projectionMode: cameraFrameBound ? 'view-frame' : 'sphere-compatibility', trailMode: trailTo, trailModeWeight: independentStreakSlots[i]! >= 0 ? streakFadeArray[independentStreakSlots[i]! * 4 + 3]! : 0,
+      motion: readMotionEvidence(id),
       cpu: { twinSlot: id, hullShare: hull, twinShare: twin, totalShare: total,
         uploadGeneration: currentPoseGeneration, twinPose: matrix, twinState: [hull, twin, total, id] },
     };
@@ -5969,6 +6288,7 @@ if (vTrafficGlass > 0.5) {
       projectionMode: cameraFrameBound ? 'view-frame' : 'sphere-compatibility',
       trailMode: admittedTrailPolicy[id]!,
       trailModeWeight: sSlot >= 0 ? streakFadeArray[sSlot * 4 + 3]! : 0,
+      motion: readMotionEvidence(id),
       cpu: cpuTwinEvidence,
     };
   }
@@ -6007,7 +6327,10 @@ if (vTrafficGlass > 0.5) {
     setPixelAngle,
     setCameraFrame,
     setAnchor,
+    setPlayerMotion,
     stats,
+    interactionStats: () => interaction.stats(),
+    nearestPassBy,
     carEvidence,
     dispose,
   };

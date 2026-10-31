@@ -188,6 +188,48 @@ float volumeDensity( float h ) {
   density *= 1.0 + VOL_DECK_GAIN * ( 1.0 - smoothstep( VOL_DECK_START_Y, VOL_DECK_END_Y, h ) ) * ( 1.0 - deep );
   return max( density, 0.0 );
 }
+
+float volumeHash( vec3 p ) {
+  p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) );
+  p += dot( p, p.yxz + 33.33 );
+  return fract( ( p.x + p.y ) * p.z );
+}
+
+float volumeNoise( vec3 p ) {
+  vec3 cell = floor( p );
+  vec3 f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix(
+    mix( mix( volumeHash( cell ), volumeHash( cell + vec3( 1, 0, 0 ) ), f.x ),
+      mix( volumeHash( cell + vec3( 0, 1, 0 ) ), volumeHash( cell + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+    mix( mix( volumeHash( cell + vec3( 0, 0, 1 ) ), volumeHash( cell + vec3( 1, 0, 1 ) ), f.x ),
+      mix( volumeHash( cell + vec3( 0, 1, 1 ) ), volumeHash( cell + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
+}
+
+// One moving air mass supplies both absorption and light scatter.
+// Large integration intervals remove detail below their sampling scale.
+float volumeDensityAt( vec3 world, float timeS, float footprintM ) {
+  vec3 air = world - vec3( 3.2, 0.6, -1.8 ) * timeS;
+  float broadWeight = 1.0 - smoothstep( 90.0, 360.0, footprintM );
+  float fineWeight = 1.0 - smoothstep( 18.0, 84.0, footprintM );
+  float modulation = 1.0;
+  if ( broadWeight > 0.0 ) {
+    modulation += ( volumeNoise( air / vec3( 180.0, 92.0, 180.0 ) ) - 0.5 ) * 0.82 * broadWeight;
+  }
+  if ( fineWeight > 0.0 ) {
+    modulation += ( volumeNoise( air / vec3( 48.0, 24.0, 48.0 ) + vec3( 17.3, 9.1, 31.7 ) ) - 0.5 ) * 0.38 * fineWeight;
+  }
+  return volumeDensity( world.y ) * modulation;
+}
+
+float volumePathOpticalDepth( vec3 origin, vec3 endpoint, float timeS ) {
+  float distanceM = length( endpoint - origin );
+  float footprintM = distanceM / 3.0;
+  float d0 = volumeDensityAt( mix( origin, endpoint, 0.15 ), timeS, footprintM );
+  float d1 = volumeDensityAt( mix( origin, endpoint, 0.50 ), timeS, footprintM );
+  float d2 = volumeDensityAt( mix( origin, endpoint, 0.85 ), timeS, footprintM );
+  return distanceM * ( d0 * 0.28 + d1 * 0.44 + d2 * 0.28 );
+}
 `;
 
 /** Shared GLSL beam optics helpers. */
@@ -233,13 +275,5 @@ vec3 skyriverBeamColor( vec3 colorLinear, vec3 tint, float distToEmitter, float 
   vec3 hazeTint = vec3( dot( colorLinear, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * tint;
   float hazeMix = 1.0 - exp( - ( distToEmitter + distToCamera ) * 0.0004 );
   return mix( colorLinear, hazeTint, hazeMix );
-}
-
-float skyriverPathOpticalDepth( float y0, float y1, float pathDistanceM ) {
-  float yMid = 0.5 * ( y0 + y1 );
-  float d0 = volumeDensity( y0 );
-  float dMid = volumeDensity( yMid );
-  float d1 = volumeDensity( y1 );
-  return pathDistanceM * ( d0 + 4.0 * dMid + d1 ) / 6.0;
 }
 `;

@@ -1,3 +1,4 @@
+import { trafficAccelerationSignal } from './trafficInteraction';
 import { trafficFootprintCovariance, trafficPsdRoot, trafficSpectralFloor, trafficInverseFootprint, trafficApplyFootprint, trafficProjectionNear, trafficClipSegment, trafficClipPolygon, trafficClipKernelFraction, type TrafficClipVertex, type TrafficSymmetric2 } from './trafficProjection';
 /**
  * @file trafficAppearanceModel.ts
@@ -20,13 +21,14 @@ import {
   TRAFFIC_APPEARANCE_PROFILES,
   TRAFFIC_CPU_LAMP_PICKUP_BAND_M,
   TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF,
-  TRAFFIC_CPU_TRAIL_PICKUP_BAND_M,
   TRAFFIC_FOG_PENETRATION,
   TRAFFIC_GPU_IMPOSTOR_INTENSITY_CUTOFF,
   TRAFFIC_GPU_SEED_BRIGHTNESS_BASE,
   TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER,
   TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN,
   TRAFFIC_HULL_HEADLIGHT_RGB,
+  TRAFFIC_REAR_RUNNING_GAIN,
+  TRAFFIC_REAR_BRAKE_GAIN,
   TRAFFIC_HULL_PRIMARY_LAMP_GAIN,
   TRAFFIC_HULL_TAILLIGHT_RGB,
   TRAFFIC_LAMP_FLOOR_BLEND_SHARE,
@@ -48,19 +50,16 @@ import {
   TRAFFIC_STREAK_HEAD_WARM_RGB,
   TRAFFIC_STREAK_HEAD_WHITE_RGB,
   TRAFFIC_STREAK_TAIL_RGB,
-  TRAFFIC_STREAK_TRAIL_WARM_RGB,
   TRAFFIC_DIRECTION_PITCH_CLAMP,
   TRAFFIC_TRAIL_ALPHA,
   TRAFFIC_TRAIL_END_FADE_EXPONENT,
   TRAFFIC_TRAIL_END_WIDTH_SHARE,
   TRAFFIC_TRAIL_HEAD_FADE_EXPONENT,
   TRAFFIC_TRAIL_MAX_M,
-  TRAFFIC_TRAIL_SECONDS,
   TRAFFIC_TRAIL_START_CSS_PIXEL_SCALE,
   TRAFFIC_TRAIL_START_RADIUS_M,
   TRAFFIC_TRAIL_SCREEN_CAP_REFINEMENTS,
   TRAFFIC_TRAIL_TAIL_FADE_EXPONENT,
-  TRAFFIC_TRAIL_WARM_FACING_BAND,
   TRAIL_MAX_CAR_LENGTHS,
   trafficCpuTierFade,
   trafficCpuTierProgress,
@@ -71,8 +70,6 @@ import {
   trafficTrailModeProgress,
   trafficTrailModeWeights,
   trafficTrailWeightFromModeWeights,
-  trafficTrailFarFade,
-  trafficTrailViewGain,
   trafficAppearanceSmoothstep,
   trafficLampFacingGain,
   type TrafficAppearanceProfile,
@@ -266,6 +263,8 @@ export interface SameCarTrafficAppearanceInput {
   readonly bankRadians: number;
   readonly direction: TrafficVec3;
   readonly speedMps: number;
+  /** Measured speed change in m/s². The default is steady cruise. */
+  readonly accelerationMps2?: number;
   readonly warmth: number;
   readonly tint: TrafficRgb;
   readonly trailClass: 0 | 1 | 2;
@@ -337,14 +336,16 @@ export interface SameCarTrafficAppearance {
     readonly tail: TrafficLampRadiance;
     readonly share: number;
   };
-  /** Exact values uploaded into aFade, aCarFade, aCarLod, aTwinState, and aTwinLight. */
+  /** Exact coverage, light, and drive attributes for the same source. */
   readonly uploaded: {
     readonly hasRecord: boolean;
     readonly aFade: number | null;
     readonly aCarFade: TrafficVec4 | null;
     readonly aCarLod: TrafficVec3 | null;
     readonly aTwinState?: TrafficVec4 | null;
-    readonly aTwinLight?: TrafficVec2 | null;
+    readonly aTwinLight?: TrafficVec4 | null;
+    readonly aDrive: TrafficVec2 | null;
+    readonly aCarDrive: TrafficVec2 | null;
   };
 }
 
@@ -914,7 +915,8 @@ function hullPatchAppearance(
   const profile = sourceProfile(profileAt(input.typeIndex), side);
   const centers = profile.kind === 'pair' ? [profile.centreXM, -profile.centreXM] : [0];
   const baseSource = side === 'head' ? rgb(...TRAFFIC_HULL_HEADLIGHT_RGB) : rgb(...TRAFFIC_HULL_TAILLIGHT_RGB);
-  const source = multiplyRgb(baseSource, TRAFFIC_HULL_PRIMARY_LAMP_GAIN);
+  const brakeGain = side === 'tail' ? TRAFFIC_REAR_RUNNING_GAIN + (TRAFFIC_REAR_BRAKE_GAIN - TRAFFIC_REAR_RUNNING_GAIN) * trafficAccelerationSignal(-(input.accelerationMps2 ?? 0)) : 1;
+  const source = multiplyRgb(baseSource, TRAFFIC_HULL_PRIMARY_LAMP_GAIN * brakeGain);
   return centers.map((centerX) => {
     const x0 = centerX - profile.widthM / 2;
     const x1 = centerX + profile.widthM / 2;
@@ -991,9 +993,9 @@ export function evaluateTrailModeWeights(mode: TrafficTrailMode): readonly [numb
   return trafficTrailModeWeights(mode);
 }
 
-/** Current additional far-trail response shared with the CPU attributes and shader geometry. */
-export function evaluateTrailFarFade(distanceM: number): number {
-  return trafficTrailFarFade(distanceM);
+/** Acceleration exhaust has no additional distance gain. */
+export function evaluateTrailFarFade(_distanceM: number): number {
+  return 1;
 }
 
 /** Applies captured coefficients to the current class and distance response. */
@@ -1232,10 +1234,11 @@ function cpuTrailAppearance(input: SameCarTrafficAppearanceInput, lod: SameCarLi
   const modeWeight = input.trailTransition.enabled
     ? trafficTrailModeBaseWeight(mode, input.trailClass, distanceSq)
     : 0;
-  const distanceFade = trafficTrailFarFade(input.distanceM);
+  const thrust = trafficAccelerationSignal(input.accelerationMps2 ?? 0);
+  const distanceFade = evaluateTrailFarFade(input.distanceM);
   const nearLodShare = 1;
   const parentAttribute = modeWeight;
-  const clippedByAttributeCutoff = parentAttribute <= TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF;
+  const clippedByAttributeCutoff = parentAttribute <= TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF || thrust <= 0.001;
   const trailKernel = projectTrafficLampKernel({
     position: input.position,
     direction: input.direction,
@@ -1246,14 +1249,10 @@ function cpuTrailAppearance(input: SameCarTrafficAppearanceInput, lod: SameCarLi
     extraCullM: TRAFFIC_TRAIL_MAX_M,
     camera: input.camera,
   });
-  const pickupDistanceM = cameraSampleDistance(trailKernel.lampWorld, input.camera.position);
-  const pickup = trafficAppearanceSmoothstep(TRAFFIC_CPU_TRAIL_PICKUP_BAND_M[0], TRAFFIC_CPU_TRAIL_PICKUP_BAND_M[1], pickupDistanceM);
+  const pickup = 1;
   const forward = trafficForward(input.direction);
-  const toCameraAtLamp = [input.camera.position[0] - trailKernel.lampWorld[0], input.camera.position[1] - trailKernel.lampWorld[1], input.camera.position[2] - trailKernel.lampWorld[2]] as TrafficVec3;
-  const facing = dot3(forward, scale3(toCameraAtLamp, 1 / Math.max(Math.hypot(...toCameraAtLamp), 1e-8)));
-  const viewGain = trafficTrailViewGain(facing);
-  let lengthM = Math.min(input.speedMps * TRAFFIC_TRAIL_SECONDS,
-    Math.min(TRAFFIC_TRAIL_MAX_M, TRAIL_MAX_CAR_LENGTHS * carProfileLength(input.typeIndex) * input.sizeScale)) * distanceFade;
+  let lengthM = Math.min(input.speedMps * 0.035,
+    Math.min(8, 0.8 * carProfileLength(input.typeIndex) * input.sizeScale)) * thrust;
   const lamp = trailKernel.lampWorld;
   let end = add3(lamp, scale3(forward, -lengthM));
   let toEndView = viewPoint(end, input.camera);
@@ -1278,12 +1277,8 @@ function cpuTrailAppearance(input: SameCarTrafficAppearanceInput, lod: SameCarLi
     -trailKernel.physicalCenterView[2] * input.camera.pixelAngleCss * TRAFFIC_TRAIL_START_CSS_PIXEL_SCALE);
   const endRadiusViewM = startRadiusViewM * TRAFFIC_TRAIL_END_WIDTH_SHARE;
   const lengthInRadii = projectedLengthViewM / (0.5 * (startRadiusViewM + endRadiusViewM));
-  const toCameraDelta: TrafficVec3 = [input.camera.position[0] - lamp[0], input.camera.position[1] - lamp[1], input.camera.position[2] - lamp[2]];
-  const toCameraLength = Math.hypot(toCameraDelta[0], toCameraDelta[1], toCameraDelta[2]);
-  const toCamera = toCameraLength > 0 ? scale3(toCameraDelta, 1 / toCameraLength) : [0, 0, 0] as const;
-  const trailColorWarm = trafficAppearanceSmoothstep(TRAFFIC_TRAIL_WARM_FACING_BAND[0], TRAFFIC_TRAIL_WARM_FACING_BAND[1], dot3(forward, toCamera));
-  const trailColor = mixRgb(rgb(...TRAFFIC_STREAK_TAIL_RGB), rgb(...TRAFFIC_STREAK_TRAIL_WARM_RGB), trailColorWarm);
-  const gain = finalFade * modeWeight * pickup * viewGain;
+  const trailColor = rgb(...TRAFFIC_STREAK_TAIL_RGB);
+  const gain = finalFade * modeWeight * thrust;
   const fogAttenuation = fogLightFactor(input.fogFactor);
   const sourceRgbLinear = multiplyRgb(trailColor, gain * IMPOSTOR_INTENSITY * input.emissiveGain * TRAFFIC_TRAIL_ALPHA);
   const deltaX = toEndView[0] - trailKernel.physicalCenterView[0];
@@ -1383,6 +1378,9 @@ function individualityLightColor(type: number, scale: number, color: TrafficRgb,
 
 /** Full CPU same-car evaluator: hull, streak lamps, the existing proxy share, and near trail. */
 export function evaluateSameCarTrafficAppearance(input: SameCarTrafficAppearanceInput): SameCarTrafficAppearance {
+  const thrust = trafficAccelerationSignal(input.accelerationMps2 ?? 0);
+  const brake = trafficAccelerationSignal(-(input.accelerationMps2 ?? 0));
+  const rearGain = TRAFFIC_REAR_RUNNING_GAIN + (TRAFFIC_REAR_BRAKE_GAIN - TRAFFIC_REAR_RUNNING_GAIN) * brake;
   const distanceSq = input.distanceM * input.distanceM;
   const cpuTierFade = evaluateCpuTierFade(
     input.carIndex,
@@ -1432,7 +1430,7 @@ export function evaluateSameCarTrafficAppearance(input: SameCarTrafficAppearance
   const headPickup = 1;
   const tailPickup = 1;
   const headGain = visibility * headPickup * headProjection.facingGain * headProjection.lampGain;
-  const tailGain = visibility * tailPickup * tailProjection.facingGain * tailProjection.lampGain;
+  const tailGain = visibility * tailPickup * tailProjection.facingGain * tailProjection.lampGain * rearGain;
   const head = evaluateLampRadiance(headProjection, individualityLightColor(input.typeIndex, input.sizeScale, lightColor('head', input.warmth), input.timeS, input.identitySeed), headGain,
     IMPOSTOR_INTENSITY * input.emissiveGain, input.fogFactor, hasStreakRecord);
   const tail = evaluateLampRadiance(tailProjection, individualityLightColor(input.typeIndex, input.sizeScale, lightColor('tail', input.warmth), input.timeS, input.identitySeed), tailGain,
@@ -1441,7 +1439,7 @@ export function evaluateSameCarTrafficAppearance(input: SameCarTrafficAppearance
   const aCarFade: TrafficVec4 = [visibility, input.sizeScale, input.warmth, trail.modeWeight];
 
   const twinHeadGain = shares.twin * headProjection.facingGain * headProjection.lampGain;
-  const twinTailGain = shares.twin * tailProjection.facingGain * tailProjection.lampGain;
+  const twinTailGain = shares.twin * tailProjection.facingGain * tailProjection.lampGain * rearGain;
   const twinHead = evaluateLampRadiance(headProjection, individualityLightColor(input.typeIndex, input.sizeScale, lightColor('head', input.warmth), input.timeS, input.identitySeed), twinHeadGain,
     IMPOSTOR_INTENSITY * input.emissiveGain, input.fogFactor, true);
   const twinTail = evaluateLampRadiance(tailProjection, individualityLightColor(input.typeIndex, input.sizeScale, lightColor('tail', input.warmth), input.timeS, input.identitySeed), twinTailGain,
@@ -1478,7 +1476,9 @@ export function evaluateSameCarTrafficAppearance(input: SameCarTrafficAppearance
       aCarFade: hasStreakRecord ? aCarFade : null,
       aCarLod: hasStreakRecord ? [1, 0, input.carIndex] : null,
       aTwinState: [shares.hull, shares.twin, shares.sum, input.carIndex],
-      aTwinLight: [input.warmth, input.bankRadians],
+      aTwinLight: [input.warmth, input.bankRadians, thrust, brake],
+      aDrive: hasHullRecord ? [thrust, brake] : null,
+      aCarDrive: hasStreakRecord ? [thrust, brake] : null,
     },
   };
 }
@@ -1503,7 +1503,8 @@ export function evaluateIndependentImpostorAppearance(input: IndependentImpostor
       - Math.floor(input.seed * TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER));
   const color = individualityLightColor(input.typeIndex, input.physicalScale,
     input.side === 'head' ? rgb(...TRAFFIC_STREAK_HEAD_WHITE_RGB) : rgb(...TRAFFIC_STREAK_TAIL_RGB), input.timeS, input.seed);
-  const gain = seedBuzz * projection.lampGain * projection.facingGain * tierAlpha * farBrightness;
+  const gain = seedBuzz * projection.lampGain * projection.facingGain * tierAlpha * farBrightness
+    * (input.side === 'tail' ? TRAFFIC_REAR_RUNNING_GAIN : 1);
   const intensity = gain;
   const clippedByIntensityCutoff = intensity <= TRAFFIC_GPU_IMPOSTOR_INTENSITY_CUTOFF;
   const lamp = evaluateLampRadiance(

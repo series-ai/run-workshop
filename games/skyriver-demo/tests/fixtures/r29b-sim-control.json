@@ -6,7 +6,7 @@
   "runtimeSha256": "90d071be4c78d6e283ae524e7b3a27736a7ef8a27560b4665fcaf61b89f08af0",
   "sessionSha256": "a7bc628bff7f42c46e8e083ecc6a9b7eec2cbb205dde41ba86f205e7c3890b9e",
   "identitySourceSha256": "cf5cff1586477853e6572027e41b65b3ee3b0aee556ed3bc01b42e1babcf5e35",
-  "systemsCoreSha256": "db74ff73d9d64c8b9784de467d6a2fb87b661164c0c9859689986bea4bee17e9",
+  "systemsCoreSha256": "e8741ad43a951dcf74fe109d772c2192d7255c6f76f91d9a575dc00fd25f6277",
   "presentationSha256": "eb78a185e2dae525d9171690f4e5bd74d6320cf07393986d80520c9f00385ee2",
   "boundsSha256": "3ff0f9e279d89a2ffabcda6a9110a8aed5cb79cee9ed8830e46e87fe74fff4e8",
   "changes": [
@@ -53,11 +53,11 @@
     "world/componentKind.ts": "015e87a8f9105a82c727a55f5705c9b56259af4daae977ee5e1cba1faef00252",
     "world/contactRadii.ts": "34f9c6ef3995bff6bcadb00730815d2bb0dbd6dabe917e294dbcd100bc862608",
     "world/corridor.ts": "3f899030c4d61cbc52de242e19255347eac4077165d1ab4dd6700c8f3a804cd5",
-    "world/flightBounds.ts": "a7ef214014a94ac97b5d026c8ba57a3097b5786a7bfc5ac5eb346d0b6b847729",
+    "world/flightBounds.ts": "3968287d5a17a8aa79c88bdd379988cc1159930c935f8daf93f27c647d8ba335",
     "world/layout.ts": "1217729048d1f6f34b71bde9afc52d0f767ac2dbc0710a196d8c4a1fe24812aa",
     "world/pinnedMath.ts": "cc7f216a1ebd437f0bee808777e56e265d1b99b348e01965446b92e8ad5f5444",
     "world/signAtlasLayout.ts": "d0492f7231cf8c110ff5e3e9c7a178d64ada73ac2ecc0487f142cc973d613760",
-    "world/solidQuery.ts": "795ac2f376acf4c17827d6573acc8d8b12dbf15a8172d45678649bf7ee3e8f22",
+    "world/solidQuery.ts": "6c89e5f6a30da454f5332ac21110d94a31c040dd7e39cc4ce392d34a968accaa",
     "world/solids.ts": "e3d1176305413b2dfa404bb9e33b020c1c3d63b9912794f37a9a94585c3b9d7f",
     "world/greebleKit.ts": "a6d8800e7479b53ea37be4d1e9db4268ab686df9e105affe6210b89819f279f0"
   },

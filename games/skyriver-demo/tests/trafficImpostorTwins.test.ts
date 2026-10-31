@@ -29,11 +29,11 @@ function twin(traffic: SkyriverTraffic, id: number) {
   const { geometry } = field(traffic);
   const pose = attribute(geometry, 'aTwinPose', 16);
   const state = attribute(geometry, 'aTwinState', 4);
-  const light = attribute(geometry, 'aTwinLight', 2);
+  const light = attribute(geometry, 'aTwinLight', 4);
   expect(state.getW(id)).toBe(id);
   return { matrix: Array.from(pose.array.slice(id * 16, id * 16 + 16)),
     hull: state.getX(id), twin: state.getY(id), sum: state.getZ(id),
-    warmth: light.getX(id), bank: light.getY(id) };
+    warmth: light.getX(id), bank: light.getY(id), thrust: light.getZ(id), brake: light.getW(id) };
 }
 
 function streak(traffic: SkyriverTraffic, id: number) {
@@ -45,7 +45,8 @@ function streak(traffic: SkyriverTraffic, id: number) {
     if (ids.getZ(slot) !== id) continue;
     const fade = geometry.getAttribute('aCarFade'), shape = geometry.getAttribute('aCarShape');
     const position = geometry.getAttribute('aCarPos');
-    return { fade: fade.getX(slot), scale: fade.getY(slot), warmth: fade.getZ(slot),
+    const drive = attribute(geometry, 'aCarDrive', 2);
+    return { thrust: drive.getX(slot), brake: drive.getY(slot), fade: fade.getX(slot), scale: fade.getY(slot), warmth: fade.getZ(slot),
       profile: shape.getX(slot), bank: shape.getY(slot),
       position: new Vector3(position.getX(slot), position.getY(slot), position.getZ(slot)) };
   }
@@ -72,6 +73,13 @@ describe('R44b actual same-car impostor field', () => {
         expect(actual.matrix.slice(12, 15)).toEqual(cpu.position.toArray());
         expect(actual.warmth).toBe(cpu.warmth);
         expect(actual.bank).toBe(cpu.bank);
+        expect(actual.thrust).toBe(cpu.thrust);
+        expect(actual.brake).toBe(cpu.brake);
+        expect(actual.thrust).toBeGreaterThanOrEqual(0);
+        expect(actual.thrust).toBeLessThanOrEqual(1);
+        expect(actual.brake).toBeGreaterThanOrEqual(0);
+        expect(actual.brake).toBeLessThanOrEqual(1);
+        expect(actual.thrust * actual.brake).toBe(0);
         const packedAppearance = appearances.getX(id);
         expect(Math.floor(packedAppearance)).toBe(cpu.profile);
         expect((packedAppearance - Math.floor(packedAppearance)) * 8).toBeCloseTo(cpu.scale, 5);
@@ -80,6 +88,11 @@ describe('R44b actual same-car impostor field', () => {
         for (const column of [0, 4, 8]) expect(Math.hypot(...actual.matrix.slice(column, column + 3))).toBeCloseTo(cpu.scale, 5);
         const nativeHull = traffic.objects.find(object => object.name === evidence.hullMeshName);
         if (!(nativeHull instanceof InstancedMesh)) throw Error('TWINS_NATIVE_HULL_REQUIRED');
+        const hullDrive = nativeHull.geometry.getAttribute('aDrive');
+        if (!(hullDrive instanceof InstancedBufferAttribute) || hullDrive.itemSize !== 2) throw Error('TWINS_NATIVE_HULL_DRIVE_REQUIRED');
+        expect([hullDrive.getX(evidence.hullSlot), hullDrive.getY(evidence.hullSlot)]).toEqual([actual.thrust, actual.brake]);
+        expect(evidence.motion).toBeDefined();
+        expect([Math.fround(evidence.motion!.thrust), Math.fround(evidence.motion!.brake)]).toEqual([actual.thrust, actual.brake]);
         expect(actual.matrix).toEqual(Array.from(nativeHull.instanceMatrix.array.slice(evidence.hullSlot * 16, evidence.hullSlot * 16 + 16)));
         joined += 1;
       }

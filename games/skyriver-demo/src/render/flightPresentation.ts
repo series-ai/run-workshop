@@ -21,6 +21,8 @@
 import type { SkyriverRenderState } from '../sim/session';
 import {
   deriveFlightPath,
+  SKYRIVER_BOOST_FULL_SECONDS,
+  SKYRIVER_BOOST_TAPER_SECONDS,
   skyriverTourArcMps,
   type SkyriverFlight,
 } from '../sim/systemsCore';
@@ -71,6 +73,13 @@ export const SKYRIVER_AUTOPILOT_PRESENTATION_SHARE = 0.7;
 export const SKYRIVER_AUTOPILOT_REFERENCE_SPEED_MPS = 150;
 /** main.ts uses this same shallow pitch on the hull and in the exhaust nozzle transform. */
 export const SHUTTLE_DRAW_PITCH_SHARE = 0.45;
+export const SHUTTLE_FREE_DRAW_PITCH_SHARE = 0.85;
+
+/** Blends the drawn shuttle nose pitch from shallow tour framing (0.45) to agile free flight (0.85). */
+export function skyriverShuttleDrawPitchShare(cameraFreeFlightWeight: number): number {
+  const weight = cameraFreeFlightWeight < 0 ? 0 : cameraFreeFlightWeight > 1 ? 1 : cameraFreeFlightWeight;
+  return SHUTTLE_DRAW_PITCH_SHARE + (SHUTTLE_FREE_DRAW_PITCH_SHARE - SHUTTLE_DRAW_PITCH_SHARE) * weight;
+}
 export const SHUTTLE_WAKE_CRUISE_LENGTH_M = 80;
 export const SHUTTLE_WAKE_BOOST_LENGTH_M = 160;
 export const SHUTTLE_WAKE_CRUISE_WIDTH_M = 2.5;
@@ -131,6 +140,7 @@ export interface ShuttleWakePose {
   readonly canyonV: number;
   readonly wakeTrackV: number;
   readonly wakeTrackWeight: number;
+  readonly drawPitchShare?: number;
 }
 
 /** Reusable arrays and scratch poses for 32 world-space wake samples. */
@@ -235,7 +245,8 @@ export function sampleWorldWake(pose: ShuttleWakePose, time: number, out: WorldW
     (SHUTTLE_WAKE_BOOST_WIDTH_M - SHUTTLE_WAKE_CRUISE_WIDTH_M) * boost;
   out.tailWidthM = SHUTTLE_WAKE_TAIL_WIDTH_M;
 
-  const pitch = pose.pitch * SHUTTLE_DRAW_PITCH_SHARE * TAU;
+  const pitchShare = pose.drawPitchShare ?? SHUTTLE_DRAW_PITCH_SHARE;
+  const pitch = pose.pitch * pitchShare * TAU;
   const yaw = pose.yaw * TAU;
   const roll = pose.roll * TAU;
   const cp = skyMath.cos(pitch);
@@ -438,7 +449,12 @@ export function createFlightPresenter(seed: number): SkyriverFlightPresenter {
     if (boostEndTick !== null && current.tick < boostEndTick) boostEndTick = null;
     if (state.flight.boostT > 0) {
       boostEndTick = null;
-      return Math.min(1, state.flight.boostT / BOOST_RAMP_S);
+      const rampIn = Math.min(1, state.flight.boostT / BOOST_RAMP_S);
+      if (state.flight.boostT <= SKYRIVER_BOOST_FULL_SECONDS) return rampIn;
+      const over = state.flight.boostT - SKYRIVER_BOOST_FULL_SECONDS;
+      if (over >= SKYRIVER_BOOST_TAPER_SECONDS) return 0;
+      const u = over / SKYRIVER_BOOST_TAPER_SECONDS;
+      return rampIn * (1 - u * u * (3 - 2 * u));
     }
     if (state.previous.flight.boostT > 0 && current.tick - state.previous.tick === 1) boostEndTick = current.tick;
     if (boostEndTick === null) return 0;

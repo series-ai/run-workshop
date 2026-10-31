@@ -9,8 +9,8 @@
  *   R4 — ">= 2,000 flying vehicles as a street-free open-air swarm with Fifth Element altitude
  *     layers; 3 instanced archetypes + thruster quads; <= 4 traffic draw calls; transforms
  *     evaluated from float math at interpolated time tick + renderAlpha".
- *   Design "Sim <-> render split" — traffic is presentation-derived, pure f(seed, tick + alpha),
- *     and never feeds simulation.
+ *   Canonical traffic routes use the seed and source time. Local avoidance also uses
+ *   player input history. This module never writes simulation state.
  *   Design "Performance" — quality tiers cars 2,400 -> 1,200 -> 600, presentation-only.
  */
 import type { Object3D } from 'three';
@@ -75,6 +75,45 @@ export interface TrafficPoint {
   readonly z: number;
 }
 
+export interface TrafficPlayerMotion {
+  readonly timeS: number;
+  readonly position: TrafficPoint;
+  readonly velocity: TrafficPoint;
+  readonly radiusM: number;
+}
+
+export interface TrafficAvoidanceDiagnostics {
+  readonly cause: 'none' | 'player' | 'peer' | 'both';
+  readonly neighborCount: number;
+  readonly threat: number;
+  readonly timeToContactS: number | null;
+  readonly side: -1 | 0 | 1;
+  readonly hazardId: number;
+}
+
+export interface TrafficInteractionStats {
+  readonly sensedSources: number;
+  readonly activeResponses: number;
+  readonly peerResponses: number;
+  readonly maxHazards: number;
+  readonly sensorRefreshTimeS: number;
+  readonly neighborRouteSamples: number;
+  readonly peerCandidatePairs: number;
+}
+
+export interface TrafficMotionEvidence extends TrafficAvoidanceDiagnostics {
+  readonly baseVelocity: readonly [number, number, number];
+  readonly velocity: readonly [number, number, number];
+  readonly accelerationMps2: number;
+  readonly thrust: number;
+  readonly brake: number;
+  readonly routeTimeOffsetS: number;
+  readonly offset: readonly [number, number, number];
+  readonly mode: 'cruise' | 'avoid' | 'recover';
+  readonly clearance: 'clear' | 'blocked' | 'inactive';
+  readonly stepTimeS: number;
+}
+
 /** Live counters, for the HUD and for T6's performance evidence. Read-only snapshot object. */
 export interface TrafficStats {
   /** Cars evaluated and drawn this tier. */
@@ -91,6 +130,20 @@ export interface TrafficStats {
   readonly trianglesDrawn: number;
   /** Retired with the T4 glow selection controller; always 0 since T6R (every car is lit). */
   readonly glowRadiusM: number;
+}
+
+/** Nearest passing vehicle relative to the shuttle anchor, for Doppler audio and wake feedback. */
+export interface TrafficPassByState {
+  /** Permanent car ID (CPU prefix or independent city-web/tour ID). */
+  readonly carId: number;
+  /** Center-to-anchor distance in meters. */
+  readonly distanceM: number;
+  /** Signed range rate d(distance)/dt in m/s (negative when approaching, positive when receding). */
+  readonly rangeRateMps: number;
+  /** Relative speed magnitude |v_car - v_anchor| in m/s. */
+  readonly relativeSpeedMps: number;
+  /** Stereo lateral offset in shuttle frame: +1 right, -1 left. */
+  readonly panRight: number;
 }
 
 export interface SkyriverTrafficOptions {
@@ -188,6 +241,7 @@ export interface TrafficCarEvidence {
   readonly projectionMode: 'view-frame' | 'sphere-compatibility';
   readonly trailMode: TrafficTrailMode;
   readonly trailModeWeight: number;
+  readonly motion?: TrafficMotionEvidence;
   readonly cpu?: TrafficCpuTwinEvidence;
 }
 
@@ -211,7 +265,7 @@ export interface SkyriverTraffic {
 
   /**
    * Re-evaluates every active car's transform and colour at continuous render time, and selects
-   * the glow quads near the camera. Allocates nothing.
+   * the glow quads near the camera. Reuses render row buffers. Local response state is bounded.
    *
    * @param time   continuous render time: seconds, or {tick, alpha} from the projection + runner.
    * @param camera the camera's world position, used for glow selection and distance fade.
@@ -234,6 +288,9 @@ export interface SkyriverTraffic {
    */
   setAnchor(x: number, y: number, z: number, yawTurns: number, speed: number, canyonV?: number, canyonX?: number): void;
 
+  /** Supply the real player motion. This enables local traffic response. */
+  setPlayerMotion(input: TrafficPlayerMotion | null): void;
+
   /** R18 operator density test (?impostors=N): overrides the tier's impostor count; null restores it. */
   setImpostorCount(count: number | null): void;
 
@@ -246,11 +303,17 @@ export interface SkyriverTraffic {
   /** A fresh snapshot of the live counters. Not called per frame by this module. */
   stats(): TrafficStats;
 
+  /** Nearest passing vehicle relative to the shuttle anchor on the last update(), or null. */
+  nearestPassBy(): TrafficPassByState | null;
+
   /**
    * Diagnostic snapshot of actual current state for a permanent ID.
    * Reports actual current rows and state only.
    */
   carEvidence(permanentID: number): TrafficCarEvidence | null;
+
+  /** Read the bounded local sensor and response counts. */
+  interactionStats(): TrafficInteractionStats;
 
   /** Releases geometries, materials and the generated glow texture. */
   dispose(): void;

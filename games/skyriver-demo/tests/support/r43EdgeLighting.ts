@@ -1,3 +1,4 @@
+import { withoutBoxSurfaceShading } from './boxSurfaceShading';
 import { withoutD8SightlineFog } from './d8SightlineFog';
 
 /** Reverse only the exact approved D8 and R43 shader changes before the old hash guard. */
@@ -21,6 +22,7 @@ const FRAGMENT_DELTAS = [
 ] as const;
 
 export function withoutR43EdgeLighting(source: string, key: string): string {
+  source = withoutBoxSurfaceShading(source, key);
   source = withoutD8SightlineFog(source, key);
   if (key === 'towerFragment') {
     const debugDeltas = [

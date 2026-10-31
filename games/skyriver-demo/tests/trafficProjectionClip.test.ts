@@ -280,16 +280,29 @@ describe('R44 group-bound halo limit at a physical corner contact', () => {
 });
 
 describe('R44 trail source independent of the clipped lamp halo', () => {
-  function input(position: readonly [number, number, number], camera: PerspectiveCamera): SameCarTrafficAppearanceInput {
+  function input(position: readonly [number, number, number], camera: PerspectiveCamera, accelerationMps2?: number): SameCarTrafficAppearanceInput {
     return { position, direction: [0, 0, 1], bankRadians: 0, sizeScale: 2, typeIndex: 0,
       carIndex: 100, sourceFade: 1, admitted: true, projectedExtentCssPx: 6,
       cpuTier: { fromCount: -1, targetCount: 2400, progress: 1 },
       distanceM: Math.hypot(...position), thinFar: false, impostorPresence: 0,
-      speedMps: 150, warmth: 0.5, tint: { r: 0.5, g: 0.5, b: 0.5 }, trailClass: 1,
+      speedMps: 150, accelerationMps2, warmth: 0.5, tint: { r: 0.5, g: 0.5, b: 0.5 }, trailClass: 1,
       trailTransition: { fromMode: 'all', targetMode: 'all', changeTimeS: 0, timeS: 2, enabled: true },
       camera: cameraFrame(camera), emissiveGain: 1, fogFactor: 0, fogColor: { r: 0, g: 0, b: 0 },
       hasHullRecord: true, hasStreakRecord: true };
   }
+
+  it('keeps default cruise and braking free of acceleration exhaust', () => {
+    const camera = new PerspectiveCamera(62, 1280 / 720, 1, 10000);
+    for (const acceleration of [undefined, 0, -8]) {
+      const output = evaluateSameCarTrafficAppearance(input([1, 0, -200], camera, acceleration));
+      expect(output.streak.trail.sourceGain).toBe(0);
+      expect(output.streak.trail.lengthM).toBe(0);
+      expect(output.streak.trail.sourceRgbLinear).toEqual({ r: 0, g: 0, b: 0 });
+      expect(output.streak.trail.rendered).toBe(false);
+      expect(output.uploaded.aTwinLight![2]).toBe(0);
+      expect(output.uploaded.aTwinLight![3]).toBe(acceleration === -8 ? 1 : 0);
+    }
+  });
 
   it('keeps source gain fixed when only the actual focal zoom changes the lamp floor gain', () => {
     const gains: number[] = [], lampGains: number[] = [];
@@ -297,7 +310,7 @@ describe('R44 trail source independent of the clipped lamp halo', () => {
       const camera = new PerspectiveCamera(62, 1280 / 720, 1, 10000);
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
-      const value = input([1, 0, -200], camera);
+      const value = input([1, 0, -200], camera, 8);
       const lamp = projectTrafficLampKernel({ position: value.position, direction: value.direction,
         bankRadians: 0, typeIndex: 0, physicalScale: 2, side: 'tail', camera: value.camera });
       const output = evaluateSameCarTrafficAppearance(value);
@@ -312,12 +325,12 @@ describe('R44 trail source independent of the clipped lamp halo', () => {
   it('keeps trail frustum eligibility when the lamp is behind near and its world wake crosses near', () => {
     const camera = new PerspectiveCamera(115, 1280 / 720, 0.1, 10000);
     // Declared source presence is held at one. This control does not prove live hull admission.
-    const value = input([35, -0.2, 4.92], camera);
+    const value = input([35, -0.2, 4.92], camera, 8);
     const lamp = projectTrafficLampKernel({ position: value.position, direction: value.direction,
       bankRadians: 0, typeIndex: 0, physicalScale: 2, side: 'tail', camera: value.camera });
     expect(lamp.physicalCenterView[2]).toBeCloseTo(0.5, 12);
     expect(lamp.clippedSourceVertices).toHaveLength(0);
-    expect(0.5 - 19.28).toBeLessThan(-camera.near);
+    expect(0.5 - 5.25).toBeLessThan(-camera.near);
     const output = evaluateSameCarTrafficAppearance(value);
     expect(output.streak.trail.physicalStartView).toEqual([35, 0, 0.5, 1]);
     expect(output.streak.trail.physicalEndView[2]).toBeCloseTo(0.5 - output.streak.trail.lengthM, 12);

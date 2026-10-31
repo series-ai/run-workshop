@@ -1,3 +1,4 @@
+import { withoutBoxSurfaceShading } from './boxSurfaceShading';
 import { createHash } from 'node:crypto';
 import deleted from '../fixtures/open-city-facade-deletion.json';
 import workGuards from '../fixtures/facade-work-guards.json';
@@ -22,6 +23,7 @@ const workGuardPins = [
 
 /** Restore only the selected work guard. */
 export function restoreHistoricalFacadeWork(source: string, key: string): string {
+  source = withoutBoxSurfaceShading(source, key);
   if (key !== 'towerFragment') return source;
   if (workGuards.schema !== 'facade-work-guards/v1' || workGuards.blocks.length !== 2) {
     throw new Error('FACADE_WORK_GUARD_RECEIPT_CHANGED');

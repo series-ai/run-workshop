@@ -22,7 +22,7 @@
  * every saturation: the recolour moves chroma only. Black stays black, and HDR channels above one
  * are never clamped. It is applied to ONE complete emission contribution, never factor by factor.
  */
-import { CANYON_LOOP_LENGTH_M } from './canyonWarp';
+import { CANYON_LOOP_LENGTH_M, unwarpCanyon, warpCanyon, type UnwarpOut, type WarpOut } from './canyonWarp';
 import { skyMath } from '../world/pinnedMath';
 
 /** The three district primaries. Green is a group inside a district, never a district of its own. */
@@ -424,6 +424,192 @@ export function skyriverInGreenGroup(model: SkyriverDistrictModel, district: Sky
     if (delta <= half) return true;
   }
   return false;
+}
+
+// --- 2D spatial city districts and vertical strata ------------------------------------------------
+
+export interface SkyriverOuterSector {
+  readonly id: string;
+  readonly label: string;
+  readonly outerLabel: string;
+  readonly primary: SkyriverDistrictHue;
+  /** Shader palette index 0..4 matching the hue's lamp and window behaviour. */
+  readonly paletteId: number;
+}
+
+export const SKYRIVER_CORRIDOR_DISTRICT_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  'ice-towers': 'Ice Towers',
+  market: 'Neon Market',
+  'mid-city': 'Mid-City Core',
+  dock: 'Service Dock',
+  'upper-city': 'Upper City',
+});
+
+/** Eight radial metropolitan sectors covering the 30 km x 30 km city beyond the central loop. */
+export const SKYRIVER_OUTER_SECTORS: readonly SkyriverOuterSector[] = Object.freeze([
+  Object.freeze({ id: 'north-foundry', label: 'North Foundry', outerLabel: 'Foundry Perimeter', primary: 'amber' as const, paletteId: 3 }),
+  Object.freeze({ id: 'east-arcology', label: 'East Arcology', outerLabel: 'Arcology Fringe', primary: 'cyan' as const, paletteId: 2 }),
+  Object.freeze({ id: 'neon-quarter', label: 'Neon Quarter', outerLabel: 'Crimson Reach', primary: 'magenta' as const, paletteId: 1 }),
+  Object.freeze({ id: 'south-rail', label: 'South Rail Yards', outerLabel: 'Outer Rail Basin', primary: 'amber' as const, paletteId: 3 }),
+  Object.freeze({ id: 'synth-basin', label: 'Synth Basin', outerLabel: 'Deep Synth Rim', primary: 'cyan' as const, paletteId: 4 }),
+  Object.freeze({ id: 'west-spires', label: 'West Spires', outerLabel: 'West Monoliths', primary: 'cyan' as const, paletteId: 0 }),
+  Object.freeze({ id: 'velvet-exchange', label: 'Velvet Exchange', outerLabel: 'Exchange Ward', primary: 'magenta' as const, paletteId: 1 }),
+  Object.freeze({ id: 'frost-ward', label: 'Frost Ward', outerLabel: 'Glacier Perimeter', primary: 'cyan' as const, paletteId: 0 }),
+]);
+
+export type SkyriverSpatialZone = 'corridor' | 'mid-grid' | 'outer-rim';
+
+export interface SkyriverSpatialDistrict {
+  readonly id: string;
+  readonly label: string;
+  readonly primary: SkyriverDistrictHue;
+  readonly paletteId: number;
+  readonly zone: SkyriverSpatialZone;
+  readonly corridorDistanceM: number;
+  readonly routeV: number;
+}
+
+export type SkyriverAltitudeStratumId = 'abyss' | 'trench' | 'canyon' | 'spires' | 'crown';
+
+export interface SkyriverAltitudeStratum {
+  readonly id: SkyriverAltitudeStratumId;
+  readonly label: string;
+}
+
+const spatialCentroid: { x: number; z: number } = (() => {
+  const w: WarpOut = { x: 0, z: 0, heading: 0 };
+  let sx = 0;
+  let sz = 0;
+  for (let i = 0; i < 64; i += 1) {
+    warpCanyon(0, (i * CANYON_LOOP_LENGTH_M) / 64, w);
+    sx += w.x;
+    sz += w.z;
+  }
+  return { x: sx / 64, z: sz / 64 };
+})();
+
+const spatialUnwarpScratch: UnwarpOut = {
+  v: 0,
+  lateral: 0,
+  distanceM: 0,
+  residualM: 0,
+  converged: false,
+};
+
+/** Distance from the canyon loop within which corridor districts own the neighbourhood, metres. */
+export const SKYRIVER_SPATIAL_CORRIDOR_RADIUS_M = 1350;
+/** Distance from the canyon loop beyond which outer-rim wards take over, metres. */
+export const SKYRIVER_SPATIAL_OUTER_RIM_RADIUS_M = 5200;
+/** Minimum distance between any two spatial haze sites so 4 m step gradients stay well under 0.02. */
+export const SKYRIVER_OUTER_HAZE_MIN_SEPARATION_M = 2200;
+
+/**
+ * Classifies any 2D `(x, z)` world position across the 30 km x 30 km city into a named district.
+ * Inside the loop corridor (`distanceM <= 1350 m`) it returns the canonical canyon district; outside,
+ * it classifies the position into one of eight seeded polar metropolitan sectors.
+ */
+export function skyriverSpatialDistrictAt(
+  model: SkyriverDistrictModel,
+  x: number,
+  z: number,
+): SkyriverSpatialDistrict {
+  unwarpCanyon(x, z, spatialUnwarpScratch);
+  if (spatialUnwarpScratch.distanceM <= SKYRIVER_SPATIAL_CORRIDOR_RADIUS_M) {
+    const corridor = skyriverDistrictAt(model, spatialUnwarpScratch.v);
+    return {
+      id: corridor.name,
+      label: SKYRIVER_CORRIDOR_DISTRICT_LABELS[corridor.name] ?? corridor.name,
+      primary: corridor.primary,
+      paletteId: corridor.id,
+      zone: 'corridor',
+      corridorDistanceM: spatialUnwarpScratch.distanceM,
+      routeV: spatialUnwarpScratch.v,
+    };
+  }
+  const dx = x - spatialCentroid.x;
+  const dz = z - spatialCentroid.z;
+  const seedSpin = districtHash(model.seed * 0.193 + 8.17) * Math.PI * 2;
+  let angle = skyMath.atan2(dx, dz) + seedSpin;
+  const tau = Math.PI * 2;
+  angle = ((angle % tau) + tau) % tau;
+  const sectorIndex = Math.min(
+    SKYRIVER_OUTER_SECTORS.length - 1,
+    Math.floor((angle / tau) * SKYRIVER_OUTER_SECTORS.length),
+  );
+  const sector = SKYRIVER_OUTER_SECTORS[sectorIndex]!;
+  const isOuter = spatialUnwarpScratch.distanceM > SKYRIVER_SPATIAL_OUTER_RIM_RADIUS_M;
+  return {
+    id: isOuter ? `${sector.id}-rim` : sector.id,
+    label: isOuter ? sector.outerLabel : sector.label,
+    primary: sector.primary,
+    paletteId: sector.paletteId,
+    zone: isOuter ? 'outer-rim' : 'mid-grid',
+    corridorDistanceM: spatialUnwarpScratch.distanceM,
+    routeV: spatialUnwarpScratch.v,
+  };
+}
+
+/** Classifies world altitude `y` into one of five vertical architectural strata. */
+export function skyriverAltitudeStratumAt(y: number): SkyriverAltitudeStratum {
+  if (y < -900) return { id: 'abyss', label: 'Abyss Undercity' };
+  if (y < 80) return { id: 'trench', label: 'Lower Trench' };
+  if (y < 1450) return { id: 'canyon', label: 'Mid-Canyon' };
+  if (y < 2900) return { id: 'spires', label: 'Upper Spires' };
+  return { id: 'crown', label: 'Cloud Crown' };
+}
+
+/** Unit-luminance haze multiplier for a primary hue (`Y === 1`). */
+export function skyriverHueHazeTint(primary: SkyriverDistrictHue): SkyriverLinearRgb {
+  const hue = SKYRIVER_DISTRICT_UNIT_HUE[primary];
+  const s = SKYRIVER_DISTRICT_SATURATION.haze;
+  return [
+    1 - s + s * hue[0],
+    1 - s + s * hue[1],
+    1 - s + s * hue[2],
+  ];
+}
+
+/**
+ * Builds the 2D world-XZ haze site table: the 64 loop sites plus well-spaced outer metropolitan
+ * ring sites covering the 30 km x 30 km city so outer districts hold their own haze colour instead
+ * of washing out to an averaged neutral grey.
+ */
+export function skyriverBuildWorldHazeSites(model: SkyriverDistrictModel): Float64Array {
+  const entries: number[] = [];
+  const siteWorld: WarpOut = { x: 0, z: 0, heading: 0 };
+  for (let site = 0; site < 64; site += 1) {
+    const routeV = (site * CANYON_LOOP_LENGTH_M) / 64;
+    warpCanyon(0, routeV, siteWorld);
+    const tint = skyriverDistrictHazeTint(model, routeV);
+    entries.push(siteWorld.x, siteWorld.z, tint[0], tint[1], tint[2]);
+  }
+  const minSepSq = SKYRIVER_OUTER_HAZE_MIN_SEPARATION_M * SKYRIVER_OUTER_HAZE_MIN_SEPARATION_M;
+  const rings: readonly { readonly radiusM: number; readonly spokes: number; readonly phase: number }[] = [
+    { radiusM: 5400, spokes: 12, phase: 0.13 },
+    { radiusM: 8600, spokes: 18, phase: 0.41 },
+    { radiusM: 12200, spokes: 24, phase: 0.79 },
+  ];
+  for (const ring of rings) {
+    for (let s = 0; s < ring.spokes; s += 1) {
+      const theta = ((s + ring.phase) / ring.spokes) * Math.PI * 2;
+      const x = spatialCentroid.x + skyMath.sin(theta) * ring.radiusM;
+      const z = spatialCentroid.z + skyMath.cos(theta) * ring.radiusM;
+      let clear = true;
+      for (let existing = 0; existing < entries.length; existing += 5) {
+        const dx = x - entries[existing]!;
+        const dz = z - entries[existing + 1]!;
+        if (dx * dx + dz * dz < minSepSq) {
+          clear = false;
+          break;
+        }
+      }
+      if (!clear) continue;
+      const spatial = skyriverSpatialDistrictAt(model, x, z);
+      const tint = skyriverHueHazeTint(spatial.primary);
+      entries.push(x, z, tint[0], tint[1], tint[2]);
+    }
+  }
+  return Float64Array.from(entries);
 }
 
 // --- the one colour switch ---------------------------------------------------------------------

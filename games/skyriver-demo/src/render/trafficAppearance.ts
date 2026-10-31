@@ -88,6 +88,8 @@ export const TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER = 29.7;
 export const TRAFFIC_FOG_PENETRATION = 0.2;
 
 export const TRAFFIC_HULL_PRIMARY_LAMP_GAIN = 0.9;
+export const TRAFFIC_REAR_RUNNING_GAIN = 0.32;
+export const TRAFFIC_REAR_BRAKE_GAIN = 1.35;
 export const TRAFFIC_HULL_HEADLIGHT_RGB = Object.freeze([2.0, 2.15, 2.3] as const);
 export const TRAFFIC_HULL_TAILLIGHT_RGB = Object.freeze([4.0, 0.3, 0.2] as const);
 export const TRAFFIC_HULL_SIGN_RGB = Object.freeze([1.0, 0.72, 0.2] as const);

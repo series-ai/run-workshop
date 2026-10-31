@@ -16,7 +16,7 @@ const binding: {
 const snapshot: { computeSourceManifest(project: string): Manifest } = require('../tools/generate-city-snapshot.cjs');
 const project = fileURLToPath(new URL('..', import.meta.url));
 const PRIOR = '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8';
-const CURRENT = '32640cf95af737f80b6965c39ca48d824f899d04587c84379fce7577c7df6843';
+const CURRENT = '4876a0cffe3ac64f6973c3d199129bdb36cde6546c206b13107af5c1149f9e6d';
 const LAYOUT = 'd96d2886d8a9cdedff573a7f88c2def37654c4916b79df10ed13e9e933584a49';
 const PHYSICAL_RESULT = 'ae6ce50aaa9543878588de4d118a30af4ebd200f68c1f3e1eafe04cf8f9553c7';
 const CHANGED = [
@@ -31,13 +31,18 @@ const CHANGED = [
   'src/render/atmosphere.ts',
   'src/render/city.ts',
   'src/render/citySnapshotSchema.ts',
+  'src/render/districts.ts',
   'src/render/flightPresentation.ts',
   'src/render/renderLightSet.ts',
   'src/render/routeProfile.ts',
   'src/render/scene.ts',
   'src/render/shieldPulse.ts',
   'src/render/shuttle.ts',
+  'src/render/signAtlas.ts',
+  'src/render/signDesign.ts',
   'src/render/signMedia.ts',
+  'src/render/signShaders.ts',
+  'src/render/smog.ts',
   'src/render/structureMaterial.ts',
   'src/render/threeMipBloom.ts',
   'src/render/traffic.ts',
@@ -56,16 +61,21 @@ const CHANGED = [
   'src/ui/hud.ts',
   'src/world/cityGeometry.ts',
   'src/world/flightBounds.ts',
-  'src/world/solidQuery.ts',
+  'src/world/solidQuery.ts'
 ];
 const ADDED = [
+  'src/audio/flightAudio.ts',
   'src/controller.ts',
   'src/diagnostics/frameTimeline.ts',
   'src/render/bokehOutputPass.ts',
   'src/render/fixtureLighting.ts',
   'src/render/lightFixtures.ts',
+  'src/render/sandboxCity.ts',
+  'src/render/signCampaignArt.ts',
+  'src/render/signCaseGeometry.ts',
+  'src/render/trafficInteraction.ts',
   'src/touch.ts',
-  'src/world/greebleKit.ts',
+  'src/world/greebleKit.ts'
 ];
 const CENSUS_FLOORS = [
   ['legacySeedCount', 5], ['legacySourceCount', 69540],
@@ -126,7 +136,7 @@ describe('touch presentation source receipt', () => {
     expect(hash(JSON.stringify(legacy.boundSourceFiles))).toBe(PRIOR);
     expect(legacy.boundSourceManifestDigest).toBe(PRIOR);
     expect(manifest.digest).toBe(CURRENT);
-    expect(manifest.records.length).toBe(93);
+    expect(manifest.records.length).toBe(98);
     expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, manifest)).not.toThrow();
     expect(bind(value)).toBe(PRIOR);
     expect(binding.assertPresentationSourceBinding(legacy.boundSourceFiles, PRIOR)).toBe(PRIOR);
@@ -159,13 +169,13 @@ describe('touch presentation source receipt', () => {
     expect(value.family).toBe('touch-controls');
     expect(value.priorDigest).toBe(PRIOR);
     expect(value.currentDigest).toBe(CURRENT);
-    expect(value.currentRecordCount).toBe(93);
+    expect(value.currentRecordCount).toBe(98);
     const declaration = object(value.declaration);
     expect(declaration.family).toBe('touch-controls');
     expect(declaration.changedPaths).toEqual(CHANGED);
     expect(declaration.addedPaths).toEqual(ADDED);
     expect(declaration.removedPaths).toEqual([]);
-    expect(declaration.unchangedCount).toBe(49);
+    expect(declaration.unchangedCount).toBe(44);
     expect(value.currentManifest).toEqual(current().records);
   });
 

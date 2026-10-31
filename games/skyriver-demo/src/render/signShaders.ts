@@ -58,7 +58,15 @@ function designVertex(source: string): string {
   if ( aDesignMedia.x > 19.5 ) {
     holoDrift = sin( uTime * 0.2 + aDesignMedia.y * 6.2831853 ) * 3.5;
   }
-  vec3 world = centre + tangent * local.x + up * ( local.y + holoDrift ) + normalW * fold;
+  vCaseData = vec2( aCaseSurface.x, aCaseEnabled );
+  bool caseSurface = aCaseSurface.x > 0.0;
+  if ( caseSurface && ( aCaseEnabled < 0.5 || distance( cameraPosition, centre ) > 700.0 ) ) {
+    gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+    return;
+  }
+  if ( caseSurface ) local = position.xy * size;
+  vec3 world = centre + tangent * local.x + up * ( local.y + holoDrift )
+    + normalW * ( caseSurface ? position.z : fold );
 
 `);
   source = replace(source, `  // concrete and the haze around it — the scene is lit by its signage, not just decorated with it.
@@ -80,11 +88,14 @@ varying vec4 vAtlas;
 `, `varying vec2 vSignUv;     // 0..1 across the sign face; outside that range is the halo
 varying vec2 vDesign;
 varying vec2 vDesignMedia;
+varying vec2 vCaseData;
 varying vec4 vAtlas;
 `);
   source = replace(source, `attribute float aSeed;
 attribute vec4 aAtlas;    // T7: lettered atlas cell (u0, v0, u1, v1); u1 <= u0 means procedural
 `, `attribute float aSeed;
+attribute vec3 aCaseSurface;
+attribute float aCaseEnabled;
 uniform float uTime;
 uniform float uQualityTier;
 uniform sampler2D uSignDesign;
@@ -125,11 +136,11 @@ function designFragment(source: string): string {
   color = skyriverDistrictEmission( color, palUnitHue, max( vDistrictTint.w, 0.96 ) );
 
   if ( mediaTypeOut > 0.5 && mediaTypeOut < 1.5 ) {
-    vec3 screenEmission = ( displayFaceOut * angle * uIntensity * 1.5 + vSignColor * ( plate + halo * uHalo * 0.85 ) ) * signNear * EMISSIVE_GAIN;
-    color = skyriverDistrictEmission( screenEmission, palUnitHue, vDistrictTint.w * 0.40 );
+    vec3 screenEmission = ( displayFaceOut * angle * uIntensity * 0.92 + vSignColor * ( plate + halo * uHalo * 0.85 ) ) * signNear * EMISSIVE_GAIN;
+    color = screenEmission;
   }
 
-  if ( ( vDesign.x > 0.5 && vDesign.x < 1.5 ) || ( vDesign.x > 3.5 && vDesign.x < 4.5 ) || ( mediaTypeOut > 0.5 ) ) {
+  if ( mediaTypeOut < 0.5 && ( ( vDesign.x > 0.5 && vDesign.x < 1.5 ) || ( vDesign.x > 3.5 && vDesign.x < 4.5 ) ) ) {
     vec3 palAccentHue = deriveSignPaletteUnitHue( vSignSeed + 0.41, vDesign.x + 1.0, vDistrictTint.rgb );
     vec3 accentColor = skyriverDistrictEmission( color, palAccentHue, vDistrictTint.w );
     color = mix( color, accentColor, accent * 0.48 );
@@ -139,11 +150,16 @@ function designFragment(source: string): string {
     float peakHue = max( palUnitHue.r, max( palUnitHue.g, palUnitHue.b ) );
     color *= mix( 1.55, 1.0, smoothstep( 1.9, 3.2, peakHue ) );
   }
+  // Bound radiance without changing the channel ratios.
+  if ( mediaTypeOut > 1.5 ) color = displayFaceOut * EMISSIVE_GAIN;
+  float peak = max( color.r, max( color.g, color.b ) );
+  color *= 5.0 / ( 5.0 + peak );
   if ( mediaTypeOut > 1.5 ) {
-    gl_FragColor = vec4( palUnitHue * 1.8 * mask, 0.0 );
+    gl_FragColor = vec4( color, 0.0 );
   } else {
-    float faceAlpha = mediaTypeOut > 0.5 ? inside * board * 0.96 : 0.0;
-    gl_FragColor = vec4( color * flicker, faceAlpha );
+    float caseBody = vCaseData.y * inside * board;
+    float faceAlpha = mediaTypeOut > 0.5 ? inside * board * 0.96 : caseBody * 0.97;
+    gl_FragColor = vec4( color * flicker + vec3( 0.008, 0.011, 0.015 ) * caseBody, faceAlpha );
   }
 
 `);
@@ -158,12 +174,12 @@ function designFragment(source: string): string {
     halo = 0.0;
     plate = 0.0;
   } else if ( mType > 0.5 ) {
-    halo *= 1.0;
+    halo *= 0.20;
     mask *= board;
     plate = inside * board * 0.04;
   } else {
     mask *= mix( board, 1.0, tube );
-    halo *= mix( 1.0, 0.42, tube );
+    halo *= mix( 0.28, 0.20, tube );
   }
 
 `);
@@ -229,7 +245,8 @@ function designFragment(source: string): string {
     } else if ( mediaType < 1.5 ) {
       float animG = ( uQualityTier > 1.5 ) ? 1.0 : ( uQualityTier > 0.5 ) ? step( phase, 0.50 ) : step( phase, 0.25 );
       float cutSpeed = ( uQualityTier > 1.5 ) ? 0.28 : ( uQualityTier > 0.5 ) ? 0.14 : 0.07;
-      float cutFrame = mod( floor( ( uTime * cutSpeed * animG ) + phase * 4.0 ), 4.0 );
+      float cutFrame = motionClass > 3.5 && motionClass < 4.5
+        ? mod( floor( ( uTime * cutSpeed * animG ) + phase * 4.0 ), 4.0 ) : 0.0;
       float du = vAtlas.z - vAtlas.x;
       vec2 scCell = cell;
       if ( motionClass > 2.5 && motionClass < 3.5 ) {
@@ -244,7 +261,8 @@ function designFragment(source: string): string {
       float inkB = texture2D( uMediaAtlas, adUv + vec2( fringe, 0.0 ) ).b;
       ink = vec3( inkR, inkM.g, inkB );
 
-      float scanline = 0.90 + 0.10 * sin( uv.y * 360.0 );
+      float closeDetail = 1.0 - smoothstep( 180.0, 420.0, distance( cameraPosition, vWorldPos ) );
+      float scanline = 1.0 - 0.035 * closeDetail * ( 1.0 + sin( uv.y * 360.0 ) );
       float refreshBand = 1.0 + 0.18 * ( 1.0 - smoothstep( 0.0, 0.07, abs( fract( uv.y * 0.8 - ( uTime * 0.35 * animG ) + phase ) - 0.5 ) ) );
 
       vec2 subCoord = uv * vec2( 4.0, 2.0 );
@@ -257,7 +275,7 @@ function designFragment(source: string): string {
       vec2 pixGrid = abs( sin( uv * vSignSize * 45.0 ) );
       float grid = clamp( pixGrid.x * pixGrid.y * 0.65 + 0.45, 0.0, 1.0 );
       vec3 screenFace = max( ink, vec3( 0.035, 0.05, 0.065 ) * inside );
-      displayFaceOut = screenFace * scanline * refreshBand * grid * mix( 0.12, 1.0, mullion ) * inside;
+      displayFaceOut = screenFace * scanline * refreshBand * mix( 1.0, grid, closeDetail * 0.30 ) * mix( 0.74, 1.0, mullion ) * inside;
 
       mask = clamp( max( ink.r, max( ink.g, ink.b ) ) * 0.88 + 0.12, 0.0, 1.0 ) * inside;
       accent = clamp( ( ink.g - ink.r ) * 2.5, 0.0, 1.0 );
@@ -278,20 +296,14 @@ function designFragment(source: string): string {
       float hScan = 0.84 + 0.16 * sin( uv.y * 160.0 + ( uTime * 4.0 * animG ) );
       float glitch = 1.0 + 0.15 * step( 0.96, skyHash11( floor( uTime * 8.0 * animG ) + vSignSeed * 19.0 ) );
 
-      vec2 cUv = cell - 0.5;
-      float cDist = length( cUv );
       vec2 sampleUv = cell;
-      if ( cDist < 0.28 ) {
-        float rot = ( uTime * 0.08 * animG ) + phase * 6.2831853;
-        float cosR = cos( rot ); float sinR = sin( rot );
-        sampleUv = vec2( cUv.x * cosR - cUv.y * sinR, cUv.x * sinR + cUv.y * cosR ) + 0.5;
-        sampleUv = clamp( sampleUv, 0.0, 1.0 );
-      }
+      sampleUv.x = clamp( sampleUv.x + sin( uTime * 0.15 * animG + phase * 6.2831853 ) * 0.008, 0.0, 1.0 );
       vec2 holoUv = mix( vAtlas.xy, vAtlas.zw, sampleUv );
       ink = texture2D( uMediaAtlas, holoUv ).rgb;
 
       float holoAlpha = max( ink.r, max( ink.g, ink.b ) );
       mask = clamp( holoAlpha * hEdgeFade * hScan * glitch * hDist * 0.20, 0.0, 0.20 );
+      displayFaceOut = ink * hEdgeFade * hScan * glitch * hDist * 0.50;
       accent = clamp( ( ink.g - ink.r ) * 2.5, 0.0, 1.0 );
     }
   }
@@ -311,6 +323,15 @@ function designFragment(source: string): string {
   source = replace(source, `
   float mask;
 `, `
+  if ( vCaseData.x > 0.0 ) {
+    float patina = 0.80 + 0.20 * skyHash11( floor( uv.y * 34.0 ) + vSignSeed * 29.0 );
+    vec3 metal = vec3( 0.045, 0.060, 0.075 ) * vCaseData.x * patina;
+    gl_FragColor = vec4( metal, 1.0 );
+    #ifdef USE_FOG
+      gl_FragColor.rgb *= 1.0 - skyriverFogFactor();
+    #endif
+    return;
+  }
   float board = signBoard( uv, feather );
   float accent = 0.0;
   vec3 displayFaceOut = vec3( 0.0 );
@@ -370,6 +391,7 @@ varying vec4 vAtlas;
 `, `varying float vMargin;
 varying vec2 vDesign;
 varying vec2 vDesignMedia;
+varying vec2 vCaseData;
 varying vec4 vAtlas;
 uniform sampler2D uMediaAtlas;
 uniform float uQualityTier;
@@ -449,7 +471,7 @@ export const applySignDesignMaterial: ApplySignDesignMaterialFn = Object.assign(
       shader.vertexShader = designVertex(shader.vertexShader);
       shader.fragmentShader = designFragment(shader.fragmentShader);
     };
-    material.customProgramCacheKey = () => 'skyriver-sign-design-v2';
+    material.customProgramCacheKey = () => 'skyriver-sign-design-v3';
   },
   {
     getMediaAtlas(): SignMediaAtlas {

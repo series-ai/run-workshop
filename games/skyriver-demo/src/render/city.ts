@@ -82,7 +82,8 @@ import {
 } from './volumetricLight';
 import type { SkyriverFrame, SkyriverQualitySettings } from './scene';
 import { HERO_HORIZONTAL_CELLS, HERO_VERTICAL_CELLS, createSignAtlas, type SignAtlas } from './signAtlas';
-import { planSignDesign, SIGN_SPECIES, SIGN_SHAPES } from './signDesign';
+import { planSignDesign, signCampaignIndex, SIGN_CAMPAIGN_LIGHT, SIGN_SPECIES, SIGN_SHAPES } from './signDesign';
+import { createSignCaseGeometry, signCaseProtected } from './signCaseGeometry';
 import { applySignDesignMaterial } from './signShaders';
 import { createInteriorAtlas, type InteriorAtlas } from './interiorAtlas';
 import { FACADE_STEP_MASK_BAND_M } from './facadeGeometry';
@@ -221,6 +222,46 @@ import {
 
 const SKYRIVER_DISTANCE_GRADE_GLSL = SKYRIVER_DISTRICT_COLOUR_GLSL + SKYRIVER_DISTRICT_DISTANCE_GRADE_GLSL;
 
+// Surface shading uses the box frame in metres. The physical box stays unchanged.
+const BOX_SURFACE_VARYINGS_GLSL = /* glsl */ `
+varying vec3 vBoxLocalM;
+flat varying vec3 vBoxHalfM;
+flat varying vec3 vBoxAxisX;
+flat varying vec3 vBoxAxisY;
+`;
+
+const BOX_SURFACE_VERTEX_GLSL = /* glsl */ `
+  vBoxLocalM = position * aSize;
+  vBoxHalfM = aSize * 0.5;
+  mat3 boxFrame = mat3( modelMatrix ) * mat3( instanceMatrix );
+  // Remove instance scale before the fragment shader rotates a bevel normal.
+  vBoxAxisX = normalize( boxFrame[ 0 ] );
+  vBoxAxisY = normalize( boxFrame[ 1 ] );
+`;
+
+const BOX_SURFACE_FRAGMENT_GLSL = /* glsl */ `
+vec3 boxSurfaceNormal( vec3 faceNormal, float radiusM, float strength ) {
+  float radius = min( radiusM, min( vBoxHalfM.x, min( vBoxHalfM.y, vBoxHalfM.z ) ) * 0.24 );
+  radius = max( radius, 1e-5 );
+  vec3 bevel = sign( vBoxLocalM ) * max( abs( vBoxLocalM ) - ( vBoxHalfM - radius ), vec3( 0.0 ) );
+  vec3 axisX = normalize( vBoxAxisX );
+  vec3 axisY = normalize( vBoxAxisY );
+  vec3 axisZ = normalize( cross( axisX, axisY ) );
+  vec3 bevelWorld = normalize( axisX * bevel.x + axisY * bevel.y + axisZ * bevel.z );
+  // Fade unresolved detail. The bevel width stays in metres at every distance.
+  vec3 metresPerPixel = fwidth( vBoxLocalM );
+  float pixelFootprint = max( metresPerPixel.x, max( metresPerPixel.y, metresPerPixel.z ) );
+  float resolved = smoothstep( 0.3, 1.2, radius / max( pixelFootprint, 1e-5 ) );
+  return normalize( mix( faceNormal, bevelWorld, resolved * clamp( strength, 0.0, 1.0 ) ) );
+}
+
+float boxSurfaceDiffuse( vec3 surfaceNormal ) {
+  vec3 skyDirection = normalize( vec3( -0.42, 0.8, 0.42 ) );
+  return 0.72 + 0.44 * max( dot( surfaceNormal, skyDirection ), 0.0 )
+    + 0.12 * max( surfaceNormal.y, 0.0 );
+}
+`;
+
 const TOWER_VERTEX = /* glsl */ `
 attribute float aSeed;
 attribute vec3 aTint;
@@ -252,6 +293,8 @@ flat varying vec4 vWindowCell;
 flat varying vec4 vWindowPane;
 flat varying float vEmissionAllowed;
 
+${BOX_SURFACE_VARYINGS_GLSL}
+
 #include <fog_pars_vertex>
 ${WINDOW_PALETTE_GLSL}
 ${WINDOW_CELL_PROFILE_GLSL}
@@ -259,6 +302,7 @@ ${WINDOW_PANE_PROFILE_GLSL}
 
 void main() {
   vec3 transformed = vec3( position );
+${BOX_SURFACE_VERTEX_GLSL}
   // The slab is a unit box, so object space times the instance extents is metres from the centre.
   vec3 local = transformed * aSize;
   vec3 n = normal;
@@ -437,6 +481,8 @@ uniform float uHeroWeight[ HERO_MAX ];
 uniform vec4 uMegaWash[ 4 ];
 uniform vec3 uMegaTint;
 
+${BOX_SURFACE_VARYINGS_GLSL}
+
 #include <fog_pars_fragment>
 ${SKYRIVER_OUTPUT_PARS_GLSL}
 ${SKYRIVER_HASH_GLSL}
@@ -444,6 +490,7 @@ ${SKYRIVER_STRUCTURED_LIGHT_GLSL}
 ${SKYRIVER_FIXTURE_LIGHT_GLSL}
 ${SKYRIVER_INTERIOR_RESPONSE_GLSL}
 ${SKYRIVER_STRUCTURE_MATERIAL_GLSL}
+${BOX_SURFACE_FRAGMENT_GLSL}
 ${MATERIAL_CHROMA_GLSL}
 ${WINDOW_PALETTE_GLSL}
 ${SKYRIVER_DISTANCE_GRADE_GLSL}
@@ -469,29 +516,6 @@ float windowSdf( vec2 cellLocal, float ribbon ) {
   return length( max( d, 0.0 ) ) + min( max( d.x, d.y ), 0.0 ) - radius;
 }
 
-// R43: local edges use the rotated box frame. Noise breaks the added sky light.
-float facadeEdgeCatch( float grain ) {
-  vec2 edgeDistance = max( vFaceHalf - abs( vSurf ), vec2( 0.0 ) );
-  vec2 edgePixels = edgeDistance / max( fwidth( vSurf ), vec2( 1e-4 ) );
-  float sideEdge = 1.0 - smoothstep( 1.2, 2.8, edgePixels.x );
-  float topEdge = 1.0 - smoothstep( 1.2, 2.8, min( edgePixels.x, edgePixels.y ) );
-  vec3 viewDir = normalize( cameraPosition - vWorldPos );
-  float grazing = pow( 1.0 - clamp( dot( vNormalW, viewDir ), 0.0, 1.0 ), 2.0 );
-  float faceCatch = vIsSide * sideEdge * ( 0.85 + 0.15 * grazing )
-    + ( 1.0 - vIsSide ) * topEdge * max( vNormalW.y, 0.0 );
-  float brokenCatch = smoothstep( 0.38, 0.56, grain );
-  float distanceGain = smoothstep( 200.0, 500.0, vFogDepth )
-    * mix( 0.06, 0.08, smoothstep( 500.0, 3000.0, vFogDepth ) );
-  return faceCatch * brokenCatch * distanceGain;
-}
-
-vec3 familyEdgeLight( vec3 base, vec3 chroma, float catchWeight ) {
-  float baseY = dot( base, vec3( 0.2126, 0.7152, 0.0722 ) );
-  float chromaY = max( dot( chroma, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-4 );
-  // This term adds at most eight percent of the material light. It has no emission.
-  return uRimAmplitude * min( vec3( 0.04 ), baseY * chroma / chromaY * catchWeight );
-}
-
 void main() {
   // D8: opaque fog removes distant surface detail before material work.
   #ifdef USE_FOG
@@ -503,6 +527,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     }
   #endif
   vec3 viewDir = normalize( cameraPosition - vWorldPos );
+  vec3 surfaceNormal = boxSurfaceNormal( vNormalW, 0.9, uRimAmplitude );
 
   // Both cell dimensions must resolve before pane and room detail appears.
   vec2 cellSize = vWindowCell.xy;
@@ -566,13 +591,9 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   concrete += uConcreteAmbient * skyBounce;
   // Roofs are gravel and plant decking: matte, so they take none of the facade's rib relief.
   concrete *= mix( 0.9, 1.0, vIsSide );
-  // T6R-2 face shading: the overcast lights roofs and setback tops, the canyon-facing fronts of
-  // tiers catch the haze glow, and the corridor faces sit darkest. Without this every face of a box
-  // is the same value and stepped massing reads flat.
-  // T7-3: from the object-space face id — boxes are now turned to the canyon heading, so world axes
-  // no longer say which face looks down the canyon.
-  float faceShade = vFaceId > 3.5 ? 1.0 : ( vFaceId > 2.5 ? 0.5 : ( vFaceId > 1.5 ? 0.62 : 0.3 ) );
-  concrete *= mix( 0.45, 1.6, faceShade );
+  // One world light direction shades broad faces and their bevels.
+  float faceShade = boxSurfaceDiffuse( surfaceNormal );
+  concrete *= faceShade;
 
   // --- T7-3 strata -----------------------------------------------------------------------------
   // LOW GRIME (< ~600 m): warm brown, stained by vertical runs of soot, ledges and AC boxes;
@@ -611,7 +632,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // --- wet reflection ---------------------------------------------------------------------------
   // Rain-slick facades: a grazing-angle sheen, broken into vertical runnels and heavier low down
   // where the water has had further to run.
-  float fresnel = pow( 1.0 - clamp( dot( vNormalW, viewDir ), 0.0, 1.0 ), 4.0 );
+  float fresnel = pow( 1.0 - clamp( dot( surfaceNormal, viewDir ), 0.0, 1.0 ), 4.0 );
   float runnel = skyHash11( floor( vSurf.x / 2.6 ) + vSeed * 131.0 + vFaceId * 17.0 );
   float wet = mix( 0.42, smoothstep( 0.58, 1.0, runnel ), fineDetail )
     * mix( 1.0, wetMicrodetail( vWorldPos, vSeed ), fineDetail )
@@ -619,13 +640,6 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // Overcast reflection is neutral. Local signs supply the colored reflection below.
   vec3 sheen = vec3( dot( uWetTint, vec3( 0.2126, 0.7152, 0.0722 ) ) * 0.12 );
   vec3 wetSheen = sheen * fresnel * ( 0.2 + 0.8 * wet ) * vIsSide * paneStepMask * ( 1.0 - 0.6 * smoothstep( 1750.0, 2250.0, vWorldPos.y ) ) * 0.45;
-
-  // Wet arrises: a 1-2 px highlight on every box edge, so each mass separates from the one behind.
-  vec2 edgeDistance = vFaceHalf - abs( vSurf );
-  vec2 surfPerPixel = max( fwidth( vSurf ), vec2( 1e-4 ) );
-  float edgePixels = min( edgeDistance.x / surfPerPixel.x, edgeDistance.y / surfPerPixel.y );
-  float arrisLine = 1.0 - smoothstep( 0.5, 2.0, edgePixels );
-  vec3 wetArris = mix( sheen, vec3( 0.06 ), 0.5 ) * arrisLine * ( 0.1 + 0.18 * faceShade ) * 0.3;
 
   // T7 mass: a contact shadow along the foot of every box (under terraces, crowns, seam blocks) —
   // the deep recesses that make stacked massing read as weight, not decals.
@@ -641,14 +655,13 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   float contactAo = mix( 1.0, contactFoot * topEdge, vIsSide );
 
   // Combined non-emissive material: C0 reference, C1 proposed with family, edge, weather response
-  vec3 matC0 = ( concrete + wetSheen + wetArris ) * contactAo;
+  vec3 matC0 = ( concrete + wetSheen ) * contactAo;
   float q = quantizeMaterialSeed( vMaterial );
   float matFamily, matB, matW, matF, matEdge;
   vec3 matChroma;
   structureMaterialProfile( q, vFaceId, matFamily, matB, matW, matF, matEdge, matChroma );
-  vec3 matC1 = ( concrete * matChroma + wetSheen * matChroma * ( 1.0 + 0.05 * matW ) + wetArris * matChroma * matEdge ) * contactAo;
+  vec3 matC1 = ( concrete * matChroma + wetSheen * matChroma * ( 1.0 + 0.05 * matW ) ) * contactAo;
   vec3 color = normalizeFamilyMaterial( matC0, matC1, matB, matW, matF, matFamily );
-  color += familyEdgeLight( color, matChroma, facadeEdgeCatch( grain ) );
   vec3 materialBase = color;
 
   // Hero blade light: coloured spill on the concrete around each giant sign, and the windows behind
@@ -983,7 +996,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // R50 skyscraper architectural archetypes: tower district haze rim and volumetric beam envelope
   vec3 colorBeforeFixture = color;
   // R50 skyscraper architectural archetypes end.
-  color += fixtureSurfaceLight( vWorldPos, vNormalW );
+  color += fixtureSurfaceLight( vWorldPos, surfaceNormal );
   // R50 skyscraper architectural archetypes: apply beam gain scale and district haze rim
   if ( volViewRange > 0.0 ) {
     float altDensityNorm = clamp( volumeDensity( vWorldPos.y ) / VOL_DENSITY_LOW, 0.0, 1.5 );
@@ -1177,10 +1190,13 @@ varying vec3 vSizeM;
 varying float vDistrict;
 flat varying float vMaterial;
 
+${BOX_SURFACE_VARYINGS_GLSL}
+
 #include <fog_pars_vertex>
 
 void main() {
   vec3 transformed = vec3( position );
+${BOX_SURFACE_VERTEX_GLSL}
   vTrimLocal = transformed;
   vSizeM = aSize;
   vSeed = aSeed;
@@ -1215,11 +1231,14 @@ varying vec3 vSizeM;
 varying float vDistrict;
 flat varying float vMaterial;
 
+${BOX_SURFACE_VARYINGS_GLSL}
+
 #include <fog_pars_fragment>
 ${SKYRIVER_OUTPUT_PARS_GLSL}
 ${SKYRIVER_HASH_GLSL}
 ${SKYRIVER_DISTRICT_COLOUR_GLSL}
 ${SKYRIVER_STRUCTURE_MATERIAL_GLSL}
+${BOX_SURFACE_FRAGMENT_GLSL}
 // R50 skyscraper architectural archetypes: unified volumetric surface lighting
 ${SKYRIVER_VOLUMETRIC_SURFACE_GLSL}
 ${SKYRIVER_VOLUME_DENSITY_GLSL}
@@ -1227,6 +1246,7 @@ ${SKYRIVER_VOLUME_DENSITY_GLSL}
 
 void main() {
   vec3 viewDir = normalize( cameraPosition - vWorldPos );
+  vec3 surfaceNormal = boxSurfaceNormal( vNormalW, 0.14, 1.0 );
   // Metres along the instance's longest axis: the run of a gantry or the rise of a mast.
   float longest = max( vSizeM.x, max( vSizeM.y, vSizeM.z ) );
   float run = vSizeM.y >= longest - 0.001
@@ -1236,8 +1256,9 @@ void main() {
   float grain = skyValueNoise( vec2( run * 0.25, vSeed * 40.0 ) );
   vec3 base = vec3( 0.26, 0.27, 0.29 ) * uConcreteLevel * ( 0.7 + 0.6 * grain );
   base += uConcreteAmbient * 0.2;
+  base *= boxSurfaceDiffuse( surfaceNormal );
 
-  float fresnel = pow( 1.0 - clamp( dot( vNormalW, viewDir ), 0.0, 1.0 ), 4.0 );
+  float fresnel = pow( 1.0 - clamp( dot( surfaceNormal, viewDir ), 0.0, 1.0 ), 4.0 );
   base += uWetTint * fresnel * 0.2;
 
   float matFamily, matB, matW, matF, matEdge;
@@ -1343,7 +1364,7 @@ void main() {
   // R50 skyscraper architectural archetypes: capture color before fixture light
   vec3 trimColorBeforeFixture = color;
   // R50 skyscraper architectural archetypes end.
-  color += fixtureSurfaceLight( vWorldPos, vNormalW );
+  color += fixtureSurfaceLight( vWorldPos, surfaceNormal );
   // R50 skyscraper architectural archetypes: trim searchlight beam gain and district haze rim
   #ifdef USE_FOG
     float trimViewDepth = max( vFogDepth, 1.0 );
@@ -1742,6 +1763,7 @@ export class SkyriverCity {
   private paneCellCapacity = 0;
   /** Drawn world centres, so a later round can light the air from the sources actually on screen. */
   private signWorldCentres = new Float32Array(0);
+  private signCampaigns = new Int16Array(0);
   /**
    * The drawn sign's warped facade normal (x, z per sign) and the drawn trim's world long axis.
    *
@@ -2402,7 +2424,7 @@ export class SkyriverCity {
         oldFinalY: oldSum,
         newFinalY: newSum,
         maxAbsoluteYDelta: maxDelta,
-        measurement: 'Summed final linear Y over every real instance, through the CPU twin of the complete sign emission at SKYRIVER_SIGN_EMISSION_REFERENCE. Saturation is the mean target saturation, not a measured value.',
+        measurement: 'Historical district reference at SKYRIVER_SIGN_EMISSION_REFERENCE. Excludes current campaign pixels, radiance control, and case surfaces. Saturation is the target mean.',
       });
     };
     measureSigns('hero-signs', 'hero sign face', 0, this.signs.heroCount);
@@ -2515,7 +2537,7 @@ export class SkyriverCity {
         'R29 applies the building palette after the R22 pane, room and card recolour. These role saturations describe the R22 input. windowPaletteEvidence reports the actual building palette identities and means.',
         'These are source and CPU-twin values. They are not rendered pixel measurements, and a source weight is not image energy.',
         'Pane, room, trim, wash and far-card roles are procedural per pixel; their evidence is the actual shader source vector, not a per-instance population.',
-        'The sign and hero figures use SKYRIVER_SIGN_EMISSION_REFERENCE. Per-pixel mask, flicker, facing and fog vary across the frame and are scalar, so they scale old and new identically.',
+        'Sign figures use the historical SKYRIVER_SIGN_EMISSION_REFERENCE. They do not measure current campaign pixels, radiance control, or case surfaces.',
         'Deltas are computed in double precision. The GPU evaluates the same expression in float32, hence the declared relative tolerance.',
       ]),
     };
@@ -2617,8 +2639,12 @@ export class SkyriverCity {
         this.signDistricts.unitHue[i * 3 + 1]!,
         this.signDistricts.unitHue[i * 3 + 2]!,
       ];
-      const legacy = skyriverSignFinalEmission(source);
-      const tinted = skyriverDistrictSignEmission(source, hue, this.signDistricts.saturation[i]!);
+      const campaign = this.signCampaigns[i] ?? -1;
+      const proxy = campaign < 0 ? null : SIGN_CAMPAIGN_LIGHT[campaign]!;
+      const campaignEmission: SkyriverLinearRgb | null = proxy === null ? null
+        : [proxy[0] * SKYRIVER_EMISSIVE_GAIN, proxy[1] * SKYRIVER_EMISSIVE_GAIN, proxy[2] * SKYRIVER_EMISSIVE_GAIN];
+      const legacy = campaignEmission ?? skyriverSignFinalEmission(source);
+      const tinted = campaignEmission ?? skyriverDistrictSignEmission(source, hue, this.signDistricts.saturation[i]!);
       sources.push({
         id: signIdentity(this.signs, i),
         role: i < this.signs.heroCount ? 'hero-sign' : 'ordinary-sign',
@@ -3071,11 +3097,12 @@ export class SkyriverCity {
 
   private buildSignGeometry(): THREE.InstancedBufferGeometry {
     const { count, cx, cy, cz, nx, nz, sw, sh, color, kind, seedValue } = this.signs;
-    const quad = new THREE.PlaneGeometry(1, 1);
+    const quad = createSignCaseGeometry();
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.index = quad.index;
     geometry.setAttribute('position', quad.getAttribute('position'));
     geometry.setAttribute('uv', quad.getAttribute('uv'));
+    geometry.setAttribute('aCaseSurface', quad.getAttribute('aCaseSurface'));
 
     // R47 media layer: add eight rare giant hologram instances across the loop on hero masses.
     const hologramCount = 8;
@@ -3091,6 +3118,8 @@ export class SkyriverCity {
     const districtTint = new Float32Array(totalCount * 4);
     const colorArray = new Float32Array(totalCount * 3);
     const seedArray = new Float32Array(totalCount);
+    const caseEnabled = new Float32Array(totalCount);
+    this.signCampaigns = new Int16Array(count).fill(-1);
 
     // Hero blades keep stable atlas slots; ordinary signs use the remaining cells.
     const heroes = deriveHeroBlades(this.layout);
@@ -3099,6 +3128,7 @@ export class SkyriverCity {
     const horizontalPool = horizontal.length - HERO_HORIZONTAL_CELLS;
     const heroBuildings = new Set(this.signs.buildingId.slice(0, this.signs.heroCount));
     const mediaAtlas = applySignDesignMaterial.getMediaAtlas();
+    const campaignsByBuilding = new Map<string, number>();
 
     for (let i = 0; i < count; i += 1) {
       const hero = heroes[i];
@@ -3116,7 +3146,8 @@ export class SkyriverCity {
       // deriveMediaMotion produces approximately forty percent static signs and sixty percent across six animated motion classes.
       const seedVal = seedValue[i]!;
       const motion = applySignDesignMaterial.deriveMediaMotion(seedVal);
-      const motionClass = isVertical && motion.motionClass === 3 ? 1 : motion.motionClass;
+      const motionClass = isHero ? (motion.motionClass === 5 ? 5 : 0)
+        : isVertical && motion.motionClass === 3 ? 1 : motion.motionClass;
 
       // Ads majority of screens/holograms:
       // Main hero panels and ordinary panels with motion class 4 or high seed become ad screens.
@@ -3125,18 +3156,20 @@ export class SkyriverCity {
         || (!isHero && !isVertical && (motion.motionClass === 4 || (seedVal > 0.40 && mediaAtlas.horizontalAds.length > 0)));
 
       if (isScreen) {
-        const adIdx = Math.floor(seedVal * 997 + (isHero ? hero.cell * 3 : 0)) % mediaAtlas.horizontalAds.length;
+        const adIdx = campaignsByBuilding.get(building) ?? signCampaignIndex(building, this.signs.anchorV[i]!);
+        campaignsByBuilding.set(building, adIdx);
+        this.signCampaigns[i] = adIdx;
         const ad = mediaAtlas.horizontalAds[adIdx]!;
         const f0 = ad.frames[0]!;
         const adRect: readonly [number, number, number, number] = [f0.u0, f0.v0, f0.u1, f0.v1];
-        designData[i * 8] = isHero ? 0 : SIGN_SPECIES.indexOf(design.species);
-        designData[i * 8 + 1] = 6; // Rectangular shape 6
+        designData[i * 8] = 0;
+        designData[i * 8 + 1] = 6; // Rectangular screen.
         designData[i * 8 + 2] = 10.0 + motionClass; // mediaType = 1 (Screen)
         designData[i * 8 + 3] = ad.frameCount * 10.0 + motion.phase;
         designData.set(adRect, i * 8 + 4);
       } else {
         designData[i * 8] = isHero ? 0 : SIGN_SPECIES.indexOf(design.species);
-        designData[i * 8 + 1] = isHero ? hero.kind === 'panel' ? 6 : 0 : SIGN_SHAPES.indexOf(design.shape);
+        designData[i * 8 + 1] = isHero ? 6 : SIGN_SHAPES.indexOf(design.shape);
         designData[i * 8 + 2] = isHero && motionClass === 4 ? 0 : motionClass;
         designData[i * 8 + 3] = motion.phase;
         designData.set(rect, i * 8 + 4);
@@ -3158,6 +3191,9 @@ export class SkyriverCity {
       normals[i * 2 + 1] = world.nz;
       sizes[i * 2] = sw[i];
       sizes[i * 2 + 1] = sh[i];
+      caseEnabled[i] = signCaseProtected(this.authority,
+        centres[i * 3]!, centres[i * 3 + 1]!, centres[i * 3 + 2]!,
+        normals[i * 2]!, normals[i * 2 + 1]!, sizes[i * 2]!, sizes[i * 2 + 1]!) ? 1 : 0;
       kinds[i] = kind[i];
 
       districtTint[i * 4] = this.signDistricts.unitHue[i * 3]!;
@@ -3168,6 +3204,8 @@ export class SkyriverCity {
       colorArray[i * 3] = color[i * 3]!;
       colorArray[i * 3 + 1] = color[i * 3 + 1]!;
       colorArray[i * 3 + 2] = color[i * 3 + 2]!;
+      const campaign = this.signCampaigns[i]!;
+      if (campaign >= 0) colorArray.set(SIGN_CAMPAIGN_LIGHT[campaign]!, i * 3);
       seedArray[i] = seedVal;
     }
 
@@ -3306,12 +3344,20 @@ export class SkyriverCity {
     geometry.setAttribute('aColor', new THREE.InstancedBufferAttribute(colorArray, 3));
     geometry.setAttribute('aKind', new THREE.InstancedBufferAttribute(kinds, 1));
     geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seedArray, 1));
+    geometry.setAttribute('aCaseEnabled', new THREE.InstancedBufferAttribute(caseEnabled, 1));
     geometry.setAttribute('aAtlas', new THREE.InstancedBufferAttribute(atlasRects, 4));
     geometry.setAttribute('aDistrictTint', new THREE.InstancedBufferAttribute(districtTint, 4));
 
     applySignDesignMaterial(this.signMaterial, designData, mediaAtlas);
     this.signWorldCentres = centres.slice(0, count * 3);
     this.signDrawnNormal = normals.slice(0, count * 2);
+    for (let i = 0; i < this.signs.heroCount; i += 1) {
+      const campaign = this.signCampaigns[i]!;
+      if (campaign < 0) continue;
+      const rgb = SIGN_CAMPAIGN_LIGHT[campaign]!;
+      this.heroWorldColors[i]!.setRGB(...rgb);
+      this.heroDistrictColours[i]!.setRGB(...rgb);
+    }
 
     quad.dispose();
     return geometry;

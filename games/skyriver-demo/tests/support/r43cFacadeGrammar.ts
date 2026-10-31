@@ -1,3 +1,4 @@
+import { withoutBoxSurfaceShading } from './boxSurfaceShading';
 import { CROWN_VOCABULARY_GRADIENT_GLSL, FINS_PILASTERS_GRADIENT_GLSL, PODIUM_BASE_GRADIENT_GLSL, SETBACK_TIERS_GRADIENT_GLSL, SHAFT_TAPER_GRADIENT_GLSL, SKY_TERRACE_GRADIENT_GLSL, WINDOW_DENSITY_GRADIENT_GLSL } from '../../src/render/structureMaterial';
 import { SKYRIVER_VOLUME_DENSITY_GLSL, SKYRIVER_VOLUMETRIC_SURFACE_GLSL } from '../../src/render/volumetricLight';
 import deltas from '../fixtures/r43c-pane-shader-deltas.json';
@@ -185,6 +186,7 @@ ${SKYRIVER_VOLUME_DENSITY_GLSL}
 
 /** Remove only the approved R50 blocks before historical shader checks. */
 export function withoutR50Archetypes(source: string, key: string): string {
+  source = withoutBoxSurfaceShading(source, key);
   const blocks = key === 'towerFragment' ? R50_TOWER_BLOCKS : key === 'trimFragment' ? R50_TRIM_BLOCKS : [];
   if (blocks.length === 0) return source;
   if (!source.includes('R50 skyscraper architectural archetypes')) return source;

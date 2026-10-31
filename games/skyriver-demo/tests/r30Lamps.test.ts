@@ -105,13 +105,14 @@ describe('R30 independent fixed lamp groups', () => {
     const main = shader.slice(shader.lastIndexOf('void main()'));
     expect(main).toMatch(/bool\s+head\s*=\s*aLamp\s*<\s*0\.5/);
     expect(main).toMatch(/trafficLampKernel\(pos,\s*dir,\s*bank,\s*type,\s*scale,\s*head\s*,/);
-    expect(main).toMatch(/float\s+bank\s*=\s*isTwin\s*\?\s*aTwinLight\.y\s*:\s*0\.0/);
+    expect(main).toMatch(/float\s+bank\s*=\s*isTwin\s*\|\|\s*hasNearPose\s*\?\s*aTwinLight\.y\s*:\s*0\.0/);
     expect(main).not.toContain('frontMix');
     expect(shader).toMatch(/bool\s+front,\s*float\s+lampSide/);
     expect(shader).toContain('TrafficLampShape profile = trafficLampProfile(type, front);');
     expect(shader).toContain('vec3 group = pos + scale * (forward * shape.w + upW * profile.y);');
-    expect(main).toMatch(/vWarm\s*=\s*isTwin\s*\?\s*aTwinLight\.x\s*:\s*0\.0/);
+    expect(main).toMatch(/vWarm\s*=\s*isTwin\s*\|\|\s*hasNearPose\s*\?\s*aTwinLight\.x\s*:\s*0\.0/);
     expect(main).toMatch(/vHead\s*=\s*head\s*\?\s*1\.0\s*:\s*0\.0/);
+    expect(main).toMatch(/if\s*\(\s*!head\s*\)\s*vIntensity\s*\*=\s*0\.32\s*\+\s*1\.03\s*\*\s*\(\(isTwin\s*\|\|\s*hasNearPose\)\s*\?\s*aTwinLight\.w\s*:\s*0\.0\)/);
     const fragment = material('skyriver.traffic.impostors').fragmentShader;
     const colors = fragment.match(/vec3 headColor = mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), vWarm\);/);
     if (!colors) throw Error('R30_NATIVE_HEAD_COLORS_REQUIRED');
@@ -143,7 +144,7 @@ describe('R30 independent fixed lamp groups', () => {
         expect(main).toMatch(/vec3\s+toTrail\s*=\s*cameraPosition\s*-\s*lamp/);
         expect(main).toMatch(/float\s+trailDistance\s*=\s*length\(\s*toTrail\s*\)/);
         expect(main).toMatch(/vec3\s+toTrailCam\s*=\s*trailDistance\s*>\s*0\.0\s*\?\s*normalize\(\s*toTrail\s*\)\s*:\s*vec3\(\s*0\.0\s*\)/);
-        expect(main).toMatch(/vWarm\s*=\s*smoothstep\([^;]+dot\(\s*dir,\s*toTrailCam\s*\)/);
+        expect(main).toMatch(/vWarm\s*=\s*0\.0\s*;\s*vIntensity\s*=\s*aCarFade\.x\s*\*\s*aCarFade\.w\s*\*\s*accelThrust\s*;/);
         expect(main).toMatch(/float\s+facing\s*=\s*dot\(\s*dir,\s*toCam\s*\)\s*;/);
       }
       expect(main).toMatch(/trafficLampFacingGain\(\s*facing\s*,\s*head\s*\)/);
@@ -163,8 +164,8 @@ describe('R30 independent fixed lamp groups', () => {
     const emitterRay = installedCpuRay(main, 'toCam'), trailRay = installedCpuRay(main, 'toTrailCam');
     expect(main).toMatch(/float\s+facing\s*=\s*dot\(\s*dir,\s*toCam\s*\)/);
     expect(main).toMatch(/vIntensity\s*=\s*aCarFade\.x\s*\*\s*trafficLampFacingGain\(\s*facing,\s*head\s*\)/);
-    expect(main).toMatch(/vWarm\s*=\s*smoothstep\([^;]+dot\(\s*dir,\s*toTrailCam\s*\)/);
-    expect(main).toMatch(/vIntensity\s*\*=\s*1\.0\s*-\s*smoothstep\(\s*0\.72,\s*0\.90,\s*-\s*dot\(\s*dir,\s*toTrailCam\s*\)/);
+    expect(main).toMatch(/vWarm\s*=\s*0\.0\s*;\s*vIntensity\s*=\s*aCarFade\.x\s*\*\s*aCarFade\.w\s*\*\s*accelThrust\s*;/);
+    expect(main).toMatch(/if\s*\(\s*!head\s*&&\s*!isTrail\s*\)\s*vIntensity\s*\*=\s*0\.32\s*\+\s*1\.03\s*\*\s*aCarDrive\.y\s*;/);
     const gain = new Function('facing', 'head', 'smoothstep', functionBody(shader, 'trafficLampFacingGain')) as
       (facing: number, head: boolean, smooth: typeof smoothstep) => number;
     const position = new Vector3(...row.position);

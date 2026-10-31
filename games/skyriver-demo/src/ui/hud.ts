@@ -1,32 +1,21 @@
 /**
- * @file hud.ts — the Skyriver HUD: a DOM overlay built in JS, with no assets and no framework.
+ * @file hud.ts - The Skyriver DOM HUD overlay.
  *
- * Plan anchors (.plans/skyriver-syncplay-demo.html, .plans/open-city.html):
- *   File Roster — "src/ui/hud.ts: Mode/speed/tier/stats DOM HUD".
- *   R5 — touch controls on mobile; mode switches are events.
- *   R8 — zero third-party assets, and no "Megacity" in user-facing strings.
- *   A5 — the mode toggle is reachable and each toggle shows exactly one event.
- *   T1 — shield display: showEvent gives shield deflection its own display instead of boost text.
- *
- * Everything is created with document.createElement and one injected <style>: no images, no fonts, no
- * framework, so the HUD adds nothing to the bundle but its own source and cannot pull a licensed
- * asset in through a back door.
- *
- * The debug line (tier, fps, draw calls) is hidden by default because it is diagnostic, not part of
- * the demo's look. Reveal it with `?debug=1` or the F3 key (main.ts owns that binding).
+ * This module builds the HUD with document.createElement and one injected style tag.
+ * It uses zero external images, fonts, or frameworks.
+ * The diagnostic debug panel and frame bar stay hidden during normal flight.
+ * Press F3 or use ?debug=1 to show diagnostics, or press P to pause and inspect frames.
  */
 import type { SkyriverHudEvent } from '../sim/session';
 import type { SkyriverMode } from '../sim/systems';
 import { nextControlPreset, type ControlPreset } from '../controls';
 
 const HUD_STYLE_ID = 'skyriver-hud-style';
-/** Touch hint lifetime before it fades, milliseconds (unless a touch comes first). */
+/** Touch hint lifetime before fade, in milliseconds. */
 const HINT_FADE_MS = 5000;
+/** Discovery and near-miss banner lifetime, in milliseconds. */
+const CALLOUT_DURATION_MS = 2200;
 
-/**
- * Mute, unbranded styling: translucent slate panels and a system monospace stack, so the HUD reads
- * over the night city without competing with the neon.
- */
 const HUD_CSS = `
 .skyriver-hud {
   position: absolute;
@@ -50,6 +39,8 @@ const HUD_CSS = `
   align-items: flex-start;
 }
 .skyriver-hud__badge {
+  pointer-events: auto;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   padding: 5px 12px;
@@ -63,11 +54,20 @@ const HUD_CSS = `
   box-shadow: 0 0 10px rgba(79, 210, 255, 0.25);
   transition: border-color 120ms ease-out, background 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out;
 }
+.skyriver-hud__badge:hover {
+  border-color: rgba(140, 232, 255, 0.95);
+}
+.skyriver-hud__badge:active {
+  transform: scale(0.97);
+}
 .skyriver-hud__badge--mode-freefly {
   border-color: rgba(255, 126, 92, 0.85);
   background: rgba(32, 12, 8, 0.85);
   color: #ffd0c2;
   box-shadow: 0 0 10px rgba(255, 126, 92, 0.35);
+}
+.skyriver-hud__badge--mode-freefly:hover {
+  border-color: rgba(255, 168, 142, 0.98);
 }
 .skyriver-hud__mode-hint {
   font-size: 11px;
@@ -94,7 +94,7 @@ const HUD_CSS = `
 .skyriver-hud__preset:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
 .skyriver-hud__preset:active { transform: scale(0.97); }
 .skyriver-hud__frame-bar {
-  display: flex;
+  display: none;
   flex-direction: column;
   gap: 4px;
   padding: 6px 10px;
@@ -102,6 +102,9 @@ const HUD_CSS = `
   border-radius: 4px;
   background: rgba(6, 12, 22, 0.86);
   pointer-events: auto;
+}
+.skyriver-hud__frame-bar--visible {
+  display: flex;
 }
 .skyriver-hud__frame-top {
   display: flex;
@@ -165,7 +168,6 @@ const HUD_CSS = `
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  /* R13: higher-contrast boost readout (cycle-6 note). */
   color: #b4c3d8;
 }
 .skyriver-hud__boost-bar {
@@ -181,7 +183,10 @@ const HUD_CSS = `
   height: 100%;
   width: 0%;
   background: #4fd2ff;
-  transition: width 90ms linear;
+  transition: width 90ms linear, background-color 140ms ease-out;
+}
+.skyriver-hud__boost-fill--low {
+  background: #ff7e5c;
 }
 .skyriver-hud__boost--active {
   color: #9fe6ff;
@@ -194,8 +199,90 @@ const HUD_CSS = `
   transition: opacity 180ms ease-out;
 }
 .skyriver-hud__flash--on { opacity: 1; }
+.skyriver-hud__nav {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  max-width: min(560px, calc(100vw - 300px));
+}
+.skyriver-hud__nav--visible {
+  display: flex;
+}
+.skyriver-hud__compass {
+  padding: 4px 12px;
+  border: 1px solid rgba(79, 210, 255, 0.45);
+  border-radius: 4px;
+  background: rgba(6, 14, 24, 0.80);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: #dff4ff;
+  white-space: pre;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.skyriver-hud__telemetry {
+  padding: 3px 10px;
+  border-radius: 3px;
+  background: rgba(6, 12, 22, 0.72);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: #b8cde4;
+  white-space: nowrap;
+}
+.skyriver-hud__objectives {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: #8fb4d6;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+}
+.skyriver-hud__callout {
+  margin-top: 4px;
+  padding: 5px 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(79, 210, 255, 0.85);
+  background: rgba(6, 20, 34, 0.92);
+  color: #e6f8ff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 14px rgba(79, 210, 255, 0.35);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+.skyriver-hud__callout--on {
+  opacity: 1;
+  transform: translateY(0);
+}
+.skyriver-hud__callout--pad {
+  border-color: rgba(88, 242, 170, 0.9);
+  background: rgba(6, 28, 20, 0.92);
+  color: #caffdf;
+  box-shadow: 0 0 14px rgba(88, 242, 170, 0.35);
+}
+.skyriver-hud__callout--gate {
+  border-color: rgba(255, 196, 86, 0.92);
+  background: rgba(32, 20, 6, 0.92);
+  color: #ffe9bd;
+  box-shadow: 0 0 14px rgba(255, 196, 86, 0.35);
+}
+.skyriver-hud__callout--nearmiss {
+  border-color: rgba(255, 126, 92, 0.92);
+  background: rgba(34, 12, 8, 0.92);
+  color: #ffd5c8;
+  box-shadow: 0 0 14px rgba(255, 126, 92, 0.35);
+}
 .skyriver-hud__fps {
-  /* Small, always-on fps readout, top-right (operator request R18). */
   position: absolute;
   top: calc(10px + env(safe-area-inset-top, 0px));
   right: calc(12px + env(safe-area-inset-right, 0px));
@@ -211,6 +298,30 @@ const HUD_CSS = `
 }
 .skyriver-hud__fps--warn { color: #ffb300; }
 .skyriver-hud__fps--low { color: #ff5470; }
+.skyriver-hud__audio-btn {
+  position: absolute;
+  top: calc(38px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  pointer-events: auto;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #b8cde4;
+  background: rgba(6, 16, 28, 0.82);
+  border: 1px solid rgba(120, 175, 220, 0.45);
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.skyriver-hud__audio-btn:hover {
+  border-color: rgba(140, 225, 255, 0.85);
+  color: #eaf6ff;
+}
+.skyriver-hud__audio-btn--muted {
+  color: #8a9bb2;
+  border-color: rgba(120, 140, 165, 0.35);
+}
 .skyriver-hud__debug {
   position: absolute;
   bottom: calc(10px + env(safe-area-inset-bottom, 0px));
@@ -228,7 +339,6 @@ const HUD_CSS = `
 }
 .skyriver-hud__debug--on { display: block; }
 .skyriver-hud__controls {
-  /* T6R-2: touch buttons only on touch devices; desktop uses the keys in the hint. */
   display: none;
   position: absolute;
   right: calc(14px + env(safe-area-inset-right, 0px));
@@ -269,7 +379,6 @@ const HUD_CSS = `
   padding: 7px 12px;
   border: 1px solid rgba(150, 180, 220, 0.45);
   border-radius: 4px;
-  /* T6R: opaque panel and near-white text (contrast > 10:1 over any frame of the city). */
   background: rgba(6, 10, 18, 0.9);
   font-size: 12px;
   line-height: 1.5;
@@ -282,7 +391,6 @@ const HUD_CSS = `
   font-weight: 700;
 }
 .skyriver-hud__hint-touch { display: none; }
-/* T7-2: the hint fades on every device after the first input or ~5 s (cycle 3 saw it on at 20 s). */
 .skyriver-hud__hint { transition: opacity 600ms ease-out; }
 .skyriver-hud__hint--faded { opacity: 0; }
 .skyriver-hud--preset-touch .skyriver-hud__controls { display: flex; }
@@ -299,13 +407,15 @@ const HUD_CSS = `
   line-height: 1.5;
   overflow: visible;
 }
-/* Touch devices get touch instructions, never desktop keys (T6R P1). */
 @media (hover: none) and (pointer: coarse) {
   .skyriver-hud__controls { display: flex; }
   .skyriver-hud__mode-hint { display: none; }
   .skyriver-hud__hint-desktop { display: none; }
   .skyriver-hud__hint-touch { display: inline; }
-  /* T7: one line, top-centre above the shuttle — never over the lower-third boost zone. */
+  .skyriver-hud__nav {
+    top: calc(54px + env(safe-area-inset-top, 0px));
+    max-width: 72vw;
+  }
   .skyriver-hud__hint {
     top: calc(14px + env(safe-area-inset-top, 0px));
     bottom: auto;
@@ -315,6 +425,9 @@ const HUD_CSS = `
     text-overflow: ellipsis;
     font-size: 13px;
   }
+}
+@media (max-width: 760px) {
+  .skyriver-hud__nav { display: none !important; }
 }
 @media (max-width: 520px) {
   .skyriver-hud__speed { font-size: 22px; }
@@ -344,17 +457,49 @@ export interface SkyriverHudFramePose {
   readonly fov: number;
 }
 
+/** Live open-city navigation, district, stratum, and discovery telemetry. */
+export interface SkyriverHudNavigationState {
+  /** Heading in degrees clockwise from +Z north, in [0, 360). */
+  readonly headingDeg: number;
+  /** World altitude in metres. */
+  readonly altitudeM: number;
+  /** Vertical stratum label (for example 'mid-canyon' or 'cloud-crown'). */
+  readonly stratumName: string;
+  /** 2D spatial district or outer metropolitan sector name. */
+  readonly districtName: string;
+  /** Discovered rooftop landing pads count. */
+  readonly padsVisited: number;
+  /** Total rooftop landing pads in the city. */
+  readonly padsTotal: number;
+  /** Cleared aerial sky-gates count. */
+  readonly gatesCleared: number;
+  /** Total aerial sky-gates in the city. */
+  readonly gatesTotal: number;
+  /** Bearing in degrees [0, 360) to nearest unvisited landing pad, or null if all visited. */
+  readonly nearestPadBearingDeg?: number | null;
+  /** Distance in metres to nearest unvisited landing pad, or null. */
+  readonly nearestPadDistanceM?: number | null;
+  /** Bearing in degrees [0, 360) to nearest uncleared sky-gate, or null if all cleared. */
+  readonly nearestGateBearingDeg?: number | null;
+  /** Distance in metres to nearest uncleared sky-gate, or null. */
+  readonly nearestGateDistanceM?: number | null;
+}
+
 /** What the HUD shows each frame. All presentation values. */
 export interface SkyriverHudState {
   readonly mode: SkyriverMode;
-  /** Metres per second, before the boost multiplier (the sim's own `speed`). */
+  /** Metres per second, before the boost multiplier. */
   readonly speed: number;
-  /** True while boost is held and fuel remains. */
+  /** True while boost is held. */
   readonly boosting: boolean;
-  /** Seconds of boost held, 0..BOOST_MAX_SECONDS. Drives the bar. */
+  /** Seconds of boost held. */
   readonly boostT: number;
-  /** Boost seconds available, for the bar's full-scale. */
+  /** Boost seconds scale for legacy callers when boostFuel is omitted. */
   readonly boostCapacity: number;
+  /** Optional remaining boost tank fraction in [0, 1]. */
+  readonly boostFuel?: number;
+  /** Optional active boost speed multiplier in [1, 1.8]. */
+  readonly boostMultiplier?: number;
   readonly paused: boolean;
   /** Confirmed simulation tick index. */
   readonly tick?: number;
@@ -364,9 +509,11 @@ export interface SkyriverHudState {
   readonly frame?: number;
   /** Camera position, target, and field of view for exact screenshot reproduction. */
   readonly cameraPose?: SkyriverHudFramePose;
+  /** Open-city spatial navigation, compass, and discovery state. */
+  readonly navigation?: SkyriverHudNavigationState;
 }
 
-/** The debug line's fields (hidden unless the debug flag is on). */
+/** The debug line fields (hidden unless the debug flag is on). */
 export interface SkyriverHudDebug {
   readonly tier: string;
   readonly fps: number;
@@ -379,6 +526,8 @@ export interface SkyriverHudDebug {
   readonly rollbacks: number;
 }
 
+export type SkyriverHudCalloutTone = 'pad' | 'gate' | 'nearmiss';
+
 export interface SkyriverHudOptions {
   /** Where the overlay mounts. main.ts passes #app. */
   readonly root: HTMLElement;
@@ -387,26 +536,30 @@ export interface SkyriverHudOptions {
   /** Starting flight mode (0 = autopilot, 1 = free flight). */
   readonly initialMode?: SkyriverMode;
   readonly initialPreset?: ControlPreset;
+  readonly initialAudioMuted?: boolean;
   readonly onPresetChange?: (preset: ControlPreset) => void;
-  /** MODE button. One tap must queue exactly one toggle. */
+  /** MODE button or badge click. One tap queues one toggle. */
   readonly onModeTap: () => void;
-  /** BOOST button, held: down and up are separate, because boost is a level not a pulse. */
+  /** BOOST button, held: down and up are separate. */
   readonly onBoostDown: () => void;
   readonly onBoostUp: () => void;
   /** Pause / resume button in the frame inspector bar. */
   readonly onPauseToggle?: () => void;
-  /** Step one simulation tick backward through recorded history ( pauses first if running ). */
+  /** Step one simulation tick backward through recorded history. */
   readonly onStepBackTick?: () => void;
-  /** Step one simulation tick forward ( pauses first if running ). */
+  /** Step one simulation tick forward. */
   readonly onStepTick?: () => void;
+  /** Optional audio mute toggle callback. */
+  readonly onAudioToggle?: () => void;
 }
 
 export interface SkyriverHud {
   readonly element: HTMLElement;
-  /** Per-frame refresh. Writes only the fields that changed, so it does not thrash layout. */
+  /** Per-frame refresh. Writes only the fields that changed. */
   update(state: SkyriverHudState): void;
   setControlPreset(preset: ControlPreset): void;
   setHelpVisible(visible: boolean): void;
+  setAudioMuted(muted: boolean): void;
   notifyControllerInput(): void;
   /** Debug line refresh. Cheap no-op while the line is hidden. */
   setFps(fps: number): void;
@@ -416,7 +569,9 @@ export interface SkyriverHud {
   readonly debugVisible: boolean;
   /** Shows one deduped sim event. Called from runner.subscribeEvents. */
   showEvent(event: SkyriverHudEvent): void;
-  /** Total events shown. The browser probe asserts one toggle emits exactly one. */
+  /** Shows a discovery or near-miss banner below the compass. */
+  showCallout(text: string, tone?: SkyriverHudCalloutTone): void;
+  /** Total events shown. */
   readonly eventCount: number;
   dispose(): void;
 }
@@ -440,64 +595,131 @@ export interface SkyriverModeHelp {
 export const SKYRIVER_MODE_HELP: Readonly<Record<SkyriverMode, SkyriverModeHelp>> = Object.freeze({
   0: Object.freeze({
     desktop: Object.freeze([
-      Object.freeze({ key: 'wasd', label: ' orbit camera · ' }),
-      Object.freeze({ key: 'shift z', label: ' speed · ' }),
-      Object.freeze({ key: 'm', label: ' switch to free flight · ' }),
+      Object.freeze({ key: 'wasd', label: ' orbit camera \u00b7 ' }),
+      Object.freeze({ key: 'shift z', label: ' speed \u00b7 ' }),
+      Object.freeze({ key: 'm', label: ' switch to free flight \u00b7 ' }),
       Object.freeze({ key: 'f3', label: ' stats' }),
     ]),
-    touch: 'two finger drag: camera · one finger or release: camera returns slowly · hold low: boost · mode: switch to free flight to steer',
+    touch: 'two finger drag: camera \u00b7 one finger or release: camera returns slowly \u00b7 hold low: boost \u00b7 mode: switch to free flight to steer',
     toggleHint: 'press M for free flight',
   }),
   1: Object.freeze({
     desktop: Object.freeze([
-      Object.freeze({ key: 'wasd', label: ' steer · ' }),
-      Object.freeze({ key: 'shift z', label: ' throttle · ' }),
-      Object.freeze({ key: 'b', label: ' boost · ' }),
-      Object.freeze({ key: 'middle drag', label: ' free look · ' }),
-      Object.freeze({ key: 'm', label: ' back to autopilot · ' }),
+      Object.freeze({ key: 'wasd', label: ' steer \u00b7 ' }),
+      Object.freeze({ key: 'shift z', label: ' throttle \u00b7 ' }),
+      Object.freeze({ key: 'b', label: ' boost \u00b7 ' }),
+      Object.freeze({ key: 'middle drag', label: ' free look \u00b7 ' }),
+      Object.freeze({ key: 'm', label: ' back to autopilot \u00b7 ' }),
       Object.freeze({ key: 'f3', label: ' stats' }),
     ]),
-    touch: 'one finger drag: steer · two finger drag: camera · boost: button · tap: no flight action · one finger or release: camera returns slowly · mode: back to autopilot',
+    touch: 'one finger drag: steer \u00b7 two finger drag: camera \u00b7 boost: button \u00b7 tap: no flight action \u00b7 one finger or release: camera returns slowly \u00b7 mode: back to autopilot',
     toggleHint: 'press M for autopilot',
   }),
 });
 
 const TOUCH_MODE_HELP: Readonly<Record<SkyriverMode, readonly SkyriverHelpItem[]>> = {
   0: [
-    { key: 'two finger drag', label: ' camera · ' },
-    { key: 'one finger or release', label: ' camera returns slowly · ' },
-    { key: 'hold low', label: ' boost · ' },
+    { key: 'two finger drag', label: ' camera \u00b7 ' },
+    { key: 'one finger or release', label: ' camera returns slowly \u00b7 ' },
+    { key: 'hold low', label: ' boost \u00b7 ' },
     { key: 'mode', label: ' switch to free flight to steer' },
   ],
   1: [
-    { key: 'one finger drag', label: ': steer · ' },
-    { key: 'two finger drag', label: ': camera · ' },
-    { key: 'boost', label: ': button · ' },
-    { key: 'tap', label: ': no flight action · ' },
-    { key: 'one finger or release', label: ': camera returns slowly · ' },
+    { key: 'one finger drag', label: ': steer \u00b7 ' },
+    { key: 'two finger drag', label: ': camera \u00b7 ' },
+    { key: 'boost', label: ': button \u00b7 ' },
+    { key: 'tap', label: ': no flight action \u00b7 ' },
+    { key: 'one finger or release', label: ': camera returns slowly \u00b7 ' },
     { key: 'mode', label: ': back to autopilot' },
   ],
 };
 
 const MOUSE_MODE_HELP: Readonly<Record<SkyriverMode, readonly SkyriverHelpItem[]>> = {
   0: [
-    { key: 'drag', label: ' orbit camera · ' },
-    { key: 'shift', label: ' boost · ' },
-    { key: 'm', label: ' switch to free flight · ' },
+    { key: 'drag', label: ' orbit camera \u00b7 ' },
+    { key: 'shift', label: ' boost \u00b7 ' },
+    { key: 'm', label: ' switch to free flight \u00b7 ' },
     { key: 'f3', label: ' stats' },
   ],
   1: [
-    { key: 'mouse drag', label: ' steer; release to center · ' },
-    { key: 'w s', label: ' throttle · ' },
-    { key: 'a d', label: ' strafe · ' },
-    { key: 'space c', label: ' climb / dive · ' },
-    { key: 'shift', label: ' boost · ' },
-    { key: 'ctrl / alt', label: ' brake · ' },
-    { key: 'middle drag', label: ' free look · ' },
-    { key: 'm', label: ' back to autopilot · ' },
+    { key: 'mouse drag', label: ' steer; release to center \u00b7 ' },
+    { key: 'w s', label: ' throttle \u00b7 ' },
+    { key: 'a d', label: ' strafe \u00b7 ' },
+    { key: 'space c', label: ' climb / dive \u00b7 ' },
+    { key: 'shift', label: ' boost \u00b7 ' },
+    { key: 'ctrl / alt', label: ' brake \u00b7 ' },
+    { key: 'middle drag', label: ' free look \u00b7 ' },
+    { key: 'm', label: ' back to autopilot \u00b7 ' },
     { key: 'f3', label: ' stats' },
   ],
 };
+
+const CARDINALS: readonly string[] = Object.freeze(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']);
+
+export function normalizeCompassDegrees(deg: number): number {
+  const wrapped = deg % 360;
+  return wrapped < 0 ? wrapped + 360 : wrapped;
+}
+
+export function formatCardinalDirection(deg: number): string {
+  const norm = normalizeCompassDegrees(deg);
+  const idx = Math.round(norm / 45) % 8;
+  return CARDINALS[idx] ?? 'N';
+}
+
+function signedAngleDeltaDeg(targetDeg: number, headingDeg: number): number {
+  let diff = normalizeCompassDegrees(targetDeg) - normalizeCompassDegrees(headingDeg);
+  if (diff > 180) diff -= 360;
+  if (diff < -180) diff += 360;
+  return diff;
+}
+
+/**
+ * Formats a compact 21-slot monospace compass tape around the current heading,
+ * embedding relative bearing markers for the nearest unvisited pad (\u25c6) and sky-gate (\u25ce).
+ */
+export function formatCompassTape(
+  headingDeg: number,
+  padBearingDeg?: number | null,
+  gateBearingDeg?: number | null,
+): string {
+  const norm = normalizeCompassDegrees(headingDeg);
+  const slots = new Array<string>(21).fill('\u00b7');
+  const halfSpanSlots = 10;
+  const degPerSlot = 6;
+
+  for (let i = -halfSpanSlots; i <= halfSpanSlots; i += 1) {
+    const slotDeg = normalizeCompassDegrees(Math.round(norm / degPerSlot) * degPerSlot + i * degPerSlot);
+    const slotIdx = i + halfSpanSlots;
+    if (slotDeg % 90 === 0) {
+      slots[slotIdx] = slotDeg === 0 ? 'N' : slotDeg === 90 ? 'E' : slotDeg === 180 ? 'S' : 'W';
+    } else if (slotDeg % 30 === 0) {
+      slots[slotIdx] = '|';
+    }
+  }
+
+  if (gateBearingDeg !== undefined && gateBearingDeg !== null && Number.isFinite(gateBearingDeg)) {
+    const rel = signedAngleDeltaDeg(gateBearingDeg, norm);
+    const slot = Math.max(0, Math.min(20, Math.round(halfSpanSlots + rel / degPerSlot)));
+    slots[slot] = '\u25ce';
+  }
+  if (padBearingDeg !== undefined && padBearingDeg !== null && Number.isFinite(padBearingDeg)) {
+    const rel = signedAngleDeltaDeg(padBearingDeg, norm);
+    const slot = Math.max(0, Math.min(20, Math.round(halfSpanSlots + rel / degPerSlot)));
+    slots[slot] = '\u25c6';
+  }
+
+  const headingStr = String(Math.round(norm) % 360).padStart(3, '0');
+  const cardinal = formatCardinalDirection(norm).padEnd(2, ' ');
+  return `${slots.slice(0, 10).join('')} [${headingStr}\u00b0 ${cardinal}] ${slots.slice(11).join('')}`;
+}
+
+function formatDistanceCompact(distanceM: number): string {
+  if (distanceM >= 1000) {
+    return `${(distanceM / 1000).toFixed(1)}KM`;
+  }
+  return `${Math.round(distanceM)}M`;
+}
 
 export function formatModeBadge(mode: SkyriverMode, paused = false): string {
   if (paused) return 'paused';
@@ -506,11 +728,11 @@ export function formatModeBadge(mode: SkyriverMode, paused = false): string {
 
 export function formatModeHelpDesktop(mode: SkyriverMode, preset: ControlPreset = 'mouse'): readonly SkyriverHelpItem[] {
   if (preset === 'controller') return [
-    { key: 'left stick', label: mode === 1 ? ' steer · ' : ' orbit camera · ' },
-    { key: 'right stick', label: ' look · ' },
-    { key: 'RT', label: ' throttle · ' }, { key: 'LT / B', label: ' brake · ' },
-    { key: 'A', label: ' boost · ' }, { key: 'Y', label: ' mode · ' }, { key: 'X', label: ' center look · ' },
-    { key: 'D-pad left / right', label: ' controls · ' }, { key: 'D-pad up / down', label: ' show / hide help' },
+    { key: 'left stick', label: mode === 1 ? ' steer \u00b7 ' : ' orbit camera \u00b7 ' },
+    { key: 'right stick', label: ' look \u00b7 ' },
+    { key: 'RT', label: ' throttle \u00b7 ' }, { key: 'LT / B', label: ' brake \u00b7 ' },
+    { key: 'A', label: ' boost \u00b7 ' }, { key: 'Y', label: ' mode \u00b7 ' }, { key: 'X', label: ' center look \u00b7 ' },
+    { key: 'D-pad left / right', label: ' controls \u00b7 ' }, { key: 'D-pad up / down', label: ' show / hide help' },
   ];
   if (preset === 'touch') return TOUCH_MODE_HELP[mode];
   if (preset === 'mouse') return MOUSE_MODE_HELP[mode];
@@ -593,8 +815,26 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   const flash = element(doc, 'div', 'skyriver-hud__flash');
   readout.append(modeBadge, modeHint, presetButton, frameBar, speed, boost, flash);
 
+  const navCluster = element(doc, 'div', 'skyriver-hud__nav');
+  const compassBar = element(doc, 'div', 'skyriver-hud__compass', '');
+  const telemetryBar = element(doc, 'div', 'skyriver-hud__telemetry', '');
+  const objectivesBar = element(doc, 'div', 'skyriver-hud__objectives', '');
+  const calloutBanner = element(doc, 'div', 'skyriver-hud__callout', '');
+  navCluster.append(compassBar, telemetryBar, objectivesBar, calloutBanner);
+
   const debugLine = element(doc, 'div', 'skyriver-hud__debug');
   const fpsChip = element(doc, 'div', 'skyriver-hud__fps');
+
+  let audioMuted = options.initialAudioMuted === true;
+  const audioBtn = element(
+    doc,
+    'button',
+    'skyriver-hud__audio-btn',
+    audioMuted ? 'Muted (N)' : 'Audio On (N)',
+  );
+  audioBtn.type = 'button';
+  audioBtn.hidden = options.onAudioToggle === undefined;
+  audioBtn.classList.toggle('skyriver-hud__audio-btn--muted', audioMuted);
 
   const controls = element(doc, 'div', 'skyriver-hud__controls');
   const modeButton = element(doc, 'button', 'skyriver-hud__button', 'mode');
@@ -668,6 +908,12 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     resetHintFadeTimer();
   }
 
+  function setAudioMuted(nextMuted: boolean): void {
+    audioMuted = nextMuted;
+    audioBtn.textContent = audioMuted ? 'Muted (N)' : 'Audio On (N)';
+    audioBtn.classList.toggle('skyriver-hud__audio-btn--muted', audioMuted);
+  }
+
   function onPresetClick(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
@@ -698,9 +944,16 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     options.onStepTick?.();
   }
 
+  function onAudioClick(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    options.onAudioToggle?.();
+  }
+
   pauseBtn.addEventListener('click', onPauseClick);
   stepBackBtn.addEventListener('click', onStepBackClick);
   stepBtn.addEventListener('click', onStepClick);
+  audioBtn.addEventListener('click', onAudioClick);
 
   const onPointerDownFade = (event: PointerEvent): void => {
     if (event.pointerType === 'touch' || preset === 'touch') {
@@ -711,7 +964,14 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     fadeHint();
   };
   const onKeyDownFade = (event: KeyboardEvent): void => {
-    if (event.code !== 'KeyM' && event.code !== 'F3' && event.code !== 'KeyP' && event.code !== 'Comma' && event.code !== 'Period') {
+    if (
+      event.code !== 'KeyM' &&
+      event.code !== 'F3' &&
+      event.code !== 'KeyP' &&
+      event.code !== 'KeyN' &&
+      event.code !== 'Comma' &&
+      event.code !== 'Period'
+    ) {
       fadeHint();
     }
   };
@@ -719,7 +979,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   options.root.addEventListener('pointerdown', onPointerDownFade, { capture: true });
   doc.defaultView?.addEventListener('keydown', onKeyDownFade);
 
-  element_.append(readout, fpsChip, debugLine, controls, hint);
+  element_.append(readout, navCluster, fpsChip, audioBtn, debugLine, controls, hint);
   options.root.appendChild(element_);
 
   let debugVisible = options.debug === true;
@@ -727,17 +987,32 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
 
   let eventCount = 0;
   let flashTimer: number | null = null;
+  let calloutTimer: number | null = null;
 
-  // Last-written values, so a 60 Hz update only touches the DOM when a field really changed.
   let lastMode: SkyriverMode | null = null;
   let lastSpeedText = '';
   let lastBoosting: boolean | null = null;
   let lastBoostPercent = -1;
+  let lastBoostLow: boolean | null = null;
   let lastPaused: boolean | null = null;
+  let lastFrameBarVisible = false;
   let lastFrameNumText = '';
   let lastFramePoseText = '';
+  let lastNavVisible = false;
+  let lastCompassText = '';
+  let lastTelemetryText = '';
+  let lastObjectivesText = '';
   let lastDebugText = '';
   let lastFpsText = '';
+
+  function syncFrameBarVisibility(): void {
+    const visible = debugVisible || lastPaused === true;
+    if (visible !== lastFrameBarVisible) {
+      lastFrameBarVisible = visible;
+      frameBar.classList.toggle('skyriver-hud__frame-bar--visible', visible);
+    }
+  }
+  syncFrameBarVisibility();
 
   function onModeClick(event: MouseEvent): void {
     event.preventDefault();
@@ -749,12 +1024,11 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     event.preventDefault();
     event.stopPropagation();
     boostButton.classList.add('skyriver-hud__button--held');
-    // Keeps the up event on this button even if the finger slides off it.
     if (boostButton.setPointerCapture !== undefined) {
       try {
         boostButton.setPointerCapture(event.pointerId);
       } catch {
-        // A browser that refuses capture still delivers pointerup on the document path.
+        // Ignore refused pointer capture.
       }
     }
     options.onBoostDown();
@@ -766,6 +1040,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     options.onBoostUp();
   }
 
+  modeBadge.addEventListener('click', onModeClick);
   modeButton.addEventListener('click', onModeClick);
   boostButton.addEventListener('pointerdown', onBoostDown);
   boostButton.addEventListener('pointerup', onBoostUp);
@@ -774,6 +1049,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
 
   return {
     setControlPreset,
+    setAudioMuted,
     setHelpVisible(visible: boolean): void {
       explicitHelp = visible;
       hint.classList.toggle('skyriver-hud__hint--faded', !visible);
@@ -793,7 +1069,10 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
         resetHintFadeTimer();
       }
 
-      const speedText = String(Math.round(state.speed * (state.mode === 1 && state.boosting ? 1.8 : 1)));
+      const activeMultiplier = state.mode === 1
+        ? (state.boostMultiplier ?? (state.boosting ? 1.8 : 1))
+        : 1;
+      const speedText = String(Math.round(state.speed * activeMultiplier));
       if (speedText !== lastSpeedText) {
         lastSpeedText = speedText;
         speedValue.textContent = speedText;
@@ -804,12 +1083,19 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
         boost.classList.toggle('skyriver-hud__boost--active', state.boosting);
       }
 
-      const percent = state.boostCapacity > 0
-        ? Math.round(Math.min(state.boostT / state.boostCapacity, 1) * 100)
-        : 0;
+      const percent = state.boostFuel !== undefined
+        ? Math.round(Math.max(0, Math.min(1, state.boostFuel)) * 100)
+        : (state.boostCapacity > 0
+          ? Math.round(Math.min(state.boostT / state.boostCapacity, 1) * 100)
+          : 0);
       if (percent !== lastBoostPercent) {
         lastBoostPercent = percent;
         boostFill.style.width = `${percent}%`;
+      }
+      const boostLow = state.boostFuel !== undefined && state.boostFuel < 0.25;
+      if (boostLow !== lastBoostLow) {
+        lastBoostLow = boostLow;
+        boostFill.classList.toggle('skyriver-hud__boost-fill--low', boostLow);
       }
 
       if (state.paused !== lastPaused) {
@@ -817,6 +1103,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
         modeBadge.textContent = state.paused ? 'paused' : formatModeBadge(state.mode);
         pauseBtn.textContent = state.paused ? 'Resume (P)' : 'Pause (P)';
         pauseBtn.classList.toggle('skyriver-hud__frame-btn--paused', state.paused);
+        syncFrameBarVisibility();
       }
 
       if (state.tick !== undefined) {
@@ -835,16 +1122,63 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
         const dz = cp.targetZ - cp.z;
         const yawDeg = Math.round((Math.atan2(dx, dz) * 180) / Math.PI);
         const pitchDeg = Math.round((Math.atan2(dy, Math.hypot(dx, dz)) * 180) / Math.PI);
-        const poseText = `cam ${Math.round(cp.x)},${Math.round(cp.y)},${Math.round(cp.z)} · aim ${yawDeg}°,${pitchDeg}° · fov ${Math.round(cp.fov)}`;
+        const poseText = `cam ${Math.round(cp.x)},${Math.round(cp.y)},${Math.round(cp.z)} \u00b7 aim ${yawDeg}\u00b0,${pitchDeg}\u00b0 \u00b7 fov ${Math.round(cp.fov)}`;
         if (poseText !== lastFramePoseText) {
           lastFramePoseText = poseText;
           framePose.textContent = poseText;
         }
       }
+
+      const nav = state.navigation;
+      const navVisible = nav !== undefined;
+      if (navVisible !== lastNavVisible) {
+        lastNavVisible = navVisible;
+        navCluster.classList.toggle('skyriver-hud__nav--visible', navVisible);
+      }
+      if (nav !== undefined) {
+        const compassText = formatCompassTape(
+          nav.headingDeg,
+          nav.nearestPadBearingDeg,
+          nav.nearestGateBearingDeg,
+        );
+        if (compassText !== lastCompassText) {
+          lastCompassText = compassText;
+          compassBar.textContent = compassText;
+        }
+
+        const altStr = `${Math.round(nav.altitudeM)}M`;
+        const telemetryText = `ALT ${altStr} \u00b7 ${nav.stratumName} \u00b7 ${nav.districtName}`;
+        if (telemetryText !== lastTelemetryText) {
+          lastTelemetryText = telemetryText;
+          telemetryBar.textContent = telemetryText;
+        }
+
+        const parts = [`PADS ${nav.padsVisited}/${nav.padsTotal} \u00b7 GATES ${nav.gatesCleared}/${nav.gatesTotal}`];
+        if (
+          nav.nearestPadDistanceM !== undefined &&
+          nav.nearestPadDistanceM !== null &&
+          nav.nearestPadBearingDeg !== undefined &&
+          nav.nearestPadBearingDeg !== null
+        ) {
+          parts.push(`\u25c6 ${formatDistanceCompact(nav.nearestPadDistanceM)} ${formatCardinalDirection(nav.nearestPadBearingDeg)}`);
+        }
+        if (
+          nav.nearestGateDistanceM !== undefined &&
+          nav.nearestGateDistanceM !== null &&
+          nav.nearestGateBearingDeg !== undefined &&
+          nav.nearestGateBearingDeg !== null
+        ) {
+          parts.push(`\u25ce ${formatDistanceCompact(nav.nearestGateDistanceM)} ${formatCardinalDirection(nav.nearestGateBearingDeg)}`);
+        }
+        const objectivesText = parts.join('   ');
+        if (objectivesText !== lastObjectivesText) {
+          lastObjectivesText = objectivesText;
+          objectivesBar.textContent = objectivesText;
+        }
+      }
     },
 
     setFps(fps: number): void {
-      // Always-on top-right fps chip (operator request); full debug panel stays opt-in.
       const fpsText = `${Math.round(fps)} fps`;
       if (fpsText === lastFpsText) return;
       lastFpsText = fpsText;
@@ -871,11 +1205,13 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     setDebugVisible(visible: boolean): void {
       debugVisible = visible;
       debugLine.classList.toggle('skyriver-hud__debug--on', visible);
+      syncFrameBarVisibility();
     },
 
     toggleDebug(): boolean {
       debugVisible = !debugVisible;
       debugLine.classList.toggle('skyriver-hud__debug--on', debugVisible);
+      syncFrameBarVisibility();
       return debugVisible;
     },
 
@@ -900,22 +1236,38 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
       }, 900) as unknown as number;
     },
 
+    showCallout(text: string, tone: SkyriverHudCalloutTone = 'pad'): void {
+      calloutBanner.textContent = text;
+      calloutBanner.classList.toggle('skyriver-hud__callout--pad', tone === 'pad');
+      calloutBanner.classList.toggle('skyriver-hud__callout--gate', tone === 'gate');
+      calloutBanner.classList.toggle('skyriver-hud__callout--nearmiss', tone === 'nearmiss');
+      calloutBanner.classList.add('skyriver-hud__callout--on');
+      if (calloutTimer !== null) clearTimeout(calloutTimer);
+      calloutTimer = setTimeout(() => {
+        calloutBanner.classList.remove('skyriver-hud__callout--on');
+        calloutTimer = null;
+      }, CALLOUT_DURATION_MS) as unknown as number;
+    },
+
     get eventCount(): number {
       return eventCount;
     },
 
     dispose(): void {
       if (flashTimer !== null) clearTimeout(flashTimer);
+      if (calloutTimer !== null) clearTimeout(calloutTimer);
       if (hintTimer !== null && doc.defaultView != null) {
         doc.defaultView.clearTimeout(hintTimer);
       }
       options.root.removeEventListener('pointerdown', onPointerDownFade, { capture: true });
       doc.defaultView?.removeEventListener('keydown', onKeyDownFade);
+      modeBadge.removeEventListener('click', onModeClick);
       modeButton.removeEventListener('click', onModeClick);
       presetButton.removeEventListener('click', onPresetClick);
       pauseBtn.removeEventListener('click', onPauseClick);
       stepBackBtn.removeEventListener('click', onStepBackClick);
       stepBtn.removeEventListener('click', onStepClick);
+      audioBtn.removeEventListener('click', onAudioClick);
       boostButton.removeEventListener('pointerdown', onBoostDown);
       boostButton.removeEventListener('pointerup', onBoostUp);
       boostButton.removeEventListener('pointercancel', onBoostUp);

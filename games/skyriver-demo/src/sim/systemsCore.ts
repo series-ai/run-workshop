@@ -218,8 +218,45 @@ const SPEED_MIN_MPS = 40;
 const SPEED_MAX_MPS = 260;
 /** Fraction of the gap to the target speed closed per tick. */
 const SPEED_LERP = 0.08;
+const HOVER_SETTLE_LERP = 0.18;
+const HOVER_SETTLE_ENTRY_SPEED_MPS = 10.2;
+const HOVER_VTOL_ENTRY_SPEED_MPS = 25;
+const HOVER_SNAP_ZERO_MPS = 0.2;
 const BOOST_MULTIPLIER = 1.8;
-const BOOST_MAX_SECONDS = 3;
+export const SKYRIVER_BOOST_FULL_SECONDS = 4;
+export const SKYRIVER_BOOST_TAPER_SECONDS = 1.2;
+const BOOST_HOLD_MAX_SECONDS = 60;
+export const SKYRIVER_LOW_SPEED_TURN_AGILITY_MAX = 1.65;
+const LOW_SPEED_AGILITY_FLOOR_MPS = 20;
+const LOW_SPEED_AGILITY_CEILING_MPS = 110;
+
+/** Remaining boost fuel fraction in [0, 1] as a pure function of held boost seconds. */
+export function skyriverBoostFuelRemaining(boostT: number): number {
+  if (!(boostT > 0)) return 1;
+  const capacity = SKYRIVER_BOOST_FULL_SECONDS + SKYRIVER_BOOST_TAPER_SECONDS;
+  return clamp01(1 - boostT / capacity);
+}
+
+/** Smooth thrust multiplier: 1.8x for full tank burn, tapering to 1.0x when depleted. */
+export function skyriverBoostMultiplier(boostT: number): number {
+  if (!(boostT > 0)) return 1;
+  if (boostT <= SKYRIVER_BOOST_FULL_SECONDS) return BOOST_MULTIPLIER;
+  const over = boostT - SKYRIVER_BOOST_FULL_SECONDS;
+  if (over >= SKYRIVER_BOOST_TAPER_SECONDS) return 1;
+  const u = over / SKYRIVER_BOOST_TAPER_SECONDS;
+  const smooth = u * u * (3 - 2 * u);
+  return 1 + (BOOST_MULTIPLIER - 1) * (1 - smooth);
+}
+
+/** Speed-adaptive turn authority multiplier in free flight: 1.65x at hover/slow speed, 1.0x at cruise+. */
+export function skyriverTurnAgilityAtSpeed(speedMps: number): number {
+  if (speedMps >= LOW_SPEED_AGILITY_CEILING_MPS) return 1;
+  if (speedMps <= LOW_SPEED_AGILITY_FLOOR_MPS) return SKYRIVER_LOW_SPEED_TURN_AGILITY_MAX;
+  const u = (LOW_SPEED_AGILITY_CEILING_MPS - speedMps)
+    / (LOW_SPEED_AGILITY_CEILING_MPS - LOW_SPEED_AGILITY_FLOOR_MPS);
+  const smooth = u * u * (3 - 2 * u);
+  return 1 + (SKYRIVER_LOW_SPEED_TURN_AGILITY_MAX - 1) * smooth;
+}
 
 const YAW_TURNS_PER_SECOND = 0.12;
 /** Translation speed for strafe and lift in metres per second. */
@@ -642,7 +679,7 @@ function resolveFlightContact(
   initialYaw: number,
   initialPitch: number,
   initialSpeed: number,
-  boosting: boolean,
+  boostGain: number,
   solids: SkyriverSolidQuery,
   driftX = 0,
   driftY = 0,
@@ -679,7 +716,7 @@ function resolveFlightContact(
     let stepDist: number;
 
     if (hasDrift) {
-      const effSpeed = boosting ? curSpeed * BOOST_MULTIPLIER : curSpeed;
+      const effSpeed = curSpeed * boostGain;
       const vx = fwdX * effSpeed + curDriftX;
       const vy = fwdY * effSpeed + curDriftY;
       const vz = fwdZ * effSpeed + curDriftZ;
@@ -693,7 +730,7 @@ function resolveFlightContact(
         stepDist = 0;
       }
     } else {
-      stepDist = (boosting ? curSpeed * BOOST_MULTIPLIER : curSpeed) * remainingDt;
+      stepDist = curSpeed * boostGain * remainingDt;
     }
 
     const targetX = clamp(curX + moveDirX * stepDist, SKYRIVER_FLIGHT_BOUNDS.minX, SKYRIVER_FLIGHT_BOUNDS.maxX);
@@ -836,10 +873,11 @@ function resolveFlightContact(
       PITCH_LIMIT_TURNS,
     );
 
-    // Stronger normal impacts remove more speed. Keep contact motion above zero.
+    // Stronger normal impacts remove more speed. Keep contact motion above zero unless hovering.
     const speedShare = CONTACT_SLIDE.grazingSpeedShare
       - (CONTACT_SLIDE.grazingSpeedShare - CONTACT_SLIDE.headOnSpeedShare) * incidence * incidence;
-    curSpeed = Math.max(CONTACT_SLIDE.minimumSpeedMps, curSpeed * speedShare);
+    const slideFloor = initialSpeed < CONTACT_SLIDE.minimumSpeedMps ? 0 : CONTACT_SLIDE.minimumSpeedMps;
+    curSpeed = Math.max(slideFloor, curSpeed * speedShare);
 
     // Drop translation for remaining iterations of this tick.
     curDriftX = 0;
@@ -918,13 +956,13 @@ export function advanceState(
   const boostHeld = input.boost && !(mode === 1 && input.brake);
   let boostT: number;
   if (boostHeld) {
-    boostT = Math.min(flight.boostT + DT, BOOST_MAX_SECONDS);
+    boostT = Math.min(flight.boostT + DT, BOOST_HOLD_MAX_SECONDS);
     if (flight.boostT === 0) pending.push({ kind: SKYRIVER_EVENT_BOOST_START, value: flight.speed });
   } else {
     boostT = 0;
     if (flight.boostT > 0) pending.push({ kind: SKYRIVER_EVENT_BOOST_END, value: flight.boostT });
   }
-  const boosting = boostHeld && boostT > 0;
+  const boostGain = boostHeld && boostT > 0 ? skyriverBoostMultiplier(boostT) : 1;
 
   let yaw: number;
   let pitch: number;
@@ -992,24 +1030,37 @@ export function advanceState(
     );
     freeWeight = clamp01(freeWeight - FREE_WEIGHT_RATE);
   } else {
-    // Free flight: the axes steer the craft, and the orbit offset relaxes back behind it.
-    yaw = wrapSignedTurns(flight.yaw + input.yawRate * YAW_TURNS_PER_SECOND * DT);
+    // Free flight: low-speed agility boosts turn authority at hover/approach speeds.
+    const turnAgility = skyriverTurnAgilityAtSpeed(flight.speed);
+    yaw = wrapSignedTurns(flight.yaw + input.yawRate * YAW_TURNS_PER_SECOND * turnAgility * DT);
     pitch = clamp(
-      flight.pitch + input.pitchRate * PITCH_TURNS_PER_SECOND * DT,
+      flight.pitch + input.pitchRate * PITCH_TURNS_PER_SECOND * turnAgility * DT,
       -PITCH_LIMIT_TURNS,
       PITCH_LIMIT_TURNS,
     );
+    const hasTranslation = input.strafe !== 0 || input.lift !== 0;
+    const isTurning = input.yawRate !== 0 || input.pitchRate !== 0;
+    const hoverSettling = input.brake && (
+      flight.speed < CONTACT_SLIDE.minimumSpeedMps
+      || (!isTurning && flight.speed <= HOVER_SETTLE_ENTRY_SPEED_MPS)
+      || (hasTranslation && flight.speed <= HOVER_VTOL_ENTRY_SPEED_MPS)
+    );
     targetSpeed = input.brake
-      ? CONTACT_SLIDE.minimumSpeedMps
+      ? (hoverSettling ? 0 : CONTACT_SLIDE.minimumSpeedMps)
       : SPEED_MIN_MPS + ((input.throttle + 1) / 2) * (SPEED_MAX_MPS - SPEED_MIN_MPS);
     orbitYaw = wrapSignedTurns(orbitYaw * ORBIT_DECAY);
     orbitPitch = orbitPitch * ORBIT_DECAY;
     freeWeight = clamp01(freeWeight + FREE_WEIGHT_RATE);
   }
 
-  // Speed approaches its target at a fixed rate per tick, the same law in both modes.
-  const speed = clamp(flight.speed + (targetSpeed - flight.speed) * SPEED_LERP, CONTACT_SLIDE.minimumSpeedMps, SPEED_MAX_MPS);
-  const effectiveSpeed = boosting ? speed * BOOST_MULTIPLIER : speed;
+  // Speed approaches its target; sustained brake settles cleanly into a 0 m/s VTOL hover.
+  const hoverTarget = mode === 1 && input.brake && targetSpeed === 0;
+  const speedRate = hoverTarget ? HOVER_SETTLE_LERP : SPEED_LERP;
+  const rawSpeed = flight.speed + (targetSpeed - flight.speed) * speedRate;
+  const speed = hoverTarget
+    ? (rawSpeed < HOVER_SNAP_ZERO_MPS ? 0 : clamp(rawSpeed, 0, SPEED_MAX_MPS))
+    : clamp(rawSpeed, CONTACT_SLIDE.minimumSpeedMps, SPEED_MAX_MPS);
+  const effectiveSpeed = speed * boostGain;
 
   // Use the pinned angle profile for motion and for the stored contact heading.
   const cosPitch = skyMath.cos(pitch * 2 * Math.PI);
@@ -1051,7 +1102,7 @@ export function advanceState(
     yaw,
     pitch,
     speed,
-    boosting,
+    boostGain,
     config.solids,
     driftX,
     driftY,

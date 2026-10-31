@@ -1614,6 +1614,7 @@ describe('R50 city volumetric surface lighting and hero ranking', () => {
         smog: { setCount: () => {}, update: () => {} },
         atmosphere,
         city,
+        sandboxCity: { update: () => {}, setVisible: () => {}, lightSources: () => [] },
         volumetricEnv,
         colourSwitch,
         camera,
@@ -1706,7 +1707,7 @@ describe('R50 city volumetric surface lighting and hero ranking', () => {
       expect(source).toContain('volumeDensity( vWorldPos.y )');
       expect(source).toContain('skyriverSurfaceHazeColor(');
       expect(source).toContain('uEnvLightRange.x, uEnvLightRange.y');
-      expect(source.split('color += fixtureSurfaceLight( vWorldPos, vNormalW );\n')).toHaveLength(2);
+      expect(source.split('color += fixtureSurfaceLight( vWorldPos, surfaceNormal );\n')).toHaveLength(2);
     }
     expect(towerFragment.split('for ( int i = 0; i < HERO_MAX; i ++ )')).toHaveLength(2);
     expect(towerFragment).toContain('skyriverVolumetricAreaResponse(');

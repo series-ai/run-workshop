@@ -10,8 +10,8 @@
  *      gives `C_out = S + T * C_opaque` without ever sampling scene colour, so there is no texture
  *      feedback and `needsSwap` stays false.
  *
- * The density field is the R22 field, not a new one. `skyriverVolumeDensity` is the TS twin of
- * `VOLUME_DENSITY_GLSL` and both are built from the same exported constants, so they cannot drift.
+ * The mean density profile is the R22 field. Shared world-space density adds moving air pockets.
+ * `skyriverVolumeDensity` is the TS twin of the mean profile, built from the same constants.
  * The legacy fog shader writes that profile as `smoothstep( 0.0, -900.0, height )`, whose edges are
  * reversed; GLSL leaves `edge0 >= edge1` undefined, so the marcher encodes the intended inverse
  * explicitly instead of relying on a driver computing `(x - e0) / (e1 - e0)`.
@@ -37,7 +37,6 @@
  *     in the runtime gate.
  */
 import * as THREE from 'three';
-import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import {
   SKYRIVER_BEAM_OPTICS_GLSL,
@@ -602,6 +601,7 @@ uniform vec2 uResolution;
 uniform float uSteps;
 uniform float uVolumeRangeM;
 uniform float uHistoryWeight;
+uniform float uTime;
 uniform float uHistoryValid;
 uniform float uJitterPhase;
 uniform float uReferenceScale;
@@ -628,7 +628,6 @@ uniform vec4 uSearchlightParams[ SEARCHLIGHT_LIMIT ];   // x widthStartM, y widt
 
 ${SKYRIVER_VOLUME_DENSITY_GLSL}
 ${SKYRIVER_SCATTER_RESPONSE_GLSL}
-${SKYRIVER_STRUCTURED_LIGHT_GLSL}
 ${SKYRIVER_BEAM_OPTICS_GLSL}
 
 float linearViewDepth( float depth01 ) {
@@ -640,13 +639,7 @@ float linearViewDepth( float depth01 ) {
 // Three density samples approximate absorption before the sample point.
 float cameraOpticalDepth( vec3 origin, vec3 dir, float dist ) {
   if ( dist <= 0.0 ) return 0.0;
-  float y0 = origin.y + dist * 0.15 * dir.y;
-  float y1 = origin.y + dist * 0.50 * dir.y;
-  float y2 = origin.y + dist * 0.85 * dir.y;
-  float d0 = volumeDensity( y0 );
-  float d1 = volumeDensity( y1 );
-  float d2 = volumeDensity( y2 );
-  return dist * ( d0 * 0.28 + d1 * 0.44 + d2 * 0.28 );
+  return volumePathOpticalDepth( origin, origin + dir * dist, uTime );
 }
 
 float volumeLightRange( float distanceM ) {
@@ -711,8 +704,6 @@ vec3 localRadiance( vec3 rayOrigin, vec3 worldDir, float rayLength ) {
     if ( tEnd <= tStart ) continue;
 
     float dt = ( tEnd - tStart ) * 0.25;
-    float seed = dot( positionKind.xyz, vec3( 0.011, 0.017, 0.023 ) );
-    float breakupMix = kind > 1.5 ? 0.65 : 0.30;
     vec3 lightAccum = vec3( 0.0 );
     for ( int k = 0; k < 4; k ++ ) {
       float tMid = tStart + ( float( k ) + 0.5 ) * dt;
@@ -724,8 +715,7 @@ vec3 localRadiance( vec3 rayOrigin, vec3 worldDir, float rayLength ) {
       float rawDistanceM = length( toPoint - axisLength.xyz * along );
       float distanceM = sqrt( rawDistanceM * rawDistanceM + 64.0 );
       float rangeWeight = volumeLightRange( rawDistanceM );
-      float breakup = mix( 1.0, lightBreakup( evalWorld, seed ), breakupMix );
-      float sliceDensity = max( volumeDensity( evalWorld.y ), 0.00042 );
+      float sliceDensity = volumeDensityAt( evalWorld, uTime, dt );
       float sliceTau = max( sliceDensity * dt, 0.0 );
       float sliceAbsorbed = 1.0 - exp( - sliceTau );
       float sliceTransmittance = exp( - cameraOpticalDepth( rayOrigin, worldDir, tMid ) );
@@ -734,7 +724,7 @@ vec3 localRadiance( vec3 rayOrigin, vec3 worldDir, float rayLength ) {
       // the luminance-preserving district haze tint instead of multiplying complementary RGBs.
       vec3 litColor = skyriverBeamColor( colorWeight.rgb, uDistrictTint, rawDistanceM * 3.0, tMid * 2.0 );
       vec3 sampleRad = litColor * ( scatterResponse( litAreaM2, distanceM ) * rangeWeight
-        * forwardFade * breakup * colorWeight.a );
+        * forwardFade * colorWeight.a );
       lightAccum += sliceTransmittance * sliceAbsorbed * sampleRad;
     }
     totalScatter += lightAccum;
@@ -889,7 +879,7 @@ void main() {
     if ( float( i ) >= steps ) break;
     float distanceM = ( float( i ) + jitter ) * stepLength;
     vec3 world = uCameraPosition + worldDir * distanceM;
-    float deltaTau = max( volumeDensity( world.y ) * stepLength, 0.0 );
+    float deltaTau = max( volumeDensityAt( world, uTime, stepLength ) * stepLength, 0.0 );
     float absorbed = 1.0 - exp( - deltaTau );
     scatter += transmittance * absorbed * deckRadiance( world );
     transmittance *= exp( - deltaTau );
@@ -941,7 +931,7 @@ void main() {
       float tA = tStart + float( j ) * dt;
       float distM = tA + conePhase * dt;
       vec3 sampleWorld = uCameraPosition + worldDir * distM;
-      float sampleDensity = volumeDensity( sampleWorld.y );
+      float sampleDensity = volumeDensityAt( sampleWorld, uTime, dt );
       float deltaTau = max( sampleDensity * dt, 0.0 );
       float absorbed = 1.0 - exp( - deltaTau );
 
@@ -1273,6 +1263,7 @@ export class SkyriverVolumeFogPass extends Pass {
         uSteps: { value: this.steps },
         uVolumeRangeM: { value: SKYRIVER_VOLUME_RANGE_M },
         uHistoryWeight: { value: 1 },
+        uTime: { value: 0 },
         uHistoryValid: { value: 0 },
         uJitterPhase: { value: 0 },
         uReferenceScale: { value: 1 },
@@ -1492,16 +1483,18 @@ export class SkyriverVolumeFogPass extends Pass {
    * `frame-pause` reset and the weight-1 branch unreachable in the app: a 4-second tab switch
    * arrived as 0.067 s and the stale history was smeared in instead of dropped.
    *
+   * `timeS` is simulated time. It moves the shared air field and stays fixed during a replay freeze.
    * The camera and projection matrices are compared against the tracked pair, so any movement
    * resets history without the caller having to notice it.
    */
   update(options: {
+    readonly timeS: number;
     readonly wallDeltaS: number;
     readonly selected: readonly SkyriverSelectedLight[];
     readonly district: SkyriverDistrictFogProfile;
     readonly districtColourAllowed: boolean;
   }): void {
-    const { wallDeltaS: deltaS, selected, district, districtColourAllowed } = options;
+    const { timeS, wallDeltaS: deltaS, selected, district, districtColourAllowed } = options;
     const camera = this.options.camera;
     const uniforms = this.raymarchMaterial.uniforms;
 
@@ -1524,6 +1517,7 @@ export class SkyriverVolumeFogPass extends Pass {
     if (deltaS >= SKYRIVER_VOLUME_HISTORY_MAX_DELTA_S) this.resetHistory('frame-pause');
 
     this.lastWallDeltaS = deltaS;
+    uniforms.uTime!.value = timeS;
     (uniforms.uCameraRange!.value as THREE.Vector2).set(camera.near, camera.far);
     (uniforms.uProjectionInverse!.value as THREE.Matrix4).copy(camera.projectionMatrixInverse);
     (uniforms.uCameraWorld!.value as THREE.Matrix4).copy(camera.matrixWorld);
@@ -2062,6 +2056,7 @@ export class SkyriverVolumeFogPass extends Pass {
     const deck = uniforms.uDeckGlow!.value as THREE.Vector3;
     const range = uniforms.uCameraRange!.value as THREE.Vector2;
     return Object.freeze({
+      timeS: uniforms.uTime!.value,
       steps: uniforms.uSteps!.value,
       volumeRangeM: uniforms.uVolumeRangeM!.value,
       cameraRange: [range.x, range.y],

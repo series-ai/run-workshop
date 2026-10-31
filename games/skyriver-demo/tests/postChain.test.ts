@@ -603,6 +603,7 @@ describe('R23 volume fog pass', () => {
   it('makes exactly two draws per frame, with no swap and no scene copy', () => {
     expect(pass.needsSwap).toBe(false);
     pass.update({
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1], scatterScale: 1, deckGlowLinear: [0, 0, 0], deckGlowHeightM: 40 },
@@ -617,6 +618,7 @@ describe('R23 volume fog pass', () => {
 
   it('writes the second draw into the same composer readBuffer', () => {
     pass.update({
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1], scatterScale: 1, deckGlowLinear: [0, 0, 0], deckGlowHeightM: 40 },
@@ -631,6 +633,7 @@ describe('R23 volume fog pass', () => {
 
   it('ping-pongs its owned history and never samples the target it is writing', () => {
     const frame = {
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1] as const, scatterScale: 1, deckGlowLinear: [0, 0, 0] as const, deckGlowHeightM: 40 },
@@ -682,6 +685,7 @@ describe('R23 volume fog pass', () => {
     // A constant-density GPU probe read reference transmittance 0.0371 against 0.7711.
     pass.setReferenceMode(true);
     pass.update({
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1], scatterScale: 1, deckGlowLinear: [0, 0, 0], deckGlowHeightM: 40 },
@@ -730,6 +734,7 @@ describe('R23 volume fog pass', () => {
       transparent: material.transparent,
     };
     const frame = {
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1] as const, scatterScale: 1, deckGlowLinear: [0, 0, 0] as const, deckGlowHeightM: 40 },
@@ -816,6 +821,7 @@ describe('R23 volume fog pass', () => {
     // the skip is recorded rather than passed off as a composed frame.
     depthFade.valid = false;
     pass.update({
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1], scatterScale: 1, deckGlowLinear: [0, 0, 0], deckGlowHeightM: 40 },
@@ -836,6 +842,7 @@ describe('R23 volume fog pass', () => {
     // With the snapshot back, the same pass composes normally again: the skip is per invocation.
     depthFade.valid = true;
     pass.update({
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1], scatterScale: 1, deckGlowLinear: [0, 0, 0], deckGlowHeightM: 40 },
@@ -855,6 +862,7 @@ describe('R23 volume fog pass', () => {
     const pool = skyriverBuildLightPool({ sources: [heroBlade], beams: [] });
     const { selected } = skyriverSelectLights(pool, 518.2, 1307, 500);
     pass.update({
+      timeS: 0,
       wallDeltaS: 1 / 60, selected, district: neutralDistrict, districtColourAllowed: true,
     });
     expect(pass.stats().selectedCount).toBe(1);
@@ -868,6 +876,7 @@ describe('R23 volume fog pass', () => {
     pass.clearLights();
     expect(pass.stats().selectedCount).toBe(0);
     pass.update({
+      timeS: 0,
       wallDeltaS: 1 / 60, selected, district: neutralDistrict, districtColourAllowed: true,
     });
     expect(pass.stats().selectedCount).toBe(1);
@@ -896,6 +905,7 @@ describe('R23 volume fog pass', () => {
 
   it('resets the history on camera, projection, resize, profile, pause and explicit changes', () => {
     const frame = {
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1] as const, scatterScale: 1, deckGlowLinear: [0, 0, 0] as const, deckGlowHeightM: 40 },
@@ -1017,6 +1027,7 @@ describe('R23 volume fog pass', () => {
     });
     hooked.setSize(64, 64);
     hooked.update({
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1], scatterScale: 1, deckGlowLinear: [0, 0, 0], deckGlowHeightM: 40 },
@@ -1037,6 +1048,7 @@ describe('R23 volume fog pass', () => {
     const blendingBefore = pass.componentBindings().raymarch.blending;
 
     pass.update({
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1], scatterScale: 1, deckGlowLinear: [0, 0, 0], deckGlowHeightM: 40 },
@@ -1057,6 +1069,7 @@ describe('R23 volume fog pass', () => {
   // @lab-companion postChain.test.ts#binds the source emission exactly once, with the lit area as the shape
   it('restores autoClear exactly, including when a draw throws mid-pass', () => {
     const frame = {
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1] as const, scatterScale: 1, deckGlowLinear: [0, 0, 0] as const, deckGlowHeightM: 40 },
@@ -1102,6 +1115,7 @@ describe('R23 volume fog pass', () => {
     renderer.throwOnTarget = 'skyriver.volume.history.reference';
 
     pass.update({
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1], scatterScale: 1, deckGlowLinear: [0, 0, 0], deckGlowHeightM: 40 },
@@ -1121,6 +1135,7 @@ describe('R23 volume fog pass', () => {
 
   it('records the composition target before and after, inside the same invocation', () => {
     const frame = {
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1] as const, scatterScale: 1, deckGlowLinear: [0, 0, 0] as const, deckGlowHeightM: 40 },
@@ -1158,6 +1173,7 @@ describe('R23 volume fog pass', () => {
     // the camera still and the render delta normal, the pass alone keeps fusing history from a
     // LATER presented moment.
     const frame = {
+      timeS: 0,
       wallDeltaS: 1 / 60,
       selected: [],
       district: { id: 'd', tintLinear: [1, 1, 1] as const, scatterScale: 1, deckGlowLinear: [0, 0, 0] as const, deckGlowHeightM: 40 },
@@ -1216,7 +1232,7 @@ describe('R23 volume fog pass', () => {
   function bindSources(sources: readonly SkyriverLightSource[], beams: readonly SkyriverBeamRecord[] = []) {
     const pool = skyriverBuildLightPool({ sources, beams });
     const { selected } = skyriverSelectLights(pool, 518.2, 1307, 500);
-    pass.update({ wallDeltaS: 1 / 60, selected, district: neutralDistrict, districtColourAllowed: true });
+    pass.update({ timeS: 0, wallDeltaS: 1 / 60, selected, district: neutralDistrict, districtColourAllowed: true });
     return { pool, selected, bound: pass.lightUniforms() };
   }
 
@@ -1257,7 +1273,7 @@ describe('R23 volume fog pass', () => {
   it('binds the colour-off emission when the district colour is off, still once', () => {
     const pool = skyriverBuildLightPool({ sources: [heroBlade], beams: [] });
     const { selected } = skyriverSelectLights(pool, 518.2, 1307, 500);
-    pass.update({ wallDeltaS: 1 / 60, selected, district: neutralDistrict, districtColourAllowed: false });
+    pass.update({ timeS: 0, wallDeltaS: 1 / 60, selected, district: neutralDistrict, districtColourAllowed: false });
     const bound = pass.lightUniforms();
     expect(bound[0]!.colour[0]).toBeCloseTo(0.1545, 12);
     expect(bound[0]!.colour[1]).toBeCloseTo(2.2173, 12);

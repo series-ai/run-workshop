@@ -1,25 +1,5 @@
 /**
- * @file main.ts — Skyriver boot: scene + runner + traffic + camera + HUD + input, and the frame loop.
- *
- * Plan anchors (.plans/skyriver-syncplay-demo.html):
- *   T5 — "createSyncplayRunner offline + per-tick checksums; projection -> render with alpha; pure
- *     chase-cam smoothing with restore reset; touch/keyboard pulses; deduped events -> HUD;
- *     pause/resume burst guard".
- *   R5 — touch drag/hold on mobile, keyboard on desktop.
- *   R7 — quality tiers (DPR 1.5 -> 1.25 -> 1.0, cars 2400 -> 1200 -> 600, god rays on -> off),
- *     presentation-only.
- *   Design "Webview lifecycle" — visibility hidden pauses the runner; resume must not burst.
- *   A3 — load, canvas non-black, draw calls within budget, >= 2,000 car instances, cold start.
- *   A6 — resume after 30 s backgrounded shows frame jumps <= 2.
- *
- * Integration surfaces consumed (all public):
- *   src/render/scene.ts    — SkyriverScene {resize, setTier, addFrameListener, update, resetFrameClock,
- *                            debug, glDiagnostics, dispose}, SKYRIVER_QUALITY, tier helpers.
- *   src/render/traffic.ts  — createSkyriverTraffic({seed, quality, maxCarCount, maxThrusterBudget}),
- *                            .objects, .update({tick, alpha}, cameraPos), .setQuality, .stats.
- *   src/sim/session.ts     — createSkyriverRunnerSession (this task), pause/resume/update.
- *   src/render/cameraRig.ts— writeCameraPose / applyCameraPose (this task).
- *   src/ui/hud.ts          — createSkyriverHud (this task).
+ * @file main.ts - Skyriver boot: scene, runner, traffic, camera, audio, HUD, input, and frame loop.
  */
 import {
   SKYRIVER_QUALITY,
@@ -41,18 +21,30 @@ import type {
   SkyriverGeometryIdentity,
   SkyriverLightSource,
 } from './render/city';
+import type { SkyriverLandingPad, SkyriverSkyGate } from './render/sandboxCity';
 import { prepareBrowserCitySnapshot, type SkyriverColdStartDiagnostic } from './render/citySnapshotLoader';
 import { configureInitialSignMediaSize, prepareSignMediaAtlas, type SignMediaAtlasSize } from './render/signMedia';
 import { prepareSignMaterialResolution } from './render/signShaders';
-import { type SkyriverDistrict, type SkyriverDistrictModel } from './render/districts';
+import {
+  skyriverAltitudeStratumAt,
+  skyriverSpatialDistrictAt,
+  type SkyriverDistrict,
+  type SkyriverDistrictModel,
+} from './render/districts';
 import type { SkyriverDistrictHazeEvidence } from './render/atmosphere';
-import { TRAFFIC_QUALITY_TIERS, createSkyriverTraffic } from './render/traffic';
+import { TRAFFIC_QUALITY_TIERS, TRAFFIC_TICK_RATE_HZ, createSkyriverTraffic } from './render/traffic';
 import { deriveImpostorAttributes, impostorFlow, impostorPosition } from './render/trafficStreams';
 import { TRAFFIC_WEB_SOURCE_COUNT } from './render/trafficWebs';
 import type { SkyriverTraffic, TrafficQuality } from './render/trafficTypes';
 import { createSkyriverShuttle, type SkyriverShuttleTrafficLamps } from './render/shuttle';
 import { createSkyriverShieldPulse, type SkyriverShieldPulse } from './render/shieldPulse';
-import { createFlightPresenter, createWorldWakeSamples, sampleWorldWake, SHUTTLE_DRAW_PITCH_SHARE } from './render/flightPresentation';
+import {
+  createFlightPresenter,
+  createWorldWakeSamples,
+  sampleWorldWake,
+  skyriverShuttleDrawPitchShare,
+  type ShuttleWakePose,
+} from './render/flightPresentation';
 import { deriveBlockBoxes } from './world/solids';
 import { warpCanyon } from './render/canyonWarp';
 import {
@@ -71,7 +63,13 @@ import {
   type SkyriverRenderState,
   type SkyriverRunnerSession,
 } from './sim/session';
-import { createSkyriverHud, type SkyriverHud } from './ui/hud';
+import {
+  SKYRIVER_BOOST_FULL_SECONDS,
+  skyriverBoostFuelRemaining,
+  skyriverBoostMultiplier,
+} from './sim/systemsCore';
+import { createSkyriverFlightAudio, type SkyriverFlightAudio } from './audio/flightAudio';
+import { createSkyriverHud, type SkyriverHud, type SkyriverHudNavigationState } from './ui/hud';
 import {
   createLoadingVeil,
   SKYRIVER_LOADING_STAGE,
@@ -79,29 +77,42 @@ import {
 } from './ui/loadingVeil';
 import { getFrameTimeline, FrameTimeline } from './diagnostics/frameTimeline';
 import * as THREE from 'three';
-import { nextControlPreset, controlDemand, createVirtualStick, pointerOrbitDelta, DEFAULT_KEY_BINDINGS, LEGACY_KEY_BINDINGS,
-  ACTION_LABELS, FLIGHT_ACTIONS, isFlightBindingCode, type ActionBindings, type FlightAction,
-  type ControlPreset, type SteerAim } from './controls';
+import {
+  nextControlPreset,
+  controlDemand,
+  createVirtualStick,
+  pointerOrbitDelta,
+  DEFAULT_KEY_BINDINGS,
+  LEGACY_KEY_BINDINGS,
+  ACTION_LABELS,
+  FLIGHT_ACTIONS,
+  isFlightBindingCode,
+  type ActionBindings,
+  type FlightAction,
+  type ControlPreset,
+  type SteerAim,
+} from './controls';
 import { createTouchController, type SkyriverTouchState } from './touch';
 import { createMouseFlightPresentation, createChasePositionDamping } from './render/mouseFlight';
 import { skyriverSolidQueryFor } from './world/solidQuery';
 import { prepareControllerReader, readController, resolveControllerInput } from './controller';
 
-/** The demo's world. One constant, so every run and every probe sees the same city and swarm. */
+/** Fixed world seed so every run and probe sees the same city and swarm. */
 export const SKYRIVER_DEMO_SEED = 424242;
 
-/**
- * Boost fuel, seconds. Mirrors BOOST_MAX_SECONDS in src/sim/systems.ts, which does not export it;
- * it is only the HUD bar's full-scale, so a drift here mis-scales a bar and nothing else.
- */
-const BOOST_CAPACITY_SECONDS = 3;
+/** Boost tank full-duration scale in seconds. */
+const BOOST_CAPACITY_SECONDS = SKYRIVER_BOOST_FULL_SECONDS;
 
-/** Lower third of the viewport: press and hold there to boost (plan R5, touch controls). */
+/** Lower third of the viewport: press and hold there to boost on touch and legacy controls. */
 const BOOST_ZONE_FRACTION = 2 / 3;
-
 
 function fail(code: string): never {
   throw new Error(code);
+}
+
+function wrapDegrees360(deg: number): number {
+  const m = deg % 360;
+  return m < 0 ? m + 360 : m;
 }
 
 /* -------------------------------------------------------------------------------------------------
@@ -109,14 +120,7 @@ function fail(code: string): never {
  * ------------------------------------------------------------------------------------------------*/
 
 /**
- * Maps a scene quality tier onto T4's TrafficQuality.
- *
- * `carCount` comes from T3's SKYRIVER_QUALITY (the scene owns the tier table, and its `cars` value is
- * what the draw-call estimate and the DPR clamp were budgeted against). `thrusterBudget` comes from
- * T4's TRAFFIC_QUALITY_TIERS, which is the only module that knows what its glow batch can hold.
- *
- * The two tables were authored independently, so this asserts they still agree on the car counts
- * rather than silently preferring one. A drift is a reconciliation bug and must be loud.
+ * Maps a scene quality tier onto T4 TrafficQuality.
  */
 export function trafficQualityForTier(tier: SkyriverQualityTier): TrafficQuality {
   const scene = SKYRIVER_QUALITY[tier];
@@ -134,35 +138,22 @@ export function trafficQualityForTier(tier: SkyriverQualityTier): TrafficQuality
  * Frame-time tier manager
  * ------------------------------------------------------------------------------------------------*/
 
-/** Rolling window length, milliseconds (plan: "rolling ~2 s frame-time average"). */
 const TIER_WINDOW_MS = 2000;
-/** Hard cap on retained samples, so a 240 Hz display cannot grow the ring. */
 const TIER_WINDOW_SAMPLES = 512;
-/** Downgrade when the windowed average falls below this frame rate. */
 const TIER_DOWNGRADE_FPS = 50;
-/** Upgrade only above this frame rate — the gap to the downgrade line is the hysteresis band. */
 const TIER_UPGRADE_FPS = 58;
-/** Sustained headroom required before an upgrade, milliseconds. Two full windows. */
 const TIER_UPGRADE_SUSTAIN_MS = 4000;
-/** Quiet period after any tier change, milliseconds. Stops a tier from oscillating. */
 const TIER_COOLDOWN_MS = 3000;
 
 const TIER_DOWNGRADE_FRAME_MS = 1000 / TIER_DOWNGRADE_FPS;
 const TIER_UPGRADE_FRAME_MS = 1000 / TIER_UPGRADE_FPS;
 
-/** Highest first; the reverse of skyriverNextTierDown's direction. */
 const TIER_LADDER: readonly SkyriverQualityTier[] = Object.freeze([
   SkyriverQualityTier.High,
   SkyriverQualityTier.Medium,
   SkyriverQualityTier.Low,
 ]);
 
-/**
- * SHA-256 of a byte buffer, as hex.
- *
- * `crypto.subtle.digest` is the only hash available in the browser without a dependency, and it is
- * async — so the depth-content probe returns a promise. The bytes never leave the page.
- */
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const copy = new Uint8Array(bytes.length);
   copy.set(bytes);
@@ -170,7 +161,6 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** One packed depth probe, hashed. The bytes themselves stay in the page. */
 interface DepthProbeReadback {
   readonly width: number;
   readonly height: number;
@@ -181,7 +171,6 @@ interface DepthProbeReadback {
   readonly sha256Hex: string;
 }
 
-/** Hashes a packed probe, or passes a missing surface straight through as "no evidence". */
 async function depthProbeReadback(
   packed: {
     readonly bytes: Uint8Array;
@@ -212,8 +201,6 @@ function nextTierUp(tier: SkyriverQualityTier): SkyriverQualityTier | null {
 
 /**
  * Detects initial quality tier from device hints.
- * Touch-only coarse, memory <= 4GiB, or cores <= 4 select Low.
- * Unknown hints are ignored and default to High.
  */
 export function detectDeviceTier(): SkyriverQualityTier {
   if (typeof window === 'undefined') return SkyriverQualityTier.High;
@@ -259,7 +246,6 @@ export interface InitialTierDecision {
 
 /**
  * Resolves initial tier for boot or app creation.
- * Checks explicit ?tier=low|medium|high override first, otherwise falls back to device hints.
  */
 export function resolveInitialTier(
   searchParams?: URLSearchParams | null,
@@ -294,29 +280,17 @@ export type SkyriverTierPreparationCallback = (
 ) => Promise<SkyriverTierPreparationHandle>;
 
 export interface SkyriverTierManager {
-  /** Feeds one frame time, in milliseconds. Returns the tier to use from now on. */
   sample(frameMs: number): SkyriverQualityTier;
   readonly tier: SkyriverQualityTier;
   readonly averageFrameMs: number;
   readonly fps: number;
-  /** True while the manager is allowed to change the tier. */
   readonly auto: boolean;
-  /** Pins a tier and turns auto off. For T6's measurement runs and the browser probe. */
   pin(tier: SkyriverQualityTier): void;
-  /** Re-enables automatic management from the current tier. */
   resumeAuto(): void;
-  /** Drops the window. Call after a pause, a tier change, or anything that poisoned the samples. */
   reset(): void;
   dispose(): void;
 }
 
-/**
- * Frame-time tier manager with hysteresis.
- *
- * Downgrades on one sustained window below TIER_DOWNGRADE_FPS; upgrades only after
- * TIER_UPGRADE_SUSTAIN_MS of continuous headroom above TIER_UPGRADE_FPS. The asymmetry is deliberate:
- * dropping a tier protects the frame rate now, while adding one back is a bet that has to be earned.
- */
 export function createSkyriverTierManager(
   initialTier: SkyriverQualityTier,
   onChange: (tier: SkyriverQualityTier) => void,
@@ -358,7 +332,6 @@ export function createSkyriverTierManager(
 
   function push(frameMs: number): void {
     if (count === TIER_WINDOW_SAMPLES) {
-      // Full ring: drop the oldest sample to make room.
       const oldest = samples[head]!;
       sum -= oldest;
       windowMs -= oldest;
@@ -371,7 +344,6 @@ export function createSkyriverTierManager(
     sum += frameMs;
     windowMs += frameMs;
 
-    // Trim the window back to TIER_WINDOW_MS of wall clock.
     while (count > 1 && windowMs - samples[head]! >= TIER_WINDOW_MS) {
       const oldest = samples[head]!;
       sum -= oldest;
@@ -386,8 +358,6 @@ export function createSkyriverTierManager(
     tier = next;
     targetTier = next;
     cooldownMs = TIER_COOLDOWN_MS;
-    // A tier change moves the DPR and the car count, so every retained sample describes a renderer
-    // that no longer exists.
     reset();
     onChange(next);
   }
@@ -459,7 +429,6 @@ export function createSkyriverTierManager(
         return tier;
       }
 
-      // Inside the hysteresis band: hold the tier and forfeit accumulated headroom.
       headroomMs = 0;
       return tier;
     },
@@ -521,22 +490,12 @@ export interface SkyriverAppOptions {
   readonly controls?: ControlPreset;
   readonly tier?: SkyriverQualityTier;
   readonly debug?: boolean;
-  /**
-   * R18 operator density test: draw exactly this many GPU impostor cars on every tier (capacity is
-   * raised to fit). Undefined keeps the tier's own count.
-   */
   readonly impostors?: number;
-  /**
-   * Boot anchor timestamp in milliseconds.
-   * Defaults to 0 (navigation start in browser environments).
-   * stats().firstFrameMs is computed as performance.now() - bootAnchorMs.
-   */
   readonly bootAnchorMs?: number;
   readonly onFirstFrameSubmitted?: (firstFrameMs: number) => void;
   readonly onStartupError?: (error: unknown) => void;
 }
 
-/** Live numbers for the HUD debug line, T6's measurements and the A3/A5/A6 browser probe. */
 export interface SkyriverAppStats {
   readonly tick: number;
   readonly alpha: number;
@@ -553,14 +512,11 @@ export interface SkyriverAppStats {
   readonly frames: number;
   readonly rollbacks: number;
   readonly paused: boolean;
-  /** Largest tick advance seen in one rendered frame since the last resetTickJump(). A6 evidence. */
   readonly maxTickJump: number;
-  /** Navigation time after the first frame submission. GPU completion is not included. */
   readonly firstFrameMs: number | null;
   readonly adapter: string | null;
 }
 
-/** One camera framing measurement, for the capture tools. */
 export interface SkyriverCameraFraming {
   readonly witness: SkyriverFramingWitness;
   readonly corners: readonly number[];
@@ -572,28 +528,20 @@ export interface SkyriverApp {
   readonly traffic: SkyriverTraffic;
   readonly session: SkyriverRunnerSession;
   readonly hud: SkyriverHud;
+  readonly audio: SkyriverFlightAudio;
   readonly tiers: SkyriverTierManager;
   readonly shieldPulse: SkyriverShieldPulse;
   readonly timeline: FrameTimeline;
   triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }): void;
-  /** Boots the session and starts the frame loop. */
   start(): Promise<void>;
-  /** Webview lifecycle (plan Design, A6). Both are idempotent. */
   suspend(): void;
   resume(): void;
-  /** Operator pause and single-tick step for screenshot reproduction. */
   togglePause(): boolean;
   stepTick(count?: number): void;
   readonly suspended: boolean;
   stats(): SkyriverAppStats;
   resetTickJump(): void;
-  /** The current interpolated render state, or null before the first frame. */
   renderState(): SkyriverRenderState | null;
-  /**
-   * The last camera framing measurement, with the hull corners and aspect it used.
-   *
-   * Read-only for the capture tools. The frame never reads it back, so it is not camera state.
-   */
   cameraFraming(): SkyriverCameraFraming | null;
   touchState(): SkyriverTouchState;
   dispose(): void;
@@ -619,8 +567,6 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const initialMediaSize: SignMediaAtlasSize = initialTier === SkyriverQualityTier.Low ? 1024 : 2048;
   configureInitialSignMediaSize(initialMediaSize);
 
-  // Only a default: boot() pins the root to the viewport before calling in, and an embedding host may
-  // have positioned it already. The HUD only needs *some* containing block.
   if (root.style.position === '') root.style.position = 'relative';
   root.style.width = '100%';
   root.style.height = '100%';
@@ -638,8 +584,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   root.appendChild(canvas);
 
   const scene = new SkyriverScene({ canvas, seed, tier: initialTier });
+  const audio = createSkyriverFlightAudio(false);
 
-  // Allocated once for the top tier, so a tier change never allocates (T4's contract).
   const topQuality = trafficQualityForTier(SkyriverQualityTier.High);
   const volumetricEnv = scene.getVolumetricEnvironment();
   const traffic = createSkyriverTraffic({
@@ -648,18 +594,14 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     maxCarCount: topQuality.carCount,
     maxThrusterBudget: topQuality.thrusterBudget,
     maxImpostors: Math.max(topQuality.impostors, options.impostors ?? 0),
-    // T4: the permanent city-web cohort that fills the declared volume away from the tour loop. It
-    // is a declared world budget of its own, so the tier impostor budgets keep their meaning.
     cityWebCount: TRAFFIC_WEB_SOURCE_COUNT,
     fixtureLights: scene.atmosphere.fixtures.uniforms,
     volumetricEnv,
   });
-  // Keep the initial admission history before setting the initial tier quality.
+  const trafficPlayerMotion = { timeS: 0, position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 }, radiusM: 12 };
   traffic.setQuality(trafficQualityForTier(initialTier));
   if (options.impostors !== undefined) traffic.setImpostorCount(options.impostors);
   for (const object of traffic.objects) scene.scene.add(object);
-  // R23: bind each traffic mesh's declared draw role, so the staged opaque/transparent split draws
-  // every one of them exactly once. The role was declared by traffic.ts at creation.
   scene.registerStageRoles(traffic.objects);
 
   const trafficHullMaterial = (traffic.objects[0] as THREE.InstancedMesh).material as THREE.MeshBasicMaterial;
@@ -673,10 +615,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   });
   const shuttleHullMaterial = (shuttle.objects[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
   const syncShuttleTrafficLamps = shuttleHullMaterial.userData.syncTrafficLamps as ((lamps: SkyriverShuttleTrafficLamps | undefined) => void) | undefined;
-  // R29: autopilot uses a slower pure tick route; free flight draws the sim pose.
+
   const presenter = createFlightPresenter(seed);
-  // The same frozen component rows the simulation collides with, so the camera can never sweep a
-  // different city from the one the shuttle is flying through.
   const cameraAuthority = deriveBlockBoxes(seed);
   const cameraSolids = skyriverSolidQueryFor(cameraAuthority);
   const mousePresentation = createMouseFlightPresentation();
@@ -695,12 +635,23 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   });
   const wakeSamples = createWorldWakeSamples();
   for (const object of shuttle.objects) scene.scene.add(object);
-  // The plume is a child of the hull and carries the other role, so this traverses the subtree.
   scene.registerStageRoles(shuttle.objects);
 
   const shieldPulse = createSkyriverShieldPulse();
   scene.scene.add(shieldPulse.mesh);
   scene.registerStageRoles([shieldPulse.mesh]);
+
+  // Sandbox exploration discovery state (16 rooftop landing pads, 12 aerial sky-gates).
+  const landingPads = scene.sandboxCity.landingPads;
+  const skyGates = scene.sandboxCity.skyGates;
+  const visitedPads = new Array<boolean>(landingPads.length).fill(false);
+  const clearedGates = new Array<boolean>(skyGates.length).fill(false);
+  let visitedPadCount = 0;
+  let clearedGateCount = 0;
+  let nearMissWake = 0;
+  let nearMissSign = 1;
+  let lastNearMissCarId = -1;
+  let lastNearMissTimeSec = -10;
 
   function triggerBuildingSurfacePulse(pose: { readonly x: number; readonly y: number; readonly z: number }): void {
     const eps = 0.5;
@@ -744,13 +695,12 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     return 'mode' in lifecycle ? `${lifecycle.state}:${lifecycle.mode}` : lifecycle.state;
   }
 
-  // An epoch identifies one runner history. Rollback or lifecycle replacement clears observed edges;
-  // a reverse seek within the same history keeps them for deterministic replay.
   function resetPresentationTimeline(): void {
     presentationEpoch += 1;
     presenter.resetTimeline(presentationEpoch);
     mousePresentation.reset();
     chasePosition.reset();
+    nearMissWake = 0;
     observedRollbackCount = session.runner.rollbackCount;
     observedLifecycle = runnerLifecycleIdentity();
   }
@@ -766,18 +716,36 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const hud = createSkyriverHud({
     root,
     debug: options.debug === true,
-    initialMode: startMode === "freefly" ? 1 : 0,
+    initialMode: startMode === 'freefly' ? 1 : 0,
     initialPreset: controlsPreset,
+    initialAudioMuted: audio.muted,
     onPresetChange: (preset) => {
+      audio.unlock();
       selectControls(preset);
       canvas.focus({ preventScroll: true });
     },
-    onModeTap: () => { clearControls(); session.queueModeToggle(); },
-    onBoostDown: () => { hudBoost = true; applyControlDemand(); },
-    onBoostUp: () => { hudBoost = false; applyControlDemand(); },
+    onModeTap: () => {
+      audio.unlock();
+      clearControls();
+      session.queueModeToggle();
+    },
+    onBoostDown: () => {
+      audio.unlock();
+      hudBoost = true;
+      applyControlDemand();
+    },
+    onBoostUp: () => {
+      hudBoost = false;
+      applyControlDemand();
+    },
     onPauseToggle: () => { toggleUserPause(); },
     onStepBackTick: () => { stepOneTick(-1); },
     onStepTick: () => { stepOneTick(1); },
+    onAudioToggle: () => {
+      const muted = audio.toggleMuted();
+      hud.setAudioMuted(muted);
+      canvas.focus({ preventScroll: true });
+    },
   });
 
   const tiers = createSkyriverTierManager(
@@ -794,11 +762,10 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   );
 
   const poseScratch = createCameraPoseScratch();
-  // The hull's 8 world corners, rewritten each frame from the drawn matrix. Allocated once.
   const hullCorners: number[] = new Array<number>(24).fill(0);
   let renderState: SkyriverRenderState | null = null;
-  let lastPresentedPose: { readonly x: number; readonly y: number; readonly z: number; readonly speed: number } | null = null;
-  // The last framing measurement, for the capture tools. A diagnostic only: nothing reads it back.
+  let lastPresentedPose: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number; readonly speed: number } | null = null;
+  let lastNavigationState: SkyriverHudNavigationState | undefined;
   let lastFramingWitness: SkyriverFramingWitness | null = null;
   let frames = 0;
   let maxTickJump = 0;
@@ -811,6 +778,107 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const tickHistory: SkyriverRenderState[] = [];
   let replayCursor: number | null = null;
   let replayOverrideState: SkyriverRenderState | null = null;
+
+  function buildNavigationState(x: number, y: number, z: number, yawTurns: number): SkyriverHudNavigationState {
+    const districtModel = scene.city.districtModel();
+    const spatialDistrict = skyriverSpatialDistrictAt(districtModel, x, z);
+    const stratum = skyriverAltitudeStratumAt(y);
+    const headingDeg = wrapDegrees360(yawTurns * 360);
+
+    let nearestPadDistSq = Infinity;
+    let nearestPad: SkyriverLandingPad | null = null;
+    for (let i = 0; i < landingPads.length; i += 1) {
+      if (visitedPads[i]) continue;
+      const pad = landingPads[i]!;
+      const dx = pad.x - x;
+      const dy = pad.roofY - y;
+      const dz = pad.z - z;
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq < nearestPadDistSq) {
+        nearestPadDistSq = dSq;
+        nearestPad = pad;
+      }
+    }
+
+    let nearestGateDistSq = Infinity;
+    let nearestGate: SkyriverSkyGate | null = null;
+    for (let i = 0; i < skyGates.length; i += 1) {
+      if (clearedGates[i]) continue;
+      const gate = skyGates[i]!;
+      const dx = gate.x - x;
+      const dy = gate.y - y;
+      const dz = gate.z - z;
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq < nearestGateDistSq) {
+        nearestGateDistSq = dSq;
+        nearestGate = gate;
+      }
+    }
+
+    const nearestPadBearingDeg = nearestPad !== null
+      ? wrapDegrees360((Math.atan2(nearestPad.x - x, nearestPad.z - z) * 180) / Math.PI)
+      : null;
+    const nearestPadDistanceM = nearestPad !== null ? Math.sqrt(nearestPadDistSq) : null;
+    const nearestGateBearingDeg = nearestGate !== null
+      ? wrapDegrees360((Math.atan2(nearestGate.x - x, nearestGate.z - z) * 180) / Math.PI)
+      : null;
+    const nearestGateDistanceM = nearestGate !== null ? Math.sqrt(nearestGateDistSq) : null;
+
+    return {
+      headingDeg,
+      altitudeM: y,
+      stratumName: stratum.label,
+      districtName: spatialDistrict.label,
+      padsVisited: visitedPadCount,
+      padsTotal: landingPads.length,
+      gatesCleared: clearedGateCount,
+      gatesTotal: skyGates.length,
+      nearestPadBearingDeg,
+      nearestPadDistanceM,
+      nearestGateBearingDeg,
+      nearestGateDistanceM,
+    };
+  }
+
+  function evaluateSandboxDiscoveries(x: number, y: number, z: number, speedMps: number): void {
+    for (let i = 0; i < landingPads.length; i += 1) {
+      if (visitedPads[i]) continue;
+      const pad = landingPads[i]!;
+      const dx = x - pad.x;
+      const dz = z - pad.z;
+      if (
+        Math.hypot(dx, dz) <= pad.radiusM * 1.25 &&
+        y >= pad.roofY - 4 &&
+        y <= pad.roofY + 34 &&
+        speedMps <= 36
+      ) {
+        visitedPads[i] = true;
+        visitedPadCount += 1;
+        scene.sandboxCity.setPadVisited(i, true);
+        audio.playPadTouchdown();
+        hud.showCallout(`PAD LANDED \u00b7 ${pad.districtLabel} (${visitedPadCount}/${landingPads.length})`, 'pad');
+      }
+    }
+
+    for (let i = 0; i < skyGates.length; i += 1) {
+      if (clearedGates[i]) continue;
+      const gate = skyGates[i]!;
+      const dx = x - gate.x;
+      const dy = y - gate.y;
+      const dz = z - gate.z;
+      const sinH = Math.sin(gate.headingRad);
+      const cosH = Math.cos(gate.headingRad);
+      const axial = Math.abs(dx * sinH + dz * cosH);
+      const radial = Math.hypot(dx * cosH - dz * sinH, dy);
+      if (axial <= 26 && radial <= gate.triggerRadiusM * 1.15) {
+        clearedGates[i] = true;
+        clearedGateCount += 1;
+        scene.sandboxCity.setGateCleared(i, true);
+        audio.playGateClear();
+        hud.showCallout(`SKY-GATE CLEARED \u00b7 ${gate.stratumLabel} (${clearedGateCount}/${skyGates.length})`, 'gate');
+      }
+    }
+  }
 
   function recordTickHistory(state: SkyriverRenderState): void {
     if (
@@ -845,14 +913,13 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       while (tickHistory.length > MAX_TICK_HISTORY) tickHistory.shift();
     }
   }
+
   let running = false;
   let rafHandle: number | null = null;
   let lastFrameMs: number | null = null;
   let adapter: string | null = null;
   let eventCount = 0;
 
-  // Traffic rides the scene's frame listener, so it updates with the same interpolated time the city
-  // and the atmosphere use, after the camera is in place.
   const bufferSize = new THREE.Vector2();
   const cssSize = new THREE.Vector2();
   const onFrame = (frame: SkyriverFrame): void => {
@@ -878,9 +945,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     if (event.kind === 'shield') {
       const fallback = session.runner.getRenderState()?.current.flight ?? { x: 0, y: 1007, z: 209 };
       triggerBuildingSurfacePulse(lastPresentedPose ?? fallback);
+      audio.playShieldContact(1);
     }
     if (event.kind === 'mode') {
-      // The SDK dispatches after it installs this stepped frame as current, even if the display skips it.
       const edge = session.runner.getRenderState();
       if (
         record.frame !== edge.current.tick || event.tick !== record.frame ||
@@ -942,9 +1009,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       if (edge('dpadUp')) hud.setHelpVisible(true);
       if (edge('dpadDown')) hud.setHelpVisible(false);
       if (controlsPreset === 'controller' && controllerArmed) {
-        if (edge('y')) { clearControls(); session.queueModeToggle(); }
+        if (edge('y')) { audio.unlock(); clearControls(); session.queueModeToggle(); }
         if (edge('x')) { lookYaw = 0; lookPitch = 0; lookTime = null; }
-        if (!neutral && controllerArmed && !edge('dpadUp')) hud.notifyControllerInput();
+        if (!neutral && controllerArmed && !edge('dpadUp')) { audio.unlock(); hud.notifyControllerInput(); }
       }
     }
     controllerDown = controller.down;
@@ -958,6 +1025,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     lookYaw = Math.max(-0.25, Math.min(0.25, lookYaw + controller.look.yaw * delta * 0.2));
     lookPitch = Math.max(-0.05, Math.min(0.05, lookPitch + controller.look.pitch * delta * 0.08));
   }
+
   let pointerAim: SteerAim = { yaw: 0, pitch: 0 };
   let dragPointerId: number | null = null;
   let dragLastX = 0;
@@ -1052,7 +1120,6 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     session.setBoost(!demand.brake && (demand.boost || hudBoost || boostPointerId !== null));
   }
 
-  /** Reuse the key demand. Touch frames do not allocate control objects. */
   function applyTouchDemand(): void {
     const touch = touchController.state;
     session.setSteerAxes(touch.yaw || keyboardDemand.yaw, touch.pitch || keyboardDemand.pitch);
@@ -1063,6 +1130,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   }
 
   function onKeyDown(event: KeyboardEvent): void {
+    audio.unlock();
     if (pendingBinding !== null && controlsPreset !== 'controller') {
       event.preventDefault();
       if (event.code === 'Escape') { renderBindings(); return; }
@@ -1081,6 +1149,14 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     if (event.metaKey) return;
     if (event.code === 'KeyM') {
       if (!event.repeat) { clearControls(); session.queueModeToggle(); }
+      event.preventDefault();
+      return;
+    }
+    if (event.code === 'KeyN') {
+      if (!event.repeat) {
+        const muted = audio.toggleMuted();
+        hud.setAudioMuted(muted);
+      }
       event.preventDefault();
       return;
     }
@@ -1159,8 +1235,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     applyControlDemand();
   }
 
-  /** Each drag starts at a local center. A held deflection needs no more mouse motion. */
   function onPointerDown(event: PointerEvent): void {
+    audio.unlock();
     if (event.pointerType === 'touch' || controlsPreset === 'touch') return;
     if (touchController.ownsInput) {
       touchController.reset();
@@ -1267,6 +1343,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     suspended = true;
     clearControls();
     session.pause();
+    audio.update({ speedMps: 0, boostVisual: 0, altitudeM: 0, paused: true, passBy: null });
     if (rafHandle !== null && view !== null) {
       view.cancelAnimationFrame(rafHandle);
       rafHandle = null;
@@ -1278,10 +1355,6 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     suspended = false;
     if (userPaused) return;
     session.resume();
-    // Three clocks have to forget the gap, or the first frame back spikes:
-    //   - lastFrameMs: our own delta, which would otherwise be the whole hidden period;
-    //   - scene.resetFrameClock(): the renderer's dt, for the same reason;
-    //   - the tier window: samples taken either side of a 30 s hole are not a frame rate.
     lastFrameMs = null;
     lastRafNowMs = null;
     scene.resetFrameClock();
@@ -1297,6 +1370,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       boosting: renderState.flight.boostT > 0,
       boostT: renderState.flight.boostT,
       boostCapacity: BOOST_CAPACITY_SECONDS,
+      boostFuel: skyriverBoostFuelRemaining(renderState.flight.boostT),
+      boostMultiplier: skyriverBoostMultiplier(renderState.flight.boostT),
       paused: suspended || userPaused,
       tick: renderState.current.tick,
       alpha: renderState.alpha,
@@ -1310,6 +1385,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         targetZ: poseScratch.target.z,
         fov: scene.camera.fov,
       },
+      navigation: lastNavigationState,
     });
   }
 
@@ -1318,6 +1394,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     if (userPaused) {
       clearControls();
       session.pause();
+      audio.update({ speedMps: 0, boostVisual: 0, altitudeM: 0, paused: true, passBy: null });
       if (rafHandle !== null && view !== null) {
         view.cancelAnimationFrame(rafHandle);
         rafHandle = null;
@@ -1408,6 +1485,30 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
   doc.addEventListener('visibilitychange', onVisibilityChange);
 
+  const wakePoseScratch: {
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    pitch: number;
+    roll: number;
+    drawPitchShare: number;
+    boostVisual: number;
+    wakeTrackV: number;
+    wakeTrackWeight: number;
+  } = {
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    drawPitchShare: 0.45,
+    boostVisual: 0,
+    wakeTrackV: 0,
+    wakeTrackWeight: 1,
+  };
+
   /* ---- frame loop ----------------------------------------------------------------------------- */
 
   function frame(nowMs: number): void {
@@ -1426,8 +1527,6 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     try {
       const rawDeltaMs = lastFrameMs === null ? SKYRIVER_MAX_DELTA_MS / 2 : nowMs - lastFrameMs;
       lastFrameMs = nowMs;
-      // Clamped twice on purpose: here, so a long frame cannot ask for a burst, and inside the runner,
-      // which also discards the excess accumulator (maxOfflineStepsPerUpdate). Plan A6.
       const deltaMs = rawDeltaMs < 0 ? 0 : Math.min(rawDeltaMs, SKYRIVER_MAX_DELTA_MS);
 
       const deltaSec = deltaMs / 1000;
@@ -1494,15 +1593,26 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           const presented = mousePresentation.update(basePresented, deltaMs / 1000, freeLook);
           lastPresentedPose = presented;
           scene.atmosphere.setBoost(presented.boostVisual);
-          // T6R-2: the drawn nose follows under half the climb angle (the sim allows 54 degrees), so the
-          // chase view keeps reading the wedge from behind, never a capsule from above or a belly from below.
-          // Set first, so the camera framing below measures the hull pose this frame actually draws.
-          shuttle.setPose(presented.x, presented.y, presented.z, presented.yaw, presented.pitch * SHUTTLE_DRAW_PITCH_SHARE, presented.roll);
-          // The fifth argument is the authoritative physical set. With it the boom is swept from the
-          // hull to its final shaken pose and stopped at the first exact contact, instead of being
-          // held off the city by the old straight-corridor clamp (render/cameraRig.ts).
+
+          if (nearMissWake > 0) {
+            nearMissWake *= Math.exp(-deltaSec * 8);
+            if (nearMissWake < 0.005) nearMissWake = 0;
+          }
+          const drawPitchShare = skyriverShuttleDrawPitchShare(presented.cameraFreeFlightWeight);
+          const drawnRoll = presented.roll + (presented.mode === 1 ? nearMissSign * nearMissWake * 0.012 : 0);
+
+          shuttle.setPose(
+            presented.x,
+            presented.y,
+            presented.z,
+            presented.yaw,
+            presented.pitch * drawPitchShare,
+            drawnRoll,
+          );
+
           const cameraStart = timingEnabled ? performance.now() : 0;
-          updateControllerLook((state.current.tick + state.alpha) / 30);
+          const time = (state.current.tick + state.alpha) / 30;
+          updateControllerLook(time);
           if (presented.mode === 1) {
             cameraScratch.orbitYaw = presented.cameraOrbitYaw + (controlsPreset === 'controller' ? lookYaw : 0);
             cameraScratch.orbitPitch = presented.cameraOrbitPitch + (controlsPreset === 'controller' ? lookPitch : 0);
@@ -1514,18 +1624,13 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           }
           writeCameraPose(poseScratch, presented, cameraScratch, {
             boost: presented.boostVisual,
-            time: (state.current.tick + state.alpha) / 30,
+            time,
           }, cameraAuthority, shuttle.hullReachM);
           if (presented.mode === 1) {
             chasePosition.apply(poseScratch, presented, deltaMs / 1000, cameraSolids);
-            poseScratch.fov = (poseScratch.fov ?? 62) + (presented.cameraFov ?? 0);
+            poseScratch.fov = (poseScratch.fov ?? 62) + (presented.cameraFov ?? 0) + nearMissWake * 1.5;
           } else chasePosition.reset();
           if (presented.revealWeight > 0.001) {
-            // R12 landmark reveal: lean the aim toward the bend's floodlit mega-tower so its lit edge
-            // frames one side of the view (at most ~35% of the way, eased in and out).
-            // R13: a sustained 28% hold toward the tower at the showcase bend (weight 1), 15% elsewhere.
-            // The target is re-projected to the boom's look-ahead distance so the lean is an angle, not
-            // a zoom toward the tower.
             const k = 0.28 * presented.revealWeight;
             const ax = poseScratch.target.x - poseScratch.position.x;
             const az = poseScratch.target.z - poseScratch.position.z;
@@ -1537,11 +1642,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
             tz = (tz / tl) * aimLen;
             poseScratch.target.x = poseScratch.position.x + ax + (tx - ax) * k;
             poseScratch.target.z = poseScratch.position.z + az + (tz - az) * k;
-            // Tilt up toward the crown: up to ~12 degrees at the full hold.
             poseScratch.target.y += aimLen * 0.11 * presented.revealWeight;
           }
-          // Framing runs last, so the aim the reveal just moved is the aim that is checked. It only
-          // widens the lens; it never moves it, so the swept clearance above still holds.
           shuttle.writeHullCorners(hullCorners);
           lastFramingWitness = fitCameraFraming(poseScratch, hullCorners, scene.camera.aspect);
           applyCameraPose(scene.camera, poseScratch);
@@ -1558,14 +1660,42 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           );
           if (timingEnabled) timeline.addPhaseCost('cameraCostMs', performance.now() - cameraStart);
 
-          const time = (state.current.tick + state.alpha) / 30;
-          sampleWorldWake(presented, time, wakeSamples);
+          wakePoseScratch.x = presented.x;
+          wakePoseScratch.y = presented.y;
+          wakePoseScratch.z = presented.z;
+          wakePoseScratch.yaw = presented.yaw;
+          wakePoseScratch.pitch = presented.pitch;
+          wakePoseScratch.roll = drawnRoll;
+          wakePoseScratch.drawPitchShare = drawPitchShare;
+          wakePoseScratch.boostVisual = presented.boostVisual;
+          wakePoseScratch.wakeTrackV = presented.wakeTrackV;
+          wakePoseScratch.wakeTrackWeight = presented.wakeTrackWeight;
+          sampleWorldWake(wakePoseScratch as ShuttleWakePose, time, wakeSamples);
+
+          const activeBoostMult = presented.mode !== 0 ? skyriverBoostMultiplier(presented.boostT) : 1;
+          const effectiveSpeedMps = presented.speed * activeBoostMult;
           traffic.setAnchor(
-            presented.x, presented.y, presented.z, presented.yaw,
-            // 1.8 matches the sim's BOOST_MULTIPLIER (systems.ts).
-            presented.speed * (presented.mode !== 0 && presented.boostT > 0 ? 1.8 : 1),
-            presented.canyonV, presented.canyonX,
+            presented.x,
+            presented.y,
+            presented.z,
+            presented.yaw,
+            effectiveSpeedMps,
+            presented.canyonV,
+            presented.canyonX,
           );
+          if (rawState !== null) {
+            const tickSpan = rawState.current.tick - rawState.previous.tick;
+            const velocityScale = tickSpan > 0 ? TRAFFIC_TICK_RATE_HZ / tickSpan : 0;
+            const currentFlight = rawState.current.flight, previousFlight = rawState.previous.flight;
+            trafficPlayerMotion.timeS = rawState.current.tick / TRAFFIC_TICK_RATE_HZ;
+            trafficPlayerMotion.position.x = currentFlight.x;
+            trafficPlayerMotion.position.y = currentFlight.y;
+            trafficPlayerMotion.position.z = currentFlight.z;
+            trafficPlayerMotion.velocity.x = (currentFlight.x - previousFlight.x) * velocityScale;
+            trafficPlayerMotion.velocity.y = (currentFlight.y - previousFlight.y) * velocityScale;
+            trafficPlayerMotion.velocity.z = (currentFlight.z - previousFlight.z) * velocityScale;
+            traffic.setPlayerMotion(trafficPlayerMotion);
+          }
           const districtAllowed = scene.city.districtColourAllowed;
           shuttle.update({
             boostVisual: presented.boostVisual,
@@ -1576,22 +1706,43 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
             tier: scene.tier,
           });
 
-          // R22: the colour districts and the district haze are queried with the presented canyon route
-          // position, never with a warped world z, so the frame and every diagnostic read the same value.
           scene.setRoutePosition(presented.canyonV);
-
           scene.update(state.current.tick, state.current, state.alpha);
+
+          // Evaluate rooftop landing pads, aerial sky-gates, and off-route vehicle pass-bys.
+          evaluateSandboxDiscoveries(presented.x, presented.y, presented.z, effectiveSpeedMps);
+          const passBy = traffic.nearestPassBy();
+          if (
+            presented.mode === 1 &&
+            passBy !== null &&
+            passBy.distanceM < 38 &&
+            passBy.relativeSpeedMps > 55 &&
+            (passBy.carId !== lastNearMissCarId || time - lastNearMissTimeSec > 2.2) &&
+            time - lastNearMissTimeSec > 0.9
+          ) {
+            lastNearMissCarId = passBy.carId;
+            lastNearMissTimeSec = time;
+            nearMissWake = 1;
+            nearMissSign = passBy.panRight >= 0 ? -1 : 1;
+            audio.playNearMiss(passBy.panRight);
+            hud.showCallout(`NEAR MISS \u00b7 ${Math.max(1, Math.round(passBy.distanceM))}M`, 'nearmiss');
+          }
+          audio.update({
+            speedMps: effectiveSpeedMps,
+            boostVisual: presented.boostVisual,
+            altitudeM: presented.y,
+            paused: suspended || userPaused,
+            passBy,
+          });
 
           if (firstFrameMs === null) {
             const anchor = options.bootAnchorMs ?? 0;
-            const now = typeof performance === "undefined" ? Date.now() : performance.now();
+            const now = typeof performance === 'undefined' ? Date.now() : performance.now();
             firstFrameMs = Math.max(0, now - anchor);
             options.onFirstFrameSubmitted?.(firstFrameMs);
             if (adapter === null) {
               const diagnostics = scene.glDiagnostics();
               adapter = diagnostics.renderer;
-              // One line, once: the GPU adapter string every performance claim has to be read against
-              // (plan P1-9 — SwiftShader must never be mistaken for a GPU run).
               console.info(
                 '[skyriver] gl adapter:', diagnostics.renderer ?? 'unavailable',
                 '| vendor:', diagnostics.vendor ?? 'unavailable',
@@ -1602,13 +1753,15 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           }
 
           const hudStart1 = timingEnabled ? performance.now() : 0;
+          lastNavigationState = buildNavigationState(presented.x, presented.y, presented.z, presented.yaw);
           hud.update({
             mode: state.flight.mode,
-            // T7-3: the drawn ground speed (autopilot covers the long winding loop in one sim lap).
             speed: presented.speed,
             boosting: state.flight.boostT > 0,
             boostT: state.flight.boostT,
             boostCapacity: BOOST_CAPACITY_SECONDS,
+            boostFuel: skyriverBoostFuelRemaining(state.flight.boostT),
+            boostMultiplier: skyriverBoostMultiplier(state.flight.boostT),
             paused: suspended || userPaused,
             tick: state.current.tick,
             alpha: state.alpha,
@@ -1622,6 +1775,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
               targetZ: poseScratch.target.z,
               fov: scene.camera.fov,
             },
+            navigation: lastNavigationState,
           });
           if (timingEnabled) {
             hudCostAcc += Math.max(0, performance.now() - hudStart1);
@@ -1747,7 +1901,6 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     }
   }
 
-
   function schedule(): void {
     if (!running || suspended || userPaused || rafHandle !== null || view === null) return;
     rafHandle = view.requestAnimationFrame(frame);
@@ -1758,6 +1911,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     traffic,
     session,
     hud,
+    audio,
     tiers,
 
     async start(): Promise<void> {
@@ -1867,6 +2021,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       observer?.disconnect();
       scene.removeFrameListener(onFrame);
       shieldPulse.dispose();
+      audio.dispose();
       hud.dispose();
       touchController.dispose();
       void session.dispose();
@@ -1879,12 +2034,10 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   };
 }
 
-/** Events the HUD showed, for the probe's "exactly one event per toggle" assertion. */
 export interface SkyriverProbeHandle extends SkyriverApp {
   readonly hudEventCount: number;
 }
 
-/** Observable startup boundary state handle published on window.__skyriverStartup. */
 export interface SkyriverStartupHandle {
   readonly state: 'loading' | 'ready' | 'error';
   readonly ready: Promise<void>;
@@ -1893,9 +2046,7 @@ export interface SkyriverStartupHandle {
 
 interface SkyriverStartupBoundary {
   readonly handle: SkyriverStartupHandle;
-  /** Names the boot phase now in progress on the loading veil. */
   setStage(stageIndex: number): void;
-  /** Resolves after the browser has had a chance to paint the veil. */
   flush(): Promise<void>;
   markReady(firstFrameMs: number): void;
   markError(error: unknown): void;
@@ -1908,8 +2059,6 @@ function createStartupBoundary(
   root.setAttribute('aria-busy', 'true');
 
   const doc = root.ownerDocument;
-  // A veil left by an earlier boot in the same document is replaced, so the phase text on screen
-  // always belongs to the boot that is actually running.
   doc.getElementById('skyriver-loading-veil')?.remove();
   const veil: SkyriverLoadingVeil = createLoadingVeil(root, options);
 
@@ -1941,10 +2090,6 @@ function createStartupBoundary(
       if (state !== 'loading') return;
       veil.setStage(stageIndex);
     },
-    /**
-     * Yields one animation frame plus a macrotask, which is what a synchronous build needs before it
-     * starts: without it the veil's new phase text would be overwritten and never reach the screen.
-     */
     flush(): Promise<void> {
       return new Promise<void>((resolve) => {
         if (typeof requestAnimationFrame === 'function') {
@@ -1996,9 +2141,6 @@ function bootWithBoundary(
   options?: { readonly bootAnchorMs?: number },
 ): SkyriverApp {
   try {
-    // index.html is T1's and ships no stylesheet, so #app has no height of its own. The page layout is
-    // applied here rather than there: it is this entry point's business how the demo fills the webview,
-    // and createSkyriverApp stays embeddable in a host that sizes its own container.
     const html = document.documentElement;
     html.style.height = '100%';
     html.style.overflow = 'hidden';
@@ -2030,7 +2172,6 @@ function bootWithBoundary(
       onStartupError: (error: unknown): void => {
         boundary.markError(error);
       },
-      // R18 phone density test: ?impostors=N (0 = off) overrides the tier's GPU impostor count.
       ...(params.get('impostors') !== null && Number.isFinite(Number(params.get('impostors')))
         ? { impostors: Math.min(60000, Math.max(0, Math.floor(Number(params.get('impostors'))))) }
         : {}),
@@ -2040,210 +2181,164 @@ function bootWithBoundary(
       app.tiers.pin(initialDecision.tier);
     }
 
-  // T7 A/B evidence: ?bloom=0 renders the same frame without the post chain.
-  if (params.get('bloom') === '0') app.scene.setBloomAllowed(false);
-  // R20 visibility A/B: compare additive-light depth fades with the same opaque scene.
-  if (params.get('depthfade') === '0') app.scene.setVisibilityAllowed(false);
-  if (params.get('contact') === '0') app.scene.setContactAllowed(false);
-  if (params.get('murk') === '0') app.scene.setMurkAllowed(false);
-  // T7-4 A/B: ?interiors=0 renders the same frames with the emissive window term only.
-  if (params.get('interiors') === '0') app.scene.setInteriorsAllowed(false);
-  // R16 A/B and fill-rate probe: ?trails=0 draws no light trails (the lamp dots stay).
-  if (params.get('trails') === '0') app.traffic.setTrailsAllowed(false);
-  // R16 A/B and cost probe: ?farcity=geometry draws the far-city layers as R15's box masses.
-  if (params.get('farcity') === 'geometry') app.scene.city.setFarMode('geometry');
-  // R22 A/B: ?district=0 renders the same frames with the pre-R22 source colours, distance grade and
-  // haze tint. The geometry, the sign placement and the instance counts are identical either way.
-  if (params.get('district') === '0') app.scene.setDistrictAllowed(false);
-  // R23 presentation chain: ?chain=legacy-five restores the R22 analytic frame with the five
-  // original bloom samplers; ?chain=three-only draws that same analytic frame, with the volume fog
-  // and the clouds off, through the actual three-level bloom. ?chain=r23-staged is the default.
-  const chainParam = params.get('chain');
-  if (chainParam === 'r23-staged' || chainParam === 'legacy-five' || chainParam === 'three-only') {
-    app.scene.setPresentationChain(chainParam);
-  }
-  const dofParam = params.get('dof');
-  if (dofParam === 'fused' || dofParam === 'subtle') {
-    app.scene.setDofMode('fused');
-  } else if (dofParam === 'fused-medium' || dofParam === 'medium') {
-    app.scene.setDofMode('fused-medium');
-  } else if (dofParam === 'half' || dofParam === 'half-res') {
-    app.scene.setDofMode('half-res');
-  } else if (dofParam === 'off') {
-    app.scene.setDofMode('off');
-  }
-  const fxParam = params.get('fx');
-  if (fxParam !== null && fxParam.trim().length > 0) {
-    const tokens = new Set(fxParam.split(',').map((s) => s.trim().toLowerCase()));
-    if (tokens.has('off') || tokens.has('0') || tokens.has('none')) {
-      app.scene.setPostFx({
-        blueNoiseGrain: false,
-        anamorphicBloom: false,
-        chromaticShift: false,
-        vignette: false,
-        canopyDrops: false,
-      });
-    } else {
-      const isAll = tokens.has('all') || tokens.has('1');
-      const isCombo = tokens.has('combo');
-      app.scene.setPostFx({
-        blueNoiseGrain: isAll || isCombo || tokens.has('grain'),
-        anamorphicBloom: isAll || isCombo || tokens.has('anamorphic'),
-        chromaticShift: isAll || isCombo || tokens.has('chromatic'),
-        vignette: isAll || tokens.has('vignette'),
-        canopyDrops: isAll || tokens.has('raindrops'),
-      });
+    if (params.get('bloom') === '0') app.scene.setBloomAllowed(false);
+    if (params.get('depthfade') === '0') app.scene.setVisibilityAllowed(false);
+    if (params.get('contact') === '0') app.scene.setContactAllowed(false);
+    if (params.get('murk') === '0') app.scene.setMurkAllowed(false);
+    if (params.get('interiors') === '0') app.scene.setInteriorsAllowed(false);
+    if (params.get('trails') === '0') app.traffic.setTrailsAllowed(false);
+    if (params.get('farcity') === 'geometry') app.scene.city.setFarMode('geometry');
+    if (params.get('district') === '0') app.scene.setDistrictAllowed(false);
+
+    const chainParam = params.get('chain');
+    if (chainParam === 'r23-staged' || chainParam === 'legacy-five' || chainParam === 'three-only') {
+      app.scene.setPresentationChain(chainParam);
     }
-  }
+    const dofParam = params.get('dof');
+    if (dofParam === 'fused' || dofParam === 'subtle') {
+      app.scene.setDofMode('fused');
+    } else if (dofParam === 'fused-medium' || dofParam === 'medium') {
+      app.scene.setDofMode('fused-medium');
+    } else if (dofParam === 'half' || dofParam === 'half-res') {
+      app.scene.setDofMode('half-res');
+    } else if (dofParam === 'off') {
+      app.scene.setDofMode('off');
+    }
+    const fxParam = params.get('fx');
+    if (fxParam !== null && fxParam.trim().length > 0) {
+      const tokens = new Set(fxParam.split(',').map((s) => s.trim().toLowerCase()));
+      if (tokens.has('off') || tokens.has('0') || tokens.has('none')) {
+        app.scene.setPostFx({
+          blueNoiseGrain: false,
+          anamorphicBloom: false,
+          chromaticShift: false,
+          vignette: false,
+          canopyDrops: false,
+        });
+      } else {
+        const isAll = tokens.has('all') || tokens.has('1');
+        const isCombo = tokens.has('combo');
+        app.scene.setPostFx({
+          blueNoiseGrain: isAll || isCombo || tokens.has('grain'),
+          anamorphicBloom: isAll || isCombo || tokens.has('anamorphic'),
+          chromaticShift: isAll || isCombo || tokens.has('chromatic'),
+          vignette: isAll || tokens.has('vignette'),
+          canopyDrops: isAll || tokens.has('raindrops'),
+        });
+      }
+    }
 
-  (window as unknown as { __skyriver?: SkyriverApp }).__skyriver = app;
-  // T7-4 evidence hook (presentation-only, read-only): the canyon warp and a tower raycast, so the
-  // browser probe can park a diagnostic camera at a real wall in the production build.
-  (window as unknown as { __skyriverDiag?: unknown }).__skyriverDiag = {
-    warpCanyon,
-    /**
-     * The last camera framing measurement, and the hull corners it was measured from.
-     *
-     * Read-only for the capture tools. The frame never reads it back, so it is not camera state.
-     */
-    cameraFraming(): SkyriverCameraFraming | null {
-      return app.cameraFraming();
-    },
-    touchState(): SkyriverTouchState {
-      return app.touchState();
-    },
-    triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }) {
-      app.triggerShieldPulse(pose);
-    },
-    togglePause(): boolean {
-      return app.togglePause();
-    },
-    stepTick(count = 1): void {
-      app.stepTick(count);
-    },
-    setDofMode(mode: SkyriverDofMode): void {
-      app.scene.setDofMode(mode);
-    },
-    dofState() {
-      return app.scene.dofState();
-    },
-    setPostFx(patch: Partial<SkyriverPostFxConfig>): void {
-      app.scene.setPostFx(patch);
-    },
-    postFxState(): SkyriverPostFxState {
-      return app.scene.postFxState();
-    },
-    carEvidence(permanentID: number) {
-      return app.traffic.carEvidence(permanentID);
-    },
-    // R18: the GPU impostor cars' CPU mirror (density and continuity probes).
-    deriveImpostorAttributes: (seed: number, count: number) => deriveImpostorAttributes(seed, count, undefined, 'city'),
-    impostorPosition,
-    // R21: the same cars' read-only flow metadata (speed band, convoy, branch and course change).
-    // It reads the cached model for the attributes' own seed, so it never rebakes the path table.
-    impostorFlow,
-    raycastTowers(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): { x: number; y: number; z: number } | null {
-      const ray = new THREE.Raycaster(new THREE.Vector3(ox, oy, oz), new THREE.Vector3(dx, dy, dz).normalize(), 0, 3000);
-      const hit = ray.intersectObject(app.scene.city.towerMesh, false)[0];
-      return hit === undefined ? null : { x: hit.point.x, y: hit.point.y, z: hit.point.z };
-    },
-    // R22 colour districts. Read-only except `setDistrictAllowed`, which is the real presentation
-    // A/B switch. Every value here is read from the live render code: the immutable seeded model and
-    // its one query, the exact presented route position the frame used, geometry and text identity
-    // hashes with the colour attributes excluded, the drawn source populations, the final-emission
-    // luminance evidence, the emitted palette, the bound haze tint with its refresh and reset log,
-    // and every active render setting. No value is synthesised for a proof.
-    district: {
-      version: 1,
-      model: (): SkyriverDistrictModel => app.scene.city.districtModel(),
-      at: (v: number): SkyriverDistrict => app.scene.city.districtAt(v),
-      routePosition: (): number => app.scene.routePosition(),
-      geometryIdentity: (): SkyriverGeometryIdentity => app.scene.city.geometryIdentity(),
-      sourceCounts: (): SkyriverDistrictSourceCounts => app.scene.city.sourceCounts(),
-      sourceEvidence: (): SkyriverDistrictSourceEvidence => app.scene.city.sourceEvidence(),
-      sourcePalette: (): SkyriverDistrictPalette => app.scene.city.sourcePalette(),
-      hazeEvidence: (): SkyriverDistrictHazeEvidence => app.scene.atmosphere.hazeEvidence(),
-      renderSettings: (): SkyriverRenderSettings => app.scene.renderSettings(),
-      lightSources: (): readonly SkyriverLightSource[] => app.scene.city.lightSources(),
-      setDistrictAllowed: (enabled: boolean): void => app.scene.setDistrictAllowed(enabled === true),
-    },
-    // R23 volume fog, drifting smog and the staged post chain. Every getter reads live render
-    // state; nothing here is copied from a plan. `setVolumeAllowed(false)` is the reversible R23
-    // off switch and restores the verified R22 analytic scene with its original five-mip bloom.
-    volume: {
-      version: 1,
-      stats: () => app.scene.volumeEvidence(),
-      compositionEvidence: () => app.scene.compositionEvidence(),
-      lightSet: () => app.scene.lightSetEvidence(),
-      cloudEvidence: () => app.scene.cloudEvidence(),
-      bloomEvidence: () => app.scene.bloomEvidence(),
-      componentBindings: () => app.scene.componentBindings(),
-      renderSettings: (): SkyriverRenderSettings => app.scene.renderSettings(),
-      presentationInputs: () => app.scene.presentationInputs(),
-      referenceEvidence: () => app.scene.referenceEvidence(),
-      sourceTimeEvidence: () => app.scene.sourceTimeEvidence(),
-      // Diagnostic probes: one extra draw plus a readback each, outside the normal count and all
-      // timing. `opaque` packs the ORIGINAL depth attachment the scene drew into — the surface a
-      // before/after pair has to hash to show the volume blend preserved it. `snapshot` packs the
-      // owned copy the marcher actually sampled. Both return null when the surface does not exist.
-      probeOpaqueDepthContent: async (): Promise<DepthProbeReadback | null> =>
-        depthProbeReadback(app.scene.probeOpaqueDepthContent()),
-      probeSnapshotDepthContent: async (): Promise<DepthProbeReadback | null> =>
-        depthProbeReadback(app.scene.probeSnapshotDepthContent()),
-      /**
-       * The in-frame depth-content pair, which is the procedure the depth claim actually rests on:
-       * arm it, render ONE frame, then read the result and hash both byte arrays. Both packs
-       * happen inside the opaque and volume invocations, at the two points that matter. Two calls
-       * to `probeOpaqueDepthContent` cannot do this — between frames they compare the attachment
-       * with itself.
-       */
-      armStageDepthProbe: (): void => app.scene.armStageDepthProbe(),
-      stageDepthProbe: async (): Promise<{
-        readonly procedure: string;
-        readonly afterOpaque: DepthProbeReadback | null;
-        readonly afterVolume: DepthProbeReadback | null;
-        readonly sameSurface: boolean;
-      } | null> => {
-        const probe = app.scene.stageDepthProbe();
-        if (probe === null) return null;
-        return {
-          procedure: probe.procedure,
-          afterOpaque: await depthProbeReadback(probe.afterOpaque),
-          afterVolume: await depthProbeReadback(probe.afterVolume),
-          sameSurface: probe.sameSurface,
-        };
+    (window as unknown as { __skyriver?: SkyriverApp }).__skyriver = app;
+    (window as unknown as { __skyriverDiag?: unknown }).__skyriverDiag = {
+      warpCanyon,
+      cameraFraming(): SkyriverCameraFraming | null {
+        return app.cameraFraming();
       },
-      /**
-       * The presentation chain selector. `legacy-five` is the R23 off path (the verified R22
-       * analytic scene with all five original bloom samplers) and `three-only` is the diagnostic
-       * frame: the same analytic scene with the volume and the clouds off, drawn through the actual
-       * three-level bloom. `r23-staged` restores the default.
-       */
-      setPresentationChain: (chain: SkyriverPresentationChain): void =>
-        app.scene.setPresentationChain(chain),
-      presentationChain: (): SkyriverPresentationChain => app.scene.presentationChain,
-      setVolumeAllowed: (enabled: boolean): void => app.scene.setVolumeAllowed(enabled === true),
-      // Tuning overrides. They are scene state the composition plan reads, so a later bloom A/B,
-      // tier change or chain change keeps drawing the requested value instead of silently putting
-      // the profile default back. Pass null to return to the profile's own value.
-      setVolumeSteps: (steps: number | null): void => app.scene.setVolumeSteps(steps),
-      setCloudCount: (count: number | null): void => app.scene.setCloudCount(count),
-      volumeOverrides: () => app.scene.volumeOverrides(),
-      setReferenceMode: (enabled: boolean): void => app.scene.setVolumeReferenceMode(enabled === true),
-      resetHistory: (): void => app.scene.resetVolumeHistory('explicit'),
-      /**
-       * Advances presentation only: it suspends nothing in the simulation and writes no sim state.
-       * The convergence capture calls this with a frozen tick and alpha so the only inputs that
-       * move are the history delta and the jitter phase.
-       */
-      renderFrozen: (tick: number, alpha: number): void => {
-        app.scene.update(tick, app.renderState()?.current ?? null, alpha);
+      touchState(): SkyriverTouchState {
+        return app.touchState();
       },
-    },
-  };
+      triggerShieldPulse(pose?: { readonly x: number; readonly y: number; readonly z: number }) {
+        app.triggerShieldPulse(pose);
+      },
+      togglePause(): boolean {
+        return app.togglePause();
+      },
+      stepTick(count = 1): void {
+        app.stepTick(count);
+      },
+      setDofMode(mode: SkyriverDofMode): void {
+        app.scene.setDofMode(mode);
+      },
+      dofState() {
+        return app.scene.dofState();
+      },
+      setPostFx(patch: Partial<SkyriverPostFxConfig>): void {
+        app.scene.setPostFx(patch);
+      },
+      postFxState(): SkyriverPostFxState {
+        return app.scene.postFxState();
+      },
+      carEvidence(permanentID: number) {
+        return app.traffic.carEvidence(permanentID);
+      },
+      deriveImpostorAttributes: (seed: number, count: number) => deriveImpostorAttributes(seed, count, undefined, 'city'),
+      impostorPosition,
+      impostorFlow,
+      raycastTowers(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): { x: number; y: number; z: number } | null {
+        const ray = new THREE.Raycaster(new THREE.Vector3(ox, oy, oz), new THREE.Vector3(dx, dy, dz).normalize(), 0, 3000);
+        const hit = ray.intersectObject(app.scene.city.towerMesh, false)[0];
+        return hit === undefined ? null : { x: hit.point.x, y: hit.point.y, z: hit.point.z };
+      },
+      sandbox: {
+        version: 1,
+        pads: (): readonly SkyriverLandingPad[] => app.scene.sandboxCity.landingPads,
+        gates: (): readonly SkyriverSkyGate[] => app.scene.sandboxCity.skyGates,
+        spatialDistrictAt: (x: number, z: number) =>
+          skyriverSpatialDistrictAt(app.scene.city.districtModel(), x, z),
+        altitudeStratumAt: (y: number) =>
+          skyriverAltitudeStratumAt(y),
+      },
+      district: {
+        version: 1,
+        model: (): SkyriverDistrictModel => app.scene.city.districtModel(),
+        at: (v: number): SkyriverDistrict => app.scene.city.districtAt(v),
+        routePosition: (): number => app.scene.routePosition(),
+        geometryIdentity: (): SkyriverGeometryIdentity => app.scene.city.geometryIdentity(),
+        sourceCounts: (): SkyriverDistrictSourceCounts => app.scene.city.sourceCounts(),
+        sourceEvidence: (): SkyriverDistrictSourceEvidence => app.scene.city.sourceEvidence(),
+        sourcePalette: (): SkyriverDistrictPalette => app.scene.city.sourcePalette(),
+        hazeEvidence: (): SkyriverDistrictHazeEvidence => app.scene.atmosphere.hazeEvidence(),
+        renderSettings: (): SkyriverRenderSettings => app.scene.renderSettings(),
+        lightSources: (): readonly SkyriverLightSource[] => app.scene.city.lightSources(),
+        setDistrictAllowed: (enabled: boolean): void => app.scene.setDistrictAllowed(enabled === true),
+      },
+      volume: {
+        version: 1,
+        stats: () => app.scene.volumeEvidence(),
+        compositionEvidence: () => app.scene.compositionEvidence(),
+        lightSet: () => app.scene.lightSetEvidence(),
+        cloudEvidence: () => app.scene.cloudEvidence(),
+        bloomEvidence: () => app.scene.bloomEvidence(),
+        componentBindings: () => app.scene.componentBindings(),
+        renderSettings: (): SkyriverRenderSettings => app.scene.renderSettings(),
+        presentationInputs: () => app.scene.presentationInputs(),
+        referenceEvidence: () => app.scene.referenceEvidence(),
+        sourceTimeEvidence: () => app.scene.sourceTimeEvidence(),
+        probeOpaqueDepthContent: async (): Promise<DepthProbeReadback | null> =>
+          depthProbeReadback(app.scene.probeOpaqueDepthContent()),
+        probeSnapshotDepthContent: async (): Promise<DepthProbeReadback | null> =>
+          depthProbeReadback(app.scene.probeSnapshotDepthContent()),
+        armStageDepthProbe: (): void => app.scene.armStageDepthProbe(),
+        stageDepthProbe: async (): Promise<{
+          readonly procedure: string;
+          readonly afterOpaque: DepthProbeReadback | null;
+          readonly afterVolume: DepthProbeReadback | null;
+          readonly sameSurface: boolean;
+        } | null> => {
+          const probe = app.scene.stageDepthProbe();
+          if (probe === null) return null;
+          return {
+            procedure: probe.procedure,
+            afterOpaque: await depthProbeReadback(probe.afterOpaque),
+            afterVolume: await depthProbeReadback(probe.afterVolume),
+            sameSurface: probe.sameSurface,
+          };
+        },
+        setPresentationChain: (chain: SkyriverPresentationChain): void =>
+          app.scene.setPresentationChain(chain),
+        presentationChain: (): SkyriverPresentationChain => app.scene.presentationChain,
+        setVolumeAllowed: (enabled: boolean): void => app.scene.setVolumeAllowed(enabled === true),
+        setVolumeSteps: (steps: number | null): void => app.scene.setVolumeSteps(steps),
+        setCloudCount: (count: number | null): void => app.scene.setCloudCount(count),
+        volumeOverrides: () => app.scene.volumeOverrides(),
+        setReferenceMode: (enabled: boolean): void => app.scene.setVolumeReferenceMode(enabled === true),
+        resetHistory: (): void => app.scene.resetVolumeHistory('explicit'),
+        renderFrozen: (tick: number, alpha: number): void => {
+          app.scene.update(tick, app.renderState()?.current ?? null, alpha);
+        },
+      },
+    };
 
-    // Name the last phase, let it paint, then start. The first submitted frame is what ends the veil,
-    // so the phase that covers shader compilation and the first draw stays on screen until then.
     boundary.setStage(SKYRIVER_LOADING_STAGE.warmingFirstFrame);
     void boundary
       .flush()
@@ -2260,12 +2355,6 @@ function bootWithBoundary(
   }
 }
 
-/**
- * Boots the demo into #app.
- *
- * The app handle is published on `window.__skyriver` because every A3/A5/A6 measurement is taken from
- * a real browser against the built bundle, and the probe needs the same numbers the HUD shows.
- */
 export function boot(options?: { readonly bootAnchorMs?: number }): SkyriverApp {
   const root = document.getElementById('app');
   if (root === null) fail('SKYRIVER_ROOT_MISSING: #app');
@@ -2281,7 +2370,6 @@ if (typeof document !== 'undefined') {
   if (root !== null) {
     const boundary = createStartupBoundary(root);
 
-    // The snapshot check is the first real phase. Name it and let it paint BEFORE the work starts.
     boundary.setStage(SKYRIVER_LOADING_STAGE.verifyingSnapshot);
     await boundary.flush();
 
@@ -2305,7 +2393,6 @@ if (typeof document !== 'undefined') {
       await prepareSignMediaAtlas(mediaBootSize);
     }
 
-    // Raising the skyline is synchronous and long, so its label is painted first for the same reason.
     boundary.setStage(SKYRIVER_LOADING_STAGE.raisingSkyline);
     await boundary.flush();
 

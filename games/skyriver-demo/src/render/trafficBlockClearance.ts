@@ -165,6 +165,13 @@ export interface TrafficEscortClearance {
     maxStepM: number,
     out: TrafficWorldPoint,
   ): TrafficWorldPoint;
+  sweep(
+    from: TrafficWorldPoint,
+    goal: TrafficWorldPoint,
+    reachM: number,
+    maxStepM: number,
+    out: TrafficWorldPoint,
+  ): TrafficWorldPoint;
   isClear(x: number, y: number, z: number, reachM: number): boolean;
   blockerId(x: number, y: number, z: number, reachM: number): number | null;
 }
@@ -1535,7 +1542,7 @@ export function createTrafficEscortClearance(seed: number): TrafficEscortClearan
     out.x = best.x; out.y = best.y; out.z = best.z;
     return out;
   };
-  const follow = (
+  const sweep = (
     from: TrafficWorldPoint,
     goal: TrafficWorldPoint,
     reachM: number,
@@ -1545,8 +1552,7 @@ export function createTrafficEscortClearance(seed: number): TrafficEscortClearan
     if (![from.x, from.y, from.z, goal.x, goal.y, goal.z, reachM, maxStepM].every(Number.isFinite)
       || reachM < 0 || maxStepM < 0) throw new Error('SKYRIVER_TRAFFIC_ESCORT_INPUT_INVALID');
     if (!pointIsClear(obstacles, from.x, from.y, from.z, reachM)) throw new Error('SKYRIVER_TRAFFIC_ESCORT_START_UNSAFE');
-    const destination: TrafficWorldPoint = { x: 0, y: 0, z: 0 };
-    place(goal.x, goal.y, goal.z, reachM, destination);
+    const destination = goal;
     const dx = destination.x - from.x;
     const dy = destination.y - from.y;
     const dz = destination.z - from.z;
@@ -1594,7 +1600,12 @@ export function createTrafficEscortClearance(seed: number): TrafficEscortClearan
     }
     throw new Error('SKYRIVER_TRAFFIC_ESCORT_SWEEP_UNSAFE');
   };
-  return Object.freeze({ place, follow, isClear, blockerId });
+  const follow: TrafficEscortClearance['follow'] = (from, goal, reachM, maxStepM, out) => {
+    const destination: TrafficWorldPoint = { x: 0, y: 0, z: 0 };
+    place(goal.x, goal.y, goal.z, reachM, destination);
+    return sweep(from, destination, reachM, maxStepM, out);
+  };
+  return Object.freeze({ place, follow, sweep, isClear, blockerId });
 }
 
 /** The CPU field uses the same complete authority as the route certificate. */

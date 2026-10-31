@@ -5,6 +5,7 @@ import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 import deleted from './fixtures/open-city-facade-deletion.json';
 import { restoreHistoricalFarFacade } from './support/openCityFacadePolicy';
 import { withoutR49BridgeLooks } from './support/r43bTowerSeparation';
+import { withoutBoxSurfaceShading } from './support/boxSurfaceShading';
 
 const historicalFragmentSha256 = '9954721a1569b21380a08890098a651b32273f216869bd8572fdbd63e1e8cdc3';
 const hash = (source: string) => createHash('sha256').update(source).digest('hex');
@@ -43,7 +44,7 @@ describe('open city facade deletion receipt', () => {
 
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('rejects a restored static layer branch and a changed or duplicate seam', () => {
-    const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
+    const source = withoutBoxSurfaceShading(SKYRIVER_CITY_SHADER_SOURCE.towerFragment, 'towerFragment');
     expect(source.length, 'LAB-OPEN-CITY-SEAM-SOURCE-POPULATION').toBeGreaterThanOrEqual(10000);
     const restored = restoreHistoricalFarFacade(withoutR49BridgeLooks(source, 'towerFragment'), 'towerFragment');
     expect(() => restoreHistoricalFarFacade(restored, 'towerFragment')).toThrow('OPEN_CITY_FACADE_STATIC_LAYER_BRANCH_PRESENT');
