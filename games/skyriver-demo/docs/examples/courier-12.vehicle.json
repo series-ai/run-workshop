@@ -1,0 +1,10 @@
+{
+  "id": "courier-12",
+  "name": "Courier 12",
+  "template": "sedan",
+  "clearanceBounds": {
+    "min": [-1.55, -0.55, -2.4],
+    "max": [1.55, 1.35, 2.8]
+  },
+  "taxiSign": false
+}

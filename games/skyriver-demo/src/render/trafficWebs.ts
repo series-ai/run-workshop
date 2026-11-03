@@ -400,10 +400,13 @@ export interface TrafficWebModel {
   readonly slotProbes: number;
 }
 
-export interface TrafficWebPose {
+export interface TrafficWebPosition {
   x: number;
   y: number;
   z: number;
+}
+
+export interface TrafficWebPose extends TrafficWebPosition {
   dx: number;
   dy: number;
   dz: number;
@@ -497,6 +500,42 @@ export function evaluateTrafficWebPose(
   appearanceSeed: number,
   out: TrafficWebPose,
 ): void {
+  writeTrafficWebPosition(data, curve, arcU, timeS, speedMps, direction, forkBits,
+    rowValue, phase, appearanceSeed, out, out);
+}
+
+/** World position of one city car, without direction calculation. */
+export function evaluateTrafficWebPosition(
+  data: ArrayLike<number>,
+  curve: number,
+  arcU: number,
+  timeS: number,
+  speedMps: number,
+  direction: number,
+  forkBits: number,
+  rowValue: number,
+  phase: number,
+  appearanceSeed: number,
+  out: TrafficWebPosition,
+): void {
+  writeTrafficWebPosition(data, curve, arcU, timeS, speedMps, direction, forkBits,
+    rowValue, phase, appearanceSeed, out, null);
+}
+
+function writeTrafficWebPosition(
+  data: ArrayLike<number>,
+  curve: number,
+  arcU: number,
+  timeS: number,
+  speedMps: number,
+  direction: number,
+  forkBits: number,
+  rowValue: number,
+  phase: number,
+  appearanceSeed: number,
+  out: TrafficWebPosition,
+  directionOut: TrafficWebPose | null,
+): void {
   const base = trafficWebRecordOffset(curve);
   const cx = data[base]!;
   const cy = data[base + 1]!;
@@ -528,13 +567,11 @@ export function evaluateTrafficWebPose(
   const sin2 = 2 * sin1 * cos1;
   const cos2 = 1 - 2 * sin1 * sin1;
   const sinY = Math.sin(theta + phaseY);
-  const cosY = Math.cos(theta + phaseY);
 
   const shifted = u - forkStartU;
   const d = shifted - Math.floor(shifted);
   const ramp = forkRamp(forkLenU);
   const bump = forkBits === 0 ? 0 : webForkBump(d, forkLenU, ramp);
-  const rate = forkBits === 0 ? 0 : webForkBumpRate(d, forkLenU, ramp);
 
   const spreadX = (appearanceSeed - 0.5) * 2 * spreadM;
   const spreadY = (rowValue - 0.5) * 2 * spreadM;
@@ -543,6 +580,10 @@ export function evaluateTrafficWebPose(
   out.y = cy + ry * sinY + hy * sin2 + forkDy * bump + spreadY;
   out.z = cz + rz * sin1 + hz * sin2 + forkDz * bump + spreadZ;
 
+  if (directionOut === null) return;
+  const cosY = Math.cos(theta + phaseY);
+  const rate = forkBits === 0 ? 0 : webForkBumpRate(d, forkLenU, ramp);
+
   // d/du of the same expression, then the travel sign. The arc rate is constant, so a common
   // positive factor drops out of the normalized direction.
   const ux = -TAU * rx * sin1 - 2 * TAU * hx * sin2 + forkDx * rate;
@@ -550,9 +591,9 @@ export function evaluateTrafficWebPose(
   const uz = TAU * rz * cos1 + 2 * TAU * hz * cos2 + forkDz * rate;
   // sqrt of the sum of squares: the pinned profile shims hypot as a software fold.
   const length = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1;
-  out.dx = direction * ux / length;
-  out.dy = direction * uy / length;
-  out.dz = direction * uz / length;
+  directionOut.dx = direction * ux / length;
+  directionOut.dy = direction * uy / length;
+  directionOut.dz = direction * uz / length;
 }
 
 /** Bounds of one arc of one curve. The centre bound; callers add the source reach. */

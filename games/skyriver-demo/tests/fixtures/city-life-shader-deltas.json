@@ -1,0 +1,86 @@
+{
+  "schema": "city-life-shader-deltas/v1",
+  "baselineCitySha256": "0e4c3a318877ea4e3366382363c54bb6c51b6d094a33f715611b738678729285",
+  "towerFragment": [
+    {
+      "original": "  float lit = step( 1.0 - litShare * 1.15, runHash ) * step( 0.12, paneHash );\n",
+      "approved": "  // Permanent rooms and visiting room runs share the original mean occupancy.\n  // Each run has its own 32–80 second cycle. Adjacent rooms do not switch together.\n  float residentRun = step( 1.0 - litShare * 0.86, runHash );\n  float visitingRun = step( 1.0 - litShare * 1.85, runHash ) * ( 1.0 - residentRun );\n  float roomVisit = 0.0;\n  if ( visitingRun > 0.5 && vIsSide > 0.5 && vEmissionAllowed > 0.5 ) {\n    float roomPhase = fract( uTime / ( 32.0 + runHash * 48.0 ) + runHash * 31.7 );\n    roomVisit = smoothstep( 0.04, 0.07, roomPhase ) * ( 1.0 - smoothstep( 0.34, 0.37, roomPhase ) );\n  }\n  float lit = ( residentRun + visitingRun * roomVisit ) * step( 0.12, paneHash ) * 0.97;\n"
+    },
+    {
+      "original": "  // A handful of panes buzz. Cheap, and it stops the grid reading as a static decal.\n  float buzzing = step( 0.965, skyHash11( paneHash * 17.7 + 9.0 ) );\n  float buzz = 1.0 - buzzing * 0.55 * ( 0.5 + 0.5 * sin( uTime * 23.0 + paneHash * 120.0 ) );\n\n  // R17 crown readability: on the landmark towers the top 60 m of every stage is a dark band (no\n",
+      "approved": "  // R17 crown readability: on the landmark towers the top 60 m of every stage is a dark band (no\n"
+    },
+    {
+      "original": "  vec3 resolved = paneColor * ( lit * brightness * buzz ) * ( glass + halo * 0.28 ) * ( 1.0 - heroShadow );\n",
+      "approved": "  vec3 resolved = paneColor * ( lit * brightness ) * ( glass + halo * 0.28 ) * ( 1.0 - heroShadow );\n"
+    },
+    {
+      "original": "    vec3 roomLight = paneColor * ( lit * blockLive * brightness * buzz * 7.0 ) + dimLight * dim * 5.5\n",
+      "approved": "    vec3 roomLight = paneColor * ( lit * blockLive * brightness * 7.0 ) + dimLight * dim * 5.5\n"
+    }
+  ],
+  "trimVertex": [
+    {
+      "original": "attribute float aSeed;\n",
+      "approved": "uniform float uTime;\nattribute float aSeed;\n"
+    },
+    {
+      "original": "flat varying float vMaterial;\n",
+      "approved": "flat varying float vMaterial;\nflat varying vec4 vActivity;\n"
+    },
+    {
+      "original": "  vec4 world = modelMatrix * instanceMatrix * vec4( transformed, 1.0 );\n",
+      "approved": "  // These clocks use only instance data. Keep them out of the fragment shader.\n  vActivity = vec4( -30.0, 0.0, 1.0, 0.2 );\n  if ( aSeed >= 0.64 && ( ( aKind > 0.5 && aKind < 1.5 ) || ( aKind > 4.5 && aKind < 6.5 ) ) ) {\n    float serviceLength = max( aSize.x, max( aSize.y, aSize.z ) ) + 60.0;\n    vActivity.x = fract( uTime * 9.0 / serviceLength + aSeed * 13.0 ) * serviceLength - 30.0;\n  }\n  if ( aKind < 0.5 ) {\n    float beaconPhase = fract( uTime * 0.22 + aSeed * 7.0 );\n    vActivity.y = ( 1.0 - smoothstep( 0.015, 0.07, abs( beaconPhase - 0.12 ) ) )\n      + ( 1.0 - smoothstep( 0.015, 0.07, abs( beaconPhase - 0.30 ) ) );\n  }\n  if ( aKind > 6.5 && aKind < 7.5 && aSeed >= 0.7 ) {\n    float balconyPhase = fract( uTime / ( 38.0 + aSeed * 29.0 ) + aSeed * 19.0 );\n    float balconyVisit = smoothstep( 0.03, 0.06, balconyPhase ) * ( 1.0 - smoothstep( 0.68, 0.71, balconyPhase ) );\n    vActivity.z = 0.18 + 1.2 * balconyVisit;\n  }\n  if ( aKind > 1.5 && aKind < 2.5 && aSeed >= 0.4 ) {\n    float statusPhase = fract( uTime * 0.16 + aSeed * 23.0 );\n    vActivity.w = 0.2 + 0.8 * ( 1.0 - smoothstep( 0.10, 0.16, statusPhase ) );\n  }\n\n  vec4 world = modelMatrix * instanceMatrix * vec4( transformed, 1.0 );\n"
+    }
+  ],
+  "trimFragment": [
+    {
+      "original": "flat varying float vMaterial;\n",
+      "approved": "flat varying float vMaterial;\nflat varying vec4 vActivity;\n"
+    },
+    {
+      "original": "  // R22 small lamp: neutral at the same luminance, amber only where the dock owns the light.\n",
+      "approved": "  // Selected service decks show a slow light sequence within their existing lamps.\n  float serviceSweep = 1.0 - smoothstep( 3.0, 18.0, abs( run - vActivity.x ) );\n  float serviceLevel = mix( 1.0, 0.76 + 0.54 * serviceSweep, step( 0.64, vSeed ) );\n  // R22 small lamp: neutral at the same luminance, amber only where the dock owns the light.\n"
+    },
+    {
+      "original": "  color += skyriverDistrictLamp( vec3( 1.0, 0.68, 0.33 ) * ( isGantry * lamp * lampLive * 0.9 * EMISSIVE_GAIN ), vDistrict );\n",
+      "approved": "  color += skyriverDistrictLamp( vec3( 1.0, 0.68, 0.33 ) * ( isGantry * lamp * lampLive * serviceLevel * 0.9 * EMISSIVE_GAIN ), vDistrict );\n"
+    },
+    {
+      "original": "  float blink = 0.5 + 0.5 * sin( uTime * 1.9 + vSeed * 6.2831853 );\n  color += vec3( 1.0, 0.16, 0.12 ) * ( isAntenna * head * blink * 1.5 * EMISSIVE_GAIN );\n",
+      "approved": "  float blink = vActivity.y;\n  color += vec3( 1.0, 0.16, 0.12 ) * ( isAntenna * head * blink * 1.5 * EMISSIVE_GAIN );\n"
+    },
+    {
+      "original": "  color += skyriverDistrictLamp( vec3( 1.0, 0.62, 0.3 ) * underLit * isBalcony * 0.5 * EMISSIVE_GAIN, vDistrict );\n",
+      "approved": "  color += skyriverDistrictLamp( vec3( 1.0, 0.62, 0.3 ) * underLit * isBalcony * vActivity.z * 0.5 * EMISSIVE_GAIN, vDistrict );\n"
+    },
+    {
+      "original": "  color += skyriverDistrictTint( vec3( 0.72, 0.86, 1.0 ) * ( isBridge * sideFace * ribbon * pane * 1.1 * EMISSIVE_GAIN ),\n",
+      "approved": "  color += skyriverDistrictTint( vec3( 0.72, 0.86, 1.0 ) * ( isBridge * sideFace * ribbon * pane * serviceLevel * 1.1 * EMISSIVE_GAIN ),\n"
+    },
+    {
+      "original": "  color += vec3( 0.3, 0.6, 1.0 ) * ( isBridge * under * 1.4 * EMISSIVE_GAIN );\n  // R49 bridge looks: seeded per-bridge lighting language for kind 6. Additive only: the approved\n  // bridge terms above stay byte-exact, and the restyled looks cancel them exactly before adding\n  // their own light. Top faces stay unlit in every look, so no deck ever reads as a road.\n",
+      "approved": "  color += vec3( 0.3, 0.6, 1.0 ) * ( isBridge * under * serviceLevel * 1.4 * EMISSIVE_GAIN );\n  // R49 bridge looks: seeded lighting for kind 6. Restyled bridges cancel the common\n  // light terms, including their service level, before adding their own light.\n  // Top faces stay unlit in every look.\n"
+    },
+    {
+      "original": "  color -= skyriverDistrictTint( vec3( 0.72, 0.86, 1.0 ) * ( isBridge * lookRestyle * sideFace * ribbon * pane * 1.1 * EMISSIVE_GAIN ),\n",
+      "approved": "  color -= skyriverDistrictTint( vec3( 0.72, 0.86, 1.0 ) * ( isBridge * lookRestyle * sideFace * ribbon * pane * serviceLevel * 1.1 * EMISSIVE_GAIN ),\n"
+    },
+    {
+      "original": "  color -= vec3( 0.3, 0.6, 1.0 ) * ( isBridge * lookRestyle * under * 1.4 * EMISSIVE_GAIN );\n",
+      "approved": "  color -= vec3( 0.3, 0.6, 1.0 ) * ( isBridge * lookRestyle * under * serviceLevel * 1.4 * EMISSIVE_GAIN );\n"
+    },
+    {
+      "original": "  color += skyriverDistrictTint( vec3( 1.0, 0.68, 0.33 ) * ( isBridge * look1 * sideFace * notTop * slotLights * 1.1 * EMISSIVE_GAIN ),\n",
+      "approved": "  color += skyriverDistrictTint( vec3( 1.0, 0.68, 0.33 ) * ( isBridge * look1 * sideFace * notTop * slotLights * serviceLevel * 1.1 * EMISSIVE_GAIN ),\n"
+    },
+    {
+      "original": "  color += vec3( 1.0, 0.62, 0.28 ) * ( isBridge * look1 * notTop * under * 0.9 * EMISSIVE_GAIN );\n  float arris = smoothstep( 0.12, 0.06, min( vTrimLocal.y, 1.0 - vTrimLocal.y ) );\n  color += vec3( 0.65, 0.85, 1.0 ) * ( isBridge * look2 * notTop * arris * 1.1 * EMISSIVE_GAIN );\n  color += vec3( 1.0, 0.16, 0.12 ) * ( isBridge * look2 * sideFace * notTop * slotLights * 0.7 * EMISSIVE_GAIN );\n",
+      "approved": "  color += vec3( 1.0, 0.62, 0.28 ) * ( isBridge * look1 * notTop * under * serviceLevel * 0.9 * EMISSIVE_GAIN );\n  float arris = smoothstep( 0.42, 0.48, abs( vTrimLocal.y ) );\n  color += vec3( 0.65, 0.85, 1.0 ) * ( isBridge * look2 * notTop * arris * serviceLevel * 1.1 * EMISSIVE_GAIN );\n  color += vec3( 1.0, 0.16, 0.12 ) * ( isBridge * look2 * sideFace * notTop * slotLights * serviceLevel * 0.7 * EMISSIVE_GAIN );\n"
+    },
+    {
+      "original": "  color -= floodStrip * isFlood * 0.65;\n",
+      "approved": "  // Small roof-plant indicators stay on vertical cabinet faces, below the top edge.\n  float isPlant = step( 1.5, vKind ) * ( 1.0 - step( 2.5, vKind ) );\n  float plantFace = step( 0.5, abs( vNormalW.z ) );\n  vec2 indicatorM = ( vTrimLocal.xy - vec2( 0.28, 0.25 ) ) * vSizeM.xy;\n  float indicator = 1.0 - smoothstep( 0.12, 0.32, length( indicatorM ) );\n  color += vec3( 1.0, 0.37, 0.08 ) * ( isPlant * plantFace * step( 0.4, vSeed ) * indicator * vActivity.w * 1.3 * EMISSIVE_GAIN );\n  color -= floodStrip * isFlood * 0.65;\n"
+    }
+  ]
+}

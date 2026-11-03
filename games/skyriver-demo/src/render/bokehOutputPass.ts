@@ -14,7 +14,7 @@
  *   - `blueNoiseGrain`: Apply blue-noise sky/fog de-banding and micro-grain after sRGB transfer.
  *   - `chromaticShift`: Apply boost-linked radial red/blue shift near screen corners.
  *   - `vignette`: Apply speed-linked peripheral linear exposure falloff before tone mapping.
- *   - `canopyDrops`: Apply peripheral canopy raindrop refraction during High-tier rain.
+ *   - `canopyDrops`: Apply peripheral canopy raindrop refraction during rain.
  */
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
@@ -339,7 +339,7 @@ void main() {
   float boost = uLensFxState.x;
   float timeSec = uLensFxState.y;
 
-  // Apply peripheral canopy raindrop refraction when High-tier rain is active.
+  // Apply peripheral canopy raindrop refraction when rain is active.
   vec2 uv = vUv;
   float dropSpec = 0.0;
   if ( uLensFxFlags.w > 0.5 && uLensFxState.w > 0.5 ) {
@@ -610,7 +610,7 @@ export class SkyriverBokehOutputPass extends Pass {
     return this.lensFx;
   }
 
-  /** Set frame time in seconds, High-tier rain status, and staged lens-effect gate. */
+  /** Set frame time in seconds, rain status, and staged lens-effect gate. */
   setFrameTiming(timeSeconds: number, rainActive: boolean, lensFxActive = true): void {
     if (Number.isFinite(timeSeconds)) {
       this.timeSeconds = timeSeconds;
@@ -763,16 +763,12 @@ export class SkyriverBokehOutputPass extends Pass {
     }
 
     const flags = this.material.uniforms['uLensFxFlags']!.value as THREE.Vector4;
-    if (this.lensFxActive) {
-      flags.set(
-        this.lensFx.blueNoiseGrain ? 1 : 0,
-        this.lensFx.chromaticShift ? 1 : 0,
-        this.lensFx.vignette ? 1 : 0,
-        this.lensFx.canopyDrops ? 1 : 0,
-      );
-    } else {
-      flags.set(0, 0, 0, 0);
-    }
+    flags.set(
+      this.lensFxActive && this.lensFx.blueNoiseGrain ? 1 : 0,
+      this.lensFxActive && this.lensFx.chromaticShift ? 1 : 0,
+      this.lensFxActive && this.lensFx.vignette ? 1 : 0,
+      this.lensFx.canopyDrops ? 1 : 0,
+    );
 
     const fxState = this.material.uniforms['uLensFxState']!.value as THREE.Vector4;
     fxState.set(

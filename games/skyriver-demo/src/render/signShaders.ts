@@ -5,7 +5,7 @@
  * media animations, screen displays, and floating holograms.
  */
 
-import { CustomBlending, DataTexture, FloatType, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, type Material, type ShaderMaterial } from 'three';
+import { CustomBlending, DataTexture, FloatType, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, NoBlending, type Material, type ShaderMaterial } from 'three';
 import {
   createSignMediaAtlas,
   deriveMediaMotion,
@@ -87,7 +87,7 @@ function designVertex(source: string): string {
 varying vec4 vAtlas;
 `, `varying vec2 vSignUv;     // 0..1 across the sign face; outside that range is the halo
 varying vec2 vDesign;
-varying vec2 vDesignMedia;
+flat varying vec2 vDesignMedia;
 varying vec2 vCaseData;
 varying vec4 vAtlas;
 `);
@@ -123,12 +123,12 @@ function designFragment(source: string): string {
 `, `  float mediaTypeOut = floor( vDesignMedia.x / 10.0 );
   float mClassOut = mod( floor( vDesignMedia.x ), 10.0 );
   float phaseRank = fract( vDesignMedia.y );
-  float animG = ( uQualityTier > 1.5 ) ? 1.0 : ( uQualityTier > 0.5 ) ? step( phaseRank, 0.50 ) : step( phaseRank, 0.25 );
+  float animG = ( uQualityTier > 1.5 ) ? 1.0 : ( uQualityTier > 0.5 ) ? 0.85 : 0.65;
 
-  flicker = 1.0;
-  // Use one continuous gain for the 28-second cycle.
+  flicker = mediaTypeOut < 0.5 ? 1.0 + 0.035 * sin( uTime * 1.8 * animG + phaseRank * 6.2831853 ) : 1.0;
+  // Keep the light cycle visible without a hard flash.
   if ( mClassOut > 4.5 && mClassOut < 5.5 ) {
-    float gain = 1.0 + 0.16 * animG * ( 0.5 - 0.5 * cos( uTime * 0.224399 + phaseRank * 6.2831853 ) );
+    float gain = 1.0 + 0.16 * animG * ( 0.5 - 0.5 * cos( uTime * 1.963495 * animG + phaseRank * 6.2831853 ) );
     flicker = gain;
   }
 
@@ -151,7 +151,7 @@ function designFragment(source: string): string {
     color *= mix( 1.55, 1.0, smoothstep( 1.9, 3.2, peakHue ) );
   }
   // Bound radiance without changing the channel ratios.
-  if ( mediaTypeOut > 1.5 ) color = displayFaceOut * EMISSIVE_GAIN;
+  if ( mediaTypeOut > 1.5 ) color = displayFaceOut * angle * uIntensity * signNear * EMISSIVE_GAIN;
   float peak = max( color.r, max( color.g, color.b ) );
   color *= 5.0 / ( 5.0 + peak );
   if ( mediaTypeOut > 1.5 ) {
@@ -163,6 +163,26 @@ function designFragment(source: string): string {
   }
 
 `);
+  source = replace(source, `  // T7-2 halo:`, `  #ifdef SKYRIVER_SIGN_DEPTH_PASS
+    float depthMediaType = floor( vDesignMedia.x / 10.0 );
+    float depthCoverage = mask;
+    if ( depthMediaType < 0.5 ) {
+      float tubeDepth = step( 1.5, vDesign.x ) * ( 1.0 - step( 2.5, vDesign.x ) );
+      depthCoverage = max( mask * mix( board, 1.0, tubeDepth ), vCaseData.y * inside * board );
+    } else if ( depthMediaType < 1.5 ) {
+      depthCoverage = inside * board;
+    } else {
+      depthCoverage *= max( uIntensity, 0.0 );
+      #ifdef USE_FOG
+        depthCoverage *= pow( max( 1.0 - skyriverFogFactor(), 0.0 ), uFogPenetration );
+      #endif
+    }
+    float depthThreshold = depthMediaType > 1.5 ? 0.02 : 0.08;
+    if ( depthCoverage < depthThreshold ) discard;
+    gl_FragColor = vec4( 0.0 );
+    return;
+  #endif
+  // T7-2 halo:`);
   source = replace(source, `    * ( 1.0 + 1.25 * ( lightBreakup( vWorldPos, vSignSeed ) - 1.0 ) );
   float plate = inside * 0.03;
 
@@ -195,7 +215,7 @@ function designFragment(source: string): string {
 
     if ( mediaType < 0.5 ) {
       vec2 signCell = cell;
-      float animG = ( uQualityTier > 1.5 ) ? 1.0 : ( uQualityTier > 0.5 ) ? step( phase, 0.50 ) : step( phase, 0.25 );
+      float animG = ( uQualityTier > 1.5 ) ? 1.0 : ( uQualityTier > 0.5 ) ? 0.85 : 0.65;
       if ( motionClass > 2.5 && motionClass < 3.5 ) {
         signCell.x = fract( signCell.x + ( uTime * 0.15 * animG ) + phase );
       }
@@ -211,11 +231,10 @@ function designFragment(source: string): string {
         float cLight = 1.0 - smoothstep( 0.0, 0.22, abs( fract( perim * 0.25 - cPos + 0.5 ) - 0.5 ) );
         mask += onB * cLight * inside * 0.85;
       } else if ( motionClass > 1.5 && motionClass < 2.5 ) {
-        float tubeGroup = step( 0.5, fract( uv.y * 3.0 + uv.x * 0.5 ) );
         float tradeWave = sin( ( uTime * 3.14159265 * animG ) + phase * 6.2831853 );
         float groupA = 0.5 + 0.5 * tradeWave;
         float groupB = 1.0 - groupA;
-        float tubeTrade = mix( groupA, groupB, tubeGroup );
+        float tubeTrade = mix( groupA, groupB, accent );
         mask *= 0.08 + 1.84 * tubeTrade;
         accent = mix( 0.15, 0.85, tubeTrade );
       } else if ( motionClass > 3.5 && motionClass < 4.5 ) {
@@ -243,10 +262,10 @@ function designFragment(source: string): string {
         mask = max( mask, eqLit * eqColumn * inside * 0.95 );
       }
     } else if ( mediaType < 1.5 ) {
-      float animG = ( uQualityTier > 1.5 ) ? 1.0 : ( uQualityTier > 0.5 ) ? step( phase, 0.50 ) : step( phase, 0.25 );
-      float cutSpeed = ( uQualityTier > 1.5 ) ? 0.28 : ( uQualityTier > 0.5 ) ? 0.14 : 0.07;
+      float animG = ( uQualityTier > 1.5 ) ? 1.0 : ( uQualityTier > 0.5 ) ? 0.85 : 0.65;
+      float cutSpeed = 0.28;
       float cutFrame = motionClass > 3.5 && motionClass < 4.5
-        ? mod( floor( ( uTime * cutSpeed * animG ) + phase * 4.0 ), 4.0 ) : 0.0;
+        ? mod( floor( ( uTime * cutSpeed * animG ) + phase * frameCount ), frameCount ) : 0.0;
       float du = vAtlas.z - vAtlas.x;
       vec2 scCell = cell;
       if ( motionClass > 2.5 && motionClass < 3.5 ) {
@@ -292,7 +311,7 @@ function designFragment(source: string): string {
       }
       vec2 hEdge = smoothstep( 0.0, 0.12, uv ) * ( vec2( 1.0 ) - smoothstep( 0.88, 1.0, uv ) );
       float hEdgeFade = hEdge.x * hEdge.y;
-      float animG = ( uQualityTier > 1.5 ) ? 1.0 : ( uQualityTier > 0.5 ) ? step( phase, 0.50 ) : step( phase, 0.25 );
+      float animG = ( uQualityTier > 1.5 ) ? 1.0 : ( uQualityTier > 0.5 ) ? 0.85 : 0.65;
       float hScan = 0.84 + 0.16 * sin( uv.y * 160.0 + ( uTime * 4.0 * animG ) );
       float glitch = 1.0 + 0.15 * step( 0.96, skyHash11( floor( uTime * 8.0 * animG ) + vSignSeed * 19.0 ) );
 
@@ -333,6 +352,15 @@ function designFragment(source: string): string {
     return;
   }
   float board = signBoard( uv, feather );
+  #ifdef SKYRIVER_SIGN_DEPTH_PASS
+    if ( inside < 0.5 ) discard;
+    float faceMediaType = floor( vDesignMedia.x / 10.0 );
+    if ( faceMediaType < 1.5 && ( faceMediaType > 0.5 || vCaseData.y > 0.5 ) ) {
+      if ( board < 0.08 ) discard;
+      gl_FragColor = vec4( 0.0 );
+      return;
+    }
+  #endif
   float accent = 0.0;
   vec3 displayFaceOut = vec3( 0.0 );
   float mask;
@@ -390,7 +418,7 @@ void main() {
 varying vec4 vAtlas;
 `, `varying float vMargin;
 varying vec2 vDesign;
-varying vec2 vDesignMedia;
+flat varying vec2 vDesignMedia;
 varying vec2 vCaseData;
 varying vec4 vAtlas;
 uniform sampler2D uMediaAtlas;
@@ -471,7 +499,7 @@ export const applySignDesignMaterial: ApplySignDesignMaterialFn = Object.assign(
       shader.vertexShader = designVertex(shader.vertexShader);
       shader.fragmentShader = designFragment(shader.fragmentShader);
     };
-    material.customProgramCacheKey = () => 'skyriver-sign-design-v3';
+    material.customProgramCacheKey = () => 'skyriver-sign-design-v5';
   },
   {
     getMediaAtlas(): SignMediaAtlas {
@@ -480,3 +508,20 @@ export const applySignDesignMaterial: ApplySignDesignMaterialFn = Object.assign(
     deriveMediaMotion,
   },
 );
+
+/** Shares sign animation and face coverage with the late depth pass. */
+export function createSignDepthMaterial(source: ShaderMaterial): ShaderMaterial {
+  const material = source.clone();
+  material.name = 'skyriver.city.signDepth';
+  material.uniforms = source.uniforms;
+  material.defines = { ...source.defines, SKYRIVER_SIGN_DEPTH_PASS: 1 };
+  material.transparent = false;
+  material.blending = NoBlending;
+  material.colorWrite = false;
+  material.depthWrite = true;
+  material.depthTest = true;
+  material.onBeforeCompile = source.onBeforeCompile;
+  material.onBeforeRender = source.onBeforeRender;
+  material.customProgramCacheKey = () => `${source.customProgramCacheKey()}-depth`;
+  return material;
+}

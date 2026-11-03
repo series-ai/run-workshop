@@ -36,8 +36,8 @@
   },
   {
     "path": "package.json",
-    "sha256": "1bb43459cef7bcfd4eb7e1d862b9a8ff31c500d7e3ca78336d887fe924280020",
-    "byteLength": 723
+    "sha256": "d9bf0048f8554d01cad3664c40519c919c9d3bfce2d566dda90302fa3325c03a",
+    "byteLength": 838
   },
   {
     "path": "src/audio/flightAudio.ts",
@@ -61,12 +61,12 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "6ef111ab0a994f7e1abb2f187c7522933003832a972f3d31c1f17af0cc02a535",
-    "byteLength": 89703
+    "sha256": "5986168c1ca77cc1be7e0bdb6fb7e1010476ab933ce5406b96b439cae0c5503d",
+    "byteLength": 93298
   },
   {
     "path": "src/render/atmosphere.ts",
-    "sha256": "688b525536ff279f2925729ef90655034a0ee9f410913b8ca122867c2956c7ae",
+    "sha256": "185062bd0712e0ef89384259d001c7691f4059a060d308d67e69d6b39f1243a2",
     "byteLength": 77223
   },
   {
@@ -76,8 +76,8 @@
   },
   {
     "path": "src/render/bokehOutputPass.ts",
-    "sha256": "63fd06b4f80f9b33e96e3bb220d6165fc9ac2e065ac287362705932fbad33526",
-    "byteLength": 30937
+    "sha256": "4f20413cffd431b7f3e75ed2fde716cd321050d7eaaf04d3bb9e263194ae0b68",
+    "byteLength": 30881
   },
   {
     "path": "src/render/cameraRig.ts",
@@ -91,8 +91,8 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "a8836cd41b266e99ae59505d4e5793451d3228dd49dfeacbe7960032c144b999",
-    "byteLength": 167054
+    "sha256": "f59b40cafc3493b69b8be2c2f916f98b1a07615eb5b06b6f42ce5d411283e32e",
+    "byteLength": 172988
   },
   {
     "path": "src/render/citySnapshotCodec.ts",
@@ -141,8 +141,8 @@
   },
   {
     "path": "src/render/flightPresentation.ts",
-    "sha256": "de4853da13882adefe186b8be3c72bc6df3e12072fef90f2997edaffa501a3a0",
-    "byteLength": 23927
+    "sha256": "c175a885253c8fcaa190ee006457288b9950aa02eaea592230b120042865891e",
+    "byteLength": 25560
   },
   {
     "path": "src/render/impostorAtlas.ts",
@@ -196,8 +196,8 @@
   },
   {
     "path": "src/render/scene.ts",
-    "sha256": "4aa3c6b2263292cbb6ac41d17404680935f8b9b764d2b4745a8d448f7994ed5b",
-    "byteLength": 97445
+    "sha256": "5b8a636e42893bbccf97cf42c25aacd742f88287e1ae054c3308124ff2378dcd",
+    "byteLength": 98168
   },
   {
     "path": "src/render/shieldPulse.ts",
@@ -206,8 +206,8 @@
   },
   {
     "path": "src/render/shuttle.ts",
-    "sha256": "8d37738347ab9d4e170dd596d1e7f7e1e913fb47f30ed9aa592400d0f51b22d7",
-    "byteLength": 81064
+    "sha256": "4691e3c6c041200f7df377480926d634199adde91114c2970c26f8ab90256a8f",
+    "byteLength": 47375
   },
   {
     "path": "src/render/signArt.ts",
@@ -230,9 +230,14 @@
     "byteLength": 3488
   },
   {
+    "path": "src/render/signDepthPass.ts",
+    "sha256": "7fce8e5d9f299e5cc05f73e14496e0791c802b4faa4036f9c32854a12227fb01",
+    "byteLength": 3251
+  },
+  {
     "path": "src/render/signDesign.ts",
-    "sha256": "bc89efb63ca1f7236b0a9446d6aac01011130827403401a9c5c9aad4a60b0d33",
-    "byteLength": 2581
+    "sha256": "177d4ceda74f898eafd03dca8a481d91c46ed7ebad0fedb72aa4fab6ae634c85",
+    "byteLength": 12437
   },
   {
     "path": "src/render/signMedia.ts",
@@ -246,8 +251,8 @@
   },
   {
     "path": "src/render/signShaders.ts",
-    "sha256": "4f8b6ef297fbec96abc1bb26fd963289287dbde3047b28a56f1344a71054d053",
-    "byteLength": 21216
+    "sha256": "ea102ac6e37a1445dd7b73143bd5455cad5c8babf2e03ab10ca374882bc716ac",
+    "byteLength": 22969
   },
   {
     "path": "src/render/smog.ts",
@@ -275,19 +280,24 @@
     "byteLength": 21625
   },
   {
+    "path": "src/render/thrustControl.ts",
+    "sha256": "48e31dfebdc09965a46bdd7868ce6c0eddd67c3cc6a7c928ee79e13e03be2d05",
+    "byteLength": 972
+  },
+  {
     "path": "src/render/traffic.ts",
-    "sha256": "abec5ad247634f5b01779f31eb1851e558a845e75d97258aa1999f12904c02db",
-    "byteLength": 297142
+    "sha256": "5142ee7bdb496015f80914ef41930e26d99e5660cbdb9cb75dd43be83304502a",
+    "byteLength": 269495
   },
   {
     "path": "src/render/trafficAppearance.ts",
-    "sha256": "496acd4a98591c45a5c02404029ee75067141ee3e5c28d902428837272ab839e",
-    "byteLength": 27342
+    "sha256": "e6842289f848991d950bcccdd973bb7b8ec6bce0da31497ea734ebc21633b6c1",
+    "byteLength": 27801
   },
   {
     "path": "src/render/trafficAppearanceModel.ts",
-    "sha256": "faf407f63d3271b64b91395be04c77971f1e64cd3ed94076f871bfa7fc96067c",
-    "byteLength": 68472
+    "sha256": "55bb60bbea3d3ce14c5fae4e2d2a7139b5f40736a71c35e0e8e835a0a984c8a0",
+    "byteLength": 69732
   },
   {
     "path": "src/render/trafficBlockClearance.ts",
@@ -296,8 +306,8 @@
   },
   {
     "path": "src/render/trafficInteraction.ts",
-    "sha256": "89503844c5079acf001588c70fd54266a758d6211b9c18b4da20f51d5815bd95",
-    "byteLength": 34394
+    "sha256": "e4638df2adc5b77ab2555424e181fc7525fea98c8c4fe1901a3c174c971b0790",
+    "byteLength": 51484
   },
   {
     "path": "src/render/trafficProjection.ts",
@@ -306,8 +316,8 @@
   },
   {
     "path": "src/render/trafficStreams.ts",
-    "sha256": "f3306aaa5bf978b30f53971fb5e99beae1981844f73c4f45732bdb8945768e02",
-    "byteLength": 85269
+    "sha256": "30c9bc1227b07a06e2d5d579a1b32e02719c30f053d88e218b7f5f426a5d1df8",
+    "byteLength": 86768
   },
   {
     "path": "src/render/trafficTypes.ts",
@@ -316,8 +326,38 @@
   },
   {
     "path": "src/render/trafficWebs.ts",
-    "sha256": "d3fe5ea8f8a9b9ef0dbdcf215649e294b201dfdf8581d99b5ee771ad1ce9e22b",
-    "byteLength": 76569
+    "sha256": "51ae9d069edab952af1d0491243d2f3e4ddfc7c9bc69b5e3d55a0eaebaf14325",
+    "byteLength": 77634
+  },
+  {
+    "path": "src/render/trafficWingStreams.ts",
+    "sha256": "5fa5ce94f3ff0892df5ec140790e5667fbeb37019a03e4c4c1fc2c26c47038d7",
+    "byteLength": 7023
+  },
+  {
+    "path": "src/render/vehicles/playerVehicleAnchors.ts",
+    "sha256": "1ddb49ddbd48a851c176bcf7f8024392074981fccd93ba42f8920ac1b446f841",
+    "byteLength": 301
+  },
+  {
+    "path": "src/render/vehicles/vehicleCatalog.ts",
+    "sha256": "5dee433e3ae8f040ae5ab2cc1f9c0a3d1df6b7328cd4b8cbf1b70cedefd9090c",
+    "byteLength": 11609
+  },
+  {
+    "path": "src/render/vehicles/vehicleFinish.ts",
+    "sha256": "e39c44855e08bf81ca23aa29026d802fe3f19c82ad5affd69d46619a13b2feb2",
+    "byteLength": 8513
+  },
+  {
+    "path": "src/render/vehicles/vehicleGeometry.ts",
+    "sha256": "e400500c5c18d3273703328e1ffbc7b2192f8be6b3ed3a462ba0c3a1ae885c86",
+    "byteLength": 30347
+  },
+  {
+    "path": "src/render/vehicles/vehicleTypes.ts",
+    "sha256": "ebef6e9b85521ae41f5d38daaba0f34884be7be109d13aa6242164597309182c",
+    "byteLength": 3057
   },
   {
     "path": "src/render/volumeFog.ts",

@@ -82,9 +82,9 @@ import {
 } from './volumetricLight';
 import type { SkyriverFrame, SkyriverQualitySettings } from './scene';
 import { HERO_HORIZONTAL_CELLS, HERO_VERTICAL_CELLS, createSignAtlas, type SignAtlas } from './signAtlas';
-import { planSignDesign, signCampaignIndex, SIGN_CAMPAIGN_LIGHT, SIGN_SPECIES, SIGN_SHAPES } from './signDesign';
+import { growWallBillboards, type SignDisplayBox, planSignDesign, signCampaignIndex, SIGN_CAMPAIGN_LIGHT, SIGN_SPECIES, SIGN_SHAPES } from './signDesign';
 import { createSignCaseGeometry, signCaseProtected } from './signCaseGeometry';
-import { applySignDesignMaterial } from './signShaders';
+import { applySignDesignMaterial, createSignDepthMaterial } from './signShaders';
 import { createInteriorAtlas, type InteriorAtlas } from './interiorAtlas';
 import { FACADE_STEP_MASK_BAND_M } from './facadeGeometry';
 import {
@@ -664,6 +664,16 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   vec3 color = normalizeFamilyMaterial( matC0, matC1, matB, matW, matF, matFamily );
   vec3 materialBase = color;
 
+  // A soft screen-width catch keeps distant masses separate after the metric bevel fades.
+  vec2 hazeEdgePixels = max( vFaceHalf - abs( vSurf ), vec2( 0.0 ) )
+    / max( fwidth( vSurf ), vec2( 1e-4 ) );
+  float hazeEdge = 1.0 - smoothstep( 0.6, 6.0, min( hazeEdgePixels.x, hazeEdgePixels.y ) );
+  hazeEdge *= smoothstep( 150.0, 500.0, viewDepth ) * vEmissionAllowed;
+  hazeEdge *= mix( 0.45, 1.0, smoothstep( 0.3, 0.7, grain ) );
+  vec3 edgeAir = vec3( 0.55, 0.64, 0.72 ) * hazeEdge * 0.006;
+  color += edgeAir;
+  materialBase += edgeAir;
+
   // Hero blade light: coloured spill on the concrete around each giant sign, and the windows behind
   // and beside it go dark so the sign owns its patch of wall.
   vec3 heroSpill = vec3( 0.0 );
@@ -736,7 +746,16 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   float runLength = 3.0 + floor( skyHash12( vec2( pane.bayId.y, faceOffset.x ) ) * 7.0 );
   float runId = floor( ( pane.bayId.x + floor( skyHash11( pane.bayId.y * 7.3 + faceOffset.y ) * 9.0 ) ) / runLength );
   float runHash = skyHash12( vec2( runId, pane.bayId.y ) + faceOffset * 1.31 );
-  float lit = step( 1.0 - litShare * 1.15, runHash ) * step( 0.12, paneHash );
+  // Permanent rooms and visiting room runs share the original mean occupancy.
+  // Each run has its own 32–80 second cycle. Adjacent rooms do not switch together.
+  float residentRun = step( 1.0 - litShare * 0.86, runHash );
+  float visitingRun = step( 1.0 - litShare * 1.85, runHash ) * ( 1.0 - residentRun );
+  float roomVisit = 0.0;
+  if ( visitingRun > 0.5 && vIsSide > 0.5 && vEmissionAllowed > 0.5 ) {
+    float roomPhase = fract( uTime / ( 32.0 + runHash * 48.0 ) + runHash * 31.7 );
+    roomVisit = smoothstep( 0.04, 0.07, roomPhase ) * ( 1.0 - smoothstep( 0.34, 0.37, roomPhase ) );
+  }
+  float lit = ( residentRun + visitingRun * roomVisit ) * step( 0.12, paneHash ) * 0.97;
   // R43c part 2 — vertical density gradient: real buildings are not equally lit to the roof.
   // Each face thins and dims its lit floors toward a seeded crown, so neighbours end their lit
   // runs at different heights. heightFrac is the pane height within its own facade face.
@@ -872,10 +891,6 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     halo *= 0.18;
   }
   // R50 skyscraper architectural archetypes end.
-  // A handful of panes buzz. Cheap, and it stops the grid reading as a static decal.
-  float buzzing = step( 0.965, skyHash11( paneHash * 17.7 + 9.0 ) );
-  float buzz = 1.0 - buzzing * 0.55 * ( 0.5 + 0.5 * sin( uTime * 23.0 + paneHash * 120.0 ) );
-
   // R17 crown readability: on the landmark towers the top 60 m of every stage is a dark band (no
   // lit panes), so the crown rim's light separates cleanly from the facade texture below it.
   float crownGap = ( 1.0 - step( 0.02, distance( vTint, uMegaTint ) ) ) * ( 1.0 - smoothstep( 50.0, 64.0, vFaceHalf.y - vSurf.y ) ) * vIsSide;
@@ -912,7 +927,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
 
   float screenBlueRoom = interiorScreenBlueEnergy( interiorDepthMix, screenActive, dim, uInteriorStrength ) * vIsSide * paneStepMask;
   float screenBluePane = screenBlueRoom * glassRaw;
-  vec3 resolved = paneColor * ( lit * brightness * buzz ) * ( glass + halo * 0.28 ) * ( 1.0 - heroShadow );
+  vec3 resolved = paneColor * ( lit * brightness ) * ( glass + halo * 0.28 ) * ( 1.0 - heroShadow );
   resolved += interiorScreenMean( interiorPaneScreenInput( screenBluePane * ( 1.0 - heroShadow ) ) );
 
   // --- T7-4 interiors: within uInteriorFade of the camera, the glass shows a traced room. -----------
@@ -940,7 +955,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     dimLight = mix( dimLight, vec3( 0.55, 0.75, 1.0 ) * 0.08, pristine );
     // Exposure is set against the facade's 0.55 window scale below: lit rooms read as rooms, dim
     // rooms as lamp-lit silhouettes, dark rooms as shapes in the city's spill light.
-    vec3 roomLight = paneColor * ( lit * blockLive * brightness * buzz * 7.0 ) + dimLight * dim * 5.5
+    vec3 roomLight = paneColor * ( lit * blockLive * brightness * 7.0 ) + dimLight * dim * 5.5
       + vec3( ${SKYRIVER_INTERIOR_DARKROOM_SPILL[0].toFixed(2)}, ${SKYRIVER_INTERIOR_DARKROOM_SPILL[1].toFixed(2)}, ${SKYRIVER_INTERIOR_DARKROOM_SPILL[2].toFixed(2)} ) * glassTint * mix( 1.0, 0.25, pristine );
     // The glass colour sits over the whole room (the building's culture), not only its lamps.
     vec3 interior = roomColor * roomLight * glassTint;
@@ -1175,6 +1190,7 @@ function buildCardGeometry(): THREE.BufferGeometry {
 // --- trim shader ----------------------------------------------------------------------------------
 
 const TRIM_VERTEX = /* glsl */ `
+uniform float uTime;
 attribute float aSeed;
 attribute float aKind;
 attribute vec3 aSize;
@@ -1189,6 +1205,7 @@ varying float vKind;
 varying vec3 vSizeM;
 varying float vDistrict;
 flat varying float vMaterial;
+flat varying vec4 vActivity;
 
 ${BOX_SURFACE_VARYINGS_GLSL}
 
@@ -1203,6 +1220,27 @@ ${BOX_SURFACE_VERTEX_GLSL}
   vKind = aKind;
   vDistrict = aDistrict;
   vMaterial = aMaterial;
+
+  // These clocks use only instance data. Keep them out of the fragment shader.
+  vActivity = vec4( -30.0, 0.0, 1.0, 0.2 );
+  if ( aSeed >= 0.64 && ( ( aKind > 0.5 && aKind < 1.5 ) || ( aKind > 4.5 && aKind < 6.5 ) ) ) {
+    float serviceLength = max( aSize.x, max( aSize.y, aSize.z ) ) + 60.0;
+    vActivity.x = fract( uTime * 9.0 / serviceLength + aSeed * 13.0 ) * serviceLength - 30.0;
+  }
+  if ( aKind < 0.5 ) {
+    float beaconPhase = fract( uTime * 0.22 + aSeed * 7.0 );
+    vActivity.y = ( 1.0 - smoothstep( 0.015, 0.07, abs( beaconPhase - 0.12 ) ) )
+      + ( 1.0 - smoothstep( 0.015, 0.07, abs( beaconPhase - 0.30 ) ) );
+  }
+  if ( aKind > 6.5 && aKind < 7.5 && aSeed >= 0.7 ) {
+    float balconyPhase = fract( uTime / ( 38.0 + aSeed * 29.0 ) + aSeed * 19.0 );
+    float balconyVisit = smoothstep( 0.03, 0.06, balconyPhase ) * ( 1.0 - smoothstep( 0.68, 0.71, balconyPhase ) );
+    vActivity.z = 0.18 + 1.2 * balconyVisit;
+  }
+  if ( aKind > 1.5 && aKind < 2.5 && aSeed >= 0.4 ) {
+    float statusPhase = fract( uTime * 0.16 + aSeed * 23.0 );
+    vActivity.w = 0.2 + 0.8 * ( 1.0 - smoothstep( 0.10, 0.16, statusPhase ) );
+  }
 
   vec4 world = modelMatrix * instanceMatrix * vec4( transformed, 1.0 );
   vWorldPos = world.xyz;
@@ -1230,6 +1268,7 @@ varying float vKind;
 varying vec3 vSizeM;
 varying float vDistrict;
 flat varying float vMaterial;
+flat varying vec4 vActivity;
 
 ${BOX_SURFACE_VARYINGS_GLSL}
 
@@ -1272,13 +1311,16 @@ void main() {
     + ( step( 4.5, vKind ) * ( 1.0 - step( 5.5, vKind ) ) );
   float lamp = 1.0 - smoothstep( 0.0, 0.12, abs( fract( run / 6.0 ) - 0.5 ) );
   float lampLive = step( 0.25, skyHash11( floor( run / 6.0 ) + vSeed * 83.0 ) );
+  // Selected service decks show a slow light sequence within their existing lamps.
+  float serviceSweep = 1.0 - smoothstep( 3.0, 18.0, abs( run - vActivity.x ) );
+  float serviceLevel = mix( 1.0, 0.76 + 0.54 * serviceSweep, step( 0.64, vSeed ) );
   // R22 small lamp: neutral at the same luminance, amber only where the dock owns the light.
-  color += skyriverDistrictLamp( vec3( 1.0, 0.68, 0.33 ) * ( isGantry * lamp * lampLive * 0.9 * EMISSIVE_GAIN ), vDistrict );
+  color += skyriverDistrictLamp( vec3( 1.0, 0.68, 0.33 ) * ( isGantry * lamp * lampLive * serviceLevel * 0.9 * EMISSIVE_GAIN ), vDistrict );
 
   // Antenna: a slow aircraft-warning beacon at the mast head.
   float isAntenna = 1.0 - step( 0.5, vKind );
   float head = smoothstep( 0.86, 1.0, vTrimLocal.y + 0.5 );
-  float blink = 0.5 + 0.5 * sin( uTime * 1.9 + vSeed * 6.2831853 );
+  float blink = vActivity.y;
   color += vec3( 1.0, 0.16, 0.12 ) * ( isAntenna * head * blink * 1.5 * EMISSIVE_GAIN );
 
   // Rib (3): darker recess shading toward the facade, a lit arris on the outer edge.
@@ -1299,7 +1341,7 @@ void main() {
   float isBalcony = step( 6.5, vKind ) * ( 1.0 - step( 7.5, vKind ) );
   color = mix( color, vec3( 0.07, 0.05, 0.035 ) * ( 0.7 + 0.6 * grain ) + uConcreteAmbient * 0.15, isBalcony );
   float underLit = step( 0.72, skyHash11( floor( run / 7.0 ) + vSeed * 31.0 ) ) * step( vNormalW.y, -0.5 );
-  color += skyriverDistrictLamp( vec3( 1.0, 0.62, 0.3 ) * underLit * isBalcony * 0.5 * EMISSIVE_GAIN, vDistrict );
+  color += skyriverDistrictLamp( vec3( 1.0, 0.62, 0.3 ) * underLit * isBalcony * vActivity.z * 0.5 * EMISSIVE_GAIN, vDistrict );
   // Railing (8): vertical bars every ~0.4 m and a top rail, painted on the thin rail box.
   float isRailing = step( 7.5, vKind ) * ( 1.0 - step( 8.5, vKind ) );
   float bars = step( 0.62, fract( run / 0.42 ) );
@@ -1323,29 +1365,29 @@ void main() {
   float ribbon = smoothstep( 0.12, 0.08, abs( vTrimLocal.y - 0.05 ) );
   float pane = step( 0.3, fract( run / 4.0 ) ) * step( 0.3, skyHash11( floor( run / 4.0 ) + vSeed * 19.0 ) );
   color = mix( color, color * 0.55, isBridge );
-  color += skyriverDistrictTint( vec3( 0.72, 0.86, 1.0 ) * ( isBridge * sideFace * ribbon * pane * 1.1 * EMISSIVE_GAIN ),
+  color += skyriverDistrictTint( vec3( 0.72, 0.86, 1.0 ) * ( isBridge * sideFace * ribbon * pane * serviceLevel * 1.1 * EMISSIVE_GAIN ),
     vDistrict, DISTRICT_TRIM_LARGE_SATURATION );
   float under = step( vNormalW.y, -0.5 ) * ( 1.0 - smoothstep( 0.0, 0.1, abs( fract( run / 12.0 ) - 0.5 ) ) );
-  color += vec3( 0.3, 0.6, 1.0 ) * ( isBridge * under * 1.4 * EMISSIVE_GAIN );
-  // R49 bridge looks: seeded per-bridge lighting language for kind 6. Additive only: the approved
-  // bridge terms above stay byte-exact, and the restyled looks cancel them exactly before adding
-  // their own light. Top faces stay unlit in every look, so no deck ever reads as a road.
+  color += vec3( 0.3, 0.6, 1.0 ) * ( isBridge * under * serviceLevel * 1.4 * EMISSIVE_GAIN );
+  // R49 bridge looks: seeded lighting for kind 6. Restyled bridges cancel the common
+  // light terms, including their service level, before adding their own light.
+  // Top faces stay unlit in every look.
   float bridgeLook = step( 0.34, vSeed ) + step( 0.67, vSeed );
   float lookRestyle = step( 0.5, bridgeLook );
   float look1 = step( 0.5, bridgeLook ) * ( 1.0 - step( 1.5, bridgeLook ) );
   float look2 = step( 1.5, bridgeLook );
   float topFace = step( 0.5, vNormalW.y );
   float notTop = 1.0 - topFace;
-  color -= skyriverDistrictTint( vec3( 0.72, 0.86, 1.0 ) * ( isBridge * lookRestyle * sideFace * ribbon * pane * 1.1 * EMISSIVE_GAIN ),
+  color -= skyriverDistrictTint( vec3( 0.72, 0.86, 1.0 ) * ( isBridge * lookRestyle * sideFace * ribbon * pane * serviceLevel * 1.1 * EMISSIVE_GAIN ),
     vDistrict, DISTRICT_TRIM_LARGE_SATURATION );
-  color -= vec3( 0.3, 0.6, 1.0 ) * ( isBridge * lookRestyle * under * 1.4 * EMISSIVE_GAIN );
+  color -= vec3( 0.3, 0.6, 1.0 ) * ( isBridge * lookRestyle * under * serviceLevel * 1.4 * EMISSIVE_GAIN );
   float slotLights = step( 0.3, fract( run / 3.0 ) ) * step( 0.35, skyHash11( floor( run / 3.0 ) + vSeed * 31.0 ) );
-  color += skyriverDistrictTint( vec3( 1.0, 0.68, 0.33 ) * ( isBridge * look1 * sideFace * notTop * slotLights * 1.1 * EMISSIVE_GAIN ),
+  color += skyriverDistrictTint( vec3( 1.0, 0.68, 0.33 ) * ( isBridge * look1 * sideFace * notTop * slotLights * serviceLevel * 1.1 * EMISSIVE_GAIN ),
     vDistrict, DISTRICT_TRIM_LARGE_SATURATION );
-  color += vec3( 1.0, 0.62, 0.28 ) * ( isBridge * look1 * notTop * under * 0.9 * EMISSIVE_GAIN );
-  float arris = smoothstep( 0.12, 0.06, min( vTrimLocal.y, 1.0 - vTrimLocal.y ) );
-  color += vec3( 0.65, 0.85, 1.0 ) * ( isBridge * look2 * notTop * arris * 1.1 * EMISSIVE_GAIN );
-  color += vec3( 1.0, 0.16, 0.12 ) * ( isBridge * look2 * sideFace * notTop * slotLights * 0.7 * EMISSIVE_GAIN );
+  color += vec3( 1.0, 0.62, 0.28 ) * ( isBridge * look1 * notTop * under * serviceLevel * 0.9 * EMISSIVE_GAIN );
+  float arris = smoothstep( 0.42, 0.48, abs( vTrimLocal.y ) );
+  color += vec3( 0.65, 0.85, 1.0 ) * ( isBridge * look2 * notTop * arris * serviceLevel * 1.1 * EMISSIVE_GAIN );
+  color += vec3( 1.0, 0.16, 0.12 ) * ( isBridge * look2 * sideFace * notTop * slotLights * serviceLevel * 0.7 * EMISSIVE_GAIN );
   // Structural shadow relief on skybridges (6) and mechanical greebles (2, 3): non-emissive Warren-truss and louver recesses.
   float trussCoord = fract( run / 10.0 ) - 0.5;
   float trussDiag = abs( abs( trussCoord ) * 2.0 - ( vTrimLocal.y + 0.5 ) );
@@ -1356,6 +1398,12 @@ void main() {
   float louverGrill = ( 1.0 - smoothstep( 0.15, 0.32, abs( fract( ( vTrimLocal.y + 0.5 ) * 9.0 ) - 0.5 ) ) )
     * step( 0.2, 0.5 - abs( vTrimLocal.x ) );
   color *= 1.0 - isMechGreeble * louverGrill * 0.35;
+  // Small roof-plant indicators stay on vertical cabinet faces, below the top edge.
+  float isPlant = step( 1.5, vKind ) * ( 1.0 - step( 2.5, vKind ) );
+  float plantFace = step( 0.5, abs( vNormalW.z ) );
+  vec2 indicatorM = ( vTrimLocal.xy - vec2( 0.28, 0.25 ) ) * vSizeM.xy;
+  float indicator = 1.0 - smoothstep( 0.12, 0.32, length( indicatorM ) );
+  color += vec3( 1.0, 0.37, 0.08 ) * ( isPlant * plantFace * step( 0.4, vSeed ) * indicator * vActivity.w * 1.3 * EMISSIVE_GAIN );
   color -= floodStrip * isFlood * 0.65;
   color -= skyriverDistrictTint( bandLight * isBand * runLive * ( soffit * 0.55 + edge * 0.15 ) * EMISSIVE_GAIN,
     vDistrict, DISTRICT_TRIM_LARGE_SATURATION );
@@ -1686,6 +1734,7 @@ export class SkyriverCity {
   readonly towerMesh: THREE.InstancedMesh;
   readonly trimMesh: THREE.InstancedMesh;
   readonly signMesh: THREE.Mesh;
+  readonly signDepthMesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** R16: the far-city layers as impostor cards (one call). */
   readonly impostorMesh: THREE.InstancedMesh;
 
@@ -1763,6 +1812,7 @@ export class SkyriverCity {
   private paneCellCapacity = 0;
   /** Drawn world centres, so a later round can light the air from the sources actually on screen. */
   private signWorldCentres = new Float32Array(0);
+  private signDrawnSize = new Float32Array(0);
   private signCampaigns = new Int16Array(0);
   /**
    * The drawn sign's warped facade normal (x, z per sign) and the drawn trim's world long axis.
@@ -2026,6 +2076,10 @@ export class SkyriverCity {
     applySkyriverFog(this.towerMaterial);
     applySkyriverFog(this.trimMaterial);
     applySkyriverFog(this.signMaterial);
+    this.signDepthMesh = new THREE.Mesh(this.signGeometry, createSignDepthMaterial(this.signMaterial));
+    this.signDepthMesh.name = 'skyriver.city.signDepth';
+    this.signDepthMesh.frustumCulled = false;
+    this.signDepthMesh.userData = this.signMesh.userData;
     applySkyriverFog(this.impostorMaterial);
 
     // R22: the materials above were built in the switch's current state, so only a change applies.
@@ -2652,9 +2706,9 @@ export class SkyriverCity {
         x: this.signWorldCentres[i * 3] ?? 0,
         y: this.signWorldCentres[i * 3 + 1] ?? 0,
         z: this.signWorldCentres[i * 3 + 2] ?? 0,
-        sizeM: [this.signs.sw[i]!, this.signs.sh[i]!, 0],
+        sizeM: [this.signDrawnSize[i*2]!, this.signDrawnSize[i*2+1]!, 0],
         // In the warped facade plane: across it for a strip, up it for a banner.
-        axis: this.signs.sw[i]! >= this.signs.sh[i]!
+        axis: this.signDrawnSize[i*2]! >= this.signDrawnSize[i*2+1]!
           ? [-(this.signDrawnNormal[i * 2 + 1] ?? 0), 0, this.signDrawnNormal[i * 2] ?? 1]
           : [0, 1, 0],
         emission: tinted,
@@ -2838,6 +2892,7 @@ export class SkyriverCity {
     this.trimMaterial.dispose();
     this.signGeometry.dispose();
     this.signMaterial.dispose();
+    this.signDepthMesh.material.dispose();
     this.atlas.dispose();
     this.interiorAtlas.dispose();
     this.impostorMesh.geometry.dispose();
@@ -3146,8 +3201,9 @@ export class SkyriverCity {
       // deriveMediaMotion produces approximately forty percent static signs and sixty percent across six animated motion classes.
       const seedVal = seedValue[i]!;
       const motion = applySignDesignMaterial.deriveMediaMotion(seedVal);
-      const motionClass = isHero ? (motion.motionClass === 5 ? 5 : 0)
-        : isVertical && motion.motionClass === 3 ? 1 : motion.motionClass;
+      let motionClass = isVertical && motion.motionClass === 3 ? 1 : motion.motionClass;
+      if (isHero && motionClass === 0) motionClass = 2;
+      if (isHero && motionClass === 4) motionClass = 1;
 
       // Ads majority of screens/holograms:
       // Main hero panels and ordinary panels with motion class 4 or high seed become ad screens.
@@ -3164,13 +3220,13 @@ export class SkyriverCity {
         const adRect: readonly [number, number, number, number] = [f0.u0, f0.v0, f0.u1, f0.v1];
         designData[i * 8] = 0;
         designData[i * 8 + 1] = 6; // Rectangular screen.
-        designData[i * 8 + 2] = 10.0 + motionClass; // mediaType = 1 (Screen)
+        designData[i * 8 + 2] = 10.0 + (isHero ? 4 : motionClass); // Screen media.
         designData[i * 8 + 3] = ad.frameCount * 10.0 + motion.phase;
         designData.set(adRect, i * 8 + 4);
       } else {
         designData[i * 8] = isHero ? 0 : SIGN_SPECIES.indexOf(design.species);
         designData[i * 8 + 1] = isHero ? 6 : SIGN_SHAPES.indexOf(design.shape);
-        designData[i * 8 + 2] = isHero && motionClass === 4 ? 0 : motionClass;
+        designData[i * 8 + 2] = motionClass;
         designData[i * 8 + 3] = motion.phase;
         designData.set(rect, i * 8 + 4);
       }
@@ -3209,6 +3265,53 @@ export class SkyriverCity {
       seedArray[i] = seedVal;
     }
 
+    const displaySolids: SignDisplayBox[] = [];
+    for (const mesh of [this.towerMesh,this.trimMesh]) {
+      const matrices=mesh.instanceMatrix.array;
+      const materials=mesh.geometry.getAttribute('aMaterial');
+      const masses=deriveCityMasses(this.layout);
+      for(let i=0;i<mesh.count;i++) {
+        const j=i*16;
+        const sx=Math.hypot(matrices[j]!,matrices[j+2]!);
+        const sz=Math.hypot(matrices[j+8]!,matrices[j+10]!);
+        if(sx===0||sz===0)continue;
+        const anchor=mesh===this.towerMesh
+          ? (masses[this.towerSourceIndices[i]!]!.anchorV??masses[this.towerSourceIndices[i]!]!.z)
+          : this.trims.owner[this.trimSourceIndices[i]!]!.anchorV;
+        displaySolids.push({owner:`${materials.getX(i)}:${anchor}`,
+          x:matrices[j+12]!,y:matrices[j+13]!,z:matrices[j+14]!,
+          halfWidth:sx*.5,halfHeight:Math.abs(matrices[j+5]!)*.5,halfDepth:sz*.5,
+          ax:matrices[j]!/sx,az:matrices[j+2]!/sx,bx:matrices[j+8]!/sz,bz:matrices[j+10]!/sz});
+      }
+    }
+    const boards=Array.from({length:count},(_,i)=>{
+      const length=Math.hypot(normals[i*2]!,normals[i*2+1]!);
+      const normalX=normals[i*2]!/length,normalZ=normals[i*2+1]!/length;
+      const owner=this.signs.owner[i]!;
+      if(owner===null)fail('SKYRIVER_SIGN_MOUNT_OWNER');
+      return {owner:`${trimMaterialOwnerSeed(owner)}:${owner.anchorV}`,
+        x:centres[i*3]!,y:centres[i*3+1]!,z:centres[i*3+2]!,nx:normalX,nz:normalZ,
+        width:sizes[i*2]!,height:sizes[i*2+1]!,mode:this.signs.mount[i]!.mode};
+    });
+    const displays=growWallBillboards(boards,displaySolids);
+    for(let i=0;i<count;i++) {
+      const display=displays[i]!;
+      if(display===boards[i])continue;
+      centres[i*3]=display.x;
+      centres[i*3+1]=display.y;
+      centres[i*3+2]=display.z;
+      sizes[i*2]=display.width;
+      sizes[i*2+1]=display.height;
+      caseEnabled[i]=signCaseProtected(this.authority,display.x,centres[i*3+1]!,display.z,
+        display.nx,display.nz,sizes[i*2]!,sizes[i*2+1]!)?1:0;
+      const hero=this.heroWorld[i];
+      if(hero)hero.set(display.x,centres[i*3+1]!,display.z,sizes[i*2+1]!*.5);
+    }
+    const initialHeroUniforms=this.towerMaterial.uniforms.uHeroBlades!.value as THREE.Vector4[];
+    for(let i=0;i<Math.min(this.heroWorld.length,initialHeroUniforms.length);i++) {
+      initialHeroUniforms[i]!.copy(this.heroWorld[i]!);
+    }
+
     // Holograms: 6-12 across loop on HERO masses ONLY.
     // Avoid duplicate hero building hosts across the 12.8km loop.
     const heroBuildingIndices: number[] = [];
@@ -3225,13 +3328,12 @@ export class SkyriverCity {
 
     const lightOrigins = Array.from({ length: hologramCount }, (_, k) => {
       const i = hostPool[Math.floor((k * hostPool.length) / hologramCount)]!;
-      return placeNeonSign(
-        this.signs.owner[i]!,
-        this.signs.cx[i]! + this.signs.nx[i]! * 40,
-        this.signs.cy[i]! + this.signs.sh[i]! * 0.5 + 75,
-        this.signs.cz[i]! + this.signs.nz[i]! * 40,
-        this.signs.nx[i]!, this.signs.nz[i]!,
-      );
+      const origin=placeNeonSign(this.signs.owner[i]!,
+        this.signs.cx[i]!+this.signs.nx[i]!*40,
+        centres[i*3+1]!+sizes[i*2+1]!*.5+75,
+        this.signs.cz[i]!+this.signs.nz[i]!*40,this.signs.nx[i]!,this.signs.nz[i]!);
+      return {...origin,x:Math.fround(origin.x+centres[i*3]!-boards[i]!.x),
+        z:Math.fround(origin.z+centres[i*3+2]!-boards[i]!.z)};
     });
 
     // Use the uploaded solids to keep the full light plane and drift clear.
@@ -3351,6 +3453,7 @@ export class SkyriverCity {
     applySignDesignMaterial(this.signMaterial, designData, mediaAtlas);
     this.signWorldCentres = centres.slice(0, count * 3);
     this.signDrawnNormal = normals.slice(0, count * 2);
+    this.signDrawnSize = sizes.slice(0,count*2);
     for (let i = 0; i < this.signs.heroCount; i += 1) {
       const campaign = this.signCampaigns[i]!;
       if (campaign < 0) continue;

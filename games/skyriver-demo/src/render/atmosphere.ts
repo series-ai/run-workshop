@@ -12,7 +12,7 @@
  * neon it scatters. God rays pour through the canyon gaps; two searchlights creep across the towers.
  *
  * Draw-call budget: 4.
- *   Sky 1 + beams 1 + fixtures 1 + rain streaks 1 (High only).
+ *   Sky 1 + beams 1 + fixtures 1 + rain streaks 1 (all tiers).
  * Every multi-element pass is one instanced mesh, so the count does not move with element counts.
  *
  * Shared fog contract (one implementation, used by city.ts and by T4's traffic materials):

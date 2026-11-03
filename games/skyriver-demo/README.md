@@ -55,6 +55,36 @@ Run the full `npm test` suite before you merge a traffic change. Run
 `npm run typecheck` and `npm run build`. Regenerate both sealed snapshots
 after source changes. Keep browser evidence outside Git.
 
+## Vehicle design kit
+
+Read the [vehicle design guide](docs/vehicle-design-language.html) for the shared
+style, role recipes, effect anchors, and geometry budgets.
+Run `npm run vehicles:check` to check the actual production meshes.
+Run `npm run vehicles:workshop` to build the standalone vehicle workshop.
+
+## City activity
+
+Room runs turn on and off on all vertical building faces. Each run uses a
+separate 32–80 second cycle. Permanent rooms keep the facade stable. The
+window masks, building colors, and distant average remain in use.
+
+Selected gantries and bridges have moving service light sequences. Some
+balcony lights turn on and off. Roof antennas use paired warning flashes.
+Small roof-plant indicators stay on cabinet sides. These effects use the
+existing building materials and time input. They add no draw calls or traffic
+agents. Check actual GPU and CPU frame times after shader changes.
+
+## Frame pacing and building edges
+
+Automatic quality waits 30 seconds before it retries a higher tier after a
+slow tier causes a downgrade. Further downgrades remain available during that
+wait. Traffic motion samples use a position-only path when direction is not
+needed. The position math and flight response remain the same.
+
+A weak, neutral edge catch keeps distant building masses separate. It uses the
+existing tower shader and fog. Near buildings retain their physical bevels.
+The catch adds no volume pass or light source.
+
 ## Searchlight fixtures
 
 Five local searchlights have visible lamp heads. Two lamps use masts. Two lamps

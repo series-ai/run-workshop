@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import baseline from './fixtures/r29-baseline.json';
+import fleetMeshes from './fixtures/fleet-vehicle-meshes.json';
 import cameraBaseline from './fixtures/r29-camera-baseline.json';
 import simControl from './fixtures/r29b-sim-control.json';
 import exportsBefore from './fixtures/r29-exports.json';
@@ -13,7 +14,9 @@ import * as shuttleExports from '../src/render/shuttle';
 import * as flightExports from '../src/render/flightPresentation';
 import { skyriverQualityFor, SkyriverQualityTier } from '../src/render/scene';
 import { createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
-import { createSkyriverShuttle, SHUTTLE_NOZZLE_ROOTS_LOCAL } from '../src/render/shuttle';
+import { vehicleDefinition } from '../src/render/vehicles/vehicleCatalog';
+import { VEHICLE_FINISH_GLSL } from '../src/render/vehicles/vehicleFinish';
+import { createSkyriverShuttle, SHUTTLE_NOZZLE_ROOTS_LOCAL, SHUTTLE_WING_TIPS_LOCAL } from '../src/render/shuttle';
 import { createSkyriverVolumetricEnvironment } from '../src/render/volumetricLight';
 import { SKYRIVER_TRIM_SOURCE_COEFFICIENTS, skyriverLinearLuminance, skyriverScatterResponse } from '../src/render/renderLightSet';
 import type { SkyriverLightSource, SkyriverTrimSourceTermId } from '../src/render/city';
@@ -176,41 +179,42 @@ function hotTriangles(g: THREE.BufferGeometry): string[] {
   }
   return records.sort();
 }
-interface IndexedRayHit {
+interface GeometryRayHit {
   readonly distance: number;
   readonly point: THREE.Vector3;
   readonly colours: readonly (readonly number[])[];
+  readonly parts: readonly number[];
 }
-function nearestIndexedHit(g: THREE.BufferGeometry, origin: THREE.Vector3): IndexedRayHit | null {
+function nearestGeometryHit(g: THREE.BufferGeometry, origin: THREE.Vector3): GeometryRayHit | null {
   const p = g.getAttribute('position'), c = g.getAttribute('color'), index = g.index;
-  if (index === null) throw new Error('R29_INDEXED_NOZZLE_GEOMETRY_MISSING');
+  const cornerCount = index?.count ?? p.count;
   const ray = new THREE.Ray(origin, new THREE.Vector3(0, 0, 1));
   const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), point = new THREE.Vector3();
-  let nearest: IndexedRayHit | null = null;
-  for (let at = 0; at < index.count; at += 3) {
-    const ids = [index.getX(at), index.getX(at + 1), index.getX(at + 2)];
+  let nearest: GeometryRayHit | null = null;
+  for (let at = 0; at < cornerCount; at += 3) {
+    const ids = [0, 1, 2].map(offset => index ? index.getX(at + offset) : at + offset);
     a.fromBufferAttribute(p, ids[0]!); b.fromBufferAttribute(p, ids[1]!); d.fromBufferAttribute(p, ids[2]!);
     // The real hull material is DoubleSide. Both triangle directions can occlude the core.
     if (ray.intersectTriangle(a, b, d, false, point) === null) continue;
     const distance = origin.distanceTo(point);
     if (nearest !== null && nearest.distance <= distance) continue;
-    nearest = { distance, point: point.clone(), colours: ids.map(i => [c.getX(i), c.getY(i), c.getZ(i)]) };
+    nearest = { distance, point: point.clone(), colours: ids.map(i => [c.getX(i), c.getY(i), c.getZ(i)]),
+      parts: ids.map(i => g.getAttribute('aPart').getX(i)) };
   }
   return nearest;
 }
 
 function checkTriangles(g: THREE.BufferGeometry): void {
   const p = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color');
-  expect(g.index).not.toBeNull();
   expect(n.count).toBe(p.count);
   expect(c.count).toBe(p.count);
   for (const attr of [p, n, c]) expect(Array.from(attr.array).every(Number.isFinite)).toBe(true);
-  const index = g.index!;
-  expect(index.count % 3).toBe(0);
+  const index = g.index, cornerCount = index?.count ?? p.count;
+  expect(cornerCount % 3).toBe(0);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
   const cross = new THREE.Vector3(), normal = new THREE.Vector3();
-  for (let at = 0; at < index.count; at += 3) {
-    const ids = [index.getX(at), index.getX(at + 1), index.getX(at + 2)];
+  for (let at = 0; at < cornerCount; at += 3) {
+    const ids = [0, 1, 2].map(offset => index ? index.getX(at + offset) : at + offset);
     for (const i of ids) { expect(Number.isInteger(i)).toBe(true); expect(i).toBeGreaterThanOrEqual(0); expect(i).toBeLessThan(p.count); }
     a.fromBufferAttribute(p, ids[0]!); b.fromBufferAttribute(p, ids[1]!); d.fromBufferAttribute(p, ids[2]!);
     cross.crossVectors(b.sub(a), d.sub(a));
@@ -240,7 +244,7 @@ describe('R29 independent vehicle and presentation contracts', () => {
    * This supersedes the pre-R29 law "keeps steady camera endpoints equal to the frozen
    * pre-R29 rig in both modes". That law called writeCameraPose with four arguments, so the
    * rig fell back to its named no-solid planning path and swept nothing. The successor passes
-   * the component set as argument five. It passes the real hull reach as argument six.
+   * the component set as argument five. It passes the declared historical hull reach as argument six.
    * Both arguments are required. Each endpoint includes the real contact back-off.
    *
    * All 64 samples and the whole seed, start mode, tick and boost cohort are retained, and
@@ -248,14 +252,15 @@ describe('R29 independent vehicle and presentation contracts', () => {
    * themselves, never a broad-phase AABB: the fixture carries a digest of the exact rows, and
    * this test rebuilds that digest from config.boxes.
    */
-  it('keeps all 64 steady camera endpoints equal to the D2 full-authority rig in both modes', () => {
+  it('keeps all 64 historical camera endpoints with their declared original hull framing', () => {
+    const historicalHullReachM = cameraBaseline.framingArgument.value;
     expect(cameraBaseline.samples).toHaveLength(64);
     expect(new Set(cameraBaseline.samples.map(sample => sample.flight.mode))).toEqual(new Set([0, 1]));
     expect(cameraBaseline.authorityArgument).toEqual({
       index: 5, name: 'authority', value: 'config.boxes', type: 'readonly SkyriverSolidComponent[]', required: true,
     });
     expect(cameraBaseline.framingArgument).toEqual({
-      index: 6, name: 'hullReachM', value: cameraHullReachM, source: 'createSkyriverShuttle().hullReachM',
+      index: 6, name: 'hullReachM', value: historicalHullReachM, source: 'createSkyriverShuttle().hullReachM',
       type: 'number', required: true,
       planningPath: { authority: 'SKYRIVER_CAMERA_NO_SOLID_PLANNING', hullReachM: 0 },
     });
@@ -284,14 +289,14 @@ describe('R29 independent vehicle and presentation contracts', () => {
       // The declared authority is exactly the rows this config holds.
       expect(sample.authority.argument, label).toBe(5);
       expect(sample.authority.source, label).toBe('createSkyriverSimConfig(seed, startMode).boxes');
-      expect(sample.framingArgument, `${label} real hull reach`).toEqual({
-        argument: 6, name: 'hullReachM', source: 'createSkyriverShuttle().hullReachM', value: cameraHullReachM,
+      expect(sample.framingArgument, `${label} historical hull reach`).toEqual({
+        argument: 6, name: 'hullReachM', source: 'createSkyriverShuttle().hullReachM', value: historicalHullReachM,
       });
       expect(sample.authority.componentCount, label).toBe(config.boxes.length);
       expect(boxesDigest(config.boxes), `${label} authority rows`).toBe(sample.authority.boxesSha256);
 
       const flight = { ...sample.flight, mode: fixtureMode(sample.flight.mode) };
-      const actual = writeCameraPose(createCameraPoseScratch(), flight, sample.camera, sample.effects, config.boxes, cameraHullReachM);
+      const actual = writeCameraPose(createCameraPoseScratch(), flight, sample.camera, sample.effects, config.boxes, historicalHullReachM);
       expect({ position: { x: actual.position.x, y: actual.position.y, z: actual.position.z },
         target: { x: actual.target.x, y: actual.target.y, z: actual.target.z },
         distance: actual.distance, fov: actual.fov, roll: actual.roll }, label).toEqual(sample.expected);
@@ -304,6 +309,36 @@ describe('R29 independent vehicle and presentation contracts', () => {
     }
     // The fifth argument must have force. A no-op authority would make this law the old one.
     expect(authorityChanged, 'the full authority must change at least one recorded pose').toBeGreaterThan(0);
+  });
+
+  it('derives current camera framing from the real mesh and full engine gimbal bounds', () => {
+    const shuttle = createSkyriverShuttle(), hull = shuttle.objects[0]! as THREE.Mesh;
+    try {
+      const p = hull.geometry.getAttribute('position'), engines = hull.geometry.getAttribute('aEngine');
+      const bounds = new THREE.Box3();
+      const point = new THREE.Vector3(), definition = vehicleDefinition('player');
+      expect(CLEARANCE_SHUTTLE_RADIUS_M).toBe(14);
+      for (let i = 0; i < p.count; i += 1) {
+        point.fromBufferAttribute(p, i);
+        bounds.expandByPoint(point);
+        expect(point.length()).toBeLessThan(14);
+      }
+      for (const [index, side] of ([-1, 1] as const).entries()) {
+        const joint = new THREE.Vector3(...definition.anchors.rearJoints[index]!);
+        const ids = Array.from({ length: p.count }, (_, i) => i).filter(i => engines.getX(i) === side);
+        expect(ids.length).toBeGreaterThan(100);
+        const radius = Math.max(...ids.map(i => point.fromBufferAttribute(p, i).distanceTo(joint)));
+        expect(joint.length() + radius).toBeLessThan(14);
+        bounds.union(new THREE.Sphere(joint, radius).getBoundingBox(new THREE.Box3()));
+      }
+      const expected = { minX: bounds.min.x, minY: bounds.min.y, minZ: bounds.min.z,
+        maxX: bounds.max.x, maxY: bounds.max.y, maxZ: bounds.max.z };
+      expect(shuttle.hullBound).toEqual(expected);
+      const reach = Math.hypot(Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)),
+        Math.max(Math.abs(bounds.min.y), Math.abs(bounds.max.y)), Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z)));
+      expect(shuttle.hullReachM).toBeCloseTo(reach, 12);
+      expect(cameraHullReachM).toBe(shuttle.hullReachM);
+    } finally { shuttle.dispose(); }
   });
 
   // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
@@ -518,7 +553,7 @@ describe('R29 independent vehicle and presentation contracts', () => {
     }
   });
 
-  it('keeps indexed triangles, old lamp records, bounds and draw roles on the actual meshes', () => {
+  it('keeps current fleet triangles, emissive records, bounds and draw roles on the actual meshes', () => {
     const traffic = createSkyriverTraffic({ seed: 424242, quality: TRAFFIC_QUALITY_TIERS.high, maxImpostors: 20000 });
     const shuttle = createSkyriverShuttle();
     try {
@@ -531,17 +566,16 @@ describe('R29 independent vehicle and presentation contracts', () => {
         const mesh = meshes.find(m => m.name === before.name)!;
         expect(mesh, before.name).toBeDefined();
         checkTriangles(mesh.geometry);
-        const actualHot = hotTriangles(mesh.geometry);
-        if (before.name === 'skyriver.shuttle.hull') {
-          const retained = before.emissiveTriangles.filter(record => !record.includes(',0.8999999761581421,1.2999999523162842,2'));
-          expect(retained).toHaveLength(48);
-          for (const record of retained) expect(actualHot).toContain(record);
-          expect(actualHot).toHaveLength(72);
-        } else expect(actualHot, before.name).toEqual(before.emissiveTriangles);
+        const current = fleetMeshes.find(row => row.name === before.name)!;
+        expect(current).toBeDefined();
+        expect(mesh.geometry.getAttribute('position').count).toBe(current.vertices);
+        expect(mesh.geometry.index !== null).toBe(current.indexed);
+        expect((mesh.geometry.index?.count ?? mesh.geometry.getAttribute('position').count) / 3).toBe(current.triangles);
+        expect(current.triangles).toBeLessThanOrEqual(before.name === 'skyriver.shuttle.hull' ? 3602 : 800);
+        expect(hotTriangles(mesh.geometry), before.name).toEqual(current.emissiveTriangles);
         mesh.geometry.computeBoundingBox();
         const bounds = [...mesh.geometry.boundingBox!.min.toArray(), ...mesh.geometry.boundingBox!.max.toArray()];
-        if (before.name === 'skyriver.shuttle.hull') expect(bounds).toEqual([-4.15, -1.08, -6.11, 4.15, 1.72, 8.15].map(Math.fround));
-        else bounds.forEach((x, i) => expect(x, before.name).toBeCloseTo(before.bounds[i]!, 5));
+        bounds.forEach((x, i) => expect(x, before.name).toBeCloseTo(current.bounds[i]!, 5));
         expect(skyriverDeclaredStageRole(mesh)).toBe(before.role);
         const material = mesh.material as THREE.Material;
         expect(material.type).toBe(before.materialType);
@@ -552,19 +586,21 @@ describe('R29 independent vehicle and presentation contracts', () => {
     } finally { traffic.dispose(); shuttle.dispose(); }
   });
 
-  it('keeps smooth glass reflection normals separate from winding and inside the existing clearance sphere', () => {
+  it('keeps planar fleet glass normals aligned with actual faces inside the existing clearance sphere', () => {
     const shuttle = createSkyriverShuttle(), hull = shuttle.objects[0]! as THREE.Mesh;
     try {
       const g = hull.geometry, p = g.getAttribute('position'), n = g.getAttribute('normal');
-      const reflection = g.getAttribute('aSurfaceNormal'), glass = g.getAttribute('aGlass'), index = g.index!;
+      const reflection = g.getAttribute('aSurfaceNormal'), glass = g.getAttribute('aGlass'), index = g.index;
+      const cornerCount = index?.count ?? p.count;
       expect(reflection.count).toBe(p.count); expect(glass.count).toBe(p.count);
       const sums = new Map<string, THREE.Vector3>();
       const key = (i: number) => [p.getX(i), p.getY(i), p.getZ(i)].join(',');
       const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+      let glassCount = 0;
       let smoothCount = 0;
       let roofSmoothCount = 0;
-      for (let at = 0; at < index.count; at += 3) {
-        const ids = [index.getX(at), index.getX(at + 1), index.getX(at + 2)];
+      for (let at = 0; at < cornerCount; at += 3) {
+        const ids = [0, 1, 2].map(offset => index ? index.getX(at + offset) : at + offset);
         if (glass.getX(ids[0]!) !== 1) continue;
         a.fromBufferAttribute(p, ids[0]!); b.fromBufferAttribute(p, ids[1]!); c.fromBufferAttribute(p, ids[2]!);
         const cross = new THREE.Vector3().crossVectors(b.sub(a), c.sub(a));
@@ -575,9 +611,11 @@ describe('R29 independent vehicle and presentation contracts', () => {
       for (let i = 0; i < p.count; i += 1) {
         expect(Math.hypot(p.getX(i), p.getY(i), p.getZ(i))).toBeLessThan(CLEARANCE_SHUTTLE_RADIUS_M);
         expect([0, 1]).toContain(glass.getX(i));
+        expect(glass.getX(i)).toBe(g.getAttribute('aPart').getX(i) === 2 ? 1 : 0);
         const actual = new THREE.Vector3().fromBufferAttribute(reflection, i);
         expect(actual.length()).toBeCloseTo(1, 5);
         if (glass.getX(i) === 1) {
+          glassCount += 1;
           const expected = sums.get(key(i))!.clone().normalize();
           expect(actual.distanceTo(expected)).toBeLessThan(2e-6);
           if (actual.distanceTo(new THREE.Vector3().fromBufferAttribute(n, i)) > 0.01) smoothCount += 1;
@@ -585,18 +623,22 @@ describe('R29 independent vehicle and presentation contracts', () => {
           roofSmoothCount += 1;
         }
       }
-      expect(smoothCount).toBeGreaterThan(100);
-      expect(roofSmoothCount).toBeGreaterThan(40);
+      // Six glass panes use two triangles per pane.
+      expect(glassCount).toBe(6 * 2 * 3);
+      expect(smoothCount).toBe(0);
+      expect(roofSmoothCount).toBe(0);
       const material = hull.material as THREE.MeshBasicMaterial;
+      expect(material.customProgramCacheKey()).toBe('skyriver-shuttle-planar-finish-v3');
       const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader, uniforms: {} };
       Reflect.apply(material.onBeforeCompile, material, [shader, null]);
       expect(shader.vertexShader).toContain('aSurfaceNormal');
+      expect(shader.fragmentShader).toContain(VEHICLE_FINISH_GLSL);
       expect(shader.fragmentShader).toContain('uniform vec3 uPickupColor[8];');
       expect(shader.fragmentShader).toContain('diffuseColor.rgb += pickup;');
       expect(shader.fragmentShader).toContain('localAreaLight( uPickupPosition[i].w, distanceM )');
       expect(shader.fragmentShader).toContain('fixtureSurfaceLight( vGlassWorldPosition, pickupNormal )');
       expect(shader.fragmentShader).toContain('uniform vec4 uTrafficLampPos[4];');
-      expect(shader.fragmentShader).toContain('diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep + rainGlint;');
+      expect(shader.fragmentShader).toContain('diffuseColor.rgb += roofEnv + tailBounce + fixturePool + trafficSweep;');
       expect(shader.fragmentShader).toContain('skyriverVolumetricAreaResponse( uPickupPosition[i].w, distanceM )');
       expect(shader.fragmentShader).toContain('skyriverSurfaceHazeColor(');
       const count = Reflect.get(shader.uniforms, 'uPickupCount') as { value: number };
@@ -606,54 +648,68 @@ describe('R29 independent vehicle and presentation contracts', () => {
     } finally { shuttle.dispose(); }
   });
 
-  it('shows each emissive throat before any dark rear cap and retains its surrounding collar', () => {
+  it('shows each blue engine core through the rear annulus and retains its metal collar', () => {
     const shuttle = createSkyriverShuttle(), hull = shuttle.objects[0]! as THREE.Mesh;
     try {
-      for (const [x, y, z] of SHUTTLE_NOZZLE_ROOTS_LOCAL) {
-        const origin = new THREE.Vector3(x, y, z - 20);
-        const core = nearestIndexedHit(hull.geometry, origin);
-        expect(core, `No throat hit at x=${x}`).not.toBeNull();
-        expect(core!.point.z).toBeCloseTo(-6.063, 6);
-        for (const rgb of core!.colours) {
-          expect(Math.max(...rgb), `Dark cap is the first hit at ${core!.point.toArray()}`).toBeGreaterThan(1);
-          expect(rgb[0]).toBeGreaterThan(rgb[1]!); expect(rgb[1]).toBeGreaterThan(rgb[2]!);
-          [1.5, 0.32, 0.07].forEach((channel, i) => expect(rgb[i]).toBeCloseTo(channel, 6));
+      const p = hull.geometry.getAttribute('position'), engines = hull.geometry.getAttribute('aEngine');
+      for (const [engine, root] of SHUTTLE_NOZZLE_ROOTS_LOCAL.entries()) {
+        const side = engine === 0 ? -1 : 1;
+        const ids = Array.from({ length: p.count }, (_, i) => i).filter(i => engines.getX(i) === side);
+        const mouthZ = Math.min(...ids.map(i => p.getZ(i)));
+        const mouth = ids.filter(i => Math.abs(p.getZ(i) - mouthZ) < 1e-6);
+        const radius = Math.max(...mouth.map(i => Math.hypot(p.getX(i) - root[0], p.getY(i) - root[1])));
+        expect(radius).toBeGreaterThan(0.2); expect(radius).toBeLessThan(0.6);
+        for (const offset of [-0.25, 0.25]) {
+          const core = nearestGeometryHit(hull.geometry, new THREE.Vector3(root[0] + radius * offset, root[1], mouthZ - 20));
+          expect(core).not.toBeNull();
+          expect(core!.parts).toEqual([6, 6, 6]);
+          expect(core!.point.z).toBeGreaterThan(mouthZ);
+          for (const rgb of core!.colours) {
+            expect(rgb[2]).toBeGreaterThan(rgb[1]!); expect(rgb[1]).toBeGreaterThan(rgb[0]!);
+            expect(rgb[0]).toBeGreaterThan(0);
+          }
         }
-        for (const [dx, dy] of [[-0.6, 0], [0.6, 0], [0, -0.3], [0, 0.3]]) {
-          const collar = nearestIndexedHit(hull.geometry, new THREE.Vector3(x + dx!, y + dy!, z - 20));
-          expect(collar, `No collar hit at ${x + dx!},${y + dy!}`).not.toBeNull();
-          expect(collar!.point.z).toBeCloseTo(-6.11, 6);
+        for (const [dx, dy] of [[-0.9, 0], [0.9, 0], [0, -0.9], [0, 0.9]]) {
+          const collar = nearestGeometryHit(hull.geometry, new THREE.Vector3(root[0] + radius * dx!, root[1] + radius * dy!, mouthZ - 20));
+          expect(collar).not.toBeNull();
+          expect(collar!.point.z).toBeCloseTo(mouthZ, 6);
+          expect(collar!.parts).toEqual([5, 5, 5]);
           for (const rgb of collar!.colours) expect(Math.max(...rgb)).toBeLessThan(0.9);
         }
       }
     } finally { shuttle.dispose(); }
   });
 
-  it('keeps physical nozzle roots inside their pod and welds the slowed pose to the drawn hull', () => {
-    expect(SHUTTLE_NOZZLE_ROOTS_LOCAL).toEqual([[-2.05, -0.42, -6.1], [2.05, -0.42, -6.1]]);
+  it('centres physical engine mouths on their joint axes and welds wing streams to the drawn hull', () => {
     const sample = baseline.samples.find(s => s.seed === 424242 && s.tick === 1200)!;
     const pose = initializedPresenter(sample.seed).present(frame(sample), 1);
     const shuttle = createSkyriverShuttle();
     const hull = shuttle.objects[0]! as THREE.Mesh;
     const p = hull.geometry.getAttribute('position');
     try {
-      for (const root of SHUTTLE_NOZZLE_ROOTS_LOCAL) {
-        const xs: number[] = [], ys: number[] = [], zs: number[] = [];
-        for (let i = 0; i < p.count; i += 1) {
-          const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-          if (Math.abs(x - root[0]) <= 0.9 && z < -5.5) { xs.push(x); ys.push(y); zs.push(z); }
-        }
-        expect(xs.length).toBeGreaterThan(0);
-        for (const [axis, centre] of [[xs, root[0]], [ys, root[1]], [zs, root[2]]] as const) {
-          expect(Math.min(...axis)).toBeLessThanOrEqual(centre + 1e-6);
-          expect(Math.max(...axis)).toBeGreaterThanOrEqual(centre - 1e-6);
-        }
+      const engines = hull.geometry.getAttribute('aEngine');
+      const definition = vehicleDefinition('player');
+      expect(SHUTTLE_NOZZLE_ROOTS_LOCAL).toEqual(definition.anchors.rearRoots);
+      for (const [engine, root] of SHUTTLE_NOZZLE_ROOTS_LOCAL.entries()) {
+        const side = engine === 0 ? -1 : 1;
+        const ids = Array.from({ length: p.count }, (_, i) => i).filter(i => engines.getX(i) === side);
+        expect(ids.length).toBeGreaterThan(100);
+        const mouthZ = Math.min(...ids.map(i => p.getZ(i)));
+        const mouth = ids.filter(i => Math.abs(p.getZ(i) - mouthZ) < 1e-6);
+        const xs = mouth.map(i => p.getX(i)), ys = mouth.map(i => p.getY(i));
+        const measured = new THREE.Vector3((Math.min(...xs) + Math.max(...xs)) / 2,
+          (Math.min(...ys) + Math.max(...ys)) / 2, mouthZ);
+        expect(measured.distanceTo(new THREE.Vector3(...root))).toBeLessThan(1e-6);
+        const joint = new THREE.Vector3(...definition.anchors.rearJoints[engine]!);
+        const axis = measured.clone().sub(joint).normalize();
+        expect(axis.x).toBeCloseTo(0, 6); expect(axis.y).toBeCloseTo(0, 6); expect(axis.z).toBeCloseTo(-1, 6);
+        expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(Math.max(...ys) - Math.min(...ys), 6);
       }
       shuttle.setPose(pose.x, pose.y, pose.z, pose.yaw, pose.pitch * SHUTTLE_DRAW_PITCH_SHARE, pose.roll);
       hull.updateMatrixWorld(true);
       const wake = createWorldWakeSamples(); sampleWorldWake(pose, 7.25, wake);
       for (let nozzle = 0; nozzle < 2; nozzle += 1) {
-        const v = new THREE.Vector3(...SHUTTLE_NOZZLE_ROOTS_LOCAL[nozzle]!).applyMatrix4(hull.matrixWorld);
+        const v = new THREE.Vector3(...SHUTTLE_WING_TIPS_LOCAL[nozzle]!).applyMatrix4(hull.matrixWorld);
         const centers = nozzle === 0 ? wake.leftCenters : wake.rightCenters;
         [v.x, v.y, v.z].forEach((x, i) => expect(centers[i]).toBe(Math.fround(x)));
       }
@@ -891,13 +947,20 @@ describe('R29 independent vehicle and presentation contracts', () => {
       const carMesh = traffic.objects[0] as THREE.InstancedMesh;
       expect(carMesh).toBeDefined();
       const material = carMesh.material as THREE.MeshBasicMaterial;
-      expect(material.customProgramCacheKey()).toBe('skyriver-hull-individuality-v11');
+      expect(material.customProgramCacheKey()).toBe('skyriver-hull-planar-finish-v14');
       const shader = {
         vertexShader: THREE.ShaderLib.basic.vertexShader,
         fragmentShader: THREE.ShaderLib.basic.fragmentShader,
         uniforms: {} as Record<string, { value: unknown }>,
       };
       Reflect.apply(material.onBeforeCompile, material, [shader, null]);
+      expect(shader.vertexShader).toContain('float fixedLamp = (1.0-step(.25,abs(aPart-4.0)))');
+      expect(shader.vertexShader).toContain('+(1.0-step(.25,abs(aPart-7.0)))');
+      expect(shader.vertexShader).toContain('trafficIdentityDeform(aAppearance, transformed, min(fixedLamp,1.0), aCabin)');
+      expect(shader.fragmentShader).toContain(VEHICLE_FINISH_GLSL);
+      expect(shader.fragmentShader).toContain('VehicleFinishSample carFinish = vehicleFinish(');
+      expect(shader.vertexShader).toContain('attribute float aCabin;');
+      expect(shader.fragmentShader.split('vec3 vehiclePaintPalette(')).toHaveLength(2);
       expect(shader.uniforms.uFixtureOrigin).toBe(fixtureLights.uFixtureOrigin);
       expect(shader.uniforms.uFixtureAxis).toBe(fixtureLights.uFixtureAxis);
       expect(shader.uniforms.uEnvDistrictTint).toBe(env.uniforms.uEnvDistrictTint);
@@ -906,12 +969,12 @@ describe('R29 independent vehicle and presentation contracts', () => {
       expect(shader.fragmentShader).toContain('float skyriverSurfacePhaseHG(');
       expect(shader.fragmentShader).toContain('vec3 fixtureSurfaceLight(');
 
-      // Verify searchlight wrap and district haze rim are inside the clearcoatFade > 0.001 gate:
-      const gateIdx = shader.fragmentShader.indexOf('if (vTrafficLamp < 0.5 && clearcoatFade > 0.001) {');
+      // Check that body light and haze stay inside the distance gate.
+      const gateIdx = shader.fragmentShader.indexOf('if (vTrafficLamp < 0.5 && vTrafficGlass < 0.5 && clearcoatFade > 0.001) {');
       expect(gateIdx).toBeGreaterThan(-1);
       const gatedSlice = shader.fragmentShader.slice(gateIdx);
-      expect(gatedSlice).toContain('fixtureSurfaceLight(vTrafficWorld, carNormal) * uEnvBeamGain');
-      expect(gatedSlice).toContain('uEnvDistrictTint * (uEnvScatterGain');
+      expect(gatedSlice).toMatch(/fixtureSurfaceLight\(vTrafficWorld,\s*carNormal\)\s*\*\s*surfaceAlbedo\s*\*\s*uEnvBeamGain/);
+      expect(gatedSlice).toMatch(/uEnvDistrictTint\s*\*\s*surfaceAlbedo\s*\*\s*\(uEnvScatterGain/);
     } finally {
       traffic.dispose();
     }

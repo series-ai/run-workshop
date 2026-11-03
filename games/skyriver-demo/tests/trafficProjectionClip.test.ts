@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { Frustum, Mesh, PerspectiveCamera, ShaderMaterial, Vector3, Vector4 } from 'three';
+import { Frustum, Mesh, PerspectiveCamera, ShaderMaterial, Vector3, Vector4, Matrix4 } from 'three';
 import {
   trafficClipKernelFraction, trafficClipPolygon, trafficClipSegment, trafficProjectionNear, trafficProjectClippedVertex,
   type TrafficClipVertex,
 } from '../src/render/trafficProjection';
-import { evaluateSameCarTrafficAppearance, projectTrafficLampKernel,
+import { evaluateSameCarTrafficAppearance, projectTrafficLampKernel, projectTrafficEngineRoot,
   type SameCarTrafficAppearanceInput, type TrafficCameraProjection } from '../src/render/trafficAppearanceModel';
 import { createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
+import { vehicleDefinition, TRAFFIC_VEHICLE_IDS } from '../src/render/vehicles/vehicleCatalog';
+import { TRAFFIC_APPEARANCE_PROFILES } from '../src/render/trafficAppearance';
 import { lampSupportCss } from './support/flyerContinuityMatrix';
 
 function vertex(x: number, y: number, z: number, u: number, v: number): TrafficClipVertex {
@@ -220,19 +222,22 @@ describe('R44 group-bound halo limit at a physical corner contact', () => {
   });
 
   it('keeps each physical anchor cut in its original kernel coordinates', () => {
-    const nx = 0.1 / 1.62, ny = 0.1 / 0.3;
+    const lamp = TRAFFIC_APPEARANCE_PROFILES[0]!.front;
+    const halfWidth = (lamp.centreXM + lamp.widthM / 2) * 2, halfHeight = lamp.heightM;
+    const depthSlope = Math.min(0.1, halfHeight / 4);
+    const nx = depthSlope / halfWidth, ny = depthSlope / halfHeight;
     const normal = new Vector3(nx, ny, Math.sqrt(1 - nx * nx - ny * ny));
     const camera = new PerspectiveCamera(62, 1280 / 720, 1, 10000);
     camera.lookAt(normal.clone().negate());
     const frame = cameraFrame(camera);
-    const offset = 0.015;
+    const offset = depthSlope * 0.15;
     const group = normal.clone().multiplyScalar(-1 + offset);
     const projected = projectTrafficLampKernel({ typeIndex: 0, side: 'head', physicalScale: 2,
-      position: [group.x, group.y + 0.08, group.z - 5.22], direction: [0, 0, 1], bankRadians: 0, camera: frame });
+      position: [group.x, group.y - lamp.yM * 2, group.z - lamp.zM * 2], direction: [0, 0, 1], bankRadians: 0, camera: frame });
     const rows = [
-      { segment: projected.sourceAnchorSegments.right, axis: new Vector3(1, 0, 0), half: 0.5, slope: nx, kernelAxis: 0 },
-      { segment: projected.sourceAnchorSegments.up, axis: new Vector3(0, 1, 0), half: 0.3, slope: ny, kernelAxis: 1 },
-      { segment: projected.sourceAnchorSegments.pair, axis: new Vector3(1, 0, 0), half: 1.12, slope: nx, kernelAxis: 0 },
+      { segment: projected.sourceAnchorSegments.right, axis: new Vector3(1, 0, 0), half: lamp.widthM, slope: nx, kernelAxis: 0 },
+      { segment: projected.sourceAnchorSegments.up, axis: new Vector3(0, 1, 0), half: lamp.heightM, slope: ny, kernelAxis: 1 },
+      { segment: projected.sourceAnchorSegments.pair, axis: new Vector3(1, 0, 0), half: lamp.centreXM * 2, slope: nx, kernelAxis: 0 },
     ];
     for (const { segment, axis, half, slope, kernelAxis } of rows) {
       expect(segment).not.toBeNull();
@@ -246,15 +251,16 @@ describe('R44 group-bound halo limit at a physical corner contact', () => {
         kernel: kernelAxis === 0 ? [cutCoordinate, 0] : [0, cutCoordinate] });
       expect(segment[1].view[2]).toBeCloseTo(-camera.near, 12);
     }
-    expect(projected.physicalCenterView[2]).toBeCloseTo(-0.985, 12);
+    expect(projected.physicalCenterView[2]).toBeCloseTo(-camera.near + offset, 12);
     expect(projected.centerView[2]).toBeCloseTo(-1, 12);
   });
 
   // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
   it('reduces the halo gain to zero with the known triangle fraction and no reversal', () => {
-    // The unchanged cab head group has half-width 1.62 m and half-height 0.3 m at scale 2.
-    const depthSlope = 0.1;
-    const nx = depthSlope / 1.62, ny = depthSlope / 0.3;
+    const lamp = TRAFFIC_APPEARANCE_PROFILES[0]!.front;
+    const halfWidth = (lamp.centreXM + lamp.widthM / 2) * 2, halfHeight = lamp.heightM;
+    const depthSlope = Math.min(0.1, halfHeight / 4);
+    const nx = depthSlope / halfWidth, ny = depthSlope / halfHeight;
     const normal = new Vector3(nx, ny, Math.sqrt(1 - nx * nx - ny * ny));
     const camera = new PerspectiveCamera(62, 1280 / 720, 1, 10000);
     camera.lookAt(normal.clone().negate());
@@ -263,7 +269,7 @@ describe('R44 group-bound halo limit at a physical corner contact', () => {
     for (const cornerDistance of [4, 3, 2, 1, 0.5, 0.1, 0.01, 0.001, 0, -0.001]) {
       const group = normal.clone().multiplyScalar(-1 + depthSlope * (2 - cornerDistance));
       const projected = projectTrafficLampKernel({ typeIndex: 0, side: 'head', physicalScale: 2,
-        position: [group.x, group.y + 0.08, group.z - 5.22], direction: [0, 0, 1],
+        position: [group.x, group.y - lamp.yM * 2, group.z - lamp.zM * 2], direction: [0, 0, 1],
         bankRadians: 0, camera: frame });
       // A corner triangle has two UV legs of length cornerDistance in the original area-four domain.
       const fraction = cornerDistance <= 0 ? 0 : cornerDistance <= 2 ? cornerDistance ** 2 / 8
@@ -304,6 +310,49 @@ describe('R44 trail source independent of the clipped lamp halo', () => {
     }
   });
 
+  it('starts both exhausts at independently measured real engine mouths through bank and scale', () => {
+    const traffic = createSkyriverTraffic({ seed: 424242, quality: TRAFFIC_QUALITY_TIERS.low, maxImpostors: 8 });
+    const camera = new PerspectiveCamera(62, 1280 / 720, 0.1, 10000);
+    camera.position.set(3, 4, 10); camera.lookAt(20, 10, -200); camera.updateMatrixWorld(true);
+    const forward = new Vector3(0.3, 0.12, 1).normalize();
+    const right = new Vector3(forward.z, 0, -forward.x).normalize(), up = new Vector3().crossVectors(forward, right);
+    try {
+      for (const [typeIndex, id] of TRAFFIC_VEHICLE_IDS.entries()) {
+        const object = traffic.objects.find(candidate => candidate.name === 'skyriver.traffic.' + id);
+        if (!(object instanceof Mesh)) throw new Error('FLEET_ENGINE_HULL_MISSING:' + id);
+        const p = object.geometry.getAttribute('position'), engines = object.geometry.getAttribute('aEngine');
+        const mouths = ([-1, 1] as const).map(side => {
+          const ids = Array.from({ length: p.count }, (_, i) => i).filter(i => engines.getX(i) === side);
+          expect(ids.length).toBeGreaterThan(0);
+          const z = Math.min(...ids.map(i => p.getZ(i)));
+          const rim = ids.filter(i => Math.abs(p.getZ(i) - z) < 1e-6);
+          const xs = rim.map(i => p.getX(i)), ys = rim.map(i => p.getY(i));
+          const center = new Vector3((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, z);
+          expect(Math.abs(center.z)).toBeGreaterThan(Math.abs(TRAFFIC_APPEARANCE_PROFILES[typeIndex]!.rear.zM));
+          return center;
+        });
+        for (const scale of [1, 2, 6]) for (const bank of [-0.27, 0.19]) for (const identitySeed of [0, 0.37, 0.999]) {
+          const value = { ...input([20, 10, -200], camera, 8), typeIndex, sizeScale: scale, identitySeed,
+            bankRadians: bank, direction: [forward.x, forward.y, forward.z] as const };
+          const matrix = new Matrix4().makeBasis(right, up, forward).multiply(new Matrix4().makeRotationZ(bank))
+            .scale(new Vector3(scale, scale, scale)).setPosition(...value.position);
+          const output = evaluateSameCarTrafficAppearance(value);
+          expect(output.streak.trail).toBe(output.streak.trails[0]);
+          expect(output.streak.trails).toHaveLength(2);
+          for (const [index, side] of ([-1, 1] as const).entries()) {
+            const world = mouths[index]!.clone().applyMatrix4(matrix);
+            const view = world.clone().applyMatrix4(camera.matrixWorldInverse);
+            const actual = projectTrafficEngineRoot(value, side);
+            expect(new Vector3(...actual.world).distanceTo(world)).toBeLessThan(2e-6);
+            expect(new Vector3(actual.view[0], actual.view[1], actual.view[2]).distanceTo(view)).toBeLessThan(2e-6);
+            const start = output.streak.trails[index]!.physicalStartView;
+            expect(new Vector3(start[0], start[1], start[2]).distanceTo(view)).toBeLessThan(2e-6);
+          }
+        }
+      }
+    } finally { traffic.dispose(); }
+  });
+
   it('keeps source gain fixed when only the actual focal zoom changes the lamp floor gain', () => {
     const gains: number[] = [], lampGains: number[] = [];
     for (const zoom of [0.1, 1, 4]) {
@@ -325,10 +374,12 @@ describe('R44 trail source independent of the clipped lamp halo', () => {
   it('keeps trail frustum eligibility when the lamp is behind near and its world wake crosses near', () => {
     const camera = new PerspectiveCamera(115, 1280 / 720, 0.1, 10000);
     // Declared source presence is held at one. This control does not prove live hull admission.
-    const value = input([35, -0.2, 4.92], camera, 8);
+    const rear = TRAFFIC_APPEARANCE_PROFILES[0]!.rear;
+    const root = vehicleDefinition('cab').anchors.rearRoots[0];
+    const value = input([35 - root[0] * 2, -root[1] * 2, 0.5 - root[2] * 2], camera, 8);
     const lamp = projectTrafficLampKernel({ position: value.position, direction: value.direction,
       bankRadians: 0, typeIndex: 0, physicalScale: 2, side: 'tail', camera: value.camera });
-    expect(lamp.physicalCenterView[2]).toBeCloseTo(0.5, 12);
+    expect(lamp.physicalCenterView[2]).toBeCloseTo(0.5 + (rear.zM - root[2]) * 2, 12);
     expect(lamp.clippedSourceVertices).toHaveLength(0);
     expect(0.5 - 5.25).toBeLessThan(-camera.near);
     const output = evaluateSameCarTrafficAppearance(value);
@@ -345,8 +396,9 @@ describe('R44 bounded proxy and native source integration', () => {
     for (const near of [0.1, 0.25, 1, 5]) {
       const camera = new PerspectiveCamera(62, 1280 / 720, near, 10000);
       const frame = cameraFrame(camera);
+      const lamp = TRAFFIC_APPEARANCE_PROFILES[0]!.front;
       const projected = projectTrafficLampKernel({ typeIndex: 0, side: 'head', physicalScale: 2,
-        position: [0, 0.08, -5.22 - near / 2], direction: [0, 0, 1], bankRadians: 0, camera: frame });
+        position: [0, -lamp.yM * 2, -lamp.zM * 2 - near / 2], direction: [0, 0, 1], bankRadians: 0, camera: frame });
       expect(projected.centerView[2]).toBeCloseTo(-near, 12);
       const support = lampSupportCss(projected, frame);
       expect(support[0]).toBeCloseTo(1.3, 12);
@@ -368,7 +420,11 @@ describe('R44 bounded proxy and native source integration', () => {
         expect(source).toMatch(/trafficFiniteAnchor\(centre,\s*upV\s*\*\s*sourceHalfHeight,\s*vec2\(0\.0,\s*1\.0\)/);
         if (name.endsWith('.streaks')) {
           expect(source).toMatch(/if\s*\(!isTrail\s*&&\s*!lampVisible\)/);
-          expect(source).toMatch(/if\s*\(isTrail\)\s*\{\s*v0\s*=\s*viewMatrix\s*\*\s*vec4\(lamp,\s*1\.0\);\s*vPairOffset\s*=\s*vec2\(0\.0\);/);
+          const trailBranch = source.slice(source.indexOf('if (isTrail) {'), source.indexOf('} else {', source.indexOf('if (isTrail) {')));
+          expect(trailBranch).toContain('trafficVehicleAnchor(type,aLamp<4.5?-1.0:1.0,false)');
+          expect(trailBranch).toContain('lamp=aCarPos+(rightW*local.x+upW*local.y+dir*local.z)*scale;');
+          expect(trailBranch).toMatch(/v0\s*=\s*viewMatrix\s*\*\s*vec4\(lamp,\s*1\.0\);/);
+          expect(trailBranch).toMatch(/vPairOffset\s*=\s*vec2\(0\.0\);/);
           expect(source).toMatch(/if\s*\(!isTrail\)\s*vIntensity\s*\*=\s*lampGain;/);
         }
       }

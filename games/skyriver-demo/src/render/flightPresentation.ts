@@ -24,13 +24,15 @@ import {
   SKYRIVER_BOOST_FULL_SECONDS,
   SKYRIVER_BOOST_TAPER_SECONDS,
   skyriverTourArcMps,
+  MAX_CONTACT_PATH,
   type SkyriverFlight,
 } from '../sim/systemsCore';
 import {
   CANYON_LOOP_LENGTH_M, canyonBendApexes, unwarpCanyon, warpCanyon,
   type UnwarpOut, type WarpOut,
 } from './canyonWarp';
-import { SKYRIVER_ROOFLINE_MIN_M, SKYRIVER_SHOWCASE_BEND_V, SHUTTLE_NOZZLE_ROOTS_LOCAL, SHUTTLE_WAKE_SAMPLE_COUNT } from './flightConstants';
+import { SKYRIVER_ROOFLINE_MIN_M, SKYRIVER_SHOWCASE_BEND_V, SHUTTLE_WAKE_SAMPLE_COUNT } from './flightConstants';
+import { SHUTTLE_WING_TIPS_LOCAL } from './vehicles/playerVehicleAnchors';
 import {
   ROUTE_MAX_ALTITUDE_M,
   autopilotTrackPose,
@@ -47,6 +49,7 @@ import {
 // `flightPresentation` import of it keeps resolving.
 export { autopilotTrackPose, emptyTrackPose, type TrackPose } from './routeProfile';
 import { skyMath } from '../world/pinnedMath';
+import { SKYRIVER_PERIODIC_SPANS } from '../world/flightBounds';
 
 const TAU = Math.PI * 2;
 
@@ -87,9 +90,6 @@ export const SHUTTLE_WAKE_BOOST_WIDTH_M = 4.5;
 export const SHUTTLE_WAKE_TAIL_WIDTH_M = 0.5;
 /** Blend the transformed nozzle into exact route samples over a short weld region. */
 export const SHUTTLE_WAKE_WELD_BLEND_M = 15;
-const WAKE_TURBULENCE_CYCLES = 23;
-const WAKE_TURBULENCE_RATE = 2.7;
-const WAKE_TURBULENCE_M = 0.12;
 const WAKE_ROUTE_BLEND_MAX_OFFSET_M = 1;
 
 if (ROUTE_MAX_ALTITUDE_M > SKYRIVER_ROOFLINE_MIN_M - 200) {
@@ -155,6 +155,10 @@ export interface WorldWakeSamples {
   readonly freeCenters: Float32Array;
   readonly track: TrackPose;
   readonly roots: readonly [Float64Array, Float64Array];
+  readonly historyPoints: Float64Array;
+  readonly historyDistances: Float64Array;
+  readonly historyLeft: Float64Array;
+  readonly historyRight: Float64Array;
   lengthM: number;
   rootWidthM: number;
   tailWidthM: number;
@@ -225,170 +229,147 @@ export function createWorldWakeSamples(): WorldWakeSamples {
     freeCenters: new Float32Array(floats),
     track: emptyTrackPose(),
     roots: [new Float64Array(3), new Float64Array(3)],
+    historyPoints: new Float64Array((120 * (MAX_CONTACT_PATH + 1) + 1) * 3),
+    historyDistances: new Float64Array(120 * (MAX_CONTACT_PATH + 1) + 1),
+    historyLeft: new Float64Array((120 * (MAX_CONTACT_PATH + 1) + 1) * 3),
+    historyRight: new Float64Array((120 * (MAX_CONTACT_PATH + 1) + 1) * 3),
     lengthM: SHUTTLE_WAKE_CRUISE_LENGTH_M,
     rootWidthM: SHUTTLE_WAKE_CRUISE_WIDTH_M,
     tailWidthM: SHUTTLE_WAKE_TAIL_WIDTH_M,
   };
 }
 
-/**
- * Samples an analytic wake behind the presented pose. Autopilot points use the exact route mapping;
- * free flight uses the current forward tangent because past input is not available. The explicit
- * output buffer owns all scratch state, so rewinds and repeated calls need no frame history.
- */
-export function sampleWorldWake(pose: ShuttleWakePose, time: number, out: WorldWakeSamples): void {
+/** Transform both wing tips with the same YXZ order as the drawn hull. */
+function writeWingPair(
+  x: number, y: number, z: number, yawTurns: number, pitchTurns: number, rollTurns: number,
+  left: Float32Array | Float64Array, right: Float32Array | Float64Array, offset: number,
+): void {
+  const yaw = yawTurns * TAU, pitch = pitchTurns * TAU, roll = rollTurns * TAU;
+  const cp = skyMath.cos(pitch), sp = skyMath.sin(pitch), cy = skyMath.cos(yaw), sy = skyMath.sin(yaw);
+  const cr = skyMath.cos(roll), sr = skyMath.sin(roll);
+  for (let wing = 0; wing < 2; wing += 1) {
+    const point = SHUTTLE_WING_TIPS_LOCAL[wing]!;
+    const rzX = point[0] * cr - point[1] * sr, rzY = point[0] * sr + point[1] * cr;
+    const rxY = rzY * cp + point[2] * sp, rxZ = -rzY * sp + point[2] * cp;
+    const target = wing === 0 ? left : right;
+    target[offset] = x + rzX * cy + rxZ * sy;
+    target[offset + 1] = y + rxY;
+    target[offset + 2] = z - rzX * sy + rxZ * cy;
+  }
+}
+
+/** Past bank is derived from accepted heading. The current rendered bank is welded at the root. */
+function acceptedBank(state: SkyriverRenderState, out: WorldWakeSamples): number {
+  const flight = state.current.flight, weight = Math.max(0, Math.min(1, flight.freeWeight));
+  if(weight<1)autopilotTrackPose(flight.routeU, out.track);
+  const ticks = state.current.tick - state.previous.tick;
+  const rate = ticks > 0 ? wrapTurns(flight.yaw - state.previous.flight.yaw) * 30 / ticks : 0;
+  const freeBank = -Math.max(-1, Math.min(1, rate / .12)) * .09;
+  return (weight<1?out.track.roll:0) * (1 - weight) + freeBank * weight;
+}
+
+/** Sample accepted centers and distinct wing paths. Future replay rows are excluded. */
+function sampleAcceptedWake(
+  pose: ShuttleWakePose, history: readonly SkyriverRenderState[], beforeTick: number, out: WorldWakeSamples,
+): void {
+  const points = out.historyPoints, distances = out.historyDistances;
+  const left = out.historyLeft, right = out.historyRight;
+  points[0] = pose.x; points[1] = pose.y; points[2] = pose.z; distances[0] = 0;
+  writeWingPair(pose.x, pose.y, pose.z, pose.yaw, pose.pitch * (pose.drawPitchShare ?? SHUTTLE_DRAW_PITCH_SHARE), pose.roll, left, right, 0);
+  let count = 1, total = 0, frames = 0, lastTick = beforeTick;
+  const append = (x: number, y: number, z: number, yaw: number, pitch: number, bank: number): void => {
+    const previous = (count - 1) * 3;
+    const px = points[previous]!, py = points[previous + 1]!, pz = points[previous + 2]!;
+    x -= Math.round((x - px) / SKYRIVER_PERIODIC_SPANS.spanX) * SKYRIVER_PERIODIC_SPANS.spanX;
+    z -= Math.round((z - pz) / SKYRIVER_PERIODIC_SPANS.spanZ) * SKYRIVER_PERIODIC_SPANS.spanZ;
+    total += Math.hypot(x - px, y - py, z - pz);
+    const at = count * 3;
+    points[at] = x; points[at + 1] = y; points[at + 2] = z;
+    const rootShare = smoothstep01(total / SHUTTLE_WAKE_WELD_BLEND_M);
+    const roll = pose.roll + wrapTurns(bank - pose.roll) * rootShare;
+    writeWingPair(x, y, z, yaw, pitch, roll, left, right, at);
+    distances[count++] = total;
+  };
+  for (let index = history.length - 1; index >= 0 && frames < 120; index -= 1) {
+    const row = history[index]!, state = row.current;
+    if (state.tick >= beforeTick) continue;
+    if (lastTick - state.tick > 1) break;
+    lastTick = state.tick;
+    const flight = state.flight, bank = acceptedBank(row, out);
+    const pitch = flight.pitch * skyriverShuttleDrawPitchShare(flight.freeWeight);
+    append(flight.x, flight.y, flight.z, flight.yaw, pitch, bank);
+    frames += 1;
+    if (state.contactSnap || total >= out.lengthM) break;
+    for (let corner = state.contactPath.length - 1; corner >= 0; corner -= 1) {
+      const point = state.contactPath[corner]!;
+      append(point.x, point.y, point.z, flight.yaw, pitch, bank);
+    }
+    if (total >= out.lengthM) break;
+  }
+  out.lengthM = Math.min(out.lengthM, total);
+  let segment = 1;
+  for (let sample = 0; sample < SHUTTLE_WAKE_SAMPLE_COUNT; sample += 1) {
+    const target = out.lengthM * sample / (SHUTTLE_WAKE_SAMPLE_COUNT - 1);
+    while (segment < count - 1 && distances[segment]! < target) segment += 1;
+    const start = Math.max(0, segment - 1), end = Math.min(segment, count - 1);
+    const span = distances[end]! - distances[start]!, weight = span > 1e-8 ? (target - distances[start]!) / span : 0;
+    for (let axis = 0; axis < 3; axis += 1) {
+      const a = start * 3 + axis, b = end * 3 + axis, at = sample * 3 + axis;
+      out.centers[at] = points[a]! + (points[b]! - points[a]!) * weight;
+      out.leftCenters[at] = left[a]! + (left[b]! - left[a]!) * weight;
+      out.rightCenters[at] = right[a]! + (right[b]! - right[a]!) * weight;
+    }
+  }
+}
+
+/** Wing streams follow accepted history. Calls without history use the route or heading. */
+export function sampleWorldWake(
+  pose: ShuttleWakePose, time: number, out: WorldWakeSamples,
+  history?: readonly SkyriverRenderState[], beforeTick = Infinity,
+): void {
   const boost = Math.min(1, Math.max(0, pose.boostVisual));
-  const lengthM = SHUTTLE_WAKE_CRUISE_LENGTH_M +
-    (SHUTTLE_WAKE_BOOST_LENGTH_M - SHUTTLE_WAKE_CRUISE_LENGTH_M) * boost;
-  out.lengthM = lengthM;
-  out.rootWidthM = SHUTTLE_WAKE_CRUISE_WIDTH_M +
-    (SHUTTLE_WAKE_BOOST_WIDTH_M - SHUTTLE_WAKE_CRUISE_WIDTH_M) * boost;
+  out.lengthM = SHUTTLE_WAKE_CRUISE_LENGTH_M + (SHUTTLE_WAKE_BOOST_LENGTH_M - SHUTTLE_WAKE_CRUISE_LENGTH_M) * boost;
+  out.rootWidthM = SHUTTLE_WAKE_CRUISE_WIDTH_M + (SHUTTLE_WAKE_BOOST_WIDTH_M - SHUTTLE_WAKE_CRUISE_WIDTH_M) * boost;
   out.tailWidthM = SHUTTLE_WAKE_TAIL_WIDTH_M;
-
-  const pitchShare = pose.drawPitchShare ?? SHUTTLE_DRAW_PITCH_SHARE;
-  const pitch = pose.pitch * pitchShare * TAU;
-  const yaw = pose.yaw * TAU;
-  const roll = pose.roll * TAU;
-  const cp = skyMath.cos(pitch);
-  const sp = skyMath.sin(pitch);
-  const cy = skyMath.cos(yaw);
-  const sy = skyMath.sin(yaw);
-  const cr = skyMath.cos(roll);
-  const sr = skyMath.sin(roll);
-  // Match hull.rotation.order = 'YXZ', including the negative draw pitch in setPose().
-  for (let nozzle = 0; nozzle < 2; nozzle += 1) {
-    const [localX, localY, localZ] = SHUTTLE_NOZZLE_ROOTS_LOCAL[nozzle]!;
-    const rzX = localX * cr - localY * sr;
-    const rzY = localX * sr + localY * cr;
-    const rxY = rzY * cp + localZ * sp;
-    const rxZ = -rzY * sp + localZ * cp;
-    const root = out.roots[nozzle]!;
-    root[0] = pose.x + rzX * cy + rxZ * sy;
-    root[1] = pose.y + rxY;
-    root[2] = pose.z - rzX * sy + rxZ * cy;
-  }
-
-  const forwardX = skyMath.sin(yaw) * cp;
-  const forwardY = sp;
-  const forwardZ = skyMath.cos(yaw) * cp;
-  const trackWeight = Math.min(1, Math.max(0, pose.wakeTrackWeight));
-  const trackV = pose.wakeTrackV;
-  const hasTrack = trackWeight > 0;
-  const sampleLengthM = trackWeight > 0 && trackWeight < 1
-    ? Math.max(0, lengthM - WAKE_ROUTE_BLEND_MAX_OFFSET_M)
-    : lengthM;
-
-  for (let i = 0; i < SHUTTLE_WAKE_SAMPLE_COUNT; i += 1) {
-    const t = i / (SHUTTLE_WAKE_SAMPLE_COUNT - 1);
-    const distance = sampleLengthM * t;
-    const offset = i * 3;
-    const freeX = pose.x - forwardX * distance;
-    const freeY = pose.y - forwardY * distance;
-    const freeZ = pose.z - forwardZ * distance;
-    out.freeCenters[offset] = freeX;
-    out.freeCenters[offset + 1] = freeY;
-    out.freeCenters[offset + 2] = freeZ;
-
-    if (hasTrack) {
-      autopilotTrackPose(trackV - distance, out.track);
-      out.routeCenters[offset] = out.track.x;
-      out.routeCenters[offset + 1] = out.track.y;
-      out.routeCenters[offset + 2] = out.track.z;
-    } else {
-      out.routeCenters[offset] = freeX;
-      out.routeCenters[offset + 1] = freeY;
-      out.routeCenters[offset + 2] = freeZ;
-    }
-
-    const routeDeltaX = out.routeCenters[offset]! - freeX;
-    const routeDeltaY = out.routeCenters[offset + 1]! - freeY;
-    const routeDeltaZ = out.routeCenters[offset + 2]! - freeZ;
-    const routeGap = skyMath.hypot(routeDeltaX, routeDeltaY, routeDeltaZ);
-    const boundedWeight = trackWeight > 0 && routeGap > 0
-      ? Math.min(trackWeight, WAKE_ROUTE_BLEND_MAX_OFFSET_M / routeGap)
-      : trackWeight;
-    out.centers[offset] = i === 0 ? pose.x : freeX + routeDeltaX * boundedWeight;
-    out.centers[offset + 1] = i === 0 ? pose.y : freeY + routeDeltaY * boundedWeight;
-    out.centers[offset + 2] = i === 0 ? pose.z : freeZ + routeDeltaZ * boundedWeight;
-  }
-
-  for (let i = 0; i < SHUTTLE_WAKE_SAMPLE_COUNT; i += 1) {
-    const current = i * 3;
-    const before = (i === 0 ? 0 : i - 1) * 3;
-    const after = (i === SHUTTLE_WAKE_SAMPLE_COUNT - 1 ? i : i + 1) * 3;
-    let tx = out.centers[before]! - out.centers[after]!;
-    let ty = out.centers[before + 1]! - out.centers[after + 1]!;
-    let tz = out.centers[before + 2]! - out.centers[after + 2]!;
-    let tangentLength = skyMath.hypot(tx, ty, tz) || 1;
-    tx /= tangentLength;
-    ty /= tangentLength;
-    tz /= tangentLength;
-    out.tangents[current] = tx;
-    out.tangents[current + 1] = ty;
-    out.tangents[current + 2] = tz;
-
-    const t = i / (SHUTTLE_WAKE_SAMPLE_COUNT - 1);
-    const distance = sampleLengthM * t;
-    const horizontalLength = skyMath.hypot(tx, tz);
-    const rightX = horizontalLength > 1e-4 ? tz / horizontalLength : skyMath.cos(yaw);
-    const rightZ = horizontalLength > 1e-4 ? -tx / horizontalLength : -skyMath.sin(yaw);
-    const arc = (hasTrack ? trackV : pose.canyonV) - distance;
-    const phase = (TAU * WAKE_TURBULENCE_CYCLES * arc) / CANYON_LOOP_LENGTH_M + time * WAKE_TURBULENCE_RATE;
-    const turbulence = skyMath.sin(phase) * WAKE_TURBULENCE_M * smoothstep01(distance / SHUTTLE_WAKE_WELD_BLEND_M);
-    out.centers[current] += rightX * turbulence;
-    out.centers[current + 2] += rightZ * turbulence;
-  }
-
-  const rootTangentX = out.tangents[0]!;
-  const rootTangentY = out.tangents[1]!;
-  const rootTangentZ = out.tangents[2]!;
-  for (let i = 0; i < SHUTTLE_WAKE_SAMPLE_COUNT; i += 1) {
-    const t = i / (SHUTTLE_WAKE_SAMPLE_COUNT - 1);
-    const distance = lengthM * t;
-    const current = i * 3;
-    const weld = smoothstep01(distance / SHUTTLE_WAKE_WELD_BLEND_M);
-    for (let nozzle = 0; nozzle < 2; nozzle += 1) {
-      const centers = nozzle === 0 ? out.leftCenters : out.rightCenters;
-      const roots = out.roots[nozzle]!;
-      const rootX = roots[0]! - rootTangentX * distance;
-      const rootY = roots[1]! - rootTangentY * distance;
-      const rootZ = roots[2]! - rootTangentZ * distance;
-      centers[current] = rootX + (out.centers[current]! - rootX) * weld;
-      centers[current + 1] = rootY + (out.centers[current + 1]! - rootY) * weld;
-      centers[current + 2] = rootZ + (out.centers[current + 2]! - rootZ) * weld;
+  const drawPitch = pose.pitch * (pose.drawPitchShare ?? SHUTTLE_DRAW_PITCH_SHARE);
+  writeWingPair(pose.x, pose.y, pose.z, pose.yaw, drawPitch, pose.roll, out.roots[0], out.roots[1], 0);
+  if (history !== undefined) sampleAcceptedWake(pose, history, beforeTick, out);
+  else {
+    const yaw = pose.yaw * TAU, pitch = drawPitch * TAU;
+    const fx = skyMath.sin(yaw) * skyMath.cos(pitch), fy = skyMath.sin(pitch), fz = skyMath.cos(yaw) * skyMath.cos(pitch);
+    const trackWeight = Math.max(0, Math.min(1, pose.wakeTrackWeight));
+    for (let sample = 0; sample < SHUTTLE_WAKE_SAMPLE_COUNT; sample += 1) {
+      const distance = out.lengthM * sample / (SHUTTLE_WAKE_SAMPLE_COUNT - 1), at = sample * 3;
+      const freeX = pose.x - fx * distance, freeY = pose.y - fy * distance, freeZ = pose.z - fz * distance;
+      out.freeCenters[at] = freeX; out.freeCenters[at + 1] = freeY; out.freeCenters[at + 2] = freeZ;
+      if (trackWeight > 0) autopilotTrackPose(pose.wakeTrackV - distance, out.track);
+      const rx = trackWeight > 0 ? out.track.x : freeX, ry = trackWeight > 0 ? out.track.y : freeY, rz = trackWeight > 0 ? out.track.z : freeZ;
+      out.routeCenters[at] = rx; out.routeCenters[at + 1] = ry; out.routeCenters[at + 2] = rz;
+      const gap = Math.hypot(rx - freeX, ry - freeY, rz - freeZ);
+      const share = gap > 0 ? Math.min(trackWeight, WAKE_ROUTE_BLEND_MAX_OFFSET_M / gap) : trackWeight;
+      const x = sample === 0 ? pose.x : freeX + (rx - freeX) * share;
+      const y = sample === 0 ? pose.y : freeY + (ry - freeY) * share;
+      const z = sample === 0 ? pose.z : freeZ + (rz - freeZ) * share;
+      out.centers[at] = x; out.centers[at + 1] = y; out.centers[at + 2] = z;
+      const turnShare = sample === 0 ? 0 : trackWeight * smoothstep01(distance / SHUTTLE_WAKE_WELD_BLEND_M);
+      writeWingPair(x, y, z, pose.yaw + wrapTurns(out.track.yaw - pose.yaw) * turnShare,
+        drawPitch + (out.track.pitch * SHUTTLE_DRAW_PITCH_SHARE - drawPitch) * turnShare,
+        pose.roll + wrapTurns(out.track.roll - pose.roll) * turnShare, out.leftCenters, out.rightCenters, at);
     }
   }
-
-  for (let i = 0; i < SHUTTLE_WAKE_SAMPLE_COUNT; i += 1) {
-    const current = i * 3;
-    const before = (i === 0 ? 0 : i - 1) * 3;
-    const after = (i === SHUTTLE_WAKE_SAMPLE_COUNT - 1 ? i : i + 1) * 3;
-    let tx = out.centers[before]! - out.centers[after]!;
-    let ty = out.centers[before + 1]! - out.centers[after + 1]!;
-    let tz = out.centers[before + 2]! - out.centers[after + 2]!;
-    const centerLength = skyMath.hypot(tx, ty, tz) || 1;
-    tx /= centerLength;
-    ty /= centerLength;
-    tz /= centerLength;
-    out.tangents[current] = tx;
-    out.tangents[current + 1] = ty;
-    out.tangents[current + 2] = tz;
-
-    for (let nozzle = 0; nozzle < 2; nozzle += 1) {
-      const centers = nozzle === 0 ? out.leftCenters : out.rightCenters;
-      const tangents = nozzle === 0 ? out.leftTangents : out.rightTangents;
-      let ribbonX = centers[before]! - centers[after]!;
-      let ribbonY = centers[before + 1]! - centers[after + 1]!;
-      let ribbonZ = centers[before + 2]! - centers[after + 2]!;
-      const ribbonLength = skyMath.hypot(ribbonX, ribbonY, ribbonZ) || 1;
-      ribbonX /= ribbonLength;
-      ribbonY /= ribbonLength;
-      ribbonZ /= ribbonLength;
-      tangents[current] = ribbonX;
-      tangents[current + 1] = ribbonY;
-      tangents[current + 2] = ribbonZ;
+  for (let sample = 0; sample < SHUTTLE_WAKE_SAMPLE_COUNT; sample += 1) {
+    const at = sample * 3, before = Math.max(0, sample - 1) * 3, after = Math.min(SHUTTLE_WAKE_SAMPLE_COUNT - 1, sample + 1) * 3;
+    for (let ribbon = 0; ribbon < 3; ribbon += 1) {
+      const centers = ribbon === 0 ? out.centers : ribbon === 1 ? out.leftCenters : out.rightCenters;
+      const tangents = ribbon === 0 ? out.tangents : ribbon === 1 ? out.leftTangents : out.rightTangents;
+      let x = centers[before]! - centers[after]!, y = centers[before + 1]! - centers[after + 1]!, z = centers[before + 2]! - centers[after + 2]!;
+      const length = Math.hypot(x, y, z);
+      if (length > 1e-8) { x /= length; y /= length; z /= length; }
+      else { x = skyMath.sin(pose.yaw * TAU); y = 0; z = skyMath.cos(pose.yaw * TAU); }
+      tangents[at] = x; tangents[at + 1] = y; tangents[at + 2] = z;
     }
   }
+  void time;
 }
 
 /**

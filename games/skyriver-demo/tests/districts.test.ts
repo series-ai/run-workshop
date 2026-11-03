@@ -896,7 +896,7 @@ describe('R22 shader colour paths', () => {
     const untouched = [
       'color += vec3( 1.0, 0.16, 0.12 ) * ( isAntenna * head * blink * 1.5 * EMISSIVE_GAIN );',
       'vec3 floodWarning = vec3( 3.0, 0.4, 0.3 ) * tip * ( 0.5 + 0.5 * sin( uTime * 2.0 ) ) * EMISSIVE_GAIN;',
-      'color += vec3( 0.3, 0.6, 1.0 ) * ( isBridge * under * 1.4 * EMISSIVE_GAIN );',
+      'color += vec3( 0.3, 0.6, 1.0 ) * ( isBridge * under * serviceLevel * 1.4 * EMISSIVE_GAIN );',
     ];
     for (const line of untouched) {
       expect(source.trimFragment).toContain(line);

@@ -6,7 +6,7 @@ import type { SkyriverTraffic, TrafficQuality } from '../src/render/trafficTypes
 import { TRAFFIC_APPEARANCE_PROFILES } from '../src/render/trafficAppearance';
 import { trafficHullVisibility } from '../src/render/lightHandover';
 import { shippedHullResponse } from './support/flyerContinuityMatrix';
-import { R44_LAMP_PROFILES } from './support/r44LampProfiles';
+import fleetLampProfiles from './fixtures/fleet-lamp-profiles.json';
 
 // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
 function record(traffic: SkyriverTraffic, carId: number) {
@@ -87,9 +87,9 @@ describe('R44 constant hull size and lifecycle coverage: real traffic buffers', 
   });
 
   // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
-  it('preserves the six frozen physical lamp profiles', () => {
+  it('preserves the six current fleet physical lamp profiles', () => {
     expect(TRAFFIC_APPEARANCE_PROFILES.map(profile => ({ name: profile.name,
-      front: profile.front, rear: profile.rear }))).toEqual(R44_LAMP_PROFILES);
+      front: profile.front, rear: profile.rear }))).toEqual(fleetLampProfiles);
   });
 
   // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows

@@ -1,4 +1,5 @@
 import { trafficAccelerationSignal } from './trafficInteraction';
+import { TRAFFIC_VEHICLE_IDS, vehicleDefinition } from './vehicles/vehicleCatalog';
 import { trafficFootprintCovariance, trafficPsdRoot, trafficSpectralFloor, trafficInverseFootprint, trafficApplyFootprint, trafficProjectionNear, trafficClipSegment, trafficClipPolygon, trafficClipKernelFraction, type TrafficClipVertex, type TrafficSymmetric2 } from './trafficProjection';
 /**
  * @file trafficAppearanceModel.ts
@@ -15,6 +16,7 @@ import {
 } from './lightHandover';
 import {
   packTrafficAppearance,
+  writeTrafficIdentityPoint,
   trafficIdentityLampColor,
   IMPOSTOR_INTENSITY,
   TRAFFIC_QUALITY_SETTINGS,
@@ -329,7 +331,10 @@ export interface SameCarTrafficAppearance {
     readonly tail: TrafficLampRadiance;
     readonly headPickup: number;
     readonly tailPickup: number;
+    /** The negative-X exhaust. */
     readonly trail: TrafficTrailAppearance;
+    /** Negative-X and positive-X exhausts in catalog order. */
+    readonly trails: readonly [TrafficTrailAppearance, TrafficTrailAppearance];
   };
   readonly twin?: {
     readonly head: TrafficLampRadiance;
@@ -1063,6 +1068,26 @@ function viewPoint(world: TrafficVec3, camera: TrafficCameraProjection): Traffic
   return matrixPoint(camera.viewMatrix, [world[0], world[1], world[2], 1]);
 }
 
+/** Project an actual engine mouth with the streak shader's body deformation and bank. */
+export function projectTrafficEngineRoot(
+  input: Pick<SameCarTrafficAppearanceInput, 'position' | 'direction' | 'bankRadians' | 'typeIndex' | 'sizeScale' | 'identitySeed' | 'camera'>,
+  side: -1 | 1,
+): { readonly world: TrafficVec3; readonly view: TrafficVec4 } {
+  const packed = packTrafficAppearance(input.typeIndex, input.sizeScale);
+  const root = vehicleDefinition(TRAFFIC_VEHICLE_IDS[input.typeIndex]!).anchors.rearRoots[side < 0 ? 0 : 1];
+  const local = new Float64Array(3);
+  writeTrafficIdentityPoint(packed, Math.fround(input.identitySeed ?? 0), root, local);
+  const forward = normalize3(input.direction);
+  const baseRight = normalize3([forward[2], 0, -forward[0]]);
+  const baseUp = normalize3(cross3(forward, baseRight));
+  const cosine = Math.cos(input.bankRadians), sine = Math.sin(input.bankRadians);
+  const right = add3(scale3(baseRight, cosine), scale3(baseUp, sine));
+  const up = add3(scale3(baseUp, cosine), scale3(baseRight, -sine));
+  const world = add3(input.position, scale3(add3(add3(scale3(right, local[0]!), scale3(up, local[1]!)),
+    scale3(forward, local[2]!)), input.sizeScale));
+  return { world, view: viewPoint(world, input.camera) };
+}
+
 function projectWorldNdc(world: TrafficVec3, camera: TrafficCameraProjection): TrafficVec2 {
   const clip = matrixPoint(camera.projectionMatrix, viewPoint(world, camera));
   const invW = clip[3] !== 0 ? 1 / clip[3] : 0;
@@ -1229,7 +1254,7 @@ function integrateProjectedTrail(
   return { areaCssPx2, kernelCssPx2: fineCssPx2, refinementDeltaCssPx2: Math.abs(fineCssPx2 - coarseCssPx2) };
 }
 
-function cpuTrailAppearance(input: SameCarTrafficAppearanceInput, lod: SameCarLightLod, finalFade: number, distanceSq: number): TrafficTrailAppearance {
+function cpuTrailAppearance(input: SameCarTrafficAppearanceInput, finalFade: number, distanceSq: number, engineSide: -1 | 1): TrafficTrailAppearance {
   const mode = input.admittedTrailMode ?? input.trailTransition.fromMode;
   const modeWeight = input.trailTransition.enabled
     ? trafficTrailModeBaseWeight(mode, input.trailClass, distanceSq)
@@ -1239,28 +1264,20 @@ function cpuTrailAppearance(input: SameCarTrafficAppearanceInput, lod: SameCarLi
   const nearLodShare = 1;
   const parentAttribute = modeWeight;
   const clippedByAttributeCutoff = parentAttribute <= TRAFFIC_CPU_TRAIL_ATTRIBUTE_CUTOFF || thrust <= 0.001;
-  const trailKernel = projectTrafficLampKernel({
-    position: input.position,
-    direction: input.direction,
-    bankRadians: input.bankRadians,
-    typeIndex: input.typeIndex,
-    physicalScale: input.sizeScale,
-    side: 'tail',
-    extraCullM: TRAFFIC_TRAIL_MAX_M,
-    camera: input.camera,
-  });
+  const engine = projectTrafficEngineRoot(input, engineSide);
+  const physicalStartView = engine.view;
   const pickup = 1;
-  const forward = trafficForward(input.direction);
+  const forward = normalize3(input.direction);
   let lengthM = Math.min(input.speedMps * 0.035,
     Math.min(8, 0.8 * carProfileLength(input.typeIndex) * input.sizeScale)) * thrust;
-  const lamp = trailKernel.lampWorld;
+  const lamp = engine.world;
   let end = add3(lamp, scale3(forward, -lengthM));
   let toEndView = viewPoint(end, input.camera);
   const front = add3(input.position, scale3(forward, sourceProfile(profileAt(input.typeIndex), 'head').zM * input.sizeScale));
   const rear = add3(input.position, scale3(forward, sourceProfile(profileAt(input.typeIndex), 'tail').zM * input.sizeScale));
   const carScreen = projectedDistanceView(front, rear, input.camera);
   for (let step = 0; step < TRAFFIC_TRAIL_SCREEN_CAP_REFINEMENTS; step += 1) {
-    const startView = trailKernel.physicalCenterView;
+    const startView = physicalStartView;
     const trailScreen = Math.hypot(
       startView[0] / Math.max(-startView[2], 1) - toEndView[0] / Math.max(-toEndView[2], 1),
       startView[1] / Math.max(-startView[2], 1) - toEndView[1] / Math.max(-toEndView[2], 1),
@@ -1272,26 +1289,26 @@ function cpuTrailAppearance(input: SameCarTrafficAppearanceInput, lod: SameCarLi
       toEndView = viewPoint(end, input.camera);
     }
   }
-  const projectedLengthViewM = Math.hypot(toEndView[0] - trailKernel.physicalCenterView[0], toEndView[1] - trailKernel.physicalCenterView[1]);
+  const projectedLengthViewM = Math.hypot(toEndView[0] - physicalStartView[0], toEndView[1] - physicalStartView[1]);
   const startRadiusViewM = Math.max(TRAFFIC_TRAIL_START_RADIUS_M,
-    -trailKernel.physicalCenterView[2] * input.camera.pixelAngleCss * TRAFFIC_TRAIL_START_CSS_PIXEL_SCALE);
+    -physicalStartView[2] * input.camera.pixelAngleCss * TRAFFIC_TRAIL_START_CSS_PIXEL_SCALE);
   const endRadiusViewM = startRadiusViewM * TRAFFIC_TRAIL_END_WIDTH_SHARE;
   const lengthInRadii = projectedLengthViewM / (0.5 * (startRadiusViewM + endRadiusViewM));
   const trailColor = rgb(...TRAFFIC_STREAK_TAIL_RGB);
   const gain = finalFade * modeWeight * thrust;
   const fogAttenuation = fogLightFactor(input.fogFactor);
   const sourceRgbLinear = multiplyRgb(trailColor, gain * IMPOSTOR_INTENSITY * input.emissiveGain * TRAFFIC_TRAIL_ALPHA);
-  const deltaX = toEndView[0] - trailKernel.physicalCenterView[0];
-  const deltaY = toEndView[1] - trailKernel.physicalCenterView[1];
+  const deltaX = toEndView[0] - physicalStartView[0];
+  const deltaY = toEndView[1] - physicalStartView[1];
   const deltaLength = Math.hypot(deltaX, deltaY);
   const axis: TrafficVec2 = deltaLength > 1e-4 ? [deltaX / deltaLength, deltaY / deltaLength] : [0, -1];
   const side: TrafficVec2 = [-axis[1], axis[0]];
   const projectCorner = (endFraction: 0 | 1, sideSign: -1 | 1): ProjectedTrailCorner => {
     const radius = startRadiusViewM + (endRadiusViewM - startRadiusViewM) * endFraction;
     const center: TrafficVec3 = [
-      trailKernel.physicalCenterView[0] + deltaX * endFraction,
-      trailKernel.physicalCenterView[1] + deltaY * endFraction,
-      trailKernel.physicalCenterView[2] + (toEndView[2] - trailKernel.physicalCenterView[2]) * endFraction,
+      physicalStartView[0] + deltaX * endFraction,
+      physicalStartView[1] + deltaY * endFraction,
+      physicalStartView[2] + (toEndView[2] - physicalStartView[2]) * endFraction,
     ];
     const along = (endFraction * 2 - 1) * radius;
     const across = sideSign * radius;
@@ -1323,7 +1340,7 @@ function cpuTrailAppearance(input: SameCarTrafficAppearanceInput, lod: SameCarLi
   const zeroRgb = rgb(0, 0, 0);
   const sampleKernel = (alongRadius: number, side: number): number => trailKernelValue(alongRadius, side, lengthInRadii);
   return {
-    physicalStartView: trailKernel.physicalCenterView,
+    physicalStartView,
     physicalEndView: [toEndView[0], toEndView[1], toEndView[2], 1],
     modeWeight,
     distanceFade,
@@ -1333,8 +1350,8 @@ function cpuTrailAppearance(input: SameCarTrafficAppearanceInput, lod: SameCarLi
     alphaScale: TRAFFIC_TRAIL_ALPHA,
     startRadiusViewM,
     endRadiusViewM,
-    startRadiusCssPx: startRadiusViewM / Math.max(-trailKernel.physicalCenterView[2] * input.camera.pixelAngleCss, 1e-8),
-    endRadiusCssPx: endRadiusViewM / Math.max(-trailKernel.physicalCenterView[2] * input.camera.pixelAngleCss, 1e-8),
+    startRadiusCssPx: startRadiusViewM / Math.max(-physicalStartView[2] * input.camera.pixelAngleCss, 1e-8),
+    endRadiusCssPx: endRadiusViewM / Math.max(-physicalStartView[2] * input.camera.pixelAngleCss, 1e-8),
     lengthM,
     projectedLengthViewM,
     lengthInRadii,
@@ -1435,7 +1452,8 @@ export function evaluateSameCarTrafficAppearance(input: SameCarTrafficAppearance
     IMPOSTOR_INTENSITY * input.emissiveGain, input.fogFactor, hasStreakRecord);
   const tail = evaluateLampRadiance(tailProjection, individualityLightColor(input.typeIndex, input.sizeScale, lightColor('tail', input.warmth), input.timeS, input.identitySeed), tailGain,
     IMPOSTOR_INTENSITY * input.emissiveGain, input.fogFactor, hasStreakRecord);
-  const trail = cpuTrailAppearance(input, lod, visibility, distanceSq);
+  const trails = [cpuTrailAppearance(input, visibility, distanceSq, -1), cpuTrailAppearance(input, visibility, distanceSq, 1)] as const;
+  const trail = trails[0];
   const aCarFade: TrafficVec4 = [visibility, input.sizeScale, input.warmth, trail.modeWeight];
 
   const twinHeadGain = shares.twin * headProjection.facingGain * headProjection.lampGain;
@@ -1468,7 +1486,7 @@ export function evaluateSameCarTrafficAppearance(input: SameCarTrafficAppearance
       tintGain,
       patches: [hullHead, hullTail],
     },
-    streak: { hasRecord: hasStreakRecord, head, tail, headPickup, tailPickup, trail },
+    streak: { hasRecord: hasStreakRecord, head, tail, headPickup, tailPickup, trail, trails },
     twin: { head: twinHead, tail: twinTail, share: shares.twin },
     uploaded: {
       hasRecord: hasStreakRecord,

@@ -1,6 +1,6 @@
 /** R28 independent physical geometry and traffic identity contracts. No GL context is used. */
 import { createHash } from 'node:crypto';
-import geometryR29 from './fixtures/r29-traffic-geometry.json';
+import fleetGeometry from './fixtures/fleet-vehicle-geometry.json';
 import { describe, expect, it } from 'vitest';
 import { BufferGeometry, InstancedBufferAttribute, InstancedMesh, Mesh, PerspectiveCamera, ShaderMaterial, Vector3 } from 'three';
 import { createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
@@ -10,9 +10,9 @@ import {
   TRAFFIC_APPEARANCE_GLSL, TRAFFIC_LAMP_MIN_DIAMETER_PX,
 } from '../src/render/trafficAppearance';
 
-// R39 uses six measured hulls. Independent tests keep physical lamp patches and authorized body bounds.
+// The approved fleet uses six measured hulls. Tests check actual lamp strips and body bounds.
 // The four-seed motion buffers still come from before R28.
-const GEOMETRY_BEFORE = geometryR29;
+const GEOMETRY_BEFORE = fleetGeometry;
 const MOTION_BEFORE = [
   {
     "seed": 424242,
@@ -180,18 +180,23 @@ function measurePatches(geometry: BufferGeometry, rgb: readonly number[]): Patch
 }
 
 describe('R28 actual hull lamp geometry', () => {
-  it('matches the approved six-type R39 indexed hull fixture', () => {
+  it('matches the approved six-type fleet hull buffers and index state', () => {
     // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
     withTraffic(424242, traffic => {
       for (const before of GEOMETRY_BEFORE) {
         const mesh = meshNamed(traffic, 'skyriver.traffic.' + before.name);
         expect(mesh).toBeInstanceOf(InstancedMesh);
         expect(mesh.geometry.getAttribute('position').count).toBe(before.vertices);
+        const triangleCorners = mesh.geometry.index?.count ?? mesh.geometry.getAttribute('position').count;
+        expect(triangleCorners % 3).toBe(0);
+        expect(triangleCorners / 3).toBe(before.triangles);
+        expect(triangleCorners / 3).toBeLessThanOrEqual(800);
         expect(mesh.geometry.index !== null).toBe(before.indexed);
-        expect(mesh.geometry.index!.count).toBe(before.indexCount);
-        expect(hash(mesh.geometry.index!.array)).toBe(before.indexSha256);
-        for (const name of ['position', 'color', 'normal'] as const) {
+        expect(mesh.geometry.index?.count ?? null).toBe(before.indexCount);
+        expect(mesh.geometry.index ? hash(mesh.geometry.index.array) : null).toBe(before.indexSha256);
+        for (const name of ['position', 'color', 'normal', 'aPart', 'aEngine', 'aGlass', 'aSurfaceNormal', 'aCabin'] as const) {
           const array = mesh.geometry.getAttribute(name).array;
+          expect(mesh.geometry.getAttribute(name).itemSize).toBe(before.attributes[name].itemSize);
           expect(array.byteLength).toBe(before.attributes[name].bytes);
           expect(hash(array)).toBe(before.attributes[name].sha256);
         }
@@ -211,17 +216,24 @@ describe('R28 actual hull lamp geometry', () => {
         ] as const) {
           const source = measurePatches(geometry, rgb);
           const lamp = profile[key];
-          expect(source).toHaveLength(lamp.kind === 'pair' ? 2 : 1);
           const centres = lamp.kind === 'pair' ? [-lamp.centreXM, lamp.centreXM] : [0];
+          const expected = centres.flatMap(x => lamp.strips.map(strip => ({ x, y: lamp.yM + strip.offsetYM, height: strip.heightM })))
+            .sort((a, b) => a.x - b.x || a.y - b.y);
+          source.sort((a, b) => a.centre.x - b.centre.x || a.centre.y - b.centre.y);
+          expect(source).toHaveLength(expected.length);
           for (let i = 0; i < source.length; i += 1) {
             const patch = source[i]!;
-            expect(patch.centre.x).toBeCloseTo(centres[i]!, 5);
-            expect(patch.centre.y).toBeCloseTo(lamp.yM, 5);
+            expect(patch.centre.x).toBeCloseTo(expected[i]!.x, 5);
+            expect(patch.centre.y).toBeCloseTo(expected[i]!.y, 5);
             expect(patch.centre.z).toBeCloseTo(lamp.zM, 5);
             expect(patch.width).toBeCloseTo(lamp.widthM, 5);
-            expect(patch.height).toBeCloseTo(lamp.heightM, 5);
+            expect(patch.height).toBeCloseTo(expected[i]!.height, 5);
             expect(patch.normal.z).toBe(direction);
           }
+          const lowY = Math.min(...source.map(p => p.centre.y - p.height / 2));
+          const highY = Math.max(...source.map(p => p.centre.y + p.height / 2));
+          expect((lowY + highY) / 2).toBeCloseTo(lamp.yM, 5);
+          expect(highY - lowY).toBeCloseTo(lamp.heightM, 5);
         }
       }
     });
@@ -282,9 +294,9 @@ describe('R28 actual hull lamp geometry', () => {
           const separation = lamp.kind === 'pair' ? lamp.centreXM : lamp.widthM / 4;
           const kernelWidth = lamp.kind === 'pair' ? lamp.widthM : lamp.widthM / 2;
           const expected: Vector3[] = [];
-          for (const side of [-1, 1]) for (const x of [-1, 1]) for (const y of [-1, 1]) {
+          for (const strip of lamp.strips) for (const side of [-1, 1]) for (const x of [-1, 1]) for (const y of [-1, 1]) {
             expected.push(new Vector3(side * separation + x * kernelWidth / 2,
-              lamp.yM + y * lamp.heightM / 2, lamp.zM));
+              lamp.yM + strip.offsetYM + y * strip.heightM / 2, lamp.zM));
           }
           for (const yawDegrees of [-100, -90, -80, 80, 90, 100]) {
             const yaw = yawDegrees * Math.PI / 180;
@@ -537,9 +549,11 @@ describe('R28 real CPU identities and shared shader inputs', () => {
           const low = Math.min(...patches.map(p => p.centre.x - p.width / 2));
           const high = Math.max(...patches.map(p => p.centre.x + p.width / 2));
           expect(values[0]! * 2 + values[1]!).toBeCloseTo(high - low, 5);
-          expect(values[2]).toBeCloseTo(patches[0]!.height, 5);
+          const lowY = Math.min(...patches.map(p => p.centre.y - p.height / 2));
+          const highY = Math.max(...patches.map(p => p.centre.y + p.height / 2));
+          expect(values[2]).toBeCloseTo(highY - lowY, 5);
           expect(values[3]).toBeCloseTo(patches[0]!.centre.z, 5);
-          expect(Number(row[yAt])).toBeCloseTo(patches[0]!.centre.y, 5);
+          expect(Number(row[yAt])).toBeCloseTo((lowY + highY) / 2, 5);
         }
       }
     });

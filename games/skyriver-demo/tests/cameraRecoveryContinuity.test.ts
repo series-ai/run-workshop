@@ -6,6 +6,7 @@ import { advanceState, createInitialState, createSkyriverSimConfig, type Skyrive
 import { decodeSkyriverState, encodeSkyriverState, projectSkyriverState } from '../src/sim/runtime';
 import { SKYRIVER_NEUTRAL_INPUT } from '../src/sim/input';
 import { cameraPoseAt, createCameraPoseScratch, fitCameraFraming, SKYRIVER_CAMERA_NO_SOLID_PLANNING, writeCameraPose, type SkyriverCameraPoseScratch } from '../src/render/cameraRig';
+import fleetMeshes from './fixtures/fleet-vehicle-meshes.json';
 import { createSkyriverShuttle } from '../src/render/shuttle';
 import { SHUTTLE_DRAW_PITCH_SHARE } from '../src/render/flightPresentation';
 import { indexedDrawnBoxes, nearestDrawnBox, sweptDrawnSphereGap } from './support/drawnMassOracle';
@@ -36,7 +37,11 @@ function actualHullVertices(state: SkyriverState, drawRoll = 0): THREE.Vector3[]
     if (!(hull instanceof THREE.Mesh)) throw new Error('ACTUAL_SHUTTLE_HULL_MISSING');
     hull.updateMatrixWorld(true);
     const attribute = hull.geometry.getAttribute('position');
-    expect(attribute.count).toBe(3782);
+    const expected = fleetMeshes.find(mesh => mesh.name === 'skyriver.shuttle.hull');
+    expect(expected).toBeDefined();
+    expect(attribute.count).toBe(expected!.vertices);
+    expect(hull.geometry.index !== null).toBe(expected!.indexed);
+    expect((hull.geometry.index?.count ?? attribute.count) / 3).toBe(expected!.triangles);
     expect(attribute.count, 'shuttle hull vertex count').toBeGreaterThan(0);
     return Array.from({ length: attribute.count }, (_, index) => new THREE.Vector3().fromBufferAttribute(attribute, index).applyMatrix4(hull.matrixWorld));
   } finally { shuttle.dispose(); }

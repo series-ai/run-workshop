@@ -1,3 +1,7 @@
+import { VEHICLE_FINISH_GLSL, VEHICLE_FINISH_MATERIALS } from './vehicles/vehicleFinish';
+import { TRAFFIC_VEHICLE_IDS, TRAFFIC_RENDER_IDS, VEHICLE_PART, vehicleDefinition, trafficClearanceBounds } from './vehicles/vehicleCatalog';
+import { createVehicleModel } from './vehicles/vehicleGeometry';
+import { TrafficWingStreams } from './trafficWingStreams';
 /**
  * @file traffic.ts — the Skyriver traffic (T4, reworked in T6R): thousands of free-flying vehicles
  * that read as crossing streams of light, in eight draw calls.
@@ -124,6 +128,8 @@ import {
   TRAFFIC_APPEARANCE_GLSL,
   TRAFFIC_IDENTITY_GLSL,
   trafficIndividuality,
+  writeTrafficIdentityPoint,
+  TRAFFIC_VEHICLE_ANCHORS_GLSL,
   packTrafficAppearance,
   TRAFFIC_APPEARANCE_PROFILES,
   TRAFFIC_CPU_LAMP_PICKUP_BAND_M,
@@ -133,12 +139,9 @@ import {
   TRAFFIC_GPU_SEED_BRIGHTNESS_BASE,
   TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER,
   TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN,
-  TRAFFIC_HULL_HEADLIGHT_RGB,
   TRAFFIC_REAR_RUNNING_GAIN,
   TRAFFIC_REAR_BRAKE_GAIN,
   TRAFFIC_HULL_PRIMARY_LAMP_GAIN,
-  TRAFFIC_HULL_SIGN_RGB,
-  TRAFFIC_HULL_TAILLIGHT_RGB,
   TRAFFIC_LAMP_PHYSICAL_RADIUS_CEILING_SCALE,
   TRAFFIC_LAMP_FRUSTUM_MARGIN_CSS_PX,
   TRAFFIC_LAMP_KERNEL_CENTER_EPSILON,
@@ -205,6 +208,7 @@ import {
   deriveIndependentAttributes,
   evaluateCanyonPose,
   impostorPosition,
+  impostorWorldPosition,
   loopCentroid,
   newCanyonPose,
   newFlowSample,
@@ -1621,793 +1625,14 @@ function hash01(a: number, b: number): number {
  * independent of whatever lighting rig T3 installs.
  * ---------------------------------------------------------------------------------------------- */
 
-interface MeshBuild {
-  readonly glass: number[];
-  readonly position: number[];
-  readonly normal: number[];
-  readonly color: number[];
-}
-
-function newBuild(): MeshBuild {
-  return { position: [], normal: [], color: [], glass: [] };
-}
-
-function buildTriangles(build: MeshBuild): number {
-  return build.position.length / 9;
-}
-
-/**
- * Appends one triangle with a flat normal, winding it so the normal points away from the interior
- * reference point. Deriving the winding from an interior point rather than by hand removes the whole
- * class of inside-out face bugs from the hull definitions below.
- */
-function pushTriOut(
-  build: MeshBuild,
-  ax: number, ay: number, az: number,
-  bx: number, by: number, bz: number,
-  cx: number, cy: number, cz: number,
-  ix: number, iy: number, iz: number,
-  r: number, g: number, b: number,
-  glass = 0,
-): void {
-  const e1x = bx - ax;
-  const e1y = by - ay;
-  const e1z = bz - az;
-  const e2x = cx - ax;
-  const e2y = cy - ay;
-  const e2z = cz - az;
-  let nx = e1y * e2z - e1z * e2y;
-  let ny = e1z * e2x - e1x * e2z;
-  let nz = e1x * e2y - e1y * e2x;
-  const length = Math.sqrt(nx * nx + ny * ny + nz * nz);
-  if (length === 0) fail('SKYRIVER_TRAFFIC_DEGENERATE_FACE');
-  nx /= length;
-  ny /= length;
-  nz /= length;
-
-  // Outward test against the interior point. A face whose normal points inward is wound backwards.
-  const outward = nx * (ax - ix) + ny * (ay - iy) + nz * (az - iz);
-  const flip = outward < 0;
-  if (flip) {
-    nx = -nx;
-    ny = -ny;
-    nz = -nz;
-  }
-
-  const p = build.position;
-  const n = build.normal;
-  const c = build.color;
-  if (flip) {
-    p.push(ax, ay, az, cx, cy, cz, bx, by, bz);
-  } else {
-    p.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-  }
-  for (let vertex = 0; vertex < 3; vertex += 1) {
-    n.push(nx, ny, nz);
-    c.push(r, g, b);
-    build.glass.push(glass);
-  }
-}
-
-/** Appends a planar quad A-B-C-D as two outward-wound triangles. */
-function pushQuadOut(
-  build: MeshBuild,
-  ax: number, ay: number, az: number,
-  bx: number, by: number, bz: number,
-  cx: number, cy: number, cz: number,
-  dx: number, dy: number, dz: number,
-  ix: number, iy: number, iz: number,
-  r: number, g: number, b: number,
-  glass = 0,
-): void {
-  pushTriOut(build, ax, ay, az, bx, by, bz, cx, cy, cz, ix, iy, iz, r, g, b, glass);
-  pushTriOut(build, ax, ay, az, cx, cy, cz, dx, dy, dz, ix, iy, iz, r, g, b, glass);
-}
-
-/** Baked face shades, brightest on top. A cheap stand-in for a light rig, in vertex colours. */
-const SHADE_TOP = 1;
-const SHADE_FRONT = 0.76;
-const SHADE_SIDE_RIGHT = 0.66;
-const SHADE_SIDE_LEFT = 0.58;
-const SHADE_BACK = 0.5;
-const SHADE_BOTTOM = 0.34;
-
-/** Appends an axis-aligned box, shaded per face. 12 triangles. */
-function pushBox(
-  build: MeshBuild,
-  cx: number, cy: number, cz: number,
-  sx: number, sy: number, sz: number,
-  r: number, g: number, b: number,
-): void {
-  const x0 = cx - sx / 2;
-  const x1 = cx + sx / 2;
-  const y0 = cy - sy / 2;
-  const y1 = cy + sy / 2;
-  const z0 = cz - sz / 2;
-  const z1 = cz + sz / 2;
-
-  pushQuadOut(build, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, cx, cy, cz,
-    r * SHADE_TOP, g * SHADE_TOP, b * SHADE_TOP);
-  pushQuadOut(build, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, cx, cy, cz,
-    r * SHADE_BOTTOM, g * SHADE_BOTTOM, b * SHADE_BOTTOM);
-  pushQuadOut(build, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, cx, cy, cz,
-    r * SHADE_FRONT, g * SHADE_FRONT, b * SHADE_FRONT);
-  pushQuadOut(build, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, cx, cy, cz,
-    r * SHADE_BACK, g * SHADE_BACK, b * SHADE_BACK);
-  pushQuadOut(build, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, cx, cy, cz,
-    r * SHADE_SIDE_RIGHT, g * SHADE_SIDE_RIGHT, b * SHADE_SIDE_RIGHT);
-  pushQuadOut(build, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, cx, cy, cz,
-    r * SHADE_SIDE_LEFT, g * SHADE_SIDE_LEFT, b * SHADE_SIDE_LEFT);
-}
-
-/** A low hull cassette with clipped corners and small chamfers on both ends. */
-function pushChamferedPrism(
-  build: MeshBuild,
-  cx: number, cy: number, cz: number,
-  sx: number, sy: number, sz: number,
-  bevel: number,
-  r: number, g: number, b: number,
-): void {
-  const hx = sx / 2;
-  const hy = sy / 2;
-  const hz = sz / 2;
-  const cut = Math.min(bevel, hx * 0.32, hy * 0.32, hz * 0.4);
-  const stations = [
-    { z: cz - hz, scale: 0.92 },
-    { z: cz - hz + cut, scale: 1 },
-    { z: cz + hz - cut, scale: 1 },
-    { z: cz + hz, scale: 0.92 },
-  ];
-  const cross = (z: number, scale: number): readonly [number, number, number][] => {
-    const x = hx * scale;
-    const y = hy * scale;
-    const c = Math.min(cut, x * 0.35, y * 0.35);
-    return [
-      [cx - x + c, cy - y, z], [cx + x - c, cy - y, z],
-      [cx + x, cy - y + c, z], [cx + x, cy + y - c, z],
-      [cx + x - c, cy + y, z], [cx - x + c, cy + y, z],
-      [cx - x, cy + y - c, z], [cx - x, cy - y + c, z],
-    ];
-  };
-  const shades = [SHADE_BOTTOM, SHADE_SIDE_RIGHT, SHADE_SIDE_RIGHT, SHADE_TOP, SHADE_TOP, SHADE_SIDE_LEFT, SHADE_SIDE_LEFT, SHADE_BOTTOM];
-  const rings = stations.map((station) => cross(station.z, station.scale));
-  const inside = [cx, cy, cz] as const;
-  for (let i = 0; i + 1 < rings.length; i += 1) {
-    const a = rings[i]!;
-    const c = rings[i + 1]!;
-    for (let j = 0; j < a.length; j += 1) {
-      const k = (j + 1) % a.length;
-      const shade = shades[j]!;
-      pushQuadOut(build, ...a[j]!, ...c[j]!, ...c[k]!, ...a[k]!, ...inside,
-        r * shade, g * shade, b * shade);
-    }
-  }
-  for (let j = 0; j < rings[0]!.length; j += 1) {
-    const k = (j + 1) % rings[0]!.length;
-    const rear = rings[0]!;
-    const front = rings[rings.length - 1]!;
-    pushTriOut(build, cx, cy, stations[0]!.z, ...rear[k]!, ...rear[j]!, ...inside,
-      r * SHADE_BACK, g * SHADE_BACK, b * SHADE_BACK);
-    pushTriOut(build, cx, cy, stations[stations.length - 1]!.z, ...front[j]!, ...front[k]!, ...inside,
-      r * SHADE_FRONT, g * SHADE_FRONT, b * SHADE_FRONT);
-  }
-}
-
-function pushTopSeam(build: MeshBuild, cx: number, y: number, z0: number, z1: number, width: number, r: number, g: number, b: number): void {
-  const inner = [cx, y - 0.1, (z0 + z1) / 2] as const;
-  pushQuadOut(build, cx - width / 2, y, z0, cx + width / 2, y, z0,
-    cx + width / 2, y, z1, cx - width / 2, y, z1, ...inner, r, g, b);
-}
-
-/**
- * Appends an emissive patch in the XY plane: a headlight or taillight. Set slightly off the hull face
- * it sits on, so it never z-fights with it.
- */
-function pushLightPatch(
-  build: MeshBuild,
-  cx: number, cy: number, z: number,
-  width: number, height: number,
-  r: number, g: number, b: number,
-): void {
-  const x0 = cx - width / 2;
-  const x1 = cx + width / 2;
-  const y0 = cy - height / 2;
-  const y1 = cy + height / 2;
-  // Interior reference on the hull's centreline at the opposite end, so the patch faces outward.
-  pushQuadOut(build, x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z, cx, cy, 0, r, g, b);
-}
-
-/** Appends a low-poly half-ellipsoid canopy. (stacks - 1) * segments * 2 + segments triangles. */
-function pushDome(
-  build: MeshBuild,
-  cx: number, cy: number, cz: number,
-  rx: number, ry: number, rz: number,
-  segments: number, stacks: number,
-  r: number, g: number, b: number,
-): void {
-  for (let stack = 0; stack < stacks; stack += 1) {
-    const p0 = (stack / stacks) * (Math.PI / 2);
-    const p1 = ((stack + 1) / stacks) * (Math.PI / 2);
-    const y0 = cy + ry * Math.sin(p0);
-    const y1 = cy + ry * Math.sin(p1);
-    const f0 = Math.cos(p0);
-    const f1 = Math.cos(p1);
-    // Top stacks sit nearer the apex and catch more light: grade the shade up the dome.
-    const shade = SHADE_FRONT + (SHADE_TOP - SHADE_FRONT) * ((stack + 0.5) / stacks);
-    const sr = r * shade;
-    const sg = g * shade;
-    const sb = b * shade;
-
-    for (let segment = 0; segment < segments; segment += 1) {
-      const a0 = (segment / segments) * TAU;
-      const a1 = ((segment + 1) / segments) * TAU;
-      const c0 = Math.cos(a0);
-      const s0 = Math.sin(a0);
-      const c1 = Math.cos(a1);
-      const s1 = Math.sin(a1);
-
-      const ax = cx + rx * f0 * c0;
-      const az = cz + rz * f0 * s0;
-      const bx = cx + rx * f0 * c1;
-      const bz = cz + rz * f0 * s1;
-
-      if (stack === stacks - 1) {
-        // Apex fan: the upper ring has collapsed to a point.
-        pushTriOut(build, ax, y0, az, bx, y0, bz, cx, y1, cz, cx, cy, cz, sr, sg, sb);
-      } else {
-        const dx = cx + rx * f1 * c1;
-        const dz = cz + rz * f1 * s1;
-        const ex = cx + rx * f1 * c0;
-        const ez = cz + rz * f1 * s0;
-        pushQuadOut(build, ax, y0, az, bx, y0, bz, dx, y1, dz, ex, y1, ez, cx, cy, cz, sr, sg, sb);
-      }
-    }
-  }
-}
-
-/** Emissive patch colours. Values near 1 read as lights against the dim hull shades at night. */
-// R11: HDR lamp bars — above the bloom threshold, so a near car reads as a dark body with one hot
-// light bar (the streak lamp dots fade out up close; far away only the lamp pairs remain).
-const [HEADLIGHT_R, HEADLIGHT_G, HEADLIGHT_B] = TRAFFIC_HULL_HEADLIGHT_RGB;
-const [TAILLIGHT_R, TAILLIGHT_G, TAILLIGHT_B] = TRAFFIC_HULL_TAILLIGHT_RGB;
-const [SIGN_R, SIGN_G, SIGN_B] = TRAFFIC_HULL_SIGN_RGB;
-
-/** Use the same source patches for hulls and sprites. Keep the original patch order. */
-function pushProfileLights(build: MeshBuild, type: number): void {
-  const profile = TRAFFIC_APPEARANCE_PROFILES[type]!;
-  for (const [lamp, r, g, b] of [
-    [profile.front, HEADLIGHT_R, HEADLIGHT_G, HEADLIGHT_B],
-    [profile.rear, TAILLIGHT_R, TAILLIGHT_G, TAILLIGHT_B],
-  ] as const) {
-    if (lamp.kind === 'pair') {
-      pushLightPatch(build, lamp.centreXM, lamp.yM, lamp.zM, lamp.widthM, lamp.heightM, r, g, b);
-      pushLightPatch(build, -lamp.centreXM, lamp.yM, lamp.zM, lamp.widthM, lamp.heightM, r, g, b);
-    } else {
-      pushLightPatch(build, 0, lamp.yM, lamp.zM, lamp.widthM, lamp.heightM, r, g, b);
-    }
-  }
-}
-
-type HullPoint = readonly [number, number, number];
-type HullPanel = readonly [HullPoint, HullPoint, HullPoint, HullPoint];
-type HullStation = readonly [z: number, low: number, high: number, lowerHalf: number, upperHalf: number, cut: number];
-
-/** The panel owns its frame, cavity walls, and back face. No face covers the opening. */
-function pushRecessedPanel(build: MeshBuild, corners: HullPanel, inside: HullPoint, depth: number, glass = true): void {
-  const centre = corners.reduce<number[]>((sum, p) => sum.map((v, k) => v + p[k]! / 4), [0, 0, 0]);
-  const a = corners[0]!,
-    b = corners[1]!,
-    c = corners[2]!;
-  const e = b.map((v, k) => v - a[k]!);
-  const f = c.map((v, k) => v - a[k]!);
-  let n = [e[1]! * f[2]! - e[2]! * f[1]!, e[2]! * f[0]! - e[0]! * f[2]!, e[0]! * f[1]! - e[1]! * f[0]!];
-  const length = Math.hypot(...n);
-  if (!Number.isFinite(length) || length <= 1e-10) throw new Error('INVALID_HULL_PANEL_NORMAL');
-  n = n.map((v) => v / length);
-  if (n.reduce((sum, v, k) => sum + v * (centre[k]! - inside[k]!), 0) < 0) n = n.map((v) => -v);
-  const inner = corners.map<HullPoint>((p) => [0, 1, 2].map((k) => centre[k]! + (p[k]! - centre[k]!) * 0.78) as [number, number, number]);
-  const back = inner.map<HullPoint>((p) => [p[0] - n[0]! * depth, p[1] - n[1]! * depth, p[2] - n[2]! * depth]);
-  for (let j = 0; j < 4; j += 1) {
-    const k = (j + 1) % 4;
-    pushQuadOut(build, ...corners[j]!, ...corners[k]!, ...inner[k]!, ...inner[j]!, ...inside, 0.16, 0.165, 0.17);
-    const wall = inner[j]!.map((v, axis) => (v + inner[k]![axis]! + back[k]![axis]! + back[j]![axis]!) / 4);
-    const reference = wall.map((v, axis) => 2 * v - (centre[axis]! - n[axis]! * depth * 0.5)) as [number, number, number];
-    pushQuadOut(build, ...inner[j]!, ...inner[k]!, ...back[k]!, ...back[j]!, ...reference, 0.045, 0.048, 0.052);
-  }
-  pushQuadOut(
-    build,
-    ...back[0]!,
-    ...back[1]!,
-    ...back[2]!,
-    ...back[3]!,
-    ...inside,
-    glass ? 0.026 : 0.014,
-    glass ? 0.029 : 0.015,
-    glass ? 0.033 : 0.017,
-    glass ? 1 : 0,
-  );
-}
-
-/** Eight-sided stations make the broad canted shoulder and lower frame. */
-function pushVehicleLoft(build: MeshBuild, stations: readonly HullStation[], paint: number, glazed = false): void {
-  const rings = stations.map(([z, low, high, lower, upper, cut]): readonly HullPoint[] => [
-    [-lower + cut, low, z],
-    [lower - cut, low, z],
-    [lower, low + cut, z],
-    [upper, high - cut, z],
-    [upper - cut, high, z],
-    [-upper + cut, high, z],
-    [-upper, high - cut, z],
-    [-lower, low + cut, z],
-  ]);
-  const middle = stations[Math.floor(stations.length / 2)]!;
-  const inside: HullPoint = [0, (middle[1] + middle[2]) / 2, middle[0]];
-  for (let s = 0; s + 1 < rings.length; s += 1) {
-    const a = rings[s]!,
-      b = rings[s + 1]!;
-    const before = stations[s]!,
-      after = stations[s + 1]!;
-    const segmentInside: HullPoint = [0, (before[1] + before[2] + after[1] + after[2]) / 4, (before[0] + after[0]) / 2];
-    for (let j = 0; j < 8; j += 1) {
-      const k = (j + 1) % 8;
-      const corners: HullPanel = [a[j]!, b[j]!, b[k]!, a[k]!];
-      if (glazed && j >= 2 && j <= 6) pushRecessedPanel(build, corners, segmentInside, 0.065);
-      else {
-        const shade = [0.36, 0.57, 0.69, 0.9, 1, 0.82, 0.61, 0.48][j]!;
-        pushQuadOut(
-          build,
-          ...corners[0]!,
-          ...corners[1]!,
-          ...corners[2]!,
-          ...corners[3]!,
-          ...segmentInside,
-          paint * shade,
-          paint * shade,
-          paint * shade,
-        );
-      }
-    }
-  }
-  for (const end of [0, rings.length - 1]) {
-    const ring = rings[end]!,
-      station = stations[end]!;
-    const centre: HullPoint = [0, (station[1] + station[2]) / 2, station[0]];
-    for (let j = 0; j < 8; j += 1) {
-      pushTriOut(build, ...centre, ...ring[j]!, ...ring[(j + 1) % 8]!, ...inside, paint * 0.64, paint * 0.64, paint * 0.64);
-    }
-  }
-}
-
-/** A solid fin has two side faces and four edge faces. */
-function pushVehicleFin(build: MeshBuild, side: number): void {
-  const outline: readonly HullPoint[] = [
-    [side * 0.9, -0.05, -1.0],
-    [side * 1.9, 0.72, -2.5],
-    [side * 1.9, 0.52, -2.72],
-    [side * 0.9, -0.25, -1.3],
-  ];
-  const a = outline.map((p) => [p[0] - 0.045, p[1], p[2]] as HullPoint);
-  const b = outline.map((p) => [p[0] + 0.045, p[1], p[2]] as HullPoint);
-  const centre: HullPoint = [side * 1.4, 0.235, -1.88];
-  pushQuadOut(build, ...a[0]!, ...a[1]!, ...a[2]!, ...a[3]!, ...centre, 0.095, 0.095, 0.095);
-  pushQuadOut(build, ...b[0]!, ...b[1]!, ...b[2]!, ...b[3]!, ...centre, 0.145, 0.145, 0.145);
-  for (let j = 0; j < 4; j += 1) {
-    const k = (j + 1) % 4;
-    pushQuadOut(build, ...a[j]!, ...a[k]!, ...b[k]!, ...b[j]!, ...centre, 0.18, 0.18, 0.18);
-  }
-}
-
-/** The canted intake and rear exhaust have separate framed cavities. */
-function pushIntakePod(build: MeshBuild, x: number, y: number, z: number, width: number, height: number, length: number): void {
-  const front: HullPanel = [
-    [x - width / 2, y - height / 2, z + height / 2],
-    [x + width / 2, y - height / 2, z + height / 2],
-    [x + width / 2, y + height / 2, z - height / 2],
-    [x - width / 2, y + height / 2, z - height / 2],
-  ];
-  const rear: HullPanel = [
-    [front[0][0], front[0][1], z - length],
-    [front[1][0], front[1][1], z - length],
-    [front[2][0], front[2][1], z - length],
-    [front[3][0], front[3][1], z - length],
-  ];
-  const inside: HullPoint = [x, y, z - length / 2];
-  pushRecessedPanel(build, front, inside, 0.16, false);
-  pushRecessedPanel(build, rear, inside, 0.18, false);
-  for (let j = 0; j < 4; j += 1) {
-    const k = (j + 1) % 4;
-    const shade = [0.055, 0.1, 0.17, 0.08][j]!;
-    pushQuadOut(build, ...front[j]!, ...front[k]!, ...rear[k]!, ...rear[j]!, ...inside, shade, shade, shade);
-  }
-}
-
-function pushVehicleSkids(build: MeshBuild, x: number, y: number, z: number, length: number): void {
-  for (const side of [-1, 1]) pushChamferedPrism(build, side * x, y, z, 0.22, 0.24, length, 0.07, 0.12, 0.12, 0.12);
-}
-
-/** Upright utility cab with a stepped glass house and a short nose shelf. */
-function buildCab(): MeshBuild {
-  const build = newBuild();
-  pushVehicleLoft(
-    build,
-    [
-      [-2.2, -0.4, 0.35, 1.04, 1.02, 0.22],
-      [-1.7, -0.4, 0.46, 1.1, 1.06, 0.25],
-      [1.15, -0.4, 0.38, 1.06, 0.96, 0.23],
-      [2.6, -0.34, 0.25, 0.96, 0.86, 0.18],
-    ],
-    0.15,
-  );
-  pushVehicleLoft(
-    build,
-    [
-      [-1.48, 0.42, 0.97, 0.84, 0.75, 0.17],
-      [-0.9, 0.42, 1.12, 0.86, 0.75, 0.2],
-      [0.55, 0.38, 1.12, 0.86, 0.73, 0.2],
-      [1.1, 0.32, 0.68, 0.83, 0.64, 0.12],
-    ],
-    0.17,
-    true,
-  );
-  pushBox(build, 0, 1.2, 0.1, 0.9, 0.24, 0.5, SIGN_R, SIGN_G, SIGN_B);
-  for (const side of [-1, 1]) {
-    pushIntakePod(build, side * 1.4, -0.16, 0.9, 0.45, 0.34, 1.2);
-    pushBox(build, side * 0.88, 0.14, -1.7, 0.06, 0.2, 0.22, 0.22, 0.22, 0.22);
-  }
-  pushVehicleSkids(build, 0.72, -0.48, -0.35, 3.15);
-  pushBox(build, 0, 0.325, 1.68, 1.38, 0.035, 0.06, 0.035, 0.035, 0.035);
-  pushProfileLights(build, 0);
-  return build;
-}
-
-/** A swept wedge with a low glass spine, canted intakes, and solid fins. */
-function buildInterceptor(): MeshBuild {
-  const build = newBuild();
-  pushVehicleLoft(
-    build,
-    [
-      [-2.95, -0.27, 0.29, 0.76, 0.64, 0.14],
-      [-1.55, -0.3, 0.4, 1.03, 0.86, 0.24],
-      [0.55, -0.27, 0.32, 0.98, 0.78, 0.23],
-      [3.13, -0.12, 0.15, 0.56, 0.55, 0.06],
-    ],
-    0.13,
-  );
-  pushVehicleLoft(
-    build,
-    [
-      [-1.32, 0.4, 0.56, 0.5, 0.43, 0.06],
-      [-0.5, 0.4, 0.76, 0.54, 0.42, 0.1],
-      [1.48, 0.26, 0.47, 0.43, 0.28, 0.06],
-    ],
-    0.16,
-    true,
-  );
-  for (const side of [-1, 1]) {
-    pushVehicleFin(build, side);
-    pushIntakePod(build, side * 1.21, -0.04, 0.5, 0.46, 0.38, 1.65);
-    pushBox(build, side * 0.76, 0.41, -1.95, 0.16, 0.06, 0.42, 0.23, 0.23, 0.23);
-  }
-  pushVehicleSkids(build, 0.5, -0.36, -0.45, 3.25);
-  pushProfileLights(build, 1);
-  return build;
-}
-
-/** A long tapered dart carries a rounded faceted canopy bubble. */
-function buildCommuter(): MeshBuild {
-  const build = newBuild();
-  pushVehicleLoft(
-    build,
-    [
-      [-2.1, -0.61, 0.08, 0.94, 0.86, 0.18],
-      [-1.4, -0.62, 0.16, 1.1, 1.01, 0.22],
-      [0.3, -0.61, 0.14, 1.1, 1.03, 0.22],
-      [1.9, -0.46, 0.01, 0.83, 0.71, 0.15],
-      [3.0, -0.33, -0.03, 0.56, 0.55, 0.045],
-    ],
-    0.16,
-  );
-  const inside: HullPoint = [0, 0.24, -0.2];
-  const ring = (stack: number): HullPoint[] => {
-    const elevation = (stack * Math.PI) / 6;
-    return Array.from({ length: 8 }, (_, segment) => {
-      const angle = (segment * Math.PI) / 4;
-      return [
-        0.91 * Math.cos(elevation) * Math.cos(angle),
-        0.16 + 0.85 * Math.sin(elevation),
-        -0.2 + 1.72 * Math.cos(elevation) * Math.sin(angle),
-      ];
-    });
-  };
-  for (let stack = 0; stack < 2; stack += 1) {
-    const lower = ring(stack),
-      upper = ring(stack + 1);
-    for (let j = 0; j < 8; j += 1) {
-      const k = (j + 1) % 8;
-      pushRecessedPanel(build, [lower[j]!, lower[k]!, upper[k]!, upper[j]!], inside, 0.055);
-    }
-  }
-  const crown = ring(2);
-  for (let j = 0; j < 8; j += 1) pushTriOut(build, ...crown[j]!, ...crown[(j + 1) % 8]!, 0, 1.01, -0.2, ...inside, 0.026, 0.029, 0.033, 1);
-  for (const side of [-1, 1]) pushIntakePod(build, side * 1.28, -0.51, 0.8, 0.25, 0.3, 1.9);
-  pushVehicleSkids(build, 0.74, -0.81, -0.15, 2.9);
-  pushBox(build, 0, 0.2, -1.74, 1.3, 0.035, 0.08, 0.21, 0.21, 0.21);
-  pushProfileLights(build, 2);
-  return build;
-}
-
-/** A tall ribbed cargo body sits behind the sloped nose shelf. */
-function buildVan(): MeshBuild {
-  const build = newBuild();
-  pushVehicleLoft(
-    build,
-    [
-      [-2.1, -0.52, 1.31, 1.12, 1.15, 0.2],
-      [-1.5, -0.55, 1.43, 1.15, 1.04, 0.29],
-      [0.4, -0.52, 1.39, 1.12, 1.01, 0.27],
-      [0.76, -0.46, 0.61, 1.08, 0.85, 0.17],
-      [1.65, -0.45, 0.39, 1.04, 0.9, 0.13],
-      [2.3, -0.45, 0.38, 1.04, 0.9, 0.2],
-    ],
-    0.17,
-  );
-  pushVehicleLoft(
-    build,
-    [
-      [0.76, 0.69, 1.14, 0.85, 0.69, 0.13],
-      [1.32, 0.47, 0.87, 0.83, 0.65, 0.12],
-      [1.66, 0.39, 0.61, 0.8, 0.67, 0.06],
-    ],
-    0.18,
-    true,
-  );
-  for (const side of [-1, 1]) {
-    for (const z of [-1.56, -0.88, -0.2, 0.46]) pushBox(build, side * 1.14, 0.35, z, 0.1, 1.38, 0.1, 0.21, 0.21, 0.21);
-    pushIntakePod(build, side * 1.42, -0.32, 1.65, 0.35, 0.33, 1.0);
-  }
-  pushVehicleSkids(build, 0.88, -0.68, -0.25, 3.5);
-  pushBox(build, 0, 1.44, -0.45, 1.55, 0.055, 0.12, 0.055, 0.055, 0.055);
-  pushProfileLights(build, 3);
-  return build;
-}
-
-/** A long low slab has repeated recessed windows and a faceted roof spine. */
-function buildBus(): MeshBuild {
-  const build = newBuild();
-  const bodyStations: readonly HullStation[] = [
-    [-4.1, -0.8, 0.17, 1.09, 1.2, 0.2],
-    [-3.65, -0.8, 0.18, 1.2, 1.2, 0.23],
-    [3.5, -0.8, 0.18, 1.2, 1.2, 0.23],
-    [4.1, -0.74, 0.18, 1.06, 1.11, 0.19],
-  ];
-  const roofStations: readonly HullStation[] = [
-    [-4.105, 0.74, 0.82, 1.04, 1.0, 0.025],
-    [-3.6, 0.74, 0.9, 1.12, 0.88, 0.07],
-    [0, 0.74, 1.14, 1.13, 0.83, 0.12],
-    [2.4, 0.74, 1.06, 1.13, 0.86, 0.1],
-    [3.6, 0.74, 0.86, 1.1, 0.88, 0.05],
-    [4.105, 0.74, 0.82, 1.04, 1.0, 0.025],
-  ];
-  pushVehicleLoft(build, bodyStations, 0.18);
-  pushVehicleLoft(build, roofStations, 0.2);
-  for (const side of [-1, 1]) {
-    // The closed belts share the actual chamfer edges of the body and roof.
-    const bodyJoin = bodyStations.map(([z, , high, , upper, cut], i): readonly [HullPoint, HullPoint, HullPoint] => {
-      const windowZ = i === 0 ? -4.105 : i === bodyStations.length - 1 ? 4.105 : z;
-      const taper = Math.max(0, (Math.abs(windowZ) - 3.6) / 0.505);
-      return [[side * (upper - cut), high, z], [side * upper, high - cut, z], [side * (1.2 - taper * 0.09), 0.18, windowZ]];
-    });
-    const roofJoin = roofStations.map(([z, low, , lower, , cut]): readonly [HullPoint, HullPoint, HullPoint] => {
-      const taper = Math.max(0, (Math.abs(z) - 3.6) / 0.505);
-      return [[side * (lower - cut), low, z], [side * lower, low + cut, z], [side * (1.12 - taper * 0.08), 0.74, z]];
-    });
-    for (const rings of [bodyJoin, roofJoin]) {
-      for (let i = 0; i + 1 < rings.length; i += 1) {
-        const a = rings[i]!, b = rings[i + 1]!;
-        const inside = [0, 1, 2].map(axis => [...a, ...b].reduce((sum, point) => sum + point[axis]! / 6, 0)) as [number, number, number];
-        pushQuadOut(build, ...a[0], ...b[0], ...b[2], ...a[2], ...inside, 0.16, 0.16, 0.16);
-        pushQuadOut(build, ...a[2], ...b[2], ...b[1], ...a[1], ...inside, 0.12, 0.12, 0.12);
-      }
-      for (const i of [0, rings.length - 1]) {
-        const ring = rings[i]!, adjacent = rings[i === 0 ? 1 : i - 1]!;
-        const inside = [0, 1, 2].map(axis => [...ring, ...adjacent].reduce((sum, point) => sum + point[axis]! / 6, 0)) as [number, number, number];
-        pushTriOut(build, ...ring[0], ...ring[1], ...ring[2], ...inside, 0.14, 0.14, 0.14);
-      }
-    }
-    for (let i = 0; i < 8; i += 1) {
-      const z0 = -3.6 + i * 0.9,
-        z1 = z0 + 0.9;
-      pushRecessedPanel(
-        build,
-        [
-          [side * 1.2, 0.18, z0],
-          [side * 1.2, 0.18, z1],
-          [side * 1.12, 0.74, z1],
-          [side * 1.12, 0.74, z0],
-        ],
-        [0, 0.4, 0],
-        0.085,
-      );
-    }
-    pushIntakePod(build, side * 0.75, -0.97, 3.4, 0.35, 0.34, 0.9);
-  }
-  pushRecessedPanel(
-    build,
-    [
-      [-1.08, 0.18, 4.105],
-      [1.08, 0.18, 4.105],
-      [1.04, 0.74, 4.105],
-      [-1.04, 0.74, 4.105],
-    ],
-    [0, 0.4, 0],
-    0.08,
-  );
-  pushRecessedPanel(
-    build,
-    [
-      [-1.04, 0.74, -4.105],
-      [1.04, 0.74, -4.105],
-      [1.08, 0.18, -4.105],
-      [-1.08, 0.18, -4.105],
-    ],
-    [0, 0.4, 0],
-    0.08,
-  );
-  for (const side of [-1, 1])
-    for (const end of [-1, 1]) {
-      pushQuadOut(
-        build,
-        side * 1.2,
-        0.18,
-        end * 3.6,
-        side * 1.11,
-        0.18,
-        end * 4.105,
-        side * 1.04,
-        0.74,
-        end * 4.105,
-        side * 1.12,
-        0.74,
-        end * 3.6,
-        0,
-        0.4,
-        0,
-        0.12,
-        0.12,
-        0.12,
-      );
-    }
-  pushVehicleSkids(build, 0.88, -0.84, 0, 6.6);
-  pushProfileLights(build, 4);
-  return build;
-}
-
-/** Open freight deck with separate stacked loads and a tall front cab. */
-function buildFlatbed(): MeshBuild {
-  const build = newBuild();
-  pushVehicleLoft(
-    build,
-    [
-      [-4.2, -0.53, -0.17, 1.2, 1.2, 0.1],
-      [-3.85, -0.53, -0.12, 1.25, 1.25, 0.13],
-      [1.56, -0.53, -0.12, 1.25, 1.25, 0.13],
-    ],
-    0.16,
-  );
-  pushVehicleLoft(
-    build,
-    [
-      [1.55, -0.42, 0.98, 1.15, 1.02, 0.22],
-      [2.5, -0.42, 1.13, 1.15, 1.02, 0.25],
-      [3.55, -0.4, 0.62, 1.05, 0.86, 0.22],
-    ],
-    0.17,
-  );
-  pushVehicleLoft(
-    build,
-    [
-      [1.64, 0.98, 1.23, 0.94, 0.78, 0.07],
-      [2.26, 1.1, 1.34, 0.94, 0.78, 0.07],
-      [3.06, 0.84, 1.08, 0.88, 0.72, 0.07],
-    ],
-    0.19,
-    true,
-  );
-  for (const [x, y, z, w, h, l, paint] of [
-    [-0.51, 0.25, -0.18, 0.94, 0.74, 1.25, 0.2],
-    [0.54, 0.31, -1.85, 1, 0.86, 1.47, 0.17],
-    [0.51, 1.03, -1.81, 0.78, 0.55, 1.05, 0.21],
-    [-0.45, 0.39, -3.5, 1.15, 1.03, 0.92, 0.19],
-  ]) {
-    const cargo = newBuild();
-    pushVehicleLoft(
-      cargo,
-      [
-        [z! - l! / 2, y! - h! / 2, y! + h! / 2, w! / 2, w! / 2, 0.12],
-        [z! + l! / 2, y! - h! / 2, y! + h! / 2, w! / 2, w! / 2, 0.12],
-      ],
-      paint!,
-    );
-    for (let at = 0; at < cargo.position.length; at += 3) cargo.position[at]! += x!;
-    build.position.push(...cargo.position);
-    build.normal.push(...cargo.normal);
-    build.color.push(...cargo.color);
-    build.glass.push(...cargo.glass);
-  }
-  for (const side of [-1, 1]) {
-    pushBox(build, side * 1.22, -0.025, -1.2, 0.1, 0.19, 5.35, 0.22, 0.22, 0.22);
-    pushIntakePod(build, side * 1.35, -0.14, 2.95, 0.28, 0.33, 0.75);
-    for (const z of [-3.55, -1.8, -0.14]) pushBox(build, side * 1.07, 0.15, z, 0.08, 0.54, 0.08, 0.07, 0.07, 0.07);
-  }
-  pushVehicleSkids(build, 1.04, -0.68, -0.4, 6.6);
-  pushProfileLights(build, 5);
-  return build;
-}
-/** Converts a build to a non-indexed, flat-shaded BufferGeometry and enforces the triangle budget. */
-function toGeometry(build: MeshBuild, label: string): BufferGeometry {
-  const triangles = buildTriangles(build);
-  if (triangles === 0) fail('SKYRIVER_TRAFFIC_EMPTY_ARCHETYPE: ' + label);
-  if (triangles > MAX_TRIANGLES_PER_ARCHETYPE) {
-    fail('SKYRIVER_TRAFFIC_ARCHETYPE_OVER_BUDGET: ' + label + ' ' + String(triangles));
-  }
-  // R14 two-tone hull: a dark upper body over a lighter, warm-grey underside, so a close car reads
-  // as a painted vehicle rather than a dark brick. Lamps (values > 0.9) are left untouched.
-  let minY = Infinity;
-  let maxY = -Infinity;
-  for (let i = 1; i < build.position.length; i += 3) {
-    minY = Math.min(minY, build.position[i]!);
-    maxY = Math.max(maxY, build.position[i]!);
-  }
-  const split = minY + (maxY - minY) * 0.42;
-  for (let v = 0; v < build.position.length / 3; v += 1) {
-    const y = build.position[v * 3 + 1]!;
-    const c = v * 3;
-    if (Math.max(build.color[c]!, build.color[c + 1]!, build.color[c + 2]!) > 0.9) continue;
-    // Body paint at 55% (exposure 1.75 lifted the R13 hulls to pale bricks); underside lifted a touch.
-    build.color[c] = build.color[c]! * 0.55;
-    build.color[c + 1] = build.color[c + 1]! * 0.55;
-    build.color[c + 2] = build.color[c + 2]! * 0.55;
-    if (y < split) {
-      build.color[c] = build.color[c]! + 0.03;
-      build.color[c + 1] = build.color[c + 1]! + 0.027;
-      build.color[c + 2] = build.color[c + 2]! + 0.023;
-    }
-  }
-  const geometry = new BufferGeometry();
-  const indexedPosition: number[] = [];
-  const indexedNormal: number[] = [];
-  const indexedColor: number[] = [];
-  const indexedGlass: number[] = [];
-  const index: number[] = [];
-  const vertexSlots = new Map<string, number>();
-  for (let vertex = 0; vertex < build.position.length / 3; vertex += 1) {
-    const offset = vertex * 3;
-    const values = [
-      build.position[offset]!, build.position[offset + 1]!, build.position[offset + 2]!,
-      build.normal[offset]!, build.normal[offset + 1]!, build.normal[offset + 2]!,
-      build.color[offset]!, build.color[offset + 1]!, build.color[offset + 2]!, build.glass[vertex]!,
-    ];
-    const key = values.join(',');
-    let slot = vertexSlots.get(key);
-    if (slot === undefined) {
-      slot = vertexSlots.size;
-      vertexSlots.set(key, slot);
-      indexedPosition.push(values[0]!, values[1]!, values[2]!);
-      indexedNormal.push(values[3]!, values[4]!, values[5]!);
-      indexedColor.push(values[6]!, values[7]!, values[8]!);
-      indexedGlass.push(values[9]!);
-    }
-    index.push(slot);
-  }
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(indexedPosition), 3));
-  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(indexedNormal), 3));
-  geometry.setAttribute('color', new BufferAttribute(new Float32Array(indexedColor), 3));
-  geometry.setAttribute('aGlass', new BufferAttribute(new Float32Array(indexedGlass), 1));
-  geometry.setIndex(index);
-  geometry.computeBoundingSphere();
+function trafficVehicleGeometry(type: number): BufferGeometry {
+  const id = TRAFFIC_VEHICLE_IDS[type]!;
+  const geometry = createVehicleModel(id, 'traffic').geometry;
+  const triangles = (geometry.index?.count ?? geometry.getAttribute('position').count) / 3;
+  if (triangles === 0) fail('SKYRIVER_TRAFFIC_EMPTY_ARCHETYPE: ' + id);
+  if (triangles > MAX_TRIANGLES_PER_ARCHETYPE) fail('SKYRIVER_TRAFFIC_ARCHETYPE_OVER_BUDGET: ' + id + ' ' + String(triangles));
   return geometry;
 }
-
 
 /* ------------------------------------------------------------------------------------------------
  * Light streak batch: one instanced draw, two capsules (head, tail) per car.
@@ -2422,6 +1647,10 @@ attribute vec4 aCarFade;     // fade, physical scale, warmth, trail weight
 attribute vec2 aCarDrive;    // thrust, brake
 attribute vec2 aCarShape;    // actual hull type, bank radians
 attribute vec2 aCarAppearance;
+attribute vec4 aWingLeft1;
+attribute vec4 aWingLeft2;
+attribute vec4 aWingRight1;
+attribute vec4 aWingRight2;
 attribute vec3 aCarLod;      // x=1, y=1 when impostor owns lamp kernels (trail-only), z=permanentID
 
 uniform float uPixelAngle;   // inverse vertical focal length, per drawing-buffer pixel
@@ -2443,11 +1672,82 @@ varying float vFlare;
 
 #include <fog_pars_vertex>
 ${TRAFFIC_APPEARANCE_GLSL}
+${TRAFFIC_IDENTITY_GLSL}
+${TRAFFIC_VEHICLE_ANCHORS_GLSL}
 
 void main() {
   vec3 dir = normalize(aCarDir.xyz);
   float speed = aCarDir.w;
-  // R16: lamp 4 is the car's light trail, a long thin smear from the tail back along the velocity.
+  // Two segments per wing retain observed world positions through a turn.
+  if (aLamp > 6.5 && aLamp < 10.5) {
+    bool leftWing = aLamp < 8.5;
+    float segment = mod(aLamp - 7.0, 2.0);
+    vec4 first = leftWing ? aWingLeft1 : aWingRight1;
+    vec4 second = leftWing ? aWingLeft2 : aWingRight2;
+    if (second.w < .5 || aCarFade.x < .001) { gl_Position=vec4(2.0,2.0,2.0,1.0);return; }
+    vec3 baseRight=normalize(vec3(dir.z,0.0,-dir.x));
+    vec3 baseUp=normalize(cross(dir,baseRight));
+    float cb=cos(aCarShape.y),sb=sin(aCarShape.y);
+    vec3 rightW=baseRight*cb+baseUp*sb,upW=baseUp*cb-baseRight*sb;
+    vec3 local=trafficIdentityDeform(aCarAppearance,trafficVehicleAnchor(aCarShape.x,leftWing?-1.0:1.0,true),0.0,0.0);
+    vec3 root=aCarPos+(rightW*local.x+upW*local.y+dir*local.z)*aCarFade.y;
+    vec3 start=segment<.5?root:first.xyz,end=segment<.5?first.xyz:second.xyz;
+    vec4 startV=viewMatrix*vec4(start,1.0),endV=viewMatrix*vec4(end,1.0);
+    vec2 delta=endV.xy-startV.xy;float len=length(delta);
+    float radius=max(aCarFade.y*.035,-startV.z*uPixelAngle*.30);
+    vec2 axis=len>1e-5?delta/len:vec2(0.0,1.0),side=vec2(-axis.y,axis.x);
+    vec4 v=mix(startV,endV,aCorner.x);v.xy+=side*aCorner.y*radius;
+    vLengthR=len/radius;vCapsule=vec2(aCorner.x*vLengthR,aCorner.y);
+    vLamp=7.0+segment;vPairOffset=vec2(0.0);vWarm=0.0;vFlare=0.0;vIdentity=aCarAppearance;
+    float distanceM=length(cameraPosition-aCarPos);
+    vIntensity=aCarFade.x*(1.0-smoothstep(120.0,180.0,distanceM))*.45;
+    #ifdef USE_FOG
+      vFogDepth=-v.z;vSkyFogHeight=start.y;
+    #endif
+    gl_Position=projectionMatrix*v;return;
+  }
+  // Control jets share the streak batch and the accepted bank of the near hull.
+  if ( aLamp > 4.5 && aLamp < 6.5 ) {
+    float turn = clamp( -aCarShape.y / 0.35, -1.0, 1.0 );
+    float distanceM = length( cameraPosition - aCarPos );
+    if ( abs( turn ) < 0.04 || distanceM > 180.0 || aCarFade.x < 0.001 ) {
+      gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+      return;
+    }
+    float engineSide = aLamp < 5.5 ? -1.0 : 1.0;
+    vec3 baseRight = normalize( vec3( dir.z, 0.0, -dir.x ) );
+    vec3 baseUp = normalize( cross( dir, baseRight ) );
+    float cb = cos( aCarShape.y ), sb = sin( aCarShape.y );
+    vec3 rightW = baseRight * cb + baseUp * sb;
+    vec3 upW = baseUp * cb - baseRight * sb;
+    vec3 local = trafficIdentityDeform(aCarAppearance, trafficVehicleAnchor(aCarShape.x, engineSide, false), 0.0, 0.0);
+    vec3 root = aCarPos + (rightW * local.x + upW * local.y + dir * local.z) * aCarFade.y;
+    float jetLength = aCarFade.y * ( 0.35 + abs( turn ) * 0.80 );
+    vec3 endW = root - dir * jetLength + rightW * turn * jetLength * 0.20;
+    vec4 startV = viewMatrix * vec4( root, 1.0 );
+    vec4 endV = viewMatrix * vec4( endW, 1.0 );
+    vec2 delta = endV.xy - startV.xy;
+    float radius = max( aCarFade.y * 0.10, -startV.z * uPixelAngle * 0.6 );
+    float len = length( delta );
+    vec2 axis = len > 1e-5 ? delta / len : vec2( 0.0, 1.0 );
+    vec2 side = vec2( -axis.y, axis.x );
+    vec4 v = mix( startV, endV, aCorner.x );
+    v.xy += axis * ( aCorner.x * 2.0 - 1.0 ) * radius + side * aCorner.y * radius;
+    vLengthR = len / radius;
+    vCapsule = vec2( mix( -1.0, vLengthR + 1.0, aCorner.x ), aCorner.y );
+    vLamp = 5.0;
+    vPairOffset = vec2( 0.0 ); vWarm = 0.0; vFlare = 0.0;
+    vIdentity = aCarAppearance;
+    vIntensity = aCarFade.x * abs( turn ) * ( 1.0 - engineSide * turn * 0.5 )
+      * ( 1.0 - smoothstep( 120.0, 180.0, distanceM ) ) * 0.35;
+    #ifdef USE_FOG
+      vFogDepth = -v.z;
+      vSkyFogHeight = root.y;
+    #endif
+    gl_Position = projectionMatrix * v;
+    return;
+  }
+  // Lamp 4 is acceleration exhaust. It retains the longitudinal drive gate.
   bool isTrail = aLamp > 3.5;
   if ( !isTrail && aCarLod.y > 0.5 ) {
     gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
@@ -2480,6 +1780,11 @@ void main() {
     return;
   }
   if (isTrail) {
+    vec3 baseRight=normalize(vec3(dir.z,0.0,-dir.x));vec3 baseUp=normalize(cross(dir,baseRight));
+    float cb=cos(aCarShape.y),sb=sin(aCarShape.y);
+    vec3 rightW=baseRight*cb+baseUp*sb,upW=baseUp*cb-baseRight*sb;
+    vec3 local=trafficIdentityDeform(aCarAppearance,trafficVehicleAnchor(type,aLamp<4.5?-1.0:1.0,false),0.0,0.0);
+    lamp=aCarPos+(rightW*local.x+upW*local.y+dir*local.z)*scale;
     v0 = viewMatrix * vec4(lamp, 1.0);
     vPairOffset = vec2(0.0);
   } else {
@@ -2634,6 +1939,25 @@ void main() {
     vec2 filtered = trafficLampPair(vCapsule, vPairOffset);
     body = filtered.x;
     core = filtered.y;
+  }
+  if (vLamp > 6.5) {
+    float t=(vLamp-7.0+along/max(vLengthR,.001))*.5;
+    float fade=pow(max(0.0,1.0-t),1.25);
+    vec3 air=vec3(.32,.46,.53)*body;
+    #ifdef USE_FOG
+      air*=pow(max(1.0-skyriverFogFactor(),0.0),uFogPenetration);
+    #endif
+    gl_FragColor=vec4(air*vIntensity*uIntensity*fade,1.0);return;
+  }
+  // Short blue control jets do not use the acceleration exhaust signal.
+  if ( vLamp > 4.5 ) {
+    float tail = 1.0 - smoothstep( 0.10, 1.0, along / max( vLengthR, 0.001 ) );
+    vec3 controlColor = vec3( 0.06, 0.38, 0.72 ) * body + vec3( 0.32, 0.65, 0.90 ) * core;
+    #ifdef USE_FOG
+      controlColor *= pow( max( 1.0 - skyriverFogFactor(), 0.0 ), uFogPenetration );
+    #endif
+    gl_FragColor = vec4( controlColor * vIntensity * uIntensity * tail, 1.0 );
+    return;
   }
   // Brightest at the lamp, fading down the trail.
   float t = vLengthR > 0.0 ? along / vLengthR : 0.0;
@@ -3225,8 +2549,8 @@ function buildStreakGeometry(capacity: number): InstancedBufferGeometry {
   const corner: number[] = [];
   const lamp: number[] = [];
   const index: number[] = [];
-  // One quad covers each lamp pair. The third quad carries the near-car trail.
-  for (const l of [0, 1, 4]) {
+  // Lamp pairs, acceleration exhaust, and two control jets share this draw.
+  for (const l of [0, 1, 4, 5, 6, 7, 8, 9, 10, 11]) {
     const base = corner.length / 2;
     for (const [end, side] of [[0, -1], [0, 1], [1, 1], [1, -1]] as const) {
       corner.push(end, side);
@@ -3235,7 +2559,7 @@ function buildStreakGeometry(capacity: number): InstancedBufferGeometry {
     index.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
   const geometry = new InstancedBufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(12 * 3), 3));
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array((corner.length / 2) * 3), 3));
   geometry.setAttribute('aCorner', new BufferAttribute(new Float32Array(corner), 2));
   geometry.setAttribute('aLamp', new BufferAttribute(new Float32Array(lamp), 1));
   geometry.setIndex(index);
@@ -3260,6 +2584,10 @@ function buildStreakGeometry(capacity: number): InstancedBufferGeometry {
   const appearance = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
   appearance.setUsage(DynamicDrawUsage);
   geometry.setAttribute('aCarAppearance', appearance);
+  for(const name of ['aWingLeft1','aWingLeft2','aWingRight1','aWingRight2']) {
+    const history=new InstancedBufferAttribute(new Float32Array(capacity*4),4);
+    history.setUsage(DynamicDrawUsage);geometry.setAttribute(name,history);
+  }
   geometry.instanceCount = 0;
   return geometry;
 }
@@ -3660,9 +2988,11 @@ export function createSkyriverTraffic(options: SkyriverTrafficOptions): Skyriver
     shader.uniforms.uProbeTier = carProbeTier;
     Object.assign(shader.uniforms, fixtureLights);
     Object.assign(shader.uniforms, volumetricEnv.uniforms);
-    shader.vertexShader = 'attribute vec2 aDrive;\nvarying vec2 vTrafficDrive;\nattribute vec2 aAppearance;\nvarying vec2 vTrafficAppearance;\nvarying vec3 vTrafficLocal;\nvarying vec3 vTrafficSourceColor;\nvarying float vTrafficLamp;\nvarying float vTrafficDim;\n' + TRAFFIC_IDENTITY_GLSL + '\nattribute float aGlass;\nvarying float vTrafficGlass;\nvarying vec3 vTrafficWorld;\nvarying vec3 vTrafficNormal;\nvarying vec3 vTrafficForward;\nvarying vec3 vTrafficRight;\n' + shader.vertexShader;
+    shader.vertexShader = 'attribute float aPart;\nattribute float aCabin;\nvarying float vTrafficPart;\nvarying float vTrafficSurfaceShade;\nattribute vec2 aDrive;\nvarying vec2 vTrafficDrive;\nattribute vec2 aAppearance;\nvarying vec2 vTrafficAppearance;\nvarying vec3 vTrafficLocal;\nvarying vec3 vTrafficSourceColor;\nvarying float vTrafficLamp;\nvarying float vTrafficDim;\n' + TRAFFIC_IDENTITY_GLSL + '\nattribute float aGlass;\nvarying float vTrafficGlass;\nvarying vec3 vTrafficWorld;\nvarying vec3 vTrafficNormal;\nvarying vec3 vTrafficForward;\nvarying vec3 vTrafficRight;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
       `#include <begin_vertex>
+vTrafficPart = aPart;
+vTrafficSurfaceShade = .70 + .18 * max(0.0, normal.y) + .08 * max(0.0, normal.z);
 vTrafficDrive = aDrive;
 vTrafficGlass = aGlass;
 vTrafficAppearance = aAppearance;
@@ -3675,7 +3005,9 @@ vec3 identityBody = trafficIdentityBody(aAppearance);
 vTrafficDim = max(instanceColor.r, max(instanceColor.g, instanceColor.b))
   / max(identityBody.r, max(identityBody.g, identityBody.b));
 #endif
-transformed = trafficIdentityDeform(aAppearance, transformed, vTrafficLamp);
+float fixedLamp = (1.0-step(.25,abs(aPart-${VEHICLE_PART.lamp.toFixed(1)})))
+  +(1.0-step(.25,abs(aPart-${VEHICLE_PART.front.toFixed(1)})));
+transformed = trafficIdentityDeform(aAppearance, transformed, min(fixedLamp,1.0), aCabin);
 vec4 trafficWorld = vec4(transformed, 1.0);
 vec3 trafficNormal = normal;
 vec3 trafficFwd = vec3(0.0, 0.0, 1.0);
@@ -3691,6 +3023,8 @@ vTrafficNormal = normalize(mat3(modelMatrix) * trafficNormal);
 vTrafficForward = normalize(mat3(modelMatrix) * trafficFwd);
 vTrafficRight = normalize(mat3(modelMatrix) * trafficRt);`);
     shader.fragmentShader = `uniform float uTime;
+varying float vTrafficPart;
+varying float vTrafficSurfaceShade;
 varying vec2 vTrafficDrive;
 varying vec2 vTrafficAppearance;
 varying vec3 vTrafficLocal;
@@ -3711,119 +3045,35 @@ ${SKYRIVER_STRUCTURED_LIGHT_GLSL}
 ${CORRIDOR_PROBE_RING_GLSL}
 ${SKYRIVER_FIXTURE_LIGHT_GLSL}
 ${SKYRIVER_VOLUMETRIC_SURFACE_GLSL}
+${VEHICLE_FINISH_GLSL}
 ` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
 #include <color_fragment>
-vec3 carNormal = normalize(vTrafficNormal);
+vec3 carNormal = normalize(cross(dFdx(vTrafficWorld),dFdy(vTrafficWorld)));
 vec3 carFwd = normalize(vTrafficForward);
 vec3 carRt = normalize(vTrafficRight);
-float carSeamMask = 0.0;
-float carDecalMask = 0.0;
-float carArmorPlateMask = 0.0;
-vec3 carMicroEmissive = vec3(0.0);
+vec3 carUp = normalize(cross(carFwd,carRt));
+vec3 toCamVec = cameraPosition - vTrafficWorld;
+float carDistM = length(toCamVec);
+float finishVisibility = 1.0-smoothstep(100.0,260.0,carDistM);
+vec3 finishLocalNormal = vec3(dot(carNormal,carRt),dot(carNormal,carUp),dot(carNormal,carFwd));
+VehicleFinishSample carFinish = vehicleFinish(vehicleFinishCoordinates(vTrafficLocal,floor(vTrafficAppearance.x)),
+  finishLocalNormal,trafficIdentityChannel(vTrafficAppearance,14.0),vTrafficPart,finishVisibility,vehicleFinishRoofSlots(floor(vTrafficAppearance.x)));
+carNormal = vehicleFinishNormal(carNormal,vTrafficWorld,carFinish.height);
+float carSeamMask = carFinish.seam;
+float carDecalMask = carFinish.accent;
+float carArmorPlateMask = carFinish.vent;
+vec3 surfaceAlbedo = trafficIdentityBody(vTrafficAppearance);
 if (vTrafficLamp < 0.5 && vTrafficGlass < 0.5) {
-  float carType = floor(vTrafficAppearance.x);
-  float carSeed = trafficIdentityChannel(vTrafficAppearance, 21.0);
-  float liveryMode = floor(trafficIdentityChannel(vTrafficAppearance, 14.0) * 4.0);
-  vec3 rawIdBody = max(trafficIdentityBody(vTrafficAppearance), vec3(0.001));
-  vec3 rawIdTrim = trafficIdentityTrim(vTrafficAppearance);
-  vec3 runColor = trafficIdentityRunning(vTrafficAppearance);
-
-  // Extract pure saturated pigment hue (eliminating chalky/pastel white lift)
-  float bodyHi = max(rawIdBody.r, max(rawIdBody.g, rawIdBody.b));
-  float bodyLo = min(rawIdBody.r, min(rawIdBody.g, rawIdBody.b));
-  vec3 pureHue = bodyHi - bodyLo > 0.02
-    ? clamp((rawIdBody - vec3(bodyLo)) / max(bodyHi - bodyLo, 0.01), vec3(0.0), vec3(1.0))
-    : vec3(0.18, 0.22, 0.28);
-  float trimHi = max(rawIdTrim.r, max(rawIdTrim.g, rawIdTrim.b));
-  float trimLo = min(rawIdTrim.r, min(rawIdTrim.g, rawIdTrim.b));
-  vec3 pureTrimHue = trimHi - trimLo > 0.02
-    ? clamp((rawIdTrim - vec3(trimLo)) / max(trimHi - trimLo, 0.01), vec3(0.0), vec3(1.0))
-    : pureHue;
-
-  // Recover the baked directional face lighting from vertex color / instanceColor
-  float bakedFaceShade = clamp(dot(diffuseColor.rgb / rawIdBody, vec3(0.3333)) * 5.8, 0.06, 1.35);
-
-  // Dark cyberpunk automotive/aerodyne material palette:
-  // 1) Deep obsidian/gunmetal lower chassis & mechanical frame
-  vec3 darkChassis = vec3(0.010, 0.013, 0.018);
-  // 2) Dark metallic anodized upper body (rich dark pigment, never pastel)
-  vec3 anodizedCoat = mix(vec3(0.014, 0.018, 0.025), pureHue * 0.095 + vec3(0.006, 0.008, 0.012), 0.82);
-  // 3) High-contrast secondary livery armor (either brushed dark titanium or deep saturated trim)
-  vec3 liveryCoat = mix(
-    vec3(0.042, 0.048, 0.062),
-    pureTrimHue * 0.14 + vec3(0.010, 0.012, 0.016),
-    step(0.45, carSeed)
-  );
-
-  // Archetype-specific chassis & armor zone masks (sharp fwidth anti-aliased boundaries)
-  float ax = abs(vTrafficLocal.x);
-  float y = vTrafficLocal.y;
-  float z = vTrafficLocal.z;
-  float yFw = clamp(fwidth(y), 0.006, 0.04);
-  float xFw = clamp(fwidth(ax), 0.006, 0.04);
-  float zFw = clamp(fwidth(z), 0.008, 0.05);
-
-  // Lower mechanical skirt / diffuser stays dark carbon-gunmetal on all craft
-  float lowerSkirt = 1.0 - smoothstep(-0.08 - yFw, -0.04 + yFw, y);
-  // Dorsal spine / hood anti-glare carbon bay
-  float spineWidth = carType > 3.5 ? 0.52 : 0.34;
-  float dorsalSpine = (1.0 - smoothstep(spineWidth - xFw, spineWidth + xFw, ax))
-    * smoothstep(-0.6, -0.4, z) * smoothstep(0.05, 0.25, carNormal.y);
-  carArmorPlateMask = clamp(lowerSkirt + dorsalSpine * 0.85, 0.0, 1.0);
-
-  // Crisp geometric two-tone cyberpunk livery blocks per marking class
-  float chineStripe = smoothstep(0.44 - xFw, 0.48 + xFw, ax) * (1.0 - smoothstep(0.76 - xFw, 0.80 + xFw, ax))
-    * smoothstep(-0.04 - yFw, 0.0 + yFw, y);
-  float angledNoseBlock = smoothstep(0.35 - zFw, 0.42 + zFw, z - ax * 0.55) * (1.0 - lowerSkirt);
-  float midBayBand = (1.0 - smoothstep(0.38 - zFw, 0.44 + zFw, abs(z - 0.15))) * (1.0 - lowerSkirt);
-  if (liveryMode < 0.5) {
-    carDecalMask = chineStripe * 0.85;
-  } else if (liveryMode < 1.5) {
-    carDecalMask = clamp(angledNoseBlock + chineStripe * 0.5, 0.0, 1.0);
-  } else if (liveryMode < 2.5) {
-    carDecalMask = midBayBand;
-  } else {
-    carDecalMask = clamp(chineStripe + angledNoseBlock * 0.75, 0.0, 1.0);
+  vec3 surface = surfaceAlbedo;
+  if (abs(vTrafficPart - ${VEHICLE_PART.recess.toFixed(1)}) < .25) {
+    surface = vec3(${VEHICLE_FINISH_MATERIALS.recess.map(n=>n.toFixed(8)).join(',')});carArmorPlateMask=1.0;
   }
-
-  // Precision-machined panel seams & recessed louver grilles (fwidth AA)
-  float seamZCoord = fract(z * 0.58 + 0.25) - 0.5;
-  float seamZ = abs(seamZCoord);
-  float seamX = min(abs(ax - 0.46), abs(ax - 0.78));
-  float seamY = abs(y + 0.06);
-  float seamDist = min(min(seamZ, seamX), seamY);
-  float seamFw = clamp(fwidth(seamDist), 0.006, 0.032);
-  carSeamMask = 1.0 - smoothstep(0.010, 0.020 + seamFw, seamDist);
-
-  // Rear / side thruster heat-exchanger louver vents
-  float ventZone = smoothstep(-2.2, -0.6, z) * (1.0 - smoothstep(-0.55, -0.35, z))
-    * smoothstep(0.38, 0.46, ax) * (1.0 - smoothstep(0.82, 0.90, ax));
-  float ventWave = abs(fract(z * 4.5) - 0.5);
-  float ventFw = clamp(fwidth(z * 4.5), 0.03, 0.22);
-  float louverSlot = ventZone * (1.0 - smoothstep(0.18 - ventFw, 0.24 + ventFw, ventWave));
-  carSeamMask = max(carSeamMask, louverSlot * 0.92);
-
-  // Smooth C1 bevel normal perturbation along panel seams
-  float bevelZ = seamZCoord * exp(-seamZ * seamZ * 180.0) * 0.45;
-  float bevelX = (ax - 0.62) * exp(-seamX * seamX * 200.0) * sign(vTrafficLocal.x) * 0.40;
-  carNormal = normalize(carNormal + carFwd * bevelZ + carRt * bevelX);
-
-  // Compose base hull reflectance from dark anodized coat, carbon chassis, and livery armor
-  vec3 hullAlbedo = mix(anodizedCoat, liveryCoat, carDecalMask * 0.85);
-  hullAlbedo = mix(hullAlbedo, darkChassis, carArmorPlateMask * 0.88);
-  vec3 keyLightDir = normalize(vec3(0.3, 0.85, 0.35));
-  float bevelCatch = clamp(dot(carNormal, keyLightDir) - dot(normalize(vTrafficNormal), keyLightDir), -0.25, 0.25);
-  diffuseColor.rgb = hullAlbedo * bakedFaceShade * vTrafficDim;
-  diffuseColor.rgb += (pureHue * 0.05 + vec3(0.025, 0.032, 0.042)) * max(bevelCatch, 0.0) * vTrafficDim;
-  diffuseColor.rgb *= 1.0 - clamp(carSeamMask * 0.72 + max(-bevelCatch, 0.0) * 0.85, 0.0, 0.86);
-
-  // Subtle underside running-light bounce only; physical lamp patches and streak kernels own direct emission
-  float underglow = step(0.76, trafficIdentityChannel(vTrafficAppearance, 17.0))
-    * (1.0 - smoothstep(-0.45, -0.28, y)) * clamp(-carNormal.y, 0.0, 1.0);
-  float pulse = trafficIdentityPulse(vTrafficAppearance, uTime);
-  carMicroEmissive = runColor * vTrafficDim * (underglow * pulse * 0.08);
-  diffuseColor.rgb += carMicroEmissive;
+  if (abs(vTrafficPart - ${VEHICLE_PART.cowl.toFixed(1)}) < .25) surface *= .46;
+  if (abs(vTrafficPart - ${VEHICLE_PART.metal.toFixed(1)}) < .25) surface = vec3(${VEHICLE_FINISH_MATERIALS.metal.map(n=>n.toFixed(8)).join(',')});
+  if (abs(vTrafficPart - ${VEHICLE_PART.core.toFixed(1)}) < .25) surface = vec3(.010,.034,.062)*(.4+vTrafficDrive.x);
+  surfaceAlbedo=vehicleFinishAlbedo(surface,carFinish)*vTrafficSurfaceShade;
+  diffuseColor.rgb=surfaceAlbedo*vehicleSurfaceIllumination(carNormal)*vTrafficDim;
 }
 if (vTrafficLamp > 0.5) diffuseColor.rgb = vTrafficSourceColor * vTrafficDim * ${TRAFFIC_HULL_PRIMARY_LAMP_GAIN.toFixed(2)};
 // Rear patches use the same brake signal as the light kernels.
@@ -3831,60 +3081,25 @@ if (vTrafficLamp > 0.5 && vTrafficLocal.z < 0.0 && vTrafficSourceColor.r > vTraf
   diffuseColor.rgb *= ${TRAFFIC_REAR_RUNNING_GAIN.toFixed(2)} + ${(TRAFFIC_REAR_BRAKE_GAIN - TRAFFIC_REAR_RUNNING_GAIN).toFixed(2)} * vTrafficDrive.y;
 }
 vec3 probeAmbient = corridorProbeAmbient( uProbeL0, uProbeL1, carNormal.y, uProbeTier );
-diffuseColor.rgb += (probeAmbient * 0.18 + diffuseColor.rgb * probeAmbient * 0.85) * (1.0 - vTrafficLamp * 0.8);
-vec3 toCamVec = cameraPosition - vTrafficWorld;
-float carDistM = length(toCamVec);
+diffuseColor.rgb += diffuseColor.rgb * probeAmbient * .85 * (1.0-vTrafficLamp);
 float clearcoatFade = 1.0 - smoothstep(90.0, 340.0, carDistM);
-vec2 carHorizFwd = normalize(vec2(carFwd.x, carFwd.z) + vec2(1e-5, 0.0));
-vec2 carHorizRight = vec2(carHorizFwd.y, -carHorizFwd.x);
-float carTurnYaw = atan(carHorizFwd.x, carHorizFwd.y);
-float carBank = clamp(carRt.y * 1.45, -0.65, 0.65);
-if (vTrafficLamp < 0.5 && clearcoatFade > 0.001) {
+if (vTrafficLamp < 0.5 && vTrafficGlass < 0.5 && clearcoatFade > 0.001) {
   vec3 carView = toCamVec / max(carDistM, 1e-4);
   vec3 carRefl = reflect(-carView, carNormal);
-  float carGrazing = pow(1.0 - abs(dot(carNormal, carView)), 2.2);
-  float roofUp = smoothstep(-0.05, 0.65, carNormal.y);
-  float reflAcross = dot(carRefl.xz, carHorizRight) + carBank * 0.42;
-  float reflAlong = dot(carRefl.xz, carHorizFwd);
-  float reflUp = max(carRefl.y, 0.0);
-  float wallAperture = smoothstep(0.10, 0.52, abs(reflAcross));
-  float skySlit = (1.0 - wallAperture * 0.65) * smoothstep(0.02, 0.68, reflUp - abs(carBank) * 0.12);
-  float wallHitDist = 155.0 / sqrt(reflAcross * reflAcross + 0.14);
-  float wallCoordZ = dot(vTrafficWorld.xz, carHorizFwd) + reflAlong * wallHitDist + carTurnYaw * 75.0;
-  float wallCoordY = vTrafficWorld.y + carRefl.y * wallHitDist + carBank * 42.0;
-  float tierBands = smoothstep(0.32, 0.86, 0.5 + 0.5 * sin(wallCoordY * 0.038 + sin(wallCoordZ * 0.009) * 1.3));
-  float bayColumns = smoothstep(0.22, 0.82, 0.5 + 0.5 * cos(wallCoordZ * 0.032));
-  float neonStreak = smoothstep(0.64, 0.95, 0.5 + 0.5 * sin(wallCoordY * 0.018 - wallCoordZ * 0.013));
-  vec3 gantryColor = mix(vec3(0.06, 0.25, 0.40), max(uProbeL0 * 3.2, vec3(0.24, 0.07, 0.18)), neonStreak);
-  float coatDetail = 0.84 + 0.16 * wetMicrodetail(vTrafficLocal * 1.2, 0.47 + vTrafficAppearance.y);
-  vec3 canyonWallEnv = (vec3(0.008, 0.014, 0.024) + gantryColor * (tierBands * bayColumns * 0.30 + neonStreak * 0.18) * coatDetail) * (0.25 + 0.75 * wallAperture);
-  float skyHorizon = exp(-10.0 * pow(reflUp - 0.18, 2.0));
-  float skyZenith = smoothstep(0.05, 0.85, reflUp);
-  vec3 envSky = (vec3(0.018, 0.036, 0.065) * skyZenith + (vec3(0.032, 0.062, 0.110) + uProbeL0 * 1.4) * skyHorizon) * skySlit;
-  float decalGloss = (1.0 + carDecalMask * 0.35 - carArmorPlateMask * 0.45) * (1.0 - carSeamMask * 0.75);
-  vec3 carClearcoat = (envSky + canyonWallEnv) * decalGloss * roofUp * (0.20 + carGrazing * 0.54) * clearcoatFade;
-  vec3 carFixturePool = fixtureSurfaceLight(vTrafficWorld, carNormal) * uEnvBeamGain * (0.38 + carGrazing * 0.32) * clearcoatFade;
-  vec3 carHazeRim = uEnvDistrictTint * (uEnvScatterGain * 0.018 * carGrazing * roofUp * clearcoatFade);
-  diffuseColor.rgb += (carClearcoat + carFixturePool + carHazeRim) * (1.0 - vTrafficGlass * 0.65);
+  float carGrazing = (vehicleGlassFresnel(carNormal,carView)-.04)/.96;
+  float decalGloss = (1.0+carDecalMask*.35-carArmorPlateMask*.45)*(1.0-carSeamMask*.75);
+  vec3 carClearcoat = vehicleClearcoat(carRefl,carGrazing,uProbeL0,vTrafficPart)*decalGloss*clearcoatFade;
+  vec3 carFixturePool = fixtureSurfaceLight(vTrafficWorld,carNormal)*surfaceAlbedo*uEnvBeamGain
+    * (.65+carGrazing*.22)*clearcoatFade;
+  vec3 carHazeRim = uEnvDistrictTint*surfaceAlbedo*(uEnvScatterGain*.045*carGrazing*clearcoatFade);
+  diffuseColor.rgb += carClearcoat + carFixturePool + carHazeRim;
 }
 if (vTrafficGlass > 0.5) {
-  vec3 paneNormal = carNormal;
-  vec3 paneView = toCamVec / max(carDistM, 1e-4);
-  vec3 paneReflection = reflect(-paneView, paneNormal);
-  float paneFresnel = pow(1.0 - abs(dot(paneNormal, paneView)), 2.4);
-  float paneAcross = dot(paneReflection.xz, carHorizRight) + carBank * 0.42;
-  float paneWallMask = smoothstep(0.12, 0.56, abs(paneAcross));
-  float overcast = smoothstep(-0.12, 0.65, paneReflection.y);
-  float paneDetail = 0.85 + 0.15 * wetMicrodetail(vTrafficLocal * 1.5, 0.61 + vTrafficAppearance.y);
-  // Dark armored canopy glass with crisp window mullions and physical sky/canyon Fresnel reflections
-  float mullionX = 1.0 - smoothstep(0.012, 0.026, abs(abs(vTrafficLocal.x) - 0.42));
-  float mullionZ = 1.0 - smoothstep(0.015, 0.032, abs(fract(vTrafficLocal.z * 0.85) - 0.5));
-  float mullionMask = clamp(mullionX + mullionZ * 0.6, 0.0, 1.0);
-  diffuseColor.rgb = mix(vec3(0.008, 0.012, 0.018), vec3(0.016, 0.020, 0.028), mullionMask);
-  vec3 paneSky = (vec3(0.022, 0.036, 0.062) + uProbeL0 * 1.15 * clearcoatFade) * overcast * (1.0 - paneWallMask * 0.42);
-  vec3 paneWall = (vec3(0.016, 0.044, 0.072) + max(uProbeL0 * 1.6, vec3(0.05, 0.10, 0.15)) * clearcoatFade) * paneWallMask;
-  vec3 paneProbe = (paneSky + paneWall) * (1.0 - mullionMask * 0.7);
-  diffuseColor.rgb += uTrafficGlassReflection * vTrafficGlass * paneProbe * (0.26 + 0.88 * paneFresnel) * paneDetail;
+  vec3 paneView = toCamVec / max(carDistM,1e-4);
+  vec3 paneReflection = reflect(-paneView,carNormal);
+  float paneFresnel = vehicleGlassFresnel(carNormal,paneView);
+  diffuseColor.rgb = vec3(${VEHICLE_FINISH_MATERIALS.glass.map(n=>n.toFixed(8)).join(',')});
+  diffuseColor.rgb += uTrafficGlassReflection*vehicleEnvironment(paneReflection,uProbeL0)*paneFresnel*clearcoatFade;
 }
 `);
   };
@@ -3898,10 +3113,9 @@ if (vTrafficGlass > 0.5) {
       .replace('#include <common>', '#include <common>\nvarying float vHullFade;\nfloat skyriverIgn(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }')
       .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  if (vHullFade <= 0.0) discard;\n  if (skyriverIgn(gl_FragCoord.xy) > vHullFade) discard;');
   };
-  carMaterial.customProgramCacheKey = () => 'skyriver-hull-individuality-v11';
+  carMaterial.customProgramCacheKey = () => 'skyriver-hull-planar-finish-v14';
 
-  const archetypeBuilds: MeshBuild[] = [buildCab(), buildInterceptor(), buildCommuter(), buildVan(), buildBus(), buildFlatbed()];
-  const archetypeLabels: string[] = ['cab', 'interceptor', 'commuter', 'van', 'bus', 'flatbed'];
+  const archetypeLabels: readonly string[] = TRAFFIC_VEHICLE_IDS;
   const trianglesPerArchetype: number[] = [];
   const geometries: BufferGeometry[] = [];
   const hullLocalBounds: Float64Array[] = [];
@@ -3913,10 +3127,9 @@ if (vTrafficGlass > 0.5) {
   const hullDriveArrays: Float32Array[] = [];
 
   for (let archetype = 0; archetype < RENDER_ARCHETYPES; archetype += 1) {
-    const build = archetypeBuilds[archetype];
     const label = archetypeLabels[archetype];
-    trianglesPerArchetype.push(buildTriangles(build));
-    const geometry = toGeometry(build, label);
+    const geometry = trafficVehicleGeometry(archetype);
+    trianglesPerArchetype.push((geometry.index?.count ?? geometry.getAttribute('position').count) / 3);
     geometry.computeBoundingBox();
     const box = geometry.boundingBox;
     if (!box) throw new Error('SKYRIVER_TRAFFIC_HULL_BOUNDS_MISSING');
@@ -3954,6 +3167,23 @@ if (vTrafficGlass > 0.5) {
 
   const streakCapacity = Math.max(1, maxCarCount + Math.min(independentCapacity, 512), options.maxThrusterBudget ?? options.quality.thrusterBudget);
   const streakGeometry = buildStreakGeometry(streakCapacity);
+  const wingStreams = new TrafficWingStreams();
+  streakGeometry.userData.wingStreams = wingStreams;
+  const wingAttributes=['aWingLeft1','aWingLeft2','aWingRight1','aWingRight2'].map(name=>streakGeometry.getAttribute(name) as InstancedBufferAttribute);
+  const wingArrays=wingAttributes.map(attribute=>attribute.array as Float32Array);
+  const wingTipsScratch=new Float64Array(6),localWingScratch=new Float64Array(3);
+  function offerWingStream(id:number,row:number,distanceSq:number,type:number,packed:number,identitySeed:number,matrix:Float32Array,offset:number):void {
+    if(distanceSq>180*180)return;
+    const tips=vehicleDefinition(TRAFFIC_VEHICLE_IDS[type]!).anchors.wingTips;
+    for(let wing=0;wing<2;wing++){
+      writeTrafficIdentityPoint(packed,identitySeed,tips[wing]!,localWingScratch);
+      const x=localWingScratch[0]!,y=localWingScratch[1]!,z=localWingScratch[2]!;
+      wingTipsScratch[wing*3]=matrix[offset]!*x+matrix[offset+4]!*y+matrix[offset+8]!*z+matrix[offset+12]!;
+      wingTipsScratch[wing*3+1]=matrix[offset+1]!*x+matrix[offset+5]!*y+matrix[offset+9]!*z+matrix[offset+13]!;
+      wingTipsScratch[wing*3+2]=matrix[offset+2]!*x+matrix[offset+6]!*y+matrix[offset+10]!*z+matrix[offset+14]!;
+    }
+    wingStreams.offer(id,row,distanceSq,wingTipsScratch);
+  }
   const streakMaterial = new ShaderMaterial({
     name: 'skyriver.traffic.streaks',
     vertexShader: STREAK_VERTEX,
@@ -4363,7 +3593,10 @@ if (vTrafficGlass > 0.5) {
     return { hullRadius, lampBound };
   });
 
-  const hullOriginReach = hullLocalBounds.map((bounds) => trafficHullOriginReach(bounds));
+  const hullOriginReach = TRAFFIC_VEHICLE_IDS.map(id => {
+    const bounds = trafficClearanceBounds(id);
+    return trafficHullOriginReach([...bounds.min.map(Math.fround), ...bounds.max.map(Math.fround)]);
+  });
   const lampOriginReach = TRAFFIC_APPEARANCE_PROFILES.map((profile) => trafficLampOriginReach(profile));
   const lampBoxOriginReach = TRAFFIC_APPEARANCE_PROFILES.map((profile) => trafficLampBoxOriginReach(profile));
   const profileOriginReach = hullOriginReach.map((reach, profile) => Math.max(reach, lampOriginReach[profile]!));
@@ -5309,12 +4542,11 @@ if (vTrafficGlass > 0.5) {
       evaluateCpuSource(id, timeS, anchorValid && webCohortCount === 0, sampledCpuSource);
       out.x = sampledCpuSource.x; out.y = sampledCpuSource.y; out.z = sampledCpuSource.z;
     } else {
-      impostorPosition(independentAttrs, id - cpuTwinCount, timeS, motionIndependentPose);
-      out.x = motionIndependentPose.x; out.y = motionIndependentPose.y; out.z = motionIndependentPose.z;
+      impostorWorldPosition(independentAttrs, id - cpuTwinCount, timeS, out);
     }
   }
-  const motionIndependentPose = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
-  const interaction = new TrafficInteraction(sampleMotionSource, escortClearance, cpuTwinCount + independentCapacity);
+  const interaction = new TrafficInteraction(sampleMotionSource, escortClearance,
+    cpuTwinCount + independentCapacity, cpuTwinCount);
   const finalMotion = newTrafficMotionResult();
   const baseMotionPoint: TrafficWorldPoint = { x: 0, y: 0, z: 0 };
   const motionEvidence = new Float64Array((cpuTwinCount + independentCapacity) * 16).fill(NaN);
@@ -5350,6 +4582,7 @@ if (vTrafficGlass > 0.5) {
     // City traffic uses fixed routes. The anchor still selects local light probes.
     const followsAnchor = anchorValid && webCohortCount === 0;
     streaksUsed = 0;
+    wingStreams.begin(t);
     if (webCohortCount === 0) bindInitialChaseStreams();
     if (lastSourceTimeS > -1e8 && t < lastSourceTimeS) {
       lastPlayerQueryWindow = NaN;
@@ -5423,7 +4656,7 @@ if (vTrafficGlass > 0.5) {
         const direction = cpuSource.direction;
         let speed = cpuSource.speed;
         let streakSpeed = cpuSource.streakSpeed;
-        const bank = cpuSource.bank;
+        let bank = cpuSource.bank;
         const sourceStream = cpuSource.sourceStream;
         const sourceOrigin = cpuSource.sourceOrigin;
         let px = cpuSource.x, py = cpuSource.y, pz = cpuSource.z;
@@ -5445,12 +4678,13 @@ if (vTrafficGlass > 0.5) {
           finalMotion.brake = 0;
         }
         const actualSpeed = Math.hypot(finalMotion.vx, finalMotion.vy, finalMotion.vz);
-        if (actualSpeed > 0.01 && !fixedEscort) {
-          const horizontalSpeed = Math.max(0.01, Math.hypot(finalMotion.vx, finalMotion.vz));
-          fx = finalMotion.vx / horizontalSpeed; fz = finalMotion.vz / horizontalSpeed;
-          fy = finalMotion.vy / horizontalSpeed;
+        if ((measureMotion || interaction.has(car)) && !fixedEscort) {
+          const horizontalSpeed = Math.max(0.01, Math.hypot(finalMotion.headingX, finalMotion.headingZ));
+          fx = finalMotion.headingX / horizontalSpeed; fz = finalMotion.headingZ / horizontalSpeed;
+          fy = finalMotion.headingY / horizontalSpeed;
           speed = actualSpeed; streakSpeed = actualSpeed;
         }
+        if ((measureMotion || interaction.has(car)) && !fixedEscort) bank = finalMotion.bank;
         if (measureMotion || interaction.has(car)) interaction.writeEvidence(car, t, finalMotion, motionEvidence);
 
         writeTrafficBlockClearance(blockField, px, py, pz, carReach[car]!, blockClearance);
@@ -5610,6 +4844,7 @@ if (vTrafficGlass > 0.5) {
           streakLodArray[l3] = 1;
           streakLodArray[l3 + 1] = 0;
           streakLodArray[l3 + 2] = car;
+          offerWingStream(car,streaksUsed,distanceSq,archetype,uploadedAppearanceArray[car]!,uploadedPathArray[car*4+3]!,evidenceHullMatrix,carOffset);
           streaksUsed += 1;
         }
 
@@ -5639,6 +4874,10 @@ if (vTrafficGlass > 0.5) {
     }
     activeCars = totalActiveCars + totalIndependentHulls;
     streakGeometry.instanceCount = streaksUsed;
+    const wingRange=wingStreams.write(wingArrays);
+    if(wingRange[1]>=wingRange[0])for(const attribute of wingAttributes){
+      attribute.clearUpdateRanges();attribute.addUpdateRange(wingRange[0]*4,(wingRange[1]-wingRange[0]+1)*4);attribute.needsUpdate=true;
+    }
     if (streaksUsed > 0) {
       for (const [attribute, stride] of [[streakPos, 3], [streakDir, 4], [streakFade, 4],
         [streakShape, 2], [streakLod, 3], [streakAppearance, 2], [streakDrive, 2]] as const) {
@@ -5802,7 +5041,7 @@ if (vTrafficGlass > 0.5) {
     for (let archetype = 0; archetype < RENDER_ARCHETYPES; archetype += 1) {
       triangles += trianglesPerArchetype[archetype] * groupActive[archetype];
     }
-    triangles += streaksUsed * 6 + impostorGeometry.instanceCount * 4;
+    triangles += streaksUsed * 20 + impostorGeometry.instanceCount * 4;
     return {
       activeCars,
       activeThrusters: streaksUsed,
@@ -5975,10 +5214,9 @@ if (vTrafficGlass > 0.5) {
     interaction.resolve(permanentId, t, baseMotionPoint, finalMotion, true);
     interaction.writeEvidence(permanentId, t, finalMotion, motionEvidence);
     const px = Math.fround(finalMotion.x), py = Math.fround(finalMotion.y), pz = Math.fround(finalMotion.z);
-    const moving = Math.hypot(finalMotion.vx, finalMotion.vy, finalMotion.vz) > 0.01;
-    independentPose.dx = moving ? finalMotion.vx : finalMotion.baseVx;
-    independentPose.dy = moving ? finalMotion.vy : finalMotion.baseVy;
-    independentPose.dz = moving ? finalMotion.vz : finalMotion.baseVz;
+    independentPose.dx = finalMotion.headingX;
+    independentPose.dy = finalMotion.headingY;
+    independentPose.dz = finalMotion.headingZ;
     const dxCam = px - camX;
     const dyCam = py - camY;
     const dzCam = pz - camZ;
@@ -5995,13 +5233,16 @@ if (vTrafficGlass > 0.5) {
     const f0 = fx / length, f1 = pitch / length, f2 = fz / length;
     const row = cpuTwinCount + i;
     const offset = row * 16;
-    aTwinPoseArray[offset] = fz * scale;
-    aTwinPoseArray[offset + 1] = 0;
-    aTwinPoseArray[offset + 2] = -fx * scale;
+    const bank = finalMotion.bank;
+    const cb = Math.cos(bank), sb = Math.sin(bank);
+    const ux = -f1 * fx, uy = 1 / length, uz = -f1 * fz;
+    aTwinPoseArray[offset] = (fz * cb + ux * sb) * scale;
+    aTwinPoseArray[offset + 1] = uy * sb * scale;
+    aTwinPoseArray[offset + 2] = (-fx * cb + uz * sb) * scale;
     aTwinPoseArray[offset + 3] = 0;
-    aTwinPoseArray[offset + 4] = -f1 * fx * scale;
-    aTwinPoseArray[offset + 5] = scale / length;
-    aTwinPoseArray[offset + 6] = -f1 * fz * scale;
+    aTwinPoseArray[offset + 4] = (ux * cb - fz * sb) * scale;
+    aTwinPoseArray[offset + 5] = uy * cb * scale;
+    aTwinPoseArray[offset + 6] = (uz * cb + fx * sb) * scale;
     aTwinPoseArray[offset + 7] = 0;
     aTwinPoseArray[offset + 8] = f0 * scale;
     aTwinPoseArray[offset + 9] = f1 * scale;
@@ -6035,16 +5276,20 @@ if (vTrafficGlass > 0.5) {
       considerPassBy(row, px, py, pz, finalMotion.vx, finalMotion.vy, finalMotion.vz);
     }
     const seed = independentAttrs.streamArcPhaseSeed[i * 4 + 3]!;
-    const warmth = profile === 4 || profile === 5 ? 0.85 : profile === 3 ? 0.35 : 0.12 * seed;
+    const warmth = profile === TRAFFIC_RENDER_IDS.bus || profile === TRAFFIC_RENDER_IDS.flatbed ? 0.85 : profile === TRAFFIC_RENDER_IDS.van ? 0.35 : 0.12 * seed;
     aTwinLightArray[row * 4] = warmth;
-    aTwinLightArray[row * 4 + 1] = 0;
+    aTwinLightArray[row * 4 + 1] = bank;
     aTwinLightArray[row * 4 + 2] = finalMotion.thrust;
     aTwinLightArray[row * 4 + 3] = finalMotion.brake;
     if (hull <= 0) return;
     considerNearestCarLamp(px, py, pz, f0, f1, f2, scale * hull, warmth);
     const distanceSq = distanceM * distanceM;
     const slot = meshes[profile]!.count;
-    matrixArrays[profile]!.set(aTwinPoseArray.subarray(offset, offset + 16), slot * 16);
+    const hullMatrices = matrixArrays[profile]!;
+    const hullMatrixOffset = slot * 16;
+    for (let element = 0; element < 16; element += 1) {
+      hullMatrices[hullMatrixOffset + element] = aTwinPoseArray[offset + element]!;
+    }
     hullFadeArrays[profile]![slot] = hull;
     hullDriveArrays[profile]![slot * 2] = finalMotion.thrust;
     hullDriveArrays[profile]![slot * 2 + 1] = finalMotion.brake;
@@ -6068,7 +5313,7 @@ if (vTrafficGlass > 0.5) {
       streakAppearanceArray[streaksUsed * 2] = appearance;
       streakAppearanceArray[streaksUsed * 2 + 1] = seed;
       streakShapeArray[streaksUsed * 2] = profile;
-      streakShapeArray[streaksUsed * 2 + 1] = 0;
+      streakShapeArray[streaksUsed * 2 + 1] = bank;
       const p = streaksUsed * 3;
       streakPosArray[p] = px;
       streakPosArray[p + 1] = py;
@@ -6087,6 +5332,7 @@ if (vTrafficGlass > 0.5) {
       streakLodArray[l3] = 1;
       streakLodArray[l3 + 1] = 1;
       streakLodArray[l3 + 2] = row;
+      offerWingStream(permanentId,streaksUsed,distanceSq,profile,appearance,seed,aTwinPoseArray,offset);
       streaksUsed += 1;
     }
   }

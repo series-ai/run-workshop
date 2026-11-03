@@ -69,6 +69,7 @@ import {
 } from './city';
 import { SkyriverDistrictColourSwitch } from './districts';
 import { SkyriverDepthSnapshot } from './depthFade';
+import { SkyriverSignDepthPass } from './signDepthPass';
 import { presentCityLayout } from './presentationLayout';
 import {
   SKYRIVER_LIGHT_ROLE_IMPORTANCE,
@@ -155,11 +156,10 @@ export const SKYRIVER_FRAME_DRAW_CALL_CEILING = 32;
  * bloom (13) and OutputPass (1) = 32 — the ceiling, exactly.
  * Staged (R23 on, high/medium): the same 18 scene draws split across the opaque and transparent
  * stages, plus one smog batch (19), two volume draws, the three-level bloom (9) and OutputPass
- * (1) = 31. Splitting the traversal costs CPU, not draws: each declared mesh still draws once.
- *
- * The one-call reserve is not permission to add an unplanned pass.
+ * (1), plus one late sign-depth draw when depth of field is active = 32.
+ * The sign draw shares the sign geometry and writes face coverage only.
  */
-export const SKYRIVER_R23_STAGED_POST_DRAWS = SKYRIVER_VOLUME_NORMAL_DRAWS + SKYRIVER_BLOOM_DRAWS + 1;
+export const SKYRIVER_R23_STAGED_POST_DRAWS = SKYRIVER_VOLUME_NORMAL_DRAWS + SKYRIVER_BLOOM_DRAWS + 2;
 export const SKYRIVER_R23_LEGACY_POST_DRAWS = SKYRIVER_LEGACY_BLOOM_DRAWS + 1;
 
 /** The R23 presentation composition. `legacy` is the verified R22 chain, unchanged. */
@@ -380,7 +380,7 @@ export interface SkyriverQualitySettings {
   readonly cars: number;
   /** God-ray pass on or off (plan R7). */
   readonly godRays: boolean;
-  /** World rain streaks. High tier only. The field uses one instanced draw. */
+  /** World rain streaks. Enabled at every quality tier. The field uses one instanced draw. */
   readonly rainStreaks: boolean;
   /** Device-pixel-ratio clamp. */
   readonly dpr: number;
@@ -411,7 +411,7 @@ export const SKYRIVER_QUALITY: Readonly<Record<SkyriverQualityTier, SkyriverQual
       tier: SkyriverQualityTier.Medium,
       cars: 1200,
       godRays: true,
-      rainStreaks: false,
+      rainStreaks: true,
       dpr: 1.25,
       bloom: 'half',
       interiors: 'near',
@@ -420,7 +420,7 @@ export const SKYRIVER_QUALITY: Readonly<Record<SkyriverQualityTier, SkyriverQual
       tier: SkyriverQualityTier.Low,
       cars: 600,
       godRays: false,
-      rainStreaks: false,
+      rainStreaks: true,
       dpr: 1.0,
       bloom: 'off',
       interiors: 'off',
@@ -674,6 +674,7 @@ export class SkyriverScene {
   private readonly volumePass: SkyriverVolumeFogPass;
   private readonly transparentPass: SkyriverTransparentPass;
   private readonly outputPass: SkyriverBokehOutputPass;
+  private readonly signDepthPass: SkyriverSignDepthPass;
   /** Diagnostic depth-content probe. Owns its target; its draws are never normal frame draws. */
   private readonly depthProbe = new SkyriverDepthProbe();
   /** The armed in-frame depth-content probe, or null. See `armStageDepthProbe`. */
@@ -841,19 +842,27 @@ export class SkyriverScene {
       analyticFog,
     });
 
+    this.signDepthPass = new SkyriverSignDepthPass({
+      scene: this.scene,
+      camera: this.camera,
+      signMesh: () => this.city.signMesh,
+      depthMesh: () => this.city.signDepthMesh,
+    });
+
     // One fixed pass order. Mode selection is `enabled` flags, so the chain never reshuffles:
     //   legacy  — RenderPass, five-level bloom, OutputPass.
-    //   staged  — OpaquePass, VolumeFogPass, TransparentPass, three-level bloom, OutputPass.
+    //   staged  — OpaquePass, VolumeFogPass, TransparentPass, SignDepthPass, three-level bloom, OutputPass.
     this.composer.addPass(this.legacyRenderPass);
     this.composer.addPass(this.opaquePass);
     this.composer.addPass(this.volumePass);
     this.composer.addPass(this.transparentPass);
+    this.composer.addPass(this.signDepthPass);
     this.composer.addPass(this.bloom3Pass);
     this.composer.addPass(this.bloomPass);
     this.outputPass = new SkyriverBokehOutputPass({
       camera: this.camera,
-      depthTexture: () => this.depthFade.depthTexture(),
-      depthValid: () => this.depthFade.opaqueSnapshotValid(),
+      depthTexture: () => this.signDepthPass.depthTexture() ?? this.depthFade.depthTexture(),
+      depthValid: () => this.signDepthPass.depthTexture() !== null || this.depthFade.opaqueSnapshotValid(),
     });
     this.composer.addPass(this.outputPass);
 
@@ -989,6 +998,7 @@ export class SkyriverScene {
     // The volume needs the opaque depth copy whether or not the beam-fade A/B wants the fade.
     const dofRequiresDepth = plan.opaquePass && (this.outputPass?.getMode() ?? 'off') !== 'off';
     this.depthFade.setSnapshotRequired(plan.volumePass || dofRequiresDepth);
+    this.signDepthPass.setActive(dofRequiresDepth);
     return plan;
   }
 
@@ -1383,6 +1393,7 @@ export class SkyriverScene {
     try {
       this.renderer.setRenderTarget(linearTarget);
       await this.renderer.compileAsync(this.scene, this.camera);
+      await this.signDepthPass.preparePrograms(this.renderer);
       await this.volumePass.preparePrograms(this.renderer, linearTarget);
       await this.bloom3Pass.preparePrograms(this.renderer, linearTarget);
       await this.outputPass.preparePrograms(this.renderer);
@@ -1623,7 +1634,7 @@ export class SkyriverScene {
     // browser's `renderer.info.render.calls` is the acceptance evidence. The scene count is the
     // same in both modes: each declared mesh draws exactly once, in one traversal or two.
     const scene = skyriverVisibleDrawCount(this.scene);
-    const post = plan.postDraws;
+    const post = plan.postDraws + (this.signDepthPass.enabled ? 1 : 0);
     return {
       tier: this.quality.tier,
       bloom: this.quality.bloom,
@@ -1711,6 +1722,7 @@ export class SkyriverScene {
     readonly volumeInvocation: SkyriverVolumeInvocationRecord | null;
     readonly opaqueDepthAttachmentUuid: string | null;
     readonly marchedDepthUuid: string | null;
+    readonly signDepth: ReturnType<SkyriverSignDepthPass['stats']>;
     readonly opaqueStage: SkyriverStageFlags | null;
     readonly transparentStage: SkyriverStageFlags | null;
     readonly depthCapturePhase: string;
@@ -1761,6 +1773,7 @@ export class SkyriverScene {
       // different surfaces, named as such.
       opaqueDepthAttachmentUuid: this.depthFade.opaqueDepthAttachment()?.uuid ?? null,
       marchedDepthUuid: this.depthFade.depthTexture()?.uuid ?? null,
+      signDepth: this.signDepthPass.stats(),
       opaqueStage: this.opaquePass.stageFlags(),
       transparentStage: this.transparentPass.stageFlags(),
       depthCapturePhase: 'explicit, after OpaquePass and before VolumeFogPass',

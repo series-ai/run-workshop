@@ -23,6 +23,7 @@ import type {
 } from './render/city';
 import type { SkyriverLandingPad, SkyriverSkyGate } from './render/sandboxCity';
 import { prepareBrowserCitySnapshot, type SkyriverColdStartDiagnostic } from './render/citySnapshotLoader';
+import { writeThrustControl } from './render/thrustControl';
 import { configureInitialSignMediaSize, prepareSignMediaAtlas, type SignMediaAtlasSize } from './render/signMedia';
 import { prepareSignMaterialResolution } from './render/signShaders';
 import {
@@ -46,6 +47,7 @@ import {
   type ShuttleWakePose,
 } from './render/flightPresentation';
 import { deriveBlockBoxes } from './world/solids';
+import { SKYRIVER_PERIODIC_SPANS } from './world/flightBounds';
 import { warpCanyon } from './render/canyonWarp';
 import {
   applyCameraPose,
@@ -110,6 +112,14 @@ function fail(code: string): never {
   throw new Error(code);
 }
 
+/** Distance between adjacent accepted positions across the periodic world seam. */
+function acceptedFlightDistance(a:Pick<SkyriverRenderState['flight'],'x'|'y'|'z'>,b:Pick<SkyriverRenderState['flight'],'x'|'y'|'z'>):number {
+  let x=b.x-a.x,z=b.z-a.z;
+  x-=Math.round(x/SKYRIVER_PERIODIC_SPANS.spanX)*SKYRIVER_PERIODIC_SPANS.spanX;
+  z-=Math.round(z/SKYRIVER_PERIODIC_SPANS.spanZ)*SKYRIVER_PERIODIC_SPANS.spanZ;
+  return Math.hypot(x,b.y-a.y,z);
+}
+
 function wrapDegrees360(deg: number): number {
   const m = deg % 360;
   return m < 0 ? m + 360 : m;
@@ -144,6 +154,7 @@ const TIER_DOWNGRADE_FPS = 50;
 const TIER_UPGRADE_FPS = 58;
 const TIER_UPGRADE_SUSTAIN_MS = 4000;
 const TIER_COOLDOWN_MS = 3000;
+const TIER_UPGRADE_RETRY_MS = 30000;
 
 const TIER_DOWNGRADE_FRAME_MS = 1000 / TIER_DOWNGRADE_FPS;
 const TIER_UPGRADE_FRAME_MS = 1000 / TIER_UPGRADE_FPS;
@@ -303,6 +314,7 @@ export function createSkyriverTierManager(
   let sum = 0;
   let headroomMs = 0;
   let cooldownMs = 0;
+  let upgradeRetryMs = 0;
   let tier = initialTier;
   let targetTier = initialTier;
   let auto = true;
@@ -355,6 +367,9 @@ export function createSkyriverTierManager(
 
   function applyTierChange(next: SkyriverQualityTier, handle?: SkyriverTierPreparationHandle): void {
     handle?.commit();
+    if (TIER_LADDER.indexOf(next) > TIER_LADDER.indexOf(tier)) {
+      upgradeRetryMs = TIER_UPGRADE_RETRY_MS;
+    }
     tier = next;
     targetTier = next;
     cooldownMs = TIER_COOLDOWN_MS;
@@ -409,6 +424,7 @@ export function createSkyriverTierManager(
       if (!Number.isFinite(frameMs) || frameMs <= 0) return tier;
       push(frameMs);
       if (cooldownMs > 0) cooldownMs -= frameMs;
+      if (upgradeRetryMs > 0) upgradeRetryMs -= frameMs;
       if (!auto || cooldownMs > 0 || windowMs < TIER_WINDOW_MS) return tier;
 
       const average = sum / count;
@@ -419,7 +435,7 @@ export function createSkyriverTierManager(
         return tier;
       }
 
-      if (average < TIER_UPGRADE_FRAME_MS) {
+      if (average < TIER_UPGRADE_FRAME_MS && upgradeRetryMs <= 0) {
         headroomMs += frameMs;
         if (headroomMs >= TIER_UPGRADE_SUSTAIN_MS) {
           const up = nextTierUp(tier);
@@ -634,6 +650,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     canAcquireInput: () => controlsPreset !== 'controller',
   });
   const wakeSamples = createWorldWakeSamples();
+  const thrustControl = { yaw: 0, pitch: 0 };
+  const emptyWakeHistory: readonly SkyriverRenderState[] = [];
   for (const object of shuttle.objects) scene.scene.add(object);
   scene.registerStageRoles(shuttle.objects);
 
@@ -923,6 +941,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const bufferSize = new THREE.Vector2();
   const cssSize = new THREE.Vector2();
   const onFrame = (frame: SkyriverFrame): void => {
+    const timingEnabled = timeline.isEnabled();
+    const trafficStart = timingEnabled ? performance.now() : 0;
     scene.renderer.getDrawingBufferSize(bufferSize);
     scene.renderer.getSize(cssSize);
     const inverseFocalLength = 2 / Number(frame.camera.projectionMatrix.elements[5]);
@@ -935,6 +955,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     traffic.update({ tick: frame.tick, alpha: frame.alpha }, frame.camera.position);
     syncShuttleTrafficLamps?.(trafficLamps);
     shieldPulse.update(frame.dt);
+    if (timingEnabled) timeline.addPhaseCost('trafficListenerCostMs', performance.now() - trafficStart);
   };
   scene.addFrameListener(onFrame);
 
@@ -1485,18 +1506,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
 
   doc.addEventListener('visibilitychange', onVisibilityChange);
 
-  const wakePoseScratch: {
-    x: number;
-    y: number;
-    z: number;
-    yaw: number;
-    pitch: number;
-    roll: number;
-    drawPitchShare: number;
-    boostVisual: number;
-    wakeTrackV: number;
-    wakeTrackWeight: number;
-  } = {
+  const wakePoseScratch: { -readonly [K in keyof ShuttleWakePose]-?: ShuttleWakePose[K] } = {
     x: 0,
     y: 0,
     z: 0,
@@ -1507,6 +1517,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     boostVisual: 0,
     wakeTrackV: 0,
     wakeTrackWeight: 1,
+    mode: 0,
+    canyonV: 0,
   };
 
   /* ---- frame loop ----------------------------------------------------------------------------- */
@@ -1660,6 +1672,41 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           );
           if (timingEnabled) timeline.addPhaseCost('cameraCostMs', performance.now() - cameraStart);
 
+          thrustControl.yaw = thrustControl.pitch = 0;
+          let playerAccelerationVisual=0,playerBrakeVisual=0;
+          if (rawState !== null) {
+            const dt = (rawState.current.tick - rawState.previous.tick) / TRAFFIC_TICK_RATE_HZ;
+            if (dt > 0 && !rawState.current.contactSnap) {
+              let yawDelta = rawState.current.flight.yaw - rawState.previous.flight.yaw;
+              yawDelta -= Math.round(yawDelta);
+              const yawRate=yawDelta*Math.PI*2/dt;
+              const pitchRate=(rawState.current.flight.pitch-rawState.previous.flight.pitch)*Math.PI*2/dt;
+              let previousYawRate=yawRate,previousPitchRate=pitchRate;
+              for(let index=tickHistory.length-1;index>=0;index-=1){
+                const prior=tickHistory[index]!;
+                if(prior.current.tick>rawState.previous.tick)continue;
+                if(prior.current.tick!==rawState.previous.tick||prior.current.contactSnap)break;
+                const priorDt=(prior.current.tick-prior.previous.tick)/TRAFFIC_TICK_RATE_HZ;
+                if(priorDt>0){
+                  const a=prior.previous.flight,b=rawState.previous.flight,c=rawState.current.flight;
+                  const previousYaw=b.yaw-a.yaw;
+                  previousYawRate=(previousYaw-Math.round(previousYaw))*Math.PI*2/priorDt;
+                  previousPitchRate=(b.pitch-a.pitch)*Math.PI*2/priorDt;
+                  const currentSpeed=acceptedFlightDistance(b,c)/dt;
+                  const previousSpeed=acceptedFlightDistance(a,b)/priorDt;
+                  const acceleration=(currentSpeed-previousSpeed)/dt;
+                  playerAccelerationVisual=Math.max(0,Math.min(1,(acceleration-1.5)/8));
+                  playerBrakeVisual=Math.max(0,Math.min(1,(-acceleration-1.5)/8));
+                }
+                break;
+              }
+              const controlAlpha=replayOverrideState!==null||steppingOneTick ? 1 : Math.max(0,Math.min(1,state.alpha));
+              writeThrustControl(previousYawRate+(yawRate-previousYawRate)*controlAlpha,
+                previousPitchRate+(pitchRate-previousPitchRate)*controlAlpha,thrustControl);
+            }
+          }
+          wakePoseScratch.mode = presented.mode;
+          wakePoseScratch.canyonV = presented.canyonV;
           wakePoseScratch.x = presented.x;
           wakePoseScratch.y = presented.y;
           wakePoseScratch.z = presented.z;
@@ -1670,7 +1717,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           wakePoseScratch.boostVisual = presented.boostVisual;
           wakePoseScratch.wakeTrackV = presented.wakeTrackV;
           wakePoseScratch.wakeTrackWeight = presented.wakeTrackWeight;
-          sampleWorldWake(wakePoseScratch as ShuttleWakePose, time, wakeSamples);
+          sampleWorldWake(wakePoseScratch as ShuttleWakePose, time, wakeSamples,
+            rawState?.current.contactSnap ? emptyWakeHistory : tickHistory,
+            rawState?.current.tick ?? renderState.current.tick);
 
           const activeBoostMult = presented.mode !== 0 ? skyriverBoostMultiplier(presented.boostT) : 1;
           const effectiveSpeedMps = presented.speed * activeBoostMult;
@@ -1702,6 +1751,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
             time,
             districtAllowed,
             wake: wakeSamples,
+            control: thrustControl,
+            accelerationVisual: playerAccelerationVisual,
+            brakeVisual: playerBrakeVisual,
             routeV: presented.canyonV,
             tier: scene.tier,
           });

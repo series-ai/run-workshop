@@ -6,6 +6,7 @@ import boxSurfaceDeltas from './fixtures/box-surface-shader-deltas.json';
 import { withoutBoxSurfaceShading } from './support/boxSurfaceShading';
 import { restoreHistoricalFarFacade } from './support/openCityFacadePolicy';
 import { withoutR49BridgeLooks } from './support/r43bTowerSeparation';
+import { withoutCityLife } from './support/cityLifeShaderHistory';
 
 const keys = ['towerFragment', 'trimFragment'] as const;
 const liveFixtureCall = '  color += fixtureSurfaceLight( vWorldPos, surfaceNormal );\n';
@@ -26,7 +27,7 @@ describe('fixture surface shader byte guards', () => {
       const source = SKYRIVER_CITY_SHADER_SOURCE[key];
       expect(source.split(fixtureLightDeltas.block).length).toBe(2);
       expect(source.split(liveFixtureCall).length).toBe(2);
-      expect(withoutBoxSurfaceShading(source, key).split(fixtureLightDeltas.call).length).toBe(2);
+      expect(withoutBoxSurfaceShading(withoutCityLife(source, key), key).split(fixtureLightDeltas.call).length).toBe(2);
       const stripped = withoutR49BridgeLooks(source, key);
       expect(stripped.length, 'Retained surface shader byte floor').toBeGreaterThanOrEqual(1000);
       expect(stripped).not.toContain('fixtureSurfaceLight');
@@ -90,7 +91,7 @@ describe('fixture surface shader byte guards', () => {
 describe('box surface shader delta guards', () => {
   it.each(['towerVertex', 'towerFragment', 'trimVertex', 'trimFragment'] as const)(
     'rejects modified, missing, or duplicate approved blocks in %s', key => {
-      const source = SKYRIVER_CITY_SHADER_SOURCE[key];
+      const source = withoutCityLife(SKYRIVER_CITY_SHADER_SOURCE[key], key);
       const rows = boxSurfaceDeltas.shaders[key];
       expect(rows.length).toBeGreaterThanOrEqual(2);
       const restored = withoutBoxSurfaceShading(source, key);

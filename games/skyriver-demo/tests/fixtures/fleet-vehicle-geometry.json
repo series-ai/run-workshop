@@ -1,0 +1,308 @@
+[
+  {
+    "vertices": 1434,
+    "triangles": 478,
+    "indexed": false,
+    "indexCount": null,
+    "indexSha256": null,
+    "attributes": {
+      "position": {
+        "itemSize": 3,
+        "bytes": 17208,
+        "sha256": "f2d60af6f37abcaa5250cbc3e7421dd02a3a20c87c9bbe495bae37257bdf5d1b"
+      },
+      "normal": {
+        "itemSize": 3,
+        "bytes": 17208,
+        "sha256": "e3efd18ab4e86cd0d19dcb24b4e93743d4ae1f301bc4b963f19c01e67d98de24"
+      },
+      "color": {
+        "itemSize": 3,
+        "bytes": 17208,
+        "sha256": "c4cb73fb473cd62456a5c7f5e715e830ecd665f6a5abad35fc7162d9110b09dc"
+      },
+      "aPart": {
+        "itemSize": 1,
+        "bytes": 5736,
+        "sha256": "a0188febef8e343e37feb13ba0df08fb84be9653541fd0535c7961833c59327e"
+      },
+      "aEngine": {
+        "itemSize": 1,
+        "bytes": 5736,
+        "sha256": "006160e50860bd48dd6c74df49023058f297f7d91530efe110933303b864c60a"
+      },
+      "aGlass": {
+        "itemSize": 1,
+        "bytes": 5736,
+        "sha256": "8005e635184d4271b1f80ec08f78baa4dd4cad40879243ffc6559e7c77ba544c"
+      },
+      "aSurfaceNormal": {
+        "itemSize": 3,
+        "bytes": 17208,
+        "sha256": "e3efd18ab4e86cd0d19dcb24b4e93743d4ae1f301bc4b963f19c01e67d98de24"
+      },
+      "aCabin": {
+        "itemSize": 1,
+        "bytes": 5736,
+        "sha256": "82a80d6c80b82ffdc7564d5cf628aa47c1e9d705a4277a1da6c95ecc0f007e77"
+      }
+    },
+    "renderId": 0,
+    "name": "cab"
+  },
+  {
+    "vertices": 1752,
+    "triangles": 584,
+    "indexed": false,
+    "indexCount": null,
+    "indexSha256": null,
+    "attributes": {
+      "position": {
+        "itemSize": 3,
+        "bytes": 21024,
+        "sha256": "d4511abd939501670ef00e7bb88a6a1e00014570c58ef6da443a8c34ceb216cb"
+      },
+      "normal": {
+        "itemSize": 3,
+        "bytes": 21024,
+        "sha256": "b6a2587fd30b18dd93a77038136f517a1dfcb0569adb1adddc5149ef8576f6b8"
+      },
+      "color": {
+        "itemSize": 3,
+        "bytes": 21024,
+        "sha256": "08641f13514570028a357f261d73bb7aca45866438d53ae533ca621d2a333a87"
+      },
+      "aPart": {
+        "itemSize": 1,
+        "bytes": 7008,
+        "sha256": "f25b208dfff0f5cfc6971f2cd6b6c6a3f9c2690ca5add38f93627bc6b19acec1"
+      },
+      "aEngine": {
+        "itemSize": 1,
+        "bytes": 7008,
+        "sha256": "43a44ed2eefaedb45b3c7586e6d76f4e66a6676192e1c2e47d7d57c0c48bd405"
+      },
+      "aGlass": {
+        "itemSize": 1,
+        "bytes": 7008,
+        "sha256": "71cde98d868e99869125f31a5a150d70b5dab92534ab787165cf94fe9b0d3d7a"
+      },
+      "aSurfaceNormal": {
+        "itemSize": 3,
+        "bytes": 21024,
+        "sha256": "b6a2587fd30b18dd93a77038136f517a1dfcb0569adb1adddc5149ef8576f6b8"
+      },
+      "aCabin": {
+        "itemSize": 1,
+        "bytes": 7008,
+        "sha256": "c763004d13327842e28187e98375e7a012d02b0f7519a6d360c4b3040ce75b4d"
+      }
+    },
+    "renderId": 1,
+    "name": "interceptor"
+  },
+  {
+    "vertices": 1302,
+    "triangles": 434,
+    "indexed": false,
+    "indexCount": null,
+    "indexSha256": null,
+    "attributes": {
+      "position": {
+        "itemSize": 3,
+        "bytes": 15624,
+        "sha256": "6492c9b0821f4fcaf5bae57a293b3cde7f809feca011985883e71acbf8c730ec"
+      },
+      "normal": {
+        "itemSize": 3,
+        "bytes": 15624,
+        "sha256": "dd1cf522e4a6eaedcb2bb7b189365682d036ad0a929318d0a98d009a6aea2b88"
+      },
+      "color": {
+        "itemSize": 3,
+        "bytes": 15624,
+        "sha256": "c5dea79b95f76ea057a2a69b3cc74034206eca2dd9e11c65e3e570540839d29d"
+      },
+      "aPart": {
+        "itemSize": 1,
+        "bytes": 5208,
+        "sha256": "23e5ead19d561ecf028fff6735d03d9977bec75ecbd09a30b3d74dcee45f5259"
+      },
+      "aEngine": {
+        "itemSize": 1,
+        "bytes": 5208,
+        "sha256": "a8e39af4ddb37417eb0765b38cf6155bd4c291a95ec99c3cffe79bbf48d51462"
+      },
+      "aGlass": {
+        "itemSize": 1,
+        "bytes": 5208,
+        "sha256": "56063e13b96aa80f5888dc0045a555f23a6b39121a9e4ef427c0cf7920b8ea66"
+      },
+      "aSurfaceNormal": {
+        "itemSize": 3,
+        "bytes": 15624,
+        "sha256": "dd1cf522e4a6eaedcb2bb7b189365682d036ad0a929318d0a98d009a6aea2b88"
+      },
+      "aCabin": {
+        "itemSize": 1,
+        "bytes": 5208,
+        "sha256": "b95e76cd94c4ea852b0c3b14ecb5510cfa4a4f97b051d11bbbb8ec5544ebb35d"
+      }
+    },
+    "renderId": 2,
+    "name": "commuter"
+  },
+  {
+    "vertices": 1590,
+    "triangles": 530,
+    "indexed": false,
+    "indexCount": null,
+    "indexSha256": null,
+    "attributes": {
+      "position": {
+        "itemSize": 3,
+        "bytes": 19080,
+        "sha256": "3b5127517472cf828599219b6671b29513d45ff64167fd6f32d6c388405456d4"
+      },
+      "normal": {
+        "itemSize": 3,
+        "bytes": 19080,
+        "sha256": "0d74da73fd354e68e71f3ecfee00abe8f618d97c26c4ee99373b8a0eee91a564"
+      },
+      "color": {
+        "itemSize": 3,
+        "bytes": 19080,
+        "sha256": "e11faba2a815e8b689f95289fed073bc56f799ba8d8e12d1a47ace1ff618c40e"
+      },
+      "aPart": {
+        "itemSize": 1,
+        "bytes": 6360,
+        "sha256": "fd596d28766ac87b4152b50c76f491e4f30915d157f53b2326e94007b98dacc0"
+      },
+      "aEngine": {
+        "itemSize": 1,
+        "bytes": 6360,
+        "sha256": "4f03ca07e744687825b499e3c73d7aefd53a070cf69781a31d2c462aed6617e9"
+      },
+      "aGlass": {
+        "itemSize": 1,
+        "bytes": 6360,
+        "sha256": "0d72eeedb663ce7a14d7256c1021d4d6d443bcaff2233096d3b79ef8aaf15099"
+      },
+      "aSurfaceNormal": {
+        "itemSize": 3,
+        "bytes": 19080,
+        "sha256": "0d74da73fd354e68e71f3ecfee00abe8f618d97c26c4ee99373b8a0eee91a564"
+      },
+      "aCabin": {
+        "itemSize": 1,
+        "bytes": 6360,
+        "sha256": "efd1be6a28bb1f60d44b0ec39c5894ff01457a68b9d0f35eee8da05f76d2dcf0"
+      }
+    },
+    "renderId": 3,
+    "name": "van"
+  },
+  {
+    "vertices": 1386,
+    "triangles": 462,
+    "indexed": false,
+    "indexCount": null,
+    "indexSha256": null,
+    "attributes": {
+      "position": {
+        "itemSize": 3,
+        "bytes": 16632,
+        "sha256": "fa3eb9433d8bf97bf7b8e4e4144e16b3c04c536e00454ba3f3734dd307d0c45f"
+      },
+      "normal": {
+        "itemSize": 3,
+        "bytes": 16632,
+        "sha256": "42cf61e28313ada114fa04421f0491f610171bd26259585b2bc20fd13d0e04fc"
+      },
+      "color": {
+        "itemSize": 3,
+        "bytes": 16632,
+        "sha256": "bd62620e2b9dff084a5543f34914405b225de8ce522c8507d949cbd0833c91a8"
+      },
+      "aPart": {
+        "itemSize": 1,
+        "bytes": 5544,
+        "sha256": "9c8f79bcc04c07abf30d85929fe79f10db03c3bb9900590a0d8d8432dc532fbf"
+      },
+      "aEngine": {
+        "itemSize": 1,
+        "bytes": 5544,
+        "sha256": "d7c3c21b84553fdc2dca7c4a7ec3a53605aa9b3c216e09f01cd32ab2d71674e4"
+      },
+      "aGlass": {
+        "itemSize": 1,
+        "bytes": 5544,
+        "sha256": "ea257db11ba497114ac2daef4eb39373162f218cfdffed5727356aced3432106"
+      },
+      "aSurfaceNormal": {
+        "itemSize": 3,
+        "bytes": 16632,
+        "sha256": "42cf61e28313ada114fa04421f0491f610171bd26259585b2bc20fd13d0e04fc"
+      },
+      "aCabin": {
+        "itemSize": 1,
+        "bytes": 5544,
+        "sha256": "643128b3c6265512c2c8695385596a0d3d9bdfabf3f4c86daf62b69f95d4bcf6"
+      }
+    },
+    "renderId": 4,
+    "name": "bus"
+  },
+  {
+    "vertices": 1662,
+    "triangles": 554,
+    "indexed": false,
+    "indexCount": null,
+    "indexSha256": null,
+    "attributes": {
+      "position": {
+        "itemSize": 3,
+        "bytes": 19944,
+        "sha256": "9305c14235c184dae9fe15e5d5a809c6beed8126a2fabccc05a4968259c7e18e"
+      },
+      "normal": {
+        "itemSize": 3,
+        "bytes": 19944,
+        "sha256": "6e738fb01475aeb0b76d3383217683866cd88898cd5cefd8762e969404c7c35a"
+      },
+      "color": {
+        "itemSize": 3,
+        "bytes": 19944,
+        "sha256": "099b137d0de9e531c0b0830d267372222556951ed1407e452e6facda5d10e5f8"
+      },
+      "aPart": {
+        "itemSize": 1,
+        "bytes": 6648,
+        "sha256": "4294f52e09b7a1fffa80b2df0c4fc3d8e07a9a0b5756f9be8221d81616231e76"
+      },
+      "aEngine": {
+        "itemSize": 1,
+        "bytes": 6648,
+        "sha256": "bdbf98e4d5a8116282b9ac8a81d7a1eb5a53f21e62a9e762e78f8aeb6685eb80"
+      },
+      "aGlass": {
+        "itemSize": 1,
+        "bytes": 6648,
+        "sha256": "867e54e323317bee427ac34d22ba2f325854ea97c7f8a11ec85673bdf6ecb199"
+      },
+      "aSurfaceNormal": {
+        "itemSize": 3,
+        "bytes": 19944,
+        "sha256": "6e738fb01475aeb0b76d3383217683866cd88898cd5cefd8762e969404c7c35a"
+      },
+      "aCabin": {
+        "itemSize": 1,
+        "bytes": 6648,
+        "sha256": "1eaa476a08761f5471fad46ff6e4e0176fb26c075b979be89c976fc46a328b87"
+      }
+    },
+    "renderId": 5,
+    "name": "flatbed"
+  }
+]

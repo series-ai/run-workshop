@@ -37,6 +37,7 @@ import { CANYON_LOOP_LENGTH_M, warpCanyon, type WarpOut } from './canyonWarp';
 import {
   TRAFFIC_WEB_BOUNDS,
   evaluateTrafficWebPose,
+  evaluateTrafficWebPosition,
   newTrafficWebAssignment,
   newTrafficWebPose,
   trafficWebAssignment,
@@ -1229,17 +1230,29 @@ export function evaluateCanyonPose(
   row: number,
   out: CanyonPose,
 ): void {
+  writeCanyonPosition(model, flow, arcM, timeS, phase, appearanceSeed, row, out, out);
+}
+
+function writeCanyonPosition(
+  model: RenderTrafficModel,
+  flow: FlowSample,
+  arcM: number,
+  timeS: number,
+  phase: number,
+  appearanceSeed: number,
+  row: number,
+  out: Pick<CanyonPose, 'x' | 'y' | 'wrappedM'>,
+  directionOut: CanyonPose | null,
+): void {
   const lap = Math.floor(arcM / L);
   const wrappedM = arcM - lap * L;
   const f = wrappedM / STREAM_PATH_STEP_M;
   const u = (wrappedM - flow.hopStartM) / flow.hopRampM;
   const s = quintic(u);
-  const sRate = quinticRate(u) / flow.hopRampM;
   // Even laps run A -> B, odd laps B -> A. At the seam the ramp weight and the parity flip together,
   // so the blend is continuous: a weight that reset to zero each lap would teleport the car.
   const even = lap % 2 === 0;
   const w = even ? s : 1 - s;
-  const dwdv = even ? sRate : -sRate;
 
   evaluatePathOffset(model, flow.bakedRowA, flow.forkBits, row, appearanceSeed, flow.scatterRow, wrappedM, f, offsetA);
   if (flow.bakedRowB === flow.bakedRowA) {
@@ -1255,22 +1268,25 @@ export function evaluateCanyonPose(
   const passArg = TAU * (timeS / flow.passPeriodS + phase);
   const passSin = Math.sin(passArg * 0.5);
   const pass = flow.passAmplitudeM * passSin * passSin;
-  const passRate = flow.passAmplitudeM * (Math.PI / flow.passPeriodS) * Math.sin(passArg);
   const driftArg = timeS * 0.4 + phase * 31.0;
   const bobArg = timeS * 0.33 + phase * 17.0;
   const jitterY = ((appearanceSeed * 7.3) % 1) - 0.5;
 
   out.x = offsetA.lat + (offsetB.lat - offsetA.lat) * w + pass + 3 * Math.sin(driftArg);
   out.y = offsetA.vert + (offsetB.vert - offsetA.vert) * w + jitterY * 6 + 2 * Math.sin(bobArg);
-  out.dxdv = offsetA.dlat + (offsetB.dlat - offsetA.dlat) * w + (offsetB.lat - offsetA.lat) * dwdv;
-  out.dydv = offsetA.dvert + (offsetB.dvert - offsetA.dvert) * w + (offsetB.vert - offsetA.vert) * dwdv;
-  out.xRate = passRate + 1.2 * Math.cos(driftArg);
-  out.yRate = 0.66 * Math.cos(bobArg);
-  out.arcM = arcM;
-  out.lap = lap;
   out.wrappedM = wrappedM;
-  out.hopWeight = w;
-  out.branchWeight = offsetA.weight + (offsetB.weight - offsetA.weight) * w;
+  if (directionOut === null) return;
+  const sRate = quinticRate(u) / flow.hopRampM;
+  const dwdv = even ? sRate : -sRate;
+  const passRate = flow.passAmplitudeM * (Math.PI / flow.passPeriodS) * Math.sin(passArg);
+  directionOut.dxdv = offsetA.dlat + (offsetB.dlat - offsetA.dlat) * w + (offsetB.lat - offsetA.lat) * dwdv;
+  directionOut.dydv = offsetA.dvert + (offsetB.dvert - offsetA.dvert) * w + (offsetB.vert - offsetA.vert) * dwdv;
+  directionOut.xRate = passRate + 1.2 * Math.cos(driftArg);
+  directionOut.yRate = 0.66 * Math.cos(bobArg);
+  directionOut.arcM = arcM;
+  directionOut.lap = lap;
+  directionOut.hopWeight = w;
+  directionOut.branchWeight = offsetA.weight + (offsetB.weight - offsetA.weight) * w;
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -1677,10 +1693,13 @@ export function deriveImpostorAttributes(seed: number, count: number, model?: Re
 }
 
 /** The pose `impostorPosition` writes. `dy` is the vertical travel component (R21 branch slopes). */
-export interface ImpostorPose {
+export interface ImpostorWorldPoint {
   x: number;
   y: number;
   z: number;
+}
+
+export interface ImpostorPose extends ImpostorWorldPoint {
   dx: number;
   dz: number
   dy?: number;
@@ -1738,6 +1757,21 @@ function flowFromAttributes(attrs: ImpostorAttributes, i: number, path: number, 
  * position and travel direction of impostor i at time t (seconds). Keep the two in step.
  */
 export function impostorPosition(attrs: ImpostorAttributes, i: number, t: number, out: ImpostorPose): void {
+  writeImpostorWorldPosition(attrs, i, t, out, out);
+}
+
+/** World position of one impostor, without direction calculation. */
+export function impostorWorldPosition(attrs: ImpostorAttributes, i: number, t: number, out: ImpostorWorldPoint): void {
+  writeImpostorWorldPosition(attrs, i, t, out, null);
+}
+
+function writeImpostorWorldPosition(
+  attrs: ImpostorAttributes,
+  i: number,
+  t: number,
+  out: ImpostorWorldPoint,
+  directionOut: ImpostorPose | null,
+): void {
   const model = renderTrafficModel(attrs.seed);
   const k = attrs.streamArcPhaseSeed[i * 4]!;
   const arc = attrs.streamArcPhaseSeed[i * 4 + 1]!;
@@ -1748,15 +1782,21 @@ export function impostorPosition(attrs: ImpostorAttributes, i: number, t: number
     // City web (world space). CPU mirror of the shader's webPose branch: same Float32 curve record,
     // same arc, same quintic fork ramp.
     const webs = trafficWebModel(attrs.seed);
+    if (directionOut === null) {
+      evaluateTrafficWebPosition(webs.data, Math.round(attrs.route[i * 4]!), arc, t,
+        attrs.flow[i * 4 + 1]!, attrs.route[i * 4 + 2]!, Math.round(attrs.route[i * 4 + 1]!),
+        row, phase, seed, out);
+      return;
+    }
     evaluateTrafficWebPose(webs.data, Math.round(attrs.route[i * 4]!), arc, t,
       attrs.flow[i * 4 + 1]!, attrs.route[i * 4 + 2]!, Math.round(attrs.route[i * 4 + 1]!),
       row, phase, seed, mirrorWeb);
     out.x = mirrorWeb.x;
     out.y = mirrorWeb.y;
     out.z = mirrorWeb.z;
-    out.dx = mirrorWeb.dx;
-    out.dy = mirrorWeb.dy;
-    out.dz = mirrorWeb.dz;
+    directionOut.dx = mirrorWeb.dx;
+    directionOut.dy = mirrorWeb.dy;
+    directionOut.dz = mirrorWeb.dz;
     return;
   }
   if (k >= IMPOSTOR_PATHS.length) {
@@ -1775,21 +1815,24 @@ export function impostorPosition(attrs: ImpostorAttributes, i: number, t: number
     out.x = c.x + r * Math.cos(theta);
     out.z = c.z + r * Math.sin(theta);
     out.y = alt! + wobble! * Math.sin(3 * theta + ringIndex * 2.3) + (rowIndex % 2 === 0 ? -12 : 12) + (((seed * 7.3) % 1) - 0.5) * 30 + 6 * Math.sin(t * 0.33 + phase * 17.0);
-    out.dx = -Math.sin(theta) * dir!;
-    out.dz = Math.cos(theta) * dir!;
-    out.dy = 0;
+    if (directionOut === null) return;
+    directionOut.dx = -Math.sin(theta) * dir!;
+    directionOut.dz = Math.cos(theta) * dir!;
+    directionOut.dy = 0;
     return;
   }
   flowFromAttributes(attrs, i, k, mirrorFlow);
   const direction = mirrorFlow.direction;
   const arcM = arc * L + direction * mirrorFlow.effectiveMps * t;
-  evaluateCanyonPose(model, mirrorFlow, arcM, t, phase, seed, row, mirrorPose);
+  writeCanyonPosition(model, mirrorFlow, arcM, t, phase, seed, row, mirrorPose,
+    directionOut === null ? null : mirrorPose);
   const x = clamp(mirrorPose.x, -STREAM_CORRIDOR_HALF_M, STREAM_CORRIDOR_HALF_M);
   sampleWarpRow(model.table, mirrorPose.wrappedM / STREAM_PATH_STEP_M, mirrorWarp);
   // Canyon (x across, v along) -> world: centre + x * (cos h, -sin h); along = (sin h, cos h).
   out.x = mirrorWarp.x + x * mirrorWarp.cos;
   out.y = mirrorPose.y;
   out.z = mirrorWarp.z - x * mirrorWarp.sin;
+  if (directionOut === null) return;
   const along = direction * mirrorFlow.effectiveMps;
   const across = mirrorPose.dxdv * along + mirrorPose.xRate;
   const up = mirrorPose.dydv * along + mirrorPose.yRate;
@@ -1797,9 +1840,9 @@ export function impostorPosition(attrs: ImpostorAttributes, i: number, t: number
   const wz = along * mirrorWarp.cos - across * mirrorWarp.sin;
   // sqrt of the sum of squares: the pinned profile shims hypot as a software fold.
   const length = Math.sqrt(wx * wx + up * up + wz * wz) || 1;
-  out.dx = wx / length;
-  out.dz = wz / length;
-  out.dy = up / length;
+  directionOut.dx = wx / length;
+  directionOut.dz = wz / length;
+  directionOut.dy = up / length;
 }
 
 /** Read-only flow metadata of impostor i at time t. No production draw depends on this. */

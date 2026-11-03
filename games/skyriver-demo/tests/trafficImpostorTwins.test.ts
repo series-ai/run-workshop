@@ -180,6 +180,16 @@ describe('R44b actual same-car impostor field', () => {
       const { geometry } = field(traffic);
       const locations = Object.values(geometry.attributes).reduce((sum, attribute) => sum + Math.ceil(attribute.itemSize / 4), 0);
       expect(locations).toBeLessThanOrEqual(16);
+      const hulls = traffic.objects.filter((object): object is InstancedMesh => object instanceof InstancedMesh);
+      expect(hulls).toHaveLength(6);
+      for (const hull of hulls) {
+        const vertexLocations = Object.values(hull.geometry.attributes)
+          .reduce((sum, attribute) => sum + Math.ceil(attribute.itemSize / 4), 0);
+        const nativeLocations = vertexLocations + 4 + (hull.instanceColor ? 1 : 0);
+        expect(nativeLocations, hull.name + ' complete attribute budget').toBeLessThanOrEqual(16);
+        expect(hull.geometry.getAttribute('aCabin').itemSize).toBe(1);
+        expect(hull.geometry.getAttribute('aCabin').count).toBe(hull.geometry.getAttribute('position').count);
+      }
       expect(traffic.objects.filter(object => object.name === 'skyriver.traffic.impostors')).toHaveLength(1);
       expect(traffic.stats().drawCalls).toBeLessThanOrEqual(31);
       expect(traffic.objects).toHaveLength(traffic.stats().drawCalls);

@@ -28,7 +28,7 @@ import { SKYRIVER_NEUTRAL_INPUT } from '../src/sim/input';
 import { projectSkyriverState } from '../src/sim/runtime';
 import { interpolateSkyriverFlight, type SkyriverRenderState } from '../src/sim/session';
 import { createFlightPresenter, createWorldWakeSamples, sampleWorldWake, SHUTTLE_DRAW_PITCH_SHARE, type PresentedFlight } from '../src/render/flightPresentation';
-import { createSkyriverShuttle, SHUTTLE_NOZZLE_ROOTS_LOCAL, SHUTTLE_WAKE_SAMPLE_COUNT } from '../src/render/shuttle';
+import { createSkyriverShuttle, SHUTTLE_NOZZLE_ROOTS_LOCAL, SHUTTLE_WING_TIPS_LOCAL, SHUTTLE_WAKE_SAMPLE_COUNT } from '../src/render/shuttle';
 import { CLEARANCE_SHUTTLE_RADIUS_M, CLEARANCE_CAMERA_RADIUS_M } from '../src/render/clearance';
 import { createCameraPoseScratch, writeCameraPose } from '../src/render/cameraRig';
 import { indexedDrawnBoxes, nearestDrawnBox, sweptDrawnSphereGap } from './support/drawnMassOracle';
@@ -415,7 +415,7 @@ describe('D3 successor: R29 canonical physical mode transitions', () => {
   });
 
   // @lab-companion r29RunnerEvents.test.ts#ingests both mode edges and preserves all drawn poses at 15 Hz
-  it('starts both rejoin wake ribbons at the actual drawn nozzle roots', () => {
+  it('starts both rejoin wake ribbons at the actual drawn wing tips', () => {
     const frames = realFrames([600, 740]), presenter = initializedPresenter(424242);
     expect(frames.length, 'LAB-FRAME-POPULATION: real transition frames').toBeGreaterThan(0);
     const wake = createWorldWakeSamples(), shuttle = createSkyriverShuttle(), hull = shuttle.objects[0]!;
@@ -429,7 +429,7 @@ describe('D3 successor: R29 canonical physical mode transitions', () => {
         shuttle.setPose(pose.x, pose.y, pose.z, pose.yaw, pose.pitch * SHUTTLE_DRAW_PITCH_SHARE, pose.roll);
         hull.updateMatrixWorld(true);
         for (let nozzle = 0; nozzle < 2; nozzle += 1) {
-          const expected = new THREE.Vector3(...SHUTTLE_NOZZLE_ROOTS_LOCAL[nozzle]!).applyMatrix4(hull.matrixWorld);
+          const expected = new THREE.Vector3(...SHUTTLE_WING_TIPS_LOCAL[nozzle]!).applyMatrix4(hull.matrixWorld);
           const actual = nozzle === 0 ? wake.leftCenters : wake.rightCenters;
           [expected.x, expected.y, expected.z].forEach((value, i) => expect(actual[i]).toBe(Math.fround(value)));
         }

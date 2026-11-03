@@ -16,66 +16,74 @@ const binding: {
 const snapshot: { computeSourceManifest(project: string): Manifest } = require('../tools/generate-city-snapshot.cjs');
 const project = fileURLToPath(new URL('..', import.meta.url));
 const PRIOR = '6b50ffcb621b29cbdc6c743d66f19e453c5ec307fdc28b0cc9c88aa253ad88d8';
-const CURRENT = '4876a0cffe3ac64f6973c3d199129bdb36cde6546c206b13107af5c1149f9e6d';
+const CURRENT = 'e0bb177022627fc8639fa7093a644f070f88688426645a150b0d056587cb3067';
 const LAYOUT = 'd96d2886d8a9cdedff573a7f88c2def37654c4916b79df10ed13e9e933584a49';
 const PHYSICAL_RESULT = 'ae6ce50aaa9543878588de4d118a30af4ebd200f68c1f3e1eafe04cf8f9553c7';
 const CHANGED = [
-  'node_modules/@series-inc/rundot-syncplay/dist/index.js',
-  'node_modules/@series-inc/rundot-syncplay/dist/math.js',
-  'node_modules/@series-inc/rundot-syncplay/dist/noise.js',
-  'node_modules/@series-inc/rundot-syncplay/package.json',
-  'package-lock.json',
-  'package.json',
-  'src/controls.ts',
-  'src/main.ts',
-  'src/render/atmosphere.ts',
-  'src/render/city.ts',
-  'src/render/citySnapshotSchema.ts',
-  'src/render/districts.ts',
-  'src/render/flightPresentation.ts',
-  'src/render/renderLightSet.ts',
-  'src/render/routeProfile.ts',
-  'src/render/scene.ts',
-  'src/render/shieldPulse.ts',
-  'src/render/shuttle.ts',
-  'src/render/signAtlas.ts',
-  'src/render/signDesign.ts',
-  'src/render/signMedia.ts',
-  'src/render/signShaders.ts',
-  'src/render/smog.ts',
-  'src/render/structureMaterial.ts',
-  'src/render/threeMipBloom.ts',
-  'src/render/traffic.ts',
-  'src/render/trafficAppearance.ts',
-  'src/render/trafficAppearanceModel.ts',
-  'src/render/trafficBlockClearance.ts',
-  'src/render/trafficStreams.ts',
-  'src/render/trafficTypes.ts',
-  'src/render/trafficWebs.ts',
-  'src/render/volumeFog.ts',
-  'src/render/volumetricLight.ts',
-  'src/sim/identity.ts',
-  'src/sim/module-manifest.ts',
-  'src/sim/presentation.ts',
-  'src/sim/systemsCore.ts',
-  'src/ui/hud.ts',
-  'src/world/cityGeometry.ts',
-  'src/world/flightBounds.ts',
-  'src/world/solidQuery.ts'
+  "node_modules/@series-inc/rundot-syncplay/dist/index.js",
+  "node_modules/@series-inc/rundot-syncplay/dist/math.js",
+  "node_modules/@series-inc/rundot-syncplay/dist/noise.js",
+  "node_modules/@series-inc/rundot-syncplay/package.json",
+  "package-lock.json",
+  "package.json",
+  "src/controls.ts",
+  "src/main.ts",
+  "src/render/atmosphere.ts",
+  "src/render/city.ts",
+  "src/render/citySnapshotSchema.ts",
+  "src/render/districts.ts",
+  "src/render/flightPresentation.ts",
+  "src/render/renderLightSet.ts",
+  "src/render/routeProfile.ts",
+  "src/render/scene.ts",
+  "src/render/shieldPulse.ts",
+  "src/render/shuttle.ts",
+  "src/render/signAtlas.ts",
+  "src/render/signDesign.ts",
+  "src/render/signMedia.ts",
+  "src/render/signShaders.ts",
+  "src/render/smog.ts",
+  "src/render/structureMaterial.ts",
+  "src/render/threeMipBloom.ts",
+  "src/render/traffic.ts",
+  "src/render/trafficAppearance.ts",
+  "src/render/trafficAppearanceModel.ts",
+  "src/render/trafficBlockClearance.ts",
+  "src/render/trafficStreams.ts",
+  "src/render/trafficTypes.ts",
+  "src/render/trafficWebs.ts",
+  "src/render/volumeFog.ts",
+  "src/render/volumetricLight.ts",
+  "src/sim/identity.ts",
+  "src/sim/module-manifest.ts",
+  "src/sim/presentation.ts",
+  "src/sim/systemsCore.ts",
+  "src/ui/hud.ts",
+  "src/world/cityGeometry.ts",
+  "src/world/flightBounds.ts",
+  "src/world/solidQuery.ts"
 ];
 const ADDED = [
-  'src/audio/flightAudio.ts',
-  'src/controller.ts',
-  'src/diagnostics/frameTimeline.ts',
-  'src/render/bokehOutputPass.ts',
-  'src/render/fixtureLighting.ts',
-  'src/render/lightFixtures.ts',
-  'src/render/sandboxCity.ts',
-  'src/render/signCampaignArt.ts',
-  'src/render/signCaseGeometry.ts',
-  'src/render/trafficInteraction.ts',
-  'src/touch.ts',
-  'src/world/greebleKit.ts'
+  "src/audio/flightAudio.ts",
+  "src/controller.ts",
+  "src/diagnostics/frameTimeline.ts",
+  "src/render/bokehOutputPass.ts",
+  "src/render/fixtureLighting.ts",
+  "src/render/lightFixtures.ts",
+  "src/render/sandboxCity.ts",
+  "src/render/signCampaignArt.ts",
+  "src/render/signCaseGeometry.ts",
+  "src/render/signDepthPass.ts",
+  "src/render/thrustControl.ts",
+  "src/render/trafficInteraction.ts",
+  "src/render/trafficWingStreams.ts",
+  "src/render/vehicles/playerVehicleAnchors.ts",
+  "src/render/vehicles/vehicleCatalog.ts",
+  "src/render/vehicles/vehicleFinish.ts",
+  "src/render/vehicles/vehicleGeometry.ts",
+  "src/render/vehicles/vehicleTypes.ts",
+  "src/touch.ts",
+  "src/world/greebleKit.ts"
 ];
 const CENSUS_FLOORS = [
   ['legacySeedCount', 5], ['legacySourceCount', 69540],
@@ -136,7 +144,7 @@ describe('touch presentation source receipt', () => {
     expect(hash(JSON.stringify(legacy.boundSourceFiles))).toBe(PRIOR);
     expect(legacy.boundSourceManifestDigest).toBe(PRIOR);
     expect(manifest.digest).toBe(CURRENT);
-    expect(manifest.records.length).toBe(98);
+    expect(manifest.records.length).toBe(106);
     expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, manifest)).not.toThrow();
     expect(bind(value)).toBe(PRIOR);
     expect(binding.assertPresentationSourceBinding(legacy.boundSourceFiles, PRIOR)).toBe(PRIOR);
@@ -163,13 +171,13 @@ describe('touch presentation source receipt', () => {
     }
   });
 
-  it('declares exactly the thirty-seven changed files and seven added files', () => {
+  it('declares the exact changed and added source paths', () => {
     const value = evidence();
     expect(value.schema).toBe('touch/presentation-source-successor/v1');
     expect(value.family).toBe('touch-controls');
     expect(value.priorDigest).toBe(PRIOR);
     expect(value.currentDigest).toBe(CURRENT);
-    expect(value.currentRecordCount).toBe(98);
+    expect(value.currentRecordCount).toBe(106);
     const declaration = object(value.declaration);
     expect(declaration.family).toBe('touch-controls');
     expect(declaration.changedPaths).toEqual(CHANGED);

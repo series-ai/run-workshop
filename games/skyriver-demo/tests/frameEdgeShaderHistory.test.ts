@@ -1,0 +1,47 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
+import deltas from './fixtures/frame-edge-shader-deltas.json';
+import { withoutFrameEdges } from './support/frameEdgeShaderHistory';
+
+const hash = (source: string) => createHash('sha256').update(source).digest('hex');
+const saved = 'b4e246464daf0878fd3fa06e226ed7a83e59043429bb3492e34879aab254b4af';
+
+describe('frame edge shader history', () => {
+  it('pins the added receipt without a historical fixture change', () => {
+    expect(hash(readFileSync(new URL('./fixtures/frame-edge-shader-deltas.json', import.meta.url), 'utf8')))
+      .toBe('8883ba7ed1a367f3d1eb75be84fe53208404c4f14b36ff7cf6e59b4c8824bb3b');
+    expect(deltas.schema).toBe('frame-edge-shader-deltas/v1');
+    expect(deltas.towerFragment).toHaveLength(1);
+  });
+
+  it('restores the actual saved pre-edge shader export', () => {
+    expect(hash(withoutFrameEdges(SKYRIVER_CITY_SHADER_SOURCE.towerFragment, 'towerFragment'))).toBe(saved);
+  });
+
+  it('rejects changed, missing and duplicate edge blocks', () => {
+    const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment, block = deltas.towerFragment[0]!.approved;
+    expect(block.length).toBeGreaterThan(500);
+    expect(source.split(block)).toHaveLength(2);
+    for (const replacement of ['', block + block, block.replace('hazeEdgePixels', 'changedEdgePixels')]) {
+      expect(() => withoutFrameEdges(source.replace(block, replacement), 'towerFragment')).toThrow('FRAME_EDGE_SHADER_DELTA_CHANGED');
+    }
+  });
+
+  it('preserves shader changes outside the approved block', () => {
+    const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
+    const original = '  vec3 viewDir = normalize( cameraPosition - vWorldPos );';
+    const changed = '  vec3 viewDir = normalize( cameraPosition - vWorldPos + vec3( 0.01 ) );';
+    expect(source.split(original)).toHaveLength(2);
+    const result = withoutFrameEdges(source.replace(original, changed), 'towerFragment');
+    expect(result).toContain(changed);
+    expect(hash(result)).not.toBe(saved);
+  });
+
+  it('leaves all other shader exports unchanged', () => {
+    for (const [key, source] of Object.entries(SKYRIVER_CITY_SHADER_SOURCE)) {
+      if (key !== 'towerFragment') expect(withoutFrameEdges(source, key)).toBe(source);
+    }
+  });
+});

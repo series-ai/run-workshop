@@ -1,3 +1,6 @@
+import { TRAFFIC_VEHICLE_IDS, TRAFFIC_RENDER_IDS, vehicleDefinition } from './vehicles/vehicleCatalog';
+import type { VehiclePoint } from './vehicles/vehicleTypes';
+import { VEHICLE_PAINTS, VEHICLE_PALETTE_GLSL } from './vehicles/vehicleFinish';
 import { TRAFFIC_PROJECTION_GLSL } from './trafficProjection';
 import type { TrafficQuality, TrafficTrailMode } from './trafficTypes';
 
@@ -11,6 +14,7 @@ export interface TrafficLampProfile {
   /** Width of each source patch. */
   readonly widthM: number;
   readonly heightM: number;
+  readonly strips: readonly { readonly offsetYM: number; readonly heightM: number }[];
 }
 
 export interface TrafficAppearanceProfile {
@@ -19,25 +23,22 @@ export interface TrafficAppearanceProfile {
   readonly rear: TrafficLampProfile;
 }
 
-export const TRAFFIC_APPEARANCE_PROFILES: readonly TrafficAppearanceProfile[] = Object.freeze(([
-  { name: 'cab', front: { kind: 'pair', centreXM: 0.56, yM: -0.04, zM: 2.61, widthM: 0.5, heightM: 0.3 }, rear: { kind: 'bar', centreXM: 0, yM: 0.1, zM: -2.21, widthM: 1.75, heightM: 0.2 } },
-  { name: 'interceptor', front: { kind: 'bar', centreXM: 0, yM: 0.06, zM: 3.14, widthM: 0.9, heightM: 0.12 }, rear: { kind: 'bar', centreXM: 0, yM: -0.02, zM: -2.97, widthM: 1.4, heightM: 0.16 } },
-  { name: 'commuter', front: { kind: 'pair', centreXM: 0.35, yM: -0.18, zM: 3.01, widthM: 0.32, heightM: 0.2 }, rear: { kind: 'bar', centreXM: 0, yM: -0.26, zM: -2.11, widthM: 1.5, heightM: 0.2 } },
-  { name: 'van', front: { kind: 'pair', centreXM: 0.7, yM: -0.1, zM: 2.31, widthM: 0.45, heightM: 0.25 }, rear: { kind: 'bar', centreXM: 0, yM: 1.05, zM: -2.11, widthM: 1.9, heightM: 0.18 } },
-  { name: 'bus', front: { kind: 'pair', centreXM: 0.75, yM: -0.3, zM: 4.12, widthM: 0.5, heightM: 0.3 }, rear: { kind: 'bar', centreXM: 0, yM: 0.3, zM: -4.12, widthM: 2, heightM: 0.22 } },
-  { name: 'flatbed', front: { kind: 'bar', centreXM: 0, yM: 0.1, zM: 3.56, widthM: 1.7, heightM: 0.18 }, rear: { kind: 'bar', centreXM: 0, yM: -0.35, zM: -4.21, widthM: 2.1, heightM: 0.16 } },
-] satisfies TrafficAppearanceProfile[]).map((profile) => Object.freeze({ ...profile, front: Object.freeze(profile.front), rear: Object.freeze(profile.rear) })));
-
+export const TRAFFIC_APPEARANCE_PROFILES: readonly TrafficAppearanceProfile[] = Object.freeze(
+  TRAFFIC_VEHICLE_IDS.map(id => {
+    const definition = vehicleDefinition(id);
+    return Object.freeze({ name: id, front: definition.lamps.front, rear: definition.lamps.rear });
+  }),
+);
 
 /** Stable render routes. The simulation keeps its three archetypes. */
-const PRIMARY_TRAFFIC_PROFILES = [0, 1, 2] as const;
-const VARIANT_TRAFFIC_PROFILES = [3, 2, 4] as const;
+const PRIMARY_TRAFFIC_PROFILES = [TRAFFIC_RENDER_IDS.cab, TRAFFIC_RENDER_IDS.interceptor, TRAFFIC_RENDER_IDS.commuter] as const;
+const VARIANT_TRAFFIC_PROFILES = [TRAFFIC_RENDER_IDS.van, TRAFFIC_RENDER_IDS.commuter, TRAFFIC_RENDER_IDS.bus] as const;
 
 export function trafficRenderProfile(archetype: number, variant: boolean, freight: boolean): number {
   if (!Number.isInteger(archetype) || archetype < 0 || archetype >= PRIMARY_TRAFFIC_PROFILES.length) {
     throw new Error('SKYRIVER_TRAFFIC_ARCHETYPE_OUT_OF_RANGE');
   }
-  return freight ? 5 : (variant ? VARIANT_TRAFFIC_PROFILES : PRIMARY_TRAFFIC_PROFILES)[archetype]!;
+  return freight ? TRAFFIC_RENDER_IDS.flatbed : (variant ? VARIANT_TRAFFIC_PROFILES : PRIMARY_TRAFFIC_PROFILES)[archetype]!;
 }
 
 export const IMPOSTORS_HIGH = 20000;
@@ -284,11 +285,14 @@ export function trafficIndividuality(packedAppearance: number, identitySeed = 0)
   const family = Math.floor(channel(1) * TRAFFIC_HUE_FAMILIES.length);
   const hue = identityFract(TRAFFIC_HUE_FAMILIES[family]! + (channel(2) - 0.5) * 0.065);
   const special = channel(9) > 0.965 ? 1 + Math.floor(channel(10) * 3) : 0;
-  const saturation = special === 1 ? 0.08 : 0.58 + channel(3) * 0.35;
-  const value = special === 2 ? 1.32 : 0.68 + channel(4) * 0.52;
+  const paintFamily = Math.floor(packed) === TRAFFIC_RENDER_IDS.cab ? 7
+    : special === 1 ? 3 : special === 2 ? 5 : special === 3 ? 4
+    : Math.floor(channel(1) * (VEHICLE_PAINTS.length - 1));
+  const paint = VEHICLE_PAINTS[paintFamily]!.rgb;
+  const paintValue = .82 + channel(4) * .30;
   const paintHue = special === 2 ? 0.125 : special === 3 ? 0.87 : hue;
   return {
-    bodyRgb: trafficIdentityHsv(paintHue, saturation, value),
+    bodyRgb: [paint[0] * paintValue, paint[1] * paintValue, paint[2] * paintValue],
     trimRgb: trafficIdentityHsv(identityFract(paintHue + 0.08 + channel(5) * 0.38), 0.38 + channel(6) * 0.5, 0.8 + channel(7) * 0.5),
     runningRgb: trafficIdentityHsv(identityFract(hue + 0.17 + channel(8) * 0.55), 0.7, 1),
     silhouette: [0.8 + channel(11) * 0.2, 0.78 + channel(12) * 0.22, 0.86 + channel(13) * 0.14],
@@ -299,6 +303,29 @@ export function trafficIndividuality(packedAppearance: number, identitySeed = 0)
     underglow: channel(17) > 0.72,
   };
 }
+
+/** Apply the hull's identity deformation to a non-lamp anchor without allocating. */
+export function writeTrafficIdentityPoint(packed: number, identitySeed: number, point: VehiclePoint, out: Float64Array, offset = 0, cabin = false): void {
+  const type = Math.floor(packed), profile = TRAFFIC_APPEARANCE_PROFILES[type]!;
+  const end = point[2] > 0 ? profile.front.zM : -profile.rear.zM;
+  const interior = cabin ? 1
+    : 1 - trafficAppearanceSmoothstep(.55, .92, Math.abs(point[2]) / end);
+  out[offset] = point[0] * (1 + (.8 + trafficIdentityChannel(packed, 11, identitySeed) * .2 - 1) * interior);
+  out[offset + 1] = point[1] * (1 + (.78 + trafficIdentityChannel(packed, 12, identitySeed) * .22 - 1) * interior);
+  out[offset + 2] = point[2] * (1 + (.86 + trafficIdentityChannel(packed, 13, identitySeed) * .14 - 1) * interior);
+}
+
+/** Shared local anchor lookup for near effect shaders. */
+export const TRAFFIC_VEHICLE_ANCHORS_GLSL = /* glsl */ `
+vec3 trafficVehicleAnchor(float type, float side, bool wing) {
+${TRAFFIC_VEHICLE_IDS.map((id, i) => {
+  const anchors = vehicleDefinition(id).anchors;
+  const vector = (p: VehiclePoint) => `vec3(${p.map(v => v.toFixed(9)).join(', ')})`;
+  return `  if(type<${(i + .5).toFixed(1)}) { if(wing) return side<0.0?${vector(anchors.wingTips[0])}:${vector(anchors.wingTips[1])}; return side<0.0?${vector(anchors.rearRoots[0])}:${vector(anchors.rearRoots[1])}; }`;
+}).join('\n')}
+  return vec3(0.0);
+}
+`;
 
 /** Keep lamp luminance constant while its running colour and phase change. */
 export function trafficIdentityLampColor(packed: number, original: readonly [number, number, number], timeS = 0, identitySeed = 0): readonly [number, number, number] {
@@ -336,12 +363,14 @@ ${TRAFFIC_HUE_FAMILIES.map((hue, i) => `  if (family > ${(i - 0.5).toFixed(1)}) 
 float trafficIdentitySpecial(vec2 packed) {
   return trafficIdentityChannel(packed, 9.0) > 0.965 ? 1.0 + floor(trafficIdentityChannel(packed, 10.0) * 3.0) : 0.0;
 }
+${VEHICLE_PALETTE_GLSL}
 vec3 trafficIdentityBody(vec2 packed) {
   float special = trafficIdentitySpecial(packed);
-  float hue = special == 2.0 ? 0.125 : special == 3.0 ? 0.87 : trafficIdentityHue(packed);
-  float saturation = special == 1.0 ? 0.08 : 0.58 + trafficIdentityChannel(packed, 3.0) * 0.35;
-  float value = special == 2.0 ? 1.32 : 0.68 + trafficIdentityChannel(packed, 4.0) * 0.52;
-  return trafficIdentityHsv(hue, saturation, value);
+  float family = floor(packed.x) == ${TRAFFIC_RENDER_IDS.cab.toFixed(1)} ? ${(VEHICLE_PAINTS.length-1).toFixed(1)}
+    : special == 1.0 ? 3.0 : special == 2.0 ? 5.0 : special == 3.0 ? 4.0
+    : floor(trafficIdentityChannel(packed, 1.0) * ${(VEHICLE_PAINTS.length - 1).toFixed(1)});
+  float value = .82 + trafficIdentityChannel(packed, 4.0) * .30;
+  return vehiclePaintPalette(family) * value;
 }
 vec3 trafficIdentityTrim(vec2 packed) {
   float special = trafficIdentitySpecial(packed);
@@ -370,28 +399,17 @@ vec3 trafficIdentityLampColor(vec2 packed, vec3 original, float timeS) {
   vec3 luma = vec3(0.2126, 0.7152, 0.0722);
   return mixed * dot(original, luma) / max(dot(mixed, luma), 0.0001);
 }
-vec3 trafficIdentityDeform(vec2 packed, vec3 local, float lamp) {
+vec3 trafficIdentityDeform(vec2 packed, vec3 local, float lamp, float cabin) {
   float type = floor(packed.x);
   float front = 1.0;
   float rear = -1.0;
-${TRAFFIC_APPEARANCE_PROFILES.map((profile, i) => `  if (type > ${(i - 0.5).toFixed(1)}) { front = ${profile.front.zM.toFixed(3)}; rear = ${profile.rear.zM.toFixed(3)}; }`).join('\n')}
+${TRAFFIC_APPEARANCE_PROFILES.map((profile, i) => `  if (type > ${(i - 0.5).toFixed(1)}) { front = ${profile.front.zM.toFixed(9)}; rear = ${profile.rear.zM.toFixed(9)}; }`).join('\n')}
   float end = local.z > 0.0 ? front : -rear;
-  float interior = 1.0 - smoothstep(0.55, 0.92, abs(local.z) / end);
-  // Keep physical lamps fixed. Shrink body vertices inside the original bounds.
+  float interior = cabin > .5 ? 1.0 : 1.0 - smoothstep(0.55, 0.92, abs(local.z) / end);
+  // Keep cabin layers affine. Keep physical lamps fixed. Shrink body vertices inside the original bounds.
   return local * mix(vec3(1.0), trafficIdentityShape(packed), interior * (1.0 - lamp));
 }
-vec3 trafficIdentityPaint(vec2 packed, vec3 local) {
-  float marking = floor(trafficIdentityChannel(packed, 14.0) * 4.0);
-  float lower = 1.0 - smoothstep(-0.15, 0.18, local.y);
-  float stripe = 1.0 - smoothstep(0.1, 0.19, abs(abs(local.x) - 0.35));
-  float band = 1.0 - smoothstep(0.16, 0.24, abs(local.z - 0.55));
-  float panel = smoothstep(0.96, 0.995, fract(local.z * 1.25 + 0.17));
-  float trim = lower * 0.65;
-  if (marking == 1.0) trim = max(trim, stripe);
-  if (marking == 2.0) trim = max(trim, band);
-  if (marking == 3.0) trim = max(trim, stripe * band + panel * 0.7);
-  return mix(trafficIdentityBody(packed), trafficIdentityTrim(packed), clamp(trim, 0.0, 1.0));
-}
+
 `;
 
 function glslNumber(value: number): string {

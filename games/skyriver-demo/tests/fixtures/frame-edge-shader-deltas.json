@@ -1,0 +1,9 @@
+{
+  "schema": "frame-edge-shader-deltas/v1",
+  "towerFragment": [
+    {
+      "approved": "  // A soft screen-width catch keeps distant masses separate after the metric bevel fades.\n  vec2 hazeEdgePixels = max( vFaceHalf - abs( vSurf ), vec2( 0.0 ) )\n    / max( fwidth( vSurf ), vec2( 1e-4 ) );\n  float hazeEdge = 1.0 - smoothstep( 0.6, 6.0, min( hazeEdgePixels.x, hazeEdgePixels.y ) );\n  hazeEdge *= smoothstep( 150.0, 500.0, viewDepth ) * vEmissionAllowed;\n  hazeEdge *= mix( 0.45, 1.0, smoothstep( 0.3, 0.7, grain ) );\n  vec3 edgeAir = vec3( 0.55, 0.64, 0.72 ) * hazeEdge * 0.006;\n  color += edgeAir;\n  materialBase += edgeAir;\n\n",
+      "original": ""
+    }
+  ]
+}

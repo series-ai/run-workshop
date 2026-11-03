@@ -320,10 +320,26 @@ describe('R28b actual traffic batches', () => {
     expect(traffic.stats().impostors).toBe(20000);
   });
 
-  it('retains separate CPU head, tail and trail quads in one batch', () => {
-    expect(cpu.geometry.getAttribute('aCorner').count).toBe(12);
-    expect(cpu.geometry.getIndex()!.count).toBe(18);
-    expect(Array.from(cpu.geometry.getAttribute('aLamp').array)).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 4, 4, 4, 4]);
+  it('retains head, tail, two engine, two control, and four wing segment quads in one batch', () => {
+    const selectors = [0, 1, 4, 11, 5, 6, 7, 8, 9, 10];
+    const lamp = cpu.geometry.getAttribute('aLamp');
+    const corner = cpu.geometry.getAttribute('aCorner');
+    const index = cpu.geometry.getIndex()!;
+    expect(corner.count).toBe(40);
+    expect(index.count).toBe(60);
+    expect(new Set(Array.from(lamp.array))).toEqual(new Set(selectors));
+    for (const selector of selectors) {
+      const vertices = Array.from({ length: lamp.count }, (_, i) => i).filter(i => lamp.getX(i) === selector);
+      expect(vertices).toHaveLength(4);
+      expect(vertices.map(i => [corner.getX(i), corner.getY(i)])).toEqual([[0, -1], [0, 1], [1, 1], [1, -1]]);
+      const triangles: number[][] = [];
+      for (let at = 0; at < index.count; at += 3) {
+        const ids = [index.getX(at), index.getX(at + 1), index.getX(at + 2)];
+        if (lamp.getX(ids[0]!) === selector) triangles.push(ids);
+      }
+      const [a, b, c, d] = vertices;
+      expect(triangles).toEqual([[a, b, c], [a, c, d]]);
+    }
     expect(gpuMaterial.vertexShader).toContain('float lampSide = 0.0;');
     expect(gpuMaterial.vertexShader).toContain('vPairOffset = inverse(lampFootprint) * pairOffset;');
     expect(gpuMaterial.fragmentShader).not.toContain('trailBody');
@@ -400,7 +416,7 @@ function actualInView(camera: PerspectiveCamera, pos: Vector3, type: number, sca
     (...v) => v, Math.max, radiusRun, actualOutside, vectorAdd, vectorSub);
 }
 const names = ['cab', 'interceptor', 'commuter', 'van', 'bus', 'flatbed'] as const;
-// These are original emissive vertices from the real constructor, not profile-table vertices.
+// These are current emissive vertices from the real constructor.
 const physicalVertices = names.map((name, type) => {
   const hull = traffic.objects.find(o => o.name === 'skyriver.traffic.' + name);
   if (!(hull instanceof InstancedMesh)) throw new Error('R28B_REAL_HULL_MISSING:' + name);
@@ -414,9 +430,9 @@ const physicalVertices = names.map((name, type) => {
       rgb.every((v, k) => Math.abs(v - [color.getX(i), color.getY(i), color.getZ(i)][k]!) < 1e-5)));
     if (lamp) for (const i of ids) vertices.push(new Vector3(position.getX(i), position.getY(i), position.getZ(i)));
   }
-  // These literal counts come from the old physical lamp triangles. Index reuse cannot change them.
-  const oldLampTriangleCount = [6, 4, 6, 6, 6, 4][type]!;
-  if (vertices.length !== oldLampTriangleCount * 3) throw new Error('R28B_ORIGINAL_LAMP_TRIANGLES_CHANGED:' + name);
+  // Fixed counts include each strip triangle. Index reuse cannot change them.
+  const lampTriangleCount = [8, 10, 8, 16, 8, 8][type]!;
+  if (vertices.length !== lampTriangleCount * 3) throw new Error('FLEET_LAMP_TRIANGLES_CHANGED:' + name + ':' + vertices.length / 3);
   return vertices;
 });
 function cameraForGuard(fov = 62, aspect = 1280 / 720, skew = false): PerspectiveCamera {
@@ -441,7 +457,7 @@ const badCameras = [
 
 describe('R28b independent physical frustum bound', () => {
   // @lab-companion labTrafficState.test.ts#rejects impostor-only, stranded allocation, and zero volume in real submitted rows
-  it('bounds the original constructor lamp vertices and extra physical trail length', () => {
+  it('bounds the current constructor lamp vertices and extra physical trail length', () => {
     for (const [type, vertices] of physicalVertices.entries()) {
       const realRadius = Math.max(...vertices.map(v => v.length()));
       for (const scale of [1, 1.6503677368164062, 2, 3, 6]) {
@@ -550,7 +566,7 @@ describe('R28b independent physical frustum bound', () => {
     }
   });
 
-  it('preserves visible original physical lamp corners across four actual twenty-thousand-source models', () => {
+  it('preserves visible current physical lamp corners across four actual twenty-thousand-source models', () => {
     let insideSources = 0, rejectedInsideSources = 0, independentSphereIntersections = 0;
     const cameraCases = [cameraForGuard(), cameraForGuard(62, 390 / 844), cameraForGuard(90, 390 / 844, true)];
     for (const [i, c] of badCameras.entries()) {

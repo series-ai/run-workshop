@@ -3,6 +3,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
+
+import { advanceState, createInitialState, createSkyriverSimConfig } from '../src/sim/systems';
+import { SKYRIVER_NEUTRAL_INPUT } from '../src/sim/input';
+import { projectSkyriverState } from '../src/sim/runtime';
+import { interpolateSkyriverFlight, type SkyriverRenderState } from '../src/sim/session';
+
 import { CANYON_LOOP_LENGTH_M } from '../src/render/canyonWarp';
 import {
   autopilotTrackPose,
@@ -16,6 +22,7 @@ import {
 import {
   createSkyriverShuttle,
   SHUTTLE_NOZZLE_ROOTS_LOCAL,
+  SHUTTLE_WING_TIPS_LOCAL,
   SHUTTLE_WAKE_SAMPLE_COUNT,
 } from '../src/render/shuttle';
 
@@ -61,9 +68,9 @@ function maxArrayDelta(a: Float32Array, b: Float32Array): number {
   return max;
 }
 
-describe('analytic shuttle exhaust', () => {
+describe('shuttle wing streams and engine effects', () => {
   // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
-  it('welds both world ribbons to the actual nozzle roots at nonzero pitch and bank', () => {
+  it('welds both world ribbons to the actual wing tips at nonzero pitch and bank', () => {
     const pose = makeWakePose();
     const wake = createWorldWakeSamples();
     sampleWorldWake(pose, 3.25, wake);
@@ -81,7 +88,7 @@ describe('analytic shuttle exhaust', () => {
     hull.updateMatrixWorld(true);
 
     for (let nozzle = 0; nozzle < 2; nozzle += 1) {
-      const local = SHUTTLE_NOZZLE_ROOTS_LOCAL[nozzle]!;
+      const local = SHUTTLE_WING_TIPS_LOCAL[nozzle]!;
       const expected = new THREE.Vector3(local[0], local[1], local[2]).applyMatrix4(hull.matrixWorld);
       const centers = nozzle === 0 ? wake.leftCenters : wake.rightCenters;
       expect(centers[0]).toBeCloseTo(expected.x, 4);
@@ -98,6 +105,8 @@ describe('analytic shuttle exhaust', () => {
     sampleWorldWake(pose, 1.75, wake);
 
     const probe = trackScratch();
+    const shuttle = createSkyriverShuttle();
+    const hull = shuttle.objects[0]!;
     for (let i = 0; i < SHUTTLE_WAKE_SAMPLE_COUNT; i += 1) {
       const distance = wake.lengthM * i / (SHUTTLE_WAKE_SAMPLE_COUNT - 1);
       if (distance < SHUTTLE_WAKE_WELD_BLEND_M + 0.01) continue;
@@ -106,10 +115,84 @@ describe('analytic shuttle exhaust', () => {
       expect(wake.routeCenters[offset]).toBeCloseTo(probe.x, 3);
       expect(wake.routeCenters[offset + 1]).toBeCloseTo(probe.y, 3);
       expect(wake.routeCenters[offset + 2]).toBeCloseTo(probe.z, 3);
-      expect(wake.leftCenters[offset]).toBe(wake.rightCenters[offset]);
-      expect(wake.leftCenters[offset + 1]).toBe(wake.rightCenters[offset + 1]);
-      expect(wake.leftCenters[offset + 2]).toBe(wake.rightCenters[offset + 2]);
+      shuttle.setPose(wake.centers[offset]!, wake.centers[offset + 1]!, wake.centers[offset + 2]!,
+        probe.yaw, probe.pitch * SHUTTLE_DRAW_PITCH_SHARE, probe.roll);
+      hull.updateMatrixWorld(true);
+      for (const [wing, centers] of [[0, wake.leftCenters], [1, wake.rightCenters]] as const) {
+        const expected = new THREE.Vector3(...SHUTTLE_WING_TIPS_LOCAL[wing]).applyMatrix4(hull.matrixWorld);
+        expect(centers[offset]).toBeCloseTo(expected.x, 3);
+        expect(centers[offset + 1]).toBeCloseTo(expected.y, 3);
+        expect(centers[offset + 2]).toBeCloseTo(expected.z, 3);
+      }
+      const left = new THREE.Vector3().fromArray(wake.leftCenters, offset);
+      const right = new THREE.Vector3().fromArray(wake.rightCenters, offset);
+      const span = new THREE.Vector3(...SHUTTLE_WING_TIPS_LOCAL[0]).distanceTo(new THREE.Vector3(...SHUTTLE_WING_TIPS_LOCAL[1]));
+      expect(left.distanceTo(right)).toBeCloseTo(span, 3);
     }
+    shuttle.dispose();
+  });
+
+  it('retains distinct accepted wing paths from the real simulation across repeat and rewind', () => {
+    const config = createSkyriverSimConfig(424242, 'autopilot');
+    let state = createInitialState(config);
+    const history: SkyriverRenderState[] = [];
+    for (let tick = 1; tick <= 240; tick += 1) {
+      const next = advanceState(state, [SKYRIVER_NEUTRAL_INPUT], config);
+      const previous = projectSkyriverState(state, null), current = projectSkyriverState(next, state);
+      history.push({ tick: current.tick, previous, current, ...interpolateSkyriverFlight(previous, current, 1), localSlot: 0, status: 'offline' });
+      state = next;
+    }
+    const flight = history.at(-1)!.current.flight;
+    const route = autopilotTrackPose(flight.routeU, trackScratch());
+    const pose = makeWakePose({ x: flight.x, y: flight.y, z: flight.z, yaw: flight.yaw, pitch: flight.pitch,
+      roll: route.roll, canyonV: flight.routeU, wakeTrackV: flight.routeU });
+    const wake = createWorldWakeSamples();
+    sampleWorldWake(pose, 8, wake, history, 240);
+    expect(wake.lengthM).toBe(80);
+    const shuttle = createSkyriverShuttle(), hull = shuttle.objects[0]!;
+    const centers = [new THREE.Vector3(pose.x, pose.y, pose.z)];
+    const wings: THREE.Vector3[][] = [[], []];
+    const distances = [0];
+    const add = (position: THREE.Vector3, yaw: number, pitch: number, roll: number): void => {
+      shuttle.setPose(position.x, position.y, position.z, yaw, pitch * SHUTTLE_DRAW_PITCH_SHARE, roll);
+      hull.updateMatrixWorld(true);
+      for (let wing = 0; wing < 2; wing += 1) wings[wing]!.push(new THREE.Vector3(...SHUTTLE_WING_TIPS_LOCAL[wing]!).applyMatrix4(hull.matrixWorld));
+    };
+    add(centers[0]!, pose.yaw, pose.pitch, pose.roll);
+    for (let index = history.length - 2; index >= 0 && distances.at(-1)! < wake.lengthM; index -= 1) {
+      const row = history[index]!.current, past = row.flight;
+      expect(past.freeWeight).toBe(0);
+      expect(row.contactSnap).toBe(false);
+      expect(row.contactPath).toHaveLength(0);
+      const position = new THREE.Vector3(past.x, past.y, past.z);
+      distances.push(distances.at(-1)! + position.distanceTo(centers.at(-1)!));
+      centers.push(position);
+      const track = autopilotTrackPose(past.routeU, trackScratch());
+      add(position, past.yaw, past.pitch, track.roll);
+    }
+    let checked = 0;
+    for (let sample = 1; sample < SHUTTLE_WAKE_SAMPLE_COUNT; sample += 1) {
+      const distance = wake.lengthM * sample / (SHUTTLE_WAKE_SAMPLE_COUNT - 1);
+      if (distance < SHUTTLE_WAKE_WELD_BLEND_M) continue;
+      const end = distances.findIndex(d => d >= distance), start = end - 1;
+      expect(end).toBeGreaterThan(0);
+      const weight = (distance - distances[start]!) / (distances[end]! - distances[start]!);
+      for (const [wing, actual] of [[0, wake.leftCenters], [1, wake.rightCenters]] as const) {
+        const expected = wings[wing]![start]!.clone().lerp(wings[wing]![end]!, weight);
+        expect(new THREE.Vector3().fromArray(actual, sample * 3).distanceTo(expected)).toBeLessThan(0.001);
+      }
+      expect(new THREE.Vector3().fromArray(wake.leftCenters, sample * 3)
+        .distanceTo(new THREE.Vector3().fromArray(wake.rightCenters, sample * 3))).toBeGreaterThan(7);
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThan(20);
+    const left = wake.leftCenters.slice(), right = wake.rightCenters.slice();
+    sampleWorldWake(pose, 8, wake, history, 240);
+    expect(wake.leftCenters).toEqual(left); expect(wake.rightCenters).toEqual(right);
+    sampleWorldWake(pose, 9, wake, history, 240);
+    sampleWorldWake(pose, 8, wake, history, 240);
+    expect(wake.leftCenters).toEqual(left); expect(wake.rightCenters).toEqual(right);
+    shuttle.dispose();
   });
 
   // @lab-companion labTrafficState.test.ts#observes admitted hull rows through tier changes
@@ -180,8 +263,23 @@ describe('analytic shuttle exhaust', () => {
 
     const kind = plume!.geometry.getAttribute('aKind') as THREE.BufferAttribute;
     let ribbonVertices = 0;
-    for (let i = 0; i < kind.count; i += 1) if (kind.getX(i) > 2.5) ribbonVertices += 1;
+    for (let i = 0; i < kind.count; i += 1) if (kind.getX(i) === 3) ribbonVertices += 1;
     expect(ribbonVertices).toBe(SHUTTLE_WAKE_SAMPLE_COUNT * 4);
+    const nozzle = plume!.geometry.getAttribute('aNozzle') as THREE.BufferAttribute;
+    for (let engine = 0; engine < 2; engine += 1) {
+      const root = new THREE.Vector3(...SHUTTLE_NOZZLE_ROOTS_LOCAL[engine]!);
+      expect(root.distanceTo(new THREE.Vector3(...SHUTTLE_WING_TIPS_LOCAL[engine]!))).toBeGreaterThan(1);
+      for (const selector of [0, 4]) {
+        const attached = Array.from({ length: kind.count }, (_, i) => i).filter(i => kind.getX(i) === selector
+          && Math.sign(nozzle.getX(i)) === Math.sign(root.x));
+        expect(attached).toHaveLength(22);
+        for (const i of attached) {
+          expect(nozzle.getX(i)).toBeCloseTo(root.x, 5);
+          expect(nozzle.getY(i)).toBeCloseTo(root.y, 5);
+          expect(nozzle.getZ(i)).toBeCloseTo(root.z, 5);
+        }
+      }
+    }
     shuttle.dispose();
   });
 });
