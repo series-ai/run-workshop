@@ -6,6 +6,7 @@
  */
 
 import { CustomBlending, DataTexture, FloatType, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, NoBlending, type Material, type ShaderMaterial } from 'three';
+import { SIGN_PRESENTATION_GLSL } from './signPresentation';
 import {
   createSignMediaAtlas,
   deriveMediaMotion,
@@ -54,10 +55,7 @@ function designVertex(source: string): string {
   } else if ( aDesign.y > 1.5 && aDesign.y < 2.5 ) {
     fold = clamp( local.x - size.x * 0.2, 0.0, 0.18 );
   }
-  float holoDrift = 0.0;
-  if ( aDesignMedia.x > 19.5 ) {
-    holoDrift = sin( uTime * 0.2 + aDesignMedia.y * 6.2831853 ) * 3.5;
-  }
+  float holoDrift = signHologramDrift( aDesignMedia.x, aDesignMedia.y, uTime );
   vCaseData = vec2( aCaseSurface.x, aCaseEnabled );
   bool caseSurface = aCaseSurface.x > 0.0;
   if ( caseSurface && ( aCaseEnabled < 0.5 || distance( cameraPosition, centre ) > 700.0 ) ) {
@@ -75,9 +73,7 @@ function designVertex(source: string): string {
   vec2 local = position.xy * extent;
 `, `  // concrete and the haze around it — the scene is lit by its signage, not just decorated with it.
   vec2 size = aSize;
-  if ( aDesign.x > 4.5 ) size.y = min( size.y, size.x * 0.25 );
-  else if ( aDesign.x > 2.5 && aDesign.x < 3.5 ) size.y = min( size.y, size.x );
-  else if ( aDesign.x > 3.5 && aDesign.x < 4.5 ) size.y = min( size.y, size.x * 1.6 );
+  size.y = signDisplayHeight( aSize, aDesign.x );
   vec3 centre = aCentre + vec3( 0.0, ( size.y - aSize.y ) * 0.5, 0.0 );
   float margin = aDesignMedia.x > 19.5 ? 0.0 : clamp( 0.6 * min( size.x, size.y ), 3.0, 36.0 );
   vec2 extent = size + 2.0 * margin;
@@ -102,7 +98,8 @@ uniform sampler2D uSignDesign;
 uniform float uSignDesignWidth;
 attribute vec4 aAtlas;    // T7: lettered atlas cell (u0, v0, u1, v1); u1 <= u0 means procedural
 `);
-  source = replace(source, `void main() {`, `void main() {
+  source = replace(source, `void main() {`, `${SIGN_PRESENTATION_GLSL}
+void main() {
   float column = float( gl_InstanceID ) * 2.0;
   vec4 aDesignParam = texture2D( uSignDesign, vec2( ( column + 0.5 ) / uSignDesignWidth, 0.5 ) );
   vec2 aDesign = aDesignParam.xy;
@@ -499,7 +496,7 @@ export const applySignDesignMaterial: ApplySignDesignMaterialFn = Object.assign(
       shader.vertexShader = designVertex(shader.vertexShader);
       shader.fragmentShader = designFragment(shader.fragmentShader);
     };
-    material.customProgramCacheKey = () => 'skyriver-sign-design-v5';
+    material.customProgramCacheKey = () => 'skyriver-sign-design-v6';
   },
   {
     getMediaAtlas(): SignMediaAtlas {

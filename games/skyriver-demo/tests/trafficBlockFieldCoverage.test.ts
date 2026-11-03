@@ -1,7 +1,10 @@
 // @lab-runtime labTrafficState.test.ts#observes admitted hull rows through tier changes
 import { Box3, Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { deriveBlockBoxes, deriveCitySolidQuery } from '../src/sim/derive';
+import { deriveBlockBoxes, deriveCitySolidQuery, deriveCityLayout } from '../src/sim/derive';
+import { presentCityLayout } from '../src/render/presentationLayout';
+import { deriveCityAttachmentFamily } from '../src/world/cityGeometry';
+import { AFFINE_STRIDE, packAffineY } from '../src/world/affine';
 import { createTrafficFullBoxIndex } from './support/trafficFullBoxOracle';
 import { CANYON_LOOP_LENGTH_M, CANYON_TABLE_PITCH_M, canyonHeading, warpCanyon } from '../src/render/canyonWarp';
 import { deriveImpostorAttributes, impostorPosition, renderTrafficModel, WARP_ROW, STREAM_PATH_STEP_M, STREAM_VARIANTS, FORK_STREAM_COUNT, pathOfBakedRow } from '../src/render/trafficStreams';
@@ -10,7 +13,7 @@ import { certifyTrafficRoutes, createTrafficEscortClearance, deriveTrafficCorrid
   trafficPathTableTube, trafficWarpTube, type TrafficRouteTube } from '../src/render/trafficBlockClearance';
 
 const seeds = [424242, 0, 2147483647, 4294967295, 20240917] as const;
-// Each seed adds 962 dark greeble boxes to the complete physical set.
+// Checkpoint23881cef: original physical populations include 962 dark greeble boxes.
 const counts = [22112, 22203, 22571, 22570, 22415] as const;
 function fullBoxes(seed: number): Box3[] {
   return deriveBlockBoxes(seed).map(b => new Box3(new Vector3(b.minX, b.minY, b.minZ), new Vector3(b.maxX, b.maxY, b.maxZ)));
@@ -48,7 +51,19 @@ describe('complete source route certificate successor', () => {
   it.each(seeds)('retains every full owner and every touched index cell at seed %i', seed => {
     const actual = deriveTrafficCorridorObstacles(seed), source = deriveBlockBoxes(seed), index = actual.index;
     expect(source.length, 'block boxes population floor').toBeGreaterThan(0);
-    expect(source.length).toBe(counts[seeds.indexOf(seed)]);
+    const originalCount = counts[seeds.indexOf(seed)]!;
+    const family = deriveCityAttachmentFamily(presentCityLayout(deriveCityLayout(seed)));
+    expect(source.length).toBe(originalCount + family.parts.length);
+    expect(source.slice(0, originalCount).every(row => row.sourceKind === 0 || row.sourceIndex < family.sourceStart)).toBe(true);
+    const added = source.slice(originalCount);
+    expect(added.map(row => row.sourceIndex)).toEqual(family.parts.map(part => part.sourceIndex));
+    for (const [offset, row] of added.entries()) {
+      const part = family.parts[offset]!;
+      expect([row.id, row.sourceKind, row.sourceIndex]).toEqual([part.sourceIndex * 2 + 1, 1, part.sourceIndex]);
+      const packed = new Float32Array(AFFINE_STRIDE);
+      packAffineY(packed, 0, part.x, part.y, part.z, part.sx, part.sy, part.sz, part.headingRad);
+      expect(row.matrix).toEqual(Array.from(packed));
+    }
     expect(actual.components).toBe(source);
     expect(actual.componentCount).toBe(source.length);
     expect(actual.accounting).toEqual({ eligible: source.length });

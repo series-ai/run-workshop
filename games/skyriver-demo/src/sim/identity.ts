@@ -45,7 +45,7 @@ import type { SkyriverStartMode } from './systems';
  * The pinned syncplay version folded with this sim's revision. Bump the trailing revision whenever a
  * sim change must refuse to share a session with the previous build.
  */
-export const SKYRIVER_DETERMINISTIC_VERSION = 'syncplay-6.0.0-rc.51-skyriver-3';
+export const SKYRIVER_DETERMINISTIC_VERSION = 'syncplay-6.0.0-rc.51-skyriver-4';
 
 /** Source root and module list that bind the identity to this sim's bytes. */
 export const SKYRIVER_SIM_SOURCE_ROOT = 'src';
@@ -77,6 +77,7 @@ export const SKYRIVER_SIM_MODULE_PATHS: readonly string[] = Object.freeze([
   'render/interiorResponse.ts',
   'render/presentationLayout.ts',
   'render/routeProfile.ts',
+  'render/signDesign.ts',
   'sim/bounds.ts',
   'sim/derive.ts',
   'sim/identity.ts',
@@ -88,14 +89,17 @@ export const SKYRIVER_SIM_MODULE_PATHS: readonly string[] = Object.freeze([
   'sim/systemsCore.ts',
   'world/affine.ts',
   'world/affineContact.ts',
+  'world/cityAttachments.ts',
   'world/cityAuthority.ts',
   'world/cityGeometry.ts',
   'world/componentKind.ts',
   'world/contactRadii.ts',
   'world/corridor.ts',
+  'world/fixtureReservations.ts',
   'world/flightBounds.ts',
   'world/greebleKit.ts',
   'world/layout.ts',
+  'world/physicalEncoding.ts',
   'world/pinnedMath.ts',
   'world/signAtlasLayout.ts',
   'world/solidQuery.ts',

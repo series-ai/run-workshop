@@ -6,6 +6,9 @@ import { SkyriverDistrictColourSwitch } from '../src/render/districts';
 import { presentCityLayout } from '../src/render/presentationLayout';
 import type { SkyriverQualitySettings, SkyriverQualityTier } from '../src/render/scene';
 import { deriveCityLayout } from '../src/sim/derive';
+import { createArchitecturalDetailGeometry } from '../src/render/architecturalDetails';
+import { SkyriverLightFixtures } from '../src/render/lightFixtures';
+import { deriveCityAttachmentFamily, SKYRIVER_COMPONENT_TRIM } from '../src/world/cityGeometry';
 
 function atmosphereScene(seed = 424242) {
   // This renderer boundary supplies depth uniforms. It does not claim GPU output.
@@ -17,21 +20,49 @@ function atmosphereScene(seed = 424242) {
   return { atmosphere, depthFade, quality, layout };
 }
 
-function fixtureBatch(atmosphere: SkyriverAtmosphere): THREE.InstancedMesh {
+type FixtureMesh = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+
+function fixtureBatch(atmosphere: SkyriverAtmosphere): FixtureMesh {
   const batch = atmosphere.group.getObjectByName('skyriver.light-fixtures');
   expect(atmosphere.beamView().searchlightCount, 'live searchlight population').toBeGreaterThanOrEqual(5);
-  expect(batch, 'real fixture batch').toBeInstanceOf(THREE.InstancedMesh);
-  if (!(batch instanceof THREE.InstancedMesh)) throw new Error('LIGHT_FIXTURE_BATCH_MISSING');
-  return batch;
+  expect(batch, 'real fixture batch').toBeInstanceOf(THREE.Mesh);
+  expect(batch).not.toBeInstanceOf(THREE.InstancedMesh);
+  if (!(batch instanceof THREE.Mesh) || !(batch.material instanceof THREE.ShaderMaterial)) {
+    throw new Error('LIGHT_FIXTURE_BATCH_MISSING');
+  }
+  return batch as FixtureMesh;
 }
 
-function uploadedPart(atmosphere: SkyriverAtmosphere, mesh: THREE.InstancedMesh, slot: number, part: 'lens' | 'housing' | 'foot'): THREE.Matrix4 {
+/** Reconstruct a box from the actual vertex data, without a stored transform. */
+function uploadedBox(mesh: FixtureMesh, start: number, count: number): THREE.Matrix4 {
+  const local = mesh.geometry.getAttribute('aDetailLocal');
+  const position = mesh.geometry.getAttribute('position');
+  const corner = (x: number, y: number, z: number): THREE.Vector3 => {
+    for (let i = start; i < start + count; i++) {
+      if (local.getX(i) === x && local.getY(i) === y && local.getZ(i) === z) {
+        return new THREE.Vector3().fromBufferAttribute(position, i);
+      }
+    }
+    throw new Error('LIGHT_FIXTURE_CORNER_MISSING');
+  };
+  const base = corner(-0.5, -0.5, -0.5);
+  const x = corner(0.5, -0.5, -0.5).sub(base);
+  const y = corner(-0.5, 0.5, -0.5).sub(base);
+  const z = corner(-0.5, -0.5, 0.5).sub(base);
+  const centre = base.clone().addScaledVector(x, 0.5).addScaledVector(y, 0.5).addScaledVector(z, 0.5);
+  const matrix = new THREE.Matrix4().makeBasis(x, y, z).setPosition(centre);
+  for (let i = start; i < start + count; i++) {
+    const predicted = new THREE.Vector3().fromBufferAttribute(local, i).applyMatrix4(matrix);
+    expect(predicted.distanceTo(new THREE.Vector3().fromBufferAttribute(position, i)), 'actual part remains one affine box').toBeLessThanOrEqual(0.002);
+  }
+  return matrix.premultiply(mesh.matrixWorld);
+}
+
+function uploadedPart(atmosphere: SkyriverAtmosphere, mesh: FixtureMesh, slot: number, part: 'lens' | 'housing' | 'foot'): THREE.Matrix4 {
   const rows = atmosphere.fixtures.rows.filter(row => row.slot === slot && row.part === part);
   expect(rows.length, 'uploaded part population').toBeGreaterThanOrEqual(1);
   if (!rows[0]) throw new Error('LIGHT_FIXTURE_PART_MISSING');
-  const matrix = new THREE.Matrix4();
-  mesh.getMatrixAt(rows[0].index, matrix);
-  return matrix.premultiply(mesh.matrixWorld);
+  return uploadedBox(mesh, rows[0].vertexStart, rows[0].vertexCount);
 }
 
 function boxSize(matrix: THREE.Matrix4): THREE.Vector3 {
@@ -79,19 +110,24 @@ describe('volumetric light fixtures', () => {
       const batch = fixtureBatch(atmosphere);
       expect(atmosphere.fixtures.anchors.length, 'grounded fixture population').toBeGreaterThanOrEqual(5);
       expect(atmosphere.fixtures.anchors.map(anchor => anchor.type).sort()).toEqual(['gantry', 'mast', 'mast', 'wall', 'wall']);
-      expect(batch.count, 'uploaded fixture trim population').toBeGreaterThanOrEqual(25);
-      expect(batch.count, 'exact fixture instance baseline').toBe(45);
       expect(atmosphere.fixtures.rows.length, 'exact fixture part baseline').toBe(45);
-      expect(batch.instanceMatrix.count, 'exact fixture matrix capacity').toBe(45);
-      expect(batch.instanceMatrix.array.length, 'exact fixture matrix float allocation').toBe(720);
+      expect(atmosphere.fixtures.rows.filter(row => row.moving)).toHaveLength(30);
       expect(atmosphere.fixtures.uniforms.uFixtureNearRadius.value.length, 'exact fixture near-radius uniform allocation').toBe(5);
-      expect(batch.geometry.getAttribute('position').count, 'exact fixture vertex baseline').toBe(24);
-      expect(batch.geometry.index!.count, 'exact fixture index baseline').toBe(36);
-      for (const name of ['aFixtureSlot', 'aFixtureLens']) {
-        const attribute = batch.geometry.getAttribute(name);
-        expect(attribute.count, `${name}: exact fixture attribute capacity`).toBe(45);
-        expect(attribute.array.length, `${name}: exact fixture float allocation`).toBe(45);
-        expect(attribute.itemSize, `${name}: exact fixture component count`).toBe(1);
+      expect(batch.geometry.getAttribute('position').count, 'expanded fixture vertex count').toBe(1620);
+      expect(batch.geometry.getAttribute('position').array.length).toBe(4860);
+      expect(batch.geometry.index).toBeNull();
+      expect(batch.geometry.groups).toEqual([]);
+      expect(Object.keys(batch.geometry.attributes).sort()).toEqual([
+        'position', 'normal', 'aDetailLocal', 'aDetailKind', 'aDetailSlot', 'aDetailLens', 'aDetailColor', 'aDetailGlow', 'aDetailStroke',
+      ].sort());
+      for (const row of atmosphere.fixtures.rows) {
+        expect(row.vertexStart).toBe(row.index * 36);
+        expect(row.vertexCount).toBe(36);
+        for (let i = row.vertexStart; i < row.vertexStart + row.vertexCount; i++) {
+          expect(batch.geometry.getAttribute('aDetailKind').getX(i)).toBe(0);
+          expect(batch.geometry.getAttribute('aDetailSlot').getX(i)).toBe(row.slot);
+          expect(batch.geometry.getAttribute('aDetailLens').getX(i)).toBe(row.part === 'lens' ? 1 : 0);
+        }
       }
       expect(batch.visible).toBe(true);
       expect(batch).toBe(atmosphere.fixtures.mesh);
@@ -157,9 +193,7 @@ describe('volumetric light fixtures', () => {
           expect(supports.length, 'uploaded mount obstruction population').toBeGreaterThanOrEqual(3);
           samples += 1;
           for (const row of supports) {
-            const matrix = new THREE.Matrix4();
-            mesh.getMatrixAt(row.index, matrix);
-            matrix.premultiply(mesh.matrixWorld);
+            const matrix = uploadedBox(mesh, row.vertexStart, row.vertexCount);
             const localRay = ray.clone().applyMatrix4(matrix.clone().invert());
             const hit = localRay.intersectBox(unitBox, new THREE.Vector3());
             if (hit === null) continue;
@@ -212,19 +246,19 @@ describe('volumetric light fixtures', () => {
       expect(atmosphere.fixtures.anchors.length, 'bloom lens population').toBeGreaterThanOrEqual(5);
       expect(material.fragmentShader).toContain('float front = step( 0.49, vLocal.z );');
       expect(material.fragmentShader).toContain('mix( vec3( metal ), lens, vLens )');
-      expect(material.vertexShader).toContain('vLens = aFixtureLens;');
+      expect(material.vertexShader).toContain('vLens = aDetailLens;');
       expect(material.uniforms.uFixtureColor).toBe(atmosphere.fixtures.uniforms.uFixtureColor);
       expect(material.uniforms.uFixturePower).toBe(atmosphere.fixtures.power);
       const weights = new THREE.Vector3();
       THREE.ColorManagement.getLuminanceCoefficients(weights);
       const luminances: number[] = [];
-      const slotAttribute = mesh.geometry.getAttribute('aFixtureSlot');
-      const lensAttribute = mesh.geometry.getAttribute('aFixtureLens');
+      const slotAttribute = mesh.geometry.getAttribute('aDetailSlot');
+      const lensAttribute = mesh.geometry.getAttribute('aDetailLens');
       for (const anchor of atmosphere.fixtures.anchors) {
         const row = atmosphere.fixtures.rows.find(part => part.slot === anchor.slot && part.part === 'lens');
         if (!row) throw new Error('LIGHT_FIXTURE_LENS_MISSING');
-        expect(lensAttribute.getX(row.index), 'uploaded emissive lens flag').toBe(1);
-        expect(slotAttribute.getX(row.index)).toBe(anchor.slot);
+        expect(lensAttribute.getX(row.vertexStart), 'uploaded emissive lens flag').toBe(1);
+        expect(slotAttribute.getX(row.vertexStart)).toBe(anchor.slot);
         const source = atmosphere.fixtures.uniforms.uFixtureColor.value[anchor.slot]!;
         luminances.push(source.dot(weights) * atmosphere.fixtures.power.value * gain * minimumGrille * frontScale);
       }
@@ -309,6 +343,35 @@ describe('volumetric light fixtures', () => {
     } finally { atmosphere.dispose(); depthFade.dispose(); }
   });
 
+  it.each([424242, 0, 4294967295])('preserves all five original fixture placements after structural additions at seed %i', seed => {
+    const layout = presentCityLayout(deriveCityLayout(seed));
+    const attachments = deriveCityAttachmentFamily(layout);
+    const originalBoxes = Object.freeze(layout.boxes.filter(solid => solid.sourceKind !== SKYRIVER_COMPONENT_TRIM
+      || solid.sourceIndex < attachments.sourceStart));
+    const addedBoxes = layout.boxes.filter(solid => solid.sourceKind === SKYRIVER_COMPONENT_TRIM
+      && solid.sourceIndex >= attachments.sourceStart);
+    expect(originalBoxes.length, 'complete original physical population').toBeGreaterThan(22000);
+    expect(attachments.parts.length, 'real structural addition population').toBeGreaterThan(0);
+    expect(addedBoxes.map(solid => solid.sourceIndex)).toEqual(attachments.parts.map(part => part.sourceIndex));
+    expect(originalBoxes.length + addedBoxes.length).toBe(layout.boxes.length);
+    let original: SkyriverLightFixtures | undefined;
+    let complete: SkyriverLightFixtures | undefined;
+    try {
+      original = new SkyriverLightFixtures({ ...layout, boxes: originalBoxes });
+      complete = new SkyriverLightFixtures(layout);
+      expect(original.anchors.map(anchor => anchor.slot), 'all original fixture slots').toEqual([0, 1, 2, 3, 4]);
+      expect(complete.anchors.map(anchor => anchor.slot), 'all current fixture slots').toEqual([0, 1, 2, 3, 4]);
+      for (const expected of original.anchors) {
+        const actual = complete.anchors[expected.slot]!;
+        const label = `seed ${seed}, slot ${expected.slot}`;
+        expect(actual.supportId, `${label}: original support`).toBe(expected.supportId);
+        expect(actual.root.toArray(), `${label}: original root`).toEqual(expected.root.toArray());
+        expect(actual.lens.toArray(), `${label}: original lens`).toEqual(expected.lens.toArray());
+        expect(actual, `${label}: complete original anchor`).toEqual(expected);
+      }
+    } finally { complete?.dispose(); original?.dispose(); }
+  }, 180000);
+
   it.each([424242, 0, 4294967295])('attaches every mount to a real sealed support at seed %i', seed => {
     const scene = atmosphereScene(seed);
     const { atmosphere, depthFade, layout } = scene;
@@ -339,9 +402,7 @@ describe('volumetric light fixtures', () => {
           }
         }
         for (const row of atmosphere.fixtures.rows.filter(part => part.slot === anchor.slot)) {
-          const part = new THREE.Matrix4();
-          mesh.getMatrixAt(row.index, part);
-          part.premultiply(mesh.matrixWorld);
+          const part = uploadedBox(mesh, row.vertexStart, row.vertexCount);
           expect(boxPenetrationDepthM(part, support), `slot ${anchor.slot} ${row.part}: host penetration`).toBe(0);
           const corners = [-0.5, 0.5].flatMap(x => [-0.5, 0.5].flatMap(y => [-0.5, 0.5].map(z => new THREE.Vector3(x, y, z).applyMatrix4(part))));
           const bounds = new THREE.Box3().setFromPoints(corners);
@@ -358,5 +419,225 @@ describe('volumetric light fixtures', () => {
       }
       expect(penetrations, 'fixture parts have no positive penetration into any sealed solid').toEqual([]);
     } finally { atmosphere.dispose(); depthFade.dispose(); }
+  });
+});
+
+
+type RealFixtureRow = SkyriverLightFixtures['rows'][number];
+
+/** Copy real parts into a dense prefix. Keep their actual slot identities. */
+function repackRealFixtures(
+  fixtures: SkyriverLightFixtures,
+  storageSlots: readonly number[],
+  anchorSlots: readonly number[],
+  splitMovingSlot?: number,
+) {
+  const source = fixtures.mesh.geometry;
+  const anchors = fixtures.anchors;
+  const originalRows = fixtures.rows;
+  const ordered = storageSlots.flatMap(slot => {
+    const group = originalRows.filter(row => row.slot === slot);
+    if (slot !== splitMovingSlot) return group;
+    const moving = group.filter(row => row.moving), fixed = group.filter(row => !row.moving);
+    return [moving[0]!, moving[1]!, fixed[0]!, ...moving.slice(2), ...fixed.slice(1)];
+  });
+  const tail = originalRows.find(row => !storageSlots.includes(row.slot) && row.part === 'foot')!;
+  const prefixVertices = ordered.reduce((sum, row) => sum + row.vertexCount, 0);
+  const geometry = createArchitecturalDetailGeometry(prefixVertices + tail.vertexCount);
+  const copyPart = (row: RealFixtureRow, vertexStart: number) => {
+    for (const [name, attribute] of Object.entries(source.attributes)) {
+      if (!(attribute instanceof THREE.BufferAttribute)) throw new Error('REAL_FIXTURE_ATTRIBUTE_REQUIRED');
+      const target = geometry.getAttribute(name) as THREE.BufferAttribute;
+      target.setUsage(attribute.usage);
+      target.array.set(attribute.array.subarray(row.vertexStart * attribute.itemSize,
+        (row.vertexStart + row.vertexCount) * attribute.itemSize), vertexStart * attribute.itemSize);
+    }
+  };
+  let vertexStart = 0;
+  const mapping = ordered.map((original, index) => {
+    const row = { ...original, index, vertexStart };
+    copyPart(original, vertexStart);
+    vertexStart += original.vertexCount;
+    return { original, row };
+  });
+  copyPart(tail, prefixVertices);
+  fixtures.mesh.geometry = geometry;
+  source.dispose();
+  Object.defineProperties(fixtures, {
+    rows: { value: Object.freeze(mapping.map(item => item.row)) },
+    anchors: { value: Object.freeze(anchorSlots.map(slot => anchors.find(anchor => anchor.slot === slot)!)) },
+  });
+  return { mapping, prefixVertices };
+}
+
+describe('shared opaque fixture and static detail geometry', () => {
+  it('transfers static vertices and updates only moving fixture ranges', () => {
+    const scene = atmosphereScene();
+    try {
+      const mesh = fixtureBatch(scene.atmosphere);
+      const camera = new THREE.PerspectiveCamera(68, 16 / 9, 1, 14000);
+      updateAt(scene, 0, camera);
+      const firstGeometry = mesh.geometry;
+      const original = new Float32Array(mesh.geometry.getAttribute('position').array);
+      const detail = createArchitecturalDetailGeometry(3);
+      detail.getAttribute('position').setXYZ(0, 10, 20, 30);
+      detail.getAttribute('position').setXYZ(1, 11, 20, 30);
+      detail.getAttribute('position').setXYZ(2, 10, 21, 30);
+      for (let vertex = 0; vertex < 3; vertex++) {
+        detail.getAttribute('normal').setXYZ(vertex, 0, 0, 1);
+        detail.getAttribute('aDetailKind').setX(vertex, 1);
+        detail.getAttribute('aDetailColor').setXYZ(vertex, 0.3, 0.2, 0.1);
+        detail.getAttribute('aDetailGlow').setXYZ(vertex, 3.5, 2.8, 2.1);
+        detail.getAttribute('aDetailStroke').setX(vertex, 0.5);
+      }
+      const staticPositions = new Float32Array(detail.getAttribute('position').array);
+      let inputDisposals = 0, prefixDisposals = 0;
+      detail.addEventListener('dispose', () => inputDisposals++);
+      firstGeometry.addEventListener('dispose', () => prefixDisposals++);
+      scene.atmosphere.fixtures.takeDetailGeometry(detail);
+      expect(inputDisposals).toBe(1);
+      expect(prefixDisposals).toBe(1);
+      expect(mesh.geometry.index).toBeNull();
+      expect(mesh.geometry.groups).toEqual([]);
+      expect(mesh.geometry.getAttribute('position').count).toBe(1623);
+      expect(new Float32Array(mesh.geometry.getAttribute('position').array).slice(0, original.length)).toEqual(original);
+      updateAt(scene, 23, camera);
+      const positions = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const normals = mesh.geometry.getAttribute('normal') as THREE.BufferAttribute;
+      expect(new Float32Array(positions.array).slice(1620 * 3)).toEqual(staticPositions);
+      let changed = 0;
+      for (const row of scene.atmosphere.fixtures.rows) {
+        const start = row.vertexStart * 3, end = start + row.vertexCount * 3;
+        const same = original.slice(start, end).every((value, index) => value === positions.array[start + index]);
+        if (!same) { expect(row.moving).toBe(true);changed++; }
+      }
+      expect(changed, 'beam motion reaches actual vertex data').toBeGreaterThan(0);
+      const expected = scene.atmosphere.fixtures.anchors.map(anchor => ({ start: anchor.slot * 9 * 36 * 3, count: 6 * 36 * 3 }));
+      expect(positions.updateRanges).toEqual(expected);
+      expect(normals.updateRanges).toEqual(expected);
+      expect(positions.updateRanges.every(range => range.start + range.count <= 1620 * 3)).toBe(true);
+      scene.atmosphere.fixtures.setProjectionScale(850);
+      expect(mesh.material.uniforms.uDetailProjectionScale!.value).toBe(850);
+      expect(mesh.material.uniforms.uFixturePower).toBe(scene.atmosphere.fixtures.power);
+    } finally { scene.atmosphere.dispose();scene.depthFade.dispose(); }
+  });
+
+  it('updates only actual moving vertices in a sparse reordered real fixture prefix', () => {
+    const scene = atmosphereScene();
+    const fixtures = new SkyriverLightFixtures(scene.layout);
+    try {
+      const camera = new THREE.PerspectiveCamera(68, 16 / 9, 1, 14000);
+      updateAt(scene, 0, camera);
+      fixtures.update(scene.atmosphere.beamView());
+      const packed = repackRealFixtures(fixtures, [4, 1, 3], [1, 3, 4]);
+      expect(fixtures.anchors.map(anchor => anchor.slot), 'real sparse anchor order').toEqual([1, 3, 4]);
+      expect(fixtures.rows).toHaveLength(27);
+      expect(fixtures.rows.filter(row => row.moving), 'actual moving part population').toHaveLength(18);
+      const geometry = fixtures.mesh.geometry;
+      const before = Object.fromEntries(Object.entries(geometry.attributes).map(([name, attribute]) =>
+        [name, new Float32Array(attribute.array)]));
+      updateAt(scene, 23, camera);
+      fixtures.update(scene.atmosphere.beamView());
+      const control = scene.atmosphere.fixtures.mesh.geometry;
+      for (const { row, original } of packed.mapping) {
+        for (const [name, attribute] of Object.entries(geometry.attributes)) {
+          const size = attribute.itemSize;
+          expect(Array.from(attribute.array.slice(row.vertexStart * size, (row.vertexStart + row.vertexCount) * size)),
+            `slot ${row.slot}, ${row.part}, ${name}: actual atmosphere control`)
+            .toEqual(Array.from(control.getAttribute(name).array.slice(original.vertexStart * size,
+              (original.vertexStart + original.vertexCount) * size)));
+        }
+      }
+      const moving = new Uint8Array(geometry.getAttribute('position').count);
+      for (const row of fixtures.rows) if (row.moving) moving.fill(1, row.vertexStart, row.vertexStart + row.vertexCount);
+      let changed = 0;
+      for (const name of ['position', 'normal']) {
+        const attribute = geometry.getAttribute(name) as THREE.BufferAttribute;
+        const covered = new Uint8Array(attribute.array.length);
+        expect(attribute.updateRanges, `${name}: one span per real active slot`).toHaveLength(3);
+        for (const range of attribute.updateRanges) {
+          expect(Number.isInteger(range.start) && Number.isInteger(range.count)).toBe(true);
+          expect(range.start % 3).toBe(0);
+          expect(range.count % 3).toBe(0);
+          expect(range.start).toBeGreaterThanOrEqual(0);
+          expect(range.start + range.count).toBeLessThanOrEqual(packed.prefixVertices * 3);
+          for (let index = range.start; index < range.start + range.count; index++) covered[index]! += 1;
+        }
+        const expected = Array.from(moving).flatMap(value => [value, value, value]);
+        expect(Array.from(covered), `${name}: exact moving coverage with no static or duplicate upload`).toEqual(expected);
+        for (let index = 0; index < attribute.array.length; index++) {
+          if (attribute.array[index] !== before[name]![index]) changed += 1;
+        }
+      }
+      expect(changed, 'real beam motion changes actual uploaded vertices').toBeGreaterThan(0);
+      for (const [name, attribute] of Object.entries(geometry.attributes)) {
+        const staticValues = (values: ArrayLike<number>) => {
+          const result: number[] = [];
+          for (let vertex = 0; vertex < moving.length; vertex++) if (!moving[vertex]) {
+            for (let axis = 0; axis < attribute.itemSize; axis++) result.push(values[vertex * attribute.itemSize + axis]!);
+          }
+          return result;
+        };
+        expect(staticValues(attribute.array), `${name}: real static parts and suffix remain unchanged`)
+          .toEqual(staticValues(before[name]!));
+        if (name !== 'position' && name !== 'normal') expect(Array.from(attribute.array)).toEqual(Array.from(before[name]!));
+      }
+      for (const anchor of fixtures.anchors) {
+        expect(fixtures.uniforms.uFixtureOrigin.value[anchor.slot]!.toArray())
+          .toEqual(scene.atmosphere.fixtures.uniforms.uFixtureOrigin.value[anchor.slot]!.toArray());
+        expect(fixtures.uniforms.uFixtureAxis.value[anchor.slot]!.toArray())
+          .toEqual(scene.atmosphere.fixtures.uniforms.uFixtureAxis.value[anchor.slot]!.toArray());
+      }
+    } finally { fixtures.dispose(); scene.atmosphere.dispose(); scene.depthFade.dispose(); }
+  }, 180000);
+
+  it('rejects a real static foot inside noncontiguous moving fixture metadata', () => {
+    const scene = atmosphereScene();
+    const fixtures = new SkyriverLightFixtures(scene.layout);
+    try {
+      const camera = new THREE.PerspectiveCamera(68, 16 / 9, 1, 14000);
+      updateAt(scene, 23, camera);
+      fixtures.update(scene.atmosphere.beamView());
+      repackRealFixtures(fixtures, [4, 1, 3], [4, 1, 3], 4);
+      expect(fixtures.rows).toHaveLength(27);
+      expect(fixtures.rows[2]!.part, 'real foot separates the first moving group').toBe('foot');
+      expect(fixtures.rows[2]!.moving).toBe(false);
+      expect(() => fixtures.update(scene.atmosphere.beamView())).toThrow(TypeError);
+      expect(() => fixtures.update(scene.atmosphere.beamView())).toThrow('SKYRIVER_FIXTURE_MOVING_RANGE_NONCONTIGUOUS');
+    } finally { fixtures.dispose(); scene.atmosphere.dispose(); scene.depthFade.dispose(); }
+  }, 180000);
+
+  it('rejects an actual fixture anchor with no moving part metadata', () => {
+    const scene = atmosphereScene();
+    const fixtures = new SkyriverLightFixtures(scene.layout);
+    try {
+      const camera = new THREE.PerspectiveCamera(68, 16 / 9, 1, 14000);
+      updateAt(scene, 23, camera);
+      fixtures.update(scene.atmosphere.beamView());
+      repackRealFixtures(fixtures, [4, 1, 3], [4, 1, 3]);
+      Object.defineProperty(fixtures, 'rows', {
+        value: Object.freeze(fixtures.rows.filter(row => row.slot !== 4 || !row.moving)),
+      });
+      expect(fixtures.rows, 'real static and other-slot parts remain present').toHaveLength(21);
+      expect(fixtures.rows.filter(row => row.slot === 4)).toHaveLength(3);
+      expect(() => fixtures.update(scene.atmosphere.beamView())).toThrow(TypeError);
+      expect(() => fixtures.update(scene.atmosphere.beamView())).toThrow('SKYRIVER_FIXTURE_MOVING_RANGE_EMPTY');
+    } finally { fixtures.dispose(); scene.atmosphere.dispose(); scene.depthFade.dispose(); }
+  }, 180000);
+
+  it('rejects an incomplete transfer without disposing either owner', () => {
+    const scene = atmosphereScene();
+    const detail = new THREE.BufferGeometry();
+    try {
+      const mesh = fixtureBatch(scene.atmosphere);
+      const original = mesh.geometry;
+      let inputDisposals = 0, prefixDisposals = 0;
+      detail.addEventListener('dispose', () => inputDisposals++);
+      original.addEventListener('dispose', () => prefixDisposals++);
+      expect(() => scene.atmosphere.fixtures.takeDetailGeometry(detail)).toThrow('SKYRIVER_DETAIL_GEOMETRY_TRIANGLES');
+      expect(mesh.geometry).toBe(original);
+      expect(inputDisposals).toBe(0);
+      expect(prefixDisposals).toBe(0);
+    } finally { detail.dispose();scene.atmosphere.dispose();scene.depthFade.dispose(); }
   });
 });

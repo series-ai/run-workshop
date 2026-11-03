@@ -2,16 +2,21 @@
 // The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { withoutR43cFacadeGrammar } from './support/r43cFacadeGrammar';
 import { describe, expect, it } from 'vitest';
-import { decodeCityGraph } from '../src/render/citySnapshotCodec';
+import { createRequire } from 'node:module';
+import { decodeCityGraph, encodeCityGraph } from '../src/render/citySnapshotCodec';
+import { parseCitySnapshot } from '../src/render/citySnapshotSchema';
 import { buildingSeedOf, clearCitySnapshot, deriveCityMasses, installCitySnapshot,
   SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 import { deriveCityLayout } from '../src/sim/derive';
 import { presentCityLayout } from '../src/render/presentationLayout';
 import { quantize, windowCellProfile } from '../src/render/structureMaterial';
-import { readActualCityAsset } from './support/r40AssetOracle';
+import { readActualCityAsset, verifyActualAsset } from './support/r40AssetOracle';
 import { withoutR43bWindowCells } from './support/r43bTowerSeparation';
 
-// Greeble kit: pin the exact graph from each sealed runtime asset.
+const successor: { assertCityAttachmentSuccessor(): { readonly bindings: readonly Record<string, unknown>[] } }
+  = createRequire(import.meta.url)('../tools/city-attachment-binding.cjs');
+
+// Checkpoint23881cef: pin all fifteen original families from each runtime asset.
 const SEALED_GRAPH_HASHES = {
   node: '74bc256c9355c78eab9cfc026db6fd7900dd3ca53f08ad31c25924a1d33a9250',
   browser: '74bc256c9355c78eab9cfc026db6fd7900dd3ca53f08ad31c25924a1d33a9250',
@@ -28,11 +33,20 @@ describe('R43b independent tower window contracts', () => {
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
   it('keeps the sealed city graphs unchanged in both runtimes', () => {
     const project = new URL('..', import.meta.url).pathname;
+    const receipt = successor.assertCityAttachmentSuccessor();
     for (const runtime of ['node', 'browser'] as const) {
       const asset = readActualCityAsset(project, runtime);
-      expect(asset.binding.payloadHash).toBe(SEALED_GRAPH_HASHES[runtime]);
-      expect(Reflect.get(asset.envelope.payload as object, 'hash')).toBe(SEALED_GRAPH_HASHES[runtime]);
-      expect(() => decodeCityGraph(asset.envelope.payload)).not.toThrow();
+      verifyActualAsset(project, asset);
+      const expected = receipt.bindings.find(binding => binding.runtime === runtime);
+      expect(expected).toBeDefined();
+      expect(asset.binding).toEqual(expected);
+      const snapshot = parseCitySnapshot(decodeCityGraph(asset.envelope.payload));
+      const { attachments, ...original } = snapshot;
+      expect(Object.keys(original)).toHaveLength(15);
+      expect(encodeCityGraph(original).hash).toBe(SEALED_GRAPH_HASHES[runtime]);
+      expect(encodeCityGraph(snapshot).hash).toBe(asset.binding.payloadHash);
+      expect(attachments.sites).toHaveLength(8);
+      expect(attachments.parts).toHaveLength(250);
     }
   });
 

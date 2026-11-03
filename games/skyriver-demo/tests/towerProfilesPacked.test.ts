@@ -53,7 +53,7 @@ describe('R36 actual packed shape geometry', () => {
         city.setFarMode(mode);
         const tower = towerMesh(city.group), rows = masses.map((mass, index) => ({ mass, index })).filter(r => mode === 'geometry' || (r.mass.layer ?? 0) < 2 || r.mass.layer === 4);
         const slots = new Map(rows.map((r, i) => [r.index, i]));
-        assertR36UnchangedPackedTower(layout, tower, mode);
+        assertR36UnchangedPackedTower(layout, tower, mode, city.buildingIdentityEvidence());
         expect(tower.count).toBe(rows.length); expect(tower.instanceMatrix.count).toBeGreaterThanOrEqual(rows.length);
         const size = tower.geometry.getAttribute('aSize'), material = tower.geometry.getAttribute('aMaterial'), building = tower.geometry.getAttribute('aBuilding'), emission = tower.geometry.getAttribute('aEmissionAllowed'), edges = tower.geometry.getAttribute('aStepEdges');
         for (const [slot, r] of rows.entries()) {

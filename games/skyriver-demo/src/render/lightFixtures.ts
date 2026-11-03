@@ -1,4 +1,6 @@
+import { FIXTURE_SUPPORT_RULES as FIXTURE_RULES } from '../world/fixtureReservations';
 import * as THREE from 'three';
+import { createArchitecturalDetailGeometry, takeArchitecturalDetailGeometry, SKYRIVER_DETAIL_KIND } from './architecturalDetails';
 import type { SkyriverCityLayout } from '../sim/derive';
 import type { SkyriverBeamView, SkyriverMutableBeamRecord } from './atmosphere';
 import { applySkyriverFog, SKYRIVER_OUTPUT_APPLY_GLSL, SKYRIVER_OUTPUT_PARS_GLSL, skyriverFogUniforms } from './atmosphere';
@@ -7,6 +9,7 @@ import { createFixtureLightUniforms } from './fixtureLighting';
 import { createAffineBox, readAffineBox } from '../world/affine';
 import { createAffineContactHit, sweepSphereAffineBox } from '../world/affineContact';
 import { skyriverDeclareStageRole } from './stageRoles';
+import { SKYRIVER_TRANSIT_MAX_ROUTES } from './transitMotion';
 import { deriveCityMasses, deriveCityTrims, SKYRIVER_TRIM_GANTRY, SKYRIVER_TRIM_SKYBRIDGE, SKYRIVER_TRIM_CANTILEVER, SKYRIVER_TRIM_BALCONY } from '../world/cityGeometry';
 import { skyriverSolidQueryFor, type SkyriverSolidComponent } from '../world/solidQuery';
 
@@ -28,6 +31,8 @@ interface FixturePart {
   readonly offset: readonly [number, number, number];
   readonly size: readonly [number, number, number];
   readonly moving: boolean;
+  readonly vertexStart: number;
+  readonly vertexCount: number;
 }
 interface FixtureSupport {
   readonly solid: SkyriverSolidComponent;
@@ -47,18 +52,18 @@ function fixtureAnchors(layout: SkyriverCityLayout): readonly SkyriverFixtureAnc
   const supports: FixtureSupport[] = [];
   const unwarped = { lateral: 0, v: 0, distanceM: 0, residualM: 0, converged: false };
   for (const solid of layout.boxes) {
-    if (solid.maxY < 450 || solid.minY > 1700) continue;
+    if (solid.maxY < FIXTURE_RULES.minY || solid.minY > FIXTURE_RULES.maxY) continue;
     if (solid.sourceKind === 1) {
       const kind = trims.kind[solid.sourceIndex];
       if (kind !== SKYRIVER_TRIM_GANTRY && kind !== SKYRIVER_TRIM_SKYBRIDGE
         && kind !== SKYRIVER_TRIM_CANTILEVER && kind !== SKYRIVER_TRIM_BALCONY) continue;
     } else {
       const mass = masses[solid.sourceIndex];
-      if (!mass || mass.artBacking || (mass.layer ?? 0) > 1 || solid.maxY < 1500) continue;
+      if (!mass || mass.artBacking || (mass.layer ?? 0) > 1 || solid.maxY < FIXTURE_RULES.wallMinTopY) continue;
     }
     const matrix = new THREE.Matrix4().fromArray(solid.matrix);
     const size = new THREE.Vector3().setFromMatrixScale(matrix);
-    if (size.x < 4.25 || size.z < 4.25) continue;
+    if (size.x < FIXTURE_RULES.minSideM || size.z < FIXTURE_RULES.minSideM) continue;
     unwarpCanyon(solid.matrix[12]!, solid.matrix[14]!, unwarped);
     if (Math.abs(unwarped.lateral) < 440 || Math.abs(unwarped.lateral) > 1400) continue;
     supports.push({ solid, matrix, size, canyonX: unwarped.lateral, heading: canyonHeading(unwarped.v) });
@@ -82,7 +87,7 @@ function fixtureAnchors(layout: SkyriverCityLayout): readonly SkyriverFixtureAnc
     }
     return true;
   };
-  const entryEye = new THREE.Vector3(80, 1360, 0);
+  const entryEye = new THREE.Vector3(...FIXTURE_RULES.entryEye);
   const entryForward = new THREE.Vector3(.3, .12, 1).normalize();
   const entryRight = new THREE.Vector3(1, 0, -.3).normalize();
   const entryUp = new THREE.Vector3().crossVectors(entryForward, entryRight).normalize();
@@ -93,11 +98,11 @@ function fixtureAnchors(layout: SkyriverCityLayout): readonly SkyriverFixtureAnc
     warpCanyon(side * 550, stations[slot]! + jitter, target);
     const candidates = supports.filter(row => {
       if (used.has(row.solid.id) || (slot !== 0 && Math.sign(row.canyonX) !== side)) return false;
-      if (type === 'wall') return row.solid.sourceKind === 0 && row.solid.maxY <= 2100 && row.size.y > 120 && Math.min(row.size.x, row.size.z) > 24;
-      if (row.solid.sourceKind !== 1 || row.size.y > 20) return false;
+      if (type === 'wall') return row.solid.sourceKind === 0 && row.solid.maxY <= FIXTURE_RULES.wallMaxTopY && row.size.y > FIXTURE_RULES.wallMinHeightM && Math.min(row.size.x, row.size.z) > FIXTURE_RULES.wallMinSideM;
+      if (row.solid.sourceKind !== 1 || row.size.y > FIXTURE_RULES.floorMaxHeightM) return false;
       const kind = trims.kind[row.solid.sourceIndex];
       return type === 'gantry' ? kind === SKYRIVER_TRIM_GANTRY || kind === SKYRIVER_TRIM_SKYBRIDGE
-        : (kind === SKYRIVER_TRIM_CANTILEVER || kind === SKYRIVER_TRIM_BALCONY || kind === SKYRIVER_TRIM_GANTRY) && row.solid.maxY < 1650;
+        : (kind === SKYRIVER_TRIM_CANTILEVER || kind === SKYRIVER_TRIM_BALCONY || kind === SKYRIVER_TRIM_GANTRY) && row.solid.maxY < FIXTURE_RULES.mastMaxTopY;
     });
     const score = (r: FixtureSupport) => Math.hypot(r.solid.matrix[12]! - target.x, r.solid.matrix[14]! - target.z)
       + Math.abs((type === 'wall' ? 1350 : r.solid.maxY) - 1150) * .8;
@@ -119,24 +124,24 @@ function fixtureAnchors(layout: SkyriverCityLayout): readonly SkyriverFixtureAnc
           alongX ? 0 : Math.sign(zAxis.dot(inward)) * .5);
       }
       const root = local.applyMatrix4(matrix);
-      const footCentre = root.clone().addScaledVector(outward, 1.001);
-      if (!clearsNeighbours(footCentre, footCentre, 3.01, solid.id)) continue;
-      const stem = root.clone().addScaledVector(outward, type === 'wall' ? 32 : type === 'mast' ? 42 + slot * 2 : 34);
-      const lens = type === 'wall' ? stem.clone() : stem.clone().addScaledVector(inward, 24 + slot * 2);
-      if (type === 'wall') stem.addScaledVector(outward, -8).y += 7;
+      const footCentre = root.clone().addScaledVector(outward, FIXTURE_RULES.footOffsetM);
+      if (!clearsNeighbours(footCentre, footCentre, FIXTURE_RULES.footProbeM, solid.id)) continue;
+      const stem = root.clone().addScaledVector(outward, type === 'wall' ? FIXTURE_RULES.wallReachM : type === 'mast' ? FIXTURE_RULES.mastRiseM + slot * FIXTURE_RULES.mastRisePerSlotM : FIXTURE_RULES.gantryDropM);
+      const lens = type === 'wall' ? stem.clone() : stem.clone().addScaledVector(inward, FIXTURE_RULES.armReachM + slot * FIXTURE_RULES.armReachPerSlotM);
+      if (type === 'wall') stem.addScaledVector(outward, -FIXTURE_RULES.wallStemBackM).y += FIXTURE_RULES.wallStemRiseM;
       if (slot === 0) {
         const view = lens.clone().sub(entryEye);
         const depth = view.dot(entryForward);
         if (depth < 100 || Math.abs(view.dot(entryRight)) > depth * .7 || Math.abs(view.dot(entryUp)) > depth * .45) continue;
-        if (query.sweep(entryEye.x, entryEye.y, entryEye.z, lens.x, lens.y, lens.z, .5)) continue;
+        if (query.sweep(entryEye.x, entryEye.y, entryEye.z, lens.x, lens.y, lens.z, FIXTURE_RULES.entrySightRadiusM)) continue;
       }
-      const armEnd = lens.clone().add(new THREE.Vector3(0, 7, 0));
-      const stemStart = root.clone().addScaledVector(outward, 2);
-      if (query.gap(lens.x, lens.y, lens.z) < 20) continue;
-      if (query.sweep(stemStart.x, stemStart.y, stemStart.z, stem.x, stem.y, stem.z, 1.5)) continue;
-      if (query.sweep(stem.x, stem.y, stem.z, armEnd.x, armEnd.y, armEnd.z, 1.5)) continue;
-      if (!clearsNeighbours(stemStart, stem, 2.13, solid.id)
-        || !clearsNeighbours(stem, armEnd, 2.13, solid.id)) continue;
+      const armEnd = lens.clone().add(new THREE.Vector3(0, FIXTURE_RULES.armEndRiseM, 0));
+      const stemStart = root.clone().addScaledVector(outward, FIXTURE_RULES.stemOffsetM);
+      if (query.gap(lens.x, lens.y, lens.z) < FIXTURE_RULES.lensGapM) continue;
+      if (query.sweep(stemStart.x, stemStart.y, stemStart.z, stem.x, stem.y, stem.z, FIXTURE_RULES.stemProbeM)) continue;
+      if (query.sweep(stem.x, stem.y, stem.z, armEnd.x, armEnd.y, armEnd.z, FIXTURE_RULES.stemProbeM)) continue;
+      if (!clearsNeighbours(stemStart, stem, FIXTURE_RULES.neighbourProbeM, solid.id)
+        || !clearsNeighbours(stem, armEnd, FIXTURE_RULES.neighbourProbeM, solid.id)) continue;
       used.add(solid.id);
       const heading = type === 'wall' ? Math.atan2(outward.z * actualSide, -outward.x * actualSide) : canyonHeading;
       return { slot, type, lens, root, heading, side: actualSide, supportId: solid.id, outward, stem };
@@ -149,12 +154,20 @@ function fixtureAnchors(layout: SkyriverCityLayout): readonly SkyriverFixtureAnc
 
 /** One opaque trim draw contains all mounts, housings, bezels, and lenses. */
 export class SkyriverLightFixtures {
-  readonly mesh: THREE.InstancedMesh<THREE.BoxGeometry, THREE.ShaderMaterial>;
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly anchors: readonly SkyriverFixtureAnchor[];
   readonly rows: readonly FixturePart[];
   readonly uniforms = createFixtureLightUniforms();
   readonly power = this.uniforms.uFixturePower;
   private readonly matrix = new THREE.Matrix4();
+  private readonly packedMatrix = new Float32Array(16);
+  private readonly normalMatrix = new THREE.Matrix3();
+  private readonly vertex = new THREE.Vector3();
+  private readonly vertexNormal = new THREE.Vector3();
+  private readonly unitBox = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+  private readonly projectionScale = { value: 1 };
+  private readonly transitOffsets = { value: Array.from({ length: SKYRIVER_TRANSIT_MAX_ROUTES }, () => new THREE.Vector4()) };
+  private readonly transitDwell: { value: Float32Array } = { value: new Float32Array(SKYRIVER_TRANSIT_MAX_ROUTES) };
   private readonly rotation = new THREE.Quaternion();
   private readonly axis = new THREE.Vector3();
   private readonly centre = new THREE.Vector3();
@@ -165,7 +178,7 @@ export class SkyriverLightFixtures {
   constructor(layout: SkyriverCityLayout) {
     this.anchors = fixtureAnchors(layout);
     const rows: FixturePart[] = [];
-    const add = (slot: number, part: FixturePart['part'], offset: FixturePart['offset'], size: FixturePart['size'], moving: boolean) => rows.push({ slot, part, offset, size, moving, index: rows.length });
+    const add = (slot: number, part: FixturePart['part'], offset: FixturePart['offset'], size: FixturePart['size'], moving: boolean) => rows.push({ slot, part, offset, size, moving, index: rows.length, vertexStart: rows.length * 36, vertexCount: 36 });
     for (const a of this.anchors) {
       add(a.slot, 'lens', [0, 0, 0], [16, 16, .4], true);
       add(a.slot, 'housing', [0, 0, -6], [24, 22, 10], true);
@@ -178,33 +191,89 @@ export class SkyriverLightFixtures {
       add(a.slot, 'support', [0, 0, 0], [3, 3, 1], false);
     }
     this.rows = rows;
-    const geometry = new THREE.BoxGeometry(1, 1, 1);
-    geometry.setAttribute('aFixtureSlot', new THREE.InstancedBufferAttribute(Float32Array.from(rows, r => r.slot), 1));
-    geometry.setAttribute('aFixtureLens', new THREE.InstancedBufferAttribute(Float32Array.from(rows, r => r.part === 'lens' ? 1 : 0), 1));
+    const geometry = createArchitecturalDetailGeometry(rows.length * 36);
+    const local = geometry.getAttribute('aDetailLocal');
+    const position = geometry.getAttribute('position') as THREE.BufferAttribute;
+    const normal = geometry.getAttribute('normal') as THREE.BufferAttribute;
+    const slot = geometry.getAttribute('aDetailSlot');
+    const lens = geometry.getAttribute('aDetailLens');
+    const sourcePosition = this.unitBox.getAttribute('position');
+    const sourceNormal = this.unitBox.getAttribute('normal');
+    for (const row of rows) {
+      for (let i = 0; i < row.vertexCount; i++) {
+        const vertex = row.vertexStart + i;
+        local.setXYZ(vertex, sourcePosition.getX(i), sourcePosition.getY(i), sourcePosition.getZ(i));
+        position.setXYZ(vertex, sourcePosition.getX(i), sourcePosition.getY(i), sourcePosition.getZ(i));
+        normal.setXYZ(vertex, sourceNormal.getX(i), sourceNormal.getY(i), sourceNormal.getZ(i));
+        slot.setX(vertex, row.slot);
+        lens.setX(vertex, row.part === 'lens' ? 1 : 0);
+      }
+    }
+    position.setUsage(THREE.DynamicDrawUsage);
+    normal.setUsage(THREE.DynamicDrawUsage);
     const material = new THREE.ShaderMaterial({
       name: 'skyriver.light-fixtures',
-      uniforms: { ...this.uniforms, ...skyriverFogUniforms() },
+      uniforms: { ...this.uniforms, uDetailProjectionScale: this.projectionScale,
+        uTransitOffset: this.transitOffsets, uTransitDwell: this.transitDwell, ...skyriverFogUniforms() },
       vertexShader: /* glsl */ `
-attribute float aFixtureSlot;
-attribute float aFixtureLens;
+attribute vec3 aDetailLocal;
+attribute float aDetailKind;
+attribute float aDetailSlot;
+attribute float aDetailLens;
+attribute vec3 aDetailColor;
+attribute vec3 aDetailGlow;
+attribute float aDetailStroke;
+uniform float uDetailProjectionScale;
+uniform vec4 uTransitOffset[${SKYRIVER_TRANSIT_MAX_ROUTES}];
+uniform float uTransitDwell[${SKYRIVER_TRANSIT_MAX_ROUTES}];
+varying float vDetailKind;
+varying vec3 vDetailColor;
+varying vec3 vDetailGlow;
+varying float vDetailStrokePixels;
 varying float vSlot;
 varying float vLens;
 varying vec3 vFixtureNormal;
 varying vec3 vLocal;
 #include <fog_pars_vertex>
 void main() {
-  vSlot = aFixtureSlot;
-  vLens = aFixtureLens;
-  vLocal = position;
-  vFixtureNormal = normalize( mat3( instanceMatrix ) * normal );
+  vSlot = aDetailSlot;
+  vLens = aDetailLens;
+  vLocal = aDetailLocal;
+  vDetailKind = aDetailKind;
+  vDetailColor = aDetailColor;
+  vDetailGlow = aDetailGlow;
+  vFixtureNormal = normalize( normal );
   vec3 transformed = position;
-  vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4( transformed, 1.0 );
+  if ( aDetailKind == ${SKYRIVER_DETAIL_KIND.transit}.0 && aDetailSlot >= 0.0 ) {
+    vec4 transitOffset = vec4( 0.0 );
+    float transitDwell = 0.0;
+    for ( int i = 0; i < ${SKYRIVER_TRANSIT_MAX_ROUTES}; i++ ) {
+      if ( abs( aDetailSlot - float( i ) ) < 0.5 ) {
+        transitOffset = uTransitOffset[i];
+        transitDwell = uTransitDwell[i];
+      }
+    }
+    transformed += transitOffset.xyz;
+    vDetailGlow *= 0.85 + 0.15 * transitDwell;
+    if ( abs( aDetailLens ) > 0.5 ) {
+      float lampGain = max( aDetailGlow.r, max( aDetailGlow.g, aDetailGlow.b ) );
+      vec3 lampColor = aDetailLens * transitOffset.w > 0.0
+        ? vec3( 0.90, 0.70, 0.41 ) : vec3( 0.80, 0.018, 0.007 );
+      vDetailGlow = lampColor * lampGain;
+    }
+  }
+  vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );
+  vDetailStrokePixels = aDetailStroke * uDetailProjectionScale / max( -mvPosition.z, 1.0 );
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`,
       fragmentShader: /* glsl */ `
 uniform vec3 uFixtureColor[5];
 uniform float uFixturePower;
+varying float vDetailKind;
+varying vec3 vDetailColor;
+varying vec3 vDetailGlow;
+varying float vDetailStrokePixels;
 varying float vSlot;
 varying float vLens;
 varying vec3 vFixtureNormal;
@@ -212,6 +281,7 @@ varying vec3 vLocal;
 #include <fog_pars_fragment>
 ${SKYRIVER_OUTPUT_PARS_GLSL}
 void main() {
+  if ( vDetailKind < 0.5 ) {
   vec3 source = vec3( 0.0 );
   for ( int i = 0; i < 5; i++ ) if ( abs( vSlot - float( i ) ) < 0.5 ) source = uFixtureColor[i];
   float metal = 0.008 + 0.018 * max( dot( normalize( vFixtureNormal ), normalize( vec3( 0.4, 1.0, 0.3 ) ) ), 0.0 );
@@ -219,6 +289,11 @@ void main() {
   float front = step( 0.49, vLocal.z );
   vec3 lens = source * ( uFixturePower * 2.0 ) * grille * mix( 0.06, 1.0, front );
   gl_FragColor = vec4( mix( vec3( metal ), lens, vLens ), 1.0 );
+  } else {
+    float surface = 0.22 + 0.78 * max( dot( normalize( vFixtureNormal ), normalize( vec3( 0.4, 1.0, 0.3 ) ) ), 0.0 );
+    float glowFade = smoothstep( 0.75, 2.0, vDetailStrokePixels );
+    gl_FragColor = vec4( vDetailColor * surface + vDetailGlow * glowFade, 1.0 );
+  }
   ${SKYRIVER_OUTPUT_APPLY_GLSL}
   #include <fog_fragment>
 }`,
@@ -227,10 +302,10 @@ void main() {
       depthWrite: true,
     });
     applySkyriverFog(material);
-    this.mesh = new THREE.InstancedMesh(geometry, material, rows.length);
+    this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.name = 'skyriver.light-fixtures';
     this.mesh.frustumCulled = false;
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
     skyriverDeclareStageRole(this.mesh, 'opaque');
     for (const a of this.anchors) {
       const parts = rows.filter(r => r.slot === a.slot);
@@ -240,16 +315,29 @@ void main() {
       this.centre.copy(a.root).addScaledVector(a.outward, 1.001);
       this.writeMatrix(foot.index, this.centre, foot.size);
       const support = parts.filter(r => r.part === 'support');
-      this.writeStrut(support[0]!.index, a.root.clone().addScaledVector(a.outward, 2), a.stem);
+      this.writeStrut(support[0]!.index, a.root.clone().addScaledVector(a.outward, FIXTURE_RULES.stemOffsetM), a.stem);
       // The arm ends inside the rear housing. It stays clear of the lens aperture.
-      this.writeStrut(support[1]!.index, a.stem, a.lens.clone().add(new THREE.Vector3(0, 7, 0)));
+      this.writeStrut(support[1]!.index, a.stem, a.lens.clone().add(new THREE.Vector3(0, FIXTURE_RULES.armEndRiseM, 0)));
     }
   }
 
   private writeMatrix(index: number, centre: THREE.Vector3, size: readonly [number, number, number]): void {
     this.scale.set(...size);
     this.matrix.compose(centre, this.rotation, this.scale);
-    this.mesh.setMatrixAt(index, this.matrix);
+    this.packedMatrix.set(this.matrix.elements);
+    this.matrix.fromArray(this.packedMatrix);
+    this.normalMatrix.setFromMatrix4(this.matrix);
+    const row = this.rows[index]!;
+    const positions = this.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const normals = this.mesh.geometry.getAttribute('normal') as THREE.BufferAttribute;
+    const local = this.unitBox.getAttribute('position');
+    const normal = this.unitBox.getAttribute('normal');
+    for (let i = 0; i < row.vertexCount; i++) {
+      this.vertex.fromBufferAttribute(local, i).applyMatrix4(this.matrix);
+      this.vertexNormal.fromBufferAttribute(normal, i).applyMatrix3(this.normalMatrix).normalize();
+      positions.setXYZ(row.vertexStart + i, this.vertex.x, this.vertex.y, this.vertex.z);
+      normals.setXYZ(row.vertexStart + i, this.vertexNormal.x, this.vertexNormal.y, this.vertexNormal.z);
+    }
   }
 
   private writeStrut(index: number, start: THREE.Vector3, end: THREE.Vector3): void {
@@ -260,7 +348,29 @@ void main() {
     this.writeMatrix(index, this.centre, [3, 3, Math.max(length, .1)]);
   }
 
+  /** The input becomes owned by this draw and is disposed after its vertices are copied. */
+  takeDetailGeometry(geometry: THREE.BufferGeometry): void {
+    this.mesh.geometry = takeArchitecturalDetailGeometry(this.mesh.geometry, geometry);
+  }
+
+  bindTransit(offsets: THREE.Vector4[], dwell: Float32Array): void {
+    if (offsets.length !== SKYRIVER_TRANSIT_MAX_ROUTES || dwell.length !== SKYRIVER_TRANSIT_MAX_ROUTES) {
+      throw new RangeError('SKYRIVER_TRANSIT_UNIFORM_COUNT');
+    }
+    this.transitOffsets.value = offsets;
+    this.transitDwell.value = dwell;
+  }
+
+  setProjectionScale(value: number): void {
+    if (!Number.isFinite(value) || value <= 0) throw new Error('SKYRIVER_DETAIL_PROJECTION_SCALE');
+    this.projectionScale.value = value;
+  }
+
   update(view: SkyriverBeamView): void {
+    const positions = this.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const normals = this.mesh.geometry.getAttribute('normal') as THREE.BufferAttribute;
+    positions.clearUpdateRanges();
+    normals.clearUpdateRanges();
     for (const anchor of this.anchors) {
       const b = view.read(anchor.slot, this.beam);
       this.uniforms.uFixtureOrigin.value[anchor.slot]!.set(...b.start, b.lengthM);
@@ -269,18 +379,27 @@ void main() {
       this.uniforms.uFixtureNearRadius.value[anchor.slot] = b.widthStartM * .5;
       this.axis.set(...b.axis).normalize();
       this.rotation.setFromUnitVectors(this.forward, this.axis);
+      let firstVertex = -1;
+      let endVertex = -1;
       for (const row of this.rows) {
         if (row.slot !== anchor.slot || !row.moving) continue;
+        if (firstVertex < 0) firstVertex = endVertex = row.vertexStart;
+        if (row.vertexStart !== endVertex) throw new TypeError('SKYRIVER_FIXTURE_MOVING_RANGE_NONCONTIGUOUS');
+        endVertex += row.vertexCount;
         this.centre.set(...row.offset).applyQuaternion(this.rotation).add(anchor.lens);
         this.writeMatrix(row.index, this.centre, row.size);
       }
+      if (firstVertex < 0) throw new TypeError('SKYRIVER_FIXTURE_MOVING_RANGE_EMPTY');
+      positions.addUpdateRange(firstVertex * 3, (endVertex - firstVertex) * 3);
+      normals.addUpdateRange(firstVertex * 3, (endVertex - firstVertex) * 3);
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    positions.needsUpdate = true;
+    normals.needsUpdate = true;
   }
 
   dispose(): void {
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
-    this.mesh.dispose();
+    this.unitBox.dispose();
   }
 }

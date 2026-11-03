@@ -1,3 +1,4 @@
+import { deriveFixtureReservations, type FixtureReservation, type FixtureReservationSource } from './fixtureReservations';
 /**
  * @file cityGeometry.ts — the city's GL-free physical recipe: tower masses, trim, roof detail,
  * low-city sprawl, facade faces, hero artwork and sign mounts, as frozen plain data.
@@ -15,6 +16,9 @@
 
 import { DeterministicRandom } from '@series-inc/rundot-syncplay';
 import { skyMath } from './pinnedMath';
+import { deriveCityAttachments, assertCityAttachmentSupport, type CityAttachmentFamily } from './cityAttachments';
+import { encodePhysicalComponent } from './physicalEncoding';
+import { growWallBillboards, type SignDisplayBox } from '../render/signDesign';
 import { SKYRIVER_COMPONENT_TOWER, SKYRIVER_COMPONENT_TRIM, type SkyriverComponentSourceKind } from './componentKind';
 import { SKYRIVER_VISUAL_CORRIDOR } from './corridor';
 import type { SkyriverCityLayout, SkyriverTower } from './layout';
@@ -10344,6 +10348,7 @@ export interface SkyriverCitySnapshot {
   readonly signs: SkyriverNeonSigns;
   readonly roofDetailHeroBoxes: readonly RoofDetailObb[];
   readonly heroes: readonly SkyriverHeroBlade[];
+  readonly attachments: CityAttachmentFamily;
 }
 
 /** Presence flags of derived city cache families for one seed. */
@@ -10363,9 +10368,10 @@ export interface CitySnapshotFamilyPresence {
   readonly signs: boolean;
   readonly roofDetailHeroBoxes: boolean;
   readonly heroes: boolean;
+  readonly attachments: boolean;
 }
 
-/** Check presence of all 15 cached city families for one seed without derivation. */
+/** Check presence of all 16 cached city families for one seed without derivation. */
 export function citySnapshotFamilyPresence(seed: number): CitySnapshotFamilyPresence {
   return {
     trims: trimCache.has(seed),
@@ -10383,6 +10389,7 @@ export function citySnapshotFamilyPresence(seed: number): CitySnapshotFamilyPres
     signs: signCache.has(seed),
     roofDetailHeroBoxes: roofDetailHeroBoxCache.has(seed),
     heroes: heroCache.has(seed),
+    attachments: attachmentCache.has(seed),
   };
 }
 
@@ -10403,6 +10410,8 @@ export function clearCitySnapshot(seed: number): void {
   signCache.delete(seed);
   roofDetailHeroBoxCache.delete(seed);
   heroCache.delete(seed);
+  attachmentCache.delete(seed);
+  completeComponentCache.delete(seed);
   // Derived placement views are rebuilt from whatever families are installed next. Keeping them
   // would mix snapshot attributes with rows composed from an earlier provenance.
   drawnComponentCache.delete(seed);
@@ -10427,6 +10436,7 @@ function collectCitySnapshot(seed: number): SkyriverCitySnapshot | undefined {
   const signs = signCache.get(seed);
   const roofDetailHeroBoxes = roofDetailHeroBoxCache.get(seed);
   const heroes = heroCache.get(seed);
+  const attachments = attachmentCache.get(seed);
 
   if (
     trims === undefined
@@ -10444,6 +10454,7 @@ function collectCitySnapshot(seed: number): SkyriverCitySnapshot | undefined {
     || signs === undefined
     || roofDetailHeroBoxes === undefined
     || heroes === undefined
+    || attachments === undefined
   ) {
     return undefined;
   }
@@ -10468,6 +10479,7 @@ function collectCitySnapshot(seed: number): SkyriverCitySnapshot | undefined {
     signs,
     roofDetailHeroBoxes,
     heroes,
+    attachments,
   };
 }
 
@@ -10480,6 +10492,7 @@ export function readCitySnapshot(layout: SkyriverCityLayout): SkyriverCitySnapsh
 export function exportCitySnapshot(layout: SkyriverCityLayout): SkyriverCitySnapshot {
   deriveCityTrims(layout);
   deriveNeonSigns(layout);
+  deriveCityAttachmentFamily(layout);
   const snapshot = collectCitySnapshot(layout.seed);
   if (snapshot === undefined) {
     fail('SKYRIVER_CITY_SNAPSHOT_INCOMPLETE');
@@ -10521,53 +10534,44 @@ function assertSnapshotPhysicalAuthority(
     parsed.roofDetails.records,
     parsed.heroes,
     parsed.roofDetailHeroBoxes as readonly RoofDetailObb[],
+    parsed.attachments,
   );
+  const baseCount = rows.length - parsed.attachments.parts.length;
+  const baseRows = rows.slice(0, baseCount);
+  const hostRows = new Map(baseRows.filter(row => row.sourceKind === SKYRIVER_COMPONENT_TRIM)
+    .map(row => [row.sourceIndex * 2 + 1, row]));
+  for (const site of parsed.attachments.sites) {
+    const host = hostRows.get(site.hostId);
+    const owner = host === undefined ? undefined : parsed.trims.owner[host.sourceIndex];
+    if (!host || !owner || site.floor.headingRad !== host.headingRad
+      || site.materialOwner !== trimMaterialOwnerSeed(owner) || site.anchorV !== owner.anchorV)
+      fail('SKYRIVER_SNAPSHOT_PHYSICAL_ATTACHMENT_OWNER');
+  }
+  assertCityAttachmentSupport(parsed.attachments, baseRows.map(encodePhysicalComponent), SKYRIVER_CITY_VOID_BASE_Y);
   if (rows.length !== boxes.length) {
     fail(`SKYRIVER_SNAPSHOT_PHYSICAL_COUNT: ${layout.seed} ${rows.length} ${boxes.length}`);
   }
 
-  const packed = new Float32Array(AFFINE_STRIDE);
-  const box = createAffineBox();
   for (let index = 0; index < rows.length; index += 1) {
-    const row = rows[index]!;
+    const encoded = encodePhysicalComponent(rows[index]!);
     const authority = boxes[index]!;
-    const id = row.sourceIndex * 2 + row.sourceKind;
-    if (id !== authority.id || row.sourceKind !== authority.sourceKind
-      || row.sourceIndex !== authority.sourceIndex) {
-      fail(`SKYRIVER_SNAPSHOT_PHYSICAL_IDENTITY: ${layout.seed} ${index} ${id} ${authority.id}`);
+    if (encoded.id !== authority.id || encoded.sourceKind !== authority.sourceKind
+      || encoded.sourceIndex !== authority.sourceIndex) {
+      fail(`SKYRIVER_SNAPSHOT_PHYSICAL_IDENTITY: ${layout.seed} ${index}`);
     }
-    packAffineY(packed, 0, row.x, row.y, row.z, row.sx, row.sy, row.sz, row.headingRad);
-    for (let k = 0; k < AFFINE_STRIDE; k += 1) {
-      if (!Object.is(packed[k]!, authority.matrix[k])) {
-        fail(`SKYRIVER_SNAPSHOT_PHYSICAL_MATRIX: ${layout.seed} ${index} ${k}`);
-      }
+    for (let k = 0; k < AFFINE_STRIDE; k += 1) if (!Object.is(encoded.matrix[k], authority.matrix[k])) {
+      fail(`SKYRIVER_SNAPSHOT_PHYSICAL_MATRIX: ${layout.seed} ${index} ${k}`);
     }
-    readAffineBox(packed, 0, box);
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (let corner = 0; corner < 8; corner += 1) {
-      const cx = box.corners[corner * 3]!;
-      const cy = box.corners[corner * 3 + 1]!;
-      const cz = box.corners[corner * 3 + 2]!;
-      if (cx < minX) minX = cx;
-      if (cx > maxX) maxX = cx;
-      if (cy < minY) minY = cy;
-      if (cy > maxY) maxY = cy;
-      if (cz < minZ) minZ = cz;
-      if (cz > maxZ) maxZ = cz;
-    }
-    if (!Object.is(minX, authority.minX) || !Object.is(maxX, authority.maxX)
-      || !Object.is(minY, authority.minY) || !Object.is(maxY, authority.maxY)
-      || !Object.is(minZ, authority.minZ) || !Object.is(maxZ, authority.maxZ)) {
-      fail(`SKYRIVER_SNAPSHOT_PHYSICAL_BOUNDS: ${layout.seed} ${index}`);
-    }
+    for (const key of ['minX', 'maxX', 'minY', 'maxY', 'minZ', 'maxZ'] as const)
+      if (!Object.is(encoded[key], authority[key])) fail(`SKYRIVER_SNAPSHOT_PHYSICAL_BOUNDS: ${layout.seed} ${index}`);
   }
 }
 
-/** Validate and install all 15 cached city families atomically for a layout. */
+/** Validate and install all 16 cached city families atomically for a layout. */
 export function installCitySnapshot(layout: SkyriverCityLayout, snapshot: unknown): void {
   const parsed = parseCitySnapshot(snapshot);
 
-  if (parsed.signs.seed !== layout.seed || parsed.trims.seed !== layout.seed || parsed.reconciliation.seed !== layout.seed) {
+  if (parsed.signs.seed !== layout.seed || parsed.trims.seed !== layout.seed || parsed.reconciliation.seed !== layout.seed || parsed.attachments.seed !== layout.seed) {
     fail('SKYRIVER_CITY_SNAPSHOT_INVALID_SIGNS');
   }
 
@@ -10599,6 +10603,7 @@ export function installCitySnapshot(layout: SkyriverCityLayout, snapshot: unknow
   signCache.set(seed, parsed.signs);
   roofDetailHeroBoxCache.set(seed, parsed.roofDetailHeroBoxes as readonly RoofDetailObb[]);
   heroCache.set(seed, parsed.heroes);
+  attachmentCache.set(seed, parsed.attachments);
 
   trimCache.set(seed, parsed.trims);
 }
@@ -13264,6 +13269,8 @@ export interface SkyriverDrawnComponent {
 }
 
 const drawnComponentCache = new Map<number, readonly SkyriverDrawnComponent[]>();
+const attachmentCache = new Map<number, CityAttachmentFamily>();
+const completeComponentCache = new Map<number, readonly SkyriverDrawnComponent[]>();
 const drawnComponentWarp: WarpOut = { x: 0, z: 0, heading: 0 };
 
 /**
@@ -13279,7 +13286,7 @@ const drawnComponentWarp: WarpOut = { x: 0, z: 0, heading: 0 };
  * renderer's own far mode, but a card is a representation of this box, not a replacement for it, so
  * the physical set never depends on a quality tier or a far mode.
  */
-export function deriveDrawnComponents(layout: SkyriverCityLayout): readonly SkyriverDrawnComponent[] {
+export function deriveBaseDrawnComponents(layout: SkyriverCityLayout): readonly SkyriverDrawnComponent[] {
   const cached = drawnComponentCache.get(layout.seed);
   if (cached !== undefined) return cached;
 
@@ -13295,6 +13302,84 @@ export function deriveDrawnComponents(layout: SkyriverCityLayout): readonly Skyr
   return frozen;
 }
 
+/** Reserve fixture query and hardware space from original physical components only. */
+export function deriveCityFixtureReservations(
+  layout: SkyriverCityLayout,
+  originals: readonly SkyriverSolidComponent[],
+): readonly FixtureReservation[] {
+  const masses = deriveCityMasses(layout), trims = deriveCityTrims(layout);
+  const fixtureSources = originals.flatMap<FixtureReservationSource>(solid => {
+    if (solid.sourceKind === SKYRIVER_COMPONENT_TOWER) {
+      const mass = masses[solid.sourceIndex]!;
+      return !mass.artBacking && (mass.layer ?? 0) <= 1 ? [{ role: 'wall' as const, solid }] : [];
+    }
+    const kind = trims.kind[solid.sourceIndex];
+    return kind === SKYRIVER_TRIM_GANTRY || kind === SKYRIVER_TRIM_SKYBRIDGE
+      || kind === SKYRIVER_TRIM_CANTILEVER || kind === SKYRIVER_TRIM_BALCONY
+      ? [{ role: 'floor' as const, solid }] : [];
+  });
+  return deriveFixtureReservations(fixtureSources);
+}
+
+/** Plan additions from the unchanged original component stream. */
+export function deriveCityAttachmentFamily(layout: SkyriverCityLayout): CityAttachmentFamily {
+  const cached = attachmentCache.get(layout.seed);
+  if (cached !== undefined) return cached;
+  const rows = deriveBaseDrawnComponents(layout);
+  const blockers = rows.map(encodePhysicalComponent);
+  const trims = deriveCityTrims(layout);
+  const masses = deriveCityMasses(layout);
+  const signs = deriveNeonSigns(layout);
+  const hosts = rows.flatMap((row, i) => row.sourceKind === SKYRIVER_COMPONENT_TRIM
+    && trims.kind[row.sourceIndex] === SKYRIVER_TRIM_GANTRY && trims.spanTo[row.sourceIndex] !== null
+    ? [{ solid: blockers[i]!, headingRad: row.headingRad,
+      materialOwner: trimMaterialOwnerSeed(trims.owner[row.sourceIndex]!),
+      anchorV: trims.owner[row.sourceIndex]!.anchorV }] : []);
+  const displaySolids: SignDisplayBox[] = rows.map((row, i) => {
+    const m = blockers[i]!.matrix;
+    const sx = skyMath.hypot(m[0]!, m[2]!), sz = skyMath.hypot(m[8]!, m[10]!);
+    const mass = row.sourceKind === SKYRIVER_COMPONENT_TOWER ? masses[row.sourceIndex]! : null;
+    const owner = mass === null ? trims.owner[row.sourceIndex]! : ownerOf(mass, mass.anchorV ?? mass.z);
+    return { owner: `${Math.fround(trimMaterialOwnerSeed(owner))}:${owner.anchorV}`,
+      x: m[12]!, y: m[13]!, z: m[14]!, halfWidth: sx * .5,
+      halfHeight: Math.abs(m[5]!) * .5, halfDepth: sz * .5,
+      ax: m[0]! / sx, az: m[2]! / sx, bx: m[8]! / sz, bz: m[10]! / sz };
+  });
+  const boards = Array.from({ length: signs.count }, (_, i) => {
+    const owner = signs.owner[i]!;
+    const pose = placeNeonSign(owner, signs.cx[i]!, signs.cy[i]!, signs.cz[i]!, signs.nx[i]!, signs.nz[i]!);
+    const length = skyMath.hypot(pose.nx, pose.nz);
+    return { owner: `${trimMaterialOwnerSeed(owner!)}:${owner!.anchorV}`,
+      x: pose.x, y: pose.y, z: pose.z, nx: pose.nx / length, nz: pose.nz / length,
+      width: signs.sw[i]!, height: signs.sh[i]!, mode: signs.mount[i]!.mode };
+  });
+  const displays = growWallBillboards(boards, displaySolids);
+  const signBlockers = displays.map((board, i) => encodePhysicalComponent({ sourceKind: SKYRIVER_COMPONENT_TRIM,
+    sourceIndex: i, x: board.x, y: board.y, z: board.z,
+    sx: board.width + 2, sy: board.height + 2, sz: 3,
+    headingRad: skyMath.atan2(-board.nz, board.nx) }));
+  const fixtureBlockers = deriveCityFixtureReservations(layout, blockers).map((reservation, sourceIndex) =>
+    encodePhysicalComponent({ ...reservation.box, sourceKind: SKYRIVER_COMPONENT_TRIM, sourceIndex }));
+  const routeBlocked = createCityRouteBlocker();
+  const result = deriveCityAttachments({ seed: layout.seed, sourceStart: trims.count, hosts, blockers, signBlockers, fixtureBlockers,
+    groundY: SKYRIVER_CITY_VOID_BASE_Y,
+    routeBlocked: box => routeBlocked(roofDetailBox(box.x, box.y, box.z, box.sx, box.sy, box.sz, box.headingRad)) });
+  attachmentCache.set(layout.seed, result);
+  return result;
+}
+
+/** Original rows remain a complete prefix. New boxes follow that prefix. */
+export function deriveDrawnComponents(layout: SkyriverCityLayout): readonly SkyriverDrawnComponent[] {
+  const cached = completeComponentCache.get(layout.seed);
+  if (cached !== undefined) return cached;
+  const result = Object.freeze([...deriveBaseDrawnComponents(layout),
+    ...deriveCityAttachmentFamily(layout).parts.map(part => Object.freeze({
+      sourceKind: SKYRIVER_COMPONENT_TRIM, sourceIndex: part.sourceIndex,
+      x: part.x, y: part.y, z: part.z, sx: part.sx, sy: part.sy, sz: part.sz, headingRad: part.headingRad }))]);
+  completeComponentCache.set(layout.seed, result);
+  return result;
+}
+
 /**
  * The row stream, composed from families that are already in hand.
  *
@@ -13308,6 +13393,7 @@ function composeDrawnComponents(
   detailRecords: readonly { readonly trimIndex: number }[],
   heroes: readonly SkyriverHeroBlade[],
   heroBoxes: readonly RoofDetailObb[],
+  attachments?: CityAttachmentFamily,
 ): readonly SkyriverDrawnComponent[] {
   const detailByTrimIndex = new Map(detailRecords.map((record) => [record.trimIndex, record] as const));
 
@@ -13354,6 +13440,10 @@ function composeDrawnComponents(
     }));
   }
 
+  if (attachments !== undefined) for (const part of attachments.parts) out.push(Object.freeze({
+    sourceKind: SKYRIVER_COMPONENT_TRIM, sourceIndex: part.sourceIndex,
+    x: part.x, y: part.y, z: part.z, sx: part.sx, sy: part.sy, sz: part.sz, headingRad: part.headingRad,
+  }));
   return Object.freeze(out);
 }
 

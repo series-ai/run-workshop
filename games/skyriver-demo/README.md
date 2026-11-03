@@ -10,7 +10,8 @@ The simulation runs as a custom deterministic runtime
 runner at a fixed 30 Hz with per-tick checksums: the same seed and input trace
 produce byte-identical checksum sequences, replays verify, and a future
 networked peer would render the same flight. Ambient city and traffic are pure
-seeded derivations from the same session seed — zero third-party assets.
+seeded derivations from the same session seed. Building names use font outlines
+from three.js. See the font notices below.
 
 ## Run it
 
@@ -139,9 +140,70 @@ lighting here are procedural and first-party — no assets from that demo.
 
 ## License
 
-First-party code and all game content are original and procedural. This
+The game generates its architecture, vehicles, and lighting in code. This
 sub-project ships under the repository's
 [RUN Repository Supplemental License v1.0](../LICENSE.md) alongside its
 platform dependencies; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
-for three.js (MIT) and platform package notices. There are **zero third-party
-binary assets** in this game.
+for three.js, platform package, and building name font notices.
+
+## City study integration
+
+The existing city remains the base. Building names use one word and solid lit
+letters on reserved wall sections. Up to twelve existing supported ledges carry small
+static figures and plants. Up to eight existing gantries receive supported covers.
+The canonical city uses twelve ledges and eight covers.
+The new structural parts use a separate sealed attachment family. Placement
+keeps the original searchlight mounts and entry sightline clear. The original
+mass and trim records keep their source IDs and exact transforms. Names and
+ledge details share the existing opaque fixture draw. Covered links use the
+existing trim draw.
+
+The `syncplay-6.0.0-rc.51` part of the deterministic version is a historical
+application contract identifier. It does not report the installed SDK version.
+The source seal includes the actual package versions and dependency bytes.
+The covered-link physical successor changes the application revision to
+`skyriver-4`.
+
+## Covered transit links
+
+Compact trains travel inside the admitted covered links. Each train has two or
+three cars and a cab at each end. Trains accelerate, brake, wait at each landing,
+and return. Movement uses simulation time. Pause and forward or backward steps
+restore the same train position.
+
+Guide rails, landing markings, and ceiling lights finish each link. Train
+geometry and link details share the opaque fixture draw. Movement changes only
+route uniforms. It does not upload train vertices or add a render pass. Existing
+fog, depth, bloom, and distance emission fade apply to this draw.
+
+The trains stay inside the existing protected passages. The continuous floors
+and roofs keep the player, camera, and traffic outside this detail. The train
+model does not add exposed dynamic collision or passenger interaction. Route
+admission records any excluded site and its reason. The canonical eight sites
+pass the route and protected-passage checks without exclusions.
+
+The transit source change keeps the full city graph and all physical rows
+unchanged. Both runtime source seals must be regenerated after source edits.
+
+## Lamp and sign presentation
+
+Flier headlight and taillight colours stay steady. The filtered lamp kernels and
+bloom provide their glow. Brake response, directional response, and acceleration
+trails keep their existing motion signals.
+
+The media atlas contains 26 campaigns. Ten campaigns retain their four animated
+frames. Sixteen additional designs use single frames in the previously unused
+atlas rows. The eight holograms retain their cells. Atlas dimensions remain
+2048 square at High, with the existing 1024 option. Campaign choice varies by
+panel and keeps a small district category preference.
+
+Signs sort from far to near inside the existing colour draw. The sort moves
+every instance attribute and both design texels together. The late depth draw
+shares that data. signOrderEvidence() maps draw slots to canonical source IDs.
+Physical authority and light proxies keep canonical order.
+
+Building names reserve clear wall sections and a front viewing region. The
+check includes all final signs and complete hologram drift. It protects views
+within 35 degrees horizontally and 25 degrees vertically against boards up to
+100 metres in front of the wall. Labels move within valid faces when needed.
+The physical sign and city rows remain unchanged.

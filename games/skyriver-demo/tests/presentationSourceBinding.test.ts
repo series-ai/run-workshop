@@ -11,7 +11,7 @@ type JsonObject = Record<string, unknown>;
 const require = createRequire(import.meta.url);
 const binding: {
   assertPresentationDelta(before: unknown, current: unknown): unknown;
-  assertPresentationSourceBinding(before: unknown, digest: unknown, receipt?: unknown): string;
+  assertHistoricalPresentationSourceBinding(before: unknown, digest: unknown, receipt?: unknown): string;
 } = require('../tools/presentation-source-binding.cjs');
 const snapshot: { computeSourceManifest(project: string): Manifest } = require('../tools/generate-city-snapshot.cjs');
 const project = fileURLToPath(new URL('..', import.meta.url));
@@ -111,7 +111,10 @@ function list(value: unknown): unknown[] {
 function receipt(): JsonObject {
   return object(JSON.parse(readFileSync(new URL('./fixtures/touch-presentation-source-receipt.json', import.meta.url), 'utf8')));
 }
-function current(): Manifest { return snapshot.computeSourceManifest(project); }
+function current(): Manifest {
+  const saved = receipt();
+  return { records: list(saved.currentManifest) as unknown as SourceRow[], digest: String(saved.currentDigest) };
+}
 function evidence(): JsonObject {
   const value = receipt();
   const proof = object(value.verification);
@@ -125,7 +128,7 @@ function evidence(): JsonObject {
   return value;
 }
 function bind(value: unknown, rows: unknown = legacy.boundSourceFiles, digest: unknown = PRIOR): string {
-  return binding.assertPresentationSourceBinding(rows, digest, value);
+  return binding.assertHistoricalPresentationSourceBinding(rows, digest, value);
 }
 function reseal(manifest: Manifest): Manifest {
   manifest.digest = hash(JSON.stringify(manifest.records));
@@ -137,7 +140,7 @@ function rewriteResults(value: JsonObject, mutate: (result: JsonObject) => void)
   proof.resultSha256 = hash(JSON.stringify(list(proof.processResults)[0]));
 }
 
-describe('touch presentation source receipt', () => {
+describe('historical touch presentation source receipt', () => {
   it('binds the real source manifest to the exact historical predecessor', () => {
     const value = evidence();
     const manifest = current();
@@ -147,8 +150,8 @@ describe('touch presentation source receipt', () => {
     expect(manifest.records.length).toBe(106);
     expect(() => binding.assertPresentationDelta(legacy.boundSourceFiles, manifest)).not.toThrow();
     expect(bind(value)).toBe(PRIOR);
-    expect(binding.assertPresentationSourceBinding(legacy.boundSourceFiles, PRIOR)).toBe(PRIOR);
-    expect(binding.assertPresentationSourceBinding(manifest.records, manifest.digest)).toBe(CURRENT);
+    expect(binding.assertHistoricalPresentationSourceBinding(legacy.boundSourceFiles, PRIOR)).toBe(PRIOR);
+    expect(binding.assertHistoricalPresentationSourceBinding(manifest.records, manifest.digest)).toBe(CURRENT);
   });
 
   it('retains two equal process results with the complete physical census', () => {

@@ -1,3 +1,4 @@
+import { withoutBuildingNames } from './support/buildingNameShaderHistory';
 // @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
 import { describe, expect, it } from 'vitest';
 import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
@@ -91,7 +92,7 @@ describe('fixture surface shader byte guards', () => {
 describe('box surface shader delta guards', () => {
   it.each(['towerVertex', 'towerFragment', 'trimVertex', 'trimFragment'] as const)(
     'rejects modified, missing, or duplicate approved blocks in %s', key => {
-      const source = withoutCityLife(SKYRIVER_CITY_SHADER_SOURCE[key], key);
+      const source = withoutCityLife(withoutBuildingNames(SKYRIVER_CITY_SHADER_SOURCE[key], key), key);
       const rows = boxSurfaceDeltas.shaders[key];
       expect(rows.length).toBeGreaterThanOrEqual(2);
       const restored = withoutBoxSurfaceShading(source, key);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { DETERMINISTIC_MATH_PROFILE, DETERMINISTIC_MATH_VERSION, installDeterministicMath, isDeterministicMathInstalled } from '@series-inc/rundot-syncplay/core/deterministic-math';
-import { deriveCityMasses, deriveCityTrims, placeTrim, warpRigid } from '../../src/render/city';
+import { deriveCityMasses, deriveCityTrims, deriveCityAttachmentFamily, placeTrim, warpRigid } from '../../src/render/city';
 import type { SkyriverCityLayout } from '../../src/world/layout';
 import type { DrawnComponent } from './drawnMassOracle';
 
@@ -23,12 +23,13 @@ export interface ThreePlacementDifference {
 /** Compose raw extents and source placement with Three.js. Read no authority transform. */
 export function independentThreePlacement(layout: SkyriverCityLayout, uploaded: readonly DrawnComponent[]) {
   const masses = deriveCityMasses(layout), trims = deriveCityTrims(layout);
+  const attachmentFamily = deriveCityAttachmentFamily(layout);
   const matrix = new THREE.Matrix4(), translation = new THREE.Matrix4(), rotation = new THREE.Matrix4(), scaling = new THREE.Matrix4();
   const position = new THREE.Vector3(), scale = new THREE.Vector3();
   const warp = { x: 0, z: 0, heading: 0 }, placed = { x: 0, z: 0, heading: 0, length: 0 };
   const differences: ThreePlacementDifference[] = [], signedZeros: ThreePlacementDifference[] = [];
   const sourceIds = new Set<string>();
-  let towers = 0, trimCount = 0, spanAlong = 0, spanAcross = 0, pivotedTowers = 0;
+  let towers = 0, trimCount = 0, attachmentCount = 0, spanAlong = 0, spanAcross = 0, pivotedTowers = 0;
   for (const row of uploaded) {
     const key = `${row.sourceKind}:${row.sourceIndex}`;
     if (sourceIds.has(key)) throw new Error(`THREE_PLACEMENT_DUPLICATE:${key}`);
@@ -43,6 +44,14 @@ export function independentThreePlacement(layout: SkyriverCityLayout, uploaded: 
       scale.set(mass.width, mass.height, mass.depth);
       heading = warp.heading + yaw; towers += 1;
       if (mass.yawAnchor) pivotedTowers += 1;
+    } else if (row.sourceIndex >= attachmentFamily.sourceStart) {
+      const part = attachmentFamily.parts[row.sourceIndex - attachmentFamily.sourceStart];
+      if (!part || part.sourceIndex !== row.sourceIndex) throw new Error(`THREE_PLACEMENT_ATTACHMENT:${key}`);
+      position.set(part.x, part.y, part.z);
+      scale.set(part.sx, part.sy, part.sz);
+      heading = part.headingRad;
+      attachmentCount += 1;
+      trimCount += 1;
     } else {
       const i = row.sourceIndex;
       if (i < 0 || i >= trims.count) throw new Error(`THREE_PLACEMENT_TRIM:${key}`);
@@ -71,6 +80,8 @@ export function independentThreePlacement(layout: SkyriverCityLayout, uploaded: 
     }
   }
   if (towers !== masses.length) throw new Error('THREE_PLACEMENT_FULL_TOWER_CENSUS');
-  return { towers, trims: trimCount, rawTrims: trims.count, spanAlong, spanAcross, pivotedTowers, differences, signedZeros,
+  if (attachmentFamily.sourceStart !== trims.count || attachmentCount !== attachmentFamily.parts.length)
+    throw new Error('THREE_PLACEMENT_FULL_ATTACHMENT_CENSUS');
+  return { towers, trims: trimCount, attachments: attachmentCount, rawTrims: trims.count, spanAlong, spanAcross, pivotedTowers, differences, signedZeros,
     maximumUlp: Math.max(0, ...differences.map(row => row.ulp)) };
 }

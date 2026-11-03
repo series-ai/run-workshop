@@ -1,4 +1,5 @@
 import type { SkyriverCitySnapshot } from './city';
+import { CITY_ATTACHMENT_MAX_PARTS, CITY_ATTACHMENT_MAX_SITES, cityAttachmentSeed } from '../world/cityAttachments';
 import { GREEBLE_VOCABULARY } from '../world/greebleKit';
 
 type TrimsFamily = SkyriverCitySnapshot['trims'];
@@ -946,8 +947,91 @@ function validateHeroes(value: unknown, seenOwners: Set<object>): HeroesFamily {
   });
 }
 
+function validateAttachments(value: unknown, trims: TrimsFamily, massCount: number): void {
+  const context = 'attachments', family = assertRecord(value, context);
+  const number = (row: Record<string, unknown>, key: string): number =>
+    validateFiniteNumber(readRequired(row, key, context), `${context}.${key}`);
+  const integer = (row: Record<string, unknown>, key: string): number =>
+    validateSafeNonNegativeInteger(readRequired(row, key, context), `${context}.${key}`);
+  const keys = (row: Record<string, unknown>, allowed: readonly string[]): void => {
+    for (const key of Reflect.ownKeys(row)) if (typeof key !== 'string' || !allowed.includes(key))
+      fail(`${context}: unexpected property ${String(key)}`);
+  };
+  keys(family, ['seed', 'sourceStart', 'sites', 'parts']);
+  const seed = integer(family, 'seed'), sourceStart = integer(family, 'sourceStart');
+  if (seed > 0xffffffff || seed !== trims.seed || sourceStart !== trims.count) fail('attachments: wrong provenance');
+  const boxKeys = ['x', 'y', 'z', 'sx', 'sy', 'sz', 'headingRad'];
+  const box = (value: unknown): Record<string, unknown> => {
+    const row = assertRecord(value, context);
+    for (const key of boxKeys) number(row, key);
+    for (const key of ['sx', 'sy', 'sz']) if (number(row, key) <= 0) fail('attachments: non-positive box');
+    return row;
+  };
+  const originalId = (value: unknown, towerOnly = false): number => {
+    const id = validateSafeNonNegativeInteger(value, context);
+    if (id % 2 === 0 ? id / 2 >= massCount : towerOnly || (id - 1) / 2 >= trims.count)
+      fail('attachments: invalid original support ID');
+    return id;
+  };
+  const sites = validateDenseArray(readRequired(family, 'sites', context), context, item => assertRecord(item, context));
+  const parts = validateDenseArray(readRequired(family, 'parts', context), context, item => assertRecord(item, context));
+  if (sites.length > CITY_ATTACHMENT_MAX_SITES || parts.length > CITY_ATTACHMENT_MAX_PARTS)
+    fail('attachments: population limit');
+  const seenHosts = new Set<number>();
+  let offset = 0;
+  for (const item of sites) {
+    const row = assertRecord(item, context);
+    keys(row, ['id', 'hostId', 'supportIds', 'supportPaths', 'floor', 'floorY', 'axis', 'endpoints',
+      'widthM', 'lengthM', 'heightM', 'partStart', 'partCount', 'materialOwner', 'anchorV', 'seedValue']);
+    const hostId = originalId(readRequired(row, 'hostId', context));
+    const hostIndex = (hostId - 1) / 2;
+    if (hostId % 2 !== 1 || trims.kind[hostIndex] !== 1 || trims.spanTo[hostIndex] === null || seenHosts.has(hostId))
+      fail('attachments: host must be a distinct original spanning gantry');
+    seenHosts.add(hostId);
+    if (readRequired(row, 'id', context) !== `covered-link-${hostId}`) fail('attachments: wrong site identity');
+    const seedValue = integer(row, 'seedValue');
+    if (seedValue !== cityAttachmentSeed(seed, hostId)) fail('attachments: wrong site seed');
+    const supportIds = validateDenseArray(readRequired(row, 'supportIds', context), context, id => originalId(id, true));
+    if (supportIds.length !== 2 || supportIds[0] === supportIds[1]) fail('attachments: two end supports required');
+    const paths = validateDenseArray(readRequired(row, 'supportPaths', context), context, (path, index) => {
+      const ids = validateDenseArray(path, context, id => originalId(id, true));
+      if (ids.length < 1 || ids.length > 64 || ids[0] !== supportIds[index] || new Set(ids).size !== ids.length)
+        fail('attachments: invalid rooted support path');
+      return path;
+    });
+    if (paths.length !== 2) fail('attachments: two support paths required');
+    const floor = box(readRequired(row, 'floor', context)); keys(floor, boxKeys);
+    number(row, 'floorY'); number(row, 'materialOwner'); number(row, 'anchorV');
+    const axis = validateLiteral(readRequired(row, 'axis', context), ['x', 'z'] as const, context);
+    if ((axis === 'x') !== (number(floor, 'sx') >= number(floor, 'sz'))) fail('attachments: wrong floor axis');
+    for (const key of ['widthM', 'lengthM', 'heightM']) if (number(row, key) <= 0) fail('attachments: invalid site extent');
+    const endpoints = validateDenseArray(readRequired(row, 'endpoints', context), context, point => {
+      const p = assertRecord(point, context); keys(p, ['x', 'y', 'z']);
+      for (const key of ['x', 'y', 'z']) number(p, key);
+      return point;
+    });
+    if (endpoints.length !== 2) fail('attachments: two open mouths required');
+    const partCount = integer(row, 'partCount');
+    if (integer(row, 'partStart') !== sourceStart + offset || partCount === 0 || offset + partCount > parts.length)
+      fail('attachments: invalid site part range');
+    for (let i = offset; i < offset + partCount; i += 1) {
+      const part = box(parts[i]);
+      keys(part, [...boxKeys, 'sourceIndex', 'role', 'hostId', 'supportParent', 'materialOwner', 'anchorV', 'seedValue']);
+      if (integer(part, 'sourceIndex') !== sourceStart + i || integer(part, 'hostId') !== hostId
+        || integer(part, 'seedValue') !== seedValue || number(part, 'materialOwner') !== number(row, 'materialOwner')
+        || number(part, 'anchorV') !== number(row, 'anchorV')) fail('attachments: invalid part provenance');
+      const role = validateLiteral(readRequired(part, 'role', context), ['post', 'roof', 'rail', 'crossbeam'] as const, context);
+      const parent = integer(part, 'supportParent');
+      if (role === 'post' ? parent !== hostId : parent % 2 !== 1 || parent < (sourceStart + offset) * 2 + 1
+        || parent >= (sourceStart + i) * 2 + 1) fail('attachments: invalid part support order');
+    }
+    offset += partCount;
+  }
+  if (offset !== parts.length) fail('attachments: unowned parts');
+}
+
 /**
- * Validates external snapshot value across all 15 cached families.
+ * Validates external snapshot value across all 16 cached families.
  * Preserves the exact original object graph, references, and property descriptors.
  */
 export function parseCitySnapshot(value: unknown): SkyriverCitySnapshot {
@@ -968,6 +1052,7 @@ export function parseCitySnapshot(value: unknown): SkyriverCitySnapshot {
   const signsRaw = readRequired(root, 'signs', 'SkyriverCitySnapshot');
   const roofDetailHeroBoxesRaw = readRequired(root, 'roofDetailHeroBoxes', 'SkyriverCitySnapshot');
   const heroesRaw = readRequired(root, 'heroes', 'SkyriverCitySnapshot');
+  const attachmentsRaw = readRequired(root, 'attachments', 'SkyriverCitySnapshot');
 
   const seenOwners = new Set<object>();
 
@@ -997,6 +1082,7 @@ export function parseCitySnapshot(value: unknown): SkyriverCitySnapshot {
   validateSigns(signsRaw, massCount, trimCount, seenOwners);
   validateRoofDetailHeroBoxes(roofDetailHeroBoxesRaw, massCount);
   validateHeroes(heroesRaw, seenOwners);
+  validateAttachments(attachmentsRaw, trims, massCount);
 
   return value as SkyriverCitySnapshot;
 }

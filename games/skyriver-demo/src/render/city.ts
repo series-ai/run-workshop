@@ -33,6 +33,13 @@
  */
 import { DeterministicRandom } from '@series-inc/rundot-syncplay';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { deriveCityOccupation, buildCityOccupationGeometry, type CityOccupationSite } from './cityOccupation';
+import { deriveBuildingIdentities, buildBuildingIdentityGeometry, type BuildingIdentity } from './buildingIdentity';
+import { signDisplayHeight, SIGN_HOLOGRAM_DRIFT_M } from './signPresentation';
+import { SkyriverSignOrder, readSignDesignRows } from './signOrder';
+import { selectSignMediaCampaign, signMediaCampaignCategoryIndex } from './signMedia';
+import { getFrameTimeline } from '../diagnostics/frameTimeline';
 
 import {
   decodeCard,
@@ -82,7 +89,7 @@ import {
 } from './volumetricLight';
 import type { SkyriverFrame, SkyriverQualitySettings } from './scene';
 import { HERO_HORIZONTAL_CELLS, HERO_VERTICAL_CELLS, createSignAtlas, type SignAtlas } from './signAtlas';
-import { growWallBillboards, type SignDisplayBox, planSignDesign, signCampaignIndex, SIGN_CAMPAIGN_LIGHT, SIGN_SPECIES, SIGN_SHAPES } from './signDesign';
+import { growWallBillboards, type SignDisplayBox, planSignDesign, SIGN_CAMPAIGN_LIGHT, SIGN_SPECIES, SIGN_SHAPES } from './signDesign';
 import { createSignCaseGeometry, signCaseProtected } from './signCaseGeometry';
 import { applySignDesignMaterial, createSignDepthMaterial } from './signShaders';
 import { createInteriorAtlas, type InteriorAtlas } from './interiorAtlas';
@@ -148,6 +155,9 @@ import {
   SKYRIVER_COMPONENT_TRIM,
   collectPromotedFarTowers,
   deriveFarCardedMassKeys,
+  deriveCityAttachmentFamily,
+  SKYRIVER_TRIM_ROOF_PLANT,
+  SKYRIVER_TRIM_RAILING,
   farTowerKey,
 } from '../world/cityGeometry';
 import { deriveBlockBoxes, type SkyriverSolidComponent } from '../world/solids';
@@ -266,12 +276,12 @@ const TOWER_VERTEX = /* glsl */ `
 attribute float aSeed;
 attribute vec3 aTint;
 attribute vec3 aSize;   // width, height, depth in metres
-attribute float aLayer; // R15 far-city depth layer (0 = near city)
 attribute float aBuilding; // R16 per-building identity seed (interior culture)
 attribute vec2 aStepEdges; // R19.9: actual tier edges at the bottom and top of this mass
 attribute float aDistrict; // R22 colour district, from this mass's own canyon anchor
 attribute float aMaterial; // R25 seeded material owner
 attribute float aEmissionAllowed; // R31: equipment has no self-emission
+attribute vec4 aNameBay; // centre U/Y and signed face half-extents
 
 varying vec2 vSurf;      // position on the face, metres
 varying float vSeed;
@@ -283,7 +293,6 @@ varying float vIsSide;   // 1 on a facade, 0 on the roof
 varying float vFaceId;
 varying vec2 vFaceHalf;  // half extents of this face in vSurf metres
 varying vec3 vTangentW;  // T7-4: world direction of increasing vSurf.x (interior mapping frame)
-varying float vLayer;
 varying float vBuilding;
 varying vec2 vStepEdges;
 varying float vDistrict;
@@ -292,6 +301,7 @@ flat varying float vWindowPalette;
 flat varying vec4 vWindowCell;
 flat varying vec4 vWindowPane;
 flat varying float vEmissionAllowed;
+flat varying vec4 vNameBay;
 
 ${BOX_SURFACE_VARYINGS_GLSL}
 
@@ -329,12 +339,12 @@ ${BOX_SURFACE_VERTEX_GLSL}
 
   vSeed = aSeed;
   vTint = aTint;
-  vLayer = aLayer;
   vBuilding = aBuilding;
   vStepEdges = aStepEdges;
   vDistrict = aDistrict;
   vMaterial = aMaterial;
   vEmissionAllowed = aEmissionAllowed;
+  vNameBay = aNameBay;
   float ownerQ = floor(clamp(aMaterial, 0.0, 1.0 - 1.0 / 65536.0) * 65536.0);
   vWindowPalette = windowPaletteCodeFromQ(ownerQ, aDistrict);
   vWindowCell = windowCellProfile(ownerQ);
@@ -384,7 +394,6 @@ varying float vIsSide;
 varying float vFaceId;
 varying vec2 vFaceHalf;
 varying vec3 vTangentW;
-varying float vLayer;
 varying float vBuilding;
 varying vec2 vStepEdges;
 varying float vDistrict;
@@ -393,6 +402,7 @@ flat varying float vWindowPalette;
 flat varying vec4 vWindowCell;
 flat varying vec4 vWindowPane;
 flat varying float vEmissionAllowed;
+flat varying vec4 vNameBay;
 
 // --- T7-4 interior mapping ------------------------------------------------------------------------
 // Every window cell is a box room [0,1]^3 (x across, y up, z depth from the glass). The view ray is
@@ -550,6 +560,22 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   float topStepClearance = vFaceHalf.y - vSurf.y - ( 1.0 - pane.uv.y ) * pane.roomSize.y;
   if ( vIsSide > 0.5 && vStepEdges.x > 0.5 && bottomStepClearance < ${FACADE_STEP_MASK_BAND_M.toFixed(1)} ) paneStepMask = 0.0;
   if ( vIsSide > 0.5 && vStepEdges.y > 0.5 && topStepClearance < ${FACADE_STEP_MASK_BAND_M.toFixed(1)} ) paneStepMask = 0.0;
+  // Reserve the whole intersecting pane cell, including its unresolved mean.
+  float nameBayInteriorMask = 1.0;
+  if ( abs( vNameBay.z ) > 0.001 ) {
+    float nameFace = ( vNameBay.z > 0.0 ? 0.0 : 2.0 ) + ( vNameBay.w > 0.0 ? 0.0 : 1.0 );
+    if ( abs( vFaceId - nameFace ) < 0.5 ) {
+      vec2 nameHalf = abs( vNameBay.zw );
+      vec2 paneMin = vSurf - pane.uv * pane.roomSize;
+      vec2 paneMax = paneMin + pane.roomSize;
+      float namePaneOverlap = step( paneMin.x, vNameBay.x + nameHalf.x )
+        * step( vNameBay.x - nameHalf.x, paneMax.x )
+        * step( paneMin.y, vNameBay.y + nameHalf.y )
+        * step( vNameBay.y - nameHalf.y, paneMax.y );
+      nameBayInteriorMask = 1.0 - namePaneOverlap;
+      paneStepMask *= nameBayInteriorMask;
+    }
+  }
   // Per-face offset so opposite facades never mirror each other.
   vec2 faceOffset = vec2( vFaceId * 311.0 + vSeed * 613.0, vFaceId * 97.0 - vSeed * 271.0 );
 
@@ -906,7 +932,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
 
   vec3 d = normalize( vWorldPos - cameraPosition );
   float grazingFade = smoothstep( 0.1, 0.3, - dot( d, vNormalW ) );
-  float S = clamp( uInteriorStrength * interiorDepthMix * grazingFade * vIsSide * vEmissionAllowed, 0.0, 1.0 );
+  float S = clamp( uInteriorStrength * interiorDepthMix * grazingFade * vIsSide * vEmissionAllowed * nameBayInteriorMask, 0.0, 1.0 );
   float furnitureDepthMix = interiorDepthWeight( viewDepth, vec2( 0.4 * uInteriorFade.x, uInteriorFade.x ) );
   float furniturePixelMix = smoothstep( 4.0, 10.0, cellPixels );
   float F = clamp( S * furnitureDepthMix * furniturePixelMix, 0.0, 1.0 );
@@ -915,7 +941,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   float lod2ShellDepth = smoothstep( 1.20 * uInteriorFade.y, 0.85 * uInteriorFade.x, viewDepth );
   float lod2ShellPixels = smoothstep( 1.3, 4.8, cellPixels );
   float lod2Shell = pow( lod2ShellDepth * lod2ShellPixels, 1.35 );
-  S = clamp( uInteriorStrength * lod2Shell * grazingFade * vIsSide * vEmissionAllowed, 0.0, 1.0 );
+  S = clamp( uInteriorStrength * lod2Shell * grazingFade * vIsSide * vEmissionAllowed * nameBayInteriorMask, 0.0, 1.0 );
   float lod1MidDepth = smoothstep( 0.82 * uInteriorFade.y, 0.72 * uInteriorFade.x, viewDepth );
   float lod1MidPixels = smoothstep( 2.2, 6.2, cellPixels );
   float lod1Mid = lod1MidDepth * lod1MidPixels;
@@ -1774,9 +1800,14 @@ export class SkyriverCity {
   private readonly interiorAtlas: InteriorAtlas;
   private readonly layout: SkyriverCityLayout;
   private readonly trims: SkyriverCityTrims;
+  private readonly attachments: ReturnType<typeof deriveCityAttachmentFamily>;
   private readonly roofDetailDerivation: SkyriverRoofDetailDerivation;
   private readonly signs: SkyriverNeonSigns;
+  private readonly signOrder: SkyriverSignOrder;
   private readonly towerSourceIndices: number[] = [];
+  private readonly buildingIdentities: readonly BuildingIdentity[];
+  private readonly occupationSites: readonly CityOccupationSite[];
+  private readonly identitiesByMass = new Map<number, BuildingIdentity>();
   private readonly trimSourceIndices: number[] = [];
   /**
    * The authoritative physical set for this seed: the same frozen rows the simulation collides with
@@ -1844,6 +1875,7 @@ export class SkyriverCity {
     this.layout = layout;
     this.colourSwitch = colourSwitch;
     this.trims = deriveCityTrims(layout);
+    this.attachments = deriveCityAttachmentFamily(layout);
     this.roofDetailDerivation = deriveRoofDetails(layout);
     // The authority, indexed for the upload loops. A drawn component with no authority row is a
     // broken invariant: it would be a mass or a trim the simulation cannot collide with.
@@ -2000,7 +2032,7 @@ export class SkyriverCity {
     this.trimMesh = new THREE.InstancedMesh(
       trimGeometry,
       this.trimMaterial,
-      Math.max(this.trims.count, 1),
+      Math.max(this.trims.count + this.attachments.parts.length, 1),
     );
     this.trimMesh.name = 'skyriver.city.trim';
     this.trimMesh.count = this.trims.count;
@@ -2034,6 +2066,25 @@ export class SkyriverCity {
       fog: true,
     });
     this.signGeometry = this.buildSignGeometry();
+    const signCentres = (this.signGeometry.getAttribute('aCentre') as THREE.InstancedBufferAttribute).array.slice();
+    const signSizes = (this.signGeometry.getAttribute('aSize') as THREE.InstancedBufferAttribute).array.slice();
+    const signData = readSignDesignRows(this.signMaterial.uniforms.uSignDesign!.value as THREE.DataTexture, this.signGeometry.instanceCount);
+    const signDrift = new Float32Array(this.signGeometry.instanceCount);
+    for (let source = 0; source < this.signGeometry.instanceCount; source += 1) {
+      const height = signDisplayHeight(signSizes[source * 2]!, signSizes[source * 2 + 1]!, signData[source * 8]!);
+      signCentres[source * 3 + 1]! += (height - signSizes[source * 2 + 1]!) * 0.5;
+      signSizes[source * 2 + 1] = height;
+      signDrift[source] = signData[source * 8 + 2]! > 19.5 ? SIGN_HOLOGRAM_DRIFT_M : 0;
+    }
+    this.buildingIdentities = deriveBuildingIdentities({
+      layout: this.layout,
+      ads: { centres: signCentres, normals: (this.signGeometry.getAttribute('aNormal') as THREE.InstancedBufferAttribute).array,
+        sizes: signSizes, verticalDriftM: signDrift },
+    });
+    this.signOrder = new SkyriverSignOrder(this.signGeometry, this.signMaterial);
+    this.occupationSites = deriveCityOccupation(layout);
+    for (const identity of this.buildingIdentities) this.identitiesByMass.set(identity.hostMassIndex, identity);
+    this.writeTowers();
     this.signMesh = new THREE.Mesh(this.signGeometry, this.signMaterial);
     this.signMesh.name = 'skyriver.city.signs';
     // Built in world space in the vertex shader, so three's object-space bounds mean nothing here.
@@ -2089,9 +2140,22 @@ export class SkyriverCity {
     }
   }
 
-  /**
-   * Use canonical geometry by default. Select cards only for a diagnostic comparison.
-   */
+  /** New geometry is transferred to the shared opaque detail batch by the scene. */
+  createArchitecturalDetailGeometry(): THREE.BufferGeometry {
+    const names = buildBuildingIdentityGeometry(this.buildingIdentities);
+    const occupation = buildCityOccupationGeometry(this.occupationSites);
+    const geometry = mergeGeometries([names, occupation]);
+    names.dispose();
+    occupation.dispose();
+    if (geometry === null) throw new Error('SKYRIVER_CITY_DETAIL_GEOMETRY_MERGE');
+    return geometry;
+  }
+
+  buildingIdentityEvidence(): readonly BuildingIdentity[] { return this.buildingIdentities; }
+
+  occupationEvidence(): readonly CityOccupationSite[] { return this.occupationSites; }
+
+  /** Use canonical geometry by default. Cards support a diagnostic comparison. */
   setFarMode(mode: 'impostor' | 'geometry'): void {
     if (mode === this.farMode) return;
     this.farMode = mode;
@@ -2396,7 +2460,7 @@ export class SkyriverCity {
       meaning: Object.freeze({
         masses: 'Drawn tower-batch instances (slabs, tiers, crowns, seam blocks and the far boxes still drawn as geometry).',
         trims: 'Drawn trim instances after the hero-sign clearance pass.',
-        signs: 'Sign instances in the one neon draw. Heroes occupy the first heroSigns slots.',
+        signs: 'Sign instances share one draw. Hero source IDs are below heroSigns. signOrderEvidence maps draw slots to source IDs.',
         paneCells: 'Facade window cells on emitting masses, from side area / seeded cell area. Equipment is excluded. This is procedural source capacity, not a per-instance population.',
         roomCells: 'The same cells: a room is the traced interior of one pane cell inside the R19.7 fade window.',
         farCards: 'R16 impostor card instances in the far-city draw.',
@@ -2694,7 +2758,7 @@ export class SkyriverCity {
         this.signDistricts.unitHue[i * 3 + 2]!,
       ];
       const campaign = this.signCampaigns[i] ?? -1;
-      const proxy = campaign < 0 ? null : SIGN_CAMPAIGN_LIGHT[campaign]!;
+      const proxy = campaign < 0 ? null : SIGN_CAMPAIGN_LIGHT[signMediaCampaignCategoryIndex(campaign)]!;
       const campaignEmission: SkyriverLinearRgb | null = proxy === null ? null
         : [proxy[0] * SKYRIVER_EMISSIVE_GAIN, proxy[1] * SKYRIVER_EMISSIVE_GAIN, proxy[2] * SKYRIVER_EMISSIVE_GAIN];
       const legacy = campaignEmission ?? skyriverSignFinalEmission(source);
@@ -2782,7 +2846,7 @@ export class SkyriverCity {
       cardGeometry[i * 3 + 1] = cards[i * 4 + 1]!;
       cardGeometry[i * 3 + 2] = cards[i * 4 + 2]!;
     }
-    let signText = hashNumbers(0x811c9dc5, attribute(this.signMesh, 'aAtlas'));
+    let signText = hashNumbers(0x811c9dc5, this.signOrder.canonicalAttribute('aAtlas'));
     signText = hashNumbers(signText, signs.seedValue.slice(0, signs.count));
     signText = hashText(signText, signs.faceId.slice(0, signs.count));
     signText = hashText(signText, signs.buildingId.slice(0, signs.count));
@@ -2793,7 +2857,7 @@ export class SkyriverCity {
       emissionPolicy: hex32(hashNumbers(0x811c9dc5, attribute(this.towerMesh, 'aEmissionAllowed'))),
       trims: hex32(hashNumbers(0x811c9dc5, this.trimMesh.instanceMatrix.array)),
       trimAttributes: hex32(trimAttributes),
-      signPlacement: hex32(hashNumbers(hashNumbers(0x811c9dc5, signPlacement), attribute(this.signMesh, 'aCentre'))),
+      signPlacement: hex32(hashNumbers(hashNumbers(0x811c9dc5, signPlacement), this.signOrder.canonicalAttribute('aCentre'))),
       signText: hex32(signText),
       impostors: hex32(hashNumbers(0x811c9dc5, this.impostorMesh.instanceMatrix.array)),
       impostorCards: hex32(hashNumbers(0x811c9dc5, cardGeometry)),
@@ -2820,6 +2884,11 @@ export class SkyriverCity {
   private heroTopCount = 0;
 
   update(frame: SkyriverFrame): void {
+    const timeline = getFrameTimeline();
+    const orderStart = timeline.isEnabled() ? performance.now() : 0;
+    frame.camera.updateMatrixWorld();
+    this.signOrder.update(frame.camera, frame.time);
+    if (timeline.isEnabled()) timeline.addPhaseCost('signOrderCostMs', performance.now() - orderStart);
     const cam = frame.camera.position;
     // The far representation follows the viewer: a carded structure the camera can approach is
     // redrawn as its canonical boxes before the approach, never during it.
@@ -2884,6 +2953,8 @@ export class SkyriverCity {
       drawCallBudget: SKYRIVER_CITY_DRAW_CALL_BUDGET,
     };
   }
+
+  signOrderEvidence(): ReturnType<SkyriverSignOrder['evidence']> { return this.signOrder.evidence(); }
 
   dispose(): void {
     this.towerMesh.geometry.dispose();
@@ -2950,7 +3021,8 @@ export class SkyriverCity {
         const mass = masses[index]!;
         return ownerOf({ ...mass, materialOwner: mass.materialOwner ?? mass.building ?? buildingSeedOf(mass.x, mass.z) }, mass.anchorV ?? mass.z);
       }),
-      trimOwners: this.trimSourceIndices.map(index => this.trims.owner[index]!),
+      trimOwners: this.trimSourceIndices.map(index => this.trims.owner[index]
+        ?? this.trims.owner[this.attachments.parts[index - this.trims.count]!.hostId >>> 1]!),
     };
   }
 
@@ -2972,6 +3044,7 @@ export class SkyriverCity {
     const buildings = instanceValues(this.towerMesh.geometry, 'aBuilding', slots, 1);
     const materials = instanceValues(this.towerMesh.geometry, 'aMaterial', slots, 1);
     const emissionAllowed = instanceValues(this.towerMesh.geometry, 'aEmissionAllowed', slots, 1);
+    const nameBays = instanceValues(this.towerMesh.geometry, 'aNameBay', slots, 4);
     this.drawnMassesByDistrict.fill(0);
     this.towerSourceIndices.length = 0;
     this.paneCellCapacity = 0;
@@ -2984,6 +3057,8 @@ export class SkyriverCity {
         const key = this.cardedMassKeys.get(m);
         if (key === undefined || !this.promotedFar.has(key)) continue;
       }
+      const nameBay = this.identitiesByMass.get(m)?.bay;
+      for (let axis = 0; axis < 4; axis++) nameBays[i * 4 + axis] = nameBay?.[axis] ?? 0;
       layers[i] = mass.layer ?? 0;
       stepEdges[i * 2] = mass.stepBottom ? 1 : 0;
       stepEdges[i * 2 + 1] = mass.stepTop ? 1 : 0;
@@ -3048,7 +3123,7 @@ export class SkyriverCity {
     const uploadedByStratum: [number, number, number] = [0, 0, 0];
     const heroExcludedByStratum: [number, number, number] = [0, 0, 0];
     const heroBoxes = roofDetailHeroBoxCache.get(this.layout.seed) ?? [];
-    const slots = Math.max(count, 1);
+    const slots = Math.max(count + this.attachments.parts.length, 1);
     const seeds = new Float32Array(slots);
     const materials = new Float32Array(slots);
     const kinds = new Float32Array(slots);
@@ -3129,6 +3204,25 @@ export class SkyriverCity {
       drawn += 1;
     }
     if (legacyDrawnCount < 0) legacyDrawnCount = drawn;
+    for (const part of this.attachments.parts) {
+      const row = this.trimAuthority[part.sourceIndex];
+      writeAuthorityMatrix(this.trimMesh.instanceMatrix.array as Float32Array, drawn, row);
+      this.trimSourceIndices[drawn] = part.sourceIndex;
+      seeds[drawn] = part.seedValue / 0x100000000;
+      materials[drawn] = part.materialOwner;
+      const kind = part.role === 'rail' ? SKYRIVER_TRIM_RAILING : SKYRIVER_TRIM_ROOF_PLANT;
+      kinds[drawn] = kind;
+      const district = skyriverDistrictIdAt(this.districts, part.anchorV);
+      districts[drawn] = district;
+      this.drawnTrimsByDistrict[district] += 1;
+      this.drawnTrimsByKind[kind] += 1;
+      sizes.set([part.sx, part.sy, part.sz], drawn * 3);
+      centres.set(row!.matrix.slice(12, 15), drawn * 3);
+      const axisOffset = part.sy >= part.sx && part.sy >= part.sz ? 4 : part.sz >= part.sx ? 8 : 0;
+      const length = Math.hypot(row!.matrix[axisOffset]!, row!.matrix[axisOffset + 1]!, row!.matrix[axisOffset + 2]!);
+      for (let axis = 0; axis < 3; axis += 1) axes[drawn * 3 + axis] = row!.matrix[axisOffset + axis]! / length;
+      drawn += 1;
+    }
     this.roofDetailLegacyDrawnCount = legacyDrawnCount;
     this.roofDetailDrawIndices = drawIndices;
     this.roofDetailUploadedByStratum = uploadedByStratum;
@@ -3183,7 +3277,6 @@ export class SkyriverCity {
     const horizontalPool = horizontal.length - HERO_HORIZONTAL_CELLS;
     const heroBuildings = new Set(this.signs.buildingId.slice(0, this.signs.heroCount));
     const mediaAtlas = applySignDesignMaterial.getMediaAtlas();
-    const campaignsByBuilding = new Map<string, number>();
 
     for (let i = 0; i < count; i += 1) {
       const hero = heroes[i];
@@ -3212,8 +3305,7 @@ export class SkyriverCity {
         || (!isHero && !isVertical && (motion.motionClass === 4 || (seedVal > 0.40 && mediaAtlas.horizontalAds.length > 0)));
 
       if (isScreen) {
-        const adIdx = campaignsByBuilding.get(building) ?? signCampaignIndex(building, this.signs.anchorV[i]!);
-        campaignsByBuilding.set(building, adIdx);
+        const adIdx = selectSignMediaCampaign(building, this.signs.anchorV[i]!, seedVal);
         this.signCampaigns[i] = adIdx;
         const ad = mediaAtlas.horizontalAds[adIdx]!;
         const f0 = ad.frames[0]!;
@@ -3261,7 +3353,7 @@ export class SkyriverCity {
       colorArray[i * 3 + 1] = color[i * 3 + 1]!;
       colorArray[i * 3 + 2] = color[i * 3 + 2]!;
       const campaign = this.signCampaigns[i]!;
-      if (campaign >= 0) colorArray.set(SIGN_CAMPAIGN_LIGHT[campaign]!, i * 3);
+      if (campaign >= 0) colorArray.set(SIGN_CAMPAIGN_LIGHT[signMediaCampaignCategoryIndex(campaign)]!, i * 3);
       seedArray[i] = seedVal;
     }
 
@@ -3271,6 +3363,7 @@ export class SkyriverCity {
       const materials=mesh.geometry.getAttribute('aMaterial');
       const masses=deriveCityMasses(this.layout);
       for(let i=0;i<mesh.count;i++) {
+        if (mesh === this.trimMesh && this.trimSourceIndices[i]! >= this.trims.count) continue;
         const j=i*16;
         const sx=Math.hypot(matrices[j]!,matrices[j+2]!);
         const sz=Math.hypot(matrices[j+8]!,matrices[j+10]!);
@@ -3342,6 +3435,7 @@ export class SkyriverCity {
     for (const mesh of [this.towerMesh, this.trimMesh]) {
       const m = mesh.instanceMatrix.array;
       for (let i = 0; i < mesh.count; i += 1) {
+        if (mesh === this.trimMesh && this.trimSourceIndices[i]! >= this.trims.count) continue;
         const j = i * 16;
         const x = m[j + 12]!;
         const y = m[j + 13]!;
@@ -3457,7 +3551,7 @@ export class SkyriverCity {
     for (let i = 0; i < this.signs.heroCount; i += 1) {
       const campaign = this.signCampaigns[i]!;
       if (campaign < 0) continue;
-      const rgb = SIGN_CAMPAIGN_LIGHT[campaign]!;
+      const rgb = SIGN_CAMPAIGN_LIGHT[signMediaCampaignCategoryIndex(campaign)]!;
       this.heroWorldColors[i]!.setRGB(...rgb);
       this.heroDistrictColours[i]!.setRGB(...rgb);
     }

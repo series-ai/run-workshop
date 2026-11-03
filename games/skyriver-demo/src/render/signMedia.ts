@@ -11,7 +11,7 @@ import {
   SIGN_ATLAS_WIDTH,
 } from './signAtlas';
 import { getFrameTimeline } from '../diagnostics/frameTimeline';
-import { drawCampaignFrame, drawCampaignHologram } from './signCampaignArt';
+import { drawCampaignFrame, drawCampaignHologram, drawStaticCampaign } from './signCampaignArt';
 
 export const MEDIA_ATLAS_WIDTH = 2048;
 export const MEDIA_ATLAS_HEIGHT = 2048;
@@ -65,17 +65,29 @@ export interface MediaAdDefinition {
   readonly silhouetteVariant: number;
 }
 
-export interface MediaAdMetadata {
+export type MediaStaticCreative =
+  | 'dumplings' | 'coffee' | 'signal' | 'hand' | 'hearing' | 'tape' | 'cartridges' | 'reservoir'
+  | 'rescue' | 'capsule' | 'mask' | 'protein' | 'card' | 'quiet' | 'can' | 'club';
+
+export interface MediaStaticAdDefinition extends MediaAdDefinition {
+  readonly creative: MediaStaticCreative;
+}
+
+interface MediaAdMetadataBase {
   readonly id: string;
   readonly category: MediaCategory;
   readonly brandName: string;
   readonly tagLine: string;
   readonly priceOrCountdown: string;
-  readonly frameCount: number;
-  readonly frames: readonly MediaFrameRect[];
   readonly isVertical: boolean;
   readonly isHologram: boolean;
 }
+
+export type MediaAdMetadata = MediaAdMetadataBase & (
+  | { readonly playback: 'animated'; readonly frameCount: 4;
+      readonly frames: readonly [MediaFrameRect, MediaFrameRect, MediaFrameRect, MediaFrameRect] }
+  | { readonly playback: 'static'; readonly frameCount: 1; readonly frames: readonly [MediaFrameRect] }
+);
 
 export interface SignMediaResolutionHandle {
   commit(): void;
@@ -209,6 +221,76 @@ export const AD_DEFINITIONS: readonly MediaAdDefinition[] = Object.freeze([
   },
 ]);
 
+/** Static campaigns fill the four unused atlas rows. Original animation cells stay fixed. */
+export const STATIC_AD_DEFINITIONS: readonly MediaStaticAdDefinition[] = Object.freeze([
+  { id: 'ad-golden-steam', category: 'food', brandName: 'GOLDEN STEAM', tagLine: 'FRESH EVERY NIGHT',
+    priceOrCountdown: '6 FOR 320 CR', fakeLines: ['HAND FOLDED // NIGHT KITCHEN'], markVariant: 0, silhouetteVariant: 0, creative: 'dumplings' },
+  { id: 'ad-nocturne', category: 'food', brandName: 'NOCTURNE', tagLine: 'COFFEE AT EVERY HOUR',
+    priceOrCountdown: 'SINCE 2046', fakeLines: ['DARK ROAST // COUNTER SERVICE'], markVariant: 1, silhouetteVariant: 1, creative: 'coffee' },
+  { id: 'ad-vector', category: 'mood', brandName: 'VECTOR', tagLine: 'CONTROL YOUR SIGNAL',
+    priceOrCountdown: 'V-08', fakeLines: ['NEURAL TUNING // PERSONAL AUDIO'], markVariant: 2, silhouetteVariant: 2, creative: 'signal' },
+  { id: 'ad-kinetic', category: 'body_mods', brandName: 'KINETIC', tagLine: 'BUILT FOR YOUR WORK',
+    priceOrCountdown: 'K-90', fakeLines: ['PRECISION GRIP // SERVICE INCLUDED'], markVariant: 3, silhouetteVariant: 3, creative: 'hand' },
+  { id: 'ad-aural', category: 'body_mods', brandName: 'AURAL', tagLine: 'HEAR THE CITY',
+    priceOrCountdown: 'SERIES 6', fakeLines: ['BINAURAL LINK // DIRECTIONAL GAIN'], markVariant: 4, silhouetteVariant: 4, creative: 'hearing' },
+  { id: 'ad-palisade', category: 'memory', brandName: 'PALISADE', tagLine: 'STORE WHAT MATTERS',
+    priceOrCountdown: 'ARCHIVE 90', fakeLines: ['PHYSICAL BACKUP // PRIVATE STORAGE'], markVariant: 5, silhouetteVariant: 5, creative: 'tape' },
+  { id: 'ad-recall', category: 'memory', brandName: 'RECALL', tagLine: 'BACKUP YOUR DAY',
+    priceOrCountdown: 'R / 1024', fakeLines: ['SEALED MEMORY // MODULAR FORMAT'], markVariant: 6, silhouetteVariant: 6, creative: 'cartridges' },
+  { id: 'ad-northwell', category: 'water', brandName: 'NORTHWELL', tagLine: 'MINERAL WATER',
+    priceOrCountdown: 'DEEP RESERVE', fakeLines: ['NORTH RANGE // SOURCE 04'], markVariant: 7, silhouetteVariant: 7, creative: 'reservoir' },
+  { id: 'ad-skyshield', category: 'insurance', brandName: 'SKYSHIELD', tagLine: 'PROTECT YOUR FLIGHT',
+    priceOrCountdown: 'ALWAYS ON CALL', fakeLines: ['CITY AIR RESCUE // DIRECT DISPATCH'], markVariant: 8, silhouetteVariant: 8, creative: 'rescue' },
+  { id: 'ad-lull', category: 'sleep', brandName: 'LULL', tagLine: 'REST ON ARRIVAL',
+    priceOrCountdown: 'POD 08', fakeLines: ['PRIVATE SLEEP // NIGHT TERMINAL'], markVariant: 9, silhouetteVariant: 9, creative: 'capsule' },
+  { id: 'ad-atmos', category: 'air', brandName: 'ATMOS', tagLine: 'FILTER YOUR AIR',
+    priceOrCountdown: 'A / 100', fakeLines: ['CERAMIC FILTER // REPLACEABLE CORE'], markVariant: 10, silhouetteVariant: 10, creative: 'mask' },
+  { id: 'ad-iron-field', category: 'vat_protein', brandName: 'IRON FIELD', tagLine: 'GROW STRONG',
+    priceOrCountdown: 'GRADE A', fakeLines: ['CULTURED PROTEIN // FULL NUTRITION'], markVariant: 11, silhouetteVariant: 11, creative: 'protein' },
+  { id: 'ad-apex', category: 'loyalty', brandName: 'APEX', tagLine: 'YOUR NEXT LEVEL',
+    priceOrCountdown: 'BLACK MEMBERSHIP', fakeLines: ['PRIVATE TERMINALS // PRIORITY ACCESS'], markVariant: 12, silhouetteVariant: 12, creative: 'card' },
+  { id: 'ad-static', category: 'mood', brandName: 'STATIC', tagLine: 'LOWER THE NOISE',
+    priceOrCountdown: 'SILENCE 01', fakeLines: ['PERSONAL FIELD // FOCUS CONTROL'], markVariant: 13, silhouetteVariant: 13, creative: 'quiet' },
+  { id: 'ad-cinder-spring', category: 'water', brandName: 'CINDER SPRING', tagLine: 'COLD FROM BELOW',
+    priceOrCountdown: '330 ML', fakeLines: ['DEEP SPRING // SEALED AT SOURCE'], markVariant: 14, silhouetteVariant: 14, creative: 'can' },
+  { id: 'ad-after-hours', category: 'loyalty', brandName: 'AFTER HOURS', tagLine: 'MEMBERS ONLY',
+    priceOrCountdown: 'LEVEL 81', fakeLines: ['NIGHT LOUNGE // OPEN UNTIL DAWN'], markVariant: 15, silhouetteVariant: 15, creative: 'club' },
+]);
+
+const HORIZONTAL_AD_DEFINITIONS: readonly MediaAdDefinition[] = Object.freeze([...AD_DEFINITIONS, ...STATIC_AD_DEFINITIONS]);
+const CATEGORY_CAMPAIGNS: readonly (readonly number[])[] = Object.freeze(MEDIA_CATEGORIES.map(category =>
+  Object.freeze(HORIZONTAL_AD_DEFINITIONS.flatMap((ad, index) => ad.category === category ? [index] : []))));
+const DISTRICT_CATEGORIES = ['food', 'water', 'body_mods', 'air', 'insurance', 'sleep', 'memory', 'loyalty'] as const;
+
+function campaignHash(value: number): number {
+  value = Math.imul(value ^ (value >>> 16), 0x7feb352d);
+  value = Math.imul(value ^ (value >>> 15), 0x846ca68b);
+  return (value ^ (value >>> 16)) >>> 0;
+}
+
+/** Each panel has its own stable choice. One in eight choices prefers the district trade. */
+export function selectSignMediaCampaign(building: string, routeV: number, panelSeed: number): number {
+  let owner = 2166136261;
+  for (let i = 0; i < building.length; i += 1) owner = Math.imul(owner ^ building.charCodeAt(i), 16777619);
+  const seed = Math.floor((((panelSeed % 1) + 1) % 1) * 0x100000000) >>> 0;
+  const hash = campaignHash(owner ^ seed);
+  if ((hash & 7) === 0) {
+    const section = Math.floor((((routeV % 12800) + 12800) % 12800) / 1600);
+    const category = MEDIA_CATEGORIES.indexOf(DISTRICT_CATEGORIES[section]!);
+    const pool = CATEGORY_CAMPAIGNS[category]!;
+    return pool[(hash >>> 3) % pool.length]!;
+  }
+  return (hash >>> 3) % HORIZONTAL_AD_DEFINITIONS.length;
+}
+
+/** Light proxies use the base category, including every static creative. */
+export function signMediaCampaignCategoryIndex(adIndex: number): number {
+  if (!Number.isInteger(adIndex) || adIndex < 0 || adIndex >= HORIZONTAL_AD_DEFINITIONS.length) {
+    throw new RangeError('SKYRIVER_SIGN_CAMPAIGN_INDEX');
+  }
+  return MEDIA_CATEGORIES.indexOf(HORIZONTAL_AD_DEFINITIONS[adIndex]!.category);
+}
+
 /**
  * Selects motion class and initial phase from a numerical seed.
  * Produces approximately forty percent static signs.
@@ -246,26 +328,34 @@ export interface SignMediaLayout {
 
 /** Derive the frame addresses without a browser texture. */
 export function deriveSignMediaLayout(): SignMediaLayout {
-  const horizontalAds = AD_DEFINITIONS.map((ad, i): MediaAdMetadata => ({
+  const horizontalAds: MediaAdMetadata[] = AD_DEFINITIONS.map((ad, i): MediaAdMetadata => ({
     id: ad.id + '-horiz', category: ad.category, brandName: ad.brandName,
     tagLine: ad.tagLine, priceOrCountdown: ad.priceOrCountdown,
-    frameCount: 4,
-    frames: Array.from({ length: 4 }, (_, f) => rectFor(f * 512, i * 128, 512, 128)),
+    playback: 'animated', frameCount: 4,
+    frames: [rectFor(0, i * 128, 512, 128), rectFor(512, i * 128, 512, 128),
+      rectFor(1024, i * 128, 512, 128), rectFor(1536, i * 128, 512, 128)],
     isVertical: false, isHologram: false,
   }));
+  for (let i = 0; i < STATIC_AD_DEFINITIONS.length; i += 1) {
+    const ad = STATIC_AD_DEFINITIONS[i]!;
+    horizontalAds.push({ id: ad.id + '-horiz', category: ad.category, brandName: ad.brandName,
+      tagLine: ad.tagLine, priceOrCountdown: ad.priceOrCountdown, playback: 'static', frameCount: 1,
+      frames: [rectFor((i % 4) * 512, 1280 + Math.floor(i / 4) * 128, 512, 128)],
+      isVertical: false, isHologram: false });
+  }
   const hologramAds = Array.from({ length: 8 }, (_, i): MediaAdMetadata => {
     const ad = AD_DEFINITIONS[i % AD_DEFINITIONS.length]!;
     return {
       id: `${ad.id}-holo-${i}`, category: ad.category, brandName: ad.brandName,
       tagLine: ad.tagLine, priceOrCountdown: ad.priceOrCountdown,
-      frameCount: 1, frames: [rectFor(i * 256, 1792, 256, 256)],
+      playback: 'static', frameCount: 1, frames: [rectFor(i * 256, 1792, 256, 256)],
       isVertical: false, isHologram: true,
     };
   });
   return { horizontalAds, hologramAds, allAds: [...horizontalAds, ...hologramAds], width: MEDIA_ATLAS_WIDTH, height: MEDIA_ATLAS_HEIGHT };
 }
 
-export const MEDIA_TILE_COUNT = 48;
+export const MEDIA_TILE_COUNT = 64;
 
 /** Initializes canvas dimensions and scales context when size is not 2048. */
 export function initializeMediaCanvasContext(
@@ -285,7 +375,7 @@ export function initializeMediaCanvasContext(
   return ctx;
 }
 
-/** Draws one tile out of 48 tiles. */
+/** Draw one animation, static campaign, or hologram tile. */
 export function drawMediaTile(ctx: SignMediaContext, tileIndex: number): void {
   if (tileIndex < 40) {
     const adIndex = Math.floor(tileIndex / 4);
@@ -299,8 +389,12 @@ export function drawMediaTile(ctx: SignMediaContext, tileIndex: number): void {
       128,
       frameIndex,
     );
-  } else if (tileIndex < 48) {
-    const holoIndex = tileIndex - 40;
+  } else if (tileIndex < 56) {
+    const adIndex = tileIndex - 40;
+    drawStaticCampaign(ctx, STATIC_AD_DEFINITIONS[adIndex]!, (adIndex % 4) * 512,
+      1280 + Math.floor(adIndex / 4) * 128, 512, 128);
+  } else if (tileIndex < 64) {
+    const holoIndex = tileIndex - 56;
     drawCampaignHologram(
       ctx,
       AD_DEFINITIONS[holoIndex % AD_DEFINITIONS.length]!,
@@ -313,7 +407,7 @@ export function drawMediaTile(ctx: SignMediaContext, tileIndex: number): void {
   }
 }
 
-/** Paint all 48 ad frames in the browser or worker. */
+/** Paint all media cells in the browser or worker. */
 export function paintSignMediaAtlas(canvas: SignMediaCanvas, size: SignMediaAtlasSize = 2048): void {
   const timeline = getFrameTimeline();
   const enabled = timeline.isEnabled();

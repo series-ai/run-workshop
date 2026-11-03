@@ -34,7 +34,8 @@
  */
 import { deriveRawCityLayout, presentRawCityLayout } from './layout';
 import { deriveDrawnComponents } from './cityGeometry';
-import { AFFINE_STRIDE, createAffineBox, packAffineY, readAffineBox } from './affine';
+import { AFFINE_STRIDE } from './affine';
+import { encodePhysicalComponent } from './physicalEncoding';
 import {
   skyriverSolidQueryFor,
   type SkyriverSolidComponent,
@@ -119,44 +120,16 @@ export function deriveCitySolids(seed: number): SkyriverCitySolids {
   const drawn = deriveDrawnComponents(layout);
   if (drawn.length === 0) fail('SKYRIVER_SOLIDS_EMPTY');
 
-  const packed = new Float32Array(AFFINE_STRIDE);
-  const box = createAffineBox();
   const components: SkyriverSolidComponent[] = [];
   let hash: [number, number] = [0x811c9dc5, 0x1000193f];
 
   for (let index = 0; index < drawn.length; index += 1) {
     const part = drawn[index]!;
-    packAffineY(packed, 0, part.x, part.y, part.z, part.sx, part.sy, part.sz, part.headingRad);
-    readAffineBox(packed, 0, box);
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    let minZ = Infinity;
-    let maxZ = -Infinity;
-    for (let corner = 0; corner < 8; corner += 1) {
-      const x = box.corners[corner * 3]!;
-      const y = box.corners[corner * 3 + 1]!;
-      const z = box.corners[corner * 3 + 2]!;
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-      if (z < minZ) minZ = z;
-      if (z > maxZ) maxZ = z;
-    }
-    const matrix: number[] = [];
-    for (let k = 0; k < AFFINE_STRIDE; k += 1) matrix.push(packed[k]!);
-    const id = part.sourceIndex * 2 + part.sourceKind;
-    components.push(Object.freeze({
-      id,
-      sourceKind: part.sourceKind,
-      sourceIndex: part.sourceIndex,
-      matrix: Object.freeze(matrix) as readonly number[],
-      minX, maxX, minY, maxY, minZ, maxZ,
-    }));
+    const component = encodePhysicalComponent(part);
+    components.push(component);
+    const id = component.id;
     hash = fnvStep(hash, id);
-    for (let k = 0; k < AFFINE_STRIDE; k += 1) hash = fnvStep(hash, floatBits(packed[k]!));
+    for (let k = 0; k < AFFINE_STRIDE; k += 1) hash = fnvStep(hash, floatBits(component.matrix[k]!));
   }
 
   const solids: SkyriverCitySolids = Object.freeze({

@@ -1668,7 +1668,6 @@ varying vec2 vPairOffset;
 varying float vWarm;
 varying float vIntensity;
 varying vec2 vIdentity;
-varying float vFlare;
 
 #include <fog_pars_vertex>
 ${TRAFFIC_APPEARANCE_GLSL}
@@ -1698,7 +1697,7 @@ void main() {
     vec2 axis=len>1e-5?delta/len:vec2(0.0,1.0),side=vec2(-axis.y,axis.x);
     vec4 v=mix(startV,endV,aCorner.x);v.xy+=side*aCorner.y*radius;
     vLengthR=len/radius;vCapsule=vec2(aCorner.x*vLengthR,aCorner.y);
-    vLamp=7.0+segment;vPairOffset=vec2(0.0);vWarm=0.0;vFlare=0.0;vIdentity=aCarAppearance;
+    vLamp=7.0+segment;vPairOffset=vec2(0.0);vWarm=0.0;vIdentity=aCarAppearance;
     float distanceM=length(cameraPosition-aCarPos);
     vIntensity=aCarFade.x*(1.0-smoothstep(120.0,180.0,distanceM))*.45;
     #ifdef USE_FOG
@@ -1736,7 +1735,7 @@ void main() {
     vLengthR = len / radius;
     vCapsule = vec2( mix( -1.0, vLengthR + 1.0, aCorner.x ), aCorner.y );
     vLamp = 5.0;
-    vPairOffset = vec2( 0.0 ); vWarm = 0.0; vFlare = 0.0;
+    vPairOffset = vec2( 0.0 ); vWarm = 0.0;
     vIdentity = aCarAppearance;
     vIntensity = aCarFade.x * abs( turn ) * ( 1.0 - engineSide * turn * 0.5 )
       * ( 1.0 - smoothstep( 120.0, 180.0, distanceM ) ) * 0.35;
@@ -1860,19 +1859,6 @@ void main() {
   }
   if (!head && !isTrail) vIntensity *= ${TRAFFIC_REAR_RUNNING_GAIN.toFixed(2)} + ${(TRAFFIC_REAR_BRAKE_GAIN - TRAFFIC_REAR_RUNNING_GAIN).toFixed(2)} * aCarDrive.y;
 
-  float flareWindow = (!isTrail && head)
-    ? smoothstep(0.58, 0.92, facing)
-      * smoothstep(24.0, 58.0, carDistance)
-      * (1.0 - smoothstep(185.0, 320.0, carDistance))
-    : 0.0;
-  vFlare = flareWindow;
-  if (!isTrail && flareWindow > 0.0) {
-    vec2 flarePad = vec2(mix(1.0, 3.6, flareWindow), mix(1.0, 1.85, flareWindow));
-    vec2 flareLocal = (v.xy - v0.xy) * flarePad;
-    v.xy = v0.xy + flareLocal;
-    vCapsule = inverse(lampFootprint) * flareLocal;
-  }
-
   if (!isTrail) vIntensity *= lampGain;
   #ifdef USE_FOG
     vFogDepth = - v.z;
@@ -1922,7 +1908,6 @@ varying vec2 vPairOffset;
 varying float vWarm;
 varying float vIntensity;
 varying vec2 vIdentity;
-varying float vFlare;
 
 #include <fog_pars_fragment>
 ${SKYRIVER_OUTPUT_PARS_GLSL}
@@ -1971,22 +1956,6 @@ void main() {
   vec3 lampColor = vLamp < 0.5 ? headColor : tailColor;
   lampColor = trafficIdentityLampColor(vIdentity, lampColor, uTime);
   vec3 color = ( lampColor * body + mix( lampColor, vec3( 1.0 ), ${TRAFFIC_LAMP_KERNEL_CORE_WHITE_MIX.toFixed(1)} ) * core * ${TRAFFIC_LAMP_KERNEL_CORE_SHARE.toFixed(1)} ) * trail;
-  if ( vLamp < 0.5 && vFlare > 0.001 ) {
-    vec2 uvL = vCapsule - vPairOffset;
-    vec2 uvR = vCapsule + vPairOffset;
-    float winXL = 1.0 - smoothstep( 2.2, 3.3, abs( uvL.x ) );
-    float winXR = 1.0 - smoothstep( 2.2, 3.3, abs( uvR.x ) );
-    float winYL = 1.0 - smoothstep( 0.9, 1.6, abs( uvL.y ) );
-    float winYR = 1.0 - smoothstep( 0.9, 1.6, abs( uvR.y ) );
-    float streakL = exp( - uvL.y * uvL.y * 28.0 ) * exp( - abs( uvL.x ) * 1.18 ) * winXL * winYL;
-    float streakR = exp( - uvR.y * uvR.y * 28.0 ) * exp( - abs( uvR.x ) * 1.18 ) * winXR * winYR;
-    float crossL = exp( - uvL.x * uvL.x * 34.0 ) * exp( - abs( uvL.y ) * 2.35 ) * winXL * winYL;
-    float crossR = exp( - uvR.x * uvR.x * 34.0 ) * exp( - abs( uvR.y ) * 2.35 ) * winXR * winYR;
-    float anamorphic = 0.55 * ( streakL + streakR );
-    float starGlint = 0.38 * ( crossL + crossR );
-    vec3 flareTint = mix( lampColor, vec3( 0.52, 0.84, 1.0 ), 0.45 );
-    color += ( flareTint * anamorphic * 0.95 + mix( lampColor, vec3( 1.0 ), 0.75 ) * starGlint * 0.65 ) * vFlare;
-  }
   if ( vLamp > 3.5 ) {
     // Acceleration exhaust stays red from every view.
     vec3 trailColor = tailColor;

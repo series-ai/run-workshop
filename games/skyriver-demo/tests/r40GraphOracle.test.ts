@@ -18,8 +18,8 @@ import { compareCityGraphs, replaceGraphField } from './support/r40GraphOracle';
 import { prepareCitySnapshot } from '../src/render/citySnapshotLoader';
 import { byteHash, readActualCityAsset, verifyActualAsset, type ActualCityAsset } from './support/r40AssetOracle';
 import { measureCityCalls } from './support/r40RuntimeCoverage';
-import { CITY_DOMAIN_FAULTS, mutateCityDomainWire, mutateCityKindLengthWire, readDomainFault } from './support/r40DomainFaults';
-import { identifyCityCacheMaps, observeCityCacheWrites, observeCityCacheWritesAsync } from './support/r40CacheWrites';
+import { CITY_ATTACHMENT_DOMAIN_FAULTS, CITY_DOMAIN_FAULTS, mutateCityDomainWire, mutateCityKindLengthWire, readDomainFault } from './support/r40DomainFaults';
+import { R40_CACHE_FAMILIES, identifyCityCacheMaps, observeCityCacheWrites, observeCityCacheWritesAsync } from './support/r40CacheWrites';
 
 let pure: SkyriverCitySnapshot;
 let canonicalPayload: CityGraphPayload;
@@ -79,9 +79,7 @@ beforeAll(() => {
 
 describe('R40 independent graph controls from the real city', () => {
   it('reads all cache families and every real mass ordinal', () => {
-    expect(Object.keys(pure)).toEqual(['trims', 'masses', 'massSeedOrdinals', 'roofDetails',
-      'reconciliation', 'retainedSupport', 'far', 'mega', 'tiers', 'facadeFaces',
-      'legacyFaces', 'towerProfiles', 'signs', 'roofDetailHeroBoxes', 'heroes']);
+    expect(Object.keys(pure)).toEqual(R40_CACHE_FAMILIES);
     expect(pure.massSeedOrdinals).toHaveLength(pure.masses.length);
     expect(pure.signs.count).toBe(313);
     const result = compareCityGraphs(pure, pure);
@@ -315,7 +313,7 @@ describe('R40 actual city codec and installation', () => {
       expect(readCitySnapshot(layout)?.masses).toBe(before?.masses);
       expect(() => installCitySnapshot(foreign, candidate)).toThrow();
       expect(readCitySnapshot(foreign)).toBeUndefined();
-      expect(Object.values(citySnapshotFamilyPresence(foreign.seed))).toEqual(Array(15).fill(false));
+      expect(Object.values(citySnapshotFamilyPresence(foreign.seed))).toEqual(Array(R40_CACHE_FAMILIES.length).fill(false));
       requireExactSnapshot(pure, readCitySnapshot(layout));
     }
   });
@@ -404,10 +402,10 @@ describe('R40 async integrity and detached input', () => {
     requireExactSnapshot(pure, decoded);
     const layout = presentCityLayout(deriveCityLayout(424242));
     clearCitySnapshot(layout.seed);
-    expect(Object.values(citySnapshotFamilyPresence(layout.seed))).toEqual(Array(15).fill(false));
+    expect(Object.values(citySnapshotFamilyPresence(layout.seed))).toEqual(Array(R40_CACHE_FAMILIES.length).fill(false));
     installCitySnapshot(layout, decoded);
     requireExactSnapshot(pure, readCitySnapshot(layout));
-    expect(Object.values(citySnapshotFamilyPresence(layout.seed))).toEqual(Array(15).fill(true));
+    expect(Object.values(citySnapshotFamilyPresence(layout.seed))).toEqual(Array(R40_CACHE_FAMILIES.length).fill(true));
   }, 30_000);
 
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
@@ -468,14 +466,14 @@ function expectCacheIdentity(reference: SkyriverCitySnapshot, actual: SkyriverCi
     if (key === 'massSeedOrdinals') expect(actual![key]).toEqual(reference[key]);
     else expect(actual![key], key).toBe(reference[key]);
   }
-  expect(Object.values(citySnapshotFamilyPresence(424242))).toEqual(Array(15).fill(true));
+  expect(Object.values(citySnapshotFamilyPresence(424242))).toEqual(Array(R40_CACHE_FAMILIES.length).fill(true));
 }
 
 function expectNoPureCityCalls(calls: ReadonlyMap<string, number>): void {
   expect(calls.get('prepareCitySnapshot'), 'real loader call coverage is required').toBeGreaterThan(0);
   for (const name of ['pureCitySnapshot', 'deriveNeonSignArtwork', 'mountNeonSigns',
     'appendRetainedMassSupports', 'appendRoofDetailSuffix', 'reconcileLegacyTrimsD1',
-    'reconcileLegacyTrimsD2', 'reconcileLegacyTrimsD3']) {
+    'reconcileLegacyTrimsD2', 'reconcileLegacyTrimsD3', 'deriveCityAttachmentFamily', 'deriveCityAttachments']) {
     expect(calls.get(name) ?? 0, name + ' ran on cache preparation').toBe(0);
   }
 }
@@ -578,7 +576,7 @@ describe('R40 committed real assets and common loader', () => {
         expect(result.mode, candidate.label).toBe('pure-fallback');
         expect(result.reason).toBeTruthy();
         expectCacheIdentity(installed, readCitySnapshot(layout));
-        expect(Object.values(citySnapshotFamilyPresence(other.seed))).toEqual(Array(15).fill(false));
+        expect(Object.values(citySnapshotFamilyPresence(other.seed))).toEqual(Array(R40_CACHE_FAMILIES.length).fill(false));
         receipts.push({ label: candidate.label, result });
       }
       requireExactSnapshot(pure, readCitySnapshot(layout));
@@ -590,8 +588,8 @@ describe('R40 committed real assets and common loader', () => {
     for (const candidate of cases) {
       const result = await prepareCitySnapshot(candidate.layout, candidate.binding, candidate.bytes, candidate.runtime);
       expect(result.mode, candidate.label).toBe('pure-fallback');
-      expect(Object.values(citySnapshotFamilyPresence(layout.seed))).toEqual(Array(15).fill(false));
-      expect(Object.values(citySnapshotFamilyPresence(other.seed))).toEqual(Array(15).fill(false));
+      expect(Object.values(citySnapshotFamilyPresence(layout.seed))).toEqual(Array(R40_CACHE_FAMILIES.length).fill(false));
+      expect(Object.values(citySnapshotFamilyPresence(other.seed))).toEqual(Array(R40_CACHE_FAMILIES.length).fill(false));
     }
   }, 30_000);
 
@@ -621,7 +619,7 @@ describe('R40 committed real assets and common loader', () => {
     clearCitySnapshot(layout.seed);
     const empty = await prepareCitySnapshot(layout, binding, gzip, 'node');
     expect(empty.mode).toBe('pure-fallback');
-    expect(Object.values(citySnapshotFamilyPresence(layout.seed))).toEqual(Array(15).fill(false));
+    expect(Object.values(citySnapshotFamilyPresence(layout.seed))).toEqual(Array(R40_CACHE_FAMILIES.length).fill(false));
   }, 30_000);
 });
 
@@ -708,7 +706,7 @@ describe('R40 invalid domain records before cache publication', () => {
 
 describe('R40 invalid domain assets through the real common loader', () => {
   // @lab-companion labGuards.test.ts#detects real uploaded city state mutations after updates
-  it.each(CITY_DOMAIN_FAULTS.slice(0, 3))('rejects a rehashed real asset with $label before publication', async fault => {
+  it.each([...CITY_DOMAIN_FAULTS.slice(0, 3), ...CITY_ATTACHMENT_DOMAIN_FAULTS.slice(0, 4)])('rejects a rehashed real asset with $label before publication', async fault => {
     const layout = presentCityLayout(deriveCityLayout(424242));
     const asset = readActualCityAsset(join(__dirname, '..'), 'node');
     verifyActualAsset(join(__dirname, '..'), asset);

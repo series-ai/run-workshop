@@ -27,7 +27,7 @@ vi.mock('../src/render/signMedia', async importOriginal => {
   const original = await importOriginal<typeof import('../src/render/signMedia')>();
   return { ...original, createSignMediaAtlas: () => ({ ...original.deriveSignMediaLayout(), texture: new THREE.Texture(), dispose() {} }) };
 });
-import { SkyriverCity, buildingSeedOf, deriveCityMasses, deriveFarTowers, deriveCityTrims, deriveHeroBlades, skyriverTrimBlocksHero, SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
+import { SkyriverCity, buildingSeedOf, deriveCityMasses, deriveFarTowers, deriveCityTrims, deriveCityAttachmentFamily, deriveHeroBlades, skyriverTrimBlocksHero, SKYRIVER_CITY_SHADER_SOURCE, SKYRIVER_TRIM_RAILING, SKYRIVER_TRIM_ROOF_PLANT } from '../src/render/city';
 import { deriveCityLayout } from '../src/sim/derive';
 import { presentCityLayout } from '../src/render/presentationLayout';
 import { skyriverQualityFor, SkyriverQualityTier } from '../src/render/scene';
@@ -353,11 +353,28 @@ void main() {
         ...Array.from({ length: trims.count - detail.totalTrimCount }, (_, i) => detail.totalTrimCount + i)
           .filter(row => !skyriverTrimBlocksHero(trims, row, heroes))];
       for (const [i, row] of suffixRows.entries()) expect(row.drawIndex).toBe(prefixIds.length + i);
-      expect(trim.count).toBe(sourceIds.length);
-      for (let i = 0; i < trim.count; i += 1) {
+      const family = deriveCityAttachmentFamily(layout), uploadedIds = city.signMountEvidence().trims;
+      expect(trim.count).toBe(sourceIds.length + family.parts.length);
+      expect(uploadedIds.slice(0, sourceIds.length)).toEqual(sourceIds);
+      expect(uploadedIds.slice(sourceIds.length)).toEqual(family.parts.map(part => part.sourceIndex));
+      for (let i = 0; i < sourceIds.length; i += 1) {
         const sourceId = sourceIds[i]!, owner = trims.owner[sourceId]!;
         expect(trim.geometry.getAttribute('aSeed').getX(i)).toBe(trims.seedValue[sourceId]);
         expect(trimOwner.getX(i)).toBe(Math.fround(owner.materialOwner ?? buildingSeedOf(owner.x, owner.z)));
+      }
+      const authority = new Map(layout.boxes.map(row => [row.id, row]));
+      const matrices = Array.from(trim.instanceMatrix.array).slice(0, trim.count * 16);
+      for (const [index, part] of family.parts.entries()) {
+        const slot = sourceIds.length + index, host = trims.owner[part.hostId >>> 1]!;
+        const row = authority.get(part.sourceIndex * 2 + 1);
+        if (!row) throw new Error('R29_PALETTE_ATTACHMENT_AUTHORITY');
+        expect([row.sourceKind, row.sourceIndex]).toEqual([1, part.sourceIndex]);
+        expect(matrices.slice(slot * 16, (slot + 1) * 16)).toEqual(row.matrix);
+        expect(trim.geometry.getAttribute('aSeed').getX(slot)).toBe(Math.fround(part.seedValue / 0x100000000));
+        expect(trimOwner.getX(slot)).toBe(Math.fround(part.materialOwner));
+        expect(trimOwner.getX(slot)).toBe(Math.fround(host.materialOwner ?? buildingSeedOf(host.x, host.z)));
+        expect(trim.geometry.getAttribute('aDistrict').getX(slot)).toBe(skyriverDistrictIdAt(model, part.anchorV));
+        expect(trim.geometry.getAttribute('aKind').getX(slot)).toBe(part.role === 'rail' ? SKYRIVER_TRIM_RAILING : SKYRIVER_TRIM_ROOF_PLANT);
       }
     } finally { city.dispose(); }
   }, 20000);

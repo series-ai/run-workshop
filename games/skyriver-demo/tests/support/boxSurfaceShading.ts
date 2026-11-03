@@ -1,3 +1,4 @@
+import { withoutBuildingNames } from './buildingNameShaderHistory';
 import { createHash } from 'node:crypto';
 import deltas from '../fixtures/box-surface-shader-deltas.json';
 
@@ -6,6 +7,7 @@ const currentTokens = ['vBoxLocalM', 'vBoxHalfM', 'vBoxAxisX', 'vBoxAxisY', 'box
 
 /** Restore the exact surface delta before the saved shader checks. */
 export function withoutBoxSurfaceShading(source: string, key: string): string {
+  source = withoutBuildingNames(source, key);
   if (deltas.schema !== 'box-surface-shader-deltas/v1'
     || createHash('sha256').update(JSON.stringify(deltas)).digest('hex') !== receiptSha256) {
     throw new Error('BOX_SURFACE_RECEIPT_CHANGED');

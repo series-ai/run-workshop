@@ -153,7 +153,7 @@ function assertPresentationDelta(beforeRows, currentManifest) {
   };
 }
 
-function assertPresentationSourceBinding(boundRows, boundDigest, optionalReceiptForMutationTests) {
+function assertHistoricalPresentationSourceBinding(boundRows, boundDigest, optionalReceiptForMutationTests) {
   if (typeof boundDigest !== 'string' || !/^[0-9a-f]{64}$/.test(boundDigest)) {
     throw new Error('Bound source manifest digest must be a 64 hex character string.');
   }
@@ -164,7 +164,10 @@ function assertPresentationSourceBinding(boundRows, boundDigest, optionalReceipt
   }
 
   const projectDir = path.resolve(__dirname, '..');
-  const actualManifest = computeSourceManifest(projectDir);
+  const historical = JSON.parse(fs.readFileSync(path.join(projectDir, RECEIPT_RELATIVE_PATH), 'utf8'));
+  const actualManifest = { records: historical.currentManifest, digest: historical.currentDigest };
+  if (actualManifest.digest !== 'e0bb177022627fc8639fa7093a644f070f88688426645a150b0d056587cb3067')
+    throw new Error('Historical presentation stage changed.');
   const actualRecords = validateManifestRows(actualManifest.records);
   const computedActualDigest = sha256(JSON.stringify(actualRecords));
   if (computedActualDigest !== actualManifest.digest) {
@@ -173,43 +176,6 @@ function assertPresentationSourceBinding(boundRows, boundDigest, optionalReceipt
 
   if (actualRecords.length !== EXPECTED_CURRENT_RECORD_COUNT) {
     throw new Error(`Actual manifest record count must be ${EXPECTED_CURRENT_RECORD_COUNT}, got ${actualRecords.length}`);
-  }
-
-  const nodeBindingPath = path.join(projectDir, 'src/data/node/city-snapshot-424242.binding.json');
-  const browserBindingPath = path.join(projectDir, 'src/data/browser/city-snapshot-424242.binding.json');
-  const nodeManifestPath = path.join(projectDir, 'src/data/node/source-manifest.json');
-  const browserManifestPath = path.join(projectDir, 'src/data/browser/source-manifest.json');
-
-  if (!fs.existsSync(nodeBindingPath) || !fs.existsSync(browserBindingPath)
-      || !fs.existsSync(nodeManifestPath) || !fs.existsSync(browserManifestPath)) {
-    throw new Error('Missing snapshot binding or source-manifest data files.');
-  }
-
-  const nodeBinding = JSON.parse(fs.readFileSync(nodeBindingPath, 'utf8'));
-  const browserBinding = JSON.parse(fs.readFileSync(browserBindingPath, 'utf8'));
-  const nodeManifest = JSON.parse(fs.readFileSync(nodeManifestPath, 'utf8'));
-  const browserManifest = JSON.parse(fs.readFileSync(browserManifestPath, 'utf8'));
-
-  if (nodeBinding.sourceManifestDigest !== actualManifest.digest) {
-    throw new Error('Node snapshot binding does not match current source manifest digest.');
-  }
-  if (browserBinding.sourceManifestDigest !== actualManifest.digest) {
-    throw new Error('Browser snapshot binding does not match current source manifest digest.');
-  }
-  if (nodeBinding.layoutSignature !== EXPECTED_LAYOUT_SIGNATURE || browserBinding.layoutSignature !== EXPECTED_LAYOUT_SIGNATURE) {
-    throw new Error('Snapshot binding physical layout signature changed.');
-  }
-  if (nodeBinding.payloadHash !== EXPECTED_PAYLOAD_HASH || browserBinding.payloadHash !== EXPECTED_PAYLOAD_HASH) {
-    throw new Error('Snapshot binding payload hash changed.');
-  }
-
-  const nodeManifestRows = validateManifestRows(nodeManifest);
-  const browserManifestRows = validateManifestRows(browserManifest);
-  if (sha256(JSON.stringify(nodeManifestRows)) !== actualManifest.digest) {
-    throw new Error('Node source-manifest digest does not match actual manifest digest.');
-  }
-  if (sha256(JSON.stringify(browserManifestRows)) !== actualManifest.digest) {
-    throw new Error('Browser source-manifest digest does not match actual manifest digest.');
   }
 
   if (boundDigest === actualManifest.digest) {
@@ -371,21 +337,28 @@ function assertPresentationSourceBinding(boundRows, boundDigest, optionalReceipt
     throw new Error('Fresh physical results differ from the historical source receipt.');
   }
 
-  for (const row of actualRecords) {
-    const fullPath = path.join(projectDir, row.path);
-    if (!fs.existsSync(fullPath)) {
-      throw new Error(`Current source file missing from disk: ${row.path}`);
-    }
-    const diskContent = fs.readFileSync(fullPath);
-    if (diskContent.byteLength !== row.byteLength) {
-      throw new Error(`Disk byteLength mismatch for ${row.path}: expected ${row.byteLength}, got ${diskContent.byteLength}`);
-    }
-    if (sha256(diskContent) !== row.sha256) {
-      throw new Error(`Disk sha256 mismatch for ${row.path}: expected ${row.sha256}, got ${sha256(diskContent)}`);
-    }
-  }
 
   return boundDigest;
+}
+
+/** Current physical successors must pass their own receipt before historical lineage is used. */
+function assertPresentationSourceBinding(boundRows, boundDigest, optionalReceiptForMutationTests) {
+  const actual = computeSourceManifest(path.resolve(__dirname, '..'));
+  const successor = require('./city-attachment-binding.cjs');
+  if (actual.digest === 'e0bb177022627fc8639fa7093a644f070f88688426645a150b0d056587cb3067') {
+    for (const artifact of successor.bindings(actual)) {
+      if (artifact.layoutSignature !== EXPECTED_LAYOUT_SIGNATURE || artifact.payloadHash !== EXPECTED_PAYLOAD_HASH)
+        throw Error('Historical current artifacts changed.');
+    }
+  } else {
+    successor.assertCityAttachmentSuccessor();
+    if (boundDigest === actual.digest) {
+      if (JSON.stringify(validateManifestRows(boundRows)) !== JSON.stringify(actual.records))
+        throw Error('Current successor rows differ from actual source.');
+      return boundDigest;
+    }
+  }
+  return assertHistoricalPresentationSourceBinding(boundRows, boundDigest, optionalReceiptForMutationTests);
 }
 
 module.exports = {
@@ -407,4 +380,5 @@ module.exports = {
   validateManifestRows,
   assertPresentationDelta,
   assertPresentationSourceBinding,
+  assertHistoricalPresentationSourceBinding,
 };

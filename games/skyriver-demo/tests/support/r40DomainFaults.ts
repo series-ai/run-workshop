@@ -16,6 +16,18 @@ function indexOf<T>(values: readonly T[], predicate: (value: T) => boolean): num
   return index;
 }
 
+export const CITY_ATTACHMENT_DOMAIN_FAULTS: readonly DomainFault[] = [
+  { label: 'attachment-family-null', path: ['attachments'], replacement: null, expectation: 'The attachment family is required.' },
+  { label: 'attachment-source-index-old', path: ['attachments', 'parts', 0, 'sourceIndex'], replacement: 0, expectation: 'Added source indices follow the original trim suffix.' },
+  { label: 'attachment-finite-box-changed', path: ['attachments', 'parts', 0, 'x'], replacement: 0, expectation: 'Finite attachment boxes match the physical authority.' },
+  { label: 'attachment-root-path-negative', path: ['attachments', 'sites', 0, 'supportPaths', 0, 0], replacement: -1, expectation: 'Every support path uses valid original support IDs.' },
+  { label: 'attachment-source-start-negative', path: ['attachments', 'sourceStart'], replacement: -1, expectation: 'The family source start matches the original trim count.' },
+  { label: 'attachment-role-invalid', path: ['attachments', 'parts', 0, 'role'], replacement: 'unknown', expectation: 'Attachment roles use the declared enum.' },
+  { label: 'attachment-width-negative', path: ['attachments', 'parts', 0, 'sx'], replacement: -1, expectation: 'Attachment box extents are positive.' },
+  { label: 'attachment-parent-order-invalid', path: ['attachments', 'parts', 0, 'supportParent'], replacement: 999999, expectation: 'Attachment support parents precede their children.' },
+  { label: 'attachment-site-host-invalid', path: ['attachments', 'sites', 0, 'hostId'], replacement: 0, expectation: 'Each covered link names its original gantry host.' },
+];
+
 export const CITY_DOMAIN_FAULTS: readonly DomainFault[] = [
   { label: 'mass-height-string', path: ['masses', 0, 'height'], replacement: 'bad', expectation: 'Mass height is a number.' },
   { label: 'tier-entry-null', path: ['tiers', { mapValue: 0 }], replacement: null, expectation: 'Each tier Map value is an array.' },
@@ -88,6 +100,7 @@ export const CITY_DOMAIN_FAULTS: readonly DomainFault[] = [
   { label: 'hero-kind-invalid', path: ['heroes', 0, 'kind'], replacement: 'unknown', expectation: 'Hero kind is blade, panel, or brand.' },
   { label: 'hero-cell-string', path: ['heroes', 0, 'cell'], replacement: 'bad', expectation: 'Hero cells are integers.' },
   { label: 'hero-owner-anchor-string', path: ['heroes', 0, 'owner', 'anchorV'], replacement: 'bad', expectation: 'Hero owner anchor is a number.' },
+  ...CITY_ATTACHMENT_DOMAIN_FAULTS,
 ];
 
 function reference(value: CityGraphValue): number {

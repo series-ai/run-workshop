@@ -30,6 +30,21 @@
     "byteLength": 26837
   },
   {
+    "path": "node_modules/three/examples/fonts/droid/droid_sans_mono_regular.typeface.json",
+    "sha256": "c60f23330c5911f5f3640901f0dedf0c02cfc9982e0b5a99e2f1ef30eebc4e6f",
+    "byteLength": 190569
+  },
+  {
+    "path": "node_modules/three/examples/fonts/helvetiker_bold.typeface.json",
+    "sha256": "bd68159ee0b8d10fe24b9daa2e32f19686f9d8269a79dc8d44203a66298bfa2f",
+    "byteLength": 61632
+  },
+  {
+    "path": "node_modules/three/examples/fonts/optimer_bold.typeface.json",
+    "sha256": "d690a5f45706db0c15c39313cc36f8ce62ef154c6a21923809814a89f6df7c98",
+    "byteLength": 112249
+  },
+  {
     "path": "package-lock.json",
     "sha256": "2c111a21e5d601bc80f5084eb68dc03d623b1f35d77bd8c286b193860c094d85",
     "byteLength": 97221
@@ -65,6 +80,11 @@
     "byteLength": 93298
   },
   {
+    "path": "src/render/architecturalDetails.ts",
+    "sha256": "11d67e2858d6f5c213acedd03c9b3e98a9915435bfea0440c098dab5a66c609a",
+    "byteLength": 2453
+  },
+  {
     "path": "src/render/atmosphere.ts",
     "sha256": "185062bd0712e0ef89384259d001c7691f4059a060d308d67e69d6b39f1243a2",
     "byteLength": 77223
@@ -80,6 +100,11 @@
     "byteLength": 30881
   },
   {
+    "path": "src/render/buildingIdentity.ts",
+    "sha256": "e16479242234fd2c541672a7208dbe0409e1e9c711fc115d226390afa5e17050",
+    "byteLength": 20942
+  },
+  {
     "path": "src/render/cameraRig.ts",
     "sha256": "7e1f9767be8a1db1654df3f90558add99e9bf62983cdc9d70f79c7aa95455be8",
     "byteLength": 53903
@@ -91,8 +116,13 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "f59b40cafc3493b69b8be2c2f916f98b1a07615eb5b06b6f42ce5d411283e32e",
-    "byteLength": 172988
+    "sha256": "e40e801f42e9c0b385da6e4cbdcb3f361cb05d7347e5da99cf6ae9d8e58d4090",
+    "byteLength": 179120
+  },
+  {
+    "path": "src/render/cityOccupation.ts",
+    "sha256": "cef2e76514820c8f074c7e9cb905101e3831a630c0417df9ffcd2ed2c098a697",
+    "byteLength": 12290
   },
   {
     "path": "src/render/citySnapshotCodec.ts",
@@ -106,8 +136,13 @@
   },
   {
     "path": "src/render/citySnapshotSchema.ts",
-    "sha256": "42a4c5181b402400d5a60c432557d86fbb337dda493575e850570e7dc6d0d610",
-    "byteLength": 55790
+    "sha256": "9cf7f4d2fef6e313358477b51da1f4f6658b0d9d0fdf6d229eb9a4994f1b25b5",
+    "byteLength": 61786
+  },
+  {
+    "path": "src/render/cityTransit.ts",
+    "sha256": "9c505acf445f21cd85e960b9c6f4012b5674efe678b317c083cb166deb8e63a9",
+    "byteLength": 13424
   },
   {
     "path": "src/render/clearance.ts",
@@ -161,8 +196,8 @@
   },
   {
     "path": "src/render/lightFixtures.ts",
-    "sha256": "829dd87acf643bfc8447e8953f2ba177d170aed98a759741c6d34caca0a315b6",
-    "byteLength": 15186
+    "sha256": "fc19c4875168c59c0316b0435ead2fbc5df23548bca2a765731cc250b8a871e7",
+    "byteLength": 21868
   },
   {
     "path": "src/render/lightHandover.ts",
@@ -196,8 +231,8 @@
   },
   {
     "path": "src/render/scene.ts",
-    "sha256": "5b8a636e42893bbccf97cf42c25aacd742f88287e1ae054c3308124ff2378dcd",
-    "byteLength": 98168
+    "sha256": "8d0c6e19332242dbe93c00ac1f54028804847f2a80f85a3d76ac405ca313311f",
+    "byteLength": 98693
   },
   {
     "path": "src/render/shieldPulse.ts",
@@ -221,8 +256,8 @@
   },
   {
     "path": "src/render/signCampaignArt.ts",
-    "sha256": "2526c81620c44d6aa4e103ce56f1fe34e51374b9a436ec70fd3720d9cd6f964c",
-    "byteLength": 13468
+    "sha256": "1a812e5012f7240a128a52785493d26bb638b4fb6014b6aaee527799ee2bf529",
+    "byteLength": 28284
   },
   {
     "path": "src/render/signCaseGeometry.ts",
@@ -236,13 +271,13 @@
   },
   {
     "path": "src/render/signDesign.ts",
-    "sha256": "177d4ceda74f898eafd03dca8a481d91c46ed7ebad0fedb72aa4fab6ae634c85",
-    "byteLength": 12437
+    "sha256": "55d0adfbeb1eb4c8469fdc92d1ee4e4bfbe9675590cf99d8dbf707e410fef58c",
+    "byteLength": 12488
   },
   {
     "path": "src/render/signMedia.ts",
-    "sha256": "a212a554d55b056c6e71b9903dd063d84536f05e357f9633a3939a4fa8502162",
-    "byteLength": 30385
+    "sha256": "0617f8890dfb37bc845720fd6d6cc4c3defe71e72303080cec0546ced1a59a68",
+    "byteLength": 37616
   },
   {
     "path": "src/render/signMediaWorker.ts",
@@ -250,9 +285,19 @@
     "byteLength": 2314
   },
   {
+    "path": "src/render/signOrder.ts",
+    "sha256": "d0df88b2e270bb6cc8e113f8abb334374b532984419a4336a4c4ad4f2e14ed24",
+    "byteLength": 7654
+  },
+  {
+    "path": "src/render/signPresentation.ts",
+    "sha256": "8a20a3793bfb9db1ce59c6faf18cd71e33e7ba5d4a93a9eb9ef7d123630c74e2",
+    "byteLength": 1511
+  },
+  {
     "path": "src/render/signShaders.ts",
-    "sha256": "ea102ac6e37a1445dd7b73143bd5455cad5c8babf2e03ab10ca374882bc716ac",
-    "byteLength": 22969
+    "sha256": "bd7e90d72969c9b422dd57fa70bbd48930d7dd461262b52c96c717054bda9929",
+    "byteLength": 22821
   },
   {
     "path": "src/render/smog.ts",
@@ -286,13 +331,13 @@
   },
   {
     "path": "src/render/traffic.ts",
-    "sha256": "5142ee7bdb496015f80914ef41930e26d99e5660cbdb9cb75dd43be83304502a",
-    "byteLength": 269495
+    "sha256": "3163991f7a1f21b1ae788599b5761e2c6576b91d9f950068b26d0c205d215127",
+    "byteLength": 267908
   },
   {
     "path": "src/render/trafficAppearance.ts",
-    "sha256": "e6842289f848991d950bcccdd973bb7b8ec6bce0da31497ea734ebc21633b6c1",
-    "byteLength": 27801
+    "sha256": "e7ff14ce6fe9f60dfe4c2f2f9922543c5a7d0116410e00a137f33f992a56e2ff",
+    "byteLength": 27177
   },
   {
     "path": "src/render/trafficAppearanceModel.ts",
@@ -333,6 +378,11 @@
     "path": "src/render/trafficWingStreams.ts",
     "sha256": "5fa5ce94f3ff0892df5ec140790e5667fbeb37019a03e4c4c1fc2c26c47038d7",
     "byteLength": 7023
+  },
+  {
+    "path": "src/render/transitMotion.ts",
+    "sha256": "98ba4506657035736dd2844ac15262b8c4034b19f4f1731ff67c7d3454f603ea",
+    "byteLength": 3849
   },
   {
     "path": "src/render/vehicles/playerVehicleAnchors.ts",
@@ -386,8 +436,8 @@
   },
   {
     "path": "src/sim/identity.ts",
-    "sha256": "cf5cff1586477853e6572027e41b65b3ee3b0aee556ed3bc01b42e1babcf5e35",
-    "byteLength": 10341
+    "sha256": "149a3436fffbdfa708bafc39153968c91a959e28c7da9431ce1128d0ea8a1ebf",
+    "byteLength": 10462
   },
   {
     "path": "src/sim/input.ts",
@@ -396,8 +446,8 @@
   },
   {
     "path": "src/sim/module-manifest.ts",
-    "sha256": "2a342c00a81c4affe3c0b3a148c5c9c32b46345fc7009c6206a77e16accb933b",
-    "byteLength": 5797
+    "sha256": "ecd1fa505f70358eef6ef1039487689b20dfb03aadc285976de114c6396d1f69",
+    "byteLength": 6322
   },
   {
     "path": "src/sim/presentation.ts",
@@ -455,14 +505,19 @@
     "byteLength": 8690
   },
   {
+    "path": "src/world/cityAttachments.ts",
+    "sha256": "28e742d0c5d68d00b38012bd2e80e6584ee2d67469085051d1055291a8c211ea",
+    "byteLength": 19888
+  },
+  {
     "path": "src/world/cityAuthority.ts",
     "sha256": "97d2eba4091bb90196e44043ba16827762a4e3d6183af75ea149b62e37d24fc6",
     "byteLength": 1600
   },
   {
     "path": "src/world/cityGeometry.ts",
-    "sha256": "defdf55b38b3ace98dbf8a9182fefd6af7826f37f096fdce71e1fc85138538d1",
-    "byteLength": 575848
+    "sha256": "ca34acdae01df4012a1e3cf97bb2af80edccef775332afe7ed0fa21cf897c081",
+    "byteLength": 581670
   },
   {
     "path": "src/world/componentKind.ts",
@@ -480,6 +535,11 @@
     "byteLength": 1004
   },
   {
+    "path": "src/world/fixtureReservations.ts",
+    "sha256": "6c8f831005004378ea923d279fafe90f8d2b2a0ae9eb17280e8718daf1dacbbd",
+    "byteLength": 4047
+  },
+  {
     "path": "src/world/flightBounds.ts",
     "sha256": "3968287d5a17a8aa79c88bdd379988cc1159930c935f8daf93f27c647d8ba335",
     "byteLength": 7991
@@ -493,6 +553,11 @@
     "path": "src/world/layout.ts",
     "sha256": "1217729048d1f6f34b71bde9afc52d0f767ac2dbc0710a196d8c4a1fe24812aa",
     "byteLength": 15953
+  },
+  {
+    "path": "src/world/physicalEncoding.ts",
+    "sha256": "f38b9533b6038eb4b0292d1372c89664abc51adb262b6899a9d7ff1cb24e0b49",
+    "byteLength": 1674
   },
   {
     "path": "src/world/pinnedMath.ts",
@@ -511,13 +576,13 @@
   },
   {
     "path": "src/world/solids.ts",
-    "sha256": "e3d1176305413b2dfa404bb9e33b020c1c3d63b9912794f37a9a94585c3b9d7f",
-    "byteLength": 7767
+    "sha256": "af13d07115d2e94c8f52a7a896d86706b9b7ae541881b61a9ba73097f4daca72",
+    "byteLength": 6782
   },
   {
     "path": "tools/generate-city-snapshot.cjs",
-    "sha256": "1b0d290a944eb925e5e103743a50668f12e8901791f157b268b9f74d96a679b4",
-    "byteLength": 15458
+    "sha256": "5ddbce1e53f8951971bde20066ef3c44b0fc5c35edac4734c80235cd1f98a74b",
+    "byteLength": 15676
   },
   {
     "path": "tsconfig.json",

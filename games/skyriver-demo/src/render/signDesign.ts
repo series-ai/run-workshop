@@ -1,3 +1,5 @@
+import { skyMath } from '../world/pinnedMath';
+
 /** Seeded sign designs share the existing atlas and sign batch. */
 export const SIGN_SPECIES = ['glyph', 'pictogram', 'tube', 'emblem', 'figure', 'ticker'] as const;
 export type SignSpecies = typeof SIGN_SPECIES[number];
@@ -243,7 +245,7 @@ export function growWallBillboards(
         }
         if(low<1.05)continue;
         const box=placement(low)!;
-        const cost=Math.hypot(box.x-board.x,box.z-board.z);
+        const cost=skyMath.hypot(box.x-board.x,box.z-board.z);
         if(low>bestScale+1e-5||(Math.abs(low-bestScale)<1e-5&&cost<bestCost)) {
           bestScale=low;bestCost=cost;best=box;
         }

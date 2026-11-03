@@ -68,6 +68,7 @@ import {
   type SkyriverInteriorTransitionDiagnostic,
 } from './city';
 import { SkyriverDistrictColourSwitch } from './districts';
+import { SkyriverCityTransit } from './cityTransit';
 import { SkyriverDepthSnapshot } from './depthFade';
 import { SkyriverSignDepthPass } from './signDepthPass';
 import { presentCityLayout } from './presentationLayout';
@@ -654,6 +655,7 @@ export class SkyriverScene {
   readonly camera: THREE.PerspectiveCamera;
   readonly layout: SkyriverCityLayout;
   readonly city: SkyriverCity;
+  readonly transit: SkyriverCityTransit;
   readonly sandboxCity: SkyriverSandboxCity;
   readonly atmosphere: SkyriverAtmosphere;
   readonly depthFade: SkyriverDepthSnapshot;
@@ -885,6 +887,10 @@ export class SkyriverScene {
       volumetricEnv: this.volumetricEnv,
     });
     this.scene.add(this.city.group);
+    this.atmosphere.fixtures.takeDetailGeometry(this.city.createArchitecturalDetailGeometry());
+    this.transit = new SkyriverCityTransit(this.layout, []);
+    this.atmosphere.fixtures.takeDetailGeometry(this.transit.createGeometry());
+    this.atmosphere.fixtures.bindTransit(this.transit.offsets, this.transit.dwell);
     this.city.setInteriorMode(this.quality.interiors, true);
     this.syncSignMediaTier();
 
@@ -1132,6 +1138,7 @@ export class SkyriverScene {
     this.camera.updateProjectionMatrix();
     this.atmosphere.resize(this.width, this.height);
     this.city.setProjectionScale(this.projectionScale());
+    this.atmosphere.fixtures.setProjectionScale(this.projectionScale());
   }
 
   private syncSignMediaTier(): void {
@@ -1294,6 +1301,7 @@ export class SkyriverScene {
     const prepStart = timingEnabled ? performance.now() : 0;
     this.atmosphere.update(frame);
     this.city.update(frame);
+    this.transit.update(frame.time);
     this.sandboxCity.update(frame);
     const prepPause = timingEnabled ? performance.now() : 0;
 

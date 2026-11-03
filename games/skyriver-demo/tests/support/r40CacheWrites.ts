@@ -6,6 +6,12 @@ export interface CacheWrite {
   readonly operation: 'set' | 'delete';
 }
 
+export const R40_CACHE_FAMILIES: readonly (keyof SkyriverCitySnapshot)[] = Object.freeze([
+  'trims', 'masses', 'massSeedOrdinals', 'roofDetails', 'reconciliation', 'retainedSupport',
+  'far', 'mega', 'tiers', 'facadeFaces', 'legacyFaces', 'towerProfiles', 'signs',
+  'roofDetailHeroBoxes', 'heroes', 'attachments',
+]);
+
 /** Identify the real cache Maps from a valid atomic installation. */
 export function identifyCityCacheMaps(layout: SkyriverCityLayout, snapshot: SkyriverCitySnapshot): ReadonlyMap<Map<unknown, unknown>, string> {
   const maps = new Map<Map<unknown, unknown>, string>();
@@ -20,7 +26,11 @@ export function identifyCityCacheMaps(layout: SkyriverCityLayout, snapshot: Skyr
   };
   try { installCitySnapshot(layout, snapshot); }
   finally { Map.prototype.set = original; }
-  if (maps.size !== 15 || new Set(maps.values()).size !== 15) throw new Error('R40_ALL_REAL_CACHE_MAPS_REQUIRED');
+  const actualFamilies = [...maps.values()].sort();
+  if (maps.size !== R40_CACHE_FAMILIES.length
+    || JSON.stringify(actualFamilies) !== JSON.stringify([...R40_CACHE_FAMILIES].sort())) {
+    throw new Error('R40_ALL_REAL_CACHE_MAPS_REQUIRED');
+  }
   return maps;
 }
 

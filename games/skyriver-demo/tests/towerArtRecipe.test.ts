@@ -380,12 +380,29 @@ describe('R36 D3 successor: independent resolved upper-shape art recipe', () => 
       const draw = city.signMountEvidence();
       const massIndices = draw.towers, trimIndices = draw.trims;
       expect(massIndices).toEqual(d.masses.flatMap((mass, index) => mode === 'geometry' || (mass.layer ?? 0) < 2 || mass.layer === 4 ? [index] : []));
-      expect(trimIndices).toEqual(rawSolids.filter(solid => solid.host.kind === 'trim').map(solid => solid.host.index));
+      const originalTrimIndices = rawSolids.filter(solid => solid.host.kind === 'trim').map(solid => solid.host.index);
+      const family = C.deriveCityAttachmentFamily(d.layout);
+      expect(trimIndices.slice(0, originalTrimIndices.length)).toEqual(originalTrimIndices);
+      expect(trimIndices.slice(originalTrimIndices.length)).toEqual(family.parts.map(part => part.sourceIndex));
+      expect(trimIndices.length).toBe(originalTrimIndices.length + family.parts.length);
+      const authority = new Map(d.layout.boxes.map(row => [row.id, row]));
+      const trimMatrices = Array.from(trim.instanceMatrix.array).slice(0, trim.count * 16);
+      for (const [index, part] of family.parts.entries()) {
+        const slot = originalTrimIndices.length + index;
+        const row = authority.get(part.sourceIndex * 2 + C.SKYRIVER_COMPONENT_TRIM);
+        if (!row) throw new Error('R37_ATTACHMENT_AUTHORITY_MISSING');
+        expect([row.sourceKind, row.sourceIndex]).toEqual([C.SKYRIVER_COMPONENT_TRIM, part.sourceIndex]);
+        expect(trimMatrices.slice(slot * 16, (slot + 1) * 16)).toEqual(row.matrix);
+      }
       expect(tower.count).toBe(massIndices.length); expect(trim.count).toBe(trimIndices.length); expect(signs.heroCount).toBe(42);
       const read = (name: string) => Array.from(sign.geometry.getAttribute(name).array, Number).slice(0, signs.count * sign.geometry.getAttribute(name).itemSize);
       const boards = uploadedBoards(read('aCentre'), read('aNormal'), read('aSize'), signs.count);
       const solids = [...uploadedSolids(Array.from(tower.instanceMatrix.array).slice(0, tower.count * 16), massIndices, 'mass'),
-        ...uploadedSolids(Array.from(trim.instanceMatrix.array).slice(0, trim.count * 16), trimIndices, 'trim')];
+        ...uploadedSolids(trimMatrices, trimIndices, 'trim')];
+      const addedSolids = uploadedSolids(trimMatrices.slice(originalTrimIndices.length * 16),
+        trimIndices.slice(originalTrimIndices.length), 'trim');
+      const addedAudit = physicalSignAudit(boards, canonical.mounts, addedSolids);
+      expect(addedAudit.overlaps, `${seed}:${mode}:covered-link-boards`).toEqual([]);
       const audit = physicalSignAudit(boards, canonical.mounts, solids);
       expect(audit.overlaps, `${seed}:${mode}:full-0.4m-boards`).toEqual([]);
       expect(audit.roots.filter(root => root.failures.length), `${seed}:${mode}:finite-physical-roots`).toEqual([]);

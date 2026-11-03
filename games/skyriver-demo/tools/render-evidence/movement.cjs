@@ -98,6 +98,9 @@ async function replay(page, trace, arm) {
   return page.evaluate(({trace,arm}) => new Promise((resolve,reject) => {
     const a=window.__skyriver,s=a.scene,c=s.camera,T=window.THREE,runner=a.session.runner;
     a.suspend();
+    const projectionScale=s.renderer.getContext().drawingBufferHeight/(2*Math.tan(trace[0].camera.fov*Math.PI/360));
+    s.city.setProjectionScale(projectionScale);
+    s.atmosphere.fixtures.setProjectionScale?.(projectionScale);
     const update=s.update,sessionUpdate=a.session.update,getState=runner.getRenderState,raf=window.requestAnimationFrame;
     let index=0;const records=[];
     const stateAt = i => {
@@ -170,6 +173,8 @@ function writeMovementReport(report,output) {
 async function main() {
   const output=path.resolve(process.argv[2]||'../../.plans/frametime/movement-before');
   const dpr=Number(process.argv[3]||1.25),tier=process.argv[4]||'high';
+  const width=Number(process.env.SKYRIVER_EVIDENCE_WIDTH||1280),height=Number(process.env.SKYRIVER_EVIDENCE_HEIGHT||720);
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<390||width>3840||height<390||height>2160)throw Error('MOVEMENT_VIEWPORT');
   if(![1,1.25].includes(dpr)||!['high','medium','low'].includes(tier))throw Error('MOVEMENT_OPTIONS');
   const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   const server=await serveDist(),browser=await chromium.launch({headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});
@@ -177,21 +182,22 @@ async function main() {
   const report={head:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),host:execFileSync('uptime',{encoding:'utf8'}).trim(),dpr,tier,buildDirectory:evidenceDirectory(),buildFiles:fs.readdirSync(path.join(evidenceDirectory(),'assets')).map(name=>({name,sha256:digest(fs.readFileSync(path.join(evidenceDirectory(),'assets',name)))})),scenarios:[],pass:false};
   fs.mkdirSync(output,{recursive:true});
   const open=async()=>{
-    const context=await browser.newContext({viewport:{width:1280,height:720},deviceScaleFactor:dpr});
+    const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:dpr});
     const page=await context.newPage();
     await page.addInitScript(browserObservers);
     await page.addInitScript(()=>window.__rundotGameLibrariesConfig={enabled:true,required:['three@0.170.0'],manifest:{'three@0.170.0':{assetKey:'library:three@0.170.0',cdnPath:'three/r170/three.min.js',globalVar:'THREE',loadStage:0}},cdnBase:'https://venus-static-01293ak.web.app/libs',useHost:false,debug:false});
     await page.route('**/three/r170/three.min.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:localThree()}));
     await page.goto(server.url+`?tier=${tier}&frametime=1`);
     await page.waitForFunction(()=>window.__skyriver?.stats().firstFrameMs!=null,null,{timeout:120000});
-    await page.evaluate(dpr=>{const a=window.__skyriver;a.scene.maxPixelRatio=dpr;a.scene.resize(1280,720);},dpr);
+    await page.evaluate(({dpr,width,height})=>{const a=window.__skyriver;a.scene.maxPixelRatio=dpr;a.scene.resize(width,height);},{dpr,width,height});
     return{context,page};
   };
   try {
     let trace;
     if(process.argv[5]) trace=JSON.parse(fs.readFileSync(path.resolve(process.argv[5]),'utf8'));
     else {const source=await open();trace=await capture(source.page,900);await source.context.close();}
-    if(trace.length!==900)throw Error('MOVEMENT_TRACE_LENGTH');
+    if(trace.length<900||trace.length>4096||trace.length%90!==0)throw Error('MOVEMENT_TRACE_LENGTH');
+    report.totalTraceFrames=trace.length;
     annotateViewEntry(trace);
     report.traceSha256=digest(JSON.stringify(trace));
     fs.writeFileSync(path.join(output,'trace.json'),JSON.stringify(trace));
@@ -203,6 +209,12 @@ async function main() {
         await page.evaluate(installGpuTimer);
         await page.evaluate(installMotionPhases);
         const data=await replay(page,trace,arm);
+        data.renderSettings=await page.evaluate(()=>{
+          const scene=window.__skyriver.scene,gl=scene.renderer.getContext();
+          return{...scene.renderSettings(),viewportCss:[window.innerWidth,window.innerHeight],
+            drawingBuffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],pixelRatio:scene.renderer.getPixelRatio()};
+        });
+        data.completeTimeline=data.timeline.frames.slice();
         // The first 30 frames at each anchor are a warm-up for every arm.
         const sampled=new Set(data.timeline.frames.filter((_,i)=>i%90>=30).map(f=>f.frameIndex));
         data.timeline.frames=data.timeline.frames.filter(f=>sampled.has(f.frameIndex));
@@ -228,7 +240,8 @@ async function main() {
         console.log(arm,JSON.stringify({cpu:row.metrics.cpuMs,traffic:row.metrics.trafficMs,gpu:row.gpuMetrics,travel:row.movement,entry:row.entry,activation:row.activation,bins:row.bins}));
       }finally{await context.close();}
     }
-    report.pass=report.scenarios.every(row=>row.timeline.frames.length===600 && row.metrics.trafficMs.p95>0)&&report.scenarios.at(-1).movement.p95>0;
+    const expectedSamples=trace.length/90*60;
+    report.pass=report.scenarios.every(row=>row.timeline.frames.length===expectedSamples && row.metrics.trafficMs.p95>0)&&report.scenarios.at(-1).movement.p95>0;
     if(!report.pass)throw Error('MOVEMENT_POPULATION_FLOOR');
   }finally{
     await browser.close();await server.close();

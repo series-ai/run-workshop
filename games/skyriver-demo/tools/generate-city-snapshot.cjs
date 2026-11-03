@@ -22,6 +22,9 @@ const DEPENDENCY_INPUTS = [
   'node_modules/@series-inc/rundot-syncplay/dist/math.js',
   'node_modules/@series-inc/rundot-syncplay/dist/noise.js',
   'node_modules/@series-inc/rundot-syncplay/dist/random.js',
+  'node_modules/three/examples/fonts/helvetiker_bold.typeface.json',
+  'node_modules/three/examples/fonts/optimer_bold.typeface.json',
+  'node_modules/three/examples/fonts/droid/droid_sans_mono_regular.typeface.json',
 ];
 
 function sha256(data) {

@@ -38,6 +38,10 @@ import { skyriverDeclaredStageRole } from '../src/render/stageRoles';
 import { createCameraPoseScratch, writeCameraPose, SKYRIVER_CAMERA_NO_SOLID_PLANNING } from '../src/render/cameraRig';
 import { SKYRIVER_SIM_SOURCE_ROOT } from '../src/sim/identity';
 import { SKYRIVER_SIM_MODULE_MANIFEST } from '../src/sim/module-manifest';
+import { deriveCityLayout } from '../src/sim/derive';
+import { presentCityLayout } from '../src/render/presentationLayout';
+import { deriveCityAttachmentFamily } from '../src/world/cityGeometry';
+import { AFFINE_STRIDE, packAffineY } from '../src/world/affine';
 
 
 const cameraHullReachM = (() => {
@@ -249,8 +253,8 @@ describe('R29 independent vehicle and presentation contracts', () => {
    *
    * All 64 samples and the whole seed, start mode, tick and boost cohort are retained, and
    * every comparison is still an exact endpoint equality. The authority is the component rows
-   * themselves, never a broad-phase AABB: the fixture carries a digest of the exact rows, and
-   * this test rebuilds that digest from config.boxes.
+   * themselves, never a broad-phase AABB. The fixture hash covers the original authority prefix.
+   * Added components follow that prefix. The camera receives the complete current authority.
    */
   it('keeps all 64 historical camera endpoints with their declared original hull framing', () => {
     const historicalHullReachM = cameraBaseline.framingArgument.value;
@@ -286,14 +290,26 @@ describe('R29 independent vehicle and presentation contracts', () => {
         : (() => { throw new Error(`R29_FIXTURE_START_MODE:${sample.startMode}`); })();
       const config = configFor(sample.seed, startMode);
       const label = `seed${sample.seed} ${startMode} tick${sample.tick} boost${sample.effects.boost}`;
-      // The declared authority is exactly the rows this config holds.
+      // The fixture binds original rows. The live camera also receives the additions.
       expect(sample.authority.argument, label).toBe(5);
       expect(sample.authority.source, label).toBe('createSkyriverSimConfig(seed, startMode).boxes');
       expect(sample.framingArgument, `${label} historical hull reach`).toEqual({
         argument: 6, name: 'hullReachM', source: 'createSkyriverShuttle().hullReachM', value: historicalHullReachM,
       });
-      expect(sample.authority.componentCount, label).toBe(config.boxes.length);
-      expect(boxesDigest(config.boxes), `${label} authority rows`).toBe(sample.authority.boxesSha256);
+      const family = deriveCityAttachmentFamily(presentCityLayout(deriveCityLayout(sample.seed)));
+      const original = config.boxes.slice(0, sample.authority.componentCount);
+      const added = config.boxes.slice(sample.authority.componentCount);
+      expect(original.length, `${label} historical count`).toBe(sample.authority.componentCount);
+      expect(boxesDigest(original), `${label} historical authority rows`).toBe(sample.authority.boxesSha256);
+      expect(config.boxes.length, `${label} complete authority`).toBe(sample.authority.componentCount + family.parts.length);
+      expect(added.map(row => row.sourceIndex), `${label} added source indices`).toEqual(family.parts.map(part => part.sourceIndex));
+      for (const [index, row] of added.entries()) {
+        const part = family.parts[index]!;
+        expect([row.id, row.sourceKind, row.sourceIndex], `${label} added identity`).toEqual([part.sourceIndex * 2 + 1, 1, part.sourceIndex]);
+        const packed = new Float32Array(AFFINE_STRIDE);
+        packAffineY(packed, 0, part.x, part.y, part.z, part.sx, part.sy, part.sz, part.headingRad);
+        expect(row.matrix, `${label} added matrix`).toEqual(Array.from(packed));
+      }
 
       const flight = { ...sample.flight, mode: fixtureMode(sample.flight.mode) };
       const actual = writeCameraPose(createCameraPoseScratch(), flight, sample.camera, sample.effects, config.boxes, historicalHullReachM);

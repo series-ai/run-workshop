@@ -85,7 +85,7 @@ describe('R31 independent roof emission policy', () => {
         expect(city.sourceCounts().paneCells).toBe(cells); expect(city.sourceCounts().roomCells).toBe(cells);
         const identity = city.geometryIdentity(), { emissionPolicy, ...oldIdentity } = identity;
         assertR36PreservedIdentity(layout);
-        assertR36UnchangedPackedTower(layout, tower, mode);
+        assertR36UnchangedPackedTower(layout, tower, mode, city.buildingIdentityEvidence());
         expect(identity.impostors).toBe(before.identity.impostors); expect(identity.impostorCards).toBe(before.identity.impostorCards);
         expect(identity.excludes).toEqual(before.identity.excludes);
         expect(identity.counts.towers).toBe(tower.count);
@@ -98,7 +98,7 @@ describe('R31 independent roof emission policy', () => {
           const count = object instanceof THREE.InstancedMesh ? object.count : object.geometry instanceof THREE.InstancedBufferGeometry ? object.geometry.instanceCount : 0;
           expect(count).toBeGreaterThan(0);
           expect(object.geometry.index ? sha(object.geometry.index.array) : null).toBe(original.index);
-          expect(Object.keys(object.geometry.attributes).filter(n => n !== 'aEmissionAllowed').sort()).toEqual(Object.keys(original.attributes).sort());
+          expect(Object.keys(object.geometry.attributes).filter(n => n !== 'aEmissionAllowed' && !(object === tower && n === 'aNameBay')).sort()).toEqual(Object.keys(original.attributes).sort());
           for (const [name, value] of Object.entries(original.attributes)) {
             const attribute = object.geometry.getAttribute(name); expect(attribute.itemSize).toBe(value.itemSize);
             if (attribute instanceof THREE.InstancedBufferAttribute && object.name !== 'skyriver.city.impostors') {

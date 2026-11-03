@@ -327,12 +327,10 @@ ${TRAFFIC_VEHICLE_IDS.map((id, i) => {
 }
 `;
 
-/** Keep lamp luminance constant while its running colour and phase change. */
-export function trafficIdentityLampColor(packed: number, original: readonly [number, number, number], timeS = 0, identitySeed = 0): readonly [number, number, number] {
+/** Keep lamp luminance and running colour steady over time. */
+export function trafficIdentityLampColor(packed: number, original: readonly [number, number, number], _timeS = 0, identitySeed = 0): readonly [number, number, number] {
   const identity = trafficIndividuality(packed, identitySeed);
-  const beat = identityFract(timeS * (0.65 + identity.lightPattern * 0.45) + identity.strobePhase);
-  const pulse = identity.lightPattern === 0 ? 1 : 0.55 + 0.75 * (1 - trafficAppearanceSmoothstep(0.04, 0.16, beat));
-  const share = 0.2 * pulse;
+  const share = 0.2;
   const mixed = original.map((value, i) => value * (1 - share) + identity.runningRgb[i]! * share);
   const luma = (values: readonly number[]): number => values[0]! * 0.2126 + values[1]! * 0.7152 + values[2]! * 0.0722;
   const gain = luma(original) / Math.max(luma(mixed), 0.0001);
@@ -386,15 +384,8 @@ vec3 trafficIdentityShape(vec2 packed) {
     0.78 + trafficIdentityChannel(packed, 12.0) * 0.22,
     0.86 + trafficIdentityChannel(packed, 13.0) * 0.14);
 }
-float trafficIdentityPulse(vec2 packed, float timeS) {
-  float phase = trafficIdentityChannel(packed, 15.0);
-  float pattern = floor(trafficIdentityChannel(packed, 16.0) * 3.0);
-  float beat = fract(timeS * (0.65 + pattern * 0.45) + phase);
-  float flash = 1.0 - smoothstep(0.04, 0.16, beat);
-  return pattern < 0.5 ? 1.0 : 0.55 + 0.75 * flash;
-}
 vec3 trafficIdentityLampColor(vec2 packed, vec3 original, float timeS) {
-  float share = 0.2 * trafficIdentityPulse(packed, timeS);
+  float share = 0.2;
   vec3 mixed = mix(original, trafficIdentityRunning(packed), share);
   vec3 luma = vec3(0.2126, 0.7152, 0.0722);
   return mixed * dot(original, luma) / max(dot(mixed, luma), 0.0001);

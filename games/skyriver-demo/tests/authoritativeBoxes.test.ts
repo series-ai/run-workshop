@@ -107,8 +107,9 @@ describe('T1 successor: physical solids equal actual full city instance uploads'
     ].find(row => row.seed === seed)!;
     expect(result.signedZeros.every(row => row.actual === 0 && row.expected === 0 && row.actualBits === 0x80000000
       && row.expectedBits === 0 && (row.element === 2 || row.element === 8))).toBe(true);
-    expect({ seed, localXToWorldZ: result.signedZeros.filter(row => row.element === 2).length,
-      localZToWorldX: result.signedZeros.filter(row => row.element === 8).length }).toEqual(zeroSignCounts);
+    const originalZeroSigns = result.signedZeros.filter(row => row.sourceKind === 'tower' || row.sourceIndex < result.rawTrims);
+    expect({ seed, localXToWorldZ: originalZeroSigns.filter(row => row.element === 2).length,
+      localZToWorldX: originalZeroSigns.filter(row => row.element === 8).length }).toEqual(zeroSignCounts);
     expect(result.differences, `THREE_PLACEMENT:${seed}:maxULP=${result.maximumUlp}`).toEqual([]);
   }, 60000);
 
