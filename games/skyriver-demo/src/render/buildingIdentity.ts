@@ -10,6 +10,7 @@ import {
 } from '../world/cityGeometry';
 import type { SkyriverSolidComponent } from '../world/solidQuery';
 import type { FacadeRect } from './facadeGeometry';
+import type { TerraceBox } from '../world/cityTerraces';
 
 export const SKYRIVER_BUILDING_IDENTITY_LIMIT = 24;
 export const SKYRIVER_BUILDING_NAME_RELIEF_M = 0.5;
@@ -65,6 +66,7 @@ export interface BuildingIdentityOptions {
   readonly layout: SkyriverCityLayout;
   readonly ads: BuildingIdentityAds;
   readonly maxCount?: number;
+  readonly reservations?: readonly TerraceBox[];
 }
 
 const WORDS = [
@@ -246,8 +248,25 @@ export function buildingIdentityConflictsWithSolids(identity: BuildingIdentity, 
   return false;
 }
 
+/** Keep relief letters outside admitted terrace activity volumes. */
+function conflictsWithTerraces(identity: BuildingIdentity, reservations: readonly TerraceBox[]): boolean {
+  const letters = new THREE.Box3();
+  const { position, right, up, normal } = identity.worldPose;
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const depth of [0, identity.reliefDepthM]) {
+    letters.expandByPoint(new THREE.Vector3(...position).addScaledVector(new THREE.Vector3(...right), x * Math.abs(identity.bay[2]))
+      .addScaledVector(new THREE.Vector3(...up), y * Math.abs(identity.bay[3])).addScaledVector(new THREE.Vector3(...normal), depth));
+  }
+  return reservations.some(box => {
+    const c = Math.cos(box.headingRad), s = Math.sin(box.headingRad);
+    const rx = (Math.abs(c) * box.sx + Math.abs(s) * box.sz) / 2;
+    const rz = (Math.abs(s) * box.sx + Math.abs(c) * box.sz) / 2;
+    return letters.intersectsBox(new THREE.Box3(new THREE.Vector3(box.x - rx, box.y - box.sy / 2, box.z - rz),
+      new THREE.Vector3(box.x + rx, box.y + box.sy / 2, box.z + rz)));
+  });
+}
+
 /** Selects names without changing the city recipe or its random streams. */
-export function deriveBuildingIdentities({ layout, ads, maxCount = SKYRIVER_BUILDING_IDENTITY_LIMIT }: BuildingIdentityOptions): readonly BuildingIdentity[] {
+export function deriveBuildingIdentities({ layout, ads, reservations = [], maxCount = SKYRIVER_BUILDING_IDENTITY_LIMIT }: BuildingIdentityOptions): readonly BuildingIdentity[] {
   const limit = Number.isFinite(maxCount)
     ? Math.min(SKYRIVER_BUILDING_IDENTITY_LIMIT, Math.max(0, Math.floor(maxCount)))
     : SKYRIVER_BUILDING_IDENTITY_LIMIT;
@@ -314,7 +333,7 @@ export function deriveBuildingIdentities({ layout, ads, maxCount = SKYRIVER_BUIL
           widthM: width, heightM: height, strokeM: STYLES[font].stroke * scale,
           faceColor: linear(STYLES[font].face), sideColor: linear(STYLES[font].side), glowColor: linear(STYLES[font].light, 0.8),
         };
-        if (buildingIdentityConflictsWithAds(identity, ads)) continue;
+        if (buildingIdentityConflictsWithAds(identity, ads) || conflictsWithTerraces(identity, reservations)) continue;
         if (buildingIdentityConflictsWithSolids(identity, nearby)) continue;
         const neighbours: BuildingIdentityAds = {
           centres: result.flatMap(row => [...row.worldPose.position]),

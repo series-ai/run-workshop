@@ -34,7 +34,7 @@
 import { DeterministicRandom } from '@series-inc/rundot-syncplay';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { deriveCityOccupation, buildCityOccupationGeometry, type CityOccupationSite } from './cityOccupation';
+import { deriveCityOccupation, deriveCityTerraceOccupation, buildCityOccupationGeometry, type CityOccupationSite, type CityTerraceOccupationSite } from './cityOccupation';
 import { deriveBuildingIdentities, buildBuildingIdentityGeometry, type BuildingIdentity } from './buildingIdentity';
 import { signDisplayHeight, SIGN_HOLOGRAM_DRIFT_M } from './signPresentation';
 import { SkyriverSignOrder, readSignDesignRows } from './signOrder';
@@ -156,6 +156,7 @@ import {
   collectPromotedFarTowers,
   deriveFarCardedMassKeys,
   deriveCityAttachmentFamily,
+  deriveCityTerraceFamily,
   SKYRIVER_TRIM_ROOF_PLANT,
   SKYRIVER_TRIM_RAILING,
   farTowerKey,
@@ -1222,6 +1223,8 @@ attribute float aKind;
 attribute vec3 aSize;
 attribute float aDistrict; // R22 colour district, from this trim owner's canyon anchor
 attribute float aMaterial;
+attribute float aTerraceSurface;
+flat varying float vTerraceSurface;
 
 varying vec3 vTrimLocal;
 varying vec3 vNormalW;
@@ -1244,6 +1247,7 @@ ${BOX_SURFACE_VERTEX_GLSL}
   vSizeM = aSize;
   vSeed = aSeed;
   vKind = aKind;
+  vTerraceSurface = aTerraceSurface;
   vDistrict = aDistrict;
   vMaterial = aMaterial;
 
@@ -1294,6 +1298,7 @@ varying float vKind;
 varying vec3 vSizeM;
 varying float vDistrict;
 flat varying float vMaterial;
+flat varying float vTerraceSurface;
 flat varying vec4 vActivity;
 
 ${BOX_SURFACE_VARYINGS_GLSL}
@@ -1434,6 +1439,12 @@ void main() {
   color -= skyriverDistrictTint( bandLight * isBand * runLive * ( soffit * 0.55 + edge * 0.15 ) * EMISSIVE_GAIN,
     vDistrict, DISTRICT_TRIM_LARGE_SATURATION );
   // R49 bridge looks end.
+
+  // Terrace matter uses the city surface response without service-deck lamps.
+  if ( vTerraceSurface > 0.5 ) {
+    vec3 terraceBase = base * mix( vec3( 1.0 ), vec3( 0.7, 0.76, 0.8 ), step( 1.5, vTerraceSurface ) );
+    color = normalizeFamilyMaterial( terraceBase, terraceBase * matChroma, matB, matW, matF, matFamily );
+  }
 
   // R50 skyscraper architectural archetypes: capture color before fixture light
   vec3 trimColorBeforeFixture = color;
@@ -1801,12 +1812,14 @@ export class SkyriverCity {
   private readonly layout: SkyriverCityLayout;
   private readonly trims: SkyriverCityTrims;
   private readonly attachments: ReturnType<typeof deriveCityAttachmentFamily>;
+  private readonly terraces: ReturnType<typeof deriveCityTerraceFamily>;
   private readonly roofDetailDerivation: SkyriverRoofDetailDerivation;
   private readonly signs: SkyriverNeonSigns;
   private readonly signOrder: SkyriverSignOrder;
   private readonly towerSourceIndices: number[] = [];
   private readonly buildingIdentities: readonly BuildingIdentity[];
   private readonly occupationSites: readonly CityOccupationSite[];
+  private readonly terraceOccupationSites: readonly CityTerraceOccupationSite[];
   private readonly identitiesByMass = new Map<number, BuildingIdentity>();
   private readonly trimSourceIndices: number[] = [];
   /**
@@ -1876,6 +1889,7 @@ export class SkyriverCity {
     this.colourSwitch = colourSwitch;
     this.trims = deriveCityTrims(layout);
     this.attachments = deriveCityAttachmentFamily(layout);
+    this.terraces = deriveCityTerraceFamily(layout);
     this.roofDetailDerivation = deriveRoofDetails(layout);
     // The authority, indexed for the upload loops. A drawn component with no authority row is a
     // broken invariant: it would be a mass or a trim the simulation cannot collide with.
@@ -2032,7 +2046,7 @@ export class SkyriverCity {
     this.trimMesh = new THREE.InstancedMesh(
       trimGeometry,
       this.trimMaterial,
-      Math.max(this.trims.count + this.attachments.parts.length, 1),
+      Math.max(this.trims.count + this.attachments.parts.length + this.terraces.parts.length, 1),
     );
     this.trimMesh.name = 'skyriver.city.trim';
     this.trimMesh.count = this.trims.count;
@@ -2078,11 +2092,13 @@ export class SkyriverCity {
     }
     this.buildingIdentities = deriveBuildingIdentities({
       layout: this.layout,
+      reservations: this.terraces.sites.flatMap(site => site.reservations.map(row => row.box)),
       ads: { centres: signCentres, normals: (this.signGeometry.getAttribute('aNormal') as THREE.InstancedBufferAttribute).array,
         sizes: signSizes, verticalDriftM: signDrift },
     });
     this.signOrder = new SkyriverSignOrder(this.signGeometry, this.signMaterial);
     this.occupationSites = deriveCityOccupation(layout);
+    this.terraceOccupationSites = deriveCityTerraceOccupation(layout);
     for (const identity of this.buildingIdentities) this.identitiesByMass.set(identity.hostMassIndex, identity);
     this.writeTowers();
     this.signMesh = new THREE.Mesh(this.signGeometry, this.signMaterial);
@@ -2143,7 +2159,7 @@ export class SkyriverCity {
   /** New geometry is transferred to the shared opaque detail batch by the scene. */
   createArchitecturalDetailGeometry(): THREE.BufferGeometry {
     const names = buildBuildingIdentityGeometry(this.buildingIdentities);
-    const occupation = buildCityOccupationGeometry(this.occupationSites);
+    const occupation = buildCityOccupationGeometry(this.occupationSites, this.terraces.sites, this.terraceOccupationSites);
     const geometry = mergeGeometries([names, occupation]);
     names.dispose();
     occupation.dispose();
@@ -2154,6 +2170,10 @@ export class SkyriverCity {
   buildingIdentityEvidence(): readonly BuildingIdentity[] { return this.buildingIdentities; }
 
   occupationEvidence(): readonly CityOccupationSite[] { return this.occupationSites; }
+
+  terraceEvidence(): ReturnType<typeof deriveCityTerraceFamily> { return this.terraces; }
+
+  terraceOccupationEvidence(): readonly CityTerraceOccupationSite[] { return this.terraceOccupationSites; }
 
   /** Use canonical geometry by default. Cards support a diagnostic comparison. */
   setFarMode(mode: 'impostor' | 'geometry'): void {
@@ -3021,8 +3041,16 @@ export class SkyriverCity {
         const mass = masses[index]!;
         return ownerOf({ ...mass, materialOwner: mass.materialOwner ?? mass.building ?? buildingSeedOf(mass.x, mass.z) }, mass.anchorV ?? mass.z);
       }),
-      trimOwners: this.trimSourceIndices.map(index => this.trims.owner[index]
-        ?? this.trims.owner[this.attachments.parts[index - this.trims.count]!.hostId >>> 1]!),
+      trimOwners: this.trimSourceIndices.map(index => {
+        const original = this.trims.owner[index];
+        if (original) return original;
+        const part = index >= this.terraces.sourceStart
+          ? this.terraces.parts[index - this.terraces.sourceStart]!
+          : this.attachments.parts[index - this.trims.count]!;
+        if ((part.hostId & 1) === 1) return this.trims.owner[part.hostId >>> 1]!;
+        const mass = masses[part.hostId >>> 1]!;
+        return ownerOf({ ...mass, materialOwner: part.materialOwner }, part.anchorV);
+      }),
     };
   }
 
@@ -3123,7 +3151,8 @@ export class SkyriverCity {
     const uploadedByStratum: [number, number, number] = [0, 0, 0];
     const heroExcludedByStratum: [number, number, number] = [0, 0, 0];
     const heroBoxes = roofDetailHeroBoxCache.get(this.layout.seed) ?? [];
-    const slots = Math.max(count + this.attachments.parts.length, 1);
+    const slots = Math.max(count + this.attachments.parts.length + this.terraces.parts.length, 1);
+    const terraceSurfaces = new Float32Array(slots);
     const seeds = new Float32Array(slots);
     const materials = new Float32Array(slots);
     const kinds = new Float32Array(slots);
@@ -3204,11 +3233,14 @@ export class SkyriverCity {
       drawn += 1;
     }
     if (legacyDrawnCount < 0) legacyDrawnCount = drawn;
-    for (const part of this.attachments.parts) {
+    for (const part of [...this.attachments.parts, ...this.terraces.parts]) {
       const row = this.trimAuthority[part.sourceIndex];
       writeAuthorityMatrix(this.trimMesh.instanceMatrix.array as Float32Array, drawn, row);
       this.trimSourceIndices[drawn] = part.sourceIndex;
       seeds[drawn] = part.seedValue / 0x100000000;
+      if (part.sourceIndex >= this.terraces.sourceStart) {
+        terraceSurfaces[drawn] = ['rail', 'post', 'cabinet'].includes(part.role) ? 2 : 1;
+      }
       materials[drawn] = part.materialOwner;
       const kind = part.role === 'rail' ? SKYRIVER_TRIM_RAILING : SKYRIVER_TRIM_ROOF_PLANT;
       kinds[drawn] = kind;
@@ -3239,6 +3271,7 @@ export class SkyriverCity {
     this.trimMesh.geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
     this.trimMesh.geometry.setAttribute('aMaterial', new THREE.InstancedBufferAttribute(materials, 1));
     this.trimMesh.geometry.setAttribute('aKind', new THREE.InstancedBufferAttribute(kinds, 1));
+    this.trimMesh.geometry.setAttribute('aTerraceSurface', new THREE.InstancedBufferAttribute(terraceSurfaces, 1));
     this.trimMesh.geometry.setAttribute('aSize', new THREE.InstancedBufferAttribute(sizes, 3));
     this.trimMesh.geometry.setAttribute('aDistrict', new THREE.InstancedBufferAttribute(districts, 1));
     this.trimMesh.frustumCulled = false;
@@ -3253,9 +3286,7 @@ export class SkyriverCity {
     geometry.setAttribute('uv', quad.getAttribute('uv'));
     geometry.setAttribute('aCaseSurface', quad.getAttribute('aCaseSurface'));
 
-    // R47 media layer: add eight rare giant hologram instances across the loop on hero masses.
-    const hologramCount = 8;
-    const totalCount = count + hologramCount;
+    const totalCount = count;
     geometry.instanceCount = totalCount;
 
     const centres = new Float32Array(totalCount * 3);
@@ -3403,135 +3434,6 @@ export class SkyriverCity {
     const initialHeroUniforms=this.towerMaterial.uniforms.uHeroBlades!.value as THREE.Vector4[];
     for(let i=0;i<Math.min(this.heroWorld.length,initialHeroUniforms.length);i++) {
       initialHeroUniforms[i]!.copy(this.heroWorld[i]!);
-    }
-
-    // Holograms: 6-12 across loop on HERO masses ONLY.
-    // Avoid duplicate hero building hosts across the 12.8km loop.
-    const heroBuildingIndices: number[] = [];
-    const seenBuildings = new Set<string>();
-    for (let i = 0; i < this.signs.heroCount; i += 1) {
-      const bId = this.signs.buildingId[i];
-      if (bId && !seenBuildings.has(bId)) {
-        seenBuildings.add(bId);
-        heroBuildingIndices.push(i);
-      }
-    }
-    heroBuildingIndices.sort((a, b) => this.signs.anchorV[a]! - this.signs.anchorV[b]!);
-    const hostPool = heroBuildingIndices.length > 0 ? heroBuildingIndices : [0];
-
-    const lightOrigins = Array.from({ length: hologramCount }, (_, k) => {
-      const i = hostPool[Math.floor((k * hostPool.length) / hologramCount)]!;
-      const origin=placeNeonSign(this.signs.owner[i]!,
-        this.signs.cx[i]!+this.signs.nx[i]!*40,
-        centres[i*3+1]!+sizes[i*2+1]!*.5+75,
-        this.signs.cz[i]!+this.signs.nz[i]!*40,this.signs.nx[i]!,this.signs.nz[i]!);
-      return {...origin,x:Math.fround(origin.x+centres[i*3]!-boards[i]!.x),
-        z:Math.fround(origin.z+centres[i*3+2]!-boards[i]!.z)};
-    });
-
-    // Use the uploaded solids to keep the full light plane and drift clear.
-    type LightSolid = { x: number; y: number; z: number; hx: number; hy: number; hz: number; ax: number; az: number; bx: number; bz: number };
-    const lightSolids: LightSolid[] = [];
-    for (const mesh of [this.towerMesh, this.trimMesh]) {
-      const m = mesh.instanceMatrix.array;
-      for (let i = 0; i < mesh.count; i += 1) {
-        if (mesh === this.trimMesh && this.trimSourceIndices[i]! >= this.trims.count) continue;
-        const j = i * 16;
-        const x = m[j + 12]!;
-        const y = m[j + 13]!;
-        const z = m[j + 14]!;
-        const hy = Math.abs(m[j + 5]!) * 0.5;
-        const reach = (Math.abs(m[j]!) + Math.abs(m[j + 2]!) + Math.abs(m[j + 8]!) + Math.abs(m[j + 10]!)) * 0.5 + 160;
-        if (!lightOrigins.some(o => Math.abs(y - o.y - 120) < hy + 185
-          && (x - o.x) ** 2 + (z - o.z) ** 2 < reach * reach)) continue;
-        const sx = Math.sqrt(m[j]! ** 2 + m[j + 2]! ** 2);
-        const sz = Math.sqrt(m[j + 8]! ** 2 + m[j + 10]! ** 2);
-        lightSolids.push({
-          x: m[j + 12]!, y: m[j + 13]!, z: m[j + 14]!,
-          hx: sx * 0.5, hy: Math.abs(m[j + 5]!) * 0.5, hz: sz * 0.5,
-          ax: m[j]! / sx, az: m[j + 2]! / sx,
-          bx: m[j + 8]! / sz, bz: m[j + 10]! / sz,
-        });
-      }
-    }
-    const lightOffsets: { lift: number; side: number; forward: number; cost: number }[] = [];
-    for (const lift of [0, 30, 60, 90, 120, 180, 240]) {
-      for (const side of [0, -20, 20, -40, 40, -60, 60]) {
-        for (const forward of [0, 20, 40]) {
-          lightOffsets.push({ lift, side, forward, cost: lift + 2 * Math.abs(side) + 2 * forward });
-        }
-      }
-    }
-    lightOffsets.sort((a, b) => a.cost - b.cost);
-    const placeClearLight = (world: ReturnType<typeof placeNeonSign>): ReturnType<typeof placeNeonSign> => {
-      const tx = world.nz;
-      const tz = -world.nx;
-      const nearby = lightSolids.filter(s => Math.abs(s.y - world.y - 120) < s.hy + 185
-        && (s.x - world.x) ** 2 + (s.z - world.z) ** 2 < (s.hx + s.hz + 160) ** 2);
-      const overlaps = (x: number, y: number, z: number, s: LightSolid): boolean => {
-        if (Math.abs(y - s.y) >= 64.5 + s.hy) return false;
-        const dx = x - s.x;
-        const dz = z - s.z;
-        for (const [ax, az] of [[tx, tz], [world.nx, world.nz], [s.ax, s.az], [s.bx, s.bz]]) {
-          const lightRadius = 46 * Math.abs(tx * ax! + tz * az!)
-            + 1 * Math.abs(world.nx * ax! + world.nz * az!);
-          const solidRadius = s.hx * Math.abs(s.ax * ax! + s.az * az!)
-            + s.hz * Math.abs(s.bx * ax! + s.bz * az!);
-          if (Math.abs(dx * ax! + dz * az!) >= lightRadius + solidRadius) return false;
-        }
-        return true;
-      };
-      for (const offset of lightOffsets) {
-        const x = world.x + tx * offset.side + world.nx * offset.forward;
-        const y = world.y + offset.lift;
-        const z = world.z + tz * offset.side + world.nz * offset.forward;
-        if (!nearby.some(s => overlaps(x, y, z, s))) return { ...world, x, y, z };
-      }
-      throw new Error('No clear hero hologram placement');
-    };
-
-    for (let k = 0; k < hologramCount; k += 1) {
-      const instIdx = count + k;
-      const heroIdx = hostPool[Math.floor((k * hostPool.length) / hologramCount)]!;
-      const holoWorld = placeClearLight(lightOrigins[k]!);
-
-      centres[instIdx * 3] = holoWorld.x;
-      centres[instIdx * 3 + 1] = holoWorld.y;
-      centres[instIdx * 3 + 2] = holoWorld.z;
-      normals[instIdx * 2] = holoWorld.nx;
-      normals[instIdx * 2 + 1] = holoWorld.nz;
-      sizes[instIdx * 2] = 90.0;
-      sizes[instIdx * 2 + 1] = 120.0;
-      kinds[instIdx] = 1.0;
-
-      const holoSeed = (k * 0.1234 + 0.5678) % 1.0;
-      seedArray[instIdx] = holoSeed;
-
-      colorArray[instIdx * 3] = 0.45;
-      colorArray[instIdx * 3 + 1] = 0.85;
-      colorArray[instIdx * 3 + 2] = 1.0;
-
-      districtTint[instIdx * 4] = this.signDistricts.unitHue[heroIdx * 3] ?? 1.0;
-      districtTint[instIdx * 4 + 1] = this.signDistricts.unitHue[heroIdx * 3 + 1] ?? 1.0;
-      districtTint[instIdx * 4 + 2] = this.signDistricts.unitHue[heroIdx * 3 + 2] ?? 1.0;
-      districtTint[instIdx * 4 + 3] = 0.9;
-
-      const holoAd = mediaAtlas.hologramAds[k % mediaAtlas.hologramAds.length]!;
-      const holoFrame = holoAd.frames[0]!;
-      const holoRect: readonly [number, number, number, number] = [
-        holoFrame.u0,
-        holoFrame.v0,
-        holoFrame.u1,
-        holoFrame.v1,
-      ];
-      atlasRects.set(holoRect, instIdx * 4);
-
-      designData[instIdx * 8 + 0] = 0;
-      designData[instIdx * 8 + 1] = 0;
-      // Encode instance index k into mediaType parameter: 20.0 + k
-      designData[instIdx * 8 + 2] = 20.0 + k; // mediaType = 2 (Hologram), index = k
-      designData[instIdx * 8 + 3] = 10.0 + holoSeed; // frameCount = 1, phase = holoSeed
-      designData.set(holoRect, instIdx * 8 + 4);
     }
 
     geometry.setAttribute('aCentre', new THREE.InstancedBufferAttribute(centres, 3));

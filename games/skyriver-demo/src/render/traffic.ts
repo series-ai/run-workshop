@@ -40,6 +40,8 @@ import { TrafficWingStreams } from './trafficWingStreams';
  */
 import { TrafficInteraction, newTrafficMotionResult, TRAFFIC_RESPONSE_STEP_S, type TrafficMotionResult } from './trafficInteraction';
 import type { TrafficPlayerMotion, TrafficMotionEvidence } from './trafficTypes';
+import type { PlayerEvasionPose } from '../sim/playerEvasion';
+import { placeTrafficFreeHome, type TrafficForecast } from '../world/trafficForecast';
 import { SKYRIVER_STRUCTURED_LIGHT_GLSL } from './structuredLight';
 import { createFixtureLightUniforms, SKYRIVER_FIXTURE_LIGHT_GLSL } from './fixtureLighting';
 import { createSkyriverVolumetricEnvironment, SKYRIVER_VOLUMETRIC_SURFACE_GLSL } from './volumetricLight';
@@ -48,7 +50,6 @@ import {
   certifyTrafficRoutes,
   createTrafficEscortClearance,
   deriveTrafficCorridorObstacles,
-  placeFreeCarLateral,
   placeFreeCarWithinBounds,
   trafficClearTubeFragments,
   trafficGpuLampBoxTube,
@@ -2577,6 +2578,9 @@ function assertQuality(quality: TrafficQuality, maxCarCount: number): void {
     fail('SKYRIVER_TRAFFIC_TIER_GLOW_INVALID');
   }
   if (quality.thrusterBudget > quality.carCount) fail('SKYRIVER_TRAFFIC_TIER_GLOW_OVER_CARS');
+  if (quality.totalImpostors !== undefined && (!Number.isFinite(quality.totalImpostors) || quality.totalImpostors < 0)) {
+    fail('SKYRIVER_TRAFFIC_TIER_TOTAL_IMPOSTORS_INVALID');
+  }
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -3141,18 +3145,33 @@ if (vTrafficGlass > 0.5) {
   const wingAttributes=['aWingLeft1','aWingLeft2','aWingRight1','aWingRight2'].map(name=>streakGeometry.getAttribute(name) as InstancedBufferAttribute);
   const wingArrays=wingAttributes.map(attribute=>attribute.array as Float32Array);
   const wingTipsScratch=new Float64Array(6),localWingScratch=new Float64Array(3);
-  function offerWingStream(id:number,row:number,distanceSq:number,type:number,packed:number,identitySeed:number,matrix:Float32Array,offset:number):void {
-    if(distanceSq>180*180)return;
-    const tips=vehicleDefinition(TRAFFIC_VEHICLE_IDS[type]!).anchors.wingTips;
-    for(let wing=0;wing<2;wing++){
-      writeTrafficIdentityPoint(packed,identitySeed,tips[wing]!,localWingScratch);
-      const x=localWingScratch[0]!,y=localWingScratch[1]!,z=localWingScratch[2]!;
-      wingTipsScratch[wing*3]=matrix[offset]!*x+matrix[offset+4]!*y+matrix[offset+8]!*z+matrix[offset+12]!;
-      wingTipsScratch[wing*3+1]=matrix[offset+1]!*x+matrix[offset+5]!*y+matrix[offset+9]!*z+matrix[offset+13]!;
-      wingTipsScratch[wing*3+2]=matrix[offset+2]!*x+matrix[offset+6]!*y+matrix[offset+10]!*z+matrix[offset+14]!;
+  const cachedWingTips=new Float64Array((cpuTwinCount+independentCapacity)*6), wingTipsValid=new Uint8Array(cpuTwinCount+independentCapacity);
+  function offerWingStream(id: number, row: number, distanceSq: number, type: number, packed: number, identitySeed: number, matrix: Float32Array, offset: number): void {
+    if (distanceSq > 180 * 180)
+      return;
+    const tips = vehicleDefinition(TRAFFIC_VEHICLE_IDS[type]!).anchors.wingTips;
+    for (let wing = 0; wing < 2; wing++) {
+      const localAt = id * 6 + wing * 3;
+      if (wingTipsValid[id] === 0) {
+        writeTrafficIdentityPoint(packed, identitySeed, tips[wing]!, localWingScratch);
+        cachedWingTips[localAt] = localWingScratch[0]!;
+        cachedWingTips[localAt + 1] = localWingScratch[1]!;
+        cachedWingTips[localAt + 2] = localWingScratch[2]!;
+      }
+      else {
+        localWingScratch[0] = cachedWingTips[localAt]!;
+        localWingScratch[1] = cachedWingTips[localAt + 1]!;
+        localWingScratch[2] = cachedWingTips[localAt + 2]!;
+      }
+      const x = localWingScratch[0]!, y = localWingScratch[1]!, z = localWingScratch[2]!;
+      wingTipsScratch[wing * 3] = matrix[offset]! * x + matrix[offset + 4]! * y + matrix[offset + 8]! * z + matrix[offset + 12]!;
+      wingTipsScratch[wing * 3 + 1] = matrix[offset + 1]! * x + matrix[offset + 5]! * y + matrix[offset + 9]! * z + matrix[offset + 13]!;
+      wingTipsScratch[wing * 3 + 2] = matrix[offset + 2]! * x + matrix[offset + 6]! * y + matrix[offset + 10]! * z + matrix[offset + 14]!;
     }
-    wingStreams.offer(id,row,distanceSq,wingTipsScratch);
+    wingTipsValid[id] = 1;
+    wingStreams.offer(id, row, distanceSq, wingTipsScratch);
   }
+
   const streakMaterial = new ShaderMaterial({
     name: 'skyriver.traffic.streaks',
     vertexShader: STREAK_VERTEX,
@@ -3338,6 +3357,7 @@ if (vTrafficGlass > 0.5) {
     impostorFromAlphaArray.subarray(cpuTwinCount),
   );
   let impostorTier = 0;
+  let totalImpostorTier: number | undefined = options.quality.totalImpostors;
   let impostorOverride: number | null = null;
   let impostorPending = false;
   let pendingTarget = 0;
@@ -3358,8 +3378,13 @@ if (vTrafficGlass > 0.5) {
     return webCohortCount + tour;
   }
   function retargetImpostors(): void {
-    const requested = impostorOverride ?? impostorTier;
-    const target = independentBudgetOf(requested);
+    let target: number;
+    if (impostorOverride === null && totalImpostorTier !== undefined) {
+      target = Math.max(0, Math.min(independentCapacity, Math.floor(totalImpostorTier) - cpuTwinCount));
+    } else {
+      const requested = impostorOverride ?? impostorTier;
+      target = independentBudgetOf(requested);
+    }
     if (target === impostorTransition.targetCount) {
       impostorPending = false;
       return;
@@ -3383,7 +3408,8 @@ if (vTrafficGlass > 0.5) {
     u.uFadeK!.value = state.k;
     u.uTargetCount!.value = state.targetCount;
     u.uFadeFrom!.value = state.targetCount;
-    impostorGeometry.instanceCount = cpuTwinCount + state.drawnCount;
+    impostorGeometry.instanceCount = canonicalForecast?.isolatedSourceId === undefined
+      ? cpuTwinCount + state.drawnCount : cpuTwinCount;
     impostorMesh.visible = true;
     impostorPresence = state.presence;
   }
@@ -3483,6 +3509,7 @@ if (vTrafficGlass > 0.5) {
   let cameraFrameBound = false;
   const cameraProjection = new Float64Array(16);
   let cameraProjectionBound = false;
+  const cachedFrustumPlanes = new Float64Array(30);
   let cameraNearM = 1;
   let cssPixelAngle = 0.0012;
   const projectedCorners = new Float64Array(24);
@@ -3491,6 +3518,61 @@ if (vTrafficGlass > 0.5) {
   const evidenceExtentCss = new Float64Array(maxCarCount);
   const evidenceAllBehind = new Uint8Array(maxCarCount);
   const evidenceCrossesNear = new Uint8Array(maxCarCount);
+  const evidenceProjectionPending = new Uint8Array(maxCarCount);
+  const evidenceMatrixPending = new Uint8Array(maxCarCount);
+  const evidenceFx = new Float64Array(maxCarCount);
+  const evidenceFy = new Float64Array(maxCarCount);
+  const evidenceFz = new Float64Array(maxCarCount);
+  const evidenceBank = new Float64Array(maxCarCount);
+  function writeCpuHullMatrix(car: number, px: number, py: number, pz: number, fx: number, fy: number, fz: number, bank: number): void {
+    const scale = sizeScale[car]!;
+    const pitchY = clamp(fy, -TRAFFIC_DIRECTION_PITCH_CLAMP, TRAFFIC_DIRECTION_PITCH_CLAMP);
+    const fl = Math.sqrt(1 + pitchY * pitchY);
+    const f0 = fx / fl;
+    const f1 = pitchY / fl;
+    const f2 = fz / fl;
+    const r0x = fz;
+    const r0z = -fx;
+    const u0x = f1 * r0z;
+    const u0y = f2 * r0x - f0 * r0z;
+    const u0z = -f1 * r0x;
+    const cb = Math.cos(bank);
+    const sb = Math.sin(bank);
+    const rx = (r0x * cb + u0x * sb) * scale;
+    const ry = (u0y * sb) * scale;
+    const rz = (r0z * cb + u0z * sb) * scale;
+    const ux = (u0x * cb - r0x * sb) * scale;
+    const uy = (u0y * cb) * scale;
+    const uz = (u0z * cb - r0z * sb) * scale;
+    const carOffset = car * 16;
+    evidenceHullMatrix[carOffset] = rx;
+    evidenceHullMatrix[carOffset + 1] = ry;
+    evidenceHullMatrix[carOffset + 2] = rz;
+    evidenceHullMatrix[carOffset + 3] = 0;
+    evidenceHullMatrix[carOffset + 4] = ux;
+    evidenceHullMatrix[carOffset + 5] = uy;
+    evidenceHullMatrix[carOffset + 6] = uz;
+    evidenceHullMatrix[carOffset + 7] = 0;
+    evidenceHullMatrix[carOffset + 8] = f0 * scale;
+    evidenceHullMatrix[carOffset + 9] = f1 * scale;
+    evidenceHullMatrix[carOffset + 10] = f2 * scale;
+    evidenceHullMatrix[carOffset + 11] = 0;
+    evidenceHullMatrix[carOffset + 12] = px;
+    evidenceHullMatrix[carOffset + 13] = py;
+    evidenceHullMatrix[carOffset + 14] = pz;
+    evidenceHullMatrix[carOffset + 15] = 1;
+    aTwinPoseArray.set(evidenceHullMatrix.subarray(carOffset, carOffset + 16), carOffset);
+    evidenceMatrixPending[car] = 0;
+  }
+  interface HullProjectionFrame {
+    readonly view: Float64Array;
+    bound: boolean;
+    nearM: number;
+    pixelAngle: number;
+  }
+  const evidenceProjectionFrame: HullProjectionFrame = {
+    view: new Float64Array(16), bound: false, nearM: 1, pixelAngle: cssPixelAngle,
+  };
   const admittedTrailPolicy: TrafficTrailMode[] = Array.from({ length: maxCarCount }, () => options.quality.trails);
 
   function setCameraFrame(viewMatrix: ArrayLike<number>, nearM: number, projectionMatrix?: ArrayLike<number>): void {
@@ -3506,19 +3588,36 @@ if (vTrafficGlass > 0.5) {
       cameraView[i] = viewMatrix[i]!;
       if (projectionMatrix !== undefined) cameraProjection[i] = projectionMatrix[i]!;
     }
+    if (projectionMatrix !== undefined) {
+      for (let plane = 0; plane < 6; plane++) {
+        const row = plane >> 1, sign = (plane & 1) === 0 ? 1 : -1, at = plane * 5;
+        const a = cameraProjection[3]! + sign * cameraProjection[row]!;
+        const b = cameraProjection[7]! + sign * cameraProjection[4 + row]!;
+        const c = cameraProjection[11]! + sign * cameraProjection[8 + row]!;
+        cachedFrustumPlanes[at] = a;
+        cachedFrustumPlanes[at + 1] = b;
+        cachedFrustumPlanes[at + 2] = c;
+        cachedFrustumPlanes[at + 3] = cameraProjection[15]! + sign * cameraProjection[12 + row]!;
+        cachedFrustumPlanes[at + 4] = Math.sqrt(a * a + b * b + c * c);
+      }
+    }
     cameraProjectionBound = projectionMatrix !== undefined;
     cameraNearM = actualNear;
     cameraFrameBound = true;
   }
 
-  function projectedHullExtent(archetype: number, matrix: Float32Array, offset: number, scale: number, distanceM: number): number {
+  function projectedHullExtent(archetype: number, matrix: Float32Array, offset: number, scale: number, distanceM: number,
+    frame?: HullProjectionFrame): number {
     const box = hullLocalBounds[archetype]!;
+    const view = frame?.view ?? cameraView;
+    const nearM = frame?.nearM ?? cameraNearM;
+    const pixelAngle = frame?.pixelAngle ?? cssPixelAngle;
     projectionAllBehind = false;
     projectionCrossesNear = false;
     // Production binds the current camera frame. The sphere estimate supports callers without a camera frame.
-    if (!cameraFrameBound) {
+    if (!(frame?.bound ?? cameraFrameBound)) {
       const diameter = Math.hypot(box[3]! - box[0]!, box[4]! - box[1]!, box[5]! - box[2]!) * scale;
-      return diameter / (Math.max(distanceM, cameraNearM) * cssPixelAngle);
+      return diameter / (Math.max(distanceM, nearM) * pixelAngle);
     }
     let visibleCorners = 0;
     for (let c = 0; c < 8; c += 1) {
@@ -3528,26 +3627,39 @@ if (vTrafficGlass > 0.5) {
       const wx = matrix[offset]! * x + matrix[offset + 4]! * y + matrix[offset + 8]! * z + matrix[offset + 12]!;
       const wy = matrix[offset + 1]! * x + matrix[offset + 5]! * y + matrix[offset + 9]! * z + matrix[offset + 13]!;
       const wz = matrix[offset + 2]! * x + matrix[offset + 6]! * y + matrix[offset + 10]! * z + matrix[offset + 14]!;
-      const vx = cameraView[0]! * wx + cameraView[4]! * wy + cameraView[8]! * wz + cameraView[12]!;
-      const vy = cameraView[1]! * wx + cameraView[5]! * wy + cameraView[9]! * wz + cameraView[13]!;
-      const vz = cameraView[2]! * wx + cameraView[6]! * wy + cameraView[10]! * wz + cameraView[14]!;
+      const vx = view[0]! * wx + view[4]! * wy + view[8]! * wz + view[12]!;
+      const vy = view[1]! * wx + view[5]! * wy + view[9]! * wz + view[13]!;
+      const vz = view[2]! * wx + view[6]! * wy + view[10]! * wz + view[14]!;
       projectedCorners[c * 3] = vx;
       projectedCorners[c * 3 + 1] = vy;
       projectedCorners[c * 3 + 2] = -vz;
-      if (-vz >= cameraNearM) visibleCorners += 1;
+      if (-vz >= nearM) visibleCorners += 1;
     }
     // A hidden box permits retirement. A near-plane crossing keeps full coverage without division.
     if (visibleCorners === 0) { projectionAllBehind = true; return 0; }
     if (visibleCorners !== 8) { projectionCrossesNear = true; return 6; }
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (let c = 0; c < 8; c += 1) {
-      const divisor = projectedCorners[c * 3 + 2]! * cssPixelAngle;
+      const divisor = projectedCorners[c * 3 + 2]! * pixelAngle;
       const x = projectedCorners[c * 3]! / divisor;
       const y = projectedCorners[c * 3 + 1]! / divisor;
       minX = Math.min(minX, x); maxX = Math.max(maxX, x);
       minY = Math.min(minY, y); maxY = Math.max(maxY, y);
     }
     return Math.max(maxX - minX, maxY - minY);
+  }
+
+  function materializeCpuProjectionEvidence(car: number): void {
+    if (evidenceMatrixPending[car] === 1) {
+      writeCpuHullMatrix(car, evidencePx[car]!, evidencePy[car]!, evidencePz[car]!, evidenceFx[car]!, evidenceFy[car]!, evidenceFz[car]!, evidenceBank[car]!);
+    }
+    if (evidenceProjectionPending[car] !== 1) return;
+    // The saved view keeps diagnostics exact after a camera or pixel-angle change.
+    evidenceExtentCss[car] = projectedHullExtent(renderArchetype[car]!, evidenceHullMatrix, car * 16,
+      sizeScale[car]!, 0, evidenceProjectionFrame);
+    evidenceAllBehind[car] = projectionAllBehind ? 1 : 0;
+    evidenceCrossesNear[car] = projectionCrossesNear ? 1 : 0;
+    evidenceProjectionPending[car] = 0;
   }
 
   const wholeEnvelopeBase = hullLocalBounds.map((box, profileIndex) => {
@@ -3891,16 +4003,10 @@ if (vTrafficGlass > 0.5) {
         chaseFreeHomeX[car] = Math.fround(placement.homeX);
         chaseFreeHomeY[car] = Math.fround(placement.homeY);
       } else {
-        carHomeX[car] = Math.fround(placeFreeCarLateral(
-          routeObstacles,
-          car,
-          preferred,
-          carDriftA[car]!,
-          carHomeY[car]!,
-          carClimbA[car]!,
-          carReach[car]!,
-          direction,
-        ));
+        const placement = placeTrafficFreeHome(routeObstacles, car, preferred, carDriftA[car]!,
+          carHomeY[car]!, carClimbA[car]!, carReach[car]!, direction);
+        carHomeX[car] = Math.fround(placement.homeX);
+        carHomeY[car] = Math.fround(placement.homeY);
       }
     }
     const chaseFreeFallbackHomes = Object.freeze(Array.from({ length: maxCarCount }, (_, sourceId) => sourceId)
@@ -4122,15 +4228,9 @@ if (vTrafficGlass > 0.5) {
     if (-vz + radius < cameraNearM) { hiddenEnvelopePlane = 'near'; return true; }
     if (!cameraProjectionBound) return false;
     for (let plane = 0; plane < 6; plane++) {
-      const row = plane >> 1;
-      const sign = (plane & 1) === 0 ? 1 : -1;
-      const a = cameraProjection[3]! + sign * cameraProjection[row]!;
-      const b = cameraProjection[7]! + sign * cameraProjection[4 + row]!;
-      const c = cameraProjection[11]! + sign * cameraProjection[8 + row]!;
-      const d = cameraProjection[15]! + sign * cameraProjection[12 + row]!;
-      // sqrt of the sum of squares, not Math.hypot: the pinned numeric profile shims hypot as a
-      // software fold and this runs six times for every evaluated source.
-      if (a * vx + b * vy + c * vz + d < -radius * Math.sqrt(a * a + b * b + c * c)) {
+      const at = plane * 5;
+      if (cachedFrustumPlanes[at]! * vx + cachedFrustumPlanes[at + 1]! * vy + cachedFrustumPlanes[at + 2]! * vz
+        + cachedFrustumPlanes[at + 3]! < -radius * cachedFrustumPlanes[at + 4]!) {
         hiddenEnvelopePlane = frustumPlaneNames[plane]!;
         return true;
       }
@@ -4295,6 +4395,7 @@ if (vTrafficGlass > 0.5) {
 
     requestedPrefix = quality.carCount;
     impostorTier = quality.impostors;
+    totalImpostorTier = quality.totalImpostors;
     retargetImpostors();
     if (quality.trails !== trailTo) {
       trailFrom = trailTo;
@@ -4319,7 +4420,23 @@ if (vTrafficGlass > 0.5) {
   const cpuSource: CpuSourcePose = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1,
     direction: 1, speed: 0, streakSpeed: 0, bank: 0, sourceStream: -1, sourceOrigin: 0 };
   const sampledCpuSource: CpuSourcePose = { ...cpuSource };
-  function evaluateCpuSource(car: number, t: number, followsAnchor: boolean, out: CpuSourcePose): void {
+  let canonicalForecast: TrafficForecast | null = null;
+  let canonicalEvasion: PlayerEvasionPose | null = null;
+  let canonicalTimeS: number | undefined;
+  const canonicalPoint = { x: 0, y: 0, z: 0 };
+  function writeMeasuredCanonicalSource(car: number, position: TrafficWorldPoint, out: CpuSourcePose): void {
+    const stream = carStream[car]!;
+    out.x = position.x; out.y = position.y; out.z = position.z;
+    out.direction = stream === 255 ? carDirection[car]! : STREAM_DESCRIPTORS[stream]!.direction;
+    out.speed = stream === 255 ? carSpeed[car]! : carEffectiveMps[car]!;
+    out.sourceStream = stream;
+    out.sourceOrigin = carPhase[car]! * CANYON_LOOP_LENGTH_M + entryPhaseOffset[car]!;
+    // Motion resolution writes these values before they are used.
+    out.fx = out.fy = out.fz = out.bank = 0;
+    out.streakSpeed = out.speed;
+  }
+  function evaluateCpuSource(car: number, t: number, followsAnchor: boolean, out: CpuSourcePose,
+    acceptedPosition?: TrafficWorldPoint): void {
   let direction = carDirection[car]!;
   let speed = carSpeed[car]!;
   let streakSpeed = speed;
@@ -4504,9 +4621,17 @@ if (vTrafficGlass > 0.5) {
     out.fx = fx; out.fy = fy; out.fz = fz;
     out.direction = direction; out.speed = speed; out.streakSpeed = streakSpeed; out.bank = bank;
     out.sourceStream = sourceStream; out.sourceOrigin = sourceOrigin;
+    if (canonicalForecast !== null) {
+      if (acceptedPosition === undefined) {
+        canonicalForecast.position(car, t, canonicalPoint);
+        acceptedPosition = canonicalPoint;
+      }
+      out.x = acceptedPosition.x; out.y = acceptedPosition.y; out.z = acceptedPosition.z;
+    }
   }
 
   function sampleMotionSource(id: number, timeS: number, out: TrafficWorldPoint): void {
+    if (canonicalForecast !== null) { canonicalForecast.position(id, timeS, out); return; }
     if (id < cpuTwinCount) {
       evaluateCpuSource(id, timeS, anchorValid && webCohortCount === 0, sampledCpuSource);
       out.x = sampledCpuSource.x; out.y = sampledCpuSource.y; out.z = sampledCpuSource.z;
@@ -4520,6 +4645,8 @@ if (vTrafficGlass > 0.5) {
   const baseMotionPoint: TrafficWorldPoint = { x: 0, y: 0, z: 0 };
   const motionEvidence = new Float64Array((cpuTwinCount + independentCapacity) * 16).fill(NaN);
   function readMotionEvidence(id: number): TrafficMotionEvidence | undefined {
+    const isolatedId = canonicalForecast?.isolatedSourceId;
+    if (isolatedId !== undefined && id !== isolatedId) return undefined;
     const at = id * 16;
     if (Number.isNaN(motionEvidence[at + 15]!)) return undefined;
     return { baseVelocity: [motionEvidence[at]!, motionEvidence[at + 1]!, motionEvidence[at + 2]!],
@@ -4540,14 +4667,43 @@ if (vTrafficGlass > 0.5) {
     if (input === null) { playerQueryValid = false; lastPlayerQueryWindow = NaN; }
   }
 
+  function setEvasion(evasion: PlayerEvasionPose | null, forecast?: TrafficForecast, timeS?: number): void {
+    if (timeS !== undefined && !Number.isFinite(timeS)) fail('SKYRIVER_TRAFFIC_EVASION_TIME_INVALID');
+    const acceptedForecast = evasion === null ? null : forecast ?? canonicalForecast;
+    if (evasion !== null) {
+      if (acceptedForecast === null) fail('SKYRIVER_TRAFFIC_EVASION_FORECAST_REQUIRED');
+      if (acceptedForecast.cpuCount !== cpuTwinCount || acceptedForecast.count !== cpuTwinCount + independentCapacity) {
+        fail('SKYRIVER_TRAFFIC_EVASION_FORECAST_MAPPING_MISMATCH');
+      }
+      const isolatedId = acceptedForecast.isolatedSourceId;
+      if (isolatedId !== undefined && (!Number.isInteger(isolatedId) || isolatedId < 0 || isolatedId >= cpuTwinCount)) {
+        fail('SKYRIVER_TRAFFIC_EVASION_ISOLATED_SOURCE_INVALID');
+      }
+    }
+    const previousForecast = canonicalForecast;
+    if (acceptedForecast?.isolatedSourceId !== previousForecast?.isolatedSourceId) {
+      for (let car = 0; car < cpuTwinCount; car += 1) materializeCpuProjectionEvidence(car);
+    }
+    canonicalTimeS = timeS;
+    canonicalEvasion = evasion;
+    canonicalForecast = acceptedForecast;
+    if (canonicalForecast !== previousForecast) independentPoseTimes.fill(NaN);
+    interaction.setEvasion(evasion);
+  }
+
   function update(time: TrafficTime, camera: TrafficPoint): void {
-    const t = secondsOf(time);
+    const t = canonicalEvasion !== null && canonicalTimeS !== undefined ? canonicalTimeS : secondsOf(time);
     trafficTime.value = t;
     entryCandidateBudget = 256;
     currentPoseGeneration += 1;
     const camX = camera.x;
     const camY = camera.y;
     const camZ = camera.z;
+    evidenceProjectionFrame.view.set(cameraView);
+    evidenceProjectionFrame.bound = cameraFrameBound;
+    evidenceProjectionFrame.nearM = cameraNearM;
+    evidenceProjectionFrame.pixelAngle = cssPixelAngle;
+    const isolatedId = canonicalForecast?.isolatedSourceId;
     // City traffic uses fixed routes. The anchor still selects local light probes.
     const followsAnchor = anchorValid && webCohortCount === 0;
     streaksUsed = 0;
@@ -4568,7 +4724,8 @@ if (vTrafficGlass > 0.5) {
     lastSourceTimeS = t;
     currentSourceTimeS = t;
     interaction.begin(t);
-    considerPlayerSources(t);
+    if (canonicalEvasion === null) considerPlayerSources(t);
+    else playerQueryValid = false;
 
     const focusV = anchorValid ? anchor[6]! : 0;
     const { L0, L1 } = probeRing.sampleL0L1(focusV, currentTier);
@@ -4603,7 +4760,20 @@ if (vTrafficGlass > 0.5) {
 
       for (let i = 0; i < group.length; i += 1) {
         const car = group[i]!;
-        const requested = car < requestedPrefix;
+        const requested = isolatedId === undefined ? car < requestedPrefix : car === isolatedId;
+        if (isolatedId !== undefined && car !== isolatedId) {
+          admitted[car] = 0;
+          entryBlocked[car] = null;
+          evidenceVisibility[car] = 0; evidenceLampFade[car] = 0; prospectivePresence[car] = 0;
+          poseGeneration[car] = 0;
+          evidenceProjectionPending[car] = 0;
+          evidenceMatrixPending[car] = 0;
+          const row = car * 16;
+          evidenceHullMatrix.fill(0, row, row + 16);
+          aTwinLightArray.fill(0, car * 4, car * 4 + 4);
+          continue;
+        }
+        if (isolatedId === car) admitted[car] = 1;
         let wasAdmitted = admitted[car] === 1;
         evidenceVisibility[car] = 0;
         evidenceLampFade[car] = 0;
@@ -4613,6 +4783,8 @@ if (vTrafficGlass > 0.5) {
           evidenceExtentCss[car] = 0;
           evidenceAllBehind[car] = 0;
           evidenceCrossesNear[car] = 0;
+          evidenceProjectionPending[car] = 0;
+          evidenceMatrixPending[car] = 0;
           prospectivePresence[car] = 0;
         }
         if (!requested && !wasAdmitted) { entryBlocked[car] = null; continue; }
@@ -4621,7 +4793,16 @@ if (vTrafficGlass > 0.5) {
           wasAdmitted = true;
         }
 
-        evaluateCpuSource(car, t, followsAnchor, cpuSource);
+        let measureMotion: boolean;
+        if (canonicalForecast !== null && !followsAnchor) {
+          canonicalForecast.position(car, t, canonicalPoint);
+          measureMotion = Math.hypot(canonicalPoint.x - camX, canonicalPoint.y - camY, canonicalPoint.z - camZ) < HULL_DRAW_DISTANCE_M;
+          if (measureMotion) writeMeasuredCanonicalSource(car, canonicalPoint, cpuSource);
+          else evaluateCpuSource(car, t, followsAnchor, cpuSource, canonicalPoint);
+        } else {
+          evaluateCpuSource(car, t, followsAnchor, cpuSource);
+          measureMotion = Math.hypot(cpuSource.x - camX, cpuSource.y - camY, cpuSource.z - camZ) < HULL_DRAW_DISTANCE_M;
+        }
         const direction = cpuSource.direction;
         let speed = cpuSource.speed;
         let streakSpeed = cpuSource.streakSpeed;
@@ -4637,7 +4818,6 @@ if (vTrafficGlass > 0.5) {
             interaction.consider(car, carReach[car]!, t);
           }
         }
-        const measureMotion = Math.hypot(px - camX, py - camY, pz - camZ) < HULL_DRAW_DISTANCE_M;
         interaction.resolve(car, t, baseMotionPoint, finalMotion, measureMotion);
         px = finalMotion.x; py = finalMotion.y; pz = finalMotion.z;
         const fixedEscort = car < ESCORT_COUNT - 1 && followsAnchor;
@@ -4654,11 +4834,13 @@ if (vTrafficGlass > 0.5) {
           speed = actualSpeed; streakSpeed = actualSpeed;
         }
         if ((measureMotion || interaction.has(car)) && !fixedEscort) bank = finalMotion.bank;
-        if (measureMotion || interaction.has(car)) interaction.writeEvidence(car, t, finalMotion, motionEvidence);
+        if (measureMotion || interaction.has(car)) interaction.writeEvidence(car, t, finalMotion, motionEvidence, baseMotionPoint);
 
-        writeTrafficBlockClearance(blockField, px, py, pz, carReach[car]!, blockClearance);
-        py = blockClearance.y;
-        fy = blockClearance.dYdx * fx + blockClearance.dYdy * fy + blockClearance.dYdz * fz;
+        if (interaction.has(car) || entryPhaseOffset[car] !== 0 || followsAnchor || isolatedId !== undefined) {
+          writeTrafficBlockClearance(blockField, px, py, pz, carReach[car]!, blockClearance);
+          py = blockClearance.y;
+          fy = blockClearance.dYdx * fx + blockClearance.dYdy * fy + blockClearance.dYdz * fz;
+        }
         px = Math.fround(px);
         py = Math.fround(py);
         pz = Math.fround(pz);
@@ -4688,55 +4870,64 @@ if (vTrafficGlass > 0.5) {
         evidenceVisibility[car] = 0;
         evidenceLampFade[car] = 0;
 
-        // Basis: forward f (with a little pitch), right = f x up, then banked about f.
-        const scale = sizeScale[car]!;
-        const pitchY = clamp(fy, -TRAFFIC_DIRECTION_PITCH_CLAMP, TRAFFIC_DIRECTION_PITCH_CLAMP);
-        const fl = Math.sqrt(1 + pitchY * pitchY);
-        const f0 = fx / fl;
-        const f1 = pitchY / fl;
-        const f2 = fz / fl;
-        const r0x = fz;
-        const r0z = -fx;
-        const u0x = f1 * r0z;
-        const u0y = f2 * r0x - f0 * r0z;
-        const u0z = -f1 * r0x;
-        const cb = Math.cos(bank);
-        const sb = Math.sin(bank);
-        const rx = (r0x * cb + u0x * sb) * scale;
-        const ry = (u0y * sb) * scale;
-        const rz = (r0z * cb + u0z * sb) * scale;
-        const ux = (u0x * cb - r0x * sb) * scale;
-        const uy = (u0y * cb) * scale;
-        const uz = (u0z * cb - r0z * sb) * scale;
-        const carOffset = car * 16;
-        evidenceHullMatrix[carOffset] = rx;
-        evidenceHullMatrix[carOffset + 1] = ry;
-        evidenceHullMatrix[carOffset + 2] = rz;
-        evidenceHullMatrix[carOffset + 3] = 0;
-        evidenceHullMatrix[carOffset + 4] = ux;
-        evidenceHullMatrix[carOffset + 5] = uy;
-        evidenceHullMatrix[carOffset + 6] = uz;
-        evidenceHullMatrix[carOffset + 7] = 0;
-        evidenceHullMatrix[carOffset + 8] = f0 * scale;
-        evidenceHullMatrix[carOffset + 9] = f1 * scale;
-        evidenceHullMatrix[carOffset + 10] = f2 * scale;
-        evidenceHullMatrix[carOffset + 11] = 0;
-        evidenceHullMatrix[carOffset + 12] = px;
-        evidenceHullMatrix[carOffset + 13] = py;
-        evidenceHullMatrix[carOffset + 14] = pz;
-        evidenceHullMatrix[carOffset + 15] = 1;
-
-        const projectedExtent = projectedHullExtent(archetype, evidenceHullMatrix, carOffset, scale, distanceM);
-        evidenceExtentCss[car] = projectedExtent;
-        evidenceAllBehind[car] = projectionAllBehind ? 1 : 0;
-        evidenceCrossesNear[car] = projectionCrossesNear ? 1 : 0;
         // R51: the presence gate is the conservative sphere estimate, validated against THREE.js's
         // frustum.intersectsSphere in tests/r39Vehicles.test.ts (the envelopeOutside equality holds).
         const outside = envelopeOutside(car, px, py, pz);
         envelopeHidden[car] = outside ? 1 : 0;
         envelopeRadius[car] = testedEnvelopeRadius;
-
-        trafficSameCarShares(distanceM, wasAdmitted, projectedExtent, projectionAllBehind, outside, sameCarSharesScratch);
+        const scale = sizeScale[car]!;
+        const carOffset = car * 16;
+        let f0 = 0, f1 = 0, f2 = 1;
+        let projectedExtent = 0;
+        evidenceProjectionPending[car] = outside ? 1 : 0;
+        if (outside) {
+          evidenceFx[car] = fx;
+          evidenceFy[car] = fy;
+          evidenceFz[car] = fz;
+          evidenceBank[car] = bank;
+          evidenceMatrixPending[car] = 1;
+        } else {
+          const pitchY = clamp(fy, -TRAFFIC_DIRECTION_PITCH_CLAMP, TRAFFIC_DIRECTION_PITCH_CLAMP);
+          const fl = Math.sqrt(1 + pitchY * pitchY);
+          f0 = fx / fl;
+          f1 = pitchY / fl;
+          f2 = fz / fl;
+          const r0x = fz;
+          const r0z = -fx;
+          const u0x = f1 * r0z;
+          const u0y = f2 * r0x - f0 * r0z;
+          const u0z = -f1 * r0x;
+          const cb = Math.cos(bank);
+          const sb = Math.sin(bank);
+          const rx = (r0x * cb + u0x * sb) * scale;
+          const ry = (u0y * sb) * scale;
+          const rz = (r0z * cb + u0z * sb) * scale;
+          const ux = (u0x * cb - r0x * sb) * scale;
+          const uy = (u0y * cb) * scale;
+          const uz = (u0z * cb - r0z * sb) * scale;
+          evidenceHullMatrix[carOffset] = rx;
+          evidenceHullMatrix[carOffset + 1] = ry;
+          evidenceHullMatrix[carOffset + 2] = rz;
+          evidenceHullMatrix[carOffset + 3] = 0;
+          evidenceHullMatrix[carOffset + 4] = ux;
+          evidenceHullMatrix[carOffset + 5] = uy;
+          evidenceHullMatrix[carOffset + 6] = uz;
+          evidenceHullMatrix[carOffset + 7] = 0;
+          evidenceHullMatrix[carOffset + 8] = f0 * scale;
+          evidenceHullMatrix[carOffset + 9] = f1 * scale;
+          evidenceHullMatrix[carOffset + 10] = f2 * scale;
+          evidenceHullMatrix[carOffset + 11] = 0;
+          evidenceHullMatrix[carOffset + 12] = px;
+          evidenceHullMatrix[carOffset + 13] = py;
+          evidenceHullMatrix[carOffset + 14] = pz;
+          evidenceHullMatrix[carOffset + 15] = 1;
+          evidenceMatrixPending[car] = 0;
+          projectedExtent = projectedHullExtent(archetype, evidenceHullMatrix, carOffset, scale, distanceM);
+          evidenceExtentCss[car] = projectedExtent;
+          evidenceAllBehind[car] = projectionAllBehind ? 1 : 0;
+          evidenceCrossesNear[car] = projectionCrossesNear ? 1 : 0;
+        }
+        trafficSameCarShares(distanceM, wasAdmitted, projectedExtent, outside ? false : projectionAllBehind, outside, sameCarSharesScratch);
         const H = sameCarSharesScratch.hull;
         const T = sameCarSharesScratch.twin;
         const sum = sameCarSharesScratch.sum;
@@ -5029,6 +5220,7 @@ if (vTrafficGlass > 0.5) {
   const independentOutside = new Uint8Array(independentCapacity);
   const independentBehind = new Uint8Array(independentCapacity);
   const independentCrossing = new Uint8Array(independentCapacity);
+  const independentProjectionPending = new Uint8Array(independentCapacity);
   const independentPose = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 };
   const independentPoseTimes = new Float64Array(independentCapacity).fill(NaN);
   const independentPoseCache = new Float64Array(independentCapacity * 6);
@@ -5151,7 +5343,11 @@ if (vTrafficGlass > 0.5) {
       independentPose.dz = independentPoseCache[offset + 5]!;
       return;
     }
-    impostorPosition(independentAttrs, i, t, independentPose);
+    if (canonicalForecast !== null) {
+      canonicalForecast.position(cpuTwinCount + i, t, independentPose);
+      // Motion resolution supplies the heading before the pose is drawn.
+      independentPose.dx = independentPose.dy = independentPose.dz = 0;
+    } else impostorPosition(independentAttrs, i, t, independentPose);
     independentPoseCache[offset] = independentPose.x;
     independentPoseCache[offset + 1] = independentPose.y;
     independentPoseCache[offset + 2] = independentPose.z;
@@ -5181,7 +5377,7 @@ if (vTrafficGlass > 0.5) {
       if (dx * dx + dy * dy + dz * dz >= HULL_DRAW_DISTANCE_M * HULL_DRAW_DISTANCE_M) return;
     }
     interaction.resolve(permanentId, t, baseMotionPoint, finalMotion, true);
-    interaction.writeEvidence(permanentId, t, finalMotion, motionEvidence);
+    interaction.writeEvidence(permanentId, t, finalMotion, motionEvidence, baseMotionPoint);
     const px = Math.fround(finalMotion.x), py = Math.fround(finalMotion.y), pz = Math.fround(finalMotion.z);
     independentPose.dx = finalMotion.headingX;
     independentPose.dy = finalMotion.headingY;
@@ -5221,14 +5417,18 @@ if (vTrafficGlass > 0.5) {
     aTwinPoseArray[offset + 13] = py;
     aTwinPoseArray[offset + 14] = pz;
     aTwinPoseArray[offset + 15] = 1;
-    const extent = projectedHullExtent(profile, aTwinPoseArray, offset, scale, distanceM);
-    independentExtents[i] = extent;
-    independentBehind[i] = projectionAllBehind ? 1 : 0;
-    independentCrossing[i] = projectionCrossesNear ? 1 : 0;
     const outside = profileEnvelopeOutside(profile, scale, px, py, pz);
     independentOutside[i] = outside ? 1 : 0;
+    let extent = 0;
+    independentProjectionPending[i] = outside ? 1 : 0;
+    if (!outside) {
+      extent = projectedHullExtent(profile, aTwinPoseArray, offset, scale, distanceM);
+      independentExtents[i] = extent;
+      independentBehind[i] = projectionAllBehind ? 1 : 0;
+      independentCrossing[i] = projectionCrossesNear ? 1 : 0;
+    }
     independentEvaluated[i] = 1;
-    trafficSameCarShares(distanceM, true, extent, projectionAllBehind, outside, sameCarSharesScratch);
+    trafficSameCarShares(distanceM, true, extent, outside ? false : projectionAllBehind, outside, sameCarSharesScratch);
     const hull = sameCarSharesScratch.hull * presence;
     const total = sameCarSharesScratch.sum * presence;
     const stateAt = row * 4;
@@ -5328,6 +5528,7 @@ if (vTrafficGlass > 0.5) {
     }
     independentActiveCount = 0;
     const count = impostorGeometry.instanceCount - cpuTwinCount;
+    if (canonicalForecast?.isolatedSourceId !== undefined) return;
     const k = impostorMaterial.uniforms.uFadeK!.value as number;
     const target = impostorMaterial.uniforms.uTargetCount!.value as number;
     // Camera-local admission of the web cohort. The index lists a curve in every cell its own
@@ -5401,6 +5602,14 @@ if (vTrafficGlass > 0.5) {
     const offset = id * 16;
     const slot = independentSlots[i]!;
     const profile = Math.floor(independentAttrs.appearance[i]!);
+    if (independentProjectionPending[i] === 1) {
+      const scale = (independentAttrs.appearance[i]! - profile) * 8;
+      // An outside envelope always has a bound view, so distance is unused here.
+      independentExtents[i] = projectedHullExtent(profile, aTwinPoseArray, offset, scale, 0, evidenceProjectionFrame);
+      independentBehind[i] = projectionAllBehind ? 1 : 0;
+      independentCrossing[i] = projectionCrossesNear ? 1 : 0;
+      independentProjectionPending[i] = 0;
+    }
     const hull = aTwinStateArray[id * 4]!, twin = aTwinStateArray[id * 4 + 1]!, total = aTwinStateArray[id * 4 + 2]!;
     const matrix = Array.from(aTwinPoseArray.subarray(offset, offset + 16));
     const path = independentAttrs.streamArcPhaseSeed[i * 4]!;
@@ -5435,9 +5644,14 @@ if (vTrafficGlass > 0.5) {
   function carEvidence(permanentID: number): TrafficCarEvidence | null {
     if (!Number.isInteger(permanentID) || permanentID < 0) return null;
     if (permanentID >= cpuTwinCount) return independentEvidence(permanentID);
-    const req = permanentID < requestedPrefix;
+    const isolatedId = canonicalForecast?.isolatedSourceId;
+    const req = isolatedId === undefined ? permanentID < requestedPrefix : permanentID === isolatedId;
     const adm = admitted[permanentID] === 1;
     const archetype = renderArchetype[permanentID]!;
+    if (poseGeneration[permanentID] === currentPoseGeneration && currentPoseGeneration > 0
+      && evidenceProjectionPending[permanentID] === 1) {
+      materializeCpuProjectionEvidence(permanentID);
+    }
     const hSlot = carArchetypeSlot[permanentID]!;
     const sSlot = carStreakSlot[permanentID]!;
     const meshName = hSlot >= 0 ? meshes[archetype]!.name : null;
@@ -5468,7 +5682,8 @@ if (vTrafficGlass > 0.5) {
     };
     return {
       carId: permanentID,
-      admissionPhase: adm ? (entryWitness[id] !== null ? 'route-entry' : 'initial')
+      admissionPhase: isolatedId !== undefined && id !== isolatedId ? 'inactive'
+        : adm ? (entryWitness[id] !== null ? 'route-entry' : 'initial')
         : entryBlocked[id] !== null ? 'blocked' : entryWitness[id] !== null || id < initialPrefix ? 'retired' : 'inactive',
       presentationPhaseOffsetM: entryPhaseOffset[id]!,
       admissionBlockedReason: entryBlocked[id]!,
@@ -5543,6 +5758,7 @@ if (vTrafficGlass > 0.5) {
     setCameraFrame,
     setAnchor,
     setPlayerMotion,
+    setEvasion,
     stats,
     interactionStats: () => interaction.stats(),
     nearestPassBy,

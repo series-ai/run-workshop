@@ -7,6 +7,8 @@ import {
   type SkyriverSimConfig,
   type SkyriverStartMode,
 } from './systemsCore';
+import { createTrafficForecast } from '../world/trafficForecast';
+import { PlayerEvasionCoordinator } from './playerEvasion';
 
 export * from './systemsCore';
 
@@ -18,6 +20,9 @@ export * from './systemsCore';
 export function createSkyriverSimConfig(seed: number, startMode: SkyriverStartMode): SkyriverSimConfig {
   const boxes = deriveCitySolids(seed).components;
   return Object.freeze({
+    trafficForecast: createTrafficForecast(seed),
+    evasionCoordinator: new PlayerEvasionCoordinator(),
+    evasionPrediction: new Float64Array(139 * 3),
     seed,
     startMode: startModeToMode(startMode),
     boxes,

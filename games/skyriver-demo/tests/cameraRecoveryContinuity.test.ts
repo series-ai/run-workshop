@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { advanceState, createInitialState, createSkyriverSimConfig, type SkyriverState } from '../src/sim/systems';
-import { decodeSkyriverState, encodeSkyriverState, projectSkyriverState } from '../src/sim/runtime';
+import { SKYRIVER_CHECKPOINT_MAX_BYTES, decodeSkyriverState, encodeSkyriverState, projectSkyriverState } from '../src/sim/runtime';
 import { SKYRIVER_NEUTRAL_INPUT } from '../src/sim/input';
 import { cameraPoseAt, createCameraPoseScratch, fitCameraFraming, SKYRIVER_CAMERA_NO_SOLID_PLANNING, writeCameraPose, type SkyriverCameraPoseScratch } from '../src/render/cameraRig';
 import fleetMeshes from './fixtures/fleet-vehicle-meshes.json';
@@ -190,7 +190,7 @@ describe('real crown camera recovery continuity', () => {
     const state = { ...initial, flight: { ...initial.flight, x: 907.729675 + dx, y: 968.495386 + dy, z: -3013.398682 + dz,
       yaw: 0, pitch: 0, speed: 150, routeU: 0, boostT: 0, freeWeight: 1 } };
     const bytes = encodeSkyriverState(state), restored = decodeSkyriverState(state.tick, bytes);
-    expect(bytes.byteLength).toBeLessThanOrEqual(1380);
+    expect(bytes.byteLength).toBeLessThanOrEqual(SKYRIVER_CHECKPOINT_MAX_BYTES);
     expect(bytes.byteLength, 'encoded state byte length').toBeGreaterThan(0);
     expect(restored).toEqual(state); expect(encodeSkyriverState(restored)).toEqual(bytes);
     const next = advanceState(state, [SKYRIVER_NEUTRAL_INPUT], config);

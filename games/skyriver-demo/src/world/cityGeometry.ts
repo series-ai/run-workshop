@@ -17,6 +17,7 @@ import { deriveFixtureReservations, type FixtureReservation, type FixtureReserva
 import { DeterministicRandom } from '@series-inc/rundot-syncplay';
 import { skyMath } from './pinnedMath';
 import { deriveCityAttachments, assertCityAttachmentSupport, type CityAttachmentFamily } from './cityAttachments';
+import { CITY_TERRACE_PILOT_POLICIES, deriveCityTerraces, assertCityTerraceSupport, type CityTerraceFamily, type CityTerraceInput, type TerraceBox } from './cityTerraces';
 import { encodePhysicalComponent } from './physicalEncoding';
 import { growWallBillboards, type SignDisplayBox } from '../render/signDesign';
 import { SKYRIVER_COMPONENT_TOWER, SKYRIVER_COMPONENT_TRIM, type SkyriverComponentSourceKind } from './componentKind';
@@ -10349,6 +10350,7 @@ export interface SkyriverCitySnapshot {
   readonly roofDetailHeroBoxes: readonly RoofDetailObb[];
   readonly heroes: readonly SkyriverHeroBlade[];
   readonly attachments: CityAttachmentFamily;
+  readonly terraces: CityTerraceFamily;
 }
 
 /** Presence flags of derived city cache families for one seed. */
@@ -10369,9 +10371,10 @@ export interface CitySnapshotFamilyPresence {
   readonly roofDetailHeroBoxes: boolean;
   readonly heroes: boolean;
   readonly attachments: boolean;
+  readonly terraces: boolean;
 }
 
-/** Check presence of all 16 cached city families for one seed without derivation. */
+/** Check presence of all 17 cached city families for one seed without derivation. */
 export function citySnapshotFamilyPresence(seed: number): CitySnapshotFamilyPresence {
   return {
     trims: trimCache.has(seed),
@@ -10390,6 +10393,7 @@ export function citySnapshotFamilyPresence(seed: number): CitySnapshotFamilyPres
     roofDetailHeroBoxes: roofDetailHeroBoxCache.has(seed),
     heroes: heroCache.has(seed),
     attachments: attachmentCache.has(seed),
+    terraces: terraceCache.has(seed),
   };
 }
 
@@ -10411,6 +10415,7 @@ export function clearCitySnapshot(seed: number): void {
   roofDetailHeroBoxCache.delete(seed);
   heroCache.delete(seed);
   attachmentCache.delete(seed);
+  terraceCache.delete(seed);
   completeComponentCache.delete(seed);
   // Derived placement views are rebuilt from whatever families are installed next. Keeping them
   // would mix snapshot attributes with rows composed from an earlier provenance.
@@ -10437,6 +10442,7 @@ function collectCitySnapshot(seed: number): SkyriverCitySnapshot | undefined {
   const roofDetailHeroBoxes = roofDetailHeroBoxCache.get(seed);
   const heroes = heroCache.get(seed);
   const attachments = attachmentCache.get(seed);
+  const terraces = terraceCache.get(seed);
 
   if (
     trims === undefined
@@ -10455,6 +10461,7 @@ function collectCitySnapshot(seed: number): SkyriverCitySnapshot | undefined {
     || roofDetailHeroBoxes === undefined
     || heroes === undefined
     || attachments === undefined
+    || terraces === undefined
   ) {
     return undefined;
   }
@@ -10480,6 +10487,7 @@ function collectCitySnapshot(seed: number): SkyriverCitySnapshot | undefined {
     roofDetailHeroBoxes,
     heroes,
     attachments,
+    terraces,
   };
 }
 
@@ -10493,6 +10501,7 @@ export function exportCitySnapshot(layout: SkyriverCityLayout): SkyriverCitySnap
   deriveCityTrims(layout);
   deriveNeonSigns(layout);
   deriveCityAttachmentFamily(layout);
+  deriveCityTerraceFamily(layout);
   const snapshot = collectCitySnapshot(layout.seed);
   if (snapshot === undefined) {
     fail('SKYRIVER_CITY_SNAPSHOT_INCOMPLETE');
@@ -10528,15 +10537,17 @@ function assertSnapshotPhysicalAuthority(
   if (boxes === undefined) fail('SKYRIVER_SNAPSHOT_PHYSICAL_AUTHORITY_MISSING');
 
   // Composed from the parsed families only. No mass, trim, sign or roof recipe runs here.
+  const physicalMasses = withFarDepthMasses(layout, parsed.masses);
   const rows = composeDrawnComponents(
-    withFarDepthMasses(layout, parsed.masses),
+    physicalMasses,
     parsed.trims,
     parsed.roofDetails.records,
     parsed.heroes,
     parsed.roofDetailHeroBoxes as readonly RoofDetailObb[],
     parsed.attachments,
+    parsed.terraces,
   );
-  const baseCount = rows.length - parsed.attachments.parts.length;
+  const baseCount = rows.length - parsed.attachments.parts.length - parsed.terraces.parts.length;
   const baseRows = rows.slice(0, baseCount);
   const hostRows = new Map(baseRows.filter(row => row.sourceKind === SKYRIVER_COMPONENT_TRIM)
     .map(row => [row.sourceIndex * 2 + 1, row]));
@@ -10548,6 +10559,8 @@ function assertSnapshotPhysicalAuthority(
       fail('SKYRIVER_SNAPSHOT_PHYSICAL_ATTACHMENT_OWNER');
   }
   assertCityAttachmentSupport(parsed.attachments, baseRows.map(encodePhysicalComponent), SKYRIVER_CITY_VOID_BASE_Y);
+  assertCityTerraceSupport(parsed.terraces, cityTerraceInput(layout.seed, baseRows, physicalMasses, parsed.trims,
+    parsed.signs, parsed.attachments, parsed.towerProfiles));
   if (rows.length !== boxes.length) {
     fail(`SKYRIVER_SNAPSHOT_PHYSICAL_COUNT: ${layout.seed} ${rows.length} ${boxes.length}`);
   }
@@ -10567,7 +10580,7 @@ function assertSnapshotPhysicalAuthority(
   }
 }
 
-/** Validate and install all 16 cached city families atomically for a layout. */
+/** Validate and install all 17 cached city families atomically for a layout. */
 export function installCitySnapshot(layout: SkyriverCityLayout, snapshot: unknown): void {
   const parsed = parseCitySnapshot(snapshot);
 
@@ -10604,6 +10617,7 @@ export function installCitySnapshot(layout: SkyriverCityLayout, snapshot: unknow
   roofDetailHeroBoxCache.set(seed, parsed.roofDetailHeroBoxes as readonly RoofDetailObb[]);
   heroCache.set(seed, parsed.heroes);
   attachmentCache.set(seed, parsed.attachments);
+  terraceCache.set(seed, parsed.terraces);
 
   trimCache.set(seed, parsed.trims);
 }
@@ -13270,6 +13284,7 @@ export interface SkyriverDrawnComponent {
 
 const drawnComponentCache = new Map<number, readonly SkyriverDrawnComponent[]>();
 const attachmentCache = new Map<number, CityAttachmentFamily>();
+const terraceCache = new Map<number, CityTerraceFamily>();
 const completeComponentCache = new Map<number, readonly SkyriverDrawnComponent[]>();
 const drawnComponentWarp: WarpOut = { x: 0, z: 0, heading: 0 };
 
@@ -13368,12 +13383,78 @@ export function deriveCityAttachmentFamily(layout: SkyriverCityLayout): CityAtta
   return result;
 }
 
+/** Prepare reservation inputs from families already in hand, including snapshot admission. */
+function cityTerraceInput(seed: number, rows: readonly SkyriverDrawnComponent[], masses: readonly SkyriverMass[],
+  trims: SkyriverCityTrims, signs: SkyriverNeonSigns, attachments: CityAttachmentFamily,
+  profiles: readonly SkyriverTowerProfileRow[]): CityTerraceInput {
+  const originals = rows.map(encodePhysicalComponent);
+  const hosts = rows.flatMap((row, i) => {
+    if (row.sourceKind !== SKYRIVER_COMPONENT_TOWER) return [];
+    const mass = masses[row.sourceIndex]!;
+    if (mass.artBacking || (mass.layer ?? 0) > 1) return [];
+    const owner = ownerOf(mass, mass.anchorV ?? mass.z);
+    return [{ solid: originals[i]!, headingRad: row.headingRad,
+      materialOwner: trimMaterialOwnerSeed(owner), anchorV: owner.anchorV }];
+  });
+  const displaySolids: SignDisplayBox[] = rows.map((row, i) => {
+    const m = originals[i]!.matrix, sx = skyMath.hypot(m[0]!, m[2]!), sz = skyMath.hypot(m[8]!, m[10]!);
+    const mass = row.sourceKind === SKYRIVER_COMPONENT_TOWER ? masses[row.sourceIndex]! : null;
+    const owner = mass === null ? trims.owner[row.sourceIndex]! : ownerOf(mass, mass.anchorV ?? mass.z);
+    return { owner: `${Math.fround(trimMaterialOwnerSeed(owner))}:${owner.anchorV}`,
+      x: m[12]!, y: m[13]!, z: m[14]!, halfWidth: sx / 2, halfHeight: Math.abs(m[5]!) / 2, halfDepth: sz / 2,
+      ax: m[0]! / sx, az: m[2]! / sx, bx: m[8]! / sz, bz: m[10]! / sz };
+  });
+  const boards = Array.from({ length: signs.count }, (_, i) => {
+    const owner = signs.owner[i]!, pose = placeNeonSign(owner, signs.cx[i]!, signs.cy[i]!, signs.cz[i]!, signs.nx[i]!, signs.nz[i]!);
+    const length = skyMath.hypot(pose.nx, pose.nz);
+    return { owner: `${trimMaterialOwnerSeed(owner)}:${owner.anchorV}`, x: pose.x, y: pose.y, z: pose.z,
+      nx: pose.nx / length, nz: pose.nz / length, width: signs.sw[i]!, height: signs.sh[i]!, mode: signs.mount[i]!.mode };
+  });
+  const reservations: TerraceBox[] = growWallBillboards(boards, displaySolids).map(board => ({
+    x: board.x, y: board.y, z: board.z, sx: board.width + 2, sy: board.height + 2, sz: 3,
+    headingRad: skyMath.atan2(-board.nz, board.nx),
+  }));
+  const fixtureSources = originals.flatMap<FixtureReservationSource>(solid => {
+    if (solid.sourceKind === SKYRIVER_COMPONENT_TOWER) {
+      const mass = masses[solid.sourceIndex]!;
+      return !mass.artBacking && (mass.layer ?? 0) <= 1 ? [{ role: 'wall' as const, solid }] : [];
+    }
+    const kind = trims.kind[solid.sourceIndex];
+    return kind === SKYRIVER_TRIM_GANTRY || kind === SKYRIVER_TRIM_SKYBRIDGE
+      || kind === SKYRIVER_TRIM_CANTILEVER || kind === SKYRIVER_TRIM_BALCONY ? [{ role: 'floor' as const, solid }] : [];
+  });
+  reservations.push(...deriveFixtureReservations(fixtureSources).map(value => value.box));
+  // Preserve the two existing roof campaigns and their floor hardware without render imports.
+  const pilot = CITY_TERRACE_PILOT_POLICIES[seed];
+  for (const host of hosts.filter(value => pilot?.excludedRoofHostIds.includes(value.solid.id))) {
+    const m = host.solid.matrix;
+    reservations.push({ x: m[12]!, y: host.solid.maxY + 130, z: m[14]!,
+      sx: skyMath.hypot(m[0]!, m[2]!) + 240, sy: 260, sz: skyMath.hypot(m[8]!, m[10]!) + 240,
+      headingRad: host.headingRad });
+  }
+  const routeBlocked = createCityRouteBlocker();
+  return { seed, sourceStart: trims.count + attachments.parts.length, hosts, profiles,
+    originals: [...originals, ...attachments.parts.map(part => encodePhysicalComponent({ ...part, sourceKind: SKYRIVER_COMPONENT_TRIM }))],
+    reservations, groundY: SKYRIVER_CITY_VOID_BASE_Y,
+    routeBlocked: box => routeBlocked(roofDetailBox(box.x, box.y, box.z, box.sx, box.sy, box.sz, box.headingRad)) };
+}
+
+/** One immutable physical terrace family, shared by fresh and cached consumers. */
+export function deriveCityTerraceFamily(layout: SkyriverCityLayout): CityTerraceFamily {
+  const cached = terraceCache.get(layout.seed);
+  if (cached !== undefined) return cached;
+  const result = deriveCityTerraces(cityTerraceInput(layout.seed, deriveBaseDrawnComponents(layout),
+    deriveCityMasses(layout), deriveCityTrims(layout), deriveNeonSigns(layout), deriveCityAttachmentFamily(layout), deriveTowerProfiles(layout)));
+  terraceCache.set(layout.seed, result);
+  return result;
+}
+
 /** Original rows remain a complete prefix. New boxes follow that prefix. */
 export function deriveDrawnComponents(layout: SkyriverCityLayout): readonly SkyriverDrawnComponent[] {
   const cached = completeComponentCache.get(layout.seed);
   if (cached !== undefined) return cached;
   const result = Object.freeze([...deriveBaseDrawnComponents(layout),
-    ...deriveCityAttachmentFamily(layout).parts.map(part => Object.freeze({
+    ...[...deriveCityAttachmentFamily(layout).parts, ...deriveCityTerraceFamily(layout).parts].map(part => Object.freeze({
       sourceKind: SKYRIVER_COMPONENT_TRIM, sourceIndex: part.sourceIndex,
       x: part.x, y: part.y, z: part.z, sx: part.sx, sy: part.sy, sz: part.sz, headingRad: part.headingRad }))]);
   completeComponentCache.set(layout.seed, result);
@@ -13394,6 +13475,7 @@ function composeDrawnComponents(
   heroes: readonly SkyriverHeroBlade[],
   heroBoxes: readonly RoofDetailObb[],
   attachments?: CityAttachmentFamily,
+  terraces?: CityTerraceFamily,
 ): readonly SkyriverDrawnComponent[] {
   const detailByTrimIndex = new Map(detailRecords.map((record) => [record.trimIndex, record] as const));
 
@@ -13441,6 +13523,10 @@ function composeDrawnComponents(
   }
 
   if (attachments !== undefined) for (const part of attachments.parts) out.push(Object.freeze({
+    sourceKind: SKYRIVER_COMPONENT_TRIM, sourceIndex: part.sourceIndex,
+    x: part.x, y: part.y, z: part.z, sx: part.sx, sy: part.sy, sz: part.sz, headingRad: part.headingRad,
+  }));
+  if (terraces !== undefined) for (const part of terraces.parts) out.push(Object.freeze({
     sourceKind: SKYRIVER_COMPONENT_TRIM, sourceIndex: part.sourceIndex,
     x: part.x, y: part.y, z: part.z, sx: part.sx, sy: part.sy, sz: part.sz, headingRad: part.headingRad,
   }));

@@ -1082,10 +1082,10 @@ describe('R23 smog records', () => {
 });
 
 describe('R23 post chain shape', () => {
-  it('replaces thirteen bloom draws with nine, at three levels', () => {
+  it('uses seven bloom draws at three levels', () => {
     expect(SKYRIVER_BLOOM_MIPS).toBe(3);
-    expect(SKYRIVER_BLOOM_DRAWS).toBe(1 + SKYRIVER_BLOOM_MIPS * 2 + 1 + 1);
-    expect(SKYRIVER_BLOOM_DRAWS).toBe(9);
+    expect(SKYRIVER_BLOOM_DRAWS).toBe(SKYRIVER_BLOOM_MIPS * 2 + 1);
+    expect(SKYRIVER_BLOOM_DRAWS).toBe(7);
     expect(SKYRIVER_LEGACY_BLOOM_MIPS).toBe(5);
     expect(SKYRIVER_LEGACY_BLOOM_DRAWS).toBe(1 + SKYRIVER_LEGACY_BLOOM_MIPS * 2 + 1 + 1);
     expect(SKYRIVER_LEGACY_BLOOM_DRAWS).toBe(13);
@@ -1100,15 +1100,15 @@ describe('R23 post chain shape', () => {
   });
 
   // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy
-  it('adds the staged high frame budget up to 31: an estimate the browser must confirm', () => {
+  it('adds the staged high frame budget up to 29: an estimate the browser must confirm', () => {
     // This is ARITHMETIC over the declared budget constants: 18 existing scene draws at high + 1
-    // smog + 2 volume + 9 bloom + 1 output = 31. It shows the budget is self-consistent and nothing
+    // smog + 2 volume + 7 bloom + 1 output = 29. It shows the budget is self-consistent and nothing
     // more. The acceptance evidence is `renderer.info.render.calls` from a real browser frame — a
     // sum of constants in node cannot count a draw a GPU made.
     const sceneDraws = 18;
     const smogDraws = 1;
     const total = sceneDraws + smogDraws + SKYRIVER_VOLUME_NORMAL_DRAWS + SKYRIVER_BLOOM_DRAWS + 1;
-    expect(total).toBe(31);
+    expect(total).toBe(29);
     expect(total).toBeLessThanOrEqual(32);
     // The legacy chain is exactly at the ceiling, which is why the bloom had to shrink.
     expect(sceneDraws + SKYRIVER_LEGACY_BLOOM_DRAWS + 1).toBe(32);

@@ -70,7 +70,7 @@ export function createMouseFlightPresentation(): MouseFlightPresentation {
         prevYaw = flight.yaw;
         dampedYaw = flight.yaw;
         dampedPitch = flight.pitch;
-        currentBank = flight.mode === 0 ? flight.roll : 0;
+        currentBank = flight.mode === 0 ? flight.roll - flight.evasionRoll : 0;
         dampedSpeed = flight.speed;
       }
 
@@ -79,7 +79,7 @@ export function createMouseFlightPresentation(): MouseFlightPresentation {
         prevYaw = flight.yaw;
         dampedYaw = flight.yaw;
         dampedPitch = flight.pitch;
-        currentBank = flight.roll;
+        currentBank = flight.roll - flight.evasionRoll;
         dampedSpeed = flight.speed;
         return {
           ...flight,
@@ -148,7 +148,7 @@ export function createMouseFlightPresentation(): MouseFlightPresentation {
 
       return {
         ...flight,
-        roll: flight.roll * (1 - freeWeight) + currentBank * freeWeight,
+        roll: (flight.roll - flight.evasionRoll) * (1 - freeWeight) + currentBank * freeWeight + flight.evasionRoll,
         cameraSpeedMps: dampedSpeed,
         cameraOrbitYaw,
         cameraOrbitPitch,

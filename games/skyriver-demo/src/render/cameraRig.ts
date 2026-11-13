@@ -373,7 +373,12 @@ function speedFactor(speed: number, boostT: number): number {
  */
 export function writeCameraPose(
   out: SkyriverCameraPoseScratch,
-  flight: SkyriverFlight & { readonly cameraFreeFlightWeight?: number; readonly cameraSpeedMps?: number },
+  flight: SkyriverFlight & {
+    readonly cameraFreeFlightWeight?: number;
+    readonly cameraSpeedMps?: number;
+    readonly roll?: number;
+    readonly evasionRoll?: number;
+  },
   camera: SkyriverCamera,
   effects: SkyriverCameraEffects,
   authority: SkyriverCameraAuthority,
@@ -484,7 +489,7 @@ export function writeCameraPose(
       ? CHASE_LOOK_DOWN_M
       : CHASE_LOOK_DOWN_AUTOPILOT_M + (CHASE_LOOK_DOWN_M - CHASE_LOOK_DOWN_AUTOPILOT_M) * freeFlightWeight;
   out.target.y = flight.y + boomY * CHASE_LOOK_AHEAD_M - lookDown + climbLift;
-  const rollTurns = (flight as { roll?: number }).roll ?? 0;
+  const rollTurns = (flight.roll ?? 0) - (flight.evasionRoll ?? 0);
   out.roll = rollTurns * TURNS_TO_RADIANS * CHASE_BANK_FOLLOW;
   out.target.z = flight.z + boomZ * CHASE_LOOK_AHEAD_M;
 

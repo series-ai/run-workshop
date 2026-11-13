@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { InstancedBufferGeometry, Mesh } from 'three';
+import { createSkyriverTraffic, TRAFFIC_QUALITY_TIERS } from '../src/render/traffic';
+import type { SkyriverTraffic } from '../src/render/trafficTypes';
+
+function getImpostorMesh(traffic: SkyriverTraffic): Mesh {
+  const mesh = traffic.objects.find(obj => obj.name === 'skyriver.traffic.impostors');
+  if (!(mesh instanceof Mesh) || !(mesh.geometry instanceof InstancedBufferGeometry)) {
+    throw new Error('Impostor mesh missing or invalid');
+  }
+  return mesh;
+}
+
+describe('tierImpostorScaling (Task T3)', () => {
+  it('scales active impostor instance counts across quality steps with constant buffer capacity', () => {
+    const traffic = createSkyriverTraffic({
+      seed: 424242,
+      quality: { ...TRAFFIC_QUALITY_TIERS.high, totalImpostors: 106000 },
+      maxCarCount: 2400,
+      maxThrusterBudget: 2400,
+      maxImpostors: 106000,
+      cityWebCount: 0,
+    });
+
+    const mesh = getImpostorMesh(traffic);
+    const geom = mesh.geometry as InstancedBufferGeometry;
+    const poseAttr = geom.getAttribute('aTwinPose');
+    const initialPoseBuffer = poseAttr.array.buffer;
+    expect(poseAttr.count).toBe(106000);
+
+    const steps = [
+      { step: 'high', total: 106000 },
+      { step: 'high-balanced', total: 60000 },
+      { step: 'medium-high', total: 50000 },
+      { step: 'medium', total: 40000 },
+      { step: 'low-plus', total: 28000 },
+      { step: 'low', total: 18000 },
+    ];
+
+    let t = 10;
+    const dummyCam = { x: 0, y: 1500, z: 0 };
+
+    for (const { total } of steps) {
+      traffic.setQuality({ ...TRAFFIC_QUALITY_TIERS.high, totalImpostors: total });
+      // Impostor crossfade duration is 1.2s (IMPOSTOR_TIER_FADE_S).
+      // Advance by 1.3s and run 2 frames to settle the transition.
+      t += 0.05;
+      traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+      t += 1.3;
+      traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+
+      // After transition settles, drawn impostors match target
+      expect(geom.instanceCount).toBe(total);
+      expect(traffic.stats().impostors).toBe(total);
+      // Buffer array was never re-allocated
+      expect(geom.getAttribute('aTwinPose').array.buffer).toBe(initialPoseBuffer);
+    }
+
+    // Verify fallback when totalImpostors is undefined
+    traffic.setQuality(TRAFFIC_QUALITY_TIERS.low);
+    t += 0.05;
+    traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+    t += 1.3;
+    traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+    expect(geom.instanceCount).toBe(2400 + TRAFFIC_QUALITY_TIERS.low.impostors);
+
+    // Verify setImpostorCount override takes precedence
+    traffic.setImpostorCount(5000);
+    t += 0.05;
+    traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+    t += 1.3;
+    traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+    expect(geom.instanceCount).toBe(5000);
+
+    // Clear override restores quality tier count
+    traffic.setImpostorCount(null);
+    t += 0.05;
+    traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+    t += 1.3;
+    traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+    expect(geom.instanceCount).toBe(2400 + TRAFFIC_QUALITY_TIERS.low.impostors);
+
+    // Rejection of invalid totalImpostors
+    expect(() => traffic.setQuality({ ...TRAFFIC_QUALITY_TIERS.low, totalImpostors: -5 })).toThrow();
+    expect(() => traffic.setQuality({ ...TRAFFIC_QUALITY_TIERS.low, totalImpostors: NaN })).toThrow();
+
+    traffic.dispose();
+  });
+});

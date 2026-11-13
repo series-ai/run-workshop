@@ -56,6 +56,16 @@ Run the full `npm test` suite before you merge a traffic change. Run
 `npm run typecheck` and `npm run build`. Regenerate both sealed snapshots
 after source changes. Keep browser evidence outside Git.
 
+See [High quality performance](docs/performance72.html) for the seven-draw bloom
+pass, traffic work changes, and the 72 fps measurement limits.
+
+## Avatar system
+
+Follow the [avatar reuse contract](docs/avatar-system.html) when the accepted
+Jack and Jill study enters the game. Keep avatar data, the Three.js adapter,
+CC0 asset packs, and game behavior separate. The game and workshop must use
+the same runtime. Keep the module suitable for later use in other games.
+
 ## Vehicle design kit
 
 Read the [vehicle design guide](docs/vehicle-design-language.html) for the shared
@@ -207,3 +217,54 @@ check includes all final signs and complete hologram drift. It protects views
 within 35 degrees horizontally and 25 degrees vertically against boards up to
 100 metres in front of the wall. Labels move within valid faces when needed.
 The physical sign and city rows remain unchanged.
+
+
+## Player and traffic evasion
+
+The player and nearby traffic share one 30 Hz motion coordinator. It plans
+local groups at 10 Hz. One spatial transaction builds a shared trajectory
+table and conflict graph. It can retain 128 nearby sources and control
+16 traffic vehicles. Each vehicle keeps its own checked target and start tick.
+Nearby NPCs can make room for each other while the player stays on course.
+
+The planner first tries NPC movement with no player offset. If that is not
+clear, it can use a 2, 4, or 8 m player burst. The short pulse has a separate
+bank curve. NPCs keep their slower 4.6-second departure and return. Both paths
+pass relative swept vehicle checks and actual city collision checks.
+
+The player returns to the current route or pilot course. Directional pilot
+input prevents a new player assist. An active smooth pulse can finish while
+the pilot turns. The pilot owns forward speed, brake, and boost. Avoidance
+does not set a lower forward speed. Incomplete coverage rejects a new plan.
+A last-moment pilot turn can still make vehicle contact unavoidable.
+
+Pause, Back, and Step retain accepted motion, body bank, and wake history.
+Checkpoint version 5 stores NPC-only and player-assisted activity separately.
+It also stores the player bank direction. It rejects older checkpoint versions.
+Scratch tables and diagnostics do not supply decision history after restore.
+
+Each planning transaction permits at most 65,536 safety segment checks. If it
+reaches that limit, it rejects new targets and keeps accepted motion active.
+Graph expansion reuses exact checks for the same source pairs. Conservative
+time-block bounds reject distant pairs before exact segment checks.
+
+An NPC contact that already exists cannot block an unrelated response. The
+planner can retain that contact only when the new path does not make it worse.
+An approaching vehicle that starts clear still requires full clearance.
+The planner records future conflicts between fixed paths. Such a conflict
+cannot cancel a response on a different path. Near-tick guards remain active.
+
+Native source samplers prepare immutable flow records once. Position-only
+queries skip unused path slopes. The renderer caches camera planes and local
+wing anchors. These changes preserve submitted data and motion evidence.
+
+The read-only `session.sharedTrafficEvidence()` hook returns the last planning
+and near-tick guard counters. It does not run a query. The records include
+pre-filter visits, source evaluations, capacity status, and solver work.
+
+Open `?debug=1&evasionEvidence=head-on` for a fixed traffic test. The other
+scenario values are `crossing` and `overtake`. The session configuration stores
+the scenario. These tests use the real city and vehicle reach. They pause at
+150 ticks. Ordinary sessions use ambient traffic.
+
+Roof POIs and physical admission: [city roof places](docs/city-terraces.html). The club and quiet court use original tower roofs. They add no platform slabs.

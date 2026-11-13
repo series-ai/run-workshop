@@ -58,6 +58,7 @@ import {
 import {
   type SkyriverProjection,
   createSkyriverRuntime,
+  SKYRIVER_CHECKPOINT_MAX_BYTES,
   decodeSkyriverState,
   encodeSkyriverState,
   skyriverChecksumBytes,
@@ -132,7 +133,7 @@ describe('skyriver identity and session config (T2, plan Design "Identity & sess
     expect(first.identity.tickRate).toBe(SKYRIVER_TICK_RATE);
     expect(first.identity).toStrictEqual(second.identity);
     expect([...first.sessionConfigBytes]).toStrictEqual([...second.sessionConfigBytes]);
-    expect(decodeSkyriverSessionConfig(first.sessionConfigBytes)).toStrictEqual({ seed: 7, startMode: 'freefly' });
+    expect(decodeSkyriverSessionConfig(first.sessionConfigBytes)).toStrictEqual({ seed: 7, startMode: 'freefly', evasionScenario: 'ambient' });
     // The adapter rejects a state-report identity; the custom transfer path must not set the domain.
     expect(first.identity.stateDigestDomain).toBeUndefined();
   });
@@ -335,7 +336,9 @@ describe('skyriver checkpoint codec', () => {
     expect(state.eventSeq.emitted).toBeGreaterThan(0);
 
     const bytes = encodeSkyriverState(state);
-    expect(bytes.byteLength).toBeLessThanOrEqual(1380);
+    expect(SKYRIVER_CHECKPOINT_MAX_BYTES).toBe(8192);
+    expect(bytes.byteLength).toBeLessThanOrEqual(3072);
+    expect(bytes.byteLength).toBeLessThanOrEqual(SKYRIVER_CHECKPOINT_MAX_BYTES);
     const hydrated = decodeSkyriverState(state.tick, bytes);
 
     expect(hydrated).toStrictEqual(state);
@@ -372,6 +375,9 @@ describe('skyriver checkpoint codec', () => {
     const wrongMagic = bytes.slice();
     wrongMagic[0] = (wrongMagic[0]! ^ 0xff) & 0xff;
     expect(() => decodeSkyriverState(0, wrongMagic)).toThrow(/SKYRIVER_CHECKPOINT_INVALID/u);
+    const historicalVersion = bytes.slice();
+    new DataView(historicalVersion.buffer, historicalVersion.byteOffset, historicalVersion.byteLength).setUint16(4, 3, false);
+    expect(() => decodeSkyriverState(0, historicalVersion)).toThrow('SKYRIVER_CHECKPOINT_INVALID: version');
     expect(() => decodeSkyriverState(9, bytes)).toThrow(/SKYRIVER_CHECKPOINT_FRAME_MISMATCH/u);
     expect(() => decodeSkyriverState(0, bytes.slice(0, 11))).toThrow(/SKYRIVER_CHECKPOINT_INVALID/u);
   });
@@ -582,7 +588,7 @@ describe('D2/D3 successor: physical skyriver sim semantics', () => {
     expect(finalState.eventSeq.recent.length).toBeLessThanOrEqual(MAX_EVENT_HISTORY);
     expect(finalState.eventSeq.emitted).toBeGreaterThan(MAX_EVENT_HISTORY);
     expect(encodeSkyriverState(finalState).byteLength).toBe(sizeAfterWarmup);
-    expect(sizeAfterWarmup).toBeLessThanOrEqual(1380);
+    expect(sizeAfterWarmup).toBeLessThanOrEqual(SKYRIVER_CHECKPOINT_MAX_BYTES);
     expect(finalState.contactPath.length).toBeLessThanOrEqual(MAX_CONTACT_PATH);
     expect(decodeSkyriverState(finalState.tick, encodeSkyriverState(finalState))).toStrictEqual(finalState);
 

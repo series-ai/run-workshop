@@ -56,6 +56,7 @@ import type {
 } from '@series-inc/rundot-syncplay';
 
 import { createSkyriverIdentity } from './identity';
+import type { EvasionEvidenceScenario } from './evasionEvidence';
 import {
   SKYRIVER_NEUTRAL_INPUT,
   createSkyriverInputHelpers,
@@ -66,7 +67,9 @@ import {
   type SkyriverInputHelpers,
 } from './input';
 import type { SkyriverProjection } from './runtime';
+import type { PlayerEvasionPose } from './playerEvasion';
 import { createSkyriverRuntime } from './runtime';
+import { EMPTY_SHARED_TRAFFIC_EVIDENCE, type SharedTrafficEvidence } from './playerEvasion';
 import {
   type SkyriverCamera,
   type SkyriverFlight,
@@ -112,6 +115,8 @@ export interface SkyriverRenderState {
   readonly current: SkyriverProjection;
   /** Interpolated shuttle state. Presentation only — never fed back into the sim. */
   readonly flight: SkyriverFlight;
+  /** Accepted player and traffic maneuver, interpolated for this frame. */
+  readonly evasion: PlayerEvasionPose;
   /** Interpolated orbit offsets. */
   readonly camera: SkyriverCamera;
   readonly localSlot: number;
@@ -122,6 +127,7 @@ export type SkyriverRunner = SyncplayRunner<SkyriverInput, SkyriverRenderState, 
 
 /** Everything main.ts and T6 need to drive one session. */
 export interface SkyriverRunnerSession {
+  sharedTrafficEvidence(): SharedTrafficEvidence;
   readonly runner: SkyriverRunner;
   readonly seed: number;
   readonly startMode: SkyriverStartMode;
@@ -272,8 +278,9 @@ export function skyriverPresentationEvents(
 export function createSkyriverRunnerSession(
   seed: number,
   startMode: SkyriverStartMode,
+  evasionScenario: EvasionEvidenceScenario = 'ambient',
 ): SkyriverRunnerSession {
-  const { identity, sessionConfigBytes } = createSkyriverIdentity(seed, startMode);
+  const { identity, sessionConfigBytes } = createSkyriverIdentity(seed, startMode, evasionScenario);
   const input = createSkyriverInputHelpers();
 
   // Pulse and held state. Per-device, never checksummed (input.ts).
@@ -287,6 +294,7 @@ export function createSkyriverRunnerSession(
   let liftAxis = 0;
   let paused = false;
   let started = false;
+  let sharedTrafficReader: (() => SharedTrafficEvidence) | null = null;
 
   /**
    * One tick's input. Called once per simulated local frame (dist/runner.js:918-926), so draining
@@ -329,6 +337,7 @@ export function createSkyriverRunnerSession(
       runtime: createSkyriverRuntime({
         identity: runtimeIdentity,
         sessionConfigBytes: runtimeConfigBytes,
+        onSharedTrafficEvidenceReader: reader => { sharedTrafficReader = reader; },
       }),
       // Borrowed: the adapter holds only frozen JS state, so there is nothing to release.
       dispose: () => undefined,
@@ -345,6 +354,7 @@ export function createSkyriverRunnerSession(
         previous: projection,
         current: projection,
         flight: projection.flight,
+        evasion: projection.evasion,
         camera: projection.camera,
         localSlot: context.localSlot,
         status: context.status,
@@ -357,6 +367,7 @@ export function createSkyriverRunnerSession(
           previous: previous.current,
           current: current.current,
           flight: blended.flight,
+          evasion: blended.evasion,
           camera: blended.camera,
           localSlot: current.localSlot,
           status: current.status,
@@ -383,6 +394,7 @@ export function createSkyriverRunnerSession(
     seed,
     startMode,
     input,
+    sharedTrafficEvidence: () => sharedTrafficReader?.() ?? EMPTY_SHARED_TRAFFIC_EVIDENCE,
 
     async start(): Promise<void> {
       if (started) fail('SKYRIVER_SESSION_ALREADY_STARTED');

@@ -29,7 +29,7 @@ import {
   SKYRIVER_EVENT_SHIELD_PULSE,
   type SkyriverState,
 } from '../src/sim/systems';
-import { encodeSkyriverState, decodeSkyriverState, projectSkyriverState } from '../src/sim/runtime';
+import { SKYRIVER_CHECKPOINT_MAX_BYTES, encodeSkyriverState, decodeSkyriverState, projectSkyriverState } from '../src/sim/runtime';
 import { SKYRIVER_NEUTRAL_INPUT, quantizeAxis, type SkyriverInput } from '../src/sim/input';
 import { createFlightPresenter } from '../src/render/flightPresentation';
 import { interpolateSkyriverFlight } from '../src/sim/session';
@@ -274,7 +274,7 @@ describe('Contact Determinism Invariant (D2)', () => {
     const contactState = states[contactTick]!;
 
     const bytes = encodeSkyriverState(contactState);
-    expect(bytes.byteLength).toBeLessThanOrEqual(1380);
+    expect(bytes.byteLength).toBeLessThanOrEqual(SKYRIVER_CHECKPOINT_MAX_BYTES);
 
     const hydrated = decodeSkyriverState(contactTick, bytes);
     expect(hydrated).toEqual(contactState);
@@ -302,7 +302,7 @@ describe('Contact Determinism Invariant (D2)', () => {
       expect(state.eventSeq.emitted).toBe(tick);
       expect(nearestDrawnBox(boxes, state.flight).gapM - FLYER_COLLISION_RADIUS_M).toBeGreaterThanOrEqual(-1e-5);
       const bytes = encodeSkyriverState(state);
-      expect(bytes.byteLength).toBeLessThanOrEqual(1380);
+      expect(bytes.byteLength).toBeLessThanOrEqual(SKYRIVER_CHECKPOINT_MAX_BYTES);
       const restored = decodeSkyriverState(state.tick, bytes);
       expect(restored).toEqual(state);
       expect(encodeSkyriverState(restored)).toEqual(bytes);

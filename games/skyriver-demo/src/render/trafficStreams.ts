@@ -1,3 +1,4 @@
+import { trafficMath as Math } from '../world/trafficMath';
 /**
  * @file trafficStreams.ts — the traffic streams (R11) as one shared, seed-owned render model, and
  * the R18 GPU impostor cars.
@@ -1158,6 +1159,43 @@ export function newCanyonPose(): CanyonPose {
   return { x: 0, y: 0, dxdv: 0, dydv: 0, xRate: 0, yRate: 0, arcM: 0, lap: 0, wrappedM: 0, hopWeight: 0, branchWeight: 0 };
 }
 
+interface PreparedCanyonRow {
+  readonly rowLat: number;
+  readonly rowVert: number;
+  readonly scatterLat: number;
+  readonly scatterVert: number;
+  readonly forks: readonly Fork[];
+}
+
+export interface PreparedCanyonGeometry {
+  readonly a: PreparedCanyonRow;
+  readonly b: PreparedCanyonRow;
+}
+
+const NO_PREPARED_FORKS: readonly Fork[] = Object.freeze([]);
+
+/** Prepare the fixed row geometry for one immutable source. */
+export function prepareCanyonGeometry(
+  model: RenderTrafficModel, flow: FlowSample, row: number, appearanceSeed: number,
+): PreparedCanyonGeometry {
+  function prepare(bakedRow: number): PreparedCanyonRow {
+    const path = pathOfBakedRow(bakedRow);
+    const st = model.streams[path]!;
+    const spacing = st.widthM / Math.max(1, st.rows - 1);
+    const rowIndex = Math.min(st.rows - 1, Math.floor(row * st.rows));
+    const rowLat = (rowIndex - (st.rows - 1) / 2) * spacing + (appearanceSeed - 0.5) * spacing * 0.6;
+    const rowVert = rowIndex % 2 === 0 ? -3 : 3;
+    const scatterLat = (flow.scatterRow - 0.5) * st.widthM;
+    const scatterVert = (flow.scatterRow - 0.5) * 6;
+    const forks = path < FORK_STREAM_COUNT && flow.forkBits !== 0
+      ? model.forks[path]!.filter((_, index) => ((flow.forkBits >> index) & 1) !== 0)
+      : NO_PREPARED_FORKS;
+    return { rowLat, rowVert, scatterLat, scatterVert, forks };
+  }
+  const a = prepare(flow.bakedRowA);
+  return { a, b: flow.bakedRowB === flow.bakedRowA ? a : prepare(flow.bakedRowB) };
+}
+
 interface RowOffset {
   lat: number;
   vert: number;
@@ -1185,32 +1223,44 @@ function evaluatePathOffset(
   wrappedM: number,
   f: number,
   out: RowOffset,
+  direction = true,
+  prepared?: PreparedCanyonRow,
 ): void {
   sampleStreamPath(model.table, bakedRow, f, pathScratch);
-  const path = pathOfBakedRow(bakedRow);
-  const st = model.streams[path]!;
-  const spacing = st.widthM / Math.max(1, st.rows - 1);
-  const rowIndex = Math.min(st.rows - 1, Math.floor(row * st.rows));
-  const rowLat = (rowIndex - (st.rows - 1) / 2) * spacing + (appearanceSeed - 0.5) * spacing * 0.6;
-  const rowVert = rowIndex % 2 === 0 ? -3 : 3;
-  const scatterLat = (scatterRow - 0.5) * st.widthM;
-  const scatterVert = (scatterRow - 0.5) * 6;
+  let rowLat: number, rowVert: number, scatterLat: number, scatterVert: number;
+  let forks: readonly Fork[];
+  if (prepared === undefined) {
+    const path = pathOfBakedRow(bakedRow);
+    const st = model.streams[path]!;
+    const spacing = st.widthM / Math.max(1, st.rows - 1);
+    const rowIndex = Math.min(st.rows - 1, Math.floor(row * st.rows));
+    rowLat = (rowIndex - (st.rows - 1) / 2) * spacing + (appearanceSeed - 0.5) * spacing * 0.6;
+    rowVert = rowIndex % 2 === 0 ? -3 : 3;
+    scatterLat = (scatterRow - 0.5) * st.widthM;
+    scatterVert = (scatterRow - 0.5) * 6;
+    forks = path < FORK_STREAM_COUNT && forkBits !== 0 ? model.forks[path]! : NO_PREPARED_FORKS;
+  } else {
+    rowLat = prepared.rowLat; rowVert = prepared.rowVert;
+    scatterLat = prepared.scatterLat; scatterVert = prepared.scatterVert;
+    forks = prepared.forks;
+  }
   let bump = 0;
   let rate = 0;
-  if (path < FORK_STREAM_COUNT && forkBits !== 0) {
-    const forks = model.forks[path]!;
+  if (forks.length !== 0) {
     for (let f0 = 0; f0 < forks.length; f0 += 1) {
-      if (((forkBits >> f0) & 1) === 0) continue;
+      if (prepared === undefined && ((forkBits >> f0) & 1) === 0) continue;
       const fork = forks[f0]!;
       const d = wrapArc(wrappedM - fork.startM);
       bump += forkBump(d, fork.lengthM, fork.rampM);
-      rate += forkBumpRate(d, fork.lengthM, fork.rampM);
+      if (direction) rate += forkBumpRate(d, fork.lengthM, fork.rampM);
     }
   }
   out.lat = pathScratch.cx + rowLat + (scatterLat - rowLat) * bump;
   out.vert = pathScratch.cy + rowVert + (scatterVert - rowVert) * bump;
-  out.dlat = pathScratch.sx + (scatterLat - rowLat) * rate;
-  out.dvert = pathScratch.sy + (scatterVert - rowVert) * rate;
+  if (direction) {
+    out.dlat = pathScratch.sx + (scatterLat - rowLat) * rate;
+    out.dvert = pathScratch.sy + (scatterVert - rowVert) * rate;
+  }
   out.weight = bump;
 }
 
@@ -1229,8 +1279,9 @@ export function evaluateCanyonPose(
   appearanceSeed: number,
   row: number,
   out: CanyonPose,
+  prepared?: PreparedCanyonGeometry,
 ): void {
-  writeCanyonPosition(model, flow, arcM, timeS, phase, appearanceSeed, row, out, out);
+  writeCanyonPosition(model, flow, arcM, timeS, phase, appearanceSeed, row, out, out, prepared);
 }
 
 function writeCanyonPosition(
@@ -1243,6 +1294,7 @@ function writeCanyonPosition(
   row: number,
   out: Pick<CanyonPose, 'x' | 'y' | 'wrappedM'>,
   directionOut: CanyonPose | null,
+  prepared?: PreparedCanyonGeometry,
 ): void {
   const lap = Math.floor(arcM / L);
   const wrappedM = arcM - lap * L;
@@ -1254,7 +1306,7 @@ function writeCanyonPosition(
   const even = lap % 2 === 0;
   const w = even ? s : 1 - s;
 
-  evaluatePathOffset(model, flow.bakedRowA, flow.forkBits, row, appearanceSeed, flow.scatterRow, wrappedM, f, offsetA);
+  evaluatePathOffset(model, flow.bakedRowA, flow.forkBits, row, appearanceSeed, flow.scatterRow, wrappedM, f, offsetA, directionOut !== null, prepared?.a);
   if (flow.bakedRowB === flow.bakedRowA) {
     offsetB.lat = offsetA.lat;
     offsetB.vert = offsetA.vert;
@@ -1262,7 +1314,7 @@ function writeCanyonPosition(
     offsetB.dvert = offsetA.dvert;
     offsetB.weight = offsetA.weight;
   } else {
-    evaluatePathOffset(model, flow.bakedRowB, flow.forkBits, row, appearanceSeed, flow.scatterRow, wrappedM, f, offsetB);
+    evaluatePathOffset(model, flow.bakedRowB, flow.forkBits, row, appearanceSeed, flow.scatterRow, wrappedM, f, offsetB, directionOut !== null, prepared?.b);
   }
 
   const passArg = TAU * (timeS / flow.passPeriodS + phase);
@@ -1771,6 +1823,8 @@ function writeImpostorWorldPosition(
   t: number,
   out: ImpostorWorldPoint,
   directionOut: ImpostorPose | null,
+  preparedFlow?: FlowSample,
+  preparedGeometry?: PreparedCanyonGeometry,
 ): void {
   const model = renderTrafficModel(attrs.seed);
   const k = attrs.streamArcPhaseSeed[i * 4]!;
@@ -1821,11 +1875,12 @@ function writeImpostorWorldPosition(
     directionOut.dy = 0;
     return;
   }
-  flowFromAttributes(attrs, i, k, mirrorFlow);
-  const direction = mirrorFlow.direction;
-  const arcM = arc * L + direction * mirrorFlow.effectiveMps * t;
-  writeCanyonPosition(model, mirrorFlow, arcM, t, phase, seed, row, mirrorPose,
-    directionOut === null ? null : mirrorPose);
+  const sourceFlow = preparedFlow ?? mirrorFlow;
+  if (preparedFlow === undefined) flowFromAttributes(attrs, i, k, sourceFlow);
+  const direction = sourceFlow.direction;
+  const arcM = arc * L + direction * sourceFlow.effectiveMps * t;
+  writeCanyonPosition(model, sourceFlow, arcM, t, phase, seed, row, mirrorPose,
+    directionOut === null ? null : mirrorPose, preparedGeometry);
   const x = clamp(mirrorPose.x, -STREAM_CORRIDOR_HALF_M, STREAM_CORRIDOR_HALF_M);
   sampleWarpRow(model.table, mirrorPose.wrappedM / STREAM_PATH_STEP_M, mirrorWarp);
   // Canyon (x across, v along) -> world: centre + x * (cos h, -sin h); along = (sin h, cos h).
@@ -1833,7 +1888,7 @@ function writeImpostorWorldPosition(
   out.y = mirrorPose.y;
   out.z = mirrorWarp.z - x * mirrorWarp.sin;
   if (directionOut === null) return;
-  const along = direction * mirrorFlow.effectiveMps;
+  const along = direction * sourceFlow.effectiveMps;
   const across = mirrorPose.dxdv * along + mirrorPose.xRate;
   const up = mirrorPose.dydv * along + mirrorPose.yRate;
   const wx = along * mirrorWarp.sin + across * mirrorWarp.cos;
@@ -1983,4 +2038,21 @@ export function impostorFlow(attrs: ImpostorAttributes, i: number, t: number, ou
     bakedRowB: flow.bakedRowB,
   };
   return report;
+}
+
+/** Read positions from attributes that the source owner keeps immutable. */
+export function createImmutableImpostorWorldReader(attrs: ImpostorAttributes) {
+  const records: ({ flow: FlowSample; geometry: PreparedCanyonGeometry } | undefined)[] = new Array(attrs.count);
+  const model = renderTrafficModel(attrs.seed);
+  return (i: number, t: number, out: ImpostorWorldPoint): void => {
+    const k = attrs.streamArcPhaseSeed[i * 4]!;
+    let record = records[i];
+    if (k < IMPOSTOR_PATHS.length && record === undefined) {
+      const flow = newFlowSample();
+      flowFromAttributes(attrs, i, k, flow);
+      record = { flow, geometry: prepareCanyonGeometry(model, flow, attrs.row[i]!, attrs.streamArcPhaseSeed[i * 4 + 3]!) };
+      records[i] = record;
+    }
+    writeImpostorWorldPosition(attrs, i, t, out, null, record?.flow, record?.geometry);
+  };
 }

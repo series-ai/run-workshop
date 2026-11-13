@@ -8,7 +8,7 @@ import type { SkyriverQualitySettings, SkyriverQualityTier } from '../src/render
 import { deriveCityLayout } from '../src/sim/derive';
 import { createArchitecturalDetailGeometry } from '../src/render/architecturalDetails';
 import { SkyriverLightFixtures } from '../src/render/lightFixtures';
-import { deriveCityAttachmentFamily, SKYRIVER_COMPONENT_TRIM } from '../src/world/cityGeometry';
+import { deriveCityAttachmentFamily, deriveCityTerraceFamily, SKYRIVER_COMPONENT_TRIM } from '../src/world/cityGeometry';
 
 function atmosphereScene(seed = 424242) {
   // This renderer boundary supplies depth uniforms. It does not claim GPU output.
@@ -346,13 +346,17 @@ describe('volumetric light fixtures', () => {
   it.each([424242, 0, 4294967295])('preserves all five original fixture placements after structural additions at seed %i', seed => {
     const layout = presentCityLayout(deriveCityLayout(seed));
     const attachments = deriveCityAttachmentFamily(layout);
+    const terraces = deriveCityTerraceFamily(layout);
     const originalBoxes = Object.freeze(layout.boxes.filter(solid => solid.sourceKind !== SKYRIVER_COMPONENT_TRIM
       || solid.sourceIndex < attachments.sourceStart));
     const addedBoxes = layout.boxes.filter(solid => solid.sourceKind === SKYRIVER_COMPONENT_TRIM
       && solid.sourceIndex >= attachments.sourceStart);
     expect(originalBoxes.length, 'complete original physical population').toBeGreaterThan(22000);
     expect(attachments.parts.length, 'real structural addition population').toBeGreaterThan(0);
-    expect(addedBoxes.map(solid => solid.sourceIndex)).toEqual(attachments.parts.map(part => part.sourceIndex));
+    expect(addedBoxes.map(solid => solid.sourceIndex)).toEqual([
+      ...attachments.parts.map(part => part.sourceIndex),
+      ...terraces.parts.map(part => part.sourceIndex),
+    ]);
     expect(originalBoxes.length + addedBoxes.length).toBe(layout.boxes.length);
     let original: SkyriverLightFixtures | undefined;
     let complete: SkyriverLightFixtures | undefined;

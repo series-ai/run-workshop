@@ -22,6 +22,7 @@ import {
   type SkyriverState,
 } from './systemsCore';
 import type { SkyriverProjection } from './runtime';
+import { interpolatePlayerEvasion, type PlayerEvasionPose } from './playerEvasion';
 
 export {
   interpolatePeriodicRenderNumber,
@@ -66,6 +67,7 @@ export function projectSkyriverState(state: SkyriverState, previous: SkyriverSta
     // Shared by reference: both branches are frozen, so the renderer cannot disturb the simulation.
     flight: state.flight,
     camera: state.camera,
+    evasion: state.evasion,
     // The corners this tick's motion actually turned at. Shared by reference; already frozen.
     contactPath: state.contactPath,
     // Canonical: a tick with no safe swept polyline is drawn at its own pose.
@@ -172,11 +174,11 @@ export function interpolateSkyriverFlight(
   previous: SkyriverProjection,
   current: SkyriverProjection,
   alpha: number,
-): { readonly flight: SkyriverFlight; readonly camera: SkyriverCamera; readonly alpha: number } {
+): { readonly flight: SkyriverFlight; readonly camera: SkyriverCamera; readonly evasion: PlayerEvasionPose; readonly alpha: number } {
   const clampedAlpha = alpha <= 0 ? 0 : alpha >= 1 ? 1 : alpha;
   // A snapped tick has no checked polyline and no checked chord, so it is drawn at its own pose.
   if (current.tick - previous.tick !== 1 || clampedAlpha === 0 || current.contactSnap) {
-    return { flight: current.flight, camera: current.camera, alpha: 0 };
+    return { flight: current.flight, camera: current.camera, evasion: current.evasion, alpha: 0 };
   }
 
   const from = previous.flight;
@@ -195,6 +197,7 @@ export function interpolateSkyriverFlight(
 
   return {
     alpha: clampedAlpha,
+    evasion: interpolatePlayerEvasion(previous.evasion, current.evasion, clampedAlpha),
     flight: {
       x: pathScratch.x,
       y: pathScratch.y,

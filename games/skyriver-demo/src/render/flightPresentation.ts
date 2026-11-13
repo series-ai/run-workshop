@@ -1,22 +1,9 @@
 /**
- * @file flightPresentation.ts — where the shuttle is *drawn*, as a pure function of the sim state.
+ * @file flightPresentation.ts — Draw the accepted world pose from simulation state.
  *
- * T6R P0 "camera escapes the chasm". The sim's seeded autopilot ring (systems.ts deriveFlightPath)
- * is a ~200 m circle whose 24 waypoints alternate between ~330 m and ~1130 m altitude, often only
- * 50-100 m apart horizontally. Followed literally, the shuttle yo-yos at the 54-degree pitch limit
- * and spends half of every loop pointed across the canyon at a wall. systems.ts is frozen (it is a
- * hashed sim source), so the canyon run is a presentation mapping instead:
- *
- *   Autopilot — a pure tick-based arc runs at 70% of the old 150 m/s cruise presentation rate. The
- *   sim still owns its ring pose and speed. The draw route uses tick and alpha, so new presenters,
- *   rollback, and lap wrap agree.
- *
- *   Free flight — the sim pose is drawn as is. A 75-tick blend joins the frozen autopilot route to
- *   the sim ring pose. A second 75-tick blend joins a free-flight pose back to the clock route.
- *
- * The runner's per-tick mode events store source poses by tick, even when the display skips frames.
- * A caller-owned timeline epoch clears those records when the runner replaces its history. A restore
- * inside a transition still lacks its source event because the projection has no transition history.
+ * The simulation flies the world route in both modes. Presentation adds the normal turn bank,
+ * canonical evasion roll, boost effects and landmark framing. Accepted history supplies wake
+ * positions and evasion roll. A timeline epoch resets boost observations after history changes.
  */
 import type { SkyriverRenderState } from '../sim/session';
 import {
@@ -96,9 +83,11 @@ if (ROUTE_MAX_ALTITUDE_M > SKYRIVER_ROOFLINE_MIN_M - 200) {
   throw new Error('SKYRIVER_ROUTE_ABOVE_ROOFLINE');
 }
 
-/** The drawn pose: a SkyriverFlight (so cameraRig consumes it unchanged) plus a cosmetic roll. */
+/** The drawn pose with turn bank and accepted evasion roll, both in turns. */
 export interface PresentedFlight extends SkyriverFlight {
   readonly roll: number;
+  /** Accepted evasion roll in turns. The camera excludes this part of the body roll. */
+  readonly evasionRoll: number;
   /**
    * T7: 0..1 boost drama level for the camera (FOV widen, shake). Ramps in over the first 0.4 s of
    * boost, and eases out over BOOST_RELEASE_TICKS after the sim drops boostT to 0 on release.
@@ -135,6 +124,8 @@ export interface ShuttleWakePose {
   readonly yaw: number;
   readonly pitch: number;
   readonly roll: number;
+  /** Evasion roll in turns. Route-only wake callers can omit it. */
+  readonly evasionRoll?: number;
   readonly mode: number;
   readonly boostVisual: number;
   readonly canyonV: number;
@@ -258,7 +249,7 @@ function writeWingPair(
   }
 }
 
-/** Past bank is derived from accepted heading. The current rendered bank is welded at the root. */
+/** Past turn bank is derived from accepted heading. Evasion roll comes from accepted state. */
 function acceptedBank(state: SkyriverRenderState, out: WorldWakeSamples): number {
   const flight = state.current.flight, weight = Math.max(0, Math.min(1, flight.freeWeight));
   if(weight<1)autopilotTrackPose(flight.routeU, out.track);
@@ -277,7 +268,7 @@ function sampleAcceptedWake(
   points[0] = pose.x; points[1] = pose.y; points[2] = pose.z; distances[0] = 0;
   writeWingPair(pose.x, pose.y, pose.z, pose.yaw, pose.pitch * (pose.drawPitchShare ?? SHUTTLE_DRAW_PITCH_SHARE), pose.roll, left, right, 0);
   let count = 1, total = 0, frames = 0, lastTick = beforeTick;
-  const append = (x: number, y: number, z: number, yaw: number, pitch: number, bank: number): void => {
+  const append = (x: number, y: number, z: number, yaw: number, pitch: number, bank: number, evasionRoll: number): void => {
     const previous = (count - 1) * 3;
     const px = points[previous]!, py = points[previous + 1]!, pz = points[previous + 2]!;
     x -= Math.round((x - px) / SKYRIVER_PERIODIC_SPANS.spanX) * SKYRIVER_PERIODIC_SPANS.spanX;
@@ -286,7 +277,8 @@ function sampleAcceptedWake(
     const at = count * 3;
     points[at] = x; points[at + 1] = y; points[at + 2] = z;
     const rootShare = smoothstep01(total / SHUTTLE_WAKE_WELD_BLEND_M);
-    const roll = pose.roll + wrapTurns(bank - pose.roll) * rootShare;
+    const currentBank = pose.roll - (pose.evasionRoll ?? 0);
+    const roll = currentBank + wrapTurns(bank - currentBank) * rootShare + evasionRoll;
     writeWingPair(x, y, z, yaw, pitch, roll, left, right, at);
     distances[count++] = total;
   };
@@ -296,13 +288,16 @@ function sampleAcceptedWake(
     if (lastTick - state.tick > 1) break;
     lastTick = state.tick;
     const flight = state.flight, bank = acceptedBank(row, out);
+    const evasionRoll = state.evasion.roll / TAU;
     const pitch = flight.pitch * skyriverShuttleDrawPitchShare(flight.freeWeight);
-    append(flight.x, flight.y, flight.z, flight.yaw, pitch, bank);
+    append(flight.x, flight.y, flight.z, flight.yaw, pitch, bank, evasionRoll);
     frames += 1;
     if (state.contactSnap || total >= out.lengthM) break;
     for (let corner = state.contactPath.length - 1; corner >= 0; corner -= 1) {
       const point = state.contactPath[corner]!;
-      append(point.x, point.y, point.z, flight.yaw, pitch, bank);
+      const previousRoll = row.previous.evasion.roll;
+      const cornerRoll = (previousRoll + (state.evasion.roll - previousRoll) * point.t) / TAU;
+      append(point.x, point.y, point.z, flight.yaw, pitch, bank, cornerRoll);
     }
     if (total >= out.lengthM) break;
   }
@@ -378,8 +373,8 @@ export function sampleWorldWake(
  * This used to be a mapping: it drew the shuttle on the warp route at its own tick-based arc length
  * while the simulation flew a seeded ring somewhere else, and blended between the two over 75 ticks
  * on a mode change. The simulation now flies the route itself, in world coordinates, so there is
- * nothing left to map — the position, heading and speed are read straight out of the interpolated
- * state. What remains here is presentation that has no physical meaning:
+ * nothing left to map. Position, heading and speed come from interpolated state. Evasion roll
+ * comes from the accepted maneuver. The other presentation values are:
  *
  *   roll         — the bank into the turn, from the route's curvature at the carrier's arc length,
  *                  faded out as the camera policy swings to free flight.
@@ -394,7 +389,7 @@ export function createFlightPresenter(seed: number): SkyriverFlightPresenter {
 
   const result: MutablePresented = {
     x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, mode: 0, routeU: 0, boostT: 0, freeWeight: 0,
-    roll: 0, boostVisual: 0, cutFade: 0, canyonV: 0, canyonX: 0, wakeTrackV: 0, wakeTrackWeight: 1,
+    roll: 0, evasionRoll: 0, boostVisual: 0, cutFade: 0, canyonV: 0, canyonX: 0, wakeTrackV: 0, wakeTrackWeight: 1,
     revealX: 0, revealZ: 0, revealWeight: 0, cameraFreeFlightWeight: 0,
     cameraSpeedMps: autopilotSpeedMps,
   };
@@ -493,7 +488,8 @@ export function createFlightPresenter(seed: number): SkyriverFlightPresenter {
     result.canyonX = projected.lateral;
     result.wakeTrackV = projected.v;
     result.wakeTrackWeight = tourWeight;
-    result.roll = poseA.roll * tourWeight;
+    result.evasionRoll = state.evasion.roll / TAU;
+    result.roll = poseA.roll * tourWeight + result.evasionRoll;
 
     result.revealX = 0;
     result.revealZ = 0;

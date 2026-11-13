@@ -69,6 +69,7 @@ import {
 } from './city';
 import { SkyriverDistrictColourSwitch } from './districts';
 import { SkyriverCityTransit } from './cityTransit';
+import { SkyriverCityHolograms } from './cityHolograms';
 import { SkyriverDepthSnapshot } from './depthFade';
 import { SkyriverSignDepthPass } from './signDepthPass';
 import { presentCityLayout } from './presentationLayout';
@@ -490,6 +491,7 @@ export interface SkyriverSceneOptions {
 
 export interface SkyriverDrawCallEstimate {
   readonly city: number;
+  readonly holograms: number;
   readonly atmosphere: number;
   /** T4's budget, not a measurement: traffic does not exist yet. */
   readonly trafficBudget: number;
@@ -509,6 +511,7 @@ export interface SkyriverDrawCallEstimate {
  */
 export function skyriverDrawCallEstimate(
   quality: SkyriverQualitySettings,
+  holograms = 0,
 ): SkyriverDrawCallEstimate {
   // towers + trim + neon signs + R16 far-city impostor cards
   const city = 4;
@@ -517,9 +520,10 @@ export function skyriverDrawCallEstimate(
   // R23: one instanced batch, so the count does not move with the cloud instance count. Low has
   // no clouds at all, and the R23 off switch hides the batch on every tier.
   const smog = quality.tier === SkyriverQualityTier.Low ? 0 : 1;
-  const total = city + atmosphere + SKYRIVER_TRAFFIC_DRAW_CALL_BUDGET + smog;
+  const total = city + holograms + atmosphere + SKYRIVER_TRAFFIC_DRAW_CALL_BUDGET + smog;
   return {
     city,
+    holograms,
     atmosphere,
     trafficBudget: SKYRIVER_TRAFFIC_DRAW_CALL_BUDGET,
     smog,
@@ -655,6 +659,8 @@ export class SkyriverScene {
   readonly camera: THREE.PerspectiveCamera;
   readonly layout: SkyriverCityLayout;
   readonly city: SkyriverCity;
+  readonly holograms: SkyriverCityHolograms;
+  private disposed = false;
   readonly transit: SkyriverCityTransit;
   readonly sandboxCity: SkyriverSandboxCity;
   readonly atmosphere: SkyriverAtmosphere;
@@ -887,6 +893,8 @@ export class SkyriverScene {
       volumetricEnv: this.volumetricEnv,
     });
     this.scene.add(this.city.group);
+    this.holograms = new SkyriverCityHolograms(this.layout, this.atmosphere.fog.density);
+    this.scene.add(this.holograms.group);
     this.atmosphere.fixtures.takeDetailGeometry(this.city.createArchitecturalDetailGeometry());
     this.transit = new SkyriverCityTransit(this.layout, []);
     this.atmosphere.fixtures.takeDetailGeometry(this.transit.createGeometry());
@@ -1301,6 +1309,7 @@ export class SkyriverScene {
     const prepStart = timingEnabled ? performance.now() : 0;
     this.atmosphere.update(frame);
     this.city.update(frame);
+    this.holograms.update(frame);
     this.transit.update(frame.time);
     this.sandboxCity.update(frame);
     const prepPause = timingEnabled ? performance.now() : 0;
@@ -1396,6 +1405,9 @@ export class SkyriverScene {
    * Extends startup preparation across all linear and output passes.
    */
   async preparePrograms(): Promise<void> {
+    await this.holograms.ready;
+    if (this.disposed) return;
+    this.stageRoles.registerDeclared(this.holograms.group);
     const previousTarget = this.renderer.getRenderTarget();
     const linearTarget = this.composer.readBuffer;
     try {
@@ -1623,7 +1635,7 @@ export class SkyriverScene {
         godRays: atmosphere.godRays,
         searchlights: atmosphere.searchlights,
       },
-      drawCalls: skyriverDrawCallEstimate(this.quality),
+      drawCalls: skyriverDrawCallEstimate(this.quality, skyriverVisibleDrawCount(this.holograms.group)),
       pixelRatio: this.renderer.getPixelRatio(),
       tier: this.quality.tier,
     };
@@ -2091,7 +2103,11 @@ export class SkyriverScene {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.listeners.length = 0;
+    this.holograms.group.traverse(object => this.stageRoles.unregister(object));
+    this.holograms.dispose();
     this.city.dispose();
     this.sandboxCity.dispose();
     this.atmosphere.dispose();

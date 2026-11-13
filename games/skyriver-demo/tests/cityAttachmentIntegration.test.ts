@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { deriveCityLayout, presentCityLayout } from '../src/world/cityAuthority';
-import { deriveBaseDrawnComponents, deriveCityAttachmentFamily, deriveCityTrims, deriveDrawnComponents,
+import { deriveBaseDrawnComponents, deriveCityAttachmentFamily, deriveCityTrims, deriveDrawnComponents, deriveCityTerraceFamily,
   citySnapshotFamilyPresence, clearCitySnapshot, exportCitySnapshot, installCitySnapshot, readCitySnapshot,
   type SkyriverCitySnapshot } from '../src/world/cityGeometry';
 import { encodePhysicalComponent } from '../src/world/physicalEncoding';
@@ -23,7 +23,7 @@ function physicalDigest(rows: readonly SkyriverSolidComponent[]): string {
 }
 
 function originalFamilies(snapshot: SkyriverCitySnapshot) {
-  const { attachments: _attachments, ...original } = snapshot;
+  const { attachments: _attachments, terraces: _terraces, ...original } = snapshot;
   return original;
 }
 
@@ -52,8 +52,13 @@ describe('city attachment integration', () => {
     expect(matrixHash(0)).toBe('7e5ff0ce8ccbddfd16a3455974a2bcfeb4dfc61160ad6288a40468f8d31a4661');
     expect(matrixHash(1)).toBe('af861a45e296cf676dad9f5bafae7c88618257885baef1785ca9461b8995e7d1');
     expect(layout.boxes.slice(0, base.length)).toEqual(baseSolids);
-    expect(layout.boxes).toHaveLength(base.length + family.parts.length);
-    expect(layout.boxes.slice(base.length).map(row => row.sourceIndex)).toEqual(family.parts.map(row => row.sourceIndex));
+    const places = deriveCityTerraceFamily(layout);
+    expect(places.sites).toHaveLength(2);
+    expect(places.parts).toHaveLength(18);
+    expect(layout.boxes.slice(base.length + family.parts.length)).toEqual(places.parts.map(part =>
+      encodePhysicalComponent({ ...part, sourceKind: 1 })));
+    expect(layout.boxes).toHaveLength(base.length + family.parts.length + places.parts.length);
+    expect(layout.boxes.slice(base.length, base.length + family.parts.length).map(row => row.sourceIndex)).toEqual(family.parts.map(row => row.sourceIndex));
     expect(() => assertCityAttachmentSupport(family, baseSolids)).not.toThrow();
   });
 
@@ -68,8 +73,8 @@ describe('city attachment integration', () => {
     installCitySnapshot(layout, snapshot);
     const before = readCitySnapshot(layout), parts = deriveDrawnComponents(layout), boxes = layout.boxes;
     expect(before?.attachments.parts, 'installed physical attachment population').toHaveLength(250);
-    expect(parts, 'complete drawn component population').toHaveLength(22362);
-    expect(boxes, 'complete authority population').toHaveLength(22362);
+    expect(parts, 'complete drawn component population').toHaveLength(22362 + snapshot.terraces.parts.length);
+    expect(boxes, 'complete authority population').toHaveLength(22362 + snapshot.terraces.parts.length);
     expect(() => installCitySnapshot(layout, candidate)).toThrow(expected);
     expect(readCitySnapshot(layout)).toEqual(before);
     expect(deriveDrawnComponents(layout)).toBe(parts);
@@ -77,7 +82,8 @@ describe('city attachment integration', () => {
   }
 
   it('requires the family and rejects malformed indices and support IDs before writes', () => {
-    rejectsWithoutWrite(originalFamilies(snapshot), /attachments/u);
+    const { attachments: _attachments, ...withoutAttachments } = snapshot;
+    rejectsWithoutWrite(withoutAttachments, /attachments/u);
     rejectsWithoutWrite({ ...snapshot, attachments: { ...snapshot.attachments, sourceStart: 15593 } }, /attachments/u);
     const parts = snapshot.attachments.parts;
     rejectsWithoutWrite({ ...snapshot, attachments: { ...snapshot.attachments,
@@ -102,7 +108,7 @@ describe('city attachment integration', () => {
     clearCitySnapshot(layout.seed);
     expect(Object.values(citySnapshotFamilyPresence(layout.seed)).every(value => value === false)).toBe(true);
     installCitySnapshot(layout, decoded);
-    expect(Object.values(citySnapshotFamilyPresence(layout.seed))).toHaveLength(16);
+    expect(Object.values(citySnapshotFamilyPresence(layout.seed))).toHaveLength(17);
     expect(Object.values(citySnapshotFamilyPresence(layout.seed)).every(Boolean)).toBe(true);
     expect(deriveDrawnComponents(layout)).toEqual(before);
     expect(layout.boxes).toBe(boxes);

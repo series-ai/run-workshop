@@ -42,6 +42,9 @@ th:first-child,td:first-child{white-space:nowrap}kbd,code{font:13px ui-monospace
 <p>The ship banks from its actual yaw rate. Full steering targets 32.4 degrees of bank. Bank damping uses a 0.18 second time constant. A/D keeps strafe because the existing sim has a lateral thrust axis. Auto-bank gives turn feedback without a roll axis.</p>
 <p>The chase camera follows the nose. Heading damping uses 0.12 seconds. Pitch damping uses 0.14 seconds. Lens position lag uses 0.07 seconds. Every lagged lens candidate must pass the full camera sphere sweep from the actual hull. The camera retains the clear rig pose when that path is blocked.</p>
 <p>Speed widens the view by up to 6 degrees. Turns add up to 4 degrees. Boost keeps its existing view effect. Middle mouse drag gives free look. Release returns the camera behind the nose with 0.08 second damping. Steering does not add an independent orbit.</p>
+<h2>Traffic avoidance</h2>
+<p>Nearby vehicles plan their movement as a group. They first make a gap along the predicted player path. The player keeps its forward pace. If the gap needs more room, the player can make a short 2, 4, or 8 m thrust burst and return to the current course.</p>
+<p>Manual steering prevents a new player assist. A smooth assist already in progress can finish while you turn. Brake, throttle, boost, and translation stay under pilot control. A turn made too late can still cause vehicle contact.</p>
 <h2>Rebind controls</h2>
 <p>Select Rebind controls in the HUD. Select an action. Press its new key. Escape cancels. M and F3 stay fixed. Reset bindings restores the active preset. Each preset has its own bindings. Bindings last until page reload. The panel shows the current keys.</p>
 <h2>Thrust and contact</h2>

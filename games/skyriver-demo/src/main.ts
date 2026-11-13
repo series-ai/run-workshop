@@ -1,3 +1,7 @@
+import { EVASION_EVIDENCE_SCENARIOS, createEvasionEvidenceForecast, type EvasionEvidenceScenario } from './sim/evasionEvidence';
+import { createSkyriverSimConfig, createInitialState, advanceState } from './sim/systems';
+import { SKYRIVER_NEUTRAL_INPUT } from './sim/input';
+import { prewarmTrafficNeighborhoodWorkspaces } from './world/trafficNeighborhood';
 /**
  * @file main.ts - Skyriver boot: scene, runner, traffic, camera, audio, HUD, input, and frame loop.
  */
@@ -290,13 +294,132 @@ export type SkyriverTierPreparationCallback = (
   signal?: AbortSignal,
 ) => Promise<SkyriverTierPreparationHandle>;
 
-export interface SkyriverTierManager {
-  sample(frameMs: number): SkyriverQualityTier;
+export type SkyriverQualityStepId =
+  | 'low'
+  | 'low-plus'
+  | 'medium'
+  | 'medium-high'
+  | 'high-balanced'
+  | 'high';
+
+export interface SkyriverQualityStepSpec {
+  readonly stepIndex: 0 | 1 | 2 | 3 | 4 | 5;
+  readonly id: SkyriverQualityStepId;
   readonly tier: SkyriverQualityTier;
+  readonly dpr: number;
+  readonly cars: number;
+  readonly thrusterBudget: number;
+  readonly impostors: number;
+  readonly totalImpostors: number;
+  readonly dofMode: SkyriverDofMode;
+  readonly rainStreaks: true;
+}
+
+export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object.freeze([
+  {
+    stepIndex: 0,
+    id: 'low',
+    tier: SkyriverQualityTier.Low,
+    dpr: 0.75,
+    cars: 600,
+    thrusterBudget: 500,
+    impostors: 60000,
+    totalImpostors: 60000,
+    dofMode: 'off',
+    rainStreaks: true,
+  },
+  {
+    stepIndex: 1,
+    id: 'low-plus',
+    tier: SkyriverQualityTier.Low,
+    dpr: 0.85,
+    cars: 900,
+    thrusterBudget: 750,
+    impostors: 75000,
+    totalImpostors: 75000,
+    dofMode: 'off',
+    rainStreaks: true,
+  },
+  {
+    stepIndex: 2,
+    id: 'medium',
+    tier: SkyriverQualityTier.Medium,
+    dpr: 1.00,
+    cars: 1200,
+    thrusterBudget: 1200,
+    impostors: 90000,
+    totalImpostors: 90000,
+    dofMode: 'off',
+    rainStreaks: true,
+  },
+  {
+    stepIndex: 3,
+    id: 'medium-high',
+    tier: SkyriverQualityTier.Medium,
+    dpr: 1.00,
+    cars: 1500,
+    thrusterBudget: 1500,
+    impostors: 100000,
+    totalImpostors: 100000,
+    dofMode: 'off',
+    rainStreaks: true,
+  },
+  {
+    stepIndex: 4,
+    id: 'high-balanced',
+    tier: SkyriverQualityTier.High,
+    dpr: 1.10,
+    cars: 1800,
+    thrusterBudget: 1800,
+    impostors: 106000,
+    totalImpostors: 106000,
+    dofMode: 'off',
+    rainStreaks: true,
+  },
+  {
+    stepIndex: 5,
+    id: 'high',
+    tier: SkyriverQualityTier.High,
+    dpr: 1.25,
+    cars: 2400,
+    thrusterBudget: 2400,
+    impostors: 106000,
+    totalImpostors: 106000,
+    dofMode: 'fused',
+    rainStreaks: true,
+  },
+]);
+
+export function trafficQualityForStep(step: SkyriverQualityStepSpec): TrafficQuality {
+  const base = TRAFFIC_QUALITY_TIERS[step.tier];
+  return {
+    carCount: step.cars,
+    thrusterBudget: step.thrusterBudget,
+    trails: base.trails,
+    impostors: step.impostors,
+    totalImpostors: step.totalImpostors,
+  };
+}
+
+export interface SkyriverTierSampleInput {
+  readonly rawDeltaMs: number;
+  readonly cpuMs?: number;
+}
+
+export interface SkyriverTierManager {
+  sample(frameMsOrInput: number | SkyriverTierSampleInput): SkyriverQualityTier;
+  readonly tier: SkyriverQualityTier;
+  readonly stepId: SkyriverQualityStepId;
+  readonly stepIndex: number;
+  readonly stepSpec: SkyriverQualityStepSpec;
   readonly averageFrameMs: number;
+  readonly p95FrameMs: number;
+  readonly p95CpuMs: number;
+  readonly estimatedVblankMs: number;
   readonly fps: number;
   readonly auto: boolean;
   pin(tier: SkyriverQualityTier): void;
+  pinStep?(step: SkyriverQualityStepId | number): void;
   resumeAuto(): void;
   reset(): void;
   dispose(): void;
@@ -307,6 +430,16 @@ export function createSkyriverTierManager(
   onChange: (tier: SkyriverQualityTier) => void,
   onPrepare?: SkyriverTierPreparationCallback,
 ): SkyriverTierManager {
+  // Common state
+  let tier = initialTier;
+  let targetTier = initialTier;
+  let stepIndex = initialTier === SkyriverQualityTier.Low ? 0 : initialTier === SkyriverQualityTier.Medium ? 2 : 5;
+  let auto = true;
+  let pendingHandle: SkyriverTierPreparationHandle | null = null;
+  let pendingController: AbortController | null = null;
+  let isDisposed = false;
+
+  // Legacy 3-tier state
   const samples = new Float64Array(TIER_WINDOW_SAMPLES);
   let head = 0;
   let count = 0;
@@ -315,12 +448,30 @@ export function createSkyriverTierManager(
   let headroomMs = 0;
   let cooldownMs = 0;
   let upgradeRetryMs = 0;
-  let tier = initialTier;
-  let targetTier = initialTier;
-  let auto = true;
-  let pendingHandle: SkyriverTierPreparationHandle | null = null;
-  let pendingController: AbortController | null = null;
-  let isDisposed = false;
+
+  // Modern 6-step vblank/p95 ladder state
+  const ladderDeltas = new Float64Array(TIER_WINDOW_SAMPLES);
+  const ladderCpus = new Float64Array(TIER_WINDOW_SAMPLES);
+  const sortScratch = new Float64Array(TIER_WINDOW_SAMPLES);
+  let ladderHead = 0;
+  let ladderCount = 0;
+  let ladderWindowSumMs = 0;
+  let ladderCooldownMs = 0;
+  let ladderUpgradeSustainMs = 0;
+
+  function quantile(src: Float64Array, n: number, q: number): number {
+    for (let i = 0; i < n; i++) {
+      sortScratch[i] = src[(ladderHead - n + i + TIER_WINDOW_SAMPLES) % TIER_WINDOW_SAMPLES]!;
+    }
+    const sub = sortScratch.subarray(0, n).sort();
+    return sub[Math.min(n - 1, Math.floor(n * q))]!;
+  }
+
+  function estimateVblankMs(p50Delta: number): number {
+    if (p50Delta < 10.5) return 1000 / 120; // 8.33 ms
+    if (p50Delta < 15.2) return 1000 / 72;  // 13.89 ms
+    return 1000 / 60;                       // 16.67 ms
+  }
 
   function reset(): void {
     head = 0;
@@ -328,6 +479,10 @@ export function createSkyriverTierManager(
     windowMs = 0;
     sum = 0;
     headroomMs = 0;
+    ladderHead = 0;
+    ladderCount = 0;
+    ladderWindowSumMs = 0;
+    ladderUpgradeSustainMs = 0;
   }
 
   function abortPending(): void {
@@ -342,29 +497,6 @@ export function createSkyriverTierManager(
     }
   }
 
-  function push(frameMs: number): void {
-    if (count === TIER_WINDOW_SAMPLES) {
-      const oldest = samples[head]!;
-      sum -= oldest;
-      windowMs -= oldest;
-      samples[head] = frameMs;
-      head = (head + 1) % TIER_WINDOW_SAMPLES;
-    } else {
-      samples[(head + count) % TIER_WINDOW_SAMPLES] = frameMs;
-      count += 1;
-    }
-    sum += frameMs;
-    windowMs += frameMs;
-
-    while (count > 1 && windowMs - samples[head]! >= TIER_WINDOW_MS) {
-      const oldest = samples[head]!;
-      sum -= oldest;
-      windowMs -= oldest;
-      head = (head + 1) % TIER_WINDOW_SAMPLES;
-      count -= 1;
-    }
-  }
-
   function applyTierChange(next: SkyriverQualityTier, handle?: SkyriverTierPreparationHandle): void {
     handle?.commit();
     if (TIER_LADDER.indexOf(next) > TIER_LADDER.indexOf(tier)) {
@@ -373,8 +505,19 @@ export function createSkyriverTierManager(
     tier = next;
     targetTier = next;
     cooldownMs = TIER_COOLDOWN_MS;
+    ladderCooldownMs = TIER_COOLDOWN_MS;
     reset();
     onChange(next);
+  }
+
+  function applyStepChange(newStep: number): void {
+    const nextSpec = SKYRIVER_QUALITY_STEPS[newStep]!;
+    stepIndex = newStep;
+    if (nextSpec.tier !== tier) {
+      requestChange(nextSpec.tier);
+    } else {
+      onChange(tier);
+    }
   }
 
   function requestChange(next: SkyriverQualityTier): void {
@@ -419,75 +562,206 @@ export function createSkyriverTierManager(
       });
   }
 
-  return {
-    sample(frameMs: number): SkyriverQualityTier {
-      if (!Number.isFinite(frameMs) || frameMs <= 0) return tier;
-      push(frameMs);
-      if (cooldownMs > 0) cooldownMs -= frameMs;
-      if (upgradeRetryMs > 0) upgradeRetryMs -= frameMs;
-      if (!auto || cooldownMs > 0 || windowMs < TIER_WINDOW_MS) return tier;
+  function sampleLegacy(frameMs: number): SkyriverQualityTier {
+    if (!Number.isFinite(frameMs) || frameMs <= 0) return tier;
+    if (count === TIER_WINDOW_SAMPLES) {
+      const oldest = samples[head]!;
+      sum -= oldest;
+      windowMs -= oldest;
+      samples[head] = frameMs;
+      head = (head + 1) % TIER_WINDOW_SAMPLES;
+    } else {
+      samples[(head + count) % TIER_WINDOW_SAMPLES] = frameMs;
+      count += 1;
+    }
+    sum += frameMs;
+    windowMs += frameMs;
 
-      const average = sum / count;
-      if (average > TIER_DOWNGRADE_FRAME_MS) {
-        headroomMs = 0;
-        const down = skyriverNextTierDown(tier);
-        if (down !== null) requestChange(down);
-        return tier;
-      }
+    while (count > 1 && windowMs - samples[head]! >= TIER_WINDOW_MS) {
+      const oldest = samples[head]!;
+      sum -= oldest;
+      windowMs -= oldest;
+      head = (head + 1) % TIER_WINDOW_SAMPLES;
+      count -= 1;
+    }
 
-      if (average < TIER_UPGRADE_FRAME_MS && upgradeRetryMs <= 0) {
-        headroomMs += frameMs;
-        if (headroomMs >= TIER_UPGRADE_SUSTAIN_MS) {
-          const up = nextTierUp(tier);
-          headroomMs = 0;
-          if (up !== null) requestChange(up);
-        }
-        return tier;
-      }
+    if (cooldownMs > 0) cooldownMs -= frameMs;
+    if (upgradeRetryMs > 0) upgradeRetryMs -= frameMs;
+    if (!auto || cooldownMs > 0 || windowMs < TIER_WINDOW_MS) return tier;
 
+    const average = sum / count;
+    if (average > TIER_DOWNGRADE_FRAME_MS) {
       headroomMs = 0;
+      const down = skyriverNextTierDown(tier);
+      if (down !== null) {
+        stepIndex = down === SkyriverQualityTier.Low ? 0 : 2;
+        requestChange(down);
+      }
       return tier;
-    },
+    }
 
+    if (average < TIER_UPGRADE_FRAME_MS && upgradeRetryMs <= 0) {
+      headroomMs += frameMs;
+      if (headroomMs >= TIER_UPGRADE_SUSTAIN_MS) {
+        const up = nextTierUp(tier);
+        headroomMs = 0;
+        if (up !== null) {
+          stepIndex = up === SkyriverQualityTier.High ? 5 : 2;
+          requestChange(up);
+        }
+      }
+      return tier;
+    }
+
+    headroomMs = 0;
+    return tier;
+  }
+
+  function sampleLadder(rawDeltaMs: number, cpuMs?: number): SkyriverQualityTier {
+    if (!Number.isFinite(rawDeltaMs) || rawDeltaMs <= 0) return tier;
+    const frameCpuMs = cpuMs ?? rawDeltaMs * 0.45;
+
+    // Record sample in circular buffer
+    if (ladderCount === TIER_WINDOW_SAMPLES) {
+      const oldest = (ladderHead - ladderCount + TIER_WINDOW_SAMPLES) % TIER_WINDOW_SAMPLES;
+      ladderWindowSumMs -= ladderDeltas[oldest]!;
+      ladderCount -= 1;
+    }
+    ladderDeltas[ladderHead] = rawDeltaMs;
+    ladderCpus[ladderHead] = frameCpuMs;
+    ladderHead = (ladderHead + 1) % TIER_WINDOW_SAMPLES;
+    ladderCount += 1;
+    ladderWindowSumMs += rawDeltaMs;
+
+    while (ladderCount > 2) {
+      const oldest = (ladderHead - ladderCount + TIER_WINDOW_SAMPLES) % TIER_WINDOW_SAMPLES;
+      if (ladderWindowSumMs - ladderDeltas[oldest]! < TIER_WINDOW_MS) break;
+      ladderWindowSumMs -= ladderDeltas[oldest]!;
+      ladderCount -= 1;
+    }
+
+    sum = ladderWindowSumMs;
+    count = ladderCount;
+
+    if (ladderCooldownMs > 0) {
+      ladderCooldownMs = Math.max(0, ladderCooldownMs - rawDeltaMs);
+      ladderUpgradeSustainMs = 0;
+      return tier;
+    }
+
+    if (!auto || ladderWindowSumMs < TIER_WINDOW_MS || ladderCount < 16) return tier;
+
+    const avgMs = ladderWindowSumMs / ladderCount;
+    const p50Delta = quantile(ladderDeltas, ladderCount, 0.50);
+    const p95Delta = quantile(ladderDeltas, ladderCount, 0.95);
+    const maxDelta = quantile(ladderDeltas, ladderCount, 0.99);
+    const p95Cpu = quantile(ladderCpus, ladderCount, 0.95);
+    const vblankMs = estimateVblankMs(p50Delta);
+
+    const shouldDowngrade =
+      avgMs > 18.0 ||
+      p95Delta > vblankMs * 1.15 ||
+      maxDelta > 45.0 ||
+      p95Cpu > vblankMs * 0.80;
+
+    if (shouldDowngrade) {
+      ladderUpgradeSustainMs = 0;
+      if (stepIndex > 0) {
+        ladderCooldownMs = TIER_COOLDOWN_MS;
+        applyStepChange(stepIndex - 1);
+      }
+      return tier;
+    }
+
+    const canUpgrade =
+      p95Delta <= vblankMs * 1.03 &&
+      maxDelta <= vblankMs * 1.12 &&
+      p95Cpu <= vblankMs * 0.55;
+
+    if (canUpgrade && stepIndex < SKYRIVER_QUALITY_STEPS.length - 1) {
+      ladderUpgradeSustainMs += rawDeltaMs;
+      if (ladderUpgradeSustainMs >= TIER_UPGRADE_SUSTAIN_MS) {
+        ladderUpgradeSustainMs = 0;
+        ladderCooldownMs = TIER_COOLDOWN_MS;
+        applyStepChange(stepIndex + 1);
+      }
+    } else {
+      ladderUpgradeSustainMs = 0;
+    }
+
+    return tier;
+  }
+
+  return {
+    sample(frameMsOrInput: number | SkyriverTierSampleInput): SkyriverQualityTier {
+      if (typeof frameMsOrInput === 'number') {
+        return sampleLegacy(frameMsOrInput);
+      }
+      return sampleLadder(frameMsOrInput.rawDeltaMs, frameMsOrInput.cpuMs);
+    },
     get tier(): SkyriverQualityTier {
-      return tier;
+      return SKYRIVER_QUALITY_STEPS[stepIndex]!.tier;
     },
-
+    get stepId(): SkyriverQualityStepId {
+      return SKYRIVER_QUALITY_STEPS[stepIndex]!.id;
+    },
+    get stepIndex(): number {
+      return stepIndex;
+    },
+    get stepSpec(): SkyriverQualityStepSpec {
+      return SKYRIVER_QUALITY_STEPS[stepIndex]!;
+    },
     get averageFrameMs(): number {
       return count === 0 ? 0 : sum / count;
     },
-
+    get p95FrameMs(): number {
+      return ladderCount < 2 ? (count === 0 ? 0 : sum / count) : quantile(ladderDeltas, ladderCount, 0.95);
+    },
+    get p95CpuMs(): number {
+      return ladderCount < 2 ? 0 : quantile(ladderCpus, ladderCount, 0.95);
+    },
+    get estimatedVblankMs(): number {
+      if (ladderCount < 2) return 1000 / 60;
+      return estimateVblankMs(quantile(ladderDeltas, ladderCount, 0.50));
+    },
     get fps(): number {
       const average = count === 0 ? 0 : sum / count;
       return average > 0 ? 1000 / average : 0;
     },
-
     get auto(): boolean {
       return auto;
     },
-
     pin(next: SkyriverQualityTier): void {
       auto = false;
+      stepIndex = next === SkyriverQualityTier.Low ? 0 : next === SkyriverQualityTier.Medium ? 2 : 5;
       if (next === tier) {
         abortPending();
         targetTier = tier;
+        onChange(tier);
       } else {
         requestChange(next);
       }
     },
-
+    pinStep(step: SkyriverQualityStepId | number): void {
+      auto = false;
+      const idx = typeof step === 'number'
+        ? Math.max(0, Math.min(SKYRIVER_QUALITY_STEPS.length - 1, step))
+        : SKYRIVER_QUALITY_STEPS.findIndex(s => s.id === step);
+      if (idx >= 0) {
+        applyStepChange(idx);
+      }
+    },
     resumeAuto(): void {
       auto = true;
       reset();
       cooldownMs = TIER_COOLDOWN_MS;
+      ladderCooldownMs = TIER_COOLDOWN_MS;
       if (pendingController !== null) {
         abortPending();
         targetTier = tier;
       }
     },
-
     reset,
-
     dispose(): void {
       isDisposed = true;
       abortPending();
@@ -600,21 +874,23 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   root.appendChild(canvas);
 
   const scene = new SkyriverScene({ canvas, seed, tier: initialTier });
-  const audio = createSkyriverFlightAudio(false);
+  const audio = createSkyriverFlightAudio(true);
 
   const topQuality = trafficQualityForTier(SkyriverQualityTier.High);
   const volumetricEnv = scene.getVolumetricEnvironment();
+  const maxStepImpostors = Math.max(...SKYRIVER_QUALITY_STEPS.map(s => s.totalImpostors));
+  const maxImpostorCapacity = Math.max(maxStepImpostors, options.impostors ?? 0);
   const traffic = createSkyriverTraffic({
     seed,
     quality: topQuality,
     maxCarCount: topQuality.carCount,
     maxThrusterBudget: topQuality.thrusterBudget,
-    maxImpostors: Math.max(topQuality.impostors, options.impostors ?? 0),
+    maxImpostors: maxImpostorCapacity,
     cityWebCount: TRAFFIC_WEB_SOURCE_COUNT,
     fixtureLights: scene.atmosphere.fixtures.uniforms,
     volumetricEnv,
   });
-  const trafficPlayerMotion = { timeS: 0, position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 }, radiusM: 12 };
+  const trafficPlayerMotion = { timeS: 0, position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 }, radiusM: 14 };
   traffic.setQuality(trafficQualityForTier(initialTier));
   if (options.impostors !== undefined) traffic.setImpostorCount(options.impostors);
   for (const object of traffic.objects) scene.scene.add(object);
@@ -694,7 +970,12 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     }
   }
 
-  const session = createSkyriverRunnerSession(seed, startMode);
+  const evidenceValue = new URLSearchParams(window.location.search).get('evasionEvidence') ?? 'ambient';
+  if (!(EVASION_EVIDENCE_SCENARIOS as readonly string[]).includes(evidenceValue)) throw new Error('SKYRIVER_EVASION_SCENARIO_INVALID');
+  const evasionScenario = evidenceValue as EvasionEvidenceScenario;
+  const bootSimConfig = createSkyriverSimConfig(seed, startMode);
+  const evasionForecast = createEvasionEvidenceForecast(bootSimConfig, evasionScenario);
+  const session = createSkyriverRunnerSession(seed, startMode, evasionScenario);
   const timeline = getFrameTimeline();
   let lastRafNowMs: number | null = null;
   let cachedHullMeshes: THREE.InstancedMesh[] | null = null;
@@ -769,8 +1050,10 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const tiers = createSkyriverTierManager(
     initialTier,
     (tier) => {
-      scene.setTier(tier);
-      traffic.setQuality(trafficQualityForTier(tier));
+      const step = tiers.stepSpec;
+      scene.setTier(step.tier, step.dpr);
+      scene.setDofMode(step.dofMode);
+      traffic.setQuality(trafficQualityForStep(step));
     },
     async (nextTier, signal) => {
       const nextSize: SignMediaAtlasSize = nextTier === SkyriverQualityTier.Low ? 1024 : 2048;
@@ -778,6 +1061,10 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       return prepareSignMaterialResolution(material, nextSize, signal);
     },
   );
+  const initialStep = tiers.stepSpec;
+  scene.setTier(initialStep.tier, initialStep.dpr);
+  scene.setDofMode(initialStep.dofMode);
+  traffic.setQuality(trafficQualityForStep(initialStep));
 
   const poseScratch = createCameraPoseScratch();
   const hullCorners: number[] = new Array<number>(24).fill(0);
@@ -909,6 +1196,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         previous: state.previous,
         current: state.previous,
         flight: state.previous.flight,
+        evasion: state.previous.evasion,
         camera: state.previous.camera,
         localSlot: state.localSlot,
         status: state.status,
@@ -920,6 +1208,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       previous: state.previous,
       current: state.current,
       flight: state.current.flight,
+      evasion: state.current.evasion,
       camera: state.current.camera,
       localSlot: state.localSlot,
       status: state.status,
@@ -1513,6 +1802,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     yaw: 0,
     pitch: 0,
     roll: 0,
+    evasionRoll: 0,
     drawPitchShare: 0.45,
     boostVisual: 0,
     wakeTrackV: 0,
@@ -1537,7 +1827,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     }
 
     try {
-      const rawDeltaMs = lastFrameMs === null ? SKYRIVER_MAX_DELTA_MS / 2 : nowMs - lastFrameMs;
+      const rawDeltaMs = steppingOneTick ? SKYRIVER_TICK_MS
+        : lastFrameMs === null ? SKYRIVER_MAX_DELTA_MS / 2 : nowMs - lastFrameMs;
       lastFrameMs = nowMs;
       const deltaMs = rawDeltaMs < 0 ? 0 : Math.min(rawDeltaMs, SKYRIVER_MAX_DELTA_MS);
 
@@ -1575,7 +1866,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         if (replayOverrideState === null && rawState !== null) {
           recordTickHistory(rawState);
         }
-        const state = (
+        const state = steppingOneTick && rawState !== null
+          ? { ...rawState, alpha: 0, flight: rawState.current.flight, camera: rawState.current.camera, evasion: rawState.current.evasion }
+          : (
           replayOverrideState === null &&
           !steppingOneTick &&
           frames > 0 &&
@@ -1584,7 +1877,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           rawState.current.tick - rawState.previous.tick === 1 &&
           !rawState.current.contactSnap
         )
-          ? { ...rawState, flight: rawState.previous.flight, camera: rawState.previous.camera }
+          ? { ...rawState, flight: rawState.previous.flight, camera: rawState.previous.camera, evasion: rawState.previous.evasion }
           : rawState;
         renderState = state;
 
@@ -1623,6 +1916,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           );
 
           const cameraStart = timingEnabled ? performance.now() : 0;
+          const acceptedTrafficTime = replayOverrideState === null && !steppingOneTick &&
+            state.current.tick - state.previous.tick === 1 && !state.current.contactSnap
+            ? (state.current.tick - 1 + state.alpha) / 30 : state.current.tick / 30;
           const time = (state.current.tick + state.alpha) / 30;
           updateControllerLook(time);
           if (presented.mode === 1) {
@@ -1713,6 +2009,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           wakePoseScratch.yaw = presented.yaw;
           wakePoseScratch.pitch = presented.pitch;
           wakePoseScratch.roll = drawnRoll;
+          wakePoseScratch.evasionRoll = presented.evasionRoll;
           wakePoseScratch.drawPitchShare = drawPitchShare;
           wakePoseScratch.boostVisual = presented.boostVisual;
           wakePoseScratch.wakeTrackV = presented.wakeTrackV;
@@ -1736,7 +2033,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
             const tickSpan = rawState.current.tick - rawState.previous.tick;
             const velocityScale = tickSpan > 0 ? TRAFFIC_TICK_RATE_HZ / tickSpan : 0;
             const currentFlight = rawState.current.flight, previousFlight = rawState.previous.flight;
-            trafficPlayerMotion.timeS = rawState.current.tick / TRAFFIC_TICK_RATE_HZ;
+            trafficPlayerMotion.timeS = acceptedTrafficTime;
             trafficPlayerMotion.position.x = currentFlight.x;
             trafficPlayerMotion.position.y = currentFlight.y;
             trafficPlayerMotion.position.z = currentFlight.z;
@@ -1745,6 +2042,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
             trafficPlayerMotion.velocity.z = (currentFlight.z - previousFlight.z) * velocityScale;
             traffic.setPlayerMotion(trafficPlayerMotion);
           }
+          traffic.setEvasion(state.evasion, evasionForecast, acceptedTrafficTime);
+          const assistAcceleration = Math.hypot(state.evasion.ax, state.evasion.ay, state.evasion.az);
+          playerAccelerationVisual = Math.max(playerAccelerationVisual, Math.min(1, assistAcceleration / 30));
           const districtAllowed = scene.city.districtColourAllowed;
           shuttle.update({
             boostVisual: presented.boostVisual,
@@ -1838,7 +2138,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       frames += 1;
 
       const hudStart2 = timingEnabled ? performance.now() : 0;
-      tiers.sample(deltaMs);
+      const frameCpuMs = Math.max(0, performance.now() - frameCpuStart);
+      tiers.sample({ rawDeltaMs, cpuMs: frameCpuMs });
 
       hud.setFps(tiers.fps);
 
@@ -1925,6 +2226,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           totalCpuMs,
           rafIntervalMs: rafInterval,
           tier: scene.tier,
+          qualityStep: tiers.stepId,
           uFadeK,
           bloomStrength: scene.bloomStrength,
           activeHullRows,
@@ -1944,6 +2246,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         });
       }
 
+      if (evasionScenario !== 'ambient' && (renderState?.current.tick ?? 0) >= 150 && !userPaused) toggleUserPause();
       schedule();
     } catch (error) {
       if (firstFrameMs === null) {
@@ -1969,7 +2272,17 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     async start(): Promise<void> {
       try {
         resetPresentationTimeline();
+        try {
+          let warmupState = createInitialState(bootSimConfig);
+          for (let tick = 1; tick <= 3; tick++) {
+            warmupState = advanceState(warmupState, [SKYRIVER_NEUTRAL_INPUT], bootSimConfig);
+          }
+          prewarmTrafficNeighborhoodWorkspaces(bootSimConfig.trafficForecast.count, 2);
+        } catch {
+          // Warmup is non-fatal
+        }
         await session.start();
+        if (disposed) return;
         syncPresentationTimeline();
 
         const previousPulseVisibility = shieldPulse.mesh.visible;
@@ -1980,6 +2293,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
           shieldPulse.mesh.visible = previousPulseVisibility;
         }
 
+        if (disposed) return;
         running = true;
         lastFrameMs = null;
         scene.resetFrameClock();
@@ -2225,7 +2539,7 @@ function bootWithBoundary(
         boundary.markError(error);
       },
       ...(params.get('impostors') !== null && Number.isFinite(Number(params.get('impostors')))
-        ? { impostors: Math.min(60000, Math.max(0, Math.floor(Number(params.get('impostors'))))) }
+        ? { impostors: Math.min(120000, Math.max(0, Math.floor(Number(params.get('impostors'))))) }
         : {}),
     });
 

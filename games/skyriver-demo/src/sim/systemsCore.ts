@@ -47,6 +47,8 @@
 import { DeterministicRandom, createDeterministicMath } from '@series-inc/rundot-syncplay';
 
 import type { SkyriverInput } from './input';
+import { idlePlayerEvasion, type PlayerEvasionState, type PlayerEvasionCoordinator } from './playerEvasion';
+import type { TrafficForecast } from '../world/trafficForecast';
 import { CHASM_BOUNDS, SKYRIVER_TICK_RATE, SKYRIVER_START_MODES, SKYRIVER_VISUAL_CORRIDOR } from './bounds';
 import { CANYON_LOOP_LENGTH_M } from '../render/canyonWarp';
 import {
@@ -58,7 +60,7 @@ import {
 import { SKYRIVER_FLIGHT_BOUNDS } from '../world/flightBounds';
 import { SKYRIVER_SHUTTLE_CONTACT_RADIUS_M } from '../world/contactRadii';
 import { skyMath } from '../world/pinnedMath';
-import type { SkyriverSolidComponent, SkyriverSolidQuery } from '../world/solidQuery';
+import { skyriverSolidQueryFor, type SkyriverSolidComponent, type SkyriverSolidQuery } from '../world/solidQuery';
 
 export { CHASM_BOUNDS, SKYRIVER_TICK_RATE, SKYRIVER_START_MODES, SKYRIVER_VISUAL_CORRIDOR } from './bounds';
 export { SKYRIVER_FLIGHT_BOUNDS } from '../world/flightBounds';
@@ -151,6 +153,7 @@ export interface SkyriverContactPoint {
 }
 
 export interface SkyriverState {
+  readonly evasion: PlayerEvasionState;
   readonly tick: number;
   readonly flight: SkyriverFlight;
   readonly camera: SkyriverCamera;
@@ -186,6 +189,9 @@ export interface SkyriverFlightPath {
 
 /** Everything a tick needs besides the previous state. Derived once from the session config. */
 export interface SkyriverSimConfig {
+  readonly trafficForecast: TrafficForecast;
+  readonly evasionCoordinator: PlayerEvasionCoordinator;
+  readonly evasionPrediction: Float64Array;
   readonly seed: number;
   readonly startMode: SkyriverMode;
   /**
@@ -204,6 +210,118 @@ export interface SkyriverSimConfig {
   readonly solids: SkyriverSolidQuery;
   /** Metres per second the tour carrier advances along the route. */
   readonly cruiseMps: number;
+}
+
+interface NominalProjectionMemo {
+  readonly solids: SkyriverSolidQuery;
+  readonly boxes: readonly SkyriverSolidComponent[];
+  readonly cruiseMps: number;
+  readonly states: SkyriverState[];
+  input: SkyriverInput | null;
+  hits: number;
+  misses: number;
+  fullStateChecks: number;
+  reusedIntegrations: number;
+  newIntegrations: number;
+  maxCachedStates: number;
+  lastMissReason: 'cold' | 'clock' | 'input' | 'state' | 'dependencies' | null;
+}
+const nominalProjectionMemos = new WeakMap<SkyriverSimConfig, NominalProjectionMemo>();
+
+/** Enroll only the config built with the immutable indexed city query. */
+export function registerNominalProjectionMemo(config: SkyriverSimConfig): SkyriverSimConfig {
+  if (nominalProjectionMemos.has(config)) return config;
+  if (!Object.isFrozen(config) || !Object.isFrozen(config.boxes)
+    || config.evasionPrediction.length !== 139 * 3
+    || config.solids !== skyriverSolidQueryFor(config.boxes)
+    || config.solids.components !== config.boxes
+    || config.boxes.some(part => !Object.isFrozen(part) || !Object.isFrozen(part.matrix))) return config;
+  nominalProjectionMemos.set(config, { solids: config.solids, boxes: config.boxes,
+    cruiseMps: config.cruiseMps, states: [], input: null, hits: 0, misses: 0,
+    fullStateChecks: 0, reusedIntegrations: 0, newIntegrations: 0,
+    maxCachedStates: 0, lastMissReason: 'cold' });
+  return config;
+}
+
+/** Read completed projection work. This does not change canonical state. */
+export function nominalProjectionMemoEvidence(config: SkyriverSimConfig) {
+  const memo = nominalProjectionMemos.get(config);
+  return memo === undefined ? null : Object.freeze({ hits: memo.hits, misses: memo.misses,
+    fullStateChecks: memo.fullStateChecks, reusedIntegrations: memo.reusedIntegrations,
+    newIntegrations: memo.newIntegrations, cachedStates: memo.states.length,
+    maxCachedStates: memo.maxCachedStates, lastMissReason: memo.lastMissReason });
+}
+
+/** Compare every own data property. Unsupported or excessive data gives a safe miss. */
+function sameNominalProjectionData(left: unknown, right: unknown): boolean {
+  let remaining = 4096;
+  function equal(a: unknown, b: unknown): boolean {
+    if (--remaining < 0) return false;
+    if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return Object.is(a, b);
+    const prototype = Object.getPrototypeOf(a);
+    if (prototype !== Object.getPrototypeOf(b)
+      || (prototype !== Object.prototype && prototype !== Array.prototype && prototype !== null)) return false;
+    const keys = Reflect.ownKeys(a);
+    if (keys.length !== Reflect.ownKeys(b).length) return false;
+    for (const key of keys) {
+      const x = Object.getOwnPropertyDescriptor(a, key), y = Object.getOwnPropertyDescriptor(b, key);
+      if (x === undefined || y === undefined || !('value' in x) || !('value' in y) || !equal(x.value, y.value)) return false;
+    }
+    return true;
+  }
+  return equal(left, right);
+}
+
+function projectNominalFlight(start: SkyriverState, input: SkyriverInput, config: SkyriverSimConfig): void {
+  const memo = nominalProjectionMemos.get(config), prediction = config.evasionPrediction, inputs = [input];
+  let reason: NominalProjectionMemo['lastMissReason'] = 'cold';
+  let reuse = false;
+  if (memo !== undefined && memo.states.length === 139) {
+    if (memo.solids !== config.solids || memo.boxes !== config.boxes || !Object.is(memo.cruiseMps, config.cruiseMps)) reason = 'dependencies';
+    else if (start.tick !== memo.states[0]!.tick + 3) reason = 'clock';
+    else if (!sameNominalProjectionData(input, memo.input)) reason = 'input';
+    else {
+      memo.fullStateChecks += 1;
+      reuse = sameNominalProjectionData(start, memo.states[3]);
+      reason = reuse ? null : 'state';
+    }
+  }
+  let state = start;
+  let first = 1;
+  if (memo !== undefined && reuse) {
+    memo.hits += 1;
+    memo.states.copyWithin(0, 3);
+    memo.states[0] = start;
+    for (let sample = 0; sample <= 135; sample += 1) {
+      const flight = memo.states[sample]!.flight;
+      prediction[sample * 3] = flight.x;
+      prediction[sample * 3 + 1] = flight.y;
+      prediction[sample * 3 + 2] = flight.z;
+    }
+    state = memo.states[135]!;
+    first = 136;
+    memo.reusedIntegrations += 135;
+  } else {
+    prediction[0] = start.flight.x; prediction[1] = start.flight.y; prediction[2] = start.flight.z;
+    if (memo !== undefined) {
+      memo.misses += 1;
+      memo.states.length = 0;
+      memo.states.push(start);
+    }
+  }
+  for (let sample = first; sample < prediction.length / 3; sample += 1) {
+    state = advanceStateCore(state, inputs, config, false);
+    prediction[sample * 3] = state.flight.x;
+    prediction[sample * 3 + 1] = state.flight.y;
+    prediction[sample * 3 + 2] = state.flight.z;
+    if (memo !== undefined) memo.states[sample] = state;
+  }
+  if (memo !== undefined) {
+    memo.newIntegrations += prediction.length / 3 - first;
+    memo.maxCachedStates = Math.max(memo.maxCachedStates, memo.states.length);
+    memo.input = Object.freeze({ ...input });
+    memo.lastMissReason = reason;
+  }
 }
 
 const PATH_WAYPOINTS = 24;
@@ -601,6 +719,7 @@ export function createInitialState(config: SkyriverSimConfig): SkyriverState {
 
   return Object.freeze({
     tick: 0,
+    evasion: idlePlayerEvasion(),
     flight: Object.freeze({
       x: quantize(carrierPose.x),
       y: quantize(clamp(carrierPose.y, SKYRIVER_FLIGHT_BOUNDS.minY, SKYRIVER_FLIGHT_BOUNDS.maxY)),
@@ -926,15 +1045,22 @@ function turnToward(from: number, to: number, rate: number): number {
  * reading exactly one slot keeps "a mode toggle is consumed exactly once" unambiguous.
  */
 export function advanceState(
-  state: SkyriverState,
-  inputs: readonly SkyriverInput[],
-  config: SkyriverSimConfig,
+  state: SkyriverState, inputs: readonly SkyriverInput[], config: SkyriverSimConfig,
+): SkyriverState {
+  return advanceStateCore(state, inputs, config, true);
+}
+
+function advanceStateCore(
+  state: SkyriverState, inputs: readonly SkyriverInput[], config: SkyriverSimConfig, coordinateTraffic: boolean,
 ): SkyriverState {
   const input = inputs[0];
   if (input === undefined) fail('SKYRIVER_INPUT_MISSING');
 
   const tick = state.tick + 1;
-  const flight = state.flight;
+  const acceptedFlight = state.flight;
+  // The route controller follows the current nominal course while assist owns its offset.
+  const flight = state.evasion.phase === 'idle' ? acceptedFlight : { ...acceptedFlight,
+    x: acceptedFlight.x - state.evasion.x, y: acceptedFlight.y - state.evasion.y, z: acceptedFlight.z - state.evasion.z };
   const pending: { readonly kind: SkyriverEventKind; readonly value: number }[] = [];
 
   // Mode: the toggle is a per-tick pulse, so one tick flips the mode at most once.
@@ -1092,10 +1218,24 @@ export function advanceState(
     input.strafe !== 0 ||
     input.lift !== 0
   );
+  if (coordinateTraffic && tick % 3 === 0) {
+    const predictionInput = { ...input, modeToggle: false };
+    const predictionState: SkyriverState = { ...state, flight, evasion: idlePlayerEvasion() };
+    projectNominalFlight(predictionState, predictionInput, config);
+  }
+  const evasion = coordinateTraffic ? config.evasionCoordinator.step(state.evasion, {
+    tick, x: acceptedFlight.x, y: acceptedFlight.y, z: acceptedFlight.z,
+    vx: forwardX * effectiveSpeed + driftX, vy: forwardY * effectiveSpeed + driftY, vz: forwardZ * effectiveSpeed + driftZ,
+    manual: hasPilotDemand, solids: config.solids, forecast: config.trafficForecast,
+    nominalPath: config.evasionPrediction,
+  }) : state.evasion;
+  const evasionDriftX = (evasion.x - state.evasion.x) / DT;
+  const evasionDriftY = (evasion.y - state.evasion.y) / DT;
+  const evasionDriftZ = (evasion.z - state.evasion.z) / DT;
   const contact = resolveFlightContact(
-    flight.x,
-    flight.y,
-    flight.z,
+    acceptedFlight.x,
+    acceptedFlight.y,
+    acceptedFlight.z,
     forwardX,
     forwardY,
     forwardZ,
@@ -1104,9 +1244,9 @@ export function advanceState(
     speed,
     boostGain,
     config.solids,
-    driftX,
-    driftY,
-    driftZ,
+    driftX + evasionDriftX,
+    driftY + evasionDriftY,
+    driftZ + evasionDriftZ,
     state.contactSnap,
     hasPilotDemand,
   );
@@ -1177,6 +1317,7 @@ export function advanceState(
 
   return Object.freeze({
     tick,
+    evasion,
     flight: nextFlight,
     // Structural sharing: an edge-free tick reuses the previous camera and event branches.
     camera: sameCamera(state.camera, nextCamera) ? state.camera : nextCamera,

@@ -18,6 +18,8 @@ import type { ImpostorPlacement } from './trafficStreams';
 import type { CorridorProbeRing } from './structureMaterial.js';
 import type { SkyriverFixtureLightUniforms } from './fixtureLighting';
 import type { SkyriverVolumetricEnvironment } from './volumetricLight';
+import type { PlayerEvasionPose } from '../sim/playerEvasion';
+import type { TrafficForecast } from '../world/trafficForecast';
 
 /**
  * Sim tick rate, hertz. Mirrors the `tickRate: 30` in the runtime identity (src/sim/identity.ts).
@@ -44,6 +46,12 @@ export interface TrafficQuality {
    * (trafficStreams.ts), beyond the CPU cars' band. 0 = off.
    */
   readonly impostors: number;
+  /**
+   * Optional total impostor instance target across CPU twins, city web, and tour cohorts.
+   * When provided, createSkyriverTraffic scales independent impostors so the total active count
+   * matches totalImpostors, preserving the 106,000 maximum capacity without WebGL reallocations.
+   */
+  readonly totalImpostors?: number;
 }
 
 export type TrafficTrailMode = 'all' | 'streams' | 'near';
@@ -290,6 +298,8 @@ export interface SkyriverTraffic {
 
   /** Supply the real player motion. This enables local traffic response. */
   setPlayerMotion(input: TrafficPlayerMotion | null): void;
+  /** Bind accepted fixed-tick motion. The first non-null state requires the session forecast. */
+  setEvasion(evasion: PlayerEvasionPose | null, forecast?: TrafficForecast, timeS?: number): void;
 
   /** R18 operator density test (?impostors=N): overrides the tier's impostor count; null restores it. */
   setImpostorCount(count: number | null): void;

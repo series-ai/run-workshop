@@ -1,6 +1,7 @@
 import { motionBank, motionYawRate } from './thrustControl';
 import type { TrafficEscortClearance, TrafficWorldPoint } from './trafficBlockClearance';
 import type { TrafficAvoidanceDiagnostics, TrafficInteractionStats, TrafficPlayerMotion } from './trafficTypes';
+import { sampleEvasionPulse, type EvasionParticipant, type PlayerEvasionPose } from '../sim/playerEvasion';
 
 export const TRAFFIC_RESPONSE_RADIUS_M = 420;
 export const TRAFFIC_RESPONSE_STEP_S = 1 / 30;
@@ -183,6 +184,8 @@ export function trafficAccelerationSignal(accelerationMps2: number): number {
 /** Local response changes presentation only. Source routes remain fixed. */
 export class TrafficInteraction {
   private readonly states = new Map<number, ResponseState>();
+  private evasion: PlayerEvasionPose | null = null;
+  private readonly evasionPulse = { p: 0, v: 0, a: 0 };
   private player: { timeS: number; radiusM: number; position: TrafficWorldPoint; velocity: TrafficWorldPoint } | null = null;
   private playerSpeed = 0;
   private playerLeadTime = 0;
@@ -249,6 +252,18 @@ export class TrafficInteraction {
     this.maxHazards = 0; this.neighborRouteSamples = 0; this.peerCandidatePairs = 0;
   }
 
+  /** Canonical motion has one owner. Legacy response state cannot add a second displacement. */
+  setEvasion(evasion: PlayerEvasionPose | null): void {
+    if ((evasion === null) !== (this.evasion === null)) this.reset();
+    this.evasion = evasion;
+  }
+
+  private acceptedParticipant(id: number): EvasionParticipant | undefined {
+    if (this.evasion === null) return undefined;
+    for (const actor of this.evasion.participants) if (actor.id === id) return actor;
+    return undefined;
+  }
+
   /** Cover the current and projected player positions with one bounded sphere. */
   queryBounds(timeS: number, out: TrafficInteractionBounds): boolean {
     const p = this.player;
@@ -306,6 +321,7 @@ export class TrafficInteraction {
     if (this.generation === 0) { this.considered.fill(0); this.generation = 1; }
     if (timeS < this.lastTime || timeS - this.lastTime > 2) this.reset();
     this.lastTime = timeS;
+    if (this.evasion !== null) return;
     if (this.player === null) return;
     const tickTime = Math.ceil((timeS - 1e-8) / TRAFFIC_RESPONSE_STEP_S) * TRAFFIC_RESPONSE_STEP_S;
     if (Number.isNaN(this.fixedTime)) this.fixedTime = tickTime;
@@ -548,6 +564,7 @@ export class TrafficInteraction {
 
   /** Observe local sources and admit direct player threats without a camera condition. */
   consider(id: number, reach: number, timeS: number): void {
+    if (this.evasion !== null) return;
     if (this.player === null || this.considered[id] === this.generation) return;
     this.considered[id] = this.generation;
     const time = Math.floor((timeS + 1e-8) / TRAFFIC_RESPONSE_STEP_S) * TRAFFIC_RESPONSE_STEP_S;
@@ -637,6 +654,26 @@ export class TrafficInteraction {
     out.vx = out.vy = out.vz = out.baseVx = out.baseVy = out.baseVz = 0;
     out.acceleration = out.thrust = out.brake = out.yawRate = out.bank = 0;
     out.headingX = out.headingY = out.headingZ = 0;
+    if (this.evasion !== null) {
+      const actor = this.acceptedParticipant(id);
+      if (measure || actor !== undefined) this.measure(id, timeS, base, out);
+      if (actor === undefined) return;
+      out.x = actor.x; out.y = actor.y; out.z = actor.z;
+      out.vx = actor.vx; out.vy = actor.vy; out.vz = actor.vz;
+      out.headingX = actor.vx; out.headingY = actor.vy; out.headingZ = actor.vz;
+      sampleEvasionPulse(timeS - actor.startTick / 30, this.evasionPulse);
+      const sampleSpanS = 0.25;
+      const ax = (this.after.x - 2 * base.x + this.before.x) / (sampleSpanS * sampleSpanS) + actor.targetX * this.evasionPulse.a;
+      const ay = (this.after.y - 2 * base.y + this.before.y) / (sampleSpanS * sampleSpanS) + actor.targetY * this.evasionPulse.a;
+      const az = (this.after.z - 2 * base.z + this.before.z) / (sampleSpanS * sampleSpanS) + actor.targetZ * this.evasionPulse.a;
+      const speed = Math.hypot(actor.vx, actor.vy, actor.vz);
+      out.acceleration = speed > 0.01 ? (actor.vx * ax + actor.vy * ay + actor.vz * az) / speed : 0;
+      out.yawRate = motionYawRate(actor.vx, actor.vz, actor.vx + ax * SAMPLE_S, actor.vz + az * SAMPLE_S, SAMPLE_S);
+      out.bank = motionBank(out.yawRate, speed);
+      out.thrust = trafficAccelerationSignal(out.acceleration);
+      out.brake = trafficAccelerationSignal(-out.acceleration);
+      return;
+    }
     const state = this.states.get(id);
     if (measure || state !== undefined) {
       if (state !== undefined && Number.isNaN(state.handoffTime)) this.measureVelocity(id, timeS, out);
@@ -908,7 +945,7 @@ export class TrafficInteraction {
     s.side = this.escape.side;
   }
 
-  writeEvidence(id: number, timeS: number, motion: TrafficMotionResult, target: Float64Array): void {
+  writeEvidence(id: number, timeS: number, motion: TrafficMotionResult, target: Float64Array, sampledBase?: TrafficWorldPoint): void {
     const state = this.states.get(id);
     const at = id * 16;
     target[at] = motion.baseVx; target[at + 1] = motion.baseVy; target[at + 2] = motion.baseVz;
@@ -919,9 +956,29 @@ export class TrafficInteraction {
     target[at + 13] = state === undefined ? 0 : state.mode === 'avoid' ? 1 : 2;
     target[at + 14] = state === undefined ? 0 : state.blocked ? 2 : 1;
     target[at + 15] = state?.time ?? timeS;
+    const actor = this.acceptedParticipant(id);
+    if (actor !== undefined) {
+      if (sampledBase) {
+        this.base.x = sampledBase.x; this.base.y = sampledBase.y; this.base.z = sampledBase.z;
+      } else this.sampleSource(id, timeS, this.base);
+      target[at + 10] = actor.x - this.base.x;
+      target[at + 11] = actor.y - this.base.y;
+      target[at + 12] = actor.z - this.base.z;
+      target[at + 13] = timeS - actor.startTick / 30 >= 2.4 ? 2 : 1;
+      target[at + 14] = 1;
+    }
   }
 
   diagnostics(id: number): TrafficAvoidanceDiagnostics {
+    const actor = this.acceptedParticipant(id);
+    if (actor !== undefined) {
+      const evasion = this.evasion!;
+      const playerYield = evasion.targetX !== 0 || evasion.targetY !== 0 || evasion.targetZ !== 0;
+      return { cause: playerYield ? 'player' : 'peer', neighborCount: evasion.participants.length - 1,
+        threat: this.lastTime - actor.startTick / 30 >= 2.4 ? 0 : 1, timeToContactS: null,
+        side: Math.sign(actor.targetX || actor.targetZ || actor.targetY) as -1 | 0 | 1,
+        hazardId: playerYield ? -1 : evasion.participants[0]!.id };
+    }
     const s = this.states.get(id);
     if (s === undefined) return NO_AVOIDANCE;
     return { cause: s.cause, neighborCount: s.neighborCount, threat: s.threat,
@@ -929,6 +986,12 @@ export class TrafficInteraction {
   }
 
   stats(): TrafficInteractionStats {
+    if (this.evasion !== null) {
+      const count = this.evasion.participants.length;
+      const playerYield = this.evasion.targetX !== 0 || this.evasion.targetY !== 0 || this.evasion.targetZ !== 0;
+      return { sensedSources: count, activeResponses: count, peerResponses: playerYield ? 0 : count,
+        maxHazards: 0, sensorRefreshTimeS: this.lastTime, neighborRouteSamples: 0, peerCandidatePairs: 0 };
+    }
     let sensedSources = 0;
     for (let i = 0; i < this.peerCount; i += 1) {
       const observed = this.observations.get(this.peers[i]!.id);
@@ -939,8 +1002,11 @@ export class TrafficInteraction {
       neighborRouteSamples: this.neighborRouteSamples, peerCandidatePairs: this.peerCandidatePairs };
   }
 
-  has(id: number): boolean { return this.states.has(id); }
-  forEachActive(visit: (id: number) => void): void { for (const id of this.states.keys()) visit(id); }
+  has(id: number): boolean { return this.evasion === null ? this.states.has(id) : this.acceptedParticipant(id) !== undefined; }
+  forEachActive(visit: (id: number) => void): void {
+    if (this.evasion !== null) { for (const actor of this.evasion.participants) visit(actor.id); }
+    else for (const id of this.states.keys()) visit(id);
+  }
 }
 
 export function newTrafficMotionResult(): TrafficMotionResult {

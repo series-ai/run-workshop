@@ -1,3 +1,4 @@
+import { skyMath as Math } from '../world/pinnedMath';
 import { deriveBlockBoxes, type SkyriverBlockBox } from '../sim/derive';
 import { buildSkyriverSolidIndex, type SkyriverSolidIndex } from '../world/solidQuery';
 import {

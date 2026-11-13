@@ -40,12 +40,13 @@ import type { KinetixRuntimeIdentity } from '@series-inc/rundot-syncplay/core/ru
 import { SKYRIVER_RUNTIME_IDENTITY } from './module-manifest';
 import { SKYRIVER_START_MODES, SKYRIVER_TICK_RATE } from './bounds';
 import type { SkyriverStartMode } from './systems';
+import { EVASION_EVIDENCE_SCENARIOS, type EvasionEvidenceScenario } from './evasionEvidence';
 
 /**
  * The pinned syncplay version folded with this sim's revision. Bump the trailing revision whenever a
  * sim change must refuse to share a session with the previous build.
  */
-export const SKYRIVER_DETERMINISTIC_VERSION = 'syncplay-6.0.0-rc.51-skyriver-4';
+export const SKYRIVER_DETERMINISTIC_VERSION = 'syncplay-6.0.0-rc.51-skyriver-7';
 
 /** Source root and module list that bind the identity to this sim's bytes. */
 export const SKYRIVER_SIM_SOURCE_ROOT = 'src';
@@ -78,10 +79,23 @@ export const SKYRIVER_SIM_MODULE_PATHS: readonly string[] = Object.freeze([
   'render/presentationLayout.ts',
   'render/routeProfile.ts',
   'render/signDesign.ts',
+  'render/trafficAppearance.ts',
+  'render/trafficBlockClearance.ts',
+  'render/trafficProjection.ts',
+  'render/trafficStreams.ts',
+  'render/trafficWebs.ts',
+  'render/vehicles/playerVehicleAnchors.ts',
+  'render/vehicles/vehicleCatalog.ts',
+  'render/vehicles/vehicleFinish.ts',
+  'render/vehicles/vehicleTypes.ts',
   'sim/bounds.ts',
   'sim/derive.ts',
+  'sim/evasionCorridor.ts',
+  'sim/evasionEvidence.ts',
+  'sim/evasionThreat.ts',
   'sim/identity.ts',
   'sim/input.ts',
+  'sim/playerEvasion.ts',
   'sim/presentation.ts',
   'sim/runtime.ts',
   'sim/session.ts',
@@ -104,14 +118,18 @@ export const SKYRIVER_SIM_MODULE_PATHS: readonly string[] = Object.freeze([
   'world/signAtlasLayout.ts',
   'world/solidQuery.ts',
   'world/solids.ts',
+  'world/trafficForecast.ts',
+  'world/trafficMath.ts',
+  'world/trafficNeighborhood.ts',
 ]);
 
 /** Session-config schema. Enum values must stay sorted ascending (the schema normalizer enforces it). */
 export const SKYRIVER_SESSION_SCHEMA = {
-  id: 'skyriver-session/v1',
-  version: 1,
+  id: 'skyriver-session/v2',
+  version: 2,
   maxBytes: 256,
   fields: {
+    evasionScenario: { type: 'enum', values: EVASION_EVIDENCE_SCENARIOS },
     // A uint32 seed: DeterministicRandom coerces its seed with `>>> 0`, so this is the range that
     // actually selects distinct worlds.
     seed: { type: 'integer', min: 0, max: 0xffffffff },
@@ -140,9 +158,9 @@ export const SKYRIVER_INPUT_SCHEMA = {
 
 /** State contract, hashed into stateSchemaId. Mirrors the frozen state shape in systems.ts. */
 export const SKYRIVER_STATE_SCHEMA = {
-  id: 'skyriver-state/v2',
+  id: 'skyriver-state/v5',
   quantum: 0.000001,
-  checkpointCodec: 'skyriver-binary/v2',
+  checkpointCodec: 'skyriver-binary/v5',
   fields: {
     tick: { type: 'uint32' },
     flight: {
@@ -164,6 +182,26 @@ export const SKYRIVER_STATE_SCHEMA = {
       },
     },
     camera: { type: 'object', fields: { orbitYaw: 'f64-turns', orbitPitch: 'f64-turns' } },
+    evasion: {
+      type: 'object',
+      fields: {
+        kind: 'uint8-idle-npc-only-assisted',
+        bankSign: 'uint8-zero-positive-negative',
+        phase: 'uint8-idle-depart-hold-recover',
+        startTick: 'uint32', cooldownUntil: 'uint32',
+        targetX: 'f64', targetY: 'f64', targetZ: 'f64',
+        x: 'f64', y: 'f64', z: 'f64',
+        vx: 'f64', vy: 'f64', vz: 'f64',
+        ax: 'f64', ay: 'f64', az: 'f64',
+        roll: 'f64-radians-unwrapped',
+        participants: {
+          type: 'bounded-evasion-participants-16',
+          fields: { id: 'uint32', startTick: 'uint32', targetX: 'f64', targetY: 'f64', targetZ: 'f64',
+            previousX: 'f64', previousY: 'f64', previousZ: 'f64',
+            x: 'f64', y: 'f64', z: 'f64', vx: 'f64', vy: 'f64', vz: 'f64' },
+        },
+      },
+    },
     // v2: the corners the tick's motion turned at, so a deflected tick is interpolated along its own
     // path instead of across the chord that cuts through the component that deflected it.
     contactPath: { type: 'bounded-contact-path-3', fields: { x: 'f64', y: 'f64', z: 'f64', t: 'f64-tick-fraction' } },
@@ -194,6 +232,7 @@ export function skyriverIdentityOptions(
 export interface SkyriverSessionConfig {
   readonly seed: number;
   readonly startMode: SkyriverStartMode;
+  readonly evasionScenario: EvasionEvidenceScenario;
 }
 
 export interface SkyriverIdentityBundle {
@@ -216,13 +255,15 @@ function assertSeed(seed: number): void {
  * Seed and start mode are session config, not identity, so every peer on the same build shares one
  * identity and still agrees on which world it is simulating.
  */
-export function createSkyriverIdentity(seed: number, startMode: SkyriverStartMode): SkyriverIdentityBundle {
+export function createSkyriverIdentity(seed: number, startMode: SkyriverStartMode,
+  evasionScenario: EvasionEvidenceScenario = 'ambient'): SkyriverIdentityBundle {
   assertSeed(seed);
   if (!SKYRIVER_START_MODES.includes(startMode)) fail('SKYRIVER_START_MODE_INVALID');
+  if (!EVASION_EVIDENCE_SCENARIOS.includes(evasionScenario)) fail('SKYRIVER_EVASION_SCENARIO_INVALID');
 
   return Object.freeze({
     identity: SKYRIVER_RUNTIME_IDENTITY,
-    sessionConfigBytes: encodeKinetixSessionConfig(SKYRIVER_SESSION_SCHEMA, { seed, startMode }),
+    sessionConfigBytes: encodeKinetixSessionConfig(SKYRIVER_SESSION_SCHEMA, { seed, startMode, evasionScenario }),
   });
 }
 
@@ -231,6 +272,7 @@ export function decodeSkyriverSessionConfig(sessionConfigBytes: Uint8Array): Sky
   const decoded = decodeKinetixSessionConfig(SKYRIVER_SESSION_SCHEMA, sessionConfigBytes);
   const seed = decoded.seed;
   const startMode = decoded.startMode;
+  const evasionScenario = decoded.evasionScenario;
   // The decoder validates against the schema; these guards narrow the types and would catch a
   // schema/code mismatch loudly rather than letting `undefined` reach the sim.
   if (typeof seed !== 'number') fail('SKYRIVER_SESSION_CONFIG_INVALID: seed');
@@ -238,5 +280,8 @@ export function decodeSkyriverSessionConfig(sessionConfigBytes: Uint8Array): Sky
   if (typeof startMode !== 'string' || !SKYRIVER_START_MODES.includes(startMode as SkyriverStartMode)) {
     fail('SKYRIVER_SESSION_CONFIG_INVALID: startMode');
   }
-  return Object.freeze({ seed, startMode: startMode as SkyriverStartMode });
+  if (typeof evasionScenario !== 'string' || !EVASION_EVIDENCE_SCENARIOS.includes(evasionScenario as EvasionEvidenceScenario)) {
+    fail('SKYRIVER_SESSION_CONFIG_INVALID: evasionScenario');
+  }
+  return Object.freeze({ seed, startMode: startMode as SkyriverStartMode, evasionScenario: evasionScenario as EvasionEvidenceScenario });
 }

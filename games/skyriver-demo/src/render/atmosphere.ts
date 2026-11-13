@@ -584,6 +584,7 @@ ${SKYRIVER_OUTPUT_PARS_GLSL}
 ${SKYRIVER_HASH_GLSL}
 
 void main() {
+  gl_FragDepth = gl_FragCoord.z;
   if ( vIsSearchlight > 0.5 && uSearchlightQuadEnergy <= 0.0 ) discard;
   vec3 camToPoint = vWorldPos - cameraPosition;
   float camDist = length( camToPoint );
@@ -628,6 +629,32 @@ void main() {
   float chordAfter = min( halfChord, max( lengthM - along, 0.0 ) / axialSpeed );
   // The core and penumbra average about 0.32 of their central value across a chord.
   float chordLength = min( chordBefore + chordAfter, lengthM ) * 0.32;
+  if ( uVisibilityFadeEnabled > 0.5 ) {
+    // Reverse views reach the axial caps in the opposite order.
+    if ( dot( camDir, beamAxis ) < 0.0 ) {
+      float swapChord = chordBefore;
+      chordBefore = chordAfter;
+      chordAfter = swapChord;
+    }
+    float fullChord = max( chordBefore + chordAfter, 1e-6 );
+    float rayPerViewMeter = camDist / max( vFogDepth, 1e-6 );
+    float nearPlane = uVisibilityCameraRange.x;
+    float farPlane = uVisibilityCameraRange.y;
+    float chordFront = max( camDist - chordBefore, nearPlane * rayPerViewMeter );
+    float chordBack = camDist + chordAfter;
+    float sceneDepth = texture2D( uVisibilityDepth, gl_FragCoord.xy / max( uVisibilityResolution, vec2( 1.0 ) ) ).r;
+    if ( sceneDepth < 0.9999999 ) {
+      chordBack = min( chordBack, skyriverLinearViewDepth( sceneDepth ) * rayPerViewMeter );
+    }
+    float visibleChord = max( chordBack - chordFront, 0.0 );
+    if ( visibleChord <= 1e-6 ) discard;
+    // Keep the original energy cap when the complete chord is visible.
+    chordLength *= min( visibleChord / fullChord, 1.0 );
+    float frontViewDepth = max( chordFront / max( rayPerViewMeter, 1e-6 ), nearPlane );
+    // Test the foreground air against opaque depth instead of the quad center.
+    gl_FragDepth = clamp( farPlane * ( frontViewDepth - nearPlane )
+      / max( frontViewDepth * ( farPlane - nearPlane ), 1e-6 ), 0.0, 1.0 );
+  }
 
   // Local density and density-dependent integrated path response: 1 - exp(-density * pathLength)
   float localDensity = volumeDensityAt( vWorldPos, uTime, chordLength );
@@ -653,7 +680,6 @@ void main() {
 
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor.rgb *= skyriverVisibilityFade();
 }
 `;
 

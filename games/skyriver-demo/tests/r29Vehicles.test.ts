@@ -30,6 +30,7 @@ import {
   type SkyriverMode, type SkyriverFlight, type SkyriverContactPoint, type SkyriverState,
 } from '../src/sim/systems';
 import { SKYRIVER_NEUTRAL_INPUT } from '../src/sim/input';
+import { idlePlayerEvasion } from '../src/sim/playerEvasion';
 import { projectSkyriverState } from '../src/sim/runtime';
 import type { SkyriverProjection } from '../src/sim/runtime';
 import { interpolateSkyriverFlight } from '../src/sim/session';
@@ -93,6 +94,7 @@ function fixtureProjection(row: FixtureProjection): SkyriverProjection {
   if (typeof contactSnap !== 'boolean') throw new Error('R29_CONTACT_SNAP_FIXTURE_MISSING');
   return {
     tick: row.tick,
+    evasion: idlePlayerEvasion(),
     flight: fixtureFlight(row.flight),
     camera: { orbitYaw: row.camera.orbitYaw, orbitPitch: row.camera.orbitPitch },
     contactPath: fixtureContactPath(row.contactPath),
@@ -112,7 +114,7 @@ function frame(sample: FixtureFrameSample, alpha = sample.alpha): SkyriverRender
   const current = fixtureProjection(sample.current);
   const interpolation = interpolateSkyriverFlight(previous, current, alpha);
   return { tick: current.tick, alpha: interpolation.alpha, previous, current,
-    flight: interpolation.flight, camera: interpolation.camera, localSlot: 0, status: 'offline' };
+    flight: interpolation.flight, evasion: interpolation.evasion, camera: interpolation.camera, localSlot: 0, status: 'offline' };
 }
 
 /**
@@ -522,7 +524,7 @@ describe('R29 independent vehicle and presentation contracts', () => {
       const interpolation = interpolateSkyriverFlight(window.previous, window.current, alpha);
       return { ...presenter.present({ tick: window.current.tick, alpha: interpolation.alpha,
         previous: window.previous, current: window.current, flight: interpolation.flight,
-        camera: interpolation.camera, localSlot: 0, status: 'offline' }, 1) };
+        evasion: interpolation.evasion, camera: interpolation.camera, localSlot: 0, status: 'offline' }, 1) };
     };
     for (const tick of wraps) {
       // The wrap really happened on this adjacent pair, and the short arc is the small one.

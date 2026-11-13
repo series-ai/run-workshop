@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createDeterministicMath } from '@series-inc/rundot-syncplay';
 import { advanceState, createSkyriverSimConfig, FLYER_COLLISION_RADIUS_M, SKYRIVER_EVENT_SHIELD_PULSE, type SkyriverState } from '../src/sim/systems';
-import { createSkyriverRuntime, encodeSkyriverState, decodeSkyriverState, projectSkyriverState } from '../src/sim/runtime';
+import { SKYRIVER_CHECKPOINT_MAX_BYTES, createSkyriverRuntime, encodeSkyriverState, decodeSkyriverState, projectSkyriverState } from '../src/sim/runtime';
 import { createSkyriverIdentity } from '../src/sim/identity';
 import { SKYRIVER_NEUTRAL_INPUT, type SkyriverInput } from '../src/sim/input';
 import { interpolateSkyriverFlight } from '../src/sim/session';
@@ -28,7 +28,7 @@ function assertCheckpoint(state: SkyriverState) {
     expect(corner.t).toBeGreaterThan(index === 0 ? 0 : state.contactPath[index - 1]!.t);
     expect(corner.t).toBeLessThanOrEqual(1);
   }
-  expect(bytes.byteLength).toBeLessThanOrEqual(1380);
+  expect(bytes.byteLength).toBeLessThanOrEqual(SKYRIVER_CHECKPOINT_MAX_BYTES);
   const decoded = decodeSkyriverState(state.tick, bytes);
   expect(decoded).toEqual(state);
   expect(encodeSkyriverState(decoded)).toEqual(bytes);
@@ -69,7 +69,7 @@ function assertRuntimeTrace(initial: SkyriverState, length = 12, neutralOnly = f
     const state = runtime.inspect(result.checkpoint), bytes = runtime.serializeCheckpoint(result.checkpoint);
     expect(state).toEqual(expected);
     expect(bytes).toEqual(assertCheckpoint(state));
-    expect(bytes.byteLength).toBeLessThanOrEqual(1380);
+    expect(bytes.byteLength).toBeLessThanOrEqual(SKYRIVER_CHECKPOINT_MAX_BYTES);
     const restored = runtime.hydrateCheckpoint(state.tick, bytes);
     expect(runtime.inspect(restored)).toEqual(state);
     expect(runtime.checksum(restored)).toBe(runtime.checksum(result.checkpoint));

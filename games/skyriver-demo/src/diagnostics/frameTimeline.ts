@@ -46,6 +46,7 @@ export interface FrameRecord {
   readonly phaseCosts: Readonly<Record<string, number>>;
 
   readonly tier: string;
+  readonly qualityStep?: string;
   readonly uFadeK: number;
   readonly bloomStrength: number;
   readonly activeHullRows: number;
@@ -79,6 +80,7 @@ export interface FrameFinishMetadata {
   readonly hudCostMs?: number;
 
   readonly tier?: string;
+  readonly qualityStep?: string;
   readonly uFadeK?: number;
   readonly bloomStrength?: number;
   readonly activeHullRows?: number;
@@ -293,6 +295,7 @@ export class FrameTimeline {
       phaseCosts: Object.freeze({ ...phases }),
 
       tier: metadata?.tier ?? 'high',
+      qualityStep: metadata?.qualityStep,
       uFadeK: metadata?.uFadeK ?? 1,
       bloomStrength: metadata?.bloomStrength ?? 0,
       activeHullRows: metadata?.activeHullRows ?? 0,

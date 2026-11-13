@@ -6,25 +6,26 @@
  * declares and samples five textures unconditionally, so lowering `nMips` alone leaves three of its
  * samplers bound to nothing — that is not a valid three-level bloom and never was.
  *
- * This pass is the same algorithm at three levels: 1 + 6 + 1 + 1 = 9 draws. The composite declares
- * and samples exactly three blur textures, with three factors and three tints. The control contract
+ * This pass combines extraction with the first horizontal blur. The other five blur draws and
+ * combined composite use seven draws in total. The composite samples each blur texture once at
+ * the output pixel. It keeps half-float
+ * rounding, three factors, and three tints. The control contract
  * (`strength`, `radius`, `threshold`, `smoothWidth`, `setSize`) matches the pass it replaces, so the
  * scene's existing bloom wiring and the A/B evidence read the same fields.
  *
- * Nothing in `node_modules` is edited and no dependency is added: `CopyShader`,
- * `LuminosityHighPassShader`, `Pass` and `FullScreenQuad` are imported from the installed three.
+ * Nothing in `node_modules` is edited and no dependency is added. `LuminosityHighPassShader`,
+ * `Pass` and `FullScreenQuad` are imported from the installed three.
  * The local `@types/three` declares `getSeperableBlurMaterial`/`getCompositeMaterial` without their
  * runtime arguments, so this file builds its own typed helpers rather than casting through those.
  */
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
-import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { LuminosityHighPassShader } from 'three/examples/jsm/shaders/LuminosityHighPassShader.js';
 
 /** Three levels. The whole point of the pass. */
 export const SKYRIVER_BLOOM_MIPS = 3;
-/** 1 bright + 3 x (horizontal + vertical) + 1 composite + 1 additive blend. */
-export const SKYRIVER_BLOOM_DRAWS = 9;
+/** 1 extraction and horizontal blur + 5 remaining blurs + 1 composite and additive blend. */
+export const SKYRIVER_BLOOM_DRAWS = 7;
 /** Three's own five-level pass, for the A/B record. */
 export const SKYRIVER_LEGACY_BLOOM_MIPS = 5;
 export const SKYRIVER_LEGACY_BLOOM_DRAWS = 13;
@@ -53,6 +54,8 @@ function blurMaterial(kernelRadius: number): THREE.ShaderMaterial {
 
   return new THREE.ShaderMaterial({
     name: `skyriver.bloom3.blur${kernelRadius}`,
+    depthTest: false,
+    depthWrite: false,
     defines: { KERNEL_RADIUS: kernelRadius },
     uniforms: {
       colorTexture: { value: null },
@@ -91,10 +94,72 @@ function blurMaterial(kernelRadius: number): THREE.ShaderMaterial {
   });
 }
 
+/** Extract each old bright-grid sample before interpolation and the first horizontal blur. */
+function extractHorizontalMaterial(firstBlur: THREE.ShaderMaterial, threshold: number): THREE.ShaderMaterial {
+  const uniforms: Record<string, THREE.IUniform> = THREE.UniformsUtils.clone(LuminosityHighPassShader.uniforms);
+  uniforms.luminosityThreshold!.value = threshold;
+  uniforms.smoothWidth!.value = 0.01;
+  uniforms.invSize = firstBlur.uniforms.invSize!;
+  uniforms.gaussianCoefficients = firstBlur.uniforms.gaussianCoefficients!;
+  uniforms.horizontalScale = { value: 1 };
+  return new THREE.ShaderMaterial({
+    name: 'skyriver.bloom3.extractHorizontal',
+    depthTest: false,
+    depthWrite: false,
+    defines: { KERNEL_RADIUS: SKYRIVER_BLOOM_KERNELS[0]! },
+    uniforms,
+    vertexShader: LuminosityHighPassShader.vertexShader,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      uniform sampler2D tDiffuse;
+      uniform vec3 defaultColor;
+      uniform float defaultOpacity;
+      uniform float luminosityThreshold;
+      uniform float smoothWidth;
+      uniform vec2 invSize;
+      uniform float horizontalScale;
+      uniform float gaussianCoefficients[KERNEL_RADIUS];
+
+      vec3 extractAt( vec2 pixel ) {
+        vec2 size = 1.0 / invSize;
+        vec2 uv = ( clamp( pixel, vec2( 0.0 ), size - 1.0 ) + 0.5 ) * invSize;
+        vec4 texel = texture2D( tDiffuse, uv );
+        float alpha = smoothstep( luminosityThreshold, luminosityThreshold + smoothWidth, luminance( texel.xyz ) );
+        vec4 value = mix( vec4( defaultColor, defaultOpacity ), texel, alpha );
+        // Match the removed bright target before the Gaussian samples its RGB.
+        return vec3( unpackHalf2x16( packHalf2x16( value.xy ) ), unpackHalf2x16( packHalf2x16( value.zw ) ).x );
+      }
+
+      vec3 filteredBright( vec2 pixel, float offset ) {
+        float x = pixel.x + offset;
+        float low = floor( x );
+        // The output and bright grids share their row centers. Only X needs interpolation.
+        return mix( extractAt( vec2( low, pixel.y ) ), extractAt( vec2( low + 1.0, pixel.y ) ), fract( x ) );
+      }
+
+      void main() {
+        vec2 pixel = floor( vUv / invSize );
+        float weightSum = gaussianCoefficients[0];
+        vec3 diffuseSum = extractAt( pixel ) * weightSum;
+        for ( int i = 1; i < KERNEL_RADIUS; i ++ ) {
+          float offset = horizontalScale * float( i );
+          float weight = gaussianCoefficients[i];
+          diffuseSum += ( filteredBright( pixel, offset ) + filteredBright( pixel, -offset ) ) * weight;
+          weightSum += 2.0 * weight;
+        }
+        gl_FragColor = vec4( diffuseSum / weightSum, 1.0 );
+      }`,
+  });
+}
+
 /** Exactly three declared samplers, three factors, three tints. No unbound fourth or fifth. */
 function compositeMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'skyriver.bloom3.composite',
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
     defines: { NUM_MIPS: SKYRIVER_BLOOM_MIPS },
     uniforms: {
       blurTexture1: { value: null },
@@ -127,10 +192,12 @@ function compositeMaterial(): THREE.ShaderMaterial {
       }
 
       void main() {
-        gl_FragColor = bloomStrength * (
+        vec4 value = bloomStrength * (
           lerpBloomFactor( bloomFactors[0] ) * vec4( bloomTintColors[0], 1.0 ) * texture2D( blurTexture1, vUv ) +
           lerpBloomFactor( bloomFactors[1] ) * vec4( bloomTintColors[1], 1.0 ) * texture2D( blurTexture2, vUv ) +
           lerpBloomFactor( bloomFactors[2] ) * vec4( bloomTintColors[2], 1.0 ) * texture2D( blurTexture3, vUv ) );
+        // Keep the old half-float range and alpha before additive blending.
+        gl_FragColor = vec4( unpackHalf2x16( packHalf2x16( value.xy ) ), unpackHalf2x16( packHalf2x16( value.zw ) ) );
       }`,
   });
 }
@@ -171,13 +238,11 @@ export class SkyriverThreeMipBloomPass extends Pass {
   readonly materialHighPassFilter: THREE.ShaderMaterial;
   readonly resolution = new THREE.Vector2(1, 1);
 
-  private readonly renderTargetBright: THREE.WebGLRenderTarget;
   private readonly renderTargetsHorizontal: THREE.WebGLRenderTarget[] = [];
   private readonly renderTargetsVertical: THREE.WebGLRenderTarget[] = [];
   private readonly separableBlurMaterials: THREE.ShaderMaterial[] = [];
   private readonly composite: THREE.ShaderMaterial;
-  private readonly blendMaterial: THREE.ShaderMaterial;
-  private readonly basic = new THREE.MeshBasicMaterial();
+  private readonly basic = new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false });
   /**
    * Built with a REAL owned material, declared above this line so it already exists here.
    *
@@ -202,17 +267,15 @@ export class SkyriverThreeMipBloomPass extends Pass {
     let resx = mipDimension(this.resolution.x / 2);
     let resy = mipDimension(this.resolution.y / 2);
 
-    this.renderTargetBright = new THREE.WebGLRenderTarget(resx, resy, { type: THREE.HalfFloatType });
-    this.renderTargetBright.texture.name = 'skyriver.bloom3.bright';
-    this.renderTargetBright.texture.generateMipmaps = false;
+    const targetOptions = { type: THREE.HalfFloatType, depthBuffer: false, stencilBuffer: false };
 
     for (let i = 0; i < SKYRIVER_BLOOM_MIPS; i += 1) {
-      const horizontal = new THREE.WebGLRenderTarget(resx, resy, { type: THREE.HalfFloatType });
+      const horizontal = new THREE.WebGLRenderTarget(resx, resy, targetOptions);
       horizontal.texture.name = `skyriver.bloom3.h${i}`;
       horizontal.texture.generateMipmaps = false;
       this.renderTargetsHorizontal.push(horizontal);
 
-      const vertical = new THREE.WebGLRenderTarget(resx, resy, { type: THREE.HalfFloatType });
+      const vertical = new THREE.WebGLRenderTarget(resx, resy, targetOptions);
       vertical.texture.name = `skyriver.bloom3.v${i}`;
       vertical.texture.generateMipmaps = false;
       this.renderTargetsVertical.push(vertical);
@@ -220,16 +283,6 @@ export class SkyriverThreeMipBloomPass extends Pass {
       resx = mipDimension(resx / 2);
       resy = mipDimension(resy / 2);
     }
-
-    const highPassUniforms = THREE.UniformsUtils.clone(LuminosityHighPassShader.uniforms);
-    highPassUniforms['luminosityThreshold']!.value = threshold;
-    highPassUniforms['smoothWidth']!.value = 0.01;
-    this.materialHighPassFilter = new THREE.ShaderMaterial({
-      name: 'skyriver.bloom3.highPass',
-      uniforms: highPassUniforms,
-      vertexShader: LuminosityHighPassShader.vertexShader,
-      fragmentShader: LuminosityHighPassShader.fragmentShader,
-    });
 
     resx = mipDimension(this.resolution.x / 2);
     resy = mipDimension(this.resolution.y / 2);
@@ -240,6 +293,8 @@ export class SkyriverThreeMipBloomPass extends Pass {
       resx = mipDimension(resx / 2);
       resy = mipDimension(resy / 2);
     }
+
+    this.materialHighPassFilter = extractHorizontalMaterial(this.separableBlurMaterials[0]!, threshold);
 
     this.composite = compositeMaterial();
     this.composite.uniforms.blurTexture1!.value = this.renderTargetsVertical[0]!.texture;
@@ -254,17 +309,6 @@ export class SkyriverThreeMipBloomPass extends Pass {
     }
     this.composite.uniforms.bloomTintColors!.value = this.bloomTintColors;
 
-    const copyUniforms = THREE.UniformsUtils.clone(CopyShader.uniforms);
-    this.blendMaterial = new THREE.ShaderMaterial({
-      name: 'skyriver.bloom3.blend',
-      uniforms: copyUniforms,
-      vertexShader: CopyShader.vertexShader,
-      fragmentShader: CopyShader.fragmentShader,
-      blending: THREE.AdditiveBlending,
-      depthTest: false,
-      depthWrite: false,
-      transparent: true,
-    });
   }
 
   /** Enable or disable anamorphic horizontal blur stride and outer-mip cool tint. */
@@ -308,7 +352,6 @@ export class SkyriverThreeMipBloomPass extends Pass {
     let resx = mipDimension(width / 2);
     let resy = mipDimension(height / 2);
     this.resolution.set(Math.max(1, width), Math.max(1, height));
-    this.renderTargetBright.setSize(resx, resy);
 
     for (let i = 0; i < SKYRIVER_BLOOM_MIPS; i += 1) {
       this.renderTargetsHorizontal[i]!.setSize(resx, resy);
@@ -334,52 +377,48 @@ export class SkyriverThreeMipBloomPass extends Pass {
       this.quad.material = this.basic;
       this.basic.map = readBuffer.texture;
       renderer.setRenderTarget(null);
-      renderer.clear();
+      renderer.clear(true, false, false);
       this.quad.render(renderer);
     }
 
-    // 1. Bright pass.
+    // 1. Extract the old bright grid and apply its first horizontal blur into H0.
     this.materialHighPassFilter.uniforms['tDiffuse']!.value = readBuffer.texture;
     this.materialHighPassFilter.uniforms['luminosityThreshold']!.value = this.threshold;
+    this.materialHighPassFilter.uniforms.horizontalScale!.value = this.anamorphic ? ANAMORPHIC_H_SCALE[0]! : 1;
     this.quad.material = this.materialHighPassFilter;
-    renderer.setRenderTarget(this.renderTargetBright);
-    renderer.clear();
+    renderer.setRenderTarget(this.renderTargetsHorizontal[0]!);
+    renderer.clear(true, false, false);
     this.quad.render(renderer);
 
-    // 2. Three horizontal/vertical blur pairs: six draws.
-    let input = this.renderTargetBright;
+    // 2. V0 and two horizontal/vertical blur pairs: five draws.
+    let input = this.renderTargetsHorizontal[0]!;
     for (let i = 0; i < SKYRIVER_BLOOM_MIPS; i += 1) {
       const material = this.separableBlurMaterials[i]!;
       const hScale = this.anamorphic ? ANAMORPHIC_H_SCALE[i]! : 1;
       const vScale = this.anamorphic ? ANAMORPHIC_V_SCALE[i]! : 1;
       this.quad.material = material;
 
-      material.uniforms.colorTexture!.value = input.texture;
-      (material.uniforms.direction!.value as THREE.Vector2).set(hScale, 0);
-      renderer.setRenderTarget(this.renderTargetsHorizontal[i]!);
-      renderer.clear();
-      this.quad.render(renderer);
+      if (i > 0) {
+        material.uniforms.colorTexture!.value = input.texture;
+        (material.uniforms.direction!.value as THREE.Vector2).set(hScale, 0);
+        renderer.setRenderTarget(this.renderTargetsHorizontal[i]!);
+        renderer.clear(true, false, false);
+        this.quad.render(renderer);
+      }
 
       material.uniforms.colorTexture!.value = this.renderTargetsHorizontal[i]!.texture;
       (material.uniforms.direction!.value as THREE.Vector2).set(0, vScale);
       renderer.setRenderTarget(this.renderTargetsVertical[i]!);
-      renderer.clear();
+      renderer.clear(true, false, false);
       this.quad.render(renderer);
 
       input = this.renderTargetsVertical[i]!;
     }
 
-    // 3. Composite the three levels into the pass's own target.
+    // 3. Composite the three levels and add them to the scene HDR before the output pass.
     this.quad.material = this.composite;
     this.composite.uniforms.bloomStrength!.value = this.strength;
     this.composite.uniforms.bloomRadius!.value = this.radius;
-    renderer.setRenderTarget(this.renderTargetsHorizontal[0]!);
-    renderer.clear();
-    this.quad.render(renderer);
-
-    // 4. Additive blend over the input, exactly where the legacy pass writes it.
-    this.quad.material = this.blendMaterial;
-    this.blendMaterial.uniforms['tDiffuse']!.value = this.renderTargetsHorizontal[0]!.texture;
     renderer.setRenderTarget(this.renderToScreen ? null : readBuffer);
     this.quad.render(renderer);
 
@@ -389,7 +428,7 @@ export class SkyriverThreeMipBloomPass extends Pass {
 
   /**
    * Prepares the bloom pass shader programs on a linear render target.
-   * Compiles the high-pass, three blur kernels, composite, and blend materials.
+   * Compiles extraction, three blur kernels, and the combined composite material.
    * Restores previous renderer target and configuration in a finally block.
    */
   async preparePrograms(
@@ -400,10 +439,9 @@ export class SkyriverThreeMipBloomPass extends Pass {
       this.materialHighPassFilter,
       ...this.separableBlurMaterials,
       this.composite,
-      this.blendMaterial,
     ];
 
-    const renderTarget = target ?? this.renderTargetBright;
+    const renderTarget = target ?? this.renderTargetsHorizontal[0]!;
     const previousTarget = renderer.getRenderTarget();
     const previousAutoClear = renderer.autoClear;
     const previousClearColor = renderer.getClearColor(new THREE.Color());
@@ -474,10 +512,8 @@ export class SkyriverThreeMipBloomPass extends Pass {
   dispose(): void {
     for (const target of this.renderTargetsHorizontal) target.dispose();
     for (const target of this.renderTargetsVertical) target.dispose();
-    this.renderTargetBright.dispose();
     for (const material of this.separableBlurMaterials) material.dispose();
     this.composite.dispose();
-    this.blendMaterial.dispose();
     this.materialHighPassFilter.dispose();
     this.basic.dispose();
     // See volumeFog.ts: FullScreenQuad.dispose() releases three's shared fullscreen triangle, which

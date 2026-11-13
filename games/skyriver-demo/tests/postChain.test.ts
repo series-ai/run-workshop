@@ -1446,9 +1446,9 @@ describe('R23 composition plan', () => {
       expect(staged.threeMipBloom).toBe(true);
       expect(staged.legacyBloom).toBe(false);
       expect(staged.bloomMips).toBe(3);
-      expect(staged.bloomDraws).toBe(9);
+      expect(staged.bloomDraws).toBe(7);
       expect(staged.analyticFogInOpaqueStage).toBe(false);
-      expect(staged.postDraws).toBe(2 + 9 + 1);
+      expect(staged.postDraws).toBe(2 + 7 + 1);
     }
     expect(plan(SkyriverQualityTier.High, true).volumeProfile.spatialScale).toBe(0.5);
     expect(plan(SkyriverQualityTier.High, true).volumeProfile.steps).toBe(8);
@@ -1532,7 +1532,7 @@ describe('R23 composition plan', () => {
     const sceneDrawsHigh = 18;
     const staged = plan(SkyriverQualityTier.High, true);
     // The one smog batch is part of the scene traversal, not the post chain.
-    expect(sceneDrawsHigh + 1 + staged.postDraws).toBe(31);
+    expect(sceneDrawsHigh + 1 + staged.postDraws).toBe(29);
     expect(sceneDrawsHigh + 1 + staged.postDraws).toBeLessThanOrEqual(32);
     const legacy = plan(SkyriverQualityTier.High, false);
     expect(sceneDrawsHigh + legacy.postDraws).toBe(32);
@@ -1778,9 +1778,9 @@ describe('R23 presentation chain', () => {
       expect(diagnostic.threeMipBloom).toBe(true);
       expect(diagnostic.legacyBloom).toBe(false);
       expect(diagnostic.bloomMips).toBe(3);
-      expect(diagnostic.bloomDraws).toBe(9);
-      // Its own draw budget: no volume draws, nine bloom draws, one output.
-      expect(diagnostic.postDraws).toBe(9 + 1);
+      expect(diagnostic.bloomDraws).toBe(7);
+      // Its own draw budget: no volume draws, seven bloom draws, one output.
+      expect(diagnostic.postDraws).toBe(7 + 1);
     }
   });
 
@@ -1827,7 +1827,7 @@ describe('R23 presentation chain', () => {
       const high = plan(SkyriverQualityTier.High, chain);
       expect(sceneDrawsHigh + smog(high.clouds) + high.postDraws).toBeLessThanOrEqual(32);
     }
-    // The diagnostic chain is the cheapest post chain of the three: no volume, nine bloom draws.
+    // The diagnostic chain is the cheapest post chain of the three: no volume, seven bloom draws.
     expect(plan(SkyriverQualityTier.High, 'three-only').postDraws)
       .toBeLessThan(plan(SkyriverQualityTier.High, 'legacy-five').postDraws);
   });

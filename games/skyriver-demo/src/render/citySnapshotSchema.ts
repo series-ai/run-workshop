@@ -1,5 +1,6 @@
 import type { SkyriverCitySnapshot } from './city';
 import { CITY_ATTACHMENT_MAX_PARTS, CITY_ATTACHMENT_MAX_SITES, cityAttachmentSeed } from '../world/cityAttachments';
+import { CITY_TERRACE_MAX_PARTS, CITY_TERRACE_MAX_SITES, TERRACE_REJECTION_REASONS } from '../world/cityTerraces';
 import { GREEBLE_VOCABULARY } from '../world/greebleKit';
 
 type TrimsFamily = SkyriverCitySnapshot['trims'];
@@ -1030,8 +1031,148 @@ function validateAttachments(value: unknown, trims: TrimsFamily, massCount: numb
   if (offset !== parts.length) fail('attachments: unowned parts');
 }
 
+function validateTerraces(value: unknown, trims: TrimsFamily, massCount: number, attachmentCount: number): void {
+  const context = 'terraces';
+  const record = (value: unknown, allowed: readonly string[]): Record<string, unknown> => {
+    const row = assertRecord(value, context);
+    for (const key of Reflect.ownKeys(row)) if (typeof key !== 'string' || !allowed.includes(key))
+      fail(`${context}: unexpected property ${String(key)}`);
+    for (const key of allowed) if (!Object.hasOwn(row, key)) fail(`${context}: missing property ${key}`);
+    return row;
+  };
+  const number = (row: Record<string, unknown>, key: string): number =>
+    validateFiniteNumber(readRequired(row, key, context), `${context}.${key}`);
+  const integer = (row: Record<string, unknown>, key: string): number =>
+    validateSafeNonNegativeInteger(readRequired(row, key, context), `${context}.${key}`);
+  const literal = <T extends string>(row: Record<string, unknown>, key: string, allowed: readonly T[]): T =>
+    validateLiteral(readRequired(row, key, context), allowed, context);
+  const point = (value: unknown): void => {
+    const row = record(value, ['x', 'y', 'z']); for (const key of ['x', 'y', 'z']) number(row, key);
+  };
+  const boxKeys = ['x', 'y', 'z', 'sx', 'sy', 'sz', 'headingRad'];
+  const box = (value: unknown, extra: readonly string[] = []): Record<string, unknown> => {
+    const row = record(value, [...boxKeys, ...extra]);
+    for (const key of boxKeys) number(row, key);
+    for (const key of ['sx', 'sy', 'sz']) if (number(row, key) <= 0) fail('terraces: non-positive box');
+    return row;
+  };
+  const transform = (value: unknown): void => {
+    const matrix = validateDenseArray(value, context, item => validateFiniteNumber(item, context));
+    if (matrix.length !== 16 || matrix[3] !== 0 || matrix[7] !== 0 || matrix[11] !== 0 || matrix[15] !== 1)
+      fail('terraces: invalid transform');
+    for (const offset of [0, 4, 8]) if (Math.abs(matrix[offset]! ** 2 + matrix[offset + 1]! ** 2 + matrix[offset + 2]! ** 2 - 1) > .000001)
+      fail('terraces: transform must have unit scale');
+  };
+  const hostId = (value: unknown): number => {
+    const id = validateSafeNonNegativeInteger(value, context);
+    if (id % 2 !== 0 || id / 2 >= massCount) fail('terraces: invalid original mass host');
+    return id;
+  };
+  const family = record(value, ['seed', 'sourceStart', 'sites', 'parts', 'rejections']);
+  if (integer(family, 'seed') !== trims.seed || integer(family, 'sourceStart') !== trims.count + attachmentCount)
+    fail('terraces: wrong provenance');
+  const sourceStart = integer(family, 'sourceStart');
+  const sites = validateDenseArray(family.sites, context, item => assertRecord(item, context));
+  const parts = validateDenseArray(family.parts, context, item => assertRecord(item, context));
+  const purposes = ['club', 'quiet-court'] as const;
+  if (sites.length > CITY_TERRACE_MAX_SITES || parts.length > CITY_TERRACE_MAX_PARTS) fail('terraces: population limit');
+  const seen = new Set<string>(), hosts = new Set<number>();
+  let offset = 0;
+  for (const value of sites) {
+    const site = record(value, ['id', 'purpose', 'hostId', 'origin', 'floorRef', 'materialOwner', 'anchorV', 'headingRad',
+      'floor', 'activityZone', 'access', 'partStart', 'partCount', 'supportPaths', 'frameMatrix', 'entrance',
+      'publicPath', 'equipmentZone', 'display', 'reservations']);
+    const purpose = literal(site, 'purpose', purposes), id = hostId(site.hostId);
+    const origin = record(site.origin, ['kind', 'towerKey', 'stageIndex', 'hostMassIndex', 'upperMassIndices', 'edge']);
+    literal(origin, 'kind', ['stage-roof']);
+    if (typeof origin.towerKey !== 'string' || origin.towerKey.length === 0) fail('terraces: invalid building');
+    const stageIndex = integer(origin, 'stageIndex'), massIndex = integer(origin, 'hostMassIndex');
+    const edge = literal(origin, 'edge', ['negative-x', 'positive-x', 'negative-z', 'positive-z']);
+    if (massIndex >= massCount || id !== massIndex * 2) fail('terraces: invalid floor owner');
+    const upper = validateDenseArray(origin.upperMassIndices, context, value => {
+      const index = validateSafeNonNegativeInteger(value, context);
+      if (index >= massCount || index === massIndex) fail('terraces: invalid upper stage');
+      return index;
+    });
+    if (upper.length === 0 || upper.length > 64 || new Set(upper).size !== upper.length) fail('terraces: upper stage census');
+    const floorRef = record(site.floorRef, ['sourceKind', 'sourceIndex']);
+    if (number(floorRef, 'sourceKind') !== 0 || integer(floorRef, 'sourceIndex') !== massIndex)
+      fail('terraces: invalid floor reference');
+    if (seen.has(purpose) || hosts.has(id) || site.id !== `terrace-roof-${massIndex}-stage-${stageIndex}-${edge}`)
+      fail('terraces: invalid site identity');
+    seen.add(purpose); hosts.add(id);
+    for (const key of ['materialOwner', 'anchorV', 'headingRad']) number(site, key);
+    box(site.floor); box(site.publicPath); box(site.activityZone); transform(site.frameMatrix);
+    const paths = validateDenseArray(site.supportPaths, context, value => {
+      const ids = validateDenseArray(value, context, hostId);
+      if (ids.length === 0 || ids.length > 64 || ids[0] !== id || new Set(ids).size !== ids.length)
+        fail('terraces: invalid grounded path');
+      return ids;
+    });
+    if (paths.length !== 1) fail('terraces: one rooted host path required');
+    const entrance = record(site.entrance, ['position', 'headingRad', 'widthM', 'heightM', 'volume']);
+    point(entrance.position); box(entrance.volume); number(entrance, 'headingRad');
+    for (const key of ['widthM', 'heightM']) if (number(entrance, key) <= 0) fail('terraces: invalid entrance');
+    const access = record(site.access, ['kind', 'interior', 'apron', 'partSources']);
+    literal(access, 'kind', ['roof-room']); box(access.interior); box(access.apron);
+    const count = integer(site, 'partCount'), partStart = integer(site, 'partStart');
+    if (count === 0 || offset + count > parts.length || partStart !== sourceStart + offset)
+      fail('terraces: invalid part range');
+    const accessSources = validateDenseArray(access.partSources, context, value => {
+      const index = validateSafeNonNegativeInteger(value, context);
+      if (index < partStart || index >= partStart + count) fail('terraces: invalid access part');
+      return index;
+    });
+    if (accessSources.length === 0 || new Set(accessSources).size !== accessSources.length) fail('terraces: access part census');
+    if (purpose === 'quiet-court') {
+      if (site.display !== null || site.equipmentZone !== null) fail('terraces: quiet place media');
+    } else {
+      box(site.equipmentZone);
+      const display = record(site.display, ['campaignId', 'baseTransform', 'heightM', 'reserveVolume', 'approachV', 'marquee', 'fixtures']);
+      if (display.campaignId !== 'afterhours') fail('terraces: invalid campaign');
+      transform(display.baseTransform); box(display.reserveVolume); number(display, 'approachV');
+      if (number(display, 'heightM') !== 180) fail('terraces: invalid display height');
+      const marquee = record(display.marquee, ['baseTransform', 'widthM', 'heightM']); transform(marquee.baseTransform);
+      for (const key of ['widthM', 'heightM']) if (number(marquee, key) <= 0) fail('terraces: invalid marquee');
+      const fixtures = validateDenseArray(display.fixtures, context, value => {
+        const fixture = record(value, ['id', 'position', 'headingRad', 'footprint']);
+        if (typeof fixture.id !== 'string') fail('terraces: invalid fixture identity');
+        point(fixture.position); number(fixture, 'headingRad'); box(fixture.footprint); return fixture;
+      });
+      if (fixtures.length !== 7 || new Set(fixtures.map(fixture => fixture.id)).size !== 7) fail('terraces: fixture population');
+    }
+    const reservations = validateDenseArray(site.reservations, context, value => {
+      const row = record(value, ['role', 'box']); box(row.box);
+      literal(row, 'role', ['display', 'equipment', 'public-path', 'activity', 'access', 'name', 'sign']);
+      return row;
+    });
+    const expectedRoles = purpose === 'club'
+      ? ['public-path', 'activity', 'access', 'access', 'name', 'display', 'sign', 'equipment']
+      : ['public-path', 'activity', 'access', 'access', 'name'];
+    if (JSON.stringify(reservations.map(row => row.role).sort()) !== JSON.stringify(expectedRoles.sort())) fail('terraces: reservation census');
+    for (let i = offset; i < offset + count; i++) {
+      const part = box(parts[i], ['sourceIndex', 'role', 'hostId', 'supportParent', 'materialOwner', 'anchorV', 'seedValue']);
+      literal(part, 'role', ['wall', 'roof', 'rail', 'post']);
+      const parent = integer(part, 'supportParent');
+      if (integer(part, 'sourceIndex') !== sourceStart + i || integer(part, 'hostId') !== id
+        || number(part, 'materialOwner') !== number(site, 'materialOwner') || number(part, 'anchorV') !== number(site, 'anchorV')
+        || integer(part, 'seedValue') > 0xffffffff || (parent !== id && (parent % 2 !== 1
+          || parent < (sourceStart + offset) * 2 + 1 || parent >= (sourceStart + i) * 2 + 1)))
+        fail('terraces: invalid part provenance');
+    }
+    offset += count;
+  }
+  if (offset !== parts.length) fail('terraces: unowned parts');
+  const rejections = validateDenseArray(family.rejections, context, value => {
+    const row = record(value, ['purpose', 'hostId', 'reason']); literal(row, 'purpose', purposes);
+    if (row.hostId !== null) hostId(row.hostId);
+    literal(row, 'reason', TERRACE_REJECTION_REASONS); return row;
+  });
+  if (rejections.length > 97) fail('terraces: rejection limit');
+}
+
 /**
- * Validates external snapshot value across all 16 cached families.
+ * Validates external snapshot value across all 17 cached families.
  * Preserves the exact original object graph, references, and property descriptors.
  */
 export function parseCitySnapshot(value: unknown): SkyriverCitySnapshot {
@@ -1053,6 +1194,7 @@ export function parseCitySnapshot(value: unknown): SkyriverCitySnapshot {
   const roofDetailHeroBoxesRaw = readRequired(root, 'roofDetailHeroBoxes', 'SkyriverCitySnapshot');
   const heroesRaw = readRequired(root, 'heroes', 'SkyriverCitySnapshot');
   const attachmentsRaw = readRequired(root, 'attachments', 'SkyriverCitySnapshot');
+  const terracesRaw = readRequired(root, 'terraces', 'SkyriverCitySnapshot');
 
   const seenOwners = new Set<object>();
 
@@ -1083,6 +1225,8 @@ export function parseCitySnapshot(value: unknown): SkyriverCitySnapshot {
   validateRoofDetailHeroBoxes(roofDetailHeroBoxesRaw, massCount);
   validateHeroes(heroesRaw, seenOwners);
   validateAttachments(attachmentsRaw, trims, massCount);
+  const attachmentParts = validateDenseArray(assertRecord(attachmentsRaw, 'attachments').parts, 'attachments', value => value);
+  validateTerraces(terracesRaw, trims, massCount, attachmentParts.length);
 
   return value as SkyriverCitySnapshot;
 }

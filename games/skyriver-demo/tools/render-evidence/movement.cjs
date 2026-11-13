@@ -249,5 +249,5 @@ async function main() {
     writeMovementReport(report,output);
   }
 }
-module.exports={annotateViewEntry,writeMovementReport};
+module.exports={annotateViewEntry,writeMovementReport,capture,replay,installMotionPhases};
 if(require.main===module)main().catch(error=>{console.error(error);process.exitCode=1;});

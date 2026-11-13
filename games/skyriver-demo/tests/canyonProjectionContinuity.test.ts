@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advanceState, createInitialState, createSkyriverSimConfig, type SkyriverState } from '../src/sim/systems';
-import { decodeSkyriverState, encodeSkyriverState, projectSkyriverState } from '../src/sim/runtime';
+import { SKYRIVER_CHECKPOINT_MAX_BYTES, decodeSkyriverState, encodeSkyriverState, projectSkyriverState } from '../src/sim/runtime';
 import { SKYRIVER_NEUTRAL_INPUT, type SkyriverInput } from '../src/sim/input';
 import { createFlightPresenter, type PresentedFlight } from '../src/render/flightPresentation';
 import { interpolateSkyriverFlight, type SkyriverRenderState } from '../src/sim/session';
@@ -56,7 +56,7 @@ function assertProjection(frame: SkyriverRenderState, drawn: PresentedFlight, pr
 function assertRestore(states: readonly SkyriverState[], inputs: readonly SkyriverInput[], start: number, config: ReturnType<typeof createSkyriverSimConfig>) {
   const original = states[start]!, bytes = encodeSkyriverState(original);
   expect(bytes.byteLength, 'encoded state byte length').toBeGreaterThan(0);
-  expect(bytes.byteLength).toBeLessThanOrEqual(1380);
+  expect(bytes.byteLength).toBeLessThanOrEqual(SKYRIVER_CHECKPOINT_MAX_BYTES);
   let restored = decodeSkyriverState(original.tick, bytes);
   const replay = createFlightPresenter(SEED), fresh = createFlightPresenter(SEED), observed = createFlightPresenter(SEED);
   replay.resetTimeline(2); observed.resetTimeline(1);
@@ -109,7 +109,7 @@ describe('actual canyon projection continuity', () => {
     for (let tick = 1; tick <= 6000 && laps < 2; tick += 1) {
       const previous = states.at(-1)!, current = advanceState(previous, [SKYRIVER_NEUTRAL_INPUT], config);
       if (previous.flight.routeU > CANYON_LOOP_LENGTH_M - 100 && current.flight.routeU < 100) laps += 1;
-      expect(encodeSkyriverState(current).byteLength, `tour checkpoint${tick}`).toBeLessThanOrEqual(1380);
+      expect(encodeSkyriverState(current).byteLength, `tour checkpoint${tick}`).toBeLessThanOrEqual(SKYRIVER_CHECKPOINT_MAX_BYTES);
       for (const alpha of [0.125, 0.5, 1]) {
         const frame = frameOf(previous, current, alpha), drawn = { ...presenter.present(frame, 1) };
         assertProjection(frame, drawn, previousDrawn);
@@ -144,7 +144,7 @@ describe('actual canyon projection continuity', () => {
           const drawn = { ...presenter.present(frame, epoch) };
           assertProjection(frame, drawn, previousDrawn); previousDrawn = drawn;
         }
-        expect(encodeSkyriverState(current).byteLength).toBeLessThanOrEqual(1380);
+        expect(encodeSkyriverState(current).byteLength).toBeLessThanOrEqual(SKYRIVER_CHECKPOINT_MAX_BYTES);
         states.push(current); inputs.push(input);
       }
       for (const tick of [44, 45, 64, 69, 129]) assertRestore(states, inputs, tick, config);

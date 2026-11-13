@@ -194,7 +194,7 @@ function installGpuTimer() {
       if(completion){const start=performance.now();gl.finish();app.timeline.addPhaseCost('gpuCompletionWaitCostMs',performance.now()-start);}
     }
   };
-  window.__frameGpu={supported:!!ext,read:()=>({supported:!!ext,skipped,pending:pending.length,rows:Array.from({length:count},(_,i)=>rows[(next-count+i+rows.length)%rows.length])}),complete:value=>{completion=value;},clear:()=>{if(ext)poll();next=0;count=0;skipped=0;}};
+  window.__frameGpu={supported:!!ext,read:()=>{if(ext)poll();return{supported:!!ext,skipped,pending:pending.length,rows:Array.from({length:count},(_,i)=>rows[(next-count+i+rows.length)%rows.length])};},complete:value=>{completion=value;},clear:()=>{if(ext)poll();next=0;count=0;skipped=0;}};
 }
 async function runBudget(output,{count=1000,cpuRate=1,comparison,pinDpr=true,tiers=['high','medium','low'],dprs=[1,1.25]}={}) {
   if(!Number.isInteger(count)||count<1||count>4096)throw Error('BUDGET_FRAME_COUNT_RANGE');
