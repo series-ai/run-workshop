@@ -6,7 +6,7 @@ import residentialFontData from 'three/examples/fonts/optimer_bold.typeface.json
 import transitFontData from 'three/examples/fonts/droid/droid_sans_mono_regular.typeface.json';
 import type { SkyriverCityLayout } from '../sim/derive';
 import {
-  deriveCityMasses, deriveFacadeFaces, type SkyriverFacadeFace, type SkyriverMass, type SkyriverTrimOwner,
+  deriveAvenueBoxRows, deriveCityMasses, deriveFacadeFaces, type SkyriverFacadeFace, type SkyriverMass, type SkyriverTrimOwner,
 } from '../world/cityGeometry';
 import type { SkyriverSolidComponent } from '../world/solidQuery';
 import type { FacadeRect } from './facadeGeometry';
@@ -128,7 +128,7 @@ function planeKey(axis: 'x' | 'z', outward: -1 | 1, plane: number): string {
 }
 
 function hostFaces(layout: SkyriverCityLayout): readonly { readonly face: SkyriverFacadeFace; readonly host: Host }[] {
-  const solids = new Map(layout.boxes.filter(row => row.sourceKind === 0).map(row => [row.sourceIndex, row]));
+  const solids = new Map(deriveAvenueBoxRows(layout).filter(row => row.sourceKind === 0).map(row => [row.sourceIndex, row]));
   const buckets = new Map<string, Host[]>();
   deriveCityMasses(layout).forEach((mass, index) => {
     const layer = mass.layer ?? 0;
@@ -308,7 +308,7 @@ export function deriveBuildingIdentities({ layout, ads, reservations = [], maxCo
     let nearby = solidNeighbours.get(host.index);
     if (!nearby) {
       const bounds = host.solid;
-      nearby = layout.boxes.filter(row => row.minX <= bounds.maxX + 1 && row.maxX >= bounds.minX - 1
+      nearby = deriveAvenueBoxRows(layout).filter(row => row.minX <= bounds.maxX + 1 && row.maxX >= bounds.minX - 1
         && row.minY <= bounds.maxY + 1 && row.maxY >= bounds.minY - 1
         && row.minZ <= bounds.maxZ + 1 && row.maxZ >= bounds.minZ - 1);
       solidNeighbours.set(host.index, nearby);

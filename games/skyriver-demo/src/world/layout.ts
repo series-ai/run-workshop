@@ -25,15 +25,14 @@ import { SKYRIVER_ROOFLINE_MIN_M } from '../render/flightConstants';
 import { routeAltitude } from '../render/routeProfile';
 import { skyMath } from './pinnedMath';
 import type { SkyriverSolidComponent } from './solidQuery';
-import { deriveCityUrbanGrid, type SkyriverUrbanGrid } from './urbanGrid';
 
 export { SKYRIVER_ROOFLINE_MIN_M } from '../render/flightConstants';
 
 const FIXED_SCALE = 1_000_000;
 const math = createDeterministicMath(FIXED_SCALE);
 
-/** Hard ceiling on the tower list. */
-export const MAX_CITY_TOWERS = 6144;
+/** Hard ceiling on the tower list. The canyon is a fixed grid, so this is a guard, not a budget. */
+export const MAX_CITY_TOWERS = 256;
 
 /** Deep fog base level for the open city: no ground plane exists. */
 export const SKYRIVER_CITY_VOID_BASE_Y = -2600;
@@ -75,11 +74,6 @@ export interface SkyriverTower {
   readonly height: number;
   /** Packed 0xRRGGBB. Plain data: the renderer owns colour objects. */
   readonly tint: number;
-  readonly worldSpace?: boolean;
-  readonly yawRad?: number;
-  readonly districtIndex?: number;
-  readonly basinIndex?: number;
-  readonly groundY?: number;
 }
 
 /**
@@ -91,7 +85,6 @@ export interface SkyriverCityLayout {
   readonly cell: number;
   readonly maxHeight: number;
   readonly towers: readonly SkyriverTower[];
-  readonly urbanGrid?: SkyriverUrbanGrid;
 }
 
 /**
@@ -366,7 +359,6 @@ export function presentRawCityLayout(layout: SkyriverCityLayout): SkyriverCityLa
     cell,
     maxHeight: SKYRIVER_PRESENTED_MAX_HEIGHT_M,
     towers: Object.freeze(towers),
-    urbanGrid: deriveCityUrbanGrid(layout.seed),
   });
   presentedCache.set(layout.seed, presented);
   return presented;

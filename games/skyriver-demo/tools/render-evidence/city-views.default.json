@@ -1,0 +1,156 @@
+[
+  {
+    "name": "avenue-facade-40m",
+    "position": [
+      -537.12,
+      -57.05,
+      -122.98
+    ],
+    "target": [
+      -577.12,
+      -57.05,
+      -122.36
+    ],
+    "note": "Tower 30, +u face, centre height, 40 m out"
+  },
+  {
+    "name": "avenue-facade-120m",
+    "position": [
+      -457.13,
+      -57.05,
+      -124.21
+    ],
+    "target": [
+      -577.12,
+      -57.05,
+      -122.36
+    ],
+    "note": "Tower 30, +u face, centre height, 120 m out"
+  },
+  {
+    "name": "avenue-facade-300m",
+    "position": [
+      -277.15,
+      -57.05,
+      -127
+    ],
+    "target": [
+      -577.12,
+      -57.05,
+      -122.36
+    ],
+    "note": "Tower 30, +u face, centre height, 300 m out"
+  },
+  {
+    "name": "avenue-facade-800m",
+    "position": [
+      222.79,
+      -57.05,
+      -134.73
+    ],
+    "target": [
+      -577.12,
+      -57.05,
+      -122.36
+    ],
+    "note": "Tower 30, +u face, centre height, 800 m out"
+  },
+  {
+    "name": "avenue-roof-oblique-a",
+    "position": [
+      1527.36,
+      2372.04,
+      -3009.8
+    ],
+    "target": [
+      1438.31,
+      2222.04,
+      -3204.64
+    ],
+    "note": "Roofs of towers 9 and 10 (near y 2222), 150 m above, about 35 degrees down"
+  },
+  {
+    "name": "avenue-roof-oblique-b",
+    "position": [
+      -485.03,
+      2540.47,
+      -663.41
+    ],
+    "target": [
+      -684.5,
+      2390.47,
+      -585.28
+    ],
+    "note": "Roofs of towers 25 and 26 (near y 2390), 150 m above, about 35 degrees down"
+  },
+  {
+    "name": "avenue-crown-closeup",
+    "position": [
+      -517.12,
+      2465.9,
+      -123.28
+    ],
+    "target": [
+      -577.12,
+      2465.9,
+      -122.36
+    ],
+    "note": "Tower 30, 60 m out, horizontal, on the top 40 m (roof at 2486 m)"
+  },
+  {
+    "name": "avenue-street-overview",
+    "position": [
+      0,
+      300,
+      0
+    ],
+    "target": [
+      167.19,
+      300,
+      767.46
+    ],
+    "note": "Route centre (v=0) at 300 m, looking along the canyon"
+  },
+  {
+    "name": "city-overview-high",
+    "position": [
+      1513.69,
+      3000,
+      -897.19
+    ],
+    "target": [
+      4513.69,
+      0,
+      -897.19
+    ],
+    "note": "3000 m above the loop centre, looking down at 45 degrees"
+  },
+  {
+    "name": "off-avenue-a",
+    "position": [
+      3000,
+      400,
+      0
+    ],
+    "target": [
+      3500,
+      400,
+      0
+    ],
+    "note": "3000 m off the centreline (v=0), 400 m high, looking away from the canyon"
+  },
+  {
+    "name": "off-avenue-b",
+    "position": [
+      6000,
+      400,
+      0
+    ],
+    "target": [
+      6500,
+      400,
+      0
+    ],
+    "note": "6000 m off the centreline (v=0), 400 m high, looking away from the canyon"
+  }
+]

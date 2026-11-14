@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { SkyriverCityLayout } from '../sim/derive';
+import { deriveAvenueBoxRows } from '../world/cityGeometry';
 import {
   deriveCityTrims, deriveCityTerraceFamily, SKYRIVER_TRIM_BALCONY, SKYRIVER_TRIM_CANTILEVER, SKYRIVER_TRIM_GANTRY,
 } from '../world/cityGeometry';
@@ -153,6 +154,7 @@ function partsOn(floor: Floor, x: number, z: number): readonly CityOccupationPar
 
 /** Adds static cosmetic detail to existing, exposed, physically supported floors. */
 export function deriveCityOccupation(layout: SkyriverCityLayout): readonly CityOccupationSite[] {
+  const avenueRows = deriveAvenueBoxRows(layout);
   const trims = deriveCityTrims(layout);
   const reserved = deriveCityTerraceFamily(layout).sites.flatMap(site => site.reservations.map(({ box }) => {
     const matrix = new THREE.Matrix4().makeRotationY(box.headingRad).setPosition(box.x, box.y, box.z)
@@ -161,7 +163,7 @@ export function deriveCityOccupation(layout: SkyriverCityLayout): readonly CityO
   }));
   const candidates: Floor[][] = [[], []];
   const unwarped = { lateral: 0, v: 0, distanceM: 0, residualM: 0, converged: false };
-  for (const solid of layout.boxes) {
+  for (const solid of avenueRows) {
     if (solid.sourceKind !== 1) continue;
     const kind = trims.kind[solid.sourceIndex];
     if (kind !== SKYRIVER_TRIM_BALCONY && kind !== SKYRIVER_TRIM_CANTILEVER && kind !== SKYRIVER_TRIM_GANTRY) continue;
@@ -182,7 +184,7 @@ export function deriveCityOccupation(layout: SkyriverCityLayout): readonly CityO
     if (!floor) break;
     cursor[pool]! += 1;
     const hostBox = physicalBox(floor.solid);
-    const nearby = layout.boxes.filter(row => row.id !== floor.solid.id && row.minX <= floor.solid.maxX + 2
+    const nearby = avenueRows.filter(row => row.id !== floor.solid.id && row.minX <= floor.solid.maxX + 2
       && row.maxX >= floor.solid.minX - 2 && row.minZ <= floor.solid.maxZ + 2 && row.maxZ >= floor.solid.minZ - 2
       && row.minY <= floor.top + 2 && row.maxY >= floor.solid.minY - 0.01);
     const supportHostIds = nearby.filter(row => row.sourceKind === 0 && overlaps(hostBox, physicalBox(row), -0.001)).map(row => row.id);
@@ -220,8 +222,9 @@ function reservationBox(box: TerraceBox): MatrixBox {
 
 /** Place use-specific groups on the original roof outside circulation and media. */
 export function deriveCityTerraceOccupation(layout: SkyriverCityLayout): readonly CityTerraceOccupationSite[] {
+  const avenueRows = deriveAvenueBoxRows(layout);
   return Object.freeze(deriveCityTerraceFamily(layout).sites.map(terrace => {
-    const solid = layout.boxes.find(row => row.sourceKind === terrace.floorRef.sourceKind
+    const solid = avenueRows.find(row => row.sourceKind === terrace.floorRef.sourceKind
       && row.sourceIndex === terrace.floorRef.sourceIndex);
     if (!solid) throw new Error(`SKYRIVER_TERRACE_OCCUPATION_FLOOR:${terrace.id}`);
     const width = Math.hypot(solid.matrix[0]!, solid.matrix[2]!);
@@ -232,7 +235,7 @@ export function deriveCityTerraceOccupation(layout: SkyriverCityLayout): readonl
     const zone = terrace.activityZone;
     const frame = new THREE.Matrix4().makeRotationY(zone.headingRad).setPosition(zone.x, floor.top, zone.z);
     const zoneInverse = frame.clone().invert();
-    const obstacles = layout.boxes.filter(row => row.id !== solid.id && row.maxY > floor.top + .001
+    const obstacles = avenueRows.filter(row => row.id !== solid.id && row.maxY > floor.top + .001
       && row.minY < floor.top + 4 && row.minX <= solid.maxX && row.maxX >= solid.minX
       && row.minZ <= solid.maxZ && row.maxZ >= solid.minZ).map(physicalBox);
     const reserved = terrace.reservations.filter(row => row.role !== 'activity').map(row => reservationBox(row.box));

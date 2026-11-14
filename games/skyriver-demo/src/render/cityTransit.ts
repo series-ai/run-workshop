@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { SkyriverCityLayout } from '../sim/derive';
-import { deriveCityAttachmentFamily } from '../world/cityGeometry';
+import { deriveAvenueBoxRows, deriveCityAttachmentFamily } from '../world/cityGeometry';
 import type { AttachmentSite } from '../world/cityAttachments';
 import type { SkyriverSolidComponent } from '../world/solidQuery';
 import { SKYRIVER_COMPONENT_TRIM } from '../world/componentKind';
@@ -193,12 +193,13 @@ export class SkyriverCityTransit {
     const family=deriveCityAttachmentFamily(layout);
     this.sites=family.sites;
     const records=[...exclusions];
-    const physical=new Map(layout.boxes.map(solid=>[solid.id,solid]));
+    const avenueRows=deriveAvenueBoxRows(layout);
+    const physical=new Map(avenueRows.map(solid=>[solid.id,solid]));
     for (const site of this.sites) {
       if (records.some(record=>record.siteId===site.id)) continue;
       const roofPart=family.parts.find(part=>part.hostId===site.hostId&&part.role==='roof');
       const floor=physical.get(site.hostId);
-      const roof=roofPart&&layout.boxes.find(solid=>solid.sourceKind===SKYRIVER_COMPONENT_TRIM&&solid.sourceIndex===roofPart.sourceIndex);
+      const roof=roofPart&&avenueRows.find(solid=>solid.sourceKind===SKYRIVER_COMPONENT_TRIM&&solid.sourceIndex===roofPart.sourceIndex);
       const reason=transitSiteExclusion(site)??(!floor||!roof?'The protected floor or roof is missing.':passageExclusion(site,floor,roof));
       if (reason!==undefined) records.push(Object.freeze({siteId:site.id,reason}));
     }

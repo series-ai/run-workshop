@@ -62,9 +62,10 @@ export interface SkyriverSolidComponent {
   /** Index into deriveCityMasses (towers) or the trim arrays (trim). */
   readonly sourceIndex: number;
   /**
-   * The exact sixteen Float32 values the instance buffer receives, column-major.
+   * The exact sixteen Float32 values the instance buffer receives, column-major. Frozen, and a plain
+   * array rather than a typed view, so reading the authority can never change it.
    */
-  readonly matrix: Float32Array | readonly number[];
+  readonly matrix: readonly number[];
   /** World AABB of the eight transformed corners. Broad-phase rejection only; not a solid. */
   readonly minX: number;
   readonly maxX: number;

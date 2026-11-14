@@ -10,7 +10,7 @@ import { createAffineBox, readAffineBox } from '../world/affine';
 import { createAffineContactHit, sweepSphereAffineBox } from '../world/affineContact';
 import { skyriverDeclareStageRole } from './stageRoles';
 import { SKYRIVER_TRANSIT_MAX_ROUTES } from './transitMotion';
-import { deriveCityMasses, deriveCityTrims, SKYRIVER_TRIM_GANTRY, SKYRIVER_TRIM_SKYBRIDGE, SKYRIVER_TRIM_CANTILEVER, SKYRIVER_TRIM_BALCONY } from '../world/cityGeometry';
+import { deriveAvenueBoxRows, deriveCityMasses, deriveCityTrims, SKYRIVER_TRIM_GANTRY, SKYRIVER_TRIM_SKYBRIDGE, SKYRIVER_TRIM_CANTILEVER, SKYRIVER_TRIM_BALCONY } from '../world/cityGeometry';
 import { skyriverSolidQueryFor, type SkyriverSolidComponent } from '../world/solidQuery';
 
 export interface SkyriverFixtureAnchor {
@@ -49,9 +49,10 @@ function fixtureAnchors(layout: SkyriverCityLayout): readonly SkyriverFixtureAnc
   const cached = anchorsBySolids.get(layout.boxes);
   if (cached) return cached;
   const trims = deriveCityTrims(layout), masses = deriveCityMasses(layout);
+  const avenueRows = deriveAvenueBoxRows(layout);
   const supports: FixtureSupport[] = [];
   const unwarped = { lateral: 0, v: 0, distanceM: 0, residualM: 0, converged: false };
-  for (const solid of layout.boxes) {
+  for (const solid of avenueRows) {
     if (solid.maxY < FIXTURE_RULES.minY || solid.minY > FIXTURE_RULES.maxY) continue;
     if (solid.sourceKind === 1) {
       const kind = trims.kind[solid.sourceIndex];
@@ -71,14 +72,14 @@ function fixtureAnchors(layout: SkyriverCityLayout): readonly SkyriverFixtureAnc
   const types = ['wall', 'mast', 'gantry', 'mast', 'wall'] as const;
   const stations = [550, -900, 2800, -4000, 5400];
   const used = new Set<number>();
-  const query = skyriverSolidQueryFor(layout.boxes);
+  const query = skyriverSolidQueryFor(avenueRows);
   const neighbourBox = createAffineBox(), neighbourHit = createAffineContactHit();
   // Bound the whole part. The selected host has a separate contact check.
   const clearsNeighbours = (start: THREE.Vector3, end: THREE.Vector3, radius: number, hostId: number) => {
     const minX = Math.min(start.x, end.x) - radius, maxX = Math.max(start.x, end.x) + radius;
     const minY = Math.min(start.y, end.y) - radius, maxY = Math.max(start.y, end.y) + radius;
     const minZ = Math.min(start.z, end.z) - radius, maxZ = Math.max(start.z, end.z) + radius;
-    for (const other of layout.boxes) {
+    for (const other of avenueRows) {
       if (other.id === hostId || other.maxX < minX || other.minX > maxX
         || other.maxY < minY || other.minY > maxY || other.maxZ < minZ || other.minZ > maxZ) continue;
       readAffineBox(other.matrix, 0, neighbourBox);

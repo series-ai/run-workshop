@@ -187,15 +187,6 @@ ${SKYRIVER_VOLUME_DENSITY_GLSL}
 
 /** Remove only the approved R50 blocks before historical shader checks. */
 export function withoutR50Archetypes(source: string, key: string): string {
-  if (key === 'trimVertex') {
-    source = source
-      .replace('attribute float aTerraceSurface;\nflat varying float vTerraceSurface;\n', '')
-      .replace('  vTerraceSurface = aTerraceSurface;\n', '');
-  } else if (key === 'trimFragment') {
-    source = source
-      .replace('flat varying float vTerraceSurface;\n', '')
-      .replace('\n  // Terrace matter uses the city surface response without service-deck lamps.\n  if ( vTerraceSurface > 0.5 ) {\n    vec3 terraceBase = base * mix( vec3( 1.0 ), vec3( 0.7, 0.76, 0.8 ), step( 1.5, vTerraceSurface ) );\n    color = normalizeFamilyMaterial( terraceBase, terraceBase * matChroma, matB, matW, matF, matFamily );\n  }\n', '');
-  }
   if ((key === 'trimVertex' && source.includes('vActivity'))
     || ((key === 'towerFragment' || key === 'trimFragment') && source.includes('R50 skyscraper architectural archetypes'))) {
     source = withoutCityLife(source, key);

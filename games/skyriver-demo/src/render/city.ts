@@ -198,8 +198,10 @@ import {
   SkyriverTrimPlacement,
   buildSignDistrictInput,
   buildingSeedOf,
+  deriveAvenueBoxRows,
   deriveCityMasses,
   deriveCityTrims,
+  deriveDrawnTowerMasses,
   deriveFacadeFaces,
   deriveFarTowers,
   deriveHeroBlades,
@@ -1905,6 +1907,8 @@ export class SkyriverCity {
    * agreeing.
    */
   private readonly authority: readonly SkyriverSolidComponent[];
+  /** The avenue rows of the authority. Sign and decoration checks read these, not the urban rows. */
+  private readonly avenueAuthority: readonly SkyriverSolidComponent[];
   /** Authority rows indexed by mass index and by trim index. */
   private readonly towerAuthority: (SkyriverSolidComponent | undefined)[] = [];
   private readonly trimAuthority: (SkyriverSolidComponent | undefined)[] = [];
@@ -1970,6 +1974,7 @@ export class SkyriverCity {
     // The authority, indexed for the upload loops. A drawn component with no authority row is a
     // broken invariant: it would be a mass or a trim the simulation cannot collide with.
     this.authority = deriveBlockBoxes(layout.seed);
+    this.avenueAuthority = deriveAvenueBoxRows(layout);
     for (const row of this.authority) {
       const slot = row.sourceKind === SKYRIVER_COMPONENT_TRIM ? this.trimAuthority : this.towerAuthority;
       slot[row.sourceIndex] = row;
@@ -2091,7 +2096,7 @@ export class SkyriverCity {
     this.towerMesh = new THREE.InstancedMesh(
       towerGeometry,
       this.towerMaterial,
-      Math.max(deriveCityMasses(layout).length, 1),
+      Math.max(deriveDrawnTowerMasses(layout).length, 1),
     );
     this.towerMesh.name = 'skyriver.city.towers';
     this.writeTowers();
@@ -3110,7 +3115,7 @@ export class SkyriverCity {
     readonly towerOwners: readonly SkyriverTrimOwner[];
     readonly trimOwners: readonly SkyriverTrimOwner[];
   } {
-    const masses = deriveCityMasses(this.layout);
+    const masses = deriveDrawnTowerMasses(this.layout);
     return { signs: this.signs, faces: deriveFacadeFaces(this.layout),
       towers: this.towerSourceIndices.slice(), trims: this.trimSourceIndices.slice(),
       towerOwners: this.towerSourceIndices.map(index => {
@@ -3133,7 +3138,7 @@ export class SkyriverCity {
   // --- internals ----------------------------------------------------------------------------------
 
   private writeTowers(): void {
-    const masses = deriveCityMasses(this.layout);
+    const masses = deriveDrawnTowerMasses(this.layout);
     const seedIndexMap = massSeedIndexCache.get(this.layout.seed);
     if (seedIndexMap === undefined) fail('SKYRIVER_CITY_SEED_INDEX_CACHE_MISSING');
     const tint = new THREE.Color();
@@ -3446,7 +3451,7 @@ export class SkyriverCity {
       normals[i * 2 + 1] = world.nz;
       sizes[i * 2] = sw[i];
       sizes[i * 2 + 1] = sh[i];
-      caseEnabled[i] = signCaseProtected(this.authority,
+      caseEnabled[i] = signCaseProtected(this.avenueAuthority,
         centres[i * 3]!, centres[i * 3 + 1]!, centres[i * 3 + 2]!,
         normals[i * 2]!, normals[i * 2 + 1]!, sizes[i * 2]!, sizes[i * 2 + 1]!) ? 1 : 0;
       kinds[i] = kind[i];
@@ -3468,9 +3473,12 @@ export class SkyriverCity {
     for (const mesh of [this.towerMesh,this.trimMesh]) {
       const matrices=mesh.instanceMatrix.array;
       const materials=mesh.geometry.getAttribute('aMaterial');
-      const masses=deriveCityMasses(this.layout);
+      const masses=deriveDrawnTowerMasses(this.layout);
+      const avenueMassCount=deriveCityMasses(this.layout).length;
       for(let i=0;i<mesh.count;i++) {
         if (mesh === this.trimMesh && this.trimSourceIndices[i]! >= this.trims.count) continue;
+        // Sign displays avoid the avenue only. An urban tower is not an avenue wall.
+        if (mesh === this.towerMesh && this.towerSourceIndices[i]! >= avenueMassCount) continue;
         const j=i*16;
         const sx=Math.hypot(matrices[j]!,matrices[j+2]!);
         const sz=Math.hypot(matrices[j+8]!,matrices[j+10]!);
@@ -3502,7 +3510,7 @@ export class SkyriverCity {
       centres[i*3+2]=display.z;
       sizes[i*2]=display.width;
       sizes[i*2+1]=display.height;
-      caseEnabled[i]=signCaseProtected(this.authority,display.x,centres[i*3+1]!,display.z,
+      caseEnabled[i]=signCaseProtected(this.avenueAuthority,display.x,centres[i*3+1]!,display.z,
         display.nx,display.nz,sizes[i*2]!,sizes[i*2+1]!)?1:0;
       const hero=this.heroWorld[i];
       if(hero)hero.set(display.x,centres[i*3+1]!,display.z,sizes[i*2+1]!*.5);

@@ -1,0 +1,140 @@
+# City views harness
+
+`city-views.cjs` opens the Skyriver game once. It renders a frozen frame for each named camera view.
+It saves the pictures and a record of each run. Use it to prove a visual fix, for example for
+interiors, roofs or districts.
+
+## Usage
+
+```sh
+node tools/render-evidence/city-views.cjs \
+  --url http://localhost:4321 \
+  --views tools/render-evidence/city-views.default.json \
+  --out <dir> \
+  [--tier high|medium|low|auto] \
+  [--interiors on|off|both] \
+  [--size 1600x900] \
+  [--only name1,name2]
+```
+
+| Flag | Required | Default | Meaning |
+| --- | --- | --- | --- |
+| `--url` | yes | | Base URL of a running build. The script does not start a server. |
+| `--views` | yes | | Views file (see below). |
+| `--out` | yes | | Output folder. Created if missing. |
+| `--tier` | no | `high` | Pins the game tier with `?tier=`. `auto` leaves the tier to the game. |
+| `--interiors` | no | `on` | `on` saves `<name>.png`. `off` saves `<name>.interiors-off.png`. `both` saves both and computes the difference. |
+| `--size` | no | `1600x900` | Viewport size in CSS pixels. |
+| `--only` | no | all views | Comma-separated view names. Unknown names stop the run. |
+
+Unknown flags, a repeated flag, a missing value or a missing required flag exit with code 2.
+The message starts with `CITY_VIEWS_USAGE:`.
+
+The browser needs Playwright. The script loads it from `PLAYWRIGHT_MODULE` when that variable is set.
+Otherwise it loads `playwright`.
+
+## Views file
+
+A JSON array. Each entry has exactly these four fields:
+
+```json
+{
+  "name": "avenue-facade-40m",
+  "position": [-537.12, -57.05, -122.98],
+  "target": [-577.12, -57.05, -122.36],
+  "note": "Tower 30, +u face, centre height, 40 m out"
+}
+```
+
+- `name`: letters, digits, `_` and `-`, at most 81 characters. It must be unique. It becomes the file name.
+- `position`: camera position in world metres, `[x, y, z]`.
+- `target`: the point the camera looks at. It projects to the centre of the picture.
+- `note`: free text. It is copied into the record.
+
+Every number must be finite. JSON cannot write `NaN`. A value such as `1e400` parses to `Infinity`, and the
+script rejects it. A bad file stops the run before the browser starts:
+
+- `CITY_VIEWS_BAD_VIEW: <name>: <field> ...` for a bad or missing field, or an unknown field.
+- `CITY_VIEWS_BAD_FILE: <path>: ...` for a file that cannot be read or parsed.
+
+These checks exit with code 3.
+
+## Adding a view
+
+1. Get the world point. For seed 424242 the tower boxes come from `deriveBlockBoxes(424242)` in
+   `src/world/solids.ts`, and the canyon centreline comes from `warpCanyon` in `src/render/canyonWarp.ts`.
+   `city-views.default.json` was made this way. The script is `.plans/skyriver-full-city/evidence/t2a/derive-default-views.ts`.
+   It runs from the baseline checkout with `npx vite-node`.
+2. Add an object to the views file. Keep the target inside the frame you want. Use a distinct name.
+3. Run with `--only <name>` first to check the picture.
+
+## Serving a build
+
+Serve the build folder you want to test. The script does not start the server. With `--strictPort`, the server stops with an error when the port is taken, instead of using another port.
+
+```sh
+cd <build folder>/games/skyriver-demo
+node node_modules/vite/bin/vite.js preview --port 4321 --strictPort
+```
+
+Then pass `--url http://localhost:4321`. Stop the server by its process ID when you finish.
+The game takes 60 to 90 s to show its first frame on the reference Mac. The script waits up to 240 s.
+
+## Output
+
+```
+<out>/
+  views.json              one entry per run, appended on each run
+  <tier>/
+    <name>.png            interiors on
+    <name>.interiors-off.png
+```
+
+`views.json` has a `runs` array. Each run records:
+
+- `status` (`pass` or `fail`), `error`, times, `url`, `tier`, `interiors`, `size`.
+- `tools`: Node, Playwright, Chromium and the script name.
+- `git`: `HEAD` and the count of dirty entries of the folder that holds this script.
+- `pageErrors` and `consoleErrors`.
+- `views`: for each view, the requested camera, the camera that was set, the projected target, the
+  stats of each picture (`tier`, `drawCalls`, `drawCallBudget`), the file name and SHA-256 of each picture,
+  mean luminance, dark share, and (with `--interiors both`) the mean absolute difference.
+
+The mean absolute difference uses the R, G and B channels, on the 0 to 255 scale. It is computed over the
+whole frame and over a centred 400 x 400 crop. Luminance uses the Rec. 709 weights on sRGB values.
+
+To start a clean record, delete `<out>/views.json`.
+
+## Checks and exit codes
+
+| Result | Exit code | Message |
+| --- | --- | --- |
+| Usage error | 2 | `CITY_VIEWS_USAGE` |
+| Bad views file | 3 | `CITY_VIEWS_BAD_FILE` or `CITY_VIEWS_BAD_VIEW` |
+| No first frame in 240 s | 1 | `CITY_VIEWS_NO_FIRST_FRAME` |
+| Page error during the run | 1 | `CITY_VIEWS_PAGE_ERROR` |
+| Target behind the camera | 1 | `CITY_VIEWS_BAD_POSE` |
+| Picture with more than 99.5 % dark pixels | 1 | `CITY_VIEWS_BLACK_FRAME` |
+| Two views with byte-identical pictures | 1 | `CITY_VIEWS_IDENTICAL_FRAMES` |
+
+The browser closes on every path, including failure. A failed run still appends its record to `views.json`
+with `status: "fail"`.
+
+## Known limits
+
+- Each picture is a frozen frame. The script calls `renderFrozen(tick, 0)`, so time does not advance.
+  Rain and other effects do not move between views.
+- The interior toggle sets the flag and renders at once. The script does not wait for the game's
+  interior transition, which lasts 1.2 s of game time.
+- Headless Chromium uses Metal through ANGLE. Numbers depend on the GPU and the driver.
+- `drawCalls` is recorded but not checked against the budget. Some views exceed it. For example, the
+  baseline `avenue-roof-oblique-b` uses 36 of 32 and `city-overview-high` uses 48 of 32.
+- The default views are for seed 424242 at baseline commit 9bab0b75. If the seed or the layout changes,
+  make new views.
+- The `git` record describes the folder of this script, not the build that was served. Record the
+  served build's commit yourself.
+- One tier per run. Run the script again for another tier. Each run boots the game once.
+- Default facade views sit at the tower centre height (y = -57 m for tower 30). Without interiors, that
+  facade is almost dark in these frames (mean luminance about 5 of 255). So the interior difference is large
+  even at 800 m. At y = 300 m the same facade matches the research numbers. See
+  `.plans/skyriver-full-city/evidence/t2a/`.

@@ -5,9 +5,9 @@
  *
  * Draw-call budget: 1 (`skyriver.city.sandbox`, opaque stage role).
  * Authority boundary: pure presentation layer built deterministically from `SkyriverCityLayout`
- * (`layout.boxes` + `layout.seed`) without mutating sealed collision authority or `SkyriverCity`.
+ * (the avenue rows of `layout.boxes` + `layout.seed`) without mutating sealed collision authority or `SkyriverCity`.
  * Every Rooftop Landing Pad sits on an actual unobstructed `SKYRIVER_COMPONENT_TOWER` solid top,
- * and every Sky-Gate sits in verified open airspace (`solidQuery.gap >= 72 m`).
+ * and every Sky-Gate sits in verified open airspace (`airQuery.gap >= 72 m`, over every solid).
  */
 import * as THREE from 'three';
 
@@ -43,6 +43,7 @@ import { skyriverDeclareStageRole } from './stageRoles';
 import { SKYRIVER_COMPONENT_TOWER } from '../world/componentKind';
 import { skyMath } from '../world/pinnedMath';
 import { skyriverSolidQueryFor, type SkyriverSolidComponent } from '../world/solidQuery';
+import { deriveAvenueBoxRows } from '../world/cityGeometry';
 
 export const SKYRIVER_SANDBOX_PAD_COUNT = 16;
 export const SKYRIVER_SANDBOX_GATE_COUNT = 12;
@@ -184,7 +185,11 @@ export function deriveSandboxCityPlan(layout: SkyriverCityLayout): SkyriverSandb
 
   const seed = layout.seed;
   const districts: SkyriverDistrictModel = deriveSkyriverDistrictModel(seed);
-  const solidQuery = skyriverSolidQueryFor(layout.boxes);
+  const avenueRows = deriveAvenueBoxRows(layout);
+  // Scenery (the infill ring) clears the avenue only. Pads and sky-gates are flight contact, so they
+  // clear every solid, urban boxes included.
+  const avenueQuery = skyriverSolidQueryFor(avenueRows);
+  const airQuery = skyriverSolidQueryFor(layout.boxes);
   const instances: SkyriverSandboxInstance[] = [];
   const lightSources: SkyriverLightSource[] = [];
 
@@ -271,7 +276,7 @@ export function deriveSandboxCityPlan(layout: SkyriverCityLayout): SkyriverSandb
     if (Math.abs(x) > 13800 || Math.abs(z) > 13800) continue;
     const spatial = skyriverSpatialDistrictAt(districts, x, z);
     if (spatial.corridorDistanceM < 4750 || spatial.corridorDistanceM > 8400) continue;
-    if (solidQuery.gap(x, 600, z) < 185) continue;
+    if (avenueQuery.gap(x, 600, z) < 185) continue;
 
     const width = 130 + hash1(b + 4.3) * 150;
     const depth = 130 + hash1(b + 5.9) * 150;
@@ -331,8 +336,8 @@ export function deriveSandboxCityPlan(layout: SkyriverCityLayout): SkyriverSandb
     readonly paletteId: number;
   })[] = [];
 
-  for (let i = 0; i < layout.boxes.length; i += 1) {
-    const parsed = parseTowerSolid(layout.boxes[i]!);
+  for (let i = 0; i < avenueRows.length; i += 1) {
+    const parsed = parseTowerSolid(avenueRows[i]!);
     if (parsed === null) continue;
     const spatial = skyriverSpatialDistrictAt(districts, parsed.x, parsed.z);
     const enriched = {
@@ -536,8 +541,8 @@ export function deriveSandboxCityPlan(layout: SkyriverCityLayout): SkyriverSandb
       }
       if (tooClose) continue;
       // Ensure clear vertical approach column above the rooftop (no upper setback tier or overhang).
-      if (solidQuery.gap(candidate.x, candidate.topY + 28, candidate.z) < 25) continue;
-      if (solidQuery.gap(candidate.x, candidate.topY + 72, candidate.z) < 48) continue;
+      if (airQuery.gap(candidate.x, candidate.topY + 28, candidate.z) < 25) continue;
+      if (airQuery.gap(candidate.x, candidate.topY + 72, candidate.z) < 48) continue;
 
       const index = landingPads.length;
       const stratum = skyriverAltitudeStratumAt(candidate.topY);
@@ -662,7 +667,7 @@ export function deriveSandboxCityPlan(layout: SkyriverCityLayout): SkyriverSandb
       heading = sectorAngle + Math.PI * 0.5;
     }
     if (Math.abs(x) > 13000 || Math.abs(z) > 13000) continue;
-    if (solidQuery.gap(x, y, z) < 76) continue;
+    if (airQuery.gap(x, y, z) < 76) continue;
 
     let tooClose = false;
     for (const existing of skyGates) {

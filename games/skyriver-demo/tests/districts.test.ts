@@ -124,22 +124,21 @@ function signInputFor(seed: number): {
 }
 
 describe('R22 district model', () => {
-  it('covers the whole 12800 m loop with the six approved district archetypes', () => {
-    expect(SKYRIVER_DISTRICT_COUNT).toBe(6);
+  it('covers the whole 12800 m loop with the five approved districts', () => {
+    expect(SKYRIVER_DISTRICT_COUNT).toBe(5);
     expect(SKYRIVER_DISTRICT_PLAN.map((entry) => [entry.name, entry.lengthM, entry.primary])).toEqual([
-      ['neon-market', 2200, 'magenta'],
-      ['spire-core', 2400, 'cyan'],
-      ['foundry-docks', 2000, 'amber'],
-      ['velvet-terraces', 2100, 'magenta'],
-      ['civic-arcology', 2100, 'amber'],
-      ['sky-gardens', 2000, 'emerald'],
+      ['ice-towers', 3400, 'cyan'],
+      ['market', 2800, 'magenta'],
+      ['mid-city', 2600, 'cyan'],
+      ['dock', 1800, 'amber'],
+      ['upper-city', 2200, 'cyan'],
     ]);
     expect(SKYRIVER_DISTRICT_PLAN.reduce((sum, entry) => sum + entry.lengthM, 0)).toBe(CANYON_LOOP_LENGTH_M);
 
     for (const seed of SEEDS) {
       const model = deriveSkyriverDistrictModel(seed);
       expect(model.loopM).toBe(CANYON_LOOP_LENGTH_M);
-      expect(model.districts).toHaveLength(6);
+      expect(model.districts).toHaveLength(5);
       const covered = model.districts.reduce((sum, district) => sum + district.lengthM, 0);
       expect(covered).toBeCloseTo(CANYON_LOOP_LENGTH_M, 9);
       for (const district of model.districts) {
@@ -180,10 +179,10 @@ describe('R22 district model', () => {
       if (district.id !== previous) changes += 1;
       previous = district.id;
     }
-    expect([...seen].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5]);
-    // Five changes across interior boundaries. The seam at 0 is crossed by the wrap below.
-    expect(changes).toBe(5);
-    expect(skyriverDistrictIdAt(model, CANYON_LOOP_LENGTH_M - 1)).toBe(5);
+    expect([...seen].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4]);
+    // One change per interior boundary. The seam at 0 is the fifth, crossed by the wrap below.
+    expect(changes).toBe(4);
+    expect(skyriverDistrictIdAt(model, CANYON_LOOP_LENGTH_M - 1)).toBe(4);
     expect(skyriverDistrictIdAt(model, 0)).toBe(0);
   });
 
@@ -199,23 +198,25 @@ describe('R22 district model', () => {
     }
   });
 
-  it('puts three small green groups inside approved districts across the four hue families', () => {
+  it('puts exactly three small green groups inside two districts and never makes a green district', () => {
+    // Two in the market, one on the dock: two or three gem moments per lap, not a green belt.
     expect(SKYRIVER_DISTRICT_GREEN_GROUP_COUNT).toBe(3);
     expect(SKYRIVER_DISTRICT_PLAN.map((entry) => [entry.name, entry.greenGroups])).toEqual([
-      ['neon-market', 1],
-      ['spire-core', 0],
-      ['foundry-docks', 1],
-      ['velvet-terraces', 0],
-      ['civic-arcology', 0],
-      ['sky-gardens', 1],
+      ['ice-towers', 0],
+      ['market', 2],
+      ['mid-city', 0],
+      ['dock', 1],
+      ['upper-city', 0],
     ]);
     for (const seed of SEEDS) {
       const model = deriveSkyriverDistrictModel(seed);
       const withGreen = model.districts.filter((district) => district.greenGroups.length > 0);
-      expect(withGreen).toHaveLength(3);
-      expect(withGreen.map((district) => district.name)).toEqual(['neon-market', 'foundry-docks', 'sky-gardens']);
+      expect(withGreen).toHaveLength(2);
+      expect(withGreen.map((district) => district.name)).toEqual(['market', 'dock']);
+      // Green is a group inside a district, never a district primary of its own.
+      expect(model.districts.map((district) => district.primary as string)).not.toContain('green');
       expect(new Set(model.districts.map((district) => district.primary)))
-        .toEqual(new Set(['cyan', 'magenta', 'amber', 'emerald']));
+        .toEqual(new Set(['cyan', 'magenta', 'amber']));
       let groups = 0;
       for (const district of withGreen) {
         const planned = SKYRIVER_DISTRICT_PLAN.find((entry) => entry.name === district.name)!;
@@ -227,11 +228,13 @@ describe('R22 district model', () => {
         }
       }
       expect(groups).toBe(SKYRIVER_DISTRICT_GREEN_GROUP_COUNT);
-      // Three 320 m windows on a 12800 m lap: 7.5% of the route.
+      // Three 320 m windows on a 12800 m lap: 7.5% of the route, so green stays a moment.
       const greenMetres = groups * SKYRIVER_DISTRICT_GREEN_GROUP_LENGTH_M;
       expect(greenMetres / CANYON_LOOP_LENGTH_M).toBeCloseTo(0.075, 6);
+      // No district outside the market and the dock reports a group, so green cannot leak.
       for (const district of model.districts) {
-        if (district.greenGroups.length > 0) continue;
+        if (district.name === 'market' || district.name === 'dock') continue;
+        expect(district.greenGroups).toHaveLength(0);
         expect(skyriverInGreenGroup(model, district, district.startM + district.lengthM * 0.5)).toBe(false);
       }
     }

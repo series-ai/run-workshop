@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { SkyriverCityLayout } from '../sim/derive';
-import { deriveCityMasses, deriveHeroBlades, deriveCityTerraceFamily, deriveTowerProfiles } from '../world/cityGeometry';
+import { deriveAvenueBoxRows, deriveCityMasses, deriveHeroBlades, deriveCityTerraceFamily, deriveTowerProfiles } from '../world/cityGeometry';
 import type { SkyriverSolidComponent } from '../world/solidQuery';
 import { CANYON_LOOP_LENGTH_M, warpCanyon } from './canyonWarp';
 import { routeAltitude, routeLateral } from './routeProfile';
@@ -194,14 +194,15 @@ function terraceBoxMatrix(box: TerraceBox): THREE.Matrix4 {
 
 /** Bind the campaign to the admitted physical terrace and its neutral display slot. */
 function deriveTerraceSite(layout: SkyriverCityLayout, terrace: Extract<TerraceSite, { purpose: 'club' }>): Candidate {
+  const avenueRows = deriveAvenueBoxRows(layout);
   const fail: (code: HologramMountErrorCode, reason?: TerraceRejectionReason) => never = (code, reason) => {
     throw new HologramMountError(code, layout.seed, reason);
   };
-  const hosts = layout.boxes.filter(row => row.id === terrace.hostId && row.sourceKind === 0);
+  const hosts = avenueRows.filter(row => row.id === terrace.hostId && row.sourceKind === 0);
   if (hosts.length === 0) fail('TERRACE_HOST_MISSING', 'HOST_IDENTITY');
   if (hosts.length !== 1) fail('TERRACE_HOST_AMBIGUOUS', 'HOST_IDENTITY');
   const display = terrace.display, scale = display.heightM / 42;
-  const floor = layout.boxes.find(row => row.sourceKind === terrace.floorRef.sourceKind && row.sourceIndex === terrace.floorRef.sourceIndex);
+  const floor = avenueRows.find(row => row.sourceKind === terrace.floorRef.sourceKind && row.sourceIndex === terrace.floorRef.sourceIndex);
   if (!floor || floor.id !== terrace.hostId) fail('TERRACE_FLOOR_MISSING', 'PART_SUPPORT');
   const hardware = new THREE.Matrix4().fromArray(terrace.frameMatrix);
   const projection = new THREE.Matrix4().fromArray(display.baseTransform).scale(new THREE.Vector3(scale, scale, scale))
@@ -214,12 +215,12 @@ function deriveTerraceSite(layout: SkyriverCityLayout, terrace: Extract<TerraceS
     .scale(new THREE.Vector3(20, 46, 21));
   const signVolume = sign.clone().multiply(new THREE.Matrix4().makeTranslation(-33.5, 32.5, 11.5)).scale(new THREE.Vector3(43, 15, 3));
   const hardwareVolume = terraceBoxMatrix(terrace.equipmentZone);
-  if (blocked(actorVolume, layout.boxes) || blocked(signVolume, layout.boxes)) {
+  if (blocked(actorVolume, avenueRows) || blocked(signVolume, avenueRows)) {
     fail('TERRACE_AIR_OBSTRUCTED', 'PHYSICAL_OVERLAP');
   }
   const approach = routePoint(display.approachV), center = new THREE.Vector3().setFromMatrixPosition(hardware);
   const metrics = routeClearance(center, actorVolume, signVolume, display.approachV);
-  if (!approachClear(approach, projection, layout.boxes)) fail('TERRACE_APPROACH_OBSTRUCTED');
+  if (!approachClear(approach, projection, avenueRows)) fail('TERRACE_APPROACH_OBSTRUCTED');
   if (metrics.clearance < 100) fail('TERRACE_ROUTE_CLEARANCE', 'ROUTE_CLEARANCE');
   const bounds = campaignBounds([actorCullVolume, actorVolume, signVolume, hardwareVolume], 8);
   const front = new THREE.Vector3().setFromMatrixColumn(projection, 2).normalize(), target = bounds.center;
@@ -239,6 +240,7 @@ function deriveTerraceSite(layout: SkyriverCityLayout, terrace: Extract<TerraceS
 
 /** Select existing roofs and admitted terrace display slots. This function never changes a solid. */
 export function deriveCityHologramSites(layout: SkyriverCityLayout): readonly CityHologramSite[] {
+  const avenueRows = deriveAvenueBoxRows(layout);
   const masses = deriveCityMasses(layout);
   const heroOwners = new Set(deriveHeroBlades(layout).map(hero => hero.owner.materialOwner));
   const terraces = deriveCityTerraceFamily(layout);
@@ -256,7 +258,7 @@ export function deriveCityHologramSites(layout: SkyriverCityLayout): readonly Ci
   }
   const candidates: Candidate[] = activeTerraces.map(site => deriveTerraceSite(layout, site));
   const route = { x: 0, z: 0, heading: 0 };
-  for (const solid of layout.boxes) {
+  for (const solid of avenueRows) {
     if (solid.sourceKind !== 0) continue;
     const m = solid.matrix;
     const campaign = AUTHORED_CITY_CAMPAIGNS[campaignRoofIdentity(layout.seed, m)];
@@ -294,7 +296,7 @@ export function deriveCityHologramSites(layout: SkyriverCityLayout): readonly Ci
             .multiply(new THREE.Matrix4().makeTranslation(17.5, -8, -6));
           const hardwareVolume = hardware.clone().multiply(new THREE.Matrix4().makeTranslation(-17.5, 10, 6))
             .scale(new THREE.Vector3(WIDTH, 4, DEPTH));
-          if (blocked(hardwareVolume, layout.boxes)) continue;
+          if (blocked(hardwareVolume, avenueRows)) continue;
           const mount: CityHologramMount = { kind: 'roof', supportId: solid.id, sourceIndex: solid.sourceIndex, hostMatrix: solid.matrix, topY: roofY };
           const actorAnchor = new THREE.Vector3(0, 8, 6).applyMatrix4(hardware);
           const signAnchor = new THREE.Vector3(-32, 33, 11.7).applyMatrix4(hardware);
@@ -322,8 +324,8 @@ export function deriveCityHologramSites(layout: SkyriverCityLayout): readonly Ci
             const mountPosition = center;
             const routeMetrics = routeClearance(mountPosition, actorVolume, signVolume, routeV);
             if (routeMetrics.distance < 450 || routeMetrics.distance > 720 || routeMetrics.clearance < 100
-              || blocked(actorVolume, layout.boxes) || blocked(signVolume, layout.boxes)) continue;
-            if (!approachClear(approach, projection, layout.boxes)) continue;
+              || blocked(actorVolume, avenueRows) || blocked(signVolume, avenueRows)) continue;
+            if (!approachClear(approach, projection, avenueRows)) continue;
             const bounds = campaignBounds([actorVolume, signVolume, hardwareVolume], 6 * scale);
             const target = bounds.center;
             const camera = target.clone().addScaledVector(projectionFront, 130 * PROJECTION_SCALE).add(new THREE.Vector3(0, 60, 0));

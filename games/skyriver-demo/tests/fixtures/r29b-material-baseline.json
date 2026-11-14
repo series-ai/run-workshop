@@ -1,5 +1,5 @@
 {
-  "provenance": "R29 baseline updated for T1 actual-city expansion: 6 district archetypes, 16-shade windowPalette (style in 0..31), and Spider-Man 3D interior LOD. Keeps R32, R43, R43B, R49, and terrace normalizers and removes the 0.65 base gain.",
+  "provenance": "R29 baseline: committed4bd2cc8. T2 changes the five district shade tables and the 12 packed rows. T2 corrects Float32 emission Y to one ULP in shared GLSL. On 2026-10-13, only windowPalette.ts and its four affected shader hashes were recorded again. The test keeps the R32, R43, R43B and R49 normalizers and removes the 0.65 base gain. All other hashes and family gains stay fixed.",
   "familyGains": [
     0.4,
     0.9,
@@ -7,21 +7,21 @@
     0.6
   ],
   "shaderHashes": {
-    "towerVertex": "2a93cabe5fc235bb1c71817afef1360289f8694d56c6257abb466cee00ee1a74",
-    "towerFragment": "9e964b1fa10f16fc7cc2f21576347a704d246aeefb8e59bef0c2872617824da1",
+    "towerVertex": "a74ae7f45f60228e8caa404fc83473dd821f562d6fa4ad6f6676490f207ad5b9",
+    "towerFragment": "ec95f63cde02e1e78a56b0b049c54ec126cbea8e3e8a04f651271b61a418893a",
     "trimVertex": "d0ffee8f790a551af95c333dd4ec895a033accb5cea9a9cdab9516b646418b03",
-    "trimFragment": "309f3ed4b38b1ba7a801573f00d9a526f5fb57092d730fdde8df035e1e5ef240",
+    "trimFragment": "38ca0995df96114151b27624b2defc400c5df983e95c37cc0a7562e2bac2d938",
     "signVertex": "b14b03b960c311a458b84cf7fe168a3e37b6b7f5d5d524a580783f32ff38d57e",
-    "signFragment": "9c0770cd61227c602e74ec98dde52f1cb7abc299620ccd22ecb65a7de1cf3dc6",
+    "signFragment": "82d421bf62ee121e19c97368f34f57fa91607f632d02d8341941fd8a6de2a3cd",
     "impostorVertex": "dacc61fadf59ae59efaa94f59e88a0840f65531cc658d079592546198d787ba7",
-    "impostorFragment": "280eec76ba43ed892115afb718443334c8e19379462669c9e297a39026638a41",
-    "districtColour": "2c3792d40be2aaca73447f2e87c81492d4c209e783e0ce61f8c80edaf3b91f98",
+    "impostorFragment": "71391eb44005ae05302c96847513b35c7a76a01f5cc5555b360c918d3636f17c",
+    "districtColour": "905a45c717badd7b1394d7231fd497ed8696c689e7ef018e288ced9d0b5116ae",
     "distanceGrade": "3459c1defa5e90dd6c62e60460117923927da0dbaa47afbb73abcccf23a44a33",
-    "windowPalette": "78231aea698c412288b1a542686496373f9fa36dca9893fc0cc61d3a596e3567"
+    "windowPalette": "1a657dbd37433135f457bc26ff7aff4d05480f161f9facfa2e8eff13d91dba30"
   },
   "sourceHashes": {
-    "city.ts": "4001a11a4cc6b010185a5f5061a0cfc4c31543b5c2ca62a6c776dcaa3c375ad7",
-    "windowPalette.ts": "bbf7e00264c0328a3af57b262b8d2105bca6b1b749fffc1da091a65f3352457b",
-    "structureMaterial.ts": "e4c32ef722fb8a1381659a765c4ae6c6c5c838e611350d181cc84a6b233e7ebe"
+    "city.ts": "44b9cc4c5c0055959ed5316e90622b9b15b6f1af3874ba829e6ae95cc13ecb91",
+    "windowPalette.ts": "56545c134027d30abd2a346f2e3403354edf6a8438ed28207fef461e9ff13e3b",
+    "structureMaterial.ts": "2ea1d7c7565c504d206f80bf2cff471d6794ff5c8997c9a10f4270925cc67b86"
   }
 }

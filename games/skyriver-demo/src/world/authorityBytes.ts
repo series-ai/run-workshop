@@ -104,30 +104,6 @@ function assertIndexOnlyArray(value: unknown, code: string): readonly unknown[] 
   return value;
 }
 
-function assertMatrixValues(value: unknown, code: string): ArrayLike<number> {
-  const isArray = Array.isArray(value);
-  const isF32 = value instanceof Float32Array;
-  if (!isArray && !isF32) fail(`${code}_NOT_ARRAY`);
-  const expectedProto = isF32 ? Float32Array.prototype : Array.prototype;
-  if (Object.getPrototypeOf(value) !== expectedProto) fail(`${code}_PROTOTYPE`);
-  const length = (value as ArrayLike<number>).length;
-  if (!Number.isSafeInteger(length) || length < 0) fail(`${code}_LENGTH`);
-  for (const key of Reflect.ownKeys(value as object)) {
-    if (typeof key !== 'string') fail(`${code}_SYMBOL_PROPERTY`);
-    if (isArray && key === 'length') continue;
-    const index = Number(key);
-    if (!Number.isInteger(index) || index < 0 || index >= length || String(index) !== key) {
-      fail(`${code}_NAMED_PROPERTY:${key}`);
-    }
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (descriptor === undefined
-      || descriptor.get !== undefined || descriptor.set !== undefined || !('value' in descriptor)) {
-      fail(`${code}_ACCESSOR_PROPERTY:${key}`);
-    }
-  }
-  return value as ArrayLike<number>;
-}
-
 /** An integer field must be an exact Int32. */
 function assertInt32(value: unknown, code: string, where: string): number {
   if (typeof value !== 'number') fail(`${code}_INT_TYPE:${where}`);
@@ -202,7 +178,7 @@ export function packPhysicalAuthorityBytes(boxes: unknown): Uint8Array {
       offset += 4;
     }
 
-    const matrix = assertMatrixValues(
+    const matrix = assertIndexOnlyArray(
       ownDataValue(row, 'matrix', TAG_CODE), `${TAG_CODE}_MATRIX`,
     );
     if (matrix.length !== SKYRIVER_AUTHORITY_MATRIX_LENGTH) {

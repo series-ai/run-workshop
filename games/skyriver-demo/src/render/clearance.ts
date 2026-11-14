@@ -15,7 +15,7 @@
 import type { SkyriverCityLayout } from '../world/layout';
 import { CANYON_LOOP_LENGTH_M, type WarpOut } from './canyonWarp';
 import { writeCameraPose, createCameraPoseScratch, SKYRIVER_CAMERA_NO_SOLID_PLANNING } from './cameraRig';
-import { deriveCityMasses, warpBoxPoint, type SkyriverMass } from '../world/cityGeometry';
+import { deriveDrawnTowerMasses, warpBoxPoint, type SkyriverMass } from '../world/cityGeometry';
 import { autopilotTrackPose, type TrackPose } from './flightPresentation';
 import { skyMath } from '../world/pinnedMath';
 import { SKYRIVER_CAMERA_CONTACT_RADIUS_M, SKYRIVER_SHUTTLE_CONTACT_RADIUS_M } from '../world/contactRadii';
@@ -91,7 +91,7 @@ function boxDistance(b: PlacedBox, x: number, y: number, z: number): number {
  * point to the nearest mass (negative inside one). Used by the impostor-traffic clearance test.
  */
 export function createMassField(layout: SkyriverCityLayout): { gap(x: number, y: number, z: number): number } {
-  const boxes = deriveCityMasses(layout).map(place);
+  const boxes = deriveDrawnTowerMasses(layout).map(place);
   const cell = 400;
   const grid = new Map<string, number[]>();
   boxes.forEach((b, i) => {
@@ -119,7 +119,7 @@ export function createMassField(layout: SkyriverCityLayout): { gap(x: number, y:
  * boost (the boom pulls back with speed), with the orbit offsets at rest (autopilot).
  */
 export function auditRouteClearance(layout: SkyriverCityLayout, stepM = 2): ClearanceAudit {
-  const boxes = deriveCityMasses(layout).map(place);
+  const boxes = deriveDrawnTowerMasses(layout).map(place);
   // Coarse grid on world xz so each sample only tests nearby boxes.
   const cell = 400;
   const grid = new Map<string, number[]>();
