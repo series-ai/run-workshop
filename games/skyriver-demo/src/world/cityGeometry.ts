@@ -24,6 +24,7 @@ import { SKYRIVER_COMPONENT_TOWER, SKYRIVER_COMPONENT_TRIM, type SkyriverCompone
 import { SKYRIVER_VISUAL_CORRIDOR } from './corridor';
 import type { SkyriverAuthoritativeCityLayout, SkyriverCityLayout, SkyriverTower } from './layout';
 import { deriveUrbanMasses, forgetUrbanMassesForSeed } from './urbanMasses';
+import type { UrbanStreetNumbers } from './urbanStreetLight';
 import { HERO_VERTICAL_CELLS } from './signAtlasLayout';
 import {
   FACADE_FACE_EDGE_MARGIN_M,
@@ -601,6 +602,11 @@ export interface SkyriverMass {
    * parcel. The renderer reads it instead of a coordinate. Avenue masses leave it unset.
    */
   readonly urbanDistrictIndex?: number;
+  /**
+   * Urban decks only: the street numbers the grid used for this tile. The renderer draws the street
+   * surface and the lamp pools from them. Every other mass leaves it unset.
+   */
+  readonly streetGrid?: UrbanStreetNumbers;
 }
 
 export interface SkyriverRetainedMassSupportRecord {

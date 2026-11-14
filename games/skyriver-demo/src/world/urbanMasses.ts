@@ -336,6 +336,7 @@ function addDeckMasses(seed: number, grid: SkyriverUrbanGrid, builder: MassBuild
       crownRole: 'ordinary-dark-crown',
       worldSpace: true,
       urbanDistrictIndex: deck.districtIndex,
+      streetGrid: deck.streetGrid,
     });
   }
 }

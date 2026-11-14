@@ -16,6 +16,12 @@ import {
   type SkyriverCityDistrictField,
 } from './districtField';
 import { skyMath } from './pinnedMath';
+import {
+  URBAN_DECK_INSET_M,
+  urbanLotCentreOffsetM,
+  urbanLotSpanM,
+  type UrbanStreetNumbers,
+} from './urbanStreetLight';
 
 const VOID_BASE_Y = -2600;
 const CHASM_SAMPLES = 160;
@@ -26,7 +32,8 @@ export const URBAN_GRID_RIM_EXTENT_M = 10880;
 export const URBAN_MACRO_CELL_M = 640;
 export const URBAN_SPATIAL_CELL_M = 256;
 
-const DECK_FLOAT_STRIDE = 6; // cx, cz, width, depth, deckY, trenchFloorY
+// cx, cz, width, depth, deckY, trenchFloorY, lotsPerSide, alleyWidthM, streetWidthM, lampSpacingM
+const DECK_FLOAT_STRIDE = 10;
 const DECK_UINT16_STRIDE = 2; // districtIndex, basinIndex
 const PARCEL_FLOAT_STRIDE = 7; // x, z, width, depth, groundY, yawRad, totalHeight
 const PARCEL_UINT32_STRIDE = 4; // materialOwnerPacked, seed, districtBasinPacked, formIndex
@@ -198,6 +205,8 @@ export interface SkyriverGroundDeckSpec {
   readonly trenchFloorY: number;
   readonly districtIndex: number;
   readonly basinIndex: number;
+  /** The street numbers the grid used for this tile. The lot layout and the lamps read them. */
+  readonly streetGrid: UrbanStreetNumbers;
 }
 
 /** One parcel: the site of one building. Its form and stages are built in urbanMasses.ts. */
@@ -269,6 +278,7 @@ interface RawDeck {
   trenchFloorY: number;
   districtIndex: number;
   basinIndex: number;
+  streetGrid: UrbanStreetNumbers;
 }
 
 type RawParcel = Omit<SkyriverUrbanParcelSpec, 'index'>;
@@ -332,8 +342,21 @@ export function deriveCityUrbanGrid(seed: number): SkyriverUrbanGrid {
 
     const kit = q.archetype.kit;
 
+    // Rim cells and cells close to the tour chasm keep one lot. The other tiles get the kit's lot
+    // count, scaled to the tile size: a quarter tile gets half of it, rounded up.
+    const isCloseInner = chasmDist < 510;
+    const lotsPerSide = isRim || isCloseInner
+      ? 1
+      : Math.max(1, Math.ceil((kit.parcel.lotsPerCellSide * cellSize) / URBAN_MACRO_CELL_M));
+    const streetGrid: UrbanStreetNumbers = Object.freeze({
+      lotsPerSide,
+      alleyWidthM: kit.parcel.alleyWidthM,
+      streetWidthM: kit.parcel.streetWidthM,
+      lampSpacingM: kit.ground.lampSpacingM,
+    });
+
     // Emit contiguous collidable ground deck below avenues and parcels.
-    const deckSpan = cellSize - 2;
+    const deckSpan = cellSize - URBAN_DECK_INSET_M;
     const deckY = kit.ground.groundDeckY;
     decks.push({
       cx,
@@ -344,17 +367,10 @@ export function deriveCityUrbanGrid(seed: number): SkyriverUrbanGrid {
       trenchFloorY: kit.ground.trenchFloorY,
       districtIndex: q.archetypeIndex,
       basinIndex: q.basinId,
+      streetGrid,
     });
 
-    // Rim cells and cells close to the tour chasm keep one lot. The other tiles get the kit's lot
-    // count, scaled to the tile size: a quarter tile gets half of it, rounded up.
-    const isCloseInner = chasmDist < 510;
-    const lotsPerSide = isRim || isCloseInner
-      ? 1
-      : Math.max(1, Math.ceil((kit.parcel.lotsPerCellSide * cellSize) / URBAN_MACRO_CELL_M));
-    const buildableSpan = Math.max(80, cellSize - kit.parcel.streetWidthM);
-    const alley = kit.parcel.alleyWidthM;
-    const lotSpan = (buildableSpan - alley * (lotsPerSide - 1)) / lotsPerSide;
+    const lotSpan = urbanLotSpanM(cellSize, streetGrid);
     const [coverageMin, coverageMax] = kit.parcel.coverage;
 
     const distFromOrigin = skyMath.hypot(cx, cz);
@@ -362,8 +378,8 @@ export function deriveCityUrbanGrid(seed: number): SkyriverUrbanGrid {
 
     for (let px = 0; px < lotsPerSide; px += 1) {
       for (let pz = 0; pz < lotsPerSide; pz += 1) {
-        const lotX = cx + (px - (lotsPerSide - 1) / 2) * (lotSpan + alley);
-        const lotZ = cz + (pz - (lotsPerSide - 1) / 2) * (lotSpan + alley);
+        const lotX = cx + urbanLotCentreOffsetM(px, cellSize, streetGrid);
+        const lotZ = cz + urbanLotCentreOffsetM(pz, cellSize, streetGrid);
         // Never build a parcel inside the chasm border buffer; skip the lot if it is too close.
         const pChasm = tourChasmDistanceM(lotX, lotZ);
         if (lotsPerSide > 1 && pChasm < 480) continue;
@@ -472,6 +488,10 @@ export function deriveCityUrbanGrid(seed: number): SkyriverUrbanGrid {
     deckFloat64[f + 3] = d.depth;
     deckFloat64[f + 4] = d.deckY;
     deckFloat64[f + 5] = d.trenchFloorY;
+    deckFloat64[f + 6] = d.streetGrid.lotsPerSide;
+    deckFloat64[f + 7] = d.streetGrid.alleyWidthM;
+    deckFloat64[f + 8] = d.streetGrid.streetWidthM;
+    deckFloat64[f + 9] = d.streetGrid.lampSpacingM;
     const u = i * DECK_UINT16_STRIDE;
     deckUint16[u] = d.districtIndex;
     deckUint16[u + 1] = d.basinIndex;
@@ -526,6 +546,12 @@ export function readUrbanGroundDeck(grid: SkyriverUrbanGrid, index: number): Sky
     trenchFloorY: grid.deckFloat64[f + 5]!,
     districtIndex: grid.deckUint16[u]!,
     basinIndex: grid.deckUint16[u + 1]!,
+    streetGrid: Object.freeze({
+      lotsPerSide: grid.deckFloat64[f + 6]!,
+      alleyWidthM: grid.deckFloat64[f + 7]!,
+      streetWidthM: grid.deckFloat64[f + 8]!,
+      lampSpacingM: grid.deckFloat64[f + 9]!,
+    }),
   };
 }
 

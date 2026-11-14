@@ -14,7 +14,8 @@ node tools/render-evidence/city-views.cjs \
   [--tier high|medium|low|auto] \
   [--interiors on|off|both] \
   [--size 1600x900] \
-  [--only name1,name2]
+  [--only name1,name2] \
+  [--tick N]
 ```
 
 | Flag | Required | Default | Meaning |
@@ -26,6 +27,7 @@ node tools/render-evidence/city-views.cjs \
 | `--interiors` | no | `on` | `on` saves `<name>.png`. `off` saves `<name>.interiors-off.png`. `both` saves both and computes the difference. |
 | `--size` | no | `1600x900` | Viewport size in CSS pixels. |
 | `--only` | no | all views | Comma-separated view names. Unknown names stop the run. |
+| `--tick` | no | live tick | Whole number N. The run pauses the sim (`togglePause`), steps it to tick N (`stepTick`), and renders every view at tick N. Each view checks `placed.tick === N`. A run whose sim is already past N stops with `CITY_VIEWS_TICK_BEHIND`. Use it whenever two runs must give the same picture. |
 
 Unknown flags, a repeated flag, a missing value or a missing required flag exit with code 2.
 The message starts with `CITY_VIEWS_USAGE:`.
@@ -124,6 +126,10 @@ with `status: "fail"`.
 
 - Each picture is a frozen frame. The script calls `renderFrozen(tick, 0)`, so time does not advance.
   Rain and other effects do not move between views.
+- Without `--tick`, the tick is the live tick at suspend time. That tick depends on wall-clock time,
+  so two runs can differ. With `--tick N`, every view uses tick N (see the flag table).
+- The sim stops advancing once the run suspends, so the volume history and rain state carry over
+  from view to view in one run. The noise floor of a build is measured by two runs with the same `--tick`.
 - The interior toggle sets the flag and renders at once. The script does not wait for the game's
   interior transition, which lasts 1.2 s of game time.
 - Headless Chromium uses Metal through ANGLE. Numbers depend on the GPU and the driver.

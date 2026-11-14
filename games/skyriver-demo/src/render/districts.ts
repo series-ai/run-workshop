@@ -275,6 +275,15 @@ SKYRIVER_RENDER_DISTRICTS.forEach((district, i) => {
 
 /** The number of renderer colour districts. It sizes every per-district shader array. */
 export const SKYRIVER_RENDER_DISTRICT_COUNT = SKYRIVER_RENDER_DISTRICTS.length;
+/**
+ * The ground deck top of each renderer district, metres, by id. The avenue districts (ids 0 .. 4)
+ * hold zero. The tower shader reads it for the foot glow of an urban building.
+ */
+export const SKYRIVER_RENDER_DISTRICT_DECK_Y: readonly number[] = Object.freeze(
+  SKYRIVER_RENDER_DISTRICTS.map((district) => district.id < SKYRIVER_URBAN_DISTRICT_ID_BASE
+    ? 0
+    : SKYRIVER_DISTRICT_ARCHETYPES[district.id - SKYRIVER_URBAN_DISTRICT_ID_BASE]!.kit.ground.groundDeckY),
+);
 /** The unit hue of each renderer district, by id. The shader uniform carries these. */
 export const SKYRIVER_RENDER_DISTRICT_UNIT_HUE: readonly SkyriverLinearRgb[] = Object.freeze(
   SKYRIVER_RENDER_DISTRICTS.map((district) => SKYRIVER_DISTRICT_UNIT_HUE[district.hue]),

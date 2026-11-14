@@ -1,7 +1,10 @@
 /** Stable building window palettes. All colours are linear and have unit luminance. */
-import { SKYRIVER_DISTRICT_COUNT, SKYRIVER_RENDER_DISTRICTS, type SkyriverRenderDistrict } from './districts';
+import {
+  SKYRIVER_DISTRICT_COUNT, SKYRIVER_RENDER_DISTRICTS, SKYRIVER_URBAN_DISTRICT_ID_BASE, type SkyriverRenderDistrict,
+} from './districts';
 import type { SkyriverDistrictHue } from './districts';
 import type { SkyriverWindowShade } from '../world/windowShade';
+import { SKYRIVER_DISTRICT_ARCHETYPES } from '../world/districtField';
 import { quantize, linearLuminance } from './structureMaterial';
 
 type Rgb = readonly [number, number, number];
@@ -180,6 +183,43 @@ export function recolourWindow(rgb: Rgb, unitHue: Rgb, enabled = 1): Rgb {
   return [rgb[0] + (y * unitHue[0] - rgb[0]) * k,
     rgb[1] + (y * unitHue[1] - rgb[1]) * k, rgb[2] + (y * unitHue[2] - rgb[2]) * k];
 }
+
+/** Chroma gain of a street lamp colour, from the unit primary. Capped per channel (see below). */
+const STREET_LAMP_CHROMA_GAIN = 2;
+
+/**
+ * The street lamp colour of one shade row: linear RGB at unit luminance. The unit primary gains chroma
+ * by STREET_LAMP_CHROMA_GAIN. The gain stops at the first channel that would turn negative, so the
+ * colour never clips and its hue stays the row's hue (a scale about unit luminance keeps the ratio).
+ */
+function shadeStreetLampRgb(shade: SkyriverWindowShade): Rgb {
+  const row = SHADE_ROW.get(shade);
+  if (row === undefined) throw new Error('SKYRIVER_STREET_LAMP_SHADE_UNKNOWN');
+  const primary = PALETTE_SOURCES[row]!.primary;
+  const y = linearLuminance(primary);
+  const unit = [primary[0] / y, primary[1] / y, primary[2] / y] as const;
+  let gain = STREET_LAMP_CHROMA_GAIN;
+  for (const u of unit) if (u < 1) gain = Math.min(gain, 1 / (1 - u));
+  const boosted = unit.map((u) => 1 + (u - 1) * gain) as [number, number, number];
+  const yb = linearLuminance(boosted);
+  if (!(yb > 0)) throw new Error('SKYRIVER_STREET_LAMP_LUMINANCE_ZERO');
+  return Object.freeze([boosted[0] / yb, boosted[1] / yb, boosted[2] / yb] as const);
+}
+
+/**
+ * The street lamp colour of each renderer district, by id: linear RGB at unit luminance. The avenue
+ * districts (ids 0 .. 4) hold zero, because they draw no street lamps. Each urban district takes its
+ * kit's lamp shade (shadeStreetLampRgb). The tower shader adds the rest of the chroma before the tone
+ * curve (urbanChromaGain in city.ts).
+ */
+export const SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB: readonly Rgb[] = Object.freeze(
+  SKYRIVER_RENDER_DISTRICTS.map((district): Rgb => {
+    if (district.id < SKYRIVER_URBAN_DISTRICT_ID_BASE) return Object.freeze([0, 0, 0] as const);
+    const archetype = SKYRIVER_DISTRICT_ARCHETYPES[district.id - SKYRIVER_URBAN_DISTRICT_ID_BASE];
+    if (archetype === undefined) throw new Error('SKYRIVER_STREET_LAMP_DISTRICT_UNKNOWN');
+    return shadeStreetLampRgb(archetype.kit.ground.lampShade);
+  }),
+);
 
 const literal = (value: number): string => Number.isInteger(value) ? value + '.0' : String(value);
 const vec3 = (rgb: Rgb): string => `vec3(${rgb.map(literal).join(', ')})`;

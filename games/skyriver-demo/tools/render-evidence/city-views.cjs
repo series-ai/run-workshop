@@ -10,7 +10,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 
-const FLAG_NAMES = ['url', 'views', 'out', 'tier', 'interiors', 'size', 'only'];
+const FLAG_NAMES = ['url', 'views', 'out', 'tier', 'interiors', 'size', 'only', 'tick'];
 const REQUIRED_FLAGS = ['url', 'views', 'out'];
 const TIERS = ['high', 'medium', 'low', 'auto'];
 const INTERIOR_MODES = ['on', 'off', 'both'];
@@ -34,6 +34,13 @@ const usage = (message) => new CityViewsError(2, `CITY_VIEWS_USAGE: ${message}`)
 const runError = (code, message) => new CityViewsError(1, `${code}: ${message}`);
 const badView = (label, field, detail) =>
   new CityViewsError(3, `CITY_VIEWS_BAD_VIEW: ${label}: ${field}${detail ? ` ${detail}` : ''}`);
+
+// --tick N pins the simulation to tick N before any view is taken. Without it, the tick is
+// whatever the live game has reached when the run suspends, which depends on wall-clock time.
+function parseTickFlag(value) {
+  if (!/^(0|[1-9][0-9]{0,6})$/.test(value)) throw usage(`--tick must be a whole number, got "${value}"`);
+  return Number(value);
+}
 
 function parseArgs(argv) {
   const flags = {};
@@ -59,6 +66,7 @@ function parseArgs(argv) {
     interiors: flags.interiors ?? 'on',
     size: flags.size ?? '1600x900',
     only: flags.only ?? null,
+    tick: flags.tick === undefined ? null : parseTickFlag(flags.tick),
   };
 
   let parsedUrl;
@@ -199,6 +207,25 @@ function placeCameraAndRender(view) {
   };
 }
 
+// Runs in the game page. Stops the live sim and steps it to the target tick. It uses the game's
+// own pause and single-step calls, so the state at the target tick comes from the seed alone.
+function pinSimulationTick(target) {
+  const app = window.__skyriver;
+  const startState = app.renderState();
+  if (!startState) throw new Error('CITY_VIEWS_NO_RENDER_STATE');
+  const from = startState.current.tick;
+  if (from > target) {
+    throw new Error(`CITY_VIEWS_TICK_BEHIND: the sim is at tick ${from}, past the requested tick ${target}`);
+  }
+  if (app.togglePause() !== true) throw new Error('CITY_VIEWS_PAUSE_FAILED: the game did not enter user pause');
+  app.stepTick(target - from);
+  const endState = app.renderState();
+  if (!endState) throw new Error('CITY_VIEWS_NO_RENDER_STATE');
+  const to = endState.current.tick;
+  if (to !== target) throw new Error(`CITY_VIEWS_TICK_MISS: stepped to tick ${to}, expected ${target}`);
+  return { from, to };
+}
+
 // Runs in the analysis page. It decodes PNG data URLs with a canvas, so no image library is needed.
 async function analysePictures(payload) {
   const decode = async (dataUrl) => {
@@ -306,6 +333,11 @@ async function captureViews(browser, opts, views, run, tierDir) {
     });
   assertNoPageErrors(pageErrors);
 
+  if (opts.tick !== null) {
+    const pinned = await page.evaluate(pinSimulationTick, opts.tick);
+    assertNoPageErrors(pageErrors);
+    console.log(`pinned sim tick ${pinned.from} -> ${pinned.to}`);
+  }
   await page.evaluate(() => window.__skyriver.suspend());
   await page.addStyleTag({ content: HUD_HIDE_CSS });
   const settle = () =>
@@ -320,6 +352,9 @@ async function captureViews(browser, opts, views, run, tierDir) {
       assertNoPageErrors(pageErrors);
       if (placed.viewDepthM <= 0) {
         throw runError('CITY_VIEWS_BAD_POSE', `${view.name}: the target is not in front of the camera`);
+      }
+      if (opts.tick !== null && placed.tick !== opts.tick) {
+        throw runError('CITY_VIEWS_TICK_DRIFT', `${view.name}: rendered tick ${placed.tick}, expected ${opts.tick}`);
       }
       await settle();
       const png = await page.screenshot({ type: 'png' });
@@ -414,6 +449,7 @@ async function main() {
     interiors: opts.interiors,
     size: `${opts.width}x${opts.height}`,
     only: opts.only,
+    tick: opts.tick,
     viewsFile: path.resolve(opts.views),
     tools: { node: process.version, playwright: playwrightVersion(playwrightName), chromium: null, script: 'city-views.cjs' },
     git,

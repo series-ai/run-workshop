@@ -60,12 +60,14 @@ import {
   WINDOW_PANE_GEOMETRY_GLSL,
 } from './structureMaterial.js';
 import {
+  SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB,
   WINDOW_PALETTE_GLSL,
   windowPaletteCode,
   windowPaletteCodeFromQ,
   windowPaletteHash,
   windowPaletteMean,
 } from './windowPalette';
+import { urbanStreetAttribute } from '../world/urbanStreetLight';
 
 import type { SkyriverCityLayout } from '../sim/derive';
 import {
@@ -124,6 +126,7 @@ import {
   SKYRIVER_DISTRICT_UNTOUCHED_TERMS,
   SKYRIVER_LUMA,
   SKYRIVER_RENDER_DISTRICT_COUNT,
+  SKYRIVER_RENDER_DISTRICT_DECK_Y,
   SKYRIVER_RENDER_DISTRICT_LAMP_SATURATION,
   SKYRIVER_RENDER_DISTRICT_UNIT_HUE,
   assignSkyriverSignDistricts,
@@ -279,6 +282,25 @@ float boxSurfaceDiffuse( vec3 surfaceNormal ) {
 }
 `;
 
+// --- T5b urban chroma: shared by the tower and the far-card fragment shaders -----------------------
+// The output tone curve (ACES, exposure 1.9) desaturates bright colour. An urban pane or lamp is bright
+// and mostly saturated, so it reads as grey-white after the curve. urbanChromaGain adds chroma before
+// the curve, at the emission's own Rec.709 luminance. Only urban fragments call it (gate on the district).
+const URBAN_CHROMA_GLSL = /* glsl */ `
+const vec3 URBAN_LUMA = vec3( 0.2126, 0.7152, 0.0722 );
+// Urban districts are the ids from 5 up (the avenue districts are 0 .. 4).
+const float URBAN_FIRST_DISTRICT = 4.5;
+const float URBAN_PANE_GAIN = 4.0;
+const float URBAN_LIGHT_GAIN = 4.0;
+
+vec3 urbanChromaGain( vec3 c, float gain ) {
+  float y = dot( c, URBAN_LUMA );
+  vec3 boosted = max( vec3( y ) + ( c - vec3( y ) ) * gain, vec3( 0.0 ) );
+  float yb = dot( boosted, URBAN_LUMA );
+  return yb > 1e-6 ? boosted * ( y / yb ) : c;
+}
+`;
+
 const TOWER_VERTEX = /* glsl */ `
 // Roof depth step per level, in clip z per unit w. Six 24-bit clip steps. Window depth is z / 2 + 0.5,
 // so the stored depth moves three 24-bit steps per level.
@@ -291,8 +313,12 @@ attribute vec2 aStepEdges; // R19.9: actual tier edges at the bottom and top of 
 attribute float aDistrict; // R22 colour district, from this mass's own canyon anchor
 attribute float aMaterial; // R25 seeded material owner
 attribute float aEmissionAllowed; // R31: equipment has no self-emission
-attribute vec4 aNameBay; // centre U/Y and signed face half-extents
+// aNameBay: centre U/Y and signed face half-extents of an avenue sign bay. An urban mass (aDistrict >= 4.5)
+// has no name bay, so its slot carries the T5b street numbers instead: lots per side, alley, street and
+// lamp spacing, metres. Zero for a stage box. See SkyriverCity.writeTowers.
+attribute vec4 aNameBay;
 
+flat varying vec4 vStreetGrid;
 varying vec2 vSurf;      // position on the face, metres
 varying float vSeed;
 varying vec3 vTint;
@@ -356,7 +382,10 @@ ${BOX_SURFACE_VERTEX_GLSL}
   vDistrict = aDistrict;
   vMaterial = aMaterial;
   vEmissionAllowed = aEmissionAllowed;
-  vNameBay = aNameBay;
+  // T5b: the split of aNameBay. Avenue masses keep their name bay. Urban masses hold street numbers.
+  bool urbanMass = aDistrict >= 4.5;
+  vNameBay = urbanMass ? vec4( 0.0 ) : aNameBay;
+  vStreetGrid = urbanMass ? aNameBay : vec4( 0.0 );
   float ownerQ = floor(clamp(aMaterial, 0.0, 1.0 - 1.0 / 65536.0) * 65536.0);
   vWindowPalette = windowPaletteCodeFromQ(ownerQ, aDistrict);
   vWindowCell = windowCellProfile(ownerQ);
@@ -402,7 +431,10 @@ uniform vec3 uConcreteAmbient;
 uniform vec3 uWetTint;
 uniform float uContactAllowed;
 uniform float uRimAmplitude;
+uniform vec3 uStreetLampRgb[ ${SKYRIVER_RENDER_DISTRICT_COUNT} ]; // T5b: lamp colour per district, unit luminance
+uniform float uStreetDeckY[ ${SKYRIVER_RENDER_DISTRICT_COUNT} ];  // T5b: ground deck top per district, metres
 
+flat varying vec4 vStreetGrid;
 varying vec2 vSurf;
 varying float vSeed;
 varying vec3 vTint;
@@ -638,6 +670,129 @@ vec3 roofAlbedo( vec2 surf, vec2 halfSize, vec3 tint, float seed, float building
   return field * shade;
 }
 
+// --- T5b urban street: the lit ground deck and the lamp foot glow ---------------------------------
+// An urban ground deck is one box of the tower batch, and its top face is the street. The deck's
+// street numbers (vStreetGrid) rebuild its lot grid. The formula is the one in
+// src/world/urbanStreetLight.ts, written here in GLSL. Everything is deck-local metres, with no loop
+// over lamps and no texture read. Detail under about 1.5 px fades to its average.
+${URBAN_CHROMA_GLSL}
+const float URBAN_DECK_INSET_M = 2.0;
+const float URBAN_BUILDABLE_MIN_M = 80.0;
+// Lamp pool and foot glow strengths. Calibrated against the T5b street pictures.
+const float STREET_POOL_GAIN = 0.45;
+const float STREET_CORE_GAIN = 0.9;
+const float STREET_FEET_GAIN = 0.15;
+
+vec3 streetLampRgb( float district ) {
+  vec3 c = uStreetLampRgb[ 0 ];
+  for ( int i = 1; i < ${SKYRIVER_RENDER_DISTRICT_COUNT}; i ++ ) {
+    c = mix( c, uStreetLampRgb[ i ], step( float( i ) - 0.5, district ) );
+  }
+  return c;
+}
+
+float streetDeckY( float district ) {
+  float y = uStreetDeckY[ 0 ];
+  for ( int i = 1; i < ${SKYRIVER_RENDER_DISTRICT_COUNT}; i ++ ) {
+    y = mix( y, uStreetDeckY[ i ], step( float( i ) - 0.5, district ) );
+  }
+  return y;
+}
+
+struct StreetLots {
+  float n;
+  float buildable;
+  float span;
+  float pitch;
+  float halfM;
+  float cx;
+  float cz;
+  float ux;
+  float uz;
+};
+
+// The lot grid of one deck. p is deck-local x and z, metres from the deck centre.
+StreetLots streetLots( vec2 p, float deckWidth, vec4 grid ) {
+  StreetLots L;
+  L.n = max( grid.x, 1.0 );
+  float cellSize = deckWidth + URBAN_DECK_INSET_M;
+  L.buildable = max( URBAN_BUILDABLE_MIN_M, cellSize - grid.z );
+  L.span = ( L.buildable - grid.y * ( L.n - 1.0 ) ) / L.n;
+  L.pitch = L.span + grid.y;
+  L.halfM = 0.5 * L.span;
+  float ix = clamp( floor( p.x / L.pitch + 0.5 * ( L.n - 1.0 ) + 0.5 ), 0.0, L.n - 1.0 );
+  float iz = clamp( floor( p.y / L.pitch + 0.5 * ( L.n - 1.0 ) + 0.5 ), 0.0, L.n - 1.0 );
+  L.cx = ( ix - 0.5 * ( L.n - 1.0 ) ) * L.pitch;
+  L.cz = ( iz - 0.5 * ( L.n - 1.0 ) ) * L.pitch;
+  L.ux = p.x - L.cx;
+  L.uz = p.y - L.cz;
+  return L;
+}
+
+// The street albedo, before light: lot pavement with joints, wet asphalt, dashed centre lines and kerbs.
+vec3 urbanStreetAlbedo( StreetLots L, vec2 p, vec3 tint, float deckWidth, vec4 grid, float pixelsPerM ) {
+  float inLot = step( abs( L.ux ), L.halfM ) * step( abs( L.uz ), L.halfM );
+  vec3 base = mix( tint * 0.2, tint * 0.4, inLot );
+  // Paving joints every 4 m inside a lot. A joint is 0.05 m wide.
+  vec2 lotLocal = vec2( L.ux, L.uz ) + vec2( L.halfM );
+  vec2 jd = abs( fract( lotLocal / 4.0 + vec2( 0.5 ) ) - vec2( 0.5 ) ) * 4.0;
+  float jointLine = max( 1.0 - smoothstep( 0.025, 0.05, jd.x ), 1.0 - smoothstep( 0.025, 0.05, jd.y ) );
+  float jointCover = mix( 0.025, jointLine, roofDetailFade( 0.05 * pixelsPerM ) ) * inLot;
+  base *= 1.0 - 0.35 * jointCover;
+  // Dashed centre lines: 0.3 m wide, 6 m dash and 6 m gap. Each alley centre has one, and so does the
+  // centre of the outer street band at each deck border.
+  float ka = floor( p.x / L.pitch + 0.5 * ( L.n - 1.0 ) );
+  float kz = floor( p.y / L.pitch + 0.5 * ( L.n - 1.0 ) );
+  float alleyX = step( 0.0, ka ) * step( ka, L.n - 2.0 );
+  float alleyZ = step( 0.0, kz ) * step( kz, L.n - 2.0 );
+  float xAlley = ( ka + 0.5 - 0.5 * ( L.n - 1.0 ) ) * L.pitch;
+  float zAlley = ( kz + 0.5 - 0.5 * ( L.n - 1.0 ) ) * L.pitch;
+  float borderM = 0.25 * L.buildable + 0.5 * ( 0.5 * deckWidth );
+  float dashAlongZ = step( mod( p.y + 1000.0, 12.0 ), 6.0 );
+  float dashAlongX = step( mod( p.x + 1000.0, 12.0 ), 6.0 );
+  float lineX = max( alleyX * ( 1.0 - smoothstep( 0.12, 0.18, abs( p.x - xAlley ) ) ),
+    1.0 - smoothstep( 0.12, 0.18, abs( abs( p.x ) - borderM ) ) ) * dashAlongZ;
+  float lineZ = max( alleyZ * ( 1.0 - smoothstep( 0.12, 0.18, abs( p.y - zAlley ) ) ),
+    1.0 - smoothstep( 0.12, 0.18, abs( abs( p.y ) - borderM ) ) ) * dashAlongX;
+  float dash = mix( 0.025, max( lineX, lineZ ), roofDetailFade( 0.3 * pixelsPerM ) ) * ( 1.0 - inLot );
+  base = mix( base, vec3( 0.07, 0.065, 0.05 ), dash );
+  // A thin kerb along each lot edge, outside the lot.
+  float sdfLot = max( abs( L.ux ) - L.halfM, abs( L.uz ) - L.halfM );
+  float kerb = mix( 0.1, 1.0 - smoothstep( 0.08, 0.2, abs( sdfLot ) ), roofDetailFade( 0.2 * pixelsPerM ) ) * ( 1.0 - inLot );
+  base = mix( base, vec3( 0.04 ), kerb );
+  return base;
+}
+
+// The lamp pools of the nearest lot edges. One lamp stands every spacing along each lot side. Each
+// pool falls to zero at its radius, and a small bright core sits on the lamp.
+vec3 urbanStreetLamps( StreetLots L, vec2 p, float spacing, vec3 lampRgb, float pixelsPerM ) {
+  float radius = clamp( 0.6 * spacing, 8.0, 30.0 );
+  float segments = floor( L.span / spacing );
+  float edgeX = L.cx + ( L.ux >= 0.0 ? L.halfM : -L.halfM );
+  float kz = clamp( floor( ( L.uz + L.halfM ) / spacing ), 0.0, segments );
+  float lampZ = L.cz - L.halfM + min( ( kz + 0.5 ) * spacing, L.span );
+  float dA = length( vec2( p.x - edgeX, p.y - lampZ ) );
+  float edgeZ = L.cz + ( L.uz >= 0.0 ? L.halfM : -L.halfM );
+  float kx = clamp( floor( ( L.ux + L.halfM ) / spacing ), 0.0, segments );
+  float lampX = L.cx - L.halfM + min( ( kx + 0.5 ) * spacing, L.span );
+  float dB = length( vec2( p.x - lampX, p.y - edgeZ ) );
+  float poolA = 1.0 - smoothstep( 0.0, radius, dA );
+  float poolB = 1.0 - smoothstep( 0.0, radius, dB );
+  poolA *= poolA;
+  poolB *= poolB;
+  float coreFade = roofDetailFade( 1.0 * pixelsPerM );
+  float coreA = mix( 0.0, exp( -dA * dA / 0.25 ), coreFade );
+  float coreB = mix( 0.0, exp( -dB * dB / 0.25 ), coreFade );
+  return lampRgb * ( STREET_POOL_GAIN * ( poolA + poolB ) + STREET_CORE_GAIN * ( coreA + coreB ) );
+}
+
+// The light a lamp throws up a facade near the ground: strongest at the deck, gone by about 36 m.
+vec3 urbanBuildingFeet( vec3 lampRgb, float heightAboveDeckM ) {
+  float h = max( heightAboveDeckM, 0.0 );
+  float falloff = exp( -h / 12.0 ) * ( 1.0 - smoothstep( 24.0, 36.0, h ) );
+  return lampRgb * ( STREET_FEET_GAIN * falloff );
+}
+
 void main() {
   // D8: opaque fog removes distant surface detail before material work.
   #ifdef USE_FOG
@@ -744,6 +899,12 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // Roofs take the procedural albedo instead of the flat mass tint. The sky bounce stays.
   if ( vIsSide < 0.5 ) {
     concrete = ( roofAlbedo( vSurf, vFaceHalf, vTint, vSeed, vBuilding, viewDepth, uProjScale, 4.0 * uConcreteLevel ) + uConcreteAmbient * skyBounce ) * faceShade;
+  }
+  // T5b: an urban ground deck top is the street surface, not a roof. Avenue masses have no street numbers.
+  if ( vStreetGrid.x > 0.5 && vIsSide < 0.5 && surfaceNormal.y > 0.5 ) {
+    float deckWidth = 2.0 * vFaceHalf.x;
+    StreetLots lots = streetLots( vSurf, deckWidth, vStreetGrid );
+    concrete = ( urbanStreetAlbedo( lots, vSurf, vTint, deckWidth, vStreetGrid, uProjScale / viewDepth ) + uConcreteAmbient * skyBounce ) * faceShade;
   }
 
   // --- T7-3 strata -----------------------------------------------------------------------------
@@ -1087,6 +1248,8 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   float r50InteriorChromaMix = 0.0;
   // R50 skyscraper architectural archetypes end.
 
+  // T5b: 1 on an urban facade, 0 on an avenue facade and on every roof.
+  float urbanGate = step( URBAN_FIRST_DISTRICT, vDistrict ) * vIsSide;
   float screenBlueRoom = interiorScreenBlueEnergy( interiorDepthMix, screenActive, dim, uInteriorStrength ) * vIsSide * paneStepMask;
   float screenBluePane = screenBlueRoom * glassRaw;
   vec3 resolved = paneColor * ( lit * brightness ) * ( glass + halo * 0.28 ) * ( 1.0 - heroShadow );
@@ -1156,6 +1319,9 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   resolved = skyriverDistrictTint( resolved, vDistrict, DISTRICT_PANE_SATURATION );
   // One palette owns panes, silhouette rooms, furniture lamps and screens through every fade.
   resolved = recolourWindow(resolved, windowPaletteUnit(vWindowPalette, roomHash), uDistrictColour);
+  // T5b: urban panes keep their palette hue after the tone curve. Inside the interior range the room
+  // keeps its own look (the factor 1 - S).
+  resolved = mix( resolved, urbanChromaGain( resolved, URBAN_PANE_GAIN ), urbanGate * ( 1.0 - S ) );
   // T7-5 pristine glass: the curtain wall reflects the cool night sky at grazing angles.
   // R14: a hint only — at 0.02-0.065 linear this sheet covered every high tower in 40-70/255 grey.
   color += vec3( 0.003, 0.006, 0.012 ) * glassRaw * pristine * ( 0.25 + 0.75 * fresnel ) * vIsSide * paneStepMask;
@@ -1174,6 +1340,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // The same rule for the unresolved mean, so the room fade boundary does not cross a warm average.
   averaged = skyriverDistrictTint( averaged, vDistrict, DISTRICT_PANE_SATURATION );
   averaged = recolourWindow(averaged, windowPaletteMean(vWindowPalette), uDistrictColour);
+  averaged = mix( averaged, urbanChromaGain( averaged, URBAN_PANE_GAIN ), urbanGate );
   // R50 skyscraper architectural archetypes: far average occupancy
   averaged *= archFarOcc * 0.28 * ( 1.0 - topBand );
   vec3 districtAnchoredInterior = mix(
@@ -1193,6 +1360,16 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     color += rotateMaterialChroma( materialBase, matFamily, materialProtection, materialRetainedY ) - materialBase;
   }
 
+  // T5b: an urban deck top gets its lamp pools. An urban facade gets the foot glow of its district's lamps.
+  // Both are added after the material chroma step, so they keep their lamp colour.
+  if ( vStreetGrid.x > 0.5 && vIsSide < 0.5 && surfaceNormal.y > 0.5 ) {
+    float deckWidth = 2.0 * vFaceHalf.x;
+    StreetLots lots = streetLots( vSurf, deckWidth, vStreetGrid );
+    color += urbanChromaGain( urbanStreetLamps( lots, vSurf, vStreetGrid.w, streetLampRgb( vDistrict ), uProjScale / viewDepth ), URBAN_LIGHT_GAIN );
+  }
+  if ( urbanGate > 0.0 && vStreetGrid.x < 0.5 ) {
+    color += urbanChromaGain( urbanBuildingFeet( streetLampRgb( vDistrict ), vWorldPos.y - streetDeckY( vDistrict ) ), URBAN_LIGHT_GAIN );
+  }
   color = skyriverDistanceGrade( color, viewDepth, 0.0 );
   // R50 skyscraper architectural archetypes: tower district haze rim and volumetric beam envelope
   vec3 colorBeforeFixture = color;
@@ -1298,6 +1475,7 @@ ${SKYRIVER_OUTPUT_PARS_GLSL}
 ${SKYRIVER_STRUCTURE_MATERIAL_GLSL}
 ${WINDOW_PALETTE_GLSL}
 ${SKYRIVER_DISTANCE_GRADE_GLSL}
+${URBAN_CHROMA_GLSL}
 
 #define CARD_COLUMNS ${IMPOSTOR_COLUMNS.toFixed(1)}
 #define CARD_ROWS ${IMPOSTOR_ROWS.toFixed(1)}
@@ -1336,9 +1514,10 @@ void main() {
   vec3 cardBase1 = cardBase0 * cardChroma;
   vec3 cardBase = normalizeFamilyMaterial( cardBase0, cardBase1, cardB, cardW, cardF, cardFamily );
   float cardPalette = windowPaletteCodeFromQ(cardQ, vCardDistrict);
-  vec3 color = cardBase
-    + recolourWindow(skyriverDistrictTint( card.rgb * 1.1 * dim * uEmissive, vCardDistrict, DISTRICT_FAR_CARD_SATURATION ),
-      windowPaletteMean(cardPalette), uDistrictColour);
+  vec3 cardWindow = recolourWindow(skyriverDistrictTint( card.rgb * 1.1 * dim * uEmissive, vCardDistrict, DISTRICT_FAR_CARD_SATURATION ),
+    windowPaletteMean(cardPalette), uDistrictColour);
+  // T5b: urban far cards keep their palette hue after the tone curve. Avenue cards are unchanged.
+  vec3 color = cardBase + mix( cardWindow, urbanChromaGain( cardWindow, URBAN_PANE_GAIN ), step( URBAN_FIRST_DISTRICT, vCardDistrict ) );
   color = skyriverDistanceGrade( color, vFogDepth, vCardLayer < 2.5 ? 0.55 : 0.7 );
   gl_FragColor = vec4( color, 1.0 );
 ${SKYRIVER_OUTPUT_APPLY_GLSL}
@@ -1887,12 +2066,18 @@ function districtUniformBlock(allowed: boolean): {
   readonly uDistrictColour: { value: number };
   readonly uDistrictUnitHue: { value: THREE.Vector3[] };
   readonly uDistrictLampSaturation: { value: number[] };
+  readonly uStreetLampRgb: { value: THREE.Vector3[] };
+  readonly uStreetDeckY: { value: number[] };
 } {
   const hues = SKYRIVER_RENDER_DISTRICT_UNIT_HUE.map((hue) => new THREE.Vector3(hue[0], hue[1], hue[2]));
   return {
     uDistrictColour: { value: allowed ? 1 : 0 },
     uDistrictUnitHue: { value: hues },
     uDistrictLampSaturation: { value: SKYRIVER_RENDER_DISTRICT_LAMP_SATURATION.slice() },
+    uStreetLampRgb: {
+      value: SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB.map((rgb) => new THREE.Vector3(rgb[0], rgb[1], rgb[2])),
+    },
+    uStreetDeckY: { value: SKYRIVER_RENDER_DISTRICT_DECK_Y.slice() },
   };
 }
 
@@ -3248,8 +3433,16 @@ export class SkyriverCity {
         const key = this.cardedMassKeys.get(m);
         if (key === undefined || !this.promotedFar.has(key)) continue;
       }
+      // T5b: one slot, two uses. An urban mass has no sign bay, so its slot holds its street numbers
+      // (zero for a stage box). The shader splits the slot on aDistrict. Avenue masses keep their bay.
       const nameBay = this.identitiesByMass.get(m)?.bay;
-      for (let axis = 0; axis < 4; axis++) nameBays[i * 4 + axis] = nameBay?.[axis] ?? 0;
+      if (mass.urbanDistrictIndex !== undefined) {
+        if (nameBay !== undefined) fail('SKYRIVER_URBAN_MASS_HAS_NAME_BAY');
+        const street = mass.streetGrid === undefined ? null : urbanStreetAttribute(mass.streetGrid);
+        for (let axis = 0; axis < 4; axis++) nameBays[i * 4 + axis] = street?.[axis] ?? 0;
+      } else {
+        for (let axis = 0; axis < 4; axis++) nameBays[i * 4 + axis] = nameBay?.[axis] ?? 0;
+      }
       layers[i] = mass.layer ?? 0;
       stepEdges[i * 2] = mass.stepBottom ? 1 : 0;
       stepEdges[i * 2 + 1] = mass.stepTop ? 1 : 0;
