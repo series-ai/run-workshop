@@ -86,4 +86,57 @@ describe('tierImpostorScaling (Task T3)', () => {
 
     traffic.dispose();
   });
+
+  it('matches production evasion forecast capacity across cityWebCount and all 6 quality steps', async () => {
+    const { SKYRIVER_DEMO_SEED, SKYRIVER_QUALITY_STEPS, skyriverAppTrafficOptions, trafficQualityForStep } = await import('../src/main');
+    const { createSkyriverSimConfig } = await import('../src/sim/systems');
+    const { createEvasionEvidenceForecast } = await import('../src/sim/evasionEvidence');
+    const { idlePlayerEvasion } = await import('../src/sim/playerEvasion');
+
+    const bootSimConfig = createSkyriverSimConfig(SKYRIVER_DEMO_SEED, 'autopilot');
+    const ambientForecast = createEvasionEvidenceForecast(bootSimConfig, 'ambient');
+    const headOnForecast = createEvasionEvidenceForecast(bootSimConfig, 'head-on');
+
+    const defaultOptions = skyriverAppTrafficOptions(SKYRIVER_DEMO_SEED);
+    const overrideOptions = skyriverAppTrafficOptions(SKYRIVER_DEMO_SEED, 120000);
+    expect(overrideOptions.maxImpostors).toBe(defaultOptions.maxImpostors);
+    expect((defaultOptions.maxImpostors ?? 0) + (defaultOptions.cityWebCount ?? 0)).toBe(ambientForecast.count);
+
+    const traffic = createSkyriverTraffic(defaultOptions);
+    try {
+      const mesh = getImpostorMesh(traffic);
+      const geom = mesh.geometry as InstancedBufferGeometry;
+      const poseAttr = geom.getAttribute('aTwinPose');
+      expect(() => traffic.setEvasion(idlePlayerEvasion(), ambientForecast, 1 / 30)).not.toThrow();
+      expect(() => traffic.setEvasion(idlePlayerEvasion(), headOnForecast, 1 / 30)).not.toThrow();
+      expect(poseAttr.count).toBe(ambientForecast.count);
+      traffic.setEvasion(idlePlayerEvasion(), ambientForecast, 1 / 30);
+
+      let t = 10;
+      const dummyCam = { x: 0, y: 1500, z: 0 };
+      for (const step of SKYRIVER_QUALITY_STEPS) {
+        traffic.setQuality(trafficQualityForStep(step));
+        t += 0.05;
+        traffic.setEvasion(idlePlayerEvasion(), ambientForecast, t);
+        traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+        t += 1.3;
+        traffic.setEvasion(idlePlayerEvasion(), ambientForecast, t);
+        traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+        expect(geom.instanceCount).toBe(step.totalImpostors);
+      }
+
+      traffic.setImpostorCount(120000);
+      t += 0.05;
+      traffic.setEvasion(idlePlayerEvasion(), ambientForecast, t);
+      traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+      t += 1.3;
+      traffic.setEvasion(idlePlayerEvasion(), ambientForecast, t);
+      traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
+      expect(geom.instanceCount).toBe(ambientForecast.count);
+      traffic.setImpostorCount(null);
+    } finally {
+      traffic.dispose();
+    }
+  }, 180000);
 });
+

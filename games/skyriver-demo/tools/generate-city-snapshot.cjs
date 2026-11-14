@@ -243,7 +243,7 @@ async function deriveInBrowser(projectDir) {
     });
 
     const page = await browser.newPage();
-    await page.goto(url);
+    await page.goto(url, { waitUntil: 'commit', timeout: 120000 });
 
     await page.waitForFunction(
       () => window.__CITY_SNAPSHOT_RESULT__ !== undefined || window.__CITY_SNAPSHOT_ERROR__ !== undefined,

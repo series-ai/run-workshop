@@ -1,3 +1,5 @@
+import { withoutSpidermanInteriors } from './spidermanInteriorShaderHistory';
+
 interface NameShaderDelta {
   readonly id: string;
   readonly original: string;
@@ -55,6 +57,7 @@ const tokens = ['nameBayInteriorMask', 'aNameBay', 'vNameBay', 'nameAssigned', '
 /** Restore names before older exact R50 and surface-block reversals run. */
 export function withoutBuildingNames(source: string, key: string): string {
   if (key !== 'towerVertex' && key !== 'towerFragment') return source;
+  source = withoutSpidermanInteriors(source, key);
   const rows = BUILDING_NAME_SHADER_DELTAS[key];
   const nameRows = rows.filter(row => !row.id.startsWith('unused-layer-'));
   if (!tokens.some(token => source.includes(token)) && !nameRows.some(row => source.includes(row.approved))) return source;

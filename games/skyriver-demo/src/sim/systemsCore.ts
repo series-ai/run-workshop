@@ -44,10 +44,10 @@
  *   - Every float that lands in state is quantized to the 1e-6 grid, so the binary checkpoint codec
  *     in runtime.ts is lossless and a hydrated state resimulates bit-identically.
  */
-import { DeterministicRandom, createDeterministicMath } from '@series-inc/rundot-syncplay';
+import { DeterministicRandom, createDeterministicMath, isCadenceTick } from '@series-inc/rundot-syncplay';
 
 import type { SkyriverInput } from './input';
-import { idlePlayerEvasion, type PlayerEvasionState, type PlayerEvasionCoordinator } from './playerEvasion';
+import { EVASION_PLAN_CADENCE_TICKS, idlePlayerEvasion, type PlayerEvasionState, type PlayerEvasionCoordinator } from './playerEvasion';
 import type { TrafficForecast } from '../world/trafficForecast';
 import { CHASM_BOUNDS, SKYRIVER_TICK_RATE, SKYRIVER_START_MODES, SKYRIVER_VISUAL_CORRIDOR } from './bounds';
 import { CANYON_LOOP_LENGTH_M } from '../render/canyonWarp';
@@ -1218,7 +1218,7 @@ function advanceStateCore(
     input.strafe !== 0 ||
     input.lift !== 0
   );
-  if (coordinateTraffic && tick % 3 === 0) {
+  if (coordinateTraffic && isCadenceTick(tick, EVASION_PLAN_CADENCE_TICKS)) {
     const predictionInput = { ...input, modeToggle: false };
     const predictionState: SkyriverState = { ...state, flight, evasion: idlePlayerEvasion() };
     projectNominalFlight(predictionState, predictionInput, config);

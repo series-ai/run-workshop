@@ -40,7 +40,7 @@ import type { SkyriverDistrictHazeEvidence } from './render/atmosphere';
 import { TRAFFIC_QUALITY_TIERS, TRAFFIC_TICK_RATE_HZ, createSkyriverTraffic } from './render/traffic';
 import { deriveImpostorAttributes, impostorFlow, impostorPosition } from './render/trafficStreams';
 import { TRAFFIC_WEB_SOURCE_COUNT } from './render/trafficWebs';
-import type { SkyriverTraffic, TrafficQuality } from './render/trafficTypes';
+import type { SkyriverTraffic, SkyriverTrafficOptions, TrafficQuality } from './render/trafficTypes';
 import { createSkyriverShuttle, type SkyriverShuttleTrafficLamps } from './render/shuttle';
 import { createSkyriverShieldPulse, type SkyriverShieldPulse } from './render/shieldPulse';
 import {
@@ -398,6 +398,28 @@ export function trafficQualityForStep(step: SkyriverQualityStepSpec): TrafficQua
     trails: base.trails,
     impostors: step.impostors,
     totalImpostors: step.totalImpostors,
+  };
+}
+
+export function skyriverAppTrafficOptions(
+  seed: number,
+  _optionsImpostors?: number,
+): Pick<
+  SkyriverTrafficOptions,
+  'seed' | 'quality' | 'maxCarCount' | 'maxThrusterBudget' | 'maxImpostors' | 'cityWebCount'
+> {
+  const topQuality = trafficQualityForTier(SkyriverQualityTier.High);
+  const maxTourAndTwinImpostors = Math.max(
+    topQuality.impostors,
+    ...SKYRIVER_QUALITY_STEPS.map(s => s.totalImpostors - TRAFFIC_WEB_SOURCE_COUNT),
+  );
+  return {
+    seed,
+    quality: topQuality,
+    maxCarCount: topQuality.carCount,
+    maxThrusterBudget: topQuality.thrusterBudget,
+    maxImpostors: maxTourAndTwinImpostors,
+    cityWebCount: TRAFFIC_WEB_SOURCE_COUNT,
   };
 }
 
@@ -876,17 +898,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const scene = new SkyriverScene({ canvas, seed, tier: initialTier });
   const audio = createSkyriverFlightAudio(true);
 
-  const topQuality = trafficQualityForTier(SkyriverQualityTier.High);
   const volumetricEnv = scene.getVolumetricEnvironment();
-  const maxStepImpostors = Math.max(...SKYRIVER_QUALITY_STEPS.map(s => s.totalImpostors));
-  const maxImpostorCapacity = Math.max(maxStepImpostors, options.impostors ?? 0);
   const traffic = createSkyriverTraffic({
-    seed,
-    quality: topQuality,
-    maxCarCount: topQuality.carCount,
-    maxThrusterBudget: topQuality.thrusterBudget,
-    maxImpostors: maxImpostorCapacity,
-    cityWebCount: TRAFFIC_WEB_SOURCE_COUNT,
+    ...skyriverAppTrafficOptions(seed, options.impostors),
     fixtureLights: scene.atmosphere.fixtures.uniforms,
     volumetricEnv,
   });

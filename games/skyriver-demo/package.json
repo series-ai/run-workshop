@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@series-inc/rundot-game-sdk": "5.29.1",
-    "@series-inc/rundot-syncplay": "6.0.0-rc.74",
+    "@series-inc/rundot-syncplay": "6.0.0-rc.82",
     "three": "~0.170.0"
   },
   "devDependencies": {

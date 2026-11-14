@@ -6,6 +6,7 @@
  * when rendering".
  */
 import {
+  interpolateDeterministicRenderNumber,
   interpolatePeriodicRenderNumber,
   nearestPeriodicRenderImage,
   unwrapPeriodicRenderPolyline,
@@ -25,6 +26,7 @@ import type { SkyriverProjection } from './runtime';
 import { interpolatePlayerEvasion, type PlayerEvasionPose } from './playerEvasion';
 
 export {
+  interpolateDeterministicRenderNumber,
   interpolatePeriodicRenderNumber,
   nearestPeriodicRenderImage,
   unwrapPeriodicRenderPolyline,
@@ -91,23 +93,17 @@ function lerpTurns(from: number, to: number, alpha: number): number {
   // One wrap is enough: both inputs are already wrapped into a single turn by the sim.
   if (delta > 0.5) delta -= 1;
   else if (delta < -0.5) delta += 1;
-  const value = from + delta * alpha;
+  const value = interpolateDeterministicRenderNumber(from, from + delta, alpha);
   if (value >= 0.5) return value - 1;
   if (value < -0.5) return value + 1;
   return value;
 }
 
-function lerp(from: number, to: number, alpha: number): number {
-  return from + (to - from) * alpha;
-}
+const lerp = interpolateDeterministicRenderNumber;
 
-/** Route arc length is a closed loop, so it interpolates on the short arc like an angle. */
+/** Route arc length is a closed loop, so it interpolates on the short arc via syncplay's periodic helper. */
 function lerpRouteU(from: number, to: number, alpha: number, period: number): number {
-  let delta = to - from;
-  const half = period / 2;
-  if (delta > half) delta -= period;
-  else if (delta < -half) delta += period;
-  const value = from + delta * alpha;
+  const value = interpolatePeriodicRenderNumber(from, to, alpha, period);
   const wrapped = value % period;
   return wrapped < 0 ? wrapped + period : wrapped;
 }

@@ -28,7 +28,9 @@ const PLACE_BINDINGS = [
 const PLACE_PART_ROLES = ['wall','wall','wall','wall','wall','wall','roof','rail','rail','rail',
   'wall','wall','wall','wall','wall','wall','roof','rail'];
 const RECEIPT_PATH = 'tests/fixtures/city-study-physical-successor.json';
-const CHANGED = ['src/main.ts','src/render/atmosphere.ts','src/render/cameraRig.ts','src/render/city.ts','src/render/citySnapshotSchema.ts',
+const CHANGED = ['node_modules/@series-inc/rundot-syncplay/package.json','package-lock.json','package.json',
+  'src/audio/flightAudio.ts','src/diagnostics/frameTimeline.ts',
+  'src/main.ts','src/render/atmosphere.ts','src/render/cameraRig.ts','src/render/city.ts','src/render/citySnapshotSchema.ts',
   'src/render/flightPresentation.ts','src/render/lightFixtures.ts','src/render/mouseFlight.ts','src/render/scene.ts',
   'src/render/signCampaignArt.ts','src/render/signDesign.ts','src/render/signMedia.ts','src/render/signShaders.ts',
   'src/render/threeMipBloom.ts','src/render/traffic.ts','src/render/trafficAppearance.ts','src/render/trafficBlockClearance.ts',

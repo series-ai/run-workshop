@@ -1,4 +1,5 @@
 /** Shared fixed-tick traffic planning. */
+import { isCadenceTick } from '@series-inc/rundot-syncplay';
 import { skyMath as Math } from '../world/pinnedMath';
 import { SKYRIVER_SHUTTLE_CONTACT_RADIUS_M as PLAYER_RADIUS } from '../world/contactRadii';
 import { newTrafficForecastSample, type TrafficForecast } from '../world/trafficForecast';
@@ -21,7 +22,7 @@ import {
 import type { SkyriverSolidQuery } from '../world/solidQuery';
 import { acceptedEvasionCorridors } from './evasionCorridor';
 import { currentEvasionThreats } from './evasionThreat';
-export const EVASION_MAX_PARTICIPANTS = 16, EVASION_SENSE_CAPACITY = 128;
+export const EVASION_MAX_PARTICIPANTS = 16, EVASION_SENSE_CAPACITY = 128, EVASION_PLAN_CADENCE_TICKS = 3;
 const DT = 1 / 30, MARGIN = 2.06;
 const CERTIFICATE_STEPS = [32, 112, 1, 54, 138] as const;
 const GRAPH_BLOCK_STEPS = 8, GRAPH_BLOCKS = 18, GRAPH_BOUND_STRIDE = 7;
@@ -294,7 +295,7 @@ export class PlayerEvasionCoordinator {
       this.guardWorkspace = createTrafficNeighborhoodWorkspace(step.forecast.count);
     }
     this.previous = previous;
-    const selected = step.tick % 3 === 0 ? this.select(previous, step) : previous;
+    const selected = isCadenceTick(step.tick, EVASION_PLAN_CADENCE_TICKS) ? this.select(previous, step) : previous;
     let next = selected.kind === 'idle' ? selected : this.advance(selected, step);
     if (next.kind !== 'idle' || previous.kind !== 'idle') {
       const clear = this.guard(previous, next, step);
