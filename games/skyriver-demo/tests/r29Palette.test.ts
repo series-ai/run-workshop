@@ -27,7 +27,7 @@ vi.mock('../src/render/signMedia', async importOriginal => {
   const original = await importOriginal<typeof import('../src/render/signMedia')>();
   return { ...original, createSignMediaAtlas: () => ({ ...original.deriveSignMediaLayout(), texture: new THREE.Texture(), dispose() {} }) };
 });
-import { SkyriverCity, buildingSeedOf, deriveCityMasses, deriveFarTowers, deriveCityTrims, deriveCityAttachmentFamily, deriveHeroBlades, skyriverTrimBlocksHero, SKYRIVER_CITY_SHADER_SOURCE, SKYRIVER_TRIM_RAILING, SKYRIVER_TRIM_ROOF_PLANT } from '../src/render/city';
+import { SkyriverCity, buildingSeedOf, deriveCityMasses, deriveFarTowers, deriveCityTrims, deriveCityAttachmentFamily, deriveCityTerraceFamily, deriveHeroBlades, skyriverTrimBlocksHero, SKYRIVER_CITY_SHADER_SOURCE, SKYRIVER_TRIM_RAILING, SKYRIVER_TRIM_ROOF_PLANT } from '../src/render/city';
 import { deriveCityLayout } from '../src/sim/derive';
 import { presentCityLayout } from '../src/render/presentationLayout';
 import { skyriverQualityFor, SkyriverQualityTier } from '../src/render/scene';
@@ -39,25 +39,30 @@ import { SKYRIVER_INTERIOR_SCREEN_NEAR_SCALE } from '../src/render/interiorRespo
 const y = (rgb: readonly number[]) => rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722;
 // T2 succeeds the R29 family-block oracle. These approved values are independent source data.
 const t2Districts = [
-  { name: 'ice-towers', family: 'cyan', rows: [0, 1, 2, 10], shades: ['ice-pale', 'ice-steel', 'azure', 'sodium'] },
-  { name: 'market', family: 'magenta', rows: [6, 8, 7, 5], shades: ['magenta', 'rose', 'violet', 'teal'] },
-  { name: 'mid-city', family: 'cyan', rows: [3, 2, 4, 8], shades: ['cyan', 'azure', 'aqua', 'rose'] },
-  { name: 'dock', family: 'amber', rows: [9, 10, 11, 7], shades: ['amber', 'sodium', 'sand-pale', 'violet'] },
-  { name: 'upper-city', family: 'cyan', rows: [5, 4, 3, 9], shades: ['teal', 'aqua', 'cyan', 'amber'] },
+  { name: 'neon-market', family: 'magenta', rows: [4, 6, 7, 3], shades: ['magenta', 'rose', 'crimson', 'cyan'] },
+  { name: 'spire-core', family: 'cyan', rows: [0, 1, 2, 9], shades: ['ice-pale', 'ice-steel', 'azure', 'sodium'] },
+  { name: 'foundry-docks', family: 'amber', rows: [9, 8, 10, 5], shades: ['sodium', 'amber', 'sand-pale', 'violet'] },
+  { name: 'velvet-terraces', family: 'magenta', rows: [7, 6, 5, 8], shades: ['crimson', 'rose', 'violet', 'amber'] },
+  { name: 'civic-arcology', family: 'amber', rows: [8, 11, 10, 3], shades: ['amber', 'gold', 'sand-pale', 'cyan'] },
+  { name: 'sky-gardens', family: 'emerald', rows: [12, 13, 14, 10], shades: ['emerald', 'jade', 'chartreuse', 'sand-pale'] },
 ] as const;
 const t2Sources = [
   [[0.84, 0.92, 1], [1, 0.6, 0.24], [0.22, 0.95, 1]],
   [[0.66, 0.8, 1], [0.22, 0.95, 1], [1, 0.24, 0.72]],
   [[0.34, 0.58, 1], [0.22, 0.95, 1], [1, 0.6, 0.24]],
   [[0.22, 0.86, 1], [1, 0.6, 0.24], [0.65, 0.34, 1]],
-  [[0.2, 0.98, 0.84], [0.5, 0.68, 1], [1, 0.24, 0.72]],
-  [[0.18, 1, 0.56], [0.5, 0.68, 1], [1, 0.6, 0.24]],
   [[1, 0.24, 0.72], [0.5, 0.68, 1], [1, 0.6, 0.24]],
   [[0.65, 0.34, 1], [1, 0.24, 0.72], [0.28, 1, 0.76]],
   [[1, 0.45, 0.55], [0.5, 0.68, 1], [0.22, 0.95, 1]],
+  [[1, 0.22, 0.34], [1, 0.6, 0.24], [0.5, 0.68, 1]],
   [[1, 0.6, 0.24], [0.28, 1, 0.76], [1, 0.24, 0.72]],
   [[1, 0.42, 0.1], [0.5, 0.68, 1], [0.28, 1, 0.76]],
   [[1, 0.78, 0.54], [1, 0.6, 0.24], [0.22, 0.95, 1]],
+  [[1, 0.84, 0.3], [0.24, 1, 0.56], [0.5, 0.68, 1]],
+  [[0.24, 1, 0.56], [1, 0.6, 0.24], [0.5, 0.68, 1]],
+  [[0.18, 0.96, 0.66], [0.5, 0.68, 1], [1, 0.6, 0.24]],
+  [[0.64, 1, 0.3], [0.28, 1, 0.76], [1, 0.6, 0.24]],
+  [[0.68, 0.98, 0.78], [0.24, 1, 0.56], [0.5, 0.68, 1]],
 ] as const;
 const bits32 = (value: number): number => new Uint32Array(new Float32Array([value]).buffer)[0]!;
 const ySteps32 = (before: readonly number[], after: readonly number[]): number =>
@@ -68,7 +73,7 @@ function expectedCode(seed: number, district: number): number {
   const pick = ((q * 73 + district * 139 + 19) % 65521) % 100;
   const choice = pick < 50 ? 0 : pick < 70 ? 1 : pick < 90 ? 2 : 3;
   const accent = ((q * 151 + district * 197 + 73) % 65521) % 2;
-  return q * 32 + t2Districts[district]!.rows[choice]! + accent * 12;
+  return q * 32 + t2Districts[district]!.rows[choice]! + accent * 16;
 }
 function actualMesh(city: SkyriverCity, name: string): THREE.InstancedMesh {
   const object = city.group.getObjectByName(name);
@@ -80,19 +85,19 @@ describe('R29 independent building palette and value controls', () => {
   it('uses the approved T2 district quartets and exact owner packing for all owners', () => {
     expect(SKYRIVER_DISTRICT_PLAN.map(d => ({ name: d.name, family: d.primary, shades: d.windowShades })))
       .toEqual(t2Districts.map(({ name, family, shades }) => ({ name, family, shades })));
-    expect(new Set(t2Districts.map(d => d.rows[0])).size).toBe(5);
-    for (let q = 0; q <= 65535; q += 1) for (let d = 0; d < 5; d += 1) {
+    expect(new Set(t2Districts.map(d => d.rows[0])).size).toBe(6);
+    for (let q = 0; q <= 65535; q += 1) for (let d = 0; d < 6; d += 1) {
       const expected = expectedCode((q + 0.5) / 65536, d), actual = windowPaletteCodeFromQ(q, d);
       if (actual !== expected || Math.fround(actual) !== actual) throw new Error(`T2_OWNER_CODE:${q}:${d}:${actual}:${expected}`);
       const identity = decodeWindowPalette(actual);
-      if (identity.ownerQ !== q || identity.variant !== expected % 32 % 12
-        || identity.accentCount !== (expected % 32 >= 12 ? 2 : 1)) throw new Error(`T2_OWNER_DECODE:${q}:${d}`);
+      if (identity.ownerQ !== q || identity.variant !== expected % 32 % 16
+        || identity.accentCount !== (expected % 32 >= 16 ? 2 : 1)) throw new Error(`T2_OWNER_DECODE:${q}:${d}`);
     }
   });
 
   it('matches every approved T2 room colour and accent boundary independently', () => {
-    for (let row = 0; row < 12; row += 1) for (let q = 0; q < 7; q += 1) for (const second of [0, 1]) {
-      const code = q * 32 + row + second * 12, mainWeight = second ? 0.82 : 0.86;
+    for (let row = 0; row < 16; row += 1) for (let q = 0; q < 7; q += 1) for (const second of [0, 1]) {
+      const code = q * 32 + row + second * 16, mainWeight = second ? 0.82 : 0.86;
       const cases = [[0, 0], [mainWeight - 1e-10, 0], [mainWeight, 1], [0.94 - 1e-10, 1], [0.94, second ? 2 : 1], [0.999, second ? 2 : 1]];
       for (const [key, slot] of cases) {
         const rgb = t2Sources[row]![slot!]!, saturation = slot === 0 ? 0.45 + q * 0.02 : 0.62;
@@ -106,8 +111,8 @@ describe('R29 independent building palette and value controls', () => {
   it('keeps actual Float32 recoloured emission Y within one Float32 step', () => {
     const emissions = [[0, 0, 0], [0.22, 0.05, 0.008], [0.017, 0.029, 0.1], [0.04, 0.012, 0.006],
       [1, 0.42, 0.1], [0.86, 0.72, 0.56], [8, 0.125, 2], [1e-6, 3e-6, 2e-6]] as const;
-    for (let row = 0; row < 12; row += 1) for (let q = 0; q < 7; q += 1) for (const second of [0, 1]) {
-      const code = q * 32 + row + second * 12;
+    for (let row = 0; row < 16; row += 1) for (let q = 0; q < 7; q += 1) for (const second of [0, 1]) {
+      const code = q * 32 + row + second * 16;
       const hues = [windowPaletteUnit(code, 0.4), windowPaletteUnit(code, 0.9), windowPaletteUnit(code, 0.99), windowPaletteMean(code)];
       for (const emission of emissions) for (const [slot, hue] of hues.entries()) for (const enabled of [0, 0.1, 0.5, 1]) {
         const before = emission.map(Math.fround) as [number, number, number];
@@ -161,7 +166,7 @@ void main() {
         const inputs: number[] = [], emissions: number[] = [], labels: string[] = [];
         const sources = [[0, 0, 0], [0.22, 0.05, 0.008], [0.017, 0.029, 0.1], [0.04, 0.012, 0.006],
           [1, 0.42, 0.1], [0.86, 0.72, 0.56], [8, 0.125, 2], [1e-6, 3e-6, 2e-6]];
-        for (let q = 0; q <= 65535; q += 257) for (let d = 0; d < 5; d += 1)
+        for (let q = 0; q <= 65535; q += 257) for (let d = 0; d < 6; d += 1)
           for (const key of [0.4, 0.9, 0.99, -1]) for (const enabled of [0, 0.25, 0.5, 1]) for (const source of sources) {
             inputs.push(q, d, key, enabled); emissions.push(...source);
             labels.push(`${q}:${d}:${key}:${enabled}:${source}`);
@@ -191,11 +196,11 @@ void main() {
           const q = inputs[i * 4]!, d = inputs[i * 4 + 1]!;
           const pick = ((q * 73 + d * 139 + 19) % 65521) % 100;
           const choice = pick < 50 ? 0 : pick < 70 ? 1 : pick < 90 ? 2 : 3;
-          const expectedCode = q * 32 + districts[d]!.rows[choice]! + (((q * 151 + d * 197 + 73) % 65521) % 2) * 12;
+          const expectedCode = q * 32 + districts[d]!.rows[choice]! + (((q * 151 + d * 197 + 73) % 65521) % 2) * 16;
           if (output[i * 6] !== expectedCode) throw new Error(`T2_GPU_CODE:${labels[i]}:${output[i * 6]}:${expectedCode}`);
           const before = emissions.slice(i * 3, i * 3 + 3).map(Math.fround), after = Array.from(output.slice(i * 6 + 1, i * 6 + 4));
-          const style = expectedCode % 32, weights = style >= 12 ? [0.82, 0.12, 0.06] : [0.86, 0.14, 0];
-          const hues = palette[style % 12]!.map((rgb, slot) => {
+          const style = expectedCode % 32, weights = style >= 16 ? [0.82, 0.12, 0.06] : [0.86, 0.14, 0];
+          const hues = palette[style % 16]!.map((rgb, slot) => {
             const saturation = slot === 0 ? 0.45 + 0.02 * (q % 7) : 0.62;
             return rgb.map(c => 1 + (c / luminance(rgb) - 1) * saturation);
           });
@@ -227,7 +232,7 @@ void main() {
         return { count: labels.length, maxRgbYSteps, maxDotYSteps, rgbYFailures, dotYFailures, worstRgb, worstDot, failures, error };
       }, { chunk: WINDOW_PALETTE_GLSL, districts: t2Districts, palette: t2Sources });
       expect(result.error).toBe(0);
-      expect(result.count).toBe(163840);
+      expect(result.count).toBe(196608);
       const evidence = JSON.stringify({ count: result.count, maxRgbYSteps: result.maxRgbYSteps,
         maxDotYSteps: result.maxDotYSteps, rgbYFailures: result.rgbYFailures, dotYFailures: result.dotYFailures,
         worstRgb: result.worstRgb, worstDot: result.worstDot, samples: result.failures });
@@ -302,7 +307,7 @@ void main() {
       const occupancy = mesh.geometry.getAttribute('aBuilding');
       const masses = deriveCityMasses(layout);
       expect(mesh.count).toBe(masses.length);
-      const variantsByDistrict = Array.from({ length: 5 }, () => new Map<number, number>());
+      const variantsByDistrict = Array.from({ length: 6 }, () => new Map<number, number>());
       const ownerCodes = new Map<string, number>();
       for (let i = 0; i < mesh.count; i += 1) {
         const m = masses[i]!, expectedOwner = Math.fround(m.materialOwner ?? m.building ?? buildingSeedOf(m.x, m.z));
@@ -315,11 +320,11 @@ void main() {
         const identity = `${expectedOwner}:${d}`;
         if (!ownerCodes.has(identity)) {
           ownerCodes.set(identity, code);
-          const variant = (code % 32) % 12;
+          const variant = (code % 32) % 16;
           const counts = variantsByDistrict[d]!; counts.set(variant, (counts.get(variant) ?? 0) + 1);
         } else expect(code).toBe(ownerCodes.get(identity));
       }
-      for (let d = 0; d < 5; d += 1) {
+      for (let d = 0; d < 6; d += 1) {
         const counts = variantsByDistrict[d]!;
         expect(counts.size).toBe(4);
         const total = [...counts.values()].reduce((a, b) => a + b, 0);
@@ -353,10 +358,11 @@ void main() {
         ...Array.from({ length: trims.count - detail.totalTrimCount }, (_, i) => detail.totalTrimCount + i)
           .filter(row => !skyriverTrimBlocksHero(trims, row, heroes))];
       for (const [i, row] of suffixRows.entries()) expect(row.drawIndex).toBe(prefixIds.length + i);
-      const family = deriveCityAttachmentFamily(layout), uploadedIds = city.signMountEvidence().trims;
-      expect(trim.count).toBe(sourceIds.length + family.parts.length);
+      const family = deriveCityAttachmentFamily(layout), terraces = deriveCityTerraceFamily(layout), uploadedIds = city.signMountEvidence().trims;
+      expect(trim.count).toBe(sourceIds.length + family.parts.length + terraces.parts.length);
       expect(uploadedIds.slice(0, sourceIds.length)).toEqual(sourceIds);
-      expect(uploadedIds.slice(sourceIds.length)).toEqual(family.parts.map(part => part.sourceIndex));
+      expect(uploadedIds.slice(sourceIds.length, sourceIds.length + family.parts.length)).toEqual(family.parts.map(part => part.sourceIndex));
+      expect(uploadedIds.slice(sourceIds.length + family.parts.length)).toEqual(terraces.parts.map(part => part.sourceIndex));
       for (let i = 0; i < sourceIds.length; i += 1) {
         const sourceId = sourceIds[i]!, owner = trims.owner[sourceId]!;
         expect(trim.geometry.getAttribute('aSeed').getX(i)).toBe(trims.seedValue[sourceId]);
@@ -381,9 +387,10 @@ void main() {
 
   it('matches independent palette source fixtures and keeps visible building colour diversity', () => {
     const cases = [
-      { q: 0, d: 0, rgb: [0.84, 0.92, 1] },
-      { q: 1000, d: 1, rgb: [1, 0.24, 0.72] },
-      { q: 0, d: 3, rgb: [1, 0.6, 0.24] },
+      { q: 1, d: 1, rgb: [0.84, 0.92, 1] },
+      { q: 0, d: 0, rgb: [1, 0.24, 0.72] },
+      { q: 2, d: 4, rgb: [1, 0.6, 0.24] },
+      { q: 0, d: 5, rgb: [0.24, 1, 0.56] },
     ];
     for (const { q, d, rgb } of cases) {
       const code = expectedCode((q + 0.5) / 65536, d);
@@ -391,7 +398,7 @@ void main() {
       const expected = rgb.map(value => 1 + (value / y(rgb) - 1) * saturation);
       windowPaletteUnit(code, 0.4).forEach((value, i) => expect(value).toBeCloseTo(expected[i]!, 12));
     }
-    for (let d = 0; d < 5; d += 1) {
+    for (let d = 0; d < 6; d += 1) {
       const means = Array.from({ length: 20 }, (_, i) => windowPaletteMean(expectedCode((i * 3200 + 0.5) / 65536, d)));
       const colours = new Set(means.map(rgb => rgb.map(channel => channel.toFixed(3)).join(',')));
       expect(colours.size).toBeGreaterThanOrEqual(4);
@@ -401,7 +408,7 @@ void main() {
   });
 
   it('uses the weighted mean of the actual room choices and keeps final Y through every stage', () => {
-    for (let q = 0; q <= 65535; q += 257) for (let d = 0; d < 5; d += 1) {
+    for (let q = 0; q <= 65535; q += 257) for (let d = 0; d < 6; d += 1) {
       const code = expectedCode((q + 0.5) / 65536, d);
       expect(windowPaletteCode((q + 0.5) / 65536, d)).toBe(code);
       const identity = decodeWindowPalette(code);

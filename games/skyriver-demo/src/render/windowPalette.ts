@@ -19,30 +19,35 @@ const TEAL: Rgb = [0.28, 1, 0.76];
 const MAGENTA: Rgb = [1, 0.24, 0.72];
 const VIOLET: Rgb = [0.65, 0.34, 1];
 const AMBER: Rgb = [1, 0.6, 0.24];
+const EMERALD: Rgb = [0.24, 1, 0.56];
 
 /**
- * The twelve window shades, one per packed variant row. The row index IS the variant, so this order
- * is the encoding: never reorder a row without re-recording every palette baseline.
- *
- * Six rows carry the cyan family because three districts share it and each one needs its own
- * dominant tone; magenta and amber take three rows each. A district reads four of these rows (see
- * SKYRIVER_DISTRICT_PLAN.windowShades), so the twelve rows serve five district identities without
- * widening the packed code.
+ * The sixteen window shades across four hue families (cyan, magenta, amber, emerald — 4 rows each),
+ * packed losslessly into `style in 0..31` (`ownerQ * 32 + variant + second * 16 < 2^24`).
  */
 const PALETTE_SOURCES: readonly PaletteSource[] = [
+  // Cyan family (rows 0..3)
   { shade: 'ice-pale', family: 'cyan', primary: [0.84, 0.92, 1], accents: [AMBER, CYAN] },
   { shade: 'ice-steel', family: 'cyan', primary: [0.66, 0.8, 1], accents: [CYAN, MAGENTA] },
   { shade: 'azure', family: 'cyan', primary: [0.34, 0.58, 1], accents: [CYAN, AMBER] },
   { shade: 'cyan', family: 'cyan', primary: [0.22, 0.86, 1], accents: [AMBER, VIOLET] },
-  { shade: 'aqua', family: 'cyan', primary: [0.2, 0.98, 0.84], accents: [ICE, MAGENTA] },
-  { shade: 'teal', family: 'cyan', primary: [0.18, 1, 0.56], accents: [ICE, AMBER] },
+  // Magenta family (rows 4..7)
   { shade: 'magenta', family: 'magenta', primary: MAGENTA, accents: [ICE, AMBER] },
   { shade: 'violet', family: 'magenta', primary: VIOLET, accents: [MAGENTA, TEAL] },
   { shade: 'rose', family: 'magenta', primary: [1, 0.45, 0.55], accents: [ICE, CYAN] },
+  { shade: 'crimson', family: 'magenta', primary: [1, 0.22, 0.34], accents: [AMBER, ICE] },
+  // Amber family (rows 8..11)
   { shade: 'amber', family: 'amber', primary: AMBER, accents: [TEAL, MAGENTA] },
   { shade: 'sodium', family: 'amber', primary: [1, 0.42, 0.1], accents: [ICE, TEAL] },
   { shade: 'sand-pale', family: 'amber', primary: [1, 0.78, 0.54], accents: [AMBER, CYAN] },
+  { shade: 'gold', family: 'amber', primary: [1, 0.84, 0.3], accents: [EMERALD, ICE] },
+  // Emerald family (rows 12..15)
+  { shade: 'emerald', family: 'emerald', primary: EMERALD, accents: [AMBER, ICE] },
+  { shade: 'jade', family: 'emerald', primary: [0.18, 0.96, 0.66], accents: [ICE, AMBER] },
+  { shade: 'chartreuse', family: 'emerald', primary: [0.64, 1, 0.3], accents: [TEAL, AMBER] },
+  { shade: 'moss-pale', family: 'emerald', primary: [0.68, 0.98, 0.78], accents: [EMERALD, ICE] },
 ];
+
 const frozenRgb = (rgb: Rgb): Rgb => Object.freeze([rgb[0], rgb[1], rgb[2]] as const);
 export const WINDOW_PALETTE_SOURCES: readonly PaletteSource[] = Object.freeze(PALETTE_SOURCES.map((source) =>
   Object.freeze({ shade: source.shade, family: source.family, primary: frozenRgb(source.primary),
@@ -59,14 +64,7 @@ const SHADE_ROW = new Map<SkyriverWindowShade, number>(PALETTE_SOURCES.map((sour
 if (SHADE_ROW.size !== PALETTE_SOURCES.length) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_DUPLICATE');
 
 /**
- * The four variant rows each district draws, in variant-share order. This replaces the old
- * family-block base: three districts share the cyan family, and one base per family gave all three
- * the same four rows, so they could not read as different places.
- *
- * The table is checked here, once, at module load: every shade name resolves, the rows a district
- * reads are distinct, its first three carry its own family, its fourth does not, and no two
- * districts share a dominant shade. A district that lost its colour identity therefore fails to
- * start instead of drawing the wrong city.
+ * The four variant rows each district draws, in variant-share order.
  */
 const DISTRICT_SHADE_ROWS: readonly (readonly [number, number, number, number])[] =
   Object.freeze(SKYRIVER_DISTRICT_PLAN.map((district) => {
@@ -92,7 +90,7 @@ export interface WindowPaletteIdentity {
   readonly accentCount: 1 | 2;
 }
 
-/** Arithmetic stays below 2^24, including intermediate products. */
+/** Arithmetic stays below 2^24, including intermediate products (`65535 * 32 + 31 = 2,097,151`). */
 export function windowPaletteCodeFromQ(ownerQ: number, districtId: number): number {
   if (!Number.isInteger(ownerQ) || ownerQ < 0 || ownerQ > 65535
     || !Number.isInteger(districtId) || districtId < 0 || districtId >= DISTRICT_SHADE_ROWS.length) {
@@ -101,7 +99,7 @@ export function windowPaletteCodeFromQ(ownerQ: number, districtId: number): numb
   const pick = ((ownerQ * 73 + districtId * 139 + 19) % 65521) % 100;
   const choice = PICK_ENDS.findIndex((end) => pick < end);
   const second = ((ownerQ * 151 + districtId * 197 + 73) % 65521) % 2;
-  return ownerQ * 32 + DISTRICT_SHADE_ROWS[districtId]![choice]! + second * 12;
+  return ownerQ * 32 + DISTRICT_SHADE_ROWS[districtId]![choice]! + second * 16;
 }
 
 export function windowPaletteCode(ownerSeed32: number, districtId: number): number {
@@ -109,14 +107,14 @@ export function windowPaletteCode(ownerSeed32: number, districtId: number): numb
   return windowPaletteCodeFromQ(quantize(ownerSeed32), districtId);
 }
 
-/** A packed Float32 stores the owner and complete palette choice exactly. */
+/** A packed Float32 stores the owner and complete palette choice (`style in 0..31`) exactly. */
 export function decodeWindowPalette(code: number): WindowPaletteIdentity {
   const packed = Math.fround(code);
   const ownerQ = Math.floor(packed / 32), style = packed % 32;
-  if (packed !== code || !Number.isInteger(packed) || ownerQ < 0 || ownerQ > 65535 || style < 0 || style > 23) {
+  if (packed !== code || !Number.isInteger(packed) || ownerQ < 0 || ownerQ > 65535 || style < 0 || style > 31) {
     throw new Error('SKYRIVER_WINDOW_PALETTE_CODE_INVALID');
   }
-  return { ownerQ, variant: style % 12, accentCount: style >= 12 ? 2 : 1 };
+  return { ownerQ, variant: style % 16, accentCount: style >= 16 ? 2 : 1 };
 }
 
 /** The hash includes the canonical owner, not only the selected colour family. */
@@ -165,7 +163,7 @@ export function recolourWindow(rgb: Rgb, unitHue: Rgb, enabled = 1): Rgb {
 const literal = (value: number): string => Number.isInteger(value) ? value + '.0' : String(value);
 const vec3 = (rgb: Rgb): string => `vec3(${rgb.map(literal).join(', ')})`;
 
-/** Generated from the same palette rows and district plan as the CPU functions. */
+/** Generated from the same 16 palette rows and 6-district plan as the CPU functions. */
 export const WINDOW_PALETTE_GLSL = /* glsl */ `
 float windowPaletteCodeFromQ(float q, float district) {
   float pick = mod(mod(q * 73.0 + district * 139.0 + 19.0, 65521.0), 100.0);
@@ -176,7 +174,7 @@ ${DISTRICT_SHADE_ROWS.map((rows, i) => `  if (district > ${literal(i - 0.5)} && 
   + `choice < 0.5 ? ${literal(rows[0])} : choice < 1.5 ? ${literal(rows[1])}`
   + ` : choice < 2.5 ? ${literal(rows[2])} : ${literal(rows[3])};`).join('\n')}
   float second = mod(mod(q * 151.0 + district * 197.0 + 73.0, 65521.0), 2.0);
-  return q * 32.0 + variant + second * 12.0;
+  return q * 32.0 + variant + second * 16.0;
 }
 vec3 windowPaletteSource(float variant, float slot) {
 ${WINDOW_PALETTE_SOURCES.map((source, i) => `  if (variant < ${literal(i + 0.5)}) {
@@ -188,14 +186,14 @@ ${WINDOW_PALETTE_SOURCES.map((source, i) => `  if (variant < ${literal(i + 0.5)}
 }
 vec3 windowPaletteSlot(float code, float slot) {
   float style = mod(code, 32.0);
-  vec3 source = windowPaletteSource(mod(style, 12.0), slot);
+  vec3 source = windowPaletteSource(mod(style, 16.0), slot);
   float saturation = slot < 0.5 ? ${literal(WINDOW_PALETTE_SATURATION.primary)}
     + ${literal(WINDOW_PALETTE_SATURATION.primaryStep)} * mod(floor(code / 32.0), ${literal(WINDOW_PALETTE_SATURATION.primaryVariants)})
     : ${literal(WINDOW_PALETTE_SATURATION.accent)};
   return mix(vec3(1.0), source / dot(source, vec3(0.2126, 0.7152, 0.0722)), saturation);
 }
 vec3 windowPaletteWeights(float code) {
-  return mod(code, 32.0) < 12.0 ? ${vec3(WINDOW_PALETTE_ONE_ACCENT_WEIGHTS)} : ${vec3(WINDOW_PALETTE_TWO_ACCENT_WEIGHTS)};
+  return mod(code, 32.0) < 16.0 ? ${vec3(WINDOW_PALETTE_ONE_ACCENT_WEIGHTS)} : ${vec3(WINDOW_PALETTE_TWO_ACCENT_WEIGHTS)};
 }
 vec3 windowPaletteUnit(float code, float cellHash) {
   vec3 weights = windowPaletteWeights(code);

@@ -12,8 +12,12 @@ export interface PhysicalBoxInput {
 }
 
 /** Preserve the original packing and bound evaluation order. */
-export function encodePhysicalComponent(part: PhysicalBoxInput): SkyriverSolidComponent {
-  const packed = new Float32Array(AFFINE_STRIDE);
+export function encodePhysicalComponent(
+  part: PhysicalBoxInput,
+  outMatrix?: Float32Array,
+): SkyriverSolidComponent {
+  const target = outMatrix instanceof Float32Array ? outMatrix : undefined;
+  const packed = target ?? new Float32Array(AFFINE_STRIDE);
   const box = createAffineBox();
   packAffineY(packed, 0, part.x, part.y, part.z, part.sx, part.sy, part.sz, part.headingRad);
   readAffineBox(packed, 0, box);
@@ -27,9 +31,32 @@ export function encodePhysicalComponent(part: PhysicalBoxInput): SkyriverSolidCo
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
   }
+  if (target !== undefined) {
+    return Object.freeze({
+      id: part.sourceIndex * 2 + part.sourceKind,
+      sourceKind: part.sourceKind,
+      sourceIndex: part.sourceIndex,
+      matrix: target,
+      minX,
+      maxX,
+      minY,
+      maxY,
+      minZ,
+      maxZ,
+    });
+  }
   const matrix: number[] = [];
   for (let k = 0; k < AFFINE_STRIDE; k += 1) matrix.push(packed[k]!);
-  return Object.freeze({ id: part.sourceIndex * 2 + part.sourceKind,
-    sourceKind: part.sourceKind, sourceIndex: part.sourceIndex,
-    matrix: Object.freeze(matrix), minX, maxX, minY, maxY, minZ, maxZ });
+  return Object.freeze({
+    id: part.sourceIndex * 2 + part.sourceKind,
+    sourceKind: part.sourceKind,
+    sourceIndex: part.sourceIndex,
+    matrix: Object.freeze(matrix),
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+  });
 }

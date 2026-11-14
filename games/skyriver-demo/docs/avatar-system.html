@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avatar system reuse contract</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1116;--panel:#151e27;--text:#edf0ee;--muted:#9caeb9;--line:#293640;--accent:#dc9b65}
+*{box-sizing:border-box}body{max-width:1080px;margin:auto;padding:36px 24px;background:var(--bg);color:var(--text);font:16px/1.65 system-ui}h1,h2{font-weight:500;line-height:1.2}h1{font-size:42px;letter-spacing:-.04em}h2{margin-top:36px}p,li{color:var(--muted)}a{color:var(--accent)}code{font-size:13px;overflow-wrap:anywhere}.tag{font:12px monospace;color:var(--accent)}section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px;margin:18px 0}.layers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.layers section{margin:0}h3{margin:0 0 8px;font-size:17px}section p{margin:0}.flow{padding:16px;border-left:3px solid var(--accent)}@media(max-width:600px){body{padding:22px 14px}h1{font-size:32px}.layers{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<span class="tag">SKYRIVER / AVATARS / REUSE CONTRACT</span>
+<h1>One avatar module for several games.</h1>
+<p>The user accepted the Jack and Jill study. Keep the avatar system suitable for later extraction. The current study remains proof code. Apply this contract when its code enters the game.</p>
+<h2>Module boundaries</h2>
+<div class="layers">
+<section><h3>Avatar data</h3><p>Define bodies, rig profiles, motion roles, clothing, equipment slots, and appearance as data. Use stable identifiers. Record rig compatibility and asset versions. Keep these records independent of Three.js, the DOM, and the game SDK.</p></section>
+<section><h3>Three.js adapter</h3><p>Load and validate assets. Create avatar instances. Apply motion and appearance. Attach equipment. Release owned resources. Keep this adapter independent of Skyriver scene code. This is the first rendering adapter.</p></section>
+<section><h3>CC0 asset packs</h3><p>Keep models, textures, baked clips, clothing, props, rig maps, and license records together. A pack supplies its URLs and compatible rig. Jack and Jill are pack entries. The runtime uses their data rather than their names.</p></section>
+<section><h3>Game integration</h3><p>The game owns placement, behavior, input, simulation, collision, budgets, and style. Skyriver supplies its palette and hologram materials through the rendering adapter. Other games supply their own choices.</p></section>
+</div>
+<p class="flow">Game integration calls the avatar runtime. The runtime reads validated pack data. The runtime has no imports from game integration.</p>
+<h2>Host and resource ownership</h2>
+<ul>
+<li>The host owns the scene, renderer, camera, and frame loop. It supplies animation time and the quality choice.</li>
+<li>Each avatar owns its skeleton, animation mixer, equipment state, and changed materials.</li>
+<li>The asset store owns shared geometry, textures, and clips. Removing one avatar preserves resources used by other avatars.</li>
+<li>The host can create, update, inspect, and dispose an avatar without a browser UI.</li>
+<li>Keep movement decisions and network state outside the presentation module. Pass the selected motion and appearance into the module.</li>
+</ul>
+<h2>Tools and study</h2>
+<p>Keep offline import, retargeting, and export separate from runtime code. Supply source paths, output paths, rig maps, and clip choices through profiles. Keep source scripts disabled during import. Bake motion before delivery.</p>
+<p>The game and workshop must call the same avatar runtime. The workshop owns its camera controls, transport, debug views, and reports. It must not maintain a second animation or equipment implementation.</p>
+<h2>Code placement</h2>
+<p>Start with a self-contained <code>src/avatar/</code> module in this game. Keep adapter code in <code>src/avatar/three/</code>. Keep offline tools in <code>tools/avatar/</code>. Store pack files and licenses separately from runtime code. This follows the repository rule that each game remains self-contained.</p>
+<p>Use relative imports inside the module. Pass asset locations and host services through its public entry point. Later extraction should move the module and its tests without copying city code. Create a separate package when another game needs it.</p>
+<h2>Verification required for promotion</h2>
+<ul>
+<li>Run the accepted clips and equipment on the actual exported models.</li>
+<li>Use the module from both the workshop and a small scene with no city setup.</li>
+<li>Check independent instances, shared resources, load failures, disposal, and repeatable pose sampling.</li>
+<li>Check asset compatibility and CC0 records at the import boundary.</li>
+<li>Measure draw counts and frame cost in the host game. Keep per-frame retargeting and cloth simulation outside the current scope.</li>
+</ul>
+<p>Preserve the study limits. Its clothing tests cover fitted layers. Precise grips, new garment shapes, and final foot or seat contact need authored work.</p>
+</body>
+</html>

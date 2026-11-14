@@ -120,16 +120,18 @@ export function deriveCitySolids(seed: number): SkyriverCitySolids {
   const drawn = deriveDrawnComponents(layout);
   if (drawn.length === 0) fail('SKYRIVER_SOLIDS_EMPTY');
 
-  const components: SkyriverSolidComponent[] = [];
+  const components: SkyriverSolidComponent[] = new Array(drawn.length);
+  const matrixArena = new Float32Array(drawn.length * AFFINE_STRIDE);
   let hash: [number, number] = [0x811c9dc5, 0x1000193f];
 
   for (let index = 0; index < drawn.length; index += 1) {
     const part = drawn[index]!;
-    const component = encodePhysicalComponent(part);
-    components.push(component);
+    const matrixView = matrixArena.subarray(index * AFFINE_STRIDE, (index + 1) * AFFINE_STRIDE);
+    const component = encodePhysicalComponent(part, matrixView);
+    components[index] = component;
     const id = component.id;
     hash = fnvStep(hash, id);
-    for (let k = 0; k < AFFINE_STRIDE; k += 1) hash = fnvStep(hash, floatBits(component.matrix[k]!));
+    for (let k = 0; k < AFFINE_STRIDE; k += 1) hash = fnvStep(hash, floatBits(matrixView[k]!));
   }
 
   const solids: SkyriverCitySolids = Object.freeze({

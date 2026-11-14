@@ -24,32 +24,25 @@
  */
 import { CANYON_LOOP_LENGTH_M, unwarpCanyon, warpCanyon, type UnwarpOut, type WarpOut } from './canyonWarp';
 import { skyMath } from '../world/pinnedMath';
+import {
+  SKYRIVER_DISTRICT_ARCHETYPES,
+  deriveCityDistrictField,
+  queryDistrictFieldAt,
+  type SkyriverDistrictArchetypeId,
+  type SkyriverDistrictHue,
+  type SkyriverDistrictWindowShades,
+  type SkyriverWindowShade,
+} from '../world/districtField';
 
-/** The three district primaries. Green is a group inside a district, never a district of its own. */
-export type SkyriverDistrictHue = 'cyan' | 'magenta' | 'amber';
-
-/**
- * The named window shades a building facade can take. The three approved hue families stay the
- * three above; a shade is one source tone inside a family, so a district can read as its own place
- * without leaving its family. `windowPalette.ts` owns the linear RGB of each shade and the row it
- * packs into; this module owns which district draws which shades.
- */
-export type SkyriverWindowShade =
-  | 'ice-pale' | 'ice-steel' | 'azure' | 'cyan' | 'aqua' | 'teal'
-  | 'magenta' | 'violet' | 'rose'
-  | 'amber' | 'sodium' | 'sand-pale';
-
-/**
- * A district's four window shades, in the order the palette's variant shares read them: the
- * dominant shade, two supporting shades of the same family, then ONE sparse cross-family contrast.
- * The first three must belong to the district's own family and the fourth must not; `windowPalette`
- * asserts both at module load, so a district that lost its identity cannot start.
- */
-export type SkyriverDistrictWindowShades =
-  readonly [SkyriverWindowShade, SkyriverWindowShade, SkyriverWindowShade, SkyriverWindowShade];
+export type {
+  SkyriverDistrictArchetypeId,
+  SkyriverDistrictHue,
+  SkyriverDistrictWindowShades,
+  SkyriverWindowShade,
+};
 
 export interface SkyriverDistrict {
-  /** 0 .. 4, in route order. Also the shader's palette index. */
+  /** 0 .. 5, in archetype order. Also the shader's palette index. */
   readonly id: number;
   readonly name: string;
   /** Route positions, metres, on [0, loopM). `endM` wraps for the last district. */
@@ -69,43 +62,41 @@ export interface SkyriverDistrictModel {
   readonly districts: readonly SkyriverDistrict[];
 }
 
+const LOOP_LENGTH_BY_ARCHETYPE: readonly number[] = [2200, 2400, 2000, 2100, 2100, 2000];
+const GREEN_GROUPS_BY_ARCHETYPE: readonly number[] = [1, 0, 1, 0, 0, 1];
+
 /**
- * The approved map. The lengths total the loop exactly; `deriveSkyriverDistrictModel` then moves the
- * four interior boundaries by a seeded amount inside SKYRIVER_DISTRICT_BOUNDARY_JITTER_M.
+ * The approved 6-archetype map whose loop lengths total 12,800 m exactly; `deriveSkyriverDistrictModel`
+ * shifts interior boundaries by a seeded amount inside SKYRIVER_DISTRICT_BOUNDARY_JITTER_M.
  */
 export const SKYRIVER_DISTRICT_PLAN: readonly {
-  readonly name: string;
+  readonly name: SkyriverDistrictArchetypeId;
   readonly lengthM: number;
   readonly primary: SkyriverDistrictHue;
   readonly greenGroups: number;
   /** The window shade quartet, dominant first. See SkyriverDistrictWindowShades. */
   readonly windowShades: SkyriverDistrictWindowShades;
-}[] = Object.freeze([
-  // Three districts share the cyan family, so each one takes its own dominant shade: pale white-blue
-  // on the ice towers, clear cyan in mid-city, deep teal up top. The supporting shades overlap by
-  // one between neighbours, which keeps the family readable while the dominants stay unique.
-  Object.freeze({ name: 'ice-towers', lengthM: 3400, primary: 'cyan' as const, greenGroups: 0,
-    windowShades: Object.freeze(['ice-pale', 'ice-steel', 'azure', 'sodium'] as const) }),
-  Object.freeze({ name: 'market', lengthM: 2800, primary: 'magenta' as const, greenGroups: 2,
-    windowShades: Object.freeze(['magenta', 'rose', 'violet', 'teal'] as const) }),
-  Object.freeze({ name: 'mid-city', lengthM: 2600, primary: 'cyan' as const, greenGroups: 0,
-    windowShades: Object.freeze(['cyan', 'azure', 'aqua', 'rose'] as const) }),
-  Object.freeze({ name: 'dock', lengthM: 1800, primary: 'amber' as const, greenGroups: 1,
-    windowShades: Object.freeze(['amber', 'sodium', 'sand-pale', 'violet'] as const) }),
-  Object.freeze({ name: 'upper-city', lengthM: 2200, primary: 'cyan' as const, greenGroups: 0,
-    windowShades: Object.freeze(['teal', 'aqua', 'cyan', 'amber'] as const) }),
-]);
+}[] = Object.freeze(
+  SKYRIVER_DISTRICT_ARCHETYPES.map((arch, index) =>
+    Object.freeze({
+      name: arch.id,
+      lengthM: LOOP_LENGTH_BY_ARCHETYPE[index]!,
+      primary: arch.hue,
+      greenGroups: GREEN_GROUPS_BY_ARCHETYPE[index]!,
+      windowShades: arch.windowShades,
+    }),
+  ),
+);
 
 export const SKYRIVER_DISTRICT_COUNT = SKYRIVER_DISTRICT_PLAN.length;
 /**
- * Green sign groups on the whole lap: two in the market and one on the dock. Three small groups is
- * the approved count — two or three gem moments per lap, not a green district and not a green belt.
+ * Green sign groups on the whole lap: one in neon-market, one in foundry-docks, one in sky-gardens.
  */
 export const SKYRIVER_DISTRICT_GREEN_GROUP_COUNT = SKYRIVER_DISTRICT_PLAN
   .reduce((sum, entry) => sum + entry.greenGroups, 0);
 /** Largest seeded move of an interior boundary, metres (the brief's 160 m). */
 export const SKYRIVER_DISTRICT_BOUNDARY_JITTER_M = 160;
-/** No district may be shorter than this. The shortest plan length is 1800 m, so 1400 m always holds. */
+/** No district may be shorter than this. The shortest plan length is 2000 m, so 1400 m always holds. */
 export const SKYRIVER_DISTRICT_MIN_LENGTH_M = 1400;
 /** Length of one green sign group's route window, metres. The three groups cover 7.5% of the lap. */
 export const SKYRIVER_DISTRICT_GREEN_GROUP_LENGTH_M = 320;
@@ -113,13 +104,13 @@ export const SKYRIVER_DISTRICT_GREEN_GROUP_LENGTH_M = 320;
 export const SKYRIVER_DISTRICT_HAZE_BLEND_M = 400;
 
 /**
- * Source hues, packed 0xRRGGBB in sRGB exactly as city.ts's NEON_PALETTE carries them. R22 chooses
- * which of these a source uses; it does not invent a new palette.
+ * Source hues, packed 0xRRGGBB in sRGB matching city.ts's NEON_PALETTE and the 4 window hue families.
  */
 export const SKYRIVER_DISTRICT_PALETTE = Object.freeze({
   cyan: 0x2ff2ff,
   magenta: 0xff2fb4,
   amber: 0xffb13c,
+  emerald: 0x3dff96,
   green: 0x55ff7a,
   ice: 0xd6ecff,
 });
@@ -242,6 +233,7 @@ export const SKYRIVER_DISTRICT_UNIT_HUE: Readonly<Record<keyof typeof SKYRIVER_D
     cyan: Object.freeze(skyriverUnitHue(skyriverHexToLinear(SKYRIVER_DISTRICT_PALETTE.cyan))) as SkyriverLinearRgb,
     magenta: Object.freeze(skyriverUnitHue(skyriverHexToLinear(SKYRIVER_DISTRICT_PALETTE.magenta))) as SkyriverLinearRgb,
     amber: Object.freeze(skyriverUnitHue(skyriverHexToLinear(SKYRIVER_DISTRICT_PALETTE.amber))) as SkyriverLinearRgb,
+    emerald: Object.freeze(skyriverUnitHue(skyriverHexToLinear(SKYRIVER_DISTRICT_PALETTE.emerald))) as SkyriverLinearRgb,
     green: Object.freeze(skyriverUnitHue(skyriverHexToLinear(SKYRIVER_DISTRICT_PALETTE.green))) as SkyriverLinearRgb,
     ice: Object.freeze(skyriverUnitHue(skyriverHexToLinear(SKYRIVER_DISTRICT_PALETTE.ice))) as SkyriverLinearRgb,
   });
@@ -438,23 +430,24 @@ export interface SkyriverOuterSector {
 }
 
 export const SKYRIVER_CORRIDOR_DISTRICT_LABELS: Readonly<Record<string, string>> = Object.freeze({
-  'ice-towers': 'Ice Towers',
-  market: 'Neon Market',
-  'mid-city': 'Mid-City Core',
-  dock: 'Service Dock',
-  'upper-city': 'Upper City',
+  'neon-market': 'Neon Market',
+  'spire-core': 'Spire Core',
+  'foundry-docks': 'Foundry Docks',
+  'velvet-terraces': 'Velvet Terraces',
+  'civic-arcology': 'Civic Arcology',
+  'sky-gardens': 'Sky Gardens',
 });
 
 /** Eight radial metropolitan sectors covering the 30 km x 30 km city beyond the central loop. */
 export const SKYRIVER_OUTER_SECTORS: readonly SkyriverOuterSector[] = Object.freeze([
-  Object.freeze({ id: 'north-foundry', label: 'North Foundry', outerLabel: 'Foundry Perimeter', primary: 'amber' as const, paletteId: 3 }),
-  Object.freeze({ id: 'east-arcology', label: 'East Arcology', outerLabel: 'Arcology Fringe', primary: 'cyan' as const, paletteId: 2 }),
-  Object.freeze({ id: 'neon-quarter', label: 'Neon Quarter', outerLabel: 'Crimson Reach', primary: 'magenta' as const, paletteId: 1 }),
-  Object.freeze({ id: 'south-rail', label: 'South Rail Yards', outerLabel: 'Outer Rail Basin', primary: 'amber' as const, paletteId: 3 }),
-  Object.freeze({ id: 'synth-basin', label: 'Synth Basin', outerLabel: 'Deep Synth Rim', primary: 'cyan' as const, paletteId: 4 }),
-  Object.freeze({ id: 'west-spires', label: 'West Spires', outerLabel: 'West Monoliths', primary: 'cyan' as const, paletteId: 0 }),
-  Object.freeze({ id: 'velvet-exchange', label: 'Velvet Exchange', outerLabel: 'Exchange Ward', primary: 'magenta' as const, paletteId: 1 }),
-  Object.freeze({ id: 'frost-ward', label: 'Frost Ward', outerLabel: 'Glacier Perimeter', primary: 'cyan' as const, paletteId: 0 }),
+  Object.freeze({ id: 'north-foundry', label: 'North Foundry', outerLabel: 'Foundry Perimeter', primary: 'amber' as const, paletteId: 2 }),
+  Object.freeze({ id: 'east-arcology', label: 'East Arcology', outerLabel: 'Arcology Fringe', primary: 'amber' as const, paletteId: 4 }),
+  Object.freeze({ id: 'neon-quarter', label: 'Neon Quarter', outerLabel: 'Crimson Reach', primary: 'magenta' as const, paletteId: 0 }),
+  Object.freeze({ id: 'south-rail', label: 'South Rail Yards', outerLabel: 'Outer Rail Basin', primary: 'amber' as const, paletteId: 2 }),
+  Object.freeze({ id: 'synth-basin', label: 'Synth Basin', outerLabel: 'Deep Synth Rim', primary: 'emerald' as const, paletteId: 5 }),
+  Object.freeze({ id: 'west-spires', label: 'West Spires', outerLabel: 'West Monoliths', primary: 'cyan' as const, paletteId: 1 }),
+  Object.freeze({ id: 'velvet-exchange', label: 'Velvet Exchange', outerLabel: 'Exchange Ward', primary: 'magenta' as const, paletteId: 3 }),
+  Object.freeze({ id: 'frost-ward', label: 'Frost Ward', outerLabel: 'Glacier Perimeter', primary: 'cyan' as const, paletteId: 1 }),
 ]);
 
 export type SkyriverSpatialZone = 'corridor' | 'mid-grid' | 'outer-rim';
@@ -462,6 +455,7 @@ export type SkyriverSpatialZone = 'corridor' | 'mid-grid' | 'outer-rim';
 export interface SkyriverSpatialDistrict {
   readonly id: string;
   readonly label: string;
+  readonly neighborhoodName: string;
   readonly primary: SkyriverDistrictHue;
   readonly paletteId: number;
   readonly zone: SkyriverSpatialZone;
@@ -504,9 +498,8 @@ export const SKYRIVER_SPATIAL_OUTER_RIM_RADIUS_M = 5200;
 export const SKYRIVER_OUTER_HAZE_MIN_SEPARATION_M = 2200;
 
 /**
- * Classifies any 2D `(x, z)` world position across the 30 km x 30 km city into a named district.
- * Inside the loop corridor (`distanceM <= 1350 m`) it returns the canonical canyon district; outside,
- * it classifies the position into one of eight seeded polar metropolitan sectors.
+ * Classifies any 2D `(x, z)` world position across the 22.3 km x 22.3 km metropolis using the
+ * authoritative 6-archetype, 18-basin pure Voronoi field.
  */
 export function skyriverSpatialDistrictAt(
   model: SkyriverDistrictModel,
@@ -514,36 +507,21 @@ export function skyriverSpatialDistrictAt(
   z: number,
 ): SkyriverSpatialDistrict {
   unwarpCanyon(x, z, spatialUnwarpScratch);
-  if (spatialUnwarpScratch.distanceM <= SKYRIVER_SPATIAL_CORRIDOR_RADIUS_M) {
-    const corridor = skyriverDistrictAt(model, spatialUnwarpScratch.v);
-    return {
-      id: corridor.name,
-      label: SKYRIVER_CORRIDOR_DISTRICT_LABELS[corridor.name] ?? corridor.name,
-      primary: corridor.primary,
-      paletteId: corridor.id,
-      zone: 'corridor',
-      corridorDistanceM: spatialUnwarpScratch.distanceM,
-      routeV: spatialUnwarpScratch.v,
-    };
-  }
-  const dx = x - spatialCentroid.x;
-  const dz = z - spatialCentroid.z;
-  const seedSpin = districtHash(model.seed * 0.193 + 8.17) * Math.PI * 2;
-  let angle = skyMath.atan2(dx, dz) + seedSpin;
-  const tau = Math.PI * 2;
-  angle = ((angle % tau) + tau) % tau;
-  const sectorIndex = Math.min(
-    SKYRIVER_OUTER_SECTORS.length - 1,
-    Math.floor((angle / tau) * SKYRIVER_OUTER_SECTORS.length),
-  );
-  const sector = SKYRIVER_OUTER_SECTORS[sectorIndex]!;
-  const isOuter = spatialUnwarpScratch.distanceM > SKYRIVER_SPATIAL_OUTER_RIM_RADIUS_M;
+  const field = deriveCityDistrictField(model.seed);
+  const query = queryDistrictFieldAt(field, x, z);
+  const zone: SkyriverSpatialZone =
+    spatialUnwarpScratch.distanceM <= SKYRIVER_SPATIAL_CORRIDOR_RADIUS_M
+      ? 'corridor'
+      : spatialUnwarpScratch.distanceM > SKYRIVER_SPATIAL_OUTER_RIM_RADIUS_M
+        ? 'outer-rim'
+        : 'mid-grid';
   return {
-    id: isOuter ? `${sector.id}-rim` : sector.id,
-    label: isOuter ? sector.outerLabel : sector.label,
-    primary: sector.primary,
-    paletteId: sector.paletteId,
-    zone: isOuter ? 'outer-rim' : 'mid-grid',
+    id: query.archetypeId,
+    label: query.label,
+    neighborhoodName: query.neighborhoodName,
+    primary: query.hue,
+    paletteId: query.archetypeIndex,
+    zone,
     corridorDistanceM: spatialUnwarpScratch.distanceM,
     routeV: spatialUnwarpScratch.v,
   };
@@ -887,7 +865,9 @@ export interface SkyriverDistrictSignAssignment {
 
 /** The second hue a district may show. Never green: green is restricted to its groups. */
 function secondaryHueOf(primary: SkyriverDistrictHue): keyof typeof SKYRIVER_DISTRICT_PALETTE {
-  return primary === 'magenta' ? 'cyan' : 'magenta';
+  if (primary === 'magenta') return 'cyan';
+  if (primary === 'emerald') return 'amber';
+  return 'magenta';
 }
 
 /**

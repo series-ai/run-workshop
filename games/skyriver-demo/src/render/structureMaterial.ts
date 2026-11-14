@@ -828,11 +828,12 @@ export function evaluateProbeStation(
   const district = skyriverDistrictAt(model, routeV);
   const unitHue = skyriverDistrictUnitHue(district);
   let neonDensity = 0.5;
-  if (district.name === "market") neonDensity = 0.85;
-  else if (district.name === "dock") neonDensity = 0.65;
-  else if (district.name === "ice-towers") neonDensity = 0.45;
-  else if (district.name === "mid-city") neonDensity = 0.55;
-  else if (district.name === "upper-city") neonDensity = 0.5;
+  if (district.name === "neon-market") neonDensity = 0.85;
+  else if (district.name === "velvet-terraces") neonDensity = 0.72;
+  else if (district.name === "foundry-docks") neonDensity = 0.65;
+  else if (district.name === "spire-core") neonDensity = 0.45;
+  else if (district.name === "civic-arcology") neonDensity = 0.55;
+  else if (district.name === "sky-gardens") neonDensity = 0.5;
   if (skyriverInGreenGroup(model, district, routeV)) {
     neonDensity = Math.min(1.0, neonDensity + 0.25);
   }

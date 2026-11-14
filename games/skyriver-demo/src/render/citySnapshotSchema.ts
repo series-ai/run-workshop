@@ -5,7 +5,6 @@ import { GREEBLE_VOCABULARY } from '../world/greebleKit';
 
 type TrimsFamily = SkyriverCitySnapshot['trims'];
 type MassesFamily = SkyriverCitySnapshot['masses'];
-type MassItem = MassesFamily[number];
 type MassSeedOrdinalsFamily = SkyriverCitySnapshot['massSeedOrdinals'];
 type RoofDetailsFamily = SkyriverCitySnapshot['roofDetails'];
 type RoofDetailRecordItem = RoofDetailsFamily['records'][number];
@@ -20,10 +19,7 @@ type MegaFamily = SkyriverCitySnapshot['mega'];
 type MegaItem = MegaFamily[number];
 type TiersFamily = SkyriverCitySnapshot['tiers'];
 type FacadeFacesFamily = SkyriverCitySnapshot['facadeFaces'];
-type FacadeFaceItem = FacadeFacesFamily[number];
-type LegacyFacesFamily = SkyriverCitySnapshot['legacyFaces'];
 type TowerProfilesFamily = SkyriverCitySnapshot['towerProfiles'];
-type TowerProfileRowItem = TowerProfilesFamily[number];
 type SignsFamily = SkyriverCitySnapshot['signs'];
 type SignMountItem = SignsFamily['mount'][number];
 type RoofDetailHeroBoxesFamily = SkyriverCitySnapshot['roofDetailHeroBoxes'];

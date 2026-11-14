@@ -23,6 +23,7 @@ import { growWallBillboards, type SignDisplayBox } from '../render/signDesign';
 import { SKYRIVER_COMPONENT_TOWER, SKYRIVER_COMPONENT_TRIM, type SkyriverComponentSourceKind } from './componentKind';
 import { SKYRIVER_VISUAL_CORRIDOR } from './corridor';
 import type { SkyriverCityLayout, SkyriverTower } from './layout';
+import { deriveCityUrbanGrid, readUrbanGroundDeck, readUrbanParcel } from './urbanGrid';
 import { HERO_VERTICAL_CELLS } from './signAtlasLayout';
 import {
   FACADE_FACE_EDGE_MARGIN_M,
@@ -166,7 +167,7 @@ export const SKYRIVER_CITY = Object.freeze({
   /** Structural rib pitch down the facade. */
   ribSpacingM: 19,
   /** Hard caps on the locally derived passes. */
-  maxTrims: 16000,
+  maxTrims: 30000,
   maxSigns: 2600,
   /** R19.9 reference value. The fixed candidate budget sets current sign density. */
   signTarget: 2200,
@@ -327,6 +328,7 @@ export interface SkyriverRoofDetailEvidence extends Omit<SkyriverRoofDetailDeriv
 
 /** A mass a trim is attached to, in canyon space. */
 export interface SkyriverTrimOwner {
+  readonly worldSpace?: boolean;
   readonly yawRad?: number;
   readonly yawAnchor?: { readonly x: number; readonly z: number };
   readonly x: number;
@@ -593,6 +595,7 @@ export interface SkyriverMass {
   readonly supportSpanEndpoint?: 0 | 1;
   readonly crownRole?: 'ordinary-dark-crown';
   readonly artBacking?: { readonly hostMassIndex: number; readonly faceId: string };
+  readonly worldSpace?: boolean;
 }
 
 export interface SkyriverRetainedMassSupportRecord {
@@ -639,9 +642,13 @@ export function trimMaterialOwnerSeed(owner: SkyriverTrimOwner): number {
 }
 
 /** A tower or mass as a trim owner, placed around its own centre unless told otherwise. */
-export function ownerOf(mass: { readonly x: number; readonly z: number; readonly width: number; readonly depth: number; readonly materialOwner?: number; readonly yawRad?: number; readonly yawAnchor?: { readonly x: number; readonly z: number } }, anchorV = mass.z): SkyriverTrimOwner {
+export function ownerOf(
+  mass: { readonly x: number; readonly z: number; readonly width: number; readonly depth: number; readonly materialOwner?: number; readonly yawRad?: number; readonly yawAnchor?: { readonly x: number; readonly z: number }; readonly worldSpace?: boolean },
+  anchorV = mass.z,
+): SkyriverTrimOwner {
   return { x: mass.x, z: mass.z, width: mass.width, depth: mass.depth, anchorV,
     materialOwner: mass.materialOwner ?? buildingSeedOf(mass.x, mass.z),
+    ...(mass.worldSpace === true ? { worldSpace: true } : {}),
     ...(mass.yawRad === undefined ? {} : { yawRad: mass.yawRad }),
     ...(mass.yawAnchor === undefined ? {} : { yawAnchor: mass.yawAnchor }) };
 }
@@ -664,13 +671,19 @@ export function warpRigid(x: number, v: number, anchorV: number, out: WarpOut): 
 
 /** Place a box-local point with the box yaw and its canyon heading. */
 export function warpBoxPoint(
-  box: { readonly x: number; readonly z: number; readonly anchorV?: number; readonly yawRad?: number; readonly yawAnchor?: { readonly x: number; readonly z: number } },
+  box: { readonly x: number; readonly z: number; readonly anchorV?: number; readonly yawRad?: number; readonly yawAnchor?: { readonly x: number; readonly z: number }; readonly worldSpace?: boolean },
   x: number,
   z: number,
   out: WarpOut,
 ): WarpOut {
   const yaw = box.yawRad ?? 0;
   const point = boxLocalPoint({ ...(box.yawAnchor ?? box), yawRad: yaw }, x, z);
+  if (box.worldSpace === true) {
+    out.x = point.x;
+    out.z = point.z;
+    out.heading = yaw;
+    return out;
+  }
   warpRigid(point.x, point.z, box.anchorV ?? box.z, out);
   out.heading += yaw;
   return out;
@@ -695,8 +708,785 @@ function innerWallX(layout: SkyriverCityLayout, tower: SkyriverTower): number {
   return wall.length === 0 ? Math.abs(tower.x) : Math.abs(wall[0]!.x);
 }
 
+// --- Columnar snapshot families -------------------------------------------------------------------
+
+export const MASS_FLAG_HAS_LAYER = 1;
+export const MASS_FLAG_LAYER_SHIFT = 1;
+export const MASS_FLAG_LAYER_MASK = 7;
+export const MASS_FLAG_HAS_ANCHOR_V = 1 << 4;
+export const MASS_FLAG_HAS_BUILDING = 1 << 5;
+export const MASS_FLAG_HAS_STEP_BOTTOM = 1 << 6;
+export const MASS_FLAG_STEP_BOTTOM = 1 << 7;
+export const MASS_FLAG_HAS_STEP_TOP = 1 << 8;
+export const MASS_FLAG_STEP_TOP = 1 << 9;
+export const MASS_FLAG_HAS_MATERIAL_OWNER = 1 << 10;
+export const MASS_FLAG_HAS_YAW_RAD = 1 << 11;
+export const MASS_FLAG_WORLD_SPACE = 1 << 12;
+export const MASS_FLAG_DARK_CROWN = 1 << 13;
+
+export const COLUMNAR_BASE_KINDS = ['skirt', 'infill', 'link', 'equipment'] as const;
+export const COLUMNAR_SUPPORT_ROLES = ['retained-child-bridge', 'retained-void-pier', 'yaw-roof-cap', 'yaw-span-ledge'] as const;
+export const COLUMNAR_WING_PARTS = ['below', 'band', 'roof'] as const;
+export const COLUMNAR_SHAPE_FAMILIES = ['offset-decks', 'broad-shelf', 'thin-slab-companion', 'supported-spine'] as const;
+export const COLUMNAR_ARCHETYPES = ['plain', 'complex', 'ziggurat', 'setback', 'crown', 'spire', 'plateau'] as const;
+
+export interface SkyriverColumnarMasses {
+  readonly count: number;
+  readonly x: Float64Array;
+  readonly y0: Float64Array;
+  readonly z: Float64Array;
+  readonly width: Float64Array;
+  readonly height: Float64Array;
+  readonly depth: Float64Array;
+  readonly tint: Uint32Array;
+  readonly anchorV: Float64Array;
+  readonly building: Float64Array;
+  readonly materialOwner: Float64Array;
+  readonly yawRad: Float64Array;
+  readonly flags: Uint16Array;
+  readonly yawAnchorIndices: Uint32Array;
+  readonly yawAnchorX: Float64Array;
+  readonly yawAnchorZ: Float64Array;
+  readonly yawWingIndices: Uint32Array;
+  readonly yawWingRoofMassIndex: Uint32Array;
+  readonly yawWingPartKind: Uint8Array;
+  readonly yawWingCutLow: Float64Array;
+  readonly yawWingCutHigh: Float64Array;
+  readonly baseRecordIndices: Uint32Array;
+  readonly baseRecordKind: Uint8Array;
+  readonly baseRecordCluster: Uint8Array;
+  readonly baseRecordOwnerIds: readonly string[];
+  readonly baseRecordOwnerIndex: Uint32Array;
+  readonly supportIndices: Uint32Array;
+  readonly supportRole: Uint8Array;
+  readonly supportHostMassIndex: Int32Array;
+  readonly supportSourceTrimIndex: Int32Array;
+  readonly supportSpanEndpoint: Int8Array;
+  readonly artBackingIndices: Uint32Array;
+  readonly artBackingHostMassIndex: Uint32Array;
+  readonly artBackingFaceIds: readonly string[];
+  readonly artBackingFaceIdIndex: Uint32Array;
+}
+
+export interface SkyriverColumnarFacadeFaces {
+  readonly count: number;
+  readonly ids: readonly string[];
+  readonly buildingIds: readonly string[];
+  readonly buildingIdIndex: Uint32Array;
+  readonly plane: Float64Array;
+  readonly u0: Float64Array;
+  readonly u1: Float64Array;
+  readonly y0: Float64Array;
+  readonly y1: Float64Array;
+  readonly projection: Float64Array;
+  readonly flags: Uint8Array;
+  readonly owners: readonly SkyriverTrimOwner[];
+  readonly ownerIndex: Uint32Array;
+}
+
+export interface SkyriverColumnarTiers {
+  readonly keys: readonly string[];
+  readonly faceStart: Uint32Array;
+  readonly faceCount: Uint32Array;
+  readonly faces: SkyriverColumnarFacadeFaces;
+}
+
+export interface SkyriverColumnarTowerProfiles {
+  readonly count: number;
+  readonly towerIndex: Uint32Array;
+  readonly towerKeys: readonly string[];
+  readonly building: Float64Array;
+  readonly materialOwner: Float64Array;
+  readonly eligible: Uint8Array;
+  readonly reasons: readonly string[];
+  readonly reasonIndex: Uint32Array;
+  readonly archetypeOrFamily: Uint8Array;
+  readonly eligibleRowIndex: Int32Array;
+  readonly eligibleCount: number;
+  readonly supportSpineIndex: Int32Array;
+  readonly companionStart: Uint32Array;
+  readonly companionCount: Uint32Array;
+  readonly companionMassIndices: Uint32Array;
+  readonly stageStart: Uint32Array;
+  readonly stageCount: Uint32Array;
+  readonly hostFaces: SkyriverColumnarFacadeFaces;
+  readonly crownKind: Uint8Array;
+  readonly crownAxis: Uint8Array;
+  readonly crownGapM: Float64Array;
+  readonly crownSpanM: Float64Array;
+  readonly crownBoundsY0: Float64Array;
+  readonly crownBoundsY1: Float64Array;
+  readonly crownBoundsWidth: Float64Array;
+  readonly crownBoundsHeight: Float64Array;
+  readonly crownBoundsDepth: Float64Array;
+  readonly crownMass0: Uint32Array;
+  readonly crownMass1: Int32Array;
+  readonly hasLean: Uint8Array;
+  readonly leanAngleDeg: Float64Array;
+  readonly leanRiseM: Float64Array;
+  readonly leanTotalOffsetM: Float64Array;
+  readonly stageTotalCount: number;
+  readonly stageIndex: Uint32Array;
+  readonly stageMassStart: Uint32Array;
+  readonly stageMassCount: Uint32Array;
+  readonly stageMassIndices: Uint32Array;
+  readonly stageFpX: Float64Array;
+  readonly stageFpZ: Float64Array;
+  readonly stageFpWidth: Float64Array;
+  readonly stageFpDepth: Float64Array;
+  readonly stageVbY0: Float64Array;
+  readonly stageVbY1: Float64Array;
+  readonly stageVbHeight: Float64Array;
+  readonly stageHasOffset: Uint8Array;
+  readonly stageOffsetAxis: Uint8Array;
+  readonly stageOffsetParentKind: Uint8Array;
+  readonly stageOffsetParentStageIndex: Int32Array;
+  readonly stageOffsetParentSpanM: Float64Array;
+  readonly stageOffsetDeltaM: Float64Array;
+  readonly stageOffsetRatio: Float64Array;
+}
+
+const unpackedMassCache = new WeakMap<SkyriverColumnarMasses, readonly SkyriverMass[]>();
+const unpackedFaceCache = new WeakMap<SkyriverColumnarFacadeFaces, readonly SkyriverFacadeFace[]>();
+const unpackedTierCache = new WeakMap<SkyriverColumnarTiers, Map<string, readonly FacadeTier[]>>();
+const unpackedProfileCache = new WeakMap<SkyriverColumnarTowerProfiles, readonly SkyriverTowerProfileRow[]>();
+
+export function packColumnarMasses(masses: readonly SkyriverMass[]): SkyriverColumnarMasses {
+  const count = masses.length;
+  const x = new Float64Array(count);
+  const y0 = new Float64Array(count);
+  const z = new Float64Array(count);
+  const width = new Float64Array(count);
+  const height = new Float64Array(count);
+  const depth = new Float64Array(count);
+  const tint = new Uint32Array(count);
+  const anchorV = new Float64Array(count);
+  const building = new Float64Array(count);
+  const materialOwner = new Float64Array(count);
+  const yawRad = new Float64Array(count);
+  const flags = new Uint16Array(count);
+
+  const yaIdx: number[] = [], yaX: number[] = [], yaZ: number[] = [];
+  const ywIdx: number[] = [], ywRoof: number[] = [], ywKind: number[] = [], ywLow: number[] = [], ywHigh: number[] = [];
+  const brIdx: number[] = [], brKind: number[] = [], brCluster: number[] = [], brOwnerIdx: number[] = [];
+  const brOwnerIds: string[] = [];
+  const brOwnerMap = new Map<string, number>();
+  const spIdx: number[] = [], spRole: number[] = [], spHost: number[] = [], spTrim: number[] = [], spEnd: number[] = [];
+  const abIdx: number[] = [], abHost: number[] = [], abFaceIdx: number[] = [];
+  const abFaceIds: string[] = [];
+  const abFaceMap = new Map<string, number>();
+
+  for (let i = 0; i < count; i += 1) {
+    const m = masses[i]!;
+    x[i] = m.x;
+    y0[i] = m.y0;
+    z[i] = m.z;
+    width[i] = m.width;
+    height[i] = m.height;
+    depth[i] = m.depth;
+    tint[i] = m.tint >>> 0;
+    let f = 0;
+    if (m.layer !== undefined) {
+      f |= MASS_FLAG_HAS_LAYER | ((m.layer & MASS_FLAG_LAYER_MASK) << MASS_FLAG_LAYER_SHIFT);
+    }
+    if (m.anchorV !== undefined) { f |= MASS_FLAG_HAS_ANCHOR_V; anchorV[i] = m.anchorV; }
+    if (m.building !== undefined) { f |= MASS_FLAG_HAS_BUILDING; building[i] = m.building; }
+    if (m.stepBottom !== undefined) { f |= MASS_FLAG_HAS_STEP_BOTTOM | (m.stepBottom ? MASS_FLAG_STEP_BOTTOM : 0); }
+    if (m.stepTop !== undefined) { f |= MASS_FLAG_HAS_STEP_TOP | (m.stepTop ? MASS_FLAG_STEP_TOP : 0); }
+    if (m.materialOwner !== undefined) { f |= MASS_FLAG_HAS_MATERIAL_OWNER; materialOwner[i] = m.materialOwner; }
+    if (m.yawRad !== undefined) { f |= MASS_FLAG_HAS_YAW_RAD; yawRad[i] = m.yawRad; }
+    if (m.worldSpace === true) { f |= MASS_FLAG_WORLD_SPACE; }
+    if (m.crownRole === 'ordinary-dark-crown') { f |= MASS_FLAG_DARK_CROWN; }
+    flags[i] = f;
+
+    if (m.yawAnchor !== undefined) {
+      yaIdx.push(i);
+      yaX.push(m.yawAnchor.x);
+      yaZ.push(m.yawAnchor.z);
+    }
+    if (m.yawWingPart !== undefined) {
+      ywIdx.push(i);
+      ywRoof.push(m.yawWingPart.roofMassIndex);
+      ywKind.push(COLUMNAR_WING_PARTS.indexOf(m.yawWingPart.part));
+      ywLow.push(m.yawWingPart.cutLow);
+      ywHigh.push(m.yawWingPart.cutHigh);
+    }
+    if (m.baseRecord !== undefined) {
+      brIdx.push(i);
+      brKind.push(COLUMNAR_BASE_KINDS.indexOf(m.baseRecord.kind));
+      brCluster.push(m.baseRecord.cluster);
+      let oi = brOwnerMap.get(m.baseRecord.towerOwner);
+      if (oi === undefined) {
+        oi = brOwnerIds.length;
+        brOwnerIds.push(m.baseRecord.towerOwner);
+        brOwnerMap.set(m.baseRecord.towerOwner, oi);
+      }
+      brOwnerIdx.push(oi);
+    }
+    if (m.supportRole !== undefined) {
+      spIdx.push(i);
+      spRole.push(COLUMNAR_SUPPORT_ROLES.indexOf(m.supportRole));
+      spHost.push(m.supportHostMassIndex ?? -1);
+      spTrim.push(m.supportSourceTrimIndex ?? -1);
+      spEnd.push(m.supportSpanEndpoint ?? -1);
+    }
+    if (m.artBacking !== undefined) {
+      abIdx.push(i);
+      abHost.push(m.artBacking.hostMassIndex);
+      let fi = abFaceMap.get(m.artBacking.faceId);
+      if (fi === undefined) {
+        fi = abFaceIds.length;
+        abFaceIds.push(m.artBacking.faceId);
+        abFaceMap.set(m.artBacking.faceId, fi);
+      }
+      abFaceIdx.push(fi);
+    }
+  }
+
+  const col: SkyriverColumnarMasses = Object.freeze({
+    count,
+    x,
+    y0,
+    z,
+    width,
+    height,
+    depth,
+    tint,
+    anchorV,
+    building,
+    materialOwner,
+    yawRad,
+    flags,
+    yawAnchorIndices: new Uint32Array(yaIdx),
+    yawAnchorX: new Float64Array(yaX),
+    yawAnchorZ: new Float64Array(yaZ),
+    yawWingIndices: new Uint32Array(ywIdx),
+    yawWingRoofMassIndex: new Uint32Array(ywRoof),
+    yawWingPartKind: new Uint8Array(ywKind),
+    yawWingCutLow: new Float64Array(ywLow),
+    yawWingCutHigh: new Float64Array(ywHigh),
+    baseRecordIndices: new Uint32Array(brIdx),
+    baseRecordKind: new Uint8Array(brKind),
+    baseRecordCluster: new Uint8Array(brCluster),
+    baseRecordOwnerIds: Object.freeze(brOwnerIds),
+    baseRecordOwnerIndex: new Uint32Array(brOwnerIdx),
+    supportIndices: new Uint32Array(spIdx),
+    supportRole: new Uint8Array(spRole),
+    supportHostMassIndex: new Int32Array(spHost),
+    supportSourceTrimIndex: new Int32Array(spTrim),
+    supportSpanEndpoint: new Int8Array(spEnd),
+    artBackingIndices: new Uint32Array(abIdx),
+    artBackingHostMassIndex: new Uint32Array(abHost),
+    artBackingFaceIds: Object.freeze(abFaceIds),
+    artBackingFaceIdIndex: new Uint32Array(abFaceIdx),
+  });
+  return col;
+}
+
+export function unpackColumnarMasses(col: SkyriverColumnarMasses): readonly SkyriverMass[] {
+  const cached = unpackedMassCache.get(col);
+  if (cached !== undefined) return cached;
+  const { count, x, y0, z, width, height, depth, tint, anchorV, building, materialOwner, yawRad, flags } = col;
+  const out = new Array<SkyriverMass>(count);
+  for (let i = 0; i < count; i += 1) {
+    const f = flags[i]!;
+    const row: Record<string, unknown> = {
+      x: x[i]!,
+      y0: y0[i]!,
+      z: z[i]!,
+      width: width[i]!,
+      height: height[i]!,
+      depth: depth[i]!,
+      tint: tint[i]!,
+    };
+    if ((f & MASS_FLAG_HAS_LAYER) !== 0) row.layer = (f >>> MASS_FLAG_LAYER_SHIFT) & MASS_FLAG_LAYER_MASK;
+    if ((f & MASS_FLAG_HAS_ANCHOR_V) !== 0) row.anchorV = anchorV[i]!;
+    if ((f & MASS_FLAG_HAS_BUILDING) !== 0) row.building = building[i]!;
+    if ((f & MASS_FLAG_HAS_STEP_BOTTOM) !== 0) row.stepBottom = (f & MASS_FLAG_STEP_BOTTOM) !== 0;
+    if ((f & MASS_FLAG_HAS_STEP_TOP) !== 0) row.stepTop = (f & MASS_FLAG_STEP_TOP) !== 0;
+    if ((f & MASS_FLAG_HAS_MATERIAL_OWNER) !== 0) row.materialOwner = materialOwner[i]!;
+    if ((f & MASS_FLAG_HAS_YAW_RAD) !== 0) row.yawRad = yawRad[i]!;
+    if ((f & MASS_FLAG_WORLD_SPACE) !== 0) row.worldSpace = true;
+    if ((f & MASS_FLAG_DARK_CROWN) !== 0) row.crownRole = 'ordinary-dark-crown';
+    out[i] = row as unknown as SkyriverMass;
+  }
+  for (let j = 0; j < col.yawAnchorIndices.length; j += 1) {
+    const idx = col.yawAnchorIndices[j]!;
+    (out[idx] as Record<string, unknown>).yawAnchor = Object.freeze({ x: col.yawAnchorX[j]!, z: col.yawAnchorZ[j]! });
+  }
+  for (let j = 0; j < col.yawWingIndices.length; j += 1) {
+    const idx = col.yawWingIndices[j]!;
+    (out[idx] as Record<string, unknown>).yawWingPart = Object.freeze({
+      roofMassIndex: col.yawWingRoofMassIndex[j]!,
+      part: COLUMNAR_WING_PARTS[col.yawWingPartKind[j]!]!,
+      cutLow: col.yawWingCutLow[j]!,
+      cutHigh: col.yawWingCutHigh[j]!,
+    });
+  }
+  for (let j = 0; j < col.baseRecordIndices.length; j += 1) {
+    const idx = col.baseRecordIndices[j]!;
+    (out[idx] as Record<string, unknown>).baseRecord = Object.freeze({
+      kind: COLUMNAR_BASE_KINDS[col.baseRecordKind[j]!]!,
+      towerOwner: col.baseRecordOwnerIds[col.baseRecordOwnerIndex[j]!]!,
+      cluster: col.baseRecordCluster[j]! as SkyriverLowBaseCluster,
+    });
+  }
+  for (let j = 0; j < col.supportIndices.length; j += 1) {
+    const idx = col.supportIndices[j]!;
+    const row = out[idx] as Record<string, unknown>;
+    row.supportRole = COLUMNAR_SUPPORT_ROLES[col.supportRole[j]!]!;
+    const host = col.supportHostMassIndex[j]!;
+    if (host >= 0) row.supportHostMassIndex = host;
+    const trim = col.supportSourceTrimIndex[j]!;
+    if (trim >= 0) row.supportSourceTrimIndex = trim;
+    const end = col.supportSpanEndpoint[j]!;
+    if (end >= 0) row.supportSpanEndpoint = end as 0 | 1;
+  }
+  for (let j = 0; j < col.artBackingIndices.length; j += 1) {
+    const idx = col.artBackingIndices[j]!;
+    (out[idx] as Record<string, unknown>).artBacking = Object.freeze({
+      hostMassIndex: col.artBackingHostMassIndex[j]!,
+      faceId: col.artBackingFaceIds[col.artBackingFaceIdIndex[j]!]!,
+    });
+  }
+  const frozen = Object.freeze(out);
+  unpackedMassCache.set(col, frozen);
+  return frozen;
+}
+
+export function packColumnarFacadeFaces(faces: readonly SkyriverFacadeFace[]): SkyriverColumnarFacadeFaces {
+  const count = faces.length;
+  const ids = new Array<string>(count);
+  const buildingIds: string[] = [];
+  const bIdMap = new Map<string, number>();
+  const buildingIdIndex = new Uint32Array(count);
+  const plane = new Float64Array(count);
+  const u0 = new Float64Array(count);
+  const u1 = new Float64Array(count);
+  const y0 = new Float64Array(count);
+  const y1 = new Float64Array(count);
+  const projection = new Float64Array(count);
+  const flags = new Uint8Array(count);
+  const owners: SkyriverTrimOwner[] = [];
+  const ownerMap = new Map<SkyriverTrimOwner, number>();
+  const ownerIndex = new Uint32Array(count);
+
+  for (let i = 0; i < count; i += 1) {
+    const face = faces[i]!;
+    ids[i] = face.id;
+    let bi = bIdMap.get(face.buildingId);
+    if (bi === undefined) {
+      bi = buildingIds.length;
+      buildingIds.push(face.buildingId);
+      bIdMap.set(face.buildingId, bi);
+    }
+    buildingIdIndex[i] = bi;
+    plane[i] = face.plane;
+    u0[i] = face.u0;
+    u1[i] = face.u1;
+    y0[i] = face.y0;
+    y1[i] = face.y1;
+    projection[i] = face.projection;
+    flags[i] =
+      (face.side === 1 ? 1 : 0)
+      | (face.planeAxis === 'z' ? 2 : 0)
+      | (face.outward === 1 ? 4 : 0)
+      | (face.stepBottom ? 8 : 0)
+      | (face.stepTop ? 16 : 0);
+    let oi = ownerMap.get(face.owner);
+    if (oi === undefined) {
+      oi = owners.length;
+      owners.push(face.owner);
+      ownerMap.set(face.owner, oi);
+    }
+    ownerIndex[i] = oi;
+  }
+
+  return Object.freeze({
+    count,
+    ids: Object.freeze(ids),
+    buildingIds: Object.freeze(buildingIds),
+    buildingIdIndex,
+    plane,
+    u0,
+    u1,
+    y0,
+    y1,
+    projection,
+    flags,
+    owners: Object.freeze(owners),
+    ownerIndex,
+  });
+}
+
+export function unpackColumnarFacadeFaces(col: SkyriverColumnarFacadeFaces): readonly SkyriverFacadeFace[] {
+  const cached = unpackedFaceCache.get(col);
+  if (cached !== undefined) return cached;
+  const out = new Array<SkyriverFacadeFace>(col.count);
+  for (let i = 0; i < col.count; i += 1) {
+    const f = col.flags[i]!;
+    out[i] = Object.freeze({
+      id: col.ids[i]!,
+      buildingId: col.buildingIds[col.buildingIdIndex[i]!]!,
+      side: ((f & 1) !== 0 ? 1 : -1) as -1 | 1,
+      planeAxis: ((f & 2) !== 0 ? 'z' : 'x') as 'x' | 'z',
+      plane: col.plane[i]!,
+      outward: ((f & 4) !== 0 ? 1 : -1) as -1 | 1,
+      stepBottom: (f & 8) !== 0,
+      stepTop: (f & 16) !== 0,
+      u0: col.u0[i]!,
+      u1: col.u1[i]!,
+      y0: col.y0[i]!,
+      y1: col.y1[i]!,
+      projection: col.projection[i]!,
+      owner: col.owners[col.ownerIndex[i]!]!,
+    });
+  }
+  const frozen = Object.freeze(out);
+  unpackedFaceCache.set(col, frozen);
+  return frozen;
+}
+
+export function packColumnarTiers(tierMap: ReadonlyMap<string, readonly FacadeTier[]>): SkyriverColumnarTiers {
+  const keys: string[] = [];
+  const allFaces: SkyriverFacadeFace[] = [];
+  const faceStart = new Uint32Array(tierMap.size);
+  const faceCount = new Uint32Array(tierMap.size);
+  let idx = 0;
+  for (const [k, tiers] of tierMap) {
+    keys.push(k);
+    faceStart[idx] = allFaces.length;
+    faceCount[idx] = tiers.length;
+    for (let t = 0; t < tiers.length; t += 1) allFaces.push(tiers[t]!.face);
+    idx += 1;
+  }
+  return Object.freeze({
+    keys: Object.freeze(keys),
+    faceStart,
+    faceCount,
+    faces: packColumnarFacadeFaces(allFaces),
+  });
+}
+
+export function unpackColumnarTiers(col: SkyriverColumnarTiers): Map<string, readonly FacadeTier[]> {
+  const cached = unpackedTierCache.get(col);
+  if (cached !== undefined) return cached;
+  const faces = unpackColumnarFacadeFaces(col.faces);
+  const map = new Map<string, readonly FacadeTier[]>();
+  for (let i = 0; i < col.keys.length; i += 1) {
+    const start = col.faceStart[i]!;
+    const count = col.faceCount[i]!;
+    const arr: FacadeTier[] = new Array(count);
+    for (let j = 0; j < count; j += 1) arr[j] = Object.freeze({ face: faces[start + j]! });
+    map.set(col.keys[i]!, Object.freeze(arr));
+  }
+  unpackedTierCache.set(col, map);
+  return map;
+}
+
+export function packColumnarTowerProfiles(rows: readonly SkyriverTowerProfileRow[]): SkyriverColumnarTowerProfiles {
+  const count = rows.length;
+  const towerIndex = new Uint32Array(count);
+  const towerKeys = new Array<string>(count);
+  const building = new Float64Array(count);
+  const materialOwner = new Float64Array(count);
+  const eligible = new Uint8Array(count);
+  const reasons: string[] = [];
+  const reasonMap = new Map<string, number>();
+  const reasonIndex = new Uint32Array(count);
+  const archetypeOrFamily = new Uint8Array(count);
+  const eligibleRowIndex = new Int32Array(count);
+
+  const eligRows: SkyriverEligibleTowerProfile[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const r = rows[i]!;
+    towerIndex[i] = r.towerIndex;
+    towerKeys[i] = r.towerKey;
+    building[i] = r.building;
+    materialOwner[i] = r.materialOwner;
+    let ri = reasonMap.get(r.eligibility.reason);
+    if (ri === undefined) {
+      ri = reasons.length;
+      reasons.push(r.eligibility.reason);
+      reasonMap.set(r.eligibility.reason, ri);
+    }
+    reasonIndex[i] = ri;
+    if (r.eligibility.kind === 'eligible') {
+      eligible[i] = 1;
+      archetypeOrFamily[i] = COLUMNAR_SHAPE_FAMILIES.indexOf(r.family);
+      eligibleRowIndex[i] = eligRows.length;
+      eligRows.push(r);
+    } else {
+      eligible[i] = 0;
+      archetypeOrFamily[i] = COLUMNAR_ARCHETYPES.indexOf(r.archetype);
+      eligibleRowIndex[i] = -1;
+    }
+  }
+
+  const eligibleCount = eligRows.length;
+  const supportSpineIndex = new Int32Array(eligibleCount);
+  const companionStart = new Uint32Array(eligibleCount);
+  const companionCount = new Uint32Array(eligibleCount);
+  const companionArr: number[] = [];
+  const stageStart = new Uint32Array(eligibleCount);
+  const stageCount = new Uint32Array(eligibleCount);
+  const hostFaceArr: SkyriverFacadeFace[] = new Array(eligibleCount);
+  const crownKind = new Uint8Array(eligibleCount);
+  const crownAxis = new Uint8Array(eligibleCount);
+  const crownGapM = new Float64Array(eligibleCount);
+  const crownSpanM = new Float64Array(eligibleCount);
+  const crownBoundsY0 = new Float64Array(eligibleCount);
+  const crownBoundsY1 = new Float64Array(eligibleCount);
+  const crownBoundsWidth = new Float64Array(eligibleCount);
+  const crownBoundsHeight = new Float64Array(eligibleCount);
+  const crownBoundsDepth = new Float64Array(eligibleCount);
+  const crownMass0 = new Uint32Array(eligibleCount);
+  const crownMass1 = new Int32Array(eligibleCount);
+  const hasLean = new Uint8Array(eligibleCount);
+  const leanAngleDeg = new Float64Array(eligibleCount);
+  const leanRiseM = new Float64Array(eligibleCount);
+  const leanTotalOffsetM = new Float64Array(eligibleCount);
+  const allStages: SkyriverStageProfile[] = [];
+
+  for (let e = 0; e < eligibleCount; e += 1) {
+    const r = eligRows[e]!;
+    supportSpineIndex[e] = r.supportSpineIndex ?? -1;
+    companionStart[e] = companionArr.length;
+    companionCount[e] = r.companionMassIndices.length;
+    for (const mi of r.companionMassIndices) companionArr.push(mi);
+    stageStart[e] = allStages.length;
+    stageCount[e] = r.stages.length;
+    for (const st of r.stages) allStages.push(st);
+    hostFaceArr[e] = r.hostFace;
+    crownKind[e] = r.crown.kind === 'split' ? 0 : 1;
+    crownAxis[e] = r.crown.axis === 'z' ? 1 : 0;
+    crownGapM[e] = r.crown.gapM;
+    crownSpanM[e] = r.crown.crownSpanM;
+    crownBoundsY0[e] = r.crown.bounds.y0;
+    crownBoundsY1[e] = r.crown.bounds.y1;
+    crownBoundsWidth[e] = r.crown.bounds.width;
+    crownBoundsHeight[e] = r.crown.bounds.height;
+    crownBoundsDepth[e] = r.crown.bounds.depth;
+    crownMass0[e] = r.crown.massIndices[0];
+    crownMass1[e] = r.crown.kind === 'split' ? r.crown.massIndices[1] : -1;
+    if (r.lean !== null) {
+      hasLean[e] = 1;
+      leanAngleDeg[e] = r.lean.angleDeg;
+      leanRiseM[e] = r.lean.riseM;
+      leanTotalOffsetM[e] = r.lean.totalOffsetM;
+    }
+  }
+
+  const stageTotalCount = allStages.length;
+  const stageIndex = new Uint32Array(stageTotalCount);
+  const stageMassStart = new Uint32Array(stageTotalCount);
+  const stageMassCount = new Uint32Array(stageTotalCount);
+  const stageMassArr: number[] = [];
+  const stageFpX = new Float64Array(stageTotalCount);
+  const stageFpZ = new Float64Array(stageTotalCount);
+  const stageFpWidth = new Float64Array(stageTotalCount);
+  const stageFpDepth = new Float64Array(stageTotalCount);
+  const stageVbY0 = new Float64Array(stageTotalCount);
+  const stageVbY1 = new Float64Array(stageTotalCount);
+  const stageVbHeight = new Float64Array(stageTotalCount);
+  const stageHasOffset = new Uint8Array(stageTotalCount);
+  const stageOffsetAxis = new Uint8Array(stageTotalCount);
+  const stageOffsetParentKind = new Uint8Array(stageTotalCount);
+  const stageOffsetParentStageIndex = new Int32Array(stageTotalCount);
+  const stageOffsetParentSpanM = new Float64Array(stageTotalCount);
+  const stageOffsetDeltaM = new Float64Array(stageTotalCount);
+  const stageOffsetRatio = new Float64Array(stageTotalCount);
+
+  for (let s = 0; s < stageTotalCount; s += 1) {
+    const st = allStages[s]!;
+    stageIndex[s] = st.stageIndex;
+    stageMassStart[s] = stageMassArr.length;
+    stageMassCount[s] = st.massIndices.length;
+    for (const mi of st.massIndices) stageMassArr.push(mi);
+    stageFpX[s] = st.footprint.x;
+    stageFpZ[s] = st.footprint.z;
+    stageFpWidth[s] = st.footprint.width;
+    stageFpDepth[s] = st.footprint.depth;
+    stageVbY0[s] = st.verticalBounds.y0;
+    stageVbY1[s] = st.verticalBounds.y1;
+    stageVbHeight[s] = st.verticalBounds.height;
+    if (st.offset !== null) {
+      stageHasOffset[s] = 1;
+      stageOffsetAxis[s] = st.offset.axis === 'z' ? 1 : 0;
+      stageOffsetParentKind[s] = st.offset.parentKind === 'original-footprint' ? 1 : 0;
+      stageOffsetParentStageIndex[s] = st.offset.parentStageIndex;
+      stageOffsetParentSpanM[s] = st.offset.parentSpanM;
+      stageOffsetDeltaM[s] = st.offset.deltaM;
+      stageOffsetRatio[s] = st.offset.ratio;
+    }
+  }
+
+  return Object.freeze({
+    count,
+    towerIndex,
+    towerKeys: Object.freeze(towerKeys),
+    building,
+    materialOwner,
+    eligible,
+    reasons: Object.freeze(reasons),
+    reasonIndex,
+    archetypeOrFamily,
+    eligibleRowIndex,
+    eligibleCount,
+    supportSpineIndex,
+    companionStart,
+    companionCount,
+    companionMassIndices: new Uint32Array(companionArr),
+    stageStart,
+    stageCount,
+    hostFaces: packColumnarFacadeFaces(hostFaceArr),
+    crownKind,
+    crownAxis,
+    crownGapM,
+    crownSpanM,
+    crownBoundsY0,
+    crownBoundsY1,
+    crownBoundsWidth,
+    crownBoundsHeight,
+    crownBoundsDepth,
+    crownMass0,
+    crownMass1,
+    hasLean,
+    leanAngleDeg,
+    leanRiseM,
+    leanTotalOffsetM,
+    stageTotalCount,
+    stageIndex,
+    stageMassStart,
+    stageMassCount,
+    stageMassIndices: new Uint32Array(stageMassArr),
+    stageFpX,
+    stageFpZ,
+    stageFpWidth,
+    stageFpDepth,
+    stageVbY0,
+    stageVbY1,
+    stageVbHeight,
+    stageHasOffset,
+    stageOffsetAxis,
+    stageOffsetParentKind,
+    stageOffsetParentStageIndex,
+    stageOffsetParentSpanM,
+    stageOffsetDeltaM,
+    stageOffsetRatio,
+  });
+}
+
+export function unpackColumnarTowerProfiles(col: SkyriverColumnarTowerProfiles): readonly SkyriverTowerProfileRow[] {
+  const cached = unpackedProfileCache.get(col);
+  if (cached !== undefined) return cached;
+  const hostFaces = unpackColumnarFacadeFaces(col.hostFaces);
+  const out = new Array<SkyriverTowerProfileRow>(col.count);
+  for (let i = 0; i < col.count; i += 1) {
+    const reason = col.reasons[col.reasonIndex[i]!]!;
+    if (col.eligible[i] === 0) {
+      out[i] = Object.freeze({
+        eligibility: Object.freeze({ kind: 'excluded' as const, reason }),
+        towerIndex: col.towerIndex[i]!,
+        towerKey: col.towerKeys[i]!,
+        building: col.building[i]!,
+        materialOwner: col.materialOwner[i]!,
+        archetype: COLUMNAR_ARCHETYPES[col.archetypeOrFamily[i]!]!,
+      });
+    } else {
+      const e = col.eligibleRowIndex[i]!;
+      const cStart = col.companionStart[e]!;
+      const cCount = col.companionCount[e]!;
+      const companionMassIndices = Object.freeze(Array.from({ length: cCount }, (_, k) => col.companionMassIndices[cStart + k]!));
+      const sStart = col.stageStart[e]!;
+      const sCount = col.stageCount[e]!;
+      const stages: SkyriverStageProfile[] = new Array(sCount);
+      for (let s = 0; s < sCount; s += 1) {
+        const si = sStart + s;
+        const mStart = col.stageMassStart[si]!;
+        const mCount = col.stageMassCount[si]!;
+        const massIndices = Object.freeze(Array.from({ length: mCount }, (_, k) => col.stageMassIndices[mStart + k]!));
+        stages[s] = Object.freeze({
+          stageIndex: col.stageIndex[si]!,
+          massIndices,
+          footprint: Object.freeze({
+            x: col.stageFpX[si]!,
+            z: col.stageFpZ[si]!,
+            width: col.stageFpWidth[si]!,
+            depth: col.stageFpDepth[si]!,
+          }),
+          verticalBounds: Object.freeze({
+            y0: col.stageVbY0[si]!,
+            y1: col.stageVbY1[si]!,
+            height: col.stageVbHeight[si]!,
+          }),
+          offset: col.stageHasOffset[si] === 0
+            ? null
+            : Object.freeze({
+                axis: (col.stageOffsetAxis[si] === 1 ? 'z' : 'x') as 'x' | 'z',
+                parentKind: (col.stageOffsetParentKind[si] === 1 ? 'original-footprint' : 'stage') as 'stage' | 'original-footprint',
+                parentStageIndex: col.stageOffsetParentStageIndex[si]!,
+                parentSpanM: col.stageOffsetParentSpanM[si]!,
+                deltaM: col.stageOffsetDeltaM[si]!,
+                ratio: col.stageOffsetRatio[si]!,
+              }),
+        });
+      }
+      const cBounds = Object.freeze({
+        y0: col.crownBoundsY0[e]!,
+        y1: col.crownBoundsY1[e]!,
+        width: col.crownBoundsWidth[e]!,
+        height: col.crownBoundsHeight[e]!,
+        depth: col.crownBoundsDepth[e]!,
+      });
+      const crown: SkyriverCrownProfile = col.crownKind[e] === 0
+        ? Object.freeze({
+            kind: 'split' as const,
+            axis: (col.crownAxis[e] === 1 ? 'z' : 'x') as 'x' | 'z',
+            gapM: col.crownGapM[e]!,
+            crownSpanM: col.crownSpanM[e]!,
+            bounds: cBounds,
+            massIndices: Object.freeze([col.crownMass0[e]!, col.crownMass1[e]!]) as readonly [number, number],
+          })
+        : Object.freeze({
+            kind: 'unsplit-fin' as const,
+            axis: (col.crownAxis[e] === 1 ? 'z' : 'x') as 'x' | 'z',
+            gapM: 0 as const,
+            crownSpanM: col.crownSpanM[e]!,
+            bounds: cBounds,
+            massIndices: Object.freeze([col.crownMass0[e]!]) as readonly [number],
+          });
+      const lean: SkyriverLeanProfile | null = col.hasLean[e] === 0
+        ? null
+        : Object.freeze({
+            axis: 'z' as const,
+            angleDeg: col.leanAngleDeg[e]!,
+            riseM: col.leanRiseM[e]!,
+            totalOffsetM: col.leanTotalOffsetM[e]!,
+          });
+      out[i] = Object.freeze({
+        eligibility: Object.freeze({ kind: 'eligible' as const, reason }),
+        towerIndex: col.towerIndex[i]!,
+        towerKey: col.towerKeys[i]!,
+        building: col.building[i]!,
+        materialOwner: col.materialOwner[i]!,
+        family: COLUMNAR_SHAPE_FAMILIES[col.archetypeOrFamily[i]!]!,
+        stages: Object.freeze(stages),
+        crown,
+        lean,
+        supportSpineIndex: col.supportSpineIndex[e]! < 0 ? null : col.supportSpineIndex[e]!,
+        companionMassIndices,
+        hostFace: hostFaces[e]!,
+      });
+    }
+  }
+  const frozen = Object.freeze(out);
+  unpackedProfileCache.set(col, frozen);
+  return frozen;
+}
+
 const trimCache = new Map<number, SkyriverCityTrims>();
-const massCache = new Map<number, SkyriverMass[]>();
+const massCache = new Map<number, SkyriverColumnarMasses>();
 export const massSeedIndexCache = new Map<number, WeakMap<SkyriverMass, number>>();
 const roofDetailCache = new Map<number, SkyriverRoofDetailDerivation>();
 const trimReconciliationCache = new Map<number, SkyriverLegacyTrimReconciliation>();
@@ -733,9 +1523,10 @@ interface FacadeTier {
 }
 
 /** Per seed: exposed corridor faces for each existing inner-wall lot. */
-const tierCache = new Map<number, Map<string, readonly FacadeTier[]>>();
-const facadeFaceCache = new Map<number, readonly SkyriverFacadeFace[]>();
-const legacyFaceCache = new Map<number, readonly SkyriverFacadeFace[]>();
+const tierCache = new Map<number, SkyriverColumnarTiers>();
+const liveTierMapCache = new Map<number, Map<string, readonly FacadeTier[]>>();
+const facadeFaceCache = new Map<number, SkyriverColumnarFacadeFaces>();
+const legacyFaceCache = new Map<number, SkyriverColumnarFacadeFaces>();
 
 function towerKey(tower: SkyriverTower): string {
   return `${tower.x.toFixed(2)}:${tower.z.toFixed(2)}`;
@@ -743,7 +1534,15 @@ function towerKey(tower: SkyriverTower): string {
 
 /** Largest corridor-face projection of a slab's tiers over [y0, y1], metres (0 for a bare slab). */
 function tierProjectionOver(seed: number, tower: SkyriverTower, y0: number, y1: number): number {
-  const tiers = tierCache.get(seed)?.get(towerKey(tower));
+  const live = liveTierMapCache.get(seed);
+  let tiers: readonly FacadeTier[] | undefined;
+  if (live !== undefined) {
+    tiers = live.get(towerKey(tower));
+  } else {
+    const col = tierCache.get(seed);
+    if (col === undefined) return 0;
+    tiers = unpackColumnarTiers(col).get(towerKey(tower));
+  }
   if (tiers === undefined) return 0;
   let projection = 0;
   for (const tier of tiers) {
@@ -757,7 +1556,7 @@ export function deriveFacadeFaces(layout: SkyriverCityLayout): readonly Skyriver
   deriveCityTrims(layout);
   const faces = facadeFaceCache.get(layout.seed);
   if (faces === undefined) fail('SKYRIVER_CITY_FACADE_FACES_MISSING');
-  return faces;
+  return unpackColumnarFacadeFaces(faces);
 }
 
 /** Named legacy exposed face records from the c6 generation path used for hero art planning. */
@@ -765,7 +1564,7 @@ export function deriveLegacyFacadeFaces(layout: SkyriverCityLayout): readonly Sk
   deriveCityTrims(layout);
   const faces = legacyFaceCache.get(layout.seed);
   if (faces === undefined) fail('SKYRIVER_CITY_LEGACY_FACES_MISSING');
-  return faces;
+  return unpackColumnarFacadeFaces(faces);
 }
 
 /** A render suffix from sealed far masses. Keep the source graph and all old ordinals. */
@@ -790,7 +1589,7 @@ function withFarDepthMasses(layout: SkyriverCityLayout, source: readonly Skyrive
     const identity = template.x * 0.0131 + template.z * 0.0071 + layout.seed + index * 31.7;
     const h = hash1(identity);
     const angle = (index + hash1(identity + 97.1)) * Math.PI * 2 / 128;
-    const radius = 8200 + hash1(identity + 173.3) * 2400;
+    const radius = 11200 + hash1(identity + 173.3) * 2000;
     const x = centre.x + skyMath.cos(angle) * radius;
     const z = centre.z + skyMath.sin(angle) * radius;
     const width = 240 + hash1(identity + 47.7) * 620;
@@ -798,7 +1597,7 @@ function withFarDepthMasses(layout: SkyriverCityLayout, source: readonly Skyrive
     const depth = width * (0.65 + hash1(identity + 213.7) * 0.7);
     const yawRad = hash1(identity + 11.3) * Math.PI;
     const materialOwner = template.materialOwner ?? buildingSeedOf(template.x, template.z);
-    const common = { x, z, tint: template.tint, layer: FAR_DEPTH_LAYER, anchorV: 0, yawRad, materialOwner };
+    const common = { x, z, tint: template.tint, layer: FAR_DEPTH_LAYER, anchorV: 0, yawRad, materialOwner, worldSpace: true as const };
     masses.push({ ...common, y0: SKYRIVER_CITY_VOID_BASE_Y, width, height: top - SKYRIVER_CITY_VOID_BASE_Y, depth });
     if (h > 0.78) {
       const crownH = 240 + hash1(identity + 61.1) * 650;
@@ -816,7 +1615,7 @@ export function deriveCityMasses(layout: SkyriverCityLayout): readonly SkyriverM
   deriveCityTrims(layout);
   const masses = massCache.get(layout.seed);
   if (masses === undefined) fail('SKYRIVER_CITY_MASSES_MISSING');
-  return withFarDepthMasses(layout, masses);
+  return withFarDepthMasses(layout, unpackColumnarMasses(masses));
 }
 
 /** Return the support records from the complete trim derivation. */
@@ -938,14 +1737,14 @@ export interface SkyriverExcludedTowerProfile {
 
 export type SkyriverTowerProfileRow = SkyriverEligibleTowerProfile | SkyriverExcludedTowerProfile;
 
-const towerProfileCache = new Map<number, readonly SkyriverTowerProfileRow[]>();
+const towerProfileCache = new Map<number, SkyriverColumnarTowerProfiles>();
 
 /** R36: axis-aligned canyon-space box stage profiles for ordinary towers. Pure, GL-free, backed by actual emitted masses. */
 export function deriveTowerProfiles(layout: SkyriverCityLayout): readonly SkyriverTowerProfileRow[] {
   deriveCityTrims(layout);
   const profiles = towerProfileCache.get(layout.seed);
   if (profiles === undefined) fail('SKYRIVER_CITY_TOWER_PROFILES_MISSING');
-  return profiles;
+  return unpackColumnarTowerProfiles(profiles);
 }
 
 function r36Hash01(seed: number, tower: SkyriverTower, salt: number): number {
@@ -2087,7 +2886,7 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
   const exposedFaces: SkyriverFacadeFace[] = [];
   const heroRows = deriveHeroRowPlans(layout);
   const reservedHeroTowers = deriveReservedHeroTowers(layout);
-  tierCache.set(layout.seed, tierMap);
+  liveTierMapCache.set(layout.seed, tierMap);
   const legacyBodyMassesByTower = new Map<string, Set<SkyriverMass>>();
   const legacyCapMassesByTower = new Map<string, Set<SkyriverMass>>();
   const legacyFacesByTower = new Map<string, Set<SkyriverFacadeFace>>();
@@ -2758,9 +3557,8 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
   masses.length = 0;
   masses.push(...keptMasses);
 
-  // Preserve an immutable per-seed copy of the actual legacy exposed face objects
-  // before Stage A replaces them in the overlay.
-  legacyFaceCache.set(layout.seed, Object.freeze([...exposedFaces]));
+  const preR36ExposedFaces: readonly SkyriverFacadeFace[] = Object.freeze([...exposedFaces]);
+  legacyFaceCache.set(layout.seed, packColumnarFacadeFaces(Object.freeze([])));
 
   // 3. Replace legacy faces by object identity. Preserve all untagged faces.
   //    For an inner-wall profile, append the same r36Data.faces that the current
@@ -2858,8 +3656,7 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
     }
   }
 
-  // 5. tierCache.set(layout.seed, tierMap) now points to final profile tiers.
-  tierCache.set(layout.seed, tierMap);
+  liveTierMapCache.set(layout.seed, tierMap);
 
   // --- R27 low-city base sprawl pass -------------------------------------------------------------
   const baseRandom = new DeterministicRandom(layout.seed).fork('skyriver.city.r27.base_sprawl');
@@ -3574,7 +4371,8 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
     tierMap.set(key, data.tiers);
   }
 
-  tierCache.set(layout.seed, tierMap);
+  tierCache.set(layout.seed, packColumnarTiers(tierMap));
+  liveTierMapCache.delete(layout.seed);
 
   // --- R36 Stage E: Crown-only repair pass --------------------------------------------------------
   let targetSplitCount = 0;
@@ -4179,7 +4977,7 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
   }
   const resolvedHeroes = placeHeroArtwork(
     layout,
-    planHeroArtwork(layout, legacyFaceCache.get(layout.seed)!),
+    planHeroArtwork(layout, preR36ExposedFaces),
     exposedFaces,
     masses,
   );
@@ -5133,8 +5931,7 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
     }
   }
 
-  facadeFaceCache.set(layout.seed, exposedFaces);
-  massCache.set(layout.seed, masses);
+  facadeFaceCache.set(layout.seed, packColumnarFacadeFaces(exposedFaces));
 
   // Build R36 tower profile rows backed by the final masses array
   const profileRows: SkyriverTowerProfileRow[] = [];
@@ -5216,11 +6013,196 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
     }
   }
 
-  towerProfileCache.set(layout.seed, Object.freeze(profileRows));
+  towerProfileCache.set(layout.seed, packColumnarTowerProfiles(profileRows));
+
+  // --- R2: 2D multi-district urbanGrid decks, ground/mid-rise buildings, spires, and trims -------
+  const urbanGrid = deriveCityUrbanGrid(layout.seed);
+  const DECK_TINTS = [0x1c1f28, 0x282f38, 0x24201c, 0x241c23, 0x2d2c28, 0x1d2823] as const;
+  for (let di = 0; di < urbanGrid.deckCount; di += 1) {
+    const deck = readUrbanGroundDeck(urbanGrid, di);
+    const height = deck.deckY - SKYRIVER_CITY_VOID_BASE_Y;
+    if (height <= 1) continue;
+    const deckSeed = Math.fround(buildingSeedOf(deck.cx, deck.cz));
+    const deckMass: SkyriverMass = {
+      x: deck.cx,
+      y0: SKYRIVER_CITY_VOID_BASE_Y,
+      z: deck.cz,
+      width: deck.width,
+      height,
+      depth: deck.depth,
+      tint: DECK_TINTS[deck.districtIndex] ?? 0x242830,
+      layer: 0,
+      anchorV: deck.cz,
+      building: deckSeed,
+      materialOwner: deckSeed,
+      crownRole: 'ordinary-dark-crown',
+      worldSpace: true,
+    };
+    if (shapeRouteBlocked(roofDetailMassObb(deckMass, masses.length))) continue;
+    seedIndices.set(deckMass, masses.length);
+    masses.push(deckMass);
+  }
+
+  const urbanTrimMaxEnd = cap - SKYRIVER_ROOF_DETAIL_TOTAL_CAP - SKYRIVER_SKYBRIDGE_KIT_MAX_TRIMS - GREEBLE_COPY_BOX_COUNT * 2 - 64;
+  const urbanTrimStop = Math.min(urbanTrimMaxEnd, count + 11000);
+  const tmpTrimWarp: WarpOut = { x: 0, z: 0, heading: 0 };
+  const pushUrbanTrim = (
+    trimKind: number,
+    px: number,
+    py: number,
+    pz: number,
+    ex: number,
+    ey: number,
+    ez: number,
+    on: SkyriverTrimOwner,
+  ): void => {
+    if (count >= urbanTrimStop) return;
+    warpBoxPoint(on, px, pz, tmpTrimWarp);
+    if (shapeRouteBlocked(roofDetailBox(tmpTrimWarp.x, py, tmpTrimWarp.z, ex, ey, ez, tmpTrimWarp.heading))) return;
+    push(trimKind, px, py, pz, ex, ey, ez, on, null);
+  };
+
+  for (let pi = 0; pi < urbanGrid.parcelCount; pi += 1) {
+    const p = readUrbanParcel(urbanGrid, pi);
+    const parcelOwner: SkyriverTrimOwner = Object.freeze({
+      worldSpace: true as const,
+      x: p.x,
+      z: p.z,
+      width: p.width,
+      depth: p.depth,
+      anchorV: p.z,
+      materialOwner: p.materialOwner,
+      ...(p.yawRad === 0 ? {} : { yawRad: p.yawRad }),
+    });
+    const common = {
+      x: p.x,
+      z: p.z,
+      tint: p.tint,
+      layer: 0,
+      anchorV: p.z,
+      building: p.materialOwner,
+      materialOwner: p.materialOwner,
+      worldSpace: true as const,
+      ...(p.yawRad === 0 ? {} : { yawRad: p.yawRad }),
+    };
+
+    const baseMass: SkyriverMass = {
+      ...common,
+      y0: p.groundY - 2,
+      width: p.width,
+      height: p.height + 2,
+      depth: p.depth,
+    };
+    const baseBlocked = shapeRouteBlocked(roofDetailMassObb(baseMass, masses.length));
+    if (baseBlocked) continue;
+    seedIndices.set(baseMass, masses.length);
+    masses.push(baseMass);
+
+    let topY = p.groundY + p.height;
+    let topW = p.width;
+    let topD = p.depth;
+    if (p.upperHeight > 0) {
+      const uw = Math.max(20, p.width * (0.64 + (pi % 5) * 0.04));
+      const ud = Math.max(20, p.depth * (0.64 + ((pi + 2) % 5) * 0.04));
+      const upperMass: SkyriverMass = {
+        ...common,
+        y0: topY - 1,
+        width: uw,
+        height: p.upperHeight + 1,
+        depth: ud,
+        stepBottom: true,
+      };
+      if (!shapeRouteBlocked(roofDetailMassObb(upperMass, masses.length))) {
+        seedIndices.set(upperMass, masses.length);
+        masses.push(upperMass);
+        topY += p.upperHeight;
+        topW = uw;
+        topD = ud;
+      }
+    }
+    if (p.spireHeight > 0) {
+      const sw = Math.max(12, topW * 0.56);
+      const sd = Math.max(12, topD * 0.56);
+      const spireMass: SkyriverMass = {
+        ...common,
+        y0: topY - 1,
+        width: sw,
+        height: p.spireHeight + 1,
+        depth: sd,
+        stepBottom: true,
+      };
+      if (!shapeRouteBlocked(roofDetailMassObb(spireMass, masses.length))) {
+        seedIndices.set(spireMass, masses.length);
+        masses.push(spireMass);
+        topY += p.spireHeight;
+        topW = sw;
+        topD = sd;
+      }
+    }
+
+    if (count >= urbanTrimStop) continue;
+    const hw = p.width * 0.5;
+    const hd = p.depth * 0.5;
+    const baseRoofY = p.groundY + p.height;
+    const dIdx = p.districtIndex;
+    const faceSign = (pi & 1) === 0 ? 1 : -1;
+
+    if (dIdx === 0) {
+      // neon-market: shopfront awnings, parapet bands, overhanging bazaar balconies
+      pushUrbanTrim(SKYRIVER_TRIM_CANTILEVER, p.x, p.groundY + Math.min(p.height * 0.48, 22), p.z + faceSign * (hd + 3.2), p.width * 0.84, 2.2, 6.4, parcelOwner);
+      pushUrbanTrim(SKYRIVER_TRIM_BAND, p.x, baseRoofY - 1.5, p.z, p.width + 2.4, 3.2, p.depth + 2.4, parcelOwner);
+      if (p.upperHeight > 0) {
+        pushUrbanTrim(SKYRIVER_TRIM_BALCONY, p.x - faceSign * (hw + 2.6), baseRoofY + p.upperHeight * 0.5, p.z, 5.2, 2.6, p.depth * 0.72, parcelOwner);
+      }
+    } else if (dIdx === 1) {
+      // spire-core: tall vertical facade fins, crown flood plinths, slender antennas
+      const ribH = Math.min(topY - p.groundY - 4, 240);
+      const ribY = p.groundY + ribH * 0.5 + 2;
+      pushUrbanTrim(SKYRIVER_TRIM_RIB, p.x + hw + 2.2, ribY, p.z, 4.4, ribH, 3.6, parcelOwner);
+      pushUrbanTrim(SKYRIVER_TRIM_FLOOD, p.x, topY + 2, p.z, Math.max(8, topW * 0.6), 4, Math.max(8, topD * 0.6), parcelOwner);
+      if (p.spireHeight > 0) {
+        const antH = Math.min(180, Math.max(36, p.spireHeight * 0.25));
+        pushUrbanTrim(SKYRIVER_TRIM_ANTENNA, p.x, topY + antH * 0.5, p.z, 2.4, antH, 2.4, parcelOwner);
+      }
+    } else if (dIdx === 2) {
+      // foundry-docks: heavy structural gantries, industrial equipment cages, buttress ribs
+      pushUrbanTrim(SKYRIVER_TRIM_GANTRY, p.x + faceSign * (hw + 3.5), p.groundY + p.height * 0.62, p.z, 7, 4.2, p.depth * 0.88, parcelOwner);
+      pushUrbanTrim(SKYRIVER_TRIM_FLOOD, p.x, baseRoofY + 3.5, p.z, Math.max(10, p.width * 0.42), 7, Math.max(10, p.depth * 0.42), parcelOwner);
+      pushUrbanTrim(SKYRIVER_TRIM_RIB, p.x - faceSign * (hw + 2), p.groundY + p.height * 0.5, p.z, 4, p.height * 0.9, 5, parcelOwner);
+    } else if (dIdx === 3) {
+      // velvet-terraces: deep stepped perimeter balconies & warm horizontal belt courses
+      pushUrbanTrim(SKYRIVER_TRIM_BALCONY, p.x, baseRoofY - 1, p.z, p.width + 5.6, 2.4, p.depth + 5.6, parcelOwner);
+      pushUrbanTrim(SKYRIVER_TRIM_BAND, p.x, p.groundY + p.height * 0.52, p.z, p.width + 2.8, 3.4, p.depth + 2.8, parcelOwner);
+      if (p.upperHeight > 0) {
+        pushUrbanTrim(SKYRIVER_TRIM_CANTILEVER, p.x, baseRoofY + p.upperHeight * 0.85, p.z + faceSign * (topD * 0.5 + 3), topW * 0.8, 2.6, 6, parcelOwner);
+      }
+    } else if (dIdx === 4) {
+      // civic-arcology: monumental brutalist coffer ribs & heavy belt cornices
+      const ribH = Math.min(p.height * 0.92, 180);
+      pushUrbanTrim(SKYRIVER_TRIM_RIB, p.x, p.groundY + ribH * 0.5 + 2, p.z + faceSign * (hd + 2.6), 5.2, ribH, 5.2, parcelOwner);
+      pushUrbanTrim(SKYRIVER_TRIM_BAND, p.x, baseRoofY - 2, p.z, p.width + 3.6, 4.4, p.depth + 3.6, parcelOwner);
+      pushUrbanTrim(SKYRIVER_TRIM_FLOOD, p.x, topY + 2.5, p.z, Math.max(12, topW * 0.7), 5, Math.max(12, topD * 0.7), parcelOwner);
+    } else {
+      // sky-gardens: cantilevered atrium planter terraces & glass conservatory frames
+      pushUrbanTrim(SKYRIVER_TRIM_CANTILEVER, p.x, baseRoofY - 1.2, p.z, p.width + 6.4, 2.4, p.depth + 6.4, parcelOwner);
+      pushUrbanTrim(SKYRIVER_TRIM_BALCONY, p.x + faceSign * (hw + 3), p.groundY + p.height * 0.45, p.z, 6, 2.4, p.depth * 0.76, parcelOwner);
+      if (p.upperHeight > 0 || (pi % 3 === 0)) {
+        pushUrbanTrim(SKYRIVER_TRIM_FLOOD, p.x, topY + 2.5, p.z, Math.max(10, topW * 0.65), 5, Math.max(10, topD * 0.65), parcelOwner);
+      }
+    }
+  }
+
+  const columnarMasses = packColumnarMasses(masses);
+  const unpackedMasses = unpackColumnarMasses(columnarMasses);
+  const finalSeedIndices = new WeakMap<SkyriverMass, number>();
+  for (let index = 0; index < masses.length; index += 1) {
+    const ordinal = seedIndices.get(masses[index]!);
+    if (ordinal !== undefined) finalSeedIndices.set(unpackedMasses[index]!, ordinal);
+  }
+  massCache.set(layout.seed, columnarMasses);
 
   owner.length = count;
   spanTo.length = count;
-  const sourceCount = count;
   const finalOwners = [...owner];
   const legacyTrims: SkyriverCityTrims = {
     seed: layout.seed,
@@ -5233,105 +6215,36 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
     sz,
     kind,
     seedValue,
-    owner:finalOwners,
+    owner: finalOwners,
     spanTo,
     greebles: [],
   };
-  // Make the complete legacy trim prefix visible while deriving the existing heroes. The R35
-  // suffix uses those real hero records for its own geometric exclusion, but it never changes the
-  // old filter or calls hero derivation from inside the suffix builder.
   trimCache.set(layout.seed, legacyTrims);
   let detailResult: { readonly totalTrimCount: number; readonly derivation: SkyriverRoofDetailDerivation };
-  let reconciliation: SkyriverLegacyTrimReconciliation;
-  let supportRecords: readonly SkyriverRetainedMassSupportRecord[];
+  const reconciliation: SkyriverLegacyTrimReconciliation = Object.freeze({
+    seed: layout.seed,
+    sourceCount: 0,
+    finalCount: 0,
+    inventoryIdentity: 'r2-urban-grid-retired',
+    sourceInventory: Object.freeze([]),
+    dispositions: Object.freeze([]),
+    unchangedCount: 0,
+    rehostedCount: 0,
+    roofRowsDeferred: 0,
+    spanRowsDeferred: 0,
+  });
+  const supportRecords: readonly SkyriverRetainedMassSupportRecord[] = Object.freeze([]);
   try {
     heroCache.set(layout.seed, heroes);
-    const repairFaces = new Set<SkyriverFacadeFace>(exposedFaces);
-    for (const data of r36DataByTower.values()) {
-      for (const face of data.faces) {
-        repairFaces.add(face);
-      }
-    }
-    reconciliation = reconcileLegacyTrimsD1(
-      layout,
-      legacyTrims,
-      sourceCount,
-      r27StartIndex,
-      r27EndIndex,
-      Array.from(repairFaces),
-      masses,
-      heroes,
-      finalOwners,
-    );
-    reconciliation = reconcileLegacyTrimsD2(
-      layout,
-      legacyTrims,
-      sourceCount,
-      r27StartIndex,
-      r27EndIndex,
-      legacyWorld,
-      masses,
-      heroes,
-      wingAirIndex,
-      acceptedNotches,
-      notchAuditIndex,
-      reconciliation,
-      finalOwners,
-    );
-    reconciliation = reconcileLegacyTrimsD3(
-      layout,
-      legacyTrims,
-      sourceCount,
-      r27StartIndex,
-      r27EndIndex,
-      legacyWorld,
-      masses,
-      heroes,
-      wingAirIndex,
-      acceptedNotches,
-      reconciliation,
-      new Map([...yawReplacements].map(([original,turned])=>[turned,original])),
-      shapeRouteBlocked,
-    );
-    notchAuditIndex.boxes.length=0;
-    notchAuditIndex.cells.clear();
-    for (let index=0;index<masses.length;index+=1) roofDetailInsert(notchAuditIndex,roofDetailMassObb(masses[index]!,index));
-    const visibleLegacyTrimIndex = createSpatialIndex(sourceCount);
-    for (let i = 0; i < sourceCount; i += 1) {
-      if (skyriverTrimBlocksHero(legacyTrims, i, heroes)) continue;
-      roofDetailInsert(visibleLegacyTrimIndex, roofDetailTrimObb(legacyTrims, i));
-    }
-    supportRecords = appendRetainedMassSupports(
-      layout,
-      legacyWorld,
-      masses,
-      heroes,
-      visibleLegacyTrimIndex,
-      wingAirIndex,
-      acceptedNotches,
-      notchAuditIndex,
-      createSpatialIndex,
-      shapeRouteBlocked,
-      exposedFaces,
-    );
-    const collisionIndex = buildRoofDetailCollisionIndex(masses, legacyTrims, heroes, layout);
+    const collisionIndex = buildRoofDetailCollisionIndex(unpackedMasses, legacyTrims, heroes, layout);
     detailResult = appendRoofDetailSuffix(
-      masses,
+      unpackedMasses,
       legacyTrims,
-      { cx, cy, cz, sx, sy, sz, kind, seedValue, owner:finalOwners, spanTo },
+      { cx, cy, cz, sx, sy, sz, kind, seedValue, owner: finalOwners, spanTo },
       cap - GREEBLE_COPY_BOX_COUNT - SKYRIVER_SKYBRIDGE_KIT_MAX_TRIMS - 1,
       collisionIndex,
       new DeterministicRandom(layout.seed).fork('skyriver.city.r35.roof_details'),
     );
-    const finalMassBoxes = masses.map((mass, index) => roofDetailMassObb(mass, index));
-    reconciliation = Object.freeze({ ...reconciliation,
-      dispositions: Object.freeze(reconciliation.dispositions.map(disposition => {
-        if (disposition.kind !== 'span-rehosted') return disposition;
-        const [first, second] = disposition.newWorld.endpoints;
-        const exposedLengthM = chordExposedLength(first, second, disposition.newWorld.worldLengthM, finalMassBoxes);
-        return Object.freeze({ ...disposition,
-          newWorld: Object.freeze({ ...disposition.newWorld, exposedLengthM }) });
-      })) });
   } catch (error) {
     trimCache.delete(layout.seed);
     trimReconciliationCache.delete(layout.seed);
@@ -5352,11 +6265,11 @@ export function deriveCityTrims(layout: SkyriverCityLayout): SkyriverCityTrims {
   const baseTrims: SkyriverCityTrims = { ...legacyTrims, count };
   trimCache.set(layout.seed, baseTrims);
   trimReconciliationCache.set(layout.seed, reconciliation);
-  massSeedIndexCache.set(layout.seed, seedIndices);
+  massSeedIndexCache.set(layout.seed, finalSeedIndices);
   retainedMassSupportCache.set(layout.seed, supportRecords);
   try {
     const signs = deriveNeonSigns(layout);
-    const greebleResult = appendGreebleKit(layout, masses, baseTrims, { cx, cy, cz, sx, sy, sz, kind, seedValue, owner: finalOwners, spanTo }, signs, heroes, cap, shapeRouteBlocked);
+    const greebleResult = appendGreebleKit(layout, unpackedMasses, baseTrims, { cx, cy, cz, sx, sy, sz, kind, seedValue, owner: finalOwners, spanTo }, signs, heroes, cap, shapeRouteBlocked);
     const trims: SkyriverCityTrims = { ...baseTrims, count: greebleResult.count, greebles: greebleResult.records };
     trimCache.set(layout.seed, trims);
     return trims;
@@ -5387,7 +6300,8 @@ function appendGreebleKit(
       skyMath.atan2(p.nx, p.nz)));
   }
   const hosts = masses.map((mass, index) => ({ mass, index })).filter(({ mass }) =>
-    (mass.layer ?? 0) === 0 && mass.artBacking === undefined && mass.baseRecord === undefined
+    mass.worldSpace !== true
+    && (mass.layer ?? 0) === 0 && mass.artBacking === undefined && mass.baseRecord === undefined
     && mass.supportRole === undefined && mass.crownRole === undefined
     && mass.width >= 32 && mass.depth >= 32 && mass.height >= 80
     && mass.y0 + mass.height > 180 && Math.abs(mass.x) < 1800);
@@ -7328,7 +8242,8 @@ function appendRoofDetailSuffix(
   const pools: RoofDetailSupport[][] = [[], [], []];
   for (let massIndex = 0; massIndex < masses.length; massIndex += 1) {
     const mass = masses[massIndex]!;
-    if ((mass.layer ?? 0) !== 0 || mass.artBacking !== undefined || mass.supportRole === 'retained-child-bridge'
+    if (mass.worldSpace === true || (mass.layer ?? 0) !== 0 || mass.artBacking !== undefined
+      || mass.supportRole === 'retained-child-bridge'
       || mass.width <= 0 || mass.depth <= 0 || mass.height <= 0) continue;
     const roofY = mass.y0 + mass.height;
     const stratum = roofDetailStratumFor(roofY);
@@ -9580,8 +10495,8 @@ export function deriveHeroBlades(layout: SkyriverCityLayout): readonly SkyriverH
   const finalMasses = massCache.get(layout.seed);
   if (finalMasses === undefined) fail('SKYRIVER_CITY_MASSES_MISSING');
 
-  const artIntents = planHeroArtwork(layout, legacyFaces);
-  const placed = placeHeroArtwork(layout, artIntents, finalFaces, finalMasses);
+  const artIntents = planHeroArtwork(layout, unpackColumnarFacadeFaces(legacyFaces));
+  const placed = placeHeroArtwork(layout, artIntents, unpackColumnarFacadeFaces(finalFaces), unpackColumnarMasses(finalMasses));
   heroCache.set(layout.seed, placed);
   return placed;
 }
@@ -10335,17 +11250,17 @@ export function deriveNeonSigns(layout: SkyriverCityLayout): SkyriverNeonSigns {
 /** Complete snapshot of derived city cache families for one seed. */
 export interface SkyriverCitySnapshot {
   readonly trims: SkyriverCityTrims;
-  readonly masses: readonly SkyriverMass[];
+  readonly masses: SkyriverColumnarMasses;
   readonly massSeedOrdinals: readonly (number | undefined)[];
   readonly roofDetails: SkyriverRoofDetailDerivation;
   readonly reconciliation: SkyriverLegacyTrimReconciliation;
   readonly retainedSupport: readonly SkyriverRetainedMassSupportRecord[];
   readonly far: readonly SkyriverFarTower[];
   readonly mega: readonly { readonly x: number; readonly v: number }[];
-  readonly tiers: Map<string, readonly FacadeTier[]>;
-  readonly facadeFaces: readonly SkyriverFacadeFace[];
-  readonly legacyFaces: readonly SkyriverFacadeFace[];
-  readonly towerProfiles: readonly SkyriverTowerProfileRow[];
+  readonly tiers: SkyriverColumnarTiers;
+  readonly facadeFaces: SkyriverColumnarFacadeFaces;
+  readonly legacyFaces: SkyriverColumnarFacadeFaces;
+  readonly towerProfiles: SkyriverColumnarTowerProfiles;
   readonly signs: SkyriverNeonSigns;
   readonly roofDetailHeroBoxes: readonly RoofDetailObb[];
   readonly heroes: readonly SkyriverHeroBlade[];
@@ -10408,6 +11323,7 @@ export function clearCitySnapshot(seed: number): void {
   farTowerCache.delete(seed);
   megaAnchorCache.delete(seed);
   tierCache.delete(seed);
+  liveTierMapCache.delete(seed);
   facadeFaceCache.delete(seed);
   legacyFaceCache.delete(seed);
   towerProfileCache.delete(seed);
@@ -10466,7 +11382,8 @@ function collectCitySnapshot(seed: number): SkyriverCitySnapshot | undefined {
     return undefined;
   }
 
-  const massSeedOrdinals: readonly (number | undefined)[] = masses.map(
+  const unpackedMasses = unpackColumnarMasses(masses);
+  const massSeedOrdinals: readonly (number | undefined)[] = unpackedMasses.map(
     (mass) => (seedIndexMap.has(mass) ? seedIndexMap.get(mass) : undefined),
   );
 
@@ -10537,7 +11454,7 @@ function assertSnapshotPhysicalAuthority(
   if (boxes === undefined) fail('SKYRIVER_SNAPSHOT_PHYSICAL_AUTHORITY_MISSING');
 
   // Composed from the parsed families only. No mass, trim, sign or roof recipe runs here.
-  const physicalMasses = withFarDepthMasses(layout, parsed.masses);
+  const physicalMasses = withFarDepthMasses(layout, unpackColumnarMasses(parsed.masses));
   const rows = composeDrawnComponents(
     physicalMasses,
     parsed.trims,
@@ -10560,7 +11477,7 @@ function assertSnapshotPhysicalAuthority(
   }
   assertCityAttachmentSupport(parsed.attachments, baseRows.map(encodePhysicalComponent), SKYRIVER_CITY_VOID_BASE_Y);
   assertCityTerraceSupport(parsed.terraces, cityTerraceInput(layout.seed, baseRows, physicalMasses, parsed.trims,
-    parsed.signs, parsed.attachments, parsed.towerProfiles));
+    parsed.signs, parsed.attachments, unpackColumnarTowerProfiles(parsed.towerProfiles)));
   if (rows.length !== boxes.length) {
     fail(`SKYRIVER_SNAPSHOT_PHYSICAL_COUNT: ${layout.seed} ${rows.length} ${boxes.length}`);
   }
@@ -10591,25 +11508,26 @@ export function installCitySnapshot(layout: SkyriverCityLayout, snapshot: unknow
   // Admission runs before any cache write, so a refused snapshot leaves the city exactly as it was.
   assertSnapshotPhysicalAuthority(layout, parsed);
 
+  const unpackedMasses = unpackColumnarMasses(parsed.masses);
   const weakMap = new WeakMap<SkyriverMass, number>();
-  for (let i = 0; i < parsed.masses.length; i += 1) {
+  for (let i = 0; i < unpackedMasses.length; i += 1) {
     const ordinal = parsed.massSeedOrdinals[i];
     if (ordinal !== undefined) {
-      weakMap.set(parsed.masses[i]!, ordinal);
+      weakMap.set(unpackedMasses[i]!, ordinal);
     }
   }
 
   const seed = layout.seed;
   clearCitySnapshot(seed);
 
-  massCache.set(seed, parsed.masses as SkyriverMass[]);
+  massCache.set(seed, parsed.masses);
   massSeedIndexCache.set(seed, weakMap);
   roofDetailCache.set(seed, parsed.roofDetails);
   trimReconciliationCache.set(seed, parsed.reconciliation);
   retainedMassSupportCache.set(seed, parsed.retainedSupport);
   farTowerCache.set(seed, parsed.far as SkyriverFarTower[]);
   megaAnchorCache.set(seed, parsed.mega as { x: number; v: number }[]);
-  tierCache.set(seed, parsed.tiers as Map<string, readonly FacadeTier[]>);
+  tierCache.set(seed, parsed.tiers);
   facadeFaceCache.set(seed, parsed.facadeFaces);
   legacyFaceCache.set(seed, parsed.legacyFaces);
   towerProfileCache.set(seed, parsed.towerProfiles);
@@ -10711,6 +11629,7 @@ export function skyriverTrimBlocksHero(
   i: number,
   heroes: readonly SkyriverHeroBlade[],
 ): boolean {
+  if (trims.owner[i]?.worldSpace === true) return false;
   const k = trims.kind[i];
   if (k !== SKYRIVER_TRIM_BAND && k !== SKYRIVER_TRIM_RIB && k !== SKYRIVER_TRIM_CANTILEVER) return false;
   for (const hero of heroes) {
@@ -13326,8 +14245,9 @@ export function deriveCityFixtureReservations(
   const fixtureSources = originals.flatMap<FixtureReservationSource>(solid => {
     if (solid.sourceKind === SKYRIVER_COMPONENT_TOWER) {
       const mass = masses[solid.sourceIndex]!;
-      return !mass.artBacking && (mass.layer ?? 0) <= 1 ? [{ role: 'wall' as const, solid }] : [];
+      return !mass.artBacking && mass.worldSpace !== true && (mass.layer ?? 0) <= 1 ? [{ role: 'wall' as const, solid }] : [];
     }
+    if (trims.owner[solid.sourceIndex]?.worldSpace === true) return [];
     const kind = trims.kind[solid.sourceIndex];
     return kind === SKYRIVER_TRIM_GANTRY || kind === SKYRIVER_TRIM_SKYBRIDGE
       || kind === SKYRIVER_TRIM_CANTILEVER || kind === SKYRIVER_TRIM_BALCONY
@@ -13350,16 +14270,19 @@ export function deriveCityAttachmentFamily(layout: SkyriverCityLayout): CityAtta
     ? [{ solid: blockers[i]!, headingRad: row.headingRad,
       materialOwner: trimMaterialOwnerSeed(trims.owner[row.sourceIndex]!),
       anchorV: trims.owner[row.sourceIndex]!.anchorV }] : []);
-  const displaySolids: SignDisplayBox[] = rows.map((row, i) => {
+  const displaySolids: SignDisplayBox[] = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i]!;
+    const mass = row.sourceKind === SKYRIVER_COMPONENT_TOWER ? masses[row.sourceIndex]! : null;
+    if (mass !== null ? mass.worldSpace === true : trims.owner[row.sourceIndex]?.worldSpace === true) continue;
     const m = blockers[i]!.matrix;
     const sx = skyMath.hypot(m[0]!, m[2]!), sz = skyMath.hypot(m[8]!, m[10]!);
-    const mass = row.sourceKind === SKYRIVER_COMPONENT_TOWER ? masses[row.sourceIndex]! : null;
     const owner = mass === null ? trims.owner[row.sourceIndex]! : ownerOf(mass, mass.anchorV ?? mass.z);
-    return { owner: `${Math.fround(trimMaterialOwnerSeed(owner))}:${owner.anchorV}`,
+    displaySolids.push({ owner: `${Math.fround(trimMaterialOwnerSeed(owner))}:${owner.anchorV}`,
       x: m[12]!, y: m[13]!, z: m[14]!, halfWidth: sx * .5,
       halfHeight: Math.abs(m[5]!) * .5, halfDepth: sz * .5,
-      ax: m[0]! / sx, az: m[2]! / sx, bx: m[8]! / sz, bz: m[10]! / sz };
-  });
+      ax: m[0]! / sx, az: m[2]! / sx, bx: m[8]! / sz, bz: m[10]! / sz });
+  }
   const boards = Array.from({ length: signs.count }, (_, i) => {
     const owner = signs.owner[i]!;
     const pose = placeNeonSign(owner, signs.cx[i]!, signs.cy[i]!, signs.cz[i]!, signs.nx[i]!, signs.nz[i]!);
@@ -13391,19 +14314,22 @@ function cityTerraceInput(seed: number, rows: readonly SkyriverDrawnComponent[],
   const hosts = rows.flatMap((row, i) => {
     if (row.sourceKind !== SKYRIVER_COMPONENT_TOWER) return [];
     const mass = masses[row.sourceIndex]!;
-    if (mass.artBacking || (mass.layer ?? 0) > 1) return [];
+    if (mass.artBacking || mass.worldSpace === true || (mass.layer ?? 0) > 1) return [];
     const owner = ownerOf(mass, mass.anchorV ?? mass.z);
     return [{ solid: originals[i]!, headingRad: row.headingRad,
       materialOwner: trimMaterialOwnerSeed(owner), anchorV: owner.anchorV }];
   });
-  const displaySolids: SignDisplayBox[] = rows.map((row, i) => {
-    const m = originals[i]!.matrix, sx = skyMath.hypot(m[0]!, m[2]!), sz = skyMath.hypot(m[8]!, m[10]!);
+  const displaySolids: SignDisplayBox[] = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i]!;
     const mass = row.sourceKind === SKYRIVER_COMPONENT_TOWER ? masses[row.sourceIndex]! : null;
+    if (mass !== null ? mass.worldSpace === true : trims.owner[row.sourceIndex]?.worldSpace === true) continue;
+    const m = originals[i]!.matrix, sx = skyMath.hypot(m[0]!, m[2]!), sz = skyMath.hypot(m[8]!, m[10]!);
     const owner = mass === null ? trims.owner[row.sourceIndex]! : ownerOf(mass, mass.anchorV ?? mass.z);
-    return { owner: `${Math.fround(trimMaterialOwnerSeed(owner))}:${owner.anchorV}`,
+    displaySolids.push({ owner: `${Math.fround(trimMaterialOwnerSeed(owner))}:${owner.anchorV}`,
       x: m[12]!, y: m[13]!, z: m[14]!, halfWidth: sx / 2, halfHeight: Math.abs(m[5]!) / 2, halfDepth: sz / 2,
-      ax: m[0]! / sx, az: m[2]! / sx, bx: m[8]! / sz, bz: m[10]! / sz };
-  });
+      ax: m[0]! / sx, az: m[2]! / sx, bx: m[8]! / sz, bz: m[10]! / sz });
+  }
   const boards = Array.from({ length: signs.count }, (_, i) => {
     const owner = signs.owner[i]!, pose = placeNeonSign(owner, signs.cx[i]!, signs.cy[i]!, signs.cz[i]!, signs.nx[i]!, signs.nz[i]!);
     const length = skyMath.hypot(pose.nx, pose.nz);
@@ -13417,8 +14343,9 @@ function cityTerraceInput(seed: number, rows: readonly SkyriverDrawnComponent[],
   const fixtureSources = originals.flatMap<FixtureReservationSource>(solid => {
     if (solid.sourceKind === SKYRIVER_COMPONENT_TOWER) {
       const mass = masses[solid.sourceIndex]!;
-      return !mass.artBacking && (mass.layer ?? 0) <= 1 ? [{ role: 'wall' as const, solid }] : [];
+      return !mass.artBacking && mass.worldSpace !== true && (mass.layer ?? 0) <= 1 ? [{ role: 'wall' as const, solid }] : [];
     }
+    if (trims.owner[solid.sourceIndex]?.worldSpace === true) return [];
     const kind = trims.kind[solid.sourceIndex];
     return kind === SKYRIVER_TRIM_GANTRY || kind === SKYRIVER_TRIM_SKYBRIDGE
       || kind === SKYRIVER_TRIM_CANTILEVER || kind === SKYRIVER_TRIM_BALCONY ? [{ role: 'floor' as const, solid }] : [];
