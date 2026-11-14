@@ -57,6 +57,7 @@ import type {
 
 import { createSkyriverIdentity } from './identity';
 import type { EvasionEvidenceScenario } from './evasionEvidence';
+import type { SkyriverSpawn } from '../world/spawnParam';
 import {
   SKYRIVER_NEUTRAL_INPUT,
   createSkyriverInputHelpers,
@@ -279,8 +280,9 @@ export function createSkyriverRunnerSession(
   seed: number,
   startMode: SkyriverStartMode,
   evasionScenario: EvasionEvidenceScenario = 'ambient',
+  spawn?: SkyriverSpawn,
 ): SkyriverRunnerSession {
-  const { identity, sessionConfigBytes } = createSkyriverIdentity(seed, startMode, evasionScenario);
+  const { identity, sessionConfigBytes } = createSkyriverIdentity(seed, startMode, evasionScenario, spawn);
   const input = createSkyriverInputHelpers();
 
   // Pulse and held state. Per-device, never checksummed (input.ts).

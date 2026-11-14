@@ -58,6 +58,7 @@ import {
   type TrackPose,
 } from '../render/routeProfile';
 import { SKYRIVER_FLIGHT_BOUNDS } from '../world/flightBounds';
+import type { SkyriverSpawn } from '../world/spawnParam';
 import { SKYRIVER_SHUTTLE_CONTACT_RADIUS_M } from '../world/contactRadii';
 import { skyMath } from '../world/pinnedMath';
 import { skyriverSolidQueryFor, type SkyriverSolidComponent, type SkyriverSolidQuery } from '../world/solidQuery';
@@ -210,6 +211,11 @@ export interface SkyriverSimConfig {
   readonly solids: SkyriverSolidQuery;
   /** Metres per second the tour carrier advances along the route. */
   readonly cruiseMps: number;
+  /**
+   * Free-flight start pose from `?spawn=`. Absent for the default start. When present, the initial
+   * state takes its position and heading from here instead of the route's first point.
+   */
+  readonly spawn?: SkyriverSpawn;
 }
 
 interface NominalProjectionMemo {
@@ -714,18 +720,30 @@ function squaredTo(pose: TrackPose, x: number, y: number, z: number): number {
   return dx * dx + dy * dy + dz * dz;
 }
 
-export function createInitialState(config: SkyriverSimConfig): SkyriverState {
+/**
+ * The start pose. The default is the route's first point. A spawn replaces it with the spawn
+ * position and heading, level, at the same cruise speed. Free flight is the only mode a spawn may use.
+ */
+function startPose(config: SkyriverSimConfig): Pick<TrackPose, 'x' | 'y' | 'z' | 'yaw' | 'pitch'> {
   autopilotTrackPose(0, carrierPose);
+  if (config.spawn === undefined) return carrierPose;
+  if (config.startMode !== 1) fail('SKYRIVER_SPAWN_MODE');
+  // yawDeg is degrees. The state stores heading in turns, one turn being 360 degrees.
+  return { x: config.spawn.x, y: config.spawn.y, z: config.spawn.z, yaw: config.spawn.yawDeg / 360, pitch: 0 };
+}
+
+export function createInitialState(config: SkyriverSimConfig): SkyriverState {
+  const start = startPose(config);
 
   return Object.freeze({
     tick: 0,
     evasion: idlePlayerEvasion(),
     flight: Object.freeze({
-      x: quantize(carrierPose.x),
-      y: quantize(clamp(carrierPose.y, SKYRIVER_FLIGHT_BOUNDS.minY, SKYRIVER_FLIGHT_BOUNDS.maxY)),
-      z: quantize(carrierPose.z),
-      yaw: quantize(wrapSignedTurns(carrierPose.yaw)),
-      pitch: quantize(clamp(carrierPose.pitch, -PITCH_LIMIT_TURNS, PITCH_LIMIT_TURNS)),
+      x: quantize(start.x),
+      y: quantize(clamp(start.y, SKYRIVER_FLIGHT_BOUNDS.minY, SKYRIVER_FLIGHT_BOUNDS.maxY)),
+      z: quantize(start.z),
+      yaw: quantize(wrapSignedTurns(start.yaw)),
+      pitch: quantize(clamp(start.pitch, -PITCH_LIMIT_TURNS, PITCH_LIMIT_TURNS)),
       speed: quantize(clamp(config.cruiseMps, SPEED_MIN_MPS, SPEED_MAX_MPS)),
       mode: config.startMode,
       routeU: 0,

@@ -536,7 +536,7 @@ export function createSkyriverRuntime({ identity, sessionConfigBytes, trafficFor
     fail('SKYRIVER_IDENTITY_VERSION_MISMATCH');
   }
 
-  const baseConfig = createSkyriverSimConfig(sessionConfig.seed, sessionConfig.startMode);
+  const baseConfig = createSkyriverSimConfig(sessionConfig.seed, sessionConfig.startMode, sessionConfig.spawn);
   const acceptedForecast = trafficForecast ?? createEvasionEvidenceForecast(baseConfig, sessionConfig.evasionScenario);
   const simConfig = acceptedForecast === baseConfig.trafficForecast ? baseConfig : Object.freeze({ ...baseConfig, trafficForecast: acceptedForecast });
   onSharedTrafficEvidenceReader?.(() => simConfig.evasionCoordinator.evidence());

@@ -39,6 +39,10 @@ Use the HUD preset button to change controls. Open `?controls=legacy` for **Keyb
 
 Edge aim fits the existing turn-rate simulation. It also permits use of the HUD without pointer lock. Lateral thrust gives A/D a direct motion response. The ship keeps its heading during lateral and vertical thrust. All thrust uses the collision sweep and contact slide.
 
+## Free-flight start pose (`?spawn=`)
+
+`?mode=freefly&spawn=x,y,z,yawDeg` starts the craft at a chosen point. Values are metres, and yaw is degrees. Yaw 0 points along +Z, and positive yaw turns toward +X. The craft starts level. A bad value stops the boot with a `SKYRIVER_SPAWN_*` error. `?spawn=` without `mode=freefly` is an error. The parser is `src/world/spawnParam.ts`. A point inside a solid is refused with `SKYRIVER_SPAWN_INSIDE_SOLID`.
+
 ## Orientation & target device
 
 Landscape. Performance targets: desktop 60 fps; Galaxy S23 WebView ≥ 45 fps

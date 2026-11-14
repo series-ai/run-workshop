@@ -41,6 +41,7 @@ import { SKYRIVER_RUNTIME_IDENTITY } from './module-manifest';
 import { SKYRIVER_START_MODES, SKYRIVER_TICK_RATE } from './bounds';
 import type { SkyriverStartMode } from './systems';
 import { EVASION_EVIDENCE_SCENARIOS, type EvasionEvidenceScenario } from './evasionEvidence';
+import { checkSpawnStart, SKYRIVER_SPAWN_GRID_PER_UNIT, type SkyriverSpawn } from '../world/spawnParam';
 
 /**
  * The pinned syncplay version folded with this sim's revision. Bump the trailing revision whenever a
@@ -118,10 +119,14 @@ export const SKYRIVER_SIM_MODULE_PATHS: readonly string[] = Object.freeze([
   'world/signAtlasLayout.ts',
   'world/solidQuery.ts',
   'world/solids.ts',
+  'world/spawnParam.ts',
   'world/trafficForecast.ts',
   'world/trafficMath.ts',
   'world/trafficNeighborhood.ts',
 ]);
+
+/** Bound on each spawn field, in spawn-grid units. Wide enough for any flyable pose; checked by the parser. */
+const SPAWN_FIELD_LIMIT = 1_000_000_000_000;
 
 /** Session-config schema. Enum values must stay sorted ascending (the schema normalizer enforces it). */
 export const SKYRIVER_SESSION_SCHEMA = {
@@ -134,8 +139,17 @@ export const SKYRIVER_SESSION_SCHEMA = {
     // actually selects distinct worlds.
     seed: { type: 'integer', min: 0, max: 0xffffffff },
     startMode: { type: 'enum', values: SKYRIVER_START_MODES },
+    // Optional free-flight start pose on the spawn grid (world/spawnParam.ts). The four fields are
+    // present together or not at all. Absent fields keep the default start and leave old bytes unchanged.
+    spawnX: { type: 'integer', min: -SPAWN_FIELD_LIMIT, max: SPAWN_FIELD_LIMIT, required: false },
+    spawnY: { type: 'integer', min: -SPAWN_FIELD_LIMIT, max: SPAWN_FIELD_LIMIT, required: false },
+    spawnYawDeg: { type: 'integer', min: -SPAWN_FIELD_LIMIT, max: SPAWN_FIELD_LIMIT, required: false },
+    spawnZ: { type: 'integer', min: -SPAWN_FIELD_LIMIT, max: SPAWN_FIELD_LIMIT, required: false },
   },
 } as const;
+
+/** The four optional spawn fields, in the order a pose is read and written. */
+const SPAWN_FIELDS = ['spawnX', 'spawnY', 'spawnZ', 'spawnYawDeg'] as const;
 
 /**
  * Input contract, hashed into inputSchemaId. Descriptive data only — it documents the wire shape and
@@ -233,6 +247,8 @@ export interface SkyriverSessionConfig {
   readonly seed: number;
   readonly startMode: SkyriverStartMode;
   readonly evasionScenario: EvasionEvidenceScenario;
+  /** Free-flight start pose. Absent (not null) when the session uses the default start. */
+  readonly spawn?: SkyriverSpawn;
 }
 
 export interface SkyriverIdentityBundle {
@@ -256,18 +272,48 @@ function assertSeed(seed: number): void {
  * identity and still agrees on which world it is simulating.
  */
 export function createSkyriverIdentity(seed: number, startMode: SkyriverStartMode,
-  evasionScenario: EvasionEvidenceScenario = 'ambient'): SkyriverIdentityBundle {
+  evasionScenario: EvasionEvidenceScenario = 'ambient', spawn?: SkyriverSpawn): SkyriverIdentityBundle {
   assertSeed(seed);
   if (!SKYRIVER_START_MODES.includes(startMode)) fail('SKYRIVER_START_MODE_INVALID');
   if (!EVASION_EVIDENCE_SCENARIOS.includes(evasionScenario)) fail('SKYRIVER_EVASION_SCENARIO_INVALID');
+  if (spawn !== undefined) checkSpawnStart(spawn, startMode);
 
   return Object.freeze({
     identity: SKYRIVER_RUNTIME_IDENTITY,
-    sessionConfigBytes: encodeKinetixSessionConfig(SKYRIVER_SESSION_SCHEMA, { seed, startMode, evasionScenario }),
+    sessionConfigBytes: encodeKinetixSessionConfig(SKYRIVER_SESSION_SCHEMA, {
+      seed, startMode, evasionScenario, ...spawnFields(spawn),
+    }),
   });
 }
 
-/** Reads a session's seed and start mode back out of its canonical bytes. */
+/** Spawn fields as grid integers. Empty when there is no spawn, so the bytes match the default start. */
+function spawnFields(spawn: SkyriverSpawn | undefined): Record<string, number> {
+  if (spawn === undefined) return {};
+  const grid = (value: number): number => Math.round(value * SKYRIVER_SPAWN_GRID_PER_UNIT);
+  return {
+    spawnX: grid(spawn.x),
+    spawnY: grid(spawn.y),
+    spawnZ: grid(spawn.z),
+    spawnYawDeg: grid(spawn.yawDeg),
+  };
+}
+
+/** Reads the optional spawn back from the four grid fields. All four or none. */
+function decodeSpawn(decoded: Readonly<Record<string, unknown>>): SkyriverSpawn | undefined {
+  const present = SPAWN_FIELDS.filter((name) => decoded[name] !== undefined);
+  if (present.length === 0) return undefined;
+  if (present.length !== SPAWN_FIELDS.length) {
+    fail(`SKYRIVER_SPAWN_INVALID: spawn needs all four fields, got ${present.length}`);
+  }
+  const values = SPAWN_FIELDS.map((name) => {
+    const units = decoded[name];
+    if (typeof units !== 'number' || !Number.isSafeInteger(units)) fail(`SKYRIVER_SESSION_CONFIG_INVALID: ${name}`);
+    return units / SKYRIVER_SPAWN_GRID_PER_UNIT;
+  });
+  return Object.freeze({ x: values[0]!, y: values[1]!, z: values[2]!, yawDeg: values[3]! });
+}
+
+/** Reads a session's seed, start mode and optional spawn back out of its canonical bytes. */
 export function decodeSkyriverSessionConfig(sessionConfigBytes: Uint8Array): SkyriverSessionConfig {
   const decoded = decodeKinetixSessionConfig(SKYRIVER_SESSION_SCHEMA, sessionConfigBytes);
   const seed = decoded.seed;
@@ -283,5 +329,12 @@ export function decodeSkyriverSessionConfig(sessionConfigBytes: Uint8Array): Sky
   if (typeof evasionScenario !== 'string' || !EVASION_EVIDENCE_SCENARIOS.includes(evasionScenario as EvasionEvidenceScenario)) {
     fail('SKYRIVER_SESSION_CONFIG_INVALID: evasionScenario');
   }
-  return Object.freeze({ seed, startMode: startMode as SkyriverStartMode, evasionScenario: evasionScenario as EvasionEvidenceScenario });
+  const spawn = decodeSpawn(decoded);
+  if (spawn !== undefined) checkSpawnStart(spawn, startMode);
+  return Object.freeze({
+    seed,
+    startMode: startMode as SkyriverStartMode,
+    evasionScenario: evasionScenario as EvasionEvidenceScenario,
+    ...(spawn === undefined ? {} : { spawn }),
+  });
 }

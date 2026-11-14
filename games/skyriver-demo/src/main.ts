@@ -52,6 +52,7 @@ import {
 } from './render/flightPresentation';
 import { deriveBlockBoxes } from './world/solids';
 import { SKYRIVER_PERIODIC_SPANS } from './world/flightBounds';
+import { parseSpawnParam, type SkyriverSpawn } from './world/spawnParam';
 import { warpCanyon } from './render/canyonWarp';
 import {
   applyCameraPose,
@@ -101,6 +102,7 @@ import {
 import { createTouchController, type SkyriverTouchState } from './touch';
 import { createMouseFlightPresentation, createChasePositionDamping } from './render/mouseFlight';
 import { skyriverSolidQueryFor } from './world/solidQuery';
+import { deriveCityDistrictField, queryDistrictFieldAt } from './world/districtField';
 import { prepareControllerReader, readController, resolveControllerInput } from './controller';
 
 /** Fixed world seed so every run and probe sees the same city and swarm. */
@@ -162,6 +164,15 @@ const TIER_UPGRADE_RETRY_MS = 30000;
 
 const TIER_DOWNGRADE_FRAME_MS = 1000 / TIER_DOWNGRADE_FPS;
 const TIER_UPGRADE_FRAME_MS = 1000 / TIER_UPGRADE_FPS;
+
+/**
+ * Frame budget that the quality ladder holds, on every display.
+ *
+ * The game targets 60 fps. The ladder therefore judges frames against 60 fps even on a faster
+ * display (120 Hz, 144 Hz). A display refresh rate does not set the budget. If it did, a 120 Hz
+ * display would lower quality to hold 120 fps, which the game does not target.
+ */
+export const SKYRIVER_FRAME_BUDGET_MS = 1000 / 60;
 
 const TIER_LADDER: readonly SkyriverQualityTier[] = Object.freeze([
   SkyriverQualityTier.High,
@@ -437,7 +448,10 @@ export interface SkyriverTierManager {
   readonly averageFrameMs: number;
   readonly p95FrameMs: number;
   readonly p95CpuMs: number;
+  /** Display refresh estimate. Diagnostic only. The ladder does not use it. */
   readonly estimatedVblankMs: number;
+  /** Frame budget the ladder holds. Always 60 fps. */
+  readonly frameBudgetMs: number;
   readonly fps: number;
   readonly auto: boolean;
   pin(tier: SkyriverQualityTier): void;
@@ -471,7 +485,7 @@ export function createSkyriverTierManager(
   let cooldownMs = 0;
   let upgradeRetryMs = 0;
 
-  // Modern 6-step vblank/p95 ladder state
+  // Modern 6-step p95 ladder state. The budget is SKYRIVER_FRAME_BUDGET_MS (60 fps on every display).
   const ladderDeltas = new Float64Array(TIER_WINDOW_SAMPLES);
   const ladderCpus = new Float64Array(TIER_WINDOW_SAMPLES);
   const sortScratch = new Float64Array(TIER_WINDOW_SAMPLES);
@@ -489,6 +503,8 @@ export function createSkyriverTierManager(
     return sub[Math.min(n - 1, Math.floor(n * q))]!;
   }
 
+  // Diagnostic only: an estimate of the display refresh from the median frame delta. The ladder
+  // judges frames against SKYRIVER_FRAME_BUDGET_MS, not against this value.
   function estimateVblankMs(p50Delta: number): number {
     if (p50Delta < 10.5) return 1000 / 120; // 8.33 ms
     if (p50Delta < 15.2) return 1000 / 72;  // 13.89 ms
@@ -674,17 +690,15 @@ export function createSkyriverTierManager(
     if (!auto || ladderWindowSumMs < TIER_WINDOW_MS || ladderCount < 16) return tier;
 
     const avgMs = ladderWindowSumMs / ladderCount;
-    const p50Delta = quantile(ladderDeltas, ladderCount, 0.50);
     const p95Delta = quantile(ladderDeltas, ladderCount, 0.95);
     const maxDelta = quantile(ladderDeltas, ladderCount, 0.99);
     const p95Cpu = quantile(ladderCpus, ladderCount, 0.95);
-    const vblankMs = estimateVblankMs(p50Delta);
 
     const shouldDowngrade =
       avgMs > 18.0 ||
-      p95Delta > vblankMs * 1.15 ||
+      p95Delta > SKYRIVER_FRAME_BUDGET_MS * 1.15 ||
       maxDelta > 45.0 ||
-      p95Cpu > vblankMs * 0.80;
+      p95Cpu > SKYRIVER_FRAME_BUDGET_MS * 0.80;
 
     if (shouldDowngrade) {
       ladderUpgradeSustainMs = 0;
@@ -696,9 +710,9 @@ export function createSkyriverTierManager(
     }
 
     const canUpgrade =
-      p95Delta <= vblankMs * 1.03 &&
-      maxDelta <= vblankMs * 1.12 &&
-      p95Cpu <= vblankMs * 0.55;
+      p95Delta <= SKYRIVER_FRAME_BUDGET_MS * 1.03 &&
+      maxDelta <= SKYRIVER_FRAME_BUDGET_MS * 1.12 &&
+      p95Cpu <= SKYRIVER_FRAME_BUDGET_MS * 0.55;
 
     if (canUpgrade && stepIndex < SKYRIVER_QUALITY_STEPS.length - 1) {
       ladderUpgradeSustainMs += rawDeltaMs;
@@ -745,6 +759,9 @@ export function createSkyriverTierManager(
     get estimatedVblankMs(): number {
       if (ladderCount < 2) return 1000 / 60;
       return estimateVblankMs(quantile(ladderDeltas, ladderCount, 0.50));
+    },
+    get frameBudgetMs(): number {
+      return SKYRIVER_FRAME_BUDGET_MS;
     },
     get fps(): number {
       const average = count === 0 ? 0 : sum / count;
@@ -799,6 +816,8 @@ export interface SkyriverAppOptions {
   readonly root: HTMLElement;
   readonly seed?: number;
   readonly startMode?: 'autopilot' | 'freefly';
+  /** Free-flight start pose from `?spawn=`, already validated by parseSpawnParam. */
+  readonly spawn?: SkyriverSpawn;
   readonly controls?: ControlPreset;
   readonly tier?: SkyriverQualityTier;
   readonly debug?: boolean;
@@ -827,6 +846,10 @@ export interface SkyriverAppStats {
   readonly maxTickJump: number;
   readonly firstFrameMs: number | null;
   readonly adapter: string | null;
+  /** Frame budget the quality ladder holds. Always 60 fps. */
+  readonly frameBudgetMs: number;
+  /** Display refresh estimate. Diagnostic only. The ladder does not use it. */
+  readonly estimatedVblankMs: number;
 }
 
 export interface SkyriverCameraFraming {
@@ -987,9 +1010,9 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const evidenceValue = new URLSearchParams(window.location.search).get('evasionEvidence') ?? 'ambient';
   if (!(EVASION_EVIDENCE_SCENARIOS as readonly string[]).includes(evidenceValue)) throw new Error('SKYRIVER_EVASION_SCENARIO_INVALID');
   const evasionScenario = evidenceValue as EvasionEvidenceScenario;
-  const bootSimConfig = createSkyriverSimConfig(seed, startMode);
+  const bootSimConfig = createSkyriverSimConfig(seed, startMode, options.spawn);
   const evasionForecast = createEvasionEvidenceForecast(bootSimConfig, evasionScenario);
-  const session = createSkyriverRunnerSession(seed, startMode, evasionScenario);
+  const session = createSkyriverRunnerSession(seed, startMode, evasionScenario, options.spawn);
   const timeline = getFrameTimeline();
   let lastRafNowMs: number | null = null;
   let cachedHullMeshes: THREE.InstancedMesh[] | null = null;
@@ -2349,6 +2372,8 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         maxTickJump,
         firstFrameMs,
         adapter,
+        frameBudgetMs: tiers.frameBudgetMs,
+        estimatedVblankMs: tiers.estimatedVblankMs,
       };
     },
 
@@ -2534,10 +2559,13 @@ function bootWithBoundary(
 
     const params = new URLSearchParams(window.location.search);
     const requestedControls = params.get('controls');
+    // A bad ?spawn= throws here. The catch below reports it through the startup error path.
+    const spawn = parseSpawnParam(params.get('spawn'), params.get('mode'));
     const app = createSkyriverApp({
       root,
       seed: SKYRIVER_DEMO_SEED,
       startMode: params.get('mode') === 'freefly' ? 'freefly' : 'autopilot',
+      ...(spawn === null ? {} : { spawn }),
       controls: requestedControls === 'controller' || requestedControls === 'touch' || requestedControls === 'legacy' || requestedControls === 'mouse'
         ? requestedControls
         : requestedControls === 'keyboard'
@@ -2662,6 +2690,10 @@ function bootWithBoundary(
         version: 1,
         model: (): SkyriverDistrictModel => app.scene.city.districtModel(),
         at: (v: number): SkyriverDistrict => app.scene.city.districtAt(v),
+        // Read only. The archetype id of the district field at a world (x, z). It is the field the urban
+        // grid uses to place districts. The tour harness reads it to check a stop's district.
+        fieldArchetypeAt: (x: number, z: number): string =>
+          queryDistrictFieldAt(deriveCityDistrictField(app.session.seed), x, z).archetypeId,
         routePosition: (): number => app.scene.routePosition(),
         geometryIdentity: (): SkyriverGeometryIdentity => app.scene.city.geometryIdentity(),
         sourceCounts: (): SkyriverDistrictSourceCounts => app.scene.city.sourceCounts(),

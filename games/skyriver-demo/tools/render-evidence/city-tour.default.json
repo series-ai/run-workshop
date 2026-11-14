@@ -1,0 +1,129 @@
+[
+  {
+    "name": "avenue-default",
+    "spawn": null,
+    "input": "hover",
+    "district": null,
+    "note": "Normal autopilot start (mode 0). Dry run (one start): collisions 0, district share not applicable, path 4143 m, speed 214 to 214 m/s."
+  },
+  {
+    "name": "avenue-freefly",
+    "spawn": [
+      88.09302,
+      1347.019568,
+      0,
+      17.66844
+    ],
+    "input": "forward",
+    "district": null,
+    "note": "Default free-flight start (route u=0, speed cruise), written as an explicit spawn. A spawn starts level, so this differs from the default start by its route pitch. W held. Dry run (one start): collisions 4, district share not applicable, path 5028 m, speed 66 to 260 m/s. This start is inside the avenue, so it can be invalid."
+  },
+  {
+    "name": "street-neon-market",
+    "spawn": [
+      -9560,
+      120,
+      -9625,
+      0
+    ],
+    "input": "orbit",
+    "district": "neon-market",
+    "note": "District neon-market: orbit above the roofs, centre -9215,-9625, radius about 345 m at 260 m/s (W and Left Arrow held). Highest roof in the disc 75 m, altitude 120 m, 45 m above it. Height above the ground deck 132 m. Dry run (worst of 4 starts, 0 to 45 m along the heading): collisions 0, district share 1.000, path 5200 m, speed 260 to 260 m/s. Candidates tried 1."
+  },
+  {
+    "name": "street-spire-core",
+    "spawn": [
+      -8560,
+      970,
+      -625,
+      0
+    ],
+    "input": "orbit",
+    "district": "spire-core",
+    "note": "District spire-core: orbit above the roofs, centre -8215,-625, radius about 345 m at 260 m/s (W and Left Arrow held). Highest roof in the disc 925 m, altitude 970 m, 45 m above it. Height above the ground deck 948 m. Dry run (worst of 4 starts, 0 to 45 m along the heading): collisions 0, district share 1.000, path 5200 m, speed 260 to 260 m/s. Candidates tried 1."
+  },
+  {
+    "name": "street-foundry-docks",
+    "spawn": [
+      -2060,
+      -130,
+      5875,
+      0
+    ],
+    "input": "orbit",
+    "district": "foundry-docks",
+    "note": "District foundry-docks: orbit above the roofs, centre -1715,5875, radius about 345 m at 260 m/s (W and Left Arrow held). Highest roof in the disc -175 m, altitude -130 m, 45 m above it. Height above the ground deck 190 m. Dry run (worst of 4 starts, 0 to 45 m along the heading): collisions 0, district share 1.000, path 5200 m, speed 260 to 260 m/s. Candidates tried 2."
+  },
+  {
+    "name": "street-velvet-terraces",
+    "spawn": [
+      -9560,
+      320,
+      9375,
+      0
+    ],
+    "input": "orbit",
+    "district": "velvet-terraces",
+    "note": "District velvet-terraces: orbit above the roofs, centre -9215,9375, radius about 345 m at 260 m/s (W and Left Arrow held). Highest roof in the disc 275 m, altitude 320 m, 45 m above it. Height above the ground deck 312 m. Dry run (worst of 4 starts, 0 to 45 m along the heading): collisions 0, district share 1.000, path 5200 m, speed 260 to 260 m/s. Candidates tried 1."
+  },
+  {
+    "name": "street-civic-arcology",
+    "spawn": [
+      5440,
+      245,
+      -5125,
+      0
+    ],
+    "input": "orbit",
+    "district": "civic-arcology",
+    "note": "District civic-arcology: orbit above the roofs, centre 5785,-5125, radius about 345 m at 260 m/s (W and Left Arrow held). Highest roof in the disc 200 m, altitude 245 m, 45 m above it. Height above the ground deck 245 m. Dry run (worst of 4 starts, 0 to 45 m along the heading): collisions 0, district share 1.000, path 5200 m, speed 260 to 260 m/s. Candidates tried 1."
+  },
+  {
+    "name": "street-sky-gardens",
+    "spawn": [
+      9440,
+      320,
+      5875,
+      0
+    ],
+    "input": "orbit",
+    "district": "sky-gardens",
+    "note": "District sky-gardens: orbit above the roofs, centre 9785,5875, radius about 345 m at 260 m/s (W and Left Arrow held). Highest roof in the disc 275 m, altitude 320 m, 45 m above it. Height above the ground deck 306 m. Dry run (worst of 4 starts, 0 to 45 m along the heading): collisions 0, district share 1.000, path 5200 m, speed 260 to 260 m/s. Candidates tried 1."
+  },
+  {
+    "name": "overview-districts",
+    "spawn": [
+      -3060,
+      8900,
+      -5125,
+      0
+    ],
+    "input": "orbit",
+    "district": null,
+    "note": "Overview over urban districts: orbit centre -2715,-5125, radius about 345 m (W and Left Arrow held). Highest roof in the disc 8800 m, altitude 8900 m, 100 m above it. Dry run (worst of 4 starts, 0 to 45 m along the heading): collisions 0, district share not applicable, path 5200 m, speed 260 to 260 m/s."
+  },
+  {
+    "name": "overview-avenue",
+    "spawn": [
+      1840,
+      3650,
+      1975,
+      0
+    ],
+    "input": "orbit",
+    "district": null,
+    "note": "Overview of the avenue: orbit centre 2185,1975, 1351.699391 m from the avenue centreline. Highest roof in the disc 3500 m, altitude 3650 m, so no solid lies inside the orbit at its height. Radius about 345 m (W and Left Arrow held). Dry run (worst of 4 starts, 0 to 45 m along the heading): collisions 0, district share not applicable, path 5200 m, speed 260 to 260 m/s."
+  },
+  {
+    "name": "spire-core-top",
+    "spawn": [
+      -5308.346019,
+      7925,
+      1470.738802,
+      0
+    ],
+    "input": "orbit",
+    "district": "spire-core",
+    "note": "Spire core, high: orbit centred on spire-core building 2059. Highest roof in the disc 7625 m, altitude 7925 m, 300 m above it. Radius about 345 m (W and Left Arrow held). Dry run (worst of 4 starts, 0 to 45 m along the heading): collisions 0, district share 1.000, path 5200 m, speed 260 to 260 m/s."
+  }
+]

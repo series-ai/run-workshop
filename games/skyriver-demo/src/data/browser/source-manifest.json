@@ -81,8 +81,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "1f40548e254cd493b9db4269daf47a85511e4ae5a7ec804323622e7d5a12015d",
-    "byteLength": 104718
+    "sha256": "4dd51b007db7335767863eaeab34a173c73f228c31531049d42cb6f16e2c6b97",
+    "byteLength": 106757
   },
   {
     "path": "src/render/architecturalDetails.ts",
@@ -501,8 +501,8 @@
   },
   {
     "path": "src/sim/identity.ts",
-    "sha256": "41a5516ca9f74ab973999ad30c69f784de6b23266addcece6cc15f669661647c",
-    "byteLength": 12500
+    "sha256": "465f661758ca7ca30c727777a425803741e8730ba20af8de05e52f8e00caab6b",
+    "byteLength": 15218
   },
   {
     "path": "src/sim/input.ts",
@@ -511,8 +511,8 @@
   },
   {
     "path": "src/sim/module-manifest.ts",
-    "sha256": "b51de0d306633cd7604d122fddeba424f6862c5cf01fa3e811ef437ec8d057fb",
-    "byteLength": 8455
+    "sha256": "ae2584734564010de81633e521ef782bcfaa1442a2552897715f9da176d8381c",
+    "byteLength": 8581
   },
   {
     "path": "src/sim/playerEvasion.ts",
@@ -526,23 +526,23 @@
   },
   {
     "path": "src/sim/runtime.ts",
-    "sha256": "560b771a72c450987e77b8d160dba5baf5f8d2c043f5072484db17555b809930",
-    "byteLength": 27350
+    "sha256": "ed3deace8622020da80c0cdf947328a0d4fc77674d9b7b20183156194220cfcc",
+    "byteLength": 27371
   },
   {
     "path": "src/sim/session.ts",
-    "sha256": "248fc515d74c9a80208557d28562f221cdfd02392304a0c0ac1262a42c23db35",
-    "byteLength": 19176
+    "sha256": "b22fc435697f84c5250c12d3c55e5528441c31be7e6282983e477090441cf1c0",
+    "byteLength": 19266
   },
   {
     "path": "src/sim/systems.ts",
-    "sha256": "9fee944385c12bdfd14b601f1b1f152d8be40b5b0b6530adf490180b6ecf0a7c",
-    "byteLength": 1233
+    "sha256": "81d3a67ce9458e5d9ef2fdbb4dd628e13f16d80dc51966a3b63f496d14ab9f36",
+    "byteLength": 2080
   },
   {
     "path": "src/sim/systemsCore.ts",
-    "sha256": "b8f56dec1411106bcc436c04f6a478e14d8b3fbe0fce4c6ba5338d088487eb90",
-    "byteLength": 57178
+    "sha256": "94d57e424d6acc01a15c3351670fa50e74d57bbd0e4733251fff024407ebec31",
+    "byteLength": 58096
   },
   {
     "path": "src/touch.ts",
@@ -658,6 +658,11 @@
     "path": "src/world/solids.ts",
     "sha256": "af13d07115d2e94c8f52a7a896d86706b9b7ae541881b61a9ba73097f4daca72",
     "byteLength": 6782
+  },
+  {
+    "path": "src/world/spawnParam.ts",
+    "sha256": "8b18bd68df26a141503a27b69bbedadf494708a3a50c0ce9675fd0acc81b1a96",
+    "byteLength": 5052
   },
   {
     "path": "src/world/trafficForecast.ts",

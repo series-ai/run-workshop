@@ -106,4 +106,41 @@ describe('qualityLadder (Task T4)', () => {
     manager.resumeAuto();
     expect(manager.auto).toBe(true);
   });
+
+  it('L-a holds High on a 120 Hz display when one frame in three takes two refresh intervals', () => {
+    const manager = createSkyriverTierManager(Tier.High, () => {});
+    advanceLadder(manager, 12000, (i) => ({ dt: i % 3 === 2 ? 1000 / 60 : 1000 / 120, cpu: 6.0 }));
+    expect(manager.stepIndex).toBe(5);
+  });
+
+  it('L-b holds High on a 120 Hz display with 7.5 ms of CPU time per frame', () => {
+    const manager = createSkyriverTierManager(Tier.High, () => {});
+    advanceLadder(manager, 12000, () => ({ dt: 1000 / 120, cpu: 7.5 }));
+    expect(manager.stepIndex).toBe(5);
+  });
+
+  it('L-c steps down on a 120 Hz display when frames take 25 ms (below 60 fps)', () => {
+    const manager = createSkyriverTierManager(Tier.High, () => {});
+    advanceLadder(manager, 12000, () => ({ dt: 25, cpu: 20 }));
+    expect(manager.stepIndex).toBeLessThanOrEqual(3);
+  });
+
+  it('L-d steps up from Medium on a 120 Hz display with 7 ms of CPU time per frame', () => {
+    const manager = createSkyriverTierManager(Tier.Medium, () => {});
+    advanceLadder(manager, 12000, () => ({ dt: 1000 / 120, cpu: 7.0 }));
+    expect(manager.stepIndex).toBeGreaterThanOrEqual(3);
+  });
+
+  it('L-e reports a 60 fps budget and still reports the display estimate', () => {
+    const manager = createSkyriverTierManager(Tier.High, () => {});
+    advanceLadder(manager, 4000, () => ({ dt: 1000 / 120, cpu: 3.0 }));
+    expect(manager.frameBudgetMs).toBeCloseTo(1000 / 60, 6);
+    expect(manager.estimatedVblankMs).toBeCloseTo(1000 / 120, 6);
+  });
+
+  it('L-f steps down on a 60 Hz display when CPU time is 14 ms (above 80 % of the budget)', () => {
+    const manager = createSkyriverTierManager(Tier.High, () => {});
+    advanceLadder(manager, 12000, () => ({ dt: 1000 / 60, cpu: 14.0 }));
+    expect(manager.stepIndex).toBeLessThan(5);
+  });
 });

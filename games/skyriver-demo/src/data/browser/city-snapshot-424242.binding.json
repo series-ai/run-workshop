@@ -2,11 +2,11 @@
   "codecVersion": 2,
   "runtime": "browser",
   "canonicalSeed": 424242,
-  "sourceManifestDigest": "e238ba9ad0e9f4ead9c77e6974565331a681009439e163a49d0bb5fb6942922d",
+  "sourceManifestDigest": "29f9f92fa9182b89d67dfdd06162496d24ad2cfc8e3fa2b7a71f5c53e785595c",
   "layoutSignature": "ed8b5c30f25d92a2912fd2a55f9b500a381c2bfed8a12e36c230066240eb4517",
   "payloadHash": "086029e7adb8d9b5395224235744e98561bad627dd50fe03311dab53495e3225",
   "payloadBytes": 13608985,
-  "payloadSha256": "e0eb10d7c992eda224b23ce3165f22c4774f6063b204250a9a8c013970378147",
-  "gzipBytes": 2013242,
-  "gzipSha256": "7ac9927896507b4bfb4b7b18220843cdea9d3258ff233db8edcc20d639d2e947"
+  "payloadSha256": "8939ffd0f1b910a768f82bccf66e524712867ffb81fc88b39620c047bb800a69",
+  "gzipBytes": 2013244,
+  "gzipSha256": "631e77e7542f69e04e0ae9698a7fd94646e1439e2ef245d7703cd44940faf55c"
 }
