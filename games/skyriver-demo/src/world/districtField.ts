@@ -47,36 +47,497 @@ export type SkyriverTerracePurposeId =
   | 'civic-plaza'
   | 'sky-garden';
 
+/** Which side of the stage below a stage sits on. */
+export type SkyriverStageOffset = 'centre' | 'corner' | 'street-edge';
+
+/** One vertical stage of a building form, listed bottom to top. */
+export interface SkyriverFormStage {
+  /** Share of the total building height. The shares of a form sum to 1. */
+  readonly heightShare: number;
+  /**
+   * Footprint scale range against the stage below. The first stage uses the lot footprint.
+   * A value above 1 is a deck that overhangs the stage below.
+   */
+  readonly footprint: readonly [number, number];
+  readonly offset: SkyriverStageOffset;
+  /** 1 = one box. 2 = two boxes side by side with a gap (twin shafts, stacks). */
+  readonly split: 1 | 2;
+}
+
+/** One building form of a district. Each district lists at least three forms. */
+export interface SkyriverBuildingForm {
+  readonly id: string;
+  /** Relative chance of this form inside its district. */
+  readonly weight: number;
+  /** Total height range of the building, metres. */
+  readonly heightM: readonly [number, number];
+  /** Stages, listed bottom to top. */
+  readonly stages: readonly SkyriverFormStage[];
+  /** Packed 0xRRGGBB wall tints for this form. */
+  readonly tints: readonly number[];
+}
+
+/** The plain data that later generators read for one district. */
+export interface SkyriverDistrictKit {
+  readonly parcel: {
+    /** Lots along one side of a 640 m macro cell. */
+    readonly lotsPerCellSide: 1 | 2 | 3 | 4;
+    /** Width of the street that bounds a macro cell, metres. */
+    readonly streetWidthM: number;
+    /** Width of the alley between two lots, metres. */
+    readonly alleyWidthM: number;
+    /** Share of the lot that the building footprint covers. The width and depth draw separately. */
+    readonly coverage: readonly [number, number];
+    /** Share of lots that are turned off the grid. */
+    readonly yawShare: number;
+  };
+  readonly massing: readonly SkyriverBuildingForm[];
+  readonly ground: {
+    /** Height of the ground deck top, metres. */
+    readonly groundDeckY: number;
+    /** Floor of the designated trench inside this district, metres. */
+    readonly trenchFloorY: number;
+    /** Width of the canal trench band, as a share of the district. */
+    readonly trenchRatio: number;
+    /** Packed 0xRRGGBB tint of the ground deck. */
+    readonly deckTint: number;
+    /** Distance between street lamps, metres. */
+    readonly lampSpacingM: number;
+    readonly lampShade: SkyriverWindowShade;
+  };
+  readonly street: {
+    readonly signDensity: number;
+    readonly signShades: readonly SkyriverWindowShade[];
+    readonly shopfrontDensity: number;
+    readonly terraceDensity: number;
+    readonly terracePurpose: SkyriverTerracePurposeId;
+    readonly searchlightDensity: number;
+  };
+  readonly air: {
+    readonly dominantShade: SkyriverWindowShade;
+    readonly windowShades: SkyriverDistrictWindowShades;
+    readonly fogTintRgb: readonly [number, number, number];
+    readonly fogDeckGain: number;
+    readonly smogScale: number;
+  };
+}
+
 export interface SkyriverDistrictArchetype {
   readonly index: number;
   readonly id: SkyriverDistrictArchetypeId;
   readonly label: string;
   readonly hue: SkyriverDistrictHue;
-  readonly dominantShade: SkyriverWindowShade;
-  readonly windowShades: SkyriverDistrictWindowShades;
-  readonly streetWidthM: number;
-  readonly groundDeckY: number;
-  readonly trenchFloorY: number;
-  readonly trenchRatio: number;
-  readonly shopfrontDensity: number;
-  readonly lowRiseMinM: number;
-  readonly lowRiseMaxM: number;
-  readonly spireShare: number;
-  readonly spireMinM: number;
-  readonly spireMaxM: number;
-  readonly signDensity: number;
-  readonly terraceDensity: number;
-  readonly searchlightDensity: number;
-  readonly primaryPurpose: SkyriverTerracePurposeId;
-  readonly interiorRowStart: number;
-  readonly interiorRowCount: number;
-  readonly fogFloorY: number;
-  readonly fogDensityLow: number;
-  readonly fogDeckGain: number;
-  readonly smogScale: number;
-  readonly fogTintRgb: readonly [number, number, number];
   readonly neighborhoodNames: readonly [string, string, string];
+  readonly kit: SkyriverDistrictKit;
 }
+
+const KIT_HEIGHT_SHARE_TOLERANCE = 1e-9;
+const KIT_HEIGHT_MIN_M = 20;
+const KIT_FOOTPRINT_MIN = 0.15;
+const KIT_FOOTPRINT_MAX = 1.6;
+const KIT_COVERAGE_MIN = 0.3;
+const KIT_STAGE_MAX = 7;
+const KIT_FORM_MIN = 3;
+const KIT_FOG_MIN = 0.5;
+const KIT_FOG_MAX = 1.5;
+const KIT_LOTS_PER_SIDE: readonly number[] = [1, 2, 3, 4];
+
+/**
+ * Checks one district kit and throws at the first broken rule. The error name holds the district
+ * id, and the form id when the rule is about one form.
+ */
+export function assertDistrictKit(kit: SkyriverDistrictKit, id: string): void {
+  if (!KIT_LOTS_PER_SIDE.includes(kit.parcel.lotsPerCellSide)) throw new Error(`SKYRIVER_DISTRICT_KIT_LOTS:${id}`);
+  if (!(kit.parcel.streetWidthM > 0)) throw new Error(`SKYRIVER_DISTRICT_KIT_STREET_WIDTH:${id}`);
+  if (!(kit.parcel.alleyWidthM >= 0)) throw new Error(`SKYRIVER_DISTRICT_KIT_ALLEY_WIDTH:${id}`);
+  if (!(kit.parcel.yawShare >= 0 && kit.parcel.yawShare <= 1)) throw new Error(`SKYRIVER_DISTRICT_KIT_YAW_SHARE:${id}`);
+  const { groundDeckY, trenchFloorY, trenchRatio } = kit.ground;
+  if (!(Number.isFinite(groundDeckY) && Number.isFinite(trenchFloorY) && trenchFloorY < groundDeckY)) {
+    throw new Error(`SKYRIVER_DISTRICT_KIT_GROUND_Y:${id}`);
+  }
+  if (!(trenchRatio >= 0 && trenchRatio <= 1)) throw new Error(`SKYRIVER_DISTRICT_KIT_TRENCH_RATIO:${id}`);
+  if (kit.massing.length < KIT_FORM_MIN) throw new Error(`SKYRIVER_DISTRICT_KIT_FORM_COUNT:${id}`);
+  for (const form of kit.massing) {
+    const name = `${id}:${form.id}`;
+    if (!(form.weight > 0)) throw new Error(`SKYRIVER_DISTRICT_KIT_WEIGHT:${name}`);
+    if (form.stages.length < 1 || form.stages.length > KIT_STAGE_MAX) {
+      throw new Error(`SKYRIVER_DISTRICT_KIT_STAGE_COUNT:${name}`);
+    }
+    const shareSum = form.stages.reduce((sum, stage) => sum + stage.heightShare, 0);
+    if (!(Math.abs(shareSum - 1) <= KIT_HEIGHT_SHARE_TOLERANCE)) {
+      throw new Error(`SKYRIVER_DISTRICT_KIT_HEIGHT_SHARE:${name}`);
+    }
+    const [minH, maxH] = form.heightM;
+    if (!(minH >= KIT_HEIGHT_MIN_M && minH <= maxH)) throw new Error(`SKYRIVER_DISTRICT_KIT_HEIGHT_RANGE:${name}`);
+    for (const stage of form.stages) {
+      const [minF, maxF] = stage.footprint;
+      if (!(minF >= KIT_FOOTPRINT_MIN && minF <= maxF && maxF <= KIT_FOOTPRINT_MAX)) {
+        throw new Error(`SKYRIVER_DISTRICT_KIT_FOOTPRINT_RANGE:${name}`);
+      }
+    }
+    if (form.tints.length === 0) throw new Error(`SKYRIVER_DISTRICT_KIT_TINTS:${name}`);
+  }
+  const [minC, maxC] = kit.parcel.coverage;
+  if (!(minC >= KIT_COVERAGE_MIN && minC <= maxC && maxC <= 1)) throw new Error(`SKYRIVER_DISTRICT_KIT_COVERAGE:${id}`);
+  const shades = kit.air.windowShades;
+  if (new Set(shades).size !== shades.length) throw new Error(`SKYRIVER_DISTRICT_KIT_WINDOW_SHADES_REPEATED:${id}`);
+  if (!shades.includes(kit.air.dominantShade)) throw new Error(`SKYRIVER_DISTRICT_KIT_DOMINANT_SHADE:${id}`);
+  for (const component of kit.air.fogTintRgb) {
+    if (!(component >= KIT_FOG_MIN && component <= KIT_FOG_MAX)) throw new Error(`SKYRIVER_DISTRICT_KIT_FOG_TINT:${id}`);
+  }
+}
+
+/** Weighted mean of the forms' mid heights, metres. */
+export function districtKitMeanHeightM(kit: SkyriverDistrictKit): number {
+  let sum = 0;
+  let weights = 0;
+  for (const form of kit.massing) {
+    sum += form.weight * (form.heightM[0] + form.heightM[1]) * 0.5;
+    weights += form.weight;
+  }
+  return sum / weights;
+}
+
+/** Weighted mean of the forms' stage counts. A split-2 stage counts once. */
+export function districtKitMeanStageCount(kit: SkyriverDistrictKit): number {
+  let sum = 0;
+  let weights = 0;
+  for (const form of kit.massing) {
+    sum += form.weight * form.stages.length;
+    weights += form.weight;
+  }
+  return sum / weights;
+}
+
+const NEON_MARKET_KIT: SkyriverDistrictKit = {
+  parcel: { lotsPerCellSide: 4, streetWidthM: 42, alleyWidthM: 14, coverage: [0.8, 0.95], yawShare: 0 },
+  massing: [
+    {
+      id: 'stacked-shop',
+      weight: 6,
+      heightM: [40, 110],
+      stages: [
+        { heightShare: 0.5, footprint: [0.8, 0.95], offset: 'corner', split: 1 },
+        { heightShare: 0.3125, footprint: [0.8, 0.95], offset: 'street-edge', split: 1 },
+        { heightShare: 0.1875, footprint: [0.8, 0.95], offset: 'corner', split: 1 },
+      ],
+      tints: [0x3a3242, 0x4b384d, 0x2c3440, 0x5c3954, 0x3f4350],
+    },
+    {
+      id: 'bazaar-slab',
+      weight: 3,
+      heightM: [30, 60],
+      stages: [{ heightShare: 1, footprint: [1, 1], offset: 'centre', split: 1 }],
+      tints: [0x41263c, 0x352339, 0x4a2b44, 0x2f2236],
+    },
+    {
+      id: 'sign-tower',
+      weight: 1,
+      heightM: [120, 260],
+      stages: [
+        { heightShare: 0.125, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.8125, footprint: [0.3, 0.45], offset: 'centre', split: 1 },
+        { heightShare: 0.0625, footprint: [1.1, 1.3], offset: 'centre', split: 1 },
+      ],
+      tints: [0x3d2a46, 0x2f2a44, 0x4c3050, 0x352640],
+    },
+  ],
+  ground: { groundDeckY: -12, trenchFloorY: -260, trenchRatio: 0.04, deckTint: 0x241a26, lampSpacingM: 28, lampShade: 'magenta' },
+  street: {
+    signDensity: 1.7,
+    signShades: ['magenta', 'rose', 'crimson', 'cyan'],
+    shopfrontDensity: 0.86,
+    terraceDensity: 1.15,
+    terracePurpose: 'night-market',
+    searchlightDensity: 0.7,
+  },
+  air: {
+    dominantShade: 'magenta',
+    windowShades: ['magenta', 'rose', 'crimson', 'cyan'] as const,
+    fogTintRgb: [1.14, 0.86, 1.08] as const,
+    fogDeckGain: 0.58,
+    smogScale: 1.15,
+  },
+};
+
+const SPIRE_CORE_KIT: SkyriverDistrictKit = {
+  parcel: { lotsPerCellSide: 2, streetWidthM: 96, alleyWidthM: 26, coverage: [0.45, 0.55], yawShare: 0.18 },
+  massing: [
+    {
+      id: 'needle',
+      weight: 3,
+      heightM: [700, 2300],
+      stages: [
+        { heightShare: 0.09375, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.3125, footprint: [0.72, 0.86], offset: 'centre', split: 1 },
+        { heightShare: 0.25, footprint: [0.72, 0.86], offset: 'centre', split: 1 },
+        { heightShare: 0.21875, footprint: [0.72, 0.86], offset: 'centre', split: 1 },
+        { heightShare: 0.125, footprint: [0.25, 0.4], offset: 'centre', split: 1 },
+      ],
+      tints: [0x738290, 0x8795a2, 0x5f6d7b, 0x99a6b2, 0x53606e],
+    },
+    {
+      id: 'twin-shaft',
+      weight: 2,
+      heightM: [500, 1400],
+      stages: [
+        { heightShare: 0.0625, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.8125, footprint: [0.7, 0.85], offset: 'centre', split: 2 },
+        { heightShare: 0.125, footprint: [0.55, 0.7], offset: 'centre', split: 1 },
+      ],
+      tints: [0x6e7f92, 0x5d6e82, 0x7e8fa3, 0x506072],
+    },
+    {
+      id: 'blade',
+      weight: 1,
+      heightM: [400, 1000],
+      stages: [
+        { heightShare: 0.125, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.875, footprint: [0.35, 0.5], offset: 'street-edge', split: 1 },
+      ],
+      tints: [0x65788c, 0x55687b, 0x748a9e, 0x4a5c6e],
+    },
+  ],
+  ground: { groundDeckY: 22, trenchFloorY: -360, trenchRatio: 0.02, deckTint: 0x282f38, lampSpacingM: 64, lampShade: 'ice-pale' },
+  street: {
+    signDensity: 0.9,
+    signShades: ['ice-pale', 'azure'],
+    shopfrontDensity: 0.36,
+    terraceDensity: 1.0,
+    terracePurpose: 'executive-lookout',
+    searchlightDensity: 1.25,
+  },
+  air: {
+    dominantShade: 'ice-pale',
+    windowShades: ['ice-pale', 'ice-steel', 'azure', 'sodium'] as const,
+    fogTintRgb: [0.84, 1.02, 1.18] as const,
+    fogDeckGain: 0.38,
+    smogScale: 0.72,
+  },
+};
+
+const FOUNDRY_DOCKS_KIT: SkyriverDistrictKit = {
+  parcel: { lotsPerCellSide: 2, streetWidthM: 76, alleyWidthM: 23, coverage: [0.85, 0.95], yawShare: 0 },
+  massing: [
+    {
+      id: 'shed',
+      weight: 4,
+      heightM: [30, 70],
+      stages: [
+        { heightShare: 0.90625, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.09375, footprint: [0.55, 0.7], offset: 'centre', split: 1 },
+      ],
+      tints: [0x4e433a, 0x5f4e40, 0x3f3934, 0x6b5642, 0x45494d],
+    },
+    {
+      id: 'stack-block',
+      weight: 2,
+      heightM: [90, 260],
+      stages: [
+        { heightShare: 0.375, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.625, footprint: [0.18, 0.28], offset: 'centre', split: 2 },
+      ],
+      tints: [0x5a4a3e, 0x4a3d34, 0x66554a, 0x3d332b],
+    },
+    {
+      id: 'gantry-tower',
+      weight: 2,
+      heightM: [140, 480],
+      stages: [
+        { heightShare: 0.5, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.3125, footprint: [0.4, 0.55], offset: 'centre', split: 1 },
+        { heightShare: 0.0625, footprint: [1.3, 1.6], offset: 'centre', split: 1 },
+        { heightShare: 0.125, footprint: [0.35, 0.5], offset: 'centre', split: 1 },
+      ],
+      tints: [0x463b35, 0x574940, 0x372f2a, 0x66543f],
+    },
+  ],
+  ground: { groundDeckY: -320, trenchFloorY: -950, trenchRatio: 0.38, deckTint: 0x24201c, lampSpacingM: 40, lampShade: 'sodium' },
+  street: {
+    signDensity: 0.72,
+    signShades: ['sodium', 'amber'],
+    shopfrontDensity: 0.48,
+    terraceDensity: 0.9,
+    terracePurpose: 'foundry-catwalk',
+    searchlightDensity: 1.1,
+  },
+  air: {
+    dominantShade: 'sodium',
+    windowShades: ['sodium', 'amber', 'sand-pale', 'violet'] as const,
+    fogTintRgb: [1.22, 0.96, 0.74] as const,
+    fogDeckGain: 0.72,
+    smogScale: 1.55,
+  },
+};
+
+const VELVET_TERRACES_KIT: SkyriverDistrictKit = {
+  parcel: { lotsPerCellSide: 3, streetWidthM: 64, alleyWidthM: 18, coverage: [0.8, 0.92], yawShare: 0 },
+  massing: [
+    {
+      id: 'ziggurat',
+      weight: 4,
+      heightM: [100, 320],
+      stages: [
+        { heightShare: 0.34375, footprint: [0.78, 0.86], offset: 'centre', split: 1 },
+        { heightShare: 0.25, footprint: [0.78, 0.86], offset: 'centre', split: 1 },
+        { heightShare: 0.1875, footprint: [0.78, 0.86], offset: 'centre', split: 1 },
+        { heightShare: 0.125, footprint: [0.78, 0.86], offset: 'centre', split: 1 },
+        { heightShare: 0.09375, footprint: [0.78, 0.86], offset: 'centre', split: 1 },
+      ],
+      tints: [0x543e49, 0x684856, 0x44363f, 0x76505e, 0x4c4752],
+    },
+    {
+      id: 'terrace-slab',
+      weight: 2,
+      heightM: [80, 220],
+      stages: [
+        { heightShare: 0.25, footprint: [0.7, 0.85], offset: 'street-edge', split: 1 },
+        { heightShare: 0.25, footprint: [0.7, 0.85], offset: 'street-edge', split: 1 },
+        { heightShare: 0.25, footprint: [0.7, 0.85], offset: 'street-edge', split: 1 },
+        { heightShare: 0.25, footprint: [0.7, 0.85], offset: 'street-edge', split: 1 },
+      ],
+      tints: [0x5b4450, 0x4a3742, 0x6e5260, 0x3f2f38],
+    },
+    {
+      id: 'club-tower',
+      weight: 2,
+      heightM: [240, 600],
+      stages: [
+        { heightShare: 0.25, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.6875, footprint: [0.5, 0.65], offset: 'centre', split: 1 },
+        { heightShare: 0.0625, footprint: [1.15, 1.35], offset: 'centre', split: 1 },
+      ],
+      tints: [0x5e4253, 0x4f3445, 0x6c4a5e, 0x3b2a3a],
+    },
+  ],
+  ground: { groundDeckY: 8, trenchFloorY: -220, trenchRatio: 0.03, deckTint: 0x241c23, lampSpacingM: 32, lampShade: 'rose' },
+  street: {
+    signDensity: 1.35,
+    signShades: ['crimson', 'rose', 'violet', 'amber'],
+    shopfrontDensity: 0.62,
+    terraceDensity: 2.2,
+    terracePurpose: 'club',
+    searchlightDensity: 0.95,
+  },
+  air: {
+    dominantShade: 'crimson',
+    windowShades: ['crimson', 'rose', 'violet', 'amber'] as const,
+    fogTintRgb: [1.18, 0.88, 0.96] as const,
+    fogDeckGain: 0.5,
+    smogScale: 1.05,
+  },
+};
+
+const CIVIC_ARCOLOGY_KIT: SkyriverDistrictKit = {
+  parcel: { lotsPerCellSide: 1, streetWidthM: 84, alleyWidthM: 0, coverage: [0.7, 0.85], yawShare: 0 },
+  massing: [
+    {
+      id: 'arcology',
+      weight: 4,
+      heightM: [400, 720],
+      stages: [
+        { heightShare: 0.375, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.4375, footprint: [0.7, 0.8], offset: 'centre', split: 1 },
+        { heightShare: 0.1875, footprint: [0.35, 0.45], offset: 'centre', split: 1 },
+      ],
+      tints: [0x7b7871, 0x8d887e, 0x686661, 0x9c9589, 0x595b5c],
+    },
+    {
+      id: 'colonnade-block',
+      weight: 2,
+      heightM: [160, 320],
+      stages: [
+        { heightShare: 0.9375, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.0625, footprint: [1.04, 1.1], offset: 'centre', split: 1 },
+      ],
+      tints: [0x6a6761, 0x7a766f, 0x5a5854, 0x8a8377],
+    },
+    {
+      id: 'pylon',
+      weight: 2,
+      heightM: [300, 600],
+      stages: [
+        { heightShare: 0.25, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.6875, footprint: [0.55, 0.7], offset: 'centre', split: 2 },
+        { heightShare: 0.0625, footprint: [0.4, 0.55], offset: 'centre', split: 1 },
+      ],
+      tints: [0x6f6b63, 0x5f5b54, 0x7d786e, 0x4f4c46],
+    },
+  ],
+  ground: { groundDeckY: 0, trenchFloorY: -260, trenchRatio: 0.02, deckTint: 0x2d2c28, lampSpacingM: 48, lampShade: 'gold' },
+  street: {
+    signDensity: 0.85,
+    signShades: ['amber', 'gold'],
+    shopfrontDensity: 0.52,
+    terraceDensity: 1.15,
+    terracePurpose: 'civic-plaza',
+    searchlightDensity: 1.8,
+  },
+  air: {
+    dominantShade: 'amber',
+    windowShades: ['amber', 'gold', 'sand-pale', 'cyan'] as const,
+    fogTintRgb: [1.08, 1.0, 0.9] as const,
+    fogDeckGain: 0.42,
+    smogScale: 0.82,
+  },
+};
+
+const SKY_GARDENS_KIT: SkyriverDistrictKit = {
+  parcel: { lotsPerCellSide: 3, streetWidthM: 70, alleyWidthM: 18, coverage: [0.45, 0.55], yawShare: 0.1 },
+  massing: [
+    {
+      id: 'garden-tower',
+      weight: 4,
+      heightM: [400, 1100],
+      stages: [
+        { heightShare: 0.125, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.375, footprint: [0.5, 0.62], offset: 'centre', split: 1 },
+        { heightShare: 0.046875, footprint: [1.35, 1.6], offset: 'street-edge', split: 1 },
+        { heightShare: 0.359375, footprint: [0.55, 0.7], offset: 'centre', split: 1 },
+        { heightShare: 0.03125, footprint: [1.25, 1.45], offset: 'street-edge', split: 1 },
+        { heightShare: 0.0625, footprint: [0.35, 0.5], offset: 'centre', split: 1 },
+      ],
+      tints: [0x586960, 0x6a7c70, 0x485850, 0x7b8c7d, 0x515f59],
+    },
+    {
+      id: 'conservatory',
+      weight: 2,
+      heightM: [40, 90],
+      stages: [
+        { heightShare: 0.75, footprint: [1, 1], offset: 'centre', split: 1 },
+        { heightShare: 0.25, footprint: [0.8, 0.9], offset: 'centre', split: 1 },
+      ],
+      tints: [0x6b8a74, 0x5f7f6a, 0x7a9b84, 0x557364],
+    },
+    {
+      id: 'vine-slab',
+      weight: 2,
+      heightM: [220, 520],
+      stages: [
+        { heightShare: 0.375, footprint: [0.45, 0.6], offset: 'street-edge', split: 1 },
+        { heightShare: 0.375, footprint: [0.45, 0.6], offset: 'street-edge', split: 1 },
+        { heightShare: 0.25, footprint: [0.45, 0.6], offset: 'street-edge', split: 1 },
+      ],
+      tints: [0x4f6b59, 0x42594b, 0x5d7a64, 0x3a4f41],
+    },
+  ],
+  ground: { groundDeckY: 14, trenchFloorY: -180, trenchRatio: 0.14, deckTint: 0x1d2823, lampSpacingM: 36, lampShade: 'emerald' },
+  street: {
+    signDensity: 0.78,
+    signShades: ['emerald', 'jade', 'chartreuse'],
+    shopfrontDensity: 0.58,
+    terraceDensity: 1.65,
+    terracePurpose: 'sky-garden',
+    searchlightDensity: 0.85,
+  },
+  air: {
+    dominantShade: 'emerald',
+    windowShades: ['emerald', 'jade', 'chartreuse', 'sand-pale'] as const,
+    fogTintRgb: [0.84, 1.12, 0.94] as const,
+    fogDeckGain: 0.44,
+    smogScale: 0.92,
+  },
+};
 
 export const SKYRIVER_DISTRICT_ARCHETYPES: readonly SkyriverDistrictArchetype[] = Object.freeze([
   Object.freeze({
@@ -84,182 +545,55 @@ export const SKYRIVER_DISTRICT_ARCHETYPES: readonly SkyriverDistrictArchetype[] 
     id: 'neon-market',
     label: 'Neon Market',
     hue: 'magenta' as const,
-    dominantShade: 'magenta' as const,
-    windowShades: Object.freeze(['magenta', 'rose', 'crimson', 'cyan'] as const),
-    streetWidthM: 42,
-    groundDeckY: -12,
-    trenchFloorY: -260,
-    trenchRatio: 0.04,
-    shopfrontDensity: 0.86,
-    lowRiseMinM: 32,
-    lowRiseMaxM: 90,
-    spireShare: 0.14,
-    spireMinM: 120,
-    spireMaxM: 440,
-    signDensity: 1.7,
-    terraceDensity: 1.15,
-    searchlightDensity: 0.7,
-    primaryPurpose: 'night-market' as const,
-    interiorRowStart: 0,
-    interiorRowCount: 2,
-    fogFloorY: -20,
-    fogDensityLow: 0.00105,
-    fogDeckGain: 0.58,
-    smogScale: 1.15,
-    fogTintRgb: Object.freeze([1.14, 0.86, 1.08] as const),
     neighborhoodNames: Object.freeze(['Kowloon Arcade', 'Lantern Alley', 'Chroma Bazaar'] as const),
+    kit: NEON_MARKET_KIT,
   }),
   Object.freeze({
     index: 1,
     id: 'spire-core',
     label: 'Spire Core',
     hue: 'cyan' as const,
-    dominantShade: 'ice-pale' as const,
-    windowShades: Object.freeze(['ice-pale', 'ice-steel', 'azure', 'sodium'] as const),
-    streetWidthM: 96,
-    groundDeckY: 22,
-    trenchFloorY: -360,
-    trenchRatio: 0.02,
-    shopfrontDensity: 0.36,
-    lowRiseMinM: 44,
-    lowRiseMaxM: 145,
-    spireShare: 0.65,
-    spireMinM: 650,
-    spireMaxM: 2350,
-    signDensity: 0.9,
-    terraceDensity: 1.0,
-    searchlightDensity: 1.25,
-    primaryPurpose: 'executive-lookout' as const,
-    interiorRowStart: 2,
-    interiorRowCount: 2,
-    fogFloorY: -120,
-    fogDensityLow: 0.00052,
-    fogDeckGain: 0.38,
-    smogScale: 0.72,
-    fogTintRgb: Object.freeze([0.84, 1.02, 1.18] as const),
     neighborhoodNames: Object.freeze(['Apex Plaza', 'Stratosphere Crown', 'Cobalt Needle'] as const),
+    kit: SPIRE_CORE_KIT,
   }),
   Object.freeze({
     index: 2,
     id: 'foundry-docks',
     label: 'Foundry Docks',
     hue: 'amber' as const,
-    dominantShade: 'sodium' as const,
-    windowShades: Object.freeze(['sodium', 'amber', 'sand-pale', 'violet'] as const),
-    streetWidthM: 76,
-    groundDeckY: -320,
-    trenchFloorY: -950,
-    trenchRatio: 0.38,
-    shopfrontDensity: 0.48,
-    lowRiseMinM: 28,
-    lowRiseMaxM: 120,
-    spireShare: 0.25,
-    spireMinM: 140,
-    spireMaxM: 540,
-    signDensity: 0.72,
-    terraceDensity: 0.9,
-    searchlightDensity: 1.1,
-    primaryPurpose: 'foundry-catwalk' as const,
-    interiorRowStart: 4,
-    interiorRowCount: 1,
-    fogFloorY: 160,
-    fogDensityLow: 0.00135,
-    fogDeckGain: 0.72,
-    smogScale: 1.55,
-    fogTintRgb: Object.freeze([1.22, 0.96, 0.74] as const),
     neighborhoodNames: Object.freeze(['Furnace Quays', 'Gantry Basin', 'Slag Canal'] as const),
+    kit: FOUNDRY_DOCKS_KIT,
   }),
   Object.freeze({
     index: 3,
     id: 'velvet-terraces',
     label: 'Velvet Terraces',
     hue: 'magenta' as const,
-    dominantShade: 'crimson' as const,
-    windowShades: Object.freeze(['crimson', 'rose', 'violet', 'amber'] as const),
-    streetWidthM: 64,
-    groundDeckY: 8,
-    trenchFloorY: -220,
-    trenchRatio: 0.03,
-    shopfrontDensity: 0.62,
-    lowRiseMinM: 36,
-    lowRiseMaxM: 130,
-    spireShare: 0.42,
-    spireMinM: 180,
-    spireMaxM: 950,
-    signDensity: 1.35,
-    terraceDensity: 2.2,
-    searchlightDensity: 0.95,
-    primaryPurpose: 'club' as const,
-    interiorRowStart: 5,
-    interiorRowCount: 1,
-    fogFloorY: 30,
-    fogDensityLow: 0.00084,
-    fogDeckGain: 0.5,
-    smogScale: 1.05,
-    fogTintRgb: Object.freeze([1.18, 0.88, 0.96] as const),
     neighborhoodNames: Object.freeze(['Velvet Promenade', 'Crimson Amphitheater', 'TwilightSteps'] as const),
+    kit: VELVET_TERRACES_KIT,
   }),
   Object.freeze({
     index: 4,
     id: 'civic-arcology',
     label: 'Civic Arcology',
     hue: 'amber' as const,
-    dominantShade: 'amber' as const,
-    windowShades: Object.freeze(['amber', 'gold', 'sand-pale', 'cyan'] as const),
-    streetWidthM: 84,
-    groundDeckY: 0,
-    trenchFloorY: -260,
-    trenchRatio: 0.02,
-    shopfrontDensity: 0.52,
-    lowRiseMinM: 45,
-    lowRiseMaxM: 165,
-    spireShare: 0.48,
-    spireMinM: 190,
-    spireMaxM: 720,
-    signDensity: 0.85,
-    terraceDensity: 1.15,
-    searchlightDensity: 1.8,
-    primaryPurpose: 'civic-plaza' as const,
-    interiorRowStart: 6,
-    interiorRowCount: 1,
-    fogFloorY: -50,
-    fogDensityLow: 0.00068,
-    fogDeckGain: 0.42,
-    smogScale: 0.82,
-    fogTintRgb: Object.freeze([1.08, 1.0, 0.9] as const),
     neighborhoodNames: Object.freeze(['Tribunal Concourse', 'Ziggurat Mile', 'Pylon Forum'] as const),
+    kit: CIVIC_ARCOLOGY_KIT,
   }),
   Object.freeze({
     index: 5,
     id: 'sky-gardens',
     label: 'Sky Gardens',
     hue: 'emerald' as const,
-    dominantShade: 'emerald' as const,
-    windowShades: Object.freeze(['emerald', 'jade', 'chartreuse', 'sand-pale'] as const),
-    streetWidthM: 70,
-    groundDeckY: 14,
-    trenchFloorY: -180,
-    trenchRatio: 0.14,
-    shopfrontDensity: 0.58,
-    lowRiseMinM: 36,
-    lowRiseMaxM: 110,
-    spireShare: 0.38,
-    spireMinM: 140,
-    spireMaxM: 780,
-    signDensity: 0.78,
-    terraceDensity: 1.65,
-    searchlightDensity: 0.85,
-    primaryPurpose: 'sky-garden' as const,
-    interiorRowStart: 7,
-    interiorRowCount: 1,
-    fogFloorY: 10,
-    fogDensityLow: 0.00072,
-    fogDeckGain: 0.44,
-    smogScale: 0.92,
-    fogTintRgb: Object.freeze([0.84, 1.12, 0.94] as const),
     neighborhoodNames: Object.freeze(['Botanical Decks', 'Emerald Canals', 'Sunlit Conservatory'] as const),
+    kit: SKY_GARDENS_KIT,
   }),
 ]);
+
+// A broken kit stops the module load here, before any generator reads it.
+for (const archetype of SKYRIVER_DISTRICT_ARCHETYPES) {
+  assertDistrictKit(archetype.kit, archetype.id);
+}
 
 export interface SkyriverDistrictBasin {
   readonly id: number;
@@ -553,7 +887,7 @@ export function deriveCityDistrictField(seed: number): SkyriverCityDistrictField
 
       const archBest = SKYRIVER_DISTRICT_ARCHETYPES[bestBasin.archetypeIndex]!;
       const archSec = SKYRIVER_DISTRICT_ARCHETYPES[secondBasin.archetypeIndex]!;
-      const trenchMix = archBest.trenchRatio * primaryWeight + archSec.trenchRatio * secondaryWeight;
+      const trenchMix = archBest.kit.ground.trenchRatio * primaryWeight + archSec.kit.ground.trenchRatio * secondaryWeight;
 
       auxRaster[base4] = Math.round(weightsScratch[4]! * 255);
       auxRaster[base4 + 1] = Math.round(weightsScratch[5]! * 255);
@@ -621,29 +955,4 @@ export function queryDistrictFieldAt(
     archetype,
     weights,
   };
-}
-
-/**
- * Samples the discrete pre-baked 256 x 256 raster cell at `(x, z)` (clamped to domain bounds),
- * or falls back to the continuous field query if exact basin weights are requested.
- */
-export function sampleCityDistrictField(
-  field: SkyriverCityDistrictField,
-  x: number,
-  z: number,
-): SkyriverDistrictQuery {
-  return queryDistrictFieldAt(field, x, z);
-}
-
-/** Reads nearest raster cell archetype index (`0..5`) directly from the 256 x 256 raster. */
-export function sampleDistrictRasterArchetype(
-  field: SkyriverCityDistrictField,
-  x: number,
-  z: number,
-): number {
-  const u = clamp01((x + DISTRICT_FIELD_HALF_EXTENT_M) / DISTRICT_FIELD_SPAN_M);
-  const v = clamp01((z + DISTRICT_FIELD_HALF_EXTENT_M) / DISTRICT_FIELD_SPAN_M);
-  const px = Math.min(field.rasterSize - 1, Math.floor(u * field.rasterSize));
-  const pz = Math.min(field.rasterSize - 1, Math.floor(v * field.rasterSize));
-  return field.archetypeRaster[pz * field.rasterSize + px]!;
 }

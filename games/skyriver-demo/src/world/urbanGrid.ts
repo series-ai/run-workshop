@@ -3,11 +3,14 @@
  *
  * Pure, GL-free, and pinned to skyMath + DeterministicRandom so both Node and browser peers derive
  * the exact same 2D metropolis across [-9600, 9600]^2 (plus outer rim taper to 10.6 km).
+ *
+ * Each parcel is one building site. Its district kit sets the lot count, the street and alley
+ * widths, the coverage, the yaw share, and the building forms. The forms and their stages are
+ * built in world/urbanMasses.ts.
  */
 import { DeterministicRandom } from '@series-inc/rundot-syncplay';
 import { CANYON_LOOP_LENGTH_M, warpCanyon, type WarpOut } from '../render/canyonWarp';
 import {
-  SKYRIVER_DISTRICT_ARCHETYPES,
   deriveCityDistrictField,
   queryDistrictFieldAt,
   type SkyriverCityDistrictField,
@@ -25,8 +28,8 @@ export const URBAN_SPATIAL_CELL_M = 256;
 
 const DECK_FLOAT_STRIDE = 6; // cx, cz, width, depth, deckY, trenchFloorY
 const DECK_UINT16_STRIDE = 2; // districtIndex, basinIndex
-const PARCEL_FLOAT_STRIDE = 9; // x, z, width, depth, groundY, height, upperHeight, spireHeight, yawRad
-const PARCEL_UINT32_STRIDE = 3; // tint, materialOwnerPacked, districtBasinPacked
+const PARCEL_FLOAT_STRIDE = 7; // x, z, width, depth, groundY, yawRad, totalHeight
+const PARCEL_UINT32_STRIDE = 4; // materialOwnerPacked, seed, districtBasinPacked, formIndex
 
 interface ChasmSegment {
   readonly ax: number;
@@ -98,7 +101,7 @@ export function isDesignatedTrenchAt(
   }
   if (field !== undefined && chasmDist >= 720) {
     const q = queryDistrictFieldAt(field, x, z);
-    const band = q.archetype.trenchRatio * 0.45;
+    const band = q.archetype.kit.ground.trenchRatio * 0.45;
     if (band > 0.025 && canalBandDistance(x, z) < band) {
       return { trench: true, kind: 'canal' };
     }
@@ -197,18 +200,24 @@ export interface SkyriverGroundDeckSpec {
   readonly basinIndex: number;
 }
 
+/** One parcel: the site of one building. Its form and stages are built in urbanMasses.ts. */
 export interface SkyriverUrbanParcelSpec {
   readonly index: number;
+  /** Parcel centre, world x and z. The stage offsets are measured from this point. */
   readonly x: number;
   readonly z: number;
+  /** Parcel footprint, metres, before the stage scales. */
   readonly width: number;
   readonly depth: number;
   readonly groundY: number;
-  readonly height: number;
-  readonly upperHeight: number;
-  readonly spireHeight: number;
+  /** Building yaw, radians. The building turns about the parcel centre. */
   readonly yawRad: number;
-  readonly tint: number;
+  /** Total building height, metres. It is never above the form's maximum. */
+  readonly height: number;
+  /** Index into the district kit's massing list. */
+  readonly formIndex: number;
+  /** 32-bit seed for the stage details of this building. */
+  readonly seed: number;
   readonly materialOwner: number;
   readonly districtIndex: number;
   readonly basinIndex: number;
@@ -230,15 +239,6 @@ export interface SkyriverUrbanGrid {
   readonly parcelUint32: Uint32Array;
 }
 
-const DISTRICT_TINTS: readonly (readonly number[])[] = Object.freeze([
-  [0x3a3242, 0x4b384d, 0x2c3440, 0x5c3954, 0x3f4350], // neon-market
-  [0x738290, 0x8795a2, 0x5f6d7b, 0x99a6b2, 0x53606e], // spire-core
-  [0x4e433a, 0x5f4e40, 0x3f3934, 0x6b5642, 0x45494d], // foundry-docks
-  [0x543e49, 0x684856, 0x44363f, 0x76505e, 0x4c4752], // velvet-terraces
-  [0x7b7871, 0x8d887e, 0x686661, 0x9c9589, 0x595b5c], // civic-arcology
-  [0x586960, 0x6a7c70, 0x485850, 0x7b8c7d, 0x515f59], // sky-gardens
-]);
-
 function align8(n: number): number {
   return (n + 7) & ~7;
 }
@@ -246,6 +246,18 @@ function align8(n: number): number {
 function hash01(n: number): number {
   const s = skyMath.sin(n * 127.1 + 311.7) * 43758.5453123;
   return s - Math.floor(s);
+}
+
+/**
+ * The tallest total height allowed at this distance from the tour chasm, metres. Planner decision,
+ * 2026-11-14: 78 m under 510 m, 150 m under 580 m, 340 m under 720 m. Past 720 m there is no limit,
+ * so tall spires only start there. The form maximum still applies on top of this.
+ */
+function chasmSafeHeightM(chasmDistM: number): number {
+  if (chasmDistM < 510) return 78;
+  if (chasmDistM < 580) return 150;
+  if (chasmDistM < 720) return 340;
+  return Infinity;
 }
 
 interface RawDeck {
@@ -259,23 +271,22 @@ interface RawDeck {
   basinIndex: number;
 }
 
-interface RawParcel {
-  x: number;
-  z: number;
-  width: number;
-  depth: number;
-  groundY: number;
-  height: number;
-  upperHeight: number;
-  spireHeight: number;
-  yawRad: number;
-  tint: number;
-  materialOwner: number;
-  districtIndex: number;
-  basinIndex: number;
-}
+type RawParcel = Omit<SkyriverUrbanParcelSpec, 'index'>;
 
 const urbanGridCache = new Map<number, SkyriverUrbanGrid>();
+
+/** Draws one index with probability proportional to its weight. */
+function drawWeightedIndex(random: DeterministicRandom, weights: readonly number[]): number {
+  let total = 0;
+  for (const weight of weights) total += weight;
+  const target = (random.nextInt(0, 999_999) / 1_000_000) * total;
+  let acc = 0;
+  for (let i = 0; i < weights.length; i += 1) {
+    acc += weights[i]!;
+    if (target < acc) return i;
+  }
+  return weights.length - 1;
+}
 
 export function deriveCityUrbanGrid(seed: number): SkyriverUrbanGrid {
   const cached = urbanGridCache.get(seed);
@@ -283,6 +294,7 @@ export function deriveCityUrbanGrid(seed: number): SkyriverUrbanGrid {
 
   const field = deriveCityDistrictField(seed);
   const random = new DeterministicRandom(seed).fork('skyriver.city.urbanGrid');
+  const unit = (): number => random.nextInt(0, 1000) / 1000;
 
   const decks: RawDeck[] = [];
   const parcels: RawParcel[] = [];
@@ -318,95 +330,79 @@ export function deriveCityUrbanGrid(seed: number): SkyriverUrbanGrid {
       return;
     }
 
+    const kit = q.archetype.kit;
+
     // Emit contiguous collidable ground deck below avenues and parcels.
     const deckSpan = cellSize - 2;
-    const deckY = q.archetype.groundDeckY;
+    const deckY = kit.ground.groundDeckY;
     decks.push({
       cx,
       cz,
       width: deckSpan,
       depth: deckSpan,
       deckY,
-      trenchFloorY: q.archetype.trenchFloorY,
+      trenchFloorY: kit.ground.trenchFloorY,
       districtIndex: q.archetypeIndex,
       basinIndex: q.basinId,
     });
 
-    // Leave open canyon margin around showcase inner walls so tour loop visibility stays dramatic.
+    // Rim cells and cells close to the tour chasm keep one lot. The other tiles get the kit's lot
+    // count, scaled to the tile size: a quarter tile gets half of it, rounded up.
     const isCloseInner = chasmDist < 510;
-    const street = q.archetype.streetWidthM;
-    const buildableSpan = Math.max(80, cellSize - street);
-    const gridN = cellSize >= 500 && !isRim && !isCloseInner ? 2 : 1;
-    const alley = gridN > 1 ? Math.min(28, Math.max(16, street * 0.34)) : 0;
-    const slotSpan = (buildableSpan - alley * (gridN - 1)) / gridN;
-    const tints = DISTRICT_TINTS[q.archetypeIndex] ?? DISTRICT_TINTS[1]!;
+    const lotsPerSide = isRim || isCloseInner
+      ? 1
+      : Math.max(1, Math.ceil((kit.parcel.lotsPerCellSide * cellSize) / URBAN_MACRO_CELL_M));
+    const buildableSpan = Math.max(80, cellSize - kit.parcel.streetWidthM);
+    const alley = kit.parcel.alleyWidthM;
+    const lotSpan = (buildableSpan - alley * (lotsPerSide - 1)) / lotsPerSide;
+    const [coverageMin, coverageMax] = kit.parcel.coverage;
 
     const distFromOrigin = skyMath.hypot(cx, cz);
     const rimAtten = isRim ? Math.max(0.35, 1 - (distFromOrigin - URBAN_GRID_HALF_EXTENT_M) / 2200) : 1;
 
-    for (let px = 0; px < gridN; px += 1) {
-      for (let pz = 0; pz < gridN; pz += 1) {
-        const slotX = gridN === 1 ? cx : cx + (px - 0.5) * (slotSpan + alley);
-        const slotZ = gridN === 1 ? cz : cz + (pz - 0.5) * (slotSpan + alley);
-        // Never build a parcel inside the chasm border buffer; push away or shrink if needed,
-        // while keeping >=1 building inside every non-trench macro cell for <= 220 m coverage.
-        const pChasm = tourChasmDistanceM(slotX, slotZ);
-        if (gridN > 1 && pChasm < 480) continue;
+    for (let px = 0; px < lotsPerSide; px += 1) {
+      for (let pz = 0; pz < lotsPerSide; pz += 1) {
+        const lotX = cx + (px - (lotsPerSide - 1) / 2) * (lotSpan + alley);
+        const lotZ = cz + (pz - (lotsPerSide - 1) / 2) * (lotSpan + alley);
+        // Never build a parcel inside the chasm border buffer; skip the lot if it is too close.
+        const pChasm = tourChasmDistanceM(lotX, lotZ);
+        if (lotsPerSide > 1 && pChasm < 480) continue;
 
-        const wRatio = 0.68 + 0.24 * (random.nextInt(0, 1000) / 1000);
-        const dRatio = 0.68 + 0.24 * (random.nextInt(0, 1000) / 1000);
-        const pw = Math.max(36, Math.min(slotSpan - 4, slotSpan * wRatio));
-        const pd = Math.max(36, Math.min(slotSpan - 4, slotSpan * dRatio));
-        const jitterX = (random.nextInt(-1000, 1000) / 1000) * Math.max(0, (slotSpan - pw) * 0.28);
-        const jitterZ = (random.nextInt(-1000, 1000) / 1000) * Math.max(0, (slotSpan - pd) * 0.28);
-        const x = slotX + jitterX;
-        const z = slotZ + jitterZ;
+        const width = lotSpan * (coverageMin + (coverageMax - coverageMin) * unit());
+        const depth = lotSpan * (coverageMin + (coverageMax - coverageMin) * unit());
+        const jitterX = (random.nextInt(-1000, 1000) / 1000) * Math.max(0, (lotSpan - width) * 0.28);
+        const jitterZ = (random.nextInt(-1000, 1000) / 1000) * Math.max(0, (lotSpan - depth) * 0.28);
+        const x = lotX + jitterX;
+        const z = lotZ + jitterZ;
 
-        const lowRoll = random.nextInt(0, 1000) / 1000;
-        const baseSpan = q.archetype.lowRiseMaxM - q.archetype.lowRiseMinM;
-        const rawBaseH = q.archetype.lowRiseMinM + lowRoll * baseSpan;
-        // Clamp ground/mid-rise near inner chasm walls so tour sky/camera clearance stays wide.
-        const maxChasmSafeH = pChasm < 510 ? 78 : pChasm < 580 ? 150 : 340;
-        const height = Math.min(maxChasmSafeH, Math.max(24, rawBaseH * (0.7 + 0.3 * rimAtten)));
+        const formIndex = drawWeightedIndex(random, kit.massing.map((form) => form.weight));
+        const form = kit.massing[formIndex]!;
+        const [minHeight, maxHeight] = form.heightM;
+        const rawHeight = minHeight + unit() * (maxHeight - minHeight);
+        const height = Math.min(
+          maxHeight,
+          chasmSafeHeightM(pChasm),
+          Math.max(24, rawHeight * (0.7 + 0.3 * rimAtten)),
+        );
 
-        let upperHeight = 0;
-        if (!isCloseInner && !isRim && (random.nextInt(0, 1000) / 1000) < 0.56) {
-          upperHeight = Math.max(28, height * (0.55 + 0.7 * (random.nextInt(0, 1000) / 1000)));
-        }
+        const yawed = unit() < kit.parcel.yawShare;
+        const yawSlot = random.nextInt(0, 3);
+        const yawRad = yawed ? ((yawSlot * 0.5 + 0.25) * Math.PI) * 0.5 : 0;
 
-        let spireHeight = 0;
-        if (
-          !isCloseInner &&
-          pChasm >= 720 &&
-          (random.nextInt(0, 1000) / 1000) < q.archetype.spireShare * (isRim ? 0.5 : 1)
-        ) {
-          const sRoll = random.nextInt(0, 1000) / 1000;
-          const spireRaw =
-            q.archetype.spireMinM + sRoll * sRoll * (q.archetype.spireMaxM - q.archetype.spireMinM);
-          spireHeight = Math.max(60, spireRaw * rimAtten - height - upperHeight);
-        }
-
-        const yawRoll = random.nextInt(0, 99);
-        const yawRad =
-          q.archetypeIndex === 1 && yawRoll < 18
-            ? ((random.nextInt(0, 3) * 0.5 + 0.25) * Math.PI) * 0.5
-            : 0;
-
-        const tint = tints[random.nextInt(0, tints.length - 1)]!;
-        const matOwner = hash01(x * 0.0173 + z * 0.00411 + 0.5 + q.archetypeIndex * 0.13);
+        const buildingSeed = random.nextUint32();
+        const materialOwner = hash01(x * 0.0173 + z * 0.00411 + 0.5 + q.archetypeIndex * 0.13);
 
         parcels.push({
           x,
           z,
-          width: pw,
-          depth: pd,
+          width,
+          depth,
           groundY: deckY,
-          height,
-          upperHeight,
-          spireHeight,
           yawRad,
-          tint,
-          materialOwner: matOwner,
+          height,
+          formIndex,
+          seed: buildingSeed,
+          materialOwner,
           districtIndex: q.archetypeIndex,
           basinIndex: q.basinId,
         });
@@ -424,11 +420,12 @@ export function deriveCityUrbanGrid(seed: number): SkyriverUrbanGrid {
 
       const chasmDist = tourChasmDistanceM(cx, cz);
       const q = queryDistrictFieldAt(field, cx, cz);
+      const trenchRatio = q.archetype.kit.ground.trenchRatio;
       const nearTrenchEdge =
         chasmDist < 840 ||
         (chasmDist >= 640 &&
-          q.archetype.trenchRatio > 0.08 &&
-          canalBandDistance(cx, cz) < q.archetype.trenchRatio * 0.45 + 0.22);
+          trenchRatio > 0.08 &&
+          canalBandDistance(cx, cz) < trenchRatio * 0.45 + 0.22);
 
       if (!isRim && nearTrenchEdge) {
         const sub = URBAN_MACRO_CELL_M * 0.5;
@@ -488,14 +485,13 @@ export function deriveCityUrbanGrid(seed: number): SkyriverUrbanGrid {
     parcelFloat64[f + 2] = p.width;
     parcelFloat64[f + 3] = p.depth;
     parcelFloat64[f + 4] = p.groundY;
-    parcelFloat64[f + 5] = p.height;
-    parcelFloat64[f + 6] = p.upperHeight;
-    parcelFloat64[f + 7] = p.spireHeight;
-    parcelFloat64[f + 8] = p.yawRad;
+    parcelFloat64[f + 5] = p.yawRad;
+    parcelFloat64[f + 6] = p.height;
     const u = i * PARCEL_UINT32_STRIDE;
-    parcelUint32[u] = p.tint >>> 0;
-    parcelUint32[u + 1] = Math.round(p.materialOwner * 1_000_000) >>> 0;
+    parcelUint32[u] = Math.round(p.materialOwner * 1_000_000) >>> 0;
+    parcelUint32[u + 1] = p.seed >>> 0;
     parcelUint32[u + 2] = ((p.districtIndex & 0xffff) | ((p.basinIndex & 0xffff) << 16)) >>> 0;
+    parcelUint32[u + 3] = p.formIndex >>> 0;
   }
 
   const grid: SkyriverUrbanGrid = Object.freeze({
@@ -544,22 +540,12 @@ export function readUrbanParcel(grid: SkyriverUrbanGrid, index: number): Skyrive
     width: grid.parcelFloat64[f + 2]!,
     depth: grid.parcelFloat64[f + 3]!,
     groundY: grid.parcelFloat64[f + 4]!,
-    height: grid.parcelFloat64[f + 5]!,
-    upperHeight: grid.parcelFloat64[f + 6]!,
-    spireHeight: grid.parcelFloat64[f + 7]!,
-    yawRad: grid.parcelFloat64[f + 8]!,
-    tint: grid.parcelUint32[u]!,
-    materialOwner: grid.parcelUint32[u + 1]! / 1_000_000,
+    yawRad: grid.parcelFloat64[f + 5]!,
+    height: grid.parcelFloat64[f + 6]!,
+    formIndex: grid.parcelUint32[u + 3]!,
+    seed: grid.parcelUint32[u + 1]!,
+    materialOwner: grid.parcelUint32[u]! / 1_000_000,
     districtIndex: packed & 0xffff,
     basinIndex: (packed >>> 16) & 0xffff,
   };
-}
-
-export function urbanGridDistrictCount(grid: SkyriverUrbanGrid): readonly number[] {
-  const counts = new Array<number>(SKYRIVER_DISTRICT_ARCHETYPES.length).fill(0);
-  for (let i = 0; i < grid.parcelCount; i += 1) {
-    const d = grid.parcelUint32[i * PARCEL_UINT32_STRIDE + 2]! & 0xffff;
-    if (d < counts.length) counts[d] = (counts[d] ?? 0) + 1;
-  }
-  return counts;
 }

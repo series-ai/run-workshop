@@ -2,7 +2,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { deriveCityLayout, presentCityLayout } from '../src/world/cityAuthority';
 import { deriveCityMasses, deriveCityTrims, type SkyriverMass } from '../src/world/cityGeometry';
 import { SKYRIVER_COMPONENT_TOWER } from '../src/world/componentKind';
-import { clearUrbanMassCacheForTests, deriveUrbanMassReport, deriveUrbanMasses } from '../src/world/urbanMasses';
+import {
+  clearUrbanMassCacheForTests, deriveUrbanBuildings, deriveUrbanMassReport, deriveUrbanMasses,
+} from '../src/world/urbanMasses';
 import { deriveCityUrbanGrid, readUrbanParcel } from '../src/world/urbanGrid';
 import { CANYON_LOOP_LENGTH_M, warpCanyon, type WarpOut } from '../src/render/canyonWarp';
 import {
@@ -61,14 +63,6 @@ const SIDE_CLEAR_SLACK_M = 1e-3;
 const FACE_TOUCH_TOLERANCE_M = 0.05;
 /** Row-to-mass agreement tolerance, metres. Float32 rounding at city scale is far below it. */
 const ROW_MATCH_TOLERANCE_M = 0.01;
-
-/**
- * A base is an urban mass that is neither a ground deck nor an upper or spire tier. Decks carry the
- * dark crown role. Upper and spire tiers are built with `stepBottom`.
- */
-function isUrbanBase(mass: SkyriverMass): boolean {
-  return mass.crownRole !== 'ordinary-dark-crown' && mass.stepBottom !== true;
-}
 
 /**
  * The uploaded box of one solid row, read from its matrix. Column 0 is the width axis scaled by the
@@ -200,7 +194,6 @@ describe('urban masses', () => {
     const avenue = rows.slice(0, BASELINE_BOX_COUNT);
     const urban = rows.slice(BASELINE_BOX_COUNT);
     expect(urban.length, 'urban row count').toBeGreaterThan(2000);
-    expect(urban.length, 'urban row count, which must be below the 8,223 before the avenue rule').toBeLessThan(8223);
     expect(urban.length, 'urban rows match deriveUrbanMasses').toBe(deriveUrbanMasses(424242).length);
 
     // A plain uniform grid over the avenue rows' ground bounds. Each avenue row is listed in every
@@ -356,10 +349,8 @@ describe('urban masses', () => {
   it('T-g: an urban base is solid for flight, by the production gap, resolve and sweep', () => {
     const urban = deriveUrbanMasses(424242);
     const query = deriveCitySolidQuery(424242);
-    const bases: number[] = [];
-    urban.forEach((mass, index) => {
-      if (isUrbanBase(mass)) bases.push(index);
-    });
+    // A base is the first box of an accepted building.
+    const bases = deriveUrbanBuildings(424242).map(building => building.boxes[0]!.massIndex);
     expect(bases.length, 'urban bases').toBeGreaterThan(1000);
 
     for (const quarter of [0.25, 0.5, 0.75]) {

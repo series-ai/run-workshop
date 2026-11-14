@@ -223,14 +223,23 @@ export const TRAFFIC_WEB_CLASS_COUNT = TRAFFIC_WEB_CLASSES.length;
  * every certified route carries at least one car — a route with no car is dark air — with the
  * remainder going to the long open-air routes, which have to read as streams.
  *
- * Urban rows take no facade route (see geometryWebCurves). With that rule, seed 424242 has 83,782
- * routes, so each route carries one car and 2,218 cars remain for the open-air routes. With the
- * facade routes, the city has 95,176 routes, and 9,176 of them would have no car.
+ * Urban rows take no facade route (see geometryWebCurves). Urban under-loops add routes, so they are
+ * thinned until the city keeps at most TRAFFIC_WEB_ROUTE_LIMIT routes (see thinUrbanUnderRoutes).
+ * For seed 424242, the thinning keeps 81,086 routes and 767 urban under-loops. Each route carries
+ * one car, and 4,914 cars remain for the open-air routes. Without the thinning the same seed has
+ * 83,782 routes and only 2,218 cars remain.
  *
  * Draw batches are unchanged: these are instances of the one impostor batch. The submitted rows do
  * rise, which is a V10 question, and this constant is the single lever for it.
  */
 export const TRAFFIC_WEB_SOURCE_COUNT = 86000;
+/**
+ * Fewest spare cars the open-air routes must get. The avenue-only city at commit 9bab0b75 has
+ * 81,086 routes for seed 424242, so it leaves 4,914 spare cars. Every seed gets this same floor.
+ */
+export const TRAFFIC_WEB_OPEN_AIR_SPARE_MIN = 4914;
+/** Most routes a city keeps. Above this, urban under-loops are removed. */
+export const TRAFFIC_WEB_ROUTE_LIMIT = TRAFFIC_WEB_SOURCE_COUNT - TRAFFIC_WEB_OPEN_AIR_SPARE_MIN;
 /**
  * Placement attempts per stratum and size class. Each attempt moves the route to the next position
  * of a low-discrepancy sequence inside the stratum and shrinks it slightly, so a dense stratum is
@@ -359,6 +368,18 @@ export interface TrafficWebCurve {
   readonly boundRadiusM: number;
   /** Number of placement attempts the stratum needed. Evidence only. */
   readonly attempt: number;
+  /**
+   * True when the loop is anchored to an urban row. Only urban `under` loops carry it, because urban
+   * facade routes are never searched. thinUrbanUnderRoutes reads it.
+   */
+  readonly urbanRow: boolean;
+}
+
+/** Route counts and urban under-loop counts before and after the thinning. */
+export interface TrafficWebThinning {
+  readonly routesBefore: number;
+  readonly urbanBefore: number;
+  readonly urbanAfter: number;
 }
 
 export interface TrafficWebModel {
@@ -374,6 +395,8 @@ export interface TrafficWebModel {
   readonly textureHeight: number;
   /** Curves per class, in class order. Evidence only. */
   readonly classCurveCounts: readonly number[];
+  /** Route counts before and after the urban thinning. Evidence only. */
+  readonly thinning: TrafficWebThinning;
   /** Fast camera reject rows: cx, cy, cz, boundRadiusM per curve. */
   readonly centreRadius: Float32Array;
   /**
@@ -801,6 +824,7 @@ interface WebCurveShape {
   readonly ry: number;
   readonly rz: number;
   readonly attempt: number;
+  readonly urbanRow?: boolean;
 }
 
 /** Builds one curve of a class. The harmonics, fork and speed follow from the radii and the seed. */
@@ -859,6 +883,7 @@ function buildWebCandidate(
       ry + hy + Math.abs(forkDy) + webClass.spreadM,
       rz + hz + Math.abs(forkDz) + webClass.spreadM),
     attempt: shape.attempt,
+    urbanRow: shape.urbanRow === true,
   });
 }
 
@@ -1217,6 +1242,7 @@ function geometryWebCurves(
                 ry: vertical,
                 rz: radius * (0.9 + 0.2 * h(2)),
                 attempt: ix * (faceSampleMax + 1) + iz,
+                urbanRow: boxIndex >= urbanFirstRow,
               }, h))) {
                 placed = true;
                 break;
@@ -1435,6 +1461,41 @@ function buildCurveReachIndex(curves: readonly TrafficWebCurve[]): {
 const webModelCache = new Map<number, TrafficWebModel>();
 
 /**
+ * Removes urban under-loops until the city keeps at most `routeLimit` routes.
+ *
+ * Only urban under-loops are removed. An avenue route is never removed. Each urban loop gets a hash
+ * of its own centre, and the loops with the lowest hashes go first, so the choice does not depend
+ * on the order of any Map. Removing a route cannot make a kept route unclear, so every kept route
+ * keeps its certificate.
+ *
+ * When the urban loops run out first, the city keeps more routes than the limit. This is not an
+ * error. The open-air routes alone can exceed the limit.
+ */
+function thinUrbanUnderRoutes(byPass: readonly (readonly TrafficWebCurve[])[], routeLimit: number): { kept: TrafficWebCurve[][]; thinning: TrafficWebThinning } {
+  let routesBefore = 0;
+  const urban: { curve: TrafficWebCurve; key: number; order: number }[] = [];
+  for (const list of byPass) {
+    for (const curve of list) {
+      if (curve.urbanRow) {
+        const key = trafficWebHash(Math.round(curve.cx * 16) * 31 + Math.round(curve.cz * 16),
+          Math.round(curve.cy * 16));
+        urban.push({ curve, key, order: routesBefore });
+      }
+      routesBefore += 1;
+    }
+  }
+  const excess = Math.min(Math.max(routesBefore - routeLimit, 0), urban.length);
+  urban.sort((a, b) => a.key - b.key || a.order - b.order);
+  const removed = new Set<TrafficWebCurve>();
+  for (let i = 0; i < excess; i += 1) removed.add(urban[i]!.curve);
+  const kept = byPass.map(list => list.filter(curve => !removed.has(curve)));
+  return {
+    kept,
+    thinning: { routesBefore, urbanBefore: urban.length, urbanAfter: urban.length - excess },
+  };
+}
+
+/**
  * Every certified city web for a seed. Cached, so the renderer, the CPU mirror and the route
  * certificate all read one model.
  */
@@ -1445,7 +1506,6 @@ export function trafficWebModel(seed: number): TrafficWebModel {
   const counters: WebSearchCounters = { tested: 0, clear: 0, probes: 0 };
   const searchIndex = buildWebSearchIndex(obstacles);
   const byPass: TrafficWebCurve[][] = [];
-  const populated = new Set<number>();
   for (let pass = 0; pass < TRAFFIC_WEB_PASSES; pass += 1) {
     const webClass = TRAFFIC_WEB_CLASSES[pass]!;
     if (webClass.source === 'geometry') {
@@ -1464,7 +1524,6 @@ export function trafficWebModel(seed: number): TrafficWebModel {
           const curve = byCell.get(cell)?.[round];
           if (curve === undefined) continue;
           list.push(curve);
-          populated.add(cell);
         }
         if (list.length > 0) byPass.push(list);
       }
@@ -1482,7 +1541,6 @@ export function trafficWebModel(seed: number): TrafficWebModel {
             const finalized = finalizeWebCurve(candidate);
             if (webMinimumSpeedBoundMps(finalized) < TRAFFIC_WEB_MIN_WORLD_SPEED_MPS) continue;
             list.push(finalized);
-            populated.add(cell);
             break;
           }
         }
@@ -1491,9 +1549,12 @@ export function trafficWebModel(seed: number): TrafficWebModel {
   }
   // Pass-major order: one route per stratum before any stratum receives a second one. A prefix of
   // the car population therefore reaches every stratum that holds a route.
+  const { kept, thinning } = thinUrbanUnderRoutes(byPass, TRAFFIC_WEB_ROUTE_LIMIT);
+  const populatedCells = new Set<number>();
+  for (const list of kept) for (const curve of list) populatedCells.add(curve.cell);
   const curves: TrafficWebCurve[] = [];
   const identified: TrafficWebCurve[][] = [];
-  for (const list of byPass) {
+  for (const list of kept) {
     const row: TrafficWebCurve[] = [];
     for (const curve of list) {
       const placed = Object.freeze({ ...curve, id: curves.length });
@@ -1567,6 +1628,7 @@ export function trafficWebModel(seed: number): TrafficWebModel {
     textureWidth: TRAFFIC_WEB_TEXTURE_WIDTH,
     textureHeight,
     classCurveCounts: Object.freeze(classCurveCounts),
+    thinning,
     centreRadius,
     slotCurves,
     slotPhases,
@@ -1576,7 +1638,7 @@ export function trafficWebModel(seed: number): TrafficWebModel {
     reachOrigin: reach.origin,
     reachStart: reach.start,
     reachItems: reach.items,
-    populatedCells: populated.size,
+    populatedCells: populatedCells.size,
     cellCount: TRAFFIC_WEB_CELL_COUNT,
     componentCount: obstacles.componentCount,
     ownerDigest: obstacles.ownerDigest,

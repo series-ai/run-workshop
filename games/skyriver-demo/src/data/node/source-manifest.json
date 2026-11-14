@@ -121,8 +121,8 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "f615c3b990d1f7a01e31efbf0dfb22321b8f368653649ab9e2160e787e9e3321",
-    "byteLength": 179753
+    "sha256": "e1a159a1297f50d48fd402717f897ff7a960531aeed656f6ba8997fe1a10d1d5",
+    "byteLength": 185764
   },
   {
     "path": "src/render/cityHologramSites.ts",
@@ -168,11 +168,6 @@
     "path": "src/render/depthFade.ts",
     "sha256": "35fde2069ec46571552ed1d7cf6bcae96700256c130aefd83dc674d3471fdeff",
     "byteLength": 25550
-  },
-  {
-    "path": "src/render/districtTexture.ts",
-    "sha256": "cfa1a96c3ae647e30b8dff8bd3c92b3f9b61f67b974533d1c02b27040cf1d791",
-    "byteLength": 2128
   },
   {
     "path": "src/render/districts.ts",
@@ -426,8 +421,8 @@
   },
   {
     "path": "src/render/trafficWebs.ts",
-    "sha256": "039f3a38226f8f7466ee88a37db1fc0a3af38797b5f2458405975d4fc28d0276",
-    "byteLength": 78919
+    "sha256": "13e3783095bc02030a814357e9655b7d7364bd786d7189d464ba1c3ec75b7d36",
+    "byteLength": 81922
   },
   {
     "path": "src/render/trafficWingStreams.ts",
@@ -516,7 +511,7 @@
   },
   {
     "path": "src/sim/module-manifest.ts",
-    "sha256": "148dbb4fbbc306d73b762bab439764f98c56bcc3ea44d1eeeb3e34f2a86bccdb",
+    "sha256": "eafd8f82dfb45ca3cc2d233237f8b32c32b095831f334d07a93462a89da50fbe",
     "byteLength": 8455
   },
   {
@@ -616,8 +611,8 @@
   },
   {
     "path": "src/world/districtField.ts",
-    "sha256": "8f015a23f30d33452c1b1e52e0569d4b356156c1826314837b346fa2f392b67f",
-    "byteLength": 22088
+    "sha256": "aee6f2480b2cdaf6dc80e9bf6f0b4d1d36589b68638b554081cad806a7917ddb",
+    "byteLength": 35334
   },
   {
     "path": "src/world/fixtureReservations.ts",
@@ -681,13 +676,13 @@
   },
   {
     "path": "src/world/urbanGrid.ts",
-    "sha256": "98d88b35b7df431602daae715b3b39a6416ffafa8c86533d7311e1cd1ce54983",
-    "byteLength": 19580
+    "sha256": "fbb161e9715e1d5d969910dcf4df271f372171d2a8e0a649758e33560d439a05",
+    "byteLength": 19218
   },
   {
     "path": "src/world/urbanMasses.ts",
-    "sha256": "b83eb14af03f77d7074ca6942623911fbb002868be128c517ab7f8b240d051a7",
-    "byteLength": 10948
+    "sha256": "3eb093c10842db199787426bafe3c2452dcfea758d0fef6d7eadd0699c7cb4e0",
+    "byteLength": 20615
   },
   {
     "path": "tools/generate-city-snapshot.cjs",

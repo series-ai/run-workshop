@@ -1,19 +1,14 @@
 /**
  * @file districtField.test.ts — Verification suite for pure 2D 6-archetype, 18-basin district field.
  */
-import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CANYON_LOOP_LENGTH_M, warpCanyon } from '../src/render/canyonWarp';
-import { createSkyriverDistrictDataTexture } from '../src/render/districtTexture';
 import {
-  DISTRICT_FIELD_HALF_EXTENT_M,
   DISTRICT_FIELD_RASTER_SIZE,
   SKYRIVER_DISTRICT_ARCHETYPES,
   SKYRIVER_DISTRICT_BASIN_COUNT,
   deriveCityDistrictField,
   queryDistrictFieldAt,
-  sampleCityDistrictField,
-  sampleDistrictRasterArchetype,
 } from '../src/world/districtField';
 
 describe('T1 pure 2D multi-district basin field', () => {
@@ -52,7 +47,7 @@ describe('T1 pure 2D multi-district basin field', () => {
     const other = deriveCityDistrictField(1337);
     expect(a).toBe(b);
     expect(a.basins).not.toEqual(other.basins);
-    expect(sampleCityDistrictField(a, 3400, -5200)).toEqual(sampleCityDistrictField(b, 3400, -5200));
+    expect(queryDistrictFieldAt(a, 3400, -5200)).toEqual(queryDistrictFieldAt(b, 3400, -5200));
   });
 
   it('maintains partition-of-unity weights and domain-bounds coverage on the RGBA8 raster', () => {
@@ -69,23 +64,9 @@ describe('T1 pure 2D multi-district basin field', () => {
       expect(sum).toBeGreaterThanOrEqual(253);
       expect(sum).toBeLessThanOrEqual(257);
     }
-    const corner = sampleDistrictRasterArchetype(field, -DISTRICT_FIELD_HALF_EXTENT_M, DISTRICT_FIELD_HALF_EXTENT_M);
+    // The top-left corner of the domain (min x, max z) is the last raster row, first column.
+    const corner = field.archetypeRaster[(DISTRICT_FIELD_RASTER_SIZE - 1) * DISTRICT_FIELD_RASTER_SIZE]!;
     expect(corner).toBeGreaterThanOrEqual(0);
     expect(corner).toBeLessThan(6);
-  });
-
-  it('wraps the raster cleanly into LinearFilter Three DataTextures in render-only districtTexture', () => {
-    const field = deriveCityDistrictField(424242);
-    const texBundle = createSkyriverDistrictDataTexture(field);
-    try {
-      expect(texBundle.mapTexture).toBeInstanceOf(THREE.DataTexture);
-      expect(texBundle.auxTexture).toBeInstanceOf(THREE.DataTexture);
-      expect(texBundle.mapTexture.minFilter).toBe(THREE.LinearFilter);
-      expect(texBundle.mapTexture.magFilter).toBe(THREE.LinearFilter);
-      expect(texBundle.mapTexture.image.width).toBe(256);
-      expect(texBundle.mapTexture.image.height).toBe(256);
-    } finally {
-      texBundle.dispose();
-    }
   });
 });

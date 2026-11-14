@@ -276,6 +276,8 @@ float boxSurfaceDiffuse( vec3 surfaceNormal ) {
 `;
 
 const TOWER_VERTEX = /* glsl */ `
+// Roof depth step per level, in clip z per unit w. Six steps of a 24-bit depth buffer.
+const float ROOF_DEPTH_BIAS = 6.0 / 16777216.0;
 attribute float aSeed;
 attribute vec3 aTint;
 attribute vec3 aSize;   // width, height, depth in metres
@@ -305,6 +307,7 @@ flat varying vec4 vWindowCell;
 flat varying vec4 vWindowPane;
 flat varying float vEmissionAllowed;
 flat varying vec4 vNameBay;
+varying float vMassHeight; // whole mass height, metres (aSize.y)
 
 ${BOX_SURFACE_VARYINGS_GLSL}
 
@@ -342,6 +345,7 @@ ${BOX_SURFACE_VERTEX_GLSL}
 
   vSeed = aSeed;
   vTint = aTint;
+  vMassHeight = aSize.y;
   vBuilding = aBuilding;
   vStepEdges = aStepEdges;
   vDistrict = aDistrict;
@@ -353,7 +357,9 @@ ${BOX_SURFACE_VERTEX_GLSL}
   vWindowCell = windowCellProfile(ownerQ);
   vWindowPane = windowPaneProfile(ownerQ);
 
-  vec4 world = modelMatrix * instanceMatrix * vec4( transformed, 1.0 );
+  // No world-space lift. Roof levels are a depth-only bias, applied after the projection below.
+  vec4 objectPos = instanceMatrix * vec4( transformed, 1.0 );
+  vec4 world = modelMatrix * objectPos;
   vWorldPos = world.xyz;
   // T6R-2: graded on world altitude, not per box — walls now run down into the void, and setback
   // tiers and crowns must share one lit-floor profile with the slab they belong to.
@@ -363,9 +369,14 @@ ${BOX_SURFACE_VERTEX_GLSL}
   vec3 tangentObject = ax > 0.5 ? vec3( 0.0, 0.0, 1.0 ) : vec3( 1.0, 0.0, 0.0 );
   vTangentW = normalize( mat3( modelMatrix ) * ( mat3( instanceMatrix ) * tangentObject ) );
 
-  vec4 mvPosition = modelViewMatrix * ( instanceMatrix * vec4( transformed, 1.0 ) );
+  vec4 mvPosition = modelViewMatrix * objectPos;
   #include <fog_vertex>
   gl_Position = projectionMatrix * mvPosition;
+  // Roof depth bias. Only top-face vertices (normal up) move, and only in clip depth. The screen
+  // position stays the same. The level is 0 to 7 per mass, from its seed, so each roof gets its own
+  // depth step. ROOF_DEPTH_BIAS is one level step in clip z per unit w. Side and bottom faces keep z.
+  float roofLevel = floor( 8.0 * fract( aSeed * 17.71 ) );
+  gl_Position.z -= step( 0.5, n.y ) * ( roofLevel + 1.0 ) * ROOF_DEPTH_BIAS * gl_Position.w;
 }
 `;
 
@@ -406,6 +417,7 @@ flat varying vec4 vWindowCell;
 flat varying vec4 vWindowPane;
 flat varying float vEmissionAllowed;
 flat varying vec4 vNameBay;
+varying float vMassHeight;
 
 // --- T7-4 interior mapping ------------------------------------------------------------------------
 // Every window cell is a box room [0,1]^3 (x across, y up, z depth from the glass). The view ray is
@@ -579,6 +591,48 @@ float windowSdf( vec2 cellLocal, float ribbon ) {
   return length( max( d, 0.0 ) ) + min( max( d.x, d.y ), 0.0 ) - radius;
 }
 
+// Projected-size fade for roof panel detail. Detail below about 1.5 px is the plain roof field.
+float roofDetailFade( float sizePixels ) {
+  return smoothstep( 1.5, 2.5, sizePixels );
+}
+
+// Procedural roof albedo. A per-building value and hue shift, a lighter parapet rim, a panel grid
+// whose seams and tile tone fade out when they are under about 1.5 px, and darker mechanical pads.
+// Hash and step math only: no texture fetch and no loop.
+vec3 roofAlbedo( vec2 surf, vec2 halfSize, vec3 tint, float seed, float building, float viewDepth, float projScale, float level ) {
+  float valueSeed = skyHash11( seed * 91.7 + building * 13.1 );
+  float hueSeed = skyHash11( seed * 37.3 + building * 7.9 );
+  vec3 hueShift = vec3( 1.0 + 0.12 * ( hueSeed - 0.5 ), 1.0 + 0.12 * ( fract( hueSeed * 3.7 ) - 0.5 ), 1.0 + 0.12 * ( fract( hueSeed * 7.3 ) - 0.5 ) );
+  vec3 field = tint * level * ( 0.72 + 0.56 * valueSeed ) * hueShift;
+  // Parapet rim: a coping about 2.5 m wide along each roof edge.
+  float edgeM = min( halfSize.x - abs( surf.x ), halfSize.y - abs( surf.y ) );
+  float rim = 1.0 - smoothstep( 1.8, 2.6, edgeM );
+  // Panel grid: tiles of 6 to 14 m, with 0.25 m seams.
+  float tileM = 6.0 + 8.0 * skyHash11( seed * 19.1 + building * 3.3 );
+  vec2 tileUv = ( surf + halfSize + vec2( valueSeed, hueSeed ) * tileM ) / tileM;
+  vec2 tileFrac = fract( tileUv );
+  vec2 seamDistM = min( tileFrac, 1.0 - tileFrac ) * tileM;
+  float seamWidthM = 0.25;
+  float pixelsPerM = projScale / max( viewDepth, 1.0 );
+  float seamPixels = seamWidthM * pixelsPerM;
+  float seam = ( 1.0 - smoothstep( 0.0, seamWidthM, min( seamDistM.x, seamDistM.y ) ) ) * roofDetailFade( seamPixels );
+  // Tile tone fades with the tile's projected size, so a sub-pixel tile reads as the plain field.
+  float tileFade = roofDetailFade( tileM * pixelsPerM );
+  float tileTone = mix( 1.0, 0.9 + 0.2 * skyHash12( floor( tileUv ) + vec2( seed * 17.0 ) ), tileFade );
+  // Mechanical pads: about one 30 m cell in three holds a darker rectangle, 5 to 12 m wide.
+  vec2 padCell = floor( ( surf + halfSize ) / 30.0 );
+  float padHash = skyHash12( padCell * vec2( 1.7, 2.3 ) + vec2( seed * 71.0 + building * 0.37 ) );
+  vec2 padCentre = ( padCell + 0.2 + 0.6 * vec2( fract( padHash * 13.1 ), fract( padHash * 7.7 ) ) ) * 30.0 - halfSize;
+  vec2 padHalf = vec2( 2.5 + 3.5 * fract( padHash * 5.3 ), 2.5 + 3.5 * fract( padHash * 9.1 ) );
+  // The pad edge is soft over one pixel. The pad contrast fades with the pad's own projected size.
+  vec2 padEdge = padHalf - abs( surf - padCentre );
+  float pad = step( 0.67, padHash ) * smoothstep( 0.0, 1.0 / max( pixelsPerM, 1e-5 ), padEdge.x )
+    * smoothstep( 0.0, 1.0 / max( pixelsPerM, 1e-5 ), padEdge.y );
+  float padFade = roofDetailFade( 2.0 * min( padHalf.x, padHalf.y ) * pixelsPerM );
+  float shade = tileTone * ( 1.0 - 0.3 * seam ) * mix( 1.0, 1.35, rim ) * mix( 1.0, mix( 1.0, 0.7, pad ), padFade );
+  return field * shade;
+}
+
 void main() {
   // D8: opaque fog removes distant surface detail before material work.
   #ifdef USE_FOG
@@ -604,6 +658,14 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
 
   vec2 cell = floor( cellUv );
   vec2 cellLocal = fract( cellUv );
+  // Top band: an exposed top (stepTop false) gets a window-free band, one floor high and capped at
+  // 12 percent of the mass height, and a lighter cornice stripe 0.6 m under it. Masses with a tier
+  // on top (stepTop true) keep their windows, so a stacked facade shows no belt at its joints.
+  float bandM = min( 5.0, 0.12 * 2.0 * vFaceHalf.y );
+  float exposedTop = 1.0 - step( 0.5, vStepEdges.y );
+  float topDistM = vFaceHalf.y - vSurf.y;
+  float topBand = vIsSide * exposedTop * ( 1.0 - smoothstep( bandM + 0.48, bandM + 0.6, topDistM ) );
+  float cornice = vIsSide * exposedTop * step( bandM, topDistM ) * ( 1.0 - step( bandM + 0.6, topDistM ) );
   vec4 paneProfile = vWindowPane;
   if ( ( floor( vWorldPos.y / cellSize.y ) + 0.5 ) * cellSize.y < 150.0 ) paneProfile.x = paneProfile.y;
   WindowPane pane = windowPaneGeometry( vSurf, cellSize, vFaceHalf,
@@ -613,6 +675,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   float topStepClearance = vFaceHalf.y - vSurf.y - ( 1.0 - pane.uv.y ) * pane.roomSize.y;
   if ( vIsSide > 0.5 && vStepEdges.x > 0.5 && bottomStepClearance < ${FACADE_STEP_MASK_BAND_M.toFixed(1)} ) paneStepMask = 0.0;
   if ( vIsSide > 0.5 && vStepEdges.y > 0.5 && topStepClearance < ${FACADE_STEP_MASK_BAND_M.toFixed(1)} ) paneStepMask = 0.0;
+  paneStepMask *= 1.0 - topBand;
   // Reserve the whole intersecting pane cell, including its unresolved mean.
   float nameBayInteriorMask = 1.0;
   if ( abs( vNameBay.z ) > 0.001 ) {
@@ -673,6 +736,10 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // One world light direction shades broad faces and their bevels.
   float faceShade = boxSurfaceDiffuse( surfaceNormal );
   concrete *= faceShade;
+  // Roofs take the procedural albedo instead of the flat mass tint. The sky bounce stays.
+  if ( vIsSide < 0.5 ) {
+    concrete = ( roofAlbedo( vSurf, vFaceHalf, vTint, vSeed, vBuilding, viewDepth, uProjScale, 4.0 * uConcreteLevel ) + uConcreteAmbient * skyBounce ) * faceShade;
+  }
 
   // --- T7-3 strata -----------------------------------------------------------------------------
   // LOW GRIME (< ~600 m): warm brown, stained by vertical runs of soot, ledges and AC boxes;
@@ -707,6 +774,9 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // R12: the structural bands are a darker, smoother concrete with a thin lit soffit line under each.
   float bandRow = mod( floor( pane.bayId.y + vSeed * 37.0 ), 12.0 );
   concrete *= mix( 1.0, 0.55, step( bandRow, 1.4 ) * vIsSide );
+  // Top band: a plain, slightly darker concrete. The cornice stripe under it is lighter.
+  concrete *= mix( 1.0, 0.78, topBand );
+  concrete *= mix( 1.0, 1.3, cornice );
 
   // --- wet reflection ---------------------------------------------------------------------------
   // Rain-slick facades: a grazing-angle sheen, broken into vertical runnels and heavier low down
@@ -719,6 +789,9 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // Overcast reflection is neutral. Local signs supply the colored reflection below.
   vec3 sheen = vec3( dot( uWetTint, vec3( 0.2126, 0.7152, 0.0722 ) ) * 0.12 );
   vec3 wetSheen = sheen * fresnel * ( 0.2 + 0.8 * wet ) * vIsSide * paneStepMask * ( 1.0 - 0.6 * smoothstep( 1750.0, 2250.0, vWorldPos.y ) ) * 0.45;
+
+  // Roofs: a faint reflection of the sky tint, stronger at grazing angles. Walls keep their own sheen.
+  wetSheen += uWetTint * ( 0.05 * ( 0.2 + 0.8 * fresnel ) * ( 1.0 - vIsSide ) );
 
   // T7 mass: a contact shadow along the foot of every box (under terraces, crowns, seam blocks) —
   // the deep recesses that make stacked massing read as weight, not decals.
@@ -974,12 +1047,13 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // lit panes), so the crown rim's light separates cleanly from the facade texture below it.
   float crownGap = ( 1.0 - step( 0.02, distance( vTint, uMegaTint ) ) ) * ( 1.0 - smoothstep( 50.0, 64.0, vFaceHalf.y - vSurf.y ) ) * vIsSide;
   lit *= 1.0 - crownGap;
+  lit *= 1.0 - topBand;
   float glassRaw = ( 1.0 - smoothstep( -paneAa, paneAa, sd ) ) * paneStepMask;
   float interiorDepthMix = interiorDepthWeight( viewDepth, uInteriorFade );
   float roomHash = skyHash12( pane.roomId * vec2( 1.7, 2.3 ) + faceOffset * 0.71 );
   float dimShare = mix( ${SKYRIVER_INTERIOR_DIM_SHARE.mid.toFixed(2)}, ${SKYRIVER_INTERIOR_DIM_SHARE.grime.toFixed(2)}, grime );
   dimShare = mix( dimShare, ${SKYRIVER_INTERIOR_DIM_SHARE.pristine.toFixed(2)}, pristine );
-  float dim = ( 1.0 - lit ) * step( 1.0 - dimShare, skyHash11( roomHash * 53.0 + 11.0 ) );
+  float dim = ( 1.0 - lit ) * step( 1.0 - dimShare, skyHash11( roomHash * 53.0 + 11.0 ) ) * ( 1.0 - topBand );
   float screen = step( 0.7, skyHash11( roomHash * 19.0 ) );
   float screenActive = screen * ( 1.0 - grime ) * ( 1.0 - pristine );
 
@@ -991,14 +1065,16 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   float F = clamp( S * furnitureDepthMix * furniturePixelMix, 0.0, 1.0 );
   float fRatio = F / max( S, 1e-4 );
   // R50 skyscraper architectural archetypes: gradual 3-tier room LOD fade-in
-  float lod2ShellDepth = 1.0 - smoothstep( 0.65 * uInteriorFade.x, 1.12 * uInteriorFade.y, viewDepth );
+  // The room ramps follow the fade band. Full detail holds to the fade start. The shell silhouette
+  // reaches past the fade end, so rooms still read as rooms at flight distance.
+  float lod2ShellDepth = 1.0 - smoothstep( 0.65 * uInteriorFade.x, 2.0 * uInteriorFade.y, viewDepth );
   float lod2ShellPixels = smoothstep( 1.1, 3.2, cellPixels );
   float lod2Shell = lod2ShellDepth * lod2ShellPixels;
   S = clamp( uInteriorStrength * lod2Shell * grazingFade * vIsSide * vEmissionAllowed * nameBayInteriorMask, 0.0, 1.0 );
-  float lod1MidDepth = 1.0 - smoothstep( 0.55 * uInteriorFade.x, 0.72 * uInteriorFade.y, viewDepth );
+  float lod1MidDepth = 1.0 - smoothstep( uInteriorFade.x, 1.2 * uInteriorFade.y, viewDepth );
   float lod1MidPixels = smoothstep( 1.8, 4.4, cellPixels );
   float lod1Mid = lod1MidDepth * lod1MidPixels;
-  float lod0NearDepth = 1.0 - smoothstep( 0.35 * uInteriorFade.x, 1.15 * uInteriorFade.x, viewDepth );
+  float lod0NearDepth = 1.0 - smoothstep( uInteriorFade.x, uInteriorFade.y, viewDepth );
   float lod0NearPixels = smoothstep( 2.6, 6.8, cellPixels );
   float lod0Near = lod0NearDepth * lod0NearPixels;
   fRatio = clamp( 0.34 * lod1Mid + 0.66 * lod0Near, 0.0, 1.0 );
@@ -1094,7 +1170,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   averaged = skyriverDistrictTint( averaged, vDistrict, DISTRICT_PANE_SATURATION );
   averaged = recolourWindow(averaged, windowPaletteMean(vWindowPalette), uDistrictColour);
   // R50 skyscraper architectural archetypes: far average occupancy
-  averaged *= archFarOcc * 0.28;
+  averaged *= archFarOcc * 0.28 * ( 1.0 - topBand );
   vec3 districtAnchoredInterior = mix(
     r50InteriorNatural,
     skyriverDistrictTint( r50InteriorNatural, vDistrict, DISTRICT_PANE_SATURATION ),
@@ -1125,6 +1201,11 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     color += uEnvDistrictTint * ( uEnvScatterGain * 0.004 * fresnel * volViewRange * altDensityNorm * contactAo );
   }
   // R50 skyscraper architectural archetypes end.
+  // Aviation lights: steady red dots at the four corners of a roof on masses taller than 600 m.
+  // Only about 30 percent of such masses carry them, so they stay sparse.
+  float aviationRoof = ( 1.0 - vIsSide ) * step( 600.0, vMassHeight ) * step( 0.7, skyHash11( vBuilding * 57.1 + vSeed * 3.0 ) )
+    * ( 1.0 - smoothstep( 0.8, 1.6, length( vFaceHalf - abs( vSurf ) ) ) );
+  color += vec3( 1.0, 0.06, 0.04 ) * 2.2 * aviationRoof;
   gl_FragColor = vec4( max( color, vec3( 0.0 ) ), 1.0 );
 
 ${SKYRIVER_OUTPUT_APPLY_GLSL}
@@ -2112,6 +2193,11 @@ export class SkyriverCity {
       name: 'skyriver.city.trim',
       vertexShader: TRIM_VERTEX,
       fragmentShader: TRIM_FRAGMENT,
+      // Trim tops are coplanar with the roofs they sit on. A positive offset pushes the trim back,
+      // so the roof wins the depth test where they overlap, and the trim still shows as a ledge.
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 4,
       uniforms: {
         ...fixtureLights,
         ...volumetricEnv.uniforms,
