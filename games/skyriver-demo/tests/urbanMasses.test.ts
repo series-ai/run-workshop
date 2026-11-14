@@ -5,6 +5,12 @@ import { SKYRIVER_COMPONENT_TOWER } from '../src/world/componentKind';
 import { clearUrbanMassCacheForTests, deriveUrbanMassReport, deriveUrbanMasses } from '../src/world/urbanMasses';
 import { deriveCityUrbanGrid, readUrbanParcel } from '../src/world/urbanGrid';
 import { CANYON_LOOP_LENGTH_M, warpCanyon, type WarpOut } from '../src/render/canyonWarp';
+import {
+  TRAFFIC_WEB_SEGMENTS, TRAFFIC_WEB_SOURCE_COUNT, trafficWebModel, trafficWebSegmentBounds,
+} from '../src/render/trafficWebs';
+import { FLYER_COLLISION_RADIUS_M } from '../src/sim/systems';
+import { deriveCitySolidQuery } from '../src/world/solids';
+import type { SkyriverPoint3, SkyriverSolidComponent } from '../src/world/solidQuery';
 
 /**
  * The avenue rows before the urban rows: 22,362 prefix rows (cityTerraces.test.ts PREFIX) plus 18
@@ -45,6 +51,76 @@ function contains(box: BoxTest, px: number, py: number, pz: number): boolean {
   const across = dx * box.cos - dz * box.sin;
   const along = dx * box.sin + dz * box.cos;
   return Math.abs(across) <= box.halfWidth && Math.abs(along) <= box.halfDepth;
+}
+
+/** How far the outside probe stands from a side face, metres. */
+const OUTSIDE_PROBE_M = 30;
+/** A side counts as clear when no solid is nearer than the probe distance, minus this slack. */
+const SIDE_CLEAR_SLACK_M = 1e-3;
+/** The swept sphere must touch the face to within this distance, metres. */
+const FACE_TOUCH_TOLERANCE_M = 0.05;
+/** Row-to-mass agreement tolerance, metres. Float32 rounding at city scale is far below it. */
+const ROW_MATCH_TOLERANCE_M = 0.01;
+
+/**
+ * A base is an urban mass that is neither a ground deck nor an upper or spire tier. Decks carry the
+ * dark crown role. Upper and spire tiers are built with `stepBottom`.
+ */
+function isUrbanBase(mass: SkyriverMass): boolean {
+  return mass.crownRole !== 'ordinary-dark-crown' && mass.stepBottom !== true;
+}
+
+/**
+ * The uploaded box of one solid row, read from its matrix. Column 0 is the width axis scaled by the
+ * width. Column 2 is the depth axis scaled by the depth. Column 3 is the centre. The same matrix is
+ * what the production query collides with.
+ */
+interface BoxFrame {
+  readonly row: SkyriverSolidComponent;
+  readonly cx: number;
+  readonly cy: number;
+  readonly cz: number;
+  readonly halfW: number;
+  readonly halfD: number;
+  readonly wx: number;
+  readonly wz: number;
+  readonly dx: number;
+  readonly dz: number;
+}
+
+function boxFrame(row: SkyriverSolidComponent): BoxFrame {
+  const m = row.matrix;
+  const lenW = Math.hypot(m[0]!, m[1]!, m[2]!);
+  const lenD = Math.hypot(m[8]!, m[9]!, m[10]!);
+  return {
+    row,
+    cx: m[12]!, cy: m[13]!, cz: m[14]!,
+    halfW: lenW / 2, halfD: lenD / 2,
+    wx: m[0]! / lenW, wz: m[2]! / lenW,
+    dx: m[8]! / lenD, dz: m[10]! / lenD,
+  };
+}
+
+/** One of the four vertical side faces of a box. (nx, nz) is the outward unit normal. */
+interface FaceSide {
+  readonly nx: number;
+  readonly nz: number;
+  readonly half: number;
+}
+
+function faceSides(frame: BoxFrame): readonly FaceSide[] {
+  return [
+    { nx: frame.wx, nz: frame.wz, half: frame.halfW },
+    { nx: -frame.wx, nz: -frame.wz, half: frame.halfW },
+    { nx: frame.dx, nz: frame.dz, half: frame.halfD },
+    { nx: -frame.dx, nz: -frame.dz, half: frame.halfD },
+  ];
+}
+
+/** A point at mid height, OUTSIDE_PROBE_M out from one side face. */
+function outsidePoint(frame: BoxFrame, side: FaceSide): SkyriverPoint3 {
+  const reach = side.half + OUTSIDE_PROBE_M;
+  return { x: frame.cx + side.nx * reach, y: frame.cy, z: frame.cz + side.nz * reach };
 }
 
 describe('urban masses', () => {
@@ -183,5 +259,161 @@ describe('urban masses', () => {
 
     const report = deriveUrbanMassReport(424242);
     console.info(`T-f urban rows ${urban.length}; kept ${JSON.stringify(report.kept)}; rejected ${JSON.stringify(report.rejected)}; near ${near}`);
+  });
+
+  it('traffic covers the urban city', () => {
+    const model = trafficWebModel(424242);
+    const rows = layout.boxes;
+    const avenue = rows.slice(0, BASELINE_BOX_COUNT);
+    const urban = rows.slice(BASELINE_BOX_COUNT);
+
+    // 1. Every class with curves has a car in the web cohort. The production check reads the same
+    // quantities: the class counts and the slot list, for the first TRAFFIC_WEB_SOURCE_COUNT cars.
+    const cohortEnd = Math.min(TRAFFIC_WEB_SOURCE_COUNT, model.slotCount);
+    const cohortClasses = new Set<number>();
+    for (let slot = 0; slot < cohortEnd; slot += 1) {
+      cohortClasses.add(model.curves[model.slotCurves[slot]!]!.classIndex);
+    }
+    const unflown = model.classCurveCounts
+      .map((count, webClass) => ({ count, webClass }))
+      .filter(({ count, webClass }) => count > 0 && !cohortClasses.has(webClass))
+      .map(({ webClass }) => webClass);
+    expect(unflown, 'web classes with curves and no car in the cohort').toEqual([]);
+
+    // 2. Urban districts have traffic away from the avenue: at least 200 curve centres lie more than
+    // 2,500 m, horizontal, from every avenue row. Each row is listed in the cells its bounds touch.
+    const CELL_M = 500;
+    const NEAR_M = 2500;
+    const cellOf = (value: number): number => Math.floor(value / CELL_M);
+    const avenueCells = new Map<string, number[]>();
+    avenue.forEach((row, index) => {
+      for (let gx = cellOf(row.minX); gx <= cellOf(row.maxX); gx += 1) {
+        for (let gz = cellOf(row.minZ); gz <= cellOf(row.maxZ); gz += 1) {
+          const key = `${gx},${gz}`;
+          const list = avenueCells.get(key);
+          if (list === undefined) avenueCells.set(key, [index]);
+          else list.push(index);
+        }
+      }
+    });
+    const avenueWithin = (x: number, z: number): boolean => {
+      const reach = Math.ceil(NEAR_M / CELL_M);
+      for (let gx = cellOf(x) - reach; gx <= cellOf(x) + reach; gx += 1) {
+        for (let gz = cellOf(z) - reach; gz <= cellOf(z) + reach; gz += 1) {
+          for (const index of avenueCells.get(`${gx},${gz}`) ?? []) {
+            const row = avenue[index]!;
+            const gapX = Math.max(0, row.minX - x, x - row.maxX);
+            const gapZ = Math.max(0, row.minZ - z, z - row.maxZ);
+            if (Math.hypot(gapX, gapZ) <= NEAR_M) return true;
+          }
+        }
+      }
+      return false;
+    };
+    let farCurves = 0;
+    for (const curve of model.curves) {
+      if (!avenueWithin(curve.cx, curve.cz)) farCurves += 1;
+    }
+    expect(farCurves, 'web curves whose centre is more than 2,500 m from every avenue row').toBeGreaterThanOrEqual(200);
+
+    // 3. No arc envelope centre of any curve lies inside an urban row. This is plain AABB math on
+    // the model's own envelopes, with a 100 m grid of the urban rows.
+    const URBAN_CELL_M = 100;
+    const urbanCell = (value: number): number => Math.floor(value / URBAN_CELL_M);
+    const urbanCells = new Map<string, number[]>();
+    urban.forEach((row, index) => {
+      for (let gx = urbanCell(row.minX); gx <= urbanCell(row.maxX); gx += 1) {
+        for (let gz = urbanCell(row.minZ); gz <= urbanCell(row.maxZ); gz += 1) {
+          const key = `${gx},${gz}`;
+          const list = urbanCells.get(key);
+          if (list === undefined) urbanCells.set(key, [index]);
+          else list.push(index);
+        }
+      }
+    });
+    let samples = 0;
+    let insideUrban = 0;
+    for (const curve of model.curves) {
+      for (let segment = 0; segment < TRAFFIC_WEB_SEGMENTS; segment += 1) {
+        const bounds = trafficWebSegmentBounds(curve, segment, TRAFFIC_WEB_SEGMENTS);
+        const x = (bounds.minX + bounds.maxX) / 2;
+        const y = (bounds.minY + bounds.maxY) / 2;
+        const z = (bounds.minZ + bounds.maxZ) / 2;
+        samples += 1;
+        for (const index of urbanCells.get(`${urbanCell(x)},${urbanCell(z)}`) ?? []) {
+          const row = urban[index]!;
+          if (x >= row.minX && x <= row.maxX && y >= row.minY && y <= row.maxY && z >= row.minZ && z <= row.maxZ) {
+            insideUrban += 1;
+            break;
+          }
+        }
+      }
+    }
+    expect(samples, 'envelope centres tested').toBeGreaterThan(0);
+    expect(insideUrban, `envelope centres inside an urban row, of ${samples}`).toBe(0);
+  }, 120000);
+
+  it('T-g: an urban base is solid for flight, by the production gap, resolve and sweep', () => {
+    const urban = deriveUrbanMasses(424242);
+    const query = deriveCitySolidQuery(424242);
+    const bases: number[] = [];
+    urban.forEach((mass, index) => {
+      if (isUrbanBase(mass)) bases.push(index);
+    });
+    expect(bases.length, 'urban bases').toBeGreaterThan(1000);
+
+    for (const quarter of [0.25, 0.5, 0.75]) {
+      // Start at the quarter point of the base list. If all four sides are occupied, take the next base.
+      const start = Math.floor(bases.length * quarter);
+      let chosen: { index: number; frame: BoxFrame; side: FaceSide } | undefined;
+      let skipped = 0;
+      for (let at = start; chosen === undefined && at < bases.length; at += 1) {
+        const index = bases[at]!;
+        const frame = boxFrame(layout.boxes[BASELINE_BOX_COUNT + index]!);
+        const side = faceSides(frame).find(candidate => {
+          const p = outsidePoint(frame, candidate);
+          return query.gap(p.x, p.y, p.z) >= OUTSIDE_PROBE_M - SIDE_CLEAR_SLACK_M;
+        });
+        if (side === undefined) {
+          skipped += 1;
+          continue;
+        }
+        chosen = { index, frame, side };
+      }
+      if (chosen === undefined) throw new Error(`URBAN_NO_CLEAR_BASE:${quarter}`);
+      if (skipped > 0) console.info(`T-g ${quarter * 100}%: skipped ${skipped} base(s) with all four sides occupied`);
+
+      const { index, frame, side } = chosen;
+      const mass = urban[index]!;
+      const label = `${quarter * 100}% base, urban index ${index}`;
+
+      // The tail row is this mass, and its matrix is the box the query collides with.
+      expect(Math.abs(frame.cx - mass.x), `${label}: row x`).toBeLessThan(ROW_MATCH_TOLERANCE_M);
+      expect(Math.abs(frame.cz - mass.z), `${label}: row z`).toBeLessThan(ROW_MATCH_TOLERANCE_M);
+      expect(Math.abs(frame.cy - (mass.y0 + mass.height / 2)), `${label}: row centre height`).toBeLessThan(ROW_MATCH_TOLERANCE_M);
+      expect(Math.abs(frame.halfW - mass.width / 2), `${label}: row half width`).toBeLessThan(ROW_MATCH_TOLERANCE_M);
+      expect(Math.abs(frame.halfD - mass.depth / 2), `${label}: row half depth`).toBeLessThan(ROW_MATCH_TOLERANCE_M);
+
+      // (1) The box centre is inside a solid.
+      expect(query.gap(frame.cx, frame.cy, frame.cz), `${label}: centre is inside a solid`).toBeLessThan(0);
+
+      // (2) A point 30 m outside one side is clear: no contact, and nothing moves the probe.
+      const out = outsidePoint(frame, side);
+      const resolved: SkyriverPoint3 = { x: 0, y: 0, z: 0 };
+      expect(query.gap(out.x, out.y, out.z), `${label}: outside point is clear`).toBeGreaterThan(FLYER_COLLISION_RADIUS_M);
+      expect(query.resolve(out.x, out.y, out.z, FLYER_COLLISION_RADIUS_M, resolved), `${label}: outside point does not move`).toBe(false);
+
+      // (3) A sweep from the outside point to the centre hits this box before it reaches the centre.
+      const hit = query.sweep(out.x, out.y, out.z, frame.cx, frame.cy, frame.cz, FLYER_COLLISION_RADIUS_M);
+      if (hit === null) throw new Error(`URBAN_SWEEP_NO_HIT:${label}`);
+      expect(hit.componentId, `${label}: first hit is this box`).toBe(frame.row.id);
+      expect(hit.fraction, `${label}: hit before the centre`).toBeLessThan(1);
+      expect(hit.interior, `${label}: hit is a surface, not an interior start`).toBe(false);
+      // The sphere centre at the hit sits one radius off the face plane.
+      const faceX = frame.cx + side.nx * side.half;
+      const faceZ = frame.cz + side.nz * side.half;
+      const offFace = (hit.x - faceX) * side.nx + (hit.z - faceZ) * side.nz;
+      expect(Math.abs(offFace - FLYER_COLLISION_RADIUS_M), `${label}: sphere touches the face`).toBeLessThan(FACE_TOUCH_TOLERANCE_M);
+    }
   });
 });

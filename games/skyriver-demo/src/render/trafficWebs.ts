@@ -53,6 +53,8 @@ import { trafficMath as Math } from '../world/trafficMath';
  * both read the same Float32 values, so the two agree by construction. Keep them in step.
  */
 import { SKYRIVER_FLIGHT_BOUNDS } from '../world/flightBounds';
+import { SKYRIVER_COMPONENT_TOWER } from '../world/componentKind';
+import { deriveUrbanMasses } from '../world/urbanMasses';
 import {
   deriveTrafficCorridorObstacles,
   trafficTubeBlocker,
@@ -220,6 +222,10 @@ export const TRAFFIC_WEB_CLASS_COUNT = TRAFFIC_WEB_CLASSES.length;
  * from inside the tower forest sees only a wedge one or two hundred metres deep. It is sized so that
  * every certified route carries at least one car — a route with no car is dark air — with the
  * remainder going to the long open-air routes, which have to read as streams.
+ *
+ * Urban rows take no facade route (see geometryWebCurves). With that rule, seed 424242 has 83,782
+ * routes, so each route carries one car and 2,218 cars remain for the open-air routes. With the
+ * facade routes, the city has 95,176 routes, and 9,176 of them would have no car.
  *
  * Draw batches are unchanged: these are instances of the one impostor batch. The submitted rows do
  * rise, which is a V10 question, and this constant is the single lever for it.
@@ -1105,6 +1111,17 @@ function geometryWebCurves(
   const subCellM = webClass.subCellM ?? 320;
   const subCellLimit = webClass.subCellLimit ?? 1;
   const thinnest = webHalfWidth(classIndex, acrossLadder[acrossLadder.length - 1]!);
+  // The urban rows are the tail of the obstacle list: one tower row per urban mass, after every
+  // avenue row (deriveAvenueBoxRows). Fail loudly if that tail is not there.
+  const urbanFirstRow = obstacles.components.length - deriveUrbanMasses(seed).length;
+  if (urbanFirstRow < 0) {
+    throw new Error(`SKYRIVER_TRAFFIC_WEB_URBAN_ROWS_SHORT:${seed}:${obstacles.components.length}`);
+  }
+  for (let row = urbanFirstRow; row < obstacles.components.length; row += 1) {
+    if (obstacles.components[row]!.sourceKind !== SKYRIVER_COMPONENT_TOWER) {
+      throw new Error(`SKYRIVER_TRAFFIC_WEB_URBAN_ROW_KIND:${seed}:${row}`);
+    }
+  }
 
   const stratumCount = new Int32Array(TRAFFIC_WEB_CELL_COUNT);
   const subCells = new Map<number, number>();
@@ -1166,7 +1183,9 @@ function geometryWebCurves(
     [root, root], [root, -root], [-root, root], [-root, -root],
   ]);
 
-  for (const box of obstacles.components) {
+  for (const [boxIndex, box] of obstacles.components.entries()) {
+    // An urban row takes no facade route. Its walls still block every other route.
+    if (webClass.anchor === 'face' && boxIndex >= urbanFirstRow) continue;
     const width = box.maxX - box.minX;
     const depth = box.maxZ - box.minZ;
     const height = box.maxY - box.minY;
