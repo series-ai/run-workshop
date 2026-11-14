@@ -596,6 +596,11 @@ export interface SkyriverMass {
   readonly artBacking?: { readonly hostMassIndex: number; readonly faceId: string };
   /** The box sits at its own x and z in world space. The canyon warp does not move it. */
   readonly worldSpace?: boolean;
+  /**
+   * Urban masses only: the archetype index of the district that owns this box, from its deck or its
+   * parcel. The renderer reads it instead of a coordinate. Avenue masses leave it unset.
+   */
+  readonly urbanDistrictIndex?: number;
 }
 
 export interface SkyriverRetainedMassSupportRecord {

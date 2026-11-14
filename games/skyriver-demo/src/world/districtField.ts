@@ -7,6 +7,7 @@
 import { DeterministicRandom } from '@series-inc/rundot-syncplay';
 import { CANYON_LOOP_LENGTH_M, warpCanyon, type WarpOut } from '../render/canyonWarp';
 import { skyMath } from './pinnedMath';
+import type { SkyriverDistrictWindowShades, SkyriverWindowShade } from './windowShade';
 
 /** Half-extent of the square world domain represented in the district field raster, metres. */
 export const DISTRICT_FIELD_HALF_EXTENT_M = 11150;
@@ -28,16 +29,6 @@ export type SkyriverDistrictArchetypeId =
   | 'velvet-terraces'
   | 'civic-arcology'
   | 'sky-gardens';
-
-/** Sixteen named building window shades (four per approved hue family). */
-export type SkyriverWindowShade =
-  | 'ice-pale' | 'ice-steel' | 'azure' | 'cyan'
-  | 'magenta' | 'violet' | 'rose' | 'crimson'
-  | 'amber' | 'sodium' | 'sand-pale' | 'gold'
-  | 'emerald' | 'jade' | 'chartreuse' | 'moss-pale';
-
-export type SkyriverDistrictWindowShades =
-  readonly [SkyriverWindowShade, SkyriverWindowShade, SkyriverWindowShade, SkyriverWindowShade];
 
 export type SkyriverTerracePurposeId =
   | 'club'
@@ -245,7 +236,7 @@ const NEON_MARKET_KIT: SkyriverDistrictKit = {
   ground: { groundDeckY: -12, trenchFloorY: -260, trenchRatio: 0.04, deckTint: 0x241a26, lampSpacingM: 28, lampShade: 'magenta' },
   street: {
     signDensity: 1.7,
-    signShades: ['magenta', 'rose', 'crimson', 'cyan'],
+    signShades: ['magenta', 'rose', 'cyan'],
     shopfrontDensity: 0.86,
     terraceDensity: 1.15,
     terracePurpose: 'night-market',
@@ -253,7 +244,7 @@ const NEON_MARKET_KIT: SkyriverDistrictKit = {
   },
   air: {
     dominantShade: 'magenta',
-    windowShades: ['magenta', 'rose', 'crimson', 'cyan'] as const,
+    windowShades: ['magenta', 'rose', 'violet', 'cyan'] as const,
     fogTintRgb: [1.14, 0.86, 1.08] as const,
     fogDeckGain: 0.58,
     smogScale: 1.15,
@@ -308,8 +299,8 @@ const SPIRE_CORE_KIT: SkyriverDistrictKit = {
     searchlightDensity: 1.25,
   },
   air: {
-    dominantShade: 'ice-pale',
-    windowShades: ['ice-pale', 'ice-steel', 'azure', 'sodium'] as const,
+    dominantShade: 'ice-steel',
+    windowShades: ['ice-steel', 'ice-pale', 'azure', 'sodium'] as const,
     fogTintRgb: [0.84, 1.02, 1.18] as const,
     fogDeckGain: 0.38,
     smogScale: 0.72,
@@ -413,15 +404,15 @@ const VELVET_TERRACES_KIT: SkyriverDistrictKit = {
   ground: { groundDeckY: 8, trenchFloorY: -220, trenchRatio: 0.03, deckTint: 0x241c23, lampSpacingM: 32, lampShade: 'rose' },
   street: {
     signDensity: 1.35,
-    signShades: ['crimson', 'rose', 'violet', 'amber'],
+    signShades: ['rose', 'violet', 'amber'],
     shopfrontDensity: 0.62,
     terraceDensity: 2.2,
     terracePurpose: 'club',
     searchlightDensity: 0.95,
   },
   air: {
-    dominantShade: 'crimson',
-    windowShades: ['crimson', 'rose', 'violet', 'amber'] as const,
+    dominantShade: 'rose',
+    windowShades: ['rose', 'magenta', 'violet', 'amber'] as const,
     fogTintRgb: [1.18, 0.88, 0.96] as const,
     fogDeckGain: 0.5,
     smogScale: 1.05,
@@ -464,18 +455,18 @@ const CIVIC_ARCOLOGY_KIT: SkyriverDistrictKit = {
       tints: [0x6f6b63, 0x5f5b54, 0x7d786e, 0x4f4c46],
     },
   ],
-  ground: { groundDeckY: 0, trenchFloorY: -260, trenchRatio: 0.02, deckTint: 0x2d2c28, lampSpacingM: 48, lampShade: 'gold' },
+  ground: { groundDeckY: 0, trenchFloorY: -260, trenchRatio: 0.02, deckTint: 0x2d2c28, lampSpacingM: 48, lampShade: 'sand-pale' },
   street: {
     signDensity: 0.85,
-    signShades: ['amber', 'gold'],
+    signShades: ['amber'],
     shopfrontDensity: 0.52,
     terraceDensity: 1.15,
     terracePurpose: 'civic-plaza',
     searchlightDensity: 1.8,
   },
   air: {
-    dominantShade: 'amber',
-    windowShades: ['amber', 'gold', 'sand-pale', 'cyan'] as const,
+    dominantShade: 'sand-pale',
+    windowShades: ['sand-pale', 'amber', 'sodium', 'cyan'] as const,
     fogTintRgb: [1.08, 1.0, 0.9] as const,
     fogDeckGain: 0.42,
     smogScale: 0.82,
@@ -521,18 +512,18 @@ const SKY_GARDENS_KIT: SkyriverDistrictKit = {
       tints: [0x4f6b59, 0x42594b, 0x5d7a64, 0x3a4f41],
     },
   ],
-  ground: { groundDeckY: 14, trenchFloorY: -180, trenchRatio: 0.14, deckTint: 0x1d2823, lampSpacingM: 36, lampShade: 'emerald' },
+  ground: { groundDeckY: 14, trenchFloorY: -180, trenchRatio: 0.14, deckTint: 0x1d2823, lampSpacingM: 36, lampShade: 'teal' },
   street: {
     signDensity: 0.78,
-    signShades: ['emerald', 'jade', 'chartreuse'],
+    signShades: ['teal', 'aqua'],
     shopfrontDensity: 0.58,
     terraceDensity: 1.65,
     terracePurpose: 'sky-garden',
     searchlightDensity: 0.85,
   },
   air: {
-    dominantShade: 'emerald',
-    windowShades: ['emerald', 'jade', 'chartreuse', 'sand-pale'] as const,
+    dominantShade: 'teal',
+    windowShades: ['teal', 'aqua', 'cyan', 'sand-pale'] as const,
     fogTintRgb: [0.84, 1.12, 0.94] as const,
     fogDeckGain: 0.44,
     smogScale: 0.92,

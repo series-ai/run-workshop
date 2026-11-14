@@ -25,10 +25,11 @@ import {
 import { CANYON_LOOP_LENGTH_M, warpCanyon, type WarpOut } from './canyonWarp';
 import {
   SKYRIVER_DISTRICT_COLOUR_GLSL,
-  SKYRIVER_DISTRICT_COUNT,
   SKYRIVER_DISTRICT_DISTANCE_GRADE_GLSL,
   SKYRIVER_DISTRICT_SATURATION,
   SKYRIVER_DISTRICT_UNIT_HUE,
+  SKYRIVER_RENDER_DISTRICT_LAMP_SATURATION,
+  SKYRIVER_RENDER_DISTRICT_UNIT_HUE,
   SkyriverDistrictColourSwitch,
   deriveSkyriverDistrictModel,
   skyriverAltitudeStratumAt,
@@ -980,14 +981,9 @@ export class SkyriverSandboxCity {
     const color = new Float32Array(count * 3);
     const scale = new Float32Array(count * 3);
 
-    const districtUnitHues: THREE.Vector3[] = [];
-    const districtLampSaturations: number[] = [];
-    for (let i = 0; i < SKYRIVER_DISTRICT_COUNT; i += 1) {
-      const entry = this.districts.districts[i]!;
-      const hue = SKYRIVER_DISTRICT_UNIT_HUE[entry.primary];
-      districtUnitHues.push(new THREE.Vector3(hue[0], hue[1], hue[2]));
-      districtLampSaturations.push(entry.primary === 'amber' ? SKYRIVER_DISTRICT_SATURATION.dockLamp : 0);
-    }
+    // The same eleven renderer districts as city.ts, so the shared shader arrays have every entry.
+    const districtUnitHues = SKYRIVER_RENDER_DISTRICT_UNIT_HUE.map((hue) => new THREE.Vector3(hue[0], hue[1], hue[2]));
+    const districtLampSaturations = SKYRIVER_RENDER_DISTRICT_LAMP_SATURATION.slice();
 
     this.material = new THREE.ShaderMaterial({
       name: 'skyriver.city.sandbox',

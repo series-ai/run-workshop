@@ -24,29 +24,11 @@
  */
 import { CANYON_LOOP_LENGTH_M, unwarpCanyon, warpCanyon, type UnwarpOut, type WarpOut } from './canyonWarp';
 import { skyMath } from '../world/pinnedMath';
+import { SKYRIVER_DISTRICT_ARCHETYPES } from '../world/districtField';
+import type { SkyriverDistrictWindowShades } from '../world/windowShade';
 
 /** The three district primaries. Green is a group inside a district, never a district of its own. */
 export type SkyriverDistrictHue = 'cyan' | 'magenta' | 'amber';
-
-/**
- * The named window shades a building facade can take. The three approved hue families stay the
- * three above; a shade is one source tone inside a family, so a district can read as its own place
- * without leaving its family. `windowPalette.ts` owns the linear RGB of each shade and the row it
- * packs into; this module owns which district draws which shades.
- */
-export type SkyriverWindowShade =
-  | 'ice-pale' | 'ice-steel' | 'azure' | 'cyan' | 'aqua' | 'teal'
-  | 'magenta' | 'violet' | 'rose'
-  | 'amber' | 'sodium' | 'sand-pale';
-
-/**
- * A district's four window shades, in the order the palette's variant shares read them: the
- * dominant shade, two supporting shades of the same family, then ONE sparse cross-family contrast.
- * The first three must belong to the district's own family and the fourth must not; `windowPalette`
- * asserts both at module load, so a district that lost its identity cannot start.
- */
-export type SkyriverDistrictWindowShades =
-  readonly [SkyriverWindowShade, SkyriverWindowShade, SkyriverWindowShade, SkyriverWindowShade];
 
 export interface SkyriverDistrict {
   /** 0 .. 4, in route order. Also the shader's palette index. */
@@ -122,6 +104,7 @@ export const SKYRIVER_DISTRICT_PALETTE = Object.freeze({
   amber: 0xffb13c,
   green: 0x55ff7a,
   ice: 0xd6ecff,
+  emerald: 0x2effa0,
 });
 
 /**
@@ -244,7 +227,62 @@ export const SKYRIVER_DISTRICT_UNIT_HUE: Readonly<Record<keyof typeof SKYRIVER_D
     amber: Object.freeze(skyriverUnitHue(skyriverHexToLinear(SKYRIVER_DISTRICT_PALETTE.amber))) as SkyriverLinearRgb,
     green: Object.freeze(skyriverUnitHue(skyriverHexToLinear(SKYRIVER_DISTRICT_PALETTE.green))) as SkyriverLinearRgb,
     ice: Object.freeze(skyriverUnitHue(skyriverHexToLinear(SKYRIVER_DISTRICT_PALETTE.ice))) as SkyriverLinearRgb,
+    emerald: Object.freeze(skyriverUnitHue(skyriverHexToLinear(SKYRIVER_DISTRICT_PALETTE.emerald))) as SkyriverLinearRgb,
   });
+
+/**
+ * Small lamps take their hue only in an amber district: the dock's service lamps. Every other hue
+ * keeps its lamps neutral.
+ */
+export const SKYRIVER_LAMP_SATURATION_BY_HUE: Readonly<Record<keyof typeof SKYRIVER_DISTRICT_PALETTE, number>> =
+  Object.freeze({
+    cyan: SKYRIVER_DISTRICT_SATURATION.trimSmall,
+    magenta: SKYRIVER_DISTRICT_SATURATION.trimSmall,
+    amber: SKYRIVER_DISTRICT_SATURATION.dockLamp,
+    green: SKYRIVER_DISTRICT_SATURATION.trimSmall,
+    ice: SKYRIVER_DISTRICT_SATURATION.trimSmall,
+    emerald: SKYRIVER_DISTRICT_SATURATION.trimSmall,
+  });
+
+/** One colour district of the renderer. Its id is also its row in the shader uniform arrays. */
+export interface SkyriverRenderDistrict {
+  readonly id: number;
+  /** The palette hue. It gives the unit hue and the lamp saturation. */
+  readonly hue: keyof typeof SKYRIVER_DISTRICT_PALETTE;
+  /** The window quartet, dominant first. See SkyriverDistrictWindowShades. */
+  readonly windowShades: SkyriverDistrictWindowShades;
+}
+
+/** The first urban district id. The loop districts take the ids 0 .. SKYRIVER_DISTRICT_COUNT - 1. */
+export const SKYRIVER_URBAN_DISTRICT_ID_BASE = SKYRIVER_DISTRICT_COUNT;
+
+/**
+ * Every colour district the renderer draws: the five loop districts (ids 0 .. 4, in route order),
+ * then the six urban archetypes (ids 5 .. 10, in archetype order). The list grows only at the end.
+ * A loop id or a packed palette row never moves, so the avenue palette stays byte-identical.
+ */
+export const SKYRIVER_RENDER_DISTRICTS: readonly SkyriverRenderDistrict[] = Object.freeze([
+  ...SKYRIVER_DISTRICT_PLAN.map((plan, i) => Object.freeze({
+    id: i, hue: plan.primary, windowShades: plan.windowShades,
+  })),
+  ...SKYRIVER_DISTRICT_ARCHETYPES.map((arch) => Object.freeze({
+    id: SKYRIVER_URBAN_DISTRICT_ID_BASE + arch.index, hue: arch.hue, windowShades: arch.kit.air.windowShades,
+  })),
+]);
+SKYRIVER_RENDER_DISTRICTS.forEach((district, i) => {
+  if (district.id !== i) fail('SKYRIVER_RENDER_DISTRICT_ID_ORDER');
+});
+
+/** The number of renderer colour districts. It sizes every per-district shader array. */
+export const SKYRIVER_RENDER_DISTRICT_COUNT = SKYRIVER_RENDER_DISTRICTS.length;
+/** The unit hue of each renderer district, by id. The shader uniform carries these. */
+export const SKYRIVER_RENDER_DISTRICT_UNIT_HUE: readonly SkyriverLinearRgb[] = Object.freeze(
+  SKYRIVER_RENDER_DISTRICTS.map((district) => SKYRIVER_DISTRICT_UNIT_HUE[district.hue]),
+);
+/** The lamp saturation of each renderer district, by id. The shader uniform carries these. */
+export const SKYRIVER_RENDER_DISTRICT_LAMP_SATURATION: readonly number[] = Object.freeze(
+  SKYRIVER_RENDER_DISTRICTS.map((district) => SKYRIVER_LAMP_SATURATION_BY_HUE[district.hue]),
+);
 
 /** Ysteel from the actual vector: 0.2126*0.66 + 0.7152*0.79 + 0.0722*0.98. Never a rounded 0.776. */
 export const SKYRIVER_DISTANCE_GRADE_STEEL_Y = skyriverLinearY(SKYRIVER_DISTANCE_GRADE_STEEL);
@@ -407,6 +445,26 @@ export function skyriverDistrictAt(model: SkyriverDistrictModel, v: number): Sky
 /** The district id a shader attribute carries. Same query, one place. */
 export function skyriverDistrictIdAt(model: SkyriverDistrictModel, v: number): number {
   return skyriverDistrictAt(model, v).id;
+}
+
+/** The fields a tower instance reads to choose its district. */
+export interface SkyriverTowerDistrictSource {
+  readonly z: number;
+  readonly anchorV?: number;
+  /** Urban masses only: the archetype index of the district that owns the box. */
+  readonly urbanDistrictIndex?: number;
+}
+
+/**
+ * The renderer district id of one tower instance. An urban box takes the id of its own archetype,
+ * from its building, never from a coordinate. An avenue mass takes the loop district at its canyon
+ * anchor, as before.
+ */
+export function skyriverTowerDistrictId(model: SkyriverDistrictModel, mass: SkyriverTowerDistrictSource): number {
+  if (mass.urbanDistrictIndex === undefined) return skyriverDistrictIdAt(model, mass.anchorV ?? mass.z);
+  const id = SKYRIVER_URBAN_DISTRICT_ID_BASE + mass.urbanDistrictIndex;
+  if (SKYRIVER_RENDER_DISTRICTS[id] === undefined) fail(`SKYRIVER_URBAN_DISTRICT_INDEX:${mass.urbanDistrictIndex}`);
+  return id;
 }
 
 export function skyriverDistrictUnitHue(district: SkyriverDistrict): SkyriverLinearRgb {
@@ -1152,8 +1210,8 @@ export const SKYRIVER_DISTRICT_UNTOUCHED_TERMS: readonly {
  */
 export const SKYRIVER_DISTRICT_COLOUR_GLSL = /* glsl */ `
 uniform float uDistrictColour;                              // 0 = pre-R22 colour, 1 = districts
-uniform vec3 uDistrictUnitHue[ ${SKYRIVER_DISTRICT_COUNT} ]; // unit-luminance primary per district
-uniform float uDistrictLampSaturation[ ${SKYRIVER_DISTRICT_COUNT} ]; // small lamps: 0, dock amber
+uniform vec3 uDistrictUnitHue[ ${SKYRIVER_RENDER_DISTRICT_COUNT} ]; // unit-luminance primary per district
+uniform float uDistrictLampSaturation[ ${SKYRIVER_RENDER_DISTRICT_COUNT} ]; // small lamps: 0, dock amber
 
 #define DISTRICT_ROOM_SATURATION ${SKYRIVER_DISTRICT_SATURATION.room.toFixed(4)}
 #define DISTRICT_PANE_SATURATION ${SKYRIVER_DISTRICT_SATURATION.pane.toFixed(4)}
@@ -1167,7 +1225,7 @@ float skyriverLinearY( vec3 c ) {
 
 vec3 skyriverDistrictUnitHue( float district ) {
   vec3 hue = uDistrictUnitHue[ 0 ];
-  for ( int i = 1; i < ${SKYRIVER_DISTRICT_COUNT}; i ++ ) {
+  for ( int i = 1; i < ${SKYRIVER_RENDER_DISTRICT_COUNT}; i ++ ) {
     hue = mix( hue, uDistrictUnitHue[ i ], step( float( i ) - 0.5, district ) );
   }
   return hue;
@@ -1179,7 +1237,7 @@ vec3 skyriverDistrictUnitHue( float district ) {
  */
 float skyriverDistrictLampSaturation( float district ) {
   float saturation = uDistrictLampSaturation[ 0 ];
-  for ( int i = 1; i < ${SKYRIVER_DISTRICT_COUNT}; i ++ ) {
+  for ( int i = 1; i < ${SKYRIVER_RENDER_DISTRICT_COUNT}; i ++ ) {
     saturation = mix( saturation, uDistrictLampSaturation[ i ], step( float( i ) - 0.5, district ) );
   }
   return saturation;

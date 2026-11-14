@@ -1,6 +1,7 @@
 /** Stable building window palettes. All colours are linear and have unit luminance. */
-import { SKYRIVER_DISTRICT_PLAN } from './districts';
-import type { SkyriverDistrictHue, SkyriverWindowShade } from './districts';
+import { SKYRIVER_DISTRICT_COUNT, SKYRIVER_RENDER_DISTRICTS, type SkyriverRenderDistrict } from './districts';
+import type { SkyriverDistrictHue } from './districts';
+import type { SkyriverWindowShade } from '../world/windowShade';
 import { quantize, linearLuminance } from './structureMaterial';
 
 type Rgb = readonly [number, number, number];
@@ -58,33 +59,51 @@ const PICK_ENDS = WINDOW_PALETTE_VARIANT_SHARES.map((_, i) =>
 const SHADE_ROW = new Map<SkyriverWindowShade, number>(PALETTE_SOURCES.map((source, row) => [source.shade, row]));
 if (SHADE_ROW.size !== PALETTE_SOURCES.length) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_DUPLICATE');
 
+/** The four variant rows of one colour district, in variant-share order. */
+type DistrictShadeRows = readonly [number, number, number, number];
+
 /**
- * The four variant rows each district draws, in variant-share order. This replaces the old
- * family-block base: three districts share the cyan family, and one base per family gave all three
- * the same four rows, so they could not read as different places.
+ * The four variant rows each colour district draws, for all eleven ids: the five loop districts
+ * first (ids 0 .. 4), then the six urban archetypes (ids 5 .. 10). Each district reads its own row
+ * quartet, so three cyan districts can share a family and still differ.
  *
  * The table is checked here, once, at module load: every shade name resolves, the rows a district
- * reads are distinct, its first three carry its own family, its fourth does not, and no two
- * districts share a dominant shade. A district that lost its colour identity therefore fails to
- * start instead of drawing the wrong city.
+ * reads are distinct, and the dominant shades are unique inside each group. The loop group also
+ * keeps its family rule: its first three rows carry its own family, and its fourth does not. A
+ * district that lost its colour identity therefore fails to start instead of drawing the wrong city.
+ * The two groups are checked apart, so a loop dominant and an urban dominant may match.
  */
-const DISTRICT_SHADE_ROWS: readonly (readonly [number, number, number, number])[] =
-  Object.freeze(SKYRIVER_DISTRICT_PLAN.map((district) => {
-    const rows = district.windowShades.map((shade) => {
-      const row = SHADE_ROW.get(shade);
-      if (row === undefined) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_UNKNOWN');
-      return row;
-    });
-    if (new Set(rows).size !== rows.length) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_REPEATED');
+function shadeRowsOf(district: SkyriverRenderDistrict): DistrictShadeRows {
+  const rows = district.windowShades.map((shade) => {
+    const row = SHADE_ROW.get(shade);
+    if (row === undefined) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_UNKNOWN');
+    return row;
+  });
+  if (new Set(rows).size !== rows.length) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_REPEATED');
+  return Object.freeze([rows[0]!, rows[1]!, rows[2]!, rows[3]!] as const);
+}
+
+const LOOP_SHADE_ROWS: readonly DistrictShadeRows[] = Object.freeze(
+  SKYRIVER_RENDER_DISTRICTS.slice(0, SKYRIVER_DISTRICT_COUNT).map((district) => {
+    const rows = shadeRowsOf(district);
     for (const row of rows.slice(0, 3)) {
-      if (PALETTE_SOURCES[row]!.family !== district.primary) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_OFF_FAMILY');
+      if (PALETTE_SOURCES[row]!.family !== district.hue) throw new Error('SKYRIVER_WINDOW_PALETTE_SHADE_OFF_FAMILY');
     }
-    if (PALETTE_SOURCES[rows[3]!]!.family === district.primary) throw new Error('SKYRIVER_WINDOW_PALETTE_CONTRAST_IN_FAMILY');
-    return Object.freeze([rows[0]!, rows[1]!, rows[2]!, rows[3]!] as const);
-  }));
-if (new Set(DISTRICT_SHADE_ROWS.map((rows) => rows[0])).size !== DISTRICT_SHADE_ROWS.length) {
+    if (PALETTE_SOURCES[rows[3]!]!.family === district.hue) throw new Error('SKYRIVER_WINDOW_PALETTE_CONTRAST_IN_FAMILY');
+    return rows;
+  }),
+);
+const URBAN_SHADE_ROWS: readonly DistrictShadeRows[] = Object.freeze(
+  SKYRIVER_RENDER_DISTRICTS.slice(SKYRIVER_DISTRICT_COUNT).map(shadeRowsOf),
+);
+if (new Set(LOOP_SHADE_ROWS.map((rows) => rows[0])).size !== LOOP_SHADE_ROWS.length) {
   throw new Error('SKYRIVER_WINDOW_PALETTE_DOMINANT_SHARED');
 }
+if (new Set(URBAN_SHADE_ROWS.map((rows) => rows[0])).size !== URBAN_SHADE_ROWS.length) {
+  throw new Error('SKYRIVER_WINDOW_PALETTE_URBAN_DOMINANT_SHARED');
+}
+/** The four rows of each colour district, by id. The packed code and the shader use this table. */
+export const DISTRICT_SHADE_ROWS: readonly DistrictShadeRows[] = Object.freeze([...LOOP_SHADE_ROWS, ...URBAN_SHADE_ROWS]);
 
 export interface WindowPaletteIdentity {
   readonly ownerQ: number;

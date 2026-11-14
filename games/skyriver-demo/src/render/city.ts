@@ -123,6 +123,9 @@ import {
   SKYRIVER_DISTRICT_UNIT_HUE,
   SKYRIVER_DISTRICT_UNTOUCHED_TERMS,
   SKYRIVER_LUMA,
+  SKYRIVER_RENDER_DISTRICT_COUNT,
+  SKYRIVER_RENDER_DISTRICT_LAMP_SATURATION,
+  SKYRIVER_RENDER_DISTRICT_UNIT_HUE,
   assignSkyriverSignDistricts,
   deriveSkyriverDistrictModel,
   skyriverDistanceGradeBrightness,
@@ -137,6 +140,7 @@ import {
   skyriverLinearY,
   skyriverRecolorPreservingY,
   skyriverSignFinalEmission,
+  skyriverTowerDistrictId,
   type SkyriverDistrict,
   type SkyriverDistrictColourSwitch,
   type SkyriverDistrictModel,
@@ -276,7 +280,8 @@ float boxSurfaceDiffuse( vec3 surfaceNormal ) {
 `;
 
 const TOWER_VERTEX = /* glsl */ `
-// Roof depth step per level, in clip z per unit w. Six steps of a 24-bit depth buffer.
+// Roof depth step per level, in clip z per unit w. Six 24-bit clip steps. Window depth is z / 2 + 0.5,
+// so the stored depth moves three 24-bit steps per level.
 const float ROOF_DEPTH_BIAS = 6.0 / 16777216.0;
 attribute float aSeed;
 attribute vec3 aTint;
@@ -1875,28 +1880,19 @@ export interface SkyriverCityOptions {
 
 /**
  * The uniform block every recoloured material carries. Fresh objects per material (three compares
- * uniform objects by identity), with the switch collected so one call flips all of them.
+ * uniform objects by identity), with the switch collected so one call flips all of them. The hue and
+ * lamp arrays hold all renderer districts, loop and urban, in id order.
  */
-function districtUniformBlock(model: SkyriverDistrictModel, allowed: boolean): {
+function districtUniformBlock(allowed: boolean): {
   readonly uDistrictColour: { value: number };
   readonly uDistrictUnitHue: { value: THREE.Vector3[] };
   readonly uDistrictLampSaturation: { value: number[] };
 } {
-  const hues: THREE.Vector3[] = [];
-  const lamps: number[] = [];
-  for (let i = 0; i < SKYRIVER_DISTRICT_COUNT; i += 1) {
-    const district = model.districts[i]!;
-    const hue = SKYRIVER_DISTRICT_UNIT_HUE[district.primary];
-    hues.push(new THREE.Vector3(hue[0], hue[1], hue[2]));
-    // Only an amber district lights its small service lamps with its own hue.
-    lamps.push(district.primary === 'amber'
-      ? SKYRIVER_DISTRICT_SATURATION.dockLamp
-      : SKYRIVER_DISTRICT_SATURATION.trimSmall);
-  }
+  const hues = SKYRIVER_RENDER_DISTRICT_UNIT_HUE.map((hue) => new THREE.Vector3(hue[0], hue[1], hue[2]));
   return {
     uDistrictColour: { value: allowed ? 1 : 0 },
     uDistrictUnitHue: { value: hues },
-    uDistrictLampSaturation: { value: lamps },
+    uDistrictLampSaturation: { value: SKYRIVER_RENDER_DISTRICT_LAMP_SATURATION.slice() },
   };
 }
 
@@ -2011,7 +2007,7 @@ export class SkyriverCity {
   /** Actual drawn source populations, counted as the instance buffers are written. */
   private readonly drawnTrimsByKind = new Int32Array(SKYRIVER_TRIM_FLOOD + 1);
   private readonly drawnTrimsByDistrict = new Int32Array(SKYRIVER_DISTRICT_COUNT);
-  private readonly drawnMassesByDistrict = new Int32Array(SKYRIVER_DISTRICT_COUNT);
+  private readonly drawnMassesByDistrict = new Int32Array(SKYRIVER_RENDER_DISTRICT_COUNT);
   private readonly farCardsByDistrict = new Int32Array(SKYRIVER_DISTRICT_COUNT);
   /** Facade window cells on the drawn near-city masses: the pane and room source capacity. */
   private paneCellCapacity = 0;
@@ -2137,7 +2133,7 @@ export class SkyriverCity {
       heroUniforms.colors.push(new THREE.Color(0));
     }
     const towerGeometry = new THREE.BoxGeometry(1, 1, 1);
-    const towerDistrict = districtUniformBlock(this.districts, this.colourSwitch.allowed);
+    const towerDistrict = districtUniformBlock(this.colourSwitch.allowed);
     this.districtSwitches.push(towerDistrict.uDistrictColour);
     this.towerMaterial = new THREE.ShaderMaterial({
       name: 'skyriver.city.towers',
@@ -2187,7 +2183,7 @@ export class SkyriverCity {
 
     // --- trim -------------------------------------------------------------------------------------
     const trimGeometry = new THREE.BoxGeometry(1, 1, 1);
-    const trimDistrict = districtUniformBlock(this.districts, this.colourSwitch.allowed);
+    const trimDistrict = districtUniformBlock(this.colourSwitch.allowed);
     this.districtSwitches.push(trimDistrict.uDistrictColour);
     this.trimMaterial = new THREE.ShaderMaterial({
       name: 'skyriver.city.trim',
@@ -2223,7 +2219,7 @@ export class SkyriverCity {
     this.group.add(this.trimMesh);
 
     // --- neon signs -------------------------------------------------------------------------------
-    const signDistrict = districtUniformBlock(this.districts, this.colourSwitch.allowed);
+    const signDistrict = districtUniformBlock(this.colourSwitch.allowed);
     this.districtSwitches.push(signDistrict.uDistrictColour);
     this.signMaterial = new THREE.ShaderMaterial({
       name: 'skyriver.city.signs',
@@ -2279,7 +2275,7 @@ export class SkyriverCity {
 
     // --- R16 far-city impostor cards --------------------------------------------------------------
     this.impostorAtlas = createImpostorAtlas();
-    const impostorDistrict = districtUniformBlock(this.districts, this.colourSwitch.allowed);
+    const impostorDistrict = districtUniformBlock(this.colourSwitch.allowed);
     this.districtSwitches.push(impostorDistrict.uDistrictColour);
     this.impostorMaterial = new THREE.ShaderMaterial({
       name: 'skyriver.city.impostors',
@@ -3264,9 +3260,10 @@ export class SkyriverCity {
       emissionAllowed[i] = mass.baseRecord?.kind === 'equipment'
         || mass.supportRole !== undefined
         || mass.crownRole === 'ordinary-dark-crown' || mass.artBacking !== undefined ? 0 : 1;
-      // R22: the base building's own canyon anchor, so a slab, its tiers, its crowns and its annexes
-      // always share one district. Never the warped world z this mass is drawn at.
-      districts[i] = skyriverDistrictIdAt(this.districts, mass.anchorV ?? mass.z);
+      // R22: an avenue mass takes the loop district at its base building's canyon anchor, so a slab,
+      // its tiers, its crowns and its annexes always share one district. An urban box takes its own
+      // archetype's district, from its building. Never the warped world z this mass is drawn at.
+      districts[i] = skyriverTowerDistrictId(this.districts, mass);
       this.drawnMassesByDistrict[districts[i]!] += 1;
       if (emissionAllowed[i] === 1) {
         const sideArea = 2 * (mass.width + mass.depth) * mass.height;

@@ -335,6 +335,7 @@ function addDeckMasses(seed: number, grid: SkyriverUrbanGrid, builder: MassBuild
       materialOwner: deckSeed,
       crownRole: 'ordinary-dark-crown',
       worldSpace: true,
+      urbanDistrictIndex: deck.districtIndex,
     });
   }
 }
@@ -468,6 +469,7 @@ function addBuilding(parcelIndex: number, parcel: SkyriverUrbanParcelSpec, form:
     building: parcel.materialOwner,
     materialOwner: parcel.materialOwner,
     worldSpace: true as const,
+    urbanDistrictIndex: parcel.districtIndex,
     ...(parcel.yawRad === 0 ? {} : { yawRad: parcel.yawRad }),
   };
 

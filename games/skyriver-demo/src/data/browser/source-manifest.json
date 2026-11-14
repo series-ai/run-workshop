@@ -121,8 +121,8 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "e1a159a1297f50d48fd402717f897ff7a960531aeed656f6ba8997fe1a10d1d5",
-    "byteLength": 185764
+    "sha256": "c0da37495d49a4f504e16797607c3e0951409c5d22ba31df076bbe3ab0d63254",
+    "byteLength": 185721
   },
   {
     "path": "src/render/cityHologramSites.ts",
@@ -171,8 +171,8 @@
   },
   {
     "path": "src/render/districts.ts",
-    "sha256": "43d786ea2239cf669d41ce48ece225c3b44e3957b2bf8a2bfbb8378baeccb31e",
-    "byteLength": 55568
+    "sha256": "4b949033cb3e722c71c1ed96632efddb08c6219b9296874903ed31decc267176",
+    "byteLength": 58502
   },
   {
     "path": "src/render/facadeGeometry.ts",
@@ -276,8 +276,8 @@
   },
   {
     "path": "src/render/sandboxCity.ts",
-    "sha256": "6024a4e356dda6b364a10c3b1d1266ec19d6d90dfb88d1690ad210df7af55d69",
-    "byteLength": 40446
+    "sha256": "6a83b3302d646de953fef3f2b8a0c38f6678bb8c586a208faeeb203b3ef0caeb",
+    "byteLength": 40351
   },
   {
     "path": "src/render/scene.ts",
@@ -471,8 +471,8 @@
   },
   {
     "path": "src/render/windowPalette.ts",
-    "sha256": "56545c134027d30abd2a346f2e3403354edf6a8438ed28207fef461e9ff13e3b",
-    "byteLength": 12429
+    "sha256": "d326f1526bc6d5dab22e972988e049cb7356e7eeb64284e5b652ea5effb15c68",
+    "byteLength": 13485
   },
   {
     "path": "src/sim/bounds.ts",
@@ -511,7 +511,7 @@
   },
   {
     "path": "src/sim/module-manifest.ts",
-    "sha256": "eafd8f82dfb45ca3cc2d233237f8b32c32b095831f334d07a93462a89da50fbe",
+    "sha256": "4d070a2fc031649e95c7e8d0dc3e056c48049dcb5591463d156a680069ee0987",
     "byteLength": 8455
   },
   {
@@ -586,8 +586,8 @@
   },
   {
     "path": "src/world/cityGeometry.ts",
-    "sha256": "b68c8e24145bfc1c25c566e0c7a205c4be561be9966028335105a73247df9194",
-    "byteLength": 593098
+    "sha256": "63ef74dfa6886623a5a6245d90fe7b87f2e46ade1d9a6c086b7d10c6018d61de",
+    "byteLength": 593341
   },
   {
     "path": "src/world/cityTerraces.ts",
@@ -611,8 +611,8 @@
   },
   {
     "path": "src/world/districtField.ts",
-    "sha256": "aee6f2480b2cdaf6dc80e9bf6f0b4d1d36589b68638b554081cad806a7917ddb",
-    "byteLength": 35334
+    "sha256": "41f6a11319ddb35891bc5211aaa9caeaac5330b47343bac5a4ec4fd1ccc76af5",
+    "byteLength": 34923
   },
   {
     "path": "src/world/fixtureReservations.ts",
@@ -681,8 +681,13 @@
   },
   {
     "path": "src/world/urbanMasses.ts",
-    "sha256": "3eb093c10842db199787426bafe3c2452dcfea758d0fef6d7eadd0699c7cb4e0",
-    "byteLength": 20615
+    "sha256": "0555a94e207bf3ad8e952750af0bba7ad40b4bde46e7fd7286f4cb0a607a52b6",
+    "byteLength": 20707
+  },
+  {
+    "path": "src/world/windowShade.ts",
+    "sha256": "059b4ca6fe47dd95d5ceabf056e9981b352701dd72bba69e7e13da5c0d6f1408",
+    "byteLength": 861
   },
   {
     "path": "tools/generate-city-snapshot.cjs",
