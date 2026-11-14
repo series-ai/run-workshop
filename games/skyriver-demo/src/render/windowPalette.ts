@@ -184,40 +184,72 @@ export function recolourWindow(rgb: Rgb, unitHue: Rgb, enabled = 1): Rgb {
     rgb[1] + (y * unitHue[1] - rgb[1]) * k, rgb[2] + (y * unitHue[2] - rgb[2]) * k];
 }
 
-/** Chroma gain of a street lamp colour, from the unit primary. Capped per channel (see below). */
-const STREET_LAMP_CHROMA_GAIN = 2;
+/** A primary is pale when its linear HSV saturation, (max - min) / max, is below this value. */
+const PALE_PRIMARY_SATURATION = 0.5;
+/** Chroma scale of a pale lamp: near-white light with a small tint. */
+const LAMP_CHROMA_PALE = 0.5;
+/** Chroma scale of a deep lamp: saturated light. Used only up to LAMP_CHANNEL_FLOOR (below). */
+const LAMP_CHROMA_DEEP = 1.5;
+/** No lamp channel falls below this value at unit luminance. The scale is capped to keep it so. */
+const LAMP_CHANNEL_FLOOR = 0.05;
 
-/**
- * The street lamp colour of one shade row: linear RGB at unit luminance. The unit primary gains chroma
- * by STREET_LAMP_CHROMA_GAIN. The gain stops at the first channel that would turn negative, so the
- * colour never clips and its hue stays the row's hue (a scale about unit luminance keeps the ratio).
- */
-function shadeStreetLampRgb(shade: SkyriverWindowShade): Rgb {
-  const row = SHADE_ROW.get(shade);
-  if (row === undefined) throw new Error('SKYRIVER_STREET_LAMP_SHADE_UNKNOWN');
-  const primary = PALETTE_SOURCES[row]!.primary;
-  const y = linearLuminance(primary);
-  const unit = [primary[0] / y, primary[1] / y, primary[2] / y] as const;
-  let gain = STREET_LAMP_CHROMA_GAIN;
-  for (const u of unit) if (u < 1) gain = Math.min(gain, 1 / (1 - u));
-  const boosted = unit.map((u) => 1 + (u - 1) * gain) as [number, number, number];
-  const yb = linearLuminance(boosted);
-  if (!(yb > 0)) throw new Error('SKYRIVER_STREET_LAMP_LUMINANCE_ZERO');
-  return Object.freeze([boosted[0] / yb, boosted[1] / yb, boosted[2] / yb] as const);
+function primarySaturation(rgb: Rgb): number {
+  const max = Math.max(...rgb);
+  const min = Math.min(...rgb);
+  return max > 0 ? (max - min) / max : 0;
 }
 
 /**
- * The street lamp colour of each renderer district, by id: linear RGB at unit luminance. The avenue
- * districts (ids 0 .. 4) hold zero, because they draw no street lamps. Each urban district takes its
- * kit's lamp shade (shadeStreetLampRgb). The tower shader adds the rest of the chroma before the tone
- * curve (urbanChromaGain in city.ts).
+ * The lamp colour of one palette primary: linear RGB at unit luminance, with the primary's hue.
+ * Each channel becomes 1 + (u - 1) * s, where u is the unit channel and s the chroma scale. Scaling about
+ * unit luminance keeps every ratio of channel differences, so the hue stays exactly the primary's hue.
+ * The scale is LAMP_CHROMA_PALE for a pale primary and LAMP_CHROMA_DEEP for a deep one. The deep scale
+ * is capped so that no channel falls below LAMP_CHANNEL_FLOOR. Nothing is clamped to zero.
+ */
+function lampColourOf(primary: Rgb): Rgb {
+  const y = linearLuminance(primary);
+  if (!(y > 0)) throw new Error('SKYRIVER_STREET_LAMP_LUMINANCE_ZERO');
+  const unit = [primary[0] / y, primary[1] / y, primary[2] / y] as const;
+  let scale = primarySaturation(primary) < PALE_PRIMARY_SATURATION ? LAMP_CHROMA_PALE : LAMP_CHROMA_DEEP;
+  for (const u of unit) if (u < 1) scale = Math.min(scale, (1 - LAMP_CHANNEL_FLOOR) / (1 - u));
+  const lamp = unit.map((u) => 1 + (u - 1) * scale) as [number, number, number];
+  if (Math.abs(linearLuminance(lamp) - 1) > 1e-9) throw new Error('SKYRIVER_STREET_LAMP_LUMINANCE_DRIFT');
+  return Object.freeze([lamp[0], lamp[1], lamp[2]] as const);
+}
+
+function rowOfShade(shade: SkyriverWindowShade): PaletteSource {
+  const row = SHADE_ROW.get(shade);
+  if (row === undefined) throw new Error('SKYRIVER_STREET_LAMP_SHADE_UNKNOWN');
+  return PALETTE_SOURCES[row]!;
+}
+
+/**
+ * The lamp colour of each renderer district, by id: linear RGB at unit luminance. The avenue
+ * districts (ids 0 .. 4) hold zero, because they draw no street lamps. Each urban district takes the
+ * lamp colour of its kit's lamp shade (lampColourOf). The tower and card shaders add no chroma to it.
  */
 export const SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB: readonly Rgb[] = Object.freeze(
   SKYRIVER_RENDER_DISTRICTS.map((district): Rgb => {
     if (district.id < SKYRIVER_URBAN_DISTRICT_ID_BASE) return Object.freeze([0, 0, 0] as const);
     const archetype = SKYRIVER_DISTRICT_ARCHETYPES[district.id - SKYRIVER_URBAN_DISTRICT_ID_BASE];
     if (archetype === undefined) throw new Error('SKYRIVER_STREET_LAMP_DISTRICT_UNKNOWN');
-    return shadeStreetLampRgb(archetype.kit.ground.lampShade);
+    return lampColourOf(rowOfShade(archetype.kit.ground.lampShade).primary);
+  }),
+);
+
+/**
+ * The accent lamp colour of each renderer district, by id, in the same form. An accent lamp takes the
+ * kit's second sign shade. Civic-arcology has one sign shade, so its accent is the first accent of its
+ * own lamp row (amber for sand-pale). Avenue ids hold zero.
+ */
+export const SKYRIVER_RENDER_DISTRICT_STREET_ACCENT_RGB: readonly Rgb[] = Object.freeze(
+  SKYRIVER_RENDER_DISTRICTS.map((district): Rgb => {
+    if (district.id < SKYRIVER_URBAN_DISTRICT_ID_BASE) return Object.freeze([0, 0, 0] as const);
+    const archetype = SKYRIVER_DISTRICT_ARCHETYPES[district.id - SKYRIVER_URBAN_DISTRICT_ID_BASE];
+    if (archetype === undefined) throw new Error('SKYRIVER_STREET_LAMP_DISTRICT_UNKNOWN');
+    const signSecond = archetype.kit.street.signShades[1];
+    if (signSecond !== undefined) return lampColourOf(rowOfShade(signSecond).primary);
+    return lampColourOf(rowOfShade(archetype.kit.ground.lampShade).accents[0]);
   }),
 );
 

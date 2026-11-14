@@ -4,7 +4,7 @@ import { deriveCityLayout, presentCityLayout } from '../src/world/cityAuthority'
 import { deriveCityMasses } from '../src/world/cityGeometry';
 import { deriveUrbanMasses } from '../src/world/urbanMasses';
 import { deriveCityUrbanGrid, readUrbanGroundDeck, readUrbanParcel } from '../src/world/urbanGrid';
-import { URBAN_DECK_INSET_M, urbanLotRects } from '../src/world/urbanStreetLight';
+import { skyHash12Twin, URBAN_DECK_INSET_M, urbanLampState, urbanLotRects, URBAN_LAMP_OFF_SHARE, URBAN_LAMP_ACCENT_SHARE } from '../src/world/urbanStreetLight';
 import { SKYRIVER_DISTRICT_ARCHETYPES } from '../src/world/districtField';
 import { SKYRIVER_RENDER_DISTRICT_DECK_Y, SKYRIVER_URBAN_DISTRICT_ID_BASE } from '../src/render/districts';
 import { SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB, WINDOW_PALETTE_SOURCES } from '../src/render/windowPalette';
@@ -32,6 +32,21 @@ function hueDegrees(rgb: readonly [number, number, number]): number {
 function hueDelta(a: number, b: number): number {
   return Math.abs(((a - b + 540) % 360) - 180);
 }
+
+/** Linear luminance of a linear RGB triple, Rec.709 weights. */
+function luminanceOf(rgb: readonly [number, number, number]): number {
+  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+}
+
+/** HSV saturation, (max - min) / max. Zero for black. */
+function saturationOf(rgb: readonly [number, number, number]): number {
+  const max = Math.max(...rgb);
+  return max > 0 ? (max - Math.min(...rgb)) / max : 0;
+}
+
+/** The lamp shades the T5c brief names as deep (saturated light) and pale (near-white light). */
+const DEEP_LAMP_SHADES: readonly string[] = ['magenta', 'rose', 'sodium', 'amber', 'teal'];
+const PALE_LAMP_SHADES: readonly string[] = ['ice-pale', 'sand-pale'];
 
 describe('T5b urban street light', () => {
   it('SL-a: every deck mass carries the street numbers; no stage box and no avenue mass does', () => {
@@ -74,7 +89,7 @@ describe('T5b urban street light', () => {
     expect(checked, 'parcel-deck pairs checked').toBeGreaterThan(1000);
   });
 
-  it('SL-c: the lamp colour table has eleven entries, urban hues match their lamp shades, avenue entries are zero', () => {
+  it('SL-c: the lamp colour table has eleven entries; each urban lamp keeps its shade hue within 3 degrees; deep shades are saturated and pale shades are near white', () => {
     const table = SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB;
     expect(table).toHaveLength(11);
     for (let id = 0; id < SKYRIVER_URBAN_DISTRICT_ID_BASE; id += 1) {
@@ -83,11 +98,23 @@ describe('T5b urban street light', () => {
     SKYRIVER_DISTRICT_ARCHETYPES.forEach((archetype) => {
       const id = SKYRIVER_URBAN_DISTRICT_ID_BASE + archetype.index;
       const entry = table[id]!;
-      expect(Math.max(...entry), `${archetype.id} lamp colour is lit`).toBeGreaterThan(0);
-      const row = WINDOW_PALETTE_SOURCES.find((source) => source.shade === archetype.kit.ground.lampShade);
+      const shade = archetype.kit.ground.lampShade;
+      const row = WINDOW_PALETTE_SOURCES.find((source) => source.shade === shade);
       expect(row, `${archetype.id} lamp shade row`).toBeDefined();
+      expect(Math.max(...entry), `${archetype.id} lamp colour is lit`).toBeGreaterThan(0);
+      expect(luminanceOf(entry), `${archetype.id} lamp unit luminance`).toBeCloseTo(1, 9);
       const delta = hueDelta(hueDegrees(entry), hueDegrees(row!.primary));
-      expect(delta, `${archetype.id} lamp hue error, degrees`).toBeLessThanOrEqual(20);
+      expect(delta, `${archetype.id} lamp hue error, degrees`).toBeLessThanOrEqual(3);
+      // The deep and pale classes come from the palette rows, not from the table under test.
+      if (DEEP_LAMP_SHADES.includes(shade)) {
+        expect(saturationOf(row!.primary), `${archetype.id} deep row in the palette`).toBeGreaterThanOrEqual(0.5);
+        expect(saturationOf(entry), `${archetype.id} deep lamp saturation`).toBeGreaterThanOrEqual(0.6);
+      } else if (PALE_LAMP_SHADES.includes(shade)) {
+        expect(saturationOf(row!.primary), `${archetype.id} pale row in the palette`).toBeLessThan(0.5);
+        expect(saturationOf(entry), `${archetype.id} pale lamp saturation`).toBeLessThanOrEqual(0.35);
+      } else {
+        throw new Error(`SL-c: ${archetype.id} lamp shade ${shade} is not named as deep or pale`);
+      }
     });
   });
 
@@ -109,5 +136,32 @@ describe('T5b urban street light', () => {
     const hash = createHash('sha256');
     for (const row of rows) hash.update(`${JSON.stringify(row)}\n`);
     expect(hash.digest('hex')).toBe(AVENUE_BOX_DIGEST);
+  });
+
+  it('SL-f: the lamp state twin gives the off, accent and intensity shares of the T5c rule over 10,000 lamp cells', () => {
+    let off = 0;
+    let accent = 0;
+    let low = Infinity;
+    let high = -Infinity;
+    const cells = 10000;
+    for (let k = 0; k < cells; k += 1) {
+      const x = k % 97;
+      const y = Math.floor(k / 97);
+      const state = urbanLampState(skyHash12Twin(x, y), skyHash12Twin(x + 17.3, y + 5.1), skyHash12Twin(x + 3.7, y + 29.9));
+      if (!state.on) off += 1;
+      if (state.accent) accent += 1;
+      low = Math.min(low, state.intensity);
+      high = Math.max(high, state.intensity);
+    }
+    const offShare = off / cells;
+    const accentShare = accent / cells;
+    expect(offShare, 'off share').toBeGreaterThanOrEqual(0.06);
+    expect(offShare, 'off share').toBeLessThanOrEqual(0.14);
+    expect(accentShare, 'accent share').toBeGreaterThanOrEqual(0.04);
+    expect(accentShare, 'accent share').toBeLessThanOrEqual(0.12);
+    expect(low, 'lowest intensity').toBeGreaterThanOrEqual(0.75);
+    expect(high, 'highest intensity').toBeLessThanOrEqual(1.25);
+    expect(URBAN_LAMP_OFF_SHARE).toBe(0.1);
+    expect(URBAN_LAMP_ACCENT_SHARE).toBe(0.08);
   });
 });

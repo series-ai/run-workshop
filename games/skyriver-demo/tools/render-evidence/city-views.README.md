@@ -144,3 +144,20 @@ with `status: "fail"`.
   facade is almost dark in these frames (mean luminance about 5 of 255). So the interior difference is large
   even at 800 m. At y = 300 m the same facade matches the research numbers. See
   `.plans/skyriver-full-city/evidence/t2a/`.
+
+## District camera rules (T5c)
+
+The default views file holds 29 views: the 11 avenue views and the 18 district views (street, roofs and
+skyline for each of the six districts). The district cameras follow these rules. Derivation script:
+`.plans/skyriver-full-city/evidence/t5c/derive-t5c-views.ts`.
+
+- A tile is the ground deck of the named district that lies nearest to the old look-at point. Ties go
+  to the lower deck index. Deck 1200 is the civic-arcology tile. Deck 996 is the sky-gardens tile.
+- `street-<district>` (civic-arcology): the camera stands on the street band centreline (the midpoint
+  between the outer lot edge and the deck edge), 48 m above the deck, and looks along the street. The
+  view is horizontal, so the deck lies in the lower half of the frame.
+- `skyline-civic-arcology` and `skyline-sky-gardens`: the camera stands 1,200 m from the deck centre, 400 m
+  above the deck, and looks at the deck centre. The horizontal direction is the first of W, E, N, S that keeps
+  every drawn solid at least 100 m away, by a conservative circle test. Civic keeps W. Sky-gardens uses E,
+  because W and N fail the 100 m test.
+- The other 15 district cameras keep their T5b positions. Street views of the other districts keep 40 m above the deck.

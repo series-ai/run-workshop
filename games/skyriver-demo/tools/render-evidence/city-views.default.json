@@ -152,5 +152,257 @@
       0
     ],
     "note": "6000 m off the centreline (v=0), 400 m high, looking away from the canyon"
+  },
+  {
+    "name": "skyline-neon-market",
+    "position": [
+      -10680,
+      338,
+      -9280
+    ],
+    "target": [
+      -9280,
+      238,
+      -9280
+    ],
+    "note": "neon-market: cell -15,-15, 16 buildings, 1400 m west of centre, 350 m above ground"
+  },
+  {
+    "name": "street-neon-market",
+    "position": [
+      -9280,
+      28,
+      -9280
+    ],
+    "target": [
+      -9080,
+      28,
+      -9280
+    ],
+    "note": "neon-market: street at 40 m above ground, looking +x, free run 400 m"
+  },
+  {
+    "name": "roofs-neon-market",
+    "position": [
+      -9637.526077778262,
+      362.30875000000003,
+      -9280
+    ],
+    "target": [
+      -9280,
+      62.30875,
+      -9280
+    ],
+    "note": "neon-market: 300 m above mean roof 62 m, 40 degrees down at centre"
+  },
+  {
+    "name": "skyline-spire-core",
+    "position": [
+      -10680,
+      372,
+      -4160
+    ],
+    "target": [
+      -9280,
+      272,
+      -4160
+    ],
+    "note": "spire-core: cell -15,-7, 4 buildings, 1400 m west of centre, 350 m above ground"
+  },
+  {
+    "name": "street-spire-core",
+    "position": [
+      -9280,
+      62,
+      -4160
+    ],
+    "target": [
+      -9080,
+      62,
+      -4160
+    ],
+    "note": "spire-core: street at 40 m above ground, looking +x, free run 400 m"
+  },
+  {
+    "name": "roofs-spire-core",
+    "position": [
+      -9637.526077778262,
+      1423.5,
+      -4160
+    ],
+    "target": [
+      -9280,
+      1123.5,
+      -4160
+    ],
+    "note": "spire-core: 300 m above mean roof 1124 m, 40 degrees down at centre"
+  },
+  {
+    "name": "skyline-foundry-docks",
+    "position": [
+      -3000,
+      30,
+      4160
+    ],
+    "target": [
+      -1600,
+      -70,
+      4160
+    ],
+    "note": "foundry-docks: cell -3,6, 6 buildings, 1400 m west of centre, 350 m above ground"
+  },
+  {
+    "name": "street-foundry-docks",
+    "position": [
+      -1600,
+      -280,
+      4160
+    ],
+    "target": [
+      -1400,
+      -280,
+      4160
+    ],
+    "note": "foundry-docks: street at 40 m above ground, looking +x, free run 400 m"
+  },
+  {
+    "name": "roofs-foundry-docks",
+    "position": [
+      -1957.526077778263,
+      145.795,
+      4160
+    ],
+    "target": [
+      -1600,
+      -154.205,
+      4160
+    ],
+    "note": "foundry-docks: 300 m above mean roof -154 m, 40 degrees down at centre"
+  },
+  {
+    "name": "skyline-velvet-terraces",
+    "position": [
+      -10680,
+      358,
+      8640
+    ],
+    "target": [
+      -9280,
+      258,
+      8640
+    ],
+    "note": "velvet-terraces: cell -15,13, 9 buildings, 1400 m west of centre, 350 m above ground"
+  },
+  {
+    "name": "street-velvet-terraces",
+    "position": [
+      -9344,
+      48,
+      8640
+    ],
+    "target": [
+      -9344,
+      48,
+      8840
+    ],
+    "note": "velvet-terraces: street at 40 m above ground, looking +z, free run 400 m"
+  },
+  {
+    "name": "roofs-velvet-terraces",
+    "position": [
+      -9637.526077778262,
+      554.9622222222222,
+      8640
+    ],
+    "target": [
+      -9280,
+      254.9622222222222,
+      8640
+    ],
+    "note": "velvet-terraces: 300 m above mean roof 255 m, 40 degrees down at centre"
+  },
+  {
+    "name": "skyline-civic-arcology",
+    "position": [
+      7280,
+      400,
+      -2400
+    ],
+    "target": [
+      8480,
+      0,
+      -2400
+    ],
+    "note": "civic-arcology: deck 1200 centre, 1200 m W, 400 m above deck, looking at the centre; clearance 358 m"
+  },
+  {
+    "name": "street-civic-arcology",
+    "position": [
+      8618.5,
+      48,
+      -2400
+    ],
+    "target": [
+      8618.5,
+      48,
+      -2200
+    ],
+    "note": "civic-arcology: deck 1200 street band centreline (x offset 138.5 m), 48 m above deck, looking +z along the street"
+  },
+  {
+    "name": "roofs-civic-arcology",
+    "position": [
+      8282.473922221738,
+      879.36,
+      -2240
+    ],
+    "target": [
+      8640,
+      579.36,
+      -2240
+    ],
+    "note": "civic-arcology: 300 m above mean roof 579 m, 40 degrees down at centre"
+  },
+  {
+    "name": "skyline-sky-gardens",
+    "position": [
+      6480,
+      414,
+      8480
+    ],
+    "target": [
+      5280,
+      14,
+      8480
+    ],
+    "note": "sky-gardens: deck 996 centre, 1200 m E, 400 m above deck, looking at the centre; clearance 124 m"
+  },
+  {
+    "name": "street-sky-gardens",
+    "position": [
+      5440,
+      54,
+      8640
+    ],
+    "target": [
+      5440,
+      54,
+      8440
+    ],
+    "note": "sky-gardens: street at 40 m above ground, looking -z, free run 400 m"
+  },
+  {
+    "name": "roofs-sky-gardens",
+    "position": [
+      5082.473922221737,
+      892.0218749999999,
+      8640
+    ],
+    "target": [
+      5440,
+      592.0218749999999,
+      8640
+    ],
+    "note": "sky-gardens: 300 m above mean roof 592 m, 40 degrees down at centre"
   }
 ]

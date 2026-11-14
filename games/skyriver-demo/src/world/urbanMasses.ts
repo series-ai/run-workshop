@@ -52,6 +52,7 @@ import {
   type SkyriverUrbanGrid,
   type SkyriverUrbanParcelSpec,
 } from './urbanGrid';
+import type { UrbanDeckFrame } from './urbanStreetLight';
 
 /** An urban box keeps this much horizontal clear space from every avenue row. */
 export const URBAN_AVENUE_MARGIN_M = 24;
@@ -189,6 +190,46 @@ export function deriveUrbanBuildingIndex(seed: number): UrbanBuildingIndex {
   const index: UrbanBuildingIndex = Object.freeze({ buildings, byId, byCell });
   urbanIndexCache.set(seed, index);
   return index;
+}
+
+const urbanDeckIndexCache = new Map<number, (x: number, z: number) => UrbanDeckFrame | undefined>();
+
+/**
+ * The deck that holds a point, by world x and z, for one seed. A stage box has no street numbers of its
+ * own, so the renderer finds its deck from the box centre. The centre of a box lies inside its parcel, and
+ * every parcel lies inside its lot and deck. Decks are indexed by the macro cells they touch. Returns
+ * undefined when no deck holds the point. Decks must be square, which the grid guarantees.
+ */
+export function deriveUrbanDeckIndex(seed: number): (x: number, z: number) => UrbanDeckFrame | undefined {
+  const cached = urbanDeckIndexCache.get(seed);
+  if (cached !== undefined) return cached;
+  const grid = deriveCityUrbanGrid(seed);
+  const cellKey = (ix: number, iz: number): string => `${ix},${iz}`;
+  const byCell = new Map<string, UrbanDeckFrame[]>();
+  for (let di = 0; di < grid.deckCount; di += 1) {
+    const deck = readUrbanGroundDeck(grid, di);
+    if (deck.width !== deck.depth) fail(`SKYRIVER_URBAN_DECK_NOT_SQUARE:${seed}:${di}`);
+    const frame: UrbanDeckFrame = Object.freeze({ cxM: deck.cx, czM: deck.cz, widthM: deck.width, streetGrid: deck.streetGrid });
+    const half = deck.width / 2;
+    const ix0 = Math.floor((deck.cx - half) / URBAN_MACRO_CELL_M);
+    const ix1 = Math.floor((deck.cx + half) / URBAN_MACRO_CELL_M);
+    const iz0 = Math.floor((deck.cz - half) / URBAN_MACRO_CELL_M);
+    const iz1 = Math.floor((deck.cz + half) / URBAN_MACRO_CELL_M);
+    for (let ix = ix0; ix <= ix1; ix += 1) {
+      for (let iz = iz0; iz <= iz1; iz += 1) {
+        const key = cellKey(ix, iz);
+        const list = byCell.get(key);
+        if (list === undefined) byCell.set(key, [frame]);
+        else list.push(frame);
+      }
+    }
+  }
+  const lookup = (x: number, z: number): UrbanDeckFrame | undefined => {
+    const list = byCell.get(cellKey(Math.floor(x / URBAN_MACRO_CELL_M), Math.floor(z / URBAN_MACRO_CELL_M)));
+    return list?.find((f) => Math.abs(x - f.cxM) <= f.widthM / 2 && Math.abs(z - f.czM) <= f.widthM / 2);
+  };
+  urbanDeckIndexCache.set(seed, lookup);
+  return lookup;
 }
 
 /** The key of a macro cell in UrbanBuildingIndex.byCell. The cell indices are floor(x / 640). */
