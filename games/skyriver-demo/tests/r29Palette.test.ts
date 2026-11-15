@@ -301,10 +301,16 @@ void main() {
       const owner = mesh.geometry.getAttribute('aMaterial'), district = mesh.geometry.getAttribute('aDistrict');
       const occupancy = mesh.geometry.getAttribute('aBuilding');
       const masses = deriveCityMasses(layout);
-      expect(mesh.count).toBe(masses.length);
+      // 376d3c97: the tower mesh appends the urban boxes (aDistrict >= 4.5) after the avenue masses. The avenue count is
+      // unchanged (same value at 9bab0b75). The urban count is a second assertion. Superseded: expect(mesh.count).toBe(masses.length).
+      const avenueMasses: Record<number, number> = { 424242: 6519, 0: 6496, 2147483647: 6707, 4294967295: 6677 };
+      const urbanBoxes: Record<number, number> = { 424242: 15509, 0: 14873, 2147483647: 15621, 4294967295: 15807 };
+      expect(masses.length, 'avenue masses').toBe(avenueMasses[seed]);
+      expect(mesh.count - masses.length, 'urban boxes').toBe(urbanBoxes[seed]);
       const variantsByDistrict = Array.from({ length: 5 }, () => new Map<number, number>());
       const ownerCodes = new Map<string, number>();
-      for (let i = 0; i < mesh.count; i += 1) {
+      // Avenue rows only: the urban rows have district ids 5 and above, outside the five avenue variant slots.
+      for (let i = 0; i < masses.length; i += 1) {
         const m = masses[i]!, expectedOwner = Math.fround(m.materialOwner ?? m.building ?? buildingSeedOf(m.x, m.z));
         expect(owner.getX(i)).toBe(expectedOwner);
         expect(district.getX(i)).toBe(skyriverDistrictIdAt(model, m.anchorV ?? m.z));

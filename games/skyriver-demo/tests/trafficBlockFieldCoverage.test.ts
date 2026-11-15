@@ -1,3 +1,4 @@
+import { deriveAvenueBoxRows } from '../src/world/cityGeometry';
 // @lab-runtime labTrafficState.test.ts#observes admitted hull rows through tier changes
 import { Box3, Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -47,15 +48,20 @@ function cube(point: { x: number; y: number; z: number }, reach: number): Box3 {
   return new Box3(new Vector3(point.x - reach, point.y - reach, point.z - reach), new Vector3(point.x + reach, point.y + reach, point.z + reach));
 }
 
+const URBAN_ROWS: Record<number, number> = { 424242: 15509, 0: 14873, 2147483647: 15621, 4294967295: 15807, 20240917: 15790 };
+
 describe('complete source route certificate successor', () => {
   it.each(seeds)('retains every full owner and every touched index cell at seed %i', seed => {
     const actual = deriveTrafficCorridorObstacles(seed), source = deriveBlockBoxes(seed), index = actual.index;
     expect(source.length, 'block boxes population floor').toBeGreaterThan(0);
     const originalCount = counts[seeds.indexOf(seed)]!;
-    const family = deriveCityAttachmentFamily(presentCityLayout(deriveCityLayout(seed)));
-    expect(source.length).toBe(originalCount + family.parts.length);
+    const layout = presentCityLayout(deriveCityLayout(seed));
+    const family = deriveCityAttachmentFamily(layout);
+    const urbanRows = layout.boxes.length - deriveAvenueBoxRows(layout).length;
+    expect(urbanRows, 'urban rows').toBe(URBAN_ROWS[seed]);
+    expect(source.length - urbanRows, 'avenue rows').toBe(originalCount + family.parts.length);
     expect(source.slice(0, originalCount).every(row => row.sourceKind === 0 || row.sourceIndex < family.sourceStart)).toBe(true);
-    const added = source.slice(originalCount);
+    const added = source.slice(originalCount, originalCount + family.parts.length);
     expect(added.map(row => row.sourceIndex)).toEqual(family.parts.map(part => part.sourceIndex));
     for (const [offset, row] of added.entries()) {
       const part = family.parts[offset]!;

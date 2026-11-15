@@ -5,7 +5,7 @@
       {
         "id": "towerVertex-1",
         "original": "flat varying float vEmissionAllowed;\n\n",
-        "approved": "flat varying float vEmissionAllowed;\n\n\nvarying vec3 vBoxLocalM;\nflat varying vec3 vBoxHalfM;\nflat varying vec3 vBoxAxisX;\nflat varying vec3 vBoxAxisY;\n\n\n"
+        "approved": "flat varying float vEmissionAllowed;\nvarying float vMassHeight; // whole mass height, metres (aSize.y)\n\n\nvarying vec3 vBoxLocalM;\nflat varying vec3 vBoxHalfM;\nflat varying vec3 vBoxAxisX;\nflat varying vec3 vBoxAxisY;\n\n\n"
       },
       {
         "id": "towerVertex-2",
@@ -36,8 +36,8 @@
       },
       {
         "id": "towerFragment-5",
-        "original": "  concrete *= mix( 0.9, 1.0, vIsSide );\n  // T6R-2 face shading: the overcast lights roofs and setback tops, the canyon-facing fronts of\n  // tiers catch the haze glow, and the corridor faces sit darkest. Without this every face of a box\n  // is the same value and stepped massing reads flat.\n  // T7-3: from the object-space face id \u2014 boxes are now turned to the canyon heading, so world axes\n  // no longer say which face looks down the canyon.\n  float faceShade = vFaceId > 3.5 ? 1.0 : ( vFaceId > 2.5 ? 0.5 : ( vFaceId > 1.5 ? 0.62 : 0.3 ) );\n  concrete *= mix( 0.45, 1.6, faceShade );\n\n",
-        "approved": "  concrete *= mix( 0.9, 1.0, vIsSide );\n  // One world light direction shades broad faces and their bevels.\n  float faceShade = boxSurfaceDiffuse( surfaceNormal );\n  concrete *= faceShade;\n\n"
+        "original": "  concrete *= mix( 0.9, 1.0, vIsSide );\n  // T6R-2 face shading: the overcast lights roofs and setback tops, the canyon-facing fronts of\n  // tiers catch the haze glow, and the corridor faces sit darkest. Without this every face of a box\n  // is the same value and stepped massing reads flat.\n  // T7-3: from the object-space face id — boxes are now turned to the canyon heading, so world axes\n  // no longer say which face looks down the canyon.\n  float faceShade = vFaceId > 3.5 ? 1.0 : ( vFaceId > 2.5 ? 0.5 : ( vFaceId > 1.5 ? 0.62 : 0.3 ) );\n  concrete *= mix( 0.45, 1.6, faceShade );\n\n",
+        "approved": "  concrete *= mix( 0.9, 1.0, vIsSide );\n  // One world light direction shades broad faces and their bevels.\n  float faceShade = boxSurfaceDiffuse( surfaceNormal );\n  concrete *= faceShade;\n  // Roofs take the procedural albedo instead of the flat mass tint. The sky bounce stays.\n  if ( vIsSide < 0.5 ) {\n    concrete = ( roofAlbedo( vSurf, vFaceHalf, vTint, vSeed, vBuilding, viewDepth, uProjScale, 4.0 * uConcreteLevel ) + uConcreteAmbient * skyBounce ) * faceShade;\n  }\n  // T5b: an urban ground deck top is the street surface, not a roof. Avenue masses have no street numbers.\n  if ( vStreetGrid.x > 0.5 && vIsSide < 0.5 && surfaceNormal.y > 0.5 && abs( vDeckFrame.w - 1.0 ) < 0.5 ) {\n    float deckWidth = 2.0 * vFaceHalf.x;\n    StreetLots lots = streetLots( vSurf, deckWidth, vStreetGrid );\n    // T5d: dark wet asphalt. The base takes a small share of the albedo and of the sky bounce, so the level\n    // between the lamp pools stays low. The lamp pools add the light.\n    concrete = ( URBAN_STREET_BASE_GAIN * urbanStreetAlbedo( lots, vSurf, vTint, deckWidth, vStreetGrid, uProjScale / viewDepth )\n      + URBAN_STREET_AMBIENT_GAIN * uConcreteAmbient * skyBounce ) * faceShade;\n  }\n\n"
       },
       {
         "id": "towerFragment-6",
@@ -104,5 +104,21 @@
         "approved": "  // R50 skyscraper architectural archetypes end.\n  color += fixtureSurfaceLight( vWorldPos, surfaceNormal );\n  // R50 skyscraper architectural archetypes: trim searchlight beam gain and district haze rim\n"
       }
     ]
-  }
+  },
+  "history": [
+    {
+      "key": "towerVertex",
+      "id": "towerVertex-1",
+      "supersededBy": "80141c7a",
+      "reason": "vMassHeight varying (80141c7a, aviation lights above 600 m), declared between vEmissionAllowed and the box varyings",
+      "approved": "flat varying float vEmissionAllowed;\n\n\nvarying vec3 vBoxLocalM;\nflat varying vec3 vBoxHalfM;\nflat varying vec3 vBoxAxisX;\nflat varying vec3 vBoxAxisY;\n\n\n"
+    },
+    {
+      "key": "towerFragment",
+      "id": "towerFragment-5",
+      "supersededBy": "80141c7a, 0b60dc58, 96d29439, b5e788cb",
+      "reason": "roof albedo block (80141c7a, comment: roofs take the procedural albedo); urban deck street block (0b60dc58 and 96d29439, comment T5b); dark wet asphalt (b5e788cb, comment T5d)",
+      "approved": "  concrete *= mix( 0.9, 1.0, vIsSide );\n  // One world light direction shades broad faces and their bevels.\n  float faceShade = boxSurfaceDiffuse( surfaceNormal );\n  concrete *= faceShade;\n\n"
+    }
+  ]
 }

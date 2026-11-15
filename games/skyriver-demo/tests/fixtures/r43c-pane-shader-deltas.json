@@ -10,13 +10,13 @@
     },
     {
       "original": "  vWindowPalette = windowPaletteCodeFromQ(ownerQ, aDistrict);\n  vWindowCell = windowCellProfile(ownerQ);\n\n  vec4 world = modelMatrix * instanceMatrix * vec4( transformed, 1.0 );\n",
-      "approved": "  vWindowPalette = windowPaletteCodeFromQ(ownerQ, aDistrict);\n  vWindowCell = windowCellProfile(ownerQ);\n  vWindowPane = windowPaneProfile(ownerQ);\n\n  vec4 world = modelMatrix * instanceMatrix * vec4( transformed, 1.0 );\n"
+      "approved": "  vWindowPalette = windowPaletteCodeFromQ(ownerQ, aDistrict);\n  vWindowCell = windowCellProfile(ownerQ);\n  vWindowPane = windowPaneProfile(ownerQ);\n\n  // No world-space lift. Roof levels are a depth-only bias, applied after the projection below.\n  vec4 objectPos = instanceMatrix * vec4( transformed, 1.0 );\n  vec4 world = modelMatrix * objectPos;\n"
     }
   ],
   "towerFragment": [
     {
       "original": "flat varying float vWindowPalette;\nflat varying vec4 vWindowCell;\nflat varying float vEmissionAllowed;\n\n",
-      "approved": "flat varying float vWindowPalette;\nflat varying vec4 vWindowCell;\nflat varying vec4 vWindowPane;\nflat varying float vEmissionAllowed;\n\n"
+      "approved": "flat varying float vWindowPalette;\nflat varying vec4 vWindowCell;\nflat varying vec4 vWindowPane;\nflat varying float vEmissionAllowed;\nvarying float vMassHeight;\n\n"
     },
     {
       "original": "\n\n/** Rounded-box signed distance in cell units; the window glass. */\nfloat windowSdf( vec2 cellLocal, float ribbon ) {\n",
@@ -24,11 +24,11 @@
     },
     {
       "original": "  vec2 cell = floor( cellUv );\n  vec2 cellLocal = fract( cellUv );\n  float paneStepMask = 1.0;\n  float bottomStepClearance = vFaceHalf.y + cell.y * cellSize.y;\n  float topStepClearance = vFaceHalf.y - ( cell.y + 1.0 ) * cellSize.y;\n  if ( vIsSide > 0.5 && vStepEdges.x > 0.5 && bottomStepClearance < 12.0 ) paneStepMask = 0.0;\n  if ( vIsSide > 0.5 && vStepEdges.y > 0.5 && topStepClearance < 12.0 ) paneStepMask = 0.0;\n",
-      "approved": "  vec2 cell = floor( cellUv );\n  vec2 cellLocal = fract( cellUv );\n  vec4 paneProfile = vWindowPane;\n  if ( ( floor( vWorldPos.y / cellSize.y ) + 0.5 ) * cellSize.y < 150.0 ) paneProfile.x = paneProfile.y;\n  WindowPane pane = windowPaneGeometry( vSurf, cellSize, vFaceHalf,\n    vWorldPos.y - vSurf.y, paneProfile );\n  float paneStepMask = 1.0;\n  float bottomStepClearance = vFaceHalf.y + vSurf.y - pane.uv.y * pane.roomSize.y;\n  float topStepClearance = vFaceHalf.y - vSurf.y - ( 1.0 - pane.uv.y ) * pane.roomSize.y;\n  if ( vIsSide > 0.5 && vStepEdges.x > 0.5 && bottomStepClearance < 12.0 ) paneStepMask = 0.0;\n  if ( vIsSide > 0.5 && vStepEdges.y > 0.5 && topStepClearance < 12.0 ) paneStepMask = 0.0;\n"
+      "approved": "  vec2 cell = floor( cellUv );\n  vec2 cellLocal = fract( cellUv );\n  // Top band: an exposed top (stepTop false) gets a window-free band, one floor high and capped at\n  // 12 percent of the mass height, and a lighter cornice stripe 0.6 m under it. Masses with a tier\n  // on top (stepTop true) keep their windows, so a stacked facade shows no belt at its joints.\n  float bandM = min( 5.0, 0.12 * 2.0 * vFaceHalf.y );\n  float exposedTop = 1.0 - step( 0.5, vStepEdges.y );\n  float topDistM = vFaceHalf.y - vSurf.y;\n  float topBand = vIsSide * exposedTop * ( 1.0 - smoothstep( bandM + 0.48, bandM + 0.6, topDistM ) );\n  float cornice = vIsSide * exposedTop * step( bandM, topDistM ) * ( 1.0 - step( bandM + 0.6, topDistM ) );\n  vec4 paneProfile = vWindowPane;\n  if ( ( floor( vWorldPos.y / cellSize.y ) + 0.5 ) * cellSize.y < 150.0 ) paneProfile.x = paneProfile.y;\n  WindowPane pane = windowPaneGeometry( vSurf, cellSize, vFaceHalf,\n    vWorldPos.y - vSurf.y, paneProfile );\n  float paneStepMask = 1.0;\n  float bottomStepClearance = vFaceHalf.y + vSurf.y - pane.uv.y * pane.roomSize.y;\n  float topStepClearance = vFaceHalf.y - vSurf.y - ( 1.0 - pane.uv.y ) * pane.roomSize.y;\n  if ( vIsSide > 0.5 && vStepEdges.x > 0.5 && bottomStepClearance < 12.0 ) paneStepMask = 0.0;\n  if ( vIsSide > 0.5 && vStepEdges.y > 0.5 && topStepClearance < 12.0 ) paneStepMask = 0.0;\n  paneStepMask *= 1.0 - topBand;\n"
     },
     {
       "original": "\n  // R12: the structural bands are a darker, smoother concrete with a thin lit soffit line under each.\n  float bandRow = mod( floor( vSurf.y / cellSize.y + vSeed * 37.0 ), 12.0 );\n  concrete *= mix( 1.0, 0.55, step( bandRow, 1.4 ) * vIsSide );\n\n",
-      "approved": "\n  // R12: the structural bands are a darker, smoother concrete with a thin lit soffit line under each.\n  float bandRow = mod( floor( pane.bayId.y + vSeed * 37.0 ), 12.0 );\n  concrete *= mix( 1.0, 0.55, step( bandRow, 1.4 ) * vIsSide );\n\n"
+      "approved": "\n  // R12: the structural bands are a darker, smoother concrete with a thin lit soffit line under each.\n  float bandRow = mod( floor( pane.bayId.y + vSeed * 37.0 ), 12.0 );\n  concrete *= mix( 1.0, 0.55, step( bandRow, 1.4 ) * vIsSide );\n  // Top band: a plain, slightly darker concrete. The cornice stripe under it is lighter.\n  concrete *= mix( 1.0, 0.78, topBand );\n  concrete *= mix( 1.0, 1.3, cornice );\n\n"
     },
     {
       "original": "  // Coarse blocks gate whole stacks dark, so the lit windows stay sparse and clustered instead of\n  // speckling evenly over every slab.\n  float blockHash = skyHash12( floor( cellUv / vec2( 4.0, 7.0 ) ) + faceOffset * 0.37 );\n  float blockLive = step( blockGate, blockHash );\n\n  float sd = windowSdf( cellLocal, pristine );\n  // R12: no glass in the structural bands (spandrel), computed again below for the lit gate.\n  float bandFloor = mod( floor( vSurf.y / cellSize.y + vSeed * 37.0 ), 12.0 );\n  sd = mix( sd, 1.0, step( bandFloor, 1.4 ) * vIsSide );\n  float paneAa = max( 0.012, 0.5 * fwidth( sd ) );\n",
@@ -57,6 +57,36 @@
     {
       "original": "    float mirror = step( 0.5, skyHash11( roomHash * 37.0 + 3.0 ) );\n    float depth01;\n    vec3 roomColor = traceRoom( cellLocal, ray, room, mirror, fRatio, depth01 );\n    // Existing lit runs stay intact. Non-screen dim lamps keep their pane tint.\n    vec3 screenSource = interiorScreenSource( interiorDepthMix, sin( uTime * 7.0 + roomHash * 40.0 ) );\n",
       "approved": "    float mirror = step( 0.5, skyHash11( roomHash * 37.0 + 3.0 ) );\n    float depth01;\n    vec3 roomColor = traceRoom( pane.uv, ray, room, mirror, fRatio, depth01 );\n    // Existing lit runs stay intact. Non-screen dim lamps keep their pane tint.\n    vec3 screenSource = interiorScreenSource( interiorDepthMix, sin( uTime * 7.0 + roomHash * 40.0 ) );\n"
+    }
+  ],
+  "history": [
+    {
+      "key": "towerFragment",
+      "row": 0,
+      "supersededBy": "80141c7a",
+      "reason": "varying float vMassHeight (aviation lights above 600 m)",
+      "approved": "flat varying float vWindowPalette;\nflat varying vec4 vWindowCell;\nflat varying vec4 vWindowPane;\nflat varying float vEmissionAllowed;\n\n"
+    },
+    {
+      "key": "towerFragment",
+      "row": 2,
+      "supersededBy": "80141c7a",
+      "reason": "window-free top band and cornice (topBand, cornice, paneStepMask factor)",
+      "approved": "  vec2 cell = floor( cellUv );\n  vec2 cellLocal = fract( cellUv );\n  vec4 paneProfile = vWindowPane;\n  if ( ( floor( vWorldPos.y / cellSize.y ) + 0.5 ) * cellSize.y < 150.0 ) paneProfile.x = paneProfile.y;\n  WindowPane pane = windowPaneGeometry( vSurf, cellSize, vFaceHalf,\n    vWorldPos.y - vSurf.y, paneProfile );\n  float paneStepMask = 1.0;\n  float bottomStepClearance = vFaceHalf.y + vSurf.y - pane.uv.y * pane.roomSize.y;\n  float topStepClearance = vFaceHalf.y - vSurf.y - ( 1.0 - pane.uv.y ) * pane.roomSize.y;\n  if ( vIsSide > 0.5 && vStepEdges.x > 0.5 && bottomStepClearance < 12.0 ) paneStepMask = 0.0;\n  if ( vIsSide > 0.5 && vStepEdges.y > 0.5 && topStepClearance < 12.0 ) paneStepMask = 0.0;\n"
+    },
+    {
+      "key": "towerFragment",
+      "row": 3,
+      "supersededBy": "80141c7a",
+      "reason": "top band concrete and cornice stripe (topBand, cornice)",
+      "approved": "\n  // R12: the structural bands are a darker, smoother concrete with a thin lit soffit line under each.\n  float bandRow = mod( floor( pane.bayId.y + vSeed * 37.0 ), 12.0 );\n  concrete *= mix( 1.0, 0.55, step( bandRow, 1.4 ) * vIsSide );\n\n"
+    },
+    {
+      "key": "towerVertex",
+      "row": 2,
+      "supersededBy": "80141c7a",
+      "reason": "objectPos: no world-space lift; depth-only roof bias (80141c7a comment)",
+      "approved": "  vWindowPalette = windowPaletteCodeFromQ(ownerQ, aDistrict);\n  vWindowCell = windowCellProfile(ownerQ);\n  vWindowPane = windowPaneProfile(ownerQ);\n\n  vec4 world = modelMatrix * instanceMatrix * vec4( transformed, 1.0 );\n"
     }
   ]
 }

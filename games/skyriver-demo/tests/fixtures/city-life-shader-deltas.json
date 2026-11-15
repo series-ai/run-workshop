@@ -36,7 +36,7 @@
   "trimFragment": [
     {
       "original": "flat varying float vMaterial;\n",
-      "approved": "flat varying float vMaterial;\nflat varying vec4 vActivity;\n"
+      "approved": "flat varying float vMaterial;\nflat varying float vTerraceSurface;\nflat varying vec4 vActivity;\n"
     },
     {
       "original": "  // R22 small lamp: neutral at the same luminance, amber only where the dock owns the light.\n",
@@ -81,6 +81,15 @@
     {
       "original": "  color -= floodStrip * isFlood * 0.65;\n",
       "approved": "  // Small roof-plant indicators stay on vertical cabinet faces, below the top edge.\n  float isPlant = step( 1.5, vKind ) * ( 1.0 - step( 2.5, vKind ) );\n  float plantFace = step( 0.5, abs( vNormalW.z ) );\n  vec2 indicatorM = ( vTrimLocal.xy - vec2( 0.28, 0.25 ) ) * vSizeM.xy;\n  float indicator = 1.0 - smoothstep( 0.12, 0.32, length( indicatorM ) );\n  color += vec3( 1.0, 0.37, 0.08 ) * ( isPlant * plantFace * step( 0.4, vSeed ) * indicator * vActivity.w * 1.3 * EMISSIVE_GAIN );\n  color -= floodStrip * isFlood * 0.65;\n"
+    }
+  ],
+  "history": [
+    {
+      "key": "trimFragment",
+      "row": 0,
+      "supersededBy": "23881cef, bb63bf8d",
+      "reason": "flat varying float vTerraceSurface (bb63bf8d, city terraces) declared between vMaterial and vActivity (vActivity from 23881cef)",
+      "approved": "flat varying float vMaterial;\nflat varying vec4 vActivity;\n"
     }
   ]
 }

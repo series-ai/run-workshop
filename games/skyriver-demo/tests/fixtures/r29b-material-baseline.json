@@ -21,7 +21,17 @@
   },
   "sourceHashes": {
     "city.ts": "44b9cc4c5c0055959ed5316e90622b9b15b6f1af3874ba829e6ae95cc13ecb91",
-    "windowPalette.ts": "56545c134027d30abd2a346f2e3403354edf6a8438ed28207fef461e9ff13e3b",
+    "windowPalette.ts": "257011bc77b4699b428a03aeeee81b9bf4aa02a44d0afaaa6157e6a043e65c94",
     "structureMaterial.ts": "2ea1d7c7565c504d206f80bf2cff471d6794ff5c8997c9a10f4270925cc67b86"
-  }
+  },
+  "history": [
+    {
+      "key": "sourceHashes",
+      "file": "windowPalette.ts",
+      "recordedAt": "f01696ee",
+      "supersededBy": "efb3a7d3, 1ebd9f6f, 0b60dc58, 96d29439",
+      "reason": "window palette per district (1ebd9f6f); lamp light keeps its hue (96d29439); urban grid and district field (efb3a7d3); street lamp pools (0b60dc58)",
+      "approved": "56545c134027d30abd2a346f2e3403354edf6a8438ed28207fef461e9ff13e3b"
+    }
+  ]
 }

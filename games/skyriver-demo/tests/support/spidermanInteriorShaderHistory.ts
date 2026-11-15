@@ -87,7 +87,8 @@ export const SPIDERMAN_INTERIOR_SHADER_DELTAS: readonly SpidermanInteriorShaderD
     original: `  float lod2ShellDepth = smoothstep( 1.20 * uInteriorFade.y, 0.85 * uInteriorFade.x, viewDepth );
   float lod2ShellPixels = smoothstep( 1.3, 4.8, cellPixels );
   float lod2Shell = pow( lod2ShellDepth * lod2ShellPixels, 1.35 );\n`,
-    approved: `  float lod2ShellDepth = 1.0 - smoothstep( 0.65 * uInteriorFade.x, 1.12 * uInteriorFade.y, viewDepth );
+    // Accepted at 80141c7a: the interior ramps follow the fade band. Earlier text: SPIDERMAN_INTERIOR_SHADER_SUPERSEDED.
+    approved: `  float lod2ShellDepth = 1.0 - smoothstep( 0.65 * uInteriorFade.x, 2.0 * uInteriorFade.y, viewDepth );
   float lod2ShellPixels = smoothstep( 1.1, 3.2, cellPixels );
   float lod2Shell = lod2ShellDepth * lod2ShellPixels;\n`,
   },
@@ -100,10 +101,11 @@ export const SPIDERMAN_INTERIOR_SHADER_DELTAS: readonly SpidermanInteriorShaderD
   float lod0NearPixels = smoothstep( 3.6, 10.5, cellPixels );
   float lod0Near = lod0NearDepth * lod0NearPixels;
   fRatio = clamp( 0.45 * lod1Mid + 0.55 * lod0Near, 0.0, 1.0 );\n`,
-    approved: `  float lod1MidDepth = 1.0 - smoothstep( 0.55 * uInteriorFade.x, 0.72 * uInteriorFade.y, viewDepth );
+    // Accepted at 80141c7a: the interior ramps follow the fade band. Earlier text: SPIDERMAN_INTERIOR_SHADER_SUPERSEDED.
+    approved: `  float lod1MidDepth = 1.0 - smoothstep( uInteriorFade.x, 1.2 * uInteriorFade.y, viewDepth );
   float lod1MidPixels = smoothstep( 1.8, 4.4, cellPixels );
   float lod1Mid = lod1MidDepth * lod1MidPixels;
-  float lod0NearDepth = 1.0 - smoothstep( 0.35 * uInteriorFade.x, 1.15 * uInteriorFade.x, viewDepth );
+  float lod0NearDepth = 1.0 - smoothstep( uInteriorFade.x, uInteriorFade.y, viewDepth );
   float lod0NearPixels = smoothstep( 2.6, 6.8, cellPixels );
   float lod0Near = lod0NearDepth * lod0NearPixels;
   fRatio = clamp( 0.34 * lod1Mid + 0.66 * lod0Near, 0.0, 1.0 );
@@ -144,6 +146,34 @@ export const SPIDERMAN_INTERIOR_SHADER_DELTAS: readonly SpidermanInteriorShaderD
   );
   vec3 paletteHarmonizedInterior = mix( districtAnchoredInterior, resolved * 0.92, 0.20 );
   resolved = mix( resolved * 0.48, paletteHarmonizedInterior, r50InteriorChromaMix );\n`,
+  },
+];
+
+/**
+ * Approved text that an accepted change replaced. Kept as history. The gate reads only the rows above.
+ * 80141c7a, "Interior detail ramps follow the fade band": the lod2 shell ramp, and the lod1 and lod0 ramps.
+ * Stated effect: on/off difference at 300 m, 7.1 before and 16.0 after (commit message).
+ */
+export const SPIDERMAN_INTERIOR_SHADER_SUPERSEDED: readonly { readonly id: string; readonly supersededBy: string; readonly approved: string }[] = [
+  {
+    id: 'lod2-shell-curve',
+    supersededBy: '80141c7a',
+    approved: `  float lod2ShellDepth = 1.0 - smoothstep( 0.65 * uInteriorFade.x, 1.12 * uInteriorFade.y, viewDepth );
+  float lod2ShellPixels = smoothstep( 1.1, 3.2, cellPixels );
+  float lod2Shell = lod2ShellDepth * lod2ShellPixels;\n`,
+  },
+  {
+    id: 'lod1-lod0-curves',
+    supersededBy: '80141c7a',
+    approved: `  float lod1MidDepth = 1.0 - smoothstep( 0.55 * uInteriorFade.x, 0.72 * uInteriorFade.y, viewDepth );
+  float lod1MidPixels = smoothstep( 1.8, 4.4, cellPixels );
+  float lod1Mid = lod1MidDepth * lod1MidPixels;
+  float lod0NearDepth = 1.0 - smoothstep( 0.35 * uInteriorFade.x, 1.15 * uInteriorFade.x, viewDepth );
+  float lod0NearPixels = smoothstep( 2.6, 6.8, cellPixels );
+  float lod0Near = lod0NearDepth * lod0NearPixels;
+  fRatio = clamp( 0.34 * lod1Mid + 0.66 * lod0Near, 0.0, 1.0 );
+  vec3 r50InteriorNatural = vec3( 0.0 );
+  float r50InteriorChromaMix = 0.0;\n`,
   },
 ];
 

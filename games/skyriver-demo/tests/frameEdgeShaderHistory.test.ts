@@ -6,7 +6,8 @@ import deltas from './fixtures/frame-edge-shader-deltas.json';
 import { withoutFrameEdges } from './support/frameEdgeShaderHistory';
 
 const hash = (source: string) => createHash('sha256').update(source).digest('hex');
-const saved = 'b4e246464daf0878fd3fa06e226ed7a83e59043429bb3492e34879aab254b4af';
+// Saved at 23881cef. Re-recorded at 376d3c97 (the restored text keeps the later accepted commits; see evidence/t10a/diffs/PIN-*.diff). Superseded: b4e24646....
+const saved = 'bf8bd8939c168a28b7aafb5a17db85044fcf580cf923d31b4385cc392cf7ad1e';
 
 describe('frame edge shader history', () => {
   it('pins the added receipt without a historical fixture change', () => {

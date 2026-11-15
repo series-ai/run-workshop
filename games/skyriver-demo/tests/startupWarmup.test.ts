@@ -85,7 +85,10 @@ describe('T1: Startup Warmup, Upfront Memo & Lazy Visit Unpacking', () => {
     }
 
     expect(hashesA).toEqual(hashesB);
-    // Hash of the 120-tick hash sequence matches the exact verified baseline
-    expect(sha256(JSON.stringify(hashesA))).toBe('d4a78845bc48394331d9a89d7e30d1c2e814161ff2c388b5befd4fc9d2023149');
+    // Hash of the 120-tick hash sequence matches the exact verified baseline. Re-recorded at 376d3c97: the config boxes
+    // grew from 22,380 to 37,889 (15,509 urban boxes appended after the avenue rows; the first 22,380 are unchanged). The
+    // evasion planner reads them, and at tick 3 the NPC evasion participant set changed (9bab0b75: npc-only, participant 53303;
+    // 376d3c97: idle). Superseded digest: d4a78845bc48394331d9a89d7e30d1c2e814161ff2c388b5befd4fc9d2023149.
+    expect(sha256(JSON.stringify(hashesA))).toBe('270110bbc68aca628919f11ba2903c6010d4d82bf06c5d31e826470183accb5e');
   });
 });

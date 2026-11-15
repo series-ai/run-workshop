@@ -5,10 +5,13 @@ import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 import { BUILDING_NAME_SHADER_DELTAS, withoutBuildingNames } from './support/buildingNameShaderHistory';
 import { withoutR50Archetypes } from './support/r43cFacadeGrammar';
 
-// Checkpoint 23881cef: exact raw shader template SHA-256 values.
+// Checkpoint 23881cef: exact raw shader template SHA-256 values, before the name rows.
+// Re-recorded at 376d3c97. The restored text after the name rows keeps the template changes of the later accepted
+// commits (80141c7a, 96d29439, b5e788cb, 0b60dc58, 1ebd9f6f, 169c0124). Evidence: evidence/t10a/diffs/name-checkpoint-residual-*.diff.
+// Superseded values (23881cef state): towerVertex 12a0fcee..., towerFragment 3e8dd4de...
 const checkpoint = {
-  towerVertex: '12a0fcee4348ecbee330fa8ef0e0b2118507322876e9b331624f969acccd3579',
-  towerFragment: '3e8dd4deb39102301ec2cdbd11bb401c685d2f6fb0b2e09e6efd9ad155a95ef6',
+  towerVertex: '426713416918b51dfce3886ed5e541362bbd90d27b577b6a7838df07e7179d78',
+  towerFragment: 'f2727463bbf6a7ce2930a6f742b90d823f123146f01c0f387ae8711958385069',
 } as const;
 const current = readFileSync(new URL('../src/render/city.ts', import.meta.url), 'utf8');
 const keys = ['towerVertex', 'towerFragment'] as const;

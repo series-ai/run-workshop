@@ -1,3 +1,4 @@
+import { deriveAvenueBoxRows } from '../src/world/cityGeometry';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { deriveCityLayout, presentCityLayout } from '../src/world/cityAuthority';
@@ -83,14 +84,15 @@ describe('natural roof POIs', () => {
     expect(family.parts.every(part => ['wall', 'roof', 'rail', 'post'].includes(part.role))).toBe(true);
     const prior = [...deriveBaseDrawnComponents(layout), ...deriveCityAttachmentFamily(layout).parts.map(part => ({ ...part, sourceKind: 1 as const }))].map(encodePhysicalComponent);
     expect(prior).toHaveLength(PREFIX);
-    expect(layout.boxes).toHaveLength(PREFIX + 18);
+    expect(deriveAvenueBoxRows(layout), 'avenue rows').toHaveLength(PREFIX + 18);
+    expect(layout.boxes.length - (PREFIX + 18), 'urban rows').toBe(15509);
     expect(layout.boxes.slice(0, PREFIX)).toEqual(prior);
     expect(cityLayoutAuthoritySignature(Object.freeze({ ...layout, boxes: Object.freeze(prior) }))).toBe(PREFIX_SIGNATURE);
     const { terraces: _terraces, ...oldFamilies } = snapshot;
     expect(Object.keys(oldFamilies)).toHaveLength(16);
     expect(encodeCityGraph(oldFamilies).hash).toBe(PREFIX_GRAPH);
     expect(family.parts.map(part => part.sourceIndex)).toEqual(Array.from({ length: 18 }, (_, i) => 15950 + i));
-    expect(layout.boxes.slice(PREFIX)).toEqual(family.parts.map(part => physical(part, part.sourceIndex)));
+    expect(deriveAvenueBoxRows(layout).slice(PREFIX)).toEqual(family.parts.map(part => physical(part, part.sourceIndex)));
   });
 
   it('uses an original stage roof and the narrower upper stage of the same building', () => {

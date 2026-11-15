@@ -5,6 +5,33 @@ import deltas from '../fixtures/r43c-pane-shader-deltas.json';
 import { withoutCityLife } from './cityLifeShaderHistory';
 
 /**
+ * Blocks replaced by accepted changes. Kept as history. The gate reads only R50_TOWER_BLOCKS.
+ * Block 6: 80141c7a added two comment lines after the header (room ramps follow the fade band); 0b60dc58 added the T5b gate line.
+ * Block 7: 80141c7a added the top-band factor; 96d29439 added the T5c pane-fade lines after the end marker.
+ */
+const R50_TOWER_BLOCKS_SUPERSEDED: readonly { readonly block: number; readonly supersededBy: string; readonly text: string }[] = [
+  { block: 6, supersededBy: '80141c7a, 0b60dc58', text: `  // R50 skyscraper architectural archetypes: gradual 3-tier room LOD fade-in
+  float lod2ShellDepth = smoothstep( 1.20 * uInteriorFade.y, 0.85 * uInteriorFade.x, viewDepth );
+  float lod2ShellPixels = smoothstep( 1.3, 4.8, cellPixels );
+  float lod2Shell = pow( lod2ShellDepth * lod2ShellPixels, 1.35 );
+  S = clamp( uInteriorStrength * lod2Shell * grazingFade * vIsSide * vEmissionAllowed, 0.0, 1.0 );
+  float lod1MidDepth = smoothstep( 0.82 * uInteriorFade.y, 0.72 * uInteriorFade.x, viewDepth );
+  float lod1MidPixels = smoothstep( 2.2, 6.2, cellPixels );
+  float lod1Mid = lod1MidDepth * lod1MidPixels;
+  float lod0NearDepth = smoothstep( 1.30 * uInteriorFade.x, 0.32 * uInteriorFade.x, viewDepth );
+  float lod0NearPixels = smoothstep( 3.6, 10.5, cellPixels );
+  float lod0Near = lod0NearDepth * lod0NearPixels;
+  fRatio = clamp( 0.45 * lod1Mid + 0.55 * lod0Near, 0.0, 1.0 );
+  // R50 skyscraper architectural archetypes end.
+` },
+  { block: 7, supersededBy: '80141c7a, 96d29439', text: `  // R50 skyscraper architectural archetypes: far average occupancy
+  averaged *= archFarOcc * 0.28;
+  resolved *= 0.48;
+  // R50 skyscraper architectural archetypes end.
+` },
+];
+
+/**
  * Approved R50 skyscraper architectural archetype and volumetric surface lighting blocks.
  * Each block is matched with exact leading indentation and trailing newline.
  */
@@ -121,6 +148,8 @@ ${SKYRIVER_VOLUME_DENSITY_GLSL}
   // R50 skyscraper architectural archetypes end.
 `,
   `  // R50 skyscraper architectural archetypes: gradual 3-tier room LOD fade-in
+  // The room ramps follow the fade band. Full detail holds to the fade start. The shell silhouette
+  // reaches past the fade end, so rooms still read as rooms at flight distance.
   float lod2ShellDepth = smoothstep( 1.20 * uInteriorFade.y, 0.85 * uInteriorFade.x, viewDepth );
   float lod2ShellPixels = smoothstep( 1.3, 4.8, cellPixels );
   float lod2Shell = pow( lod2ShellDepth * lod2ShellPixels, 1.35 );
@@ -133,11 +162,15 @@ ${SKYRIVER_VOLUME_DENSITY_GLSL}
   float lod0Near = lod0NearDepth * lod0NearPixels;
   fRatio = clamp( 0.45 * lod1Mid + 0.55 * lod0Near, 0.0, 1.0 );
   // R50 skyscraper architectural archetypes end.
+
+  // T5b: 1 on an urban facade, 0 on an avenue facade and on every roof.
 `,
   `  // R50 skyscraper architectural archetypes: far average occupancy
-  averaged *= archFarOcc * 0.28;
+  averaged *= archFarOcc * 0.28 * ( 1.0 - topBand );
   resolved *= 0.48;
   // R50 skyscraper architectural archetypes end.
+  // T5c: an urban pane narrower than about 1.5 px fades to its average, so no single pixel is a pane.
+  float urbanPaneFade = smoothstep( 1.0, 1.6, cellPixels * 2.0 * vWindowCell.z );
 `,
   `  // R50 skyscraper architectural archetypes: tower district haze rim and volumetric beam envelope
   vec3 colorBeforeFixture = color;

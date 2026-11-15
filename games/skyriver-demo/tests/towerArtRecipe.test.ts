@@ -1,3 +1,4 @@
+import { deriveAvenueBoxRows } from '../src/world/cityGeometry';
 // @lab-runtime labGuards.test.ts#detects real uploaded city state mutations after updates
 // The state case checks real city batches after updates. It rejects missing geometry and a reduced world.
 import { describe, expect, it, vi } from 'vitest';
@@ -182,6 +183,14 @@ function assertDividedYawStages(row: C.SkyriverEligibleTowerProfile, saved: Reso
 function crownRole(mass: C.SkyriverMass): unknown { return Reflect.get(mass, 'crownRole'); }
 function crownContact(crown: C.SkyriverMass, hosts: readonly C.SkyriverMass[]): boolean { return hosts.some(host => roofSupportFailures(independentMassRoofBox(crown), independentMassRoofBox(host), 0).length === 0); }
 
+// 376d3c97: urban boxes (aDistrict >= 4.5) follow the avenue rows. Urban counts per seed, checked at 376d3c97.
+// The impostor mode skips the far layers 2 and 3; the geometry mode draws every avenue mass. Old values per mode, same at 9bab0b75.
+const AVENUE_SLOTS: Record<string, Record<number, number>> = {
+  impostor: { 424242: 6389, 0: 6364, 2147483647: 6571, 4294967295: 6544, 20240917: 6427 },
+  geometry: { 424242: 6519, 0: 6496, 2147483647: 6707, 4294967295: 6677, 20240917: 6552 },
+};
+const URBAN_SLOTS: Record<number, number> = { 424242: 15509, 0: 14873, 2147483647: 15621, 4294967295: 15807, 20240917: 15790 };
+
 describe('R36 D3 successor: independent resolved upper-shape art recipe', () => {
   it.each(SEEDS)('preserves every resolved lower input at seed %i', seed => {
     const d = data(seed);
@@ -337,7 +346,7 @@ describe('R36 D3 successor: independent resolved upper-shape art recipe', () => 
         }
         slot++;
       });
-      expect(mesh.count).toBe(slot); expect(crownDrawn).toBe(crownIds.size);
+      expect(slot, 'avenue slots').toBe(AVENUE_SLOTS[mode]![seed]); expect(mesh.count - slot, 'urban slots').toBe(URBAN_SLOTS[seed]); expect(crownDrawn).toBe(crownIds.size);
     } } finally { city.dispose(); }
   });
 

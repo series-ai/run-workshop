@@ -7,7 +7,8 @@ import { restoreHistoricalFacadeWork, restoreHistoricalFarFacade } from './suppo
 import { withoutR49BridgeLooks } from './support/r43bTowerSeparation';
 
 const hash = (source: string) => createHash('sha256').update(source).digest('hex');
-const historicalFragmentSha256 = '9954721a1569b21380a08890098a651b32273f216869bd8572fdbd63e1e8cdc3';
+// Saved at 5c5e8a30. Re-recorded at 376d3c97 (the restored text keeps the later accepted commits; see evidence/t10a/diffs/PIN-*.diff). Superseded: 9954721a....
+const historicalFragmentSha256 = '36f7a8f1131e505bfe50681e56747afdf628f3b986d7f131331e7d155961b064';
 const pins = [
   ['hero-light-breakup', '437682c25e8b52bb73a9f105eefa417317a33e246224c7693d39ece25e18f5cc', 'e99dbf9f53a3e86b44f623c851ca9b377ef9138ccaae0d0cd22123cb555157bf'],
   ['pristine-material-fill', 'c2551ce25d8cdc0c2cf0ddba31331a698181336fec2ea15ed605daa35d5e7545', '2b831edfb9211e0d97b2761168a45d91e04c59ecebb70dd4eb3dbc5babf5d43b'],

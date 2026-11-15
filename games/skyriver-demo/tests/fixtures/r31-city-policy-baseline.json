@@ -1740,9 +1740,19 @@
     "signVertex": "b14b03b960c311a458b84cf7fe168a3e37b6b7f5d5d524a580783f32ff38d57e",
     "signFragment": "82d421bf62ee121e19c97368f34f57fa91607f632d02d8341941fd8a6de2a3cd",
     "impostorVertex": "dacc61fadf59ae59efaa94f59e88a0840f65531cc658d079592546198d787ba7",
-    "impostorFragment": "31eceeab7636bf91c94ce314e02781f3ca9cf5a76a1039697c058deeb7f5425a",
+    "impostorFragment": "d4c0a5b4c5eca5b80b582a311d652ef227207a7a9f2c5d1973bce8c6d52e253b",
     "districtColour": "905a45c717badd7b1394d7231fd497ed8696c689e7ef018e288ced9d0b5116ae",
     "distanceGrade": "3459c1defa5e90dd6c62e60460117923927da0dbaa47afbb73abcccf23a44a33",
     "windowPalette": "1a657dbd37433135f457bc26ff7aff4d05480f161f9facfa2e8eff13d91dba30"
-  }
+  },
+  "history": [
+    {
+      "key": "shaderHashes",
+      "shader": "impostorFragment",
+      "recordedAt": "f01696ee",
+      "supersededBy": "1ebd9f6f, 0b60dc58, 96d29439",
+      "reason": "urban district palettes (1ebd9f6f: uniform arrays 5 to 11, district variants 5 to 10); urban knee and chroma keep (96d29439); urban far cards keep palette hue (T5b, 0b60dc58)",
+      "approved": "31eceeab7636bf91c94ce314e02781f3ca9cf5a76a1039697c058deeb7f5425a"
+    }
+  ]
 }

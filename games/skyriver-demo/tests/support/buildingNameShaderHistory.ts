@@ -39,9 +39,23 @@ export const BUILDING_NAME_SHADER_DELTAS: Readonly<Record<'towerVertex' | 'tower
     { id: 'unused-layer-attribute', original: layerAttributeAnchor.replace('attribute float aBuilding;', 'attribute float aLayer; // R15 far-city depth layer (0 = near city)\nattribute float aBuilding;'), approved: layerAttributeAnchor },
     { id: 'unused-layer-varying', original: 'varying float vLayer;\n' + layerVaryingAnchor, approved: layerVaryingAnchor },
     { id: 'unused-layer-assignment', original: '  vLayer = aLayer;\n' + layerAssignmentAnchor, approved: layerAssignmentAnchor },
-    { id: 'attribute', original: emissionAttribute, approved: emissionAttribute + 'attribute vec4 aNameBay; // centre U/Y and signed face half-extents\n' },
+    // Accepted at 0b60dc58 (street numbers share aNameBay for urban masses). Earlier text: BUILDING_NAME_SHADER_SUPERSEDED.
+  { id: 'attribute', original: emissionAttribute, approved: emissionAttribute + `// aNameBay: centre U/Y and signed face half-extents of an avenue sign bay. An urban mass (aDistrict >= 4.5)
+// has no name bay, so its slot carries the T5b street numbers instead: lots per side, alley, street and
+// lamp spacing, metres. Zero for a stage box. See SkyriverCity.writeTowers.
+attribute vec4 aNameBay;
+` },
     { id: 'varying', original: emissionVarying, approved: emissionVarying + 'flat varying vec4 vNameBay;\n' },
-    { id: 'assignment', original: emissionAssignment, approved: emissionAssignment + '  vNameBay = aNameBay;\n' },
+    // Accepted at 0b60dc58 and 96d29439 (T5b and T5c name-bay split). Earlier text: BUILDING_NAME_SHADER_SUPERSEDED.
+  { id: 'assignment', original: emissionAssignment, approved: emissionAssignment + `  // T5b: the split of aNameBay. Avenue masses keep their name bay. Urban masses hold street numbers.
+  bool urbanMass = aDistrict >= 4.5;
+  vNameBay = urbanMass ? vec4( 0.0 ) : aNameBay;
+  // T5c: an urban instance packs its frame into the same slots. aNameBay.x = role * 1000 + lots * 100 + lamp
+  // spacing (exact integers), aNameBay.yzw = alley, street and deck width, aStepEdges.zw = the deck centre.
+  float urbanRole = urbanMass ? floor( aNameBay.x / 1000.0 ) : 0.0;
+  vStreetGrid = urbanMass ? vec4( mod( floor( aNameBay.x / 100.0 ), 10.0 ), aNameBay.y, aNameBay.z, mod( aNameBay.x, 100.0 ) ) : vec4( 0.0 );
+  vDeckFrame = urbanMass ? vec4( aStepEdges.zw, aNameBay.w, urbanRole ) : vec4( 0.0 );
+` },
   ],
   towerFragment: [
     { id: 'unused-layer-varying', original: 'varying float vLayer;\n' + layerVaryingAnchor, approved: layerVaryingAnchor },
@@ -51,6 +65,15 @@ export const BUILDING_NAME_SHADER_DELTAS: Readonly<Record<'towerVertex' | 'tower
     { id: 'shell-strength', original: shellStrength, approved: shellStrength.replace('vEmissionAllowed,', 'vEmissionAllowed * nameBayInteriorMask,') },
   ],
 };
+
+/**
+ * Approved text that an accepted change replaced. Kept as history. The gate reads only the rows above.
+ * 0b60dc58: the urban street numbers share the aNameBay attribute. 96d29439: the T5c frame packing.
+ */
+export const BUILDING_NAME_SHADER_SUPERSEDED: readonly { readonly id: string; readonly supersededBy: string; readonly approved: string }[] = [
+  { id: 'attribute', supersededBy: '0b60dc58', approved: 'attribute vec4 aNameBay; // centre U/Y and signed face half-extents\n' },
+  { id: 'assignment', supersededBy: '0b60dc58', approved: '  vNameBay = aNameBay;\n' },
+];
 
 const tokens = ['nameBayInteriorMask', 'aNameBay', 'vNameBay', 'nameAssigned', 'nameFaceMatch', 'namePaneOverlap', 'Reserve the whole intersecting pane cell'];
 

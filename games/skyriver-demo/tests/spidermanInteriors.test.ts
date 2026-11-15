@@ -21,9 +21,10 @@ describe('Spider-Man 3D interior mapping shader & 3-stage GPU LOD', () => {
     expect(frag).not.toContain('smoothstep( 1.20 * uInteriorFade.y, 0.85 * uInteriorFade.x');
     expect(frag).not.toContain('smoothstep( 0.82 * uInteriorFade.y, 0.72 * uInteriorFade.x');
     expect(frag).not.toContain('smoothstep( 1.30 * uInteriorFade.x, 0.32 * uInteriorFade.x');
-    expect(frag).toContain('1.0 - smoothstep( 0.65 * uInteriorFade.x, 1.12 * uInteriorFade.y, viewDepth )');
-    expect(frag).toContain('1.0 - smoothstep( 0.55 * uInteriorFade.x, 0.72 * uInteriorFade.y, viewDepth )');
-    expect(frag).toContain('1.0 - smoothstep( 0.35 * uInteriorFade.x, 1.15 * uInteriorFade.x, viewDepth )');
+    // 80141c7a, "Interior detail ramps follow the fade band". Earlier pins: 1.12 (lod2), 0.55..0.72 (lod1), 0.35..1.15 (lod0).
+    expect(frag).toContain('1.0 - smoothstep( 0.65 * uInteriorFade.x, 2.0 * uInteriorFade.y, viewDepth )');
+    expect(frag).toContain('1.0 - smoothstep( uInteriorFade.x, 1.2 * uInteriorFade.y, viewDepth )');
+    expect(frag).toContain('1.0 - smoothstep( uInteriorFade.x, uInteriorFade.y, viewDepth )');
 
     // Distant panes (r50InteriorChromaMix == 0) preserve the 0.48 sky-glow restraint while close rooms retain natural chroma.
     expect(frag).toContain('resolved = mix( resolved * 0.48, paletteHarmonizedInterior, r50InteriorChromaMix );');

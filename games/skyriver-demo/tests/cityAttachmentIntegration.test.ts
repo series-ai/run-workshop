@@ -1,3 +1,4 @@
+import { deriveAvenueBoxRows } from '../src/world/cityGeometry';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { deriveCityLayout, presentCityLayout } from '../src/world/cityAuthority';
@@ -55,9 +56,10 @@ describe('city attachment integration', () => {
     const places = deriveCityTerraceFamily(layout);
     expect(places.sites).toHaveLength(2);
     expect(places.parts).toHaveLength(18);
-    expect(layout.boxes.slice(base.length + family.parts.length)).toEqual(places.parts.map(part =>
+    expect(deriveAvenueBoxRows(layout).slice(base.length + family.parts.length)).toEqual(places.parts.map(part =>
       encodePhysicalComponent({ ...part, sourceKind: 1 })));
-    expect(layout.boxes).toHaveLength(base.length + family.parts.length + places.parts.length);
+    expect(deriveAvenueBoxRows(layout), 'avenue rows').toHaveLength(base.length + family.parts.length + places.parts.length);
+    expect(layout.boxes.length - deriveAvenueBoxRows(layout).length, 'urban rows').toBe(15509);
     expect(layout.boxes.slice(base.length, base.length + family.parts.length).map(row => row.sourceIndex)).toEqual(family.parts.map(row => row.sourceIndex));
     expect(() => assertCityAttachmentSupport(family, baseSolids)).not.toThrow();
   });
@@ -73,8 +75,10 @@ describe('city attachment integration', () => {
     installCitySnapshot(layout, snapshot);
     const before = readCitySnapshot(layout), parts = deriveDrawnComponents(layout), boxes = layout.boxes;
     expect(before?.attachments.parts, 'installed physical attachment population').toHaveLength(250);
-    expect(parts, 'complete drawn component population').toHaveLength(22362 + snapshot.terraces.parts.length);
-    expect(boxes, 'complete authority population').toHaveLength(22362 + snapshot.terraces.parts.length);
+    const urbanRows = boxes.length - deriveAvenueBoxRows(layout).length;
+    expect(urbanRows, 'urban rows').toBe(15509);
+    expect(parts.length - urbanRows, 'avenue drawn component population').toBe(22362 + snapshot.terraces.parts.length);
+    expect(boxes.length - urbanRows, 'avenue authority population').toBe(22362 + snapshot.terraces.parts.length);
     expect(() => installCitySnapshot(layout, candidate)).toThrow(expected);
     expect(readCitySnapshot(layout)).toEqual(before);
     expect(deriveDrawnComponents(layout)).toBe(parts);
