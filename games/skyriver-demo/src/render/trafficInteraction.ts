@@ -207,6 +207,10 @@ export class TrafficInteraction {
   private readonly nativeMotion = newTrafficMotionResult();
   private readonly considered: Uint32Array;
   private readonly sensedNative: Float64Array;
+  /** Participant index by id: the slot of the first participant with that id, or -1. */
+  private readonly participantSlot: Int32Array;
+  private readonly participantSlotIds: number[] = [];
+  private participantsIndexed = true;
   private generation = 0;
   private fixedTime = NaN;
   private sensorTime = -Infinity;
@@ -241,6 +245,7 @@ export class TrafficInteraction {
   constructor(private readonly sampleSource: SampleSource, private readonly clearance: TrafficEscortClearance,
     sourceCount: number, private readonly immutableSourceStart = sourceCount) {
     this.considered = new Uint32Array(sourceCount);
+    this.participantSlot = new Int32Array(sourceCount).fill(-1);
     // Only immutable routes can reuse exact samples between rendered frames.
     this.sensedNative = new Float64Array((sourceCount - immutableSourceStart) * 8).fill(NaN);
   }
@@ -256,11 +261,41 @@ export class TrafficInteraction {
   setEvasion(evasion: PlayerEvasionPose | null): void {
     if ((evasion === null) !== (this.evasion === null)) this.reset();
     this.evasion = evasion;
+    this.indexParticipants();
+  }
+
+  /**
+   * Maps each participant id to the first participant that has it. The map is built once per
+   * setEvasion, so acceptedParticipant does not scan the list. A participant with an id outside
+   * [0, participantSlot.length) turns the index off, and the scan answers instead.
+   */
+  private indexParticipants(): void {
+    for (const id of this.participantSlotIds) this.participantSlot[id] = -1;
+    this.participantSlotIds.length = 0;
+    this.participantsIndexed = true;
+    if (this.evasion === null) return;
+    const participants = this.evasion.participants;
+    for (let p = 0; p < participants.length; p += 1) {
+      const id = participants[p]!.id;
+      if (!Number.isInteger(id) || id < 0 || id >= this.participantSlot.length) {
+        this.participantsIndexed = false;
+        return;
+      }
+      if (this.participantSlot[id] === -1) {
+        this.participantSlot[id] = p;
+        this.participantSlotIds.push(id);
+      }
+    }
   }
 
   private acceptedParticipant(id: number): EvasionParticipant | undefined {
-    if (this.evasion === null) return undefined;
-    for (const actor of this.evasion.participants) if (actor.id === id) return actor;
+    const evasion = this.evasion;
+    if (evasion === null) return undefined;
+    if (this.participantsIndexed && Number.isInteger(id) && id >= 0 && id < this.participantSlot.length) {
+      const slot = this.participantSlot[id]!;
+      return slot === -1 ? undefined : evasion.participants[slot]!;
+    }
+    for (const actor of evasion.participants) if (actor.id === id) return actor;
     return undefined;
   }
 

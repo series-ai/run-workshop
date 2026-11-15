@@ -1825,8 +1825,10 @@ function writeImpostorWorldPosition(
   directionOut: ImpostorPose | null,
   preparedFlow?: FlowSample,
   preparedGeometry?: PreparedCanyonGeometry,
+  seedModel?: RenderTrafficModel,
 ): void {
-  const model = renderTrafficModel(attrs.seed);
+  // The reader passes the model it holds for this seed. Other callers look it up.
+  const model = seedModel ?? renderTrafficModel(attrs.seed);
   const k = attrs.streamArcPhaseSeed[i * 4]!;
   const arc = attrs.streamArcPhaseSeed[i * 4 + 1]!;
   const phase = attrs.streamArcPhaseSeed[i * 4 + 2]!;
@@ -2053,6 +2055,6 @@ export function createImmutableImpostorWorldReader(attrs: ImpostorAttributes) {
       record = { flow, geometry: prepareCanyonGeometry(model, flow, attrs.row[i]!, attrs.streamArcPhaseSeed[i * 4 + 3]!) };
       records[i] = record;
     }
-    writeImpostorWorldPosition(attrs, i, t, out, null, record?.flow, record?.geometry);
+    writeImpostorWorldPosition(attrs, i, t, out, null, record?.flow, record?.geometry, model);
   };
 }

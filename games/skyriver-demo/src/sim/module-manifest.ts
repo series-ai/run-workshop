@@ -36,7 +36,7 @@ export const SKYRIVER_SIM_MODULE_MANIFEST: readonly SkyriverModuleDigest[] = Obj
   Object.freeze({ path: 'render/trafficAppearance.ts', digest: 'e7ff14ce6fe9f60dfe4c2f2f9922543c5a7d0116410e00a137f33f992a56e2ff' }),
   Object.freeze({ path: 'render/trafficBlockClearance.ts', digest: '19ed8261909afde83e7e155a010f5aba3c2eb37c4aa1891b26edd09e6999e466' }),
   Object.freeze({ path: 'render/trafficProjection.ts', digest: 'cf850921dd82d17bd2952f74dee35cd7a415b35020b110ab76648baf5c267bd4' }),
-  Object.freeze({ path: 'render/trafficStreams.ts', digest: 'edb784ec6464a1b52f921f50a7af9d50f919231488a6b5fcdd7408e97a5acdf6' }),
+  Object.freeze({ path: 'render/trafficStreams.ts', digest: 'e8d42945ee4ccd106aad31461a39c5b7117c5e3d70e266f489fe99fe1d1a58d0' }),
   Object.freeze({ path: 'render/trafficWebs.ts', digest: '13e3783095bc02030a814357e9655b7d7364bd786d7189d464ba1c3ec75b7d36' }),
   Object.freeze({ path: 'render/vehicles/playerVehicleAnchors.ts', digest: '1ddb49ddbd48a851c176bcf7f8024392074981fccd93ba42f8920ac1b446f841' }),
   Object.freeze({ path: 'render/vehicles/vehicleCatalog.ts', digest: '5dee433e3ae8f040ae5ab2cc1f9c0a3d1df6b7328cd4b8cbf1b70cedefd9090c' }),
@@ -84,5 +84,5 @@ export const SKYRIVER_RUNTIME_IDENTITY: KinetixRuntimeIdentity = Object.freeze({
   inputSchemaId: '7fdd7f2c1569174475f2d75fc26f199ff0166a60c39ddaf881ec226ce3f19910',
   stateSchemaId: '81229b89f3b92f53da37163c2360115f9f0b796c19fd6ffbec30b6d99b10ad10',
   deterministicVersion: 'syncplay-6.0.0-rc.51-skyriver-7',
-  engineIdentityHash: 'c6293f7334e50fef43dc78f8d6995f0177218caa420f049ec598e379d3d645fa',
+  engineIdentityHash: 'e4227e4f359577391b2c2b425b95cbd506b3931758a7fd44a421f5d789db2bca',
 });

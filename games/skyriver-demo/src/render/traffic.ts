@@ -196,6 +196,7 @@ import {
   LANE_ROW_0,
   STREAMS,
   STREAM_CORRIDOR_HALF_M,
+  STREAM_PATH_ROWS,
   STREAM_PATH_SAMPLES,
   STREAM_DESCRIPTORS,
   STREAM_PATH_STEP_M,
@@ -5226,6 +5227,70 @@ if (vTrafficGlass > 0.5) {
   const independentPoseCache = new Float64Array(independentCapacity * 6);
   const independentWarp = { x: 0, z: 0, cos: 0, sin: 0 };
   /**
+   * Per segment j of the warp row (from table point j to j + 1): 1 when the whole segment is beyond
+   * the canyon warp limit from the camera. Any sampled warp point lies on its own segment, so a
+   * source in such a segment fails the warp test below. Refilled by each uploadIndependentHulls call.
+   */
+  const warpSegmentFar = new Uint8Array(STREAM_PATH_SAMPLES);
+  /** Keeps the flag exact against rounding: a segment must clear the limit by this many metres. */
+  const WARP_SEGMENT_MARGIN_M = 0.01;
+  /**
+   * Lowest and highest altitude of each baked stream row over every table sample. A canyon source
+   * takes its height from two rows, with fork and scatter offsets of at most 6 m per fork and a
+   * jitter and bob term of at most 11 m, so a row band with that margin bounds every canyon pose.
+   */
+  const rowAltitudeLo = new Float64Array(STREAM_PATH_ROWS);
+  const rowAltitudeHi = new Float64Array(STREAM_PATH_ROWS);
+  for (let row = 0; row < STREAM_PATH_ROWS; row += 1) {
+    const width = model.table.width;
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let sample = 0; sample < width; sample += 1) {
+      const y = model.table.data[(row * width + sample) * 4 + 1]!;
+      if (y < lo) lo = y;
+      if (y > hi) hi = y;
+    }
+    rowAltitudeLo[row] = lo;
+    rowAltitudeHi[row] = hi;
+  }
+  let maxForksPerStream = 0;
+  for (const streamForks of model.forks) maxForksPerStream = Math.max(maxForksPerStream, streamForks.length);
+  // Row offset 3 m, scatter-minus-row offset up to 6 m per fork, jitter and bob up to 11 m, 1 m spare.
+  const ALTITUDE_BAND_MARGIN_M = 3 + 6 * maxForksPerStream + 11 + 1;
+  /**
+   * True when the canyon source i sits at least HULL_DRAW_DISTANCE_M above or below the camera for
+   * every time, by its two baked rows alone. The pose evaluation is then not needed for this frame.
+   */
+  function canyonAltitudeFar(i: number, camY: number): boolean {
+    const rowA = Math.round(independentAttrs.route[i * 4]!);
+    const rowB = Math.round(independentAttrs.route[i * 4 + 1]!);
+    const lo = Math.min(rowAltitudeLo[rowA]!, rowAltitudeLo[rowB]!) - ALTITUDE_BAND_MARGIN_M;
+    const hi = Math.max(rowAltitudeHi[rowA]!, rowAltitudeHi[rowB]!) + ALTITUDE_BAND_MARGIN_M;
+    return lo - camY >= HULL_DRAW_DISTANCE_M || camY - hi >= HULL_DRAW_DISTANCE_M;
+  }
+  function markFarWarpSegments(camX: number, camZ: number): void {
+    const data = model.table.data;
+    const rowBase = WARP_ROW * model.table.width * 4;
+    const limit = HULL_DRAW_DISTANCE_M + STREAM_CORRIDOR_HALF_M + 1 + WARP_SEGMENT_MARGIN_M;
+    const limitSq = limit * limit;
+    for (let j = 0; j < STREAM_PATH_SAMPLES; j += 1) {
+      const ax = data[rowBase + j * 4]! - camX;
+      const az = data[rowBase + j * 4 + 1]! - camZ;
+      const vx = data[rowBase + (j + 1) * 4]! - camX - ax;
+      const vz = data[rowBase + (j + 1) * 4 + 1]! - camZ - az;
+      const vv = vx * vx + vz * vz;
+      let nearestSq = ax * ax + az * az;
+      if (vv > 0) {
+        const along = -(ax * vx + az * vz) / vv;
+        const s = along <= 0 ? 0 : along >= 1 ? 1 : along;
+        const px = ax + vx * s;
+        const pz = az + vz * s;
+        nearestSq = px * px + pz * pz;
+      }
+      warpSegmentFar[j] = nearestSq > limitSq ? 1 : 0;
+    }
+  }
+  /**
    * Camera-local admission of the city webs, one test per curve per frame. Thousands of sources
    * share a few hundred routes in view, so testing each source's own curve sphere repeated the same
    * distance test many times over. The stamp is the frame's own generation, so a curve is tested
@@ -5519,7 +5584,10 @@ if (vTrafficGlass > 0.5) {
       aTwinStateArray[state + 2] = 0;
       aTwinStateArray[state + 3] = 0;
       aTwinPoseArray[(cpuTwinCount + i) * 16 + 15] = 0;
-      aTwinLightArray.fill(0, state, state + 4);
+      aTwinLightArray[state] = 0;
+      aTwinLightArray[state + 1] = 0;
+      aTwinLightArray[state + 2] = 0;
+      aTwinLightArray[state + 3] = 0;
       independentSlots[i] = -1;
       independentStreakSlots[i] = -1;
       independentEvaluated[i] = 0;
@@ -5529,6 +5597,7 @@ if (vTrafficGlass > 0.5) {
     independentActiveCount = 0;
     const count = impostorGeometry.instanceCount - cpuTwinCount;
     if (canonicalForecast?.isolatedSourceId !== undefined) return;
+    markFarWarpSegments(camX, camZ);
     const k = impostorMaterial.uniforms.uFadeK!.value as number;
     const target = impostorMaterial.uniforms.uTargetCount!.value as number;
     // Camera-local admission of the web cohort. The index lists a curve in every cell its own
@@ -5581,6 +5650,19 @@ if (vTrafficGlass > 0.5) {
       const presence = impostorFromAlphaArray[cpuTwinCount + i]! * (1 - k) + (i < target ? k : 0);
       if (presence <= 0) continue;
       if (path < IMPOSTOR_PATHS.length) {
+        // Altitude prefilter, exact. With canonical evasion, consider() does nothing, and a source
+        // that is not a participant returns at the distance test in uploadIndependentHull. Such a
+        // source is beyond the hull distance for every pose, so the pose need not be evaluated.
+        if (canonicalEvasion !== null && !interaction.has(cpuTwinCount + i) && canyonAltitudeFar(i, camY)) continue;
+        // Prefilter, exact: the arc below is approximate to about 1e-9 samples, so the segments at
+        // seg - 1 .. seg + 1 hold the exact warp point. Near the seam of the loop, the exact test runs.
+        const approxArc = independentAttrs.streamArcPhaseSeed[i * 4 + 1]! * CANYON_LOOP_LENGTH_M
+          + IMPOSTOR_PATHS[path]![2]! * independentAttrs.flow[i * 4 + 1]! * t;
+        const approxWrapped = approxArc - Math.floor(approxArc / CANYON_LOOP_LENGTH_M) * CANYON_LOOP_LENGTH_M;
+        const seg = Math.floor(approxWrapped / STREAM_PATH_STEP_M);
+        if (seg >= 2 && seg <= STREAM_PATH_SAMPLES - 3) {
+          if (warpSegmentFar[seg - 1] === 1 && warpSegmentFar[seg] === 1 && warpSegmentFar[seg + 1] === 1) continue;
+        }
         // Clearance changes only Y. This horizontal bound includes every canyon lane.
         const arc = independentAttrs.streamArcPhaseSeed[i * 4 + 1]! * CANYON_LOOP_LENGTH_M
           + IMPOSTOR_PATHS[path]![2]! * independentAttrs.flow[i * 4 + 1]! * t;
