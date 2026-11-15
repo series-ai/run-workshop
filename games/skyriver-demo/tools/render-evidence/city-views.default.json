@@ -726,5 +726,89 @@
       2240
     ],
     "note": "T12g far sky-gardens: camera 2500 m from the core (8640, 2240) toward the city origin, 500 m above the deck (14 m); looks at the core at its silhouette height (1102.8 m)."
+  },
+  {
+    "name": "walk-neon-market",
+    "position": [
+      -6009.22,
+      2,
+      -9270.64
+    ],
+    "target": [
+      -6103.18,
+      2,
+      -9236.43
+    ],
+    "note": "walk neon-market: building 1279 (cell -10,-15, 16 buildings of the district). Camera 12 m out from the centre of its widest street face (gap 36 m), 14 m above the deck; the view runs along the wall, 20 degrees to it."
+  },
+  {
+    "name": "walk-spire-core",
+    "position": [
+      -5974.11,
+      36,
+      -1024.81
+    ],
+    "target": [
+      -6047.83,
+      36,
+      -1092.37
+    ],
+    "note": "walk spire-core: building 1455 (cell -10,-2, 4 buildings of the district). Camera 12 m out from the centre of its widest street face (gap 127 m), 14 m above the deck; the view runs along the wall, 20 degrees to it."
+  },
+  {
+    "name": "walk-foundry-docks",
+    "position": [
+      -1571.9,
+      -306,
+      4236.9
+    ],
+    "target": [
+      -1537.7,
+      -306,
+      4142.93
+    ],
+    "note": "walk foundry-docks: building 3531 (cell -3,6, 6 buildings of the district). Camera 12 m out from the centre of its widest street face (gap 39 m), 14 m above the deck; the view runs along the wall, 20 degrees to it."
+  },
+  {
+    "name": "walk-velvet-terraces",
+    "position": [
+      -396.46,
+      22,
+      6724.21
+    ],
+    "target": [
+      -362.26,
+      22,
+      6630.24
+    ],
+    "note": "walk velvet-terraces: building 3875 (cell -1,10, 9 buildings of the district). Camera 12 m out from the centre of its widest street face (gap 74 m), 14 m above the deck; the view runs along the wall, 20 degrees to it."
+  },
+  {
+    "name": "walk-civic-arcology",
+    "position": [
+      8572.99,
+      14,
+      -2382.15
+    ],
+    "target": [
+      8538.78,
+      14,
+      -2288.18
+    ],
+    "note": "walk civic-arcology: building 6232 (cell 13,-4, 2 buildings of the district). Camera 12 m out from the centre of its widest street face (gap 78 m), 14 m above the deck; the view runs along the wall, 20 degrees to it."
+  },
+  {
+    "name": "walk-sky-gardens",
+    "position": [
+      8590.65,
+      28,
+      2160.22
+    ],
+    "target": [
+      8523.09,
+      28,
+      2233.95
+    ],
+    "note": "walk sky-gardens: building 6269 (cell 13,3, 16 buildings of the district). Camera 12 m out from the centre of its widest street face (gap 55 m), 14 m above the deck; the view runs along the wall, 20 degrees to it."
   }
 ]

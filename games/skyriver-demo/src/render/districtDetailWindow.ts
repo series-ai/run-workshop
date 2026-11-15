@@ -12,10 +12,17 @@
  * pending cell that leaves the load radius becomes outside again, with no generator call.
  *
  * Activation. One update makes at most one pending cell active. The nearest pending cell goes first.
- * The generator runs once for that cell, and the rows are packed at the end of the used block.
+ * The generator runs as steps (world/districtDetail.ts, CellDetailJob). One update runs steps until its
+ * time budget is spent, and it always runs one step. A cell that is not finished stays pending, and the
+ * next update continues it. When the last step is done, the rows are packed at the end of the used block,
+ * and the cell becomes active in the same call. So no cell is drawn with part of its rows.
  * A cell whose rows do not fit stays pending. That refusal stops every farther cell in that update,
  * so the nearest cells keep priority. A cell with more rows than the whole capacity can never fit.
  * It stays pending and is skipped, so it never blocks the others.
+ *
+ * Budget. An update does at most DISTRICT_DETAIL_BUDGET_MS of step work, measured on the clock of the
+ * window (default performance.now), plus one step. fillNow has no budget. A cell in progress keeps its
+ * turn until it finishes, so a cell that starts loading is not replaced by a nearer one.
  *
  * Buffer scheme. The active cells own consecutive blocks of rows, from row 0 up to `rowsInUse`. A
  * removal compacts the buffer: the blocks slide down in order of their start row, and the rows left
@@ -33,8 +40,9 @@ import {
   SKYRIVER_DETAIL_DARK_SIGN_SHARE,
   SKYRIVER_DETAIL_NO_SHADE,
   SKYRIVER_DETAIL_WINDOW_SHADE_ROWS,
-  deriveCellDetail,
+  startCellDetailJob,
   type CellDetail,
+  type CellDetailJob,
 } from '../world/districtDetail';
 import { HERO_HORIZONTAL_CELLS, HERO_VERTICAL_CELLS } from '../world/signAtlasLayout';
 import { URBAN_MACRO_CELL_M } from '../world/urbanGrid';
@@ -188,6 +196,31 @@ export type DetailCellState = 'outside' | 'pending' | 'active';
 /** The drop radius is this factor times the load radius. */
 export const DISTRICT_DETAIL_DROP_FACTOR = 1.15;
 
+/** The step work of one update call, in milliseconds. One step may run past it (see the header). */
+export const DISTRICT_DETAIL_BUDGET_MS = 3;
+
+/** A clock in milliseconds. The window reads it for the budget; a test passes its own. */
+export type DetailClock = () => number;
+
+/** A generator job for one cell (see CellDetailJob). The default is startCellDetailJob. */
+export type CellDetailJobFactory = (seed: number, cellX: number, cellZ: number, density: number) => CellDetailJob;
+
+/** A job that does its whole work in its first step. It wraps a one-shot generator. */
+function oneShotJob(run: () => CellDetail): CellDetailJob {
+  let detail: CellDetail | undefined;
+  return {
+    step: () => {
+      if (detail === undefined) detail = run();
+      return true;
+    },
+    result: () => {
+      if (detail === undefined) throw new DistrictDetailWindowError('JOB_NOT_DONE');
+      return detail;
+    },
+    phaseName: () => 'one-shot',
+  };
+}
+
 export interface DistrictDetailWindowOptions {
   readonly seed: number;
   /** The row limit the buffers are allocated for. It is the largest capacity of any tier. */
@@ -195,8 +228,21 @@ export interface DistrictDetailWindowOptions {
   readonly tier: DetailTier;
   /** The rectangles of the avenue sign atlas. The rows take their cells from it. */
   readonly signLayout: SignAtlasLayout;
+  /** A one-shot generator. Each cell is generated in one step. Ignored when jobFactory is given. */
   readonly generator?: CellDetailGenerator;
+  /** The generator of a cell as steps. The default is startCellDetailJob (the real generator). */
+  readonly jobFactory?: CellDetailJobFactory;
   readonly look?: DetailLook;
+  /** The time budget of one update, in milliseconds. The default is DISTRICT_DETAIL_BUDGET_MS. */
+  readonly budgetMs?: number;
+  /** The clock of the budget. The default is performance.now. */
+  readonly clock?: DetailClock;
+}
+
+/** The cell that is loading (its steps run, and its rows are not packed yet). */
+interface LoadingCell {
+  readonly cell: number;
+  readonly run: CellDetailJob;
 }
 
 /** The block of one active cell. `start` and `rows` are in rows of the buffers. */
@@ -217,6 +263,8 @@ export interface DetailWindowStats {
   readonly rowsInUse: number;
   readonly overflowRows: number;
   readonly overflowCells: number;
+  /** True while one cell is loading (its generator steps are not all run). Its rows are not in the buffer. */
+  readonly loading: boolean;
 }
 
 /** The rows of one changed range of the buffers, in rows. The end is exclusive. */
@@ -282,7 +330,6 @@ function sameTier(a: DetailTier, b: DetailTier): boolean {
 export class DistrictDetailWindow {
   readonly seed: number;
   readonly buffers: DetailRowBuffers;
-  private readonly generator: CellDetailGenerator;
   private readonly look: DetailLook;
   private readonly signLayout: SignAtlasLayout;
   private readonly cells: CellList;
@@ -298,6 +345,11 @@ export class DistrictDetailWindow {
   private readonly removals: Int32Array;
   /** The active cells, by index into the cell list. Sorted by start row only during compaction. */
   private active: number[] = [];
+  /** The one cell that is loading, or null. */
+  private loading: LoadingCell | null = null;
+  private readonly jobFactory: CellDetailJobFactory;
+  private readonly budgetMs: number;
+  private readonly clock: DetailClock;
 
   private used = 0;
   private overflowRows = 0;
@@ -310,7 +362,17 @@ export class DistrictDetailWindow {
     }
     assertTier(options.tier, options.maxCapacity);
     this.seed = options.seed;
-    this.generator = options.generator ?? deriveCellDetail;
+    if (options.jobFactory !== undefined) {
+      this.jobFactory = options.jobFactory;
+    } else if (options.generator !== undefined) {
+      const generator = options.generator;
+      this.jobFactory = (seed, cellX, cellZ, density) => oneShotJob(() => generator(seed, cellX, cellZ, density));
+    } else {
+      this.jobFactory = startCellDetailJob;
+    }
+    this.budgetMs = options.budgetMs ?? DISTRICT_DETAIL_BUDGET_MS;
+    if (!(this.budgetMs >= 0)) fail(`BUDGET_MS:${String(this.budgetMs)}`);
+    this.clock = options.clock ?? (() => performance.now());
     this.look = options.look ?? DISTRICT_DETAIL_LOOK;
     assertLook(this.look);
     if (options.signLayout.vertical.length === 0 || options.signLayout.horizontal.length === 0) fail('SIGN_LAYOUT_EMPTY');
@@ -368,7 +430,14 @@ export class DistrictDetailWindow {
       rowsInUse: this.used,
       overflowRows: this.overflowRows,
       overflowCells: this.overflowCells,
+      loading: this.loading !== null,
     });
+  }
+
+  /** The cell that is loading now, or undefined when none loads. */
+  loadingCell(): { readonly cellX: number; readonly cellZ: number } | undefined {
+    if (this.loading === null) return undefined;
+    return { cellX: this.cells.cellX[this.loading.cell]!, cellZ: this.cells.cellZ[this.loading.cell]! };
   }
 
   /** The state of one building cell, or `undefined` for a cell that holds no building. */
@@ -414,27 +483,37 @@ export class DistrictDetailWindow {
     this.overflowRows = 0;
     this.overflowCells = 0;
     this.dirty = null;
+    this.loading = null;
   }
 
   /**
-   * Makes the window match the camera. At most one pending cell becomes active in one call. The
-   * generator runs only for that cell. Returns nothing; read the state with stats() or stateOf().
+   * Makes the window match the camera. The call runs at most the budget of step work (budgetMs), plus one step.
+   * At most one pending cell becomes active in one call. Read the state with stats() or stateOf().
    */
   update(cameraX: number, cameraZ: number): void {
-    this.updateOnce(cameraX, cameraZ);
+    this.advance(cameraX, cameraZ, this.budgetMs);
   }
 
-  /** Calls update until no state changes. Used at boot, so the window is full before the first frame. */
+  /**
+   * Calls the update until no state changes and no cell is loading. Used at boot, so the window is full before
+   * the first frame. It has no budget: each cell loads in one call.
+   */
   fillNow(cameraX: number, cameraZ: number): void {
     const limit = 4 * this.cells.count + 8;
     for (let step = 0; step < limit; step += 1) {
-      if (this.updateOnce(cameraX, cameraZ) === 0) return;
+      if (this.advance(cameraX, cameraZ, Infinity) === 0) return;
     }
     fail(`FILL_DID_NOT_SETTLE:${limit}`);
   }
 
-  /** One update. Returns the number of state changes it made. */
-  private updateOnce(cameraX: number, cameraZ: number): number {
+  /** One call: the states follow the camera, then a load runs within the budget. Returns the number of changes. */
+  private advance(cameraX: number, cameraZ: number, budgetMs: number): number {
+    const changes = this.refresh(cameraX, cameraZ);
+    return changes + this.loadWithin(this.clock() + budgetMs);
+  }
+
+  /** Moves every cell to the state its distance says. Returns the number of state changes. */
+  private refresh(cameraX: number, cameraZ: number): number {
     const radius = this.tierValue.radiusM;
     const load2 = radius * radius;
     const drop = radius * DISTRICT_DETAIL_DROP_FACTOR;
@@ -474,42 +553,52 @@ export class DistrictDetailWindow {
       this.compact();
     }
 
-    if (this.activateNearest()) changes += 1;
+    // A loading cell that left the load radius is dropped. Its steps are discarded, and no row of it is in the buffer.
+    if (this.loading !== null && this.state[this.loading.cell] !== STATE_PENDING) this.loading = null;
     return changes;
   }
 
   /**
-   * Activates the nearest pending cell that can fit. A cell found too large for the whole capacity is
-   * marked and skipped, and the search continues. A cell that does not fit now stops the search.
-   * Returns true when a cell became active.
+   * Runs the steps of the loading cell until the deadline (at least one step), and activates the cell when its
+   * steps are done. Starts the nearest pending cell when none loads. Returns 1 when a cell became active, else 0.
    */
-  private activateNearest(): boolean {
+  private loadWithin(deadline: number): number {
     const capacity = this.tierValue.capacity;
     for (;;) {
-      const i = this.nearestPending(capacity);
-      if (i < 0) return false;
-      if (this.known[i]! < 0) {
-        const detail = this.generate(i);
-        this.known[i] = detail.rowCount;
-        if (detail.rowCount > capacity) {
+      if (this.loading === null) {
+        const i = this.nearestPending(capacity);
+        if (i < 0) return 0;
+        const known = this.known[i]!;
+        if (known >= 0 && this.used + known > capacity) {
           this.markRefused(i);
-          continue;
+          return 0;
         }
-        if (this.used + detail.rowCount > capacity) {
-          this.markRefused(i);
-          return false;
-        }
-        this.place(i, detail);
-        return true;
+        this.loading = { cell: i, run: this.startJob(i) };
       }
-      const n = this.known[i]!;
-      if (this.used + n > capacity) {
-        this.markRefused(i);
-        return false;
+      const loading = this.loading;
+      let finished = false;
+      do {
+        finished = loading.run.step();
+      } while (!finished && this.clock() < deadline);
+      if (!finished) return 0;
+      this.loading = null;
+      const detail = loading.run.result();
+      this.known[loading.cell] = detail.rowCount;
+      if (detail.rowCount > capacity) {
+        this.markRefused(loading.cell);
+        continue;
       }
-      this.place(i, this.generate(i));
-      return true;
+      if (this.used + detail.rowCount > capacity) {
+        this.markRefused(loading.cell);
+        return 0;
+      }
+      this.place(loading.cell, detail);
+      return 1;
     }
+  }
+
+  private startJob(i: number): CellDetailJob {
+    return this.jobFactory(this.seed, this.cells.cellX[i]!, this.cells.cellZ[i]!, this.tierValue.density);
   }
 
   /** The pending cell nearest to the camera, skipping cells the capacity can never hold. -1 for none. */
@@ -534,10 +623,6 @@ export class DistrictDetailWindow {
     this.refused[i] = 1;
     this.overflowCells += 1;
     this.overflowRows += this.known[i]!;
-  }
-
-  private generate(i: number): CellDetail {
-    return this.generator(this.seed, this.cells.cellX[i]!, this.cells.cellZ[i]!, this.tierValue.density);
   }
 
   /** Packs the rows of one cell at the end of the used block, and marks the cell active. */

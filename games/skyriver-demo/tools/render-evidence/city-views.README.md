@@ -261,3 +261,17 @@ The default views file holds 52 views. The six `far-<district>` views show the s
 
 The far views are not checked for occlusion. The spire-core view looks up at the spire tower from 522 m, so the tower fills
 the frame and the spire deck's glow falls below the frame.
+## Walk views (T12f)
+
+The six `walk-<district>` views stand at street level, in the core of each district. They are derived by a
+script, from the building geometry of seed 424242 (not written by hand). The rule, as the note of each view states:
+
+- The district core is the macro cell of the district with the most buildings.
+- In that cell, the building with the widest street face is taken. A street face is one whose outward gap is at
+  least 20 m (the gap rule of the district detail tests: five rays on the face, the nearest other building box or
+  the deck border). Among the candidates, the one nearest to the centre of the cell is taken.
+- The camera stands 12 m out from the centre of that face, 14 m above the deck.
+- The view runs along the wall, 20 degrees to it, toward the centre of the cell. The target is 100 m away, at the
+  camera height.
+
+The derivation script is `.plans/skyriver-full-city/evidence/t12f/` (its output is `walk-views-derived.json`).

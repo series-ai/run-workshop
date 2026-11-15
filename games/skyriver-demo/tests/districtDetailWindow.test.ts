@@ -22,12 +22,13 @@ import {
   DETAIL_SIGN_KINDS,
   SHOPFRONT_TONE_SPLIT,
   shopfrontToneOf,
+  type CellDetailJobFactory,
   type DetailTier,
   type DetailActiveBlock,
 } from '../src/render/districtDetailWindow';
 import { deriveSignAtlasLayout } from '../src/render/signAtlas';
 import { SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB } from '../src/render/windowPalette';
-import { deriveCellDetail, type CellDetail } from '../src/world/districtDetail';
+import { deriveCellDetail, startCellDetailJob, type CellDetail, type CellDetailJob } from '../src/world/districtDetail';
 import { URBAN_MACRO_CELL_M } from '../src/world/urbanGrid';
 import { deriveUrbanBuildingIndex } from '../src/world/urbanMasses';
 
@@ -36,8 +37,8 @@ const SIGN_LAYOUT = deriveSignAtlasLayout();
 // T7s layout: centre 3, size 3, meta 4, lamp 4, sign 4 (atlas rectangle), district 2 (id, dark flag).
 const FLOATS_PER_ROW = DISTRICT_DETAIL_FLOATS.centre + DISTRICT_DETAIL_FLOATS.size + DISTRICT_DETAIL_FLOATS.meta
   + DISTRICT_DETAIL_FLOATS.lamp + DISTRICT_DETAIL_FLOATS.sign + DISTRICT_DETAIL_FLOATS.district;
-const HIGH: DetailTier = { radiusM: 2600, density: 1, capacity: 66000 };
-const LOW: DetailTier = { radiusM: 1000, density: 0.25, capacity: 8000 };
+const HIGH: DetailTier = { radiusM: 2600, density: 1, capacity: 110000 };
+const LOW: DetailTier = { radiusM: 1000, density: 0.25, capacity: 16000 };
 /** The dense district camera: neon-market street (tour stop street-neon-market). */
 const DENSE = { x: -9280, z: -9280 };
 /** The building cells of seed 424242, from the urban building index. Set in beforeAll. */
@@ -239,7 +240,8 @@ describe('districtDetailWindow (T7 stage 2)', () => {
   }, 180_000);
 
   it('DW-c: one update call makes at most one cell active', () => {
-    const window = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    // With no budget, one call finishes one cell (the T7 rule). The budget is tested in DW-l.
+    const window = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH, budgetMs: Infinity });
     let previous = 0;
     for (let k = 0; k < 6; k += 1) {
       window.update(DENSE.x, DENSE.z);
@@ -249,6 +251,17 @@ describe('districtDetailWindow (T7 stage 2)', () => {
     }
     expect(previous).toBe(6);
     expect(window.stats().pendingCells).toBeGreaterThan(0);
+    // With a zero budget, one call runs one step, and no call activates two cells.
+    let now = 0;
+    const slow = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH, budgetMs: 0, clock: () => now });
+    let before = 0;
+    for (let k = 0; k < 400; k += 1) {
+      slow.update(DENSE.x, DENSE.z);
+      const active = slow.stats().activeCells;
+      expect(active - before).toBeLessThanOrEqual(1);
+      before = active;
+    }
+    expect(before).toBeGreaterThan(0);
   }, 180_000);
 
   it('DW-d: a capacity of 500 keeps the nearest cells, counts overflow, and never throws', () => {
@@ -362,12 +375,18 @@ describe('districtDetailWindow (T7 stage 2)', () => {
 
   it('DW-h: two windows fed the same camera positions end with identical buffers and counters', () => {
     const path: { x: number; z: number }[] = [];
-    for (let k = 0; k < 40; k += 1) path.push({ x: DENSE.x + k * 170, z: DENSE.z + k * 90 });
-    const a = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
-    const b = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    // The steps are short (40 m and 20 m per call): a cell takes about ten calls to load, and a fast path would leave it first.
+    for (let k = 0; k < 40; k += 1) path.push({ x: DENSE.x + k * 40, z: DENSE.z + k * 20 });
+    // The clock is a counter, so the budget takes the same steps in both windows. A real clock would differ between them.
+    let tickA = 0;
+    let tickB = 0;
+    const a = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH, clock: () => (tickA += 0.25) });
+    const b = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH, clock: () => (tickB += 0.25) });
+    let peakActive = 0;
     for (const p of path) {
       a.update(p.x, p.z);
       b.update(p.x, p.z);
+      peakActive = Math.max(peakActive, a.stats().activeCells);
     }
     expect(a.rowsInUse()).toBe(b.rowsInUse());
     expect(a.stats()).toEqual(b.stats());
@@ -383,18 +402,19 @@ describe('districtDetailWindow (T7 stage 2)', () => {
       expect(x.length).toBe(y.length);
       expect(digestFloats(x)).toBe(digestFloats(y));
     }
-    expect(a.stats().activeCells).toBeGreaterThan(0);
+    // With a budget, a far position may still be loading when the path ends. The path as a whole loads cells.
+    expect(peakActive).toBeGreaterThan(0);
   }, 180_000);
 
   it('DW-i: the six steps carry the tier values, the values do not grow toward low, and the High capacity holds the largest fill', () => {
     expect(SKYRIVER_QUALITY_STEPS.length).toBe(6);
     const expectedSteps = [
-      { radiusM: 1000, density: 0.25, capacity: 9000 },
-      { radiusM: 1300, density: 0.40, capacity: 20000 },
-      { radiusM: 1600, density: 0.55, capacity: 26000 },
-      { radiusM: 1900, density: 0.70, capacity: 44000 },
-      { radiusM: 2200, density: 0.85, capacity: 51000 },
-      { radiusM: 2600, density: 1.0, capacity: 66000 },
+      { radiusM: 1000, density: 0.25, capacity: 16000 },
+      { radiusM: 1300, density: 0.40, capacity: 38000 },
+      { radiusM: 1600, density: 0.55, capacity: 48000 },
+      { radiusM: 1900, density: 0.70, capacity: 80000 },
+      { radiusM: 2200, density: 0.85, capacity: 93000 },
+      { radiusM: 2600, density: 1.0, capacity: 110000 },
     ];
     SKYRIVER_QUALITY_STEPS.forEach((step, i) => {
       expect({ radiusM: step.detailRadiusM, density: step.detailDensity, capacity: step.detailCapacity }).toEqual(expectedSteps[i]);
@@ -514,5 +534,135 @@ describe('districtDetailWindow (T7 stage 2)', () => {
     for (const share of [counts.warm / total, counts.cool / total, counts.district / total]) {
       expect(Math.abs(share - 1 / 3)).toBeLessThanOrEqual(0.05);
     }
+  }, 300_000);
+  it('DW-l: a time budget: one update runs at most the budget plus one step, and a loading cell holds no row in the buffer', () => {
+    // Each generator step costs 1 ms of the test clock. The budget is 3 ms, so one call runs 3 steps.
+    let now = 0;
+    const costed: CellDetailJobFactory = (seed, cellX, cellZ, density) => {
+      const job: CellDetailJob = startCellDetailJob(seed, cellX, cellZ, density);
+      return { step: () => { now += 1; return job.step(); }, result: () => job.result(), phaseName: () => job.phaseName() };
+    };
+    const window = new DistrictDetailWindow({
+      signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH, jobFactory: costed, budgetMs: 3, clock: () => now,
+    });
+    const calls: number[] = [];
+    let multiCallCell = false;
+    let loadingCalls = 0;
+    let previousLoading: string | undefined;
+    let previousCount = 0;
+    for (let k = 0; k < 600; k += 1) {
+      const start = now;
+      window.update(DENSE.x, DENSE.z);
+      const cost = now - start;
+      calls.push(cost);
+      expect(cost).toBeLessThanOrEqual(3 + 1);
+      const loading = window.loadingCell();
+      if (loading !== undefined) {
+        loadingCalls += 1;
+        // The loading cell is pending, and none of its rows is in the buffer.
+        expect(window.stateOf(loading.cellX, loading.cellZ)).toBe('pending');
+        expect(window.stats().loading).toBe(true);
+        expect(activeCells(window).some((c) => cellKey(c) === cellKey(loading))).toBe(false);
+        if (previousLoading === cellKey(loading)) multiCallCell = true;
+        previousLoading = cellKey(loading);
+      } else {
+        expect(window.stats().loading).toBe(false);
+        previousLoading = undefined;
+      }
+      // The drawn count is the sum of the active rows, so a loading cell adds nothing to it.
+      const drawn = window.activeBlocks().reduce((sum, block) => sum + block.rows, 0);
+      expect(drawn).toBe(window.rowsInUse());
+      const count = window.stats().activeCells;
+      expect(count - previousCount).toBeLessThanOrEqual(1);
+      previousCount = count;
+    }
+    console.log(`DW-l calls=${calls.length} maxCost=${Math.max(...calls)} loadingCalls=${loadingCalls} active=${previousCount}`);
+    expect(Math.max(...calls)).toBeLessThanOrEqual(4);
+    expect(loadingCalls).toBeGreaterThan(0);
+    expect(multiCallCell).toBe(true);
+    expect(previousCount).toBeGreaterThan(0);
+  }, 300_000);
+
+  it('DW-m: after a 200-move camera path, the stepped load equals a one-shot load (buffer digest, counters, each cell against the generator)', () => {
+    let now = 0;
+    const costed: CellDetailJobFactory = (seed, cellX, cellZ, density) => {
+      const job: CellDetailJob = startCellDetailJob(seed, cellX, cellZ, density);
+      return { step: () => { now += 1; return job.step(); }, result: () => job.result(), phaseName: () => job.phaseName() };
+    };
+    const stepped = new DistrictDetailWindow({
+      signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH, jobFactory: costed, budgetMs: 3, clock: () => now,
+    });
+    const oneShot = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH, budgetMs: Infinity });
+    const snapshot = (w: DistrictDetailWindow): string => {
+      const st = w.stats();
+      return `${st.activeCells},${st.pendingCells},${st.rowsInUse},${st.overflowCells},${st.overflowRows}`;
+    };
+    // Each move is settled: the window is updated until no state changes and no cell loads.
+    const settle = (w: DistrictDetailWindow, x: number, z: number): void => {
+      for (let guard = 0; guard < 100_000; guard += 1) {
+        const before = snapshot(w);
+        w.update(x, z);
+        if (w.loadingCell() === undefined && snapshot(w) === before) return;
+      }
+      throw new Error('DW-m: a move did not settle');
+    };
+    let seedWalk = 7;
+    const rand = (): number => {
+      seedWalk = (Math.imul(seedWalk, 1103515245) + 12345) >>> 0;
+      return seedWalk / 4294967296;
+    };
+    let x = DENSE.x;
+    let z = DENSE.z;
+    for (let k = 0; k < 200; k += 1) {
+      x += (rand() - 0.5) * 1400;
+      z += (rand() - 0.5) * 1400;
+      settle(stepped, x, z);
+      settle(oneShot, x, z);
+      expect(snapshot(stepped)).toBe(snapshot(oneShot));
+    }
+    expect(windowDigest(stepped)).toBe(windowDigest(oneShot));
+    // Each active cell holds the rows of the generator, at the tier density.
+    const active = activeCells(stepped);
+    expect(active.length).toBeGreaterThan(0);
+    expect(windowDigest(stepped)).toBe(generatorDigest(active, HIGH.density).digest);
+    expectDenseBlocks(stepped);
+    // The overflow counters match too. A camera path may exceed the High capacity at a dense spot: both windows then refuse the same cells.
+    expect(stepped.stats().overflowRows).toBe(oneShot.stats().overflowRows);
+    expect(stepped.stats().overflowCells).toBe(oneShot.stats().overflowCells);
+  }, 900_000);
+
+  it('DW-n: a camera jump, or a tier change, while a cell is half loaded drops the cell with no leak and no throw', () => {
+    let now = 0;
+    const costed: CellDetailJobFactory = (seed, cellX, cellZ, density) => {
+      const job: CellDetailJob = startCellDetailJob(seed, cellX, cellZ, density);
+      return { step: () => { now += 1; return job.step(); }, result: () => job.result(), phaseName: () => job.phaseName() };
+    };
+    const window = new DistrictDetailWindow({
+      signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH, jobFactory: costed, budgetMs: 0, clock: () => now,
+    });
+    // One step per call: the first call starts the nearest cell and runs one of its steps.
+    window.update(DENSE.x, DENSE.z);
+    const loading = window.loadingCell();
+    expect(loading).toBeDefined();
+    expect(window.stats().loading).toBe(true);
+    const rowsBefore = window.rowsInUse();
+    // A camera jump far away: the loading cell leaves the load radius and is dropped.
+    expect(() => window.update(DENSE.x + 1e6, DENSE.z + 1e6)).not.toThrow();
+    expect(window.loadingCell()).toBeUndefined();
+    expect(window.stats().loading).toBe(false);
+    expect(window.stateOf(loading!.cellX, loading!.cellZ)).toBe('outside');
+    expect(window.rowsInUse()).toBe(window.activeBlocks().reduce((sum, block) => sum + block.rows, 0));
+    expect(rowsBefore).toBe(0);
+    expectDenseBlocks(window);
+    // Half loaded again, then a tier change: the loading cell is dropped and the window is empty.
+    window.update(DENSE.x, DENSE.z);
+    expect(window.loadingCell()).toBeDefined();
+    window.setTier({ radiusM: 1000, density: 0.25, capacity: 9000 });
+    expect(window.loadingCell()).toBeUndefined();
+    expect(window.stats()).toMatchObject({ activeCells: 0, rowsInUse: 0, overflowRows: 0, loading: false });
+    // The window then fills again, and its buffer matches the generator at the new tier.
+    window.fillNow(DENSE.x, DENSE.z);
+    expect(windowDigest(window)).toBe(generatorDigest(activeCells(window), 0.25).digest);
+    expectDenseBlocks(window);
   }, 300_000);
 });

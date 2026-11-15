@@ -230,7 +230,9 @@ void main() {
       float ceilingLift = mix( 0.45, 1.0, smoothstep( 0.45, 0.95, v ) );
       float shelf = max( 1.0 - smoothstep( 0.012, 0.03, abs( v - 0.36 ) ), 1.0 - smoothstep( 0.012, 0.03, abs( v - 0.62 ) ) );
       float floorBand = mix( 0.15, 1.0, smoothstep( 0.08, 0.14, v ) );
-      vec3 interior = glassTone * ${SHOPFRONT_GLASS_LEVEL} * ceilingLift * ( 1.0 - 0.8 * shelf ) * floorBand;
+      // T12f. A shopfront in the frontage band (its glass from the deck to 6 m) is dimmer: the bays are darker than the signs.
+      float bandDim = ( vWorldPos.y - vLamp.w ) < 6.0 ? 0.6 : 1.0;
+      vec3 interior = glassTone * ${SHOPFRONT_GLASS_LEVEL} * ceilingLift * ( 1.0 - 0.8 * shelf ) * floorBand * bandDim;
       // Dark tinted glass: a faint sheen, and no light on the mullions.
       emission = detailRowEmission( interior * ( 1.0 - mullion ) + vec3( 0.004, 0.005, 0.006 ) * ( 1.0 - mullion ) );
       if ( vSign.z > vSign.x ) {
@@ -439,6 +441,44 @@ void main() {
       // Roof edge light: a thin dim line of the district lamp row.
       structural = false;
       emission = detailRowEmission( tubeT * 0.18 );
+    } else if ( kind == 39 ) {
+      // T12f. Entrance: a lit door frame in the district lamp row. The frame is a band of about 0.3 m at the edge of the
+      // front face, and the glass inside is dark. It reads as a lit entrance from the street.
+      structural = false;
+      base = concrete * 0.5;
+      float frameM = large ? 1.0 - smoothstep( 0.22, 0.32, edgeM ) : 0.0;
+      emission = detailRowEmission( tubeT * ( 0.04 + 0.3 * frameM ) );
+    } else if ( kind == 40 ) {
+      // T12f. Shutter: a dark roller panel with fine ribs, and a thin lit line along its foot in the district lamp colour.
+      float ribs = large ? 0.8 + 0.2 * smoothstep( 0.0, 0.1, abs( fract( corner.y * 2.0 ) - 0.5 ) ) : 1.0;
+      base = vec3( 0.010, 0.011, 0.013 ) * tone * ribs;
+      float foot = large ? 1.0 - smoothstep( 0.12, 0.2, corner.y ) : 0.0;
+      emission = lampCol * 0.55 * foot;
+    } else if ( kind == 41 ) {
+      // T12f. Loading door: a dark door with a lighter edge, and one small warm lamp on its top edge (the lamp above the door).
+      float rim = large ? 1.0 - smoothstep( 0.08, 0.14, edgeM ) : 0.0;
+      base = vec3( 0.012, 0.013, 0.015 ) * tone + vec3( 0.02 ) * rim;
+      vec2 lp = corner - vec2( faceSize.x * 0.5, faceSize.y - 0.2 );
+      float lampSpot = large ? exp( - dot( lp, lp ) / 0.05 ) : 0.0;
+      emission = lampCol * 0.9 * lampSpot;
+    } else if ( kind == 42 ) {
+      // T12f. Utility box: a dark metal cabinet. One in three has a small status light on its front face (seed below 1/3).
+      base = metal * 1.6;
+      vec2 sp = corner - vec2( faceSize.x * 0.8, faceSize.y * 0.7 );
+      float status = ( large && seedU < 0.34 ) ? exp( - dot( sp, sp ) / 0.02 ) : 0.0;
+      emission = lampCol * 1.5 * status;
+    } else if ( kind == 43 ) {
+      // T12f. Parked flier: a dark body with two small lights on each end face. Most have red tail lights (seed below
+      // 0.67); the others have two dim white headlights.
+      base = vec3( 0.011, 0.012, 0.014 ) * tone;
+      float lightsOn = 0.0;
+      if ( axis == 0 ) {
+        vec2 l1 = corner - vec2( faceSize.x * 0.22, faceSize.y * 0.45 );
+        vec2 l2 = corner - vec2( faceSize.x * 0.78, faceSize.y * 0.45 );
+        lightsOn = exp( - dot( l1, l1 ) / 0.012 ) + exp( - dot( l2, l2 ) / 0.012 );
+      }
+      vec3 lightCol = seedU < 0.67 ? vec3( 1.2, 0.05, 0.04 ) : vec3( 0.9, 0.95, 1.0 ) * 0.9;
+      emission = lightCol * 0.8 * lightsOn;
     }
   }
 
@@ -471,7 +511,7 @@ void main() {
 `;
 
 /** The row limit of the largest tier (High). The buffers are allocated for it once. */
-export const SKYRIVER_DETAIL_MAX_CAPACITY = 66000;
+export const SKYRIVER_DETAIL_MAX_CAPACITY = 110000;
 
 export interface SkyriverDistrictDetailMeshOptions {
   readonly seed: number;

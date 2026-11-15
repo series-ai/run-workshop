@@ -213,9 +213,15 @@ describe('district detail signs (T7s)', () => {
     const bands: number[] = [];
     for (let i = 0; i < detail.rowCount; i += 1) {
       if (detail.hostBuildingId[i] !== 3594 || SKYRIVER_DISTRICT_DETAIL_KINDS[detail.kind[i]!]!.name !== 'shopfront') continue;
+      // T12f: the frontage bays stand on the deck (their foot is 0.3 m above it). The bands of this view are the upper
+      // shopfronts, so a row whose foot is at the deck is not one of them.
+      const footAboveDeck = detail.centreY[i]! - detail.sizeHeight[i]! / 2 - building!.groundY;
+      if (footAboveDeck < 1) continue;
       if (Math.abs(detail.centreZ[i]! - tgt[2]) < 0.5) bands.push(i);
     }
-    expect(bands.length, 'shopfront bands on the facade of the view').toBeGreaterThanOrEqual(2);
+    // T12f: the frontage bays take the 0.3 to 5.7 m band of the base, so a budget band that overlaps them is refused.
+    // The view keeps at least one upper band (it was two before T12f).
+    expect(bands.length, 'shopfront bands on the facade of the view').toBeGreaterThanOrEqual(1);
     for (const i of bands) {
       const [x, y] = ndc([detail.centreX[i]!, detail.centreY[i]!, detail.centreZ[i]!]);
       expect(Math.abs(x), `band ${i} x inside 90 %`).toBeLessThanOrEqual(0.9);

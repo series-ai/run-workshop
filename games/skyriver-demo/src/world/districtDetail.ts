@@ -42,6 +42,7 @@ import {
   deriveUrbanMasses,
   urbanCellKey,
   type UrbanBuilding,
+  type UrbanBuildingIndex,
 } from './urbanMasses';
 import {
   URBAN_DECK_INSET_M,
@@ -71,7 +72,9 @@ export type SkyriverDetailKindName =
   // T12c: the signature parts of the six districts.
   | 'needle-crown' | 'terrace-rail' | 'terrace-lamp' | 'garden-edge' | 'tree' | 'garden-uplight' | 'vine'
   | 'stack' | 'gantry' | 'pipe' | 'atrium-band' | 'portal' | 'colonnade' | 'stall' | 'lantern' | 'lantern-string'
-  | 'roof-edge-light';
+  | 'roof-edge-light'
+  // T12f: the street side of the bases, and the parked fliers.
+  | 'entrance' | 'shutter' | 'loading-door' | 'utility' | 'parked-flier';
 
 export interface SkyriverDetailKind {
   /** The row index of this kind in the table. Stored in CellDetail.kind. */
@@ -221,6 +224,14 @@ export const SKYRIVER_DISTRICT_DETAIL_KINDS: readonly SkyriverDetailKind[] = Obj
   { id: 36, name: 'lantern', class: 'street', emissive: true },
   { id: 37, name: 'lantern-string', class: 'street', emissive: true },
   { id: 38, name: 'roof-edge-light', class: 'roof', emissive: true },
+  // T12f. A lit entrance is an emissive panel with a frame (the shader draws the frame). The others are dark.
+  // The lamp above a loading door, the foot light of a shutter, the status light of a utility box and the tail
+  // lights of a parked flier are drawn in the shader, so they take no row.
+  { id: 39, name: 'entrance', class: 'street', emissive: true },
+  { id: 40, name: 'shutter', class: 'street', emissive: false },
+  { id: 41, name: 'loading-door', class: 'street', emissive: false },
+  { id: 42, name: 'utility', class: 'street', emissive: false },
+  { id: 43, name: 'parked-flier', class: 'street', emissive: false },
 ]);
 
 /**
@@ -287,9 +298,11 @@ export interface DistrictDetailRule {
 export const SKYRIVER_DISTRICT_DETAIL_RULES: Readonly<Record<SkyriverDistrictArchetypeId, DistrictDetailRule>> = Object.freeze({
   // T12c. Each signature part is a fixed pass that runs before the budget draws. The `signature` list
   // names the kinds that make the district's skyline and street identity. DD-g reads it.
+  // T12f: shopfront 3.0 -> 1.5. The street side now gives every neon base its lit frontage, so the budget keeps fewer
+  // shopfronts above it. The rows of the cell limit and of the High capacity need the room.
   'neon-market': Object.freeze({
     budget: [30, 50] as const,
-    weights: Object.freeze({ shopfront: 3.0, 'blade-sign': 1.2, billboard: 0.5, 'roof-sign': 0.4, ledge: 0.3, duct: 0.2, 'roof-unit': 0.5, 'water-tank': 0.3 }),
+    weights: Object.freeze({ shopfront: 1.5, 'blade-sign': 1.2, billboard: 0.5, 'roof-sign': 0.4, ledge: 0.3, duct: 0.2, 'roof-unit': 0.5, 'water-tank': 0.3 }),
     awningChance: 0.6, ventChance: 0.3, lightChance: 0, planterChance: 0,
     signature: Object.freeze(['stall', 'lantern', 'lantern-string', 'blade-sign', 'billboard'] as const),
   }),
@@ -338,6 +351,7 @@ const KIND: Readonly<Record<SkyriverDetailKindName, number>> = Object.freeze({
   'needle-crown': 22, 'terrace-rail': 23, 'terrace-lamp': 24, 'garden-edge': 25, tree: 26, 'garden-uplight': 27,
   vine: 28, stack: 29, gantry: 30, pipe: 31, 'atrium-band': 32, portal: 33, colonnade: 34, stall: 35,
   lantern: 36, 'lantern-string': 37, 'roof-edge-light': 38,
+  entrance: 39, shutter: 40, 'loading-door': 41, utility: 42, 'parked-flier': 43,
 });
 
 const ROSE_SHADE = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf('rose');
@@ -677,6 +691,14 @@ interface Ctx {
   readonly out: Candidate[];
   /** The part counter of the cell. A multi-row part takes the next id. */
   readonly groups: GroupCounter;
+  /** The seed index, for the gap rays (T12f). */
+  readonly index: SeedIndex;
+  /** The deck of the building, or undefined when its deck has no box. */
+  readonly deck: DeckRecord | undefined;
+  /** The widest street face of the base stage: the face with the largest outward gap (T12f). */
+  readonly streetFace: number;
+  /** The outward gaps of the four faces of each lowest box, in the order of `lowest` (T12f). */
+  readonly lowestGaps: readonly (readonly number[])[];
 }
 
 type Placer = (ctx: Ctx) => readonly Pending[] | undefined;
@@ -962,6 +984,392 @@ function placeGarden(ctx: Ctx): readonly Pending[] | undefined {
 // budget draws. Their geometry is in the comments of each placer.
 // ---------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------
+// The street side (T12f). The gap of each face, the entrances, the frontage bays, the utility boxes and the
+// neon stalls. They run before the budget draws, from a fork of the building stream, so the budget rows keep
+// their draws and their seeds.
+// ---------------------------------------------------------------------------------------------
+
+/** A face looks at a street or an alley when its outward gap is at least this long, metres. */
+const STREET_GAP_MIN_M = 6;
+/** The rays that measure a gap, as fractions of the half-width of the face. */
+const STREET_RAY_FRACTIONS: readonly number[] = Object.freeze([-0.8, -0.4, 0, 0.4, 0.8]);
+/** A gap ray that meets nothing reads this length, metres. */
+const STREET_RAY_MAX_M = 400;
+/** A face wider than this takes one entrance per ENTRANCE_SPACING_M of its length. */
+const WIDE_FACE_M = 60;
+const ENTRANCE_SPACING_M = 50;
+/** The bay pitch, the wall left between two bay rows, the lift of a row above the deck, and the row heights. Metres. */
+const BAY_PITCH_M = 6;
+const BAY_GAP_M = 0.8;
+const BAY_LIFT_M = 0.3;
+/** The frontage band runs from the deck to this height, metres. Parts that run down the facade stop above it. */
+const FRONTAGE_BAND_TOP_M = 6;
+const BAY_HEIGHT_M = 5.4;
+const SHUTTER_HEIGHT_M = 4.6;
+const LOADING_WIDTH_M = 5;
+const LOADING_HEIGHT_M = 4.2;
+/** A utility box stands in the wall gap between two bays, with this footprint. The chance is per gap. */
+const UTILITY_WIDTH_M = 0.7;
+const UTILITY_DEPTH_M = 0.6;
+const UTILITY_CHANCE = 0.15;
+const CANOPY_DEPTH_M = 2.2;
+/** A canopy stands at least this high above the deck, so it stays above the frontage band (its top is 5.7 m). */
+const BAND_CANOPY_LIFT_M = 5.8;
+/** The parked fliers: body size, centre distance out from the lot edge, the ends kept free, and the lamp clearance. */
+const PARKED_LENGTH_M = 4.5;
+const PARKED_WIDTH_M = 1.4;
+const PARKED_HEIGHT_M = 1.9;
+const PARKED_KERB_OFFSET_M = 1.7;
+const PARKED_END_M = 3;
+const PARKED_LAMP_CLEARANCE_M = 2;
+/** Spacing along the kerb: neon-market and velvet-terraces (dense), and the other districts. Metres. */
+const PARKED_SPACING_DENSE_M: readonly [number, number] = Object.freeze([20, 26]);
+const PARKED_SPACING_OTHER_M: readonly [number, number] = Object.freeze([25, 30]);
+/** A parked flier may not overlap a building box by more than this, on each axis. Metres. */
+const PARKED_BUILDING_TOUCH_M = 0.05;
+
+/** The bay shares of each district: lit, shutter and loading. They sum to 1. Foundry takes the most loading bays. */
+export interface FrontageShares {
+  readonly lit: number;
+  readonly shutter: number;
+  readonly loading: number;
+}
+export const SKYRIVER_FRONTAGE_SHARES: Readonly<Record<SkyriverDistrictArchetypeId, FrontageShares>> = Object.freeze({
+  'neon-market': { lit: 0.7, shutter: 0.2, loading: 0.1 },
+  'velvet-terraces': { lit: 0.5, shutter: 0.35, loading: 0.15 },
+  'civic-arcology': { lit: 0.3, shutter: 0.45, loading: 0.25 },
+  'sky-gardens': { lit: 0.3, shutter: 0.45, loading: 0.25 },
+  'spire-core': { lit: 0.25, shutter: 0.45, loading: 0.3 },
+  'foundry-docks': { lit: 0.15, shutter: 0.25, loading: 0.6 },
+});
+
+/** The outward normal of a face, in world x and z. */
+function faceNormalXZ(frame: Frame, face: number): { readonly nx: number; readonly nz: number } {
+  const def = FACES[face]!;
+  return { nx: def.nA * frame.cos + def.nB * frame.sin, nz: -def.nA * frame.sin + def.nB * frame.cos };
+}
+
+/**
+ * The first entry of a ray (px, pz) + t (dx, dz), t >= 0, into the footprint of an axis box, in metres. Infinity for no
+ * entry. A ray that starts inside the box enters at 0.
+ */
+function rayEntryXZ(px: number, pz: number, dx: number, dz: number, box: Aabb): number {
+  let tMin = -Infinity;
+  let tMax = Infinity;
+  if (Math.abs(dx) < EPS) {
+    if (px < box.minX || px > box.maxX) return Infinity;
+  } else {
+    const t1 = (box.minX - px) / dx;
+    const t2 = (box.maxX - px) / dx;
+    tMin = Math.max(tMin, Math.min(t1, t2));
+    tMax = Math.min(tMax, Math.max(t1, t2));
+  }
+  if (Math.abs(dz) < EPS) {
+    if (pz < box.minZ || pz > box.maxZ) return Infinity;
+  } else {
+    const t1 = (box.minZ - pz) / dz;
+    const t2 = (box.maxZ - pz) / dz;
+    tMin = Math.max(tMin, Math.min(t1, t2));
+    tMax = Math.min(tMax, Math.max(t1, t2));
+  }
+  if (tMax < Math.max(tMin, 0)) return Infinity;
+  return Math.max(tMin, 0);
+}
+
+/** The distance from a point on the deck to the deck edge, along a ray. Zero when the point is off the deck. */
+function deckExitM(px: number, pz: number, dx: number, dz: number, deck: DeckSquare): number {
+  const half = deck.width / 2;
+  let best = Infinity;
+  if (dx > EPS) best = Math.min(best, (deck.cx + half - px) / dx);
+  else if (dx < -EPS) best = Math.min(best, (deck.cx - half - px) / dx);
+  if (dz > EPS) best = Math.min(best, (deck.cz + half - pz) / dz);
+  else if (dz < -EPS) best = Math.min(best, (deck.cz - half - pz) / dz);
+  return Math.max(0, best);
+}
+
+/**
+ * The outward gap of one face of a box, in metres: the least distance from the face, measured outward, to another
+ * building box of the seed or to the border of the deck. It is the least over five rays on the face. A face whose gap
+ * is at least STREET_GAP_MIN_M looks at a street or an alley. The tests use the same rule.
+ */
+function faceGapM(index: SeedIndex, frame: Frame, box: BoxInfo, face: number, buildingId: number, deck: DeckSquare | undefined): number {
+  const def = FACES[face]!;
+  const hn = halfNormal(box, face);
+  const { nx, nz } = faceNormalXZ(frame, face);
+  let gap = STREET_RAY_MAX_M;
+  for (const fraction of STREET_RAY_FRACTIONS) {
+    const s = fraction * halfTangent(box, face);
+    const a = box.a + def.nA * hn + def.tA * s;
+    const b = box.b + def.nB * hn + def.tB * s;
+    const px = worldX(frame, a, b);
+    const pz = worldZ(frame, a, b);
+    if (deck !== undefined) gap = Math.min(gap, deckExitM(px, pz, nx, nz, deck));
+    const x0 = Math.min(px, px + nx * STREET_RAY_MAX_M);
+    const x1 = Math.max(px, px + nx * STREET_RAY_MAX_M);
+    const z0 = Math.min(pz, pz + nz * STREET_RAY_MAX_M);
+    const z1 = Math.max(pz, pz + nz * STREET_RAY_MAX_M);
+    index.urbanBoxes.forEachInAabb(x0, x1, z0, z1, (entry) => {
+      if (entry.buildingId !== buildingId) gap = Math.min(gap, rayEntryXZ(px, pz, nx, nz, entry.aabb));
+    });
+  }
+  return gap;
+}
+
+/** The gaps of the four faces of a box. */
+function faceGapsOf(index: SeedIndex, frame: Frame, box: BoxInfo, buildingId: number, deck: DeckSquare | undefined): readonly number[] {
+  return Object.freeze([0, 1, 2, 3].map((face) => faceGapM(index, frame, box, face, buildingId, deck)));
+}
+
+/** The face with the largest gap. A tie goes to the first face. */
+function widestFaceOf(gaps: readonly number[]): number {
+  let best = 0;
+  for (let face = 1; face < gaps.length; face += 1) {
+    if (gaps[face]! > gaps[best]! + EPS) best = face;
+  }
+  return best;
+}
+
+/** The deck record (with a deck box) whose square holds the centre of a building, or undefined. */
+function deckOfBuilding(decks: readonly DeckRecord[], building: UrbanBuilding): DeckRecord | undefined {
+  return decks.find((d) => Math.abs(building.centreX - d.cx) <= d.width / 2 && Math.abs(building.centreZ - d.cz) <= d.width / 2);
+}
+
+/** The deck square whose area holds the centre of a building, or undefined. The gap rays read its border. */
+function squareOfBuilding(squares: readonly DeckSquare[], building: UrbanBuilding): DeckSquare | undefined {
+  return squares.find((d) => Math.abs(building.centreX - d.cx) <= d.width / 2 && Math.abs(building.centreZ - d.cz) <= d.width / 2);
+}
+
+/** The lamp posts of each deck record, in world metres (one per lamp position). Pure, so it is cached per record. */
+const lampPostCache = new WeakMap<DeckRecord, readonly { readonly x: number; readonly z: number }[]>();
+
+/** The lamp posts of one deck, in world metres. One per lamp position of the deck. */
+function lampPostsOfDeck(deck: DeckRecord): readonly { readonly x: number; readonly z: number }[] {
+  const cached = lampPostCache.get(deck);
+  if (cached !== undefined) return cached;
+  const frame: UrbanDeckFrame = Object.freeze({ cxM: deck.cx, czM: deck.cz, widthM: deck.width, streetGrid: deck.streetGrid });
+  const posts = Object.freeze(uniqueLampPositions(urbanLampPoints(frame)).map((p) => Object.freeze({ x: deck.cx + p.x, z: deck.cz + p.z })));
+  lampPostCache.set(deck, posts);
+  return posts;
+}
+
+/** The distance from a point to the footprint of a row (the flat rectangle of its width and depth), metres. */
+function footprintDistanceM(r: Rect, x: number, z: number): number {
+  const c = skyMath.cos(r.yaw);
+  const s = skyMath.sin(r.yaw);
+  const dx = x - r.cx;
+  const dz = z - r.cz;
+  const u = Math.abs(dx * c - dz * s) - r.w / 2;
+  const v = Math.abs(dx * s + dz * c) - r.d / 2;
+  return Math.hypot(Math.max(0, u), Math.max(0, v));
+}
+
+/**
+ * Places one entrance on a face: a lit panel at the deck, with its canopy. The canopy stands above the frontage band
+ * (6 m), so it takes no bay row. Returns true when the entrance is placed.
+ */
+function placeEntrance(ctx: Ctx, base: BoxInfo, face: number, s: number, width: number): boolean {
+  const hn = halfNormal(base, face);
+  const height = range(ctx.random, 4, 6);
+  const door = facadeRect(ctx, base, face, s, hn + 0.25, ctx.groundY, width, height, 0.5);
+  if (door === undefined) return false;
+  const batch: Pending[] = [pend('entrance', door, base, 'lamp-shade', true)];
+  const canopyWidth = Math.min(width + 2, 2 * halfTangent(base, face) - 0.2);
+  const canopyLift = Math.max(height + 0.2, BAND_CANOPY_LIFT_M);
+  const canopy = facadeRect(ctx, base, face, s, hn + CANOPY_DEPTH_M / 2, ctx.groundY + canopyLift, canopyWidth, 0.3, CANOPY_DEPTH_M);
+  if (canopy !== undefined) batch.push(pend('awning', canopy, base, 'none', true));
+  return tryPlace(ctx, batch);
+}
+
+/**
+ * The bay slots of the entrances of one face. One entrance takes the middle slot first. When a part stands there,
+ * the entrance takes the first or last slot. A wide face spreads its entrances over its slots. An entrance takes the
+ * width of its slot, so it replaces the bay and leaves no gap in the band.
+ */
+function entranceSlotsOf(bays: number, count: number): readonly number[] {
+  if (count <= 1) {
+    const order = [Math.floor(bays / 2), 0, bays - 1];
+    return [...new Set(order)];
+  }
+  const slots: number[] = [];
+  for (let i = 0; i < count && i < bays; i += 1) slots.push(Math.floor(((i + 0.5) * bays) / count));
+  return [...new Set(slots)];
+}
+
+/** One frontage bay on a face: a lit shopfront, a shutter, or a loading door. Its rows keep the wall above 6 m free. */
+function placeBay(ctx: Ctx, base: BoxInfo, face: number, s: number, width: number, kind: 'lit' | 'shutter' | 'loading'): void {
+  const hn = halfNormal(base, face);
+  const yb = ctx.groundY + BAY_LIFT_M;
+  if (kind === 'lit') {
+    const row = facadeRect(ctx, base, face, s, hn + 0.2, yb, width, BAY_HEIGHT_M, 0.4);
+    tryPlace(ctx, row === undefined ? undefined : [pend('shopfront', row, base, 'sign', true)]);
+  } else if (kind === 'shutter') {
+    const row = facadeRect(ctx, base, face, s, hn + 0.2, yb, width, SHUTTER_HEIGHT_M, 0.4);
+    tryPlace(ctx, row === undefined ? undefined : [pend('shutter', row, base, 'none', true)]);
+  } else {
+    const row = facadeRect(ctx, base, face, s, hn + 0.25, yb, Math.min(LOADING_WIDTH_M, width), LOADING_HEIGHT_M, 0.5);
+    tryPlace(ctx, row === undefined ? undefined : [pend('loading-door', row, base, 'none', true)]);
+  }
+}
+
+/** A utility box at the wall foot, in the gap between two bays. Its back sinks 0.3 m into the wall. */
+function placeUtility(ctx: Ctx, base: BoxInfo, face: number, s: number): void {
+  const hn = halfNormal(base, face);
+  const height = range(ctx.random, 1, 1.4);
+  const row = facadeRect(ctx, base, face, s, hn, ctx.groundY, UTILITY_WIDTH_M, height, UTILITY_DEPTH_M);
+  tryPlace(ctx, row === undefined ? undefined : [pend('utility', row, base, 'none', false)]);
+}
+
+/**
+ * The street side of the base stage, on every street-facing face: the entrances, a band of frontage bays from the
+ * deck to 6 m, and the utility boxes in the gaps. The entrances take bay slots, so a face keeps its band. A face
+ * shorter than one bay takes no bays; its primary face may still take one entrance.
+ */
+function appendGroundFloor(ctx: Ctx): void {
+  const shares = SKYRIVER_FRONTAGE_SHARES[ctx.archetypeId];
+  ctx.lowest.forEach((base, bi) => {
+    const gaps = ctx.lowestGaps[bi]!;
+    for (let face = 0; face < 4; face += 1) {
+      if (gaps[face]! < STREET_GAP_MIN_M) continue;
+      const half = halfTangent(base, face);
+      const length = 2 * half;
+      const primary = bi === 0 && face === ctx.streetFace;
+      const entrances = length > WIDE_FACE_M ? Math.floor(length / ENTRANCE_SPACING_M) : primary ? 1 : 0;
+      if (length < BAY_PITCH_M) {
+        if (entrances > 0 && length - BAY_GAP_M >= 4) placeEntrance(ctx, base, face, 0, Math.min(8, length - BAY_GAP_M));
+        continue;
+      }
+      const bays = Math.max(1, Math.round(length / BAY_PITCH_M));
+      const pitch = length / bays;
+      const width = pitch - BAY_GAP_M;
+      const taken = new Set<number>();
+      if (entrances > 0) {
+        for (const k of entranceSlotsOf(bays, entrances)) {
+          if (taken.size >= entrances) break;
+          const s = -half + pitch * (k + 0.5);
+          if (placeEntrance(ctx, base, face, s, Math.max(4, Math.min(8, width)))) taken.add(k);
+        }
+      }
+      for (let k = 0; k < bays; k += 1) {
+        const u = unit(ctx.random);
+        const kind = u < shares.lit ? 'lit' : u < shares.lit + shares.shutter ? 'shutter' : 'loading';
+        if (taken.has(k)) continue;
+        placeBay(ctx, base, face, -half + pitch * (k + 0.5), width, kind);
+      }
+      for (let k = 0; k + 1 < bays; k += 1) {
+        if (unit(ctx.random) < UTILITY_CHANCE) placeUtility(ctx, base, face, -half + pitch * (k + 1));
+      }
+    }
+  });
+}
+
+/**
+ * The stalls of neon-market: a booth on the deck in front of the widest street faces of the base, 3 m out from the
+ * wall, with its canopy and a lantern. Booths stand 9 m apart. A booth that comes within 1.5 m of a lamp post is
+ * not added. The stalls are deck rows: their host is the deck, and their rows are not building rows.
+ */
+function placeStalls(ctx: Ctx): void {
+  if (ctx.archetypeId !== 'neon-market' || ctx.deck === undefined) return;
+  const deck = ctx.deck;
+  const base = ctx.lowest[0];
+  const gaps = ctx.lowestGaps[0];
+  if (base === undefined || gaps === undefined) return;
+  const lamps = lampPostsOfDeck(deck);
+  const faces = [0, 1, 2, 3]
+    .filter((face) => gaps[face]! >= STREET_GAP_MIN_M)
+    .sort((a, b) => gaps[b]! - gaps[a]!)
+    .slice(0, STALL_FACES);
+  for (const face of faces) {
+    const def = FACES[face]!;
+    const half = halfTangent(base, face);
+    const hn = halfNormal(base, face);
+    const count = Math.min(STALL_MAX_PER_FACE, Math.floor((2 * half) / STALL_SPACING_M));
+    for (let k = 0; k < count; k += 1) {
+      // The row is centred on the face, STALL_SPACING_M apart.
+      const s = (k - (count - 1) / 2) * STALL_SPACING_M;
+      const a = base.a + def.nA * (hn + STALL_OUT_M) + def.tA * s;
+      const b = base.b + def.nB * (hn + STALL_OUT_M) + def.tB * s;
+      const cx = worldX(ctx.frame, a, b);
+      const cz = worldZ(ctx.frame, a, b);
+      const yaw = ctx.frame.yaw + def.yawOffset;
+      const booth: Rect = { cx, cy: deck.deckY + 1.4, cz, w: 3, h: 2.8, d: 3, yaw };
+      const canopy: Rect = { cx, cy: deck.deckY + 2.95, cz, w: 3.6, h: 0.3, d: 4.0, yaw };
+      // A lamp farther than 6 m on either axis is clear of the booth (its footprint is 3.6 m wide, the clearance 1.5 m).
+      const clash = lamps.some((p) => Math.abs(p.x - cx) <= 6 && Math.abs(p.z - cz) <= 6
+        && (footprintDistanceM(booth, p.x, p.z) < STREET_LAMP_CLEARANCE_M
+          || footprintDistanceM(canopy, p.x, p.z) < STREET_LAMP_CLEARANCE_M));
+      if (clash) continue;
+      const group = ctx.groups.next++;
+      // The booth shader draws the lit front (the lantern). A row per lantern is not needed.
+      const rows: readonly (readonly [SkyriverDetailKindName, Rect, Role])[] = [
+        ['stall', booth, 'none'],
+        ['awning', canopy, 'none'],
+      ];
+      for (const [name, rect, role] of rows) {
+        ctx.out.push(commit(ctx.random, ctx.shades, deck.districtIndex, { ...deckPending(name, rect, deck, role), group }, undefined));
+      }
+    }
+  }
+}
+
+/** True when a parked flier stands clear: 2 m from every lamp post, and clear of every building box of the seed. */
+function parkedClear(index: SeedIndex, rect: Rect, lamps: readonly { readonly x: number; readonly z: number }[]): boolean {
+  for (const lamp of lamps) {
+    // A lamp farther than 6 m on either axis is clear of a car (4.5 m long, 2 m clearance).
+    if (Math.abs(lamp.x - rect.cx) > 6 || Math.abs(lamp.z - rect.cz) > 6) continue;
+    if (footprintDistanceM(rect, lamp.x, lamp.z) < PARKED_LAMP_CLEARANCE_M) return false;
+  }
+  const aabb = rectAabb(rect);
+  let hit = false;
+  index.urbanBoxes.forEachInAabb(aabb.minX, aabb.maxX, aabb.minZ, aabb.maxZ, (entry) => {
+    if (!hit && overlapsBy(aabb, entry.aabb, PARKED_BUILDING_TOUCH_M)) hit = true;
+  });
+  return !hit;
+}
+
+/**
+ * The parked fliers of one deck: one row per car, along each outer lot edge (the street kerb of the deck). A car
+ * stands 1.7 m out from its lot edge, with its long side along the kerb. Cars stand 15 to 20 m apart in neon-market
+ * and velvet-terraces, and 25 to 30 m apart elsewhere. A car that stands within 2 m of a lamp post, or that meets a
+ * building box, is not added.
+ */
+function placeParkedFliers(random: DeterministicRandom, deck: DeckRecord, index: SeedIndex, out: Candidate[]): void {
+  const archetype = SKYRIVER_DISTRICT_ARCHETYPES[deck.districtIndex];
+  if (archetype === undefined) fail(`SKYRIVER_DETAIL_DISTRICT:${deck.districtIndex}`);
+  const dense = archetype.id === 'neon-market' || archetype.id === 'velvet-terraces';
+  const spacing = dense ? PARKED_SPACING_DENSE_M : PARKED_SPACING_OTHER_M;
+  const lots = urbanLotRects(deck.width + URBAN_DECK_INSET_M, deck.streetGrid);
+  const minX = Math.min(...lots.map((lot) => lot.cx));
+  const maxX = Math.max(...lots.map((lot) => lot.cx));
+  const minZ = Math.min(...lots.map((lot) => lot.cz));
+  const maxZ = Math.max(...lots.map((lot) => lot.cz));
+  const lamps = lampPostsOfDeck(deck);
+  const shades = shadeSetOf(deck.districtIndex);
+  for (const lot of lots) {
+    const edges: { readonly axis: 'x' | 'z'; readonly side: -1 | 1 }[] = [];
+    if (lot.cx === minX) edges.push({ axis: 'x', side: -1 });
+    if (lot.cx === maxX) edges.push({ axis: 'x', side: 1 });
+    if (lot.cz === minZ) edges.push({ axis: 'z', side: -1 });
+    if (lot.cz === maxZ) edges.push({ axis: 'z', side: 1 });
+    for (const edge of edges) {
+      const across = edge.side * (lot.halfM + PARKED_KERB_OFFSET_M);
+      const yaw = edge.axis === 'x' ? HALF_PI : 0;
+      const lotCx = deck.cx + lot.cx;
+      const lotCz = deck.cz + lot.cz;
+      let along = -lot.halfM + PARKED_END_M + range(random, 0, 2);
+      while (along <= lot.halfM - PARKED_END_M) {
+        const cx = lotCx + (edge.axis === 'x' ? across : along);
+        const cz = lotCz + (edge.axis === 'x' ? along : across);
+        const rect: Rect = { cx, cy: deck.deckY + PARKED_HEIGHT_M / 2, cz, w: PARKED_LENGTH_M, h: PARKED_HEIGHT_M, d: PARKED_WIDTH_M, yaw };
+        if (parkedClear(index, rect, lamps)) {
+          out.push(commit(random, shades, deck.districtIndex, deckPending('parked-flier', rect, deck, 'none'), undefined));
+        }
+        along += range(random, spacing[0], spacing[1]);
+      }
+    }
+  }
+}
+
 /** The top of a parapet above its roof top, metres. A rail and a roof edge light rest on it. */
 const PARAPET_TOP_M = 1.2;
 /** The centre line of a parapet, measured in from its roof edge, metres. The parapet placer uses this. */
@@ -981,10 +1389,35 @@ const GANTRY_MAX_SPAN_M = 80;
 const GANTRY_MIN_SPAN_M = 20;
 const GANTRY_LEG_M = 2.5;
 const GANTRY_LEG_INSET_M = 2.1;
-/** The stalls of a street-facing lot edge: how many, how far apart, and how far out from the lot edge (to the centre). */
-const STALLS_PER_EDGE = 5;
+/** The stalls of a widest street face: the spacing along the face, and the centre distance out from the wall. */
 const STALL_SPACING_M = 9;
-const STALL_OUT_M = 2.2;
+const STALL_OUT_M = 3.0;
+/** The number of street faces of a neon-market building that take a stall row (the widest first), and the most booths of a row. */
+const STALL_FACES = 1;
+const STALL_MAX_PER_FACE = 3;
+/** The least gap from a stall to a lamp post (footprint to post centre), metres. */
+const STREET_LAMP_CLEARANCE_M = 1.5;
+
+/**
+ * T12f. The share of the rows of a kind that a density keeps, for the kinds that are far less visible from the
+ * street or from above: small boxes, small posts and planters, and the roof units. A row is kept when its rank is
+ * below density times its share. The share of every other kind is 1. The rule keeps the density subsets (DD-f).
+ */
+const KIND_KEEP_SHARE: Readonly<Partial<Record<SkyriverDetailKindName, number>>> = Object.freeze({
+  utility: 0.5,
+  'terrace-lamp': 0.5,
+  balcony: 0.6,
+  'terrace-light': 0.6,
+  planter: 0.5,
+  'roof-unit': 0.5,
+  'garden-uplight': 0.6,
+});
+
+/** The keep share of a kind (see KIND_KEEP_SHARE). Every kind without a share keeps all its rows at density 1. */
+function keepShareOf(kind: number): number {
+  const name = SKYRIVER_DISTRICT_DETAIL_KINDS[kind]!.name;
+  return KIND_KEEP_SHARE[name] ?? 1;
+}
 
 /** The shade rows of one district: its sign shades, its rail rows, and its lamp row. */
 function shadeSetOf(districtIndex: number): ShadeSet {
@@ -1075,28 +1508,6 @@ function roofOf(ctx: Ctx): BoxInfo {
   return roof;
 }
 
-/**
- * The front of a building for the civic and foundry fronts: the face of its frame whose outward normal points toward
- * the origin of the city (x = 0, z = 0). A tie goes to the first face.
- */
-function cityFrontOf(ctx: Ctx): number {
-  const toOriginX = -ctx.frame.cx;
-  const toOriginZ = -ctx.frame.cz;
-  let best = 0;
-  let bestDot = -Infinity;
-  for (let face = 0; face < 4; face += 1) {
-    const def = FACES[face]!;
-    // The outward normal in world x and z: a runs along (cos, -sin), and b runs along (sin, cos).
-    const nx = def.nA * ctx.frame.cos + def.nB * ctx.frame.sin;
-    const nz = -def.nA * ctx.frame.sin + def.nB * ctx.frame.cos;
-    const dot = nx * toOriginX + nz * toOriginZ;
-    if (dot > bestDot + EPS) {
-      best = face;
-      bestDot = dot;
-    }
-  }
-  return best;
-}
 
 /**
  * Adds a part when none of its rows overlaps a row of this building. A part is all or nothing. Returns true
@@ -1219,7 +1630,8 @@ function placeVines(ctx: Ctx): void {
     const face = pick(ctx.random, freeFaces);
     const half = halfTangent(box, face);
     const normal = halfNormal(box, face);
-    const length = Math.min(range(ctx.random, 10, 40), box.top - box.y0 - 1);
+    // A vine stays above the frontage band (T12f): its foot is at least 7 m above the deck.
+    const length = Math.min(range(ctx.random, 10, 40), box.top - 0.5 - (ctx.groundY + FRONTAGE_BAND_TOP_M + 1));
     if (length < 10) continue;
     const side = unit(ctx.random) < 0.5 ? -1 : 1;
     const vine = facadeRect(ctx, box, face, side * (half - 1.85), normal + 0.2, box.top - 0.5 - length, 2.5, length, 0.4);
@@ -1242,15 +1654,16 @@ function stackRows(ctx: Ctx, roof: BoxInfo): readonly Pending[] | undefined {
  * spans the legs. The span is at most 80 m, and it is set by the roof width. The legs stand 2.1 m in from the
  * roof edge, so they clear the parapet.
  */
-function gantryRows(ctx: Ctx, roof: BoxInfo): readonly Pending[] | undefined {
-  const legOffset = roof.hw - GANTRY_LEG_INSET_M;
-  const span = Math.min(GANTRY_MAX_SPAN_M, 2 * legOffset);
-  if (span < GANTRY_MIN_SPAN_M || roof.hd < GANTRY_LEG_M) return undefined;
+function gantryRows(ctx: Ctx, roof: BoxInfo, face: number): readonly Pending[] | undefined {
+  // The beam runs along the face, at the inset from its roof edge, so the gantry stands over the face.
+  const half = halfTangent(roof, face);
+  const span = Math.min(GANTRY_MAX_SPAN_M, 2 * (half - GANTRY_LEG_INSET_M));
+  if (span < GANTRY_MIN_SPAN_M || halfNormal(roof, face) < GANTRY_LEG_INSET_M + GANTRY_LEG_M / 2) return undefined;
   const legHeight = range(ctx.random, 18, 26);
   const legTop = roof.top + legHeight;
   // The legs stand at the ends of the span: the span is the gap between the legs, up to 80 m.
-  const legs = [-1, 1].map((sign) => topRectAt(ctx.frame, roof, sign * span / 2, 0, false, GANTRY_LEG_M, GANTRY_LEG_M, roof.top, legHeight));
-  const beam = topRectAt(ctx.frame, roof, 0, 0, false, span + GANTRY_LEG_M, GANTRY_LEG_M, legTop, GANTRY_LEG_M);
+  const legs = [-1, 1].map((sign) => edgeRect(ctx.frame, roof, face, sign * span / 2, GANTRY_LEG_INSET_M, GANTRY_LEG_M, GANTRY_LEG_M, roof.top, legHeight));
+  const beam = edgeRect(ctx.frame, roof, face, 0, GANTRY_LEG_INSET_M, span + GANTRY_LEG_M, GANTRY_LEG_M, legTop, GANTRY_LEG_M);
   return [pend('gantry', legs[0]!, roof, 'none', true), pend('gantry', legs[1]!, roof, 'none', true), pend('gantry', beam, roof, 'none', true)];
 }
 
@@ -1260,9 +1673,10 @@ function gantryRows(ctx: Ctx, roof: BoxInfo): readonly Pending[] | undefined {
  */
 function placeStackOrGantry(ctx: Ctx): void {
   const roof = roofOf(ctx);
+  const face = ctx.streetFace;
   if (unit(ctx.random) < 0.6) {
-    if (!tryPlace(ctx, stackRows(ctx, roof))) tryPlace(ctx, gantryRows(ctx, roof));
-  } else if (!tryPlace(ctx, gantryRows(ctx, roof))) {
+    if (!tryPlace(ctx, stackRows(ctx, roof))) tryPlace(ctx, gantryRows(ctx, roof, face));
+  } else if (!tryPlace(ctx, gantryRows(ctx, roof, face))) {
     tryPlace(ctx, stackRows(ctx, roof));
   }
 }
@@ -1272,7 +1686,7 @@ function placeStackOrGantry(ctx: Ctx): void {
  * the facade at 12, 18 and 24 m above the deck. Each pipe has brackets every 20 m. The pipes are rank-based.
  */
 function placePipeRack(ctx: Ctx, base: BoxInfo): void {
-  const face = cityFrontOf(ctx);
+  const face = ctx.streetFace;
   const half = halfTangent(base, face);
   const normal = halfNormal(base, face);
   const length = Math.min(2 * half - 4, 50);
@@ -1297,7 +1711,7 @@ function placeCivicFront(ctx: Ctx): void {
   const base = ctx.lowest[0];
   if (base === undefined) fail(`SKYRIVER_DETAIL_NO_BASE:${ctx.building.id}`);
   if (Math.max(2 * base.hw, 2 * base.hd) <= 60) return;
-  const face = cityFrontOf(ctx);
+  const face = ctx.streetFace;
   const half = halfTangent(base, face);
   const normal = halfNormal(base, face);
   // Atrium bands: a warm white lit band across the full width, 5 to 9 m high, 0.5 m proud.
@@ -1331,7 +1745,7 @@ function placeCivicFront(ctx: Ctx): void {
 function placeColonnade(ctx: Ctx): void {
   const base = ctx.lowest[0];
   if (base === undefined || Math.max(2 * base.hw, 2 * base.hd) <= 60) return;
-  const face = cityFrontOf(ctx);
+  const face = ctx.streetFace;
   const half = halfTangent(base, face);
   const normal = halfNormal(base, face);
   for (let s = -half + 4; s <= half - 4; s += 8) {
@@ -1543,7 +1957,7 @@ const SAME_BUILDING_OVERLAP_M = 0.25;
 function appendBuildingCandidates(
   random: DeterministicRandom,
   building: UrbanBuilding,
-  masses: readonly SkyriverMass[],
+  index: SeedIndex,
   out: Candidate[],
   groups: GroupCounter,
 ): void {
@@ -1552,7 +1966,12 @@ function appendBuildingCandidates(
   const kit = archetype.kit;
   const rule = SKYRIVER_DISTRICT_DETAIL_RULES[archetype.id];
   const frame = buildingFrame(building);
-  const boxes = buildingBoxes(building, masses, frame);
+  const boxes = buildingBoxes(building, index.masses, frame);
+  const lowestBoxes = boxes.filter((box) => box.stage === 1);
+  const deckOfThis = deckOfBuilding(index.allDecks, building);
+  const squareOfThis = squareOfBuilding(index.deckSquares, building);
+  const lowestGaps = lowestBoxes.map((box) => faceGapsOf(index, frame, box, building.id, squareOfThis));
+  const streetFace = lowestGaps[0] === undefined ? 0 : widestFaceOf(lowestGaps[0]);
   const ctx: Ctx = {
     random,
     frame,
@@ -1569,6 +1988,10 @@ function appendBuildingCandidates(
     placed: [],
     out,
     groups,
+    index,
+    deck: deckOfThis,
+    streetFace,
+    lowestGaps,
   };
   if (ctx.exposed.length === 0) fail(`SKYRIVER_DETAIL_NO_ROOF:${building.id}`);
 
@@ -1586,6 +2009,12 @@ function appendBuildingCandidates(
   // a fork does not advance it. So the budget draws below keep their sequence, and the rows that were there before
   // keep their row seeds (and so their atlas cells and their dark signs).
   appendSignatureParts({ ...ctx, random: random.fork(`skyriver.districtDetail.signature.${building.id}`) });
+
+  // The street side (T12f): the entrances, the frontage bays, the utility boxes and the neon stalls. A fork of the
+  // building stream, so the budget draws below keep their sequence.
+  const ground = random.fork(`skyriver.districtDetail.ground.${building.id}`);
+  appendGroundFloor({ ...ctx, random: ground });
+  placeStalls({ ...ctx, random: ground });
 
   // Budget draws. Each draw tries a few placements. A placement that overlaps a row of this building is
   // refused, and so is a draw past its roof cap. A draw that never fits adds nothing.
@@ -1628,7 +2057,18 @@ interface DeckRecord {
   readonly massIndex: number;
 }
 
+/** The square of a deck (all decks of the seed, with or without a deck box). The gap rays read the border from it. */
+interface DeckSquare {
+  readonly cx: number;
+  readonly cz: number;
+  readonly width: number;
+}
+
 interface SeedIndex {
+  /** Every deck record of the seed that has a deck box, in deck order. */
+  readonly allDecks: readonly DeckRecord[];
+  /** Every deck square of the seed, with or without a deck box (the border of the gap rays). */
+  readonly deckSquares: readonly DeckSquare[];
   readonly masses: readonly SkyriverMass[];
   readonly urbanBoxes: CitySpatialGrid2D<UrbanBoxEntry>;
   readonly avenue: CitySpatialGrid2D<Aabb>;
@@ -1645,12 +2085,20 @@ const seedIndexCache = new Map<number, SeedIndex>();
  * avenue rule rejected has no box, so the renderer draws no street on it. It gets no lamp posts, and it
  * is counted in `skipped`.
  */
-function deckRecordsOf(seed: number, masses: readonly SkyriverMass[]): { readonly byCell: ReadonlyMap<string, readonly DeckRecord[]>; readonly skipped: number } {
+function deckRecordsOf(seed: number, masses: readonly SkyriverMass[]): {
+  readonly byCell: ReadonlyMap<string, readonly DeckRecord[]>;
+  readonly all: readonly DeckRecord[];
+  readonly squares: readonly DeckSquare[];
+  readonly skipped: number;
+} {
   const grid = deriveCityUrbanGrid(seed);
   const byCell = new Map<string, DeckRecord[]>();
+  const all: DeckRecord[] = [];
+  const squares: DeckSquare[] = [];
   let skipped = 0;
   for (let di = 0; di < grid.deckCount; di += 1) {
     const deck = readUrbanGroundDeck(grid, di);
+    squares.push({ cx: deck.cx, cz: deck.cz, width: deck.width });
     const massIndex = masses.findIndex((mass) => mass.streetGrid !== undefined
       && mass.x === deck.cx && mass.z === deck.cz && mass.width === deck.width);
     if (massIndex < 0) {
@@ -1670,8 +2118,9 @@ function deckRecordsOf(seed: number, masses: readonly SkyriverMass[]): { readonl
     const list = byCell.get(key);
     if (list === undefined) byCell.set(key, [record]);
     else list.push(record);
+    all.push(record);
   }
-  return { byCell, skipped };
+  return { byCell, all, squares, skipped };
 }
 
 function seedIndexOf(seed: number): SeedIndex {
@@ -1695,7 +2144,7 @@ function seedIndexOf(seed: number): SeedIndex {
     avenue.insertAabb(aabb, aabb.minX, aabb.maxX, aabb.minZ, aabb.maxZ);
   }
   const decks = deckRecordsOf(seed, masses);
-  const index: SeedIndex = { masses, urbanBoxes, avenue, decksByCell: decks.byCell, decksWithoutBox: decks.skipped };
+  const index: SeedIndex = { allDecks: decks.all, deckSquares: decks.squares, masses, urbanBoxes, avenue, decksByCell: decks.byCell, decksWithoutBox: decks.skipped };
   seedIndexCache.set(seed, index);
   return index;
 }
@@ -1765,60 +2214,11 @@ function dropReasonOfRect(
 // ---------------------------------------------------------------------------------------------
 
 /** The largest gap between two buildings that a lantern string spans, metres. */
-const ALLEY_STRING_MAX_GAP_M = 40;
+const ALLEY_STRING_MAX_GAP_M = 60;
 
 /** A deck row: its kind, its box and its role. Its host is the deck, and it is not essential. */
 function deckPending(kind: SkyriverDetailKindName, rect: Rect, deck: DeckRecord, role: Role): Pending {
   return { kind: KIND[kind], rect, hostMassIndex: deck.massIndex, role, essential: false };
-}
-
-/**
- * A row of stalls along one street-facing lot edge. Each stall is a booth of 3 m, 2.8 m high, under a canopy, with
- * a lantern on the front edge of the canopy. The booths stand in the street strip, STALL_OUT_M from the lot edge.
- * `axis` is the edge: 'x' for an edge that lies across x, and 'z' for one that lies across z. `side` is -1 or 1.
- */
-function placeStallRow(
-  random: DeterministicRandom,
-  deck: DeckRecord,
-  lot: UrbanLotRect,
-  axis: 'x' | 'z',
-  side: -1 | 1,
-  shades: ShadeSet,
-  out: Candidate[],
-  groups: GroupCounter,
-): void {
-  // The lot centre is relative to the deck centre (urbanLotRects), so the deck centre is added here.
-  const lotCx = deck.cx + lot.cx;
-  const lotCz = deck.cz + lot.cz;
-  const across = side * (lot.halfM + STALL_OUT_M);
-  const yaw = axis === 'x' ? HALF_PI : 0;
-  for (let k = 0; k < STALLS_PER_EDGE; k += 1) {
-    const along = (k - (STALLS_PER_EDGE - 1) / 2) * STALL_SPACING_M + symmetric(random, 1);
-    if (Math.abs(along) > lot.halfM - 2) continue;
-    const cx = lotCx + (axis === 'x' ? across : along);
-    const cz = lotCz + (axis === 'x' ? along : across);
-    const booth: Rect = { cx, cy: deck.deckY + 1.4, cz, w: 3, h: 2.8, d: 3, yaw };
-    const canopy: Rect = { cx, cy: deck.deckY + 2.95, cz, w: 3.6, h: 0.3, d: 4.0, yaw };
-    const lantern: Rect = {
-      cx: cx + (axis === 'x' ? side * 1.2 : 0),
-      cy: deck.deckY + 3.4,
-      cz: cz + (axis === 'z' ? side * 1.2 : 0),
-      w: 0.5,
-      h: 0.6,
-      d: 0.5,
-      yaw: 0,
-    };
-    const rows: readonly (readonly [SkyriverDetailKindName, Rect, Role])[] = [
-      ['stall', booth, 'none'],
-      ['awning', canopy, 'none'],
-      ['lantern', lantern, 'sign'],
-    ];
-    // A stall is one part: its booth, canopy and lantern are kept or dropped together.
-    const group = groups.next++;
-    for (const [name, rect, role] of rows) {
-      out.push(commit(random, shades, deck.districtIndex, { ...deckPending(name, rect, deck, role), group }, undefined));
-    }
-  }
 }
 
 /** The stage 1 box of a building, as a mass. Every accepted building has one. */
@@ -1832,7 +2232,8 @@ function baseMassOf(building: UrbanBuilding, masses: readonly SkyriverMass[]): S
 
 /**
  * The lantern strings (neon-market). A string of light points hangs across the alley between two buildings of
- * one row, 8 to 14 m above the deck. Its ends touch the two faces. Each building takes at most one string.
+ * one row, 8 to 14 m above the deck. Its ends touch the two faces. Each building takes at most one string. A string
+ * that passes within 1 m of a lamp post is not added.
  */
 function appendAlleyStrings(
   random: DeterministicRandom,
@@ -1859,10 +2260,15 @@ function appendAlleyStrings(
       if (zHi - zLo < 12) continue;
       const height = deck.deckY + range(random, 8, 14);
       if (aMass.y0 + aMass.height < height + 1 || bMass.y0 + bMass.height < height + 1) continue;
+      const zc = (zLo + zHi) / 2;
+      const xLo = aMass.x + aMass.width / 2;
+      const xHi = bMass.x - bMass.width / 2;
+      const clash = lampPostsOfDeck(deck).some((p) => p.x > xLo - 1 && p.x < xHi + 1 && Math.abs(p.z - zc) < 1);
+      if (clash) continue;
       const rect: Rect = {
-        cx: (aMass.x + aMass.width / 2 + bMass.x - bMass.width / 2) / 2,
+        cx: (xLo + xHi) / 2,
         cy: height,
-        cz: (zLo + zHi) / 2,
+        cz: zc,
         w: gap - 0.2,
         h: 0.12,
         d: 0.12,
@@ -1875,34 +2281,20 @@ function appendAlleyStrings(
   }
 }
 
-/** The deck parts of one cell: the stalls of neon-market decks, and the lantern strings of its alleys. */
-function appendDeckParts(
+/** One deck unit of a cell: the parked fliers along the street kerb of one deck. */
+function appendDeckFliers(random: DeterministicRandom, deck: DeckRecord, index: SeedIndex, out: Candidate[]): void {
+  placeParkedFliers(random, deck, index, out);
+}
+
+/** The lantern strings of a cell: the neon-market alleys between two buildings. */
+function appendDeckStrings(
   random: DeterministicRandom,
   decks: readonly DeckRecord[],
   buildings: readonly UrbanBuilding[],
-  masses: readonly SkyriverMass[],
+  index: SeedIndex,
   out: Candidate[],
-  groups: GroupCounter,
 ): void {
-  for (const deck of decks) {
-    const archetype = SKYRIVER_DISTRICT_ARCHETYPES[deck.districtIndex];
-    if (archetype === undefined) fail(`SKYRIVER_DETAIL_DISTRICT:${deck.districtIndex}`);
-    if (archetype.id !== 'neon-market') continue;
-    const shades = shadeSetOf(deck.districtIndex);
-    const lots = urbanLotRects(deck.width + URBAN_DECK_INSET_M, deck.streetGrid);
-    const minX = Math.min(...lots.map((lot) => lot.cx));
-    const maxX = Math.max(...lots.map((lot) => lot.cx));
-    const minZ = Math.min(...lots.map((lot) => lot.cz));
-    const maxZ = Math.max(...lots.map((lot) => lot.cz));
-    // A lot edge on the outside of the deck faces a street.
-    for (const lot of lots) {
-      if (lot.cx === minX) placeStallRow(random, deck, lot, 'x', -1, shades, out, groups);
-      if (lot.cx === maxX) placeStallRow(random, deck, lot, 'x', 1, shades, out, groups);
-      if (lot.cz === minZ) placeStallRow(random, deck, lot, 'z', -1, shades, out, groups);
-      if (lot.cz === maxZ) placeStallRow(random, deck, lot, 'z', 1, shades, out, groups);
-    }
-  }
-  appendAlleyStrings(random, decks, buildings, masses, out);
+  appendAlleyStrings(random, decks, buildings, index.masses, out);
 }
 
 /** The palette rows of the lamp heads of one district: the lamp row, and the accent row. */
@@ -1940,38 +2332,33 @@ interface LampPair {
 }
 
 /**
- * The lamp posts of one cell. Every lamp position of every deck whose centre lies in the cell gives one
- * pair of rows. The pole stands on the deck top, and the head sits on the pole top. A head shows the lamp
- * colour of its district, the accent colour for an accent lamp, and no light (NO_SHADE) for an off lamp.
+ * The lamp posts of one deck. Every lamp position of the deck gives one pair of rows. The pole stands on the deck
+ * top, and the head sits on the pole top. A head shows the lamp colour of its district, the accent colour for an
+ * accent lamp, and no light (NO_SHADE) for an off lamp. The pairs are appended to `pairs`, in lamp order.
  */
-function lampPairsOfCell(index: SeedIndex, cellX: number, cellZ: number, random: DeterministicRandom): LampPair[] {
-  const decks = index.decksByCell.get(urbanCellKey(cellX, cellZ)) ?? [];
-  const pairs: LampPair[] = [];
-  for (const deck of decks) {
-    const rows = lampShadeRowsOf(deck.districtIndex);
-    const frame: UrbanDeckFrame = Object.freeze({ cxM: deck.cx, czM: deck.cz, widthM: deck.width, streetGrid: deck.streetGrid });
-    for (const point of uniqueLampPositions(urbanLampPoints(frame))) {
-      const x = deck.cx + point.x;
-      const z = deck.cz + point.z;
-      const pole: Rect = {
-        cx: x, cy: deck.deckY + URBAN_LAMP_HEIGHT_M / 2, cz: z,
-        w: LAMP_POLE_WIDTH_M, h: URBAN_LAMP_HEIGHT_M, d: LAMP_POLE_WIDTH_M, yaw: 0,
-      };
-      const head: Rect = {
-        cx: x, cy: deck.deckY + URBAN_LAMP_HEIGHT_M + LAMP_HEAD_HEIGHT_M / 2, cz: z,
-        w: LAMP_HEAD_WIDTH_M, h: LAMP_HEAD_HEIGHT_M, d: LAMP_HEAD_WIDTH_M, yaw: 0,
-      };
-      const poleRow = commit(random, NO_SHADES, deck.districtIndex, {
-        kind: KIND['lamp-post'], rect: pole, hostMassIndex: deck.massIndex, role: 'none', essential: true,
-      }, undefined);
-      const headRow = commit(random, NO_SHADES, deck.districtIndex, {
-        kind: KIND['lamp-head'], rect: head, hostMassIndex: deck.massIndex, role: 'lamp', essential: true,
-        lampShade: lampHeadShade(point, rows),
-      }, undefined);
-      pairs.push({ pole: poleRow, head: headRow, districtIndex: deck.districtIndex });
-    }
+function lampPairsOfDeck(deck: DeckRecord, random: DeterministicRandom, pairs: LampPair[]): void {
+  const rows = lampShadeRowsOf(deck.districtIndex);
+  const frame: UrbanDeckFrame = Object.freeze({ cxM: deck.cx, czM: deck.cz, widthM: deck.width, streetGrid: deck.streetGrid });
+  for (const point of uniqueLampPositions(urbanLampPoints(frame))) {
+    const x = deck.cx + point.x;
+    const z = deck.cz + point.z;
+    const pole: Rect = {
+      cx: x, cy: deck.deckY + URBAN_LAMP_HEIGHT_M / 2, cz: z,
+      w: LAMP_POLE_WIDTH_M, h: URBAN_LAMP_HEIGHT_M, d: LAMP_POLE_WIDTH_M, yaw: 0,
+    };
+    const head: Rect = {
+      cx: x, cy: deck.deckY + URBAN_LAMP_HEIGHT_M + LAMP_HEAD_HEIGHT_M / 2, cz: z,
+      w: LAMP_HEAD_WIDTH_M, h: LAMP_HEAD_HEIGHT_M, d: LAMP_HEAD_WIDTH_M, yaw: 0,
+    };
+    const poleRow = commit(random, NO_SHADES, deck.districtIndex, {
+      kind: KIND['lamp-post'], rect: pole, hostMassIndex: deck.massIndex, role: 'none', essential: true,
+    }, undefined);
+    const headRow = commit(random, NO_SHADES, deck.districtIndex, {
+      kind: KIND['lamp-head'], rect: head, hostMassIndex: deck.massIndex, role: 'lamp', essential: true,
+      lampShade: lampHeadShade(point, rows),
+    }, undefined);
+    pairs.push({ pole: poleRow, head: headRow, districtIndex: deck.districtIndex });
   }
-  return pairs;
 }
 
 /** The shade of a lamp head: no light when the lamp is off, else the accent or the lamp row. */
@@ -1997,148 +2384,286 @@ function assertCellIndex(cellX: number, cellZ: number): void {
 }
 
 /**
- * The detail rows of one macro cell, at one density. A cell holds the buildings whose centre lies in
- * it. The rows of a building stay in its cell's list, even when a row reaches into a neighbour cell.
+ * One cell derivation, run as steps. A step does one bounded unit of work. The steps run in the order of the
+ * one-shot derivation, and each draws from the same random stream in the same order. So the finished detail is
+ * the same whichever way the steps are run. The units are: one building, the deck parts, one lamp deck, a chunk of
+ * drop tests, the part drops, a chunk of lamp drop tests, and the assembly.
  */
-export function deriveCellDetail(seed: number, cellX: number, cellZ: number, density: number): CellDetail {
+export interface CellDetailJob {
+  /** Runs one unit of work. Returns true when the derivation has finished. */
+  step(): boolean;
+  /** The finished detail. Fails when step() has not returned true. */
+  result(): CellDetail;
+  /** The phase of the next unit, for diagnostics (see CELL_PHASES). */
+  phaseName(): string;
+}
+
+/** The phases of a derivation, in order. The last one is 'done' and does no work. */
+const CELL_PHASES = ['buildings', 'deck', 'lamps', 'candidate-drops', 'part-drops', 'lamp-drops', 'assemble', 'done'] as const;
+type CellPhase = (typeof CELL_PHASES)[number];
+/** The candidates that one drop step tests, and the lamp posts. A lamp post reads two boxes, so its step is shorter. */
+const DROP_STEP_ROWS = 8;
+const LAMP_DROP_STEP_POSTS = 4;
+
+interface CellParams {
+  readonly seed: number;
+  readonly cellX: number;
+  readonly cellZ: number;
+  readonly density: number;
+}
+
+class CellDetailDerivation implements CellDetailJob {
+  private phaseIndex = 0;
+  private cursor = 0;
+  private finished: CellDetail | undefined;
+  private readonly cellBuildings: UrbanBuilding[] = [];
+  private readonly candidates: Candidate[] = [];
+  private readonly groups: GroupCounter = { next: 0 };
+  private readonly lampPairs: LampPair[] = [];
+  private readonly reasons: (SkyriverDetailDropReason | undefined)[] = [];
+  private readonly survivors: Candidate[] = [];
+  private readonly lampKept: LampPair[] = [];
+  private lampPostsDropped = 0;
+  private readonly dropped: Record<SkyriverDetailDropReason, number> = { avenue: 0, 'other-building': 0, 'own-building': 0, route: 0, chasm: 0 };
+  private readonly droppedByDistrict = SKYRIVER_DISTRICT_ARCHETYPES.map(() => ({ avenue: 0, 'other-building': 0, 'own-building': 0, route: 0, chasm: 0 }));
+
+  constructor(
+    private readonly params: CellParams,
+    private readonly index: SeedIndex,
+    private readonly buildingIndex: UrbanBuildingIndex,
+    private readonly ids: readonly number[],
+    private readonly decks: readonly DeckRecord[],
+    private readonly random: DeterministicRandom,
+    private readonly deckRandom: DeterministicRandom,
+  ) {}
+
+  /** The number of units in the current phase. Read when the phase starts, so it sees the arrays of earlier phases. */
+  private unitCount(): number {
+    switch (CELL_PHASES[this.phaseIndex]) {
+      case 'buildings': return this.ids.length;
+      case 'deck': return this.decks.length + 1;
+      case 'lamps': return this.decks.length;
+      case 'candidate-drops': return Math.ceil(this.candidates.length / DROP_STEP_ROWS);
+      case 'part-drops': return 1;
+      case 'lamp-drops': return Math.ceil(this.lampPairs.length / LAMP_DROP_STEP_POSTS);
+      case 'assemble': return 1;
+      case 'done': return 0;
+      default: return fail('SKYRIVER_DETAIL_JOB_PHASE');
+    }
+  }
+
+  step(): boolean {
+    if (CELL_PHASES[this.phaseIndex] === 'done') return true;
+    while (this.cursor >= this.unitCount()) {
+      this.phaseIndex += 1;
+      this.cursor = 0;
+      if (CELL_PHASES[this.phaseIndex] === 'done') return true;
+    }
+    this.runUnit();
+    this.cursor += 1;
+    return false;
+  }
+
+  result(): CellDetail {
+    if (this.finished === undefined) fail(`SKYRIVER_DETAIL_JOB_NOT_DONE:${this.params.cellX}:${this.params.cellZ}`);
+    return this.finished;
+  }
+
+  phaseName(): string {
+    return CELL_PHASES[this.phaseIndex] ?? 'unknown';
+  }
+
+  private runUnit(): void {
+    const phase: CellPhase = CELL_PHASES[this.phaseIndex]!;
+    switch (phase) {
+      case 'buildings': {
+        const id = this.ids[this.cursor]!;
+        const building = this.buildingIndex.byId.get(id);
+        if (building === undefined) fail(`SKYRIVER_DETAIL_BUILDING_ID:${this.params.seed}:${id}`);
+        this.cellBuildings.push(building);
+        appendBuildingCandidates(this.random, building, this.index, this.candidates, this.groups);
+        return;
+      }
+      case 'deck':
+        // The deck parts draw from their own stream, so the building rows and the lamp rows keep their draws.
+        // One unit per deck (its parked fliers), then one unit for the lantern strings of the cell.
+        if (this.cursor < this.decks.length) appendDeckFliers(this.deckRandom, this.decks[this.cursor]!, this.index, this.candidates);
+        else appendDeckStrings(this.deckRandom, this.decks, this.cellBuildings, this.index, this.candidates);
+        return;
+      case 'lamps':
+        // The lamp posts come after the building rows, so the building rows keep their draws.
+        lampPairsOfDeck(this.decks[this.cursor]!, this.random, this.lampPairs);
+        return;
+      case 'candidate-drops': {
+        const from = this.cursor * DROP_STEP_ROWS;
+        const to = Math.min(this.candidates.length, from + DROP_STEP_ROWS);
+        for (let i = from; i < to; i += 1) this.reasons[i] = dropReason(this.index, this.candidates[i]!);
+        return;
+      }
+      case 'part-drops': {
+        // A part is kept whole. When one of its rows is dropped, every row of the part is dropped.
+        const partDrop = new Map<number, SkyriverDetailDropReason>();
+        this.candidates.forEach((candidate, i) => {
+          const reason = this.reasons[i];
+          if (reason !== undefined && candidate.group !== NO_GROUP && !partDrop.has(candidate.group)) partDrop.set(candidate.group, reason);
+        });
+        this.candidates.forEach((candidate, i) => {
+          const reason = this.reasons[i] ?? (candidate.group === NO_GROUP ? undefined : partDrop.get(candidate.group));
+          if (reason === undefined) {
+            this.survivors.push(candidate);
+          } else {
+            this.dropped[reason] += 1;
+            this.droppedByDistrict[candidate.districtIndex]![reason] += 1;
+          }
+        });
+        return;
+      }
+      case 'lamp-drops': {
+        // A lamp post is dropped when its pole or its head is dropped. Two rows go with each lamp post.
+        const from = this.cursor * LAMP_DROP_STEP_POSTS;
+        const to = Math.min(this.lampPairs.length, from + LAMP_DROP_STEP_POSTS);
+        for (let p = from; p < to; p += 1) {
+          const pair = this.lampPairs[p]!;
+          const reason = dropReasonOfRect(this.index, pair.pole.rect, undefined, pair.pole.hostMassIndex)
+            ?? dropReasonOfRect(this.index, pair.head.rect, undefined, pair.head.hostMassIndex);
+          if (reason === undefined) {
+            this.lampKept.push(pair);
+          } else {
+            this.lampPostsDropped += 1;
+            this.dropped[reason] += 2;
+            this.droppedByDistrict[pair.districtIndex]![reason] += 2;
+          }
+        }
+        return;
+      }
+      case 'assemble':
+        this.finished = this.assemble();
+        return;
+      case 'done':
+        fail('SKYRIVER_DETAIL_JOB_DONE_UNIT');
+    }
+  }
+
+  private assemble(): CellDetail {
+    const { seed, cellX, cellZ, density } = this.params;
+    // Essential lamp posts: the cap keeps the cap-count, spread evenly over the cell's lamp list.
+    const lampChosen = evenlyChosen(this.lampKept, SKYRIVER_DETAIL_LAMP_POST_CAP);
+    const lampPostsCapped = this.lampKept.length - lampChosen.length;
+    for (const pair of lampChosen) this.survivors.push(pair.pole, pair.head);
+    const survivors = this.survivors;
+
+    if (survivors.length > SKYRIVER_DETAIL_CELL_ROW_LIMIT) {
+      const byKind = new Map<string, number>();
+      for (const candidate of survivors) {
+        const name = SKYRIVER_DISTRICT_DETAIL_KINDS[candidate.kind]!.name;
+        byKind.set(name, (byKind.get(name) ?? 0) + 1);
+      }
+      const summary = [...byKind.entries()].sort((a, b) => b[1] - a[1]).map(([name, n]) => `${name}=${n}`).join(',');
+      fail(`SKYRIVER_DETAIL_CELL_ROW_LIMIT:${seed}:${cellX}:${cellZ}:${survivors.length}:${summary}`);
+    }
+
+    // A part has one rank, the lowest rank of its rows. So a part is kept whole at every density.
+    const partRank = new Map<number, number>();
+    for (const candidate of survivors) {
+      if (candidate.group === NO_GROUP) continue;
+      partRank.set(candidate.group, Math.min(partRank.get(candidate.group) ?? Infinity, candidate.rank));
+    }
+    const rankOf = (candidate: Candidate): number => (candidate.group === NO_GROUP ? candidate.rank : partRank.get(candidate.group)!);
+    const kept = survivors.filter((candidate) => candidate.essential || rankOf(candidate) < density * keepShareOf(candidate.kind));
+    const n = kept.length;
+    const centreX = new Float64Array(n);
+    const centreY = new Float64Array(n);
+    const centreZ = new Float64Array(n);
+    const sizeWidth = new Float64Array(n);
+    const sizeHeight = new Float64Array(n);
+    const sizeDepth = new Float64Array(n);
+    const yawRad = new Float64Array(n);
+    const rank = new Float64Array(n);
+    const kind = new Uint8Array(n);
+    const shade = new Uint8Array(n);
+    const districtIndex = new Uint8Array(n);
+    const hostBuildingId = new Uint32Array(n);
+    const hostMassIndex = new Uint32Array(n);
+    const rowSeed = new Uint32Array(n);
+    kept.forEach((candidate, i) => {
+      const r = candidate.rect;
+      centreX[i] = r.cx;
+      centreY[i] = r.cy;
+      centreZ[i] = r.cz;
+      sizeWidth[i] = r.w;
+      sizeHeight[i] = r.h;
+      sizeDepth[i] = r.d;
+      yawRad[i] = r.yaw;
+      rank[i] = rankOf(candidate);
+      kind[i] = candidate.kind;
+      shade[i] = candidate.shade;
+      districtIndex[i] = candidate.districtIndex;
+      hostBuildingId[i] = candidate.building?.id ?? SKYRIVER_DETAIL_DECK_HOST_ID;
+      hostMassIndex[i] = candidate.hostMassIndex;
+      rowSeed[i] = candidate.rowSeed;
+    });
+
+    const report: CellDetailReport = Object.freeze({
+      buildingIds: Object.freeze([...this.ids]),
+      candidates: this.candidates.length + 2 * this.lampPairs.length,
+      dropped: Object.freeze({ ...this.dropped }),
+      droppedByDistrict: Object.freeze(this.droppedByDistrict.map((entry) => Object.freeze(entry))),
+      lampPosts: this.lampPairs.length,
+      lampPostsDropped: this.lampPostsDropped,
+      lampPostsCapped,
+      survivors: survivors.length,
+    });
+    return Object.freeze({
+      seed,
+      cellX,
+      cellZ,
+      density,
+      rowCount: n,
+      centreX,
+      centreY,
+      centreZ,
+      sizeWidth,
+      sizeHeight,
+      sizeDepth,
+      yawRad,
+      rank,
+      kind,
+      shade,
+      districtIndex,
+      hostBuildingId,
+      hostMassIndex,
+      rowSeed,
+      report,
+    });
+  }
+}
+
+/**
+ * The derivation of one macro cell, as steps (see CellDetailJob). The seed index is built here, on the first
+ * call for a seed. A bad density or a bad cell index throws here.
+ */
+export function startCellDetailJob(seed: number, cellX: number, cellZ: number, density: number): CellDetailJob {
   assertDensity(density);
   assertCellIndex(cellX, cellZ);
   const index = seedIndexOf(seed);
   const buildingIndex = deriveUrbanBuildingIndex(seed);
-  const ids = buildingIndex.byCell.get(urbanCellKey(cellX, cellZ)) ?? [];
+  const key = urbanCellKey(cellX, cellZ);
+  const ids = buildingIndex.byCell.get(key) ?? [];
   const random = new DeterministicRandom(seed).fork(`skyriver.districtDetail.cell.${cellX}.${cellZ}`);
-
-  const candidates: Candidate[] = [];
-  const groups: GroupCounter = { next: 0 };
-  const cellBuildings: UrbanBuilding[] = [];
-  for (const id of ids) {
-    const building = buildingIndex.byId.get(id);
-    if (building === undefined) fail(`SKYRIVER_DETAIL_BUILDING_ID:${seed}:${id}`);
-    cellBuildings.push(building);
-    appendBuildingCandidates(random, building, index.masses, candidates, groups);
-  }
-  // The deck parts draw from their own stream, so the building rows and the lamp rows keep their draws.
   const deckRandom = new DeterministicRandom(seed).fork(`skyriver.districtDetail.deck.${cellX}.${cellZ}`);
-  appendDeckParts(deckRandom, index.decksByCell.get(urbanCellKey(cellX, cellZ)) ?? [], cellBuildings, index.masses, candidates, groups);
-  // The lamp posts come after the building rows, so the building rows keep their draws.
-  const lampPairs = lampPairsOfCell(index, cellX, cellZ, random);
+  return new CellDetailDerivation({ seed, cellX, cellZ, density }, index, buildingIndex, ids, index.decksByCell.get(key) ?? [], random, deckRandom);
+}
 
-  const dropped: Record<SkyriverDetailDropReason, number> = { avenue: 0, 'other-building': 0, 'own-building': 0, route: 0, chasm: 0 };
-  const survivors: Candidate[] = [];
-  const droppedByDistrict = SKYRIVER_DISTRICT_ARCHETYPES.map(() => ({ avenue: 0, 'other-building': 0, 'own-building': 0, route: 0, chasm: 0 }));
-  // A part is kept whole. When one of its rows is dropped, every row of the part is dropped.
-  const reasons = candidates.map((candidate) => dropReason(index, candidate));
-  const partDrop = new Map<number, SkyriverDetailDropReason>();
-  candidates.forEach((candidate, i) => {
-    const reason = reasons[i];
-    if (reason !== undefined && candidate.group !== NO_GROUP && !partDrop.has(candidate.group)) partDrop.set(candidate.group, reason);
-  });
-  candidates.forEach((candidate, i) => {
-    const reason = reasons[i] ?? (candidate.group === NO_GROUP ? undefined : partDrop.get(candidate.group));
-    if (reason === undefined) {
-      survivors.push(candidate);
-    } else {
-      dropped[reason] += 1;
-      droppedByDistrict[candidate.districtIndex]![reason] += 1;
-    }
-  });
-
-  // A lamp post is dropped when its pole or its head is dropped. Two rows go with each lamp post.
-  let lampPostsDropped = 0;
-  const lampKept: LampPair[] = [];
-  for (const pair of lampPairs) {
-    const reason = dropReasonOfRect(index, pair.pole.rect, undefined, pair.pole.hostMassIndex)
-      ?? dropReasonOfRect(index, pair.head.rect, undefined, pair.head.hostMassIndex);
-    if (reason === undefined) {
-      lampKept.push(pair);
-    } else {
-      lampPostsDropped += 1;
-      dropped[reason] += 2;
-      droppedByDistrict[pair.districtIndex]![reason] += 2;
-    }
+/**
+ * The detail rows of one macro cell, at one density. A cell holds the buildings whose centre lies in
+ * it. The rows of a building stay in its cell's list, even when a row reaches into a neighbour cell.
+ */
+export function deriveCellDetail(seed: number, cellX: number, cellZ: number, density: number): CellDetail {
+  const job = startCellDetailJob(seed, cellX, cellZ, density);
+  while (!job.step()) {
+    // Each step is one unit of work. The loop runs the steps to the end.
   }
-  // Essential lamp posts: the cap keeps the cap-count, spread evenly over the cell's lamp list.
-  const lampChosen = evenlyChosen(lampKept, SKYRIVER_DETAIL_LAMP_POST_CAP);
-  const lampPostsCapped = lampKept.length - lampChosen.length;
-  for (const pair of lampChosen) survivors.push(pair.pole, pair.head);
-
-  if (survivors.length > SKYRIVER_DETAIL_CELL_ROW_LIMIT) {
-    fail(`SKYRIVER_DETAIL_CELL_ROW_LIMIT:${seed}:${cellX}:${cellZ}:${survivors.length}`);
-  }
-
-  // A part has one rank, the lowest rank of its rows. So a part is kept whole at every density.
-  const partRank = new Map<number, number>();
-  for (const candidate of survivors) {
-    if (candidate.group === NO_GROUP) continue;
-    partRank.set(candidate.group, Math.min(partRank.get(candidate.group) ?? Infinity, candidate.rank));
-  }
-  const rankOf = (candidate: Candidate): number => (candidate.group === NO_GROUP ? candidate.rank : partRank.get(candidate.group)!);
-  const kept = survivors.filter((candidate) => candidate.essential || rankOf(candidate) < density);
-  const n = kept.length;
-  const centreX = new Float64Array(n);
-  const centreY = new Float64Array(n);
-  const centreZ = new Float64Array(n);
-  const sizeWidth = new Float64Array(n);
-  const sizeHeight = new Float64Array(n);
-  const sizeDepth = new Float64Array(n);
-  const yawRad = new Float64Array(n);
-  const rank = new Float64Array(n);
-  const kind = new Uint8Array(n);
-  const shade = new Uint8Array(n);
-  const districtIndex = new Uint8Array(n);
-  const hostBuildingId = new Uint32Array(n);
-  const hostMassIndex = new Uint32Array(n);
-  const rowSeed = new Uint32Array(n);
-  kept.forEach((candidate, i) => {
-    const r = candidate.rect;
-    centreX[i] = r.cx;
-    centreY[i] = r.cy;
-    centreZ[i] = r.cz;
-    sizeWidth[i] = r.w;
-    sizeHeight[i] = r.h;
-    sizeDepth[i] = r.d;
-    yawRad[i] = r.yaw;
-    rank[i] = rankOf(candidate);
-    kind[i] = candidate.kind;
-    shade[i] = candidate.shade;
-    districtIndex[i] = candidate.districtIndex;
-    hostBuildingId[i] = candidate.building?.id ?? SKYRIVER_DETAIL_DECK_HOST_ID;
-    hostMassIndex[i] = candidate.hostMassIndex;
-    rowSeed[i] = candidate.rowSeed;
-  });
-
-  const report: CellDetailReport = Object.freeze({
-    buildingIds: Object.freeze([...ids]),
-    candidates: candidates.length + 2 * lampPairs.length,
-    dropped: Object.freeze({ ...dropped }),
-    droppedByDistrict: Object.freeze(droppedByDistrict.map((entry) => Object.freeze(entry))),
-    lampPosts: lampPairs.length,
-    lampPostsDropped,
-    lampPostsCapped,
-    survivors: survivors.length,
-  });
-  return Object.freeze({
-    seed,
-    cellX,
-    cellZ,
-    density,
-    rowCount: n,
-    centreX,
-    centreY,
-    centreZ,
-    sizeWidth,
-    sizeHeight,
-    sizeDepth,
-    yawRad,
-    rank,
-    kind,
-    shade,
-    districtIndex,
-    hostBuildingId,
-    hostMassIndex,
-    rowSeed,
-    report,
-  });
+  return job.result();
 }
 
 /** One row of a cell, as a record. The index is the position in the cell columns. */
