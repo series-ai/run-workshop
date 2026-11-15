@@ -10,8 +10,10 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 // Re-recorded at T5f (district air, on 217676ba): the shared volume density text gained the district deck scale
 // (VOL_DECK_GAIN_BASE, volumeDensityDeck, and the deck and smog arguments of volumeDensityAt). trimVertex does not hold that text.
 // Superseded: towerFragment 26c132ad..., trimFragment 5dd6cf70....
+// Re-recorded at t12a (T12a street light, not yet committed): the street albedo, the lamp pool roll-off, the mirror
+// highlight and the lamp gains changed the tower text outside the approved blocks. Superseded towerFragment: 2918f981...
 const baseline = {
-  towerFragment: '2918f981ded326309d37323ee08b3b0e47561ac6039a22453460197883ae9706',
+  towerFragment: 'b8b4c8daf9f9579b78aaa05aa72aa2b93657bbb02f093198e2f5b4fc4e5b1232',
   trimVertex: '61cfae66c41425c64065f0a9f08992b371c4894578b11164f485a5fc013b24e6',
   trimFragment: '656bc9ec12b20063b32ff75111db38b745f4d04a5e9d017f6c4e265f6e1891e5',
 } as const;

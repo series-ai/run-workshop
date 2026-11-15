@@ -9,9 +9,11 @@ import { withoutR50Archetypes } from './support/r43cFacadeGrammar';
 // Re-recorded at 376d3c97. The restored text after the name rows keeps the template changes of the later accepted
 // commits (80141c7a, 96d29439, b5e788cb, 0b60dc58, 1ebd9f6f, 169c0124). Evidence: evidence/t10a/diffs/name-checkpoint-residual-*.diff.
 // Superseded values (23881cef state): towerVertex 12a0fcee..., towerFragment 3e8dd4de...
+// Re-recorded at t12a (T12a street light, not yet committed): the street albedo, the lamp pool roll-off, the mirror
+// highlight and the lamp gains changed the restored template. Superseded towerFragment: f2727463...
 const checkpoint = {
   towerVertex: '426713416918b51dfce3886ed5e541362bbd90d27b577b6a7838df07e7179d78',
-  towerFragment: 'f2727463bbf6a7ce2930a6f742b90d823f123146f01c0f387ae8711958385069',
+  towerFragment: 'f8928232d7f5ac57bb6a5e3003116add0d8b6568f70750d9be8fad620dff336a',
 } as const;
 const current = readFileSync(new URL('../src/render/city.ts', import.meta.url), 'utf8');
 const keys = ['towerVertex', 'towerFragment'] as const;

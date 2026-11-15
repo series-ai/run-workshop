@@ -2,7 +2,7 @@ import { withoutBuildingNames } from './buildingNameShaderHistory';
 import { createHash } from 'node:crypto';
 import deltas from '../fixtures/box-surface-shader-deltas.json';
 
-const receiptSha256 = 'e9443f0a58b07e179398d05df17e388fd1fe244a53deab530facbba84adb3f5a';
+const receiptSha256 = '2483eed58fd83735e68430be11e4bc93d7805136710e59943d23ed318152ddc1';
 const currentTokens = ['vBoxLocalM', 'vBoxHalfM', 'vBoxAxisX', 'vBoxAxisY', 'boxSurfaceNormal', 'boxSurfaceDiffuse'];
 
 /** Restore the exact surface delta before the saved shader checks. */

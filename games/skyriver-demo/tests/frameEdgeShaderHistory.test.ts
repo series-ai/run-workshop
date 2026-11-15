@@ -9,7 +9,8 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 // Saved at 23881cef. Re-recorded at 376d3c97 (the restored text keeps the later accepted commits; see evidence/t10a/diffs/PIN-*.diff). Superseded: b4e24646....
 // Re-recorded at T5f (district air, on 217676ba): the shared volume density text gained the district deck scale
 // (VOL_DECK_GAIN_BASE, volumeDensityDeck, and the deck and smog arguments of volumeDensityAt). The avenue value is unchanged. Superseded: bf8bd893....
-const saved = 'a7e974289cce225582015ddd68e53f8589e57e28834050a56735b6bf970c41f9';
+// Re-recorded at t12a (T12a street light, not yet committed): the street light text of the tower shader changed. Superseded: a7e97428....
+const saved = '4ffd414dc07b5fd210a986182d63156a07afbc4b4e1a20c236cea82a081e3446';
 
 describe('frame edge shader history', () => {
   it('pins the added receipt without a historical fixture change', () => {

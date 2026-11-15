@@ -17,9 +17,24 @@ import {
   URBAN_LAMP_HASH_EXACT_LIMIT,
   URBAN_LAMP_HASH_GLSL_CONSTANTS,
   URBAN_LAMP_GLSL,
+  URBAN_LAMP_HEIGHT_M,
+  URBAN_LAMP_POOL_MAX_M,
+  URBAN_GLINT_GAIN,
+  URBAN_GLINT_SIGMA_M,
+  URBAN_GLINT_SKY_GAIN,
+  URBAN_GLINT_STRETCH,
+  URBAN_LAMP_TAIL_RADIUS_M,
+  URBAN_LAMP_REF_SPACING_M,
   urbanLampHash,
   urbanLampHashLargestStep,
+  urbanLampGlintTwin,
+  urbanLampPoints,
+  urbanLampPoolTwin,
   urbanLampStateOfCell,
+  urbanLampCandidates,
+  type UrbanDeckFrame,
+  type UrbanLampState,
+  type UrbanVec3,
 } from '../src/world/urbanStreetLight';
 import { SKYRIVER_DISTRICT_ARCHETYPES } from '../src/world/districtField';
 import { SKYRIVER_RENDER_DISTRICT_DECK_Y, SKYRIVER_URBAN_DISTRICT_ID_BASE } from '../src/render/districts';
@@ -266,5 +281,121 @@ describe('T5b urban street light', () => {
     expect(/\bsin\s*\(/.test(lampStatePart), 'the lamp state part of the lamp field has no sin()').toBe(false);
     expect(lampStatePart.includes('urbanLampCellState( cell )'), 'the lamp term reads the generated hash').toBe(true);
     expect(lampStatePart.includes('urbanExactMod( floor( vDeckFrame.x ), 997.0 )'), 'the deck key uses the exact modulus').toBe(true);
+  });
+
+  it('SL-i: the pool twin is 1 at the lamp foot, 0.4 to 0.6 of the peak at 10.5 m, at most 0.05 at 25 m, and has no step above 4 % of the peak every 0.25 m', () => {
+    for (const archetype of SKYRIVER_DISTRICT_ARCHETYPES) {
+      const spacing = archetype.kit.ground.lampSpacingM;
+      const peak = urbanLampPoolTwin(0, spacing);
+      expect(peak, `${archetype.id}: foot level`).toBe(1);
+      const half = urbanLampPoolTwin(10.5, spacing) / peak;
+      expect(half, `${archetype.id}: level at 10.5 m, share of peak`).toBeGreaterThanOrEqual(0.4);
+      expect(half, `${archetype.id}: level at 10.5 m, share of peak`).toBeLessThanOrEqual(0.6);
+      expect(urbanLampPoolTwin(25, spacing) / peak, `${archetype.id}: level at 25 m, share of peak`).toBeLessThanOrEqual(0.05);
+      let worstStep = 0;
+      for (let d = 0; d < 40; d += 0.25) {
+        worstStep = Math.max(worstStep, Math.abs(urbanLampPoolTwin(d + 0.25, spacing) - urbanLampPoolTwin(d, spacing)) / peak);
+      }
+      expect(worstStep, `${archetype.id}: largest step every 0.25 m, share of peak`).toBeLessThanOrEqual(0.04);
+    }
+  });
+
+  it('SL-j: for every urban kit, the level midway between two lit neighbour lamps on a lot edge is at most 0.35 of the level at a lamp foot', () => {
+    for (const archetype of SKYRIVER_DISTRICT_ARCHETYPES) {
+      const spacing = archetype.kit.ground.lampSpacingM;
+      // A two-lot deck with an alley of 14 m and a street of 20 m. The kit spacing sets the lamps.
+      const frame: UrbanDeckFrame = {
+        cxM: 0,
+        czM: 0,
+        widthM: 220,
+        streetGrid: { lotsPerSide: 2, alleyWidthM: 14, streetWidthM: 20, lampSpacingM: spacing },
+      };
+      const level = (x: number, z: number): number =>
+        urbanLampCandidates(frame, x, z).reduce(
+          (sum, lamp) => sum + (lamp.state.on ? lamp.state.intensity * urbanLampPoolTwin(Math.hypot(lamp.x - x, lamp.z - z), spacing) : 0),
+          0,
+        );
+      // The lamps on the lot edge that faces the alley (the smallest positive x of the x-edge lamps).
+      const xEdge = urbanLampPoints(frame).filter((lamp) => lamp.edge === 'x');
+      const alleyX = Math.min(...xEdge.filter((lamp) => lamp.x > 0).map((lamp) => lamp.x));
+      const edgeLamps = xEdge.filter((lamp) => Math.abs(lamp.x - alleyX) < 1e-9).sort((a, b) => a.z - b.z);
+      let pairs = 0;
+      let worst = 0;
+      for (let i = 0; i + 1 < edgeLamps.length; i += 1) {
+        const a = edgeLamps[i]!;
+        const b = edgeLamps[i + 1]!;
+        if (!(a.state.on && b.state.on)) continue;
+        const mid = level(a.x, (a.z + b.z) / 2);
+        const foot = level(a.x, a.z);
+        pairs += 1;
+        worst = Math.max(worst, mid / foot);
+      }
+      expect(pairs, `${archetype.id}: lit neighbour pairs on the lot edge`).toBeGreaterThan(0);
+      expect(worst, `${archetype.id}: midpoint level, share of the foot level`).toBeLessThanOrEqual(0.35);
+    }
+  });
+
+  it('SL-k: the mirror highlight twin peaks at the mirror point between the lamp foot and the camera; it is 0 for an off lamp; it is finite and not negative for 2,000 random points', () => {
+    const lamp = { x: 0, z: 0 };
+    const on: UrbanLampState = { on: true, intensity: 1, accent: false };
+    const eye: UrbanVec3 = [40, 12, 0];
+    // The camera stands 40 m out from the lamp foot (horizontal), 12 m above the deck. The head is 9 m high.
+    // The mirror point is where the view ray reflects toward the head: x = 40 * 9 / (9 + 12) = 17.14 m.
+    // The planner's "within 12 m of the foot" cannot hold for these heights, so the test checks the mirror point.
+    let peakValue = 0;
+    let peakX = -1;
+    for (let x = 0; x <= 40; x += 0.01) {
+      const value = urbanLampGlintTwin([x, 0, 0], eye, lamp, on);
+      if (value > peakValue) {
+        peakValue = value;
+        peakX = x;
+      }
+    }
+    expect(peakX, 'peak between the foot and the camera').toBeGreaterThan(0);
+    expect(peakX, 'peak between the foot and the camera').toBeLessThan(40);
+    expect(Math.abs(peakX - (40 * URBAN_LAMP_HEIGHT_M) / (URBAN_LAMP_HEIGHT_M + 12)), 'peak at the mirror point, 0.05 m').toBeLessThanOrEqual(0.05);
+    // The lobe is 1 at its peak. The grazing gain 0.3 + 0.7 (1 - cos)^2 scales it, with cos from the ground point to the eye.
+    const cosAtPeak = 12 / Math.hypot(40 - (40 * URBAN_LAMP_HEIGHT_M) / (URBAN_LAMP_HEIGHT_M + 12), 12);
+    const grazeAtPeak = 1 - cosAtPeak;
+    expect(Math.abs(peakValue - (0.3 + 0.7 * grazeAtPeak * grazeAtPeak)), 'peak value: lobe 1 times the grazing gain').toBeLessThanOrEqual(0.01);
+    expect(urbanLampGlintTwin([peakX, 0, 0], eye, lamp, { on: false, intensity: 1, accent: false }), 'off lamp').toBe(0);
+
+    let seed = 0x5deece66;
+    const next = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    let bad = 0;
+    for (let i = 0; i < 2000; i += 1) {
+      const cam: UrbanVec3 = [(2 * next() - 1) * 200, 1 + 300 * next(), (2 * next() - 1) * 200];
+      const ground: UrbanVec3 = [(2 * next() - 1) * 200, 0, (2 * next() - 1) * 200];
+      const value = urbanLampGlintTwin(ground, cam, { x: (2 * next() - 1) * 50, z: (2 * next() - 1) * 50 }, on);
+      if (!Number.isFinite(value) || value < 0) bad += 1;
+    }
+    expect(bad, 'non-finite or negative highlights in 2,000 random points').toBe(0);
+  });
+
+  it('SL-k (text): the shader holds the glint and roll-off constants of the twin, the same lobe, and the puddle gate', () => {
+    const literal = (value: number): string => (Number.isInteger(value) ? `${value}.0` : String(value));
+    const constants: readonly [string, number][] = [
+      ['URBAN_LAMP_POOL_MAX_M', URBAN_LAMP_POOL_MAX_M],
+      ['URBAN_LAMP_TAIL_RADIUS_M', URBAN_LAMP_TAIL_RADIUS_M],
+      ['URBAN_LAMP_REF_SPACING_M', URBAN_LAMP_REF_SPACING_M],
+      ['URBAN_GLINT_SIGMA_M', URBAN_GLINT_SIGMA_M],
+      ['URBAN_GLINT_STRETCH', URBAN_GLINT_STRETCH],
+      ['URBAN_GLINT_GAIN', URBAN_GLINT_GAIN],
+      ['URBAN_GLINT_SKY_GAIN', URBAN_GLINT_SKY_GAIN],
+    ];
+    for (const [name, value] of constants) {
+      expect(URBAN_LAMP_GLSL.includes(`const float ${name} = ${literal(value)};`), `shader has ${name} = ${literal(value)}`).toBe(true);
+    }
+    expect(URBAN_LAMP_GLSL.includes('float lobe = exp( -( ea * ea ) / ( sa * sa ) - eb / ( s * s ) );'), 'the glint lobe').toBe(true);
+    expect(URBAN_LAMP_GLSL.includes('return front * lobe * ( 0.3 + 0.7 * graze * graze );'), 'the glint grazing gain').toBe(true);
+    expect(URBAN_LAMP_GLSL.includes('return exp( -q * q * q );'), 'the roll-off').toBe(true);
+
+    const city = readFileSync(fileURLToPath(new URL('../src/render/city.ts', import.meta.url)), 'utf8');
+    expect(city.includes('urbanStreetGlint( viewDir, puddleMask )'), 'the deck top takes the puddle gate').toBe(true);
+    expect(city.includes('urbanStreetGlint( viewDir, 0.0 )'), 'the facade takes a zero gate: no highlight on walls').toBe(true);
+    expect(city.includes('float rp = min( r0, URBAN_LAMP_POOL_MAX_M );'), 'the shader caps the pool radius').toBe(true);
   });
 });

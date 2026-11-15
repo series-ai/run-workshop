@@ -786,16 +786,17 @@ StreetLots streetLots( vec2 p, float deckWidth, vec4 grid ) {
   return L;
 }
 
-// The street albedo, before light: lot pavement with joints, wet asphalt, dashed centre lines and kerbs.
-vec3 urbanStreetAlbedo( StreetLots L, vec2 p, vec3 tint, float deckWidth, vec4 grid, float pixelsPerM ) {
+// The street albedo, before light: dark wet asphalt and pavement, a faint paving grid that fades out beyond
+// 60 m, a dashed centre line, and a dark kerb. The lot and the street differ by 10 %, so no tile reads.
+vec3 urbanStreetAlbedo( StreetLots L, vec2 p, vec3 tint, float deckWidth, vec4 grid, float pixelsPerM, float viewDist ) {
   float inLot = step( abs( L.ux ), L.halfM ) * step( abs( L.uz ), L.halfM );
-  vec3 base = mix( tint * 0.2, tint * 0.4, inLot );
-  // Paving joints every 4 m inside a lot. A joint is 0.05 m wide.
+  vec3 base = mix( tint * 0.2, tint * 0.22, inLot );
+  // Paving joints every 4 m inside a lot. A joint is 0.05 m wide. They fade out beyond 60 m.
   vec2 lotLocal = vec2( L.ux, L.uz ) + vec2( L.halfM );
   vec2 jd = abs( fract( lotLocal / 4.0 + vec2( 0.5 ) ) - vec2( 0.5 ) ) * 4.0;
   float jointLine = max( 1.0 - smoothstep( 0.025, 0.05, jd.x ), 1.0 - smoothstep( 0.025, 0.05, jd.y ) );
-  float jointCover = mix( 0.025, jointLine, roofDetailFade( 0.05 * pixelsPerM ) ) * inLot;
-  base *= 1.0 - 0.35 * jointCover;
+  float jointCover = mix( 0.025, jointLine, roofDetailFade( 0.05 * pixelsPerM ) ) * inLot * ( 1.0 - smoothstep( 40.0, 60.0, viewDist ) );
+  base *= 1.0 - 0.2 * jointCover;
   // Dashed centre lines: 0.3 m wide, 6 m dash and 6 m gap. Each alley centre has one, and so does the
   // centre of the outer street band at each deck border.
   float ka = floor( p.x / L.pitch + 0.5 * ( L.n - 1.0 ) );
@@ -812,17 +813,18 @@ vec3 urbanStreetAlbedo( StreetLots L, vec2 p, vec3 tint, float deckWidth, vec4 g
   float lineZ = max( alleyZ * ( 1.0 - smoothstep( 0.12, 0.18, abs( p.y - zAlley ) ) ),
     1.0 - smoothstep( 0.12, 0.18, abs( abs( p.y ) - borderM ) ) ) * dashAlongX;
   float dash = mix( 0.025, max( lineX, lineZ ), roofDetailFade( 0.3 * pixelsPerM ) ) * ( 1.0 - inLot );
-  base = mix( base, vec3( 0.07, 0.065, 0.05 ), dash );
+  base = mix( base, tint * 0.3, dash );
   // A thin kerb along each lot edge, outside the lot.
   float sdfLot = max( abs( L.ux ) - L.halfM, abs( L.uz ) - L.halfM );
   float kerb = mix( 0.1, 1.0 - smoothstep( 0.08, 0.2, abs( sdfLot ) ), roofDetailFade( 0.2 * pixelsPerM ) ) * ( 1.0 - inLot );
-  base = mix( base, vec3( 0.04 ), kerb );
+  base = mix( base, base * 0.5, kerb );
   return base;
 }
 
 // T5c lamp field. One lamp stands on each lot edge, every spacing along the edge. Each point takes two
-// candidates: the lamp on its nearest x-edge (A) and on its nearest z-edge (B). A pool has the shape
-// 1 / (1 + (r / r0)^2)^2, so its fall-off has no disc edge, and neighbour pools overlap into a band.
+// candidates: the lamp on its nearest x-edge (A) and on its nearest z-edge (B). A pool is the core
+// 1 / (1 + (r / r0)^2)^2 times a roll-off exp(-(d / R)^6) (T12a), so its half level lies near 10.5 m and
+// neighbour pools touch only weakly.
 // A lamp cell is off, dimmer or accented by its own hash (urbanLampState). The centre of a pool is
 // brighter and nearer white; its outer part keeps the lamp colour. On the deck, a low-frequency noise
 // breaks the pool into puddles. heightM is the height of a facade point above the deck.
@@ -832,63 +834,82 @@ float urbanLampPool( float d, float r0 ) {
 }
 
 // T5d. The light of one lamp at distance d. Its own hash cell gives its state; an off lamp gives zero.
-vec3 urbanLampTerm( vec2 cell, float d, float r0, vec3 lampRgb, vec3 accentRgb ) {
+// T12a: the pool has a roll-off beyond its core, and the head adds its mirror highlight on the wet deck.
+// w is the head relative to the ground point; G holds the mirror frame and the puddle gate.
+vec3 urbanLampTerm( vec2 cell, float d, float r0, vec3 w, StreetGlint G, vec3 lampRgb, vec3 accentRgb ) {
   vec3 st = urbanLampCellState( cell );
   vec3 col = mix( lampRgb, accentRgb, st.z );
-  float pool = urbanLampPool( d, r0 ) * st.x * st.y;
-  return mix( col, vec3( 1.0 ), 0.5 * urbanLampPool( d, 0.35 * r0 ) ) * pool;
+  float pool = urbanLampPool( d, r0 ) * urbanLampTail( d ) * st.x * st.y;
+  vec3 pooled = mix( col, vec3( 1.0 ), 0.5 * urbanLampPool( d, 0.35 * r0 ) ) * pool;
+  float glint = urbanLampGlint( w, G ) * st.x * st.y * G.gate * URBAN_GLINT_GAIN;
+  return pooled + col * glint;
 }
 
 // T5d. The lamp on the x-edge of lot column jx, on side es (-1 or +1), in lot row jr. Its index along the
 // edge is the one of that row. The term is zero when the column or row lies outside the deck.
 vec3 urbanLampEdgeX( StreetLots L, vec2 p, float jx, float es, float jr, float spacing, float segments,
-  float r0, vec3 lampRgb, vec3 accentRgb, vec2 deckKey ) {
+  float r0, StreetGlint G, vec3 lampRgb, vec3 accentRgb, vec2 deckKey ) {
   float inside = step( 0.0, jx ) * step( jx, L.n - 1.0 ) * step( 0.0, jr ) * step( jr, L.n - 1.0 );
   float cx = ( jx - 0.5 * ( L.n - 1.0 ) ) * L.pitch;
   float cz = ( jr - 0.5 * ( L.n - 1.0 ) ) * L.pitch;
   float k = clamp( floor( ( p.y - cz + L.halfM ) / spacing ), 0.0, segments );
   float lampZ = cz - L.halfM + min( ( k + 0.5 ) * spacing, L.span );
   float d = length( vec2( p.x - ( cx + es * L.halfM ), p.y - lampZ ) );
+  vec3 w = vec3( cx + es * L.halfM - p.x, URBAN_LAMP_HEIGHT_M, lampZ - p.y );
   // Key: column, side and index along the edge for x; row for the row. Unique for every lamp.
   vec2 cell = vec2( ( 2.0 * jx + step( 0.0, es ) ) * 64.0 + k, 2.0 * jr ) + deckKey;
-  return inside * urbanLampTerm( cell, d, r0, lampRgb, accentRgb );
+  return inside * urbanLampTerm( cell, d, r0, w, G, lampRgb, accentRgb );
 }
 
 // T5d. The lamp on the z-edge of lot row jz, on side es (-1 or +1), in lot column jc.
 vec3 urbanLampEdgeZ( StreetLots L, vec2 p, float jz, float es, float jc, float spacing, float segments,
-  float r0, vec3 lampRgb, vec3 accentRgb, vec2 deckKey ) {
+  float r0, StreetGlint G, vec3 lampRgb, vec3 accentRgb, vec2 deckKey ) {
   float inside = step( 0.0, jz ) * step( jz, L.n - 1.0 ) * step( 0.0, jc ) * step( jc, L.n - 1.0 );
   float cz = ( jz - 0.5 * ( L.n - 1.0 ) ) * L.pitch;
   float cx = ( jc - 0.5 * ( L.n - 1.0 ) ) * L.pitch;
   float k = clamp( floor( ( p.x - cx + L.halfM ) / spacing ), 0.0, segments );
   float lampX = cx - L.halfM + min( ( k + 0.5 ) * spacing, L.span );
   float d = length( vec2( p.x - lampX, p.y - ( cz + es * L.halfM ) ) );
+  vec3 w = vec3( lampX - p.x, URBAN_LAMP_HEIGHT_M, cz + es * L.halfM - p.y );
   // Key: column and index along the edge for x; row and side for z. Odd y keeps z apart from x.
   vec2 cell = vec2( jc * 64.0 + k, 2.0 * ( 2.0 * jz + step( 0.0, es ) ) + 1.0 ) + deckKey;
-  return inside * urbanLampTerm( cell, d, r0, lampRgb, accentRgb );
+  return inside * urbanLampTerm( cell, d, r0, w, G, lampRgb, accentRgb );
 }
 
 // T5d. The lamp field of one deck point. A point takes the lamps of the two lot columns and the two lot rows
 // that face it across the nearest boundary on each axis: eight lamps in all, no loop. The set is the same
 // for both sides of an alley, so no pool is cut at a lot or alley edge.
 vec3 urbanLampField( StreetLots L, vec2 p, float spacing, vec3 lampRgb, vec3 accentRgb, vec2 deckKey,
-  float gain, float heightM, float puddle ) {
+  float gain, float heightM, float puddle, StreetGlint G ) {
   float r0 = URBAN_LAMP_POOL_SCALE * spacing;
+  float rp = min( r0, URBAN_LAMP_POOL_MAX_M );
   float segments = floor( L.span / spacing );
   float sx = L.ux >= 0.0 ? 1.0 : -1.0;
   float sz = L.uz >= 0.0 ? 1.0 : -1.0;
   vec3 light = vec3( 0.0 );
-  light += urbanLampEdgeX( L, p, L.ix, sx, L.iz, spacing, segments, r0, lampRgb, accentRgb, deckKey );
-  light += urbanLampEdgeX( L, p, L.ix, sx, L.iz + sz, spacing, segments, r0, lampRgb, accentRgb, deckKey );
-  light += urbanLampEdgeX( L, p, L.ix + sx, -sx, L.iz, spacing, segments, r0, lampRgb, accentRgb, deckKey );
-  light += urbanLampEdgeX( L, p, L.ix + sx, -sx, L.iz + sz, spacing, segments, r0, lampRgb, accentRgb, deckKey );
-  light += urbanLampEdgeZ( L, p, L.iz, sz, L.ix, spacing, segments, r0, lampRgb, accentRgb, deckKey );
-  light += urbanLampEdgeZ( L, p, L.iz, sz, L.ix + sx, spacing, segments, r0, lampRgb, accentRgb, deckKey );
-  light += urbanLampEdgeZ( L, p, L.iz + sz, -sz, L.ix, spacing, segments, r0, lampRgb, accentRgb, deckKey );
-  light += urbanLampEdgeZ( L, p, L.iz + sz, -sz, L.ix + sx, spacing, segments, r0, lampRgb, accentRgb, deckKey );
+  light += urbanLampEdgeX( L, p, L.ix, sx, L.iz, spacing, segments, rp, G, lampRgb, accentRgb, deckKey );
+  light += urbanLampEdgeX( L, p, L.ix, sx, L.iz + sz, spacing, segments, rp, G, lampRgb, accentRgb, deckKey );
+  light += urbanLampEdgeX( L, p, L.ix + sx, -sx, L.iz, spacing, segments, rp, G, lampRgb, accentRgb, deckKey );
+  light += urbanLampEdgeX( L, p, L.ix + sx, -sx, L.iz + sz, spacing, segments, rp, G, lampRgb, accentRgb, deckKey );
+  light += urbanLampEdgeZ( L, p, L.iz, sz, L.ix, spacing, segments, rp, G, lampRgb, accentRgb, deckKey );
+  light += urbanLampEdgeZ( L, p, L.iz, sz, L.ix + sx, spacing, segments, rp, G, lampRgb, accentRgb, deckKey );
+  light += urbanLampEdgeZ( L, p, L.iz + sz, -sz, L.ix, spacing, segments, rp, G, lampRgb, accentRgb, deckKey );
+  light += urbanLampEdgeZ( L, p, L.iz + sz, -sz, L.ix + sx, spacing, segments, rp, G, lampRgb, accentRgb, deckKey );
   float wet = mix( 1.0, mix( 0.6, 1.0, skyValueNoise( p * 0.06 + deckKey * 0.01 ) ), puddle );
   float fall = exp( -heightM / URBAN_LAMP_HEIGHT_M );
   return gain * fall * wet * light;
+}
+
+// T12a. The mirror frame of a point on a surface that faces up. viewDir points from the surface to the eye.
+// gate is the puddle mask on the deck top, and zero on a facade.
+StreetGlint urbanStreetGlint( vec3 viewDir, float gate ) {
+  StreetGlint G;
+  G.mirror = vec3( -viewDir.x, viewDir.y, -viewDir.z );
+  vec3 h = vec3( viewDir.x, 0.0, viewDir.z );
+  G.along = h / max( length( h ), 1e-4 );
+  G.cosView = viewDir.y;
+  G.gate = gate;
+  return G;
 }
 
 void main() {
@@ -1004,7 +1025,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     StreetLots lots = streetLots( vSurf, deckWidth, vStreetGrid );
     // T5d: dark wet asphalt. The base takes a small share of the albedo and of the sky bounce, so the level
     // between the lamp pools stays low. The lamp pools add the light.
-    concrete = ( URBAN_STREET_BASE_GAIN * urbanStreetAlbedo( lots, vSurf, vTint, deckWidth, vStreetGrid, uProjScale / viewDepth )
+    concrete = ( URBAN_STREET_BASE_GAIN * urbanStreetAlbedo( lots, vSurf, vTint, deckWidth, vStreetGrid, uProjScale / viewDepth, viewDepth )
       + URBAN_STREET_AMBIENT_GAIN * uConcreteAmbient * skyBounce ) * faceShade;
   }
 
@@ -1476,15 +1497,19 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   if ( vStreetGrid.x > 0.5 && vIsSide < 0.5 && surfaceNormal.y > 0.5 && abs( vDeckFrame.w - 1.0 ) < 0.5 ) {
     float deckWidth = 2.0 * vFaceHalf.x;
     StreetLots lots = streetLots( vSurf, deckWidth, vStreetGrid );
-    color += urbanLampField( lots, vSurf, vStreetGrid.w, streetLampRgb( vDistrict ), streetAccentRgb( vDistrict ),
-      urbanDeckKey(), URBAN_LAMP_DECK_GAIN, 0.0, 1.0 );
+    // T12a: the puddles hold the mirror highlights and a faint sky reflection. Dry asphalt has neither.
+    float puddleMask = smoothstep( 0.42, 0.7, skyValueNoise( vSurf * 0.05 + urbanDeckKey() * 0.013 ) );
+    vec3 deckLampRgb = streetLampRgb( vDistrict );
+    color += urbanLampField( lots, vSurf, vStreetGrid.w, deckLampRgb, streetAccentRgb( vDistrict ),
+      urbanDeckKey(), URBAN_LAMP_DECK_GAIN * sqrt( vStreetGrid.w / URBAN_LAMP_REF_SPACING_M ), 0.0, 1.0, urbanStreetGlint( viewDir, puddleMask ) );
+    color += deckLampRgb * URBAN_GLINT_SKY_GAIN * puddleMask * ( 0.25 + 0.75 * fresnel );
   }
   if ( urbanGate > 0.0 && vStreetGrid.x > 0.5 && abs( vDeckFrame.w - 2.0 ) < 0.5 ) {
     vec2 foot = vWorldPos.xz - vDeckFrame.xy;
     StreetLots wall = streetLots( foot, vDeckFrame.z, vStreetGrid );
     float heightM = max( vWorldPos.y - streetDeckY( vDistrict ), 0.0 );
     color += urbanLampField( wall, foot, vStreetGrid.w, streetLampRgb( vDistrict ), streetAccentRgb( vDistrict ),
-      urbanDeckKey(), URBAN_LAMP_WALL_GAIN, heightM, 0.0 );
+      urbanDeckKey(), URBAN_LAMP_WALL_GAIN * sqrt( vStreetGrid.w / URBAN_LAMP_REF_SPACING_M ), heightM, 0.0, urbanStreetGlint( viewDir, 0.0 ) );
   }
   color = skyriverDistanceGrade( color, viewDepth, 0.0 );
   // R50 skyscraper architectural archetypes: tower district haze rim and volumetric beam envelope

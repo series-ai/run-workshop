@@ -126,8 +126,8 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "2007e1f8acb88455dae0f1159b04930d4888851a94a82393dd89d01789723a7e",
-    "byteLength": 205306
+    "sha256": "240f5d45b52dd45bd26d564cb18ddb5da45ed2dd45fc36d4081cb276029cb63b",
+    "byteLength": 207149
   },
   {
     "path": "src/render/cityHologramSites.ts",
@@ -721,8 +721,8 @@
   },
   {
     "path": "src/world/urbanStreetLight.ts",
-    "sha256": "b845b951eb599bbb7a02033ac549507ed9c1dc88f6d54349a92412ad9bd4cbd3",
-    "byteLength": 19222
+    "sha256": "4a0d37268d5c4c36fc71dd9bb61338033795d3a414fa15806ca9ca34501555ed",
+    "byteLength": 27372
   },
   {
     "path": "src/world/windowShade.ts",
