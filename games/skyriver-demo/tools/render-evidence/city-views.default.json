@@ -465,43 +465,43 @@
     "name": "streams-along-neon-market",
     "position": [
       -5120,
-      358,
+      1023.13,
       -4160
     ],
     "target": [
       -5120,
-      150.09,
+      815.21,
       -3181.85
     ],
-    "note": "neon-market: camera on the centre line of kept artery 1 (x=-5120), 150 m above its sky base at sample 544 (208 m), nearest lit sample to the core, looking along the artery, 12 degrees down"
+    "note": "neon-market: camera on the centre line of kept artery 1 (x=-5120), 150 m above its sky base at sample 544 (873.13 m), nearest lit sample to the core, looking along the artery, 12 degrees down"
   },
   {
     "name": "streams-along-velvet-terraces",
     "position": [
       -960,
-      463.57,
+      515.32,
       7040
     ],
     "target": [
       18.15,
-      255.66,
+      307.41,
       7040
     ],
-    "note": "velvet-terraces: camera on the centre line of kept artery 15 (z=7040), 150 m above its sky base at sample 107 (313.57 m), nearest lit sample to the core, looking along the artery, 12 degrees down"
+    "note": "velvet-terraces: camera on the centre line of kept artery 15 (z=7040), 150 m above its sky base at sample 107 (365.32 m), nearest lit sample to the core, looking along the artery, 12 degrees down"
   },
   {
     "name": "streams-along-spire-core",
     "position": [
       -5760,
-      1074.13,
+      1170,
       320
     ],
     "target": [
       -5760,
-      866.21,
+      962.09,
       1298.15
     ],
-    "note": "spire-core: camera on the centre line of kept artery 0 (x=-5760), 150 m above its sky base at sample 206 (924.13 m), nearest lit sample to the core, looking along the artery, 12 degrees down"
+    "note": "spire-core: camera on the centre line of kept artery 0 (x=-5760), 150 m above its sky base at sample 206 (1020 m), nearest lit sample to the core, looking along the artery, 12 degrees down"
   },
   {
     "name": "streams-city-high",
@@ -530,5 +530,33 @@
       2200
     ],
     "note": "foundry-docks: camera 2000 m to the -normal side of kept artery 6 (x=3200) at sky base height (1059 m), sample 98; clear sight line to the artery sample (no solid within 30 m of the line); looking at the artery"
+  },
+  {
+    "name": "streams-cross-spire-core",
+    "position": [
+      -4860,
+      1150,
+      320
+    ],
+    "target": [
+      -5760,
+      1050,
+      320
+    ],
+    "note": "spire-core: camera 900 m to the -normal side of kept artery 0 (x=-5760), 100 m above its upper sky layer (1050 m) at sample 206; looking across the artery at a right angle, at the upper layer; clear sight line (no solid within 30 m)"
+  },
+  {
+    "name": "streams-street-velvet",
+    "position": [
+      -650,
+      78,
+      6540
+    ],
+    "target": [
+      -650,
+      385.19,
+      7040
+    ],
+    "note": "velvet-terraces: street level, camera 70 m above the deck (8 m), 500 m to the -normal side of kept artery 15 (z=7040), looking up at the upper sky layer at sample 138; clear sight line (no solid within 30 m)"
   }
 ]

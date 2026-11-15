@@ -17,23 +17,28 @@
  *   4. A line is cut where it passes closer than 700 m to the avenue canyon route. Pieces under 300 m
  *      are dropped. These cuts give the 29 candidate arteries.
  *   5. Each artery has two levels and a ribbon on each level. The street level flies 70 m above the
- *      district deck. The sky level flies above the roofs (rule 6). The sky level has two layers, the
- *      second 22 m above the first.
- *   6. A ribbon has six lanes: three in each direction, 14 m apart. The inner lanes of the two
- *      directions are 34 m apart, so the ribbon is 90 m wide between the outer lane centres. A ribbon
- *      profile is blocked at a sample when any of its six lanes has a gap of less than 20 m to a solid,
- *      or when any of its six lanes is closer than 700 m to the avenue canyon. The lift search and the
- *      envelope rules keep a blocked profile in the air where a height works. Where none works, the
- *      alpha falls to 0, and it ramps back over 120 m.
- *   7. The sky base height is the 80th percentile of the roof heights within 120 m of the artery, over
- *      a 800 m window along the artery, plus 70 m. It is held between the deck plus 220 m and the deck
+ *      district deck. The sky level flies above the roofs (rule 7). The sky level has three layers: the
+ *      upper layer 30 m above the lower, and the third layer 60 m above the upper.
+ *   6. A ribbon has six lanes at −45, −31, −17, +17, +31 and +45 m from the centre line. A street ribbon
+ *      carries both directions: the −N lanes fly −1 and the +N lanes fly +1, so the inner lanes are 34 m
+ *      apart. A sky layer is one-way: all its six lanes fly one sign. The lower and the third layers fly
+ *      −1, and the upper layer flies +1. A ribbon profile is blocked at a sample when any of its six lanes
+ *      has a gap of less than 20 m to a solid, or when any of its six lanes is closer than 700 m to the
+ *      avenue canyon. The lift search and the envelope rules keep a blocked profile in the air where a
+ *      height works. Where none works, the alpha falls to 0, and it ramps back over 120 m.
+ *   7. The sky base height is the 90th percentile of the roof heights within 120 m of the artery, over
+ *      a 800 m window along the artery, plus 80 m. It is held between the deck plus 260 m and the deck
  *      plus 1100 m. A slope limit of 3 m per 10 m carries it along the artery.
- *   8. The kept arteries are chosen by usable length (the sky profile, alpha above 0.5) and by
- *      centrality to a district. The best two of each district are kept, and the four city lines. The
- *      total sky usable length must lie between 80 km and 120 km.
- *   9. The car table holds 120,000 cars. Each artery gets cars in proportion to its usable length. 85 %
- *      of the cars fly on the sky level, and 15 % on the street level. The rows are sorted by a
- *      stratified key, so every prefix thins every artery evenly.
+ *   8. The kept arteries are chosen by usable length (the mean of the three sky layers, alpha above 0.5)
+ *      and by centrality to a district. The best two of each district are kept, and the four city lines.
+ *      The total sky usable length must lie between 80 km and 120 km.
+ *   9. The car table holds 120,000 cars. Each artery gets cars in proportion to its usable length. 15 %
+ *      of the cars fly on the street level. The sky cars split 40 % lower, 40 % upper and 20 % third.
+ *      A lane is one profile and one lateral lane. The cars of a lane sit on a jittered grid along the
+ *      artery, so two neighbours are at least 14 m apart at the start. The cars of a lane share one speed,
+ *      so the row keeps its gaps. The rows are sorted by a key. The eighths of a lane take turns, so every
+ *      prefix takes the same count from each eighth, and inside an eighth the van der Corput order spreads
+ *      the cars. A prefix is never a block from the start of a lane.
  *
  * Units: metres, seconds. Coordinates are world (x, z). Heights are world y.
  */
@@ -44,29 +49,30 @@ import { URBAN_GRID_HALF_EXTENT_M, URBAN_MACRO_CELL_M, tourChasmDistanceM } from
 
 /** Profile sample spacing, metres. */
 export const ARTERY_SAMPLE_M = 10;
-/** Lanes per direction on a ribbon. */
-export const ARTERY_LANES_PER_DIRECTION = 3;
-/** Centre of the inner lane of each direction, from the artery centre line, metres. */
-export const ARTERY_LANE_INNER_M = 17;
-/** Spacing of the lanes of one direction, metres. */
-export const ARTERY_LANE_PITCH_M = 14;
-/** Lateral offsets of all six lanes of a ribbon, metres, from −45 to +45. */
+/**
+ * Lateral offsets of the six lanes of a ribbon, metres, from −45 to +45. A car stores its lane as an
+ * index into this list. A street car uses the sign of its lane as its direction.
+ */
 export const ARTERY_RIBBON_LATERALS_M: readonly number[] = Object.freeze([-45, -31, -17, 17, 31, 45]);
-/** Height of the second sky layer above the first, metres. */
-export const ARTERY_SKY_LAYER_STEP_M = 22;
+/** Lanes of one ribbon. */
+export const ARTERY_LANE_COUNT = ARTERY_RIBBON_LATERALS_M.length;
+/** Height of the upper sky layer above the lower, metres. */
+export const ARTERY_SKY_LAYER_STEP_M = 30;
+/** Height of the third sky layer above the upper, metres. */
+export const ARTERY_SKY_TOP_STEP_M = 60;
 /** Street level base height above the district deck, metres. */
 export const ARTERY_STREET_BASE_ALT_M = 70;
 /** Sky base: roof percentile plus this many metres. */
-export const ARTERY_SKY_ROOF_ALT_M = 70;
+export const ARTERY_SKY_ROOF_ALT_M = 80;
 /** Sky base: lowest and highest height above the deck, metres. */
-export const ARTERY_SKY_MIN_M = 220;
+export const ARTERY_SKY_MIN_M = 260;
 export const ARTERY_SKY_MAX_M = 1100;
 /** Sky base: window along the artery for the roof percentile, metres. */
 export const ARTERY_ROOF_WINDOW_M = 800;
 /** Sky base: a building counts when it lies within this distance of the artery, metres. */
 export const ARTERY_ROOF_RADIUS_M = 120;
 /** Sky base: roof percentile. */
-export const ARTERY_ROOF_QUANTILE = 0.8;
+export const ARTERY_ROOF_QUANTILE = 0.9;
 /** Sky base: slope limit, metres per metre (3 m per 10 m). */
 export const ARTERY_SKY_SLOPE = 0.3;
 /** Clearance a ribbon point needs to every solid, metres. */
@@ -98,8 +104,19 @@ export const ARTERY_USABLE_MIN_KM = 80;
 export const ARTERY_USABLE_MAX_KM = 120;
 /** Cars in the car table. This is the largest step. Each step uses a prefix of it. */
 export const ARTERY_CAR_TOTAL = 120000;
-/** Share of the cars on the street level. The rest fly on the sky level. */
+/** Share of the cars on the street level. The sky level takes the rest, split by the three shares below. */
 export const ARTERY_STREET_CAR_SHARE = 0.15;
+/** Shares of the sky cars on the lower, upper and third layers. They sum to 1. */
+export const ARTERY_SKY_LOWER_SHARE = 0.4;
+export const ARTERY_SKY_UPPER_SHARE = 0.4;
+export const ARTERY_SKY_TOP_SHARE = 0.2;
+/** Smallest distance between two neighbours of one lane at the start, metres. */
+export const ARTERY_LANE_SPACING_MIN_M = 14;
+/**
+ * Grid jitter of a lane. A car is shifted from its grid slot by at most this share of (spacing − minimum)
+ * / 2. At 0.8, the neighbours stay at least the minimum apart.
+ */
+export const ARTERY_GRID_JITTER_SHARE = 0.8;
 /** Base car speed on the sky level and on the street level, metres per second. */
 export const ARTERY_SKY_SPEED_MS = 70;
 export const ARTERY_STREET_SPEED_MS = 45;
@@ -116,11 +133,17 @@ export const ARTERY_NEAR_FADE_M: readonly [number, number] = Object.freeze([200,
 export const ARTERY_AMBER_SEED_MAX = 0.08;
 export const ARTERY_CYAN_SEED_MAX = 0.11;
 
-/** Profile kinds. Each artery has one profile of each kind, in this order. */
+/**
+ * Profile kinds. Each artery has one profile of each kind, in this order. The lower and the third sky
+ * layers fly −1. The upper sky layer flies +1. The street level has both directions.
+ */
 export const ARTERY_PROFILE_STREET = 0;
 export const ARTERY_PROFILE_SKY_LOW = 1;
 export const ARTERY_PROFILE_SKY_HIGH = 2;
-export const ARTERY_PROFILE_COUNT = 3;
+export const ARTERY_PROFILE_SKY_TOP = 3;
+export const ARTERY_PROFILE_COUNT = 4;
+/** Lanes of one artery: one group per profile kind and lateral lane. */
+const ARTERY_GROUP_COUNT = ARTERY_PROFILE_COUNT * ARTERY_LANE_COUNT;
 
 /** Profile samples per line along the whole city line grid: index i maps to coordinate i * 10 m. */
 const LINE_HALF_SAMPLES = URBAN_GRID_HALF_EXTENT_M / ARTERY_SAMPLE_M;
@@ -165,18 +188,18 @@ export interface Artery {
   readonly districtIndices: readonly number[];
   /** Deck height per sample, world y. */
   readonly deckM: Float64Array;
-  /** 80th percentile roof height per sample, world y. Zero is never used: no building gives the deck. */
-  readonly roofP80M: Float64Array;
+  /** 90th percentile roof height per sample, world y. Zero is never used: no building gives the deck. */
+  readonly roofP90M: Float64Array;
   /** Sky base height per sample, world y, before the clearance lift. */
   readonly skyBaseM: Float64Array;
-  /** Sky usable length: the mean of the two sky layers, metres. This is the length the layout counts. */
+  /** Sky usable length: the mean of the three sky layers, metres. This is the length the layout counts. */
   readonly usableM: number;
   /** Street level usable length, metres. */
   readonly streetUsableM: number;
   /** Cars assigned to this artery. */
   readonly carCount: number;
-  /** The three profiles: street, sky low, sky high. Indexed by the ARTERY_PROFILE_* constants. */
-  readonly profiles: readonly [ArteryProfile, ArteryProfile, ArteryProfile];
+  /** The four profiles: street, sky low, sky high, sky top. Indexed by the ARTERY_PROFILE_* constants. */
+  readonly profiles: readonly [ArteryProfile, ArteryProfile, ArteryProfile, ArteryProfile];
 }
 
 /** The car table. Row k is the k-th car in prefix order. Columns are flat arrays. */
@@ -184,15 +207,15 @@ export interface ArteryCars {
   readonly count: number;
   /** Artery index. */
   readonly artery: Uint16Array;
-  /** Profile kind: ARTERY_PROFILE_STREET, ARTERY_PROFILE_SKY_LOW or ARTERY_PROFILE_SKY_HIGH. */
+  /** Profile kind: one of the ARTERY_PROFILE_* constants. */
   readonly profile: Uint8Array;
-  /** Flight sign: +1 forward along the artery, -1 back. */
+  /** Flight sign: +1 forward along the artery, -1 back. Fixed per sky layer. On the street, the sign of the lane. */
   readonly direction: Int8Array;
-  /** Lane within the direction: 0 is the inner lane, 2 the outer. */
+  /** Lateral lane: an index into ARTERY_RIBBON_LATERALS_M, 0 to 5. */
   readonly lane: Uint8Array;
-  /** Start along the artery, metres. */
+  /** Start along the artery, metres, in [0, length). Cars of one lane sit on a grid. */
   readonly startM: Float64Array;
-  /** Speed, metres per second. */
+  /** Speed, metres per second. Every car of one lane has the same speed. */
   readonly speedMs: Float64Array;
   /** Appearance seed, 0 to 1. Seeds below ARTERY_AMBER_SEED_MAX are amber, below ARTERY_CYAN_SEED_MAX cyan. */
   readonly seed: Float64Array;
@@ -251,15 +274,29 @@ function unitHash(seed: number, artery: number, ordinal: number, salt: number): 
   return (h >>> 0) / 4294967296;
 }
 
-/** Lateral offset of a lane from the artery centre line, metres, for one direction. */
-export function arteryLaneOffsetM(lane: number): number {
-  if (!Number.isInteger(lane) || lane < 0 || lane >= ARTERY_LANES_PER_DIRECTION) fail(`ARTERY_LANE_INDEX:${String(lane)}`);
-  return ARTERY_LANE_INNER_M + ARTERY_LANE_PITCH_M * lane;
+/** Lateral offset of a car lane from the artery centre line, metres. */
+export function arteryCarLateralM(lane: number): number {
+  if (!Number.isInteger(lane) || lane < 0 || lane >= ARTERY_LANE_COUNT) fail(`ARTERY_LANE_INDEX:${String(lane)}`);
+  return ARTERY_RIBBON_LATERALS_M[lane]!;
 }
 
-/** Signed lateral offset of a car lane: direction +1 on the +N side, −1 on the −N side. */
-export function arteryCarLateralM(direction: 1 | -1, lane: number): number {
-  return direction * arteryLaneOffsetM(lane);
+/** Flight sign of a sky layer: the upper layer flies +1, the lower and the third layers −1. */
+export function arteryLayerFlight(kind: number): 1 | -1 {
+  if (kind === ARTERY_PROFILE_SKY_HIGH) return 1;
+  if (kind === ARTERY_PROFILE_SKY_LOW || kind === ARTERY_PROFILE_SKY_TOP) return -1;
+  return fail(`ARTERY_LAYER_FLIGHT_NOT_SKY:${String(kind)}`);
+}
+
+/** Share of all cars on one profile kind. The sky kinds take the sky share split by layer. */
+export function arteryLevelCarShare(kind: number): number {
+  const sky = 1 - ARTERY_STREET_CAR_SHARE;
+  switch (kind) {
+    case ARTERY_PROFILE_STREET: return ARTERY_STREET_CAR_SHARE;
+    case ARTERY_PROFILE_SKY_LOW: return sky * ARTERY_SKY_LOWER_SHARE;
+    case ARTERY_PROFILE_SKY_HIGH: return sky * ARTERY_SKY_UPPER_SHARE;
+    case ARTERY_PROFILE_SKY_TOP: return sky * ARTERY_SKY_TOP_SHARE;
+    default: return fail(`ARTERY_PROFILE_KIND:${String(kind)}`);
+  }
 }
 
 interface LineSpec {
@@ -569,17 +606,17 @@ function nearestRank(values: number[], quantile: number): number {
   return values[Math.min(values.length - 1, Math.max(0, rank))]!;
 }
 
-/** Deck height per sample and the 80th percentile roof height per sample, world y. */
+/** Deck height per sample and the 90th percentile roof height per sample, world y. */
 interface SkyInputs {
   readonly deckM: Float64Array;
-  readonly roofP80M: Float64Array;
+  readonly roofP90M: Float64Array;
   /** Sky base, world y, after the envelope. Before the clearance lift. */
   readonly skyBaseM: Float64Array;
 }
 
 /**
- * The sky base of one artery. The target at each sample is the roof percentile plus 70 m, held
- * between the deck plus 220 m and the deck plus 1100 m. The envelope is the largest cone of slope
+ * The sky base of one artery. The target at each sample is the roof percentile plus 80 m, held
+ * between the deck plus 260 m and the deck plus 1100 m. The envelope is the largest cone of slope
  * 3 m per sample under all targets, so the base never falls below its target and never changes by
  * more than 3 m per sample.
  */
@@ -596,7 +633,7 @@ function skyInputs(geom: ArteryGeometry, field: SkyriverCityDistrictField, roofs
   }
   const halfWindow = Math.round(ARTERY_ROOF_WINDOW_M / 2 / ARTERY_SAMPLE_M);
   const stamp = new Int32Array(roofs.components.length);
-  const roofP80M = new Float64Array(count);
+  const roofP90M = new Float64Array(count);
   const target = new Float64Array(count);
   let token = 0;
   for (let i = 0; i < count; i += 1) {
@@ -610,16 +647,16 @@ function skyInputs(geom: ArteryGeometry, field: SkyriverCityDistrictField, roofs
       }
     }
     const deck = deckM[i]!;
-    const p80 = roofs80.length > 0 ? nearestRank(roofs80, ARTERY_ROOF_QUANTILE) : deck;
-    roofP80M[i] = p80;
-    target[i] = Math.min(deck + ARTERY_SKY_MAX_M, Math.max(deck + ARTERY_SKY_MIN_M, p80 + ARTERY_SKY_ROOF_ALT_M));
+    const p90 = roofs80.length > 0 ? nearestRank(roofs80, ARTERY_ROOF_QUANTILE) : deck;
+    roofP90M[i] = p90;
+    target[i] = Math.min(deck + ARTERY_SKY_MAX_M, Math.max(deck + ARTERY_SKY_MIN_M, p90 + ARTERY_SKY_ROOF_ALT_M));
   }
   const step = ARTERY_SKY_SLOPE * ARTERY_SAMPLE_M;
   const skyBaseM = Float64Array.from(target);
   for (let i = 1; i < count; i += 1) skyBaseM[i] = Math.max(skyBaseM[i]!, skyBaseM[i - 1]! - step);
   for (let i = count - 2; i >= 0; i -= 1) skyBaseM[i] = Math.max(skyBaseM[i]!, skyBaseM[i + 1]! - step);
   for (let i = 1; i < count; i += 1) skyBaseM[i] = Math.max(skyBaseM[i]!, skyBaseM[i - 1]! - step);
-  return { deckM, roofP80M, skyBaseM };
+  return { deckM, roofP90M, skyBaseM };
 }
 
 // ---- ribbon profiles ------------------------------------------------------------------------
@@ -745,21 +782,23 @@ function buildProfile(kind: number, geom: ArteryGeometry, baseM: Float64Array, s
   });
 }
 
-/** Candidate artery: its sky inputs and its two sky profiles. Ranking uses the sky usable length only. */
+/** Candidate artery: its sky inputs and its three sky profiles. Ranking uses the sky usable length only. */
 interface CandidateArtery {
   readonly geom: ArteryGeometry;
   readonly sky: SkyInputs;
   readonly low: ArteryProfile;
   readonly high: ArteryProfile;
+  readonly top: ArteryProfile;
   readonly usableM: number;
 }
 
 function buildCandidate(geom: ArteryGeometry, field: SkyriverCityDistrictField, roofs: RoofIndex, solids: SkyriverSolidQuery): CandidateArtery {
   const sky = skyInputs(geom, field, roofs);
-  const highBase = Float64Array.from(sky.skyBaseM, (v) => v + ARTERY_SKY_LAYER_STEP_M);
-  const low = buildProfile(ARTERY_PROFILE_SKY_LOW, geom, Float64Array.from(sky.skyBaseM), solids);
-  const high = buildProfile(ARTERY_PROFILE_SKY_HIGH, geom, highBase, solids);
-  return { geom, sky, low, high, usableM: (low.usableM + high.usableM) / 2 };
+  const layerBase = (step: number): Float64Array => Float64Array.from(sky.skyBaseM, (v) => v + step);
+  const low = buildProfile(ARTERY_PROFILE_SKY_LOW, geom, layerBase(0), solids);
+  const high = buildProfile(ARTERY_PROFILE_SKY_HIGH, geom, layerBase(ARTERY_SKY_LAYER_STEP_M), solids);
+  const top = buildProfile(ARTERY_PROFILE_SKY_TOP, geom, layerBase(ARTERY_SKY_LAYER_STEP_M + ARTERY_SKY_TOP_STEP_M), solids);
+  return { geom, sky, low, high, top, usableM: (low.usableM + high.usableM + top.usableM) / 3 };
 }
 
 /** The street profile of a kept artery: the district deck plus 70 m. */
@@ -831,13 +870,16 @@ function selectCandidates(candidates: readonly CandidateArtery[], cores: readonl
 
 // ---- cars -----------------------------------------------------------------------------------
 
-/** Cars per artery, in proportion to usable length. Largest remainder keeps the sum exact. */
-function carCountsByUsable(usable: readonly number[]): number[] {
-  const total = usable.reduce((sum, u) => sum + u, 0);
-  if (!(total > 0)) fail('ARTERY_NO_USABLE_LENGTH');
-  const exact = usable.map((u) => (ARTERY_CAR_TOTAL * u) / total);
+/**
+ * Splits a total into whole parts in proportion to the weights. Largest remainder keeps the sum exact.
+ * Ties go to the smaller index.
+ */
+function largestRemainder(total: number, weights: readonly number[]): number[] {
+  const sum = weights.reduce((acc, w) => acc + w, 0);
+  if (!(sum > 0)) fail('ARTERY_NO_WEIGHT');
+  const exact = weights.map((w) => (total * w) / sum);
   const counts = exact.map((x) => Math.floor(x));
-  let remainder = ARTERY_CAR_TOTAL - counts.reduce((sum, c) => sum + c, 0);
+  let remainder = total - counts.reduce((acc, c) => acc + c, 0);
   const order = exact.map((x, i) => i).sort((a, b) => {
     const fa = exact[a]! - counts[a]!;
     const fb = exact[b]! - counts[b]!;
@@ -852,19 +894,96 @@ function carCountsByUsable(usable: readonly number[]): number[] {
   return counts;
 }
 
+/** Speed of one lane, metres per second: the base speed of the profile times a factor from the lane hash. */
+function laneSpeedMs(seed: number, artery: number, group: number, kind: number): number {
+  const base = kind === ARTERY_PROFILE_STREET ? ARTERY_STREET_SPEED_MS : ARTERY_SKY_SPEED_MS;
+  const factor = ARTERY_SPEED_FACTOR_MIN
+    + (ARTERY_SPEED_FACTOR_MAX - ARTERY_SPEED_FACTOR_MIN) * unitHash(seed, artery, group, 2);
+  return base * factor;
+}
+
 /**
- * The car table in prefix order. Each artery's cars sit at the stratified keys (j + 0.5) / n. A car
- * is on the street level when a Beatty sequence at 15 % says so. The others fly on the sky level, in
- * one of two layers by hash. Direction follows the parity of j, and the lane follows j / 2 mod 3.
+ * Along-artery start of one car of a lane, metres. The lane has `count` slots evenly spaced over the
+ * artery length. Slot k sits at a hashed phase plus k × spacing, shifted by a hashed amount within the
+ * grid jitter. Two neighbours stay at least ARTERY_LANE_SPACING_MIN_M apart.
  */
-function buildCars(seed: number, arteries: readonly Artery[]): ArteryCars {
-  const carCounts = carCountsByUsable(arteries.map((a) => a.usableM));
-  const entries: Array<{ key: number; artery: number; ordinal: number }> = [];
-  arteries.forEach((artery, i) => {
-    const n = carCounts[i]!;
-    for (let j = 0; j < n; j += 1) entries.push({ key: (j + 0.5) / n, artery: i, ordinal: j });
+function laneSlotStartM(seed: number, artery: number, group: number, slot: number, count: number, lengthM: number): number {
+  const spacing = lengthM / count;
+  if (spacing < ARTERY_LANE_SPACING_MIN_M) fail(`ARTERY_LANE_TOO_DENSE:${String(artery)}:${String(group)}:${spacing.toFixed(2)}`);
+  const reach = (ARTERY_GRID_JITTER_SHARE * (spacing - ARTERY_LANE_SPACING_MIN_M)) / 2;
+  const phase = unitHash(seed, artery, group, 7) * spacing;
+  const shift = (2 * unitHash(seed, artery, group * 100000 + slot, 9) - 1) * reach;
+  const raw = phase + slot * spacing + shift;
+  return ((raw % lengthM) + lengthM) % lengthM;
+}
+
+/** A lane splits into this many equal parts along its length. Every prefix takes the same count from each. */
+const LANE_PART_COUNT = 8;
+
+/**
+ * Van der Corput value of an index: the bits of the index, reversed, read as a binary fraction in [0, 1).
+ * Two indices never share a value. A set of values below T spreads evenly over the indices.
+ */
+function vanDerCorput(index: number): number {
+  if (!Number.isInteger(index) || index < 0) fail(`ARTERY_SLOT_INDEX:${String(index)}`);
+  let rest = index;
+  let weight = 0.5;
+  let value = 0;
+  while (rest > 0) {
+    if (rest % 2 === 1) value += weight;
+    weight /= 2;
+    rest = Math.floor(rest / 2);
+  }
+  return value;
+}
+
+/**
+ * The prefix keys of the cars of one lane, in (0, 1). The lane splits into LANE_PART_COUNT equal parts by
+ * start position. The cars of a part take turns: the car of rank r in its part gets the key
+ * (r + vdc(part) + 0.5 / 8) / W, where vdc is the van der Corput value of the part index and W is the
+ * largest part size. So a prefix of the table takes the floor or the ceiling of its mean from every part.
+ * A partial round takes parts spread over the lane, because the part order is the van der Corput order.
+ * Inside a part the rank follows the van der Corput order of the car's index in the part, so the cars of
+ * a prefix spread over the part, not a block from its start.
+ */
+function prefixKeysOfLane(starts: readonly number[], lengthM: number): number[] {
+  const parts: number[][] = Array.from({ length: LANE_PART_COUNT }, () => []);
+  starts.forEach((start, slot) => {
+    parts[Math.min(LANE_PART_COUNT - 1, Math.floor((start / lengthM) * LANE_PART_COUNT))]!.push(slot);
   });
-  entries.sort((a, b) => a.key - b.key || a.artery - b.artery || a.ordinal - b.ordinal);
+  const widest = Math.max(1, ...parts.map((members) => members.length));
+  const keys = new Array<number>(starts.length).fill(0);
+  parts.forEach((members, part) => {
+    const order = members.map((_, i) => i).sort((p, q) => vanDerCorput(p) - vanDerCorput(q));
+    order.forEach((i, rank) => {
+      keys[members[i]!] = (rank + vanDerCorput(part) + 0.5 / LANE_PART_COUNT) / widest;
+    });
+  });
+  return keys;
+}
+
+/**
+ * The car table in prefix order. Each artery splits its cars over its groups (one group per profile
+ * kind and lateral lane) by the level shares. A group of n cars takes slots 0 .. n − 1 on its lane, at
+ * the start positions of laneSlotStartM. The row key of each car comes from prefixKeysOfLane. Ties keep
+ * the order of artery, group and slot.
+ */
+function buildCars(seed: number, arteries: readonly Artery[], carCounts: readonly number[]): ArteryCars {
+  const shares = Array.from({ length: ARTERY_GROUP_COUNT }, (_, g) => (
+    arteryLevelCarShare(Math.floor(g / ARTERY_LANE_COUNT)) / ARTERY_LANE_COUNT
+  ));
+  const entries: Array<{ key: number; artery: number; group: number; slot: number; count: number; start: number }> = [];
+  arteries.forEach((artery, a) => {
+    const groupCounts = largestRemainder(carCounts[a]!, shares);
+    groupCounts.forEach((count, group) => {
+      const starts = Array.from({ length: count }, (_, slot) => laneSlotStartM(seed, a, group, slot, count, artery.lengthM));
+      const keys = prefixKeysOfLane(starts, artery.lengthM);
+      for (let slot = 0; slot < count; slot += 1) {
+        entries.push({ key: keys[slot]!, artery: a, group, slot, count, start: starts[slot]! });
+      }
+    });
+  });
+  entries.sort((p, q) => p.key - q.key || p.artery - q.artery || p.group - q.group || p.slot - q.slot);
   const count = entries.length;
   if (count !== ARTERY_CAR_TOTAL) fail('ARTERY_CAR_COUNT');
   const cars: ArteryCars = {
@@ -879,29 +998,20 @@ function buildCars(seed: number, arteries: readonly Artery[]): ArteryCars {
     jitterLateralM: new Float64Array(count),
     jitterVerticalM: new Float64Array(count),
   };
-  // Fill the flat table in prefix order.
-  for (let k = 0; k < count; k += 1) {
-    const entry = entries[k]!;
-    const artery = arteries[entry.artery]!;
-    const j = entry.ordinal;
-    const isStreet = Math.floor((j + 1) * ARTERY_STREET_CAR_SHARE) > Math.floor(j * ARTERY_STREET_CAR_SHARE);
-    const profile = isStreet
-      ? ARTERY_PROFILE_STREET
-      : unitHash(seed, entry.artery, j, 6) < 0.5 ? ARTERY_PROFILE_SKY_LOW : ARTERY_PROFILE_SKY_HIGH;
-    const direction: 1 | -1 = j % 2 === 0 ? 1 : -1;
-    const lane = Math.floor(j / 2) % ARTERY_LANES_PER_DIRECTION;
-    cars.artery[k] = entry.artery;
-    cars.profile[k] = profile;
-    cars.direction[k] = direction;
-    cars.lane[k] = lane;
-    cars.startM[k] = unitHash(seed, entry.artery, j, 1) * artery.lengthM;
-    const speedBase = profile === ARTERY_PROFILE_STREET ? ARTERY_STREET_SPEED_MS : ARTERY_SKY_SPEED_MS;
-    const speedFactor = ARTERY_SPEED_FACTOR_MIN
-      + (ARTERY_SPEED_FACTOR_MAX - ARTERY_SPEED_FACTOR_MIN) * unitHash(seed, entry.artery, j, 2);
-    cars.speedMs[k] = speedBase * speedFactor;
-    cars.seed[k] = unitHash(seed, entry.artery, j, 3);
-    cars.jitterLateralM[k] = (2 * unitHash(seed, entry.artery, j, 4) - 1) * ARTERY_JITTER_M;
-    cars.jitterVerticalM[k] = (2 * unitHash(seed, entry.artery, j, 5) - 1) * ARTERY_JITTER_M;
+  for (let row = 0; row < count; row += 1) {
+    const entry = entries[row]!;
+    const kind = Math.floor(entry.group / ARTERY_LANE_COUNT);
+    const lane = entry.group % ARTERY_LANE_COUNT;
+    const ordinal = entry.group * 100000 + entry.slot;
+    cars.artery[row] = entry.artery;
+    cars.profile[row] = kind;
+    cars.lane[row] = lane;
+    cars.direction[row] = kind === ARTERY_PROFILE_STREET ? (arteryCarLateralM(lane) < 0 ? -1 : 1) : arteryLayerFlight(kind);
+    cars.startM[row] = entry.start;
+    cars.speedMs[row] = laneSpeedMs(seed, entry.artery, entry.group, kind);
+    cars.seed[row] = unitHash(seed, entry.artery, ordinal, 3);
+    cars.jitterLateralM[row] = (2 * unitHash(seed, entry.artery, ordinal, 4) - 1) * ARTERY_JITTER_M;
+    cars.jitterVerticalM[row] = (2 * unitHash(seed, entry.artery, ordinal, 5) - 1) * ARTERY_JITTER_M;
   }
   return Object.freeze(cars) as ArteryCars;
 }
@@ -931,7 +1041,7 @@ export function deriveArteryLayout(seed: number): ArteryLayout {
     if (!keep.has(i)) return;
     const index = kept.length;
     const street = buildStreetProfile(c.geom, c.sky, solids);
-    const profiles: readonly [ArteryProfile, ArteryProfile, ArteryProfile] = [street, c.low, c.high];
+    const profiles: readonly [ArteryProfile, ArteryProfile, ArteryProfile, ArteryProfile] = [street, c.low, c.high, c.top];
     kept.push(Object.freeze({
       index,
       axis: c.geom.axis,
@@ -945,7 +1055,7 @@ export function deriveArteryLayout(seed: number): ArteryLayout {
       city: c.geom.city,
       districtIndices: c.geom.districtIndices,
       deckM: c.sky.deckM,
-      roofP80M: c.sky.roofP80M,
+      roofP90M: c.sky.roofP90M,
       skyBaseM: c.sky.skyBaseM,
       usableM: c.usableM,
       streetUsableM: street.usableM,
@@ -953,8 +1063,8 @@ export function deriveArteryLayout(seed: number): ArteryLayout {
       profiles,
     }));
   });
-  const cars = buildCars(seed, kept);
-  const counts = carCountsByUsable(kept.map((a) => a.usableM));
+  const counts = largestRemainder(ARTERY_CAR_TOTAL, kept.map((a) => a.usableM));
+  const cars = buildCars(seed, kept, counts);
   const sized = kept.map((artery, i) => Object.freeze({ ...artery, carCount: counts[i]! }));
   let totalLengthM = 0;
   let totalUsableM = 0;

@@ -1,8 +1,10 @@
 /**
  * @file arteryLayout.test.ts — the far-field rivers of light (task T8c).
  *
- * Planner-defined assertions AR-a to AR-o, and the shader and fade checks of T8b. Real generators
- * for seed 424242. No mocks.
+ * Planner-defined assertions AR-a to AR-o (T8c), and AR-p to AR-t (T12d: spacing, one direction per
+ * sky layer, trail and core, far level, sky base). The shader and fade checks of T8b. T12e: AR-u (even
+ * thinning along a lane), AR-v (largest empty stretch), AR-w (prefix subset) and AR-x (billboard light and
+ * trail on screen). Real generators for seed 424242. No mocks.
  *
  * The car positions are computed by a small TypeScript twin of the vertex shader rule in
  * render/arteryStreams.ts. A text check proves that the shader source holds the same formula.
@@ -21,12 +23,19 @@ import {
   ARTERY_CYAN_SEED_MAX,
   ARTERY_END_FADE_M,
   ARTERY_GAP_NEED_M,
+  ARTERY_GRID_JITTER_SHARE,
   ARTERY_JITTER_M,
+  ARTERY_LANE_COUNT,
+  ARTERY_LANE_SPACING_MIN_M,
   ARTERY_NEAR_FADE_M,
   ARTERY_PROFILE_COUNT,
+  ARTERY_PROFILE_SKY_HIGH,
+  ARTERY_PROFILE_SKY_LOW,
+  ARTERY_PROFILE_SKY_TOP,
   ARTERY_PROFILE_STREET,
   ARTERY_RAMP_SLOPE,
   ARTERY_RIBBON_LATERALS_M,
+  ARTERY_ROOF_QUANTILE,
   ARTERY_SAMPLE_M,
   ARTERY_SKY_LAYER_STEP_M,
   ARTERY_SKY_MAX_M,
@@ -34,6 +43,7 @@ import {
   ARTERY_SKY_ROOF_ALT_M,
   ARTERY_SKY_SLOPE,
   ARTERY_SKY_SPEED_MS,
+  ARTERY_SKY_TOP_STEP_M,
   ARTERY_SPEED_FACTOR_MAX,
   ARTERY_SPEED_FACTOR_MIN,
   ARTERY_STREET_BASE_ALT_M,
@@ -42,7 +52,9 @@ import {
   ARTERY_USABLE_MAX_KM,
   ARTERY_USABLE_MIN_KM,
   arteryCarLateralM,
+  arteryLayerFlight,
   arteryLayoutDigest,
+  arteryLevelCarShare,
   clearArteryLayoutCacheForTests,
   deriveArteryLayout,
   type Artery,
@@ -52,21 +64,25 @@ import { deriveCitySolidQuery } from '../src/world/solids';
 import { tourChasmDistanceM } from '../src/world/urbanGrid';
 import { SKYRIVER_QUALITY_STEPS } from '../src/main';
 import {
+  ARTERY_CORE_MIN_PX,
+  ARTERY_CORE_WIDTH_M,
+  ARTERY_FAR_RULE_GLSL,
   ARTERY_FRAGMENT_GLSL,
+  ARTERY_HALO_RATIO,
   ARTERY_NEAR_RULE_GLSL,
   ARTERY_POSITION_RULE_GLSL,
-  ARTERY_STREAK_LENGTH_GLSL,
-  ARTERY_STREAK_LENGTH_MAX_M,
-  ARTERY_STREAK_LENGTH_MIN_M,
-  ARTERY_STREAK_MIN_LENGTH_PX,
-  ARTERY_STREAK_MIN_WIDTH_PX,
-  ARTERY_STREAK_TIME_S,
+  ARTERY_TRAIL_MAX_M,
+  ARTERY_TRAIL_MIN_M,
+  ARTERY_TRAIL_RULE_GLSL,
+  ARTERY_TRAIL_TIME_S,
   ARTERY_STREAM_CAPACITY,
   ARTERY_STREAM_FADE_S,
   ARTERY_VERTEX_GLSL,
   SkyriverArteryStreams,
-  arteryStreakLengthM,
-  arteryStreakScreenSize,
+  arteryCoreHalfWidthM,
+  arteryCoreScreenWidthPx,
+  arteryFarLevel,
+  arteryTrailLengthM,
 } from '../src/render/arteryStreams';
 import { SKYRIVER_DISTRICT_ARCHETYPES } from '../src/world/districtField';
 import * as THREE from 'three';
@@ -133,7 +149,7 @@ function twinCar(layout: ArteryLayout, k: number, t: number): TwinCar {
   const endFade = smoothstep(0, ARTERY_END_FADE_M, p) * smoothstep(0, ARTERY_END_FADE_M, artery.lengthM - p);
   const nx = -artery.dirZ;
   const nz = artery.dirX;
-  const lateral = arteryCarLateralM(dirSign === -1 ? -1 : 1, cars.lane[k]!) + cars.jitterLateralM[k]!;
+  const lateral = arteryCarLateralM(cars.lane[k]!) + cars.jitterLateralM[k]!;
   return {
     x: artery.startX + artery.dirX * p + nx * lateral,
     y: y + cars.jitterVerticalM[k]!,
@@ -184,6 +200,122 @@ function prefixByKind(layout: ArteryLayout, n: number): { street: number; sky: n
     else sky += 1;
   }
   return { street, sky };
+}
+
+// ---- T12e: lanes, prefix order and billboard twins ------------------------------------------
+
+interface LaneRows {
+  readonly artery: number;
+  readonly profile: number;
+  readonly lane: number;
+  /** Rows of the car table in this lane, ascending. The row k is in a step n when k < n. */
+  readonly rows: readonly number[];
+}
+
+/** Groups the car table by lane: artery, profile kind and lateral lane. */
+function laneRowsOf(table: ArteryLayout): LaneRows[] {
+  const lanes = new Map<string, { artery: number; profile: number; lane: number; rows: number[] }>();
+  for (let k = 0; k < table.cars.count; k += 1) {
+    const artery = table.cars.artery[k]!;
+    const profile = table.cars.profile[k]!;
+    const lane = table.cars.lane[k]!;
+    const key = `${artery}:${profile}:${lane}`;
+    const entry = lanes.get(key) ?? { artery, profile, lane, rows: [] };
+    entry.rows.push(k);
+    lanes.set(key, entry);
+  }
+  return [...lanes.values()];
+}
+
+interface Vec3Like {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+function add3(a: Vec3Like, b: Vec3Like): Vec3Like {
+  return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z };
+}
+
+function scale3(a: Vec3Like, s: number): Vec3Like {
+  return { x: a.x * s, y: a.y * s, z: a.z * s };
+}
+
+function dot3(a: Vec3Like, b: Vec3Like): number {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+function cross3(a: Vec3Like, b: Vec3Like): Vec3Like {
+  return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x };
+}
+
+function toVector(v: Vec3Like): THREE.Vector3 {
+  return new THREE.Vector3(v.x, v.y, v.z);
+}
+
+const BILLBOARD_DEPTH_M = 2000;
+/** A 16:9 frame, 900 pixels high. The field of view is the vertical one. */
+const FRAME_W_PX = 1600;
+const FRAME_H_PX = 900;
+const FIELD_DEG = 62;
+/** The trail fades from 0 at the lower value to full at the upper value, projected pixels. */
+const TRAIL_FADE_PX: readonly [number, number] = [0.5, 1.0];
+
+/** Twin of the billboard placement in ARTERY_VERTEX_GLSL. camRight and camUp are the view axes. */
+function twinBillboard(dirW: Vec3Like, camRight: Vec3Like, camUp: Vec3Like, lenM: number, coreM: number): {
+  readonly haloM: number;
+  /** Trail end, metres, in the plane facing the camera. The trail runs from the light to this point. */
+  readonly tail: { readonly x: number; readonly y: number };
+  /** The quad: its corners in the plane, metres. */
+  readonly lo: { readonly x: number; readonly y: number };
+  readonly hi: { readonly x: number; readonly y: number };
+} {
+  const haloM = ARTERY_HALO_RATIO * coreM;
+  const tail = { x: -dot3(dirW, camRight) * lenM, y: -dot3(dirW, camUp) * lenM };
+  const lo = { x: Math.min(-haloM, tail.x) - haloM, y: Math.min(-haloM, tail.y) - haloM };
+  const hi = { x: Math.max(haloM, tail.x) + haloM, y: Math.max(haloM, tail.y) + haloM };
+  return { haloM, tail, lo, hi };
+}
+
+/** The T12d placement: the quad lies along the travel direction and across the side vector. */
+function twinT12dCoreBasis(dirW: Vec3Like, toCam: Vec3Like, coreM: number): readonly [Vec3Like, Vec3Like] {
+  const side = cross3(dirW, toCam);
+  const length = Math.hypot(side.x, side.y, side.z);
+  const unitSide = length > 1e-4 ? scale3(side, 1 / length) : { x: 0, y: 1, z: 0 };
+  return [scale3(dirW, coreM), scale3(unitSide, coreM)];
+}
+
+/** Screen position of a world point in pixels, origin at the frame centre, y up. */
+function screenPx(camera: THREE.PerspectiveCamera, p: THREE.Vector3): { x: number; y: number } {
+  const ndc = p.clone().project(camera);
+  return { x: (ndc.x * FRAME_W_PX) / 2, y: (ndc.y * FRAME_H_PX) / 2 };
+}
+
+/** Screen extent in pixels of a disc: centre c, axes b1 and b2 (world). Sampled on 720 boundary points. */
+function discScreenSizePx(camera: THREE.PerspectiveCamera, c: THREE.Vector3, b1: Vec3Like, b2: Vec3Like): { x: number; y: number } {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < 720; i += 1) {
+    const t = (2 * Math.PI * i) / 720;
+    const p = c.clone().addScaledVector(toVector(b1), Math.cos(t)).addScaledVector(toVector(b2), Math.sin(t));
+    const s = screenPx(camera, p);
+    minX = Math.min(minX, s.x);
+    maxX = Math.max(maxX, s.x);
+    minY = Math.min(minY, s.y);
+    maxY = Math.max(maxY, s.y);
+  }
+  return { x: maxX - minX, y: maxY - minY };
+}
+
+/** A camera at the origin, turned a little, so that no axis of the frame lines up with the world. */
+function billboardCamera(): THREE.PerspectiveCamera {
+  const camera = new THREE.PerspectiveCamera(FIELD_DEG, FRAME_W_PX / FRAME_H_PX, 1, 20000);
+  camera.position.set(0, 0, 0);
+  camera.lookAt(new THREE.Vector3(0.2, -0.1, -1));
+  camera.updateMatrixWorld(true);
+  return camera;
 }
 
 // ---- shared fixtures ------------------------------------------------------------------------
@@ -331,7 +463,9 @@ describe('arteryLayout (T8c rivers of light)', () => {
   });
 
   // AR-g -----------------------------------------------------------------------------------
-  it('AR-g: both directions exist on every artery, at least 30 % of its cars each way; the lanes of each direction are on its own side', () => {
+  // Adapted at T12d: the sky layers are one-way, so the lane sides no longer match the direction there.
+  // The street level keeps its two sides. The lateral lanes are the six ribbon offsets.
+  it('AR-g: both directions exist on every artery, at least 30 % of its cars each way; the street lanes of each direction are on its own side', () => {
     const forward = new Map<number, number>();
     const back = new Map<number, number>();
     for (let k = 0; k < layout.cars.count; k += 1) {
@@ -346,11 +480,15 @@ describe('arteryLayout (T8c rivers of light)', () => {
       expect(f).toBeGreaterThanOrEqual(0.3);
       expect(b).toBeGreaterThanOrEqual(0.3);
     }
-    // Forward cars sit on the +N side, back cars on the −N side. Inner lanes 17 m, outer 45 m.
-    expect(arteryCarLateralM(1, 0)).toBe(17);
-    expect(arteryCarLateralM(1, 2)).toBe(45);
-    expect(arteryCarLateralM(-1, 0)).toBe(-17);
-    expect(arteryCarLateralM(-1, 2)).toBe(-45);
+    // Street cars: the −N lanes fly −1 and the +N lanes fly +1. Lanes run −45 to +45 m.
+    for (let k = 0; k < layout.cars.count; k += 1) {
+      if (layout.cars.profile[k] !== ARTERY_PROFILE_STREET) continue;
+      const lateral = arteryCarLateralM(layout.cars.lane[k]!);
+      expect(Math.sign(lateral)).toBe(layout.cars.direction[k]);
+    }
+    expect(ARTERY_LANE_COUNT).toBe(6);
+    expect(arteryCarLateralM(0)).toBe(-45);
+    expect(arteryCarLateralM(5)).toBe(45);
     expect([...ARTERY_RIBBON_LATERALS_M]).toStrictEqual([-45, -31, -17, 17, 31, 45]);
   });
 
@@ -401,10 +539,12 @@ describe('arteryLayout (T8c rivers of light)', () => {
   });
 
   // AR-l -----------------------------------------------------------------------------------
-  it('AR-l: the sky base is 220 to 1100 m above the deck, at least 60 m above its roof percentile, and changes by at most 4 m per sample', () => {
-    expect(ARTERY_SKY_MIN_M).toBe(220);
+  // Adapted at T12d: the roof percentile is 90 % and the offset 80 m, the floor 260 m (see AR-t).
+  it('AR-l: the sky base is 260 to 1100 m above the deck, at least 80 m above its roof percentile unless capped, and changes by at most 4 m per sample', () => {
+    expect(ARTERY_SKY_MIN_M).toBe(260);
     expect(ARTERY_SKY_MAX_M).toBe(1100);
-    expect(ARTERY_SKY_ROOF_ALT_M).toBe(70);
+    expect(ARTERY_SKY_ROOF_ALT_M).toBe(80);
+    expect(ARTERY_ROOF_QUANTILE).toBe(0.9);
     expect(ARTERY_SKY_SLOPE * ARTERY_SAMPLE_M).toBeLessThanOrEqual(4);
     let below = 0;
     let above = 0;
@@ -419,7 +559,7 @@ describe('arteryLayout (T8c rivers of light)', () => {
         if (rise < ARTERY_SKY_MIN_M - 1e-6) below += 1;
         if (rise > ARTERY_SKY_MAX_M + 1e-6) above += 1;
         maxAboveDeck = Math.max(maxAboveDeck, rise);
-        if (base < artery.roofP80M[i]! + 60 - 1e-6 && rise < ARTERY_SKY_MAX_M - 1e-6) roofShort += 1;
+        if (base < artery.roofP90M[i]! + ARTERY_SKY_ROOF_ALT_M - 1e-6 && rise < ARTERY_SKY_MAX_M - 1e-6) roofShort += 1;
         if (i > 0) {
           steps += 1;
           expect(Math.abs(base - artery.skyBaseM[i - 1]!), `artery ${artery.index} sample ${i}`).toBeLessThanOrEqual(4);
@@ -436,29 +576,17 @@ describe('arteryLayout (T8c rivers of light)', () => {
   });
 
   // AR-m -----------------------------------------------------------------------------------
-  it('AR-m: the streak is 12 to 30 m for the speed range, and at 5 km it holds at least 1.5 by 4 pixels (62 degree field, 900 pixel frame)', () => {
-    expect(ARTERY_STREAK_TIME_S).toBe(0.35);
-    expect(ARTERY_STREAK_LENGTH_MIN_M).toBe(12);
-    expect(ARTERY_STREAK_LENGTH_MAX_M).toBe(30);
-    const slowest = ARTERY_STREET_SPEED_MS * ARTERY_SPEED_FACTOR_MIN;
-    const fastest = ARTERY_SKY_SPEED_MS * ARTERY_SPEED_FACTOR_MAX;
-    for (const speed of [slowest, ARTERY_STREET_SPEED_MS, ARTERY_SKY_SPEED_MS, fastest]) {
-      const length = arteryStreakLengthM(speed);
-      expect(length).toBeGreaterThanOrEqual(12);
-      expect(length).toBeLessThanOrEqual(30);
-    }
-    expect(arteryStreakLengthM(slowest)).toBeCloseTo(slowest * 0.35, 6);
-    // The shader holds the same rule.
-    expect(ARTERY_VERTEX_GLSL).toContain(ARTERY_STREAK_LENGTH_GLSL);
-    expect(ARTERY_STREAK_LENGTH_GLSL).toContain('clamp( aCarA.z * 0.35, 12.0, 30.0 )');
-    // Screen minimum at 5 km, field of view 62 degrees, frame height 900 pixels.
+  // Adapted at T12d: the streak became a vehicle sprite (core, halo, trail). The core keeps the 1.5 px
+  // screen minimum at 5 km. The trail rule is AR-r.
+  it('AR-m: the core is 1.6 m wide and holds at least 1.5 pixels at 5 km (62 degree field, 900 pixel frame); the fragment holds the halo and the trail', () => {
+    expect(ARTERY_CORE_WIDTH_M).toBe(1.6);
+    expect(ARTERY_CORE_MIN_PX).toBe(1.5);
     const pixelAngle = 2 * Math.tan((62 * Math.PI) / 360) / 900;
-    const size = arteryStreakScreenSize(ARTERY_SKY_SPEED_MS, 5000, pixelAngle);
-    expect(size.widthPx).toBeGreaterThanOrEqual(ARTERY_STREAK_MIN_WIDTH_PX - 1e-9);
-    expect(size.lengthPx).toBeGreaterThanOrEqual(ARTERY_STREAK_MIN_LENGTH_PX - 1e-9);
-    expect(ARTERY_STREAK_MIN_WIDTH_PX).toBe(1.5);
-    expect(ARTERY_STREAK_MIN_LENGTH_PX).toBe(4);
-    expect(ARTERY_FRAGMENT_GLSL).toContain('pow( u, 0.7 )');
+    expect(arteryCoreScreenWidthPx(5000, pixelAngle)).toBeGreaterThanOrEqual(ARTERY_CORE_MIN_PX - 1e-9);
+    expect(arteryCoreScreenWidthPx(500, pixelAngle)).toBeGreaterThanOrEqual(ARTERY_CORE_MIN_PX - 1e-9);
+    expect(ARTERY_FRAGMENT_GLSL).toContain('float halo = pow( max( 1.0 - r / vHaloM, 0.0 ), 1.5 );');
+    // T12e adaptation: the trail is measured in the plane facing the camera, and it fades with its projected length.
+    expect(ARTERY_FRAGMENT_GLSL).toContain('float trail = vTrailFade * smoothstep( 0.0, 1.0, along )');
   });
 
   // AR-n -----------------------------------------------------------------------------------
@@ -496,12 +624,328 @@ describe('arteryLayout (T8c rivers of light)', () => {
     expect(share).toBeLessThanOrEqual(0.90);
     expect(ARTERY_STREET_CAR_SHARE).toBe(0.15);
     expect(ARTERY_STREET_BASE_ALT_M).toBe(70);
-    expect(ARTERY_SKY_LAYER_STEP_M).toBe(22);
+    expect(ARTERY_SKY_LAYER_STEP_M).toBe(30);
+    expect(ARTERY_SKY_TOP_STEP_M).toBe(60);
     expect(ARTERY_SKY_SPEED_MS).toBe(70);
     expect(ARTERY_STREET_SPEED_MS).toBe(45);
     expect(ARTERY_SPEED_FACTOR_MIN).toBe(0.85);
     expect(ARTERY_SPEED_FACTOR_MAX).toBe(1.15);
-    expect(ARTERY_PROFILE_COUNT).toBe(3);
+    expect(ARTERY_PROFILE_COUNT).toBe(4);
+    // The level shares sum to 1: street 15 %, sky 85 % split 40 / 40 / 20.
+    const shareSum = [ARTERY_PROFILE_STREET, ARTERY_PROFILE_SKY_LOW, ARTERY_PROFILE_SKY_HIGH, ARTERY_PROFILE_SKY_TOP]
+      .reduce((sum, kind) => sum + arteryLevelCarShare(kind), 0);
+    expect(shareSum).toBeCloseTo(1, 12);
+    expect(arteryLevelCarShare(ARTERY_PROFILE_SKY_TOP)).toBeCloseTo(0.85 * 0.2, 12);
+  });
+
+  // AR-p -----------------------------------------------------------------------------------
+  it('AR-p: spacing: in every lane with at least 20 cars, at least 98 % of the neighbour pairs at the start are at least 14 m apart', () => {
+    const lanes = new Map<string, number[]>();
+    for (let k = 0; k < layout.cars.count; k += 1) {
+      const key = `${layout.cars.artery[k]!}:${layout.cars.profile[k]!}:${layout.cars.lane[k]!}`;
+      const list = lanes.get(key) ?? [];
+      list.push(layout.cars.startM[k]!);
+      lanes.set(key, list);
+    }
+    let pairs = 0;
+    let ok = 0;
+    let smallest = Infinity;
+    let checkedLanes = 0;
+    for (const [key, starts] of lanes) {
+      if (starts.length < 20) continue;
+      checkedLanes += 1;
+      const artery = layout.arteries[Number(key.split(':')[0])]!;
+      starts.sort((a, b) => a - b);
+      for (let i = 0; i < starts.length; i += 1) {
+        const next = i + 1 < starts.length ? starts[i + 1]! : starts[0]! + artery.lengthM;
+        const gap = next - starts[i]!;
+        pairs += 1;
+        smallest = Math.min(smallest, gap);
+        if (gap >= ARTERY_LANE_SPACING_MIN_M - 1e-9) ok += 1;
+      }
+    }
+    expect(checkedLanes).toBeGreaterThan(50);
+    expect(ok / pairs).toBeGreaterThanOrEqual(0.98);
+    // The grid keeps every pair, so the share is 1 with the jitter bound of the layout.
+    expect(ARTERY_GRID_JITTER_SHARE).toBeLessThanOrEqual(1);
+    expect(smallest).toBeGreaterThanOrEqual(ARTERY_LANE_SPACING_MIN_M - 1e-6);
+  }, LONG_TEST_MS);
+
+  // AR-q -----------------------------------------------------------------------------------
+  it('AR-q: one direction per sky layer on every artery: the lower and third layers fly −1, the upper layer +1; the street level has both', () => {
+    expect(arteryLayerFlight(ARTERY_PROFILE_SKY_LOW)).toBe(-1);
+    expect(arteryLayerFlight(ARTERY_PROFILE_SKY_HIGH)).toBe(1);
+    expect(arteryLayerFlight(ARTERY_PROFILE_SKY_TOP)).toBe(-1);
+    const flightOf = new Map<string, number>();
+    for (let k = 0; k < layout.cars.count; k += 1) {
+      const kind = layout.cars.profile[k]!;
+      if (kind === ARTERY_PROFILE_STREET) continue;
+      const key = `${layout.cars.artery[k]!}:${kind}`;
+      const seen = flightOf.get(key);
+      if (seen === undefined) flightOf.set(key, layout.cars.direction[k]!);
+      else expect(layout.cars.direction[k], `artery ${layout.cars.artery[k]!} kind ${kind}`).toBe(seen);
+    }
+    for (const artery of layout.arteries) {
+      const low = flightOf.get(`${artery.index}:${ARTERY_PROFILE_SKY_LOW}`);
+      const high = flightOf.get(`${artery.index}:${ARTERY_PROFILE_SKY_HIGH}`);
+      const top = flightOf.get(`${artery.index}:${ARTERY_PROFILE_SKY_TOP}`);
+      if (low !== undefined && high !== undefined) expect(high).toBe(-low);
+      if (low !== undefined && top !== undefined) expect(top).toBe(low);
+    }
+    const streetKinds = new Set<number>();
+    for (let k = 0; k < layout.cars.count; k += 1) {
+      if (layout.cars.profile[k] === ARTERY_PROFILE_STREET) streetKinds.add(layout.cars.direction[k]!);
+    }
+    expect([...streetKinds].sort()).toStrictEqual([-1, 1]);
+  });
+
+  // AR-r -----------------------------------------------------------------------------------
+  it('AR-r: the trail is the speed times 0.10 s, clamped to 4 to 9 m; the core is 1.6 m wide; the halo is three times the core', () => {
+    expect(ARTERY_TRAIL_TIME_S).toBe(0.1);
+    expect(ARTERY_TRAIL_MIN_M).toBe(4);
+    expect(ARTERY_TRAIL_MAX_M).toBe(9);
+    const slowest = ARTERY_STREET_SPEED_MS * ARTERY_SPEED_FACTOR_MIN;
+    const fastest = ARTERY_SKY_SPEED_MS * ARTERY_SPEED_FACTOR_MAX;
+    for (let i = 0; i <= 40; i += 1) {
+      const speed = slowest + ((fastest - slowest) * i) / 40;
+      const length = arteryTrailLengthM(speed);
+      expect(length).toBeGreaterThanOrEqual(4);
+      expect(length).toBeLessThanOrEqual(9);
+      expect(length).toBeCloseTo(Math.min(9, Math.max(4, speed * 0.1)), 9);
+    }
+    // The slowest street car (38.3 m/s) gives 3.8 m, so the minimum of 4 m applies.
+    expect(arteryTrailLengthM(slowest)).toBe(4);
+    expect(arteryTrailLengthM(fastest)).toBeCloseTo(fastest * 0.1, 9);
+    expect(ARTERY_CORE_WIDTH_M).toBe(1.6);
+    expect(ARTERY_HALO_RATIO).toBe(3);
+    const pixelAngle = 2 * Math.tan((62 * Math.PI) / 360) / 900;
+    // Far from the minimum: the core full width is 1.6 m and the halo full width is 4.8 m.
+    const coreHalfAtMin = ARTERY_CORE_WIDTH_M / 2;
+    expect(2 * coreHalfAtMin).toBeCloseTo(1.6, 9);
+    expect(2 * coreHalfAtMin * ARTERY_HALO_RATIO).toBeCloseTo(4.8, 9);
+    expect(arteryCoreScreenWidthPx(200, pixelAngle)).toBeGreaterThanOrEqual(ARTERY_CORE_MIN_PX);
+    // The shader holds the same trail rule, the same core and the same halo ratio.
+    expect(ARTERY_VERTEX_GLSL).toContain(ARTERY_TRAIL_RULE_GLSL);
+    expect(ARTERY_TRAIL_RULE_GLSL).toBe('float lenW = clamp( aCarA.z * 0.10, 4.0, 9.0 );');
+    expect(ARTERY_VERTEX_GLSL).toContain('float coreM = max( 0.80, 0.75 * depth * uCssPixelAngle );');
+    expect(ARTERY_VERTEX_GLSL).toContain('float haloM = 3.0 * coreM;');
+  });
+
+  // AR-s -----------------------------------------------------------------------------------
+  it('AR-s: the far level is 1 near, at least 0.35 at 6 km, 0 from 14 km, and it steps no more than 0.05 per 100 m', () => {
+    expect(arteryFarLevel(0)).toBe(1);
+    expect(arteryFarLevel(1000)).toBe(1);
+    expect(arteryFarLevel(6000)).toBeGreaterThanOrEqual(0.35 - 1e-9);
+    expect(arteryFarLevel(6000)).toBeCloseTo(0.35, 9);
+    expect(arteryFarLevel(14000)).toBe(0);
+    expect(arteryFarLevel(20000)).toBe(0);
+    let worstStep = 0;
+    for (let d = 0; d < 20000; d += 100) {
+      worstStep = Math.max(worstStep, Math.abs(arteryFarLevel(d + 100) - arteryFarLevel(d)));
+    }
+    expect(worstStep).toBeLessThanOrEqual(0.05);
+    expect(ARTERY_VERTEX_GLSL).toContain(ARTERY_FAR_RULE_GLSL);
+    expect(ARTERY_FAR_RULE_GLSL).toBe(
+      'float farLevel = ( 1.0 - 0.65 * smoothstep( 3000.0, 6000.0, dist ) ) * ( 1.0 - smoothstep( 9000.0, 14000.0, dist ) );',
+    );
+  });
+
+  // AR-t -----------------------------------------------------------------------------------
+  it('AR-t: the sky base is at least 260 m above the deck, and at least 70 m above the 90 % roof height of its window unless capped at 1100 m', () => {
+    expect(ARTERY_SKY_MIN_M).toBe(260);
+    expect(ARTERY_ROOF_QUANTILE).toBe(0.9);
+    expect(ARTERY_SKY_ROOF_ALT_M).toBe(80);
+    let belowFloor = 0;
+    let shortOfRoof = 0;
+    let capped = 0;
+    for (const artery of layout.arteries) {
+      for (let i = 0; i <= artery.lastSample; i += 1) {
+        const rise = artery.skyBaseM[i]! - artery.deckM[i]!;
+        if (rise < ARTERY_SKY_MIN_M - 1e-6) belowFloor += 1;
+        if (rise >= ARTERY_SKY_MAX_M - 1e-6) {
+          capped += 1;
+          continue;
+        }
+        if (artery.skyBaseM[i]! < artery.roofP90M[i]! + 70 - 1e-6) shortOfRoof += 1;
+      }
+    }
+    expect(belowFloor).toBe(0);
+    expect(shortOfRoof).toBe(0);
+    // The cap is the one exception. It is reported, not hidden.
+    console.info(`AR-t capped samples at 1100 m above deck: ${capped}`);
+    expect(capped).toBeGreaterThanOrEqual(0);
+  });
+
+  // AR-u -----------------------------------------------------------------------------------
+  it('AR-u: even thinning along a lane: for every lane with at least 40 cars and every step, a prefix of at least 16 cars puts 0.5 to 1.5 times its mean count into each of 8 equal parts', () => {
+    const lanes = laneRowsOf(layout);
+    for (const step of SKYRIVER_QUALITY_STEPS.map((s) => s.arterySprites)) {
+      let checked = 0;
+      let lowest = Infinity;
+      let highest = 0;
+      for (const lane of lanes) {
+        if (lane.rows.length < 40) continue;
+        const inPrefix = lane.rows.filter((k) => k < step);
+        if (inPrefix.length < 16) continue;
+        const artery = layout.arteries[lane.artery]!;
+        const parts = new Array<number>(8).fill(0);
+        for (const k of inPrefix) {
+          const part = Math.min(7, Math.floor((layout.cars.startM[k]! / artery.lengthM) * 8));
+          parts[part] = parts[part]! + 1;
+        }
+        const mean = inPrefix.length / 8;
+        for (const count of parts) {
+          const ratio = count / mean;
+          lowest = Math.min(lowest, ratio);
+          highest = Math.max(highest, ratio);
+          expect(ratio, `step ${step}, artery ${lane.artery}, profile ${lane.profile}, lane ${lane.lane}`).toBeGreaterThanOrEqual(0.5);
+          expect(ratio, `step ${step}, artery ${lane.artery}, profile ${lane.profile}, lane ${lane.lane}`).toBeLessThanOrEqual(1.5);
+        }
+        checked += 1;
+      }
+      expect(checked, `step ${step} must check some lanes`).toBeGreaterThan(0);
+      console.info(`AR-u step ${step}: ${checked} lanes, part ratio from ${lowest.toFixed(3)} to ${highest.toFixed(3)}`);
+    }
+  }, LONG_TEST_MS);
+
+  // AR-v -----------------------------------------------------------------------------------
+  it('AR-v: the largest empty stretch: at Low, in every lane with at least 40 cars, the largest cyclic gap between prefix neighbours is at most 3 times the mean gap', () => {
+    const low = SKYRIVER_QUALITY_STEPS.find((s) => s.id === 'low')!;
+    let checked = 0;
+    let worst = 0;
+    for (const lane of laneRowsOf(layout)) {
+      if (lane.rows.length < 40) continue;
+      const artery = layout.arteries[lane.artery]!;
+      const starts = lane.rows
+        .filter((k) => k < low.arterySprites)
+        .map((k) => layout.cars.startM[k]!)
+        .sort((a, b) => a - b);
+      expect(starts.length).toBeGreaterThanOrEqual(2);
+      const meanGap = artery.lengthM / starts.length;
+      let largest = 0;
+      for (let i = 0; i < starts.length; i += 1) {
+        const next = i + 1 < starts.length ? starts[i + 1]! : starts[0]! + artery.lengthM;
+        largest = Math.max(largest, next - starts[i]!);
+      }
+      worst = Math.max(worst, largest / meanGap);
+      expect(largest / meanGap, `artery ${lane.artery}, profile ${lane.profile}, lane ${lane.lane}, ${starts.length} prefix cars`).toBeLessThanOrEqual(3);
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThan(0);
+    console.info(`AR-v: ${checked} lanes, worst largest-gap ratio ${worst.toFixed(3)}`);
+  }, LONG_TEST_MS);
+
+  // AR-w -----------------------------------------------------------------------------------
+  it('AR-w: prefix subset: the cars of each lane in a step are a subset of the cars of that lane in the next larger step', () => {
+    const steps = SKYRIVER_QUALITY_STEPS.map((s) => s.arterySprites).sort((a, b) => a - b);
+    const identity = (k: number): string => [
+      layout.cars.artery[k]!,
+      layout.cars.profile[k]!,
+      layout.cars.lane[k]!,
+      layout.cars.seed[k]!,
+      layout.cars.jitterLateralM[k]!,
+      layout.cars.jitterVerticalM[k]!,
+    ].join(':');
+    const everyIdentity = new Set<string>();
+    for (let k = 0; k < layout.cars.count; k += 1) everyIdentity.add(identity(k));
+    expect(everyIdentity.size).toBe(layout.cars.count);
+    for (const lane of laneRowsOf(layout)) {
+      for (let i = 0; i + 1 < steps.length; i += 1) {
+        const small = new Set(lane.rows.filter((k) => k < steps[i]!).map(identity));
+        const large = new Set(lane.rows.filter((k) => k < steps[i + 1]!).map(identity));
+        const missing = [...small].filter((id) => !large.has(id)).length;
+        expect(missing, `lane ${lane.artery}:${lane.profile}:${lane.lane}, steps ${steps[i]} and ${steps[i + 1]}`).toBe(0);
+      }
+    }
+  }, LONG_TEST_MS);
+
+  // AR-x -----------------------------------------------------------------------------------
+  it('AR-x: billboard: the light is round, at least 1.5 px in both screen axes from toward, 45 degrees, across and away, at 2 km; the trail follows the travel direction on screen and fades under 1 px', () => {
+    // The shader holds the placement that the twin follows. The sideW placement of T12d is gone.
+    expect(ARTERY_VERTEX_GLSL).toContain('vec3 camRight = vec3( viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x );');
+    expect(ARTERY_VERTEX_GLSL).toContain('vec3 camUp = vec3( viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y );');
+    expect(ARTERY_VERTEX_GLSL).toContain('vec2 tailV = - vec2( dot( dirW, camRight ), dot( dirW, camUp ) ) * lenW;');
+    expect(ARTERY_VERTEX_GLSL).toContain('vec2 lo = min( vec2( - haloM ), tailV ) - haloM;');
+    expect(ARTERY_VERTEX_GLSL).toContain('vec2 plane = mix( lo, hi, aCorner );');
+    expect(ARTERY_VERTEX_GLSL).toContain('vec3 worldPos = pos + camRight * plane.x + camUp * plane.y;');
+    expect(ARTERY_VERTEX_GLSL).toContain('vTrailFade = smoothstep( 0.50, 1.00, length( tailV ) / ( depth * uCssPixelAngle ) );');
+    expect(ARTERY_VERTEX_GLSL).not.toContain('sideW');
+    expect(ARTERY_FRAGMENT_GLSL).toContain('float r = length( vPlaneM );');
+
+    const camera = billboardCamera();
+    const world = camera.matrixWorld.elements;
+    const view = camera.matrixWorldInverse.elements;
+    // GLSL reads viewMatrix column by column. The camera axes are the rows of the view matrix.
+    const camRight = { x: view[0]!, y: view[4]!, z: view[8]! };
+    const camUp = { x: view[1]!, y: view[5]!, z: view[9]! };
+    expect(camRight.x).toBeCloseTo(world[0]!, 9);
+    expect(camRight.y).toBeCloseTo(world[1]!, 9);
+    expect(camRight.z).toBeCloseTo(world[2]!, 9);
+    expect(camUp.x).toBeCloseTo(world[4]!, 9);
+    expect(camUp.y).toBeCloseTo(world[5]!, 9);
+    expect(camUp.z).toBeCloseTo(world[6]!, 9);
+    const rightAxis = { x: world[0]!, y: world[1]!, z: world[2]! };
+    const toCamAxis = { x: world[8]!, y: world[9]!, z: world[10]! };
+    const lamp = new THREE.Vector3(0, 0, -BILLBOARD_DEPTH_M).applyMatrix4(camera.matrixWorld);
+    const pixelAngle = (2 * Math.tan((FIELD_DEG * Math.PI) / 360)) / FRAME_H_PX;
+    const coreM = arteryCoreHalfWidthM(BILLBOARD_DEPTH_M, pixelAngle);
+    const lenM = arteryTrailLengthM(ARTERY_SKY_SPEED_MS);
+    const expectedTrailPx = lenM / (BILLBOARD_DEPTH_M * pixelAngle);
+    const lampPx = screenPx(camera, lamp);
+    // Angle 0: the car flies toward the camera. 90: across the view. 180: away. The car flies at angle α to the line of sight.
+    const cases: ReadonlyArray<readonly [string, number]> = [
+      ['toward', 0],
+      ['45 degrees', 45],
+      ['across', 90],
+      ['away', 180],
+    ];
+    for (const [name, angle] of cases) {
+      const rad = (angle * Math.PI) / 180;
+      const dirW = add3(scale3(rightAxis, Math.sin(rad)), scale3(toCamAxis, Math.cos(rad)));
+      const twin = twinBillboard(dirW, camRight, camUp, lenM, coreM);
+      // The quad covers the light and the trail end.
+      expect(twin.lo.x).toBeLessThanOrEqual(Math.min(-twin.haloM, twin.tail.x));
+      expect(twin.hi.x).toBeGreaterThanOrEqual(Math.max(twin.haloM, twin.tail.x));
+      expect(twin.lo.y).toBeLessThanOrEqual(Math.min(-twin.haloM, twin.tail.y));
+      expect(twin.hi.y).toBeGreaterThanOrEqual(Math.max(twin.haloM, twin.tail.y));
+      // The round light: a disc in the plane facing the camera.
+      const disc = discScreenSizePx(camera, lamp, scale3(camRight, coreM), scale3(camUp, coreM));
+      expect(disc.x, `${name}: light width in px`).toBeGreaterThanOrEqual(ARTERY_CORE_MIN_PX - 1e-6);
+      expect(disc.y, `${name}: light height in px`).toBeGreaterThanOrEqual(ARTERY_CORE_MIN_PX - 1e-6);
+      // The trail: the twin length and the length of the real projected world trail.
+      const tailPx = Math.hypot(twin.tail.x, twin.tail.y) / (BILLBOARD_DEPTH_M * pixelAngle);
+      const worldTail = screenPx(camera, lamp.clone().addScaledVector(toVector(dirW), -lenM));
+      const worldTrailPx = Math.hypot(worldTail.x - lampPx.x, worldTail.y - lampPx.y);
+      const fade = smoothstep(TRAIL_FADE_PX[0], TRAIL_FADE_PX[1], tailPx);
+      if (angle === 90) {
+        expect(Math.abs(tailPx - expectedTrailPx) / expectedTrailPx, 'across: twin trail within 10 %').toBeLessThanOrEqual(0.1);
+        expect(Math.abs(worldTrailPx - expectedTrailPx) / expectedTrailPx, 'across: projected trail within 10 %').toBeLessThanOrEqual(0.1);
+        expect(fade).toBe(1);
+      }
+      if (angle === 0) {
+        expect(tailPx, 'toward: twin trail under 1 px').toBeLessThan(1);
+        expect(worldTrailPx, 'toward: projected trail under 1 px').toBeLessThan(1);
+        expect(fade, 'toward: trail faded out').toBe(0);
+      }
+    }
+  });
+
+  it('AR-x witness: the T12d placement, a quad along the travel direction, fails the round light rule toward, at 45 degrees and away', () => {
+    const camera = billboardCamera();
+    const world = camera.matrixWorld.elements;
+    const rightAxis = { x: world[0]!, y: world[1]!, z: world[2]! };
+    const toCamAxis = { x: world[8]!, y: world[9]!, z: world[10]! };
+    const lamp = new THREE.Vector3(0, 0, -BILLBOARD_DEPTH_M).applyMatrix4(camera.matrixWorld);
+    const pixelAngle = (2 * Math.tan((FIELD_DEG * Math.PI) / 360)) / FRAME_H_PX;
+    const coreM = arteryCoreHalfWidthM(BILLBOARD_DEPTH_M, pixelAngle);
+    for (const [angle, pass] of [[0, false], [45, false], [90, true], [180, false]] as const) {
+      const rad = (angle * Math.PI) / 180;
+      const dirW = add3(scale3(rightAxis, Math.sin(rad)), scale3(toCamAxis, Math.cos(rad)));
+      const [b1, b2] = twinT12dCoreBasis(dirW, toCamAxis, coreM);
+      const disc = discScreenSizePx(camera, lamp, b1, b2);
+      if (pass) expect(disc.x).toBeGreaterThanOrEqual(ARTERY_CORE_MIN_PX - 1e-6);
+      else expect(disc.x, `angle ${angle}`).toBeLessThan(ARTERY_CORE_MIN_PX);
+    }
   });
 
   // Shader text match ----------------------------------------------------------------------

@@ -1,19 +1,24 @@
 /**
- * @file arteryStreams.ts — far-field rivers of light along the district arteries.
+ * @file arteryStreams.ts — far-field flier streams: one light per vehicle along the district arteries.
  *
- * One mesh, one draw call. Each sprite is one car. The vertex shader places it on its ribbon lane
- * at (start + direction * speed * time) mod length, reads the lane height and alpha from one float
- * data texture, and draws a short streak of light behind the car along its travel direction. The CPU
- * does no work per car per frame. The car table and the profiles come from world/arteryLayout.ts.
+ * One mesh, one draw call. Each sprite is one vehicle: a compact light core, a soft halo about three
+ * times its width, and a short trail behind it. The light lies in a plane that faces the camera, so it
+ * is round from every direction. The trail follows the travel direction as seen on screen, and it fades
+ * when that length is under 1 px. The vertex shader places
+ * the vehicle on its ribbon lane at (start + direction * speed * time) mod length, reads the lane
+ * height and alpha from one float data texture, and sets the sprite size from the view. The CPU does
+ * no work per car per frame. The car table and the profiles come from world/arteryLayout.ts.
+ *
+ * Head or tail: a vehicle flying toward the camera shows its head lights (white-warm, with amber or
+ * cyan for the seed classes). A vehicle flying away shows its tail lights (red). The blend band is
+ * ±0.05 of the facing value. The sky layers each fly one way, so one layer shows one colour family.
  *
  * This is presentation only. No simulation module imports this file, and no collision or evasion
  * reads it. Inside 200 m of the camera a sprite is invisible, so a player never meets one.
  *
  * Shader pieces copied from render/trafficAppearance.ts and render/traffic.ts: the facing bands, the
- * seed brightness, the output chunks, and the streak idea of the traffic trail (a capsule from the
- * lamp back along the motion, tapered, with a minimum on-screen width). The colour constants are
- * imported as exported values. The far falloff band is this file's own, so the level holds from
- * 2 km to 6 km (see ARTERY_STREAM_FAR_BAND_M).
+ * seed brightness and the output chunks. The colour constants are imported as exported values. The
+ * far level is this file's own (see ARTERY_FAR_KNEE_M and ARTERY_FAR_END_M).
  */
 import * as THREE from 'three';
 
@@ -50,28 +55,28 @@ export const SKYRIVER_ARTERY_STREAMS_MESH_NAME = 'skyriver.city.arteryStreams';
 export const ARTERY_STREAM_CAPACITY = ARTERY_CAR_TOTAL;
 /** A step change fades over this many seconds. */
 export const ARTERY_STREAM_FADE_S = 0.6;
-/** Streak length: the car speed times this time, metres. */
-export const ARTERY_STREAK_TIME_S = 0.35;
-/** Streak length limits, metres. */
-export const ARTERY_STREAK_LENGTH_MIN_M = 12;
-export const ARTERY_STREAK_LENGTH_MAX_M = 30;
-/** A streak longer than this on screen is never made, even to reach the pixel minimum, metres. */
-export const ARTERY_STREAK_EXTEND_CAP_M = 60;
-/** Streak width, metres. */
-export const ARTERY_STREAK_WIDTH_M = 1.2;
-/** Screen minimums of a streak, CSS pixels: full width and length. */
-export const ARTERY_STREAK_MIN_WIDTH_PX = 1.5;
-export const ARTERY_STREAK_MIN_LENGTH_PX = 4;
-/** Width of the streak tail as a share of the head width. */
-export const ARTERY_STREAK_TAIL_WIDTH = 0.45;
+/** Trail length: the car speed times this time, metres. The length is clamped to the limits below. */
+export const ARTERY_TRAIL_TIME_S = 0.1;
+export const ARTERY_TRAIL_MIN_M = 4;
+export const ARTERY_TRAIL_MAX_M = 9;
+/** Width of the light core, metres. Its half width is at least ARTERY_CORE_WIDTH_M / 2. */
+export const ARTERY_CORE_WIDTH_M = 1.6;
+/** Screen minimum of the core, CSS pixels across. */
+export const ARTERY_CORE_MIN_PX = 1.5;
+/** The halo is this many times the core width, across. */
+export const ARTERY_HALO_RATIO = 3;
+/** Level of the halo and of the trail, relative to the core peak. */
+export const ARTERY_HALO_LEVEL = 0.28;
+export const ARTERY_TRAIL_LEVEL = 0.36;
+/** The trail is this many core half widths across, at one sigma. */
+export const ARTERY_TRAIL_SIGMA_RATIO = 0.6;
 /** The level of the streams, on top of the traffic intensity. Tuned on the pictures. */
-export const ARTERY_STREAM_GAIN = 0.4;
-/** The level falls from 1 to 0 across this band of distance, metres. */
-export const ARTERY_STREAM_FAR_BAND_M: readonly [number, number] = Object.freeze([6000, 10000]);
-/** The level rises a little with distance over this band, metres. */
-export const ARTERY_STREAM_RISE_BAND_M: readonly [number, number] = Object.freeze([1500, 3000]);
-/** Level gain at the far end of the rise band. */
-export const ARTERY_STREAM_RISE_GAIN = 1.0;
+export const ARTERY_STREAM_GAIN = 0.24;
+/** Far level: 1 up to the knee, then it falls to the floor at the far knee. */
+export const ARTERY_FAR_KNEE_M: readonly [number, number] = Object.freeze([3000, 6000]);
+export const ARTERY_FAR_FLOOR = 0.35;
+/** Far level: it falls from the floor to 0 over this band, metres. */
+export const ARTERY_FAR_END_M: readonly [number, number] = Object.freeze([9000, 14000]);
 /** Cyan head colour, a variety colour for the car seeds below ARTERY_CYAN_SEED_MAX. */
 export const ARTERY_STREAM_CYAN_RGB: readonly [number, number, number] = Object.freeze([0.45, 0.95, 1.0]);
 
@@ -82,35 +87,45 @@ export const ARTERY_STREAM_CYAN_RGB: readonly [number, number, number] = Object.
 export const ARTERY_POSITION_RULE_GLSL = 'float p = mod( aCarA.y + dirSign * aCarA.z * uTime, lengthM );';
 /** The exact near fade rule. The test checks this text against its twin. */
 export const ARTERY_NEAR_RULE_GLSL = `float near = smoothstep( ${ARTERY_NEAR_FADE_M[0].toFixed(1)}, ${ARTERY_NEAR_FADE_M[1].toFixed(1)}, dist );`;
-/** The exact streak length rule. The test checks this text against its twin. */
-export const ARTERY_STREAK_LENGTH_GLSL = `float lenW = clamp( aCarA.z * ${ARTERY_STREAK_TIME_S.toFixed(2)}, ${ARTERY_STREAK_LENGTH_MIN_M.toFixed(1)}, ${ARTERY_STREAK_LENGTH_MAX_M.toFixed(1)} );`;
+/** The exact trail length rule. The test checks this text against its twin. */
+export const ARTERY_TRAIL_RULE_GLSL = `float lenW = clamp( aCarA.z * ${ARTERY_TRAIL_TIME_S.toFixed(2)}, ${ARTERY_TRAIL_MIN_M.toFixed(1)}, ${ARTERY_TRAIL_MAX_M.toFixed(1)} );`;
+/** The exact far level rule. The test checks this text against its twin. */
+export const ARTERY_FAR_RULE_GLSL = `float farLevel = ( 1.0 - ${(1 - ARTERY_FAR_FLOOR).toFixed(2)} * smoothstep( ${ARTERY_FAR_KNEE_M[0].toFixed(1)}, ${ARTERY_FAR_KNEE_M[1].toFixed(1)}, dist ) ) * ( 1.0 - smoothstep( ${ARTERY_FAR_END_M[0].toFixed(1)}, ${ARTERY_FAR_END_M[1].toFixed(1)}, dist ) );`;
 
-/** Streak length in metres for one speed, before the screen minimum. The TypeScript twin of the shader rule. */
-export function arteryStreakLengthM(speedMs: number): number {
-  const raw = speedMs * ARTERY_STREAK_TIME_S;
-  return Math.min(ARTERY_STREAK_LENGTH_MAX_M, Math.max(ARTERY_STREAK_LENGTH_MIN_M, raw));
+function smoothstep01(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Trail length in metres for one speed. The TypeScript twin of the shader rule. */
+export function arteryTrailLengthM(speedMs: number): number {
+  return Math.min(ARTERY_TRAIL_MAX_M, Math.max(ARTERY_TRAIL_MIN_M, speedMs * ARTERY_TRAIL_TIME_S));
 }
 
 /**
- * The screen minimum rule, as a twin. At a distance, one CSS pixel is `distance * pixelAngle` metres.
- * The streak width is at least the pixel width rule, and its projected length is at least the pixel
- * length rule. Returns the projected size in CSS pixels for a streak that lies across the view.
+ * Half width of the core at one distance, metres. The core is at least ARTERY_CORE_WIDTH_M / 2 and at
+ * least ARTERY_CORE_MIN_PX full pixels across. The shader holds the same rule with 0.75 px of half width.
  */
-export function arteryStreakScreenSize(
-  speedMs: number,
-  distanceM: number,
-  pixelAngleRad: number,
-): { widthPx: number; lengthPx: number } {
-  const metresPerPx = distanceM * pixelAngleRad;
-  const halfWidthM = Math.max(ARTERY_STREAK_WIDTH_M / 2, 0.5 * ARTERY_STREAK_MIN_WIDTH_PX * metresPerPx);
-  const widthPx = (2 * halfWidthM) / metresPerPx;
-  const lengthM = Math.max(arteryStreakLengthM(speedMs), ARTERY_STREAK_MIN_LENGTH_PX * metresPerPx);
-  return { widthPx, lengthPx: lengthM / metresPerPx };
+export function arteryCoreHalfWidthM(distanceM: number, pixelAngleRad: number): number {
+  return Math.max(ARTERY_CORE_WIDTH_M / 2, (ARTERY_CORE_MIN_PX / 2) * distanceM * pixelAngleRad);
 }
 
-/** Vertex stage. Pieces are copied from the traffic impostor and streak rules. */
+/** Core width on screen, CSS pixels, at one distance. At least ARTERY_CORE_MIN_PX. */
+export function arteryCoreScreenWidthPx(distanceM: number, pixelAngleRad: number): number {
+  const metresPerPx = distanceM * pixelAngleRad;
+  return (2 * arteryCoreHalfWidthM(distanceM, pixelAngleRad)) / metresPerPx;
+}
+
+/** Far level, 0 to 1, at one camera distance. The TypeScript twin of ARTERY_FAR_RULE_GLSL. */
+export function arteryFarLevel(distanceM: number): number {
+  const near = 1 - (1 - ARTERY_FAR_FLOOR) * smoothstep01(ARTERY_FAR_KNEE_M[0], ARTERY_FAR_KNEE_M[1], distanceM);
+  const end = 1 - smoothstep01(ARTERY_FAR_END_M[0], ARTERY_FAR_END_M[1], distanceM);
+  return near * end;
+}
+
+/** Vertex stage. The vehicle quad runs from ahead of the head to the trail end, and across the halo. */
 export const ARTERY_VERTEX_GLSL = /* glsl */ `
-attribute vec2 aCorner;      // x: 0 at the head, 1 at the tail; y: -1..1 across the streak
+attribute vec2 aCorner;      // x, y: 0 or 1. The quad spans the round light and the projected trail.
 attribute vec4 aCarA;        // profile row, start along the artery (m), speed (m/s), appearance seed
 attribute vec4 aCarB;        // signed lane lateral (m), lateral jitter (m), vertical jitter (m), flight sign
 
@@ -123,8 +138,12 @@ uniform float uCssPixelAngle;
 
 varying float vHead;         // 1 at a white head light, 0 at a red tail light
 varying float vIntensity;
-varying vec2 vCorner;
 varying vec3 vHeadColour;
+varying vec2 vPlaneM;        // metres from the light, in the plane that faces the camera
+varying vec2 vTailV;         // trail end, metres in that plane: the trail runs from the light to this point
+varying float vTrailFade;    // 0 when the trail is under 0.5 px on screen, 1 from 1 px
+varying float vCoreM;        // core half width, metres
+varying float vHaloM;        // halo radius, metres
 
 #include <fog_pars_vertex>
 
@@ -156,6 +175,7 @@ void main() {
   float dist = length( toCam );
   float facing = dot( dirW, toCam / max( dist, 1.0 ) );
   ${ARTERY_NEAR_RULE_GLSL}
+  ${ARTERY_FAR_RULE_GLSL}
 
   float rank = float( gl_InstanceID );
   float inFrom = step( rank + 0.5, uCountFrom );
@@ -167,35 +187,28 @@ void main() {
     return;
   }
 
-  // Streak: from the lamp back along the motion. Its length is the speed times the time, and it
-  // grows, up to the cap, until its projected length is at least the pixel minimum.
-  ${ARTERY_STREAK_LENGTH_GLSL}
+  // Trail: the car speed times the trail time, clamped. The core and the halo are sized from the view.
+  ${ARTERY_TRAIL_RULE_GLSL}
   vec4 vh = viewMatrix * vec4( pos, 1.0 );
-  vec2 ph = vh.xy / max( - vh.z, 1.0 ) / uCssPixelAngle;
-  vec3 tailW = pos - dirW * lenW;
-  vec4 vt = viewMatrix * vec4( tailW, 1.0 );
-  vec2 pt = vt.xy / max( - vt.z, 1.0 ) / uCssPixelAngle;
-  float lpx = length( pt - ph );
-  for ( int k = 0; k < 3; k ++ ) {
-    if ( lpx >= ${ARTERY_STREAK_MIN_LENGTH_PX.toFixed(1)} ) break;
-    lenW = min( lenW * min( ${ARTERY_STREAK_MIN_LENGTH_PX.toFixed(1)} / max( lpx, 1e-3 ), 4.0 ), ${ARTERY_STREAK_EXTEND_CAP_M.toFixed(1)} );
-    tailW = pos - dirW * lenW;
-    vt = viewMatrix * vec4( tailW, 1.0 );
-    pt = vt.xy / max( - vt.z, 1.0 ) / uCssPixelAngle;
-    lpx = length( pt - ph );
-  }
-
   float depth = max( - vh.z, 1.0 );
-  float halfM = max( ${(ARTERY_STREAK_WIDTH_M / 2).toFixed(2)}, 0.5 * ${ARTERY_STREAK_MIN_WIDTH_PX.toFixed(2)} * depth * uCssPixelAngle );
-  vec3 sideW = cross( dirW, toCam );
-  sideW = length( sideW ) > 1e-4 ? normalize( sideW ) : vec3( 0.0, 1.0, 0.0 );
+  float coreM = max( ${(ARTERY_CORE_WIDTH_M / 2).toFixed(2)}, ${(ARTERY_CORE_MIN_PX / 2).toFixed(2)} * depth * uCssPixelAngle );
+  float haloM = ${ARTERY_HALO_RATIO.toFixed(1)} * coreM;
 
-  float u = aCorner.x;
-  float taper = mix( 1.0, ${ARTERY_STREAK_TAIL_WIDTH.toFixed(2)}, u );
-  vec3 centreW = mix( pos, tailW, u );
-  vec3 worldPos = centreW + sideW * ( aCorner.y * halfM * taper );
-  vec4 vv = viewMatrix * vec4( worldPos, 1.0 );
-  vCorner = vec2( u, aCorner.y );
+  // Billboard: the plane through the light faces the camera, and its axes are the view axes. The light is
+  // round in this plane. The trail is the travel direction seen on screen, so it fades when its length
+  // on screen is under 1 px. The quad spans the light and the trail end, with a halo radius of margin.
+  vec3 camRight = vec3( viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x );
+  vec3 camUp = vec3( viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y );
+  vec2 tailV = - vec2( dot( dirW, camRight ), dot( dirW, camUp ) ) * lenW;
+  vec2 lo = min( vec2( - haloM ), tailV ) - haloM;
+  vec2 hi = max( vec2( haloM ), tailV ) + haloM;
+  vec2 plane = mix( lo, hi, aCorner );
+  vec3 worldPos = pos + camRight * plane.x + camUp * plane.y;
+  vPlaneM = plane;
+  vTailV = tailV;
+  vTrailFade = smoothstep( 0.50, 1.00, length( tailV ) / ( depth * uCssPixelAngle ) );
+  vCoreM = coreM;
+  vHaloM = haloM;
 
   float headGain = smoothstep( ${TRAFFIC_LAMP_HEAD_FACING_BAND[0].toFixed(2)}, ${TRAFFIC_LAMP_HEAD_FACING_BAND[1].toFixed(2)}, facing );
   float tailGain = smoothstep( ${TRAFFIC_LAMP_TAIL_FACING_BAND[0].toFixed(2)}, ${TRAFFIC_LAMP_TAIL_FACING_BAND[1].toFixed(2)}, - facing );
@@ -208,17 +221,12 @@ void main() {
   vec3 cyan = vec3( ${ARTERY_STREAM_CYAN_RGB.map((v) => v.toFixed(2)).join(', ')} );
   vHeadColour = seed < ${ARTERY_AMBER_SEED_MAX.toFixed(2)} ? amber : ( seed < ${ARTERY_CYAN_SEED_MAX.toFixed(2)} ? cyan : whiteWarm );
   float seedGain = ${TRAFFIC_GPU_SEED_BRIGHTNESS_BASE.toFixed(2)} + ${TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN.toFixed(2)} * fract( seed * ${TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER.toFixed(2)} );
-  float rise = mix( 1.0, ${ARTERY_STREAM_RISE_GAIN.toFixed(2)}, smoothstep( ${ARTERY_STREAM_RISE_BAND_M[0].toFixed(1)}, ${ARTERY_STREAM_RISE_BAND_M[1].toFixed(1)}, dist ) );
-  float farBrightness = 1.0 - smoothstep( ${ARTERY_STREAM_FAR_BAND_M[0].toFixed(1)}, ${ARTERY_STREAM_FAR_BAND_M[1].toFixed(1)}, dist );
-  // Area gain: a streak wider than the 1.5 px minimum spreads its light over more pixels, so it is
-  // dimmer per pixel. Below about 600 m the width is more than 1.5 px and the gain falls.
-  float widthPx = 2.0 * halfM / max( depth * uCssPixelAngle, 1e-6 );
-  float areaGain = min( 1.0, ${ARTERY_STREAK_MIN_WIDTH_PX.toFixed(2)} / max( widthPx, 1e-3 ) );
-  vIntensity = seedGain * gain * alpha * rise * farBrightness * areaGain;
+  vIntensity = seedGain * gain * alpha * farLevel;
   if ( vIntensity <= 0.0 ) {
     gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
     return;
   }
+  vec4 vv = viewMatrix * vec4( worldPos, 1.0 );
 
   #ifdef USE_FOG
     vFogDepth = - vv.z;
@@ -228,28 +236,38 @@ void main() {
 }
 `;
 
-/** Fragment stage. The head is at u = 0 and is brightest. The tail fades toward u = 1. */
+/** Fragment stage. The core is at the head. The halo is round. The trail fades to 0 at its end. */
 export const ARTERY_FRAGMENT_GLSL = /* glsl */ `
 uniform float uIntensity;
 uniform float uFogPenetration;
 
 varying float vHead;
 varying float vIntensity;
-varying vec2 vCorner;
 varying vec3 vHeadColour;
+varying vec2 vPlaneM;
+varying vec2 vTailV;
+varying float vTrailFade;
+varying float vCoreM;
+varying float vHaloM;
 
 #include <fog_pars_fragment>
 ${SKYRIVER_OUTPUT_PARS_GLSL}
 
 void main() {
-  float u = vCorner.x;
-  float v = abs( vCorner.y );
-  float body = 1.0 - smoothstep( 0.55, 1.0, v );
-  float fall = mix( 1.0, 0.12, pow( u, 0.7 ) );
-  float core = ( 1.0 - smoothstep( 0.0, 0.35, u ) ) * ( 1.0 - smoothstep( 0.0, 0.5, v ) );
+  float r = length( vPlaneM );
+  float sigma = ${(0.85).toFixed(2)} * vCoreM;
+  float core = exp( - r * r / ( 2.0 * sigma * sigma ) );
+  float halo = pow( max( 1.0 - r / vHaloM, 0.0 ), 1.5 );
+  float sideSigma = ${ARTERY_TRAIL_SIGMA_RATIO.toFixed(2)} * vCoreM;
+  float tailLen = max( length( vTailV ), 1e-4 );
+  vec2 tailDir = vTailV / tailLen;
+  float along = dot( vPlaneM, tailDir );
+  float across = length( vPlaneM - along * tailDir );
+  float trail = vTrailFade * smoothstep( 0.0, 1.0, along ) * pow( max( 1.0 - along / tailLen, 0.0 ), 2.0 ) * exp( - across * across / ( 2.0 * sideSigma * sideSigma ) );
   vec3 tailColour = vec3( ${TRAFFIC_STREAK_TAIL_RGB.map((v) => v.toFixed(3)).join(', ')} );
   vec3 lampColour = mix( tailColour, vHeadColour, vHead );
-  vec3 colour = lampColour * body * fall + mix( lampColour, vec3( 1.0 ), 0.5 ) * core * 0.3;
+  vec3 colour = lampColour * ( ${ARTERY_HALO_LEVEL.toFixed(2)} * halo + ${ARTERY_TRAIL_LEVEL.toFixed(2)} * trail )
+    + mix( lampColour, vec3( 1.0 ), 0.5 ) * core;
   gl_FragColor = vec4( colour * ( vIntensity * uIntensity ), 1.0 );
 ${SKYRIVER_OUTPUT_APPLY_GLSL}
   #ifdef USE_FOG
@@ -272,7 +290,7 @@ export interface ArteryStreamStats {
   readonly drawCalls: 1;
 }
 
-/** Data texture: the header and profile of every profile row (row = 3 * artery + kind). */
+/** Data texture: the header and profile of every profile row (row = ARTERY_PROFILE_COUNT * artery + kind). */
 function buildProfileTexture(layout: ArteryLayout): THREE.DataTexture {
   const rows = layout.arteries.length * ARTERY_PROFILE_COUNT;
   let width = 2;
@@ -333,7 +351,7 @@ export class SkyriverArteryStreams {
       a[k * 4 + 1] = cars.startM[k]!;
       a[k * 4 + 2] = cars.speedMs[k]!;
       a[k * 4 + 3] = cars.seed[k]!;
-      b[k * 4] = arteryCarLateralM(direction, cars.lane[k]!);
+      b[k * 4] = arteryCarLateralM(cars.lane[k]!);
       b[k * 4 + 1] = cars.jitterLateralM[k]!;
       b[k * 4 + 2] = cars.jitterVerticalM[k]!;
       b[k * 4 + 3] = direction;

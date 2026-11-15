@@ -133,10 +133,11 @@ To start a clean record, delete `<out>/views.json`.
 The browser closes on every path, including failure. A failed run still appends its record to `views.json`
 with `status: "fail"`.
 
-## Artery stream views (T8c)
+## Artery stream views (T8c, revised T12d)
 
-Five views show the far-field rivers of light from `src/world/arteryLayout.ts`. Their camera poses come from
-the artery layout for seed 424242, by these rules:
+Seven views show the far-field vehicle streams from `src/world/arteryLayout.ts`. Their camera poses come
+from the artery layout for seed 424242. A sky base is the lower sky layer. The upper layer is 30 m above
+it. "Lit" means both sky layers have alpha above 0.5 at the sample.
 
 - `streams-along-neon-market`, `streams-along-velvet-terraces`, `streams-along-spire-core`: the camera is on
   the centre line of the kept artery of that district that passes nearest to the district core, at a lit
@@ -150,9 +151,16 @@ the artery layout for seed 424242, by these rules:
   base height of a lit sample nearest to the district core. The side is the one with a clear gap of at
   least 60 m at the camera, and the sight line to the artery sample must keep 30 m from every solid. It
   looks at the artery sample.
+- `streams-cross-spire-core`: the camera is 900 m to one side of a kept spire-core artery, 100 m above the
+  upper sky layer at a lit sample nearest to the district core. It looks across the artery at a right angle,
+  at the height of the upper layer. The sight line keeps 30 m from every solid.
+- `streams-street-velvet`: the camera is at street level in velvet-terraces, 70 m above the deck at its
+  point. The point is 500 m to one side of a kept artery, at a lit sample nearest to the district core. It
+  looks up at the upper sky layer of that sample. The sight line keeps 30 m from every solid.
 
-The derivation script is `.plans/skyriver-full-city/evidence/t8c/scripts/derive-views.ts` (the worktree copy
-is in the T8c task folder). The poses are fixed for seed 424242. If the seed or the layout changes, derive new poses.
+The derivation script is `.plans/skyriver-full-city/evidence/t12d/scripts/derive-views-t12d.ts` (it writes
+the stream entries of `city-views.default.json`; the other views are kept). The poses are fixed for seed
+424242. If the seed or the layout changes, derive new poses.
 
 ## Known limits
 
