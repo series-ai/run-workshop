@@ -29,12 +29,16 @@ const WEB_ROWS = 86000;
 const TOUR_ROWS = 17600;
 const CAMERA = { x: 0, y: 1500, z: 0 };
 const TICK_RATE_HZ = 30;
-/** Tour rows per step, as the planner set them. The web rows are the total minus twins minus this. */
+/**
+ * Tour rows per step, as the planner set them (T8n). The web rows are the total minus twins minus this.
+ * T8n lowered the four lower steps: low 8,000 -> 5,000, low-plus 10,000 -> 7,500, medium 12,000 -> 10,000,
+ * medium-high 15,000 -> 14,000. The High steps are unchanged.
+ */
 const TOUR_TABLE: Readonly<Record<string, number>> = {
-  low: 8000,
-  'low-plus': 10000,
-  medium: 12000,
-  'medium-high': 15000,
+  low: 5000,
+  'low-plus': 7500,
+  medium: 10000,
+  'medium-high': 14000,
   'high-balanced': 17600,
   high: 17600,
 };
@@ -137,7 +141,7 @@ describe('T8e quality-step composition of impostor rows', () => {
         const expectedWeb = webRowsOf(step);
         expect(counted.tour, `${step.id} present tour rows`).toBe(expectedTour);
         expect(counted.web, `${step.id} present web rows`).toBe(expectedWeb);
-        expect(counted.tour).toBeGreaterThanOrEqual(8000);
+        expect(counted.tour).toBeGreaterThanOrEqual(5000);
 
         const target = shaderTarget(material);
         expect(geometry.instanceCount - CPU_TWINS, `${step.id} drawn rows cover the highest present row`)
@@ -199,7 +203,7 @@ describe('T8e quality-step composition of impostor rows', () => {
           present.set(path, (present.get(path) ?? 0) + 1);
         }
       }
-      const expectedShare = 8000 / TOUR_ROWS;
+      const expectedShare = 5000 / TOUR_ROWS;
       expect(total.size, 'stream paths and lanes in the tour block').toBe(14);
       for (const [path, count] of total) {
         const share = (present.get(path) ?? 0) / count;

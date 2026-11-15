@@ -9,19 +9,28 @@
  * The digests are compared with tests/fixtures/traffic-update-equivalence.json. That fixture is
  * recorded once, before any optimization, and is never regenerated afterwards.
  *
- * Sources of the values used here:
- *   - Seed, impostor and web counts: src/main.ts (skyriverAppTrafficOptions, trafficQualityForStep).
- *   - Quality step values: src/main.ts SKYRIVER_QUALITY_STEPS, entries 'high' (index 5) and 'low'
- *     (index 0). main.ts needs a browser, so the values are copied here.
+ * Sources of the values used here (T8n):
+ *   - Options: src/main.ts skyriverAppTrafficOptions(seed), the game's own function.
+ *   - Quality steps 'high' and 'low': src/main.ts SKYRIVER_QUALITY_STEPS, through trafficQualityForStep,
+ *     the function the game uses. The quality carries the step's tour count (tourImpostors).
+ *     Before T8n the values were copied here, without tourImpostors, so the Low step drew no tour rows.
+ *
+ * Each run also records the rows the step targets at the last frame (stats().impostorRows). These
+ * values are not part of the digests. The equivalence test checks them against the step table.
  */
 import * as THREE from 'three';
 import { createHash } from 'node:crypto';
 import {
   createSkyriverTraffic,
-  TRAFFIC_QUALITY_TIERS,
   type SkyriverTraffic,
 } from '../../src/render/traffic';
-import type { TrafficQuality, TrafficTime } from '../../src/render/trafficTypes';
+import {
+  SKYRIVER_QUALITY_STEPS,
+  skyriverAppTrafficOptions,
+  trafficQualityForStep,
+  type SkyriverQualityStepSpec,
+} from '../../src/main';
+import type { SkyriverTrafficOptions, TrafficQuality, TrafficTime } from '../../src/render/trafficTypes';
 import { TRAFFIC_WEB_SOURCE_COUNT } from '../../src/render/trafficWebs';
 import {
   advanceState,
@@ -40,8 +49,6 @@ export const TRAFFIC_EQUIVALENCE_FIXTURE_SCHEMA = 'skyriver.traffic-update-equiv
 
 /** Sim tick rate, as in src/render/trafficTypes.ts. */
 const TICK_HZ = 30;
-/** Totals of SKYRIVER_QUALITY_STEPS, used by skyriverAppTrafficOptions to size the impostors. */
-const STEP_TOTAL_IMPOSTORS = [60000, 75000, 90000, 100000, 106000, 106000] as const;
 /** Car ids below this value are CPU cars: maxCarCount, which is the High car count. */
 const HIGH_CARS = 2400;
 const EVIDENCE_INDEPENDENT_STRIDE = 50;
@@ -95,24 +102,32 @@ const PATHS: Record<EquivalencePathId, EquivalencePathSpec> = {
   },
 };
 
-interface EquivalenceQualitySpec {
-  readonly tier: 'high' | 'low';
-  readonly cars: number;
-  readonly thrusterBudget: number;
-  readonly impostors: number;
-  readonly totalImpostors: number;
+/** The step of SKYRIVER_QUALITY_STEPS that each quality id records. */
+const QUALITY_STEP_ID: Readonly<Record<EquivalenceQualityId, SkyriverQualityStepSpec['id']>> = {
+  'high-step': 'high',
+  'low-step': 'low',
+};
+
+/** The production step table entry of a quality id. Throws when the table has no such step. */
+export function equivalenceStepOf(id: EquivalenceQualityId): SkyriverQualityStepSpec {
+  const step = SKYRIVER_QUALITY_STEPS.find(candidate => candidate.id === QUALITY_STEP_ID[id]);
+  if (step === undefined) throw new Error(`TRAFFIC_RECORDER_STEP_MISSING: ${id}`);
+  return step;
 }
 
-const QUALITIES: Record<EquivalenceQualityId, EquivalenceQualitySpec> = {
-  'high-step': { tier: 'high', cars: 2400, thrusterBudget: 2400, impostors: 106000, totalImpostors: 106000 },
-  'low-step': { tier: 'low', cars: 600, thrusterBudget: 500, impostors: 60000, totalImpostors: 60000 },
-};
+/** Rows the step targets at the last frame: web and tour rows, from stats().impostorRows. */
+export interface TrafficUpdatePresentRows {
+  readonly web: number;
+  readonly tour: number;
+}
 
 export interface TrafficUpdateRunRecord {
   readonly path: EquivalencePathId;
   readonly quality: EquivalenceQualityId;
   readonly frameDigests: readonly string[];
   readonly runDigest: string;
+  /** Not part of the digests. Read by the equivalence test against the step table. */
+  readonly presentAtEnd: TrafficUpdatePresentRows;
 }
 
 export interface TrafficUpdateFixture {
@@ -120,7 +135,10 @@ export interface TrafficUpdateFixture {
   readonly seed: number;
   readonly frames: number;
   readonly dtS: number;
+  /** The label of the code that was recorded. The writer takes it from --commit. */
   readonly recordedFromCommit: string;
+  /** Free text from the writer's --note flag. */
+  readonly note: string;
   readonly runs: readonly TrafficUpdateRunRecord[];
 }
 
@@ -336,40 +354,17 @@ function simulateStates(config: SkyriverSimConfig, spec: EquivalencePathSpec, la
   return states;
 }
 
+/** The quality the game sets for a step: trafficQualityForStep of the production table entry. */
 function trafficQualityOf(id: EquivalenceQualityId): TrafficQuality {
-  const spec = QUALITIES[id];
-  const base = TRAFFIC_QUALITY_TIERS[spec.tier];
-  return {
-    carCount: spec.cars,
-    thrusterBudget: spec.thrusterBudget,
-    trails: base.trails,
-    impostors: spec.impostors,
-    totalImpostors: spec.totalImpostors,
-  };
+  return trafficQualityForStep(equivalenceStepOf(id));
 }
 
 function createGameTraffic(seed: number): SkyriverTraffic {
-  // Same options as skyriverAppTrafficOptions(seed) in src/main.ts, with the High tier as the top.
-  const top = TRAFFIC_QUALITY_TIERS.high;
-  if (top.carCount !== HIGH_CARS) throw new Error('TRAFFIC_RECORDER_HIGH_CAR_COUNT_DRIFT');
-  const topQuality: TrafficQuality = {
-    carCount: HIGH_CARS,
-    thrusterBudget: top.thrusterBudget,
-    trails: top.trails,
-    impostors: top.impostors,
-  };
-  const maxImpostors = Math.max(
-    topQuality.impostors,
-    ...STEP_TOTAL_IMPOSTORS.map(total => total - TRAFFIC_WEB_SOURCE_COUNT),
-  );
-  return createSkyriverTraffic({
-    seed,
-    quality: topQuality,
-    maxCarCount: topQuality.carCount,
-    maxThrusterBudget: topQuality.thrusterBudget,
-    maxImpostors,
-    cityWebCount: TRAFFIC_WEB_SOURCE_COUNT,
-  });
+  // The options of the game, from src/main.ts. The quality step is set after creation, as in the game.
+  const options = skyriverAppTrafficOptions(seed) as SkyriverTrafficOptions;
+  if (options.maxCarCount !== HIGH_CARS) throw new Error('TRAFFIC_RECORDER_HIGH_CAR_COUNT_DRIFT');
+  if (options.cityWebCount !== TRAFFIC_WEB_SOURCE_COUNT) throw new Error('TRAFFIC_RECORDER_CITY_WEB_DRIFT');
+  return createSkyriverTraffic(options);
 }
 
 /** Runs one path at one quality and returns the digest of every frame. */
@@ -386,6 +381,7 @@ export function recordTrafficUpdateRun(pathId: EquivalencePathId, qualityId: Equ
   const cpuCount = HIGH_CARS;
   const camera = new THREE.PerspectiveCamera(68, 16 / 9, 1, 14000);
   const frameDigests: string[] = [];
+  let presentAtEnd: TrafficUpdatePresentRows | null = null;
   try {
     for (let frame = 0; frame < TRAFFIC_EQUIVALENCE_FRAMES; frame += 1) {
       const timeS = spec.timeS(frame);
@@ -436,10 +432,13 @@ export function recordTrafficUpdateRun(pathId: EquivalencePathId, qualityId: Equ
       hashEvidence(h, traffic, frame, cpuCount);
       frameDigests.push(h.digest('hex'));
     }
+    const rows = traffic.stats().impostorRows;
+    presentAtEnd = { web: rows.webPresent, tour: rows.tourPresent };
   } finally {
     traffic.dispose();
   }
+  if (presentAtEnd === null) throw new Error('TRAFFIC_RECORDER_NO_FRAME');
   const runHash = new DigestSink();
   for (const digest of frameDigests) runHash.update(`${digest}\n`);
-  return { path: pathId, quality: qualityId, frameDigests, runDigest: runHash.digest('hex') };
+  return { path: pathId, quality: qualityId, frameDigests, runDigest: runHash.digest('hex'), presentAtEnd };
 }

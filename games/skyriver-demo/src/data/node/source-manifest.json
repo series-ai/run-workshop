@@ -81,8 +81,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "557ab688ecd918ac736dcd0bc7ef9f9a5fb70cc5a0ea696508f5e12056b97fa8",
-    "byteLength": 109058
+    "sha256": "71e7acb43c59abe6cad8a50fe00eae1889ab7ef6513c49fdda1b9fbf6d94da83",
+    "byteLength": 109591
   },
   {
     "path": "src/render/architecturalDetails.ts",

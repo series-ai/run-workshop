@@ -333,6 +333,14 @@ export interface SkyriverQualityStepSpec {
   readonly rainStreaks: true;
 }
 
+/*
+ * Tour rows per step. The four lower steps draw fewer tour rows than the High steps. A tour row near
+ * the camera becomes a full hull, and each hull costs CPU time. Task T8m measured this at Low: with
+ * 8,000 tour rows, the non-idle frame time was 2.0 times the time of the build with no tour rows.
+ * Task T8n set the lower counts with the planner: 5,000 (low), 7,500 (low-plus), 10,000 (medium) and
+ * 14,000 (medium-high). The totals did not change. The web rows are the total minus the CPU twins
+ * minus the tour rows.
+ */
 export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object.freeze([
   {
     stepIndex: 0,
@@ -346,7 +354,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     thrusterBudget: 500,
     impostors: 60000,
     totalImpostors: 60000,
-    tourImpostors: 8000,
+    tourImpostors: 5000,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -362,7 +370,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     thrusterBudget: 750,
     impostors: 75000,
     totalImpostors: 75000,
-    tourImpostors: 10000,
+    tourImpostors: 7500,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -378,7 +386,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     thrusterBudget: 1200,
     impostors: 90000,
     totalImpostors: 90000,
-    tourImpostors: 12000,
+    tourImpostors: 10000,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -394,7 +402,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     thrusterBudget: 1500,
     impostors: 100000,
     totalImpostors: 100000,
-    tourImpostors: 15000,
+    tourImpostors: 14000,
     dofMode: 'off',
     rainStreaks: true,
   },

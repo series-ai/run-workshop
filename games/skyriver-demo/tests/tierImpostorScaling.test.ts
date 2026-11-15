@@ -126,6 +126,10 @@ describe('tierImpostorScaling (Task T3)', () => {
         // step with tour rows draws all of it: 2,400 CPU twins + 86,000 web + the step's tour rows.
         // Before T8e this pin was step.totalImpostors (60,000 at low, 75,000 at low-plus, 90,000 at
         // medium, 100,000 at medium-high). Only the steps below 106,000 change; high steps are unchanged.
+        // T8n lowered the tour rows of the four lower steps, so the drawn count follows them:
+        // low 96,400 -> 93,400 (tour 8,000 -> 5,000); low-plus 98,400 -> 95,900 (10,000 -> 7,500);
+        // medium 100,400 -> 98,400 (12,000 -> 10,000); medium-high 103,400 -> 102,400 (15,000 -> 14,000).
+        // high-balanced and high stay at 106,000 (tour 17,600).
         expect(geom.instanceCount).toBe(2400 + 86000 + step.tourImpostors);
       }
 

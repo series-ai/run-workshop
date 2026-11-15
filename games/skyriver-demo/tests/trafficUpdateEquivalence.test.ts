@@ -1,11 +1,14 @@
 /**
- * @file trafficUpdateEquivalence.test.ts — bit-exact equivalence of the traffic `update` (task T9a, metadata by T8m).
+ * @file trafficUpdateEquivalence.test.ts — bit-exact equivalence of the traffic `update` (task T9a, fixture by T8n).
  *
  * The fixture tests/fixtures/traffic-update-equivalence.json holds the output of the traffic code at
- * 376d3c97 with the stream fix T8e. The T9a optimization is in that code. Task T8m proved that this
- * optimization is exact: a reference tree without the optimization gives the same run and frame
- * digests (.plans/skyriver-full-city/evidence/t8m/fixture-compare.txt). The earlier fixture, recorded
- * at 0b60dc58 before the optimization, is kept as .plans/skyriver-full-city/evidence/t8m/old-fixture.json.
+ * 8cab8f58 with the tour target of the step table (T8n: tour rows 5,000 / 7,500 / 10,000 / 14,000 at the
+ * four lower steps). The recorder passes the step values through trafficQualityForStep, so the Low
+ * runs hold 5,000 tour rows. Before T8n the Low runs held none (the recorder did not pass the tour count).
+ * The T9a optimization (commit 2844c311) is in that code. Task T8n proved that it is exact with the
+ * tour target: a reference tree without the optimization gives the same run and frame digests
+ * (.plans/skyriver-full-city/evidence/t8n/fixture-compare.txt). The fixture of T8m, recorded before the
+ * tour target reached the recorder, is kept as .plans/skyriver-full-city/evidence/t8m/final-fixture.json.
  * The fixture is written by tests/support/writeTrafficUpdateFixture.ts. Do not rewrite it for a
  * change that is meant to alter an output.
  *
@@ -22,25 +25,37 @@ import {
   EQUIVALENCE_QUALITY_IDS,
   TRAFFIC_EQUIVALENCE_FIXTURE_SCHEMA,
   TRAFFIC_EQUIVALENCE_FRAMES,
+  equivalenceStepOf,
   recordTrafficUpdateRun,
   type TrafficUpdateFixture,
 } from './support/trafficUpdateRecorder';
 
-/** SHA-256 of tests/fixtures/traffic-update-equivalence.json (metadata set by T8m). */
-const FIXTURE_SHA256 = '5fa0e10865e69b21956a130de72911554d2ce3fd7f1d2fa4d28f07363cd6bc6f';
+/** SHA-256 of tests/fixtures/traffic-update-equivalence.json (recorded at 8cab8f58 by T8n). */
+const FIXTURE_SHA256 = 'e60f85150e3bd138b075a87e4451ea498f75446872b5938c1a99ae0bd8a6d8e6';
 const RUN_TIMEOUT_MS = 900000;
+/** CPU twins: the first impostor rows of the block, one per CPU car (2,400 at High). */
+const CPU_TWINS = 2400;
 
 const fixtureUrl = new URL('./fixtures/traffic-update-equivalence.json', import.meta.url);
 const fixtureText = readFileSync(fixtureUrl, 'utf8');
 const fixture = JSON.parse(fixtureText) as TrafficUpdateFixture;
 
 describe('traffic update equivalence (T9a)', () => {
-  it('reads the fixture recorded with the stream fix (T8m metadata)', () => {
+  it('reads the fixture recorded at 8cab8f58 with the tour target (T8n metadata)', () => {
     expect(createHash('sha256').update(fixtureText).digest('hex')).toBe(FIXTURE_SHA256);
     expect(fixture.schema).toBe(TRAFFIC_EQUIVALENCE_FIXTURE_SCHEMA);
     expect(fixture.frames).toBe(TRAFFIC_EQUIVALENCE_FRAMES);
-    expect(fixture.recordedFromCommit).toBe('376d3c97+T8e-working-tree');
+    expect(fixture.recordedFromCommit).toBe('8cab8f58+T8n-working-tree');
+    expect(fixture.note.length).toBeGreaterThan(0);
     expect(fixture.runs.length).toBe(EQUIVALENCE_PATH_IDS.length * EQUIVALENCE_QUALITY_IDS.length);
+    // Every fixture run holds the rows of its step table entry (the tour target reached the recorder).
+    for (const run of fixture.runs) {
+      const step = equivalenceStepOf(run.quality);
+      expect(run.presentAtEnd.tour, `${run.path} ${run.quality} tour rows`).toBe(step.tourImpostors);
+      expect(run.presentAtEnd.web, `${run.path} ${run.quality} web rows`).toBe(
+        step.totalImpostors - CPU_TWINS - step.tourImpostors,
+      );
+    }
   });
 
   for (const path of EQUIVALENCE_PATH_IDS) {
@@ -52,6 +67,7 @@ describe('traffic update equivalence (T9a)', () => {
 
         const actual = recordTrafficUpdateRun(path, quality);
         expect(actual.frameDigests.length).toBe(TRAFFIC_EQUIVALENCE_FRAMES);
+        expect(actual.presentAtEnd, 'present rows at the last frame').toEqual(expected.presentAtEnd);
         const firstDifferingFrame = actual.frameDigests.findIndex((digest, frame) => digest !== expected.frameDigests[frame]);
         expect(firstDifferingFrame, 'first frame whose digest differs from the fixture').toBe(-1);
         expect(actual.runDigest).toBe(expected.runDigest);
