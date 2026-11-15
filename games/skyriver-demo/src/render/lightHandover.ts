@@ -202,24 +202,99 @@ export function computeDrawnInstanceCount(
   return k >= 1 ? targetCount : Math.max(previousDrawn, targetCount);
 }
 
+/**
+ * One quality step's independent targets. `webCount` web rows are present: the first rows of the web
+ * block. `tourCount` tour rows are present: the first rows of the tour block. Row order never changes.
+ * Only the two counts change between steps.
+ */
+export interface ImpostorStepTarget {
+  readonly webCount: number;
+  readonly tourCount: number;
+}
+
+/**
+ * Presence of one independent row. `row` counts from the first web row. Rows below `webCohortCount`
+ * are web rows, present below `target.webCount`. The other rows are tour rows, present when their
+ * index inside the tour block is below `target.tourCount`. The vertex shader in traffic.ts evaluates
+ * the same rule on the GPU (`rowPresent` in IMPOSTOR_VERTEX).
+ */
+export function impostorRowPresent(row: number, webCohortCount: number, target: ImpostorStepTarget): boolean {
+  return row < webCohortCount ? row < target.webCount : row - webCohortCount < target.tourCount;
+}
+
+/**
+ * Number of rows the draw must cover so that every present row is drawn. The tour block follows the
+ * web block, so any present tour row makes the whole web block part of the draw.
+ */
+export function impostorDrawnBound(webCohortCount: number, target: ImpostorStepTarget): number {
+  return target.tourCount > 0 ? webCohortCount + target.tourCount : target.webCount;
+}
+
+/** The single-number target: the first `count` rows, web rows first. */
+export function impostorPrefixTarget(count: number, webCohortCount: number): ImpostorStepTarget {
+  const rows = Math.max(0, Math.floor(count));
+  return { webCount: Math.min(rows, webCohortCount), tourCount: Math.max(0, rows - webCohortCount) };
+}
+
+export function sameImpostorStepTarget(a: ImpostorStepTarget, b: ImpostorStepTarget): boolean {
+  return a.webCount === b.webCount && a.tourCount === b.tourCount;
+}
+
+/** Shader-equivalent alpha of one row for a fade progress `k` (0..1). */
+export function computeImpostorStepAlpha(
+  fromAlpha: number,
+  row: number,
+  webCohortCount: number,
+  target: ImpostorStepTarget,
+  k: number,
+): number {
+  const toAlpha = impostorRowPresent(row, webCohortCount, target) ? 1 : 0;
+  return clamp01(fromAlpha * (1 - k) + toAlpha * k);
+}
+
 /** Captures current instance alpha into the preallocated fromAlpha buffer on retarget. */
-export function captureImpostorFromAlpha(
+export function captureImpostorStepAlpha(
   fromAlpha: Float32Array,
   k: number,
-  previousTarget: number,
+  webCohortCount: number,
+  previousTarget: ImpostorStepTarget,
   activeCount: number,
 ): void {
   const boundedCount = Math.min(fromAlpha.length, Math.max(0, activeCount));
   for (let i = 0; i < boundedCount; i += 1) {
-    const toAlpha = i < previousTarget ? 1 : 0;
+    const toAlpha = impostorRowPresent(i, webCohortCount, previousTarget) ? 1 : 0;
     fromAlpha[i] = clamp01(fromAlpha[i]! * (1 - k) + toAlpha * k);
   }
   // Inactive entries must start at zero when the population grows again.
   fromAlpha.fill(0, boundedCount);
 }
 
+/** Single-number form of captureImpostorStepAlpha: the first `previousTarget` rows are present. */
+export function captureImpostorFromAlpha(
+  fromAlpha: Float32Array,
+  k: number,
+  previousTarget: number,
+  activeCount: number,
+): void {
+  captureImpostorStepAlpha(fromAlpha, k, 0, impostorPrefixTarget(previousTarget, 0), activeCount);
+}
+
+function validateStepTarget(next: ImpostorStepTarget, webCohortCount: number, capacity: number): void {
+  if (!Number.isInteger(next.webCount) || next.webCount < 0 || next.webCount > webCohortCount
+    || !Number.isInteger(next.tourCount) || next.tourCount < 0 || next.tourCount > capacity - webCohortCount) {
+    throw new Error(`SKYRIVER_IMPOSTOR_STEP_TARGET_INVALID:${next.webCount}:${next.tourCount}`);
+  }
+}
+
+function presenceOfTarget(target: ImpostorStepTarget): number {
+  return target.webCount + target.tourCount > 0 ? 1 : 0;
+}
+
 export interface ImpostorTierTransitionState {
+  /** Rows present in the current target: web rows plus tour rows. */
   targetCount: number;
+  /** The current target. Its rows keep alpha 1 once the fade ends. */
+  readonly target: ImpostorStepTarget;
   fromPresence: number;
   targetPresence: number;
   changeT: number;
@@ -231,41 +306,49 @@ export interface ImpostorTierTransitionState {
 
 export interface ImpostorTierTransition extends ImpostorTierTransitionState {
   fromAlpha: Float32Array;
+  /** Single-number target: the first `newTargetCount` rows, web rows first. */
   retarget(t: number, newTargetCount: number): boolean;
+  /** Two-cohort target of one quality step. Throws when a count leaves the block sizes. */
+  retargetStep(t: number, next: ImpostorStepTarget): boolean;
   evaluate(t: number): ImpostorTierTransitionState;
   instanceAlpha(i: number): number;
 }
 
-/** Creates a continuous tier transition tracker for GPU impostors. */
+/**
+ * Creates a continuous tier transition tracker for GPU impostors over `capacity` rows. The first
+ * `webCohortCount` rows are web rows and the rest are tour rows (see impostorRowPresent). A single
+ * number always means the first that many rows, web rows first.
+ */
 export function createImpostorTierTransition(
   capacity: number,
   initialTarget = 0,
   fadeDurationS = IMPOSTOR_TIER_FADE_S,
   preallocatedFromAlpha?: Float32Array,
+  webCohortCount = 0,
 ): ImpostorTierTransition {
   const fromAlpha = preallocatedFromAlpha ?? new Float32Array(capacity);
-  let targetCount = Math.max(0, Math.min(capacity, Math.floor(initialTarget)));
-  let fromPresence = targetCount > 0 ? 1 : 0;
+  let current: ImpostorStepTarget = impostorPrefixTarget(Math.max(0, Math.min(capacity, Math.floor(initialTarget))), webCohortCount);
+  let fromPresence = presenceOfTarget(current);
   let targetPresence = fromPresence;
   let changeT = -1e9;
   let settled = true;
-  let drawnCount = targetCount;
+  let drawnCount = impostorDrawnBound(webCohortCount, current);
   let presence = fromPresence;
   let k = 1;
 
-  function retarget(t: number, newTarget: number): boolean {
-    const nextTarget = Math.max(0, Math.min(capacity, Math.floor(newTarget)));
-    if (nextTarget === targetCount) return false;
+  function retargetStep(t: number, next: ImpostorStepTarget): boolean {
+    validateStepTarget(next, webCohortCount, capacity);
+    if (sameImpostorStepTarget(next, current)) return false;
 
     const prevK = settled ? 1 : clamp01((t - changeT) / fadeDurationS);
-    const activeCount = Math.min(capacity, Math.max(drawnCount, targetCount));
+    const activeCount = Math.min(capacity, Math.max(drawnCount, impostorDrawnBound(webCohortCount, current)));
 
-    captureImpostorFromAlpha(fromAlpha, prevK, targetCount, activeCount);
+    captureImpostorStepAlpha(fromAlpha, prevK, webCohortCount, current, activeCount);
 
     fromPresence = computeTierPresence(fromPresence, targetPresence, prevK);
-    targetPresence = nextTarget > 0 ? 1 : 0;
-    drawnCount = Math.max(drawnCount, nextTarget);
-    targetCount = nextTarget;
+    targetPresence = presenceOfTarget(next);
+    drawnCount = Math.max(drawnCount, impostorDrawnBound(webCohortCount, next));
+    current = { webCount: next.webCount, tourCount: next.tourCount };
     changeT = t;
     settled = false;
     k = 0;
@@ -273,11 +356,16 @@ export function createImpostorTierTransition(
     return true;
   }
 
+  function retarget(t: number, newTargetCount: number): boolean {
+    const rows = Math.max(0, Math.min(capacity, Math.floor(newTargetCount)));
+    return retargetStep(t, impostorPrefixTarget(rows, webCohortCount));
+  }
+
   function evaluate(t: number): ImpostorTierTransitionState {
     if (settled) {
       k = 1;
       presence = targetPresence;
-      drawnCount = targetCount;
+      drawnCount = impostorDrawnBound(webCohortCount, current);
       return tracker;
     }
     k = clamp01((t - changeT) / fadeDurationS);
@@ -285,22 +373,23 @@ export function createImpostorTierTransition(
       settled = true;
       k = 1;
       presence = targetPresence;
-      drawnCount = targetCount;
+      drawnCount = impostorDrawnBound(webCohortCount, current);
     } else {
       presence = computeTierPresence(fromPresence, targetPresence, k);
-      drawnCount = Math.max(drawnCount, targetCount);
+      drawnCount = Math.max(drawnCount, impostorDrawnBound(webCohortCount, current));
     }
     return tracker;
   }
 
   function instanceAlpha(i: number): number {
     if (i < 0 || i >= capacity) return 0;
-    return computeInstanceAlpha(fromAlpha[i]!, i, targetCount, k);
+    return computeImpostorStepAlpha(fromAlpha[i]!, i, webCohortCount, current, k);
   }
 
   const tracker: ImpostorTierTransition = {
     fromAlpha,
-    get targetCount() { return targetCount; },
+    get targetCount() { return current.webCount + current.tourCount; },
+    get target() { return current; },
     get fromPresence() { return fromPresence; },
     get targetPresence() { return targetPresence; },
     get changeT() { return changeT; },
@@ -309,6 +398,7 @@ export function createImpostorTierTransition(
     get presence() { return presence; },
     get k() { return k; },
     retarget,
+    retargetStep,
     evaluate,
     instanceAlpha,
   };

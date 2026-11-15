@@ -40,7 +40,7 @@ import type { SkyriverDistrictHazeEvidence } from './render/atmosphere';
 import { TRAFFIC_QUALITY_TIERS, TRAFFIC_TICK_RATE_HZ, createSkyriverTraffic } from './render/traffic';
 import { deriveImpostorAttributes, impostorFlow, impostorPosition } from './render/trafficStreams';
 import { TRAFFIC_WEB_SOURCE_COUNT } from './render/trafficWebs';
-import type { SkyriverTraffic, SkyriverTrafficOptions, TrafficQuality } from './render/trafficTypes';
+import type { SkyriverTraffic, SkyriverTrafficOptions, TrafficImpostorRows, TrafficQuality } from './render/trafficTypes';
 import { createSkyriverShuttle, type SkyriverShuttleTrafficLamps } from './render/shuttle';
 import { createSkyriverShieldPulse, type SkyriverShieldPulse } from './render/shieldPulse';
 import {
@@ -323,6 +323,8 @@ export interface SkyriverQualityStepSpec {
   readonly thrusterBudget: number;
   readonly impostors: number;
   readonly totalImpostors: number;
+  /** Tour rows present this step. The web rows are totalImpostors minus CPU twins minus this count. */
+  readonly tourImpostors: number;
   readonly dofMode: SkyriverDofMode;
   /** District detail window: load radius in metres, row density (0..1), and row capacity. */
   readonly detailRadiusM: number;
@@ -344,6 +346,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     thrusterBudget: 500,
     impostors: 60000,
     totalImpostors: 60000,
+    tourImpostors: 8000,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -359,6 +362,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     thrusterBudget: 750,
     impostors: 75000,
     totalImpostors: 75000,
+    tourImpostors: 10000,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -374,6 +378,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     thrusterBudget: 1200,
     impostors: 90000,
     totalImpostors: 90000,
+    tourImpostors: 12000,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -389,6 +394,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     thrusterBudget: 1500,
     impostors: 100000,
     totalImpostors: 100000,
+    tourImpostors: 15000,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -404,6 +410,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     thrusterBudget: 1800,
     impostors: 106000,
     totalImpostors: 106000,
+    tourImpostors: 17600,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -419,6 +426,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     thrusterBudget: 2400,
     impostors: 106000,
     totalImpostors: 106000,
+    tourImpostors: 17600,
     dofMode: 'fused',
     rainStreaks: true,
   },
@@ -437,6 +445,7 @@ export function trafficQualityForStep(step: SkyriverQualityStepSpec): TrafficQua
     trails: base.trails,
     impostors: step.impostors,
     totalImpostors: step.totalImpostors,
+    tourImpostors: step.tourImpostors,
   };
 }
 
@@ -882,6 +891,8 @@ export interface SkyriverAppStats {
   readonly estimatedVblankMs: number;
   /** District detail window: active and pending cells, rows in use, capacity, overflow, radius, density. */
   readonly districtDetail: DetailWindowStats;
+  /** Impostor rows of the current step: web and tour presence, their targets, and the drawn count. */
+  readonly impostorRows: TrafficImpostorRows;
 }
 
 export interface SkyriverCameraFraming {
@@ -2412,6 +2423,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         frameBudgetMs: tiers.frameBudgetMs,
         estimatedVblankMs: tiers.estimatedVblankMs,
         districtDetail: debug.districtDetail,
+        impostorRows: trafficStats.impostorRows,
       };
     },
 

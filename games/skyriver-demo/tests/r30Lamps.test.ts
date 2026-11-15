@@ -262,7 +262,10 @@ describe('R30 independent fixed lamp groups', () => {
       expect(geometry.instanceCount).toBe(prefix + 1); expect(actual.stats().impostors).toBe(prefix + 1);
       expect(geometry.getIndex()!.count / 3 * geometry.instanceCount).toBe(4 * (prefix + 1));
       expect(shader.vertexShader).toMatch(/float\s+localID\s*=\s*float\(\s*gl_InstanceID\s*\)\s*-\s*uCpuTwinCount/);
-      expect(shader.vertexShader).toMatch(/float\s+toAlpha\s*=\s*localID\s*<\s*uTargetCount/);
+      // T8e: the alpha rule has two cohorts. Web rows are present below uTargetCount - uTourTarget and
+      // tour rows below uTourTarget, so the old single-prefix line became the rowPresent pair.
+      expect(shader.vertexShader).toMatch(/bool\s+rowPresent\s*=\s*localID\s*<\s*uWebCohortCount\s*\?\s*localID\s*<\s*uTargetCount\s*-\s*uTourTarget\s*:\s*localID\s*-\s*uWebCohortCount\s*<\s*uTourTarget/);
+      expect(shader.vertexShader).toMatch(/float\s+toAlpha\s*=\s*rowPresent\s*\?\s*1\.0\s*:\s*0\.0/);
       const twins = geometry.getAttribute('aTwinState');
       for (let car = 0; car < prefix; car += 1) {
         expect(twins.getW(car)).toBe(car);

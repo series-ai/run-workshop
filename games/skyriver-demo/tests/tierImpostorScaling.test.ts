@@ -122,7 +122,11 @@ describe('tierImpostorScaling (Task T3)', () => {
         t += 1.3;
         traffic.setEvasion(idlePlayerEvasion(), ambientForecast, t);
         traffic.update({ tick: Math.floor(t * 30), alpha: 0 }, dummyCam);
-        expect(geom.instanceCount).toBe(step.totalImpostors);
+        // T8e: the draw covers the highest present row. The web block (86,000 rows) comes first, so a
+        // step with tour rows draws all of it: 2,400 CPU twins + 86,000 web + the step's tour rows.
+        // Before T8e this pin was step.totalImpostors (60,000 at low, 75,000 at low-plus, 90,000 at
+        // medium, 100,000 at medium-high). Only the steps below 106,000 change; high steps are unchanged.
+        expect(geom.instanceCount).toBe(2400 + 86000 + step.tourImpostors);
       }
 
       traffic.setImpostorCount(120000);

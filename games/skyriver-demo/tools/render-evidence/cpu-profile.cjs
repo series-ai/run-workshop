@@ -1,6 +1,6 @@
 'use strict';
 
-// CPU profile of the Skyriver avenue start at the High tier, on an unminified build.
+// CPU profile of the Skyriver avenue start at one quality tier (--tier, default high), on an unminified build.
 // It opens the game, waits for the first frame and then for the warm-up. It records a CPU profile of
 // the page main thread for the measurement window with the Chrome DevTools Protocol. It counts frames
 // in the same window. It writes the raw profile, a JSON summary and a Markdown summary to a new run
@@ -8,7 +8,7 @@
 // The URL and the settings are constants below. --out is required and must lie inside the repository
 // of this checkout. Every write must lie inside --out. Set PLAYWRIGHT_MODULE to choose Playwright; when
 // it is unset, the module `playwright` is resolved normally. A bad flag or path exits with code 2.
-// Usage: node tools/render-evidence/cpu-profile.cjs --out <dir> [--profile-build <dir>]
+// Usage: node tools/render-evidence/cpu-profile.cjs --out <dir> [--profile-build <dir>] [--tier low|medium|high]
 // --profile-build is the folder of the served build that has source maps. Default: the project's
 // .plans/skyriver-full-city/evidence/t2d/profile-build.
 
@@ -23,9 +23,12 @@ const ROOT = path.resolve(__dirname, '../..');
 // Default folder of the served build with source maps. It is relative to the project, never absolute.
 const DEFAULT_PROFILE_BUILD = path.join(ROOT, '.plans/skyriver-full-city/evidence/t2d/profile-build');
 const PLAYWRIGHT_ENV = 'PLAYWRIGHT_MODULE';
-const FLAG_NAMES = ['out', 'profile-build'];
+const FLAG_NAMES = ['out', 'profile-build', 'tier'];
+const TIERS = ['low', 'medium', 'high'];
+const DEFAULT_TIER = 'high';
 const PROFILE_ORIGIN = 'http://localhost:4313/';
-const GAME_URL = `${PROFILE_ORIGIN}?frametime=1&tier=high`;
+// The game reads the tier from this URL parameter and keeps it pinned (src/main.ts, resolveInitialTier).
+const gameUrl = (tier) => `${PROFILE_ORIGIN}?frametime=1&tier=${tier}`;
 const SAMPLING_INTERVAL_US = 200;
 const WARMUP_S = 8;
 const MEASURE_S = 15;
@@ -75,7 +78,9 @@ function parseArgs(argv) {
     throw new CpuProfileError(2, `CPU_PROFILE_PATH_OUTSIDE_REPO: --out ${outRoot} is not inside the repository ${repo}`);
   }
   const profileBuild = flags['profile-build'] === undefined ? DEFAULT_PROFILE_BUILD : path.resolve(flags['profile-build']);
-  return { outRoot, profileBuild };
+  const tier = flags.tier === undefined ? DEFAULT_TIER : flags.tier;
+  if (!TIERS.includes(tier)) throw usage(`flag --tier must be one of ${TIERS.join(', ')}, got "${tier}"`);
+  return { outRoot, profileBuild, tier };
 }
 
 // Loads Playwright from PLAYWRIGHT_MODULE, or from normal module resolution when that variable is unset.
@@ -345,7 +350,7 @@ function fmt(value, digits = 2) {
 function summaryMarkdown(doc) {
   const lines = [];
   lines.push(`# CPU profile, run ${doc.run}`, '');
-  lines.push(`Build: unminified, source maps on, served from ${doc.url}. Tier pinned at High, frametime timeline on, GPU timer installed as in the tour tool.`);
+  lines.push(`Build: unminified, source maps on, served from ${doc.url}. Tier pinned at ${doc.tier}, frametime timeline on, GPU timer installed as in the tour tool.`);
   lines.push(`Warm-up ${doc.warmupS} s, profile window ${doc.measureS} s, sampling interval requested ${doc.samplingIntervalUs} µs (measured average ${fmt(doc.profile.averageIntervalUs, 1)} µs).`);
   lines.push(`Load (1 min, 5 min, 15 min): ${doc.loadBefore.map((v) => v.toFixed(2)).join(' / ')} before the window, ${doc.loadAfter.map((v) => v.toFixed(2)).join(' / ')} after it.`, '');
   lines.push('## Totals', '');
@@ -427,7 +432,7 @@ async function main() {
         route.fulfill({ status: 200, contentType: 'text/javascript', body: shim }),
       );
       const bootStart = Date.now();
-      await page.goto(GAME_URL, { waitUntil: 'load', timeout: BOOT_TIMEOUT_MS });
+      await page.goto(gameUrl(opts.tier), { waitUntil: 'load', timeout: BOOT_TIMEOUT_MS });
       const bootResult = await boot(page);
       if (bootResult.failed !== undefined) throw new Error(`CPU_PROFILE_BOOT_FAILED: ${bootResult.failed}`);
       const bootWallMs = Date.now() - bootStart;
@@ -465,7 +470,8 @@ async function main() {
         schema: 'cpu-profile/1',
         run: path.basename(runDir),
         date: new Date().toISOString(),
-        url: GAME_URL,
+        url: gameUrl(opts.tier),
+        tier: opts.tier,
         gitHeadOfScriptTree: gitHead(ROOT),
         bootWallMs,
         warmupS: WARMUP_S,

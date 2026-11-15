@@ -173,7 +173,7 @@ import {
   TRAFFIC_TRAIL_TAIL_FADE_EXPONENT,
   TRAFFIC_TRAIL_WARM_FACING_BAND,
 } from './trafficAppearance';
-import { TRAFFIC_TICK_RATE_HZ, type TrafficCpuTwinEvidence } from './trafficTypes';
+import { TRAFFIC_TICK_RATE_HZ, type TrafficCpuTwinEvidence, type TrafficImpostorRows } from './trafficTypes';
 import {
   createImpostorTierTransition,
   HULL_DRAW_DISTANCE_M,
@@ -181,9 +181,14 @@ import {
   IMPOSTOR_LIGHT_HANDOVER_BAND_M,
   IMPOSTOR_SUPPORT_TAPER_BAND,
   IMPOSTOR_TIER_FADE_S,
+  impostorDrawnBound,
+  impostorPrefixTarget,
+  impostorRowPresent,
+  sameImpostorStepTarget,
   trafficHullVisibility,
   trafficSameCarShares,
   writeSameCarLightLod,
+  type ImpostorStepTarget,
   type SameCarLightLod,
   type SameCarShares,
 } from './lightHandover';
@@ -2012,7 +2017,9 @@ uniform float uCssPixelAngle;
 uniform vec2 uFarFalloff;    // brightness fades over [x, y] metres from the camera
 uniform float uFadeFrom;     // kept for legacy / probe compatibility
 uniform float uFadeK;        // tier crossfade progress 0..1
-uniform float uTargetCount;  // target instance count for current transition
+uniform float uTargetCount;  // present independent rows (web plus tour): the count older tiers used
+uniform float uTourTarget;   // tour rows present: the first uTourTarget rows of the tour block
+uniform float uWebCohortCount; // rows from this index on are tour rows
 uniform float uCpuTwinCount;
 
 varying vec2 vCoreUv;
@@ -2302,7 +2309,9 @@ void main() {
     }
   } else {
     float localID = float( gl_InstanceID ) - uCpuTwinCount;
-    float toAlpha = localID < uTargetCount ? 1.0 : 0.0;
+    // Same rule as impostorRowPresent (lightHandover.ts). Web rows lead; tour rows follow.
+    bool rowPresent = localID < uWebCohortCount ? localID < uTargetCount - uTourTarget : localID - uWebCohortCount < uTourTarget;
+    float toAlpha = rowPresent ? 1.0 : 0.0;
     float tierPresence = mix( aFromAlpha, toAlpha, uFadeK );
     float farBrightness = 1.0 - smoothstep( uFarFalloff.x, uFarFalloff.y, dist );
     if ( hasNearPose ) {
@@ -3326,6 +3335,8 @@ if (vTrafficGlass > 0.5) {
       uFadeFrom: { value: 0 },
       uFadeK: { value: 1 },
       uTargetCount: { value: 0 },
+      uTourTarget: { value: 0 },
+      uWebCohortCount: { value: webCohortCount },
       uCpuTwinCount: { value: cpuTwinCount },
       // Dim on purpose: tens of thousands of sub-pixel dots must integrate into the haze as light-river
       // texture, not bloom the sky into foam (the R12 sign-core lesson). Tuned in the R18 bloom A/B.
@@ -3356,41 +3367,55 @@ if (vTrafficGlass > 0.5) {
     0,
     IMPOSTOR_FADE_S,
     impostorFromAlphaArray.subarray(cpuTwinCount),
+    webCohortCount,
   );
   let impostorTier = 0;
   let totalImpostorTier: number | undefined = options.quality.totalImpostors;
+  let tourImpostorTier: number | undefined = options.quality.tourImpostors;
   let impostorOverride: number | null = null;
   let impostorPending = false;
-  let pendingTarget = 0;
+  let pendingTarget: ImpostorStepTarget = { webCount: 0, tourCount: 0 };
   /**
    * 0..1: how far the CPU cars' far lights have handed over to the impostors. Follows the impostor
    * crossfade on a tier change (on/off), so the far lights never switch in one frame.
    */
   let impostorPresence = 0;
   /**
-   * The independent target for a requested impostor count: the permanent web cohort plus the tour
-   * cohort's own tier budget. The web prefix is inside every target, so the permanent cohort never
-   * fades out and the tour cohort's recorded per-tier counts are unchanged.
+   * The target for a requested impostor count (the override, or the tier's single count). The web
+   * cohort is fully present in this target. The tour cohort keeps a prefix of its block: the count
+   * minus the CPU twins, or the count itself when it is below the twin count. The tour prefix is
+   * capped at the tour capacity.
    */
-  function independentBudgetOf(count: number): number {
+  function independentBudgetOf(count: number): ImpostorStepTarget {
     const tour = count >= cpuTwinCount
       ? Math.min(tourCapacity, count - cpuTwinCount)
       : Math.min(tourCapacity, Math.max(0, count));
-    return webCohortCount + tour;
+    return { webCount: webCohortCount, tourCount: tour };
+  }
+  /**
+   * The target of a quality step with a total instance count. When the step gives its tour count,
+   * the tour rows are that count and the web rows are the rest of the total (validated in setQuality).
+   * Without a tour count, the total is one prefix of the block: web rows first, then tour rows.
+   */
+  function stepTargetOfTotal(total: number): ImpostorStepTarget {
+    if (tourImpostorTier !== undefined) {
+      return { webCount: Math.floor(total) - cpuTwinCount - tourImpostorTier, tourCount: tourImpostorTier };
+    }
+    const rows = Math.max(0, Math.min(independentCapacity, Math.floor(total) - cpuTwinCount));
+    return impostorPrefixTarget(rows, webCohortCount);
   }
   function retargetImpostors(): void {
-    let target: number;
+    let target: ImpostorStepTarget;
     if (impostorOverride === null && totalImpostorTier !== undefined) {
-      target = Math.max(0, Math.min(independentCapacity, Math.floor(totalImpostorTier) - cpuTwinCount));
+      target = stepTargetOfTotal(totalImpostorTier);
     } else {
-      const requested = impostorOverride ?? impostorTier;
-      target = independentBudgetOf(requested);
+      target = independentBudgetOf(impostorOverride ?? impostorTier);
     }
-    if (target === impostorTransition.targetCount) {
+    if (sameImpostorStepTarget(target, impostorTransition.target)) {
       impostorPending = false;
       return;
     }
-    if (target === pendingTarget && impostorPending) return;
+    if (impostorPending && sameImpostorStepTarget(target, pendingTarget)) return;
     pendingTarget = target;
     impostorPending = true;
   }
@@ -3400,7 +3425,7 @@ if (vTrafficGlass > 0.5) {
   }
   function applyImpostors(t: number): void {
     if (impostorPending) {
-      if (impostorTransition.retarget(t, pendingTarget)) impostorFromAlphaAttr.needsUpdate = true;
+      if (impostorTransition.retargetStep(t, pendingTarget)) impostorFromAlphaAttr.needsUpdate = true;
       impostorPending = false;
     }
     const state = impostorTransition.evaluate(t);
@@ -3408,6 +3433,7 @@ if (vTrafficGlass > 0.5) {
     u.uTime!.value = t;
     u.uFadeK!.value = state.k;
     u.uTargetCount!.value = state.targetCount;
+    u.uTourTarget!.value = state.target.tourCount;
     u.uFadeFrom!.value = state.targetCount;
     impostorGeometry.instanceCount = canonicalForecast?.isolatedSourceId === undefined
       ? cpuTwinCount + state.drawnCount : cpuTwinCount;
@@ -4397,6 +4423,15 @@ if (vTrafficGlass > 0.5) {
     requestedPrefix = quality.carCount;
     impostorTier = quality.impostors;
     totalImpostorTier = quality.totalImpostors;
+    tourImpostorTier = quality.tourImpostors;
+    if (tourImpostorTier !== undefined) {
+      // The web rows are the total minus the CPU twins minus the tour rows. Both cohorts must fit.
+      const webRows = (totalImpostorTier ?? 0) - cpuTwinCount - tourImpostorTier;
+      if (totalImpostorTier === undefined || !Number.isInteger(tourImpostorTier) || tourImpostorTier < 0
+        || tourImpostorTier > tourCapacity || webRows < 0 || webRows > webCohortCount) {
+        fail('SKYRIVER_TRAFFIC_TIER_TOUR_IMPOSTORS_INVALID');
+      }
+    }
     retargetImpostors();
     if (quality.trails !== trailTo) {
       trailFrom = trailTo;
@@ -5203,6 +5238,7 @@ if (vTrafficGlass > 0.5) {
       triangles += trianglesPerArchetype[archetype] * groupActive[archetype];
     }
     triangles += streaksUsed * 20 + impostorGeometry.instanceCount * 4;
+    const target = impostorTransition.target;
     return {
       activeCars,
       activeThrusters: streaksUsed,
@@ -5211,6 +5247,13 @@ if (vTrafficGlass > 0.5) {
       trianglesPerArchetype,
       trianglesDrawn: triangles,
       glowRadiusM: 0,
+      impostorRows: {
+        webPresent: target.webCount,
+        tourPresent: target.tourCount,
+        webTarget: target.webCount,
+        tourTarget: target.tourCount,
+        drawn: impostorGeometry.instanceCount - cpuTwinCount,
+      },
     };
   }
 
@@ -5599,7 +5642,7 @@ if (vTrafficGlass > 0.5) {
     if (canonicalForecast?.isolatedSourceId !== undefined) return;
     markFarWarpSegments(camX, camZ);
     const k = impostorMaterial.uniforms.uFadeK!.value as number;
-    const target = impostorMaterial.uniforms.uTargetCount!.value as number;
+    const target = impostorTransition.target;
     // Camera-local admission of the web cohort. The index lists a curve in every cell its own
     // bounding sphere touches, so the cells around the camera hold every curve within hull range.
     if (webCohortCount > 0) {
@@ -5629,7 +5672,7 @@ if (vTrafficGlass > 0.5) {
               for (let entry = webCarStart[curve]!; entry < last; entry += 1) {
                 const i = webCarRows[entry]!;
                 if (i >= count) continue;
-                const presence = impostorFromAlphaArray[cpuTwinCount + i]! * (1 - k) + (i < target ? k : 0);
+                const presence = impostorFromAlphaArray[cpuTwinCount + i]! * (1 - k) + (impostorRowPresent(i, webCohortCount, target) ? k : 0);
                 if (presence <= 0) continue;
                 uploadIndependentHull(i, t, camX, camY, camZ, presence);
               }
@@ -5641,13 +5684,13 @@ if (vTrafficGlass > 0.5) {
     interaction.forEachActive((id) => {
       const i = id - cpuTwinCount;
       if (i < 0 || i >= count || independentEvaluated[i] === 1) return;
-      const presence = impostorFromAlphaArray[id]! * (1 - k) + (i < target ? k : 0);
+      const presence = impostorFromAlphaArray[id]! * (1 - k) + (impostorRowPresent(i, webCohortCount, target) ? k : 0);
       uploadIndependentHull(i, t, camX, camY, camZ, presence);
     });
     for (let i = webCohortCount; i < count; i += 1) {
       if (independentEvaluated[i] === 1) continue;
       const path = independentAttrs.streamArcPhaseSeed[i * 4]!;
-      const presence = impostorFromAlphaArray[cpuTwinCount + i]! * (1 - k) + (i < target ? k : 0);
+      const presence = impostorFromAlphaArray[cpuTwinCount + i]! * (1 - k) + (impostorRowPresent(i, webCohortCount, target) ? k : 0);
       if (presence <= 0) continue;
       if (path < IMPOSTOR_PATHS.length) {
         // Altitude prefilter, exact. With canonical evasion, consider() does nothing, and a source
@@ -5709,7 +5752,7 @@ if (vTrafficGlass > 0.5) {
       admissionRetryAtS: null, prospectiveVisibility: hull, envelopeOutside: independentOutside[i] === 1,
       envelopeRadiusM: 0, sourceSignedSpeedMps: direction * independentAttrs.flow[i * 4 + 1]!,
       poseTimeS: currentSourceTimeS, poseEvaluated: true, prospectiveHullMatrix: matrix,
-      drawn: slot >= 0, requested: i < impostorTransition.targetCount, admitted: total > 0,
+      drawn: slot >= 0, requested: impostorRowPresent(i, webCohortCount, impostorTransition.target), admitted: total > 0,
       hullMeshName: slot >= 0 ? meshes[profile]!.name : null, hullSlot: slot, streakSlot: independentStreakSlots[i]!,
       position: [matrix[12]!, matrix[13]!, matrix[14]!], physicalScale: (independentAttrs.appearance[i]! - profile) * 8,
       profileIndex: profile, visibility: hull, lampFade: total, sourceStream: independentAttrs.streamArcPhaseSeed[i * 4]!,

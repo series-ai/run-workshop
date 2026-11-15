@@ -52,6 +52,26 @@ export interface TrafficQuality {
    * matches totalImpostors, preserving the 106,000 maximum capacity without WebGL reallocations.
    */
   readonly totalImpostors?: number;
+  /**
+   * Tour rows present this step: the first rows of the tour block. The web rows present are
+   * totalImpostors minus the CPU twins minus this count. Requires totalImpostors. Absent: the total is
+   * one prefix of the block, web rows first (the earlier rule).
+   */
+  readonly tourImpostors?: number;
+}
+
+/**
+ * Impostor rows of the current quality step. The step keeps `webPresent` web rows and `tourPresent`
+ * tour rows, the rows its targets name. The fade changes alpha, not membership, so the present
+ * counts equal the targets. `drawn` is the independent rows the draw covers, which reaches the
+ * highest present row.
+ */
+export interface TrafficImpostorRows {
+  readonly webPresent: number;
+  readonly tourPresent: number;
+  readonly webTarget: number;
+  readonly tourTarget: number;
+  readonly drawn: number;
 }
 
 export type TrafficTrailMode = 'all' | 'streams' | 'near';
@@ -138,6 +158,8 @@ export interface TrafficStats {
   readonly trianglesDrawn: number;
   /** Retired with the T4 glow selection controller; always 0 since T6R (every car is lit). */
   readonly glowRadiusM: number;
+  /** Impostor rows of the current step: web and tour presence, both targets, and the drawn count. */
+  readonly impostorRows: TrafficImpostorRows;
 }
 
 /** Nearest passing vehicle relative to the shuttle anchor, for Doppler audio and wake feedback. */
