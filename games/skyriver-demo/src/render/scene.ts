@@ -60,6 +60,7 @@ import {
   setSkyriverFogBypass,
   skyriverBeamRecord,
   skyriverFogBypassed,
+  type SkyriverDistrictAirStats,
 } from './atmosphere';
 import {
   SkyriverCity,
@@ -563,6 +564,8 @@ export interface SkyriverRenderDebug {
   readonly tier: SkyriverQualityTier;
   /** The district detail window: cells, rows, capacity, overflow, radius and density. */
   readonly districtDetail: DetailWindowStats;
+  /** T5e: the district air the atmosphere last bound, with its target and ease. */
+  readonly districtAir: SkyriverDistrictAirStats;
 }
 
 /**
@@ -1337,6 +1340,8 @@ export class SkyriverScene {
 
     const prepStart = timingEnabled ? performance.now() : 0;
     this.atmosphere.update(frame);
+    // T5e: the district smog strength. The batch is the scene's, so the scene carries the value over.
+    this.smog.setAirScale(this.atmosphere.airSmogScale());
     this.city.update(frame);
     this.holograms.update(frame);
     this.transit.update(frame.time);
@@ -1671,6 +1676,7 @@ export class SkyriverScene {
       pixelRatio: this.renderer.getPixelRatio(),
       tier: this.quality.tier,
       districtDetail: this.districtDetail.stats(),
+      districtAir: atmosphere.districtAir,
     };
   }
 

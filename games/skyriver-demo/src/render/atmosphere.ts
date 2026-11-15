@@ -55,6 +55,15 @@ import {
 } from './depthFade';
 import { skyriverDeclareStageRole } from './stageRoles';
 import {
+  DISTRICT_AIR_EASE_TIME_S,
+  districtAirAt,
+  easeToward,
+  mixDistrictAir,
+  type DistrictAir,
+  type DistrictAirSample,
+  type DistrictAirTint,
+} from '../world/districtAir';
+import {
   SKYRIVER_BEAM_OPTICS_GLSL,
   SKYRIVER_VOLUME_DENSITY_GLSL,
 } from './volumetricLight';
@@ -154,6 +163,18 @@ export const SKYRIVER_FOG_DITHER_LEVELS = 255;
  * so the evidence cannot keep reporting a weight the shader no longer applies.
  */
 export const SKYRIVER_FOG_REGION_TINT_WEIGHT = 0.12;
+
+/**
+ * The low fog deck gain of the analytic fog: the `0.45` the fog chunk used before T5e made it a
+ * uniform. The district air multiplies it (`uSkyFogDeckGain`).
+ */
+export const SKYRIVER_FOG_DECK_GAIN = 0.45;
+
+/**
+ * T5e: a camera that moves further than this in one update is a jump (a teleport, a view change),
+ * not a flight. The district air snaps to its target then, instead of easing across the jump.
+ */
+export const SKYRIVER_DISTRICT_AIR_SNAP_M = 250;
 
 function fogSmoothstep(edge0: number, edge1: number, value: number): number {
   const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
@@ -275,8 +296,22 @@ const FOG_PARS_FRAGMENT = /* glsl */ `
   uniform vec3 uSkyFogRegionTint;
   uniform float uSkyFogBypass;
   uniform vec3 uSkyFogBridgeHorizon;
+  uniform float uSkyFogDeckGain;
+  uniform vec3 uSkyFogAirTint;
   varying float vFogDepth;
   varying float vSkyFogHeight;
+
+  /**
+   * T5e: the district air tints a colour by per-channel multipliers. The luminance is rescaled to
+   * the input luminance, so the tint moves the chromaticity only. A tint of exactly 1 returns the
+   * colour unchanged.
+   */
+  vec3 skyriverAirTinted( vec3 colour, vec3 tint ) {
+    vec3 tinted = colour * tint;
+    float yTinted = dot( tinted, vec3( 0.2126, 0.7152, 0.0722 ) );
+    float yColour = dot( colour, vec3( 0.2126, 0.7152, 0.0722 ) );
+    return yTinted > 1e-6 ? tinted * ( yColour / yTinted ) : colour;
+  }
 
   /**
    * R23: 0 while the analytic haze applies, 1 while the physical volume owns absorption.
@@ -305,7 +340,7 @@ const FOG_PARS_FRAGMENT = /* glsl */ `
     // rooms carry down into them as a field of distant warm lights.
     density *= 1.0 - 0.45 * skyriverFogDeep();
     // R12: a thick warm smog layer over the grime and the deck.
-    density *= 1.0 + 0.45 * ( 1.0 - smoothstep( 120.0, 600.0, vSkyFogHeight ) ) * ( 1.0 - skyriverFogDeep() );
+    density *= 1.0 + uSkyFogDeckGain * ( 1.0 - smoothstep( 120.0, 600.0, vSkyFogHeight ) ) * ( 1.0 - skyriverFogDeep() );
     // The one gate: at bypass the shared analytic haze contributes nothing, in this single place,
     // so the opaque mix, the landmark wash's penetration term and every other reader agree.
     float depthClosure = smoothstep( ${SKYRIVER_ATMOSPHERE.sightlineStartM.toFixed(1)}, ${SKYRIVER_ATMOSPHERE.sightlineEndM.toFixed(1)}, vFogDepth );
@@ -341,6 +376,7 @@ const FOG_PARS_FRAGMENT = /* glsl */ `
     // 'distance' the operator read (same luminance, no hue).
     color += vec3( 0.0083, 0.0079, 0.0086 ) * exp( - max( h - 40.0, 0.0 ) / 220.0 ) * ( 1.0 - skyriverFogDeep() * 0.6 );
     color = mix( color, uSkyFogColorDeep, skyriverFogDeep() );
+    color = skyriverAirTinted( color, uSkyFogAirTint );
     return color * mix( vec3( 1.0 ), uSkyFogRegionTint, ${skyriverGlslFloat(SKYRIVER_FOG_REGION_TINT_WEIGHT)} * uSkyFogMurkAllowed );
   }
   // The extra city layer takes its color from the horizon haze.
@@ -348,6 +384,7 @@ const FOG_PARS_FRAGMENT = /* glsl */ `
     float depth = 1.0 - exp( - max( vFogDepth, 0.0 ) * uSkyFogDensityHigh );
     float grade = mix( 0.65, 1.0, skyriverFogGrade() );
     vec3 color = mix( uSkyFogColorDeep, uSkyFogBridgeHorizon, ( 0.24 + 0.5 * depth ) * grade );
+    color = skyriverAirTinted( color, uSkyFogAirTint );
     return color * mix( vec3( 1.0 ), uSkyFogRegionTint, ${skyriverGlslFloat(SKYRIVER_FOG_REGION_TINT_WEIGHT)} * uSkyFogMurkAllowed );
   }
   float skyriverFogInterleavedGradient( vec2 pixel ) {
@@ -424,6 +461,10 @@ const fogExtraUniforms: Record<string, THREE.IUniform> = {
   uSkyFogMurkAllowed: { value: 1 },
   /** R23 opaque-stage analytic bypass. See `skyriverFogBypassGate` in the fog chunk. */
   uSkyFogBypass: { value: 0 },
+  /** T5e: linear RGB multiplier on the fog colour and the sky. (1, 1, 1) is the avenue air. */
+  uSkyFogAirTint: { value: new THREE.Color(1, 1, 1) },
+  /** T5e: the low fog deck gain. SKYRIVER_FOG_DECK_GAIN is the avenue air. */
+  uSkyFogDeckGain: { value: SKYRIVER_FOG_DECK_GAIN },
 };
 
 /**
@@ -970,8 +1011,17 @@ uniform float uSkylineYaw;
 uniform float uSkylineAltitude;
 uniform vec3 uSkyFogRegionTint;
 uniform float uSkyFogMurkAllowed;
+uniform vec3 uSkyFogAirTint;
 
 varying vec3 vSkyWorld;
+
+// T5e: the same luminance-keeping air tint as the fog chunk (see skyriverAirTinted there).
+vec3 skyriverAirTinted( vec3 colour, vec3 tint ) {
+  vec3 tinted = colour * tint;
+  float yTinted = dot( tinted, vec3( 0.2126, 0.7152, 0.0722 ) );
+  float yColour = dot( colour, vec3( 0.2126, 0.7152, 0.0722 ) );
+  return yTinted > 1e-6 ? tinted * ( yColour / yTinted ) : colour;
+}
 
 ${SKYRIVER_OUTPUT_PARS_GLSL}
 ${SKYRIVER_HASH_GLSL}
@@ -1060,6 +1110,8 @@ void main() {
     color = mix( color, silhouette, coverage * base * mix( 0.68, 0.78, nearBand ) );
   }
 
+  // T5e: the district air tints the whole sky, the far silhouettes included, at the air's luminance.
+  color = skyriverAirTinted( color, uSkyFogAirTint );
   gl_FragColor = vec4( max( color, vec3( 0.0 ) ), 1.0 );
 
   #include <tonemapping_fragment>
@@ -1198,7 +1250,41 @@ export interface SkyriverAtmosphereStats {
   readonly meshes: number;
   readonly drawCalls: number;
   readonly drawCallBudget: number;
+  readonly districtAir: SkyriverDistrictAirStats;
 }
+
+/**
+ * T5e: the district air the atmosphere last wrote. `target` is what `districtAirAt` gave at the
+ * camera. `eased` is the district air after the ease. `bound` is the air the shared uniforms carry:
+ * the eased district air mixed with the avenue air by the eased `urbanWeight`.
+ */
+export interface SkyriverDistrictAirStats {
+  readonly colourOn: boolean;
+  readonly camera: readonly [number, number];
+  readonly snaps: number;
+  readonly snapDistanceM: number;
+  readonly easeTimeS: number;
+  readonly target: DistrictAirSample;
+  readonly eased: DistrictAirSample;
+  readonly bound: {
+    readonly fogTintRgb: DistrictAirTint;
+    readonly fogDeckGain: number;
+    readonly smogScale: number;
+    readonly urbanWeight: number;
+    /** The value written to `uSkyFogDeckGain`: SKYRIVER_FOG_DECK_GAIN x bound.fogDeckGain. */
+    readonly deckUniform: number;
+  };
+}
+
+/** The avenue air: today's values. (1, 1, 1) tint, deck and smog multipliers 1, no urban weight. */
+const AVENUE_AIR_SAMPLE: DistrictAirSample = Object.freeze({
+  fogTintRgb: Object.freeze([1, 1, 1]) as DistrictAirTint,
+  fogDeckGain: 1,
+  smogScale: 1,
+  urbanWeight: 0,
+});
+/** Below this distance a settled ease snaps to its target, so the avenue air is exact again. */
+const AIR_SETTLE_EPSILON = 1e-7;
 
 /** The actual bound haze tint and its refresh history, in both colour-switch states. */
 export interface SkyriverDistrictHazeEvidence {
@@ -1309,6 +1395,21 @@ export class SkyriverAtmosphere {
   private fogTintRegion = Number.NaN;
   private fogTintElapsed = 0;
 
+  /** T5e: the district air. Seeded from the layout, eased per update, written to the fog uniforms. */
+  private readonly airSeed: number;
+  private airPrimed = false;
+  private airCameraX = Number.NaN;
+  private airCameraZ = Number.NaN;
+  private airSnaps = 0;
+  private airTarget: DistrictAirSample = AVENUE_AIR_SAMPLE;
+  private airR = 1;
+  private airG = 1;
+  private airB = 1;
+  private airDeck = 1;
+  private airSmog = 1;
+  private airUrban = 0;
+  private airBound: DistrictAir & { readonly urbanWeight: number } = { ...AVENUE_AIR_SAMPLE, fogTintRgb: [1, 1, 1], urbanWeight: 0 };
+
   /** The district palette forms a continuous world-XZ field. Route data serves diagnostics only. */
   private readonly districts: SkyriverDistrictModel;
   /** Each site stores world X, world Z, and its three tint channels. */
@@ -1353,6 +1454,7 @@ export class SkyriverAtmosphere {
     this.districts = deriveSkyriverDistrictModel(layout.seed);
     this.hazeSites = skyriverBuildWorldHazeSites(this.districts);
     this.colourSwitch = colourSwitch;
+    this.airSeed = layout.seed;
     // The first update writes the tint for whichever state the switch starts in, so only a change
     // needs applying here.
     colourSwitch.onChange((allowed) => this.applyDistrictColour(allowed));
@@ -1378,6 +1480,7 @@ export class SkyriverAtmosphere {
         uSkylineAltitude: { value: 0 },
         uSkyFogRegionTint: fogExtraUniforms.uSkyFogRegionTint,
         uSkyFogMurkAllowed: fogExtraUniforms.uSkyFogMurkAllowed,
+        uSkyFogAirTint: fogExtraUniforms.uSkyFogAirTint,
         uTime: { value: 0 },
       },
       side: THREE.BackSide,
@@ -1505,6 +1608,7 @@ export class SkyriverAtmosphere {
       this.updateFogRegionTint(frame.dt, camera.position.z);
       this.writeNeutralHeldTint();
     }
+    this.updateDistrictAir(camera.position.x, camera.position.z, frame.dt);
 
     // One copy, no allocation: the dome is a unit sphere riding the camera.
     this.skyMesh.position.copy(camera.position);
@@ -1739,7 +1843,85 @@ export class SkyriverAtmosphere {
       meshes: 4,
       drawCalls,
       drawCallBudget: SKYRIVER_ATMOSPHERE_DRAW_CALL_BUDGET,
+      districtAir: this.districtAirStats(),
     };
+  }
+
+  /**
+   * T5e: the district air the uniforms carry, for the smog. The smog batch is owned by the scene, so
+   * the scene reads this once per update and writes it to the smog strength.
+   */
+  airSmogScale(): number {
+    return this.airBound.smogScale;
+  }
+
+  /** T5e: the district air the shared fog uniforms carry now, and the target and the ease behind it. */
+  districtAirStats(): SkyriverDistrictAirStats {
+    const bound = this.airBound;
+    return {
+      colourOn: this.colourSwitch.allowed,
+      camera: [this.airCameraX, this.airCameraZ],
+      snaps: this.airSnaps,
+      snapDistanceM: SKYRIVER_DISTRICT_AIR_SNAP_M,
+      easeTimeS: DISTRICT_AIR_EASE_TIME_S,
+      target: this.airTarget,
+      eased: {
+        fogTintRgb: [this.airR, this.airG, this.airB],
+        fogDeckGain: this.airDeck,
+        smogScale: this.airSmog,
+        urbanWeight: this.airUrban,
+      },
+      bound: {
+        fogTintRgb: bound.fogTintRgb,
+        fogDeckGain: bound.fogDeckGain,
+        smogScale: bound.smogScale,
+        urbanWeight: bound.urbanWeight,
+        deckUniform: SKYRIVER_FOG_DECK_GAIN * bound.fogDeckGain,
+      },
+    };
+  }
+
+  /**
+   * T5e. The renderer's air step, once per update. The target is `districtAirAt` at the camera, or the
+   * avenue air while the district colour is off (the R22 A/B). The eased air follows the target with
+   * a 1.5 s time constant. A camera jump of more than SKYRIVER_DISTRICT_AIR_SNAP_M snaps instead, so a
+   * view change is the same frame at any wall-clock pace. The shared uniforms then get the avenue air
+   * mixed with the eased district air by the eased `urbanWeight`.
+   */
+  private updateDistrictAir(x: number, z: number, dtS: number): void {
+    const target = this.colourSwitch.allowed ? districtAirAt(this.airSeed, x, z) : AVENUE_AIR_SAMPLE;
+    const movedM = Math.hypot(x - this.airCameraX, z - this.airCameraZ);
+    const values = [target.fogTintRgb[0], target.fogTintRgb[1], target.fogTintRgb[2], target.fogDeckGain, target.smogScale, target.urbanWeight];
+    if (!this.airPrimed || !(movedM <= SKYRIVER_DISTRICT_AIR_SNAP_M)) {
+      if (this.airPrimed) this.airSnaps += 1;
+      this.airPrimed = true;
+      this.airR = values[0]!;
+      this.airG = values[1]!;
+      this.airB = values[2]!;
+      this.airDeck = values[3]!;
+      this.airSmog = values[4]!;
+      this.airUrban = values[5]!;
+    } else {
+      this.airR = settleAir(easeToward(this.airR, values[0]!, dtS), values[0]!);
+      this.airG = settleAir(easeToward(this.airG, values[1]!, dtS), values[1]!);
+      this.airB = settleAir(easeToward(this.airB, values[2]!, dtS), values[2]!);
+      this.airDeck = settleAir(easeToward(this.airDeck, values[3]!, dtS), values[3]!);
+      this.airSmog = settleAir(easeToward(this.airSmog, values[4]!, dtS), values[4]!);
+      this.airUrban = settleAir(easeToward(this.airUrban, values[5]!, dtS), values[5]!);
+    }
+    this.airCameraX = x;
+    this.airCameraZ = z;
+    this.airTarget = target;
+
+    const district: DistrictAir = {
+      fogTintRgb: [this.airR, this.airG, this.airB],
+      fogDeckGain: this.airDeck,
+      smogScale: this.airSmog,
+    };
+    const bound = mixDistrictAir(AVENUE_AIR_SAMPLE, district, this.airUrban);
+    this.airBound = { ...bound, urbanWeight: this.airUrban };
+    (fogExtraUniforms.uSkyFogAirTint!.value as THREE.Color).setRGB(bound.fogTintRgb[0], bound.fogTintRgb[1], bound.fogTintRgb[2]);
+    fogExtraUniforms.uSkyFogDeckGain!.value = SKYRIVER_FOG_DECK_GAIN * bound.fogDeckGain;
   }
 
   dispose(): void {
@@ -1822,6 +2004,11 @@ export class SkyriverAtmosphere {
     else this.beams.commitAxes();
     this.fixtures.update(this.beamView());
   }
+}
+
+/** Snaps a settled ease onto its target, so a value that has arrived stays exactly on it. */
+function settleAir(eased: number, target: number): number {
+  return Math.abs(eased - target) < AIR_SETTLE_EPSILON ? target : eased;
 }
 
 /** Deterministic scalar hash, the CPU twin of `skyHash11`. Keeps placement off Math.random. */

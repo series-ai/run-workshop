@@ -91,8 +91,8 @@
   },
   {
     "path": "src/render/atmosphere.ts",
-    "sha256": "d8388bfaace19abdb8188c1deb310e128bf9a8a1a376367a45b734180f5becd9",
-    "byteLength": 78604
+    "sha256": "8e56d62ed911a705b3cbd5490552380187e06ed2d6e0c202a31f358c0e62a1ec",
+    "byteLength": 86662
   },
   {
     "path": "src/render/blueNoiseTile.ts",
@@ -291,8 +291,8 @@
   },
   {
     "path": "src/render/scene.ts",
-    "sha256": "56cbdff273afd64192803bdad6a06f6f0f22c74fa0ab5d0e480ac28706c8b24c",
-    "byteLength": 100889
+    "sha256": "811289894386dd8bbcd7ca2366b1f0985e77e176b8dbb61ac413df7c88bfec2c",
+    "byteLength": 101261
   },
   {
     "path": "src/render/shieldPulse.ts",
@@ -361,8 +361,8 @@
   },
   {
     "path": "src/render/smog.ts",
-    "sha256": "cb8bd2a4a61030e3c126b8e14be61729bef8dad25110e52f955cdebc396440ad",
-    "byteLength": 21795
+    "sha256": "c832d9590a95922c435da38e700b4732e941d0d47e3cd621ef39c9cf2ac215b3",
+    "byteLength": 22207
   },
   {
     "path": "src/render/stageRoles.ts",
@@ -618,6 +618,11 @@
     "path": "src/world/corridor.ts",
     "sha256": "3f899030c4d61cbc52de242e19255347eac4077165d1ab4dd6700c8f3a804cd5",
     "byteLength": 1004
+  },
+  {
+    "path": "src/world/districtAir.ts",
+    "sha256": "0ea6819fe9a31d45ba21e560dfd680b546f39e16aace257dfb16862413ac685f",
+    "byteLength": 10870
   },
   {
     "path": "src/world/districtDetail.ts",

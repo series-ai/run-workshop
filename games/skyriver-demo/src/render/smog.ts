@@ -465,6 +465,15 @@ export class SkyriverSmog {
     this.material.uniforms.uTime!.value = timeS;
   }
 
+  /**
+   * T5e: the district air's smog multiplier, written to the existing `uIntensity` uniform. 1 is the
+   * avenue air, and then the intensity is exactly SKYRIVER_SMOG_INTENSITY.
+   */
+  setAirScale(scale: number): void {
+    if (!(Number.isFinite(scale) && scale > 0)) throw new Error(`SKYRIVER_SMOG_AIR_SCALE:${scale}`);
+    this.material.uniforms.uIntensity!.value = SKYRIVER_SMOG_INTENSITY * scale;
+  }
+
   records(): readonly SkyriverSmogCloud[] {
     return this.clouds.slice(0, this.drawn);
   }
