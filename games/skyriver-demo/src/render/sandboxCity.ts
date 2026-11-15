@@ -45,6 +45,8 @@ import { SKYRIVER_COMPONENT_TOWER } from '../world/componentKind';
 import { skyMath } from '../world/pinnedMath';
 import { skyriverSolidQueryFor, type SkyriverSolidComponent } from '../world/solidQuery';
 import { deriveAvenueBoxRows } from '../world/cityGeometry';
+import { SKYRIVER_FLIGHT_BOUNDS } from '../world/flightBounds';
+import { URBAN_GRID_RIM_EXTENT_M } from '../world/urbanGrid';
 
 export const SKYRIVER_SANDBOX_PAD_COUNT = 16;
 export const SKYRIVER_SANDBOX_GATE_COUNT = 12;
@@ -58,6 +60,16 @@ export const SANDBOX_KIND_OUTER_SIGN = 5;
 export const SANDBOX_KIND_LANDING_PAD = 6;
 export const SANDBOX_KIND_PAD_PYLON = 7;
 export const SANDBOX_KIND_SKY_GATE = 8;
+
+/**
+ * Scenery kinds 1 to 5 have no collision. A player can fly into them, so an instance of these kinds
+ * is emitted only when its box lies outside the reachable region. Kinds 0, 6, 7 and 8 are not
+ * affected.
+ */
+export const SANDBOX_SCENERY_KIND_MIN = SANDBOX_KIND_INFILL_TOWER;
+export const SANDBOX_SCENERY_KIND_MAX = SANDBOX_KIND_OUTER_SIGN;
+/** Clearance between a scenery box and the flight bounds, metres. */
+export const SANDBOX_SCENERY_FLIGHT_CLEARANCE_M = 200;
 
 export interface SkyriverLandingPad {
   readonly index: number;
@@ -112,6 +124,11 @@ export interface SkyriverSandboxCityPlan {
   readonly landingPads: readonly SkyriverLandingPad[];
   readonly skyGates: readonly SkyriverSkyGate[];
   readonly lightSources: readonly SkyriverLightSource[];
+  /**
+   * `abyssDecks`, `infillTowers`, `outerGreebles` and `outerSigns` count the scenery generated
+   * before the reachable-region filter. `removedSceneryInstances` counts the instances the filter
+   * dropped. `totalInstances` counts the instances emitted.
+   */
   readonly counts: {
     readonly abyssDecks: number;
     readonly infillTowers: number;
@@ -120,6 +137,7 @@ export interface SkyriverSandboxCityPlan {
     readonly landingPads: number;
     readonly skyGates: number;
     readonly totalInstances: number;
+    readonly removedSceneryInstances: number;
   };
 }
 
@@ -174,6 +192,36 @@ function parseTowerSolid(component: SkyriverSolidComponent): ParsedTowerSolid | 
   };
 }
 
+/**
+ * True when a scenery box lies outside the reachable region. The box is the footprint of a
+ * `sx` by `sz` rectangle at (x, z), turned by `headingRad` about Y, and its axis-aligned bound is
+ * used. The reachable region is the flight bounds grown by the clearance, in x and z, together with
+ * the urban rim square of half-size `URBAN_GRID_RIM_EXTENT_M` about the origin. A box is clear when
+ * it does not overlap that region.
+ */
+export function sandboxSceneryBoxClearsReachable(
+  x: number,
+  z: number,
+  sx: number,
+  sz: number,
+  headingRad: number,
+): boolean {
+  const c = Math.abs(skyMath.cos(headingRad));
+  const s = Math.abs(skyMath.sin(headingRad));
+  const halfX = 0.5 * (c * sx + s * sz);
+  const halfZ = 0.5 * (s * sx + c * sz);
+  const minX = x - halfX;
+  const maxX = x + halfX;
+  const minZ = z - halfZ;
+  const maxZ = z + halfZ;
+  const m = SANDBOX_SCENERY_FLIGHT_CLEARANCE_M;
+  const b = SKYRIVER_FLIGHT_BOUNDS;
+  const clearOfFlight = minX >= b.maxX + m || maxX <= b.minX - m || minZ >= b.maxZ + m || maxZ <= b.minZ - m;
+  const r = URBAN_GRID_RIM_EXTENT_M;
+  const clearOfRim = minX >= r || maxX <= -r || minZ >= r || maxZ <= -r;
+  return clearOfFlight && clearOfRim;
+}
+
 const planCache = new Map<number, SkyriverSandboxCityPlan>();
 
 /**
@@ -187,8 +235,9 @@ export function deriveSandboxCityPlan(layout: SkyriverCityLayout): SkyriverSandb
   const seed = layout.seed;
   const districts: SkyriverDistrictModel = deriveSkyriverDistrictModel(seed);
   const avenueRows = deriveAvenueBoxRows(layout);
-  // Scenery (the infill ring) clears the avenue only. Pads and sky-gates are flight contact, so they
-  // clear every solid, urban boxes included.
+  // Scenery (the infill ring) clears the avenue. Scenery kinds 1 to 5 also have no collision, so
+  // pushInstance drops every one that stands in the reachable region. Pads and sky-gates are flight
+  // contact, so they clear every solid, urban boxes included.
   const avenueQuery = skyriverSolidQueryFor(avenueRows);
   const airQuery = skyriverSolidQueryFor(layout.boxes);
   const instances: SkyriverSandboxInstance[] = [];
@@ -198,8 +247,17 @@ export function deriveSandboxCityPlan(layout: SkyriverCityLayout): SkyriverSandb
   let infillTowers = 0;
   let outerGreebles = 0;
   let outerSigns = 0;
-
+  let signLightsGenerated = 0;
+  let removedSceneryInstances = 0;
+  // The one push point for every instance. Scenery kinds that have no collision are dropped when
+  // they stand in the reachable region. The counters above count what was generated, so the
+  // emitted set is the generated set minus the removed instances.
   const pushInstance = (inst: SkyriverSandboxInstance): void => {
+    if (inst.kind >= SANDBOX_SCENERY_KIND_MIN && inst.kind <= SANDBOX_SCENERY_KIND_MAX
+      && !sandboxSceneryBoxClearsReachable(inst.x, inst.z, inst.sx, inst.sz, inst.headingRad)) {
+      removedSceneryInstances += 1;
+      return;
+    }
     instances.push(inst);
   };
 
@@ -459,8 +517,11 @@ export function deriveSandboxCityPlan(layout: SkyriverCityLayout): SkyriverSandb
       });
       outerSigns += 1;
 
-      // Register brightest outer signs into the volumetric light source pool.
-      if (lightSources.length < 180) {
+      // Register brightest outer signs into the volumetric light source pool. The cap counts the
+      // signs generated, and a light is kept only with its sign, so no light outlives its sign.
+      const signLightGenerated = signLightsGenerated < 180;
+      if (signLightGenerated) signLightsGenerated += 1;
+      if (signLightGenerated && sandboxSceneryBoxClearsReachable(sxPos, szPos, signW, 1.4, tower.headingRad)) {
         const unitHue = SKYRIVER_DISTRICT_UNIT_HUE[tower.primary];
         const legacy: SkyriverLinearRgb = [
           signRgb[0] * 1.35 * SKYRIVER_EMISSIVE_GAIN,
@@ -761,6 +822,7 @@ export function deriveSandboxCityPlan(layout: SkyriverCityLayout): SkyriverSandb
       landingPads: landingPads.length,
       skyGates: skyGates.length,
       totalInstances: instances.length,
+      removedSceneryInstances,
     }),
   });
   planCache.set(seed, plan);

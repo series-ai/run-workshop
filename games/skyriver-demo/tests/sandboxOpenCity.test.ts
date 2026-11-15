@@ -98,7 +98,9 @@ describe('Open-city sandbox upgrades', () => {
     expect(plan.counts.infillTowers).toBeGreaterThanOrEqual(120);
     expect(plan.counts.outerGreebles).toBeGreaterThan(100);
     expect(plan.counts.outerSigns).toBeGreaterThan(50);
-    expect(plan.lightSources.length).toBeGreaterThan(50);
+    // T5d: scenery kinds 1 to 5 have no collision and now lie in the reachable region, so the
+    // filter removes them with their sign lights. The pad lights remain. Was `> 50`.
+    expect(plan.lightSources.length).toBe(SKYRIVER_SANDBOX_PAD_COUNT);
 
     expect(plan.landingPads.length).toBe(SKYRIVER_SANDBOX_PAD_COUNT);
     const outerPads = plan.landingPads.filter((p) => Math.hypot(p.x, p.z) > 1200);

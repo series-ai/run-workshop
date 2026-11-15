@@ -121,8 +121,8 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "c093130c147f654b6a43b08823c82ad20014e30af2b4134f7521a31c2b1a1f5c",
-    "byteLength": 202454
+    "sha256": "f48b743636301a1c600184a87de927363784088577553f78359f182ed7861a4d",
+    "byteLength": 205274
   },
   {
     "path": "src/render/cityHologramSites.ts",
@@ -276,8 +276,8 @@
   },
   {
     "path": "src/render/sandboxCity.ts",
-    "sha256": "6a83b3302d646de953fef3f2b8a0c38f6678bb8c586a208faeeb203b3ef0caeb",
-    "byteLength": 40351
+    "sha256": "6429ca8b1076b8072570d185d162f55f1a54b51b37c14aecafbf88306d475a11",
+    "byteLength": 43480
   },
   {
     "path": "src/render/scene.ts",
@@ -610,6 +610,11 @@
     "byteLength": 1004
   },
   {
+    "path": "src/world/districtDetail.ts",
+    "sha256": "64427e7c0801160cf5cba89f403e39521bc38f822c63d87862d86992a5d05ffd",
+    "byteLength": 50621
+  },
+  {
     "path": "src/world/districtField.ts",
     "sha256": "41f6a11319ddb35891bc5211aaa9caeaac5330b47343bac5a4ec4fd1ccc76af5",
     "byteLength": 34923
@@ -691,7 +696,7 @@
   },
   {
     "path": "src/world/urbanStreetLight.ts",
-    "sha256": "8769fc3ab6e1e2d6022b7dd1d6a87d614e0a8c73babf423c8f56c86e770d8b05",
+    "sha256": "704835a2d32a452149389cc771acb7bc52aa3fc97ed3b6353c2be6e0612d07ac",
     "byteLength": 6914
   },
   {

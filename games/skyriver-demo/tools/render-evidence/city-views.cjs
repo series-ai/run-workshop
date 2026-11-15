@@ -483,7 +483,27 @@ async function main() {
   console.log(`PASS ${run.views.length} views written to ${tierDir}`);
 }
 
-main().catch((error) => {
-  console.error(error.message);
-  process.exitCode = error instanceof CityViewsError ? error.exitCode : 1;
-});
+// Exports for other evidence probes. They reuse the same boot, tick pin, camera and analysis code.
+// Requiring this file runs nothing. The CLI still runs main() when this file is the entry point.
+module.exports = {
+  HUD_HIDE_CSS,
+  FIRST_FRAME_TIMEOUT_MS,
+  CROP_PX,
+  DARK_LUMA,
+  parseArgs,
+  loadViews,
+  selectViews,
+  gameUrl,
+  pictureFile,
+  placeCameraAndRender,
+  pinSimulationTick,
+  analysePictures,
+  round,
+};
+
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error.message);
+    process.exitCode = error instanceof CityViewsError ? error.exitCode : 1;
+  });
+}

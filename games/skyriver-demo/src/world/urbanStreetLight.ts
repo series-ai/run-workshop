@@ -21,7 +21,7 @@ export const URBAN_DECK_INSET_M = 2;
 /** The buildable span never shrinks below this, metres. */
 export const URBAN_BUILDABLE_MIN_M = 80;
 /** A lamp pool scale: r0 = this share of the lamp spacing. The pool falls to a quarter at r0. */
-export const URBAN_LAMP_POOL_SCALE_SHARE = 0.6;
+export const URBAN_LAMP_POOL_SCALE_SHARE = 0.4;
 /** Lamp head height above the deck, metres. The wall light falls off as exp(-h / this). */
 export const URBAN_LAMP_HEIGHT_M = 9;
 /** Share of lamp cells that are off. */
