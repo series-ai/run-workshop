@@ -193,6 +193,20 @@ function placeCameraAndRender(view) {
   const state = app.renderState();
   if (!state) throw new Error('CITY_VIEWS_NO_RENDER_STATE');
   const tick = state.current.tick;
+  // T7u: settle the district detail window for this camera before the frame is rendered. Each pass is one
+  // window update with the same camera, as a frame would be, but with no render, so the volume history is not
+  // touched. The first pass always runs: the window learns the new camera only in an update. A window that
+  // never settles (a pending cell that does not fit blocks it) stops with a named error.
+  const detailSettle = { updates: 0 };
+  do {
+    // The bound is a literal: this function runs in the page, where no module constant is visible.
+    if (detailSettle.updates >= 5000) {
+      throw new Error(`CITY_VIEWS_DETAIL_NOT_SETTLED: ${view.name}: 5000 window updates left ${app.stats().districtDetail.pendingCells} cells pending`);
+    }
+    app.scene.districtDetail.update(camera.position.x, camera.position.z);
+    detailSettle.updates += 1;
+  } while (app.stats().districtDetail.pendingCells > 0);
+  const detail = app.stats().districtDetail;
   window.__skyriverDiag.volume.renderFrozen(tick, 0);
   const Vec = camera.position.constructor;
   const inView = new Vec(view.target[0], view.target[1], view.target[2]).applyMatrix4(camera.matrixWorldInverse);
@@ -204,6 +218,17 @@ function placeCameraAndRender(view) {
     viewDepthM: -inView.z,
     projectedPx: [((ndc.x + 1) / 2) * innerWidth, ((1 - ndc.y) / 2) * innerHeight],
     stats: { tier: stats.tier, drawCalls: stats.drawCalls, drawCallBudget: stats.drawCallBudget },
+    detailWindow: {
+      activeCells: detail.activeCells,
+      pendingCells: detail.pendingCells,
+      rowsInUse: detail.rowsInUse,
+      overflowRows: detail.overflowRows,
+      overflowCells: detail.overflowCells,
+      radiusM: detail.radiusM,
+      density: detail.density,
+      capacity: detail.capacity,
+      settleUpdates: detailSettle.updates,
+    },
   };
 }
 
@@ -403,6 +428,7 @@ async function captureViews(browser, opts, views, run, tierDir) {
         meanLuma: round(stats.meanLuma),
         darkShare: round(stats.darkShare, 6),
         stats: entry.placed.stats,
+        detailWindow: entry.placed.detailWindow,
       };
     });
 

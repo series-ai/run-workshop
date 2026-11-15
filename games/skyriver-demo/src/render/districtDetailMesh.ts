@@ -31,9 +31,16 @@ import {
   DISTRICT_DETAIL_FLOATS,
   DISTRICT_DETAIL_LOOK,
   DistrictDetailWindow,
+  SHOPFRONT_TONE_SPLIT,
   type DetailTier,
   type DetailWindowStats,
 } from './districtDetailWindow';
+
+/**
+ * The linear level of a shopfront interior, before the shelves and the floor band. The T7u value was set by
+ * the glass measurement in the evidence folder (display luminance of the glass mean, 0.10 to 0.22).
+ */
+const SHOPFRONT_GLASS_LEVEL = 0.20;
 import { deriveSignAtlasLayout } from './signAtlas';
 import { skyriverDeclareStageRole } from './stageRoles';
 
@@ -193,13 +200,16 @@ void main() {
       mullion = mix( 0.035, mullion, smoothstep( 1.0, 1.5, 0.09 / pxM ) );
       float v = corner.y / max( faceSize.y, 0.01 );
       vec3 pal = detailShade( shade );
-      // The lit interior: warm white with at most a quarter of the district shade. It is brighter near the
-      // ceiling, has two dark shelves, and a dark floor band. The brightest part is about 0.30 linear.
-      vec3 warm = mix( vec3( 1.0, 0.92, 0.80 ), pal, 0.25 );
+      // The lit interior. Its tone comes from the row seed, one third each: a warm white, a cool white (hue about
+      // 205 degrees), or the district shade at low level (SHOPFRONT_TONE_SPLIT in the TypeScript table). The level
+      // is low, so the warm tone survives the filmic tone curve (T7u: the glass mean is about 0.15 display luminance).
+      // It is brighter near the ceiling, has two dark shelves, and a dark floor band.
+      vec3 glassTone = seedU < ${SHOPFRONT_TONE_SPLIT.warmBelow} ? vec3( 1.0, 0.66, 0.36 )
+        : ( seedU < ${SHOPFRONT_TONE_SPLIT.coolBelow} ? vec3( 0.80, 0.91, 1.0 ) : pal * 0.6 );
       float ceilingLift = mix( 0.45, 1.0, smoothstep( 0.45, 0.95, v ) );
       float shelf = max( 1.0 - smoothstep( 0.012, 0.03, abs( v - 0.36 ) ), 1.0 - smoothstep( 0.012, 0.03, abs( v - 0.62 ) ) );
       float floorBand = mix( 0.15, 1.0, smoothstep( 0.08, 0.14, v ) );
-      vec3 interior = warm * 0.30 * ceilingLift * ( 1.0 - 0.8 * shelf ) * floorBand;
+      vec3 interior = glassTone * ${SHOPFRONT_GLASS_LEVEL} * ceilingLift * ( 1.0 - 0.8 * shelf ) * floorBand;
       // Dark tinted glass: a faint sheen, and no light on the mullions.
       emission = detailRowEmission( interior * ( 1.0 - mullion ) + vec3( 0.004, 0.005, 0.006 ) * ( 1.0 - mullion ) );
       if ( vSign.z > vSign.x ) {
@@ -239,6 +249,13 @@ void main() {
       float gain = kind == 16 ? 1.05 : 1.0;
       emission = detailRowEmission( col * gain );
     }
+  } else if ( kind == 1 ) {
+    // Awning: a dark canopy over its shopfront. Its thin front lip (0.3 m high, on the outward face) is lit in the
+    // district shade. The shade is the district lamp colour, because an awning row carries no sign shade.
+    structural = false;
+    base = concrete * 0.5;
+    float lip = ( axis == 2 && vNormalLocal.z > 0.0 ) ? 1.0 : 0.0;
+    emission = detailRowEmission( vLamp.rgb * 0.22 ) * lip;
   } else if ( kind == 7 ) {
     // Balcony slab: a warm rail light along the outer edge. The outer face is lit, and so is a strip on the
     // top edge. Local +z is outward, because the depth axis points along the facade normal.
@@ -323,7 +340,7 @@ void main() {
 `;
 
 /** The row limit of the largest tier (High). The buffers are allocated for it once. */
-export const SKYRIVER_DETAIL_MAX_CAPACITY = 48000;
+export const SKYRIVER_DETAIL_MAX_CAPACITY = 56000;
 
 export interface SkyriverDistrictDetailMeshOptions {
   readonly seed: number;

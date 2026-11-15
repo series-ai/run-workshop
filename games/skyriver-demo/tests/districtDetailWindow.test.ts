@@ -19,6 +19,9 @@ import {
   signRowIsDark,
   DistrictDetailWindowError,
   DISTRICT_DETAIL_DROP_FACTOR,
+  DETAIL_SIGN_KINDS,
+  SHOPFRONT_TONE_SPLIT,
+  shopfrontToneOf,
   type DetailTier,
   type DetailActiveBlock,
 } from '../src/render/districtDetailWindow';
@@ -33,8 +36,8 @@ const SIGN_LAYOUT = deriveSignAtlasLayout();
 // T7s layout: centre 3, size 3, meta 4, lamp 4, sign 4 (atlas rectangle), district 2 (id, dark flag).
 const FLOATS_PER_ROW = DISTRICT_DETAIL_FLOATS.centre + DISTRICT_DETAIL_FLOATS.size + DISTRICT_DETAIL_FLOATS.meta
   + DISTRICT_DETAIL_FLOATS.lamp + DISTRICT_DETAIL_FLOATS.sign + DISTRICT_DETAIL_FLOATS.district;
-const HIGH: DetailTier = { radiusM: 2600, density: 1, capacity: 48000 };
-const LOW: DetailTier = { radiusM: 1000, density: 0.25, capacity: 5000 };
+const HIGH: DetailTier = { radiusM: 2600, density: 1, capacity: 56000 };
+const LOW: DetailTier = { radiusM: 1000, density: 0.25, capacity: 8000 };
 /** The dense district camera: neon-market street (tour stop street-neon-market). */
 const DENSE = { x: -9280, z: -9280 };
 /** The building cells of seed 424242, from the urban building index. Set in beforeAll. */
@@ -386,12 +389,12 @@ describe('districtDetailWindow (T7 stage 2)', () => {
   it('DW-i: the six steps carry the tier values, the values do not grow toward low, and the High capacity holds the largest fill', () => {
     expect(SKYRIVER_QUALITY_STEPS.length).toBe(6);
     const expectedSteps = [
-      { radiusM: 1000, density: 0.25, capacity: 5000 },
-      { radiusM: 1300, density: 0.40, capacity: 10000 },
-      { radiusM: 1600, density: 0.55, capacity: 18000 },
-      { radiusM: 1900, density: 0.70, capacity: 26000 },
-      { radiusM: 2200, density: 0.85, capacity: 36000 },
-      { radiusM: 2600, density: 1.0, capacity: 48000 },
+      { radiusM: 1000, density: 0.25, capacity: 8000 },
+      { radiusM: 1300, density: 0.40, capacity: 16000 },
+      { radiusM: 1600, density: 0.55, capacity: 24000 },
+      { radiusM: 1900, density: 0.70, capacity: 36000 },
+      { radiusM: 2200, density: 0.85, capacity: 44000 },
+      { radiusM: 2600, density: 1.0, capacity: 56000 },
     ];
     SKYRIVER_QUALITY_STEPS.forEach((step, i) => {
       expect({ radiusM: step.detailRadiusM, density: step.detailDensity, capacity: step.detailCapacity }).toEqual(expectedSteps[i]);
@@ -431,5 +434,85 @@ describe('districtDetailWindow (T7 stage 2)', () => {
     expect(largest).toBeGreaterThan(0);
     expect(largest).toBeLessThanOrEqual(HIGH.capacity);
     expect(at).toBeDefined();
+  }, 300_000);
+
+  it('DW-j: over the city, a fill at every 640 m grid position loads every building cell in the load radius, with no overflow', () => {
+    // The generator is pure, so a memo gives the same rows. It keeps the walk within the test time.
+    const memo = new Map<string, CellDetail>();
+    const generator = (seed: number, cellX: number, cellZ: number, density: number): CellDetail => {
+      const key = `${seed},${cellX},${cellZ},${density}`;
+      const hit = memo.get(key);
+      if (hit !== undefined) return hit;
+      const detail = deriveCellDetail(seed, cellX, cellZ, density);
+      memo.set(key, detail);
+      return detail;
+    };
+    // Planner rule: every quality step must hold its own largest fill. Lamp posts have rank 0, so they
+    // do not thin with the density, and a lower step can overflow although High does not.
+    const failures: string[] = [];
+    let positions = 0;
+    const stepTiers: DetailTier[] = SKYRIVER_QUALITY_STEPS.map((step) => ({
+      radiusM: step.detailRadiusM, density: step.detailDensity, capacity: step.detailCapacity,
+    }));
+    for (const tier of stepTiers) {
+    const window = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier, generator });
+    const minX = Math.min(...buildingCells.map((c) => c.cellX));
+    const maxX = Math.max(...buildingCells.map((c) => c.cellX));
+    const minZ = Math.min(...buildingCells.map((c) => c.cellZ));
+    const maxZ = Math.max(...buildingCells.map((c) => c.cellZ));
+    // Positions at the corners of the macro cells, 640 m apart. Rows are walked in a snake, so each step is short.
+    let checkedCells = 0;
+    let peakRows = 0;
+    for (let k = minZ; k <= maxZ + 1; k += 1) {
+      const forward = (k - minZ) % 2 === 0;
+      for (let step = minX; step <= maxX + 1; step += 1) {
+        const i = forward ? step : maxX + 1 - (step - minX);
+        const x = i * URBAN_MACRO_CELL_M;
+        const z = k * URBAN_MACRO_CELL_M;
+        window.fillNow(x, z);
+        positions += 1;
+        const inRadius = cellsWithin(x, z, tier.radiusM);
+        checkedCells += inRadius.length;
+        for (const cell of inRadius) {
+          if (window.stateOf(cell.cellX, cell.cellZ) !== 'active') {
+            failures.push(`radius ${tier.radiusM} (${x},${z}) cell ${cell.cellX},${cell.cellZ} is ${String(window.stateOf(cell.cellX, cell.cellZ))}`);
+          }
+        }
+        if (window.stats().overflowRows !== 0) failures.push(`radius ${tier.radiusM} (${x},${z}) overflowRows ${window.stats().overflowRows}`);
+        peakRows = Math.max(peakRows, window.rowsInUse());
+      }
+    }
+    // The report line: the positions walked, the cell checks, and the peak rows in use.
+    console.log(`DW-j radius=${tier.radiusM} density=${tier.density} positions=${positions} cellChecks=${checkedCells} peakRows=${peakRows} capacity=${tier.capacity}`);
+    expect(window.stats().overflowRows, `radius ${tier.radiusM}`).toBe(0);
+    expect(window.stats().overflowCells, `radius ${tier.radiusM}`).toBe(0);
+    peakRows = 0;
+    }
+    expect(positions).toBeGreaterThan(600);
+    expect(failures.slice(0, 10)).toEqual([]);
+  }, 900_000);
+
+  it('DW-k: the shopfront tone follows the seed in thirds, and the realised shares over the city are one third each', () => {
+    expect(shopfrontToneOf(0)).toBe('warm');
+    expect(shopfrontToneOf(SHOPFRONT_TONE_SPLIT.warmBelow - 1e-9)).toBe('warm');
+    expect(shopfrontToneOf(SHOPFRONT_TONE_SPLIT.warmBelow)).toBe('cool');
+    expect(shopfrontToneOf(SHOPFRONT_TONE_SPLIT.coolBelow)).toBe('district');
+    expect(() => shopfrontToneOf(1)).toThrow(DistrictDetailWindowError);
+    expect(() => shopfrontToneOf(Number.NaN)).toThrow(DistrictDetailWindowError);
+
+    const counts = { warm: 0, cool: 0, district: 0 };
+    for (const c of buildingCells) {
+      const detail = deriveCellDetail(SEED, c.cellX, c.cellZ, 1);
+      for (let i = 0; i < detail.rowCount; i += 1) {
+        if (detail.kind[i] !== DETAIL_SIGN_KINDS.shopfront) continue;
+        counts[shopfrontToneOf(detail.rowSeed[i]! / 4294967296)] += 1;
+      }
+    }
+    const total = counts.warm + counts.cool + counts.district;
+    console.log(`DW-k shopfront rows=${total} warm=${counts.warm} cool=${counts.cool} district=${counts.district}`);
+    expect(total).toBeGreaterThan(100);
+    for (const share of [counts.warm / total, counts.cool / total, counts.district / total]) {
+      expect(Math.abs(share - 1 / 3)).toBeLessThanOrEqual(0.05);
+    }
   }, 300_000);
 });

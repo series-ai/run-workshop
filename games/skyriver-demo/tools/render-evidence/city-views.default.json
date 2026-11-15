@@ -438,27 +438,27 @@
     "position": [
       -1052.84,
       6.8,
-      -6328.06
+      -6356.06
     ],
     "target": [
       -1052.84,
       6.8,
       -6268.06
     ],
-    "note": "T7t sign view. Camera 60 m out from the facade of building 3594, at the mean height (6.8 m) of its lowest sign-row cluster (two shopfront bands at 5.4 m and 8.2 m; the billboards are at 517 m and 550 m and are not in this view). Horizontal view at that height; target: cluster centre. Derived by .plans/skyriver-full-city/evidence/t7t/derive-civic-sign-view.ts."
+    "note": "T7u sign view (replaces the T7t pose, which put the camera 60 m out and framed neither shopfront). Camera 88 m out from the facade of building 3594, at 6.8 m, the mean height of its lowest sign-row cluster (shopfront bands at 5.4 m and 8.2 m, 160 m apart along the facade). Target: cluster centre, horizontal view. The distance is the smallest whole metre, at least 60 m, that puts both bands inside 90 % of the half width (fov 62, aspect 16:9). Derived by .plans/skyriver-full-city/evidence/t7u/derive/derive-civic-sign-view-t7u.ts."
   },
   {
-    "name": "lamps-top-neon-market",
+    "name": "lamps-street-neon-market",
     "position": [
-      -9280,
-      208,
-      -9280
+      -5509,
+      108,
+      -3367
     ],
     "target": [
-      -9280,
+      -5509,
       -12,
-      -9279.5
+      -3366.5
     ],
-    "note": "T7t F4 probe. Neon-market deck 22 (centre -9280,-9280; deck -12 m; 4 lots; lamp spacing 28 m). Top-down, 220 m above the deck. Lamp heads at deck + 9 m, pools on the deck."
+    "note": "T7u lamp probe (replaces lamps-top-neon-market, which had roofs over most lamps). Neon-market deck 211, deck top -12 m, with a street box. Camera 120 m above the deck, straight down on the alley centreline between lots 2 and 3 (the alley runs along x). 30 lamp posts in frame, with both lit and unlit lamps; no lamp hidden from the camera by a building or an avenue box (head and foot). Derived by .plans/skyriver-full-city/evidence/t7u/derive/derive-lamp-street-t7u.ts."
   }
 ]

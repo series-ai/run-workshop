@@ -214,8 +214,11 @@ export const SKYRIVER_DETAIL_DECK_HOST_ID = 0xffffffff;
 /**
  * The most lamp posts of one cell. Lamp posts are essential (rank 0): every density keeps them. When a
  * cell has more lamp positions than this after the drops, the posts are chosen evenly along the list.
+ * T7u: this was 160. A capped lamp keeps its pool in the street shader but has no pole and no head row, so
+ * half the lamps of the largest cells had no head. The largest cell of seed 424242 holds 320 posts, and
+ * its rows stay under SKYRIVER_DETAIL_CELL_ROW_LIMIT (1,470 rows). So the cap is the field size.
  */
-export const SKYRIVER_DETAIL_LAMP_POST_CAP = 160;
+export const SKYRIVER_DETAIL_LAMP_POST_CAP = 320;
 /** A lamp post is a pole of this width and depth, metres. Its height is URBAN_LAMP_HEIGHT_M. */
 const LAMP_POLE_WIDTH_M = 0.4;
 /** A lamp head is a box of this width, depth and height, metres. It sits on top of its pole. */

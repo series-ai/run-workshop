@@ -150,6 +150,23 @@ export function signAtlasRectOf(layout: SignAtlasLayout, kind: number, rowSeed: 
   return layout.horizontal[start + (detailRowHash(rowSeed, SIGN_CELL_SALT + kind) % count)];
 }
 
+/**
+ * The interior tone of a shopfront glass, from the row seed. The seed fraction is rowSeed / 2^32, in [0, 1).
+ * Each tone takes one third of the shopfront rows: a warm white below SHOPFRONT_TONE_SPLIT.warmBelow, a cool
+ * white below SHOPFRONT_TONE_SPLIT.coolBelow, and the district shade from there on. The shader in
+ * districtDetailMesh.ts reads the same two split points.
+ */
+export type ShopfrontTone = 'warm' | 'cool' | 'district';
+
+export const SHOPFRONT_TONE_SPLIT = Object.freeze({ warmBelow: 1 / 3, coolBelow: 2 / 3 });
+
+export function shopfrontToneOf(seedFraction: number): ShopfrontTone {
+  if (!(seedFraction >= 0 && seedFraction < 1)) fail(`SHOPFRONT_TONE_SEED:${String(seedFraction)}`);
+  if (seedFraction < SHOPFRONT_TONE_SPLIT.warmBelow) return 'warm';
+  if (seedFraction < SHOPFRONT_TONE_SPLIT.coolBelow) return 'cool';
+  return 'district';
+}
+
 /** True for an off sign. A dark sign is a dark case with a faint border. The share is SKYRIVER_DETAIL_DARK_SIGN_SHARE. */
 export function signRowIsDark(kind: number, rowSeed: number): boolean {
   if (kind !== KIND_BLADE_SIGN && kind !== KIND_BILLBOARD && kind !== KIND_ROOF_SIGN) return false;

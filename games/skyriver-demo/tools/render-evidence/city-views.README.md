@@ -101,6 +101,16 @@ The game takes 60 to 90 s to show its first frame on the reference Mac. The scri
 - `views`: for each view, the requested camera, the camera that was set, the projected target, the
   stats of each picture (`tier`, `drawCalls`, `drawCallBudget`), the file name and SHA-256 of each picture,
   mean luminance, dark share, and (with `--interiors both`) the mean absolute difference.
+- `views[].pictures[].detailWindow`: the district detail window of that picture, after the settle loop
+  (see below). It holds `activeCells`, `pendingCells`, `rowsInUse`, `overflowRows`, `overflowCells`, `radiusM`,
+  `density`, `capacity` and `settleUpdates` (the number of window updates the settle loop made).
+
+Settle loop. Before each frame, the harness sets the camera and then calls the district detail window update
+with the camera position (`scene.districtDetail.update`). It repeats the update until `pendingCells` is 0, with
+at most 5000 updates. The first update always runs, because the window learns the new camera only in an update.
+The loop does not render, so the volume history is not touched. Then the frame is rendered. A window that does
+not settle stops the run with `CITY_VIEWS_DETAIL_NOT_SETTLED`. The loop uses the same window update as a frame,
+so it gives the same window that the game holds at that camera.
 
 The mean absolute difference uses the R, G and B channels, on the 0 to 255 scale. It is computed over the
 whole frame and over a centred 400 x 400 crop. Luminance uses the Rec. 709 weights on sRGB values.
@@ -118,6 +128,7 @@ To start a clean record, delete `<out>/views.json`.
 | Target behind the camera | 1 | `CITY_VIEWS_BAD_POSE` |
 | Picture with more than 99.5 % dark pixels | 1 | `CITY_VIEWS_BLACK_FRAME` |
 | Two views with byte-identical pictures | 1 | `CITY_VIEWS_IDENTICAL_FRAMES` |
+| The district detail window does not settle in 5000 updates | 1 | `CITY_VIEWS_DETAIL_NOT_SETTLED` |
 
 The browser closes on every path, including failure. A failed run still appends its record to `views.json`
 with `status: "fail"`.
@@ -165,18 +176,30 @@ skyline for each of the six districts). The district cameras follow these rules.
 ## Sign and lamp views (T7t)
 
 The default views file holds 33 views: the 11 avenue views, the 18 district views, the 3 sign views and the
-probe `lamps-top-neon-market`. The rules below replace the T7s sign rule for `signs-civic-arcology`.
+probe `lamps-street-neon-market`. The rules below are the T7u rules. They replace the T7t rules for
+`signs-civic-arcology` and `lamps-top-neon-market`.
 
-- `signs-civic-arcology`: the camera stands 60 m out from the facade along its outward normal, at the mean
-  height of the lowest sign-row cluster of that facade. The cluster holds the sign rows (blade, billboard and
-  shopfront) within 30 m above the lowest row. The view is horizontal: the target has the same height as the
-  camera and is the cluster centre. For building 3594 the cluster is two shopfront bands at 5.4 m and 8.2 m, so
-  the camera is at 6.8 m. The billboards at 517 m and 550 m are out of frame. The T7s view put the target at
-  90 m, above the sign rows, so it showed only the window grid. OPEN: at this pose the detail rows are not
-  drawn in the frame (the district detail mesh changes no pixel: detail on and off give the same picture), so the
-  view still shows the window grid. The cause is not yet isolated. Derivation script:
-  `.plans/skyriver-full-city/evidence/t7t/derive-civic-sign-view.ts`.
+- `signs-civic-arcology` (T7u): the target is the cluster centre, the horizontal point at the mean height (6.8 m)
+  of the lowest sign-row cluster of the facade of building 3594. The cluster holds the shopfront bands at 5.4 m
+  and 8.2 m, 160 m apart along the facade. The camera stands on the outward normal, at the smallest whole
+  distance D of at least 60 m that puts both bands inside 90 % of the half width. The game camera has fov 62
+  degrees and aspect 16:9, so D is 88 m. The T7t pose stood 60 m out. There the bands sat at NDC x = +-1.24, so
+  they were outside the frame and only the window grid was drawn. Derivation script:
+  `.plans/skyriver-full-city/evidence/t7u/derive/derive-civic-sign-view-t7u.ts`. The test DS-e checks the frame.
 - `signs-neon-market` and `signs-velvet-terraces` keep their T7s poses (25 m above the deck).
-- `lamps-top-neon-market`: a top-down probe of the neon-market deck 22 (centre -9280, -9280; deck -12 m).
-  The camera is 220 m above the deck. The target is 0.5 m off the deck centre, so the look direction is not
-  exactly vertical. Lamp heads stand at deck + 9 m, and the pools lie on the deck.
+- `lamps-street-neon-market` (T7u): a view straight down on an alley of neon-market deck 211 (deck top -12 m).
+  The alley is the gap between lots 2 and 3 along z (it runs along x at z = -3367). The deck must have a street
+  box in the masses: a deck without one draws no street, no pool and no lamp. The camera stands 120 m above the
+  deck on the alley centreline. The target is 0.5 m off the foot, so the look direction is not exactly vertical.
+  The rule, in order:
+  1. The lowest height at which some camera on an alley centreline (stations every 10 m along the alley) has at
+     least 30 lamp posts in frame. A post is in frame when its head centre projects inside 95 % of the NDC box.
+  2. The camera stands in open air: no building mass or avenue box above it covers its XZ position.
+  3. Every lamp in frame stands at least 2 m clear of every building footprint and avenue box.
+  4. No lamp in frame is hidden: its head centre and its pole foot are tested as 3D segments from the camera,
+     against the masses, the avenue boxes and the detail rows (awnings, ledges, roof units, signs; lamp rows excluded).
+  5. The frame holds at least 10 lit and 3 unlit lamps, so the lamp table tests both states.
+  Then the candidate with the most lamps in frame is taken. The frame holds 30 lamp posts (27 lit, 3 unlit). Derivation
+  script: `.plans/skyriver-full-city/evidence/t7u/derive/derive-lamp-street-t7u.ts`. The 3D test is in
+  `.plans/skyriver-full-city/evidence/t7u/derive/occlusion.ts`. The probe `lamps-top-neon-market` is removed. Its
+  camera stood 220 m above the deck, and roofs covered most of its lamps.

@@ -823,6 +823,29 @@ describe('district detail: lamp posts (T7s)', () => {
     decks = allTestDecks();
   });
 
+  it('DD-m: no lamp post is capped in any cell of the city, so every lamp of the street light field has its pole and its head (T7u)', () => {
+    // The shader draws the pool of every lamp of the field. A capped lamp has no pole and no head row, so its
+    // pool would have no lamp. The check walks every cell that holds a deck.
+    const grid = deriveCityUrbanGrid(SEED);
+    const cells = new Set<string>();
+    for (let di = 0; di < grid.deckCount; di += 1) {
+      const deck = readUrbanGroundDeck(grid, di);
+      cells.add(`${Math.floor(deck.cx / URBAN_MACRO_CELL_M)},${Math.floor(deck.cz / URBAN_MACRO_CELL_M)}`);
+    }
+    const cappedCells: string[] = [];
+    let cappedPosts = 0;
+    for (const key of cells) {
+      const [x, z] = key.split(',').map(Number) as [number, number];
+      const d = deriveCellDetail(SEED, x, z, 1);
+      if (d.report.lampPostsCapped > 0) {
+        cappedCells.push(key);
+        cappedPosts += d.report.lampPostsCapped;
+      }
+    }
+    expect(cells.size).toBeGreaterThan(100);
+    expect(cappedCells, `cells with capped lamp posts (${cappedPosts} posts)`).toEqual([]);
+  }, 300_000);
+
   it('DD-l: each lamp post stands on a twin lamp of its deck, the free lamps have a post up to the cap, and each head sits on its pole', () => {
     let posts = 0;
     let freeLamps = 0;

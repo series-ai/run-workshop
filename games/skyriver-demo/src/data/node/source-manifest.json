@@ -81,7 +81,7 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "91bcdd8e4bd6120dc7d46b9594f54e4cf75b3d7ecbece2957292cd442b11a8f0",
+    "sha256": "fdc4aba81852d0146b0fc28adfac1c18ab896e51c3ff8cebe5992c8050990133",
     "byteLength": 108507
   },
   {
@@ -171,13 +171,13 @@
   },
   {
     "path": "src/render/districtDetailMesh.ts",
-    "sha256": "4a89ac9fcb8335648674e3f34f7b1fed2e1f517078052028b1368e9bc424da81",
-    "byteLength": 18323
+    "sha256": "fc14d409fd5fc42eb4be576f39715bf562c4d63989fa85fb4517991f718c8ec5",
+    "byteLength": 19407
   },
   {
     "path": "src/render/districtDetailWindow.ts",
-    "sha256": "8a047956915d1ada5c9bf4be0bd1da4297c2f559affe4203fec43c808b0492d0",
-    "byteLength": 26563
+    "sha256": "4873e2d73aef1580616946bb17b14dbaca2c519934d5d741ce71a09ed6cd7ed9",
+    "byteLength": 27431
   },
   {
     "path": "src/render/districts.ts",
@@ -621,8 +621,8 @@
   },
   {
     "path": "src/world/districtDetail.ts",
-    "sha256": "297089d8b5cf5a2bbbe736a4e43751dd68de5880c42b52f0247388c224bd3491",
-    "byteLength": 61892
+    "sha256": "97c6814837f7d648c608878cb05085bcbdac17847b29b5711545222e14e57b03",
+    "byteLength": 62203
   },
   {
     "path": "src/world/districtField.ts",

@@ -11,8 +11,11 @@
  *   DS-c  the share of dark signs is between 0.08 and 0.16.
  *   DS-d  the packed buffers hold the cell rectangle and the dark flag of every sign row, exactly.
  */
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deriveSignAtlasLayout } from '../src/render/signAtlas';
+import { URBAN_MACRO_CELL_M } from '../src/world/urbanGrid';
+import { deriveUrbanBuildings } from '../src/world/urbanMasses';
 import {
   DISTRICT_DETAIL_FLOATS,
   DistrictDetailWindow,
@@ -23,6 +26,7 @@ import {
 import {
   SKYRIVER_DETAIL_DARK_SIGN_SHARE,
   SKYRIVER_DETAIL_WINDOW_SHADE_ROWS,
+  SKYRIVER_DISTRICT_DETAIL_KINDS,
   deriveCellDetail,
   type CellDetail,
 } from '../src/world/districtDetail';
@@ -170,4 +174,52 @@ describe('district detail signs (T7s)', () => {
     expect(checked, 'sign and shopfront rows in the block').toBeGreaterThan(0);
     expect(dark, 'dark rows in the block (report)').toBeGreaterThanOrEqual(0);
   }, BUILD_TIMEOUT_MS);
+
+  it('DS-e: the civic sign view frames both shopfront bands of its facade, inside 90 % of the frame (fov 62, aspect 16:9)', () => {
+    const views = JSON.parse(readFileSync(new URL('../tools/render-evidence/city-views.default.json', import.meta.url), 'utf8')) as {
+      name: string;
+      position: [number, number, number];
+      target: [number, number, number];
+    }[];
+    const view = views.find((v) => v.name === 'signs-civic-arcology');
+    expect(view, 'the view exists').toBeDefined();
+    const pos = view!.position;
+    const tgt = view!.target;
+    // The camera basis: forward towards the target, right from world up, and the true up.
+    const sub = (a: readonly number[], b: readonly number[]): [number, number, number] => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
+    const dot = (a: readonly number[], b: readonly number[]): number => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+    const norm = (a: readonly number[]): [number, number, number] => {
+      const l = Math.hypot(a[0]!, a[1]!, a[2]!);
+      return [a[0]! / l, a[1]! / l, a[2]! / l];
+    };
+    const cross = (a: readonly number[], b: readonly number[]): [number, number, number] => [
+      a[1]! * b[2]! - a[2]! * b[1]!,
+      a[2]! * b[0]! - a[0]! * b[2]!,
+      a[0]! * b[1]! - a[1]! * b[0]!,
+    ];
+    const forward = norm(sub(tgt, pos));
+    const right = norm(cross(forward, [0, 1, 0]));
+    const up = cross(right, forward);
+    const halfTan = Math.tan((62 * Math.PI) / 360);
+    const ndc = (p: readonly number[]): [number, number] => {
+      const d = sub(p, pos);
+      const z = dot(d, forward);
+      return [dot(d, right) / (z * halfTan * (16 / 9)), dot(d, up) / (z * halfTan)];
+    };
+
+    const building = deriveUrbanBuildings(SEED).find((b) => b.id === 3594);
+    expect(building, 'building 3594 exists').toBeDefined();
+    const detail = deriveCellDetail(SEED, Math.floor(building!.centreX / URBAN_MACRO_CELL_M), Math.floor(building!.centreZ / URBAN_MACRO_CELL_M), 1);
+    const bands: number[] = [];
+    for (let i = 0; i < detail.rowCount; i += 1) {
+      if (detail.hostBuildingId[i] !== 3594 || SKYRIVER_DISTRICT_DETAIL_KINDS[detail.kind[i]!]!.name !== 'shopfront') continue;
+      if (Math.abs(detail.centreZ[i]! - tgt[2]) < 0.5) bands.push(i);
+    }
+    expect(bands.length, 'shopfront bands on the facade of the view').toBeGreaterThanOrEqual(2);
+    for (const i of bands) {
+      const [x, y] = ndc([detail.centreX[i]!, detail.centreY[i]!, detail.centreZ[i]!]);
+      expect(Math.abs(x), `band ${i} x inside 90 %`).toBeLessThanOrEqual(0.9);
+      expect(Math.abs(y), `band ${i} y inside 90 %`).toBeLessThanOrEqual(0.9);
+    }
+  });
 });
