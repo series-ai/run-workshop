@@ -81,8 +81,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "4dd51b007db7335767863eaeab34a173c73f228c31531049d42cb6f16e2c6b97",
-    "byteLength": 106757
+    "sha256": "c27599a6cf7a1013d8736c818ce2bb509d5f2e4be56904aabfb0d713fae36f53",
+    "byteLength": 108052
   },
   {
     "path": "src/render/architecturalDetails.ts",
@@ -168,6 +168,16 @@
     "path": "src/render/depthFade.ts",
     "sha256": "35fde2069ec46571552ed1d7cf6bcae96700256c130aefd83dc674d3471fdeff",
     "byteLength": 25550
+  },
+  {
+    "path": "src/render/districtDetailMesh.ts",
+    "sha256": "207c94e18302b63d9ec8316db52ee7cfdfd2b5482b661a2820212c0ca1420512",
+    "byteLength": 12699
+  },
+  {
+    "path": "src/render/districtDetailWindow.ts",
+    "sha256": "d7b728df083d978b5d35295d485f96fb01cc3a3ea23ffc68a29da2d291358de9",
+    "byteLength": 21950
   },
   {
     "path": "src/render/districts.ts",
@@ -281,8 +291,8 @@
   },
   {
     "path": "src/render/scene.ts",
-    "sha256": "00094b272e62b03d0d6efa88bf7109fc71d04049a25ba9c2029b90824d9649db",
-    "byteLength": 99402
+    "sha256": "697a682b199983d24f3de157d2fbb9a9441c0026e19a1fff442d79588228b956",
+    "byteLength": 100851
   },
   {
     "path": "src/render/shieldPulse.ts",

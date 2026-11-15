@@ -83,6 +83,7 @@ import {
   type SkyriverLoadingVeil,
 } from './ui/loadingVeil';
 import { getFrameTimeline, FrameTimeline } from './diagnostics/frameTimeline';
+import type { DetailTier, DetailWindowStats } from './render/districtDetailWindow';
 import * as THREE from 'three';
 import {
   nextControlPreset,
@@ -323,12 +324,19 @@ export interface SkyriverQualityStepSpec {
   readonly impostors: number;
   readonly totalImpostors: number;
   readonly dofMode: SkyriverDofMode;
+  /** District detail window: load radius in metres, row density (0..1), and row capacity. */
+  readonly detailRadiusM: number;
+  readonly detailDensity: number;
+  readonly detailCapacity: number;
   readonly rainStreaks: true;
 }
 
 export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object.freeze([
   {
     stepIndex: 0,
+    detailRadiusM: 1000,
+    detailDensity: 0.25,
+    detailCapacity: 5000,
     id: 'low',
     tier: SkyriverQualityTier.Low,
     dpr: 0.75,
@@ -341,6 +349,9 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
   },
   {
     stepIndex: 1,
+    detailRadiusM: 1300,
+    detailDensity: 0.40,
+    detailCapacity: 10000,
     id: 'low-plus',
     tier: SkyriverQualityTier.Low,
     dpr: 0.85,
@@ -353,6 +364,9 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
   },
   {
     stepIndex: 2,
+    detailRadiusM: 1600,
+    detailDensity: 0.55,
+    detailCapacity: 18000,
     id: 'medium',
     tier: SkyriverQualityTier.Medium,
     dpr: 1.00,
@@ -365,6 +379,9 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
   },
   {
     stepIndex: 3,
+    detailRadiusM: 1900,
+    detailDensity: 0.70,
+    detailCapacity: 26000,
     id: 'medium-high',
     tier: SkyriverQualityTier.Medium,
     dpr: 1.00,
@@ -377,6 +394,9 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
   },
   {
     stepIndex: 4,
+    detailRadiusM: 2200,
+    detailDensity: 0.85,
+    detailCapacity: 36000,
     id: 'high-balanced',
     tier: SkyriverQualityTier.High,
     dpr: 1.10,
@@ -389,6 +409,9 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
   },
   {
     stepIndex: 5,
+    detailRadiusM: 2600,
+    detailDensity: 1.0,
+    detailCapacity: 48000,
     id: 'high',
     tier: SkyriverQualityTier.High,
     dpr: 1.25,
@@ -400,6 +423,11 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     rainStreaks: true,
   },
 ]);
+
+/** The district detail window values of one quality step. */
+export function detailTierForStep(step: SkyriverQualityStepSpec): DetailTier {
+  return { radiusM: step.detailRadiusM, density: step.detailDensity, capacity: step.detailCapacity };
+}
 
 export function trafficQualityForStep(step: SkyriverQualityStepSpec): TrafficQuality {
   const base = TRAFFIC_QUALITY_TIERS[step.tier];
@@ -850,6 +878,8 @@ export interface SkyriverAppStats {
   readonly frameBudgetMs: number;
   /** Display refresh estimate. Diagnostic only. The ladder does not use it. */
   readonly estimatedVblankMs: number;
+  /** District detail window: active and pending cells, rows in use, capacity, overflow, radius, density. */
+  readonly districtDetail: DetailWindowStats;
 }
 
 export interface SkyriverCameraFraming {
@@ -1089,6 +1119,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
     (tier) => {
       const step = tiers.stepSpec;
       scene.setTier(step.tier, step.dpr);
+      scene.setDetailTier(detailTierForStep(step));
       scene.setDofMode(step.dofMode);
       traffic.setQuality(trafficQualityForStep(step));
     },
@@ -1100,6 +1131,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   );
   const initialStep = tiers.stepSpec;
   scene.setTier(initialStep.tier, initialStep.dpr);
+  scene.setDetailTier(detailTierForStep(initialStep));
   scene.setDofMode(initialStep.dofMode);
   traffic.setQuality(trafficQualityForStep(initialStep));
 
@@ -2374,6 +2406,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         adapter,
         frameBudgetMs: tiers.frameBudgetMs,
         estimatedVblankMs: tiers.estimatedVblankMs,
+        districtDetail: debug.districtDetail,
       };
     },
 

@@ -91,6 +91,17 @@ import {
   type SkyriverSkyGate,
 } from './sandboxCity';
 import { SkyriverSmog, SKYRIVER_SMOG_HIGH_MAX } from './smog';
+import {
+  SKYRIVER_DETAIL_MAX_CAPACITY,
+  SkyriverDistrictDetailMesh,
+} from './districtDetailMesh';
+import type { DetailTier, DetailWindowStats } from './districtDetailWindow';
+
+/**
+ * The window values of the High step, used until the boot step is applied. main.ts writes the
+ * step's own values with `setDetailTier` before the first frame.
+ */
+const SKYRIVER_DETAIL_BOOT_TIER: DetailTier = { radiusM: 2600, density: 1, capacity: SKYRIVER_DETAIL_MAX_CAPACITY };
 
 export { SKYRIVER_SANDBOX_GATE_COUNT, SKYRIVER_SANDBOX_PAD_COUNT };
 export type { SkyriverLandingPad, SkyriverSkyGate };
@@ -550,6 +561,8 @@ export interface SkyriverRenderDebug {
   readonly drawCalls: SkyriverDrawCallEstimate;
   readonly pixelRatio: number;
   readonly tier: SkyriverQualityTier;
+  /** The district detail window: cells, rows, capacity, overflow, radius and density. */
+  readonly districtDetail: DetailWindowStats;
 }
 
 /**
@@ -663,6 +676,8 @@ export class SkyriverScene {
   private disposed = false;
   readonly transit: SkyriverCityTransit;
   readonly sandboxCity: SkyriverSandboxCity;
+  /** The district detail rows: one instanced mesh, fed by a window of macro cells. */
+  readonly districtDetail: SkyriverDistrictDetailMesh;
   readonly atmosphere: SkyriverAtmosphere;
   readonly depthFade: SkyriverDepthSnapshot;
 
@@ -907,6 +922,14 @@ export class SkyriverScene {
       colourSwitch: this.colourSwitch,
     });
     this.scene.add(this.sandboxCity.mesh);
+
+    this.districtDetail = new SkyriverDistrictDetailMesh({
+      seed,
+      maxCapacity: SKYRIVER_DETAIL_MAX_CAPACITY,
+      tier: SKYRIVER_DETAIL_BOOT_TIER,
+      colourSwitch: this.colourSwitch,
+    });
+    this.scene.add(this.districtDetail.mesh);
 
     // R23 smog: allocated once at the high count, so a tier change only moves `instanceCount`.
     this.smog = new SkyriverSmog({
@@ -1154,6 +1177,11 @@ export class SkyriverScene {
       ? 2 : this.quality.tier === SkyriverQualityTier.Medium ? 1 : 0;
   }
 
+  /** The district detail window of a quality step: its radius, density and row capacity. */
+  setDetailTier(tier: DetailTier): void {
+    this.districtDetail.setTier(tier);
+  }
+
   /** Presentation-only (plan R7). Re-applies the tier's DPR unless one was pinned explicitly. */
   setTier(tier: SkyriverQualityTier, maxPixelRatio?: number): void {
     this.quality = SKYRIVER_QUALITY[tier];
@@ -1312,6 +1340,9 @@ export class SkyriverScene {
     this.holograms.update(frame);
     this.transit.update(frame.time);
     this.sandboxCity.update(frame);
+    const detailStart = timeline.start('districtDetail');
+    this.districtDetail.update(this.camera.position.x, this.camera.position.z);
+    timeline.end('districtDetail', detailStart);
     const prepPause = timingEnabled ? performance.now() : 0;
 
     for (let i = 0; i < this.listeners.length; i += 1) this.listeners[i](frame);
@@ -1638,6 +1669,7 @@ export class SkyriverScene {
       drawCalls: skyriverDrawCallEstimate(this.quality, skyriverVisibleDrawCount(this.holograms.group)),
       pixelRatio: this.renderer.getPixelRatio(),
       tier: this.quality.tier,
+      districtDetail: this.districtDetail.stats(),
     };
   }
 
@@ -2110,6 +2142,7 @@ export class SkyriverScene {
     this.holograms.dispose();
     this.city.dispose();
     this.sandboxCity.dispose();
+    this.districtDetail.dispose();
     this.atmosphere.dispose();
     this.smog.dispose();
     this.depthFade.dispose();

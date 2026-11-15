@@ -1,0 +1,425 @@
+/**
+ * @file districtDetailWindow.test.ts — checks the district detail window of seed 424242.
+ *
+ * The checks run on the real generator (deriveCellDetail) and on the real building index. The one
+ * injected generator (DW-g) throws a named error. No GPU is used. The expected rows are built here,
+ * from the generator columns, with Math.fround for each 32-bit value. The window's own packing code
+ * is not used to build an expected value.
+ *
+ * Precision. Every packed value is a 32-bit float. A packed value must equal Math.fround of the
+ * generator value, exactly. The relative error of a stored value is at most 2^-24.
+ */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { SKYRIVER_QUALITY_STEPS } from '../src/main';
+import { SKYRIVER_RENDER_DISTRICT_DECK_Y, SKYRIVER_URBAN_DISTRICT_ID_BASE } from '../src/render/districts';
+import {
+  DISTRICT_DETAIL_FLOATS,
+  DistrictDetailWindow,
+  DistrictDetailWindowError,
+  DISTRICT_DETAIL_DROP_FACTOR,
+  type DetailTier,
+  type DetailActiveBlock,
+} from '../src/render/districtDetailWindow';
+import { SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB } from '../src/render/windowPalette';
+import { deriveCellDetail, type CellDetail } from '../src/world/districtDetail';
+import { URBAN_MACRO_CELL_M } from '../src/world/urbanGrid';
+import { deriveUrbanBuildingIndex } from '../src/world/urbanMasses';
+
+const SEED = 424242;
+const FLOATS_PER_ROW = DISTRICT_DETAIL_FLOATS.centre + DISTRICT_DETAIL_FLOATS.size + DISTRICT_DETAIL_FLOATS.meta
+  + DISTRICT_DETAIL_FLOATS.lamp + DISTRICT_DETAIL_FLOATS.district;
+const HIGH: DetailTier = { radiusM: 2600, density: 1, capacity: 48000 };
+const LOW: DetailTier = { radiusM: 1000, density: 0.25, capacity: 5000 };
+/** The dense district camera: neon-market street (tour stop street-neon-market). */
+const DENSE = { x: -9280, z: -9280 };
+/** The building cells of seed 424242, from the urban building index. Set in beforeAll. */
+let buildingCells: { cellX: number; cellZ: number; centreX: number; centreZ: number }[] = [];
+
+interface Cell { readonly cellX: number; readonly cellZ: number }
+
+function cellCentre(cell: Cell): { x: number; z: number } {
+  return { x: (cell.cellX + 0.5) * URBAN_MACRO_CELL_M, z: (cell.cellZ + 0.5) * URBAN_MACRO_CELL_M };
+}
+
+function planarDistance(cell: Cell, x: number, z: number): number {
+  const c = cellCentre(cell);
+  return Math.hypot(c.x - x, c.z - z);
+}
+
+function cellKey(cell: Cell): string {
+  return `${cell.cellX},${cell.cellZ}`;
+}
+
+function canonical<T extends Cell>(cells: readonly T[]): T[] {
+  return [...cells].sort((a, b) => (a.cellX - b.cellX) || (a.cellZ - b.cellZ));
+}
+
+/** The building cells whose centre lies within `radius` of (x, z), in x and z. */
+function cellsWithin(x: number, z: number, radius: number): Cell[] {
+  return buildingCells
+    .filter((c) => planarDistance(c, x, z) <= radius)
+    .map((c) => ({ cellX: c.cellX, cellZ: c.cellZ }));
+}
+
+/** The expected 15 floats of each row of one generator cell, in the buffer order. */
+function expectedRowFloats(detail: CellDetail): Float32Array {
+  const out = new Float32Array(detail.rowCount * FLOATS_PER_ROW);
+  for (let j = 0; j < detail.rowCount; j += 1) {
+    const o = j * FLOATS_PER_ROW;
+    const district = SKYRIVER_URBAN_DISTRICT_ID_BASE + detail.districtIndex[j]!;
+    const lamp = SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB[district]!;
+    out[o] = Math.fround(detail.centreX[j]!);
+    out[o + 1] = Math.fround(detail.centreY[j]!);
+    out[o + 2] = Math.fround(detail.centreZ[j]!);
+    out[o + 3] = Math.fround(detail.sizeWidth[j]!);
+    out[o + 4] = Math.fround(detail.sizeHeight[j]!);
+    out[o + 5] = Math.fround(detail.sizeDepth[j]!);
+    out[o + 6] = Math.fround(detail.yawRad[j]!);
+    out[o + 7] = detail.kind[j]!;
+    out[o + 8] = detail.shade[j]!;
+    out[o + 9] = Math.fround(detail.rowSeed[j]! / 4294967296);
+    out[o + 10] = lamp[0];
+    out[o + 11] = lamp[1];
+    out[o + 12] = lamp[2];
+    out[o + 13] = SKYRIVER_RENDER_DISTRICT_DECK_Y[district]!;
+    out[o + 14] = district;
+  }
+  return out;
+}
+
+/** The 15 floats of each row of one block of the window, read from the buffers. */
+function windowRowFloats(window: DistrictDetailWindow, block: DetailActiveBlock): Float32Array {
+  const b = window.buffers;
+  const out = new Float32Array(block.rows * FLOATS_PER_ROW);
+  for (let j = 0; j < block.rows; j += 1) {
+    const s = block.start + j;
+    const o = j * FLOATS_PER_ROW;
+    out.set(b.centre.subarray(s * 3, s * 3 + 3), o);
+    out.set(b.size.subarray(s * 3, s * 3 + 3), o + 3);
+    out.set(b.meta.subarray(s * 4, s * 4 + 4), o + 6);
+    out.set(b.lamp.subarray(s * 4, s * 4 + 4), o + 10);
+    out[o + 14] = b.district[s]!;
+  }
+  return out;
+}
+
+/** A stable 64-bit digest over the bytes of a float array: two FNV-1a lanes, 16 hex digits. */
+function digestFloats(values: Float32Array): string {
+  const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
+  let a = 0x811c9dc5;
+  let b = 0x9e3779b9;
+  for (let i = 0; i < bytes.length; i += 1) {
+    a = Math.imul(a ^ bytes[i]!, 0x01000193) >>> 0;
+    b = Math.imul(b ^ bytes[i]!, 0x01000193) >>> 0;
+  }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}
+
+/** The digest of the window's active rows, in canonical cell order. */
+function windowDigest(window: DistrictDetailWindow): string {
+  const blocks = canonical(window.activeBlocks());
+  const parts = blocks.map((block) => windowRowFloats(window, block));
+  return digestFloats(concat(parts));
+}
+
+/** The digest of the generator rows of the given cells, at one density, in canonical cell order. */
+function generatorDigest(cells: readonly Cell[], density: number): { digest: string; rows: number } {
+  const parts: Float32Array[] = [];
+  let rows = 0;
+  for (const cell of canonical(cells)) {
+    const detail = deriveCellDetail(SEED, cell.cellX, cell.cellZ, density);
+    rows += detail.rowCount;
+    parts.push(expectedRowFloats(detail));
+  }
+  return { digest: digestFloats(concat(parts)), rows };
+}
+
+function concat(parts: readonly Float32Array[]): Float32Array {
+  const total = parts.reduce((sum, p) => sum + p.length, 0);
+  const out = new Float32Array(total);
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
+}
+
+/** The active cells of a window as cell records, in canonical order. */
+function activeCells(window: DistrictDetailWindow): Cell[] {
+  return canonical(window.activeBlocks().map((b) => ({ cellX: b.cellX, cellZ: b.cellZ })));
+}
+
+function expectSameCells(actual: readonly Cell[], expected: readonly Cell[]): void {
+  expect(actual.map(cellKey)).toEqual(canonical(expected).map(cellKey));
+}
+
+/** Checks that the active blocks tile [0, rowsInUse) with no hole and no overlap. */
+function expectDenseBlocks(window: DistrictDetailWindow): void {
+  let next = 0;
+  for (const block of window.activeBlocks()) {
+    expect(block.start).toBe(next);
+    next += block.rows;
+  }
+  expect(next).toBe(window.rowsInUse());
+}
+
+beforeAll(() => {
+  const index = deriveUrbanBuildingIndex(SEED);
+  buildingCells = [...index.byCell.keys()].map((key) => {
+    const [a, b] = key.split(',').map(Number) as [number, number];
+    const c = cellCentre({ cellX: a, cellZ: b });
+    return { cellX: a, cellZ: b, centreX: c.x, centreZ: c.z };
+  });
+}, 180_000);
+
+describe('districtDetailWindow (T7 stage 2)', () => {
+  it('DW-a: a complete fill loads exactly the building cells within the load radius, with their rows', () => {
+    const window = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    window.fillNow(DENSE.x, DENSE.z);
+
+    const expected = cellsWithin(DENSE.x, DENSE.z, HIGH.radiusM);
+    expect(expected.length).toBeGreaterThan(5);
+    expectSameCells(activeCells(window), expected);
+    expect(window.stats().pendingCells).toBe(0);
+
+    let rows = 0;
+    for (const cell of expected) rows += deriveCellDetail(SEED, cell.cellX, cell.cellZ, HIGH.density).rowCount;
+    expect(window.rowsInUse()).toBe(rows);
+    expect(window.stats().rowsInUse).toBe(rows);
+    expectDenseBlocks(window);
+    expect(window.takeDirtyRange()).not.toBeNull();
+  }, 180_000);
+
+  it('DW-b: a cell between the load and drop radius stays active; beyond the drop radius it leaves and the buffer holds the rest', () => {
+    const window = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    window.fillNow(DENSE.x, DENSE.z);
+    const before = activeCells(window);
+    // Pick an active cell that lies well inside the window, and keep it in the frame of each move.
+    const probe = before.find((c) => planarDistance(c, DENSE.x, DENSE.z) < 800)!;
+    expect(probe).toBeDefined();
+    const centre = cellCentre(probe);
+    const R = HIGH.radiusM;
+    const drop = R * DISTRICT_DETAIL_DROP_FACTOR;
+
+    // Camera B: the probe centre lies at 1.07 R, between R and the drop radius 1.15 R.
+    const bx = centre.x - R * 1.07;
+    const bz = centre.z;
+    expect(Math.hypot(bx - centre.x, bz - centre.z)).toBeCloseTo(R * 1.07, 6);
+    window.fillNow(bx, bz);
+    expect(window.stateOf(probe.cellX, probe.cellZ)).toBe('active');
+
+    // Camera D: the dense spire-core street. The probe centre lies beyond the drop radius from it.
+    const dx = -9280;
+    const dz = -4160;
+    window.fillNow(dx, dz);
+    expect(Math.hypot(dx - centre.x, dz - centre.z)).toBeGreaterThan(drop);
+    expect(window.stateOf(probe.cellX, probe.cellZ)).toBe('outside');
+
+    // The buffer holds exactly the rows of the cells still active, in canonical order.
+    const still = activeCells(window);
+    expect(still.length).toBeGreaterThan(0);
+    expectDenseBlocks(window);
+    const got = generatorDigest(still, HIGH.density);
+    expect(windowDigest(window)).toBe(got.digest);
+    expect(window.rowsInUse()).toBe(got.rows);
+  }, 180_000);
+
+  it('DW-c: one update call makes at most one cell active', () => {
+    const window = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    let previous = 0;
+    for (let k = 0; k < 6; k += 1) {
+      window.update(DENSE.x, DENSE.z);
+      const active = window.stats().activeCells;
+      expect(active - previous).toBeLessThanOrEqual(1);
+      previous = active;
+    }
+    expect(previous).toBe(6);
+    expect(window.stats().pendingCells).toBeGreaterThan(0);
+  }, 180_000);
+
+  it('DW-d: a capacity of 500 keeps the nearest cells, counts overflow, and never throws', () => {
+    const cap = 500;
+    const window = new DistrictDetailWindow({
+      seed: SEED,
+      maxCapacity: HIGH.capacity,
+      tier: { radiusM: HIGH.radiusM, density: 1, capacity: cap },
+    });
+    expect(() => window.fillNow(DENSE.x, DENSE.z)).not.toThrow();
+
+    expect(window.rowsInUse()).toBeLessThanOrEqual(cap);
+    expect(window.stats().overflowRows).toBeGreaterThan(0);
+    expect(window.stats().overflowCells).toBeGreaterThan(0);
+    expect(window.stats().pendingCells).toBeGreaterThan(0);
+    expectDenseBlocks(window);
+
+    // Strict nearest-first: walk the in-radius cells by distance. A cell larger than the capacity is
+    // skipped. The first cell that does not fit stops the walk.
+    const sorted = cellsWithin(DENSE.x, DENSE.z, HIGH.radiusM)
+      .map((cell) => ({ cell, distance: planarDistance(cell, DENSE.x, DENSE.z), rows: deriveCellDetail(SEED, cell.cellX, cell.cellZ, 1).rowCount }))
+      .sort((a, b) => a.distance - b.distance);
+    const expected: Cell[] = [];
+    let used = 0;
+    for (const entry of sorted) {
+      if (entry.rows > cap) continue;
+      if (used + entry.rows > cap) break;
+      used += entry.rows;
+      expected.push(entry.cell);
+    }
+    expectSameCells(activeCells(window), expected);
+    expect(window.rowsInUse()).toBe(used);
+    expect(windowDigest(window)).toBe(generatorDigest(expected, 1).digest);
+  }, 180_000);
+
+  it('DW-e: high, then low, then high again: each refill matches the generator at its density and radius', () => {
+    const window = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    window.fillNow(DENSE.x, DENSE.z);
+    expect(windowDigest(window)).toBe(generatorDigest(cellsWithin(DENSE.x, DENSE.z, HIGH.radiusM), HIGH.density).digest);
+
+    window.setTier(LOW);
+    expect(window.rowsInUse()).toBe(0);
+    window.fillNow(DENSE.x, DENSE.z);
+    const low = cellsWithin(DENSE.x, DENSE.z, LOW.radiusM);
+    expectSameCells(activeCells(window), low);
+    expect(windowDigest(window)).toBe(generatorDigest(low, LOW.density).digest);
+    expect(window.rowsInUse()).toBe(generatorDigest(low, LOW.density).rows);
+
+    window.setTier(HIGH);
+    window.fillNow(DENSE.x, DENSE.z);
+    const high = cellsWithin(DENSE.x, DENSE.z, HIGH.radiusM);
+    expectSameCells(activeCells(window), high);
+    expect(windowDigest(window)).toBe(generatorDigest(high, HIGH.density).digest);
+  }, 180_000);
+
+  it('DW-f: for one active cell, every packed value equals the generator value at 32-bit precision', () => {
+    const window = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    window.fillNow(DENSE.x, DENSE.z);
+    const block = window.activeBlocks().find((b) => b.rows >= 40)!;
+    expect(block).toBeDefined();
+    const detail = deriveCellDetail(SEED, block.cellX, block.cellZ, HIGH.density);
+    expect(detail.rowCount).toBe(block.rows);
+    const b = window.buffers;
+    for (let j = 0; j < detail.rowCount; j += 1) {
+      const s = block.start + j;
+      expect(b.centre[s * 3]).toBe(Math.fround(detail.centreX[j]!));
+      expect(b.centre[s * 3 + 1]).toBe(Math.fround(detail.centreY[j]!));
+      expect(b.centre[s * 3 + 2]).toBe(Math.fround(detail.centreZ[j]!));
+      expect(b.size[s * 3]).toBe(Math.fround(detail.sizeWidth[j]!));
+      expect(b.size[s * 3 + 1]).toBe(Math.fround(detail.sizeHeight[j]!));
+      expect(b.size[s * 3 + 2]).toBe(Math.fround(detail.sizeDepth[j]!));
+      expect(b.meta[s * 4]).toBe(Math.fround(detail.yawRad[j]!));
+      expect(b.meta[s * 4 + 1]).toBe(detail.kind[j]!);
+      expect(b.meta[s * 4 + 2]).toBe(detail.shade[j]!);
+      // The relative error of a stored yaw is at most 2^-24.
+      expect(Math.abs(b.meta[s * 4]! - detail.yawRad[j]!)).toBeLessThanOrEqual(Math.abs(detail.yawRad[j]!) * 2 ** -24 + 1e-12);
+    }
+    expect(windowRowFloats(window, block)).toEqual(expectedRowFloats(detail));
+  }, 180_000);
+
+  it('DW-g: the generator is injected; a generator error reaches the caller unchanged', () => {
+    class InjectedFailure extends Error {
+      readonly code = 'INJECTED_GENERATOR_FAILURE';
+    }
+    const failure = new InjectedFailure('INJECTED_GENERATOR_FAILURE');
+    const window = new DistrictDetailWindow({
+      seed: SEED,
+      maxCapacity: HIGH.capacity,
+      tier: HIGH,
+      generator: () => {
+        throw failure;
+      },
+    });
+    let caught: unknown = null;
+    try {
+      window.update(DENSE.x, DENSE.z);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBe(failure);
+  }, 180_000);
+
+  it('DW-g: a bad tier or buffer size throws a named error', () => {
+    expect(() => new DistrictDetailWindow({ seed: SEED, maxCapacity: 100, tier: HIGH })).toThrow(DistrictDetailWindowError);
+    expect(() => new DistrictDetailWindow({
+      seed: SEED,
+      maxCapacity: HIGH.capacity,
+      tier: { radiusM: 2600, density: 1.5, capacity: 100 },
+    })).toThrow(DistrictDetailWindowError);
+  }, 180_000);
+
+  it('DW-h: two windows fed the same camera positions end with identical buffers and counters', () => {
+    const path: { x: number; z: number }[] = [];
+    for (let k = 0; k < 40; k += 1) path.push({ x: DENSE.x + k * 170, z: DENSE.z + k * 90 });
+    const a = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    const b = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    for (const p of path) {
+      a.update(p.x, p.z);
+      b.update(p.x, p.z);
+    }
+    expect(a.rowsInUse()).toBe(b.rowsInUse());
+    expect(a.stats()).toEqual(b.stats());
+    expect(a.activeBlocks()).toEqual(b.activeBlocks());
+    const pairs: [Float32Array, Float32Array][] = [
+      [a.buffers.centre, b.buffers.centre],
+      [a.buffers.size, b.buffers.size],
+      [a.buffers.meta, b.buffers.meta],
+      [a.buffers.lamp, b.buffers.lamp],
+      [a.buffers.district, b.buffers.district],
+    ];
+    for (const [x, y] of pairs) {
+      expect(x.length).toBe(y.length);
+      expect(digestFloats(x)).toBe(digestFloats(y));
+    }
+    expect(a.stats().activeCells).toBeGreaterThan(0);
+  }, 180_000);
+
+  it('DW-i: the six steps carry the tier values, the values do not grow toward low, and the High capacity holds the largest fill', () => {
+    expect(SKYRIVER_QUALITY_STEPS.length).toBe(6);
+    const expectedSteps = [
+      { radiusM: 1000, density: 0.25, capacity: 5000 },
+      { radiusM: 1300, density: 0.40, capacity: 10000 },
+      { radiusM: 1600, density: 0.55, capacity: 18000 },
+      { radiusM: 1900, density: 0.70, capacity: 26000 },
+      { radiusM: 2200, density: 0.85, capacity: 36000 },
+      { radiusM: 2600, density: 1.0, capacity: 48000 },
+    ];
+    SKYRIVER_QUALITY_STEPS.forEach((step, i) => {
+      expect({ radiusM: step.detailRadiusM, density: step.detailDensity, capacity: step.detailCapacity }).toEqual(expectedSteps[i]);
+    });
+    for (let i = 1; i < 6; i += 1) {
+      const lower = SKYRIVER_QUALITY_STEPS[i - 1]!;
+      const upper = SKYRIVER_QUALITY_STEPS[i]!;
+      expect(lower.detailRadiusM).toBeLessThanOrEqual(upper.detailRadiusM);
+      expect(lower.detailDensity).toBeLessThanOrEqual(upper.detailDensity);
+      expect(lower.detailCapacity).toBeLessThanOrEqual(upper.detailCapacity);
+    }
+
+    // The largest fill: over a 320 m grid across the city, at density 1 and the High radius.
+    const minX = Math.min(...buildingCells.map((c) => c.cellX));
+    const maxX = Math.max(...buildingCells.map((c) => c.cellX));
+    const minZ = Math.min(...buildingCells.map((c) => c.cellZ));
+    const maxZ = Math.max(...buildingCells.map((c) => c.cellZ));
+    const rowsOf = new Map<string, number>();
+    for (const c of buildingCells) rowsOf.set(cellKey(c), deriveCellDetail(SEED, c.cellX, c.cellZ, 1).rowCount);
+    let largest = 0;
+    let at = { x: 0, z: 0 };
+    for (let x = minX * URBAN_MACRO_CELL_M; x <= (maxX + 1) * URBAN_MACRO_CELL_M; x += 320) {
+      for (let z = minZ * URBAN_MACRO_CELL_M; z <= (maxZ + 1) * URBAN_MACRO_CELL_M; z += 320) {
+        let sum = 0;
+        for (const c of buildingCells) {
+          const dx = c.centreX - x;
+          const dz = c.centreZ - z;
+          if (dx * dx + dz * dz <= HIGH.radiusM * HIGH.radiusM) sum += rowsOf.get(cellKey(c))!;
+        }
+        if (sum > largest) {
+          largest = sum;
+          at = { x, z };
+        }
+      }
+    }
+    // The largest fill found, for the report. The assertion is the High capacity.
+    expect(largest).toBeGreaterThan(0);
+    expect(largest).toBeLessThanOrEqual(HIGH.capacity);
+    expect(at).toBeDefined();
+  }, 300_000);
+});
