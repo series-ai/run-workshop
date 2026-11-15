@@ -928,6 +928,7 @@ export class SkyriverScene {
       maxCapacity: SKYRIVER_DETAIL_MAX_CAPACITY,
       tier: SKYRIVER_DETAIL_BOOT_TIER,
       colourSwitch: this.colourSwitch,
+      atlas: this.city.atlas.texture,
     });
     this.scene.add(this.districtDetail.mesh);
 

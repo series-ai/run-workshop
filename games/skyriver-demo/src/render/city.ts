@@ -2267,7 +2267,8 @@ export class SkyriverCity {
   private readonly trimMaterial: THREE.ShaderMaterial;
   private readonly signMaterial: THREE.ShaderMaterial;
   private readonly signGeometry: THREE.InstancedBufferGeometry;
-  private readonly atlas: SignAtlas;
+  /** The boot sign atlas. The district detail mesh samples its texture; the city owns and disposes it. */
+  readonly atlas: SignAtlas;
   private readonly interiorAtlas: InteriorAtlas;
   private readonly layout: SkyriverCityLayout;
   private readonly trims: SkyriverCityTrims;

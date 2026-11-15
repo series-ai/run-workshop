@@ -16,6 +16,8 @@ import {
   cellDetailRowsOfBuilding,
   deriveCellDetail,
   SKYRIVER_DETAIL_CELL_ROW_LIMIT,
+  SKYRIVER_DETAIL_DECK_HOST_ID,
+  SKYRIVER_DETAIL_LAMP_POST_CAP,
   SKYRIVER_DETAIL_WINDOW_SHADE_ROWS,
   SKYRIVER_DISTRICT_DETAIL_KINDS,
   SKYRIVER_DISTRICT_DETAIL_RULES,
@@ -27,6 +29,18 @@ import {
 import { SKYRIVER_DISTRICT_ARCHETYPES } from '../src/world/districtField';
 import { WINDOW_PALETTE_SOURCES } from '../src/render/windowPalette';
 import { deriveUrbanBuildingIndex, deriveUrbanMasses, urbanCellKey, type UrbanBuilding } from '../src/world/urbanMasses';
+import { deriveCityUrbanGrid, readUrbanGroundDeck, URBAN_MACRO_CELL_M } from '../src/world/urbanGrid';
+import {
+  URBAN_LAMP_HEIGHT_M,
+  uniqueLampPositions,
+  urbanLampCandidates,
+  urbanLampPoints,
+  urbanLampPoolTwin,
+  type UrbanDeckFrame,
+  type UrbanLampPoint,
+} from '../src/world/urbanStreetLight';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { SkyriverMass } from '../src/world/cityGeometry';
 import type { SkyriverSolidComponent } from '../src/world/solidQuery';
 
@@ -46,6 +60,10 @@ const SIGNATURE_MAX_OTHER = 0.05;
 const NO_SHADE = 255;
 const EMISSIVE_SHADE_LIMIT = 12;
 const EPS = 1e-6;
+/** The lamp kinds. A lamp row hangs from its deck, and it belongs to no district signature. */
+const LAMP_NAMES: ReadonlySet<string> = new Set(['lamp-post', 'lamp-head']);
+/** The row limit of a cell at density 1, as the T7s lamp posts set it. */
+const ROW_LIMIT_T7S = 1600;
 
 // ---------------------------------------------------------------------------------------------
 // Test-only geometry. Written here on purpose. A box has its width along (cos p, -sin p) and its
@@ -342,6 +360,11 @@ describe('district detail', () => {
       for (let i = 0; i < d.rowCount; i += 1) {
         rows += 1;
         const host = d.hostBuildingId[i]!;
+        // A lamp row hangs from its deck, so it names no building. DD-l checks its deck.
+        if (host === SKYRIVER_DETAIL_DECK_HOST_ID) {
+          expect(LAMP_NAMES.has(kindName(d, i)), `row ${i}: a deck host is a lamp row`).toBe(true);
+          continue;
+        }
         expect(ids.has(host), `row ${i} of cell ${s.cell.key}: host ${host} is a building of the cell`).toBe(true);
         expect(d.districtIndex[i], `row ${i}: district of host ${host}`).toBe(districtOfBuilding(host));
       }
@@ -357,6 +380,8 @@ describe('district detail', () => {
         const kind = KIND_BY_NAME.get(kindName(d, i));
         if (kind === undefined) throw new Error('test: kind');
         if (kind.class !== 'facade' && kind.class !== 'street') continue;
+        // Lamp rows stand on their deck, not on a building box. DD-l checks them against the deck top.
+        if (LAMP_NAMES.has(kind.name)) continue;
         checked += 1;
         const host = d.hostBuildingId[i]!;
         const corners = obbCorners(rowObb(d, i));
@@ -495,6 +520,7 @@ describe('district detail', () => {
       const d = s.d1;
       for (let i = 0; i < d.rowCount; i += 1) {
         const host = d.hostBuildingId[i]!;
+        if (host === SKYRIVER_DETAIL_DECK_HOST_ID) continue;
         const rowAabb = aabbOf(obbCorners(rowObb(d, i)));
         const hostMass = d.hostMassIndex[i]!;
         for (const ref of index.byId.get(host)!.boxes) {
@@ -548,9 +574,10 @@ describe('district detail', () => {
       for (const id of s.cell.buildingIds) counts[districtOfBuilding(id)]!.buildings += 1;
       const d = s.d1;
       for (let i = 0; i < d.rowCount; i += 1) {
+        const name = kindName(d, i);
+        if (LAMP_NAMES.has(name)) continue;
         const c = counts[d.districtIndex[i]!]!;
         c.rows += 1;
-        const name = kindName(d, i);
         c.kinds.set(name, (c.kinds.get(name) ?? 0) + 1);
       }
     }
@@ -582,6 +609,7 @@ describe('district detail', () => {
       for (let i = 0; i < d.rowCount; i += 1) {
         const p = per[d.districtIndex[i]!]!;
         const kind = KIND_BY_NAME.get(kindName(d, i))!;
+        if (LAMP_NAMES.has(kind.name)) continue;
         if (kind.emissive && kind.class === 'street') p.emissiveStreet += 1;
         if (kind.name === 'roof-sign') p.emissiveStreet += 1;
         if (kind.class === 'facade') p.facade += 1;
@@ -612,6 +640,15 @@ describe('district detail', () => {
       for (let i = 0; i < d.rowCount; i += 1) {
         const kind = KIND_BY_NAME.get(kindName(d, i))!;
         const shade = d.shade[i]!;
+        if (kind.name === 'lamp-head') {
+          // A lamp head is lit in its district's lamp or accent row, or unlit when its lamp is off (DD-m).
+          emissive += 1;
+          const district = SKYRIVER_DISTRICT_ARCHETYPES[d.districtIndex[i]!]!;
+          const lampRow = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf(district.kit.ground.lampShade);
+          const accentRow = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf(district.kit.street.signShades[1] ?? district.kit.street.signShades[0]!);
+          expect([NO_SHADE, lampRow, accentRow].includes(shade), `row ${i} (lamp-head) takes the lamp, accent or no shade`).toBe(true);
+          continue;
+        }
         if (kind.emissive) {
           emissive += 1;
           expect(shade, `row ${i} (${kind.name}) emissive shade`).toBeLessThan(EMISSIVE_SHADE_LIMIT);
@@ -632,11 +669,11 @@ describe('district detail', () => {
     expect(beacons).toBeGreaterThan(0);
   });
 
-  it('DD-j: no cell has more than 1,400 rows at density 1.0', () => {
+  it('DD-j: no cell has more than 1,600 rows at density 1.0', () => {
     let largest = 0;
     for (const s of sets) largest = Math.max(largest, s.d1.rowCount);
     expect(largest, 'largest test cell at density 1.0').toBeLessThanOrEqual(SKYRIVER_DETAIL_CELL_ROW_LIMIT);
-    expect(SKYRIVER_DETAIL_CELL_ROW_LIMIT).toBe(1400);
+    expect(SKYRIVER_DETAIL_CELL_ROW_LIMIT).toBe(ROW_LIMIT_T7S);
   });
 
   it('DD-k: fails loudly on a bad density or a bad cell index', () => {
@@ -652,5 +689,300 @@ describe('district detail', () => {
       expect(error).toBeInstanceOf(SkyriverDetailError);
       expect((error as SkyriverDetailError).name).toBe('SkyriverDetailError');
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// T7s lamp posts. DD-l places the posts on the twin lamps of each deck. DD-m sets their heads.
+// DD-n checks the TypeScript twin of the lamp field against the shader.
+// ---------------------------------------------------------------------------------------------
+
+/** The position tolerance of a lamp post, metres. */
+const POST_TOL_M = 0.01;
+/** A pole is this wide and deep, metres. It matches world/districtDetail.ts. */
+const POLE_WIDTH_M = 0.4;
+/** A head is this wide and high, metres. It matches world/districtDetail.ts. */
+const HEAD_WIDTH_M = 0.8;
+const HEAD_HEIGHT_M = 0.5;
+const LAMP_OFF_SHARE_MIN = 0.06;
+const LAMP_OFF_SHARE_MAX = 0.14;
+
+interface TestDeck {
+  readonly frame: UrbanDeckFrame;
+  readonly deckY: number;
+  readonly districtIndex: number;
+  /** False when the route or the avenue rule rejected the deck box. Such a deck has no street and no posts. */
+  readonly hasBox: boolean;
+  readonly cellKey: string;
+}
+
+interface TwinLamp {
+  readonly x: number;
+  readonly z: number;
+  readonly deck: TestDeck;
+  readonly lamp: UrbanLampPoint;
+}
+
+/** Every deck of the grid, in index order. Its cell is the macro cell of its centre. */
+function allTestDecks(): readonly TestDeck[] {
+  const grid = deriveCityUrbanGrid(SEED);
+  const out: TestDeck[] = [];
+  for (let di = 0; di < grid.deckCount; di += 1) {
+    const deck = readUrbanGroundDeck(grid, di);
+    const hasBox = masses.some((m) => m.streetGrid !== undefined && m.x === deck.cx && m.z === deck.cz && m.width === deck.width);
+    out.push({
+      frame: { cxM: deck.cx, czM: deck.cz, widthM: deck.width, streetGrid: deck.streetGrid },
+      deckY: deck.deckY,
+      districtIndex: deck.districtIndex,
+      hasBox,
+      cellKey: urbanCellKey(Math.floor(deck.cx / URBAN_MACRO_CELL_M), Math.floor(deck.cz / URBAN_MACRO_CELL_M)),
+    });
+  }
+  return out;
+}
+
+/** The twin lamps of the decks that hold a box, in deck order, for one macro cell. */
+function twinLampsOfCell(decks: readonly TestDeck[], cell: { cellX: number; cellZ: number }): TwinLamp[] {
+  const key = urbanCellKey(cell.cellX, cell.cellZ);
+  const out: TwinLamp[] = [];
+  for (const deck of decks) {
+    if (deck.cellKey !== key || !deck.hasBox) continue;
+    for (const lamp of uniqueLampPositions(urbanLampPoints(deck.frame))) {
+      out.push({ x: deck.frame.cxM + lamp.x, z: deck.frame.czM + lamp.z, deck, lamp });
+    }
+  }
+  return out;
+}
+
+/** The position key of a lamp. Both the twin and the generator compute x and z from the same floats. */
+function lampKey(x: number, z: number): string {
+  return `${x},${z}`;
+}
+
+/** True when a pole box intrudes on a building box by more than INTRUSION_M on each axis. */
+function poleInsideBuilding(x: number, y: number, z: number): boolean {
+  const pole: Aabb = {
+    minX: x - POLE_WIDTH_M / 2, maxX: x + POLE_WIDTH_M / 2,
+    minY: y, maxY: y + URBAN_LAMP_HEIGHT_M,
+    minZ: z - POLE_WIDTH_M / 2, maxZ: z + POLE_WIDTH_M / 2,
+  };
+  return urbanGrid.near(pole).some((entry) => intrudesDeep(pole, entry.aabb));
+}
+
+describe('district detail: lamp posts (T7s)', () => {
+  let decks: readonly TestDeck[] = [];
+
+  beforeAll(() => {
+    decks = allTestDecks();
+  });
+
+  it('DD-l: each lamp post stands on a twin lamp of its deck, the free lamps have a post up to the cap, and each head sits on its pole', () => {
+    let posts = 0;
+    let freeLamps = 0;
+    let capped = 0;
+    for (const s of sets) {
+      const d = s.d1;
+      const twin = twinLampsOfCell(decks, { cellX: s.cell.cx, cellZ: s.cell.cz });
+      expect(d.report.lampPosts, `cell ${s.cell.key}: lamp positions of the twin`).toBe(twin.length);
+
+      const twinIndex = new Map<string, number>();
+      twin.forEach((t, i) => twinIndex.set(lampKey(t.x, t.z), i));
+      const free = twin.map((t) => !poleInsideBuilding(t.x, t.deck.deckY, t.z));
+      const freeList = twin.flatMap((t, i) => (free[i] ? [i] : []));
+      const cap = SKYRIVER_DETAIL_LAMP_POST_CAP;
+      // The stated rule: the free lamps of the cell in twin order; at most cap of them, spread evenly.
+      const chosen = freeList.length <= cap
+        ? freeList
+        : Array.from({ length: cap }, (_, k) => freeList[Math.floor((k * freeList.length) / cap)]!);
+      const chosenSet = new Set(chosen);
+      // A lamp that stands in a building is dropped. The report counts every dropped lamp.
+      expect(d.report.lampPostsDropped, `cell ${s.cell.key}: dropped lamp posts (buildings only in this cell)`)
+        .toBe(twin.length - freeList.length);
+      expect(d.report.lampPostsCapped, `cell ${s.cell.key}: capped lamp posts`).toBe(freeList.length - chosen.length);
+
+      const poleRows: number[] = [];
+      const headByKey = new Map<string, number>();
+      for (let i = 0; i < d.rowCount; i += 1) {
+        const name = kindName(d, i);
+        if (name === 'lamp-post') poleRows.push(i);
+        if (name === 'lamp-head') headByKey.set(lampKey(d.centreX[i]!, d.centreZ[i]!), i);
+      }
+      expect(poleRows.length, `cell ${s.cell.key}: lamp posts`).toBe(chosen.length);
+      const seen = new Set<number>();
+      for (const i of poleRows) {
+        const key = lampKey(d.centreX[i]!, d.centreZ[i]!);
+        const t = twinIndex.get(key);
+        expect(t, `post ${i} of cell ${s.cell.key} stands on a twin lamp`).not.toBeUndefined();
+        seen.add(t!);
+        const deck = twin[t!]!.deck;
+        expect(Math.abs(d.centreY[i]! - (deck.deckY + URBAN_LAMP_HEIGHT_M / 2)), `post ${i}: pole centre height`).toBeLessThanOrEqual(POST_TOL_M);
+        expect(Math.abs(d.centreY[i]! - d.sizeHeight[i]! / 2 - deck.deckY), `post ${i}: pole stands on the deck top`).toBeLessThanOrEqual(POST_TOL_M);
+        expect(Math.abs(d.sizeHeight[i]! - URBAN_LAMP_HEIGHT_M), `post ${i}: pole height`).toBeLessThanOrEqual(POST_TOL_M);
+        expect(Math.abs(d.sizeWidth[i]! - POLE_WIDTH_M), `post ${i}: pole width`).toBeLessThanOrEqual(POST_TOL_M);
+        expect(Math.abs(d.sizeDepth[i]! - POLE_WIDTH_M), `post ${i}: pole depth`).toBeLessThanOrEqual(POST_TOL_M);
+        expect(d.hostBuildingId[i], `post ${i}: a deck host`).toBe(SKYRIVER_DETAIL_DECK_HOST_ID);
+        // The head sits on the top of the pole, over its centre.
+        const h = headByKey.get(key);
+        expect(h, `post ${i} has a head`).not.toBeUndefined();
+        const poleTop = d.centreY[i]! + d.sizeHeight[i]! / 2;
+        expect(Math.abs(d.centreY[h!]! - HEAD_HEIGHT_M / 2 - poleTop), `head ${h} sits on pole ${i}`).toBeLessThanOrEqual(POST_TOL_M);
+        expect(Math.abs(d.sizeWidth[h!]! - HEAD_WIDTH_M), `head ${h}: width`).toBeLessThanOrEqual(POST_TOL_M);
+        expect(Math.abs(d.sizeHeight[h!]! - HEAD_HEIGHT_M), `head ${h}: height`).toBeLessThanOrEqual(POST_TOL_M);
+      }
+      // The posts are exactly the chosen free lamps.
+      expect([...seen].sort((a, b) => a - b), `cell ${s.cell.key}: posts are the chosen free lamps`)
+        .toEqual([...chosenSet].sort((a, b) => a - b));
+      for (const i of freeList) {
+        if (!chosenSet.has(i)) continue;
+        expect(seen.has(i), `free lamp ${i} inside the cap has a post`).toBe(true);
+      }
+      expect(headByKey.size, `cell ${s.cell.key}: heads`).toBe(poleRows.length);
+      posts += poleRows.length;
+      freeLamps += freeList.length;
+      capped += freeList.length - chosen.length;
+    }
+    expect(posts, 'lamp posts in the test cells').toBeGreaterThan(500);
+    expect(capped, 'lamp posts capped by the cap in the test cells (report)').toBeGreaterThanOrEqual(0);
+    expect(freeLamps).toBeGreaterThanOrEqual(posts);
+  });
+
+  it('DD-m: each head takes the shade of its lamp state: off 255, accent accent row, normal lamp row; off share 0.06 to 0.14', () => {
+    let heads = 0;
+    let off = 0;
+    let accent = 0;
+    for (const s of sets) {
+      const d = s.d1;
+      const twin = twinLampsOfCell(decks, { cellX: s.cell.cx, cellZ: s.cell.cz });
+      const byKey = new Map<string, TwinLamp>();
+      for (const t of twin) byKey.set(lampKey(t.x, t.z), t);
+      for (let i = 0; i < d.rowCount; i += 1) {
+        if (kindName(d, i) !== 'lamp-head') continue;
+        heads += 1;
+        const t = byKey.get(lampKey(d.centreX[i]!, d.centreZ[i]!));
+        expect(t, `head ${i} sits on a twin lamp`).not.toBeUndefined();
+        const archetype = SKYRIVER_DISTRICT_ARCHETYPES[d.districtIndex[i]!]!;
+        const lampRow = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf(archetype.kit.ground.lampShade);
+        const accentRow = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf(archetype.kit.street.signShades[1] ?? archetype.kit.street.signShades[0]!);
+        const state = t!.lamp.state;
+        const want = !state.on ? NO_SHADE : state.accent ? accentRow : lampRow;
+        expect(d.shade[i], `head ${i} (${archetype.id}): shade of its lamp state`).toBe(want);
+        if (!state.on) off += 1;
+        if (state.on && state.accent) accent += 1;
+      }
+    }
+    const offShare = off / heads;
+    expect(heads, 'lamp heads in the test cells').toBeGreaterThan(500);
+    expect(offShare, 'off share of lamp heads').toBeGreaterThanOrEqual(LAMP_OFF_SHARE_MIN);
+    expect(offShare, 'off share of lamp heads').toBeLessThanOrEqual(LAMP_OFF_SHARE_MAX);
+    expect(accent, 'accent heads in the test cells').toBeGreaterThan(0);
+  });
+
+  it('DD-m (rows): each district lamp row and accent row are the rows of the render layer', () => {
+    for (let dist = 0; dist < SKYRIVER_DISTRICT_ARCHETYPES.length; dist += 1) {
+      const archetype = SKYRIVER_DISTRICT_ARCHETYPES[dist]!;
+      const lampRow = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf(archetype.kit.ground.lampShade);
+      expect(lampRow, `${archetype.id}: lamp row`).toBeGreaterThanOrEqual(0);
+      expect(WINDOW_PALETTE_SOURCES[lampRow]!.shade, `${archetype.id}: lamp row name`).toBe(archetype.kit.ground.lampShade);
+      // windowPalette.ts gives the accent lamp the second sign shade, or, for a one-shade kit, the
+      // first accent of the lamp shade. The head's accent row must show that colour.
+      const second = archetype.kit.street.signShades[1];
+      const renderAccent = second !== undefined
+        ? WINDOW_PALETTE_SOURCES[SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf(second)]!.primary
+        : WINDOW_PALETTE_SOURCES[lampRow]!.accents[0];
+      const accentRow = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf(second ?? archetype.kit.street.signShades[0]!);
+      expect(WINDOW_PALETTE_SOURCES[accentRow]!.primary, `${archetype.id}: accent row colour`).toEqual(renderAccent);
+    }
+  });
+
+  it('DD-n: the twin and the shader use the same lamp cells, lot edges and pool; 200 random points and 20 hand positions agree', () => {
+    const glsl = readFileSync(fileURLToPath(new URL('../src/render/city.ts', import.meta.url)), 'utf8');
+    const snippets = [
+      'vec2 cell = vec2( ( 2.0 * jx + step( 0.0, es ) ) * 64.0 + k, 2.0 * jr ) + deckKey;',
+      'vec2 cell = vec2( jc * 64.0 + k, 2.0 * ( 2.0 * jz + step( 0.0, es ) ) + 1.0 ) + deckKey;',
+      'float lampZ = cz - L.halfM + min( ( k + 0.5 ) * spacing, L.span );',
+      'float lampX = cx - L.halfM + min( ( k + 0.5 ) * spacing, L.span );',
+      'float k = clamp( floor( ( p.y - cz + L.halfM ) / spacing ), 0.0, segments );',
+      'float k = clamp( floor( ( p.x - cx + L.halfM ) / spacing ), 0.0, segments );',
+      'float r0 = URBAN_LAMP_POOL_SCALE * spacing;',
+      'float u = 1.0 + d * d / ( r0 * r0 );',
+      'return 1.0 / ( u * u );',
+      'return vec2( mod( floor( vDeckFrame.x ), 997.0 ), mod( floor( vDeckFrame.y ), 991.0 ) );',
+      'float cz = ( jr - 0.5 * ( L.n - 1.0 ) ) * L.pitch;',
+      'float cx = ( jc - 0.5 * ( L.n - 1.0 ) ) * L.pitch;',
+      '${URBAN_LAMP_GLSL}',
+    ];
+    for (const text of snippets.slice(0, -1)) {
+      expect(glsl.includes(text), `city.ts has the lamp expression: ${text}`).toBe(true);
+    }
+    expect(glsl.includes(snippets[snippets.length - 1]!), 'city.ts builds the lamp block from URBAN_LAMP_GLSL').toBe(true);
+
+    // The deck with the most lamps, from the twin.
+    let best: TestDeck | undefined;
+    let bestCount = 0;
+    for (const deck of decks) {
+      if (!deck.hasBox) continue;
+      const count = urbanLampPoints(deck.frame).length;
+      if (count > bestCount) {
+        bestCount = count;
+        best = deck;
+      }
+    }
+    expect(best, 'a deck with lamps').toBeDefined();
+    const frame = best!.frame;
+    const all = urbanLampPoints(frame);
+    const spacing = frame.streetGrid.lampSpacingM;
+    // A fixed generator of points, so the check repeats.
+    let state = 0x2545f491;
+    const next = (): number => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    const half = frame.widthM / 2;
+    for (let n = 0; n < 200; n += 1) {
+      const x = (2 * next() - 1) * half;
+      const z = (2 * next() - 1) * half;
+      const candidates = urbanLampCandidates(frame, x, z);
+      const dist = (p: { x: number; z: number }): number => Math.hypot(p.x - x, p.z - z);
+      let nearest = all[0]!;
+      for (const p of all) if (dist(p) < dist(nearest)) nearest = p;
+      const nearestCandidate = Math.min(...candidates.map(dist));
+      // The nearest lamp is a candidate, or ties with one. The pool falls off with distance, so the
+      // candidate with the nearest lamp has the largest pool of all lamps.
+      expect(dist(nearest) >= nearestCandidate - 1e-9, `point ${n}: the nearest lamp is among the candidates`).toBe(true);
+      const poolCandidate = Math.max(...candidates.map((c) => urbanLampPoolTwin(dist(c), spacing)));
+      const poolAll = Math.max(...all.map((p) => urbanLampPoolTwin(dist(p), spacing)));
+      expect(Math.abs(poolCandidate - poolAll), `point ${n}: the candidate pool equals the largest pool`).toBeLessThanOrEqual(1e-12);
+    }
+
+    // Twenty positions, computed by hand from the deck numbers: lot (0, 0), its east side, then its north side.
+    const n = frame.streetGrid.lotsPerSide;
+    const cellSize = frame.widthM + 2;
+    const buildable = Math.max(80, cellSize - frame.streetGrid.streetWidthM);
+    const span = (buildable - frame.streetGrid.alleyWidthM * (n - 1)) / n;
+    const pitch = span + frame.streetGrid.alleyWidthM;
+    const halfM = span / 2;
+    const cx0 = -((n - 1) / 2) * pitch;
+    const cz0 = cx0;
+    const segments = Math.floor(span / spacing);
+    // Lots (0, 0), (1, 0), (0, 1), (1, 1): the east side of each lot, then its north side, until 20 positions.
+    const byHand: { edge: 'x' | 'z'; x: number; z: number }[] = [];
+    const lotCentre = (j: number): number => cx0 + j * pitch;
+    for (const [jx, jr] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+      if (jx >= n || jr >= n) continue;
+      const cx = lotCentre(jx);
+      const cz = lotCentre(jr);
+      for (let k = 0; k <= segments && byHand.length < 20; k += 1) {
+        byHand.push({ edge: 'x', x: cx + halfM, z: cz - halfM + Math.min((k + 0.5) * spacing, span) });
+      }
+      for (let k = 0; k <= segments && byHand.length < 20; k += 1) {
+        byHand.push({ edge: 'z', x: cx - halfM + Math.min((k + 0.5) * spacing, span), z: cz + halfM });
+      }
+    }
+    expect(byHand.length, 'hand positions').toBe(20);
+    // Each hand position is a twin lamp of the same edge: the twin holds it, whatever its order.
+    byHand.forEach((h, i) => {
+      const hit = all.some((p) => p.edge === h.edge && Math.abs(p.x - h.x) <= 1e-9 && Math.abs(p.z - h.z) <= 1e-9);
+      expect(hit, `hand position ${i} (${h.edge}-edge at ${h.x.toFixed(3)}, ${h.z.toFixed(3)}) is a twin lamp`).toBe(true);
+    });
   });
 });

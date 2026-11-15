@@ -15,19 +15,24 @@ import { SKYRIVER_RENDER_DISTRICT_DECK_Y, SKYRIVER_URBAN_DISTRICT_ID_BASE } from
 import {
   DISTRICT_DETAIL_FLOATS,
   DistrictDetailWindow,
+  signAtlasRectOf,
+  signRowIsDark,
   DistrictDetailWindowError,
   DISTRICT_DETAIL_DROP_FACTOR,
   type DetailTier,
   type DetailActiveBlock,
 } from '../src/render/districtDetailWindow';
+import { deriveSignAtlasLayout } from '../src/render/signAtlas';
 import { SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB } from '../src/render/windowPalette';
 import { deriveCellDetail, type CellDetail } from '../src/world/districtDetail';
 import { URBAN_MACRO_CELL_M } from '../src/world/urbanGrid';
 import { deriveUrbanBuildingIndex } from '../src/world/urbanMasses';
 
 const SEED = 424242;
+const SIGN_LAYOUT = deriveSignAtlasLayout();
+// T7s layout: centre 3, size 3, meta 4, lamp 4, sign 4 (atlas rectangle), district 2 (id, dark flag).
 const FLOATS_PER_ROW = DISTRICT_DETAIL_FLOATS.centre + DISTRICT_DETAIL_FLOATS.size + DISTRICT_DETAIL_FLOATS.meta
-  + DISTRICT_DETAIL_FLOATS.lamp + DISTRICT_DETAIL_FLOATS.district;
+  + DISTRICT_DETAIL_FLOATS.lamp + DISTRICT_DETAIL_FLOATS.sign + DISTRICT_DETAIL_FLOATS.district;
 const HIGH: DetailTier = { radiusM: 2600, density: 1, capacity: 48000 };
 const LOW: DetailTier = { radiusM: 1000, density: 0.25, capacity: 5000 };
 /** The dense district camera: neon-market street (tour stop street-neon-market). */
@@ -61,7 +66,7 @@ function cellsWithin(x: number, z: number, radius: number): Cell[] {
     .map((c) => ({ cellX: c.cellX, cellZ: c.cellZ }));
 }
 
-/** The expected 15 floats of each row of one generator cell, in the buffer order. */
+/** The expected 20 floats of each row of one generator cell, in the buffer order. */
 function expectedRowFloats(detail: CellDetail): Float32Array {
   const out = new Float32Array(detail.rowCount * FLOATS_PER_ROW);
   for (let j = 0; j < detail.rowCount; j += 1) {
@@ -82,12 +87,16 @@ function expectedRowFloats(detail: CellDetail): Float32Array {
     out[o + 11] = lamp[1];
     out[o + 12] = lamp[2];
     out[o + 13] = SKYRIVER_RENDER_DISTRICT_DECK_Y[district]!;
-    out[o + 14] = district;
+    const rect = signAtlasRectOf(SIGN_LAYOUT, detail.kind[j]!, detail.rowSeed[j]!);
+    const uv = rect ?? [0, 0, 0, 0];
+    for (let k = 0; k < 4; k += 1) out[o + 14 + k] = Math.fround(uv[k]!);
+    out[o + 18] = district;
+    out[o + 19] = signRowIsDark(detail.kind[j]!, detail.rowSeed[j]!) ? 1 : 0;
   }
   return out;
 }
 
-/** The 15 floats of each row of one block of the window, read from the buffers. */
+/** The 20 floats of each row of one block of the window, read from the buffers. */
 function windowRowFloats(window: DistrictDetailWindow, block: DetailActiveBlock): Float32Array {
   const b = window.buffers;
   const out = new Float32Array(block.rows * FLOATS_PER_ROW);
@@ -98,7 +107,8 @@ function windowRowFloats(window: DistrictDetailWindow, block: DetailActiveBlock)
     out.set(b.size.subarray(s * 3, s * 3 + 3), o + 3);
     out.set(b.meta.subarray(s * 4, s * 4 + 4), o + 6);
     out.set(b.lamp.subarray(s * 4, s * 4 + 4), o + 10);
-    out[o + 14] = b.district[s]!;
+    out.set(b.sign.subarray(s * 4, s * 4 + 4), o + 14);
+    out.set(b.district.subarray(s * 2, s * 2 + 2), o + 18);
   }
   return out;
 }
@@ -175,7 +185,7 @@ beforeAll(() => {
 
 describe('districtDetailWindow (T7 stage 2)', () => {
   it('DW-a: a complete fill loads exactly the building cells within the load radius, with their rows', () => {
-    const window = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    const window = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
     window.fillNow(DENSE.x, DENSE.z);
 
     const expected = cellsWithin(DENSE.x, DENSE.z, HIGH.radiusM);
@@ -192,7 +202,7 @@ describe('districtDetailWindow (T7 stage 2)', () => {
   }, 180_000);
 
   it('DW-b: a cell between the load and drop radius stays active; beyond the drop radius it leaves and the buffer holds the rest', () => {
-    const window = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    const window = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
     window.fillNow(DENSE.x, DENSE.z);
     const before = activeCells(window);
     // Pick an active cell that lies well inside the window, and keep it in the frame of each move.
@@ -226,7 +236,7 @@ describe('districtDetailWindow (T7 stage 2)', () => {
   }, 180_000);
 
   it('DW-c: one update call makes at most one cell active', () => {
-    const window = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    const window = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
     let previous = 0;
     for (let k = 0; k < 6; k += 1) {
       window.update(DENSE.x, DENSE.z);
@@ -240,7 +250,7 @@ describe('districtDetailWindow (T7 stage 2)', () => {
 
   it('DW-d: a capacity of 500 keeps the nearest cells, counts overflow, and never throws', () => {
     const cap = 500;
-    const window = new DistrictDetailWindow({
+    const window = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT,
       seed: SEED,
       maxCapacity: HIGH.capacity,
       tier: { radiusM: HIGH.radiusM, density: 1, capacity: cap },
@@ -272,7 +282,7 @@ describe('districtDetailWindow (T7 stage 2)', () => {
   }, 180_000);
 
   it('DW-e: high, then low, then high again: each refill matches the generator at its density and radius', () => {
-    const window = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    const window = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
     window.fillNow(DENSE.x, DENSE.z);
     expect(windowDigest(window)).toBe(generatorDigest(cellsWithin(DENSE.x, DENSE.z, HIGH.radiusM), HIGH.density).digest);
 
@@ -292,7 +302,7 @@ describe('districtDetailWindow (T7 stage 2)', () => {
   }, 180_000);
 
   it('DW-f: for one active cell, every packed value equals the generator value at 32-bit precision', () => {
-    const window = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    const window = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
     window.fillNow(DENSE.x, DENSE.z);
     const block = window.activeBlocks().find((b) => b.rows >= 40)!;
     expect(block).toBeDefined();
@@ -321,7 +331,7 @@ describe('districtDetailWindow (T7 stage 2)', () => {
       readonly code = 'INJECTED_GENERATOR_FAILURE';
     }
     const failure = new InjectedFailure('INJECTED_GENERATOR_FAILURE');
-    const window = new DistrictDetailWindow({
+    const window = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT,
       seed: SEED,
       maxCapacity: HIGH.capacity,
       tier: HIGH,
@@ -339,8 +349,8 @@ describe('districtDetailWindow (T7 stage 2)', () => {
   }, 180_000);
 
   it('DW-g: a bad tier or buffer size throws a named error', () => {
-    expect(() => new DistrictDetailWindow({ seed: SEED, maxCapacity: 100, tier: HIGH })).toThrow(DistrictDetailWindowError);
-    expect(() => new DistrictDetailWindow({
+    expect(() => new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: 100, tier: HIGH })).toThrow(DistrictDetailWindowError);
+    expect(() => new DistrictDetailWindow({ signLayout: SIGN_LAYOUT,
       seed: SEED,
       maxCapacity: HIGH.capacity,
       tier: { radiusM: 2600, density: 1.5, capacity: 100 },
@@ -350,8 +360,8 @@ describe('districtDetailWindow (T7 stage 2)', () => {
   it('DW-h: two windows fed the same camera positions end with identical buffers and counters', () => {
     const path: { x: number; z: number }[] = [];
     for (let k = 0; k < 40; k += 1) path.push({ x: DENSE.x + k * 170, z: DENSE.z + k * 90 });
-    const a = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
-    const b = new DistrictDetailWindow({ seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    const a = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
+    const b = new DistrictDetailWindow({ signLayout: SIGN_LAYOUT, seed: SEED, maxCapacity: HIGH.capacity, tier: HIGH });
     for (const p of path) {
       a.update(p.x, p.z);
       b.update(p.x, p.z);

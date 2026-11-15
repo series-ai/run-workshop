@@ -404,5 +404,47 @@
       8640
     ],
     "note": "sky-gardens: 300 m above mean roof 592 m, 40 degrees down at centre"
+  },
+  {
+    "name": "signs-neon-market",
+    "position": [
+      -4335.88,
+      13,
+      -6958.65
+    ],
+    "target": [
+      -4275.88,
+      8.32,
+      -6958.65
+    ],
+    "note": "T7s sign view. Camera 60 m out from the facade of building 2248 (17 sign rows of one facade), 25 m above its deck at -12 m. Target: median height of the sign rows, 5 to 90 m above the deck."
+  },
+  {
+    "name": "signs-velvet-terraces",
+    "position": [
+      -3051.81,
+      33,
+      9402.92
+    ],
+    "target": [
+      -3051.81,
+      15.82,
+      9342.92
+    ],
+    "note": "T7s sign view. Camera 60 m out from the facade of building 3119 (6 sign rows of one facade), 25 m above its deck at 8 m. Target: median height of the sign rows, 5 to 90 m above the deck."
+  },
+  {
+    "name": "signs-civic-arcology",
+    "position": [
+      -1010.95,
+      25,
+      -6299.91
+    ],
+    "target": [
+      -1010.95,
+      90,
+      -6239.91
+    ],
+    "note": "T7s sign view. Camera 60 m out from the facade of building 3594 (4 sign rows of one facade), 25 m above its deck at 0 m. Target: median height of the sign rows, 5 to 90 m above the deck."
   }
 ]

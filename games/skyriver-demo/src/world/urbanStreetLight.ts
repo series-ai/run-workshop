@@ -128,6 +128,159 @@ export function skyHash12Twin(x: number, y: number): number {
   return s - Math.floor(s);
 }
 
+/** GLSL mod: the result has the sign of the divisor. */
+function flooredMod(value: number, divisor: number): number {
+  return value - divisor * Math.floor(value / divisor);
+}
+
+/** The deck key of the lamp hashes, as urbanDeckKey() in render/city.ts computes it. */
+export function urbanDeckKeyTwin(frame: UrbanDeckFrame): readonly [number, number] {
+  return Object.freeze([flooredMod(Math.floor(frame.cxM), 997), flooredMod(Math.floor(frame.czM), 991)] as const);
+}
+
+/** One lamp of the street light field. Its position is in deck-local metres, from the deck centre. */
+export interface UrbanLampPoint {
+  readonly x: number;
+  readonly z: number;
+  /** Which lot edge carries the lamp. An x-edge lamp stands on a lot's side along z, and the reverse. */
+  readonly edge: 'x' | 'z';
+  /** The hash key of the lamp, as the shader forms it: the lamp cell plus the deck key. */
+  readonly key: readonly [number, number];
+  readonly state: UrbanLampState;
+}
+
+/** The lamp state of a hash key. The three hashes are the shader's offsets of the key. */
+function lampStateOfKey(key: readonly [number, number]): UrbanLampState {
+  return urbanLampState(
+    skyHash12Twin(key[0], key[1]),
+    skyHash12Twin(key[0] + 17.3, key[1] + 5.1),
+    skyHash12Twin(key[0] + 3.7, key[1] + 29.9),
+  );
+}
+
+/** The lot centre offsets and the lot span of one deck, as the shader derives them. */
+function deckLotGeometry(frame: UrbanDeckFrame): {
+  readonly n: number;
+  readonly span: number;
+  readonly halfM: number;
+  readonly pitch: number;
+  readonly segments: number;
+  readonly centre: (index: number) => number;
+} {
+  const numbers = frame.streetGrid;
+  const cellSizeM = frame.widthM + URBAN_DECK_INSET_M;
+  const span = urbanLotSpanM(cellSizeM, numbers);
+  const spacing = numbers.lampSpacingM;
+  if (!(spacing > 0)) throw new Error(`SKYRIVER_URBAN_LAMP_SPACING:${spacing}`);
+  return {
+    n: numbers.lotsPerSide,
+    span,
+    halfM: span / 2,
+    pitch: urbanLotPitchM(cellSizeM, numbers),
+    segments: Math.floor(span / spacing),
+    centre: (index: number) => urbanLotCentreOffsetM(index, cellSizeM, numbers),
+  };
+}
+
+/**
+ * Every lamp of one deck, as the lamp field of render/city.ts places it. A lamp stands on each lot
+ * edge, every lampSpacingM along the edge, with one lamp at each step k from 0 to the segment count.
+ * Both lot edges that face an alley carry a lamp. The list holds x-edge lamps, then z-edge lamps, lot by lot.
+ */
+export function urbanLampPoints(frame: UrbanDeckFrame): readonly UrbanLampPoint[] {
+  const g = deckLotGeometry(frame);
+  const spacing = frame.streetGrid.lampSpacingM;
+  const deckKey = urbanDeckKeyTwin(frame);
+  const out: UrbanLampPoint[] = [];
+  const at = (k: number): number => Math.min((k + 0.5) * spacing, g.span);
+  for (let jx = 0; jx < g.n; jx += 1) {
+    for (let jr = 0; jr < g.n; jr += 1) {
+      const cx = g.centre(jx);
+      const cz = g.centre(jr);
+      for (const es of [-1, 1]) {
+        for (let k = 0; k <= g.segments; k += 1) {
+          const key = [(2 * jx + (es > 0 ? 1 : 0)) * 64 + k + deckKey[0], 2 * jr + deckKey[1]] as const;
+          out.push({ x: cx + es * g.halfM, z: cz - g.halfM + at(k), edge: 'x', key, state: lampStateOfKey(key) });
+        }
+      }
+      for (const es of [-1, 1]) {
+        for (let k = 0; k <= g.segments; k += 1) {
+          const key = [jx * 64 + k + deckKey[0], 2 * (2 * jr + (es > 0 ? 1 : 0)) + 1 + deckKey[1]] as const;
+          out.push({ x: cx - g.halfM + at(k), z: cz + es * g.halfM, edge: 'z', key, state: lampStateOfKey(key) });
+        }
+      }
+    }
+  }
+  return Object.freeze(out);
+}
+
+/**
+ * One lamp per position. A lot corner can hold two lamps of the field: the last lamp of one lot edge and
+ * the first lamp of the next. The later one at the same position is dropped, and the first one stays.
+ */
+export function uniqueLampPositions(points: readonly UrbanLampPoint[]): readonly UrbanLampPoint[] {
+  const seen = new Set<string>();
+  const out: UrbanLampPoint[] = [];
+  for (const point of points) {
+    const key = `${point.x},${point.z}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(point);
+  }
+  return Object.freeze(out);
+}
+
+/**
+ * The lamps that the shader sums for one deck point: the eight candidates of render/city.ts
+ * (urbanLampField). The point takes the lamps on the two lot columns and the two lot rows that face it
+ * across its nearest boundary on each axis. Each candidate lamp sits at the step k that the point selects.
+ */
+export function urbanLampCandidates(frame: UrbanDeckFrame, x: number, z: number): readonly UrbanLampPoint[] {
+  const g = deckLotGeometry(frame);
+  const spacing = frame.streetGrid.lampSpacingM;
+  const deckKey = urbanDeckKeyTwin(frame);
+  const clampIndex = (v: number): number => Math.min(Math.max(v, 0), g.n - 1);
+  const ix = clampIndex(Math.floor(x / g.pitch + 0.5 * (g.n - 1) + 0.5));
+  const iz = clampIndex(Math.floor(z / g.pitch + 0.5 * (g.n - 1) + 0.5));
+  const sx = x - g.centre(ix) >= 0 ? 1 : -1;
+  const sz = z - g.centre(iz) >= 0 ? 1 : -1;
+  const inRange = (j: number): boolean => j >= 0 && j <= g.n - 1;
+  const out: UrbanLampPoint[] = [];
+  const xEdge = (jx: number, es: number, jr: number): void => {
+    if (!inRange(jx) || !inRange(jr)) return;
+    const cz = g.centre(jr);
+    const k = Math.min(Math.max(Math.floor((z - cz + g.halfM) / spacing), 0), g.segments);
+    const key = [(2 * jx + (es > 0 ? 1 : 0)) * 64 + k + deckKey[0], 2 * jr + deckKey[1]] as const;
+    out.push({ x: g.centre(jx) + es * g.halfM, z: cz - g.halfM + Math.min((k + 0.5) * spacing, g.span), edge: 'x', key, state: lampStateOfKey(key) });
+  };
+  const zEdge = (jz: number, es: number, jc: number): void => {
+    if (!inRange(jz) || !inRange(jc)) return;
+    const cx = g.centre(jc);
+    const k = Math.min(Math.max(Math.floor((x - cx + g.halfM) / spacing), 0), g.segments);
+    const key = [jc * 64 + k + deckKey[0], 2 * (2 * jz + (es > 0 ? 1 : 0)) + 1 + deckKey[1]] as const;
+    out.push({ x: cx - g.halfM + Math.min((k + 0.5) * spacing, g.span), z: g.centre(jz) + es * g.halfM, edge: 'z', key, state: lampStateOfKey(key) });
+  };
+  xEdge(ix, sx, iz);
+  xEdge(ix, sx, iz + sz);
+  xEdge(ix + sx, -sx, iz);
+  xEdge(ix + sx, -sx, iz + sz);
+  zEdge(iz, sz, ix);
+  zEdge(iz, sz, ix + sx);
+  zEdge(iz + sz, -sz, ix);
+  zEdge(iz + sz, -sz, ix + sx);
+  return Object.freeze(out);
+}
+
+/**
+ * TypeScript twin of the lamp pool of render/city.ts (urbanLampPool): 1 / (1 + (d / r0)^2)^2, with
+ * r0 = URBAN_LAMP_POOL_SCALE_SHARE times the lamp spacing.
+ */
+export function urbanLampPoolTwin(distanceM: number, spacingM: number): number {
+  const r0 = URBAN_LAMP_POOL_SCALE_SHARE * spacingM;
+  const u = 1 + (distanceM * distanceM) / (r0 * r0);
+  return 1 / (u * u);
+}
+
 const glslLiteral = (value: number): string => (Number.isInteger(value) ? `${value}.0` : String(value));
 
 /** GLSL twin of urbanLampState. Generated from the same constants, so the shader cannot drift. */

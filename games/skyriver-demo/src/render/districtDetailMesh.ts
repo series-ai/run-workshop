@@ -7,11 +7,14 @@
  * which owns the typed arrays. This module wraps those arrays as instance attributes, so the GPU
  * reads the window's memory without a copy. A row's box is built in the vertex shader from its
  * centre, size and yaw. The instance matrix is not used.
+ *
+ * Atlas. The mesh reads the avenue sign atlas (signAtlas.ts) through one sampler, the texture that the
+ * avenue sign material already holds. The window packs one atlas rectangle per row. A sign face and a
+ * shopfront band sample that rectangle with textureGrad, so a far sign does not shimmer.
  */
 import * as THREE from 'three';
 
 import {
-  SKYRIVER_HASH_GLSL,
   SKYRIVER_OUTPUT_PARS_GLSL,
   applySkyriverFog,
   installSkyriverFogChunks,
@@ -31,6 +34,7 @@ import {
   type DetailTier,
   type DetailWindowStats,
 } from './districtDetailWindow';
+import { deriveSignAtlasLayout } from './signAtlas';
 import { skyriverDeclareStageRole } from './stageRoles';
 
 export const SKYRIVER_DISTRICT_DETAIL_MESH_NAME = 'skyriver.city.districtDetail';
@@ -42,7 +46,8 @@ attribute vec3 aDetailCentre;
 attribute vec3 aDetailSize;
 attribute vec4 aDetailMeta;
 attribute vec4 aDetailLamp;
-attribute float aDetailDistrict;
+attribute vec4 aDetailSign;
+attribute vec2 aDetailDistrict;
 
 varying vec3 vLocal;
 varying vec3 vNormalLocal;
@@ -50,7 +55,9 @@ varying vec3 vWorldPos;
 varying vec3 vSizeM;
 varying vec4 vMeta;
 varying vec4 vLamp;
+varying vec4 vSign;
 varying float vDistrict;
+varying float vDark;
 
 #include <fog_pars_vertex>
 
@@ -67,7 +74,9 @@ void main() {
   vSizeM = aDetailSize;
   vMeta = aDetailMeta;
   vLamp = aDetailLamp;
-  vDistrict = aDetailDistrict;
+  vSign = aDetailSign;
+  vDistrict = aDetailDistrict.x;
+  vDark = aDetailDistrict.y;
 
   vec4 mvPosition = viewMatrix * vec4( world, 1.0 );
   #ifdef USE_FOG
@@ -80,6 +89,7 @@ void main() {
 
 const DETAIL_FRAGMENT = /* glsl */ `
 uniform vec3 uDetailShadeRgb[ ${SHADE_COUNT} ];
+uniform sampler2D uSignAtlas;
 
 varying vec3 vLocal;
 varying vec3 vNormalLocal;
@@ -87,10 +97,11 @@ varying vec3 vWorldPos;
 varying vec3 vSizeM;
 varying vec4 vMeta;
 varying vec4 vLamp;
+varying vec4 vSign;
 varying float vDistrict;
+varying float vDark;
 
 ${SKYRIVER_OUTPUT_PARS_GLSL}
-${SKYRIVER_HASH_GLSL}
 ${SKYRIVER_DISTRICT_COLOUR_GLSL}
 ${SKYRIVER_DISTRICT_DISTANCE_GRADE_GLSL}
 #include <fog_pars_fragment>
@@ -103,13 +114,20 @@ vec3 detailShade( float row ) {
   return c;
 }
 
-// One cell of a block-glyph grid. The mask is 1 inside a glyph block of an on cell. The hash picks
-// on or off per cell, and salt varies it per row.
-float glyphBlock( vec2 uvM, vec2 cellM, float salt, out float on ) {
-  vec2 cell = floor( uvM / cellM );
-  vec2 f = fract( uvM / cellM );
-  on = step( 0.42, skyHash12( cell + vec2( salt * 61.7, salt * 17.3 ) ) );
-  return step( 0.2, f.x ) * step( f.x, 0.8 ) * step( 0.22, f.y ) * step( f.y, 0.78 );
+// A sign or a lamp head takes the colour of its own row, not the district hue. The luminance is kept, and the
+// colour switch still mixes the colour to grey.
+vec3 detailRowEmission( vec3 c ) {
+  return mix( vec3( skyriverLinearY( c ) ), c, uDistrictColour );
+}
+
+// The atlas art of a face. uvFace runs 0 .. 1 across the face. rect is the atlas cell (u0, v0, u1, v1).
+// The gradient of the atlas coordinate is the cell span times the gradient of uvFace, so a far face
+// takes a blurred mip and does not shimmer. Returns .r for the lit lettering and .g for the accent.
+vec2 atlasArt( vec2 uvFace, vec4 rect ) {
+  vec2 span = rect.zw - rect.xy;
+  vec2 cuv = mix( rect.xy, rect.zw, clamp( uvFace, 0.0, 1.0 ) );
+  vec4 px = textureGrad( uSignAtlas, cuv, dFdx( uvFace ) * span, dFdy( uvFace ) * span );
+  return px.rg;
 }
 
 void main() {
@@ -139,20 +157,24 @@ void main() {
   }
   // Metres from the face corner. Each component lies in 0 .. faceSize.
   vec2 corner = faceUv + faceSize * 0.5;
+  vec2 uvFace = corner / max( faceSize, vec2( 0.01 ) );
+  // Metres from the nearest face edge.
+  float edgeM = min( min( corner.x, faceSize.x - corner.x ), min( corner.y, faceSize.y - corner.y ) );
   // Approximate metres per pixel at this fragment.
   float pxM = max( 1e-3, length( fwidth( vWorldPos ) ) * 0.6 );
 
   float tone = 0.82 + 0.36 * seedU;
-  vec3 concrete = vec3( 0.046, 0.048, 0.054 ) * tone * ( top ? 1.2 : 1.0 );
-  vec3 metal = vec3( 0.034, 0.039, 0.047 ) * tone * ( top ? 1.2 : 1.0 );
+  // Structural rows stay dark: the highest one (a top face at deck level) has display luminance below 0.10.
+  vec3 concrete = vec3( 0.040, 0.042, 0.047 ) * tone;
+  vec3 metal = vec3( 0.030, 0.034, 0.040 ) * tone * ( top ? 1.2 : 1.0 );
   vec3 base = concrete;
   vec3 emission = vec3( 0.0 );
   vec3 lampAdd = vec3( 0.0 );
   bool structural = true;
 
   if ( kind == 0 ) {
-    // Shopfront: a lit glass strip. Mullions every 2.6 m, a bright band at the top, and a warm inner
-    // gradient mixed with the shade colour. Sub-pixel mullions fade to their average.
+    // Shopfront: a lit glass strip with mullions every 2.6 m. The top fifth is a sign band that shows a
+    // horizontal atlas cell in the shade colour. Sub-pixel mullions fade to their average.
     structural = false;
     base = concrete * 0.8;
     if ( large ) {
@@ -163,30 +185,48 @@ void main() {
       vec3 pal = detailShade( shade );
       vec3 inner = mix( vec3( 1.0, 0.56, 0.22 ), pal, 0.35 + 0.45 * v );
       float band = smoothstep( 0.72, 0.95, v );
-      emission = skyriverDistrictTint( inner * ( 0.45 + 0.55 * band ) * ( 1.0 - 0.75 * mullion ) * 0.75, vDistrict, 0.6 );
+      vec3 glass = skyriverDistrictTint( inner * ( 0.45 + 0.55 * band ) * ( 1.0 - 0.75 * mullion ) * 0.75, vDistrict, 0.6 );
+      emission = glass;
+      if ( vSign.z > vSign.x ) {
+        float signBand = smoothstep( 0.79, 0.81, v );
+        vec2 uvBand = vec2( uvFace.x, clamp( ( v - 0.8 ) / 0.18, 0.0, 1.0 ) );
+        vec2 art = atlasArt( uvBand, vSign );
+        vec3 signCol = mix( pal * 0.03, pal * ( 0.36 + 0.14 * art.g ), art.r );
+        emission = mix( glass, detailRowEmission( signCol ), signBand );
+      }
     }
   } else if ( kind == 2 || kind == 3 || kind == 16 ) {
-    // Blade sign (2), billboard (3) and roof sign (16): a colour field, a bright border tube and a
-    // grid of block glyphs. A blade has a glyph every 1.75 m of height. A billboard and a roof sign
-    // have one row of large glyphs. The roof sign is brighter.
+    // Blade sign (2), billboard (3) and roof sign (16): a sign face with real lettering from the atlas.
+    // A dark case runs round the rim, then a thin lit border, then the art. A dark sign is off: its
+    // field is black and its border is faint. The roof sign is a little brighter.
     structural = false;
     base = concrete * 0.6;
     if ( large ) {
       vec3 pal = detailShade( shade );
-      float e = min( min( corner.x, faceSize.x - corner.x ), min( corner.y, faceSize.y - corner.y ) );
-      float tube = 1.0 - smoothstep( 0.10, 0.24, e );
-      vec2 cellM = kind == 2 ? vec2( 1.25, 1.75 ) : vec2( 2.2, max( faceSize.y, 1.0 ) );
-      float on;
-      float block = glyphBlock( corner, cellM, seedU * 10.0 + float( kind ), on );
-      float blockPx = 0.6 * min( cellM.x, cellM.y ) / pxM;
-      float glyph = mix( 0.21, block * on, smoothstep( 1.0, 1.5, blockPx ) );
-      vec3 field = pal * 0.18;
-      vec3 hot = mix( pal, vec3( 1.0 ), 0.2 ) * 0.45;
-      vec3 face = mix( field, hot, glyph );
-      face = mix( face, pal * 0.5, tube );
+      vec2 art = atlasArt( uvFace, vSign );
+      float on = 1.0 - vDark;
+      float caseM = smoothstep( 0.05, 0.07, edgeM );
+      float borderM = caseM * ( 1.0 - smoothstep( 0.12, 0.15, edgeM ) );
+      float artM = smoothstep( 0.13, 0.16, edgeM );
+      vec3 caseCol = vec3( 0.012, 0.013, 0.016 );
+      vec3 borderCol = pal * mix( 0.10, 0.42, on );
+      vec3 field = pal * 0.03;
+      // The lettering keeps the shade hue: no white mix, so the tube does not clip at night.
+      vec3 lit = pal * ( 0.36 + 0.14 * art.g );
+      vec3 face = mix( field, lit, art.r * on );
+      face = mix( face, pal * 0.01, vDark );
+      vec3 col = mix( caseCol, borderCol, borderM );
+      col = mix( col, face, artM );
       float gain = kind == 16 ? 1.05 : 1.0;
-      emission = skyriverDistrictTint( face * gain, vDistrict, 0.8 );
+      emission = detailRowEmission( col * gain );
     }
+  } else if ( kind == 7 ) {
+    // Balcony slab: a warm rail light along the outer edge. The outer face is lit, and so is a strip on the
+    // top edge. Local +z is outward, because the depth axis points along the facade normal.
+    float outerM = ( 0.5 - vLocal.z ) * S.z;
+    float outerFace = axis == 2 && vNormalLocal.z > 0.0 ? 1.0 : 0.0;
+    float topEdge = top ? 1.0 - smoothstep( 0.06, 0.12, outerM ) : 0.0;
+    emission = vec3( 1.0, 0.62, 0.30 ) * max( outerFace, topEdge ) * 0.9;
   } else if ( kind == 9 ) {
     // Terrace light: a small warm point at the face centre.
     structural = false;
@@ -199,12 +239,46 @@ void main() {
     structural = false;
     base = concrete * 0.6;
     emission = vec3( 1.2, 0.05, 0.04 ) * ( top ? 1.0 : 0.55 );
-  } else if ( kind == 8 || kind == 18 ) {
-    // Planter (8) and garden (18): dark green, lighter on top. They do not emit and take no lamp light.
+  } else if ( kind == 8 ) {
+    // Planter: dark green, darker than the street. It takes no lamp light.
     structural = false;
-    base = vec3( 0.012, 0.050, 0.020 ) * tone * ( top ? 1.5 : 1.0 );
-  } else if ( kind == 5 || kind == 6 || kind == 12 || kind == 13 || kind == 15 || kind == 17 || kind == 19 ) {
-    // Duct (5), vent (6), water tank (12), antenna (13), helipad (15), crane (17), needle (19): metal.
+    base = vec3( 0.006, 0.024, 0.010 ) * tone * ( top ? 1.4 : 1.0 );
+  } else if ( kind == 18 ) {
+    // Garden: dark green. Its low planter top carries three small warm path lights, placed from the row seed.
+    structural = false;
+    base = vec3( 0.006, 0.024, 0.010 ) * tone * ( top ? 1.4 : 1.0 );
+    if ( top && S.y < 1.5 ) {
+      float lights = 0.0;
+      for ( int i = 0; i < 3; i ++ ) {
+        float fi = float( i );
+        vec2 p = vec2( fract( seedU * ( 7.31 + 3.17 * fi ) ), fract( seedU * ( 11.9 + 5.43 * fi ) ) );
+        vec2 d = ( uvFace - p ) * faceSize;
+        lights += exp( - dot( d, d ) / 0.02 );
+      }
+      emission = vec3( 1.0, 0.66, 0.36 ) * lights * 1.2;
+    }
+  } else if ( kind == 20 ) {
+    // Lamp post: a dark steel pole. It stands in the light of its pool, so it takes the lamp light.
+    base = metal;
+  } else if ( kind == 21 ) {
+    // Lamp head: a small box on the pole top. An off lamp has shade 255 and gives no light.
+    structural = false;
+    base = metal * 1.5;
+    if ( shade < 127.5 ) {
+      vec3 pal = detailShade( shade );
+      emission = detailRowEmission( pal );
+    }
+  } else if ( kind == 17 ) {
+    // Crane: dark steel. A red warning tip sits on the mast top (a top face of a tall mast) and on the jib
+    // end (an end face of a long jib). The tip is a small disc on its face, so it does not need a row.
+    base = metal * 0.9;
+    float tip = 0.0;
+    if ( top && S.y > 5.0 ) tip = 1.0;
+    if ( axis == 0 && abs( vLocal.x ) > 0.49 && S.x > 5.0 ) tip = 1.0;
+    float tipM = length( corner - faceSize * 0.5 );
+    emission = vec3( 1.2, 0.05, 0.04 ) * tip * ( 1.0 - smoothstep( 0.2, 0.45, tipM ) );
+  } else if ( kind == 5 || kind == 6 || kind == 12 || kind == 13 || kind == 15 || kind == 19 ) {
+    // Duct (5), vent (6), water tank (12), antenna (13), helipad (15), needle (19): metal.
     base = metal;
   }
 
@@ -213,7 +287,7 @@ void main() {
     // height and gone about 30 m above it.
     float lampK = 1.0 - smoothstep( 0.0, 30.0, vWorldPos.y - vLamp.w );
     vec3 lampCol = mix( vec3( 1.0 ), vLamp.rgb, uDistrictColour );
-    lampAdd = lampCol * 0.05 * lampK * ( top ? 1.0 : 0.75 );
+    lampAdd = lampCol * 0.035 * lampK * ( top ? 0.6 : 0.75 );
   }
 
   vec3 colour = base + emission + lampAdd;
@@ -238,6 +312,11 @@ export interface SkyriverDistrictDetailMeshOptions {
   readonly maxCapacity: number;
   readonly tier: DetailTier;
   readonly colourSwitch: SkyriverDistrictColourSwitch;
+  /**
+   * The avenue sign atlas texture, the one the avenue sign material samples. The mesh reads it and does
+   * not own it: the caller disposes it.
+   */
+  readonly atlas: THREE.Texture;
 }
 
 export class SkyriverDistrictDetailMesh {
@@ -247,9 +326,9 @@ export class SkyriverDistrictDetailMesh {
   private readonly attributes: readonly THREE.InstancedBufferAttribute[];
   private booted = false;
 
-  constructor({ seed, maxCapacity, tier, colourSwitch }: SkyriverDistrictDetailMeshOptions) {
+  constructor({ seed, maxCapacity, tier, colourSwitch, atlas }: SkyriverDistrictDetailMeshOptions) {
     installSkyriverFogChunks();
-    this.window = new DistrictDetailWindow({ seed, maxCapacity, tier });
+    this.window = new DistrictDetailWindow({ seed, maxCapacity, tier, signLayout: deriveSignAtlasLayout() });
     const b = this.window.buffers;
 
     const box = new THREE.BoxGeometry(1, 1, 1);
@@ -257,13 +336,15 @@ export class SkyriverDistrictDetailMesh {
     const size = new THREE.InstancedBufferAttribute(b.size, DISTRICT_DETAIL_FLOATS.size);
     const meta = new THREE.InstancedBufferAttribute(b.meta, DISTRICT_DETAIL_FLOATS.meta);
     const lamp = new THREE.InstancedBufferAttribute(b.lamp, DISTRICT_DETAIL_FLOATS.lamp);
+    const sign = new THREE.InstancedBufferAttribute(b.sign, DISTRICT_DETAIL_FLOATS.sign);
     const district = new THREE.InstancedBufferAttribute(b.district, DISTRICT_DETAIL_FLOATS.district);
     box.setAttribute('aDetailCentre', centre);
     box.setAttribute('aDetailSize', size);
     box.setAttribute('aDetailMeta', meta);
     box.setAttribute('aDetailLamp', lamp);
+    box.setAttribute('aDetailSign', sign);
     box.setAttribute('aDetailDistrict', district);
-    this.attributes = Object.freeze([centre, size, meta, lamp, district]);
+    this.attributes = Object.freeze([centre, size, meta, lamp, sign, district]);
 
     const shadeRgb = DISTRICT_DETAIL_LOOK.shadeRgb.map((c) => new THREE.Vector3(c[0], c[1], c[2]));
     this.material = new THREE.ShaderMaterial({
@@ -275,6 +356,7 @@ export class SkyriverDistrictDetailMesh {
         uDistrictUnitHue: { value: SKYRIVER_RENDER_DISTRICT_UNIT_HUE.map((hue) => new THREE.Vector3(hue[0], hue[1], hue[2])) },
         uDistrictLampSaturation: { value: SKYRIVER_RENDER_DISTRICT_LAMP_SATURATION.slice() },
         uDetailShadeRgb: { value: shadeRgb },
+        uSignAtlas: { value: atlas },
         ...skyriverFogUniforms(),
       },
       fog: true,
@@ -331,6 +413,7 @@ export class SkyriverDistrictDetailMesh {
     this.mesh.count = this.window.rowsInUse();
   }
 
+  /** Frees the geometry and the material. The atlas texture belongs to the caller and is not freed here. */
   dispose(): void {
     this.mesh.geometry.dispose();
     this.material.dispose();

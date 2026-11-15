@@ -830,7 +830,23 @@ async function waitForLoad() {
   return waits;
 }
 
-module.exports = { parseArgs, loadStops, summarize, quantile, shareAbove, stopUrl };
+// Exports for mesh-toggle-cost.cjs. The tour itself does not need them.
+module.exports = {
+  parseArgs,
+  loadStops,
+  summarize,
+  quantile,
+  shareAbove,
+  stopUrl,
+  loadPlaywright,
+  setLibraryConfig,
+  installCollisionCounter,
+  holdKeys,
+  releaseKeys,
+  validityOf,
+  waitForLoad,
+  gitFacts,
+};
 
 if (require.main === module) {
   main(process.argv.slice(2))

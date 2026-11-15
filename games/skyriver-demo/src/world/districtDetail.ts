@@ -29,7 +29,13 @@ import {
 } from './districtField';
 import { skyMath } from './pinnedMath';
 import type { SkyriverSolidComponent } from './solidQuery';
-import { CitySpatialGrid2D, tourChasmDistanceM } from './urbanGrid';
+import {
+  CitySpatialGrid2D,
+  URBAN_MACRO_CELL_M,
+  deriveCityUrbanGrid,
+  readUrbanGroundDeck,
+  tourChasmDistanceM,
+} from './urbanGrid';
 import {
   deriveUrbanBuildingIndex,
   deriveUrbanBuildings,
@@ -37,6 +43,14 @@ import {
   urbanCellKey,
   type UrbanBuilding,
 } from './urbanMasses';
+import {
+  URBAN_LAMP_HEIGHT_M,
+  uniqueLampPositions,
+  urbanLampPoints,
+  type UrbanDeckFrame,
+  type UrbanLampPoint,
+  type UrbanStreetNumbers,
+} from './urbanStreetLight';
 import type { SkyriverWindowShade } from './windowShade';
 
 // ---------------------------------------------------------------------------------------------
@@ -49,7 +63,8 @@ export type SkyriverDetailClass = 'street' | 'facade' | 'roof';
 export type SkyriverDetailKindName =
   | 'shopfront' | 'awning' | 'blade-sign' | 'billboard'
   | 'ledge' | 'duct' | 'vent' | 'balcony' | 'planter' | 'terrace-light'
-  | 'parapet' | 'roof-unit' | 'water-tank' | 'antenna' | 'beacon' | 'helipad' | 'roof-sign' | 'crane' | 'garden' | 'needle';
+  | 'parapet' | 'roof-unit' | 'water-tank' | 'antenna' | 'beacon' | 'helipad' | 'roof-sign' | 'crane' | 'garden' | 'needle'
+  | 'lamp-post' | 'lamp-head';
 
 export interface SkyriverDetailKind {
   /** The row index of this kind in the table. Stored in CellDetail.kind. */
@@ -57,6 +72,8 @@ export interface SkyriverDetailKind {
   readonly name: SkyriverDetailKindName;
   readonly class: SkyriverDetailClass;
   readonly emissive: boolean;
+  /** True when an emissive kind may take no shade (255). Only a lamp head that its lamp state turns off. */
+  readonly unlitAllowed?: boolean;
 }
 
 /** Why a candidate row was dropped. */
@@ -65,13 +82,19 @@ export type SkyriverDetailDropReason = 'avenue' | 'other-building' | 'own-buildi
 export interface CellDetailReport {
   /** Building ids in the cell, in index order. */
   readonly buildingIds: readonly number[];
-  /** Candidate rows before any drop, at every density. */
+  /** Candidate rows before any drop, at every density. Lamp rows count as two rows per lamp (pole and head). */
   readonly candidates: number;
   /** Candidate rows dropped, by reason. Counted over all candidates. */
   readonly dropped: Readonly<Record<SkyriverDetailDropReason, number>>;
   /** Candidate rows dropped, by the archetype index of their district, and by reason. */
   readonly droppedByDistrict: readonly Readonly<Record<SkyriverDetailDropReason, number>>[];
-  /** Candidate rows left after the drops. This is the row count at density 1. */
+  /** Lamp posts (one per lamp position of the street light field) before any drop. */
+  readonly lampPosts: number;
+  /** Lamp posts dropped by a drop reason. */
+  readonly lampPostsDropped: number;
+  /** Lamp posts dropped by the cap of SKYRIVER_DETAIL_LAMP_POST_CAP, after the drops. */
+  readonly lampPostsCapped: number;
+  /** Candidate rows left after the drops and the cap. This is the row count at density 1. */
   readonly survivors: number;
 }
 
@@ -103,9 +126,15 @@ export interface CellDetail {
   readonly shade: Uint8Array;
   /** Archetype index of the host building's district. */
   readonly districtIndex: Uint8Array;
-  /** Id of the host building, from deriveUrbanBuildingIndex. */
+  /**
+   * Id of the host building, from deriveUrbanBuildingIndex. A lamp row has no building host: its host
+   * is its ground deck, and this column holds SKYRIVER_DETAIL_DECK_HOST_ID.
+   */
   readonly hostBuildingId: Uint32Array;
-  /** Index into deriveUrbanMasses(seed) of the stage box the row sits on or rests on. */
+  /**
+   * Index into deriveUrbanMasses(seed) of the stage box the row sits on or rests on. For a lamp row it is
+   * the index of the ground deck mass.
+   */
   readonly hostMassIndex: Uint32Array;
   /** A 32-bit seed for the row. It comes from the cell stream and is stable. */
   readonly rowSeed: Uint32Array;
@@ -163,6 +192,8 @@ export const SKYRIVER_DISTRICT_DETAIL_KINDS: readonly SkyriverDetailKind[] = Obj
   { id: 17, name: 'crane', class: 'roof', emissive: false },
   { id: 18, name: 'garden', class: 'roof', emissive: false },
   { id: 19, name: 'needle', class: 'roof', emissive: false },
+  { id: 20, name: 'lamp-post', class: 'street', emissive: false },
+  { id: 21, name: 'lamp-head', class: 'street', emissive: true, unlitAllowed: true },
 ]);
 
 /**
@@ -177,7 +208,23 @@ export const SKYRIVER_DETAIL_WINDOW_SHADE_ROWS: readonly SkyriverWindowShade[] =
 /** A row that does not emit light has this shade. */
 export const SKYRIVER_DETAIL_NO_SHADE = 255;
 /** The cell row limit at density 1. A cell above it throws. */
-export const SKYRIVER_DETAIL_CELL_ROW_LIMIT = 1400;
+export const SKYRIVER_DETAIL_CELL_ROW_LIMIT = 1600;
+/** The host id of a lamp row. Building ids are never this value; a lamp row hangs from its deck. */
+export const SKYRIVER_DETAIL_DECK_HOST_ID = 0xffffffff;
+/**
+ * The most lamp posts of one cell. Lamp posts are essential (rank 0): every density keeps them. When a
+ * cell has more lamp positions than this after the drops, the posts are chosen evenly along the list.
+ */
+export const SKYRIVER_DETAIL_LAMP_POST_CAP = 160;
+/** A lamp post is a pole of this width and depth, metres. Its height is URBAN_LAMP_HEIGHT_M. */
+const LAMP_POLE_WIDTH_M = 0.4;
+/** A lamp head is a box of this width, depth and height, metres. It sits on top of its pole. */
+const LAMP_HEAD_WIDTH_M = 0.8;
+const LAMP_HEAD_HEIGHT_M = 0.5;
+/** The share of sign rows that are dark (an off sign). The window reads it from the row seed. */
+export const SKYRIVER_DETAIL_DARK_SIGN_SHARE = 0.12;
+/** The dominant sign shade of a district takes this share of its sign rows, when it has more than one. */
+const DOMINANT_SIGN_SHADE_SHARE = 0.6;
 
 /** The kinds a district draws from its candidate budget. Parapets are not drawn. Each one is added to every exposed roof. */
 type DrawKind =
@@ -249,7 +296,7 @@ export const SKYRIVER_DISTRICT_DETAIL_RULES: Readonly<Record<SkyriverDistrictArc
 const KIND: Readonly<Record<SkyriverDetailKindName, number>> = Object.freeze({
   shopfront: 0, awning: 1, 'blade-sign': 2, billboard: 3, ledge: 4, duct: 5, vent: 6, balcony: 7, planter: 8,
   'terrace-light': 9, parapet: 10, 'roof-unit': 11, 'water-tank': 12, antenna: 13, beacon: 14, helipad: 15,
-  'roof-sign': 16, crane: 17, garden: 18, needle: 19,
+  'roof-sign': 16, crane: 17, garden: 18, needle: 19, 'lamp-post': 20, 'lamp-head': 21,
 });
 
 const ROSE_SHADE = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf('rose');
@@ -509,7 +556,8 @@ function buildingBoxes(building: UrbanBuilding, masses: readonly SkyriverMass[],
 // Candidate generation
 // ---------------------------------------------------------------------------------------------
 
-type Role = 'sign' | 'rose' | 'none';
+/** The shade rule of a row. A lamp row takes its shade from its lamp state. */
+type Role = 'sign' | 'rose' | 'none' | 'lamp';
 
 /** A row before it is committed. It has a kind, a box, a host and a role. */
 interface Pending {
@@ -518,14 +566,20 @@ interface Pending {
   readonly hostMassIndex: number;
   readonly role: Role;
   readonly essential: boolean;
+  /** The shade of a lamp row (role 'lamp'): a palette row, or NO_SHADE for an unlit head. */
+  readonly lampShade?: number;
 }
 
-/** A committed candidate: a row with its seed, its rank and its shade. */
+/**
+ * A committed candidate: a row with its seed, its rank and its shade. A building row names its building.
+ * A lamp row has no building: its host is its deck, and `building` is undefined.
+ */
 interface Candidate {
   readonly kind: number;
   readonly rect: Rect;
   readonly hostMassIndex: number;
-  readonly building: UrbanBuilding;
+  readonly building: UrbanBuilding | undefined;
+  readonly districtIndex: number;
   readonly essential: boolean;
   readonly rank: number;
   readonly rowSeed: number;
@@ -801,6 +855,7 @@ function placeCrane(ctx: Ctx): readonly Pending[] | undefined {
     d: 2.0,
     yaw: ctx.frame.yaw + (rotated ? HALF_PI : 0),
   };
+  // The red warning lights are emissive tips in the shader: the mast top and the jib end face.
   return [pend('crane', mast, box, 'none'), pend('crane', jib, box, 'none')];
 }
 
@@ -877,22 +932,45 @@ function pickWeighted(random: DeterministicRandom, weights: readonly { readonly 
   return weights[weights.length - 1]!.kind;
 }
 
+/**
+ * The shade of a sign row. The first shade of the kit takes DOMINANT_SIGN_SHADE_SHARE of the rows when
+ * the kit has more than one shade. The others share the rest evenly. A one-shade kit gives its shade.
+ */
+function pickSignShade(random: DeterministicRandom, shades: readonly number[]): number {
+  const first = shades[0];
+  if (first === undefined) fail('SKYRIVER_DETAIL_SIGN_SHADES_EMPTY');
+  if (shades.length === 1) return first;
+  if (unit(random) < DOMINANT_SIGN_SHADE_SHARE) return first;
+  return pick(random, shades.slice(1));
+}
+
 /** Commits a pending row. This draws the row seed and the rank, and it picks the shade. */
-function commit(ctx: Ctx, pending: Pending, building: UrbanBuilding): Candidate {
+function commit(
+  random: DeterministicRandom,
+  signShades: readonly number[],
+  districtIndex: number,
+  pending: Pending,
+  building: UrbanBuilding | undefined,
+): Candidate {
   assertSizeRule(pending.rect);
   const kind = SKYRIVER_DISTRICT_DETAIL_KINDS[pending.kind];
   if (kind === undefined) fail(`SKYRIVER_DETAIL_KIND:${pending.kind}`);
   if (kind.emissive !== (pending.role !== 'none')) fail(`SKYRIVER_DETAIL_ROLE:${kind.name}:${pending.role}`);
-  const rowSeed = ctx.random.nextUint32();
-  const rank = pending.essential ? 0 : (ctx.random.nextUint32() + 0.5) / U32_SCALE;
+  const rowSeed = random.nextUint32();
+  const rank = pending.essential ? 0 : (random.nextUint32() + 0.5) / U32_SCALE;
   let shade = SKYRIVER_DETAIL_NO_SHADE;
-  if (pending.role === 'sign') shade = pick(ctx.random, ctx.signShades);
+  if (pending.role === 'sign') shade = pickSignShade(random, signShades);
   if (pending.role === 'rose') shade = ROSE_SHADE;
+  if (pending.role === 'lamp') {
+    if (pending.lampShade === undefined) fail(`SKYRIVER_DETAIL_LAMP_SHADE:${kind.name}`);
+    shade = pending.lampShade;
+  }
   return {
     kind: pending.kind,
     rect: pending.rect,
     hostMassIndex: pending.hostMassIndex,
     building,
+    districtIndex,
     essential: pending.essential,
     rank,
     rowSeed,
@@ -953,7 +1031,7 @@ function appendBuildingCandidates(
     for (let face = 0; face < 4; face += 1) {
       const rect = faceRect(frame, box, face, 0, halfNormal(box, face) - 0.25, box.top, 2 * halfTangent(box, face) - 0.5, 1.2, 0.5);
       placedBoxes.push(rectAabb(rect));
-      out.push(commit(ctx, pend('parapet', rect, box, 'none', true), building));
+      out.push(commit(random, ctx.signShades, archetype.index, pend('parapet', rect, box, 'none', true), building));
     }
   }
 
@@ -977,7 +1055,7 @@ function appendBuildingCandidates(
     if (placed !== undefined) {
       for (const pending of placed) {
         placedBoxes.push(rectAabb(pending.rect));
-        out.push(commit(ctx, pending, building));
+        out.push(commit(random, ctx.signShades, archetype.index, pending, building));
       }
       drawsOfKind.set(kind, (drawsOfKind.get(kind) ?? 0) + 1);
     }
@@ -993,13 +1071,63 @@ interface UrbanBoxEntry {
   readonly aabb: Aabb;
 }
 
+/** A ground deck of the grid. Its lamp posts stand on the deck top at deckY. */
+interface DeckRecord {
+  readonly cx: number;
+  readonly cz: number;
+  readonly width: number;
+  readonly deckY: number;
+  readonly districtIndex: number;
+  readonly streetGrid: UrbanStreetNumbers;
+  /** Index into deriveUrbanMasses(seed) of the deck box. */
+  readonly massIndex: number;
+}
+
 interface SeedIndex {
   readonly masses: readonly SkyriverMass[];
   readonly urbanBoxes: CitySpatialGrid2D<UrbanBoxEntry>;
   readonly avenue: CitySpatialGrid2D<Aabb>;
+  /** The decks whose centre lies in a macro cell, keyed by urbanCellKey. */
+  readonly decksByCell: ReadonlyMap<string, readonly DeckRecord[]>;
+  /** Decks of the grid with no kept deck box (rejected by the route or avenue rule). */
+  readonly decksWithoutBox: number;
 }
 
 const seedIndexCache = new Map<number, SeedIndex>();
+
+/**
+ * The decks of the grid, each with the index of its deck box in the masses. A deck that the route or the
+ * avenue rule rejected has no box, so the renderer draws no street on it. It gets no lamp posts, and it
+ * is counted in `skipped`.
+ */
+function deckRecordsOf(seed: number, masses: readonly SkyriverMass[]): { readonly byCell: ReadonlyMap<string, readonly DeckRecord[]>; readonly skipped: number } {
+  const grid = deriveCityUrbanGrid(seed);
+  const byCell = new Map<string, DeckRecord[]>();
+  let skipped = 0;
+  for (let di = 0; di < grid.deckCount; di += 1) {
+    const deck = readUrbanGroundDeck(grid, di);
+    const massIndex = masses.findIndex((mass) => mass.streetGrid !== undefined
+      && mass.x === deck.cx && mass.z === deck.cz && mass.width === deck.width);
+    if (massIndex < 0) {
+      skipped += 1;
+      continue;
+    }
+    const record: DeckRecord = Object.freeze({
+      cx: deck.cx,
+      cz: deck.cz,
+      width: deck.width,
+      deckY: deck.deckY,
+      districtIndex: deck.districtIndex,
+      streetGrid: deck.streetGrid,
+      massIndex,
+    });
+    const key = urbanCellKey(Math.floor(deck.cx / URBAN_MACRO_CELL_M), Math.floor(deck.cz / URBAN_MACRO_CELL_M));
+    const list = byCell.get(key);
+    if (list === undefined) byCell.set(key, [record]);
+    else list.push(record);
+  }
+  return { byCell, skipped };
+}
 
 function seedIndexOf(seed: number): SeedIndex {
   const cached = seedIndexCache.get(seed);
@@ -1021,30 +1149,48 @@ function seedIndexOf(seed: number): SeedIndex {
     const aabb: Aabb = { minX: row.minX, maxX: row.maxX, minY: row.minY, maxY: row.maxY, minZ: row.minZ, maxZ: row.maxZ };
     avenue.insertAabb(aabb, aabb.minX, aabb.maxX, aabb.minZ, aabb.maxZ);
   }
-  const index: SeedIndex = { masses, urbanBoxes, avenue };
+  const decks = deckRecordsOf(seed, masses);
+  const index: SeedIndex = { masses, urbanBoxes, avenue, decksByCell: decks.byCell, decksWithoutBox: decks.skipped };
   seedIndexCache.set(seed, index);
   return index;
 }
 
 /** The reason a candidate is dropped, or undefined when it stays. The order of the checks is fixed. */
 function dropReason(index: SeedIndex, candidate: Candidate): SkyriverDetailDropReason | undefined {
-  const rect = candidate.rect;
+  return dropReasonOfRect(index, candidate.rect, candidate.building, candidate.hostMassIndex);
+}
+
+/**
+ * The drop reason of one box. `building` is the host building, or undefined for a row with no building
+ * (a lamp row). `hostMassIndex` is the stage box the row sits on, and that box is not checked against
+ * its own building.
+ */
+function dropReasonOfRect(
+  index: SeedIndex,
+  rect: Rect,
+  building: UrbanBuilding | undefined,
+  hostMassIndex: number,
+): SkyriverDetailDropReason | undefined {
   const aabb = rectAabb(rect);
   let avenueHit = false;
   index.avenue.forEachInAabb(aabb.minX, aabb.maxX, aabb.minZ, aabb.maxZ, (row) => {
     if (!avenueHit && overlapsDeep(aabb, row)) avenueHit = true;
   });
   if (avenueHit) return 'avenue';
+  // A lamp row has no building. Every building box is then another building for it.
+  const own = building;
   let otherHit = false;
   index.urbanBoxes.forEachInAabb(aabb.minX, aabb.maxX, aabb.minZ, aabb.maxZ, (entry) => {
-    if (!otherHit && entry.buildingId !== candidate.building.id && overlapsDeep(aabb, entry.aabb)) otherHit = true;
+    if (!otherHit && entry.buildingId !== own?.id && overlapsDeep(aabb, entry.aabb)) otherHit = true;
   });
   if (otherHit) return 'other-building';
-  for (const ref of candidate.building.boxes) {
-    if (ref.massIndex === candidate.hostMassIndex) continue;
-    const mass = index.masses[ref.massIndex];
-    if (mass === undefined) fail(`SKYRIVER_DETAIL_MASS_INDEX:${candidate.building.id}:${ref.massIndex}`);
-    if (overlapsDeep(aabb, massAabb(mass))) return 'own-building';
+  if (own !== undefined) {
+    for (const ref of own.boxes) {
+      if (ref.massIndex === hostMassIndex) continue;
+      const mass = index.masses[ref.massIndex];
+      if (mass === undefined) fail(`SKYRIVER_DETAIL_MASS_INDEX:${own.id}:${ref.massIndex}`);
+      if (overlapsDeep(aabb, massAabb(mass))) return 'own-building';
+    }
   }
   const probe: SkyriverMass = {
     x: rect.cx,
@@ -1067,6 +1213,87 @@ function dropReason(index: SeedIndex, candidate: Candidate): SkyriverDetailDropR
 // ---------------------------------------------------------------------------------------------
 // Public derivation
 // ---------------------------------------------------------------------------------------------
+
+/** The palette rows of the lamp heads of one district: the lamp row, and the accent row. */
+interface LampShadeRows {
+  readonly lamp: number;
+  readonly accent: number;
+}
+
+function shadeRowOfName(name: SkyriverWindowShade): number {
+  const row = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf(name);
+  if (row < 0) fail(`SKYRIVER_DETAIL_SHADE_NAME:${name}`);
+  return row;
+}
+
+/**
+ * The rows of a district's lamp heads. The lamp row is the kit's lamp shade, which is the row of the
+ * district lamp colour in render/windowPalette.ts. The accent row is the kit's second sign shade, which is
+ * the row of the accent lamp colour. A kit with one sign shade has that shade as its accent, and the
+ * render layer takes the same colour there.
+ */
+function lampShadeRowsOf(districtIndex: number): LampShadeRows {
+  const archetype = SKYRIVER_DISTRICT_ARCHETYPES[districtIndex];
+  if (archetype === undefined) fail(`SKYRIVER_DETAIL_DISTRICT:${districtIndex}`);
+  const shades = archetype.kit.street.signShades;
+  const accent = shades[1] ?? shades[0];
+  if (accent === undefined) fail(`SKYRIVER_DETAIL_SIGN_SHADES_EMPTY:${archetype.id}`);
+  return Object.freeze({ lamp: shadeRowOfName(archetype.kit.ground.lampShade), accent: shadeRowOfName(accent) });
+}
+
+/** One lamp of the street light field, as two rows: its pole and its head. */
+interface LampPair {
+  readonly pole: Candidate;
+  readonly head: Candidate;
+  readonly districtIndex: number;
+}
+
+/**
+ * The lamp posts of one cell. Every lamp position of every deck whose centre lies in the cell gives one
+ * pair of rows. The pole stands on the deck top, and the head sits on the pole top. A head shows the lamp
+ * colour of its district, the accent colour for an accent lamp, and no light (NO_SHADE) for an off lamp.
+ */
+function lampPairsOfCell(index: SeedIndex, cellX: number, cellZ: number, random: DeterministicRandom): LampPair[] {
+  const decks = index.decksByCell.get(urbanCellKey(cellX, cellZ)) ?? [];
+  const pairs: LampPair[] = [];
+  for (const deck of decks) {
+    const rows = lampShadeRowsOf(deck.districtIndex);
+    const frame: UrbanDeckFrame = Object.freeze({ cxM: deck.cx, czM: deck.cz, widthM: deck.width, streetGrid: deck.streetGrid });
+    for (const point of uniqueLampPositions(urbanLampPoints(frame))) {
+      const x = deck.cx + point.x;
+      const z = deck.cz + point.z;
+      const pole: Rect = {
+        cx: x, cy: deck.deckY + URBAN_LAMP_HEIGHT_M / 2, cz: z,
+        w: LAMP_POLE_WIDTH_M, h: URBAN_LAMP_HEIGHT_M, d: LAMP_POLE_WIDTH_M, yaw: 0,
+      };
+      const head: Rect = {
+        cx: x, cy: deck.deckY + URBAN_LAMP_HEIGHT_M + LAMP_HEAD_HEIGHT_M / 2, cz: z,
+        w: LAMP_HEAD_WIDTH_M, h: LAMP_HEAD_HEIGHT_M, d: LAMP_HEAD_WIDTH_M, yaw: 0,
+      };
+      const poleRow = commit(random, [], deck.districtIndex, {
+        kind: KIND['lamp-post'], rect: pole, hostMassIndex: deck.massIndex, role: 'none', essential: true,
+      }, undefined);
+      const headRow = commit(random, [], deck.districtIndex, {
+        kind: KIND['lamp-head'], rect: head, hostMassIndex: deck.massIndex, role: 'lamp', essential: true,
+        lampShade: lampHeadShade(point, rows),
+      }, undefined);
+      pairs.push({ pole: poleRow, head: headRow, districtIndex: deck.districtIndex });
+    }
+  }
+  return pairs;
+}
+
+/** The shade of a lamp head: no light when the lamp is off, else the accent or the lamp row. */
+function lampHeadShade(point: UrbanLampPoint, rows: LampShadeRows): number {
+  if (!point.state.on) return SKYRIVER_DETAIL_NO_SHADE;
+  return point.state.accent ? rows.accent : rows.lamp;
+}
+
+/** Keeps `cap` items of a list, spread evenly over its order. A list at or below the cap is kept whole. */
+function evenlyChosen<T>(items: readonly T[], cap: number): readonly T[] {
+  if (items.length <= cap) return items;
+  return Array.from({ length: cap }, (_, i) => items[Math.floor((i * items.length) / cap)]!);
+}
 
 function assertDensity(density: number): void {
   if (!Number.isFinite(density) || density < 0 || density > 1) fail(`SKYRIVER_DETAIL_DENSITY:${String(density)}`);
@@ -1096,6 +1323,8 @@ export function deriveCellDetail(seed: number, cellX: number, cellZ: number, den
     if (building === undefined) fail(`SKYRIVER_DETAIL_BUILDING_ID:${seed}:${id}`);
     appendBuildingCandidates(random, building, index.masses, candidates);
   }
+  // The lamp posts come after the building rows, so the building rows keep their draws.
+  const lampPairs = lampPairsOfCell(index, cellX, cellZ, random);
 
   const dropped: Record<SkyriverDetailDropReason, number> = { avenue: 0, 'other-building': 0, 'own-building': 0, route: 0, chasm: 0 };
   const survivors: Candidate[] = [];
@@ -1106,9 +1335,29 @@ export function deriveCellDetail(seed: number, cellX: number, cellZ: number, den
       survivors.push(candidate);
     } else {
       dropped[reason] += 1;
-      droppedByDistrict[candidate.building.districtIndex]![reason] += 1;
+      droppedByDistrict[candidate.districtIndex]![reason] += 1;
     }
   }
+
+  // A lamp post is dropped when its pole or its head is dropped. Two rows go with each lamp post.
+  let lampPostsDropped = 0;
+  const lampKept: LampPair[] = [];
+  for (const pair of lampPairs) {
+    const reason = dropReasonOfRect(index, pair.pole.rect, undefined, pair.pole.hostMassIndex)
+      ?? dropReasonOfRect(index, pair.head.rect, undefined, pair.head.hostMassIndex);
+    if (reason === undefined) {
+      lampKept.push(pair);
+    } else {
+      lampPostsDropped += 1;
+      dropped[reason] += 2;
+      droppedByDistrict[pair.districtIndex]![reason] += 2;
+    }
+  }
+  // Essential lamp posts: the cap keeps the cap-count, spread evenly over the cell's lamp list.
+  const lampChosen = evenlyChosen(lampKept, SKYRIVER_DETAIL_LAMP_POST_CAP);
+  const lampPostsCapped = lampKept.length - lampChosen.length;
+  for (const pair of lampChosen) survivors.push(pair.pole, pair.head);
+
   if (survivors.length > SKYRIVER_DETAIL_CELL_ROW_LIMIT) {
     fail(`SKYRIVER_DETAIL_CELL_ROW_LIMIT:${seed}:${cellX}:${cellZ}:${survivors.length}`);
   }
@@ -1141,17 +1390,20 @@ export function deriveCellDetail(seed: number, cellX: number, cellZ: number, den
     rank[i] = candidate.rank;
     kind[i] = candidate.kind;
     shade[i] = candidate.shade;
-    districtIndex[i] = candidate.building.districtIndex;
-    hostBuildingId[i] = candidate.building.id;
+    districtIndex[i] = candidate.districtIndex;
+    hostBuildingId[i] = candidate.building?.id ?? SKYRIVER_DETAIL_DECK_HOST_ID;
     hostMassIndex[i] = candidate.hostMassIndex;
     rowSeed[i] = candidate.rowSeed;
   });
 
   const report: CellDetailReport = Object.freeze({
     buildingIds: Object.freeze([...ids]),
-    candidates: candidates.length,
+    candidates: candidates.length + 2 * lampPairs.length,
     dropped: Object.freeze({ ...dropped }),
     droppedByDistrict: Object.freeze(droppedByDistrict.map((entry) => Object.freeze(entry))),
+    lampPosts: lampPairs.length,
+    lampPostsDropped,
+    lampPostsCapped,
     survivors: survivors.length,
   });
   return Object.freeze({

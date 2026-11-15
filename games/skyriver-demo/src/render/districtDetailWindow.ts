@@ -30,14 +30,17 @@
  */
 import {
   SKYRIVER_DISTRICT_DETAIL_KINDS,
+  SKYRIVER_DETAIL_DARK_SIGN_SHARE,
   SKYRIVER_DETAIL_NO_SHADE,
   SKYRIVER_DETAIL_WINDOW_SHADE_ROWS,
   deriveCellDetail,
   type CellDetail,
 } from '../world/districtDetail';
+import { HERO_HORIZONTAL_CELLS, HERO_VERTICAL_CELLS } from '../world/signAtlasLayout';
 import { URBAN_MACRO_CELL_M } from '../world/urbanGrid';
 import { deriveUrbanBuildingIndex } from '../world/urbanMasses';
 import { SKYRIVER_RENDER_DISTRICT_COUNT, SKYRIVER_RENDER_DISTRICT_DECK_Y, SKYRIVER_URBAN_DISTRICT_ID_BASE } from './districts';
+import type { AtlasRect, SignAtlasLayout } from './signAtlas';
 import { SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB, WINDOW_PALETTE_SOURCES } from './windowPalette';
 
 /** A named error. The message is `DISTRICT_DETAIL_WINDOW:<code>`, and `code` holds the code. */
@@ -82,9 +85,11 @@ export const DISTRICT_DETAIL_LOOK: DetailLook = Object.freeze({
  *   size:     width, height, depth (metres), the box convention of world/districtDetail.ts.
  *   meta:     yaw (radians), kind index, shade row (255 for none), seed in [0, 1).
  *   lamp:     lamp colour r, g, b (linear, unit luminance), ground deck Y (metres).
- *   district: renderer district id.
+ *   sign:     the atlas rectangle of the row, u0, v0, u1, v1 (the AtlasRect convention). Zero for a row
+ *             with no atlas art. A sign row (blade, billboard, roof sign) and a shopfront band have one.
+ *   district: renderer district id, then 1 for a dark sign and 0 otherwise.
  */
-export const DISTRICT_DETAIL_FLOATS = Object.freeze({ centre: 3, size: 3, meta: 4, lamp: 4, district: 1 });
+export const DISTRICT_DETAIL_FLOATS = Object.freeze({ centre: 3, size: 3, meta: 4, lamp: 4, sign: 4, district: 2 });
 
 export interface DetailRowBuffers {
   /** Rows the buffers can hold. Every buffer has exactly this many rows. */
@@ -93,8 +98,66 @@ export interface DetailRowBuffers {
   readonly size: Float32Array;
   readonly meta: Float32Array;
   readonly lamp: Float32Array;
+  readonly sign: Float32Array;
   readonly district: Float32Array;
 }
+
+/** The kinds that draw atlas art. Blades are vertical. Billboards, roof signs and shopfronts are horizontal. */
+const SIGN_KIND_ORIENTATION: Readonly<Partial<Record<number, 'vertical' | 'horizontal'>>> = Object.freeze({
+  0: 'horizontal', 2: 'vertical', 3: 'horizontal', 16: 'horizontal',
+});
+const KIND_SHOPFRONT = 0;
+const KIND_BLADE_SIGN = 2;
+const KIND_BILLBOARD = 3;
+const KIND_ROOF_SIGN = 16;
+const SIGN_CELL_SALT = 0x51a7;
+const SIGN_DARK_SALT = 0x6d61;
+const U32_RANGE = 4294967296;
+
+/**
+ * A 32-bit hash of a row seed and a salt (the murmur3 finaliser). It is pure: the same inputs give the
+ * same output on every run. The salt separates the uses of one row seed.
+ */
+export function detailRowHash(rowSeed: number, salt: number): number {
+  let h = (rowSeed ^ Math.imul(salt, 0x9e3779b1)) >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/**
+ * The atlas rectangle of a row, from its kind and its row seed. A blade takes a vertical cell. A billboard,
+ * a roof sign and a shopfront band take a horizontal cell. Other kinds take no cell (undefined).
+ * The cells are the ordinary pool of the avenue signs: the hero cells keep their reserved brand text.
+ * Vertical pool: from HERO_VERTICAL_CELLS + 1 to the end (the avenue banner pool). Horizontal pool: from
+ * HERO_HORIZONTAL_CELLS to the end (the avenue strip pool).
+ */
+export function signAtlasRectOf(layout: SignAtlasLayout, kind: number, rowSeed: number): AtlasRect | undefined {
+  const orientation = SIGN_KIND_ORIENTATION[kind];
+  if (orientation === undefined) return undefined;
+  if (orientation === 'vertical') {
+    const start = HERO_VERTICAL_CELLS + 1;
+    const count = layout.vertical.length - start;
+    if (count <= 0) fail(`SIGN_ATLAS_VERTICAL_POOL:${layout.vertical.length}`);
+    return layout.vertical[start + (detailRowHash(rowSeed, SIGN_CELL_SALT + kind) % count)];
+  }
+  const start = HERO_HORIZONTAL_CELLS;
+  const count = layout.horizontal.length - start;
+  if (count <= 0) fail(`SIGN_ATLAS_HORIZONTAL_POOL:${layout.horizontal.length}`);
+  return layout.horizontal[start + (detailRowHash(rowSeed, SIGN_CELL_SALT + kind) % count)];
+}
+
+/** True for an off sign. A dark sign is a dark case with a faint border. The share is SKYRIVER_DETAIL_DARK_SIGN_SHARE. */
+export function signRowIsDark(kind: number, rowSeed: number): boolean {
+  if (kind !== KIND_BLADE_SIGN && kind !== KIND_BILLBOARD && kind !== KIND_ROOF_SIGN) return false;
+  return detailRowHash(rowSeed, SIGN_DARK_SALT) / U32_RANGE < SKYRIVER_DETAIL_DARK_SIGN_SHARE;
+}
+
+/** The kind indices that draw atlas art, for the tests. */
+export const DETAIL_SIGN_KINDS = Object.freeze({ shopfront: KIND_SHOPFRONT, bladeSign: KIND_BLADE_SIGN, billboard: KIND_BILLBOARD, roofSign: KIND_ROOF_SIGN });
 
 /** One tier's window values. `capacity` is the row limit of the window. */
 export interface DetailTier {
@@ -113,6 +176,8 @@ export interface DistrictDetailWindowOptions {
   /** The row limit the buffers are allocated for. It is the largest capacity of any tier. */
   readonly maxCapacity: number;
   readonly tier: DetailTier;
+  /** The rectangles of the avenue sign atlas. The rows take their cells from it. */
+  readonly signLayout: SignAtlasLayout;
   readonly generator?: CellDetailGenerator;
   readonly look?: DetailLook;
 }
@@ -202,6 +267,7 @@ export class DistrictDetailWindow {
   readonly buffers: DetailRowBuffers;
   private readonly generator: CellDetailGenerator;
   private readonly look: DetailLook;
+  private readonly signLayout: SignAtlasLayout;
   private readonly cells: CellList;
   private tierValue: DetailTier;
 
@@ -230,6 +296,8 @@ export class DistrictDetailWindow {
     this.generator = options.generator ?? deriveCellDetail;
     this.look = options.look ?? DISTRICT_DETAIL_LOOK;
     assertLook(this.look);
+    if (options.signLayout.vertical.length === 0 || options.signLayout.horizontal.length === 0) fail('SIGN_LAYOUT_EMPTY');
+    this.signLayout = options.signLayout;
     this.tierValue = options.tier;
     const n = options.maxCapacity;
     this.buffers = Object.freeze({
@@ -238,6 +306,7 @@ export class DistrictDetailWindow {
       size: new Float32Array(n * DISTRICT_DETAIL_FLOATS.size),
       meta: new Float32Array(n * DISTRICT_DETAIL_FLOATS.meta),
       lamp: new Float32Array(n * DISTRICT_DETAIL_FLOATS.lamp),
+      sign: new Float32Array(n * DISTRICT_DETAIL_FLOATS.sign),
       district: new Float32Array(n * DISTRICT_DETAIL_FLOATS.district),
     });
     this.cells = buildingCellList(options.seed);
@@ -520,6 +589,7 @@ export class DistrictDetailWindow {
     b.size.copyWithin(to * f.size, from * f.size, (from + count) * f.size);
     b.meta.copyWithin(to * f.meta, from * f.meta, (from + count) * f.meta);
     b.lamp.copyWithin(to * f.lamp, from * f.lamp, (from + count) * f.lamp);
+    b.sign.copyWithin(to * f.sign, from * f.sign, (from + count) * f.sign);
     b.district.copyWithin(to * f.district, from * f.district, (from + count) * f.district);
   }
 
@@ -530,6 +600,7 @@ export class DistrictDetailWindow {
     b.size.fill(0, from * f.size, to * f.size);
     b.meta.fill(0, from * f.meta, to * f.meta);
     b.lamp.fill(0, from * f.lamp, to * f.lamp);
+    b.sign.fill(0, from * f.sign, to * f.sign);
     b.district.fill(0, from * f.district, to * f.district);
   }
 
@@ -545,7 +616,9 @@ export class DistrictDetailWindow {
       if (kind === undefined) fail(`KIND:${kindIndex}`);
       const shade = detail.shade[j]!;
       if (kind.emissive) {
-        if (!(shade < SHADE_COUNT)) fail(`EMISSIVE_SHADE:${kind.name}:${shade}`);
+        // A lamp head is the one emissive kind that may be unlit (NO_SHADE), when its lamp state is off.
+        const unlit = kind.unlitAllowed === true && shade === SKYRIVER_DETAIL_NO_SHADE;
+        if (!unlit && !(shade < SHADE_COUNT)) fail(`EMISSIVE_SHADE:${kind.name}:${shade}`);
       } else if (shade !== SKYRIVER_DETAIL_NO_SHADE) {
         fail(`STRUCTURAL_SHADE:${kind.name}:${shade}`);
       }
@@ -576,7 +649,18 @@ export class DistrictDetailWindow {
       b.lamp[l + 2] = lamp[2];
       b.lamp[l + 3] = deck;
 
-      b.district[s] = district;
+      // The atlas rectangle. A row with no atlas art writes zeros, so an old value never survives.
+      const sg = s * DISTRICT_DETAIL_FLOATS.sign;
+      const rect = signAtlasRectOf(this.signLayout, kindIndex, detail.rowSeed[j]!);
+      const uv = rect ?? [0, 0, 0, 0];
+      b.sign[sg] = Math.fround(uv[0]);
+      b.sign[sg + 1] = Math.fround(uv[1]);
+      b.sign[sg + 2] = Math.fround(uv[2]);
+      b.sign[sg + 3] = Math.fround(uv[3]);
+
+      const dk = s * DISTRICT_DETAIL_FLOATS.district;
+      b.district[dk] = district;
+      b.district[dk + 1] = signRowIsDark(kindIndex, detail.rowSeed[j]!) ? 1 : 0;
     }
   }
 }
