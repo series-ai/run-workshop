@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { CANYON_LOOP_LENGTH_M, warpCanyon, type WarpOut } from '../src/render/canyonWarp';
 import { SKYRIVER_LUMA, skyriverHexToLinear } from '../src/render/districts';
+import { SKYRIVER_VOLUME_DENSITY_GLSL } from '../src/render/volumetricLight';
+import { SKYRIVER_VOLUME_RAYMARCH_GLSL } from '../src/render/volumeFog';
 import {
   DISTRICT_FIELD_HALF_EXTENT_M,
   DISTRICT_FIELD_RASTER_SIZE,
@@ -15,19 +17,24 @@ import {
   type SkyriverCityDistrictField,
 } from '../src/world/districtField';
 import {
+  DISTRICT_AIR_AVENUE_DECK_GAIN,
   DISTRICT_AIR_AVENUE_NEAR_M,
   DISTRICT_AIR_BORDER_BLEND_M,
   DISTRICT_AIR_EASE_TIME_S,
+  DISTRICT_AIR_TINT_FLOOR,
   DISTRICT_AIR_URBAN_FAR_M,
+  SKYRIVER_DISTRICT_AIR_TINT_STRENGTH,
   airLuminance,
   applyAirTint,
   clampDistrictAirGain,
   districtAirAt,
   districtAirClamps,
+  districtAirUniforms,
   districtAirWeightsAt,
   districtKitAir,
   easeToward,
   mixDistrictAir,
+  strengthenAirTint,
   urbanWeightAt,
   type DistrictAir,
   type DistrictAirTint,
@@ -38,6 +45,18 @@ const SEED = 424242;
 const URBAN_HALF_M = 9600;
 const ARCHETYPES = SKYRIVER_DISTRICT_ARCHETYPES;
 const KIT_AIR = ARCHETYPES.map((arch) => districtKitAir(arch.kit));
+/**
+ * T5f planner decision: `kit.air.fogDeckGain` is absolute, in the avenue deck unit (0.45). The
+ * district multiplier is kit / 0.45, clamped to [0.6, 1.6]. These are the planner's values.
+ */
+const PLANNER_DECK_MULTIPLIER: Readonly<Record<string, number>> = {
+  'neon-market': 1.29,
+  'spire-core': 0.84,
+  'foundry-docks': 1.6,
+  'velvet-terraces': 1.11,
+  'civic-arcology': 0.93,
+  'sky-gardens': 0.98,
+};
 
 /** Hue (degrees) and HSV saturation of a linear RGB multiplier. */
 function hueSaturation(c: DistrictAirTint): { hue: number; sat: number } {
@@ -133,7 +152,7 @@ describe('district air', () => {
     expect(count).toBe(61 * 61);
   });
 
-  it('DA-b: at the core of each district the tint is the kit tint (2 %) and the gains are the clamped kit values', () => {
+  it('DA-b: at the core of each district the tint is the kit tint (2 %), and the deck multiplier is kit / 0.45 (1 %, planner values)', () => {
     const report: string[] = [];
     ARCHETYPES.forEach((arch, index) => {
       const core = corePoint(field, index);
@@ -143,6 +162,10 @@ describe('district air', () => {
         const rel = Math.abs(air.fogTintRgb[c]! - kit.fogTintRgb[c]!) / kit.fogTintRgb[c]!;
         expect(rel, `${arch.id} tint channel ${c}`).toBeLessThanOrEqual(0.02);
       }
+      // The unit rule: the kit deck value is absolute. Its multiplier is kit / 0.45, clamped.
+      const planner = PLANNER_DECK_MULTIPLIER[arch.id]!;
+      expect(Math.abs(air.fogDeckGain - planner) / planner, `${arch.id} deck multiplier vs planner ${planner}`).toBeLessThanOrEqual(0.01);
+      expect(kit.fogDeckGain).toBeCloseTo(clampDistrictAirGain(arch.kit.air.fogDeckGain / DISTRICT_AIR_AVENUE_DECK_GAIN), 12);
       expect(air.fogDeckGain).toBeCloseTo(kit.fogDeckGain, 12);
       expect(air.smogScale).toBeCloseTo(kit.smogScale, 12);
       report.push(`${arch.id}: ${core.rule} at ${Math.round(core.x)},${Math.round(core.z)} (weight ${core.weight.toFixed(4)})`);
@@ -254,12 +277,16 @@ describe('district air', () => {
         const rawShift = Math.abs(airLuminance(raw) - yFog) / yFog;
         const kept = applyAirTint(fogLinear, mixed.fogTintRgb);
         const keptShift = Math.abs(airLuminance(kept) - yFog) / yFog;
-        expect(rawShift, `raw luminance at weight ${w}`).toBeLessThanOrEqual(0.15);
+        // T5f: the raw product (no luminance rule) moves the level by up to ~16 % at strength 2.5. The
+        // shaders always apply the luminance rule, so the kept shift (below) is the level the reader sees.
+        expect(rawShift, `raw luminance at weight ${w}`).toBeLessThanOrEqual(0.2);
         expect(keptShift, `kept luminance at weight ${w}`).toBeLessThanOrEqual(0.15);
       }
     }
+    // T5f: the mix applies the tint strength first (the rule is DA-i).
     const full = mixDistrictAir(avenue, KIT_AIR[0]!, 1);
-    KIT_AIR[0]!.fogTintRgb.forEach((v, i) => expect(full.fogTintRgb[i]).toBeCloseTo(v, 12));
+    KIT_AIR[0]!.fogTintRgb.forEach((v, i) =>
+      expect(full.fogTintRgb[i]).toBeCloseTo(Math.max(DISTRICT_AIR_TINT_FLOOR, 1 + SKYRIVER_DISTRICT_AIR_TINT_STRENGTH * (v - 1)), 12));
     expect(full.fogDeckGain).toBeCloseTo(KIT_AIR[0]!.fogDeckGain, 12);
   });
 
@@ -296,17 +323,81 @@ describe('district air', () => {
     expect(inside).toBeGreaterThan(400);
   });
 
-  it('keeps the kit gain clamp to the planner limits and reports the kit values it changes', () => {
+  it('DA-i: the tint strength is 1 + s (kit - 1) per channel, floored at 0.2, and s = 1 gives the kit tint', () => {
+    for (const s of [0, 0.5, 1, 1.5, 2, 2.5]) {
+      for (const kit of KIT_AIR) {
+        const out = strengthenAirTint(kit.fogTintRgb, s);
+        for (let c = 0; c < 3; c += 1) {
+          const raw = 1 + s * (kit.fogTintRgb[c]! - 1);
+          expect(out[c], `strength ${s}, channel ${c}`).toBeCloseTo(Math.max(0.2, raw), 12);
+          expect(out[c]).toBeGreaterThanOrEqual(0.2);
+        }
+        if (s === 1) kit.fogTintRgb.forEach((v, c) => expect(out[c]).toBeCloseTo(v, 12));
+      }
+    }
+    expect(strengthenAirTint([0.1, 1, 1.3], 1)[0]).toBe(0.2);
+    expect(() => strengthenAirTint([1, 1, 1], -0.5)).toThrow('DISTRICT_AIR_TINT_STRENGTH_RANGE');
+    expect(() => strengthenAirTint([1, 1, 1], Number.NaN)).toThrow('DISTRICT_AIR_TINT_STRENGTH_NOT_FINITE');
+    expect(SKYRIVER_DISTRICT_AIR_TINT_STRENGTH).toBeGreaterThanOrEqual(1);
+    expect(SKYRIVER_DISTRICT_AIR_TINT_STRENGTH).toBeLessThanOrEqual(2.5);
+  });
+
+  it('DA-j: one function gives the uniform values of both fog paths from one air sample; the avenue values at urban weight 0', () => {
+    const avenueSample = { fogTintRgb: [1, 1, 1] as DistrictAirTint, fogDeckGain: 1, smogScale: 1, urbanWeight: 0 };
+    expect(districtAirUniforms(avenueSample)).toEqual({
+      fogTintRgb: [1, 1, 1],
+      analyticDeckGain: DISTRICT_AIR_AVENUE_DECK_GAIN,
+      deckScale: 1,
+      smogScale: 1,
+    });
+    const core = corePoint(field, 0);
+    const air = districtAirAt(SEED, core.x, core.z);
+    const full = districtAirUniforms(air);
+    expect(full.deckScale).toBeCloseTo(air.fogDeckGain, 12);
+    expect(full.analyticDeckGain).toBeCloseTo(DISTRICT_AIR_AVENUE_DECK_GAIN * air.fogDeckGain, 12);
+    expect(full.smogScale).toBeCloseTo(air.smogScale, 12);
+    for (let c = 0; c < 3; c += 1) {
+      expect(full.fogTintRgb[c]).toBeCloseTo(Math.max(DISTRICT_AIR_TINT_FLOOR, 1 + SKYRIVER_DISTRICT_AIR_TINT_STRENGTH * (air.fogTintRgb[c]! - 1)), 12);
+    }
+    const half = districtAirUniforms({ ...air, urbanWeight: 0.5 });
+    expect(half.deckScale).toBeCloseTo((1 + air.fogDeckGain) / 2, 12);
+    expect(half.smogScale).toBeCloseTo((1 + air.smogScale) / 2, 12);
+  });
+
+  it('DA-k: the volume fog shader takes the district air, and the deck literal is only the base constant', () => {
+    const src = SKYRIVER_VOLUME_RAYMARCH_GLSL;
+    expect(src).toContain('uniform vec3 uSkyFogAirTint;');
+    expect(src).toContain('uniform float uSkyFogDeckScale;');
+    expect(src).toContain('uniform float uSkyFogSmogScale;');
+    expect(src).toContain('skyriverAirTinted( uDistrictTint, uSkyFogAirTint )');
+    expect(src).toContain('volumeDensityAt( evalWorld, uTime, dt, uSkyFogDeckScale, uSkyFogSmogScale )');
+    // The density text carries the deep thinning constant (also 0.45), so the literal check reads the
+    // raymarch text outside that shared block.
+    const ownText = src.split(SKYRIVER_VOLUME_DENSITY_GLSL).join('');
+    expect(ownText).not.toMatch(/0\.45\d*\b/);
+    expect(src).not.toContain('VOL_DECK_GAIN ');
+    const density = SKYRIVER_VOLUME_DENSITY_GLSL;
+    expect(density).toContain('#define VOL_DECK_GAIN_BASE 0.4500');
+    expect(density).not.toMatch(/VOL_DECK_GAIN\b/);
+    // The deck function body reads the base constant and no other 0.4x literal.
+    const deckBody = /float volumeDensityDeck\( float h, float deckScale \) \{([\s\S]*?)\n\}/.exec(density);
+    expect(deckBody).not.toBeNull();
+    expect(deckBody![1]).toContain('VOL_DECK_GAIN_BASE * deckScale');
+    expect(deckBody![1]).not.toMatch(/0\.4/);
+  });
+
+  it('keeps the kit gain clamp to the planner limits and reports the kit multipliers it changes', () => {
     expect(clampDistrictAirGain(0.38)).toBe(0.6);
     expect(clampDistrictAirGain(1.2)).toBe(1.2);
     expect(clampDistrictAirGain(2)).toBe(1.6);
     expect(() => clampDistrictAirGain(Number.NaN)).toThrow('DISTRICT_AIR_GAIN_NOT_FINITE');
+    // T5f unit rule: the multipliers are kit / 0.45, so only a rounding change at the 1.6 limit remains.
     const changes = districtAirClamps();
     for (const change of changes) {
       expect(change.key).toBe('fogDeckGain');
-      expect(change.clampedValue).toBe(0.6);
+      expect(Math.abs(change.kitValue - change.clampedValue)).toBeLessThan(1e-12);
     }
-    console.log(changes.map((c) => `${c.archetypeId}.${c.key}: ${c.kitValue} -> ${c.clampedValue}`).join('\n'));
+    console.log(changes.map((c) => `${c.archetypeId}.${c.key}: ${c.kitValue} -> ${c.clampedValue}`).join('\n') || 'no kit multiplier is clamped');
     expect(hueSaturation([1, 1, 1]).sat).toBe(0);
     expect(SKYRIVER_LUMA[1]).toBeCloseTo(0.7152, 12);
     expect(DISTRICT_AIR_BORDER_BLEND_M).toBeGreaterThan(420);

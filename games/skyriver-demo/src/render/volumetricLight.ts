@@ -4,6 +4,7 @@
  * This module defines shared constants, uniforms, and GLSL helpers for volume fog, atmosphere, city, and vehicle surface shaders.
  */
 import * as THREE from 'three';
+import { DISTRICT_AIR_AVENUE_DECK_GAIN } from '../world/districtAir';
 
 /**
  * Fog field constants from R22.
@@ -18,8 +19,8 @@ export const SKYRIVER_VOLUME_FIELD = Object.freeze({
   deepThinning: 0.45,
   /** Deep edge elevation in metres. */
   deepEdgeY: -900,
-  /** Deck gain multiplier. */
-  deckGain: 0.45,
+  /** Deck gain at the avenue air. The district deck scale multiplies it in the volume pass. */
+  deckGain: DISTRICT_AIR_AVENUE_DECK_GAIN,
   deckStartY: 120,
   deckEndY: 600,
 });
@@ -156,7 +157,26 @@ float skyriverVolumetricAreaResponse( float litAreaM2, float rawDistanceM ) {
 }
 `;
 
-/** GLSL definition of the shared volume density field. */
+/**
+ * The district air tint, GLSL. The tint multiplies a colour, then the colour is rescaled to its own
+ * luminance, so the tint moves the chromaticity only. This is the GPU twin of `applyAirTint` in
+ * world/districtAir.ts. Shared by the analytic fog, the sky and the volume pass.
+ */
+export const SKYRIVER_AIR_TINT_GLSL = /* glsl */ `
+vec3 skyriverAirTinted( vec3 colour, vec3 tint ) {
+  vec3 tinted = colour * tint;
+  float yTinted = dot( tinted, vec3( 0.2126, 0.7152, 0.0722 ) );
+  float yColour = dot( colour, vec3( 0.2126, 0.7152, 0.0722 ) );
+  return yTinted > 1e-6 ? tinted * ( yColour / yTinted ) : colour;
+}
+`;
+
+/**
+ * GLSL definition of the shared volume density field.
+ * `volumeDensityDeck` takes the district deck scale: 1 is the avenue deck, and `volumeDensity` is that
+ * function at 1. `volumeDensityAt` and `volumePathOpticalDepth` take the deck scale and the smog
+ * scale of the district air. The city shaders keep the avenue values through `volumeDensity`.
+ */
 export const SKYRIVER_VOLUME_DENSITY_GLSL = /* glsl */ `
 #define VOL_DENSITY_LOW ${SKYRIVER_VOLUME_FIELD.densityLow.toExponential(6)}
 #define VOL_DENSITY_HIGH ${SKYRIVER_VOLUME_FIELD.densityHigh.toExponential(6)}
@@ -164,7 +184,8 @@ export const SKYRIVER_VOLUME_DENSITY_GLSL = /* glsl */ `
 #define VOL_RANGE_Y ${SKYRIVER_VOLUME_FIELD.rangeY.toFixed(1)}
 #define VOL_DEEP_THINNING ${SKYRIVER_VOLUME_FIELD.deepThinning.toFixed(4)}
 #define VOL_DEEP_EDGE_Y ${SKYRIVER_VOLUME_FIELD.deepEdgeY.toFixed(1)}
-#define VOL_DECK_GAIN ${SKYRIVER_VOLUME_FIELD.deckGain.toFixed(4)}
+// The base deck gain at the avenue air. The district deck scale multiplies it.
+#define VOL_DECK_GAIN_BASE ${SKYRIVER_VOLUME_FIELD.deckGain.toFixed(4)}
 #define VOL_DECK_START_Y ${SKYRIVER_VOLUME_FIELD.deckStartY.toFixed(1)}
 #define VOL_DECK_END_Y ${SKYRIVER_VOLUME_FIELD.deckEndY.toFixed(1)}
 
@@ -180,13 +201,18 @@ float volumeDeep( float h ) {
   return t * t * ( 3.0 - 2.0 * t );
 }
 
-float volumeDensity( float h ) {
+// deckScale multiplies the deck term only. 1.0 is the avenue deck.
+float volumeDensityDeck( float h, float deckScale ) {
   float grade = volumeGrade( h );
   float deep = volumeDeep( h );
   float density = mix( VOL_DENSITY_LOW, VOL_DENSITY_HIGH, grade );
   density *= 1.0 - VOL_DEEP_THINNING * deep;
-  density *= 1.0 + VOL_DECK_GAIN * ( 1.0 - smoothstep( VOL_DECK_START_Y, VOL_DECK_END_Y, h ) ) * ( 1.0 - deep );
+  density *= 1.0 + VOL_DECK_GAIN_BASE * deckScale * ( 1.0 - smoothstep( VOL_DECK_START_Y, VOL_DECK_END_Y, h ) ) * ( 1.0 - deep );
   return max( density, 0.0 );
+}
+
+float volumeDensity( float h ) {
+  return volumeDensityDeck( h, 1.0 );
 }
 
 float volumeHash( vec3 p ) {
@@ -208,7 +234,9 @@ float volumeNoise( vec3 p ) {
 
 // One moving air mass supplies both absorption and light scatter.
 // Large integration intervals remove detail below their sampling scale.
-float volumeDensityAt( vec3 world, float timeS, float footprintM ) {
+// deckScale: the district deck multiplier. smogScale: the district smog multiplier on the whole density.
+// Both are 1.0 at the avenue air.
+float volumeDensityAt( vec3 world, float timeS, float footprintM, float deckScale, float smogScale ) {
   vec3 air = world - vec3( 3.2, 0.6, -1.8 ) * timeS;
   float broadWeight = 1.0 - smoothstep( 90.0, 360.0, footprintM );
   float fineWeight = 1.0 - smoothstep( 18.0, 84.0, footprintM );
@@ -219,15 +247,15 @@ float volumeDensityAt( vec3 world, float timeS, float footprintM ) {
   if ( fineWeight > 0.0 ) {
     modulation += ( volumeNoise( air / vec3( 48.0, 24.0, 48.0 ) + vec3( 17.3, 9.1, 31.7 ) ) - 0.5 ) * 0.38 * fineWeight;
   }
-  return volumeDensity( world.y ) * modulation;
+  return volumeDensityDeck( world.y, deckScale ) * modulation * smogScale;
 }
 
-float volumePathOpticalDepth( vec3 origin, vec3 endpoint, float timeS ) {
+float volumePathOpticalDepth( vec3 origin, vec3 endpoint, float timeS, float deckScale, float smogScale ) {
   float distanceM = length( endpoint - origin );
   float footprintM = distanceM / 3.0;
-  float d0 = volumeDensityAt( mix( origin, endpoint, 0.15 ), timeS, footprintM );
-  float d1 = volumeDensityAt( mix( origin, endpoint, 0.50 ), timeS, footprintM );
-  float d2 = volumeDensityAt( mix( origin, endpoint, 0.85 ), timeS, footprintM );
+  float d0 = volumeDensityAt( mix( origin, endpoint, 0.15 ), timeS, footprintM, deckScale, smogScale );
+  float d1 = volumeDensityAt( mix( origin, endpoint, 0.50 ), timeS, footprintM, deckScale, smogScale );
+  float d2 = volumeDensityAt( mix( origin, endpoint, 0.85 ), timeS, footprintM, deckScale, smogScale );
   return distanceM * ( d0 * 0.28 + d1 * 0.44 + d2 * 0.28 );
 }
 `;

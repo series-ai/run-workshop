@@ -39,6 +39,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import {
+  SKYRIVER_AIR_TINT_GLSL,
   SKYRIVER_BEAM_OPTICS_GLSL,
   SKYRIVER_SCATTER_RESPONSE_GLSL,
   SKYRIVER_VOLUME_DENSITY_GLSL,
@@ -69,7 +70,7 @@ import {
   type SkyriverMutableBeamRecord,
   type SkyriverSelectedLight,
 } from './renderLightSet';
-import type { SkyriverBeamView } from './atmosphere';
+import { skyriverDistrictAirUniforms, type SkyriverBeamView } from './atmosphere';
 import type { SkyriverHeldHazeTint } from './districts';
 
 /** Five live searchlights are integrated directly in the volume march. */
@@ -606,6 +607,10 @@ uniform float uHistoryValid;
 uniform float uJitterPhase;
 uniform float uReferenceScale;
 uniform vec3 uDistrictTint;
+// T5f: the district air, the same uniform objects as the analytic fog (atmosphere.ts).
+uniform vec3 uSkyFogAirTint;
+uniform float uSkyFogDeckScale;
+uniform float uSkyFogSmogScale;
 uniform float uScatterScale;
 uniform vec3 uDeckGlow;
 uniform float uDeckGlowHeightM;
@@ -629,6 +634,7 @@ uniform vec4 uSearchlightParams[ SEARCHLIGHT_LIMIT ];   // x widthStartM, y widt
 ${SKYRIVER_VOLUME_DENSITY_GLSL}
 ${SKYRIVER_SCATTER_RESPONSE_GLSL}
 ${SKYRIVER_BEAM_OPTICS_GLSL}
+${SKYRIVER_AIR_TINT_GLSL}
 
 float linearViewDepth( float depth01 ) {
   float nearPlane = uCameraRange.x;
@@ -639,11 +645,17 @@ float linearViewDepth( float depth01 ) {
 // Three density samples approximate absorption before the sample point.
 float cameraOpticalDepth( vec3 origin, vec3 dir, float dist ) {
   if ( dist <= 0.0 ) return 0.0;
-  return volumePathOpticalDepth( origin, origin + dir * dist, uTime );
+  return volumePathOpticalDepth( origin, origin + dir * dist, uTime, uSkyFogDeckScale, uSkyFogSmogScale );
 }
 
 float volumeLightRange( float distanceM ) {
   return 1.0 - smoothstep( uVolumeLightRange.x, uVolumeLightRange.y, distanceM );
+}
+
+// The district haze tint of the scatter: the held R22 tint, moved by the district air at its own
+// luminance. At the avenue air the air tint is 1, so this is the held tint exactly.
+vec3 volumeHazeTint() {
+  return skyriverAirTinted( uDistrictTint, uSkyFogAirTint );
 }
 
 vec3 deckRadiance( vec3 world ) {
@@ -652,7 +664,7 @@ vec3 deckRadiance( vec3 world ) {
   float deep = 1.0 - volumeDeep( world.y ) * 0.6;
   float deck = exp( - max( world.y - uDeckGlowHeightM, 0.0 ) / DECK_FALLOFF_M ) * deep;
   float canyonBand = exp( - max( world.y - uDeckGlowHeightM, 0.0 ) / ( DECK_FALLOFF_M * 2.9 ) ) * deep;
-  return uDeckGlow * ( ( deck + canyonBand * 0.65 ) * uDeckGlowScale ) * uDistrictTint * ( uScatterGain * uScatterScale );
+  return uDeckGlow * ( ( deck + canyonBand * 0.65 ) * uDeckGlowScale ) * volumeHazeTint() * ( uScatterGain * uScatterScale );
 }
 
 vec3 localRadiance( vec3 rayOrigin, vec3 worldDir, float rayLength ) {
@@ -715,14 +727,14 @@ vec3 localRadiance( vec3 rayOrigin, vec3 worldDir, float rayLength ) {
       float rawDistanceM = length( toPoint - axisLength.xyz * along );
       float distanceM = sqrt( rawDistanceM * rawDistanceM + 64.0 );
       float rangeWeight = volumeLightRange( rawDistanceM );
-      float sliceDensity = volumeDensityAt( evalWorld, uTime, dt );
+      float sliceDensity = volumeDensityAt( evalWorld, uTime, dt, uSkyFogDeckScale, uSkyFogSmogScale );
       float sliceTau = max( sliceDensity * dt, 0.0 );
       float sliceAbsorbed = 1.0 - exp( - sliceTau );
       float sliceTransmittance = exp( - cameraOpticalDepth( rayOrigin, worldDir, tMid ) );
       // The source's own emission, once, times the bounded area/solid-angle proxy and the cutoff
       // weight. Near the source its own hue dominates; across the canyon air it scatters toward
       // the luminance-preserving district haze tint instead of multiplying complementary RGBs.
-      vec3 litColor = skyriverBeamColor( colorWeight.rgb, uDistrictTint, rawDistanceM * 3.0, tMid * 2.0 );
+      vec3 litColor = skyriverBeamColor( colorWeight.rgb, volumeHazeTint(), rawDistanceM * 3.0, tMid * 2.0 );
       vec3 sampleRad = litColor * ( scatterResponse( litAreaM2, distanceM ) * rangeWeight
         * forwardFade * colorWeight.a );
       lightAccum += sliceTransmittance * sliceAbsorbed * sampleRad;
@@ -879,7 +891,7 @@ void main() {
     if ( float( i ) >= steps ) break;
     float distanceM = ( float( i ) + jitter ) * stepLength;
     vec3 world = uCameraPosition + worldDir * distanceM;
-    float deltaTau = max( volumeDensityAt( world, uTime, stepLength ) * stepLength, 0.0 );
+    float deltaTau = max( volumeDensityAt( world, uTime, stepLength, uSkyFogDeckScale, uSkyFogSmogScale ) * stepLength, 0.0 );
     float absorbed = 1.0 - exp( - deltaTau );
     scatter += transmittance * absorbed * deckRadiance( world );
     transmittance *= exp( - deltaTau );
@@ -931,7 +943,7 @@ void main() {
       float tA = tStart + float( j ) * dt;
       float distM = tA + conePhase * dt;
       vec3 sampleWorld = uCameraPosition + worldDir * distM;
-      float sampleDensity = volumeDensityAt( sampleWorld, uTime, dt );
+      float sampleDensity = volumeDensityAt( sampleWorld, uTime, dt, uSkyFogDeckScale, uSkyFogSmogScale );
       float deltaTau = max( sampleDensity * dt, 0.0 );
       float absorbed = 1.0 - exp( - deltaTau );
 
@@ -959,7 +971,7 @@ void main() {
       float cosTheta = - dot( worldDir, lightDir );
       float hg = skyriverPhaseHG( cosTheta );
 
-      vec3 beamColor = skyriverBeamColor( colorLinear, uDistrictTint, distToEmitter, distM );
+      vec3 beamColor = skyriverBeamColor( colorLinear, volumeHazeTint(), distToEmitter, distM );
 
       vec3 beamRadiance = beamColor * ( intensity * SEARCHLIGHT_RADIANCE_GAIN * uSearchlightGainScale * beamSpatial * hg * uScatterGain * uScatterScale );
       searchlightScatter += coneTransmittance * absorbed * beamRadiance;
@@ -978,6 +990,9 @@ void main() {
   gl_FragColor = vec4( blendedScatter, blendedTransmittance ) * uReferenceScale;
 }
 `;
+
+/** The raymarch fragment text, exported read-only for the shader text checks (tests/districtAir.test.ts). */
+export const SKYRIVER_VOLUME_RAYMARCH_GLSL: string = RAYMARCH_FRAGMENT;
 
 const BILATERAL_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -1278,6 +1293,10 @@ export class SkyriverVolumeFogPass extends Pass {
         uLocalLightGain: { value: SKYRIVER_VOLUME_LOCAL_LIGHT_GAIN },
         uSearchlightGainScale: { value: 1 },
         uDeckGlowScale: { value: 1 },
+        // T5f: the district air, shared by reference with the analytic fog. One write per frame.
+        uSkyFogAirTint: skyriverDistrictAirUniforms.uSkyFogAirTint,
+        uSkyFogDeckScale: skyriverDistrictAirUniforms.uSkyFogDeckScale,
+        uSkyFogSmogScale: skyriverDistrictAirUniforms.uSkyFogSmogScale,
         uLightCount: { value: 0 },
         uLightPosition: { value: this.lightPosition },
         uLightAxis: { value: this.lightAxis },

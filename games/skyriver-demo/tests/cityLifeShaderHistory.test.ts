@@ -7,10 +7,13 @@ import { withoutCityLife } from './support/cityLifeShaderHistory';
 
 const hash = (source: string) => createHash('sha256').update(source).digest('hex');
 // Saved at 23881cef. Re-recorded at 376d3c97 (the restored text keeps the later accepted commits; see evidence/t10a/diffs/PIN-*.diff). Superseded: towerFragment 8ee41081..., trimVertex 82915e56..., trimFragment 9a701b0f....
+// Re-recorded at T5f (district air, on 217676ba): the shared volume density text gained the district deck scale
+// (VOL_DECK_GAIN_BASE, volumeDensityDeck, and the deck and smog arguments of volumeDensityAt). trimVertex does not hold that text.
+// Superseded: towerFragment 26c132ad..., trimFragment 5dd6cf70....
 const baseline = {
-  towerFragment: '26c132ad51923fd3ee4d927180c17cb1b52adef89bb504ea617e842dbd215066',
+  towerFragment: '2918f981ded326309d37323ee08b3b0e47561ac6039a22453460197883ae9706',
   trimVertex: '61cfae66c41425c64065f0a9f08992b371c4894578b11164f485a5fc013b24e6',
-  trimFragment: '5dd6cf70a633cbf8f3aa47a6457529a004f03dd397995c9d570653a06ed2a769',
+  trimFragment: '656bc9ec12b20063b32ff75111db38b745f4d04a5e9d017f6c4e265f6e1891e5',
 } as const;
 
 describe('city activity historical shader restoration', () => {

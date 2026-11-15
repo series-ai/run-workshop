@@ -55,15 +55,17 @@ import {
 } from './depthFade';
 import { skyriverDeclareStageRole } from './stageRoles';
 import {
+  DISTRICT_AIR_AVENUE_DECK_GAIN,
   DISTRICT_AIR_EASE_TIME_S,
   districtAirAt,
+  districtAirUniforms,
   easeToward,
-  mixDistrictAir,
   type DistrictAir,
   type DistrictAirSample,
   type DistrictAirTint,
 } from '../world/districtAir';
 import {
+  SKYRIVER_AIR_TINT_GLSL,
   SKYRIVER_BEAM_OPTICS_GLSL,
   SKYRIVER_VOLUME_DENSITY_GLSL,
 } from './volumetricLight';
@@ -165,10 +167,10 @@ export const SKYRIVER_FOG_DITHER_LEVELS = 255;
 export const SKYRIVER_FOG_REGION_TINT_WEIGHT = 0.12;
 
 /**
- * The low fog deck gain of the analytic fog: the `0.45` the fog chunk used before T5e made it a
- * uniform. The district air multiplies it (`uSkyFogDeckGain`).
+ * The low fog deck gain of the analytic fog: the avenue deck strength, read from the shared constant.
+ * The district deck scale multiplies it (`uSkyFogDeckGain` = this x the scale).
  */
-export const SKYRIVER_FOG_DECK_GAIN = 0.45;
+export const SKYRIVER_FOG_DECK_GAIN = DISTRICT_AIR_AVENUE_DECK_GAIN;
 
 /**
  * T5e: a camera that moves further than this in one update is a jump (a teleport, a view change),
@@ -301,17 +303,8 @@ const FOG_PARS_FRAGMENT = /* glsl */ `
   varying float vFogDepth;
   varying float vSkyFogHeight;
 
-  /**
-   * T5e: the district air tints a colour by per-channel multipliers. The luminance is rescaled to
-   * the input luminance, so the tint moves the chromaticity only. A tint of exactly 1 returns the
-   * colour unchanged.
-   */
-  vec3 skyriverAirTinted( vec3 colour, vec3 tint ) {
-    vec3 tinted = colour * tint;
-    float yTinted = dot( tinted, vec3( 0.2126, 0.7152, 0.0722 ) );
-    float yColour = dot( colour, vec3( 0.2126, 0.7152, 0.0722 ) );
-    return yTinted > 1e-6 ? tinted * ( yColour / yTinted ) : colour;
-  }
+  // T5e: the district air tint, shared with the volume pass (see SKYRIVER_AIR_TINT_GLSL).
+  ${SKYRIVER_AIR_TINT_GLSL}
 
   /**
    * R23: 0 while the analytic haze applies, 1 while the physical volume owns absorption.
@@ -465,7 +458,21 @@ const fogExtraUniforms: Record<string, THREE.IUniform> = {
   uSkyFogAirTint: { value: new THREE.Color(1, 1, 1) },
   /** T5e: the low fog deck gain. SKYRIVER_FOG_DECK_GAIN is the avenue air. */
   uSkyFogDeckGain: { value: SKYRIVER_FOG_DECK_GAIN },
+  /** T5f: the district multiplier on the volume pass deck term. 1 is the avenue deck. */
+  uSkyFogDeckScale: { value: 1 },
+  /** T5f: the district multiplier on the volume pass density. 1 is the avenue smog. */
+  uSkyFogSmogScale: { value: 1 },
 };
+
+/**
+ * The district air uniforms the volume pass shares with the analytic fog. They are the same objects as
+ * in `fogExtraUniforms`, so `updateDistrictAir` writes each one once per frame for both paths.
+ */
+export const skyriverDistrictAirUniforms = {
+  uSkyFogAirTint: fogExtraUniforms.uSkyFogAirTint!,
+  uSkyFogDeckScale: fogExtraUniforms.uSkyFogDeckScale!,
+  uSkyFogSmogScale: fogExtraUniforms.uSkyFogSmogScale!,
+} as const;
 
 /**
  * Three's own fog uniforms. ShaderMaterial does not get these from the shader library, and
@@ -698,12 +705,12 @@ void main() {
   }
 
   // Local density and density-dependent integrated path response: 1 - exp(-density * pathLength)
-  float localDensity = volumeDensityAt( vWorldPos, uTime, chordLength );
+  float localDensity = volumeDensityAt( vWorldPos, uTime, chordLength, 1.0, 1.0 );
   float deltaTau = max( localDensity * chordLength, 0.0 );
   float pathResponse = 1.0 - exp( - deltaTau );
 
   // Sample the same moving air along the camera path.
-  float fogOpticalDepth = volumePathOpticalDepth( cameraPosition, vWorldPos, uTime );
+  float fogOpticalDepth = volumePathOpticalDepth( cameraPosition, vWorldPos, uTime, 1.0, 1.0 );
   float cameraTransmission = exp( - fogOpticalDepth );
 
   float nearFade = smoothstep( 28.0, 160.0, vFogDepth );
@@ -1015,13 +1022,8 @@ uniform vec3 uSkyFogAirTint;
 
 varying vec3 vSkyWorld;
 
-// T5e: the same luminance-keeping air tint as the fog chunk (see skyriverAirTinted there).
-vec3 skyriverAirTinted( vec3 colour, vec3 tint ) {
-  vec3 tinted = colour * tint;
-  float yTinted = dot( tinted, vec3( 0.2126, 0.7152, 0.0722 ) );
-  float yColour = dot( colour, vec3( 0.2126, 0.7152, 0.0722 ) );
-  return yTinted > 1e-6 ? tinted * ( yColour / yTinted ) : colour;
-}
+// T5e: the same luminance-keeping air tint as the fog chunk (SKYRIVER_AIR_TINT_GLSL).
+${SKYRIVER_AIR_TINT_GLSL}
 
 ${SKYRIVER_OUTPUT_PARS_GLSL}
 ${SKYRIVER_HASH_GLSL}
@@ -1913,15 +1915,24 @@ export class SkyriverAtmosphere {
     this.airCameraZ = z;
     this.airTarget = target;
 
-    const district: DistrictAir = {
+    // One sample, one function: the analytic fog and the volume pass read the same uniform values.
+    const uniforms = districtAirUniforms({
       fogTintRgb: [this.airR, this.airG, this.airB],
       fogDeckGain: this.airDeck,
       smogScale: this.airSmog,
+      urbanWeight: this.airUrban,
+    });
+    this.airBound = {
+      fogTintRgb: uniforms.fogTintRgb,
+      fogDeckGain: uniforms.deckScale,
+      smogScale: uniforms.smogScale,
+      urbanWeight: this.airUrban,
     };
-    const bound = mixDistrictAir(AVENUE_AIR_SAMPLE, district, this.airUrban);
-    this.airBound = { ...bound, urbanWeight: this.airUrban };
-    (fogExtraUniforms.uSkyFogAirTint!.value as THREE.Color).setRGB(bound.fogTintRgb[0], bound.fogTintRgb[1], bound.fogTintRgb[2]);
-    fogExtraUniforms.uSkyFogDeckGain!.value = SKYRIVER_FOG_DECK_GAIN * bound.fogDeckGain;
+    const tint = uniforms.fogTintRgb;
+    (fogExtraUniforms.uSkyFogAirTint!.value as THREE.Color).setRGB(tint[0], tint[1], tint[2]);
+    fogExtraUniforms.uSkyFogDeckGain!.value = uniforms.analyticDeckGain;
+    fogExtraUniforms.uSkyFogDeckScale!.value = uniforms.deckScale;
+    fogExtraUniforms.uSkyFogSmogScale!.value = uniforms.smogScale;
   }
 
   dispose(): void {

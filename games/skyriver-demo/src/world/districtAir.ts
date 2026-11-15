@@ -1,10 +1,12 @@
 /**
  * @file districtAir.ts — the air of each urban district, blended at a world point.
  *
- * Pure, GL-free, no Math.random. The renderer reads `districtAirAt` at the camera every frame and
- * mixes the result with the avenue air. Each district kit holds three air values:
+ * Pure, GL-free, no Math.random. The renderer reads `districtAirAt` at the camera every frame, mixes
+ * the result with the avenue air, and writes it through `districtAirUniforms`. Each district kit holds
+ * three air values:
  *   - `fogTintRgb`: per-channel linear RGB multipliers on the fog colour (about 0.84 .. 1.22).
- *   - `fogDeckGain`: a multiplier on the low fog deck strength (1 = today's deck).
+ *   - `fogDeckGain`: an ABSOLUTE deck strength, in the unit of the avenue deck
+ *     (`DISTRICT_AIR_AVENUE_DECK_GAIN`, 0.45). The district multiplier is kit / 0.45, then clamped.
  *   - `smogScale`: a multiplier on the smog strength (1 = today's smog).
  *
  * The blend reads the basins and the warp of the district field. Each basin's weight is a smoothstep
@@ -36,6 +38,23 @@ export const DISTRICT_AIR_URBAN_FAR_M = 1100;
 export const DISTRICT_AIR_EASE_TIME_S = 1.5;
 
 /**
+ * The avenue fog deck strength, absolute. `kit.air.fogDeckGain` has the same unit, so a district's
+ * deck multiplier is `kit value / DISTRICT_AIR_AVENUE_DECK_GAIN`, clamped to the planner limits. The
+ * analytic fog and the volume deck both read this one value (see `SKYRIVER_FOG_DECK_GAIN` and
+ * `SKYRIVER_VOLUME_FIELD.deckGain`).
+ */
+export const DISTRICT_AIR_AVENUE_DECK_GAIN = 0.45;
+
+/**
+ * The gain on the district tint, applied in `mixDistrictAir`. Per channel the tint is
+ * `1 + strength * (kit tint - 1)`. 1 is the kit tint as is. The value is set by the T5f tuning.
+ */
+export const SKYRIVER_DISTRICT_AIR_TINT_STRENGTH = 2.5;
+
+/** The lowest tint channel after the strength gain. */
+export const DISTRICT_AIR_TINT_FLOOR = 0.2;
+
+/**
  * Width of the district border blend, metres. A basin's weight falls from 1 to 0 over this score
  * gap to the nearest basin, so a point is fully inside its district where the gap is at least this
  * distance. The field's own two-basin blend spans 420 m. The wider ramp keeps each 20 m step under
@@ -62,7 +81,7 @@ export interface DistrictAirSample extends DistrictAir {
   readonly urbanWeight: number;
 }
 
-/** One kit value that the gain clamp changed. */
+/** One kit multiplier that the gain clamp changed. `kitValue` is the multiplier before the clamp. */
 export interface DistrictAirClamp {
   readonly archetypeId: string;
   readonly key: 'fogDeckGain' | 'smogScale';
@@ -94,23 +113,36 @@ export function clampDistrictAirGain(value: number): number {
   return Math.min(DISTRICT_AIR_GAIN_MAX, Math.max(DISTRICT_AIR_GAIN_MIN, value));
 }
 
-/** The air values of one kit, after the gain clamp. Pure. */
-export function districtKitAir(kit: SkyriverDistrictKit): DistrictAir {
-  const [r, g, b] = kit.air.fogTintRgb;
+/**
+ * The deck and smog multipliers of one kit, before the gain clamp. The deck kit value is absolute, so
+ * its multiplier is the kit value over the avenue deck strength. Pure.
+ */
+function kitGainMultipliers(kit: SkyriverDistrictKit): { readonly fogDeckGain: number; readonly smogScale: number } {
   return {
-    fogTintRgb: [requireFinite(r, 'DISTRICT_AIR_TINT_NOT_FINITE'), requireFinite(g, 'DISTRICT_AIR_TINT_NOT_FINITE'), requireFinite(b, 'DISTRICT_AIR_TINT_NOT_FINITE')],
-    fogDeckGain: clampDistrictAirGain(kit.air.fogDeckGain),
-    smogScale: clampDistrictAirGain(kit.air.smogScale),
+    fogDeckGain: requireFinite(kit.air.fogDeckGain, 'DISTRICT_AIR_GAIN_NOT_FINITE') / DISTRICT_AIR_AVENUE_DECK_GAIN,
+    smogScale: requireFinite(kit.air.smogScale, 'DISTRICT_AIR_GAIN_NOT_FINITE'),
   };
 }
 
-/** Every kit value that the gain clamp changes, for the report. Pure. */
+/** The air values of one kit, after the gain clamp. Pure. */
+export function districtKitAir(kit: SkyriverDistrictKit): DistrictAir {
+  const [r, g, b] = kit.air.fogTintRgb;
+  const raw = kitGainMultipliers(kit);
+  return {
+    fogTintRgb: [requireFinite(r, 'DISTRICT_AIR_TINT_NOT_FINITE'), requireFinite(g, 'DISTRICT_AIR_TINT_NOT_FINITE'), requireFinite(b, 'DISTRICT_AIR_TINT_NOT_FINITE')],
+    fogDeckGain: clampDistrictAirGain(raw.fogDeckGain),
+    smogScale: clampDistrictAirGain(raw.smogScale),
+  };
+}
+
+/** Every kit multiplier that the gain clamp changes, for the report. Pure. */
 export function districtAirClamps(): readonly DistrictAirClamp[] {
   const changes: DistrictAirClamp[] = [];
   for (const arch of SKYRIVER_DISTRICT_ARCHETYPES) {
+    const raw = kitGainMultipliers(arch.kit);
     const keys = ['fogDeckGain', 'smogScale'] as const;
     for (const key of keys) {
-      const kitValue = arch.kit.air[key];
+      const kitValue = raw[key];
       const clampedValue = clampDistrictAirGain(kitValue);
       if (clampedValue !== kitValue) changes.push({ archetypeId: arch.id, key, kitValue, clampedValue });
     }
@@ -206,21 +238,68 @@ export function districtAirAt(seed: number, x: number, z: number): DistrictAirSa
 }
 
 /**
- * The final air: the avenue air mixed with the district air by `urbanWeight`. With weight 0 it is
- * exactly the avenue air, value for value. Pure.
+ * The district tint with the strength gain: per channel `1 + strength * (tint - 1)`, floored at
+ * `DISTRICT_AIR_TINT_FLOOR`. A strength of 1 is the tint as is. Pure.
+ */
+export function strengthenAirTint(tint: DistrictAirTint, strength: number): DistrictAirTint {
+  requireFinite(strength, 'DISTRICT_AIR_TINT_STRENGTH_NOT_FINITE');
+  if (strength < 0) fail('DISTRICT_AIR_TINT_STRENGTH_RANGE');
+  const channel = (c: number): number =>
+    Math.max(DISTRICT_AIR_TINT_FLOOR, 1 + strength * (requireFinite(c, 'DISTRICT_AIR_TINT_NOT_FINITE') - 1));
+  return [channel(tint[0]), channel(tint[1]), channel(tint[2])];
+}
+
+/** The avenue air: today's values. */
+const AVENUE_DISTRICT_AIR: DistrictAir = { fogTintRgb: [1, 1, 1], fogDeckGain: 1, smogScale: 1 };
+
+/**
+ * The final air: the avenue air mixed with the district air by `urbanWeight`. The district tint takes
+ * `SKYRIVER_DISTRICT_AIR_TINT_STRENGTH` first. With weight 0 it is exactly the avenue air, value for
+ * value. Pure.
  */
 export function mixDistrictAir(avenue: DistrictAir, district: DistrictAir, urbanWeight: number): DistrictAir {
   const w = requireFinite(urbanWeight, 'DISTRICT_AIR_MIX_WEIGHT_NOT_FINITE');
   if (w < 0 || w > 1) fail('DISTRICT_AIR_MIX_WEIGHT_RANGE');
+  const tint = strengthenAirTint(district.fogTintRgb, SKYRIVER_DISTRICT_AIR_TINT_STRENGTH);
   const lerp = (a: number, b: number): number => a + (b - a) * w;
   return {
     fogTintRgb: [
-      lerp(avenue.fogTintRgb[0], district.fogTintRgb[0]),
-      lerp(avenue.fogTintRgb[1], district.fogTintRgb[1]),
-      lerp(avenue.fogTintRgb[2], district.fogTintRgb[2]),
+      lerp(avenue.fogTintRgb[0], tint[0]),
+      lerp(avenue.fogTintRgb[1], tint[1]),
+      lerp(avenue.fogTintRgb[2], tint[2]),
     ],
     fogDeckGain: lerp(avenue.fogDeckGain, district.fogDeckGain),
     smogScale: lerp(avenue.smogScale, district.smogScale),
+  };
+}
+
+/**
+ * The uniform values that one air sample gives both fog paths. The analytic fog reads the tint and
+ * `analyticDeckGain`. The volume pass reads the tint, `deckScale` and `smogScale`. One function, so
+ * the two paths cannot disagree about the air.
+ */
+export interface DistrictAirUniforms {
+  /** `uSkyFogAirTint`: linear RGB multiplier on the fog colour, the sky and the volume scatter. */
+  readonly fogTintRgb: DistrictAirTint;
+  /** `uSkyFogDeckGain` (analytic fog): DISTRICT_AIR_AVENUE_DECK_GAIN x `deckScale`. */
+  readonly analyticDeckGain: number;
+  /** `uSkyFogDeckScale` (volume pass): the multiplier on the volume deck term. 1 is the avenue deck. */
+  readonly deckScale: number;
+  /** `uSkyFogSmogScale` (volume pass): the multiplier on the volume density. 1 is the avenue smog. */
+  readonly smogScale: number;
+}
+
+/**
+ * The uniform values of one air sample: the mix with the avenue air by its `urbanWeight`, then the
+ * unit of each value. At weight 0 the values are the avenue values. Pure.
+ */
+export function districtAirUniforms(air: DistrictAirSample): DistrictAirUniforms {
+  const bound = mixDistrictAir(AVENUE_DISTRICT_AIR, air, air.urbanWeight);
+  return {
+    fogTintRgb: bound.fogTintRgb,
+    analyticDeckGain: DISTRICT_AIR_AVENUE_DECK_GAIN * bound.fogDeckGain,
+    deckScale: bound.fogDeckGain,
+    smogScale: bound.smogScale,
   };
 }
 

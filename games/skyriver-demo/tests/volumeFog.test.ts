@@ -214,7 +214,8 @@ describe('R23 density field', () => {
     expect(SKYRIVER_VOLUME_DENSITY_GLSL).toContain(SKYRIVER_VOLUME_FIELD.densityHigh.toExponential(6));
     expect(SKYRIVER_VOLUME_DENSITY_GLSL).toContain('#define VOL_FLOOR_Y 40.0');
     expect(SKYRIVER_VOLUME_DENSITY_GLSL).toContain('#define VOL_RANGE_Y 1900.0');
-    expect(SKYRIVER_VOLUME_DENSITY_GLSL).toContain('#define VOL_DECK_GAIN 0.4500');
+    // T5f: the deck gain is the base constant times the district deck scale. The base value is unchanged.
+    expect(SKYRIVER_VOLUME_DENSITY_GLSL).toContain('#define VOL_DECK_GAIN_BASE 0.4500');
   });
 });
 

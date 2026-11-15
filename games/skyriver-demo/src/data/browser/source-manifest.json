@@ -91,8 +91,8 @@
   },
   {
     "path": "src/render/atmosphere.ts",
-    "sha256": "8e56d62ed911a705b3cbd5490552380187e06ed2d6e0c202a31f358c0e62a1ec",
-    "byteLength": 86662
+    "sha256": "e638e415d07ca621872470103ea77a8ff5a1c03554736cd372ab2ccae6169747",
+    "byteLength": 87102
   },
   {
     "path": "src/render/blueNoiseTile.ts",
@@ -471,13 +471,13 @@
   },
   {
     "path": "src/render/volumeFog.ts",
-    "sha256": "9520f9dd247861139b1eefe00dd4a2dfe0422d8768632424edf70b45ab13578f",
-    "byteLength": 95381
+    "sha256": "a6534659b37a639750ec202d30fed040ab0e39aa97fe903f3b4a18cdf87700c5",
+    "byteLength": 96560
   },
   {
     "path": "src/render/volumetricLight.ts",
-    "sha256": "a62299c7282dc014ac583667445455468f10e3c1d518bcb07d91ca7f5eb26436",
-    "byteLength": 11050
+    "sha256": "c445257cec70a75f80f30e1ccd999a4fe5a0c870e1d23b4ecdc53dbffaad75ad",
+    "byteLength": 12702
   },
   {
     "path": "src/render/windowPalette.ts",
@@ -621,8 +621,8 @@
   },
   {
     "path": "src/world/districtAir.ts",
-    "sha256": "0ea6819fe9a31d45ba21e560dfd680b546f39e16aace257dfb16862413ac685f",
-    "byteLength": 10870
+    "sha256": "db1794a05f832a560b87f7840ce79850dbaee19bdda0375e96b8db09cdf8af29",
+    "byteLength": 14641
   },
   {
     "path": "src/world/districtDetail.ts",
