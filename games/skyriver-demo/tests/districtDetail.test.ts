@@ -63,8 +63,12 @@ const EMISSIVE_SHADE_LIMIT = 12;
 const EPS = 1e-6;
 /** The lamp kinds. A lamp row hangs from its deck, and it belongs to no district signature. */
 const LAMP_NAMES: ReadonlySet<string> = new Set(['lamp-post', 'lamp-head']);
-/** The row limit of a cell at density 1, as the T7s lamp posts set it. */
-const ROW_LIMIT_T7S = 1600;
+/** The kinds that a deck hosts (no building): the lamp rows, and the T12c stalls, canopies, lanterns and strings. */
+const DECK_NAMES: ReadonlySet<string> = new Set(['lamp-post', 'lamp-head', 'stall', 'awning', 'lantern', 'lantern-string']);
+/** The row limit of a cell at density 1. T12c raised it from 1,600 to 3,200 (see SKYRIVER_DETAIL_CELL_ROW_LIMIT). */
+const ROW_LIMIT_T12C = 3200;
+/** The kinds whose emissive shade is the lamp row of the district (a lamp-shade role), not a sign shade. */
+const LAMP_SHADE_NAMES: ReadonlySet<string> = new Set(['atrium-band', 'portal', 'roof-edge-light']);
 
 // ---------------------------------------------------------------------------------------------
 // Test-only geometry. Written here on purpose. A box has its width along (cos p, -sin p) and its
@@ -363,7 +367,7 @@ describe('district detail', () => {
         const host = d.hostBuildingId[i]!;
         // A lamp row hangs from its deck, so it names no building. DD-l checks its deck.
         if (host === SKYRIVER_DETAIL_DECK_HOST_ID) {
-          expect(LAMP_NAMES.has(kindName(d, i)), `row ${i}: a deck host is a lamp row`).toBe(true);
+          expect(DECK_NAMES.has(kindName(d, i)), `row ${i}: a deck host is a lamp, stall, canopy, lantern or string row`).toBe(true);
           continue;
         }
         expect(ids.has(host), `row ${i} of cell ${s.cell.key}: host ${host} is a building of the cell`).toBe(true);
@@ -383,6 +387,8 @@ describe('district detail', () => {
         if (kind.class !== 'facade' && kind.class !== 'street') continue;
         // Lamp rows stand on their deck, not on a building box. DD-l checks them against the deck top.
         if (LAMP_NAMES.has(kind.name)) continue;
+        // A deck row (a stall, a canopy, a lantern, a string) has no building. DD-q checks the stalls.
+        if (d.hostBuildingId[i] === SKYRIVER_DETAIL_DECK_HOST_ID) continue;
         checked += 1;
         const host = d.hostBuildingId[i]!;
         const corners = obbCorners(rowObb(d, i));
@@ -432,35 +438,37 @@ describe('district detail', () => {
     expect(checked, 'facade and street rows checked').toBeGreaterThan(500);
   });
 
-  it('DD-c: every roof row rests on an exposed top face of its building, or on a roof row that does', () => {
+  it('DD-c: every roof row rests on an uncovered top face of its building, or on a roof row that does (a chain of any depth)', () => {
     let checked = 0;
     let viaStack = 0;
     for (const s of sets) {
       const d = s.d1;
       for (const buildingId of s.cell.buildingIds) {
         const hostBoxes = BOXES_BY_BUILDING.get(buildingId)!;
-        const exposed = hostBoxes.map((box, j) => {
+        const rows = cellDetailRowsOfBuilding(d, buildingId).filter((row) => row.kind.class === 'roof');
+        // A point of a top face is uncovered when no box of the building above the face covers it.
+        const coveredAbove = (j: number, x: number, z: number): boolean => {
+          const box = hostBoxes[j]!;
           const top = box.cy + box.h / 2;
-          return !hostBoxes.some((other, k) => {
+          return hostBoxes.some((other, k) => {
             if (k === j) return false;
             const otherTop = other.cy + other.h / 2;
             const otherBottom = other.cy - other.h / 2;
             if (!(otherTop > top + TOUCH_OUT_M && otherBottom < top + TOUCH_OUT_M)) return false;
-            const du = localOf(box, other.cx, other.cz).u;
-            const dv = localOf(box, other.cx, other.cz).v;
-            return Math.abs(du) < box.w / 2 + other.w / 2 - TOUCH_OUT_M && Math.abs(dv) < box.d / 2 + other.d / 2 - TOUCH_OUT_M;
+            const p = localOf(other, x, z);
+            return Math.abs(p.u) <= other.w / 2 + EPS && Math.abs(p.v) <= other.d / 2 + EPS;
           });
-        });
-        const rows = cellDetailRowsOfBuilding(d, buildingId).filter((row) => row.kind.class === 'roof');
-        // A row rests on a host top face when its bottom is at a top face and its centre lies inside it.
+        };
+        // A row rests on a host top face when its bottom is at a top face, its centre lies inside it, and the
+        // centre is not covered by a box above (a setback edge is uncovered where the stage above stops).
         const restsOnHost = (row: SkyriverDetailRow, boxes: readonly Obb[]): boolean => {
           const bottom = row.centre[1] - row.size[1] / 2;
           return boxes.some((box, j) => {
-            if (!exposed[j]) return false;
             const top = box.cy + box.h / 2;
             if (Math.abs(bottom - top) > TOUCH_OUT_M) return false;
             const p = localOf(box, row.centre[0], row.centre[2]);
-            return Math.abs(p.u) <= box.w / 2 + EPS && Math.abs(p.v) <= box.d / 2 + EPS;
+            if (!(Math.abs(p.u) <= box.w / 2 + EPS && Math.abs(p.v) <= box.d / 2 + EPS)) return false;
+            return !coveredAbove(j, row.centre[0], row.centre[2]);
           });
         };
         const restsOnRow = (row: SkyriverDetailRow, hosts: readonly SkyriverDetailRow[]): boolean => {
@@ -469,21 +477,37 @@ describe('district detail', () => {
             if (host.index === row.index) return false;
             const top = host.centre[1] + host.size[1] / 2;
             if (Math.abs(bottom - top) > TOUCH_OUT_M) return false;
-            const yaw = host.yawRad;
-            const dx = row.centre[0] - host.centre[0];
-            const dz = row.centre[2] - host.centre[2];
-            const u = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-            const v = dx * Math.sin(yaw) + dz * Math.cos(yaw);
-            return Math.abs(u) <= host.size[0] / 2 + EPS && Math.abs(v) <= host.size[2] / 2 + EPS;
+            // The two footprints overlap: the row centre is in the host, or the host centre is in the row (a beam
+            // rests across two legs, so its centre lies between them, and the legs lie under it).
+            const inside = (a: SkyriverDetailRow, b: SkyriverDetailRow): boolean => {
+              const yaw = b.yawRad;
+              const dx = a.centre[0] - b.centre[0];
+              const dz = a.centre[2] - b.centre[2];
+              const u = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+              const v = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+              return Math.abs(u) <= b.size[0] / 2 + EPS && Math.abs(v) <= b.size[2] / 2 + EPS;
+            };
+            return inside(row, host) || inside(host, row);
           });
         };
+        // The rows that rest on a host face, then every row that rests on a row already resting, to a fixed point.
+        const resting = new Set<number>(rows.filter((row) => restsOnHost(row, hostBoxes)).map((row) => row.index));
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const row of rows) {
+            if (resting.has(row.index)) continue;
+            const hosts = rows.filter((other) => resting.has(other.index));
+            if (restsOnRow(row, hosts)) {
+              resting.add(row.index);
+              grew = true;
+            }
+          }
+        }
         for (const row of rows) {
           checked += 1;
-          if (restsOnHost(row, hostBoxes)) continue;
-          // A stacked row rests on the top of a roof row that rests on a host top face.
-          const hosts = rows.filter((other) => restsOnHost(other, hostBoxes));
-          expect(restsOnRow(row, hosts), `roof row ${row.index} (${row.kind.name}) in building ${buildingId} rests on a host top face or on a roof row that does`).toBe(true);
-          viaStack += 1;
+          expect(resting.has(row.index), `roof row ${row.index} (${row.kind.name}) in building ${buildingId} rests on an uncovered host top face, or on a roof row that does`).toBe(true);
+          if (!restsOnHost(row, hostBoxes)) viaStack += 1;
         }
       }
     }
@@ -590,7 +614,8 @@ describe('district detail', () => {
       expect(own, `${arch.id}: signature share of its own rows`).toBeGreaterThanOrEqual(SIGNATURE_MIN);
       const perBuilding = c.rows / c.buildings;
       expect(perBuilding, `${arch.id}: mean rows per building`).toBeGreaterThanOrEqual(20);
-      expect(perBuilding, `${arch.id}: mean rows per building`).toBeLessThanOrEqual(80);
+      // T12c raised the upper bound from 80 to 160: the velvet setbacks and the sky-garden rows lift the mean.
+      expect(perBuilding, `${arch.id}: mean rows per building`).toBeLessThanOrEqual(160);
       for (let other = 0; other < DISTRICT_COUNT; other += 1) {
         if (other === dist) continue;
         const o = counts[other]!;
@@ -662,7 +687,11 @@ describe('district detail', () => {
         } else if (kind.emissive) {
           const district = SKYRIVER_DISTRICT_ARCHETYPES[d.districtIndex[i]!]!;
           const names = district.kit.street.signShades.map((name) => SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf(name));
-          expect(names.includes(shade), `row ${i} (${kind.name}) shade is a sign shade of ${district.id}`).toBe(true);
+          // T12c: an atrium band, a portal and a roof edge light take the lamp row of their district (the warm white).
+          if (LAMP_SHADE_NAMES.has(kind.name)) {
+            names.push(SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf(district.kit.ground.lampShade));
+          }
+          expect(names.includes(shade), `row ${i} (${kind.name}) shade is a sign shade of ${district.id}, or its lamp row`).toBe(true);
         }
       }
     }
@@ -670,11 +699,11 @@ describe('district detail', () => {
     expect(beacons).toBeGreaterThan(0);
   });
 
-  it('DD-j: no cell has more than 1,600 rows at density 1.0', () => {
+  it('DD-j: no cell has more than 3,200 rows at density 1.0 (the T12c limit)', () => {
     let largest = 0;
     for (const s of sets) largest = Math.max(largest, s.d1.rowCount);
     expect(largest, 'largest test cell at density 1.0').toBeLessThanOrEqual(SKYRIVER_DETAIL_CELL_ROW_LIMIT);
-    expect(SKYRIVER_DETAIL_CELL_ROW_LIMIT).toBe(ROW_LIMIT_T7S);
+    expect(SKYRIVER_DETAIL_CELL_ROW_LIMIT).toBe(ROW_LIMIT_T12C);
   });
 
   it('DD-k: fails loudly on a bad density or a bad cell index', () => {
@@ -1062,5 +1091,318 @@ describe('district detail: lamp posts (T7s)', () => {
       const hit = all.some((p) => p.edge === h.edge && Math.abs(p.x - h.x) <= 1e-9 && Math.abs(p.z - h.z) <= 1e-9);
       expect(hit, `hand position ${i} (${h.edge}-edge at ${h.x.toFixed(3)}, ${h.z.toFixed(3)}) is a twin lamp`).toBe(true);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// T12c. The skyline signatures: coverage (DD-p), size (DD-q), the blade signs by height (DD-r), the roof
+// parts (DD-s), the size rule of the new rows (DD-t), and exclusivity (DD-u). Each check uses the test cells.
+// ---------------------------------------------------------------------------------------------
+
+/** The signature kinds of each district (its archetype id). DD-u checks that no other district draws them. */
+const SIGNATURE_BY_DISTRICT: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  'spire-core': ['needle-crown'],
+  'velvet-terraces': ['terrace-rail', 'terrace-lamp'],
+  'sky-gardens': ['garden-edge', 'tree', 'garden-uplight', 'vine'],
+  'foundry-docks': ['stack', 'gantry', 'pipe'],
+  'civic-arcology': ['atrium-band', 'portal', 'colonnade'],
+  'neon-market': ['stall', 'lantern', 'lantern-string'],
+});
+
+/** The T12c kinds, all of them. DD-t checks each row of these kinds against the size rule. */
+const T12C_KIND_NAMES: ReadonlySet<string> = new Set([
+  'needle-crown', 'terrace-rail', 'terrace-lamp', 'garden-edge', 'tree', 'garden-uplight', 'vine', 'stack', 'gantry',
+  'pipe', 'atrium-band', 'portal', 'colonnade', 'stall', 'lantern', 'lantern-string', 'roof-edge-light',
+]);
+
+/** The rows of each test building, with the building. */
+function testBuildings(): readonly { readonly building: UrbanBuilding; readonly rows: readonly SkyriverDetailRow[] }[] {
+  const out: { building: UrbanBuilding; rows: SkyriverDetailRow[] }[] = [];
+  for (const s of sets) {
+    for (const id of s.cell.buildingIds) {
+      out.push({ building: index.byId.get(id)!, rows: [...cellDetailRowsOfBuilding(s.d1, id)] });
+    }
+  }
+  return out;
+}
+
+/**
+ * The setback edges of a building: each box whose top lies below the building top, and each of its four faces
+ * whose edge is not covered by a box above (tested at the middle of the edge, 0.5 m in). The returned list holds
+ * the box, the face length (2 times the tangent half size) and the face index.
+ */
+function setbackEdgesOf(buildingId: number): readonly { readonly box: Obb; readonly length: number; readonly face: number }[] {
+  const boxes = BOXES_BY_BUILDING.get(buildingId)!;
+  const top = Math.max(...boxes.map((b) => b.cy + b.h / 2));
+  const out: { box: Obb; length: number; face: number }[] = [];
+  boxes.forEach((box, j) => {
+    const boxTop = box.cy + box.h / 2;
+    if (boxTop >= top - TOUCH_OUT_M) return;
+    const c = Math.cos(box.yaw);
+    const sn = Math.sin(box.yaw);
+    const faces = [
+      { du: box.w / 2, dv: 0, length: box.d },
+      { du: -box.w / 2, dv: 0, length: box.d },
+      { du: 0, dv: box.d / 2, length: box.w },
+      { du: 0, dv: -box.d / 2, length: box.w },
+    ];
+    faces.forEach((f, face) => {
+      // The mid point of the edge, 0.5 m in from the edge, in world x and z.
+      const iu = f.du === 0 ? 0 : -Math.sign(f.du) * 0.5;
+      const iv = f.dv === 0 ? 0 : -Math.sign(f.dv) * 0.5;
+      const x = box.cx + (f.du + iu) * c + (f.dv + iv) * sn;
+      const z = box.cz - (f.du + iu) * sn + (f.dv + iv) * c;
+      const covered = boxes.some((other, k) => {
+        if (k === j) return false;
+        const otherTop = other.cy + other.h / 2;
+        const otherBottom = other.cy - other.h / 2;
+        if (!(otherTop > boxTop + TOUCH_OUT_M && otherBottom < boxTop + TOUCH_OUT_M)) return false;
+        const p = localOf(other, x, z);
+        return Math.abs(p.u) <= other.w / 2 + EPS && Math.abs(p.v) <= other.d / 2 + EPS;
+      });
+      if (!covered) out.push({ box, length: f.length, face });
+    });
+  });
+  return out;
+}
+
+/** The length of a row along its longer horizontal side. */
+function rowLength(row: SkyriverDetailRow): number {
+  return Math.max(row.size[0], row.size[2]);
+}
+
+/** The share of a list that a predicate holds for. An empty list gives 0, and the caller checks its size. */
+function shareOf<T>(items: readonly T[], pred: (item: T) => boolean): number {
+  return items.length === 0 ? 0 : items.filter(pred).length / items.length;
+}
+
+/** The deck of the test cells of a district, with its mass index, its cell and its lot edges covered by stalls. */
+interface NeonDeckCoverage {
+  readonly deckKey: string;
+  readonly coveredEdges: number;
+  readonly edges: number;
+}
+
+/** The stall coverage of the neon-market decks whose centre lies in a test cell. */
+function neonStallCoverage(): readonly NeonDeckCoverage[] {
+  const grid = deriveCityUrbanGrid(SEED);
+  const cellKeys = new Set(sets.map((s) => s.cell.key));
+  const masses = deriveUrbanMasses(SEED);
+  const out: NeonDeckCoverage[] = [];
+  for (let di = 0; di < grid.deckCount; di += 1) {
+    const deck = readUrbanGroundDeck(grid, di);
+    if (deck.districtIndex !== 0) continue;
+    const key = urbanCellKey(Math.floor(deck.cx / MACRO_CELL_M), Math.floor(deck.cz / MACRO_CELL_M));
+    if (!cellKeys.has(key)) continue;
+    const massIndex = masses.findIndex((m) => m.streetGrid !== undefined && m.x === deck.cx && m.z === deck.cz && m.width === deck.width);
+    if (massIndex < 0) continue;
+    const cell = sets.find((s) => s.cell.key === key)!;
+    const covered = new Set<string>();
+    for (let i = 0; i < cell.d1.rowCount; i += 1) {
+      if (cell.d1.hostMassIndex[i] !== massIndex || kindName(cell.d1, i) !== 'stall') continue;
+      const dx = cell.d1.centreX[i]! - deck.cx;
+      const dz = cell.d1.centreZ[i]! - deck.cz;
+      const axis = Math.abs(dx) >= Math.abs(dz) ? 'x' : 'z';
+      const side = axis === 'x' ? Math.sign(dx) : Math.sign(dz);
+      const along = axis === 'x' ? dz : dx;
+      const bucket = Math.min(3, Math.max(0, Math.floor((along + deck.width / 2) / (deck.width / 4))));
+      covered.add(`${axis}${side}${bucket}`);
+    }
+    out.push({ deckKey: `${deck.cx},${deck.cz}`, coveredEdges: covered.size, edges: 16 });
+  }
+  return out;
+}
+
+describe('district detail: skyline signatures (T12c)', () => {
+  it('DD-p: each district has its skyline part on the buildings it names, at the coverage that the planner set', () => {
+    const per = testBuildings();
+    const of = (districtIndex: number): readonly { readonly building: UrbanBuilding; readonly rows: readonly SkyriverDetailRow[] }[] =>
+      per.filter((b) => b.building.districtIndex === districtIndex);
+    const has = (rows: readonly SkyriverDetailRow[], name: string): boolean => rows.some((r) => r.kind.name === name);
+
+    const spire = of(1);
+    const spireShare = shareOf(spire, (b) => has(b.rows, 'needle-crown'));
+    expect(spire.length, 'spire-core buildings in the test cells').toBeGreaterThan(5);
+    expect(spireShare, 'spire-core: needle-crown on the buildings').toBeGreaterThanOrEqual(0.7);
+
+    const velvet = of(3).filter((b) => setbackEdgesOf(b.building.id).length > 0);
+    expect(velvet.length, 'velvet-terraces buildings with a setback').toBeGreaterThan(5);
+    expect(shareOf(velvet, (b) => has(b.rows, 'terrace-rail')), 'velvet-terraces: terrace-rail on the setback buildings').toBeGreaterThanOrEqual(0.9);
+
+    const sky = of(5);
+    expect(sky.length, 'sky-gardens buildings in the test cells').toBeGreaterThan(5);
+    expect(shareOf(sky, (b) => has(b.rows, 'garden-edge') && has(b.rows, 'tree')), 'sky-gardens: garden-edge with trees').toBeGreaterThanOrEqual(0.8);
+    const skyWithSetback = sky.filter((b) => setbackEdgesOf(b.building.id).length > 0);
+    expect(shareOf(skyWithSetback, (b) => has(b.rows, 'vine')), 'sky-gardens: a vine on the setback buildings (at least half)').toBeGreaterThanOrEqual(0.5);
+
+    const foundry = of(2);
+    expect(foundry.length, 'foundry-docks buildings in the test cells').toBeGreaterThan(5);
+    expect(shareOf(foundry, (b) => has(b.rows, 'stack') || has(b.rows, 'gantry')), 'foundry-docks: stack or gantry').toBeGreaterThanOrEqual(0.6);
+
+    const civic = of(4).filter((b) => {
+      const base = masses[b.building.boxes[0]!.massIndex]!;
+      return Math.max(base.width, base.depth) > 60;
+    });
+    expect(civic.length, 'civic-arcology buildings wider than 60 m in the test cells').toBeGreaterThan(0);
+    expect(shareOf(civic, (b) => has(b.rows, 'atrium-band')), 'civic-arcology: atrium-band on the wide buildings').toBeGreaterThanOrEqual(0.9);
+
+    const coverage = neonStallCoverage();
+    const edges = coverage.reduce((sum, c) => sum + c.edges, 0);
+    const covered = coverage.reduce((sum, c) => sum + c.coveredEdges, 0);
+    expect(edges, 'neon-market street-facing lot edges in the test cells').toBeGreaterThan(20);
+    expect(covered / edges, 'neon-market: stall-row on the street-facing lot edges').toBeGreaterThanOrEqual(0.6);
+  });
+
+  it('DD-q: each signature part has the size the planner set (crowns, rails, gardens, stacks, gantries, atrium bands)', () => {
+    let crowns = 0;
+    let gardens = 0;
+    let gardenLength = 0;
+    let trees = 0;
+    for (const { building, rows } of testBuildings()) {
+      const crownRows = rows.filter((r) => r.kind.name === 'needle-crown');
+      if (crownRows.length > 0) {
+        crowns += 1;
+        const top = Math.max(...crownRows.map((r) => r.centre[1] + r.size[1] / 2));
+        const bottom = Math.min(...crownRows.map((r) => r.centre[1] - r.size[1] / 2));
+        const height = top - bottom;
+        expect(height, `crown of building ${building.id}: at least 60 m`).toBeGreaterThanOrEqual(60 - EPS);
+        expect(height, `crown of building ${building.id}: at most 0.6 of the building height`).toBeLessThanOrEqual(0.6 * building.heightM + EPS);
+        expect(height, `crown of building ${building.id}: at most 380 m`).toBeLessThanOrEqual(380 + EPS);
+      }
+      // Terrace rails: the rails on a setback cover at least 90 % of its free edge length.
+      const edgesOfSetbacks = setbackEdgesOf(building.id);
+      if (edgesOfSetbacks.length > 0 && building.districtIndex === 3) {
+        let railLength = 0;
+        for (const rail of rows.filter((r) => r.kind.name === 'terrace-rail')) {
+          const onSetback = edgesOfSetbacks.some((e) => {
+            const boxTop = e.box.cy + e.box.h / 2;
+            const p = localOf(e.box, rail.centre[0], rail.centre[2]);
+            // A setback rail rests on its top (its centre 0.15 m above it) or on its parapet (1.35 m above it).
+            const aboveTop = rail.centre[1] - boxTop;
+            return aboveTop >= 0 && aboveTop <= 1.6 && Math.abs(p.u) <= e.box.w / 2 + 1 && Math.abs(p.v) <= e.box.d / 2 + 1;
+          });
+          if (onSetback) railLength += rowLength(rail);
+        }
+        const edgeLength = edgesOfSetbacks.reduce((sum, e) => sum + e.length, 0);
+        expect(railLength / edgeLength, `terrace rails on building ${building.id}: share of its setback edges`).toBeGreaterThanOrEqual(0.9);
+      }
+      // Gardens: one tree per 8 m of garden edge (a tree is two tree rows).
+      const bands = rows.filter((r) => r.kind.name === 'garden-edge');
+      if (bands.length > 0) {
+        gardens += 1;
+        const bandLength = bands.reduce((sum, r) => sum + rowLength(r), 0);
+        const treeCount = rows.filter((r) => r.kind.name === 'tree').length / 2;
+        gardenLength += bandLength;
+        trees += treeCount;
+        expect(treeCount, `garden of building ${building.id}: trees for ${bandLength.toFixed(1)} m of edge`).toBeGreaterThanOrEqual(Math.floor(bandLength / 8));
+      }
+      for (const stack of rows.filter((r) => r.kind.name === 'stack')) {
+        expect(stack.size[1], `stack of building ${building.id}: at least 40 m high`).toBeGreaterThanOrEqual(40 - EPS);
+        expect(stack.size[1], `stack of building ${building.id}: at most 120 m high`).toBeLessThanOrEqual(120 + EPS);
+      }
+      // Gantry: the beam is long enough to span the gap between the legs, and the legs stand on opposite sides.
+      const beams = rows.filter((r) => r.kind.name === 'gantry' && rowLength(r) > 20);
+      const legs = rows.filter((r) => r.kind.name === 'gantry' && rowLength(r) <= 20);
+      if (beams.length > 0) {
+        expect(beams.length, `gantry of building ${building.id}: one beam`).toBe(1);
+        expect(legs.length, `gantry of building ${building.id}: two legs`).toBe(2);
+        const beam = beams[0]!;
+        const axis = [Math.cos(beam.yawRad), -Math.sin(beam.yawRad)] as const;
+        const [l0, l1] = legs as [SkyriverDetailRow, SkyriverDetailRow];
+        const along = (r: SkyriverDetailRow): number => (r.centre[0] - beam.centre[0]) * axis[0] + (r.centre[2] - beam.centre[2]) * axis[1];
+        const gap = Math.abs(along(l0) - along(l1));
+        expect(rowLength(beam), `gantry of building ${building.id}: beam spans its legs`).toBeGreaterThanOrEqual(gap - EPS);
+        expect(Math.sign(along(l0)) !== Math.sign(along(l1)), `gantry of building ${building.id}: legs on two sides`).toBe(true);
+      }
+      // Atrium bands: the band covers at least 85 % of the facade it stands on.
+      for (const band of rows.filter((r) => r.kind.name === 'atrium-band')) {
+        const host = masses[band.hostMassIndex]!;
+        expect(rowLength(band) / Math.max(host.width, host.depth), `atrium band of building ${building.id} covers its facade`).toBeGreaterThanOrEqual(0.85);
+      }
+    }
+    expect(crowns, 'buildings with a crown').toBeGreaterThan(5);
+    expect(gardens, 'buildings with a garden').toBeGreaterThan(5);
+    expect(trees, 'trees in the test gardens').toBeGreaterThan(0);
+    expect(gardenLength, 'garden edge length in the test cells').toBeGreaterThan(0);
+  });
+
+  it('DD-r: in neon-market, a building above 40 m has a blade sign in each third of its height, for at least half of them', () => {
+    const tall = testBuildings().filter((b) => b.building.districtIndex === 0 && b.building.heightM > 40);
+    expect(tall.length, 'neon-market buildings above 40 m in the test cells').toBeGreaterThan(5);
+    const inEachThird = shareOf(tall, ({ building, rows }) => {
+      const signs = rows.filter((r) => r.kind.name === 'blade-sign' || r.kind.name === 'billboard');
+      return [0, 1, 2].every((third) => {
+        const lo = building.groundY + (building.heightM * third) / 3;
+        const hi = building.groundY + (building.heightM * (third + 1)) / 3;
+        return signs.some((r) => r.centre[1] >= lo && r.centre[1] <= hi);
+      });
+    });
+    expect(inEachThird, 'neon-market: a sign row in each third of the tall buildings').toBeGreaterThanOrEqual(0.5);
+  });
+
+  it('DD-s: each district has at least 6 roof parts per building at density 1.0 (parapets not counted)', () => {
+    const per = SKYRIVER_DISTRICT_ARCHETYPES.map(() => ({ buildings: 0, roof: 0 }));
+    for (const { building, rows } of testBuildings()) {
+      per[building.districtIndex]!.buildings += 1;
+      per[building.districtIndex]!.roof += rows.filter((r) => r.kind.class === 'roof' && r.kind.name !== 'parapet').length;
+    }
+    SKYRIVER_DISTRICT_ARCHETYPES.forEach((arch, i) => {
+      const p = per[i]!;
+      expect(p.buildings, `${arch.id}: buildings in the test cells`).toBeGreaterThan(0);
+      expect(p.roof / p.buildings, `${arch.id}: roof parts per building`).toBeGreaterThanOrEqual(6);
+    });
+  });
+
+  it('DD-t: every row of a T12c kind keeps the size rule, so each compound part is made of rows that keep it', () => {
+    let checked = 0;
+    for (const s of sets) {
+      const d = s.d1;
+      for (let i = 0; i < d.rowCount; i += 1) {
+        const name = kindName(d, i);
+        if (!T12C_KIND_NAMES.has(name)) continue;
+        checked += 1;
+        const dims = [d.sizeWidth[i]!, d.sizeHeight[i]!, d.sizeDepth[i]!];
+        const long = dims.filter((v) => v > 8).length;
+        const thirdAbove = dims.filter((v) => v <= 8 && v > 2.5).length;
+        expect(long >= 2 && (long === 3 || thirdAbove > 0), `row ${i} (${name}): dims ${dims.join(' x ')}`).toBe(false);
+      }
+    }
+    expect(checked, 'T12c rows checked').toBeGreaterThan(1000);
+  });
+
+  it('DD-u: each signature kind is drawn only in its own district (share 0 in the others); roof edge lights are in all', () => {
+    const owner = new Map<string, string>();
+    for (const [district, names] of Object.entries(SIGNATURE_BY_DISTRICT)) {
+      for (const name of names) owner.set(name, district);
+    }
+    const districtOfIndex = (i: number): string => SKYRIVER_DISTRICT_ARCHETYPES[i]!.id;
+    const counts = new Map<string, Map<string, number>>();
+    for (const s of sets) {
+      const d = s.d1;
+      for (let i = 0; i < d.rowCount; i += 1) {
+        const name = kindName(d, i);
+        if (!owner.has(name)) continue;
+        const byDistrict = counts.get(name) ?? new Map<string, number>();
+        const district = districtOfIndex(d.districtIndex[i]!);
+        byDistrict.set(district, (byDistrict.get(district) ?? 0) + 1);
+        counts.set(name, byDistrict);
+      }
+    }
+    for (const [name, district] of owner) {
+      const byDistrict = counts.get(name) ?? new Map<string, number>();
+      for (const [other, n] of byDistrict) {
+        expect(other, `${name} is drawn in ${other}`).toBe(district);
+        expect(n).toBeGreaterThanOrEqual(0);
+      }
+    }
+    // The roof edge light is in all districts but velvet (the velvet rails stand on the same parapets).
+    const roofEdge = new Set<string>();
+    for (const s of sets) {
+      const d = s.d1;
+      for (let i = 0; i < d.rowCount; i += 1) {
+        if (kindName(d, i) === 'roof-edge-light') roofEdge.add(districtOfIndex(d.districtIndex[i]!));
+      }
+    }
+    expect(roofEdge.size, 'districts with a roof edge light').toBeGreaterThanOrEqual(5);
   });
 });

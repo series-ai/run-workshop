@@ -232,3 +232,19 @@ probe `lamps-street-neon-market`. The rules below are the T7u rules. They replac
   script: `.plans/skyriver-full-city/evidence/t7u/derive/derive-lamp-street-t7u.ts`. The 3D test is in
   `.plans/skyriver-full-city/evidence/t7u/derive/occlusion.ts`. The probe `lamps-top-neon-market` is removed. Its
   camera stood 220 m above the deck, and roofs covered most of its lamps.
+
+## Silhouette views (T12c)
+
+The default views file holds 44 views. The six `silhouette-<district>` views show each district's skyline
+from outside its core. They were derived for seed 424242 by one rule:
+
+- The core is the centre of the macro cell that holds the most buildings of the district. Ties go to the lower
+  cell key. This is the top cell that the district detail tests rank first.
+- The camera stands 700 m from the core, on the first of the directions W, E, S, N whose sight line is clear. A
+  direction is refused when the camera is inside a box, when a box rises to the camera height within 150 m of the
+  camera (the clearance is measured from the box edge), or when a box blocks the sight line beyond 300 m from the core.
+- The camera height is the highest roof within 300 m of the core, plus 120 m.
+- The target is the core at the height of that highest roof, so the skyline is level with the centre of the frame.
+
+The derivation script is kept with the T12c evidence: `.plans/skyriver-full-city/evidence/t12c/silhouette-views.json`
+holds its output. The views were captured as `after/high/silhouette-*.png` and `before/high/silhouette-*.png`.

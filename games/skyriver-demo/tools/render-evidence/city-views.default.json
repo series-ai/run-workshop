@@ -558,5 +558,89 @@
       7040
     ],
     "note": "velvet-terraces: street level, camera 70 m above the deck (8 m), 500 m to the -normal side of kept artery 15 (z=7040), looking up at the upper sky layer at sample 138; clear sight line (no solid within 30 m)"
+  },
+  {
+    "name": "silhouette-neon-market",
+    "position": [
+      -6780,
+      213.8,
+      -9280
+    ],
+    "target": [
+      -6080,
+      93.80000000000001,
+      -9280
+    ],
+    "note": "T12c silhouette neon-market: 700 m W of the top cell -10,-15 core (-6080, -9280); camera 120 m above the highest roof (93.8 m) within 300 m of the core; looks at the core at the height of the highest roof (the skyline is level with the centre of the frame). The camera is 150 m clear of every box that rises to within 60 m of its height."
+  },
+  {
+    "name": "silhouette-spire-core",
+    "position": [
+      -6780,
+      1449.3000000000002,
+      -960
+    ],
+    "target": [
+      -6080,
+      1329.3000000000002,
+      -960
+    ],
+    "note": "T12c silhouette spire-core: 700 m W of the top cell -10,-2 core (-6080, -960); camera 120 m above the highest roof (1329.3 m) within 300 m of the core; looks at the core at the height of the highest roof (the skyline is level with the centre of the frame). The camera is 150 m clear of every box that rises to within 60 m of its height."
+  },
+  {
+    "name": "silhouette-foundry-docks",
+    "position": [
+      -2300,
+      262.32,
+      4160
+    ],
+    "target": [
+      -1600,
+      142.32,
+      4160
+    ],
+    "note": "T12c silhouette foundry-docks: 700 m W of the top cell -3,6 core (-1600, 4160); camera 120 m above the highest roof (142.3 m) within 300 m of the core; looks at the core at the height of the highest roof (the skyline is level with the centre of the frame). The camera is 150 m clear of every box that rises to within 60 m of its height."
+  },
+  {
+    "name": "silhouette-velvet-terraces",
+    "position": [
+      -320,
+      594.8,
+      7420
+    ],
+    "target": [
+      -320,
+      474.8,
+      6720
+    ],
+    "note": "T12c silhouette velvet-terraces: 700 m S of the top cell -1,10 core (-320, 6720); camera 120 m above the highest roof (474.8 m) within 300 m of the core; looks at the core at the height of the highest roof (the skyline is level with the centre of the frame). The camera is 150 m clear of every box that rises to within 60 m of its height."
+  },
+  {
+    "name": "silhouette-civic-arcology",
+    "position": [
+      7940,
+      735.36,
+      -2240
+    ],
+    "target": [
+      8640,
+      615.36,
+      -2240
+    ],
+    "note": "T12c silhouette civic-arcology: 700 m W of the top cell 13,-4 core (8640, -2240); camera 120 m above the highest roof (615.4 m) within 300 m of the core; looks at the core at the height of the highest roof (the skyline is level with the centre of the frame). The camera is 150 m clear of every box that rises to within 60 m of its height."
+  },
+  {
+    "name": "silhouette-sky-gardens",
+    "position": [
+      7940,
+      1222.8,
+      2240
+    ],
+    "target": [
+      8640,
+      1102.8,
+      2240
+    ],
+    "note": "T12c silhouette sky-gardens: 700 m W of the top cell 13,3 core (8640, 2240); camera 120 m above the highest roof (1102.8 m) within 300 m of the core; looks at the core at the height of the highest roof (the skyline is level with the centre of the frame). The camera is 150 m clear of every box that rises to within 60 m of its height."
   }
 ]

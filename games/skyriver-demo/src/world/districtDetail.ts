@@ -44,11 +44,14 @@ import {
   type UrbanBuilding,
 } from './urbanMasses';
 import {
+  URBAN_DECK_INSET_M,
   URBAN_LAMP_HEIGHT_M,
   uniqueLampPositions,
   urbanLampPoints,
+  urbanLotRects,
   type UrbanDeckFrame,
   type UrbanLampPoint,
+  type UrbanLotRect,
   type UrbanStreetNumbers,
 } from './urbanStreetLight';
 import type { SkyriverWindowShade } from './windowShade';
@@ -64,7 +67,11 @@ export type SkyriverDetailKindName =
   | 'shopfront' | 'awning' | 'blade-sign' | 'billboard'
   | 'ledge' | 'duct' | 'vent' | 'balcony' | 'planter' | 'terrace-light'
   | 'parapet' | 'roof-unit' | 'water-tank' | 'antenna' | 'beacon' | 'helipad' | 'roof-sign' | 'crane' | 'garden' | 'needle'
-  | 'lamp-post' | 'lamp-head';
+  | 'lamp-post' | 'lamp-head'
+  // T12c: the signature parts of the six districts.
+  | 'needle-crown' | 'terrace-rail' | 'terrace-lamp' | 'garden-edge' | 'tree' | 'garden-uplight' | 'vine'
+  | 'stack' | 'gantry' | 'pipe' | 'atrium-band' | 'portal' | 'colonnade' | 'stall' | 'lantern' | 'lantern-string'
+  | 'roof-edge-light';
 
 export interface SkyriverDetailKind {
   /** The row index of this kind in the table. Stored in CellDetail.kind. */
@@ -194,6 +201,26 @@ export const SKYRIVER_DISTRICT_DETAIL_KINDS: readonly SkyriverDetailKind[] = Obj
   { id: 19, name: 'needle', class: 'roof', emissive: false },
   { id: 20, name: 'lamp-post', class: 'street', emissive: false },
   { id: 21, name: 'lamp-head', class: 'street', emissive: true, unlitAllowed: true },
+  // T12c. The ids 22 to 38 come after the T7 kinds, so the old ids keep their values.
+  // A structural signature part is dark. An emissive part takes a sign shade, or the lamp shade of its
+  // district where its role says so (see the shade rule in commit()).
+  { id: 22, name: 'needle-crown', class: 'roof', emissive: false },
+  { id: 23, name: 'terrace-rail', class: 'roof', emissive: true },
+  { id: 24, name: 'terrace-lamp', class: 'roof', emissive: true },
+  { id: 25, name: 'garden-edge', class: 'roof', emissive: false },
+  { id: 26, name: 'tree', class: 'roof', emissive: false },
+  { id: 27, name: 'garden-uplight', class: 'roof', emissive: true },
+  { id: 28, name: 'vine', class: 'facade', emissive: false },
+  { id: 29, name: 'stack', class: 'roof', emissive: false },
+  { id: 30, name: 'gantry', class: 'roof', emissive: false },
+  { id: 31, name: 'pipe', class: 'facade', emissive: false },
+  { id: 32, name: 'atrium-band', class: 'facade', emissive: true },
+  { id: 33, name: 'portal', class: 'facade', emissive: true },
+  { id: 34, name: 'colonnade', class: 'facade', emissive: false },
+  { id: 35, name: 'stall', class: 'street', emissive: false },
+  { id: 36, name: 'lantern', class: 'street', emissive: true },
+  { id: 37, name: 'lantern-string', class: 'street', emissive: true },
+  { id: 38, name: 'roof-edge-light', class: 'roof', emissive: true },
 ]);
 
 /**
@@ -207,8 +234,12 @@ export const SKYRIVER_DETAIL_WINDOW_SHADE_ROWS: readonly SkyriverWindowShade[] =
 
 /** A row that does not emit light has this shade. */
 export const SKYRIVER_DETAIL_NO_SHADE = 255;
-/** The cell row limit at density 1. A cell above it throws. */
-export const SKYRIVER_DETAIL_CELL_ROW_LIMIT = 1600;
+/**
+ * The cell row limit at density 1. A cell above it throws. T12c: it was 1,600. The signature parts (crowns,
+ * rails, gardens, stacks, atrium bands, stalls) raise the largest cell of seed 424242 above that. The limit is
+ * now 3,200. The measured peak is in the T12c report.
+ */
+export const SKYRIVER_DETAIL_CELL_ROW_LIMIT = 3200;
 /** The host id of a lamp row. Building ids are never this value; a lamp row hangs from its deck. */
 export const SKYRIVER_DETAIL_DECK_HOST_ID = 0xffffffff;
 /**
@@ -254,41 +285,45 @@ export interface DistrictDetailRule {
 }
 
 export const SKYRIVER_DISTRICT_DETAIL_RULES: Readonly<Record<SkyriverDistrictArchetypeId, DistrictDetailRule>> = Object.freeze({
+  // T12c. Each signature part is a fixed pass that runs before the budget draws. The `signature` list
+  // names the kinds that make the district's skyline and street identity. DD-g reads it.
   'neon-market': Object.freeze({
     budget: [30, 50] as const,
     weights: Object.freeze({ shopfront: 3.0, 'blade-sign': 1.2, billboard: 0.5, 'roof-sign': 0.4, ledge: 0.3, duct: 0.2, 'roof-unit': 0.5, 'water-tank': 0.3 }),
     awningChance: 0.6, ventChance: 0.3, lightChance: 0, planterChance: 0,
-    signature: Object.freeze(['blade-sign', 'billboard', 'roof-sign'] as const),
+    signature: Object.freeze(['stall', 'lantern', 'lantern-string', 'blade-sign', 'billboard'] as const),
   }),
   'spire-core': Object.freeze({
     budget: [24, 40] as const,
-    weights: Object.freeze({ needle: 1.0, antenna: 1.2, helipad: 0.1, ledge: 0.1, duct: 0.1, shopfront: 0.6, 'blade-sign': 0.1, 'roof-unit': 0.5 }),
+    // T12c: duct 0.1 -> 0.05. Spire-core has fewer rows since its mast draw became the crown, so a duct of the
+    // foundry signature took more than 5 % of its rows (DD-g). The duct is a foundry signature kind.
+    weights: Object.freeze({ antenna: 1.2, helipad: 0.1, ledge: 0.1, duct: 0.05, shopfront: 0.6, 'blade-sign': 0.1, 'roof-unit': 0.5 }),
     awningChance: 0.5, ventChance: 0, lightChance: 0, planterChance: 0,
-    signature: Object.freeze(['needle', 'antenna'] as const),
+    signature: Object.freeze(['needle-crown', 'antenna'] as const),
   }),
   'foundry-docks': Object.freeze({
     budget: [28, 44] as const,
     weights: Object.freeze({ duct: 2.0, 'water-tank': 1.0, crane: 0.8, 'roof-unit': 0.6, ledge: 0.2, shopfront: 0.6, 'blade-sign': 0.1 }),
     awningChance: 0.3, ventChance: 0.7, lightChance: 0, planterChance: 0,
-    signature: Object.freeze(['duct', 'vent', 'crane'] as const),
+    signature: Object.freeze(['stack', 'gantry', 'pipe', 'duct', 'vent', 'crane'] as const),
   }),
   'velvet-terraces': Object.freeze({
     budget: [30, 50] as const,
     weights: Object.freeze({ balcony: 3.0, shopfront: 1.2, 'blade-sign': 0.25, 'roof-unit': 0.3, ledge: 0.1 }),
     awningChance: 0.6, ventChance: 0, lightChance: 0.8, planterChance: 0.05,
-    signature: Object.freeze(['balcony', 'terrace-light'] as const),
+    signature: Object.freeze(['terrace-rail', 'terrace-lamp', 'balcony', 'terrace-light'] as const),
   }),
   'civic-arcology': Object.freeze({
     budget: [24, 40] as const,
     weights: Object.freeze({ helipad: 0.8, ledge: 2.0, shopfront: 0.6, billboard: 0.1, 'roof-unit': 1.5, 'water-tank': 0.2 }),
     awningChance: 0.8, ventChance: 0, lightChance: 0, planterChance: 0,
-    signature: Object.freeze(['helipad', 'ledge'] as const),
+    signature: Object.freeze(['atrium-band', 'portal', 'colonnade', 'helipad'] as const),
   }),
   'sky-gardens': Object.freeze({
     budget: [26, 42] as const,
     weights: Object.freeze({ garden: 2.0, planter: 2.0, shopfront: 0.6, 'blade-sign': 0.3, 'roof-unit': 0.3, ledge: 0.1 }),
     awningChance: 0.4, ventChance: 0, lightChance: 0, planterChance: 0,
-    signature: Object.freeze(['garden', 'planter'] as const),
+    signature: Object.freeze(['garden-edge', 'tree', 'garden-uplight', 'vine'] as const),
   }),
 });
 
@@ -300,6 +335,9 @@ const KIND: Readonly<Record<SkyriverDetailKindName, number>> = Object.freeze({
   shopfront: 0, awning: 1, 'blade-sign': 2, billboard: 3, ledge: 4, duct: 5, vent: 6, balcony: 7, planter: 8,
   'terrace-light': 9, parapet: 10, 'roof-unit': 11, 'water-tank': 12, antenna: 13, beacon: 14, helipad: 15,
   'roof-sign': 16, crane: 17, garden: 18, needle: 19, 'lamp-post': 20, 'lamp-head': 21,
+  'needle-crown': 22, 'terrace-rail': 23, 'terrace-lamp': 24, 'garden-edge': 25, tree: 26, 'garden-uplight': 27,
+  vine: 28, stack: 29, gantry: 30, pipe: 31, 'atrium-band': 32, portal: 33, colonnade: 34, stall: 35,
+  lantern: 36, 'lantern-string': 37, 'roof-edge-light': 38,
 });
 
 const ROSE_SHADE = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf('rose');
@@ -559,8 +597,27 @@ function buildingBoxes(building: UrbanBuilding, masses: readonly SkyriverMass[],
 // Candidate generation
 // ---------------------------------------------------------------------------------------------
 
-/** The shade rule of a row. A lamp row takes its shade from its lamp state. */
-type Role = 'sign' | 'rose' | 'none' | 'lamp';
+/**
+ * The shade rule of a row. A lamp row takes its shade from its lamp state.
+ *   sign: one of the sign shades of the district kit (the first takes most rows, see pickSignShade).
+ *   rail: one of the rose and violet rows of the kit (a terrace rail).
+ *   lamp-shade: the lamp row of the district (the warm white of an atrium, a portal, a roof edge light).
+ *   rose: the rose row (a beacon).
+ */
+type Role = 'sign' | 'rose' | 'none' | 'lamp' | 'rail' | 'lamp-shade';
+
+/** The palette rows a row of one district can take. The rows come from the district kit. */
+interface ShadeSet {
+  /** The sign shades of the kit. A sign row takes one of them. */
+  readonly sign: readonly number[];
+  /** The rose and violet rows among the sign shades. A rail row takes one of them. */
+  readonly rail: readonly number[];
+  /** The lamp row of the kit. A lamp-shade row takes it. */
+  readonly lamp: number;
+}
+
+/** The shade set of a lamp post, which takes its shade from its lamp state, not from this set. */
+const NO_SHADES: ShadeSet = Object.freeze({ sign: Object.freeze([]), rail: Object.freeze([]), lamp: SKYRIVER_DETAIL_NO_SHADE });
 
 /** A row before it is committed. It has a kind, a box, a host and a role. */
 interface Pending {
@@ -569,6 +626,8 @@ interface Pending {
   readonly hostMassIndex: number;
   readonly role: Role;
   readonly essential: boolean;
+  /** The part this row belongs to. Rows of one part are kept or dropped together, and they share a rank. */
+  readonly group?: number;
   /** The shade of a lamp row (role 'lamp'): a palette row, or NO_SHADE for an unlit head. */
   readonly lampShade?: number;
 }
@@ -587,8 +646,19 @@ interface Candidate {
   readonly rank: number;
   readonly rowSeed: number;
   readonly shade: number;
+  /** The part of the row, or NO_GROUP for a row that is its own part. */
+  readonly group: number;
 }
 
+/** A row that is its own part. */
+const NO_GROUP = -1;
+
+/** The counter of part ids in one cell. A part id is unique within the cell. */
+interface GroupCounter {
+  next: number;
+}
+
+/** The state of one building while its candidates are drawn. */
 interface Ctx {
   readonly random: DeterministicRandom;
   readonly frame: Frame;
@@ -597,7 +667,16 @@ interface Ctx {
   readonly lowest: readonly BoxInfo[];
   readonly groundY: number;
   readonly rule: DistrictDetailRule;
-  readonly signShades: readonly number[];
+  readonly shades: ShadeSet;
+  readonly building: UrbanBuilding;
+  readonly archetypeId: SkyriverDistrictArchetypeId;
+  readonly districtIndex: number;
+  /** The rows of this building so far, as boxes. A new row must not overlap one of them. */
+  readonly placed: Aabb[];
+  /** The committed candidates of this building, in order. */
+  readonly out: Candidate[];
+  /** The part counter of the cell. A multi-row part takes the next id. */
+  readonly groups: GroupCounter;
 }
 
 type Placer = (ctx: Ctx) => readonly Pending[] | undefined;
@@ -877,6 +956,461 @@ function placeGarden(ctx: Ctx): readonly Pending[] | undefined {
   return [pend('garden', planter, box, 'none'), pend('garden', tree, box, 'none')];
 }
 
+// ---------------------------------------------------------------------------------------------
+// Signature parts (T12c). A part is one row or a few rows, and each row keeps the size rule. A part
+// that overlaps a row of its building is not added. The parts run in a fixed order, before the
+// budget draws. Their geometry is in the comments of each placer.
+// ---------------------------------------------------------------------------------------------
+
+/** The top of a parapet above its roof top, metres. A rail and a roof edge light rest on it. */
+const PARAPET_TOP_M = 1.2;
+/** The centre line of a parapet, measured in from its roof edge, metres. The parapet placer uses this. */
+const PARAPET_CENTRE_INSET_M = 0.25;
+/** A top face within this height of the roof top is the roof. Lower top faces are setbacks. Metres. */
+const SETBACK_TOLERANCE_M = 0.05;
+/** The share of buildings (not velvet) that get a roof edge light. */
+const ROOF_EDGE_LIGHT_SHARE = 0.4;
+/** The needle crown: its share of the building height, its least and its most height, and its ratio cap. */
+const NEEDLE_SHARE_MIN = 0.35;
+const NEEDLE_SHARE_MAX = 0.6;
+const NEEDLE_MIN_M = 60;
+const NEEDLE_MAX_M = 380;
+const NEEDLE_RATIO_MAX = 0.6;
+/** The gantry: the span is at most this, the legs are this thick, and the legs stand this far in from the edge. */
+const GANTRY_MAX_SPAN_M = 80;
+const GANTRY_MIN_SPAN_M = 20;
+const GANTRY_LEG_M = 2.5;
+const GANTRY_LEG_INSET_M = 2.1;
+/** The stalls of a street-facing lot edge: how many, how far apart, and how far out from the lot edge (to the centre). */
+const STALLS_PER_EDGE = 5;
+const STALL_SPACING_M = 9;
+const STALL_OUT_M = 2.2;
+
+/** The shade rows of one district: its sign shades, its rail rows, and its lamp row. */
+function shadeSetOf(districtIndex: number): ShadeSet {
+  const archetype = SKYRIVER_DISTRICT_ARCHETYPES[districtIndex];
+  if (archetype === undefined) fail(`SKYRIVER_DETAIL_DISTRICT:${districtIndex}`);
+  const names = archetype.kit.street.signShades;
+  return Object.freeze({
+    sign: Object.freeze(names.map((name) => shadeRowOfName(name))),
+    rail: Object.freeze(names.filter((name) => name === 'rose' || name === 'violet').map((name) => shadeRowOfName(name))),
+    lamp: shadeRowOfName(archetype.kit.ground.lampShade),
+  });
+}
+
+/** A rectangle with its bottom at yBottom. The offsets sa and sb are along a and b from the box centre. */
+function topRectAt(frame: Frame, box: BoxInfo, sa: number, sb: number, rotated: boolean, w: number, d: number, yBottom: number, h: number): Rect {
+  const a = box.a + sa;
+  const b = box.b + sb;
+  return {
+    cx: worldX(frame, a, b),
+    cy: yBottom + h / 2,
+    cz: worldZ(frame, a, b),
+    w,
+    h,
+    d,
+    yaw: frame.yaw + (rotated ? HALF_PI : 0),
+  };
+}
+
+/**
+ * A run along one edge of a top face. The run is `len` long along the edge and `thick` across it. Its centre
+ * line lies `inset` metres in from the edge, and `s` moves it along the edge. Its bottom is yBottom.
+ * The width of the row is along the tangent of the face, and its depth is along the normal.
+ */
+function edgeRect(frame: Frame, box: BoxInfo, face: number, s: number, inset: number, len: number, thick: number, yBottom: number, h: number): Rect {
+  const def = FACES[face]!;
+  const off = halfNormal(box, face) - inset;
+  return topRectAt(frame, box, def.nA * off + def.tA * s, def.nB * off + def.tB * s, def.tA === 0, len, thick, yBottom, h);
+}
+
+/** The depth of the strip along an edge that a setback part needs free: a rail, a lamp, a garden band. Metres. */
+const RAIL_DEPTH_M = 0.5;
+const SETBACK_PART_DEPTH_M = 2.5;
+/** A garden needs its trees (their crowns reach 2.8 m in) clear of the stage above. Metres. */
+const GARDEN_DEPTH_M = 3.0;
+
+/**
+ * True when the strip along one edge of a top face is free, so no other box of the building covers it. The strip
+ * is `depth` metres wide, measured in from the edge, and it runs along the whole edge. A box above the top face
+ * that overlaps the strip covers the edge. A setback edge is free when the stage above does not reach it, and
+ * the roof edges are free. The exposed flag is not used here, because a stage that stands partly on a lower top
+ * face covers only part of it.
+ */
+function edgeFree(ctx: Ctx, box: BoxInfo, face: number, depth: number): boolean {
+  const def = FACES[face]!;
+  const centreOffset = halfNormal(box, face) - depth / 2;
+  const a0 = box.a + def.nA * centreOffset;
+  const b0 = box.b + def.nB * centreOffset;
+  const ha = def.normalIsA ? depth / 2 : halfTangent(box, face);
+  const hb = def.normalIsA ? halfTangent(box, face) : depth / 2;
+  return !ctx.boxes.some((other) => other !== box
+    && other.y0 < box.top + SETBACK_TOLERANCE_M
+    && other.top > box.top + SETBACK_TOLERANCE_M
+    && Math.abs(a0 - other.a) < ha + other.hw - SETBACK_TOLERANCE_M
+    && Math.abs(b0 - other.b) < hb + other.hd - SETBACK_TOLERANCE_M);
+}
+
+/**
+ * The front edge of a box for a setback part: the free face with the longest tangent, at least `minHalf` long
+ * on its half side. Undefined when no face is free. A setback part is placed on the front edge only, which keeps
+ * the row count of a building within the cell limit.
+ */
+function frontFaceOf(ctx: Ctx, box: BoxInfo, depth: number, minHalf: number): number | undefined {
+  let best: number | undefined;
+  for (let face = 0; face < 4; face += 1) {
+    if (halfTangent(box, face) < minHalf || !edgeFree(ctx, box, face, depth)) continue;
+    if (best === undefined || halfTangent(box, face) > halfTangent(box, best) + EPS) best = face;
+  }
+  return best;
+}
+
+/** The roof of a building: its highest exposed top face. The first one wins a tie. */
+function roofOf(ctx: Ctx): BoxInfo {
+  let roof: BoxInfo | undefined;
+  for (const box of ctx.exposed) {
+    if (roof === undefined || box.top > roof.top) roof = box;
+  }
+  if (roof === undefined) fail(`SKYRIVER_DETAIL_NO_ROOF:${ctx.building.id}`);
+  return roof;
+}
+
+/**
+ * The front of a building for the civic and foundry fronts: the face of its frame whose outward normal points toward
+ * the origin of the city (x = 0, z = 0). A tie goes to the first face.
+ */
+function cityFrontOf(ctx: Ctx): number {
+  const toOriginX = -ctx.frame.cx;
+  const toOriginZ = -ctx.frame.cz;
+  let best = 0;
+  let bestDot = -Infinity;
+  for (let face = 0; face < 4; face += 1) {
+    const def = FACES[face]!;
+    // The outward normal in world x and z: a runs along (cos, -sin), and b runs along (sin, cos).
+    const nx = def.nA * ctx.frame.cos + def.nB * ctx.frame.sin;
+    const nz = -def.nA * ctx.frame.sin + def.nB * ctx.frame.cos;
+    const dot = nx * toOriginX + nz * toOriginZ;
+    if (dot > bestDot + EPS) {
+      best = face;
+      bestDot = dot;
+    }
+  }
+  return best;
+}
+
+/**
+ * Adds a part when none of its rows overlaps a row of this building. A part is all or nothing. Returns true
+ * when the part was added.
+ */
+function tryPlace(ctx: Ctx, batch: readonly Pending[] | undefined, part?: number): boolean {
+  if (batch === undefined || batch.length === 0) return false;
+  const boxes = batch.map((p) => rectAabb(p.rect));
+  for (const box of boxes) {
+    if (ctx.placed.some((q) => overlapsBy(box, q, SAME_BUILDING_OVERLAP_M))) return false;
+  }
+  // A part of more than one row is one group: it is kept or dropped as a whole, and its rows share a rank.
+  // A caller can name the group of a part that is placed in several calls (a garden band and its trees).
+  const group = part ?? (batch.length > 1 ? ctx.groups.next++ : NO_GROUP);
+  batch.forEach((p, i) => {
+    ctx.placed.push(boxes[i]!);
+    ctx.out.push(commit(ctx.random, ctx.shades, ctx.districtIndex, { ...p, group }, ctx.building));
+  });
+  return true;
+}
+
+/**
+ * Spire crown (spire-core). Four stacked square boxes of 6, 4, 2.5 and 1.2 m, and a red beacon on top. The total
+ * height is the share of the building height, clamped to 60 .. 380 m and to 0.6 of the building height.
+ * All rows are essential, so the crown shows at every quality step.
+ */
+function placeNeedleCrown(ctx: Ctx): void {
+  const roof = roofOf(ctx);
+  const share = range(ctx.random, NEEDLE_SHARE_MIN, NEEDLE_SHARE_MAX);
+  const height = ctx.building.heightM;
+  const total = Math.min(Math.max(share * height, NEEDLE_MIN_M), NEEDLE_MAX_M, NEEDLE_RATIO_MAX * height);
+  if (total < NEEDLE_MIN_M || roof.hw < 3 || roof.hd < 3) return;
+  const tiers: readonly (readonly [number, number])[] = [[6, 0.4], [4, 0.3], [2.5, 0.2], [1.2, 0.1]];
+  const batch: Pending[] = [];
+  let y = roof.top;
+  for (const [width, fraction] of tiers) {
+    const h = total * fraction;
+    batch.push(pend('needle-crown', topRectAt(ctx.frame, roof, 0, 0, false, width, width, y, h), roof, 'none', true));
+    y += h;
+  }
+  batch.push(pend('beacon', topRectAt(ctx.frame, roof, 0, 0, false, 0.8, 0.8, y, 0.8), roof, 'rose', true));
+  tryPlace(ctx, batch);
+}
+
+/**
+ * Terrace rails (velvet-terraces). On every edge of every exposed top face, a rail of 0.3 m section rests on
+ * the parapet. The rail is a rose or violet row, and it is essential, so it shows at every quality step.
+ */
+function placeTerraceRails(ctx: Ctx): void {
+  for (const box of ctx.boxes) {
+    for (let face = 0; face < 4; face += 1) {
+      if (!edgeFree(ctx, box, face, RAIL_DEPTH_M)) continue;
+      const half = halfTangent(box, face);
+      // An exposed top face has a parapet, and the rail rests on it. A partly covered setback has none.
+      const bottom = box.exposed ? box.top + PARAPET_TOP_M : box.top;
+      const rail = edgeRect(ctx.frame, box, face, 0, PARAPET_CENTRE_INSET_M, 2 * half - 0.5, 0.3, bottom, 0.3);
+      tryPlace(ctx, [pend('terrace-rail', rail, box, 'rail', true)]);
+    }
+  }
+}
+
+/**
+ * Terrace lamps (velvet-terraces). On each setback edge that is free, a warm post of 1.5 m stands on the top
+ * face, 2 m in from the edge. The posts are 6 to 10 m apart.
+ */
+function placeTerraceLamps(ctx: Ctx): void {
+  const roofTop = roofOf(ctx).top;
+  for (const box of ctx.boxes) {
+    if (box.top >= roofTop - SETBACK_TOLERANCE_M) continue;
+    const face = frontFaceOf(ctx, box, SETBACK_PART_DEPTH_M, 4);
+    if (face === undefined) continue;
+    const half = halfTangent(box, face);
+    for (let s = -half + 4; s <= half - 4; s += range(ctx.random, 6, 10)) {
+      const post = edgeRect(ctx.frame, box, face, s, 2.0, 0.3, 0.3, box.top, 1.5);
+      tryPlace(ctx, [pend('terrace-lamp', post, box, 'sign')]);
+    }
+  }
+}
+
+/**
+ * Sky gardens. On every edge of every exposed top face, a planter band of 1.2 m high and 2 m deep stands 0.5 m
+ * to 2.5 m in from the edge. Trees stand on the band, 5 to 8 m apart. A tree is two stacked boxes, 5 to 9 m
+ * high in all. Every second tree has a teal uplight at its foot. The band is rank-based; the trees follow it.
+ */
+function placeGardenEdges(ctx: Ctx): void {
+  for (const box of ctx.boxes) {
+    const face = frontFaceOf(ctx, box, GARDEN_DEPTH_M, 6);
+    if (face === undefined) continue;
+    const half = halfTangent(box, face);
+    // The band, its trees and its uplights are one part: a dropped band takes its trees with it.
+    const garden = ctx.groups.next++;
+    const band = edgeRect(ctx.frame, box, face, 0, 1.5, 2 * half - 3, 2.0, box.top, 1.2);
+    if (!tryPlace(ctx, [pend('garden-edge', band, box, 'none')], garden)) continue;
+    let trees = 0;
+    for (let s = -half + 1.5 + range(ctx.random, 0, 3); s <= half - 1.5; s += range(ctx.random, 5, 8)) {
+      const crown = edgeRect(ctx.frame, box, face, s, 1.5, 2.6, 2.6, box.top + 1.2, 4.0);
+      const cap = edgeRect(ctx.frame, box, face, s, 1.5, 2.0, 2.0, box.top + 5.2, 2.6);
+      if (!tryPlace(ctx, [pend('tree', crown, box, 'none'), pend('tree', cap, box, 'none')], garden)) continue;
+      if (trees % 2 === 1) {
+        // The uplight stands beside the tree foot, on the band. It moves to the other side at the band end.
+        const offset = s + 1.6 <= half - 1.5 ? 1.6 : -1.6;
+        const uplight = edgeRect(ctx.frame, box, face, s + offset, 1.5, 0.6, 0.6, box.top + 1.2, 0.2);
+        tryPlace(ctx, [pend('garden-uplight', uplight, box, 'sign')], garden);
+      }
+      trees += 1;
+    }
+  }
+}
+
+/**
+ * Vines (sky-gardens). On a setback, one face carries a dark green strip, 2.5 m wide and 0.4 m proud. It hangs
+ * 10 to 40 m down from the setback edge, and it stands near one corner.
+ */
+function placeVines(ctx: Ctx): void {
+  const roofTop = roofOf(ctx).top;
+  for (const box of ctx.boxes) {
+    if (box.top >= roofTop - SETBACK_TOLERANCE_M) continue;
+    const freeFaces = [0, 1, 2, 3].filter((face) => edgeFree(ctx, box, face, SETBACK_PART_DEPTH_M));
+    if (freeFaces.length === 0) continue;
+    const face = pick(ctx.random, freeFaces);
+    const half = halfTangent(box, face);
+    const normal = halfNormal(box, face);
+    const length = Math.min(range(ctx.random, 10, 40), box.top - box.y0 - 1);
+    if (length < 10) continue;
+    const side = unit(ctx.random) < 0.5 ? -1 : 1;
+    const vine = facadeRect(ctx, box, face, side * (half - 1.85), normal + 0.2, box.top - 0.5 - length, 2.5, length, 0.4);
+    tryPlace(ctx, vine === undefined ? undefined : [pend('vine', vine, box, 'none')]);
+  }
+}
+
+/** A chimney on the roof: 4 to 6 m square, 40 to 120 m high. It stands inside the roof edges. */
+function stackRows(ctx: Ctx, roof: BoxInfo): readonly Pending[] | undefined {
+  const width = range(ctx.random, 4, 6);
+  const height = range(ctx.random, 40, 120);
+  if (width / 2 > roof.hw || width / 2 > roof.hd) return undefined;
+  const sa = symmetric(ctx.random, roof.hw - width / 2);
+  const sb = symmetric(ctx.random, roof.hd - width / 2);
+  return [pend('stack', topRectAt(ctx.frame, roof, sa, sb, false, width, width, roof.top, height), roof, 'none', true)];
+}
+
+/**
+ * A portal crane on the roof. Two legs stand on the roof, one at each end of the span. A beam of 2.5 m section
+ * spans the legs. The span is at most 80 m, and it is set by the roof width. The legs stand 2.1 m in from the
+ * roof edge, so they clear the parapet.
+ */
+function gantryRows(ctx: Ctx, roof: BoxInfo): readonly Pending[] | undefined {
+  const legOffset = roof.hw - GANTRY_LEG_INSET_M;
+  const span = Math.min(GANTRY_MAX_SPAN_M, 2 * legOffset);
+  if (span < GANTRY_MIN_SPAN_M || roof.hd < GANTRY_LEG_M) return undefined;
+  const legHeight = range(ctx.random, 18, 26);
+  const legTop = roof.top + legHeight;
+  // The legs stand at the ends of the span: the span is the gap between the legs, up to 80 m.
+  const legs = [-1, 1].map((sign) => topRectAt(ctx.frame, roof, sign * span / 2, 0, false, GANTRY_LEG_M, GANTRY_LEG_M, roof.top, legHeight));
+  const beam = topRectAt(ctx.frame, roof, 0, 0, false, span + GANTRY_LEG_M, GANTRY_LEG_M, legTop, GANTRY_LEG_M);
+  return [pend('gantry', legs[0]!, roof, 'none', true), pend('gantry', legs[1]!, roof, 'none', true), pend('gantry', beam, roof, 'none', true)];
+}
+
+/**
+ * A chimney or a gantry on the roof of a foundry building. The chimney is the first choice in 3 of 5 buildings.
+ * When the first choice does not fit, the second is tried.
+ */
+function placeStackOrGantry(ctx: Ctx): void {
+  const roof = roofOf(ctx);
+  if (unit(ctx.random) < 0.6) {
+    if (!tryPlace(ctx, stackRows(ctx, roof))) tryPlace(ctx, gantryRows(ctx, roof));
+  } else if (!tryPlace(ctx, gantryRows(ctx, roof))) {
+    tryPlace(ctx, stackRows(ctx, roof));
+  }
+}
+
+/**
+ * A pipe rack on the main facade of the base stage (foundry-docks). Two or three pipes of 1.2 m section run along
+ * the facade at 12, 18 and 24 m above the deck. Each pipe has brackets every 20 m. The pipes are rank-based.
+ */
+function placePipeRack(ctx: Ctx, base: BoxInfo): void {
+  const face = cityFrontOf(ctx);
+  const half = halfTangent(base, face);
+  const normal = halfNormal(base, face);
+  const length = Math.min(2 * half - 4, 50);
+  if (length < 20) return;
+  const count = 2 + pickIndex(ctx.random, 2);
+  for (let k = 0; k < count; k += 1) {
+    const y = ctx.groundY + 12 + 6 * k;
+    const pipe = facadeRect(ctx, base, face, 0, normal + 0.6, y, length, 1.2, 1.2);
+    if (pipe === undefined || !tryPlace(ctx, [pend('pipe', pipe, base, 'none')])) continue;
+    for (let s = -length / 2 + 10; s <= length / 2 - 5; s += 20) {
+      const bracket = facadeRect(ctx, base, face, s, normal + 0.5, y - 1.0, 0.8, 1.0, 1.0);
+      tryPlace(ctx, bracket === undefined ? undefined : [pend('duct', bracket, base, 'none')]);
+    }
+  }
+}
+
+/**
+ * The civic front (civic-arcology), for a building wider than 60 m. On the main facade of the base stage:
+ * two or three atrium bands across the full width, a portal at the deck, and a colonnade of pillars at the base.
+ */
+function placeCivicFront(ctx: Ctx): void {
+  const base = ctx.lowest[0];
+  if (base === undefined) fail(`SKYRIVER_DETAIL_NO_BASE:${ctx.building.id}`);
+  if (Math.max(2 * base.hw, 2 * base.hd) <= 60) return;
+  const face = cityFrontOf(ctx);
+  const half = halfTangent(base, face);
+  const normal = halfNormal(base, face);
+  // Atrium bands: a warm white lit band across the full width, 5 to 9 m high, 0.5 m proud.
+  const storeys = base.top - base.y0 >= 120 ? [0.3, 0.55, 0.8] : [0.4, 0.7];
+  for (const share of storeys) {
+    const bandHeight = range(ctx.random, 5, 9);
+    const yBottom = base.y0 + share * (base.top - base.y0 - bandHeight);
+    const band = facadeRect(ctx, base, face, 0, normal + 0.25, yBottom, 2 * half - 0.2, bandHeight, 0.5);
+    tryPlace(ctx, band === undefined ? undefined : [pend('atrium-band', band, base, 'lamp-shade', true)]);
+  }
+  // Portal: a lit frame at the deck, 20 to 30 m wide and 25 to 40 m high, 0.6 m proud.
+  const width = Math.min(range(ctx.random, 20, 30), 2 * half - 2);
+  const height = range(ctx.random, 25, 40);
+  const jambs = [-1, 1].map((sign) => facadeRect(ctx, base, face, sign * (width / 2 - 0.6), normal + 0.3, ctx.groundY, 1.2, height, 0.6));
+  const lintel = facadeRect(ctx, base, face, 0, normal + 0.3, ctx.groundY + height - 1.2, width, 1.2, 0.6);
+  const [jambLeft, jambRight] = jambs;
+  if (jambLeft !== undefined && jambRight !== undefined && lintel !== undefined) {
+    tryPlace(ctx, [
+      pend('portal', jambLeft, base, 'lamp-shade', true),
+      pend('portal', jambRight, base, 'lamp-shade', true),
+      pend('portal', lintel, base, 'lamp-shade', true),
+    ]);
+  }
+}
+
+/**
+ * Colonnade (civic-arcology), after the budget draws, so the storefronts of the base keep their places. Pillars of
+ * 2 m, 16 to 24 m high, stand every 8 m along the base of the main facade, 1 m proud of it. A pillar that overlaps a
+ * storefront or a portal row is not added, so a gap in the row is where a storefront stands.
+ */
+function placeColonnade(ctx: Ctx): void {
+  const base = ctx.lowest[0];
+  if (base === undefined || Math.max(2 * base.hw, 2 * base.hd) <= 60) return;
+  const face = cityFrontOf(ctx);
+  const half = halfTangent(base, face);
+  const normal = halfNormal(base, face);
+  for (let s = -half + 4; s <= half - 4; s += 8) {
+    const pillar = facadeRect(ctx, base, face, s, normal + 1.0, ctx.groundY, 2.0, range(ctx.random, 16, 24), 2.0);
+    tryPlace(ctx, pillar === undefined ? undefined : [pend('colonnade', pillar, base, 'none')]);
+  }
+}
+
+/**
+ * Blade signs in the thirds of the height (neon-market), after the budget draws. A building above 40 m takes one blade
+ * sign in each third, centred in that third, when no blade sign of the budget already stands in that third. The sign
+ * is an ordinary blade-sign row, and it is essential.
+ */
+function placeBladeThirds(ctx: Ctx): void {
+  const height = ctx.building.heightM;
+  if (height <= 40) return;
+  for (let third = 0; third < 3; third += 1) {
+    const yc = ctx.groundY + (height * (third + 0.5)) / 3;
+    const lo = ctx.groundY + (height * third) / 3;
+    const hi = ctx.groundY + (height * (third + 1)) / 3;
+    if (ctx.out.some((c) => c.kind === KIND['blade-sign'] && c.rect.cy >= lo && c.rect.cy <= hi)) continue;
+    const host = ctx.boxes.find((box) => box.y0 <= yc && yc <= box.top);
+    if (host === undefined) continue;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const face = pickIndex(ctx.random, 4);
+      const half = halfTangent(host, face);
+      const normal = halfNormal(host, face);
+      const h = Math.min(range(ctx.random, 8, 14), host.top - host.y0 - 1);
+      if (h < 8) break;
+      const yBottom = Math.min(Math.max(yc - h / 2, host.y0), host.top - h);
+      const depth = range(ctx.random, 1.2, 2.5);
+      const sign = facadeRect(ctx, host, face, symmetric(ctx.random, Math.max(0, half - 0.5)), normal + depth / 2, yBottom, 0.4, h, depth);
+      if (sign !== undefined && tryPlace(ctx, [pend('blade-sign', sign, host, 'sign', true)])) break;
+    }
+  }
+}
+
+/**
+ * Roof edge lights (every district but velvet, on 40 % of the buildings). A thin dim line of the district lamp
+ * colour rests on the parapet of the roof, on each edge.
+ */
+function placeRoofEdgeLight(ctx: Ctx): void {
+  const share = unit(ctx.random);
+  if (ctx.archetypeId === 'velvet-terraces' || share >= ROOF_EDGE_LIGHT_SHARE) return;
+  const roof = roofOf(ctx);
+  for (let face = 0; face < 4; face += 1) {
+    const half = halfTangent(roof, face);
+    const line = edgeRect(ctx.frame, roof, face, 0, PARAPET_CENTRE_INSET_M, 2 * half - 0.5, 0.15, roof.top + PARAPET_TOP_M, 0.15);
+    tryPlace(ctx, [pend('roof-edge-light', line, roof, 'lamp-shade')]);
+  }
+}
+
+/** Runs the signature passes of one building, in a fixed order. Each pass is by district. */
+function appendSignatureParts(ctx: Ctx): void {
+  switch (ctx.archetypeId) {
+    case 'spire-core':
+      placeNeedleCrown(ctx);
+      break;
+    case 'velvet-terraces':
+      placeTerraceRails(ctx);
+      placeTerraceLamps(ctx);
+      break;
+    case 'sky-gardens':
+      placeGardenEdges(ctx);
+      placeVines(ctx);
+      break;
+    case 'foundry-docks': {
+      placeStackOrGantry(ctx);
+      const base = ctx.lowest[0];
+      if (base !== undefined) placePipeRack(ctx, base);
+      break;
+    }
+    case 'civic-arcology':
+      placeCivicFront(ctx);
+      break;
+  }
+  placeRoofEdgeLight(ctx);
+}
+
 const PLACERS: Readonly<Record<DrawKind, Placer>> = Object.freeze({
   shopfront: placeShopfront,
   'blade-sign': placeBlade,
@@ -947,10 +1481,16 @@ function pickSignShade(random: DeterministicRandom, shades: readonly number[]): 
   return pick(random, shades.slice(1));
 }
 
+/** A rail takes one of the rose or violet rows of its district, uniformly. */
+function pickRailShade(random: DeterministicRandom, rails: readonly number[]): number {
+  if (rails.length === 0) fail('SKYRIVER_DETAIL_RAIL_SHADE');
+  return pick(random, rails);
+}
+
 /** Commits a pending row. This draws the row seed and the rank, and it picks the shade. */
 function commit(
   random: DeterministicRandom,
-  signShades: readonly number[],
+  shades: ShadeSet,
   districtIndex: number,
   pending: Pending,
   building: UrbanBuilding | undefined,
@@ -962,7 +1502,9 @@ function commit(
   const rowSeed = random.nextUint32();
   const rank = pending.essential ? 0 : (random.nextUint32() + 0.5) / U32_SCALE;
   let shade = SKYRIVER_DETAIL_NO_SHADE;
-  if (pending.role === 'sign') shade = pickSignShade(random, signShades);
+  if (pending.role === 'sign') shade = pickSignShade(random, shades.sign);
+  if (pending.role === 'rail') shade = pickRailShade(random, shades.rail);
+  if (pending.role === 'lamp-shade') shade = shades.lamp;
   if (pending.role === 'rose') shade = ROSE_SHADE;
   if (pending.role === 'lamp') {
     if (pending.lampShade === undefined) fail(`SKYRIVER_DETAIL_LAMP_SHADE:${kind.name}`);
@@ -975,6 +1517,7 @@ function commit(
     building,
     districtIndex,
     essential: pending.essential,
+    group: pending.group ?? NO_GROUP,
     rank,
     rowSeed,
     shade,
@@ -1002,6 +1545,7 @@ function appendBuildingCandidates(
   building: UrbanBuilding,
   masses: readonly SkyriverMass[],
   out: Candidate[],
+  groups: GroupCounter,
 ): void {
   const archetype = SKYRIVER_DISTRICT_ARCHETYPES[building.districtIndex];
   if (archetype === undefined) fail(`SKYRIVER_DETAIL_DISTRICT:${building.id}:${building.districtIndex}`);
@@ -1017,26 +1561,31 @@ function appendBuildingCandidates(
     lowest: boxes.filter((box) => box.stage === 1),
     groundY: building.groundY,
     rule,
-    signShades: kit.street.signShades.map((name) => {
-      const row = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf(name);
-      if (row < 0) fail(`SKYRIVER_DETAIL_SHADE_NAME:${name}`);
-      return row;
-    }),
+    shades: shadeSetOf(archetype.index),
+    building,
+    archetypeId: archetype.id,
+    districtIndex: archetype.index,
+    // Rows of this building, as boxes. A new row must not overlap one of them.
+    placed: [],
+    out,
+    groups,
   };
   if (ctx.exposed.length === 0) fail(`SKYRIVER_DETAIL_NO_ROOF:${building.id}`);
-
-  // Rows of this building, as boxes. A new row must not overlap one of them.
-  const placedBoxes: Aabb[] = [];
 
   // Parapets: four thin boxes on each exposed top face. They are essential, so their rank is 0.
   for (const box of boxes) {
     if (!box.exposed) continue;
     for (let face = 0; face < 4; face += 1) {
-      const rect = faceRect(frame, box, face, 0, halfNormal(box, face) - 0.25, box.top, 2 * halfTangent(box, face) - 0.5, 1.2, 0.5);
-      placedBoxes.push(rectAabb(rect));
-      out.push(commit(random, ctx.signShades, archetype.index, pend('parapet', rect, box, 'none', true), building));
+      const rect = faceRect(frame, box, face, 0, halfNormal(box, face) - PARAPET_CENTRE_INSET_M, box.top, 2 * halfTangent(box, face) - 0.5, 1.2, 0.5);
+      ctx.placed.push(rectAabb(rect));
+      out.push(commit(random, ctx.shades, archetype.index, pend('parapet', rect, box, 'none', true), building));
     }
   }
+
+  // The signature parts of the district (T12c), in a fixed order. They draw from a fork of the building stream, and
+  // a fork does not advance it. So the budget draws below keep their sequence, and the rows that were there before
+  // keep their row seeds (and so their atlas cells and their dark signs).
+  appendSignatureParts({ ...ctx, random: random.fork(`skyriver.districtDetail.signature.${building.id}`) });
 
   // Budget draws. Each draw tries a few placements. A placement that overlaps a row of this building is
   // refused, and so is a draw past its roof cap. A draw that never fits adds nothing.
@@ -1048,21 +1597,14 @@ function appendBuildingCandidates(
     const kind = pickWeighted(random, weights);
     const cap = ROOF_DRAW_CAPS[kind];
     if (cap !== undefined && (drawsOfKind.get(kind) ?? 0) >= cap) continue;
-    let placed: readonly Pending[] | undefined;
-    for (let attempt = 0; attempt < ATTEMPTS_PER_DRAW && placed === undefined; attempt += 1) {
-      const trial = PLACERS[kind](ctx);
-      if (trial !== undefined && trial.every((p) => !placedBoxes.some((q) => overlapsBy(rectAabb(p.rect), q, SAME_BUILDING_OVERLAP_M)))) {
-        placed = trial;
-      }
+    let added = false;
+    for (let attempt = 0; attempt < ATTEMPTS_PER_DRAW && !added; attempt += 1) {
+      added = tryPlace(ctx, PLACERS[kind](ctx));
     }
-    if (placed !== undefined) {
-      for (const pending of placed) {
-        placedBoxes.push(rectAabb(pending.rect));
-        out.push(commit(random, ctx.signShades, archetype.index, pending, building));
-      }
-      drawsOfKind.set(kind, (drawsOfKind.get(kind) ?? 0) + 1);
-    }
+    if (added) drawsOfKind.set(kind, (drawsOfKind.get(kind) ?? 0) + 1);
   }
+  if (archetype.id === 'civic-arcology') placeColonnade({ ...ctx, random: random.fork(`skyriver.districtDetail.colonnade.${building.id}`) });
+  if (archetype.id === 'neon-market') placeBladeThirds({ ...ctx, random: random.fork(`skyriver.districtDetail.blade.${building.id}`) });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1217,6 +1759,152 @@ function dropReasonOfRect(
 // Public derivation
 // ---------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------
+// Deck parts (T12c). The stalls of the street-facing lot edges of neon-market, and the lantern strings across
+// its alleys. A deck row has no building host. It sits on its deck, as a lamp post does.
+// ---------------------------------------------------------------------------------------------
+
+/** The largest gap between two buildings that a lantern string spans, metres. */
+const ALLEY_STRING_MAX_GAP_M = 40;
+
+/** A deck row: its kind, its box and its role. Its host is the deck, and it is not essential. */
+function deckPending(kind: SkyriverDetailKindName, rect: Rect, deck: DeckRecord, role: Role): Pending {
+  return { kind: KIND[kind], rect, hostMassIndex: deck.massIndex, role, essential: false };
+}
+
+/**
+ * A row of stalls along one street-facing lot edge. Each stall is a booth of 3 m, 2.8 m high, under a canopy, with
+ * a lantern on the front edge of the canopy. The booths stand in the street strip, STALL_OUT_M from the lot edge.
+ * `axis` is the edge: 'x' for an edge that lies across x, and 'z' for one that lies across z. `side` is -1 or 1.
+ */
+function placeStallRow(
+  random: DeterministicRandom,
+  deck: DeckRecord,
+  lot: UrbanLotRect,
+  axis: 'x' | 'z',
+  side: -1 | 1,
+  shades: ShadeSet,
+  out: Candidate[],
+  groups: GroupCounter,
+): void {
+  // The lot centre is relative to the deck centre (urbanLotRects), so the deck centre is added here.
+  const lotCx = deck.cx + lot.cx;
+  const lotCz = deck.cz + lot.cz;
+  const across = side * (lot.halfM + STALL_OUT_M);
+  const yaw = axis === 'x' ? HALF_PI : 0;
+  for (let k = 0; k < STALLS_PER_EDGE; k += 1) {
+    const along = (k - (STALLS_PER_EDGE - 1) / 2) * STALL_SPACING_M + symmetric(random, 1);
+    if (Math.abs(along) > lot.halfM - 2) continue;
+    const cx = lotCx + (axis === 'x' ? across : along);
+    const cz = lotCz + (axis === 'x' ? along : across);
+    const booth: Rect = { cx, cy: deck.deckY + 1.4, cz, w: 3, h: 2.8, d: 3, yaw };
+    const canopy: Rect = { cx, cy: deck.deckY + 2.95, cz, w: 3.6, h: 0.3, d: 4.0, yaw };
+    const lantern: Rect = {
+      cx: cx + (axis === 'x' ? side * 1.2 : 0),
+      cy: deck.deckY + 3.4,
+      cz: cz + (axis === 'z' ? side * 1.2 : 0),
+      w: 0.5,
+      h: 0.6,
+      d: 0.5,
+      yaw: 0,
+    };
+    const rows: readonly (readonly [SkyriverDetailKindName, Rect, Role])[] = [
+      ['stall', booth, 'none'],
+      ['awning', canopy, 'none'],
+      ['lantern', lantern, 'sign'],
+    ];
+    // A stall is one part: its booth, canopy and lantern are kept or dropped together.
+    const group = groups.next++;
+    for (const [name, rect, role] of rows) {
+      out.push(commit(random, shades, deck.districtIndex, { ...deckPending(name, rect, deck, role), group }, undefined));
+    }
+  }
+}
+
+/** The stage 1 box of a building, as a mass. Every accepted building has one. */
+function baseMassOf(building: UrbanBuilding, masses: readonly SkyriverMass[]): SkyriverMass {
+  const ref = building.boxes[0];
+  if (ref === undefined || ref.stage !== 1) fail(`SKYRIVER_DETAIL_BASE_BOX:${building.id}`);
+  const mass = masses[ref.massIndex];
+  if (mass === undefined) fail(`SKYRIVER_DETAIL_MASS_INDEX:${building.id}:${ref.massIndex}`);
+  return mass;
+}
+
+/**
+ * The lantern strings (neon-market). A string of light points hangs across the alley between two buildings of
+ * one row, 8 to 14 m above the deck. Its ends touch the two faces. Each building takes at most one string.
+ */
+function appendAlleyStrings(
+  random: DeterministicRandom,
+  decks: readonly DeckRecord[],
+  buildings: readonly UrbanBuilding[],
+  masses: readonly SkyriverMass[],
+  out: Candidate[],
+): void {
+  const linked = new Set<number>();
+  for (const a of buildings) {
+    if (linked.has(a.id)) continue;
+    const deck = decks.find((d) => Math.abs(a.centreX - d.cx) <= d.width / 2 && Math.abs(a.centreZ - d.cz) <= d.width / 2);
+    if (deck === undefined || SKYRIVER_DISTRICT_ARCHETYPES[deck.districtIndex]?.id !== 'neon-market') continue;
+    const aMass = baseMassOf(a, masses);
+    if ((aMass.yawRad ?? 0) !== 0) continue;
+    for (const b of buildings) {
+      if (b.id === a.id || b.districtIndex !== a.districtIndex) continue;
+      const bMass = baseMassOf(b, masses);
+      if ((bMass.yawRad ?? 0) !== 0) continue;
+      const gap = bMass.x - bMass.width / 2 - (aMass.x + aMass.width / 2);
+      if (!(gap > 1 && gap < ALLEY_STRING_MAX_GAP_M)) continue;
+      const zLo = Math.max(aMass.z - aMass.depth / 2, bMass.z - bMass.depth / 2);
+      const zHi = Math.min(aMass.z + aMass.depth / 2, bMass.z + bMass.depth / 2);
+      if (zHi - zLo < 12) continue;
+      const height = deck.deckY + range(random, 8, 14);
+      if (aMass.y0 + aMass.height < height + 1 || bMass.y0 + bMass.height < height + 1) continue;
+      const rect: Rect = {
+        cx: (aMass.x + aMass.width / 2 + bMass.x - bMass.width / 2) / 2,
+        cy: height,
+        cz: (zLo + zHi) / 2,
+        w: gap - 0.2,
+        h: 0.12,
+        d: 0.12,
+        yaw: 0,
+      };
+      out.push(commit(random, shadeSetOf(deck.districtIndex), deck.districtIndex, deckPending('lantern-string', rect, deck, 'sign'), undefined));
+      linked.add(a.id);
+      break;
+    }
+  }
+}
+
+/** The deck parts of one cell: the stalls of neon-market decks, and the lantern strings of its alleys. */
+function appendDeckParts(
+  random: DeterministicRandom,
+  decks: readonly DeckRecord[],
+  buildings: readonly UrbanBuilding[],
+  masses: readonly SkyriverMass[],
+  out: Candidate[],
+  groups: GroupCounter,
+): void {
+  for (const deck of decks) {
+    const archetype = SKYRIVER_DISTRICT_ARCHETYPES[deck.districtIndex];
+    if (archetype === undefined) fail(`SKYRIVER_DETAIL_DISTRICT:${deck.districtIndex}`);
+    if (archetype.id !== 'neon-market') continue;
+    const shades = shadeSetOf(deck.districtIndex);
+    const lots = urbanLotRects(deck.width + URBAN_DECK_INSET_M, deck.streetGrid);
+    const minX = Math.min(...lots.map((lot) => lot.cx));
+    const maxX = Math.max(...lots.map((lot) => lot.cx));
+    const minZ = Math.min(...lots.map((lot) => lot.cz));
+    const maxZ = Math.max(...lots.map((lot) => lot.cz));
+    // A lot edge on the outside of the deck faces a street.
+    for (const lot of lots) {
+      if (lot.cx === minX) placeStallRow(random, deck, lot, 'x', -1, shades, out, groups);
+      if (lot.cx === maxX) placeStallRow(random, deck, lot, 'x', 1, shades, out, groups);
+      if (lot.cz === minZ) placeStallRow(random, deck, lot, 'z', -1, shades, out, groups);
+      if (lot.cz === maxZ) placeStallRow(random, deck, lot, 'z', 1, shades, out, groups);
+    }
+  }
+  appendAlleyStrings(random, decks, buildings, masses, out);
+}
+
 /** The palette rows of the lamp heads of one district: the lamp row, and the accent row. */
 interface LampShadeRows {
   readonly lamp: number;
@@ -1273,10 +1961,10 @@ function lampPairsOfCell(index: SeedIndex, cellX: number, cellZ: number, random:
         cx: x, cy: deck.deckY + URBAN_LAMP_HEIGHT_M + LAMP_HEAD_HEIGHT_M / 2, cz: z,
         w: LAMP_HEAD_WIDTH_M, h: LAMP_HEAD_HEIGHT_M, d: LAMP_HEAD_WIDTH_M, yaw: 0,
       };
-      const poleRow = commit(random, [], deck.districtIndex, {
+      const poleRow = commit(random, NO_SHADES, deck.districtIndex, {
         kind: KIND['lamp-post'], rect: pole, hostMassIndex: deck.massIndex, role: 'none', essential: true,
       }, undefined);
-      const headRow = commit(random, [], deck.districtIndex, {
+      const headRow = commit(random, NO_SHADES, deck.districtIndex, {
         kind: KIND['lamp-head'], rect: head, hostMassIndex: deck.massIndex, role: 'lamp', essential: true,
         lampShade: lampHeadShade(point, rows),
       }, undefined);
@@ -1321,26 +2009,39 @@ export function deriveCellDetail(seed: number, cellX: number, cellZ: number, den
   const random = new DeterministicRandom(seed).fork(`skyriver.districtDetail.cell.${cellX}.${cellZ}`);
 
   const candidates: Candidate[] = [];
+  const groups: GroupCounter = { next: 0 };
+  const cellBuildings: UrbanBuilding[] = [];
   for (const id of ids) {
     const building = buildingIndex.byId.get(id);
     if (building === undefined) fail(`SKYRIVER_DETAIL_BUILDING_ID:${seed}:${id}`);
-    appendBuildingCandidates(random, building, index.masses, candidates);
+    cellBuildings.push(building);
+    appendBuildingCandidates(random, building, index.masses, candidates, groups);
   }
+  // The deck parts draw from their own stream, so the building rows and the lamp rows keep their draws.
+  const deckRandom = new DeterministicRandom(seed).fork(`skyriver.districtDetail.deck.${cellX}.${cellZ}`);
+  appendDeckParts(deckRandom, index.decksByCell.get(urbanCellKey(cellX, cellZ)) ?? [], cellBuildings, index.masses, candidates, groups);
   // The lamp posts come after the building rows, so the building rows keep their draws.
   const lampPairs = lampPairsOfCell(index, cellX, cellZ, random);
 
   const dropped: Record<SkyriverDetailDropReason, number> = { avenue: 0, 'other-building': 0, 'own-building': 0, route: 0, chasm: 0 };
   const survivors: Candidate[] = [];
   const droppedByDistrict = SKYRIVER_DISTRICT_ARCHETYPES.map(() => ({ avenue: 0, 'other-building': 0, 'own-building': 0, route: 0, chasm: 0 }));
-  for (const candidate of candidates) {
-    const reason = dropReason(index, candidate);
+  // A part is kept whole. When one of its rows is dropped, every row of the part is dropped.
+  const reasons = candidates.map((candidate) => dropReason(index, candidate));
+  const partDrop = new Map<number, SkyriverDetailDropReason>();
+  candidates.forEach((candidate, i) => {
+    const reason = reasons[i];
+    if (reason !== undefined && candidate.group !== NO_GROUP && !partDrop.has(candidate.group)) partDrop.set(candidate.group, reason);
+  });
+  candidates.forEach((candidate, i) => {
+    const reason = reasons[i] ?? (candidate.group === NO_GROUP ? undefined : partDrop.get(candidate.group));
     if (reason === undefined) {
       survivors.push(candidate);
     } else {
       dropped[reason] += 1;
       droppedByDistrict[candidate.districtIndex]![reason] += 1;
     }
-  }
+  });
 
   // A lamp post is dropped when its pole or its head is dropped. Two rows go with each lamp post.
   let lampPostsDropped = 0;
@@ -1365,7 +2066,14 @@ export function deriveCellDetail(seed: number, cellX: number, cellZ: number, den
     fail(`SKYRIVER_DETAIL_CELL_ROW_LIMIT:${seed}:${cellX}:${cellZ}:${survivors.length}`);
   }
 
-  const kept = survivors.filter((candidate) => candidate.essential || candidate.rank < density);
+  // A part has one rank, the lowest rank of its rows. So a part is kept whole at every density.
+  const partRank = new Map<number, number>();
+  for (const candidate of survivors) {
+    if (candidate.group === NO_GROUP) continue;
+    partRank.set(candidate.group, Math.min(partRank.get(candidate.group) ?? Infinity, candidate.rank));
+  }
+  const rankOf = (candidate: Candidate): number => (candidate.group === NO_GROUP ? candidate.rank : partRank.get(candidate.group)!);
+  const kept = survivors.filter((candidate) => candidate.essential || rankOf(candidate) < density);
   const n = kept.length;
   const centreX = new Float64Array(n);
   const centreY = new Float64Array(n);
@@ -1390,7 +2098,7 @@ export function deriveCellDetail(seed: number, cellX: number, cellZ: number, den
     sizeHeight[i] = r.h;
     sizeDepth[i] = r.d;
     yawRad[i] = r.yaw;
-    rank[i] = candidate.rank;
+    rank[i] = rankOf(candidate);
     kind[i] = candidate.kind;
     shade[i] = candidate.shade;
     districtIndex[i] = candidate.districtIndex;

@@ -66,19 +66,40 @@ varying vec4 vSign;
 varying float vDistrict;
 varying float vDark;
 
+uniform float uDrawingH;
+
 #include <fog_pars_vertex>
+
+/**
+ * T12c. A thin lit row (a rail, a roof edge light, a lantern string, a terrace post, a garden uplight) keeps a width
+ * of at least 1.2 px on screen. Its thin axes grow about the centre when it would be thinner. It stays a line of
+ * light at a distance, and it does not flicker. The projected width is the minimum size times the pixels per metre.
+ */
+vec3 thinGrownSize( vec3 size, vec4 viewCentre, float kindIndex ) {
+  bool thinLit = kindIndex > 22.5 && ( abs( kindIndex - 23.0 ) < 0.5 || abs( kindIndex - 24.0 ) < 0.5
+    || abs( kindIndex - 27.0 ) < 0.5 || abs( kindIndex - 37.0 ) < 0.5 || abs( kindIndex - 38.0 ) < 0.5 );
+  if ( ! thinLit ) return size;
+  float minDim = min( min( size.x, size.y ), size.z );
+  float dist = max( - viewCentre.z, 1.0 );
+  float pxPerM = projectionMatrix[ 1 ][ 1 ] * uDrawingH * 0.5 / dist;
+  float grow = max( 1.0, 1.2 / max( minDim * pxPerM, 1e-4 ) );
+  vec3 thinAxes = step( size, vec3( minDim + 1e-4 ) );
+  return size * mix( vec3( 1.0 ), vec3( grow ), thinAxes );
+}
 
 void main() {
   // Yaw p: the width axis is (cos p, -sin p) and the depth axis is (sin p, cos p) in x, z.
   float c = cos( aDetailMeta.x );
   float s = sin( aDetailMeta.x );
-  vec3 local = position * aDetailSize;
+  vec4 viewCentre = viewMatrix * vec4( aDetailCentre, 1.0 );
+  vec3 sizeM = thinGrownSize( aDetailSize, viewCentre, aDetailMeta.y );
+  vec3 local = position * sizeM;
   vec3 world = aDetailCentre + vec3( local.x * c + local.z * s, local.y, - local.x * s + local.z * c );
 
   vLocal = position;
   vNormalLocal = normal;
   vWorldPos = world;
-  vSizeM = aDetailSize;
+  vSizeM = sizeM;
   vMeta = aDetailMeta;
   vLamp = aDetailLamp;
   vSign = aDetailSign;
@@ -318,6 +339,116 @@ void main() {
     base = metal;
   }
 
+  // T12c signature parts (kinds 22 to 38). A dark part is structural, or it has no lamp ambient. A lit part takes
+  // its own shade: a sign shade, or the lamp row of its district (see the shade rule in world/districtDetail.ts).
+  if ( kind >= 22 ) {
+    vec3 palT = detailShade( shade );
+    vec3 tubeT = palT / max( skyriverLinearY( palT ), 1e-3 );
+    vec3 lampCol = vLamp.rgb;
+    float yM = ( vLocal.y + 0.5 ) * S.y;
+    bool sideFace = axis != 1;
+    if ( kind == 22 ) {
+      // Needle crown: dark steel, with a cold light strip on the two faces that face along x (the district lamp colour).
+      base = metal * 1.2;
+      float strip = sideFace && axis == 0 ? 1.0 - smoothstep( 0.22, 0.32, abs( vLocal.z ) * S.z ) : 0.0;
+      emission = lampCol * 0.90 * strip;
+    } else if ( kind == 23 ) {
+      // Terrace rail: a thin rose or violet line. Its level is between the lamp pools and the sign strokes.
+      structural = false;
+      base = concrete * 0.6;
+      emission = detailRowEmission( tubeT * 0.30 );
+    } else if ( kind == 24 ) {
+      // Terrace lamp: a small warm point on a setback.
+      structural = false;
+      base = concrete * 0.6;
+      emission = detailRowEmission( tubeT * 0.90 );
+    } else if ( kind == 25 ) {
+      // Garden edge: a dark planter band.
+      structural = false;
+      base = vec3( 0.006, 0.024, 0.010 ) * tone * ( top ? 1.4 : 1.0 );
+    } else if ( kind == 26 ) {
+      // Tree: dark green, brighter near its foot in the uplight colour (the district lamp colour, teal).
+      structural = false;
+      base = vec3( 0.006, 0.030, 0.012 ) * tone * ( top ? 1.3 : 1.0 );
+      emission = lampCol * 0.10 * exp( - yM / 2.0 );
+    } else if ( kind == 27 ) {
+      // Garden uplight: a small teal point at a tree foot.
+      structural = false;
+      base = concrete * 0.6;
+      emission = detailRowEmission( tubeT * 0.90 );
+    } else if ( kind == 28 ) {
+      // Vine: a dark green strip on a facade.
+      structural = false;
+      base = vec3( 0.004, 0.016, 0.007 ) * tone;
+    } else if ( kind == 29 ) {
+      // Stack: dark steel, two red warning rings at 12 m and 24 m, and a faint sodium glow at the mouth (its top 1.5 m).
+      base = metal * 1.2;
+      float ring = sideFace ? ( 1.0 - smoothstep( 0.4, 0.6, abs( yM - 12.0 ) ) ) + ( 1.0 - smoothstep( 0.4, 0.6, abs( yM - 24.0 ) ) ) : 0.0;
+      float mouth = max( axis == 1 && top ? 1.0 : 0.0, sideFace && yM > S.y - 1.5 ? 1.0 : 0.0 );
+      // A lit vertical corner (0.4 m) in the sodium colour, so the stack reads against the smog.
+      float cornerLit = sideFace ? 1.0 - smoothstep( 0.25, 0.45, min( corner.x, faceSize.x - corner.x ) ) : 0.0;
+      emission = vec3( 1.2, 0.05, 0.04 ) * 1.0 * ring + lampCol * ( 0.35 * mouth + 0.30 * cornerLit );
+    } else if ( kind == 30 ) {
+      // Gantry: dark steel legs and beam. The beam underside has a sodium light every 6 m.
+      base = metal * 1.1;
+      float along = ( vLocal.x + 0.5 ) * S.x;
+      float dd = abs( fract( along / 6.0 + 0.5 ) - 0.5 ) * 6.0;
+      float dot6 = 1.0 - smoothstep( 0.3, 0.8, dd );
+      bool beamUnder = S.x > 20.0 && axis == 1 && vNormalLocal.y < 0.0;
+      // A leg (S.y over 10 m) has a sodium edge on its two vertical corners, as the stack has.
+      float legEdge = S.y > 10.0 && sideFace ? 1.0 - smoothstep( 0.25, 0.45, min( corner.x, faceSize.x - corner.x ) ) : 0.0;
+      emission = ( beamUnder ? lampCol * 0.90 * dot6 : vec3( 0.0 ) ) + lampCol * 0.30 * legEdge;
+    } else if ( kind == 31 ) {
+      // Pipe: dark steel, with a sodium light on its underside every 20 m along its length.
+      base = metal * 1.2;
+      float alongM = S.x > S.z ? ( vLocal.x + 0.5 ) * S.x : ( vLocal.z + 0.5 ) * S.z;
+      float dd = abs( fract( alongM / 20.0 + 0.5 ) - 0.5 ) * 20.0;
+      float dot20 = 1.0 - smoothstep( 0.4, 1.0, dd );
+      emission = ( axis == 1 && vNormalLocal.y < 0.0 ) ? lampCol * 0.7 * dot20 : vec3( 0.0 );
+    } else if ( kind == 32 ) {
+      // Atrium band: a warm white lit band on the facade, with a faint pattern of vertical fins (every 1.5 m).
+      structural = false;
+      float fins = sideFace ? 0.88 + 0.12 * smoothstep( 0.30, 0.45, abs( fract( ( vLocal.x + 0.5 ) * S.x / 1.5 ) - 0.5 ) ) : 0.0;
+      emission = detailRowEmission( tubeT * 0.22 * fins );
+    } else if ( kind == 33 ) {
+      // Portal: a lit frame of the district lamp row.
+      structural = false;
+      emission = detailRowEmission( tubeT * 0.30 );
+    } else if ( kind == 34 ) {
+      // Colonnade pillar: dark stone, with a warm uplight at its foot.
+      base = vec3( 0.022, 0.022, 0.024 ) * tone;
+      emission = lampCol * 0.25 * exp( - yM / 3.0 );
+    } else if ( kind == 35 ) {
+      // Stall: a dark booth with a faint warm front.
+      structural = false;
+      base = concrete * 0.8;
+      emission = lampCol * 0.10 * ( sideFace ? 1.0 : 0.0 );
+    } else if ( kind == 36 ) {
+      // Lantern: a warm sign-shade point under a stall canopy.
+      structural = false;
+      base = concrete * 0.6;
+      emission = detailRowEmission( tubeT * 0.90 );
+    } else if ( kind == 37 ) {
+      // Lantern string: a thin wire with a light point every 2 m along its length.
+      structural = false;
+      float along = ( vLocal.x + 0.5 ) * S.x;
+      float dd = abs( fract( along / 2.0 + 0.5 ) - 0.5 ) * 2.0;
+      float dot2 = 1.0 - smoothstep( 0.10, 0.35, dd );
+      emission = detailRowEmission( tubeT * ( 0.10 + 0.80 * dot2 ) );
+    } else if ( kind == 38 ) {
+      // Roof edge light: a thin dim line of the district lamp row.
+      structural = false;
+      emission = detailRowEmission( tubeT * 0.18 );
+    }
+  }
+
+  // Roof units, water tanks and helipads: a faint rim of the district lamp colour on the top face, so each one reads
+  // from above (the roofs of the districts were flat black boxes without it).
+  if ( kind == 11 || kind == 12 || kind == 15 ) {
+    float rim = top ? 1.0 - smoothstep( 0.2, 0.5, edgeM ) : 0.0;
+    emission += vLamp.rgb * 0.05 * rim;
+  }
+
   if ( structural ) {
     // Rows near the deck take the lamp colour of their district. The light is strongest at the deck
     // height and gone about 30 m above it.
@@ -340,7 +471,7 @@ void main() {
 `;
 
 /** The row limit of the largest tier (High). The buffers are allocated for it once. */
-export const SKYRIVER_DETAIL_MAX_CAPACITY = 56000;
+export const SKYRIVER_DETAIL_MAX_CAPACITY = 66000;
 
 export interface SkyriverDistrictDetailMeshOptions {
   readonly seed: number;
@@ -361,6 +492,7 @@ export class SkyriverDistrictDetailMesh {
   readonly material: THREE.ShaderMaterial;
   private readonly attributes: readonly THREE.InstancedBufferAttribute[];
   private booted = false;
+  private readonly drawingSize = new THREE.Vector2();
 
   constructor({ seed, maxCapacity, tier, colourSwitch, atlas }: SkyriverDistrictDetailMeshOptions) {
     installSkyriverFogChunks();
@@ -393,6 +525,7 @@ export class SkyriverDistrictDetailMesh {
         uDistrictLampSaturation: { value: SKYRIVER_RENDER_DISTRICT_LAMP_SATURATION.slice() },
         uDetailShadeRgb: { value: shadeRgb },
         uSignAtlas: { value: atlas },
+        uDrawingH: { value: 1080 },
         ...skyriverFogUniforms(),
       },
       fog: true,
@@ -410,6 +543,11 @@ export class SkyriverDistrictDetailMesh {
     this.mesh.name = SKYRIVER_DISTRICT_DETAIL_MESH_NAME;
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
+    // The drawing buffer height, for the 1.2 px rule of the thin lit rows. The renderer is read at draw time.
+    this.mesh.onBeforeRender = (renderer: THREE.WebGLRenderer) => {
+      renderer.getDrawingBufferSize(this.drawingSize);
+      this.material.uniforms.uDrawingH!.value = this.drawingSize.y;
+    };
     skyriverDeclareStageRole(this.mesh, 'opaque');
   }
 
