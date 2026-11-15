@@ -460,5 +460,75 @@
       -3366.5
     ],
     "note": "T7u lamp probe (replaces lamps-top-neon-market, which had roofs over most lamps). Neon-market deck 211, deck top -12 m, with a street box. Camera 120 m above the deck, straight down on the alley centreline between lots 2 and 3 (the alley runs along x). 30 lamp posts in frame, with both lit and unlit lamps; no lamp hidden from the camera by a building or an avenue box (head and foot). Derived by .plans/skyriver-full-city/evidence/t7u/derive/derive-lamp-street-t7u.ts."
+  },
+  {
+    "name": "streams-along-neon-market",
+    "position": [
+      -5120,
+      358,
+      -4160
+    ],
+    "target": [
+      -5120,
+      150.09,
+      -3181.85
+    ],
+    "note": "neon-market: camera on the centre line of kept artery 1 (x=-5120), 150 m above its sky base at sample 544 (208 m), nearest lit sample to the core, looking along the artery, 12 degrees down"
+  },
+  {
+    "name": "streams-along-velvet-terraces",
+    "position": [
+      -960,
+      463.57,
+      7040
+    ],
+    "target": [
+      18.15,
+      255.66,
+      7040
+    ],
+    "note": "velvet-terraces: camera on the centre line of kept artery 15 (z=7040), 150 m above its sky base at sample 107 (313.57 m), nearest lit sample to the core, looking along the artery, 12 degrees down"
+  },
+  {
+    "name": "streams-along-spire-core",
+    "position": [
+      -5760,
+      1074.13,
+      320
+    ],
+    "target": [
+      -5760,
+      866.21,
+      1298.15
+    ],
+    "note": "spire-core: camera on the centre line of kept artery 0 (x=-5760), 150 m above its sky base at sample 206 (924.13 m), nearest lit sample to the core, looking along the artery, 12 degrees down"
+  },
+  {
+    "name": "streams-city-high",
+    "position": [
+      -2240,
+      2522,
+      4480
+    ],
+    "target": [
+      -1669.37,
+      2212.98,
+      3719.15
+    ],
+    "note": "city: camera 1400 m above the highest sky base (1122 m) over (-2240, 4480), where 7 kept arteries lie within 5 km and the tallest roof within 900 m is at least 200 m below the camera (142.32 m); looking across them (perpendicular to their mean direction), 18 degrees down"
+  },
+  {
+    "name": "streams-side-foundry-docks",
+    "position": [
+      5200,
+      1059,
+      2200
+    ],
+    "target": [
+      3200,
+      1059,
+      2200
+    ],
+    "note": "foundry-docks: camera 2000 m to the -normal side of kept artery 6 (x=3200) at sky base height (1059 m), sample 98; clear sight line to the artery sample (no solid within 30 m of the line); looking at the artery"
   }
 ]

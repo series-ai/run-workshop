@@ -97,6 +97,7 @@ import {
   SkyriverDistrictDetailMesh,
 } from './districtDetailMesh';
 import type { DetailTier, DetailWindowStats } from './districtDetailWindow';
+import { SkyriverArteryStreams, type ArteryStreamStats } from './arteryStreams';
 
 /**
  * The window values of the High step, used until the boot step is applied. main.ts writes the
@@ -566,6 +567,8 @@ export interface SkyriverRenderDebug {
   readonly districtDetail: DetailWindowStats;
   /** T5e: the district air the atmosphere last bound, with its target and ease. */
   readonly districtAir: SkyriverDistrictAirStats;
+  /** The far-field artery streams: arteries, length, sprites in use, the step value and the fade. */
+  readonly arteryStreams: ArteryStreamStats;
 }
 
 /**
@@ -671,6 +674,8 @@ const MAX_FRAME_DT_S = SKYRIVER_MAX_FRAME_DT_S;
 
 export class SkyriverScene {
   readonly renderer: THREE.WebGLRenderer;
+  /** Scratch for the CSS size of the canvas. Read each frame by the artery streams. */
+  private readonly cssSizeScratch = new THREE.Vector2();
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly layout: SkyriverCityLayout;
@@ -681,6 +686,8 @@ export class SkyriverScene {
   readonly sandboxCity: SkyriverSandboxCity;
   /** The district detail rows: one instanced mesh, fed by a window of macro cells. */
   readonly districtDetail: SkyriverDistrictDetailMesh;
+  /** Far-field flier streams on the district arteries. One mesh, one draw call. Presentation only. */
+  readonly arteryStreams: SkyriverArteryStreams;
   readonly atmosphere: SkyriverAtmosphere;
   readonly depthFade: SkyriverDepthSnapshot;
 
@@ -935,6 +942,9 @@ export class SkyriverScene {
     });
     this.scene.add(this.districtDetail.mesh);
 
+    this.arteryStreams = new SkyriverArteryStreams(seed);
+    this.scene.add(this.arteryStreams.mesh);
+
     // R23 smog: allocated once at the high count, so a tier change only moves `instanceCount`.
     this.smog = new SkyriverSmog({
       seed,
@@ -1186,6 +1196,11 @@ export class SkyriverScene {
     this.districtDetail.setTier(tier);
   }
 
+  /** The far-field artery sprites of a quality step. A prefix of the car table, faded over 0.6 s. */
+  setArterySprites(count: number): void {
+    this.arteryStreams.setSprites(count);
+  }
+
   /** Presentation-only (plan R7). Re-applies the tier's DPR unless one was pinned explicitly. */
   setTier(tier: SkyriverQualityTier, maxPixelRatio?: number): void {
     this.quality = SKYRIVER_QUALITY[tier];
@@ -1348,6 +1363,8 @@ export class SkyriverScene {
     this.sandboxCity.update(frame);
     const detailStart = timeline.start('districtDetail');
     this.districtDetail.update(this.camera.position.x, this.camera.position.z);
+    this.renderer.getSize(this.cssSizeScratch);
+    this.arteryStreams.update(frame.time, frame.dt, this.camera, this.cssSizeScratch.y);
     timeline.end('districtDetail', detailStart);
     const prepPause = timingEnabled ? performance.now() : 0;
 
@@ -1677,6 +1694,7 @@ export class SkyriverScene {
       tier: this.quality.tier,
       districtDetail: this.districtDetail.stats(),
       districtAir: atmosphere.districtAir,
+      arteryStreams: this.arteryStreams.stats(),
     };
   }
 
@@ -2150,6 +2168,7 @@ export class SkyriverScene {
     this.city.dispose();
     this.sandboxCity.dispose();
     this.districtDetail.dispose();
+    this.arteryStreams.dispose();
     this.atmosphere.dispose();
     this.smog.dispose();
     this.depthFade.dispose();

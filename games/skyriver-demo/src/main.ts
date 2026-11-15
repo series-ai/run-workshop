@@ -84,6 +84,7 @@ import {
 } from './ui/loadingVeil';
 import { getFrameTimeline, FrameTimeline } from './diagnostics/frameTimeline';
 import type { DetailTier, DetailWindowStats } from './render/districtDetailWindow';
+import type { ArteryStreamStats } from './render/arteryStreams';
 import * as THREE from 'three';
 import {
   nextControlPreset,
@@ -325,6 +326,8 @@ export interface SkyriverQualityStepSpec {
   readonly totalImpostors: number;
   /** Tour rows present this step. The web rows are totalImpostors minus CPU twins minus this count. */
   readonly tourImpostors: number;
+  /** Far-field artery sprites this step: a prefix of the car table, faded over 0.6 s on a change. */
+  readonly arterySprites: number;
   readonly dofMode: SkyriverDofMode;
   /** District detail window: load radius in metres, row density (0..1), and row capacity. */
   readonly detailRadiusM: number;
@@ -355,6 +358,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     impostors: 60000,
     totalImpostors: 60000,
     tourImpostors: 5000,
+    arterySprites: 12000,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -371,6 +375,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     impostors: 75000,
     totalImpostors: 75000,
     tourImpostors: 7500,
+    arterySprites: 20000,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -387,6 +392,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     impostors: 90000,
     totalImpostors: 90000,
     tourImpostors: 10000,
+    arterySprites: 36000,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -403,6 +409,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     impostors: 100000,
     totalImpostors: 100000,
     tourImpostors: 14000,
+    arterySprites: 60000,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -419,6 +426,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     impostors: 106000,
     totalImpostors: 106000,
     tourImpostors: 17600,
+    arterySprites: 90000,
     dofMode: 'off',
     rainStreaks: true,
   },
@@ -435,6 +443,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     impostors: 106000,
     totalImpostors: 106000,
     tourImpostors: 17600,
+    arterySprites: 120000,
     dofMode: 'fused',
     rainStreaks: true,
   },
@@ -901,6 +910,8 @@ export interface SkyriverAppStats {
   readonly districtDetail: DetailWindowStats;
   /** Impostor rows of the current step: web and tour presence, their targets, and the drawn count. */
   readonly impostorRows: TrafficImpostorRows;
+  /** Far-field artery streams: arteries, length, sprites in use, the step value and the fade. */
+  readonly arteryStreams: ArteryStreamStats;
 }
 
 export interface SkyriverCameraFraming {
@@ -1142,6 +1153,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
       const step = tiers.stepSpec;
       scene.setTier(step.tier, step.dpr);
       scene.setDetailTier(detailTierForStep(step));
+      scene.setArterySprites(step.arterySprites);
       scene.setDofMode(step.dofMode);
       traffic.setQuality(trafficQualityForStep(step));
     },
@@ -1154,6 +1166,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const initialStep = tiers.stepSpec;
   scene.setTier(initialStep.tier, initialStep.dpr);
   scene.setDetailTier(detailTierForStep(initialStep));
+  scene.setArterySprites(initialStep.arterySprites);
   scene.setDofMode(initialStep.dofMode);
   traffic.setQuality(trafficQualityForStep(initialStep));
 
@@ -2432,6 +2445,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         estimatedVblankMs: tiers.estimatedVblankMs,
         districtDetail: debug.districtDetail,
         impostorRows: trafficStats.impostorRows,
+        arteryStreams: debug.arteryStreams,
       };
     },
 

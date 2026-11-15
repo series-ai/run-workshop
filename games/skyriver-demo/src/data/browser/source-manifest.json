@@ -81,13 +81,18 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "71e7acb43c59abe6cad8a50fe00eae1889ab7ef6513c49fdda1b9fbf6d94da83",
-    "byteLength": 109591
+    "sha256": "63e90e76a43f68f83a0222e0cb26065056f0cccfba0a37ce0ae56b6391dc9456",
+    "byteLength": 110239
   },
   {
     "path": "src/render/architecturalDetails.ts",
     "sha256": "11d67e2858d6f5c213acedd03c9b3e98a9915435bfea0440c098dab5a66c609a",
     "byteLength": 2453
+  },
+  {
+    "path": "src/render/arteryStreams.ts",
+    "sha256": "c0e4571f34224296399d4677b1503bde51b2519a0437c673592d63c9be819732",
+    "byteLength": 20330
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -291,8 +296,8 @@
   },
   {
     "path": "src/render/scene.ts",
-    "sha256": "811289894386dd8bbcd7ca2366b1f0985e77e176b8dbb61ac413df7c88bfec2c",
-    "byteLength": 101261
+    "sha256": "52654726d8fdd6bbff85690534a5a61dd9afdc153674658d43ea63bef26db1ad",
+    "byteLength": 102301
   },
   {
     "path": "src/render/shieldPulse.ts",
@@ -578,6 +583,11 @@
     "path": "src/world/affineContact.ts",
     "sha256": "cfc75dfbb50c5a1fafccbe944e9ab80738e90fe38c3729bc7d135eaae26c3699",
     "byteLength": 14514
+  },
+  {
+    "path": "src/world/arteryLayout.ts",
+    "sha256": "0a8faf25a9271842961b6c86c7411157e84334eff34a984cbbd6b7f40544511f",
+    "byteLength": 44037
   },
   {
     "path": "src/world/authorityBytes.ts",

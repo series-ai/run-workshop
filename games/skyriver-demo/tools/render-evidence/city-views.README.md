@@ -133,6 +133,27 @@ To start a clean record, delete `<out>/views.json`.
 The browser closes on every path, including failure. A failed run still appends its record to `views.json`
 with `status: "fail"`.
 
+## Artery stream views (T8c)
+
+Five views show the far-field rivers of light from `src/world/arteryLayout.ts`. Their camera poses come from
+the artery layout for seed 424242, by these rules:
+
+- `streams-along-neon-market`, `streams-along-velvet-terraces`, `streams-along-spire-core`: the camera is on
+  the centre line of the kept artery of that district that passes nearest to the district core, at a lit
+  sample nearest to the core. It stands 150 m above the sky base of that sample. It looks along the artery
+  in its flight direction, 12 degrees down.
+- `streams-city-high`: the camera is 1400 m above the highest sky base of the layout. It stands over the
+  point with the most kept arteries within 5 km (ties: nearest to the origin), where the tallest roof within
+  900 m is at least 200 m below the camera. It looks across the arteries (perpendicular to their mean
+  direction, toward their mean midpoint), 18 degrees down.
+- `streams-side-foundry-docks`: the camera is 2000 m to one side of a kept foundry-docks artery, at the sky
+  base height of a lit sample nearest to the district core. The side is the one with a clear gap of at
+  least 60 m at the camera, and the sight line to the artery sample must keep 30 m from every solid. It
+  looks at the artery sample.
+
+The derivation script is `.plans/skyriver-full-city/evidence/t8c/scripts/derive-views.ts` (the worktree copy
+is in the T8c task folder). The poses are fixed for seed 424242. If the seed or the layout changes, derive new poses.
+
 ## Known limits
 
 - Each picture is a frozen frame. The script calls `renderFrozen(tick, 0)`, so time does not advance.
