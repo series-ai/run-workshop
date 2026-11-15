@@ -2,12 +2,14 @@
  * @file districtAir.ts — the air of each urban district, blended at a world point.
  *
  * Pure, GL-free, no Math.random. The renderer reads `districtAirAt` at the camera every frame, mixes
- * the result with the avenue air, and writes it through `districtAirUniforms`. Each district kit holds
- * three air values:
- *   - `fogTintRgb`: per-channel linear RGB multipliers on the fog colour (about 0.84 .. 1.22).
+ * the result with the avenue air, and writes it through `districtAirUniforms`. Each district kit gives
+ * these air values:
+ *   - `fogTintRgb` (the fog chroma): linear RGB of the kit tint's hue at a saturation capped at
+ *     `DISTRICT_FOG_SATURATION_CAP`. The GPU moves the fog chromaticity to it, at the fog luminance.
  *   - `fogDeckGain`: an ABSOLUTE deck strength, in the unit of the avenue deck
  *     (`DISTRICT_AIR_AVENUE_DECK_GAIN`, 0.45). The district multiplier is kit / 0.45, then clamped.
- *   - `smogScale`: a multiplier on the smog strength (1 = today's smog).
+ *   - `smogScale`: a multiplier on the smog strength (1 = today's smog). See `districtSmogScaleAt`.
+ *   - `smogDeckY`: the height of the district's ground deck, metres. The smog height rule reads it.
  *
  * The blend reads the basins and the warp of the district field. Each basin's weight is a smoothstep
  * of its score gap to the nearest basin, so every value is continuous across a district border.
@@ -22,7 +24,7 @@ import {
 } from './districtField';
 import { skyMath } from './pinnedMath';
 
-/** Linear RGB multipliers. */
+/** Linear RGB values. */
 export type DistrictAirTint = readonly [number, number, number];
 
 /** Lower and upper limit of the deck gain and the smog scale after the blend. */
@@ -46,13 +48,22 @@ export const DISTRICT_AIR_EASE_TIME_S = 1.5;
 export const DISTRICT_AIR_AVENUE_DECK_GAIN = 0.45;
 
 /**
- * The gain on the district tint, applied in `mixDistrictAir`. Per channel the tint is
- * `1 + strength * (kit tint - 1)`. 1 is the kit tint as is. The value is set by the T5f tuning.
+ * The gain on the kit tint's saturation, for the fog chroma. The chroma saturation is this gain times
+ * the HSV saturation of the kit tint, capped at `DISTRICT_FOG_SATURATION_CAP`.
  */
 export const SKYRIVER_DISTRICT_AIR_TINT_STRENGTH = 2.5;
 
-/** The lowest tint channel after the strength gain. */
-export const DISTRICT_AIR_TINT_FLOOR = 0.2;
+/** The HSV saturation of the fog colour is at most this value (T12g planner limit). */
+export const DISTRICT_FOG_SATURATION_CAP = 0.55;
+
+/**
+ * The smog scale that applies at every height is capped here. Any part of the district smog above this
+ * scale is extra. The extra applies below `DISTRICT_SMOG_FULL_M` above the deck, and fades out by
+ * `DISTRICT_SMOG_ZERO_M`, so the upper parts of the towers keep their contrast.
+ */
+export const DISTRICT_SMOG_BASE_CAP = 1.2;
+export const DISTRICT_SMOG_FULL_M = 250;
+export const DISTRICT_SMOG_ZERO_M = 500;
 
 /**
  * Width of the district border blend, metres. A basin's weight falls from 1 to 0 over this score
@@ -69,11 +80,14 @@ const LUMA_FLOOR = 1e-6;
 
 /** The air one point takes from its district blend. */
 export interface DistrictAir {
+  /** The fog chroma, linear RGB. Its hue is the kit tint's hue. Its luminance is not used. */
   readonly fogTintRgb: DistrictAirTint;
   /** Multiplier on today's low fog deck strength, clamped to [0.6, 1.6]. */
   readonly fogDeckGain: number;
-  /** Multiplier on today's smog strength, clamped to [0.6, 1.6]. */
+  /** Multiplier on today's smog strength, clamped to [0.6, 1.6]. Height rule: `districtSmogScaleAt`. */
   readonly smogScale: number;
+  /** Height of the district's ground deck top, metres. The smog height rule counts from it. */
+  readonly smogDeckY: number;
 }
 
 /** The blended district air at a point, and how far the point is from the avenue, 0 .. 1. */
@@ -124,14 +138,70 @@ function kitGainMultipliers(kit: SkyriverDistrictKit): { readonly fogDeckGain: n
   };
 }
 
+/** Hue of a linear RGB colour, degrees in [0, 360). 0 for a grey colour. */
+export function airHueDegrees(colour: DistrictAirTint): number {
+  const [r, g, b] = colour;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (!(d > 0)) return 0;
+  let hue: number;
+  if (max === r) hue = ((g - b) / d) % 6;
+  else if (max === g) hue = (b - r) / d + 2;
+  else hue = (r - g) / d + 4;
+  hue *= 60;
+  return hue < 0 ? hue + 360 : hue;
+}
+
+/** HSV to linear RGB. `hue` in degrees, `saturation` and `value` in [0, 1]. The maximum channel is `value`. */
+export function hsvToRgb(hue: number, saturation: number, value: number): DistrictAirTint {
+  requireFinite(hue, 'DISTRICT_AIR_HUE_NOT_FINITE');
+  const s = clamp01(saturation);
+  const v = clamp01(value);
+  const h = (((hue % 360) + 360) % 360) / 60;
+  const sector = Math.floor(h);
+  const f = h - sector;
+  const p = v * (1 - s);
+  const q = v * (1 - s * f);
+  const t = v * (1 - s * (1 - f));
+  switch (sector) {
+    case 0: return [v, t, p];
+    case 1: return [q, v, p];
+    case 2: return [p, v, t];
+    case 3: return [p, q, v];
+    case 4: return [t, p, v];
+    case 5: return [v, p, q];
+    default: fail('DISTRICT_AIR_HUE_SECTOR');
+  }
+}
+
+/**
+ * The fog chroma of one kit tint: the hue of the tint, at saturation
+ * min(`DISTRICT_FOG_SATURATION_CAP`, `SKYRIVER_DISTRICT_AIR_TINT_STRENGTH` x the tint saturation). The
+ * maximum channel is 1, so the luminance is set later, by the fog colour. Pure. Throws on a tint with a
+ * channel that is not positive.
+ */
+export function kitFogChroma(tint: DistrictAirTint): DistrictAirTint {
+  const [r, g, b] = tint;
+  requireFinite(r, 'DISTRICT_AIR_TINT_NOT_FINITE');
+  requireFinite(g, 'DISTRICT_AIR_TINT_NOT_FINITE');
+  requireFinite(b, 'DISTRICT_AIR_TINT_NOT_FINITE');
+  if (!(r > 0 && g > 0 && b > 0)) fail('DISTRICT_AIR_TINT_NOT_POSITIVE');
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const tintSaturation = (max - min) / max;
+  const saturation = Math.min(DISTRICT_FOG_SATURATION_CAP, SKYRIVER_DISTRICT_AIR_TINT_STRENGTH * tintSaturation);
+  return hsvToRgb(airHueDegrees(tint), saturation, 1);
+}
+
 /** The air values of one kit, after the gain clamp. Pure. */
 export function districtKitAir(kit: SkyriverDistrictKit): DistrictAir {
-  const [r, g, b] = kit.air.fogTintRgb;
   const raw = kitGainMultipliers(kit);
   return {
-    fogTintRgb: [requireFinite(r, 'DISTRICT_AIR_TINT_NOT_FINITE'), requireFinite(g, 'DISTRICT_AIR_TINT_NOT_FINITE'), requireFinite(b, 'DISTRICT_AIR_TINT_NOT_FINITE')],
+    fogTintRgb: kitFogChroma(kit.air.fogTintRgb),
     fogDeckGain: clampDistrictAirGain(raw.fogDeckGain),
     smogScale: clampDistrictAirGain(raw.smogScale),
+    smogDeckY: requireFinite(kit.ground.groundDeckY, 'DISTRICT_AIR_DECK_NOT_FINITE'),
   };
 }
 
@@ -148,6 +218,22 @@ export function districtAirClamps(): readonly DistrictAirClamp[] {
     }
   }
   return changes;
+}
+
+/**
+ * The smog scale at a height above the district deck. The base scale, capped at `DISTRICT_SMOG_BASE_CAP`,
+ * applies at every height. The part above the cap fades out from `DISTRICT_SMOG_FULL_M` to
+ * `DISTRICT_SMOG_ZERO_M` above the deck. At the deck the value is the scale itself. Pure.
+ * The GPU twin is `skyriverSmogAt` in render/volumetricLight.ts.
+ */
+export function districtSmogScaleAt(smogScale: number, aboveDeckM: number): number {
+  requireFinite(smogScale, 'DISTRICT_SMOG_SCALE_NOT_FINITE');
+  requireFinite(aboveDeckM, 'DISTRICT_SMOG_HEIGHT_NOT_FINITE');
+  const base = Math.min(smogScale, DISTRICT_SMOG_BASE_CAP);
+  const extra = smogScale - base;
+  const span = DISTRICT_SMOG_ZERO_M - DISTRICT_SMOG_FULL_M;
+  const fade = 1 - smoothstep01((aboveDeckM - DISTRICT_SMOG_FULL_M) / span);
+  return base + extra * fade;
 }
 
 /**
@@ -216,6 +302,7 @@ export function districtAirAt(seed: number, x: number, z: number): DistrictAirSa
   let b = 0;
   let deck = 0;
   let smog = 0;
+  let deckY = 0;
   let total = 0;
   SKYRIVER_DISTRICT_ARCHETYPES.forEach((arch, index) => {
     const w = weights[index] ?? 0;
@@ -226,6 +313,7 @@ export function districtAirAt(seed: number, x: number, z: number): DistrictAirSa
     b += w * air.fogTintRgb[2];
     deck += w * air.fogDeckGain;
     smog += w * air.smogScale;
+    deckY += w * air.smogDeckY;
     total += w;
   });
   if (!(total > 0.999999 && total < 1.000001)) fail('DISTRICT_AIR_WEIGHT_SUM');
@@ -233,61 +321,50 @@ export function districtAirAt(seed: number, x: number, z: number): DistrictAirSa
     fogTintRgb: [r, g, b],
     fogDeckGain: deck,
     smogScale: smog,
+    smogDeckY: deckY,
     urbanWeight: urbanWeightAt(x, z),
   };
 }
 
 /**
- * The district tint with the strength gain: per channel `1 + strength * (tint - 1)`, floored at
- * `DISTRICT_AIR_TINT_FLOOR`. A strength of 1 is the tint as is. Pure.
- */
-export function strengthenAirTint(tint: DistrictAirTint, strength: number): DistrictAirTint {
-  requireFinite(strength, 'DISTRICT_AIR_TINT_STRENGTH_NOT_FINITE');
-  if (strength < 0) fail('DISTRICT_AIR_TINT_STRENGTH_RANGE');
-  const channel = (c: number): number =>
-    Math.max(DISTRICT_AIR_TINT_FLOOR, 1 + strength * (requireFinite(c, 'DISTRICT_AIR_TINT_NOT_FINITE') - 1));
-  return [channel(tint[0]), channel(tint[1]), channel(tint[2])];
-}
-
-/** The avenue air: today's values. */
-const AVENUE_DISTRICT_AIR: DistrictAir = { fogTintRgb: [1, 1, 1], fogDeckGain: 1, smogScale: 1 };
-
-/**
- * The final air: the avenue air mixed with the district air by `urbanWeight`. The district tint takes
- * `SKYRIVER_DISTRICT_AIR_TINT_STRENGTH` first. With weight 0 it is exactly the avenue air, value for
- * value. Pure.
+ * The fog chroma and the other air values, mixed with the avenue air by `urbanWeight`. The chroma passes
+ * through: the GPU applies the weight itself (`applyAirTint`), so the chroma is not mixed twice. The deck,
+ * the smog and the deck height are mixed linearly. At weight 0 the deck and the smog are the avenue values.
  */
 export function mixDistrictAir(avenue: DistrictAir, district: DistrictAir, urbanWeight: number): DistrictAir {
   const w = requireFinite(urbanWeight, 'DISTRICT_AIR_MIX_WEIGHT_NOT_FINITE');
   if (w < 0 || w > 1) fail('DISTRICT_AIR_MIX_WEIGHT_RANGE');
-  const tint = strengthenAirTint(district.fogTintRgb, SKYRIVER_DISTRICT_AIR_TINT_STRENGTH);
   const lerp = (a: number, b: number): number => a + (b - a) * w;
   return {
-    fogTintRgb: [
-      lerp(avenue.fogTintRgb[0], tint[0]),
-      lerp(avenue.fogTintRgb[1], tint[1]),
-      lerp(avenue.fogTintRgb[2], tint[2]),
-    ],
+    fogTintRgb: district.fogTintRgb,
     fogDeckGain: lerp(avenue.fogDeckGain, district.fogDeckGain),
     smogScale: lerp(avenue.smogScale, district.smogScale),
+    smogDeckY: lerp(avenue.smogDeckY, district.smogDeckY),
   };
 }
 
 /**
- * The uniform values that one air sample gives both fog paths. The analytic fog reads the tint and
- * `analyticDeckGain`. The volume pass reads the tint, `deckScale` and `smogScale`. One function, so
- * the two paths cannot disagree about the air.
+ * The uniform values that one air sample gives both fog paths. The analytic fog reads the chroma, the
+ * weight and `analyticDeckGain`. The volume pass reads the chroma, the weight, `deckScale`, `smogScale`
+ * and `smogDeckY`. One function, so the two paths cannot disagree about the air.
  */
 export interface DistrictAirUniforms {
-  /** `uSkyFogAirTint`: linear RGB multiplier on the fog colour, the sky and the volume scatter. */
-  readonly fogTintRgb: DistrictAirTint;
+  /** `uSkyFogAirTint`: the fog chroma, linear RGB. Used with `fogWeight`. */
+  readonly fogChromaRgb: DistrictAirTint;
+  /** `uSkyFogAirWeight`: 0 at the avenue, 1 in the urban core. */
+  readonly fogWeight: number;
   /** `uSkyFogDeckGain` (analytic fog): DISTRICT_AIR_AVENUE_DECK_GAIN x `deckScale`. */
   readonly analyticDeckGain: number;
   /** `uSkyFogDeckScale` (volume pass): the multiplier on the volume deck term. 1 is the avenue deck. */
   readonly deckScale: number;
-  /** `uSkyFogSmogScale` (volume pass): the multiplier on the volume density. 1 is the avenue smog. */
+  /** `uSkyFogSmogScale` (volume pass): the district smog scale before the height rule. 1 is the avenue smog. */
   readonly smogScale: number;
+  /** `uSkyFogSmogDeckY` (volume pass): the district deck height the smog height rule counts from, metres. */
+  readonly smogDeckY: number;
 }
+
+/** The avenue air: today's values. */
+const AVENUE_DISTRICT_AIR: DistrictAir = { fogTintRgb: [1, 1, 1], fogDeckGain: 1, smogScale: 1, smogDeckY: 0 };
 
 /**
  * The uniform values of one air sample: the mix with the avenue air by its `urbanWeight`, then the
@@ -296,10 +373,12 @@ export interface DistrictAirUniforms {
 export function districtAirUniforms(air: DistrictAirSample): DistrictAirUniforms {
   const bound = mixDistrictAir(AVENUE_DISTRICT_AIR, air, air.urbanWeight);
   return {
-    fogTintRgb: bound.fogTintRgb,
+    fogChromaRgb: bound.fogTintRgb,
+    fogWeight: air.urbanWeight,
     analyticDeckGain: DISTRICT_AIR_AVENUE_DECK_GAIN * bound.fogDeckGain,
     deckScale: bound.fogDeckGain,
     smogScale: bound.smogScale,
+    smogDeckY: bound.smogDeckY,
   };
 }
 
@@ -309,16 +388,25 @@ export function airLuminance(colour: DistrictAirTint): number {
 }
 
 /**
- * Multiplies a linear colour by a tint, then rescales it so its luminance is unchanged. The tint
- * moves the chromaticity only. This is the CPU twin of `skyriverAirTinted` in the fog shader.
- * A tint of exactly 1 returns the colour unchanged.
+ * The fog colour with the district chroma. At weight 0 the colour is returned unchanged, value for value.
+ * At weight 1 the colour takes the chroma's hue and keeps its own luminance. Between, it mixes linearly.
+ * The luminance is kept at every weight, because both ends keep it. This is the CPU twin of
+ * `skyriverAirTinted` in the fog shader.
  */
-export function applyAirTint(colour: DistrictAirTint, tint: DistrictAirTint): DistrictAirTint {
-  const tinted: DistrictAirTint = [colour[0] * tint[0], colour[1] * tint[1], colour[2] * tint[2]];
-  const yTinted = airLuminance(tinted);
-  if (!(yTinted > LUMA_FLOOR)) return colour;
-  const k = airLuminance(colour) / yTinted;
-  return [tinted[0] * k, tinted[1] * k, tinted[2] * k];
+export function applyAirTint(colour: DistrictAirTint, chroma: DistrictAirTint, weight: number): DistrictAirTint {
+  const w = requireFinite(weight, 'DISTRICT_AIR_WEIGHT_NOT_FINITE');
+  if (w < 0 || w > 1) fail('DISTRICT_AIR_WEIGHT_RANGE');
+  if (w === 0) return colour;
+  const yColour = airLuminance(colour);
+  const yChroma = airLuminance(chroma);
+  if (!(yChroma > LUMA_FLOOR)) fail('DISTRICT_AIR_CHROMA_DARK');
+  const k = yColour / yChroma;
+  const target: DistrictAirTint = [chroma[0] * k, chroma[1] * k, chroma[2] * k];
+  return [
+    colour[0] + (target[0] - colour[0]) * w,
+    colour[1] + (target[1] - colour[1]) * w,
+    colour[2] + (target[2] - colour[2]) * w,
+  ];
 }
 
 /**

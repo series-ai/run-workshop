@@ -609,8 +609,10 @@ uniform float uReferenceScale;
 uniform vec3 uDistrictTint;
 // T5f: the district air, the same uniform objects as the analytic fog (atmosphere.ts).
 uniform vec3 uSkyFogAirTint;
+uniform float uSkyFogAirWeight;
 uniform float uSkyFogDeckScale;
 uniform float uSkyFogSmogScale;
+uniform float uSkyFogSmogDeckY;
 uniform float uScatterScale;
 uniform vec3 uDeckGlow;
 uniform float uDeckGlowHeightM;
@@ -645,7 +647,7 @@ float linearViewDepth( float depth01 ) {
 // Three density samples approximate absorption before the sample point.
 float cameraOpticalDepth( vec3 origin, vec3 dir, float dist ) {
   if ( dist <= 0.0 ) return 0.0;
-  return volumePathOpticalDepth( origin, origin + dir * dist, uTime, uSkyFogDeckScale, uSkyFogSmogScale );
+  return volumePathOpticalDepth( origin, origin + dir * dist, uTime, uSkyFogDeckScale, uSkyFogSmogScale, uSkyFogSmogDeckY );
 }
 
 float volumeLightRange( float distanceM ) {
@@ -655,7 +657,7 @@ float volumeLightRange( float distanceM ) {
 // The district haze tint of the scatter: the held R22 tint, moved by the district air at its own
 // luminance. At the avenue air the air tint is 1, so this is the held tint exactly.
 vec3 volumeHazeTint() {
-  return skyriverAirTinted( uDistrictTint, uSkyFogAirTint );
+  return skyriverAirTinted( uDistrictTint, uSkyFogAirTint, uSkyFogAirWeight );
 }
 
 vec3 deckRadiance( vec3 world ) {
@@ -727,7 +729,7 @@ vec3 localRadiance( vec3 rayOrigin, vec3 worldDir, float rayLength ) {
       float rawDistanceM = length( toPoint - axisLength.xyz * along );
       float distanceM = sqrt( rawDistanceM * rawDistanceM + 64.0 );
       float rangeWeight = volumeLightRange( rawDistanceM );
-      float sliceDensity = volumeDensityAt( evalWorld, uTime, dt, uSkyFogDeckScale, uSkyFogSmogScale );
+      float sliceDensity = volumeDensityAt( evalWorld, uTime, dt, uSkyFogDeckScale, uSkyFogSmogScale, uSkyFogSmogDeckY );
       float sliceTau = max( sliceDensity * dt, 0.0 );
       float sliceAbsorbed = 1.0 - exp( - sliceTau );
       float sliceTransmittance = exp( - cameraOpticalDepth( rayOrigin, worldDir, tMid ) );
@@ -891,7 +893,7 @@ void main() {
     if ( float( i ) >= steps ) break;
     float distanceM = ( float( i ) + jitter ) * stepLength;
     vec3 world = uCameraPosition + worldDir * distanceM;
-    float deltaTau = max( volumeDensityAt( world, uTime, stepLength, uSkyFogDeckScale, uSkyFogSmogScale ) * stepLength, 0.0 );
+    float deltaTau = max( volumeDensityAt( world, uTime, stepLength, uSkyFogDeckScale, uSkyFogSmogScale, uSkyFogSmogDeckY ) * stepLength, 0.0 );
     float absorbed = 1.0 - exp( - deltaTau );
     scatter += transmittance * absorbed * deckRadiance( world );
     transmittance *= exp( - deltaTau );
@@ -943,7 +945,7 @@ void main() {
       float tA = tStart + float( j ) * dt;
       float distM = tA + conePhase * dt;
       vec3 sampleWorld = uCameraPosition + worldDir * distM;
-      float sampleDensity = volumeDensityAt( sampleWorld, uTime, dt, uSkyFogDeckScale, uSkyFogSmogScale );
+      float sampleDensity = volumeDensityAt( sampleWorld, uTime, dt, uSkyFogDeckScale, uSkyFogSmogScale, uSkyFogSmogDeckY );
       float deltaTau = max( sampleDensity * dt, 0.0 );
       float absorbed = 1.0 - exp( - deltaTau );
 
@@ -1295,8 +1297,10 @@ export class SkyriverVolumeFogPass extends Pass {
         uDeckGlowScale: { value: 1 },
         // T5f: the district air, shared by reference with the analytic fog. One write per frame.
         uSkyFogAirTint: skyriverDistrictAirUniforms.uSkyFogAirTint,
+        uSkyFogAirWeight: skyriverDistrictAirUniforms.uSkyFogAirWeight,
         uSkyFogDeckScale: skyriverDistrictAirUniforms.uSkyFogDeckScale,
         uSkyFogSmogScale: skyriverDistrictAirUniforms.uSkyFogSmogScale,
+        uSkyFogSmogDeckY: skyriverDistrictAirUniforms.uSkyFogSmogDeckY,
         uLightCount: { value: 0 },
         uLightPosition: { value: this.lightPosition },
         uLightAxis: { value: this.lightAxis },

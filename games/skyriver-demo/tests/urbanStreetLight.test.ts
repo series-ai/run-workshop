@@ -2,6 +2,16 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import {
+  URBAN_ASPHALT_DASH_LUMA,
+  URBAN_ASPHALT_GLSL,
+  URBAN_ASPHALT_LOT_LUMA,
+  URBAN_ASPHALT_STREET_LUMA,
+  URBAN_ASPHALT_TINT_SHARE,
+  URBAN_DECK_SIDE_LUMA,
+  urbanAsphaltTwin,
+} from '../src/world/urbanStreetLight';
+import { skyriverHexToLinear } from '../src/render/districts';
 import { deriveCityLayout, presentCityLayout } from '../src/world/cityAuthority';
 import { deriveCityMasses } from '../src/world/cityGeometry';
 import { deriveUrbanMasses } from '../src/world/urbanMasses';
@@ -397,5 +407,48 @@ describe('T5b urban street light', () => {
     expect(city.includes('urbanStreetGlint( viewDir, puddleMask )'), 'the deck top takes the puddle gate').toBe(true);
     expect(city.includes('urbanStreetGlint( viewDir, 0.0 )'), 'the facade takes a zero gate: no highlight on walls').toBe(true);
     expect(city.includes('float rp = min( r0, URBAN_LAMP_POOL_MAX_M );'), 'the shader caps the pool radius').toBe(true);
+  });
+});
+
+describe('T12g urban asphalt', () => {
+  /** Linear to display (sRGB, 0..1). */
+  const toDisplay = (c: number): number => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  /** Rec. 709 luminance of the display (sRGB) values. */
+  const displayLuma = (c: readonly [number, number, number]): number =>
+    0.2126 * toDisplay(c[0]) + 0.7152 * toDisplay(c[1]) + 0.0722 * toDisplay(c[2]);
+  /** HSV saturation of the display (sRGB) values. */
+  const displaySat = (c: readonly [number, number, number]): number => {
+    const d = c.map(toDisplay);
+    const mx = Math.max(...d);
+    const mn = Math.min(...d);
+    return mx > 0 ? (mx - mn) / mx : 0;
+  };
+
+  it('SL-l: the street base is neutral asphalt with the kit tint at a share of at most 0.15; two districts differ by at most 0.02 in display luminance and 0.06 in saturation', () => {
+    expect(URBAN_ASPHALT_TINT_SHARE).toBeLessThanOrEqual(0.15);
+    expect(URBAN_ASPHALT_GLSL).toContain(`mix( vec3( luma ), unit, ${URBAN_ASPHALT_TINT_SHARE.toFixed(2)} )`);
+    expect(URBAN_DECK_SIDE_LUMA).toBeLessThanOrEqual(0.02);
+    const tints = SKYRIVER_DISTRICT_ARCHETYPES.map((arch) => skyriverHexToLinear(arch.kit.ground.deckTint));
+    for (const luma of [URBAN_ASPHALT_STREET_LUMA, URBAN_ASPHALT_LOT_LUMA, URBAN_ASPHALT_DASH_LUMA]) {
+      const bases = tints.map((t) => urbanAsphaltTwin([t[0], t[1], t[2]], luma));
+      // The share: each channel is luma + share x (unit tint - luma). The unit tint has the luma of the neutral.
+      tints.forEach((t, i) => {
+        const tintLuma = 0.2126 * t[0] + 0.7152 * t[1] + 0.0722 * t[2];
+        for (let c = 0; c < 3; c += 1) {
+          const unitChannel = (t[c] * luma) / tintLuma;
+          const share = (bases[i]![c] - luma) / (unitChannel - luma);
+          expect(share, `luma ${luma} district ${i} channel ${c}`).toBeCloseTo(URBAN_ASPHALT_TINT_SHARE, 9);
+        }
+        expect(displayLuma(bases[i]!), `luma ${luma} district ${i} display luminance`).toBeGreaterThan(0);
+      });
+      for (let i = 0; i < bases.length; i += 1) {
+        for (let j = i + 1; j < bases.length; j += 1) {
+          const dy = Math.abs(displayLuma(bases[i]!) - displayLuma(bases[j]!));
+          const ds = Math.abs(displaySat(bases[i]!) - displaySat(bases[j]!));
+          expect(dy, `luma ${luma} districts ${i} and ${j}: display luminance`).toBeLessThanOrEqual(0.02);
+          expect(ds, `luma ${luma} districts ${i} and ${j}: saturation`).toBeLessThanOrEqual(0.06);
+        }
+      }
+    }
   });
 });

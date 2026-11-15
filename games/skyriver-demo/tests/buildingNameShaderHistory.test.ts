@@ -11,9 +11,12 @@ import { withoutR50Archetypes } from './support/r43cFacadeGrammar';
 // Superseded values (23881cef state): towerVertex 12a0fcee..., towerFragment 3e8dd4de...
 // Re-recorded at t12a (T12a street light, not yet committed): the street albedo, the lamp pool roll-off, the mirror
 // highlight and the lamp gains changed the restored template. Superseded towerFragment: f2727463...
+// Re-recorded at T12g (street glow and ground tint, on c2909f26): the street albedo uses neutral asphalt, the deck side
+// faces are dark concrete, and the shared volume density text gained the smog height rule. All changed the restored
+// tower template. Superseded towerFragment: f8928232....
 const checkpoint = {
   towerVertex: '426713416918b51dfce3886ed5e541362bbd90d27b577b6a7838df07e7179d78',
-  towerFragment: 'f8928232d7f5ac57bb6a5e3003116add0d8b6568f70750d9be8fad620dff336a',
+  towerFragment: 'ad7bc23fd4e827c1da78525c2a146e531b6a78f1c9469ca664f5882f2296cc64',
 } as const;
 const current = readFileSync(new URL('../src/render/city.ts', import.meta.url), 'utf8');
 const keys = ['towerVertex', 'towerFragment'] as const;

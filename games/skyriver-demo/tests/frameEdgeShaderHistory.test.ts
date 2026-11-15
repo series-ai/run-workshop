@@ -10,7 +10,10 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 // Re-recorded at T5f (district air, on 217676ba): the shared volume density text gained the district deck scale
 // (VOL_DECK_GAIN_BASE, volumeDensityDeck, and the deck and smog arguments of volumeDensityAt). The avenue value is unchanged. Superseded: bf8bd893....
 // Re-recorded at t12a (T12a street light, not yet committed): the street light text of the tower shader changed. Superseded: a7e97428....
-const saved = '4ffd414dc07b5fd210a986182d63156a07afbc4b4e1a20c236cea82a081e3446';
+// Re-recorded at T12g (street glow and ground tint, on c2909f26): the street albedo now uses neutral asphalt, the deck
+// side faces are dark concrete, and the shared volume density text gained the smog height rule. All are tower shader text
+// outside the approved blocks. Superseded: 4ffd414dc0....
+const saved = '6d915b5103705f295c660d8d5bf98dfb7098b4bcffecc555ed21d5428030428c';
 
 describe('frame edge shader history', () => {
   it('pins the added receipt without a historical fixture change', () => {

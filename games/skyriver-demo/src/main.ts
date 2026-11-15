@@ -85,6 +85,7 @@ import {
 import { getFrameTimeline, FrameTimeline } from './diagnostics/frameTimeline';
 import type { DetailTier, DetailWindowStats } from './render/districtDetailWindow';
 import type { ArteryStreamStats } from './render/arteryStreams';
+import type { StreetGlowStats } from './render/streetGlow';
 import * as THREE from 'three';
 import {
   nextControlPreset,
@@ -912,6 +913,8 @@ export interface SkyriverAppStats {
   readonly impostorRows: TrafficImpostorRows;
   /** Far-field artery streams: arteries, length, sprites in use, the step value and the fade. */
   readonly arteryStreams: ArteryStreamStats;
+  /** T12g: the street glow mesh. Its instance count (one per ground deck) and its draw-call count. */
+  readonly streetGlow: StreetGlowStats;
 }
 
 export interface SkyriverCameraFraming {
@@ -2446,6 +2449,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         districtDetail: debug.districtDetail,
         impostorRows: trafficStats.impostorRows,
         arteryStreams: debug.arteryStreams,
+        streetGlow: debug.streetGlow,
       };
     },
 

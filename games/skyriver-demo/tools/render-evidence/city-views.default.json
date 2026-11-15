@@ -642,5 +642,89 @@
       2240
     ],
     "note": "T12c silhouette sky-gardens: 700 m W of the top cell 13,3 core (8640, 2240); camera 120 m above the highest roof (1102.8 m) within 300 m of the core; looks at the core at the height of the highest roof (the skyline is level with the centre of the frame). The camera is 150 m clear of every box that rises to within 60 m of its height."
+  },
+  {
+    "name": "far-neon-market",
+    "position": [
+      -4709.93,
+      488,
+      -7188.85
+    ],
+    "target": [
+      -6080,
+      93.8,
+      -9280
+    ],
+    "note": "T12g far neon-market: camera 2500 m from the core (-6080, -9280) toward the city origin, 500 m above the deck (-12 m); looks at the core at its silhouette height (93.8 m)."
+  },
+  {
+    "name": "far-spire-core",
+    "position": [
+      -3610.59,
+      522,
+      -570.09
+    ],
+    "target": [
+      -6080,
+      1329.3,
+      -960
+    ],
+    "note": "T12g far spire-core: camera 2500 m from the core (-6080, -960) toward the city origin, 500 m above the deck (22 m); looks at the core at its silhouette height (1329.3 m)."
+  },
+  {
+    "name": "far-foundry-docks",
+    "position": [
+      -702.55,
+      180,
+      1826.64
+    ],
+    "target": [
+      -1600,
+      142.32,
+      4160
+    ],
+    "note": "T12g far foundry-docks: camera 2500 m from the core (-1600, 4160) toward the city origin, 500 m above the deck (-320 m); looks at the core at its silhouette height (142.32 m)."
+  },
+  {
+    "name": "far-velvet-terraces",
+    "position": [
+      -201.09,
+      508,
+      4222.83
+    ],
+    "target": [
+      -320,
+      474.8,
+      6720
+    ],
+    "note": "T12g far velvet-terraces: camera 2500 m from the core (-320, 6720) toward the city origin, 500 m above the deck (8 m); looks at the core at its silhouette height (474.8 m)."
+  },
+  {
+    "name": "far-civic-arcology",
+    "position": [
+      6220.01,
+      500,
+      -1612.59
+    ],
+    "target": [
+      8640,
+      615.36,
+      -2240
+    ],
+    "note": "T12g far civic-arcology: camera 2500 m from the core (8640, -2240) toward the city origin, 500 m above the deck (0 m); looks at the core at its silhouette height (615.36 m)."
+  },
+  {
+    "name": "far-sky-gardens",
+    "position": [
+      6220.01,
+      514,
+      1612.59
+    ],
+    "target": [
+      8640,
+      1102.8,
+      2240
+    ],
+    "note": "T12g far sky-gardens: camera 2500 m from the core (8640, 2240) toward the city origin, 500 m above the deck (14 m); looks at the core at its silhouette height (1102.8 m)."
   }
 ]

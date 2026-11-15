@@ -69,7 +69,9 @@ import {
   windowPaletteMean,
 } from './windowPalette';
 import {
-  URBAN_FRAME_ROLE_DECK, URBAN_FRAME_ROLE_STAGE, URBAN_LAMP_DECK_GAIN, URBAN_LAMP_GLSL, URBAN_LAMP_WALL_GAIN,
+  URBAN_ASPHALT_DASH_LUMA, URBAN_ASPHALT_GLSL, URBAN_ASPHALT_LOT_LUMA, URBAN_ASPHALT_STREET_LUMA,
+  URBAN_DECK_SIDE_LUMA, URBAN_FRAME_ROLE_DECK, URBAN_FRAME_ROLE_STAGE, URBAN_LAMP_DECK_GAIN, URBAN_LAMP_GLSL,
+  URBAN_LAMP_WALL_GAIN,
 } from '../world/urbanStreetLight';
 import { deriveUrbanDeckIndex } from '../world/urbanMasses';
 
@@ -786,11 +788,12 @@ StreetLots streetLots( vec2 p, float deckWidth, vec4 grid ) {
   return L;
 }
 
-// The street albedo, before light: dark wet asphalt and pavement, a faint paving grid that fades out beyond
+${URBAN_ASPHALT_GLSL}
+// The street albedo, before light: neutral dark asphalt (the kit tint enters at 15 %) and pavement, a faint paving grid that fades out beyond
 // 60 m, a dashed centre line, and a dark kerb. The lot and the street differ by 10 %, so no tile reads.
 vec3 urbanStreetAlbedo( StreetLots L, vec2 p, vec3 tint, float deckWidth, vec4 grid, float pixelsPerM, float viewDist ) {
   float inLot = step( abs( L.ux ), L.halfM ) * step( abs( L.uz ), L.halfM );
-  vec3 base = mix( tint * 0.2, tint * 0.22, inLot );
+  vec3 base = mix( urbanAsphalt( tint, ${URBAN_ASPHALT_STREET_LUMA.toFixed(5)} ), urbanAsphalt( tint, ${URBAN_ASPHALT_LOT_LUMA.toFixed(5)} ), inLot );
   // Paving joints every 4 m inside a lot. A joint is 0.05 m wide. They fade out beyond 60 m.
   vec2 lotLocal = vec2( L.ux, L.uz ) + vec2( L.halfM );
   vec2 jd = abs( fract( lotLocal / 4.0 + vec2( 0.5 ) ) - vec2( 0.5 ) ) * 4.0;
@@ -813,7 +816,7 @@ vec3 urbanStreetAlbedo( StreetLots L, vec2 p, vec3 tint, float deckWidth, vec4 g
   float lineZ = max( alleyZ * ( 1.0 - smoothstep( 0.12, 0.18, abs( p.y - zAlley ) ) ),
     1.0 - smoothstep( 0.12, 0.18, abs( abs( p.y ) - borderM ) ) ) * dashAlongX;
   float dash = mix( 0.025, max( lineX, lineZ ), roofDetailFade( 0.3 * pixelsPerM ) ) * ( 1.0 - inLot );
-  base = mix( base, tint * 0.3, dash );
+  base = mix( base, urbanAsphalt( tint, ${URBAN_ASPHALT_DASH_LUMA.toFixed(5)} ), dash );
   // A thin kerb along each lot edge, outside the lot.
   float sdfLot = max( abs( L.ux ) - L.halfM, abs( L.uz ) - L.halfM );
   float kerb = mix( 0.1, 1.0 - smoothstep( 0.08, 0.2, abs( sdfLot ) ), roofDetailFade( 0.2 * pixelsPerM ) ) * ( 1.0 - inLot );
@@ -1027,6 +1030,12 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     // between the lamp pools stays low. The lamp pools add the light.
     concrete = ( URBAN_STREET_BASE_GAIN * urbanStreetAlbedo( lots, vSurf, vTint, deckWidth, vStreetGrid, uProjScale / viewDepth, viewDepth )
       + URBAN_STREET_AMBIENT_GAIN * uConcreteAmbient * skyBounce ) * faceShade;
+  }
+
+  // T12g: a deck side face is dark concrete. The district tint stays on the deck top only, so a height
+  // step between two districts shows no bright tint on its edge.
+  if ( vStreetGrid.x > 0.5 && vIsSide > 0.5 && abs( vDeckFrame.w - 1.0 ) < 0.5 ) {
+    concrete = vec3( ${URBAN_DECK_SIDE_LUMA.toFixed(4)} ) * ( 0.85 + 0.3 * grain ) * faceShade;
   }
 
   // --- T7-3 strata -----------------------------------------------------------------------------

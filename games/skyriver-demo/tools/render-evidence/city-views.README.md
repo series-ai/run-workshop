@@ -248,3 +248,16 @@ from outside its core. They were derived for seed 424242 by one rule:
 
 The derivation script is kept with the T12c evidence: `.plans/skyriver-full-city/evidence/t12c/silhouette-views.json`
 holds its output. The views were captured as `after/high/silhouette-*.png` and `before/high/silhouette-*.png`.
+
+## Far views (T12g)
+
+The default views file holds 52 views. The six `far-<district>` views show the street glow of each district from
+2,500 m away. They were derived for seed 424242 by one rule (script: `.plans/skyriver-full-city/evidence/t12g/derive-far-views.cjs`):
+
+- The core is the target of the district's silhouette view (T12c), the centre of its top macro cell.
+- The camera stands 2,500 m from the core, on the horizontal line toward the city origin (0, 0).
+- The camera height is the district deck height (the kit `groundDeckY`) plus 500 m.
+- The target is the core, at the height of its silhouette target, so the view looks at the core.
+
+The far views are not checked for occlusion. The spire-core view looks up at the spire tower from 522 m, so the tower fills
+the frame and the spire deck's glow falls below the frame.

@@ -9,7 +9,9 @@ import { withoutBoxSurfaceShading } from './support/boxSurfaceShading';
 
 // Saved at 5c5e8a30. Re-recorded at 376d3c97 (the restored text keeps the later accepted commits; see evidence/t10a/diffs/PIN-*.diff). Superseded: 9954721a....
 // Re-recorded at t12a (T12a street light, not yet committed): the street light text of the tower shader changed. Superseded: 36f7a8f1....
-const historicalFragmentSha256 = '9a1efd6bc9d175e35c0e468440b4ea3dcd792c0cd938408f7ecb2892dfec9208';
+// Re-recorded at T12g (street glow and ground tint, on c2909f26): the street albedo, the deck side text and the shared
+// volume density text (the smog height rule) of the tower shader changed outside the approved blocks. Superseded: 9a1efd6b....
+const historicalFragmentSha256 = '23c3bfef93e3c34ea1b9a34fef66d0cdc02540e57af4cc1ce8b035c4da28407f';
 const hash = (source: string) => createHash('sha256').update(source).digest('hex');
 const commonStart = '  vec3 viewDir = normalize( cameraPosition - vWorldPos );\n\n'
   + '  // Both cell dimensions must resolve before pane and room detail appears.\n';

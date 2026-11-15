@@ -300,6 +300,7 @@ const FOG_PARS_FRAGMENT = /* glsl */ `
   uniform vec3 uSkyFogBridgeHorizon;
   uniform float uSkyFogDeckGain;
   uniform vec3 uSkyFogAirTint;
+  uniform float uSkyFogAirWeight;
   varying float vFogDepth;
   varying float vSkyFogHeight;
 
@@ -369,7 +370,7 @@ const FOG_PARS_FRAGMENT = /* glsl */ `
     // 'distance' the operator read (same luminance, no hue).
     color += vec3( 0.0083, 0.0079, 0.0086 ) * exp( - max( h - 40.0, 0.0 ) / 220.0 ) * ( 1.0 - skyriverFogDeep() * 0.6 );
     color = mix( color, uSkyFogColorDeep, skyriverFogDeep() );
-    color = skyriverAirTinted( color, uSkyFogAirTint );
+    color = skyriverAirTinted( color, uSkyFogAirTint, uSkyFogAirWeight );
     return color * mix( vec3( 1.0 ), uSkyFogRegionTint, ${skyriverGlslFloat(SKYRIVER_FOG_REGION_TINT_WEIGHT)} * uSkyFogMurkAllowed );
   }
   // The extra city layer takes its color from the horizon haze.
@@ -377,7 +378,7 @@ const FOG_PARS_FRAGMENT = /* glsl */ `
     float depth = 1.0 - exp( - max( vFogDepth, 0.0 ) * uSkyFogDensityHigh );
     float grade = mix( 0.65, 1.0, skyriverFogGrade() );
     vec3 color = mix( uSkyFogColorDeep, uSkyFogBridgeHorizon, ( 0.24 + 0.5 * depth ) * grade );
-    color = skyriverAirTinted( color, uSkyFogAirTint );
+    color = skyriverAirTinted( color, uSkyFogAirTint, uSkyFogAirWeight );
     return color * mix( vec3( 1.0 ), uSkyFogRegionTint, ${skyriverGlslFloat(SKYRIVER_FOG_REGION_TINT_WEIGHT)} * uSkyFogMurkAllowed );
   }
   float skyriverFogInterleavedGradient( vec2 pixel ) {
@@ -456,12 +457,16 @@ const fogExtraUniforms: Record<string, THREE.IUniform> = {
   uSkyFogBypass: { value: 0 },
   /** T5e: linear RGB multiplier on the fog colour and the sky. (1, 1, 1) is the avenue air. */
   uSkyFogAirTint: { value: new THREE.Color(1, 1, 1) },
+  /** T12g: the urban weight of the fog chroma. 0 is the avenue fog, 1 is the full district chroma. */
+  uSkyFogAirWeight: { value: 0 },
   /** T5e: the low fog deck gain. SKYRIVER_FOG_DECK_GAIN is the avenue air. */
   uSkyFogDeckGain: { value: SKYRIVER_FOG_DECK_GAIN },
   /** T5f: the district multiplier on the volume pass deck term. 1 is the avenue deck. */
   uSkyFogDeckScale: { value: 1 },
   /** T5f: the district multiplier on the volume pass density. 1 is the avenue smog. */
   uSkyFogSmogScale: { value: 1 },
+  /** T12g: the district deck height the smog height rule counts from, metres. */
+  uSkyFogSmogDeckY: { value: 0 },
 };
 
 /**
@@ -470,8 +475,10 @@ const fogExtraUniforms: Record<string, THREE.IUniform> = {
  */
 export const skyriverDistrictAirUniforms = {
   uSkyFogAirTint: fogExtraUniforms.uSkyFogAirTint!,
+  uSkyFogAirWeight: fogExtraUniforms.uSkyFogAirWeight!,
   uSkyFogDeckScale: fogExtraUniforms.uSkyFogDeckScale!,
   uSkyFogSmogScale: fogExtraUniforms.uSkyFogSmogScale!,
+  uSkyFogSmogDeckY: fogExtraUniforms.uSkyFogSmogDeckY!,
 } as const;
 
 /**
@@ -705,12 +712,12 @@ void main() {
   }
 
   // Local density and density-dependent integrated path response: 1 - exp(-density * pathLength)
-  float localDensity = volumeDensityAt( vWorldPos, uTime, chordLength, 1.0, 1.0 );
+  float localDensity = volumeDensityAt( vWorldPos, uTime, chordLength, 1.0, 1.0, 0.0 );
   float deltaTau = max( localDensity * chordLength, 0.0 );
   float pathResponse = 1.0 - exp( - deltaTau );
 
   // Sample the same moving air along the camera path.
-  float fogOpticalDepth = volumePathOpticalDepth( cameraPosition, vWorldPos, uTime, 1.0, 1.0 );
+  float fogOpticalDepth = volumePathOpticalDepth( cameraPosition, vWorldPos, uTime, 1.0, 1.0, 0.0 );
   float cameraTransmission = exp( - fogOpticalDepth );
 
   float nearFade = smoothstep( 28.0, 160.0, vFogDepth );
@@ -1019,6 +1026,7 @@ uniform float uSkylineAltitude;
 uniform vec3 uSkyFogRegionTint;
 uniform float uSkyFogMurkAllowed;
 uniform vec3 uSkyFogAirTint;
+uniform float uSkyFogAirWeight;
 
 varying vec3 vSkyWorld;
 
@@ -1113,7 +1121,7 @@ void main() {
   }
 
   // T5e: the district air tints the whole sky, the far silhouettes included, at the air's luminance.
-  color = skyriverAirTinted( color, uSkyFogAirTint );
+  color = skyriverAirTinted( color, uSkyFogAirTint, uSkyFogAirWeight );
   gl_FragColor = vec4( max( color, vec3( 0.0 ) ), 1.0 );
 
   #include <tonemapping_fragment>
@@ -1283,6 +1291,7 @@ const AVENUE_AIR_SAMPLE: DistrictAirSample = Object.freeze({
   fogTintRgb: Object.freeze([1, 1, 1]) as DistrictAirTint,
   fogDeckGain: 1,
   smogScale: 1,
+  smogDeckY: 0,
   urbanWeight: 0,
 });
 /** Below this distance a settled ease snaps to its target, so the avenue air is exact again. */
@@ -1410,6 +1419,7 @@ export class SkyriverAtmosphere {
   private airDeck = 1;
   private airSmog = 1;
   private airUrban = 0;
+  private airDeckY = 0;
   private airBound: DistrictAir & { readonly urbanWeight: number } = { ...AVENUE_AIR_SAMPLE, fogTintRgb: [1, 1, 1], urbanWeight: 0 };
 
   /** The district palette forms a continuous world-XZ field. Route data serves diagnostics only. */
@@ -1483,6 +1493,7 @@ export class SkyriverAtmosphere {
         uSkyFogRegionTint: fogExtraUniforms.uSkyFogRegionTint,
         uSkyFogMurkAllowed: fogExtraUniforms.uSkyFogMurkAllowed,
         uSkyFogAirTint: fogExtraUniforms.uSkyFogAirTint,
+        uSkyFogAirWeight: fogExtraUniforms.uSkyFogAirWeight,
         uTime: { value: 0 },
       },
       side: THREE.BackSide,
@@ -1871,6 +1882,7 @@ export class SkyriverAtmosphere {
         fogTintRgb: [this.airR, this.airG, this.airB],
         fogDeckGain: this.airDeck,
         smogScale: this.airSmog,
+        smogDeckY: this.airDeckY,
         urbanWeight: this.airUrban,
       },
       bound: {
@@ -1893,7 +1905,7 @@ export class SkyriverAtmosphere {
   private updateDistrictAir(x: number, z: number, dtS: number): void {
     const target = this.colourSwitch.allowed ? districtAirAt(this.airSeed, x, z) : AVENUE_AIR_SAMPLE;
     const movedM = Math.hypot(x - this.airCameraX, z - this.airCameraZ);
-    const values = [target.fogTintRgb[0], target.fogTintRgb[1], target.fogTintRgb[2], target.fogDeckGain, target.smogScale, target.urbanWeight];
+    const values = [target.fogTintRgb[0], target.fogTintRgb[1], target.fogTintRgb[2], target.fogDeckGain, target.smogScale, target.urbanWeight, target.smogDeckY];
     if (!this.airPrimed || !(movedM <= SKYRIVER_DISTRICT_AIR_SNAP_M)) {
       if (this.airPrimed) this.airSnaps += 1;
       this.airPrimed = true;
@@ -1903,6 +1915,7 @@ export class SkyriverAtmosphere {
       this.airDeck = values[3]!;
       this.airSmog = values[4]!;
       this.airUrban = values[5]!;
+      this.airDeckY = values[6]!;
     } else {
       this.airR = settleAir(easeToward(this.airR, values[0]!, dtS), values[0]!);
       this.airG = settleAir(easeToward(this.airG, values[1]!, dtS), values[1]!);
@@ -1910,6 +1923,7 @@ export class SkyriverAtmosphere {
       this.airDeck = settleAir(easeToward(this.airDeck, values[3]!, dtS), values[3]!);
       this.airSmog = settleAir(easeToward(this.airSmog, values[4]!, dtS), values[4]!);
       this.airUrban = settleAir(easeToward(this.airUrban, values[5]!, dtS), values[5]!);
+      this.airDeckY = settleAir(easeToward(this.airDeckY, values[6]!, dtS), values[6]!);
     }
     this.airCameraX = x;
     this.airCameraZ = z;
@@ -1920,19 +1934,23 @@ export class SkyriverAtmosphere {
       fogTintRgb: [this.airR, this.airG, this.airB],
       fogDeckGain: this.airDeck,
       smogScale: this.airSmog,
+      smogDeckY: this.airDeckY,
       urbanWeight: this.airUrban,
     });
     this.airBound = {
-      fogTintRgb: uniforms.fogTintRgb,
+      fogTintRgb: uniforms.fogChromaRgb,
       fogDeckGain: uniforms.deckScale,
       smogScale: uniforms.smogScale,
+      smogDeckY: uniforms.smogDeckY,
       urbanWeight: this.airUrban,
     };
-    const tint = uniforms.fogTintRgb;
+    const tint = uniforms.fogChromaRgb;
     (fogExtraUniforms.uSkyFogAirTint!.value as THREE.Color).setRGB(tint[0], tint[1], tint[2]);
+    fogExtraUniforms.uSkyFogAirWeight!.value = uniforms.fogWeight;
     fogExtraUniforms.uSkyFogDeckGain!.value = uniforms.analyticDeckGain;
     fogExtraUniforms.uSkyFogDeckScale!.value = uniforms.deckScale;
     fogExtraUniforms.uSkyFogSmogScale!.value = uniforms.smogScale;
+    fogExtraUniforms.uSkyFogSmogDeckY!.value = uniforms.smogDeckY;
   }
 
   dispose(): void {

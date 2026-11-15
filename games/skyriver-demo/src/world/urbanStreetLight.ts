@@ -565,3 +565,48 @@ float urbanLampGlint( vec3 w, StreetGlint G ) {
   return front * lobe * ( 0.3 + 0.7 * graze * graze );
 }
 `;
+
+/**
+ * T12g. The share of the kit deck tint in the street base colour. The rest is neutral dark asphalt, the
+ * same for every district. The planner limit is 0.15. At 0.15 the saturation spread between two districts
+ * is 0.069 (limit 0.06, test SL-l). At 0.12 it is 0.056, so the share is 0.12.
+ */
+export const URBAN_ASPHALT_TINT_SHARE = 0.12;
+/** Linear luminance of the neutral asphalt on the street. The lots are 10 % brighter. */
+export const URBAN_ASPHALT_STREET_LUMA = 0.003;
+export const URBAN_ASPHALT_LOT_LUMA = 0.0033;
+/** Linear luminance of the dashed centre line. */
+export const URBAN_ASPHALT_DASH_LUMA = 0.001;
+/** Linear luminance of the dark concrete on a deck side face. No district tint. */
+export const URBAN_DECK_SIDE_LUMA = 0.01;
+
+/** Linear RGB, three channels. */
+export type UrbanLinearRgb = readonly [number, number, number];
+
+/**
+ * The street base colour of one deck: neutral asphalt at `luma`, with the kit tint at its share. The tint is
+ * scaled to `luma` first, so the tint moves the chroma only and the luminance stays `luma`. TypeScript twin of
+ * `urbanAsphalt` in the city shader. Throws on a tint channel that is not positive.
+ */
+export function urbanAsphaltTwin(tint: UrbanLinearRgb, luma: number): UrbanLinearRgb {
+  const [r, g, b] = tint;
+  if (!(r > 0 && g > 0 && b > 0)) throw new Error('URBAN_ASPHALT_TINT_NOT_POSITIVE');
+  if (!(luma > 0)) throw new Error('URBAN_ASPHALT_LUMA_NOT_POSITIVE');
+  const tintLuma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const k = luma / tintLuma;
+  const share = URBAN_ASPHALT_TINT_SHARE;
+  return [
+    luma + (r * k - luma) * share,
+    luma + (g * k - luma) * share,
+    luma + (b * k - luma) * share,
+  ];
+}
+
+/** GLSL of the same function. The constants come from this module, so the shader and the twin share them. */
+export const URBAN_ASPHALT_GLSL = /* glsl */ `
+vec3 urbanAsphalt( vec3 tint, float luma ) {
+  float tintLuma = dot( tint, vec3( 0.2126, 0.7152, 0.0722 ) );
+  vec3 unit = tint * ( luma / max( tintLuma, 1e-6 ) );
+  return mix( vec3( luma ), unit, ${URBAN_ASPHALT_TINT_SHARE.toFixed(2)} );
+}
+`;

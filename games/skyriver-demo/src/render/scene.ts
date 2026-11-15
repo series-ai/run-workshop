@@ -98,6 +98,8 @@ import {
 } from './districtDetailMesh';
 import type { DetailTier, DetailWindowStats } from './districtDetailWindow';
 import { SkyriverArteryStreams, type ArteryStreamStats } from './arteryStreams';
+import { SkyriverStreetGlow, type StreetGlowStats } from './streetGlow';
+import { deriveStreetGlowBoxes } from './streetGlowData';
 
 /**
  * The window values of the High step, used until the boot step is applied. main.ts writes the
@@ -569,6 +571,8 @@ export interface SkyriverRenderDebug {
   readonly districtAir: SkyriverDistrictAirStats;
   /** The far-field artery streams: arteries, length, sprites in use, the step value and the fade. */
   readonly arteryStreams: ArteryStreamStats;
+  /** T12g: the street glow over the ground decks. One instanced mesh, one draw call. */
+  readonly streetGlow: StreetGlowStats;
 }
 
 /**
@@ -688,6 +692,8 @@ export class SkyriverScene {
   readonly districtDetail: SkyriverDistrictDetailMesh;
   /** Far-field flier streams on the district arteries. One mesh, one draw call. Presentation only. */
   readonly arteryStreams: SkyriverArteryStreams;
+  /** T12g: the street glow mesh, one box per ground deck. */
+  readonly streetGlow: SkyriverStreetGlow;
   readonly atmosphere: SkyriverAtmosphere;
   readonly depthFade: SkyriverDepthSnapshot;
 
@@ -944,6 +950,10 @@ export class SkyriverScene {
 
     this.arteryStreams = new SkyriverArteryStreams(seed);
     this.scene.add(this.arteryStreams.mesh);
+
+    // T12g street glow: one box per ground deck of the seed. Its depth snapshot is the one the beams use.
+    this.streetGlow = new SkyriverStreetGlow(deriveStreetGlowBoxes(seed), this.depthFade);
+    this.scene.add(this.streetGlow.mesh);
 
     // R23 smog: allocated once at the high count, so a tier change only moves `instanceCount`.
     this.smog = new SkyriverSmog({
@@ -1695,6 +1705,7 @@ export class SkyriverScene {
       districtDetail: this.districtDetail.stats(),
       districtAir: atmosphere.districtAir,
       arteryStreams: this.arteryStreams.stats(),
+      streetGlow: this.streetGlow.stats(),
     };
   }
 
@@ -2169,6 +2180,7 @@ export class SkyriverScene {
     this.sandboxCity.dispose();
     this.districtDetail.dispose();
     this.arteryStreams.dispose();
+    this.streetGlow.dispose();
     this.atmosphere.dispose();
     this.smog.dispose();
     this.depthFade.dispose();

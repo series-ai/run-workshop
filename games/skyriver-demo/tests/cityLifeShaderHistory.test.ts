@@ -12,10 +12,13 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 // Superseded: towerFragment 26c132ad..., trimFragment 5dd6cf70....
 // Re-recorded at t12a (T12a street light, not yet committed): the street albedo, the lamp pool roll-off, the mirror
 // highlight and the lamp gains changed the tower text outside the approved blocks. Superseded towerFragment: 2918f981...
+// Re-recorded at T12g (street glow and ground tint, on c2909f26): the street albedo uses neutral asphalt, the deck side
+// faces are dark concrete, and the shared volume density text gained the smog height rule (skyriverSmogAt and the deck
+// height argument of volumeDensityAt). The trim fragment carries that density text. Superseded: towerFragment b8b4c8da..., trimFragment 656bc9ec....
 const baseline = {
-  towerFragment: 'b8b4c8daf9f9579b78aaa05aa72aa2b93657bbb02f093198e2f5b4fc4e5b1232',
+  towerFragment: '612558f19f47b431cbfdf2311ce1d5bca58b330addd0cfa5bc2662471777ecae',
   trimVertex: '61cfae66c41425c64065f0a9f08992b371c4894578b11164f485a5fc013b24e6',
-  trimFragment: '656bc9ec12b20063b32ff75111db38b745f4d04a5e9d017f6c4e265f6e1891e5',
+  trimFragment: 'c4fcea6a1367cb29b4051f2ac457198d23a831db9733177853789d1d1953437c',
 } as const;
 
 describe('city activity historical shader restoration', () => {
