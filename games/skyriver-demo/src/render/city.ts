@@ -741,7 +741,7 @@ vec3 streetAccentRgb( float district ) {
 
 // The deck key of the lamp hashes: the deck centre, folded so the hash argument stays small.
 vec2 urbanDeckKey() {
-  return vec2( mod( floor( vDeckFrame.x ), 997.0 ), mod( floor( vDeckFrame.y ), 991.0 ) );
+  return vec2( urbanExactMod( floor( vDeckFrame.x ), 997.0 ), urbanExactMod( floor( vDeckFrame.y ), 991.0 ) );
 }
 
 float streetDeckY( float district ) {
@@ -833,7 +833,7 @@ float urbanLampPool( float d, float r0 ) {
 
 // T5d. The light of one lamp at distance d. Its own hash cell gives its state; an off lamp gives zero.
 vec3 urbanLampTerm( vec2 cell, float d, float r0, vec3 lampRgb, vec3 accentRgb ) {
-  vec3 st = urbanLampState( skyHash12( cell ), skyHash12( cell + vec2( 17.3, 5.1 ) ), skyHash12( cell + vec2( 3.7, 29.9 ) ) );
+  vec3 st = urbanLampCellState( cell );
   vec3 col = mix( lampRgb, accentRgb, st.z );
   float pool = urbanLampPool( d, r0 ) * st.x * st.y;
   return mix( col, vec3( 1.0 ), 0.5 * urbanLampPool( d, 0.35 * r0 ) ) * pool;

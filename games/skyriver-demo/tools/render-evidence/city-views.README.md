@@ -161,3 +161,22 @@ skyline for each of the six districts). The district cameras follow these rules.
   every drawn solid at least 100 m away, by a conservative circle test. Civic keeps W. Sky-gardens uses E,
   because W and N fail the 100 m test.
 - The other 15 district cameras keep their T5b positions. Street views of the other districts keep 40 m above the deck.
+
+## Sign and lamp views (T7t)
+
+The default views file holds 33 views: the 11 avenue views, the 18 district views, the 3 sign views and the
+probe `lamps-top-neon-market`. The rules below replace the T7s sign rule for `signs-civic-arcology`.
+
+- `signs-civic-arcology`: the camera stands 60 m out from the facade along its outward normal, at the mean
+  height of the lowest sign-row cluster of that facade. The cluster holds the sign rows (blade, billboard and
+  shopfront) within 30 m above the lowest row. The view is horizontal: the target has the same height as the
+  camera and is the cluster centre. For building 3594 the cluster is two shopfront bands at 5.4 m and 8.2 m, so
+  the camera is at 6.8 m. The billboards at 517 m and 550 m are out of frame. The T7s view put the target at
+  90 m, above the sign rows, so it showed only the window grid. OPEN: at this pose the detail rows are not
+  drawn in the frame (the district detail mesh changes no pixel: detail on and off give the same picture), so the
+  view still shows the window grid. The cause is not yet isolated. Derivation script:
+  `.plans/skyriver-full-city/evidence/t7t/derive-civic-sign-view.ts`.
+- `signs-neon-market` and `signs-velvet-terraces` keep their T7s poses (25 m above the deck).
+- `lamps-top-neon-market`: a top-down probe of the neon-market deck 22 (centre -9280, -9280; deck -12 m).
+  The camera is 220 m above the deck. The target is 0.5 m off the deck centre, so the look direction is not
+  exactly vertical. Lamp heads stand at deck + 9 m, and the pools lie on the deck.

@@ -36,6 +36,7 @@ import {
   urbanLampCandidates,
   urbanLampPoints,
   urbanLampPoolTwin,
+  urbanLampStateOfCell,
   type UrbanDeckFrame,
   type UrbanLampPoint,
 } from '../src/world/urbanStreetLight';
@@ -759,6 +760,52 @@ function lampKey(x: number, z: number): string {
   return `${x},${z}`;
 }
 
+/**
+ * The hash key of a lamp, as the shader forms it, found from the lot numbers of its deck and the deck-local
+ * position alone (no key of the module is read). x-edge lamps are searched first, then z-edge lamps, as the
+ * field lists them; a corner position keeps the first of the two, as uniqueLampPositions does.
+ *   x-edge, lot column j, side s (1 for +x), lot row r, index k:   key (2j + s) * 64 + k + deck[0], 2r + deck[1]
+ *   z-edge, lot row j, side s (1 for +z), lot column c, index k:   key c * 64 + k + deck[0], 2(2j + s) + 1 + deck[1]
+ * The deck key is floor(centre) folded by 997 and 991, the positive remainder.
+ */
+function lampHashKeyOf(frame: UrbanDeckFrame, x: number, z: number): readonly [number, number] {
+  const numbers = frame.streetGrid;
+  const n = numbers.lotsPerSide;
+  const spacing = numbers.lampSpacingM;
+  const span = (Math.max(80, frame.widthM + 2 - numbers.streetWidthM) - numbers.alleyWidthM * (n - 1)) / n;
+  const pitch = span + numbers.alleyWidthM;
+  const halfM = span / 2;
+  const segments = Math.floor(span / spacing);
+  const centre = (j: number): number => (j - (n - 1) / 2) * pitch;
+  const positiveMod = (v: number, m: number): number => ((v % m) + m) % m;
+  const deckX = positiveMod(Math.floor(frame.cxM), 997);
+  const deckZ = positiveMod(Math.floor(frame.czM), 991);
+  const same = (p: number, q: number): boolean => Math.abs(p - q) <= 1e-9;
+  for (let j = 0; j < n; j += 1) {
+    for (let r = 0; r < n; r += 1) {
+      for (let s = 0; s <= 1; s += 1) {
+        for (let k = 0; k <= segments; k += 1) {
+          const px = centre(j) + (s === 1 ? halfM : -halfM);
+          const pz = centre(r) - halfM + Math.min((k + 0.5) * spacing, span);
+          if (same(x, px) && same(z, pz)) return [(2 * j + s) * 64 + k + deckX, 2 * r + deckZ];
+        }
+      }
+    }
+  }
+  for (let j = 0; j < n; j += 1) {
+    for (let r = 0; r < n; r += 1) {
+      for (let s = 0; s <= 1; s += 1) {
+        for (let k = 0; k <= segments; k += 1) {
+          const qz = centre(r) + (s === 1 ? halfM : -halfM);
+          const qx = centre(j) - halfM + Math.min((k + 0.5) * spacing, span);
+          if (same(x, qx) && same(z, qz)) return [j * 64 + k + deckX, 2 * (2 * r + s) + 1 + deckZ];
+        }
+      }
+    }
+  }
+  throw new Error(`DD-m: no lamp cell at ${x}, ${z} on a deck of ${n} lots`);
+}
+
 /** True when a pole box intrudes on a building box by more than INTRUSION_M on each axis. */
 function poleInsideBuilding(x: number, y: number, z: number): boolean {
   const pole: Aabb = {
@@ -850,6 +897,7 @@ describe('district detail: lamp posts (T7s)', () => {
     let heads = 0;
     let off = 0;
     let accent = 0;
+    let exactHashChecked = 0;
     for (const s of sets) {
       const d = s.d1;
       const twin = twinLampsOfCell(decks, { cellX: s.cell.cx, cellZ: s.cell.cz });
@@ -866,6 +914,12 @@ describe('district detail: lamp posts (T7s)', () => {
         const state = t!.lamp.state;
         const want = !state.on ? NO_SHADE : state.accent ? accentRow : lampRow;
         expect(d.shade[i], `head ${i} (${archetype.id}): shade of its lamp state`).toBe(want);
+        // The head state is the state of the exact hash of its lamp cell and deck key: the same two whole
+        // numbers that the shader forms from the lamp cell index and the deck key.
+        const hashKey = lampHashKeyOf(t!.deck.frame, t!.lamp.x, t!.lamp.z);
+        expect(state, `head ${i} (${archetype.id}): state of the exact hash of key ${hashKey.join(',')}`)
+          .toEqual(urbanLampStateOfCell(hashKey[0], hashKey[1]));
+        exactHashChecked += 1;
         if (!state.on) off += 1;
         if (state.on && state.accent) accent += 1;
       }
@@ -875,6 +929,7 @@ describe('district detail: lamp posts (T7s)', () => {
     expect(offShare, 'off share of lamp heads').toBeGreaterThanOrEqual(LAMP_OFF_SHARE_MIN);
     expect(offShare, 'off share of lamp heads').toBeLessThanOrEqual(LAMP_OFF_SHARE_MAX);
     expect(accent, 'accent heads in the test cells').toBeGreaterThan(0);
+    expect(exactHashChecked, 'heads checked against the exact hash').toBe(heads);
   });
 
   it('DD-m (rows): each district lamp row and accent row are the rows of the render layer', () => {
@@ -906,7 +961,7 @@ describe('district detail: lamp posts (T7s)', () => {
       'float r0 = URBAN_LAMP_POOL_SCALE * spacing;',
       'float u = 1.0 + d * d / ( r0 * r0 );',
       'return 1.0 / ( u * u );',
-      'return vec2( mod( floor( vDeckFrame.x ), 997.0 ), mod( floor( vDeckFrame.y ), 991.0 ) );',
+      'return vec2( urbanExactMod( floor( vDeckFrame.x ), 997.0 ), urbanExactMod( floor( vDeckFrame.y ), 991.0 ) );',
       'float cz = ( jr - 0.5 * ( L.n - 1.0 ) ) * L.pitch;',
       'float cx = ( jc - 0.5 * ( L.n - 1.0 ) ) * L.pitch;',
       '${URBAN_LAMP_GLSL}',

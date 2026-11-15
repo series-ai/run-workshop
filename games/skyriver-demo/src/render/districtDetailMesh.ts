@@ -130,6 +130,15 @@ vec2 atlasArt( vec2 uvFace, vec4 rect ) {
   return px.rg;
 }
 
+// The soft light round the strokes: the same cell read at four times the gradient, so a coarser mip. It is
+// the glow of a tube, the way the avenue sign halo spreads past its glyphs. Returns .r for the lettering.
+float atlasGlow( vec2 uvFace, vec4 rect ) {
+  vec2 span = rect.zw - rect.xy;
+  vec2 cuv = mix( rect.xy, rect.zw, clamp( uvFace, 0.0, 1.0 ) );
+  vec4 px = textureGrad( uSignAtlas, cuv, 4.0 * dFdx( uvFace ) * span, 4.0 * dFdy( uvFace ) * span );
+  return px.r;
+}
+
 void main() {
   int kind = int( floor( vMeta.y + 0.5 ) );
   float shade = vMeta.z;
@@ -164,9 +173,10 @@ void main() {
   float pxM = max( 1e-3, length( fwidth( vWorldPos ) ) * 0.6 );
 
   float tone = 0.82 + 0.36 * seedU;
-  // Structural rows stay dark: the highest one (a top face at deck level) has display luminance below 0.10.
-  vec3 concrete = vec3( 0.040, 0.042, 0.047 ) * tone;
-  vec3 metal = vec3( 0.030, 0.034, 0.040 ) * tone * ( top ? 1.2 : 1.0 );
+  // Structural rows are dark steel and concrete with no emission. The albedo is about 0.012 linear: it reads
+  // as a dark frame. (T7t: it was 0.040 and 0.030, which showed as mid grey on a black street.)
+  vec3 concrete = vec3( 0.012, 0.0125, 0.014 ) * tone;
+  vec3 metal = vec3( 0.009, 0.010, 0.012 ) * tone * ( top ? 1.2 : 1.0 );
   vec3 base = concrete;
   vec3 emission = vec3( 0.0 );
   vec3 lampAdd = vec3( 0.0 );
@@ -183,16 +193,21 @@ void main() {
       mullion = mix( 0.035, mullion, smoothstep( 1.0, 1.5, 0.09 / pxM ) );
       float v = corner.y / max( faceSize.y, 0.01 );
       vec3 pal = detailShade( shade );
-      vec3 inner = mix( vec3( 1.0, 0.56, 0.22 ), pal, 0.35 + 0.45 * v );
-      float band = smoothstep( 0.72, 0.95, v );
-      vec3 glass = skyriverDistrictTint( inner * ( 0.45 + 0.55 * band ) * ( 1.0 - 0.75 * mullion ) * 0.75, vDistrict, 0.6 );
-      emission = glass;
+      // The lit interior: warm white with at most a quarter of the district shade. It is brighter near the
+      // ceiling, has two dark shelves, and a dark floor band. The brightest part is about 0.30 linear.
+      vec3 warm = mix( vec3( 1.0, 0.92, 0.80 ), pal, 0.25 );
+      float ceilingLift = mix( 0.45, 1.0, smoothstep( 0.45, 0.95, v ) );
+      float shelf = max( 1.0 - smoothstep( 0.012, 0.03, abs( v - 0.36 ) ), 1.0 - smoothstep( 0.012, 0.03, abs( v - 0.62 ) ) );
+      float floorBand = mix( 0.15, 1.0, smoothstep( 0.08, 0.14, v ) );
+      vec3 interior = warm * 0.30 * ceilingLift * ( 1.0 - 0.8 * shelf ) * floorBand;
+      // Dark tinted glass: a faint sheen, and no light on the mullions.
+      emission = detailRowEmission( interior * ( 1.0 - mullion ) + vec3( 0.004, 0.005, 0.006 ) * ( 1.0 - mullion ) );
       if ( vSign.z > vSign.x ) {
         float signBand = smoothstep( 0.79, 0.81, v );
         vec2 uvBand = vec2( uvFace.x, clamp( ( v - 0.8 ) / 0.18, 0.0, 1.0 ) );
         vec2 art = atlasArt( uvBand, vSign );
         vec3 signCol = mix( pal * 0.03, pal * ( 0.36 + 0.14 * art.g ), art.r );
-        emission = mix( glass, detailRowEmission( signCol ), signBand );
+        emission = mix( emission, detailRowEmission( signCol ), signBand );
       }
     }
   } else if ( kind == 2 || kind == 3 || kind == 16 ) {
@@ -204,17 +219,21 @@ void main() {
     if ( large ) {
       vec3 pal = detailShade( shade );
       vec2 art = atlasArt( uvFace, vSign );
+      float glow = atlasGlow( uvFace, vSign );
       float on = 1.0 - vDark;
       float caseM = smoothstep( 0.05, 0.07, edgeM );
       float borderM = caseM * ( 1.0 - smoothstep( 0.12, 0.15, edgeM ) );
       float artM = smoothstep( 0.13, 0.16, edgeM );
-      vec3 caseCol = vec3( 0.012, 0.013, 0.016 );
-      vec3 borderCol = pal * mix( 0.10, 0.42, on );
-      vec3 field = pal * 0.03;
-      // The lettering keeps the shade hue: no white mix, so the tube does not clip at night.
-      vec3 lit = pal * ( 0.36 + 0.14 * art.g );
-      vec3 face = mix( field, lit, art.r * on );
-      face = mix( face, pal * 0.01, vDark );
+      // Light on dark. The shade hue is kept at unit luminance, so each lit part has the same luminance:
+      // the field 0.004 (near black), the tube border 0.45, the strokes 0.48, and a glow of 0.20 round them.
+      // The lower gain keeps the strokes in their hue after the tone map, where a bright tube turns white.
+      vec3 tube = pal / max( skyriverLinearY( pal ), 1e-3 );
+      vec3 caseCol = vec3( 0.004, 0.004, 0.005 );
+      vec3 borderCol = tube * mix( 0.06, 0.45, on );
+      vec3 field = tube * 0.004;
+      vec3 lit = tube * ( 0.48 * art.r + 0.20 * glow ) * on;
+      vec3 face = field + lit;
+      face = mix( face, tube * 0.01, vDark );
       vec3 col = mix( caseCol, borderCol, borderM );
       col = mix( col, face, artM );
       float gain = kind == 16 ? 1.05 : 1.0;

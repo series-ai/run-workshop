@@ -138,6 +138,86 @@ export function urbanDeckKeyTwin(frame: UrbanDeckFrame): readonly [number, numbe
   return Object.freeze([flooredMod(Math.floor(frame.cxM), 997), flooredMod(Math.floor(frame.czM), 991)] as const);
 }
 
+/**
+ * The lamp state hash. Every constant lives in URBAN_LAMP_HASH. The TypeScript twin (urbanLampHash) and the
+ * GLSL block (URBAN_LAMP_GLSL) are both written from this table, so they cannot drift apart.
+ *
+ * The hash takes two whole numbers below 2^20: a lamp cell index and the deck key. It adds, multiplies and
+ * takes a modulus, and every product and sum stays below 2^24. Each step is exact in 32-bit float. The last
+ * step is one division by the modulus. The three states use one function with three salts.
+ */
+export const URBAN_LAMP_HASH = Object.freeze({
+  /** A prime. Every reduced value lies in 0 .. modulus - 1. */
+  modulus: 4093,
+  /** The largest whole-number input: 2^20 - 1. */
+  inputMax: 1048575,
+  /** Round one: (p * cellMul + q * deckMul + salt) reduced, where p and q are the reduced inputs. */
+  cellMul: 1987,
+  deckMul: 1213,
+  /** Round two: (u * squareMul + s * linearMul) reduced, where s is round one and u = s * s reduced. */
+  squareMul: 1601,
+  linearMul: 977,
+  /** One salt per lamp state: off, intensity and accent. */
+  saltOff: 2531,
+  saltIntensity: 3209,
+  saltAccent: 611,
+});
+
+/** The largest whole number that float32 holds exactly, plus one: 2^24. Every hash step stays below it. */
+export const URBAN_LAMP_HASH_EXACT_LIMIT = 2 ** 24;
+
+/** The three lamp states, one hash each. */
+export type UrbanLampChannel = 'off' | 'intensity' | 'accent';
+
+const URBAN_LAMP_HASH_SALT: Readonly<Record<UrbanLampChannel, number>> = Object.freeze({
+  off: URBAN_LAMP_HASH.saltOff,
+  intensity: URBAN_LAMP_HASH.saltIntensity,
+  accent: URBAN_LAMP_HASH.saltAccent,
+});
+
+/**
+ * The largest product or sum of the hash, for the largest reduced input. It must stay below
+ * URBAN_LAMP_HASH_EXACT_LIMIT. The tests check it.
+ */
+export function urbanLampHashLargestStep(): number {
+  const top = URBAN_LAMP_HASH.modulus - 1;
+  const salt = Math.max(...Object.values(URBAN_LAMP_HASH_SALT));
+  return Math.max(
+    URBAN_LAMP_HASH.inputMax,
+    top * URBAN_LAMP_HASH.cellMul,
+    top * URBAN_LAMP_HASH.deckMul,
+    top * URBAN_LAMP_HASH.cellMul + top * URBAN_LAMP_HASH.deckMul + salt,
+    top * top,
+    top * URBAN_LAMP_HASH.squareMul,
+    top * URBAN_LAMP_HASH.linearMul,
+    top * URBAN_LAMP_HASH.squareMul + top * URBAN_LAMP_HASH.linearMul,
+  );
+}
+
+/**
+ * The lamp hash of one lamp cell for one state, in [0, 1). The inputs are the lamp cell index and the deck key,
+ * whole numbers from 0 to URBAN_LAMP_HASH.inputMax. Any other input throws.
+ */
+export function urbanLampHash(a: number, b: number, channel: UrbanLampChannel): number {
+  for (const value of [a, b]) {
+    if (!Number.isInteger(value) || value < 0 || value > URBAN_LAMP_HASH.inputMax) {
+      throw new Error(`SKYRIVER_URBAN_LAMP_HASH_INPUT:${String(value)}`);
+    }
+  }
+  const m = URBAN_LAMP_HASH.modulus;
+  const p = flooredMod(a, m);
+  const q = flooredMod(b, m);
+  const s = flooredMod(p * URBAN_LAMP_HASH.cellMul + q * URBAN_LAMP_HASH.deckMul + URBAN_LAMP_HASH_SALT[channel], m);
+  const u = flooredMod(s * s, m);
+  const t = flooredMod(u * URBAN_LAMP_HASH.squareMul + s * URBAN_LAMP_HASH.linearMul, m);
+  return t / m;
+}
+
+/** The lamp state of one lamp cell, from its key. The shader takes the same three hashes of the same cell. */
+export function urbanLampStateOfCell(a: number, b: number): UrbanLampState {
+  return urbanLampState(urbanLampHash(a, b, 'off'), urbanLampHash(a, b, 'intensity'), urbanLampHash(a, b, 'accent'));
+}
+
 /** One lamp of the street light field. Its position is in deck-local metres, from the deck centre. */
 export interface UrbanLampPoint {
   readonly x: number;
@@ -149,13 +229,9 @@ export interface UrbanLampPoint {
   readonly state: UrbanLampState;
 }
 
-/** The lamp state of a hash key. The three hashes are the shader's offsets of the key. */
+/** The lamp state of a hash key: the lamp cell index and the deck key, as the shader forms them. */
 function lampStateOfKey(key: readonly [number, number]): UrbanLampState {
-  return urbanLampState(
-    skyHash12Twin(key[0], key[1]),
-    skyHash12Twin(key[0] + 17.3, key[1] + 5.1),
-    skyHash12Twin(key[0] + 3.7, key[1] + 29.9),
-  );
+  return urbanLampStateOfCell(key[0], key[1]);
 }
 
 /** The lot centre offsets and the lot span of one deck, as the shader derives them. */
@@ -283,19 +359,65 @@ export function urbanLampPoolTwin(distanceM: number, spacingM: number): number {
 
 const glslLiteral = (value: number): string => (Number.isInteger(value) ? `${value}.0` : String(value));
 
-/** GLSL twin of urbanLampState. Generated from the same constants, so the shader cannot drift. */
+/** The GLSL name of each constant of URBAN_LAMP_HASH. A key that is missing here is a compile-time error. */
+const URBAN_LAMP_HASH_GLSL_NAME: Readonly<Record<keyof typeof URBAN_LAMP_HASH, string>> = Object.freeze({
+  modulus: 'URBAN_LAMP_HASH_MOD',
+  inputMax: 'URBAN_LAMP_HASH_INPUT_MAX',
+  cellMul: 'URBAN_LAMP_HASH_CELL_MUL',
+  deckMul: 'URBAN_LAMP_HASH_DECK_MUL',
+  squareMul: 'URBAN_LAMP_HASH_SQUARE_MUL',
+  linearMul: 'URBAN_LAMP_HASH_LINEAR_MUL',
+  saltOff: 'URBAN_LAMP_HASH_SALT_OFF',
+  saltIntensity: 'URBAN_LAMP_HASH_SALT_INTENSITY',
+  saltAccent: 'URBAN_LAMP_HASH_SALT_ACCENT',
+});
+
+/** The constants of URBAN_LAMP_HASH, as GLSL const floats. */
+export const URBAN_LAMP_HASH_GLSL_CONSTANTS: readonly string[] = Object.freeze(
+  (Object.keys(URBAN_LAMP_HASH) as (keyof typeof URBAN_LAMP_HASH)[]).map(
+    (key) => `const float ${URBAN_LAMP_HASH_GLSL_NAME[key]} = ${glslLiteral(URBAN_LAMP_HASH[key])};`,
+  ),
+);
+
+/** GLSL twin of urbanLampState and urbanLampHash. Generated from the same constants, so the shader cannot drift. */
 export const URBAN_LAMP_GLSL = /* glsl */ `
 const float URBAN_LAMP_POOL_SCALE = ${glslLiteral(URBAN_LAMP_POOL_SCALE_SHARE)};
 const float URBAN_LAMP_HEIGHT_M = ${glslLiteral(URBAN_LAMP_HEIGHT_M)};
 const float URBAN_LAMP_OFF_SHARE = ${glslLiteral(URBAN_LAMP_OFF_SHARE)};
 const float URBAN_LAMP_INTENSITY_SPREAD = ${glslLiteral(URBAN_LAMP_INTENSITY_SPREAD)};
 const float URBAN_LAMP_ACCENT_SHARE = ${glslLiteral(URBAN_LAMP_ACCENT_SHARE)};
-// Returns vec3( on, intensity, accent ). The hashes are skyHash12 values in [0, 1).
+${URBAN_LAMP_HASH_GLSL_CONSTANTS.join('\n')}
+// Returns vec3( on, intensity, accent ). The hashes are lamp hash values in [0, 1).
 vec3 urbanLampState( float hashOff, float hashIntensity, float hashAccent ) {
   return vec3(
     step( URBAN_LAMP_OFF_SHARE, hashOff ),
     1.0 + URBAN_LAMP_INTENSITY_SPREAD * ( 2.0 * hashIntensity - 1.0 ),
     step( 1.0 - URBAN_LAMP_ACCENT_SHARE, hashAccent )
+  );
+}
+// Exact modulus of a whole number below 2^24. The quotient is corrected by one step each way, so a division
+// that rounds low or high on the GPU cannot change the remainder.
+float urbanExactMod( float x, float m ) {
+  float r = x - m * floor( x / m );
+  r -= m * step( m, r );
+  r += m * ( 1.0 - step( 0.0, r ) );
+  return r;
+}
+// One lamp hash of a cell (a whole-number pair). The steps are those of urbanLampHash in urbanStreetLight.ts.
+float urbanLampHash( vec2 cell, float salt ) {
+  float p = urbanExactMod( cell.x, URBAN_LAMP_HASH_MOD );
+  float q = urbanExactMod( cell.y, URBAN_LAMP_HASH_MOD );
+  float s = urbanExactMod( p * URBAN_LAMP_HASH_CELL_MUL + q * URBAN_LAMP_HASH_DECK_MUL + salt, URBAN_LAMP_HASH_MOD );
+  float u = urbanExactMod( s * s, URBAN_LAMP_HASH_MOD );
+  float t = urbanExactMod( u * URBAN_LAMP_HASH_SQUARE_MUL + s * URBAN_LAMP_HASH_LINEAR_MUL, URBAN_LAMP_HASH_MOD );
+  return t / URBAN_LAMP_HASH_MOD;
+}
+// The lamp state of a cell, vec3( on, intensity, accent ). The same as urbanLampStateOfCell.
+vec3 urbanLampCellState( vec2 cell ) {
+  return urbanLampState(
+    urbanLampHash( cell, URBAN_LAMP_HASH_SALT_OFF ),
+    urbanLampHash( cell, URBAN_LAMP_HASH_SALT_INTENSITY ),
+    urbanLampHash( cell, URBAN_LAMP_HASH_SALT_ACCENT )
   );
 }
 `;

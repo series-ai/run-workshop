@@ -1,10 +1,26 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { deriveCityLayout, presentCityLayout } from '../src/world/cityAuthority';
 import { deriveCityMasses } from '../src/world/cityGeometry';
 import { deriveUrbanMasses } from '../src/world/urbanMasses';
 import { deriveCityUrbanGrid, readUrbanGroundDeck, readUrbanParcel } from '../src/world/urbanGrid';
-import { skyHash12Twin, URBAN_DECK_INSET_M, urbanLampState, urbanLotRects, URBAN_LAMP_OFF_SHARE, URBAN_LAMP_ACCENT_SHARE } from '../src/world/urbanStreetLight';
+import {
+  skyHash12Twin,
+  URBAN_DECK_INSET_M,
+  urbanLampState,
+  urbanLotRects,
+  URBAN_LAMP_OFF_SHARE,
+  URBAN_LAMP_ACCENT_SHARE,
+  URBAN_LAMP_HASH,
+  URBAN_LAMP_HASH_EXACT_LIMIT,
+  URBAN_LAMP_HASH_GLSL_CONSTANTS,
+  URBAN_LAMP_GLSL,
+  urbanLampHash,
+  urbanLampHashLargestStep,
+  urbanLampStateOfCell,
+} from '../src/world/urbanStreetLight';
 import { SKYRIVER_DISTRICT_ARCHETYPES } from '../src/world/districtField';
 import { SKYRIVER_RENDER_DISTRICT_DECK_Y, SKYRIVER_URBAN_DISTRICT_ID_BASE } from '../src/render/districts';
 import { SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB, WINDOW_PALETTE_SOURCES } from '../src/render/windowPalette';
@@ -163,5 +179,92 @@ describe('T5b urban street light', () => {
     expect(high, 'highest intensity').toBeLessThanOrEqual(1.25);
     expect(URBAN_LAMP_OFF_SHARE).toBe(0.1);
     expect(URBAN_LAMP_ACCENT_SHARE).toBe(0.08);
+  });
+
+  it('SL-g: the lamp hash is exact in 32-bit float: a float32 re-implementation agrees on 20,000 random cells, every step stays below 2^24, and the shares hold', () => {
+    const T = URBAN_LAMP_HASH;
+    const f = Math.fround;
+    // A second implementation, written here. Every operation rounds to float32.
+    const reduce = (x: number, m: number): number => f(x - f(m * f(Math.floor(f(x / m)))));
+    const freshHash = (a: number, b: number, salt: number): number => {
+      const p = reduce(a, T.modulus);
+      const q = reduce(b, T.modulus);
+      const s = reduce(f(f(f(p * T.cellMul) + f(q * T.deckMul)) + salt), T.modulus);
+      const u = reduce(f(s * s), T.modulus);
+      const t = reduce(f(f(u * T.squareMul) + f(s * T.linearMul)), T.modulus);
+      return f(f(t) / f(T.modulus));
+    };
+    const channels: readonly (readonly ['off' | 'intensity' | 'accent', number])[] = [
+      ['off', T.saltOff], ['intensity', T.saltIntensity], ['accent', T.saltAccent],
+    ];
+    let seed = 0x9e3779b9;
+    const next = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const cells = 20000;
+    let mismatches = 0;
+    let off = 0;
+    let accent = 0;
+    let offAmongAccent = 0;
+    for (let i = 0; i < cells; i += 1) {
+      const a = Math.floor(next() * (T.inputMax + 1));
+      const b = Math.floor(next() * (T.inputMax + 1));
+      for (const [name, salt] of channels) {
+        if (f(urbanLampHash(a, b, name)) !== freshHash(a, b, salt)) mismatches += 1;
+      }
+      const state = urbanLampStateOfCell(a, b);
+      if (!state.on) off += 1;
+      if (state.accent) {
+        accent += 1;
+        if (!state.on) offAmongAccent += 1;
+      }
+    }
+    expect(mismatches, 'float32 re-implementation mismatches against the twin').toBe(0);
+
+    const top = T.modulus - 1;
+    const salts = [T.saltOff, T.saltIntensity, T.saltAccent];
+    const steps = [
+      T.inputMax,
+      top * T.cellMul,
+      top * T.deckMul,
+      top * top,
+      top * T.squareMul,
+      top * T.linearMul,
+      top * T.cellMul + top * T.deckMul + Math.max(...salts),
+      top * T.squareMul + top * T.linearMul,
+    ];
+    expect(Math.max(...steps), 'largest product or sum of the hash, from the constants').toBeLessThan(2 ** 24);
+    expect(URBAN_LAMP_HASH_EXACT_LIMIT).toBe(2 ** 24);
+    expect(urbanLampHashLargestStep(), 'largest step reported by the module').toBe(Math.max(...steps));
+
+    expect(off / cells, 'off share over 20,000 cells').toBeGreaterThanOrEqual(0.08);
+    expect(off / cells, 'off share over 20,000 cells').toBeLessThanOrEqual(0.12);
+    expect(accent / cells, 'accent share over 20,000 cells').toBeGreaterThanOrEqual(0.06);
+    expect(accent / cells, 'accent share over 20,000 cells').toBeLessThanOrEqual(0.10);
+    expect(offAmongAccent / accent, 'share of off lamps among accent lamps').toBeGreaterThanOrEqual(0.05);
+    expect(offAmongAccent / accent, 'share of off lamps among accent lamps').toBeLessThanOrEqual(0.15);
+  });
+
+  it('SL-h: the GLSL lamp hash is generated from the same constant table as the twin, and no sin() stays in the lamp state', () => {
+    for (const [key, value] of Object.entries(URBAN_LAMP_HASH)) {
+      expect(URBAN_LAMP_GLSL.includes(`= ${value}.0;`), `shader has the constant ${key} = ${value}`).toBe(true);
+    }
+    expect(URBAN_LAMP_HASH_GLSL_CONSTANTS).toHaveLength(Object.keys(URBAN_LAMP_HASH).length);
+    expect(URBAN_LAMP_GLSL.includes('vec3 urbanLampCellState( vec2 cell ) {'), 'the cell state function is in the block').toBe(true);
+    expect(/\bsin\s*\(/.test(URBAN_LAMP_GLSL), 'the generated lamp block has no sin()').toBe(false);
+
+    const city = readFileSync(fileURLToPath(new URL('../src/render/city.ts', import.meta.url)), 'utf8');
+    const deckKeyStart = city.indexOf('// The deck key of the lamp hashes');
+    const deckKeyEnd = city.indexOf('float streetDeckY(');
+    const termStart = city.indexOf('// T5d. The light of one lamp at distance d');
+    const termEnd = city.indexOf('// T5d. The lamp on the x-edge of lot column');
+    expect(deckKeyStart, 'deck key block found').toBeGreaterThan(0);
+    expect(termStart, 'lamp term block found').toBeGreaterThan(0);
+    expect(termEnd, 'lamp term block end found').toBeGreaterThan(termStart);
+    const lampStatePart = city.slice(deckKeyStart, deckKeyEnd) + city.slice(termStart, termEnd);
+    expect(/\bsin\s*\(/.test(lampStatePart), 'the lamp state part of the lamp field has no sin()').toBe(false);
+    expect(lampStatePart.includes('urbanLampCellState( cell )'), 'the lamp term reads the generated hash').toBe(true);
+    expect(lampStatePart.includes('urbanExactMod( floor( vDeckFrame.x ), 997.0 )'), 'the deck key uses the exact modulus').toBe(true);
   });
 });
