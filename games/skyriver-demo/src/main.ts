@@ -435,7 +435,7 @@ export const SKYRIVER_QUALITY_STEPS: readonly SkyriverQualityStepSpec[] = Object
     stepIndex: 5,
     detailRadiusM: 2600,
     detailDensity: 1.0,
-    detailCapacity: 110000,
+    detailCapacity: 120000,
     id: 'high',
     tier: SkyriverQualityTier.High,
     dpr: 1.25,

@@ -71,7 +71,13 @@ export const ARTERY_TRAIL_LEVEL = 0.36;
 /** The trail is this many core half widths across, at one sigma. */
 export const ARTERY_TRAIL_SIGMA_RATIO = 0.6;
 /** The level of the streams, on top of the traffic intensity. Tuned on the pictures. */
-export const ARTERY_STREAM_GAIN = 0.24;
+export const ARTERY_STREAM_GAIN = 0.20;
+/**
+ * T12h. The lowest level of a light that the minimum size rule enlarges. A light drawn at ARTERY_CORE_MIN_PX
+ * emits its level times (true half width / drawn half width), with this floor. The power is 1, so a far stream
+ * keeps its light: a square law would make it vanish.
+ */
+export const ARTERY_SIZE_LEVEL_FLOOR = 0.25;
 /** Far level: 1 up to the knee, then it falls to the floor at the far knee. */
 export const ARTERY_FAR_KNEE_M: readonly [number, number] = Object.freeze([3000, 6000]);
 export const ARTERY_FAR_FLOOR = 0.35;
@@ -114,6 +120,17 @@ export function arteryCoreHalfWidthM(distanceM: number, pixelAngleRad: number): 
 export function arteryCoreScreenWidthPx(distanceM: number, pixelAngleRad: number): number {
   const metresPerPx = distanceM * pixelAngleRad;
   return (2 * arteryCoreHalfWidthM(distanceM, pixelAngleRad)) / metresPerPx;
+}
+
+/**
+ * T12h. The level factor of a light at one distance: the true half width over the drawn half width, clamped to
+ * [ARTERY_SIZE_LEVEL_FLOOR, 1]. It is 1 when the minimum size rule does not enlarge the light. The TypeScript twin
+ * of `sizeLevel` in ARTERY_VERTEX_GLSL.
+ */
+export function arteryMinimumSizeLevel(distanceM: number, pixelAngleRad: number): number {
+  const trueHalfM = ARTERY_CORE_WIDTH_M / 2;
+  const drawnHalfM = arteryCoreHalfWidthM(distanceM, pixelAngleRad);
+  return Math.min(1, Math.max(ARTERY_SIZE_LEVEL_FLOOR, trueHalfM / drawnHalfM));
 }
 
 /** Far level, 0 to 1, at one camera distance. The TypeScript twin of ARTERY_FAR_RULE_GLSL. */
@@ -193,6 +210,8 @@ void main() {
   float depth = max( - vh.z, 1.0 );
   float coreM = max( ${(ARTERY_CORE_WIDTH_M / 2).toFixed(2)}, ${(ARTERY_CORE_MIN_PX / 2).toFixed(2)} * depth * uCssPixelAngle );
   float haloM = ${ARTERY_HALO_RATIO.toFixed(1)} * coreM;
+  // T12h. A light the minimum size rule enlarges emits its level times the true over the drawn size, with a floor.
+  float sizeLevel = clamp( ${(ARTERY_CORE_WIDTH_M / 2).toFixed(2)} / coreM, ${ARTERY_SIZE_LEVEL_FLOOR.toFixed(2)}, 1.0 );
 
   // Billboard: the plane through the light faces the camera, and its axes are the view axes. The light is
   // round in this plane. The trail is the travel direction seen on screen, so it fades when its length
@@ -221,7 +240,7 @@ void main() {
   vec3 cyan = vec3( ${ARTERY_STREAM_CYAN_RGB.map((v) => v.toFixed(2)).join(', ')} );
   vHeadColour = seed < ${ARTERY_AMBER_SEED_MAX.toFixed(2)} ? amber : ( seed < ${ARTERY_CYAN_SEED_MAX.toFixed(2)} ? cyan : whiteWarm );
   float seedGain = ${TRAFFIC_GPU_SEED_BRIGHTNESS_BASE.toFixed(2)} + ${TRAFFIC_GPU_SEED_BRIGHTNESS_SPAN.toFixed(2)} * fract( seed * ${TRAFFIC_GPU_SEED_BRIGHTNESS_MULTIPLIER.toFixed(2)} );
-  vIntensity = seedGain * gain * alpha * farLevel;
+  vIntensity = seedGain * gain * alpha * farLevel * sizeLevel;
   if ( vIntensity <= 0.0 ) {
     gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
     return;

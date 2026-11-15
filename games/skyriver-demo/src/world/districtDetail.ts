@@ -1309,7 +1309,45 @@ function placeStalls(ctx: Ctx): void {
         ctx.out.push(commit(ctx.random, ctx.shades, deck.districtIndex, { ...deckPending(name, rect, deck, role), group }, undefined));
       }
     }
+    placeStallString(ctx, base, face, deck, gaps[face]!, hn);
   }
+}
+
+/** The lantern strings a neon-market cell takes from its stall faces. The rest of the cell's strings come from the alleys. */
+const STALL_STRING_MAX_PER_CELL = 6;
+/** The height of a stall string above its deck, metres (the lantern strings hang 8 to 14 m above the deck). */
+const STALL_STRING_HEIGHT_M = 11;
+/** The least span of a stall string, metres. */
+const STALL_STRING_MIN_SPAN_M = 4;
+
+/**
+ * T12h. One lantern string across the street from a stall face: a thin wire from the face to the building on the far
+ * side of the street, STALL_STRING_HEIGHT_M above the deck. Its two ends touch the two walls, as the lantern strings
+ * of the alleys do. It is one thin row, and the shader draws a light every 2 m along it. The far wall must be a
+ * building: the gap of the face must end before the deck border. At most STALL_STRING_MAX_PER_CELL of these strings
+ * take one cell; the count is the lantern-string rows already in the cell.
+ */
+function placeStallString(ctx: Ctx, base: BoxInfo, face: number, deck: DeckRecord, gapM: number, hn: number): void {
+  const stringsInCell = ctx.out.filter((c) => c.kind === KIND['lantern-string']).length;
+  if (stringsInCell >= STALL_STRING_MAX_PER_CELL) return;
+  const def = FACES[face]!;
+  const { nx, nz } = faceNormalXZ(ctx.frame, face);
+  const px = worldX(ctx.frame, base.a + def.nA * hn, base.b + def.nB * hn);
+  const pz = worldZ(ctx.frame, base.a + def.nA * hn, base.b + def.nB * hn);
+  const borderM = deckExitM(px, pz, nx, nz, deck);
+  // Only faces that look along world x: the string then runs along x, as the alley strings do.
+  if (Math.abs(nx) < 0.5 || !(gapM < borderM - 0.01) || gapM < STALL_STRING_MIN_SPAN_M) return;
+  const rect: Rect = {
+    cx: px + (nx * gapM) / 2,
+    cy: deck.deckY + STALL_STRING_HEIGHT_M,
+    cz: pz + (nz * gapM) / 2,
+    w: gapM - 0.2,
+    h: 0.12,
+    d: 0.12,
+    yaw: 0,
+  };
+  const group = ctx.groups.next++;
+  ctx.out.push(commit(ctx.random, ctx.shades, deck.districtIndex, { ...deckPending('lantern-string', rect, deck, 'sign'), group }, undefined));
 }
 
 /** True when a parked flier stands clear: 2 m from every lamp post, and clear of every building box of the seed. */

@@ -10,6 +10,8 @@
  *         is the most frequent.
  *   DS-c  the share of dark signs is between 0.08 and 0.16.
  *   DS-d  the packed buffers hold the cell rectangle and the dark flag of every sign row, exactly.
+ *   DS-f  the sign art reads the right way from both faces of a sign (T12h): the TypeScript twin of the
+ *         face coordinate rule gives the same reading direction on each face, and the shader has the same text.
  */
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -174,6 +176,40 @@ describe('district detail signs (T7s)', () => {
     expect(checked, 'sign and shopfront rows in the block').toBeGreaterThan(0);
     expect(dark, 'dark rows in the block (report)').toBeGreaterThanOrEqual(0);
   }, BUILD_TIMEOUT_MS);
+
+  it('DS-f: the sign art reads the right way from both faces: the twin of the face coordinate rule gives one reading direction per face, and the shader carries the same text', () => {
+    // The twin of the shader rule (districtDetailMesh.ts, artFlip). The viewer in front of a face has its right
+    // along up x n, where n is the outward normal. The atlas u runs along local +z on an x face and along local
+    // +x on a z face. The art is flipped where the local u runs against the viewer's right.
+    type Vec3 = readonly [number, number, number];
+    const up: Vec3 = [0, 1, 0];
+    const cross3 = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const localU = (axis: 0 | 2): Vec3 => (axis === 0 ? [0, 0, 1] : [1, 0, 0]);
+    const artFlip = (axis: 0 | 2, normal: Vec3): boolean => (axis === 0 ? normal[0] > 0.5 : normal[2] < -0.5);
+    // Both large faces of a blade sign: +n and -n on each horizontal axis.
+    const faces: { axis: 0 | 2; normal: Vec3 }[] = [
+      { axis: 0, normal: [1, 0, 0] },
+      { axis: 0, normal: [-1, 0, 0] },
+      { axis: 2, normal: [0, 0, 1] },
+      { axis: 2, normal: [0, 0, -1] },
+    ];
+    for (const face of faces) {
+      const reading = cross3(up, face.normal);
+      const u = localU(face.axis);
+      const mapped = artFlip(face.axis, face.normal) ? ([-u[0], -u[1], -u[2]] as Vec3) : u;
+      const dot = mapped[0] * reading[0] + mapped[1] * reading[1] + mapped[2] * reading[2];
+      expect(dot, `face axis ${face.axis} normal ${face.normal.join(',')} reads along its right`).toBeGreaterThan(0);
+    }
+    // Front and back of one sign: their mapped u directions are opposite in the local frame, and both read right.
+    expect(artFlip(0, [1, 0, 0])).not.toBe(artFlip(0, [-1, 0, 0]));
+    expect(artFlip(2, [0, 0, 1])).not.toBe(artFlip(2, [0, 0, -1]));
+    // The shader carries the same rule and feeds the flipped coordinate to the atlas.
+    const meshSource = readFileSync(new URL('../src/render/districtDetailMesh.ts', import.meta.url), 'utf8');
+    expect(meshSource).toContain('float artFlip = axis == 0 ? step( 0.5, vNormalLocal.x ) : ( axis == 2 ? step( vNormalLocal.z, -0.5 ) : 0.0 );');
+    expect(meshSource).toContain('vec2 artUv = vec2( mix( uvFace.x, 1.0 - uvFace.x, artFlip ), uvFace.y );');
+    expect(meshSource).toContain('vec2 art = atlasArt( artUv, vSign );');
+    expect(meshSource).toContain('float glow = atlasGlow( artUv, vSign );');
+  });
 
   it('DS-e: the civic sign view frames both shopfront bands of its facade, inside 90 % of the frame (fov 62, aspect 16:9)', () => {
     const views = JSON.parse(readFileSync(new URL('../tools/render-evidence/city-views.default.json', import.meta.url), 'utf8')) as {

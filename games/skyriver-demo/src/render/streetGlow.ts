@@ -35,11 +35,13 @@ attribute vec3 aCentre;
 attribute vec2 aHalf;
 attribute vec3 aColour;
 attribute float aWeight;
+attribute vec4 aOuter;
 varying vec3 vWorld;
 varying vec3 vBoxMin;
 varying vec3 vBoxMax;
 varying vec3 vColour;
 varying float vWeight;
+varying vec4 vOuter;
 void main() {
   vec3 boxMin = aCentre - vec3( aHalf.x, 0.0, aHalf.y );
   vec3 boxMax = aCentre + vec3( aHalf.x, ${STREET_GLOW_HEIGHT_M.toFixed(1)}, aHalf.y );
@@ -49,6 +51,7 @@ void main() {
   vBoxMax = boxMax;
   vColour = aColour;
   vWeight = aWeight;
+  vOuter = aOuter;
   gl_Position = projectionMatrix * viewMatrix * vec4( world, 1.0 );
 }
 `;
@@ -62,6 +65,7 @@ varying vec3 vBoxMin;
 varying vec3 vBoxMax;
 varying vec3 vColour;
 varying float vWeight;
+varying vec4 vOuter;
 void main() {
   vec3 origin = cameraPosition;
   vec3 toFrag = vWorld - origin;
@@ -80,7 +84,7 @@ void main() {
       tCap = zOpaque * tFrag / max( zFrag, 1e-4 );
     }
   }
-  float path = streetGlowPathIntegral( origin, dir, vBoxMin, vBoxMax, tCap );
+  float path = streetGlowPathIntegral( origin, dir, vBoxMin, vBoxMax, vOuter, tCap );
   // Near field: the near face of a box from outside is at tFrag. A camera inside a box sees none of it.
   float nearFade = inside ? 0.0 : smoothstep( ${STREET_GLOW_NEAR_START_M.toFixed(1)}, ${STREET_GLOW_NEAR_FULL_M.toFixed(1)}, tFrag );
   if ( path <= 0.0 || nearFade <= 0.0 ) discard;
@@ -111,6 +115,7 @@ export class SkyriverStreetGlow {
     const half = new Float32Array(this.count * 2);
     const colour = new Float32Array(this.count * 3);
     const weight = new Float32Array(this.count);
+    const outer = new Float32Array(this.count * 4);
     boxes.forEach((box, i) => {
       centre[i * 3] = box.centreX;
       centre[i * 3 + 1] = box.baseY;
@@ -121,11 +126,16 @@ export class SkyriverStreetGlow {
       colour[i * 3 + 1] = box.colour[1];
       colour[i * 3 + 2] = box.colour[2];
       weight[i] = box.weight;
+      outer[i * 4] = box.outerSides.posX ? 1 : 0;
+      outer[i * 4 + 1] = box.outerSides.negX ? 1 : 0;
+      outer[i * 4 + 2] = box.outerSides.posZ ? 1 : 0;
+      outer[i * 4 + 3] = box.outerSides.negZ ? 1 : 0;
     });
     this.geometry.setAttribute('aCentre', new THREE.InstancedBufferAttribute(centre, 3));
     this.geometry.setAttribute('aHalf', new THREE.InstancedBufferAttribute(half, 2));
     this.geometry.setAttribute('aColour', new THREE.InstancedBufferAttribute(colour, 3));
     this.geometry.setAttribute('aWeight', new THREE.InstancedBufferAttribute(weight, 1));
+    this.geometry.setAttribute('aOuter', new THREE.InstancedBufferAttribute(outer, 4));
     unit.dispose();
 
     this.material = new THREE.ShaderMaterial({

@@ -13,9 +13,11 @@ import {
   STREET_GLOW_PATH_GLSL,
   deriveStreetGlowBoxes,
   streetGlowBounds,
+  streetGlowEdgeFade,
   streetGlowPathIntegral,
   streetGlowWeight,
   type StreetGlowBounds,
+  type StreetGlowSides,
   type StreetGlowVec3,
 } from '../src/render/streetGlowData';
 import { airHueDegrees } from '../src/world/districtAir';
@@ -87,7 +89,7 @@ describe('street glow data', () => {
     expect(() => streetGlowWeight({ lotsPerSide: 2, alleyWidthM: 10, streetWidthM: 20, lampSpacingM: 0 })).toThrow('STREET_GLOW_LAMP_SPACING_RANGE');
   });
 
-  it('SG-d: the path integral twin gives 0 for a miss, the analytic value for a vertical ray and a horizontal ray at the deck height (1 %), is never negative, is continuous from outside to inside (5 % of the peak), and the GLSL has its key expressions', () => {
+  it('SG-d: the path integral twin: 0 for a miss; the analytic values for a vertical ray (h^2 profile, H/3) and a horizontal ray at the deck height; a cap in front gives 0; never negative; continuous across a shared side (5 % of the peak); the outer edge fades to 0 over 80 m; the GLSL has its key expressions', () => {
     const cx = 100;
     const cz = -50;
     const baseY = 22;
@@ -95,22 +97,29 @@ describe('street glow data', () => {
     const hz = 120;
     const b = testBounds(cx, baseY, cz, hx, hz);
     const far = 1e9;
+    const NONE: StreetGlowSides = { posX: false, negX: false, posZ: false, negZ: false };
+    const ALL: StreetGlowSides = { posX: true, negX: true, posZ: true, negZ: true };
     // Miss: a horizontal ray in the x direction, 1 km to the side of the box.
-    expect(streetGlowPathIntegral({ x: -5000, y: baseY + 40, z: cz + 900 }, { x: 1, y: 0, z: 0 }, b, far)).toBe(0);
-    // Vertical ray from far above, straight down through the centre: rho runs from 0 at the top to 1 at the deck.
-    const vertical = streetGlowPathIntegral({ x: cx, y: 1000, z: cz }, { x: 0, y: -1, z: 0 }, b, far);
-    const analyticVertical = STREET_GLOW_HEIGHT_M / 2;
+    expect(streetGlowPathIntegral({ x: -5000, y: baseY + 40, z: cz + 900 }, { x: 1, y: 0, z: 0 }, b, ALL, far)).toBe(0);
+    // Vertical ray from far above, straight down through the centre. The density is (1 - h / H)^2 with no edge
+    // fade, so the integral is H / 3.
+    const vertical = streetGlowPathIntegral({ x: cx, y: 1000, z: cz }, { x: 0, y: -1, z: 0 }, b, NONE, far);
+    const analyticVertical = STREET_GLOW_HEIGHT_M / 3;
     expect(Math.abs(vertical - analyticVertical) / analyticVertical).toBeLessThanOrEqual(0.01);
-    // Horizontal ray at the deck height, through the centre: rho is 1, the path is the full chord.
-    const horizontal = streetGlowPathIntegral({ x: cx - 2000, y: baseY, z: cz }, { x: 1, y: 0, z: 0 }, b, far);
+    // Horizontal ray at the deck height, through the centre, no edge fade: the density is 1, the path is the full chord.
+    const horizontal = streetGlowPathIntegral({ x: cx - 2000, y: baseY, z: cz }, { x: 1, y: 0, z: 0 }, b, NONE, far);
     const analyticHorizontal = 2 * hx;
     expect(Math.abs(horizontal - analyticHorizontal) / analyticHorizontal).toBeLessThanOrEqual(0.01);
     // The scene cap: a cap at the middle of the chord gives half the chord.
     // The chord runs from x = cx - hx (t = 2000 - hx) to x = cx + hx (t = 2000 + hx). The cap at t = 2000 is its middle.
-    const capped = streetGlowPathIntegral({ x: cx - 2000, y: baseY, z: cz }, { x: 1, y: 0, z: 0 }, b, 2000);
+    const capped = streetGlowPathIntegral({ x: cx - 2000, y: baseY, z: cz }, { x: 1, y: 0, z: 0 }, b, NONE, 2000);
     expect(Math.abs(capped - hx) / hx).toBeLessThanOrEqual(0.01);
     // A cap in front of the box gives 0.
-    expect(streetGlowPathIntegral({ x: cx - 2000, y: baseY, z: cz }, { x: 1, y: 0, z: 0 }, b, 1000)).toBe(0);
+    expect(streetGlowPathIntegral({ x: cx - 2000, y: baseY, z: cz }, { x: 1, y: 0, z: 0 }, b, NONE, 1000)).toBe(0);
+    // The top: the density is zero at the top with zero slope, so a ray just under the top gives a value of order
+    // (depth below the top)^2, far below a ray at the deck height.
+    const nearTop = streetGlowPathIntegral({ x: cx - 2000, y: baseY + STREET_GLOW_HEIGHT_M - 1, z: cz }, { x: 1, y: 0, z: 0 }, b, NONE, far);
+    expect(nearTop / horizontal).toBeLessThan(0.001);
     // Never negative, over 2,000 pseudo-random rays (a fixed sequence, no Math.random).
     let seed = 7;
     const next = (): number => {
@@ -120,30 +129,63 @@ describe('street glow data', () => {
     for (let i = 0; i < 2000; i += 1) {
       const origin = { x: cx + (next() - 0.5) * 2000, y: baseY + next() * 400 - 100, z: cz + (next() - 0.5) * 2000 };
       const dir = unit({ x: next() - 0.5, y: next() - 0.5, z: next() - 0.5 });
-      const value = streetGlowPathIntegral(origin, dir, b, next() < 0.5 ? far : next() * 3000);
+      const value = streetGlowPathIntegral(origin, dir, b, ALL, next() < 0.5 ? far : next() * 3000);
       expect(Number.isFinite(value)).toBe(true);
       expect(value).toBeGreaterThanOrEqual(0);
     }
-    // Continuity: a camera moves along the ray direction, from 300 m outside the box to 300 m beyond its far face,
-    // 200 samples. The ray direction is +x at the deck height; the peak is the full chord.
-    const samples = 200;
-    const from = cx - hx - 300;
-    const to = cx + hx + 300;
-    const values: number[] = [];
-    for (let i = 0; i <= samples; i += 1) {
-      const x = from + ((to - from) * i) / samples;
-      values.push(streetGlowPathIntegral({ x, y: baseY, z: cz }, { x: 1, y: 0, z: 0 }, b, far));
+    // Outer edge: a ray along +x at the deck height through the box, with the two x sides outer. The integral
+    // equals the integral of the two x fades along the chord, and it is zero at the outer face.
+    const xSides: StreetGlowSides = { ...NONE, posX: true, negX: true };
+    const atFace = { x: cx + hx, y: baseY, z: cz };
+    const inside80 = { x: cx + hx - 80, y: baseY, z: cz };
+    expect(streetGlowEdgeFade(atFace, b, xSides)).toBe(0);
+    expect(streetGlowEdgeFade(inside80, b, xSides)).toBe(1);
+    expect(streetGlowEdgeFade({ x: cx, y: baseY, z: cz }, b, NONE)).toBe(1);
+    let exactEdge = 0;
+    const fine = 20000;
+    for (let i = 0; i < fine; i += 1) {
+      const x = cx - hx + ((i + 0.5) * 2 * hx) / fine;
+      const sm = (d: number): number => {
+        const t = Math.min(Math.max(d / 80, 0), 1);
+        return t * t * (3 - 2 * t);
+      };
+      exactEdge += sm(cx + hx - x) * sm(x - (cx - hx));
     }
-    const peak = Math.max(...values);
-    expect(peak).toBeGreaterThan(0);
-    for (let i = 1; i < values.length; i += 1) {
-      expect(Math.abs(values[i]! - values[i - 1]!) / peak).toBeLessThanOrEqual(0.05);
+    exactEdge *= (2 * hx) / fine;
+    const fadedChord = streetGlowPathIntegral({ x: cx - 2000, y: baseY, z: cz }, { x: 1, y: 0, z: 0 }, b, { ...NONE, posX: true, negX: true }, far);
+    expect(Math.abs(fadedChord - exactEdge) / exactEdge).toBeLessThanOrEqual(0.05);
+    // Two boxes side by side, 2 m apart (the urban deck inset), with the same colour and weight. Their shared sides
+    // are not outer. A camera moves along +x at the deck height; the level is the sum of both boxes. No step above
+    // 5 % of the peak.
+    const left = testBounds(0, baseY, cz, 160, hz);
+    const right = testBounds(322, baseY, cz, 160, hz);
+    const levelAt = (x: number): number => {
+      const origin = { x, y: baseY, z: cz };
+      const dir = { x: 1, y: 0, z: 0 };
+      return (
+        streetGlowPathIntegral(origin, dir, left, { ...NONE, negX: true, posZ: true, negZ: true }, far)
+        + streetGlowPathIntegral(origin, dir, right, { ...NONE, posX: true, posZ: true, negZ: true }, far)
+      );
+    };
+    const pair: number[] = [];
+    for (let i = 0; i <= 400; i += 1) pair.push(levelAt(-500 + (i * 1100) / 400));
+    const pairPeak = Math.max(...pair);
+    expect(pairPeak).toBeGreaterThan(0);
+    for (let i = 1; i < pair.length; i += 1) {
+      expect(Math.abs(pair[i]! - pair[i - 1]!) / pairPeak).toBeLessThanOrEqual(0.05);
     }
+    // The derived boxes: each box side that meets a neighbour is not outer, and the outer sides of a box are the
+    // sides with no neighbour across them. A side is shared when the other box stands within the neighbour gap.
+    const sharedPairs = boxes.filter((box) => !box.outerSides.posX).length;
+    expect(sharedPairs).toBeGreaterThan(0);
+    const anyOuter = (box: (typeof boxes)[number]): boolean => box.outerSides.posX || box.outerSides.negX || box.outerSides.posZ || box.outerSides.negZ;
+    expect(boxes.some(anyOuter)).toBe(true);
+    expect(boxes.some((box) => !anyOuter(box))).toBe(true);
     // The GLSL carries the same statements.
     for (const expression of STREET_GLOW_KEY_EXPRESSIONS) {
       expect(STREET_GLOW_PATH_GLSL, `GLSL key expression: ${expression}`).toContain(expression);
     }
-    expect(STREET_GLOW_PATH_GLSL).toContain('float streetGlowPathIntegral( vec3 origin, vec3 dir, vec3 boxMin, vec3 boxMax, float tCap ) {');
+    expect(STREET_GLOW_PATH_GLSL).toContain('float streetGlowPathIntegral( vec3 origin, vec3 dir, vec3 boxMin, vec3 boxMax, vec4 outer, float tCap ) {');
     expect(STREET_GLOW_GAIN).toBeGreaterThan(0);
   });
 });

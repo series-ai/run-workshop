@@ -81,7 +81,7 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "75bb73673b9466ea4309ae558132a2549b7d3ceeb50a3e3b99fbcb21c25f636d",
+    "sha256": "b6e5a8510a0bb312f196e6ec62cd6c86d1067d49641f9f775648c688386602e9",
     "byteLength": 110482
   },
   {
@@ -91,8 +91,8 @@
   },
   {
     "path": "src/render/arteryStreams.ts",
-    "sha256": "6a8757ffcff44cc20c2f65e43b1165cdcaeec69a912961cb265ff2e70b9044ce",
-    "byteLength": 21688
+    "sha256": "f690fa752e71267aa6552e01af361dfbe929d587a7fe2073e9420926ce130b1e",
+    "byteLength": 22834
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -176,8 +176,8 @@
   },
   {
     "path": "src/render/districtDetailMesh.ts",
-    "sha256": "ac1b1d12e69a0291058bd4ae900ba33fe50a9d5750da55f7ba78ca45eebec60f",
-    "byteLength": 29552
+    "sha256": "ae167899ac623c93549462c272b56bdf5b3431071e4efcda4a64bbe7ff63dd32",
+    "byteLength": 30291
   },
   {
     "path": "src/render/districtDetailWindow.ts",
@@ -376,13 +376,13 @@
   },
   {
     "path": "src/render/streetGlow.ts",
-    "sha256": "827f8c5d448c5a7893038633d4a749df7e983be7b0ec183c359452e4b26a9dce",
-    "byteLength": 6228
+    "sha256": "7ec97f9e8bfa1d6ea1fe250027f3023b35d084e320a0e04db5d7aad31204ca16",
+    "byteLength": 6672
   },
   {
     "path": "src/render/streetGlowData.ts",
-    "sha256": "84608ec04f6842d6f967075591051db8fc8c972eacfe470700456b9faeb412ab",
-    "byteLength": 9048
+    "sha256": "8a9af9b531f5cb403ba4ee44a4069570eb095d0b7e76b917d44441f033eaa6a4",
+    "byteLength": 14604
   },
   {
     "path": "src/render/structureMaterial.ts",
@@ -646,8 +646,8 @@
   },
   {
     "path": "src/world/districtDetail.ts",
-    "sha256": "28662aea793d44f41a84a33af8657ee0fecabed2f4b9f9bd4815a4104911e8ff",
-    "byteLength": 124463
+    "sha256": "89301d88db59a0f782dead90d7eb646b08fd5b0686eef1b1bc2bc5fcaefbe8df",
+    "byteLength": 126580
   },
   {
     "path": "src/world/districtField.ts",

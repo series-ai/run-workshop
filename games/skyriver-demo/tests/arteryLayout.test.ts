@@ -79,6 +79,8 @@ import {
   ARTERY_STREAM_FADE_S,
   ARTERY_VERTEX_GLSL,
   SkyriverArteryStreams,
+  ARTERY_SIZE_LEVEL_FLOOR,
+  arteryMinimumSizeLevel,
   arteryCoreHalfWidthM,
   arteryCoreScreenWidthPx,
   arteryFarLevel,
@@ -998,6 +1000,35 @@ describe('arteryLayout (T8c rivers of light)', () => {
       expect(pos.p).toBeGreaterThanOrEqual(0);
       expect(pos.p).toBeLessThan(artery.lengthM);
     }
+  });
+});
+
+describe('artery streams: minimum size level (T12h)', () => {
+  // AR-y: a light that the minimum size rule enlarges emits less. Its level is the true half width over the drawn
+  // half width (power 1), with a floor of 0.25. A light that is not enlarged keeps its level of 1.
+  it('AR-y: the level factor is true / drawn for an enlarged light, 1 for a light at its true size, never under 0.25, and the shader has the same rule', () => {
+    const pixelAngle = (62 * Math.PI) / 180 / 900;
+    // Not enlarged: the drawn half width is the true half width (0.8 m) at 500 m, so the factor is 1.
+    expect(arteryMinimumSizeLevel(500, pixelAngle)).toBe(1);
+    // Enlarged: at 2 km the drawn half width is 0.75 * 2000 * pixel angle, and the factor is the ratio.
+    const drawn = arteryCoreHalfWidthM(2000, pixelAngle);
+    expect(drawn).toBeGreaterThan(ARTERY_CORE_WIDTH_M / 2);
+    expect(arteryMinimumSizeLevel(2000, pixelAngle)).toBeCloseTo((ARTERY_CORE_WIDTH_M / 2) / drawn, 12);
+    // Far: the floor holds.
+    expect(arteryMinimumSizeLevel(6000, pixelAngle)).toBe(ARTERY_SIZE_LEVEL_FLOOR);
+    expect(arteryMinimumSizeLevel(20000, pixelAngle)).toBe(ARTERY_SIZE_LEVEL_FLOOR);
+    // The factor never rises with distance, and it stays in [floor, 1].
+    let previous = 1;
+    for (let d = 100; d <= 14000; d += 50) {
+      const level = arteryMinimumSizeLevel(d, pixelAngle);
+      expect(level).toBeGreaterThanOrEqual(ARTERY_SIZE_LEVEL_FLOOR);
+      expect(level).toBeLessThanOrEqual(1);
+      expect(level).toBeLessThanOrEqual(previous + 1e-12);
+      previous = level;
+    }
+    // The shader carries the same rule and the same floor, and it multiplies the intensity by the factor.
+    expect(ARTERY_VERTEX_GLSL).toContain('float sizeLevel = clamp( 0.80 / coreM, 0.25, 1.0 );');
+    expect(ARTERY_VERTEX_GLSL).toContain('vIntensity = seedGain * gain * alpha * farLevel * sizeLevel;');
   });
 });
 

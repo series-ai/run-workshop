@@ -44,6 +44,9 @@ const SHOPFRONT_GLASS_LEVEL = 0.20;
 import { deriveSignAtlasLayout } from './signAtlas';
 import { skyriverDeclareStageRole } from './stageRoles';
 
+// T12h. The level of billboards (kind 3) and roof signs (kind 16) relative to their former level (1.0 and 1.05). Blade signs (2) keep 1.0.
+const SIGN_BOARD_LEVEL_GAIN = 0.7;
+
 export const SKYRIVER_DISTRICT_DETAIL_MESH_NAME = 'skyriver.city.districtDetail';
 
 const SHADE_COUNT = DISTRICT_DETAIL_LOOK.shadeRgb.length;
@@ -195,6 +198,11 @@ void main() {
   // Metres from the face corner. Each component lies in 0 .. faceSize.
   vec2 corner = faceUv + faceSize * 0.5;
   vec2 uvFace = corner / max( faceSize, vec2( 0.01 ) );
+  // T12h. The atlas u runs along local +z on an x face and along local +x on a z face, on both sides of the box.
+  // A viewer in front of a face reads along up x n (n is the outward normal). Where the local u runs against that,
+  // the art is flipped, so the lettering reads the right way from both sides of a sign.
+  float artFlip = axis == 0 ? step( 0.5, vNormalLocal.x ) : ( axis == 2 ? step( vNormalLocal.z, -0.5 ) : 0.0 );
+  vec2 artUv = vec2( mix( uvFace.x, 1.0 - uvFace.x, artFlip ), uvFace.y );
   // Metres from the nearest face edge.
   float edgeM = min( min( corner.x, faceSize.x - corner.x ), min( corner.y, faceSize.y - corner.y ) );
   // Approximate metres per pixel at this fragment.
@@ -237,7 +245,7 @@ void main() {
       emission = detailRowEmission( interior * ( 1.0 - mullion ) + vec3( 0.004, 0.005, 0.006 ) * ( 1.0 - mullion ) );
       if ( vSign.z > vSign.x ) {
         float signBand = smoothstep( 0.79, 0.81, v );
-        vec2 uvBand = vec2( uvFace.x, clamp( ( v - 0.8 ) / 0.18, 0.0, 1.0 ) );
+        vec2 uvBand = vec2( artUv.x, clamp( ( v - 0.8 ) / 0.18, 0.0, 1.0 ) );
         vec2 art = atlasArt( uvBand, vSign );
         vec3 signCol = mix( pal * 0.03, pal * ( 0.36 + 0.14 * art.g ), art.r );
         emission = mix( emission, detailRowEmission( signCol ), signBand );
@@ -251,8 +259,8 @@ void main() {
     base = concrete * 0.6;
     if ( large ) {
       vec3 pal = detailShade( shade );
-      vec2 art = atlasArt( uvFace, vSign );
-      float glow = atlasGlow( uvFace, vSign );
+      vec2 art = atlasArt( artUv, vSign );
+      float glow = atlasGlow( artUv, vSign );
       float on = 1.0 - vDark;
       float caseM = smoothstep( 0.05, 0.07, edgeM );
       float borderM = caseM * ( 1.0 - smoothstep( 0.12, 0.15, edgeM ) );
@@ -269,7 +277,7 @@ void main() {
       face = mix( face, tube * 0.01, vDark );
       vec3 col = mix( caseCol, borderCol, borderM );
       col = mix( col, face, artM );
-      float gain = kind == 16 ? 1.05 : 1.0;
+      float gain = kind == 2 ? 1.0 : ( kind == 16 ? 1.05 : 1.0 ) * ${SIGN_BOARD_LEVEL_GAIN.toFixed(2)};
       emission = detailRowEmission( col * gain );
     }
   } else if ( kind == 1 ) {
@@ -511,7 +519,7 @@ void main() {
 `;
 
 /** The row limit of the largest tier (High). The buffers are allocated for it once. */
-export const SKYRIVER_DETAIL_MAX_CAPACITY = 110000;
+export const SKYRIVER_DETAIL_MAX_CAPACITY = 120000;
 
 export interface SkyriverDistrictDetailMeshOptions {
   readonly seed: number;

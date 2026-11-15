@@ -37,7 +37,7 @@ const SIGN_LAYOUT = deriveSignAtlasLayout();
 // T7s layout: centre 3, size 3, meta 4, lamp 4, sign 4 (atlas rectangle), district 2 (id, dark flag).
 const FLOATS_PER_ROW = DISTRICT_DETAIL_FLOATS.centre + DISTRICT_DETAIL_FLOATS.size + DISTRICT_DETAIL_FLOATS.meta
   + DISTRICT_DETAIL_FLOATS.lamp + DISTRICT_DETAIL_FLOATS.sign + DISTRICT_DETAIL_FLOATS.district;
-const HIGH: DetailTier = { radiusM: 2600, density: 1, capacity: 110000 };
+const HIGH: DetailTier = { radiusM: 2600, density: 1, capacity: 120000 };
 const LOW: DetailTier = { radiusM: 1000, density: 0.25, capacity: 16000 };
 /** The dense district camera: neon-market street (tour stop street-neon-market). */
 const DENSE = { x: -9280, z: -9280 };
@@ -414,7 +414,7 @@ describe('districtDetailWindow (T7 stage 2)', () => {
       { radiusM: 1600, density: 0.55, capacity: 48000 },
       { radiusM: 1900, density: 0.70, capacity: 80000 },
       { radiusM: 2200, density: 0.85, capacity: 93000 },
-      { radiusM: 2600, density: 1.0, capacity: 110000 },
+      { radiusM: 2600, density: 1.0, capacity: 120000 },
     ];
     SKYRIVER_QUALITY_STEPS.forEach((step, i) => {
       expect({ radiusM: step.detailRadiusM, density: step.detailDensity, capacity: step.detailCapacity }).toEqual(expectedSteps[i]);
