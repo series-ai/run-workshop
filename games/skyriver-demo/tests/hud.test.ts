@@ -8,13 +8,18 @@
  * 2. Mode 1 (free flight) displays craft-steering, throttle, and boost controls.
  * 3. Mode badge and help bar flip immediately on mode change.
  * 4. Frame inspector bar displays tick, camera pose, and dispatches pause/step callbacks.
+ * 5. Frame bar shows in flight by default (owner request, 2026-11-14), with a spawn line and Copy link.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { SKYRIVER_FLIGHT_BOUNDS } from '../src/world/flightBounds';
+import { parseSpawnParam } from '../src/world/spawnParam';
 import {
   MODE_LABEL,
   SKYRIVER_MODE_HELP,
+  buildSpawnLinkUrl,
   createSkyriverHud,
+  craftSpawnYawDeg,
   formatModeBadge,
   formatModeHelpDesktop,
   formatModeHelpTouch,
@@ -381,6 +386,262 @@ describe('HUD live DOM flip on mode toggle', () => {
     expect(stepBackClicks).toBe(1);
     expect(stepClicks).toBe(1);
 
+    hud.dispose();
+  });
+});
+
+/* -------------------------------------------------------------------------------------------------
+ * Frame bar default visibility, spawn line, and Copy link (owner request, 2026-11-14).
+ * The frame bar shows in flight by default. The URL parameter framebar=0 hides it in flight.
+ * ------------------------------------------------------------------------------------------------*/
+
+const FRAME_BAR_VISIBLE_CLASS = 'skyriver-hud__frame-bar--visible';
+const RUNNING_STATE: SkyriverHudState = {
+  mode: 1,
+  speed: 25,
+  boosting: false,
+  boostT: 0,
+  boostCapacity: 3,
+  paused: false,
+  tick: 10,
+  alpha: 0,
+};
+/** Craft at x 1234.56, y 789.04, z -4321.5. Heading 0.25 turns is +X (90 degrees). */
+const CRAFT_POSE = { x: 1234.56, y: 789.04, z: -4321.5, yawTurns: 0.25 };
+const CRAFT_SPAWN_TEXT = 'spawn 1234.6,789.0,-4321.5,90';
+
+function mockRoot(): { root: HTMLElement; rootNode: MockNode } {
+  const doc = new MockDocument();
+  const root = doc.createElement('div') as unknown as HTMLElement;
+  Object.assign(root, { ownerDocument: doc });
+  return { root, rootNode: root as unknown as MockNode };
+}
+
+function requireNode(rootNode: MockNode, selector: string): MockNode {
+  const node = rootNode.querySelector(selector);
+  if (node === null) throw new Error(`missing node ${selector}`);
+  return node;
+}
+
+function frameBarVisible(rootNode: MockNode): boolean {
+  return requireNode(rootNode, '.skyriver-hud__frame-bar').classList.contains(FRAME_BAR_VISIBLE_CLASS);
+}
+
+function spawnLineText(rootNode: MockNode): string {
+  return requireNode(rootNode, '.skyriver-hud__frame-spawn').textContent;
+}
+
+/** Lets the copy promise chain and its handlers run. */
+function flushPromises(): Promise<void> {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+describe('frame bar visibility (owner request, 2026-11-14)', () => {
+  it('FB-a: shows the frame bar in running flight with default options', () => {
+    const { root, rootNode } = mockRoot();
+    const hud = createSkyriverHud({
+      root,
+      onModeTap: () => {},
+      onBoostDown: () => {},
+      onBoostUp: () => {},
+    });
+    hud.update(RUNNING_STATE);
+    expect(frameBarVisible(rootNode)).toBe(true);
+    hud.dispose();
+  });
+
+  // FB-g (planner): the touch preset keeps the frame bar off in flight, so that it cannot push the
+  // speed and boost readouts under the touch help panel. Pause and the debug line still show it.
+  it('FB-g: the touch preset hides the frame bar in running flight, and a preset change applies at once', () => {
+    const { root, rootNode } = mockRoot();
+    const hud = createSkyriverHud({
+      root,
+      initialPreset: 'touch',
+      onModeTap: () => {},
+      onBoostDown: () => {},
+      onBoostUp: () => {},
+    });
+    hud.update(RUNNING_STATE);
+    expect(frameBarVisible(rootNode)).toBe(false);
+    hud.update({ ...RUNNING_STATE, paused: true });
+    expect(frameBarVisible(rootNode)).toBe(true);
+    hud.update(RUNNING_STATE);
+    expect(frameBarVisible(rootNode)).toBe(false);
+    hud.setControlPreset('mouse');
+    expect(frameBarVisible(rootNode)).toBe(true);
+    hud.setControlPreset('touch');
+    expect(frameBarVisible(rootNode)).toBe(false);
+    hud.dispose();
+  });
+
+  it('FB-b: with framebar=0 it hides in running flight, shows while paused, and shows with the debug line on', () => {
+    const { root, rootNode } = mockRoot();
+    const hud = createSkyriverHud({
+      root,
+      frameBar: false,
+      onModeTap: () => {},
+      onBoostDown: () => {},
+      onBoostUp: () => {},
+    });
+    hud.update(RUNNING_STATE);
+    expect(frameBarVisible(rootNode)).toBe(false);
+
+    hud.update({ ...RUNNING_STATE, paused: true });
+    expect(frameBarVisible(rootNode)).toBe(true);
+
+    hud.update(RUNNING_STATE);
+    expect(frameBarVisible(rootNode)).toBe(false);
+
+    expect(hud.toggleDebug()).toBe(true);
+    expect(frameBarVisible(rootNode)).toBe(true);
+    expect(hud.toggleDebug()).toBe(false);
+    expect(frameBarVisible(rootNode)).toBe(false);
+    hud.dispose();
+  });
+
+  it('FB-c: toggling the debug line off with default options leaves the frame bar visible', () => {
+    const { root, rootNode } = mockRoot();
+    const hud = createSkyriverHud({
+      root,
+      onModeTap: () => {},
+      onBoostDown: () => {},
+      onBoostUp: () => {},
+    });
+    hud.update(RUNNING_STATE);
+    expect(hud.toggleDebug()).toBe(true);
+    expect(hud.toggleDebug()).toBe(false);
+    expect(frameBarVisible(rootNode)).toBe(true);
+    hud.dispose();
+  });
+});
+
+describe('frame bar spawn line (owner request, 2026-11-14)', () => {
+  it('FB-d: gives the craft pose in ?spawn= format, with the yaw convention of spawnParam.ts', () => {
+    const { root, rootNode } = mockRoot();
+    const hud = createSkyriverHud({
+      root,
+      onModeTap: () => {},
+      onBoostDown: () => {},
+      onBoostUp: () => {},
+    });
+
+    hud.update({ ...RUNNING_STATE, craftPose: CRAFT_POSE });
+    expect(spawnLineText(rootNode)).toBe(CRAFT_SPAWN_TEXT);
+
+    // Heading of -Z is 0.5 turns. The HUD writes 180. The parser also accepts -180 for this heading.
+    hud.update({ ...RUNNING_STATE, craftPose: { ...CRAFT_POSE, yawTurns: 0.5 } });
+    expect(spawnLineText(rootNode)).toBe('spawn 1234.6,789.0,-4321.5,180');
+
+    // Heading of +Z is 0 turns.
+    hud.update({ ...RUNNING_STATE, craftPose: { ...CRAFT_POSE, yawTurns: 0 } });
+    expect(spawnLineText(rootNode)).toBe('spawn 1234.6,789.0,-4321.5,0');
+
+    // Heading of -X is -0.25 turns, which is -90 degrees.
+    expect(craftSpawnYawDeg(-0.25)).toBe(-90);
+    hud.dispose();
+  });
+
+  it('FB-e: the shown spawn value parses with parseSpawnParam to the shown numbers', () => {
+    const b = SKYRIVER_FLIGHT_BOUNDS;
+    const inside = CRAFT_POSE.x >= b.minX && CRAFT_POSE.x <= b.maxX
+      && CRAFT_POSE.y >= b.minY && CRAFT_POSE.y <= b.maxY
+      && CRAFT_POSE.z >= b.minZ && CRAFT_POSE.z <= b.maxZ;
+    expect(inside).toBe(true);
+
+    const { root, rootNode } = mockRoot();
+    const hud = createSkyriverHud({
+      root,
+      onModeTap: () => {},
+      onBoostDown: () => {},
+      onBoostUp: () => {},
+    });
+    hud.update({ ...RUNNING_STATE, craftPose: CRAFT_POSE });
+    const value = spawnLineText(rootNode).slice('spawn '.length);
+    expect(value).toBe('1234.6,789.0,-4321.5,90');
+
+    const parsed = parseSpawnParam(value, 'freefly');
+    expect(parsed).toEqual({ x: 1234.6, y: 789, z: -4321.5, yawDeg: 90 });
+    hud.dispose();
+  });
+});
+
+describe('Copy link (owner request, 2026-11-14)', () => {
+  const PAGE_HREF = 'http://localhost:4381/skyriver/index.html?tier=high&mode=autopilot&spawn=0,0,0,0&debug=1#pane';
+
+  it('FB-f: the URL builder sets mode and spawn, keeps tier, and drops the hash', () => {
+    const url = new URL(buildSpawnLinkUrl(PAGE_HREF, '1234.6,789.0,-4321.5,90'));
+    expect(url.origin + url.pathname).toBe('http://localhost:4381/skyriver/index.html');
+    expect(url.searchParams.get('mode')).toBe('freefly');
+    expect(url.searchParams.get('spawn')).toBe('1234.6,789.0,-4321.5,90');
+    expect(url.searchParams.getAll('spawn')).toHaveLength(1);
+    expect(url.searchParams.get('tier')).toBe('high');
+    expect(url.searchParams.get('debug')).toBe('1');
+    expect(url.hash).toBe('');
+  });
+
+  it('FB-f: a click writes the URL with the shown spawn value and shows Copied', async () => {
+    const { root, rootNode } = mockRoot();
+    const written: string[] = [];
+    const hud = createSkyriverHud({
+      root,
+      currentHref: () => PAGE_HREF,
+      writeClipboard: (text: string) => { written.push(text); return Promise.resolve(); },
+      onModeTap: () => {},
+      onBoostDown: () => {},
+      onBoostUp: () => {},
+    });
+    hud.update({ ...RUNNING_STATE, craftPose: CRAFT_POSE });
+    requireNode(rootNode, '.skyriver-hud__copy-link-btn').dispatchEvent('click');
+    await flushPromises();
+
+    expect(written).toHaveLength(1);
+    const url = new URL(written[0]!);
+    expect(url.searchParams.get('mode')).toBe('freefly');
+    expect(url.searchParams.get('spawn')).toBe(spawnLineText(rootNode).slice('spawn '.length));
+    expect(url.searchParams.get('tier')).toBe('high');
+    expect(requireNode(rootNode, '.skyriver-hud__copy-link-btn').textContent).toBe('Copied');
+    hud.dispose();
+  });
+
+  it('FB-f: a rejected clipboard write shows Copy failed and logs the cause', async () => {
+    const { root, rootNode } = mockRoot();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const hud = createSkyriverHud({
+      root,
+      currentHref: () => PAGE_HREF,
+      writeClipboard: () => Promise.reject(new Error('clipboard denied')),
+      onModeTap: () => {},
+      onBoostDown: () => {},
+      onBoostUp: () => {},
+    });
+    hud.update({ ...RUNNING_STATE, craftPose: CRAFT_POSE });
+    requireNode(rootNode, '.skyriver-hud__copy-link-btn').dispatchEvent('click');
+    await flushPromises();
+
+    expect(requireNode(rootNode, '.skyriver-hud__copy-link-btn').textContent).toBe('Copy failed');
+    expect(logged).toHaveBeenCalledTimes(1);
+    logged.mockRestore();
+    hud.dispose();
+  });
+
+  it('FB-f: a click before any craft pose shows Copy failed, not an empty copy', async () => {
+    const { root, rootNode } = mockRoot();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const written: string[] = [];
+    const hud = createSkyriverHud({
+      root,
+      currentHref: () => PAGE_HREF,
+      writeClipboard: (text: string) => { written.push(text); return Promise.resolve(); },
+      onModeTap: () => {},
+      onBoostDown: () => {},
+      onBoostUp: () => {},
+    });
+    requireNode(rootNode, '.skyriver-hud__copy-link-btn').dispatchEvent('click');
+    await flushPromises();
+
+    expect(written).toHaveLength(0);
+    expect(requireNode(rootNode, '.skyriver-hud__copy-link-btn').textContent).toBe('Copy failed');
+    logged.mockRestore();
     hud.dispose();
   });
 });

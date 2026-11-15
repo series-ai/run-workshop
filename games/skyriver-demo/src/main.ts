@@ -849,6 +849,8 @@ export interface SkyriverAppOptions {
   readonly controls?: ControlPreset;
   readonly tier?: SkyriverQualityTier;
   readonly debug?: boolean;
+  /** False hides the frame bar in flight (`?framebar=0`). It still shows while paused or with debug on. */
+  readonly frameBar?: boolean;
   readonly impostors?: number;
   readonly bootAnchorMs?: number;
   readonly onFirstFrameSubmitted?: (firstFrameMs: number) => void;
@@ -1082,6 +1084,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
   const hud = createSkyriverHud({
     root,
     debug: options.debug === true,
+    frameBar: options.frameBar !== false,
     initialMode: startMode === 'freefly' ? 1 : 0,
     initialPreset: controlsPreset,
     initialAudioMuted: audio.muted,
@@ -1764,6 +1767,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
         targetZ: poseScratch.target.z,
         fov: scene.camera.fov,
       },
+      craftPose: { x: lastPresentedPose.x, y: lastPresentedPose.y, z: lastPresentedPose.z, yawTurns: lastPresentedPose.yaw },
       navigation: lastNavigationState,
     });
   }
@@ -2196,6 +2200,7 @@ export function createSkyriverApp(options: SkyriverAppOptions): SkyriverApp {
               targetZ: poseScratch.target.z,
               fov: scene.camera.fov,
             },
+            craftPose: { x: presented.x, y: presented.y, z: presented.z, yawTurns: presented.yaw },
             navigation: lastNavigationState,
           });
           if (timingEnabled) {
@@ -2605,6 +2610,7 @@ function bootWithBoundary(
           ? 'legacy'
           : undefined,
       debug: params.get('debug') === '1',
+      frameBar: params.get('framebar') !== '0',
       tier: initialDecision.tier,
       bootAnchorMs: options?.bootAnchorMs,
       onFirstFrameSubmitted: (firstFrameMs: number): void => {

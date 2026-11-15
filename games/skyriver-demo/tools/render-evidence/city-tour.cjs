@@ -232,6 +232,8 @@ function shareAbove(values, limit) {
 function stopUrl(base, tier, stop) {
   const url = new URL(base);
   url.searchParams.set('frametime', '1');
+  // The frame bar shows in flight by default. Hide it so the stop pictures match earlier runs.
+  url.searchParams.set('framebar', '0');
   if (stop.spawn !== null) {
     url.searchParams.set('mode', 'freefly');
     url.searchParams.set('spawn', stop.spawn.join(','));

@@ -3,8 +3,16 @@
  *
  * This module builds the HUD with document.createElement and one injected style tag.
  * It uses zero external images, fonts, or frameworks.
- * The diagnostic debug panel and frame bar stay hidden during normal flight.
- * Press F3 or use ?debug=1 to show diagnostics, or press P to pause and inspect frames.
+ *
+ * The frame bar shows in normal flight and free flight by default (owner request, 2026-11-14).
+ * It has three lines: the tick, the camera pose, and the craft spawn line. The spawn line is the
+ * `?spawn=` value for the craft pose, so a reported place can be opened again. The URL parameter
+ * framebar=0 hides it in flight. The touch preset also hides it in flight. It still shows while paused,
+ * and while the debug line is on.
+ * The Copy link button copies a free-flight URL that starts at the spawn line.
+ *
+ * The debug line (tier, fps, draw calls) stays hidden until F3, Backquote, or ?debug=1 turns it on.
+ * Press P to pause and inspect frames.
  */
 import type { SkyriverHudEvent } from '../sim/session';
 import type { SkyriverMode } from '../sim/systems';
@@ -101,7 +109,8 @@ const HUD_CSS = `
   border: 1px solid rgba(150, 180, 220, 0.45);
   border-radius: 4px;
   background: rgba(6, 12, 22, 0.86);
-  pointer-events: auto;
+  /* The bar passes clicks to the canvas. Only the buttons and the two text lines take them. */
+  pointer-events: none;
 }
 .skyriver-hud__frame-bar--visible {
   display: flex;
@@ -118,13 +127,19 @@ const HUD_CSS = `
   color: #eaf1fb;
   min-width: 96px;
 }
-.skyriver-hud__frame-pose {
+.skyriver-hud__frame-pose,
+.skyriver-hud__frame-spawn {
   font-size: 10px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   color: #9fb3cc;
   text-transform: none;
   white-space: nowrap;
+  /* The two text lines can be selected and copied. They are the only frame bar parts that take the mouse. */
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
 }
 .skyriver-hud__frame-btn {
   pointer-events: auto;
@@ -431,6 +446,12 @@ const HUD_CSS = `
 }
 @media (max-width: 520px) {
   .skyriver-hud__speed { font-size: 22px; }
+  .skyriver-hud__frame-bar { box-sizing: border-box; max-width: calc(100vw - 24px); }
+  .skyriver-hud__frame-top { flex-wrap: wrap; gap: 6px; }
+  .skyriver-hud__frame-num { min-width: 0; font-size: 11px; }
+  .skyriver-hud__frame-pose,
+  .skyriver-hud__frame-spawn { font-size: 9px; }
+  .skyriver-hud__frame-btn { font-size: 10px; padding: 3px 6px; }
 }
 .skyriver-hud__hint--controller, .skyriver-hud__hint--keys {
   top: auto;
@@ -455,6 +476,18 @@ export interface SkyriverHudFramePose {
   readonly targetY: number;
   readonly targetZ: number;
   readonly fov: number;
+}
+
+/**
+ * The craft pose for the frame bar spawn line. It comes from the same presented pose as the
+ * navigation state. Metres for x, y, z. The heading is in turns.
+ */
+export interface SkyriverHudCraftPose {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** Heading in turns (one turn is 360 degrees). 0 points along +Z. Positive turns toward +X. */
+  readonly yawTurns: number;
 }
 
 /** Live open-city navigation, district, stratum, and discovery telemetry. */
@@ -509,6 +542,8 @@ export interface SkyriverHudState {
   readonly frame?: number;
   /** Camera position, target, and field of view for exact screenshot reproduction. */
   readonly cameraPose?: SkyriverHudFramePose;
+  /** Craft position and heading, shown as the `spawn` line of the frame bar. */
+  readonly craftPose?: SkyriverHudCraftPose;
   /** Open-city spatial navigation, compass, and discovery state. */
   readonly navigation?: SkyriverHudNavigationState;
 }
@@ -533,6 +568,12 @@ export interface SkyriverHudOptions {
   readonly root: HTMLElement;
   /** Start with the debug line visible. */
   readonly debug?: boolean;
+  /** Show the frame bar in normal flight. Default true. main.ts passes false for ?framebar=0. */
+  readonly frameBar?: boolean;
+  /** Writes the Copy link text to the clipboard. Default is navigator.clipboard.writeText. */
+  readonly writeClipboard?: (text: string) => Promise<void>;
+  /** The page URL that Copy link starts from. Default is the window location. */
+  readonly currentHref?: () => string;
   /** Starting flight mode (0 = autopilot, 1 = free flight). */
   readonly initialMode?: SkyriverMode;
   readonly initialPreset?: ControlPreset;
@@ -748,6 +789,57 @@ export function formatModeToggleHint(mode: SkyriverMode): string {
   return (SKYRIVER_MODE_HELP[mode] ?? SKYRIVER_MODE_HELP[0]).toggleHint;
 }
 
+/** How long the Copy link result text stays on the button, in milliseconds. */
+const COPY_RESULT_MS = 2000;
+const POSE_AXIS_NAMES = ['x', 'y', 'z'] as const;
+
+/**
+ * The ?spawn= yaw in whole degrees, in the range (-180, 180]. The input is a heading in turns. 0
+ * points along +Z and positive turns point toward +X. A heading of 180 degrees returns 180.
+ */
+export function craftSpawnYawDeg(yawTurns: number): number {
+  if (!Number.isFinite(yawTurns)) {
+    throw new Error(`SKYRIVER_HUD_POSE_INVALID: yawTurns=${yawTurns} is not finite`);
+  }
+  const wrapped = (((yawTurns * 360) % 360) + 360) % 360;
+  const signed = wrapped > 180 ? wrapped - 360 : wrapped;
+  return Math.round(signed);
+}
+
+/**
+ * The value after `spawn ` in the frame bar, and the value for ?spawn=x,y,z,yawDeg. x, y, and z
+ * have one decimal. The yaw is in whole degrees. A value that is not finite throws, so a bad pose
+ * is loud and never shows as NaN.
+ */
+export function formatSpawnValue(pose: SkyriverHudCraftPose): string {
+  const coords = [pose.x, pose.y, pose.z].map((value, index) => {
+    if (!Number.isFinite(value)) {
+      throw new Error(`SKYRIVER_HUD_POSE_INVALID: ${POSE_AXIS_NAMES[index]}=${value} is not finite`);
+    }
+    const text = value.toFixed(1);
+    return text === '-0.0' ? '0.0' : text;
+  });
+  return `${coords[0]},${coords[1]},${coords[2]},${craftSpawnYawDeg(pose.yawTurns)}`;
+}
+
+/**
+ * The Copy link URL. It keeps the origin, the path, and the other query parameters. It sets
+ * mode=freefly and spawn=<spawnValue>, and it drops any older spawn or mode value and any hash.
+ */
+export function buildSpawnLinkUrl(href: string, spawnValue: string): string {
+  const url = new URL(href);
+  const params = new URLSearchParams(url.search);
+  params.delete('spawn');
+  params.delete('mode');
+  params.set('mode', 'freefly');
+  params.set('spawn', spawnValue);
+  return `${url.origin}${url.pathname}?${params.toString()}`;
+}
+
+function defaultWriteClipboard(text: string): Promise<void> {
+  return navigator.clipboard.writeText(text);
+}
+
 function installStyle(doc: Document): void {
   if (doc.getElementById(HUD_STYLE_ID) !== null) return;
   const style = doc.createElement('style');
@@ -790,13 +882,16 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   const frameNum = element(doc, 'span', 'skyriver-hud__frame-num', 'TICK 0.00');
   const pauseBtn = element(doc, 'button', 'skyriver-hud__frame-btn skyriver-hud__pause-btn', 'Pause (P)');
   pauseBtn.type = 'button';
+  const copyLinkBtn = element(doc, 'button', 'skyriver-hud__frame-btn skyriver-hud__copy-link-btn', 'Copy link');
+  copyLinkBtn.type = 'button';
   const stepBackBtn = element(doc, 'button', 'skyriver-hud__frame-btn skyriver-hud__step-back-btn', 'Back (,)');
   stepBackBtn.type = 'button';
   const stepBtn = element(doc, 'button', 'skyriver-hud__frame-btn skyriver-hud__step-btn', 'Step (.)');
   stepBtn.type = 'button';
-  frameTop.append(frameNum, pauseBtn, stepBackBtn, stepBtn);
+  frameTop.append(frameNum, pauseBtn, copyLinkBtn, stepBackBtn, stepBtn);
   const framePose = element(doc, 'div', 'skyriver-hud__frame-pose', '');
-  frameBar.append(frameTop, framePose);
+  const frameSpawn = element(doc, 'div', 'skyriver-hud__frame-spawn', '');
+  frameBar.append(frameTop, framePose, frameSpawn);
 
   const speed = element(doc, 'div', 'skyriver-hud__speed');
   const speedValue = doc.createElement('b');
@@ -900,6 +995,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   function setControlPreset(next: ControlPreset): void {
     preset = next;
     renderPresetControls();
+    syncFrameBarVisibility();
     explicitHelp = null;
     presetButton.textContent = presetLabel(preset);
     presetButton.ariaLabel = `Controls: ${presetButton.textContent}. Change preset`;
@@ -951,6 +1047,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   }
 
   pauseBtn.addEventListener('click', onPauseClick);
+  copyLinkBtn.addEventListener('click', onCopyLinkClick);
   stepBackBtn.addEventListener('click', onStepBackClick);
   stepBtn.addEventListener('click', onStepClick);
   audioBtn.addEventListener('click', onAudioClick);
@@ -998,6 +1095,10 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   let lastFrameBarVisible = false;
   let lastFrameNumText = '';
   let lastFramePoseText = '';
+  let lastFrameSpawnText = '';
+  /** The last spawn value, read by Copy link. Null until the first craft pose arrives. */
+  let lastSpawnValue: string | null = null;
+  let copyResetTimer: number | null = null;
   let lastNavVisible = false;
   let lastCompassText = '';
   let lastTelemetryText = '';
@@ -1005,14 +1106,52 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
   let lastDebugText = '';
   let lastFpsText = '';
 
+  // The frame bar shows in flight unless framebar=0. It always shows while paused or with the debug line on.
+  const frameBarInFlight = options.frameBar !== false;
   function syncFrameBarVisibility(): void {
-    const visible = debugVisible || lastPaused === true;
+    // The touch preset keeps the bar off in flight: on a narrow screen it pushes the speed and boost
+    // readouts under the touch help panel.
+    const visible = (frameBarInFlight && preset !== 'touch') || debugVisible || lastPaused === true;
     if (visible !== lastFrameBarVisible) {
       lastFrameBarVisible = visible;
       frameBar.classList.toggle('skyriver-hud__frame-bar--visible', visible);
     }
   }
   syncFrameBarVisibility();
+
+  function showCopyResult(text: string): void {
+    copyLinkBtn.textContent = text;
+    if (copyResetTimer !== null) clearTimeout(copyResetTimer);
+    copyResetTimer = setTimeout(() => {
+      copyLinkBtn.textContent = 'Copy link';
+      copyResetTimer = null;
+    }, COPY_RESULT_MS) as unknown as number;
+  }
+
+  function onCopyLinkClick(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const spawnValue = lastSpawnValue;
+    const readHref = options.currentHref ?? (() => {
+      const view = doc.defaultView;
+      if (view === null) throw new Error('SKYRIVER_HUD_NO_WINDOW: cannot read the page URL');
+      return view.location.href;
+    });
+    const writeClipboard = options.writeClipboard ?? defaultWriteClipboard;
+    // Any failure below shows Copy failed and logs the cause. Nothing fails silently.
+    Promise.resolve()
+      .then(() => {
+        if (spawnValue === null) throw new Error('SKYRIVER_HUD_NO_POSE: no craft pose yet, nothing to copy');
+        return writeClipboard(buildSpawnLinkUrl(readHref(), spawnValue));
+      })
+      .then(
+        () => showCopyResult('Copied'),
+        (error: unknown) => {
+          console.error('[skyriver] Copy link failed:', error);
+          showCopyResult('Copy failed');
+        },
+      );
+  }
 
   function onModeClick(event: MouseEvent): void {
     event.preventDefault();
@@ -1126,6 +1265,16 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
         if (poseText !== lastFramePoseText) {
           lastFramePoseText = poseText;
           framePose.textContent = poseText;
+        }
+      }
+
+      if (state.craftPose !== undefined) {
+        const spawnValue = formatSpawnValue(state.craftPose);
+        lastSpawnValue = spawnValue;
+        const spawnText = `spawn ${spawnValue}`;
+        if (spawnText !== lastFrameSpawnText) {
+          lastFrameSpawnText = spawnText;
+          frameSpawn.textContent = spawnText;
         }
       }
 
@@ -1256,6 +1405,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
     dispose(): void {
       if (flashTimer !== null) clearTimeout(flashTimer);
       if (calloutTimer !== null) clearTimeout(calloutTimer);
+      if (copyResetTimer !== null) clearTimeout(copyResetTimer);
       if (hintTimer !== null && doc.defaultView != null) {
         doc.defaultView.clearTimeout(hintTimer);
       }
@@ -1265,6 +1415,7 @@ export function createSkyriverHud(options: SkyriverHudOptions): SkyriverHud {
       modeButton.removeEventListener('click', onModeClick);
       presetButton.removeEventListener('click', onPresetClick);
       pauseBtn.removeEventListener('click', onPauseClick);
+      copyLinkBtn.removeEventListener('click', onCopyLinkClick);
       stepBackBtn.removeEventListener('click', onStepBackClick);
       stepBtn.removeEventListener('click', onStepClick);
       audioBtn.removeEventListener('click', onAudioClick);

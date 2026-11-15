@@ -272,7 +272,8 @@ describe('Open-city sandbox upgrades', () => {
       onBoostUp: () => {},
     });
     const frameBar = root.querySelector('.skyriver-hud__frame-bar');
-    expect(frameBar.classList.contains('skyriver-hud__frame-bar--visible')).toBe(false);
+    // Owner request, 2026-11-14: the frame bar shows in normal flight by default. It was hidden before.
+    expect(frameBar.classList.contains('skyriver-hud__frame-bar--visible')).toBe(true);
     hud.update({
       mode: 1,
       speed: 65,
