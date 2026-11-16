@@ -13,7 +13,8 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 // Re-recorded at T12g (street glow and ground tint, on c2909f26): the street albedo now uses neutral asphalt, the deck
 // side faces are dark concrete, and the shared volume density text gained the smog height rule. All are tower shader text
 // outside the approved blocks. Superseded: 4ffd414dc0....
-const saved = '6d915b5103705f295c660d8d5bf98dfb7098b4bcffecc555ed21d5428030428c';
+// Re-recorded at t12i (urban deck top: neutral street tint; no material chroma, family gain or material gain on the deck top; no chroma rotation). Superseded towerFragment: 6d915b5103....
+const saved = 'c2934e839306f1f1ac8d1f6f6a941df847507efdc3f2b9612cb56af6096e749a';
 
 describe('frame edge shader history', () => {
   it('pins the added receipt without a historical fixture change', () => {

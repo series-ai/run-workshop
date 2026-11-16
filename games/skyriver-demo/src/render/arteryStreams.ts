@@ -78,6 +78,13 @@ export const ARTERY_STREAM_GAIN = 0.20;
  * keeps its light: a square law would make it vanish.
  */
 export const ARTERY_SIZE_LEVEL_FLOOR = 0.25;
+/**
+ * T12i. The size rule lowers a light only when the camera looks along its travel direction, where many cars
+ * of one lane fall on the same pixels. The weight is 0 at the lower value and 1 at the upper value of
+ * |cos| between the view direction to the car and its travel direction. Across the travel direction the
+ * level is the level without the rule.
+ */
+export const ARTERY_ALONG_BAND: readonly [number, number] = Object.freeze([0.80, 0.97]);
 /** Far level: 1 up to the knee, then it falls to the floor at the far knee. */
 export const ARTERY_FAR_KNEE_M: readonly [number, number] = Object.freeze([3000, 6000]);
 export const ARTERY_FAR_FLOOR = 0.35;
@@ -131,6 +138,19 @@ export function arteryMinimumSizeLevel(distanceM: number, pixelAngleRad: number)
   const trueHalfM = ARTERY_CORE_WIDTH_M / 2;
   const drawnHalfM = arteryCoreHalfWidthM(distanceM, pixelAngleRad);
   return Math.min(1, Math.max(ARTERY_SIZE_LEVEL_FLOOR, trueHalfM / drawnHalfM));
+}
+
+/** T12i. Weight of the size rule, 0 across the travel direction and 1 along it. The twin of `alongWeight`. */
+export function arteryAlongWeight(absFacing: number): number {
+  return smoothstep01(ARTERY_ALONG_BAND[0], ARTERY_ALONG_BAND[1], absFacing);
+}
+
+/**
+ * T12i. The level factor of a light with the weight of the size rule: 1 + (factor - 1) × weight. It is 1 for a
+ * view across the travel direction. The twin of `sizeLevel` in ARTERY_VERTEX_GLSL.
+ */
+export function arteryStreamSizeLevel(distanceM: number, pixelAngleRad: number, absFacing: number): number {
+  return 1 + (arteryMinimumSizeLevel(distanceM, pixelAngleRad) - 1) * arteryAlongWeight(absFacing);
 }
 
 /** Far level, 0 to 1, at one camera distance. The TypeScript twin of ARTERY_FAR_RULE_GLSL. */
@@ -211,7 +231,10 @@ void main() {
   float coreM = max( ${(ARTERY_CORE_WIDTH_M / 2).toFixed(2)}, ${(ARTERY_CORE_MIN_PX / 2).toFixed(2)} * depth * uCssPixelAngle );
   float haloM = ${ARTERY_HALO_RATIO.toFixed(1)} * coreM;
   // T12h. A light the minimum size rule enlarges emits its level times the true over the drawn size, with a floor.
-  float sizeLevel = clamp( ${(ARTERY_CORE_WIDTH_M / 2).toFixed(2)} / coreM, ${ARTERY_SIZE_LEVEL_FLOOR.toFixed(2)}, 1.0 );
+  // T12i. The rule applies with a weight: 1 when the camera looks along the travel direction, 0 across it.
+  float alongWeight = smoothstep( ${ARTERY_ALONG_BAND[0].toFixed(2)}, ${ARTERY_ALONG_BAND[1].toFixed(2)}, abs( facing ) );
+  float sizeRatio = clamp( ${(ARTERY_CORE_WIDTH_M / 2).toFixed(2)} / coreM, ${ARTERY_SIZE_LEVEL_FLOOR.toFixed(2)}, 1.0 );
+  float sizeLevel = mix( 1.0, sizeRatio, alongWeight );
 
   // Billboard: the plane through the light faces the camera, and its axes are the view axes. The light is
   // round in this plane. The trail is the travel direction seen on screen, so it fades when its length

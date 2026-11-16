@@ -80,7 +80,9 @@ import {
   ARTERY_VERTEX_GLSL,
   SkyriverArteryStreams,
   ARTERY_SIZE_LEVEL_FLOOR,
+  arteryAlongWeight,
   arteryMinimumSizeLevel,
+  arteryStreamSizeLevel,
   arteryCoreHalfWidthM,
   arteryCoreScreenWidthPx,
   arteryFarLevel,
@@ -1027,8 +1029,35 @@ describe('artery streams: minimum size level (T12h)', () => {
       previous = level;
     }
     // The shader carries the same rule and the same floor, and it multiplies the intensity by the factor.
-    expect(ARTERY_VERTEX_GLSL).toContain('float sizeLevel = clamp( 0.80 / coreM, 0.25, 1.0 );');
+    expect(ARTERY_VERTEX_GLSL).toContain('float sizeRatio = clamp( 0.80 / coreM, 0.25, 1.0 );');
+    expect(ARTERY_VERTEX_GLSL).toContain('float sizeLevel = mix( 1.0, sizeRatio, alongWeight );');
     expect(ARTERY_VERTEX_GLSL).toContain('vIntensity = seedGain * gain * alpha * farLevel * sizeLevel;');
+  });
+
+  // AR-z (T12i): the size rule has a weight of the view along the travel direction. The weight is 0 at |cos| 0.7
+  // and 1 at 0.99. Across the travel direction the level equals the level without the rule (1), at any distance.
+  it('AR-z: the along-view weight is 0 at |cos| 0.7 and 1 at 0.99; the level of a light at a cross view is 1; the shader holds the weight', () => {
+    const pixelAngle = (62 * Math.PI) / 180 / 900;
+    expect(arteryAlongWeight(0.7)).toBe(0);
+    expect(arteryAlongWeight(0.99)).toBe(1);
+    expect(arteryAlongWeight(0)).toBe(0);
+    // A far, enlarged light (2 km) across the travel direction keeps its level of 1.
+    expect(arteryStreamSizeLevel(2000, pixelAngle, 0.7)).toBe(1);
+    expect(arteryStreamSizeLevel(6000, pixelAngle, 0.3)).toBe(1);
+    // Along the travel direction the full rule applies.
+    expect(arteryStreamSizeLevel(2000, pixelAngle, 0.99)).toBeCloseTo(arteryMinimumSizeLevel(2000, pixelAngle), 12);
+    expect(arteryStreamSizeLevel(6000, pixelAngle, 0.99)).toBe(ARTERY_SIZE_LEVEL_FLOOR);
+    // The weight rises from 0 to 1 over the band, and the level stays in [floor, 1].
+    let previousWeight = -1;
+    for (let c = 0.7; c <= 0.99 + 1e-9; c += 0.005) {
+      const w = arteryAlongWeight(c);
+      expect(w).toBeGreaterThanOrEqual(previousWeight - 1e-12);
+      previousWeight = w;
+      const level = arteryStreamSizeLevel(6000, pixelAngle, c);
+      expect(level).toBeGreaterThanOrEqual(ARTERY_SIZE_LEVEL_FLOOR - 1e-12);
+      expect(level).toBeLessThanOrEqual(1);
+    }
+    expect(ARTERY_VERTEX_GLSL).toContain('float alongWeight = smoothstep( 0.80, 0.97, abs( facing ) );');
   });
 });
 

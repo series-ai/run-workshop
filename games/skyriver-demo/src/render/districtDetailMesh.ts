@@ -40,7 +40,7 @@ import {
  * The linear level of a shopfront interior, before the shelves and the floor band. The T7u value was set by
  * the glass measurement in the evidence folder (display luminance of the glass mean, 0.10 to 0.22).
  */
-const SHOPFRONT_GLASS_LEVEL = 0.20;
+const SHOPFRONT_GLASS_LEVEL = 0.04;
 import { deriveSignAtlasLayout } from './signAtlas';
 import { skyriverDeclareStageRole } from './stageRoles';
 
@@ -68,6 +68,7 @@ varying vec4 vLamp;
 varying vec4 vSign;
 varying float vDistrict;
 varying float vDark;
+varying float vThinCover;
 
 uniform float uDrawingH;
 
@@ -90,12 +91,28 @@ vec3 thinGrownSize( vec3 size, vec4 viewCentre, float kindIndex ) {
   return size * mix( vec3( 1.0 ), vec3( grow ), thinAxes );
 }
 
+/**
+ * T12i. The share of a thin lit row's true light that its grown box holds. A row grown to 1.2 px emits its level times
+ * (true width / grown width), so the light of a far row fades to its average and does not stack into a sharp line.
+ * It is 1 when the row is not grown.
+ */
+float thinCoverage( vec3 size, vec4 viewCentre, float kindIndex ) {
+  bool thinLit = kindIndex > 22.5 && ( abs( kindIndex - 23.0 ) < 0.5 || abs( kindIndex - 24.0 ) < 0.5
+    || abs( kindIndex - 27.0 ) < 0.5 || abs( kindIndex - 37.0 ) < 0.5 || abs( kindIndex - 38.0 ) < 0.5 );
+  if ( ! thinLit ) return 1.0;
+  float minDim = min( min( size.x, size.y ), size.z );
+  float dist = max( - viewCentre.z, 1.0 );
+  float pxPerM = projectionMatrix[ 1 ][ 1 ] * uDrawingH * 0.5 / dist;
+  return clamp( minDim * pxPerM / 1.2, 1e-3, 1.0 );
+}
+
 void main() {
   // Yaw p: the width axis is (cos p, -sin p) and the depth axis is (sin p, cos p) in x, z.
   float c = cos( aDetailMeta.x );
   float s = sin( aDetailMeta.x );
   vec4 viewCentre = viewMatrix * vec4( aDetailCentre, 1.0 );
   vec3 sizeM = thinGrownSize( aDetailSize, viewCentre, aDetailMeta.y );
+  vThinCover = thinCoverage( aDetailSize, viewCentre, aDetailMeta.y );
   vec3 local = position * sizeM;
   vec3 world = aDetailCentre + vec3( local.x * c + local.z * s, local.y, - local.x * s + local.z * c );
 
@@ -131,6 +148,7 @@ varying vec4 vLamp;
 varying vec4 vSign;
 varying float vDistrict;
 varying float vDark;
+varying float vThinCover;
 
 ${SKYRIVER_OUTPUT_PARS_GLSL}
 ${SKYRIVER_DISTRICT_COLOUR_GLSL}
@@ -281,12 +299,19 @@ void main() {
       emission = detailRowEmission( col * gain );
     }
   } else if ( kind == 1 ) {
-    // Awning: a dark canopy over its shopfront. Its thin front lip (0.3 m high, on the outward face) is lit in the
-    // district shade. The shade is the district lamp colour, because an awning row carries no sign shade.
+    // T12i. Awning: a dark canopy over its shopfront. Its front lip is a thin band (0.06 m) at the foot of the outward
+    // face, lit in the district lamp colour. The underside takes a soft light: the light that falls on the wall below.
+    // A lip under 1.5 px fades to its average (the band is 0.2 of the 0.3 m face).
     structural = false;
     base = concrete * 0.5;
-    float lip = ( axis == 2 && vNormalLocal.z > 0.0 ) ? 1.0 : 0.0;
-    emission = detailRowEmission( vLamp.rgb * 0.22 ) * lip;
+    bool awningFront = axis == 2 && vNormalLocal.z > 0.0;
+    float lipVis = smoothstep( 1.0, 1.5, 0.06 / pxM );
+    float lipBand = awningFront ? 1.0 - smoothstep( 0.03, 0.06, corner.y ) : 0.0;
+    emission = detailRowEmission( vLamp.rgb * 0.5 ) * mix( 0.2, lipBand, lipVis );
+    // The soft light is brightest at the wall (local -z, the back of the canopy) and falls toward the outer edge.
+    float fromWall = ( vLocal.z + 0.5 ) * S.z;
+    float wallLight = 0.004 + 0.010 * ( 1.0 - smoothstep( 0.0, S.z, fromWall ) );
+    if ( axis == 1 && vNormalLocal.y < 0.0 ) emission += detailRowEmission( vLamp.rgb * wallLight );
   } else if ( kind == 7 ) {
     // Balcony slab: a warm rail light along the outer edge. The outer face is lit, and so is a strip on the
     // top edge. Local +z is outward, because the depth axis points along the facade normal.
@@ -450,25 +475,48 @@ void main() {
       structural = false;
       emission = detailRowEmission( tubeT * 0.18 );
     } else if ( kind == 39 ) {
-      // T12f. Entrance: a lit door frame in the district lamp row. The frame is a band of about 0.3 m at the edge of the
-      // front face, and the glass inside is dark. It reads as a lit entrance from the street.
+      // T12i. Entrance: a recess darker than its lit frame. The frame is a band of about 0.3 m at the edge of the front
+      // face. A soft pool of the shade colour lies on the lower front face, where the light falls on the ground in front.
+      // A frame under 1.5 px fades to its average (about 0.03 over the face).
       structural = false;
       base = concrete * 0.5;
+      float frameVis = smoothstep( 1.0, 1.5, 0.1 / pxM );
       float frameM = large ? 1.0 - smoothstep( 0.22, 0.32, edgeM ) : 0.0;
-      emission = detailRowEmission( tubeT * ( 0.04 + 0.3 * frameM ) );
+      float recess = large ? 0.006 : 0.0;
+      float entrancePool = ( large && axis == 2 && vNormalLocal.z > 0.0 ) ? exp( - corner.y * corner.y / 0.25 ) : 0.0;
+      emission = detailRowEmission( tubeT * ( recess + 0.3 * mix( 0.032, frameM, frameVis ) + 0.10 * entrancePool ) );
     } else if ( kind == 40 ) {
-      // T12f. Shutter: a dark roller panel with fine ribs, and a thin lit line along its foot in the district lamp colour.
-      float ribs = large ? 0.8 + 0.2 * smoothstep( 0.0, 0.1, abs( fract( corner.y * 2.0 ) - 0.5 ) ) : 1.0;
-      base = vec3( 0.010, 0.011, 0.013 ) * tone * ribs;
-      float foot = large ? 1.0 - smoothstep( 0.12, 0.2, corner.y ) : 0.0;
-      emission = lampCol * 0.55 * foot;
+      // T12i. Shutter: dark steel slats 0.3 m high (a faint light and dark rhythm), a thin frame at the edges, and a thin
+      // lit line at the foot in the district lamp colour. A slat or a line under 1.5 px fades to its average.
+      structural = false;
+      float slatVis = smoothstep( 1.0, 1.5, 0.3 / pxM );
+      float slatPhase = fract( corner.y / 0.3 );
+      float slat = mix( 0.915, 0.83 + 0.17 * abs( 2.0 * slatPhase - 1.0 ), slatVis );
+      float shutterFrame = large ? 1.0 - smoothstep( 0.05, 0.09, edgeM ) : 0.0;
+      base = vec3( 0.010, 0.011, 0.013 ) * tone * slat * ( 1.0 + 0.8 * shutterFrame );
+      float footVis = smoothstep( 1.0, 1.5, 0.1 / pxM );
+      float foot = large ? 1.0 - smoothstep( 0.06, 0.10, corner.y ) : 0.0;
+      emission = lampCol * 0.55 * mix( 0.022, foot, footVis );
     } else if ( kind == 41 ) {
-      // T12f. Loading door: a dark door with a lighter edge, and one small warm lamp on its top edge (the lamp above the door).
-      float rim = large ? 1.0 - smoothstep( 0.08, 0.14, edgeM ) : 0.0;
-      base = vec3( 0.012, 0.013, 0.015 ) * tone + vec3( 0.02 ) * rim;
-      vec2 lp = corner - vec2( faceSize.x * 0.5, faceSize.y - 0.2 );
-      float lampSpot = large ? exp( - dot( lp, lp ) / 0.05 ) : 0.0;
-      emission = lampCol * 0.9 * lampSpot;
+      // T12i. Loading door: five dark panels of 0.84 m, a frame of dim amber warning stripes at the two sides, and a small
+      // lamp above the door with a short pool of its light on the door. Panels and stripes under 1.5 px fade to their average.
+      structural = false;
+      float panelVis = smoothstep( 1.0, 1.5, 0.84 / pxM );
+      float panelPhase = fract( corner.y / 0.84 );
+      float seam = 1.0 - smoothstep( 0.0, 0.04, min( panelPhase, 1.0 - panelPhase ) * 0.84 );
+      float panelShade = mix( 0.97, 1.0 - 0.35 * seam, panelVis );
+      base = vec3( 0.012, 0.013, 0.015 ) * tone * panelShade;
+      float sideM = large ? min( corner.x, faceSize.x - corner.x ) : 1.0;
+      float side = large ? 1.0 - smoothstep( 0.18, 0.22, sideM ) : 0.0;
+      float stripeVis = smoothstep( 1.0, 1.5, 0.25 / pxM );
+      float stripe = step( 0.5, fract( ( corner.x + corner.y ) / 0.25 ) );
+      vec3 amber = vec3( 1.0, 0.55, 0.14 ) * 0.10 * mix( 0.11, stripe, stripeVis ) * side;
+      float lampY = faceSize.y - 0.12;
+      vec2 lp = corner - vec2( faceSize.x * 0.5, lampY );
+      float lampSpot = large ? exp( - dot( lp, lp ) / 0.01 ) : 0.0;
+      vec2 pp = vec2( corner.x - faceSize.x * 0.5, max( lampY - corner.y, 0.0 ) );
+      float pool = large ? exp( - pp.x * pp.x / 0.36 - pp.y * pp.y / 1.0 ) : 0.0;
+      emission = lampCol * ( 0.9 * lampSpot + 0.10 * pool ) + amber;
     } else if ( kind == 42 ) {
       // T12f. Utility box: a dark metal cabinet. One in three has a small status light on its front face (seed below 1/3).
       base = metal * 1.6;
@@ -504,6 +552,9 @@ void main() {
     vec3 lampCol = mix( vec3( 1.0 ), vLamp.rgb, uDistrictColour );
     lampAdd = lampCol * 0.035 * lampK * ( top ? 0.6 : 0.75 );
   }
+
+  // T12i. A thin lit row grown to 1.2 px keeps its true share of the light (see thinCoverage in the vertex stage).
+  if ( kind == 23 || kind == 24 || kind == 27 || kind == 37 || kind == 38 ) emission *= vThinCover;
 
   vec3 colour = base + emission + lampAdd;
   #ifdef USE_FOG

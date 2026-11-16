@@ -16,7 +16,8 @@ import { withoutR50Archetypes } from './support/r43cFacadeGrammar';
 // tower template. Superseded towerFragment: f8928232....
 const checkpoint = {
   towerVertex: '426713416918b51dfce3886ed5e541362bbd90d27b577b6a7838df07e7179d78',
-  towerFragment: 'ad7bc23fd4e827c1da78525c2a146e531b6a78f1c9469ca664f5882f2296cc64',
+// Re-recorded at t12i (urban deck top: neutral street tint; no material chroma, family gain or material gain on the deck top; no chroma rotation). Superseded towerFragment: ad7bc23fd4....
+  towerFragment: 'e369e4274c628655565e84e9b750de4262728eacf5ae602d885af88bed2da4bf',
 } as const;
 const current = readFileSync(new URL('../src/render/city.ts', import.meta.url), 'utf8');
 const keys = ['towerVertex', 'towerFragment'] as const;

@@ -47,6 +47,7 @@ import {
   MATERIAL_CHROMA_GLSL,
   quantize,
   SKYRIVER_STRUCTURE_MATERIAL_GLSL,
+  STRUCTURE_MATERIAL_BASE_GAIN,
   windowCellProfile,
   WINDOW_CELL_PROFILE_GLSL,
   WINDOW_DENSITY_GRADIENT_GLSL,
@@ -1028,7 +1029,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     StreetLots lots = streetLots( vSurf, deckWidth, vStreetGrid );
     // T5d: dark wet asphalt. The base takes a small share of the albedo and of the sky bounce, so the level
     // between the lamp pools stays low. The lamp pools add the light.
-    concrete = ( URBAN_STREET_BASE_GAIN * urbanStreetAlbedo( lots, vSurf, vTint, deckWidth, vStreetGrid, uProjScale / viewDepth, viewDepth )
+    concrete = ( URBAN_STREET_BASE_GAIN * urbanStreetAlbedo( lots, vSurf, vec3( 1.0 ), deckWidth, vStreetGrid, uProjScale / viewDepth, viewDepth )
       + URBAN_STREET_AMBIENT_GAIN * uConcreteAmbient * skyBounce ) * faceShade;
   }
 
@@ -1110,7 +1111,10 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   vec3 matChroma;
   structureMaterialProfile( q, vFaceId, matFamily, matB, matW, matF, matEdge, matChroma );
   vec3 matC1 = ( concrete * matChroma + wetSheen * matChroma * ( 1.0 + 0.05 * matW ) ) * contactAo;
-  vec3 color = normalizeFamilyMaterial( matC0, matC1, matB, matW, matF, matFamily );
+  // T12i: an urban deck top is the street surface. It takes no material chroma, no family gain and no
+  // material gain. Every deck top gets the same neutral asphalt at the shared base gain.
+  bool urbanDeckTop = vStreetGrid.x > 0.5 && vIsSide < 0.5 && surfaceNormal.y > 0.5 && abs( vDeckFrame.w - 1.0 ) < 0.5;
+  vec3 color = urbanDeckTop ? matC0 * ${STRUCTURE_MATERIAL_BASE_GAIN.toFixed(2)} : normalizeFamilyMaterial( matC0, matC1, matB, matW, matF, matFamily );
   vec3 materialBase = color;
 
   // A soft screen-width catch keeps distant masses separate after the metric bevel fades.
@@ -1496,6 +1500,8 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
 
   // R43b: retain the complete light sum and rotate only material chroma.
   float materialProtection = materialChromaProtection( materialBase, color );
+  // T12i: an urban deck top takes no chroma rotation.
+  if ( urbanDeckTop ) materialProtection = 1.0;
   if ( materialProtection < 1.0 ) {
     float materialRetainedY;
     color += rotateMaterialChroma( materialBase, matFamily, materialProtection, materialRetainedY ) - materialBase;

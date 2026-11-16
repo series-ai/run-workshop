@@ -49,6 +49,7 @@ import {
 import { SKYRIVER_DISTRICT_ARCHETYPES } from '../src/world/districtField';
 import { SKYRIVER_RENDER_DISTRICT_DECK_Y, SKYRIVER_URBAN_DISTRICT_ID_BASE } from '../src/render/districts';
 import { SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB, WINDOW_PALETTE_SOURCES } from '../src/render/windowPalette';
+import { SKYRIVER_CITY_SHADER_SOURCE } from '../src/render/city';
 
 const SEED = 424242;
 const DECK_CROWN = 'ordinary-dark-crown';
@@ -450,5 +451,27 @@ describe('T12g urban asphalt', () => {
         }
       }
     }
+  });
+});
+
+describe('T12i urban deck top', () => {
+  // SL-m: the street surface of an urban deck top takes no material chroma. Its colour expression has no chroma
+  // term, the chroma rotation is switched off for it, and its street albedo takes the neutral tint. The avenue keeps
+  // the chroma path (the other branch of the same expression). The check reads the shader text of the tower fragment.
+  it('SL-m: the deck top colour has no material chroma term, its chroma rotation is off, and its street albedo tint is neutral', () => {
+    const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
+    const colourLines = source.split('\n').filter(line => line.includes('vec3 color = urbanDeckTop ?'));
+    expect(colourLines).toHaveLength(1);
+    const [colourLine] = colourLines;
+    const deckBranch = colourLine!.slice(colourLine!.indexOf('urbanDeckTop ?') + 'urbanDeckTop ?'.length, colourLine!.indexOf(' : normalizeFamilyMaterial'));
+    expect(deckBranch).toBe(' matC0 * 0.65');
+    expect(deckBranch).not.toMatch(/matChroma|matC1|rotateMaterialChroma|materialChromaProtection|matFamily/);
+    expect(colourLine).toContain(': normalizeFamilyMaterial( matC0, matC1, matB, matW, matF, matFamily );');
+    expect(source.split('if ( urbanDeckTop ) materialProtection = 1.0;')).toHaveLength(2);
+    const protectionLine = source.indexOf('if ( urbanDeckTop ) materialProtection = 1.0;');
+    expect(protectionLine).toBeGreaterThan(source.indexOf('float materialProtection = materialChromaProtection( materialBase, color );'));
+    expect(protectionLine).toBeLessThan(source.indexOf('if ( materialProtection < 1.0 ) {'));
+    expect(source.split('urbanStreetAlbedo( lots, vSurf, vTint, deckWidth, vStreetGrid').length).toBe(1);
+    expect(source.split('urbanStreetAlbedo( lots, vSurf, vec3( 1.0 ), deckWidth, vStreetGrid').length).toBe(2);
   });
 });

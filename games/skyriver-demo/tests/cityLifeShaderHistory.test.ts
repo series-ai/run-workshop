@@ -16,7 +16,8 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 // faces are dark concrete, and the shared volume density text gained the smog height rule (skyriverSmogAt and the deck
 // height argument of volumeDensityAt). The trim fragment carries that density text. Superseded: towerFragment b8b4c8da..., trimFragment 656bc9ec....
 const baseline = {
-  towerFragment: '612558f19f47b431cbfdf2311ce1d5bca58b330addd0cfa5bc2662471777ecae',
+// Re-recorded at t12i (urban deck top: neutral street tint; no material chroma, family gain or material gain on the deck top; no chroma rotation). Superseded towerFragment: 612558f19f....
+  towerFragment: '214257732bb30395f08097e51b28b2a584b2002276ff56198c89088a8d078949',
   trimVertex: '61cfae66c41425c64065f0a9f08992b371c4894578b11164f485a5fc013b24e6',
   trimFragment: 'c4fcea6a1367cb29b4051f2ac457198d23a831db9733177853789d1d1953437c',
 } as const;

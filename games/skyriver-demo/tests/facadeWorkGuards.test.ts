@@ -11,7 +11,8 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 // Re-recorded at t12a (T12a street light, not yet committed): the street light text of the tower shader changed. Superseded: 36f7a8f1....
 // Re-recorded at T12g (street glow and ground tint, on c2909f26): the street albedo, the deck side text and the shared
 // volume density text (the smog height rule) of the tower shader changed outside the approved blocks. Superseded: 9a1efd6b....
-const historicalFragmentSha256 = '23c3bfef93e3c34ea1b9a34fef66d0cdc02540e57af4cc1ce8b035c4da28407f';
+// Re-recorded at t12i (urban deck top: neutral street tint; no material chroma, family gain or material gain on the deck top; no chroma rotation). Superseded towerFragment: 23c3bfef93....
+const historicalFragmentSha256 = '199a8c2080500d9bea885b03642d65c558c9401a3a2c65090709ddea6e3bc9d3';
 const pins = [
   ['hero-light-breakup', '437682c25e8b52bb73a9f105eefa417317a33e246224c7693d39ece25e18f5cc', 'e99dbf9f53a3e86b44f623c851ca9b377ef9138ccaae0d0cd22123cb555157bf'],
   ['pristine-material-fill', 'c2551ce25d8cdc0c2cf0ddba31331a698181336fec2ea15ed605daa35d5e7545', '2b831edfb9211e0d97b2761168a45d91e04c59ecebb70dd4eb3dbc5babf5d43b'],
