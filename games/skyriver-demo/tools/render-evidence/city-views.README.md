@@ -275,3 +275,21 @@ script, from the building geometry of seed 424242 (not written by hand). The rul
   camera height.
 
 The derivation script is `.plans/skyriver-full-city/evidence/t12f/` (its output is `walk-views-derived.json`).
+
+## Camera check (T14)
+
+`check-view-cameras.ts` tests each camera with the game's own solid query (`deriveCitySolidQuery(424242)`, the query that
+the T13 check used). The gap is the signed distance to the nearest solid, in metres. Run it from `games/skyriver-demo`:
+
+```sh
+node_modules/.bin/vite-node tools/render-evidence/check-view-cameras.ts [extra-views-file]
+```
+
+- The default views file is always checked. An optional extra views file may be given as the only argument.
+- It prints one line per view: name, gap in metres, and the file. It exits 0 when every camera has a gap above 0.5 m.
+- It exits 1 when a camera has a gap at or below 0.5 m. It exits 2 on a usage error or a bad views file.
+- It writes nothing to disk.
+
+`city-views.review.json` holds the play views (`play-<district>`) and the border views. The review set is
+`city-views.default.json` plus `city-views.review.json`. `scripts/run-review-set-t14.sh` (in the T14 evidence folder)
+captures both at once.

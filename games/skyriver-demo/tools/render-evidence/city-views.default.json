@@ -16,44 +16,44 @@
   {
     "name": "avenue-facade-120m",
     "position": [
-      -457.13,
+      -523.122,
       -57.05,
-      -124.21
+      -123.193
     ],
     "target": [
       -577.12,
       -57.05,
       -122.36
     ],
-    "note": "Tower 30, +u face, centre height, 120 m out"
+    "note": "Tower 30, +u face, centre height, 120 m out. T14: camera moved from (-457.13, -57.05, -124.21) to (-523.122, -57.05, -123.193), gap -11.828 m to 3.71 m, target and height kept (along-line)."
   },
   {
     "name": "avenue-facade-300m",
     "position": [
-      -277.15,
+      -319.145,
       -57.05,
-      -127
+      -126.35
     ],
     "target": [
       -577.12,
       -57.05,
       -122.36
     ],
-    "note": "Tower 30, +u face, centre height, 300 m out"
+    "note": "Tower 30, +u face, centre height, 300 m out. T14: camera moved from (-277.15, -57.05, -127) to (-319.145, -57.05, -126.35), gap -8.357 m to 3.53 m, target and height kept (along-line)."
   },
   {
     "name": "avenue-facade-800m",
     "position": [
-      222.79,
+      344.775,
       -57.05,
-      -134.73
+      -136.616
     ],
     "target": [
       -577.12,
       -57.05,
       -122.36
     ],
-    "note": "Tower 30, +u face, centre height, 800 m out"
+    "note": "Tower 30, +u face, centre height, 800 m out. T14: camera moved from (222.79, -57.05, -134.73) to (344.775, -57.05, -136.616), gap -6.489 m to 3.97 m, target and height kept (along-line)."
   },
   {
     "name": "avenue-roof-oblique-a",
@@ -646,30 +646,30 @@
   {
     "name": "far-neon-market",
     "position": [
-      -4709.93,
-      488,
-      -7188.85
+      -4463.211,
+      388,
+      -8610.304
     ],
     "target": [
       -6080,
-      93.8,
+      89.816,
       -9280
     ],
-    "note": "T12g far neon-market: camera 2500 m from the core (-6080, -9280) toward the city origin, 500 m above the deck (-12 m); looks at the core at its silhouette height (93.8 m)."
+    "note": "T14 far (block rule): neon-market, camera 1750 m from the core cell -10,-15 centre at azimuth 22.5 deg, 400 m above core deck -12; block width share 78.3 %; target at 40 % of the highest top (242.54 m)"
   },
   {
     "name": "far-spire-core",
     "position": [
-      -3610.59,
-      522,
-      -570.09
+      -6080,
+      722,
+      -4210
     ],
     "target": [
       -6080,
-      1329.3,
+      910,
       -960
     ],
-    "note": "T12g far spire-core: camera 2500 m from the core (-6080, -960) toward the city origin, 500 m above the deck (22 m); looks at the core at its silhouette height (1329.3 m)."
+    "note": "T14 far (block rule): spire-core, camera 3250 m from the core cell -10,-2 centre at azimuth 270 deg, 700 m above core deck 22; block width share 40.0 %; target at 40 % of the highest top (2242 m)"
   },
   {
     "name": "far-foundry-docks",
@@ -716,16 +716,16 @@
   {
     "name": "far-sky-gardens",
     "position": [
-      6220.01,
-      514,
-      1612.59
+      7778.962,
+      914,
+      4318.729
     ],
     "target": [
       8640,
-      1102.8,
+      449.52,
       2240
     ],
-    "note": "T12g far sky-gardens: camera 2500 m from the core (8640, 2240) toward the city origin, 500 m above the deck (14 m); looks at the core at its silhouette height (1102.8 m)."
+    "note": "T14 far (block rule): sky-gardens, camera 2250 m from the core cell 13,3 centre at azimuth 112.5 deg, 900 m above core deck 14; block width share 61.3 %; target at 40 % of the highest top (1102.8 m)"
   },
   {
     "name": "walk-neon-market",

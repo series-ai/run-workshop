@@ -1,0 +1,114 @@
+[
+  {
+    "name": "play-neon-market",
+    "position": [
+      -6100,
+      43,
+      -9280
+    ],
+    "target": [
+      -5900,
+      43,
+      -9280
+    ],
+    "note": "T13 view, kept under the T14 review set. T13 play: neon-market (search 1 km block of the core), alley1 (x-line at -9280, width 14 m, deck 172); camera 55 m above deck -12, on the centre line at (-6100.00, 43.00, -9280.00), looking +x, level; buildings on both sides for 300 m ahead"
+  },
+  {
+    "name": "play-spire-core",
+    "position": [
+      -7740,
+      77,
+      640
+    ],
+    "target": [
+      -7940,
+      77,
+      640
+    ],
+    "note": "T14 play (relaxed rule): spire-core, corridor-S (x-line at 640, width 96 m, deck 97); start 2305.559 m from the core cell; camera 55 m above deck 22 on the centre line, target 200 m ahead at the same height; walls on both sides at 28 of 41 stations; one side at 100 %"
+  },
+  {
+    "name": "play-foundry-docks",
+    "position": [
+      -1610,
+      -265,
+      4480
+    ],
+    "target": [
+      -1810,
+      -265,
+      4480
+    ],
+    "note": "T13 view, kept under the T14 review set. T13 play: foundry-docks (search 1 km block of the core), corridor-S (x-line at 4480, width 76 m, deck 444); camera 55 m above deck -320, on the centre line at (-1610.00, -265.00, 4480.00), looking -x, level; buildings on both sides for 300 m ahead"
+  },
+  {
+    "name": "play-velvet-terraces",
+    "position": [
+      -2130,
+      63,
+      7459
+    ],
+    "target": [
+      -2330,
+      63,
+      7459
+    ],
+    "note": "T13 view, kept under the T14 review set. T13 play: velvet-terraces (search 2.5 km of the core), alley1 (x-line at 7459, width 18 m, deck 404); camera 55 m above deck 8, on the centre line at (-2130.00, 63.00, 7459.00), looking -x, level; buildings on both sides for 300 m ahead"
+  },
+  {
+    "name": "play-civic-arcology",
+    "position": [
+      8690,
+      55,
+      -1280
+    ],
+    "target": [
+      8490,
+      55,
+      -1280
+    ],
+    "note": "T13 view, kept under the T14 review set. T13 play: civic-arcology (search 1 km block of the core), corridor-S (x-line at -1280, width 84 m, deck 1204); camera 55 m above deck 0, on the centre line at (8690.00, 55.00, -1280.00), looking -x, level; buildings on both sides for 300 m ahead"
+  },
+  {
+    "name": "play-sky-gardens",
+    "position": [
+      9378,
+      69,
+      2660
+    ],
+    "target": [
+      9378,
+      69,
+      2860
+    ],
+    "note": "T14 play (relaxed rule): sky-gardens, alley1 (z-line at 9378, width 18 m, deck 1271); start 849.143 m from the core cell; camera 55 m above deck 14 on the centre line, target 200 m ahead at the same height; walls on both sides at 23 of 41 stations; one side at 71 %"
+  },
+  {
+    "name": "border-spire-civic",
+    "position": [
+      -640,
+      311,
+      -4160
+    ],
+    "target": [
+      -640,
+      -189,
+      -3293.975
+    ],
+    "note": "T13 view, kept under the T14 review set. T13 border: civic-arcology | spire-core; camera 300 m above the mean deck over the border point between decks 472 and 537; looking along the border (+z), 30 degrees down"
+  },
+  {
+    "name": "border-foundry-docks-velvet-terraces",
+    "position": [
+      -1280,
+      144,
+      6720
+    ],
+    "target": [
+      -1280,
+      -356,
+      7586.025
+    ],
+    "note": "T13 view, kept under the T14 review set. T13 border: foundry-docks | velvet-terraces; camera 300 m above the mean deck over the border point between decks 455 and 520; looking along the border (+z), 30 degrees down"
+  }
+]
