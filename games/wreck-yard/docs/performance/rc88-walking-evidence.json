@@ -1,0 +1,740 @@
+{
+  "schemaVersion": 1,
+  "context": {
+    "capturedAt": "2026-11-16T23:53:31.451Z",
+    "deterministicVersion": "wreck-yard@1+syncplay@^6.0.0-rc.88",
+    "engineIdentityHash": "79c0f756e1a0193370dffd14fddae13e5c470158ae38f1a2ee4d7f654cf6631f",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 18,
+    "viewportAtStart": {
+      "width": 1280,
+      "height": 720,
+      "pixelRatio": 1,
+      "scale": 1
+    },
+    "viewportAtExport": {
+      "width": 1280,
+      "height": 720,
+      "pixelRatio": 1,
+      "scale": 1
+    }
+  },
+  "elapsedMs": 20339.399999976158,
+  "recordCount": 57641,
+  "phaseSummary": {
+    "frame.pump": {
+      "count": 882,
+      "min": 0,
+      "p50": 4,
+      "p95": 6.300000011920929,
+      "p99": 12.838000009655941,
+      "max": 22.30000001192093,
+      "mean": 2.789569162862912
+    },
+    "sim.total": {
+      "count": 586,
+      "min": 1.5,
+      "p50": 2.399999976158142,
+      "p95": 5.800000011920929,
+      "p99": 6.9150000303983665,
+      "max": 8.400000035762787,
+      "mean": 2.637201364028169
+    },
+    "sim.gameBefore": {
+      "count": 586,
+      "min": 0.19999998807907104,
+      "p50": 0.6000000238418579,
+      "p95": 2.774999976158142,
+      "p99": 3.1300000220537143,
+      "max": 3.900000035762787,
+      "mean": 0.7496587020748712
+    },
+    "sim.nativeStep": {
+      "count": 586,
+      "min": 1,
+      "p50": 1.600000023841858,
+      "p95": 2.600000023841858,
+      "p99": 3.3150000065565086,
+      "max": 4.099999964237213,
+      "mean": 1.6894197960355584
+    },
+    "sim.gameAfter": {
+      "count": 586,
+      "min": 0,
+      "p50": 0.19999998807907104,
+      "p95": 0.30000001192092896,
+      "p99": 0.40000003576278687,
+      "max": 0.6000000238418579,
+      "mean": 0.1861774731211288
+    },
+    "checkpoint.capture": {
+      "count": 586,
+      "min": 1.5,
+      "p50": 2,
+      "p95": 3,
+      "p99": 3.830000010132785,
+      "max": 4.200000047683716,
+      "mean": 2.0836177494745614
+    },
+    "checkpoint.restore": {
+      "count": 4,
+      "min": 2,
+      "p50": 2.350000023841858,
+      "p95": 2.485000005364418,
+      "p99": 2.4970000010728834,
+      "max": 2.5,
+      "mean": 2.300000011920929
+    },
+    "checkpoint.release": {
+      "count": 585,
+      "min": 0,
+      "p50": 0,
+      "p95": 0.10000002384185791,
+      "p99": 0.10000002384185791,
+      "max": 0.10000002384185791,
+      "mean": 0.01264957220126421
+    },
+    "checksum.encode": {
+      "count": 20,
+      "min": 1.699999988079071,
+      "p50": 2,
+      "p95": 3.1099999636411666,
+      "p99": 3.2619999545812606,
+      "max": 3.299999952316284,
+      "mean": 2.1749999970197678
+    },
+    "lateJoin.encode": {
+      "count": 5,
+      "min": 842.3999999761581,
+      "p50": 993.5,
+      "p95": 1110.5200000047682,
+      "p99": 1128.3440000104904,
+      "max": 1132.800000011921,
+      "mean": 990.7399999856949
+    },
+    "render.project": {
+      "count": 882,
+      "min": 0,
+      "p50": 0.09999996423721313,
+      "p95": 0.10000002384185791,
+      "p99": 0.20000004768371582,
+      "max": 0.20000004768371582,
+      "mean": 0.061564624647434604
+    },
+    "render.interpolate": {
+      "count": 882,
+      "min": 0,
+      "p50": 0,
+      "p95": 0.10000002384185791,
+      "p99": 0.10000002384185791,
+      "max": 0.20000004768371582,
+      "mean": 0.03435374130737755
+    },
+    "crates.upload": {
+      "count": 5292,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0.10000002384185791,
+      "max": 1,
+      "mean": 0.0052532123194800485
+    },
+    "portal.plan": {
+      "count": 882,
+      "min": 3.099999964237213,
+      "p50": 4.099999964237213,
+      "p95": 5.3949999779462745,
+      "p99": 6.119000017046922,
+      "max": 8,
+      "mean": 4.177097506398787
+    },
+    "portal.cull": {
+      "count": 1764,
+      "min": 0.09999996423721313,
+      "p50": 0.30000001192092896,
+      "p95": 0.40000003576278687,
+      "p99": 0.5,
+      "max": 1.399999976158142,
+      "mean": 0.27749433153881237
+    },
+    "portal.render": {
+      "count": 1764,
+      "min": 0.40000003576278687,
+      "p50": 0.7999999523162842,
+      "p95": 1.100000023841858,
+      "p99": 1.2370000123977551,
+      "max": 1.9000000357627869,
+      "mean": 0.7797619048632732
+    },
+    "render.main": {
+      "count": 882,
+      "min": 0.800000011920929,
+      "p50": 1.199999988079071,
+      "p95": 1.600000023841858,
+      "p99": 1.9190000289678515,
+      "max": 2.300000011920929,
+      "mean": 1.2061224497364762
+    },
+    "post.bloom": {
+      "count": 882,
+      "min": 0,
+      "p50": 0,
+      "p95": 0.10000002384185791,
+      "p99": 0.10000002384185791,
+      "max": 0.19999998807907104,
+      "mean": 0.020408162994990275
+    },
+    "post.composite": {
+      "count": 882,
+      "min": 0,
+      "p50": 0,
+      "p95": 0.10000002384185791,
+      "p99": 0.10000002384185791,
+      "max": 0.19999998807907104,
+      "mean": 0.015419500687765696
+    },
+    "sim.physicsStep": {
+      "count": 586,
+      "min": 0.699999988079071,
+      "p50": 1,
+      "p95": 2.2000000327825546,
+      "p99": 2.7149999916553478,
+      "max": 3.399999976158142,
+      "mean": 1.1063139944149774
+    },
+    "sim.physicsLatest": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 0.19999998807907104,
+      "p99": 0.2150000423192955,
+      "max": 0.40000003576278687,
+      "mean": 0.047098976861901655
+    },
+    "sim.players": {
+      "count": 586,
+      "min": 0,
+      "p50": 0.30000001192092896,
+      "p95": 0.7999999970197678,
+      "p99": 1,
+      "max": 1.399999976158142,
+      "mean": 0.3085324212959602
+    },
+    "sim.fractures": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0,
+      "mean": 0
+    },
+    "sim.impacts": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0.10000002384185791,
+      "max": 0.10000002384185791,
+      "mean": 0.0018771331464878121
+    },
+    "sim.crateBreak": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0.10000002384185791,
+      "mean": 0.0005119454128343498
+    },
+    "sim.cooling": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0.10000002384185791,
+      "max": 0.10000002384185791,
+      "mean": 0.00409556360781803
+    },
+    "sim.worldRead": {
+      "count": 586,
+      "min": 0,
+      "p50": 0.10000002384185791,
+      "p95": 0.20000004768371582,
+      "p99": 0.30000001192092896,
+      "max": 0.5,
+      "mean": 0.13105801856558477
+    },
+    "fracture.split": {
+      "count": 39,
+      "min": 0,
+      "p50": 0,
+      "p95": 0.11000002026557937,
+      "p99": 0.19999998807907104,
+      "max": 0.19999998807907104,
+      "mean": 0.04358974481240297
+    },
+    "fracture.cook": {
+      "count": 39,
+      "min": 0,
+      "p50": 0,
+      "p95": 0.10000002384185791,
+      "p99": 0.10000002384185791,
+      "max": 0.10000002384185791,
+      "mean": 0.033333330582349725
+    },
+    "sim.lava": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 1.600000023841858,
+      "p99": 2,
+      "max": 2.300000011920929,
+      "mean": 0.12337883940735775
+    },
+    "sim.roadCourse": {
+      "count": 586,
+      "min": 0,
+      "p50": 0.19999998807907104,
+      "p95": 0.2999999523162842,
+      "p99": 0.30000001192092896,
+      "max": 0.5,
+      "mean": 0.15460751091254044
+    }
+  },
+  "counterSummary": {
+    "frame.intervalMs": {
+      "count": 881,
+      "min": 7.300000011920929,
+      "p50": 16.69999998807907,
+      "p95": 18.80000001192093,
+      "p99": 58.54000003337947,
+      "max": 1143.800000011921,
+      "mean": 23.027241770715097
+    },
+    "sim.steps": {
+      "count": 586,
+      "min": 1,
+      "p50": 1,
+      "p95": 1,
+      "p99": 1,
+      "max": 1,
+      "mean": 1
+    },
+    "sim.bodyCount": {
+      "count": 586,
+      "min": 706,
+      "p50": 706,
+      "p95": 706,
+      "p99": 706,
+      "max": 706,
+      "mean": 706
+    },
+    "sim.activeBodies": {
+      "count": 586,
+      "min": 1,
+      "p50": 1,
+      "p95": 1,
+      "p99": 1,
+      "max": 1,
+      "mean": 1
+    },
+    "sim.sleepingBodies": {
+      "count": 586,
+      "min": 541,
+      "p50": 541,
+      "p95": 541,
+      "p99": 541,
+      "max": 541,
+      "mean": 541
+    },
+    "checkpoint.live": {
+      "count": 1757,
+      "min": 3,
+      "p50": 5,
+      "p95": 7,
+      "p99": 7,
+      "max": 8,
+      "mean": 5.3853158793397835
+    },
+    "checkpoint.peak": {
+      "count": 1757,
+      "min": 10,
+      "p50": 10,
+      "p95": 10,
+      "p99": 10,
+      "max": 10,
+      "mean": 10
+    },
+    "checksum.bytes": {
+      "count": 20,
+      "min": 476101,
+      "p50": 476154.5,
+      "p95": 476179.44999999995,
+      "p99": 476186.29,
+      "max": 476188,
+      "mean": 476146.2
+    },
+    "lateJoin.bytes": {
+      "count": 5,
+      "min": 356216,
+      "p50": 357065,
+      "p95": 357126.2,
+      "p99": 357133.24,
+      "max": 357135,
+      "mean": 356805.8
+    },
+    "crates.instanceWrites": {
+      "count": 5292,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 72,
+      "max": 692,
+      "mean": 6.261526832955404
+    },
+    "portal.views": {
+      "count": 1764,
+      "min": 1,
+      "p50": 1,
+      "p95": 1,
+      "p99": 1,
+      "max": 1,
+      "mean": 1
+    },
+    "render.interpolations": {
+      "count": 882,
+      "min": 1,
+      "p50": 1,
+      "p95": 1,
+      "p99": 1,
+      "max": 1,
+      "mean": 1
+    },
+    "webgl.calls": {
+      "count": 882,
+      "min": 406,
+      "p50": 412,
+      "p95": 432,
+      "p99": 553,
+      "max": 600,
+      "mean": 415.9421768707483
+    },
+    "webgl.triangles": {
+      "count": 882,
+      "min": 174399,
+      "p50": 174411,
+      "p95": 188777,
+      "p99": 277895,
+      "max": 292563,
+      "mean": 177873.0022675737
+    },
+    "webgl.geometries": {
+      "count": 882,
+      "min": 278,
+      "p50": 281,
+      "p95": 281,
+      "p99": 282,
+      "max": 282,
+      "mean": 280.859410430839
+    },
+    "webgl.textures": {
+      "count": 882,
+      "min": 213,
+      "p50": 214,
+      "p95": 214,
+      "p99": 218,
+      "max": 218,
+      "mean": 214.04195011337868
+    },
+    "webgl.programs": {
+      "count": 882,
+      "min": 78,
+      "p50": 78,
+      "p95": 78,
+      "p99": 78,
+      "max": 78,
+      "mean": 78
+    },
+    "webgl.ownedBufferBytes": {
+      "count": 14,
+      "min": 4709382,
+      "p50": 4709382,
+      "p95": 4709382,
+      "p99": 4709382,
+      "max": 4709382,
+      "mean": 4709382
+    },
+    "webgl.postTargetBytesEstimate": {
+      "count": 882,
+      "min": 63129600,
+      "p50": 63129600,
+      "p95": 63129600,
+      "p99": 63129600,
+      "max": 63129600,
+      "mean": 63129600
+    },
+    "sim.contacts": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 3,
+      "p99": 3,
+      "max": 3,
+      "mean": 0.19965870307167236
+    },
+    "sim.broadphasePairs": {
+      "count": 586,
+      "min": 4462,
+      "p50": 4465,
+      "p95": 4471,
+      "p99": 4471,
+      "max": 4471,
+      "mean": 4465.899317406143
+    },
+    "sim.contactPoints": {
+      "count": 586,
+      "min": 924,
+      "p50": 940,
+      "p95": 960,
+      "p99": 960,
+      "max": 960,
+      "mean": 943.5221843003413
+    },
+    "sim.awakeIslands": {
+      "count": 586,
+      "min": 526,
+      "p50": 526,
+      "p95": 526,
+      "p99": 526,
+      "max": 526,
+      "mean": 526
+    },
+    "sim.ccdSweeps": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0,
+      "mean": 0
+    },
+    "sim.impacts": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0,
+      "mean": 0
+    },
+    "torch.pendingCuts": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0,
+      "mean": 0
+    },
+    "torch.cuts": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0,
+      "mean": 0
+    },
+    "input.primary": {
+      "count": 882,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0,
+      "mean": 0
+    },
+    "input.moveX": {
+      "count": 882,
+      "min": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0,
+      "max": 0,
+      "mean": 0
+    },
+    "input.moveZ": {
+      "count": 882,
+      "min": 0,
+      "p50": 1,
+      "p95": 1,
+      "p99": 1,
+      "max": 1,
+      "mean": 0.9977324263038548
+    },
+    "viewport.scale": {
+      "count": 882,
+      "min": 1,
+      "p50": 1,
+      "p95": 1,
+      "p99": 1,
+      "max": 1,
+      "mean": 1
+    },
+    "camera.fov": {
+      "count": 882,
+      "min": 50,
+      "p50": 50,
+      "p95": 50,
+      "p99": 50,
+      "max": 50,
+      "mean": 50
+    },
+    "camera.zoom": {
+      "count": 882,
+      "min": 1,
+      "p50": 1,
+      "p95": 1,
+      "p99": 1,
+      "max": 1,
+      "mean": 1
+    },
+    "memory.jsHeapUsedBytes": {
+      "count": 14,
+      "min": 207221391,
+      "p50": 335883135.5,
+      "p95": 502977200.75,
+      "p99": 516355534.55,
+      "max": 519700118,
+      "mean": 352920567.5714286
+    },
+    "sim.hotBodies": {
+      "count": 586,
+      "min": 1,
+      "p50": 1,
+      "p95": 1,
+      "p99": 1,
+      "max": 1,
+      "mean": 1
+    },
+    "render.voxelBodies": {
+      "count": 14,
+      "min": 107,
+      "p50": 107,
+      "p95": 107,
+      "p99": 107,
+      "max": 107,
+      "mean": 107
+    },
+    "lava.edits": {
+      "count": 586,
+      "min": 0,
+      "p50": 0,
+      "p95": 1,
+      "p99": 1,
+      "max": 1,
+      "mean": 0.06655290102389079
+    },
+    "lava.removedVoxels": {
+      "count": 39,
+      "min": 6,
+      "p50": 6,
+      "p95": 6,
+      "p99": 6,
+      "max": 6,
+      "mean": 6
+    }
+  },
+  "pauseRecords": [
+    {
+      "kind": "phase",
+      "label": "lateJoin.encode",
+      "timestampMs": 46007,
+      "durationMs": 842.3999999761581,
+      "renderFrame": 174,
+      "simFrame": 1323
+    },
+    {
+      "kind": "counter",
+      "label": "frame.intervalMs",
+      "timestampMs": 46850.89999997616,
+      "value": 848.5,
+      "renderFrame": 175,
+      "simFrame": 1323
+    },
+    {
+      "kind": "phase",
+      "label": "lateJoin.encode",
+      "timestampMs": 50040.80000001192,
+      "durationMs": 993.5,
+      "renderFrame": 362,
+      "simFrame": 1442
+    },
+    {
+      "kind": "counter",
+      "label": "frame.intervalMs",
+      "timestampMs": 51036.09999996424,
+      "value": 1000.3999999761581,
+      "renderFrame": 363,
+      "simFrame": 1442
+    },
+    {
+      "kind": "phase",
+      "label": "lateJoin.encode",
+      "timestampMs": 54098.19999998808,
+      "durationMs": 1132.800000011921,
+      "renderFrame": 537,
+      "simFrame": 1563
+    },
+    {
+      "kind": "counter",
+      "label": "frame.intervalMs",
+      "timestampMs": 55233,
+      "value": 1143.800000011921,
+      "renderFrame": 538,
+      "simFrame": 1563
+    },
+    {
+      "kind": "phase",
+      "label": "lateJoin.encode",
+      "timestampMs": 58145.5,
+      "durationMs": 963.5999999642372,
+      "renderFrame": 701,
+      "simFrame": 1682
+    },
+    {
+      "kind": "counter",
+      "label": "frame.intervalMs",
+      "timestampMs": 59110.89999997616,
+      "value": 975.3000000119209,
+      "renderFrame": 702,
+      "simFrame": 1683
+    },
+    {
+      "kind": "phase",
+      "label": "lateJoin.encode",
+      "timestampMs": 62217.5,
+      "durationMs": 1021.3999999761581,
+      "renderFrame": 881,
+      "simFrame": 1803
+    },
+    {
+      "kind": "counter",
+      "label": "frame.intervalMs",
+      "timestampMs": 63240.80000001192,
+      "value": 1037,
+      "renderFrame": 882,
+      "simFrame": 1804
+    }
+  ],
+  "encodeCallStack": "Error\n    at YardSim.encode (eval at evaluate (:368:30), <anonymous>:1:564)\n    at Object.serializeState (http://127.0.0.1:4710/src/sim/session.ts:48:39)\n    at wireChecksum (http://127.0.0.1:4710/node_modules/@series-inc/rundot-syncplay/core/src/kinetix-owned-runtime-adapter.mjs?v=df7f4447:771:30)\n    at http://127.0.0.1:4710/node_modules/@series-inc/rundot-syncplay/core/src/kinetix-owned-runtime-adapter.mjs?v=df7f4447:1083:42\n    at withOperation (http://127.0.0.1:4710/node_modules/@series-inc/rundot-syncplay/core/src/kinetix-owned-runtime-adapter.mjs?v=df7f4447:228:18)\n    at runtime.<computed> [as wireChecksum] (http://127.0.0.1:4710/node_modules/@series-inc/rundot-syncplay/core/src/kinetix-owned-runtime-adapter.mjs?v=df7f4447:1083:16)\n    at Object.getWireStateChecksum (http://127.0.0.1:4710/node_modules/@series-inc/rundot-syncplay/dist/runtime-session.js?v=df7f4447:799:71)\n    at retainConfirmedChecksumAt (http://127.0.0.1:4710/node_modules/@series-inc/rundot-syncplay/dist/networked-client.js?v=df7f4447:2171:72)\n    at applyConfirmedFrames (http://127.0.0.1:4710/node_modules/@series-inc/rundot-syncplay/dist/networked-client.js?v=df7f4447:2020:13)\n    at receiveConfirmedFrames (http://127.0.0.1:4710/node_modules/@series-inc/rundot-syncplay/dist/networked-client.js?v=df7f4447:1880:13)",
+  "separateSerializationTest": {
+    "playerSlots": 4,
+    "neutralSteps": 30,
+    "nativeSerializationMs": 989.9,
+    "gameEncodingMs": 13.6,
+    "nativeBytes": 647591,
+    "packetBytes": 349857
+  }
+}
