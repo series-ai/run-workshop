@@ -15,7 +15,8 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 // outside the approved blocks. Superseded: 4ffd414dc0....
 // Re-recorded at t12i (urban deck top: neutral street tint; no material chroma, family gain or material gain on the deck top; no chroma rotation). Superseded towerFragment: 6d915b5103....
 // t12j: puddle mask reads the world position. Superseded: c2934e839306f1f1ac8d1f6f6a941df847507efdc3f2b9612cb56af6096e749a.
-const saved = '69e45cc7c616c499ed99615c9c70684dd45f135eff127460423fcd7d6496a8dd';
+// t15a and t15e: lamp pools, wall wash, near walls. Superseded towerFragment: 69e45cc7c616c499ed99615c9c70684dd45f135eff127460423fcd7d6496a8dd.
+const saved = 'c09d01a9b88b72be0d3eb8a6a036b763ae6e68871e88dfe6b26ee76ff2651640';
 
 describe('frame edge shader history', () => {
   it('pins the added receipt without a historical fixture change', () => {

@@ -10,8 +10,9 @@
  * pools and the wall light in deck-local metres. This module holds the TypeScript form of that formula.
  * The grid, the attribute writer and the street-light tests all call it, so the rule is written once.
  *
- * Lamp rules (T5c, T12a): each lamp is one pool. The pool is the core 1 / (1 + (d / r0)^2)^2 times a
- * roll-off exp(-(d / R)^6), so its half level lies near 10.5 m and it is nearly zero beyond 25 m. The core
+ * Lamp rules (T5c, T12a, T15a): each lamp is one pool. The pool is URBAN_LAMP_POOL_PEAK times the core
+ * 1 / (1 + (d / r0)^2)^2 times a roll-off exp(-(d / R)^2) (T15a: a Gaussian, longer than the T12a sixth power).
+ * Its half level lies near 10.5 m, and it is below 0.05 of the peak beyond 25 m. The core
  * radius r0 is URBAN_LAMP_POOL_SCALE_SHARE times the lamp spacing, and never more than
  * URBAN_LAMP_POOL_MAX_M, so a wide lamp spacing does not give a wide pool. A lamp is off for about
  * URBAN_LAMP_OFF_SHARE of the lamp cells. A lit lamp runs at 1 +- URBAN_LAMP_INTENSITY_SPREAD. About
@@ -32,8 +33,40 @@ export const URBAN_BUILDABLE_MIN_M = 80;
 export const URBAN_LAMP_POOL_SCALE_SHARE = 0.75;
 /** The largest core radius of a lamp pool, metres. Every urban kit spacing (28 m or more) reaches it. */
 export const URBAN_LAMP_POOL_MAX_M = 20;
-/** The radius R of the roll-off exp(-(d / R)^6) of a lamp pool, metres. */
-export const URBAN_LAMP_TAIL_RADIUS_M = 13;
+/**
+ * The radius R of the roll-off exp(-(d / R)^2) of a lamp pool, metres. T15a: the roll-off is Gaussian and
+ * longer (was exp(-(d / 13)^6), a sharp edge near 14 m that read as a disc).
+ */
+export const URBAN_LAMP_TAIL_RADIUS_M = 16;
+/** T15a. The peak of a lamp pool, relative to the core at the lamp foot. The pool is lower and wider. */
+export const URBAN_LAMP_POOL_PEAK = 0.6;
+/**
+ * Share of the pool centre that turns toward white (a hot centre). At the peak, the saturation falls by
+ * this share. T15e: 0.5, the HEAD value. T15a had 0.3, which made the centre more saturated, so it is restored.
+ */
+export const URBAN_LAMP_HOT_CENTRE_SHARE = 0.5;
+/** T15a. A stage facade and a deck side face take a lamp wash over this height above the deck, metres. */
+export const URBAN_FACADE_WASH_HEIGHT_M = 30;
+/** T15a. The wash is full at the foot and falls to zero over the upper part of URBAN_FACADE_WASH_HEIGHT_M. */
+export const URBAN_FACADE_WASH_FALL_START_M = 18;
+/**
+ * T15e. Share of the wash at the foot of a wall, the same for every urban district. The wash is
+ * URBAN_FACADE_WASH_SHARE times ( 0.5 times the mean lamp level of the deck + 0.5 times the lamp field at
+ * URBAN_FACADE_PROBE_M in front of the wall ), in the lamp colour, times the height fall urbanFacadeWashTwin.
+ * The mean lamp level is the cell mean (urbanLampCellMeanTableTwin in the shader form) times the lit share (1 - URBAN_LAMP_OFF_SHARE).
+ */
+export const URBAN_FACADE_WASH_SHARE = 0.4;
+/** T15a. The distance in front of a wall where the wash samples the lit street, metres. */
+export const URBAN_FACADE_PROBE_M = 8;
+/** T15a. The line of light along the top edge of a deck side face, share of the lamp pool peak. */
+export const URBAN_SIDE_TOP_LINE_SHARE = 0.3;
+/** T15a. Lit share of the windows in the first floors above the deck of a stage facade near the street. */
+export const URBAN_NEAR_LIT_SHARE_HOT = 0.34;
+export const URBAN_NEAR_LIT_SHARE_OTHER = 0.23;
+/** T15a. The near-street window band: six floors of about 4.5 m. */
+export const URBAN_NEAR_LIT_BAND_M = 27;
+/** T15a. Vertical joint spacing of a wall with no window grid, metres. */
+export const URBAN_WALL_PANEL_M = 3.5;
 /** Lamp head height above the deck, metres. The wall light falls off as exp(-h / this). */
 export const URBAN_LAMP_HEIGHT_M = 9;
 /** Share of lamp cells that are off. */
@@ -373,12 +406,19 @@ export function urbanLampCandidates(frame: UrbanDeckFrame, x: number, z: number)
 }
 
 /**
- * The gain factor of the lamp spacing: sqrt(lampSpacingM / URBAN_LAMP_REF_SPACING_M). The deck and the wall
- * gains are multiplied by it. render/city.ts writes the same expression in GLSL (vStreetGrid.w).
+ * T15e. The exponent of the spacing gain. The deck and the wall gains scale with (lampSpacingM / ref)^p. T15a had
+ * p = 0.5 (square root). A lamp cell has one lamp per s^2 of ground, and the cell mean of the pool does not depend on
+ * s when p = 2, so the deck mean stays the same for every spacing. The value is set by item 2 (see the report).
+ */
+export const URBAN_LAMP_SPACING_GAIN_POWER = 2;
+
+/**
+ * The gain factor of the lamp spacing: (lampSpacingM / URBAN_LAMP_REF_SPACING_M)^URBAN_LAMP_SPACING_GAIN_POWER.
+ * The deck and the wall gains are multiplied by it. render/city.ts writes the same expression in GLSL (vStreetGrid.w).
  */
 export function urbanLampSpacingGainTwin(spacingM: number): number {
   if (!(spacingM > 0)) throw new Error(`SKYRIVER_URBAN_LAMP_SPACING_GAIN:${spacingM}`);
-  return Math.sqrt(spacingM / URBAN_LAMP_REF_SPACING_M);
+  return (spacingM / URBAN_LAMP_REF_SPACING_M) ** URBAN_LAMP_SPACING_GAIN_POWER;
 }
 
 /**
@@ -397,13 +437,100 @@ export function urbanLampPoolRadiusM(spacingM: number): number {
 export function urbanLampPoolTwin(distanceM: number, spacingM: number): number {
   const r0 = urbanLampPoolRadiusM(spacingM);
   const u = 1 + (distanceM * distanceM) / (r0 * r0);
-  return (1 / (u * u)) * urbanLampTailTwin(distanceM);
+  return URBAN_LAMP_POOL_PEAK * (1 / (u * u)) * urbanLampTailTwin(distanceM);
 }
 
-/** TypeScript twin of urbanLampTail in URBAN_LAMP_GLSL: exp(-(d / R)^6), R = URBAN_LAMP_TAIL_RADIUS_M. */
+/** TypeScript twin of urbanLampTail in URBAN_LAMP_GLSL: exp(-(d / R)^2), R = URBAN_LAMP_TAIL_RADIUS_M. */
 export function urbanLampTailTwin(distanceM: number): number {
   const q = (distanceM * distanceM) / (URBAN_LAMP_TAIL_RADIUS_M * URBAN_LAMP_TAIL_RADIUS_M);
-  return Math.exp(-(q * q * q));
+  return Math.exp(-q);
+}
+
+/** Grid of the cell average: URBAN_LAMP_CELL_GRID by URBAN_LAMP_CELL_GRID midpoints over one lamp cell. */
+export const URBAN_LAMP_CELL_GRID = 200;
+
+/**
+ * T15e. The mean of the pool twin over one lamp cell: a square of side spacingM with its lamp at the centre. The
+ * average is a midpoint sum over URBAN_LAMP_CELL_GRID squared points. The pool value is urbanLampPoolTwin, so the
+ * peak, the core and the roll-off are all included. The lamp state (lit share, intensity) is not included.
+ */
+export function urbanLampCellMeanTwin(spacingM: number): number {
+  if (!(spacingM > 0)) throw new Error(`SKYRIVER_URBAN_LAMP_CELL_SPACING:${spacingM}`);
+  const n = URBAN_LAMP_CELL_GRID;
+  const h = spacingM / n;
+  let sum = 0;
+  for (let i = 0; i < n; i += 1) {
+    const x = -spacingM / 2 + (i + 0.5) * h;
+    for (let j = 0; j < n; j += 1) {
+      const z = -spacingM / 2 + (j + 0.5) * h;
+      sum += urbanLampPoolTwin(Math.hypot(x, z), spacingM);
+    }
+  }
+  return sum / (n * n);
+}
+
+/**
+ * T15e. Knots of the cell mean for the shader. The shader cannot integrate, so it reads the cell mean from a
+ * table: the numeric cell mean (urbanLampCellMeanTwin) at each knot spacing, computed once at module load, with
+ * linear interpolation between knots. The knots cover every lamp spacing of the district kits (28 to 64 m). A
+ * spacing outside the knots takes the value of the nearest knot.
+ */
+export const URBAN_LAMP_CELL_MEAN_KNOT_START_M = 24;
+export const URBAN_LAMP_CELL_MEAN_KNOT_STEP_M = 4;
+export const URBAN_LAMP_CELL_MEAN_KNOT_COUNT = 12;
+export const URBAN_LAMP_CELL_MEAN_KNOTS: readonly number[] = Object.freeze(
+  Array.from({ length: URBAN_LAMP_CELL_MEAN_KNOT_COUNT }, (_, index) =>
+    urbanLampCellMeanTwin(URBAN_LAMP_CELL_MEAN_KNOT_START_M + index * URBAN_LAMP_CELL_MEAN_KNOT_STEP_M)),
+);
+
+/**
+ * T15e. TypeScript twin of urbanLampCellMean in URBAN_LAMP_GLSL: the knot table with linear interpolation. It is
+ * the sum form that the GLSL uses: knot 0 plus each knot difference times clamp(t - i, 0, 1).
+ */
+export function urbanLampCellMeanTableTwin(spacingM: number): number {
+  if (!(spacingM > 0)) throw new Error(`SKYRIVER_URBAN_LAMP_CELL_SPACING:${spacingM}`);
+  const t = (spacingM - URBAN_LAMP_CELL_MEAN_KNOT_START_M) / URBAN_LAMP_CELL_MEAN_KNOT_STEP_M;
+  let mean = URBAN_LAMP_CELL_MEAN_KNOTS[0]!;
+  for (let i = 0; i + 1 < URBAN_LAMP_CELL_MEAN_KNOT_COUNT; i += 1) {
+    mean += (URBAN_LAMP_CELL_MEAN_KNOTS[i + 1]! - URBAN_LAMP_CELL_MEAN_KNOTS[i]!) * Math.min(Math.max(t - i, 0), 1);
+  }
+  return mean;
+}
+
+/** The GLSL body of urbanLampCellMean: one line for each knot interval, from the same knot table. */
+const URBAN_LAMP_CELL_MEAN_GLSL_LINES: readonly string[] = Object.freeze(
+  Array.from({ length: URBAN_LAMP_CELL_MEAN_KNOT_COUNT - 1 }, (_, i) =>
+    `  mean += ${(URBAN_LAMP_CELL_MEAN_KNOTS[i + 1]! - URBAN_LAMP_CELL_MEAN_KNOTS[i]!).toFixed(9)} * clamp( t - ${i.toFixed(1)}, 0.0, 1.0 );`),
+);
+
+/**
+ * T15e. Display-domain luminance correction of a lamp colour. The street is read through the sRGB encoding and the
+ * Rec. 709 weights, so two colours of equal linear luminance can give different display luminance. The
+ * correction is 1 / encodedLuma(rgb), with encodedLuma the Rec. 709 weights on the sRGB encoding of each channel. It
+ * is 1 for a colour whose encoded luminance is 1, and the colour times the correction keeps its hue.
+ */
+export function urbanLampDisplayCorrectionTwin(rgb: UrbanLinearRgb): number {
+  const encode = (x: number): number => (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
+  if (!(rgb[0] >= 0 && rgb[1] >= 0 && rgb[2] >= 0)) throw new Error('SKYRIVER_URBAN_LAMP_COLOUR_NEGATIVE');
+  const encodedLuma = 0.2126 * encode(rgb[0]) + 0.7152 * encode(rgb[1]) + 0.0722 * encode(rgb[2]);
+  if (!(encodedLuma > 0)) throw new Error('SKYRIVER_URBAN_LAMP_COLOUR_BLACK');
+  return 1 / encodedLuma;
+}
+
+/** GLSL smoothstep of the same form. */
+function smoothstepTwin(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(Math.max((x - edge0) / (edge1 - edge0), 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * T15a. TypeScript twin of urbanFacadeWash in URBAN_LAMP_GLSL: the wash of a facade or a deck side at height h
+ * above the deck, as a share of the foot level. Positive below URBAN_FACADE_WASH_HEIGHT_M, zero at and above it,
+ * and it never rises with height. Uses the lamp height constant for the first fall.
+ */
+export function urbanFacadeWashTwin(heightM: number): number {
+  if (!(heightM >= 0)) throw new Error(`SKYRIVER_URBAN_WASH_HEIGHT:${heightM}`);
+  return Math.exp(-heightM / URBAN_LAMP_HEIGHT_M) * (1 - smoothstepTwin(URBAN_FACADE_WASH_FALL_START_M, URBAN_FACADE_WASH_HEIGHT_M, heightM));
 }
 
 /** A three-vector, in metres. */
@@ -501,6 +628,25 @@ const float URBAN_GLINT_SIGMA_M = ${glslLiteral(URBAN_GLINT_SIGMA_M)};
 const float URBAN_GLINT_STRETCH = ${glslLiteral(URBAN_GLINT_STRETCH)};
 const float URBAN_GLINT_GAIN = ${glslLiteral(URBAN_GLINT_GAIN)};
 const float URBAN_GLINT_SKY_GAIN = ${glslLiteral(URBAN_GLINT_SKY_GAIN)};
+const float URBAN_LAMP_POOL_PEAK = ${glslLiteral(URBAN_LAMP_POOL_PEAK)};
+const float URBAN_LAMP_HOT_CENTRE_SHARE = ${glslLiteral(URBAN_LAMP_HOT_CENTRE_SHARE)};
+const float URBAN_FACADE_WASH_HEIGHT_M = ${glslLiteral(URBAN_FACADE_WASH_HEIGHT_M)};
+const float URBAN_FACADE_WASH_FALL_START_M = ${glslLiteral(URBAN_FACADE_WASH_FALL_START_M)};
+const float URBAN_SIDE_TOP_LINE_SHARE = ${glslLiteral(URBAN_SIDE_TOP_LINE_SHARE)};
+const float URBAN_FACADE_WASH_SHARE = ${glslLiteral(URBAN_FACADE_WASH_SHARE)};
+const float URBAN_FACADE_PROBE_M = ${glslLiteral(URBAN_FACADE_PROBE_M)};
+// T15e. The mean lamp level of one lamp cell: the knot table of the TypeScript module (the numeric cell mean at
+// each knot spacing) with linear interpolation. TypeScript twin: urbanLampCellMeanTableTwin.
+float urbanLampCellMean( float spacing ) {
+  float t = ( spacing - ${URBAN_LAMP_CELL_MEAN_KNOT_START_M.toFixed(1)} ) / ${URBAN_LAMP_CELL_MEAN_KNOT_STEP_M.toFixed(1)};
+  float mean = ${URBAN_LAMP_CELL_MEAN_KNOTS[0]!.toFixed(9)};
+${URBAN_LAMP_CELL_MEAN_GLSL_LINES.join('\n')}
+  return mean;
+}
+const float URBAN_NEAR_LIT_SHARE_HOT = ${glslLiteral(URBAN_NEAR_LIT_SHARE_HOT)};
+const float URBAN_NEAR_LIT_SHARE_OTHER = ${glslLiteral(URBAN_NEAR_LIT_SHARE_OTHER)};
+const float URBAN_NEAR_LIT_BAND_M = ${glslLiteral(URBAN_NEAR_LIT_BAND_M)};
+const float URBAN_WALL_PANEL_M = ${glslLiteral(URBAN_WALL_PANEL_M)};
 ${URBAN_LAMP_HASH_GLSL_CONSTANTS.join('\n')}
 // Returns vec3( on, intensity, accent ). The hashes are lamp hash values in [0, 1).
 vec3 urbanLampState( float hashOff, float hashIntensity, float hashAccent ) {
@@ -535,10 +681,16 @@ vec3 urbanLampCellState( vec2 cell ) {
     urbanLampHash( cell, URBAN_LAMP_HASH_SALT_ACCENT )
   );
 }
-// The roll-off of a lamp pool beyond its core: exp(-(d / R)^6). TypeScript twin: urbanLampTailTwin.
+// The roll-off of a lamp pool beyond its core: exp(-(d / R)^2). TypeScript twin: urbanLampTailTwin.
 float urbanLampTail( float d ) {
   float q = d * d / ( URBAN_LAMP_TAIL_RADIUS_M * URBAN_LAMP_TAIL_RADIUS_M );
-  return exp( -q * q * q );
+  return exp( -q );
+}
+// The wash of a facade or a deck side at height h above the deck. Zero at and above URBAN_FACADE_WASH_HEIGHT_M,
+// and it never rises with height. TypeScript twin: urbanFacadeWashTwin.
+float urbanFacadeWash( float h ) {
+  float t = clamp( ( h - URBAN_FACADE_WASH_FALL_START_M ) / ( URBAN_FACADE_WASH_HEIGHT_M - URBAN_FACADE_WASH_FALL_START_M ), 0.0, 1.0 );
+  return exp( -h / URBAN_LAMP_HEIGHT_M ) * ( 1.0 - t * t * ( 3.0 - 2.0 * t ) );
 }
 // The mirror frame of one ground point. mirror is the unit mirrored view ray (up), along the unit horizontal
 // view direction (zero when vertical), cosView the cosine between up and the eye, and gate the puddle mask

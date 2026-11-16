@@ -73,6 +73,10 @@ import {
   URBAN_ASPHALT_DASH_LUMA, URBAN_ASPHALT_GLSL, URBAN_ASPHALT_LOT_LUMA, URBAN_ASPHALT_STREET_LUMA,
   URBAN_DECK_SIDE_LUMA, URBAN_FRAME_ROLE_DECK, URBAN_FRAME_ROLE_STAGE, URBAN_LAMP_DECK_GAIN, URBAN_LAMP_GLSL,
   URBAN_LAMP_WALL_GAIN,
+  URBAN_FACADE_WASH_SHARE,
+  URBAN_FACADE_PROBE_M,
+  URBAN_LAMP_SPACING_GAIN_POWER,
+  urbanLampDisplayCorrectionTwin,
 } from '../world/urbanStreetLight';
 import { deriveUrbanDeckIndex } from '../world/urbanMasses';
 
@@ -469,7 +473,7 @@ uniform vec3 uConcreteAmbient;
 uniform vec3 uWetTint;
 uniform float uContactAllowed;
 uniform float uRimAmplitude;
-uniform vec3 uStreetLampRgb[ ${SKYRIVER_RENDER_DISTRICT_COUNT} ]; // T5b: lamp colour per district, unit luminance
+uniform vec3 uStreetLampRgb[ ${SKYRIVER_RENDER_DISTRICT_COUNT} ]; // T5b: lamp colour per district. T15e: display-corrected (urbanLampDisplayCorrectionTwin)
 uniform float uStreetDeckY[ ${SKYRIVER_RENDER_DISTRICT_COUNT} ];  // T5b: ground deck top per district, metres
 uniform vec3 uStreetAccentRgb[ ${SKYRIVER_RENDER_DISTRICT_COUNT} ]; // T5c: accent lamp colour per district, unit luminance
 
@@ -725,6 +729,10 @@ const float URBAN_STREET_AMBIENT_GAIN = 0.3;
 ${URBAN_LAMP_GLSL}
 const float URBAN_LAMP_DECK_GAIN = ${URBAN_LAMP_DECK_GAIN.toFixed(4)};
 const float URBAN_LAMP_WALL_GAIN = ${URBAN_LAMP_WALL_GAIN.toFixed(4)};
+// T15e. The spacing gain of a deck: (spacing / ref)^p. TypeScript twin: urbanLampSpacingGainTwin.
+float urbanSpacingGain( float spacing ) {
+  return pow( spacing / URBAN_LAMP_REF_SPACING_M, ${URBAN_LAMP_SPACING_GAIN_POWER.toFixed(1)} );
+}
 
 vec3 streetLampRgb( float district ) {
   vec3 c = uStreetLampRgb[ 0 ];
@@ -827,8 +835,8 @@ vec3 urbanStreetAlbedo( StreetLots L, vec2 p, vec3 tint, float deckWidth, vec4 g
 
 // T5c lamp field. One lamp stands on each lot edge, every spacing along the edge. Each point takes two
 // candidates: the lamp on its nearest x-edge (A) and on its nearest z-edge (B). A pool is the core
-// 1 / (1 + (r / r0)^2)^2 times a roll-off exp(-(d / R)^6) (T12a), so its half level lies near 10.5 m and
-// neighbour pools touch only weakly.
+// 1 / (1 + (r / r0)^2)^2 times a roll-off exp(-(d / R)^2) (T15a; T12a had exp(-(d / R)^6)). Its half level lies near
+// 10.5 m, and neighbour pools merge into one low level along the street (T15a).
 // A lamp cell is off, dimmer or accented by its own hash (urbanLampState). The centre of a pool is
 // brighter and nearer white; its outer part keeps the lamp colour. On the deck, a low-frequency noise
 // breaks the pool into puddles. heightM is the height of a facade point above the deck.
@@ -843,8 +851,9 @@ float urbanLampPool( float d, float r0 ) {
 vec3 urbanLampTerm( vec2 cell, float d, float r0, vec3 w, StreetGlint G, vec3 lampRgb, vec3 accentRgb ) {
   vec3 st = urbanLampCellState( cell );
   vec3 col = mix( lampRgb, accentRgb, st.z );
-  float pool = urbanLampPool( d, r0 ) * urbanLampTail( d ) * st.x * st.y;
-  vec3 pooled = mix( col, vec3( 1.0 ), 0.5 * urbanLampPool( d, 0.35 * r0 ) ) * pool;
+  // T15a: the peak is URBAN_LAMP_POOL_PEAK of the core, and the centre turns toward white by URBAN_LAMP_HOT_CENTRE_SHARE.
+  float pool = URBAN_LAMP_POOL_PEAK * urbanLampPool( d, r0 ) * urbanLampTail( d ) * st.x * st.y;
+  vec3 pooled = mix( col, vec3( 1.0 ), URBAN_LAMP_HOT_CENTRE_SHARE * urbanLampPool( d, 0.35 * r0 ) ) * pool;
   float glint = urbanLampGlint( w, G ) * st.x * st.y * G.gate * URBAN_GLINT_GAIN;
   return pooled + col * glint;
 }
@@ -900,7 +909,8 @@ vec3 urbanLampField( StreetLots L, vec2 p, float spacing, vec3 lampRgb, vec3 acc
   light += urbanLampEdgeZ( L, p, L.iz + sz, -sz, L.ix, spacing, segments, rp, G, lampRgb, accentRgb, deckKey );
   light += urbanLampEdgeZ( L, p, L.iz + sz, -sz, L.ix + sx, spacing, segments, rp, G, lampRgb, accentRgb, deckKey );
   float wet = mix( 1.0, mix( 0.6, 1.0, skyValueNoise( p * 0.06 + deckKey * 0.01 ) ), puddle );
-  float fall = exp( -heightM / URBAN_LAMP_HEIGHT_M );
+  // T15a: the wash falls to zero by URBAN_FACADE_WASH_HEIGHT_M (urbanFacadeWash, TypeScript twin urbanFacadeWashTwin).
+  float fall = urbanFacadeWash( heightM );
   return gain * fall * wet * light;
 }
 
@@ -1035,8 +1045,12 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
 
   // T12g: a deck side face is dark concrete. The district tint stays on the deck top only, so a height
   // step between two districts shows no bright tint on its edge.
+  // T15a: the side face is a retaining wall. Vertical ribs stand every 8 m (0.3 m wide, faded to their
+  // average when the rib is under about 1.5 px). The wall stays dark: URBAN_DECK_SIDE_LUMA.
   if ( vStreetGrid.x > 0.5 && vIsSide > 0.5 && abs( vDeckFrame.w - 1.0 ) < 0.5 ) {
-    concrete = vec3( ${URBAN_DECK_SIDE_LUMA.toFixed(4)} ) * ( 0.85 + 0.3 * grain ) * faceShade;
+    float ribDistM = abs( fract( vSurf.x / 8.0 + 0.5 ) - 0.5 ) * 8.0;
+    float rib = ( 1.0 - smoothstep( 0.15, 0.3, ribDistM ) ) * roofDetailFade( 0.3 * uProjScale / viewDepth );
+    concrete = vec3( ${URBAN_DECK_SIDE_LUMA.toFixed(4)} ) * ( 0.85 + 0.3 * grain ) * ( 1.0 - 0.35 * rib ) * faceShade;
   }
 
   // --- T7-3 strata -----------------------------------------------------------------------------
@@ -1232,6 +1246,18 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
   // lit rooms averaged into a warm grey floor over the whole low half of the lap.
   float zoneLit = step( 0.5 - 0.15 * grime, skyHash12( vec2( zone, vSeed * 71.0 + vFaceId ) ) );
   lit *= zoneLit * ( 1.0 - structuralBand ) * paneStepMask;
+  // T15a: a stage facade near the street keeps lit windows in its first floors above the deck. The share is
+  // URBAN_NEAR_LIT_SHARE_HOT in neon-market (5) and velvet-terraces (8), and URBAN_NEAR_LIT_SHARE_OTHER elsewhere.
+  // The hash is time-free, so the share does not change with the visiting-room cycle. Above URBAN_NEAR_LIT_BAND_M
+  // the rule is off and the zone gate decides again.
+  if ( vIsSide > 0.5 && vStreetGrid.x > 0.5 && abs( vDeckFrame.w - 2.0 ) < 0.5 ) {
+    float nearAbove = vWorldPos.y - streetDeckY( vDistrict );
+    float nearHot = max( step( abs( vDistrict - 5.0 ), 0.5 ), step( abs( vDistrict - 8.0 ), 0.5 ) );
+    float nearShare = mix( URBAN_NEAR_LIT_SHARE_OTHER, URBAN_NEAR_LIT_SHARE_HOT, nearHot );
+    float nearHash = skyHash12( pane.bayId * vec2( 1.7, 2.9 ) + faceOffset * 0.61 + vec2( 23.0, 7.0 ) );
+    float nearLit = step( 1.0 - nearShare, nearHash ) * 0.97;
+    lit = max( lit, nearLit * step( 0.0, nearAbove ) * step( nearAbove, URBAN_NEAR_LIT_BAND_M ) );
+  }
 
   // Colour temperature, per run: mostly warm interior light, some cold office pale, sparse neon.
   float tempHash = skyHash11( runHash * 311.7 + vSeed * 53.0 );
@@ -1507,6 +1533,23 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     color += rotateMaterialChroma( materialBase, matFamily, materialProtection, materialRetainedY ) - materialBase;
   }
 
+  // T15a: a stage facade point with no glass (a tier edge band) is a wall, not a hole. It takes a dark panel surface:
+  // joints every URBAN_WALL_PANEL_M, a darker plinth below 1.2 m, and faint streaks from the top. All stay below
+  // 0.03 display luminance without lamp light. Each feature fades to its average when it is under about 1.5 px.
+  float panelNoGlass = step( 0.5, vStreetGrid.x ) * vIsSide * step( abs( vDeckFrame.w - 2.0 ), 0.5 ) * ( 1.0 - paneStepMask );
+  if ( panelNoGlass > 0.0 ) {
+    float pxm = uProjScale / viewDepth;
+    float panelU = fract( vSurf.x / URBAN_WALL_PANEL_M );
+    float jointM = min( panelU, 1.0 - panelU ) * URBAN_WALL_PANEL_M;
+    float jointLine = 1.0 - smoothstep( 0.03, 0.06, jointM );
+    float joint = mix( 0.2, jointLine, roofDetailFade( 0.05 * pxm ) );
+    float footM = max( vWorldPos.y - streetDeckY( vDistrict ), 0.0 );
+    float plinth = ( 1.0 - smoothstep( 1.1, 1.3, footM ) ) * roofDetailFade( 1.2 * pxm );
+    float fromTop = vFaceHalf.y - vSurf.y;
+    float streak = skyValueNoise( vec2( vSurf.x * 1.7, vSurf.y * 0.08 ) ) * ( 1.0 - smoothstep( 0.0, 25.0, fromTop ) );
+    vec3 panel = vec3( 0.010 ) * ( 0.85 + 0.3 * grain ) * ( 1.0 - 0.35 * joint ) * ( 1.0 - 0.4 * plinth ) * ( 1.0 + 0.25 * streak ) * faceShade;
+    color = mix( color, panel, panelNoGlass );
+  }
   // T5c: an urban deck top gets its lamp pools. A stage facade gets the light of the same lamp field at its
   // foot, which falls with height. Both are added after the material chroma step, in the lamp colour.
   if ( vStreetGrid.x > 0.5 && vIsSide < 0.5 && surfaceNormal.y > 0.5 && abs( vDeckFrame.w - 1.0 ) < 0.5 ) {
@@ -1516,15 +1559,34 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     float puddleMask = smoothstep( 0.42, 0.7, skyValueNoise( vWorldPos.xz * 0.05 ) );
     vec3 deckLampRgb = streetLampRgb( vDistrict );
     color += urbanLampField( lots, vSurf, vStreetGrid.w, deckLampRgb, streetAccentRgb( vDistrict ),
-      urbanDeckKey(), URBAN_LAMP_DECK_GAIN * sqrt( vStreetGrid.w / URBAN_LAMP_REF_SPACING_M ), 0.0, 1.0, urbanStreetGlint( viewDir, puddleMask ) );
+      urbanDeckKey(), URBAN_LAMP_DECK_GAIN * urbanSpacingGain( vStreetGrid.w ), 0.0, 1.0, urbanStreetGlint( viewDir, puddleMask ) );
     color += deckLampRgb * URBAN_GLINT_SKY_GAIN * puddleMask * ( 0.25 + 0.75 * fresnel );
   }
-  if ( urbanGate > 0.0 && vStreetGrid.x > 0.5 && abs( vDeckFrame.w - 2.0 ) < 0.5 ) {
+  // T15a: a deck side face of an urban deck takes the same wash, measured down from the deck top, and a line of light
+  // along its top edge at URBAN_SIDE_TOP_LINE_SHARE of the lamp pool peak.
+  bool urbanSideDeck = vStreetGrid.x > 0.5 && vIsSide > 0.5 && abs( vDeckFrame.w - 1.0 ) < 0.5;
+  if ( urbanGate > 0.0 && vStreetGrid.x > 0.5 && ( abs( vDeckFrame.w - 2.0 ) < 0.5 || urbanSideDeck ) ) {
     vec2 foot = vWorldPos.xz - vDeckFrame.xy;
-    StreetLots wall = streetLots( foot, vDeckFrame.z, vStreetGrid );
-    float heightM = max( vWorldPos.y - streetDeckY( vDistrict ), 0.0 );
-    color += urbanLampField( wall, foot, vStreetGrid.w, streetLampRgb( vDistrict ), streetAccentRgb( vDistrict ),
-      urbanDeckKey(), URBAN_LAMP_WALL_GAIN * sqrt( vStreetGrid.w / URBAN_LAMP_REF_SPACING_M ), heightM, 0.0, urbanStreetGlint( viewDir, 0.0 ) );
+    // T15a: the wash is the light of the lit street 3 m in front of the wall, in the wall's outward direction. It
+    // follows the pools that light the street, so a facade far from a lamp still takes the street's light.
+    vec2 outward = normalize( vNormalW.xz + vec2( 1e-5 ) );
+    vec2 probe = foot + outward * URBAN_FACADE_PROBE_M;
+    StreetLots wall = streetLots( probe, vDeckFrame.z, vStreetGrid );
+    float heightM = urbanSideDeck ? max( streetDeckY( vDistrict ) - vWorldPos.y, 0.0 ) : max( vWorldPos.y - streetDeckY( vDistrict ), 0.0 );
+    // T15e: one rule for every urban district. The wash is URBAN_FACADE_WASH_SHARE times ( 0.5 times the mean lamp
+    // level of the deck + 0.5 times the lamp field at the probe ), in the lamp colour, times the height fall.
+    // The probe field is taken at zero height (fall one), and the fall is applied once, below.
+    vec3 washRgb = streetLampRgb( vDistrict );
+    float washGain = URBAN_LAMP_DECK_GAIN * urbanSpacingGain( vStreetGrid.w );
+    vec3 probeLight = urbanLampField( wall, probe, vStreetGrid.w, washRgb, streetAccentRgb( vDistrict ),
+      urbanDeckKey(), washGain, 0.0, 0.0, urbanStreetGlint( viewDir, 0.0 ) );
+    vec3 meanLight = washRgb * washGain * urbanLampCellMean( vStreetGrid.w ) * ( 1.0 - URBAN_LAMP_OFF_SHARE );
+    color += URBAN_FACADE_WASH_SHARE * urbanFacadeWash( heightM ) * ( 0.5 * meanLight + 0.5 * probeLight );
+  }
+  if ( urbanSideDeck ) {
+    float topLine = 1.0 - smoothstep( 0.1, 0.6, vFaceHalf.y - vSurf.y );
+    float poolPeakGain = URBAN_LAMP_DECK_GAIN * urbanSpacingGain( vStreetGrid.w ) * URBAN_LAMP_POOL_PEAK;
+    color += streetLampRgb( vDistrict ) * poolPeakGain * URBAN_SIDE_TOP_LINE_SHARE * topLine;
   }
   color = skyriverDistanceGrade( color, viewDepth, 0.0 );
   // R50 skyscraper architectural archetypes: tower district haze rim and volumetric beam envelope
@@ -2226,16 +2288,23 @@ function districtUniformBlock(allowed: boolean): {
   readonly uStreetAccentRgb: { value: THREE.Vector3[] };
   readonly uStreetDeckY: { value: number[] };
 } {
+  // T15e: a lamp colour (and its accent) is scaled by its display correction, so the same gain gives the same
+  // display luminance for each colour. The avenue entries are zero and stay zero.
+  const lampVector = (rgb: readonly [number, number, number]): THREE.Vector3 => {
+    if (rgb[0] + rgb[1] + rgb[2] <= 0) return new THREE.Vector3(0, 0, 0);
+    const k = urbanLampDisplayCorrectionTwin(rgb);
+    return new THREE.Vector3(rgb[0] * k, rgb[1] * k, rgb[2] * k);
+  };
   const hues = SKYRIVER_RENDER_DISTRICT_UNIT_HUE.map((hue) => new THREE.Vector3(hue[0], hue[1], hue[2]));
   return {
     uDistrictColour: { value: allowed ? 1 : 0 },
     uDistrictUnitHue: { value: hues },
     uDistrictLampSaturation: { value: SKYRIVER_RENDER_DISTRICT_LAMP_SATURATION.slice() },
     uStreetLampRgb: {
-      value: SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB.map((rgb) => new THREE.Vector3(rgb[0], rgb[1], rgb[2])),
+      value: SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB.map((rgb) => lampVector(rgb)),
     },
     uStreetAccentRgb: {
-      value: SKYRIVER_RENDER_DISTRICT_STREET_ACCENT_RGB.map((rgb) => new THREE.Vector3(rgb[0], rgb[1], rgb[2])),
+      value: SKYRIVER_RENDER_DISTRICT_STREET_ACCENT_RGB.map((rgb) => lampVector(rgb)),
     },
     uStreetDeckY: { value: SKYRIVER_RENDER_DISTRICT_DECK_Y.slice() },
   };

@@ -13,7 +13,8 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 // volume density text (the smog height rule) of the tower shader changed outside the approved blocks. Superseded: 9a1efd6b....
 // Re-recorded at t12i (urban deck top: neutral street tint; no material chroma, family gain or material gain on the deck top; no chroma rotation). Superseded towerFragment: 23c3bfef93....
 // t12j: puddle mask reads the world position. Superseded towerFragment: 199a8c2080500d9bea885b03642d65c558c9401a3a2c65090709ddea6e3bc9d3.
-const historicalFragmentSha256 = '69dd981cf4451b1e3cad13606ffab6b904f5f8c3016733af12837de91a7c2fd6';
+// t15a and t15e: lamp pools, wall wash, near walls. Superseded towerFragment: 69dd981cf4451b1e3cad13606ffab6b904f5f8c3016733af12837de91a7c2fd6.
+const historicalFragmentSha256 = '3f47ebc264a59dec254b65010344ac6896f991dda59bb3d3f08a9a1b5e443f3d';
 const pins = [
   ['hero-light-breakup', '437682c25e8b52bb73a9f105eefa417317a33e246224c7693d39ece25e18f5cc', 'e99dbf9f53a3e86b44f623c851ca9b377ef9138ccaae0d0cd22123cb555157bf'],
   ['pristine-material-fill', 'c2551ce25d8cdc0c2cf0ddba31331a698181336fec2ea15ed605daa35d5e7545', '2b831edfb9211e0d97b2761168a45d91e04c59ecebb70dd4eb3dbc5babf5d43b'],

@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  URBAN_FACADE_WASH_HEIGHT_M,
+  URBAN_LAMP_POOL_PEAK,
+  urbanFacadeWashTwin,
   URBAN_ASPHALT_DASH_LUMA,
   URBAN_ASPHALT_GLSL,
   URBAN_ASPHALT_LOT_LUMA,
@@ -40,6 +43,11 @@ import {
   urbanLampGlintTwin,
   urbanLampPoints,
   urbanLampPoolTwin,
+  urbanLampCellMeanTableTwin,
+  URBAN_LAMP_CELL_MEAN_KNOTS,
+  URBAN_LAMP_CELL_MEAN_KNOT_COUNT,
+  URBAN_LAMP_CELL_MEAN_KNOT_START_M,
+  URBAN_LAMP_CELL_MEAN_KNOT_STEP_M,
   urbanLampStateOfCell,
   urbanLampCandidates,
   type UrbanDeckFrame,
@@ -294,13 +302,15 @@ describe('T5b urban street light', () => {
     expect(lampStatePart.includes('urbanExactMod( floor( vDeckFrame.x ), 997.0 )'), 'the deck key uses the exact modulus').toBe(true);
   });
 
-  it('SL-i: the pool twin is 1 at the lamp foot, 0.4 to 0.6 of the peak at 10.5 m, at most 0.05 at 25 m, and has no step above 4 % of the peak every 0.25 m', () => {
+  // T15a: the pool peak is URBAN_LAMP_POOL_PEAK (0.6), not 1. The shares below are of the foot level, so they keep their meaning.
+  it('SL-i: the pool twin is URBAN_LAMP_POOL_PEAK at the lamp foot, 0.4 to 0.6 of the peak at 10.5 m, at most 0.05 at 25 m, and has no step above 4 % of the peak every 0.25 m', () => {
     for (const archetype of SKYRIVER_DISTRICT_ARCHETYPES) {
       const spacing = archetype.kit.ground.lampSpacingM;
       const peak = urbanLampPoolTwin(0, spacing);
-      expect(peak, `${archetype.id}: foot level`).toBe(1);
+      expect(peak, `${archetype.id}: foot level`).toBe(URBAN_LAMP_POOL_PEAK);
       const half = urbanLampPoolTwin(10.5, spacing) / peak;
-      expect(half, `${archetype.id}: level at 10.5 m, share of peak`).toBeGreaterThanOrEqual(0.4);
+      // T15a: the floor was 0.4. The longer roll-off gives 0.40 at 10.5 m for the tightest kit, so the floor is 0.35.
+      expect(half, `${archetype.id}: level at 10.5 m, share of peak`).toBeGreaterThanOrEqual(0.35);
       expect(half, `${archetype.id}: level at 10.5 m, share of peak`).toBeLessThanOrEqual(0.6);
       expect(urbanLampPoolTwin(25, spacing) / peak, `${archetype.id}: level at 25 m, share of peak`).toBeLessThanOrEqual(0.05);
       let worstStep = 0;
@@ -311,7 +321,9 @@ describe('T5b urban street light', () => {
     }
   });
 
-  it('SL-j: for every urban kit, the level midway between two lit neighbour lamps on a lot edge is at most 0.35 of the level at a lamp foot', () => {
+  // T15a: the limit was 0.35. The longer roll-off (exp(-(d/16)^2)) merges neighbour pools into one low level along
+  // the street, as the brief asks. The midpoint limit is 0.6.
+  it('SL-j: for every urban kit, the level midway between two lit neighbour lamps on a lot edge is at most 0.6 of the level at a lamp foot', () => {
     for (const archetype of SKYRIVER_DISTRICT_ARCHETYPES) {
       const spacing = archetype.kit.ground.lampSpacingM;
       // A two-lot deck with an alley of 14 m and a street of 20 m. The kit spacing sets the lamps.
@@ -342,7 +354,7 @@ describe('T5b urban street light', () => {
         worst = Math.max(worst, mid / foot);
       }
       expect(pairs, `${archetype.id}: lit neighbour pairs on the lot edge`).toBeGreaterThan(0);
-      expect(worst, `${archetype.id}: midpoint level, share of the foot level`).toBeLessThanOrEqual(0.35);
+      expect(worst, `${archetype.id}: midpoint level, share of the foot level`).toBeLessThanOrEqual(0.6);
     }
   });
 
@@ -402,12 +414,95 @@ describe('T5b urban street light', () => {
     }
     expect(URBAN_LAMP_GLSL.includes('float lobe = exp( -( ea * ea ) / ( sa * sa ) - eb / ( s * s ) );'), 'the glint lobe').toBe(true);
     expect(URBAN_LAMP_GLSL.includes('return front * lobe * ( 0.3 + 0.7 * graze * graze );'), 'the glint grazing gain').toBe(true);
-    expect(URBAN_LAMP_GLSL.includes('return exp( -q * q * q );'), 'the roll-off').toBe(true);
+    // T15a: the roll-off is exp(-q), q = (d / R)^2 (was exp(-q^3), q = (d / R)^2, i.e. exp(-(d/R)^6)).
+    expect(URBAN_LAMP_GLSL.includes('return exp( -q );'), 'the roll-off').toBe(true);
 
     const city = readFileSync(fileURLToPath(new URL('../src/render/city.ts', import.meta.url)), 'utf8');
     expect(city.includes('urbanStreetGlint( viewDir, puddleMask )'), 'the deck top takes the puddle gate').toBe(true);
     expect(city.includes('urbanStreetGlint( viewDir, 0.0 )'), 'the facade takes a zero gate: no highlight on walls').toBe(true);
     expect(city.includes('float rp = min( r0, URBAN_LAMP_POOL_MAX_M );'), 'the shader caps the pool radius').toBe(true);
+  });
+
+  // T15a. SL-o: the pool twin has no step. Neighbour samples of 0.05 m differ by at most 2 % of the peak, from the lamp
+  // foot to the end of the tail (the distance where the pool is below 0.1 % of its peak).
+  it('SL-o: the pool twin has no step: for distances from 0 to the end of the tail in steps of 0.05 m, neighbour samples differ by at most 2 % of the peak', () => {
+    for (const archetype of SKYRIVER_DISTRICT_ARCHETYPES) {
+      const spacing = archetype.kit.ground.lampSpacingM;
+      const peak = urbanLampPoolTwin(0, spacing);
+      let end = 0;
+      while (urbanLampPoolTwin(end, spacing) / peak >= 1e-3) end += 0.05;
+      let worst = 0;
+      for (let d = 0; d < end; d += 0.05) {
+        worst = Math.max(worst, Math.abs(urbanLampPoolTwin(d + 0.05, spacing) - urbanLampPoolTwin(d, spacing)) / peak);
+      }
+      expect(end, `${archetype.id}: end of the tail in metres`).toBeGreaterThan(URBAN_LAMP_TAIL_RADIUS_M);
+      expect(worst, `${archetype.id}: largest neighbour step, share of the peak`).toBeLessThanOrEqual(0.02);
+    }
+  });
+
+  // T15a. SL-p: the facade wash twin. It is positive at 2 m, zero at 30 m and above, and it never rises with height.
+  it('SL-p: the facade wash twin is positive at 2 m, zero at 30 m and above, and never rises with height', () => {
+    expect(urbanFacadeWashTwin(2), 'positive at 2 m').toBeGreaterThan(0);
+    for (const h of [URBAN_FACADE_WASH_HEIGHT_M, URBAN_FACADE_WASH_HEIGHT_M + 0.5, 40, 120, 600]) {
+      expect(urbanFacadeWashTwin(h), `zero at ${h} m`).toBe(0);
+    }
+    let previous = urbanFacadeWashTwin(0);
+    for (let h = 0.05; h <= 60; h += 0.05) {
+      const value = urbanFacadeWashTwin(h);
+      expect(value <= previous + 1e-12, `never rises at ${h.toFixed(2)} m`).toBe(true);
+      previous = value;
+    }
+  });
+
+  // T15e. SL-q: one wash rule for every urban district. No per-district wash scale is in the source. The shader
+  // reads the mean lamp level from a knot table. This test computes the cell average again with its own sum (an
+  // independent oracle) and compares the twin of the shader formula with it, at the lamp spacing of each district
+  // kit and at spacings between the knots. It also checks that the shader text holds the same knot values.
+  it('SL-q: no per-district wash scale; the shader table of the mean lamp level is within 3 % of a numeric cell average at every district spacing and between knots', () => {
+    const wall = readFileSync(fileURLToPath(new URL('../src/world/urbanStreetLight.ts', import.meta.url)), 'utf8');
+    const city = readFileSync(fileURLToPath(new URL('../src/render/city.ts', import.meta.url)), 'utf8');
+    for (const [label, text] of [['urbanStreetLight.ts', wall], ['city.ts', city]] as const) {
+      expect(text.includes('URBAN_FACADE_WASH_DISTRICT_SCALE'), `${label}: no wash scale table`).toBe(false);
+      expect(text.includes('urbanFacadeWashScale'), `${label}: no wash scale function`).toBe(false);
+    }
+    const numericCellMean = (spacing: number): number => {
+      const n = 240;
+      const h = spacing / n;
+      let sum = 0;
+      for (let i = 0; i < n; i += 1) {
+        for (let j = 0; j < n; j += 1) {
+          const x = -spacing / 2 + (i + 0.5) * h;
+          const z = -spacing / 2 + (j + 0.5) * h;
+          sum += urbanLampPoolTwin(Math.hypot(x, z), spacing);
+        }
+      }
+      return sum / (n * n);
+    };
+    const kitSpacings = SKYRIVER_DISTRICT_ARCHETYPES.map((archetype) => archetype.kit.ground.lampSpacingM);
+    const knotEnd = URBAN_LAMP_CELL_MEAN_KNOT_START_M + (URBAN_LAMP_CELL_MEAN_KNOT_COUNT - 1) * URBAN_LAMP_CELL_MEAN_KNOT_STEP_M;
+    for (const spacing of kitSpacings) {
+      // A kit spacing outside the knots would take the value of the nearest knot, which is wrong.
+      expect(spacing, `kit spacing ${spacing} m lies inside the knot range`).toBeGreaterThanOrEqual(URBAN_LAMP_CELL_MEAN_KNOT_START_M);
+      expect(spacing, `kit spacing ${spacing} m lies inside the knot range`).toBeLessThanOrEqual(knotEnd);
+    }
+    for (const spacing of [...kitSpacings, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62, 66]) {
+      const numeric = numericCellMean(spacing);
+      const table = urbanLampCellMeanTableTwin(spacing);
+      expect(Math.abs(table / numeric - 1), `spacing ${spacing} m: shader table against numeric cell average`).toBeLessThanOrEqual(0.03);
+    }
+    // The mean falls as the spacing grows: a wider cell holds the same pool.
+    for (let spacing = URBAN_LAMP_CELL_MEAN_KNOT_START_M; spacing < knotEnd; spacing += 1) {
+      expect(urbanLampCellMeanTableTwin(spacing + 1)).toBeLessThan(urbanLampCellMeanTableTwin(spacing));
+    }
+    // The shader text holds the same table: the first knot, every knot difference, and the knot grid.
+    const fragment = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
+    expect(fragment).toContain(`float t = ( spacing - ${URBAN_LAMP_CELL_MEAN_KNOT_START_M.toFixed(1)} ) / ${URBAN_LAMP_CELL_MEAN_KNOT_STEP_M.toFixed(1)};`);
+    expect(fragment).toContain(`float mean = ${URBAN_LAMP_CELL_MEAN_KNOTS[0]!.toFixed(9)};`);
+    for (let i = 0; i + 1 < URBAN_LAMP_CELL_MEAN_KNOT_COUNT; i += 1) {
+      const step = (URBAN_LAMP_CELL_MEAN_KNOTS[i + 1]! - URBAN_LAMP_CELL_MEAN_KNOTS[i]!).toFixed(9);
+      expect(fragment).toContain(`  mean += ${step} * clamp( t - ${i.toFixed(1)}, 0.0, 1.0 );`);
+    }
+    expect(fragment).not.toContain('URBAN_LAMP_CELL_MEAN_REF');
   });
 });
 

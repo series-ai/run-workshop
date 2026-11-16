@@ -18,7 +18,8 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 const baseline = {
 // Re-recorded at t12i (urban deck top: neutral street tint; no material chroma, family gain or material gain on the deck top; no chroma rotation). Superseded towerFragment: 612558f19f....
 // t12j: puddle mask reads the world position. Superseded towerFragment: 214257732bb30395f08097e51b28b2a584b2002276ff56198c89088a8d078949.
-  towerFragment: '63a359c8e32d1859706337b4e3c6fbc42ace76e7b1c84d993e93cdf5c6934aed',
+// t15a and t15e: lamp pools, wall wash, near walls. Superseded towerFragment: 63a359c8e32d1859706337b4e3c6fbc42ace76e7b1c84d993e93cdf5c6934aed.
+  towerFragment: 'ceb783ce43e023551596dacc52296d9a7ece8750198986d5ebeed1df2a515c05',
   trimVertex: '61cfae66c41425c64065f0a9f08992b371c4894578b11164f485a5fc013b24e6',
   trimFragment: 'c4fcea6a1367cb29b4051f2ac457198d23a831db9733177853789d1d1953437c',
 } as const;
