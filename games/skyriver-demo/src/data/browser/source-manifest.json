@@ -126,8 +126,8 @@
   },
   {
     "path": "src/render/city.ts",
-    "sha256": "ead306ff4ee3d685015b5daa714697ef621dded46503e5d7f6ec4b1b7b6c02e3",
-    "byteLength": 208350
+    "sha256": "c9932c5c31d5e545bcaa65f062fdb73c2139d46c10851e5b6bcd8a68f4fe5bc0",
+    "byteLength": 208332
   },
   {
     "path": "src/render/cityHologramSites.ts",

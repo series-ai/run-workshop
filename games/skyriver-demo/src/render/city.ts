@@ -1513,7 +1513,7 @@ ${SKYRIVER_OUTPUT_APPLY_GLSL}
     float deckWidth = 2.0 * vFaceHalf.x;
     StreetLots lots = streetLots( vSurf, deckWidth, vStreetGrid );
     // T12a: the puddles hold the mirror highlights and a faint sky reflection. Dry asphalt has neither.
-    float puddleMask = smoothstep( 0.42, 0.7, skyValueNoise( vSurf * 0.05 + urbanDeckKey() * 0.013 ) );
+    float puddleMask = smoothstep( 0.42, 0.7, skyValueNoise( vWorldPos.xz * 0.05 ) );
     vec3 deckLampRgb = streetLampRgb( vDistrict );
     color += urbanLampField( lots, vSurf, vStreetGrid.w, deckLampRgb, streetAccentRgb( vDistrict ),
       urbanDeckKey(), URBAN_LAMP_DECK_GAIN * sqrt( vStreetGrid.w / URBAN_LAMP_REF_SPACING_M ), 0.0, 1.0, urbanStreetGlint( viewDir, puddleMask ) );

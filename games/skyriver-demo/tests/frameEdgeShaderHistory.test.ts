@@ -14,7 +14,8 @@ const hash = (source: string) => createHash('sha256').update(source).digest('hex
 // side faces are dark concrete, and the shared volume density text gained the smog height rule. All are tower shader text
 // outside the approved blocks. Superseded: 4ffd414dc0....
 // Re-recorded at t12i (urban deck top: neutral street tint; no material chroma, family gain or material gain on the deck top; no chroma rotation). Superseded towerFragment: 6d915b5103....
-const saved = 'c2934e839306f1f1ac8d1f6f6a941df847507efdc3f2b9612cb56af6096e749a';
+// t12j: puddle mask reads the world position. Superseded: c2934e839306f1f1ac8d1f6f6a941df847507efdc3f2b9612cb56af6096e749a.
+const saved = '69e45cc7c616c499ed99615c9c70684dd45f135eff127460423fcd7d6496a8dd';
 
 describe('frame edge shader history', () => {
   it('pins the added receipt without a historical fixture change', () => {

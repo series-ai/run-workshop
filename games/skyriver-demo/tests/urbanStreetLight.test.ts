@@ -475,3 +475,14 @@ describe('T12i urban deck top', () => {
     expect(source.split('urbanStreetAlbedo( lots, vSurf, vec3( 1.0 ), deckWidth, vStreetGrid').length).toBe(2);
   });
 });
+
+describe('T12j urban deck top', () => {
+  // SL-n: the puddle mask reads the world position, so the puddle pattern is continuous across deck edges. A key
+  // from each deck (urbanDeckKey) gave every deck its own pattern, which stopped with a straight step at each deck
+  // edge. The check reads the shader text of the tower fragment.
+  it('SL-n: the puddle mask reads the world position; the deck key term does not occur in the tower fragment', () => {
+    const source = SKYRIVER_CITY_SHADER_SOURCE.towerFragment;
+    expect(source.split('float puddleMask = smoothstep( 0.42, 0.7, skyValueNoise( vWorldPos.xz * 0.05 ) );')).toHaveLength(2);
+    expect(source.split('urbanDeckKey() * 0.013')).toHaveLength(1);
+  });
+});
