@@ -74,7 +74,13 @@ export type SkyriverDetailKindName =
   | 'stack' | 'gantry' | 'pipe' | 'atrium-band' | 'portal' | 'colonnade' | 'stall' | 'lantern' | 'lantern-string'
   | 'roof-edge-light'
   // T12f: the street side of the bases, and the parked fliers.
-  | 'entrance' | 'shutter' | 'loading-door' | 'utility' | 'parked-flier';
+  | 'entrance' | 'shutter' | 'loading-door' | 'utility' | 'parked-flier'
+  // T15b: the street tree of sky-gardens (a trunk row and a canopy row).
+  | 'street-tree'
+  // T15b: the post and bar of a terrace step rail, the steam of a stack, the warning light of a stack.
+  | 'rail-post' | 'steam' | 'warning-light'
+  // T15b: the green roof slab of sky-gardens (a planted top, not an edge).
+  | 'green-roof';
 
 export interface SkyriverDetailKind {
   /** The row index of this kind in the table. Stored in CellDetail.kind. */
@@ -232,6 +238,14 @@ export const SKYRIVER_DISTRICT_DETAIL_KINDS: readonly SkyriverDetailKind[] = Obj
   { id: 41, name: 'loading-door', class: 'street', emissive: false },
   { id: 42, name: 'utility', class: 'street', emissive: false },
   { id: 43, name: 'parked-flier', class: 'street', emissive: false },
+  // T15b. A street tree: its trunk is a narrow row, and its canopy is a row whose shader carves the outline.
+  { id: 44, name: 'street-tree', class: 'street', emissive: false },
+  // T15b. A post or bar of a terrace rail (dark steel). A steam plume above a stack (lit). A red warning light on a stack top.
+  { id: 45, name: 'rail-post', class: 'roof', emissive: false },
+  { id: 46, name: 'steam', class: 'roof', emissive: true },
+  { id: 47, name: 'warning-light', class: 'roof', emissive: true },
+  // T15b. A green roof slab: a planted top, dark green and mottled.
+  { id: 48, name: 'green-roof', class: 'roof', emissive: false },
 ]);
 
 /**
@@ -310,7 +324,7 @@ export const SKYRIVER_DISTRICT_DETAIL_RULES: Readonly<Record<SkyriverDistrictArc
     budget: [24, 40] as const,
     // T12c: duct 0.1 -> 0.05. Spire-core has fewer rows since its mast draw became the crown, so a duct of the
     // foundry signature took more than 5 % of its rows (DD-g). The duct is a foundry signature kind.
-    weights: Object.freeze({ antenna: 1.2, helipad: 0.1, ledge: 0.1, duct: 0.05, shopfront: 0.6, 'blade-sign': 0.1, 'roof-unit': 0.5 }),
+    weights: Object.freeze({ antenna: 2.5, helipad: 0.1, ledge: 0.1, duct: 0.05, shopfront: 0.6, 'blade-sign': 0.1, 'roof-unit': 0.5 }),
     awningChance: 0.5, ventChance: 0, lightChance: 0, planterChance: 0,
     signature: Object.freeze(['needle-crown', 'antenna'] as const),
   }),
@@ -351,10 +365,13 @@ const KIND: Readonly<Record<SkyriverDetailKindName, number>> = Object.freeze({
   'needle-crown': 22, 'terrace-rail': 23, 'terrace-lamp': 24, 'garden-edge': 25, tree: 26, 'garden-uplight': 27,
   vine: 28, stack: 29, gantry: 30, pipe: 31, 'atrium-band': 32, portal: 33, colonnade: 34, stall: 35,
   lantern: 36, 'lantern-string': 37, 'roof-edge-light': 38,
-  entrance: 39, shutter: 40, 'loading-door': 41, utility: 42, 'parked-flier': 43,
+  entrance: 39, shutter: 40, 'loading-door': 41, utility: 42, 'parked-flier': 43, 'street-tree': 44,
+  'rail-post': 45, steam: 46, 'warning-light': 47, 'green-roof': 48,
 });
 
 const ROSE_SHADE = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf('rose');
+// T15b. The cold white shade of a crown beacon.
+const ICE_SHADE = SKYRIVER_DETAIL_WINDOW_SHADE_ROWS.indexOf('ice-pale');
 const HALF_PI = Math.PI / 2;
 const U32_SCALE = 4294967296;
 const EPS = 1e-9;
@@ -618,7 +635,7 @@ function buildingBoxes(building: UrbanBuilding, masses: readonly SkyriverMass[],
  *   lamp-shade: the lamp row of the district (the warm white of an atrium, a portal, a roof edge light).
  *   rose: the rose row (a beacon).
  */
-type Role = 'sign' | 'rose' | 'none' | 'lamp' | 'rail' | 'lamp-shade';
+type Role = 'sign' | 'rose' | 'none' | 'lamp' | 'rail' | 'lamp-shade' | 'ice';
 
 /** The palette rows a row of one district can take. The rows come from the district kit. */
 interface ShadeSet {
@@ -699,6 +716,10 @@ interface Ctx {
   readonly streetFace: number;
   /** The outward gaps of the four faces of each lowest box, in the order of `lowest` (T12f). */
   readonly lowestGaps: readonly (readonly number[])[];
+  /** T15g. The tops that took a green roof (placeGreenRoofs). A garden planter stands on a green roof of this set only. */
+  readonly greened: Set<BoxInfo>;
+  /** T15g. The bounds of the parapet rows in `placed`. A garden canopy does not test against them (see canopyFree). */
+  readonly parapetBounds: Set<Aabb>;
 }
 
 type Placer = (ctx: Ctx) => readonly Pending[] | undefined;
@@ -854,8 +875,9 @@ function placeBalcony(ctx: Ctx): readonly Pending[] | undefined {
   const L = halfTangent(box, face);
   const hn = halfNormal(box, face);
   if (L < 3.5 || box.top - box.y0 < 3.2) return undefined;
-  const W = Math.min(range(ctx.random, 6, 12), 2 * L - 1);
-  const D = range(ctx.random, 3, 6);
+  // T15g: a street balcony is 4 to 8 m wide and projects 2.5 m, the same as a step balcony (its lit outer edge is the shader).
+  const W = Math.min(range(ctx.random, 4, 8), 2 * L - 1);
+  const D = BALCONY_DEPTH_M;
   const yb = box.y0 + 1 + unit(ctx.random) * (box.top - box.y0 - 2.2);
   const s = symmetric(ctx.random, L - W / 2);
   const slab = facadeRect(ctx, box, face, s, hn + D / 2, yb, W, 0.4, D);
@@ -964,18 +986,52 @@ function placeCrane(ctx: Ctx): readonly Pending[] | undefined {
 }
 
 /** A low planting box on a roof with a tree on it. */
+/**
+ * T15g. The height of the green roof under a top face: GREEN_ROOF_HEIGHT_M when the top takes a green roof (sky-gardens,
+ * and the inset rectangle is at least 4 m square), else 0. A garden planter stands on it.
+ */
+function greenRoofLift(ctx: Ctx, box: BoxInfo): number {
+  return ctx.greened.has(box) ? GREEN_ROOF_HEIGHT_M : 0;
+}
+
+/**
+ * T15g. True when a top takes a green roof: the inset rectangle is at least 4 m square, and no box of the building stands on
+ * the top over that rectangle. A top that a box partly covers takes none, so the roof row always rests on an uncovered top.
+ */
+function greenRoofFits(ctx: Ctx, box: BoxInfo): boolean {
+  const w = 2 * box.hw - 2 * GREEN_ROOF_INSET_M;
+  const d = 2 * box.hd - 2 * GREEN_ROOF_INSET_M;
+  if (w < 4 || d < 4) return false;
+  // A podium below 8 m keeps its frontage clear (the green roof row would sit over the frontage bays, DD-w).
+  if (box.top - ctx.groundY < FRONTAGE_BAND_TOP_M + 2) return false;
+  return !ctx.boxes.some((other) => other !== box
+    && other.y0 < box.top + SETBACK_TOLERANCE_M
+    && other.top > box.top + SETBACK_TOLERANCE_M
+    && Math.abs(other.a - box.a) < other.hw + w / 2 - SETBACK_TOLERANCE_M
+    && Math.abs(other.b - box.b) < other.hd + d / 2 - SETBACK_TOLERANCE_M);
+}
+
+/**
+ * T15g. A sky garden on an exposed top: a planter 4 to 10 m square and 0.8 m high, and one big canopy on it. The canopy is
+ * 6 to 14 m wide, 6 to 8 m deep and 4 to 9 m tall. A canopy taller than 8 m is at most 8 m wide (DD-e). On a top with a green
+ * roof, the planter stands on the green roof and inside its inset, so the planter rests on a roof row (DD-c). A garden takes
+ * two rows: the planter and the canopy.
+ */
 function placeGarden(ctx: Ctx): readonly Pending[] | undefined {
   const box = pick(ctx.random, ctx.exposed);
   const pw = range(ctx.random, 4, 10);
   const pd = range(ctx.random, 4, 10);
-  if (pw / 2 > box.hw || pd / 2 > box.hd) return undefined;
-  const sa = symmetric(ctx.random, box.hw - pw / 2);
-  const sb = symmetric(ctx.random, box.hd - pd / 2);
-  const planter = topRect(ctx.frame, box, sa, sb, false, pw, pd, 0.8);
-  const tw = range(ctx.random, 2, 4);
-  const th = range(ctx.random, 3, 6);
-  const tree = stackRect(ctx.frame, planter, tw, tw, th);
-  return [pend('garden', planter, box, 'none'), pend('garden', tree, box, 'none')];
+  const lift = greenRoofLift(ctx, box);
+  const inset = lift > 0 ? GREEN_ROOF_INSET_M : 0;
+  if (pw / 2 > box.hw - inset || pd / 2 > box.hd - inset) return undefined;
+  const sa = symmetric(ctx.random, box.hw - inset - pw / 2);
+  const sb = symmetric(ctx.random, box.hd - inset - pd / 2);
+  const planter = topRectAt(ctx.frame, box, sa, sb, false, pw, pd, box.top + lift, 0.8);
+  const h = range(ctx.random, 4, 9);
+  const w = h > 8 ? range(ctx.random, 6, 8) : range(ctx.random, 6, 14);
+  const d = range(ctx.random, 6, 8);
+  const canopy = topRectAt(ctx.frame, box, sa, sb, false, w, d, box.top + lift + 0.8, h);
+  return [pend('garden', planter, box, 'none'), pend('tree', canopy, box, 'none')];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1007,7 +1063,6 @@ const BAY_LIFT_M = 0.3;
 const FRONTAGE_BAND_TOP_M = 6;
 const BAY_HEIGHT_M = 5.4;
 const SHUTTER_HEIGHT_M = 4.6;
-const LOADING_WIDTH_M = 5;
 const LOADING_HEIGHT_M = 4.2;
 /** A utility box stands in the wall gap between two bays, with this footprint. The chance is per gap. */
 const UTILITY_WIDTH_M = 0.7;
@@ -1207,7 +1262,8 @@ function placeBay(ctx: Ctx, base: BoxInfo, face: number, s: number, width: numbe
     const row = facadeRect(ctx, base, face, s, hn + 0.2, yb, width, SHUTTER_HEIGHT_M, 0.4);
     tryPlace(ctx, row === undefined ? undefined : [pend('shutter', row, base, 'none', true)]);
   } else {
-    const row = facadeRect(ctx, base, face, s, hn + 0.25, yb, Math.min(LOADING_WIDTH_M, width), LOADING_HEIGHT_M, 0.5);
+    // T15g: a loading door fills its bay, as a shopfront and a shutter do (it was 5 m, which left a gap of 0.7 m in the frontage).
+    const row = facadeRect(ctx, base, face, s, hn + 0.25, yb, width, LOADING_HEIGHT_M, 0.5);
     tryPlace(ctx, row === undefined ? undefined : [pend('loading-door', row, base, 'none', true)]);
   }
 }
@@ -1310,6 +1366,98 @@ function placeStalls(ctx: Ctx): void {
       }
     }
     placeStallString(ctx, base, face, deck, gaps[face]!, hn);
+  }
+}
+
+/** T15b. Street trees and planter beds of sky-gardens, on the widest street face of the base. */
+const STREET_TREE_SPACING_MIN_M = 18;
+const STREET_TREE_SPACING_MAX_M = 30;
+const STREET_TREE_OUT_M = 3.0;
+// T15g. The canopy is 6.5 m wide and 4.5 m tall, from 4.5 m to 9 m above the deck (the lit band of the street lamps).
+const STREET_TREE_CANOPY_M = 6.5;
+const STREET_TREE_CANOPY_BOTTOM_M = 4.5;
+const STREET_TREE_CANOPY_TOP_M = 9.0;
+const STREET_TREE_TRUNK_M = 0.4;
+const STREET_TREE_EDGE_INSET_M = 2.4;
+const STREET_BED_HEIGHT_M = 1.0;
+const STREET_BED_PITCH_M = 6;
+const STREET_BED_OUT_M = 2.25;
+const STREET_BED_LENGTH_M = 5.0;
+const STREET_BED_DEPTH_M = 1.5;
+
+/**
+ * T15b. Street trees of sky-gardens. On each base face that has a street gap of at least 6 m, the first tree stands on
+ * the deck 3 m out from the wall. Each next tree stands 18 to 30 m further along the face. A tree that clashes with a
+ * lamp post moves along the face, inside the same 18 to 30 m window, so the spacing rule holds for every pair of trees
+ * on one face. A planter bed stands midway between two trees. A tree is two deck rows: a trunk (a narrow box) and a
+ * canopy above it.
+ */
+function placeStreetTrees(ctx: Ctx): void {
+  if (ctx.archetypeId !== 'sky-gardens' || ctx.deck === undefined) return;
+  ctx.lowest.forEach((base, bi) => {
+    const gaps = ctx.lowestGaps[bi];
+    if (gaps === undefined) return;
+    for (let face = 0; face < 4; face += 1) {
+      if (gaps[face]! >= STREET_GAP_MIN_M) placeStreetTreesOnFace(ctx, ctx.deck!, base, face);
+    }
+  });
+}
+
+function placeStreetTreesOnFace(ctx: Ctx, deck: DeckRecord, base: BoxInfo, face: number): void {
+  const def = FACES[face]!;
+  const half = halfTangent(base, face);
+  const hn = halfNormal(base, face);
+  const yaw = ctx.frame.yaw + def.yawOffset;
+  const lamps = lampPostsOfDeck(deck);
+  const pointAt = (s: number): { readonly cx: number; readonly cz: number } => {
+    const a = base.a + def.nA * (hn + STREET_TREE_OUT_M) + def.tA * s;
+    const b = base.b + def.nB * (hn + STREET_TREE_OUT_M) + def.tB * s;
+    return { cx: worldX(ctx.frame, a, b), cz: worldZ(ctx.frame, a, b) };
+  };
+  const canopyAt = (s: number): Rect => {
+    const p = pointAt(s);
+    return { cx: p.cx, cy: deck.deckY + STREET_TREE_CANOPY_BOTTOM_M, cz: p.cz, w: STREET_TREE_CANOPY_M, h: 1, d: STREET_TREE_CANOPY_M, yaw };
+  };
+  const clashes = (s: number): boolean => {
+    const rect = canopyAt(s);
+    return lamps.some((p) => Math.abs(p.x - rect.cx) <= 6 && Math.abs(p.z - rect.cz) <= 6
+      && footprintDistanceM(rect, p.x, p.z) < STREET_LAMP_CLEARANCE_M);
+  };
+  const limit = half - STREET_TREE_EDGE_INSET_M;
+  const treeAt: number[] = [];
+  let last: number | undefined;
+  let target = -half + STREET_TREE_EDGE_INSET_M + range(ctx.random, 0, 6);
+  while (target <= limit) {
+    const lo = last === undefined ? target : Math.max(target, last + STREET_TREE_SPACING_MIN_M);
+    const hi = last === undefined ? limit : Math.min(limit, last + STREET_TREE_SPACING_MAX_M);
+    let placed: number | undefined;
+    for (let s = lo; s <= hi + EPS; s += 1) {
+      if (!clashes(s)) {
+        placed = s;
+        break;
+      }
+    }
+    if (placed === undefined) break;
+    const group = ctx.groups.next++;
+    const p = pointAt(placed);
+    const trunk: Rect = { cx: p.cx, cy: deck.deckY + STREET_TREE_CANOPY_BOTTOM_M / 2, cz: p.cz, w: STREET_TREE_TRUNK_M, h: STREET_TREE_CANOPY_BOTTOM_M, d: STREET_TREE_TRUNK_M, yaw };
+    const canopy: Rect = { ...canopyAt(placed), cy: deck.deckY + (STREET_TREE_CANOPY_BOTTOM_M + STREET_TREE_CANOPY_TOP_M) / 2, h: STREET_TREE_CANOPY_TOP_M - STREET_TREE_CANOPY_BOTTOM_M };
+    for (const rect of [trunk, canopy]) {
+      ctx.out.push(commit(ctx.random, ctx.shades, deck.districtIndex, { ...deckPending('street-tree', rect, deck, 'none'), group }, undefined));
+    }
+    treeAt.push(placed);
+    last = placed;
+    target = placed + range(ctx.random, STREET_TREE_SPACING_MIN_M, STREET_TREE_SPACING_MAX_M);
+  }
+  // T15b. Planter beds: a bed every 6 m along the face, 1.5 to 3 m out from the wall, where no tree stands within 4 m
+  // and no lamp post clashes. A bed is 5 m along the face, 1.5 m deep and 1 m high.
+  for (let s = -half + 3; s <= half - 3; s += STREET_BED_PITCH_M) {
+    if (treeAt.some((t) => Math.abs(t - s) < 4)) continue;
+    const a = base.a + def.nA * (hn + STREET_BED_OUT_M) + def.tA * s;
+    const b = base.b + def.nB * (hn + STREET_BED_OUT_M) + def.tB * s;
+    const bed: Rect = { cx: worldX(ctx.frame, a, b), cy: deck.deckY + STREET_BED_HEIGHT_M / 2, cz: worldZ(ctx.frame, a, b), w: STREET_BED_LENGTH_M, h: STREET_BED_HEIGHT_M, d: STREET_BED_DEPTH_M, yaw };
+    if (lamps.some((p) => footprintDistanceM(bed, p.x, p.z) < STREET_LAMP_CLEARANCE_M)) continue;
+    ctx.out.push(commit(ctx.random, ctx.shades, deck.districtIndex, { ...deckPending('garden-edge', bed, deck, 'none'), group: ctx.groups.next++ }, undefined));
   }
 }
 
@@ -1423,8 +1571,11 @@ const NEEDLE_MIN_M = 60;
 const NEEDLE_MAX_M = 380;
 const NEEDLE_RATIO_MAX = 0.6;
 /** The gantry: the span is at most this, the legs are this thick, and the legs stand this far in from the edge. */
-const GANTRY_MAX_SPAN_M = 80;
-const GANTRY_MIN_SPAN_M = 20;
+// T15g: the boom is 60 to 120 m long (was 20 to 80 m) and 4 m deep (the beam height). The boom is the span plus one leg
+// width, so the span is at most 117.5 m.
+const GANTRY_MAX_SPAN_M = 117.5;
+const GANTRY_MIN_SPAN_M = 60;
+const GANTRY_BEAM_HEIGHT_M = 4;
 const GANTRY_LEG_M = 2.5;
 const GANTRY_LEG_INSET_M = 2.1;
 /** The stalls of a widest street face: the spacing along the face, and the centre distance out from the wall. */
@@ -1548,6 +1699,19 @@ function roofOf(ctx: Ctx): BoxInfo {
 
 
 /**
+ * T15g. Adds a part without the overlap test. The rows of a parapet are rotated boxes, and their axis-aligned bounds are large,
+ * so the test refuses rows that do not touch the parapet. A caller uses this only when its rows lie inside the roof edge, which
+ * it checks by its own geometry (the green roof, and the crown inside the parapets).
+ */
+function addPart(ctx: Ctx, batch: readonly Pending[]): void {
+  const group = batch.length > 1 ? ctx.groups.next++ : NO_GROUP;
+  for (const p of batch) {
+    ctx.placed.push(rectAabb(p.rect));
+    ctx.out.push(commit(ctx.random, ctx.shades, ctx.districtIndex, { ...p, group }, ctx.building));
+  }
+}
+
+/**
  * Adds a part when none of its rows overlaps a row of this building. A part is all or nothing. Returns true
  * when the part was added.
  */
@@ -1568,26 +1732,98 @@ function tryPlace(ctx: Ctx, batch: readonly Pending[] | undefined, part?: number
 }
 
 /**
- * Spire crown (spire-core). Four stacked square boxes of 6, 4, 2.5 and 1.2 m, and a red beacon on top. The total
- * height is the share of the building height, clamped to 60 .. 380 m and to 0.6 of the building height.
- * All rows are essential, so the crown shows at every quality step.
+ * Spire crown (spire-core). Only the buildings of the crown set take a crown (see crownIdsOf): the tallest 40 % of the
+ * spire-core buildings of the seed. T15g: the crown has three square tiers. Each tier is 28 to 30 % narrower than the one
+ * below it (8, 5.6 and 4 m on a roof of 8 m or more, scaled down on a smaller roof). A tier 8 m wide or less keeps the size
+ * rule (DD-e): the tiers are not wider, because a row over 8 m on two sides with a third above 2.5 m is not allowed. The tiers
+ * stand 25 to 60 m high in all (4 times the top tier width). A needle of 30 to 80 m stands on the top tier, and a cold white beacon on its top.
+ * The vertical fins of light are the lit corners of the tier rows, drawn in the shader. The crown rows are essential, and
+ * the geometric drop rules do not drop them (see part-drops), so a tower of the crown set keeps its crown (DD-ad).
  */
+const CROWN_TIER_WIDTHS_M: readonly number[] = Object.freeze([8, 5.6, 4]);
+const CROWN_TIER_FRACTIONS: readonly number[] = Object.freeze([0.4, 0.33, 0.27]);
+const CROWN_HEIGHT_PER_WIDTH = 2.5;
+const CROWN_HEIGHT_MIN_M = 25;
+const CROWN_HEIGHT_MAX_M = 60;
+const CROWN_NEEDLE_MIN_M = 30;
+const CROWN_NEEDLE_UPPER_MIN_M = 50;
+const CROWN_NEEDLE_MAX_M = 80;
+const CROWN_NEEDLE_WIDTH_M = 1.0;
+const CROWN_BEACON_M = 0.8;
+const CROWN_FIN_WIDTH_M = 1.0;
+const CROWN_FIN_OUT_M = 0.2;
 function placeNeedleCrown(ctx: Ctx): void {
+  if (!ctx.index.crownIds.has(ctx.building.id)) return;
   const roof = roofOf(ctx);
-  const share = range(ctx.random, NEEDLE_SHARE_MIN, NEEDLE_SHARE_MAX);
-  const height = ctx.building.heightM;
-  const total = Math.min(Math.max(share * height, NEEDLE_MIN_M), NEEDLE_MAX_M, NEEDLE_RATIO_MAX * height);
-  if (total < NEEDLE_MIN_M || roof.hw < 3 || roof.hd < 3) return;
-  const tiers: readonly (readonly [number, number])[] = [[6, 0.4], [4, 0.3], [2.5, 0.2], [1.2, 0.1]];
+  const topWidth = CROWN_TIER_WIDTHS_M[0]!;
+  // T15g. The top tier stands 0.75 m in from the roof edge, so it clears the parapet (0.25 m in, 0.5 m thick).
+  const scale = Math.min(1, (2 * Math.min(roof.hw, roof.hd) - 1.5) / topWidth);
+  if (!(scale > 0)) fail(`SKYRIVER_DETAIL_CROWN_ROOF:${ctx.building.id}`);
+  // T15g: the tiers stand CROWN_HEIGHT_PER_WIDTH times the tower width (the roof width), clamped to 25 .. 60 m. The needle is 50 to 80 m.
+  const towerWidth = 2 * Math.min(roof.hw, roof.hd);
+  const total = Math.min(Math.max(CROWN_HEIGHT_PER_WIDTH * towerWidth, CROWN_HEIGHT_MIN_M), CROWN_HEIGHT_MAX_M);
+  const needle = range(ctx.random, CROWN_NEEDLE_UPPER_MIN_M, CROWN_NEEDLE_MAX_M);
   const batch: Pending[] = [];
   let y = roof.top;
-  for (const [width, fraction] of tiers) {
-    const h = total * fraction;
-    batch.push(pend('needle-crown', topRectAt(ctx.frame, roof, 0, 0, false, width, width, y, h), roof, 'none', true));
+  CROWN_TIER_WIDTHS_M.forEach((width, k) => {
+    const h = total * CROWN_TIER_FRACTIONS[k]!;
+    batch.push(pend('needle-crown', topRectAt(ctx.frame, roof, 0, 0, false, width * scale, width * scale, y, h), roof, 'none', true));
     y += h;
+  });
+  // T15g. Vertical fins of light: four 1 m rows on the corners of each tier, the full tier height. A fin stands on the top of
+  // the tier below (or on the roof), so it rests on a host (DD-c). The fin is lit by the shader.
+  let finBase = roof.top;
+  CROWN_TIER_WIDTHS_M.forEach((width, k) => {
+    const h = total * CROWN_TIER_FRACTIONS[k]!;
+    const half = (width * scale) / 2;
+    // A fin clears the parapet (its inner edge is 0.5 m in from the roof edge): 0.75 m more than its own reach.
+    if (roof.hw >= half + CROWN_FIN_OUT_M + CROWN_FIN_WIDTH_M / 2 + 0.75 && roof.hd >= half + CROWN_FIN_OUT_M + CROWN_FIN_WIDTH_M / 2 + 0.75) {
+      for (const sa of [-1, 1]) {
+        for (const sb of [-1, 1]) {
+          batch.push(pend('needle-crown', topRectAt(ctx.frame, roof, sa * (half + CROWN_FIN_OUT_M), sb * (half + CROWN_FIN_OUT_M), false, CROWN_FIN_WIDTH_M, CROWN_FIN_WIDTH_M, finBase, h), roof, 'none', true));
+        }
+      }
+    }
+    finBase += h;
+  });
+  batch.push(pend('needle-crown', topRectAt(ctx.frame, roof, 0, 0, false, CROWN_NEEDLE_WIDTH_M, CROWN_NEEDLE_WIDTH_M, y, needle), roof, 'none', true));
+  y += needle;
+  batch.push(pend('beacon', topRectAt(ctx.frame, roof, 0, 0, false, CROWN_BEACON_M, CROWN_BEACON_M, y, CROWN_BEACON_M), roof, 'ice', true));
+  addPart(ctx, batch);
+}
+
+/**
+ * T15g. The balcony slab of each terrace step (velvet-terraces). A step below the roof takes one slab on its front face: 2.5 m
+ * deep, 0.4 m thick, and as wide as the step less 1 m. Its top is at the step top. Its outer edge is the lit strip (the shader).
+ */
+const BALCONY_DEPTH_M = 2.5;
+const BALCONY_SHORT_DEPTH_M = 1.5;
+const BALCONY_THICK_M = 0.4;
+function placeStepBalconies(ctx: Ctx): void {
+  const roofTop = roofOf(ctx).top;
+  for (const box of ctx.boxes) {
+    if (box.top >= roofTop - SETBACK_TOLERANCE_M) continue;
+    // The front face first, then the other faces from the longest. A balcony that does not fit a face takes the next one.
+    const front = frontFaceOf(ctx, box, RAIL_DEPTH_M, 3);
+    const others = [0, 1, 2, 3].sort((a, b) => halfTangent(box, b) - halfTangent(box, a));
+    const faces = front === undefined ? others : [front, ...others.filter((f) => f !== front)];
+    // The projection is 2.5 m. A step with a neighbour within 2.5 m of every face takes a 1.5 m projection instead.
+    let placed = false;
+    for (const depth of [BALCONY_DEPTH_M, BALCONY_SHORT_DEPTH_M]) {
+      for (const face of faces) {
+        if (placed) break;
+        const half = halfTangent(box, face);
+        if (half < 1.5) continue;
+        // T15g: the strip is 0.5 m shorter than the face (at least 80 % of it for a face of 2.5 m half-width or more).
+        const slab = faceRect(ctx.frame, box, face, 0, halfNormal(box, face) + depth / 2, box.top - BALCONY_THICK_M, 2 * half - 0.5, BALCONY_THICK_M, depth);
+        // A face whose balcony the drop rules would drop (a neighbour, the avenue, the route) is skipped at once.
+        if (dropReasonOfRect(ctx.index, slab, ctx.building, box.massIndex) !== undefined) continue;
+        // Essential: the step balcony is a signature row, so the balcony keep share (0.6) does not drop it (DD-ah).
+        placed = tryPlace(ctx, [pend('balcony', slab, box, 'none', true)]);
+      }
+      if (placed) break;
+    }
   }
-  batch.push(pend('beacon', topRectAt(ctx.frame, roof, 0, 0, false, 0.8, 0.8, y, 0.8), roof, 'rose', true));
-  tryPlace(ctx, batch);
 }
 
 /**
@@ -1604,6 +1840,31 @@ function placeTerraceRails(ctx: Ctx): void {
       const rail = edgeRect(ctx.frame, box, face, 0, PARAPET_CENTRE_INSET_M, 2 * half - 0.5, 0.3, bottom, 0.3);
       tryPlace(ctx, [pend('terrace-rail', rail, box, 'rail', true)]);
     }
+  }
+}
+
+/**
+ * T15b. Terrace step rails (velvet-terraces). Each terrace step (a box below the roof top) gets a rail on its front edge: a
+ * dark steel post every 2.5 m, a top bar 1.1 m above the step, and a warm strip of light under the bar. A step with no
+ * free front edge takes no rail.
+ */
+const STEP_RAIL_POST_PITCH_M = 10;
+const STEP_RAIL_HEIGHT_M = 1.1;
+function placeStepRails(ctx: Ctx): void {
+  const roofTop = roofOf(ctx).top;
+  for (const box of ctx.boxes) {
+    if (box.top >= roofTop - SETBACK_TOLERANCE_M) continue;
+    const face = frontFaceOf(ctx, box, RAIL_DEPTH_M, 3);
+    if (face === undefined) continue;
+    const half = halfTangent(box, face);
+    const parts: Pending[] = [];
+    for (let s = -half + 1.25; s <= half - 1.25 + EPS; s += STEP_RAIL_POST_PITCH_M) {
+      parts.push(pend('rail-post', edgeRect(ctx.frame, box, face, s, 0.4, 0.12, 0.12, box.top, STEP_RAIL_HEIGHT_M), box, 'none'));
+    }
+    // The bar rests on the post tops. The warm strip rests on the step top, at the foot of the rail (a roof row must rest on a top face).
+    parts.push(pend('rail-post', edgeRect(ctx.frame, box, face, 0, 0.4, 2 * half - 0.5, 0.08, box.top + STEP_RAIL_HEIGHT_M, 0.08), box, 'none'));
+    parts.push(pend('terrace-rail', edgeRect(ctx.frame, box, face, 0, 0.4, 2 * half - 0.5, 0.3, box.top, 0.06), box, 'lamp-shade', true));
+    tryPlace(ctx, parts);
   }
 }
 
@@ -1626,65 +1887,119 @@ function placeTerraceLamps(ctx: Ctx): void {
 }
 
 /**
- * Sky gardens. On every edge of every exposed top face, a planter band of 1.2 m high and 2 m deep stands 0.5 m
- * to 2.5 m in from the edge. Trees stand on the band, 5 to 8 m apart. A tree is two stacked boxes, 5 to 9 m
- * high in all. Every second tree has a teal uplight at its foot. The band is rank-based; the trees follow it.
+ * T15b. Green roofs (sky-gardens). Each exposed top face takes one planted slab, 0.4 m high, inset 3 m from its edges. The
+ * inset keeps the edge bands and their trees clear of it, so the slab and the edge rows are both placed. A slab that
+ * overlaps another row of the building is not added.
  */
-function placeGardenEdges(ctx: Ctx): void {
+// T15g: the inset is 5.5 m (was 3 m). A garden canopy reaches 5.1 m in from its roof edge, so the two rows do not overlap.
+const GREEN_ROOF_INSET_M = 5.5;
+const GREEN_ROOF_HEIGHT_M = 0.4;
+function placeGreenRoofs(ctx: Ctx): void {
+  for (const box of ctx.exposed) {
+    if (!greenRoofFits(ctx, box)) continue;
+    const w = 2 * box.hw - 2 * GREEN_ROOF_INSET_M;
+    const d = 2 * box.hd - 2 * GREEN_ROOF_INSET_M;
+    if (tryPlace(ctx, [pend('green-roof', topRect(ctx.frame, box, 0, 0, false, w, d, GREEN_ROOF_HEIGHT_M), box, 'none', true)])) ctx.greened.add(box);
+  }
+}
+
+/**
+ * T15g. Garden canopies (sky-gardens). On every box whose top is at least 12 m by 12 m, 2 to 5 canopies stand at its edges.
+ * A canopy is 6 to 14 m wide, 4 to 9 m tall and 6 to 8 m deep. It rests on the top face, and its outer part hangs 1 to 2.8 m
+ * over the edge. Its centre stays inside the top (DD-c). A canopy over 8 m tall is at most 8 m wide (DD-e). The shader cuts its
+ * outline with noise. On 40 % of the canopies, a vine hangs from the same edge down the face.
+ */
+const GARDEN_TOP_MIN_M = 12;
+const GARDEN_CANOPY_DEPTH_M = 6;
+const GARDEN_CANOPY_OVERHANG_MIN_M = 1;
+const GARDEN_CANOPY_OVERHANG_MAX_M = 2.8;
+const GARDEN_CANOPY_COUNT_MIN = 2;
+const GARDEN_CANOPY_COUNT_MAX = 5;
+const GARDEN_CANOPY_TRIES = 16;
+const GARDEN_VINE_CHANCE = 0.4;
+const GARDEN_VINE_MIN_M = 20;
+const GARDEN_VINE_MAX_M = 60;
+const GARDEN_VINE_WIDTH_MIN_M = 4;
+const GARDEN_VINE_WIDTH_MAX_M = 10;
+
+function placeGardenCanopies(ctx: Ctx): void {
   for (const box of ctx.boxes) {
-    const face = frontFaceOf(ctx, box, GARDEN_DEPTH_M, 6);
-    if (face === undefined) continue;
-    const half = halfTangent(box, face);
-    // The band, its trees and its uplights are one part: a dropped band takes its trees with it.
-    const garden = ctx.groups.next++;
-    const band = edgeRect(ctx.frame, box, face, 0, 1.5, 2 * half - 3, 2.0, box.top, 1.2);
-    if (!tryPlace(ctx, [pend('garden-edge', band, box, 'none')], garden)) continue;
-    let trees = 0;
-    for (let s = -half + 1.5 + range(ctx.random, 0, 3); s <= half - 1.5; s += range(ctx.random, 5, 8)) {
-      const crown = edgeRect(ctx.frame, box, face, s, 1.5, 2.6, 2.6, box.top + 1.2, 4.0);
-      const cap = edgeRect(ctx.frame, box, face, s, 1.5, 2.0, 2.0, box.top + 5.2, 2.6);
-      if (!tryPlace(ctx, [pend('tree', crown, box, 'none'), pend('tree', cap, box, 'none')], garden)) continue;
-      if (trees % 2 === 1) {
-        // The uplight stands beside the tree foot, on the band. It moves to the other side at the band end.
-        const offset = s + 1.6 <= half - 1.5 ? 1.6 : -1.6;
-        const uplight = edgeRect(ctx.frame, box, face, s + offset, 1.5, 0.6, 0.6, box.top + 1.2, 0.2);
-        tryPlace(ctx, [pend('garden-uplight', uplight, box, 'sign')], garden);
-      }
-      trees += 1;
+    if (2 * box.hw < GARDEN_TOP_MIN_M || 2 * box.hd < GARDEN_TOP_MIN_M) continue;
+    // A podium below 8 m keeps its frontage clear, as for a green roof (DD-w).
+    if (box.top - ctx.groundY < FRONTAGE_BAND_TOP_M + 2) continue;
+    // T15g: four or five canopies per top (the brief allows two to five). Four is the least that the planting footprint needs.
+    const want = GARDEN_CANOPY_COUNT_MAX - pickIndex(ctx.random, 2);
+    let have = 0;
+    const firstFace = pickIndex(ctx.random, 4);
+    for (let t = 0; t < GARDEN_CANOPY_TRIES && have < want; t += 1) {
+      // The faces are tried in turn from a random first face, so a top gets canopies on its free faces.
+      const face = (firstFace + t) % 4;
+      if (!edgeFree(ctx, box, face, GARDEN_CANOPY_DEPTH_M)) continue;
+      const h = range(ctx.random, 4, 9);
+      const w = h > 8 ? range(ctx.random, 6, 8) : range(ctx.random, 6, 14);
+      const half = halfTangent(box, face);
+      if (half < w / 2 + 0.5) continue;
+      const s = symmetric(ctx.random, half - w / 2 - 0.5);
+      const overhang = range(ctx.random, GARDEN_CANOPY_OVERHANG_MIN_M, GARDEN_CANOPY_OVERHANG_MAX_M);
+      const canopy = edgeRect(ctx.frame, box, face, s, GARDEN_CANOPY_DEPTH_M / 2 - overhang, w, GARDEN_CANOPY_DEPTH_M, box.top, h);
+      if (!canopyFree(ctx, canopy)) continue;
+      ctx.placed.push(rectAabb(canopy));
+      ctx.out.push(commit(ctx.random, ctx.shades, ctx.districtIndex, pend('tree', canopy, box, 'none'), ctx.building));
+      have += 1;
+      if (unit(ctx.random) < GARDEN_VINE_CHANCE) placeGardenVine(ctx, box, face, s);
     }
   }
 }
 
 /**
- * Vines (sky-gardens). On a setback, one face carries a dark green strip, 2.5 m wide and 0.4 m proud. It hangs
- * 10 to 40 m down from the setback edge, and it stands near one corner.
+ * T15g. A garden canopy is free when it overlaps no row of the building except the parapets. The parapet rows are rotated boxes,
+ * and their bounds are large, so the bounds test would refuse every canopy on an edge (the canopy overhangs the parapet line).
  */
-function placeVines(ctx: Ctx): void {
-  const roofTop = roofOf(ctx).top;
-  for (const box of ctx.boxes) {
-    if (box.top >= roofTop - SETBACK_TOLERANCE_M) continue;
-    const freeFaces = [0, 1, 2, 3].filter((face) => edgeFree(ctx, box, face, SETBACK_PART_DEPTH_M));
-    if (freeFaces.length === 0) continue;
-    const face = pick(ctx.random, freeFaces);
-    const half = halfTangent(box, face);
-    const normal = halfNormal(box, face);
-    // A vine stays above the frontage band (T12f): its foot is at least 7 m above the deck.
-    const length = Math.min(range(ctx.random, 10, 40), box.top - 0.5 - (ctx.groundY + FRONTAGE_BAND_TOP_M + 1));
-    if (length < 10) continue;
-    const side = unit(ctx.random) < 0.5 ? -1 : 1;
-    const vine = facadeRect(ctx, box, face, side * (half - 1.85), normal + 0.2, box.top - 0.5 - length, 2.5, length, 0.4);
-    tryPlace(ctx, vine === undefined ? undefined : [pend('vine', vine, box, 'none')]);
-  }
+function canopyFree(ctx: Ctx, canopy: Rect): boolean {
+  const box = rectAabb(canopy);
+  return !ctx.placed.some((q) => !ctx.parapetBounds.has(q) && overlapsBy(box, q, SAME_BUILDING_OVERLAP_M));
 }
 
-/** A chimney on the roof: 4 to 6 m square, 40 to 120 m high. It stands inside the roof edges. */
+/** T15g. A vine hangs from a canopy edge down its face: 4 to 10 m wide, 20 to 60 m long, 0.4 m proud. Its top is 0.5 m below the edge. */
+function placeGardenVine(ctx: Ctx, box: BoxInfo, face: number, s: number): void {
+  const half = halfTangent(box, face);
+  const length = Math.min(range(ctx.random, GARDEN_VINE_MIN_M, GARDEN_VINE_MAX_M), box.top - 0.5 - (ctx.groundY + FRONTAGE_BAND_TOP_M + 1));
+  if (length < GARDEN_VINE_MIN_M) return;
+  const width = Math.min(range(ctx.random, GARDEN_VINE_WIDTH_MIN_M, GARDEN_VINE_WIDTH_MAX_M), 2 * (half - Math.abs(s)) - 1);
+  if (width < GARDEN_VINE_WIDTH_MIN_M) return;
+  const vine = facadeRect(ctx, box, face, s, halfNormal(box, face) + 0.2, box.top - 0.5 - length, width, length, 0.4);
+  tryPlace(ctx, vine === undefined ? undefined : [pend('vine', vine, box, 'none')]);
+}
+
+/**
+ * A chimney on the roof: 6 to 8 m square, 50 to 140 m high. It stands inside the roof edges. Its top carries a red warning
+ * light (0.8 m). A plume rises above the light: 30 to 60 m wide, 1.5 m deep and 80 to 200 m tall (T15g). The plume leans
+ * downwind in the shader, and its edges are soft. The stack is 8 m wide at most, because a row over 8 m on two sides with a
+ * third above 2.5 m breaks DD-e. The four rows are one part.
+ */
+const STACK_WIDTH_MIN_M = 6;
+const STACK_WIDTH_MAX_M = 8;
+const STACK_HEIGHT_MIN_M = 50;
+const STACK_HEIGHT_MAX_M = 140;
+const PLUME_WIDTH_MIN_M = 30;
+const PLUME_WIDTH_MAX_M = 60;
+const PLUME_HEIGHT_MIN_M = 80;
+const PLUME_HEIGHT_MAX_M = 200;
+const PLUME_DEPTH_M = 1.5;
 function stackRows(ctx: Ctx, roof: BoxInfo): readonly Pending[] | undefined {
-  const width = range(ctx.random, 4, 6);
-  const height = range(ctx.random, 40, 120);
+  const width = range(ctx.random, STACK_WIDTH_MIN_M, STACK_WIDTH_MAX_M);
+  const height = range(ctx.random, STACK_HEIGHT_MIN_M, STACK_HEIGHT_MAX_M);
   if (width / 2 > roof.hw || width / 2 > roof.hd) return undefined;
   const sa = symmetric(ctx.random, roof.hw - width / 2);
   const sb = symmetric(ctx.random, roof.hd - width / 2);
-  return [pend('stack', topRectAt(ctx.frame, roof, sa, sb, false, width, width, roof.top, height), roof, 'none', true)];
+  const top = roof.top + height;
+  const plumeWidth = range(ctx.random, PLUME_WIDTH_MIN_M, PLUME_WIDTH_MAX_M);
+  const plumeHeight = range(ctx.random, PLUME_HEIGHT_MIN_M, PLUME_HEIGHT_MAX_M);
+  return [
+    pend('stack', topRectAt(ctx.frame, roof, sa, sb, false, width, width, roof.top, height), roof, 'none', true),
+    pend('warning-light', topRectAt(ctx.frame, roof, sa, sb, false, 0.8, 0.8, top, 0.8), roof, 'lamp-shade', true),
+    pend('steam', topRectAt(ctx.frame, roof, sa, sb, false, plumeWidth, PLUME_DEPTH_M, top + 0.8, plumeHeight), roof, 'lamp-shade', true),
+  ];
 }
 
 /**
@@ -1701,7 +2016,7 @@ function gantryRows(ctx: Ctx, roof: BoxInfo, face: number): readonly Pending[] |
   const legTop = roof.top + legHeight;
   // The legs stand at the ends of the span: the span is the gap between the legs, up to 80 m.
   const legs = [-1, 1].map((sign) => edgeRect(ctx.frame, roof, face, sign * span / 2, GANTRY_LEG_INSET_M, GANTRY_LEG_M, GANTRY_LEG_M, roof.top, legHeight));
-  const beam = edgeRect(ctx.frame, roof, face, 0, GANTRY_LEG_INSET_M, span + GANTRY_LEG_M, GANTRY_LEG_M, legTop, GANTRY_LEG_M);
+  const beam = edgeRect(ctx.frame, roof, face, 0, GANTRY_LEG_INSET_M, span + GANTRY_LEG_M, GANTRY_LEG_M, legTop, GANTRY_BEAM_HEIGHT_M);
   return [pend('gantry', legs[0]!, roof, 'none', true), pend('gantry', legs[1]!, roof, 'none', true), pend('gantry', beam, roof, 'none', true)];
 }
 
@@ -1712,13 +2027,22 @@ function gantryRows(ctx: Ctx, roof: BoxInfo, face: number): readonly Pending[] |
 function placeStackOrGantry(ctx: Ctx): void {
   const roof = roofOf(ctx);
   const face = ctx.streetFace;
-  if (unit(ctx.random) < 0.6) {
+  // T15g: a stack on about 25 % of the roofs of 20 m by 20 m or more. The other roofs take a gantry.
+  const big = 2 * roof.hw >= STACK_ROOF_MIN_M && 2 * roof.hd >= STACK_ROOF_MIN_M;
+  const stackFirst = unit(ctx.random) < STACK_ROOF_SHARE;
+  if (big && stackFirst) {
     if (!tryPlace(ctx, stackRows(ctx, roof))) tryPlace(ctx, gantryRows(ctx, roof, face));
-  } else if (!tryPlace(ctx, gantryRows(ctx, roof, face))) {
+  } else if (!tryPlace(ctx, gantryRows(ctx, roof, face)) && big) {
     tryPlace(ctx, stackRows(ctx, roof));
   }
 }
 
+/** T15g. The roof size and the share of big roofs that take a stack (see placeStackOrGantry). */
+const STACK_ROOF_MIN_M = 20;
+const STACK_ROOF_SHARE = 0.25;
+
+/** T15g. The section of a pipe of the pipe rack, metres (2 to 3 m across). */
+const PIPE_SECTION_M = 2.2;
 /**
  * A pipe rack on the main facade of the base stage (foundry-docks). Two or three pipes of 1.2 m section run along
  * the facade at 12, 18 and 24 m above the deck. Each pipe has brackets every 20 m. The pipes are rank-based.
@@ -1731,8 +2055,9 @@ function placePipeRack(ctx: Ctx, base: BoxInfo): void {
   if (length < 20) return;
   const count = 2 + pickIndex(ctx.random, 2);
   for (let k = 0; k < count; k += 1) {
-    const y = ctx.groundY + 12 + 6 * k;
-    const pipe = facadeRect(ctx, base, face, 0, normal + 0.6, y, length, 1.2, 1.2);
+    // T15g: the pipes are 2.2 m across (2 to 3 m), at 10, 20 and 30 m above the deck.
+    const y = ctx.groundY + 10 + 10 * k;
+    const pipe = facadeRect(ctx, base, face, 0, normal + 0.6, y, length, PIPE_SECTION_M, PIPE_SECTION_M);
     if (pipe === undefined || !tryPlace(ctx, [pend('pipe', pipe, base, 'none')])) continue;
     for (let s = -length / 2 + 10; s <= length / 2 - 5; s += 20) {
       const bracket = facadeRect(ctx, base, face, s, normal + 0.5, y - 1.0, 0.8, 1.0, 1.0);
@@ -1844,11 +2169,13 @@ function appendSignatureParts(ctx: Ctx): void {
       break;
     case 'velvet-terraces':
       placeTerraceRails(ctx);
+      placeStepRails(ctx);
+      placeStepBalconies(ctx);
       placeTerraceLamps(ctx);
       break;
     case 'sky-gardens':
-      placeGardenEdges(ctx);
-      placeVines(ctx);
+      placeGreenRoofs(ctx);
+      placeGardenCanopies(ctx);
       break;
     case 'foundry-docks': {
       placeStackOrGantry(ctx);
@@ -1958,6 +2285,7 @@ function commit(
   if (pending.role === 'rail') shade = pickRailShade(random, shades.rail);
   if (pending.role === 'lamp-shade') shade = shades.lamp;
   if (pending.role === 'rose') shade = ROSE_SHADE;
+  if (pending.role === 'ice') shade = ICE_SHADE;
   if (pending.role === 'lamp') {
     if (pending.lampShade === undefined) fail(`SKYRIVER_DETAIL_LAMP_SHADE:${kind.name}`);
     shade = pending.lampShade;
@@ -1990,6 +2318,22 @@ function overlapsBy(p: Aabb, q: Aabb, depth: number): boolean {
 
 /** The depth above which two rows of one building count as overlapping. Touching rows do not overlap. */
 const SAME_BUILDING_OVERLAP_M = 0.25;
+
+/**
+ * T15g. A crown row: a needle-crown row, or the cold beacon of a crown (the ice shade, which only a crown takes).
+ * These rows are exempt from the geometric drop rules (see part-drops).
+ */
+function isCrownRow(candidate: Candidate): boolean {
+  return candidate.essential && (candidate.kind === KIND['needle-crown'] || (candidate.kind === KIND.beacon && candidate.shade === ICE_SHADE));
+}
+
+/**
+ * T15g. A row that the geometric drop rules do not drop: a crown row, and a green roof slab. A green roof is the host of a garden
+ * planter, so it must stay with it (DD-c). Both rows are essential.
+ */
+function isExemptRow(candidate: Candidate): boolean {
+  return isCrownRow(candidate) || (candidate.essential && candidate.kind === KIND['green-roof']);
+}
 
 /** Appends every candidate of one building, in a fixed order. */
 function appendBuildingCandidates(
@@ -2030,6 +2374,8 @@ function appendBuildingCandidates(
     deck: deckOfThis,
     streetFace,
     lowestGaps,
+    greened: new Set<BoxInfo>(),
+    parapetBounds: new Set<Aabb>(),
   };
   if (ctx.exposed.length === 0) fail(`SKYRIVER_DETAIL_NO_ROOF:${building.id}`);
 
@@ -2038,7 +2384,9 @@ function appendBuildingCandidates(
     if (!box.exposed) continue;
     for (let face = 0; face < 4; face += 1) {
       const rect = faceRect(frame, box, face, 0, halfNormal(box, face) - PARAPET_CENTRE_INSET_M, box.top, 2 * halfTangent(box, face) - 0.5, 1.2, 0.5);
-      ctx.placed.push(rectAabb(rect));
+      const bounds = rectAabb(rect);
+      ctx.placed.push(bounds);
+      ctx.parapetBounds.add(bounds);
       out.push(commit(random, ctx.shades, archetype.index, pend('parapet', rect, box, 'none', true), building));
     }
   }
@@ -2053,6 +2401,7 @@ function appendBuildingCandidates(
   const ground = random.fork(`skyriver.districtDetail.ground.${building.id}`);
   appendGroundFloor({ ...ctx, random: ground });
   placeStalls({ ...ctx, random: ground });
+  placeStreetTrees({ ...ctx, random: ground });
 
   // Budget draws. Each draw tries a few placements. A placement that overlaps a row of this building is
   // refused, and so is a draw past its roof cap. A draw that never fits adds nothing.
@@ -2114,6 +2463,26 @@ interface SeedIndex {
   readonly decksByCell: ReadonlyMap<string, readonly DeckRecord[]>;
   /** Decks of the grid with no kept deck box (rejected by the route or avenue rule). */
   readonly decksWithoutBox: number;
+  /** T15b. The building ids that carry a crown: the tallest 40 % of the spire-core buildings of the seed. */
+  readonly crownIds: ReadonlySet<number>;
+}
+
+/**
+ * T15b. The crown set. The spire-core buildings are sorted by height, tallest first. A tie goes to the lower mass index
+ * of the building's lowest box. The first round(0.4 * count) buildings carry a crown.
+ */
+function crownIdsOf(buildings: readonly UrbanBuilding[]): ReadonlySet<number> {
+  const spire = SKYRIVER_DISTRICT_ARCHETYPES.findIndex((a) => a.id === 'spire-core');
+  if (spire < 0) fail('SKYRIVER_DETAIL_SPIRE_ARCHETYPE');
+  const towers = buildings.filter((b) => b.districtIndex === spire);
+  const massOf = (b: UrbanBuilding): number => {
+    const first = b.boxes[0];
+    if (first === undefined) fail(`SKYRIVER_DETAIL_NO_BOX:${b.id}`);
+    return first.massIndex;
+  };
+  const ranked = [...towers].sort((a, b) => (b.heightM - a.heightM) || (massOf(a) - massOf(b)));
+  const count = Math.round(ranked.length * 0.4);
+  return new Set(ranked.slice(0, count).map((b) => b.id));
 }
 
 const seedIndexCache = new Map<number, SeedIndex>();
@@ -2182,7 +2551,7 @@ function seedIndexOf(seed: number): SeedIndex {
     avenue.insertAabb(aabb, aabb.minX, aabb.maxX, aabb.minZ, aabb.maxZ);
   }
   const decks = deckRecordsOf(seed, masses);
-  const index: SeedIndex = { allDecks: decks.all, deckSquares: decks.squares, masses, urbanBoxes, avenue, decksByCell: decks.byCell, decksWithoutBox: decks.skipped };
+  const index: SeedIndex = { allDecks: decks.all, deckSquares: decks.squares, masses, urbanBoxes, avenue, decksByCell: decks.byCell, decksWithoutBox: decks.skipped, crownIds: crownIdsOf(deriveUrbanBuildings(seed)) };
   seedIndexCache.set(seed, index);
   return index;
 }
@@ -2540,13 +2909,16 @@ class CellDetailDerivation implements CellDetailJob {
       }
       case 'part-drops': {
         // A part is kept whole. When one of its rows is dropped, every row of the part is dropped.
+        // T15g. A crown row is exempt from the geometric drop rules, so every tower of the crown set keeps its crown (DD-ad).
+        const exempt = (candidate: Candidate): boolean => isExemptRow(candidate);
         const partDrop = new Map<number, SkyriverDetailDropReason>();
         this.candidates.forEach((candidate, i) => {
           const reason = this.reasons[i];
+          if (exempt(candidate)) return;
           if (reason !== undefined && candidate.group !== NO_GROUP && !partDrop.has(candidate.group)) partDrop.set(candidate.group, reason);
         });
         this.candidates.forEach((candidate, i) => {
-          const reason = this.reasons[i] ?? (candidate.group === NO_GROUP ? undefined : partDrop.get(candidate.group));
+          const reason = exempt(candidate) ? undefined : (this.reasons[i] ?? (candidate.group === NO_GROUP ? undefined : partDrop.get(candidate.group)));
           if (reason === undefined) {
             this.survivors.push(candidate);
           } else {

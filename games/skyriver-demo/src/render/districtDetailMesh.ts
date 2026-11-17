@@ -74,36 +74,46 @@ uniform float uDrawingH;
 
 #include <fog_pars_vertex>
 
+// T15g. The minimum width of a thin lit row, in pixels, by kind. It is 0 when the row is not thin lit. A balcony strip
+// (kind 7) is at least 1.3 px, and a crown row (kind 22) 1.2 px. A crown beacon (kind 14 with the cold ice shade, row 0) is at least 2 px. The others keep 1.2 px.
+float thinMinPx( float kindIndex, float shadeRow ) {
+  if ( kindIndex > 22.5 && ( abs( kindIndex - 23.0 ) < 0.5 || abs( kindIndex - 24.0 ) < 0.5
+    || abs( kindIndex - 27.0 ) < 0.5 || abs( kindIndex - 37.0 ) < 0.5 || abs( kindIndex - 38.0 ) < 0.5 ) ) return 1.2;
+  if ( abs( kindIndex - 7.0 ) < 0.5 ) return 1.3;
+  if ( abs( kindIndex - 22.0 ) < 0.5 ) return 1.2;
+  if ( abs( kindIndex - 14.0 ) < 0.5 && shadeRow < 0.5 ) return 2.0;
+  return 0.0;
+}
+
 /**
  * T12c. A thin lit row (a rail, a roof edge light, a lantern string, a terrace post, a garden uplight) keeps a width
  * of at least 1.2 px on screen. Its thin axes grow about the centre when it would be thinner. It stays a line of
  * light at a distance, and it does not flicker. The projected width is the minimum size times the pixels per metre.
  */
-vec3 thinGrownSize( vec3 size, vec4 viewCentre, float kindIndex ) {
-  bool thinLit = kindIndex > 22.5 && ( abs( kindIndex - 23.0 ) < 0.5 || abs( kindIndex - 24.0 ) < 0.5
-    || abs( kindIndex - 27.0 ) < 0.5 || abs( kindIndex - 37.0 ) < 0.5 || abs( kindIndex - 38.0 ) < 0.5 );
-  if ( ! thinLit ) return size;
+vec3 thinGrownSize( vec3 size, vec4 viewCentre, float kindIndex, float shadeRow ) {
+  float minPx = thinMinPx( kindIndex, shadeRow );
+  if ( minPx <= 0.0 ) return size;
   float minDim = min( min( size.x, size.y ), size.z );
   float dist = max( - viewCentre.z, 1.0 );
   float pxPerM = projectionMatrix[ 1 ][ 1 ] * uDrawingH * 0.5 / dist;
-  float grow = max( 1.0, 1.2 / max( minDim * pxPerM, 1e-4 ) );
+  float grow = max( 1.0, minPx / max( minDim * pxPerM, 1e-4 ) );
   vec3 thinAxes = step( size, vec3( minDim + 1e-4 ) );
   return size * mix( vec3( 1.0 ), vec3( grow ), thinAxes );
 }
 
 /**
- * T12i. The share of a thin lit row's true light that its grown box holds. A row grown to 1.2 px emits its level times
- * (true width / grown width), so the light of a far row fades to its average and does not stack into a sharp line.
- * It is 1 when the row is not grown.
+ * T12i. The share of a thin lit row's true light that its grown box holds. A row grown to its minimum width emits its level
+ * times (true width / grown width), so the light of a far row fades to its average and does not stack into a sharp line.
+ * It is 1 when the row is not grown. T15g: a balcony strip and a crown beacon keep their level (coverage 1).
  */
-float thinCoverage( vec3 size, vec4 viewCentre, float kindIndex ) {
-  bool thinLit = kindIndex > 22.5 && ( abs( kindIndex - 23.0 ) < 0.5 || abs( kindIndex - 24.0 ) < 0.5
-    || abs( kindIndex - 27.0 ) < 0.5 || abs( kindIndex - 37.0 ) < 0.5 || abs( kindIndex - 38.0 ) < 0.5 );
-  if ( ! thinLit ) return 1.0;
+float thinCoverage( vec3 size, vec4 viewCentre, float kindIndex, float shadeRow ) {
+  float minPx = thinMinPx( kindIndex, shadeRow );
+  if ( minPx <= 0.0 ) return 1.0;
+  if ( abs( kindIndex - 7.0 ) < 0.5 || abs( kindIndex - 14.0 ) < 0.5 ) return 1.0;
   float minDim = min( min( size.x, size.y ), size.z );
   float dist = max( - viewCentre.z, 1.0 );
   float pxPerM = projectionMatrix[ 1 ][ 1 ] * uDrawingH * 0.5 / dist;
-  return clamp( minDim * pxPerM / 1.2, 1e-3, 1.0 );
+  return clamp( minDim * pxPerM / minPx, 1e-3, 1.0 );
 }
 
 void main() {
@@ -111,9 +121,11 @@ void main() {
   float c = cos( aDetailMeta.x );
   float s = sin( aDetailMeta.x );
   vec4 viewCentre = viewMatrix * vec4( aDetailCentre, 1.0 );
-  vec3 sizeM = thinGrownSize( aDetailSize, viewCentre, aDetailMeta.y );
-  vThinCover = thinCoverage( aDetailSize, viewCentre, aDetailMeta.y );
+  vec3 sizeM = thinGrownSize( aDetailSize, viewCentre, aDetailMeta.y, aDetailMeta.z );
+  vThinCover = thinCoverage( aDetailSize, viewCentre, aDetailMeta.y, aDetailMeta.z );
   vec3 local = position * sizeM;
+  // T15g. A plume leans downwind: its top moves a quarter of its height along the width axis.
+  if ( abs( aDetailMeta.y - 46.0 ) < 0.5 ) local.x += ( position.y + 0.5 ) * sizeM.y * 0.25;
   vec3 world = aDetailCentre + vec3( local.x * c + local.z * s, local.y, - local.x * s + local.z * c );
 
   vLocal = position;
@@ -186,6 +198,23 @@ float atlasGlow( vec2 uvFace, vec4 rect ) {
   vec2 cuv = mix( rect.xy, rect.zw, clamp( uvFace, 0.0, 1.0 ) );
   vec4 px = textureGrad( uSignAtlas, cuv, 4.0 * dFdx( uvFace ) * span, 4.0 * dFdy( uvFace ) * span );
   return px.r;
+}
+
+// T15b. A hash and a value noise in 3-D. They give the irregular outline of a tree canopy. No texture is read.
+// The sine hash has a mean near 0.5. A product hash has a mean near 0.25, and it carved every canopy face away.
+float detailHash3( vec3 p ) {
+  return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 );
+}
+
+float canopyNoise( vec3 x ) {
+  vec3 i = floor( x );
+  vec3 f = fract( x );
+  f = f * f * ( 3.0 - 2.0 * f );
+  float n00 = mix( detailHash3( i ), detailHash3( i + vec3( 1.0, 0.0, 0.0 ) ), f.x );
+  float n10 = mix( detailHash3( i + vec3( 0.0, 1.0, 0.0 ) ), detailHash3( i + vec3( 1.0, 1.0, 0.0 ) ), f.x );
+  float n01 = mix( detailHash3( i + vec3( 0.0, 0.0, 1.0 ) ), detailHash3( i + vec3( 1.0, 0.0, 1.0 ) ), f.x );
+  float n11 = mix( detailHash3( i + vec3( 0.0, 1.0, 1.0 ) ), detailHash3( i + vec3( 1.0, 1.0, 1.0 ) ), f.x );
+  return mix( mix( n00, n10, f.y ), mix( n01, n11, f.y ), f.z );
 }
 
 void main() {
@@ -318,7 +347,8 @@ void main() {
     float outerM = ( 0.5 - vLocal.z ) * S.z;
     float outerFace = axis == 2 && vNormalLocal.z > 0.0 ? 1.0 : 0.0;
     float topEdge = top ? 1.0 - smoothstep( 0.06, 0.12, outerM ) : 0.0;
-    emission = vec3( 1.0, 0.62, 0.30 ) * max( outerFace, topEdge ) * 0.9;
+    // T15g. A warm rose strip under the outer edge (0.3 to 0.5 display), at least 1.3 px (see thinMinPx).
+    emission = vec3( 1.0, 0.42, 0.55 ) * max( outerFace, topEdge ) * 1.0;
   } else if ( kind == 9 ) {
     // Terrace light: a small warm point at the face centre.
     structural = false;
@@ -327,10 +357,13 @@ void main() {
     float glow = exp( - 3.0 * dot( q, q ) );
     emission = vec3( 1.0, 0.7, 0.42 ) * glow * 1.6;
   } else if ( kind == 14 ) {
-    // Beacon: a steady red point. It does not flash, and it keeps its red in every colour mode.
+    // Beacon: a steady point. It does not flash. A red beacon (rose shade) keeps its red in every colour mode. T15b: a
+    // crown beacon has the cold white shade (row 0), and it is white.
     structural = false;
     base = concrete * 0.6;
-    emission = vec3( 1.2, 0.05, 0.04 ) * ( top ? 1.0 : 0.55 );
+    float coldBeacon = step( shade, 0.5 );
+    vec3 beaconCol = mix( vec3( 1.2, 0.05, 0.04 ), vec3( 0.9, 0.95, 1.0 ) * 1.6, coldBeacon );
+    emission = beaconCol * ( top ? 1.0 : 0.55 );
   } else if ( kind == 8 ) {
     // Planter: dark green, darker than the street. It takes no lamp light.
     structural = false;
@@ -386,7 +419,10 @@ void main() {
       // Needle crown: dark steel, with a cold light strip on the two faces that face along x (the district lamp colour).
       base = metal * 1.2;
       float strip = sideFace && axis == 0 ? 1.0 - smoothstep( 0.22, 0.32, abs( vLocal.z ) * S.z ) : 0.0;
-      emission = lampCol * 0.90 * strip;
+      // T15g. A fin is a 1 m square row on a tier corner (see placeNeedleCrown), and the needle is 1 m square too. Both are
+      // cold white at 0.5. The tiers are dark steel.
+      bool fin = S.x < 1.2 && S.z < 1.2;
+      emission = lampCol * 0.90 * strip + ( fin ? vec3( 0.8, 0.9, 1.0 ) * 0.5 : vec3( 0.0 ) );
     } else if ( kind == 23 ) {
       // Terrace rail: a thin rose or violet line. Its level is between the lamp pools and the sign strokes.
       structural = false;
@@ -397,54 +433,115 @@ void main() {
       structural = false;
       base = concrete * 0.6;
       emission = detailRowEmission( tubeT * 0.90 );
-    } else if ( kind == 25 ) {
-      // Garden edge: a dark planter band.
+    } else if ( kind == 25 || kind == 48 ) {
+      // Garden edge (25) and green roof (48, T15b): a dark planter, mottled by 3-D noise so it reads as foliage.
       structural = false;
-      base = vec3( 0.006, 0.024, 0.010 ) * tone * ( top ? 1.4 : 1.0 );
-    } else if ( kind == 26 ) {
-      // Tree: dark green, brighter near its foot in the uplight colour (the district lamp colour, teal).
+      float leaf = canopyNoise( vec3( corner * 0.7, seedU * 13.0 ) );
+      base = vec3( 0.006, 0.030, 0.012 ) * tone * ( top ? 1.4 : 1.0 ) * ( 0.6 + 0.8 * leaf );
+    } else if ( kind == 26 || kind == 44 ) {
+      // T15g. Tree canopy: garden canopies (26) and street trees (44). A canopy is a closed box: no face loses its
+      // border, so the faces meet and the scene does not show through the mass. The upper edge of a side face is
+      // ragged only when the camera is below that fragment: then the top face is not in view, and the cut shows the
+      // sky behind it as a lumpy outline. A cluster of canopies of different sizes gives the lumps from above. A
+      // street tree also has a trunk row under 1 m wide. The canopy is mottled deep green. Its lower edge takes a teal light from below
+      // (the district lamp colour), and its garden canopy has 3 to 8 small warm lights on its side faces.
       structural = false;
-      base = vec3( 0.006, 0.030, 0.012 ) * tone * ( top ? 1.3 : 1.0 );
-      emission = lampCol * 0.10 * exp( - yM / 2.0 );
+      if ( kind == 44 && S.x < 1.0 ) {
+        base = vec3( 0.020, 0.014, 0.010 ) * tone;
+      } else {
+        // The upper edge of a side face: a fragment above a noisy line is cut, only when the camera is below it.
+        float topN = canopyNoise( vLocal * 2.2 + vec3( seedU * 4.0, 1.0, 2.0 ) );
+        bool cameraBelow = cameraPosition.y < vWorldPos.y;
+        if ( ! top && cameraBelow && yM > S.y * ( 0.80 + 0.40 * ( topN - 0.5 ) ) ) discard;
+        float mottle = 0.70 + 0.60 * canopyNoise( vLocal * 4.5 + vec3( seedU * 3.0 ) );
+        // T15g. The canopy is deep green at night: about 0.05 to 0.12 display on its lit side (measured).
+        base = vec3( 0.002, 0.009, 0.004 ) * tone * mottle * ( top ? 1.3 : 1.0 );
+        float lampLow = kind == 44 ? 0.06 : 0.12;
+        emission = lampCol * 0.03 * exp( - yM / 2.5 ) + lampCol * lampLow * exp( - yM / 0.7 );
+        if ( kind == 26 && ! top && axis != 1 ) {
+          float nL = 3.0 + floor( fract( seedU * 17.3 ) * 6.0 );
+          float rM = max( 0.35, 0.65 * pxM );
+          for ( int i = 0; i < 8; i ++ ) {
+            float fi = float( i );
+            if ( fi < nL ) {
+              vec2 p = vec2( 0.15 + 0.7 * fract( seedU * ( 7.31 + 3.17 * fi ) ), 0.15 + 0.7 * fract( seedU * ( 11.9 + 5.43 * fi ) ) );
+              vec2 d = ( uvFace - p ) * faceSize;
+              emission += vec3( 1.0, 0.66, 0.36 ) * 0.9 * exp( - dot( d, d ) / ( rM * rM ) );
+            }
+          }
+        }
+      }
     } else if ( kind == 27 ) {
       // Garden uplight: a small teal point at a tree foot.
       structural = false;
       base = concrete * 0.6;
       emission = detailRowEmission( tubeT * 0.90 );
     } else if ( kind == 28 ) {
-      // Vine: a dark green strip on a facade.
+      // T15g. Vine: a dark green curtain on a facade, with lighter leaf speckle. Its lower end is ragged: a fragment
+      // within 1.5 m of the foot is discarded where the noise is low.
       structural = false;
-      base = vec3( 0.004, 0.016, 0.007 ) * tone;
+      float ragged = 1.5 * canopyNoise( vec3( corner.x * 0.8, 0.0, seedU * 7.0 ) );
+      if ( corner.y < ragged ) discard;
+      float speck = canopyNoise( vec3( corner * 2.2, seedU * 5.0 ) );
+      // T15g. The vine curtain is 0.04 to 0.09 display (measured), with lighter leaves (the speckle).
+      base = vec3( 0.0025, 0.012, 0.0045 ) * tone * ( 0.55 + 0.9 * speck );
     } else if ( kind == 29 ) {
-      // Stack: dark steel, two red warning rings at 12 m and 24 m, and a faint sodium glow at the mouth (its top 1.5 m).
+      // T15g. Stack: dark steel with three rings of red warning lights, at 30, 55 and 80 % of its height. A ring is at least
+      // 1.5 px tall (its half width grows with the pixel size). A sodium rim lights the top 1.5 m and the vertical corners.
       base = metal * 1.2;
-      float ring = sideFace ? ( 1.0 - smoothstep( 0.4, 0.6, abs( yM - 12.0 ) ) ) + ( 1.0 - smoothstep( 0.4, 0.6, abs( yM - 24.0 ) ) ) : 0.0;
+      float rw = max( 0.4, 0.8 * pxM );
+      float ring = 0.0;
+      for ( int i = 0; i < 3; i ++ ) {
+        float fi = float( i );
+        float yk = S.y * ( 0.30 + 0.25 * fi );
+        ring += 1.0 - smoothstep( rw, rw + 0.25, abs( yM - yk ) );
+      }
+      ring *= sideFace ? 1.0 : 0.0;
       float mouth = max( axis == 1 && top ? 1.0 : 0.0, sideFace && yM > S.y - 1.5 ? 1.0 : 0.0 );
-      // A lit vertical corner (0.4 m) in the sodium colour, so the stack reads against the smog.
       float cornerLit = sideFace ? 1.0 - smoothstep( 0.25, 0.45, min( corner.x, faceSize.x - corner.x ) ) : 0.0;
-      emission = vec3( 1.2, 0.05, 0.04 ) * 1.0 * ring + lampCol * ( 0.35 * mouth + 0.30 * cornerLit );
+      emission = vec3( 1.2, 0.05, 0.04 ) * 0.75 * ring + lampCol * ( 0.35 * mouth + 0.30 * cornerLit );
     } else if ( kind == 30 ) {
-      // Gantry: dark steel legs and beam. The beam underside has a sodium light every 6 m.
-      base = metal * 1.1;
+      // T15g. Gantry: dark steel. A boom (S.x over 20 m) is a truss: a diagonal lattice on its side faces, 4 m per cell.
+      // A work light hangs under the boom every 10 m (at least 1.3 px). The legs carry amber hazard stripes on their sides.
       float along = ( vLocal.x + 0.5 ) * S.x;
-      float dd = abs( fract( along / 6.0 + 0.5 ) - 0.5 ) * 6.0;
-      float dot6 = 1.0 - smoothstep( 0.3, 0.8, dd );
-      bool beamUnder = S.x > 20.0 && axis == 1 && vNormalLocal.y < 0.0;
-      // A leg (S.y over 10 m) has a sodium edge on its two vertical corners, as the stack has.
+      bool boom = S.x > 20.0;
+      float yBoom = ( vLocal.y + 0.5 ) * S.y;
+      float lattice = 1.0 - smoothstep( 0.04, 0.10, abs( fract( ( along + yBoom ) / 4.0 + 0.5 ) - 0.5 ) );
+      base = metal * ( boom && axis == 2 ? 1.0 + 1.2 * lattice : 1.1 );
+      float rL = max( 0.3, 0.65 * pxM );
+      float dd = abs( fract( along / 10.0 + 0.5 ) - 0.5 ) * 10.0;
+      float zc = vLocal.z * S.z;
+      float work = boom && axis == 1 && vNormalLocal.y < 0.0 ? exp( - ( dd * dd + zc * zc ) / ( rL * rL ) ) : 0.0;
       float legEdge = S.y > 10.0 && sideFace ? 1.0 - smoothstep( 0.25, 0.45, min( corner.x, faceSize.x - corner.x ) ) : 0.0;
-      emission = ( beamUnder ? lampCol * 0.90 * dot6 : vec3( 0.0 ) ) + lampCol * 0.30 * legEdge;
+      float hazard = S.y > 10.0 && sideFace && ! boom ? step( 0.5, fract( ( yM + corner.x ) / 1.5 ) ) : 0.0;
+      emission = lampCol * 0.90 * 0.7 * work + lampCol * 0.30 * legEdge + vec3( 0.9, 0.6, 0.05 ) * 0.25 * hazard;
     } else if ( kind == 31 ) {
-      // Pipe: dark steel, with a sodium light on its underside every 20 m along its length.
-      base = metal * 1.2;
+      // Pipe: dark steel, with a flange every 6 m (a lighter collar) and a continuous sodium rim on its underside.
       float alongM = S.x > S.z ? ( vLocal.x + 0.5 ) * S.x : ( vLocal.z + 0.5 ) * S.z;
-      float dd = abs( fract( alongM / 20.0 + 0.5 ) - 0.5 ) * 20.0;
-      float dot20 = 1.0 - smoothstep( 0.4, 1.0, dd );
-      emission = ( axis == 1 && vNormalLocal.y < 0.0 ) ? lampCol * 0.7 * dot20 : vec3( 0.0 );
+      float dFl = abs( fract( alongM / 6.0 + 0.5 ) - 0.5 ) * 6.0;
+      float flange = 1.0 - smoothstep( 0.2, 0.3, dFl );
+      base = metal * ( 1.2 + 1.2 * flange );
+      emission = ( axis == 1 && vNormalLocal.y < 0.0 ) ? lampCol * 0.45 : vec3( 0.0 );
     } else if ( kind == 32 ) {
-      // Atrium band: a warm white lit band on the facade, with a faint pattern of vertical fins (every 1.5 m).
+      // T15b. Atrium band (civic-arcology): a glazed atrium at night. The front face is a warm interior that is brighter
+      // near the bottom and darker toward the top. Vertical mullions run every 5 m, and two floor slabs cross the face.
+      // A dark frame of 0.3 m runs along the top and the bottom. Sub-pixel mullions and slabs fade to their average.
+      // The side faces keep the faint fin pattern (every 1.5 m).
       structural = false;
       float fins = sideFace ? 0.88 + 0.12 * smoothstep( 0.30, 0.45, abs( fract( ( vLocal.x + 0.5 ) * S.x / 1.5 ) - 0.5 ) ) : 0.0;
-      emission = detailRowEmission( tubeT * 0.22 * fins );
+      float detailVis = smoothstep( 1.0, 1.5, 0.12 / pxM );
+      float edgeV = min( corner.y, faceSize.y - corner.y );
+      float frameMask = large ? smoothstep( 0.27, 0.33, edgeV ) : 0.0;
+      float mullionDist = abs( fract( corner.x / 5.0 + 0.5 ) - 0.5 ) * 5.0;
+      // A mullion is 0.1 m in 5 m, and a slab is 0.08 m in 6 m to 9 m: the faded level is their average.
+      float mullion = mix( 0.98, smoothstep( 0.05, 0.10, mullionDist ), detailVis );
+      float slabDist = min( abs( corner.y - faceSize.y / 3.0 ), abs( corner.y - 2.0 * faceSize.y / 3.0 ) );
+      float slab = mix( 0.97, smoothstep( 0.04, 0.08, slabDist ), detailVis );
+      float height01 = clamp( corner.y / max( faceSize.y, 0.01 ), 0.0, 1.0 );
+      float warmth = mix( 0.40, 1.0, 1.0 - smoothstep( 0.0, 1.0, height01 ) );
+      vec3 warm = vec3( 1.0, 0.74, 0.46 );
+      float faceLevel = 0.050 * warmth * mullion * slab * frameMask;
+      emission = large ? detailRowEmission( warm * faceLevel ) : detailRowEmission( tubeT * 0.22 * fins );
     } else if ( kind == 33 ) {
       // Portal: a lit frame of the district lamp row.
       structural = false;
@@ -474,6 +571,31 @@ void main() {
       // Roof edge light: a thin dim line of the district lamp row.
       structural = false;
       emission = detailRowEmission( tubeT * 0.18 );
+    } else if ( kind == 45 ) {
+      // T15b. Terrace rail post or bar: dark steel.
+      structural = true;
+      base = metal * 1.2;
+    } else if ( kind == 46 ) {
+      // T15g. Plume above a stack: a soft card 30 to 60 m wide and 80 to 200 m tall. Its edges fade to zero at the quad edge
+      // (the fraction of the card, not metres). It is lit orange from below, and brightest at its foot. It is mottled by 3-D noise.
+      structural = false;
+      base = vec3( 0.0 );
+      float yy = clamp( vLocal.y + 0.5, 0.0, 1.0 );
+      vec2 edgeF = min( uvFace, 1.0 - uvFace );
+      float soft = smoothstep( 0.0, 0.3, min( edgeF.x, edgeF.y ) );
+      float mottleS = 0.55 + 0.45 * canopyNoise( vec3( vLocal * 4.0 + vec3( seedU * 5.0 ) ) );
+      // This mesh is opaque and writes depth, so a plume cannot use alpha. Its coverage comes from a screen-door
+      // discard: a fragment stays when the coverage is above an interleaved gradient noise threshold. Zero coverage
+      // at the quad edge keeps the scene behind the plume and writes no depth there.
+      float cover = soft * mottleS * ( 1.0 - 0.6 * yy );
+      float door = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+      if ( cover <= door ) discard;
+      emission = vec3( 1.0, 0.45, 0.15 ) * 0.10 * ( 1.0 - 0.75 * yy );
+    } else if ( kind == 47 ) {
+      // T15b. Warning light on a stack top: a steady red point, as a beacon.
+      structural = false;
+      base = concrete * 0.6;
+      emission = vec3( 1.2, 0.05, 0.04 ) * 1.2;
     } else if ( kind == 39 ) {
       // T12i. Entrance: a recess darker than its lit frame. The frame is a band of about 0.3 m at the edge of the front
       // face. A soft pool of the shade colour lies on the lower front face, where the light falls on the ground in front.
