@@ -46,6 +46,8 @@ import { SKYRIVER_DISTRICT_ARCHETYPES, deriveCityDistrictField, queryDistrictFie
 import { deriveBlockBoxes, deriveCitySolidQuery } from './solids';
 import type { SkyriverSolidComponent, SkyriverSolidQuery } from './solidQuery';
 import { URBAN_GRID_HALF_EXTENT_M, URBAN_MACRO_CELL_M, tourChasmDistanceM } from './urbanGrid';
+import { computeSha256HexBytes } from '../render/citySnapshotCodec';
+import { ARTERY_JUNCTION_SEAL } from './arteryJunctionSeal';
 
 /** Profile sample spacing, metres. */
 export const ARTERY_SAMPLE_M = 10;
@@ -882,7 +884,7 @@ interface JunctionPair {
  * T15c. Visits every usable layer pair of two different arteries at each crossing. An x-line artery crosses a
  * z-line artery at one sample of each. The sample of a crossing is the nearest sample of each artery.
  */
-function forEachJunctionPair(kept: readonly CandidateArtery[], sets: readonly ArteryProfile[][], visit: (pair: JunctionPair) => void): void {
+function forEachJunctionPair(kept: readonly CandidateArtery[], sets: readonly (readonly ArteryProfile[])[], visit: (pair: JunctionPair) => void): void {
   for (let a = 0; a < kept.length; a += 1) {
     const ga = kept[a]!.geom;
     if (ga.axis !== 'x') continue;
@@ -914,7 +916,7 @@ interface JunctionCost {
   readonly first: JunctionPair | null;
 }
 
-function junctionCost(kept: readonly CandidateArtery[], sets: readonly ArteryProfile[][]): JunctionCost {
+function junctionCost(kept: readonly CandidateArtery[], sets: readonly (readonly ArteryProfile[])[]): JunctionCost {
   let total = 0;
   let first: JunctionPair | null = null;
   forEachJunctionPair(kept, sets, (pair) => {
@@ -926,15 +928,24 @@ function junctionCost(kept: readonly CandidateArtery[], sets: readonly ArteryPro
   return { total, first };
 }
 
+/**
+ * T15c. The base shifts of the junction pass, metres. The outer index is the kept artery. The inner index is the
+ * ARTERY_PROFILE_* kind: street, sky low, sky high, sky top.
+ */
+export type ArteryJunctionShifts = readonly (readonly [number, number, number, number])[];
+
+/** The four profiles of one kept artery: street, sky low, sky high, sky top. */
+export type ArteryProfileSet = readonly [ArteryProfile, ArteryProfile, ArteryProfile, ArteryProfile];
+
 /** T15c. Base shift steps the junction search tries for one layer, metres. */
 const ARTERY_JUNCTION_STEPS_M: readonly number[] = Object.freeze([25, -25, 50, -50]);
 
 /**
- * T15c. The junction pass. It shifts the profile base of a layer of one of the two arteries of a clashing pair.
- * A shift is kept only when it lowers the total shortfall. The sky base of rule 7 is never changed. A failure to
- * clear every clash is an error.
+ * T15c. Part A of the junction pass: the search. It shifts the profile base of a layer of one of the two arteries of a
+ * clashing pair. A shift is kept only when it lowers the total shortfall. The sky base of rule 7 is never changed. A
+ * failure to clear every clash is an error. It returns the final shifts. Part B (profilesForShifts) builds the profiles.
  */
-function resolveJunctions(kept: readonly CandidateArtery[], solids: SkyriverSolidQuery): Array<readonly [ArteryProfile, ArteryProfile, ArteryProfile, ArteryProfile]> {
+function searchJunctionShifts(kept: readonly CandidateArtery[], solids: SkyriverSolidQuery): ArteryJunctionShifts {
   const shifts = kept.map(() => [0, 0, 0, 0]);
   // A profile depends only on its owner's geometry and sky inputs, the solid query and the shift.
   // The search tries the same (owner, kind, shift) more than once, so each one is built once.
@@ -980,7 +991,110 @@ function resolveJunctions(kept: readonly CandidateArtery[], solids: SkyriverSoli
     sets[best.owner]![best.kind] = best.profile;
     cost = best.cost;
   }
-  return sets.map((p) => [p[0]!, p[1]!, p[2]!, p[3]!] as const);
+  return Object.freeze(shifts.map((row) => Object.freeze([row[0]!, row[1]!, row[2]!, row[3]!] as const)));
+}
+
+/**
+ * T15c. Part B of the junction pass: the four profiles of every kept artery for the given shifts. Each profile is
+ * built once. A sky profile with shift 0 is the candidate's own profile, built from the same inputs. The total
+ * shortfall is counted one time. A shortfall above 0 throws ARTERY_JUNCTION_SHIFTS_INVALID with the first clash.
+ */
+export function profilesForShifts(
+  kept: readonly CandidateArtery[],
+  solids: SkyriverSolidQuery,
+  shifts: ArteryJunctionShifts,
+): ArteryProfileSet[] {
+  if (shifts.length !== kept.length) fail(`ARTERY_JUNCTION_SHIFTS_INVALID:COUNT:${String(shifts.length)}:${String(kept.length)}`);
+  const sets: ArteryProfileSet[] = kept.map((candidate, owner) => {
+    const row = shifts[owner]!;
+    if (row.length !== ARTERY_PROFILE_COUNT) fail(`ARTERY_JUNCTION_SHIFTS_INVALID:ROW:${String(owner)}`);
+    const withShift = (kind: number, reused: ArteryProfile): ArteryProfile => (
+      row[kind] === 0 ? reused : buildKindProfile(kind, candidate.geom, candidate.sky, solids, row[kind]!)
+    );
+    return [
+      buildKindProfile(ARTERY_PROFILE_STREET, candidate.geom, candidate.sky, solids, row[ARTERY_PROFILE_STREET]!),
+      withShift(ARTERY_PROFILE_SKY_LOW, candidate.low),
+      withShift(ARTERY_PROFILE_SKY_HIGH, candidate.high),
+      withShift(ARTERY_PROFILE_SKY_TOP, candidate.top),
+    ] as const;
+  });
+  const cost = junctionCost(kept, sets);
+  if (cost.total > 0) {
+    const clash = cost.first;
+    if (clash === null) fail('ARTERY_JUNCTION_SHIFTS_INVALID:NO_CLASH_RECORD');
+    fail(`ARTERY_JUNCTION_SHIFTS_INVALID:${String(clash.a)}:${String(clash.ka)}:${String(clash.b)}:${String(clash.kb)}:${clash.dM.toFixed(2)}`);
+  }
+  return sets;
+}
+
+/**
+ * The sealed junction result of one seed: the signature of the kept candidates that the search read, and the
+ * final shifts. The generated file src/world/arteryJunctionSeal.ts holds one of these for seed 424242.
+ */
+export interface ArteryJunctionSeal {
+  readonly seed: number;
+  readonly keptSignature: string;
+  readonly shifts: ArteryJunctionShifts;
+}
+
+/** Options of deriveArteryLayout. */
+export interface ArteryLayoutOptions {
+  /**
+   * 'use' (the default): take the sealed shifts when the seed and the kept signature match the seal. Any other
+   * case runs the junction search. 'ignore': always run the junction search. Both give the same layout.
+   */
+  readonly junctionSeal?: 'use' | 'ignore';
+}
+
+const KEPT_SIGNATURE_TAG = 'SKYRIVER-ARTERY-JUNCTION-KEPT-V1\n';
+
+/**
+ * The signature of the kept candidates: the inputs that the junction search reads. It is the SHA-256 (the codec
+ * digest computeSha256HexBytes) of these bytes, in this order:
+ *   1. The ASCII bytes of the tag KEPT_SIGNATURE_TAG.
+ *   2. The count of kept arteries, as one float64.
+ *   3. For each kept artery, in kept order: its index, its axis (0 for 'x', 1 for 'z'), lineM, startX, startZ,
+ *      dirX, dirZ, lengthM and lastSample, each as one float64. Then three arrays: deckM, roofP90M and skyBaseM.
+ *      An array is its length as one float64, then each value as one float64.
+ * One float64 is 8 bytes: IEEE 754 binary64, little-endian (DataView setFloat64 with littleEndian true). The
+ * digest is 64 lowercase hex digits. The seal generator and the layout use this one function.
+ */
+export function keptSignatureOf(kept: readonly CandidateArtery[]): string {
+  const words: number[] = [kept.length];
+  kept.forEach((candidate, index) => {
+    const g = candidate.geom;
+    words.push(index, g.axis === 'x' ? 0 : 1, g.lineM, g.startX, g.startZ, g.dirX, g.dirZ, g.lengthM, g.lastSample);
+    for (const values of [candidate.sky.deckM, candidate.sky.roofP90M, candidate.sky.skyBaseM]) {
+      words.push(values.length);
+      for (let i = 0; i < values.length; i += 1) words.push(values[i]!);
+    }
+  });
+  const tag = new TextEncoder().encode(KEPT_SIGNATURE_TAG);
+  const bytes = new Uint8Array(tag.length + words.length * 8);
+  bytes.set(tag, 0);
+  const view = new DataView(bytes.buffer);
+  words.forEach((word, i) => view.setFloat64(tag.length + i * 8, word, true));
+  return computeSha256HexBytes(bytes);
+}
+
+/** The seal applies only to its own seed, and only when the kept signature is the sealed one. Otherwise null. */
+function sealedShiftsFor(seed: number, kept: readonly CandidateArtery[], seal: ArteryJunctionSeal | null): ArteryJunctionShifts | null {
+  if (seal === null || seal.seed !== seed) return null;
+  return keptSignatureOf(kept) === seal.keptSignature ? seal.shifts : null;
+}
+
+/**
+ * The junction pass. With a matching seal it takes the sealed shifts (part B only). Otherwise it runs the search
+ * (part A) and then part B. Part B checks the shifts in both cases.
+ */
+function resolveJunctions(
+  seed: number,
+  kept: readonly CandidateArtery[],
+  solids: SkyriverSolidQuery,
+  seal: ArteryJunctionSeal | null,
+): ArteryProfileSet[] {
+  const sealed = sealedShiftsFor(seed, kept, seal);
+  return profilesForShifts(kept, solids, sealed ?? searchJunctionShifts(kept, solids));
 }
 
 /** Twin distance from a point to the centre line of a candidate, metres. */
@@ -1271,13 +1385,15 @@ function carCountsWithCapacity(kept: readonly Artery[], total: number): number[]
 
 const layoutCache = new Map<number, ArteryLayout>();
 
-/**
- * The artery layout for one seed. Pure and deterministic: the same seed gives the same arrays. The
- * result is cached per seed. Its arrays are never written after the first call.
- */
-export function deriveArteryLayout(seed: number): ArteryLayout {
-  const cached = layoutCache.get(seed);
-  if (cached !== undefined) return cached;
+/** The candidates of one seed up to the selection: the cores, the candidate count, the kept candidates, and the solids. */
+interface KeptPlan {
+  readonly cores: readonly ArteryDistrictCore[];
+  readonly candidateCount: number;
+  readonly kept: readonly CandidateArtery[];
+  readonly solids: SkyriverSolidQuery;
+}
+
+function keptPlanOf(seed: number): KeptPlan {
   const field = deriveCityDistrictField(seed);
   const solids: SkyriverSolidQuery = deriveCitySolidQuery(seed);
   const roofs = buildRoofIndex(deriveBlockBoxes(seed));
@@ -1287,8 +1403,20 @@ export function deriveArteryLayout(seed: number): ArteryLayout {
   const geoms = buildArteryGeometry(picked, scans, field);
   const candidates = geoms.map((geom) => buildCandidate(geom, field, roofs, solids));
   const keep = selectCandidates(candidates, cores);
-  const keptCandidates = candidates.filter((_, i) => keep.has(i));
-  const profileSets = resolveJunctions(keptCandidates, solids);
+  return {
+    cores,
+    candidateCount: candidates.length,
+    kept: candidates.filter((_, i) => keep.has(i)),
+    solids,
+  };
+}
+
+/** The whole layout of one seed. The seal is used only when it is given (see resolveJunctions). */
+function buildArteryLayout(seed: number, seal: ArteryJunctionSeal | null): ArteryLayout {
+  const plan = keptPlanOf(seed);
+  const cores = plan.cores;
+  const keptCandidates = plan.kept;
+  const profileSets = resolveJunctions(seed, keptCandidates, plan.solids, seal);
   const kept: Artery[] = [];
   keptCandidates.forEach((c, index) => {
     const profiles = profileSets[index]!;
@@ -1330,13 +1458,52 @@ export function deriveArteryLayout(seed: number): ArteryLayout {
     arteries: Object.freeze(sized),
     cars,
     cores: Object.freeze(cores),
-    candidateCount: candidates.length,
+    candidateCount: plan.candidateCount,
     totalLengthM,
     totalUsableM,
     totalStreetUsableM,
   });
+  return layout;
+}
+
+/**
+ * The artery layout for one seed. Pure and deterministic: the same seed gives the same arrays. With the
+ * default option the result is cached per seed. Its arrays are never written after the first call.
+ * The 'ignore' option runs the junction search and does not read or write the cache.
+ */
+export function deriveArteryLayout(seed: number, options: ArteryLayoutOptions = {}): ArteryLayout {
+  const mode = options.junctionSeal ?? 'use';
+  if (mode === 'ignore') return buildArteryLayout(seed, null);
+  if (mode !== 'use') fail(`ARTERY_LAYOUT_OPTION:junctionSeal:${String(mode)}`);
+  const cached = layoutCache.get(seed);
+  if (cached !== undefined) return cached;
+  const layout = buildArteryLayout(seed, ARTERY_JUNCTION_SEAL);
   layoutCache.set(seed, layout);
   return layout;
+}
+
+/**
+ * Generator and test seam. Runs the junction search of one seed and returns the record that the seal file holds:
+ * the kept signature and the final shifts. It does not read the seal.
+ */
+export function searchArteryJunctionSeal(seed: number): ArteryJunctionSeal {
+  const plan = keptPlanOf(seed);
+  return Object.freeze({
+    seed,
+    keptSignature: keptSignatureOf(plan.kept),
+    shifts: searchJunctionShifts(plan.kept, plan.solids),
+  });
+}
+
+/** Test seam. The layout of one seed with the given seal. Not cached. A seal that does not match runs the search. */
+export function deriveArteryLayoutWithSealForTests(seed: number, seal: ArteryJunctionSeal): ArteryLayout {
+  return buildArteryLayout(seed, seal);
+}
+
+/** Test seam. Part B alone: the profile sets of one seed for the given shifts. Throws when the shifts leave a clash. */
+export function profilesForSeedShifts(seed: number, shifts: ArteryJunctionShifts): ArteryProfileSet[] {
+  const plan = keptPlanOf(seed);
+  return profilesForShifts(plan.kept, plan.solids, shifts);
 }
 
 /** Test hook. Drops the cached layouts, so a test can derive the same seed again and compare. */

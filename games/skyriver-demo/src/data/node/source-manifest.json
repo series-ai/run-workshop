@@ -595,9 +595,14 @@
     "byteLength": 14514
   },
   {
+    "path": "src/world/arteryJunctionSeal.ts",
+    "sha256": "f68d95082374a2ac64fd485ca75a43f44874e0eaedaf7a7c96b4b38f9ffd5e5b",
+    "byteLength": 1553
+  },
+  {
     "path": "src/world/arteryLayout.ts",
-    "sha256": "4018560bdc9157afcf04f4c29cb541bd3062cf0af3294b5c08951ac78e99ffce",
-    "byteLength": 63102
+    "sha256": "63d32e40d724dceffb0a8aa2e065237f1f6ab016fdb6625d9e8f9517d91efafc",
+    "byteLength": 70995
   },
   {
     "path": "src/world/authorityBytes.ts",

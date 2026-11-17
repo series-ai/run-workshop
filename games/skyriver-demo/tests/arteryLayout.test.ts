@@ -48,6 +48,7 @@ import {
   ARTERY_SKY_SLOPE,
   ARTERY_SKY_SPEED_MS,
   ARTERY_SKY_TOP_STEP_M,
+  ARTERY_USABLE_ALPHA,
   ARTERY_SPEED_FACTOR_MAX,
   ARTERY_SPEED_FACTOR_MIN,
   ARTERY_STREET_BASE_ALT_M,
@@ -64,9 +65,15 @@ import {
   arteryLevelCarShare,
   clearArteryLayoutCacheForTests,
   deriveArteryLayout,
+  deriveArteryLayoutWithSealForTests,
+  profilesForSeedShifts,
+  searchArteryJunctionSeal,
   type Artery,
+  type ArteryJunctionSeal,
   type ArteryLayout,
 } from '../src/world/arteryLayout';
+import { ARTERY_JUNCTION_SEAL } from '../src/world/arteryJunctionSeal';
+import { createHash } from 'node:crypto';
 import { deriveCitySolidQuery } from '../src/world/solids';
 import { tourChasmDistanceM } from '../src/world/urbanGrid';
 import { SKYRIVER_QUALITY_STEPS } from '../src/main';
@@ -1397,4 +1404,178 @@ describe('artery streams: hull visibility (T15f review)', () => {
     expect(source).toContain('gl_FragColor = vec4( hullCol, edgeW * bodyM * nearW * vVisible * ${ARTERY_HULL_ALPHA.toFixed(2)} );');
     expect(source.split('varying float vVisible;').length).toBe(3);
   });
+});
+
+// ---- T19: the junction seal -----------------------------------------------------------------
+
+/**
+ * The layout digest of seed 424242 at HEAD fde26431 (the junction search, no seal). It was computed with
+ * sha256OfArteryLayout below, in a copy of HEAD made with git archive. T19 report, step 1.
+ */
+const HEAD_LAYOUT_SHA256 = '18ac6bd0ca4071a2f6b7cf5bd594801a6885dd0d491dc7a8cdebd30787b45e8c';
+
+/**
+ * SHA-256 over every number of an artery layout, in a fixed order. Each number is written as an IEEE-754
+ * double in 8 little-endian bytes. Each array is written as its length, then its values.
+ */
+function sha256OfArteryLayout(target: ArteryLayout): string {
+  const hash = createHash('sha256');
+  const chunk = new DataView(new ArrayBuffer(8 * 4096));
+  let used = 0;
+  const flush = (): void => {
+    if (used > 0) hash.update(new Uint8Array(chunk.buffer, 0, used * 8));
+    used = 0;
+  };
+  const put = (value: number): void => {
+    if (used === 4096) flush();
+    chunk.setFloat64(used * 8, value, true);
+    used += 1;
+  };
+  const putArray = (values: ArrayLike<number>): void => {
+    put(values.length);
+    for (let i = 0; i < values.length; i += 1) put(values[i] as number);
+  };
+  put(target.seed);
+  put(target.candidateCount);
+  put(target.totalLengthM);
+  put(target.totalUsableM);
+  put(target.totalStreetUsableM);
+  put(target.cores.length);
+  for (const core of target.cores) {
+    put(core.archetypeIndex);
+    put(core.x);
+    put(core.z);
+    put(core.centroidX);
+    put(core.centroidZ);
+  }
+  put(target.arteries.length);
+  for (const artery of target.arteries) {
+    put(artery.index);
+    put(artery.axis === 'x' ? 0 : 1);
+    put(artery.lineM);
+    put(artery.startX);
+    put(artery.startZ);
+    put(artery.dirX);
+    put(artery.dirZ);
+    put(artery.lengthM);
+    put(artery.lastSample);
+    put(artery.city ? 1 : 0);
+    put(artery.carCount);
+    put(artery.usableM);
+    put(artery.streetUsableM);
+    putArray(artery.districtIndices);
+    putArray(artery.deckM);
+    putArray(artery.roofP90M);
+    putArray(artery.skyBaseM);
+    put(artery.profiles.length);
+    for (const profile of artery.profiles) {
+      put(profile.kind);
+      put(profile.usableM);
+      putArray(profile.baseM);
+      putArray(profile.heightM);
+      putArray(profile.alpha);
+    }
+  }
+  putArray(target.cars.artery);
+  putArray(target.cars.profile);
+  putArray(target.cars.direction);
+  putArray(target.cars.lane);
+  putArray(target.cars.startM);
+  putArray(target.cars.speedMs);
+  putArray(target.cars.seed);
+  putArray(target.cars.jitterLateralM);
+  putArray(target.cars.jitterVerticalM);
+  put(target.cars.count);
+  flush();
+  return hash.digest('hex');
+}
+
+/**
+ * The crossings of two different arteries. For each crossing, the smallest height distance of two layers with alpha
+ * above 0 (closestAny, the AR-ad rule) and of two usable layers with alpha above ARTERY_USABLE_ALPHA (closestUsable,
+ * the rule the junction search enforces).
+ */
+function crossingClearance(target: ArteryLayout): { crossings: number; closestAny: number; closestUsable: number } {
+  let crossings = 0;
+  let closestAny = Infinity;
+  let closestUsable = Infinity;
+  for (const ax of target.arteries) {
+    if (ax.axis !== 'x') continue;
+    for (const bz of target.arteries) {
+      if (bz.axis !== 'z') continue;
+      const zIn = bz.lineM >= ax.startZ && bz.lineM <= ax.startZ + ax.lengthM;
+      const xIn = ax.lineM >= bz.startX && ax.lineM <= bz.startX + bz.lengthM;
+      if (!zIn || !xIn) continue;
+      crossings += 1;
+      const sa = Math.round((bz.lineM - ax.startZ) / ARTERY_SAMPLE_M);
+      const sb = Math.round((ax.lineM - bz.startX) / ARTERY_SAMPLE_M);
+      for (const pa of ax.profiles) {
+        for (const pb of bz.profiles) {
+          const alphaA = pa.alpha[sa]!;
+          const alphaB = pb.alpha[sb]!;
+          if (!(alphaA > 0) || !(alphaB > 0)) continue;
+          const distance = Math.abs(pa.heightM[sa]! - pb.heightM[sb]!);
+          closestAny = Math.min(closestAny, distance);
+          if (alphaA > ARTERY_USABLE_ALPHA && alphaB > ARTERY_USABLE_ALPHA) closestUsable = Math.min(closestUsable, distance);
+        }
+      }
+    }
+  }
+  return { crossings, closestAny, closestUsable };
+}
+
+describe('artery junction seal (T19)', () => {
+  // AR-am -----------------------------------------------------------------------------------
+  it('AR-am: the sealed shifts are the shifts of the junction search of seed 424242, and the sealed signature is the signature of its kept candidates', () => {
+    const search = searchArteryJunctionSeal(SEED);
+    expect(search.seed).toBe(SEED);
+    expect(ARTERY_JUNCTION_SEAL.seed).toBe(SEED);
+    expect(ARTERY_JUNCTION_SEAL.shifts.length).toBe(layout.arteries.length);
+    expect(search.shifts).toEqual(ARTERY_JUNCTION_SEAL.shifts);
+    expect(search.keptSignature).toBe(ARTERY_JUNCTION_SEAL.keptSignature);
+  }, LONG_TEST_MS);
+
+  // AR-an -----------------------------------------------------------------------------------
+  it('AR-an: the layout of seed 424242 has the same digest with the seal and with the search, and that digest is the digest at HEAD fde26431', () => {
+    const sealed = sha256OfArteryLayout(deriveArteryLayout(SEED, { junctionSeal: 'use' }));
+    const searched = sha256OfArteryLayout(deriveArteryLayout(SEED, { junctionSeal: 'ignore' }));
+    expect(sealed).toBe(HEAD_LAYOUT_SHA256);
+    expect(searched).toBe(HEAD_LAYOUT_SHA256);
+  }, LONG_TEST_MS);
+
+  // AR-ao -----------------------------------------------------------------------------------
+  it('AR-ao: part B is loud: all shifts at 0 leave a clash for seed 424242, and the check throws ARTERY_JUNCTION_SHIFTS_INVALID; the sealed shifts pass', () => {
+    const zero = ARTERY_JUNCTION_SEAL.shifts.map(() => [0, 0, 0, 0] as const);
+    expect(() => profilesForSeedShifts(SEED, zero)).toThrow('ARTERY_JUNCTION_SHIFTS_INVALID');
+    expect(profilesForSeedShifts(SEED, ARTERY_JUNCTION_SEAL.shifts)).toHaveLength(ARTERY_JUNCTION_SEAL.shifts.length);
+  }, LONG_TEST_MS);
+
+  // AR-ap -----------------------------------------------------------------------------------
+  it('AR-ap: another seed (7, not 424242) has no seal, runs the search, and its usable crossings are at least 25 m apart', () => {
+    const started = Date.now();
+    // Seed 424243 is not used: the junction search of HEAD fails there (ARTERY_JUNCTION_STUCK:1:5:204.9).
+    // Seed 7 has one crossing of two layers at alpha 0.417 (below the usable 0.5). The search does not guard it,
+    // so the check here uses the search rule (alpha above ARTERY_USABLE_ALPHA). closestAny is logged.
+    clearArteryLayoutCacheForTests();
+    const other = deriveArteryLayout(OTHER_SEED);
+    const clearance = crossingClearance(other);
+    console.info(`AR-ap: seed ${OTHER_SEED}, ${other.arteries.length} arteries, ${clearance.crossings} crossings, closest usable pair ${clearance.closestUsable.toFixed(2)} m, closest pair with alpha above 0 ${clearance.closestAny.toFixed(2)} m, ${Date.now() - started} ms`);
+    expect(other.arteries.length).toBeGreaterThan(0);
+    expect(clearance.crossings).toBeGreaterThan(0);
+    expect(clearance.closestUsable).toBeGreaterThanOrEqual(ARTERY_JUNCTION_MIN_M);
+  }, LONG_TEST_MS);
+
+  // AR-aq -----------------------------------------------------------------------------------
+  it('AR-aq: a seal with a wrong signature does not apply: the layout equals the search, and no error is thrown', () => {
+    const wrong = ARTERY_JUNCTION_SEAL.keptSignature;
+    const changedChar = wrong[0] === 'a' ? 'b' : 'a';
+    const tampered: ArteryJunctionSeal = { ...ARTERY_JUNCTION_SEAL, keptSignature: changedChar + wrong.slice(1) };
+    expect(tampered.keptSignature).not.toBe(ARTERY_JUNCTION_SEAL.keptSignature);
+    expect(sha256OfArteryLayout(deriveArteryLayoutWithSealForTests(SEED, tampered))).toBe(HEAD_LAYOUT_SHA256);
+    // The shifts of this seal are all 0. If the seal were used, part B would throw. So a result without an error
+    // shows that the search ran.
+    const zeroShifts = ARTERY_JUNCTION_SEAL.shifts.map(() => [0, 0, 0, 0] as const);
+    const tamperedZero: ArteryJunctionSeal = { ...tampered, shifts: zeroShifts };
+    expect(sha256OfArteryLayout(deriveArteryLayoutWithSealForTests(SEED, tamperedZero))).toBe(HEAD_LAYOUT_SHA256);
+  }, LONG_TEST_MS);
 });
