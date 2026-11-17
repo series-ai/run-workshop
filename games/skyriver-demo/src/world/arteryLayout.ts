@@ -4,7 +4,7 @@
  *
  * This is presentation data. It is not part of the simulation, and no simulation module reads it.
  * The streams are decoration for the distance. The player never meets one of these cars: the render
- * fades every car inside 450 m of the camera to zero (see render/arteryStreams.ts).
+ * fades every car inside 60 m of the camera to zero (T15c: 30 to 60 m; see render/arteryStreams.ts).
  *
  * Rules, all deterministic in (seed):
  *   1. An artery is a straight run along one street line. Street lines are the macro cell boundaries,
@@ -54,8 +54,21 @@ export const ARTERY_SAMPLE_M = 10;
  * index into this list. A street car uses the sign of its lane as its direction.
  */
 export const ARTERY_RIBBON_LATERALS_M: readonly number[] = Object.freeze([-45, -31, -17, 17, 31, 45]);
-/** Lanes of one ribbon. */
+/** Lanes of one street ribbon. The largest lane count of any profile kind. */
 export const ARTERY_LANE_COUNT = ARTERY_RIBBON_LATERALS_M.length;
+/**
+ * T15c. Lateral offsets of the five lanes of one sky bundle, metres. Neighbour lanes are 14 m apart. Each
+ * sky layer is one bundle, so one sky layer reads as one band of light.
+ */
+export const ARTERY_SKY_LANE_LATERALS_M: readonly number[] = Object.freeze([-28, -14, 0, 14, 28]);
+/** T15c. Height step between neighbour lanes of one sky bundle, metres. Lane k flies k × step above its layer base. */
+export const ARTERY_SKY_LANE_STEP_M = 2.5;
+/** T15c. Speed classes of a sky bundle. Lane k is in class floor(3k / lanes). Upper lanes are faster. */
+export const ARTERY_SPEED_CLASS_COUNT = 3;
+/** T15c. Smallest height distance between the layers of two different arteries at a crossing, metres. */
+export const ARTERY_JUNCTION_MIN_M = 25;
+/** T15c. Iteration limit of the junction pass. A failure here is an error, never a silent result. */
+const ARTERY_JUNCTION_MAX_ITER = 200;
 /** Height of the upper sky layer above the lower, metres. */
 export const ARTERY_SKY_LAYER_STEP_M = 30;
 /** Height of the third sky layer above the upper, metres. */
@@ -125,13 +138,28 @@ export const ARTERY_SPEED_FACTOR_MIN = 0.85;
 export const ARTERY_SPEED_FACTOR_MAX = 1.15;
 /** Largest lateral and vertical car jitter, metres. */
 export const ARTERY_JITTER_M = 3;
-/** Length of the alpha fade at each artery end, metres. */
-export const ARTERY_END_FADE_M = 150;
-/** Alpha falls from 0 at the first distance to 1 at the second, metres from the camera. */
-export const ARTERY_NEAR_FADE_M: readonly [number, number] = Object.freeze([200, 450]);
+/** Length of the alpha fade at each artery end, metres. T15f: 400 m (was 150 m). A layer climbs at an artery end. */
+export const ARTERY_END_FADE_M = 400;
+
+/**
+ * T15f. Weight of a car at distance p along an artery of length lengthM. It is 0 at either end, rises smoothly,
+ * and is 1 at ARTERY_END_FADE_M or more from both ends. It uses the distance from the nearer end, so it never falls
+ * as that distance grows. The vertex stage uses the same formula (GLSL smoothstep of min(p, lengthM - p)).
+ */
+export function arteryEndWeight(p: number, lengthM: number): number {
+  const nearer = Math.min(p, lengthM - p);
+  const t = Math.min(1, Math.max(0, nearer / ARTERY_END_FADE_M));
+  return t * t * (3 - 2 * t);
+}
+/** T15c. A car is invisible at the first distance and fully drawn at the second, metres from the camera. */
+export const ARTERY_NEAR_FADE_M: readonly [number, number] = Object.freeze([30, 60]);
 /** Car seed below this value is an amber head light. Seeds below the second value are cyan. */
-export const ARTERY_AMBER_SEED_MAX = 0.08;
-export const ARTERY_CYAN_SEED_MAX = 0.11;
+/**
+ * T15c. Beacon classes by seed. Seeds below the first value carry an amber beacon, seeds below the second a
+ * cyan beacon: 9.5 % of the cars carry a blinking beacon. The rest carry white or red lights only.
+ */
+export const ARTERY_AMBER_SEED_MAX = 0.065;
+export const ARTERY_CYAN_SEED_MAX = 0.095;
 
 /**
  * Profile kinds. Each artery has one profile of each kind, in this order. The lower and the third sky
@@ -274,10 +302,27 @@ function unitHash(seed: number, artery: number, ordinal: number, salt: number): 
   return (h >>> 0) / 4294967296;
 }
 
+/** T15c. Lateral lanes of one profile kind, metres: six on the street, five in each sky bundle. */
+export function arteryLaneLateralsM(kind: number): readonly number[] {
+  if (kind === ARTERY_PROFILE_STREET) return ARTERY_RIBBON_LATERALS_M;
+  if (kind === ARTERY_PROFILE_SKY_LOW || kind === ARTERY_PROFILE_SKY_HIGH || kind === ARTERY_PROFILE_SKY_TOP) {
+    return ARTERY_SKY_LANE_LATERALS_M;
+  }
+  return fail(`ARTERY_PROFILE_KIND:${String(kind)}`);
+}
+
+/** T15c. Height of one lane above its profile base, metres. The street lanes share one height. */
+export function arteryLaneHeightM(kind: number, lane: number): number {
+  const count = arteryLaneLateralsM(kind).length;
+  if (!Number.isInteger(lane) || lane < 0 || lane >= count) fail(`ARTERY_LANE_INDEX:${String(kind)}:${String(lane)}`);
+  return kind === ARTERY_PROFILE_STREET ? 0 : lane * ARTERY_SKY_LANE_STEP_M;
+}
+
 /** Lateral offset of a car lane from the artery centre line, metres. */
-export function arteryCarLateralM(lane: number): number {
-  if (!Number.isInteger(lane) || lane < 0 || lane >= ARTERY_LANE_COUNT) fail(`ARTERY_LANE_INDEX:${String(lane)}`);
-  return ARTERY_RIBBON_LATERALS_M[lane]!;
+export function arteryCarLateralM(kind: number, lane: number): number {
+  const laterals = arteryLaneLateralsM(kind);
+  if (!Number.isInteger(lane) || lane < 0 || lane >= laterals.length) fail(`ARTERY_LANE_INDEX:${String(kind)}:${String(lane)}`);
+  return laterals[lane]!;
 }
 
 /** Flight sign of a sky layer: the upper layer flies +1, the lower and the third layers −1. */
@@ -671,25 +716,28 @@ function centreAt(geom: ArteryGeometry, i: number): { x: number; z: number } {
  * The smallest gap from any of the six lanes to a solid, at height y. Stops early once a lane is
  * below the need, because the rules only compare with the need.
  */
-function ribbonGap(solids: SkyriverSolidQuery, geom: ArteryGeometry, i: number, y: number): number {
+function ribbonGap(solids: SkyriverSolidQuery, geom: ArteryGeometry, i: number, y: number, kind: number): number {
   const c = centreAt(geom, i);
   const nx = -geom.dirZ;
   const nz = geom.dirX;
+  const laterals = arteryLaneLateralsM(kind);
   let gap = Infinity;
-  for (const lateral of ARTERY_RIBBON_LATERALS_M) {
-    const g = solids.gap(c.x + nx * lateral, y, c.z + nz * lateral);
+  for (let lane = 0; lane < laterals.length; lane += 1) {
+    const lateral = laterals[lane]!;
+    // T15c. Each lane flies at its own height above the base: the bundle of a sky layer is checked lane by lane.
+    const g = solids.gap(c.x + nx * lateral, y + arteryLaneHeightM(kind, lane), c.z + nz * lateral);
     if (g < gap) gap = g;
     if (gap < ARTERY_GAP_NEED_M) return gap;
   }
   return gap;
 }
 
-/** True when all six lanes at sample i are at least the canyon distance away. */
-function ribbonCanyonClear(geom: ArteryGeometry, i: number): boolean {
+/** True when all lanes of the kind at sample i are at least the canyon distance away. */
+function ribbonCanyonClear(geom: ArteryGeometry, i: number, kind: number): boolean {
   const c = centreAt(geom, i);
   const nx = -geom.dirZ;
   const nz = geom.dirX;
-  for (const lateral of ARTERY_RIBBON_LATERALS_M) {
+  for (const lateral of arteryLaneLateralsM(kind)) {
     if (tourChasmDistanceM(c.x + nx * lateral, c.z + nz * lateral) < ARTERY_CANYON_CLEAR_M) return false;
   }
   return true;
@@ -703,8 +751,8 @@ const ARTERY_LIFT_COARSE_M = 40;
  * last lift. A clear start walks down, and an unclear start walks up. The walk uses the coarse step
  * first and the fine step last, so each sample costs a handful of gap queries.
  */
-function searchLift(solids: SkyriverSolidQuery, geom: ArteryGeometry, i: number, base: number, start: number): number {
-  const clear = (lift: number): boolean => ribbonGap(solids, geom, i, base + lift) >= ARTERY_GAP_NEED_M;
+function searchLift(solids: SkyriverSolidQuery, geom: ArteryGeometry, i: number, base: number, start: number, kind: number): number {
+  const clear = (lift: number): boolean => ribbonGap(solids, geom, i, base + lift, kind) >= ARTERY_GAP_NEED_M;
   if (clear(start)) {
     let lift = start;
     while (lift - ARTERY_LIFT_COARSE_M >= 0 && clear(lift - ARTERY_LIFT_COARSE_M)) lift -= ARTERY_LIFT_COARSE_M;
@@ -730,13 +778,13 @@ function buildProfile(kind: number, geom: ArteryGeometry, baseM: Float64Array, s
   let previousLift = 0;
   for (let i = 0; i < count; i += 1) {
     const base = baseM[i]!;
-    if (ribbonGap(solids, geom, i, base) >= ARTERY_GAP_NEED_M) {
+    if (ribbonGap(solids, geom, i, base, kind) >= ARTERY_GAP_NEED_M) {
       target[i] = base;
       clearAtBase[i] = 1;
       previousLift = 0;
       continue;
     }
-    const lift = searchLift(solids, geom, i, base, previousLift);
+    const lift = searchLift(solids, geom, i, base, previousLift, kind);
     if (lift === 0) {
       target[i] = base;
       previousLift = 0;
@@ -755,8 +803,8 @@ function buildProfile(kind: number, geom: ArteryGeometry, baseM: Float64Array, s
   const blocked = new Uint8Array(count);
   for (let i = 0; i < count; i += 1) {
     const keepsBase = clearAtBase[i] === 1 && height[i] === baseM[i];
-    const clear = ribbonCanyonClear(geom, i)
-      && (keepsBase || ribbonGap(solids, geom, i, height[i]!) >= ARTERY_GAP_NEED_M);
+    const clear = ribbonCanyonClear(geom, i, kind)
+      && (keepsBase || ribbonGap(solids, geom, i, height[i]!, kind) >= ARTERY_GAP_NEED_M);
     blocked[i] = clear ? 0 : 1;
   }
   // Distance in metres from each sample to the nearest blocked sample. Two passes. No blocked sample
@@ -794,17 +842,133 @@ interface CandidateArtery {
 
 function buildCandidate(geom: ArteryGeometry, field: SkyriverCityDistrictField, roofs: RoofIndex, solids: SkyriverSolidQuery): CandidateArtery {
   const sky = skyInputs(geom, field, roofs);
-  const layerBase = (step: number): Float64Array => Float64Array.from(sky.skyBaseM, (v) => v + step);
-  const low = buildProfile(ARTERY_PROFILE_SKY_LOW, geom, layerBase(0), solids);
-  const high = buildProfile(ARTERY_PROFILE_SKY_HIGH, geom, layerBase(ARTERY_SKY_LAYER_STEP_M), solids);
-  const top = buildProfile(ARTERY_PROFILE_SKY_TOP, geom, layerBase(ARTERY_SKY_LAYER_STEP_M + ARTERY_SKY_TOP_STEP_M), solids);
+  const low = buildKindProfile(ARTERY_PROFILE_SKY_LOW, geom, sky, solids, 0);
+  const high = buildKindProfile(ARTERY_PROFILE_SKY_HIGH, geom, sky, solids, 0);
+  const top = buildKindProfile(ARTERY_PROFILE_SKY_TOP, geom, sky, solids, 0);
   return { geom, sky, low, high, top, usableM: (low.usableM + high.usableM + top.usableM) / 3 };
 }
 
-/** The street profile of a kept artery: the district deck plus 70 m. */
-function buildStreetProfile(geom: ArteryGeometry, sky: SkyInputs, solids: SkyriverSolidQuery): ArteryProfile {
-  const baseM = Float64Array.from(sky.deckM, (v) => v + ARTERY_STREET_BASE_ALT_M);
-  return buildProfile(ARTERY_PROFILE_STREET, geom, baseM, solids);
+/**
+ * One profile of one artery, with its base shifted by `shiftM` metres. The street base is the district deck plus
+ * 70 m. The sky bases are the sky base plus the layer step. The shift is 0 unless the junction pass moves the layer.
+ */
+function buildKindProfile(kind: number, geom: ArteryGeometry, sky: SkyInputs, solids: SkyriverSolidQuery, shiftM: number): ArteryProfile {
+  const skyBase = (step: number): Float64Array => Float64Array.from(sky.skyBaseM, (v) => v + step + shiftM);
+  switch (kind) {
+    case ARTERY_PROFILE_STREET:
+      return buildProfile(kind, geom, Float64Array.from(sky.deckM, (v) => v + ARTERY_STREET_BASE_ALT_M + shiftM), solids);
+    case ARTERY_PROFILE_SKY_LOW:
+      return buildProfile(kind, geom, skyBase(0), solids);
+    case ARTERY_PROFILE_SKY_HIGH:
+      return buildProfile(kind, geom, skyBase(ARTERY_SKY_LAYER_STEP_M), solids);
+    case ARTERY_PROFILE_SKY_TOP:
+      return buildProfile(kind, geom, skyBase(ARTERY_SKY_LAYER_STEP_M + ARTERY_SKY_TOP_STEP_M), solids);
+    default:
+      return fail(`ARTERY_PROFILE_KIND:${String(kind)}`);
+  }
+}
+
+/** T15c. A junction clash: two usable layers of two different arteries at one crossing, closer than the minimum. */
+interface JunctionPair {
+  readonly a: number;
+  readonly ka: number;
+  readonly b: number;
+  readonly kb: number;
+  /** Height of layer kb of artery b minus layer ka of artery a at the crossing, metres. */
+  readonly dM: number;
+}
+
+/**
+ * T15c. Visits every usable layer pair of two different arteries at each crossing. An x-line artery crosses a
+ * z-line artery at one sample of each. The sample of a crossing is the nearest sample of each artery.
+ */
+function forEachJunctionPair(kept: readonly CandidateArtery[], sets: readonly ArteryProfile[][], visit: (pair: JunctionPair) => void): void {
+  for (let a = 0; a < kept.length; a += 1) {
+    const ga = kept[a]!.geom;
+    if (ga.axis !== 'x') continue;
+    for (let b = 0; b < kept.length; b += 1) {
+      const gb = kept[b]!.geom;
+      if (gb.axis !== 'z') continue;
+      const zIn = gb.lineM >= ga.startZ && gb.lineM <= ga.startZ + ga.lengthM;
+      const xIn = ga.lineM >= gb.startX && ga.lineM <= gb.startX + gb.lengthM;
+      if (!zIn || !xIn) continue;
+      const sa = Math.round((gb.lineM - ga.startZ) / ARTERY_SAMPLE_M);
+      const sb = Math.round((ga.lineM - gb.startX) / ARTERY_SAMPLE_M);
+      for (let ka = 0; ka < ARTERY_PROFILE_COUNT; ka += 1) {
+        const pa = sets[a]![ka]!;
+        if (!(pa.alpha[sa]! > ARTERY_USABLE_ALPHA)) continue;
+        for (let kb = 0; kb < ARTERY_PROFILE_COUNT; kb += 1) {
+          const pb = sets[b]![kb]!;
+          if (!(pb.alpha[sb]! > ARTERY_USABLE_ALPHA)) continue;
+          visit({ a, ka, b, kb, dM: pb.heightM[sb]! - pa.heightM[sa]! });
+        }
+      }
+    }
+  }
+}
+
+/** T15c. The total shortfall of all junction pairs: the sum of the missing height, metres. Zero when none clashes. */
+interface JunctionCost {
+  readonly total: number;
+  /** The first clashing pair in scan order, or null. */
+  readonly first: JunctionPair | null;
+}
+
+function junctionCost(kept: readonly CandidateArtery[], sets: readonly ArteryProfile[][]): JunctionCost {
+  let total = 0;
+  let first: JunctionPair | null = null;
+  forEachJunctionPair(kept, sets, (pair) => {
+    const short = ARTERY_JUNCTION_MIN_M - Math.abs(pair.dM);
+    if (short <= 0) return;
+    total += short;
+    if (first === null) first = pair;
+  });
+  return { total, first };
+}
+
+/** T15c. Base shift steps the junction search tries for one layer, metres. */
+const ARTERY_JUNCTION_STEPS_M: readonly number[] = Object.freeze([25, -25, 50, -50]);
+
+/**
+ * T15c. The junction pass. It shifts the profile base of a layer of one of the two arteries of a clashing pair.
+ * A shift is kept only when it lowers the total shortfall. The sky base of rule 7 is never changed. A failure to
+ * clear every clash is an error.
+ */
+function resolveJunctions(kept: readonly CandidateArtery[], solids: SkyriverSolidQuery): Array<readonly [ArteryProfile, ArteryProfile, ArteryProfile, ArteryProfile]> {
+  const shifts = kept.map(() => [0, 0, 0, 0]);
+  const sets: ArteryProfile[][] = kept.map((c) => [
+    buildKindProfile(ARTERY_PROFILE_STREET, c.geom, c.sky, solids, 0),
+    c.low,
+    c.high,
+    c.top,
+  ]);
+  let cost = junctionCost(kept, sets);
+  for (let iter = 0; cost.total > 0; iter += 1) {
+    const clash = cost.first;
+    if (clash === null) fail('ARTERY_JUNCTION_NO_CLASH');
+    if (iter >= ARTERY_JUNCTION_MAX_ITER) fail(`ARTERY_JUNCTION_UNRESOLVED:${String(clash.a)}:${String(clash.b)}`);
+    let best: { owner: number; kind: number; shift: number; profile: ArteryProfile; cost: JunctionCost } | null = null;
+    for (const owner of [clash.b, clash.a]) {
+      const kind = owner === clash.b ? clash.kb : clash.ka;
+      for (const step of ARTERY_JUNCTION_STEPS_M) {
+        const shift = shifts[owner]![kind]! + step;
+        const candidate = kept[owner]!;
+        const profile = buildKindProfile(kind, candidate.geom, candidate.sky, solids, shift);
+        const saved = sets[owner]![kind]!;
+        sets[owner]![kind] = profile;
+        const trial = junctionCost(kept, sets);
+        sets[owner]![kind] = saved;
+        if (trial.total < cost.total && (best === null || trial.total < best.cost.total)) {
+          best = { owner, kind, shift, profile, cost: trial };
+        }
+      }
+    }
+    if (best === null) fail(`ARTERY_JUNCTION_STUCK:${String(clash.a)}:${String(clash.b)}:${cost.total.toFixed(1)}`);
+    shifts[best.owner]![best.kind] = best.shift;
+    sets[best.owner]![best.kind] = best.profile;
+    cost = best.cost;
+  }
+  return sets.map((p) => [p[0]!, p[1]!, p[2]!, p[3]!] as const);
 }
 
 /** Twin distance from a point to the centre line of a candidate, metres. */
@@ -832,21 +996,31 @@ function selectCandidates(candidates: readonly CandidateArtery[], cores: readonl
   candidates.forEach((c, i) => {
     if (c.geom.city) keep.add(i);
   });
-  const optional: Array<{ index: number; score: number; district: number; usableM: number }> = [];
+  const optional: Array<{ index: number; score: number; district: number; usableM: number; near: boolean }> = [];
   for (const core of cores) {
     const ranked = candidates
       .map((c, index) => ({ index, c }))
       .filter(({ c }) => c.geom.districtIndices.includes(core.archetypeIndex))
-      .map(({ index, c }) => ({
-        index,
-        district: core.archetypeIndex,
-        usableM: c.usableM,
-        score: c.usableM * centralWeight(distanceToGeom(c.geom, core.x, core.z)),
-      }))
+      .map(({ index, c }) => {
+        const distanceM = distanceToGeom(c.geom, core.x, core.z);
+        return {
+          index,
+          district: core.archetypeIndex,
+          usableM: c.usableM,
+          distanceM,
+          score: c.usableM * centralWeight(distanceM),
+        };
+      })
       .sort((p, q) => q.score - p.score || p.index - q.index);
     if (ranked.length < ARTERY_KEEP_PER_DISTRICT) fail(`ARTERY_SELECT_DISTRICT_SHORT:${core.archetypeIndex}`);
-    for (const r of ranked.slice(0, ARTERY_KEEP_PER_DISTRICT)) {
-      optional.push(r);
+    // T15c. The picks come from the candidates within ARTERY_DISTRICT_NEAR_M of the core first, by score. A far
+    // candidate fills a pick only when fewer than the kept count lie near.
+    const nearFirst = [
+      ...ranked.filter((r) => r.distanceM <= ARTERY_DISTRICT_NEAR_M),
+      ...ranked.filter((r) => r.distanceM > ARTERY_DISTRICT_NEAR_M),
+    ];
+    for (const r of nearFirst.slice(0, ARTERY_KEEP_PER_DISTRICT)) {
+      optional.push({ ...r, near: r.distanceM <= ARTERY_DISTRICT_NEAR_M });
       keep.add(r.index);
     }
   }
@@ -858,6 +1032,13 @@ function selectCandidates(candidates: readonly CandidateArtery[], cores: readonl
       if (candidates[pick.index]!.geom.city) continue;
       const left = [...keep].filter((i) => i !== pick.index && candidates[i]!.geom.districtIndices.includes(pick.district));
       if (left.length < ARTERY_KEEP_PER_DISTRICT) continue;
+      // T15c. A near pick stays while fewer than the kept count of near arteries remain for its district.
+      if (pick.near) {
+        const core = cores.find((c) => c.archetypeIndex === pick.district);
+        if (core === undefined) fail(`ARTERY_SELECT_NO_CORE:${String(pick.district)}`);
+        const nearLeft = left.filter((i) => distanceToGeom(candidates[i]!.geom, core.x, core.z) <= ARTERY_DISTRICT_NEAR_M);
+        if (nearLeft.length < ARTERY_KEEP_PER_DISTRICT) continue;
+      }
       keep.delete(pick.index);
     }
   }
@@ -895,11 +1076,18 @@ function largestRemainder(total: number, weights: readonly number[]): number[] {
 }
 
 /** Speed of one lane, metres per second: the base speed of the profile times a factor from the lane hash. */
-function laneSpeedMs(seed: number, artery: number, group: number, kind: number): number {
+function laneSpeedMs(seed: number, artery: number, group: number, kind: number, lane: number): number {
   const base = kind === ARTERY_PROFILE_STREET ? ARTERY_STREET_SPEED_MS : ARTERY_SKY_SPEED_MS;
-  const factor = ARTERY_SPEED_FACTOR_MIN
-    + (ARTERY_SPEED_FACTOR_MAX - ARTERY_SPEED_FACTOR_MIN) * unitHash(seed, artery, group, 2);
-  return base * factor;
+  const within = unitHash(seed, artery, group, 2);
+  if (kind === ARTERY_PROFILE_STREET) {
+    return base * (ARTERY_SPEED_FACTOR_MIN + (ARTERY_SPEED_FACTOR_MAX - ARTERY_SPEED_FACTOR_MIN) * within);
+  }
+  // T15c. A sky bundle has three speed classes by lane index. The class sets the band of the factor, so the upper
+  // lanes are the faster ones. The hash places the lane inside its band.
+  const lanes = arteryLaneLateralsM(kind).length;
+  const speedClass = Math.floor((lane * ARTERY_SPEED_CLASS_COUNT) / lanes);
+  const share = (speedClass + within) / ARTERY_SPEED_CLASS_COUNT;
+  return base * (ARTERY_SPEED_FACTOR_MIN + (ARTERY_SPEED_FACTOR_MAX - ARTERY_SPEED_FACTOR_MIN) * share);
 }
 
 /**
@@ -969,9 +1157,13 @@ function prefixKeysOfLane(starts: readonly number[], lengthM: number): number[] 
  * the order of artery, group and slot.
  */
 function buildCars(seed: number, arteries: readonly Artery[], carCounts: readonly number[]): ArteryCars {
-  const shares = Array.from({ length: ARTERY_GROUP_COUNT }, (_, g) => (
-    arteryLevelCarShare(Math.floor(g / ARTERY_LANE_COUNT)) / ARTERY_LANE_COUNT
-  ));
+  // T15c. A group is one profile kind and one lane. A kind has as many lanes as its bundle holds; the rest are empty.
+  const shares = Array.from({ length: ARTERY_GROUP_COUNT }, (_, g) => {
+    const kind = Math.floor(g / ARTERY_LANE_COUNT);
+    const lane = g % ARTERY_LANE_COUNT;
+    const lanes = arteryLaneLateralsM(kind).length;
+    return lane < lanes ? arteryLevelCarShare(kind) / lanes : 0;
+  });
   const entries: Array<{ key: number; artery: number; group: number; slot: number; count: number; start: number }> = [];
   arteries.forEach((artery, a) => {
     const groupCounts = largestRemainder(carCounts[a]!, shares);
@@ -1006,14 +1198,61 @@ function buildCars(seed: number, arteries: readonly Artery[], carCounts: readonl
     cars.artery[row] = entry.artery;
     cars.profile[row] = kind;
     cars.lane[row] = lane;
-    cars.direction[row] = kind === ARTERY_PROFILE_STREET ? (arteryCarLateralM(lane) < 0 ? -1 : 1) : arteryLayerFlight(kind);
+    cars.direction[row] = kind === ARTERY_PROFILE_STREET ? (arteryCarLateralM(kind, lane) < 0 ? -1 : 1) : arteryLayerFlight(kind);
     cars.startM[row] = entry.start;
-    cars.speedMs[row] = laneSpeedMs(seed, entry.artery, entry.group, kind);
+    cars.speedMs[row] = laneSpeedMs(seed, entry.artery, entry.group, kind, lane);
     cars.seed[row] = unitHash(seed, entry.artery, ordinal, 3);
     cars.jitterLateralM[row] = (2 * unitHash(seed, entry.artery, ordinal, 4) - 1) * ARTERY_JITTER_M;
-    cars.jitterVerticalM[row] = (2 * unitHash(seed, entry.artery, ordinal, 5) - 1) * ARTERY_JITTER_M;
+    // T15c. The lane height of a sky bundle is added here, so the shader keeps its one vertical term per car.
+    cars.jitterVerticalM[row] = (2 * unitHash(seed, entry.artery, ordinal, 5) - 1) * ARTERY_JITTER_M + arteryLaneHeightM(kind, lane);
   }
   return Object.freeze(cars) as ArteryCars;
+}
+
+/**
+ * T15c. Car count of each artery. The count is in proportion to the usable length (rule 9), but no artery holds more
+ * cars than its densest lane allows: a lane keeps the mean gap ARTERY_LANE_SPACING_MIN_M, so a lane holds at most
+ * length / gap cars. A capped artery gives its excess to the other arteries in proportion to their usable length
+ * (water filling). The total is exact. The call fails when the caps cannot hold the total.
+ */
+function carCountsWithCapacity(kept: readonly Artery[], total: number): number[] {
+  const caps = kept.map((artery) => {
+    let cap = Infinity;
+    for (const kind of [ARTERY_PROFILE_STREET, ARTERY_PROFILE_SKY_LOW, ARTERY_PROFILE_SKY_HIGH, ARTERY_PROFILE_SKY_TOP]) {
+      const lanes = arteryLaneLateralsM(kind).length;
+      const share = arteryLevelCarShare(kind);
+      cap = Math.min(cap, ((artery.lengthM / ARTERY_LANE_SPACING_MIN_M) * lanes) / share);
+    }
+    // A margin of 1 % covers the rounding of the lane counts.
+    return Math.floor(cap * 0.99);
+  });
+  const capacity = caps.reduce((sum, c) => sum + c, 0);
+  if (capacity < total) fail(`ARTERY_CAR_CAPACITY:${String(capacity)}:${String(total)}`);
+  const at = (lambda: number): number => kept.reduce((sum, a, i) => sum + Math.min(caps[i]!, lambda * a.usableM), 0);
+  let lo = 0;
+  let hi = 1;
+  while (at(hi) < total) hi *= 2;
+  for (let n = 0; n < 200; n += 1) {
+    const mid = (lo + hi) / 2;
+    if (at(mid) < total) lo = mid;
+    else hi = mid;
+  }
+  const exact = kept.map((a, i) => Math.min(caps[i]!, hi * a.usableM));
+  const counts = exact.map((x) => Math.floor(x));
+  let remainder = total - counts.reduce((sum, c) => sum + c, 0);
+  const order = exact.map((_, i) => i).sort((p, q) => {
+    const fp = exact[p]! - counts[p]!;
+    const fq = exact[q]! - counts[q]!;
+    return fq !== fp ? fq - fp : p - q;
+  });
+  for (let n = 0; remainder > 0 && n < order.length; n += 1) {
+    const i = order[n]!;
+    if (counts[i]! >= caps[i]!) continue;
+    counts[i] = counts[i]! + 1;
+    remainder -= 1;
+  }
+  if (remainder !== 0) fail('ARTERY_CAR_REMAINDER');
+  return counts;
 }
 
 // ---- layout ---------------------------------------------------------------------------------
@@ -1036,12 +1275,12 @@ export function deriveArteryLayout(seed: number): ArteryLayout {
   const geoms = buildArteryGeometry(picked, scans, field);
   const candidates = geoms.map((geom) => buildCandidate(geom, field, roofs, solids));
   const keep = selectCandidates(candidates, cores);
+  const keptCandidates = candidates.filter((_, i) => keep.has(i));
+  const profileSets = resolveJunctions(keptCandidates, solids);
   const kept: Artery[] = [];
-  candidates.forEach((c, i) => {
-    if (!keep.has(i)) return;
-    const index = kept.length;
-    const street = buildStreetProfile(c.geom, c.sky, solids);
-    const profiles: readonly [ArteryProfile, ArteryProfile, ArteryProfile, ArteryProfile] = [street, c.low, c.high, c.top];
+  keptCandidates.forEach((c, index) => {
+    const profiles = profileSets[index]!;
+    const usableM = (profiles[1].usableM + profiles[2].usableM + profiles[3].usableM) / 3;
     kept.push(Object.freeze({
       index,
       axis: c.geom.axis,
@@ -1057,13 +1296,13 @@ export function deriveArteryLayout(seed: number): ArteryLayout {
       deckM: c.sky.deckM,
       roofP90M: c.sky.roofP90M,
       skyBaseM: c.sky.skyBaseM,
-      usableM: c.usableM,
-      streetUsableM: street.usableM,
+      usableM,
+      streetUsableM: profiles[0].usableM,
       carCount: 0,
       profiles,
     }));
   });
-  const counts = largestRemainder(ARTERY_CAR_TOTAL, kept.map((a) => a.usableM));
+  const counts = carCountsWithCapacity(kept, ARTERY_CAR_TOTAL);
   const cars = buildCars(seed, kept, counts);
   const sized = kept.map((artery, i) => Object.freeze({ ...artery, carCount: counts[i]! }));
   let totalLengthM = 0;

@@ -110,5 +110,47 @@
       7586.025
     ],
     "note": "T13 view, kept under the T14 review set. T13 border: foundry-docks | velvet-terraces; camera 300 m above the mean deck over the border point between decks 455 and 520; looking along the border (+z), 30 degrees down"
+  },
+  {
+    "name": "streams-near-spire-core",
+    "position": [
+      -5650,
+      1120,
+      -1540
+    ],
+    "target": [
+      -5760,
+      1120,
+      -1500
+    ],
+    "note": "T15c near form: spire-core, kept artery 0 (x=-5760), sky high layer at sample 20 (height 1120 m); camera 110 m beside the layer on the -x side, level with it, looking across it and 40 m along"
+  },
+  {
+    "name": "streams-near-neon-market",
+    "position": [
+      -5230,
+      278,
+      -9400
+    ],
+    "target": [
+      -5120,
+      278,
+      -9360
+    ],
+    "note": "T15c near form: neon-market, kept artery 1 (x=-5120), sky high layer at sample 20 (height 278 m); camera 110 m beside the layer on the +x side, level with it, looking across it and 40 m along"
+  },
+  {
+    "name": "streams-near-velvet-terraces",
+    "position": [
+      -1830,
+      471.93,
+      7150
+    ],
+    "target": [
+      -1790,
+      471.93,
+      7040
+    ],
+    "note": "T15c near form: velvet-terraces, kept artery 15 (z=7040), sky high layer at sample 20 (height 472 m); camera 110 m beside the layer on the +x side, level with it, looking across it and 40 m along"
   }
 ]

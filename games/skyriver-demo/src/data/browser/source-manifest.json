@@ -91,8 +91,8 @@
   },
   {
     "path": "src/render/arteryStreams.ts",
-    "sha256": "ac3abd96201044adaac81b949489888372cb7225f776fc4206740f4fba969504",
-    "byteLength": 24247
+    "sha256": "8886b572d1b3bdc94dbf04f92a74f0b6af94d5ff0f4fd8de624ba88067f2671d",
+    "byteLength": 49641
   },
   {
     "path": "src/render/atmosphere.ts",
@@ -596,8 +596,8 @@
   },
   {
     "path": "src/world/arteryLayout.ts",
-    "sha256": "c501a1d7e04ede5efe8aa70493c3acc96caa4e0ebbfc51744bc38462456d2507",
-    "byteLength": 50233
+    "sha256": "2492d9ccfe5750a6d7254f663100c4dcb14b8406764ae4c812b6e9e86579f901",
+    "byteLength": 62499
   },
   {
     "path": "src/world/authorityBytes.ts",

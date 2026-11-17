@@ -35,6 +35,10 @@ import {
   ARTERY_PROFILE_STREET,
   ARTERY_RAMP_SLOPE,
   ARTERY_RIBBON_LATERALS_M,
+  ARTERY_JUNCTION_MIN_M,
+  ARTERY_SKY_LANE_LATERALS_M,
+  ARTERY_SKY_LANE_STEP_M,
+  ARTERY_SPEED_CLASS_COUNT,
   ARTERY_ROOF_QUANTILE,
   ARTERY_SAMPLE_M,
   ARTERY_SKY_LAYER_STEP_M,
@@ -52,6 +56,9 @@ import {
   ARTERY_USABLE_MAX_KM,
   ARTERY_USABLE_MIN_KM,
   arteryCarLateralM,
+  arteryEndWeight,
+  arteryLaneHeightM,
+  arteryLaneLateralsM,
   arteryLayerFlight,
   arteryLayoutDigest,
   arteryLevelCarShare,
@@ -78,6 +85,14 @@ import {
   ARTERY_STREAM_CAPACITY,
   ARTERY_STREAM_FADE_S,
   ARTERY_VERTEX_GLSL,
+  arteryBeaconOf,
+  arteryHighMinPx,
+  ARTERY_HIGH_MIN_PX,
+  arteryHeadShare,
+  arteryNearFade,
+  arteryFormWeights,
+  arteryBodyClassOf,
+  arteryBeaconLevel,
   SkyriverArteryStreams,
   ARTERY_SIZE_LEVEL_FLOOR,
   arteryAlongWeight,
@@ -88,6 +103,11 @@ import {
   arteryFarLevel,
   arteryTrailLengthM,
 } from '../src/render/arteryStreams';
+// T15d. Edge window twin (AR-aj).
+import { arteryFormLevelTwin, arteryQuadTwin, type ArteryQuadTwin } from '../src/render/arteryStreams';
+import { ARTERY_HULL_ALPHA, arteryHullOpacity } from '../src/render/arteryStreams';
+import { readFileSync as readSourceText } from 'node:fs';
+import { fileURLToPath as sourcePathOf } from 'node:url';
 import { SKYRIVER_DISTRICT_ARCHETYPES } from '../src/world/districtField';
 import * as THREE from 'three';
 import { SKYRIVER_SIM_MODULE_PATHS, SKYRIVER_SIM_SOURCE_ROOT, skyriverIdentityOptions } from '../src/sim/identity';
@@ -150,10 +170,11 @@ function twinCar(layout: ArteryLayout, k: number, t: number): TwinCar {
   const p = twinAlong(cars.startM[k]!, dirSign, cars.speedMs[k]!, t, artery.lengthM);
   const y = sampleAt(profile.heightM, p, artery.lastSample);
   const alphaLane = sampleAt(profile.alpha, p, artery.lastSample);
-  const endFade = smoothstep(0, ARTERY_END_FADE_M, p) * smoothstep(0, ARTERY_END_FADE_M, artery.lengthM - p);
+  // T15f: the end weight is the twin of the vertex stage (distance from the nearer end, AR-ak).
+  const endFade = arteryEndWeight(p, artery.lengthM);
   const nx = -artery.dirZ;
   const nz = artery.dirX;
-  const lateral = arteryCarLateralM(cars.lane[k]!) + cars.jitterLateralM[k]!;
+  const lateral = arteryCarLateralM(cars.profile[k]!, cars.lane[k]!) + cars.jitterLateralM[k]!;
   return {
     x: artery.startX + artery.dirX * p + nx * lateral,
     y: y + cars.jitterVerticalM[k]!,
@@ -372,7 +393,7 @@ describe('arteryLayout (T8c rivers of light)', () => {
       for (const profile of artery.profiles) {
         for (let i = 0; i <= artery.lastSample; i += 1) {
           if (!(profile.alpha[i]! > 0)) continue;
-          for (const lateral of ARTERY_RIBBON_LATERALS_M) {
+          for (const lateral of arteryLaneLateralsM(profile.kind)) {
             lit += 1;
             const p = lanePoint(artery, i, lateral);
             expect(tourChasmDistanceM(p.x, p.z), `artery ${artery.index} kind ${profile.kind} sample ${i}`)
@@ -399,8 +420,9 @@ describe('arteryLayout (T8c rivers of light)', () => {
         for (let i = 0; i <= artery.lastSample; i += 1) {
           if (!(profile.alpha[i]! > 0.02)) continue;
           checked += 1;
-          const y = profile.heightM[i]!;
-          for (const lateral of ARTERY_RIBBON_LATERALS_M) {
+          // T15c: each lane flies at its own height above the base.
+          for (const [lane, lateral] of arteryLaneLateralsM(profile.kind).entries()) {
+            const y = profile.heightM[i]! + arteryLaneHeightM(profile.kind, lane);
             const p = lanePoint(artery, i, lateral);
             for (const dl of [-CAR_JITTER_M, 0, CAR_JITTER_M]) {
               for (const dv of [-CAR_JITTER_M, 0, CAR_JITTER_M]) {
@@ -487,21 +509,22 @@ describe('arteryLayout (T8c rivers of light)', () => {
     // Street cars: the −N lanes fly −1 and the +N lanes fly +1. Lanes run −45 to +45 m.
     for (let k = 0; k < layout.cars.count; k += 1) {
       if (layout.cars.profile[k] !== ARTERY_PROFILE_STREET) continue;
-      const lateral = arteryCarLateralM(layout.cars.lane[k]!);
+      const lateral = arteryCarLateralM(ARTERY_PROFILE_STREET, layout.cars.lane[k]!);
       expect(Math.sign(lateral)).toBe(layout.cars.direction[k]);
     }
     expect(ARTERY_LANE_COUNT).toBe(6);
-    expect(arteryCarLateralM(0)).toBe(-45);
-    expect(arteryCarLateralM(5)).toBe(45);
+    expect(arteryCarLateralM(ARTERY_PROFILE_STREET, 0)).toBe(-45);
+    expect(arteryCarLateralM(ARTERY_PROFILE_STREET, 5)).toBe(45);
     expect([...ARTERY_RIBBON_LATERALS_M]).toStrictEqual([-45, -31, -17, 17, 31, 45]);
   });
 
   // AR-h -----------------------------------------------------------------------------------
-  it('AR-h: the near gap is 0 at 150 m, between 0.3 and 0.7 at 325 m, and 1 at 500 m', () => {
-    expect(twinNear(150)).toBe(0);
-    expect(twinNear(325)).toBeGreaterThanOrEqual(0.3);
-    expect(twinNear(325)).toBeLessThanOrEqual(0.7);
-    expect(twinNear(500)).toBe(1);
+  // T15c: the near fade moved from 200–450 m to 30–60 m, so the near form shows at 60 m (see the report).
+  it('AR-h: the near gap is 0 at 30 m, between 0.3 and 0.7 at 45 m, and 1 at 60 m', () => {
+    expect(twinNear(30)).toBe(0);
+    expect(twinNear(45)).toBeGreaterThanOrEqual(0.3);
+    expect(twinNear(45)).toBeLessThanOrEqual(0.7);
+    expect(twinNear(60)).toBe(1);
     // The shader uses the same formula and the same edges.
     expect(ARTERY_VERTEX_GLSL).toContain(ARTERY_NEAR_RULE_GLSL);
     expect(ARTERY_NEAR_RULE_GLSL).toContain(`smoothstep( ${ARTERY_NEAR_FADE_M[0].toFixed(1)}, ${ARTERY_NEAR_FADE_M[1].toFixed(1)}, dist )`);
@@ -610,9 +633,9 @@ describe('arteryLayout (T8c rivers of light)', () => {
     expect(cyanShare).toBeLessThanOrEqual(0.04);
     // The head light band is set by the facing of the car to the camera, not by the seed.
     expect(ARTERY_VERTEX_GLSL).toContain('float facing = dot( dirW, toCam / max( dist, 1.0 ) );');
-    expect(ARTERY_VERTEX_GLSL).toContain('float headWeight = smoothstep( -0.05, 0.05, facing );');
-    expect(ARTERY_VERTEX_GLSL).toContain(`vHeadColour = seed < ${ARTERY_AMBER_SEED_MAX.toFixed(2)}`);
-    const headLine = ARTERY_VERTEX_GLSL.split('\n').find((line) => line.includes('vHead = headWeight'));
+    expect(ARTERY_VERTEX_GLSL).toContain('float headShare = smoothstep( -0.15, 0.15, facing );');
+    expect(ARTERY_VERTEX_GLSL).toContain(`float amberF = 1.0 - step( ${ARTERY_AMBER_SEED_MAX.toFixed(3)}, seed );`);
+    const headLine = ARTERY_VERTEX_GLSL.split('\n').find((line) => line.includes('vHead = headShare'));
     expect(headLine).toBeDefined();
     expect(headLine).not.toContain('seed');
   });
@@ -731,7 +754,7 @@ describe('arteryLayout (T8c rivers of light)', () => {
     // The shader holds the same trail rule, the same core and the same halo ratio.
     expect(ARTERY_VERTEX_GLSL).toContain(ARTERY_TRAIL_RULE_GLSL);
     expect(ARTERY_TRAIL_RULE_GLSL).toBe('float lenW = clamp( aCarA.z * 0.10, 4.0, 9.0 );');
-    expect(ARTERY_VERTEX_GLSL).toContain('float coreM = max( 0.80, 0.75 * depth * uCssPixelAngle );');
+    expect(ARTERY_VERTEX_GLSL).toContain('float coreM = max( 0.80, 0.5 * minPx * metresPerPx );');
     expect(ARTERY_VERTEX_GLSL).toContain('float haloM = 3.0 * coreM;');
   });
 
@@ -869,12 +892,13 @@ describe('arteryLayout (T8c rivers of light)', () => {
     expect(ARTERY_VERTEX_GLSL).toContain('vec3 camRight = vec3( viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x );');
     expect(ARTERY_VERTEX_GLSL).toContain('vec3 camUp = vec3( viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y );');
     expect(ARTERY_VERTEX_GLSL).toContain('vec2 tailV = - vec2( dot( dirW, camRight ), dot( dirW, camUp ) ) * lenW;');
-    expect(ARTERY_VERTEX_GLSL).toContain('vec2 lo = min( vec2( - haloM ), tailV ) - haloM;');
+    // T15f: the quad follows the projected box (ext = max(bodyExt, haloM)). Was min( vec2( - extM ), tailV ) with a square extent.
+    expect(ARTERY_VERTEX_GLSL).toContain('vec2 lo = min( - ext, tailV ) - haloM;');
     expect(ARTERY_VERTEX_GLSL).toContain('vec2 plane = mix( lo, hi, aCorner );');
     expect(ARTERY_VERTEX_GLSL).toContain('vec3 worldPos = pos + camRight * plane.x + camUp * plane.y;');
     expect(ARTERY_VERTEX_GLSL).toContain('vTrailFade = smoothstep( 0.50, 1.00, length( tailV ) / ( depth * uCssPixelAngle ) );');
     expect(ARTERY_VERTEX_GLSL).not.toContain('sideW');
-    expect(ARTERY_FRAGMENT_GLSL).toContain('float r = length( vPlaneM );');
+    expect(ARTERY_FRAGMENT_GLSL).toContain('float r = length( q / s );');
 
     const camera = billboardCamera();
     const world = camera.matrixWorld.elements;
@@ -956,9 +980,10 @@ describe('arteryLayout (T8c rivers of light)', () => {
   it('the vertex shader uses the same position and near rules as the twins', () => {
     expect(ARTERY_VERTEX_GLSL).toContain(ARTERY_POSITION_RULE_GLSL);
     expect(ARTERY_POSITION_RULE_GLSL).toBe('float p = mod( aCarA.y + dirSign * aCarA.z * uTime, lengthM );');
-    expect(ARTERY_VERTEX_GLSL).toContain(`smoothstep( 0.0, ${ARTERY_END_FADE_M.toFixed(1)}, p )`);
+    // T15f: the end weight is a smoothstep of the distance from the nearer end (was the product of two ends, 150 m).
+    expect(ARTERY_VERTEX_GLSL).toContain(`smoothstep( 0.0, ${ARTERY_END_FADE_M.toFixed(1)}, min( p, lengthM - p ) )`);
     expect(ARTERY_FRAGMENT_GLSL).toContain('skyriverFogFactor');
-    expect(ARTERY_NEAR_FADE_M).toStrictEqual([200, 450]);
+    expect(ARTERY_NEAR_FADE_M).toStrictEqual([30, 60]);
   });
 
   // ST-a -----------------------------------------------------------------------------------
@@ -1031,7 +1056,7 @@ describe('artery streams: minimum size level (T12h)', () => {
     // The shader carries the same rule and the same floor, and it multiplies the intensity by the factor.
     expect(ARTERY_VERTEX_GLSL).toContain('float sizeRatio = clamp( 0.80 / coreM, 0.25, 1.0 );');
     expect(ARTERY_VERTEX_GLSL).toContain('float sizeLevel = mix( 1.0, sizeRatio, alongWeight );');
-    expect(ARTERY_VERTEX_GLSL).toContain('vIntensity = seedGain * gain * alpha * farLevel * sizeLevel;');
+    expect(ARTERY_VERTEX_GLSL).toContain('vIntensity = seedGain * alpha * farLevel * sizeLevel;');
   });
 
   // AR-z (T12i): the size rule has a weight of the view along the travel direction. The weight is 0 at |cos| 0.7
@@ -1061,3 +1086,315 @@ describe('artery streams: minimum size level (T12h)', () => {
   });
 });
 
+
+describe('artery streams: lanes, junctions, forms and colour (T15c)', () => {
+  const SKY_KINDS = [ARTERY_PROFILE_SKY_LOW, ARTERY_PROFILE_SKY_HIGH, ARTERY_PROFILE_SKY_TOP];
+
+  // AR-aa ----------------------------------------------------------------------------------
+  it('AR-aa: every sky layer of every artery has between 3 and 5 lanes; lane centres in one bundle are 9 to 14 m apart', () => {
+    for (const kind of SKY_KINDS) {
+      const laterals = arteryLaneLateralsM(kind);
+      expect(laterals.length).toBeGreaterThanOrEqual(3);
+      expect(laterals.length).toBeLessThanOrEqual(5);
+      for (let i = 1; i < laterals.length; i += 1) {
+        const gap = laterals[i]! - laterals[i - 1]!;
+        expect(gap, `kind ${kind} lanes ${i - 1} and ${i}`).toBeGreaterThanOrEqual(9);
+        expect(gap, `kind ${kind} lanes ${i - 1} and ${i}`).toBeLessThanOrEqual(14);
+      }
+      expect(arteryLaneLateralsM(kind)).toStrictEqual([...ARTERY_SKY_LANE_LATERALS_M]);
+    }
+    expect(ARTERY_SKY_LANE_STEP_M).toBeGreaterThanOrEqual(2);
+    expect(ARTERY_SKY_LANE_STEP_M).toBeLessThanOrEqual(5);
+    // Every lane of every sky layer of every artery holds cars.
+    const lanesWithCars = new Set<string>();
+    for (let k = 0; k < layout.cars.count; k += 1) {
+      lanesWithCars.add(`${layout.cars.artery[k]!}:${layout.cars.profile[k]!}:${layout.cars.lane[k]!}`);
+    }
+    for (const artery of layout.arteries) {
+      if (artery.carCount === 0) continue;
+      for (const kind of SKY_KINDS) {
+        for (let lane = 0; lane < arteryLaneLateralsM(kind).length; lane += 1) {
+          expect(lanesWithCars.has(`${artery.index}:${kind}:${lane}`), `artery ${artery.index} kind ${kind} lane ${lane}`).toBe(true);
+        }
+      }
+    }
+    // Speed classes: the upper lane of a bundle is faster than the lower lane.
+    const speedOf = (artery: number, kind: number, lane: number): number => {
+      for (let k = 0; k < layout.cars.count; k += 1) {
+        if (layout.cars.artery[k] === artery && layout.cars.profile[k] === kind && layout.cars.lane[k] === lane) {
+          return layout.cars.speedMs[k]!;
+        }
+      }
+      return NaN;
+    };
+    expect(ARTERY_SPEED_CLASS_COUNT).toBe(3);
+    const top = layout.arteries.find((a) => a.carCount > 0)!;
+    expect(speedOf(top.index, ARTERY_PROFILE_SKY_LOW, 4)).toBeGreaterThan(speedOf(top.index, ARTERY_PROFILE_SKY_LOW, 0));
+  }, LONG_TEST_MS);
+
+  // AR-ab ----------------------------------------------------------------------------------
+  it('AR-ab: at each of the six step counts, every artery, layer and lane has a sprite, and each lane holds its even share within 25 %', () => {
+    for (const step of SKYRIVER_QUALITY_STEPS.map((s) => s.arterySprites)) {
+      const perLayer = new Map<string, number>();
+      const perLane = new Map<string, number>();
+      for (let k = 0; k < step; k += 1) {
+        const layerKey = `${layout.cars.artery[k]!}:${layout.cars.profile[k]!}`;
+        perLayer.set(layerKey, (perLayer.get(layerKey) ?? 0) + 1);
+        const laneKey = `${layerKey}:${layout.cars.lane[k]!}`;
+        perLane.set(laneKey, (perLane.get(laneKey) ?? 0) + 1);
+      }
+      for (const artery of layout.arteries) {
+        if (artery.carCount === 0) continue;
+        for (let kind = 0; kind < ARTERY_PROFILE_COUNT; kind += 1) {
+          const lanes = arteryLaneLateralsM(kind).length;
+          const layerCount = perLayer.get(`${artery.index}:${kind}`) ?? 0;
+          expect(layerCount, `step ${step} artery ${artery.index} kind ${kind}`).toBeGreaterThan(0);
+          for (let lane = 0; lane < lanes; lane += 1) {
+            const laneCount = perLane.get(`${artery.index}:${kind}:${lane}`) ?? 0;
+            const share = laneCount / layerCount;
+            expect(laneCount, `step ${step} artery ${artery.index} kind ${kind} lane ${lane}`).toBeGreaterThan(0);
+            expect(Math.abs(share - 1 / lanes), `step ${step} artery ${artery.index} kind ${kind} lane ${lane}`).toBeLessThanOrEqual(0.25 / lanes);
+          }
+        }
+      }
+    }
+  });
+
+  // AR-ac ----------------------------------------------------------------------------------
+  // Every artery is a straight run on one macro line (rule 1), so no path has a corner. The turn is 0 and the
+  // radius is infinite. The check stays in force for any future bend.
+  it('AR-ac: along every artery path the turn between two neighbouring samples is at most 12 degrees, and the turn radius is at least 120 m', () => {
+    let maxTurnDeg = 0;
+    let minRadius = Infinity;
+    for (const artery of layout.arteries) {
+      const point = (i: number): { x: number; z: number } => ({
+        x: artery.startX + artery.dirX * i * ARTERY_SAMPLE_M,
+        z: artery.startZ + artery.dirZ * i * ARTERY_SAMPLE_M,
+      });
+      for (let i = 1; i < artery.lastSample; i += 1) {
+        const a = point(i - 1);
+        const b = point(i);
+        const c = point(i + 1);
+        const v1 = Math.atan2(b.z - a.z, b.x - a.x);
+        const v2 = Math.atan2(c.z - b.z, c.x - b.x);
+        let turn = Math.abs(v2 - v1);
+        if (turn > Math.PI) turn = 2 * Math.PI - turn;
+        const turnDeg = (turn * 180) / Math.PI;
+        maxTurnDeg = Math.max(maxTurnDeg, turnDeg);
+        if (turn > 0) minRadius = Math.min(minRadius, ARTERY_SAMPLE_M / (2 * Math.sin(turn / 2)));
+      }
+    }
+    expect(maxTurnDeg).toBeLessThanOrEqual(12);
+    expect(minRadius).toBeGreaterThanOrEqual(120);
+  });
+
+  // AR-ad ----------------------------------------------------------------------------------
+  it('AR-ad: at every crossing of two different arteries the height distance of their layers is at least 25 m', () => {
+    let crossings = 0;
+    let closest = Infinity;
+    for (const ax of layout.arteries) {
+      if (ax.axis !== 'x') continue;
+      for (const bz of layout.arteries) {
+        if (bz.axis !== 'z') continue;
+        const zIn = bz.lineM >= ax.startZ && bz.lineM <= ax.startZ + ax.lengthM;
+        const xIn = ax.lineM >= bz.startX && ax.lineM <= bz.startX + bz.lengthM;
+        if (!zIn || !xIn) continue;
+        crossings += 1;
+        const sa = Math.round((bz.lineM - ax.startZ) / ARTERY_SAMPLE_M);
+        const sb = Math.round((ax.lineM - bz.startX) / ARTERY_SAMPLE_M);
+        for (const pa of ax.profiles) {
+          for (const pb of bz.profiles) {
+            if (!(pa.alpha[sa]! > 0) || !(pb.alpha[sb]! > 0)) continue;
+            const distance = Math.abs(pa.heightM[sa]! - pb.heightM[sb]!);
+            closest = Math.min(closest, distance);
+            expect(distance, `arteries ${ax.index} and ${bz.index}, kinds ${pa.kind} and ${pb.kind}`).toBeGreaterThanOrEqual(ARTERY_JUNCTION_MIN_M);
+          }
+        }
+      }
+    }
+    expect(crossings).toBeGreaterThan(0);
+    console.info(`AR-ad: ${crossings} crossings, closest layer pair ${closest.toFixed(2)} m`);
+  });
+
+  // AR-ae ----------------------------------------------------------------------------------
+  it('AR-ae: the head share gives white for a facing of 0.5, red for −0.5, and both at half level for 0', () => {
+    expect(arteryHeadShare(0.5)).toBe(1);
+    expect(arteryHeadShare(-0.5)).toBe(0);
+    expect(arteryHeadShare(0)).toBeCloseTo(0.5, 12);
+    expect(1 - arteryHeadShare(0)).toBeCloseTo(0.5, 12);
+    expect(ARTERY_VERTEX_GLSL).toContain('float headShare = smoothstep( -0.15, 0.15, facing );');
+  });
+
+  // AR-af ----------------------------------------------------------------------------------
+  it('AR-af: the near fade is 0 at 30 m and below, and 1 at 60 m and above', () => {
+    expect(arteryNearFade(30)).toBe(0);
+    expect(arteryNearFade(10)).toBe(0);
+    expect(arteryNearFade(60)).toBe(1);
+    expect(arteryNearFade(200)).toBe(1);
+    expect(ARTERY_NEAR_FADE_M).toStrictEqual([30, 60]);
+  });
+
+  // AR-ag ----------------------------------------------------------------------------------
+  it('AR-ag: the form weights sum to 1; a body under 6 px is not near and 12 px or more is near, a pair under 1.5 px is far; the classes and beacons follow their shares', () => {
+    for (const [body, pair] of [[0, 0], [3, 1], [5, 2.5], [8, 4], [20, 8]] as const) {
+      const w = arteryFormWeights(body, pair);
+      expect(w.far + w.mid + w.near).toBeCloseTo(1, 12);
+      expect(w.far).toBeGreaterThanOrEqual(-1e-12);
+      expect(w.mid).toBeGreaterThanOrEqual(-1e-12);
+      expect(w.near).toBeGreaterThanOrEqual(-1e-12);
+    }
+    expect(arteryFormWeights(0, 0).far).toBe(1);
+    expect(arteryFormWeights(20, 8).near).toBe(1);
+    expect(arteryFormWeights(0, 2).mid).toBeGreaterThan(0);
+    expect(arteryFormWeights(0, 2).mid).toBeLessThan(1);
+    expect(ARTERY_VERTEX_GLSL).toContain('float nearW = smoothstep( 6.0, 12.0, bodyPx );');
+    // T15d: the hull and the near form fade in from 6 to 12 px (was 4.5 to 6.5 px). Reason: item 2 of T15d.
+    expect(arteryFormWeights(5, 0).near).toBe(0);
+    let hauler = 0;
+    let van = 0;
+    let beacons = 0;
+    for (let k = 0; k < layout.cars.count; k += 1) {
+      const seed = layout.cars.seed[k]!;
+      const cls = arteryBodyClassOf(seed);
+      if (cls === 'hauler') hauler += 1;
+      if (cls === 'van') van += 1;
+      if (arteryBeaconOf(seed) !== null) beacons += 1;
+      const level = arteryBeaconLevel(seed, 3.7);
+      expect(level).toBeGreaterThanOrEqual(0);
+      expect(level).toBeLessThanOrEqual(1);
+    }
+    const n = layout.cars.count;
+    expect(hauler / n).toBeGreaterThanOrEqual(0.03);
+    expect(hauler / n).toBeLessThanOrEqual(0.05);
+    expect(van / n).toBeGreaterThanOrEqual(0.3);
+    expect(van / n).toBeLessThanOrEqual(0.45);
+    expect(beacons / n).toBeGreaterThanOrEqual(0.06);
+    expect(beacons / n).toBeLessThanOrEqual(0.10);
+  }, LONG_TEST_MS);
+
+  // AR-ah ----------------------------------------------------------------------------------
+  it('AR-ah: the core minimum is 1.5 px, and 2.2 px from 700 m or more above the light; the shader holds the same rule', () => {
+    // T15d item 5: the high bias rose from 1.6 px at 450 to 550 m to 2.2 px at 300 to 700 m (reason: city-high footprint).
+    expect(arteryHighMinPx(0)).toBe(ARTERY_CORE_MIN_PX);
+    expect(arteryHighMinPx(700)).toBeCloseTo(ARTERY_HIGH_MIN_PX, 12);
+    expect(arteryHighMinPx(500)).toBeGreaterThan(ARTERY_CORE_MIN_PX);
+    expect(ARTERY_VERTEX_GLSL).toContain('float minPx = mix( 1.50, 2.20, highW );');
+    expect(ARTERY_VERTEX_GLSL).toContain('float highW = smoothstep( 300.0, 700.0, cameraPosition.y - pos.y );');
+  });
+
+  // AR-ai ----------------------------------------------------------------------------------
+  it('AR-ai: the stream mesh has one hull child with the same geometry; the draw count is 2', () => {
+    const streams = new SkyriverArteryStreams(SEED);
+    expect(streams.hullMesh.parent).toBe(streams.mesh);
+    expect(streams.hullMesh.geometry).toBe(streams.mesh.geometry);
+    expect(streams.hullMaterial.blending).toBe(THREE.NormalBlending);
+    expect(streams.material.blending).toBe(THREE.AdditiveBlending);
+    expect(streams.stats().drawCalls).toBe(2);
+    streams.dispose();
+  }, LONG_TEST_MS);
+
+  // T15d. AR-aj: the edge window. The shader multiplies every light term by one window; its twin is zero on the quad edge.
+  it('AR-aj: for each form the level is 0 at 200 points on the quad edge, and at most 0.01 of its peak at 0.97 of the half size', () => {
+    expect(ARTERY_FRAGMENT_GLSL).toContain('float edgeW = 1.0 - smoothstep( 0.75, 0.98, max( abs( qn.x ), abs( qn.y ) ) );');
+    expect(ARTERY_FRAGMENT_GLSL).toContain('colour * ( vIntensity * uIntensity * edgeW )');
+    expect(ARTERY_FRAGMENT_GLSL).toContain('edgeW * bodyM * nearW');
+    expect(ARTERY_VERTEX_GLSL).toContain('vQuadH = max( 0.5 * ( hi - lo ), vec2( 0.001 ) );');
+    const pixelAngle = (2 * Math.tan((31 * Math.PI) / 180)) / 900;
+    // One quad per form: far at 3 km, middle at 800 m, near at 100 m with a hauler body.
+    const cases: ReadonlyArray<readonly [string, number, number, number, number, number, number]> = [
+      // [form, distance m, body length m, body width m, trail x m, trail y m, unused]
+      ['far', 3000, 4, 1.8, 4, 0, 0],
+      ['middle', 800, 7, 2.2, 6, 0.5, 0],
+      ['near', 100, 14, 2.6, 9, -1, 0],
+    ];
+    for (const [form, distance, bodyL, bodyW, tailX, tailY] of cases) {
+      const coreM = arteryCoreHalfWidthM(distance, pixelAngle);
+      const quad: ArteryQuadTwin = arteryQuadTwin(coreM, bodyL, bodyW, tailX, tailY);
+      const formKey = form as 'far' | 'middle' | 'near';
+      const cx = 0.5 * (quad.lo.x + quad.hi.x);
+      const cy = 0.5 * (quad.lo.y + quad.hi.y);
+      const hx = 0.5 * (quad.hi.x - quad.lo.x);
+      const hy = 0.5 * (quad.hi.y - quad.lo.y);
+      const ring = (scale: number): Array<[number, number]> => {
+        const out: Array<[number, number]> = [];
+        for (let k = 0; k < 200; k += 1) {
+          // 50 points per side: bottom, right, top, left, on the unit square.
+          const t = (k / 200) * 4;
+          const side = Math.floor(t);
+          const f = t - side;
+          let ex = 0;
+          let ey = 0;
+          if (side === 0) { ex = -1 + 2 * f; ey = -1; }
+          else if (side === 1) { ex = 1; ey = -1 + 2 * f; }
+          else if (side === 2) { ex = 1 - 2 * f; ey = 1; }
+          else { ex = -1; ey = 1 - 2 * f; }
+          out.push([cx + scale * hx * ex, cy + scale * hy * ey]);
+        }
+        return out;
+      };
+      let peak = 0;
+      for (let i = 0; i <= 120; i += 1) {
+        for (let j = 0; j <= 120; j += 1) {
+          const x = quad.lo.x + ((quad.hi.x - quad.lo.x) * i) / 120;
+          const y = quad.lo.y + ((quad.hi.y - quad.lo.y) * j) / 120;
+          peak = Math.max(peak, arteryFormLevelTwin(formKey, x, y, quad));
+        }
+      }
+      expect(peak, `${form}: peak level is positive`).toBeGreaterThan(0);
+      for (const [x, y] of ring(1)) {
+        expect(Math.abs(arteryFormLevelTwin(formKey, x, y, quad)), `${form}: edge level at ${x.toFixed(3)}, ${y.toFixed(3)}`).toBe(0);
+      }
+      for (const [x, y] of ring(0.97)) {
+        expect(arteryFormLevelTwin(formKey, x, y, quad), `${form}: level at 0.97 of the half size`).toBeLessThanOrEqual(0.01 * peak);
+      }
+    }
+  }, LONG_TEST_MS);
+
+  // T15f. AR-ak: the artery end weight. It is 0 at either end, 1 at 400 m or more from both ends, and it never falls as
+  // the distance from the nearer end grows. The vertex stage uses the same rule (shader text).
+  it('AR-ak: the end weight is 0 at each artery end, 1 from 400 m in from both ends, and never falls as the nearer-end distance grows', () => {
+    expect(ARTERY_END_FADE_M).toBe(400);
+    for (const length of [800, 1000, 6030, 19200]) {
+      expect(arteryEndWeight(0, length), `length ${length}: start`).toBe(0);
+      expect(arteryEndWeight(length, length), `length ${length}: end`).toBe(0);
+      expect(arteryEndWeight(400, length), `length ${length}: 400 m from the start`).toBe(1);
+      expect(arteryEndWeight(length - 400, length), `length ${length}: 400 m from the end`).toBe(1);
+      expect(arteryEndWeight(length / 2, length), `length ${length}: middle`).toBe(1);
+      let previous = -1;
+      for (let d = 0; d <= length / 2; d += 5) {
+        const w = arteryEndWeight(d, length);
+        expect(w, `length ${length}: weight at ${d} m from the start never falls`).toBeGreaterThanOrEqual(previous);
+        expect(arteryEndWeight(length - d, length), `length ${length}: mirror at ${d} m`).toBe(w);
+        previous = w;
+      }
+    }
+    expect(ARTERY_VERTEX_GLSL).toContain(`smoothstep( 0.0, ${ARTERY_END_FADE_M.toFixed(1)}, min( p, lengthM - p ) )`);
+  });
+});
+
+describe('artery streams: hull visibility (T15f review)', () => {
+  // AR-al: a hull fades with the same visibility as its lights. The visibility is the product of the lane, artery
+  // end, near fade and sprite count weights. Without it a body stays opaque while its lights fade, and it appears or
+  // goes away in one frame.
+  it('AR-al: the hull opacity is the near weight times the visibility times the hull alpha, and the shader uses the same value', () => {
+    expect(arteryHullOpacity(1, 1)).toBe(ARTERY_HULL_ALPHA);
+    expect(arteryHullOpacity(1, 0)).toBe(0);
+    expect(arteryHullOpacity(0, 1)).toBe(0);
+    expect(arteryHullOpacity(1, 0.5)).toBeCloseTo(0.5 * ARTERY_HULL_ALPHA, 12);
+    let previous = -1;
+    for (let visibility = 0; visibility <= 1 + 1e-9; visibility += 0.05) {
+      const opacity = arteryHullOpacity(0.8, Math.min(visibility, 1));
+      expect(opacity).toBeGreaterThanOrEqual(previous);
+      previous = opacity;
+    }
+    expect(() => arteryHullOpacity(1.2, 1)).toThrow('SKYRIVER_ARTERY_HULL_NEAR');
+    expect(() => arteryHullOpacity(1, Number.NaN)).toThrow('SKYRIVER_ARTERY_HULL_VISIBILITY');
+    const source = readSourceText(sourcePathOf(new URL('../src/render/arteryStreams.ts', import.meta.url)), 'utf8');
+    // The vertex stage hands the visibility to the fragment stage, from the same value that scales the lights.
+    expect(source).toContain('  float alpha = alphaLane * endFade * near * presence;');
+    expect(source).toContain('  vIntensity = seedGain * alpha * farLevel * sizeLevel;');
+    expect(source).toContain('  vVisible = alpha;');
+    expect(source).toContain('gl_FragColor = vec4( hullCol, edgeW * bodyM * nearW * vVisible * ${ARTERY_HULL_ALPHA.toFixed(2)} );');
+    expect(source.split('varying float vVisible;').length).toBe(3);
+  });
+});
