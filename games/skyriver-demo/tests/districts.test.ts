@@ -41,7 +41,9 @@ import {
   skyriverTrimSourceTermId,
   summarizeCityLayout,
 } from '../src/render/city';
+import { SKYRIVER_QUALITY_STEPS } from '../src/main';
 import { SkyriverQualityTier, skyriverDrawCallEstimate, skyriverQualityFor } from '../src/render/scene';
+import { deriveStreetGlowBoxes } from '../src/render/streetGlowData';
 import {
   SKYRIVER_DISTANCE_GRADE_STEEL,
   SKYRIVER_DISTANCE_GRADE_STEEL_Y,
@@ -801,9 +803,20 @@ describe('R22 draw calls and the unchanged render structure', () => {
     expect(stats.meshes).toBe(3);
     expect(stats.drawCallBudget).toBe(SKYRIVER_CITY_DRAW_CALL_BUDGET);
     for (const tier of [SkyriverQualityTier.High, SkyriverQualityTier.Medium, SkyriverQualityTier.Low]) {
-      const estimate = skyriverDrawCallEstimate(skyriverQualityFor(tier));
+      const step = SKYRIVER_QUALITY_STEPS.find(s => s.tier === tier);
+      if (!step) throw new Error(`NO_QUALITY_STEP_FOR_TIER:${String(tier)}`);
+      const estimate = skyriverDrawCallEstimate(skyriverQualityFor(tier), 0, {
+        detailRadiusM: step.detailRadiusM,
+        arterySprites: step.arterySprites,
+        streetGlowBoxes: deriveStreetGlowBoxes(SEED).length,
+      });
       expect(estimate.city).toBe(4);
-      expect(estimate.withinBudget).toBe(true);
+      // T20: the estimate counts the detail, glow and stream draws (4 draws that the full city added).
+      // The estimate budget (18) is not changed, so the total is above it. This test pins the exact
+      // excess. The owner decides the budget. Superseded expectation: withinBudget true.
+      expect(estimate.budget).toBe(18);
+      expect(estimate.total - estimate.budget).toBe(tier === SkyriverQualityTier.Low ? 3 : 4);
+      expect(estimate.withinBudget).toBe(false);
     }
   });
 

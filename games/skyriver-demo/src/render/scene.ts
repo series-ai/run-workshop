@@ -512,9 +512,28 @@ export interface SkyriverDrawCallEstimate {
   readonly trafficBudget: number;
   /** R23: the one instanced smog batch. One draw at any instance count, zero on Low. */
   readonly smog: number;
+  /** District detail mesh: one draw when the step's detail radius is above 0. */
+  readonly detail: number;
+  /** Street glow mesh: one draw when it has at least one box. */
+  readonly streetGlow: number;
+  /** Artery streams: the lights draw and the hull child draw, two draws when the step has sprites. */
+  readonly streams: number;
   readonly total: number;
   readonly budget: number;
   readonly withinBudget: boolean;
+}
+
+/**
+ * The per-step values that decide whether the scenery meshes draw. The caller reads them from the
+ * step (`SKYRIVER_QUALITY_STEPS`) or from the live meshes. A zero value means the mesh draws nothing.
+ */
+export interface SkyriverSceneryDraws {
+  /** District detail window radius of the step, in metres. */
+  readonly detailRadiusM: number;
+  /** Artery stream sprites of the step. */
+  readonly arterySprites: number;
+  /** Street glow boxes, one per ground deck of the seed. */
+  readonly streetGlowBoxes: number;
 }
 
 /**
@@ -523,10 +542,14 @@ export interface SkyriverDrawCallEstimate {
  * Every pass in T3 is a single instanced mesh with frustum culling off, so the count is fixed and
  * does not move with instance counts. That is deliberate: A3 asserts a draw-call ceiling, and a
  * count that drifts with the camera would make that assertion flaky.
+ *
+ * The estimate counts the scene draws only. The post-processing passes are counted in
+ * `renderSettings()`, and `renderer.info.render.calls` is the measured count.
  */
 export function skyriverDrawCallEstimate(
   quality: SkyriverQualitySettings,
-  holograms = 0,
+  holograms: number,
+  scenery: SkyriverSceneryDraws,
 ): SkyriverDrawCallEstimate {
   // towers + trim + neon signs + R16 far-city impostor cards
   const city = 4;
@@ -535,13 +558,23 @@ export function skyriverDrawCallEstimate(
   // R23: one instanced batch, so the count does not move with the cloud instance count. Low has
   // no clouds at all, and the R23 off switch hides the batch on every tier.
   const smog = quality.tier === SkyriverQualityTier.Low ? 0 : 1;
-  const total = city + holograms + atmosphere + SKYRIVER_TRAFFIC_DRAW_CALL_BUDGET + smog;
+  // District detail mesh (districtDetailMesh.ts): one instanced draw when the window has a radius.
+  const detail = scenery.detailRadiusM > 0 ? 1 : 0;
+  // Street glow mesh (streetGlow.ts): one instanced draw when it holds at least one box.
+  const streetGlow = scenery.streetGlowBoxes > 0 ? 1 : 0;
+  // Artery streams (arteryStreams.ts): the lights mesh and its hull child, two draws with sprites.
+  const streams = scenery.arterySprites > 0 ? 2 : 0;
+  const total = city + holograms + atmosphere + SKYRIVER_TRAFFIC_DRAW_CALL_BUDGET + smog
+    + detail + streetGlow + streams;
   return {
     city,
     holograms,
     atmosphere,
     trafficBudget: SKYRIVER_TRAFFIC_DRAW_CALL_BUDGET,
     smog,
+    detail,
+    streetGlow,
+    streams,
     total,
     budget: SKYRIVER_TOTAL_DRAW_CALL_BUDGET,
     withinBudget: total <= SKYRIVER_TOTAL_DRAW_CALL_BUDGET,
@@ -1686,6 +1719,9 @@ export class SkyriverScene {
     const info = this.renderer.info;
     const city = this.city.stats();
     const atmosphere = this.atmosphere.stats();
+    const detail = this.districtDetail.stats();
+    const streams = this.arteryStreams.stats();
+    const glow = this.streetGlow.stats();
     return {
       calls: info.render.calls,
       triangles: info.render.triangles,
@@ -1699,13 +1735,17 @@ export class SkyriverScene {
         godRays: atmosphere.godRays,
         searchlights: atmosphere.searchlights,
       },
-      drawCalls: skyriverDrawCallEstimate(this.quality, skyriverVisibleDrawCount(this.holograms.group)),
+      drawCalls: skyriverDrawCallEstimate(this.quality, skyriverVisibleDrawCount(this.holograms.group), {
+        detailRadiusM: detail.radiusM,
+        arterySprites: streams.stepSprites,
+        streetGlowBoxes: glow.instances,
+      }),
       pixelRatio: this.renderer.getPixelRatio(),
       tier: this.quality.tier,
-      districtDetail: this.districtDetail.stats(),
+      districtDetail: detail,
       districtAir: atmosphere.districtAir,
-      arteryStreams: this.arteryStreams.stats(),
-      streetGlow: this.streetGlow.stats(),
+      arteryStreams: streams,
+      streetGlow: glow,
     };
   }
 

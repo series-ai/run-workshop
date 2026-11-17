@@ -21,8 +21,10 @@ import {
 } from '../src/render/atmosphere';
 import { SKYRIVER_IMPOSTOR_FRAGMENT_SOURCE } from '../src/render/city';
 import type { SkyriverDepthSnapshot } from '../src/render/depthFade';
+import { SKYRIVER_QUALITY_STEPS } from '../src/main';
 import {
   SKYRIVER_DEFAULT_PRESENTATION_CHAIN,
+  SKYRIVER_TRAFFIC_DRAW_CALL_BUDGET,
   SkyriverScene,
   SkyriverQualityTier,
   skyriverBloomEnableFlags,
@@ -31,7 +33,9 @@ import {
   skyriverQualityFor,
   skyriverSourceTimeReversed,
   type SkyriverPresentationChain,
+  type SkyriverSceneryDraws,
 } from '../src/render/scene';
+import { deriveStreetGlowBoxes } from '../src/render/streetGlowData';
 import { SKYRIVER_SMOG_FRAGMENT_SOURCE, SKYRIVER_SMOG_HIGH_MAX } from '../src/render/smog';
 import { SkyriverBokehOutputPass } from '../src/render/bokehOutputPass';
 import { SkyriverThreeMipBloomPass } from '../src/render/threeMipBloom';
@@ -1511,20 +1515,75 @@ describe('R23 composition plan', () => {
     }
   });
 
+  // T20 draw-call estimate: the scenery values come from the step table (main.ts) and the glow of the
+  // test seed. The first step of each tier is used; the scenery values do not change inside a tier.
+  const DRAW_TEST_SEED = 424242;
+  const stepOfTier = (tier: SkyriverQualityTier): (typeof SKYRIVER_QUALITY_STEPS)[number] => {
+    const step = SKYRIVER_QUALITY_STEPS.find(s => s.tier === tier);
+    if (!step) throw new Error(`NO_QUALITY_STEP_FOR_TIER:${String(tier)}`);
+    return step;
+  };
+  const sceneryOfStep = (step: (typeof SKYRIVER_QUALITY_STEPS)[number]): SkyriverSceneryDraws => ({
+    detailRadiusM: step.detailRadiusM,
+    arterySprites: step.arterySprites,
+    streetGlowBoxes: deriveStreetGlowBoxes(DRAW_TEST_SEED).length,
+  });
+  // The estimate before T20: towers, trim, impostor cards, the atmosphere, traffic and smog.
+  const formerEstimateTotal = (tier: SkyriverQualityTier): number => {
+    const quality = skyriverQualityFor(tier);
+    return 4 + (3 + (quality.rainStreaks ? 1 : 0)) + SKYRIVER_TRAFFIC_DRAW_CALL_BUDGET
+      + (quality.tier === SkyriverQualityTier.Low ? 0 : 1);
+  };
+
   it('counts the smog batch as one scene draw, and none at all on Low', () => {
-    const high = skyriverDrawCallEstimate(skyriverQualityFor(SkyriverQualityTier.High));
-    const medium = skyriverDrawCallEstimate(skyriverQualityFor(SkyriverQualityTier.Medium));
-    const low = skyriverDrawCallEstimate(skyriverQualityFor(SkyriverQualityTier.Low));
+    const high = skyriverDrawCallEstimate(skyriverQualityFor(SkyriverQualityTier.High), 0, sceneryOfStep(stepOfTier(SkyriverQualityTier.High)));
+    const medium = skyriverDrawCallEstimate(skyriverQualityFor(SkyriverQualityTier.Medium), 0, sceneryOfStep(stepOfTier(SkyriverQualityTier.Medium)));
+    const low = skyriverDrawCallEstimate(skyriverQualityFor(SkyriverQualityTier.Low), 0, sceneryOfStep(stepOfTier(SkyriverQualityTier.Low)));
     expect(high.smog).toBe(1);
     expect(medium.smog).toBe(1);
     expect(low.smog).toBe(0);
-    // The scene budget still holds with the new batch counted.
+    // T20: the total now counts the detail, glow and stream draws (4 draws that the full city added).
+    // The estimate budget (18, SKYRIVER_TOTAL_DRAW_CALL_BUDGET) is not changed, so the total is above it
+    // at each tier. This test pins the exact excess: a new draw fails here. The owner decides the budget.
+    // Superseded expectation: withinBudget true at each tier (before the full city draws were counted).
+    expect(high.total - high.budget).toBe(4);
+    expect(medium.total - medium.budget).toBe(4);
+    expect(low.total - low.budget).toBe(3);
     for (const estimate of [high, medium, low]) {
-      expect(estimate.withinBudget).toBe(true);
+      expect(estimate.budget).toBe(18);
+      expect(estimate.withinBudget).toBe(false);
       expect(estimate.total).toBe(
-        estimate.city + estimate.atmosphere + estimate.trafficBudget + estimate.smog,
+        estimate.city + estimate.atmosphere + estimate.trafficBudget + estimate.smog
+          + estimate.detail + estimate.streetGlow + estimate.streams,
       );
     }
+  });
+
+  it('DC-a: each of the six steps adds the detail, glow and stream draws by their own conditions', () => {
+    expect(SKYRIVER_QUALITY_STEPS).toHaveLength(6);
+    const glowDraw = deriveStreetGlowBoxes(DRAW_TEST_SEED).length > 0 ? 1 : 0;
+    for (const step of SKYRIVER_QUALITY_STEPS) {
+      const quality = skyriverQualityFor(step.tier);
+      const detailDraw = step.detailRadiusM > 0 ? 1 : 0;
+      const streamDraws = step.arterySprites > 0 ? 2 : 0;
+      const estimate = skyriverDrawCallEstimate(quality, 0, sceneryOfStep(step));
+      expect(estimate.total, `step ${step.id}`).toBe(
+        formerEstimateTotal(step.tier) + detailDraw + glowDraw + streamDraws,
+      );
+      expect(estimate.detail, `step ${step.id} detail`).toBe(detailDraw);
+      expect(estimate.streetGlow, `step ${step.id} glow`).toBe(glowDraw);
+      expect(estimate.streams, `step ${step.id} streams`).toBe(streamDraws);
+    }
+  });
+
+  it('DC-b: the highest step counts at least 4 draws above the former estimate', () => {
+    const top = SKYRIVER_QUALITY_STEPS[SKYRIVER_QUALITY_STEPS.length - 1]!;
+    expect(top.tier).toBe(SkyriverQualityTier.High);
+    const estimate = skyriverDrawCallEstimate(skyriverQualityFor(top.tier), 0, sceneryOfStep(top));
+    expect(estimate.total).toBeGreaterThanOrEqual(formerEstimateTotal(SkyriverQualityTier.High) + 4);
+    // The limit is not changed. Reported to the planner: the highest step exceeds the estimate budget.
+    expect(estimate.total).toBeGreaterThan(estimate.budget);
+    expect(estimate.withinBudget).toBe(false);
   });
 
   // @lab-companion postChain.test.ts#makes exactly two draws per frame, with no swap and no scene copy

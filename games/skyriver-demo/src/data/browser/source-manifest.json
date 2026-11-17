@@ -296,8 +296,8 @@
   },
   {
     "path": "src/render/scene.ts",
-    "sha256": "e381456c59879861e6b6670cad0890e0d08f6f9c1cf58726964c13c1b4aceb5c",
-    "byteLength": 102981
+    "sha256": "e0ad058375bee0393604af3d7c4d61f64c677e84d7c41737a4f2db57d9894d12",
+    "byteLength": 104793
   },
   {
     "path": "src/render/shieldPulse.ts",
