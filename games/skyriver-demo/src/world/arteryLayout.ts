@@ -936,8 +936,21 @@ const ARTERY_JUNCTION_STEPS_M: readonly number[] = Object.freeze([25, -25, 50, -
  */
 function resolveJunctions(kept: readonly CandidateArtery[], solids: SkyriverSolidQuery): Array<readonly [ArteryProfile, ArteryProfile, ArteryProfile, ArteryProfile]> {
   const shifts = kept.map(() => [0, 0, 0, 0]);
-  const sets: ArteryProfile[][] = kept.map((c) => [
-    buildKindProfile(ARTERY_PROFILE_STREET, c.geom, c.sky, solids, 0),
+  // A profile depends only on its owner's geometry and sky inputs, the solid query and the shift.
+  // The search tries the same (owner, kind, shift) more than once, so each one is built once.
+  const built: Map<string, ArteryProfile>[] = kept.map(() => new Map<string, ArteryProfile>());
+  const profileOf = (owner: number, kind: number, shift: number): ArteryProfile => {
+    const memo = built[owner]!;
+    const key = `${kind}|${shift}`;
+    const known = memo.get(key);
+    if (known !== undefined) return known;
+    const candidate = kept[owner]!;
+    const profile = buildKindProfile(kind, candidate.geom, candidate.sky, solids, shift);
+    memo.set(key, profile);
+    return profile;
+  };
+  const sets: ArteryProfile[][] = kept.map((c, owner) => [
+    profileOf(owner, ARTERY_PROFILE_STREET, 0),
     c.low,
     c.high,
     c.top,
@@ -952,8 +965,7 @@ function resolveJunctions(kept: readonly CandidateArtery[], solids: SkyriverSoli
       const kind = owner === clash.b ? clash.kb : clash.ka;
       for (const step of ARTERY_JUNCTION_STEPS_M) {
         const shift = shifts[owner]![kind]! + step;
-        const candidate = kept[owner]!;
-        const profile = buildKindProfile(kind, candidate.geom, candidate.sky, solids, shift);
+        const profile = profileOf(owner, kind, shift);
         const saved = sets[owner]![kind]!;
         sets[owner]![kind] = profile;
         const trial = junctionCost(kept, sets);

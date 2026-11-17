@@ -81,8 +81,8 @@
   },
   {
     "path": "src/main.ts",
-    "sha256": "b6e5a8510a0bb312f196e6ec62cd6c86d1067d49641f9f775648c688386602e9",
-    "byteLength": 110482
+    "sha256": "38869df7d4071e440f52778b8f0a2a273f306135c10989c3957d6cccb742c530",
+    "byteLength": 114683
   },
   {
     "path": "src/render/architecturalDetails.ts",
@@ -596,8 +596,8 @@
   },
   {
     "path": "src/world/arteryLayout.ts",
-    "sha256": "2492d9ccfe5750a6d7254f663100c4dcb14b8406764ae4c812b6e9e86579f901",
-    "byteLength": 62499
+    "sha256": "4018560bdc9157afcf04f4c29cb541bd3062cf0af3294b5c08951ac78e99ffce",
+    "byteLength": 63102
   },
   {
     "path": "src/world/authorityBytes.ts",

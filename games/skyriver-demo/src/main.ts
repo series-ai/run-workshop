@@ -177,6 +177,20 @@ const TIER_UPGRADE_FRAME_MS = 1000 / TIER_UPGRADE_FPS;
  */
 export const SKYRIVER_FRAME_BUDGET_MS = 1000 / 60;
 
+/**
+ * Hold after a step fails. A failure is a down step from that step. The failed step is blocked
+ * for its hold, measured on the ladder clock (the sum of the sampled frame deltas, in ms). The
+ * hold of a step doubles at each failure, up to SKYRIVER_LADDER_HOLD_MAX_MS.
+ */
+export const SKYRIVER_LADDER_HOLD_START_MS = 30000;
+export const SKYRIVER_LADDER_HOLD_MAX_MS = 300000;
+
+/**
+ * A step earns trust when the ladder has been at that step or above for this long with no down
+ * step. Its hold then returns to SKYRIVER_LADDER_HOLD_START_MS.
+ */
+export const SKYRIVER_LADDER_TRUST_MS = 60000;
+
 const TIER_LADDER: readonly SkyriverQualityTier[] = Object.freeze([
   SkyriverQualityTier.High,
   SkyriverQualityTier.Medium,
@@ -509,9 +523,18 @@ export interface SkyriverTierManager {
   readonly frameBudgetMs: number;
   readonly fps: number;
   readonly auto: boolean;
+  /** Ladder clock: the sum of the sampled frame deltas, in ms. reset() does not move it back. */
+  readonly clockMs: number;
+  /** The lowest step above the current step that is blocked on the ladder clock, or null. */
+  readonly blockedStepAbove: number | null;
+  /** Ms until blockedStepAbove is free. 0 when no step above the current step is blocked. */
+  readonly blockedMsRemaining: number;
+  /** The hold that a failure of this step would receive now. Throws for an index out of range. */
+  holdMsFor(step: number): number;
   pin(tier: SkyriverQualityTier): void;
   pinStep?(step: SkyriverQualityStepId | number): void;
   resumeAuto(): void;
+  /** Clears the window, the holds and the trust timers. The ladder clock keeps running. */
   reset(): void;
   dispose(): void;
 }
@@ -550,6 +573,15 @@ export function createSkyriverTierManager(
   let ladderCooldownMs = 0;
   let ladderUpgradeSustainMs = 0;
 
+  // Holds. A failed step (a down step from it) is blocked on the ladder clock. The clock is the sum
+  // of the sampled frame deltas. It is never reset, so each block time stays comparable.
+  const LADDER_STEP_COUNT = SKYRIVER_QUALITY_STEPS.length;
+  let ladderClockMs = 0;
+  const ladderBlockedUntilMs = new Float64Array(LADDER_STEP_COUNT);
+  const ladderHoldMs = new Float64Array(LADDER_STEP_COUNT).fill(SKYRIVER_LADDER_HOLD_START_MS);
+  // Ms the ladder has been continuously at or above each step with no down step.
+  const ladderCalmMs = new Float64Array(LADDER_STEP_COUNT);
+
   function quantile(src: Float64Array, n: number, q: number): number {
     for (let i = 0; i < n; i++) {
       sortScratch[i] = src[(ladderHead - n + i + TIER_WINDOW_SAMPLES) % TIER_WINDOW_SAMPLES]!;
@@ -566,7 +598,9 @@ export function createSkyriverTierManager(
     return 1000 / 60;                       // 16.67 ms
   }
 
-  function reset(): void {
+  // Clears the sample windows only. Holds, trust timers and the clock are kept. A tier change calls
+  // this, so the down step that caused the change keeps its hold.
+  function resetWindow(): void {
     head = 0;
     count = 0;
     windowMs = 0;
@@ -576,6 +610,39 @@ export function createSkyriverTierManager(
     ladderCount = 0;
     ladderWindowSumMs = 0;
     ladderUpgradeSustainMs = 0;
+  }
+
+  function clearHolds(): void {
+    ladderBlockedUntilMs.fill(0);
+    ladderHoldMs.fill(SKYRIVER_LADDER_HOLD_START_MS);
+    ladderCalmMs.fill(0);
+  }
+
+  function reset(): void {
+    resetWindow();
+    clearHolds();
+  }
+
+  function checkLadderStep(step: number): number {
+    if (!Number.isInteger(step) || step < 0 || step >= LADDER_STEP_COUNT) {
+      fail(`SKYRIVER_LADDER_STEP_RANGE: ${step}`);
+    }
+    return step;
+  }
+
+  /** A down step from `step`: block it for its hold, then double that hold up to the limit. */
+  function failStep(step: number): void {
+    ladderBlockedUntilMs[step] = ladderClockMs + ladderHoldMs[step]!;
+    ladderHoldMs[step] = Math.min(ladderHoldMs[step]! * 2, SKYRIVER_LADDER_HOLD_MAX_MS);
+    ladderCalmMs.fill(0);
+  }
+
+  /** The lowest step above the current step that is still blocked, or null. */
+  function nextBlockedStep(): number | null {
+    for (let k = stepIndex + 1; k < LADDER_STEP_COUNT; k++) {
+      if (ladderClockMs < ladderBlockedUntilMs[k]!) return k;
+    }
+    return null;
   }
 
   function abortPending(): void {
@@ -599,7 +666,7 @@ export function createSkyriverTierManager(
     targetTier = next;
     cooldownMs = TIER_COOLDOWN_MS;
     ladderCooldownMs = TIER_COOLDOWN_MS;
-    reset();
+    resetWindow();
     onChange(next);
   }
 
@@ -714,6 +781,19 @@ export function createSkyriverTierManager(
     if (!Number.isFinite(rawDeltaMs) || rawDeltaMs <= 0) return tier;
     const frameCpuMs = cpuMs ?? rawDeltaMs * 0.45;
 
+    // Ladder clock and trust timers. A timer counts only while the ladder is at or above its step.
+    ladderClockMs += rawDeltaMs;
+    for (let k = 0; k < LADDER_STEP_COUNT; k++) {
+      if (k <= stepIndex) {
+        ladderCalmMs[k] = ladderCalmMs[k]! + rawDeltaMs;
+        if (ladderCalmMs[k]! >= SKYRIVER_LADDER_TRUST_MS) {
+          ladderHoldMs[k] = SKYRIVER_LADDER_HOLD_START_MS;
+        }
+      } else {
+        ladderCalmMs[k] = 0;
+      }
+    }
+
     // Record sample in circular buffer
     if (ladderCount === TIER_WINDOW_SAMPLES) {
       const oldest = (ladderHead - ladderCount + TIER_WINDOW_SAMPLES) % TIER_WINDOW_SAMPLES;
@@ -759,6 +839,7 @@ export function createSkyriverTierManager(
       ladderUpgradeSustainMs = 0;
       if (stepIndex > 0) {
         ladderCooldownMs = TIER_COOLDOWN_MS;
+        failStep(stepIndex);
         applyStepChange(stepIndex - 1);
       }
       return tier;
@@ -769,7 +850,11 @@ export function createSkyriverTierManager(
       maxDelta <= SKYRIVER_FRAME_BUDGET_MS * 1.12 &&
       p95Cpu <= SKYRIVER_FRAME_BUDGET_MS * 0.55;
 
-    if (canUpgrade && stepIndex < SKYRIVER_QUALITY_STEPS.length - 1) {
+    // A blocked step does not start the sustain timer. The up step waits for the block to end.
+    const upTarget = stepIndex + 1;
+    const upTargetBlocked = upTarget < LADDER_STEP_COUNT && ladderClockMs < ladderBlockedUntilMs[upTarget]!;
+
+    if (canUpgrade && upTarget < LADDER_STEP_COUNT && !upTargetBlocked) {
       ladderUpgradeSustainMs += rawDeltaMs;
       if (ladderUpgradeSustainMs >= TIER_UPGRADE_SUSTAIN_MS) {
         ladderUpgradeSustainMs = 0;
@@ -825,8 +910,22 @@ export function createSkyriverTierManager(
     get auto(): boolean {
       return auto;
     },
+    get clockMs(): number {
+      return ladderClockMs;
+    },
+    get blockedStepAbove(): number | null {
+      return nextBlockedStep();
+    },
+    get blockedMsRemaining(): number {
+      const blocked = nextBlockedStep();
+      return blocked === null ? 0 : ladderBlockedUntilMs[blocked]! - ladderClockMs;
+    },
+    holdMsFor(step: number): number {
+      return ladderHoldMs[checkLadderStep(step)]!;
+    },
     pin(next: SkyriverQualityTier): void {
       auto = false;
+      clearHolds();
       stepIndex = next === SkyriverQualityTier.Low ? 0 : next === SkyriverQualityTier.Medium ? 2 : 5;
       if (next === tier) {
         abortPending();
@@ -842,6 +941,7 @@ export function createSkyriverTierManager(
         ? Math.max(0, Math.min(SKYRIVER_QUALITY_STEPS.length - 1, step))
         : SKYRIVER_QUALITY_STEPS.findIndex(s => s.id === step);
       if (idx >= 0) {
+        clearHolds();
         applyStepChange(idx);
       }
     },
