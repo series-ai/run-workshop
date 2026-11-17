@@ -106,10 +106,14 @@ The full-city work turns the avenue-only city into a city of six districts on a 
 - Quality ladder: six steps. Each step sets the detail radius, density, and capacity, and the sprite counts. Automatic quality steps down when a frame goes over the 60 fps budget on every display. `?tier=` pins a tier.
 - Free flight at a chosen pose with `?mode=freefly&spawn=x,y,z,yawDeg`. The frame bar shows the pose, and Copy link copies a URL that starts there. `framebar=0` hides the frame bar.
 
-**Verification.** Each commit passed an independent code review by two reviewers. Three independent art reviews rate the districts below the avenue; the third review rates two of six districts far below. The final frame-time tour ran on a machine under load: the Low tier holds 60 fps at every stop; the High tier does not at the default avenue start; the quality ladder does not come to rest. The full suite still has failing files. Section j of the document lists all open points.
+**Verification.** Each commit passed an independent code review by two reviewers. Three independent art reviews rate the districts below the avenue; the third review rates two of six districts far below. The final frame-time tour ran on a machine under load: the Low tier holds 60 fps at every stop; the High tier does not at the default avenue start; the quality ladder moved down and up again, and a later commit adds a hold for a step that failed (proven by a model, not in the browser). The full suite against the base commit 80141c7a: no test fails at the head that passes at the base; 441 tests fail at both. Section j of the document lists all open points.
 
 **Commits** (`git log --oneline 80141c7a..HEAD -- games/skyriver-demo`):
 
+- `40377674` fix(skyriver): the draw-call estimate counts the detail, glow and stream draws
+- `cb87ec5f` perf(skyriver): the start is 6 s faster: the result of the stream junction search is sealed
+- `fde26431` fix(skyriver): the quality ladder holds a step that failed; the stream junction search builds each profile one time
+- `9f019c9b` docs(skyriver): the full city: districts, street light, detail, streams, quality ladder, checks, known gaps
 - `51374f95` test(skyriver): record the traffic update fixture again after the district air change
 - `236d272c` feat(skyriver): traffic streams as lane bundles with head and tail lights and vehicle bodies
 - `9c653f53` feat(skyriver): district signature shapes: stacks and cranes, garden canopies, balcony slabs, spire crowns
