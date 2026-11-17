@@ -1,0 +1,379 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Full city: six districts</title><style>:root{--bg:#0c141e;--fg:#dbe8ed;--accent:#64c6dd;--code:#efb775;--line:#344a59;--panel:#142232;color-scheme:dark}
+body{font:16px/1.6 system-ui;max-width:960px;margin:auto;padding:24px;background:var(--bg);color:var(--fg)}
+h1,h2,h3,a{color:var(--accent)}h2{margin-top:36px;border-bottom:1px solid var(--line);padding-bottom:4px}h3{margin-top:24px}
+code{color:var(--code);overflow-wrap:anywhere}
+.box{background:var(--panel);padding:12px 16px;border:1px solid var(--line)}
+.wrap{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{color:var(--accent)}
+nav ul{columns:2;padding-left:18px}
+.small{font-size:14px}
+@media(max-width:500px){body{padding:16px}th,td{padding:5px;font-size:13px}nav ul{columns:1}}</style><body>
+
+<h1>Full city: six districts</h1>
+
+<p>This document describes the full-city work of Skyriver at commit <code>51374f95</code>. The city has a grid of 640 m macro cells, one avenue, and six districts. Each district has its own ground deck, street light, street detail, district air, and traffic streams. A quality ladder lowers the detail when the frame time is high.</p>
+<p>The document says what exists, how it works, how to check it, and what is still open. Read section j before you judge the look or the frame rate.</p>
+<div class="box"><p><strong>Status: open.</strong> The third art review and the final frame-time tour (T16, at commit 51374f95) are in the record. Both leave open points. Section j lists them. The numbers in this document come from source files, tests, and reports. Each number names its source.</p></div>
+
+<nav><ul>
+<li><a href="#a">a. What the city is</a></li>
+<li><a href="#b">b. The six districts</a></li>
+<li><a href="#c">c. Street light</a></li>
+<li><a href="#d">d. District detail</a></li>
+<li><a href="#e">e. District air and street glow</a></li>
+<li><a href="#f">f. Traffic streams</a></li>
+<li><a href="#g">g. Quality ladder</a></li>
+<li><a href="#h">h. How to look at the city</a></li>
+<li><a href="#i">i. How to check a change</a></li>
+<li><a href="#j">j. Known gaps</a></li>
+</ul></nav>
+
+<h2 id="a">a. What the city is</h2>
+<p>The city is a grid of macro cells. Each macro cell is 640 m wide (<code>URBAN_MACRO_CELL_M</code>). The grid covers ±9,600 m (<code>URBAN_GRID_HALF_EXTENT_M</code>). A rim extends it to 10,880 m (<code>URBAN_GRID_RIM_EXTENT_M</code>). The grid is in <code>src/world/urbanGrid.ts</code>.</p>
+<p>A 2D district field divides the city into six districts. The field has 18 basins over ±11,150 m (<code>SKYRIVER_DISTRICT_BASIN_COUNT</code>, <code>DISTRICT_FIELD_HALF_EXTENT_M</code>). Neighbouring districts blend over 420 m (<code>SKYRIVER_DISTRICT_BORDER_BLEND_M</code>). The field is in <code>src/world/districtField.ts</code>.</p>
+<p>The avenue is the earlier hand-tuned canyon. Its masses and rows stay the same (tests SL-e and T-d). Shared effects, such as the fog, the shader text, and the traffic, change its picture. The urban buildings are a separate family. They are built in <code>src/world/urbanMasses.ts</code>. They add collision after each avenue row.</p>
+<p>Each district has a kit. A kit is plain data in <code>SKYRIVER_DISTRICT_ARCHETYPES</code>. The kit sets the parcels, the building forms, the ground deck, the street rules, and the air.</p>
+
+<p>The table below gives the main district values. The deck top, the lamp spacing, the lamp colour, and the signature kinds come from the kit and the detail rules. The intent sentences summarise these values. They are not a separate design text.</p>
+
+<div class="wrap"><table>
+<thead><tr><th>District</th><th>Intent</th><th>Deck top (m)</th><th>Lamp spacing (m)</th><th>Lamp colour</th><th>Signature kinds</th></tr></thead>
+<tbody>
+<tr><td>Neon Market</td><td>A night market with dense signs and terraces.</td><td>-12</td><td>28</td><td>magenta</td><td>stall, lantern, lantern-string, blade-sign, billboard</td></tr>
+<tr><td>Spire Core</td><td>The tallest towers, with needle crowns.</td><td>22</td><td>64</td><td>ice-pale</td><td>needle-crown, antenna</td></tr>
+<tr><td>Foundry Docks</td><td>A low industrial deck with stacks and gantries.</td><td>-320</td><td>40</td><td>sodium</td><td>stack, gantry, pipe, duct, vent, crane</td></tr>
+<tr><td>Velvet Terraces</td><td>Stepped terraces with balconies and rails.</td><td>8</td><td>32</td><td>rose</td><td>terrace-rail, terrace-lamp, balcony, terrace-light</td></tr>
+<tr><td>Civic Arcology</td><td>Civic blocks with atriums, portals, and colonnades.</td><td>0</td><td>48</td><td>sand-pale</td><td>atrium-band, portal, colonnade, helipad</td></tr>
+<tr><td>Sky Gardens</td><td>Towers with gardens and planting.</td><td>14</td><td>36</td><td>teal</td><td>garden-edge, tree, garden-uplight, vine</td></tr>
+</tbody></table></div>
+<p class="small">Sources: deck top is <code>ground.groundDeckY</code>. Lamp spacing is <code>ground.lampSpacingM</code>. Lamp colour is <code>ground.lampShade</code>. All are in <code>src/world/districtField.ts</code>. Signature kinds are the <code>signature</code> lists in <code>SKYRIVER_DISTRICT_DETAIL_RULES</code>, in <code>src/world/districtDetail.ts</code>.</p>
+
+<h2 id="b">b. The six districts</h2>
+<p>Each part gives the intent, what a player sees, and what is still weak. The weak points come from the third independent art review (2026-11-16). That review used Opus 5.5 High and Sol 6.1 High. Each reviewer rated each district against the avenue reference.</p>
+
+<div class="wrap"><table>
+<thead><tr><th>District</th><th>Opus 5.5 High</th><th>Sol 6.1 High</th></tr></thead>
+<tbody>
+<tr><td>Neon Market</td><td>below</td><td>below</td></tr>
+<tr><td>Spire Core</td><td>below</td><td>below</td></tr>
+<tr><td>Foundry Docks</td><td>far below</td><td>far below</td></tr>
+<tr><td>Velvet Terraces</td><td>below</td><td>below</td></tr>
+<tr><td>Civic Arcology</td><td>far below</td><td>below</td></tr>
+<tr><td>Sky Gardens</td><td>below</td><td>far below</td></tr>
+<tr><td>Streams</td><td>adequate along the streams, weak elsewhere</td><td>weak</td></tr>
+</tbody></table></div>
+<p class="small">Source: the planner summary of the third review (<code>evidence/t15v/review-3-planner-summary.md</code> in the plan record). Blind matching in round 3: Opus 5.5 High matched 19 of 24 sheets, and Sol 6.1 High matched 15 of 24. Round 2 gave 18 and 20. The planner reads this as no gain.</p>
+
+<h3>Neon Market</h3>
+<p><strong>Intent.</strong> A dense night market. Signs, blade signs, and terraces are its main street life. The kit uses magenta light.</p>
+<p><strong>What a player sees.</strong> Magenta lamps 28 m apart. The highest sign density of the six (<code>signDensity</code> 1.7). Night-market terraces (terrace density 1.15). Stacked shops, bazaar slabs, and sign towers. The fog tint is (1.14, 0.86, 1.08) in linear RGB, and the smog scale is 1.15. Signature kinds: stall, lantern, lantern-string, blade-sign, and billboard.</p>
+<p><strong>Still weak.</strong> Both reviewers name a hard edge of the district plate above a dark area in the skyline. Sol 6.1 High names identical blocks on a grid. Opus 5.5 High names magenta light from this district on the ground of Spire Core and in a far view of Foundry Docks.</p>
+
+<h3>Spire Core</h3>
+<p><strong>Intent.</strong> The tallest towers of the city. Needle crowns mark the skyline.</p>
+<p><strong>What a player sees.</strong> Ice-pale lamps 64 m apart, the widest spacing of the six. Few shops (shopfront density 0.36). Executive-lookout terraces. Towers from 700 m to 2,300 m, with needle crowns. The fog tint is (0.84, 1.02, 1.18), and the smog scale is 0.72.</p>
+<p><strong>What works.</strong> Both reviewers see the needle crowns in the grey skyline (round 3).</p>
+<p><strong>Still weak.</strong> Both reviewers rate the district below the avenue. The crowns are small in the silhouette view: the footprint is 0.0025 against a limit of 0.02 (record T15g). The play view median of the street is 0.022, below the target of 0.03 (record T15e).</p>
+
+<h3>Foundry Docks</h3>
+<p><strong>Intent.</strong> A low industrial deck of sheds, stacks, and gantries, lit sodium orange.</p>
+<p><strong>What a player sees.</strong> Sodium lamps 40 m apart. The deck top is at -320 m, the lowest of the six. Duct and water-tank rows are heavy in the detail. Stack, gantry, pipe, duct, vent, and crane are the signature kinds. The fog has the largest deck gain (0.72) and the largest smog scale (1.55).</p>
+<p><strong>What works.</strong> Both reviewers see the hazard-striped crane legs and the sodium light in the play and street views (round 3).</p>
+<p><strong>Still weak.</strong> Both reviewers rate the district far below the avenue. Both name that stacks, cranes, and plumes do not read from far, and that the district reads as offices in orange light. Both name that Civic Arcology and Foundry Docks look alike from above. The record (T12g) gives a foundry contrast ratio of 1.05 against a limit of 1.5. No later record closes this value.</p>
+
+<h3>Velvet Terraces</h3>
+<p><strong>Intent.</strong> Stepped terrace towers with balconies, rails, and lit terrace edges, lit rose.</p>
+<p><strong>What a player sees.</strong> Rose lamps 32 m apart. The highest terrace density (2.2) and the club purpose. Balcony weight is 3.0 in the detail rules, and 80 % of the balconies take a terrace light (<code>lightChance</code> 0.8). The fog tint is (1.18, 0.88, 0.96), and the smog scale is 1.05.</p>
+<p><strong>Still weak.</strong> Both reviewers name empty terrace steps and no balconies in the play view. The record (T15g) gives a balcony footprint of 0.0023 in the play view, against a limit of 0.03. Both reviewers name blank walls at the building bases (round 3).</p>
+
+<h3>Civic Arcology</h3>
+<p><strong>Intent.</strong> Large civic blocks with atriums, portals, and colonnades, lit sand-pale.</p>
+<p><strong>What a player sees.</strong> Sand-pale lamps 48 m apart. The ground deck is at 0 m. The main civic form, the arcology, is 400 m to 720 m tall. The searchlight density is the highest of the six (1.8). The awning chance is 0.8. Atrium bands, portals, colonnades, and helipads are the signature kinds. The fog tint is (1.08, 1.00, 0.90), and the smog scale is 0.82.</p>
+<p><strong>Still weak.</strong> Both reviewers name that the district has no entrance, plaza, or landmark, and that from above it looks like Foundry Docks. The notches on the civic bands come from the lens droplet layer (record T15g). That layer is an owner decision. See section j.</p>
+
+<h3>Sky Gardens</h3>
+<p><strong>Intent.</strong> Towers with gardens, tree rows, and planting on the setbacks, lit teal.</p>
+<p><strong>What a player sees.</strong> Teal lamps 36 m apart. The ground deck is at 14 m. Garden and planter weights are 2.0 each in the detail rules. Garden-edge, tree, garden-uplight, and vine rows are the signature kinds. The fog tint is (0.84, 1.12, 0.94), and the smog scale is 0.92.</p>
+<p><strong>Still weak.</strong> Both reviewers name that there is no readable planting. The play view footprint of the planting is 0.0230, against a limit of 0.035 (record T15g). The record (T15g) says that planting and balconies are still weak.</p>
+
+<h2 id="c">c. Street light</h2>
+<p>Each urban ground deck has lamps on a lot grid. The lot grid comes from the four street numbers of the deck. The lamp rules are in <code>src/world/urbanStreetLight.ts</code>. The tower shader uses the same rules in GLSL. The TypeScript twins test the GLSL rules.</p>
+
+<div class="wrap"><table>
+<thead><tr><th>Concept</th><th>Value or rule</th><th>Constant or function</th></tr></thead>
+<tbody>
+<tr><td>Lamp head height</td><td>9 m above the deck</td><td><code>URBAN_LAMP_HEIGHT_M</code></td></tr>
+<tr><td>Lamps that are off</td><td>10 % of lamp cells</td><td><code>URBAN_LAMP_OFF_SHARE</code></td></tr>
+<tr><td>Intensity of a lit lamp</td><td>1 ± 0.25</td><td><code>URBAN_LAMP_INTENSITY_SPREAD</code></td></tr>
+<tr><td>Accent colour cells</td><td>8 % of lamp cells</td><td><code>URBAN_LAMP_ACCENT_SHARE</code></td></tr>
+<tr><td>Pool peak</td><td>0.6, the level at the lamp foot</td><td><code>URBAN_LAMP_POOL_PEAK</code></td></tr>
+<tr><td>Pool core radius</td><td>0.75 times the spacing, at most 20 m</td><td><code>URBAN_LAMP_POOL_SCALE_SHARE</code>, <code>URBAN_LAMP_POOL_MAX_M</code>, <code>urbanLampPoolRadiusM</code></td></tr>
+<tr><td>Pool shape</td><td>1 / (1 + (d / r0)²)² times exp(-(d / 16 m)²)</td><td><code>urbanLampPoolTwin</code>, <code>URBAN_LAMP_TAIL_RADIUS_M</code></td></tr>
+<tr><td>Hot centre</td><td>At the pool peak, saturation falls by 50 % toward white</td><td><code>URBAN_LAMP_HOT_CENTRE_SHARE</code></td></tr>
+<tr><td>Spacing gain</td><td>(spacing / 28 m) to the power 2</td><td><code>URBAN_LAMP_REF_SPACING_M</code>, <code>URBAN_LAMP_SPACING_GAIN_POWER</code>, <code>urbanLampSpacingGainTwin</code></td></tr>
+<tr><td>Deck gain</td><td>0.077 times the spacing gain</td><td><code>URBAN_LAMP_DECK_GAIN</code></td></tr>
+<tr><td>Cell mean</td><td>Numeric mean of the pool over one lamp cell, read as a table</td><td><code>URBAN_LAMP_CELL_MEAN_KNOT_START_M</code> (24 m), <code>URBAN_LAMP_CELL_MEAN_KNOT_STEP_M</code> (4 m), <code>URBAN_LAMP_CELL_MEAN_KNOT_COUNT</code> (12)</td></tr>
+<tr><td>Wall light peak</td><td>0.4 of the deck gain</td><td><code>URBAN_LAMP_WALL_SHARE</code>, <code>URBAN_LAMP_WALL_GAIN</code></td></tr>
+<tr><td>Wall wash</td><td>0.4 times the mean of the cell mean and the lamp field 8 m in front of the wall</td><td><code>URBAN_FACADE_WASH_SHARE</code>, <code>URBAN_FACADE_PROBE_M</code>, <code>urbanFacadeWashTwin</code></td></tr>
+<tr><td>Wall wash height</td><td>Full at the foot. Falls from 18 m. Zero at 30 m.</td><td><code>URBAN_FACADE_WASH_FALL_START_M</code>, <code>URBAN_FACADE_WASH_HEIGHT_M</code></td></tr>
+<tr><td>Lit windows near the street</td><td>34 % in Neon Market and Velvet Terraces, 23 % elsewhere. The band is 27 m high.</td><td><code>URBAN_NEAR_LIT_SHARE_HOT</code>, <code>URBAN_NEAR_LIT_SHARE_OTHER</code>, <code>URBAN_NEAR_LIT_BAND_M</code></td></tr>
+<tr><td>Puddles</td><td>A mask of the deck top from noise. Mirror glint width 0.6 m, stretch 12, gain 12. Faint sky reflection gain 0.02.</td><td><code>src/render/city.ts</code> line 1559, <code>URBAN_GLINT_SIGMA_M</code>, <code>URBAN_GLINT_STRETCH</code>, <code>URBAN_GLINT_GAIN</code>, <code>URBAN_GLINT_SKY_GAIN</code></td></tr>
+<tr><td>Lamp colour</td><td>The kit lamp shade. The hue of each lamp is within 3 degrees of its table entry.</td><td><code>SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB</code> in <code>src/render/windowPalette.ts</code></td></tr>
+</tbody></table></div>
+
+<p><strong>Pool profile.</strong> Each lamp is one pool. The pool is brightest at the lamp foot. At 10.5 m the pool is 0.4 to 0.6 of its peak. Beyond 25 m it is at most 0.05 of its peak (test SL-i).</p>
+<p><strong>Deck gain rule.</strong> The deck gain is 0.077 times (spacing / 28 m) squared. A wider spacing gives each lamp more light. The file header of <code>urbanStreetLight.ts</code> still says square root. The constant <code>URBAN_LAMP_SPACING_GAIN_POWER</code> is 2. The comment at line 417 of <code>urbanStreetLight.ts</code> says that <code>src/render/city.ts</code> writes the same expression in GLSL. The constant wins.</p>
+<p><strong>Wall wash rule.</strong> The wash on a facade is 0.4 times the mean of two terms. The first term is half the cell mean. The second term is half the lamp field at 8 m in front of the wall. The wash falls with height and is zero at 30 m (test SL-p).</p>
+<p><strong>Puddles.</strong> A puddle is a mask on the deck top. The mask is 1 where a noise value is above 0.7, and 0 where it is below 0.42. Only the puddles hold the mirror highlight and the faint sky reflection. Dry asphalt does not (test SL-n checks the world position).</p>
+
+<h2 id="d">d. District detail</h2>
+<p>District detail is the street and building detail of one 640 m cell. It has signs, facade trims, roof parts, lamp posts, and parked fliers. It is drawn only in cells near the camera.</p>
+
+<p><strong>The generator.</strong> <code>deriveCellDetail(seed, cellX, cellZ, density)</code> is in <code>src/world/districtDetail.ts</code>. It is pure. It does not read the camera or the clock. The same seed, cell, and density give the same rows (test DD-a). <code>startCellDetailJob</code> runs the same work in steps, so the window can spread it over frames.</p>
+<p><strong>The rows.</strong> A row is one box. It has a centre, a size, a yaw, a kind, a district, and the id of its host building. The generator uses 49 kinds, with ids 0 to 48. Each kind is in the class street, facade, or roof. Each kind is either emissive or dark (<code>SKYRIVER_DISTRICT_DETAIL_KINDS</code>).</p>
+<p><strong>Density.</strong> Each candidate row has a rank from 0 to 1. A row is kept when its rank is below the density. Parapets and lamp posts have rank 0, so they are always kept. The rows at a lower density are a subset of the rows at a higher density (test DD-f).</p>
+<p><strong>Drops.</strong> A candidate is dropped when it hits an avenue row, a box of another building, a box of its own building, the tour route, or the tour chasm. The drops do not depend on the density. The window counts the drops by reason.</p>
+<p><strong>Row limit.</strong> At density 1, a cell has at most 3,200 rows (<code>SKYRIVER_DETAIL_CELL_ROW_LIMIT</code>). A cell above this limit throws an error (the header of <code>districtDetail.ts</code>). Test DD-j checks the limit. A cell has at most 320 lamp posts (<code>SKYRIVER_DETAIL_LAMP_POST_CAP</code>). Above the cap, the posts are chosen evenly along the list.</p>
+
+<div class="wrap"><table>
+<thead><tr><th>District</th><th>Candidates per building</th><th>Awning chance</th><th>Vent chance</th><th>Terrace light chance</th><th>Planter chance</th></tr></thead>
+<tbody>
+<tr><td>Neon Market</td><td>30 to 50</td><td>0.6</td><td>0.3</td><td>0</td><td>0</td></tr>
+<tr><td>Spire Core</td><td>24 to 40</td><td>0.5</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Foundry Docks</td><td>28 to 44</td><td>0.3</td><td>0.7</td><td>0</td><td>0</td></tr>
+<tr><td>Velvet Terraces</td><td>30 to 50</td><td>0.6</td><td>0</td><td>0.8</td><td>0.05</td></tr>
+<tr><td>Civic Arcology</td><td>24 to 40</td><td>0.8</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>Sky Gardens</td><td>26 to 42</td><td>0.4</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody></table></div>
+<p class="small">Source: <code>SKYRIVER_DISTRICT_DETAIL_RULES</code> in <code>src/world/districtDetail.ts</code>. The weights of each district are in the same table.</p>
+
+<p><strong>The cell window.</strong> The window is in <code>src/render/districtDetailWindow.ts</code>. A cell is in one of three states. Outside: no rows. Pending: in the queue. Active: rows are in the buffer. A cell becomes pending when its centre is inside the load radius of the camera, in x and z. An active cell becomes outside when its centre is beyond the drop radius. The drop radius is 1.15 times the load radius (<code>DISTRICT_DETAIL_DROP_FACTOR</code>). The nearest pending cell goes first. One update makes at most one cell active (test DW-c).</p>
+<p><strong>The stepped load.</strong> One update runs generator steps until its time budget of 3 ms is used (<code>DISTRICT_DETAIL_BUDGET_MS</code>). It always runs one step. A cell stays pending until all its steps are done. Then its rows are packed in the same call. No cell is drawn with part of its rows. A cell that does not fit stays pending. Rows that do not fit are counted, and the window does not throw (test DW-d).</p>
+
+<div class="wrap"><table>
+<thead><tr><th>Quality step</th><th>Load radius (m)</th><th>Density</th><th>Capacity (rows)</th></tr></thead>
+<tbody>
+<tr><td>low</td><td>1,000</td><td>0.25</td><td>16,000</td></tr>
+<tr><td>low-plus</td><td>1,300</td><td>0.40</td><td>38,000</td></tr>
+<tr><td>medium</td><td>1,600</td><td>0.55</td><td>48,000</td></tr>
+<tr><td>medium-high</td><td>1,900</td><td>0.70</td><td>80,000</td></tr>
+<tr><td>high-balanced</td><td>2,200</td><td>0.85</td><td>93,000</td></tr>
+<tr><td>high</td><td>2,600</td><td>1.00</td><td>120,000</td></tr>
+</tbody></table></div>
+<p class="small">Source: the step table <code>SKYRIVER_QUALITY_STEPS</code> in <code>src/main.ts</code> (fields <code>detailRadiusM</code>, <code>detailDensity</code>, <code>detailCapacity</code>).</p>
+
+<p><strong>The one mesh.</strong> All detail rows are drawn by one instanced mesh, named <code>skyriver.city.districtDetail</code>. It uses one draw call, in the opaque stage. Its capacity is 120,000 rows at most (<code>SKYRIVER_DETAIL_MAX_CAPACITY</code>). It has its own geometry, its own instance buffers, and its own shader material (<code>src/render/districtDetailMesh.ts</code>, line 739). It reads the avenue sign atlas through one sampler. Source: <code>src/render/districtDetailMesh.ts</code>.</p>
+
+<h2 id="e">e. District air and street glow</h2>
+<p><strong>District air.</strong> The air of a district has four values: the fog tint, the deck gain of the fog, the smog scale, and the height of the ground deck. The air is in <code>src/world/districtAir.ts</code>. The renderer reads the air at the camera each frame. The air of the districts blends with continuous weights. A step at a border is at most 2 % of the range (test DA-c).</p>
+<p>The weight of the district air is 0 within 500 m of the avenue route. It is 1 beyond 1,100 m (<code>DISTRICT_AIR_AVENUE_NEAR_M</code>, <code>DISTRICT_AIR_URBAN_FAR_M</code>). The camera air eases toward its target over 1.5 s (<code>DISTRICT_AIR_EASE_TIME_S</code>).</p>
+<p>The fog chroma keeps the hue of the kit tint. Its saturation is 2.5 times the kit saturation, capped at 0.55 (<code>SKYRIVER_DISTRICT_AIR_TINT_STRENGTH</code>, <code>DISTRICT_FOG_SATURATION_CAP</code>; test DA-i). The deck gain is the kit value divided by 0.45 (<code>DISTRICT_AIR_AVENUE_DECK_GAIN</code>). It is clamped to 0.6 to 1.6 (<code>DISTRICT_AIR_GAIN_MIN</code>, <code>DISTRICT_AIR_GAIN_MAX</code>).</p>
+<p>The smog scale has a base value. The base value is capped at 1.2 (<code>DISTRICT_SMOG_BASE_CAP</code>) and applies at every height. The part above the cap fades out from 250 m to 500 m above the deck (<code>DISTRICT_SMOG_FULL_M</code>, <code>DISTRICT_SMOG_ZERO_M</code>).</p>
+<p>The analytic fog and the volume fog both take the district air (test DA-k). The record (T5f) says that at the High tier the volume pass owns the haze. The far haze hue at High is 5.0 to 28.0 degrees from its district target (record T5f).</p>
+
+<p><strong>Street glow.</strong> The street glow is in <code>src/render/streetGlow.ts</code>. Its values are in <code>src/render/streetGlowData.ts</code>. It draws one additive box for each urban ground deck. Each box is 110 m high above the deck (<code>STREET_GLOW_HEIGHT_M</code>). The box fades in from 60 m to 300 m from the camera (<code>STREET_GLOW_NEAR_START_M</code>, <code>STREET_GLOW_NEAR_FULL_M</code>), and its edges fade over 80 m (<code>STREET_GLOW_EDGE_FADE_M</code>). The glow has one draw call. Each box takes the lamp colour of its district (test SG-b). The record (T12g) counts 1,322 deck boxes.</p>
+
+<h2 id="f">f. Traffic streams</h2>
+<p>The traffic streams are far flying cars. They are presentation only. They run along the district arteries. The arteries are in <code>src/world/arteryLayout.ts</code>. The renderer is <code>src/render/arteryStreams.ts</code>. No simulation module imports either file.</p>
+
+<p><strong>Arteries.</strong> An artery is a straight run along a street line. The street lines are the macro cell boundaries, so each line is a multiple of 640 m. Four city lines cross the whole grid, at x and z of ±3,200 m. A line is cut where it passes within 700 m of the avenue (<code>ARTERY_CANYON_CLEAR_M</code>). Pieces under 300 m are dropped (<code>ARTERY_MIN_LENGTH_M</code>). The usable sky length must be 80 km to 120 km (<code>ARTERY_USABLE_MIN_KM</code>, <code>ARTERY_USABLE_MAX_KM</code>). The record (T8c) reports 17 kept arteries and 140.8 km in total.</p>
+
+<p><strong>Levels.</strong> Each artery has a street ribbon and up to three sky layers.</p>
+<ul>
+<li><strong>Street ribbon.</strong> It flies 70 m above the deck (<code>ARTERY_STREET_BASE_ALT_M</code>). It has six lanes at -45, -31, -17, +17, +31, and +45 m from the centre line (<code>ARTERY_RIBBON_LATERALS_M</code>). Both directions fly on it.</li>
+<li><strong>Sky base.</strong> It is the 90th percentile of the roof heights within 120 m of the artery, over 800 m of its length, plus 80 m (<code>ARTERY_ROOF_QUANTILE</code>, <code>ARTERY_ROOF_RADIUS_M</code>, <code>ARTERY_ROOF_WINDOW_M</code>, <code>ARTERY_SKY_ROOF_ALT_M</code>). It is held between 260 m and 1,100 m above the deck (<code>ARTERY_SKY_MIN_M</code>, <code>ARTERY_SKY_MAX_M</code>).</li>
+<li><strong>Sky layers.</strong> The lower layer is at the sky base. The upper layer is 30 m above it (<code>ARTERY_SKY_LAYER_STEP_M</code>). The top layer is 60 m above the upper layer (<code>ARTERY_SKY_TOP_STEP_M</code>).</li>
+<li><strong>Lane bundles.</strong> Each sky layer has five lanes, at -28, -14, 0, +14, and +28 m (<code>ARTERY_SKY_LANE_LATERALS_M</code>). Each lane is 2.5 m higher than the one before (<code>ARTERY_SKY_LANE_STEP_M</code>).</li>
+<li><strong>Direction.</strong> A sky layer flies one way only. The lower and top layers fly -1. The upper layer flies +1 (<code>arteryLayerFlight</code>).</li>
+</ul>
+
+<p><strong>Cars.</strong> The car table holds 120,000 cars (<code>ARTERY_CAR_TOTAL</code>). 15 % fly on the street (<code>ARTERY_STREET_CAR_SHARE</code>). The sky cars split 40 % lower, 40 % upper, and 20 % top (<code>ARTERY_SKY_LOWER_SHARE</code>, <code>ARTERY_SKY_UPPER_SHARE</code>, <code>ARTERY_SKY_TOP_SHARE</code>). In a lane with at least 20 cars, at least 98 % of the neighbour pairs are at least 14 m apart at the start (<code>ARTERY_LANE_SPACING_MIN_M</code>, test AR-p).</p>
+
+<p><strong>Head and tail lights.</strong> A car that flies toward the camera shows warm-white head lights. A car that flies away shows red tail lights. The tail colour is 1.0, 0.06, 0.03 in linear RGB (<code>ARTERY_TAIL_RGB</code>). The share of each colour is a smooth function of the facing (<code>arteryHeadShare</code>). Beacons are on some cars. Amber is on 6.5 % of the cars, and cyan is on 3 % (<code>ARTERY_AMBER_SEED_MAX</code>, <code>ARTERY_CYAN_SEED_MAX</code>).</p>
+
+<p><strong>Three vehicle forms.</strong> The form of a car depends on its size on the screen.</p>
+<ul>
+<li><strong>Far.</strong> One light with a short trail. Used when the pair of lights is under 1.5 px.</li>
+<li><strong>Middle.</strong> Two lights side by side, across the travel direction. Used when the pair is 1.5 px to 3 px (<code>ARTERY_PAIR_PX</code>).</li>
+<li><strong>Near.</strong> A dark body with a head pair at the front and a tail pair at the back. The body is 6 px to 12 px on the screen (<code>ARTERY_BODY_PX</code>). Body sizes are 4 m (small), 7 m (van), and 14 m (hauler) (<code>ARTERY_BODY_SMALL_M</code>, <code>ARTERY_BODY_VAN_M</code>, <code>ARTERY_BODY_HAULER_M</code>). The hauler share is 4 %, and the van share is 40 %.</li>
+</ul>
+
+<p><strong>Fades.</strong> A car nearer than 30 m is not drawn. It fades in from 30 m to 60 m (<code>ARTERY_NEAR_FADE_M</code>). At each end of an artery, the level fades over 400 m (<code>ARTERY_END_FADE_M</code>). The far level is 1 near the camera. It falls to 0.35 between 3 km and 6 km (<code>ARTERY_FAR_KNEE_M</code>, <code>ARTERY_FAR_FLOOR</code>). It falls to 0 between 9 km and 14 km (<code>ARTERY_FAR_END_M</code>).</p>
+
+<p><strong>Rules that limit glare.</strong></p>
+<ul>
+<li>The stream gain is 0.20 (<code>ARTERY_STREAM_GAIN</code>).</li>
+<li>A light that the minimum size rule enlarges keeps at least 0.25 of its level (<code>ARTERY_SIZE_LEVEL_FLOOR</code>).</li>
+<li>The size rule applies only when the camera looks along the travel direction (<code>ARTERY_ALONG_BAND</code>, 0.80 to 0.97).</li>
+<li>The core of a light is at least 1.5 px wide on the screen (<code>ARTERY_CORE_MIN_PX</code>). The minimum rises to 2.2 px as the camera rises from 300 m to 700 m above the light (<code>ARTERY_HIGH_MIN_PX</code>, <code>ARTERY_HIGH_ABOVE_M</code>).</li>
+</ul>
+
+<p><strong>Sprites by quality step.</strong> The number of sprites that are drawn is the <code>arterySprites</code> field of the step. It is 12,000 (low), 20,000 (low-plus), 36,000 (medium), 60,000 (medium-high), 90,000 (high-balanced), and 120,000 (high). A change of step fades over 0.6 s (<code>ARTERY_STREAM_FADE_S</code>). The streams use two draw calls: the light mesh and the body mesh (test AR-ai).</p>
+<p><strong>No collision.</strong> The streams have no collision and no evasion. The fades keep every car away from the player. See section j.</p>
+
+<h2 id="g">g. Quality ladder</h2>
+<p>The quality ladder is in <code>src/main.ts</code>. It has six steps. Each step sets the pixel ratio, the car and sprite counts, the detail window, and the stream count. The table gives every field of each step.</p>
+
+<div class="wrap"><table>
+<thead><tr><th>Field</th><th>low</th><th>low-plus</th><th>medium</th><th>medium-high</th><th>high-balanced</th><th>high</th></tr></thead>
+<tbody>
+<tr><td>stepIndex</td><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr>
+<tr><td>tier</td><td>Low</td><td>Low</td><td>Medium</td><td>Medium</td><td>High</td><td>High</td></tr>
+<tr><td>dpr</td><td>0.75</td><td>0.85</td><td>1.00</td><td>1.00</td><td>1.10</td><td>1.25</td></tr>
+<tr><td>cars</td><td>600</td><td>900</td><td>1,200</td><td>1,500</td><td>1,800</td><td>2,400</td></tr>
+<tr><td>thrusterBudget</td><td>500</td><td>750</td><td>1,200</td><td>1,500</td><td>1,800</td><td>2,400</td></tr>
+<tr><td>impostors</td><td>60,000</td><td>75,000</td><td>90,000</td><td>100,000</td><td>106,000</td><td>106,000</td></tr>
+<tr><td>totalImpostors</td><td>60,000</td><td>75,000</td><td>90,000</td><td>100,000</td><td>106,000</td><td>106,000</td></tr>
+<tr><td>tourImpostors</td><td>5,000</td><td>7,500</td><td>10,000</td><td>14,000</td><td>17,600</td><td>17,600</td></tr>
+<tr><td>arterySprites</td><td>12,000</td><td>20,000</td><td>36,000</td><td>60,000</td><td>90,000</td><td>120,000</td></tr>
+<tr><td>dofMode</td><td>off</td><td>off</td><td>off</td><td>off</td><td>off</td><td>fused</td></tr>
+<tr><td>detailRadiusM</td><td>1,000</td><td>1,300</td><td>1,600</td><td>1,900</td><td>2,200</td><td>2,600</td></tr>
+<tr><td>detailDensity</td><td>0.25</td><td>0.40</td><td>0.55</td><td>0.70</td><td>0.85</td><td>1.00</td></tr>
+<tr><td>detailCapacity</td><td>16,000</td><td>38,000</td><td>48,000</td><td>80,000</td><td>93,000</td><td>120,000</td></tr>
+<tr><td>rainStreaks</td><td>true</td><td>true</td><td>true</td><td>true</td><td>true</td><td>true</td></tr>
+</tbody></table></div>
+<p class="small">Source: <code>SKYRIVER_QUALITY_STEPS</code> in <code>src/main.ts</code>. The table scrolls inside its box on a narrow screen. The page does not scroll sideways. The plan record gave start values for the detail fields. The source values are the ones in this table.</p>
+
+<p><strong>Frame budget.</strong> The budget is 16.67 ms (1000 / 60, <code>SKYRIVER_FRAME_BUDGET_MS</code>). It is the same on every display. The ladder does not use the display refresh rate. A 120 Hz display gets the same budget (tests L-a to L-f).</p>
+
+<p><strong>When a step goes down.</strong> The ladder looks at a window of 2 s (<code>TIER_WINDOW_MS</code>). It needs at least 16 frames in the window. It steps down one step when any of these is true:</p>
+<ul>
+<li>The average frame time is above 18 ms.</li>
+<li>The 95th percentile frame time is above 19.17 ms (1.15 times the budget).</li>
+<li>The 99th percentile frame time is above 45 ms.</li>
+<li>The 95th percentile CPU time is above 13.33 ms (0.80 times the budget).</li>
+</ul>
+<p>After a step change, the ladder waits 3 s before it judges again (<code>TIER_COOLDOWN_MS</code>).</p>
+
+<p><strong>When a step goes up.</strong> The ladder steps up one step when the window is clearly below the budget. The window must hold for 4 s (<code>TIER_UPGRADE_SUSTAIN_MS</code>). The limits are a 95th percentile frame time of 17.17 ms or less (1.03 times the budget), a 99th percentile of 18.67 ms or less (1.12 times), and a 95th percentile CPU time of 9.17 ms or less (0.55 times).</p>
+
+<p><strong>Start step.</strong> The Low tier starts at step 0. The Medium tier starts at step 2. The High tier starts at step 5 (<code>createSkyriverTierManager</code>). Without a URL option, the tier comes from the device. A coarse pointer with no fine pointer gives Low. Device memory of 4 GB or less gives Low. Four logical processors or fewer give Low. Other devices give High (<code>detectDeviceTier</code>).</p>
+
+<p><strong>Pin a tier.</strong> <code>?tier=low</code>, <code>?tier=medium</code>, or <code>?tier=high</code> pins the tier. A pinned tier turns the ladder off (<code>pin</code>, <code>main.ts</code>). Other values of <code>tier</code> do not pin anything.</p>
+
+<h2 id="h">h. How to look at the city</h2>
+<p>Open the game with the URL options below. The options are read in <code>src/main.ts</code> unless a source is named.</p>
+
+<div class="wrap"><table>
+<thead><tr><th>Option</th><th>Values</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td><code>mode</code></td><td><code>freefly</code></td><td>Starts free flight. Without it, the game starts on autopilot.</td></tr>
+<tr><td><code>spawn</code></td><td><code>x,y,z,yawDeg</code></td><td>Starts the craft at this pose. It needs <code>mode=freefly</code>. The values are metres and degrees. Yaw 0 points along +Z. A bad value stops the boot with a <code>SKYRIVER_SPAWN_*</code> error. A point inside a solid gives <code>SKYRIVER_SPAWN_INSIDE_SOLID</code>. Parser: <code>src/world/spawnParam.ts</code>.</td></tr>
+<tr><td><code>tier</code></td><td><code>low</code>, <code>medium</code>, <code>high</code></td><td>Pins the quality tier (section g).</td></tr>
+<tr><td><code>framebar</code></td><td><code>0</code></td><td>Hides the frame bar in flight. The bar still shows when the game is paused or the debug line is on.</td></tr>
+<tr><td><code>debug</code></td><td><code>1</code></td><td>Shows the debug line with the tier, the frame rate, and the draw calls. F3 and the Backquote key also show it.</td></tr>
+<tr><td><code>controls</code></td><td><code>controller</code>, <code>touch</code>, <code>legacy</code>, <code>mouse</code>, <code>keyboard</code></td><td>Sets the control preset. <code>keyboard</code> means <code>legacy</code>.</td></tr>
+<tr><td><code>impostors</code></td><td>0 to 120,000</td><td>Sets the impostor count, within this range.</td></tr>
+<tr><td><code>bloom</code>, <code>depthfade</code>, <code>contact</code>, <code>murk</code>, <code>interiors</code>, <code>trails</code>, <code>district</code></td><td><code>0</code></td><td>Turns one visual layer off for a check. Each one is a separate call in <code>src/main.ts</code> (lines 2669 to 2676).</td></tr>
+<tr><td><code>farcity</code></td><td><code>geometry</code></td><td>Sets the far city mode to geometry.</td></tr>
+<tr><td><code>chain</code></td><td><code>r23-staged</code>, <code>legacy-five</code>, <code>three-only</code></td><td>Sets the presentation chain.</td></tr>
+<tr><td><code>dof</code></td><td><code>fused</code>, <code>fused-medium</code>, <code>half</code>, <code>off</code></td><td>Sets the depth of field mode.</td></tr>
+<tr><td><code>fx</code></td><td><code>off</code>, <code>all</code>, <code>combo</code>, <code>grain</code>, <code>anamorphic</code>, <code>chromatic</code>, <code>vignette</code>, <code>raindrops</code></td><td>Sets the post effects. <code>raindrops</code> turns on the lens droplet layer. Every value without <code>raindrops</code> or <code>all</code> turns it off.</td></tr>
+<tr><td><code>frametime</code></td><td><code>1</code></td><td>Turns on the frame timeline (<code>src/diagnostics/frameTimeline.ts</code>).</td></tr>
+<tr><td><code>evasionEvidence</code></td><td><code>head-on</code>, <code>crossing</code>, <code>overtake</code></td><td>Starts a fixed traffic test that pauses at 150 ticks (<code>README.md</code>).</td></tr>
+</tbody></table></div>
+
+<p><strong>Examples.</strong></p>
+<ul>
+<li>Fly over Neon Market: <code>?mode=freefly&amp;spawn=-9560,120,-9625,0</code>. This is the start point of the <code>street-neon-market</code> stop in <code>tools/render-evidence/city-tour.default.json</code>.</li>
+<li>Hold the High tier and hide the frame bar: <code>?mode=freefly&amp;spawn=-9560,120,-9625,0&amp;tier=high&amp;framebar=0</code>.</li>
+</ul>
+
+<p><strong>The HUD.</strong> The frame bar is in <code>src/ui/hud.ts</code>. It shows three lines.</p>
+<ul>
+<li>The frame number, with the pause, step back, and step buttons. <kbd>P</kbd> pauses.</li>
+<li>The camera pose.</li>
+<li>The spawn line. It has the same format as the <code>spawn</code> option, for example <code>spawn -9560.0,120.0,-9625.0,0</code>. Positions have one decimal. Yaw is in whole degrees.</li>
+</ul>
+<p>The <strong>Copy link</strong> button copies a free-flight URL that starts at the spawn line. It keeps the other query values, such as the tier. It sets <code>mode=freefly</code> and <code>spawn</code>, and it drops any hash (test FB-f). The touch preset hides the frame bar in flight (test FB-g).</p>
+<p><strong>Not in the source.</strong> The plan describes a <code>?detailRadius=</code> debug value for a pop check. The source does not read it. The pop check is open (section j).</p>
+
+<h2 id="i">i. How to check a change</h2>
+<p>Run the checks in this order. Each check proves a different thing. A failed check stops the next check. Read the exit code of each command.</p>
+
+<ol>
+<li><strong>Typecheck.</strong> Run <code>npm run typecheck</code>. It runs <code>tsc --noEmit</code>. It proves that the types agree. Expect exit code 0.</li>
+<li><strong>Targeted tests.</strong> Run the test files of the work. Each file is listed in the group table below. Example:
+<code>npm test -- tests/urbanStreetLight.test.ts tests/districtDetail.test.ts tests/districtDetailWindow.test.ts tests/arteryLayout.test.ts tests/qualityLadder.test.ts tests/spawnParam.test.ts tests/hud.test.ts</code>. Most test titles start with their ID, for example <code>SL-a</code>.</li>
+<li><strong>Full suite.</strong> Run <code>npm test</code>. It runs every test file. At commit 2844c311, the suite had 2,540 tests in 156 files and took 106 minutes in the record run (record T10r). Failing files are listed in section j. The plan splits the suite into 8 shards, with <code>npx vitest run --shard=i/8</code>.</li>
+<li><strong>Identity.</strong> Only for a simulation source change. Run <code>npx vite-node tests/generate-identity.ts</code>. It rewrites <code>src/sim/module-manifest.ts</code>. The README describes the D3 identity procedure.</li>
+<li><strong>Sealed snapshots.</strong> Regenerate the two snapshots. Run <code>node tools/generate-city-snapshot.cjs --runtime node --out src/data/node</code>. For the browser runtime, run the same command with <code>--runtime browser --out src/data/browser</code>. The browser runtime needs Playwright. Set <code>PLAYWRIGHT_MODULE</code> to its path. Then run each command again with <code>--check</code>. Exit code 0 means the saved data matches the source. Exit code 1 means a check failed. The message starts with <code>GENERATE_CITY_SNAPSHOT:check-failed:</code>.</li>
+<li><strong>Build.</strong> Run <code>npm run build</code>. It runs <code>tsc</code> and then <code>vite build</code>. It writes the <code>dist</code> folder. For a check, build in a copy. Do not replace the <code>dist</code> folder of a running preview.</li>
+<li><strong>Pictures.</strong> Serve a build with <code>node node_modules/vite/bin/vite.js preview --port 4321 --strictPort</code>. Then run <code>node tools/render-evidence/city-views.cjs --url http://localhost:4321 --views tools/render-evidence/city-views.default.json --out &lt;dir&gt; --tier high --tick &lt;N&gt;</code>. Add the review views file (<code>city-views.review.json</code>) for the review set. The default file has 58 views and the review file has 11. Use the same <code>--tick</code> for two runs that must match. Exit codes: 1 is a failed view or a page error. 2 is a usage error. 3 is a bad views file.</li>
+<li><strong>Camera check.</strong> Run <code>node_modules/.bin/vite-node tools/render-evidence/check-view-cameras.ts</code>. It checks that each view camera is at least 0.5 m away from every solid. Exit code 0 means every camera passes. Exit code 1 means one camera is too close. Exit code 2 is a usage error or a bad views file.</li>
+<li><strong>Frame tour.</strong> Run <code>node tools/render-evidence/city-tour.cjs --url http://localhost:4401/ --stops tools/render-evidence/city-tour.default.json --out &lt;dir&gt; --tier auto --seconds 20 --warmup 8</code>. It measures the frame time of each stop, with the native animation loop. A stop is valid when it has no shield contact. A district stop also needs at least 80 % of its samples in that district. Exit code 0 means every stop is valid. Exit code 4 means at least one stop is invalid. The files are written in both cases.</li>
+</ol>
+
+<h3>Test groups</h3>
+<p>The test IDs are in the titles of the test files. Some IDs appear in two titles: AR-x, DD-c, DD-d, DD-m, DW-g, FB-f, SL-k, SP-f, and ST-a.</p>
+<div class="wrap"><table>
+<thead><tr><th>Subject</th><th>File</th><th>IDs</th><th>What the group proves</th></tr></thead>
+<tbody>
+<tr><td>Street light</td><td><code>tests/urbanStreetLight.test.ts</code></td><td>SL-a to SL-q</td><td>Lamp rules, lamp hash, pool shape, puddle gate, wall wash, shader text.</td></tr>
+<tr><td>Lamp palette</td><td><code>tests/urbanDistrictPalette.test.ts</code></td><td>P-a to P-e</td><td>District ids in the renderer and the palette rows.</td></tr>
+<tr><td>Urban masses</td><td><code>tests/urbanMasses.test.ts</code></td><td>T-a to T-g</td><td>Same masses for one seed. The avenue is unchanged. Urban rows are appended. Collision holds.</td></tr>
+<tr><td>District kit</td><td><code>tests/districtKit.test.ts</code></td><td>K-a to K-f, K-h</td><td>Six kits, the validator, and the differences between the districts.</td></tr>
+<tr><td>District massing</td><td><code>tests/districtMassing.test.ts</code></td><td>M-a to M-g</td><td>Shape differences, forms, heights, and box counts.</td></tr>
+<tr><td>District detail</td><td><code>tests/districtDetail.test.ts</code></td><td>DD-a to DD-ak (no DD-o)</td><td>Determinism, hosts, rows, drops, density subsets, signatures, row limit, lamp posts, sign and roof parts, canopy and plume shaders.</td></tr>
+<tr><td>Detail signs</td><td><code>tests/districtDetailSigns.test.ts</code></td><td>DS-a to DS-f</td><td>Atlas cells, dark sign share, reading direction, civic sign view.</td></tr>
+<tr><td>Detail window</td><td><code>tests/districtDetailWindow.test.ts</code></td><td>DW-a to DW-n</td><td>Load and drop radius, one cell per update, overflow, time budget, city-wide fill (DW-j). <code>DW-g</code> is in two titles.</td></tr>
+<tr><td>District air</td><td><code>tests/districtAir.test.ts</code></td><td>DA-a to DA-m</td><td>Blend, continuity, ease, fog chroma, deck gain, smog.</td></tr>
+<tr><td>Street glow</td><td><code>tests/streetGlow.test.ts</code></td><td>SG-a to SG-d</td><td>One box per deck, lamp colour, weight, path integral.</td></tr>
+<tr><td>Arteries and streams</td><td><code>tests/arteryLayout.test.ts</code></td><td>AR-a to AR-al, ST-a</td><td>Layout, spacing, direction, forms, glare, fades, two draw calls (AR-ai), prefix thinning.</td></tr>
+<tr><td>Stream composition</td><td><code>tests/trafficStepComposition.test.ts</code></td><td>ST-a to ST-f</td><td>Step counts, forecast unchanged, fade between steps.</td></tr>
+<tr><td>Sandbox scenery</td><td><code>tests/sandboxScenery.test.ts</code></td><td>SB-a to SB-d</td><td>Scenery with no collision stays outside the reachable region.</td></tr>
+<tr><td>Quality ladder</td><td><code>tests/qualityLadder.test.ts</code></td><td>L-a to L-f</td><td>The 60 fps budget on 60 Hz and 120 Hz displays, and the step rules.</td></tr>
+<tr><td>Spawn</td><td><code>tests/spawnParam.test.ts</code></td><td>SP-a to SP-h</td><td>Spawn parsing, bounds, grid, and session bytes.</td></tr>
+<tr><td>HUD</td><td><code>tests/hud.test.ts</code></td><td>FB-a to FB-g</td><td>Frame bar, spawn line, Copy link, touch preset.</td></tr>
+<tr><td>Traffic update</td><td><code>tests/trafficUpdateEquivalence.test.ts</code></td><td>one fixture test</td><td>The traffic output is bit-exact. The fixture hash is <code>61396cf3…</code>, recorded at 236d272c.</td></tr>
+</tbody></table></div>
+
+<h3>Shader text pins</h3>
+<p>Some tests pin the text of the city shaders. The pin is a SHA-256 value of the shader template. The main pin files are:</p>
+<ul>
+<li><code>tests/buildingNameShaderHistory.test.ts</code>: the vertex and fragment templates of the tower shader.</li>
+<li><code>tests/cityLifeShaderHistory.test.ts</code>: the tower fragment and the trim templates.</li>
+<li><code>tests/frameEdgeShaderHistory.test.ts</code>: the tower fragment.</li>
+<li><code>tests/r29Palette.test.ts</code>: the palette keys.</li>
+<li><code>tests/r30Lamps.test.ts</code>: the lamp shader text.</li>
+<li><code>tests/fixtureLightShader.test.ts</code>: the fixture light text.</li>
+</ul>
+<p><strong>Record a moved pin.</strong> Change the pinned value to the new hash. Keep the old value in the comment above the pin. Name the commit or task and the template that moved. The file <code>tests/buildingNameShaderHistory.test.ts</code> uses this form. Each line starts with the commit or the task, then says "Superseded towerFragment:" and the old hash.</p>
+
+<h2 id="j">j. Known gaps</h2>
+<p>These items are open. Each item is a plain statement. Each item names its source.</p>
+<ol>
+<li>The lens droplet layer shows green rings over every picture. It also puts notches on the civic bands. The owner decides whether it stays. The layer is turned off by <code>fx</code> without <code>raindrops</code> (record T15g and round 3).</li>
+<li>The volume fog shows fine jitter stripes on far ground in skyline-neon-market. The avenue shares this effect. No change is made without the owner (record T15e).</li>
+<li>Planting in Sky Gardens is weak. Both reviewers name it (round 3).</li>
+<li>Balconies in Velvet Terraces are weak. Both reviewers name the empty steps and the missing balconies (round 3).</li>
+<li>Civic Arcology and Foundry Docks look alike from above. Both reviewers name it (round 3).</li>
+<li>The district plate has a hard edge above a dark area. Both reviewers name it in the skyline of Neon Market and Velvet Terraces (round 3). The record (T15a) adds a retaining wall on the side faces, but the reviewers still name the edge.</li>
+<li>Some building bases still have blank walls. Both reviewers name them (round 3).</li>
+<li>The streams are weak from high above. The city-high footprint is 0.0087 in the record (T15c) against a limit of 0.015, and 0.0117 in the record (T15d). The reviewers rate the streams weak elsewhere (round 3).</li>
+<li>The 60 Hz margin holds at four of five measured stops at the High tier, on a loaded machine. The final tour (T16) measured the frame time without the display limit on an Apple M5 Max, with other work on the machine in 44 of 45 runs. The 95th percentile at the High tier is 18.1 ms at the default avenue start (1.4 ms above 16.67 ms), 15.0 ms at play-sky-gardens, 10.8 ms at play-neon-market, 10.4 ms at streams-near-spire-core, and 10.5 ms at city-overview-high. The Low tier costs 43 % to 53 % of the High tier at these stops. An idle machine is not measured.</li>
+<li>The quality ladder does not come to rest. In the final tour (T16) the free ladder changed its step more than one time after the first 5 s at 12 of 16 stops, and it moved down and up again at some stops (for example high-balanced, medium-high, high-balanced, high at avenue-street-overview). The cause is in the ladder rules: a step up after a quiet time does not remember that the higher step failed.</li>
+<li>With a pinned tier, some stops go below 60 fps on the loaded machine (T16). The share of frames slower than 16.67 ms in the median run is 10.4 % at the default avenue start at the High tier, 9.5 % at play-sky-gardens, and 4.7 % at play-civic-arcology. At the Low tier every stop is at or below 0.9 %.</li>
+<li>The frame cost on a weaker machine is not measured. The plan rules out a phone test in this work.</li>
+<li>Some tests fail before and after this work. At commit 2844c311, 407 tests in 28 files also failed at the baseline 9bab0b75. Of the 130 new failures, 85 pass after the T10a change (record T10r and T10a). The open files are <code>tests/cityAttachmentBinding.test.ts</code> (41 tests), <code>tests/d3LegacyInputMigration.test.ts</code> (3 tests), <code>tests/r40GraphOracle.test.ts</code> (one real fault, open), and <code>tests/r29Palette.test.ts</code> (2 tests, which also fail at HEAD in the record T12i). The eight r29 shader hash keys are not recorded (record T10a). The record names 43 tests in 2 files that fail on load, behind the attachment gate, and does not name the files.</li>
+<li>The draw call estimate does not count the new meshes. <code>skyriverDrawCallEstimate</code> in <code>src/render/scene.ts</code> counts the city, the atmosphere, the traffic budget, and the smog. It does not count the detail mesh, the street glow, or the two stream meshes. The record (T15f) gives 34 draw calls at High against a ceiling of 32.</li>
+<li>The streams have no collision. This is by design. Their fades keep them away from the player.</li>
+<li>The start time is slow. The final tour (T16) gives 41.1 s to 42.4 s from navigation to the first frame, at the High tier and at the Low tier. About 33 s of that is the stage "Warming the first frame". An earlier record (T11r) gave 29 s to 33 s at a load of 5. The sealed snapshot is not used under <code>vite preview</code>, because the server sends a gzip header that the loader rejects (<code>src/render/citySnapshotLoader.ts</code>).</li>
+<li>The traffic update is the largest CPU cost. In the CPU profile of the final tour (T16, High tier, play-sky-gardens), three functions of <code>src/render/trafficStreams.ts</code> and <code>src/render/traffic.ts</code> take 9.8 %, 9.0 % and 7.9 % of the busy time. The cost of the new detail, glow and stream meshes is inside the noise of the measure (differences from -0.27 ms to +0.73 ms with a noise of about 1 ms).</li>
+<li>The lamp-pool shape still reads as soft discs in civic and sky-gardens (round 3, Sol 6.1 High).</li>
+<li>Far window grids alias to noise (round 3, both reviewers).</li>
+<li>The record T12h polish list is not closed for the bay tones and the lantern strings in a street view (records T12h and T12i).</li>
+<li>Named by one reviewer only, in round 3: a flat navy plate in play-neon-market, dashed edge trims on the velvet street, a radial fan in streams-along-spire-core, and diagonal white strips on a foundry facade.</li>
+<li>The pop check of the detail window (the load radius against 1.25 times the load radius) is not in the record. The plan names a <code>?detailRadius=</code> option for it, and the source does not read that option.</li>
+<li>The record has no completion entry for the plan task T8a (street traffic webs along the grid streets). The far streams of section f take its place.</li>
+<li>The art rounds stopped after round 3. The owner decides the next step (record, 2026-11-16).</li>
+<li>Machine-local paths are in some tools. <code>tools/generate-city-snapshot.cjs</code> uses a fixed default Playwright path. <code>tools/render-evidence/mesh-toggle-cost.cjs</code> has a machine path. Three older tools have the same problem (record T2e). The owner must replace them.</li>
+<li>The game README names <code>tools/record-render-source-rebind.cjs</code>. The file is not in the repository at this commit.</li>
+<li>The README link to <code>../LICENSE.md</code> is broken from this folder. The licence file is one level up.</li>
+</ol>
+
+<p class="small">Sources for this document: the source files named in each section, the tests named in section i, and the plan record of the full-city work. The plan record is kept outside the tracked files. Round 3 is the third independent art review, dated 2026-11-16.</p>
+
+</body></html>

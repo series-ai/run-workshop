@@ -43,6 +43,25 @@ Edge aim fits the existing turn-rate simulation. It also permits use of the HUD 
 
 `?mode=freefly&spawn=x,y,z,yawDeg` starts the craft at a chosen point. Values are metres, and yaw is degrees. Yaw 0 points along +Z, and positive yaw turns toward +X. The craft starts level. A bad value stops the boot with a `SKYRIVER_SPAWN_*` error. `?spawn=` without `mode=freefly` is an error. The parser is `src/world/spawnParam.ts`. A point inside a solid is refused with `SKYRIVER_SPAWN_INSIDE_SOLID`.
 
+## Full city
+
+The city has six districts on a 640 m macro-cell grid. Each district has its
+own ground deck, lamp colour, street detail, district air, and traffic streams.
+Street detail is drawn only near the camera. It is smaller on Medium and Low.
+
+To fly in a district, open the game with a free-flight start pose:
+
+```
+?mode=freefly&spawn=-9560,120,-9625,0
+```
+
+That point is over Neon Market, 120 m up, facing +Z. Add `framebar=0` to hide
+the frame bar, or `tier=high` to pin the quality tier. The traffic streams are
+presentation only. They have no collision.
+
+Details, URL options, check commands, and open items are in
+[docs/city-districts.html](docs/city-districts.html).
+
 ## Orientation & target device
 
 Landscape. Performance targets: desktop 60 fps; Galaxy S23 WebView ≥ 45 fps

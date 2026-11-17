@@ -93,6 +93,55 @@ corrected list holds 1,328, of which 1,106 are occlusion support changes.
   disagreed usefully: GLM found a 3.15 s repeating fade the first audit missed
   and refuted a wrong number I had already reported to the operator.
 
+## Full city (2026-11-16)
+
+The full-city work turns the avenue-only city into a city of six districts on a grid of 640 m macro cells. The design, the checks, and the open items are in [city-districts.html](city-districts.html).
+
+- Six district kits in `src/world/districtField.ts`. Each kit sets the parcels, the building forms, the ground deck, the lamp colour, the street rules, and the air. The urban buildings are an append-only family that the avenue does not read.
+- Street light: a neutral street surface, lamp pools with a Gaussian tail, lamp posts at the lamp positions, a wall wash, and puddles that hold the mirror highlight.
+- District detail: 49 kinds of street, facade, and roof rows. A pure generator makes the rows for each 640 m cell. One instanced mesh draws them in a cell window. The window spends at most 3 ms of generator work per update.
+- District air: fog tint, deck gain, and smog scale blend across the districts. The volume fog takes the same air.
+- Street glow: one additive box per urban ground deck, in one draw call.
+- Far traffic streams: 120,000 cars on the arteries, with lane bundles, head and tail lights, three vehicle forms, and near, end, and far fades. The streams have no collision. The record counts 17 kept arteries.
+- Quality ladder: six steps. Each step sets the detail radius, density, and capacity, and the sprite counts. Automatic quality steps down when a frame goes over the 60 fps budget on every display. `?tier=` pins a tier.
+- Free flight at a chosen pose with `?mode=freefly&spawn=x,y,z,yawDeg`. The frame bar shows the pose, and Copy link copies a URL that starts there. `framebar=0` hides the frame bar.
+
+**Verification.** Each commit passed an independent code review by two reviewers. Three independent art reviews rate the districts below the avenue; the third review rates two of six districts far below. The final frame-time tour ran on a machine under load: the Low tier holds 60 fps at every stop; the High tier does not at the default avenue start; the quality ladder does not come to rest. The full suite still has failing files. Section j of the document lists all open points.
+
+**Commits** (`git log --oneline 80141c7a..HEAD -- games/skyriver-demo`):
+
+- `51374f95` test(skyriver): record the traffic update fixture again after the district air change
+- `236d272c` feat(skyriver): traffic streams as lane bundles with head and tail lights and vehicle bodies
+- `9c653f53` feat(skyriver): district signature shapes: stacks and cranes, garden canopies, balcony slabs, spire crowns
+- `4802bffc` feat(skyriver): street light as a soft wash; lamp light on building bases; near walls have a surface
+- `744bb36c` test(skyriver): camera-in-solid check for view files; review views; avenue and far cameras outside solids
+- `2f3d90eb` fix(skyriver): puddle pattern is continuous across deck edges
+- `988c402c` fix(skyriver): neutral deck tops; stream glare rule only along the travel direction; base surfaces; far roof edge lights keep their energy
+- `f776570b` fix(skyriver): sign backs read the right way; stream glare rule; billboard level; detail capacity at High
+- `1b3823d1` feat(skyriver): life at the building bases; a detail cell loads in steps inside a time budget
+- `86665621` feat(skyriver): districts glow from their streets; fog hue follows the district tint; neutral ground base
+- `c2909f26` feat(skyriver): each district has a signature shape from detail rows; roof edge lights; larger detail capacity
+- `e61d9d61` feat(skyriver): far-field streams read as traffic (vehicle lights, short trails, one direction per sky layer)
+- `843f9eb0` fix(skyriver): district streets are dark wet asphalt with small lamp pools below the sign level
+- `b3021e91` wip(skyriver): far-field flier streams along the district streets (render only, one draw call)
+- `72c73492` feat(skyriver): district air reaches the volume fog; the kit fog deck value is a strength
+- `217676ba` wip(skyriver): district air on the analytic fog path (tint, deck gain, smog scale at the camera)
+- `9574eb6a` test(skyriver): record the pins that the full city moved; keep avenue numbers as assertions
+- `6ad1559c` perf(skyriver): fewer stream sprites at the lower quality steps; the equivalence recorder uses the real step values
+- `8cab8f58` fix(skyriver): every quality step draws the long flier streams; the building loops thin out first
+- `376d3c97` fix(skyriver): every lamp pool has a post; each quality step holds its largest detail fill
+- `169c0124` wip(skyriver): district signs are light on dark; storefront glass; dark steel; one exact lamp hash
+- `87aeea77` wip(skyriver): district signs show the sign atlas art; lamp posts stand in the light pools
+- `2844c311` perf(skyriver): traffic update costs 13 % less CPU per frame, with identical output
+- `9fb3b00f` feat(skyriver): HUD shows the tick, the camera pose and a spawn line by default
+- `76e05c3e` wip(skyriver): draw the district detail in a window of cells around the camera
+- `b5e788cb` fix(skyriver): remove scenery with no collision from the reachable city; lamp pools cross lot edges
+- `3c47529b` feat(skyriver): district detail generator as pure data (signs, facade trims, roof equipment)
+- `43aa3c82` feat(skyriver): quality ladder holds a 60 fps budget; ?spawn= for free flight; frame-time tour
+- `96d29439` wip(skyriver): district lamp light keeps its hue; soft pools; wall light from the lamp field
+- `0b60dc58` wip(skyriver): district streets with lamp pools and a glow at the building feet
+- `1ebd9f6f` feat(skyriver): each urban building takes the palette of its own district
+
 ## Open items
 
 1. **Massing gradation** (setback tiers, shaft taper, crown vocabulary, fins and
