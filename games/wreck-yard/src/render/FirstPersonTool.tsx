@@ -6,6 +6,11 @@ import type { UiTool } from './keyBindings';
 import { feedbackEffect, torchVisual } from './toolFeedback';
 import type { YardRender } from './presentation';
 import { lerpAngle } from '../sim/math';
+import { HammerModel, paintColor, SprayCanModel } from './ToolModels';
+import { smokeTexture } from './style/glowTexture';
+
+const HAMMER_SWING_SECONDS = 0.3;
+const SPRAY_PUFF_SECONDS = 0.12;
 
 export function FirstPersonTool({
   tool,
@@ -30,6 +35,10 @@ export function FirstPersonTool({
   // Torch Refs
   const pilotFlameRef = useRef<THREE.Mesh>(null);
   const nozzleGlowRef = useRef<THREE.Mesh>(null);
+  const hammer = useRef<THREE.Group>(null);
+  const sprayPuff = useRef<THREE.Sprite>(null);
+  const hammerAge = useRef(HAMMER_SWING_SECONDS);
+  const sprayAge = useRef(SPRAY_PUFF_SECONDS);
 
   // Dynamic animation states
   const recoil = useRef(0);
@@ -84,6 +93,9 @@ export function FirstPersonTool({
     if (feedback && feedback.frame !== lastKickFrame.current) {
       lastKickFrame.current = feedback.frame;
       recoil.current = Math.max(recoil.current, feedbackEffect(feedback.result).recoil);
+      const refused = feedback.result === 'miss' || feedback.result === 'blocked';
+      if (tool === 'hammer' && localPlayer.activeTool === 'hammer' && (feedback.result === 'bash' || refused)) hammerAge.current = 0;
+      if (tool === 'spray' && localPlayer.activeTool === 'spray' && (feedback.result === 'paint' || refused)) sprayAge.current = 0;
     }
     // Spring recoil recovery
     recoil.current = THREE.MathUtils.lerp(recoil.current, 0, recover);
@@ -94,9 +106,11 @@ export function FirstPersonTool({
     up.current.crossVectors(right.current, forward.current).normalize();
 
     // Natural first-person stance: offset slightly lower-right
-    const stanceX = isRiding ? 0 : 0.24 + bobX + swayX.current;
-    const stanceY = isRiding ? -0.16 : -0.20 - bobY + swayY.current;
-    const stanceZ = isRiding ? 0.28 : 0.44 - recoil.current;
+    const compact = tool === 'hammer' || tool === 'spray';
+    const aspect = state.size.width / state.size.height;
+    const stanceX = isRiding ? 0 : (compact ? 0.17 * Math.min(1, aspect) : 0.24) + bobX + swayX.current;
+    const stanceY = isRiding ? -0.16 : (tool === 'spray' ? -0.16 : -0.20) - bobY + swayY.current;
+    const stanceZ = isRiding ? 0.28 : (compact ? 0.53 : 0.44) - recoil.current;
 
     toolPos.current
       .copy(camera.position)
@@ -106,6 +120,27 @@ export function FirstPersonTool({
 
     root.current.position.copy(toolPos.current);
     root.current.quaternion.copy(camera.quaternion);
+
+    if (hammer.current && hammerAge.current < HAMMER_SWING_SECONDS) {
+      hammerAge.current = Math.min(HAMMER_SWING_SECONDS, hammerAge.current + delta);
+      const progress = hammerAge.current / HAMMER_SWING_SECONDS;
+      const lift = Math.sin(Math.PI * Math.min(1, progress * 3));
+      const strike = Math.sin(Math.PI * THREE.MathUtils.clamp((progress - 0.23) / 0.77, 0, 1));
+      hammer.current.rotation.set(-0.2 + lift * 0.45 - strike, 0.12, -0.26 + strike * 0.62);
+    }
+    if (sprayPuff.current) {
+      const progress = sprayAge.current / SPRAY_PUFF_SECONDS;
+      const spraying = progress < 1;
+      sprayPuff.current.visible = spraying;
+      if (spraying) {
+        sprayPuff.current.position.set(0, 0.124, -0.05 - progress * 0.12);
+        sprayPuff.current.scale.setScalar(0.05 + progress * 0.12);
+        const material = sprayPuff.current.material as THREE.SpriteMaterial;
+        material.color.set(paintColor(render?.localSlot ?? 0));
+        material.opacity = (1 - progress) * 0.55;
+        sprayAge.current = Math.min(SPRAY_PUFF_SECONDS, sprayAge.current + delta);
+      }
+    }
 
     // =========================================================================
     // GRAVITY GUN DYNAMICS
@@ -163,6 +198,24 @@ export function FirstPersonTool({
   });
 
   if (tool === 'orbit') return null;
+  if (tool === 'hammer' || tool === 'spray') {
+    return (
+      <group ref={root} name="first-person-tool" userData={{ portalViewHidden: true }}>
+        {tool === 'hammer' ? (
+          <group name="first-person-hammer" ref={hammer} rotation={[-0.2, 0.12, -0.26]}>
+            <HammerModel />
+          </group>
+        ) : (
+          <group name="first-person-spray" rotation={[0.16, -0.18, -0.18]}>
+            <SprayCanModel color={paintColor(renderRef.current?.localSlot ?? 0)} />
+            <sprite ref={sprayPuff} visible={false}>
+              <spriteMaterial map={smokeTexture()} transparent depthWrite={false} toneMapped={false} />
+            </sprite>
+          </group>
+        )}
+      </group>
+    );
+  }
 
   return (
     <group ref={root} name="first-person-tool" userData={{ portalViewHidden: true }}>

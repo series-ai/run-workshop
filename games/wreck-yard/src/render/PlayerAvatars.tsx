@@ -20,7 +20,10 @@ function PlayerAvatar({ player, renderRef, tool }: { player: PlayerRenderPose; r
     return {
       get time() { return (renderRef.current?.frame ?? 0) / TICK_RATE; },
       get jet() { return current().jetpackActive && !current().ridingVehicle; },
-      get tool() { return current().activeTool === 'torch' ? 'torch' : 'hand'; },
+      get tool() {
+        const active = current().activeTool;
+        return active === 'torch' || active === 'hammer' || active === 'spray' ? active : 'hand';
+      },
       get pitch() { return current().pitch; },
       get driving() { return current().ridingVehicle; },
       get travel() { return travel.current; },

@@ -17,10 +17,12 @@ const STEAM = '#e8e6e3';
  * - burst: an energy burst that pushes the object out (throw on release, punt)
  * - heat: the torch's glowing mark where it hits
  * - quench: the torch flame met water; TorchJet draws the steam
+ * - impact: a short flash at the hammer hit
+ * - paint: the can shows a puff and the wall shows the mark
  */
 export type FeedbackEffect =
   | { readonly kind: 'refusal'; readonly color: string; readonly flash: boolean; readonly recoil: number }
-  | { readonly kind: 'lock' | 'burst' | 'heat' | 'quench'; readonly color: string; readonly recoil: number };
+  | { readonly kind: 'lock' | 'burst' | 'heat' | 'quench' | 'impact' | 'paint'; readonly color: string; readonly recoil: number };
 
 export function feedbackEffect(result: ToolResult): FeedbackEffect {
   switch (result) {
@@ -41,6 +43,10 @@ export function feedbackEffect(result: ToolResult): FeedbackEffect {
       return { kind: 'quench', color: STEAM, recoil: 0 };
     case 'press':
       return { kind: 'lock', color: ENERGY, recoil: 0.02 };
+    case 'bash':
+      return { kind: 'impact', color: '#ffd08a', recoil: 0.02 };
+    case 'paint':
+      return { kind: 'paint', color: '#ffffff', recoil: 0 };
     default: {
       const unreachable: never = result;
       throw new Error(`WRECK_YARD_TOOL_RESULT_INVALID: ${String(unreachable)}`);

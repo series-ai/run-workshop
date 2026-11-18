@@ -85,7 +85,7 @@ export interface TorchState {
   readonly prev: Vec3;
 }
 
-export type PlayerTool = 'gravity' | 'torch';
+export type PlayerTool = 'gravity' | 'torch' | 'hammer' | 'spray';
 
 /**
  * What the player's last tool action did, so every click shows a result.
@@ -94,8 +94,17 @@ export type PlayerTool = 'gravity' | 'torch';
  * range. cut: the torch is cutting a body. scorch: the torch hits a surface it
  * cannot cut. quench: the flame met water (at the surface, or the nozzle is
  * under water) and goes out. press: the player pressed a contraption button.
+ * bash: the hammer hit a movable body. paint: the spray hit a wall face.
  */
-export type ToolResult = 'grab' | 'punt' | 'throw' | 'blocked' | 'miss' | 'cut' | 'scorch' | 'quench' | 'press';
+export type ToolResult = 'grab' | 'punt' | 'throw' | 'blocked' | 'miss' | 'cut' | 'scorch' | 'quench' | 'press' | 'bash' | 'paint';
+
+export const MAX_PAINT_MARKS = 256;
+
+export interface PaintMark {
+  readonly position: Vec3;
+  readonly normal: Vec3;
+  readonly slot: number;
+}
 
 export interface ToolFeedback {
   readonly result: ToolResult;
@@ -265,6 +274,8 @@ export interface YardState {
   readonly contraptions: ContraptionState;
   /** Hard contacts of the last few ticks, oldest first (sim/impacts.ts IMPACT_SHOW_TICKS). */
   readonly impacts: readonly Impact[];
+  /** Wall paint in the order that players applied it. */
+  readonly paint?: readonly PaintMark[];
   readonly nextSerial: number;
 }
 

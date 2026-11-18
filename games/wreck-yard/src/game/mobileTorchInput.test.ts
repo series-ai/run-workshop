@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NEUTRAL_INPUT, TOOL, quantizeRay, type Tool } from '../sim/input';
 import {
-  clearTouchInput, clearTouchWeapon, consumeTouchSample, neutralTouchInput, queueTouchCut, touchPrimary,
+  clearTouchInput, clearTouchWeapon, consumeTouchSample, neutralTouchInput, queueTouchPrimary, touchPrimary,
 } from '../ui/touchInput';
 import { MatchController } from './match';
 
@@ -46,17 +46,17 @@ describe('mobile torch input with the real solo runtime', () => {
     const current = await game();
     try {
       const before = current.cuts();
-      queueTouchCut(current.touch);
+      queueTouchPrimary(current.touch);
       current.touch.primary = false;
       const samples = [];
       for (let pump = 0; pump < 24; pump++) {
         const sampled = current.pump(deltas[pump % deltas.length]!);
         if (pump < 6) samples.push({ ...sampled, cuts: current.cuts() - before,
-          queued: current.touch.cutQueued, cutUntilFrame: current.touch.cutUntilFrame });
+          queued: current.touch.primaryQueued, cutUntilFrame: current.touch.cutUntilFrame });
       }
       if (deltas[0]! >= 200) console.info(JSON.stringify({ name: deltas[0], samples, finalCuts: current.cuts() - before }));
       expect(current.cuts()).toBe(before + 1);
-      expect(current.touch.cutQueued).toBe(false);
+      expect(current.touch.primaryQueued).toBe(false);
       expect(current.touch.cutUntilFrame).toBeNull();
       for (let pump = 0; pump < 8; pump++) expect(current.pump(34).pressed).toBe(false);
       expect(current.cuts()).toBe(before + 1);
@@ -66,25 +66,25 @@ describe('mobile torch input with the real solo runtime', () => {
   it('keeps a tap queued while no simulation tick samples it', async () => {
     const current = await game();
     try {
-      queueTouchCut(current.touch);
+      queueTouchPrimary(current.touch);
       current.touch.primary = false;
       for (let pump = 0; pump < 4; pump++) {
         expect(current.pump(0).sampledFrame).toBeUndefined();
-        expect(current.touch.cutQueued).toBe(true);
+        expect(current.touch.primaryQueued).toBe(true);
       }
       for (let pump = 0; pump < 8; pump++) current.pump(34);
       expect(current.cuts()).toBe(1);
-      expect(current.touch.cutQueued).toBe(false);
+      expect(current.touch.primaryQueued).toBe(false);
     } finally { current.controller.stop(); }
   });
 
   it('does not queue another pulse when a held torch is released after its first pulse', async () => {
     const current = await game();
     try {
-      queueTouchCut(current.touch);
+      queueTouchPrimary(current.touch);
       for (let pump = 0; pump < 4; pump++) current.pump(34);
       expect(current.cuts()).toBe(1);
-      expect(current.touch.cutQueued).toBe(false);
+      expect(current.touch.primaryQueued).toBe(false);
       current.touch.primary = false;
       for (let pump = 0; pump < 10; pump++) expect(current.pump(34).pressed).toBe(false);
       expect(current.cuts()).toBe(1);
@@ -94,13 +94,13 @@ describe('mobile torch input with the real solo runtime', () => {
   it.each(['cancel', 'tool change'] as const)('clears an incomplete tap on %s', async (terminal) => {
     const current = await game();
     try {
-      queueTouchCut(current.touch);
+      queueTouchPrimary(current.touch);
       current.touch.primary = false;
       for (let pump = 0; pump < 2; pump++) current.pump(34);
       expect(current.cuts()).toBe(0);
       if (terminal === 'cancel') clearTouchInput(current.touch);
       else clearTouchWeapon(current.touch);
-      expect(current.touch.cutQueued).toBe(false);
+      expect(current.touch.primaryQueued).toBe(false);
       expect(current.touch.cutUntilFrame).toBeNull();
       expect(current.touch.primary).toBe(false);
       for (let pump = 0; pump < 8; pump++) current.pump(34, terminal === 'cancel' ? TOOL.torch : TOOL.hand);

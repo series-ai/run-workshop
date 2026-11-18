@@ -5,6 +5,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { pixelText } from '../pixelFont';
 import { getToonGradientMap, Toon } from '../style/toonMaterial';
 import { ROBOT_SLOTS, robotBodyTilt, type RobotId } from './robotSlots';
+import { HammerModel, SprayCanModel } from '../ToolModels';
+import type { PlayTool } from '../keyBindings';
 
 /**
  * Player avatars: four salvage robots, one per player slot.
@@ -29,7 +31,7 @@ export interface RobotColors {
 
 export interface RobotPose {
   readonly jet: boolean;
-  readonly tool: 'hand' | 'torch';
+  readonly tool: PlayTool;
   /** Seconds, for idle motion. */
   readonly time: number;
   readonly pitch: number;
@@ -237,12 +239,16 @@ function JetPack({ colors, pose, number, width = 0.34 }: { colors: RobotColors; 
   );
 }
 
-/** The held tool, pointing +Z: a glowing barrel and a big tip ring, readable at range. */
+/** The tool the robot holds. */
 function Tool({ pose, design }: { pose: RobotPose; design: RobotId }) {
   const ref = useRef<THREE.Group>(null);
   const glow = useRef<THREE.MeshBasicMaterial>(null);
+  const gun = useRef<THREE.Group>(null);
+  const hammer = useRef<THREE.Group>(null);
+  const spray = useRef<THREE.Group>(null);
   const rotation = useMemo(() => ({ euler: new THREE.Euler(), tilt: new THREE.Quaternion(), aim: new THREE.Quaternion() }), []);
   const material = useMemo(() => new THREE.MeshBasicMaterial({ color: '#5fe0ff', toneMapped: false }), []);
+  const color = ROBOT_SLOTS.find(slot => slot.id === design)!.colors.paint;
   useLayoutEffect(() => () => material.dispose(), [material]);
   useFrame(() => {
     if (ref.current) {
@@ -252,17 +258,29 @@ function Tool({ pose, design }: { pose: RobotPose; design: RobotId }) {
       rotation.aim.setFromEuler(rotation.euler.set(-pose.pitch, 0, 0));
       ref.current.quaternion.copy(rotation.tilt.invert().multiply(rotation.aim));
     }
-    if (glow.current) glow.current.color.set(pose.tool === 'torch' ? '#ff8a3c' : '#5fe0ff');
+    const tool = pose.tool;
+    if (gun.current) gun.current.visible = tool === 'hand' || tool === 'torch';
+    if (hammer.current) hammer.current.visible = tool === 'hammer';
+    if (spray.current) spray.current.visible = tool === 'spray';
+    if (glow.current) glow.current.color.set(tool === 'torch' ? '#ff8a3c' : '#5fe0ff');
   });
   return (
     <group ref={ref} name="robot-held-tool">
-      <Panel size={[0.1, 0.12, 0.3]} color={STEEL_DARK} radius={0.025} />
-      <Panel size={[0.06, 0.14, 0.07]} color={INK} radius={0.015} position={[0, -0.1, -0.07]} rotation={[0.3, 0, 0]} />
-      <mesh position={[0, 0.065, 0.02]}><boxGeometry args={[0.03, 0.012, 0.2]} /><primitive ref={glow} object={material} attach="material" /></mesh>
-      <group position={[0, 0, 0.17]}>
-        <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.04, 0.05, 0.1, 14]} /><Toon color={STEEL} /></mesh>
-        <mesh name="robot-tool-tip" position={[0, 0, 0.06]}><torusGeometry args={[0.04, 0.013, 8, 20]} /><primitive ref={glow} object={material} attach="material" /></mesh>
-        <mesh position={[0, 0, 0.05]}><sphereGeometry args={[0.026, 12, 12]} /><primitive ref={glow} object={material} attach="material" /></mesh>
+      <group ref={gun}>
+        <Panel size={[0.1, 0.12, 0.3]} color={STEEL_DARK} radius={0.025} />
+        <Panel size={[0.06, 0.14, 0.07]} color={INK} radius={0.015} position={[0, -0.1, -0.07]} rotation={[0.3, 0, 0]} />
+        <mesh position={[0, 0.065, 0.02]}><boxGeometry args={[0.03, 0.012, 0.2]} /><primitive ref={glow} object={material} attach="material" /></mesh>
+        <group position={[0, 0, 0.17]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.04, 0.05, 0.1, 14]} /><Toon color={STEEL} /></mesh>
+          <mesh name="robot-tool-tip" position={[0, 0, 0.06]}><torusGeometry args={[0.04, 0.013, 8, 20]} /><primitive ref={glow} object={material} attach="material" /></mesh>
+          <mesh position={[0, 0, 0.05]}><sphereGeometry args={[0.026, 12, 12]} /><primitive ref={glow} object={material} attach="material" /></mesh>
+        </group>
+      </group>
+      <group ref={hammer} name="robot-held-hammer" visible={false} position={[0, 0.14, 0.04]} scale={1.45} rotation={[0.3, 0, 0.22]}>
+        <HammerModel />
+      </group>
+      <group ref={spray} name="robot-held-spray" visible={false} position={[0, 0.03, 0.08]} scale={1.45} rotation={[0, Math.PI, 0]}>
+        <SprayCanModel color={color} />
       </group>
     </group>
   );

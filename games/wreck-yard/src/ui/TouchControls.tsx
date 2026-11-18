@@ -1,20 +1,26 @@
 import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent } from 'react';
-import { withinBuggyMountRange } from '../sim/constants';
-import { buttonWithinReach } from '../sim/contraptions';
 import { inputLive } from '../game/playGate';
 import type { MatchSnapshot } from '../game/match';
-import type { UiTool } from '../render/keyBindings';
+import { cyclePlayTool, PLAY_TOOL_DETAILS, type PlayTool, type UiTool } from '../render/keyBindings';
+import type { ButtonId } from '../sim/contraptions';
 import type { PlayGateApi } from './usePlayGate';
 import { VirtualJoystick } from './VirtualJoystick';
-import { clearTouchInput, clearTouchWeapon, queueTouchCut, queueTouchShot, setTouchWeapon, touchAxis, type TouchInput, type TouchWeapon } from './touchInput';
+import { clearTouchInput, clearTouchWeapon, queueTouchPrimary, queueTouchShot, setTouchWeapon, touchAxis, type TouchInput, type TouchWeapon } from './touchInput';
 import './TouchControls.css';
 
 type GestureAction =
-  | { kind: 'move' | 'look' | 'cut' | 'grab' | 'push' | 'drop' | 'jetpack' | 'use' | 'swap'; target: HTMLElement }
+  | { kind: 'move' | 'look' | 'primary' | 'grab' | 'push' | 'drop' | 'jetpack' | 'use' | 'swap'; target: HTMLElement }
   | { kind: 'throw'; target: HTMLElement; bodyId: string };
 type Gesture = GestureAction & { readonly pointerType: 'touch' | 'pen' };
 type PointerPosition = { readonly pointerId: number; readonly clientX: number; readonly clientY: number };
 const STICK_RADIUS = 46;
+const BUTTON_CAPTIONS: Readonly<Record<ButtonId, string>> = { dropper: 'Drop', catapult: 'Fire', 'reset-car': 'Reset car' };
+const TOOL_ICONS: Readonly<Record<PlayTool, string>> = {
+  hand: 'M7 8v10a9 9 0 0 0 18 0V8M7 8h5v10a4 4 0 0 0 8 0V8h5M7 6h5M20 6h5',
+  torch: 'M6 27l11-11 5 5-11 11M17 16l5-5M22 11l-1-7c7 2 10 5 6 9-2 2-4 0-5-2Z',
+  hammer: 'M11 6h18v8H11zM16 14v14h5V14',
+  spray: 'M11 11h10a2 2 0 0 1 2 2v14H9V13a2 2 0 0 1 2-2zM13 11V6h6v5m5-4h4m-3-3 3-2',
+};
 
 /** Each pointer keeps the action that was selected at its start. */
 export function TouchControls({ input, snapshot, tool, gate, onTool }: {
@@ -39,10 +45,8 @@ export function TouchControls({ input, snapshot, tool, gate, onTool }: {
   const live = snapshot.status === 'live' && inputLive(gate.state) && tool !== 'orbit';
   const player = snapshot.render?.players.find((entry) => entry.slot === snapshot.render?.localSlot);
   const riding = Boolean(player?.ridingVehicle);
-  const buggy = snapshot.render?.poses.get('vehicle-chassis');
-  const machine = player ? buttonWithinReach(player.position) : null;
-  const canRide = Boolean(player && buggy && withinBuggyMountRange(player.position, buggy.position));
-  const useLabel = machine === 'dropper' ? 'Drop' : machine === 'catapult' ? 'Fire' : canRide ? 'Ride' : null;
+  const useTarget = snapshot.render?.useTarget;
+  const useLabel = useTarget?.kind === 'button' ? BUTTON_CAPTIONS[useTarget.id] : useTarget?.kind === 'buggy' ? 'Ride' : null;
   const holding = weapon.kind === 'holding' || weapon.kind === 'releasing';
   const busy = weapon.kind === 'grab-pending' || weapon.kind === 'releasing' || input.current.dropQueued;
 
@@ -147,10 +151,10 @@ export function TouchControls({ input, snapshot, tool, gate, onTool }: {
         stick.current.onTouchEnd(pointerId);
         input.current.moveX = 0; input.current.moveZ = 0; resetStick();
         break;
-      case 'cut':
+      case 'primary':
         input.current.primary = false;
         if (!commit) {
-          input.current.cutQueued = false;
+          input.current.primaryQueued = false;
           input.current.cutUntilFrame = null;
         }
         break;
@@ -177,7 +181,10 @@ export function TouchControls({ input, snapshot, tool, gate, onTool }: {
         if (!commit) input.current.useQueued = false;
         break;
       case 'swap':
-        if (commit && position && inside(position, gesture.target)) { clearWeapon(); onTool(tool === 'torch' ? 'hand' : 'torch'); }
+        if (commit && position && tool !== 'orbit' && inside(position, gesture.target)) {
+          clearWeapon();
+          onTool(cyclePlayTool(tool, 1));
+        }
         break;
       case 'look': break;
     }
@@ -242,12 +249,12 @@ export function TouchControls({ input, snapshot, tool, gate, onTool }: {
   const startPrimary = (event: PointerEvent<HTMLButtonElement>) => {
     if (look.current || input.current.dropQueued) return;
     const current = input.current.weapon;
-    const gesture: GestureAction | null = tool === 'torch' ? { kind: 'cut', target: event.currentTarget }
+    const gesture: GestureAction | null = tool !== 'hand' ? { kind: 'primary', target: event.currentTarget }
       : current.kind === 'idle' ? { kind: 'grab', target: event.currentTarget }
       : current.kind === 'holding' ? { kind: 'throw', bodyId: current.bodyId, target: event.currentTarget } : null;
     if (!gesture || !accept(event, gesture)) return;
     startLook(event);
-    if (gesture.kind === 'cut') queueTouchCut(input.current);
+    if (gesture.kind === 'primary') queueTouchPrimary(input.current);
     else if (gesture.kind === 'grab') setTouchWeapon(input.current, { kind: 'grab-pending', afterFeedbackFrame: input.current.feedbackFrame });
   };
   const actionButton = (kind: 'push' | 'drop' | 'jetpack' | 'use', label: string, main = false, caption?: string) => (
@@ -260,6 +267,11 @@ export function TouchControls({ input, snapshot, tool, gate, onTool }: {
       }} onPointerMove={kind === 'jetpack' ? moveLook : undefined} {...releaseHandlers} onContextMenu={(event) => event.preventDefault()}><span>{label}</span>{caption ? <small>{caption}</small> : null}</button>
   );
   if (!live) return null;
+  const nextTool = cyclePlayTool(tool, 1);
+  const nextLabel = nextTool === 'torch' ? 'torch' : PLAY_TOOL_DETAILS[nextTool].name.toLowerCase();
+  const action = tool === 'hand' && holding ? 'Throw' : PLAY_TOOL_DETAILS[tool].action;
+  const actionCaption = tool === 'hand' && holding ? 'Release to throw'
+    : tool === 'spray' ? 'Paint walls' : PLAY_TOOL_DETAILS[tool].shortName;
   return (
     <div ref={root} className="yard-touch" aria-label="Touch controls">
       <div className="yard-touch-look" aria-label="Look pad"
@@ -289,19 +301,18 @@ export function TouchControls({ input, snapshot, tool, gate, onTool }: {
       </div>
       <div className="yard-touch-actions">
         {riding ? actionButton('use', 'Exit', true, 'Buggy') : <>
-          <button type="button" className="yard-touch-action yard-touch-action--main" aria-label={tool === 'torch' ? 'Cut' : holding ? 'Throw' : 'Grab'}
+          <button type="button" className="yard-touch-action yard-touch-action--main" aria-label={action}
             aria-busy={busy} aria-disabled={busy} onPointerDown={startPrimary} onPointerMove={moveLook} {...releaseHandlers}
             onContextMenu={(event) => event.preventDefault()}>
-            <span>{tool === 'torch' ? 'Cut' : holding ? 'Throw' : 'Grab'}</span><small>{tool === 'torch' ? 'Torch' : holding ? 'Release to throw' : 'Gravity'}</small>
+            <span>{action}</span><small>{actionCaption}</small>
           </button>
           {tool === 'hand' ? actionButton(holding ? 'drop' : 'push', holding ? 'Drop' : 'Push') : null}
           {actionButton('jetpack', 'Jet')}
-          <button type="button" className="yard-touch-action yard-touch-action--swap" aria-label={tool === 'torch' ? 'Equip gravity gun' : 'Equip torch'}
+          <button type="button" className="yard-touch-action yard-touch-action--swap" aria-label={`Equip ${nextLabel}`}
             onPointerDown={(event) => accept(event, { kind: 'swap', target: event.currentTarget })} {...releaseHandlers}>
             <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              {tool === 'torch' ? <><path d="M7 8v10a9 9 0 0 0 18 0V8M7 8h5v10a4 4 0 0 0 8 0V8h5M7 6h5M20 6h5" /></>
-                : <><path d="M6 27l11-11 5 5-11 11M17 16l5-5M22 11l-1-7c7 2 10 5 6 9-2 2-4 0-5-2Z" /></>}
-            </svg><small>{tool === 'torch' ? 'Gravity' : 'Torch'}</small>
+              <path d={TOOL_ICONS[nextTool]} />
+            </svg><small>{PLAY_TOOL_DETAILS[nextTool].shortName}</small>
           </button>
         </>}
       </div>

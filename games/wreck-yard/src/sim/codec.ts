@@ -5,7 +5,7 @@ import { FLOODLIGHT_LENSES } from './floodlights';
 import { MAX_PLAYERS } from './constants';
 import { ROAD, ROAD_WORKER_FSM } from './roadCourse';
 import { isYardMaterial } from './materials';
-import { CRATE_ARROWS, type CrateFace, type CrateFaces, type YardBody, type YardState } from './state';
+import { CRATE_ARROWS, MAX_PAINT_MARKS, type CrateFace, type CrateFaces, type YardBody, type YardState } from './state';
 
 const MAGIC = 0x57594134; // "WYA4": each body carries a material, crate bodies carry a bay and two faces, and the state has lamps and impacts.
 const encoder = new TextEncoder();
@@ -217,7 +217,8 @@ export function assertBodyMaterial(body: unknown): void {
 }
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const isPoint = (value: unknown): boolean => Array.isArray(value) && value.length === 3 && value.every(isFiniteNumber);
+const isPoint = (value: unknown): value is [number, number, number] =>
+  Array.isArray(value) && value.length === 3 && value.every(isFiniteNumber);
 const hasKeys = (value: object, keys: readonly string[]): boolean =>
   Object.keys(value).length === keys.length && keys.every((key) => key in value);
 
@@ -285,6 +286,20 @@ function assertPlayerSeatFields(players: unknown): void {
   }
 }
 
+function assertPaintMarks(paint: unknown, playerCount: number): void {
+  if (paint === undefined) return;
+  const isMark = (mark: unknown) => typeof mark === 'object' && mark !== null
+    && hasKeys(mark, ['position', 'normal', 'slot'])
+    && 'position' in mark && isPoint(mark.position)
+    && 'normal' in mark && isPoint(mark.normal) && Math.abs(mark.normal[1]) <= 0.1
+    && Math.abs(Math.hypot(...mark.normal) - 1) < 1e-4
+    && 'slot' in mark && typeof mark.slot === 'number' && Number.isInteger(mark.slot)
+    && mark.slot >= 0 && mark.slot < playerCount;
+  if (!Array.isArray(paint) || paint.length > MAX_PAINT_MARKS || !paint.every(isMark)) {
+    throw new Error('WRECK_YARD_STATE_BYTES_INVALID: paint marks');
+  }
+}
+
 /** Check the saved equipment state before it enters the simulation. */
 function assertRoadFields(contraptions: unknown): void {
   const road = typeof contraptions === 'object' && contraptions !== null && 'roadCourse' in contraptions ? contraptions.roadCourse : undefined;
@@ -322,6 +337,7 @@ function decodeRawState(bytes: Uint8Array): EncodedYard {
   // canonicalParse restores what canonicalStringify tags, such as -0.
   const header = canonicalParse<Header>(decoder.decode(bytes.subarray(8, 8 + headerLength)));
   assertPlayerSeatFields(header.players);
+  assertPaintMarks(header.paint, header.players.length);
   assertRoadFields(header.contraptions);
   assertLampFields(header.contraptions);
   assertImpacts(header.impacts);

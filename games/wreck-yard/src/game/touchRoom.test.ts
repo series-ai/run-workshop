@@ -152,19 +152,19 @@ describe('touch actions in a real room', () => {
       const beforeCutFrame = game.runner.getRenderState()!.players[0]!.feedback?.frame ?? -1;
       game.setInput(NEUTRAL_INPUT);
       game.pump(0, false);
-      touch.cutQueued = true;
+      touch.primaryQueued = true;
       const cut = { ...NEUTRAL_INPUT, ...torchRay, tool: TOOL.torch, pressed: touchPrimary(touch, TOOL.torch) };
       game.setInput(cut);
       const cutSample = game.pump(FRAME_MS + 0.01, false);
       expect(cutSample).toBeUndefined();
-      expect(touch.cutQueued).toBe(true);
+      expect(touch.primaryQueued).toBe(true);
       for (let tick = 0; tick < delay + 8; tick++) {
         const sent = { ...cut, pressed: touchPrimary(touch, TOOL.torch) };
         game.setInput(sent);
         const read = game.pump(FRAME_MS);
         if (read?.input === sent) consumeTouchSample(touch, sent, read.frame);
       }
-      expect(touch.cutQueued).toBe(false);
+      expect(touch.primaryQueued).toBe(false);
       const feedback = game.runner.getRenderState()!.players[0]!.feedback;
       expect(feedback?.result).toBe('cut');
       expect(feedback!.frame).toBeGreaterThan(beforeCutFrame);

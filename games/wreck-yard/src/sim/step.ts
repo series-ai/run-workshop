@@ -1,8 +1,9 @@
 import type { AttractionState } from './attractions';
 import type { KinetixSeatState } from '@series-inc/rundot-syncplay/core/runtime';
 import { applyPlayerSeats } from './playerSeats';
-import { applyAttractionRequests, startElevatorStep, finishElevatorStep } from './storageRuntime';
-import { meters, type PhysicsContactData3D } from '@series-inc/rundot-syncplay/physics/3d';
+import { applyAttractionRequests, startElevatorStep, finishElevatorStep, restackStorage } from './storageRuntime';
+import { resolveUseTarget, type UseTarget } from './useTarget';
+import { meters, newtonSeconds, vec3, type PhysicsContactData3D } from '@series-inc/rundot-syncplay/physics/3d';
 import {
   DT,
   FLOOR_Y,
@@ -24,7 +25,6 @@ import {
   PLAYER_MOVE_SPEED,
   SHELL_PREFIX,
   THROW_BOOST,
-  withinBuggyMountRange,
   TORCH_INSET,
   TORCH_PULSE_TICKS,
   TORCH_RADIUS,
@@ -40,7 +40,6 @@ import {
   BALLISTIC_TICKS,
   buttonAt,
   buttonTop,
-  buttonWithinReach,
   CATAPULT,
   catapultLaunchVelocity,
   CONVEYOR,
@@ -66,7 +65,7 @@ import { isRoadBarrel, resetRoadCar, stepRoadCourse, wreckRoadCar } from './road
 import { ROAD } from './roadCourse';
 import { movePlayer } from './movement';
 import { toolPortalBlock } from './returns';
-import { ANGLE_SCALE, decodeRay, TOOL, type YardInput } from './input';
+import { ANGLE_SCALE, decodeRay, TOOL, type Tool, type YardInput } from './input';
 import { advanceHoldPoint, grabServo } from './grab';
 import { add, clamp, lerp, rotate, rotateInverse, scale, sub, type Vec3 } from './math';
 import {
@@ -94,9 +93,11 @@ import {
 } from './physics';
 import {
   createInitialPlayer,
+  MAX_PAINT_MARKS,
   type ContraptionState,
   type FuelDrumState,
   type GrabState,
+  type PaintMark,
   type PlayerState,
   type PlayerTool,
   type YardBody,
@@ -114,6 +115,19 @@ interface Hit {
   readonly normal: Vec3;
 }
 
+const HAMMER_REACH = 2.6;
+const HAMMER_SPEED = 7;
+const SPRAY_REACH = 5;
+const SPRAY_PULSE_TICKS = 3;
+const PAINT_SPACING = 0.085;
+const ACTIVE_TOOL: Readonly<Record<Tool, PlayerTool>> = {
+  [TOOL.hand]: 'gravity',
+  [TOOL.torch]: 'torch',
+  [TOOL.none]: 'gravity',
+  [TOOL.hammer]: 'hammer',
+  [TOOL.spray]: 'spray',
+};
+
 interface PendingFracture {
   readonly bodyId: string;
   readonly contact: FractureContact;
@@ -129,6 +143,7 @@ interface Working {
   contraptions: ContraptionState;
   nextSerial: number;
   fractures: PendingFracture[];
+  paint: readonly PaintMark[] | undefined;
   /** The frame this step produces; stamps tool feedback. */
   readonly frame: number;
 }
@@ -136,7 +151,7 @@ interface Working {
 /** The first body, solid, or open aperture along the tool ray. */
 type AimHit =
   | { readonly kind: 'body'; readonly body: YardBody; readonly hit: Hit }
-  | { readonly kind: 'solid'; readonly point: Vec3 }
+  | { readonly kind: 'solid'; readonly point: Vec3; readonly normal: Vec3; readonly bodyId: string }
   | { readonly kind: 'portal'; readonly point: Vec3 }
   | { readonly kind: 'none'; readonly point: Vec3 };
 
@@ -155,13 +170,14 @@ function aimRay(w: Working, origin: Vec3, direction: Vec3, maxDistance = MAX_RAY
   if (portal && (!first || first.distance >= portal.distance)) return { kind: 'portal', point: portal.point };
   if (!first) return { kind: 'none', point: end };
   const point: Vec3 = [first.point.x, first.point.y, first.point.z];
+  const normal: Vec3 = [first.normal.x, first.normal.y, first.normal.z];
   const bodyId = bodyNameOf(first.bodyKey);
   const body = isShell(bodyId) ? undefined : findBody(w.bodies, bodyId);
-  if (!body) return { kind: 'solid', point };
+  if (!body) return { kind: 'solid', point, normal, bodyId };
   return {
     kind: 'body',
     body,
-    hit: { bodyId: body.id, distance: first.distance, point, normal: [first.normal.x, first.normal.y, first.normal.z] },
+    hit: { bodyId: body.id, distance: first.distance, point, normal },
   };
 }
 
@@ -202,7 +218,7 @@ function getPlayerRay(player: PlayerState, input: YardInput): { origin: Vec3; di
   return { origin: eye, direction: dir };
 }
 
-function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working): PlayerState {
+function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working, buggy: YardPhysicsBody3D | undefined, useTarget: UseTarget | null): PlayerState {
   const yaw = (input.yaw ?? 0) / ANGLE_SCALE;
   const pitch = clamp((input.pitch ?? 0) / ANGLE_SCALE, -1.45, 1.45);
 
@@ -218,17 +234,12 @@ function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working): 
   const moveZ = clamp(input.moveZ ?? 0, -1, 1) / inputLength;
 
   // Check buggy vehicle interaction
-  const buggy = physicsBodyById(w.physics, 'vehicle-chassis');
   let ridingVehicle = Boolean(player.ridingVehicle);
 
   if (buggy) {
-    const inRange = withinBuggyMountRange([player.x, player.y, player.z], [buggy.x, buggy.y, buggy.z]);
-    const occupied = w.players.some((other) => other.active && other.slot !== player.slot && other.ridingVehicle);
-    const useEdge = input.use && !player.wasUsePressed;
-    const carInTransit = w.frame - w.contraptions.roadCourse.resetFrame < ROAD.releaseTick;
-    if (!ridingVehicle && !occupied && inRange && useEdge && !carInTransit) {
+    if (useTarget?.kind === 'buggy') {
       ridingVehicle = true;
-    } else if (ridingVehicle && (input.jetpack || useEdge)) {
+    } else if (ridingVehicle && (input.jetpack || useTarget?.kind === 'exit-buggy')) {
       ridingVehicle = false;
       const chassisYaw = Math.atan2(
         2 * (buggy.orientation.w * buggy.orientation.y + buggy.orientation.x * buggy.orientation.z),
@@ -314,7 +325,7 @@ function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working): 
   [vx, vy, vz] = moved.velocity;
   if (grounded) fuel = Math.min(100, fuel + JETPACK_FUEL_RECHARGE);
 
-  const activeTool: PlayerTool = input.tool === TOOL.torch ? 'torch' : 'gravity';
+  const activeTool = ACTIVE_TOOL[input.tool];
 
   return {
     ...player,
@@ -333,6 +344,7 @@ function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working): 
     fuel,
     jetpackActive,
     activeTool,
+    feedback: (activeTool === 'hammer' || activeTool === 'spray') && player.activeTool !== activeTool ? null : player.feedback,
     ridingVehicle: false,
   };
 }
@@ -594,6 +606,51 @@ function stepTorch(
   };
 }
 
+function clearToolActions(player: PlayerState, input: YardInput): PlayerState {
+  return {
+    ...player,
+    grab: null,
+    torch: null,
+    torchTicks: 0,
+    wasPressed: input.pressed,
+    wasSecondaryPressed: input.secondary,
+  };
+}
+
+function stepHammer(w: Working, input: YardInput, player: PlayerState, ray: ReturnType<typeof getPlayerRay>): PlayerState {
+  const next = clearToolActions(player, input);
+  if (!input.pressed || player.wasPressed) return next;
+  const aim = aimRay(w, ray.origin, ray.direction, HAMMER_REACH);
+  if (aim.kind !== 'body' || aim.body.motion !== 'dynamic') return { ...next, feedback: refusal(w, aim) };
+  const world = w.physics.world;
+  const handle = physicsBodyHandle(w.physics, aim.body.id);
+  const { mass } = world.readMotion(handle);
+  world.applyImpulse(handle, vec3(newtonSeconds, ray.direction, mass * HAMMER_SPEED), vec3(meters, aim.hit.point));
+  return { ...next, feedback: toolFeedback(w, 'bash', aim.hit.point) };
+}
+
+function stepSpray(w: Working, input: YardInput, player: PlayerState, ray: ReturnType<typeof getPlayerRay>): PlayerState {
+  const next = clearToolActions(player, input);
+  if (!input.pressed || (player.wasPressed && w.frame % SPRAY_PULSE_TICKS !== 0)) return next;
+  const aim = aimRay(w, ray.origin, ray.direction, SPRAY_REACH);
+  if (aim.kind !== 'solid' || !aim.bodyId.startsWith(`${SHELL_PREFIX}wall-`) || Math.abs(aim.normal[1]) > 0.1) {
+    return { ...next, feedback: refusal(w, aim) };
+  }
+
+  const marks = w.paint ?? [];
+  for (let index = marks.length - 1; index >= 0; index -= 1) {
+    const mark = marks[index]!;
+    if (mark.slot !== player.slot) continue;
+    if (Math.hypot(...sub(mark.position, aim.point)) < PAINT_SPACING
+      && mark.normal.every((value, axis) => value === aim.normal[axis])) {
+      return { ...next, feedback: toolFeedback(w, 'paint', aim.point) };
+    }
+    break;
+  }
+  w.paint = [...marks.slice(1 - MAX_PAINT_MARKS), { position: aim.point, normal: aim.normal, slot: player.slot }];
+  return { ...next, feedback: toolFeedback(w, 'paint', aim.point) };
+}
+
 function stepPlayer(w: Working, slot: number, input: YardInput): PlayerState {
   const before = w.players[slot]!;
   const grabbedId = before.grab ? w.physics.bodyIds.get(before.grab.bodyId) : undefined;
@@ -607,17 +664,19 @@ function stepPlayer(w: Working, slot: number, input: YardInput): PlayerState {
   };
 }
 
-/** Use (E) works buttons and the buggy; the right mouse button punts. They never share a press. */
+/** Use selects one object. The right mouse button punts. */
 function stepPlayerActions(w: Working, slot: number, input: YardInput): PlayerState {
   const initial = w.players[slot] ?? createInitialPlayer(slot);
-  // Use at a button presses it; it then does not also get in the buggy.
+  const buggy = physicsBodyById(w.physics, 'vehicle-chassis');
   const useEdge = input.use && !initial.wasUsePressed;
-  const button = useEdge && !initial.ridingVehicle ? buttonWithinReach([initial.x, initial.y, initial.z]) : null;
-  if (button) {
-    const moved = stepPlayerMovement(initial, { ...input, use: false }, w);
-    return { ...moved, wasPressed: input.pressed, wasSecondaryPressed: input.secondary, feedback: pressButton(w, button) };
+  const target = useEdge ? resolveUseTarget(initial, w.players, buggy && [buggy.x, buggy.y, buggy.z], w.contraptions, w.frame) : null;
+  if (target?.kind === 'restack') {
+    ({ attractions: w.attractions, bodies: w.bodies } = restackStorage(w.physics, w.attractions, w.bodies, w.players, w.frame));
   }
-  const moved = stepPlayerMovement(initial, input, w);
+  const moved = stepPlayerMovement(w.players[slot] ?? initial, input, w, buggy, target);
+  if (target?.kind === 'button') {
+    return { ...moved, wasPressed: input.pressed, wasSecondaryPressed: input.secondary, feedback: pressButton(w, target.id) };
+  }
   if (moved.ridingVehicle) {
     return {
       ...moved,
@@ -635,6 +694,10 @@ function stepPlayerActions(w: Working, slot: number, input: YardInput): PlayerSt
       return stepHand(w, input, moved, ray);
     case TOOL.torch:
       return stepTorch(w, input, moved, ray);
+    case TOOL.hammer:
+      return stepHammer(w, input, moved, ray);
+    case TOOL.spray:
+      return stepSpray(w, input, moved, ray);
     case TOOL.none:
       return {
         ...moved,
@@ -1156,6 +1219,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardState, inputs
     attractions: state.attractions,
     nextSerial: state.nextSerial,
     fractures: [],
+    paint: state.paint,
     frame: state.frame + 1,
   };
 
@@ -1275,6 +1339,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardState, inputs
     stats: w.stats,
     contraptions: w.contraptions,
     impacts: keepImpacts(state.impacts, impacts, state.frame),
+    ...(w.paint === undefined ? {} : { paint: w.paint }),
     attractions: w.attractions,
     nextSerial: w.nextSerial,
   };

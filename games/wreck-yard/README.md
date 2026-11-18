@@ -1,7 +1,8 @@
 # Wreck Yard
 
 Wreck Yard is a multiplayer physics game on RUN. Grab and throw objects, cut
-voxel shapes with the torch, drive the buggy, and move through the portals.
+voxel shapes, hit objects with the sledgehammer, and spray paint on the yard walls.
+Drive the buggy and move through the portals.
 Each station shows a physics interaction.
 
 ## Local play
@@ -29,19 +30,23 @@ port 4399. Stop the server with Ctrl+C.
 
 ## Controls
 
-On desktop, use WASD to move and the mouse to look. The game shows the tool
-and interaction controls in the HUD. Press O for orbit view. Escape opens
+On desktop, use WASD to move and the mouse to look. Keys 1–4 select the
+gravity gun, plasma torch, sledgehammer, and spray can. Press or hold the
+left mouse button to use the tool. A white outline marks the object that E
+will use. Press O for orbit view. Escape opens
 Pause and releases mouse capture. Resume captures the mouse again. Use
 **Play in a window** if mouse capture is unavailable.
 
 On touch screens, use the left stick to move and drag the right side to
-look. Hold **Cut** to use the torch. Tap **Grab** to hold an object. Use
+look. Tap the tool selector to go to the next tool. Hold **Cut** to use the
+torch. Tap **Bash** to swing the sledgehammer. Hold **Spray** to paint a wall.
+Tap **Grab** to hold an object. Use
 **Throw** or **Drop** to release it. **Jet** provides thrust. **Use** appears
 near a machine or the buggy. The game targets landscape orientation.
 
 Controllers use the RUN Gamepad API. LS moves and RS looks. RT uses the tool.
-LT punts. A uses the jetpack. X interacts. B drops an object. LB selects
-gravity and RB selects the torch. Select toggles orbit view. Start opens
+LT punts. A uses the jetpack. X uses the outlined object. B drops an object.
+LB selects the previous tool. RB selects the next tool. Select toggles orbit view. Start opens
 Pause. Use the Dpad or LS in menus, A to select, and B to return.
 
 Short E/F taps remain queued until the simulation reads them.

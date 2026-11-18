@@ -24,6 +24,9 @@ import { ToolFeedbackBeams } from './ToolFeedbackBeams';
 import { TractorBeam } from './TractorBeam';
 import { TorchJet } from './TorchJet';
 import { VoxelBodies } from './VoxelBodies';
+import { UseOutlines } from './UseOutlines';
+import { PaintMarks } from './PaintMarks';
+import { inputLive } from '../game/playGate';
 import { YardShell } from './YardShell';
 import { Contraptions } from './Contraptions';
 import { ArenaCage } from './ArenaCage';
@@ -100,6 +103,8 @@ function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback,
       <PortalEffects renderRef={renderRef} />
       <ArenaCage renderRef={renderRef} />
       <VoxelBodies bodies={bodies} renderRef={renderRef} worldOcclusion={worldOcclusion} />
+      <PaintMarks renderRef={renderRef} />
+      <UseOutlines renderRef={renderRef} enabled={inputLive(gate.state)} chassis={bodies.find((body) => body.id === 'vehicle-chassis')} />
       <PlayerAvatars renderRef={renderRef} tool={tool} />
       <group userData={{ portalViewHidden: true }}>
       <FirstPersonTool tool={tool} renderRef={renderRef} />

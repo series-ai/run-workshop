@@ -69,7 +69,8 @@ async function roadScene(page: Page) {
     const position = (name: string): number[] | null => scene?.getObjectByName(name)?.position.toArray() ?? null;
     const button = scene?.getObjectByName('Button-reset-car')?.children[0]?.position.toArray() ?? null;
     return { player: position('player-robot-0'), car: position('voxel-body-vehicle-chassis'), magnet: position('road-magnetic-claw'),
-      worker: Boolean(scene?.getObjectByName('voxel-body-road-worker')), belt: Boolean(scene?.getObjectByName('road-supply-belt-surface')), button };
+      worker: Boolean(scene?.getObjectByName('voxel-body-road-worker')), belt: Boolean(scene?.getObjectByName('road-supply-belt-surface')), button,
+      useOutline: scene?.getObjectByName('use-outline-button-reset-car')?.visible ?? false };
   });
 }
 
@@ -90,13 +91,13 @@ async function join(page: Page, code: string) {
   await touchLive(page);
 }
 
-async function holdTouch(page: Page, context: BrowserContext, label: string, durationMs: number) {
+async function holdTouch<T>(page: Page, context: BrowserContext, label: string, whileHeld: () => Promise<T>): Promise<T> {
   const box = await page.getByLabel(label, { exact: true }).boundingBox();
   if (!box) throw new Error(`Control is not visible: ${label}`);
   const cdp = await context.newCDPSession(page);
   try {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
-    await page.waitForTimeout(durationMs);
+    return await whileHeld();
   } finally {
     try { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
     finally { await cdp.detach(); }
@@ -124,64 +125,38 @@ test('Liquid Assets renders lava and updates the surviving hand during erosion',
   expect(errors).toEqual([]);
 });
 
-test('a short reset key tap calls the claw and delivers a car', async ({ page }) => {
+test('Use outlines the reset button and a short key tap delivers a car', async ({ page }) => {
   const errors: string[] = [];
   watch(page, errors);
+  await page.route((url) => url.pathname === '/src/main.tsx', async (route) => {
+    const response = await route.fetch();
+    // Start near the road controls so this check needs only a short walk.
+    const spawn = "import { PLAYER_SPAWN_POINTS } from '/src/sim/state.ts'; PLAYER_SPAWN_POINTS[0] = [18.5, 0.2, -11.3];\n";
+    await route.fulfill({ response, body: spawn + await response.text() });
+  });
   await page.goto('/?controls=touch&quality=low');
   await touchLive(page);
   const initial = await roadScene(page);
   expect(initial.worker && initial.belt && initial.button && initial.magnet && initial.car).toBeTruthy();
-  const target = initial.button!;
-  await page.keyboard.down('Space');
-  await page.waitForTimeout(1800);
-  await page.keyboard.up('Space');
+  expect(initial.useOutline).toBe(false);
+  await page.keyboard.down('KeyW');
   try {
-    for (const [axis, key, reached] of [
-      [0, 'KeyD', (value: number) => value > target[0]! - 0.3],
-      [2, 'KeyW', (value: number) => value < target[2]! + 0.4],
-    ] as const) {
-      await page.keyboard.down(key);
-      for (let step = 0; step < 80; step++) {
-        const position = (await roadScene(page)).player!;
-        if (reached(position[axis]!)) break;
-        if (position[1]! < 8) await page.keyboard.down('Space');
-        else if (position[1]! > 12) await page.keyboard.up('Space');
-        await page.waitForTimeout(100);
-      }
-      await page.keyboard.up(key);
-      await page.keyboard.up('Space');
-    }
+    await expect.poll(async () => (await roadScene(page)).useOutline).toBe(true);
   } finally {
-    for (const key of ['Space', 'KeyD', 'KeyW']) await page.keyboard.up(key);
+    await page.keyboard.up('KeyW');
   }
-  await page.waitForTimeout(2500);
-  for (let pass = 0; pass < 4; pass++) {
-    for (const axis of [0, 2] as const) {
-      const start = (await roadScene(page)).player!;
-      const error = target[axis]! - start[axis]!;
-      if (Math.abs(error) < 0.7) continue;
-      const direction = Math.sign(error);
-      const key = axis === 0 ? (direction > 0 ? 'KeyD' : 'KeyA') : (direction > 0 ? 'KeyS' : 'KeyW');
-      await page.keyboard.down(key);
-      try {
-        for (let step = 0; step < 50; step++) {
-          const position = (await roadScene(page)).player!;
-          if ((target[axis]! - position[axis]!) * direction < 0.8) break;
-          await page.waitForTimeout(100);
-        }
-      } finally { await page.keyboard.up(key); }
-      await page.waitForTimeout(650);
-    }
-    const position = (await roadScene(page)).player!;
-    if (Math.hypot(position[0]! - target[0]!, position[2]! - target[2]!) < 1.6 && position[1]! - target[1]! < 1) break;
-  }
-  const atButton = (await roadScene(page)).player!;
-  expect(Math.hypot(atButton[0]! - target[0]!, atButton[2]! - target[2]!)).toBeLessThan(2.5);
+  await page.evaluate(() => {
+    document.querySelector('canvas')!.dispatchEvent(new MouseEvent('mousedown', { button: 0 }));
+    document.dispatchEvent(new MouseEvent('mousemove', { movementY: 135 }));
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
+  });
+  await page.screenshot({ path: test.info().outputPath('reset-car-use-outline.png') });
   // Both events occur before the browser can sample another frame.
   await page.evaluate(() => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', bubbles: true }));
     window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', bubbles: true }));
   });
+  await expect.poll(async () => (await roadScene(page)).useOutline).toBe(false);
   await expect.poll(async () => (await roadScene(page)).car![0]!, { timeout: 5000 }).toBeGreaterThan(initial.car![0]! + 3);
   await expect.poll(async () => (await roadScene(page)).magnet![0]!, { timeout: 5000 }).toBeLessThan(initial.magnet![0]! - 2);
   await expect.poll(async () => {
@@ -218,14 +193,21 @@ test('a desktop room accepts a touch peer, releases Jet, and supports leave and 
     await expect.poll(() => playerAvatarSlots(host, true)).toEqual([guestSlot]);
     await expect.poll(() => playerAvatarSlots(guest, true)).toEqual([hostSlot]);
     await guest.bringToFront();
-    await holdTouch(guest, context, 'Jet', 1200);
     const fuel = guest.locator('[aria-label^="Jet fuel "]');
-    await expect.poll(async () => Number((await fuel.getAttribute('aria-label'))?.match(/\d+/)?.[0] ?? 100)).toBeLessThan(100);
-    const usedFuel = Number((await fuel.getAttribute('aria-label'))!.match(/\d+/)![0]);
-    await expect.poll(async () => Number((await fuel.getAttribute('aria-label'))?.match(/\d+/)?.[0] ?? 0), { timeout: 15_000 }).toBeGreaterThan(usedFuel);
+    const readFuel = async () => Number((await fuel.getAttribute('aria-label'))?.match(/\d+/)?.[0] ?? 100);
+    const usedFuel = await holdTouch(guest, context, 'Jet', async () => {
+      let currentFuel = 100;
+      await expect.poll(async () => { currentFuel = await readFuel(); return currentFuel; }).toBeLessThan(100);
+      return currentFuel;
+    });
+    await expect.poll(readFuel, { timeout: 15_000 }).toBeGreaterThan(usedFuel);
     await guest.getByLabel('Equip torch', { exact: true }).tap();
     await expect(guest.getByLabel('Cut', { exact: true })).toBeVisible();
     await guest.getByLabel('Cut', { exact: true }).tap();
+    await guest.getByLabel('Equip sledgehammer', { exact: true }).tap();
+    await expect(guest.getByLabel('Bash', { exact: true })).toBeVisible();
+    await guest.getByLabel('Equip spray can', { exact: true }).tap();
+    await expect(guest.getByRole('button', { name: 'Spray', exact: true })).toBeVisible();
     await guest.getByLabel('Equip gravity gun', { exact: true }).tap();
     await expect(guest.getByLabel('Grab', { exact: true })).toBeVisible();
     expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -310,7 +292,7 @@ test('Pause records, stops, and saves a local performance report', async ({ brow
     await expect(page.getByRole('button', { name: 'Stop recording', exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Resume(?: fullscreen)?$/ }).tap();
     await touchLive(page);
-    await holdTouch(page, context, 'Jet', 700);
+    await holdTouch(page, context, 'Jet', () => page.waitForTimeout(700));
     await pause(page);
     await page.getByText('Performance capture', { exact: true }).tap();
     await page.getByRole('button', { name: 'Stop recording', exact: true }).tap();

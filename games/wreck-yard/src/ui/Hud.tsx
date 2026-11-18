@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import './Hud.css';
 import type { RoomRequest, MatchSnapshot } from '../game/match';
-import { TOOL_KEY_LABELS, type UiTool } from '../render/keyBindings';
+import { PLAY_TOOLS, PLAY_TOOL_DETAILS, toolKeyLabel, type UiTool } from '../render/keyBindings';
 import type { RenderQuality } from '../render/renderQuality';
-import { withinBuggyMountRange } from '../sim/constants';
-import { buttonWithinReach } from '../sim/contraptions';
-import { canCapture, cursorNeededNow, fullscreenToggleCall } from '../game/playGate';
+import type { ButtonId } from '../sim/contraptions';
+import { canCapture, cursorNeededNow, fullscreenToggleCall, inputLive } from '../game/playGate';
 import type { PlayGateApi } from './usePlayGate';
 import { RoomControls } from './RoomControls';
 
-const TOOL_NAMES: Readonly<Record<UiTool, string>> = { hand: 'Gravity Gun', torch: 'Plasma Torch', orbit: 'Orbit' };
+const TOOL_TABS = [...PLAY_TOOLS, 'orbit'] as const;
+const BUTTON_PROMPTS: Readonly<Record<ButtonId, string>> = { dropper: 'Drop Drum', catapult: 'Fire Catapult', 'reset-car': 'Reset Car' };
 const FUEL_SEGMENTS = 14;
 
 function Key({ children, wide = false }: { children: string; wide?: boolean }) {
@@ -84,15 +84,12 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
   const isGrabbing = Boolean(localPlayer?.grabbing);
   const isRiding = Boolean(localPlayer?.ridingVehicle);
 
-  const buggyPose = render?.poses?.get('vehicle-chassis');
-  const canMountBuggy = live && !isRiding && Boolean(localPlayer && buggyPose)
-    && withinBuggyMountRange(localPlayer!.position, buggyPose!.position);
-  // The sim checks a button before the buggy, so the prompt does too. E is use; Punt is the right mouse button.
-  const reachableButton = live && !isRiding && localPlayer ? buttonWithinReach(localPlayer.position) : null;
-  const prompt = reachableButton === 'dropper' ? 'Drop Drum'
-    : reachableButton === 'catapult' ? 'Fire Catapult'
-    : canMountBuggy ? 'Drive Buggy'
-    : isGrabbing ? 'Punt' : null;
+  const useTarget = render?.useTarget;
+  const contextUse = useTarget?.kind === 'button' || useTarget?.kind === 'buggy';
+  const prompt = useTarget?.kind === 'button' ? BUTTON_PROMPTS[useTarget.id]
+    : useTarget?.kind === 'buggy' ? 'Drive Buggy'
+    : useTarget?.kind === 'restack' ? 'Restack Crates'
+    : tool === 'hand' && isGrabbing ? 'Punt' : null;
   // The start plate or the pause menu covers the yard (src/ui/PlayGate.tsx): its controls replace these.
   const gateState = gate.state;
   const behindGate = !cursorNeededNow(gateState)
@@ -128,20 +125,23 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
 
         {live && !behindGate && !touchControls ? (
           <nav className="yard-toolbar" aria-label="Tools">
-            {(['hand', 'torch', 'orbit'] as const).map((entry) => (
-              <button
+            {TOOL_TABS.map((entry) => {
+              const name = entry === 'orbit' ? 'Orbit' : PLAY_TOOL_DETAILS[entry].name;
+              const keyLabel = controllerActive ? entry === 'orbit' ? 'Select' : null : toolKeyLabel(entry);
+              return <button
                 key={entry}
                 type="button"
                 className={`yard-tab${tool === entry ? ' yard-tab--on' : ''}${entry === 'orbit' ? ' yard-tab--small' : ''}`}
-                aria-label={touchControls ? TOOL_NAMES[entry] : `${TOOL_NAMES[entry]} (${TOOL_KEY_LABELS[entry]})`}
+                aria-label={keyLabel ? `${name} (${keyLabel})` : name}
                 aria-pressed={tool === entry}
                 onClick={() => onTool(entry)}
                 disabled={isRiding}
               >
-                <Key>{controllerActive ? entry === 'hand' ? 'LB' : entry === 'torch' ? 'RB' : 'Select' : TOOL_KEY_LABELS[entry]}</Key>
-                <span>{touchControls && entry === 'hand' ? 'Grab' : touchControls && entry === 'torch' ? 'Torch' : TOOL_NAMES[entry]}</span>
-              </button>
-            ))}
+                {keyLabel ? <Key>{keyLabel}</Key> : null}
+                <span className="yard-tab__name">{name}</span>
+                {entry !== 'orbit' ? <span className="yard-tab__short" aria-hidden="true">{PLAY_TOOL_DETAILS[entry].shortName}</span> : null}
+              </button>;
+            })}
           </nav>
         ) : null}
 
@@ -206,22 +206,21 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
         </div>
       ) : null}
 
-      {live && prompt && !touchControls ? (
+      {live && inputLive(gateState) && prompt && !touchControls ? (
         <div className="yard-prompt" data-prompt={prompt}>
-          {/* E is use (buttons, the buggy); the punt is on the right mouse button. */}
-          {touchControls ? null : prompt === 'Punt' ? <Key wide>{controllerActive ? 'LT' : 'RMB'}</Key> : <Key>{controllerActive ? 'X' : 'E'}</Key>}
+          {prompt === 'Punt' ? <Key wide>{controllerActive ? 'LT' : 'RMB'}</Key> : <Key>{controllerActive ? 'X' : 'E'}</Key>}
           <span>{prompt}</span>
         </div>
       ) : null}
 
       {live && tool !== 'orbit' && !isRiding ? (
-        <div className={touchControls ? `yard-touch-fuel${canMountBuggy || reachableButton ? ' yard-touch-fuel--context' : ''}` : undefined}><FuelGauge fuel={localPlayer?.fuel ?? 100} burning={Boolean(localPlayer?.jetpackActive)} /></div>
+        <div className={touchControls ? `yard-touch-fuel${contextUse ? ' yard-touch-fuel--context' : ''}` : undefined}><FuelGauge fuel={localPlayer?.fuel ?? 100} burning={Boolean(localPlayer?.jetpackActive)} /></div>
       ) : null}
 
       {live && controllerActive ? <div className="yard-controller-hints" aria-label="Controller controls">
         {tool === 'orbit' ? 'RS Orbit · LS Zoom · Select Return · Start Pause'
           : isRiding ? 'LS Drive · RS Look · X Exit · A Jet · Start Pause'
-            : 'LS Move · RS Look · RT Tool · LT Punt · A Jet · X Use · B Drop · LB / RB Tools · Start Pause'}
+            : `LS Move · RS Look · RT ${PLAY_TOOL_DETAILS[tool].action}${tool === 'hand' ? ' · LT Punt · B Drop' : ''} · A Jet · X Use · LB / RB Tools · Start Pause`}
       </div> : live && !touchControls ? (
         <div className={`yard-legend${isRiding ? ' yard-legend--driving' : ''}`}>
           {isRiding ? (
@@ -235,8 +234,8 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
             <>
               <span><Key wide>WASD</Key>Move</span>
               <span><Key wide>Space</Key>Jet</span>
-              <span><Key wide>LMB</Key>{tool === 'torch' ? 'Cut' : 'Grab'}</span>
-              <span><Key wide>RMB</Key>Punt</span>
+              {tool !== 'orbit' ? <span><Key wide>LMB</Key>{PLAY_TOOL_DETAILS[tool].action}</span> : null}
+              {tool === 'hand' ? <span><Key wide>RMB</Key>Punt</span> : null}
               <span><Key>E</Key>Use</span>
               <span><Key>O</Key>Orbit</span>
               {gateState.look === 'capture' ? <span><Key wide>Esc</Key>Pause</span> : null}

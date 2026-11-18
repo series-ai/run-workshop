@@ -2,7 +2,7 @@ import type { AttractionCommand } from './attractions';
 import { defineSyncplayInputCodec, type CanonicalValue } from '@series-inc/rundot-syncplay/browser';
 import { clamp, normalize, type Vec3 } from './math';
 
-export const TOOL = { hand: 0, torch: 1, none: 2 } as const;
+export const TOOL = { hand: 0, torch: 1, none: 2, hammer: 3, spray: 4 } as const;
 export type Tool = (typeof TOOL)[keyof typeof TOOL];
 
 export interface YardInput {
@@ -43,7 +43,7 @@ export const ANGLE_SCALE = 1000; // milliradians
 const codec = defineSyncplayInputCodec<YardInput>({
   attraction: { kind: 'int', min: 0, max: 5, neutral: 0 },
   attractionRequest: { kind: 'int', min: 0, max: 65535, neutral: 0 },
-  tool: { kind: 'enum', values: [TOOL.hand, TOOL.torch, TOOL.none], neutral: TOOL.none },
+  tool: { kind: 'enum', values: Object.values(TOOL), neutral: TOOL.none },
   pressed: { kind: 'boolean', neutral: false },
   secondary: { kind: 'boolean', neutral: false },
   drop: { kind: 'boolean', neutral: false },

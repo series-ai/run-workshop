@@ -20,15 +20,14 @@ export interface ControllerFrame {
   readonly jetpack: boolean;
   readonly use: boolean;
   readonly drop: boolean;
-  readonly useEdge: boolean;
-  readonly tool: 'hand' | 'torch' | 'orbit' | null;
+  readonly tool: 'previous' | 'next' | 'orbit' | null;
   readonly floor: 0 | 1 | 2 | 3 | null;
 }
 
 const EMPTY_FRAME: ControllerFrame = {
   moveX: 0, moveZ: 0, lookX: 0, lookY: 0,
   primary: false, secondary: false, jetpack: false, use: false, drop: false,
-  useEdge: false, tool: null, floor: null,
+  tool: null, floor: null,
 };
 const ACTIONS = ['rightTrigger', 'leftTrigger', 'a', 'x', 'b'] as const;
 
@@ -64,8 +63,7 @@ export class ControllerInputState {
     this.frame = {
       moveX: axis(left[0]), moveZ: axis(-left[1]), lookX: right[0], lookY: right[1],
       primary: held('rightTrigger'), secondary: held('leftTrigger'), jetpack: held('a'), use: held('x'), drop: held('b'),
-      useEdge: this.edges.has('x'),
-      tool: this.edges.has('leftBumper') ? 'hand' : this.edges.has('rightBumper') ? 'torch' : this.edges.has('select') ? 'orbit' : null,
+      tool: this.edges.has('leftBumper') ? 'previous' : this.edges.has('rightBumper') ? 'next' : this.edges.has('select') ? 'orbit' : null,
       floor: this.edges.has('dpadDown') ? 0 : this.edges.has('dpadLeft') ? 1 : this.edges.has('dpadUp') ? 2 : this.edges.has('dpadRight') ? 3 : null,
     };
     return !neutral;

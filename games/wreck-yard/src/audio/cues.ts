@@ -132,12 +132,13 @@ export class YardCueTracker {
           case 'grab': emit(id, 'pulse', feedback.point, 0.65, 1.25); break;
           case 'punt': emit(id, 'pulse', player.position, 1, 0.85); break;
           case 'throw': emit(id, 'pulse', player.position, 0.5, 1.35); break;
+          case 'bash': emit(id, 'metal', feedback.point, 0.85, 0.74); break;
           case 'press': emit(id, 'mechanism', feedback.point); break;
           case 'quench': emit(id, 'quench', feedback.point, 1, 1, 15); break;
           case 'blocked': case 'miss':
             if (player.activeTool === 'gravity') emit(id, 'switch', player.position, 0.35, 0.7, 9);
             break;
-          case 'cut': case 'scorch': break;
+          case 'cut': case 'scorch': case 'paint': break;
         }
       }
       if (player.activeTool !== before.activeTool) emit(`${prefix}:switch@${render.frame}`, 'switch', player.position);

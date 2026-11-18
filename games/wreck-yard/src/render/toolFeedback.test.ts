@@ -3,6 +3,11 @@ import type { ToolFeedback } from '../sim/state';
 import { effectProgress, FEEDBACK_EFFECT_TICKS, feedbackEffect, isTorchFiring, torchVisual, towardCamera } from './toolFeedback';
 
 describe('tool feedback effects', () => {
+  it('marks a hammer impact without a beam and leaves spray color to the wall marks', () => {
+    expect(feedbackEffect('bash')).toMatchObject({ kind: 'impact' });
+    expect(feedbackEffect('paint')).toMatchObject({ kind: 'paint', recoil: 0 });
+  });
+
   it('pushes objects out with a burst, not a beam, on throw and punt', () => {
     expect(feedbackEffect('throw').kind).toBe('burst');
     expect(feedbackEffect('punt').kind).toBe('burst');

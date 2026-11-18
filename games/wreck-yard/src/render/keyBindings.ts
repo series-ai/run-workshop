@@ -1,15 +1,31 @@
-export type UiTool = 'hand' | 'torch' | 'orbit';
-export type PlayTool = Exclude<UiTool, 'orbit'>;
+export const PLAY_TOOL_DETAILS = {
+  hand: { name: 'Gravity Gun', shortName: 'Gravity', action: 'Grab' },
+  torch: { name: 'Plasma Torch', shortName: 'Torch', action: 'Cut' },
+  hammer: { name: 'Sledgehammer', shortName: 'Hammer', action: 'Bash' },
+  spray: { name: 'Spray Can', shortName: 'Spray', action: 'Spray' },
+} as const;
+
+export type PlayTool = keyof typeof PLAY_TOOL_DETAILS;
+export type UiTool = PlayTool | 'orbit';
+export const PLAY_TOOLS = Object.keys(PLAY_TOOL_DETAILS) as readonly PlayTool[];
 
 /**
  * Keys that fire the thruster. On a Mac keyboard, the key labeled "delete"
  * sends `Backspace`; forward delete sends `Delete`.
  */
 const THRUSTER_KEYS: readonly string[] = ['Space', 'Backspace', 'Delete'];
-const PLAY_TOOL_KEYS: Readonly<Record<string, PlayTool>> = { Digit1: 'hand', Digit2: 'torch' };
+const PLAY_TOOL_KEYS: Readonly<Record<string, PlayTool>> = Object.fromEntries(
+  PLAY_TOOLS.map((tool, index) => [`Digit${index + 1}`, tool]),
+);
 const ORBIT_TOGGLE_KEY = 'KeyO';
 
-export const TOOL_KEY_LABELS: Readonly<Record<UiTool, string>> = { hand: '1', torch: '2', orbit: 'O' };
+export function toolKeyLabel(tool: UiTool): string {
+  return tool === 'orbit' ? 'O' : String(PLAY_TOOLS.indexOf(tool) + 1);
+}
+
+export function cyclePlayTool(tool: PlayTool, direction: -1 | 1): PlayTool {
+  return PLAY_TOOLS[(PLAY_TOOLS.indexOf(tool) + direction + PLAY_TOOLS.length) % PLAY_TOOLS.length]!;
+}
 
 export function isThrusterHeld(keys: ReadonlySet<string>): boolean {
   return THRUSTER_KEYS.some((code) => keys.has(code));

@@ -49,10 +49,9 @@ export function ToolFeedbackBeams({ renderRef, tool }: { renderRef: MutableRefOb
       const feedback = player?.feedback;
       if (!render || !player || !feedback || player.ridingVehicle) continue;
       const effect = feedbackEffect(feedback.result);
-      // A torch shot that reaches nothing only fizzles at the nozzle (TorchJet); the red beam is the gravity gun's refusal.
-      if (effect.kind === 'refusal' && player.activeTool === 'torch') continue;
-      // Water put the flame out: TorchJet draws the steam, and there is no glow or beam.
-      if (effect.kind === 'quench') continue;
+      // Only the gravity gun shows a red beam on a miss.
+      if (effect.kind === 'refusal' && player.activeTool !== 'gravity') continue;
+      if (effect.kind === 'quench' || effect.kind === 'paint') continue;
       const progress = effect.kind === 'heat'
         ? (isTorchFiring(feedback, render.frame) ? 0 : null)
         : effectProgress(render.frame - feedback.frame);
@@ -100,7 +99,7 @@ export function ToolFeedbackBeams({ renderRef, tool }: { renderRef: MutableRefOb
         }
       }
 
-      const flashes = effect.kind === 'burst' || (effect.kind === 'lock' && feedback.result !== 'grab') || effect.kind === 'heat' || (effect.kind === 'refusal' && effect.flash);
+      const flashes = effect.kind === 'impact' || effect.kind === 'burst' || (effect.kind === 'lock' && feedback.result !== 'grab') || effect.kind === 'heat' || (effect.kind === 'refusal' && effect.flash);
       if (flashes) {
         // Grow with distance so a far impact still reads on screen.
         const base = effect.kind === 'burst' ? 0.9 : 0.35;

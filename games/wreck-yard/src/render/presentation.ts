@@ -6,6 +6,8 @@ import type { BuggyWheelState, ContraptionState, Impact, YardBody, YardState, Ya
 import { TANK_SPEC } from '../sim/constants';
 import type { SoundMotion } from '../audio/cues';
 import { beginPhase, endPhase, perfActive, perfCount } from '../perf/recorder';
+import { resolveUseTarget, type UseTarget } from '../sim/useTarget';
+import type { PaintMark } from '../sim/state';
 
 export interface RenderPose {
   readonly teleportCounter?: number;
@@ -32,6 +34,8 @@ export interface PlayerRenderPose {
 }
 
 export interface YardRender {
+  readonly useTarget?: UseTarget | null;
+  readonly paint?: readonly PaintMark[];
   readonly portalStraddlers?: YardState['world']['portalStraddlers'];
   readonly attractions: AttractionState;
   /** Native motion for audio. Interpolation does not change these tick samples. */
@@ -102,7 +106,10 @@ export function projectYard(state: YardState, context: { readonly localSlot: num
     velocity: [p.vx, p.vy, p.vz],
   }));
 
+  const localPlayer = state.players.find((player) => player.slot === context.localSlot);
   const render: YardRender = {
+    useTarget: localPlayer ? resolveUseTarget(localPlayer, state.players, poses.get('vehicle-chassis')?.position, state.contraptions, state.frame + 1) : null,
+    paint: state.paint,
     soundMotions,
     portalStraddlers: state.world.portalStraddlers,
     frame: state.frame,

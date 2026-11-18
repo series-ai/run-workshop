@@ -19,6 +19,23 @@ export function storageBayOccupied(physics: OpenYardPhysicsWorld, bodies: readon
     return intersectsBay([pose.x, pose.y, pose.z], [half, half, half]);
   });
 }
+
+export function restackStorage(physics: OpenYardPhysicsWorld, attractions: AttractionState, bodies: YardBody[], players: PlayerState[], frame: number) {
+  if (storageBayOccupied(physics, bodies, players)) return { attractions: { ...attractions, resetStatus: 'blocked' as const }, bodies };
+  const owned = new Set(bodies.filter((body) => body.storageBay === 'storage').map((body) => body.id));
+  removePhysicsBodies(physics, [...owned]);
+  const crates = createCrateSpawns('storage');
+  addPhysicsBodies(physics, crates.map((entry) => makePhysicsBody(entry.body, { position: entry.position, rotation: entry.rotation, linearVelocity: [0, 0, 0], angularVelocity: [0, 0, 0] })));
+  for (let i = 0; i < players.length; i++) {
+    const p = players[i]!;
+    players[i] = { ...p, grab: p.grab && owned.has(p.grab.bodyId) ? null : p.grab, torch: p.torch && owned.has(p.torch.bodyId) ? null : p.torch };
+  }
+  return {
+    attractions: { ...attractions, resetFrame: frame, resetStatus: 'ready' as const },
+    bodies: [...bodies.filter((body) => !owned.has(body.id)), ...crates.map((entry) => entry.body)],
+  };
+}
+
 export function applyAttractionRequests(physics: OpenYardPhysicsWorld, attractions: AttractionState, bodies: YardBody[], players: PlayerState[], inputs: readonly YardInput[], frame: number) {
   let next = attractions;
   let nextBodies = bodies;
@@ -33,17 +50,7 @@ export function applyAttractionRequests(physics: OpenYardPhysicsWorld, attractio
     if (input.attraction <= 4) {
       if (elevatorPanelWithinReach(at, next.elevator.y)) next = { ...next, elevator: { ...next.elevator, target: (input.attraction - 1) as ElevatorFloor } };
     } else if (restackWithinReach(at)) {
-      if (storageBayOccupied(physics, nextBodies, players)) { next = { ...next, resetStatus: 'blocked' }; continue; }
-      const owned = new Set(nextBodies.filter((body) => body.storageBay === 'storage').map((body) => body.id));
-      removePhysicsBodies(physics, [...owned]);
-      const crates = createCrateSpawns('storage');
-      addPhysicsBodies(physics, crates.map((entry) => makePhysicsBody(entry.body, { position: entry.position, rotation: entry.rotation, linearVelocity: [0, 0, 0], angularVelocity: [0, 0, 0] })));
-      nextBodies = [...nextBodies.filter((body) => !owned.has(body.id)), ...crates.map((entry) => entry.body)];
-      for (let i = 0; i < players.length; i++) {
-        const p = players[i]!;
-        players[i] = { ...p, grab: p.grab && owned.has(p.grab.bodyId) ? null : p.grab, torch: p.torch && owned.has(p.torch.bodyId) ? null : p.torch };
-      }
-      next = { ...next, resetFrame: frame, resetStatus: 'ready' };
+      ({ attractions: next, bodies: nextBodies } = restackStorage(physics, next, nextBodies, players, frame));
     }
   }
   return { attractions: next, bodies: nextBodies };

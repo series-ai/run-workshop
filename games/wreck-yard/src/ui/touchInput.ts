@@ -16,7 +16,7 @@ export interface TouchInput {
   moveX: -1 | 0 | 1;
   moveZ: -1 | 0 | 1;
   primary: boolean;
-  cutQueued: boolean;
+  primaryQueued: boolean;
   cutUntilFrame: number | null;
   sampledFrame: number | null;
   primaryRearm: boolean;
@@ -35,7 +35,7 @@ export interface TouchInput {
   lookY: number;
 }
 export function neutralTouchInput(): TouchInput {
-  return { moveX: 0, moveZ: 0, primary: false, cutQueued: false, cutUntilFrame: null, sampledFrame: null, primaryRearm: false,
+  return { moveX: 0, moveZ: 0, primary: false, primaryQueued: false, cutUntilFrame: null, sampledFrame: null, primaryRearm: false,
     secondaryRearm: false, shots: [], dropQueued: false, dropUntilFrame: null, weapon: { kind: 'idle' },
     feedbackFrame: -1, onWeaponChange: null, view: { yaw: 0, pitch: 0 },
     jetpack: false, use: false, useQueued: false, lookX: 0, lookY: 0 };
@@ -47,7 +47,7 @@ export function setTouchWeapon(input: TouchInput, weapon: TouchWeapon): void {
 export function clearTouchWeapon(input: TouchInput): void {
   input.dropQueued ||= input.weapon.kind !== 'idle';
   input.primary = false;
-  input.cutQueued = false;
+  input.primaryQueued = false;
   input.cutUntilFrame = null;
   input.primaryRearm = true;
   input.secondaryRearm = true;
@@ -60,11 +60,11 @@ export function clearTouchInput(input: TouchInput): void {
   Object.assign(input, neutralTouchInput(), { dropQueued, dropUntilFrame, onWeaponChange, view, feedbackFrame });
   setTouchWeapon(input, { kind: 'idle' });
 }
-/** Coalesce taps until the initial pulse has reached the input sampler. */
-export function queueTouchCut(input: TouchInput): void {
+/** Keep a tap until the game samples the primary action. */
+export function queueTouchPrimary(input: TouchInput): void {
   input.primary = true;
-  if (!input.cutQueued) {
-    input.cutQueued = true;
+  if (!input.primaryQueued) {
+    input.primaryQueued = true;
     input.cutUntilFrame = null;
   }
 }
@@ -72,8 +72,8 @@ export function queueTouchShot(input: TouchInput, kind: TouchShot['kind']): void
   input.shots.push({ kind, aim: applyLook(input.view, input.lookX, input.lookY, TOUCH_LOOK_SENSITIVITY) });
 }
 export function touchPrimary(input: TouchInput, tool: YardInput['tool']): boolean {
-  if (input.dropQueued || input.primaryRearm) return false;
-  if (tool === TOOL.torch) return input.primary || input.cutQueued;
+  if (tool === TOOL.none || input.dropQueued || input.primaryRearm) return false;
+  if (tool !== TOOL.hand) return input.primary || input.primaryQueued;
   if (input.shots.some((shot) => shot.kind === 'push')) return false;
   return input.weapon.kind === 'grab-pending' || input.weapon.kind === 'holding'
     || (input.weapon.kind === 'releasing' && input.weapon.action === 'throw' && input.shots.length > 0);
@@ -81,15 +81,15 @@ export function touchPrimary(input: TouchInput, tool: YardInput['tool']): boolea
 /** Syncplay has read this input for a scheduled tick. */
 export function consumeTouchSample(input: TouchInput, sent: YardInput, frame: number): void {
   if (!sent.pressed) input.primaryRearm = false;
-  if (sent.tool === TOOL.torch && sent.pressed && input.cutQueued) {
+  if (sent.pressed && input.primaryQueued) {
     if (input.cutUntilFrame === null) {
       const before = input.sampledFrame;
-      input.cutUntilFrame = before !== null && before < frame
+      input.cutUntilFrame = sent.tool !== TOOL.torch ? frame : before !== null && before < frame
         ? before + TORCH_PULSE_TICKS
         : frame + TORCH_PULSE_TICKS - 1;
     }
     if (frame >= input.cutUntilFrame) {
-      input.cutQueued = false;
+      input.primaryQueued = false;
       input.cutUntilFrame = null;
     }
   }

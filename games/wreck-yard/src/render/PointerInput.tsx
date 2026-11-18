@@ -1,6 +1,6 @@
 import { perfActive, perfCount } from '../perf/recorder';
 import { recordInputEvent } from '../perf/localInput';
-import { elevatorPanelWithinReach, restackWithinReach, type AttractionRequest, type AttractionCommand } from '../sim/attractions';
+import { elevatorPanelWithinReach, type AttractionRequest, type AttractionCommand } from '../sim/attractions';
 import { queueAttraction } from '../ui/AttractionControls';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
@@ -14,7 +14,7 @@ import type { YardBody } from '../sim/state';
 import type { YardRender } from './presentation';
 import { bodyGeometryChanged, wrapYaw } from './inputPresentation';
 import { CHASE_FOLLOW_RATE, chaseCameraPose, recenterChaseView } from './chaseCamera';
-import { isGameKey, isThrusterHeld, toolForKey, type PlayTool, type UiTool } from './keyBindings';
+import { cyclePlayTool, isGameKey, isThrusterHeld, toolForKey, type PlayTool, type UiTool } from './keyBindings';
 import { engageCall, inputLive } from '../game/playGate';
 import type { PlayGateApi } from '../ui/usePlayGate';
 import { applyLook, BUTTONS_UP, ignoreUntilRelease, pausedInput, pressButton } from './pointerMapping';
@@ -25,15 +25,7 @@ const LOOK_SENSITIVITY = 0.0022;
 const DRAG_SENSITIVITY = 0.003;
 
 function toSimTool(tool: UiTool): Tool {
-  switch (tool) {
-    case 'hand': return TOOL.hand;
-    case 'torch': return TOOL.torch;
-    case 'orbit': return TOOL.none;
-    default: {
-      const unreachable: never = tool;
-      throw new Error(`WRECK_YARD_UI_TOOL_INVALID: ${String(unreachable)}`);
-    }
-  }
+  return tool === 'orbit' ? TOOL.none : TOOL[tool];
 }
 
 /**
@@ -209,10 +201,6 @@ export function PointerInput({
           queueAttraction(attractionInput.current, (floor + 1) as AttractionCommand);
           return;
         }
-        if (event.code === 'KeyE' && restackWithinReach(player.position)) {
-          queueAttraction(attractionInput.current, 5);
-          return;
-        }
       }
       const nextTool = toolForKey(event.code, tool, lastPlayTool.current);
       if (nextTool) onToolChange?.(nextTool);
@@ -359,11 +347,12 @@ export function PointerInput({
   useFrame((_, deltaSeconds) => {
     controllerInput?.poll(performance.now());
     const pad = controllerInput?.state.frame;
-    let controllerUse = Boolean(pad?.use);
     const playing = inputLive(gateRef.current.state);
     let frameTool = tool;
     if (pad?.tool && playing) {
-      frameTool = pad.tool === 'orbit' ? tool === 'orbit' ? lastPlayTool.current : 'orbit' : pad.tool;
+      frameTool = pad.tool === 'orbit'
+        ? tool === 'orbit' ? lastPlayTool.current : 'orbit'
+        : cyclePlayTool(tool === 'orbit' ? lastPlayTool.current : tool, pad.tool === 'next' ? 1 : -1);
       onToolChange?.(frameTool);
     }
     if (pad && playing) {
@@ -388,10 +377,6 @@ export function PointerInput({
         if (pad.floor !== null && elevatorPanelWithinReach(player.position, render.attractions.elevator.y)) {
           queueAttraction(attractionInput.current, (pad.floor + 1) as AttractionCommand);
         }
-        if (restackWithinReach(player.position)) {
-          controllerUse = false;
-          if (pad.useEdge) queueAttraction(attractionInput.current, 5);
-        }
       }
     }
     const touch = touchInput?.current;
@@ -402,7 +387,7 @@ export function PointerInput({
       pitch.current = view.pitch;
     }
     if (touch) { touch.lookX = 0; touch.lookY = 0; touch.view = { yaw: yaw.current, pitch: pitch.current }; }
-    const shot = touch && !touch.secondaryRearm && !touch.dropQueued ? touch.shots[0] : undefined;
+    const shot = frameTool === 'hand' && touch && !touch.secondaryRearm && !touch.dropQueued ? touch.shots[0] : undefined;
     const aim = shot?.aim ?? { yaw: yaw.current, pitch: pitch.current };
     const moveX = THREE.MathUtils.clamp((pad?.moveX ?? 0) + (touch?.moveX ?? 0) + (keys.current.has('KeyD') || keys.current.has('ArrowRight') ? 1 : 0) -
                   (keys.current.has('KeyA') || keys.current.has('ArrowLeft') ? 1 : 0), -1, 1);
@@ -410,14 +395,15 @@ export function PointerInput({
                   (keys.current.has('KeyS') || keys.current.has('ArrowDown') ? 1 : 0), -1, 1);
     const jetpack = isThrusterHeld(keys.current) || Boolean(touch?.jetpack) || Boolean(pad?.jetpack);
 
+    const simTool = toSimTool(frameTool);
     const playInput: YardInput = {
       attraction: attractionInput?.current.command ?? 0,
       attractionRequest: attractionInput?.current.sequence ?? 0,
-      tool: toSimTool(frameTool),
-      pressed: frameTool !== 'orbit' && (buttons.current.primary || Boolean(pad?.primary) || Boolean(touch && touchPrimary(touch, toSimTool(frameTool)))),
-      secondary: frameTool !== 'orbit' && (buttons.current.punt || Boolean(pad?.secondary) || Boolean(shot)),
+      tool: simTool,
+      pressed: frameTool !== 'orbit' && (buttons.current.primary || Boolean(pad?.primary) || Boolean(touch && touchPrimary(touch, simTool))),
+      secondary: frameTool === 'hand' && (buttons.current.punt || Boolean(pad?.secondary) || Boolean(shot)),
       drop: Boolean(touch?.dropQueued || pad?.drop),
-      use: keyUse.current || keyUseQueued.current || Boolean(touch?.use || touch?.useQueued) || controllerUse,
+      use: keyUse.current || keyUseQueued.current || Boolean(touch?.use || touch?.useQueued || pad?.use),
       jetpack: frameTool !== 'orbit' && jetpack,
       moveX: frameTool !== 'orbit' ? moveX : 0,
       moveZ: frameTool !== 'orbit' ? moveZ : 0,
