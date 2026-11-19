@@ -8,7 +8,7 @@ import type { YardRender } from './presentation';
 import { ART_STYLE } from './style/artStyle';
 import { Toon } from './style/toonMaterial';
 
-const COLORS = [ART_STYLE.palette.metal, ART_STYLE.palette.teal] as const;
+const COLORS = [ART_STYLE.palette.signalOrange, ART_STYLE.palette.teal] as const;
 const PANEL: readonly [number, number, number] = [-10.425, FLOOR_Y + 2.1, 17.66];
 
 function readPeak(drop: DropState | undefined, index: 0 | 1): number | null {
@@ -49,8 +49,15 @@ export function DropTest({ renderRef }: { renderRef: MutableRefObject<YardRender
       bar.scale.y = height;
     }
     const values = peaks.map((height) => height === null ? '—' : `${height.toFixed(2)} m`);
+    const results = drop?.kind === 'result' ? drop.peaks.map((height, index) => {
+      if (height === null) return 'CHECK THE FLOOR';
+      const other = drop.peaks[index === 0 ? 1 : 0];
+      if (other === null) return 'NO CONTEST';
+      if (values[0] === values[1]) return 'SHARED BONUS';
+      return height > other ? 'PROMOTED' : 'FLOOR DUTY';
+    }) : [];
     const status = drop?.kind === 'measuring' ? 'MEASURING' : drop?.kind === 'result' ? 'E · DROP AGAIN' : 'E · RELEASE BOTH BALLS';
-    const stamp = [status, ...values].join('|');
+    const stamp = [status, ...values, ...results].join('|');
     if (stamp === shown.current) return;
     shown.current = stamp;
 
@@ -62,16 +69,19 @@ export function DropTest({ renderRef }: { renderRef: MutableRefObject<YardRender
     ctx.textAlign = 'center';
     ctx.font = 'bold 28px sans-serif';
     ctx.fillText('FIRST REBOUND', 320, 43);
-    for (const [index, label] of ['STEEL', 'RUBBER'].entries()) {
+    for (const [index, label] of ['STEEL PAD', 'RUBBER PAD'].entries()) {
       const x = index === 0 ? 480 : 160;
       ctx.fillStyle = '#28303a';
       ctx.fillRect(x - 144, 53, 288, 125);
       ctx.fillStyle = COLORS[index]!;
       ctx.font = 'bold 25px sans-serif';
-      ctx.fillText(label, x, 91);
+      ctx.fillText(label, x, 84);
       ctx.fillStyle = '#efe4cc';
-      ctx.font = 'bold 50px monospace';
-      ctx.fillText(values[index]!, x, 151);
+      ctx.font = 'bold 47px monospace';
+      ctx.fillText(values[index]!, x, 134);
+      ctx.fillStyle = COLORS[index]!;
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText(results[index] ?? '', x, 163);
     }
     ctx.fillStyle = '#efe4cc';
     ctx.font = 'bold 19px sans-serif';

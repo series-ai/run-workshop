@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { addPhysicsBodies, makePhysicsBody, makeWorld, physicsBodyById, removePhysicsBody, shellBody } from './physics';
+import { addPhysicsBodies, bodyMass, cookCenteredCollider, makePhysicsBody, makeWorld, physicsBodyById, removePhysicsBody, shellBody } from './physics';
 import { INITIAL_DROP, dropSpawns, pressDrop, stepDrop } from './dropTest';
 import { DROP_SOLIDS } from './dropTestSite';
 
@@ -8,6 +8,11 @@ it('drops matching balls and measures the larger rebound on rubber', () => {
   const spawns = dropSpawns();
   try {
     const bodies = spawns.map(({ body }) => body);
+    expect(bodies[0]!.voxels).not.toEqual(bodies[1]!.voxels);
+    expect(bodies[0]!.material).toBe(bodies[1]!.material);
+    expect(bodyMass(bodies[0]!)).toBe(bodyMass(bodies[1]!));
+    expect(cookCenteredCollider(bodies[0]!.voxels, bodies[0]!.dims))
+      .toEqual(cookCenteredCollider(bodies[1]!.voxels, bodies[1]!.dims));
     addPhysicsBodies(physics, [
       ...DROP_SOLIDS.map(shellBody),
       ...spawns.map(({ body, position, rotation }) => makePhysicsBody(body, { position, rotation, linearVelocity: [0, 0, 0], angularVelocity: [0, 0, 0] })),

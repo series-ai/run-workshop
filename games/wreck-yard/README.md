@@ -97,8 +97,9 @@ change. Clients and the room authority must use matching identities.
 
 - **06 Sort Line.** Put a crate or barrel on the belt. Use **Switch Gate** to
   direct the next item to the north bin, the south bin, or straight ahead.
-- **07 Drop Test.** Use **Drop Balls** to drop identical balls onto steel and
-  rubber. Read the measured rebound heights on the board. Press it again to repeat.
+- **07 Drop Test.** Use **Drop Balls** to drop two steel balls onto steel and
+  rubber pads. The paint identifies each lane. The board measures the rebound
+  and assigns the lower bounce to floor duty. Press the button to repeat.
 - **08 Air Test.** Use **Fan Speed** to select low, high, or off. Put the foam
   ball over the grille. Compare its motion with the steel block.
 - **09 Scrap Crane.** Put steel below the magnet. Use **Crane** to pick up the

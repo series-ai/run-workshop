@@ -168,6 +168,51 @@ test('Use outlines the reset button and a short key tap delivers a car', async (
   expect(errors).toEqual([]);
 });
 
+test('the first-person view keeps drawing the portal until the player crosses', async ({ page }) => {
+  const errors: string[] = [];
+  watch(page, errors);
+  await page.route((url) => url.pathname === '/src/main.tsx', async (route) => {
+    const response = await route.fetch();
+    const spawn = "import { PLAYER_SPAWN_POINTS } from '/src/sim/state.ts'; PLAYER_SPAWN_POINTS[0] = [7, -0.56, -20.97];\n";
+    await route.fulfill({ response, body: spawn + await response.text() });
+  });
+  await page.goto('/?controls=touch&quality=low');
+  await touchLive(page);
+  const atEntry = await page.evaluate(async () => {
+    const moduleUrl = performance.getEntriesByType('resource')
+      .find((entry) => entry.name.includes('/@react-three_fiber.js'))?.name;
+    if (!moduleUrl) throw new Error('The scene module is not loaded.');
+    const { _roots } = await import(/* @vite-ignore */ moduleUrl);
+    const { scene, camera } = _roots.get(document.querySelector('canvas')).store.getState();
+    const before = scene.onBeforeRender;
+    let drewExit = false;
+    scene.onBeforeRender = (...args: [unknown, unknown, { matrixWorld: { elements: number[] } }]) => {
+      before.apply(scene, args);
+      const worldZ = args[2].matrixWorld.elements[14]!;
+      if (worldZ > 20 && worldZ < 20.1) drewExit = true;
+    };
+    try {
+      // Observe a complete frame from just in front of the entrance plane.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return { z: camera.position.z as number, drewExit };
+    } finally {
+      scene.onBeforeRender = before;
+    }
+  });
+  expect(atEntry.z).toBeCloseTo(-20.97, 2);
+  expect(atEntry.drewExit).toBe(true);
+  await page.keyboard.down('KeyW');
+  try {
+    await expect.poll(async () => {
+      const z = (await roadScene(page)).player?.[2] ?? -21;
+      return z > 10;
+    }).toBe(true);
+  } finally {
+    await page.keyboard.up('KeyW');
+  }
+  expect(errors).toEqual([]);
+});
+
 test('a desktop room accepts a touch peer, releases Jet, and supports leave and rejoin', async ({ page: host, browser, baseURL }) => {
   const errors: string[] = [];
   watch(host, errors);

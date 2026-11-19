@@ -1,6 +1,7 @@
 import { createSimulatedSyncplayMatch } from '@series-inc/rundot-syncplay/testing';
 import type { SyncplayRunnerTransport } from '@series-inc/rundot-syncplay/browser';
 import { describe, expect, it, vi } from 'vitest';
+import { perfRecorder } from '../perf/recorder';
 import { TICK_RATE } from '../sim/constants';
 import { encodeYardInput, NEUTRAL_INPUT, TOOL } from '../sim/input';
 import { yardRoomOptions } from '../sim/session-config';
@@ -190,6 +191,7 @@ describe('MatchController', () => {
       await pending;
       expect(controller.snapshot().status).toBe('live');
 
+      perfRecorder.start();
       // Simulate a frame hiccup / transport reconnect catch-up where the runner enters 'syncing'.
       reconnectingHandler?.();
       expect(controller.snapshot().status).toBe('live');
@@ -197,7 +199,11 @@ describe('MatchController', () => {
       now += 1000 / TICK_RATE;
       controller.pump(now);
       expect(controller.snapshot().status).toBe('live');
+      const { counterSummary } = perfRecorder.export();
+      expect(counterSummary['syncplay.confirmationMs']?.max).toBeGreaterThan(0);
+      expect(counterSummary['syncplay.backlogTicks']).toBeDefined();
     } finally {
+      perfRecorder.clear();
       controller.stop();
     }
   });

@@ -15,6 +15,34 @@ import { RETURNS_PAIR } from '../sim/returns';
 export const PORTAL_SURFACE_LAYER = 31;
 export const PORTAL_VIEW_CLIP_UNIFORMS = 'portalViewClipUniforms';
 
+export function updateReturnsCameraNear(camera: THREE.PerspectiveCamera, defaultNear: number): void {
+  const { x, y, z } = camera.position;
+  const { portalA, portalB } = RETURNS_PAIR;
+  // The two upright frames face along -Z and +Z.
+  const frontOfA = portalA.position.z - z;
+  const frontOfB = z - portalB.position.z;
+  const portal = frontOfA < frontOfB ? portalA : portalB;
+  const distance = Math.min(frontOfA, frontOfB);
+  let near = defaultNear;
+  if (distance > 0) {
+    const projection = camera.projectionMatrix.elements;
+    const width = (1 + Math.abs(projection[8]!)) / projection[0]!;
+    const height = (1 + Math.abs(projection[9]!)) / projection[5]!;
+    // Keep the corners of the near plane in front of the opening at any view angle.
+    const cornerDistance = Math.hypot(width, height, 1);
+    const reach = defaultNear * cornerDistance;
+    if (distance < reach
+      && Math.abs(x - portal.position.x) < portal.opening.width / 2 + reach
+      && Math.abs(y - portal.position.y) < portal.opening.height / 2 + reach) {
+      near = 0.9 * distance / cornerDistance;
+    }
+  }
+  if (camera.near !== near) {
+    camera.near = near;
+    camera.updateProjectionMatrix();
+  }
+}
+
 export interface PortalViewClipUniforms {
   readonly enabled: THREE.IUniform<number>;
   readonly plane: THREE.IUniform<THREE.Vector4>;

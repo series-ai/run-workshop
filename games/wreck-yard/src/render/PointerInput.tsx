@@ -14,6 +14,7 @@ import type { YardBody } from '../sim/state';
 import type { YardRender } from './presentation';
 import { bodyGeometryChanged, wrapYaw } from './inputPresentation';
 import { CHASE_FOLLOW_RATE, chaseCameraPose, recenterChaseView } from './chaseCamera';
+import { updateReturnsCameraNear } from './portalScene';
 import { cyclePlayTool, isGameKey, isThrusterHeld, toolForKey, type PlayTool, type UiTool } from './keyBindings';
 import { engageCall, inputLive } from '../game/playGate';
 import type { PlayGateApi } from '../ui/usePlayGate';
@@ -59,6 +60,7 @@ export function PointerInput({
   const gateRef = useRef(gate);
   gateRef.current = gate;
   const { camera, gl } = useThree();
+  const defaultNear = useMemo(() => camera instanceof THREE.PerspectiveCamera ? camera.near : 0.1, [camera]);
   const lastBodies = useRef<readonly YardBody[] | null>(null);
 
   const yaw = useRef(0);
@@ -432,6 +434,7 @@ export function PointerInput({
       nextRender.players.find((player) => player.slot === nextRender.localSlot));
     renderRef.current = nextRender;
     updateCamera(nextRender, deltaSeconds);
+    if (camera instanceof THREE.PerspectiveCamera) updateReturnsCameraNear(camera, defaultNear);
     if (nextRender && nextRender.bodies !== lastBodies.current) {
       const prev = lastBodies.current;
       lastBodies.current = nextRender.bodies;

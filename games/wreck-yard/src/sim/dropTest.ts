@@ -18,10 +18,19 @@ export type DropState = { readonly kind: 'ready' }
 const BALL_LABEL = 'Drop Test Ball';
 export const INITIAL_DROP: DropState = { kind: 'ready' };
 
+function paintBall(pad: typeof DROP_LANES[number]['material']): Uint8Array {
+  const steel = pad === 'steel';
+  const base = steel ? PROP_COLOR.orange : PROP_COLOR.teal;
+  const stripe = steel ? PROP_COLOR.ink : PROP_COLOR.white;
+  return makeVoxelSphere(DROP_DIMS, 4.85, base).map((cell, index) => {
+    const axis = steel ? Math.floor(index / DROP_DIMS.x) % DROP_DIMS.y : index % DROP_DIMS.x;
+    return cell && (axis === 4 || axis === 5) ? stripe : cell;
+  });
+}
+
 export function dropSpawns(): Spawn[] {
-  const voxels = makeVoxelSphere(DROP_DIMS, 4.85, PROP_COLOR.orange);
-  return DROP_LANES.map(({ id, x, z }) => ({
-    body: { id, label: BALL_LABEL, dims: DROP_DIMS, voxels, material: 'steel', motion: 'dynamic', buoyancy: 0.1,
+  return DROP_LANES.map(({ id, material, x, z }) => ({
+    body: { id, label: BALL_LABEL, dims: DROP_DIMS, voxels: paintBall(material), material: 'steel', motion: 'dynamic', buoyancy: 0.1,
       anchorFaces: [], impactCooldownUntil: 0, heat: null },
     position: [x, DROP_REST_Y + 0.01, z], rotation: IDENTITY_QUAT,
   }));

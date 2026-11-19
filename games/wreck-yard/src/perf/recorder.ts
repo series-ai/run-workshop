@@ -76,6 +76,10 @@ export const COUNTER_LABELS = [
   'render.voxelBodies',
   'lava.edits',
   'lava.removedVoxels',
+  'syncplay.confirmationMs',
+  'syncplay.resimulationMs',
+  'syncplay.rollbacks',
+  'syncplay.backlogTicks',
 ] as const;
 
 export const INPUT_STAGES = ['event', 'sample', 'apply', 'renderSubmission'] as const;

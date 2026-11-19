@@ -6,7 +6,7 @@ import {
   type SyncplayRunnerTransport,
 } from "@series-inc/rundot-syncplay/browser";
 import { recordSampledInput, resetPerfInput } from "../perf/localInput";
-import { beginPhase, endPhase } from "../perf/recorder";
+import { beginPhase, endPhase, perfActive, perfCount } from "../perf/recorder";
 import {
   decodeYardInput,
   encodeYardInput,
@@ -163,6 +163,23 @@ function matchStatus(snapshot: SyncplayRunnerSnapshot<YardRender>, previous: Mat
   }
 }
 
+type NetStats = SyncplayRunnerSnapshot<YardRender>["netStats"];
+
+function recordNetworkWork(stats: NetStats, previous: NetStats): void {
+  if (!stats || !previous) return;
+  const confirmationMs = (stats.accumulatedConfirmationDurationMs ?? 0)
+    - (previous.accumulatedConfirmationDurationMs ?? 0);
+  const resimulationMs = stats.accumulatedResimulationDurationMs - previous.accumulatedResimulationDurationMs;
+  const rollbacks = stats.rollbacks - previous.rollbacks;
+  if (confirmationMs > 0) perfCount("syncplay.confirmationMs", confirmationMs);
+  if (resimulationMs > 0) perfCount("syncplay.resimulationMs", resimulationMs);
+  if (rollbacks > 0) perfCount("syncplay.rollbacks", rollbacks);
+  const backlog = stats.recoveryBacklogTicks;
+  if (backlog !== undefined && (backlog !== previous.recoveryBacklogTicks || confirmationMs > 0)) {
+    perfCount("syncplay.backlogTicks", backlog);
+  }
+}
+
 export class MatchController {
   private readonly runner: SyncplayRunner<YardInput, YardRender, never>;
   private input: YardInput = NEUTRAL_INPUT;
@@ -202,7 +219,10 @@ export class MatchController {
       pacing: { targetLeadTicks: 2, maxStepsPerPump: 2 },
       inputDelay: { minTicks: 1, maxTicks: 3 },
     });
+    let previousNetStats: NetStats = null;
     this.runner.subscribe((snapshot) => {
+      if (!this.switching && perfActive()) recordNetworkWork(snapshot.netStats, previousNetStats);
+      previousNetStats = snapshot.netStats;
       if (this.switching) return;
       const previous = this.view;
       const status = matchStatus(snapshot, previous.status);
