@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { TICK_RATE } from "./constants";
 import { rotate, type Quat, type Vec3 } from "./math";
-import { replacePhysicsPose, fullPhysicsBodyById, physicsStateBodyById, bodyMass } from "./physics";
+import { fullPhysicsBodyById, physicsStateBodyById, bodyMass } from "./physics";
 import { BUGGY_WHEELS, stepBuggy } from "./vehicle";
 import { NEUTRAL_INPUT, type YardInput } from "./input";
-import { patchPlayer, testSim } from "./testSim";
+import { patchPlayer, replacePhysicsPose, testSim } from "./testSim";
 
 describe("vehicle driving", () => {
   it("mounts buggy when near, drives with WASD, and dismounts with jump", () => {

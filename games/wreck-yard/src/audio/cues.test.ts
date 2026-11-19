@@ -4,23 +4,22 @@ import { interpolateYard, projectYard, type YardRender } from '../render/present
 import { FLOOR_Y, PLAYER_RADIUS, TANK_SPEC } from '../sim/constants';
 import { BUTTONS, DROP_COOLDOWN_TICKS } from '../sim/contraptions';
 import { FUEL_DRUM } from '../sim/fuelDrum';
-import { NEUTRAL_INPUT, quantizeRay, TOOL, type YardInput } from '../sim/input';
-import { physicsStateBodyById, replacePhysicsPose } from '../sim/physics';
+import { NEUTRAL_INPUT, TOOL, type YardInput } from '../sim/input';
+import { physicsStateBodyById, } from '../sim/physics';
 import { FLOODLIGHT_MASTS, floodlightLensCenter, mastYaw } from '../sim/setPieces';
-import type { YardSim } from '../sim/sim';
-import { patchPlayer, patchState, testSim } from '../sim/testSim';
+import { replacePhysicsPose, aimFrom, patchPlayer, patchState, testSim, type YardFixture } from '../sim/testSim';
 
 const context = { localSlot: 0, status: 'offline' as const };
-const project = (sim: YardSim) => projectYard(sim.state, context);
-function steps(sim: YardSim, count: number, input: YardInput = NEUTRAL_INPUT): void {
+const project = (sim: YardFixture) => projectYard(sim.state, context);
+function steps(sim: YardFixture, count: number, input: YardInput = NEUTRAL_INPUT): void {
   for (let i = 0; i < count; i++) sim.step([input]);
 }
-function aimAt(sim: YardSim, id: string, lift = 0): YardInput {
+function aimAt(sim: YardFixture, id: string, lift = 0) {
   const p = physicsStateBodyById(sim.state.world, id)!;
-  return { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...quantizeRay([p.x, p.y + 6 + lift, p.z + 0.001], [0, -1, -0.0001]) };
+  return { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...aimFrom([p.x, p.y + 6 + lift, p.z + 1], [0, -6, -1]) };
 }
 function miss(): YardInput {
-  return { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...quantizeRay([-3, 2, 10], [0, 1, 0]) };
+  return { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...aimFrom([-3, 2, 10], [0, 1, 0]) };
 }
 const key = (shots: readonly ShotCue[]) => shots.map(({ id, sound, gain, rate }) => ({ id, sound, gain, rate }));
 function renderTrace(trace: readonly YardRender[], rate: number): ShotCue[] {
@@ -245,8 +244,9 @@ describe('audio cues from native simulation', () => {
     expect(sim.state.players[0]!.grab?.bodyId).toBe('ballast-box');
     const tracker = new YardCueTracker();
     tracker.seed(project(sim), 1);
+    const [x, y, z] = input.testEye;
     for (let i = 0; i < 15; i++) {
-      sim.step([{ ...input, oy: input.oy + 1500 }]);
+      sim.step([{ ...input, testEye: [x, y + 1.5, z] }]);
       const cues = tracker.update(project(sim), 1);
       expect(cues.shots.filter(s => s.id.startsWith('impact:ballast-box'))).toEqual([]);
       expect(cues.loops.some(loop => loop.sound === 'gravity')).toBe(true);
@@ -294,12 +294,12 @@ describe('audio cues from native simulation', () => {
     expect(tracker.update(project(sim), 1).shots.some(shot => shot.sound === 'mechanism')).toBe(true);
   });
 
-  it('plays a quench and stops the flame loop when the nozzle is in water', () => {
+  it('plays a quench and stops the flame loop when the torch hits water', () => {
     const sim = testSim();
     steps(sim, 30);
     const tracker = new YardCueTracker();
     tracker.seed(project(sim), 1);
-    sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...quantizeRay([TANK_SPEC.center[0], TANK_SPEC.surfaceY - 0.3, TANK_SPEC.center[2]], [1, 0, 0]) }]);
+    sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimFrom([4.65, 2.1, 1.7], [0, -1.7, -0.6]) }]);
     expect(sim.state.players[0]!.feedback?.result).toBe('quench');
     const cues = tracker.update(project(sim), 1);
     expect(cues.shots.filter(shot => shot.sound === 'quench')).toHaveLength(1);

@@ -4,9 +4,9 @@ import { assertImpacts } from './codec';
 import { FLOOR_Y, SHELL_PREFIX, TICK_RATE } from './constants';
 import { collectImpacts, IMPACT_SHOW_TICKS, keepImpacts, MAX_IMPACTS_PER_TICK, onePerBodyPair, stepContacts } from './impacts';
 import { NEUTRAL_INPUT } from './input';
-import { replacePhysicsPose } from './physics';
+
 import type { Impact } from './state';
-import { initialState, testSim } from './testSim';
+import { replacePhysicsPose, initialState, testSim } from './testSim';
 
 const bodies = initialState().bodies;
 const bodyOf = (key: string | undefined) => bodies.find((body) => body.id === key);

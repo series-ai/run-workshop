@@ -332,7 +332,7 @@ function bale(id: string, seed: number, x: number, z: number, yaw: number, base 
 /** Loose scrap on open ground, clear of the play zones and the contraptions (sim/contraptions.ts). */
 const SCRAP_SPOTS: readonly (readonly [number, number])[] = [
   [-3, 6], [6, -6], [-8, -8], [9, 6], [-9, 3], [-3, -9], [-10, -12.5], [3, -14],
-  [8, -19.5], [-17, 13.5], [-12, 19.5], [1, 16], [5, 19.5], [-4, -5], [10, -4], [-2, 13],
+  [8, -19.5], [-17, 13.5], [-12.9, 19.5], [1, 16], [5, 19.5], [-4, -5], [10, -4], [-2, 13],
   [14, 21], [17, 21.5], [-17.5, -18], [11, -8],
 ];
 const SCRAP_KINDS: readonly ScrapKind[] = ['beam', 'pipe', 'plate', 'engine'];
@@ -379,7 +379,7 @@ export function yardProps(): PropSpawn[] {
     container('container-se', 23.6, 14, QUARTER, 'mustard'),
 
     // Concrete: slabs, jersey barriers, and tire walls on the east circuit.
-    slab('block-bay', 38, -14, 8, 0),
+    slab('block-bay', 38, -14, 8.6, 0),
     slab('block-hopper', 25, -15.4, 12, 0.2),
     slab('block-east', 38, 23.5, 9.4, 0),
     slab('block-north', 19, 19, -20, -0.3),

@@ -1,3 +1,7 @@
+import { CRANE_SOLIDS } from './scrapCraneSite';
+import { FAN_SOLIDS } from './airTestSite';
+import { DROP_SOLIDS } from './dropTestSite';
+import { SORT_SOLIDS } from './sortLineSite';
 import { RETURNS_SOLIDS } from './returns';
 import type { WorldOcclusionStaticBox } from 'voxel-kit';
 import { ARENA_EXTENT, FLOOR_Y, TANK } from './constants';
@@ -36,7 +40,6 @@ export const SHELL_BOXES: readonly ShellBox[] = [
     { id: 'tank-south', center: [TANK.center[0], TANK_WALL_CENTER_Y, TANK.center[2] + TANK.innerSize[2] * 0.5], size: [TANK.innerSize[0], TANK_WALL_HEIGHT, TANK.wallThickness] },
   ]),
   ...ofMaterial('steel', [
-    { id: 'seesaw-pivot', center: [-14, FLOOR_Y + 0.45, -6], size: [1.2, 0.9, 1.2] },
     { id: 'ball-drop-platform', center: [-12, FLOOR_Y + 2.5, 12], size: [4, 5.0, 4] },
     { id: 'vehicle-ramp', center: VEHICLE_RAMP.center, size: VEHICLE_RAMP.size, rotation: [VEHICLE_RAMP.pitch, 0, 0] },
   ]),
@@ -48,6 +51,10 @@ export const SHELL_BOXES: readonly ShellBox[] = [
   ...LOST_PROPERTY_SOLIDS,
   ...LAVA_SOLIDS,
   ...ROAD_SOLIDS,
+  ...CRANE_SOLIDS,
+  ...FAN_SOLIDS,
+  ...DROP_SOLIDS,
+  ...SORT_SOLIDS,
 ];
 
 /** Quaternion for a shell box's XYZ Euler rotation (three.js order). */

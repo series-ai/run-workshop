@@ -3,9 +3,9 @@ import { FLOOR_Y, PLAYER_RADIUS } from './constants';
 import { ELEVATOR } from './attractions';
 import { BUTTONS } from './contraptions';
 import { FUEL_DRUM } from './fuelDrum';
-import { NEUTRAL_INPUT, quantizeRay, TOOL } from './input';
-import { physicsStateBodyById, replacePhysicsPose } from './physics';
-import { patchPlayer, testSim } from './testSim';
+import { NEUTRAL_INPUT, TOOL } from './input';
+import { physicsStateBodyById, } from './physics';
+import { replacePhysicsPose, aimFrom, patchPlayer, testSim } from './testSim';
 import { projectYard } from '../render/presentation';
 
 /** E and F are "use" (buttons, the buggy); the right mouse button is the gravity gun's punt. */
@@ -62,7 +62,7 @@ describe('use and punt are separate', () => {
     const sim = testSim(1);
     for (let i = 0; i < 20; i += 1) sim.step([NEUTRAL_INPUT]);
     const box = physicsStateBodyById(sim.state.world, 'ballast-box')!;
-    const aim = quantizeRay([box.x, box.y + 3, box.z + 0.001], [0, -1, 0]);
+    const aim = aimFrom([box.x, box.y + 3, box.z + 0.5], [0, -3, -0.5]);
     const state = sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.hand, use: true, ...aim }]);
     expect(state.stats.throws).toBe(0);
     expect(state.players[0]!.feedback?.result).not.toBe('punt');

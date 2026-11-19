@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { TANK, TORCH_RANGE } from './constants';
-import { NEUTRAL_INPUT, quantizeRay, TOOL, type YardInput } from './input';
-import { halfExtents, physicsStateBodyById, replacePhysicsPose } from './physics';
-import type { YardSim } from './sim';
-import { testSim } from './testSim';
+import { PLAYER_EYE_OFFSET, SHELL_PREFIX, TANK, TORCH_RANGE } from './constants';
+import { NEUTRAL_INPUT, TOOL } from './input';
+import { halfExtents, physicsStateBodyById, removePhysicsBodies, } from './physics';
+import { replacePhysicsPose, aimFrom, testSim, type FixtureInput, type YardFixture } from './testSim';
 
 type V = readonly [number, number, number];
-const ray = (origin: V, target: V) => quantizeRay(origin, [target[0] - origin[0], target[1] - origin[1], target[2] - origin[2]]);
-const settled = (): YardSim => {
+const ray = (origin: V, target: V) => aimFrom(origin, [target[0] - origin[0], target[1] - origin[1], target[2] - origin[2]]);
+const aimDown = ([x, y, z]: V, height: number) => aimFrom([x, y + height, z + height * 0.14], [0, -height, -height * 0.14]);
+const settled = (): YardFixture => {
   const sim = testSim(1);
   for (let i = 0; i < 20; i += 1) sim.step([NEUTRAL_INPUT]);
   return sim;
 };
-const click = (sim: YardSim, input: YardInput) => sim.step([input]);
+const click = (sim: YardFixture, input: FixtureInput) => sim.step([input]);
 
 describe('tool feedback', () => {
   it('reports a miss when the gravity gun ray hits nothing', () => {
@@ -40,7 +40,7 @@ describe('tool feedback', () => {
   it('reports grab, then throw on release', () => {
     const sim = settled();
     const box = physicsStateBodyById(sim.state.world, 'ballast-box')!;
-    const hold: YardInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...ray([box.x, box.y + 6, box.z + 0.001], [box.x, box.y, box.z]) };
+    const hold: FixtureInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...aimDown([box.x, box.y, box.z], 6) };
     let state = click(sim, hold);
     expect(state.players[0]!.feedback!.result).toBe('grab');
     state = click(sim, { ...hold, pressed: false });
@@ -51,7 +51,7 @@ describe('tool feedback', () => {
     const sim = settled();
     const start = sim.state;
     const box = physicsStateBodyById(start.world, 'ballast-box')!;
-    const state = click(sim, { ...NEUTRAL_INPUT, tool: TOOL.hand, secondary: true, ...ray([box.x, box.y + 20, box.z + 0.001], [box.x, box.y, box.z]) });
+    const state = click(sim, { ...NEUTRAL_INPUT, tool: TOOL.hand, secondary: true, ...aimDown([box.x, box.y, box.z], 20) });
     expect(state.players[0]!.feedback!.result).toBe('blocked');
     expect(state.stats.throws).toBe(start.stats.throws);
   });
@@ -66,14 +66,14 @@ describe('tool feedback', () => {
     const gantry = physicsStateBodyById(start.state.world, 'steel-gantry')!;
     sim.restore(start);
     sim.release(start);
-    const body = click(sim, { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...ray([gantry.x + 0.2, gantry.y + 2.2, gantry.z + 0.001], [gantry.x + 0.2, gantry.y + 0.2, gantry.z]) });
+    const body = click(sim, { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimDown([gantry.x + 0.2, gantry.y + 0.2, gantry.z], 2) });
     expect(body.players[0]!.feedback!.result).toBe('cut');
   });
 
   it('cuts a body 3.2 m away', () => {
     const sim = settled();
     const gantry = physicsStateBodyById(sim.state.world, 'steel-gantry')!;
-    const reach = click(sim, { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...ray([gantry.x + 0.2, gantry.y + 3.4, gantry.z + 0.001], [gantry.x + 0.2, gantry.y + 0.2, gantry.z]) });
+    const reach = click(sim, { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimDown([gantry.x + 0.2, gantry.y + 0.2, gantry.z], 3.2) });
     expect(reach.players[0]!.feedback!.result).toBe('cut');
   });
 
@@ -82,7 +82,7 @@ describe('tool feedback', () => {
     const sim = settled();
     const start = sim.save();
     const gantry = physicsStateBodyById(start.state.world, 'steel-gantry')!;
-    const far = click(sim, { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...ray([gantry.x + 0.2, gantry.y + 5.2, gantry.z + 0.001], [gantry.x + 0.2, gantry.y + 0.2, gantry.z]) });
+    const far = click(sim, { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimDown([gantry.x + 0.2, gantry.y + 0.2, gantry.z], 5) });
     expect(far.players[0]!.feedback!.result).toBe('miss');
     expect(far.players[0]!.torch).toBeNull();
     sim.restore(start);
@@ -106,7 +106,7 @@ describe('tool feedback', () => {
     const sunk = physicsStateBodyById(sim.state.world, 'ballast-box')!;
     expect(sunk.y + half[1]).toBeLessThan(TANK.surfaceY);
     const voxels = sim.state.bodies.find((body) => body.id === 'ballast-box')!.voxels;
-    const down = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...ray([sunk.x, TANK.surfaceY + 1.2, sunk.z + 0.001], [sunk.x, sunk.y, sunk.z]) };
+    const down = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimDown([sunk.x, sunk.y, sunk.z], TANK.surfaceY + 2.2 - sunk.y) };
     let state = sim.state;
     for (let i = 0; i < 12; i += 1) state = click(sim, down);
     expect(state.players[0]!.feedback!.result).toBe('quench');
@@ -118,9 +118,12 @@ describe('tool feedback', () => {
 
   it('only quenches when the nozzle is under water', () => {
     const sim = settled();
+    // Make room for a submerged player capsule below the shallow tank.
+    sim.edit((physics) => removePhysicsBodies(physics, [`${SHELL_PREFIX}tank-floor`, `${SHELL_PREFIX}floor`]));
     const inWater = [TANK.center[0], TANK.surfaceY - 0.3, TANK.center[2]] as const;
     const state = click(sim, { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...ray(inWater, [inWater[0] + 1, inWater[1], inWater[2]]) });
-    expect(state.players[0]!.feedback!.result).toBe('quench');
-    expect(state.players[0]!.feedback!.point[1]).toBeCloseTo(inWater[1], 2);
+    const player = state.players[0]!;
+    expect(player.feedback!.result).toBe('quench');
+    expect(player.feedback!.point[1]).toBe(player.y + PLAYER_EYE_OFFSET);
   });
 });

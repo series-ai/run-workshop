@@ -11,21 +11,21 @@ if (!syncplayVersion) throw new Error('WRECK_YARD_IDENTITY_VERSION_MISSING: pin 
 
 function sources(dirRelativeToRepo) {
   return readdirSync(resolve(repoRoot, dirRelativeToRepo))
-    .filter((name) => /\.ts$/.test(name) && !/\.test\.ts$/.test(name))
+    .filter((name) => /\.ts$/.test(name) && !/\.test(?:-support)?\.ts$/.test(name))
     .sort()
     .map((name) => `${dirRelativeToRepo}/${name}`);
 }
 
 // voxelAcceleration.ts feeds the renderer only; it is not simulation-reachable.
 const modules = [
-  ...sources('games/wreck-yard/src/sim'),
+  ...sources('games/wreck-yard/src/sim').filter((path) => !path.endsWith('/testSim.ts')),
   ...sources('tools/voxel-kit/src').filter((path) => !path.endsWith('/voxelAcceleration.ts')),
 ];
 
-const runtimeIdentity = deriveCustomRuntimeIdentity({
+const identity = deriveCustomRuntimeIdentity({
   tickRate: 30,
-  inputSchema: { id: 'wreck-yard.input.v1' },
-  stateSchema: { id: 'wreck-yard.state.v4' },
+  inputSchema: { id: 'wreck-yard.input.v2' },
+  stateSchema: { id: 'wreck-yard.game.v6' },
   runtimeModules: kinetixRuntimeModuleManifest(repoRoot, modules),
   deterministicVersion: `wreck-yard@1+syncplay@${syncplayVersion}`,
   sessionConfigSchema: {
@@ -36,7 +36,7 @@ const runtimeIdentity = deriveCustomRuntimeIdentity({
   },
 });
 
-const output = `${JSON.stringify({ format: 'wreck-yard.identity.v1', runtimeIdentity }, null, 2)}\n`;
+const output = `${JSON.stringify({ format: 'wreck-yard.identity.v1', runtimeIdentity: { ...identity, stateDigestDomain: "syncplay.state-report/2" } }, null, 2)}\n`;
 
 if (process.argv.includes('--check')) {
   let current = '';

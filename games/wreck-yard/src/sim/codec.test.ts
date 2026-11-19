@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { decodeState, decodeVoxelRuns, encodeState, encodeVoxelRuns } from './codec';
-import { NEUTRAL_INPUT, TOOL, quantizeRay } from './input';
-import { YardSim } from './sim';
-import { patchPlayer, testSim } from './testSim';
+import { decodeVoxelRuns, encodeVoxelRuns } from './codec';
+import { NEUTRAL_INPUT, TOOL } from './input';
+import { aimFrom, decodeFixtureGame, fixtureGameBytes, patchPlayer, testSim, type YardFixture, type FixtureSnapshot } from './testSim';
 
 /** The bytes of the sim's current state and world. */
-function encodeLive(sim: YardSim): Uint8Array {
+function encodeLive(sim: YardFixture): FixtureSnapshot {
   const save = sim.save();
   try {
-    return sim.encode(save);
+    return sim.snapshot(save);
   } finally {
     sim.release(save);
   }
@@ -36,45 +35,49 @@ describe('voxel runs', () => {
 describe('state codec', () => {
   it('decodes the header with the canonical decoder, so -0 stays a number', () => {
     const sim = testSim(1);
-    const save = sim.save();
-    try {
-      const { state, checkpoint } = decodeState(sim.encode(save));
-      const negativeZero = { ...state, players: state.players.map((player) => ({ ...player, vx: -0 })) };
-      expect(Object.is(decodeState(encodeState({ state: negativeZero, checkpoint })).state.players[0]!.vx, -0)).toBe(true);
-    } finally {
-      sim.release(save);
-    }
+    const state = sim.state;
+    const negativeZero = { ...state, players: state.players.map((player) => ({ ...player, vx: -0 })) };
+    expect(Object.is(decodeFixtureGame(state.frame, fixtureGameBytes(negativeZero)).players[0]!.vx, -0)).toBe(true);
   });
 
-  it('keeps the full yard state small enough to checksum every tick and send to late joiners', () => {
+  it('keeps the game sections small enough to checksum and send to late joiners', () => {
     const sim = testSim(4);
-    const save = sim.save();
-    expect(sim.encode(save).byteLength).toBeLessThan(400_000);
-    sim.release(save);
+    const bytes = fixtureGameBytes(sim.state).reduce((size, part) => size + part.length, 0);
+    expect(bytes).toBeLessThan(400_000);
   });
 
   it('round trips the initial state byte for byte', () => {
     const sim = testSim(2);
     const save = sim.save();
     const state = save.state;
-    const bytes = sim.encode(save);
-    const decoded = YardSim.decode(bytes);
-    expect(decoded.state.frame).toBe(0);
-    expect(decoded.state.bodies.map((b) => b.id)).toEqual(state.bodies.map((b) => b.id));
-    expect(decoded.state.bodies[0]!.voxels).toBeInstanceOf(Uint8Array);
-    expect(sim.encode(decoded)).toEqual(bytes);
-    sim.release(save);
+    const bytes = sim.snapshot(save);
+    const decoded = sim.importSnapshot(bytes);
+    try {
+      expect(decoded.state.frame).toBe(0);
+      expect(decoded.state.bodies.map((b) => b.id)).toEqual(state.bodies.map((b) => b.id));
+      expect(decoded.state.bodies[0]!.voxels).toBeInstanceOf(Uint8Array);
+      expect(sim.snapshot(decoded)).toEqual(bytes);
+    } finally {
+      sim.release(decoded);
+      sim.release(save);
+    }
   });
 
   it('round trips a state after cuts and grabs', () => {
     const sim = testSim(2);
-    const torch = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...quantizeRay([2.4, 4, 0.551], [0, -1, 0]) };
+    const torch = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimFrom([2.4, 4, 0.97], [0, -3, -0.42]) };
     for (let i = 0; i < 12; i += 1) sim.step([torch, NEUTRAL_INPUT]);
     const save = sim.save();
-    const bytes = sim.encode(save);
-    expect(sim.encode(YardSim.decode(bytes))).toEqual(bytes);
-    expect(YardSim.decode(bytes).state.players[0]!.torch?.bodyId).toBe(sim.state.players[0]!.torch?.bodyId);
-    sim.release(save);
+    const bytes = sim.snapshot(save);
+    const decoded = sim.importSnapshot(bytes);
+    try {
+      expect(sim.state.stats.torchCuts).toBeGreaterThan(0);
+      expect(sim.snapshot(decoded)).toEqual(bytes);
+      expect(decoded.state.players[0]!.torch?.bodyId).toBe(sim.state.players[0]!.torch?.bodyId);
+    } finally {
+      sim.release(decoded);
+      sim.release(save);
+    }
   });
 
   it('replays 120 driving ticks after checkpoint restore with identical wheel and physics state', () => {
@@ -86,10 +89,10 @@ describe('state codec', () => {
     expect(sim.state.players[0]!.ridingVehicle).toBe(true);
     for (let i = 0; i < 15; i++) sim.step([{ ...NEUTRAL_INPUT, moveZ: 1 }]);
     const save = sim.save();
-    const checkpoint = sim.encode(save);
+    const checkpoint = sim.snapshot(save);
     sim.release(save);
     const restored = testSim(1);
-    restored.restore(YardSim.decode(checkpoint));
+    restored.restoreSnapshot(checkpoint);
     expect(restored.state.buggyWheels).toEqual(sim.state.buggyWheels);
     expect(typeof restored.state.buggyVehicle?.chassisId).toBe('bigint');
     expect(restored.state.buggyVehicle).toEqual(sim.state.buggyVehicle);
@@ -102,7 +105,7 @@ describe('state codec', () => {
     expect(encodeLive(restored)).toEqual(encodeLive(sim));
   });
 
-  it('rejects bytes with a bad magic header', () => {
-    expect(() => decodeState(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]))).toThrow('WRECK_YARD_STATE_BYTES_INVALID');
+  it('rejects a snapshot with missing game sections', () => {
+    expect(() => decodeFixtureGame(0, [])).toThrow('WRECK_YARD_STATE_BYTES_INVALID');
   });
 });

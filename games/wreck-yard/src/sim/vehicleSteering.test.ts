@@ -4,7 +4,6 @@ import { FLOOR_Y } from './constants';
 import { NEUTRAL_INPUT, type YardInput } from './input';
 import { addPhysicsBodies, makePhysicsBody, makeWorld, physicsBodyHandle, physicsStateBodyById, type OpenYardPhysicsWorld } from './physics';
 import { buggySpawn } from './presets';
-import { YardSim } from './sim';
 import { patchPlayer, testSim } from './testSim';
 import { BUGGY_WHEELS, stepBuggy, type BuggyStep } from './vehicle';
 
@@ -111,7 +110,7 @@ describe('native buggy steering', () => {
     },
   );
 
-  it('replays active steering exactly from native and serialized YardSim checkpoints', () => {
+  it('replays active steering exactly from native and serialized YardFixture checkpoints', () => {
     const sim = testSim();
     for (let tick = 0; tick < 30; tick++) sim.step([NEUTRAL_INPUT]);
     const car = physicsStateBodyById(sim.state.world, 'vehicle-chassis')!;
@@ -120,7 +119,7 @@ describe('native buggy steering', () => {
     expect(sim.state.players[0]!.ridingVehicle).toBe(true);
     for (let tick = 0; tick < 10; tick++) sim.step([{ ...NEUTRAL_INPUT, moveZ: 1, moveX: -0.25 }]);
     const saved = sim.save();
-    const decoded = YardSim.decode(sim.encode(saved));
+    const decoded = sim.importSnapshot(sim.snapshot(saved));
     const drive = () => {
       for (let tick = 0; tick < 45; tick++) sim.step([{ ...NEUTRAL_INPUT, moveZ: 1, moveX: tick < 20 ? -1 : 0.25 }]);
     };
@@ -130,15 +129,15 @@ describe('native buggy steering', () => {
       expect(sim.state.buggyVehicle).toBeDefined();
       const expected = sim.save();
       try {
-        const bytes = sim.encode(expected);
-        const checksum = sim.checksumBytes(expected);
+        const bytes = sim.snapshot(expected);
+        const checksum = sim.commitment(expected);
         for (const start of [saved, decoded]) {
           sim.restore(start);
           drive();
           const replay = sim.save();
           try {
-            expect(sim.encode(replay)).toEqual(bytes);
-            expect(sim.checksumBytes(replay)).toEqual(checksum);
+            expect(sim.snapshot(replay)).toEqual(bytes);
+            expect(sim.commitment(replay)).toEqual(checksum);
           } finally { sim.release(replay); }
         }
       } finally { sim.release(expected); }

@@ -1,111 +1,66 @@
+import { createPhysicsInstalledRuntimeAdapter3D } from '@series-inc/rundot-syncplay/physics/3d';
 import {
-  createInstalledRuntimeAdapter,
   decodeKinetixSessionConfig,
-  encodeKinetixSessionConfig,
   kinetixRuntimeIdentitiesEqual,
-  kinetixSessionConfigDigest,
   type KinetixRuntimeIdentity,
   type KinetixRuntimeLease,
   type OwnedKinetixRuntime,
 } from '@series-inc/rundot-syncplay/core/runtime';
-import generated from './identity.generated.json';
 import type { YardInput } from './input';
-import { CHECKPOINT_BUDGET } from './physics';
-import { SESSION_CONFIG_SCHEMA, type YardSessionConfig } from './session-config';
-import { YardSim, type YardSave } from './sim';
-import type { YardState } from './state';
+import { CHECKPOINT_BUDGET, readCheckpointWorld, setBodyNames } from './physics';
+import { createInitialYard } from './presets';
+import { stepYard } from './step';
+import { yardGameCodec } from './codec';
+import { recordAppliedInputs } from '../perf/localInput';
+import { beginPhase, endPhase, perfCount } from '../perf/recorder';
+import { SESSION_CONFIG_SCHEMA, YARD_RUNTIME_IDENTITY } from './session-config';
+import type { YardGameState, YardState } from './state';
 
-const productIdentity = generated.runtimeIdentity as KinetixRuntimeIdentity;
+export type YardRuntime = OwnedKinetixRuntime<YardGameState, YardInput, unknown, YardState>;
 
-/** Keep the same input contract in the runner and room metadata. */
-export const YARD_INPUT_OWNERSHIP = 'copy' as const;
-
-export function yardIdentity(): KinetixRuntimeIdentity {
-  return { ...productIdentity };
-}
-
-export function encodeYardSessionConfig(config: YardSessionConfig): Uint8Array {
-  return encodeKinetixSessionConfig(SESSION_CONFIG_SCHEMA, { playerCount: config.playerCount });
-}
-
-export function decodeYardSessionConfig(bytes: Uint8Array): YardSessionConfig {
-  const decoded = decodeKinetixSessionConfig(SESSION_CONFIG_SCHEMA, bytes);
-  const playerCount = decoded['playerCount'];
-  if (typeof playerCount !== 'number') throw new Error('WRECK_YARD_SESSION_CONFIG_INVALID');
-  return { playerCount };
-}
-
-export type YardRuntime = OwnedKinetixRuntime<YardState, YardInput>;
-
-/**
- * An owned runtime: Syncplay holds the full save history. The sim keeps recent
- * physics saves as native checkpoints and stores older saves as bytes.
- * The runner disposes the lease; that releases every save, then the world.
- */
+/** Syncplay owns physics checkpoints. The game supplies its state and step. */
 export function createYardRuntime(identity: KinetixRuntimeIdentity, sessionConfigBytes: Uint8Array): KinetixRuntimeLease<YardRuntime> {
-  if (!kinetixRuntimeIdentitiesEqual(identity, productIdentity)) {
+  if (identity.stateDigestDomain !== YARD_RUNTIME_IDENTITY.stateDigestDomain || !kinetixRuntimeIdentitiesEqual(identity, YARD_RUNTIME_IDENTITY)) {
     throw new Error('WRECK_YARD_RUNTIME_IDENTITY_MISMATCH');
   }
-  const config = decodeYardSessionConfig(sessionConfigBytes);
-  const sim = YardSim.create(config.playerCount);
-  let lease: KinetixRuntimeLease<YardRuntime>;
+  const { playerCount } = decodeKinetixSessionConfig(SESSION_CONFIG_SCHEMA, sessionConfigBytes);
+  if (typeof playerCount !== 'number') throw new Error('WRECK_YARD_SESSION_CONFIG_INVALID');
+  const { physics, game: initial } = createInitialYard(playerCount);
   try {
-    lease = createInstalledRuntimeAdapter<YardState, YardInput, never, YardState, YardSave>({
-      identity,
+    return createPhysicsInstalledRuntimeAdapter3D<YardGameState, YardInput, never, YardState>({
+      identity: YARD_RUNTIME_IDENTITY,
       sessionConfigBytes,
-      step: (inputs, _commands, context) => {
-        sim.step(inputs, context.seats);
+      decodeCommand: () => { throw new Error('WRECK_YARD_COMMAND_UNSUPPORTED'); },
+      world: physics.world,
+      worldOwnership: 'owned',
+      expectedInitialPhysicsDigest: physics.world.digest(),
+      checkpointBudget: CHECKPOINT_BUDGET,
+      createInitialGameState: () => initial,
+      stepGameState: ({ game, inputs, seats }) => {
+        setBodyNames(physics, game.bodyIds);
+        const start = beginPhase('sim.total');
+        try {
+          const { game: next } = stepYard(physics, game, inputs, seats);
+          recordAppliedInputs(inputs, next.frame);
+          perfCount('sim.steps', 1);
+          perfCount('sim.bodyCount', next.bodyIds.length);
+          return next;
+        } finally {
+          endPhase('sim.total', start);
+        }
       },
-      stateStorage: {
-        kind: 'owned',
-        checkpointBudget: CHECKPOINT_BUDGET,
-        captureState: () => sim.save(),
-        restoreState: (save) => sim.restore(save),
-        releaseState: (save) => sim.release(save),
-        frameOf: (save) => save.state.frame,
-        inspectState: (save) => save.state,
-        serializeState: (save) => sim.encode(save),
-        hydrateState: (frame, bytes) => {
-          const save = YardSim.decode(bytes);
-          if (save.state.frame !== frame) throw new Error(`WRECK_YARD_STATE_FRAME_MISMATCH: bytes ${save.state.frame}, expected ${frame}`);
-          return save;
-        },
-        checksumStateBytes: (save) => sim.checksumBytes(save),
-        readLiveRevision: () => sim.revision,
-        projectState: (save) => save.state,
+      gameCodec: yardGameCodec,
+      project: ({ bodyIds, ...game }, checkpoint) => {
+        const start = beginPhase('sim.worldRead');
+        try {
+          return { ...game, world: readCheckpointWorld(checkpoint, bodyIds, physics.waterFluidId) };
+        } finally {
+          endPhase('sim.worldRead', start);
+        }
       },
     });
   } catch (error) {
-    sim.dispose();
+    physics.world.dispose();
     throw error;
   }
-  return {
-    runtime: lease.runtime,
-    dispose: async () => {
-      try {
-        await lease.dispose();
-      } finally {
-        sim.dispose();
-      }
-    },
-  };
-}
-
-export interface YardRoomOptions {
-  readonly inputOwnership: typeof YARD_INPUT_OWNERSHIP;
-  readonly maxPlayers: number;
-  readonly runtimeIdentity: KinetixRuntimeIdentity;
-  readonly sessionConfigBytes: Uint8Array;
-  readonly sessionConfigDigest: string;
-}
-
-export function yardRoomOptions(playerCount: number): YardRoomOptions {
-  const sessionConfigBytes = encodeYardSessionConfig({ playerCount });
-  return {
-    inputOwnership: YARD_INPUT_OWNERSHIP,
-    maxPlayers: playerCount,
-    runtimeIdentity: yardIdentity(),
-    sessionConfigBytes,
-    sessionConfigDigest: kinetixSessionConfigDigest(sessionConfigBytes),
-  };
 }

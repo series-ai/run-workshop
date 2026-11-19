@@ -4,24 +4,23 @@ import { projectYard } from '../render/presentation';
 import { BURNT_MATERIAL, FLOOR_Y, HEAT, PLAYER_RADIUS, SCORCH_MATERIAL, TANK, TICK_RATE, VOXEL_SIZE } from './constants';
 import { BUTTONS } from './contraptions';
 import { FUEL_DRUM } from './fuelDrum';
-import { NEUTRAL_INPUT, quantizeRay, TOOL } from './input';
+import { NEUTRAL_INPUT, TOOL } from './input';
 import { LAVA, LAVA_BOUNDS } from './liquidAssets';
 import { add, rotate, type Quat, type Vec3 } from './math';
-import { addPhysicsBodies, makePhysicsBody, physicsBodyHandle, physicsStateBodyById, removePhysicsBodies, replacePhysicsPose } from './physics';
-import { YardSim } from './sim';
+import { addPhysicsBodies, makePhysicsBody, physicsBodyHandle, physicsStateBodyById, removePhysicsBodies, WATER_FLUID_CONFIG } from './physics';
 import type { YardBody } from './state';
-import { patchPlayer, patchState, testSim } from './testSim';
+import { replacePhysicsPose, aimFrom, patchPlayer, patchState, testSim, type YardFixture } from './testSim';
 import { WATER_BOUNDS } from './water';
 
 const IDENTITY: Quat = [0, 0, 0, 1];
 const POOL_CENTER: Vec3 = [LAVA.center[0], (LAVA.bottomY + LAVA.surfaceY) / 2, LAVA.center[2]];
 const occupied = (body: YardBody): number => body.voxels.reduce((sum, value) => sum + Number(value !== 0), 0);
 
-function step(sim: YardSim, ticks = 1): void {
+function step(sim: YardFixture, ticks = 1): void {
   for (let tick = 0; tick < ticks; tick++) sim.step([NEUTRAL_INPUT]);
 }
 
-function fixtureSim(): YardSim {
+function fixtureSim(): YardFixture {
   const sim = testSim();
   const ids = sim.state.bodies.filter((body) => body.id === 'lava-hand' || body.id.startsWith('lava-hand-p')).map((body) => body.id);
   if (ids.length > 0) {
@@ -31,7 +30,7 @@ function fixtureSim(): YardSim {
   return sim;
 }
 
-function addFixture(sim: YardSim, id: string, position: Vec3 = POOL_CENTER, options: {
+function addFixture(sim: YardFixture, id: string, position: Vec3 = POOL_CENTER, options: {
   readonly dims?: YardBody['dims'];
   readonly voxels?: Uint8Array;
   readonly rotation?: Quat;
@@ -52,15 +51,15 @@ function addFixture(sim: YardSim, id: string, position: Vec3 = POOL_CENTER, opti
   return body;
 }
 
-function pieces(sim: YardSim, source: YardBody): readonly YardBody[] {
+function pieces(sim: YardFixture, source: YardBody): readonly YardBody[] {
   return sim.state.bodies.filter((body) => body.id === source.id || body.id.startsWith(`${source.id}-p`));
 }
 
-function count(sim: YardSim, source: YardBody): number {
+function count(sim: YardFixture, source: YardBody): number {
   return pieces(sim, source).reduce((sum, body) => sum + occupied(body), 0);
 }
 
-function waitForLoss(sim: YardSim, source: YardBody): number {
+function waitForLoss(sim: YardFixture, source: YardBody): number {
   const before = count(sim, source);
   for (let tick = 0; tick <= LAVA.pulseTicks; tick++) {
     step(sim);
@@ -73,7 +72,7 @@ function cellKey(point: Vec3): string {
   return point.map((value) => value.toFixed(5)).join(',');
 }
 
-function worldCells(sim: YardSim, source: YardBody): Map<string, Vec3> {
+function worldCells(sim: YardFixture, source: YardBody): Map<string, Vec3> {
   const result = new Map<string, Vec3>();
   for (const body of pieces(sim, source)) {
     const pose = physicsStateBodyById(sim.state.world, body.id)!;
@@ -96,7 +95,7 @@ function insideLava(point: Vec3): boolean {
   return point.every((value, axis) => value >= LAVA_BOUNDS.min[axis]! && value <= LAVA_BOUNDS.max[axis]!);
 }
 
-function expectValidMotion(sim: YardSim, source: YardBody): void {
+function expectValidMotion(sim: YardFixture, source: YardBody): void {
   for (const body of pieces(sim, source)) {
     const pose = physicsStateBodyById(sim.state.world, body.id)!;
     expect(pose, body.id).toBeDefined();
@@ -123,6 +122,22 @@ describe('lava with native physics', () => {
     const render = projectYard(sim.state, { localSlot: 0, status: 'offline' });
     expect(render.soundMotions!.get(source.id)!.submerged).toBe(false);
     expectValidMotion(sim, source);
+  });
+
+  it('does not report a replacement fluid as the yard water', () => {
+    const sim = fixtureSim();
+    const position: Vec3 = [TANK.center[0], TANK.surfaceY - 0.4, TANK.center[2]];
+    const source = addFixture(sim, 'water-fluid-prop', position, { motion: 'dynamic' });
+    const water = sim.physics.world.resolveFluid(sim.physics.waterFluidId);
+    sim.physics.world.edit((edit) => edit.removeFluid(water));
+    sim.physics.world.edit((edit) => ({ other: edit.createFluid(WATER_FLUID_CONFIG) }));
+
+    step(sim);
+
+    const contacts = sim.physics.world.latest().fluidInteractions.filter((entry) => entry.bodyKey === source.id);
+    expect(contacts).toHaveLength(1);
+    expect(contacts[0]!.fluidId).not.toBe(water.id);
+    expect(sim.state.world.fluidInteractions?.some((entry) => entry.bodyId === source.id) ?? false).toBe(false);
   });
 
   it.each([0, Math.PI / 4])('removes only exposed cell centers in lava at rotation %s', (angle) => {
@@ -237,22 +252,22 @@ describe('lava with native physics', () => {
     waitForLoss(sim, source);
     step(sim, 4);
     const start = sim.save();
-    const bytes = YardSim.decode(sim.encode(start));
+    const bytes = sim.importSnapshot(sim.snapshot(start));
     try {
       const before = count(sim, source);
       step(sim, LAVA.pulseTicks * 3 + 2);
       expect(count(sim, source)).toBeLessThan(before);
       const final = sim.save();
       try {
-        const checksum = sim.checksumBytes(final);
-        const encoded = sim.encode(final);
+        const checksum = sim.commitment(final);
+        const encoded = sim.snapshot(final);
         for (const save of [start, bytes]) {
           sim.restore(save);
           step(sim, LAVA.pulseTicks * 3 + 2);
           const replay = sim.save();
           try {
-            expect(sim.checksumBytes(replay)).toEqual(checksum);
-            expect(sim.encode(replay)).toEqual(encoded);
+            expect(sim.commitment(replay)).toEqual(checksum);
+            expect(sim.snapshot(replay)).toEqual(encoded);
           } finally { sim.release(replay); }
         }
       } finally { sim.release(final); }
@@ -345,7 +360,7 @@ describe('lava with native physics', () => {
     const sim = fixtureSim();
     const source = addFixture(sim, 'lava-grab-prop', POOL_CENTER, { motion: 'dynamic' });
     const hold = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true,
-      ...quantizeRay([POOL_CENTER[0], POOL_CENTER[1] + 3, POOL_CENTER[2] + 0.001], [0, -1, -0.0001]) };
+      ...aimFrom([POOL_CENTER[0], POOL_CENTER[1] + 3, POOL_CENTER[2] + 0.4], [0, -3, -0.4]) };
     sim.step([hold]);
     expect(sim.state.players[0]!.grab?.bodyId).toBe(source.id);
     const initial = count(sim, source);

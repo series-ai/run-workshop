@@ -2,7 +2,8 @@ import { carveVoxelChunk, createPhysicsWorld3D, createVoxelChunk, kilograms, met
 import { describe, expect, it } from 'vitest';
 import { TICK_RATE } from './constants';
 import { PHYSICS_MATERIALS } from './materials';
-import { addPhysicsBodies, launchPhysicsBody, physicsBodyHandle, replacePhysicsPose, setPhysicsBodyLinearDamping, type OpenYardPhysicsWorld } from './physics';
+import { addPhysicsBodies, launchPhysicsBody, physicsBodyHandle, setPhysicsBodyLinearDamping, type OpenYardPhysicsWorld } from './physics';
+import { replacePhysicsPose } from './testSim';
 
 function fixture(sleeping = false): OpenYardPhysicsWorld {
   const open: OpenYardPhysicsWorld = {

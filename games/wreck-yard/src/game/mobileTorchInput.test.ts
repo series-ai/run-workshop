@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { NEUTRAL_INPUT, TOOL, quantizeRay, type Tool } from '../sim/input';
+import { NEUTRAL_INPUT, TOOL, type Tool } from '../sim/input';
+import { aimAtBody } from '../sim/testAim.test-support';
 import {
   clearTouchInput, clearTouchWeapon, consumeTouchSample, neutralTouchInput, queueTouchPrimary, touchPrimary,
 } from '../ui/touchInput';
@@ -13,10 +14,9 @@ async function game() {
   let clockMs = 0;
   try {
     await controller.start({ kind: 'solo' });
-    const target = controller.getRender()!.poses.get('shipping-storage-32')!.position;
-    const ray = quantizeRay([target[0], target[1], target[2] + 2], [0, 0, -1]);
-    const pump = (deltaMs: number, tool: Tool = TOOL.torch) => {
-      const input = { ...NEUTRAL_INPUT, ...ray, tool, pressed: touchPrimary(touch, tool) };
+    const aim = () => aimAtBody(controller.getRender()!, 'bowling-pin-1');
+    const pump = (deltaMs: number, tool: Tool = TOOL.torch, moveZ = 0) => {
+      const input = { ...NEUTRAL_INPUT, ...aim(), tool, moveZ, pressed: touchPrimary(touch, tool) };
       controller.setInput(input);
       clockMs += deltaMs;
       controller.pump(clockMs);
@@ -26,7 +26,8 @@ async function game() {
       return { pressed: input.pressed, sampledFrame: sample?.frame };
     };
     pump(0);
-    pump(34);
+    for (let tick = 0; tick < 9; tick++) pump(34, TOOL.none, 1);
+    for (let tick = 0; tick < 4; tick++) pump(34, TOOL.none);
     return { controller, touch, pump, cuts: () => controller.getRender()!.stats.torchCuts };
   } catch (error) {
     controller.stop();

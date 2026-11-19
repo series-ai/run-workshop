@@ -5,13 +5,12 @@ import { SHELL_BOXES } from './shell';
 import { describe, expect, it } from 'vitest';
 import { makeEmptyVoxelField, stampBox } from 'voxel-kit';
 import { ANGULAR_DAMPING, LINEAR_DAMPING, PHYSICS_SUBSTEPS, TICK_RATE, VOXEL_SIZE } from './constants';
-import { NEUTRAL_INPUT, quantizeRay, TOOL } from './input';
+import { NEUTRAL_INPUT, TOOL } from './input';
 import { ROAD } from './roadCourse';
-import { bodyMass, cookCenteredCollider, createWorld, makePhysicsBody, physicsBodyById, physicsBodyHandle, readWorldState, removePhysicsBody, shellBodies, STORAGE_COLLIDER_SIDE_INSET, TIRE_DAMPING, voxelStats } from './physics';
+import { bodyMass, cookCenteredCollider, createWorld, makePhysicsBody, physicsBodyById, physicsBodyHandle, removePhysicsBody, shellBodies, STORAGE_COLLIDER_SIDE_INSET, TIRE_DAMPING, voxelStats } from './physics';
 import { meters } from '@series-inc/rundot-syncplay/physics/3d';
 import type { YardBody } from './state';
-import { YardSim } from './sim';
-import { initialState, testSim } from './testSim';
+import { readWorldState, aimFrom, initialState, testSim, type YardFixture } from './testSim';
 
 describe('cookCenteredCollider', () => {
   it('centers a solid 2x1x1 volume on the body origin', () => {
@@ -80,7 +79,7 @@ describe('readWorldState', () => {
 });
 
 describe('body keys', () => {
-  const unkeyed = (sim: YardSim) => [...sim.physics.bodyIds].filter(([name, id]) => sim.physics.world.resolveKey(name)?.id !== id).map(([name]) => name);
+  const unkeyed = (sim: YardFixture) => [...sim.physics.bodyIds].filter(([name, id]) => sim.physics.world.resolveKey(name)?.id !== id).map(([name]) => name);
 
   it('gives every body its yard name as its Syncplay key, after a torch cut, and after a checkpoint round trip', () => {
     const sim = testSim(1);
@@ -88,16 +87,16 @@ describe('body keys', () => {
     for (let i = 0; i < 5; i += 1) sim.step([NEUTRAL_INPUT]);
     const gantry = physicsBodyById(sim.physics, 'steel-gantry')!;
     const target = [gantry.x - 0.72, gantry.y + 0.36, gantry.z] as const;
-    const origin = [target[0], target[1] + 2, target[2] + 0.001] as const;
-    const cut = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...quantizeRay(origin, [target[0] - origin[0], target[1] - origin[1], target[2] - origin[2]]) };
+    const origin = [target[0], target[1] + 2.5, target[2] + 0.35] as const;
+    const cut = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimFrom(origin, [0, -2.5, -0.35]) };
     for (let i = 0; i < 12; i += 1) sim.step([cut]);
     expect(sim.state.bodies.filter((body) => body.label === 'Steel Gantry').length).toBeGreaterThan(1);
     expect(unkeyed(sim)).toEqual([]);
     const save = sim.save();
-    const bytes = sim.encode(save);
+    const bytes = sim.snapshot(save);
     sim.release(save);
     const restored = testSim(1);
-    restored.restore(YardSim.decode(bytes));
+    restored.restoreSnapshot(bytes);
     expect(unkeyed(restored)).toEqual([]);
   });
 });

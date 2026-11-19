@@ -2,15 +2,14 @@ import { meters, metersPerSecond, perSecond, radiansPerSecond, vec3 } from '@ser
 import { describe, expect, it } from 'vitest';
 import { FLOOR_Y, LINEAR_DAMPING } from './constants';
 import { fractureBody } from './fracture';
-import { NEUTRAL_INPUT, quantizeRay, TOOL } from './input';
-import { bodyLinearDamping, physicsBodyHandle, readBodyInput, physicsStateBodyById, replacePhysicsPose } from './physics';
-import type { YardSim } from './sim';
+import { NEUTRAL_INPUT, TOOL } from './input';
+import { bodyLinearDamping, physicsBodyHandle, physicsStateBodyById, } from './physics';
 import type { YardState } from './state';
-import { patchState, testSim } from './testSim';
+import { readBodyInput, replacePhysicsPose, aimFrom, patchState, testSim, type YardFixture } from './testSim';
 
 const TIRES = [0, 1, 2, 3, 4].map((index) => `loose-tire-${index}`);
 
-function runTicks(sim: YardSim, ticks: number): YardState {
+function runTicks(sim: YardFixture, ticks: number): YardState {
   let state = sim.state;
   for (let tick = 0; tick < ticks; tick += 1) state = sim.step([NEUTRAL_INPUT]);
   return state;
@@ -68,8 +67,8 @@ describe('loose tires', () => {
     const sim = testSim(1);
     runTicks(sim, 30);
     const top = physicsStateBodyById(sim.state.world, 'loose-tire-4')!;
-    const eye: [number, number, number] = [top.x, top.y + 6, top.z + 0.001];
-    const state = sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...quantizeRay(eye, [0, -1, -0.0001]) }]);
+    const eye = [top.x, top.y + 3, top.z + 0.55] as const;
+    const state = sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...aimFrom(eye, [0, -3, -0.55]) }]);
     expect(state.players[0]!.grab?.bodyId).toBe('loose-tire-4');
   });
 

@@ -2,8 +2,10 @@ import { fileURLToPath } from 'url';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { rundotGameLibrariesPlugin, rundotGamePlaygroundPlugin, rundotMultiplayerPlugin } from '@series-inc/rundot-game-sdk/vite';
-import { DevSyncplayAuthorityRoom } from '@series-inc/rundot-syncplay/node';
+import { createSyncplayRuntimePin, DevSyncplayAuthorityRoom } from '@series-inc/rundot-syncplay/node';
 import { resolveSandboxGameId } from './sandbox.config';
+import { MAX_PLAYERS } from './src/sim/constants';
+import { yardSessionMetadata } from './src/sim/session-config';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 
@@ -17,6 +19,7 @@ export default defineConfig(({ mode, command }) => {
   if (!Number.isInteger(roomPort) || roomPort < 1024 || roomPort > 65535) {
     throw new Error('WRECK_YARD_ROOM_PORT must be an integer from 1024 to 65535.');
   }
+  const syncplayRuntime = createSyncplayRuntimePin(yardSessionMetadata(MAX_PLAYERS));
 
   return {
     plugins: [
@@ -26,10 +29,11 @@ export default defineConfig(({ mode, command }) => {
         configPath: 'rundot/realtime.config.json',
         devPort: roomPort,
         deterministicRoomClass: DevSyncplayAuthorityRoom,
+        syncplayRuntime,
       }),
       ...(command === 'serve' && mode === 'playground' ? [rundotGamePlaygroundPlugin({
-        gameId: resolveSandboxGameId(rootDir),
-        apiKey: env.RUNDOT_API_KEY,
+        gameId: resolveSandboxGameId(rootDir, env),
+        apiKey: env.RUNDOT_PLAYGROUND_KEY,
       })] : []),
     ],
     base: './',

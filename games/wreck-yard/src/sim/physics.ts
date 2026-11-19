@@ -12,22 +12,20 @@ import {
   meters,
   metersPerSecond,
   metersPerSecondSquared,
-  newtons,
-  newtonMeters,
   perSecond,
   radiansPerSecond,
-  setVoxelCell,
   vec3,
   type PhysicsBody3D,
   type PhysicsBodyHandle3D,
   type PhysicsBodyId3D,
   type PhysicsNamedBodyInput3D,
-  type PhysicsFluidHandle3D,
+  type PhysicsFluidId3D,
   type PhysicsFluidInput3D,
   type PhysicsFluidInteraction3D,
   type PhysicsBodyMotion3D,
   type PhysicsWorld3D,
   type PhysicsLatestOutputs3D,
+  type PhysicsCheckpointView3D,
   type VoxelCompoundShape,
 } from '@series-inc/rundot-syncplay/physics/3d';
 import type { VoxelDims } from 'voxel-kit';
@@ -50,12 +48,11 @@ import type { YardBody } from './state';
 import { WATER_BOUNDS } from './water';
 import { LAVA, LAVA_BOUNDS } from './liquidAssets';
 import { ROAD } from './roadCourse';
-import { perfActive, perfCount } from '../perf/recorder';
 
-void setVoxelCell;
 await initPhysics3D();
 
 export interface BodyPose {
+  readonly sleeping?: boolean;
   readonly position: Vec3;
   readonly rotation: Quat;
   /** Meters per tick. */
@@ -99,11 +96,7 @@ export interface YardFluidInteraction {
   readonly totalTorque: Readonly<{ x: number; y: number; z: number }>;
 }
 
-/**
- * The sim's view of the physics world after a tick: body motion, and the
- * name of each body id. The world itself is live (see sim.ts); a save holds
- * it as a native checkpoint, and the codec adds the checkpoint bytes.
- */
+/** Body motion and physics events for one frame. */
 export interface YardPhysicsWorldState {
   readonly portalStraddlers?: readonly { readonly bodyId: string; readonly pairId: number; readonly end: 'A' | 'B' }[];
   readonly frame: number;
@@ -115,10 +108,10 @@ export interface YardPhysicsWorldState {
 export interface OpenYardPhysicsWorld {
   readonly world: PhysicsWorld3D;
   readonly bodyIds: Map<string, PhysicsBodyId3D>;
+  readonly waterFluidId?: PhysicsFluidId3D;
 }
 
 interface BodyTopology {
-  readonly names: readonly string[];
   readonly ids: YardPhysicsWorldState['bodyIds'];
   readonly nativeNames: ReadonlyMap<PhysicsBodyId3D, string>;
 }
@@ -129,7 +122,6 @@ function bodyTopology(open: OpenYardPhysicsWorld): BodyTopology {
   if (cached) return cached;
   const names = [...open.bodyIds.keys()].sort();
   const topology = {
-    names,
     ids: names.map((name) => [name, open.bodyIds.get(name)!.toString()] as const),
     nativeNames: new Map([...open.bodyIds].map(([name, id]) => [id, name])),
   };
@@ -147,8 +139,6 @@ export const CHECKPOINT_BUDGET = {
   maxAdvanceBatch: 240,
   importScratch: 2,
 } as const;
-
-export const NATIVE_CHECKPOINT_WINDOW = CHECKPOINT_BUDGET.maxLiveCheckpoints - CHECKPOINT_BUDGET.importScratch;
 
 export const PHYSICS_CAPACITY = {
   bodies: 2048,
@@ -296,7 +286,7 @@ export function makePhysicsBody(body: YardBody, pose: BodyPose): YardPhysicsBody
       mass: cooked.body.mass,
       inertia: cooked.body.inertia,
       centerOfMass: cooked.body.centerOfMass,
-      sleeping: fullCrate && pose.linearVelocity.every((v) => v === 0) && pose.angularVelocity.every((v) => v === 0),
+      sleeping: pose.sleeping ?? (fullCrate && pose.linearVelocity.every((v) => v === 0) && pose.angularVelocity.every((v) => v === 0)),
       // A whole loose tire keeps rolling: it has less damping than other bodies.
       linearDamping: perSecond(bodyLinearDamping(body)),
       angularDamping: perSecond(bodyAngularDamping(body)),
@@ -350,15 +340,11 @@ export function makeWorld(): PhysicsWorld3D {
     substeps: PHYSICS_SUBSTEPS,
     capacity: PHYSICS_CAPACITY,
     portalProxyCapacity: 256,
-    // Named contact materials (Syncplay rc.49). Every body names one (sim/materials.ts).
     materials: PHYSICS_MATERIALS,
   });
 }
 
-/**
- * Pose and motion only. The shape is not part of the view: the checkpoint
- * holds it, and the state header (encoded for every tick's checksum) stays small.
- */
+/** The body view contains only pose and motion. Syncplay retains its shape. */
 function bodyView(id: string, physics: PhysicsBodyMotion3D): YardPhysicsBody3D {
   return {
     id,
@@ -378,10 +364,7 @@ function bodyView(id: string, physics: PhysicsBodyMotion3D): YardPhysicsBody3D {
   };
 }
 
-/**
- * Scratch rows for one batch motion read (6.0.0-rc.20): one native call
- * instead of a resolve and a read per body.
- */
+/** Buffers for one native batch motion read. */
 const MOTION_BATCH = {
   poses: new Float64Array(PHYSICS_CAPACITY.bodies * 7),
   velocities: new Float64Array(PHYSICS_CAPACITY.bodies * 6),
@@ -390,7 +373,7 @@ const MOTION_BATCH = {
   teleports: new Uint32Array(PHYSICS_CAPACITY.bodies),
 };
 
-/** Bits 0-1 of the batch status byte are the body kind; higher bits are flags (6.0.0-rc.21 docs). */
+/** Bits 0 and 1 of the batch status byte identify the body kind. */
 const BATCH_KINDS: readonly PhysicsBody3D['kind'][] = ['static', 'dynamic', 'kinematic'];
 
 /** The batch row of a body id. The batch lists ids in ascending order. */
@@ -434,29 +417,29 @@ function batchBodyView(name: string, row: number): YardPhysicsBody3D {
 }
 
 /** Builds the live world: the shell, the cage, the water, and `bodies`. */
-export function createWorld(bodies: readonly YardPhysicsBodyInput3D[]): OpenYardPhysicsWorld {
+export function createWorld(bodies: readonly YardPhysicsBodyInput3D[]) {
   const open: OpenYardPhysicsWorld = { world: makeWorld(), bodyIds: new Map() };
   let built = false;
   try {
     // The lift car is the one surface outside the yard materials: high friction and no bounce, so crates ride it.
     addPhysicsBodies(open, [...shellBodies(), ...bodies, { id: ELEVATOR.id, body: { kind: 'kinematic', position: vec3(meters, ELEVATOR.x, ELEVATOR.floors[0] - ELEVATOR.size[1] / 2, ELEVATOR.z), shape: { type: 'compound', children: [{ shape: { type: 'box', halfX: meters(ELEVATOR.size[0] / 2), halfY: meters(ELEVATOR.size[1] / 2), halfZ: meters(ELEVATOR.size[2] / 2) }, offset: vec3(meters, 0, 0, 0) }, { shape: { type: 'box', halfX: meters(STORAGE_ELEVATOR_CAR_FIXTURE.size[0] / 2), halfY: meters(STORAGE_ELEVATOR_CAR_FIXTURE.size[1] / 2), halfZ: meters(STORAGE_ELEVATOR_CAR_FIXTURE.size[2] / 2) }, offset: vec3(meters, STORAGE_ELEVATOR_CAR_FIXTURE.center) }] }, material: LIFT_DECK_MATERIAL, filter: WORLD_FILTER } }]);
     createReturnsPair(open.world);
-    // Conveyor belts. The surface velocity is part of the checkpoint (6.0.0-rc.13), so once is enough.
+    // Syncplay retains conveyor surface velocity in its checkpoints.
     for (const box of SHELL_BOXES) {
       if (!box.surfaceVelocity) continue;
       open.world.setBodySurfaceVelocity(physicsBodyHandle(open, `${SHELL_PREFIX}${box.id}`), vec3(metersPerSecond, box.surfaceVelocity));
     }
-    open.world.edit((edit) => {
-      edit.createFluid(WATER_FLUID_CONFIG);
-      edit.createFluid(LAVA_FLUID_CONFIG);
-    });
+    const { created: { water } } = open.world.edit((edit) => ({
+      water: edit.createFluid(WATER_FLUID_CONFIG),
+      lava: edit.createFluid(LAVA_FLUID_CONFIG),
+    }));
     addPhysicsBodies(open, [{ id: ROAD.magnetId, body: {
       kind: 'kinematic', material: 'steel', position: vec3(meters, ROAD.magnetPark),
       shape: { type: 'box', halfX: meters(ROAD.magnetSize[0] / 2), halfY: meters(ROAD.magnetSize[1] / 2), halfZ: meters(ROAD.magnetSize[2] / 2) },
       filter: WORLD_FILTER,
     } }]);
     built = true;
-    return open;
+    return { ...open, waterFluidId: water.id };
   } finally {
     if (!built) open.world.dispose();
   }
@@ -464,64 +447,80 @@ export function createWorld(bodies: readonly YardPhysicsBodyInput3D[]): OpenYard
 
 /** After a restore: the body names must match the restored world. */
 export function setBodyNames(open: OpenYardPhysicsWorld, bodyIds: YardPhysicsWorldState['bodyIds']): void {
-  bodyTopologies.delete(open);
+  if (bodyTopologies.get(open)?.ids === bodyIds) return;
   open.bodyIds.clear();
   for (const [name, id] of bodyIds) open.bodyIds.set(name, BigInt(id) as PhysicsBodyId3D);
+  bodyTopologies.set(open, {
+    ids: bodyIds,
+    nativeNames: new Map([...open.bodyIds].map(([name, id]) => [id, name])),
+  });
 }
 
-/**
- * Reads current motion after a step or edit. Reuse step outputs only when no
- * portal pair was changed after that step. Removed bodies lose their rows.
- */
-export function readWorldState(
+export function physicsBodyIds(open: OpenYardPhysicsWorld): YardPhysicsWorldState['bodyIds'] {
+  return bodyTopology(open).ids;
+}
+
+interface BodyCenter {
+  readonly id: string;
+  readonly position: Vec3;
+}
+
+/** Reads positions for a gameplay check without constructing a render view. */
+export function readDynamicBodyCenters(
   open: OpenYardPhysicsWorld,
-  fluidInteractions?: readonly PhysicsFluidInteraction3D[],
-  stepOutputs?: Pick<PhysicsLatestOutputs3D, 'portalStraddlers'>,
+  include: (x: number, y: number, z: number) => boolean,
+): readonly BodyCenter[] {
+  const { poses, velocities, ids, status } = MOTION_BATCH;
+  const { count } = open.world.writeBodyMotionInto(poses, velocities, ids, status);
+  const { nativeNames } = bodyTopology(open);
+  const found: BodyCenter[] = [];
+  for (let row = 0; row < count; row++) {
+    if (BATCH_KINDS[status[row]! & 0b11] !== 'dynamic') continue;
+    const offset = row * 7;
+    const x = poses[offset]!;
+    const y = poses[offset + 1]!;
+    const z = poses[offset + 2]!;
+    if (!include(x, y, z)) continue;
+    const id = nativeNames.get(ids[row]! as PhysicsBodyId3D);
+    if (id !== undefined) found.push({ id, position: [x, y, z] });
+  }
+  return found;
+}
+
+function waterInteractions(
+  interactions: readonly PhysicsFluidInteraction3D[],
+  waterFluidId: PhysicsFluidId3D | undefined,
+): readonly YardFluidInteraction[] | undefined {
+  const result: YardFluidInteraction[] = [];
+  for (const item of interactions) {
+    if (item.fluidId !== waterFluidId) continue;
+    const bodyId = bodyNameOf(item.bodyKey);
+    if (isShell(bodyId)) continue;
+    const { submergedVolume, totalForce, totalTorque } = item;
+    result.push({ bodyId, submergedVolume, totalForce, totalTorque });
+  }
+  return result.length > 0 ? result : undefined;
+}
+
+/** Read the solver outputs retained by Syncplay for this frame. */
+export function readCheckpointWorld(
+  view: Pick<PhysicsCheckpointView3D, 'writeBodyMotionInto'> & {
+    latest(): Pick<PhysicsLatestOutputs3D, 'portalStraddlers' | 'fluidInteractions'>;
+  },
+  bodyIds: YardPhysicsWorldState['bodyIds'],
+  waterFluidId: PhysicsFluidId3D | undefined,
 ): YardPhysicsWorldState {
-  const { count } = open.world.writeBodyMotionInto(MOTION_BATCH.poses, MOTION_BATCH.velocities, MOTION_BATCH.ids, MOTION_BATCH.status, MOTION_BATCH.teleports);
-  const topology = bodyTopology(open);
-  const { names } = topology;
-  const portalStraddlers: NonNullable<YardPhysicsWorldState['portalStraddlers']>[number][] = [];
-  for (const entry of (stepOutputs ?? open.world.latest()).portalStraddlers ?? []) {
-    const bodyId = topology.nativeNames.get(entry.bodyId);
-    if (bodyId) portalStraddlers.push({ bodyId, pairId: entry.pairId, end: entry.end });
-    else if (!stepOutputs) throw new Error('WRECK_YARD_PORTAL_BODY_MISSING');
-  }
-  if (perfActive()) {
-    const { active, sleeping } = open.world.readBodyActivityCounts();
-    perfCount('sim.activeBodies', active);
-    perfCount('sim.sleepingBodies', sleeping);
-  }
-  const bodies = names.map((name) => batchBodyView(name, batchRow(open.bodyIds.get(name)!, count)));
-  const interactions: YardFluidInteraction[] = [];
-  if (fluidInteractions) {
-    const waterFluids = new Map<bigint, boolean>();
-    for (const item of fluidInteractions) {
-      let water = waterFluids.get(item.fluidId);
-      if (water === undefined) {
-        const { bounds } = open.world.readFluid(open.world.resolveFluid(item.fluidId));
-        water = bounds.minX === WATER_BOUNDS.min[0] && bounds.minY === WATER_BOUNDS.min[1] && bounds.minZ === WATER_BOUNDS.min[2]
-          && bounds.maxX === WATER_BOUNDS.max[0] && bounds.maxY === WATER_BOUNDS.max[1] && bounds.maxZ === WATER_BOUNDS.max[2];
-        waterFluids.set(item.fluidId, water);
-      }
-      if (!water) continue;
-      const name = bodyNameOf(item.bodyKey);
-      if (!isShell(name)) {
-        interactions.push({
-          bodyId: name,
-          submergedVolume: item.submergedVolume,
-          totalForce: { x: item.totalForce.x, y: item.totalForce.y, z: item.totalForce.z },
-          totalTorque: { x: item.totalTorque.x, y: item.totalTorque.y, z: item.totalTorque.z },
-        });
-      }
-    }
-  }
+  const { count, frame } = view.writeBodyMotionInto(MOTION_BATCH.poses, MOTION_BATCH.velocities, MOTION_BATCH.ids, MOTION_BATCH.status, MOTION_BATCH.teleports);
+  const latest = view.latest();
+  const names = new Map(bodyIds.map(([name, id]) => [BigInt(id), name] as const));
+  const bodies = bodyIds.map(([name, id]) => batchBodyView(name, batchRow(BigInt(id) as PhysicsBodyId3D, count)));
+  const portalStraddlers = (latest.portalStraddlers ?? []).flatMap((entry) => {
+    const bodyId = names.get(entry.bodyId);
+    return bodyId === undefined ? [] : [{ bodyId, pairId: entry.pairId, end: entry.end }];
+  });
   return {
-    frame: Number(open.world.info().frame),
-    portalStraddlers,
-    bodies,
-    bodyIds: topology.ids,
-    fluidInteractions: interactions.length > 0 ? interactions : undefined,
+    frame: Number(frame), bodies, bodyIds, portalStraddlers,
+    fluidInteractions: waterInteractions(latest.fluidInteractions, waterFluidId),
   };
 }
 
@@ -569,17 +568,12 @@ export function removePhysicsBody(open: OpenYardPhysicsWorld, id: string): void 
   removePhysicsBodies(open, [id]);
 }
 
-/**
- * Gives a body a new shape (a torch cut or a dent) at the same id. Syncplay rc.51
- * can fail replaceBody with a new shape in the full yard: "topology edit peak
- * bound was below the allocation" (rc.46 to rc.48 pass the same cuts). Until a fix
- * ships, the yard removes the body and adds it again with the same id and key.
- */
+/** Changes the shape and keeps the body ID. */
 export function replacePhysicsBody(open: OpenYardPhysicsWorld, body: YardPhysicsBodyInput3D): void {
   open.world.edit((edit) => edit.replaceBody(physicsBodyHandle(open, body.id), body.body));
 }
 
-/** Sets linear velocity (m/tick) and wakes the body. The SDK setter is ~8x cheaper than a replaceBody edit. */
+/** Sets linear velocity in meters per tick and wakes the body. */
 export function setPhysicsBodyVelocity(open: OpenYardPhysicsWorld, id: string, velocity: Vec3): void {
   open.world.setLinearVelocity(physicsBodyHandle(open, id), vec3(metersPerSecond, velocity, TICK_RATE));
 }
@@ -613,93 +607,8 @@ export function setPhysicsBodyLinearDamping(open: OpenYardPhysicsWorld, id: stri
   open.world.setBodyLinearDamping(handle, perSecond(linearDamping));
 }
 
-export function setPhysicsBodyAngularVelocity(open: OpenYardPhysicsWorld, id: string, angularVelocity: Vec3): void {
-  open.world.setAngularVelocity(physicsBodyHandle(open, id), vec3(radiansPerSecond, angularVelocity, TICK_RATE));
-}
-
-export function replacePhysicsPose(
-  open: OpenYardPhysicsWorld,
-  id: string,
-  pose: Partial<Pick<YardPhysicsBody3D, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz'>>,
-): void {
-  const handle = physicsBodyHandle(open, id);
-  const body = open.world.readMotion(handle);
-  open.world.setBodyTransform(handle, {
-    position: vec3(meters, pose.x ?? body.position.x, pose.y ?? body.position.y, pose.z ?? body.position.z),
-    orientation: body.orientation,
-  });
-  open.world.setLinearVelocity(handle, {
-    x: pose.vx === undefined ? body.linearVelocity.x : metersPerSecond(pose.vx * TICK_RATE),
-    y: pose.vy === undefined ? body.linearVelocity.y : metersPerSecond(pose.vy * TICK_RATE),
-    z: pose.vz === undefined ? body.linearVelocity.z : metersPerSecond(pose.vz * TICK_RATE),
-  });
-  open.world.wakeBody(handle);
-}
-
-/**
- * A live body as a replace input that keeps its named material. A read body also
- * carries the resolved coefficients; passed back as they are, they would turn
- * the body into an inline-material body, and its contacts would lose the name.
- */
-export function readBodyInput(open: OpenYardPhysicsWorld, handle: PhysicsBodyHandle3D) {
-  const { friction: _friction, restitution: _restitution, rollingResistance: _rolling, materialSource, ...rest } = open.world.readBody(handle);
-  if (materialSource.kind !== 'named') throw new Error(`WRECK_YARD_BODY_MATERIAL_NOT_NAMED: ${rest.key ?? String(rest.id)}`);
-  return { ...rest, material: materialSource.material };
-}
-
 export function isShell(bodyId: string): boolean {
   return bodyId.startsWith(SHELL_PREFIX);
-}
-
-export function applyPhysicsForce(
-  open: OpenYardPhysicsWorld,
-  id: string,
-  force: Vec3,
-  torque: Vec3 = [0, 0, 0],
-): void {
-  const handle = physicsBodyHandle(open, id);
-  open.world.applyForce(
-    handle,
-    vec3(newtons, force),
-    vec3(newtonMeters, torque),
-  );
-}
-
-export function applyPhysicsForceAtPoint(
-  open: OpenYardPhysicsWorld,
-  id: string,
-  force: Vec3,
-  point: Vec3,
-): void {
-  const handle = physicsBodyHandle(open, id);
-  open.world.applyForceAtPoint(
-    handle,
-    vec3(newtons, force),
-    vec3(meters, point),
-  );
-}
-
-export function clearPhysicsBodyForce(open: OpenYardPhysicsWorld, id: string): void {
-  const handle = physicsBodyHandle(open, id);
-  open.world.clearBodyForce(handle);
-}
-
-export function createFluidVolume(
-  open: OpenYardPhysicsWorld,
-  fluid: PhysicsFluidInput3D,
-): PhysicsFluidHandle3D {
-  const {
-    created: { fluid: handle },
-  } = open.world.edit((edit) => ({
-    fluid: edit.createFluid(fluid),
-  }));
-  return handle;
-}
-
-export function removeFluidVolume(open: OpenYardPhysicsWorld, handle: PhysicsFluidHandle3D): void {
-  open.world.edit((edit) => {
-    edit.removeFluid(handle);
-  });
 }
 
 export function poseOf(physics: YardPhysicsBody3D | PhysicsBody3D): BodyPose {

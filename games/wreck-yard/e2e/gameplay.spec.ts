@@ -349,7 +349,7 @@ test('a controller enters play, changes tools, and pauses without mouse capture'
   await pressPad(page, 0);
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await pressPad(page, 5);
-  await expect(page.getByRole('button', { name: 'Plasma Torch (2)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Plasma Torch', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await pressPad(page, 9);
   await expect(page.getByRole('region', { name: 'Paused', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Fullscreen', exact: true })).toHaveCount(0);

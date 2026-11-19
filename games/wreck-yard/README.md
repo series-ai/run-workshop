@@ -7,6 +7,8 @@ Each station shows a physics interaction.
 
 ## Local play
 
+Use Node.js 22 or later.
+
 ```sh
 npm install
 npm run dev
@@ -20,9 +22,10 @@ Each player gets a robot avatar when they join. The avatar leaves with them.
 The local room authority uses port 4399. Set `WRECK_YARD_ROOM_PORT` to change
 that port. Local play needs no RUN account or API key.
 
-To use the RUN playground, copy `.env.example` to `.env`, set the local
-credentials, and run `npm run dev -- --mode playground`. Playground mode can
-upload its server configuration.
+To use the RUN playground, copy `.env.example` to `.env`. Set
+`RUNDOT_PLAYGROUND_KEY` to your playground key. Set `RUNDOT_SANDBOX_GAME_ID`
+if you have an existing playground game. Run `npm run dev -- --mode playground`.
+Playground mode can upload its server configuration.
 
 The optional separate local server starts with
 `node scripts/serve-local-multiplayer.mjs`. It uses game port 4398 and room
@@ -36,6 +39,7 @@ left mouse button to use the tool. A white outline marks the object that E
 will use. Press O for orbit view. Escape opens
 Pause and releases mouse capture. Resume captures the mouse again. Use
 **Play in a window** if mouse capture is unavailable.
+At the freight lift panel, keys 1–3 select floors.
 
 On touch screens, use the left stick to move and drag the right side to
 look. Tap the tool selector to go to the next tool. Hold **Cut** to use the
@@ -82,11 +86,25 @@ its local production game binding is absent. Keep account bindings and
 credentials out of Git.
 
 `rundot/realtime.config.json` defines the room. The build copies it to
-`dist/rooms.config.json`. Keep that file and `dist/thumbnail.jpg` in deployments.
+`dist/rooms.config.json` with the generated Syncplay identity and four-player
+session config. Keep that file and `dist/thumbnail.jpg` in deployments.
 
 After a change to simulation sources or `tools/voxel-kit/src`, run
 `npm run identity:generate`. Commit the updated identity with the source
 change. Clients and the room authority must use matching identities.
+
+## Physics stations
+
+- **06 Sort Line.** Put a crate or barrel on the belt. Use **Switch Gate** to
+  direct the next item to the north bin, the south bin, or straight ahead.
+- **07 Drop Test.** Use **Drop Balls** to drop identical balls onto steel and
+  rubber. Read the measured rebound heights on the board. Press it again to repeat.
+- **08 Air Test.** Use **Fan Speed** to select low, high, or off. Put the foam
+  ball over the grille. Compare its motion with the steel block.
+- **09 Scrap Crane.** Put steel below the magnet. Use **Crane** to pick up the
+  load and move it to the bin. Press it again to release the load.
+- **10 Load Test.** Cut a colored support below the weight. Use **Reset Tower**
+  to replace the test parts.
 
 ## Liquid Assets
 
@@ -137,14 +155,40 @@ inset on intact storage bay crates (`STORAGE_COLLIDER_SIDE_INSET`) so columns
 can sleep independently after a torch cut. Performance captures include native
 broadphase pairs, contact points, awake islands, and continuous sweeps.
 
-Rollback uses the engine's native copy-on-write checkpoints. The 496-save
-native window covers the 256-frame history and 240-frame catch-up batch.
-Two additional slots remain available for imports. Older standalone saves
-can spill to bytes after that window.
+## Syncplay integration
+
+Start with `src/sim/session.ts`. It gives the native world to
+`createPhysicsInstalledRuntimeAdapter3D`. Syncplay owns the world lease,
+rollback checkpoints, state commitments, and snapshot transfer. It stages
+the snapshot on the main thread and sends the page diff and compression
+work to a Worker.
+
+`src/sim/step.ts` applies the inputs, steps the world once, and returns the
+updated game fields. `src/sim/codec.ts` encodes those fields as game sections.
+Unchanged bodies keep their sections and can reuse the library's digests.
+Body names and IDs let the game map native motion to voxels after rollback.
+The step reads the positions of bodies near the hoop for scoring. The
+adapter reads the full render view from the retained checkpoint, including
+portal straddlers, teleport counters, and fluid output.
+
+`src/game/match.ts` supplies the runtime and room connection to the Syncplay
+runner. The runner owns startup, cancellation, and transport cleanup. The UI
+reads match status from the runner lifecycle. The runner uses copy-owned
+inputs, and the room applies the same session config on all peers.
+`src/sim/input.ts` uses Syncplay's input codec. Players send their controls
+and look angles. Each peer computes tool rays from the simulated avatar.
+
+The checkpoint budget covers 256 history frames, up to 240 advances, and two
+import slots. The room config uses Syncplay's snapshot defaults.
+To set snapshot policy, use `deterministic.snapshots` in the room definition.
+
+`src/sim/session.test.ts` checks snapshot staging, hydration, and replay
+through the installed runtime. Standalone solver fixtures let individual
+physics tests place objects before a step.
 
 ## Project files
 
-- `src/sim`: deterministic game state, physics, carving, and checkpoints.
+- `src/sim`: deterministic game state, physics, carving, and the game codec.
 - `src/game`: multiplayer sessions, input, and capture rules.
 - `src/render`: scene, shaders, portals, interpolation, and player robots.
 - `src/ui`: HUD, menus, and touch controls.
@@ -154,7 +198,7 @@ can spill to bytes after that window.
 
 Syncplay runs at 30 Hz with four Box3D substeps per tick. Rendering
 follows the display animation loop and interpolates poses between simulation ticks. The game uses the official
-`6.0.0-rc.87` package.
+`6.0.0-rc.103` package.
 
 To rebuild the sound bank, run `node scripts/prepare-audio.mjs`. This command
 needs FFmpeg with libmp3lame. Set `FFMPEG_BIN` to select its path. Source

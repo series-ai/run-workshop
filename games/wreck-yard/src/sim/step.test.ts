@@ -1,25 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { TANK, TICK_RATE, VOXEL_SIZE } from './constants';
-import { NEUTRAL_INPUT, quantizeRay, TOOL, type YardInput } from './input';
-import { physicsStateBodyById, replacePhysicsPose, setPhysicsBodyVelocity } from './physics';
-import type { YardSim } from './sim';
+import { NEUTRAL_INPUT, TOOL } from './input';
+import { physicsStateBodyById, setPhysicsBodyVelocity } from './physics';
 import type { YardState } from './state';
-import { testSim } from './testSim';
+import { replacePhysicsPose, aimFrom, testSim, type FixtureInput, type YardFixture } from './testSim';
 
-function run(sim: YardSim, inputs: readonly YardInput[], frames: number): YardState {
+function run(sim: YardFixture, inputs: readonly FixtureInput[], frames: number): YardState {
   for (let i = 0; i < frames; i += 1) sim.step(inputs);
   return sim.state;
 }
 
-function rayAt(target: readonly [number, number, number]): Pick<YardInput, 'ox' | 'oy' | 'oz' | 'dx' | 'dy' | 'dz'> {
-  const origin = [target[0], target[1] + 6, target[2] + 0.001] as const;
-  return quantizeRay(origin, [target[0] - origin[0], target[1] - origin[1], target[2] - origin[2]]);
+function rayAt([x, y, z]: readonly [number, number, number]) {
+  return aimFrom([x, y + 6, z + 0.84], [0, -6, -0.84]);
 }
 
 /** Torch aim from 2 m above the target, inside TORCH_RANGE. */
-function torchAt(target: readonly [number, number, number]): Pick<YardInput, 'ox' | 'oy' | 'oz' | 'dx' | 'dy' | 'dz'> {
-  const origin = [target[0], target[1] + 2, target[2] + 0.001] as const;
-  return quantizeRay(origin, [target[0] - origin[0], target[1] - origin[1], target[2] - origin[2]]);
+function torchAt([x, y, z]: readonly [number, number, number]) {
+  return aimFrom([x, y + 2, z + 0.28], [0, -2, -0.28]);
 }
 
 /**
@@ -28,7 +25,7 @@ function torchAt(target: readonly [number, number, number]): Pick<YardInput, 'ox
  * swept contact the torch makes when a player drags across a face.
  */
 function torchDrag(
-  sim: YardSim,
+  sim: YardFixture,
   from: readonly [number, number, number],
   to: readonly [number, number, number],
   steps: number,
@@ -41,7 +38,7 @@ function torchDrag(
       from[1] + (to[1] - from[1]) * t,
       from[2] + (to[2] - from[2]) * t,
     ] as const;
-    const cut: YardInput = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...quantizeRay([target[0], target[1], target[2] + 2], [0, 0, -1]) };
+    const cut: FixtureInput = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimFrom([target[0], target[1], target[2] + 2], [0, 0, -1]) };
     next = run(sim, [cut], 4);
   }
   return next;
@@ -71,10 +68,10 @@ describe('stepYard', () => {
     const sim = testSim(1);
     let state = run(sim, [NEUTRAL_INPUT], 30);
     const before = physicsStateBodyById(state.world, 'ballast-box')!;
-    const hold: YardInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...rayAt([before.x, before.y, before.z]) };
+    const hold: FixtureInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...rayAt([before.x, before.y, before.z]) };
     state = sim.step([hold]);
     expect(state.players[0]!.grab?.bodyId).toBe('ballast-box');
-    const lift: YardInput = { ...hold, ...rayAt([before.x, before.y + 1.5, before.z]) };
+    const lift: FixtureInput = { ...hold, ...rayAt([before.x, before.y + 1.5, before.z]) };
     state = run(sim, [lift], 20);
     const lifted = physicsStateBodyById(state.world, 'ballast-box')!;
     expect(lifted.y).toBeGreaterThan(before.y + 0.3);
@@ -123,9 +120,9 @@ describe('stepYard', () => {
     const sim = testSim(1);
     let state = run(sim, [NEUTRAL_INPUT], 30);
     const rest = physicsStateBodyById(state.world, id)!;
-    const grab: YardInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...rayAt([rest.x, rest.y, rest.z]) };
+    const grab: FixtureInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...rayAt([rest.x, rest.y, rest.z]) };
     state = sim.step([grab]);
-    const hold: YardInput = { ...grab, ...rayAt([rest.x + dx, rest.y + 1.5, rest.z]) };
+    const hold: FixtureInput = { ...grab, ...rayAt([rest.x + dx, rest.y + 1.5, rest.z]) };
     let peak = -Infinity;
     let fastest = 0;
     for (let i = 0; i < 45; i += 1) {
@@ -149,7 +146,7 @@ describe('stepYard', () => {
     const id = 'shipping-storage-396';
     const sim = testSim(1);
     const start = physicsStateBodyById(run(sim, [NEUTRAL_INPUT], 60).world, id)!;
-    const pull: YardInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...quantizeRay([start.x, start.y, start.z + 9], [0, 0, -1]) };
+    const pull: FixtureInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...aimFrom([start.x, start.y, start.z + 9], [0, 0, -1]) };
     const state = run(sim, [pull], 150);
     expect(state.players[0]!.grab?.bodyId).toBe(id);
     const end = physicsStateBodyById(state.world, id)!;
@@ -161,9 +158,9 @@ describe('stepYard', () => {
     const sim = testSim(1);
     let state = run(sim, [NEUTRAL_INPUT], 30);
     const rest = physicsStateBodyById(state.world, 'ballast-box')!;
-    const grab: YardInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...rayAt([rest.x, rest.y, rest.z]) };
+    const grab: FixtureInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...rayAt([rest.x, rest.y, rest.z]) };
     state = sim.step([grab]);
-    const hold: YardInput = { ...grab, ...rayAt([rest.x, rest.y + 2, rest.z]) };
+    const hold: FixtureInput = { ...grab, ...rayAt([rest.x, rest.y + 2, rest.z]) };
     state = run(sim, [hold], 60);
     const held = physicsStateBodyById(state.world, 'ballast-box')!;
     let peak = -Infinity;
@@ -185,8 +182,7 @@ describe('stepYard', () => {
     const sim = testSim(1);
     let state = run(sim, [NEUTRAL_INPUT], 5);
     const gantry = physicsStateBodyById(state.world, 'steel-gantry')!;
-    const cut: YardInput = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...torchAt([gantry.x - 0.72, gantry.y + 0.36, gantry.z]) };
-    state = run(sim, [cut], 12);
+    state = torchDrag(sim, [gantry.x - 1, gantry.y + 0.36, gantry.z], [gantry.x - 0.4, gantry.y + 0.36, gantry.z], 16);
     expect(state.stats.torchCuts).toBeGreaterThanOrEqual(1);
     const pieces = state.bodies.filter((b) => b.label === 'Steel Gantry');
     expect(pieces.length).toBeGreaterThanOrEqual(2);
@@ -198,7 +194,7 @@ describe('stepYard', () => {
   it('splits a body with a torch stroke on either axis', () => {
     // Cut across the thin connector on each axis. Both strokes must detach it.
     const gantryPieces = (state: YardState) => state.bodies.filter((b) => b.label === 'Steel Gantry');
-    const settle = (): YardSim => {
+    const settle = (): YardFixture => {
       const sim = testSim(1);
       run(sim, [NEUTRAL_INPUT], 5);
       return sim;
@@ -232,7 +228,7 @@ describe('stepYard', () => {
     const sim = testSim(1);
     let state = run(sim, [NEUTRAL_INPUT], 5);
     const pallet = physicsStateBodyById(state.world, 'timber-pallet')!;
-    const graze: YardInput = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...torchAt([pallet.x, pallet.y, pallet.z]) };
+    const graze: FixtureInput = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...torchAt([pallet.x, pallet.y, pallet.z]) };
     state = run(sim, [graze], 8);
     expect(state.stats.torchCuts).toBeGreaterThanOrEqual(1);
     expect(state.bodies.filter((b) => b.label === 'Timber Pallet').length).toBe(1);

@@ -3,20 +3,19 @@ import { splitVoxelComponents, VoxelStatus } from '@series-inc/rundot-syncplay/p
 import { FLOOR_Y, PLAYER_RADIUS, TICK_RATE, VOXEL_SIZE } from './constants';
 import { BUTTONS } from './contraptions';
 import { FUEL_DRUM } from './fuelDrum';
-import { NEUTRAL_INPUT, quantizeRay, TOOL, type YardInput } from './input';
+import { NEUTRAL_INPUT, TOOL, type YardInput } from './input';
 import type { Vec3 } from './math';
-import { addPhysicsBodies, makePhysicsBody, physicsBodyHandle, physicsStateBodyById, removePhysicsBodies, replacePhysicsPose, toChunk } from './physics';
+import { addPhysicsBodies, makePhysicsBody, physicsBodyHandle, physicsStateBodyById, removePhysicsBodies, toChunk } from './physics';
 import { ROAD, roadBarrelSpawn, roadCarCarryPoint, roadMagnetPosition } from './roadCourse';
 import { isRoadBarrel } from './roadRuntime';
-import { YardSim } from './sim';
 import type { YardBody } from './state';
-import { patchPlayer, patchState, testSim } from './testSim';
+import { replacePhysicsPose, aimFrom, patchPlayer, patchState, testSim, type YardFixture } from './testSim';
 
-function advance(sim: YardSim, ticks: number, input: YardInput = NEUTRAL_INPUT): void {
+function advance(sim: YardFixture, ticks: number, input: YardInput = NEUTRAL_INPUT): void {
   for (let tick = 0; tick < ticks; tick++) sim.step([input]);
 }
 
-function pressReset(sim: YardSim): number {
+function pressReset(sim: YardFixture): number {
   const button = BUTTONS.find((entry) => entry.id === 'reset-car')!;
   patchPlayer(sim, { x: button.base[0] + 1, y: FLOOR_Y + PLAYER_RADIUS + 0.01, z: button.base[2], vx: 0, vy: 0, vz: 0, wasUsePressed: false });
   sim.step([{ ...NEUTRAL_INPUT, use: true }]);
@@ -25,18 +24,18 @@ function pressReset(sim: YardSim): number {
   return sim.state.frame;
 }
 
-function moveBarrelAway(sim: YardSim, slot = 0): string {
+function moveBarrelAway(sim: YardFixture, slot = 0): string {
   const id = sim.state.contraptions.roadCourse.slots[slot]!;
   expect(id).toBeTruthy();
   sim.edit((physics) => replacePhysicsPose(physics, id, { x: 5 + slot, y: FLOOR_Y + 0.6, z: -7, vx: 0, vy: 0, vz: 0 }));
   return id;
 }
 
-function waitUntil(sim: YardSim, ticks: number, condition: () => boolean): void {
+function waitUntil(sim: YardFixture, ticks: number, condition: () => boolean): void {
   for (let tick = 0; tick < ticks && !condition(); tick++) advance(sim, 1);
 }
 
-function addMagnetProbe(sim: YardSim, id: string, material: YardBody['material'], position: Vec3): void {
+function addMagnetProbe(sim: YardFixture, id: string, material: YardBody['material'], position: Vec3): void {
   const body: YardBody = { id, label: id, material, dims: { x: 6, y: 6, z: 6 }, voxels: new Uint8Array(216).fill(1), motion: 'dynamic', buoyancy: 0.1, anchorFaces: [], impactCooldownUntil: 0, heat: null };
   sim.edit((physics) => addPhysicsBodies(physics, [makePhysicsBody(body, { position, rotation: [0, 0, 0, 1], linearVelocity: [0, 0, 0], angularVelocity: [0, 0, 0] })]));
   const save = sim.save();
@@ -44,22 +43,22 @@ function addMagnetProbe(sim: YardSim, id: string, material: YardBody['material']
   finally { sim.release(save); }
 }
 
-function expectExactReplay(sim: YardSim, ticks: number): void {
+function expectExactReplay(sim: YardFixture, ticks: number): void {
   const start = sim.save();
-  const decoded = YardSim.decode(sim.encode(start));
+  const decoded = sim.importSnapshot(sim.snapshot(start));
   try {
     advance(sim, ticks);
     const final = sim.save();
     try {
-      const expected = sim.encode(final);
-      const checksum = sim.checksumBytes(final);
+      const expected = sim.snapshot(final);
+      const checksum = sim.commitment(final);
       for (const restore of [start, decoded]) {
         sim.restore(restore);
         advance(sim, ticks);
         const replay = sim.save();
         try {
-          expect(sim.encode(replay)).toEqual(expected);
-          expect(sim.checksumBytes(replay)).toEqual(checksum);
+          expect(sim.snapshot(replay)).toEqual(expected);
+          expect(sim.commitment(replay)).toEqual(checksum);
         } finally { sim.release(replay); }
       }
     } finally { sim.release(final); }
@@ -173,7 +172,7 @@ describe('Road Test with native physics', () => {
     expect(job).not.toBeNull();
     const barrel = physicsStateBodyById(sim.state.world, job.bodyId)!;
     const input = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true,
-      ...quantizeRay([barrel.x, barrel.y + 3, barrel.z + 0.001], [0, -1, -0.0001]) };
+      ...aimFrom([barrel.x, barrel.y + 3, barrel.z + 0.001], [0, -1, -0.0001]) };
     sim.step([input]);
     expect(sim.state.players[0]!.grab?.bodyId).toBe(job.bodyId);
     sim.step([input]);
@@ -227,7 +226,7 @@ describe('Road Test with native physics', () => {
     for (let tick = 0; tick < 80 && detonateAt === null; tick++) {
       const barrel = physicsStateBodyById(sim.state.world, explosive.body.id)!;
       sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true,
-        ...quantizeRay([barrel.x, barrel.y + 2, barrel.z], [0, -1, 0]) }]);
+        ...aimFrom([barrel.x, barrel.y + 2, barrel.z], [0, -1, 0]) }]);
       detonateAt = sim.state.contraptions.drums.find((drum) => drum.bodyId === explosive.body.id)!.detonateAt;
     }
     expect(detonateAt).not.toBeNull();
@@ -339,17 +338,18 @@ describe('Road Test with native physics', () => {
     advance(sim, 30);
     const car = physicsStateBodyById(sim.state.world, 'vehicle-chassis')!;
     const input = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true,
-      ...quantizeRay([car.x, car.y + 2, car.z], [0, -1, 0]) };
+      ...aimFrom([car.x, car.y + 2, car.z], [0, -1, 0]) };
     sim.step([input]);
     expect(sim.state.players[0]!.grab?.bodyId).toBe('vehicle-chassis');
     const previousId = sim.physics.bodyIds.get('vehicle-chassis');
     const button = BUTTONS.find((entry) => entry.id === 'reset-car')!;
     patchPlayer(sim, { x: button.base[0] + 1, y: FLOOR_Y + PLAYER_RADIUS + 0.01, z: button.base[2], vx: 0, vy: 0, vz: 0 });
-    sim.step([{ ...input, use: true }]);
+    const held = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, yaw: input.yaw, pitch: input.pitch };
+    sim.step([{ ...held, use: true }]);
     expect(sim.state.players[0]!.feedback?.result).toBe('press');
     expect(sim.physics.bodyIds.get('vehicle-chassis')).not.toBe(previousId);
     expect(sim.state.players[0]!.grab).toBeNull();
-    advance(sim, 3, input);
+    advance(sim, 3, held);
     expect(sim.state.players[0]!.grab).toBeNull();
   });
 
@@ -378,10 +378,10 @@ describe('Road Test with native physics', () => {
     advance(sim, 30);
     const steel = physicsStateBodyById(sim.state.world, id)!;
     const grab = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true,
-      ...quantizeRay([steel.x, steel.y - 0.8, steel.z], [0, 1, 0]) };
+      ...aimFrom([steel.x, steel.y - 0.8, steel.z], [0, 1, 0]) };
     sim.step([grab]);
     expect(sim.state.players[0]!.grab?.bodyId).toBe(id);
-    const pull = { ...grab, ...quantizeRay([steel.x - 5, steel.y - 0.8, steel.z], [0, 1, 0]) };
+    const pull = { ...grab, ...aimFrom([steel.x - 5, steel.y - 0.8, steel.z], [0, 1, 0]) };
     advance(sim, 30, pull);
     expect(sim.state.players[0]!.grab?.bodyId).toBe(id);
     const moved = physicsStateBodyById(sim.state.world, id)!;

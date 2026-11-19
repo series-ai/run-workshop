@@ -1,7 +1,4 @@
-import type { YardInput } from '../sim/input';
-
-/** Pitch limit, in radians, the same as the sim's. */
-const PITCH_LIMIT = 1.45;
+import { LOOK_PITCH_LIMIT, type YardInput } from '../sim/input';
 
 export interface LookAngles {
   readonly yaw: number;
@@ -12,7 +9,7 @@ export interface LookAngles {
 export function applyLook(view: LookAngles, movementX: number, movementY: number, sensitivity: number): LookAngles {
   return {
     yaw: view.yaw - movementX * sensitivity,
-    pitch: Math.min(PITCH_LIMIT, Math.max(-PITCH_LIMIT, view.pitch - movementY * sensitivity)),
+    pitch: Math.min(LOOK_PITCH_LIMIT, Math.max(-LOOK_PITCH_LIMIT, view.pitch - movementY * sensitivity)),
   };
 }
 

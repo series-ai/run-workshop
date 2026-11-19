@@ -1,36 +1,72 @@
 import { canonicalStringify, createSyncplayRunner, type ConfirmedInputFrame, type NetworkedSyncplayClient } from '@series-inc/rundot-syncplay/browser';
 import { assertDeterministicAsync, assertLateJoinHydrationAsync, createSimulatedSyncplayMatch } from '@series-inc/rundot-syncplay/testing';
-import { describe, expect, it } from 'vitest';
-import { decodeYardInput, encodeYardInput, NEUTRAL_INPUT, quantizeRay, TOOL, type YardInput } from './input';
-import { createYardRuntime, yardRoomOptions } from './session';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { decodeYardInput, encodeYardInput, NEUTRAL_INPUT, TOOL, type YardInput } from './input';
+import { physicsStateBodyById } from './physics';
+import { createYardRuntime } from './session';
+import { yardRoomOptions } from './session-config';
 import { projectYard, interpolateYard, type YardRender } from '../render/presentation';
-import type { YardState } from './state';
+import type { YardGameState, YardState } from './state';
+import { aimFromPlayer } from './testAim.test-support';
 
 const PLAYERS = 2;
 const FRAMES = 15;
 
-/** Slot 0 torches the gantry crossbar in bursts; slot 1 grabs and drops the ballast box. */
-export function scriptedInput(slot: number, frame: number): YardInput {
-  if (slot === 0) {
-    const on = frame % 40 < 18;
-    return { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: on, ...quantizeRay([2.4 + (frame % 5) * 0.03, 4, 0.551], [0, -1, 0]) };
+function aimAt(state: YardState, slot: number, bodyId: string) {
+  const player = state.players[slot]!;
+  const body = physicsStateBodyById(state.world, bodyId)!;
+  return aimFromPlayer([player.x, player.y, player.z], [body.x, body.y, body.z]);
+}
+
+/** Record valid inputs while the avatars walk, cut a bowling pin, and drop the ballast box. */
+async function recordInputScript(room: ReturnType<typeof yardRoomOptions>): Promise<readonly YardInput[][]> {
+  const lease = createYardRuntime(room.runtimeIdentity, room.sessionConfigBytes);
+  const { runtime } = lease;
+  const script: YardInput[][] = [];
+  let grabbed = false;
+  try {
+    let checkpoint = runtime.capture();
+    for (let tick = 0; tick < FRAMES; tick++) {
+      const state = runtime.project!(checkpoint);
+      const walking = tick < 9;
+      const cutting = tick >= 12;
+      const holding = tick >= 9 && tick < 14;
+      const inputs: YardInput[] = [
+        { ...NEUTRAL_INPUT, ...(walking || cutting ? aimAt(state, 0, 'bowling-pin-1') : {}),
+          moveZ: walking ? 1 : 0, tool: TOOL.torch, pressed: cutting },
+        { ...NEUTRAL_INPUT, ...(holding ? aimAt(state, 1, 'ballast-box') : {}),
+          tool: TOOL.hand, pressed: holding, drop: tick === 14 },
+      ];
+      const [next] = runtime.advance([{ frame: tick + 1, inputs, commands: [], checksum: false }]);
+      runtime.release(checkpoint);
+      checkpoint = next!.checkpoint;
+      grabbed ||= runtime.project!(checkpoint).players[1]?.grab?.bodyId === 'ballast-box';
+      script.push(inputs);
+    }
+    const final = runtime.project!(checkpoint);
+    expect(final.stats.torchCuts).toBe(1);
+    expect(grabbed).toBe(true);
+    expect(final.players[1]!.grab).toBeNull();
+    return script;
+  } finally {
+    await lease.dispose();
   }
-  const holding = frame % 60 < 35;
-  const lift = holding ? Math.min(1.5, (frame % 60) * 0.06) : 0;
-  return { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: holding, ...quantizeRay([0.62, -0.38 + lift + 6, 1.301], [0, -1, 0]) };
 }
 
 describe('wreck yard determinism', () => {
   const room = yardRoomOptions(PLAYERS);
+  let script: readonly YardInput[][];
+  const scriptedInput = (slot: number, frame: number) => script[frame - 1]?.[slot] ?? NEUTRAL_INPUT;
+  beforeAll(async () => { script = await recordInputScript(room); });
 
   it('replays identically under rollback for fuzzed inputs', async () => {
-    const result = await assertDeterministicAsync<YardState, YardInput>({
+    const result = await assertDeterministicAsync<YardGameState, YardInput, unknown, YardState>({
       runtimeFactory: () => createYardRuntime(room.runtimeIdentity, room.sessionConfigBytes),
-      policy: { playerCount: PLAYERS, defaultInput: NEUTRAL_INPUT, checksumIntervalFrames: 1 },
+      policy: { playerCount: PLAYERS, defaultInput: NEUTRAL_INPUT, inputOwnership: room.inputOwnership, checksumIntervalFrames: 1 },
       frames: FRAMES,
       seeds: [1],
-      inputFuzz: (_random: unknown, slot: number, frame: number) => scriptedInput(slot % PLAYERS, frame),
-    } as never);
+      inputFuzz: (_random, slot, tick) => scriptedInput(slot % PLAYERS, tick + 1),
+    });
     expect(result.ok).toBe(true);
     expect(result.framesChecked).toBeGreaterThanOrEqual(FRAMES);
   }, 300_000);
@@ -39,7 +75,7 @@ describe('wreck yard determinism', () => {
     const frames = 20;
     const offlineProjections = new Map<number, string>();
     const authorityFrames = new Map<number, ConfirmedInputFrame>();
-    const offline = createSyncplayRunner<YardState, YardInput, unknown, YardState, YardRender>({
+    const offline = createSyncplayRunner<YardGameState, YardInput, unknown, YardState, YardRender>({
       inputOwnership: room.inputOwnership,
       runtimeFactory: (identity, sessionConfigBytes) => {
         const lease = createYardRuntime(identity, sessionConfigBytes);
@@ -148,7 +184,7 @@ describe('wreck yard determinism', () => {
         inputOwnership: room.inputOwnership,
         runtimeFactory: createYardRuntime,
         defaultInput: NEUTRAL_INPUT,
-        localInputForTick: (slot, tick) => scriptedInput((slot + index) % PLAYERS, tick),
+        localInputForTick: (slot, tick) => scriptedInput((slot + index) % PLAYERS, tick + 1),
         encodeInput: encodeYardInput,
         decodeInput: decodeYardInput,
       }),

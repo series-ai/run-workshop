@@ -60,36 +60,38 @@ describe('host port', () => {
 });
 
 /** A document with only what the browser port touches. */
-function fakeDocument(behavior: { lock: 'grant' | 'error' | 'silent'; fullscreen: 'grant' | 'deny' }) {
+function fakeDocument(behavior: { lock: 'grant' | 'error' | 'silent'; fullscreen: 'grant' | 'deny' | 'silent' }) {
   const doc = new EventTarget() as EventTarget & {
     fullscreenElement: unknown; pointerLockElement: unknown; fullscreenEnabled: boolean;
     documentElement: { requestFullscreen(): Promise<void> }; exitFullscreen(): Promise<void>; exitPointerLock(): void;
   };
   const canvas = {
     requestPointerLock() {
-      if (behavior.lock === 'grant') queueMicrotask(() => { doc.pointerLockElement = canvas; doc.dispatchEvent(new Event('pointerlockchange')); });
+      if (behavior.lock === 'grant') queueMicrotask(grantLock);
       if (behavior.lock === 'error') queueMicrotask(() => doc.dispatchEvent(new Event('pointerlockerror')));
       return undefined;
     },
   };
+  const grantLock = () => { doc.pointerLockElement = canvas; doc.dispatchEvent(new Event('pointerlockchange')); };
   doc.fullscreenElement = null;
   doc.pointerLockElement = null;
   doc.fullscreenEnabled = true;
   doc.documentElement = {
     async requestFullscreen() {
       if (behavior.fullscreen === 'deny') throw new Error('denied');
+      if (behavior.fullscreen === 'silent') return new Promise<void>(() => {});
       doc.fullscreenElement = doc.documentElement;
       doc.dispatchEvent(new Event('fullscreenchange'));
     },
   };
   doc.exitFullscreen = async () => { doc.fullscreenElement = null; doc.dispatchEvent(new Event('fullscreenchange')); };
   doc.exitPointerLock = () => { doc.pointerLockElement = null; doc.dispatchEvent(new Event('pointerlockchange')); };
-  return { doc, canvas };
+  return { doc, canvas, grantLock };
 }
 
 const browser = (behavior: Parameters<typeof fakeDocument>[0]) => {
-  const { doc, canvas } = fakeDocument(behavior);
-  return { doc, port: browserPort(() => canvas as unknown as HTMLElement, doc as unknown as Document) };
+  const fixture = fakeDocument(behavior);
+  return { ...fixture, port: browserPort(() => fixture.canvas as unknown as HTMLElement, fixture.doc as unknown as Document) };
 };
 
 describe('browser port', () => {
@@ -117,9 +119,62 @@ describe('browser port', () => {
     expect(doc.fullscreenElement).toBeNull();
   });
 
-  it('reports a refused fullscreen', async () => {
-    const { port } = browser({ lock: 'grant', fullscreen: 'deny' });
+  it('releases the new pointer lock when fullscreen is refused', async () => {
+    const { port, doc } = browser({ lock: 'grant', fullscreen: 'deny' });
+    expect(await port.requestFullscreen({ pointerLock: true })).toEqual({ active: false, pointerLocked: false, reason: 'refused' });
+    expect(doc.pointerLockElement).toBeNull();
+  });
+
+  it('releases the new pointer lock when fullscreen times out', async () => {
+    vi.useFakeTimers();
+    const { port, doc } = browser({ lock: 'grant', fullscreen: 'silent' });
+    const pending = port.requestFullscreen({ pointerLock: true });
+    await vi.advanceTimersByTimeAsync(CAPTURE_TIMEOUT_MS);
+    expect(await pending).toEqual({ active: false, pointerLocked: false, reason: 'timeout' });
+    expect(doc.pointerLockElement).toBeNull();
+  });
+
+  it.each(['deny', 'silent', 'grant'] as const)('releases a late pointer lock after fullscreen result %s', async (fullscreen) => {
+    vi.useFakeTimers();
+    const { port, doc, grantLock } = browser({ lock: 'silent', fullscreen });
+    const states: SurfaceState[] = [];
+    const stop = port.onState((state) => states.push(state));
+    const pending = port.requestFullscreen({ pointerLock: true });
+    await vi.advanceTimersByTimeAsync(CAPTURE_TIMEOUT_MS);
+    expect(await pending).toEqual({ active: false, pointerLocked: false, reason: fullscreen === 'deny' ? 'refused' : 'timeout' });
+    grantLock();
+    expect(doc.pointerLockElement).toBeNull();
+    expect(states.every((state) => !state.pointerLocked)).toBe(true);
+    stop();
+  });
+
+  it('still releases a late lock if the player retries before it arrives', async () => {
+    vi.useFakeTimers();
+    const { port, doc, canvas, grantLock } = browser({ lock: 'silent', fullscreen: 'deny' });
     expect((await port.requestFullscreen({ pointerLock: true })).reason).toBe('refused');
+    canvas.requestPointerLock = () => { throw new Error('Another lock request is pending'); };
+    expect((await port.requestFullscreen({ pointerLock: true })).reason).toBe('refused');
+    grantLock();
+    expect(doc.pointerLockElement).toBeNull();
+  });
+
+  it('keeps the existing canvas lock when fullscreen is refused', async () => {
+    const { port, doc, canvas } = browser({ lock: 'grant', fullscreen: 'deny' });
+    doc.pointerLockElement = canvas;
+    expect((await port.requestFullscreen({ pointerLock: true })).reason).toBe('refused');
+    expect(doc.pointerLockElement).toBe(canvas);
+  });
+
+  it('does not change fullscreen while another element owns the pointer lock', async () => {
+    const { port, doc } = browser({ lock: 'grant', fullscreen: 'grant' });
+    const existing = {};
+    doc.pointerLockElement = existing;
+    const states: SurfaceState[] = [];
+    const stop = port.onState((state) => states.push(state));
+    expect(await port.requestFullscreen({ pointerLock: true })).toEqual({ active: false, pointerLocked: false, reason: 'not-owner' });
+    expect(doc.pointerLockElement).toBe(existing);
+    expect(states).toEqual([]);
+    stop();
   });
 
   it('gives up on a lock that never answers', async () => {

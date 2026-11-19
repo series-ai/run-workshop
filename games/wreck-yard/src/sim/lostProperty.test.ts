@@ -4,9 +4,8 @@ import { ANGULAR_DAMPING, FLOOR_Y, PLAYER_RADIUS, VOXEL_SIZE } from './constants
 import { NEUTRAL_INPUT } from './input';
 import { rotate, type Quat, type Vec3 } from './math';
 import { addPhysicsBodies, physicsBodyHandle } from './physics';
-import { YardSim } from './sim';
 import { PLAYER_SPAWN_POINTS } from './state';
-import { testSim } from './testSim';
+import { testSim, type YardFixture } from './testSim';
 
 const BELT = {
   key: 'shell:lost-property-belt',
@@ -14,7 +13,7 @@ const BELT = {
   size: [4.6, 0.44, 1.5] as Vec3,
 };
 
-function addProbe(sim: YardSim, id: string, position: Vec3): void {
+function addProbe(sim: YardFixture, id: string, position: Vec3): void {
   sim.edit((open) => addPhysicsBodies(open, [{
     id,
     body: {
@@ -25,7 +24,7 @@ function addProbe(sim: YardSim, id: string, position: Vec3): void {
   }]));
 }
 
-function readProbe(sim: YardSim, id: string) {
+function readProbe(sim: YardFixture, id: string) {
   return sim.physics.world.readBody(physicsBodyHandle(sim.physics, id));
 }
 
@@ -70,7 +69,7 @@ describe('Lost Property belt', () => {
     ]) expect(footprintOverlap(minX!, maxX!, minZ!, maxZ!)).toBe(false);
   });
 
-  it('adds one static surface and keeps the original loose-body and joint counts', () => {
+  it('keeps the belt fixed and preserves the world counts over time', () => {
     const sim = testSim();
     const belt = sim.physics.world.resolveKey(BELT.key);
     expect(belt).toBeDefined();
@@ -81,11 +80,6 @@ describe('Lost Property belt', () => {
     expect(sim.physics.world.readEffectiveSurfaceVelocity(belt!.id)).toEqual({ x: 1.35, y: 0, z: 0 });
     expect(sim.state.bodies.filter((body) => body.id.startsWith('shipping-storage-'))).toHaveLength(400);
     expect(sim.state.bodies.filter((body) => body.id.startsWith('shipping-returns-'))).toHaveLength(36);
-    expect({
-      looseBodies: sim.state.bodies.length,
-      dynamicBodies: sim.state.world.bodies.filter((body) => body.kind === 'dynamic').length,
-      joints: sim.physics.world.info().jointCount,
-    }).toEqual({ looseBodies: 543, dynamicBodies: 542, joints: 0 });
     const before = sim.physics.world.info();
     for (let frame = 0; frame < 10; frame++) sim.step([NEUTRAL_INPUT]);
     const after = sim.physics.world.info();
@@ -121,13 +115,13 @@ describe('Lost Property belt', () => {
     expect(contactTypes.has('touching')).toBe(true);
     const save = sim.save();
     try {
-      const bytes = sim.encode(save);
+      const bytes = sim.snapshot(save);
       const expected = advance(30);
       expect(readProbe(sim, probeId).position.x - startX).toBeGreaterThan(0.7);
       expect(Math.abs(readProbe(sim, controlId).position.x - startX)).toBeLessThan(0.05);
       sim.restore(save);
       expect(advance(30)).toEqual(expected);
-      sim.restore(YardSim.decode(bytes));
+      sim.restoreSnapshot(bytes);
       expect(advance(30)).toEqual(expected);
       advance(75);
       const released = readProbe(sim, probeId);

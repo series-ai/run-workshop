@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createSimulatedSyncplayMatch, type SimulatedSyncplayMatch, type SimulatedSyncplayTransport } from '@series-inc/rundot-syncplay/testing';
-import type { SyncplayRoomTransport } from '@series-inc/rundot-syncplay/browser';
+import type { SyncplayRunnerTransport } from '@series-inc/rundot-syncplay/browser';
 import { describe, expect, it } from 'vitest';
 import { TICK_RATE } from '../sim/constants';
 import { encodeYardInput, NEUTRAL_INPUT } from '../sim/input';
-import { yardRoomOptions } from '../sim/session';
+import { yardRoomOptions } from '../sim/session-config';
 import { MatchController, type MatchSnapshot } from './match';
 
 const FRAME_MS = 1000 / TICK_RATE;
@@ -26,18 +26,13 @@ async function drain() {
 
 function fixture(match: SimulatedSyncplayMatch, id: string, occupancy: number | null = 1, metadataCapacity = 4) {
   let raw: SimulatedSyncplayTransport | undefined;
-  const transport = async (): Promise<SyncplayRoomTransport> => {
+  const transport = async (): Promise<SyncplayRunnerTransport> => {
     raw = match.openTransport(id);
     const extra = {
-      ...raw, roomCode: 'SEATED', isCreator: id === 'owner',
-      onConnectionEvent: () => {}, onOccupancyChange: () => () => {}, setSeatingOpen: () => {},
-      reportSettlement: () => { throw new Error('WRECK_YARD_NO_SETTLEMENT: the yard does not report settlements.'); },
-      onSettlementRejected: () => { throw new Error('WRECK_YARD_NO_SETTLEMENT: the yard does not read settlement rejections.'); },
+      ...raw, roomCode: 'SEATED',
     };
-    // The raw runner transport permits absent occupancy. This tests that boundary.
-    // It does not claim that the deployed room transport omits this field.
-    if (occupancy === null) return extra as unknown as SyncplayRoomTransport;
-    return { ...extra, occupancy: { players: [], occupied: occupancy, maxPlayers: metadataCapacity, full: occupancy === metadataCapacity, locked: false } };
+    if (occupancy === null) return extra;
+    return { ...extra, occupancy: { occupied: occupancy, maxPlayers: metadataCapacity, full: occupancy === metadataCapacity, locked: false } };
   };
   const controller = new MatchController({ createRoomTransport: transport, quickMatchTransport: transport, joinRoomTransport: transport });
   controller.setInput(NEUTRAL_INPUT);

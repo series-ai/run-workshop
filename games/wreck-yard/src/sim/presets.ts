@@ -1,15 +1,21 @@
 import { INITIAL_ATTRACTIONS } from './attractions';
 import { lavaHandSpawn } from './lavaHand';
+import { loadTestSpawns } from './loadTest';
+import { craneSpawns, installCrane } from './scrapCrane';
+import { fanSpawns } from './airTest';
+import { dropSpawns } from './dropTest';
+import { installSort, sortSpawns } from './sortLine';
+import { INITIAL_SHOWCASE } from './showcase';
 import { ROAD, roadSpawns } from './roadCourse';
 import { createCrateSpawns, spawnInAttractionZone } from './storage';
 import { isDeterministicMathInstalled } from '@series-inc/rundot-syncplay/core/deterministic-math';
 import { makeEmptyVoxelField, stampBox, stampSphere, type VoxelDims } from 'voxel-kit';
 import { FLOOR_Y, getTerrainHeightAt, TANK, VOXEL_SIZE } from './constants';
 import { IDENTITY_QUAT, type Quat, type Vec3 } from './math';
-import { createWorld, makePhysicsBody, readWorldState, type OpenYardPhysicsWorld } from './physics';
+import { createWorld, makePhysicsBody, physicsBodyIds } from './physics';
 import type { YardMaterial } from './materials';
-import { DECK_HEIGHT, looseTirePreset, yardProps, yawQuat } from './props';
-import { createInitialPlayer, INITIAL_CONTRAPTIONS, type AnchorFace, type BodyMotion, type YardBody, type YardState } from './state';
+import { DECK_HEIGHT, looseTirePreset, yardProps } from './props';
+import { createInitialPlayer, INITIAL_CONTRAPTIONS, type AnchorFace, type BodyMotion, type YardBody, type YardGameState } from './state';
 
 type VolumePreset = { dims: VoxelDims; voxels: Uint8Array };
 
@@ -74,15 +80,6 @@ function makeSteelGantry(): VolumePreset {
   stampBox(voxels, dims, { x: 8, y: 6, z: 2 }, { x: 9, y: 11, z: 5 }, 4);
   stampBox(voxels, dims, { x: 17, y: 7, z: 2 }, { x: 18, y: 11, z: 5 }, 4);
   stampBox(voxels, dims, { x: 21, y: 9, z: 1 }, { x: 24, y: 11, z: 6 }, 3);
-  return { dims, voxels };
-}
-
-function makeSeesawPlank(): VolumePreset {
-  const dims = { x: 50, y: 4, z: 12 };
-  const voxels = makeEmptyVoxelField(dims);
-  stampBox(voxels, dims, { x: 0, y: 0, z: 0 }, { x: 49, y: 3, z: 11 }, 2);
-  stampBox(voxels, dims, { x: 2, y: 1, z: 1 }, { x: 47, y: 2, z: 10 }, 4);
-  stampBox(voxels, dims, { x: 22, y: 0, z: 0 }, { x: 27, y: 3, z: 11 }, 3); // Pivot steel bracket
   return { dims, voxels };
 }
 
@@ -242,25 +239,6 @@ function makeBuoyantFloatDrum(): VolumePreset {
   return { dims, voxels };
 }
 
-function makeDestructibleTower(): VolumePreset {
-  const dims = { x: 20, y: 44, z: 20 };
-  const voxels = makeEmptyVoxelField(dims);
-  // 4 corner structural steel columns
-  stampBox(voxels, dims, { x: 0, y: 0, z: 0 }, { x: 3, y: 43, z: 3 }, 3);
-  stampBox(voxels, dims, { x: 16, y: 0, z: 0 }, { x: 19, y: 43, z: 3 }, 3);
-  stampBox(voxels, dims, { x: 0, y: 0, z: 16 }, { x: 3, y: 43, z: 19 }, 3);
-  stampBox(voxels, dims, { x: 16, y: 0, z: 16 }, { x: 19, y: 43, z: 19 }, 3);
-  // Intermediate floor decks every 11 voxels
-  for (const fy of [11, 22, 33, 43]) {
-    stampBox(voxels, dims, { x: 0, y: fy - 1, z: 0 }, { x: 19, y: fy, z: 19 }, 1);
-  }
-  // Cross bracing
-  stampBox(voxels, dims, { x: 0, y: 0, z: 8 }, { x: 19, y: 11, z: 11 }, 4);
-  stampBox(voxels, dims, { x: 8, y: 12, z: 0 }, { x: 11, y: 22, z: 19 }, 4);
-  stampBox(voxels, dims, { x: 0, y: 23, z: 8 }, { x: 19, y: 33, z: 11 }, 4);
-  return { dims, voxels };
-}
-
 function makeFlatPallet(): VolumePreset {
   // 1.2 x 0.24 x 1.2 m shipping pallet: three wide runners (stable support,
   // no rocking when stacked) under a slatted top deck.
@@ -303,7 +281,7 @@ function spawn(
 }
 
 /** Center heights of the loose tires above the floor: five tires 0.32 m wide, with a small gap. */
-const LOOSE_TIRE_HEIGHTS = [0, 1, 2, 3, 4].map((index) => 0.17 + index * 0.33);
+const LOOSE_TIRE_HEIGHTS = [0, 1, 2, 3, 4].map((index) => 0.16 + index * 0.32);
 
 export function createSpawns(): Spawn[] {
   const steel = makeSteelCase();
@@ -312,11 +290,9 @@ export function createSpawns(): Spawn[] {
   const timberY = steelY + steel.dims.y * VOXEL_SIZE * 0.5 + timber.dims.y * VOXEL_SIZE * 0.5 + 0.02;
   const ballast = makeBallastBlock();
 
-  const seesaw = makeSeesawPlank();
   const flatPallet = makeFlatPallet();
   const ball = makeBowlingBall();
   const pin = makeBowlingPin();
-  const tower = makeDestructibleTower();
   const hazard = makeHazardBarrel();
   const floatDrum = makeBuoyantFloatDrum();
   const looseTire = looseTirePreset();
@@ -334,8 +310,10 @@ export function createSpawns(): Spawn[] {
     spawn('hazard-drum-1', 'Hazard Drum 1', 'steel', hazard, [0.5, restY(hazard.dims), -2.2], 0.35, YAW_POS_008),
     spawn('hazard-drum-2', 'Hazard Drum 2', 'steel', hazard, [-2.2, restY(hazard.dims), 2.2], 0.35, YAW_NEG_014),
 
-    // Seesaw sector (Positioned clear of driving runway, aligned with pivot joint)
-    spawn('seesaw-plank', 'Seesaw Plank', 'wood', seesaw, [-14, FLOOR_Y + 0.9 + 0.18, -6], 0.2),
+    ...craneSpawns(),
+    ...fanSpawns(),
+    ...dropSpawns(),
+    ...sortSpawns(),
 
     // Ball drop sector
     spawn('bowling-ball-1', 'Heavy Demolition Ball 1', 'steel', ball, [-12, restY(ball.dims) + HOPPER_TOP, 12], 0.05),
@@ -362,11 +340,11 @@ export function createSpawns(): Spawn[] {
     spawn('yard-pallet-1', 'Pallet', 'wood', flatPallet, [23.8, restY(flatPallet.dims), 4], 0.3, YAW_NEG_014),
 
     // Destructible tower sector (North-West playground edge)
-    spawn('destructible-tower', 'Destructible Tower', 'concrete', tower, [-16, restY(tower.dims), 0], 0.15),
+    ...loadTestSpawns(),
 
     // Loose tires in a stack: each one rolls and bounces on its own (physics.ts tireCollider).
     ...LOOSE_TIRE_HEIGHTS.map((height, index) => {
-      const entry = spawn(`loose-tire-${index}`, 'Loose Tire', 'rubber', looseTire, [5.0, FLOOR_Y + height, 4.6], 0.5, yawQuat(index * 0.7));
+      const entry = spawn(`loose-tire-${index}`, 'Loose Tire', 'rubber', looseTire, [5.0, FLOOR_Y + height, 4.6], 0.5);
       return { ...entry, body: { ...entry.body, collider: 'cylinder' as const } };
     }),
 
@@ -380,8 +358,8 @@ export function buggySpawn(): Spawn {
     [ROAD.carStart[0], ROAD.carStart[1] + getTerrainHeightAt(ROAD.carStart[0], ROAD.carStart[2]), ROAD.carStart[2]], 0.25, [0, 1, 0, 0]);
 }
 
-/** The live world and the state at frame 0. The caller owns the world (see sim.ts). */
-export function createInitialYard(playerCount: number): { readonly physics: OpenYardPhysicsWorld; readonly state: YardState } {
+/** Creates the physics world and game state at frame 0. */
+export function createInitialYard(playerCount: number): { readonly physics: ReturnType<typeof createWorld>; readonly game: YardGameState } {
   if (!Number.isInteger(playerCount) || playerCount < 1) {
     throw new Error(`WRECK_YARD_PLAYER_COUNT_INVALID: ${playerCount}`);
   }
@@ -398,21 +376,31 @@ export function createInitialYard(playerCount: number): { readonly physics: Open
         rotation: entry.rotation,
         linearVelocity: [0, 0, 0],
         angularVelocity: [0, 0, 0],
+        // The loose tires start in a supported stack. Contacts wake them during play.
+        sleeping: entry.body.collider === 'cylinder' ? true : undefined,
       }),
     ),
   );
-  return {
-    physics,
-    state: {
-      frame: 0,
-      bodies: spawns.map((entry) => entry.body),
-      world: readWorldState(physics),
-      players: Array.from({ length: playerCount }, (_, slot) => createInitialPlayer(slot)),
-      stats: { torchCuts: 0, throws: 0, fractures: 0, dunks: 0, explosions: 0, lampsSmashed: 0 },
-      contraptions: INITIAL_CONTRAPTIONS,
-      impacts: [],
-      attractions: INITIAL_ATTRACTIONS,
-      nextSerial: 0,
-    },
-  };
+  try {
+    installCrane(physics);
+    installSort(physics);
+    return {
+      physics,
+      game: Object.freeze({
+        frame: 0,
+        showcase: INITIAL_SHOWCASE,
+        bodies: spawns.map((entry) => entry.body),
+        bodyIds: physicsBodyIds(physics),
+        players: Array.from({ length: playerCount }, (_, slot) => createInitialPlayer(slot)),
+        stats: { torchCuts: 0, throws: 0, fractures: 0, dunks: 0, explosions: 0, lampsSmashed: 0 },
+        contraptions: INITIAL_CONTRAPTIONS,
+        impacts: [],
+        attractions: INITIAL_ATTRACTIONS,
+        nextSerial: 0,
+      }),
+    };
+  } catch (error) {
+    physics.world.dispose();
+    throw error;
+  }
 }

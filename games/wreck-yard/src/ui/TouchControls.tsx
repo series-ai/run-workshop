@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent }
 import { inputLive } from '../game/playGate';
 import type { MatchSnapshot } from '../game/match';
 import { cyclePlayTool, PLAY_TOOL_DETAILS, type PlayTool, type UiTool } from '../render/keyBindings';
-import type { ButtonId } from '../sim/contraptions';
+import { buttonPrompt } from '../sim/contraptions';
 import type { PlayGateApi } from './usePlayGate';
 import { VirtualJoystick } from './VirtualJoystick';
 import { clearTouchInput, clearTouchWeapon, queueTouchPrimary, queueTouchShot, setTouchWeapon, touchAxis, type TouchInput, type TouchWeapon } from './touchInput';
@@ -14,7 +14,6 @@ type GestureAction =
 type Gesture = GestureAction & { readonly pointerType: 'touch' | 'pen' };
 type PointerPosition = { readonly pointerId: number; readonly clientX: number; readonly clientY: number };
 const STICK_RADIUS = 46;
-const BUTTON_CAPTIONS: Readonly<Record<ButtonId, string>> = { dropper: 'Drop', catapult: 'Fire', 'reset-car': 'Reset car' };
 const TOOL_ICONS: Readonly<Record<PlayTool, string>> = {
   hand: 'M7 8v10a9 9 0 0 0 18 0V8M7 8h5v10a4 4 0 0 0 8 0V8h5M7 6h5M20 6h5',
   torch: 'M6 27l11-11 5 5-11 11M17 16l5-5M22 11l-1-7c7 2 10 5 6 9-2 2-4 0-5-2Z',
@@ -46,7 +45,7 @@ export function TouchControls({ input, snapshot, tool, gate, onTool }: {
   const player = snapshot.render?.players.find((entry) => entry.slot === snapshot.render?.localSlot);
   const riding = Boolean(player?.ridingVehicle);
   const useTarget = snapshot.render?.useTarget;
-  const useLabel = useTarget?.kind === 'button' ? BUTTON_CAPTIONS[useTarget.id] : useTarget?.kind === 'buggy' ? 'Ride' : null;
+  const useLabel = useTarget?.kind === 'button' ? buttonPrompt(useTarget.id) : useTarget?.kind === 'buggy' ? 'Ride' : null;
   const holding = weapon.kind === 'holding' || weapon.kind === 'releasing';
   const busy = weapon.kind === 'grab-pending' || weapon.kind === 'releasing' || input.current.dropQueued;
 

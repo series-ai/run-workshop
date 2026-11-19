@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FLOOR_Y, LINEAR_DAMPING, PLAYER_RADIUS } from './constants';
+import { FLOOR_Y, LINEAR_DAMPING, PLAYER_EYE_OFFSET, PLAYER_RADIUS } from './constants';
 import {
   BUTTONS,
   CATAPULT,
@@ -10,22 +10,21 @@ import {
   type ButtonId,
 } from './contraptions';
 import { FUEL_DRUM } from './fuelDrum';
-import { NEUTRAL_INPUT, quantizeRay, TOOL, type YardInput } from './input';
-import { fullPhysicsBodyById, physicsStateBodyById, replacePhysicsPose } from './physics';
-import type { YardSim } from './sim';
+import { NEUTRAL_INPUT, TOOL, type YardInput } from './input';
+import { fullPhysicsBodyById, physicsStateBodyById, } from './physics';
 import type { YardState } from './state';
-import { patchPlayer, testSim } from './testSim';
+import { replacePhysicsPose, aimFrom, patchPlayer, testSim, type YardFixture } from './testSim';
 
 const [hx, hy, hz] = HOOP.center;
-const run = (sim: YardSim, ticks: number, input: YardInput = NEUTRAL_INPUT): YardState => {
+const run = (sim: YardFixture, ticks: number, input: YardInput = NEUTRAL_INPUT): YardState => {
   for (let tick = 0; tick < ticks; tick += 1) sim.step([input]);
   return sim.state;
 };
-const standAt = (sim: YardSim, x: number, z: number): void => {
+const standAt = (sim: YardFixture, x: number, z: number): void => {
   patchPlayer(sim, { x, y: FLOOR_Y + PLAYER_RADIUS + 0.01, z, vx: 0, vy: 0, vz: 0 });
 };
 /** Walks up to a button and taps E for one tick. */
-const pressWithE = (sim: YardSim, id: ButtonId): YardState => {
+const pressWithE = (sim: YardFixture, id: ButtonId): YardState => {
   const button = BUTTONS.find((entry) => entry.id === id)!;
   standAt(sim, button.base[0] + 1.2, button.base[2]);
   sim.step([{ ...NEUTRAL_INPUT, use: true }]);
@@ -87,9 +86,8 @@ describe('sky conveyor', () => {
 
   it('presses the button when the gravity gun clicks it, from across the yard', () => {
     const button = BUTTONS.find((entry) => entry.id === 'dropper')!;
-    const eye: [number, number, number] = [button.base[0], FLOOR_Y + 1.6, button.base[2] + 8];
-    const target = [button.base[0], button.base[1] + 0.9, button.base[2]];
-    const click = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...quantizeRay(eye, [target[0]! - eye[0], target[1]! - eye[1], target[2]! - eye[2]]) };
+    const eye = [button.base[0], FLOOR_Y + PLAYER_RADIUS + PLAYER_EYE_OFFSET + 0.01, button.base[2] + 8] as const;
+    const click = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...aimFrom(eye, [0, button.base[1] + 0.9 - eye[1], -8]) };
     const state = testSim(1).step([click]);
     expect(state.players[0]!.feedback?.result).toBe('press');
     expect(drums(state)).toHaveLength(1);
@@ -97,7 +95,7 @@ describe('sky conveyor', () => {
 });
 
 describe('catapult', () => {
-  const loadBucket = (sim: YardSim, id: string): YardSim => {
+  const loadBucket = (sim: YardFixture, id: string): YardFixture => {
     const [bx, by, bz] = CATAPULT.bucket;
     sim.edit((physics) => replacePhysicsPose(physics, id, { x: bx, y: by + 0.6, z: bz, vx: 0, vy: 0, vz: 0 }));
     return sim;

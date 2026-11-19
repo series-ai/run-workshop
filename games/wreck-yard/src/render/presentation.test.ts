@@ -8,7 +8,8 @@ describe('presentation', () => {
   it('projects one pose per yard body and no shell bodies', () => {
     const state = initialState(1);
     const render = projectYard(state, context);
-    expect(render.poses.size).toBe(state.bodies.length + 1);
+    for (const body of state.bodies) expect(render.poses.has(body.id), body.id).toBe(true);
+    expect(render.poses.size).toBe(state.world.bodies.filter((body) => !body.id.startsWith('shell:')).length);
     expect(render.poses.has('storage-elevator')).toBe(true);
     expect([...render.poses.keys()].some((id) => id.startsWith('shell:'))).toBe(false);
   });
@@ -26,7 +27,7 @@ describe('presentation', () => {
   it('keeps hover out of serialized state', () => {
     const sim = testSim(1);
     const save = sim.save();
-    expect(new TextDecoder().decode(sim.encode(save))).not.toContain('hover');
+    expect(sim.snapshot(save).game.map((part) => new TextDecoder().decode(part)).join('')).not.toContain('hover');
     sim.release(save);
   });
 

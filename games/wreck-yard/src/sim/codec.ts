@@ -1,24 +1,48 @@
-import { deflateSync, inflateSync } from 'fflate';
 import { canonicalParse, canonicalStringify } from '@series-inc/rundot-syncplay/browser';
-import type { YardPhysicsWorldState } from './physics';
+import { createGameByteSection, type PhysicsInstalledRuntimeAdapter3DOptions } from '@series-inc/rundot-syncplay/physics/3d';
+import type { YardInput } from './input';
+import { PHYSICS_CAPACITY } from './physics';
 import { FLOODLIGHT_LENSES } from './floodlights';
 import { MAX_PLAYERS } from './constants';
 import { ROAD, ROAD_WORKER_FSM } from './roadCourse';
 import { isYardMaterial } from './materials';
-import { CRATE_ARROWS, MAX_PAINT_MARKS, type CrateFace, type CrateFaces, type YardBody, type YardState } from './state';
+import { assertShowcase } from './showcase';
+import { CRATE_ARROWS, MAX_PAINT_MARKS, type CrateFace, type CrateFaces, type YardBody, type YardGameState } from './state';
 
-const MAGIC = 0x57594134; // "WYA4": each body carries a material, crate bodies carry a bay and two faces, and the state has lamps and impacts.
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
 
-/** `Omit` that keeps each variant of a union, so a crate body keeps its bay and faces. */
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
-type HeaderBody = DistributiveOmit<YardBody, 'voxels'> & { readonly voxelBytes: number };
-type HeaderWorld = Omit<YardPhysicsWorldState, 'fluidInteractions'> & { readonly checkpointBytes: number };
-type Header = Omit<YardState, 'bodies' | 'world'> & {
-  readonly bodies: readonly HeaderBody[];
-  readonly world: HeaderWorld;
-};
+const utf8 = new TextEncoder();
+const text = new TextDecoder('utf-8', { fatal: true });
+const bodySections = new WeakMap<YardBody, ReturnType<typeof createGameByteSection>>();
+const topologySections = new WeakMap<YardGameState['bodyIds'], ReturnType<typeof createGameByteSection>>();
+
+function bodySection(body: YardBody) {
+  let section = bodySections.get(body);
+  if (section === undefined) {
+    const { voxels, ...fields } = body;
+    const header = utf8.encode(canonicalStringify(fields));
+    const runs = encodeVoxelRuns(voxels);
+    const bytes = new Uint8Array(4 + header.length + runs.length);
+    new DataView(bytes.buffer).setUint32(0, header.length);
+    bytes.set(header, 4);
+    bytes.set(runs, 4 + header.length);
+    section = createGameByteSection(bytes);
+    bodySections.set(body, section);
+  }
+  return section;
+}
+
+function topologySection(ids: YardGameState['bodyIds']) {
+  let section = topologySections.get(ids);
+  if (section === undefined) {
+    section = createGameByteSection(utf8.encode(canonicalStringify(ids)));
+    topologySections.set(ids, section);
+  }
+  return section;
+}
+
+type WithoutVoxels<Body> = Body extends YardBody ? Omit<Body, 'voxels'> : never;
+type BodyFields = WithoutVoxels<YardBody>;
+type GameHeader = Omit<YardGameState, 'bodies' | 'bodyIds'>;
 
 /**
  * Run-length voxels: repeated (material u8, run length as unsigned LEB128).
@@ -60,109 +84,6 @@ export function decodeVoxelRuns(runs: Uint8Array, length: number): Uint8Array {
   }
   if (offset !== length) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: voxel runs short');
   return voxels;
-}
-
-/**
- * Voxel grids are immutable once made (cuts and fractures make new grids), so
- * each grid is encoded once. Rollback checksums encode the full state every
- * tick; without this cache that cost grows with every prop in the yard.
- */
-const runCache = new WeakMap<Uint8Array, Uint8Array>();
-function voxelRuns(voxels: Uint8Array): Uint8Array {
-  let runs = runCache.get(voxels);
-  if (!runs) {
-    runs = encodeVoxelRuns(voxels);
-    runCache.set(voxels, runs);
-  }
-  return runs;
-}
-
-/** State and native checkpoint bytes for saves and late joins. */
-export interface EncodedYard {
-  readonly state: YardState;
-  readonly checkpoint: Uint8Array;
-}
-
-/**
- * Layout: u32 magic, u32 header length, canonical JSON header (everything but
- * voxel and checkpoint bytes), then the native checkpoint, then each body's
- * run-length voxels in header order. Canonical JSON keeps key order stable.
- * Fluid interactions are not encoded: each step makes them again.
- */
-function encodeRawState({ state, checkpoint }: EncodedYard): Uint8Array {
-  const header: Header = {
-    ...state,
-    world: {
-      frame: state.world.frame,
-      bodies: state.world.bodies,
-      bodyIds: state.world.bodyIds,
-      portalStraddlers: state.world.portalStraddlers,
-      checkpointBytes: checkpoint.byteLength,
-    },
-    bodies: state.bodies.map(({ voxels, ...rest }) => ({ ...rest, voxelBytes: voxelRuns(voxels).byteLength })),
-  };
-  const headerBytes = encoder.encode(canonicalStringify(header));
-  const total = 8 + headerBytes.byteLength + checkpoint.byteLength
-    + state.bodies.reduce((sum, body) => sum + voxelRuns(body.voxels).byteLength, 0);
-  const out = new Uint8Array(total);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, MAGIC);
-  view.setUint32(4, headerBytes.byteLength);
-  out.set(headerBytes, 8);
-  let offset = 8 + headerBytes.byteLength;
-  out.set(checkpoint, offset);
-  offset += checkpoint.byteLength;
-  for (const body of state.bodies) {
-    const runs = voxelRuns(body.voxels);
-    out.set(runs, offset);
-    offset += runs.byteLength;
-  }
-  return out;
-}
-
-const bodyChecksumCache = new WeakMap<YardBody, Uint8Array>();
-
-function checksumBody(body: YardBody): Uint8Array {
-  const cached = bodyChecksumCache.get(body);
-  if (cached) return cached;
-  const { voxels, ...metadata } = body;
-  const header = encoder.encode(canonicalStringify(metadata));
-  const runs = voxelRuns(voxels);
-  const bytes = new Uint8Array(4 + header.length + runs.length);
-  new DataView(bytes.buffer).setUint32(0, header.length);
-  bytes.set(header, 4);
-  bytes.set(runs, 4 + header.length);
-  bodyChecksumCache.set(body, bytes);
-  return bytes;
-}
-
-/** Keep all game fields. Reuse immutable body bytes between ticks. */
-export function encodeChecksumState({ state, checkpoint }: EncodedYard): Uint8Array {
-  const { bodies, world, ...game } = state;
-  const header = encoder.encode(canonicalStringify({
-    ...game,
-    world: {
-      frame: world.frame, bodies: world.bodies, bodyIds: world.bodyIds,
-      portalStraddlers: world.portalStraddlers,
-    },
-  }));
-  const encodedBodies = bodies.map(checksumBody);
-  const size = 12 + header.length + checkpoint.length
-    + encodedBodies.reduce((total, body) => total + 4 + body.length, 0);
-  const out = new Uint8Array(size);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, header.length);
-  view.setUint32(4, checkpoint.length);
-  view.setUint32(8, bodies.length);
-  out.set(header, 12);
-  out.set(checkpoint, 12 + header.length);
-  let offset = 12 + header.length + checkpoint.length;
-  for (const body of encodedBodies) {
-    view.setUint32(offset, body.length);
-    out.set(body, offset + 4);
-    offset += 4 + body.length;
-  }
-  return out;
 }
 
 /** A decoded crate face must have one of the shapes the renderer draws. */
@@ -328,66 +249,50 @@ function assertRoadFields(contraptions: unknown): void {
   if (delivering !== (job !== null)) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: road worker phase');
 }
 
-function decodeRawState(bytes: Uint8Array): EncodedYard {
-  if (bytes.byteLength < 8) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: too short');
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (view.getUint32(0) !== MAGIC) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: bad magic');
-  const headerLength = view.getUint32(4);
-  if (8 + headerLength > bytes.byteLength) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: header overflow');
-  // canonicalParse restores what canonicalStringify tags, such as -0.
-  const header = canonicalParse<Header>(decoder.decode(bytes.subarray(8, 8 + headerLength)));
-  assertPlayerSeatFields(header.players);
-  assertPaintMarks(header.paint, header.players.length);
-  assertRoadFields(header.contraptions);
-  assertLampFields(header.contraptions);
-  assertImpacts(header.impacts);
-  let offset = 8 + headerLength;
-  if (offset + header.world.checkpointBytes > bytes.byteLength) {
-    throw new Error('WRECK_YARD_STATE_BYTES_INVALID: checkpoint overflow');
-  }
-  const checkpoint = new Uint8Array(bytes.subarray(offset, offset + header.world.checkpointBytes));
-  offset += header.world.checkpointBytes;
-  const bodies: YardBody[] = header.bodies.map(({ voxelBytes, ...rest }) => {
-    if (offset + voxelBytes > bytes.byteLength) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: voxel overflow');
-    const voxels = decodeVoxelRuns(bytes.subarray(offset, offset + voxelBytes), rest.dims.x * rest.dims.y * rest.dims.z);
-    offset += voxelBytes;
-    assertBodyMaterial(rest);
-    if ('collider' in rest && rest.collider !== undefined && rest.collider !== 'cylinder') {
-      throw new Error(`WRECK_YARD_STATE_BYTES_INVALID: collider ${String(rest.collider)} of ${rest.id}`);
+export const yardGameCodec = {
+  kind: 'sections',
+  maxSections: PHYSICS_CAPACITY.bodies + 2,
+  maxSectionBytes: 256 * 1024,
+  maxTotalBytes: 16 * 1024 * 1024,
+  encode(game: YardGameState) {
+    const { bodies, bodyIds, ...header } = game;
+    return [utf8.encode(canonicalStringify(header)), topologySection(bodyIds), ...bodies.map(bodySection)];
+  },
+  decode(frame, sections) {
+    const [headerBytes, idsBytes, ...parts] = sections;
+    if (headerBytes === undefined || idsBytes === undefined) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: sections');
+    const header = canonicalParse<GameHeader>(text.decode(headerBytes.copyBytes()));
+    if (header.frame !== frame) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: frame');
+    assertPlayerSeatFields(header.players);
+    assertPaintMarks(header.paint, header.players.length);
+    assertShowcase(header.showcase);
+    assertRoadFields(header.contraptions);
+    assertLampFields(header.contraptions);
+    assertImpacts(header.impacts);
+    const bodyIds = canonicalParse<YardGameState['bodyIds']>(text.decode(idsBytes.copyBytes()));
+    if (!Array.isArray(bodyIds) || bodyIds.length > PHYSICS_CAPACITY.bodies || !bodyIds.every((entry, index) =>
+      Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string' && typeof entry[1] === 'string'
+      && /^[1-9][0-9]{0,19}$/.test(entry[1]) && BigInt(entry[1]) <= 0xffffffffffffffffn
+      && (index === 0 || bodyIds[index - 1]![0] < entry[0]))) {
+      throw new Error('WRECK_YARD_STATE_BYTES_INVALID: body names');
     }
-    assertCrateBodyFields(rest);
-    return { ...rest, voxels };
-  });
-  if (offset !== bytes.byteLength) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: trailing bytes');
-  const { checkpointBytes: _checkpointBytes, ...world } = header.world;
-  return { state: { ...header, world, bodies }, checkpoint };
-}
-
-const COMPRESSED_MAGIC = 0x57594135; // WYA5: matches the body shape above.
-const MAX_STATE_BYTES = 16 * 1024 * 1024;
-
-/** Compress the native checkpoint and repeated body metadata for late joins and saved packets. */
-export function encodeState(state: EncodedYard): Uint8Array {
-  const raw = encodeRawState(state);
-  if (raw.length > MAX_STATE_BYTES) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: state too large');
-  const compressed = deflateSync(raw, { level: 1 });
-  const out = new Uint8Array(compressed.length + 8);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, COMPRESSED_MAGIC);
-  view.setUint32(4, raw.length);
-  out.set(compressed, 8);
-  return out;
-}
-
-export function decodeState(bytes: Uint8Array): EncodedYard {
-  if (bytes.length < 9) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: too short');
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (view.getUint32(0) !== COMPRESSED_MAGIC) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: bad magic');
-  const size = view.getUint32(4);
-  if (size < 8 || size > MAX_STATE_BYTES) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: size out of range');
-  let raw: Uint8Array;
-  try { raw = inflateSync(bytes.subarray(8), { out: new Uint8Array(size) }); }
-  catch { throw new Error('WRECK_YARD_STATE_BYTES_INVALID: compressed data'); }
-  if (raw.length !== size) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: size mismatch');
-  return decodeRawState(raw);
-}
+    const bodies = parts.map((section) => {
+      const bytes = section.copyBytes();
+      if (bytes.length < 5) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: body section');
+      const end = 4 + new DataView(bytes.buffer).getUint32(0);
+      if (end >= bytes.length) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: body header');
+      const fields = canonicalParse<BodyFields>(text.decode(bytes.subarray(4, end)));
+      assertBodyMaterial(fields);
+      assertCrateBodyFields(fields);
+      if (fields.collider !== undefined && fields.collider !== 'cylinder') throw new Error('WRECK_YARD_STATE_BYTES_INVALID: collider');
+      const { x, y, z } = fields.dims;
+      const volume = x * y * z;
+      if (![x, y, z].every((axis) => Number.isSafeInteger(axis) && axis > 0) || volume > 1024 * 1024) {
+        throw new Error('WRECK_YARD_STATE_BYTES_INVALID: body dimensions');
+      }
+      const body: YardBody = { ...fields, voxels: decodeVoxelRuns(bytes.subarray(end), volume) };
+      return body;
+    });
+    return Object.freeze({ ...header, bodyIds, bodies });
+  },
+} satisfies PhysicsInstalledRuntimeAdapter3DOptions<YardGameState, YardInput>['gameCodec'];

@@ -1,3 +1,8 @@
+import { CRANE_CONTROL } from './scrapCraneSite';
+import { FAN_CONTROL } from './airTestSite';
+import { DROP_CONTROL } from './dropTestSite';
+import { SORT_CONTROL } from './sortLineSite';
+import { LOAD_CONTROL } from './loadTestSite';
 import { DT, FLOOR_Y, GRAVITY, PHYSICS_SUBSTEPS } from './constants';
 import { ROAD } from './roadCourse';
 import type { Vec3 } from './math';
@@ -48,10 +53,10 @@ export function crossedHoop(before: Vec3, after: Vec3): boolean {
 }
 
 /** Only bodies near the hoop can score this tick; skips the rest cheaply. */
-export function nearHoop(position: Vec3): boolean {
-  const dx = position[0] - HOOP.center[0];
-  const dz = position[2] - HOOP.center[2];
-  return dx * dx + dz * dz < 4 * 4 && position[1] > HOOP.center[1] - 2 && position[1] < HOOP.center[1] + 12;
+export function nearHoop(x: number, y: number, z: number): boolean {
+  const dx = x - HOOP.center[0];
+  const dz = z - HOOP.center[2];
+  return dx * dx + dz * dz < 4 * 4 && y > HOOP.center[1] - 2 && y < HOOP.center[1] + 12;
 }
 
 // ---------------------------------------------------------------------------
@@ -136,19 +141,26 @@ export const BALLISTIC_DAMPING = 0;
 // ---------------------------------------------------------------------------
 // Buttons: press E within reach, or click one with the gravity gun.
 
-export type ButtonId = 'dropper' | 'catapult' | 'reset-car';
+type LegacyButtonId = 'dropper' | 'catapult' | 'reset-car';
+export type ButtonId = LegacyButtonId | 'crane' | 'fan' | 'drop-test' | 'sort-line' | 'reset-tower';
 
 export interface ButtonSpec {
   readonly id: ButtonId;
   readonly label: string;
+  readonly prompt: string;
   /** Floor point under the pedestal. */
   readonly base: Vec3Tuple;
 }
 
 export const BUTTONS: readonly ButtonSpec[] = [
-  { id: 'dropper', label: 'DRUMS', base: [3.2, FLOOR_Y, -11] },
-  { id: 'catapult', label: 'LAUNCH', base: [11.2, FLOOR_Y, 21.8] },
-  { id: 'reset-car', label: 'RESET CAR', base: [18.5, FLOOR_Y, -14.5] },
+  { id: 'dropper', label: 'DRUMS', prompt: 'Drop Drum', base: [3.2, FLOOR_Y, -11] },
+  { id: 'catapult', label: 'LAUNCH', prompt: 'Fire Catapult', base: [11.2, FLOOR_Y, 21.8] },
+  { id: 'reset-car', label: 'RESET CAR', prompt: 'Reset Car', base: [18.5, FLOOR_Y, -14.5] },
+  { id: 'crane', ...CRANE_CONTROL, prompt: 'Operate Crane' },
+  { id: 'fan', ...FAN_CONTROL, prompt: 'Change Fan Speed' },
+  { id: 'drop-test', ...DROP_CONTROL, prompt: 'Drop Test Balls' },
+  { id: 'sort-line', ...SORT_CONTROL, prompt: 'Switch Sort Gate' },
+  { id: 'reset-tower', ...LOAD_CONTROL, prompt: 'Reset Tower' },
 ];
 
 export const BUTTON_PEDESTAL = { size: [0.7, 1.0, 0.7] as Vec3Tuple, capRadius: 0.26, capHeight: 0.14 } as const;
@@ -156,7 +168,7 @@ export const BUTTON_PEDESTAL = { size: [0.7, 1.0, 0.7] as Vec3Tuple, capRadius: 
 export const BUTTON_REACH = 2.6;
 
 /** Ticks a button stays down after a press: its contraption's reset time. */
-export const BUTTON_RESET_TICKS: Readonly<Record<ButtonId, number>> = { dropper: DROP_COOLDOWN_TICKS, catapult: CATAPULT.cooldownTicks, 'reset-car': ROAD.resetTicks };
+export const BUTTON_RESET_TICKS: Readonly<Record<LegacyButtonId, number>> = { dropper: DROP_COOLDOWN_TICKS, catapult: CATAPULT.cooldownTicks, 'reset-car': ROAD.resetTicks };
 
 /**
  * Share of a button's reset time still to run: 1 on the press, 0 when it can
@@ -164,18 +176,24 @@ export const BUTTON_RESET_TICKS: Readonly<Record<ButtonId, number>> = { dropper:
  * button stays down while it runs.
  */
 export function buttonResetLeft(id: ButtonId, contraptions: ContraptionState, frame: number): number {
+  if (id !== 'dropper' && id !== 'catapult' && id !== 'reset-car') return 0;
   const pressed = id === 'dropper' ? contraptions.lastDropFrame : id === 'catapult' ? contraptions.lastLaunchFrame : contraptions.roadCourse.resetFrame;
   return Math.max(0, 1 - (frame - pressed) / BUTTON_RESET_TICKS[id]);
 }
 
 /** The button the player can press with E, if any. Player y is the lower capsule sphere center. */
 export function buttonWithinReach(player: Vec3): ButtonId | null {
+  let closest: ButtonId | null = null;
+  let bestDistance = BUTTON_REACH * BUTTON_REACH;
   for (const button of BUTTONS) {
     const dx = player[0] - button.base[0];
     const dz = player[2] - button.base[2];
-    if (dx * dx + dz * dz < BUTTON_REACH * BUTTON_REACH && Math.abs(player[1] - button.base[1]) < 2.5) return button.id;
+    const distance = dx * dx + dz * dz;
+    if (distance >= bestDistance || Math.abs(player[1] - button.base[1]) >= 2.5) continue;
+    closest = button.id;
+    bestDistance = distance;
   }
-  return null;
+  return closest;
 }
 
 /** The button whose pedestal or cap contains this ray hit point, if any. */
@@ -187,6 +205,10 @@ export function buttonAt(point: Vec3): ButtonId | null {
       && point[1] >= button.base[1] - 0.05 && point[1] <= button.base[1] + sy + BUTTON_PEDESTAL.capHeight + 0.05) return button.id;
   }
   return null;
+}
+
+export function buttonPrompt(id: ButtonId): string {
+  return BUTTONS.find((button) => button.id === id)!.prompt;
 }
 
 export function buttonTop(id: ButtonId): Vec3 {

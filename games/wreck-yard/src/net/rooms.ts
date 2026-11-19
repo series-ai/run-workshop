@@ -6,7 +6,7 @@ import {
   type SyncplayRoomTransport,
 } from '@series-inc/rundot-syncplay/browser';
 import { MAX_PLAYERS } from '../sim/constants';
-import { yardRoomOptions } from '../sim/session';
+import { yardRoomOptions } from '../sim/session-config';
 
 export async function createRoomTransport(): Promise<SyncplayRoomTransport> {
   return createSyncplayRoom(RundotAPI.realtime, yardRoomOptions(MAX_PLAYERS));

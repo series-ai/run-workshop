@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SHELL_PREFIX } from './constants';
 import { isYardMaterial, MATERIAL_COEFFICIENTS, type YardMaterial } from './materials';
-import { launchPhysicsBody, physicsBodyHandle, replacePhysicsPose, setPhysicsBodyLinearDamping } from './physics';
+import { launchPhysicsBody, physicsBodyHandle, setPhysicsBodyLinearDamping } from './physics';
 import { FLOODLIGHT_MASTS, floodlightLensId } from './setPieces';
 import { SHELL_BOXES } from './shell';
-import { initialState, testSim } from './testSim';
+import { replacePhysicsPose, initialState, testSim } from './testSim';
 
 function shellMaterial(id: string): YardMaterial {
   const box = SHELL_BOXES.find((entry) => entry.id === id);

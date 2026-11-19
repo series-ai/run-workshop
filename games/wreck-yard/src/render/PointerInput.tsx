@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CAMERA_BASE, CAMERA_LOOK_AT } from './viewConstants';
-import { TOOL, type Tool, type YardInput } from '../sim/input';
+import { ANGLE_SCALE, TOOL, type Tool, type YardInput } from '../sim/input';
 import type { MatchController } from '../game/match';
 import type { YardControllerInput } from '../ui/useControllerInput';
 import type { YardBody } from '../sim/state';
@@ -407,10 +407,8 @@ export function PointerInput({
       jetpack: frameTool !== 'orbit' && jetpack,
       moveX: frameTool !== 'orbit' ? moveX : 0,
       moveZ: frameTool !== 'orbit' ? moveZ : 0,
-      yaw: Math.round(wrapYaw(aim.yaw) * 1000),
-      pitch: Math.round(aim.pitch * 1000) || 0,
-      ox: 0, oy: 0, oz: 0,
-      dx: 0, dy: 0, dz: 0,
+      yaw: Math.round(wrapYaw(aim.yaw) * ANGLE_SCALE),
+      pitch: Math.round(aim.pitch * ANGLE_SCALE) || 0,
     };
 
     // Behind the gate or the pause menu: keep the view and tool, stop the rest.

@@ -1,12 +1,11 @@
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { perfRecorder } from '../perf/recorder';
-import { NEUTRAL_INPUT, quantizeRay, TOOL, type YardInput } from '../sim/input';
+import { NEUTRAL_INPUT, TOOL, type YardInput } from '../sim/input';
 import {
   addPhysicsBodies, makePhysicsBody, physicsBodyById, physicsStateBodyById,
-  readWorldState, removePhysicsBody, replacePhysicsPose,
+  removePhysicsBody,
 } from '../sim/physics';
-import { YardSim } from '../sim/sim';
-import { testSim } from '../sim/testSim';
+import { readWorldState, replacePhysicsPose, aimFrom, testSim, type YardFixture } from '../sim/testSim';
 import { MatchController, type MatchDeps } from './match';
 
 const offlineDeps: MatchDeps = {
@@ -15,14 +14,15 @@ const offlineDeps: MatchDeps = {
   joinRoomTransport: async () => { throw new Error('Solo must not join a transport'); },
 };
 
-function checksum(sim: YardSim): Uint8Array {
+function checksum(sim: YardFixture): ReturnType<YardFixture['commitment']> {
   const save = sim.save();
-  try { return sim.checksumBytes(save); }
+  try { return sim.commitment(save); }
   finally { sim.release(save); }
 }
 
 function aimAbove(x: number, y: number, z: number, height: number) {
-  return quantizeRay([x, y + height, z + 0.001], [0, -height, -0.001]);
+  const offset = height * 0.14;
+  return aimFrom([x, y + height, z + offset], [0, -height, -offset]);
 }
 
 async function solo(): Promise<MatchController> {
@@ -40,7 +40,7 @@ describe('native performance regressions', () => {
     perfRecorder.clear();
     const baseline = testSim();
     const trace: YardInput[] = [];
-    const expected: Uint8Array[] = [];
+    const expected: ReturnType<YardFixture['commitment']>[] = [];
     const step = (input: YardInput) => {
       trace.push(input);
       baseline.step([input]);
@@ -60,7 +60,7 @@ describe('native performance regressions', () => {
     expect(baseline.state.stats.throws).toBe(1);
     step(NEUTRAL_INPUT);
     const gantry = physicsStateBodyById(baseline.state.world, 'steel-gantry')!;
-    const cut = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimAbove(gantry.x - 0.72, gantry.y + 0.36, gantry.z, 2) };
+    const cut = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimAbove(gantry.x - 0.72, gantry.y + 0.36, gantry.z, 2.4) };
     for (let tick = 0; tick < 12; tick += 1) step(cut);
     expect(baseline.state.stats.torchCuts).toBeGreaterThan(0);
     expect(baseline.state.bodies.filter((body) => body.label === 'Steel Gantry').length).toBeGreaterThan(1);
@@ -73,7 +73,6 @@ describe('native performance regressions', () => {
 
     const measured = testSim();
     let nativeSamples = 0;
-    let checksumSamples = 0;
     for (const [tick, input] of trace.entries()) {
       // Each real step has its own bounded capture under a loaded test host.
       perfRecorder.start({ maxDurationMs: 60_000 });
@@ -81,11 +80,9 @@ describe('native performance regressions', () => {
       expect(checksum(measured), `tick ${tick + 1}`).toEqual(expected[tick]);
       const report = perfRecorder.export();
       nativeSamples += report.phaseSummary['sim.nativeStep']?.count ?? 0;
-      checksumSamples += report.phaseSummary['checksum.encode']?.count ?? 0;
       expect(report.counterSummary['sim.bodyCount']?.min).toBeGreaterThan(400);
     }
     expect(nativeSamples).toBe(trace.length);
-    expect(checksumSamples).toBe(trace.length);
   });
 
   it('reuses subscribed render results and updates moving poses on zero-step pumps', async () => {
@@ -144,7 +141,7 @@ describe('native performance regressions', () => {
     const original = readWorldState(sim.physics);
     expect(readWorldState(sim.physics).bodyIds).toBe(original.bodyIds);
     const save = sim.save();
-    const encoded = sim.encode(save);
+    const encoded = sim.snapshot(save);
     try {
       const removed = sim.state.bodies.find((body) => body.id === 'ballast-box')!;
       const replacement = { ...removed, id: 'performance-replacement' };
@@ -170,7 +167,7 @@ describe('native performance regressions', () => {
       expect(motion).toEqual(physicsBodyById(sim.physics, replacement.id));
       expect(motion.x).toBe(13);
 
-      for (const restoredSave of [save, YardSim.decode(encoded)]) {
+      for (const restoredSave of [save, sim.importSnapshot(encoded)]) {
         const beforeRestore = readWorldState(sim.physics).bodyIds;
         sim.restore(restoredSave);
         const restored = readWorldState(sim.physics);

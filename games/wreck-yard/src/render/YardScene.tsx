@@ -6,6 +6,10 @@ import { ReturnsDepartment } from './ReturnsDepartment';
 import { PortalEffects } from './PortalEffects';
 import { YardDepartments } from './YardDepartments';
 import { LostPropertyBelt } from './LostPropertyBelt';
+import { ScrapCrane } from './ScrapCrane';
+import { AirTest } from './AirTest';
+import { DropTest } from './DropTest';
+import { SortLine } from './SortLine';
 import { LavaPool } from './LavaPool';
 import { RoadCourse } from './RoadCourse';
 import { Canvas, useFrame } from '@react-three/fiber';
@@ -100,6 +104,10 @@ function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback,
       <ReturnsDepartment />
       <YardDepartments renderRef={renderRef} />
       <LostPropertyBelt renderRef={renderRef} />
+      <ScrapCrane renderRef={renderRef} />
+      <AirTest renderRef={renderRef} />
+      <DropTest renderRef={renderRef} />
+      <SortLine renderRef={renderRef} />
       <PortalEffects renderRef={renderRef} />
       <ArenaCage renderRef={renderRef} />
       <VoxelBodies bodies={bodies} renderRef={renderRef} worldOcclusion={worldOcclusion} />

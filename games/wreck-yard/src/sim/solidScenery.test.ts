@@ -39,12 +39,14 @@ function startSpot(box: ShellBox): [number, number] | null {
     return Math.abs(x - b.center[0]) > b.size[0] / 2 + PLAYER_RADIUS + 0.2 || Math.abs(z - b.center[2]) > b.size[2] / 2 + PLAYER_RADIUS + 0.2;
   });
   const reach = 1.4 + PLAYER_RADIUS;
-  const candidates: [number, number][] = [
-    [bounds.center[0] + bounds.size[0] / 2 + reach, bounds.center[2]],
-    [bounds.center[0] - bounds.size[0] / 2 - reach, bounds.center[2]],
-    [bounds.center[0], bounds.center[2] + bounds.size[2] / 2 + reach],
-    [bounds.center[0], bounds.center[2] - bounds.size[2] / 2 - reach],
-  ];
+  const [x, , z] = bounds.center;
+  const [width, , depth] = bounds.size;
+  const candidates = [0, -0.25, 0.25, -0.4, 0.4].flatMap((offset): [number, number][] => [
+    [x + width / 2 + reach, z + depth * offset],
+    [x - width / 2 - reach, z + depth * offset],
+    [x + width * offset, z + depth / 2 + reach],
+    [x + width * offset, z - depth / 2 - reach],
+  ]);
   return candidates.find(([x, z]) => Math.abs(x) < 24.8 && Math.abs(z) < 24.8 && clear(x, z)) ?? null;
 }
 

@@ -7,18 +7,15 @@ import {
   makePhysicsBody,
   physicsBodyById,
   poseOf,
-  readWorldState,
   removePhysicsBody,
-  replacePhysicsPose,
   type OpenYardPhysicsWorld,
 } from './physics';
 import { RETURNS_PAIR } from './returns';
-import { YardSim } from './sim';
-import { testSim } from './testSim';
+import { readWorldState, replacePhysicsPose, testSim, type YardFixture } from './testSim';
 
 const STRADDLER = 'shipping-returns-35';
 
-function straddlingSim(): YardSim {
+function straddlingSim(): YardFixture {
   const sim = testSim();
   sim.edit((physics) => replacePhysicsPose(physics, STRADDLER, {
     x: -3.2, y: FLOOR_Y + 1.6, z: 19.5, vx: 0, vy: 0, vz: 8 / TICK_RATE,
@@ -45,9 +42,9 @@ function cachedRead(open: OpenYardPhysicsWorld, latest: Pick<PhysicsLatestOutput
   return readWorldState(open, undefined, latest);
 }
 
-function liveBytes(sim: YardSim): Uint8Array {
+function liveBytes(sim: YardFixture): ReturnType<YardFixture['snapshot']> {
   const save = sim.save();
-  try { return sim.encode(save); } finally { sim.release(save); }
+  try { return sim.snapshot(save); } finally { sim.release(save); }
 }
 
 describe('world reads with step outputs against the native engine', () => {
@@ -122,7 +119,7 @@ describe('world reads with step outputs against the native engine', () => {
     const sim = straddlingSim();
     const save = sim.save();
     try {
-      const bytes = sim.encode(save);
+      const bytes = sim.snapshot(save);
       const advance = () => {
         for (let tick = 0; tick < 15; tick++) {
           sim.step([NEUTRAL_INPUT]);
@@ -134,7 +131,7 @@ describe('world reads with step outputs against the native engine', () => {
       const expected = advance();
       sim.restore(save);
       expect(advance()).toEqual(expected);
-      const decoded = YardSim.decode(bytes);
+      const decoded = sim.importSnapshot(bytes);
       try { sim.restore(decoded); expect(advance()).toEqual(expected); }
       finally { sim.release(decoded); }
     } finally {

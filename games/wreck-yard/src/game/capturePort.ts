@@ -24,7 +24,7 @@ export interface CapturePort {
   /** true needs a gesture; false does not. */
   setPointerLock(locked: boolean): Promise<CaptureResult>;
   exitFullscreen(): Promise<SurfaceState>;
-  /** Subscribing is the only lifecycle: a port holds no resources without listeners. */
+  /** Subscribe to changes in the capture surface. */
   onState(listener: (state: SurfaceState) => void): () => void;
   /** Null: the caller reads DOM mouse events itself. */
   readonly onPointer: ((listener: (input: PortPointerInput) => void) => () => void) | null;
@@ -89,9 +89,11 @@ export function hostPort(system: HostSystemLike, now: () => number = () => perfo
 
 export function browserPort(lockTarget: () => HTMLElement | null, doc: Document = document): CapturePort {
   const listeners = new Set<(state: SurfaceState) => void>();
+  let lockAttempt: { target: HTMLElement; pending: boolean; abandoned: boolean; stopWatching(): void } | undefined;
   const read = (): SurfaceState => ({
     active: doc.fullscreenElement !== null,
-    pointerLocked: doc.pointerLockElement !== null && doc.pointerLockElement === lockTarget(),
+    pointerLocked: doc.pointerLockElement !== null && doc.pointerLockElement === lockTarget()
+      && !(lockAttempt?.abandoned && doc.pointerLockElement === lockAttempt.target),
   });
   let last = read();
   const emit = () => {
@@ -101,29 +103,64 @@ export function browserPort(lockTarget: () => HTMLElement | null, doc: Document 
     for (const listener of listeners) listener(next);
   };
 
-  /** Settles on the first lock event, a rejected promise, or the timeout. Safari's requestPointerLock returns no promise. */
-  const lock = (target: HTMLElement): Promise<CaptureResult> => new Promise((resolve) => {
-    let settled = false;
-    const finish = (result: CaptureResult) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      doc.removeEventListener('pointerlockchange', onChange);
-      doc.removeEventListener('pointerlockerror', onError);
-      resolve(result);
+  const lockBlockReason = (target: HTMLElement): CaptureFailure | undefined => {
+    // The browser sends a document event for each attempt. Wait for that event before a retry.
+    if (lockAttempt?.pending) return 'refused';
+    if (doc.pointerLockElement !== null && (doc.pointerLockElement !== target || !read().pointerLocked)) return 'not-owner';
+    return undefined;
+  };
+
+  const lock = (target: HTMLElement): { result: Promise<CaptureResult>; abandon(): void } => {
+    if (doc.pointerLockElement === target) return { result: Promise.resolve(read()), abandon: () => {} };
+    const attempt = { target, pending: true, abandoned: false, stopWatching: () => {} };
+    lockAttempt = attempt;
+
+    const releaseAcquiredLock = () => {
+      if (lockAttempt !== attempt || doc.pointerLockElement !== target) return;
+      attempt.stopWatching();
+      doc.exitPointerLock();
     };
-    const onChange = () => { if (doc.pointerLockElement === target) finish(read()); };
-    const onError = () => finish({ ...read(), reason: 'refused' });
-    const timer = setTimeout(() => finish({ ...read(), reason: 'timeout' }), CAPTURE_TIMEOUT_MS);
-    doc.addEventListener('pointerlockchange', onChange);
-    doc.addEventListener('pointerlockerror', onError);
-    try {
-      const pending = target.requestPointerLock() as unknown as Promise<void> | undefined;
-      pending?.catch?.(() => finish({ ...read(), reason: 'refused' }));
-    } catch {
-      finish({ ...read(), reason: 'refused' });
-    }
-  });
+    const abandon = () => {
+      if (attempt.abandoned) return;
+      attempt.abandoned = true;
+      releaseAcquiredLock();
+    };
+    const result = new Promise<CaptureResult>((resolve) => {
+      const finish = (result: CaptureResult) => {
+        clearTimeout(timer);
+        resolve(result);
+      };
+      const onChange = () => {
+        if (doc.pointerLockElement !== target) return;
+        if (attempt.abandoned) releaseAcquiredLock();
+        else attempt.stopWatching();
+        finish(read());
+      };
+      const onError = () => {
+        attempt.stopWatching();
+        finish({ ...read(), reason: 'refused' });
+      };
+      const timer = setTimeout(() => {
+        // The deadline does not cancel the native request. Keep watching for its result.
+        abandon();
+        finish({ ...read(), reason: 'timeout' });
+      }, CAPTURE_TIMEOUT_MS);
+      attempt.stopWatching = () => {
+        attempt.pending = false;
+        doc.removeEventListener('pointerlockchange', onChange);
+        doc.removeEventListener('pointerlockerror', onError);
+      };
+      doc.addEventListener('pointerlockchange', onChange);
+      doc.addEventListener('pointerlockerror', onError);
+      try {
+        const pending = target.requestPointerLock() as unknown as Promise<void> | undefined;
+        pending?.catch?.(onError);
+      } catch {
+        onError();
+      }
+    });
+    return { result, abandon };
+  };
 
   const withTimeout = <T,>(promise: Promise<T>): Promise<T | 'timeout'> => new Promise((resolve, reject) => {
     const timer = setTimeout(() => resolve('timeout'), CAPTURE_TIMEOUT_MS);
@@ -136,20 +173,26 @@ export function browserPort(lockTarget: () => HTMLElement | null, doc: Document 
     caps: { fullscreen: doc.fullscreenEnabled ? 'toggleable' : 'unavailable', pointerLock: canLock },
     getState: async () => read(),
     async requestFullscreen(options) {
-      const target = lockTarget();
+      const target = options.pointerLock ? lockTarget() : null;
       if (options.pointerLock && !target) return { ...read(), reason: 'unsupported' };
+      const reason = target ? lockBlockReason(target) : undefined;
+      if (reason) return { ...read(), reason };
       // Both requests start in this call, while the click's activation is fresh. The lock
       // goes first: Chrome's requestFullscreen consumes the activation, and a lock request
       // after it fails with "A user gesture is required" (seen in about 1 of 4 tries).
-      const locking = options.pointerLock && target ? lock(target) : null;
-      const entering = doc.fullscreenElement ? Promise.resolve() : doc.documentElement.requestFullscreen();
+      const locking = target ? lock(target) : null;
       try {
-        if ((await withTimeout(entering)) === 'timeout') return { ...read(), reason: 'timeout' };
+        const entering = doc.fullscreenElement ? Promise.resolve() : doc.documentElement.requestFullscreen();
+        if ((await withTimeout(entering)) === 'timeout') {
+          locking?.abandon();
+          return { ...read(), reason: 'timeout' };
+        }
       } catch {
+        locking?.abandon();
         return { ...read(), reason: 'refused' };
       }
       if (!locking) return read();
-      const locked = await locking;
+      const locked = await locking.result;
       if (locked.pointerLocked) return read();
       // All or nothing, like the host: no fullscreen with a free cursor here.
       if (doc.fullscreenElement) await doc.exitFullscreen().catch(() => {});
@@ -163,7 +206,9 @@ export function browserPort(lockTarget: () => HTMLElement | null, doc: Document 
       }
       if (!target) return { ...read(), reason: 'unsupported' };
       if (!doc.fullscreenElement) return { ...read(), reason: 'not-fullscreen' };
-      return lock(target);
+      const reason = lockBlockReason(target);
+      if (reason) return { ...read(), reason };
+      return lock(target).result;
     },
     async exitFullscreen() {
       if (doc.fullscreenElement) await doc.exitFullscreen().catch(() => {});

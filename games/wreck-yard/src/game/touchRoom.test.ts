@@ -1,11 +1,13 @@
-import { createSyncplayRunner, type SyncplayRoomTransport } from '@series-inc/rundot-syncplay/browser';
+import { createSyncplayRunner, type SyncplayRunnerTransport } from '@series-inc/rundot-syncplay/browser';
 import { createSimulatedSyncplayMatch } from '@series-inc/rundot-syncplay/testing';
 import { describe, expect, it } from 'vitest';
 import { interpolateYard, projectYard, type YardRender } from '../render/presentation';
 import { TICK_RATE } from '../sim/constants';
-import { decodeYardInput, encodeYardInput, NEUTRAL_INPUT, quantizeRay, TOOL, type YardInput } from '../sim/input';
-import { createYardRuntime, yardRoomOptions, YARD_INPUT_OWNERSHIP } from '../sim/session';
-import type { YardState } from '../sim/state';
+import { decodeYardInput, encodeYardInput, NEUTRAL_INPUT, TOOL, type YardInput } from '../sim/input';
+import { createYardRuntime } from '../sim/session';
+import { yardRoomOptions, YARD_INPUT_OWNERSHIP } from '../sim/session-config';
+import type { YardGameState, YardState } from '../sim/state';
+import { aimAtBody } from '../sim/testAim.test-support';
 import { clearTouchInput, consumeTouchSample, neutralTouchInput, queueTouchShot, setTouchWeapon, syncTouchWeapon, touchPrimary } from '../ui/touchInput';
 import { MatchController } from './match';
 
@@ -28,7 +30,7 @@ async function startRoom(delay: number) {
   const match = room();
   const samples: { input: YardInput; frame: number }[] = [];
   let input = NEUTRAL_INPUT;
-  const runner = createSyncplayRunner<YardState, YardInput, unknown, YardState, YardRender>({
+  const runner = createSyncplayRunner<YardGameState, YardInput, unknown, YardState, YardRender>({
     inputOwnership: YARD_INPUT_OWNERSHIP,
     runtimeFactory: createYardRuntime,
     defaultInput: NEUTRAL_INPUT,
@@ -64,12 +66,9 @@ async function startRoom(delay: number) {
 describe('touch actions in a real room', () => {
   it('reports no current sample when the controller advances an already scheduled frame', async () => {
     const match = room();
-    const transport = async (): Promise<SyncplayRoomTransport> => ({
-      ...match.openTransport('controller'), roomCode: 'THUMBS', isCreator: true,
-      occupancy: { players: [], occupied: 1, maxPlayers: 1, full: true, locked: false },
-      onConnectionEvent: () => {}, onOccupancyChange: () => () => {}, setSeatingOpen: () => {},
-      reportSettlement: () => { throw new Error('WRECK_YARD_NO_SETTLEMENT: the yard does not report settlements.'); },
-      onSettlementRejected: () => { throw new Error('WRECK_YARD_NO_SETTLEMENT: the yard does not read settlement rejections.'); },
+    const transport = async (): Promise<SyncplayRunnerTransport> => ({
+      ...match.openTransport('controller'), roomCode: 'THUMBS',
+      occupancy: { occupied: 1, maxPlayers: 1, full: true, locked: false },
     });
     const controller = new MatchController({
       createRoomTransport: transport, quickMatchTransport: transport, joinRoomTransport: transport,
@@ -120,15 +119,14 @@ describe('touch actions in a real room', () => {
     const touch = neutralTouchInput();
     try {
       for (let tick = 0; tick < 30; tick++) game.pump(FRAME_MS);
-      const target = game.runner.getRenderState()!.poses.get('ballast-box')!.position;
-      const ray = quantizeRay([target[0], target[1] + 6, target[2] + 0.001], [0, -1, 0]);
+      const aimAtBallast = () => aimAtBody(game.runner.getRenderState()!, 'ballast-box');
       const beforeThrows = game.runner.getRenderState()!.stats.throws;
       game.setInput(NEUTRAL_INPUT);
       game.pump(0, false);
       queueTouchShot(touch, 'push');
       queueTouchShot(touch, 'push');
       const nextInput = () => ({
-        ...NEUTRAL_INPUT, ...ray, tool: TOOL.hand,
+        ...NEUTRAL_INPUT, ...aimAtBallast(), tool: TOOL.hand,
         secondary: touch.shots.length > 0 && !touch.secondaryRearm,
       });
       const tap = nextInput();
@@ -147,13 +145,17 @@ describe('touch actions in a real room', () => {
       expect(touch.shots).toHaveLength(0);
       expect(game.runner.getRenderState()!.stats.throws).toBe(beforeThrows + 2);
 
-      const torchTarget = game.runner.getRenderState()!.poses.get('steel-case')!.position;
-      const torchRay = quantizeRay([torchTarget[0], torchTarget[1] + 2, torchTarget[2] + 0.001], [0, -1, 0]);
-      const beforeCutFrame = game.runner.getRenderState()!.players[0]!.feedback?.frame ?? -1;
+      const aimAtPin = () => aimAtBody(game.runner.getRenderState()!, 'bowling-pin-1');
+      for (let tick = 0; tick < 9; tick++) {
+        game.setInput({ ...NEUTRAL_INPUT, ...aimAtPin(), moveZ: 1 });
+        game.pump(FRAME_MS);
+      }
       game.setInput(NEUTRAL_INPUT);
+      for (let tick = 0; tick < delay + 4; tick++) game.pump(FRAME_MS);
+      const beforeCutFrame = game.runner.getRenderState()!.players[0]!.feedback?.frame ?? -1;
       game.pump(0, false);
       touch.primaryQueued = true;
-      const cut = { ...NEUTRAL_INPUT, ...torchRay, tool: TOOL.torch, pressed: touchPrimary(touch, TOOL.torch) };
+      const cut = { ...NEUTRAL_INPUT, ...aimAtPin(), tool: TOOL.torch, pressed: touchPrimary(touch, TOOL.torch) };
       game.setInput(cut);
       const cutSample = game.pump(FRAME_MS + 0.01, false);
       expect(cutSample).toBeUndefined();
@@ -176,11 +178,10 @@ describe('touch actions in a real room', () => {
     const touch = neutralTouchInput();
     try {
       for (let tick = 0; tick < 30; tick++) game.pump(FRAME_MS);
-      const target = game.runner.getRenderState()!.poses.get('ballast-box')!.position;
-      const ray = quantizeRay([target[0], target[1] + 6, target[2] + 0.001], [0, -1, 0]);
+      const aim = aimAtBody(game.runner.getRenderState()!, 'ballast-box');
       const beforeThrows = game.runner.getRenderState()!.stats.throws;
       setTouchWeapon(touch, { kind: 'grab-pending', afterFeedbackFrame: -1 });
-      const grab = { ...NEUTRAL_INPUT, ...ray, tool: TOOL.hand, pressed: true };
+      const grab = { ...NEUTRAL_INPUT, ...aim, tool: TOOL.hand, pressed: true };
       game.setInput(grab);
       const grabSample = game.pump(0, false);
       expect(grabSample?.input).toBe(grab);
@@ -188,7 +189,7 @@ describe('touch actions in a real room', () => {
       expect(game.runner.getRenderState()!.players[0]!.grabbing).toBeNull();
       clearTouchInput(touch);
       expect(touch.dropQueued).toBe(true);
-      const drop = { ...NEUTRAL_INPUT, ...ray, tool: TOOL.hand, drop: true };
+      const drop = { ...NEUTRAL_INPUT, ...aim, tool: TOOL.hand, drop: true };
       game.setInput(drop);
       const dropSample = game.pump(FRAME_MS + 0.01, false) ?? game.pump(0, false);
       expect(dropSample?.input).toBe(drop);
@@ -199,7 +200,7 @@ describe('touch actions in a real room', () => {
       syncTouchWeapon(touch, pendingRender.frame, pendingRender.players[0]);
       expect(touch.dropQueued).toBe(true);
       for (let tick = 0; tick < delay + 12; tick++) {
-        const sent = { ...NEUTRAL_INPUT, ...ray, tool: TOOL.hand, drop: touch.dropQueued };
+        const sent = { ...NEUTRAL_INPUT, ...aim, tool: TOOL.hand, drop: touch.dropQueued };
         game.setInput(sent);
         const read = game.pump(FRAME_MS);
         if (read?.input === sent) consumeTouchSample(touch, sent, read.frame);

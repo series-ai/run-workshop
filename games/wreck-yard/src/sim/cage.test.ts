@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { meters } from '@series-inc/rundot-syncplay/physics/3d';
 import { CAGE_CATEGORY, CAGE_TOP } from './cage';
 import { ARENA_EXTENT } from './constants';
-import { NEUTRAL_INPUT, quantizeRay, TOOL } from './input';
-import { physicsStateBodyById, replacePhysicsPose } from './physics';
-import { testSim } from './testSim';
+import { NEUTRAL_INPUT, TOOL } from './input';
+import { physicsStateBodyById, } from './physics';
+import { replacePhysicsPose, aimFrom, testSim } from './testSim';
 
 /** Launches a body from `at` with `velocity` (m/s) and tracks its highest point and farthest reach for 4 s. */
 function launch(id: string, at: [number, number, number], velocity: [number, number, number]) {
@@ -50,7 +50,7 @@ describe('arena cage', () => {
       dx: 0, dy: 0, dz: 1, maxDistance: meters(40), filter: { maskBits: CAGE_CATEGORY }, maxPortalDepth: 0,
     });
     expect(cageHits.length).toBeGreaterThan(0);
-    const state = sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...quantizeRay(eye, [0, 0, 1]) }]);
+    const state = sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...aimFrom(eye, [0, 0, 1]) }]);
     expect(state.players[0]!.feedback?.result).toBe('miss');
   });
 });

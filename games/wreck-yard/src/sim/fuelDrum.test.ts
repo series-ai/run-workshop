@@ -2,20 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { FLOOR_Y, PLAYER_RADIUS, SCORCH_MATERIAL, TICK_RATE } from './constants';
 import { BUTTONS } from './contraptions';
 import { BLAST, blastDirection, blastFalloff, damageDrum, EXPLOSION_SHOW_TICKS, FUEL_DRUM, hitDamage } from './fuelDrum';
-import { NEUTRAL_INPUT, quantizeRay, TOOL, type YardInput } from './input';
-import { physicsStateBodyById, replacePhysicsPose } from './physics';
-import type { YardSim } from './sim';
+import { NEUTRAL_INPUT, TOOL } from './input';
+import { physicsStateBodyById, } from './physics';
 import type { FuelDrumState, YardState } from './state';
-import { patchPlayer, patchState, testSim } from './testSim';
+import { replacePhysicsPose, aimFrom, patchPlayer, patchState, testSim, type FixtureInput, type YardFixture } from './testSim';
 
 const voxelCount = (state: YardState, id: string) => state.bodies.find((body) => body.id === id)!.voxels.reduce((sum, value) => sum + (value !== 0 ? 1 : 0), 0);
-const drumState = (sim: YardSim, id: string): FuelDrumState | undefined => sim.state.contraptions.drums.find((drum) => drum.bodyId === id);
-const steps = (sim: YardSim, ticks: number, input: YardInput = NEUTRAL_INPUT) => {
+const drumState = (sim: YardFixture, id: string): FuelDrumState | undefined => sim.state.contraptions.drums.find((drum) => drum.bodyId === id);
+const steps = (sim: YardFixture, ticks: number, input: FixtureInput = NEUTRAL_INPUT) => {
   for (let tick = 0; tick < ticks; tick += 1) sim.step([input]);
 };
 
 /** Presses the dropper button and waits for the drum to come down the belt and land. */
-function dropDrum(sim: YardSim): string {
+function dropDrum(sim: YardFixture): string {
   const button = BUTTONS.find((entry) => entry.id === 'dropper')!;
   patchPlayer(sim, { x: button.base[0] + 1.2, y: FLOOR_Y + PLAYER_RADIUS + 0.01, z: button.base[2], vx: 0, vy: 0, vz: 0 });
   sim.step([{ ...NEUTRAL_INPUT, use: true }]);
@@ -27,11 +26,11 @@ function dropDrum(sim: YardSim): string {
 /** Open floor east of the player spawns, clear of props. */
 const OPEN: readonly [number, number] = [6, 11];
 
-function placeBody(sim: YardSim, id: string, x: number, z: number, lift = 0.6): void {
+function placeBody(sim: YardFixture, id: string, x: number, z: number, lift = 0.6): void {
   sim.edit((physics) => replacePhysicsPose(physics, id, { x, y: FLOOR_Y + lift, z, vx: 0, vy: 0, vz: 0 }));
 }
 
-function placeDrum(sim: YardSim, at: readonly [number, number] = OPEN): string {
+function placeDrum(sim: YardFixture, at: readonly [number, number] = OPEN): string {
   const id = dropDrum(sim);
   placeBody(sim, id, at[0], at[1]);
   steps(sim, 20);
@@ -39,7 +38,7 @@ function placeDrum(sim: YardSim, at: readonly [number, number] = OPEN): string {
 }
 
 /** Lights the drum through its state, so it goes off on the next tick. */
-function lightNow(sim: YardSim, id: string): void {
+function lightNow(sim: YardFixture, id: string): void {
   patchState(sim, (state) => ({
     ...state,
     contraptions: {
@@ -109,8 +108,8 @@ describe('fuel drums', () => {
     const id = placeDrum(sim);
     const bodies = sim.state.bodies.length;
     const drum = physicsStateBodyById(sim.state.world, id)!;
-    const origin = [drum.x, drum.y + 2, drum.z + 0.001] as const;
-    const torch = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...quantizeRay(origin, [0, -1, -0.0005]) };
+    const origin = [drum.x, drum.y + 2, drum.z + 0.28] as const;
+    const torch = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimFrom(origin, [0, -2, -0.28]) };
     steps(sim, 10, torch);
     expect(drumState(sim, id)!.damage).toBeGreaterThan(0);
     expect(drumState(sim, id)!.detonateAt).toBeNull();
@@ -123,10 +122,12 @@ describe('fuel drums', () => {
     const sim = testSim();
     const id = placeDrum(sim);
     for (let punt = 0; punt < 3; punt += 1) {
+      // Return the drum to open floor for each punt.
+      if (punt > 0) placeBody(sim, id, OPEN[0], OPEN[1]);
       const drum = physicsStateBodyById(sim.state.world, id)!;
-      patchPlayer(sim, { x: drum.x, y: FLOOR_Y + PLAYER_RADIUS + 0.01, z: drum.z + 4, vx: 0, vy: 0, vz: 0 });
-      const eye = [drum.x, drum.y + 0.3, drum.z + 3.5] as const;
-      sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.hand, secondary: true, ...quantizeRay(eye, [0, -0.05, -1]) }]);
+      const eye = [drum.x, FLOOR_Y + 2, drum.z + 3.5] as const;
+      sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.hand, secondary: true, ...aimFrom(eye, [0, drum.y + 0.15 - eye[1], -3.5]) }]);
+      expect(sim.state.players[0]!.feedback?.result).toBe('punt');
       steps(sim, punt < 2 ? 12 : 1);
     }
     const lit = drumState(sim, id)!;

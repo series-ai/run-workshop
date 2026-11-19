@@ -3,9 +3,10 @@
   "runtimeIdentity": {
     "abiVersion": 1,
     "tickRate": 30,
-    "inputSchemaId": "345106daf692f7b46b579d422c1552238acf759aa3b943c2d9cc029f3e338664",
-    "stateSchemaId": "34d2985a85e4233aaac7676fe91a62242b014c6d37ca69b627425417329906ab",
-    "deterministicVersion": "wreck-yard@1+syncplay@^6.0.0-rc.88",
-    "engineIdentityHash": "10f910540443e47f24d6f4a74bf41b412fc1a21061890203f0bc468fa7e6351a"
+    "inputSchemaId": "a87d8e9ebd8357560302a02a77e6ef2a0b247d9cbe0ef592c605c68d3cd6b646",
+    "stateSchemaId": "c6baf3ab085abea9fd8e92f6d225653754f95f51b061ac6494398877dc8116be",
+    "deterministicVersion": "wreck-yard@1+syncplay@6.0.0-rc.103",
+    "engineIdentityHash": "e06c95f51b6be22ca85df3332e6e16c62d2c149f8743ac6035a2759ed04a5459",
+    "stateDigestDomain": "syncplay.state-report/2"
   }
 }

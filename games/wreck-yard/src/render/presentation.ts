@@ -1,3 +1,4 @@
+import type { ShowcaseState } from '../sim/showcase';
 import type { AttractionState } from '../sim/attractions';
 import type { SyncplayRunnerStatus } from '@series-inc/rundot-syncplay/browser';
 import { lerp, lerpAngle, quatNlerp, type Quat, type Vec3 } from '../sim/math';
@@ -34,6 +35,7 @@ export interface PlayerRenderPose {
 }
 
 export interface YardRender {
+  readonly showcase?: ShowcaseState;
   readonly useTarget?: UseTarget | null;
   readonly paint?: readonly PaintMark[];
   readonly portalStraddlers?: YardState['world']['portalStraddlers'];
@@ -110,6 +112,7 @@ export function projectYard(state: YardState, context: { readonly localSlot: num
   const render: YardRender = {
     useTarget: localPlayer ? resolveUseTarget(localPlayer, state.players, poses.get('vehicle-chassis')?.position, state.contraptions, state.frame + 1) : null,
     paint: state.paint,
+    showcase: state.showcase,
     soundMotions,
     portalStraddlers: state.world.portalStraddlers,
     frame: state.frame,

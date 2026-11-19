@@ -3,23 +3,22 @@ import { FLOOR_Y, TICK_RATE } from './constants';
 import { breakCrate, CRATE_BREAK, isBreakableCrate } from './crateBreak';
 import { NEUTRAL_INPUT } from './input';
 import { IDENTITY_QUAT } from './math';
-import { physicsStateBodyById, replacePhysicsPose, setPhysicsBodyVelocity, voxelStats } from './physics';
-import type { YardSim } from './sim';
+import { physicsStateBodyById, setPhysicsBodyVelocity, voxelStats } from './physics';
 import type { YardBody, YardState } from './state';
 import { createCrateSpawns } from './storage';
-import { testSim } from './testSim';
+import { replacePhysicsPose, testSim, type YardFixture } from './testSim';
 
 const crate = (): YardBody => createCrateSpawns('storage')[0]!.body;
 const pose = { position: [0, 1, 0] as const, rotation: IDENTITY_QUAT, linearVelocity: [0, -0.3, 0] as const, angularVelocity: [0, 0, 0] as const };
 
-function runTicks(sim: YardSim, ticks: number): YardState {
+function runTicks(sim: YardFixture, ticks: number): YardState {
   let state = sim.state;
   for (let tick = 0; tick < ticks; tick += 1) state = sim.step([NEUTRAL_INPUT]);
   return state;
 }
 
 /** Drops the first returns crate from `height` (m) above the open floor at the yard centre. */
-function dropCrate(sim: YardSim, height: number): string {
+function dropCrate(sim: YardFixture, height: number): string {
   const id = sim.state.bodies.find((body) => body.storageBay === 'returns' && isBreakableCrate(body))!.id;
   const speed = Math.sqrt(2 * 9.81 * height);
   sim.edit((physics) => replacePhysicsPose(physics, id, { x: 4, y: FLOOR_Y + 0.6, z: 8, vx: 0, vy: -speed / TICK_RATE, vz: 0 }));

@@ -1,13 +1,11 @@
 import type { KinetixSeatState } from '@series-inc/rundot-syncplay/core/runtime';
 import { describe, expect, it } from 'vitest';
 import { ELEVATOR, STORAGE } from './attractions';
-import { decodeState, encodeState } from './codec';
 import { FLOOR_Y, PLAYER_HEIGHT, PLAYER_RADIUS, TICK_RATE } from './constants';
-import { NEUTRAL_INPUT, TOOL, quantizeRay, type YardInput } from './input';
-import { physicsBodyById, physicsStateBodyById, replacePhysicsPose } from './physics';
-import { YardSim } from './sim';
+import { NEUTRAL_INPUT, TOOL, type YardInput } from './input';
+import { physicsBodyById, physicsStateBodyById, } from './physics';
 import { PLAYER_SPAWN_POINTS, type PlayerState } from './state';
-import { patchPlayer, patchState, testSim } from './testSim';
+import { replacePhysicsPose, aimFrom, decodeFixtureGame, fixtureGameBytes, patchPlayer, patchState, testSim, type YardFixture } from './testSim';
 
 function seat(slot: number, kind: KinetixSeatState['kind'] = 'human', controlEpoch = 1,
   flags: Partial<Pick<KinetixSeatState, 'substituted' | 'connection'>> = {}): KinetixSeatState {
@@ -20,16 +18,16 @@ function inputs(count: number, selected = NEUTRAL_INPUT, slot = 0): YardInput[] 
   return Array.from({ length: count }, (_, index) => index === slot ? selected : NEUTRAL_INPUT);
 }
 
-function checksum(sim: YardSim): Uint8Array {
+function checksum(sim: YardFixture): ReturnType<YardFixture['commitment']> {
   const save = sim.save();
-  try { return sim.checksumBytes(save); }
+  try { return sim.commitment(save); }
   finally { sim.release(save); }
 }
 
-function aimAt(sim: YardSim, id: string): YardInput {
+function aimAt(sim: YardFixture, id: string): YardInput {
   const body = physicsStateBodyById(sim.state.world, id)!;
   return { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true,
-    ...quantizeRay([body.x, body.y + 6, body.z + 0.001], [0, -6, -0.001]) };
+    ...aimFrom([body.x, body.y + 6, body.z + 1], [0, -6, -1]) };
 }
 
 describe('player seats in the real native yard', () => {
@@ -72,10 +70,8 @@ describe('player seats in the real native yard', () => {
     const sim = testSim(2);
     const before = sim.state;
     const digest = sim.physics.world.digest();
-    const revision = sim.revision;
     expect(() => sim.step(inputs(2), roster)).toThrow();
     expect(sim.state).toBe(before);
-    expect(sim.revision).toBe(revision);
     expect(sim.physics.world.digest()).toBe(digest);
   });
 
@@ -151,9 +147,9 @@ describe('player seats in the real native yard', () => {
     const sim = testSim();
     const occupied = [seat(0)];
     sim.step([NEUTRAL_INPUT], occupied);
-    const target = physicsStateBodyById(sim.state.world, 'shipping-storage-32')!;
+    const target = physicsStateBodyById(sim.state.world, 'steel-gantry')!;
     const fire = { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true,
-      ...quantizeRay([target.x, target.y, target.z + 2], [0, 0, -1]) };
+      ...aimFrom([target.x - 0.72, target.y + 2.36, target.z + 0.28], [0, -2, -0.28]) };
     for (let tick = 0; tick < 2; tick++) sim.step([fire], occupied);
     expect(sim.state.stats.torchCuts).toBe(0);
     expect(sim.state.players[0]!.torch).not.toBeNull();
@@ -218,7 +214,7 @@ describe('player seats in the real native yard', () => {
     const sim = testSim(2);
     sim.step(inputs(2), [seat(0, 'human', 3), seat(1, 'human', 3)]);
     const save = sim.save();
-    const hydrated = YardSim.decode(sim.encode(save));
+    const hydrated = sim.importSnapshot(sim.snapshot(save));
     const roster = [
       [seat(0, 'human', 3), seat(1, 'empty', 4)],
       [seat(0, 'human', 3), seat(1, 'human', 5)],
@@ -250,13 +246,11 @@ describe('player seats in the real native yard', () => {
     const sim = testSim();
     const save = sim.save();
     try {
-      const { checkpoint } = decodeState(sim.encode(save));
       const player: Record<string, unknown> = { ...save.state.players[0]! };
       if (value === undefined) delete player[field];
       else player[field] = value;
-      const bytes = encodeState({ checkpoint, state: { ...save.state,
-        players: [player] as unknown as readonly PlayerState[] } });
-      expect(() => YardSim.decode(bytes)).toThrow('WRECK_YARD_STATE_BYTES_INVALID');
+      const game = fixtureGameBytes({ ...save.state, players: [player] as unknown as readonly PlayerState[] });
+      expect(() => decodeFixtureGame(save.state.frame, game)).toThrow('WRECK_YARD_STATE_BYTES_INVALID');
     } finally { sim.release(save); }
   });
 });

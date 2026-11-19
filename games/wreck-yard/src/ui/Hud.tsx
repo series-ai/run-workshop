@@ -3,13 +3,12 @@ import './Hud.css';
 import type { RoomRequest, MatchSnapshot } from '../game/match';
 import { PLAY_TOOLS, PLAY_TOOL_DETAILS, toolKeyLabel, type UiTool } from '../render/keyBindings';
 import type { RenderQuality } from '../render/renderQuality';
-import type { ButtonId } from '../sim/contraptions';
+import { buttonPrompt } from '../sim/contraptions';
 import { canCapture, cursorNeededNow, fullscreenToggleCall, inputLive } from '../game/playGate';
 import type { PlayGateApi } from './usePlayGate';
 import { RoomControls } from './RoomControls';
 
 const TOOL_TABS = [...PLAY_TOOLS, 'orbit'] as const;
-const BUTTON_PROMPTS: Readonly<Record<ButtonId, string>> = { dropper: 'Drop Drum', catapult: 'Fire Catapult', 'reset-car': 'Reset Car' };
 const FUEL_SEGMENTS = 14;
 
 function Key({ children, wide = false }: { children: string; wide?: boolean }) {
@@ -86,7 +85,7 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
 
   const useTarget = render?.useTarget;
   const contextUse = useTarget?.kind === 'button' || useTarget?.kind === 'buggy';
-  const prompt = useTarget?.kind === 'button' ? BUTTON_PROMPTS[useTarget.id]
+  const prompt = useTarget?.kind === 'button' ? buttonPrompt(useTarget.id)
     : useTarget?.kind === 'buggy' ? 'Drive Buggy'
     : useTarget?.kind === 'restack' ? 'Restack Crates'
     : tool === 'hand' && isGrabbing ? 'Punt' : null;

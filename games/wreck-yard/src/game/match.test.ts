@@ -1,10 +1,10 @@
 import { createSimulatedSyncplayMatch } from '@series-inc/rundot-syncplay/testing';
-import type { SyncplayRoomTransport } from '@series-inc/rundot-syncplay/browser';
+import type { SyncplayRunnerTransport } from '@series-inc/rundot-syncplay/browser';
 import { describe, expect, it, vi } from 'vitest';
 import { TICK_RATE } from '../sim/constants';
 import { encodeYardInput, NEUTRAL_INPUT, TOOL } from '../sim/input';
-import { yardRoomOptions } from '../sim/session';
-import { YardSim } from '../sim/sim';
+import { yardRoomOptions } from '../sim/session-config';
+import * as yardStep from '../sim/step';
 import { MatchController, type MatchDeps } from './match';
 
 function deps(overrides: Partial<MatchDeps> = {}): MatchDeps {
@@ -42,7 +42,7 @@ describe('MatchController', () => {
   it('shows a failed step as an error status, and rethrows it', async () => {
     const controller = new MatchController(deps());
     await controller.start({ kind: 'solo' });
-    const step = vi.spyOn(YardSim.prototype, 'step').mockImplementation(() => {
+    const step = vi.spyOn(yardStep, 'stepYard').mockImplementation(() => {
       throw new Error('WRECK_YARD_TEST_STEP_FAILED');
     });
     try {
@@ -137,6 +137,22 @@ describe('MatchController', () => {
     controller.stop();
   });
 
+  it('switches matches without publishing an idle state', async () => {
+    const controller = new MatchController(deps());
+    await controller.start({ kind: 'solo' });
+    const statuses: ReturnType<MatchController['snapshot']>['status'][] = [];
+    const unsubscribe = controller.subscribe(() => statuses.push(controller.snapshot().status));
+    try {
+      await controller.start({ kind: 'solo' });
+      expect(statuses[0]).toBe('connecting');
+      expect(statuses.at(-1)).toBe('live');
+      expect(statuses).not.toContain('idle');
+    } finally {
+      unsubscribe();
+      controller.stop();
+    }
+  });
+
   it('stays live across multi-tick authority bursts instead of bouncing back to connecting', async () => {
     const match = createSimulatedSyncplayMatch({
       roomConfig: {
@@ -150,20 +166,15 @@ describe('MatchController', () => {
       },
     });
     let reconnectingHandler: (() => void) | undefined;
-    const transport = async (): Promise<SyncplayRoomTransport> => {
+    const transport = async (): Promise<SyncplayRunnerTransport> => {
       const raw = match.openTransport('owner');
       return {
         ...raw,
         roomCode: 'STABLE',
-        isCreator: true,
-        occupancy: { players: [], occupied: 1, maxPlayers: 4, full: false, locked: false },
+        occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
         onConnectionEvent: (handler) => {
           reconnectingHandler = () => handler({ kind: 'reconnecting' });
         },
-        onOccupancyChange: () => () => {},
-        setSeatingOpen: () => {},
-        reportSettlement: () => { throw new Error('WRECK_YARD_NO_SETTLEMENT: the yard does not report settlements.'); },
-        onSettlementRejected: () => { throw new Error('WRECK_YARD_NO_SETTLEMENT: the yard does not read settlement rejections.'); },
       };
     };
     const controller = new MatchController(deps({ createRoomTransport: transport }));

@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { meters } from '@series-inc/rundot-syncplay/physics/3d';
 import { FLOOR_Y, PLAYER_EYE_OFFSET, PLAYER_RADIUS } from './constants';
 import { LIGHT_FACES } from './crateArt';
-import { NEUTRAL_INPUT, TOOL, quantizeRay, type YardInput } from './input';
-import { addPhysicsBodies, makePhysicsBody, physicsBodyById, physicsStateBodyById, replacePhysicsPose } from './physics';
+import { NEUTRAL_INPUT, TOOL, type YardInput } from './input';
+import { addPhysicsBodies, makePhysicsBody, physicsBodyById, physicsStateBodyById, } from './physics';
 import { RETURNS_PAIR } from './returns';
 import type { YardBody } from './state';
-import { patchPlayer, patchState, testSim } from './testSim';
+import { replacePhysicsPose, aimFrom, patchPlayer, patchState, testSim, type YardFixture } from './testSim';
 import type { Vec3 } from './math';
-import type { YardSim } from './sim';
 
 const TARGET = 'portal-tool-target';
 type Side = 'A' | 'B';
@@ -36,11 +35,11 @@ function fixture(side: Side, placement: Placement, face: 'front' | 'back' = 'fro
   patchPlayer(sim, { x: origin[0], y: origin[1] - PLAYER_EYE_OFFSET, z: origin[2],
     vx: 0, vy: 0, vz: 0, grounded: true });
   const input: YardInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true,
-    ...quantizeRay(origin, [0, 0, direction]) };
+    ...aimFrom(origin, [0, 0, direction]) };
   return { sim, body, entry, direction, origin, position, input };
 }
 
-function blockedHoldWithoutImpulse(sim: YardSim, input: YardInput): void {
+function blockedHoldWithoutImpulse(sim: YardFixture, input: YardInput): void {
   const save = sim.save();
   try {
     sim.step([input]);
@@ -132,13 +131,13 @@ describe('tool rays stop at open portal apertures', () => {
       const { sim, origin, position, direction, input, entry } = fixture(side, 'before');
       const from: Vec3 = [origin[0] - 3.3, origin[1], origin[2]];
       patchPlayer(sim, { x: from[0] });
-      const acquire = { ...input, ...quantizeRay(from, [position[0] - from[0], 0, position[2] - from[2]]) };
+      const acquire = { ...input, ...aimFrom(from, [position[0] - from[0], 0, position[2] - from[2]]) };
       sim.step([acquire]);
       const grab = sim.state.players[0]!.grab;
       expect(grab?.bodyId).toBe(TARGET);
       expect(grab!.distance).toBeGreaterThan(Math.hypot(1, 2.9) * 2.7 / 2.9);
       expect((physicsBodyById(sim.physics, TARGET)!.z - entry.position.z) * direction).toBeLessThan(0);
-      const aimAcross = { ...input, ...quantizeRay(from, [1, 0, direction * 2.9]) };
+      const aimAcross = { ...input, ...aimFrom(from, [1, 0, direction * 2.9]) };
       const save = sim.save();
       try {
         sim.step([aimAcross]);
@@ -206,7 +205,7 @@ describe('tool rays stop at open portal apertures', () => {
       const { sim, input, position } = fixture(side, 'before');
       const from: Vec3 = [position[0] - 2, position[1], position[2]];
       patchPlayer(sim, { x: from[0], z: from[2] });
-      sim.step([{ ...input, ...quantizeRay(from, [1, 0, 0]) }]);
+      sim.step([{ ...input, ...aimFrom(from, [1, 0, 0]) }]);
       expect(sim.state.players[0]!.grab?.bodyId).toBe(TARGET);
     });
 
@@ -231,7 +230,7 @@ describe('tool rays stop at open portal apertures', () => {
       const grab = sim.state.players[0]!.grab!;
       expect(grab.bodyId).toBe(TARGET);
       patchPlayer(sim, { grab: { ...grab, distance: Math.hypot(3.5, 3.59) } });
-      const downward = { ...input, ...quantizeRay(origin, [0, -3.59, direction * 3.5]) };
+      const downward = { ...input, ...aimFrom(origin, [0, -3.59, direction * 3.5]) };
       blockedHoldWithoutImpulse(sim, downward);
     });
   }

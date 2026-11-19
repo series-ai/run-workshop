@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BURNT_MATERIAL, SCORCH_MATERIAL, VOXEL_SIZE } from './constants';
-import { NEUTRAL_INPUT, TOOL, quantizeRay, type YardInput } from './input';
+import { BURNT_MATERIAL, DT2, PLAYER_GRAVITY, SCORCH_MATERIAL, VOXEL_SIZE } from './constants';
+import { NEUTRAL_INPUT, TOOL } from './input';
 import { addPhysicsBodies, makePhysicsBody } from './physics';
-import { YardSim } from './sim';
 import type { YardBody } from './state';
-import { patchState, testSim } from './testSim';
+import { aimFrom, patchState, testSim, type FixtureInput, type YardFixture } from './testSim';
 
 const CENTER = [0, 4, 7] as const;
 const FIXTURE = 'mobile-torch-wood';
@@ -25,18 +24,19 @@ function fixture(shipping = false, depth = 12) {
   return { sim, source: body };
 }
 
-function inputAt(source: YardBody, x: number): YardInput {
+function inputAt(source: YardBody, x: number): FixtureInput {
+  // Gravity moves the airborne player before the torch casts its ray.
   return { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true,
-    ...quantizeRay([CENTER[0] + (x - (source.dims.x - 1) / 2) * VOXEL_SIZE,
-      CENTER[1], CENTER[2] + source.dims.z * VOXEL_SIZE / 2 + 0.5], [0, 0, -1]) };
+    ...aimFrom([CENTER[0] + (x - (source.dims.x - 1) / 2) * VOXEL_SIZE,
+      CENTER[1] + PLAYER_GRAVITY * DT2, CENTER[2] + source.dims.z * VOXEL_SIZE / 2 + 0.5], [0, 0, -1]) };
 }
 
-function pulse(sim: YardSim, source: YardBody, cells: readonly number[]): void {
+function pulse(sim: YardFixture, source: YardBody, cells: readonly number[]): void {
   for (const x of cells) sim.step([inputAt(source, x)]);
   expect(sim.state.stats.torchCuts).toBeGreaterThan(0);
 }
 
-function remaining(sim: YardSim, source: YardBody): YardBody {
+function remaining(sim: YardFixture, source: YardBody): YardBody {
   const body = sim.state.bodies.find((entry) => entry.id === source.id);
   expect(body).toBeDefined();
   expect(body!.dims).toEqual(source.dims);
@@ -133,22 +133,22 @@ describe('mobile torch surface cuts with real physics', () => {
   it('replays a surface cut exactly from native and byte saves', () => {
     const { sim, source } = fixture(true);
     const start = sim.save();
-    const bytes = YardSim.decode(sim.encode(start));
+    const bytes = sim.importSnapshot(sim.snapshot(start));
     try {
       pulse(sim, source, [10, 11, 12]);
       for (let tick = 0; tick < 5; tick++) sim.step([NEUTRAL_INPUT]);
       const final = sim.save();
       try {
-        const checksum = sim.checksumBytes(final);
-        const encoded = sim.encode(final);
+        const checksum = sim.commitment(final);
+        const encoded = sim.snapshot(final);
         for (const save of [start, bytes]) {
           sim.restore(save);
           pulse(sim, source, [10, 11, 12]);
           for (let tick = 0; tick < 5; tick++) sim.step([NEUTRAL_INPUT]);
           const replay = sim.save();
           try {
-            expect(sim.checksumBytes(replay)).toEqual(checksum);
-            expect(sim.encode(replay)).toEqual(encoded);
+            expect(sim.commitment(replay)).toEqual(checksum);
+            expect(sim.snapshot(replay)).toEqual(encoded);
           } finally { sim.release(replay); }
         }
       } finally { sim.release(final); }

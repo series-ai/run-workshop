@@ -1,10 +1,12 @@
 import {
   createSyncplayRunner,
-  type SyncplayRoomTransport,
   type SyncplayRunner,
   type SyncplayRunnerSnapshot,
-  type SyncplayRunnerStatus,
+  type SyncplayRunnerStartOptions,
+  type SyncplayRunnerTransport,
 } from "@series-inc/rundot-syncplay/browser";
+import { recordSampledInput, resetPerfInput } from "../perf/localInput";
+import { beginPhase, endPhase } from "../perf/recorder";
 import {
   decodeYardInput,
   encodeYardInput,
@@ -12,16 +14,14 @@ import {
   type YardInput,
 } from "../sim/input";
 import { MAX_PLAYERS, TICK_RATE } from "../sim/constants";
-import { createYardRuntime, yardRoomOptions, YARD_INPUT_OWNERSHIP } from "../sim/session";
-import type { YardState } from "../sim/state";
+import { createYardRuntime } from "../sim/session";
+import { yardRoomOptions, YARD_INPUT_OWNERSHIP } from "../sim/session-config";
+import type { YardGameState, YardState } from "../sim/state";
 import {
   interpolateYard,
   projectYard,
   type YardRender,
 } from "../render/presentation";
-
-/** Networked peers compare state checksums once a second. */
-const NETWORK_CHECKSUM_INTERVAL = TICK_RATE;
 
 export type MatchRequest =
   | { readonly kind: "solo" }
@@ -90,39 +90,21 @@ function rosterChanged(previous: YardRender | null, current: YardRender | null):
 }
 
 export interface MatchDeps {
-  readonly createRoomTransport: () => Promise<SyncplayRoomTransport>;
-  readonly quickMatchTransport: () => Promise<SyncplayRoomTransport>;
-  readonly joinRoomTransport: (code: string) => Promise<SyncplayRoomTransport>;
+  readonly createRoomTransport: () => Promise<SyncplayRunnerTransport>;
+  readonly quickMatchTransport: () => Promise<SyncplayRunnerTransport>;
+  readonly joinRoomTransport: (code: string) => Promise<SyncplayRunnerTransport>;
 }
 
 export function formatMatchError(
   cause: unknown,
-  context?: { roomCode?: string | null },
+  context?: { roomCode?: string | null; openingRoom?: boolean },
 ): { error: string; details: MatchErrorDetails } {
   const technical = cause instanceof Error ? cause.message : String(cause);
-  const code =
-    cause &&
-    typeof cause === "object" &&
-    "code" in cause &&
-    typeof (cause as { code: unknown }).code === "string"
-      ? (cause as { code: string }).code
-      : undefined;
+  const code = cause && typeof cause === "object" && "code" in cause
+    && typeof cause.code === "string" ? cause.code : undefined;
 
-  const isAbort =
-    code === "runner.start-aborted" ||
-    technical.includes("Runner start was aborted") ||
-    technical.includes("aborted");
-
-  const isNetwork =
-    technical.includes("transport") ||
-    technical.includes("connection") ||
-    technical.includes("WebSocket") ||
-    technical.includes("network") ||
-    technical.includes("room rejected") ||
-    technical.includes("server bundle") ||
-    technical.includes("Failed to fetch") ||
-    technical.includes("Connection lost") ||
-    technical.includes("SYNCPLAY_TRANSPORT");
+  const isAbort = code === "runner.start-aborted";
+  const isNetwork = context?.openingRoom || code === "client.left";
 
   if (isAbort) {
     return {
@@ -132,7 +114,7 @@ export function formatMatchError(
         message:
           "The room could not start because the server was unavailable or the connection stopped. Check the connection. Then retry or create a new room.",
         technical,
-        code: code ?? "runner.start-aborted",
+        code,
         isServerError: true,
         roomCode: context?.roomCode,
       },
@@ -167,50 +149,39 @@ export function formatMatchError(
   };
 }
 
-function mapStatus(status: SyncplayRunnerStatus, current: MatchStatus): MatchStatus {
-  switch (status) {
-    case "offline":
-    case "live":
-      return "live";
-    case "syncing":
-      return current === "live" ? "live" : "connecting";
-    case "connecting":
-      return "connecting";
-    case "error":
-      return "error";
+function matchStatus(snapshot: SyncplayRunnerSnapshot<YardRender>, previous: MatchStatus): MatchStatus {
+  switch (snapshot.lifecycle.state) {
+    case "starting": return "connecting";
+    case "running":
+      // The play gate opens after initial sync and stays open during catch-up.
+      return snapshot.lifecycle.mode === "offline" || snapshot.status === "live" || previous === "live"
+        ? "live" : "connecting";
+    case "failed": return "error";
+    case "idle":
     case "stopped":
-      return "idle";
-    default: {
-      const unreachable: never = status;
-      throw new Error(`WRECK_YARD_STATUS_INVALID: ${String(unreachable)}`);
-    }
+    case "disposed": return "idle";
   }
 }
-
-import { beginPhase, endPhase } from '../perf/recorder';
-import { recordSampledInput, resetPerfInput } from '../perf/localInput';
 
 export class MatchController {
   private readonly runner: SyncplayRunner<YardInput, YardRender, never>;
   private input: YardInput = NEUTRAL_INPUT;
   private sampled: { readonly input: YardInput; readonly frame: number } | null = null;
-  private render: YardRender | null = null;
-  private status: MatchStatus = "idle";
-  private error: string | null = null;
-  private errorDetails: MatchErrorDetails | null = null;
-  private roomCode: string | null = null;
-  private crew: CrewPresence = { occupied: null, capacity: MAX_PLAYERS };
+  private view: MatchSnapshot = {
+    status: "idle", error: null, errorDetails: null, render: null, localSlot: 0,
+    roomCode: null, rollbackCount: 0, crew: { occupied: null, capacity: MAX_PLAYERS },
+  };
   private lastPumpMs: number | null = null;
   /** Solo only: the pause menu holds the yard still (src/game/playGate.ts soloPaused). */
   private paused = false;
-  private solo = false;
-  private starting = false;
-  private startGeneration = 0;
+  private switching = false;
+  private request: MatchRequest | null = null;
+  private sessionRevision = 0;
   private readonly listeners = new Set<() => void>();
 
-  constructor(public deps: MatchDeps) {
+  constructor(private readonly deps: MatchDeps) {
     this.runner = createSyncplayRunner<
-      YardState,
+      YardGameState,
       YardInput,
       unknown,
       YardState,
@@ -232,36 +203,29 @@ export class MatchController {
       inputDelay: { minTicks: 1, maxTicks: 3 },
     });
     this.runner.subscribe((snapshot) => {
-      const previous = this.render;
+      if (this.switching) return;
+      const previous = this.view;
+      const status = matchStatus(snapshot, previous.status);
       const selected = snapshot.interpolatedRenderState ?? snapshot.renderState;
-      if (selected) this.render = crewRender(selected, snapshot);
-      const changedRoster = rosterChanged(previous, this.render);
-      if (this.starting) return;
-      // Offline start reports stopped while it acquires the runtime.
-      // The controller remains connecting until the runtime is ready or fails.
-      if (this.status === "connecting" && snapshot.status === "stopped") return;
-      const next = mapStatus(snapshot.status, this.status);
-      const nextCrew = crewPresence(snapshot);
-      const nextError =
-        snapshot.status === "error"
-          ? (snapshot.error?.message ?? "Connection lost")
-          : next === "live"
-            ? null
-            : this.error;
-      if (next !== this.status || nextError !== this.error
-        || nextCrew.occupied !== this.crew.occupied || nextCrew.capacity !== this.crew.capacity || changedRoster) {
-        this.status = next;
-        this.crew = nextCrew;
-        this.error = nextError;
-        if (snapshot.status === "error" && snapshot.error) {
-          this.errorDetails = formatMatchError(snapshot.error, {
-            roomCode: this.roomCode,
-          }).details;
-        } else if (next === "live") {
-          this.errorDetails = null;
-        }
-        this.publish();
-      }
+      const render = selected ? crewRender(selected, snapshot) : null;
+      const roomCode = snapshot.roomCode ?? null;
+      const crew = crewPresence(snapshot);
+      const failure = snapshot.lifecycle.state === "failed"
+        ? formatMatchError(snapshot.lifecycle.error, {
+            roomCode: roomCode ?? previous.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
+            openingRoom: previous.status === "connecting" && this.request?.kind !== "solo",
+          })
+        : null;
+
+      this.view = {
+        status, render, roomCode, crew, localSlot: snapshot.localSlot,
+        rollbackCount: snapshot.rollbackCount,
+        error: failure?.error ?? null,
+        errorDetails: failure?.details ?? null,
+      };
+      if (status !== previous.status || roomCode !== previous.roomCode || this.view.error !== previous.error
+        || crew.occupied !== previous.crew.occupied || crew.capacity !== previous.crew.capacity
+        || rosterChanged(previous.render, render)) this.publish();
     });
   }
 
@@ -277,7 +241,7 @@ export class MatchController {
   get sampledInput(): { readonly input: YardInput; readonly frame: number } | null { return this.sampled; }
 
   /** A new session clears presentation effects. Rollback keeps this value. */
-  get sessionGeneration(): number { return this.startGeneration; }
+  get sessionGeneration(): number { return this.sessionRevision; }
 
   setInput(input: YardInput): void {
     this.input = input;
@@ -285,75 +249,38 @@ export class MatchController {
 
   /** The latest render state. Returns sub-tick interpolated state when active. */
   getRender(): YardRender | null {
-    return this.render;
+    return this.view.render;
   }
 
   async start(request: MatchRequest): Promise<void> {
-    resetPerfInput();
-    const generation = ++this.startGeneration;
-    this.starting = true;
-    this.runner.stop();
-    this.starting = false;
-    this.render = null;
-    this.roomCode = null;
-    this.lastPumpMs = null;
-    this.sampled = null;
-    this.paused = false;
-    this.solo = request.kind === "solo";
-    this.crew = { occupied: null, capacity: this.solo ? 1 : MAX_PLAYERS };
-    this.error = null;
-    this.errorDetails = null;
-    this.status = "connecting";
-    this.publish();
-    try {
-      if (request.kind === "solo") {
-        const room = yardRoomOptions(1);
-        if (this.startGeneration !== generation) return;
-        await this.runner.start({
-          mode: "offline",
-          identity: room.runtimeIdentity,
-          sessionConfigBytes: room.sessionConfigBytes,
-          playerCount: 1,
-          localSlot: 0,
-        });
-        if (this.startGeneration !== generation) return;
-        this.status = "live";
-        this.publish();
-        return;
-      }
-      const transport =
-        request.kind === "quick"
-          ? await this.deps.quickMatchTransport()
-          : request.kind === "create"
-            ? await this.deps.createRoomTransport()
-            : await this.deps.joinRoomTransport(request.code);
-      if (this.startGeneration !== generation) {
-        transport.close();
-        return;
-      }
-      this.roomCode = transport.roomCode ?? null;
-      this.publish();
-      await this.runner.start({
-        mode: "networked",
-        connect: async () => transport,
-        // A checksum encodes the full state (~1.7 ms) and hashes ~400 KB. Once a
-        // second still finds a desync; Syncplay's networked default is every tick.
-        checksumMode: "interval",
-        checksumIntervalFrames: NETWORK_CHECKSUM_INTERVAL,
-      });
-      if (this.startGeneration !== generation) return;
-    } catch (cause) {
-      if (this.startGeneration !== generation) return;
-      this.starting = true;
-      this.runner.stop();
-      this.starting = false;
-      const formatted = formatMatchError(cause, { roomCode: this.roomCode });
-      this.error = formatted.error;
-      this.errorDetails = formatted.details;
-      this.status = "error";
-      this.crew = { occupied: null, capacity: this.crew.capacity };
-      this.publish();
+    this.resetControls();
+    // A room switch does not return the player to the start screen.
+    this.switching = true;
+    try { this.runner.stop(); }
+    finally { this.switching = false; }
+    this.request = request;
+    await this.runner.start(this.startOptions(request)).catch(() => {
+      // The runner publishes failures and closes cancelled transports.
+    });
+  }
+
+  private startOptions(request: MatchRequest): SyncplayRunnerStartOptions<YardInput> {
+    if (request.kind === "solo") {
+      const room = yardRoomOptions(1);
+      return {
+        mode: "offline", identity: room.runtimeIdentity, sessionConfigBytes: room.sessionConfigBytes,
+        playerCount: 1, localSlot: 0,
+      };
     }
+
+    const connect = () => {
+      switch (request.kind) {
+        case "quick": return this.deps.quickMatchTransport();
+        case "create": return this.deps.createRoomTransport();
+        case "join": return this.deps.joinRoomTransport(request.code);
+      }
+    };
+    return { mode: "networked", connect, checksumMode: "interval", checksumIntervalFrames: TICK_RATE };
   }
 
   /**
@@ -361,7 +288,8 @@ export class MatchController {
    * player, so this has no effect there. start() and stop() clear it.
    */
   setPaused(paused: boolean): void {
-    this.paused = paused && this.solo;
+    const lifecycle = this.runner.lifecycle;
+    this.paused = paused && lifecycle.state === "running" && lifecycle.mode === "offline";
   }
 
   isPaused(): boolean {
@@ -376,7 +304,7 @@ export class MatchController {
       this.lastPumpMs = null;
       return false;
     }
-    const before = this.render?.frame ?? -1;
+    const before = this.view.render?.frame ?? -1;
     const deltaMs =
       this.lastPumpMs === null ? 0 : Math.max(0, nowMs - this.lastPumpMs);
     this.lastPumpMs = nowMs;
@@ -385,48 +313,29 @@ export class MatchController {
     const timing = beginPhase('frame.pump');
     try { this.runner.update(deltaMs); }
     finally { endPhase('frame.pump', timing); }
-    return (this.render?.frame ?? -1) > before;
+    return (this.view.render?.frame ?? -1) > before;
   }
 
   snapshot(): MatchSnapshot {
-    return {
-      status: this.status,
-      error: this.error,
-      errorDetails: this.errorDetails,
-      render: this.render,
-      localSlot: this.runner.localSlot,
-      roomCode: this.roomCode,
-      rollbackCount: this.runner.rollbackCount,
-      crew: this.crew,
-    };
+    return this.view;
   }
 
   dismissError(): void {
-    if (this.status === "error") {
-      this.status = "idle";
-      this.error = null;
-      this.errorDetails = null;
-      this.publish();
-    }
+    if (this.view.status === "error") this.stop();
   }
 
   stop(): void {
-    resetPerfInput();
-    this.startGeneration += 1;
-    this.starting = true;
+    this.resetControls();
+    this.request = null;
     this.runner.stop();
-    this.starting = false;
-    this.render = null;
-    this.roomCode = null;
+  }
+
+  private resetControls(): void {
+    resetPerfInput();
+    this.sessionRevision += 1;
     this.lastPumpMs = null;
     this.sampled = null;
     this.paused = false;
-    this.solo = false;
-    this.crew = { occupied: null, capacity: MAX_PLAYERS };
-    this.status = "idle";
-    this.error = null;
-    this.errorDetails = null;
-    this.publish();
   }
 
   private publish(): void {

@@ -1,3 +1,9 @@
+import { pressCrane } from './scrapCrane';
+import { pressFan } from './airTest';
+import { pressDrop } from './dropTest';
+import { pressSort } from './sortLine';
+import { readShowcaseResults, stepShowcaseForces, type ShowcaseState } from './showcase';
+import { resetLoadTest } from './loadTest';
 import type { AttractionState } from './attractions';
 import type { KinetixSeatState } from '@series-inc/rundot-syncplay/core/runtime';
 import { applyPlayerSeats } from './playerSeats';
@@ -65,7 +71,7 @@ import { isRoadBarrel, resetRoadCar, stepRoadCourse, wreckRoadCar } from './road
 import { ROAD } from './roadCourse';
 import { movePlayer } from './movement';
 import { toolPortalBlock } from './returns';
-import { ANGLE_SCALE, decodeRay, TOOL, type Tool, type YardInput } from './input';
+import { ANGLE_SCALE, LOOK_PITCH_LIMIT, TOOL, type Tool, type YardInput } from './input';
 import { advanceHoldPoint, grabServo } from './grab';
 import { add, clamp, lerp, rotate, rotateInverse, scale, sub, type Vec3 } from './math';
 import {
@@ -77,6 +83,7 @@ import {
   makePhysicsBody,
   physicsBodyById,
   physicsBodyHandle,
+  physicsBodyIds,
   bodyNameOf,
   poseOf,
   removePhysicsBody,
@@ -86,9 +93,8 @@ import {
   setPhysicsBodyLinearDamping,
   bodyLinearDamping,
   setPhysicsBodyVelocity,
-  readWorldState,
+  readDynamicBodyCenters,
   type OpenYardPhysicsWorld,
-  type YardPhysicsWorldState,
   type YardPhysicsBody3D,
 } from './physics';
 import {
@@ -101,7 +107,7 @@ import {
   type PlayerState,
   type PlayerTool,
   type YardBody,
-  type YardState,
+  type YardGameState,
   type YardStats,
   type ToolFeedback,
   type ToolResult,
@@ -135,6 +141,7 @@ interface PendingFracture {
 }
 
 interface Working {
+  showcase: ShowcaseState;
   attractions: AttractionState;
   readonly physics: OpenYardPhysicsWorld;
   bodies: YardBody[];
@@ -204,10 +211,7 @@ function findBody(bodies: readonly YardBody[], id: string): YardBody | undefined
   return bodies.find((body) => body.id === id);
 }
 
-function getPlayerRay(player: PlayerState, input: YardInput): { origin: Vec3; direction: Vec3 } {
-  const legacyRay = decodeRay(input);
-  if (legacyRay) return legacyRay;
-
+function getPlayerRay(player: PlayerState): { origin: Vec3; direction: Vec3 } {
   const eye: Vec3 = [player.x, player.y + PLAYER_EYE_OFFSET, player.z];
   const sinY = Math.sin(player.yaw);
   const cosY = Math.cos(player.yaw);
@@ -219,8 +223,8 @@ function getPlayerRay(player: PlayerState, input: YardInput): { origin: Vec3; di
 }
 
 function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working, buggy: YardPhysicsBody3D | undefined, useTarget: UseTarget | null): PlayerState {
-  const yaw = (input.yaw ?? 0) / ANGLE_SCALE;
-  const pitch = clamp((input.pitch ?? 0) / ANGLE_SCALE, -1.45, 1.45);
+  const yaw = input.yaw / ANGLE_SCALE;
+  const pitch = clamp(input.pitch / ANGLE_SCALE, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
 
   const sinY = Math.sin(yaw);
   const cosY = Math.cos(yaw);
@@ -687,7 +691,7 @@ function stepPlayerActions(w: Working, slot: number, input: YardInput): PlayerSt
       wasSecondaryPressed: input.secondary,
     };
   }
-  const ray = getPlayerRay(moved, input);
+  const ray = getPlayerRay(moved);
 
   switch (input.tool) {
     case TOOL.hand:
@@ -1166,11 +1170,41 @@ function fireCatapult(w: Working): void {
   };
 }
 
+function releaseReplacedTools(w: Working, ids: ReadonlySet<string>): void {
+  w.players = w.players.map((player) => ({
+    ...player,
+    grab: player.grab && ids.has(player.grab.bodyId) ? null : player.grab,
+    torch: player.torch && ids.has(player.torch.bodyId) ? null : player.torch,
+  }));
+}
+
 function pressButton(w: Working, button: ButtonId): ToolFeedback {
   switch (button) {
     case 'dropper': dropDrum(w); break;
     case 'catapult': fireCatapult(w); break;
     case 'reset-car': resetRoadCar(w); break;
+    case 'crane':
+      w.showcase = { ...w.showcase, crane: pressCrane(w.physics, w.bodies, w.showcase.crane, w.frame) };
+      break;
+    case 'fan':
+      w.showcase = { ...w.showcase, fan: pressFan(w.showcase.fan) };
+      break;
+    case 'drop-test': {
+      const drop = pressDrop(w.physics, w.bodies, w.showcase.drop, w.frame);
+      w.showcase = { ...w.showcase, drop: drop.state };
+      w.bodies = drop.bodies;
+      releaseReplacedTools(w, drop.replacedIds);
+      break;
+    }
+    case 'sort-line':
+      w.showcase = { ...w.showcase, sort: pressSort(w.physics, w.bodies, w.showcase.sort, w.frame) };
+      break;
+    case 'reset-tower': {
+      const reset = resetLoadTest(w.physics, w.bodies);
+      w.bodies = reset.bodies;
+      releaseReplacedTools(w, reset.replacedIds);
+      break;
+    }
     default: {
       const unreachable: never = button;
       throw new Error(`WRECK_YARD_BUTTON_INVALID: ${String(unreachable)}`);
@@ -1180,12 +1214,11 @@ function pressButton(w: Working, button: ButtonId): ToolFeedback {
 }
 
 /** After the physics step: count dunks, give landed catapult bodies their damping back, and set off lit drums. */
-function stepContraptions(w: Working, before: YardPhysicsWorldState): void {
+function stepContraptions(w: Working, before: ReturnType<typeof readDynamicBodyCenters>): void {
   stepDrums(w);
-  for (const previous of before.bodies) {
-    if (previous.kind !== 'dynamic' || !nearHoop([previous.x, previous.y, previous.z])) continue;
+  for (const previous of before) {
     const now = physicsBodyById(w.physics, previous.id);
-    if (now && crossedHoop([previous.x, previous.y, previous.z], [now.x, now.y, now.z])) {
+    if (now && crossedHoop(previous.position, [now.x, now.y, now.z])) {
       w.stats = { ...w.stats, dunks: w.stats.dunks + 1 };
     }
   }
@@ -1200,18 +1233,17 @@ function stepContraptions(w: Working, before: YardPhysicsWorldState): void {
   }
 }
 
-/**
- * Advances one tick. `physics` is the live world at `state` (see sim.ts); this
- * steps it in place and returns the next state.
- */
-export function stepYard(physics: OpenYardPhysicsWorld, state: YardState, inputs: readonly YardInput[], seats: readonly KinetixSeatState[] = []): YardState {
+/** Advances the live physics world one tick and returns the next yard state. */
+export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, inputs: readonly YardInput[], seats: readonly KinetixSeatState[] = []) {
   let phaseStart = beginPhase('sim.gameBefore');
   const worldFrame = Number(physics.world.info().frame);
-  if (worldFrame !== state.world.frame) {
-    throw new Error(`WRECK_YARD_WORLD_FRAME_MISMATCH: world ${worldFrame}, state ${state.world.frame}`);
+  if (worldFrame !== state.frame) {
+    throw new Error(`WRECK_YARD_WORLD_FRAME_MISMATCH: world ${worldFrame}, state ${state.frame}`);
   }
+  const hoopBodies = readDynamicBodyCenters(physics, nearHoop);
   const w: Working = {
     physics,
+    showcase: state.showcase,
     bodies: [...state.bodies],
     players: [...applyPlayerSeats(state.players, seats)],
     stats: state.stats,
@@ -1247,6 +1279,9 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardState, inputs
   }
 
   endPhase('sim.players', playersStart);
+  const stationStart = beginPhase('sim.stationForces');
+  w.showcase = stepShowcaseForces(physics, w.bodies, w.showcase, w.frame);
+  endPhase('sim.stationForces', stationStart);
   const driver = w.players.find((player) => player.active && player.ridingVehicle);
   const carInTransit = w.frame - w.contraptions.roadCourse.resetFrame < ROAD.releaseTick;
   const buggy = carInTransit ? undefined : stepBuggy(w.physics, driver ? inputs[driver.slot]! : undefined, state.buggyVehicle);
@@ -1270,8 +1305,11 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardState, inputs
   }
   endPhase('sim.nativeStep', phaseStart);
   phaseStart = beginPhase('sim.gameAfter');
+  const stationResultStart = beginPhase('sim.stationResults');
+  w.showcase = readShowcaseResults(physics, w.bodies, w.showcase, w.frame);
+  endPhase('sim.stationResults', stationResultStart);
   w.attractions = finishElevatorStep(w.physics, w.attractions, w.players);
-  stepContraptions(w, state.world);
+  stepContraptions(w, hoopBodies);
 
   // Release teleported holds and move riders to the post-step chassis position.
   for (let slot = 0; slot < w.players.length; slot += 1) {
@@ -1324,17 +1362,20 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardState, inputs
   workStart = beginPhase('sim.cooling');
   coolBodies(w);
   endPhase('sim.cooling', workStart);
-  if (perfActive()) perfCount('sim.hotBodies', w.bodies.reduce((sum, body) => sum + Number(body.heat !== null), 0));
-  const readStart = beginPhase('sim.worldRead');
-  const world = readWorldState(w.physics, latest.fluidInteractions, latest);
-  endPhase('sim.worldRead', readStart);
+  if (perfActive()) {
+    perfCount('sim.hotBodies', w.bodies.reduce((sum, body) => sum + Number(body.heat !== null), 0));
+    const { active, sleeping } = physics.world.readBodyActivityCounts();
+    perfCount('sim.activeBodies', active);
+    perfCount('sim.sleepingBodies', sleeping);
+  }
 
-  const nextState: YardState = {
+  const game: YardGameState = Object.freeze({
+    showcase: w.showcase,
     frame: state.frame + 1,
     buggyWheels: w.physics.bodyIds.has('vehicle-chassis') ? buggy?.wheels ?? [] : [],
     buggyVehicle: w.physics.bodyIds.has('vehicle-chassis') ? buggy?.vehicle : undefined,
     bodies: w.bodies,
-    world,
+    bodyIds: physicsBodyIds(physics),
     players: w.players,
     stats: w.stats,
     contraptions: w.contraptions,
@@ -1342,7 +1383,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardState, inputs
     ...(w.paint === undefined ? {} : { paint: w.paint }),
     attractions: w.attractions,
     nextSerial: w.nextSerial,
-  };
+  });
   endPhase('sim.gameAfter', phaseStart);
-  return nextState;
+  return { game, latest };
 }

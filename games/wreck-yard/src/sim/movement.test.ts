@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { addPhysicsBodies, makePhysicsBody, makeWorld, physicsBodyHandle, physicsStateBodyById, readBodyInput, type OpenYardPhysicsWorld } from './physics';
+import { addPhysicsBodies, makePhysicsBody, makeWorld, physicsBodyHandle, physicsStateBodyById, type OpenYardPhysicsWorld } from './physics';
 import { blockPreset } from './props';
 import { createInitialPlayer } from './state';
 import { movePlayer } from './movement';
 import { ARENA_EXTENT, DT, FLOOR_Y } from './constants';
 import { NEUTRAL_INPUT } from './input';
-import { patchPlayer, testSim } from './testSim';
+import { readBodyInput, patchPlayer, testSim } from './testSim';
 import { kilograms, meters, metersPerSecond, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
 
 describe('scene collision', () => {
@@ -165,13 +165,14 @@ describe('stepping over low edges', () => {
   it('walks over a loose concrete slab in the full yard', () => {
     const sim = testSim(1);
     for (let tick = 0; tick < 60; tick += 1) sim.step([NEUTRAL_INPUT]);
-    patchPlayer(sim, { x: -16.2, y: FLOOR_Y + 0.41, z: 8, vx: 0, vy: 0, vz: 0, yaw: 0, grounded: true });
+    const slab = physicsStateBodyById(sim.state.world, 'block-bay')!;
+    patchPlayer(sim, { x: slab.x - 2.2, y: FLOOR_Y + 0.41, z: slab.z, vx: 0, vy: 0, vz: 0, yaw: 0, grounded: true });
     let highest = FLOOR_Y;
     for (let tick = 0; tick < 30; tick += 1) {
       const state = sim.step([{ ...NEUTRAL_INPUT, moveX: 1 }]);
       highest = Math.max(highest, state.players[0]!.y);
     }
-    expect(sim.state.players[0]!.x).toBeGreaterThan(-12);
+    expect(sim.state.players[0]!.x).toBeGreaterThan(slab.x + 2);
     expect(highest).toBeGreaterThan(FLOOR_Y + 0.65);
   });
 

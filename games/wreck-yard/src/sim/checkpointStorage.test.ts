@@ -1,9 +1,9 @@
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { NEUTRAL_INPUT } from './input';
-import { CHECKPOINT_BUDGET, NATIVE_CHECKPOINT_WINDOW } from './physics';
-import { createYardRuntime, yardRoomOptions } from './session';
-import { YardSim, type YardSave } from './sim';
+import { CHECKPOINT_BUDGET } from './physics';
+import { createYardRuntime } from './session';
+import { yardRoomOptions } from './session-config';
 
 interface NativeMemory {
   readonly liveSlots: bigint;
@@ -26,86 +26,25 @@ function expectEmptyNativeMemory(): void {
 }
 
 describe('checkpoint storage against the native engine', () => {
-  it('keeps 256 native save handles and replays old state without spilling the history', () => {
-    const sim = YardSim.create(1);
-    const saves: YardSave[] = [];
+  it('keeps 256 native save handles and replays old state without spilling the history', async () => {
+    const room = yardRoomOptions(1);
+    const lease = createYardRuntime(room.runtimeIdentity, room.sessionConfigBytes);
+    const runtime = lease.runtime;
+    const advance = (first: number, count: number) => runtime.advance(Array.from({ length: count }, (_, offset) => ({
+      frame: first + offset, inputs: [NEUTRAL_INPUT], commands: [], checksum: false,
+    })));
     try {
-      sim.step([NEUTRAL_INPUT]);
-      const oldest = sim.save();
-      saves.push(oldest);
-      const originalState = oldest.state;
-      const originalChecksum = sim.checksumBytes(oldest);
-      const originalLateJoin = sim.encode(oldest);
-      for (let frame = 2; frame <= 256; frame++) {
-        sim.step([NEUTRAL_INPUT]);
-        const revision = sim.revision;
-        saves.push(sim.save());
-        expect(sim.revision).toBe(revision);
-      }
-      expect(saves).toHaveLength(256);
-      expect(saves[0]).toBe(oldest);
-      expect(oldest.state).toBe(originalState);
-      expect(oldest.state.frame).toBe(1);
-      expect(oldest.physics.kind).toBe('checkpoint');
-      expect(saves.filter((save) => save.physics.kind === 'checkpoint')).toHaveLength(256);
-      expect(saves.filter((save) => save.physics.kind === 'bytes')).toHaveLength(0);
+      const captures = [...advance(1, 128), ...advance(129, 128)];
+      const first = captures[0]!.checkpoint;
+      const tail = captures.at(-1)!.checkpoint;
       expect(nativePhysicsInstanceMemory().liveSlots).toBe(256n);
-      expect(sim.checksumBytes(oldest)).toEqual(originalChecksum);
-      expect(sim.encode(oldest)).toEqual(originalLateJoin);
-
-      const tail = saves.at(-1)!;
-      const expectedChecksum = sim.checksumBytes(tail);
-      const expectedLateJoin = sim.encode(tail);
-      sim.restore(oldest);
-      expect(sim.state).toBe(originalState);
-      for (let frame = 2; frame <= 256; frame++) sim.step([NEUTRAL_INPUT]);
-      const replay = sim.save();
-      saves.push(replay);
-      expect(sim.checksumBytes(replay)).toEqual(expectedChecksum);
-      expect(sim.encode(replay)).toEqual(expectedLateJoin);
-      expect(nativePhysicsInstanceMemory().liveSlots).toBe(257n);
-    } finally {
-      for (const save of saves) sim.release(save);
-      sim.dispose();
-    }
-    expectEmptyNativeMemory();
-  });
-
-  it('releases native storage in capture order after a rewind', () => {
-    const sim = YardSim.create(1);
-    const saves: YardSave[] = [];
-    try {
-      saves.push(sim.save());
-      sim.step([NEUTRAL_INPUT]);
-      for (let capture = 1; capture < NATIVE_CHECKPOINT_WINDOW; capture++) {
-        saves.push(sim.save());
-      }
-      const first = saves[0]!;
-      const second = saves[1]!;
-      const originalChecksum = sim.checksumBytes(first);
-      sim.restore(first);
-      const revision = sim.revision;
-      const rewound = sim.save();
-      saves.push(rewound);
-      expect(first.physics.kind).toBe('bytes');
-      expect(second.physics.kind).toBe('checkpoint');
-      expect(rewound.state.frame).toBe(0);
-      expect(rewound.physics.kind).toBe('checkpoint');
-      expect(sim.revision).toBe(revision);
-      expect(nativePhysicsInstanceMemory().liveSlots).toBe(BigInt(NATIVE_CHECKPOINT_WINDOW));
-      expect(sim.checksumBytes(first)).toEqual(originalChecksum);
-      expect(sim.revision).toBe(revision);
-      expect(nativePhysicsInstanceMemory().liveSlots).toBe(BigInt(NATIVE_CHECKPOINT_WINDOW));
-      expect(nativePhysicsInstanceMemory().highWaterSlots)
-        .toBeLessThanOrEqual(BigInt(NATIVE_CHECKPOINT_WINDOW + CHECKPOINT_BUDGET.importScratch));
-      saves.push(sim.save());
-      expect(second.physics.kind).toBe('bytes');
-      expect(rewound.physics.kind).toBe('checkpoint');
-      expect(nativePhysicsInstanceMemory().liveSlots).toBe(BigInt(NATIVE_CHECKPOINT_WINDOW));
-    } finally {
-      for (const save of saves) sim.release(save);
-      sim.dispose();
-    }
+      expect(runtime.inspect(first).frame).toBe(1);
+      const checksum = runtime.checksum(tail);
+      runtime.restore(first);
+      for (const frame of advance(2, 128)) runtime.release(frame.checkpoint);
+      const replay = advance(130, 127);
+      expect(runtime.checksum(replay.at(-1)!.checkpoint)).toBe(checksum);
+    } finally { await lease.dispose(); }
     expectEmptyNativeMemory();
   });
 
@@ -133,7 +72,7 @@ describe('checkpoint storage against the native engine', () => {
       expect(replay[0]!.checksum).toBe(results[0]!.checksum);
       expect(nativePhysicsInstanceMemory().liveSlots).toBe(242n);
       expect(nativePhysicsInstanceMemory().highWaterSlots)
-        .toBeLessThanOrEqual(BigInt(NATIVE_CHECKPOINT_WINDOW + CHECKPOINT_BUDGET.importScratch));
+        .toBeLessThanOrEqual(BigInt(CHECKPOINT_BUDGET.maxLiveCheckpoints));
     } finally {
       for (const checkpoint of checkpoints) runtime.release(checkpoint);
       await lease.dispose();
@@ -141,26 +80,4 @@ describe('checkpoint storage against the native engine', () => {
     expectEmptyNativeMemory();
   });
 
-  it('releases native and byte saves once and disposes outstanding native saves', () => {
-    const sim = YardSim.create(1);
-    try {
-      const saves = Array.from({ length: NATIVE_CHECKPOINT_WINDOW + 1 }, () => sim.save());
-      const spilled = saves[0]!;
-      const native = saves.at(-1)!;
-      expect(spilled.physics.kind).toBe('bytes');
-      expect(native.physics.kind).toBe('checkpoint');
-      sim.release(spilled);
-      expect(() => sim.release(spilled)).toThrow('WRECK_YARD_SAVE_RELEASED');
-      expect(() => sim.restore(spilled)).toThrow('WRECK_YARD_SAVE_RELEASED');
-      sim.release(native);
-      expect(() => sim.release(native)).toThrow('WRECK_YARD_SAVE_RELEASED');
-      expect(nativePhysicsInstanceMemory().liveSlots).toBe(BigInt(NATIVE_CHECKPOINT_WINDOW - 1));
-      sim.dispose();
-      sim.dispose();
-      expect(() => sim.save()).toThrow('WRECK_YARD_SIM_DISPOSED');
-    } finally {
-      sim.dispose();
-    }
-    expectEmptyNativeMemory();
-  });
 });

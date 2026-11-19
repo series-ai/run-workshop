@@ -1,18 +1,17 @@
 import { radiansPerSecond, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
 import { describe, expect, it } from 'vitest';
-import { assertLampFields, decodeState } from './codec';
+import { assertLampFields } from './codec';
 import { FLOOR_Y, PLAYER_EYE_OFFSET, SHELL_PREFIX, TICK_RATE } from './constants';
 import {
   brokenLampIds, damageLamp, FLOODLIGHT, floodlightLensByKey, LAMP_SHOW_TICKS, lampHitDamage, lampsToRelight, LIGHTS_OUT_TICKS, REPAIR_TICKS, wholeLamp,
 } from './floodlights';
 import { FUEL_DRUM } from './fuelDrum';
-import { NEUTRAL_INPUT, quantizeRay, TOOL } from './input';
-import { physicsBodyHandle, physicsStateBodyById, readBodyInput, replacePhysicsPose } from './physics';
+import { NEUTRAL_INPUT, TOOL } from './input';
+import { physicsBodyHandle, physicsStateBodyById, } from './physics';
 import { FLOODLIGHT_MASTS, floodlightLensCenter, floodlightLensId, mastYaw } from './setPieces';
-import type { YardSim } from './sim';
 import { INITIAL_CONTRAPTIONS, NEVER_FRAME, type YardState } from './state';
 import { SHELL_BOXES } from './shell';
-import { patchPlayer, patchState, testSim } from './testSim';
+import { readBodyInput, replacePhysicsPose, aimFrom, patchPlayer, patchState, testSim, type YardFixture } from './testSim';
 
 const [mastX, mastZ] = FLOODLIGHT_MASTS[1]!;
 const lensId = floodlightLensId(mastX, mastZ);
@@ -33,7 +32,7 @@ const SLOW_SPEED = 1.5;
  * fires it at the lens at `speed` (m/s). A drum that an earlier shot left tipped
  * and spinning would hit the mast pole first.
  */
-function fireAtLens(sim: YardSim, speed: number, [x, z]: readonly [number, number] = [mastX, mastZ]): void {
+function fireAtLens(sim: YardFixture, speed: number, [x, z]: readonly [number, number] = [mastX, mastZ]): void {
   const gap = DRUM_HALF_WIDTH + START_CLEARANCE;
   const [lensX, lensY, lensZ] = floodlightLensCenter(x, z);
   const face = { x: Math.sin(mastYaw(x, z)), z: Math.cos(mastYaw(x, z)) };
@@ -51,7 +50,7 @@ function fireAtLens(sim: YardSim, speed: number, [x, z]: readonly [number, numbe
   });
 }
 
-function runTicks(sim: YardSim, ticks: number): YardState {
+function runTicks(sim: YardFixture, ticks: number): YardState {
   let state = sim.state;
   for (let tick = 0; tick < ticks; tick += 1) state = sim.step([NEUTRAL_INPUT]);
   return state;
@@ -244,7 +243,7 @@ describe('floodlight lens in the live sim', () => {
     // The late-join bytes of this state load.
     const save = sim.save();
     try {
-      expect(() => decodeState(sim.encode(save))).not.toThrow();
+      expect(() => sim.release(sim.importSnapshot(sim.snapshot(save)))).not.toThrow();
     } finally {
       sim.release(save);
     }
@@ -287,7 +286,7 @@ describe('floodlight lens in the live sim', () => {
     sim.edit((physics) => replacePhysicsPose(physics, 'hazard-drum-1', {
       x: eye[0] + direction[0] * 4, y: eye[1] + direction[1] * 4, z: eye[2] + direction[2] * 4, vx: 0, vy: 0, vz: 0,
     }));
-    const aim = { ...NEUTRAL_INPUT, tool: TOOL.hand, ...quantizeRay(eye, direction) };
+    const aim = { ...NEUTRAL_INPUT, tool: TOOL.hand, ...aimFrom(eye, direction) };
     let state = sim.step([{ ...aim, pressed: true }]);
     expect(state.players[0]!.feedback?.result).toBe('grab');
     state = sim.step([{ ...aim, pressed: true }]);
@@ -303,7 +302,8 @@ describe('floodlight lens in the live sim', () => {
     runTicks(sim, 10);
     const save = sim.save();
     try {
-      const loaded = decodeState(sim.encode(save));
+      const loaded = sim.importSnapshot(sim.snapshot(save));
+      sim.release(loaded);
       expect(loaded.state.contraptions.lamps).toEqual(save.state.contraptions.lamps);
       expect(loaded.state.contraptions.lampSmashes).toEqual(save.state.contraptions.lampSmashes);
       expect(physicsStateBodyById(loaded.state.world, lensKey)).toBeUndefined();

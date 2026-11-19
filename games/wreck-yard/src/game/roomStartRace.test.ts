@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createSimulatedSyncplayMatch, type SimulatedSyncplayMatch, type SimulatedSyncplayTransport } from '@series-inc/rundot-syncplay/testing';
-import type { SyncplayRoomTransport } from '@series-inc/rundot-syncplay/browser';
+import type { SyncplayRunnerTransport } from '@series-inc/rundot-syncplay/browser';
 import { describe, expect, it } from 'vitest';
 import { TICK_RATE } from '../sim/constants';
 import { encodeYardInput, NEUTRAL_INPUT } from '../sim/input';
-import { yardRoomOptions } from '../sim/session';
+import { yardRoomOptions } from '../sim/session-config';
 import { MatchController } from './match';
 
 const FRAME_MS = 1000 / TICK_RATE;
@@ -17,13 +17,10 @@ function room() {
   } });
 }
 
-function transport(raw: SimulatedSyncplayTransport, code: string): SyncplayRoomTransport {
+function transport(raw: SimulatedSyncplayTransport, code: string): SyncplayRunnerTransport {
   return {
-    ...raw, roomCode: code, isCreator: true,
-    occupancy: { players: [], occupied: 1, maxPlayers: 4, full: false, locked: false },
-    onConnectionEvent: () => {}, onOccupancyChange: () => () => {}, setSeatingOpen: () => {},
-    reportSettlement: () => { throw new Error('WRECK_YARD_NO_SETTLEMENT: the yard does not report settlements.'); },
-    onSettlementRejected: () => { throw new Error('WRECK_YARD_NO_SETTLEMENT: the yard does not read settlement rejections.'); },
+    ...raw, roomCode: code,
+    occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
   };
 }
 
@@ -33,8 +30,8 @@ function delayedRoom(match: SimulatedSyncplayMatch) {
   // This registers a real authority seat without constructing a fake client.
   raw.onMessage(() => {});
   const stale = transport(raw, 'STALE');
-  let resolve: (value: SyncplayRoomTransport) => void = () => { throw new Error('Transport resolver is not ready.'); };
-  const pending = new Promise<SyncplayRoomTransport>((done) => { resolve = done; });
+  let resolve: (value: SyncplayRunnerTransport) => void = () => { throw new Error('Transport resolver is not ready.'); };
+  const pending = new Promise<SyncplayRunnerTransport>((done) => { resolve = done; });
   return { raw, stale, pending, resolve: () => resolve(stale) };
 }
 
@@ -75,6 +72,25 @@ function metadata(controller: MatchController) {
 }
 
 describe('room startup with the real SDK authority', () => {
+  it('keeps the play gate closed before the first confirmed frame', async () => {
+    const match = room();
+    const connect = async () => transport(match.openTransport('owner'), 'FRESH');
+    const controller = new MatchController({ createRoomTransport: connect, quickMatchTransport: connect, joinRoomTransport: connect });
+    const pending = controller.start({ kind: 'create' });
+    try {
+      await match.settleAsync();
+      await pending;
+      expect(match.room.confirmedTail()).toHaveLength(0);
+      expect(controller.snapshot().status).toBe('connecting');
+
+      await driver(match, controller)(8);
+      expect(controller.snapshot().status).toBe('live');
+    } finally {
+      controller.stop();
+      await pending;
+    }
+  });
+
   it('closes a delayed room that resolves after stop', async () => {
     const match = room();
     const delayed = delayedRoom(match);
@@ -83,8 +99,12 @@ describe('room startup with the real SDK authority', () => {
     const pending = controller.start({ kind: 'create' });
     try {
       expect(match.room.netcodeStats().occupiedSlots).toEqual([0]);
+      let settled = false;
+      void pending.then(() => { settled = true; });
       controller.stop();
       const stopped = metadata(controller);
+      await drain();
+      expect(settled, 'Stop finishes startup before the pending room opens.').toBe(true);
       delayed.resolve();
       await pending;
       await drain();

@@ -1,39 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { ELEVATOR, STORAGE, STORAGE_BOUNDS, type AttractionCommand, type ElevatorFloor } from './attractions';
-import { DT, FLOOR_Y, PLAYER_HEIGHT, PLAYER_MOVE_SPEED, PLAYER_RADIUS, TICK_RATE } from './constants';
-import { NEUTRAL_INPUT, quantizeRay, TOOL, type YardInput } from './input';
-import { makePhysicsBody, physicsStateBodyById, removePhysicsBody, replacePhysicsBody, replacePhysicsPose, setPhysicsBodyLinearDamping, setPhysicsBodyVelocity, voxelStats } from './physics';
-import { YardSim } from './sim';
+import { DT, FLOOR_Y, PLAYER_EYE_OFFSET, PLAYER_HEIGHT, PLAYER_MOVE_SPEED, PLAYER_RADIUS, TICK_RATE } from './constants';
+import { NEUTRAL_INPUT, TOOL, type YardInput } from './input';
+import { makePhysicsBody, physicsStateBodyById, removePhysicsBody, replacePhysicsBody, setPhysicsBodyLinearDamping, setPhysicsBodyVelocity, voxelStats } from './physics';
 import { RETURNS_PAIR } from './returns';
 import { createCrateSpawns } from './storage';
-import { patchPlayer, patchState, testSim } from './testSim';
+import { replacePhysicsPose, aimFrom, patchPlayer, patchState, testSim, type YardFixture } from './testSim';
 
-function step(sim: YardSim, ticks = 1, input: YardInput = NEUTRAL_INPUT): void {
+function step(sim: YardFixture, ticks = 1, input: YardInput = NEUTRAL_INPUT): void {
   for (let i = 0; i < ticks; i++) sim.step(sim.state.players.map((_, slot) => slot === 0 ? input : NEUTRAL_INPUT));
 }
-function command(sim: YardSim, attraction: AttractionCommand, sequence = sim.state.players[0]!.lastAttractionRequest + 1): void {
+function command(sim: YardFixture, attraction: AttractionCommand, sequence = sim.state.players[0]!.lastAttractionRequest + 1): void {
   step(sim, 1, { ...NEUTRAL_INPUT, attraction, attractionRequest: sequence });
 }
-function standOnLift(sim: YardSim): void {
+function standOnLift(sim: YardFixture): void {
   patchPlayer(sim, { x: ELEVATOR.x - 0.8, y: sim.state.attractions.elevator.y + PLAYER_RADIUS + 0.01, z: ELEVATOR.z, vx: 0, vy: 0, vz: 0, grounded: true });
   step(sim, 5);
 }
-function reachFloor(sim: YardSim, floor: ElevatorFloor): void {
+function reachFloor(sim: YardFixture, floor: ElevatorFloor): void {
   command(sim, (floor + 1) as AttractionCommand);
   for (let i = 0; i < 260 && (sim.state.attractions.elevator.status !== 'ready' || sim.state.attractions.elevator.target !== floor); i++) step(sim);
   expect(sim.state.attractions.elevator.target).toBe(floor);
   expect(sim.state.attractions.elevator.status).toBe('ready');
   expect(sim.state.attractions.elevator.y).toBeCloseTo(ELEVATOR.floors[floor], 4);
 }
-function liveBytes(sim: YardSim): Uint8Array {
+function liveBytes(sim: YardFixture): ReturnType<YardFixture['snapshot']> {
   const save = sim.save();
-  try { return sim.encode(save); } finally { sim.release(save); }
+  try { return sim.snapshot(save); } finally { sim.release(save); }
 }
-function liveChecksum(sim: YardSim): Uint8Array {
+function liveChecksum(sim: YardFixture): ReturnType<YardFixture['commitment']> {
   const save = sim.save();
-  try { return sim.checksumBytes(save); } finally { sim.release(save); }
+  try { return sim.commitment(save); } finally { sim.release(save); }
 }
-function standAtReset(sim: YardSim): void {
+function standAtReset(sim: YardFixture): void {
   patchPlayer(sim, { x: ELEVATOR.resetButton[0], y: FLOOR_Y + PLAYER_RADIUS, z: ELEVATOR.resetButton[2] + 0.8, vx: 0, vy: 0, vz: 0 });
 }
 
@@ -212,9 +211,10 @@ describe('native storage attraction', () => {
     })));
     patchState(sim, (state) => ({ ...state, bodies: state.bodies.map((body) => body.id === source.id ? plate : body) }));
     step(sim, 10);
+    const eye = [5, FLOOR_Y + PLAYER_RADIUS + PLAYER_EYE_OFFSET + 0.01, 13] as const;
     for (let i = 0; i <= 32; i++) {
       const y = FLOOR_Y + STORAGE.size + 0.02 - i * (STORAGE.size + 0.04) / 32;
-      step(sim, 4, { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...quantizeRay([5, y, 13], [0, 0, -1]) });
+      step(sim, 4, { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimFrom(eye, [0, y - eye[1], -2]) });
     }
     const fragments = sim.state.bodies.filter((body) => body.id.startsWith('shipping-storage-399-p'));
     expect(fragments.length).toBeGreaterThan(0);
@@ -237,14 +237,14 @@ describe('native storage attraction', () => {
     expect(sim.state.attractions.elevator.status).toBe('moving');
     const saved = sim.save();
     try {
-      const bytes = sim.encode(saved);
+      const bytes = sim.snapshot(saved);
       step(sim, 90);
       const expected = liveBytes(sim);
       sim.restore(saved);
       step(sim, 90);
       expect(liveBytes(sim)).toEqual(expected);
       const restored = testSim();
-      restored.restore(YardSim.decode(bytes));
+      restored.restoreSnapshot(bytes);
       step(restored, 90);
       expect(liveBytes(restored)).toEqual(expected);
     } finally { sim.release(saved); }
@@ -331,7 +331,7 @@ describe('native returns doors', () => {
     const input = { ...NEUTRAL_INPUT, moveZ: -1 };
     const saved = sim.save();
     try {
-      const bytes = sim.encode(saved);
+      const bytes = sim.snapshot(saved);
       step(sim, 15, input);
       expect(sim.state.players[0]!.portalTeleports).toBe(1);
       expect(physicsStateBodyById(sim.state.world, 'shipping-returns-35')!.teleportCounter).toBe(setupTeleports + 1);
@@ -340,7 +340,7 @@ describe('native returns doors', () => {
       step(sim, 15, input);
       expect(liveBytes(sim)).toEqual(expected);
       const restored = testSim();
-      restored.restore(YardSim.decode(bytes));
+      restored.restoreSnapshot(bytes);
       expect(restored.state.world.portalStraddlers).toEqual(saved.state.world.portalStraddlers);
       step(restored, 15, input);
       expect(liveBytes(restored)).toEqual(expected);
@@ -374,12 +374,12 @@ describe('native checkpoint checksum', () => {
     expect(sim.state.world.portalStraddlers?.length).toBeGreaterThan(0);
     const saved = sim.save();
     try {
-      const expected = sim.checksumBytes(saved);
-      const decoded = YardSim.decode(sim.encode(saved));
+      const expected = sim.commitment(saved);
+      const decoded = sim.importSnapshot(sim.snapshot(saved));
       step(sim, 15);
       const current = liveBytes(sim);
-      expect(sim.checksumBytes(saved)).toEqual(expected);
-      expect(sim.checksumBytes(decoded)).toEqual(expected);
+      expect(sim.commitment(saved)).toEqual(expected);
+      expect(sim.commitment(decoded)).toEqual(expected);
       expect(liveBytes(sim)).toEqual(current);
     } finally { sim.release(saved); }
   });
@@ -388,7 +388,7 @@ describe('native checkpoint checksum', () => {
     const sim = testSim();
     const saved = sim.save();
     try {
-      const before = sim.checksumBytes(saved);
+      const before = sim.commitment(saved);
       sim.edit((physics) => setPhysicsBodyLinearDamping(physics, 'ballast-box', 0.123));
       expect(sim.state).toEqual(saved.state);
       expect(liveChecksum(sim)).not.toEqual(before);
@@ -399,9 +399,9 @@ describe('native checkpoint checksum', () => {
     const sim = testSim();
     const saved = sim.save();
     try {
-      const before = sim.checksumBytes(saved);
-      expect(sim.checksumBytes({ ...saved, state: { ...saved.state, attractions: { ...saved.state.attractions, elevator: { ...saved.state.attractions.elevator, target: 3 } } } })).not.toEqual(before);
-      expect(sim.checksumBytes({ ...saved, state: { ...saved.state, players: saved.state.players.map((player) => ({ ...player, portalTeleports: player.portalTeleports + 1 })) } })).not.toEqual(before);
+      const before = sim.commitment(saved);
+      expect(sim.commitment({ ...saved, state: { ...saved.state, attractions: { ...saved.state.attractions, elevator: { ...saved.state.attractions.elevator, target: 3 } } } })).not.toEqual(before);
+      expect(sim.commitment({ ...saved, state: { ...saved.state, players: saved.state.players.map((player) => ({ ...player, portalTeleports: player.portalTeleports + 1 })) } })).not.toEqual(before);
     } finally { sim.release(saved); }
   });
 
@@ -409,15 +409,15 @@ describe('native checkpoint checksum', () => {
     const sim = testSim();
     const saved = sim.save();
     try {
-      const before = sim.checksumBytes(saved);
+      const before = sim.commitment(saved);
       const bodies = saved.state.bodies.map((body) => {
         if (body.id !== 'shipping-storage-399') return body;
         const voxels = body.voxels.slice();
         voxels[0] = 0;
         return { ...body, voxels };
       });
-      expect(sim.checksumBytes({ ...saved, state: { ...saved.state, bodies } })).not.toEqual(before);
-      expect(sim.checksumBytes(saved)).toEqual(before);
+      expect(sim.commitment({ ...saved, state: { ...saved.state, bodies } })).not.toEqual(before);
+      expect(sim.commitment(saved)).toEqual(before);
     } finally { sim.release(saved); }
   });
 
@@ -428,14 +428,14 @@ describe('native checkpoint checksum', () => {
     step(sim, 30);
     const saved = sim.save();
     try {
-      const bytes = sim.encode(saved);
+      const bytes = sim.snapshot(saved);
       step(sim, 30);
       const expected = liveChecksum(sim);
       sim.restore(saved);
       step(sim, 30);
       expect(liveChecksum(sim)).toEqual(expected);
       const restored = testSim();
-      restored.restore(YardSim.decode(bytes));
+      restored.restoreSnapshot(bytes);
       step(restored, 30);
       expect(liveChecksum(restored)).toEqual(expected);
     } finally { sim.release(saved); }

@@ -1,3 +1,4 @@
+import type { ShowcaseState } from './showcase';
 import type { AttractionState } from './attractions';
 import { INITIAL_ROAD_COURSE, type RoadCourseState } from './roadCourse';
 import type { DeterministicVehicleState3D } from '@series-inc/rundot-syncplay/physics/3d';
@@ -262,6 +263,7 @@ export interface BuggyWheelState {
 }
 
 export interface YardState {
+  readonly showcase: ShowcaseState;
   readonly attractions: AttractionState;
   readonly buggyWheels?: readonly BuggyWheelState[];
   /** Syncplay's revision 2 vehicle state. Canonical JSON keeps its bigint ids (codec.ts). */
@@ -278,6 +280,8 @@ export interface YardState {
   readonly paint?: readonly PaintMark[];
   readonly nextSerial: number;
 }
+
+export type YardGameState = Omit<YardState, 'world'> & { readonly bodyIds: YardPhysicsWorldState['bodyIds'] };
 
 export const PLAYER_SPAWN_POINTS: readonly Vec3[] = [
   [-3, 0.2, 10],
