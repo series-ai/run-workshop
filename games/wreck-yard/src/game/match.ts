@@ -13,7 +13,7 @@ import {
   NEUTRAL_INPUT,
   type YardInput,
 } from "../sim/input";
-import { MAX_PLAYERS, TICK_RATE } from "../sim/constants";
+import { MAX_PLAYERS } from "../sim/constants";
 import { createYardRuntime } from "../sim/session";
 import { yardRoomOptions, YARD_INPUT_OWNERSHIP } from "../sim/session-config";
 import type { YardGameState, YardState } from "../sim/state";
@@ -215,6 +215,7 @@ export class MatchController {
         return this.input;
       },
       presentation: { project: projectYard, interpolate: interpolateYard },
+      retainConfirmedPresentation: false,
       maxOfflineStepsPerUpdate: 2,
       pacing: { targetLeadTicks: 2, maxStepsPerPump: 2 },
       inputDelay: { minTicks: 1, maxTicks: 3 },
@@ -300,7 +301,8 @@ export class MatchController {
         case "join": return this.deps.joinRoomTransport(request.code);
       }
     };
-    return { mode: "networked", connect, checksumMode: "interval", checksumIntervalFrames: TICK_RATE };
+    // The room still requests confirmed checksums on its own cadence.
+    return { mode: "networked", connect, checksumMode: "events-only" };
   }
 
   /**

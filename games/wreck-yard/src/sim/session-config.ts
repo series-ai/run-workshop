@@ -31,5 +31,5 @@ export function yardSessionMetadata(playerCount: number) {
 }
 
 export function yardRoomOptions(playerCount: number) {
-  return { ...yardSessionMetadata(playerCount), maxPlayers: playerCount } satisfies Required<SyncplayRoomOptions>;
+  return { ...yardSessionMetadata(playerCount), maxPlayers: playerCount } satisfies SyncplayRoomOptions;
 }
