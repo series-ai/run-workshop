@@ -3,134 +3,1115 @@
     "id": "alderwick-exchange",
     "title": "Alderwick Parcel Exchange",
     "width": 66,
-    "depth": 30,
-    "view": [0.55, 0.83, 1],
+    "depth": 36,
+    "view": [
+      0.55,
+      0.83,
+      1
+    ],
     "props": [
-      {"id": "prop_ww2_env_field_margin", "position": [-30, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-30, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [-30, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [-30, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [-30, 0, 12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-24, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-24, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [-24, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [-24, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [-24, 0, 12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-18, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-18, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [-18, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [-18, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [-18, 0, 12]},
-      {"id": "prop_ww2_env_road_bend", "position": [-12, 0, -12], "rotationY": -1.5707963267948966},
-      {"id": "prop_ww2_env_road_lane", "position": [-12, 0, -6]},
-      {"id": "prop_ww2_env_road_cross", "position": [-12, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [-12, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [-12, 0, 12]},
-      {"id": "prop_ww2_env_road_lane", "position": [-6, 0, -12], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_gravel_yard", "position": [-6, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [-6, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [-6, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [-6, 0, 12]},
-      {"id": "prop_ww2_env_road_lane", "position": [0, 0, -12], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_gravel_yard", "position": [0, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [0, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [0, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [0, 0, 12]},
-      {"id": "prop_ww2_env_road_bend", "position": [6, 0, -12], "rotationY": 3.141592653589793},
-      {"id": "prop_ww2_env_road_lane", "position": [6, 0, -6]},
-      {"id": "prop_ww2_env_road_cross", "position": [6, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_gravel_yard", "position": [6, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [6, 0, 12]},
-      {"id": "prop_ww2_env_field_margin", "position": [12, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [12, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [12, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [12, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [12, 0, 12]},
-      {"id": "prop_ww2_env_rail_weigh", "position": [18, 0, -12]},
-      {"id": "prop_ww2_env_rail_plain", "position": [18, 0, -6]},
-      {"id": "prop_ww2_env_rail_crossing", "position": [18, 0, 0]},
-      {"id": "prop_ww2_env_rail_goods", "position": [18, 0, 6]},
-      {"id": "prop_ww2_env_rail_stop", "position": [18, 0, 12]},
-      {"id": "prop_ww2_env_field_margin", "position": [24, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [24, 0, -6]},
-      {"id": "prop_ww2_env_road_cross", "position": [24, 0, 0]},
-      {"id": "prop_ww2_env_platform_ramp", "position": [24, 0, 6]},
-      {"id": "prop_ww2_env_platform_canopy", "position": [24, 0, 12]},
-      {"id": "prop_ww2_env_field_margin", "position": [30, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [30, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [30, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [30, 0, 6]},
-      {"id": "prop_ww2_env_platform_apron", "position": [30, 0, 12]},
-      {"id": "prop_ww2_env_farm_hayloft", "position": [-29, 0.24, -8]},
-      {"id": "prop_ww2_env_farm_byre", "position": [-22, 0.24, 8], "rotationY": 3.141592653589793},
-      {"id": "prop_ww2_env_farm_ruin", "position": [-18, 0.24, -10]},
-      {"id": "prop_ww2_env_clock_hall", "position": [-6, 0.24, -6]},
-      {"id": "prop_ww2_env_corner_grocer", "position": [0, 0.24, -6]},
-      {"id": "prop_ww2_env_town_flats", "position": [-8, 0.24, 6], "rotationY": 3.141592653589793},
-      {"id": "prop_ww2_env_town_shop", "position": [-2, 0.24, 6], "rotationY": 3.141592653589793},
-      {"id": "prop_ww2_env_open_bindery", "position": [6, 0.24, 7], "rotationY": 3.141592653589793},
-      {"id": "prop_ww2_env_town_flats", "position": [12, 0.24, -6]},
-      {"id": "prop_ww2_env_farm_byre", "position": [29, 0.24, -10], "rotationY": -1.5707963267948966},
-      {"id": "prop_ww2_env_pear_tree", "position": [-31, 0.24, 6]},
-      {"id": "prop_ww2_env_pear_tree", "position": [-28, 0.24, 10]},
-      {"id": "prop_ww2_env_pear_tree", "position": [-31, 0.24, 13]},
-      {"id": "prop_ww2_env_pear_tree", "position": [-25, 0.24, 12]},
-      {"id": "prop_ww2_env_pear_tree", "position": [-25, 0.24, -4]},
-      {"id": "prop_pollard_willow", "position": [-15, 0.24, 11]},
-      {"id": "prop_pollard_willow", "position": [12, 0.24, 12]},
-      {"id": "prop_pollard_willow", "position": [14, 0.24, 8]},
-      {"id": "prop_pollard_willow", "position": [30, 0.24, -3]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-30, 0.24, 3.5]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-27, 0.24, 3.5]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-19, 0.24, 4]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-16, 0.24, 4]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-25, 0.24, -12]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-22, 0.24, -12]},
-      {"id": "prop_orchard_gate", "position": [-23, 0.24, 3.5]},
-      {"id": "prop_milk_churns", "position": [-20, 0.24, 5.3]},
-      {"id": "prop_goods_trailer", "position": [-28, 0.24, -4.5], "rotationY": 1.5707963267948966},
-      {"id": "prop_post_van", "position": [10, 0.24, -12.8], "rotationY": 1.5707963267948966},
-      {"id": "prop_fingerpost", "position": [-13.5, 0.24, 2]},
-      {"id": "prop_sack_barrow", "position": [14, 0.24, -3.2]},
-      {"id": "prop_telegraph_pole", "position": [15, 0.24, -10]},
-      {"id": "prop_telegraph_pole", "position": [15, 0.24, 9]},
-      {"id": "prop_waiting_bench", "position": [24, 0.98, 14]},
-      {"id": "prop_depot_clock", "position": [26, 0.98, 10.5]},
-      {"id": "prop_parcel_sorter", "position": [26, 0.98, 13], "rotationY": -1.5707963267948966},
-      {"id": "prop_station_luggage", "position": [22.4, 0.98, 12.5], "rotationY": 1.5707963267948966},
-      {"id": "prop_postal_sacks", "position": [29, 0.98, 11.5]},
-      {"id": "prop_crate_pallet", "position": [30.5, 0.98, 13]},
-      {"id": "prop_ww2_env_fruit_cases", "position": [-22, 0.24, -5]}
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -30,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -30,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          -30,
+          0,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -30,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -30,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -24,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -24,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          -24,
+          0,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -24,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -24,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -18,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -18,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          -18,
+          0,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -18,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -18,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_bend",
+        "position": [
+          -12,
+          0,
+          -12
+        ],
+        "rotationY": -1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          -12,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_cross",
+        "position": [
+          -12,
+          0,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -12,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -12,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          -6,
+          0,
+          -12
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          -6,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          -6,
+          0,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -6,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -6,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          0,
+          0,
+          -12
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          0,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          0,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_bend",
+        "position": [
+          6,
+          0,
+          -12
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          6,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_cross",
+        "position": [
+          6,
+          0,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          6,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          12,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          12,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          12,
+          0,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          12,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          12,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_rail_weigh",
+        "position": [
+          18,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_rail_plain",
+        "position": [
+          18,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_rail_crossing",
+        "position": [
+          18,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_rail_goods",
+        "position": [
+          18,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_rail_stop",
+        "position": [
+          18,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          24,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          24,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_cross",
+        "position": [
+          24,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_ramp",
+        "position": [
+          24,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_canopy",
+        "position": [
+          24,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          30,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          30,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          30,
+          0,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          30,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          30,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_farm_hayloft",
+        "position": [
+          -29,
+          0.24,
+          -8
+        ]
+      },
+      {
+        "id": "prop_ww2_env_farm_byre",
+        "position": [
+          -22,
+          0.24,
+          8
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_farm_ruin",
+        "position": [
+          -18,
+          0.24,
+          -10
+        ]
+      },
+      {
+        "id": "prop_ww2_env_clock_hall",
+        "position": [
+          -6,
+          0.24,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_corner_grocer",
+        "position": [
+          0,
+          0.24,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_town_flats",
+        "position": [
+          -8,
+          0.24,
+          6
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_town_shop",
+        "position": [
+          -2,
+          0.24,
+          6
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_town_flats",
+        "position": [
+          12,
+          0.24,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_farm_byre",
+        "position": [
+          29,
+          0.24,
+          -10
+        ],
+        "rotationY": -1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -31,
+          0.24,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -28,
+          0.24,
+          10
+        ]
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -31,
+          0.24,
+          13
+        ]
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -25,
+          0.24,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -25,
+          0.24,
+          -4
+        ]
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          -15,
+          0.24,
+          11
+        ]
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          12,
+          0.24,
+          12
+        ]
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          14,
+          0.24,
+          8
+        ]
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          30,
+          0.24,
+          -3
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -30,
+          0.24,
+          3.5
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -27,
+          0.24,
+          3.5
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -19,
+          0.24,
+          4
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -16,
+          0.24,
+          4
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -25,
+          0.24,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -22,
+          0.24,
+          -12
+        ]
+      },
+      {
+        "id": "prop_orchard_gate",
+        "position": [
+          -23,
+          0.24,
+          3.5
+        ]
+      },
+      {
+        "id": "prop_milk_churns",
+        "position": [
+          -20,
+          0.24,
+          5.3
+        ]
+      },
+      {
+        "id": "prop_goods_trailer",
+        "position": [
+          -28,
+          0.24,
+          -4.5
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_post_van",
+        "position": [
+          10,
+          0.24,
+          -12.8
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_fingerpost",
+        "position": [
+          -13.5,
+          0.24,
+          2
+        ]
+      },
+      {
+        "id": "prop_sack_barrow",
+        "position": [
+          14,
+          0.24,
+          -3.2
+        ]
+      },
+      {
+        "id": "prop_telegraph_pole",
+        "position": [
+          15,
+          0.24,
+          -10
+        ]
+      },
+      {
+        "id": "prop_telegraph_pole",
+        "position": [
+          15,
+          0.24,
+          9
+        ]
+      },
+      {
+        "id": "prop_waiting_bench",
+        "position": [
+          24,
+          0.98,
+          14
+        ]
+      },
+      {
+        "id": "prop_depot_clock",
+        "position": [
+          26,
+          0.98,
+          10.5
+        ]
+      },
+      {
+        "id": "prop_parcel_sorter",
+        "position": [
+          26,
+          0.98,
+          13
+        ],
+        "rotationY": -1.5707963267948966
+      },
+      {
+        "id": "prop_station_luggage",
+        "position": [
+          22.4,
+          0.98,
+          12.5
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_postal_sacks",
+        "position": [
+          29,
+          0.98,
+          11.5
+        ]
+      },
+      {
+        "id": "prop_crate_pallet",
+        "position": [
+          30.5,
+          0.98,
+          13
+        ]
+      },
+      {
+        "id": "prop_ww2_env_fruit_cases",
+        "position": [
+          -22,
+          0.24,
+          -5
+        ]
+      },
+      {
+        "id": "prop_ww2_env_deck",
+        "position": [
+          6,
+          0.24,
+          7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_deck_broken",
+        "position": [
+          6,
+          2.9000000000000004,
+          7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_opening_broken",
+        "position": [
+          6,
+          0.24,
+          5.12
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_opening_broken",
+        "position": [
+          6,
+          0.24,
+          8.879999999999999
+        ]
+      },
+      {
+        "id": "prop_ww2_env_party",
+        "position": [
+          3.11,
+          0.24,
+          7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_party_broken",
+        "position": [
+          8.89,
+          0.24,
+          7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_tile_roof_broken",
+        "position": [
+          6,
+          5.640000000000001,
+          7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_brick_spill",
+        "position": [
+          8.02,
+          0.42,
+          5.37
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_brick_spill",
+        "position": [
+          7.85,
+          0.42,
+          7.55
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_brick_spill",
+        "position": [
+          4.12,
+          0.42,
+          8.28
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_deck",
+        "position": [
+          0,
+          0.24,
+          13
+        ]
+      },
+      {
+        "id": "prop_ww2_env_deck",
+        "position": [
+          0,
+          2.9000000000000004,
+          13
+        ]
+      },
+      {
+        "id": "prop_ww2_env_opening",
+        "position": [
+          0,
+          0.24,
+          11.120000000000001
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_opening",
+        "position": [
+          0,
+          0.24,
+          14.879999999999999
+        ]
+      },
+      {
+        "id": "prop_ww2_env_party",
+        "position": [
+          -2.89,
+          0.24,
+          13
+        ]
+      },
+      {
+        "id": "prop_ww2_env_party",
+        "position": [
+          2.89,
+          0.24,
+          13
+        ]
+      },
+      {
+        "id": "prop_ww2_env_tile_roof",
+        "position": [
+          0,
+          5.640000000000001,
+          13
+        ]
+      },
+      {
+        "id": "prop_ww2_env_town_shop",
+        "position": [
+          9,
+          0.24,
+          13
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_corner_grocer",
+        "position": [
+          -6,
+          0.24,
+          13
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          0,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          6,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_clock_hall",
+        "position": [
+          5,
+          0.24,
+          18
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          0,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          6,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          12,
+          0,
+          18
+        ]
+      }
     ],
     "route": [
-      [-31, 0.24, 0],
-      [-12, 0.24, 0],
-      [6, 0.24, 0],
-      [15, 0.24, 0],
-      [15.9, 0.34, 0],
-      [20.1, 0.34, 0],
-      [21, 0.24, 0],
-      [24, 0.24, 0],
-      [24, 0.24, 3],
-      [24, 0.98, 9],
-      [24, 0.98, 12.5]
+      [
+        -31,
+        0.24,
+        0
+      ],
+      [
+        -12,
+        0.24,
+        0
+      ],
+      [
+        6,
+        0.24,
+        0
+      ],
+      [
+        15,
+        0.24,
+        0
+      ],
+      [
+        15.9,
+        0.34,
+        0
+      ],
+      [
+        20.1,
+        0.34,
+        0
+      ],
+      [
+        21,
+        0.24,
+        0
+      ],
+      [
+        24,
+        0.24,
+        0
+      ],
+      [
+        24,
+        0.24,
+        3
+      ],
+      [
+        24,
+        0.98,
+        9
+      ],
+      [
+        24,
+        0.98,
+        12.5
+      ]
     ],
     "alternateRoutes": {
       "market_square": [
-        [-12, 0.24, 0],
-        [-12, 0.24, -9],
-        [-11.2, 0.24, -11.2],
-        [-9, 0.24, -12],
-        [3, 0.24, -12],
-        [5.2, 0.24, -11.2],
-        [6, 0.24, -9],
-        [6, 0.24, 0]
+        [
+          -12,
+          0.24,
+          0
+        ],
+        [
+          -12,
+          0.24,
+          -9
+        ],
+        [
+          -11.2,
+          0.24,
+          -11.2
+        ],
+        [
+          -9,
+          0.24,
+          -12
+        ],
+        [
+          3,
+          0.24,
+          -12
+        ],
+        [
+          5.2,
+          0.24,
+          -11.2
+        ],
+        [
+          6,
+          0.24,
+          -9
+        ],
+        [
+          6,
+          0.24,
+          0
+        ]
       ],
       "bindery": [
-        [6, 0.24, 0],
-        [6, 0.24, 4.9],
-        [6, 0.34, 5.3],
-        [6, 0.34, 7.5]
+        [
+          6,
+          0.24,
+          0
+        ],
+        [
+          6,
+          0.24,
+          4.95
+        ],
+        [
+          6,
+          0.42,
+          5.15
+        ],
+        [
+          6,
+          0.42,
+          8.9
+        ],
+        [
+          6,
+          0.24,
+          9.2
+        ],
+        [
+          6,
+          0.24,
+          10.5
+        ],
+        [
+          3,
+          0.24,
+          10.5
+        ]
       ]
     }
   },
@@ -138,188 +1119,1974 @@
     "id": "terncombe-strand",
     "title": "Terncombe Strand Waiting Room",
     "width": 60,
-    "depth": 36,
-    "view": [0.56, 0.78, 1],
+    "depth": 48,
+    "view": [
+      0.56,
+      0.78,
+      1
+    ],
     "props": [
-      {"id": "prop_ww2_env_coast_chalk", "position": [-21, 0, 6]},
-      {"id": "prop_ww2_env_coast_notch", "position": [-15, 0, 6]},
-      {"id": "prop_ww2_env_coast_descent", "position": [-9, 0, 6]},
-      {"id": "prop_ww2_env_coast_dune", "position": [-3, 0, 6]},
-      {"id": "prop_ww2_env_coast_spit", "position": [3, 0, 6]},
-      {"id": "prop_ww2_env_coast_cart_cut", "position": [9, 0, 6]},
-      {"id": "prop_ww2_env_coast_beach", "position": [15, 0, 6]},
-      {"id": "prop_ww2_env_coast_cart_cut", "position": [21, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [-21, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-21, 0, -6]},
-      {"id": "prop_ww2_env_platform_apron", "position": [-21, -0.33, 0]},
-      {"id": "prop_ww2_env_platform_apron", "position": [-21, 0.65, 0]},
-      {"id": "prop_ww2_env_platform_apron", "position": [-21, 1.63, 0]},
-      {"id": "prop_ww2_env_field_margin", "position": [-21, 2.61, 0]},
-      {"id": "prop_ww2_env_field_margin", "position": [-15, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-15, 0, -6]},
-      {"id": "prop_ww2_env_platform_apron", "position": [-15, -0.33, 0]},
-      {"id": "prop_ww2_env_platform_apron", "position": [-15, 0.65, 0]},
-      {"id": "prop_ww2_env_platform_apron", "position": [-15, 1.63, 0]},
-      {"id": "prop_ww2_env_field_margin", "position": [-15, 2.61, 0]},
-      {"id": "prop_ww2_env_field_margin", "position": [-9, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-9, 0, -6]},
-      {"id": "prop_ww2_env_platform_apron", "position": [-9, -0.1, 0]},
-      {"id": "prop_ww2_env_field_margin", "position": [-9, 0.88, 0]},
-      {"id": "prop_ww2_env_field_margin", "position": [-3, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-3, 0, -6]},
-      {"id": "prop_ww2_env_platform_apron", "position": [-3, -0.1, 0]},
-      {"id": "prop_ww2_env_field_margin", "position": [-3, 0.88, 0]},
-      {"id": "prop_ww2_env_platform_apron", "position": [3, -0.08, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [3, 0.9, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [3, 0, -6]},
-      {"id": "prop_ww2_env_field_margin", "position": [3, 0, 0]},
-      {"id": "prop_ww2_env_platform_apron", "position": [9, -0.08, -12]},
-      {"id": "prop_ww2_env_road_lane", "position": [9, 0.9, -12]},
-      {"id": "prop_ww2_env_road_grade", "position": [9, 0, -6], "rotationY": 3.141592653589793},
-      {"id": "prop_ww2_env_road_layby", "position": [9, 0, 0]},
-      {"id": "prop_ww2_env_platform_apron", "position": [15, -0.08, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [15, 0.9, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [15, 0, -6]},
-      {"id": "prop_ww2_env_field_margin", "position": [15, 0, 0]},
-      {"id": "prop_ww2_env_field_margin", "position": [21, 0, -12]},
-      {"id": "prop_ww2_env_passage_bench", "position": [21, 0, -6]},
-      {"id": "prop_ww2_env_passage_covered", "position": [21, 0, 0]},
-      {"id": "prop_ww2_env_farm_hayloft", "position": [-18, 2.85, 0]},
-      {"id": "prop_ww2_env_farm_byre", "position": [-9, 0.24, -6]},
-      {"id": "prop_ww2_env_town_shop", "position": [3, 1.14, -12], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_farm_ruin", "position": [-20, 0.24, -11]},
-      {"id": "prop_ww2_env_town_flats", "position": [15, 1.14, -12], "rotationY": -1.5707963267948966},
-      {"id": "prop_pollard_willow", "position": [-21, 2.85, 2]},
-      {"id": "prop_pollard_willow", "position": [-13, 2.85, -1]},
-      {"id": "prop_pollard_willow", "position": [-5, 1.12, 0.5]},
-      {"id": "prop_pollard_willow", "position": [-14, 0.24, -8]},
-      {"id": "prop_pollard_willow", "position": [-2, 0.24, -8]},
-      {"id": "prop_pollard_willow", "position": [1, 1.14, -10]},
-      {"id": "prop_pollard_willow", "position": [17, 1.14, -9.8]},
-      {"id": "prop_pollard_willow", "position": [15, 0.24, 1]},
-      {"id": "prop_fingerpost", "position": [10.8, 0.24, 0.5], "rotationY": 1.5707963267948966},
-      {"id": "prop_milk_churns", "position": [5, 1.14, -14.3]},
-      {"id": "prop_rural_wall", "position": [-9, 1.12, 2]},
-      {"id": "prop_rural_wall", "position": [-6, 1.12, 2]},
-      {"id": "prop_goods_trailer", "position": [1, 0.24, -6], "rotationY": 1.5707963267948966},
-      {"id": "prop_station_luggage", "position": [21.76, 0.264, -4.15], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_chalk_return", "position": [-27, 0, 6]},
-      {"id": "prop_ww2_env_wet_sand", "position": [-27, 0, 12]},
-      {"id": "prop_ww2_env_inlet_water", "position": [-27, 0, 18]},
-      {"id": "prop_ww2_env_wet_sand", "position": [-21, 0, 12]},
-      {"id": "prop_ww2_env_inlet_water", "position": [-21, 0, 18]},
-      {"id": "prop_ww2_env_wet_sand", "position": [-15, 0, 12]},
-      {"id": "prop_ww2_env_inlet_water", "position": [-15, 0, 18]},
-      {"id": "prop_ww2_env_wet_sand", "position": [-9, 0, 12]},
-      {"id": "prop_ww2_env_inlet_water", "position": [-9, 0, 18]},
-      {"id": "prop_ww2_env_wet_sand", "position": [-3, 0, 12]},
-      {"id": "prop_ww2_env_inlet_water", "position": [-3, 0, 18]},
-      {"id": "prop_ww2_env_wet_sand", "position": [3, 0, 12]},
-      {"id": "prop_ww2_env_inlet_water", "position": [3, 0, 18]},
-      {"id": "prop_ww2_env_wet_sand", "position": [9, 0, 12]},
-      {"id": "prop_ww2_env_inlet_water", "position": [9, 0, 18]},
-      {"id": "prop_ww2_env_wet_sand", "position": [15, 0, 12]},
-      {"id": "prop_ww2_env_inlet_water", "position": [15, 0, 18]},
-      {"id": "prop_ww2_env_wet_sand", "position": [21, 0, 12]},
-      {"id": "prop_ww2_env_inlet_water", "position": [21, 0, 18]},
-      {"id": "prop_ww2_env_inlet_water", "position": [-33, 0, 18]},
-      {"id": "prop_ww2_env_inlet_water", "position": [-33, 0, 12]},
-      {"id": "prop_ww2_env_far_headland", "position": [-28, 0.02, 16], "rotationY": -0.25},
-      {"id": "prop_ww2_env_orchard_rail", "position": [17, 0.24, -3.9], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_orchard_rail", "position": [17, 0.24, -6.9], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_strand_porch", "position": [21, 0.22, 3.67]},
-      {"id": "prop_ww2_env_canvas_hall", "position": [-8, 0.24, -12], "rotationY": 1.5707963267948966}
+      {
+        "id": "prop_ww2_env_coast_chalk",
+        "position": [
+          -21,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_coast_notch",
+        "position": [
+          -15,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_coast_descent",
+        "position": [
+          -9,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_coast_dune",
+        "position": [
+          -3,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_coast_spit",
+        "position": [
+          3,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_coast_cart_cut",
+        "position": [
+          9,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_coast_beach",
+        "position": [
+          15,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_coast_cart_cut",
+        "position": [
+          21,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -21,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -21,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          -21,
+          -0.33,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          -21,
+          0.65,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          -21,
+          1.63,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -21,
+          2.61,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -15,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -15,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          -15,
+          -0.33,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          -15,
+          0.65,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          -15,
+          1.63,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -15,
+          2.61,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -9,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -9,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          -9,
+          -0.1,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -9,
+          0.88,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -3,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -3,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          -3,
+          -0.1,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -3,
+          0.88,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          3,
+          -0.08,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          3,
+          0.9,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          3,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          3,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          9,
+          -0.08,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          9,
+          0.9,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_layby",
+        "position": [
+          9,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_platform_apron",
+        "position": [
+          15,
+          -0.08,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          15,
+          0.9,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          15,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          15,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          21,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_passage_bench",
+        "position": [
+          21,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_farm_hayloft",
+        "position": [
+          -18,
+          2.85,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_farm_byre",
+        "position": [
+          -9,
+          0.24,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_town_shop",
+        "position": [
+          3,
+          1.14,
+          -12
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_farm_ruin",
+        "position": [
+          -20,
+          0.24,
+          -11
+        ]
+      },
+      {
+        "id": "prop_ww2_env_town_flats",
+        "position": [
+          15,
+          1.14,
+          -12
+        ],
+        "rotationY": -1.5707963267948966
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          -21,
+          2.85,
+          2
+        ]
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          -13,
+          2.85,
+          -1
+        ]
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          -5,
+          1.12,
+          0.5
+        ]
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          -14,
+          0.24,
+          -8
+        ]
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          -2,
+          0.24,
+          -8
+        ]
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          1,
+          1.14,
+          -10
+        ]
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          17,
+          1.14,
+          -9.8
+        ]
+      },
+      {
+        "id": "prop_pollard_willow",
+        "position": [
+          15,
+          0.24,
+          1
+        ]
+      },
+      {
+        "id": "prop_fingerpost",
+        "position": [
+          10.8,
+          0.24,
+          0.5
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_milk_churns",
+        "position": [
+          5,
+          1.14,
+          -14.3
+        ]
+      },
+      {
+        "id": "prop_rural_wall",
+        "position": [
+          -9,
+          1.12,
+          2
+        ]
+      },
+      {
+        "id": "prop_rural_wall",
+        "position": [
+          -6,
+          1.12,
+          2
+        ]
+      },
+      {
+        "id": "prop_goods_trailer",
+        "position": [
+          1,
+          0.24,
+          -6
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_station_luggage",
+        "position": [
+          21.76,
+          0.264,
+          -4.15
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_chalk_return",
+        "position": [
+          -27,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_wet_sand",
+        "position": [
+          -27,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_wet_sand",
+        "position": [
+          -21,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_wet_sand",
+        "position": [
+          -15,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_wet_sand",
+        "position": [
+          -9,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_wet_sand",
+        "position": [
+          -3,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_wet_sand",
+        "position": [
+          3,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_wet_sand",
+        "position": [
+          9,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_wet_sand",
+        "position": [
+          15,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_wet_sand",
+        "position": [
+          21,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_inlet_water",
+        "position": [
+          -33,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_inlet_water",
+        "position": [
+          -33,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_far_headland",
+        "position": [
+          -28,
+          0.02,
+          16
+        ],
+        "rotationY": -0.25
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          17,
+          0.24,
+          -3.9
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          17,
+          0.24,
+          -6.9
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_canvas_hall",
+        "position": [
+          -8,
+          0.24,
+          -12
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_gallery_entry",
+        "position": [
+          21,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_strand_porch",
+        "position": [
+          21,
+          0.18,
+          4.1
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gallery_grade",
+        "position": [
+          9,
+          0,
+          -6
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_strand_reef",
+        "position": [
+          -27,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_inlet_water",
+        "position": [
+          -27,
+          0,
+          24
+        ]
+      },
+      {
+        "id": "prop_ww2_env_strand_reef",
+        "position": [
+          -21,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_inlet_water",
+        "position": [
+          -21,
+          0,
+          24
+        ]
+      },
+      {
+        "id": "prop_ww2_env_strand_shingle",
+        "position": [
+          -15,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_inlet_water",
+        "position": [
+          -15,
+          0,
+          24
+        ]
+      },
+      {
+        "id": "prop_ww2_env_strand_reef",
+        "position": [
+          -9,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_inlet_water",
+        "position": [
+          -9,
+          0,
+          24
+        ]
+      },
+      {
+        "id": "prop_ww2_env_strand_shingle",
+        "position": [
+          -3,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_inlet_water",
+        "position": [
+          -3,
+          0,
+          24
+        ]
+      },
+      {
+        "id": "prop_ww2_env_strand_shingle",
+        "position": [
+          3,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_inlet_water",
+        "position": [
+          3,
+          0,
+          24
+        ]
+      },
+      {
+        "id": "prop_ww2_env_strand_shingle",
+        "position": [
+          9,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_inlet_water",
+        "position": [
+          9,
+          0,
+          24
+        ]
+      },
+      {
+        "id": "prop_ww2_env_strand_reef",
+        "position": [
+          15,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_inlet_water",
+        "position": [
+          15,
+          0,
+          24
+        ]
+      },
+      {
+        "id": "prop_ww2_env_strand_shingle",
+        "position": [
+          21,
+          0,
+          18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_inlet_water",
+        "position": [
+          21,
+          0,
+          24
+        ]
+      },
+      {
+        "id": "prop_ww2_env_float_rack",
+        "position": [
+          -4,
+          0.25,
+          8.9
+        ],
+        "rotationY": 0.12
+      },
+      {
+        "id": "prop_ww2_env_float_rack",
+        "position": [
+          1,
+          0.25,
+          8.8
+        ],
+        "rotationY": 0.12
+      },
+      {
+        "id": "prop_ww2_env_float_rack",
+        "position": [
+          16,
+          0.25,
+          7.05
+        ],
+        "rotationY": 0.12
+      },
+      {
+        "id": "prop_ww2_env_wind_cone",
+        "position": [
+          2,
+          0.38,
+          7.0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_shore_skiff",
+        "position": [
+          6,
+          0.14,
+          10.4
+        ],
+        "rotationY": 1.24
+      },
+      {
+        "id": "prop_ww2_env_shore_skiff",
+        "position": [
+          -8,
+          0.14,
+          10.7
+        ],
+        "rotationY": -1.17
+      }
     ],
     "route": [
-      [9, 1.14, -14],
-      [9, 1.14, -9],
-      [9, 0.24, -3],
-      [9, 0.24, 3],
-      [9, 0.17, 8.3],
-      [21, 0.17, 8.3],
-      [21, 0.24, 3],
-      [21, 0.264, -6.3]
+      [
+        9,
+        1.14,
+        -14
+      ],
+      [
+        9,
+        1.14,
+        -9
+      ],
+      [
+        9,
+        0.24,
+        -3
+      ],
+      [
+        9,
+        0.24,
+        3
+      ],
+      [
+        9,
+        0.17,
+        8.3
+      ],
+      [
+        21,
+        0.17,
+        8.3
+      ],
+      [
+        21,
+        0.24,
+        3
+      ],
+      [
+        21,
+        0.264,
+        -6.3
+      ]
     ]
   },
   {
     "id": "bramley-parcel-yard",
-    "routeEndTargets": {"main": [-13.2, 1.08, -1.95]},
+    "routeEndTargets": {"main": [-12.24, 2.04, -2.12]},
     "title": "Bramley Orchard Parcel Yard",
     "width": 42,
     "depth": 30,
-    "view": [0.55, 0.83, 1],
+    "view": [
+      0.55,
+      0.83,
+      1
+    ],
     "props": [
-      {"id": "prop_ww2_env_field_margin", "position": [-18, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-18, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [-18, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [-18, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [-18, 0, 12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-12, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-12, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [-12, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [-12, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [-12, 0, 12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-6, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [-6, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [-6, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [-6, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [-6, 0, 12]},
-      {"id": "prop_ww2_env_field_margin", "position": [0, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [0, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [0, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [0, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [0, 0, 12]},
-      {"id": "prop_ww2_env_field_margin", "position": [6, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [6, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [6, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [6, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [6, 0, 12]},
-      {"id": "prop_ww2_env_field_margin", "position": [12, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [12, 0, -6]},
-      {"id": "prop_ww2_env_road_cross", "position": [12, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_road_lane", "position": [12, 0, 6]},
-      {"id": "prop_ww2_env_road_lane", "position": [12, 0, 12]},
-      {"id": "prop_ww2_env_field_margin", "position": [18, 0, -12]},
-      {"id": "prop_ww2_env_field_margin", "position": [18, 0, -6]},
-      {"id": "prop_ww2_env_road_lane", "position": [18, 0, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_field_margin", "position": [18, 0, 6]},
-      {"id": "prop_ww2_env_field_margin", "position": [18, 0, 12]},
-      {"id": "prop_ww2_env_fruit_barn", "position": [-12, 0.24, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_parcel_gallery", "position": [-6, 0.24, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_parcel_gallery", "position": [0, 0.24, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_canvas_hall", "position": [6, 0.24, 0], "rotationY": 1.5707963267948966},
-      {"id": "prop_ww2_env_farm_hayloft", "position": [-13, 0.24, -10]},
-      {"id": "prop_ww2_env_farm_byre", "position": [0, 0.24, -10]},
-      {"id": "prop_ww2_env_pear_tree", "position": [-16, 0.24, 6], "rotationY": -3.0},
-      {"id": "prop_ww2_env_pear_tree", "position": [-16, 0.24, 12], "rotationY": -1.2},
-      {"id": "prop_ww2_env_pear_tree", "position": [-10, 0.24, 6], "rotationY": -1.2},
-      {"id": "prop_ww2_env_pear_tree", "position": [-10, 0.24, 12], "rotationY": 0.6},
-      {"id": "prop_ww2_env_pear_tree", "position": [-4, 0.24, 6], "rotationY": 0.6},
-      {"id": "prop_ww2_env_pear_tree", "position": [-4, 0.24, 12], "rotationY": 2.4},
-      {"id": "prop_ww2_env_pear_tree", "position": [2, 0.24, 6], "rotationY": 2.4},
-      {"id": "prop_ww2_env_pear_tree", "position": [2, 0.24, 12], "rotationY": 4.2},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-17, 0.24, 3.7]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-14, 0.24, 3.7]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-11, 0.24, 3.7]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-8, 0.24, 3.7]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-5, 0.24, 3.7]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [-2, 0.24, 3.7]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [1, 0.24, 3.7]},
-      {"id": "prop_ww2_env_orchard_rail", "position": [4, 0.24, 3.7]},
-      {"id": "prop_ww2_env_pear_tree", "position": [6, 0.24, -7], "rotationY": 0.7},
-      {"id": "prop_ww2_env_pear_tree", "position": [16, 0.24, -8], "rotationY": 0.7},
-      {"id": "prop_ww2_env_pear_tree", "position": [18, 0.24, 6], "rotationY": 0.7},
-      {"id": "prop_ww2_env_pear_tree", "position": [-18, 0.24, -6], "rotationY": 0.7},
-      {"id": "prop_ww2_env_fruit_cases", "position": [-13, 0.24, -1.95]},
-      {"id": "prop_ww2_env_fruit_cases", "position": [-13, 0.24, 1.96]},
-      {"id": "prop_ww2_env_fruit_cases", "position": [6, 0.24, -1.27]},
-      {"id": "prop_ww2_env_fruit_cases", "position": [8, 0.24, -1.28]},
-      {"id": "prop_ww2_env_fruit_cases", "position": [-12, 0.24, -7.1]}
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -18,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -18,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -18,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -18,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -12,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -12,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -12,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -12,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -6,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -6,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -6,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -6,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          0,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          0,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          0,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          0,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          6,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          6,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          6,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          6,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          12,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          12,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_cross",
+        "position": [
+          12,
+          0,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          12,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_road_lane",
+        "position": [
+          12,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          18,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          18,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          18,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          18,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_fruit_barn",
+        "position": [
+          -12,
+          0.24,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_parcel_gallery",
+        "position": [
+          -6,
+          0.24,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_parcel_gallery",
+        "position": [
+          0,
+          0.24,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_canvas_hall",
+        "position": [
+          6,
+          0.24,
+          0
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_farm_hayloft",
+        "position": [
+          -13,
+          0.24,
+          -10
+        ]
+      },
+      {
+        "id": "prop_ww2_env_farm_byre",
+        "position": [
+          0,
+          0.24,
+          -10
+        ]
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -16,
+          0.24,
+          6
+        ],
+        "rotationY": -3.0
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -16,
+          0.24,
+          12
+        ],
+        "rotationY": -1.2
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -10,
+          0.24,
+          6
+        ],
+        "rotationY": -1.2
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -10,
+          0.24,
+          12
+        ],
+        "rotationY": 0.6
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -4,
+          0.24,
+          6
+        ],
+        "rotationY": 0.6
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -4,
+          0.24,
+          12
+        ],
+        "rotationY": 2.4
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          2,
+          0.24,
+          6
+        ],
+        "rotationY": 2.4
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          2,
+          0.24,
+          12
+        ],
+        "rotationY": 4.2
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -17,
+          0.24,
+          3.7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -14,
+          0.24,
+          3.7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -11,
+          0.24,
+          3.7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -8,
+          0.24,
+          3.7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -5,
+          0.24,
+          3.7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -2,
+          0.24,
+          3.7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          1,
+          0.24,
+          3.7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          4,
+          0.24,
+          3.7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          6,
+          0.24,
+          -7
+        ],
+        "rotationY": 0.7
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          16,
+          0.24,
+          -8
+        ],
+        "rotationY": 0.7
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          18,
+          0.24,
+          6
+        ],
+        "rotationY": 0.7
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -18,
+          0.24,
+          -6
+        ],
+        "rotationY": 0.7
+      },
+      {
+        "id": "prop_ww2_env_fruit_cases",
+        "position": [
+          -13,
+          0.24,
+          1.96
+        ]
+      },
+      {
+        "id": "prop_ww2_env_fruit_cases",
+        "position": [
+          6,
+          0.24,
+          -1.27
+        ]
+      },
+      {
+        "id": "prop_ww2_env_fruit_cases",
+        "position": [
+          8,
+          0.24,
+          -1.28
+        ]
+      },
+      {
+        "id": "prop_ww2_env_fruit_cases",
+        "position": [
+          -12,
+          0.24,
+          -7.1
+        ]
+      },
+      {
+        "id": "prop_ww2_env_fruit_scale",
+        "position": [
+          -12.8,
+          0.24,
+          -1.94
+        ]
+      },
+      {
+        "id": "prop_ww2_env_fruit_scale",
+        "position": [
+          3.8,
+          0.24,
+          -1.1
+        ]
+      },
+      {
+        "id": "prop_ww2_env_rest_bay",
+        "position": [
+          12,
+          0.24,
+          -9
+        ]
+      },
+      {
+        "id": "prop_ww2_env_fruit_cases",
+        "position": [
+          -7,
+          0.24,
+          -7
+        ]
+      },
+      {
+        "id": "prop_ww2_env_canvas_hall",
+        "position": [
+          -7,
+          0.24,
+          -9
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          -18,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          -12,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          -6,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          6,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          18,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_goods_trailer",
+        "position": [
+          -4.0,
+          0.24,
+          -5.1
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_sack_barrow",
+        "position": [
+          -6.2,
+          0.24,
+          -5.9
+        ]
+      }
     ],
     "route": [
-      [12, 0.24, 14],
-      [12, 0.24, 0],
-      [-12.8, 0.24, 0]
-    ]
+      [
+        12,
+        0.24,
+        14
+      ],
+      [
+        12,
+        0.24,
+        0
+      ],
+      [
+        -11.65,
+        0.24,
+        0.34
+      ]
+    ],
+    "alternateRoutes": {
+      "loading_yard": [
+        [
+          12,
+          0.24,
+          0
+        ],
+        [
+          12,
+          0.24,
+          -4
+        ],
+        [
+          7,
+          0.24,
+          -4
+        ],
+        [
+          1,
+          0.24,
+          -4
+        ],
+        [
+          -3,
+          0.24,
+          -3.4
+        ],
+        [
+          -6,
+          0.24,
+          -4
+        ]
+      ]
+    }
+  },
+  {
+    "id": "ashfold-mail-field",
+    "title": "Ashfold Air Mail Shed",
+    "width": 36,
+    "depth": 30,
+    "view": [
+      0.56,
+      0.72,
+      1
+    ],
+    "props": [
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -12,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -12,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -12,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -12,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          -12,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          -6,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          -6,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          -6,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          -6,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          -6,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          0,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          0,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          0,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          6,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          6,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gravel_yard",
+        "position": [
+          6,
+          0.9,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          12,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          12,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          12,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          12,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_field_margin",
+        "position": [
+          12,
+          0,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gallery_entry",
+        "position": [
+          0,
+          0,
+          -6
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_gallery_turn",
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_gallery_turn",
+        "position": [
+          6,
+          0,
+          0
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_gallery_grade",
+        "position": [
+          6,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_rest_bay",
+        "position": [
+          6,
+          1.14,
+          12
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_airfield_hangar",
+        "position": [
+          -9,
+          0.24,
+          -5
+        ],
+        "rotationY": 0
+      },
+      {
+        "id": "prop_ww2_env_fruit_cases",
+        "position": [
+          -11,
+          0.24,
+          0.4
+        ]
+      },
+      {
+        "id": "prop_ww2_env_farm_byre",
+        "position": [
+          -8,
+          0.24,
+          9
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -13,
+          0.24,
+          10
+        ]
+      },
+      {
+        "id": "prop_ww2_env_float_rack",
+        "position": [
+          13,
+          0.24,
+          -6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_fruit_scale",
+        "position": [
+          -11,
+          0.24,
+          -5.9
+        ]
+      },
+      {
+        "id": "prop_ww2_env_wind_cone",
+        "position": [
+          -4,
+          0.24,
+          5.4
+        ]
+      },
+      {
+        "id": "prop_ww2_env_fruit_cases",
+        "position": [
+          -10,
+          0.24,
+          -3.8
+        ]
+      },
+      {
+        "id": "prop_ww2_env_fruit_cases",
+        "position": [
+          -11,
+          0.24,
+          -3.8
+        ]
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -11,
+          0.24,
+          12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          -13,
+          0.24,
+          6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          13,
+          0.24,
+          8
+        ]
+      },
+      {
+        "id": "prop_ww2_env_pear_tree",
+        "position": [
+          12,
+          0.24,
+          -10
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -13,
+          0.24,
+          12.6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -10,
+          0.24,
+          12.6
+        ]
+      },
+      {
+        "id": "prop_ww2_env_orchard_rail",
+        "position": [
+          -7,
+          0.24,
+          12.6
+        ]
+      }
+    ],
+    "route": [
+      [
+        0,
+        0.24,
+        -7
+      ],
+      [
+        0,
+        0.24,
+        0
+      ],
+      [
+        6,
+        0.24,
+        0
+      ],
+      [
+        6,
+        0.24,
+        3
+      ],
+      [
+        6,
+        1.14,
+        9
+      ],
+      [
+        6,
+        1.14,
+        11.8
+      ]
+    ],
+    "alternateRoutes": {
+      "mail_shed": [
+        [
+          0,
+          0.24,
+          -7
+        ],
+        [
+          0,
+          0.24,
+          -10.5
+        ],
+        [
+          -3.1,
+          0.24,
+          -10.5
+        ],
+        [
+          -3.1,
+          0.24,
+          2
+        ],
+        [
+          -9,
+          0.24,
+          2
+        ],
+        [
+          -9,
+          0.24,
+          -2.5
+        ]
+      ]
+    }
   }
 ]
