@@ -26,6 +26,8 @@ export function ContextStageTab({ catalogs, index }: { catalogs: PackCatalog[]; 
   const kitLayouts = packCatalog?.constructionKit?.layouts
   const kitLayout = kitLayouts?.find(({ id }) => id === layoutId)
   const route = cursor && kitLayout && (cursor.name ? kitLayout.alternateRoutes?.[cursor.name] : kitLayout.route)
+  const endTargets = kitLayout?.routeEndTargets
+  const endTarget = cursor?.name ? endTargets?.alternates?.[cursor.name] : endTargets?.main
   const showCloseView = closeView && activeContext !== 'all' && !kitLayout
   const style = {
     '--stage-glow': look.glow,
@@ -86,7 +88,7 @@ export function ContextStageTab({ catalogs, index }: { catalogs: PackCatalog[]; 
               </div>
             </Html>
           }>
-            <MultiContextStage catalogs={catalogs} index={index} activeContext={activeContext} shadowMode={shadowMode} reset={reset} closeView={showCloseView} kitLayout={kitLayout} showRoofs={showRoofs} preview={cursor && route ? routeView(route, cursor.stop) : undefined} />
+            <MultiContextStage catalogs={catalogs} index={index} activeContext={activeContext} shadowMode={shadowMode} reset={reset} closeView={showCloseView} kitLayout={kitLayout} showRoofs={showRoofs} preview={cursor && route ? routeView(route, cursor.stop, endTarget) : undefined} />
           </Suspense>
         </Canvas>
       </div>

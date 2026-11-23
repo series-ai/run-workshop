@@ -1,6 +1,7 @@
 [
   {
     "id": "bellwater_cut",
+    "routeEndTargets": {"alternates": {"upper_apartment": [-20.55, 4.1, 11.95]}},
     "title": "Bellwater Repair Quay",
     "width": 52,
     "depth": 28,
@@ -3947,6 +3948,7 @@
   },
   {
     "id": "lantern_steps",
+    "routeEndTargets": {"alternates": {"upper_office": [8.65, 4.12, 16.7]}},
     "title": "Lantern Steps Flower Market",
     "width": 36,
     "depth": 36,

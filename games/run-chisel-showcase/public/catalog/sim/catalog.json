@@ -15393,6 +15393,15 @@
             ]
           ]
         },
+        "routeEndTargets": {
+          "alternates": {
+            "upper_apartment": [
+              -20.55,
+              4.1,
+              11.95
+            ]
+          }
+        },
         "view": [
           -0.58,
           0.8,
@@ -19082,6 +19091,15 @@
               16
             ]
           ]
+        },
+        "routeEndTargets": {
+          "alternates": {
+            "upper_office": [
+              8.65,
+              4.12,
+              16.7
+            ]
+          }
         },
         "view": [
           0.72,

@@ -937,7 +937,7 @@ input[type='range'] {
   white-space: nowrap;
 }
 
-.stage-route-controls button {
+.stage-route-controls :is(button, select) {
   border-color: #69788f;
 }
 

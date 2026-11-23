@@ -243,6 +243,7 @@
   },
   {
     "id": "bramley-parcel-yard",
+    "routeEndTargets": {"main": [-13.2, 1.08, -1.95]},
     "title": "Bramley Orchard Parcel Yard",
     "width": 42,
     "depth": 30,

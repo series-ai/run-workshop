@@ -19,6 +19,10 @@ const constructionLayoutSchema = z.strictObject({
   props: z.array(placement).min(1),
   route,
   alternateRoutes: z.record(id, route).optional(),
+  routeEndTargets: z.strictObject({
+    main: point.optional(),
+    alternates: z.record(id, point).optional(),
+  }).optional(),
   view: point.refine(([x, y, z]) => y > 0 && (x !== 0 || z !== 0), 'Use an oblique camera direction above the layout'),
 })
 export type ConstructionLayout = z.infer<typeof constructionLayoutSchema>
