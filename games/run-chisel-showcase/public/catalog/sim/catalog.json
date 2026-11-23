@@ -3848,6 +3848,630 @@
       }
     },
     {
+      "id": "prop_sim_env_bridge_footing",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_bridge_footing.glb",
+      "nodeName": "prop_sim_env_bridge_footing",
+      "label": "Bridge Foundation",
+      "triangles": 24,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -1
+        ],
+        "max": [
+          2,
+          0.42,
+          1
+        ],
+        "size": [
+          4,
+          0.42,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_refuge_crossing",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_refuge_crossing.glb",
+      "nodeName": "prop_sim_env_refuge_crossing",
+      "label": "Refuge Crossing",
+      "triangles": 212,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.71,
+          1
+        ],
+        "size": [
+          2,
+          0.71,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_lock_gate",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_lock_gate.glb",
+      "nodeName": "prop_sim_env_lock_gate",
+      "label": "Mitre Lock Gate",
+      "triangles": 288,
+      "bounds": {
+        "min": [
+          -4,
+          0,
+          -0.46457
+        ],
+        "max": [
+          4,
+          1.72,
+          0.46457
+        ],
+        "size": [
+          8,
+          1.72,
+          0.92914
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_sash_bay",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_sash_bay.glb",
+      "nodeName": "prop_sim_env_sash_bay",
+      "label": "Masonry Sash Bay",
+      "triangles": 120,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.16
+        ],
+        "max": [
+          1,
+          2.8,
+          0.16
+        ],
+        "size": [
+          2,
+          2.8,
+          0.32
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_stone_portal",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_stone_portal.glb",
+      "nodeName": "prop_sim_env_stone_portal",
+      "label": "Masonry Entry",
+      "triangles": 180,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.186
+        ],
+        "max": [
+          1,
+          2.8,
+          0.186
+        ],
+        "size": [
+          2,
+          2.8,
+          0.372
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_quoin_corner",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_quoin_corner.glb",
+      "nodeName": "prop_sim_env_quoin_corner",
+      "label": "Masonry Corner",
+      "triangles": 216,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          2.8,
+          1
+        ],
+        "size": [
+          2,
+          2.8,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_parquet_floor",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_parquet_floor.glb",
+      "nodeName": "prop_sim_env_parquet_floor",
+      "label": "Parquet Floor",
+      "triangles": 204,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.158,
+          1
+        ],
+        "size": [
+          2,
+          0.158,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_curtain_bay",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_curtain_bay.glb",
+      "nodeName": "prop_sim_env_curtain_bay",
+      "label": "Curtain Wall Bay",
+      "triangles": 84,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.1
+        ],
+        "max": [
+          1,
+          2.8,
+          0.1
+        ],
+        "size": [
+          2,
+          2.8,
+          0.2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_curtain_door",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_curtain_door.glb",
+      "nodeName": "prop_sim_env_curtain_door",
+      "label": "Curtain Wall Entry",
+      "triangles": 72,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.1
+        ],
+        "max": [
+          1,
+          2.8,
+          0.1
+        ],
+        "size": [
+          2,
+          2.8,
+          0.2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_glass_return",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_glass_return.glb",
+      "nodeName": "prop_sim_env_glass_return",
+      "label": "Curtain Wall Corner",
+      "triangles": 156,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          2.8,
+          1
+        ],
+        "size": [
+          2,
+          2.8,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_access_floor",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_access_floor.glb",
+      "nodeName": "prop_sim_env_access_floor",
+      "label": "Raised Access Floor",
+      "triangles": 96,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.158,
+          1
+        ],
+        "size": [
+          2,
+          0.158,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_stone_flight",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_stone_flight.glb",
+      "nodeName": "prop_sim_env_stone_flight",
+      "label": "Stone Stair Flight",
+      "triangles": 328,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -1
+        ],
+        "max": [
+          2,
+          3.94222,
+          1
+        ],
+        "size": [
+          4,
+          3.94222,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_steel_flight",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_steel_flight.glb",
+      "nodeName": "prop_sim_env_steel_flight",
+      "label": "Steel Stair Flight",
+      "triangles": 364,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -1
+        ],
+        "max": [
+          2,
+          3.94222,
+          1
+        ],
+        "size": [
+          4,
+          3.94222,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_gallery_landing",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_gallery_landing.glb",
+      "nodeName": "prop_sim_env_gallery_landing",
+      "label": "Gallery Landing",
+      "triangles": 192,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          1.19,
+          1
+        ],
+        "size": [
+          2,
+          1.19,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_office_landing",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_office_landing.glb",
+      "nodeName": "prop_sim_env_office_landing",
+      "label": "Office Landing",
+      "triangles": 96,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          1.19,
+          1
+        ],
+        "size": [
+          2,
+          1.19,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_dispatch_station",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_dispatch_station.glb",
+      "nodeName": "prop_sim_env_dispatch_station",
+      "label": "Quay Dispatch Station",
+      "triangles": 544,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          7.82,
+          2
+        ],
+        "size": [
+          6,
+          7.82,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_crossing_signal",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_crossing_signal.glb",
+      "nodeName": "prop_sim_env_crossing_signal",
+      "label": "Crossing Signal",
+      "triangles": 208,
+      "bounds": {
+        "min": [
+          -0.18,
+          0,
+          -0.295
+        ],
+        "max": [
+          0.18,
+          3.48,
+          0.295
+        ],
+        "size": [
+          0.36,
+          3.48,
+          0.59
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_tram_shelter",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_tram_shelter.glb",
+      "nodeName": "prop_sim_env_tram_shelter",
+      "label": "Tram Shelter",
+      "triangles": 156,
+      "bounds": {
+        "min": [
+          -1.85,
+          0,
+          -0.8125
+        ],
+        "max": [
+          1.85,
+          2.59,
+          0.8125
+        ],
+        "size": [
+          3.7,
+          2.59,
+          1.625
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_ticket_validator",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_ticket_validator.glb",
+      "nodeName": "prop_sim_env_ticket_validator",
+      "label": "Ticket Validator",
+      "triangles": 64,
+      "bounds": {
+        "min": [
+          -0.2,
+          0,
+          -0.2375
+        ],
+        "max": [
+          0.2,
+          1.4,
+          0.2375
+        ],
+        "size": [
+          0.4,
+          1.4,
+          0.475
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_dispatch_desk",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_dispatch_desk.glb",
+      "nodeName": "prop_sim_env_dispatch_desk",
+      "label": "Dispatch Desk",
+      "triangles": 144,
+      "bounds": {
+        "min": [
+          -0.85,
+          0,
+          -0.42
+        ],
+        "max": [
+          0.85,
+          1.37,
+          0.42
+        ],
+        "size": [
+          1.7,
+          1.37,
+          0.84
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_fish_counter",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_fish_counter.glb",
+      "nodeName": "prop_sim_env_fish_counter",
+      "label": "Fresh Fish Counter",
+      "triangles": 240,
+      "bounds": {
+        "min": [
+          -0.9,
+          0,
+          -0.45
+        ],
+        "max": [
+          0.9,
+          1.09,
+          0.45
+        ],
+        "size": [
+          1.8,
+          1.09,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_litter_bin",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_litter_bin.glb",
+      "nodeName": "prop_sim_env_litter_bin",
+      "label": "Covered Litter Bin",
+      "triangles": 216,
+      "bounds": {
+        "min": [
+          -0.38042,
+          0,
+          -0.4
+        ],
+        "max": [
+          0.38042,
+          1.15,
+          0.4
+        ],
+        "size": [
+          0.76085,
+          1.15,
+          0.8
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_florist_buckets",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_florist_buckets.glb",
+      "nodeName": "prop_sim_env_florist_buckets",
+      "label": "Cut Flower Display",
+      "triangles": 438,
+      "bounds": {
+        "min": [
+          -0.78,
+          0,
+          -0.38
+        ],
+        "max": [
+          0.78,
+          1.16,
+          0.38
+        ],
+        "size": [
+          1.56,
+          1.16,
+          0.76
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_quay_water",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_quay_water.glb",
+      "nodeName": "prop_sim_env_quay_water",
+      "label": "Quay Water",
+      "triangles": 48,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.076,
+          1
+        ],
+        "size": [
+          2,
+          0.076,
+          2
+        ]
+      }
+    },
+    {
       "id": "prop_road_straight",
       "pack": "sim",
       "leaf": "world",
@@ -10869,36 +11493,38 @@
             "rotationY": 3.141592654
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               1
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               1
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               1,
-              -0.75,
+              -0.33,
               1
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               3,
-              -0.75,
+              -0.33,
               1
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
             "id": "prop_sim_env_lane_rise",
@@ -10934,34 +11560,36 @@
             "rotationY": 3.141592654
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               -9
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               -9
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               1,
-              -0.75,
+              -0.33,
               -9
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               3,
-              -0.75,
+              -0.33,
               -9
             ]
           },
@@ -10990,7 +11618,7 @@
             ]
           },
           {
-            "id": "prop_sim_env_tide_hall",
+            "id": "prop_sim_env_dispatch_station",
             "position": [
               23,
               0,
@@ -11043,14 +11671,6 @@
               23,
               0.128,
               -11.8
-            ]
-          },
-          {
-            "id": "prop_sim_env_exchange_tower",
-            "position": [
-              -22,
-              0.128,
-              10
             ]
           },
           {
@@ -11234,7 +11854,7 @@
             "position": [
               -4.45,
               0.158,
-              2.5
+              6.75
             ]
           },
           {
@@ -11414,31 +12034,6 @@
               0.158,
               6.8
             ]
-          },
-          {
-            "id": "prop_sim_env_sorting_cage",
-            "position": [
-              -23,
-              0.158,
-              7.7
-            ]
-          },
-          {
-            "id": "prop_sim_env_pipe_rack",
-            "position": [
-              -24,
-              0.158,
-              11
-            ]
-          },
-          {
-            "id": "prop_sim_env_alley_arch",
-            "position": [
-              -20,
-              0.158,
-              8.8
-            ],
-            "rotationY": 1.570796327
           },
           {
             "id": "prop_delivery_van",
@@ -11628,22 +12223,6 @@
               -4.45,
               0.128,
               12
-            ]
-          },
-          {
-            "id": "prop_park_tree",
-            "position": [
-              -19.5,
-              0.128,
-              11.8
-            ]
-          },
-          {
-            "id": "prop_park_tree",
-            "position": [
-              -25,
-              0.128,
-              11.8
             ]
           },
           {
@@ -12149,7 +12728,7 @@
             ]
           },
           {
-            "id": "prop_road_crosswalk",
+            "id": "prop_sim_env_refuge_crossing",
             "position": [
               -23,
               0,
@@ -12922,388 +13501,412 @@
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               -13
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               -11
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               -7
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               -5
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               -3
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               -1
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               3
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               5
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               7
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_sim_env_inspection_floor",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               9
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               11
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -3,
-              -0.75,
+              -0.33,
               13
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               -13
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               -11
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               -7
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               -5
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               -3
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               -1
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               3
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               5
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               7
             ]
           },
           {
-            "id": "prop_sim_env_inspection_floor",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               9
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
               11
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
               -1,
-              -0.75,
+              -0.33,
+              13
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
+              -13
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
+              -11
+            ]
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
+              -7
+            ]
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
+              -5
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
+              -3
+            ]
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
+              -1
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
+              3
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
+              5
+            ]
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
+              7
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
+              9
+            ]
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
+              11
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_quay_water",
+            "position": [
+              1,
+              -0.33,
               13
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               -13
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               -11
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               -7
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               -5
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               -3
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               -1
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               3
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               5
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               7
             ]
           },
           {
-            "id": "prop_sim_env_inspection_floor",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               9
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               11
             ]
           },
           {
-            "id": "prop_paving_service",
+            "id": "prop_sim_env_quay_water",
             "position": [
-              1,
-              -0.75,
+              3,
+              -0.33,
               13
-            ]
-          },
-          {
-            "id": "prop_paving_service",
-            "position": [
-              3,
-              -0.75,
-              -13
-            ]
-          },
-          {
-            "id": "prop_paving_service",
-            "position": [
-              3,
-              -0.75,
-              -11
-            ]
-          },
-          {
-            "id": "prop_paving_service",
-            "position": [
-              3,
-              -0.75,
-              -7
-            ]
-          },
-          {
-            "id": "prop_paving_service",
-            "position": [
-              3,
-              -0.75,
-              -5
-            ]
-          },
-          {
-            "id": "prop_paving_service",
-            "position": [
-              3,
-              -0.75,
-              -3
-            ]
-          },
-          {
-            "id": "prop_paving_service",
-            "position": [
-              3,
-              -0.75,
-              -1
-            ]
-          },
-          {
-            "id": "prop_paving_service",
-            "position": [
-              3,
-              -0.75,
-              3
-            ]
-          },
-          {
-            "id": "prop_paving_service",
-            "position": [
-              3,
-              -0.75,
-              5
-            ]
-          },
-          {
-            "id": "prop_paving_service",
-            "position": [
-              3,
-              -0.75,
-              7
-            ]
-          },
-          {
-            "id": "prop_sim_env_inspection_floor",
-            "position": [
-              3,
-              -0.75,
-              9
-            ]
-          },
-          {
-            "id": "prop_paving_service",
-            "position": [
-              3,
-              -0.75,
-              11
-            ]
-          },
-          {
-            "id": "prop_paving_service",
-            "position": [
-              3,
-              -0.75,
-              13
-            ]
+            ],
+            "rotationY": 3.141592653589793
           },
           {
             "id": "prop_paving_service",
@@ -14063,7 +14666,7 @@
             ]
           },
           {
-            "id": "prop_road_crosswalk",
+            "id": "prop_sim_env_refuge_crossing",
             "position": [
               23,
               0,
@@ -14215,6 +14818,418 @@
               25,
               0,
               13
+            ]
+          },
+          {
+            "id": "prop_sim_env_crossing_signal",
+            "position": [
+              -15.75,
+              0.128,
+              -7.75
+            ]
+          },
+          {
+            "id": "prop_sim_env_crossing_signal",
+            "position": [
+              -15.75,
+              0.128,
+              2.25
+            ]
+          },
+          {
+            "id": "prop_sim_env_crossing_signal",
+            "position": [
+              18.25,
+              0.128,
+              -7.75
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_crossing_signal",
+            "position": [
+              18.25,
+              0.128,
+              2.25
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -21,
+              0,
+              10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -21,
+              0,
+              12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -19,
+              0,
+              10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -19,
+              0,
+              12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -17,
+              0,
+              10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -17,
+              0,
+              12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_quoin_corner",
+            "position": [
+              -21,
+              0.158,
+              10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_quoin_corner",
+            "position": [
+              -17,
+              0.158,
+              10.5
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_sim_env_quoin_corner",
+            "position": [
+              -21,
+              0.158,
+              12.5
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_sim_env_quoin_corner",
+            "position": [
+              -17,
+              0.158,
+              12.5
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_stone_portal",
+            "position": [
+              -19,
+              0.158,
+              9.6
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_sash_bay",
+            "position": [
+              -19,
+              0.158,
+              13.4
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -21,
+              2.958,
+              10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_roof_field",
+            "position": [
+              -21,
+              5.916,
+              10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -21,
+              2.958,
+              12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_roof_scupper",
+            "position": [
+              -21,
+              5.916,
+              12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -19,
+              2.958,
+              10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_lantern_roof",
+            "position": [
+              -19,
+              5.916,
+              10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -19,
+              2.958,
+              12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_roof_scupper",
+            "position": [
+              -19,
+              5.916,
+              12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -17,
+              2.958,
+              10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_roof_field",
+            "position": [
+              -17,
+              5.916,
+              10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -17,
+              2.958,
+              12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_roof_scupper",
+            "position": [
+              -17,
+              5.916,
+              12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_quoin_corner",
+            "position": [
+              -21,
+              3.116,
+              10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_quoin_corner",
+            "position": [
+              -17,
+              3.116,
+              10.5
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_sim_env_quoin_corner",
+            "position": [
+              -21,
+              3.116,
+              12.5
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_sim_env_quoin_corner",
+            "position": [
+              -17,
+              3.116,
+              12.5
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_stone_portal",
+            "position": [
+              -19,
+              3.116,
+              9.6
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_sash_bay",
+            "position": [
+              -19,
+              3.116,
+              13.4
+            ]
+          },
+          {
+            "id": "prop_sim_env_parquet_floor",
+            "position": [
+              -25,
+              0,
+              8.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_stone_flight",
+            "position": [
+              -22,
+              0.158,
+              8.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_gallery_landing",
+            "position": [
+              -19,
+              2.958,
+              8.5
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_bridge_footing",
+            "position": [
+              -2,
+              -0.42,
+              1
+            ]
+          },
+          {
+            "id": "prop_sim_env_bridge_footing",
+            "position": [
+              2,
+              -0.42,
+              1
+            ]
+          },
+          {
+            "id": "prop_sim_env_bridge_footing",
+            "position": [
+              -2,
+              -0.42,
+              -9
+            ]
+          },
+          {
+            "id": "prop_sim_env_bridge_footing",
+            "position": [
+              2,
+              -0.42,
+              -9
+            ]
+          },
+          {
+            "id": "prop_sim_env_lock_gate",
+            "position": [
+              0,
+              -0.65,
+              7.8
+            ]
+          },
+          {
+            "id": "prop_sim_env_tram_shelter",
+            "position": [
+              21,
+              0.128,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_fish_counter",
+            "position": [
+              -24.9,
+              0.158,
+              -1.55
+            ]
+          },
+          {
+            "id": "prop_sim_env_litter_bin",
+            "position": [
+              17.95,
+              0.128,
+              8.6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ticket_validator",
+            "position": [
+              18.9,
+              0.128,
+              7.4
+            ]
+          },
+          {
+            "id": "prop_sim_env_florist_buckets",
+            "position": [
+              -21.2,
+              0.158,
+              -1.28
+            ]
+          },
+          {
+            "id": "prop_sim_env_dispatch_desk",
+            "position": [
+              21.35,
+              0.158,
+              -4.8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_cafe_chair",
+            "position": [
+              -20.45,
+              3.116,
+              12.4
+            ]
+          },
+          {
+            "id": "prop_cafe_table",
+            "position": [
+              -20.45,
+              3.116,
+              11.55
             ]
           }
         ],
@@ -14334,6 +15349,48 @@
               0.158,
               10
             ]
+          ],
+          "upper_apartment": [
+            [
+              -23,
+              0.158,
+              1
+            ],
+            [
+              -25,
+              0.158,
+              1
+            ],
+            [
+              -25,
+              0.128,
+              8.5
+            ],
+            [
+              -24.5,
+              0.158,
+              8.5
+            ],
+            [
+              -24,
+              0.158,
+              8.5
+            ],
+            [
+              -20,
+              3.116,
+              8.5
+            ],
+            [
+              -19,
+              3.116,
+              8.5
+            ],
+            [
+              -19,
+              3.116,
+              11.5
+            ]
           ]
         },
         "view": [
@@ -14391,24 +15448,6 @@
             "rotationY": 3.141592654
           },
           {
-            "id": "prop_row_flat",
-            "position": [
-              4,
-              0.128,
-              15.5
-            ],
-            "rotationY": 3.141592654
-          },
-          {
-            "id": "prop_apartment_block",
-            "position": [
-              8,
-              0.128,
-              15.5
-            ],
-            "rotationY": 3.141592654
-          },
-          {
             "id": "prop_sim_env_weavers_house",
             "position": [
               -15,
@@ -14427,7 +15466,7 @@
             "rotationY": 1.570796327
           },
           {
-            "id": "prop_sim_env_tide_hall",
+            "id": "prop_sim_env_dispatch_station",
             "position": [
               15,
               0,
@@ -15093,7 +16132,7 @@
           {
             "id": "prop_city_sedan",
             "position": [
-              5,
+              -5,
               0.07,
               11
             ],
@@ -15137,14 +16176,6 @@
               14.5,
               0.128,
               -10
-            ]
-          },
-          {
-            "id": "prop_mailbox",
-            "position": [
-              1.8,
-              0.128,
-              13.2
             ]
           },
           {
@@ -16731,7 +17762,7 @@
             ]
           },
           {
-            "id": "prop_road_crosswalk",
+            "id": "prop_sim_env_refuge_crossing",
             "position": [
               7,
               0,
@@ -16804,7 +17835,7 @@
             ]
           },
           {
-            "id": "prop_road_crosswalk",
+            "id": "prop_sim_env_refuge_crossing",
             "position": [
               7,
               0,
@@ -17546,6 +18577,364 @@
               17,
               0,
               17
+            ]
+          },
+          {
+            "id": "prop_sim_env_crossing_signal",
+            "position": [
+              -9.75,
+              0.128,
+              -9.75
+            ]
+          },
+          {
+            "id": "prop_sim_env_crossing_signal",
+            "position": [
+              -9.75,
+              0.128,
+              12.25
+            ]
+          },
+          {
+            "id": "prop_sim_env_crossing_signal",
+            "position": [
+              12.25,
+              0.128,
+              -9.75
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_crossing_signal",
+            "position": [
+              12.25,
+              0.128,
+              12.25
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_litter_bin",
+            "position": [
+              -8.32,
+              0.128,
+              -12.7
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              5,
+              0,
+              15
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              5,
+              0,
+              17
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              7,
+              0,
+              15
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              7,
+              0,
+              17
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              9,
+              0,
+              15
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              9,
+              0,
+              17
+            ]
+          },
+          {
+            "id": "prop_sim_env_glass_return",
+            "position": [
+              5,
+              0.158,
+              15
+            ]
+          },
+          {
+            "id": "prop_sim_env_glass_return",
+            "position": [
+              9,
+              0.158,
+              15
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_sim_env_glass_return",
+            "position": [
+              5,
+              0.158,
+              17
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_sim_env_glass_return",
+            "position": [
+              9,
+              0.158,
+              17
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_curtain_door",
+            "position": [
+              7,
+              0.158,
+              14.1
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_curtain_bay",
+            "position": [
+              7,
+              0.158,
+              17.9
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              5,
+              2.958,
+              15
+            ]
+          },
+          {
+            "id": "prop_sim_env_roof_field",
+            "position": [
+              5,
+              5.916,
+              15
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              5,
+              2.958,
+              17
+            ]
+          },
+          {
+            "id": "prop_sim_env_roof_scupper",
+            "position": [
+              5,
+              5.916,
+              17
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              7,
+              2.958,
+              15
+            ]
+          },
+          {
+            "id": "prop_sim_env_roof_field",
+            "position": [
+              7,
+              5.916,
+              15
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              7,
+              2.958,
+              17
+            ]
+          },
+          {
+            "id": "prop_sim_env_roof_scupper",
+            "position": [
+              7,
+              5.916,
+              17
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              9,
+              2.958,
+              15
+            ]
+          },
+          {
+            "id": "prop_sim_env_roof_field",
+            "position": [
+              9,
+              5.916,
+              15
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              9,
+              2.958,
+              17
+            ]
+          },
+          {
+            "id": "prop_sim_env_roof_scupper",
+            "position": [
+              9,
+              5.916,
+              17
+            ]
+          },
+          {
+            "id": "prop_sim_env_glass_return",
+            "position": [
+              5,
+              3.116,
+              15
+            ]
+          },
+          {
+            "id": "prop_sim_env_glass_return",
+            "position": [
+              9,
+              3.116,
+              15
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_sim_env_glass_return",
+            "position": [
+              5,
+              3.116,
+              17
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_sim_env_glass_return",
+            "position": [
+              9,
+              3.116,
+              17
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_curtain_door",
+            "position": [
+              7,
+              3.116,
+              14.1
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_curtain_bay",
+            "position": [
+              7,
+              3.116,
+              17.9
+            ]
+          },
+          {
+            "id": "prop_sim_env_access_floor",
+            "position": [
+              1,
+              0,
+              13
+            ]
+          },
+          {
+            "id": "prop_sim_env_steel_flight",
+            "position": [
+              4,
+              0.158,
+              13
+            ]
+          },
+          {
+            "id": "prop_sim_env_office_landing",
+            "position": [
+              7,
+              2.958,
+              13
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_florist_buckets",
+            "position": [
+              6.85,
+              0.158,
+              -13.38
+            ]
+          },
+          {
+            "id": "prop_sim_env_tram_shelter",
+            "position": [
+              -6,
+              0.128,
+              -12.75
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_ticket_validator",
+            "position": [
+              -3.9,
+              0.128,
+              -12.55
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_sim_env_dispatch_desk",
+            "position": [
+              8.65,
+              3.116,
+              16.94
+            ],
+            "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_cafe_chair",
+            "position": [
+              8.65,
+              3.116,
+              16.12
             ]
           }
         ],
@@ -17654,6 +19043,43 @@
               -2,
               0.158,
               12.8
+            ]
+          ],
+          "upper_office": [
+            [
+              1,
+              0.158,
+              9
+            ],
+            [
+              1,
+              0.158,
+              12.8
+            ],
+            [
+              1.5,
+              0.158,
+              13
+            ],
+            [
+              2,
+              0.158,
+              13
+            ],
+            [
+              6,
+              3.116,
+              13
+            ],
+            [
+              7,
+              3.116,
+              13
+            ],
+            [
+              7,
+              3.116,
+              16
             ]
           ]
         },

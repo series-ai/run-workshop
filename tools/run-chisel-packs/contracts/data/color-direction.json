@@ -573,6 +573,151 @@
           "eye": "#426757"
         },
         "overrides": {
+          "prop_sim_env_sash_bay": {
+            "primary": "#985e4b",
+            "skin": "#d7c3a2",
+            "eye": "#527888",
+            "metal": "#47666b",
+            "secondary": "#514b49",
+            "accent": "#d4a25d"
+          },
+          "prop_sim_env_stone_portal": {
+            "primary": "#985e4b",
+            "skin": "#d7c3a2",
+            "eye": "#527888",
+            "metal": "#47666b",
+            "secondary": "#514b49",
+            "accent": "#d4a25d"
+          },
+          "prop_sim_env_quoin_corner": {
+            "primary": "#985e4b",
+            "skin": "#d7c3a2",
+            "eye": "#527888",
+            "metal": "#47666b",
+            "secondary": "#514b49",
+            "accent": "#d4a25d"
+          },
+          "prop_sim_env_dispatch_station": {
+            "primary": "#985e4b",
+            "skin": "#d7c3a2",
+            "eye": "#527888",
+            "metal": "#47666b",
+            "secondary": "#514b49",
+            "accent": "#d4a25d"
+          },
+          "prop_sim_env_curtain_bay": {
+            "eye": "#52798c",
+            "metal": "#889da5",
+            "secondary": "#37515f"
+          },
+          "prop_sim_env_curtain_door": {
+            "eye": "#52798c",
+            "metal": "#889da5",
+            "secondary": "#37515f"
+          },
+          "prop_sim_env_glass_return": {
+            "eye": "#52798c",
+            "metal": "#889da5",
+            "secondary": "#37515f"
+          },
+          "prop_sim_env_office_landing": {
+            "eye": "#52798c",
+            "metal": "#889da5",
+            "secondary": "#37515f"
+          },
+          "prop_sim_env_access_floor": {
+            "skin": "#afb8b7",
+            "metal": "#50616a",
+            "secondary": "#455e68"
+          },
+          "prop_sim_env_steel_flight": {
+            "skin": "#afb8b7",
+            "metal": "#50616a",
+            "secondary": "#455e68"
+          },
+          "prop_sim_env_parquet_floor": {
+            "primary": "#af805b",
+            "metal": "#546769",
+            "skin": "#c8ad90",
+            "secondary": "#5b625f",
+            "hair": "#946e52"
+          },
+          "prop_sim_env_gallery_landing": {
+            "primary": "#af805b",
+            "metal": "#546769",
+            "skin": "#c8ad90",
+            "secondary": "#5b625f"
+          },
+          "prop_sim_env_stone_flight": {
+            "primary": "#af805b",
+            "metal": "#546769",
+            "skin": "#c8ad90",
+            "secondary": "#5b625f"
+          },
+          "prop_sim_env_tram_shelter": {
+            "primary": "#3f646b",
+            "eye": "#6f9299",
+            "accent": "#cd8352",
+            "secondary": "#364a50"
+          },
+          "prop_sim_env_ticket_validator": {
+            "primary": "#3f646b",
+            "eye": "#6f9299",
+            "accent": "#cd8352",
+            "secondary": "#364a50"
+          },
+          "prop_sim_env_refuge_crossing": {
+            "secondary": "#615e59",
+            "primary": "#bc884e",
+            "skin": "#e0d9c6",
+            "metal": "#989386"
+          },
+          "prop_sim_env_crossing_signal": {
+            "secondary": "#353e44",
+            "accent": "#e7684d",
+            "hair": "#4a635c",
+            "metal": "#697577",
+            "primary": "#dca354"
+          },
+          "prop_sim_env_florist_buckets": {
+            "primary": "#825c43",
+            "hair": "#416647",
+            "accent": "#d65e64",
+            "skin": "#e5b066",
+            "metal": "#708f91"
+          },
+          "prop_sim_env_quay_water": {
+            "eye": "#357582",
+            "metal": "#568792"
+          },
+          "prop_sim_env_bridge_footing": {
+            "secondary": "#5b6460",
+            "skin": "#878c83"
+          },
+          "prop_sim_env_dispatch_desk": {
+            "primary": "#ab886e",
+            "metal": "#718087",
+            "secondary": "#46545d",
+            "eye": "#5d8185"
+          },
+          "prop_sim_env_fish_counter": {
+            "eye": "#688d91",
+            "skin": "#d4d6cb",
+            "primary": "#a07955",
+            "metal": "#647776",
+            "secondary": "#353d40"
+          },
+          "prop_sim_env_litter_bin": {
+            "metal": "#567372",
+            "primary": "#416262",
+            "secondary": "#384a4b"
+          },
+          "prop_sim_env_lock_gate": {
+            "primary": "#695143",
+            "metal": "#486164",
+            "secondary": "#39494c",
+            "accent": "#c69e68"
+          },
           "prop_corner_bistro": {
             "skin": "#c7b9a6",
             "hair": "#778b65",
