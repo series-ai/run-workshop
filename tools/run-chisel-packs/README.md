@@ -52,10 +52,10 @@ Use this sequence when the theme needs a new pack ID and its own catalog.
 
 ## Construction kits
 
-A construction kit gives a creator two layouts that reuse parts from the same pack. Author the GLBs in the pack's Blender module. Put the layout recipes in `contracts/data/kits/<pack>.json`.
+A construction kit gives a creator at least two layouts that reuse parts from the same pack. Author the GLBs in the pack's Blender module. Put the layout recipes in `contracts/data/kits/<pack>.json`.
 
 - List each prop by catalog ID. Give its position in metres and its optional yaw in radians.
-- Use the layout's `route` to mark the floor height at each turn, step, or landing. Use `view` for the direction from the scene to the orthographic camera.
+- Use the layout's `route` to mark the floor height at each turn, step, or landing. Use `alternateRoutes` for named side routes. The verifier checks each route against the same exported geometry. Use `view` for the direction from the scene to the orthographic camera.
 - Set `hideWithRoof` to `true` for a removable roof and any props that rest on it. Leave walkable decks in both views.
 - Check the same structural pieces in two different assemblies. Join the room, doorway, and floor to the outside route.
 

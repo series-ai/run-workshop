@@ -23,6 +23,20 @@ describe('construction layouts in the pack catalog', () => {
     expect(parseKit([layout, layoutB]).constructionKit).toEqual({ pack: 'sim', layouts: [layout, layoutB] })
   })
 
+  it('accepts a larger level with named side routes alongside both existing recipes', () => {
+    const level = {
+      ...layout,
+      id: 'district',
+      title: 'District',
+      alternateRoutes: { alley: [[0, 0.16, 0], [1, 0.16, 0]] },
+    }
+    expect(parseKit([layout, layoutB, level]).constructionKit?.layouts[2]).toEqual(level)
+  })
+
+  it('rejects a duplicate beyond the two existing recipes', () => {
+    expect(() => parseKit([layout, layoutB, layout])).toThrow('shop_block')
+  })
+
   it('rejects a layout recipe that references an absent prop', () => {
     const broken = { ...layoutB, props: [{ id: 'prop_missing_shop_floor', position: [0, 0, 0] }] }
     expect(() => parseKit([layout, broken])).toThrow('prop_missing_shop_floor')

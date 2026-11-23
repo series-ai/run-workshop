@@ -45,10 +45,14 @@ async function main() {
         mesh.rotation.y = placement.rotationY ?? 0
         return mesh
       }))
-      const result = measureConstructionRoute(layout.route, meshes)
-      console.log(`${pack}/${layout.id} · ${result.samples} route samples · ${result.problems.length} problems`)
-      for (const { kind, point } of result.problems.slice(0, 4)) {
-        failures.push(`${pack}/${layout.id}: ${kind} near (${point.map((n) => n.toFixed(2)).join(', ')})`)
+      const routes = [['', layout.route] as const, ...Object.entries(layout.alternateRoutes ?? {})]
+      for (const [name, route] of routes) {
+        const path = [pack, layout.id, name].filter(Boolean).join('/')
+        const result = measureConstructionRoute(route, meshes)
+        console.log(`${path} · ${result.samples} route samples · ${result.problems.length} problems`)
+        for (const { kind, point } of result.problems.slice(0, 4)) {
+          failures.push(`${path}: ${kind} near (${point.map((n) => n.toFixed(2)).join(', ')})`)
+        }
       }
     }
   }
