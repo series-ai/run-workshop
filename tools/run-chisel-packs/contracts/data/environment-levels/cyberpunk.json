@@ -3,14 +3,14 @@
     "id": "mercy_line",
     "title": "Mercy Line Night Market",
     "width": 34,
-    "depth": 30,
+    "depth": 42,
     "props": [
       {"id": "prop_cyberpunk_env_street_double_alley", "position": [-12, -0.12, 8], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_street_double_alley", "position": [-8, -0.12, 8], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_street_double_alley", "position": [-4, -0.12, 8], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_street_double_alley", "position": [0, -0.12, 8], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_street_double_alley", "position": [4, -0.12, 8], "rotationY": 1.570796327},
-      {"id": "prop_cyberpunk_env_street_double_alley", "position": [8, -0.12, 8], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_arcade_crossing", "position": [8, -0.12, 8], "rotationY": 1.570796327},
       {"id": "prop_channel_pavement", "position": [-13, -0.128, 3]},
       {"id": "prop_channel_pavement", "position": [-13, -0.128, 5]},
       {"id": "prop_channel_pavement", "position": [-11, -0.128, 3]},
@@ -51,12 +51,9 @@
       {"id": "prop_cyberpunk_env_support_portal", "position": [-8, 2.8, 8], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_deck_trench", "position": [-8, 5.32, 8], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_clinic_vestibule", "position": [-8, 5.6, 8], "rotationY": -1.570796327},
-      {"id": "prop_cyberpunk_env_ceiling_skylight", "position": [-8, 8.4, 8], "rotationY": -1.570796327, "hideWithRoof": true},
       {"id": "prop_cyberpunk_env_support_portal", "position": [-12, 0, 8], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_support_portal", "position": [-12, 2.8, 8], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_deck_trench", "position": [-12, 5.32, 8], "rotationY": 1.570796327},
-      {"id": "prop_cyberpunk_env_room_exam", "position": [-12, 5.6, 8], "rotationY": 1.570796327},
-      {"id": "prop_cyberpunk_env_ceiling_skylight", "position": [-12, 8.4, 8], "rotationY": 1.570796327, "hideWithRoof": true},
       {"id": "prop_cyberpunk_env_route_span", "position": [-8, 2.52, 8], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_route_span", "position": [-12, 2.52, 8], "rotationY": 1.570796327},
       {"id": "prop_lantern_noodle_bar", "position": [-10, 0, 4.1]},
@@ -113,7 +110,6 @@
       {"id": "prop_channel_pavement", "position": [-7, -0.128, -1]},
       {"id": "prop_channel_pavement", "position": [-7, -0.128, 1]},
       {"id": "prop_tech_workshop", "position": [-8, 0, 0]},
-      {"id": "prop_blade_sign", "position": [-12.7, 6.6, 9.69], "rotationY": 1.570796327},
       {"id": "prop_neon_bollard", "position": [-6.6, 0, 12.7]},
       {"id": "prop_tea_urn", "position": [-7.75, 0, 11.5]},
       {"id": "prop_awning_fan", "position": [-1.2, 2.52, 11.7], "rotationY": 3.141592654},
@@ -122,30 +118,175 @@
       {"id": "prop_market_stool", "position": [-7.2, 0, 4.05]},
       {"id": "prop_cell_charger", "position": [11.6, 0, 2.1]},
       {"id": "prop_arc_lamp", "position": [9.45, 0.08, 0.75], "rotationY": -1.570796327},
-      {"id": "prop_antenna_array", "position": [-12, 8.64, 6.5]},
       {"id": "prop_dish_relay", "position": [7.95, 5.6, -2.88]},
       {"id": "prop_blade_sign", "position": [-0.48, 3.2, -2.48], "rotationY": -1.570796327},
-      {"id": "prop_cyberpunk_env_station_roundel", "position": [-2.85, 0, 10.65]}
+      {"id": "prop_cyberpunk_env_station_roundel", "position": [-2.85, 0, 10.65]},
+      {"id": "prop_cyberpunk_env_clinic_treatment", "position": [-12, 5.6, 8], "rotationY": 1.5707963267948966},
+      {"id": "prop_cyberpunk_env_clinic_couch", "position": [-12.85, 5.72, 8.92], "rotationY": 1.5707963267948966},
+      {"id": "prop_cyberpunk_env_clinic_infusion", "position": [-13.35, 5.72, 9.35]},
+      {"id": "prop_cyberpunk_env_clinic_seal", "position": [-10, 5.72, 8], "rotationY": 1.5707963267948966},
+      {"id": "prop_cyberpunk_env_roof_lantern", "position": [-12, 8.4, 8], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_roof_scoop", "position": [-8, 8.4, 8], "rotationY": -1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_clinic_landing", "position": [-12, 5.32, 12]},
+      {"id": "prop_cyberpunk_env_support_fork", "position": [-12, 0, 12]},
+      {"id": "prop_cyberpunk_env_support_fork", "position": [-12, 2.8, 12]},
+      {"id": "prop_cyberpunk_env_deck_trench", "position": [-12, 2.52, 12]},
+      {"id": "prop_cyberpunk_env_clinic_infusion", "position": [3.0, 2.8, 9.24]},
+      {"id": "prop_cyberpunk_env_route_stair", "position": [-8, 5.72, 12], "rotationY": -1.5707963267948966},
+      {"id": "prop_cyberpunk_env_route_corner", "position": [-4, 8.4, 12], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_balcony_bent", "position": [-4, 0, 13.52]},
+      {"id": "prop_cyberpunk_env_route_corner", "position": [-4, 8.4, 8], "rotationY": -1.5707963267948966},
+      {"id": "prop_cyberpunk_env_balcony_bent", "position": [-4, 0, 9.52]},
+      {"id": "prop_cyberpunk_env_clinic_infusion", "position": [-7, 5.72, 9.3]},
+      {"id": "prop_cyberpunk_env_front_bow", "position": [-12, 0, 15.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_tea_window", "position": [-8, 0, 15.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_bow", "position": [0, 0, 15.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_tea_window", "position": [4, 0, 15.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_bow", "position": [8, 0, 15.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_tower_condenser", "position": [-10, 0, 19], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_tower_condenser", "position": [6, 0, 19], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [-12, -0.12, 14.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [-8, -0.12, 14.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [-4, -0.12, 14.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [0, -0.12, 14.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [4, -0.12, 14.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [8, -0.12, 14.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [12, -0.12, 14.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_arcade_crossing", "position": [8, -0.12, 12]}
     ],
-    "view": [0.72, 0.65, 1.12],
+    "view": [
+      0.72,
+      0.65,
+      1.12
+    ],
     "route": [
-      [-13, 0, 8],
-      [-4, 0, 8],
-      [-4, 0, 0],
-      [4, 0, 0],
-      [4, 0.175, 2.125],
-      [4, 2.8, 6],
-      [4, 2.8, 8],
-      [-2.125, 2.975, 8],
-      [-6, 5.6, 8],
-      [-11.6, 5.72, 8]
+      [
+        -13,
+        0,
+        8
+      ],
+      [
+        -4,
+        0,
+        8
+      ],
+      [
+        -4,
+        0,
+        0
+      ],
+      [
+        4,
+        0,
+        0
+      ],
+      [
+        4,
+        0.175,
+        2.125
+      ],
+      [
+        4,
+        2.8,
+        6
+      ],
+      [
+        4,
+        2.8,
+        8
+      ],
+      [
+        -2.125,
+        2.975,
+        8
+      ],
+      [
+        -6,
+        5.6,
+        8
+      ],
+      [
+        -11.6,
+        5.72,
+        8
+      ]
     ],
     "alternateRoutes": {
       "taxi_lane": [
-        [-4, 0, 8],
-        [8, 0, 8],
-        [8, 0, 0],
-        [4, 0, 0]
+        [
+          -4,
+          0,
+          8
+        ],
+        [
+          8,
+          0,
+          8
+        ],
+        [
+          8,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ]
+      ],
+      "roof_round": [
+        [
+          -11.6,
+          5.72,
+          8
+        ],
+        [
+          -11.6,
+          5.72,
+          12
+        ],
+        [
+          -10,
+          5.72,
+          12
+        ],
+        [
+          -6,
+          8.52,
+          12
+        ],
+        [
+          -4,
+          8.68,
+          12
+        ],
+        [
+          -4,
+          8.68,
+          8.9
+        ],
+        [
+          -12,
+          8.68,
+          8.9
+        ]
+      ],
+      "shop_walk": [
+        [
+          8,
+          0,
+          8
+        ],
+        [
+          8,
+          0,
+          14.5
+        ],
+        [
+          -8,
+          0,
+          14.5
+        ]
       ]
     }
   },
@@ -153,7 +294,7 @@
     "id": "spillway_dispatch",
     "title": "Spillway Freight Dispatch",
     "width": 36,
-    "depth": 28,
+    "depth": 36,
     "props": [
       {"id": "prop_cyberpunk_env_street_double_alley", "position": [-12, -0.12, 4], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_street_double_alley", "position": [-8, -0.12, 4], "rotationY": 1.570796327},
@@ -161,7 +302,7 @@
       {"id": "prop_cyberpunk_env_street_double_alley", "position": [0, -0.12, 4], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_street_double_alley", "position": [4, -0.12, 4], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_street_double_alley", "position": [8, -0.12, 4], "rotationY": 1.570796327},
-      {"id": "prop_cyberpunk_env_street_double_alley", "position": [12, -0.12, 4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_arcade_crossing", "position": [12, -0.12, 4], "rotationY": 1.570796327},
       {"id": "prop_channel_pavement", "position": [-13, -0.128, 7]},
       {"id": "prop_channel_pavement", "position": [-13, -0.128, 9]},
       {"id": "prop_channel_pavement", "position": [-11, -0.128, 7]},
@@ -199,10 +340,6 @@
       {"id": "prop_cyberpunk_env_service_cross", "position": [4, -0.12, -4]},
       {"id": "prop_cyberpunk_env_service_cross", "position": [8, -0.12, -4], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_transit_turn", "position": [12, -0.12, -4], "rotationY": -1.570796327},
-      {"id": "prop_cyberpunk_env_room_server", "position": [-4, -0.12, -8]},
-      {"id": "prop_cyberpunk_env_ceiling_coffer", "position": [-4, 2.68, -8], "hideWithRoof": true},
-      {"id": "prop_cyberpunk_env_room_counter", "position": [4, -0.12, -8]},
-      {"id": "prop_cyberpunk_env_ceiling_coffer", "position": [4, 2.68, -8], "hideWithRoof": true},
       {"id": "prop_channel_pavement", "position": [-5, -0.128, -1]},
       {"id": "prop_channel_pavement", "position": [-5, -0.128, 1]},
       {"id": "prop_channel_pavement", "position": [-3, -0.128, -1]},
@@ -241,8 +378,6 @@
       {"id": "prop_cyberpunk_env_sign_water", "position": [-12.95, 0, 0.8]},
       {"id": "prop_cyberpunk_env_lamp_cage", "position": [-5.2, 0, -4.9]},
       {"id": "prop_cyberpunk_env_lamp_cage", "position": [5.2, 0, -4.9]},
-      {"id": "prop_server_terminal", "position": [3, 0, -7.55], "rotationY": 1.570796327},
-      {"id": "prop_holo_kiosk", "position": [5.15, 0, -7]},
       {"id": "prop_neon_archway", "position": [-10.7, 0, 4], "rotationY": 1.570796327},
       {"id": "prop_traffic_pylon", "position": [-10.8, 0, 7]},
       {"id": "prop_traffic_pylon", "position": [8.2, 0, 6.8]},
@@ -256,10 +391,10 @@
       {"id": "prop_cyberpunk_env_trim_manifold", "position": [8, 1.1, -6.64]},
       {"id": "prop_cyberpunk_env_rear_downpipes", "position": [12, 0, -7.05]},
       {"id": "prop_cyberpunk_env_trim_manifold", "position": [12, 1.1, -6.64]},
-      {"id": "prop_cyberpunk_env_tower_reservoir", "position": [-12, 0, -10.5]},
-      {"id": "prop_cyberpunk_env_skyline_exchange", "position": [-6, 0, -10.5]},
-      {"id": "prop_cyberpunk_env_tower_reservoir", "position": [1, 0, -10.5]},
-      {"id": "prop_cyberpunk_env_skyline_pumpworks", "position": [9, 0, -10.5]},
+      {"id": "prop_cyberpunk_env_tower_reservoir", "position": [-12, 0, -13.15]},
+      {"id": "prop_cyberpunk_env_skyline_exchange", "position": [-6, 0, -13.15]},
+      {"id": "prop_cyberpunk_env_tower_reservoir", "position": [1, 0, -13.15]},
+      {"id": "prop_cyberpunk_env_skyline_pumpworks", "position": [9, 0, -13.15]},
       {"id": "prop_cyberpunk_env_gallery_service_lid", "position": [-12, 3.16, -4], "hideWithRoof": true},
       {"id": "prop_cyberpunk_env_gallery_service_lid", "position": [-8, 3.16, -4], "hideWithRoof": true},
       {"id": "prop_cyberpunk_env_gallery_service_lid", "position": [-4, 3.16, -4], "hideWithRoof": true},
@@ -274,33 +409,218 @@
       {"id": "prop_cyberpunk_env_gallery_liner", "position": [-12, 2.6, -6.24]},
       {"id": "prop_cyberpunk_env_gallery_liner", "position": [0, 2.6, -6.24]},
       {"id": "prop_cyberpunk_env_gallery_liner", "position": [8, 2.6, -6.24]},
-      {"id": "prop_cyberpunk_env_gallery_liner", "position": [12, 2.6, -6.24]}
+      {"id": "prop_cyberpunk_env_gallery_liner", "position": [12, 2.6, -6.24]},
+      {"id": "prop_cyberpunk_env_dispatch_control", "position": [4, -0.12, -8]},
+      {"id": "prop_cyberpunk_env_dispatch_port", "position": [4, 0, -6.18]},
+      {"id": "prop_cyberpunk_env_dispatch_ceiling", "position": [4, 2.68, -8], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_maintenance_bench", "position": [-4, -0.12, -8]},
+      {"id": "prop_cyberpunk_env_maintenance_gate", "position": [-4, 0, -6.18]},
+      {"id": "prop_cyberpunk_env_roof_scoop", "position": [-4, 2.68, -8], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_dispatch_sorter", "position": [2.54, 0, -8], "rotationY": 1.5707963267948966},
+      {"id": "prop_cyberpunk_env_dispatch_chair", "position": [4.84, 0, -8.44]},
+      {"id": "prop_cyberpunk_env_maintenance_reel", "position": [-5.1, 0, -7.9]},
+      {"id": "prop_cyberpunk_env_maintenance_compressor", "position": [-2.62, 0, -8.2], "rotationY": 1.5707963267948966},
+      {"id": "prop_cyberpunk_env_front_bow", "position": [-12, 0, 11.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_tea_window", "position": [-8, 0, 11.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_bow", "position": [0, 0, 11.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_tea_window", "position": [4, 0, 11.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_bow", "position": [12, 0, 11.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_tower_condenser", "position": [-10, 0, 15], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_tower_condenser", "position": [8, 0, 15], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [-12, -0.12, 10.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [-8, -0.12, 10.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [-4, -0.12, 10.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [0, -0.12, 10.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [4, -0.12, 10.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [8, -0.12, 10.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_footway", "position": [12, -0.12, 10.5], "rotationY": 3.141592653589793}
     ],
-    "view": [0.86, 0.69, 1.21],
+    "view": [
+      0.86,
+      0.69,
+      1.21
+    ],
     "route": [
-      [-12, 0, 4],
-      [-12, 0, -4],
-      [-8, 0, -4],
-      [-8, 0.175, -1.875],
-      [-8, 2.8, 2],
-      [-8, 2.8, 4],
-      [8, 2.8, 4],
-      [8, 2.8, 2],
-      [8, 0.175, -1.875],
-      [8, 0, -4],
-      [4, 0, -4],
-      [4, 0, -7.8]
+      [
+        -12,
+        0,
+        4
+      ],
+      [
+        -12,
+        0,
+        -4
+      ],
+      [
+        -8,
+        0,
+        -4
+      ],
+      [
+        -8,
+        0.175,
+        -1.875
+      ],
+      [
+        -8,
+        2.8,
+        2
+      ],
+      [
+        -8,
+        2.8,
+        4
+      ],
+      [
+        8,
+        2.8,
+        4
+      ],
+      [
+        8,
+        2.8,
+        2
+      ],
+      [
+        8,
+        0.175,
+        -1.875
+      ],
+      [
+        8,
+        0,
+        -4
+      ],
+      [
+        4,
+        0,
+        -4
+      ],
+      [
+        4,
+        0,
+        -7.8
+      ]
     ],
     "alternateRoutes": {
       "pipe_gallery": [
-        [-8, 0, -4],
-        [4, 0, -4]
+        [
+          -8,
+          0,
+          -4
+        ],
+        [
+          4,
+          0,
+          -4
+        ]
       ],
       "receiving_apron": [
-        [-12, 0, 4],
-        [12, 0, 4],
-        [12, 0, -4],
-        [8, 0, -4]
+        [
+          -12,
+          0,
+          4
+        ],
+        [
+          12,
+          0,
+          4
+        ],
+        [
+          12,
+          0,
+          -4
+        ],
+        [
+          8,
+          0,
+          -4
+        ]
+      ],
+      "repair_shop": [
+        [
+          -4,
+          0,
+          -4
+        ],
+        [
+          -4,
+          0,
+          -8
+        ]
+      ],
+      "shop_walk": [
+        [
+          12,
+          0,
+          4
+        ],
+        [
+          12,
+          0,
+          10.5
+        ],
+        [
+          -8,
+          0,
+          10.5
+        ]
+      ]
+    }
+  },
+  {
+    "id": "quay_aid_post",
+    "title": "Quay Aid Post",
+    "width": 14,
+    "depth": 12,
+    "view": [
+      0.8,
+      0.6,
+      1
+    ],
+    "props": [
+      {"id": "prop_cyberpunk_env_balcony_crossing", "position": [0, -0.28, 0]},
+      {"id": "prop_cyberpunk_env_balcony_crossing", "position": [0, -0.28, 4]},
+      {"id": "prop_cyberpunk_env_clinic_treatment", "position": [-4, -0.12, 0], "rotationY": 1.5707963267948966},
+      {"id": "prop_cyberpunk_env_clinic_seal", "position": [-2, 0, 0], "rotationY": 1.5707963267948966},
+      {"id": "prop_cyberpunk_env_clinic_couch", "position": [-4.72, 0, 0.95], "rotationY": 1.5707963267948966},
+      {"id": "prop_cyberpunk_env_clinic_infusion", "position": [-5.36, 0, 1.35]},
+      {"id": "prop_cyberpunk_env_roof_lantern", "position": [-4, 2.68, 0], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_maintenance_bench", "position": [4, -0.12, 0], "rotationY": -1.5707963267948966},
+      {"id": "prop_cyberpunk_env_maintenance_gate", "position": [2, 0, 0], "rotationY": 1.5707963267948966},
+      {"id": "prop_cyberpunk_env_maintenance_reel", "position": [4.85, 0, -0.86]},
+      {"id": "prop_cyberpunk_env_maintenance_compressor", "position": [4.95, 0, 1.02]},
+      {"id": "prop_cyberpunk_env_roof_scoop", "position": [4, 2.68, 0], "hideWithRoof": true}
+    ],
+    "route": [
+      [
+        0,
+        0,
+        5
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        -4,
+        0,
+        0
+      ]
+    ],
+    "alternateRoutes": {
+      "pump_shop": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ]
       ]
     }
   }

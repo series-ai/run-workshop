@@ -14,12 +14,6 @@
       {"id": "prop_monsters_env_straight_floor", "position": [-12, 0, 0]},
       {"id": "prop_monsters_env_straight_walls", "position": [-12, 0, 0]},
       {"id": "prop_monsters_env_straight_vault", "position": [-12, 2.4, 0], "hideWithRoof": true},
-      {"id": "prop_monsters_env_cross_floor", "position": [-12, 0, -8]},
-      {"id": "prop_monsters_env_cross_floor", "position": [-12, 0, -4]},
-      {"id": "prop_monsters_env_cross_floor", "position": [-8, 0, -8]},
-      {"id": "prop_monsters_env_cross_floor", "position": [-8, 0, -4]},
-      {"id": "prop_monsters_env_cross_floor", "position": [-4, 0, -8]},
-      {"id": "prop_monsters_env_cross_floor", "position": [-4, 0, -4]},
       {"id": "prop_monsters_env_straight_floor", "position": [0, 0, -4], "rotationY": 1.570796327},
       {"id": "prop_monsters_env_straight_walls", "position": [0, 0, -4], "rotationY": 1.570796327},
       {"id": "prop_monsters_env_straight_vault", "position": [0, 2.4, -4], "rotationY": 1.570796327, "hideWithRoof": true},
@@ -39,7 +33,6 @@
       {"id": "prop_monsters_env_mine_forge_gate", "position": [-12, 0, -2]},
       {"id": "prop_monsters_env_hall_screen", "position": [4, 0, -2]},
       {"id": "prop_monsters_env_stair_flight", "position": [8, 0, 0], "rotationY": 1.570796327},
-      {"id": "prop_monsters_env_bridge_viaduct", "position": [14, 0, 0], "rotationY": 1.570796327},
       {"id": "prop_monsters_env_bridge_abutment", "position": [20, 0, 0], "rotationY": 1.570796327},
       {"id": "prop_basalt_cliff_block", "position": [23, -0.36, -1]},
       {"id": "prop_basalt_cliff_block", "position": [23, -0.36, 1]},
@@ -113,9 +106,6 @@
       {"id": "prop_stalagmite_cluster", "position": [11, -0.48, 6]},
       {"id": "prop_monsters_env_fork_floor", "position": [-4, 0, 4]},
       {"id": "prop_monsters_env_hall_transept", "position": [-4, 0, 4]},
-      {"id": "prop_monsters_env_apse_floor", "position": [-4, 0, 8], "rotationY": 3.141592654},
-      {"id": "prop_monsters_env_hall_chancel", "position": [-4, 0, 8], "rotationY": 3.141592654},
-      {"id": "prop_monsters_env_apse_vault", "position": [-4, 4.2, 8], "rotationY": 3.141592654, "hideWithRoof": true},
       {"id": "prop_shrine_tusk_lamp", "position": [-5.05, 0.16, 7.5]},
       {"id": "prop_shrine_tusk_lamp", "position": [-2.95, 0.16, 7.5]},
       {"id": "prop_basalt_cliff_block", "position": [23, -0.36, -5]},
@@ -212,11 +202,157 @@
       {"id": "prop_monsters_env_rift_crown", "position": [23.9, 4.45, -5.7], "rotationY": -1.5707963267948966, "hideWithRoof": true},
       {"id": "prop_monsters_env_rift_crown", "position": [23.9, 4.45, 5.7], "rotationY": 1.5707963267948966, "hideWithRoof": true},
       {"id": "prop_monsters_env_crypt_lancets", "position": [21.98, 1.49, -4], "rotationY": -1.5707963267948966},
-      {"id": "prop_monsters_env_crypt_lancets", "position": [21.98, 1.49, 4], "rotationY": -1.5707963267948966}
+      {"id": "prop_monsters_env_crypt_lancets", "position": [21.98, 1.49, 4], "rotationY": -1.5707963267948966},
+      {"id": "prop_monsters_env_kiln_grating", "position": [-12.0, 0, -8.0]},
+      {"id": "prop_monsters_env_kiln_grating", "position": [-12.0, 0, -4.0]},
+      {"id": "prop_monsters_env_kiln_firewall", "position": [-12.0, 0, -9.627499997615814], "rotationY": 3.141592653589793},
+      {"id": "prop_monsters_env_kiln_monitor", "position": [-12.0, 2.4, -8.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_kiln_grating", "position": [-8.0, 0, -8.0]},
+      {"id": "prop_monsters_env_kiln_grating", "position": [-8.0, 0, -4.0]},
+      {"id": "prop_monsters_env_kiln_firewall", "position": [-8.0, 0, -9.627499997615814], "rotationY": 3.141592653589793},
+      {"id": "prop_monsters_env_kiln_monitor", "position": [-8.0, 2.4, -8.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_kiln_grating", "position": [-4.0, 0, -8.0]},
+      {"id": "prop_monsters_env_kiln_grating", "position": [-4.0, 0, -4.0]},
+      {"id": "prop_monsters_env_kiln_firewall", "position": [-4.0, 0, -9.627499997615814], "rotationY": 3.141592653589793},
+      {"id": "prop_monsters_env_kiln_monitor", "position": [-4.0, 2.4, -8.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_kiln_bent", "position": [-12.0, 0, -6.082499991059303]},
+      {"id": "prop_monsters_env_kiln_bent", "position": [-8.0, 0, -6.082499991059303]},
+      {"id": "prop_monsters_env_kiln_bent", "position": [-4.0, 0, -6.082499991059303]},
+      {"id": "prop_monsters_env_crypt_ledger", "position": [-4.0, 0, 8.0]},
+      {"id": "prop_monsters_env_crypt_votives", "position": [-4.0, 0, 9.680000007152557]},
+      {"id": "prop_monsters_env_crypt_votives", "position": [-2.3199999928474426, 0, 8.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_crypt_votives", "position": [-5.680000007152557, 0, 8.0], "rotationY": 4.71238898038469},
+      {"id": "prop_monsters_env_crypt_pointed_vault", "position": [-4.0, 2.4, 8.0], "hideWithRoof": true},
+      {"id": "prop_monsters_env_bridge_tee", "position": [16.0, 0, 0.0], "rotationY": 3.141592653589793},
+      {"id": "prop_monsters_env_bridge_span", "position": [12.0, 0, 0.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_bridge_quarter", "position": [16.0, 0, 4.0], "rotationY": -1.5707963267948966},
+      {"id": "prop_monsters_env_bridge_abutment", "position": [20.0, 0, 4.0], "rotationY": 1.5707963267948966}
     ],
-    "route": [[-18.6, 0.16, 8], [-16, 0.16, 8], [-12, 0.16, 4], [-12, 0.16, -4], [-11, 0.16, -5.1], [-6, 0.16, -5.1], [-4, 0.16, -4], [4, 0.16, -4], [4, 0.16, 0], [5.6, 0.16, 0], [6, 0.34, 0], [10, 1.6, 0], [23.5, 1.6, 0]],
-    "alternateRoutes": {"antler-chapel": [[-4, 0.16, 4], [-4, 0.16, 7.1]], "lampkeepers-passage": [[-12, 0.16, 4], [4, 0.16, 4], [4, 0.16, 0]]},
-    "view": [0.59, 1.06, 1.4]
+    "route": [
+      [
+        -18.6,
+        0.16,
+        8
+      ],
+      [
+        -16,
+        0.16,
+        8
+      ],
+      [
+        -12,
+        0.16,
+        4
+      ],
+      [
+        -12,
+        0.16,
+        -4
+      ],
+      [
+        -11,
+        0.16,
+        -5.1
+      ],
+      [
+        -6,
+        0.16,
+        -5.1
+      ],
+      [
+        -4,
+        0.16,
+        -4
+      ],
+      [
+        4,
+        0.16,
+        -4
+      ],
+      [
+        4,
+        0.16,
+        0
+      ],
+      [
+        5.6,
+        0.16,
+        0
+      ],
+      [
+        6,
+        0.34,
+        0
+      ],
+      [
+        10,
+        1.6,
+        0
+      ],
+      [
+        23.5,
+        1.6,
+        0
+      ]
+    ],
+    "alternateRoutes": {
+      "antler-chapel": [
+        [
+          -4,
+          0.16,
+          4
+        ],
+        [
+          -4,
+          0.16,
+          7.1
+        ]
+      ],
+      "lampkeepers-passage": [
+        [
+          -12,
+          0.16,
+          4
+        ],
+        [
+          4,
+          0.16,
+          4
+        ],
+        [
+          4,
+          0.16,
+          0
+        ]
+      ],
+      "pour-watch": [
+        [
+          12,
+          1.6,
+          0
+        ],
+        [
+          16,
+          1.6,
+          0
+        ],
+        [
+          16,
+          1.6,
+          4
+        ],
+        [
+          20,
+          1.6,
+          4
+        ]
+      ]
+    },
+    "view": [
+      0.59,
+      1.06,
+      1.4
+    ]
   },
   {
     "id": "jawbone-sound",
@@ -226,16 +362,10 @@
     "props": [
       {"id": "prop_monsters_env_cross_floor", "position": [-8, 0, -12]},
       {"id": "prop_monsters_env_cross_floor", "position": [-8, 0, -8]},
-      {"id": "prop_monsters_env_cross_floor", "position": [-8, 0, -4]},
-      {"id": "prop_monsters_env_cross_floor", "position": [-8, 0, 0]},
-      {"id": "prop_monsters_env_cross_floor", "position": [-8, 0, 4]},
       {"id": "prop_monsters_env_cross_floor", "position": [-8, 0, 8]},
       {"id": "prop_monsters_env_cross_floor", "position": [-8, 0, 12]},
       {"id": "prop_monsters_env_cross_floor", "position": [8, 0, -12]},
       {"id": "prop_monsters_env_cross_floor", "position": [8, 0, -8]},
-      {"id": "prop_monsters_env_cross_floor", "position": [8, 0, -4]},
-      {"id": "prop_monsters_env_cross_floor", "position": [8, 0, 0]},
-      {"id": "prop_monsters_env_cross_floor", "position": [8, 0, 4]},
       {"id": "prop_monsters_env_cross_floor", "position": [8, 0, 8]},
       {"id": "prop_monsters_env_cross_floor", "position": [8, 0, 12]},
       {"id": "prop_monsters_env_cross_floor", "position": [-4, 0, -12]},
@@ -246,19 +376,16 @@
       {"id": "prop_monsters_env_cart_incline", "position": [4, 0, 8], "rotationY": 4.71238898},
       {"id": "prop_monsters_env_rift_bed", "position": [-4, -0.85, -8]},
       {"id": "prop_monsters_env_rift_bed", "position": [-4, -0.85, -4]},
-      {"id": "prop_monsters_env_rift_bed", "position": [-4, -0.85, 0]},
       {"id": "prop_monsters_env_rift_bed", "position": [-4, -0.85, 4]},
       {"id": "prop_monsters_env_rift_bed", "position": [-4, -0.85, 8]},
       {"id": "prop_monsters_env_rift_bed", "position": [-4, -0.85, 12]},
       {"id": "prop_monsters_env_rift_bed", "position": [0, -0.85, -8]},
       {"id": "prop_monsters_env_rift_bed", "position": [0, -0.85, -4]},
-      {"id": "prop_monsters_env_rift_bed", "position": [0, -0.85, 0]},
       {"id": "prop_monsters_env_rift_bed", "position": [0, -0.85, 4]},
       {"id": "prop_monsters_env_rift_bed", "position": [0, -0.85, 8]},
       {"id": "prop_monsters_env_rift_bed", "position": [0, -0.85, 12]},
       {"id": "prop_monsters_env_rift_bed", "position": [4, -0.85, -8]},
       {"id": "prop_monsters_env_rift_bed", "position": [4, -0.85, -4]},
-      {"id": "prop_monsters_env_rift_bed", "position": [4, -0.85, 0]},
       {"id": "prop_monsters_env_rift_bed", "position": [4, -0.85, 4]},
       {"id": "prop_monsters_env_rift_bed", "position": [4, -0.85, 8]},
       {"id": "prop_monsters_env_rift_bed", "position": [4, -0.85, 12]},
@@ -268,7 +395,6 @@
       {"id": "prop_monsters_env_cavern_spring", "position": [-10.3, 0, -4], "rotationY": 1.570796327},
       {"id": "prop_monsters_env_chasm_bank", "position": [-4, -1.6, -4], "rotationY": 1.570796327},
       {"id": "prop_monsters_env_cavern_fissure", "position": [-10.9, 0, 0], "rotationY": 1.570796327},
-      {"id": "prop_monsters_env_chasm_descent", "position": [-4, -1.6, 0], "rotationY": 1.570796327},
       {"id": "prop_monsters_env_cavern_shelf", "position": [-10.600000000000001, 0, 4], "rotationY": 1.570796327},
       {"id": "prop_monsters_env_chasm_shoal", "position": [-4, -1.6, 4], "rotationY": 1.570796327},
       {"id": "prop_monsters_env_cavern_recess", "position": [-11.4, 0, 8], "rotationY": 1.570796327},
@@ -284,7 +410,6 @@
       {"id": "prop_monsters_env_cavern_shelf", "position": [10.3, 0, -4], "rotationY": -1.570796327},
       {"id": "prop_monsters_env_chasm_bank", "position": [4, -1.6, -4], "rotationY": -1.570796327},
       {"id": "prop_monsters_env_cavern_recess", "position": [10.9, 0, 0], "rotationY": -1.570796327},
-      {"id": "prop_monsters_env_chasm_descent", "position": [4, -1.6, 0], "rotationY": -1.570796327},
       {"id": "prop_monsters_env_cavern_fissure", "position": [10.600000000000001, 0, 4], "rotationY": -1.570796327},
       {"id": "prop_monsters_env_chasm_shoal", "position": [4, -1.6, 4], "rotationY": -1.570796327},
       {"id": "prop_monsters_env_cavern_recess", "position": [11.4, 0, 8], "rotationY": -1.570796327},
@@ -316,8 +441,6 @@
       {"id": "prop_spider_egg_sac", "position": [9.3, 0.16, 12]},
       {"id": "prop_egg_hatch", "position": [7.15, 0.16, 13.15]},
       {"id": "prop_fossil_tusk_marker", "position": [8.92, 0.16, 9.8]},
-      {"id": "prop_fossil_spine", "position": [-3, -0.78, 0], "rotationY": 0.628318531},
-      {"id": "prop_fossil_jaw", "position": [-2.6, -0.78, -2], "rotationY": 0.628318531},
       {"id": "prop_quarry_stone_needle", "position": [1, -0.78, -6], "rotationY": 0.628318531},
       {"id": "prop_quarry_rock_shelf", "position": [3, -0.78, -3], "rotationY": 0.628318531},
       {"id": "prop_stalagmite_cluster", "position": [-1, -0.78, 12], "rotationY": 0.628318531},
@@ -342,7 +465,6 @@
       {"id": "prop_brood_husk", "position": [8.9, 0.16, 13.8], "rotationY": 0.314159265},
       {"id": "prop_shrine_bone_chimes", "position": [9.39, 0.16, 11.8], "rotationY": 4.71238898},
       {"id": "prop_quarry_crystal_seam", "position": [9.35, 0.16, -1.8], "rotationY": 4.71238898},
-      {"id": "prop_fossil_spine", "position": [-1.46, -0.78, -0.7], "rotationY": 0.078539816},
       {"id": "prop_monsters_env_basalt_scarp", "position": [-12, 0, -15.4]},
       {"id": "prop_monsters_env_scarp_overhang", "position": [-6, 0, -15.4]},
       {"id": "prop_monsters_env_basalt_scarp", "position": [0, 0, -15.4]},
@@ -388,8 +510,6 @@
       {"id": "prop_monsters_env_fan_ribs", "position": [-4, 0.16, -13.93], "rotationY": 1.5707963267948966},
       {"id": "prop_monsters_env_whale_cage", "position": [0, 0.16, -13.93], "rotationY": 1.5707963267948966},
       {"id": "prop_monsters_env_fan_ribs", "position": [4, 0.16, -13.93], "rotationY": 4.71238898038469},
-      {"id": "prop_monsters_env_whale_cage", "position": [-1.2, -0.78, 1], "rotationY": 0.5497787143782138},
-      {"id": "prop_monsters_env_fan_ribs", "position": [1, -0.78, -2], "rotationY": -0.39269908169872414},
       {"id": "prop_monsters_env_wharf_sill", "position": [-6.24, 0.008, 8], "rotationY": 1.5707963267948966},
       {"id": "prop_monsters_env_wharf_sill", "position": [6.24, 0.008, 8], "rotationY": 1.5707963267948966},
       {"id": "prop_monsters_env_cleft_crown", "position": [-6.4, 4.36, -10.9], "hideWithRoof": true},
@@ -415,10 +535,223 @@
       {"id": "prop_monsters_env_talus_foot", "position": [11.1, -1.48, -6], "rotationY": -1.5707963267948966},
       {"id": "prop_monsters_env_talus_foot", "position": [11.1, -1.48, 0], "rotationY": -1.5707963267948966},
       {"id": "prop_monsters_env_talus_foot", "position": [11.1, -1.48, 6], "rotationY": -1.5707963267948966},
-      {"id": "prop_monsters_env_talus_foot", "position": [11.1, -1.48, 12], "rotationY": -1.5707963267948966}
+      {"id": "prop_monsters_env_talus_foot", "position": [11.1, -1.48, 12], "rotationY": -1.5707963267948966},
+      {"id": "prop_monsters_env_sump_fall", "position": [-4.0, -1, 0.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_sump_raking_lid", "position": [-4.0, -1, 0.0], "rotationY": -1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_sump_grade", "position": [4.0, -1, 0.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_sump_raking_lid", "position": [4.0, -1, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_sump_frame", "position": [0.0, -1, 0.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_cleft_soffit", "position": [0.0, 1.4, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_cleft_pavement", "position": [-8.0, 0, 0.0]},
+      {"id": "prop_monsters_env_cleft_roof_fork", "position": [-8.0, 2.4, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_cleft_pavement", "position": [-8.0, 0, -4.0]},
+      {"id": "prop_monsters_env_cleft_liner", "position": [-9.529919385910034, 0, -4.0], "rotationY": -1.5707963267948966},
+      {"id": "prop_monsters_env_cleft_soffit", "position": [-8.0, 2.4, -4.0], "hideWithRoof": true},
+      {"id": "prop_monsters_env_cleft_pavement", "position": [-8.0, 0, 4.0]},
+      {"id": "prop_monsters_env_cleft_liner", "position": [-9.529919385910034, 0, 4.0], "rotationY": -1.5707963267948966},
+      {"id": "prop_monsters_env_cleft_soffit", "position": [-8.0, 2.4, 4.0], "hideWithRoof": true},
+      {"id": "prop_monsters_env_cleft_pavement", "position": [8.0, 0, 0.0]},
+      {"id": "prop_monsters_env_cleft_roof_fork", "position": [8.0, 2.4, 0.0], "rotationY": -1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_cleft_pavement", "position": [8.0, 0, -4.0]},
+      {"id": "prop_monsters_env_cleft_liner", "position": [9.529919385910034, 0, -4.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_cleft_soffit", "position": [8.0, 2.4, -4.0], "hideWithRoof": true},
+      {"id": "prop_monsters_env_cleft_pavement", "position": [8.0, 0, 4.0]},
+      {"id": "prop_monsters_env_cleft_liner", "position": [9.529919385910034, 0, 4.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_cleft_soffit", "position": [8.0, 2.4, 4.0], "hideWithRoof": true}
     ],
-    "route": [[-8, 0.16, 12], [-8, 0.16, 8], [-6, 0.16, 8], [-2, 1.6, 8], [2, 1.6, 8], [6, 0.16, 8], [8, 0.16, 8], [8, 0.16, 11.7]],
-    "alternateRoutes": {"fossil-passage": [[-8, 0.16, 8], [-8, 0.16, -12], [8, 0.16, -12], [8, 0.16, 8]]},
-    "view": [-0.84, 1.05, 1.45]
+    "route": [
+      [
+        -8,
+        0.16,
+        12
+      ],
+      [
+        -8,
+        0.16,
+        8
+      ],
+      [
+        -6,
+        0.16,
+        8
+      ],
+      [
+        -2,
+        1.6,
+        8
+      ],
+      [
+        2,
+        1.6,
+        8
+      ],
+      [
+        6,
+        0.16,
+        8
+      ],
+      [
+        8,
+        0.16,
+        8
+      ],
+      [
+        8,
+        0.16,
+        11.7
+      ]
+    ],
+    "alternateRoutes": {
+      "fossil-passage": [
+        [
+          -8,
+          0.16,
+          8
+        ],
+        [
+          -8,
+          0.16,
+          -12
+        ],
+        [
+          8,
+          0.16,
+          -12
+        ],
+        [
+          8,
+          0.16,
+          8
+        ]
+      ],
+      "pump-gallery": [
+        [
+          -8,
+          0.16,
+          0
+        ],
+        [
+          -6,
+          0.16,
+          0
+        ],
+        [
+          -2,
+          -0.84,
+          0
+        ],
+        [
+          2,
+          -0.84,
+          0
+        ],
+        [
+          6,
+          0.16,
+          0
+        ],
+        [
+          8,
+          0.16,
+          0
+        ]
+      ]
+    },
+    "view": [
+      -0.84,
+      1.05,
+      1.45
+    ]
+  },
+  {
+    "id": "three-lamp-gallery",
+    "title": "Three Lamp Gallery",
+    "width": 24,
+    "depth": 24,
+    "view": [
+      1.08,
+      1.23,
+      1.65
+    ],
+    "props": [
+      {"id": "prop_monsters_env_crypt_ledger", "position": [0.0, 0, 4.0]},
+      {"id": "prop_monsters_env_crypt_votives", "position": [-1.6800000071525574, 0, 4.0], "rotationY": -1.5707963267948966},
+      {"id": "prop_monsters_env_crypt_votives", "position": [1.6800000071525574, 0, 4.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_crypt_pointed_vault", "position": [0.0, 2.4, 4.0], "hideWithRoof": true},
+      {"id": "prop_monsters_env_crypt_ledger", "position": [0.0, 0, 8.0]},
+      {"id": "prop_monsters_env_crypt_votives", "position": [-1.6800000071525574, 0, 8.0], "rotationY": -1.5707963267948966},
+      {"id": "prop_monsters_env_crypt_votives", "position": [1.6800000071525574, 0, 8.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_crypt_pointed_vault", "position": [0.0, 2.4, 8.0], "hideWithRoof": true},
+      {"id": "prop_monsters_env_cleft_pavement", "position": [0.0, 0, 0.0]},
+      {"id": "prop_monsters_env_cleft_pavement", "position": [4.0, 0, 0.0]},
+      {"id": "prop_monsters_env_cleft_pavement", "position": [8.0, 0, 0.0]},
+      {"id": "prop_monsters_env_cleft_liner", "position": [1.8736108789082075e-16, 0, -1.5299193859100342], "rotationY": 3.141592653589793},
+      {"id": "prop_monsters_env_cleft_roof_fork", "position": [0.0, 2.4, 0.0], "hideWithRoof": true},
+      {"id": "prop_monsters_env_cleft_liner", "position": [4.0, 0, 1.5299193859100342]},
+      {"id": "prop_monsters_env_cleft_liner", "position": [4.0, 0, -1.5299193859100342], "rotationY": 3.141592653589793},
+      {"id": "prop_monsters_env_cleft_soffit", "position": [4.0, 2.4, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_cleft_return", "position": [8.00000011920929, 0, 1.7881393432617188e-07]},
+      {"id": "prop_monsters_env_cleft_roof_turn", "position": [8.0, 2.4, 0.0], "rotationY": 3.141592653589793, "hideWithRoof": true},
+      {"id": "prop_monsters_env_kiln_grating", "position": [8.0, 0, -4.0]},
+      {"id": "prop_monsters_env_kiln_firewall", "position": [6.372500002384186, 0, -4.0], "rotationY": -1.5707963267948966},
+      {"id": "prop_monsters_env_kiln_firewall", "position": [9.627499997615814, 0, -4.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_kiln_monitor", "position": [8.0, 2.4, -4.0], "hideWithRoof": true},
+      {"id": "prop_monsters_env_kiln_grating", "position": [8.0, 0, -8.0]},
+      {"id": "prop_monsters_env_kiln_firewall", "position": [6.372500002384186, 0, -8.0], "rotationY": -1.5707963267948966},
+      {"id": "prop_monsters_env_kiln_firewall", "position": [9.627499997615814, 0, -8.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_kiln_monitor", "position": [8.0, 2.4, -8.0], "hideWithRoof": true},
+      {"id": "prop_monsters_env_kiln_firewall", "position": [8.0, 0, -9.627499997615814], "rotationY": 3.141592653589793},
+      {"id": "prop_monsters_env_sump_grade", "position": [-4.0, -1, 0.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_sump_raking_lid", "position": [-4.0, -1, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_sump_frame", "position": [-8.0, -1, 0.0], "rotationY": 1.5707963267948966},
+      {"id": "prop_monsters_env_cleft_pocket", "position": [-8.000000178813934, -1, 1.094919561577457e-23], "rotationY": -1.5707963267948966},
+      {"id": "prop_monsters_env_cleft_soffit", "position": [-8.0, 1.4, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true}
+    ],
+    "route": [
+      [
+        0,
+        0.16,
+        7.4
+      ],
+      [
+        0,
+        0.16,
+        0
+      ],
+      [
+        8,
+        0.16,
+        0
+      ],
+      [
+        8,
+        0.16,
+        -7.5
+      ]
+    ],
+    "alternateRoutes": {
+      "pump-adit": [
+        [
+          0,
+          0.16,
+          0
+        ],
+        [
+          -2,
+          0.16,
+          0
+        ],
+        [
+          -6,
+          -0.84,
+          0
+        ],
+        [
+          -8.7,
+          -0.84,
+          0
+        ]
+      ]
+    }
   }
 ]
