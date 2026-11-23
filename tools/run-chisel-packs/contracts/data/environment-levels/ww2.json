@@ -2575,7 +2575,7 @@
         ]
       },
       {
-        "id": "prop_ww2_env_road_lane",
+        "id": "prop_ww2_env_road_tee",
         "position": [
           12,
           0,
@@ -2968,13 +2968,13 @@
         "rotationY": 1.570796
       },
       {
-        "id": "prop_ww2_env_hedgerow",
+        "id": "prop_ww2_env_hedgerow_gap",
         "position": [
-          15.338,
-          0.23,
-          12.045
+          16.4,
+          0.24,
+          11.971
         ],
-        "rotationY": -1.570796
+        "rotationY": 1.570796
       },
       {
         "id": "prop_ww2_env_hedgerow_gap",
@@ -3002,6 +3002,14 @@
           -6.163
         ],
         "rotationY": 0.4
+      },
+      {
+        "id": "prop_ww2_env_road_ruts",
+        "position": [
+          12.0,
+          0.24,
+          12.0
+        ]
       },
       {
         "id": "prop_ww2_env_pine_cluster",
@@ -3506,6 +3514,31 @@
           11.95
         ],
         "rotationY": 3.141593
+      },
+      {
+        "id": "prop_ww2_env_farm_shell",
+        "position": [
+          0.0,
+          0.24,
+          7.2
+        ]
+      },
+      {
+        "id": "prop_ww2_env_facade_byre",
+        "position": [
+          0.0,
+          0.24,
+          9.05
+        ]
+      },
+      {
+        "id": "prop_ww2_env_roof_shed",
+        "position": [
+          0.0,
+          3.44,
+          7.2
+        ],
+        "hideWithRoof": true
       }
     ],
     "route": [
@@ -4191,7 +4224,7 @@
         "rotationY": 3.141593
       },
       {
-        "id": "prop_ww2_env_road_lane",
+        "id": "prop_ww2_env_road_verge",
         "position": [
           15.0,
           0.0,
@@ -4446,6 +4479,31 @@
           1.14,
           3.0
         ]
+      },
+      {
+        "id": "prop_ww2_env_farm_shell",
+        "position": [
+          15.0,
+          0.24,
+          -28.0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_facade_hayloft",
+        "position": [
+          15.0,
+          0.24,
+          -26.08
+        ]
+      },
+      {
+        "id": "prop_ww2_env_roof_monitor",
+        "position": [
+          15.0,
+          3.44,
+          -28.0
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_ww2_env_pillbox_roof",
