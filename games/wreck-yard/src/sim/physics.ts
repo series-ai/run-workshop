@@ -131,11 +131,10 @@ function bodyTopology(open: OpenYardPhysicsWorld): BodyTopology {
 
 /**
  * Logical checkpoint capacity for the runner. Keep its 256 saves and a
- * catch-up batch of up to 240 ticks, plus two import scratch slots.
- * Native COW storage holds the history and catch-up batch. Two slots remain for imports.
+ * catch-up batch of up to 240 ticks, two import scratch slots, and one checksum pin.
  */
 export const CHECKPOINT_BUDGET = {
-  maxLiveCheckpoints: 256 + 240 + 2,
+  maxLiveCheckpoints: 256 + 240 + 2 + 2,
   maxAdvanceBatch: 240,
   importScratch: 2,
 } as const;
@@ -553,7 +552,19 @@ export function bodyNameOf(key: string | undefined): string {
 }
 
 export function addPhysicsBodies(open: OpenYardPhysicsWorld, bodies: readonly YardPhysicsBodyInput3D[]): void {
-  const created = open.world.edit((edit) => bodies.map((entry) => ({ id: entry.id, body: edit.createBody({ ...entry.body, key: entry.id }) }))).created;
+  if (bodies.length === 0) return;
+  createPhysicsBodies(open, bodies);
+}
+
+function createPhysicsBodies(
+  open: OpenYardPhysicsWorld,
+  bodies: readonly YardPhysicsBodyInput3D[],
+  replacement?: YardPhysicsBodyInput3D,
+): void {
+  const created = open.world.edit((edit) => {
+    if (replacement) edit.replaceBody(physicsBodyHandle(open, replacement.id), replacement.body);
+    return bodies.map((entry) => ({ id: entry.id, body: edit.createBody({ ...entry.body, key: entry.id }) }));
+  }).created;
   bodyTopologies.delete(open);
   for (const entry of created) open.bodyIds.set(entry.id, entry.body.id);
 }
@@ -569,7 +580,15 @@ export function removePhysicsBody(open: OpenYardPhysicsWorld, id: string): void 
 }
 
 /** Changes the shape and keeps the body ID. */
-export function replacePhysicsBody(open: OpenYardPhysicsWorld, body: YardPhysicsBodyInput3D): void {
+export function replacePhysicsBody(
+  open: OpenYardPhysicsWorld,
+  body: YardPhysicsBodyInput3D,
+  fragments?: readonly YardPhysicsBodyInput3D[],
+): void {
+  if (fragments && fragments.length > 0) {
+    createPhysicsBodies(open, fragments, body);
+    return;
+  }
   open.world.edit((edit) => edit.replaceBody(physicsBodyHandle(open, body.id), body.body));
 }
 

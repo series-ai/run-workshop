@@ -1,7 +1,7 @@
 import { useEffect, useMemo, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { DEPARTMENTS, DEPARTMENT_DIRECTORY, DEPARTMENT_RENDER_BUDGET, type Department, type DepartmentPoint } from '../scene/departments';
+import { DEPARTMENTS, DEPARTMENT_RENDER_BUDGET, type Department, type DepartmentPoint } from '../scene/departments';
 import { FLOOR_Y, getTerrainHeightAt } from '../sim/constants';
 import type { YardRender } from './presentation';
 import { ART_STYLE } from './style/artStyle';
@@ -12,7 +12,6 @@ const FONT = 'Arial, Helvetica, sans-serif';
 const ATLAS_SIZE = DEPARTMENT_RENDER_BUDGET.atlasSize;
 const noRaycast = () => null;
 type Tile = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
-const DIRECTORY_TILE: Tile = { x: 0, y: 768, width: 1024, height: 768 };
 const signTile = (index: number): Tile => ({ x: index % 4 * 512, y: Math.floor(index / 4) * 256, width: 512, height: 256 });
 const numberTile = (index: number): Tile => ({ x: 1024 + index % 4 * 256, y: 768 + Math.floor(index / 4) * 256, width: 256, height: 256 });
 
@@ -61,42 +60,6 @@ function paintDepartment(context: CanvasRenderingContext2D, department: Departme
   context.restore();
 }
 
-function paintDirectory(context: CanvasRenderingContext2D) {
-  context.save();
-  context.translate(DIRECTORY_TILE.x, DIRECTORY_TILE.y);
-  context.fillStyle = INK;
-  context.fillRect(4, 4, 1016, 760);
-  context.strokeStyle = BONE;
-  context.lineWidth = 5;
-  context.strokeRect(20, 20, 984, 728);
-  context.fillStyle = ART_STYLE.palette.signalOrange;
-  context.fillRect(20, 20, 984, 126);
-  context.fillStyle = INK;
-  context.textBaseline = 'middle';
-  context.textAlign = 'left';
-  context.font = `900 63px ${FONT}`;
-  context.fillText(DEPARTMENT_DIRECTORY.title, 40, 83);
-  DEPARTMENTS.forEach((department, index) => {
-    const x = 42 + Math.floor(index / 6) * 494;
-    const y = 188 + index % 6 * 85;
-    context.fillStyle = ART_STYLE.palette[department.accent];
-    context.font = `900 45px ${FONT}`;
-    context.fillText(department.number, x, y + 14);
-    context.fillStyle = BONE;
-    fitText(context, department.title.toUpperCase(), x + 69, y + 4, 23, 390);
-    context.fillStyle = '#b2a18a';
-    context.font = `700 17px ${FONT}`;
-    context.fillText(department.zone, x + 70, y + 32);
-    context.fillStyle = '#39444b';
-    context.fillRect(x, y + 58, 451, 2);
-  });
-  context.font = `900 23px ${FONT}`;
-  context.textAlign = 'right';
-  context.fillStyle = ART_STYLE.palette.signalOrange;
-  context.fillText('NORTH  ↑', 977, 718);
-  context.restore();
-}
-
 function createAtlas(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = ATLAS_SIZE;
@@ -117,7 +80,6 @@ function createAtlas(): THREE.CanvasTexture {
     for (const x of [70, 128, 186]) context.fillRect(x, 32, 5, 194);
     context.restore();
   });
-  paintDirectory(context);
   const texture = new THREE.CanvasTexture(canvas);
   texture.name = 'yard-department-atlas-14-tiles';
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -225,10 +187,10 @@ function createDepartmentAssets() {
     geometry.translate(department.sign.center[0], department.sign.center[1], department.sign.center[2]);
     return geometry;
   }), 'yard-department-fixed-panel-geometry');
-  const floor = mergeParts([
-    ...DEPARTMENTS.map((department, index) => floorPlane(department.paint.center, [1.65, 1.65], department.paint.yaw, numberTile(index))),
-    floorPlane(DEPARTMENT_DIRECTORY.center, DEPARTMENT_DIRECTORY.size, DEPARTMENT_DIRECTORY.yaw, DIRECTORY_TILE),
-  ], 'yard-department-floor-stencils-and-directory-geometry');
+  const floor = mergeParts(
+    DEPARTMENTS.map((department, index) => floorPlane(department.paint.center, [1.65, 1.65], department.paint.yaw, numberTile(index))),
+    'yard-department-floor-stencil-geometry',
+  );
   const paint = paintGeometry();
   const paintMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   return { atlas, material, signs, floor, paint, paintMaterial };
@@ -246,11 +208,10 @@ export function YardDepartments({ renderRef: _renderRef }: { renderRef: MutableR
   }, [assets]);
 
   return (
-    <group name="yard-departments" userData={{ departments: DEPARTMENTS, directory: DEPARTMENT_DIRECTORY, budget: DEPARTMENT_RENDER_BUDGET, staticAtlas: true }}>
+    <group name="yard-departments" userData={{ departments: DEPARTMENTS, budget: DEPARTMENT_RENDER_BUDGET, staticAtlas: true }}>
       <mesh name="yard-department-panels" geometry={assets.signs} material={assets.material} raycast={noRaycast} userData={{ departmentIds: DEPARTMENTS.map((entry) => entry.id), mountedDecoration: true }} />
       <mesh name="yard-department-floor-labels" geometry={assets.floor} material={assets.material} raycast={noRaycast} userData={{ departmentIds: DEPARTMENTS.map((entry) => entry.id), nonSolidDecoration: true }} />
       <mesh name="yard-department-paint" geometry={assets.paint} material={assets.paintMaterial} raycast={noRaycast} userData={{ nonSolidDecoration: true }} />
-      <group name="yard-department-directory" position={[DEPARTMENT_DIRECTORY.center[0], FLOOR_Y + 0.012, DEPARTMENT_DIRECTORY.center[1]]} userData={{ text: DEPARTMENT_DIRECTORY.title, entries: DEPARTMENTS, size: DEPARTMENT_DIRECTORY.size, nonSolidDecoration: true }} />
       {DEPARTMENTS.map((department) => <group key={department.id} name={`yard-department-${department.id}`} position={[...department.sign.center]} userData={{ departmentId: department.id, text: department.title, department }} />)}
     </group>
   );

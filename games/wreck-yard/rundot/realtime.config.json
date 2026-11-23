@@ -4,7 +4,8 @@
       "type": "deterministic",
       "config": {
         "maxPlayers": 4,
-        "tickRateHz": 30
+        "tickRateHz": 30,
+        "binaryMessages": true
       },
       "deterministic": true
     }

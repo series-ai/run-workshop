@@ -974,9 +974,12 @@ function applyLava(w: Working): void {
   w.bodies = [...w.bodies.slice(0, index), ...result.fragments.map((fragment) => fragment.body), ...w.bodies.slice(index + 1)];
   w.nextSerial = result.nextSerial;
   const replacing = result.fragments.find((fragment) => fragment.body.id === body.id);
-  if (replacing) replacePhysicsBody(w.physics, replacing.physics);
-  else removePhysicsBody(w.physics, body.id);
-  addPhysicsBodies(w.physics, result.fragments.filter((fragment) => fragment.body.id !== body.id).map((fragment) => fragment.physics));
+  const additions = result.fragments.filter((fragment) => fragment.body.id !== body.id).map((fragment) => fragment.physics);
+  if (replacing) replacePhysicsBody(w.physics, replacing.physics, additions);
+  else {
+    removePhysicsBody(w.physics, body.id);
+    addPhysicsBodies(w.physics, additions);
+  }
   if (result.fragments.length > 1) w.stats = { ...w.stats, fractures: w.stats.fractures + 1 };
   w.players = w.players.map((player) => ({
     ...player,

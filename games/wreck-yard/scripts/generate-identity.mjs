@@ -5,9 +5,9 @@ import { deriveCustomRuntimeIdentity, kinetixRuntimeModuleManifest } from '@seri
 const appRoot = resolve(import.meta.dirname, '..');
 const repoRoot = resolve(appRoot, '../..');
 const outputPath = resolve(appRoot, 'src/sim/identity.generated.json');
-const pkg = JSON.parse(readFileSync(resolve(appRoot, 'package.json'), 'utf8'));
-const syncplayVersion = pkg.dependencies['@series-inc/rundot-syncplay'];
-if (!syncplayVersion) throw new Error('WRECK_YARD_IDENTITY_VERSION_MISSING: pin @series-inc/rundot-syncplay');
+const lock = JSON.parse(readFileSync(resolve(appRoot, 'package-lock.json'), 'utf8'));
+const syncplayVersion = lock.packages?.['node_modules/@series-inc/rundot-syncplay']?.version;
+if (!syncplayVersion) throw new Error('WRECK_YARD_IDENTITY_VERSION_MISSING: install @series-inc/rundot-syncplay');
 
 function sources(dirRelativeToRepo) {
   return readdirSync(resolve(repoRoot, dirRelativeToRepo))

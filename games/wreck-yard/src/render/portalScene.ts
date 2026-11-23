@@ -247,7 +247,6 @@ export function createReturnsPortalHooks({
     projection.fromArray(draw.projection);
     inverseView.fromArray(draw.cameraWorldMatrix).invert();
     portalFrustum.setFromProjectionMatrix(crop.multiply(projection).multiply(inverseView));
-    scene.updateMatrixWorld(true);
     const hidden: THREE.Mesh[] = [];
     scene.traverseVisible((object) => {
       // These bounds are current for rigid leaf meshes. Keep deforming and instanced meshes.
@@ -339,18 +338,20 @@ export function renderReturnsPortalViews({
   scene,
   eyeCamera,
   hooks,
+  maxDepth,
 }: {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   eyeCamera: THREE.Camera;
   hooks: PortalStencilHooks3D;
+  maxDepth: number;
 }) {
   eyeCamera.updateWorldMatrix(true, false);
   const options: PortalStencilRenderOptions3D = {
     cameraWorldMatrix: eyeCamera.matrixWorld.elements,
     projection: eyeCamera.projectionMatrix.elements,
     pairs: [RETURNS_PAIR],
-    maxDepth: 2,
+    maxDepth,
     maxViews: 4,
     screenClip: true,
     hooks,
@@ -363,11 +364,18 @@ export function renderReturnsPortalViews({
   const previousViewport = renderer.getViewport(new THREE.Vector4());
   const previousClippingPlanes = renderer.clippingPlanes;
   const previousLocalClippingEnabled = renderer.localClippingEnabled;
+  const previousMatrixWorldAutoUpdate = scene.matrixWorldAutoUpdate;
   try {
     const timing = beginPhase('portal.plan');
-    try { return renderPortalViews3D(options); }
+    try {
+      // All views in this frame use the same scene transforms.
+      scene.updateMatrixWorld(true);
+      scene.matrixWorldAutoUpdate = false;
+      return renderPortalViews3D(options);
+    }
     finally { endPhase('portal.plan', timing); }
   } finally {
+    scene.matrixWorldAutoUpdate = previousMatrixWorldAutoUpdate;
     setPortalViewClipOnScene(scene, null);
     renderer.setRenderTarget(previousTarget);
     renderer.setViewport(previousViewport);

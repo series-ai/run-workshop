@@ -26,7 +26,7 @@ const westPanel = (z: number): DepartmentPanel => ({ mount: 'set-deck', center: 
 /** Wall ribs extend 0.07 m. Mount panels 0.09 m in front of the wall face. */
 const WALL_PANEL_FACE = 25.61;
 
-/** The same station data supplies world signs, floor numbers, and the directory. */
+/** The same station data supplies world signs and floor numbers. */
 export const DEPARTMENTS = [
   {
     id: 'storage', number: '01', title: 'Storage', headline: ['STORAGE', ''],
@@ -98,12 +98,5 @@ export const DEPARTMENTS = [
     paint: { center: [-2, 16.7], size: [2.3, 2.3], yaw: Math.PI },
   },
 ] as const satisfies readonly Department[];
-
-export const DEPARTMENT_DIRECTORY = {
-  center: [0, 7.5] as const,
-  size: [6, 4.5] as const,
-  yaw: 0,
-  title: 'SITE DIRECTORY',
-} as const;
 
 export const DEPARTMENT_RENDER_BUDGET = { mainSceneDrawCalls: 6, atlasSize: 2048, atlasTiles: 14 } as const;

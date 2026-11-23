@@ -265,7 +265,13 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
     try {
       gl.localClippingEnabled = true;
       if (portalHooks && renderRef) {
-        renderReturnsPortalViews({ renderer: gl, scene, eyeCamera: camera, hooks: portalHooks });
+        renderReturnsPortalViews({
+          renderer: gl,
+          scene,
+          eyeCamera: camera,
+          hooks: portalHooks,
+          maxDepth: quality === 'low' ? 1 : 2,
+        });
       } else {
         gl.clear(true, true, true);
         const timing = beginPhase('render.main');

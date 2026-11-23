@@ -20,6 +20,7 @@ import { engageCall, inputLive } from '../game/playGate';
 import type { PlayGateApi } from '../ui/usePlayGate';
 import { applyLook, BUTTONS_UP, ignoreUntilRelease, pausedInput, pressButton } from './pointerMapping';
 import { clearTouchInput, consumeTouchSample, syncTouchWeapon, touchPrimary, TOUCH_LOOK_SENSITIVITY, type TouchInput } from '../ui/touchInput';
+import { frameClockMs } from './frameClock';
 
 /** Radians per pixel: captured mouse look, and drag-to-look. */
 const LOOK_SENSITIVITY = 0.0022;
@@ -421,7 +422,7 @@ export function PointerInput({
       perfCount('input.moveZ', Math.abs(input.moveZ));
     }
     controller.setInput(input);
-    controller.pump(performance.now());
+    controller.pump(frameClockMs());
     const nextRender = controller.getRender();
     // A network pump can schedule input without advancing the render frame.
     const sampled = controller.sampledInput;

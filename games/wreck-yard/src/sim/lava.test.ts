@@ -274,6 +274,16 @@ describe('lava with native physics', () => {
     } finally { sim.release(start); sim.release(bytes); }
   });
 
+  it('keeps the body ID table when erosion leaves one piece', () => {
+    const sim = fixtureSim();
+    const source = addFixture(sim, 'lava-one-piece');
+    const bodyIds = sim.state.world.bodyIds;
+
+    expect(waitForLoss(sim, source)).toBeGreaterThan(0);
+    expect(pieces(sim, source).map((body) => body.id)).toEqual([source.id]);
+    expect(sim.state.world.bodyIds).toBe(bodyIds);
+  });
+
   it('gradually erodes the real dynamic steel hand', () => {
     const sim = testSim();
     const hand = sim.state.bodies.find((body) => body.id === 'lava-hand');
