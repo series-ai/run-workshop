@@ -577,13 +577,13 @@ def prop_sim_env_avenue_arrows(p):
 
 
 def prop_sim_env_catenary_pole(p):
-    # A tram pole on the -Z sidewalk. Its arm holds two contact wires over the tracks for 4 m.
+    # A tram pole on the -Z sidewalk, 3.35 m from the avenue centre. Two wires run 4 m over the tracks.
     _box(p, -0.25, 0.25, 0, 0.16, -0.25, 0.25, 'metal', cap_start=False)
     _post(p, 0, 0, 0.16, 6.4, 0.11, 0.08, 6, 'secondary', cap_start=False)
     p.lathe([(0.09, 6.4), (0.12, 6.5), (0.04, 6.62)], 6, 'secondary', cap_end=True)
-    p.prism((0, 6.1, 0.05), (0, 6.1, 4.9), 0.045, 0.035, 4, 'secondary', up=Y)
+    p.prism((0, 6.1, 0.05), (0, 6.1, 5.3), 0.045, 0.035, 4, 'secondary', up=Y)
     p.prism((0, 5.1, 0.08), (0, 6.06, 2.4), 0.03, 0.03, 4, 'secondary', up=Y)
-    for z in (1.925, 4.275):
+    for z in (1.925, 4.775):
         p.box((0, 5.95, z), (0.06, 0.24, 0.06), 'metal')
         p.box((0, 5.8, z), (4.0, 0.03, 0.03), 'metal', cap_start=False, cap_end=False)
         p.box((0, 6.08, z), (4.0, 0.02, 0.02), 'metal', cap_start=False, cap_end=False)
