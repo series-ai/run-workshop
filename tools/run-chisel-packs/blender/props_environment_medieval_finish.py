@@ -1,0 +1,180 @@
+"""Bellwater gate and shop fronts. Three Folds walls and paved climbs.
+
+The gate occupies a 4 x 4 bay. Its roof starts at 4.10 m. The shop fronts
+close a 3.48 m room end. The counters face -Z. Castle decks meet at 2.40 m.
+The bank path and its wall rise one metre toward +Z over a two metre run.
+"""
+
+from math import cos, pi, sin
+
+from polykit import V, Z
+from props_environment_medieval import _beam, _block, _family
+
+
+def _section(p, outline, near, far, region, **options):
+    p.loft([[V(x, y, z) for x, y in outline] for z in (near, far)],
+           region, cap_start=True, cap_end=True, **options)
+
+
+def _gatehouse(p):
+    # Each pier supports one side of the barrel vault.
+    for side in (-1, 1):
+        x = side * 1.66
+        _block(p, x, 0, 0, 4.1, .68, 3.64, 'skin')
+        for z in (-1.75, 1.75):
+            _block(p, x, z, 0, .40, .68, .50, 'primary')
+            _block(p, x, z, .40, 2.04, .58, .43, 'skin', taper=.87)
+            _block(p, x, z, 2.04, 2.17, .67, .50, 'primary')
+    for i in range(9):
+        a, b = i * pi / 9, (i + 1) * pi / 9
+        def stone(angle, radius):
+            return radius * cos(angle), 2.10 + radius * sin(angle)
+        outer = 1.55 if i != 4 else 1.65
+        section = [stone(a, 1.32), stone(b, 1.32), stone(b, outer), stone(a, outer)]
+        _section(p, section, -1.97, 1.97, 'skin', ao=.10 if i % 2 else -.06)
+        left, right = stone(b, outer), stone(a, outer)
+        _section(p, [left, right, (right[0], 4.1), (left[0], 4.1)],
+                 -1.81, 1.81, 'primary')
+    # The impost course continues through each pier at the spring of the arch.
+    for side in (-1, 1):
+        x = side * 1.66
+        for y in (.41, 1.12, 2.12):
+            _block(p, x, 0, y, y + .10, .68, 4, 'skin', ao=-.12)
+    # The timber gallery projects over the outer arch.
+    _block(p, 0, 0, 3.76, 4.1, 4, 4, 'secondary')
+    for z in (-1.94, 1.94):
+        for x in (-1.45, -.70, 0, .70, 1.45):
+            _block(p, x, z, 3.8, 4.1, .22, .12, 'primary')
+
+
+def _watch_roof(p):
+    # Two hip courses support an open watch lantern.
+    for y, w, d, rise, scale in ((0, 4.34, 4.35, .20, .96),
+                                 (.20, 4.26, 4.27, .88, .49)):
+        _block(p, 0, 0, y, y + rise, w, d, 'eye', taper=scale)
+    _block(p, 0, 0, 1.08, 1.21, 2.1, 2.1, 'primary')
+    for x in (-.82, .82):
+        for z in (-.82, .82):
+            _block(p, x, z, 1.21, 1.91, .18, .18, 'secondary')
+    _block(p, 0, 0, 1.91, 2.06, 2.23, 2.23, 'metal')
+    _block(p, 0, 0, 2.06, 3.05, 2.23, 2.23, 'eye', taper=.09)
+    p.prism((0, 3.05, 0), (0, 3.41, 0), .08, .012, 6, 'metal', up=Z)
+
+
+def _rampart(p, kind):
+    # The stair landing opens toward -Z. The corner opens to +X and -Z.
+    _block(p, 0, 0, 0, 2.26, 1.93, 1.93, 'skin')
+    _block(p, 0, 0, 2.26, 2.40, 2, 2, 'primary')
+    if kind != 'landing':
+        _block(p, 0, .83, 2.4, 3.04, 2, .34, 'skin')
+        for x in (-.76, 0, .76):
+            _block(p, x, .83, 3.04, 3.43, .40, .34, 'skin')
+    if kind != 'curtain':
+        _block(p, -.83, -.17, 2.4, 3.04, .34, 1.66, 'skin')
+        for z in (-.77, .12):
+            _block(p, -.83, z, 3.04, 3.43, .34, .40, 'skin')
+    for x in (-.68, .68):
+        _block(p, x, -.91, 0, 1.86, .40, .18, 'primary', taper=.62)
+
+
+def _shop(p, draper):
+    # A central 1.36 m door separates the two recessed display bays.
+    for side in (-1, 1):
+        x = side * 1.21
+        _block(p, x, 0, 0, .88, 1.06, .25, 'skin')
+        _block(p, x, .108, .88, 2.07, 1.06, .035, 'eye')
+        for jamb in (-.47, .47):
+            _block(p, x + jamb, -.016, .88, 2.07, .12, .24, 'secondary')
+        _block(p, x, -.23, .84, .95, 1.06, .59, 'primary')
+        _beam(p, (x, .46, -.10), (x, .86, -.46), .06)
+        if draper:
+            # A short roll feeds a length of dyed cloth over each sill.
+            color = 'accent' if side < 0 else 'metal'
+            p.prism((x - .36, 1.54, -.17), (x + .36, 1.54, -.17),
+                    .13, .13, 8, color)
+            _section(p, [(x - .33, 1.54), (x + .33, 1.54),
+                         (x + .33, 1.04), (x, .98), (x - .33, 1.07)],
+                     -.25, -.22, color)
+            # Fold the hanging edge over the counter and leave a pointed hem.
+            hem = [(-.32,.68),(-.18,.62),(0,.54),(.17,.63),(.32,.68)]
+            cloth = [[V(x+dx, .97, -.25) for dx, _ in hem],
+                     [V(x+dx, .97, -.52-.04*(i%2)) for i,(dx,_) in enumerate(hem)],
+                     [V(x+dx, y, -.52-.04*(i%2)) for i,(dx,y) in enumerate(hem)]]
+            p.loft(cloth, color, closed=False, two_sided=True)
+        else:
+            # Inclined bread peel and loaves on the serving shelf.
+            if side < 0:
+                _beam(p, (x - .22, 1.03, -.17), (x + .22, 1.95, -.17), .038)
+                _section(p, [(x-.30,1.0),(x-.03,1.0),(x+.07,1.29),(x-.16,1.4)],
+                         -.21, -.16, 'primary')
+            for dx in (-.24, .22):
+                p.lathe([(.11, 0), (.21, .05), (.18, .12), (.09, .16)],
+                        7, 'accent', center=(x + dx, .95, -.30),
+                        scale_z=.68, cap_start=True, cap_end=True)
+                _beam(p, (x+dx-.066, 1.097, -.34), (x+dx+.008, 1.112, -.265),
+                      .015, 'skin')
+    _block(p, 0, 0, 2.07, 2.40, 3.48, .29, 'secondary')
+    if draper:
+        for i in range(5):
+            x = -1.74 + i * .696
+            p.loft([[V(u, y, z) for y, z in ((2.32,-.12),(2.07,-.66),
+                    (1.96,-.66),(2.24,-.12))] for u in (x, x+.696)],
+                   'accent' if i % 2 == 0 else 'skin', cap_start=True, cap_end=True)
+
+
+def _wall(p, corner, rise, orchard):
+    # The straight wall follows Z. The corner turns east at its far end.
+    width = .34 if orchard else .50
+    height = .54 if orchard else .94
+    x = -1 + width / 2 if corner else 0
+    end = 1 - width if corner else 1
+    for lo, hi, w, region in ((0, height, width-.06, 'skin'),
+                              (height, height+.12, width, 'primary')):
+        p.loft([[V(x+dx, y+rise*(z+1)/2, z) for dx, y in
+                 ((-w/2,lo),(w/2,lo),(w/2,hi),(-w/2,hi))]
+                for z in (-1,end)], region, cap_start=True, cap_end=True)
+        if corner:
+            p.loft([[V(dx, y+rise*(z+1)/2, z) for dx, y in
+                     ((-1,lo),(1,lo),(1,hi),(-1,hi))]
+                    for z in (end,1)], region, cap_start=True, cap_end=True)
+    for z in (-.78, .60):
+        y = rise*(z+1)/2
+        _block(p, x, z, y+.02, y+height+.15, width+.04, .17, 'skin')
+
+
+def _orchard_entry(p):
+    # Two short fence wings leave a 1.40 m opening between the stone posts.
+    for side in (-1, 1):
+        x = side * .85
+        _block(p, x, 0, 0, .92, .28, .32, 'skin')
+        _block(p, x, 0, .92, 1.04, .30, .36, 'primary', taper=.79)
+        for h in (.28, .57):
+            _block(p, side*1.48, 0, h, h+.09, 1.04, .10, 'secondary')
+        for u in (1.22, 1.55, 1.89):
+            _block(p, side*u, .065, .10, .71, .11, .075, 'primary')
+            _block(p, side*u, .065, .71, .82, .11, .075, 'primary', taper=.18)
+
+
+def _climb(p):
+    # Inlaid paving shares the native bank plane, including both grid edges.
+    for x0, x1, region in ((-1,-.52,'hair'),(-.52,.52,'skin'),(.52,1,'hair')):
+        p.loft([[V(x, y, z) for x, y in ((x0,0),(x1,0),(x1,h),(x0,h))]
+                for z,h in ((-1,.14),(1,1.14))], region, cap_start=True, cap_end=True)
+
+
+ENVIRONMENT_PROPS = (
+    *_family(_gatehouse, [('gatehouse', 'Vaulted Toll Gate')]),
+    *_family(_watch_roof, [('watch_roof', 'Gatehouse Watch Lantern Roof')]),
+    *_family(_rampart, [('ashlar_curtain', 'Solid Curtain Walk', 'curtain'),
+                        ('ashlar_corner', 'Corner Battlement', 'corner'),
+                        ('stair_landing', 'Rampart Stair Landing', 'landing')]),
+    *_family(_shop, [('bread_front', 'Bakehouse Serving Windows', False),
+                     ('cloth_front', 'Draper Display and Awning', True)]),
+    *_family(_wall, [('retaining_return', 'Terrace Wall Return', True, 0, False),
+                     ('retaining_climb', 'Uphill Terrace Wall', False, 1, False),
+                     ('retaining_climb_return', 'Uphill Terrace Return', True, 1, False),
+                     ('orchard_wall', 'Low Orchard Wall', False, 0, True),
+                     ('orchard_corner', 'Orchard Wall Corner', True, 0, True)]),
+    *_family(_orchard_entry, [('orchard_entry', 'Orchard Paling Entrance')]),
+    *_family(_climb, [('paved_climb', 'Paved Bank Ascent')]),
+)
