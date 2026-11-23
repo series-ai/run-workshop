@@ -780,6 +780,122 @@
           "eye": "#426757"
         },
         "overrides": {
+          "prop_sim_env_clock_pavilion": {
+            "primary": "#b88368",
+            "skin": "#e6cfac",
+            "eye": "#63919b",
+            "secondary": "#526469",
+            "metal": "#667e80",
+            "accent": "#e0ad55"
+          },
+          "prop_sim_env_civic_arcade": {
+            "primary": "#b88368",
+            "skin": "#e6cfac",
+            "eye": "#63919b",
+            "secondary": "#526469",
+            "metal": "#667e80",
+            "accent": "#e0ad55"
+          },
+          "prop_sim_env_cut_corner": {
+            "primary": "#b88368",
+            "skin": "#e6cfac",
+            "eye": "#63919b",
+            "secondary": "#526469",
+            "metal": "#667e80",
+            "accent": "#e0ad55"
+          },
+          "prop_sim_env_shop_recess": {
+            "primary": "#b88368",
+            "skin": "#e6cfac",
+            "eye": "#63919b",
+            "secondary": "#526469",
+            "metal": "#667e80",
+            "accent": "#e0ad55"
+          },
+          "prop_sim_env_mansard_tile": {
+            "primary": "#b88368",
+            "skin": "#e6cfac",
+            "eye": "#63919b",
+            "secondary": "#526469",
+            "metal": "#667e80",
+            "accent": "#e0ad55"
+          },
+          "prop_sim_env_office_coping": {
+            "primary": "#687879",
+            "skin": "#bfc7be",
+            "secondary": "#46565e",
+            "metal": "#778b8c",
+            "accent": "#cd694b"
+          },
+          "prop_sim_env_escape_balcony": {
+            "primary": "#687879",
+            "skin": "#bfc7be",
+            "secondary": "#46565e",
+            "metal": "#778b8c",
+            "accent": "#cd694b"
+          },
+          "prop_sim_env_condenser": {
+            "primary": "#687879",
+            "skin": "#bfc7be",
+            "secondary": "#46565e",
+            "metal": "#778b8c",
+            "accent": "#cd694b"
+          },
+          "prop_sim_env_alley_header": {
+            "primary": "#687879",
+            "skin": "#bfc7be",
+            "secondary": "#46565e",
+            "metal": "#778b8c",
+            "accent": "#cd694b"
+          },
+          "prop_sim_env_commuter_gate": {
+            "primary": "#337778",
+            "metal": "#486266",
+            "skin": "#ead7a5",
+            "eye": "#8bb9ba",
+            "secondary": "#415766"
+          },
+          "prop_sim_env_market_marquee": {
+            "skin": "#ffdf9a",
+            "eye": "#8cb7b2",
+            "accent": "#df9752",
+            "metal": "#797265",
+            "secondary": "#64554b"
+          },
+          "prop_sim_env_tactile_apron": {
+            "skin": "#aba696",
+            "accent": "#c5ad79"
+          },
+          "prop_sim_env_park_seatwall": {
+            "primary": "#9b8772",
+            "skin": "#cfc2ac",
+            "hair": "#547751",
+            "accent": "#ad7954"
+          },
+          "prop_sim_env_orchard_sign": {
+            "primary": "#e7c795",
+            "accent": "#b85738",
+            "hair": "#577344",
+            "metal": "#596669"
+          },
+          "prop_sim_env_preserve_sign": {
+            "primary": "#765878",
+            "accent": "#dc8785",
+            "skin": "#f6dda9",
+            "metal": "#a4b4a8"
+          },
+          "prop_sim_env_bakers_sign": {
+            "primary": "#8f4933",
+            "accent": "#e8a04e",
+            "skin": "#ffe0a0",
+            "metal": "#576266"
+          },
+          "prop_sim_env_blossom_sign": {
+            "primary": "#436d66",
+            "accent": "#eb8492",
+            "skin": "#f4bd58",
+            "metal": "#576266"
+          },
           "prop_sim_env_sash_bay": {
             "primary": "#985e4b",
             "skin": "#d7c3a2",

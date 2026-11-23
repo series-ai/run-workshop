@@ -1,7 +1,15 @@
 [
   {
     "id": "bellwater_cut",
-    "routeEndTargets": {"alternates": {"upper_apartment": [-20.55, 4.1, 11.95]}},
+    "routeEndTargets": {
+      "alternates": {
+        "upper_apartment": [
+          -20.55,
+          4.1,
+          11.95
+        ]
+      }
+    },
     "title": "Bellwater Repair Quay",
     "width": 52,
     "depth": 28,
@@ -990,22 +998,6 @@
         "id": "prop_stripe_canopy",
         "position": [
           -10.95,
-          2.66,
-          -1.93
-        ]
-      },
-      {
-        "id": "prop_stripe_canopy",
-        "position": [
-          11.05,
-          2.66,
-          -1.93
-        ]
-      },
-      {
-        "id": "prop_stripe_canopy",
-        "position": [
-          23.05,
           2.66,
           -1.93
         ]
@@ -3526,7 +3518,7 @@
         ]
       },
       {
-        "id": "prop_sim_env_roof_scupper",
+        "id": "prop_sim_env_mansard_tile",
         "position": [
           -21,
           5.916,
@@ -3590,7 +3582,7 @@
         ]
       },
       {
-        "id": "prop_sim_env_roof_scupper",
+        "id": "prop_sim_env_mansard_tile",
         "position": [
           -17,
           5.916,
@@ -3778,6 +3770,83 @@
           3.116,
           11.55
         ]
+      },
+      {
+        "id": "prop_sim_env_shop_recess",
+        "position": [
+          11,
+          0.158,
+          -1.96
+        ]
+      },
+      {
+        "id": "prop_sim_env_alley_header",
+        "position": [
+          13.1,
+          0.128,
+          -6.23
+        ]
+      },
+      {
+        "id": "prop_sim_env_mansard_tile",
+        "position": [
+          -24,
+          5.358,
+          -12.08
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_mansard_tile",
+        "position": [
+          -22,
+          5.358,
+          -12.08
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_mansard_tile",
+        "position": [
+          12,
+          5.358,
+          -12.08
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_mansard_tile",
+        "position": [
+          14,
+          5.358,
+          -12.08
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_condenser",
+        "position": [
+          23,
+          5.358,
+          -12
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_park_seatwall",
+        "position": [
+          -14,
+          0.158,
+          4.6
+        ]
+      },
+      {
+        "id": "prop_sim_env_park_seatwall",
+        "position": [
+          -12,
+          0.158,
+          4.6
+        ]
       }
     ],
     "view": [
@@ -3948,7 +4017,15 @@
   },
   {
     "id": "lantern_steps",
-    "routeEndTargets": {"alternates": {"upper_office": [8.65, 4.12, 16.7]}},
+    "routeEndTargets": {
+      "alternates": {
+        "upper_office": [
+          8.65,
+          4.12,
+          16.7
+        ]
+      }
+    },
     "title": "Lantern Steps Flower Market",
     "width": 36,
     "depth": 36,
@@ -4322,14 +4399,6 @@
       {
         "id": "prop_stripe_canopy",
         "position": [
-          1,
-          2.68,
-          -2.7
-        ]
-      },
-      {
-        "id": "prop_stripe_canopy",
-        "position": [
           5,
           2.68,
           -2.7
@@ -4358,7 +4427,7 @@
         "position": [
           -7,
           0.158,
-          -5.4
+          -4.75
         ]
       },
       {
@@ -4366,7 +4435,7 @@
         "position": [
           -3,
           0.158,
-          -5
+          -3.75
         ]
       },
       {
@@ -4374,7 +4443,7 @@
         "position": [
           1,
           0.158,
-          -5
+          -3.75
         ]
       },
       {
@@ -4382,7 +4451,7 @@
         "position": [
           5,
           0.158,
-          -5
+          -3.75
         ]
       },
       {
@@ -4762,14 +4831,6 @@
         "id": "prop_stripe_canopy",
         "position": [
           -7,
-          2.66,
-          -13.9
-        ]
-      },
-      {
-        "id": "prop_stripe_canopy",
-        "position": [
-          -1,
           2.66,
           -13.9
         ]
@@ -7294,7 +7355,7 @@
         ]
       },
       {
-        "id": "prop_sim_env_roof_scupper",
+        "id": "prop_sim_env_office_coping",
         "position": [
           5,
           5.916,
@@ -7326,7 +7387,7 @@
         ]
       },
       {
-        "id": "prop_sim_env_roof_scupper",
+        "id": "prop_sim_env_office_coping",
         "position": [
           7,
           5.916,
@@ -7358,7 +7419,7 @@
         ]
       },
       {
-        "id": "prop_sim_env_roof_scupper",
+        "id": "prop_sim_env_office_coping",
         "position": [
           9,
           5.916,
@@ -7484,6 +7545,79 @@
           3.116,
           16.12
         ]
+      },
+      {
+        "id": "prop_sim_env_market_marquee",
+        "position": [
+          -7,
+          2.46,
+          -2.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_blossom_sign",
+        "position": [
+          -7,
+          2.06,
+          -2.58
+        ]
+      },
+      {
+        "id": "prop_sim_env_orchard_sign",
+        "position": [
+          -3,
+          1.89,
+          -2.58
+        ]
+      },
+      {
+        "id": "prop_sim_env_market_marquee",
+        "position": [
+          1,
+          2.46,
+          -2.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_bakers_sign",
+        "position": [
+          1,
+          2.06,
+          -2.58
+        ]
+      },
+      {
+        "id": "prop_sim_env_preserve_sign",
+        "position": [
+          5,
+          1.89,
+          -2.58
+        ]
+      },
+      {
+        "id": "prop_sim_env_florist_buckets",
+        "position": [
+          -6.8,
+          0.128,
+          -3.48
+        ]
+      },
+      {
+        "id": "prop_sim_env_shop_recess",
+        "position": [
+          -1,
+          0.158,
+          -13.76
+        ]
+      },
+      {
+        "id": "prop_sim_env_condenser",
+        "position": [
+          5,
+          6.076,
+          15
+        ],
+        "hideWithRoof": true
       }
     ],
     "view": [
@@ -7633,6 +7767,1619 @@
           7,
           3.116,
           16
+        ]
+      ]
+    }
+  },
+  {
+    "id": "alder_exchange",
+    "title": "Alder Exchange and Station Garden",
+    "width": 24,
+    "depth": 20,
+    "view": [
+      0.55,
+      0.85,
+      1.18
+    ],
+    "props": [
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -11,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -11,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -11,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -11,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -11,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -11,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -11,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -11,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -11,
+          0,
+          7
+        ]
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          -11,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -9,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -9,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -9,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -9,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -9,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -9,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -9,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -9,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -9,
+          0,
+          7
+        ]
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          -9,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -7,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -7,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -7,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -7,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -7,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -7,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -7,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -7,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -7,
+          0,
+          7
+        ]
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          -7,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -5,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -5,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -5,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -5,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -5,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -5,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -5,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -5,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -5,
+          0,
+          7
+        ]
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          -5,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -3,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -3,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -3,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -3,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -3,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -3,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -3,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -3,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -3,
+          0,
+          7
+        ]
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          -3,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -1,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -1,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -1,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -1,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -1,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -1,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -1,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -1,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_tactile_apron",
+        "position": [
+          -1,
+          0,
+          7
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          -1,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          1,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          1,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          1,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          1,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          1,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          1,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          1,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          1,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_tactile_apron",
+        "position": [
+          1,
+          0,
+          7
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          1,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          3,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          3,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          3,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          3,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          3,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          3,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          3,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          3,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          3,
+          0,
+          7
+        ]
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          3,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          5,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          5,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          5,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          5,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          5,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          5,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          5,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          5,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          5,
+          0,
+          7
+        ]
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          5,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          7,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          7,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          7,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          7,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          7,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          7,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          7,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          7,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          7,
+          0,
+          7
+        ]
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          7,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          9,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          9,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          9,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          9,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          9,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          9,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          9,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          9,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          9,
+          0,
+          7
+        ]
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          9,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          11,
+          0,
+          -9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          11,
+          0,
+          -7
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          11,
+          0,
+          -5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          11,
+          0,
+          -3
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          11,
+          0,
+          -1
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          11,
+          0,
+          1
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          11,
+          0,
+          3
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          11,
+          0,
+          5
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          11,
+          0,
+          7
+        ]
+      },
+      {
+        "id": "prop_road_straight",
+        "position": [
+          11,
+          0,
+          9
+        ]
+      },
+      {
+        "id": "prop_sim_env_commuter_gate",
+        "position": [
+          0,
+          0.158,
+          1
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          -6,
+          2.958,
+          -9
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          -6,
+          2.958,
+          -7
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_party_wall",
+        "position": [
+          -6,
+          0.158,
+          -9.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          -4,
+          2.958,
+          -9
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          -4,
+          2.958,
+          -7
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_party_wall",
+        "position": [
+          -4,
+          0.158,
+          -9.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          -2,
+          2.958,
+          -9
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_mansard_tile",
+        "position": [
+          -2,
+          2.958,
+          -7
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_party_wall",
+        "position": [
+          -2,
+          0.158,
+          -9.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          0,
+          2.958,
+          -9
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_clock_pavilion",
+        "position": [
+          0,
+          2.958,
+          -7
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_party_wall",
+        "position": [
+          0,
+          0.158,
+          -9.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          2,
+          2.958,
+          -9
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_mansard_tile",
+        "position": [
+          2,
+          2.958,
+          -7
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_party_wall",
+        "position": [
+          2,
+          0.158,
+          -9.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          4,
+          2.958,
+          -9
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          4,
+          2.958,
+          -7
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_party_wall",
+        "position": [
+          4,
+          0.158,
+          -9.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          6,
+          2.958,
+          -9
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          6,
+          2.958,
+          -7
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_party_wall",
+        "position": [
+          6,
+          0.158,
+          -9.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_civic_arcade",
+        "position": [
+          -4,
+          0.158,
+          -6.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_civic_arcade",
+        "position": [
+          -2,
+          0.158,
+          -6.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_civic_arcade",
+        "position": [
+          0,
+          0.158,
+          -6.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_civic_arcade",
+        "position": [
+          2,
+          0.158,
+          -6.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_civic_arcade",
+        "position": [
+          4,
+          0.158,
+          -6.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_cut_corner",
+        "position": [
+          -6,
+          0.158,
+          -7
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_sim_env_cut_corner",
+        "position": [
+          6,
+          0.158,
+          -7
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_sim_env_sash_bay",
+        "position": [
+          -6.9,
+          0.158,
+          -9
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_sim_env_sash_bay",
+        "position": [
+          6.9,
+          0.158,
+          -9
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_sim_env_dispatch_desk",
+        "position": [
+          -3.6,
+          0.158,
+          -8.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_ferry_board",
+        "position": [
+          3.7,
+          0.158,
+          -9.1
+        ]
+      },
+      {
+        "id": "prop_park_fountain",
+        "position": [
+          3.6,
+          0.158,
+          -0.65
+        ]
+      },
+      {
+        "id": "prop_park_bench",
+        "position": [
+          4.6,
+          0.158,
+          -1.95
+        ]
+      },
+      {
+        "id": "prop_sim_env_book_exchange",
+        "position": [
+          8,
+          0.158,
+          1.4
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_sim_env_ticket_validator",
+        "position": [
+          -1.8,
+          0.158,
+          1.7
+        ]
+      },
+      {
+        "id": "prop_sim_env_tram_shelter",
+        "position": [
+          -7,
+          0.158,
+          5.8
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_bus_stop_flag",
+        "position": [
+          -9,
+          0.158,
+          6.65
+        ]
+      },
+      {
+        "id": "prop_city_taxi",
+        "position": [
+          -8,
+          0.07,
+          9
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_park_tree",
+        "position": [
+          -9,
+          0.158,
+          -1
+        ]
+      },
+      {
+        "id": "prop_sim_env_park_seatwall",
+        "position": [
+          -9.8,
+          0.158,
+          0.5
+        ]
+      },
+      {
+        "id": "prop_park_tree",
+        "position": [
+          -9,
+          0.158,
+          4
+        ]
+      },
+      {
+        "id": "prop_sim_env_park_seatwall",
+        "position": [
+          -9.8,
+          0.158,
+          5.5
+        ]
+      },
+      {
+        "id": "prop_streetlamp",
+        "position": [
+          -9,
+          0.158,
+          6.7
+        ]
+      },
+      {
+        "id": "prop_park_tree",
+        "position": [
+          9,
+          0.158,
+          -1
+        ]
+      },
+      {
+        "id": "prop_sim_env_park_seatwall",
+        "position": [
+          8.2,
+          0.158,
+          0.5
+        ]
+      },
+      {
+        "id": "prop_park_tree",
+        "position": [
+          9,
+          0.158,
+          4
+        ]
+      },
+      {
+        "id": "prop_sim_env_park_seatwall",
+        "position": [
+          8.2,
+          0.158,
+          5.5
+        ]
+      },
+      {
+        "id": "prop_streetlamp",
+        "position": [
+          9,
+          0.158,
+          6.7
+        ]
+      },
+      {
+        "id": "prop_sim_env_shop_recess",
+        "position": [
+          9,
+          0.158,
+          -5.3
+        ]
+      },
+      {
+        "id": "prop_bread_hutch",
+        "position": [
+          9,
+          0.158,
+          -7.4
+        ]
+      },
+      {
+        "id": "prop_sim_env_party_wall",
+        "position": [
+          9,
+          0.158,
+          -8.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_ribbon_window",
+        "position": [
+          8.1,
+          0.158,
+          -7
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_sim_env_ribbon_window",
+        "position": [
+          9.9,
+          0.158,
+          -7
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          9,
+          2.958,
+          -7
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          9,
+          2.958,
+          -5
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_bakers_sign",
+        "position": [
+          9,
+          2.18,
+          -4.4
+        ]
+      },
+      {
+        "id": "prop_streetlamp",
+        "position": [
+          4,
+          0.158,
+          3
+        ]
+      },
+      {
+        "id": "prop_sim_env_cycle_stand",
+        "position": [
+          -6,
+          0.158,
+          -0.8
+        ]
+      },
+      {
+        "id": "prop_sim_env_litter_bin",
+        "position": [
+          -7.9,
+          0.158,
+          3.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_escape_balcony",
+        "position": [
+          -7.51,
+          0.158,
+          -8.75
+        ],
+        "rotationY": -1.5707963267948966
+      },
+      {
+        "id": "prop_sim_env_alley_header",
+        "position": [
+          -7.21,
+          0.158,
+          -6.72
+        ],
+        "rotationY": -1.5707963267948966
+      },
+      {
+        "id": "prop_sim_env_condenser",
+        "position": [
+          -6,
+          3.118,
+          -8.8
+        ],
+        "hideWithRoof": true
+      }
+    ],
+    "route": [
+      [
+        0,
+        0.07,
+        9
+      ],
+      [
+        0,
+        0.07,
+        8
+      ],
+      [
+        0,
+        0.158,
+        6
+      ],
+      [
+        0,
+        0.158,
+        2
+      ],
+      [
+        0,
+        0.158,
+        -1
+      ],
+      [
+        0,
+        0.158,
+        -4
+      ],
+      [
+        0,
+        0.158,
+        -7
+      ]
+    ],
+    "alternateRoutes": {
+      "garden_walk": [
+        [
+          0,
+          0.158,
+          5
+        ],
+        [
+          6,
+          0.158,
+          5
+        ],
+        [
+          6,
+          0.158,
+          1
+        ],
+        [
+          6,
+          0.158,
+          -3
+        ],
+        [
+          2,
+          0.158,
+          -3
+        ],
+        [
+          2,
+          0.158,
+          -7
+        ]
+      ],
+      "ticket_hall": [
+        [
+          0,
+          0.158,
+          3
+        ],
+        [
+          -5,
+          0.158,
+          3
+        ],
+        [
+          -5,
+          0.158,
+          -3
+        ],
+        [
+          -2,
+          0.158,
+          -3
+        ],
+        [
+          -2,
+          0.158,
+          -7
         ]
       ]
     }
