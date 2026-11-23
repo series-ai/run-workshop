@@ -1520,6 +1520,425 @@
             "secondary": "#818783",
             "metal": "#828987",
             "accent": "#9c9687"
+          },
+          "prop_sim_env_brick_shopfront": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#3d3a3c",
+            "eye": "#4f7383",
+            "metal": "#5f6e73",
+            "accent": "#33508f",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_brick_shop_door": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#3d3a3c",
+            "eye": "#4f7383",
+            "metal": "#5f6e73",
+            "accent": "#33508f",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_brick_upper": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#3d3a3c",
+            "eye": "#4f7383",
+            "metal": "#5f6e73",
+            "accent": "#33508f",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_brick_balcony": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#3d3a3c",
+            "eye": "#4f7383",
+            "metal": "#5f6e73",
+            "accent": "#33508f",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_brick_rear": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#3d3a3c",
+            "eye": "#4f7383",
+            "metal": "#5f6e73",
+            "accent": "#33508f",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_brick_corner_shop": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#3d3a3c",
+            "eye": "#4f7383",
+            "metal": "#5f6e73",
+            "accent": "#33508f",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_brick_corner_upper": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#3d3a3c",
+            "eye": "#4f7383",
+            "metal": "#5f6e73",
+            "accent": "#33508f",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_brick_parapet": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#3d3a3c",
+            "eye": "#4f7383",
+            "metal": "#5f6e73",
+            "accent": "#33508f",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_brick_parapet_corner": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#3d3a3c",
+            "eye": "#4f7383",
+            "metal": "#5f6e73",
+            "accent": "#33508f",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_office_base": {
+            "skin": "#d6cdb9",
+            "primary": "#a8957a",
+            "secondary": "#4a4e50",
+            "eye": "#5a8293",
+            "metal": "#7d8f95",
+            "accent": "#c08a4c"
+          },
+          "prop_sim_env_office_entry": {
+            "skin": "#d6cdb9",
+            "primary": "#a8957a",
+            "secondary": "#4a4e50",
+            "eye": "#5a8293",
+            "metal": "#7d8f95",
+            "accent": "#c08a4c"
+          },
+          "prop_sim_env_office_upper": {
+            "skin": "#d6cdb9",
+            "primary": "#a8957a",
+            "secondary": "#4a4e50",
+            "eye": "#5a8293",
+            "metal": "#7d8f95",
+            "accent": "#c08a4c"
+          },
+          "prop_sim_env_office_corner_base": {
+            "skin": "#d6cdb9",
+            "primary": "#a8957a",
+            "secondary": "#4a4e50",
+            "eye": "#5a8293",
+            "metal": "#7d8f95",
+            "accent": "#c08a4c"
+          },
+          "prop_sim_env_office_corner_upper": {
+            "skin": "#d6cdb9",
+            "primary": "#a8957a",
+            "secondary": "#4a4e50",
+            "eye": "#5a8293",
+            "metal": "#7d8f95",
+            "accent": "#c08a4c"
+          },
+          "prop_sim_env_office_cornice": {
+            "skin": "#d6cdb9",
+            "primary": "#a8957a",
+            "secondary": "#4a4e50",
+            "eye": "#5a8293",
+            "metal": "#7d8f95",
+            "accent": "#c08a4c"
+          },
+          "prop_sim_env_office_cornice_corner": {
+            "skin": "#d6cdb9",
+            "primary": "#a8957a",
+            "secondary": "#4a4e50",
+            "eye": "#5a8293",
+            "metal": "#7d8f95",
+            "accent": "#c08a4c"
+          },
+          "prop_sim_env_tower_lobby": {
+            "eye": "#6d9db0",
+            "metal": "#b7c4c8",
+            "secondary": "#38505c",
+            "skin": "#cfd0c8",
+            "accent": "#e0ad55"
+          },
+          "prop_sim_env_tower_lobby_corner": {
+            "eye": "#6d9db0",
+            "metal": "#b7c4c8",
+            "secondary": "#38505c",
+            "skin": "#cfd0c8",
+            "accent": "#e0ad55"
+          },
+          "prop_sim_env_tower_storey": {
+            "eye": "#6d9db0",
+            "metal": "#b7c4c8",
+            "secondary": "#38505c",
+            "skin": "#cfd0c8",
+            "accent": "#e0ad55"
+          },
+          "prop_sim_env_tower_storey_corner": {
+            "eye": "#6d9db0",
+            "metal": "#b7c4c8",
+            "secondary": "#38505c",
+            "skin": "#cfd0c8",
+            "accent": "#e0ad55"
+          },
+          "prop_sim_env_tower_crown": {
+            "eye": "#6d9db0",
+            "metal": "#b7c4c8",
+            "secondary": "#38505c",
+            "skin": "#cfd0c8",
+            "accent": "#e0ad55"
+          },
+          "prop_sim_env_fire_escape_drop": {
+            "secondary": "#3a3f42",
+            "metal": "#4c5559"
+          },
+          "prop_sim_env_fire_escape_flight": {
+            "secondary": "#3a3f42",
+            "metal": "#4c5559"
+          },
+          "prop_sim_env_roof_ladder": {
+            "secondary": "#3a3f42",
+            "metal": "#4c5559"
+          },
+          "prop_sim_env_roof_access": {
+            "skin": "#bdb6a8",
+            "secondary": "#4d4d4f",
+            "metal": "#7f8b8f",
+            "eye": "#4f7383"
+          },
+          "prop_sim_env_roof_tank": {
+            "primary": "#8a6446",
+            "secondary": "#4f4038",
+            "metal": "#59646a"
+          },
+          "prop_sim_env_avenue_straight": {
+            "secondary": "#565e62",
+            "metal": "#94968e",
+            "skin": "#cdc9b8",
+            "accent": "#e2b74f",
+            "primary": "#8a4a42"
+          },
+          "prop_sim_env_avenue_layby": {
+            "secondary": "#565e62",
+            "metal": "#94968e",
+            "skin": "#cdc9b8",
+            "accent": "#e2b74f",
+            "primary": "#8a4a42"
+          },
+          "prop_sim_env_avenue_crossing": {
+            "secondary": "#565e62",
+            "metal": "#94968e",
+            "skin": "#cdc9b8",
+            "accent": "#e2b74f",
+            "primary": "#8a4a42"
+          },
+          "prop_sim_env_avenue_tram": {
+            "secondary": "#565e62",
+            "metal": "#94968e",
+            "skin": "#cdc9b8",
+            "accent": "#e2b74f",
+            "primary": "#8a4a42"
+          },
+          "prop_sim_env_avenue_junction": {
+            "secondary": "#565e62",
+            "metal": "#94968e",
+            "skin": "#cdc9b8",
+            "accent": "#e2b74f",
+            "primary": "#8a4a42"
+          },
+          "prop_sim_env_avenue_tee": {
+            "secondary": "#565e62",
+            "metal": "#94968e",
+            "skin": "#cdc9b8",
+            "accent": "#e2b74f",
+            "primary": "#8a4a42"
+          },
+          "prop_sim_env_avenue_bend": {
+            "secondary": "#565e62",
+            "metal": "#94968e",
+            "skin": "#cdc9b8",
+            "accent": "#e2b74f",
+            "primary": "#8a4a42"
+          },
+          "prop_sim_env_avenue_taper": {
+            "secondary": "#565e62",
+            "metal": "#94968e",
+            "skin": "#cdc9b8",
+            "accent": "#e2b74f",
+            "primary": "#8a4a42"
+          },
+          "prop_sim_env_parking_bay": {
+            "secondary": "#565e62",
+            "metal": "#94968e",
+            "skin": "#cdc9b8",
+            "accent": "#e2b74f",
+            "primary": "#8a4a42"
+          },
+          "prop_sim_env_bus_bay": {
+            "secondary": "#565e62",
+            "metal": "#94968e",
+            "skin": "#cdc9b8",
+            "accent": "#e2b74f",
+            "primary": "#8a4a42"
+          },
+          "prop_sim_env_subway_entrance": {
+            "skin": "#cfc9bb",
+            "metal": "#4b5a5f",
+            "secondary": "#3c4346",
+            "eye": "#26323a",
+            "accent": "#e0ad55"
+          },
+          "prop_sim_env_police_car": {
+            "skin": "#eef0ee",
+            "secondary": "#22303d",
+            "primary": "#d8463c",
+            "accent": "#3c6fd6",
+            "eye": "#3d5966",
+            "metal": "#9aa7ad"
+          },
+          "prop_sim_env_ambulance": {
+            "skin": "#f2f1ea",
+            "secondary": "#2c2c2e",
+            "primary": "#d8463c",
+            "accent": "#3c6fd6",
+            "eye": "#3d5966",
+            "metal": "#9aa7ad"
+          },
+          "prop_sim_env_fire_engine": {
+            "primary": "#c8382e",
+            "skin": "#f0ead8",
+            "metal": "#b8c2c6",
+            "accent": "#3c6fd6",
+            "secondary": "#2c2c2e",
+            "eye": "#3d5966"
+          },
+          "prop_sim_env_garbage_truck": {
+            "primary": "#4f7f5a",
+            "skin": "#e8e6dc",
+            "secondary": "#2f3234",
+            "accent": "#e0ad55",
+            "metal": "#8f9a9e",
+            "eye": "#3d5966"
+          },
+          "prop_sim_env_dumpster": {
+            "accent": "#3f6b5a",
+            "secondary": "#2f3a3a",
+            "metal": "#7a8488",
+            "skin": "#e8e4d6"
+          },
+          "prop_sim_env_wheelie_bins": {
+            "hair": "#4c7f4f",
+            "accent": "#3a5f9a",
+            "secondary": "#3d3d40",
+            "metal": "#555c60"
+          },
+          "prop_sim_env_road_barrier": {
+            "primary": "#d8643c",
+            "skin": "#ecebe4",
+            "secondary": "#3d3d40"
+          },
+          "prop_sim_env_billboard": {
+            "secondary": "#3b4044",
+            "metal": "#7b878c",
+            "skin": "#efe6cf",
+            "primary": "#fb6655",
+            "accent": "#3348a1",
+            "hair": "#73b88a"
+          },
+          "prop_sim_env_traffic_light": {
+            "secondary": "#2e3437",
+            "metal": "#7e8a8f",
+            "primary": "#e5483d",
+            "accent": "#f0b443",
+            "hair": "#4fc07a"
+          },
+          "prop_sim_env_bollards": {
+            "secondary": "#3a4246",
+            "skin": "#e8e4d6"
+          },
+          "prop_sim_env_pillar_hydrant": {
+            "primary": "#c9453a",
+            "metal": "#a5aeb2"
+          },
+          "prop_sim_env_street_tree_round": {
+            "hair": "#4f8f55",
+            "secondary": "#5b4636"
+          },
+          "prop_sim_env_street_tree_column": {
+            "hair": "#3f7a4a",
+            "secondary": "#5b4636"
+          },
+          "prop_sim_env_tree_planter": {
+            "accent": "#e7a0b0",
+            "skin": "#c4bfb3",
+            "primary": "#9b7454",
+            "secondary": "#4a3d33"
+          },
+          "prop_sim_env_planter_long": {
+            "skin": "#bdb8ac",
+            "metal": "#7f8a8e",
+            "hair": "#4f8f55",
+            "primary": "#e86f5a"
+          },
+          "prop_sim_env_planter_round": {
+            "skin": "#c9bfae",
+            "hair": "#5a9a5c",
+            "primary": "#f0a04b",
+            "accent": "#e0708a"
+          },
+          "prop_sim_env_paving_slabs": {
+            "skin": "#c6c0b3",
+            "primary": "#a36a52",
+            "metal": "#7c868a",
+            "secondary": "#4f4a45"
+          },
+          "prop_sim_env_paving_ashlar": {
+            "skin": "#c6c0b3",
+            "primary": "#a36a52",
+            "metal": "#7c868a",
+            "secondary": "#4f4a45"
+          },
+          "prop_sim_env_paving_brick_band": {
+            "skin": "#c6c0b3",
+            "primary": "#a36a52",
+            "metal": "#7c868a",
+            "secondary": "#4f4a45"
+          },
+          "prop_sim_env_paving_manhole": {
+            "skin": "#c6c0b3",
+            "primary": "#a36a52",
+            "metal": "#7c868a",
+            "secondary": "#4f4a45"
+          },
+          "prop_sim_env_paving_tree_pit": {
+            "skin": "#c6c0b3",
+            "primary": "#a36a52",
+            "metal": "#7c868a",
+            "secondary": "#4f4a45"
+          },
+          "prop_sim_env_paving_grate": {
+            "skin": "#c6c0b3",
+            "primary": "#a36a52",
+            "metal": "#7c868a",
+            "secondary": "#4f4a45"
+          },
+          "prop_sim_env_skyline_near": {
+            "primary": "#8f9aa5",
+            "skin": "#aab3bb",
+            "secondary": "#76828d",
+            "eye": "#c3cfd6",
+            "metal": "#87929b"
+          },
+          "prop_sim_env_skyline_far": {
+            "primary": "#a3b0bc",
+            "skin": "#b6c2cb",
+            "eye": "#d0dae0",
+            "metal": "#9eacb7"
           }
         }
       },

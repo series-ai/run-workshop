@@ -6,6 +6,7 @@ from mathutils import Matrix
 from props_environment_sim import ENVIRONMENT_PROPS
 from props_environment_sim_district import ENVIRONMENT_PROPS as DISTRICT_PROPS
 from props_environment_sim_finish import ENVIRONMENT_PROPS as FINISH_PROPS
+from props_environment_sim_towers import ENVIRONMENT_PROPS as TOWER_PROPS
 from props_kit_sim import SIM_KIT_STATIC
 from props_sim_market import SIM_MARKET_STATIC
 
@@ -435,6 +436,7 @@ SIM_LEVEL_STATIC = [
     *ENVIRONMENT_PROPS,
     *FINISH_PROPS,
     *DISTRICT_PROPS,
+    *TOWER_PROPS,
     (prop_road_straight, 'Asphalt Straight Road'),
     (prop_road_corner, 'Asphalt Corner Road'),
     (prop_road_tsplit, 'Asphalt T-Intersection'),
