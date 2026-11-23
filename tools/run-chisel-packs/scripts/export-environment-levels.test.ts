@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Document, NodeIO } from '@gltf-transform/core'
 import { expect, it } from 'vitest'
-import { exportEnvironmentLevels } from './export-environment-levels'
+import { exportEnvironmentLevels, verifyBuiltEnvironmentLevels } from './export-environment-levels'
 
 it('keeps nested transforms, colors, shared meshes and routes after reload', async ({ onTestFinished }) => {
   const root = await mkdtemp(join(tmpdir(), 'chisel-export-test-'))
@@ -59,5 +59,9 @@ it('keeps nested transforms, colors, shared meshes and routes after reload', asy
   await exportEnvironmentLevels(root, out)
   expect(await readFile(file)).toEqual(bytes)
   await exportEnvironmentLevels(root)
-  expect(await readFile(join(world, 'level-kit/first.glb'))).toEqual(bytes)
+  const staged = join(world, 'level-kit/first.glb')
+  expect(await readFile(staged)).toEqual(bytes)
+  expect(await verifyBuiltEnvironmentLevels(root)).toContain(staged)
+  await writeFile(staged, 'stale')
+  await expect(verifyBuiltEnvironmentLevels(root)).rejects.toThrow(/Stale environment GLB/)
 })

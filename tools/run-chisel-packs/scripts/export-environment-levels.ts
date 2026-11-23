@@ -75,7 +75,7 @@ function instanceFactory(doc: Document) {
   }
 }
 
-export async function exportEnvironmentLevels(toolRoot: string, out?: string) {
+async function assembleEnvironmentLevels(toolRoot: string, out?: string) {
   const manifest = buildManifestSchema.parse(await readJson(join(toolRoot, 'out/meta/manifest.json')))
   const recipes = join(toolRoot, 'contracts/data/environment-levels')
   const io = new NodeIO()
@@ -122,6 +122,20 @@ export async function exportEnvironmentLevels(toolRoot: string, out?: string) {
       outputs.set(join(levelDir, metadata.id + '.glb'), await io.writeBinary(doc))
     }
   }
+  return outputs
+}
+
+export async function verifyBuiltEnvironmentLevels(toolRoot: string) {
+  const outputs = await assembleEnvironmentLevels(toolRoot)
+  for (const [path, bytes] of outputs) {
+    const staged = await readFile(path)
+    if (!staged.equals(bytes)) throw new Error(`Stale environment GLB at ${path}. Run npm run build.`)
+  }
+  return [...outputs.keys()]
+}
+
+export async function exportEnvironmentLevels(toolRoot: string, out?: string) {
+  const outputs = await assembleEnvironmentLevels(toolRoot, out)
   // Validate and assemble the full set before replacing any file.
   for (const [path, bytes] of outputs) {
     await mkdir(dirname(path), { recursive: true })

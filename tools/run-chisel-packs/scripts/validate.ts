@@ -22,9 +22,10 @@ import {
 } from '../src/animationAudit'
 import { withConstructionKit } from '../src/constructionKitCatalog'
 import { isIdentityTransform, nodeTriangleCount, parseGlb, readAccessor, type ParsedGlb } from '../src/glbInspect'
-import { META_DIR, STAGE_DIR } from '../src/paths'
+import { META_DIR, STAGE_DIR, TOOL_ROOT } from '../src/paths'
 import { assertPackColorAssignments, assertPropColors } from '../src/propColors'
 import { assertPropScale } from '../src/propScale'
+import { verifyBuiltEnvironmentLevels } from './export-environment-levels'
 
 function assertFiniteWeightsAndPositions(glb: ParsedGlb, nodeName: string, isSkinned: boolean, jointCount: number): void {
   const node = glb.doc.nodes?.find((n) => n.name === nodeName)
@@ -112,8 +113,8 @@ function collectGlbFiles(dir: string, out: string[] = []): string[] {
   return out
 }
 
-function assertNoOrphanGlbs(manifest: z.infer<typeof buildManifestSchema>): void {
-  const expected = new Set<string>()
+function assertNoOrphanGlbs(manifest: z.infer<typeof buildManifestSchema>, levelPaths: string[]): void {
+  const expected = new Set(levelPaths)
   for (const cat of manifest.packs) {
     const charLeafDir = join(STAGE_DIR, leavesFor(cat.pack).find((l) => l.kind === 'characters')!.id)
     const worldLeaf = leavesFor(cat.pack).find((l) => l.kind === 'world')
@@ -2269,7 +2270,8 @@ async function main(): Promise<void> {
   const manifestPath = join(META_DIR, 'manifest.json')
   if (!existsSync(manifestPath)) throw new Error(`Missing build manifest: ${manifestPath}. Run npm run build first.`)
   const manifest = buildManifestSchema.parse(JSON.parse(readFileSync(manifestPath, 'utf8')))
-  assertNoOrphanGlbs(manifest)
+  const levelPaths = await verifyBuiltEnvironmentLevels(TOOL_ROOT)
+  assertNoOrphanGlbs(manifest, levelPaths)
   for (const catalog of manifest.packs) assertPackColorAssignments(withConstructionKit(catalog))
 
   let totalModels = 0
