@@ -905,9 +905,12 @@ input[type='range'] {
 
 .stage-route-controls {
   display: flex;
+  align-self: center;
   justify-content: center;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  max-width: calc(100% - 16px);
   margin: 4px 8px;
   padding: 4px 8px;
   border: 1px solid #ffffff29;
@@ -925,6 +928,7 @@ input[type='range'] {
 
 .stage-route-controls select {
   width: auto;
+  max-width: min(220px, 42vw);
   flex: 0 1 auto;
 }
 
@@ -933,7 +937,14 @@ input[type='range'] {
   white-space: nowrap;
 }
 
-.stage-route-controls button:disabled {
+.stage-route-controls button {
+  border-color: #69788f;
+}
+
+.stage-route-controls button:disabled,
+.stage-route-controls button:disabled:hover {
+  border-color: #69788f;
+  cursor: not-allowed;
   opacity: 0.5;
 }
 
