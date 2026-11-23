@@ -188,6 +188,11 @@ def building(p, front, cover, farm=False):
         facade(p, front, 1.85 if front != 'shop' else 1.36)
     if ruined:
         block(p, 2.66, 2.82, 0.10, height + 0.14, 1.56, 1.73, 'secondary')
+        # Broken courses stand proud of the wall heads.
+        for x0, x1, rise in ((-2.82, -1.9, 0.5), (-1.9, -1.1, 0.22), (-0.2, 0.9, 0.36)):
+            block(p, x0, x1, height, height + rise, -2, -1.84, 'secondary', 0.08)
+        for z0, z1, rise in ((-2, -0.9, 0.44), (-0.9, 0.2, 0.18)):
+            block(p, -3, -2.82, height, height + rise, z0, z1, 'secondary', 0.08)
         for x, z, w, h in (
             (1.5, 1, 0.76, 0.41),
             (2.05, 0.92, 0.55, 0.24),
@@ -426,8 +431,19 @@ def passage(p, ports, furnishing):
         for offset in (-0.94, 0.94):
             centre = (inner * 1.15, 1, offset) if x else (offset, 1, inner * 1.15)
             p.box(centre, (0.12, 1.52, 0.12), 'metal')
-    for z in (-2.65, -1.94, -1.23, -0.52, 0.19, 0.90, 1.61, 2.32):
-        p.box((0, 0.252, z), (2.35, 0.024, 0.56), 'skin', ao=-0.10)
+    for i, z in enumerate((-2.65, -1.94, -1.23, -0.52, 0.19, 0.90, 1.61, 2.32)):
+        patch(p, [V(-1.17, 0.252, z - 0.28), V(1.17, 0.252, z - 0.28), V(1.17, 0.252, z + 0.28),
+                  V(-1.17, 0.252, z + 0.28)], 'skin', Y, -0.10 + 0.05 * (i % 3))
+    # Sandbags line the lip of each closed wall.
+    for side, x, z in [('W', -2.1, 0), ('E', 2.1, 0), ('S', 0, -2.1), ('N', 0, 2.1)]:
+        if side in ports:
+            continue
+        for k, offset in enumerate((-0.6, 0.6)):
+            if x:
+                centre, right = (x * 0.71, 1.93, offset), V(0, 0, 1)
+            else:
+                centre, right = (offset, 1.93, z * 0.71), V(1, 0, 0)
+            p.box(centre, (0.62, 0.18, 0.36), 'skin', right=right, taper=(0.9, 0.78), ao=0.04 * k)
     if furnishing in ('covered', 'bench', 'store'):
         for z in (-2.7, 0, 2.7):
             for x in (-1.32, 1.32):
@@ -465,6 +481,18 @@ ENVIRONMENT_PROPS = [
     entry('farm_ruin', 'Open Rafter Farm Ruin', building, 'byre_ruin', 'broken', True),
     entry('town_shell', 'Open Terrace Shell', building, None, None),
     entry('farm_shell', 'Open Farm Shell', building, None, None, True),
+]
+# Roofless bodies take a separate roof prop at Y = 5.4 (town) or 3.2 (farm) so the roof can lift off.
+ENVIRONMENT_PROPS += [
+    entry('town_flats_open', 'Shuttered Terrace House Body', building, 'flats', None),
+    entry('town_flats_brick', 'Brick Terrace House Body', building, 'flats', None),
+    entry('town_shop_open', 'Market Street Shop Body', building, 'shop', None),
+    entry('town_shop_plaster', 'Limewash Corner Shop Body', building, 'shop', None),
+    entry('town_arcade_open', 'Arcaded Guild House Body', building, 'arcade', None),
+    entry('town_ruin_open', 'Broken Party Wall House Body', building, 'town_ruin', None),
+    entry('farm_byre_open', 'Dairy Byre Body', building, 'byre', None, True),
+    entry('farm_hayloft_open', 'Hay Barn Body', building, 'hayloft', None, True),
+    entry('farm_ruin_open', 'Open Rafter Farm Ruin Body', building, 'byre_ruin', None, True),
 ]
 for style, label in [
     ('slate', 'Slate Ridge'),

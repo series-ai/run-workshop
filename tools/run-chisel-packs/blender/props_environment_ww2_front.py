@@ -45,11 +45,23 @@ def rod(p, a, b, radius, region, n=4, ao=0.0, caps=True):
 
 # ---- Trench line ------------------------------------------------------------
 
+def lip_bags(p, x, z0, z1, y=1.84, step=0.62):
+    """A sandbag course along a trench lip that runs along Z."""
+    count = int((z1 - z0) / step)
+    for i in range(count):
+        z = z0 + step * (i + 0.5)
+        bag(p, x, y(z) if callable(y) else y, z, length=0.58, yaw=pi / 2, ao=jitter(i + int(x * 7), 0.06))
+
+
 def trench_walls(p, z0=-3, z1=3, height=1.68):
     block(p, -3, 3, 0, 0.24, -3, 3, 'secondary')
     for a, b in ((-3, -1.2), (1.2, 3)):
         block(p, a, b, 0.24, height, z0, z1, 'secondary')
-        block(p, a, b, height, height + 0.16, z0, z1, 'primary', 0.08)
+        # The spoil heap rounds the wall head behind the lip.
+        inner, outer = (b, a) if a < 0 else (a, b)
+        mid = (inner + outer) / 2
+        extrusion(p, [(inner, height), (inner + (outer - inner) * 0.12, height + 0.2), (mid, height + 0.36),
+                      (outer, height + 0.1), (outer, height)], z0, z1, 'primary')
 
 
 def duckboards(p, z0, z1):
@@ -75,6 +87,7 @@ def trench_firestep(p):
         block(p, -1.19, -1.07, 0.24, 1.78, z - 0.06, z + 0.06, 'secondary')
     for i in range(9):
         bag(p, -1.62, 1.84, -2.64 + i * 0.66, ao=jitter(i, 0.05))
+    lip_bags(p, 1.5, -2.9, 2.9, y=1.84)
     for i in (0, 1, 3, 4, 6, 7):
         bag(p, -1.58, 2.02, -2.31 + i * 0.66, length=0.56, ao=0.06)
     duckboards(p, -3, 3)
@@ -100,6 +113,8 @@ def trench_mouth(p):
         block(p, -1.19, -1.07, 0.24, h, z - 0.06, z + 0.06, 'secondary')
     for i, (x, z, yaw) in enumerate(((-1.6, -2.2, 0.4), (-2.1, -1.7, 1.2), (1.8, -2.5, -0.3), (2.3, -2.0, 0.9))):
         bag(p, x, 0.24 + 0.24 * (z + 3) / 6 + 0.02, z, yaw=yaw, ao=jitter(i, 0.06))
+    for x in (-1.5, 1.5):
+        lip_bags(p, x, 0.0, 3.0, y=lambda z: 0.40 + 1.44 * (z + 3) / 6 - 0.02)
     duckboards(p, -1.0, 3)
 
 
@@ -131,6 +146,23 @@ def trench_dugout(p):
     for z in (0.9, 2.78):
         block(p, 1.07, 1.19, 0.24, 1.78, z - 0.06, z + 0.06, 'secondary')
         block(p, -1.19, -1.07, 0.24, 1.78, z - 0.06, z + 0.06, 'secondary')
+    for x in (-1.5, 1.5):
+        lip_bags(p, x, 0.0, 3.0)
+    # Frames hold up the roof. A shelf, rifles and a marked map fill the back wall.
+    for x in (-1.72, 1.72):
+        for z in (-2.1, -0.9):
+            block(p, x - 0.08, x + 0.08, 0.24, 2.5, z - 0.08, z + 0.08, 'skin', 0.04)
+    for z in (-2.1, -0.9):
+        block(p, -1.8, 1.8, 2.34, 2.5, z - 0.09, z + 0.09, 'skin', 0.06)
+    block(p, -0.9, 0.9, 1.92, 1.98, -2.8, -2.52, 'secondary', 0.06)
+    for i, x in enumerate((-0.75, -0.45, -0.1, 0.3, 0.62)):
+        block(p, x - 0.1, x + 0.1, 1.98, 2.16 + 0.04 * (i % 2), -2.74, -2.56, ('accent', 'metal', 'primary')[i % 3], 0.1)
+    for x in (-0.05, 0.3):
+        rod(p, (x, 0.26, -2.62), (x + 0.12, 1.36, -2.76), 0.035, 'secondary', n=3, caps=False)
+    for x, y, w in ((-0.5, 1.5, 0.3), (0.35, 1.25, 0.22)):
+        block(p, x - w / 2, x + w / 2, y - 0.05, y + 0.05, -2.76, -2.74, 'accent', 0.1)
+    for i, (x, z, h) in enumerate(((-0.5, -2.45, 0.42), (0.1, -2.35, 0.3), (-0.4, -1.95, 0.28))):
+        block(p, x - 0.24, x + 0.24, 0.25, 0.25 + h, z - 0.18, z + 0.18, 'primary', jitter(i, 0.08))
     duckboards(p, 0.1, 3)
 
 
@@ -166,6 +198,8 @@ def trench_mg_post(p):
     for i in range(5):
         t = -0.72 + i * 0.36
         bag(p, 2.0 * sin(t), 1.38, -0.55 - 2.0 * cos(t), length=0.54, yaw=-t, ao=0.05)
+    for x in (-1.5, 1.5):
+        lip_bags(p, x, 0.5, 3.0)
     # The gun rests on a tripod behind the parapet.
     for a in (0, 2.1, 4.2):
         rod(p, (0, 1.08, -1.9), (0.42 * sin(a), 0.24, -1.6 - 0.42 * cos(a)), 0.03, 'metal', n=3)
@@ -336,9 +370,31 @@ def pillbox_hex(p):
         n = V(sin(theta), 0, cos(theta))
         t = V(cos(theta), 0, -sin(theta))
         p.box(n * (HEX_R * cos(pi / 6) - HEX_T - 0.01) + Y * 1.06, (1.0, 0.08, 0.3), 'secondary', right=t)
-    rod(p, (0, 0.12, 1.15), (0, 1.0, 1.15), 0.06, 'metal')
-    p.box((0, 1.12, 1.22), (0.16, 0.18, 0.78), 'metal', ao=0.05)
-    rod(p, (0, 1.14, 1.6), (0, 1.14, 2.05), 0.03, 'metal')
+    # The machine gun sits on a low tripod behind the main slit.
+    for a in (0, 2.2, 4.1):
+        rod(p, (0, 0.98, 1.2), (0.42 * sin(a), 0.12, 1.2 - 0.42 * cos(a)), 0.025, 'metal', n=3)
+    p.box((0, 1.06, 1.1), (0.18, 0.2, 0.52), 'metal', bevel=0.02, ao=0.05)
+    p.prism(V(0, 1.08, 1.36), V(0, 1.08, 1.98), 0.075, 0.075, 6, 'primary')
+    p.prism(V(0, 1.08, 1.98), V(0, 1.08, 2.14), 0.03, 0.045, 6, 'metal')
+    p.box((0, 1.0, 0.82), (0.24, 0.07, 0.07), 'metal')
+    p.box((-0.24, 1.02, 1.1), (0.2, 0.16, 0.26), 'primary', ao=0.04)
+    p.box((-0.12, 1.08, 1.12), (0.1, 0.03, 0.18), 'accent', ao=0.1)
+    for i, (x, z) in enumerate(((0.2, 0.9), (0.32, 1.05), (0.12, 1.3))):
+        p.box((x, 0.14, z), (0.05, 0.04, 0.12), 'accent', right=V(cos(i * 2), 0, sin(i * 2)), ao=0.12)
+    # A lamp hangs from the roof. A range card and a shelf of boxes line the rear walls.
+    rod(p, (-1.15, 2.3, 0.35), (-1.15, 2.02, 0.35), 0.015, 'metal', n=3)
+    p.box((-1.15, 1.94, 0.35), (0.16, 0.16, 0.16), 'accent', ao=0.25)
+    for theta, items in ((2 * pi / 3, 'card'), (-2 * pi / 3, 'shelf')):
+        n = V(sin(theta), 0, cos(theta))
+        t = V(cos(theta), 0, -sin(theta))
+        face = n * (HEX_R * cos(pi / 6) - HEX_T - 0.01)
+        if items == 'card':
+            p.box(face + Y * 1.45, (0.9, 0.6, 0.03), 'hair', right=t, ao=0.06)
+            p.box(face + Y * 1.5 - n * 0.02 + t * 0.2, (0.24, 0.16, 0.02), 'accent', right=t, ao=0.1)
+        else:
+            p.box(face + Y * 1.5 - n * 0.14, (1.1, 0.05, 0.28), 'secondary', right=t)
+            for k in (-0.35, 0.0, 0.35):
+                p.box(face + Y * 1.64 - n * 0.14 + t * k, (0.26, 0.24, 0.22), 'primary', right=t, ao=jitter(int(k * 9), 0.08))
     p.box((-0.9, 0.3, 0.6), (0.4, 0.3, 0.3), 'primary', right=V(0.87, 0, -0.5))
     p.box((0.95, 0.3, 0.55), (0.4, 0.3, 0.3), 'primary', right=V(0.87, 0, 0.5), ao=0.06)
     p.box((1.195, 0.34, -0.69), (1.2, 0.44, 0.36), 'secondary', right=V(-0.5, 0, -0.866))
@@ -547,6 +603,16 @@ def bridge_arch_broken(p):
         p.box((x, h / 2, z), (w, h, w * 0.7), 'secondary', right=V(cos(i * 1.1), 0, sin(i * 1.1)), taper=0.8,
               ao=jitter(i, 0.06))
     p.box((0.2, 0.62, 0.0), (2.6, 0.18, 1.3), 'skin', right=V(0.96, 0.27, 0), ao=-0.04)
+    # Fractured voussoirs and core rubble hang from both broken faces.
+    for z0, sign in ((-0.6, 1), (0.75, -1)):
+        for k, (x, drop, w) in enumerate(((-1.55, 0.25, 0.7), (-0.75, 0.55, 0.8), (0.2, 0.3, 0.9), (1.25, 0.6, 0.8))):
+            top = deck_y(z0) - drop
+            p.box((x, top - 0.22, z0 + sign * 0.14), (w, 0.44, 0.32), 'secondary' if k % 2 else 'skin',
+                  right=V(1, 0.08 * (k - 1.5), 0).normalized(), taper=(0.85, 0.7), ao=jitter(k + 4, 0.08))
+    for i, (x, z, s) in enumerate(((-1.8, -0.5, 0.42), (-0.3, 0.75, 0.5), (1.7, 0.5, 0.45), (0.9, -0.75, 0.36),
+                                   (-1.1, 0.95, 0.3), (1.95, -0.9, 0.32))):
+        p.box((x, s * 0.3, z), (s * 1.3, s * 0.6, s), 'skin' if i % 2 else 'metal',
+              right=V(cos(i * 2.3), 0, sin(i * 2.3)), taper=0.75, ao=jitter(i + 9, 0.07))
 
 
 # ---- Airfield ------------------------------------------------------------------
@@ -930,6 +996,31 @@ def room_furnish(p):
     block(p, 1.4, 2.3, 0.56, 0.66, -1.84, -1.5, 'skin', 0.14)
     block(p, 1.95, 2.75, 0, 0.82, 0.6, 1.25, 'metal')
     rod(p, (2.35, 0.82, 0.92), (2.35, 3.2, 0.92), 0.07, 'metal', n=6)
+    # Panelling, paper and a fireplace dress the back and side walls.
+    block(p, -2.8, 2.8, 0, 0.92, -1.84, -1.81, 'secondary', -0.06)
+    block(p, -2.8, 2.8, 0.92, 2.9, -1.83, -1.815, 'skin', 0.04)
+    block(p, -2.8, 2.8, 0.92, 0.97, -1.84, -1.79, 'secondary', 0.06)
+    block(p, -2.82, -2.79, 0, 0.92, -1.8, 0.35, 'secondary', -0.06)
+    block(p, -2.815, -2.8, 0.92, 2.9, -1.8, 0.35, 'skin', 0.04)
+    block(p, -2.82, -2.48, 0, 1.12, 0.4, 1.2, 'skin', -0.04)
+    block(p, -2.5, -2.47, 0.12, 0.72, 0.6, 1.0, 'eye', 0.06)
+    block(p, -2.84, -2.38, 1.12, 1.2, 0.34, 1.24, 'secondary', 0.06)
+    block(p, -2.82, -2.6, 1.2, 3.0, 0.5, 1.12, 'skin', 0.02)
+    block(p, -2.6, -2.58, 1.45, 2.1, 0.6, 1.02, 'eye', 0.18)
+    block(p, -2.55, -2.42, 1.2, 1.42, 0.72, 0.88, 'accent', 0.12)
+    block(p, -2.4, -2.1, 0.1, 0.42, 0.7, 0.9, 'metal', 0.05)
+    # An armchair faces the hearth.
+    block(p, -1.85, -1.2, 0, 0.42, 0.45, 1.15, 'primary', 0.04)
+    block(p, -1.3, -1.12, 0.42, 1.05, 0.45, 1.15, 'primary', -0.04)
+    for z in (0.45, 1.09):
+        block(p, -1.85, -1.2, 0.42, 0.62, z - 0.02, z + 0.06, 'primary', 0.08)
+    # Pictures hang on the papered walls. A cloth and lamp sit on the table.
+    for x, w in ((-0.7, 0.5), (0.55, 0.36)):
+        block(p, x - w / 2, x + w / 2, 1.55, 1.55 + w * 0.8, -1.81, -1.78, 'secondary', 0.04)
+        block(p, x - w / 2 + 0.05, x + w / 2 - 0.05, 1.6, 1.5 + w * 0.8, -1.78, -1.77, 'eye', 0.2)
+    block(p, -2.46, -1.24, 0.78, 0.8, -1.36, -0.14, 'skin', 0.12)
+    p.lathe([(0.08, 0.8), (0.06, 1.0), (0.16, 1.05), (0.1, 1.2)], 5, 'accent', center=(-1.85, 0, -0.75),
+            cap_start=True, cap_end=True, ao=0.15)
 
 
 # ---- Surf line -------------------------------------------------------------------

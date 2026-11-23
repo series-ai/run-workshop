@@ -266,7 +266,7 @@ def gravel_yard(p):
         )
 
 
-def fruit_barn(p):
+def fruit_barn(p, piece='all'):
     arch = [
         (-3, 0),
         (-3, 2.38),
@@ -279,6 +279,8 @@ def fruit_barn(p):
         (3, 0),
     ]
     for i, ((x, h), (u, k)) in enumerate(zip(arch, arch[1:])):
+        if piece == ('roof' if i in (0, 7) else 'body'):
+            continue
         extrusion(
             p,
             [(x, h), (u, k), (u * 0.94, k * 0.97), (x * 0.94, h * 0.97)],
@@ -286,6 +288,8 @@ def fruit_barn(p):
             3,
             'primary' if i in (0, 7) else 'metal',
         )
+    if piece == 'roof':
+        return
     extrusion(p, arch, -3, -2.84, 'primary')
     for x in (-2.13, 2.13):
         p.box((x, 1.19, 2.9), (1.60, 2.38, 0.17), 'secondary')
@@ -367,6 +371,8 @@ ENVIRONMENT_PROPS = [
     entry('parcel_gallery', 'Parcel Walkway Bay', arcade, False),
     entry('canvas_hall', 'Canvas Sorting Shelter', arcade, True),
     entry('fruit_barn', 'Ribbed Orchard Barn', fruit_barn),
+    entry('fruit_barn_body', 'Ribbed Orchard Barn Walls', fruit_barn, 'body'),
+    entry('fruit_barn_roof', 'Ribbed Orchard Barn Vault', fruit_barn, 'roof'),
     entry('pear_tree', 'Orchard Pear Tree', pear_tree),
     entry('orchard_rail', 'Orchard Brush Fence', orchard_boundary),
     entry('fruit_cases', 'Filled Pear Cases', harvest_stack),

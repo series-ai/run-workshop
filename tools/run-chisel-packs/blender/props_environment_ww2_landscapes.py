@@ -236,8 +236,9 @@ def gallery(p, style):
             p.box((x, 1.72, 2.96), (0.34, 0.52, 0.07), 'accent')
 
 
-def hangar(p):
-    # The two sliding leaves frame the open centre.
+def hangar(p, piece='all'):
+    # The two sliding leaves frame the open centre. The vault lifts off above the side walls.
+    body, vault = piece in ('all', 'body'), piece in ('all', 'roof')
     arch = [
         (-5, 0),
         (-5, 2.88),
@@ -251,10 +252,13 @@ def hangar(p):
         (5, 0),
     ]
     for i, ((x, y), (u, h)) in enumerate(pairwise(arch)):
-        profile = [(x, y), (u, h), (u * 0.96, h * 0.965), (x * 0.96, y * 0.965)]
-        extrusion(p, profile, -4.8, 4.8, 'primary' if i in (0, 8) else 'metal')
-        for z in (-2.40, 2.40):
-            extrusion(p, [(a * 1.012, b * 1.012) for a, b in profile], z, z + 0.12, 'secondary')
+        if (body if i in (0, 8) else vault):
+            profile = [(x, y), (u, h), (u * 0.96, h * 0.965), (x * 0.96, y * 0.965)]
+            extrusion(p, profile, -4.8, 4.8, 'primary' if i in (0, 8) else 'metal')
+            for z in (-2.40, 2.40):
+                extrusion(p, [(a * 1.012, b * 1.012) for a, b in profile], z, z + 0.12, 'secondary')
+    if not body:
+        return
     extrusion(p, arch, -4.8, -4.62, 'primary')
     for x in (-3.27, 3.27):
         p.box((x, 1.48, 4.69), (3.34, 2.96, 0.21), 'primary')
@@ -285,14 +289,19 @@ def wind_cone(p):
         p.loft([a, b], 'accent' if i % 2 == 0 else 'skin', two_sided=True)
 
 
-def rest_bay(p):
+def rest_bay(p, piece='all'):
+    if piece == 'roof':
+        for side in (-1, 1):
+            extrusion(p, [(0, 3.11), (side * 2.75, 2.39), (side * 2.75, 2.53), (0, 3.25)], -2, 2, 'primary')
+        return
     for x in (-2.5, 2.5):
         for z in (-1.81, 1.81):
             block(p, x - 0.08, x + 0.08, 0, 2.46, z - 0.08, z + 0.08, 'secondary')
         for z in (-1.1, 0.1, 1.18):
             p.box((x, 1.37, z), (0.07, 1.70, 0.98), 'skin', ao=0.05 * z)
-    for side in (-1, 1):
-        extrusion(p, [(0, 3.11), (side * 2.75, 2.39), (side * 2.75, 2.53), (0, 3.25)], -2, 2, 'primary')
+    if piece == 'all':
+        for side in (-1, 1):
+            extrusion(p, [(0, 3.11), (side * 2.75, 2.39), (side * 2.75, 2.53), (0, 3.25)], -2, 2, 'primary')
     block(p, -2.61, 2.61, 2.27, 2.46, 1.77, 1.94, 'secondary')
     for x in (-1.72, 1.72):
         p.box((x, 0.65, -0.24), (0.85, 0.20, 2.26), 'accent', corner=0.06)
@@ -340,6 +349,10 @@ ENVIRONMENT_PROPS = [
     entry('rest_bay', 'Canvas Recovery Room', rest_bay),
     entry('fruit_scale', 'Orchard Grading Scale', grading_scale),
     entry('brick_spill', 'Fallen Brick and Plaster', fallen_bricks),
+    entry('hangar_body', 'Air Mail Hangar Walls', hangar, 'body'),
+    entry('hangar_roof', 'Air Mail Hangar Vault', hangar, 'roof'),
+    entry('rest_bay_body', 'Canvas Recovery Room Frame', rest_bay, 'body'),
+    entry('rest_bay_roof', 'Canvas Recovery Room Roof', rest_bay, 'roof'),
 ]
 for key, label, draw in [
     ('opening', 'Sash Door Front', town_wall),
