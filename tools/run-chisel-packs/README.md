@@ -72,3 +72,11 @@ Use the native join planes for each family. The builder headers give the offsets
 Run `npm run build`, `npm run validate`, `npm run verify:kits`, and `npm run catalog` in this directory. Pass a pack after `--` to check its routes only. The route check samples the exported meshes for floor support, steps, obstructions, headroom, and width for the adult reference.
 
 In the showcase, open **Context Stage**, select the pack, and choose a **Layout**. The **Roofs** control shows removable roof pieces where the recipe has them. Build the showcase with `npm run build:local`, then run `npm run verify:visual -- --only '^09-kit-'` in this directory to capture the desktop and 390 px views.
+
+The build also writes each large environment to `level-kit/<layout-id>.glb` in its world leaf. The GLB shares mesh data between repeated props. It stores the main and alternate routes in the scene extras and the roof tags in the placement extras. Animated props use their authored default pose in the assembled GLB. The individual prop files retain their clips.
+
+To export the large layouts to a separate directory after a build, run:
+
+```sh
+node --import tsx scripts/export-environment-levels.ts --out /tmp/chisel-levels
+```
