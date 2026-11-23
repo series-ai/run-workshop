@@ -8,6 +8,7 @@ from props_environment_monsters import ENVIRONMENT_PROPS
 from props_environment_monsters_finish import ENVIRONMENT_PROPS as FINISH_PROPS
 from props_environment_monsters_chambers import ENVIRONMENT_PROPS as CHAMBERS_PROPS
 from props_environment_monsters_chasm import ENVIRONMENT_PROPS as CHASM_PROPS
+from props_environment_monsters_vaults import ENVIRONMENT_PROPS as VAULTS_PROPS
 from props_kit_monsters import KIT_PROPS
 from props_monsters_quarry import QUARRY_PROPS, prop_mine_tunnel_mouth, prop_basalt_cliff_block
 import polykit as pk
@@ -243,6 +244,7 @@ MONSTERS_LEVEL_STATIC = [
     *FINISH_PROPS,
     *CHAMBERS_PROPS,
     *CHASM_PROPS,
+    *VAULTS_PROPS,
     (prop_basalt_floor_tile, 'Cracked Basalt Floor Tile'),
     (prop_obsidian_dais_tile, 'Obsidian Dais Terrace Tile'),
     (prop_obsidian_stairs, 'Obsidian Temple Stairs'),

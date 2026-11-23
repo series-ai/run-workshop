@@ -9,7 +9,7 @@ Bridge decks run along Z. Their walking surface is at 1.60 m.
 import math
 
 from mathutils import Matrix
-from polykit import V
+from polykit import V, Y
 from props_monsters_quarry import block, lamp, rail, rock, spike, strut
 
 
@@ -287,11 +287,25 @@ def tomb_gate(p):
 
 
 def sarcophagus(p):
-    for y,h,w,d,region in ((0,.20,1.30,2.44,'secondary'),(.20,.56,1.14,2.22,'skin'),
+    for x in (-.50,.50):
+        for z in (-1.02,1.02):
+            block(p,x,.08,z,.30,.16,.30,'secondary')
+    for y,h,w,d,region in ((.14,.10,1.30,2.44,'secondary'),(.24,.52,1.14,2.22,'skin'),
                             (.76,.17,1.34,2.48,'metal'),(.93,.16,1.11,2.16,'skin')):
         block(p,0,y+h/2,0,w,h,d,region,corner=.21)
-    for z in (-.61,.61):
-        block(p,0,1.11,z,.96,.04,.13,'accent')
+    # Carved panels break the long sides.
+    for s in (-1,1):
+        for z in (-.56,.56):
+            block(p,s*.575,.50,z,.03,.32,.84,'accent')
+    # A knight effigy lies on the lid with a sword on its chest.
+    p.tube([V(0,1.09,.94),V(0,1.16,.46),V(0,1.20,-.16),V(0,1.18,-.54)],
+           [(.18,.05),(.22,.09),(.29,.13),(.27,.11)],6,'accent',up=Y,cap_start=True,cap_end=True)
+    block(p,0,1.12,-.86,.46,.06,.32,'skin')
+    p.lathe([(.07,0),(.13,.05),(.12,.18),(.04,.24)],6,'accent',center=(0,1.08,-.80),cap_start=True,cap_end=True)
+    for s in (-1,1):
+        block(p,s*.08,1.12,.98,.08,.10,.07,'accent')
+    block(p,0,1.34,.14,.07,.035,.96,'metal')
+    block(p,0,1.35,-.32,.32,.04,.06,'metal')
 
 
 def gong(p):

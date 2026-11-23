@@ -3679,6 +3679,230 @@
             "primary": "#817266",
             "secondary": "#665b55",
             "accent": "#8f7967"
+          },
+          "prop_monsters_env_rift_wall_round": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_rift_wall_chamfer": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_rift_wall_cove": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_cavern_tunnel_mouth": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_rift_lift_headframe": {
+            "primary": "#8a6444",
+            "metal": "#6c747c"
+          },
+          "prop_monsters_env_machine_jib_crane": {
+            "primary": "#8a6444",
+            "metal": "#6c747c"
+          },
+          "prop_monsters_env_machine_gear_train": {
+            "primary": "#8a6444",
+            "metal": "#6c747c"
+          },
+          "prop_monsters_env_machine_cart_hoist": {
+            "primary": "#8a6444",
+            "metal": "#6c747c"
+          },
+          "prop_monsters_env_rift_wall_knuckle": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_rift_wall_terrace": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_rift_wall_lavafall": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_cavern_ceiling": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_cavern_stalactites": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_cavern_column": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_vault_rune_wall": {
+            "skin": "#7f796e",
+            "hair": "#4f5560",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#ff8a3a"
+          },
+          "prop_monsters_env_vault_rune_door": {
+            "skin": "#7f796e",
+            "hair": "#4f5560",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#ff8a3a"
+          },
+          "prop_monsters_env_vault_rune_floor": {
+            "skin": "#7f796e",
+            "hair": "#4f5560",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#ff8a3a"
+          },
+          "prop_monsters_env_vault_rubble_floor": {
+            "skin": "#7f796e",
+            "hair": "#4f5560",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#ff8a3a"
+          },
+          "prop_monsters_env_vault_rubble": {
+            "skin": "#7f796e",
+            "hair": "#4f5560",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#ff8a3a"
+          },
+          "prop_monsters_env_vault_guardian": {
+            "skin": "#7f796e",
+            "hair": "#4f5560",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#ff8a3a"
+          },
+          "prop_monsters_env_crystal_cluster_large": {
+            "skin": "#6f6c78",
+            "hair": "#5b479a",
+            "primary": "#57536a",
+            "secondary": "#2c2a36",
+            "accent": "#c8bff0",
+            "metal": "#5b626b",
+            "eye": "#86e8ff"
+          },
+          "prop_monsters_env_crystal_cluster_small": {
+            "skin": "#6f6c78",
+            "hair": "#5b479a",
+            "primary": "#57536a",
+            "secondary": "#2c2a36",
+            "accent": "#c8bff0",
+            "metal": "#5b626b",
+            "eye": "#86e8ff"
+          },
+          "prop_monsters_env_crystal_spire": {
+            "skin": "#6f6c78",
+            "hair": "#5b479a",
+            "primary": "#57536a",
+            "secondary": "#2c2a36",
+            "accent": "#c8bff0",
+            "metal": "#5b626b",
+            "eye": "#86e8ff"
+          },
+          "prop_monsters_env_crystal_floor": {
+            "skin": "#6f6c78",
+            "hair": "#5b479a",
+            "primary": "#57536a",
+            "secondary": "#2c2a36",
+            "accent": "#c8bff0",
+            "metal": "#5b626b",
+            "eye": "#86e8ff"
+          },
+          "prop_monsters_env_treasure_hoard": {
+            "primary": "#5c402c",
+            "secondary": "#2f2925",
+            "accent": "#e2b13c",
+            "metal": "#9a7430",
+            "eye": "#d23a52"
+          },
+          "prop_monsters_env_treasure_pile": {
+            "primary": "#5c402c",
+            "secondary": "#2f2925",
+            "accent": "#e2b13c",
+            "metal": "#9a7430",
+            "eye": "#d23a52"
+          },
+          "prop_monsters_env_treasure_chest_open": {
+            "primary": "#5c402c",
+            "secondary": "#2f2925",
+            "accent": "#e2b13c",
+            "metal": "#9a7430",
+            "eye": "#d23a52"
+          },
+          "prop_monsters_env_treasure_chest": {
+            "primary": "#5c402c",
+            "secondary": "#2f2925",
+            "accent": "#e2b13c",
+            "metal": "#9a7430",
+            "eye": "#d23a52"
           }
         }
       },

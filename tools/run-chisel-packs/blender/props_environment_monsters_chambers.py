@@ -3,7 +3,7 @@
 import math
 
 from polykit import V, Z
-from props_environment_monsters import section, turn
+from props_environment_monsters import drum, section, turn
 from props_monsters_quarry import block, lamp, portal, spike, strut
 
 
@@ -74,13 +74,13 @@ def crypt_wall(p):
         for s in (-1,1):
             block(p,x+s*.55,.82,1.7,.13,1.64,.26,'skin')
             strut(p,(x+s*.55,1.59,1.69),(x,2.26,1.69),.1,'skin')
-        block(p,x,.38,1.64,1.12,.22,.56,'primary',corner=.08)
-        section(p,[(x-.21,.49),(x+.21,.49),(x+.32,1.24),(x,1.39),(x-.32,1.24)],
-                1.64,1.8,'primary')
-        section(p,[(x-.14,1.36),(x,1.27),(x+.14,1.36),(x+.18,1.56),
-                   (x,1.69),(x-.18,1.56)],1.59,1.78,'skin')
-        block(p,x,1.51,1.58,.24,.055,.06,'metal')
-        lamp(p,x-.33,.49,1.50)
+        block(p,x,.38,1.64,1.12,.22,.56,'primary')
+        # Each bust has a turned socle, sloped shoulders and a hooded head.
+        p.lathe([(.15,0),(.10,.12),(.30,.42),(.33,.62),(.13,.74)],6,'primary',
+                center=(x,.49,1.66),scale_z=.56,cap_start=True,cap_end=True)
+        p.lathe([(.07,0),(.14,.08),(.15,.24),(.11,.34),(.03,.40)],6,'skin',
+                center=(x,1.21,1.67),scale_z=.92,cap_start=True,cap_end=True)
+        drum(p,x-.36,.49,1.56,[(.06,0),(.05,.14)],'eye',5)
 
 
 def crypt_roof(p):

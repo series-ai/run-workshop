@@ -18,7 +18,7 @@ import math
 import random
 
 from mathutils import Matrix
-from polykit import V, Z
+from polykit import V, Y, Z
 from props_environment_monsters import drum, section
 from props_environment_monsters_finish import strata
 from props_monsters_quarry import block, lamp, rock, spike, strut
@@ -81,6 +81,17 @@ def rift_pier(p, form):
     for i in range(2):
         x, z = rng.uniform(-.9, .9), rng.uniform(-.9, .9)
         block(p, x, top+.005, z, rng.uniform(.9, 1.4), .01, rng.uniform(.7, 1.2), 'primary', ao=-.04)
+    # Flush joints split the deck into flags and a pale kerb trims its edge.
+    for x in (-1.30, 0, 1.30):
+        block(p, x, top+.004, 0, .05, .012, 3.64, 'secondary')
+    for z in (-1.0, 1.0):
+        block(p, 0, top+.004, z, 3.64, .012, .05, 'secondary')
+    for s in (-1, 1):
+        block(p, 0, top+.006, s*1.91, 4.0, .012, .18, 'accent')
+        block(p, s*1.91, top+.006, 0, .18, .012, 3.64, 'accent')
+    # Loose chips lie in two corners.
+    for i, (x, z) in enumerate(((1.66, -1.62), (-1.70, 1.64))):
+        rock(p, x, top, z, .16, .18, .12, seed+90+i, 'primary', 5)
     # The stepped shaft is one loft. Its strata change height from pier to pier.
     shaft = top - 1.0
     wobble = [rng.uniform(.90, 1.0) for _ in range(8)]
@@ -163,24 +174,35 @@ def rift_wall(p, form):
 
 
 def backdrop(p, form):
-    # A tall cave boundary for the far side of a chasm. Each station has its own crest.
-    crests = {'crag': (9.4, 11.6, 10.3, 12.2, 9.0), 'spire': (8.1, 9.2, 13.6, 10.1, 7.6)}[form]
-    xs = (-4, -2.1, -.2, 1.9, 4)
+    # A cave wall for the far side of a chasm. It rises 16 m from its base and its top
+    # leans 2.6 m out over its foot, so eye-level views meet rock and not open sky.
+    crests = {'crag': (15.8, 16.3, 15.9, 16.4, 16.0, 16.2, 15.8),
+              'spire': (16.2, 15.8, 16.4, 15.9, 16.3, 15.8, 16.1)}[form]
+    xs = (-4, -2.7, -1.3, 0, 1.3, 2.7, 4)
+    shift = {'crag': (0, .30, -.24, .18, -.30, .22, 0), 'spire': (0, -.26, .30, -.20, .26, -.18, 0)}[form]
     rings = []
-    for i, (x, crest) in enumerate(zip(xs, crests)):
-        wobble = (0, .34, -.22, .28, 0)[i]
-        section_points = [(-1.4, 0), (1.9, 0), (1.42+wobble, 1.9), (1.66, 3.5+wobble),
-                          (.94-wobble, 5.3), (1.20, 7.0+wobble), (.52+wobble, crest-1.7),
-                          (.10, crest), (-1.4, crest-.9)]
+    for x, crest, w in zip(xs, crests, shift):
+        section_points = [(-1.4, 0), (2.0, 0), (1.50+w, 1.9), (1.84, 3.7+w), (1.10-w, 5.6), (1.56, 7.5+w),
+                          (1.16+w, 9.4), (1.90-w, 12.0), (4.40+w, 13.6), (4.20, 14.4+w), (.90, crest),
+                          (-1.4, crest-.4)]
         rings.append([V(x, y, z) for z, y in section_points])
-    strata(p, rings, ['secondary', 'secondary', 'primary', 'skin', 'hair', 'secondary',
-                      'skin', 'primary', 'secondary'])
+    strata(p, rings, ['secondary', 'secondary', 'primary', 'skin', 'hair', 'skin', 'primary', 'skin',
+                      'secondary', 'skin', 'skin', 'secondary'])
+    # Hot seams run down the face and a glowing crack lights the overhang.
+    seams = {'crag': ((-1.9, 9.6), (2.3, 6.4)), 'spire': ((1.1, 9.8), (-2.6, 5.8))}[form]
+    for x, top in seams:
+        path = [V(x, top, 1.30), V(x+.22, top*.70, 1.80), V(x-.16, top*.42, 1.40), V(x+.10, top*.16, 1.84),
+                V(x, .10, 2.10)]
+        p.tube(path, [.09, .13, .11, .14, .12], 5, 'eye', up=Z, cap_start=True, cap_end=True)
+        drum(p, x, 0, 2.40, [(.62, 0), (.56, .05)], 'eye', 7)
+    lip = [V(x, 13.52+(.10 if i % 2 else -.06), 4.10+(.12 if i % 2 else 0)) for i, x in enumerate((-3.6, -1.2, 1.2, 3.6))]
+    p.tube(lip, [.08, .10, .09, .08], 4, 'eye', up=Y, cap_start=True, cap_end=True)
     if form == 'spire':
-        rock(p, -2.9, 0, 1.30, .90, 2.6, .62, 41, 'primary', 6)
-        ember(p, 2.6, 0, 1.64, .80, .18, 42)
+        rock(p, -2.9, 0, 1.70, .90, 2.6, .62, 41, 'primary', 6)
+        ember(p, 2.6, 0, 2.20, .80, .18, 42)
     else:
-        rock(p, 2.7, 0, 1.36, 1.0, 2.1, .58, 43, 'skin', 6)
-        rock(p, -1.1, 5.2, 1.10, .74, .66, .46, 44, 'primary', 5)
+        rock(p, 2.7, 0, 1.70, 1.0, 2.1, .58, 43, 'skin', 6)
+        rock(p, -.6, 5.4, 1.30, .74, .66, .46, 44, 'primary', 5)
 
 
 def abyss(p, pool):
@@ -369,33 +391,52 @@ def trip_hammer(p):
 
 # ---- Lift and lights ----------------------------------------------------------------
 
+def sheave(p, x, y, z, radius, sides=8):
+    # A spoked pulley wheel that turns about X.
+    with p.placed(Matrix.Translation(V(x, y, z)) @ Matrix.Rotation(-math.pi/2, 4, 'Z')):
+        drum(p, 0, -.07, 0, [(radius, 0), (radius*.86, .035), (radius*.86, .105), (radius, .14)], 'metal', sides)
+    for a in (0, math.pi/2):
+        block(p, x, y, z, .05, radius*1.7, .06, 'metal', right=V(1, 0, 0), up=V(0, math.cos(a), math.sin(a)))
+
+
 def lift_headframe(p):
-    # The cage rests at the bottom. The sheave turns at the crown.
+    # The cage rests at the bottom. Two sheaves turn at the crown and the winding drum
+    # stands on the -Z sill, so the ropes run from the drum over the sheaves to the cage.
     height = 8.40
     for x in (-1.40, 1.40):
         for z in (-1.30, 1.30):
             strut(p, (x, 0, z), (x*.52, height-.70, z*.52), .10, 'primary')
-            block(p, x, .14, z, .40, .28, .40, 'skin', corner=.06)
+            block(p, x, .14, z, .40, .28, .40, 'skin')
     for y, inset in ((2.70, .84), (5.30, .66)):
         for s in (-1, 1):
             block(p, 0, y, s*1.30*inset, 2.80*inset, .16, .16, 'primary')
-            block(p, s*1.40*inset, y, 0, .16, .16, 2.60*inset, 'primary')
-    strut(p, (-1.40, .30, 1.30), (.88, 2.62, 1.10), .05, 'primary')
-    strut(p, (1.12, 2.80, -1.10), (-.78, 5.20, -.86), .05, 'primary')
-    block(p, 0, height-.62, 0, 1.70, .26, 1.70, 'primary')
-    axle(p, 0, height-.10, -.10, [(.10, 0), (.74, .02), (.74, .12), (.10, .14)], 'metal', 12)
+    strut(p, (-1.40, .30, 1.30), (1.10, 2.62, 1.10), .05, 'primary')
+    strut(p, (1.12, 2.80, -1.10), (-.88, 5.20, -.86), .05, 'primary')
+    # The crown deck carries two sheaves in bearing blocks.
+    block(p, 0, height-.62, 0, 1.70, .20, 1.70, 'primary')
+    for x in (-.40, .40):
+        block(p, x, height-.40, 0, .18, .26, 1.50, 'metal')
+    sheave(p, 0, height-.06, -.36, .44)
+    sheave(p, 0, height-.06, .36, .44)
+    strut(p, (0, height-.06, -.62), (0, height-.06, .62), .05, 'metal')
     # The open cage has a floor, four posts and a hood.
     block(p, 0, .08, 0, 1.40, .16, 1.40, 'secondary')
     for x in (-.64, .64):
         for z in (-.64, .64):
             block(p, x, 1.18, z, .08, 2.04, .08, 'metal')
     block(p, 0, 2.24, 0, 1.46, .12, 1.46, 'metal')
-    for x in (-.64, .64):
-        block(p, x, 1.10, 0, .05, .05, 1.28, 'metal')
-    strut(p, (0, 2.30, 0), (0, height-.84, 0), .03, 'metal')
-    strut(p, (.72, height-.10, -.06), (.72, 4.40, -.06), .03, 'metal')
-    block(p, .72, 4.10, -.06, .36, .60, .36, 'secondary', corner=.06)
-    lamp(p, -.70, 2.88, .80)
+    # Hoist rope, counterweight rope and the back stay rope to the drum.
+    strut(p, (0, 2.30, .36), (0, height-.50, .36), .03, 'metal')
+    strut(p, (0, height+.30, -.36), (0, 4.10, -.36), .03, 'metal')
+    block(p, 0, 3.80, -.36, .40, .60, .30, 'secondary')
+    strut(p, (0, height+.32, .20), (0, 1.38, -2.30), .025, 'accent')
+    # The winding drum and its brake post sit on the back sill.
+    block(p, 0, .12, -2.20, 2.40, .24, .70, 'secondary')
+    for x in (-.86, .86):
+        block(p, x, .70, -2.20, .20, .94, .40, 'primary')
+    with p.placed(Matrix.Translation(V(-.76, 1.10, -2.20)) @ Matrix.Rotation(-math.pi/2, 4, 'Z')):
+        drum(p, 0, 0, 0, [(.40, 0), (.30, .08), (.30, 1.44), (.40, 1.52)], 'primary', 8)
+    strut(p, (1.00, 1.10, -2.20), (1.30, 1.70, -2.20), .04, 'metal')
 
 
 def brazier(p, tall):
@@ -430,8 +471,8 @@ register('rift_parapet_breach', 'Breached Rift Parapet', parapet, True)
 register('rift_wall_drop', 'Rift Wall Drop', rift_wall, 'drop')
 register('rift_wall_buttress', 'Rift Wall Buttress', rift_wall, 'buttress')
 register('rift_wall_seep', 'Rift Wall Lava Seep', rift_wall, 'seep')
-register('rift_backdrop_crag', 'Rift Backdrop Crag', backdrop, 'crag')
-register('rift_backdrop_spire', 'Rift Backdrop Spire', backdrop, 'spire')
+register('rift_backdrop_crag', 'Rift Cavern Overhang', backdrop, 'crag')
+register('rift_backdrop_spire', 'Rift Cavern Seam Wall', backdrop, 'spire')
 register('abyss_bed', 'Abyss Ember Bed', abyss, False)
 register('abyss_pool', 'Abyss Melt Pool', abyss, True)
 register('rift_plank_span', 'Chain Plank Span', plank_span)
