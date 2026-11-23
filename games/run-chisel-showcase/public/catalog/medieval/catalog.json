@@ -10309,6 +10309,8021 @@
           0.82,
           1
         ]
+      },
+      {
+        "id": "bellwater",
+        "title": "Bellwater Customs Town",
+        "width": 38,
+        "depth": 34,
+        "props": [
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -18,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -18,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -18,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              -18,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -18,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -18,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -18,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -18,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -18,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -18,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -18,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -18,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -18,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -18,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -18,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -18,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -18,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -16,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -16,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -16,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              -16,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -16,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -16,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -16,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -16,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -16,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -16,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -16,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -16,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -16,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -16,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -16,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -16,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -16,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -14,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -14,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -14,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              -14,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -14,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -14,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -14,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -14,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -14,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -14,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -14,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -14,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -14,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -14,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -14,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -14,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -14,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -12,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -12,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_cross",
+            "position": [
+              -12,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_footbridge",
+            "position": [
+              -12,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_cross",
+            "position": [
+              -12,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -12,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -12,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -12,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -12,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -12,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -12,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -12,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -12,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -12,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -12,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -12,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -12,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -10,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -10,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -10,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              -10,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -10,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -10,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -8,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -8,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -8,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              -8,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -8,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -6,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -6,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -6,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              -6,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -6,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -6,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -6,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -6,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -6,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -6,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -6,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -4,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -4,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -4,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              -4,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -4,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -4,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -4,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -4,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -4,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -4,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -4,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -2,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -2,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -2,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              -2,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -2,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              0,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              0,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_cross",
+            "position": [
+              0,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_footbridge",
+            "position": [
+              0,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_cross",
+            "position": [
+              0,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              0,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              0,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              0,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              2,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              2,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              2,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              2,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              2,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              4,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              4,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              4,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              4,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              4,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              4,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              4,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              4,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              4,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              6,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              6,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              6,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              6,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              6,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              6,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              6,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              6,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              6,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              6,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              6,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              6,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              6,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              6,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              6,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              6,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              6,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              8,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              8,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              8,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              8,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              8,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              8,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              8,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              10,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              10,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              10,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              10,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              10,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              10,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              10,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              10,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              10,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              10,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              10,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              10,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              10,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              10,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              10,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              10,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              10,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              12,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              12,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              12,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              12,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              12,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              12,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              12,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              12,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              12,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              12,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              12,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              12,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              12,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              12,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              12,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              12,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              12,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              14,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              14,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              14,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              14,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              14,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              14,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              14,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              14,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              14,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              14,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              14,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              14,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              14,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              14,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              14,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              14,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              14,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              16,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              16,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              16,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              16,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              16,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              16,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              16,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              16,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              16,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              16,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              16,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              16,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              16,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              16,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              16,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              16,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              16,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              18,
+              0,
+              -16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              18,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              18,
+              0,
+              -12
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_race",
+            "position": [
+              18,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              18,
+              0,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              18,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              18,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              18,
+              0,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              18,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              18,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              18,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              18,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              18,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              18,
+              0,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              18,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              18,
+              0,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              18,
+              0,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_draper",
+            "position": [
+              -5,
+              0.14,
+              -5
+            ]
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -5,
+              0.14,
+              -6.85
+            ]
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -5,
+              2.54,
+              -6.85
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -5,
+              0.14,
+              -3.15
+            ]
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -5,
+              2.54,
+              -3.15
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_ridge",
+            "position": [
+              -5,
+              2.54,
+              -5
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_archive",
+            "position": [
+              -5,
+              0.14,
+              1
+            ]
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -5,
+              0.14,
+              -0.85
+            ]
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -5,
+              0.14,
+              2.85
+            ]
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -5,
+              2.54,
+              2.85
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_hip_end",
+            "position": [
+              -5,
+              2.54,
+              1
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_bakehouse",
+            "position": [
+              5,
+              0.14,
+              -5
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              3.15,
+              0.14,
+              -5
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable_vent",
+            "position": [
+              3.15,
+              2.54,
+              -5
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              6.85,
+              0.14,
+              -5
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable_vent",
+            "position": [
+              6.85,
+              2.54,
+              -5
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_ridge",
+            "position": [
+              5,
+              2.54,
+              -5
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_flue",
+            "position": [
+              5,
+              3.58,
+              -5
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_cottage",
+            "position": [
+              9,
+              0.14,
+              -5
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              7.15,
+              0.14,
+              -5
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              10.85,
+              0.14,
+              -5
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              10.85,
+              2.54,
+              -5
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_hip_end",
+            "position": [
+              9,
+              2.54,
+              -5
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_cottage",
+            "position": [
+              -13,
+              0.14,
+              -3
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -14.85,
+              0.14,
+              -3
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -14.85,
+              2.54,
+              -3
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -11.15,
+              0.14,
+              -3
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -11.15,
+              2.54,
+              -3
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_ridge",
+            "position": [
+              -13,
+              2.54,
+              -3
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_flue",
+            "position": [
+              -13,
+              3.58,
+              -3
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_bakehouse",
+            "position": [
+              13,
+              0.14,
+              3
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              14.85,
+              0.14,
+              3
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              11.15,
+              0.14,
+              3
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_pavilion",
+            "position": [
+              13,
+              2.54,
+              3
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_archive",
+            "position": [
+              -13,
+              0.14,
+              5
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -14.85,
+              0.14,
+              5
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -14.85,
+              2.54,
+              5
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -11.15,
+              0.14,
+              5
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -11.15,
+              2.54,
+              5
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_ridge",
+            "position": [
+              -13,
+              2.54,
+              5
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_arcade_cross",
+            "position": [
+              5,
+              0.14,
+              3
+            ]
+          },
+          {
+            "id": "prop_medieval_env_cart_wall",
+            "position": [
+              5,
+              0.14,
+              1.15
+            ]
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              5,
+              0.14,
+              4.85
+            ]
+          },
+          {
+            "id": "prop_medieval_env_pavilion",
+            "position": [
+              5,
+              2.54,
+              3
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_lantern",
+            "position": [
+              5,
+              3.57,
+              3
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_draper",
+            "position": [
+              11,
+              0.14,
+              7
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              12.85,
+              0.14,
+              7
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              9.15,
+              0.14,
+              7
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              9.15,
+              2.54,
+              7
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_hip_end",
+            "position": [
+              11,
+              2.54,
+              7
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_arcade_turn",
+            "position": [
+              -5,
+              0.14,
+              7
+            ]
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -5,
+              0.14,
+              5.15
+            ]
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -5,
+              0.14,
+              8.85
+            ]
+          },
+          {
+            "id": "prop_medieval_env_pavilion",
+            "position": [
+              -5,
+              2.54,
+              7
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_cottage",
+            "position": [
+              -11,
+              0.14,
+              -15
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -12.85,
+              0.14,
+              -15
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -12.85,
+              2.54,
+              -15
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -9.15,
+              0.14,
+              -15
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -9.15,
+              2.54,
+              -15
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_ridge",
+            "position": [
+              -11,
+              2.54,
+              -15
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_bakehouse",
+            "position": [
+              9,
+              0.14,
+              -13
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              10.85,
+              0.14,
+              -13
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              7.15,
+              0.14,
+              -13
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_gable_vent",
+            "position": [
+              7.15,
+              2.54,
+              -13
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_hip_end",
+            "position": [
+              9,
+              2.54,
+              -13
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_flue",
+            "position": [
+              9,
+              3.58,
+              -13
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -18,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -18,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -18,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -18,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -16,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -16,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -16,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -16,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -14,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -14,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -14,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -14,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -12,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -12,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -12,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -12,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -10,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -10,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -10,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -10,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -8,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -8,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -8,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -8,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -6,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -6,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -6,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -6,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -4,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -4,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -4,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -4,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -2,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -2,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              -2,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -2,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              0,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              0,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              0,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              0,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              2,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              2,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              2,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              2,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              4,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              4,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              4,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              4,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              6,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              6,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              6,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              6,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              8,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              8,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              8,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              8,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              10,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              10,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              10,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              10,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              12,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              12,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              12,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              12,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              14,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              14,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              14,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              14,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              16,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              16,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              16,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              16,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              18,
+              0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              18,
+              0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_deck",
+            "position": [
+              18,
+              0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              18,
+              0.14,
+              16
+            ]
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -18,
+              0.14,
+              -8
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -18,
+              0.14,
+              -6
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -18,
+              0.14,
+              -4
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -18,
+              0.14,
+              -2
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -18,
+              0.14,
+              0
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -18,
+              0.14,
+              2
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -18,
+              0.14,
+              4
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -18,
+              0.14,
+              6
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              -18,
+              0.14,
+              8
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              18,
+              0.14,
+              -8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              18,
+              0.14,
+              -6
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              18,
+              0.14,
+              -4
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              18,
+              0.14,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              18,
+              0.14,
+              0
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              18,
+              0.14,
+              2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              18,
+              0.14,
+              4
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              18,
+              0.14,
+              6
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_curtain",
+            "position": [
+              18,
+              0.14,
+              8
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_stair_cheek",
+            "position": [
+              -12,
+              0.14,
+              7
+            ]
+          },
+          {
+            "id": "prop_medieval_env_stair_cheek",
+            "position": [
+              0,
+              0.14,
+              7
+            ]
+          },
+          {
+            "id": "prop_medieval_env_chapter",
+            "position": [
+              -13,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -14.85,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -11.15,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -14,
+              4.8,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -14,
+              4.8,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -12,
+              4.8,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -12,
+              4.8,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_chapter",
+            "position": [
+              -13,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -14.85,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -11.15,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -14,
+              7.2,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -14,
+              7.2,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -12,
+              7.2,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -12,
+              7.2,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_chapter",
+            "position": [
+              -13,
+              7.34,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -14.85,
+              7.34,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -11.15,
+              7.34,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_pavilion",
+            "position": [
+              -13,
+              9.74,
+              13
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_bell",
+            "position": [
+              -13,
+              10.77,
+              13
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_archive",
+            "position": [
+              -9,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -10.85,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -10.85,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -7.15,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -7.15,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_ridge",
+            "position": [
+              -9,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_archive",
+            "position": [
+              -5,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -6.85,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -6.85,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -3.15,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -3.15,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_ridge",
+            "position": [
+              -5,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_chapter",
+            "position": [
+              3,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              1.15,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              4.85,
+              2.54,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              2,
+              4.8,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              2,
+              4.8,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              4,
+              4.8,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              4,
+              4.8,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_chapter",
+            "position": [
+              3,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              1.15,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              4.85,
+              4.94,
+              13
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_pavilion",
+            "position": [
+              3,
+              7.34,
+              13
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_lantern",
+            "position": [
+              3,
+              8.37,
+              13
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_archive",
+            "position": [
+              7,
+              2.54,
+              13
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              8.85,
+              2.54,
+              13
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              8.85,
+              4.94,
+              13
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              5.15,
+              2.54,
+              13
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              5.15,
+              4.94,
+              13
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_ridge",
+            "position": [
+              7,
+              4.94,
+              13
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_archive",
+            "position": [
+              13,
+              2.54,
+              13
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              14.85,
+              2.54,
+              13
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              14.85,
+              4.94,
+              13
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              11.15,
+              2.54,
+              13
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              11.15,
+              4.94,
+              13
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_ridge",
+            "position": [
+              13,
+              4.94,
+              13
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_pollard",
+            "position": [
+              -16,
+              0.14,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_sapling",
+            "position": [
+              -5,
+              0.14,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_stool",
+            "position": [
+              4,
+              0.14,
+              -15
+            ]
+          },
+          {
+            "id": "prop_medieval_env_pollard",
+            "position": [
+              15,
+              0.14,
+              -13
+            ]
+          },
+          {
+            "id": "prop_medieval_env_snag",
+            "position": [
+              -16,
+              0.14,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_pollard",
+            "position": [
+              14,
+              0.14,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_hedge",
+            "position": [
+              8,
+              0.14,
+              5
+            ]
+          },
+          {
+            "id": "prop_medieval_env_sapling",
+            "position": [
+              8,
+              0.14,
+              7
+            ]
+          },
+          {
+            "id": "prop_medieval_env_hedge",
+            "position": [
+              -9,
+              0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_stool",
+            "position": [
+              -9,
+              0.14,
+              5
+            ]
+          },
+          {
+            "id": "prop_medieval_env_hedge",
+            "position": [
+              8,
+              0.14,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_hedge",
+            "position": [
+              -15,
+              0.14,
+              -7
+            ]
+          },
+          {
+            "id": "prop_medieval_env_reedbed",
+            "position": [
+              -16,
+              0.058,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_reedbed",
+            "position": [
+              -7,
+              0.058,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_reedbed",
+            "position": [
+              6,
+              0.058,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_reedbed",
+            "position": [
+              16,
+              0.058,
+              -10
+            ]
+          }
+        ],
+        "route": [
+          [
+            0,
+            0.14,
+            -16
+          ],
+          [
+            0,
+            0.14,
+            -10.72
+          ],
+          [
+            0,
+            0.22,
+            -10.7
+          ],
+          [
+            0,
+            0.22,
+            -9.3
+          ],
+          [
+            0,
+            0.14,
+            -9.28
+          ],
+          [
+            0,
+            0.14,
+            2
+          ],
+          [
+            2,
+            0.14,
+            3
+          ],
+          [
+            2,
+            0.14,
+            4.4
+          ],
+          [
+            0,
+            0.14,
+            4.4
+          ],
+          [
+            0,
+            0.14,
+            4.97
+          ],
+          [
+            0,
+            0.34,
+            5.18
+          ],
+          [
+            0,
+            2.54,
+            8.98
+          ],
+          [
+            0,
+            2.54,
+            10
+          ],
+          [
+            0,
+            2.54,
+            13
+          ],
+          [
+            3,
+            2.54,
+            13
+          ]
+        ],
+        "alternateRoutes": {
+          "cloth_hall": [
+            [
+              0,
+              0.14,
+              -8
+            ],
+            [
+              -5,
+              0.14,
+              -8
+            ],
+            [
+              -5,
+              0.14,
+              3.8
+            ],
+            [
+              -2.5,
+              0.14,
+              3.8
+            ],
+            [
+              0,
+              0.14,
+              4.4
+            ]
+          ],
+          "west_quay": [
+            [
+              0,
+              0.14,
+              -12
+            ],
+            [
+              -12,
+              0.14,
+              -12
+            ],
+            [
+              -12,
+              0.14,
+              -10.72
+            ],
+            [
+              -12,
+              0.22,
+              -10.7
+            ],
+            [
+              -12,
+              0.22,
+              -9.3
+            ],
+            [
+              -12,
+              0.14,
+              -9.28
+            ],
+            [
+              -12,
+              0.14,
+              -8
+            ],
+            [
+              0,
+              0.14,
+              -8
+            ]
+          ]
+        },
+        "view": [
+          0.62,
+          0.86,
+          -1
+        ]
+      },
+      {
+        "id": "three_folds",
+        "title": "Three Folds Hill Priory",
+        "width": 26,
+        "depth": 30,
+        "props": [
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -12,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -12,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -12,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -12,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -12,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -12,
+              1,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -12,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              1,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              1,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              1,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -12,
+              1,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -10,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -10,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -10,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -10,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -10,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -10,
+              1,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -10,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              1,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              1,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              1,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -10,
+              1,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -8,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -8,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -8,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -8,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -8,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -8,
+              1,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -8,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              0.86,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              2,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              0.86,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              2,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              0.86,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              2,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -8,
+              0.86,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -8,
+              2,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -6,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -6,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -6,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -6,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -6,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              1,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              -0.14,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              1,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -6,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              0.86,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -6,
+              2,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              0.86,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              2,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              0.86,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              2,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -6,
+              0.86,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -6,
+              2,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -4,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -4,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -4,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              -4,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -4,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              1,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              -0.14,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              1,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -4,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              0.86,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -4,
+              2,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              0.86,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              2,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              0.86,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              2,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -4,
+              0.86,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -4,
+              2,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -2,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -2,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -2,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -2,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -2,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              -2,
+              1,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              -2,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              0.86,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              2,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              0.86,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              2,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              0.86,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              2,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              -2,
+              0.86,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              -2,
+              2,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              0,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              0,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              0,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              0,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              0,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              0,
+              1,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              0,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              0.86,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              2,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              0.86,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              2,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              0.86,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              2,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              0,
+              0.86,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              0,
+              2,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              2,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              2,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              2,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              2,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              2,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              2,
+              1,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              2,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              0.86,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              2,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              0.86,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              2,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              0.86,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              2,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              2,
+              0.86,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              2,
+              2,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              4,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              4,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              4,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              4,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              4,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              4,
+              1,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              4,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              0.86,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              2,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              0.86,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              2,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              0.86,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              2,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              4,
+              0.86,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              4,
+              2,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              6,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              6,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              6,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              6,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              6,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              6,
+              1,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              -0.14,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              6,
+              1,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              -0.14,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              6,
+              1,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              6,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              0.86,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              6,
+              2,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              0.86,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              6,
+              2,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              0.86,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              6,
+              2,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              6,
+              0.86,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              6,
+              2,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              8,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              8,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              8,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              8,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              8,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              8,
+              1,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              -0.14,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              8,
+              1,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              -0.14,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              8,
+              1,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              8,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              0.86,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              8,
+              2,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              0.86,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              8,
+              2,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              0.86,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              2,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              8,
+              0.86,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_flags",
+            "position": [
+              8,
+              2,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              10,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              10,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              10,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              10,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              10,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              10,
+              1,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              10,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              1,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              1,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              1,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              10,
+              1,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              12,
+              0,
+              -14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              12,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              12,
+              0,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_meadow",
+            "position": [
+              12,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              12,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              -0.14,
+              -2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_lane",
+            "position": [
+              12,
+              1,
+              -2
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              0,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              -0.14,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_bank",
+            "position": [
+              12,
+              1,
+              4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              -0.14,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              1,
+              6
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              -0.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              1,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              -0.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              1,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              -0.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              1,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              -0.14,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_crest",
+            "position": [
+              12,
+              1,
+              14
+            ]
+          },
+          {
+            "id": "prop_medieval_env_cottage",
+            "position": [
+              -9,
+              0.14,
+              -11
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -10.85,
+              0.14,
+              -11
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -7.15,
+              0.14,
+              -11
+            ],
+            "rotationY": 1.5707963267948966
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              -7.15,
+              2.54,
+              -11
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_hip_end",
+            "position": [
+              -9,
+              2.54,
+              -11
+            ],
+            "rotationY": 1.5707963267948966,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_bakehouse",
+            "position": [
+              5,
+              0.14,
+              -11
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              6.85,
+              0.14,
+              -11
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_gable_vent",
+            "position": [
+              6.85,
+              2.54,
+              -11
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              3.15,
+              0.14,
+              -11
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_gable_vent",
+            "position": [
+              3.15,
+              2.54,
+              -11
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_ridge",
+            "position": [
+              5,
+              2.54,
+              -11
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_flue",
+            "position": [
+              5,
+              3.58,
+              -11
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_draper",
+            "position": [
+              -5,
+              1.14,
+              -1
+            ]
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -5,
+              1.14,
+              -2.85
+            ]
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -5,
+              1.14,
+              0.85
+            ]
+          },
+          {
+            "id": "prop_medieval_env_pavilion",
+            "position": [
+              -5,
+              3.54,
+              -1
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_cottage",
+            "position": [
+              7,
+              1.14,
+              1
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              8.85,
+              1.14,
+              1
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              5.15,
+              1.14,
+              1
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              5.15,
+              3.54,
+              1
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_hip_end",
+            "position": [
+              7,
+              3.54,
+              1
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_archive",
+            "position": [
+              7,
+              2.14,
+              9
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              8.85,
+              2.14,
+              9
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              8.85,
+              4.54,
+              9
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              5.15,
+              2.14,
+              9
+            ],
+            "rotationY": 4.71238898038469
+          },
+          {
+            "id": "prop_medieval_env_gable",
+            "position": [
+              5.15,
+              4.54,
+              9
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_ridge",
+            "position": [
+              7,
+              4.54,
+              9
+            ],
+            "rotationY": 4.71238898038469,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_chapter",
+            "position": [
+              -5,
+              2.14,
+              11
+            ]
+          },
+          {
+            "id": "prop_medieval_env_door_wall",
+            "position": [
+              -5,
+              2.14,
+              9.15
+            ]
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -5,
+              2.14,
+              12.85
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              4.4,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -6,
+              4.4,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              4.4,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_boards",
+            "position": [
+              -4,
+              4.4,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_chapter",
+            "position": [
+              -5,
+              4.54,
+              11
+            ]
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -5,
+              4.54,
+              9.15
+            ]
+          },
+          {
+            "id": "prop_medieval_env_light_wall",
+            "position": [
+              -5,
+              4.54,
+              12.85
+            ]
+          },
+          {
+            "id": "prop_medieval_env_pavilion",
+            "position": [
+              -5,
+              6.94,
+              11
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_bell",
+            "position": [
+              -5,
+              7.97,
+              11
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_medieval_env_pollard",
+            "position": [
+              -11,
+              1.14,
+              -4
+            ]
+          },
+          {
+            "id": "prop_medieval_env_pollard",
+            "position": [
+              -10,
+              1.14,
+              -1
+            ]
+          },
+          {
+            "id": "prop_medieval_env_sapling",
+            "position": [
+              -11,
+              1.14,
+              2
+            ]
+          },
+          {
+            "id": "prop_medieval_env_snag",
+            "position": [
+              -9,
+              2.14,
+              8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_pollard",
+            "position": [
+              10,
+              0.14,
+              -12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_sapling",
+            "position": [
+              11,
+              0.14,
+              -8
+            ]
+          },
+          {
+            "id": "prop_medieval_env_hedge",
+            "position": [
+              7,
+              1.14,
+              -3
+            ]
+          },
+          {
+            "id": "prop_medieval_env_stool",
+            "position": [
+              10,
+              1.14,
+              1
+            ]
+          },
+          {
+            "id": "prop_medieval_env_pollard",
+            "position": [
+              11,
+              2.14,
+              11
+            ]
+          },
+          {
+            "id": "prop_medieval_env_stool",
+            "position": [
+              1,
+              2.14,
+              10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_hedge",
+            "position": [
+              2,
+              2.14,
+              12
+            ]
+          },
+          {
+            "id": "prop_medieval_env_sapling",
+            "position": [
+              -9,
+              2.14,
+              13
+            ]
+          },
+          {
+            "id": "prop_medieval_env_hedge",
+            "position": [
+              -4,
+              0.14,
+              -11
+            ]
+          },
+          {
+            "id": "prop_medieval_env_stool",
+            "position": [
+              0,
+              0.14,
+              -10
+            ]
+          },
+          {
+            "id": "prop_medieval_env_hedge",
+            "position": [
+              2,
+              1.14,
+              -3
+            ]
+          },
+          {
+            "id": "prop_medieval_env_sapling",
+            "position": [
+              -0.1,
+              1.14,
+              0.6
+            ]
+          }
+        ],
+        "route": [
+          [
+            -2,
+            0.14,
+            -14
+          ],
+          [
+            -2,
+            0.14,
+            -7
+          ],
+          [
+            -2,
+            1.14,
+            -5
+          ],
+          [
+            -2,
+            1.14,
+            -2
+          ],
+          [
+            2,
+            1.14,
+            -2
+          ],
+          [
+            2,
+            1.14,
+            3
+          ],
+          [
+            2,
+            2.14,
+            5
+          ],
+          [
+            2,
+            2.14,
+            7
+          ],
+          [
+            -5,
+            2.14,
+            7
+          ],
+          [
+            -5,
+            2.14,
+            11
+          ]
+        ],
+        "alternateRoutes": {
+          "orchard_walk": [
+            [
+              -2,
+              1.14,
+              -5
+            ],
+            [
+              -5,
+              1.14,
+              -5
+            ],
+            [
+              -5,
+              1.14,
+              2
+            ],
+            [
+              -8,
+              1.14,
+              2
+            ],
+            [
+              -8,
+              1.14,
+              3
+            ],
+            [
+              -8,
+              2.14,
+              5
+            ],
+            [
+              -8,
+              2.14,
+              7
+            ],
+            [
+              -5,
+              2.14,
+              7
+            ]
+          ]
+        },
+        "view": [
+          -0.82,
+          0.86,
+          -1
+        ]
       }
     ]
   }
