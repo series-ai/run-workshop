@@ -75,16 +75,16 @@
       {"id": "prop_cyberpunk_env_front_oriel", "position": [-12, 5.6, -2.82]},
       {"id": "prop_holo_billboard", "position": [-12, 8.1, -2.1]},
       {"id": "prop_cyberpunk_env_front_oriel", "position": [-8, 0, -2.82]},
-      {"id": "prop_cyberpunk_env_front_gallery", "position": [-8, 5.6, -2.82]},
+      {"id": "prop_cyberpunk_env_front_loggia", "position": [-8, 5.6, -2.82]},
       {"id": "prop_cyberpunk_env_front_sunshade", "position": [-4, 0, -2.82]},
       {"id": "prop_holo_billboard", "position": [-4, 5.6, -2.1]},
-      {"id": "prop_cyberpunk_env_front_gallery", "position": [0, 0, -2.82]},
-      {"id": "prop_cyberpunk_env_front_gallery", "position": [0, 5.6, -2.82]},
+      {"id": "prop_cyberpunk_env_front_loggia", "position": [0, 0, -2.82]},
+      {"id": "prop_cyberpunk_env_front_cantilever", "position": [0, 5.6, -2.82]},
       {"id": "prop_cyberpunk_env_front_oriel", "position": [4, 0, -2.82]},
       {"id": "prop_cyberpunk_env_front_oriel", "position": [4, 5.6, -2.82]},
       {"id": "prop_holo_billboard", "position": [4, 8.1, -2.1]},
       {"id": "prop_cyberpunk_env_front_sunshade", "position": [8, 0, -2.82]},
-      {"id": "prop_cyberpunk_env_front_gallery", "position": [12, 0, -2.82]},
+      {"id": "prop_cyberpunk_env_front_cantilever", "position": [12, 0, -2.82]},
       {"id": "prop_cyberpunk_env_skyline_exchange", "position": [-12, 0, -7.6]},
       {"id": "prop_cyberpunk_env_tower_terrace", "position": [-6, 0, -9]},
       {"id": "prop_cyberpunk_env_skyline_pumpworks", "position": [0, 0, -7]},
@@ -140,9 +140,9 @@
       {"id": "prop_cyberpunk_env_clinic_infusion", "position": [-7, 5.72, 9.3]},
       {"id": "prop_cyberpunk_env_front_bow", "position": [-12, 0, 15.8], "rotationY": 3.141592653589793},
       {"id": "prop_cyberpunk_env_front_tea_window", "position": [-8, 0, 15.8], "rotationY": 3.141592653589793},
-      {"id": "prop_cyberpunk_env_front_bow", "position": [0, 0, 15.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_loggia", "position": [0, 0, 15.8], "rotationY": 3.141592653589793},
       {"id": "prop_cyberpunk_env_front_tea_window", "position": [4, 0, 15.8], "rotationY": 3.141592653589793},
-      {"id": "prop_cyberpunk_env_front_bow", "position": [8, 0, 15.8], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_front_cantilever", "position": [8, 0, 15.8], "rotationY": 3.141592653589793},
       {"id": "prop_cyberpunk_env_tower_condenser", "position": [-10, 0, 19], "rotationY": 3.141592653589793},
       {"id": "prop_cyberpunk_env_tower_condenser", "position": [6, 0, 19], "rotationY": 3.141592653589793},
       {"id": "prop_cyberpunk_env_front_footway", "position": [-12, -0.12, 14.5], "rotationY": 3.141592653589793},
@@ -152,7 +152,14 @@
       {"id": "prop_cyberpunk_env_front_footway", "position": [4, -0.12, 14.5], "rotationY": 3.141592653589793},
       {"id": "prop_cyberpunk_env_front_footway", "position": [8, -0.12, 14.5], "rotationY": 3.141592653589793},
       {"id": "prop_cyberpunk_env_front_footway", "position": [12, -0.12, 14.5], "rotationY": 3.141592653589793},
-      {"id": "prop_cyberpunk_env_arcade_crossing", "position": [8, -0.12, 12]}
+      {"id": "prop_cyberpunk_env_arcade_crossing", "position": [8, -0.12, 12]},
+      {"id": "prop_cyberpunk_env_sign_blade", "position": [-6, 4.3, -1.9725]},
+      {"id": "prop_cyberpunk_env_sign_blade", "position": [6, 4.3, -1.9725]},
+      {"id": "prop_cyberpunk_env_sign_roof_frame", "position": [12, 5.6, -3.215]},
+      {"id": "prop_cyberpunk_env_sign_hanging", "position": [-10, 1.9, 6.3]},
+      {"id": "prop_cyberpunk_env_sign_hanging", "position": [-6.8, 1.9, 6.3]},
+      {"id": "prop_cyberpunk_env_skyline_viaduct", "position": [-2, 0, -13.2]},
+      {"id": "prop_cyberpunk_env_skyline_far", "position": [-6.45, 0, -19]}
     ],
     "view": [
       0.72,
@@ -206,7 +213,7 @@
         8
       ],
       [
-        -11.6,
+        -9.4,
         5.72,
         8
       ]
@@ -288,6 +295,289 @@
           14.5
         ]
       ]
+    },
+    "routeEndTargets": {
+      "main": [
+        -12.8,
+        6.25,
+        8.75
+      ],
+      "alternates": {
+        "roof_round": [
+          -6,
+          6.5,
+          2
+        ]
+      }
+    }
+  },
+  {
+    "id": "kettle_row",
+    "title": "Kettle Row Stacks",
+    "width": 30,
+    "depth": 28,
+    "props": [
+      {"id": "prop_cyberpunk_env_street_double_alley", "position": [-12, -0.12, 4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_street_double_alley", "position": [-8, -0.12, 4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_street_double_alley", "position": [-4, -0.12, 4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_street_double_alley", "position": [0, -0.12, 4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_street_double_alley", "position": [4, -0.12, 4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_street_double_alley", "position": [8, -0.12, 4], "rotationY": 1.570796327},
+      {"id": "prop_channel_pavement", "position": [-9, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [-7, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [-5, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [-3, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [-1, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [1, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [-9, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [-7, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [-5, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [-3, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [-1, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [1, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, -1]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, -1]},
+      {"id": "prop_channel_pavement", "position": [7, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [7, -0.128, 9]},
+      {"id": "prop_channel_pavement", "position": [9, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [9, -0.128, 9]},
+      {"id": "prop_cyberpunk_env_shop_recessed", "position": [-4, 0, 0]},
+      {"id": "prop_cyberpunk_env_loft_apartment", "position": [-4, 2.52, 0]},
+      {"id": "prop_cyberpunk_env_roof_plant", "position": [-4, 5.6, 0], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_shop_projecting", "position": [0, 0, 0]},
+      {"id": "prop_cyberpunk_env_loft_noodle", "position": [0, 2.52, 0]},
+      {"id": "prop_cyberpunk_env_roof_plant", "position": [0, 5.6, 0], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_shop_shutter", "position": [-8, 0, 0]},
+      {"id": "prop_cyberpunk_env_route_corner", "position": [-8, 2.52, 0]},
+      {"id": "prop_cyberpunk_env_shop_shutter", "position": [-4, 0, 8], "rotationY": 3.141592654},
+      {"id": "prop_cyberpunk_env_loft_office", "position": [-4, 2.52, 8], "rotationY": 3.141592654},
+      {"id": "prop_cyberpunk_env_roof_plant", "position": [-4, 5.6, 8], "rotationY": 3.141592654, "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_shop_recessed", "position": [0, 0, 8], "rotationY": 3.141592654},
+      {"id": "prop_cyberpunk_env_loft_workshop", "position": [0, 2.52, 8], "rotationY": 3.141592654},
+      {"id": "prop_cyberpunk_env_roof_plant", "position": [0, 5.6, 8], "rotationY": 3.141592654, "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_shop_projecting", "position": [-8, 0, 8], "rotationY": 3.141592654},
+      {"id": "prop_cyberpunk_env_route_corner", "position": [-8, 2.52, 8], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_stair_switchback", "position": [4, 0, 0]},
+      {"id": "prop_cyberpunk_env_skybridge", "position": [-8, 2.52, 4]},
+      {"id": "prop_cyberpunk_env_route_stair", "position": [4, 0, 6.77], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_sign_blade", "position": [2.5475, 5, -0.8], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_sign_blade", "position": [2.5475, 5, 8.9], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_sign_roof_frame", "position": [-4, 5.8, 0.985], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_sign_roof_frame", "position": [0, 5.8, 7.015], "rotationY": 3.141592654, "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_sign_hanging", "position": [-3.27, 1.9, 1.3]},
+      {"id": "prop_cyberpunk_env_sign_hanging", "position": [-0.72, 1.9, 6.7], "rotationY": 3.141592654},
+      {"id": "prop_cyberpunk_env_sign_roundel", "position": [-10.1275, 0.9, -0.4], "rotationY": -1.570796327},
+      {"id": "prop_cyberpunk_env_sign_roundel", "position": [-10.1275, 0.9, 8.4], "rotationY": -1.570796327},
+      {"id": "prop_channel_pavement", "position": [-13, -0.128, -1]},
+      {"id": "prop_channel_pavement", "position": [-13, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [-11, -0.128, -1]},
+      {"id": "prop_channel_pavement", "position": [-11, -0.128, 1]},
+      {"id": "prop_lantern_noodle_bar", "position": [-11.9, 0, 1]},
+      {"id": "prop_market_stool", "position": [-12.5, 0, 2.3]},
+      {"id": "prop_market_stool", "position": [-11.4, 0, 2.3]},
+      {"id": "prop_neon_vending_booth", "position": [7.2, 0, 1.4], "rotationY": -1.570796327},
+      {"id": "prop_cable_spool", "position": [7.4, 0, 9.2]},
+      {"id": "prop_cyber_crate", "position": [8.3, 0, 8.6]},
+      {"id": "prop_delivery_handcart", "position": [-11.4, 0, 7.2]},
+      {"id": "prop_cyberpunk_env_lamp_lean", "position": [9.4, 0.08, 2.6], "rotationY": -1.570796327},
+      {"id": "prop_cyberpunk_env_lamp_lean", "position": [-12.6, 0.08, 5.4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_rear_access", "position": [-8, 0, 10.8]},
+      {"id": "prop_cyberpunk_env_rear_downpipes", "position": [-4, 0, 10.8]},
+      {"id": "prop_cyberpunk_env_rear_access", "position": [0, 0, 10.8]},
+      {"id": "prop_cyberpunk_env_front_cantilever", "position": [-14.8, 0, 4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_front_loggia", "position": [-14.8, 5.6, 4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_sign_blade", "position": [-13.9525, 6.2, 5.8], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_skyline_viaduct", "position": [-2, 0, -5.4]},
+      {"id": "prop_cyberpunk_env_skyline_billboard_block", "position": [-1, 0, -10.125]},
+      {"id": "prop_cyberpunk_env_tower_split", "position": [-9.5, 0, -8.5]},
+      {"id": "prop_cyberpunk_env_skyline_far", "position": [-8.45, 0, -15]}
+    ],
+    "view": [
+      0.78,
+      0.62,
+      1.08
+    ],
+    "route": [
+      [
+        -12,
+        0,
+        4
+      ],
+      [
+        5.05,
+        0,
+        4
+      ],
+      [
+        5.05,
+        0,
+        0.75
+      ],
+      [
+        5.05,
+        1.4,
+        -1.0
+      ],
+      [
+        5.05,
+        1.4,
+        -1.5
+      ],
+      [
+        2.95,
+        1.4,
+        -1.5
+      ],
+      [
+        2.95,
+        1.4,
+        -1.0
+      ],
+      [
+        2.95,
+        2.8,
+        0.75
+      ],
+      [
+        2.95,
+        2.8,
+        1.23
+      ],
+      [
+        -8,
+        2.8,
+        1.23
+      ],
+      [
+        -8,
+        2.8,
+        6.77
+      ],
+      [
+        2.0,
+        2.8,
+        6.77
+      ],
+      [
+        5.875,
+        0.175,
+        6.77
+      ],
+      [
+        6.4,
+        0,
+        6.77
+      ],
+      [
+        6.4,
+        0,
+        4.6
+      ]
+    ],
+    "alternateRoutes": {
+      "noodle_loft": [
+        [
+          2.95,
+          2.8,
+          1.23
+        ],
+        [
+          1.2,
+          2.8,
+          1.23
+        ],
+        [
+          1.2,
+          2.8,
+          -0.2
+        ]
+      ],
+      "apartment": [
+        [
+          -2.8,
+          2.8,
+          1.23
+        ],
+        [
+          -2.8,
+          2.8,
+          -0.3
+        ]
+      ],
+      "night_office": [
+        [
+          -5.2,
+          2.8,
+          6.77
+        ],
+        [
+          -5.2,
+          2.8,
+          8.25
+        ]
+      ],
+      "drone_workshop": [
+        [
+          0.66,
+          2.8,
+          6.77
+        ],
+        [
+          0.66,
+          2.8,
+          7.75
+        ]
+      ],
+      "market_street": [
+        [
+          6.4,
+          0,
+          4
+        ],
+        [
+          -10,
+          0,
+          4
+        ]
+      ]
+    },
+    "routeEndTargets": {
+      "main": [
+        -8,
+        3.2,
+        4
+      ],
+      "alternates": {
+        "noodle_loft": [
+          -0.6,
+          3.55,
+          -1.55
+        ],
+        "apartment": [
+          -4.9,
+          3.05,
+          -0.95
+        ],
+        "night_office": [
+          -3.6,
+          3.35,
+          9.5
+        ],
+        "drone_workshop": [
+          0.35,
+          3.65,
+          9.4
+        ],
+        "market_street": [
+          -11.9,
+          1.2,
+          1.1
+        ]
+      }
     }
   },
   {
@@ -433,7 +723,12 @@
       {"id": "prop_cyberpunk_env_front_footway", "position": [0, -0.12, 10.5], "rotationY": 3.141592653589793},
       {"id": "prop_cyberpunk_env_front_footway", "position": [4, -0.12, 10.5], "rotationY": 3.141592653589793},
       {"id": "prop_cyberpunk_env_front_footway", "position": [8, -0.12, 10.5], "rotationY": 3.141592653589793},
-      {"id": "prop_cyberpunk_env_front_footway", "position": [12, -0.12, 10.5], "rotationY": 3.141592653589793}
+      {"id": "prop_cyberpunk_env_front_footway", "position": [12, -0.12, 10.5], "rotationY": 3.141592653589793},
+      {"id": "prop_cyberpunk_env_sign_blade", "position": [-6, 4.4, -6.5525]},
+      {"id": "prop_cyberpunk_env_sign_blade", "position": [6, 4.4, -6.5525]},
+      {"id": "prop_cyberpunk_env_sign_roof_frame", "position": [0, 5.6, -7.365]},
+      {"id": "prop_cyberpunk_env_skyline_viaduct", "position": [-2, 0, -17.2]},
+      {"id": "prop_cyberpunk_env_skyline_far", "position": [-6.45, 0, -22]}
     ],
     "view": [
       0.86,
@@ -544,9 +839,9 @@
           -4
         ],
         [
-          -4,
+          -4.2,
           0,
-          -8
+          -5.7
         ]
       ],
       "shop_walk": [
@@ -566,6 +861,276 @@
           10.5
         ]
       ]
+    },
+    "routeEndTargets": {
+      "alternates": {
+        "repair_shop": [
+          -3.0,
+          0.8,
+          -8.6
+        ]
+      }
+    }
+  },
+  {
+    "id": "kettle_court",
+    "title": "Kettle Court Lofts",
+    "width": 28,
+    "depth": 28,
+    "props": [
+      {"id": "prop_channel_pavement", "position": [-5, -0.128, 3]},
+      {"id": "prop_channel_pavement", "position": [-5, -0.128, 5]},
+      {"id": "prop_channel_pavement", "position": [-5, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [-5, -0.128, 9]},
+      {"id": "prop_channel_pavement", "position": [-5, -0.128, 11]},
+      {"id": "prop_channel_pavement", "position": [-5, -0.128, 13]},
+      {"id": "prop_channel_pavement", "position": [-5, -0.128, 15]},
+      {"id": "prop_channel_pavement", "position": [-3, -0.128, 3]},
+      {"id": "prop_channel_pavement", "position": [-3, -0.128, 5]},
+      {"id": "prop_channel_pavement", "position": [-3, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [-3, -0.128, 9]},
+      {"id": "prop_channel_pavement", "position": [-3, -0.128, 11]},
+      {"id": "prop_channel_pavement", "position": [-3, -0.128, 13]},
+      {"id": "prop_channel_pavement", "position": [-3, -0.128, 15]},
+      {"id": "prop_channel_pavement", "position": [-1, -0.128, 3]},
+      {"id": "prop_channel_pavement", "position": [-1, -0.128, 5]},
+      {"id": "prop_channel_pavement", "position": [-1, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [-1, -0.128, 9]},
+      {"id": "prop_channel_pavement", "position": [-1, -0.128, 11]},
+      {"id": "prop_channel_pavement", "position": [-1, -0.128, 13]},
+      {"id": "prop_channel_pavement", "position": [-1, -0.128, 15]},
+      {"id": "prop_channel_pavement", "position": [1, -0.128, 3]},
+      {"id": "prop_channel_pavement", "position": [1, -0.128, 5]},
+      {"id": "prop_channel_pavement", "position": [1, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [1, -0.128, 9]},
+      {"id": "prop_channel_pavement", "position": [1, -0.128, 11]},
+      {"id": "prop_channel_pavement", "position": [1, -0.128, 13]},
+      {"id": "prop_channel_pavement", "position": [1, -0.128, 15]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, 3]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, 5]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, 9]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, 11]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, 13]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, 15]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, 3]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, 5]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, 9]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, 11]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, 13]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, 15]},
+      {"id": "prop_channel_pavement", "position": [7, -0.128, 3]},
+      {"id": "prop_channel_pavement", "position": [7, -0.128, 5]},
+      {"id": "prop_channel_pavement", "position": [7, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [7, -0.128, 9]},
+      {"id": "prop_channel_pavement", "position": [7, -0.128, 11]},
+      {"id": "prop_channel_pavement", "position": [7, -0.128, 13]},
+      {"id": "prop_channel_pavement", "position": [7, -0.128, 15]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, -1]},
+      {"id": "prop_channel_pavement", "position": [3, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, -1]},
+      {"id": "prop_channel_pavement", "position": [5, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [-9, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [-7, -0.128, 1]},
+      {"id": "prop_channel_pavement", "position": [-7, -0.128, 3]},
+      {"id": "prop_channel_pavement", "position": [-7, -0.128, 5]},
+      {"id": "prop_channel_pavement", "position": [-7, -0.128, 7]},
+      {"id": "prop_channel_pavement", "position": [-7, -0.128, 9]},
+      {"id": "prop_channel_pavement", "position": [-7, -0.128, 11]},
+      {"id": "prop_channel_pavement", "position": [-7, -0.128, 13]},
+      {"id": "prop_channel_pavement", "position": [-7, -0.128, 15]},
+      {"id": "prop_cyberpunk_env_shop_shutter", "position": [-4, 0, 0]},
+      {"id": "prop_cyberpunk_env_loft_workshop", "position": [-4, 2.52, 0]},
+      {"id": "prop_cyberpunk_env_roof_plant", "position": [-4, 5.6, 0], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_shop_recessed", "position": [0, 0, 0]},
+      {"id": "prop_cyberpunk_env_loft_noodle", "position": [0, 2.52, 0]},
+      {"id": "prop_cyberpunk_env_roof_plant", "position": [0, 5.6, 0], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_shop_projecting", "position": [-8, 0, 0]},
+      {"id": "prop_cyberpunk_env_route_corner", "position": [-8, 2.52, 0]},
+      {"id": "prop_cyberpunk_env_shop_projecting", "position": [-8, 0, 4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_loft_apartment", "position": [-8, 2.52, 4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_roof_plant", "position": [-8, 5.6, 4], "rotationY": 1.570796327, "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_shop_recessed", "position": [-8, 0, 8], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_loft_office", "position": [-8, 2.52, 8], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_roof_plant", "position": [-8, 5.6, 8], "rotationY": 1.570796327, "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_stair_switchback", "position": [4, 0, 0]},
+      {"id": "prop_cyberpunk_env_route_stair", "position": [-6.77, 0, 12]},
+      {"id": "prop_lantern_noodle_bar", "position": [1.2, 0, 7.2], "rotationY": 3.141592654},
+      {"id": "prop_market_stool", "position": [0.6, 0, 5.8]},
+      {"id": "prop_market_stool", "position": [1.8, 0, 5.8]},
+      {"id": "prop_steam_basket_counter", "position": [4.6, 0, 9.4], "rotationY": -1.570796327},
+      {"id": "prop_herb_trough", "position": [-2.6, 0, 13.2]},
+      {"id": "prop_arcade_cabinet", "position": [-1.2, 0, 10.6]},
+      {"id": "prop_capsule_locker", "position": [6.4, 0, 13.4], "rotationY": -1.570796327},
+      {"id": "prop_cyberpunk_env_lamp_lean", "position": [6.6, 0.08, 5], "rotationY": -1.570796327},
+      {"id": "prop_cyberpunk_env_sign_blade", "position": [2.5475, 5, -0.8], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_sign_blade", "position": [-8.8, 5, 10.5475]},
+      {"id": "prop_cyberpunk_env_sign_roof_frame", "position": [-4, 5.8, 0.985], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_sign_roof_frame", "position": [-7.015, 5.8, 8], "rotationY": 1.570796327, "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_sign_hanging", "position": [0.72, 1.9, 1.3]},
+      {"id": "prop_cyberpunk_env_sign_hanging", "position": [-6.7, 1.9, 2.8], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_sign_roundel", "position": [-10.1275, 0.9, -0.4], "rotationY": -1.570796327},
+      {"id": "prop_cyberpunk_env_skyline_far", "position": [-8.45, 0, -13]},
+      {"id": "prop_cyberpunk_env_skyline_viaduct", "position": [-13.5, 0, 6], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_skyline_billboard_block", "position": [1, 0, -7.625]},
+      {"id": "prop_cyberpunk_env_tower_terrace", "position": [-15, 0, -6]}
+    ],
+    "view": [
+      0.9,
+      0.66,
+      1.0
+    ],
+    "route": [
+      [
+        3.2,
+        0,
+        10
+      ],
+      [
+        5.05,
+        0,
+        3.4
+      ],
+      [
+        5.05,
+        0,
+        0.75
+      ],
+      [
+        5.05,
+        1.4,
+        -1.0
+      ],
+      [
+        5.05,
+        1.4,
+        -1.5
+      ],
+      [
+        2.95,
+        1.4,
+        -1.5
+      ],
+      [
+        2.95,
+        1.4,
+        -1.0
+      ],
+      [
+        2.95,
+        2.8,
+        0.75
+      ],
+      [
+        2.95,
+        2.8,
+        1.23
+      ],
+      [
+        -6.77,
+        2.8,
+        1.23
+      ],
+      [
+        -6.77,
+        2.8,
+        10.125
+      ],
+      [
+        -6.77,
+        0.175,
+        13.875
+      ],
+      [
+        -6.77,
+        0,
+        14.6
+      ]
+    ],
+    "alternateRoutes": {
+      "noodle_loft": [
+        [
+          2.95,
+          2.8,
+          1.23
+        ],
+        [
+          1.2,
+          2.8,
+          1.23
+        ],
+        [
+          1.2,
+          2.8,
+          -0.2
+        ]
+      ],
+      "drone_workshop": [
+        [
+          -4.66,
+          2.8,
+          1.23
+        ],
+        [
+          -4.66,
+          2.8,
+          0.25
+        ]
+      ],
+      "apartment": [
+        [
+          -6.77,
+          2.8,
+          2.8
+        ],
+        [
+          -8.3,
+          2.8,
+          2.8
+        ]
+      ],
+      "night_office": [
+        [
+          -6.77,
+          2.8,
+          6.8
+        ],
+        [
+          -8.25,
+          2.8,
+          6.8
+        ]
+      ]
+    },
+    "routeEndTargets": {
+      "main": [
+        1.2,
+        1.4,
+        7.0
+      ],
+      "alternates": {
+        "noodle_loft": [
+          -0.6,
+          3.55,
+          -1.55
+        ],
+        "drone_workshop": [
+          -4.35,
+          3.65,
+          -1.4
+        ],
+        "apartment": [
+          -8.95,
+          3.05,
+          5.1
+        ],
+        "night_office": [
+          -9.4,
+          3.35,
+          7.9
+        ]
+      }
     }
   },
   {
@@ -573,11 +1138,6 @@
     "title": "Quay Aid Post",
     "width": 14,
     "depth": 12,
-    "view": [
-      0.8,
-      0.6,
-      1
-    ],
     "props": [
       {"id": "prop_cyberpunk_env_balcony_crossing", "position": [0, -0.28, 0]},
       {"id": "prop_cyberpunk_env_balcony_crossing", "position": [0, -0.28, 4]},
@@ -591,6 +1151,11 @@
       {"id": "prop_cyberpunk_env_maintenance_reel", "position": [4.85, 0, -0.86]},
       {"id": "prop_cyberpunk_env_maintenance_compressor", "position": [4.95, 0, 1.02]},
       {"id": "prop_cyberpunk_env_roof_scoop", "position": [4, 2.68, 0], "hideWithRoof": true}
+    ],
+    "view": [
+      0.8,
+      0.6,
+      1
     ],
     "route": [
       [

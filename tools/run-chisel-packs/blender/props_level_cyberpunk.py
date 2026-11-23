@@ -8,6 +8,7 @@ from props_cyber_district import DISTRICT_PROPS, prop_cyber_apartment, prop_tech
 from props_environment_cyberpunk import ENVIRONMENT_PROPS
 from props_environment_cyberpunk_finish import ENVIRONMENT_PROPS as FINISH_PROPS
 from props_environment_cyberpunk_interiors import ENVIRONMENT_PROPS as INTERIORS_PROPS
+from props_environment_cyberpunk_block import ENVIRONMENT_PROPS as BLOCK_PROPS
 from props_kit_cyberpunk import KIT_PROPS
 import polykit as pk
 from polykit import X, Y, Z, V
@@ -310,6 +311,7 @@ CYBERPUNK_LEVEL_STATIC = [
     *ENVIRONMENT_PROPS,
     *FINISH_PROPS,
     *INTERIORS_PROPS,
+    *BLOCK_PROPS,
     (prop_cyber_road_straight, 'Cyber Asphalt Straight Road'),
     (prop_cyber_road_corner, 'Cyber Asphalt Corner Road'),
     (prop_cyber_road_tsplit, 'Cyber Asphalt T-Intersection'),
