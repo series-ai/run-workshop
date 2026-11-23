@@ -2397,6 +2397,1384 @@
       }
     },
     {
+      "id": "prop_medieval_env_meadow",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_meadow.glb",
+      "nodeName": "prop_medieval_env_meadow",
+      "label": "River Meadow",
+      "triangles": 32,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_bank",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_bank.glb",
+      "nodeName": "prop_medieval_env_bank",
+      "label": "Grassy Bank Ramp",
+      "triangles": 32,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          1.14,
+          1
+        ],
+        "size": [
+          2,
+          1.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_spur",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_spur.glb",
+      "nodeName": "prop_medieval_env_spur",
+      "label": "Convex Bank Corner",
+      "triangles": 32,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          1.14,
+          1
+        ],
+        "size": [
+          2,
+          1.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_hollow",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_hollow.glb",
+      "nodeName": "prop_medieval_env_hollow",
+      "label": "Concave Bank Corner",
+      "triangles": 32,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          1.14,
+          1
+        ],
+        "size": [
+          2,
+          1.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_crest",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_crest.glb",
+      "nodeName": "prop_medieval_env_crest",
+      "label": "Raised Meadow Terrace",
+      "triangles": 32,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          1.14,
+          1
+        ],
+        "size": [
+          2,
+          1.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_lane",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_lane.glb",
+      "nodeName": "prop_medieval_env_lane",
+      "label": "Setted Lane",
+      "triangles": 460,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_bend",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_bend.glb",
+      "nodeName": "prop_medieval_env_bend",
+      "label": "Lane Bend",
+      "triangles": 460,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_fork",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_fork.glb",
+      "nodeName": "prop_medieval_env_fork",
+      "label": "Three Way Lane",
+      "triangles": 460,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_cross",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_cross.glb",
+      "nodeName": "prop_medieval_env_cross",
+      "label": "Four Way Lane",
+      "triangles": 460,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_yard",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_yard.glb",
+      "nodeName": "prop_medieval_env_yard",
+      "label": "Yard Entrance",
+      "triangles": 460,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_race",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_race.glb",
+      "nodeName": "prop_medieval_env_race",
+      "label": "Mill Race",
+      "triangles": 180,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_elbow",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_elbow.glb",
+      "nodeName": "prop_medieval_env_elbow",
+      "label": "Canal Elbow",
+      "triangles": 180,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_basin",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_basin.glb",
+      "nodeName": "prop_medieval_env_basin",
+      "label": "Canal Basin End",
+      "triangles": 208,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_confluence",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_confluence.glb",
+      "nodeName": "prop_medieval_env_confluence",
+      "label": "Canal Confluence",
+      "triangles": 152,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_footbridge",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_footbridge.glb",
+      "nodeName": "prop_medieval_env_footbridge",
+      "label": "Canal Board Crossing",
+      "triangles": 348,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ],
+        "size": [
+          2,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_boards",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_boards.glb",
+      "nodeName": "prop_medieval_env_boards",
+      "label": "Board Floor",
+      "triangles": 224,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_flags",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_flags.glb",
+      "nodeName": "prop_medieval_env_flags",
+      "label": "Hall Flags",
+      "triangles": 264,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.14,
+          1
+        ],
+        "size": [
+          2,
+          0.14,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_cottage",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_cottage.glb",
+      "nodeName": "prop_medieval_env_cottage",
+      "label": "River Cottage Bay",
+      "triangles": 312,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_draper",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_draper.glb",
+      "nodeName": "prop_medieval_env_draper",
+      "label": "Draper Shop Bay",
+      "triangles": 312,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_archive",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_archive.glb",
+      "nodeName": "prop_medieval_env_archive",
+      "label": "Town Archive Bay",
+      "triangles": 396,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_chapter",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_chapter.glb",
+      "nodeName": "prop_medieval_env_chapter",
+      "label": "Chapter Hall Bay",
+      "triangles": 336,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_bakehouse",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_bakehouse.glb",
+      "nodeName": "prop_medieval_env_bakehouse",
+      "label": "Bakehouse Bay",
+      "triangles": 336,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_arcade_turn",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_arcade_turn.glb",
+      "nodeName": "prop_medieval_env_arcade_turn",
+      "label": "Three Door Loggia",
+      "triangles": 156,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_arcade_cross",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_arcade_cross.glb",
+      "nodeName": "prop_medieval_env_arcade_cross",
+      "label": "Four Door Exchange",
+      "triangles": 120,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_gable",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_gable.glb",
+      "nodeName": "prop_medieval_env_gable",
+      "label": "Plaster Gable Infill",
+      "triangles": 28,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.09
+        ],
+        "max": [
+          2,
+          1.092,
+          0.09
+        ],
+        "size": [
+          4,
+          1.092,
+          0.18
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_gable_vent",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_gable_vent.glb",
+      "nodeName": "prop_medieval_env_gable_vent",
+      "label": "Louvred Gable Infill",
+      "triangles": 64,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.09
+        ],
+        "max": [
+          2,
+          1.092,
+          0.09
+        ],
+        "size": [
+          4,
+          1.092,
+          0.18
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_door_wall",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_door_wall.glb",
+      "nodeName": "prop_medieval_env_door_wall",
+      "label": "Framed Door Wall",
+      "triangles": 84,
+      "bounds": {
+        "min": [
+          -1.74,
+          0,
+          -0.1425
+        ],
+        "max": [
+          1.74,
+          2.4,
+          0.1425
+        ],
+        "size": [
+          3.48,
+          2.4,
+          0.285
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_cart_wall",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_cart_wall.glb",
+      "nodeName": "prop_medieval_env_cart_wall",
+      "label": "Cart Passage Wall",
+      "triangles": 84,
+      "bounds": {
+        "min": [
+          -1.74,
+          0,
+          -0.1425
+        ],
+        "max": [
+          1.74,
+          2.4,
+          0.1425
+        ],
+        "size": [
+          3.48,
+          2.4,
+          0.285
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_light_wall",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_light_wall.glb",
+      "nodeName": "prop_medieval_env_light_wall",
+      "label": "Mullioned Light Wall",
+      "triangles": 132,
+      "bounds": {
+        "min": [
+          -1.74,
+          0,
+          -0.1425
+        ],
+        "max": [
+          1.74,
+          2.4,
+          0.1425
+        ],
+        "size": [
+          3.48,
+          2.4,
+          0.285
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_blind_wall",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_blind_wall.glb",
+      "nodeName": "prop_medieval_env_blind_wall",
+      "label": "Braced End Wall",
+      "triangles": 84,
+      "bounds": {
+        "min": [
+          -1.74,
+          0,
+          -0.1425
+        ],
+        "max": [
+          1.74,
+          2.4,
+          0.1425
+        ],
+        "size": [
+          3.48,
+          2.4,
+          0.285
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_breach_wall",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_breach_wall.glb",
+      "nodeName": "prop_medieval_env_breach_wall",
+      "label": "Breached End Wall",
+      "triangles": 72,
+      "bounds": {
+        "min": [
+          -1.74,
+          0,
+          -0.1425
+        ],
+        "max": [
+          1.74,
+          1.58,
+          0.1425
+        ],
+        "size": [
+          3.48,
+          1.58,
+          0.285
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_deck",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_deck.glb",
+      "nodeName": "prop_medieval_env_deck",
+      "label": "Undercroft Landing",
+      "triangles": 216,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          2.4,
+          1
+        ],
+        "size": [
+          2,
+          2.4,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_curtain",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_curtain.glb",
+      "nodeName": "prop_medieval_env_curtain",
+      "label": "Curtain Walk",
+      "triangles": 276,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          3.28,
+          1
+        ],
+        "size": [
+          2,
+          3.28,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_return",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_return.glb",
+      "nodeName": "prop_medieval_env_return",
+      "label": "Curtain Walk Return",
+      "triangles": 336,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          3.28,
+          1
+        ],
+        "size": [
+          2,
+          3.28,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_scar",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_scar.glb",
+      "nodeName": "prop_medieval_env_scar",
+      "label": "Broken Curtain Walk",
+      "triangles": 264,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          3.28,
+          1
+        ],
+        "size": [
+          2,
+          3.28,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_stair",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_stair.glb",
+      "nodeName": "prop_medieval_env_stair",
+      "label": "Court Stair",
+      "triangles": 144,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -2
+        ],
+        "max": [
+          1,
+          2.4,
+          2
+        ],
+        "size": [
+          2,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_stair_cheek",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_stair_cheek.glb",
+      "nodeName": "prop_medieval_env_stair_cheek",
+      "label": "Walled Court Stair",
+      "triangles": 288,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -2
+        ],
+        "max": [
+          1,
+          2.94,
+          2
+        ],
+        "size": [
+          2,
+          2.94,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_ridge",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_ridge.glb",
+      "nodeName": "prop_medieval_env_ridge",
+      "label": "Through Ridge +Z/-Z",
+      "triangles": 280,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.395,
+          2
+        ],
+        "size": [
+          4,
+          1.395,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_hip_end",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_hip_end.glb",
+      "nodeName": "prop_medieval_env_hip_end",
+      "label": "Hipped End +Z",
+      "triangles": 268,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.395,
+          2
+        ],
+        "size": [
+          4,
+          1.395,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_roof_turn",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_roof_turn.glb",
+      "nodeName": "prop_medieval_env_roof_turn",
+      "label": "Valley Corner +Z/+X",
+      "triangles": 280,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.395,
+          2
+        ],
+        "size": [
+          4,
+          1.395,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_roof_tee",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_roof_tee.glb",
+      "nodeName": "prop_medieval_env_roof_tee",
+      "label": "Cross Wing +Z/+X/-X",
+      "triangles": 292,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.395,
+          2
+        ],
+        "size": [
+          4,
+          1.395,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_roof_cross",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_roof_cross.glb",
+      "nodeName": "prop_medieval_env_roof_cross",
+      "label": "Four Wing Valley",
+      "triangles": 304,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.395,
+          2
+        ],
+        "size": [
+          4,
+          1.395,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_pavilion",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_pavilion.glb",
+      "nodeName": "prop_medieval_env_pavilion",
+      "label": "Pavilion Hip",
+      "triangles": 256,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.32,
+          2
+        ],
+        "size": [
+          4,
+          1.32,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_roof_hole",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_roof_hole.glb",
+      "nodeName": "prop_medieval_env_roof_hole",
+      "label": "Storm Damaged Ridge +Z/-Z",
+      "triangles": 256,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.395,
+          2
+        ],
+        "size": [
+          4,
+          1.395,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_flue",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_flue.glb",
+      "nodeName": "prop_medieval_env_flue",
+      "label": "Paired Flue Pots",
+      "triangles": 60,
+      "bounds": {
+        "min": [
+          -0.47,
+          0,
+          -0.38
+        ],
+        "max": [
+          0.47,
+          1.67,
+          0.38
+        ],
+        "size": [
+          0.94,
+          1.67,
+          0.76
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_bell",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_bell.glb",
+      "nodeName": "prop_medieval_env_bell",
+      "label": "Court Bell Turret",
+      "triangles": 168,
+      "bounds": {
+        "min": [
+          -0.62933,
+          0,
+          -0.62933
+        ],
+        "max": [
+          0.62933,
+          2.61,
+          0.62933
+        ],
+        "size": [
+          1.25865,
+          2.61,
+          1.25865
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_lantern",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_lantern.glb",
+      "nodeName": "prop_medieval_env_lantern",
+      "label": "Octagonal Roof Lantern",
+      "triangles": 200,
+      "bounds": {
+        "min": [
+          -0.82225,
+          0,
+          -0.82225
+        ],
+        "max": [
+          0.82225,
+          2.61,
+          0.82225
+        ],
+        "size": [
+          1.64451,
+          2.61,
+          1.64451
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_reedbed",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_reedbed.glb",
+      "nodeName": "prop_medieval_env_reedbed",
+      "label": "Canal Bulrushes",
+      "triangles": 468,
+      "bounds": {
+        "min": [
+          -0.60363,
+          0,
+          -0.34224
+        ],
+        "max": [
+          0.60363,
+          1.29774,
+          0.34224
+        ],
+        "size": [
+          1.20726,
+          1.29774,
+          0.68449
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_hedge",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_hedge.glb",
+      "nodeName": "prop_medieval_env_hedge",
+      "label": "Bound Yard Hedge",
+      "triangles": 264,
+      "bounds": {
+        "min": [
+          -1.03837,
+          0,
+          -0.385
+        ],
+        "max": [
+          1.03837,
+          0.98,
+          0.385
+        ],
+        "size": [
+          2.07674,
+          0.98,
+          0.77
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_pollard",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_pollard.glb",
+      "nodeName": "prop_medieval_env_pollard",
+      "label": "Pollard Willow",
+      "triangles": 310,
+      "bounds": {
+        "min": [
+          -1.38539,
+          0,
+          -1.40421
+        ],
+        "max": [
+          1.38539,
+          2.81,
+          1.40421
+        ],
+        "size": [
+          2.77078,
+          2.81,
+          2.80842
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_sapling",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_sapling.glb",
+      "nodeName": "prop_medieval_env_sapling",
+      "label": "Young Bank Willow",
+      "triangles": 242,
+      "bounds": {
+        "min": [
+          -0.9517,
+          0,
+          -0.95593
+        ],
+        "max": [
+          0.9517,
+          2.19,
+          0.95593
+        ],
+        "size": [
+          1.90341,
+          2.19,
+          1.91187
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_snag",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_snag.glb",
+      "nodeName": "prop_medieval_env_snag",
+      "label": "Dead Willow Snag",
+      "triangles": 134,
+      "bounds": {
+        "min": [
+          -0.70181,
+          0,
+          -0.70907
+        ],
+        "max": [
+          0.70181,
+          2.76758,
+          0.70907
+        ],
+        "size": [
+          1.40363,
+          2.76758,
+          1.41813
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_stool",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_stool.glb",
+      "nodeName": "prop_medieval_env_stool",
+      "label": "Willow Coppice Stool",
+      "triangles": 378,
+      "bounds": {
+        "min": [
+          -1.02653,
+          0,
+          -1.0115
+        ],
+        "max": [
+          1.02653,
+          1.65,
+          1.0115
+        ],
+        "size": [
+          2.05307,
+          1.65,
+          2.02301
+        ]
+      }
+    },
+    {
       "id": "prop_grass_tile",
       "pack": "medieval",
       "leaf": "world",
