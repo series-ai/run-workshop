@@ -1,0 +1,920 @@
+"""Room kit, street grime, and transit for the Floodline District. Units are metres, Y up.
+
+Each piece is centred on its own footprint, so the build does not move it.
+
+Room kit. The cells are 4 m and use the Kettle Row loft planes.
+- A floor deck is 4 x 4 x 0.28 m. Put it at Y = 2.52 on a shop (walk plane 2.80),
+  or at Y = -0.16 on the street (walk plane 0.12).
+- A wall is 4 m long, 0.18 m thick, and 2.80 m tall. Stand it on the walk plane.
+  Both faces have the same trim. Put the back wall at cell Z = -1.91 and the
+  front wall at cell Z = +0.57. A door fills X = +0.70 to +1.70 and its head is
+  at 2.20. Turn a wall by pi to put the door on the west side.
+- A return or a partition is 2.30 m long. Turn it by -pi/2 and put it at cell
+  Z = -0.67. Put returns at cell X = +/-1.91. A partition at X = 0 makes two
+  2 m bays. Its opening is at the front.
+- The ceiling is 4 x 2.66 m and its cables hang 0.40 m. Put it at walk plane
+  + 2.28 and mark it hideWithRoof.
+- Wall dressing has its back at -Z. Put its centre at the wall face + depth / 2.
+
+Street. Poster and shutter panels have a flat back at -Z. A cable span is 6.68 m
+between wall faces. Its brackets are at Y = 1.40 above its base.
+The court parapet has its outer face at +Z and its bench at -Z.
+
+Transit. The platform deck is at Y = 0.40 with a 0.20 m step on the -Z side.
+Cross the bench row in the lane at platform X = +0.10 to +1.10.
+The track bed is 0.06 m tall. Put the tram 0.06 m above the track base. Its floor is
+then at 0.40, level with the platform. The tram doors are on its +Z side.
+"""
+
+from math import cos, pi, sin
+
+from polykit import V, X, Y, Z
+from props_cyber_district import box, rod, spindle
+from props_environment_cyberpunk import guard, quad
+
+
+ENVIRONMENT_PROPS = []
+
+WALL_H = 2.80
+WALL_T = .18
+HEAD = 2.20
+
+
+def asset(key, label):
+    def register(builder):
+        builder.__name__ = 'prop_cyberpunk_env_' + key
+        ENVIRONMENT_PROPS.append((builder, label))
+        return builder
+    return register
+
+
+def both_faces(p, x, y, width, height, z, role):
+    """Put the same flat mark on the +Z and -Z faces of a wall."""
+    quad(p, (x, y, z), X, Y, width, height, role)
+    quad(p, (-x, y, -z), -X, Y, width, height, role)
+
+
+def wall(p, segments, length=4.0, role='primary'):
+    """Build a wall along X. Each segment is (kind, x0, x1, sill)."""
+    box(p, (0, (HEAD + WALL_H) / 2, 0), (length, WALL_H - HEAD, WALL_T), role)
+    box(p, (0, WALL_H - .05, 0), (length, .06, WALL_T + .04), 'hair')
+    for kind, x0, x1, sill in segments:
+        width, middle = x1 - x0, (x0 + x1) / 2
+        if kind == 'wall':
+            box(p, (middle, HEAD / 2, 0), (width, HEAD, WALL_T), role)
+            box(p, (middle, .07, 0), (width, .14, WALL_T + .04), 'secondary')
+        elif kind == 'door':
+            for x in (x0, x1):
+                box(p, (x, HEAD / 2, 0), (.08, HEAD, WALL_T + .06), 'metal')
+            box(p, (middle, HEAD + .03, 0), (width + .08, .06, WALL_T + .06), 'eye')
+        elif kind == 'glass':
+            box(p, (middle, sill / 2, 0), (width, sill, WALL_T), role)
+            box(p, (middle, (sill + HEAD) / 2, 0), (width, HEAD - sill, .04), 'hair')
+            box(p, (middle, sill + .025, 0), (width + .04, .05, WALL_T + .12), 'skin')
+            panes = max(1, round(width / 1.1))
+            for i in range(1, panes):
+                box(p, (x0 + width * i / panes, (sill + HEAD) / 2, 0), (.05, HEAD - sill, .08), 'metal')
+        else:
+            raise ValueError(f'Unknown wall segment {kind}')
+
+
+def conduit(p, x, length_y=2.60):
+    for z in (-1, 1):
+        box(p, (x, length_y / 2 + .10, z * (WALL_T / 2 + .03)), (.06, length_y, .06), 'metal')
+
+
+# ---- Floors and ceiling --------------------------------------------------------
+
+def deck(p):
+    box(p, (0, .14, 0), (4, .28, 4), 'secondary')
+    # Seam strips close the join to the next deck or route piece.
+    # They overhang the deck edge by 0.015 m.
+    for x in (-2.0, 2.0):
+        quad(p, (x, .2815, 0), X, -Z, .03, 4, 'metal', ao=-.04)
+    for x in (-1.0, 0, 1.0):
+        quad(p, (x, .282, -.67), X, -Z, .03, 2.60, 'skin')
+
+
+@asset('room_floor_gallery', 'Gallery Room Floor Deck')
+def floor_gallery(p):
+    deck(p)
+    # The front strip is the open gallery. A tread plate marks the walk line.
+    quad(p, (0, .282, 1.23), X, -Z, 3.70, .60, 'metal', ao=-.04)
+    box(p, (0, .14, 1.99), (3.70, .05, .02), 'eye')
+    guard(p, 'S')
+
+
+@asset('room_floor', 'Street Room Floor Deck')
+def floor_street(p):
+    deck(p)
+    quad(p, (0, .282, 1.30), X, -Z, 3.90, 1.30, 'skin', ao=-.06)
+    for x in (-1.6, -.4, .8):
+        quad(p, (x, .284, 1.30), X, -Z, .70, .05, 'secondary')
+    box(p, (1.20, .29, .57), (1.0, .02, .30), 'metal')
+
+
+@asset('room_ceiling', 'Cable Light Ceiling')
+def ceiling(p):
+    box(p, (0, .46, 0), (4, .12, 2.66), 'secondary')
+    for x in (-1.25, 0, 1.25):
+        box(p, (x, .39, 0), (.24, .02, 2.10), 'eye')
+    box(p, (0, .37, -.95), (3.60, .06, .30), 'metal')
+    # Loose cables sag from the tray. A bare bulb hangs on one drop.
+    for z, sag, role in ((-1.02, .16, 'hair'), (-.88, .24, 'secondary'), (-.80, .10, 'primary')):
+        points = [V(-1.7 + 3.4 * i / 4, .34 - sag * sin(pi * i / 4), z) for i in range(5)]
+        p.tube(points, [.025] * 5, 4, role, up=Y)
+    rod(p, (.62, .40, -.30), (.62, .14, -.30), .012, 'metal', 4)
+    spindle(p, .62, -.30, [(.04, .14), (.07, .06), (.02, 0)], 'eye', 6)
+
+
+# ---- Walls -----------------------------------------------------------------------
+
+DOOR = ('door', .70, 1.70, 0)
+
+
+@asset('room_wall_plain', 'Room Wall Panel')
+def wall_plain(p):
+    wall(p, [('wall', -2, 2, 0)])
+    conduit(p, -1.45)
+    for x in (-.40, .95):
+        both_faces(p, x, 1.30, .03, 2.0, WALL_T / 2 + .002, 'secondary')
+    for z in (-1, 1):
+        box(p, (.30, 2.02, z * (WALL_T / 2 + .02)), (.60, .26, .04), 'metal')
+
+
+@asset('room_wall_door', 'Room Door Wall')
+def wall_door(p):
+    wall(p, [('wall', -2, .70, 0), DOOR, ('wall', 1.70, 2, 0)])
+    conduit(p, -1.30)
+    for z in (-1, 1):
+        box(p, (.45, 1.50, z * (WALL_T / 2 + .015)), (.16, .12, .03), 'eye')
+        box(p, (1.86, 1.20, z * (WALL_T / 2 + .015)), (.10, .16, .03), 'accent')
+
+
+@asset('room_wall_window', 'Room Window and Door Wall')
+def wall_window(p):
+    wall(p, [('wall', -2, -1.70, 0), ('glass', -1.70, .45, .80), ('wall', .45, .70, 0),
+             DOOR, ('wall', 1.70, 2, 0)])
+    # A curtain hangs inside. A planter box sits on the outside sill.
+    box(p, (-1.50, 1.48, -.20), (.32, 1.36, .10), 'accent')
+    box(p, (-.62, 2.17, -.20), (2.20, .04, .04), 'metal')
+    box(p, (-.62, .90, .16), (1.20, .18, .10), 'secondary')
+    for x in (-1.0, -.62, -.24):
+        spindle(p, x, .16, [(.05, .99), (.09, 1.10), (.03, 1.20)], 'accent', 5)
+
+
+@asset('room_wall_shop', 'Room Shopfront Wall')
+def wall_shop(p):
+    wall(p, [('wall', -2, -1.85, 0), ('glass', -1.85, .55, .30), ('wall', .55, .70, 0),
+             DOOR, ('wall', 1.70, 2, 0)])
+    # The fascia carries letters outside and a price strip inside.
+    box(p, (-.05, 2.50, 0), (3.80, .44, WALL_T + .10), 'secondary')
+    for x, w in ((-1.45, .36), (-1.0, .30), (-.55, .40), (-.10, .28), (.30, .34)):
+        box(p, (x, 2.50, .15), (w, .26, .02), 'accent')
+    box(p, (1.22, 2.50, .15), (.70, .12, .02), 'eye')
+    box(p, (-.65, 2.42, -.15), (2.40, .08, .02), 'eye')
+
+
+@asset('room_wall_ribbon', 'Room Ribbon Window Wall')
+def wall_ribbon(p):
+    wall(p, [('wall', -2, -1.70, 0), ('glass', -1.70, 1.70, .95), ('wall', 1.70, 2, 0)])
+    for z in (-1, 1):
+        box(p, (0, 2.24, z * .14), (3.40, .06, .10), 'metal')
+
+
+@asset('room_return', 'Room Side Return')
+def wall_return(p):
+    wall(p, [('wall', -1.15, 1.15, 0)], length=2.30)
+    conduit(p, .70)
+    both_faces(p, -.30, 1.30, .03, 2.0, WALL_T / 2 + .002, 'secondary')
+
+
+@asset('room_partition', 'Glazed Bay Partition')
+def partition(p):
+    wall(p, [('glass', -1.15, .25, .90), ('door', .25, 1.15, 0)], length=2.30, role='skin')
+
+
+# ---- Counters --------------------------------------------------------------------
+
+@asset('counter_run', 'Kitchen Counter Run')
+def counter_run(p):
+    box(p, (0, .05, .02), (2.0, .10, .54), 'metal')
+    box(p, (0, .48, 0), (2.0, .76, .58), 'secondary')
+    box(p, (0, .89, .01), (2.04, .06, .62), 'skin')
+    for x in (-.67, 0, .67):
+        quad(p, (x, .48, .291), X, Y, .60, .66, 'primary')
+        box(p, (x, .72, .30), (.24, .03, .02), 'metal')
+    # The back shelf carries jars and a lit strip.
+    box(p, (0, 1.24, -.27), (2.0, .64, .04), 'hair')
+    box(p, (0, 1.42, -.17), (1.90, .04, .24), 'metal')
+    box(p, (0, 1.39, -.08), (1.80, .02, .02), 'eye')
+    for x, role in ((-.75, 'accent'), (-.55, 'skin'), (-.30, 'accent'), (.40, 'eye'), (.70, 'skin')):
+        box(p, (x, 1.52, -.17), (.12, .16, .12), role)
+
+
+@asset('counter_till', 'Checkout Till Counter')
+def counter_till(p):
+    box(p, (0, .44, 0), (1.60, .88, .70), 'secondary')
+    box(p, (0, .91, 0), (1.66, .06, .76), 'skin')
+    box(p, (-.30, .95, .05), (.90, .02, .50), 'metal')
+    box(p, (.50, 1.04, -.10), (.40, .20, .36), 'primary')
+    box(p, (.50, 1.30, -.18), (.34, .26, .04), 'eye', up=V(0, 1, .35).normalized())
+    quad(p, (0, .45, .351), X, Y, 1.40, .50, 'accent')
+    rod(p, (-.72, .94, -.25), (-.72, 2.05, -.25), .025, 'metal', 4)
+    box(p, (-.72, 2.10, -.25), (.24, .20, .06), 'eye')
+    for x in (.10, .25):
+        box(p, (x, .98, -.24), (.10, .10, .14), 'accent')
+
+
+@asset('control_console', 'Control Room Console')
+def console(p):
+    box(p, (0, .38, .10), (2.40, .76, .50), 'secondary')
+    box(p, (0, .80, .12), (2.46, .08, .62), 'skin', up=V(0, 1, .25).normalized())
+    for x in (-.80, 0, .80):
+        box(p, (x, .86, .24), (.56, .02, .16), 'metal')
+        rod(p, (x, .80, -.08), (x, 1.05, -.08), .03, 'metal', 4)
+        box(p, (x, 1.30, -.08), (.68, .44, .06), 'primary', up=V(0, 1, .20).normalized())
+        box(p, (x, 1.30, -.04), (.60, .36, .02), 'eye', up=V(0, 1, .20).normalized())
+    # The upper bridge holds status lamps across the desk.
+    box(p, (0, 1.64, -.20), (2.40, .10, .12), 'metal')
+    for x in (-1.05, -.40, .40, 1.05):
+        box(p, (x, 1.72, -.20), (.16, .08, .10), 'accent')
+    quad(p, (0, .40, .351), X, Y, 2.20, .14, 'eye')
+
+
+# ---- Room dressing -----------------------------------------------------------------
+
+GOODS = ('accent', 'skin', 'eye', 'hair', 'primary')
+
+
+@asset('shelf_gondola', 'Grocery Gondola Shelf')
+def gondola(p):
+    box(p, (0, .06, 0), (1.80, .12, .74), 'secondary')
+    box(p, (0, .84, 0), (1.80, 1.44, .06), 'metal')
+    box(p, (0, 1.58, 0), (1.84, .06, .30), 'eye')
+    for level, y in enumerate((.12, .52, .92)):
+        if level:
+            box(p, (0, y - .02, 0), (1.80, .04, .70), 'metal')
+        for side in (-1, 1):
+            for i, x in enumerate((-.58, 0, .58)):
+                h = (.26, .20, .30)[(i + level) % 3]
+                box(p, (x, y + h / 2, side * .20), (.50, h, .26), GOODS[(i + level * 2 + side) % 5])
+
+
+@asset('cooler_bank', 'Glass Door Cooler Bank')
+def cooler(p):
+    box(p, (0, 1.00, -.30), (2.0, 2.0, .10), 'secondary')
+    for x in (-.97, .97):
+        box(p, (x, 1.00, 0), (.06, 2.0, .70), 'secondary')
+    box(p, (0, .10, 0), (2.0, .20, .70), 'secondary')
+    box(p, (0, 1.90, 0), (2.0, .20, .70), 'metal')
+    box(p, (0, 1.90, .36), (1.70, .10, .02), 'accent')
+    for y in (.62, 1.04, 1.46):
+        box(p, (0, y - .02, -.02), (1.88, .03, .52), 'eye')
+        for i, x in enumerate((-.70, -.35, 0, .35, .70)):
+            box(p, (x, y + .11, -.05), (.24, .22, .30), GOODS[(i + int(y * 10)) % 5])
+    for x in (-.32, .32):
+        box(p, (x, 1.04, .32), (.05, 1.62, .05), 'metal')
+
+
+@asset('shelf_wall', 'Stocked Wall Shelving')
+def wall_shelf(p):
+    box(p, (0, 1.05, -.18), (1.80, 2.10, .04), 'secondary')
+    for x in (-.88, .88):
+        box(p, (x, 1.05, 0), (.04, 2.10, .40), 'metal')
+    for row, y in enumerate((.10, .55, 1.00, 1.45)):
+        box(p, (0, y, 0), (1.76, .04, .40), 'metal')
+        for i, x in enumerate((-.55, 0, .55)):
+            h = (.30, .22, .34, .26)[(i + row) % 4]
+            box(p, (x, y + .02 + h / 2, .02), (.46, h, .30), GOODS[(i + row) % 5])
+    box(p, (0, 2.00, .05), (1.40, .18, .04), 'eye')
+
+
+@asset('ward_bed', 'Ward Bed and Curtain')
+def ward_bed(p):
+    box(p, (0, .32, 0), (.92, .10, 2.0), 'metal')
+    for x in (-.40, .40):
+        for z in (-.92, .92):
+            box(p, (x, .16, z), (.06, .32, .06), 'metal')
+    box(p, (0, .45, .05), (.88, .16, 1.90), 'skin')
+    box(p, (0, .55, .32), (.92, .08, 1.30), 'accent')
+    box(p, (0, .60, -.70), (.60, .12, .36), 'skin', up=V(0, 1, .4).normalized())
+    box(p, (0, .70, -1.02), (.94, .76, .06), 'primary')
+    for x in (-.48, .48):
+        box(p, (x, .66, .30), (.03, .20, 1.0), 'metal')
+    # The monitor arm and a drawn curtain on a ceiling rail close one side.
+    rod(p, (.62, 0, -.95), (.62, 1.75, -.95), .03, 'metal', 4)
+    box(p, (.62, 1.55, -.84), (.36, .28, .05), 'primary')
+    box(p, (.62, 1.55, -.81), (.30, .22, .02), 'eye')
+    box(p, (-.70, 2.25, 0), (.04, .04, 2.10), 'metal')
+    for i in range(4):
+        z = -.78 + i * .30
+        box(p, (-.70 + (.04 if i % 2 else 0), 1.30, z), (.05, 1.84, .32), 'hair')
+
+
+@asset('med_cabinet', 'Ward Medicine Station')
+def med_cabinet(p):
+    box(p, (0, .45, 0), (1.20, .90, .46), 'secondary')
+    box(p, (0, .92, .01), (1.24, .05, .50), 'skin')
+    box(p, (-.28, .94, .05), (.40, .03, .30), 'metal')
+    box(p, (0, 1.62, -.10), (1.20, .90, .26), 'primary')
+    for x in (-.30, .30):
+        box(p, (x, 1.62, .04), (.54, .80, .02), 'hair')
+        for y in (1.40, 1.68, 1.92):
+            box(p, (x, y, -.02), (.44, .03, .16), 'metal')
+            box(p, (x - .10, y + .07, -.02), (.10, .12, .08), 'accent')
+            box(p, (x + .12, y + .06, -.02), (.08, .10, .08), 'skin')
+    box(p, (0, 2.20, -.10), (.30, .10, .10), 'eye')
+    box(p, (0, 2.20, -.10), (.10, .30, .10), 'eye')
+    quad(p, (.30, .45, .231), X, Y, .50, .70, 'accent')
+
+
+@asset('bed_platform', 'Platform Bed and Side Table')
+def bed_platform(p):
+    box(p, (0, .14, 0), (1.56, .28, 2.10), 'secondary')
+    box(p, (0, .36, .03), (1.46, .18, 1.98), 'skin')
+    box(p, (.05, .50, .30), (1.50, .12, 1.36), 'accent', up=V(.03, 1, 0).normalized())
+    box(p, (-.20, .58, .50), (.70, .10, .50), 'accent')
+    for x in (-.38, .38):
+        box(p, (x, .54, -.76), (.58, .14, .34), 'skin')
+    box(p, (0, .75, -1.02), (1.56, .90, .06), 'primary')
+    box(p, (0, 1.12, -.98), (1.40, .03, .02), 'eye')
+    box(p, (-1.08, .24, -.80), (.46, .48, .40), 'primary')
+    spindle(p, -1.08, -.86, [(.10, .48), (.03, .52), (.03, .80)], 'metal', 5)
+    spindle(p, -1.08, -.86, [(.06, .80), (.13, .96), (.07, 1.00)], 'eye', 6)
+    box(p, (-1.02, .50, -.68), (.18, .04, .12), 'hair')
+    box(p, (0, .14, 1.12), (1.40, .28, .14), 'primary')
+
+
+@asset('bunk_capsule', 'Stacked Capsule Bunk')
+def bunk(p):
+    for x in (-.58, .58):
+        box(p, (x, 1.10, 0), (.06, 2.20, 2.06), 'primary')
+    box(p, (0, 1.10, -1.00), (1.22, 2.20, .06), 'primary')
+    box(p, (0, 2.22, 0), (1.22, .06, 2.06), 'secondary')
+    for y in (.30, 1.36):
+        box(p, (0, y, 0), (1.10, .10, 2.0), 'secondary')
+        box(p, (0, y + .11, .02), (1.04, .12, 1.92), 'skin')
+        box(p, (0, y + .20, .30), (1.06, .08, 1.30), 'accent')
+        box(p, (0, y + .22, -.75), (.60, .10, .30), 'skin')
+        box(p, (0, y + .62, -.95), (.60, .05, .03), 'eye')
+    # The ladder and a pulled curtain mark the open side.
+    for x in (.40, .58):
+        box(p, (x, 1.10, 1.04), (.04, 2.20, .04), 'metal')
+    for y in (.50, .85, 1.20, 1.60, 1.95):
+        box(p, (.49, y, 1.04), (.18, .03, .03), 'metal')
+    box(p, (-.30, 1.60, 1.04), (.50, 1.0, .04), 'hair')
+    box(p, (0, .14, -.02), (1.10, .28, 1.90), 'secondary')
+    box(p, (0, .14, 1.0), (.70, .12, .04), 'eye')
+
+
+@asset('kitchen_unit', 'Galley Kitchen Unit')
+def kitchen(p):
+    box(p, (-.25, .45, 0), (1.50, .90, .60), 'secondary')
+    box(p, (-.25, .92, .01), (1.54, .05, .62), 'skin')
+    for x in (-.75, -.25, .25):
+        quad(p, (x, .45, .301), X, Y, .46, .78, 'primary')
+    box(p, (-.70, .94, .05), (.46, .02, .36), 'metal')
+    box(p, (.12, .955, .02), (.56, .02, .44), 'hair')
+    for x, z in ((-.02, -.08), (.24, .12)):
+        spindle(p, x, z, [(.09, .97), (.09, 1.06)], 'accent', 6)
+    spindle(p, -.40, -.10, [(.08, .945), (.09, 1.10), (.04, 1.16)], 'metal', 6)
+    # Upper cabinets, a lit hood, and a tall fridge at the east end.
+    box(p, (-.25, 1.75, -.12), (1.50, .62, .36), 'primary')
+    box(p, (-.25, 1.40, -.27), (1.50, .40, .06), 'hair')
+    box(p, (.12, 1.40, -.12), (.56, .10, .34), 'metal')
+    box(p, (.12, 1.34, -.04), (.40, .02, .10), 'eye')
+    box(p, (.80, 1.0, 0), (.60, 2.0, .60), 'skin')
+    box(p, (.80, 1.30, .31), (.50, .02, .02), 'metal')
+    box(p, (.60, 1.0, .31), (.03, .50, .03), 'metal')
+    box(p, (.80, 1.86, .31), (.22, .08, .02), 'eye')
+
+
+@asset('sofa_nook', 'Sofa, Rug, and Low Table')
+def sofa(p):
+    box(p, (0, .01, .20), (2.20, .02, 1.50), 'hair')
+    box(p, (0, .22, -.30), (1.90, .30, .70), 'accent')
+    box(p, (0, .55, -.58), (1.90, .50, .18), 'accent', up=V(0, 1, -.15).normalized())
+    for x in (-.98, .98):
+        box(p, (x, .34, -.30), (.18, .48, .74), 'accent')
+    for x in (-.45, .45):
+        box(p, (x, .43, -.25), (.82, .12, .58), 'skin')
+    box(p, (-.55, .62, -.40), (.30, .30, .10), 'eye', up=V(0, 1, -.3).normalized())
+    box(p, (0, .34, .55), (.90, .05, .50), 'primary')
+    for x in (-.38, .38):
+        box(p, (x, .16, .55), (.06, .32, .42), 'metal')
+    spindle(p, -.20, .50, [(.04, .37), (.04, .46)], 'eye', 6)
+    box(p, (.20, .38, .60), (.30, .04, .20), 'skin')
+    # An arc lamp leans over the sofa end.
+    spindle(p, 1.05, .45, [(.16, 0), (.03, .05), (.03, .10)], 'metal', 6)
+    p.tube([V(1.05, .10, .45), V(1.05, 1.40, .40), V(.90, 1.80, .10), V(.60, 1.75, -.10)],
+           [.025] * 4, 4, 'metal', up=Z)
+    spindle(p, .60, -.10, [(.04, 1.75), (.14, 1.62), (.12, 1.60)], 'eye', 6)
+
+
+@asset('desk_rig', 'Home Terminal Desk')
+def desk_rig(p):
+    box(p, (0, .74, -.15), (1.40, .05, .64), 'skin')
+    for x in (-.66, .66):
+        box(p, (x, .36, -.15), (.05, .72, .60), 'metal')
+    for x, yaw in ((-.32, .25), (.32, -.25)):
+        right = V(cos(yaw), 0, sin(yaw))
+        box(p, (x, 1.08, -.36), (.58, .36, .04), 'primary', right=right)
+        box(p, (x, 1.08, -.335), (.52, .30, .02), 'eye', right=right)
+    rod(p, (0, .77, -.42), (0, .90, -.42), .03, 'metal', 4)
+    box(p, (0, .78, -.02), (.50, .02, .16), 'metal')
+    box(p, (.55, .25, -.22), (.22, .46, .46), 'secondary')
+    box(p, (.55, .25, .01), (.03, .40, .02), 'accent')
+    # The gaming chair turns toward the desk.
+    spindle(p, 0, .42, [(.30, 0), (.04, .06), (.04, .42)], 'metal', 5)
+    box(p, (0, .46, .42), (.52, .10, .50), 'accent')
+    box(p, (0, .90, .66), (.48, .80, .10), 'accent', up=V(0, 1, .18).normalized())
+    box(p, (0, .92, .71), (.20, .50, .02), 'secondary', up=V(0, 1, .18).normalized())
+
+
+@asset('screen_wall', 'Control Screen Wall')
+def screen_wall(p):
+    box(p, (0, 1.10, 0), (2.80, 1.70, .10), 'secondary')
+    box(p, (0, .14, .02), (2.80, .28, .14), 'metal')
+    for row, y in enumerate((.70, 1.26)):
+        for i, x in enumerate((-.92, 0, .92)):
+            quad(p, (x, y, .051), X, Y, .84, .50, 'hair' if (i + row) % 2 else 'eye')
+            for k in range(2):
+                quad(p, (x - .18 + .28 * k, y - .10 + .14 * k, .053), X, Y, .28, .06, 'accent')
+    # A map pane with route marks fills the top band.
+    quad(p, (0, 1.78, .051), X, Y, 2.60, .24, 'hair')
+    for x in (-.95, -.25, .45, 1.05):
+        quad(p, (x, 1.78, .053), X, Y, .16, .10, 'eye')
+
+
+@asset('server_rack', 'Twin Server Racks')
+def server_rack(p):
+    for x in (-.31, .31):
+        box(p, (x, 1.05, 0), (.58, 2.10, .80), 'secondary')
+        quad(p, (x, 1.05, .401), X, Y, .50, 1.96, 'hair')
+        for i in range(6):
+            y = .30 + i * .30
+            quad(p, (x - .10, y, .403), X, Y, .24, .03, 'eye' if (i + int(x > 0)) % 3 else 'accent')
+            quad(p, (x + .16, y, .403), X, Y, .04, .04, 'accent')
+    for x in (-.45, -.20, .20):
+        p.tube([V(x, 2.10, -.20), V(x, 2.34, -.22), V(x + .05, 2.48, -.34)], [.03] * 3, 4, 'hair', up=Z)
+
+
+@asset('plant_cluster', 'Potted Plant Cluster')
+def plants(p):
+    for x, z, r, h in ((-.32, .02, .20, .42), (.18, -.08, .16, .34), (.38, .16, .12, .26)):
+        spindle(p, x, z, [(r * .8, 0), (r, h), (r * 1.08, h + .03)], 'primary', 6)
+        spindle(p, x, z, [(r * .96, h + .01), (r * .96, h + .02)], 'secondary', 6)
+    for x, z, leaves, size in ((-.32, .02, 5, .70), (.18, -.08, 4, .50), (.38, .16, 3, .32)):
+        for i in range(leaves):
+            a = 2 * pi * i / leaves + x
+            tip = V(x + cos(a) * size * .45, .40 + size, z + sin(a) * size * .45)
+            p.tube([V(x, .40, z), V(x + cos(a) * size * .18, .40 + size * .7, z + sin(a) * size * .18), tip],
+                   [.05, .07, .01], 4, 'accent', up=Y)
+
+
+@asset('neon_wall_sign', 'Neon Bowl Wall Sign')
+def neon_sign(p):
+    box(p, (0, .50, -.02), (1.40, 1.0, .04), 'secondary')
+    for x in (-.66, .66):
+        box(p, (x, .50, .01), (.04, .96, .04), 'metal')
+    # A tilted bowl, two chopsticks, and a lit underline.
+    arc = [(-.40, .52), (-.30, .34), (-.10, .24), (.10, .24), (.30, .34), (.40, .52)]
+    for (x0, y0), (x1, y1) in zip(arc, arc[1:]):
+        rod(p, (x0, y0, .04), (x1, y1, .04), .025, 'eye', 4)
+    rod(p, (-.42, .52, .04), (.42, .52, .04), .025, 'eye', 4)
+    rod(p, (.06, .58, .04), (.40, .88, .04), .02, 'accent', 4)
+    rod(p, (.16, .56, .04), (.52, .82, .04), .02, 'accent', 4)
+    for x in (-.20, -.04, .12):
+        rod(p, (x, .58, .04), (x + .04, .78, .04), .018, 'hair', 4)
+    rod(p, (-.50, .12, .04), (.50, .12, .04), .02, 'accent', 4)
+
+
+# ---- Street grime --------------------------------------------------------------------
+
+@asset('poster_wall', 'Layered Poster Wall')
+def posters(p):
+    sheets = ((-.62, 1.55, .70, .96, 'skin'), (.12, 1.70, .62, .82, 'accent'), (.70, 1.30, .56, .74, 'eye'),
+              (-.40, .62, .84, .58, 'hair'), (.42, .55, .66, .62, 'primary'), (-.02, 1.08, .40, .52, 'skin'))
+    for i, (x, y, w, h, role) in enumerate(sheets):
+        quad(p, (x, y, .004 * i), X, Y, w, h, role, ao=.04 * (i % 2))
+        quad(p, (x, y + h * .30, .004 * i + .002), X, Y, w * .70, h * .12, 'secondary' if role != 'secondary' else 'eye')
+    # A curled corner, a peeled strip, and two sprayed tags sit on top.
+    p.slab([V(.98, 1.62, .03), V(.98, 1.38, .03), V(.80, 1.62, .03)], .02, 'skin', normal=Z, back=True)
+    p.slab([V(-.97, .40, .03), V(-.80, .40, .03), V(-.97, .62, .03)], .02, 'hair', normal=Z, back=True)
+    tag = [(-.90, .95), (-.70, 1.18), (-.52, .92), (-.32, 1.20), (-.14, .96), (.06, 1.16)]
+    p.tube([V(x, y, .05) for x, y in tag], [.025] * len(tag), 4, 'eye', up=Z)
+    loop = [(.30, .20), (.55, .40), (.82, .22), (.95, .45)]
+    p.tube([V(x, y, .05) for x, y in loop], [.03] * len(loop), 4, 'accent', up=Z)
+
+
+@asset('graffiti_shutter', 'Tagged Roller Shutter')
+def shutter(p):
+    box(p, (0, 1.15, 0), (3.40, 2.30, .06), 'secondary')
+    box(p, (0, 2.46, .04), (3.60, .32, .30), 'metal')
+    for x in (-1.75, 1.75):
+        box(p, (x, 1.15, .02), (.10, 2.30, .12), 'metal')
+    for i in range(9):
+        quad(p, (0, .14 + i * .25, .031), X, Y, 3.40, .03, 'metal')
+    # Two bubble letters and a sprayed crown read across the slats.
+    for x, w in ((-.95, .80), (-.10, .70)):
+        p.plate(V(x, 1.15, .032), Z, Y, w + .12, 1.02, .01, 'eye', corner=.18, shrink=.96)
+        p.plate(V(x, 1.15, .045), Z, Y, w, .90, .012, 'accent', corner=.16, shrink=.92)
+    crown = [(.55, .90), (.70, 1.55), (.90, 1.10), (1.10, 1.62), (1.30, 1.08), (1.48, 1.52), (1.55, .90)]
+    p.tube([V(x, y, .06) for x, y in crown], [.035] * len(crown), 4, 'hair', up=Z)
+    rod(p, (.50, .80, .06), (1.60, .80, .06), .03, 'hair', 4)
+    box(p, (0, .10, .07), (.12, .14, .06), 'accent')
+
+
+@asset('trash_pile', 'Bagged Trash Heap')
+def trash(p):
+    bags = ((-.70, .10, .28, 'hair'), (-.30, .28, .32, 'secondary'), (.05, -.05, .26, 'hair'),
+            (-.55, -.32, .24, 'primary'), (.40, .30, .22, 'secondary'))
+    for x, z, r, role in bags:
+        spindle(p, x, z, [(.06, 0), (r * .95, r * .35), (r, r * 1.05), (r * .50, r * 1.70), (.05, r * 1.95)], role, 5)
+    box(p, (.30, .17, -.25), (.50, .34, .40), 'skin', right=V(cos(.3), 0, sin(.3)))
+    box(p, (.36, .48, -.22), (.36, .28, .32), 'skin', right=V(cos(-.4), 0, sin(-.4)))
+    # A wheeled bin stands at the end with its lid propped open.
+    box(p, (.86, .46, .02), (.64, .92, .62), 'primary', taper=(1.06, 1.06))
+    box(p, (.86, .99, -.06), (.68, .06, .66), 'accent', up=V(0, 1, .45).normalized())
+    for x, z, a in ((-.05, .52, 0), (.52, .48, 1.2), (-.92, -.40, .6)):
+        rod(p, (x, .04, z), (x + .14 * cos(a), .04, z + .14 * sin(a)), .035, 'metal', 5)
+
+
+@asset('junk_pile', 'Scrap Junk Heap')
+def junk(p):
+    for x, z, y in ((-.62, .20, 0), (-.62, .20, .22), (.10, .38, 0)):
+        spindle(p, x, z, [(.20, y), (.33, y + .02), (.33, y + .20), (.20, y + .22)], 'secondary', 8)
+        spindle(p, x, z, [(.14, y + .03), (.14, y + .19)], 'metal', 6)
+    box(p, (.55, .42, -.30), (.80, .56, .08), 'secondary', up=V(0, 1, -.35).normalized())
+    box(p, (.55, .42, -.25), (.70, .46, .02), 'hair', up=V(0, 1, -.35).normalized())
+    rod(p, (.30, .30, -.21), (.75, .58, -.20), .012, 'eye', 4)
+    for x0, z0, x1, z1, y in ((-.95, -.45, .40, -.10, .06), (-.80, -.30, .20, .30, .14), (-.40, -.55, .95, -.62, .05)):
+        rod(p, (x0, y, z0), (x1, y + .04, z1), .05, 'metal', 6)
+    box(p, (-.20, .55, -.40), (.90, .06, 1.0), 'primary', up=V(.55, 1, 0).normalized())
+    box(p, (.85, .22, .32), (.44, .44, .44), 'skin')
+    box(p, (.85, .45, .32), (.30, .02, .30), 'accent')
+
+
+@asset('tarp_canopy', 'Patched Tarp Canopy')
+def tarp(p):
+    poles = ((-1.90, -1.40, 2.80), (1.90, -1.40, 2.80), (-1.90, 1.40, 2.45), (1.90, 1.40, 2.45))
+    for x, z, h in poles:
+        rod(p, (x, 0, z), (x, h + .05, z), .045, 'metal', 5)
+        spindle(p, x, z, [(.16, 0), (.16, .08)], 'secondary', 6)
+    rows = []
+    for j in range(3):
+        t = j / 2
+        z = -1.40 + 2.80 * t
+        edge_y = 2.85 + (2.50 - 2.85) * t
+        sag = .18 if j == 1 else 0
+        rows.append([V(-1.95 + 3.90 * i / 4, edge_y - sag - .16 * sin(pi * i / 4), z) for i in range(5)])
+    p.loft(rows, 'primary', closed=False, two_sided=True, thickness=.006)
+    # A patch and a bulb string hang under the front edge.
+    p.loft([[V(.30, 2.62, .10), V(1.05, 2.58, .10)], [V(.30, 2.52, .75), V(1.05, 2.48, .75)]],
+           'accent', closed=False, two_sided=True, thickness=.006)
+    for i in range(5):
+        x = -1.6 + .8 * i
+        box(p, (x, 2.30 - .06 * sin(pi * i / 4), 1.38), (.08, .10, .08), 'eye')
+    rod(p, (-1.90, 2.36, 1.38), (1.90, 2.36, 1.38), .01, 'metal', 4)
+
+
+@asset('cable_span', 'Overhead Cable Span')
+def cable_span(p):
+    half = 3.30
+    for x in (-half, half):
+        box(p, (x, 1.42, 0), (.04, .30, .80), 'metal')
+        rod(p, (x, 1.42, -.30), (x * .97, 1.42, -.30), .03, 'metal', 4)
+    cables = ((-.30, 1.48, .42, 'hair'), (-.10, 1.40, .55, 'secondary'), (.10, 1.50, .30, 'primary'),
+              (.30, 1.36, .48, 'hair'))
+    for z, y, sag, role in cables:
+        points = [V(-half + 2 * half * i / 6, y - sag * sin(pi * i / 6), z) for i in range(7)]
+        p.tube(points, [.022] * 7, 4, role, up=Z)
+    # Lanterns and a small sign hang from the low cable.
+    for x, role in ((-1.65, 'accent'), (0, 'eye'), (1.65, 'accent')):
+        y = 1.40 - .55 * sin(pi * (x + half) / (2 * half))
+        rod(p, (x, y, -.10), (x, y - .26, -.10), .008, 'metal', 4)
+        spindle(p, x, -.10, [(.05, y - .26), (.14, y - .40), (.13, y - .58), (.05, y - .70)], role, 6)
+    box(p, (.85, .20, -.10), (.50, .40, .04), 'accent')
+    box(p, (.85, .20, -.07), (.36, .10, .02), 'eye')
+    rod(p, (.85, .40, -.10), (.85, .86, -.10), .008, 'metal', 4)
+
+
+@asset('holo_landmark', 'Koi Hologram Landmark')
+def holo(p):
+    spindle(p, 0, 0, [(1.20, 0), (1.20, .40), (1.0, .50), (1.0, .90), (1.10, 1.0)], 'secondary', 8)
+    spindle(p, 0, 0, [(1.21, .28), (1.21, .34)], 'eye', 8)
+    spindle(p, 0, 0, [(.55, 1.0), (.32, 1.20), (.06, 1.26)], 'metal', 8)
+    rod(p, (0, 1.20, 0), (0, 7.40, 0), .05, 'eye', 6)
+    # Two rings tilt around the beam. Two koi chase each other between them.
+    for tilt, y0, r in ((.22, 3.0, 2.0), (-.18, 6.2, 1.5)):
+        ring = [V(r * cos(2 * pi * i / 10), y0 + r * tilt * sin(2 * pi * i / 10), r * sin(2 * pi * i / 10))
+                for i in range(11)]
+        p.tube(ring, [.05] * 11, 3, 'eye', up=Y)
+    for start, y0, role in ((0.0, 4.0, 'eye'), (pi, 5.0, 'hair')):
+        body = []
+        for i in range(6):
+            a = start + i * .34
+            body.append(V(1.35 * cos(a), y0 + .40 * sin(i * .9), 1.35 * sin(a)))
+        p.tube(body, [.12, .32, .36, .28, .16, .05], 5, role, up=Y)
+        tail = body[-1]
+        tangent = (body[-1] - body[-2]).normalized()
+        radial = V(tail.x, 0, tail.z).normalized()
+        p.slab([tail, tail + tangent * .55 + Y * .40, tail + tangent * .55 - Y * .40], .03, 'accent',
+               normal=radial, shrink=.9, back=True)
+        fin = body[2]
+        p.slab([fin, fin - tangent * .40 + Y * .38, fin + tangent * .10 + Y * .10], .03, 'accent',
+               normal=radial, shrink=.9, back=True)
+
+
+@asset('billboard_wide', 'Roof Scaffold Billboard')
+def billboard_wide(p):
+    for x in (-2.20, 2.20):
+        for z in (-.40, .40):
+            box(p, (x, .80, z), (.12, 1.60, .12), 'metal')
+        rod(p, (x, .10, -.40), (x, 1.55, .40), .035, 'metal', 4)
+    box(p, (0, 1.60, .55), (6.0, .06, .60), 'metal')
+    box(p, (0, 3.20, 0), (6.20, 3.20, .30), 'secondary')
+    quad(p, (0, 3.20, .151), X, Y, 5.90, 2.90, 'hair')
+    # The ad shows a steaming bowl, a lit tagline, and a price block.
+    p.plate(V(-1.40, 3.20, .152), Z, Y, 2.40, 2.40, .02, 'primary', corner=1.0, shrink=.96)
+    arc = [(-2.40, 3.30), (-2.15, 2.70), (-1.40, 2.42), (-.65, 2.70), (-.40, 3.30)]
+    p.tube([V(x, y, .19) for x, y in arc], [.06] * 5, 4, 'eye', up=Z)
+    rod(p, (-2.50, 3.30, .19), (-.30, 3.30, .19), .06, 'eye', 4)
+    for x in (-1.80, -1.40, -1.00):
+        p.tube([V(x, 3.45, .19), V(x + .14, 3.75, .19), V(x - .06, 4.10, .19)], [.04] * 3, 4, 'skin', up=Z)
+    for y, w in ((3.95, 2.20), (3.45, 1.70), (2.95, 2.00)):
+        quad(p, (1.45, y, .154), X, Y, w, .26, 'accent')
+    quad(p, (2.10, 2.30, .156), X, Y, .90, .50, 'eye')
+    for x in (-2.0, 0, 2.0):
+        box(p, (x, 1.70, .80), (.20, .12, .14), 'eye', up=V(0, 1, -.6).normalized())
+
+
+@asset('billboard_tower', 'Vertical Glyph Billboard')
+def billboard_tower(p):
+    for y in (.60, 3.50, 6.40):
+        box(p, (0, y, -.18), (.90, .14, .16), 'metal')
+    box(p, (0, 3.50, .05), (1.40, 7.0, .30), 'secondary')
+    quad(p, (0, 3.50, .201), X, Y, 1.24, 6.80, 'hair')
+    box(p, (0, 7.06, .05), (1.50, .12, .36), 'accent')
+    for x in (-.72, .72):
+        box(p, (x, 3.50, .18), (.04, 6.90, .04), 'eye')
+    # Six stacked glyphs alternate in two colours.
+    for i in range(6):
+        y = .75 + i * 1.10
+        role = 'eye' if i % 2 else 'accent'
+        quad(p, (0, y + .30, .203), X, Y, .80, .12, role)
+        quad(p, (-.18 + .36 * (i % 2), y, .203), X, Y, .12, .70, role)
+        quad(p, (0, y - .22, .203), X, Y, .56 if i % 3 else .80, .12, role)
+
+
+@asset('puddle_set', 'Rain Puddle Set')
+def puddles(p):
+    for cx, cz, rx, rz, seed in ((-.90, -.40, .70, .45, 0), (.60, .30, .85, .50, 1),
+                                 (-.20, .70, .40, .28, 2), (1.10, -.60, .35, .25, 3)):
+        outline = []
+        for i in range(7):
+            a = 2 * pi * i / 7
+            wobble = 1 + .16 * sin(3 * a + seed * 1.7)
+            outline.append(V(cx + rx * wobble * cos(a), 0, cz - rz * wobble * sin(a)))
+        p.slab(outline, .006, 'hair', normal=Y, shrink=.97)
+        quad(p, (cx - rx * .20, .0065, cz), X, -Z, rx * .70, .04, 'eye')
+
+
+@asset('market_stall', 'Produce Market Stall')
+def stall(p):
+    box(p, (0, .40, .20), (2.0, .80, .80), 'secondary')
+    box(p, (0, .82, .22), (2.06, .04, .86), 'skin')
+    for i, x in enumerate((-.62, 0, .62)):
+        box(p, (x, .94, .30), (.56, .20, .50), 'primary', up=V(0, 1, .25).normalized())
+        for k in range(3):
+            spindle(p, x - .16 + .16 * k, .32 - .08 * k,
+                    [(.04, 1.0), (.09, 1.05), (.04, 1.12)], GOODS[(i + k) % 3], 5)
+    for x in (-.95, .95):
+        rod(p, (x, 0, -.55), (x, 2.35, -.55), .035, 'metal', 4)
+    box(p, (0, 2.30, .02), (2.30, .05, 1.30), 'accent', up=V(0, 1, .30).normalized())
+    box(p, (0, 2.00, -.50), (1.20, .26, .04), 'eye')
+    rod(p, (.50, 2.15, .30), (.50, 1.55, .30), .008, 'metal', 4)
+    spindle(p, .50, .30, [(.03, 1.36), (.12, 1.42), (.10, 1.55)], 'metal', 6)
+    spindle(p, -.50, .40, [(.05, 1.80), (.10, 1.92), (.03, 2.08)], 'eye', 6)
+
+
+@asset('bench_planter', 'Planter with Twin Benches')
+def bench_planter(p):
+    box(p, (0, .28, 0), (2.40, .56, .66), 'primary')
+    box(p, (0, .57, 0), (2.44, .04, .70), 'skin')
+    quad(p, (0, .58, 0), X, -Z, 2.20, .50, 'secondary')
+    rod(p, (0, .58, 0), (0, 1.60, 0), .07, 'secondary', 5)
+    spindle(p, 0, 0, [(.10, 1.40), (.70, 1.80), (.74, 2.30), (.40, 2.70), (.06, 2.80)], 'accent', 7)
+    for x in (-.80, .80):
+        spindle(p, x, 0, [(.10, .58), (.26, .74), (.05, .90)], 'accent', 5)
+    for side in (-1, 1):
+        box(p, (0, .44, side * .55), (2.20, .06, .34), 'skin')
+        for x in (-.90, .90):
+            box(p, (x, .21, side * .55), (.08, .42, .28), 'metal')
+        quad(p, (0, .40, side * .72), (side, 0, 0), Y, 2.0, .03, 'eye')
+
+
+@asset('court_parapet', 'Court Edge Parapet Bench')
+def parapet(p):
+    box(p, (0, .45, .20), (4.0, .90, .30), 'primary')
+    box(p, (0, .93, .20), (4.06, .06, .40), 'skin')
+    for x in (-1.50, -.50, .50, 1.50):
+        spindle(p, x, .20, [(.10, .96), (.18, 1.10), (.06, 1.24)], 'accent', 5)
+    # A tag runs along the outer face. The bench faces the court.
+    tag = [(-1.70, .30), (-1.40, .70), (-1.10, .35), (-.80, .72), (-.50, .38)]
+    p.tube([V(x, y, .36) for x, y in tag], [.03] * len(tag), 4, 'eye', up=Z)
+    box(p, (-.30, .45, -.20), (3.20, .08, .40), 'secondary')
+    for x in (-1.60, -.30, 1.0):
+        box(p, (x, .21, -.20), (.08, .42, .36), 'metal')
+    quad(p, (-.30, .38, -.401), -X, Y, 3.0, .03, 'eye')
+    box(p, (1.62, .55, -.10), (.56, 1.10, .20), 'secondary')
+    box(p, (1.62, .82, -.205), (.40, .30, .02), 'eye')
+
+
+# ---- Vehicles ------------------------------------------------------------------------
+
+def hover_pads(p, half_x, half_z, radius=.20):
+    for x in (-half_x, half_x):
+        for z in (-half_z, half_z):
+            spindle(p, x, z, [(radius * .7, 0), (radius, .08)], 'eye', 6)
+
+
+def hover_coupe(p, length, width, cabin_height, cabin_shift):
+    """A low wedge hull on four glowing pads. The nose points to +Z."""
+    hover_pads(p, width * .32, length * .32)
+    box(p, (0, .32, 0), (width, .40, length), 'primary', taper=(.94, .96), bevel=.05, corner=.14)
+    box(p, (0, .14, 0), (width * .80, .12, length * .86), 'secondary')
+    rings = []
+    for y, scale, z in ((.52, 1.0, cabin_shift), (.52 + cabin_height, .66, cabin_shift - .15)):
+        w, d = width * .78 * scale, length * .46 * scale
+        rings.append([V(sx * w / 2, y, z + sz * d / 2) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    p.loft(rings, 'hair', cap_end=True)
+    for side in (-1, 1):
+        box(p, (side * width * .51, .36, -length * .05), (.06, .10, length * .70), 'secondary')
+    box(p, (0, .40, length / 2 - .02), (width * .70, .06, .04), 'eye')
+    box(p, (0, .42, -length / 2 + .02), (width * .84, .08, .04), 'accent')
+
+
+@asset('hover_sedan', 'Low Hover Sedan')
+def sedan(p):
+    hover_coupe(p, 4.20, 1.80, .46, -.20)
+    box(p, (0, .58, -1.85), (1.40, .06, .30), 'secondary', up=V(0, 1, -.3).normalized())
+
+
+@asset('hover_taxi', 'Hover Cab with Roof Light')
+def taxi(p):
+    hover_coupe(p, 3.80, 1.76, .62, -.10)
+    for side in (-1, 1):
+        quad(p, (side * .89, .38, 0), (0, 0, -side), Y, 2.80, .10, 'accent')
+    box(p, (0, 1.18, -.20), (.70, .10, .40), 'metal')
+    box(p, (0, 1.30, -.20), (.60, .16, .30), 'eye')
+    box(p, (0, 1.30, -.04), (.36, .08, .02), 'accent')
+
+
+@asset('hover_van', 'Boxy Hover Courier Van')
+def van(p):
+    hover_pads(p, .70, 1.50, .24)
+    box(p, (0, .18, 0), (1.80, .20, 4.40), 'secondary')
+    box(p, (0, 1.12, -.30), (2.0, 1.70, 3.80), 'primary', corner=.10)
+    box(p, (0, .86, 1.85), (1.96, 1.18, .80), 'primary', taper=(1.0, .70), corner=.10)
+    box(p, (0, 1.42, 1.62), (1.80, .56, .06), 'hair', up=V(0, 1, .7).normalized())
+    for side in (-1, 1):
+        quad(p, (side * 1.001, 1.38, 1.30), (0, 0, -side), Y, .60, .40, 'hair')
+        quad(p, (side * 1.001, 1.10, -.60), (0, 0, -side), Y, 1.80, .70, 'accent')
+        quad(p, (side * 1.002, 1.10, -.60), (0, 0, -side), Y, .90, .14, 'eye')
+        quad(p, (side * 1.001, .98, .45), (0, 0, -side), Y, .03, 1.30, 'secondary')
+    for x in (-.70, .70):
+        box(p, (x, 2.02, -.30), (.06, .06, 3.40), 'metal')
+    for z in (-1.40, -.30, .80):
+        box(p, (0, 2.06, z), (1.50, .04, .06), 'metal')
+    box(p, (0, .80, 2.26), (1.50, .08, .04), 'eye')
+    box(p, (0, 1.40, -2.21), (1.60, .10, .04), 'accent')
+    quad(p, (0, 1.10, -2.201), -X, Y, 1.70, 1.30, 'secondary')
+
+
+@asset('food_truck', 'Hover Noodle Truck')
+def food_truck(p):
+    for z in (-1.50, 1.40):
+        spindle(p, 0, z, [(.70, 0), (.80, .14)], 'metal', 8)
+        spindle(p, 0, z, [(.81, .06), (.81, .10)], 'eye', 8)
+    box(p, (0, .30, 0), (2.30, .30, 5.0), 'secondary')
+    # The cab sits at +Z. The serving hatch opens on the +X side.
+    box(p, (0, 1.30, 2.0), (2.24, 1.70, 1.0), 'primary', taper=(1.0, .76), corner=.12)
+    box(p, (0, 1.62, 2.43), (1.90, .66, .06), 'hair', up=V(0, 1, .55).normalized())
+    box(p, (-1.10, 1.55, -.50), (.10, 2.20, 3.80), 'primary')
+    box(p, (1.10, .85, -.50), (.10, .80, 3.80), 'primary')
+    box(p, (1.10, 2.45, -.50), (.10, .40, 3.80), 'primary')
+    for z in (-2.30, 1.30):
+        box(p, (1.10, 1.65, z), (.10, .80, .20), 'primary')
+    box(p, (0, 1.55, -2.35), (2.30, 2.20, .10), 'primary')
+    box(p, (0, 2.70, -.50), (2.36, .10, 3.90), 'skin')
+    box(p, (1.25, 1.27, -.50), (.36, .05, 3.40), 'skin')
+    box(p, (1.85, 2.78, -.50), (.06, .10, 3.60), 'accent')
+    p.loft([[V(1.15, 2.64, -2.30), V(1.15, 2.64, 1.30)], [V(1.85, 2.80, -2.30), V(1.85, 2.80, 1.30)]],
+           'accent', closed=False, two_sided=True, thickness=.01)
+    # Inside: a back panel, a griddle, steam pots, and two menu screens.
+    box(p, (-.95, 1.75, -.50), (.04, 1.0, 3.40), 'hair')
+    box(p, (-.60, .95, -1.0), (.70, .60, 2.0), 'metal')
+    for z in (-1.60, -.90):
+        spindle(p, -.60, z, [(.20, 1.25), (.20, 1.55)], 'skin', 6)
+    for z in (-1.30, .30):
+        box(p, (-.90, 2.05, z), (.06, .40, .90), 'eye')
+    box(p, (0, 3.05, -.50), (.20, .60, 2.40), 'secondary')
+    for side in (-1, 1):
+        quad(p, (side * .101, 3.05, -.50), (0, 0, -side), Y, 2.20, .46, 'eye')
+        quad(p, (side * .102, 3.05, -1.10), (0, 0, -side), Y, .50, .30, 'accent')
+    box(p, (0, .70, 2.51), (1.70, .08, .04), 'eye')
+
+
+@asset('delivery_drone', 'Parcel Delivery Drone')
+def drone(p):
+    box(p, (0, .64, 0), (.50, .18, .56), 'secondary', corner=.08)
+    box(p, (0, .54, .20), (.20, .04, .10), 'eye')
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            tip = (sx * .46, .70, sz * .46)
+            rod(p, (sx * .16, .66, sz * .16), tip, .025, 'metal', 4)
+            spindle(p, tip[0], tip[2], [(.05, .66), (.05, .74)], 'metal', 5)
+            spindle(p, tip[0], tip[2], [(.24, .75), (.24, .77)], 'hair', 6)
+    for x in (-.12, .12):
+        rod(p, (x, .55, 0), (x, .44, 0), .012, 'metal', 4)
+    box(p, (0, .22, 0), (.38, .44, .38), 'accent')
+    box(p, (0, .30, .195), (.20, .06, .02), 'skin')
+
+
+# ---- Transit ---------------------------------------------------------------------------
+
+@asset('transit_platform', 'Tram Stop Platform')
+def platform(p):
+    box(p, (0, .20, .15), (8.0, .40, 2.70), 'secondary')
+    box(p, (0, .10, -1.35), (8.0, .20, .30), 'secondary')
+    quad(p, (0, .402, 1.36), X, -Z, 8.0, .18, 'accent')
+    quad(p, (0, .402, 1.12), X, -Z, 8.0, .08, 'eye')
+    quad(p, (0, .202, -1.36), X, -Z, 8.0, .06, 'accent')
+    for x in (-3.0, 0, 3.0):
+        box(p, (x, 1.75, -.80), (.14, 2.70, .14), 'metal')
+        rod(p, (x, 2.90, -.80), (x, 3.05, .60), .05, 'metal', 4)
+    box(p, (0, 3.17, .10), (8.20, .14, 2.60), 'primary')
+    box(p, (0, 3.10, 1.38), (8.0, .04, .06), 'eye')
+    for x in (-2.0, 2.0):
+        quad(p, (x, 3.099, .10), X, Z, 1.6, .30, 'eye')
+    # Benches, a name board, and two ticket readers line the back.
+    # The gap between the benches is the walk lane, at X = +0.10 to +1.10.
+    for x in (-1.60, 1.90):
+        box(p, (x, .84, -.90), (1.60, .08, .42), 'accent')
+        box(p, (x, .62, -.90), (1.40, .36, .30), 'metal')
+    box(p, (0, 2.68, -.80), (2.20, .40, .08), 'secondary')
+    box(p, (0, 2.68, -.75), (1.90, .24, .02), 'eye')
+    for x in (-3.60, 3.60):
+        box(p, (x, .95, -.95), (.30, 1.10, .30), 'primary')
+        box(p, (x, 1.35, -.79), (.20, .14, .02), 'eye')
+        box(p, (x, .90, .10), (.06, 1.0, 2.20), 'metal')
+
+
+@asset('tram_track', 'Embedded Tram Track')
+def track(p):
+    box(p, (0, .03, 0), (4.0, .06, 2.80), 'secondary')
+    for z in (-.72, .72):
+        box(p, (0, .07, z), (4.0, .02, .08), 'metal')
+    for i in range(8):
+        quad(p, (-1.75 + .50 * i, .061, 0), X, -Z, .22, 1.90, 'hair')
+    for z in (-1.36, 1.36):
+        quad(p, (0, .062, z), X, -Z, 4.0, .06, 'skin')
+
+
+@asset('tram_car', 'Floodline Tram Car')
+def tram(p):
+    for x in (-2.60, 2.60):
+        box(p, (x, .05, 0), (1.80, .10, 1.90), 'secondary')
+    box(p, (0, .22, 0), (8.40, .24, 2.50), 'secondary')
+    # The -Z side is closed. The +Z side has two door openings.
+    side_bands = (('primary', .72, .76), ('primary', 2.46, .36))
+    for role, y, h in side_bands:
+        box(p, (0, y, -1.20), (8.0, h, .10), role)
+    box(p, (0, 1.69, -1.20), (8.0, 1.18, .04), 'hair', cap_start=False, cap_end=False)
+    for x in (-2.70, -.90, .90, 2.70):
+        box(p, (x, 1.69, -1.20), (.12, 1.18, .12), 'primary')
+    box(p, (0, 2.46, 1.20), (8.0, .36, .10), 'primary')
+    for x0, x1 in ((-4.0, -2.40), (-1.20, 1.20), (2.40, 4.0)):
+        box(p, ((x0 + x1) / 2, .72, 1.20), (x1 - x0, .76, .10), 'primary')
+        box(p, ((x0 + x1) / 2, 1.69, 1.20), (x1 - x0, 1.18, .04), 'hair', cap_start=False, cap_end=False)
+    for x in (-1.80, 1.80):
+        box(p, (x, 2.25, 1.22), (1.28, .06, .14), 'eye')
+    for sx in (-1, 1):
+        box(p, (sx * 4.0, 1.49, 0), (.40, 2.30, 2.50), 'primary', corner=.30)
+        quad(p, (sx * 4.201, 1.75, 0), (0, 0, -sx), Y, 1.70, .90, 'hair')
+        quad(p, (sx * 4.202, .75, 0), (0, 0, -sx), Y, 1.40, .10, 'eye' if sx > 0 else 'accent')
+    box(p, (0, 2.74, 0), (8.40, .20, 2.50), 'skin', corner=.12)
+    for x in (-1.80, 1.80):
+        box(p, (x, 2.96, 0), (1.60, .24, 1.40), 'metal')
+    for z in (-1.27, 1.27):
+        box(p, (0, 2.60, z), (8.0, .05, .04), 'eye')
+    quad(p, (0, 2.639, 0), X, Z, 7.20, .30, 'eye')
+    # Seats face the aisle. Grab rails run under the ceiling.
+    for x in (-2.80, -.90, .90, 2.80):
+        box(p, (x, .58, -.88), (1.50, .48, .44), 'accent')
+        box(p, (x, 1.02, -1.08), (1.50, .44, .06), 'accent')
+    box(p, (0, .58, .88), (2.0, .48, .44), 'accent')
+    for z in (-.55, .55):
+        box(p, (0, 2.30, z), (7.40, .04, .04), 'metal')

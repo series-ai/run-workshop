@@ -16,9 +16,9 @@ foundation, stacked at Y = 5.6, with no part in front of Z = +0.78.
 Wall signs have a flat back at Z = 0. Hanging signs hang from Y = 0.62.
 """
 
-from polykit import V
+from polykit import V, X, Z
 from props_cyber_district import box, inset, rod, spindle
-from props_environment_cyberpunk import guard
+from props_environment_cyberpunk import guard, window_grid
 
 
 ENVIRONMENT_PROPS = []
@@ -466,39 +466,46 @@ def cantilever(p):
 
 @asset('skyline_far', 'Far Arcology Silhouette')
 def far_ridge(p):
-    # Seven slab towers share one ridge. Few lit bands keep the layer quiet.
-    towers = ((-7.5, 3.0, 12.0, 3.2), (-4.6, 2.6, 16.5, 3.6), (-1.8, 3.2, 14.0, 4.0),
-              (1.4, 2.4, 18.5, 3.0), (4.0, 3.0, 15.0, 3.8), (6.8, 2.6, 11.0, 3.0))
-    for x, w, h, d in towers:
+    # Six slab towers share one ridge. Dim glass ribbons and a few lit panes keep it quiet.
+    towers = ((-7.5, 3.0, 6.4, 3.2), (-4.6, 2.6, 8.8, 3.6), (-1.8, 3.2, 7.5, 4.0),
+              (1.4, 2.4, 9.9, 3.0), (4.0, 3.0, 8.0, 3.8), (6.8, 2.6, 6.0, 3.0))
+    for k, (x, w, h, d) in enumerate(towers):
         box(p, (x, h/2, 0), (w, h, d), 'primary', cap_start=False)
         box(p, (x, h+.15, 0), (w+.10, .30, d+.10), 'secondary')
-    for x, y, w in ((-7.5, 8.6, 1.6), (-4.6, 12.8, 1.2), (-1.8, 6.4, 2.0), (1.4, 15.6, 1.4),
-                    (1.4, 10.4, .8), (4.0, 8.2, 1.8), (6.8, 5.0, 1.4)):
-        d = next(d for tx, _w, _h, d in towers if tx == x)
-        box(p, (x, y, d/2+.02), (w, .24, .04), 'eye')
-    for x, h in ((-4.6, 16.5), (1.4, 18.5)):
-        rod(p, (x, h+.30, 0), (x, h+2.40, 0), .06, 'metal', 4)
-        box(p, (x, h+2.40, 0), (.14, .14, .14), 'accent')
+        floors = max(3, int((h-1.4)/1.4))
+        window_grid(p, (x, 0, d/2), X, w-.5, 1.0, h-.5, floors, 3,
+                    lit=((k % floors, k % 3), ((k*3+2) % floors, (k+1) % 3)))
+    for x, h in ((-4.6, 8.8), (1.4, 9.9)):
+        rod(p, (x, h+.30, 0), (x, h+1.4, 0), .06, 'metal', 4)
+        box(p, (x, h+1.4, 0), (.14, .14, .14), 'accent')
+    for x, h in ((-7.5, 6.4), (-1.8, 7.5), (4.0, 8.0)):
+        box(p, (x+.5, h+.55, -.4), (1.0, .50, .9), 'metal')
 
 
 @asset('skyline_billboard_block', 'Billboard Megablock')
 def billboard_block(p):
-    box(p, (0, 4.5, 0), (8, 9, 5), 'primary', cap_start=False)
-    box(p, (-.8, 12.0, -.4), (6, 6, 4.2), 'primary')
-    box(p, (-1.6, 17.0, -.8), (4, 4, 3.4), 'secondary')
-    for x, y, w, d, z in ((0, 9.1, 8.2, 5.2, 0), (-.8, 15.1, 6.2, 4.4, -.4)):
+    box(p, (0, 2.5, 0), (8, 5, 5), 'primary', cap_start=False)
+    box(p, (-.8, 6.3, -.4), (6, 2.6, 4.2), 'primary')
+    box(p, (-1.6, 8.7, -.8), (4, 2.2, 3.4), 'secondary')
+    for x, y, w, d, z in ((0, 5.1, 8.2, 5.2, 0), (-.8, 7.7, 6.2, 4.4, -.4)):
         box(p, (x, y, z), (w, .24, d), 'skin')
+    window_grid(p, (-.5, 0, 2.5), X, 5.6, .7, 4.7, 3, 6, lit=((0, 1), (1, 4), (2, 0), (2, 3)))
+    window_grid(p, (4.0, 0, -.2), -Z, 4.0, .7, 4.7, 3, 4, lit=((0, 2), (2, 1)))
+    window_grid(p, (-.8, 0, 1.7), X, 5.2, 5.4, 7.4, 2, 5, lit=((0, 3), (1, 1)))
+    window_grid(p, (2.2, 0, -.4), -Z, 3.4, 5.4, 7.4, 2, 3, lit=((1, 2),))
     # A tall blade and a roof screen light the front of the block.
-    box(p, (3.10, 7.0, 2.90), (.40, 9.0, .80), 'secondary')
-    box(p, (3.10, 7.0, 3.31), (.30, 8.4, .04), 'eye')
-    for y in (4.5, 6.5, 8.5):
+    box(p, (3.10, 3.6, 2.90), (.40, 5.0, .80), 'secondary')
+    box(p, (3.10, 3.6, 3.31), (.30, 4.6, .04), 'eye')
+    for y in (2.0, 3.4, 4.8):
         box(p, (3.10, y, 3.34), (.34, .30, .02), 'accent')
-    box(p, (-.8, 16.4, 1.75), (5.20, 2.60, .20), 'secondary')
-    box(p, (-.8, 16.4, 1.86), (4.80, 2.20, .04), 'accent')
-    box(p, (-.8, 16.4, 1.89), (2.60, 1.00, .02), 'eye')
-    for x, y in ((-2.6, 3.0), (-.4, 3.0), (-2.6, 5.6), (-.4, 5.6), (-2.6, 11.0), (.8, 13.0)):
-        box(p, (x, y, 2.52 if y < 9 else 1.72), (1.40, .40, .04), 'hair')
-    box(p, (-2.4, 19.6, -.8), (.80, .40, .80), 'metal')
+    box(p, (-.8, 8.7, 1.55), (5.20, 2.0, .20), 'secondary')
+    box(p, (-.8, 8.7, 1.66), (4.80, 1.70, .04), 'accent')
+    box(p, (-.8, 8.7, 1.69), (2.60, .80, .02), 'eye')
+    spindle(p, -2.6, -1.6, [(.55, 9.8), (.55, 10.7), (.30, 10.9)], 'metal', 8)
+    rod(p, (-.6, 9.8, -1.6), (-.6, 11.4, -1.6), .05, 'metal', 4)
+    box(p, (-.6, 11.4, -1.6), (.14, .14, .14), 'accent')
+    for x in (2.0, 3.0):
+        box(p, (x, 5.45, -1.4), (.70, .45, .70), 'metal')
 
 
 @asset('skyline_viaduct', 'Elevated Transit Viaduct')

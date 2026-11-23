@@ -11,7 +11,7 @@ The upper walking plane then meets the next storey at Y = 2.8.
 Wall fittings have a flat back. Set their minimum Z against the wall.
 """
 
-from polykit import V, Z
+from polykit import V, X, Y, Z
 from props_cyber_district import box, grille, inset, rod, spindle
 
 
@@ -24,6 +24,32 @@ def asset(key, label):
         ENVIRONMENT_PROPS.append((builder, label))
         return builder
     return register
+
+
+def quad(p, center, right, up, width, height, role, ao=0.0):
+    """Add one flat face. Its normal is right x up."""
+    c, r, u = V(*center), V(*right) * (width / 2), V(*up) * (height / 2)
+    ids = [p.vert(c - r - u), p.vert(c + r - u), p.vert(c + r + u), p.vert(c - r + u)]
+    p.face(ids, role, ao=ao, toward=V(*right).cross(V(*up)))
+
+
+def window_grid(p, center, right, width, y0, y1, floors, bays, lit=(), glass='hair'):
+    """Face a tower with glass ribbons, mullions, and a few lit panes.
+
+    `center` is on the face at Y = 0. The face normal is right x Y.
+    `lit` lists (floor, bay) pairs to light.
+    """
+    c, r = V(*center), V(*right).normalized()
+    n = r.cross(Y)
+    storey = (y1 - y0) / floors
+    for i in range(floors):
+        quad(p, c + Y * (y0 + storey * (i + .5)) + n * .01, r, Y, width, storey * .55, glass)
+    for j in range(1, bays):
+        quad(p, c + r * (width * (j / bays - .5)) + Y * ((y0 + y1) / 2) + n * .02, r, Y, .14, y1 - y0, 'primary')
+    for i, j in lit:
+        if i < floors and j < bays:
+            spot = c + r * (width * ((j + .5) / bays - .5)) + Y * (y0 + storey * (i + .5)) + n * .03
+            quad(p, spot, r, Y, width / bays * .62, storey * .42, 'eye')
 
 
 def slab(p, height, width=4, depth=4):
@@ -319,17 +345,29 @@ def lift(p):
 
 @asset('tower_split', 'Split Crown Signal Tower')
 def split(p):
-    box(p, (0, 4.2, 0), (5.4, 8.4, 4), 'secondary', corner=.48)
-    for x, h in ((-1.30, 6.2), (1.18, 4.5)):
-        box(p, (x, 8.4+h/2, 0), (2.06, h, 3.28), 'primary', taper=.79)
-    box(p, (-.16, 11.7, 0), (1.14, .74, 1.62), 'hair')
+    box(p, (0, 3.0, 0), (5.4, 6.0, 4), 'secondary', corner=.48)
+    window_grid(p, (0, 0, 2.0), X, 4.2, .8, 5.6, 4, 6, lit=((0, 1), (1, 4), (2, 2), (3, 5)))
+    window_grid(p, (2.70, 0, 0), -Z, 3.0, .8, 5.6, 4, 4, lit=((1, 1), (3, 2)))
+    for x, h in ((-1.30, 4.0), (1.18, 3.0)):
+        box(p, (x, 6.0+h/2, 0), (2.06, h, 3.28), 'primary', taper=.79)
+    box(p, (-.16, 6.0+4.0+.37, 0), (1.14, .74, 1.62), 'hair')
+    rod(p, (-.16, 10.74, 0), (-.16, 12.2, 0), .05, 'metal', 4)
+    box(p, (-.16, 12.2, 0), (.16, .16, .16), 'accent')
+    box(p, (1.18, 9.10, 0), (.90, .20, .90), 'metal')
 
 
 @asset('tower_terrace', 'Cascade Terrace Block')
 def terrace(p):
-    for x, bottom, w, h in ((0, 0, 7, 4.6), (-.68, 4.6, 5.2, 3.5), (-1.36, 8.1, 3.44, 3.3)):
+    tiers = ((0, 0, 7, 3.8), (-.68, 3.8, 5.2, 2.8), (-1.36, 6.6, 3.44, 2.6))
+    for k, (x, bottom, w, h) in enumerate(tiers):
         box(p, (x, bottom+h/2, 0), (w, h, w*.72), 'primary', corner=.42)
         box(p, (x, bottom+h-.24, 0), (w+.15, .30, w*.72+.15), 'secondary', corner=.42)
+        top = bottom+h-.40
+        window_grid(p, (x, 0, w*.36), X, w-1.0, bottom+.45, top, max(1, round((top-bottom-.45)/1.2)),
+                    max(2, round(w/.9)), lit=((0, k+1), (1, 2*k), (2, 3)))
+    for x, z in ((1.9, .9), (2.4, -.8)):
+        box(p, (x, 3.95+.25, z), (.70, .50, .60), 'metal')
+    rod(p, (-1.36, 9.2, 0), (-1.36, 10.6, 0), .05, 'metal', 4)
 
 
 @asset('tower_reservoir', 'Roof Reservoir Block')
