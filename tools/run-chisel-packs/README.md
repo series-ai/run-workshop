@@ -59,6 +59,16 @@ A construction kit gives a creator at least two layouts that reuse parts from th
 - Set `hideWithRoof` to `true` for a removable roof and any props that rest on it. Leave walkable decks in both views.
 - Check the same structural pieces in two different assemblies. Join the room, doorway, and floor to the outside route.
 
+Use the native join planes for each family. The builder headers give the offsets for adjoining parts.
+
+| Theme | Grid and walking surfaces | Builder |
+|---|---|---|
+| Medieval | 2 m ground cells. Streets meet at 0.14 m. Room bays span 4 m. Roofs and castle walks fit at 2.40 m above their bases. | [River town](blender/props_environment_medieval.py) |
+| WW2 | 6 m landscape cells. Roads and covered passages meet at 0.24 m. A road grade adds 0.90 m. Buildings use 6 × 4 m plots. | [Town, rail, and coast](blender/props_environment_ww2.py) |
+| Sim | 2 m wall, floor, and roof modules. Park paths use 4 m cells at 0.158 m. The bridge approach connects 0.07 m to 1.07 m. | [Lockside](blender/props_environment_sim.py) |
+| Cyberpunk | 4 m cells. Streets and corridors meet at 0.12 m. Upper decks meet the next storey at 2.80 m. | [Floodline District](blender/props_environment_cyberpunk.py) |
+| Monsters | 4 m bays. Loose floors meet at 0.16 m. Bridges meet at 1.60 m. Corridor and hall roofs fit at 2.40 m and 4.20 m above the wall base. | [Ember Court](blender/props_environment_monsters.py) |
+
 Run `npm run build`, `npm run validate`, `npm run verify:kits`, and `npm run catalog` in this directory. Pass a pack after `--` to check its routes only. The route check samples the exported meshes for floor support, steps, obstructions, headroom, and width for the adult reference.
 
 In the showcase, open **Context Stage**, select the pack, and choose a **Layout**. The **Roofs** control shows removable roof pieces where the recipe has them. Build the showcase with `npm run build:local`, then run `npm run verify:visual -- --only '^09-kit-'` in this directory to capture the desktop and 390 px views.

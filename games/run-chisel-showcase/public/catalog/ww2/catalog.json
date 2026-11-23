@@ -2394,6 +2394,1358 @@
       }
     },
     {
+      "id": "prop_ww2_env_coast_cart_cut",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_coast_cart_cut.glb",
+      "nodeName": "prop_ww2_env_coast_cart_cut",
+      "label": "Beach Cart Cut",
+      "triangles": 120,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.46,
+          3
+        ],
+        "size": [
+          6,
+          0.46,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_field_margin",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_field_margin.glb",
+      "nodeName": "prop_ww2_env_field_margin",
+      "label": "Pasture Infill",
+      "triangles": 96,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.4,
+          3
+        ],
+        "size": [
+          6,
+          0.4,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_road_bend",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_road_bend.glb",
+      "nodeName": "prop_ww2_env_road_bend",
+      "label": "Cart Road Bend",
+      "triangles": 114,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.24,
+          3
+        ],
+        "size": [
+          6,
+          0.24,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_town_flats",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_town_flats.glb",
+      "nodeName": "prop_ww2_env_town_flats",
+      "label": "Shuttered Terrace House",
+      "triangles": 640,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          7.7,
+          2
+        ],
+        "size": [
+          6,
+          7.7,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_town_shop",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_town_shop.glb",
+      "nodeName": "prop_ww2_env_town_shop",
+      "label": "Market Street Shop",
+      "triangles": 612,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          7.7,
+          2
+        ],
+        "size": [
+          6,
+          7.7,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_town_arcade",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_town_arcade.glb",
+      "nodeName": "prop_ww2_env_town_arcade",
+      "label": "Arcaded Guild House",
+      "triangles": 528,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          7.7,
+          2
+        ],
+        "size": [
+          6,
+          7.7,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_town_ruin",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_town_ruin.glb",
+      "nodeName": "prop_ww2_env_town_ruin",
+      "label": "Broken Party Wall House",
+      "triangles": 536,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          7.05,
+          2
+        ],
+        "size": [
+          6,
+          7.05,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_farm_byre",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_farm_byre.glb",
+      "nodeName": "prop_ww2_env_farm_byre",
+      "label": "Dairy Byre",
+      "triangles": 414,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          4.32,
+          2
+        ],
+        "size": [
+          6,
+          4.32,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_farm_hayloft",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_farm_hayloft.glb",
+      "nodeName": "prop_ww2_env_farm_hayloft",
+      "label": "Monitor Roof Hay Barn",
+      "triangles": 480,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2.035
+        ],
+        "max": [
+          3,
+          4.46,
+          2.035
+        ],
+        "size": [
+          6,
+          4.46,
+          4.07
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_farm_ruin",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_farm_ruin.glb",
+      "nodeName": "prop_ww2_env_farm_ruin",
+      "label": "Open Rafter Farm Ruin",
+      "triangles": 496,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          4.85,
+          2
+        ],
+        "size": [
+          6,
+          4.85,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_town_shell",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_town_shell.glb",
+      "nodeName": "prop_ww2_env_town_shell",
+      "label": "Open Terrace Shell",
+      "triangles": 72,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          5.4,
+          2
+        ],
+        "size": [
+          6,
+          5.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_farm_shell",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_farm_shell.glb",
+      "nodeName": "prop_ww2_env_farm_shell",
+      "label": "Open Farm Shell",
+      "triangles": 72,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          3.2,
+          2
+        ],
+        "size": [
+          6,
+          3.2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_roof_slate",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_roof_slate.glb",
+      "nodeName": "prop_ww2_env_roof_slate",
+      "label": "Slate Ridge Roof",
+      "triangles": 120,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          2.3,
+          2
+        ],
+        "size": [
+          6,
+          2.3,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_roof_gambrel",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_roof_gambrel.glb",
+      "nodeName": "prop_ww2_env_roof_gambrel",
+      "label": "Double Pitch Roof",
+      "triangles": 160,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          2.3,
+          2
+        ],
+        "size": [
+          6,
+          2.3,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_roof_shed",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_roof_shed.glb",
+      "nodeName": "prop_ww2_env_roof_shed",
+      "label": "Single Pitch Roof",
+      "triangles": 30,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          1.12,
+          2
+        ],
+        "size": [
+          6,
+          1.12,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_roof_monitor",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_roof_monitor.glb",
+      "nodeName": "prop_ww2_env_roof_monitor",
+      "label": "Raised Lantern Roof",
+      "triangles": 168,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          1.26,
+          2
+        ],
+        "size": [
+          6,
+          1.26,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_roof_broken",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_roof_broken.glb",
+      "nodeName": "prop_ww2_env_roof_broken",
+      "label": "Exposed Rafter Roof",
+      "triangles": 100,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          1.65,
+          2
+        ],
+        "size": [
+          6,
+          1.65,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_facade_flats",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_facade_flats.glb",
+      "nodeName": "prop_ww2_env_facade_flats",
+      "label": "Paired Shutter Front",
+      "triangles": 408,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -0.15
+        ],
+        "max": [
+          3,
+          5.4,
+          0.15
+        ],
+        "size": [
+          6,
+          5.4,
+          0.3
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_facade_shop",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_facade_shop.glb",
+      "nodeName": "prop_ww2_env_facade_shop",
+      "label": "Draper Shop Front",
+      "triangles": 420,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -0.395
+        ],
+        "max": [
+          3,
+          5.4,
+          0.395
+        ],
+        "size": [
+          6,
+          5.4,
+          0.79
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_facade_arcade",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_facade_arcade.glb",
+      "nodeName": "prop_ww2_env_facade_arcade",
+      "label": "Three Arch Front",
+      "triangles": 336,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -0.15
+        ],
+        "max": [
+          3,
+          5.4,
+          0.15
+        ],
+        "size": [
+          6,
+          5.4,
+          0.3
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_facade_byre",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_facade_byre.glb",
+      "nodeName": "prop_ww2_env_facade_byre",
+      "label": "Stable Vent Front",
+      "triangles": 312,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -0.15
+        ],
+        "max": [
+          3,
+          3.2,
+          0.15
+        ],
+        "size": [
+          6,
+          3.2,
+          0.3
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_facade_hayloft",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_facade_hayloft.glb",
+      "nodeName": "prop_ww2_env_facade_hayloft",
+      "label": "Hay Door Front",
+      "triangles": 240,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -0.185
+        ],
+        "max": [
+          3,
+          3.2,
+          0.185
+        ],
+        "size": [
+          6,
+          3.2,
+          0.37
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_facade_town_ruin",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_facade_town_ruin.glb",
+      "nodeName": "prop_ww2_env_facade_town_ruin",
+      "label": "Broken Town Front",
+      "triangles": 280,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -0.15
+        ],
+        "max": [
+          3,
+          5.4,
+          0.15
+        ],
+        "size": [
+          6,
+          5.4,
+          0.3
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_facade_byre_ruin",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_facade_byre_ruin.glb",
+      "nodeName": "prop_ww2_env_facade_byre_ruin",
+      "label": "Broken Farm Front",
+      "triangles": 240,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -0.15
+        ],
+        "max": [
+          3,
+          3.2,
+          0.15
+        ],
+        "size": [
+          6,
+          3.2,
+          0.3
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_coast_chalk",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_coast_chalk.glb",
+      "nodeName": "prop_ww2_env_coast_chalk",
+      "label": "Chalk Bluff",
+      "triangles": 158,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          2.85,
+          3
+        ],
+        "size": [
+          6,
+          2.85,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_coast_notch",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_coast_notch.glb",
+      "nodeName": "prop_ww2_env_coast_notch",
+      "label": "Recess in Bluff",
+      "triangles": 158,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          2.85,
+          3
+        ],
+        "size": [
+          6,
+          2.85,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_coast_descent",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_coast_descent.glb",
+      "nodeName": "prop_ww2_env_coast_descent",
+      "label": "Bluff to Dune",
+      "triangles": 158,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          2.85,
+          3
+        ],
+        "size": [
+          6,
+          2.85,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_coast_dune",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_coast_dune.glb",
+      "nodeName": "prop_ww2_env_coast_dune",
+      "label": "Grass Dune",
+      "triangles": 158,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          1.3,
+          3
+        ],
+        "size": [
+          6,
+          1.3,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_coast_spit",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_coast_spit.glb",
+      "nodeName": "prop_ww2_env_coast_spit",
+      "label": "Low Sand Spit",
+      "triangles": 158,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          1.3,
+          3
+        ],
+        "size": [
+          6,
+          1.3,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_coast_beach",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_coast_beach.glb",
+      "nodeName": "prop_ww2_env_coast_beach",
+      "label": "Beach Flat",
+      "triangles": 158,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.4831,
+          3
+        ],
+        "size": [
+          6,
+          0.4831,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_coast_outcrop",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_coast_outcrop.glb",
+      "nodeName": "prop_ww2_env_coast_outcrop",
+      "label": "Isolated Chalk Outcrop",
+      "triangles": 158,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          2.85,
+          3
+        ],
+        "size": [
+          6,
+          2.85,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_road_lane",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_road_lane.glb",
+      "nodeName": "prop_ww2_env_road_lane",
+      "label": "Straight Cart Road",
+      "triangles": 102,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.24,
+          3
+        ],
+        "size": [
+          6,
+          0.24,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_road_grade",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_road_grade.glb",
+      "nodeName": "prop_ww2_env_road_grade",
+      "label": "Road Rise",
+      "triangles": 102,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          1.14,
+          3
+        ],
+        "size": [
+          6,
+          1.14,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_road_tee",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_road_tee.glb",
+      "nodeName": "prop_ww2_env_road_tee",
+      "label": "Side Lane Junction",
+      "triangles": 102,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.24,
+          3
+        ],
+        "size": [
+          6,
+          0.24,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_road_cross",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_road_cross.glb",
+      "nodeName": "prop_ww2_env_road_cross",
+      "label": "Four Lane Junction",
+      "triangles": 102,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.24,
+          3
+        ],
+        "size": [
+          6,
+          0.24,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_road_layby",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_road_layby.glb",
+      "nodeName": "prop_ww2_env_road_layby",
+      "label": "Passing Bay",
+      "triangles": 102,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.24,
+          3
+        ],
+        "size": [
+          6,
+          0.24,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_road_verge",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_road_verge.glb",
+      "nodeName": "prop_ww2_env_road_verge",
+      "label": "Stone Marker Verge",
+      "triangles": 174,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.84,
+          3
+        ],
+        "size": [
+          6,
+          0.84,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_rail_plain",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_rail_plain.glb",
+      "nodeName": "prop_ww2_env_rail_plain",
+      "label": "Sleeper Track",
+      "triangles": 144,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.35,
+          3
+        ],
+        "size": [
+          6,
+          0.35,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_rail_crossing",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_rail_crossing.glb",
+      "nodeName": "prop_ww2_env_rail_crossing",
+      "label": "Boarded Road Crossing",
+      "triangles": 432,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.35,
+          3
+        ],
+        "size": [
+          6,
+          0.35,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_rail_goods",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_rail_goods.glb",
+      "nodeName": "prop_ww2_env_rail_goods",
+      "label": "Goods Siding",
+      "triangles": 204,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.98,
+          3
+        ],
+        "size": [
+          6,
+          0.98,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_rail_weigh",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_rail_weigh.glb",
+      "nodeName": "prop_ww2_env_rail_weigh",
+      "label": "Weigh House Track",
+      "triangles": 204,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          1.98,
+          3
+        ],
+        "size": [
+          6,
+          1.98,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_rail_stop",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_rail_stop.glb",
+      "nodeName": "prop_ww2_env_rail_stop",
+      "label": "Timber Buffer Stop",
+      "triangles": 180,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          1.19,
+          3
+        ],
+        "size": [
+          6,
+          1.19,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_platform_apron",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_platform_apron.glb",
+      "nodeName": "prop_ww2_env_platform_apron",
+      "label": "Loading Apron",
+      "triangles": 36,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.98,
+          3
+        ],
+        "size": [
+          6,
+          0.98,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_platform_ramp",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_platform_ramp.glb",
+      "nodeName": "prop_ww2_env_platform_ramp",
+      "label": "Cart Ramp",
+      "triangles": 20,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          0.98,
+          3
+        ],
+        "size": [
+          6,
+          0.98,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_platform_canopy",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_platform_canopy.glb",
+      "nodeName": "prop_ww2_env_platform_canopy",
+      "label": "Covered Platform",
+      "triangles": 124,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          4.15,
+          3
+        ],
+        "size": [
+          6,
+          4.15,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_platform_steps",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_platform_steps.glb",
+      "nodeName": "prop_ww2_env_platform_steps",
+      "label": "Stepped Loading Dais",
+      "triangles": 96,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          1.7,
+          3
+        ],
+        "size": [
+          6,
+          1.7,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_passage_straight",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_passage_straight.glb",
+      "nodeName": "prop_ww2_env_passage_straight",
+      "label": "Earth Passage",
+      "triangles": 372,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          1.84,
+          3
+        ],
+        "size": [
+          6,
+          1.84,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_passage_elbow",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_passage_elbow.glb",
+      "nodeName": "prop_ww2_env_passage_elbow",
+      "label": "Passage Bend",
+      "triangles": 372,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          1.84,
+          3
+        ],
+        "size": [
+          6,
+          1.84,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_passage_fork",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_passage_fork.glb",
+      "nodeName": "prop_ww2_env_passage_fork",
+      "label": "Passage Junction",
+      "triangles": 288,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          1.84,
+          3
+        ],
+        "size": [
+          6,
+          1.84,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_passage_covered",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_passage_covered.glb",
+      "nodeName": "prop_ww2_env_passage_covered",
+      "label": "Covered Gallery",
+      "triangles": 492,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          3.12,
+          3
+        ],
+        "size": [
+          6,
+          3.12,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_passage_bench",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_passage_bench.glb",
+      "nodeName": "prop_ww2_env_passage_bench",
+      "label": "Waiting Shelter",
+      "triangles": 612,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          3.12,
+          3
+        ],
+        "size": [
+          6,
+          3.12,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_passage_store",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_passage_store.glb",
+      "nodeName": "prop_ww2_env_passage_store",
+      "label": "Store Alcove",
+      "triangles": 648,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          3.12,
+          3
+        ],
+        "size": [
+          6,
+          3.12,
+          6
+        ]
+      }
+    },
+    {
       "id": "prop_dirt_road_straight",
       "pack": "ww2",
       "leaf": "world",

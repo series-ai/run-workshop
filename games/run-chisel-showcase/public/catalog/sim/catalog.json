@@ -2782,6 +2782,1072 @@
       }
     },
     {
+      "id": "prop_sim_env_party_wall",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_party_wall.glb",
+      "nodeName": "prop_sim_env_party_wall",
+      "label": "Party Wall",
+      "triangles": 36,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.1
+        ],
+        "max": [
+          1,
+          2.8,
+          0.1
+        ],
+        "size": [
+          2,
+          2.8,
+          0.2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_fanlight_entry",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_fanlight_entry.glb",
+      "nodeName": "prop_sim_env_fanlight_entry",
+      "label": "Fanlight Entry",
+      "triangles": 84,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.1
+        ],
+        "max": [
+          1,
+          2.8,
+          0.1
+        ],
+        "size": [
+          2,
+          2.8,
+          0.2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_ribbon_window",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_ribbon_window.glb",
+      "nodeName": "prop_sim_env_ribbon_window",
+      "label": "Ribbon Window",
+      "triangles": 96,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.1
+        ],
+        "max": [
+          1,
+          2.8,
+          0.1
+        ],
+        "size": [
+          2,
+          2.8,
+          0.2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_serving_hatch",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_serving_hatch.glb",
+      "nodeName": "prop_sim_env_serving_hatch",
+      "label": "Serving Hatch",
+      "triangles": 72,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.26
+        ],
+        "max": [
+          1,
+          2.8,
+          0.26
+        ],
+        "size": [
+          2,
+          2.8,
+          0.52
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_breezeblock",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_breezeblock.glb",
+      "nodeName": "prop_sim_env_breezeblock",
+      "label": "Breezeblock",
+      "triangles": 168,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.1
+        ],
+        "max": [
+          1,
+          2.8,
+          0.1
+        ],
+        "size": [
+          2,
+          2.8,
+          0.2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_corner_return",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_corner_return.glb",
+      "nodeName": "prop_sim_env_corner_return",
+      "label": "Corner Return",
+      "triangles": 72,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          2.8,
+          1
+        ],
+        "size": [
+          2,
+          2.8,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_gallery_corner",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_gallery_corner.glb",
+      "nodeName": "prop_sim_env_gallery_corner",
+      "label": "Gallery Corner",
+      "triangles": 60,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          2.8,
+          1
+        ],
+        "size": [
+          2,
+          2.8,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_terrazzo_floor",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_terrazzo_floor.glb",
+      "nodeName": "prop_sim_env_terrazzo_floor",
+      "label": "Terrazzo Floor",
+      "triangles": 48,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.158,
+          1
+        ],
+        "size": [
+          2,
+          0.158,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_inspection_floor",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_inspection_floor.glb",
+      "nodeName": "prop_sim_env_inspection_floor",
+      "label": "Inspection Floor",
+      "triangles": 84,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.158,
+          1
+        ],
+        "size": [
+          2,
+          0.158,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_roof_field",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_roof_field.glb",
+      "nodeName": "prop_sim_env_roof_field",
+      "label": "Roof Field",
+      "triangles": 48,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.2,
+          1
+        ],
+        "size": [
+          2,
+          0.2,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_roof_scupper",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_roof_scupper.glb",
+      "nodeName": "prop_sim_env_roof_scupper",
+      "label": "Roof Scupper",
+      "triangles": 72,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.44,
+          1
+        ],
+        "size": [
+          2,
+          0.44,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_lantern_roof",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_lantern_roof.glb",
+      "nodeName": "prop_sim_env_lantern_roof",
+      "label": "Lantern Roof",
+      "triangles": 104,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.9,
+          1
+        ],
+        "size": [
+          2,
+          0.9,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_weavers_house",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_weavers_house.glb",
+      "nodeName": "prop_sim_env_weavers_house",
+      "label": "Weavers House",
+      "triangles": 464,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          4.73,
+          2
+        ],
+        "size": [
+          6,
+          4.73,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_tide_hall",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_tide_hall.glb",
+      "nodeName": "prop_sim_env_tide_hall",
+      "label": "Tide Hall",
+      "triangles": 556,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          4.79,
+          2
+        ],
+        "size": [
+          6,
+          4.79,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_boatwright_shop",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_boatwright_shop.glb",
+      "nodeName": "prop_sim_env_boatwright_shop",
+      "label": "Boatwright Shop",
+      "triangles": 376,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2
+        ],
+        "max": [
+          3,
+          3.84,
+          2
+        ],
+        "size": [
+          6,
+          3.84,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_walk_path",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_walk_path.glb",
+      "nodeName": "prop_sim_env_walk_path",
+      "label": "Walk Path",
+      "triangles": 108,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.158,
+          2
+        ],
+        "size": [
+          4,
+          0.158,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_bend_path",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_bend_path.glb",
+      "nodeName": "prop_sim_env_bend_path",
+      "label": "Bend Path",
+      "triangles": 108,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.158,
+          2
+        ],
+        "size": [
+          4,
+          0.158,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_fork_path",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_fork_path.glb",
+      "nodeName": "prop_sim_env_fork_path",
+      "label": "Fork Path",
+      "triangles": 108,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.158,
+          2
+        ],
+        "size": [
+          4,
+          0.158,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_cross_path",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_cross_path.glb",
+      "nodeName": "prop_sim_env_cross_path",
+      "label": "Cross Path",
+      "triangles": 108,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.158,
+          2
+        ],
+        "size": [
+          4,
+          0.158,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_overlook_path",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_overlook_path.glb",
+      "nodeName": "prop_sim_env_overlook_path",
+      "label": "Overlook Path",
+      "triangles": 156,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.075,
+          2
+        ],
+        "size": [
+          4,
+          1.075,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_espalier_edge",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_espalier_edge.glb",
+      "nodeName": "prop_sim_env_espalier_edge",
+      "label": "Espalier Edge",
+      "triangles": 192,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.1725
+        ],
+        "max": [
+          1,
+          1.56,
+          0.1725
+        ],
+        "size": [
+          2,
+          1.56,
+          0.345
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_park_pergola",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_park_pergola.glb",
+      "nodeName": "prop_sim_env_park_pergola",
+      "label": "Park Pergola",
+      "triangles": 132,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          2.54,
+          1
+        ],
+        "size": [
+          2,
+          2.54,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_rain_bed",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_rain_bed.glb",
+      "nodeName": "prop_sim_env_rain_bed",
+      "label": "Rain Bed",
+      "triangles": 156,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.5
+        ],
+        "max": [
+          1,
+          0.8251,
+          0.5
+        ],
+        "size": [
+          2,
+          0.8251,
+          1
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_lane_rise",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_lane_rise.glb",
+      "nodeName": "prop_sim_env_lane_rise",
+      "label": "Lane Rise",
+      "triangles": 36,
+      "bounds": {
+        "min": [
+          -4,
+          0,
+          -1
+        ],
+        "max": [
+          4,
+          1.09,
+          1
+        ],
+        "size": [
+          8,
+          1.09,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_pier_span",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_pier_span.glb",
+      "nodeName": "prop_sim_env_pier_span",
+      "label": "Pier Span",
+      "triangles": 60,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -1
+        ],
+        "max": [
+          2,
+          1.09,
+          1
+        ],
+        "size": [
+          4,
+          1.09,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_lattice_span",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_lattice_span.glb",
+      "nodeName": "prop_sim_env_lattice_span",
+      "label": "Lattice Span",
+      "triangles": 300,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -1
+        ],
+        "max": [
+          2,
+          1.88,
+          1
+        ],
+        "size": [
+          4,
+          1.88,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_abutment",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_abutment.glb",
+      "nodeName": "prop_sim_env_abutment",
+      "label": "Abutment",
+      "triangles": 120,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -1
+        ],
+        "max": [
+          2,
+          1.09,
+          1
+        ],
+        "size": [
+          4,
+          1.09,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_curb_cut",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_curb_cut.glb",
+      "nodeName": "prop_sim_env_curb_cut",
+      "label": "Curb Cut",
+      "triangles": 48,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.158,
+          1
+        ],
+        "size": [
+          2,
+          0.158,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_pavement_link",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_pavement_link.glb",
+      "nodeName": "prop_sim_env_pavement_link",
+      "label": "Pavement Link",
+      "triangles": 12,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.158,
+          1
+        ],
+        "size": [
+          2,
+          0.158,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_trench_drain",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_trench_drain.glb",
+      "nodeName": "prop_sim_env_trench_drain",
+      "label": "Trench Drain",
+      "triangles": 180,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.128,
+          1
+        ],
+        "size": [
+          2,
+          0.128,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_alley_arch",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_alley_arch.glb",
+      "nodeName": "prop_sim_env_alley_arch",
+      "label": "Alley Arch",
+      "triangles": 60,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.23
+        ],
+        "max": [
+          1,
+          3.02,
+          0.23
+        ],
+        "size": [
+          2,
+          3.02,
+          0.46
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_pipe_rack",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_pipe_rack.glb",
+      "nodeName": "prop_sim_env_pipe_rack",
+      "label": "Pipe Rack",
+      "triangles": 192,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.235
+        ],
+        "max": [
+          1,
+          1.48,
+          0.235
+        ],
+        "size": [
+          2,
+          1.48,
+          0.47
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_sorting_cage",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_sorting_cage.glb",
+      "nodeName": "prop_sim_env_sorting_cage",
+      "label": "Sorting Cage",
+      "triangles": 252,
+      "bounds": {
+        "min": [
+          -0.86,
+          0,
+          -0.45
+        ],
+        "max": [
+          0.86,
+          1.34,
+          0.45
+        ],
+        "size": [
+          1.72,
+          1.34,
+          0.9
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_locker_bank",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_locker_bank.glb",
+      "nodeName": "prop_sim_env_locker_bank",
+      "label": "Locker Bank",
+      "triangles": 168,
+      "bounds": {
+        "min": [
+          -0.85,
+          0,
+          -0.33
+        ],
+        "max": [
+          0.85,
+          1.78,
+          0.33
+        ],
+        "size": [
+          1.7,
+          1.78,
+          0.66
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_tide_staff",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_tide_staff.glb",
+      "nodeName": "prop_sim_env_tide_staff",
+      "label": "Tide Staff",
+      "triangles": 176,
+      "bounds": {
+        "min": [
+          -0.29,
+          0,
+          -0.26
+        ],
+        "max": [
+          0.29,
+          2.86,
+          0.26
+        ],
+        "size": [
+          0.58,
+          2.86,
+          0.52
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_cycle_stand",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_cycle_stand.glb",
+      "nodeName": "prop_sim_env_cycle_stand",
+      "label": "Cycle Stand",
+      "triangles": 120,
+      "bounds": {
+        "min": [
+          -0.484,
+          0,
+          -0.59677
+        ],
+        "max": [
+          0.484,
+          0.84271,
+          0.59677
+        ],
+        "size": [
+          0.968,
+          0.84271,
+          1.19353
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_book_exchange",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_book_exchange.glb",
+      "nodeName": "prop_sim_env_book_exchange",
+      "label": "Book Exchange",
+      "triangles": 128,
+      "bounds": {
+        "min": [
+          -0.49,
+          0,
+          -0.28
+        ],
+        "max": [
+          0.49,
+          2.03,
+          0.28
+        ],
+        "size": [
+          0.98,
+          2.03,
+          0.56
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_ferry_board",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_ferry_board.glb",
+      "nodeName": "prop_sim_env_ferry_board",
+      "label": "Ferry Board",
+      "triangles": 96,
+      "bounds": {
+        "min": [
+          -0.695,
+          0,
+          -0.11
+        ],
+        "max": [
+          0.695,
+          1.96,
+          0.11
+        ],
+        "size": [
+          1.39,
+          1.96,
+          0.22
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_water_tower",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_water_tower.glb",
+      "nodeName": "prop_sim_env_water_tower",
+      "label": "Water Tower",
+      "triangles": 232,
+      "bounds": {
+        "min": [
+          -1.59777,
+          0,
+          -1.68
+        ],
+        "max": [
+          1.59777,
+          7.84,
+          1.68
+        ],
+        "size": [
+          3.19555,
+          7.84,
+          3.36
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_exchange_tower",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_exchange_tower.glb",
+      "nodeName": "prop_sim_env_exchange_tower",
+      "label": "Exchange Tower",
+      "triangles": 336,
+      "bounds": {
+        "min": [
+          -2.045,
+          0,
+          -1.745
+        ],
+        "max": [
+          2.045,
+          9.62,
+          1.745
+        ],
+        "size": [
+          4.09,
+          9.62,
+          3.49
+        ]
+      }
+    },
+    {
+      "id": "prop_sim_env_kiln_stack",
+      "pack": "sim",
+      "leaf": "world",
+      "relativePath": "props/prop_sim_env_kiln_stack.glb",
+      "nodeName": "prop_sim_env_kiln_stack",
+      "label": "Kiln Stack",
+      "triangles": 162,
+      "bounds": {
+        "min": [
+          -1.1,
+          0,
+          -1.1
+        ],
+        "max": [
+          1.1,
+          7.92,
+          1.1
+        ],
+        "size": [
+          2.2,
+          7.92,
+          2.2
+        ]
+      }
+    },
+    {
       "id": "prop_road_straight",
       "pack": "sim",
       "leaf": "world",
