@@ -5018,6 +5018,1306 @@
       }
     },
     {
+      "id": "prop_monsters_env_straight_floor",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_straight_floor.glb",
+      "nodeName": "prop_monsters_env_straight_floor",
+      "label": "Ember Court Straight Floor",
+      "triangles": 508,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.185,
+          2
+        ],
+        "size": [
+          4,
+          0.185,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_straight_walls",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_straight_walls.glb",
+      "nodeName": "prop_monsters_env_straight_walls",
+      "label": "Ember Court Straight Walls",
+      "triangles": 488,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_straight_vault",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_straight_vault.glb",
+      "nodeName": "prop_monsters_env_straight_vault",
+      "label": "Ember Court Straight Vault",
+      "triangles": 192,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.43,
+          2
+        ],
+        "size": [
+          4,
+          1.43,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_elbow_floor",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_elbow_floor.glb",
+      "nodeName": "prop_monsters_env_elbow_floor",
+      "label": "Ember Court Elbow Floor",
+      "triangles": 508,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.185,
+          2
+        ],
+        "size": [
+          4,
+          0.185,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_elbow_walls",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_elbow_walls.glb",
+      "nodeName": "prop_monsters_env_elbow_walls",
+      "label": "Ember Court Elbow Walls",
+      "triangles": 488,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_elbow_vault",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_elbow_vault.glb",
+      "nodeName": "prop_monsters_env_elbow_vault",
+      "label": "Ember Court Elbow Vault",
+      "triangles": 396,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.42,
+          2
+        ],
+        "size": [
+          4,
+          1.42,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_fork_floor",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_fork_floor.glb",
+      "nodeName": "prop_monsters_env_fork_floor",
+      "label": "Ember Court Fork Floor",
+      "triangles": 532,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.185,
+          2
+        ],
+        "size": [
+          4,
+          0.185,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_fork_walls",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_fork_walls.glb",
+      "nodeName": "prop_monsters_env_fork_walls",
+      "label": "Ember Court Fork Walls",
+      "triangles": 404,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_fork_vault",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_fork_vault.glb",
+      "nodeName": "prop_monsters_env_fork_vault",
+      "label": "Ember Court Fork Vault",
+      "triangles": 396,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.42,
+          2
+        ],
+        "size": [
+          4,
+          1.42,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cross_floor",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cross_floor.glb",
+      "nodeName": "prop_monsters_env_cross_floor",
+      "label": "Ember Court Cross Floor",
+      "triangles": 556,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.185,
+          2
+        ],
+        "size": [
+          4,
+          0.185,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cross_walls",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cross_walls.glb",
+      "nodeName": "prop_monsters_env_cross_walls",
+      "label": "Ember Court Cross Walls",
+      "triangles": 320,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cross_vault",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cross_vault.glb",
+      "nodeName": "prop_monsters_env_cross_vault",
+      "label": "Ember Court Cross Vault",
+      "triangles": 396,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.42,
+          2
+        ],
+        "size": [
+          4,
+          1.42,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_apse_floor",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_apse_floor.glb",
+      "nodeName": "prop_monsters_env_apse_floor",
+      "label": "Ember Court Apse Floor",
+      "triangles": 484,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.185,
+          2
+        ],
+        "size": [
+          4,
+          0.185,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_apse_walls",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_apse_walls.glb",
+      "nodeName": "prop_monsters_env_apse_walls",
+      "label": "Ember Court Apse Walls",
+      "triangles": 572,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_apse_vault",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_apse_vault.glb",
+      "nodeName": "prop_monsters_env_apse_vault",
+      "label": "Ember Court Apse Vault",
+      "triangles": 396,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.42,
+          2
+        ],
+        "size": [
+          4,
+          1.42,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_inside_return",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_inside_return.glb",
+      "nodeName": "prop_monsters_env_inside_return",
+      "label": "Recessed Court Return",
+      "triangles": 408,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_outside_return",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_outside_return.glb",
+      "nodeName": "prop_monsters_env_outside_return",
+      "label": "Buttressed Court Return",
+      "triangles": 360,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.4,
+          2
+        ],
+        "size": [
+          4,
+          2.4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_hall_nave",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_hall_nave.glb",
+      "nodeName": "prop_monsters_env_hall_nave",
+      "label": "High Hall Nave",
+      "triangles": 536,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          4.2,
+          2
+        ],
+        "size": [
+          4,
+          4.2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_hall_transept",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_hall_transept.glb",
+      "nodeName": "prop_monsters_env_hall_transept",
+      "label": "High Hall Transept",
+      "triangles": 428,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          4.2,
+          2
+        ],
+        "size": [
+          4,
+          4.2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_hall_chancel",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_hall_chancel.glb",
+      "nodeName": "prop_monsters_env_hall_chancel",
+      "label": "High Hall Chancel",
+      "triangles": 644,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          4.2,
+          2
+        ],
+        "size": [
+          4,
+          4.2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_hall_gallery",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_hall_gallery.glb",
+      "nodeName": "prop_monsters_env_hall_gallery",
+      "label": "Upper Gallery Crossing",
+      "triangles": 516,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          4.26,
+          2
+        ],
+        "size": [
+          4,
+          4.26,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_hall_screen",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_hall_screen.glb",
+      "nodeName": "prop_monsters_env_hall_screen",
+      "label": "High Hall Screen Arch",
+      "triangles": 156,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.31
+        ],
+        "max": [
+          2,
+          4.25192,
+          0.31
+        ],
+        "size": [
+          4,
+          4.25192,
+          0.62
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_hall_link",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_hall_link.glb",
+      "nodeName": "prop_monsters_env_hall_link",
+      "label": "Vault to Nave Screen",
+      "triangles": 232,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.31
+        ],
+        "max": [
+          2,
+          4.2,
+          0.31
+        ],
+        "size": [
+          4,
+          4.2,
+          0.62
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_high_landing",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_high_landing.glb",
+      "nodeName": "prop_monsters_env_high_landing",
+      "label": "Causeway Stair Landing",
+      "triangles": 160,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.18,
+          2
+        ],
+        "size": [
+          4,
+          2.18,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_stair_flight",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_stair_flight.glb",
+      "nodeName": "prop_monsters_env_stair_flight",
+      "label": "Eight Rise Stair",
+      "triangles": 216,
+      "bounds": {
+        "min": [
+          -1.55,
+          0,
+          -2
+        ],
+        "max": [
+          1.55,
+          2.00321,
+          2
+        ],
+        "size": [
+          3.1,
+          2.00321,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cart_incline",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cart_incline.glb",
+      "nodeName": "prop_monsters_env_cart_incline",
+      "label": "Cart Incline",
+      "triangles": 132,
+      "bounds": {
+        "min": [
+          -1.55,
+          0,
+          -2
+        ],
+        "max": [
+          1.55,
+          2.00321,
+          2
+        ],
+        "size": [
+          3.1,
+          2.00321,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_bridge_span",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_bridge_span.glb",
+      "nodeName": "prop_monsters_env_bridge_span",
+      "label": "Single Arch Causeway",
+      "triangles": 324,
+      "bounds": {
+        "min": [
+          -1.485,
+          0,
+          -2
+        ],
+        "max": [
+          1.485,
+          2.18,
+          2
+        ],
+        "size": [
+          2.97,
+          2.18,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_bridge_viaduct",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_bridge_viaduct.glb",
+      "nodeName": "prop_monsters_env_bridge_viaduct",
+      "label": "Double Arch Causeway",
+      "triangles": 636,
+      "bounds": {
+        "min": [
+          -1.485,
+          0,
+          -4
+        ],
+        "max": [
+          1.485,
+          2.18,
+          4
+        ],
+        "size": [
+          2.97,
+          2.18,
+          8
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_bridge_abutment",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_bridge_abutment.glb",
+      "nodeName": "prop_monsters_env_bridge_abutment",
+      "label": "Shore Lamp Abutment",
+      "triangles": 480,
+      "bounds": {
+        "min": [
+          -1.485,
+          0,
+          -2
+        ],
+        "max": [
+          1.485,
+          2.59,
+          2
+        ],
+        "size": [
+          2.97,
+          2.59,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_chasm_bank",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_chasm_bank.glb",
+      "nodeName": "prop_monsters_env_chasm_bank",
+      "label": "Rift Bank",
+      "triangles": 148,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.68,
+          2
+        ],
+        "size": [
+          4,
+          1.68,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_chasm_inlet",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_chasm_inlet.glb",
+      "nodeName": "prop_monsters_env_chasm_inlet",
+      "label": "Rift Inlet",
+      "triangles": 148,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.6,
+          2
+        ],
+        "size": [
+          4,
+          1.6,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_chasm_headland",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_chasm_headland.glb",
+      "nodeName": "prop_monsters_env_chasm_headland",
+      "label": "Rift Headland",
+      "triangles": 148,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.6,
+          2
+        ],
+        "size": [
+          4,
+          1.6,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_chasm_descent",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_chasm_descent.glb",
+      "nodeName": "prop_monsters_env_chasm_descent",
+      "label": "Rift Descent",
+      "triangles": 148,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.6,
+          2
+        ],
+        "size": [
+          4,
+          1.6,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_chasm_shoal",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_chasm_shoal.glb",
+      "nodeName": "prop_monsters_env_chasm_shoal",
+      "label": "Rift Shoal",
+      "triangles": 148,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.25,
+          2
+        ],
+        "size": [
+          4,
+          0.25,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cavern_recess",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cavern_recess.glb",
+      "nodeName": "prop_monsters_env_cavern_recess",
+      "label": "Basalt Recess",
+      "triangles": 424,
+      "bounds": {
+        "min": [
+          -1.97449,
+          0,
+          -1.081
+        ],
+        "max": [
+          1.97449,
+          3.47704,
+          1.081
+        ],
+        "size": [
+          3.94897,
+          3.47704,
+          2.16199
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cavern_fissure",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cavern_fissure.glb",
+      "nodeName": "prop_monsters_env_cavern_fissure",
+      "label": "Basalt Fissure",
+      "triangles": 206,
+      "bounds": {
+        "min": [
+          -1.93548,
+          0,
+          -0.90336
+        ],
+        "max": [
+          1.93548,
+          2.87077,
+          0.90336
+        ],
+        "size": [
+          3.87097,
+          2.87077,
+          1.80673
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cavern_shelf",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cavern_shelf.glb",
+      "nodeName": "prop_monsters_env_cavern_shelf",
+      "label": "Basalt Shelf",
+      "triangles": 340,
+      "bounds": {
+        "min": [
+          -1.97449,
+          0,
+          -1.081
+        ],
+        "max": [
+          1.97449,
+          3.44864,
+          1.081
+        ],
+        "size": [
+          3.94897,
+          3.44864,
+          2.16199
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cavern_spring",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cavern_spring.glb",
+      "nodeName": "prop_monsters_env_cavern_spring",
+      "label": "Basalt Spring",
+      "triangles": 360,
+      "bounds": {
+        "min": [
+          -1.97449,
+          0,
+          -1.4472
+        ],
+        "max": [
+          1.97449,
+          3.44864,
+          1.4472
+        ],
+        "size": [
+          3.94897,
+          3.44864,
+          2.89439
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_mine_forge_gate",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_mine_forge_gate.glb",
+      "nodeName": "prop_monsters_env_mine_forge_gate",
+      "label": "Haulage Transfer Arch",
+      "triangles": 312,
+      "bounds": {
+        "min": [
+          -1.76,
+          0,
+          -1
+        ],
+        "max": [
+          1.76,
+          3.21405,
+          1
+        ],
+        "size": [
+          3.52,
+          3.21405,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_rift_bed",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_rift_bed.glb",
+      "nodeName": "prop_monsters_env_rift_bed",
+      "label": "Split Ember Rift Bed",
+      "triangles": 172,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.48821,
+          2
+        ],
+        "size": [
+          4,
+          0.48821,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_forge_flue",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_forge_flue.glb",
+      "nodeName": "prop_monsters_env_forge_flue",
+      "label": "Three Vent Furnace",
+      "triangles": 228,
+      "bounds": {
+        "min": [
+          -0.91464,
+          0,
+          -0.91464
+        ],
+        "max": [
+          0.91464,
+          2.95,
+          0.91464
+        ],
+        "size": [
+          1.82928,
+          2.95,
+          1.82928
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_slag_ladle",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_slag_ladle.glb",
+      "nodeName": "prop_monsters_env_slag_ladle",
+      "label": "Slag Tipping Ladle",
+      "triangles": 184,
+      "bounds": {
+        "min": [
+          -1.15,
+          0,
+          -0.69291
+        ],
+        "max": [
+          1.15,
+          1.73503,
+          0.69291
+        ],
+        "size": [
+          2.3,
+          1.73503,
+          1.38582
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_reliquary",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_reliquary.glb",
+      "nodeName": "prop_monsters_env_reliquary",
+      "label": "Antler Reliquary",
+      "triangles": 170,
+      "bounds": {
+        "min": [
+          -0.97007,
+          0,
+          -0.97007
+        ],
+        "max": [
+          0.97007,
+          2.43,
+          0.97007
+        ],
+        "size": [
+          1.94015,
+          2.43,
+          1.94015
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_tomb_gate",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_tomb_gate.glb",
+      "nodeName": "prop_monsters_env_tomb_gate",
+      "label": "Ivory Seal Threshold",
+      "triangles": 336,
+      "bounds": {
+        "min": [
+          -1.58,
+          0,
+          -0.36
+        ],
+        "max": [
+          1.58,
+          3.4,
+          0.36
+        ],
+        "size": [
+          3.16,
+          3.4,
+          0.72
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_sarcophagus",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_sarcophagus.glb",
+      "nodeName": "prop_monsters_env_sarcophagus",
+      "label": "Bound Stone Sarcophagus",
+      "triangles": 136,
+      "bounds": {
+        "min": [
+          -0.67,
+          0,
+          -1.24
+        ],
+        "max": [
+          0.67,
+          1.13,
+          1.24
+        ],
+        "size": [
+          1.34,
+          1.13,
+          2.48
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_ossuary",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_ossuary.glb",
+      "nodeName": "prop_monsters_env_ossuary",
+      "label": "Four Urn Columbarium",
+      "triangles": 260,
+      "bounds": {
+        "min": [
+          -1.19,
+          0,
+          -0.34
+        ],
+        "max": [
+          1.19,
+          2,
+          0.34
+        ],
+        "size": [
+          2.38,
+          2,
+          0.68
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_eclipse_clock",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_eclipse_clock.glb",
+      "nodeName": "prop_monsters_env_eclipse_clock",
+      "label": "Eclipse Plumb Clock",
+      "triangles": 272,
+      "bounds": {
+        "min": [
+          -1.26,
+          0,
+          -1.11789
+        ],
+        "max": [
+          1.26,
+          3.28,
+          1.11789
+        ],
+        "size": [
+          2.52,
+          3.28,
+          2.23579
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_gong",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_gong.glb",
+      "nodeName": "prop_monsters_env_gong",
+      "label": "Shift Change Gong",
+      "triangles": 248,
+      "bounds": {
+        "min": [
+          -1.23,
+          0,
+          -0.415
+        ],
+        "max": [
+          1.23,
+          2.66,
+          0.415
+        ],
+        "size": [
+          2.46,
+          2.66,
+          0.83
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_fungus",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_fungus.glb",
+      "nodeName": "prop_monsters_env_fungus",
+      "label": "Tiered Grotto Caps",
+      "triangles": 252,
+      "bounds": {
+        "min": [
+          -1.06925,
+          0,
+          -0.76434
+        ],
+        "max": [
+          1.06925,
+          1.84,
+          0.76434
+        ],
+        "size": [
+          2.1385,
+          1.84,
+          1.52869
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_beacon",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_beacon.glb",
+      "nodeName": "prop_monsters_env_beacon",
+      "label": "Caged Ember Beacon",
+      "triangles": 156,
+      "bounds": {
+        "min": [
+          -0.65818,
+          0,
+          -0.76
+        ],
+        "max": [
+          0.65818,
+          3.29,
+          0.76
+        ],
+        "size": [
+          1.31636,
+          3.29,
+          1.52
+        ]
+      }
+    },
+    {
       "id": "prop_basalt_floor_tile",
       "pack": "monsters",
       "leaf": "world",

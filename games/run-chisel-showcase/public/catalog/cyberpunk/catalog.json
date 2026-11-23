@@ -2548,6 +2548,1228 @@
       }
     },
     {
+      "id": "prop_cyberpunk_env_front_gallery",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_front_gallery.glb",
+      "nodeName": "prop_cyberpunk_env_front_gallery",
+      "label": "Two-Storey Gallery Front",
+      "triangles": 316,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.8
+        ],
+        "max": [
+          2,
+          5.6,
+          0.8
+        ],
+        "size": [
+          4,
+          5.6,
+          1.6
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_front_oriel",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_front_oriel.glb",
+      "nodeName": "prop_cyberpunk_env_front_oriel",
+      "label": "Staggered Oriel Front",
+      "triangles": 232,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.8
+        ],
+        "max": [
+          2,
+          5.6,
+          0.8
+        ],
+        "size": [
+          4,
+          5.6,
+          1.6
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_front_sunshade",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_front_sunshade.glb",
+      "nodeName": "prop_cyberpunk_env_front_sunshade",
+      "label": "Sawtooth Shade Front",
+      "triangles": 244,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.8
+        ],
+        "max": [
+          2,
+          5.6,
+          0.8
+        ],
+        "size": [
+          4,
+          5.6,
+          1.6
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_rear_downpipes",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_rear_downpipes.glb",
+      "nodeName": "prop_cyberpunk_env_rear_downpipes",
+      "label": "Collector Stack Rear Wall",
+      "triangles": 272,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.8
+        ],
+        "max": [
+          2,
+          5.6,
+          0.8
+        ],
+        "size": [
+          4,
+          5.6,
+          1.6
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_rear_access",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_rear_access.glb",
+      "nodeName": "prop_cyberpunk_env_rear_access",
+      "label": "Inspection Ladder Rear Wall",
+      "triangles": 368,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.8
+        ],
+        "max": [
+          2,
+          5.6,
+          0.8
+        ],
+        "size": [
+          4,
+          5.6,
+          1.6
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_room_threshold",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_room_threshold.glb",
+      "nodeName": "prop_cyberpunk_env_room_threshold",
+      "label": "Pocket Door Bay",
+      "triangles": 136,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.8,
+          2
+        ],
+        "size": [
+          4,
+          2.8,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_room_corner",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_room_corner.glb",
+      "nodeName": "prop_cyberpunk_env_room_corner",
+      "label": "Inside Room Corner",
+      "triangles": 84,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.8,
+          2
+        ],
+        "size": [
+          4,
+          2.8,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_room_exam",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_room_exam.glb",
+      "nodeName": "prop_cyberpunk_env_room_exam",
+      "label": "Clinic Examination Alcove",
+      "triangles": 210,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.8,
+          2
+        ],
+        "size": [
+          4,
+          2.8,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_room_counter",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_room_counter.glb",
+      "nodeName": "prop_cyberpunk_env_room_counter",
+      "label": "Ticket Window Bay",
+      "triangles": 108,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.8,
+          2
+        ],
+        "size": [
+          4,
+          2.8,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_ceiling_coffer",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_ceiling_coffer.glb",
+      "nodeName": "prop_cyberpunk_env_ceiling_coffer",
+      "label": "Recessed Light Ceiling",
+      "triangles": 108,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.28,
+          2
+        ],
+        "size": [
+          4,
+          0.28,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_ceiling_skylight",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_ceiling_skylight.glb",
+      "nodeName": "prop_cyberpunk_env_ceiling_skylight",
+      "label": "Open Monitor Skylight",
+      "triangles": 84,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.42,
+          2
+        ],
+        "size": [
+          4,
+          0.42,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_transit_hall",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_transit_hall.glb",
+      "nodeName": "prop_cyberpunk_env_transit_hall",
+      "label": "High Transit Hall",
+      "triangles": 228,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          4.2,
+          2
+        ],
+        "size": [
+          4,
+          4.2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_transit_turn",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_transit_turn.glb",
+      "nodeName": "prop_cyberpunk_env_transit_turn",
+      "label": "High Transit Bend",
+      "triangles": 228,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          4.2,
+          2
+        ],
+        "size": [
+          4,
+          4.2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_transit_concourse",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_transit_concourse.glb",
+      "nodeName": "prop_cyberpunk_env_transit_concourse",
+      "label": "High Transit Concourse",
+      "triangles": 192,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          4.2,
+          2
+        ],
+        "size": [
+          4,
+          4.2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_service_passage",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_service_passage.glb",
+      "nodeName": "prop_cyberpunk_env_service_passage",
+      "label": "Pipe Gallery Passage",
+      "triangles": 336,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          4.2,
+          2
+        ],
+        "size": [
+          4,
+          4.2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_service_cross",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_service_cross.glb",
+      "nodeName": "prop_cyberpunk_env_service_cross",
+      "label": "Four-Way Maintenance Transfer",
+      "triangles": 240,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          4.2,
+          2
+        ],
+        "size": [
+          4,
+          4.2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_service_terminus",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_service_terminus.glb",
+      "nodeName": "prop_cyberpunk_env_service_terminus",
+      "label": "Pipe Gallery End Bay",
+      "triangles": 384,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          4.2,
+          2
+        ],
+        "size": [
+          4,
+          4.2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_street_to_alley",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_street_to_alley.glb",
+      "nodeName": "prop_cyberpunk_env_street_to_alley",
+      "label": "Street to Narrow Alley",
+      "triangles": 76,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.2,
+          2
+        ],
+        "size": [
+          4,
+          0.2,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_alley_elbow",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_alley_elbow.glb",
+      "nodeName": "prop_cyberpunk_env_alley_elbow",
+      "label": "Drain Lane Elbow",
+      "triangles": 88,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.216,
+          2
+        ],
+        "size": [
+          4,
+          0.216,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_alley_fork",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_alley_fork.glb",
+      "nodeName": "prop_cyberpunk_env_alley_fork",
+      "label": "Three-Way Drain Lane",
+      "triangles": 100,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.216,
+          2
+        ],
+        "size": [
+          4,
+          0.216,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_street_side_alley",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_street_side_alley.glb",
+      "nodeName": "prop_cyberpunk_env_street_side_alley",
+      "label": "Street with Side Alley",
+      "triangles": 100,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.216,
+          2
+        ],
+        "size": [
+          4,
+          0.216,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_street_double_alley",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_street_double_alley.glb",
+      "nodeName": "prop_cyberpunk_env_street_double_alley",
+      "label": "Street with Opposed Alleys",
+      "triangles": 124,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.216,
+          2
+        ],
+        "size": [
+          4,
+          0.216,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_route_span",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_route_span.glb",
+      "nodeName": "prop_cyberpunk_env_route_span",
+      "label": "Upper Route Span",
+      "triangles": 132,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.33,
+          2
+        ],
+        "size": [
+          4,
+          1.33,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_route_corner",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_route_corner.glb",
+      "nodeName": "prop_cyberpunk_env_route_corner",
+      "label": "Upper Route Elbow",
+      "triangles": 132,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.33,
+          2
+        ],
+        "size": [
+          4,
+          1.33,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_route_tee",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_route_tee.glb",
+      "nodeName": "prop_cyberpunk_env_route_tee",
+      "label": "Upper Route Branch",
+      "triangles": 72,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.33,
+          2
+        ],
+        "size": [
+          4,
+          1.33,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_route_lookout",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_route_lookout.glb",
+      "nodeName": "prop_cyberpunk_env_route_lookout",
+      "label": "Upper Route Lookout",
+      "triangles": 192,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.33,
+          2
+        ],
+        "size": [
+          4,
+          1.33,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_support_fork",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_support_fork.glb",
+      "nodeName": "prop_cyberpunk_env_support_fork",
+      "label": "Forked Concrete Pier",
+      "triangles": 76,
+      "bounds": {
+        "min": [
+          -1.74,
+          0,
+          -0.82
+        ],
+        "max": [
+          1.74,
+          2.52,
+          0.82
+        ],
+        "size": [
+          3.48,
+          2.52,
+          1.64
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_support_portal",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_support_portal.glb",
+      "nodeName": "prop_cyberpunk_env_support_portal",
+      "label": "Clearance Portal Pier",
+      "triangles": 92,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.61
+        ],
+        "max": [
+          2,
+          2.52,
+          0.61
+        ],
+        "size": [
+          4,
+          2.52,
+          1.22
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_support_lattice",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_support_lattice.glb",
+      "nodeName": "prop_cyberpunk_env_support_lattice",
+      "label": "Cross-Braced Trestle",
+      "triangles": 120,
+      "bounds": {
+        "min": [
+          -1.74,
+          0,
+          -1.255
+        ],
+        "max": [
+          1.74,
+          2.52,
+          1.255
+        ],
+        "size": [
+          3.48,
+          2.52,
+          2.51
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_deck_trench",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_deck_trench.glb",
+      "nodeName": "prop_cyberpunk_env_deck_trench",
+      "label": "Cable Trench Deck",
+      "triangles": 184,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.28,
+          2
+        ],
+        "size": [
+          4,
+          0.28,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_deck_hatch",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_deck_hatch.glb",
+      "nodeName": "prop_cyberpunk_env_deck_hatch",
+      "label": "Open Ladder Well Deck",
+      "triangles": 168,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.20629,
+          2
+        ],
+        "size": [
+          4,
+          1.20629,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_deck_lift",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_deck_lift.glb",
+      "nodeName": "prop_cyberpunk_env_deck_lift",
+      "label": "Freight Lift Table",
+      "triangles": 112,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.11,
+          2
+        ],
+        "size": [
+          4,
+          1.11,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_tower_split",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_tower_split.glb",
+      "nodeName": "prop_cyberpunk_env_tower_split",
+      "label": "Split Crown Signal Tower",
+      "triangles": 64,
+      "bounds": {
+        "min": [
+          -2.7,
+          0,
+          -2
+        ],
+        "max": [
+          2.7,
+          14.6,
+          2
+        ],
+        "size": [
+          5.4,
+          14.6,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_tower_terrace",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_tower_terrace.glb",
+      "nodeName": "prop_cyberpunk_env_tower_terrace",
+      "label": "Cascade Terrace Block",
+      "triangles": 168,
+      "bounds": {
+        "min": [
+          -3.575,
+          0,
+          -2.595
+        ],
+        "max": [
+          3.575,
+          11.4,
+          2.595
+        ],
+        "size": [
+          7.15,
+          11.4,
+          5.19
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_tower_reservoir",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_tower_reservoir.glb",
+      "nodeName": "prop_cyberpunk_env_tower_reservoir",
+      "label": "Roof Reservoir Block",
+      "triangles": 160,
+      "bounds": {
+        "min": [
+          -2.63443,
+          0,
+          -2.77
+        ],
+        "max": [
+          2.63443,
+          10.98,
+          2.77
+        ],
+        "size": [
+          5.26885,
+          10.98,
+          5.54
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_sign_first_aid",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_sign_first_aid.glb",
+      "nodeName": "prop_cyberpunk_env_sign_first_aid",
+      "label": "First Aid Cross",
+      "triangles": 140,
+      "bounds": {
+        "min": [
+          -0.87,
+          0,
+          -0.38
+        ],
+        "max": [
+          0.87,
+          3.64,
+          0.38
+        ],
+        "size": [
+          1.74,
+          3.64,
+          0.76
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_sign_transfer",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_sign_transfer.glb",
+      "nodeName": "prop_cyberpunk_env_sign_transfer",
+      "label": "Transfer Arrow",
+      "triangles": 140,
+      "bounds": {
+        "min": [
+          -0.87,
+          0,
+          -0.38
+        ],
+        "max": [
+          0.87,
+          3.64,
+          0.38
+        ],
+        "size": [
+          1.74,
+          3.64,
+          0.76
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_sign_water",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_sign_water.glb",
+      "nodeName": "prop_cyberpunk_env_sign_water",
+      "label": "Water Point Beacon",
+      "triangles": 148,
+      "bounds": {
+        "min": [
+          -0.52661,
+          0,
+          -0.52661
+        ],
+        "max": [
+          0.52661,
+          3.76,
+          0.52661
+        ],
+        "size": [
+          1.05322,
+          3.76,
+          1.05322
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_lamp_lean",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_lamp_lean.glb",
+      "nodeName": "prop_cyberpunk_env_lamp_lean",
+      "label": "Cantilever Street Light",
+      "triangles": 140,
+      "bounds": {
+        "min": [
+          -0.36955,
+          0,
+          -0.98533
+        ],
+        "max": [
+          0.36955,
+          3.76387,
+          0.98533
+        ],
+        "size": [
+          0.7391,
+          3.76387,
+          1.97065
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_lamp_cage",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_lamp_cage.glb",
+      "nodeName": "prop_cyberpunk_env_lamp_cage",
+      "label": "Caged Passage Light",
+      "triangles": 188,
+      "bounds": {
+        "min": [
+          -0.30488,
+          0,
+          -0.30488
+        ],
+        "max": [
+          0.30488,
+          2.02,
+          0.30488
+        ],
+        "size": [
+          0.60976,
+          2.02,
+          0.60976
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_vent_cowl",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_vent_cowl.glb",
+      "nodeName": "prop_cyberpunk_env_vent_cowl",
+      "label": "Mushroom Exhaust Cowl",
+      "triangles": 132,
+      "bounds": {
+        "min": [
+          -0.76682,
+          0,
+          -0.76682
+        ],
+        "max": [
+          0.76682,
+          1.63,
+          0.76682
+        ],
+        "size": [
+          1.53364,
+          1.63,
+          1.53364
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_vent_intake",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_vent_intake.glb",
+      "nodeName": "prop_cyberpunk_env_vent_intake",
+      "label": "Banked Air Intake",
+      "triangles": 112,
+      "bounds": {
+        "min": [
+          -0.95,
+          0,
+          -0.36
+        ],
+        "max": [
+          0.95,
+          1.495,
+          0.36
+        ],
+        "size": [
+          1.9,
+          1.495,
+          0.72
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_trim_cable",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_trim_cable.glb",
+      "nodeName": "prop_cyberpunk_env_trim_cable",
+      "label": "Cable Tray Splice",
+      "triangles": 76,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.16
+        ],
+        "max": [
+          1,
+          0.36,
+          0.16
+        ],
+        "size": [
+          2,
+          0.36,
+          0.32
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_trim_manifold",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_trim_manifold.glb",
+      "nodeName": "prop_cyberpunk_env_trim_manifold",
+      "label": "Branch Valve Manifold",
+      "triangles": 176,
+      "bounds": {
+        "min": [
+          -0.98,
+          0,
+          -0.345
+        ],
+        "max": [
+          0.98,
+          1.08,
+          0.345
+        ],
+        "size": [
+          1.96,
+          1.08,
+          0.69
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_route_stair",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_route_stair.glb",
+      "nodeName": "prop_cyberpunk_env_route_stair",
+      "label": "Upper Route Stair Flight",
+      "triangles": 328,
+      "bounds": {
+        "min": [
+          -1.21,
+          0,
+          -2
+        ],
+        "max": [
+          1.21,
+          3.76257,
+          2
+        ],
+        "size": [
+          2.42,
+          3.76257,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_room_server",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_room_server.glb",
+      "nodeName": "prop_cyberpunk_env_room_server",
+      "label": "Cold Storage Rack Bay",
+      "triangles": 284,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.8,
+          2
+        ],
+        "size": [
+          4,
+          2.8,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_trim_expansion",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_trim_expansion.glb",
+      "nodeName": "prop_cyberpunk_env_trim_expansion",
+      "label": "U-Bend Expansion Pipe",
+      "triangles": 116,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -0.19
+        ],
+        "max": [
+          1,
+          0.82127,
+          0.19
+        ],
+        "size": [
+          2,
+          0.82127,
+          0.38
+        ]
+      }
+    },
+    {
       "id": "prop_cyber_road_straight",
       "pack": "cyberpunk",
       "leaf": "world",
