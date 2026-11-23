@@ -21640,11 +21640,11 @@
         "rotationY": 1.570796327
       },
       {
-        "id": "prop_sim_env_brick_corner_shop",
+        "id": "prop_sim_env_cut_corner",
         "position": [
-          -9.95,
+          -10.0,
           0.158,
-          6.15
+          6.0
         ],
         "rotationY": 3.141592654
       },
@@ -24676,6 +24676,47 @@
         ]
       },
       {
+        "id": "prop_vending_machine",
+        "position": [
+          -1.4,
+          3.116,
+          -12.5
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_park_swing",
+        "position": [
+          12.5,
+          3.116,
+          -29.0
+        ]
+      },
+      {
+        "id": "prop_park_trellis",
+        "position": [
+          6.5,
+          3.116,
+          -28.6
+        ]
+      },
+      {
+        "id": "prop_fire_hydrant",
+        "position": [
+          11.0,
+          0.158,
+          8.6
+        ]
+      },
+      {
+        "id": "prop_storm_grate",
+        "position": [
+          24.0,
+          0.158,
+          -9.0
+        ]
+      },
+      {
         "id": "prop_city_taxi",
         "position": [
           -1.4,
@@ -25567,16 +25608,15 @@
         ]
       },
       {
-        "id": "prop_sim_env_paving_brick_band",
+        "id": "prop_sim_env_tactile_apron",
         "position": [
           -8,
           0.0,
           8
-        ],
-        "rotationY": 3.141592654
+        ]
       },
       {
-        "id": "prop_sim_env_paving_brick_band",
+        "id": "prop_sim_env_tactile_apron",
         "position": [
           -8,
           0.0,
@@ -26059,16 +26099,15 @@
         ]
       },
       {
-        "id": "prop_sim_env_paving_brick_band",
+        "id": "prop_sim_env_tactile_apron",
         "position": [
           8,
           0.0,
           8
-        ],
-        "rotationY": 3.141592654
+        ]
       },
       {
-        "id": "prop_sim_env_paving_brick_band",
+        "id": "prop_sim_env_tactile_apron",
         "position": [
           8,
           0.0,
