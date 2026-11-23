@@ -529,14 +529,31 @@ def _roof(p, kind):
 def _trade(p, kind):
     if kind == 'smithy':
         # The forge stands against -X. The anvil and quench tub stand against +X.
-        _block(p, -1.34, 0, 0, .78, .80, 1.30, 'hair', ao=-.04)
-        _block(p, -1.30, 0, .78, .86, .86, 1.36, 'hair', ao=.06)
-        _block(p, -1.28, 0, .80, .90, .56, .86, 'accent', ao=.24)
-        _block(p, -1.36, 0, 1.30, 1.40, .84, 1.30, 'secondary')
-        _block(p, -1.40, 0, 1.40, 2.0, .72, 1.20, 'hair', taper=(.62, .52))
-        _block(p, -1.50, 0, 2.0, WALL, .40, .48, 'hair')
-        _slab(p, [(-1.65, .68, .70), (-1.05, .80, .70), (-1.05, .80, 1.30), (-1.65, .68, 1.30)], .16, 'primary')
-        _beam(p, (-1.05, .74, .72), (-.95, .82, .62), .03, 'metal')
+        # A stone hearth with an ash pit carries a sunken fire bed between two cheeks.
+        _block(p, -1.30, 0, 0, .74, .88, 1.44, 'hair', ao=-.04)
+        _block(p, -.855, 0, .10, .46, .02, .62, 'eye', ao=.22)
+        _block(p, -1.27, 0, .74, .84, .94, 1.54, 'hair', ao=.08)
+        for z in (-.46, .46):
+            _block(p, -1.30, z, .84, .98, .74, .14, 'hair', ao=.04)
+        _block(p, -1.62, 0, .84, 1.10, .14, .78, 'hair')
+        _block(p, -1.24, 0, .84, .90, .58, .78, 'secondary', ao=-.10)
+        p.lathe([(.22, .88), (.12, 1.0)], 6, 'accent', center=(-1.24, 0, 0), cap_start=True,
+                tip_end=V(-1.24, 1.12, 0), ao=.24)
+        # The hood flares over the fire on two iron stays and feeds the flue.
+        _block(p, -1.33, 0, 1.52, 1.64, .92, 1.60, 'secondary')
+        _block(p, -1.36, 0, 1.64, 2.12, .86, 1.46, 'hair', taper=(.46, .38))
+        _block(p, -1.55, 0, 2.12, WALL, .40, .55, 'hair')
+        for z in (-.72, .72):
+            _beam(p, (-.84, .86, z), (-.82, 1.53, z), .025, 'metal')
+        # Leather bellows on a stand feed the tuyere at the back of the fire.
+        _block(p, -1.40, 1.04, 0, .52, .50, .36, 'secondary')
+        _block(p, -1.38, 1.04, .52, .58, .60, .44, 'primary')
+        p.loft([[V(-1.66, y, z) for y, z in ((.58, .84), (.58, 1.24), (.84, 1.24), (.84, .84))],
+                [V(-1.10, y, z) for y, z in ((.58, .96), (.58, 1.12), (.66, 1.12), (.66, .96))]],
+               'secondary', cap_start=True, cap_end=True, ao=-.06)
+        _slab(p, [(-1.68, .86, .82), (-1.10, .68, .94), (-1.10, .68, 1.14), (-1.68, .86, 1.26)], .04, 'primary')
+        p.prism((-1.10, .62, 1.04), (-1.36, .90, .42), .035, .03, 5, 'metal', up=Y)
+        _beam(p, (-1.60, .88, 1.04), (-1.02, 1.62, 1.04), .03, 'primary')
         p.lathe([(.20, 0), (.18, .46)], 6, 'secondary', center=(.98, 0, -.40), cap_start=True, cap_end=True)
         _block(p, .98, -.40, .46, .58, .18, .34, 'metal', taper=1.4)
         _block(p, .98, -.40, .58, .70, .22, .52, 'metal')
@@ -842,6 +859,10 @@ def _keep_face(p, x0, x1, holes=(), trim=False):
     high_cuts = [(a, b) for a, b, low, high in holes if high > 2.6]
     _band(p, x0, wall_end, high_cuts, z - .02, 2.60, 2.72, THICK + .08, 'hair')
     _block(p, (x0 + wall_end) / 2, z - .06, KEEP_H - .16, KEEP_H, wall_end - x0, THICK + .16, 'hair', ao=.06)
+    # Two shallow courses break the ashlar between the plinth and the cornice.
+    for low in (1.62, 4.02):
+        _band(p, x0, wall_end, [(a - .04, b + .04) for a, b, lo, hi in holes if lo < low + .06 < hi], z - .02,
+              low, low + .06, THICK + .04, 'hair', ao=.04)
     _block(p, (x0 + top_end) / 2, -1.80, KEEP_H, KEEP_H + .45, top_end - x0, .40, 'skin')
     n = max(2, round((top_end - x0) / .9))
     step = (top_end - x0) / n
@@ -863,6 +884,12 @@ def _keep(p, kind):
             _keep_face(p, -2, 2, trim=True)
             _slit(p, -.30, 1.20, 2.10)
             _arched_light(p, .70, 3.40, 4.30, .26, -2.0)
+        # Long and short quoins bond the outer corner.
+        for k in range(7):
+            low = .74 + k * .62
+            long_x = k % 2 == 0
+            sx, sz = (.66, .40) if long_x else (.40, .66)
+            _block(p, -2.0 + sx / 2 - .03, -2.0 + sz / 2 - .03, low, low + .56, sx, sz, 'primary', ao=.03 * (k % 2))
         # A corbelled bartizan rises from the outer corner.
         c = -1.80
         p.lathe([(.18, 3.80), (.78, 4.60), (.78, 6.80), (.86, 6.92)], 8, 'skin',
@@ -910,6 +937,12 @@ def _keep(p, kind):
         _courses(p, e[0], e[1], r[0], r[1], count=3)
         _courses(p, e[3], e[2], r[0], r[1], count=3)
         p.prism((-2.02, rise + t + .02, 0), (2.02, rise + t + .02, 0), .10, .10, 4, 'primary', up=Y)
+        # Three tie-beam trusses span the hall below the boards.
+        for x in (-3.0, 0, 3.0):
+            _block(p, x, 0, 0, .26, .22, 6.80, 'secondary')
+            _block(p, x, 0, .26, min(rise, rise * (1 - (abs(x) - 2.0) / 3.4)) - .30, .18, .18, 'secondary')
+            for side in (-1, 1):
+                _beam(p, (x, .30, side * 2.6), (x, 1.30, side * .10), .05, 'secondary')
         for x in (-1.0, 1.0):
             _block(p, x, -.95, 1.60, 2.50, .62, .50, 'secondary')
             _block(p, x, -1.21, 2.05, 2.40, .40, .04, 'eye', ao=.14)
