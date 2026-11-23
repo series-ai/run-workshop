@@ -16,6 +16,8 @@ export interface FanState {
 export const INITIAL_FAN: FanState = { mode: 'off', passes: 0, ballAbove: false };
 const WIND_SPEED: Readonly<Record<FanState['mode'], number>> = { off: 0, low: 3.9, high: 8.7 };
 const BODY_LIMIT = 12;
+/** The largest sideways headwind (m/s) that the column puts on a moving body. */
+const SIDE_DRAG_SPEED = 0.25;
 const NEXT_MODE: Readonly<Record<FanState['mode'], FanState['mode']>> = { off: 'low', low: 'high', high: 'off' };
 
 export function pressFan(state: FanState): FanState {
@@ -66,7 +68,7 @@ export function stepFan(physics: OpenYardPhysicsWorld, bodies: readonly YardBody
     const id = physics.bodyIds.get(key);
     if (id === undefined) continue;
     handled.add(key);
-    const position = physics.world.readMotion(physics.world.resolveBody(id)).position;
+    const { position, linearVelocity } = physics.world.readMotion(physics.world.resolveBody(id));
     const dx = position.x - AIR_TEST.x;
     const dz = position.z - AIR_TEST.z;
     const radial = Math.hypot(dx, dz) / AIR_TEST.fieldRadius;
@@ -75,7 +77,13 @@ export function stepFan(physics: OpenYardPhysicsWorld, bodies: readonly YardBody
     const edge = clamp((1 - radial) * 4, 0, 1);
     const speed = WIND_SPEED[state.mode] * edge * clamp(1 - 0.55 * radial * radial, 0, 1) * clamp(1 - height * height, 0, 1);
     if (speed > 0) {
-      physics.world.applyBodyWind(id, { wind: vec3(metersPerSecond, -0.35 * dz, speed, 0.35 * dx), lift: 0.2, maxSpeed: metersPerSecond(10) });
+      // The SDK drags a body toward the wind velocity. A sideways headwind above SIDE_DRAG_SPEED
+      // would stop a body shot through the column, so the air moves sideways with the body beyond it.
+      // A slow drift keeps its full drag, which holds a hovering body in the column.
+      const sideways = Math.hypot(linearVelocity.x, linearVelocity.z);
+      const carried = sideways > SIDE_DRAG_SPEED ? (sideways - SIDE_DRAG_SPEED) / sideways : 0;
+      const wind = vec3(metersPerSecond, linearVelocity.x * carried - 0.35 * dz, speed, linearVelocity.z * carried + 0.35 * dx);
+      physics.world.applyBodyWind(id, { wind, lift: 0.2, maxSpeed: metersPerSecond(10) });
     }
     if (handled.size >= BODY_LIMIT) break;
   }

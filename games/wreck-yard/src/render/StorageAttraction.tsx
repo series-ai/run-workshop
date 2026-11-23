@@ -328,15 +328,16 @@ function ElevatorCar({ renderRef }: { renderRef: MutableRefObject<YardRender | n
       <Block center={[ELEVATOR.x, TOP_Y, ELEVATOR.z]} size={[3.5, 0.18, 3.5]} color={DARK_STEEL} />
       <group ref={car} name="ElevatorPlatform" position={[ELEVATOR.x, ELEVATOR.floors[0], ELEVATOR.z]}>
         <Block center={[0, -ELEVATOR.size[1] / 2, 0]} size={[...ELEVATOR.size]} color={STEEL} />
-        <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
+        {/* Deck layers 4 mm apart: 1 mm gaps z-fight at a distance. */}
+        <mesh position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
           <planeGeometry args={[3.02, 3.02]} />
           <meshBasicMaterial color="#343d3e" toneMapped={false} />
         </mesh>
         {[-1, 1].map((side) => (
-          <Block key={side} center={[side * 1.4, 0.001, 0]} size={[0.16, 0.002, 2.75]} color={ORANGE} />
+          <Block key={side} center={[side * 1.4, 0.009, 0]} size={[0.16, 0.006, 2.75]} color={ORANGE} />
         ))}
         {[-1, 1].map((side) => (
-          <Block key={`depth-${side}`} center={[0, 0.001, side * 1.4]} size={[2.75, 0.002, 0.16]} color={ORANGE} />
+          <Block key={`depth-${side}`} center={[0, 0.009, side * 1.4]} size={[2.75, 0.006, 0.16]} color={ORANGE} />
         ))}
         <ElevatorControl renderRef={renderRef} />
       </group>

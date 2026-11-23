@@ -203,7 +203,7 @@ function SkyConveyor({ renderRef }: { renderRef: MutableRefObject<YardRender | n
         <Toon color={palette.metal} />
       </mesh>
       {[-1, 1].map((side) => (
-        <Block key={side} center={[x + side * (CONVEYOR.width / 2 + 0.12), topY + 0.2, midZ]} size={[0.12, 0.5, length]} color={palette.mustard} />
+        <Block key={side} center={[x + side * (CONVEYOR.width / 2 + 0.12), topY + 0.2, midZ]} size={[0.12, 0.5, length - 0.04]} color={palette.mustard} />
       ))}
       {CONVEYOR.legZ.flatMap((z) => [-1, 1].map((side) => (
         <Block key={`${z}${side}`} center={[x + side * 0.9, (-0.86 + topY - 0.3) / 2, z]} size={[0.28, topY - 0.3 + 0.86, 0.28]} color={palette.concreteShade} />
@@ -212,7 +212,7 @@ function SkyConveyor({ renderRef }: { renderRef: MutableRefObject<YardRender | n
       {/* Transfer housing above the belt outside the wall. */}
       <Block center={[x, topY + 2.1, -28]} size={[2.4, 0.2, 2.2]} color={palette.signalOrange} />
       {[-1, 1].map((side) => <Block key={side} center={[x + side * 1.1, topY + 1.0, -28]} size={[0.2, 2.2, 2.2]} color={palette.signalOrange} />)}
-      <Block center={[x, topY + 1.9, -26.95]} size={[2.4, 0.2, 0.1]} color={palette.ink} />
+      <Block center={[x, topY + 1.9, -26.95]} size={[1.98, 0.2, 0.1]} color={palette.ink} />
       <Block center={[x, topY + 2.35, -28]} size={[0.3, 0.3, 0.3]} color={palette.mustard} />
       <sprite ref={beacon} position={[x, topY + 2.4, -28]} scale={[2.2, 2.2, 1]} visible={false}>
         <spriteMaterial map={glowTexture()} color={new THREE.Color(palette.glow).multiplyScalar(3)} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
@@ -231,6 +231,8 @@ const BUTTON_FLASH = new THREE.Color('#fff1ca').multiplyScalar(1.6);
 const BUTTON_TRAVEL = 0.1;
 /** Share of the reset time at its end in which the cap rises back. */
 const BUTTON_RISE = 0.15;
+/** Distance (m) from the cap top toward the camera at which the button glow is drawn. */
+const BUTTON_GLOW_LIFT = 0.3;
 
 function ContraptionButton({ id, label, base, renderRef }: { id: ButtonId; label: string; base: V3; renderRef: MutableRefObject<YardRender | null> }) {
   const tag = useLedPanel(400, 88, 8);
@@ -238,10 +240,11 @@ function ContraptionButton({ id, label, base, renderRef }: { id: ButtonId; label
   const cap = useRef<THREE.Mesh>(null);
   const capMaterial = useRef<THREE.MeshBasicMaterial>(null);
   const glow = useRef<THREE.Sprite>(null);
+  const glowAt = useMemo(() => new THREE.Vector3(), []);
   const since = useEventClock();
   const [sx, sy, sz] = BUTTON_PEDESTAL.size;
   const capY = base[1] + sy + BUTTON_PEDESTAL.capHeight / 2;
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     const render = renderRef.current;
     if (!render || !cap.current || !capMaterial.current || !glow.current) return;
     // The sim refuses a press while the reset runs (sim/contraptions.ts buttonResetLeft).
@@ -255,16 +258,20 @@ function ContraptionButton({ id, label, base, renderRef }: { id: ButtonId; label
     // A slow idle pulse invites a press; a press flashes bright, then the glow is off until it is ready.
     glow.current.visible = left <= 0 || flash;
     glow.current.scale.setScalar(flash ? 1.6 : 0.55 + 0.25 * Math.sin(clock.elapsedTime * 3));
+    // A glow centred on the cap top is cut in half by the cap. Move it toward the eye so the cap stays behind it.
+    glowAt.set(base[0], cap.current.position.y + BUTTON_PEDESTAL.capHeight / 2, base[2]);
+    glow.current.position.copy(camera.position).sub(glowAt).setLength(BUTTON_GLOW_LIFT).add(glowAt);
   });
   return (
     <group name={`Button-${id}`}>
       <Block center={[base[0], base[1] + sy / 2, base[2]]} size={BUTTON_PEDESTAL.size} color={palette.concreteShade} />
-      <Block center={[base[0], base[1] + sy - 0.03, base[2]]} size={[sx + 0.04, 0.06, sz + 0.04]} color={palette.mustard} />
+      {/* The trim top sits 3 mm under the pedestal top. Equal tops z-fight. */}
+      <Block center={[base[0], base[1] + sy - 0.033, base[2]]} size={[sx + 0.04, 0.06, sz + 0.04]} color={palette.mustard} />
       <mesh ref={cap} position={[base[0], capY, base[2]]} castShadow raycast={noRaycast}>
         <cylinderGeometry args={[BUTTON_PEDESTAL.capRadius, BUTTON_PEDESTAL.capRadius, BUTTON_PEDESTAL.capHeight, 20]} />
         <meshBasicMaterial ref={capMaterial} color={BUTTON_READY} toneMapped={false} />
       </mesh>
-      <sprite ref={glow} position={[base[0], capY + 0.05, base[2]]} renderOrder={12}>
+      <sprite ref={glow} position={[base[0], capY + BUTTON_PEDESTAL.capHeight / 2, base[2]]} renderOrder={12}>
         <spriteMaterial map={glowTexture()} color={new THREE.Color('#ff3b2f').multiplyScalar(2)} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </sprite>
       {[1, -1].map((side) => (
@@ -310,8 +317,8 @@ function Catapult({ renderRef }: { renderRef: MutableRefObject<YardRender | null
   return (
     <group name="Catapult">
       {[-1, 1].map((side) => <Block key={`rail${side}`} center={[ax + side * 1.25, -0.86 + 0.15, 22.6]} size={[0.3, 0.3, 5.4]} color={palette.rust} />)}
-      {[-1, 1].map((side) => <Block key={`up${side}`} center={[ax + side * 1.25, (-0.86 + ay + 0.9) / 2, az]} size={[0.3, ay + 0.9 + 0.86, 0.3]} color={palette.ink} />)}
-      <Block center={[ax, ay + 0.75, az - 0.25]} size={[2.8, 0.25, 0.25]} color={palette.mustard} />
+      {[-1, 1].map((side) => <Block key={`up${side}`} center={[ax + side * 1.25, (-0.86 + ay + 0.9) / 2, az]} size={[0.26, ay + 0.9 + 0.86, 0.3]} color={palette.ink} />)}
+      <Block center={[ax, ay + 0.75, az - 0.25]} size={[2.7, 0.25, 0.25]} color={palette.mustard} />
       <mesh position={[ax, ay, az]} rotation={[0, 0, Math.PI / 2]} raycast={noRaycast}>
         <cylinderGeometry args={[0.08, 0.08, 2.5, 10]} />
         <Toon color={palette.metal} />

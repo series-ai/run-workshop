@@ -31,7 +31,6 @@ describe('yard materials', () => {
     expect(shellMaterial('tank-west')).toBe('glass');
     expect(shellMaterial('set-conveyor-belt')).toBe('rubber');
     expect(shellMaterial('set-conveyor-rail-1')).toBe('steel');
-    expect(shellMaterial('set-crane-beam-north')).toBe('steel');
     expect(shellMaterial('storage-landing-0')).toBe('steel');
   });
 

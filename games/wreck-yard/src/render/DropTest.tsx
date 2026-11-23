@@ -109,7 +109,7 @@ export function DropTest({ renderRef }: { renderRef: MutableRefObject<YardRender
           <Toon color={ART_STYLE.palette.concreteShade} />
         </mesh>
         <mesh position={[railX, DROP_REST_Y + DROP_HEIGHT, railZ]}>
-          <boxGeometry args={[0.31, 0.06, 0.06]} />
+          <boxGeometry args={[0.31, 0.06, 0.07]} />
           <Toon color={ART_STYLE.palette.mustard} />
         </mesh>
         <mesh ref={(mesh) => { bars.current[index] = mesh; }} visible={false} position={[railX, DROP_REST_Y, railZ - 0.06]}>

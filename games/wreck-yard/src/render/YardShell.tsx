@@ -7,8 +7,7 @@ import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUti
 import type { WaterTankSpec } from 'voxel-kit';
 import { FLOOR_Y, getTerrainHeightAt, TANK, TANK_SPEC, TERRAIN_COLS, TERRAIN_ROWS, TERRAIN_SPACING } from '../sim/constants';
 import { SHELL_BOXES } from '../sim/shell';
-import { openTankFrameBoxes, RIG, RIG_TORCH_Y, TANK_RIM, VEHICLE_RAMP } from '../sim/setPieces';
-import { rigBeamTop } from '../sim/props';
+import { openTankFrameBoxes, TANK_RIM, VEHICLE_RAMP } from '../sim/setPieces';
 import { RAMP_PARTS } from './rampParts';
 import { SkyDome } from './SkyDome';
 import { Skyline } from './Skyline';
@@ -18,7 +17,6 @@ import { isMobileDevice } from './DynamicDpr';
 import type { YardRender } from './presentation';
 import { FloodlightMasts, yardLightLevel } from './Floodlights';
 import { brokenLampIds } from '../sim/floodlights';
-import { useReducedMotionRef } from './reducedMotion';
 
 const noRaycast = () => null;
 const tuple3 = (x: number, y: number, z: number): [number, number, number] => [x, y, z];
@@ -166,94 +164,6 @@ function aquariumFrameGeometry() {
 }
 const AQUARIUM_FRAME_GEOMETRY = aquariumFrameGeometry();
 
-
-/** Sparks per torch. Each one leaves the flame tip, arcs out, and lands on the floor. */
-const SPARK_COUNT = 180;
-/** Spark launches per second. Phases spread the sparks across the cycle. */
-const SPARK_RATE = 1.6;
-/** Each spark rises this far above its launch point before it falls (m). */
-const SPARK_ARC = 0.32;
-/** Sparks launch this far above the top of the work beam (m). */
-const SPARK_CLEAR_OF_BEAM = 0.05;
-/** Torch-local floor height. The torch sits RIG_TORCH_Y above the floor. */
-const SPARK_FLOOR_Y = -0.69;
-
-function CuttingRigSparks() {
-  // Users who ask for less motion see the spray frozen at its start phase. The flag follows the system setting.
-  const reducedMotion = useReducedMotionRef();
-  const frozen = useRef(false);
-  const { geom, positionAttr, colorAttr, seeds, baseColors, startY } = useMemo(() => {
-    // Torch-local launch height: just above the top of the work beam.
-    const startY = rigBeamTop() - (RIG[1] + RIG_TORCH_Y) + SPARK_CLEAR_OF_BEAM;
-    const positions = new Float32Array(SPARK_COUNT * 3);
-    const baseColors = new Float32Array(SPARK_COUNT * 3);
-    // Per spark: launch angle, landing reach, and phase. The golden ratio spreads them evenly.
-    const seeds = new Float32Array(SPARK_COUNT * 3);
-    const cGlow = new THREE.Color(ART_STYLE.palette.glow);
-    const cSpark = new THREE.Color(ART_STYLE.palette.spark);
-
-    for (let i = 0; i < SPARK_COUNT; i++) {
-      seeds[i * 3] = i * 2.39996;
-      seeds[i * 3 + 1] = 0.25 + 0.7 * ((i * 0.618034) % 1);
-      seeds[i * 3 + 2] = (i * 0.754877) % 1;
-      positions[i * 3 + 1] = startY;
-
-      const col = i % 3 === 0 ? cSpark : cGlow;
-      baseColors[i * 3] = col.r;
-      baseColors[i * 3 + 1] = col.g;
-      baseColors[i * 3 + 2] = col.b;
-    }
-
-    const positionAttr = new THREE.BufferAttribute(positions, 3);
-    const colorAttr = new THREE.BufferAttribute(new Float32Array(baseColors), 3);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', positionAttr);
-    g.setAttribute('color', colorAttr);
-    return { geom: g, positionAttr, colorAttr, seeds, baseColors, startY };
-  }, []);
-
-  const writeSparks = (time: number) => {
-    for (let i = 0; i < SPARK_COUNT; i++) {
-      const life = (time * SPARK_RATE + seeds[i * 3 + 2]!) % 1;
-      const angle = seeds[i * 3]!;
-      const reach = seeds[i * 3 + 1]! * life;
-      // Each spark rises, then falls under gravity to the floor.
-      const height = startY + SPARK_ARC * 4 * life * (1 - life) - (startY - SPARK_FLOOR_Y) * life * life;
-      positionAttr.setXYZ(i, Math.cos(angle) * reach, height, Math.sin(angle) * reach);
-      // Sparks fade to black as they cool. Additive blending makes black invisible.
-      const cool = 1 - life;
-      colorAttr.setXYZ(i, baseColors[i * 3]! * cool, baseColors[i * 3 + 1]! * cool, baseColors[i * 3 + 2]! * cool);
-    }
-    positionAttr.needsUpdate = true;
-    colorAttr.needsUpdate = true;
-  };
-
-  useFrame(({ clock }) => {
-    if (reducedMotion.current) {
-      // The frozen spray is written once. Further frames would write the same values.
-      if (frozen.current) return;
-      writeSparks(0);
-      frozen.current = true;
-      return;
-    }
-    frozen.current = false;
-    // Read the clock without advancing it. R3F advances it once per frame.
-    writeSparks(clock.elapsedTime);
-  });
-
-  return (
-    <points geometry={geom} raycast={noRaycast} frustumCulled={false}>
-      <pointsMaterial
-        size={0.06}
-        vertexColors
-        toneMapped={false}
-        transparent
-        blending={THREE.AdditiveBlending}
-        depthWrite={false}
-      />
-    </points>
-  );
-}
 
 /** Pilaster offsets along each wall (m). */
 const WALL_PILASTERS = Array.from({ length: 13 }, (_, i) => -24 + i * 4);
@@ -578,68 +488,6 @@ export function YardShell({ renderRef }: { renderRef?: React.MutableRefObject<Ya
           <cylinderGeometry args={[0.12, 0.12, 1.3, 12]} />
           <Toon color={ART_STYLE.palette.ink} />
         </mesh>
-      </group>
-
-      {/* ========================================================================= */}
-      {/* HERO DEMOLITION CUTTING RIG & ACTIVE TORCH INCANDESCENCE (ASTRA FOCAL)    */}
-      {/* Origin and collider share RIG in sim/setPieces.ts.                        */}
-      {/* ========================================================================= */}
-      <group position={[...RIG]}>
-        {/* Tracked Demolition Excavator Carriage - Astra Round 8 Dirty Mustard (#BA8C2D) */}
-        <mesh position={[0, 0.42, 0]} castShadow receiveShadow raycast={noRaycast}>
-          <boxGeometry args={[3.2, 0.8, 2.6]} />
-          <Toon color={ART_STYLE.palette.mustard} />
-        </mesh>
-        {/* Crawler Tracks */}
-        <mesh position={[0, 0.25, -1.3]} castShadow receiveShadow raycast={noRaycast}>
-          <boxGeometry args={[3.6, 0.5, 0.6]} />
-          <Toon color={ART_STYLE.palette.ink} />
-        </mesh>
-        <mesh position={[0, 0.25, 1.3]} castShadow receiveShadow raycast={noRaycast}>
-          <boxGeometry args={[3.6, 0.5, 0.6]} />
-          <Toon color={ART_STYLE.palette.ink} />
-        </mesh>
-
-        {/* Articulated Hydraulic Boom Arm - Astra Dielectric Safety Orange (#EA701F) */}
-        <group position={[-0.8, 0.8, 0]}>
-          <mesh position={[-0.9, 0.7, 0]} rotation={[0, 0, 0.6]} castShadow raycast={noRaycast}>
-            <boxGeometry args={[2.2, 0.35, 0.35]} />
-            <Toon color={ART_STYLE.palette.orangeShade} />
-          </mesh>
-          {/* Hydraulic Cylinder */}
-          <mesh position={[-0.7, 0.35, 0.22]} rotation={[0, 0, 0.5]} castShadow raycast={noRaycast}>
-            <cylinderGeometry args={[0.06, 0.06, 1.4, 8]} />
-            <Toon color={ART_STYLE.palette.concreteShade} />
-          </mesh>
-          {/* Secondary Arm extending down to work beam */}
-          <mesh position={[-1.9, 0.4, 0]} rotation={[0, 0, -0.4]} castShadow raycast={noRaycast}>
-            <boxGeometry args={[1.6, 0.28, 0.28]} />
-            <Toon color={ART_STYLE.palette.ink} />
-          </mesh>
-
-          {/* Cutting Torch Nozzle Head with Intense Emissive Core (#FFF2BC) & Additive Glow Card */}
-          <group position={[-2.6, -0.1, 0]}>
-            <mesh raycast={noRaycast}>
-              <boxGeometry args={[0.4, 0.3, 0.3]} />
-              <Toon color={ART_STYLE.palette.signalOrange} />
-            </mesh>
-            {/* Brilliant White-Gold Flame Core (Astra Round 7: #FFF2BC) */}
-            <mesh position={[0, -0.22, 0]} raycast={noRaycast}>
-              <coneGeometry args={[0.12, 0.46, 8]} />
-              <meshBasicMaterial color="#fff2bc" toneMapped={false} />
-            </mesh>
-            {/* Outer Flame Envelope (Astra Round 7: #FFC042) */}
-            <mesh position={[0, -0.32, 0]} raycast={noRaycast}>
-              <coneGeometry args={[0.24, 0.65, 8]} />
-              <meshBasicMaterial color="#ffc042" transparent opacity={0.75} toneMapped={false} />
-            </mesh>
-            {/* Local Cutting Glow (Astra Round 9: #FFAA36, range 5.8m, intensity 65) */}
-            <pointLight position={[0, -0.35, 0]} intensity={8} distance={3.0} color="#ffaa36" />
-
-            {/* Downward Cascading Sparks in single draw call */}
-            <CuttingRigSparks />
-          </group>
-        </group>
       </group>
 
       {/* ========================================================================= */}

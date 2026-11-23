@@ -33,7 +33,10 @@ const END_CONFIG = [
 
 export function ReturnsDepartment() {
   const assets = useMemo(() => {
-    const geometries = RETURNS_FRAME.parts.map((part) => new THREE.BoxGeometry(...part.size));
+    // The drawn header is 2 cm wider and deeper than the jambs, so no faces share a plane (z-fighting). Physics uses part.size.
+    const geometries = RETURNS_FRAME.parts.map((part) => (part.id === 'header'
+      ? new THREE.BoxGeometry(part.size[0] + 0.04, part.size[1], part.size[2] + 0.02)
+      : new THREE.BoxGeometry(...part.size)));
     const frame = new THREE.MeshStandardMaterial({
       color: ART_STYLE.palette.signalOrange,
       emissive: '#351807',

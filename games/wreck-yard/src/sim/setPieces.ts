@@ -70,14 +70,6 @@ export function openTankFrameBoxes(width: number, depth: number, thickness: numb
 /** Walkable concrete rim around the water tank. */
 export const TANK_RIM = { thickness: 0.4, height: 0.1, centerY: TANK.surfaceY + 0.05 };
 
-/** Crane group origin: the gantry beams run along X at this height. */
-const CRANE: Vec3Tuple = [0, FLOOR_Y + 8.8, -1.5];
-/** Demolition rig origin. It stays east of the storage lift approach. */
-export const RIG: Vec3Tuple = [-2, FLOOR_Y, -17];
-/** Torch head offset along x from the rig origin. The work beam lies under it. */
-export const RIG_TORCH_X = -3.4;
-/** Torch head height above the rig origin (m). The torch sparks start from it too. */
-export const RIG_TORCH_Y = 0.7;
 const HOPPER: Vec3Tuple = [-12, FLOOR_Y + 2.5, 12];
 
 const box = (id: string, center: Vec3Tuple, size: Vec3Tuple, rotation?: readonly [number, number, number]): ShellShape =>
@@ -94,27 +86,6 @@ export const SET_PIECE_COLLIDERS: readonly ShellBox[] = [
   ...ofMaterial('concrete', [
     box('deck', [-21, FLOOR_Y + 0.5, 0], [6, 1.0, 30]),
     ...[-12, -4, 4, 12].map((z) => box(`bay-${z}`, [-19.5, FLOOR_Y + 0.6, z], [5.0, 1.2, 0.4])),
-  ]),
-
-  // Gantry crane: two bridge beams, gussets, left A-frame, right column, cab, trolley, hook.
-  ...ofMaterial('steel', [
-    box('crane-beam-north', at(CRANE, [0, 0.05, -1.5]), [52, 1.1, 0.65]),
-    box('crane-beam-south', at(CRANE, [0, 0.05, 1.5]), [52, 1.1, 0.65]),
-    box('crane-gusset-west', at(CRANE, [-11.5, -1.4, 0]), [3.2, 0.45, 1.2], [0, 0, Math.PI / 4]),
-    box('crane-gusset-east', at(CRANE, [11.5, -1.4, 0]), [3.2, 0.45, 1.2], [0, 0, -Math.PI / 4]),
-    box('crane-leg-north', at(CRANE, [-13.5, -4.4, -2.2]), [0.9, 9.0, 0.9], [-0.14, 0, 0]),
-    box('crane-leg-south', at(CRANE, [-13.5, -4.4, 2.2]), [0.9, 9.0, 0.9], [0.14, 0, 0]),
-    // X-braces between the legs: a player cannot pass through the lattice.
-    ...[-1.8, 0.6, 2.6].map((y) => box(`crane-brace-${y}`, at(CRANE, [-13.5, -4.4 + y, 0]), [0.6, 2.6, 3.4])),
-    box('crane-bogie', at(CRANE, [-13.5, -8.6, 0]), [1.4, 0.7, 5.4]),
-    box('crane-column-east', at(CRANE, [24.8, -4.4, 0]), [1.2, 9.0, 3.6]),
-    box('crane-column-strut', at(CRANE, [23.6, -1.2, 0]), [0.3, 3.0, 0.3], [0, 0, 0.6]),
-    box('crane-cab', at(CRANE, [-11.5, -1.5, -1.5]), [2.4, 2.0, 2.0]),
-    box('crane-trolley', at(CRANE, [3.5, -0.3, 0]), [2.8, 0.6, 3.2]),
-    box('crane-cable-west', at(CRANE, [2.9, -2.6, 0]), [0.12, 4.6, 0.12]),
-    box('crane-cable-east', at(CRANE, [4.1, -2.6, 0]), [0.12, 4.6, 0.12]),
-    box('crane-hook-block', at(CRANE, [3.5, -5.0, 0]), [1.1, 0.9, 0.9]),
-    box('crane-hook', at(CRANE, [3.5, -5.6, 0]), [1.0, 0.9, 0.3]),
   ]),
 
   // Floodlight masts: concrete pier, pole, a steel lamp frame, and a glass lens that a hit can break.
@@ -144,12 +115,6 @@ export const SET_PIECE_COLLIDERS: readonly ShellBox[] = [
     // Chute side rails keep the balls in the chute (rail center rotated with the chute).
     ...[-0.65, 0.65].map((z) => box(`hopper-chute-rail-${z}`, at(HOPPER, [2.5 + 0.22 * Math.sin(0.42), 1.4 + 0.22 * Math.cos(0.42), z]), [2.8, 0.32, 0.08], [0, 0, -0.42])),
 
-    // Demolition rig: tracked carriage, boom, and torch head. Its work beam and target car are props.
-    box('rig-carriage', at(RIG, [0, 0.42, 0]), [3.6, 0.84, 3.2]),
-    box('rig-boom', at(RIG, [-1.7, 1.5, 0]), [2.2, 0.35, 0.35], [0, 0, 0.6]),
-    box('rig-arm', at(RIG, [-2.7, 1.2, 0]), [1.6, 0.28, 0.28], [0, 0, -0.4]),
-    box('rig-hydraulic', at(RIG, [-1.5, 1.15, 0.22]), [0.12, 1.4, 0.12], [0, 0, 0.5]),
-    box('rig-torch-head', at(RIG, [RIG_TORCH_X, RIG_TORCH_Y, 0]), [0.4, 0.3, 0.3]),
   ]),
 
   // Tank rim, curbs on the stunt ramp.

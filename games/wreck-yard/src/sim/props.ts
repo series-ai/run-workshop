@@ -2,7 +2,6 @@ import { makeEmptyVoxelField, stampBox, type VoxelDims } from 'voxel-kit';
 import { BURNT_MATERIAL, FLOOR_Y, VOXEL_SIZE } from './constants';
 import type { YardMaterial } from './materials';
 import type { Quat, Vec3 } from './math';
-import { RIG, RIG_TORCH_X } from './setPieces';
 
 /**
  * Every prop in the yard is a dynamic voxel body: grab it, punt it, cut it,
@@ -264,12 +263,6 @@ function restAt(preset: VolumePreset, base = 0): number {
   return FLOOR_Y + base + heightOf(preset) * 0.5 + 0.02;
 }
 
-/** Height of the top of the work beam under the torch. The torch sparks start above it. */
-export function rigBeamTop(): number {
-  const beam = scrapPreset('beam', 70);
-  return restAt(beam) + heightOf(beam) * 0.5;
-}
-
 const CAR_PAINTS: readonly PropColor[] = ['rust', 'teal', 'mustard', 'orange', 'grey'];
 
 /** A stack of crushed cars. `alongX` lays the car length along world x. */
@@ -394,10 +387,9 @@ export function yardProps(): PropSpawn[] {
     bale('bale-1', 61, -9.35, -0.5, 0.1),
     bale('bale-2', 62, -9.9, -0.55, -0.15, heightOf(bale0) + 0.03),
 
-    // Demolition rig: the work beam lies under the torch head; the target car waits south of the rig.
-    { id: 'rig-work-beam', label: 'Steel Beam', material: 'steel', preset: workBeam, position: [RIG[0] + RIG_TORCH_X, restAt(workBeam), RIG[2]], rotation: yawQuat(QUARTER), buoyancy: 0.05 },
-    // East of the walk from the yard centre to the lift front.
-    ...carStack('rig-target-car', RIG[0] + 1.5, -12.4, true, 1, 49),
+    // A steel work beam on the floor south of the yard centre, and a car stack east of the walk to the lift front.
+    { id: 'rig-work-beam', label: 'Steel Beam', material: 'steel', preset: workBeam, position: [-5.4, restAt(workBeam), -17], rotation: yawQuat(QUARTER), buoyancy: 0.05 },
+    ...carStack('rig-target-car', -0.5, -12.4, true, 1, 49),
 
     ...SCRAP_SPOTS.map(([x, z], index): PropSpawn => {
       const kind = SCRAP_KINDS[index % SCRAP_KINDS.length]!;

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { INITIAL_FAN, fanSpawns, pressFan, stepFan } from './airTest';
 import { AIR_TEST, FAN_SOLIDS } from './airTestSite';
 import { addPhysicsBodies, makePhysicsBody, makeWorld, physicsBodyById, shellBody, type OpenYardPhysicsWorld } from './physics';
+import type { YardBody } from './state';
 
 function simulateFan(active: boolean) {
   const world = makeWorld();
@@ -43,4 +44,33 @@ it('uses wind to lift the foam ball through the ring while the steel block stays
 it('keeps the current ring pass when the fan speed changes', () => {
   const low = { ...INITIAL_FAN, mode: 'low', passes: 1, ballAbove: true } as const;
   expect(pressFan(low)).toEqual({ ...low, mode: 'high' });
+});
+
+function sidewaysSpeedAfterCrossing(mode: 'off' | 'high'): number {
+  const world = makeWorld();
+  const physics: OpenYardPhysicsWorld = { world, bodyIds: new Map() };
+  try {
+    const dims = { x: 6, y: 6, z: 6 };
+    const box: YardBody = { id: 'shot-box', label: 'Shot Box', material: 'wood', dims, voxels: new Uint8Array(6 ** 3).fill(6), buoyancy: 0, motion: 'dynamic', anchorFaces: [], impactCooldownUntil: 0, heat: null };
+    // 12 m/s (m/tick here) along +x, 1.5 m above the grille, from 2 m west of the column centre.
+    addPhysicsBodies(physics, [
+      ...FAN_SOLIDS.map(shellBody),
+      makePhysicsBody(box, { position: [AIR_TEST.x - 2, AIR_TEST.grilleY + 1.5, AIR_TEST.z], rotation: [0, 0, 0, 1], linearVelocity: [12 / 30, 0, 0], angularVelocity: [0, 0, 0] }),
+    ]);
+    let state = mode === 'high' ? pressFan(pressFan(INITIAL_FAN)) : INITIAL_FAN;
+    for (let frame = 1; frame <= 12; frame += 1) {
+      state = stepFan(physics, [box], state, frame);
+      world.step();
+    }
+    return physicsBodyById(physics, 'shot-box')!.vx * 30;
+  } finally {
+    world.dispose();
+  }
+}
+
+it('keeps the sideways speed of a body shot through the air column', () => {
+  const off = sidewaysSpeedAfterCrossing('off');
+  const high = sidewaysSpeedAfterCrossing('high');
+  expect(off).toBeGreaterThan(8);
+  expect(high).toBeGreaterThan(off * 0.95);
 });
