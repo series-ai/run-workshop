@@ -17,6 +17,7 @@ import { CornerCafeSkyline } from './CornerCafeSkyline'
 import { StageTileBatch } from './StageTileBatch'
 import { StagePropShadows } from './StagePropShadows'
 import { COLOR_DIRECTION, propPaletteFor } from '@chisel/contracts/colorDirection'
+import { isLargeLayout, type routeView } from './routeView'
 
 export interface MultiContextStageProps {
   catalogs: PackCatalog[]
@@ -26,6 +27,7 @@ export interface MultiContextStageProps {
   closeView: boolean
   kitLayout?: ConstructionLayout
   showRoofs?: boolean
+  preview?: ReturnType<typeof routeView>
 }
 
 const AMBIENT_CLIP_ORDER = ['Idle', 'Hover', 'Spin', 'Sweep', 'Swing', 'Loop', 'Pulse', 'Active', 'Open', 'Closed', 'Down', 'Armed']
@@ -202,7 +204,14 @@ function Diorama({
   )
 }
 
-function StageLights({ context }: { context: StageContext }) {
+function StageLights({ context, large }: { context: StageContext; large: boolean }) {
+  if (large && context === 'cyberpunk') {
+    return <>
+      <hemisphereLight args={['#e0efff', '#c6a7b8', 2.25]} />
+      <directionalLight position={[-5, 9, 4]} color="#fff0db" intensity={3.1} />
+      <directionalLight position={[5, 5, -7]} color="#a6caff" intensity={1.5} />
+    </>
+  }
   const look = STAGE_LOOK[context]
   const night = context === 'cyberpunk' || context === 'monsters'
   const practicals = context === 'all' ? [] : COLOR_DIRECTION.packs[context].stage.practicals
@@ -321,12 +330,12 @@ function StageCamera({
       camera.right = size.width / 2
       camera.top = size.height / 2
       camera.bottom = -size.height / 2
-      const margin = context === 'all' ? 1.13 : 1.15
+      const margin = isLargeLayout(kitLayout) ? 1.035 : context === 'all' ? 1.13 : 1.15
       camera.zoom = Math.min(size.width / frame.width, size.height / frame.height) / margin
     }
     camera.updateProjectionMatrix()
     set({ camera })
-  }, [camera, close, context, frame, portrait, reset, set, size.width, size.height, target])
+  }, [camera, close, context, frame, kitLayout, portrait, reset, set, size.width, size.height, target])
 
   return (
     <OrbitControls
@@ -343,8 +352,22 @@ function StageCamera({
   )
 }
 
+function RouteCamera({ position, target }: ReturnType<typeof routeView>) {
+  const set = useThree((state) => state.set)
+  const size = useThree((state) => state.size)
+  const camera = useMemo(() => new ThreePerspectiveCamera(68, 1, 0.04, 160), [])
+  useLayoutEffect(() => {
+    camera.position.set(...position)
+    camera.lookAt(...target)
+    camera.aspect = size.width / Math.max(1, size.height)
+    camera.updateProjectionMatrix()
+    set({ camera })
+  }, [camera, position, target, set, size.width, size.height])
+  return null
+}
+
 export function MultiContextStage({
-  catalogs, index, activeContext, shadowMode, reset, closeView, kitLayout, showRoofs,
+  catalogs, index, activeContext, shadowMode, reset, closeView, kitLayout, showRoofs, preview,
 }: MultiContextStageProps & { reset: number }) {
   const shown = activeContext === 'all' ? CONTEXT_PACK_KEYS : [activeContext]
   const width = useThree((state) => state.size.width)
@@ -357,8 +380,17 @@ export function MultiContextStage({
       {closeView && environment && (
         <fog attach="fog" args={[STAGE_LOOK[activeContext].glow, ...environment.fog]} />
       )}
-      <StageLights context={activeContext} />
-      <StageCamera context={activeContext} columns={columns} reset={reset} closeView={closeView} kitLayout={kitLayout} catalog={catalogs.find((item) => item.pack === activeContext)} />
+      <StageLights context={activeContext} large={isLargeLayout(kitLayout)} />
+      {preview ? <RouteCamera {...preview} /> : (
+        <StageCamera
+          context={activeContext}
+          columns={columns}
+          reset={reset}
+          closeView={closeView}
+          kitLayout={kitLayout}
+          catalog={catalogs.find((item) => item.pack === activeContext)}
+        />
+      )}
       {shown.map((key, i) => {
         const catalog = catalogs.find((item) => item.pack === key)
         if (!catalog) throw new Error(`The "${key}" pack catalog is missing.`)

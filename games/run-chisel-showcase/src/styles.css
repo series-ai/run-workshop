@@ -891,7 +891,8 @@ input[type='range'] {
   font-size: 13px;
 }
 
-.context-stage-layout select {
+.context-stage-layout select,
+.stage-route-controls select {
   max-width: min(220px, 60vw);
   min-height: 32px;
   border: 1px solid #ffffff35;
@@ -902,7 +903,29 @@ input[type='range'] {
   font: inherit;
 }
 
+.stage-route-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-route-controls :is(button, select) {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.stage-route-controls button:disabled {
+  opacity: 0.5;
+}
+
 .context-stage-actions {
+  max-width: 100%;
+  flex-wrap: wrap;
   display: flex;
   flex-shrink: 0;
   gap: 6px;

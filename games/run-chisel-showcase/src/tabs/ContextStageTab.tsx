@@ -8,6 +8,7 @@ import type { PolyPartIndex } from '../avatar/composePolyAvatar'
 import { MultiContextStage } from '../scenes/MultiContextStage'
 import { STAGE_LOOK, type StageContext } from '../scenes/stageLook'
 import { STUDIO_GL } from '../scenes/studio'
+import { isLargeLayout, routeView } from '../scenes/routeView'
 
 const STAGE_CONTEXTS = [...CONTEXT_PACK_KEYS, 'all'] as const
 
@@ -18,11 +19,13 @@ export function ContextStageTab({ catalogs, index }: { catalogs: PackCatalog[]; 
   const [closeView, setCloseView] = useState(true)
   const [layoutId, setLayoutId] = useState('')
   const [showRoofs, setShowRoofs] = useState(false)
+  const [cursor, setCursor] = useState<{ name: string; stop: number } | null>(null)
   const look = STAGE_LOOK[activeContext]
   const packCatalog = catalogs.find(({ pack }) => pack === activeContext)
   const packLabel = packCatalog?.label
   const kitLayouts = packCatalog?.constructionKit?.layouts
   const kitLayout = kitLayouts?.find(({ id }) => id === layoutId)
+  const route = cursor && kitLayout && (cursor.name ? kitLayout.alternateRoutes?.[cursor.name] : kitLayout.route)
   const showCloseView = closeView && activeContext !== 'all' && !kitLayout
   const style = {
     '--stage-glow': look.glow,
@@ -44,7 +47,7 @@ export function ContextStageTab({ catalogs, index }: { catalogs: PackCatalog[]; 
           {kitLayouts && (
             <div className="context-stage-layout">
               <label htmlFor="context-stage-layout">Layout</label>
-              <select id="context-stage-layout" value={layoutId} onChange={(event) => { setShowRoofs(false); setLayoutId(event.target.value) }}>
+              <select id="context-stage-layout" value={layoutId} onChange={(event) => { setCursor(null); setShowRoofs(false); setLayoutId(event.target.value) }}>
                 <option value="">Showcase scene</option>
                 {kitLayouts.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
               </select>
@@ -65,7 +68,12 @@ export function ContextStageTab({ catalogs, index }: { catalogs: PackCatalog[]; 
               Roofs {showRoofs ? 'on' : 'off'}
             </button>
           )}
-          <button className="pill-btn" onClick={() => setReset((n) => n + 1)}>Reset view</button>
+          {isLargeLayout(kitLayout) && (
+            <button className="pill-btn" onClick={() => setCursor(cursor ? null : { name: '', stop: 0 })}>
+              {cursor ? 'Overview' : 'Preview route'}
+            </button>
+          )}
+          {!cursor && <button className="pill-btn" onClick={() => setReset((n) => n + 1)}>Reset view</button>}
         </div>
       </header>
 
@@ -78,18 +86,30 @@ export function ContextStageTab({ catalogs, index }: { catalogs: PackCatalog[]; 
               </div>
             </Html>
           }>
-            <MultiContextStage catalogs={catalogs} index={index} activeContext={activeContext} shadowMode={shadowMode} reset={reset} closeView={showCloseView} kitLayout={kitLayout} showRoofs={showRoofs} />
+            <MultiContextStage catalogs={catalogs} index={index} activeContext={activeContext} shadowMode={shadowMode} reset={reset} closeView={showCloseView} kitLayout={kitLayout} showRoofs={showRoofs} preview={cursor && route ? routeView(route, cursor.stop) : undefined} />
           </Suspense>
         </Canvas>
       </div>
 
+      {cursor && route && (
+        <div className="stage-route-controls" role="group" aria-label="Route preview">
+          <select aria-label="Preview route" value={cursor.name} onChange={(event) => setCursor({ name: event.target.value, stop: 0 })}>
+            <option value="">Main route</option>
+            {Object.keys(kitLayout?.alternateRoutes ?? {}).map(name =>
+              <option key={name} value={name}>{name.replace(/[_-]/g, ' ')}</option>)}
+          </select>
+          <button className="pill-btn" disabled={cursor.stop === 0} onClick={() => setCursor({ ...cursor, stop: cursor.stop - 1 })}>Back</button>
+          <output aria-label="Route stop">{cursor.stop + 1} / {route.length}</output>
+          <button className="pill-btn" disabled={cursor.stop === route.length - 1} onClick={() => setCursor({ ...cursor, stop: cursor.stop + 1 })}>Next</button>
+        </div>
+      )}
       <div className="context-stage-picker-wrap">
         <div className="context-stage-picker" role="group" aria-label="Scene">
           {STAGE_CONTEXTS.map((ctx) => (
             <button
               key={ctx}
               aria-pressed={activeContext === ctx}
-              onClick={() => { setLayoutId(''); setActiveContext(ctx) }}
+              onClick={() => { setCursor(null); setLayoutId(''); setActiveContext(ctx) }}
             >
               {ctx === 'all' ? `All ${CONTEXT_PACK_KEYS.length}` : ctx === 'ww2' ? 'WW2' : ctx}
             </button>
