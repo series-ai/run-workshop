@@ -13,6 +13,7 @@ npm run catalog                                                # Exports catalog
 npm run snapshot -- --out out/review/knight.png --views medieval_knight # Multi-angle Three.js contact sheet
 npm run lineup -- --out out/review/scale.png monster_warhorse  # Side-by-side scale check next to 1.80m human gauge
 npm run verify:visual -- --only '^(09|10)'                     # Capture the scenes and crowd bench after build:local
+npm run meter:layouts                                          # Draw calls and triangles of each kit layout; fails over 200 calls or 150,000 tris
 npm run stage -- --target ~/dev/jam-ready-assets               # Stage packs, License.txt, scripts/preview-inputs grids, preview-sources.json
 npm run sync-pins -- --target ~/dev/jam-ready-assets           # Sync published leaf pins into games/run-chisel-showcase/src/pins.ts
 npm test
@@ -72,6 +73,10 @@ Use the native join planes for each family. The builder headers give the offsets
 Run `npm run build`, `npm run validate`, `npm run verify:kits`, and `npm run catalog` in this directory. Pass a pack after `--` to check its routes only. The route check samples the exported meshes for floor support, steps, obstructions, headroom, and width for the adult reference.
 
 In the showcase, open **Context Stage**, select the pack, and choose a **Layout**. The **Roofs** control shows removable roof pieces where the recipe has them. On a large layout, select **Preview route** for an eye-level view. Select the main or a named side route. Use **Back** and **Next** to move between authored stops. Select **Overview** to leave the route. Build the showcase with `npm run build:local`, then run `npm run verify:visual -- --only '^09-kit-'` in this directory to capture the desktop and 390 px views.
+
+The route view adds a fog in the pack glow color, a gradient sky, and a ground plane past the layout edge. The fog scales with the layout size, so the far layout edge fades into the horizon. The overview has no fog. The stage draws each static prop of a layout in one instanced batch.
+
+To check the mobile budget, build the showcase with `npm run build:local` and run `npm run meter:layouts` in this directory. The script uses a 384 x 854 px viewport at DPR 3 and counts the WebGL draw calls and triangles of each frame. It measures the overview of each layout, the overview with roofs on, and the first stop of the main route. It writes `out/layout-meter.json`. It fails when an overview has more than 200 draw calls or more than 150,000 triangles. The route view is for information only. Use `--only '<pack>/<layout id regex>'` for one layout, and `--max-calls` or `--max-tris` to test a different budget.
 
 The build also writes each large environment to `level-kit/<layout-id>.glb` in its world leaf. The GLB shares mesh data between repeated props. It stores the main and alternate routes in the scene extras and the roof tags in the placement extras. Animated props use their authored default pose in the assembled GLB. The individual prop files retain their clips.
 

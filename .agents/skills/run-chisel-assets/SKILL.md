@@ -28,6 +28,7 @@ Check exact numbers in `contracts/data/budgets.json`:
 - **7 Semantic UV Regions**: `u` selects `skin`, `hair`, `primary`, `secondary`, `accent`, `metal`, `eye`; `v ∈ [0.15, 0.85]` encodes subtle AO shading. Never set `ao < -0.12` on dark boots.
 - **Grounded props & bipeds**: Bind feet / lowest prop vertex cleanly at `y = 0.0` (glTF Y-up; Blender `Z = 0.0`).
 - **Held items (`hand_r` / `hand_l`)**: Local grip center `(0, 0, 0)`, handle along `+Y`, aim/blade forward along `+Z`.
+- **Construction-kit layout overview**: `<= 200` draw calls and `<= 150,000` triangles at 384 x 854 px, DPR 3, with roofs off and with roofs on. The Context Stage draws each static prop of a layout in one instanced batch, so the draw calls follow the number of distinct props and animated props, not the layout area. After `npm run build:local` in the showcase, run `npm run meter:layouts` in `tools/run-chisel-packs`. The command fails when a layout is over budget. It also reports the eye-level route view for information.
 
 ## 3. Authoring a New Asset Step-by-Step
 
@@ -81,6 +82,8 @@ Use metres and the 1.80 m adult reference. Check the working height of seats and
    npm run verify:visual -- --out /tmp/chisel-visual-check
    # Scenes and the 64-avatar bench at desktop and phone widths:
    npm run verify:visual -- --only '^(09|10)' --out /tmp/chisel-scene-review
+   # Draw-call and triangle budget of every construction-kit layout:
+   npm run meter:layouts
    ```
 
    Check the intended action at desktop, 390 px, and 320 px. Keep faces, hands, and working parts visible. In grayscale, check the actor and working prop against the surface behind them. In color, keep the strongest contrast at the action. Use the full scene view to check the layout. Rebuild and render thumbnails again after a prop palette change. Staging rejects GLBs with stale baked colors.
