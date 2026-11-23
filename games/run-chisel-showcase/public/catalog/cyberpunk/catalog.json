@@ -3770,6 +3770,266 @@
       }
     },
     {
+      "id": "prop_cyberpunk_env_corner_canteen",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_corner_canteen.glb",
+      "nodeName": "prop_cyberpunk_env_corner_canteen",
+      "label": "Lantern Corner Canteen",
+      "triangles": 446,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          3.55,
+          2
+        ],
+        "size": [
+          4,
+          3.55,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_clinic_vestibule",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_clinic_vestibule.glb",
+      "nodeName": "prop_cyberpunk_env_clinic_vestibule",
+      "label": "Recessed Clinic Entry",
+      "triangles": 180,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          2.8,
+          2
+        ],
+        "size": [
+          4,
+          2.8,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_skyline_exchange",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_skyline_exchange.glb",
+      "nodeName": "prop_cyberpunk_env_skyline_exchange",
+      "label": "Exchange Skyline Row",
+      "triangles": 392,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -1.9
+        ],
+        "max": [
+          3,
+          17.13,
+          1.9
+        ],
+        "size": [
+          6,
+          17.13,
+          3.8
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_skyline_pumpworks",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_skyline_pumpworks.glb",
+      "nodeName": "prop_cyberpunk_env_skyline_pumpworks",
+      "label": "Pumpworks Skyline Row",
+      "triangles": 392,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -1.9
+        ],
+        "max": [
+          3,
+          14.93,
+          1.9
+        ],
+        "size": [
+          6,
+          14.93,
+          3.8
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_station_roundel",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_station_roundel.glb",
+      "nodeName": "prop_cyberpunk_env_station_roundel",
+      "label": "Floodline Station Train Sign",
+      "triangles": 288,
+      "bounds": {
+        "min": [
+          -1.17,
+          0,
+          -0.39
+        ],
+        "max": [
+          1.17,
+          4.365,
+          0.39
+        ],
+        "size": [
+          2.34,
+          4.365,
+          0.78
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_gallery_service_lid",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_gallery_service_lid.glb",
+      "nodeName": "prop_cyberpunk_env_gallery_service_lid",
+      "label": "Inspection Gallery Ceiling",
+      "triangles": 236,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.195,
+          2
+        ],
+        "size": [
+          4,
+          1.195,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_route_inspection",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_route_inspection.glb",
+      "nodeName": "prop_cyberpunk_env_route_inspection",
+      "label": "Inspection Walkway Span",
+      "triangles": 240,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          1.33,
+          2
+        ],
+        "size": [
+          4,
+          1.33,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_receiving_stencil",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_receiving_stencil.glb",
+      "nodeName": "prop_cyberpunk_env_receiving_stencil",
+      "label": "Receiving Bay Floor Marks",
+      "triangles": 104,
+      "bounds": {
+        "min": [
+          -1.74,
+          0,
+          -1.674
+        ],
+        "max": [
+          1.74,
+          0.009,
+          1.674
+        ],
+        "size": [
+          3.48,
+          0.009,
+          3.348
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_dispatch_shutter",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_dispatch_shutter.glb",
+      "nodeName": "prop_cyberpunk_env_dispatch_shutter",
+      "label": "Lit Freight Dispatch Door",
+      "triangles": 228,
+      "bounds": {
+        "min": [
+          -1.94,
+          0,
+          -0.345
+        ],
+        "max": [
+          1.94,
+          3.14,
+          0.345
+        ],
+        "size": [
+          3.88,
+          3.14,
+          0.69
+        ]
+      }
+    },
+    {
+      "id": "prop_cyberpunk_env_gallery_liner",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_cyberpunk_env_gallery_liner.glb",
+      "nodeName": "prop_cyberpunk_env_gallery_liner",
+      "label": "Gallery Access Panel",
+      "triangles": 122,
+      "bounds": {
+        "min": [
+          -1.75,
+          0,
+          -0.13
+        ],
+        "max": [
+          1.75,
+          1.62,
+          0.13
+        ],
+        "size": [
+          3.5,
+          1.62,
+          0.26
+        ]
+      }
+    },
+    {
       "id": "prop_cyber_road_straight",
       "pack": "cyberpunk",
       "leaf": "world",
@@ -11859,7 +12119,7 @@
             "rotationY": 1.570796327
           },
           {
-            "id": "prop_cyberpunk_env_route_span",
+            "id": "prop_cyberpunk_env_route_inspection",
             "position": [
               0,
               2.52,
@@ -11904,7 +12164,7 @@
             "rotationY": 1.570796327
           },
           {
-            "id": "prop_cyberpunk_env_room_threshold",
+            "id": "prop_cyberpunk_env_clinic_vestibule",
             "position": [
               -8,
               5.6,
@@ -11987,23 +12247,6 @@
             "rotationY": 1.570796327
           },
           {
-            "id": "prop_cyberpunk_env_sign_first_aid",
-            "position": [
-              -10.65,
-              5.72,
-              9.2
-            ]
-          },
-          {
-            "id": "prop_neon_archway",
-            "position": [
-              -8,
-              5.72,
-              8
-            ],
-            "rotationY": 1.570796327
-          },
-          {
             "id": "prop_lantern_noodle_bar",
             "position": [
               -10,
@@ -12047,9 +12290,9 @@
           {
             "id": "prop_lantern_span",
             "position": [
-              -5.6,
+              -6.35,
               0,
-              12
+              12.05
             ]
           },
           {
@@ -12107,7 +12350,7 @@
             "position": [
               8.99,
               0.08,
-              4.8
+              2.65
             ],
             "rotationY": -1.570796327
           },
@@ -12241,7 +12484,7 @@
             ]
           },
           {
-            "id": "prop_cyberpunk_env_tower_split",
+            "id": "prop_cyberpunk_env_skyline_exchange",
             "position": [
               -12,
               0,
@@ -12257,7 +12500,7 @@
             ]
           },
           {
-            "id": "prop_cyberpunk_env_tower_reservoir",
+            "id": "prop_cyberpunk_env_skyline_pumpworks",
             "position": [
               0,
               0,
@@ -12313,12 +12556,13 @@
             ]
           },
           {
-            "id": "prop_cyber_apartment",
+            "id": "prop_cyberpunk_env_corner_canteen",
             "position": [
               12,
               0,
               4
-            ]
+            ],
+            "rotationY": -1.5707963267948966
           },
           {
             "id": "prop_channel_pavement",
@@ -12393,7 +12637,7 @@
             ]
           },
           {
-            "id": "prop_lantern_shop_bay",
+            "id": "prop_cyberpunk_env_corner_canteen",
             "position": [
               -12,
               0,
@@ -12448,14 +12692,6 @@
               9.69
             ],
             "rotationY": 1.570796327
-          },
-          {
-            "id": "prop_cyberpunk_env_sign_first_aid",
-            "position": [
-              -12,
-              8.64,
-              9.62
-            ]
           },
           {
             "id": "prop_neon_bollard",
@@ -12547,6 +12783,14 @@
               -2.48
             ],
             "rotationY": -1.570796327
+          },
+          {
+            "id": "prop_cyberpunk_env_station_roundel",
+            "position": [
+              -2.85,
+              0,
+              10.65
+            ]
           }
         ],
         "route": [
@@ -13167,7 +13411,7 @@
             "rotationY": 1.570796327
           },
           {
-            "id": "prop_cyberpunk_env_route_span",
+            "id": "prop_cyberpunk_env_route_inspection",
             "position": [
               -4,
               2.52,
@@ -13185,7 +13429,7 @@
             "rotationY": 1.570796327
           },
           {
-            "id": "prop_cyberpunk_env_route_span",
+            "id": "prop_cyberpunk_env_route_inspection",
             "position": [
               0,
               2.52,
@@ -13203,7 +13447,7 @@
             "rotationY": 1.570796327
           },
           {
-            "id": "prop_cyberpunk_env_route_span",
+            "id": "prop_cyberpunk_env_route_inspection",
             "position": [
               4,
               2.52,
@@ -13324,11 +13568,11 @@
             "rotationY": 1.570796327
           },
           {
-            "id": "prop_blast_door",
+            "id": "prop_cyberpunk_env_dispatch_shutter",
             "position": [
               -8,
               0,
-              -6.25
+              -6.2
             ]
           },
           {
@@ -13431,14 +13675,6 @@
             ]
           },
           {
-            "id": "prop_cyberpunk_env_trim_manifold",
-            "position": [
-              -8,
-              1.1,
-              -6.64
-            ]
-          },
-          {
             "id": "prop_cyberpunk_env_rear_access",
             "position": [
               0,
@@ -13495,7 +13731,7 @@
             ]
           },
           {
-            "id": "prop_cyberpunk_env_tower_split",
+            "id": "prop_cyberpunk_env_skyline_exchange",
             "position": [
               -6,
               0,
@@ -13511,11 +13747,138 @@
             ]
           },
           {
-            "id": "prop_cyberpunk_env_tower_terrace",
+            "id": "prop_cyberpunk_env_skyline_pumpworks",
             "position": [
               9,
               0,
               -10.5
+            ]
+          },
+          {
+            "id": "prop_cyberpunk_env_gallery_service_lid",
+            "position": [
+              -12,
+              3.16,
+              -4
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_cyberpunk_env_gallery_service_lid",
+            "position": [
+              -8,
+              3.16,
+              -4
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_cyberpunk_env_gallery_service_lid",
+            "position": [
+              -4,
+              3.16,
+              -4
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_cyberpunk_env_gallery_service_lid",
+            "position": [
+              0,
+              3.16,
+              -4
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_cyberpunk_env_gallery_service_lid",
+            "position": [
+              4,
+              3.16,
+              -4
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_cyberpunk_env_gallery_service_lid",
+            "position": [
+              8,
+              3.16,
+              -4
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_cyberpunk_env_gallery_service_lid",
+            "position": [
+              12,
+              3.16,
+              -4
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_cyberpunk_env_receiving_stencil",
+            "position": [
+              -8,
+              0.019,
+              8
+            ]
+          },
+          {
+            "id": "prop_cyberpunk_env_receiving_stencil",
+            "position": [
+              -4,
+              0.019,
+              8
+            ]
+          },
+          {
+            "id": "prop_cyberpunk_env_receiving_stencil",
+            "position": [
+              4,
+              0.019,
+              8
+            ]
+          },
+          {
+            "id": "prop_cyberpunk_env_receiving_stencil",
+            "position": [
+              8,
+              0.019,
+              8
+            ]
+          },
+          {
+            "id": "prop_cyberpunk_env_gallery_liner",
+            "position": [
+              -12,
+              2.6,
+              -6.24
+            ]
+          },
+          {
+            "id": "prop_cyberpunk_env_gallery_liner",
+            "position": [
+              0,
+              2.6,
+              -6.24
+            ]
+          },
+          {
+            "id": "prop_cyberpunk_env_gallery_liner",
+            "position": [
+              8,
+              2.6,
+              -6.24
+            ]
+          },
+          {
+            "id": "prop_cyberpunk_env_gallery_liner",
+            "position": [
+              12,
+              2.6,
+              -6.24
             ]
           }
         ],

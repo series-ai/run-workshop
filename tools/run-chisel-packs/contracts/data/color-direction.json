@@ -609,6 +609,72 @@
           "eye": "#40f5ce"
         },
         "overrides": {
+          "prop_cyberpunk_env_corner_canteen": {
+            "primary": "#36545a",
+            "secondary": "#364347",
+            "skin": "#b9a485",
+            "accent": "#ac573b",
+            "metal": "#566c70",
+            "eye": "#ffd58e"
+          },
+          "prop_cyberpunk_env_clinic_vestibule": {
+            "primary": "#51696d",
+            "secondary": "#31474d",
+            "skin": "#95aba6",
+            "hair": "#265851",
+            "eye": "#a5ffe2"
+          },
+          "prop_cyberpunk_env_skyline_exchange": {
+            "primary": "#505669",
+            "secondary": "#414859",
+            "metal": "#667381",
+            "skin": "#535e70",
+            "hair": "#647788"
+          },
+          "prop_cyberpunk_env_skyline_pumpworks": {
+            "primary": "#505669",
+            "secondary": "#414859",
+            "metal": "#667381",
+            "skin": "#535e70",
+            "hair": "#647788"
+          },
+          "prop_cyberpunk_env_station_roundel": {
+            "accent": "#256863",
+            "eye": "#a2f6dc",
+            "secondary": "#193a42"
+          },
+          "prop_cyberpunk_env_gallery_service_lid": {
+            "skin": "#798882",
+            "metal": "#506970",
+            "eye": "#f0c991",
+            "primary": "#414c55",
+            "secondary": "#3a4247"
+          },
+          "prop_cyberpunk_env_route_inspection": {
+            "primary": "#54656c",
+            "skin": "#667980",
+            "secondary": "#454e59",
+            "accent": "#bc985f",
+            "hair": "#3e4d52"
+          },
+          "prop_cyberpunk_env_receiving_stencil": {
+            "skin": "#b0a389",
+            "accent": "#cb9c55"
+          },
+          "prop_cyberpunk_env_dispatch_shutter": {
+            "secondary": "#303f48",
+            "skin": "#586a70",
+            "hair": "#48525b",
+            "metal": "#47545b",
+            "accent": "#dfa85e",
+            "eye": "#ffddb0"
+          },
+          "prop_cyberpunk_env_gallery_liner": {
+            "primary": "#46565e",
+            "skin": "#657b7b",
+            "metal": "#809093",
+            "accent": "#d9a06a"
+          },
           "prop_pickup_cyberpunk_koi_pin": {
             "skin": "#efc48c",
             "primary": "#99513f",
