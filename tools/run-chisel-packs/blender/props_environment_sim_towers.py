@@ -546,20 +546,50 @@ def prop_sim_env_bus_bay(p):
 
 
 def prop_sim_env_subway_entrance(p):
-    # The stair falls 1.7 m along -Z to a lit doorway. The rim is the street level.
+    # The stair falls 1.7 m along -Z to a gate line. Past the gates an escalator falls another 1.1 m
+    # under the street. The rim is the street level. The lowest point is 1.1 m below the stair base.
     rim, landing = 1.8, 0.1
     for x in (-0.9, 0.9):
         p.box((x, 1.375, 0), (0.2, 2.75, 4), 'skin', cap_start=False)
         p.box((x, 2.78, 0), (0.26, 0.06, 4.04), 'metal')
-    p.box((0, 1.375, -1.9), (1.6, 2.75, 0.2), 'skin', cap_start=False)
+        inner = -0.795 if x < 0 else 0.795
+        face = X if x < 0 else -X
+        p.plate(V(inner, 1.0, -0.6), face, Y, 2.4, 1.6, 0.008, 'skin', shrink=1.0, ao=0.08)
+        p.plate(V(inner, 1.12, -0.6), face, Y, 2.4, 0.14, 0.012, 'accent', shrink=1.0, ao=0.1)
+        p.prism((inner + face.x * 0.06, 2.75, 1.95), (inner + face.x * 0.06, 0.95, -0.62), 0.025, 0.025, 4,
+                'metal', up=X)
+    for x0, x1 in ((-0.8, -0.6), (0.6, 0.8)):
+        p.box(((x0 + x1) / 2, 1.375, -1.9), (x1 - x0, 2.75, 0.2), 'skin', cap_start=False)
+    p.box((0, 2.2, -1.9), (1.2, 1.1, 0.2), 'skin')
     p.box((0, 2.78, -1.9), (1.6, 0.06, 0.26), 'metal')
     p.box((0, landing / 2, -1.25), (1.6, landing, 1.1), 'metal', cap_start=False)
     rise = (rim - landing) / 9
     for i in range(9):
         top = rim - rise * i
         p.box((0, top / 2, 1.85 - 0.3 * i), (1.6, top, 0.3), 'secondary' if i % 2 else 'metal', cap_start=False)
-    p.box((0, 1.15, -1.79), (1.1, 2.1, 0.03), 'eye')
-    p.box((0, 2.25, -1.78), (1.24, 0.12, 0.05), 'accent')
+    # A roundel over the opening and three ticket gates on the landing.
+    p.plate(V(0, 2.12, -1.79), Z, Y, 0.62, 0.62, 0.03, 'accent', corner=0.18, shrink=1.0, ao=0.12)
+    p.plate(V(0, 2.12, -1.76), Z, Y, 0.78, 0.16, 0.02, 'secondary', shrink=1.0)
+    for x in (-0.62, 0, 0.62):
+        p.box((x, 0.58, -1.25), (0.16, 0.96, 0.56), 'metal', cap_start=False)
+        p.box((x, 1.07, -1.25), (0.18, 0.04, 0.58), 'secondary')
+        p.box((x, 1.0, -1.02), (0.12, 0.08, 0.02), 'accent', ao=0.2)
+    for x in (-0.31, 0.31):
+        p.box((x, 0.72, -1.3), (0.44, 0.5, 0.02), 'eye', ao=0.1)
+    # The escalator falls past the opening into a lit concourse wall.
+    for x in (-0.62, 0.62):
+        p.loft([[V(x - 0.1, y0, z), V(x + 0.1, y0, z), V(x + 0.1, y1, z), V(x - 0.1, y1, z)]
+                for z, y0, y1 in ((-2.0, -1.1, 1.64), (-3.1, -1.1, 0.7))], 'skin', ao=-0.12)
+    p.loft([[V(-0.72, y, z), V(0.72, y, z), V(0.72, y + 0.1, z), V(-0.72, y + 0.1, z)]
+            for z, y in ((-2.0, 1.64), (-3.1, 0.7))], 'secondary', ao=-0.06)
+    p.loft([[V(-0.5, y - 0.12, z), V(0.5, y - 0.12, z), V(0.5, y, z), V(-0.5, y, z)]
+            for z, y in ((-1.85, landing), (-3.0, -1.0))], 'metal', cap_end=True, ao=0.04)
+    p.loft([[V(-0.06, y - 0.1, z), V(0.06, y - 0.1, z), V(0.06, y + 0.8, z), V(-0.06, y + 0.8, z)]
+            for z, y in ((-1.85, landing), (-3.0, -1.0))], 'secondary', cap_start=True, ao=0.04)
+    p.box((0, -0.25, -3.12), (1.44, 1.9, 0.04), 'skin', ao=0.16)
+    p.box((0, 0.5, -3.08), (0.8, 0.1, 0.03), 'accent', ao=0.2)
+    p.loft([[V(-0.3, y - 0.03, z), V(0.3, y - 0.03, z), V(0.3, y, z), V(-0.3, y, z)]
+            for z, y in ((-2.1, 1.6), (-3.0, 0.78))], 'accent', ao=0.25)
     for x in (-0.9, 0.9):
         _post(p, x, 1.9, 2.81, 4.2, 0.05, 0.05, 6, 'metal')
         p.lathe([(0.05, 4.2), (0.16, 4.3), (0.16, 4.46), (0.05, 4.56)], 6, 'accent', center=(x, 0, 1.9),
@@ -570,55 +600,109 @@ def prop_sim_env_subway_entrance(p):
 
 # ---- Service and emergency vehicles ------------------------------------------------------
 
-def _sedan(p, paint, lower):
-    p.box((0, 0.12, 0), (1.60, 0.08, 3.54), 'secondary')
+def _wheel(p, x, z, radius, width, side):
+    """A tire with a hub. `side` is -1 or 1. The outer face is at `x`."""
+    inner = x - side * width
+    p.prism((inner, radius, z), (x, radius, z), radius, radius, 8, 'secondary', up=Y)
+    p.prism((x, radius, z), (x + side * 0.015, radius, z), radius * 0.55, radius * 0.5, 6, 'metal', up=Y,
+            cap_start=False)
+
+
+def _arch(p, x, z, radius, y, side, region='secondary'):
+    """A dark wheel-arch flare on a body side."""
+    points = [(z + radius * cos(a), y + radius * sin(a)) for a in (0, pi / 4, pi / 2, 3 * pi / 4, pi)]
+    p.face([p.vert(V(x, h, u)) for u, h in points], region, toward=X * side, ao=-0.3)
+
+
+def faceted_sedan(p, paint, lower=None, trim='metal'):
+    """A four-door saloon, 4.04 m long. The body is lofted, so the hood, cabin and deck slope."""
+    lower = lower or paint
+    stations = [  # z, bottom, waist, deck top, half width
+        (2.02, 0.32, 0.50, 0.64, 0.74), (1.86, 0.25, 0.56, 0.76, 0.86), (1.0, 0.25, 0.6, 0.86, 0.88),
+        (0.52, 0.25, 0.6, 0.92, 0.88), (-0.95, 0.25, 0.6, 0.93, 0.88), (-1.62, 0.25, 0.6, 0.9, 0.87),
+        (-1.94, 0.28, 0.57, 0.82, 0.84), (-2.02, 0.33, 0.52, 0.68, 0.74),
+    ]
+    rings = [[V(-w * 0.94, b, z), V(w * 0.94, b, z), V(w, m, z), V(w * 0.96, t, z), V(-w * 0.96, t, z), V(-w, m, z)]
+             for z, b, m, t, w in stations]
+    p.loft(rings, paint, cap_start=True, cap_end=True)
+    # The lower body band takes the door color.
     for side in (-1, 1):
-        p.box((side * 0.82, 0.49, -0.06), (0.08, 0.70, 2.18), lower)
-    p.box((0, 0.57, 1.48), (1.72, 0.54, 0.94), paint, bevel=0.05)
-    p.box((0, 0.57, -1.49), (1.72, 0.54, 0.88), paint, bevel=0.05)
-    p.box((0, 1.2, -0.12), (1.5, 0.72, 1.6), 'eye', taper=(0.86, 0.7))
-    p.box((0, 1.57, -0.17), (1.42, 0.04, 1.30), paint, corner=0.08)
+        p.face([p.vert(V(side * w, h, z)) for w, h, z in
+                ((0.885, 0.27, 1.02), (0.885, 0.27, -1.6), (0.885, 0.6, -1.6), (0.885, 0.6, 1.02))],
+               lower, toward=X * side, ao=-0.04)
+        for z in (1.3, -1.3):
+            _arch(p, side * 0.895, z, 0.42, 0.3, side)
+    cabin = [(0.56, 0.9, 0.9, 0.78, 0.74), (0.02, 0.91, 1.44, 0.8, 0.64), (-0.72, 0.92, 1.45, 0.8, 0.64),
+             (-1.36, 0.9, 0.94, 0.78, 0.72)]
+    rings = [[V(-wb, yb, z), V(wb, yb, z), V(wt, yt, z), V(-wt, yt, z)] for z, yb, yt, wb, wt in cabin]
+    p.loft(rings, 'eye', ao=0.1)
+    p.box((0, 1.465, -0.35), (1.32, 0.05, 0.78), paint, corner=0.06)
     for side in (-1, 1):
-        p.box((side * 0.40, 0.37, -0.12), (0.48, 0.42, 0.48), 'secondary')
-    p.plate(V(0, 0.60, 1.952), Z, Y, 1.26, 0.15, 0.012, 'skin')
-    for axle in (-1.25, 1.25):
-        _wheels(p, axle, 0.73, 0.34, 0.24)
+        for z0, z1 in ((0.5, 0.0), (-0.3, -0.4), (-1.3, -0.74)):
+            p.face([p.vert(V(side * x, y, z)) for x, y, z in
+                    ((0.795, 0.92, z0 + 0.05), (0.795, 0.92, z0 - 0.07), (0.655, 1.44, z1 - 0.07), (0.655, 1.44, z1 + 0.05))],
+                   paint, toward=V(side, 0.3, 0))
+        p.box((side * 0.92, 0.98, 0.48), (0.12, 0.09, 0.16), paint)
+        p.box((side * 0.89, 0.7, -0.2), (0.02, 0.03, 0.14), trim)
+        _wheel(p, side * 0.83, 1.3, 0.33, 0.22, side)
+        _wheel(p, side * 0.83, -1.3, 0.33, 0.22, side)
+        p.plate(V(side * 0.56, 0.6, 1.95), V(0, 0.3, 1), Y, 0.34, 0.12, 0.02, 'skin', shrink=0.9, ao=0.16)
+        p.plate(V(side * 0.56, 0.7, -2.0), V(0, 0.2, -1), Y, 0.32, 0.12, 0.02, 'primary', shrink=0.9, ao=0.1)
+    p.plate(V(0, 0.52, 2.0), V(0, 0.2, 1), Y, 0.6, 0.14, 0.02, 'secondary', shrink=0.9, ao=-0.1)
+    for z, face in ((2.03, Z), (-2.03, -Z)):
+        p.box((0, 0.33, z), (1.5, 0.12, 0.1), trim, corner=0.03)
+    p.plate(V(0, 0.52, -2.02), -Z, Y, 0.42, 0.12, 0.01, 'skin', shrink=0.95)
 
 
 def prop_sim_env_police_car(p):
-    _sedan(p, 'skin', 'secondary')
-    p.box((0, 1.64, -0.17), (1.1, 0.1, 0.26), 'secondary')
+    faceted_sedan(p, 'skin', 'secondary')
+    p.box((0, 1.51, -0.3), (1.0, 0.07, 0.24), 'secondary')
     for side, region in ((-1, 'primary'), (1, 'accent')):
-        p.box((side * 0.3, 1.71, -0.17), (0.46, 0.08, 0.22), region)
-    p.box((0, 0.42, 2.0), (1.3, 0.3, 0.1), 'secondary')
+        p.box((side * 0.27, 1.58, -0.3), (0.42, 0.08, 0.2), region, ao=0.14)
+    p.box((0, 0.42, 2.08), (1.2, 0.26, 0.08), 'secondary')
     for side in (-1, 1):
-        p.plate(V(side * 0.865, 0.62, -0.06), X * side, Y, 1.6, 0.12, 0.01, 'accent', shrink=0.95)
-
-
-def _van_body(p, length, height, paint, cab_paint, floor=0.62):
-    half = length / 2
-    p.box((0, 0.36, 0), (1.8, 0.12, length), 'secondary')
-    body = length - 1.6
-    p.box((0, floor + height / 2, -half + body / 2), (2.0, height, body), paint, bevel=0.04)
-    p.box((0, 1.03, half - 0.8), (1.9, 0.96, 1.6), cab_paint, bevel=0.04)
-    p.box((0, 1.85, half - 0.95), (1.84, 0.72, 1.1), 'eye', taper=(0.98, 0.8))
-    p.box((0, 2.23, half - 0.95), (1.86, 0.06, 1.0), cab_paint)
-    p.plate(V(0, 0.8, half + 0.002), Z, Y, 1.5, 0.18, 0.012, 'secondary')
-    return half
+        p.face([p.vert(V(side * 0.888, h, z)) for h, z in ((0.62, 1.0), (0.62, -1.55), (0.7, -1.55), (0.7, 1.0))],
+               'accent', toward=X * side, ao=0.06)
 
 
 def prop_sim_env_ambulance(p):
-    half = _van_body(p, 5.0, 1.8, 'skin', 'skin')
+    # A box ambulance on a van cab. The cab hood slopes to the windscreen. The body has chamfered edges.
+    L, half = 5.0, 2.5
+    p.box((0, 0.36, -0.2), (1.8, 0.12, 4.4), 'secondary')
+    p.box((0, 1.6, -0.95), (2.04, 2.0, 3.1), 'skin', corner=0.12, bevel=0.08, cap_start=False)
     for side in (-1, 1):
-        p.plate(V(side * 1.0, 1.2, -0.8), X * side, Y, 3.2, 0.24, 0.012, 'primary', shrink=0.96)
-        p.plate(V(side * 1.0, 1.85, -0.8), X * side, Y, 0.5, 0.5, 0.012, 'primary', shrink=0.9)
-        p.plate(V(side * 0.92, 1.85, half - 0.95), X * side, Y, 0.9, 0.5, 0.012, 'eye', shrink=0.9)
-    p.box((0, 2.31, half - 0.95), (1.2, 0.12, 0.26), 'accent')
+        p.plate(V(side * 1.02, 1.3, -0.95), X * side, Y, 3.0, 0.22, 0.012, 'primary', shrink=0.99)
+        p.plate(V(side * 1.02, 2.22, -0.95), X * side, Y, 3.0, 0.1, 0.012, 'primary', shrink=0.99)
+        cx, cy = -0.4, 1.82
+        p.plate(V(side * 1.025, cy, cx), X * side, Y, 0.16, 0.48, 0.012, 'primary', shrink=1.0)
+        p.plate(V(side * 1.025, cy, cx), X * side, Y, 0.48, 0.16, 0.012, 'primary', shrink=1.0)
+        p.plate(V(side * 1.02, 1.85, -1.9), X * side, Y, 0.7, 0.42, 0.012, 'eye', shrink=0.92)
+        p.box((side * 0.98, 2.67, -2.3), (0.22, 0.1, 0.16), 'primary', ao=0.14)
+        p.box((side * 0.98, 2.67, 0.4), (0.22, 0.1, 0.16), 'accent', ao=0.14)
+        for z in (1.65, -1.75):
+            _arch(p, side * 1.03, z, 0.46, 0.36, side)
+            _wheel(p, side * 0.96, z, 0.37, 0.26, side)
+    stations = [(2.5, 0.42, 0.62, 0.9), (2.3, 0.36, 1.12, 0.96), (1.45, 0.36, 1.25, 0.98), (0.6, 0.36, 1.25, 0.98)]
+    rings = [[V(-w * 0.95, b, z), V(w * 0.95, b, z), V(w, t, z), V(-w, t, z)] for z, b, t, w in stations]
+    p.loft(rings, 'skin', cap_start=True)
+    cab = [(1.45, 1.25, 1.25, 0.96, 0.96), (0.95, 1.25, 2.12, 0.96, 0.92), (0.6, 1.25, 2.16, 0.96, 0.92)]
+    rings = [[V(-wb, yb, z), V(wb, yb, z), V(wt, yt, z), V(-wt, yt, z)] for z, yb, yt, wb, wt in cab]
+    p.loft(rings, 'eye', ao=0.1)
+    p.box((0, 2.2, 0.8), (1.88, 0.08, 0.5), 'skin', corner=0.04)
     for side in (-1, 1):
-        p.box((side * 0.85, 2.48, -2.3), (0.22, 0.12, 0.16), 'primary')
-    p.plate(V(0, 1.5, -half - 0.002), -Z, Y, 1.0, 1.4, 0.012, 'secondary', shrink=0.96)
-    for axle in (-1.6, 1.55):
-        _wheels(p, axle, 0.88, 0.38, 0.26)
+        p.face([p.vert(V(side * 0.965, y, z)) for y, z in ((1.28, 0.62), (1.28, 0.9), (2.1, 0.9), (2.1, 0.62))],
+               'skin', toward=X * side)
+        p.box((side * 1.06, 1.42, 1.32), (0.1, 0.14, 0.18), 'skin')
+        p.plate(V(side * 0.6, 0.86, 2.47), V(0, 0.2, 1), Y, 0.34, 0.14, 0.02, 'skin', shrink=0.9, ao=0.16)
+    p.box((0, 2.3, 0.85), (1.3, 0.1, 0.26), 'accent', ao=0.12)
+    p.box((-0.33, 2.38, 0.85), (0.5, 0.08, 0.22), 'primary', ao=0.14)
+    p.plate(V(0, 0.7, 2.5), V(0, 0.2, 1), Y, 0.8, 0.18, 0.02, 'secondary', shrink=0.9, ao=-0.1)
+    p.box((0, 0.48, 2.54), (1.86, 0.16, 0.12), 'metal', corner=0.04)
+    p.plate(V(0, 1.6, -L / 2), -Z, Y, 1.8, 1.8, 0.012, 'skin', shrink=0.98)
+    p.box((0, 1.6, -2.51), (0.04, 1.7, 0.02), 'secondary')
+    for x in (-0.45, 0.45):
+        p.plate(V(x, 2.0, -2.52), -Z, Y, 0.5, 0.5, 0.01, 'eye', shrink=0.9)
+    p.box((0, 0.5, -2.52), (1.9, 0.18, 0.1), 'metal')
 
 
 def prop_sim_env_garbage_truck(p):
@@ -746,19 +830,33 @@ def _trunk(p, height, radius):
     _post(p, 0, 0, 0, height, radius, radius * 0.7, 6, 'secondary', cap_start=False)
 
 
+def _clusters(p, clusters, region, n=7):
+    """Faceted foliage clumps. Each clump is (x, y, z, radius, half height, ao)."""
+    for i, (cx, cy, cz, rx, ry, ao) in enumerate(clusters):
+        p.lathe([(rx * 0.5, cy - ry * 0.85), (rx, cy - ry * 0.2), (rx * 0.84, cy + ry * 0.42)], n, region,
+                center=(cx, 0, cz), cap_start=True, tip_end=V(cx, cy + ry, cz), phase=0.4 * i, ao=ao)
+
+
+def _limbs(p, base, tips, radius=0.07):
+    for x, y, z in tips:
+        p.prism(base, (x, y, z), radius, radius * 0.55, 4, 'secondary', up=V(0, 0, 1) if abs(z - base[2]) < 0.3 else Y)
+
+
 def prop_sim_env_street_tree_round(p):
+    # A broad street tree: five clumps of different size around a forked trunk.
     _trunk(p, 2.3, 0.13)
-    p.lathe([(0.3, 1.9), (1.25, 2.4), (1.45, 3.2), (1.15, 4.05)], 8, 'hair', cap_start=True,
-            tip_end=V(0, 4.55, 0))
-    p.lathe([(0.2, 3.2), (0.7, 3.5), (0.62, 4.15)], 6, 'hair', center=(0.7, 0, 0.35), cap_start=True,
-            tip_end=V(0.66, 4.6, 0.32), ao=0.12)
-    p.prism((0, 1.7, 0), (0.62, 2.45, 0.3), 0.06, 0.04, 4, 'secondary')
+    _limbs(p, (0, 2.0, 0), ((-0.7, 2.9, 0.3), (0.65, 3.0, -0.3), (0.1, 3.4, 0.0)))
+    _clusters(p, ((0, 3.55, 0, 1.0, 0.9, 0.06), (-0.78, 3.0, 0.38, 0.62, 0.62, -0.04),
+                  (0.78, 3.1, -0.32, 0.6, 0.6, 0.0), (0.28, 4.05, 0.5, 0.52, 0.5, 0.12),
+                  (-0.2, 2.8, -0.72, 0.56, 0.5, -0.06)), 'hair')
 
 
 def prop_sim_env_street_tree_column(p):
+    # A columnar tree built from stacked clumps that narrow toward the top.
     _trunk(p, 1.6, 0.12)
-    p.lathe([(0.25, 1.2), (0.72, 1.9), (0.82, 3.2), (0.7, 4.6), (0.42, 5.6)], 7, 'hair', cap_start=True,
-            tip_end=V(0, 6.3, 0), phase=0.3)
+    _clusters(p, ((0, 2.1, 0, 0.74, 0.8, -0.04), (0.12, 3.2, -0.08, 0.7, 0.85, 0.02),
+                  (-0.1, 4.3, 0.08, 0.6, 0.8, 0.06), (0.05, 5.3, 0, 0.44, 0.75, 0.12),
+                  (0.32, 2.9, 0.34, 0.4, 0.5, -0.02)), 'hair', n=6)
 
 
 def prop_sim_env_tree_planter(p):
@@ -767,9 +865,10 @@ def prop_sim_env_tree_planter(p):
     for x, z, w, d in ((0, 0.68, 1.6, 0.22), (0, -0.68, 1.6, 0.22), (0.68, 0, 0.22, 1.14), (-0.68, 0, 0.22, 1.14)):
         p.box((x, 0.51, z), (w, 0.06, d), 'primary')
     p.box((0, 0.46, 0), (1.14, 0.04, 1.14), 'secondary')
-    _post(p, 0, 0, 0.48, 2.0, 0.09, 0.07, 6, 'secondary')
-    p.lathe([(0.25, 1.7), (1.0, 2.1), (1.1, 2.75), (0.7, 3.3)], 8, 'accent', cap_start=True,
-            tip_end=V(0, 3.6, 0))
+    _post(p, 0, 0, 0.48, 1.9, 0.09, 0.07, 6, 'secondary')
+    _limbs(p, (0, 1.7, 0), ((-0.5, 2.3, 0.25), (0.5, 2.35, -0.2)), radius=0.05)
+    _clusters(p, ((0, 2.6, 0, 0.78, 0.6, 0.06), (-0.58, 2.3, 0.3, 0.5, 0.42, -0.02),
+                  (0.56, 2.36, -0.26, 0.5, 0.44, 0.0), (0.12, 3.05, 0.2, 0.42, 0.36, 0.12)), 'accent')
 
 
 def prop_sim_env_planter_long(p):
@@ -875,33 +974,70 @@ def prop_sim_env_paving_grate(p):
 
 # ---- Skyline backdrops --------------------------------------------------------------------
 
-def _skyline_block(p, x0, x1, height, role, rows, step=None):
-    p.box(((x0 + x1) / 2, height / 2, 0), (x1 - x0, height, 1.2), role, cap_start=False)
-    for i in range(rows):
-        y = height * (0.18 + 0.72 * i / max(1, rows - 1)) if rows > 1 else height * 0.5
-        p.plate(V((x0 + x1) / 2, y, 0.6), Z, Y, (x1 - x0) * 0.82, 0.5, 0.02, 'eye', shrink=0.96)
-    if step:
-        sw, sh = step
-        p.box(((x0 + x1) / 2, height + sh / 2, -0.1), (sw, sh, 0.9), role, cap_start=False)
+def _skyline_block(p, x0, x1, z0, z1, height, role, windows, top, exposed=0.0):
+    """One distant block. `windows` is 'columns', 'bands' or 'grid'. `top` sets the roof shape.
+    Windows face +Z. Rows above `exposed` also face +X, where no neighbour hides the side."""
+    w, d = x1 - x0, z1 - z0
+    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+    p.box((cx, height / 2, cz), (w, height, d), role, cap_start=False)
+
+    def front(u, y, width, h):
+        p.plate(V(u, y, z1), Z, Y, width, h, 0.03, 'eye', shrink=0.97)
+
+    def side(v, y, width, h):
+        if y - h / 2 > exposed:
+            p.plate(V(x1, y, v), X, Y, width, h, 0.03, 'eye', shrink=0.97)
+
+    if windows == 'columns':
+        n = max(2, int(w / 0.9))
+        for i in range(n):
+            front(x0 + w * (i + 0.5) / n, height * 0.52, w / n * 0.5, height * 0.84)
+        side(cz, height * 0.6, d * 0.5, height * 0.7)
+    elif windows == 'bands':
+        rows = max(3, int(height / 2.4))
+        for i in range(rows):
+            y = height * (0.12 + 0.8 * i / (rows - 1))
+            front(cx, y, w * 0.86, 0.55)
+            side(cz, y, d * 0.8, 0.55)
+    else:
+        rows = max(3, int(height / 3.0))
+        for i in range(rows):
+            y = height * (0.14 + 0.76 * i / (rows - 1))
+            for u in (x0 + w * 0.27, x1 - w * 0.27):
+                front(u, y, w * 0.36, 0.9)
+    if top == 'setback':
+        p.box((cx - w * 0.1, height + 0.9, cz - d * 0.15), (w * 0.6, 1.8, d * 0.6), role, cap_start=False)
+        p.box((cx - w * 0.1, height + 1.86, cz - d * 0.15), (w * 0.64, 0.12, d * 0.64), 'metal', cap_start=False)
+    elif top == 'crown':
+        p.box((cx, height + 0.25, cz), (w + 0.1, 0.5, d + 0.1), 'accent', cap_start=False, ao=0.1)
+        p.box((cx, height + 1.3, cz), (w * 0.55, 1.6, d * 0.55), role, taper=0.7, cap_start=False)
+        _post(p, cx, cz, height + 2.1, height + 4.6, 0.12, 0.03, 4, 'metal')
+    elif top == 'slope':
+        rings = [[V(x, height, z0), V(x, height, z1), V(x, height + w * 0.0 + 1.6, z1), V(x, height + 0.3, z0)]
+                 for x in (x0, x1)]
+        p.loft(rings, 'metal', cap_start=True, cap_end=True, ao=0.06)
+    elif top == 'spire':
+        p.box((cx, height + 1.5, cz), (w * 0.7, 3.0, d * 0.7), role, taper=0.45, cap_start=False)
+        _post(p, cx, cz, height + 3.0, height + 7.0, 0.14, 0.03, 4, 'metal')
+    else:
+        p.box((cx + w * 0.2, height + 0.6, cz - d * 0.2), (w * 0.3, 1.2, d * 0.3), 'metal', cap_start=False)
+        p.box((cx, height + 0.2, cz), (w + 0.06, 0.4, d + 0.06), 'skin', cap_start=False)
 
 
 def prop_sim_env_skyline_near(p):
-    # A 12 m row of distant blocks for the edge of a layout. The windows face +Z.
-    _skyline_block(p, -6, -3.2, 9.0, 'primary', 4, step=(1.4, 1.2))
-    _skyline_block(p, -3.2, -0.6, 12.4, 'skin', 5)
-    _skyline_block(p, -0.6, 2.8, 7.6, 'secondary', 3, step=(2.0, 0.8))
-    _skyline_block(p, 2.8, 6, 10.8, 'primary', 4)
-    p.lathe([(0.5, 12.4), (0.5, 13.4), (0.05, 13.8)], 6, 'metal', center=(-1.6, 0, 0), cap_end=True)
-    _post(p, 4.2, 0, 10.8, 13.2, 0.06, 0.03, 4, 'metal')
+    # A 12 m row of distant blocks for the edge of a layout. The blocks step back by up to 3 m.
+    _skyline_block(p, -6, -3.4, -1.0, 1.0, 9.4, 'primary', 'grid', 'setback')
+    _skyline_block(p, -3.4, -0.4, -1.5, 0.6, 13.2, 'skin', 'columns', 'crown', exposed=7.8)
+    _skyline_block(p, -0.4, 2.6, -0.6, 1.5, 7.8, 'secondary', 'bands', 'slope')
+    _skyline_block(p, 2.6, 6, -1.2, 0.9, 11.2, 'metal', 'columns', 'flat')
 
 
 def prop_sim_env_skyline_far(p):
     # A 16 m row of tall blocks. Place it behind the near row.
-    _skyline_block(p, -8, -4.4, 15.5, 'skin', 6, step=(2.2, 2.0))
-    _skyline_block(p, -4.4, -1.2, 21.0, 'primary', 7)
-    _skyline_block(p, -1.2, 3.0, 13.0, 'skin', 5)
-    _skyline_block(p, 3.0, 8.0, 18.0, 'primary', 6, step=(3.0, 1.6))
-    _post(p, -2.8, 0, 21.0, 25.0, 0.12, 0.03, 4, 'metal')
+    _skyline_block(p, -8, -4.6, -1.5, 0.5, 16.0, 'skin', 'columns', 'setback', exposed=22.0)
+    _skyline_block(p, -4.6, -1.4, -0.8, 1.5, 22.0, 'primary', 'bands', 'spire', exposed=13.0)
+    _skyline_block(p, -1.4, 2.8, -1.2, 1.0, 13.0, 'secondary', 'grid', 'flat', exposed=18.5)
+    _skyline_block(p, 2.8, 8, -1.5, 0.8, 18.5, 'metal', 'columns', 'slope')
 
 
 ENVIRONMENT_PROPS = [

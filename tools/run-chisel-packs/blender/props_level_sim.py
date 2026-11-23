@@ -4,9 +4,10 @@ import math
 from mathutils import Matrix
 
 from props_environment_sim import ENVIRONMENT_PROPS
+from props_environment_sim_civic import ENVIRONMENT_PROPS as CIVIC_PROPS
 from props_environment_sim_district import ENVIRONMENT_PROPS as DISTRICT_PROPS
 from props_environment_sim_finish import ENVIRONMENT_PROPS as FINISH_PROPS
-from props_environment_sim_towers import ENVIRONMENT_PROPS as TOWER_PROPS
+from props_environment_sim_towers import ENVIRONMENT_PROPS as TOWER_PROPS, faceted_sedan
 from props_kit_sim import SIM_KIT_STATIC
 from props_sim_market import SIM_MARKET_STATIC
 
@@ -235,34 +236,16 @@ def prop_park_gazebo(part):
 
 # ---- City Vehicles ----------------------------------------------------------
 
-def _city_car(part, paint):
-    # The lower door panels enclose the footwell between the two axles.
-    part.box((0, .12, 0), (1.60, .08, 3.54), 'secondary')
-    for side in (-1, 1):
-        part.box((side * .82, .49, -.06), (.08, .70, 2.18), paint)
-    part.box((0, .57, 1.48), (1.72, .54, .94), paint, bevel=.05)
-    part.box((0, .57, -1.49), (1.72, .54, .88), paint, bevel=.05)
-    cabin = [pk.rect_ring(V(0, y, z), X, Z, w, d, .08)
-             for y, z, w, d in ((.84, -.06, .86, 1.12), (1.55, -.17, .71, .78))]
-    part.loft(cabin, 'eye', ao=.12)
-    part.box((0, 1.57, -.17), (1.42, .04, 1.56), paint, corner=.08)
-    for side in (-1, 1):
-        part.prism(V(side*.86, .84, -.22), V(side*.71, 1.55, -.22),
-                   .045, .045, 4, paint)
-        part.box((side*.40, .37, -.12), (.48, .42, .48), 'secondary')
-        part.box((side*.40, .81, -.35), (.48, .48, .08), 'secondary')
-    part.plate(V(0, .60, 1.952), Z, Y, 1.26, .15, .012, 'skin')
-    for axle in (-1.25, 1.25):
-        wheel_pair(part, axle, .795, .34, .18)
-
-
 def prop_city_sedan(part):
-    _city_car(part, 'accent')
+    faceted_sedan(part, 'accent')
 
 
 def prop_city_taxi(part):
-    _city_car(part, 'primary')
-    part.box((0, 1.63, -.17), (.54, .08, .29), 'skin', bevel=.02, ao=.14)
+    faceted_sedan(part, 'primary')
+    part.box((0, 1.53, -0.3), (.52, .1, .24), 'skin', bevel=.02, ao=.14)
+    for side in (-1, 1):
+        part.face([part.vert(V(side * .888, h, z)) for h, z in ((.66, .95), (.66, -1.5), (.72, -1.5), (.72, .95))],
+                  'secondary', toward=X * side, ao=-.04)
 
 
 def prop_delivery_van(part):
@@ -437,6 +420,7 @@ SIM_LEVEL_STATIC = [
     *FINISH_PROPS,
     *DISTRICT_PROPS,
     *TOWER_PROPS,
+    *CIVIC_PROPS,
     (prop_road_straight, 'Asphalt Straight Road'),
     (prop_road_corner, 'Asphalt Corner Road'),
     (prop_road_tsplit, 'Asphalt T-Intersection'),
