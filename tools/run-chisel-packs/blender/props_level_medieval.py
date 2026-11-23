@@ -7,6 +7,7 @@ from build_props import make_contract, sample_prop_clip
 from props_environment_medieval import ENVIRONMENT_PROPS
 from props_environment_medieval_finish import ENVIRONMENT_PROPS as FINISH_PROPS
 from props_environment_medieval_precinct import ENVIRONMENT_PROPS as PRECINCT_PROPS
+from props_environment_medieval_keep import ENVIRONMENT_PROPS as KEEP_PROPS
 from props_kit_medieval import KIT_PROPS
 from props_medieval_quay import QUAY_PROPS, prop_castle_keep_tower, prop_thatched_cottage
 import polykit as pk
@@ -405,6 +406,7 @@ MEDIEVAL_LEVEL_STATIC = [
     *ENVIRONMENT_PROPS,
     *FINISH_PROPS,
     *PRECINCT_PROPS,
+    *KEEP_PROPS,
     (prop_grass_tile, 'Meadow Grass Tile'),
     (prop_dirt_path_tile, 'Village Dirt Path Tile'),
     (prop_cobble_road_tile, 'Cobblestone Street Tile'),
