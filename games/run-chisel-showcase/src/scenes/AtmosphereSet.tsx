@@ -1,0 +1,122 @@
+import { useThree } from '@react-three/fiber'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
+import { BackSide, BufferAttribute, BufferGeometry, Fog, ShaderMaterial, SphereGeometry, Vector3 } from 'three'
+import { COLOR_DIRECTION } from '@chisel/contracts/colorDirection'
+import { PALETTE_REGION_U, PALETTE_REGIONS, type PaletteColors } from '@chisel/contracts/palette'
+import { createPolyMaterial } from '../avatar/polyMaterial'
+import { apronMesh, type RouteAtmosphere, type StageFogSettings } from './stageAtmosphere'
+
+/** Below the floor tiles, so the apron never covers a tile top. */
+const APRON_HEIGHT = -0.02
+/**
+ * Shade ramp value of the apron (0 is dark, 1 is the bright value of a tile top). The rim light of the
+ * palette shader makes a far ground plane bright at a low view angle. A middle value keeps the apron
+ * below the sky value at the horizon.
+ */
+const APRON_SHADE = 0.4
+
+/** The only writer of `scene.fog` on the stage. `null` removes the fog. */
+export function StageFog({ fog }: { fog: StageFogSettings | null }) {
+  const scene = useThree((state) => state.scene)
+  const instance = useMemo(() => new Fog('#000000', 1, 2), [])
+  const color = fog?.color
+  const near = fog?.near
+  const far = fog?.far
+  useLayoutEffect(() => {
+    if (color === undefined || near === undefined || far === undefined) return
+    instance.color.set(color)
+    instance.near = near
+    instance.far = far
+    scene.fog = instance
+    return () => { scene.fog = null }
+  }, [color, far, instance, near, scene])
+  return null
+}
+
+const SKY_VERTEX = /* glsl */ `
+  varying vec3 vSkyDirection;
+  void main() {
+    vSkyDirection = position;
+    gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.0);
+    // Put the sky on the far plane. Opaque geometry drawn before it hides it with the depth test.
+    gl_Position.z = gl_Position.w;
+  }
+`
+
+// The colors are sRGB and go to the output without tone mapping. Three.js mixes the fog color in the
+// same way, so the fogged ground meets the horizon color exactly.
+const SKY_FRAGMENT = /* glsl */ `
+  uniform vec3 uHorizon;
+  uniform vec3 uZenith;
+  varying vec3 vSkyDirection;
+  void main() {
+    float height = clamp(normalize(vSkyDirection).y, 0.0, 1.0);
+    gl_FragColor = vec4(mix(uHorizon, uZenith, smoothstep(0.0, 0.6, height)), 1.0);
+  }
+`
+
+const srgb = (hex: string) => {
+  const value = Number.parseInt(hex.slice(1), 16)
+  return new Vector3((value >> 16 & 255) / 255, (value >> 8 & 255) / 255, (value & 255) / 255)
+}
+
+/**
+ * A gradient sky around the route camera: the fog color at the horizon and a darker backdrop
+ * color at the zenith. It draws after the opaque geometry, so it shades only the open sky pixels.
+ */
+function RouteSky({ sky }: { sky: RouteAtmosphere['sky'] }) {
+  const geometry = useMemo(() => new SphereGeometry(1, 16, 8), [])
+  const material = useMemo(() => new ShaderMaterial({
+    vertexShader: SKY_VERTEX,
+    fragmentShader: SKY_FRAGMENT,
+    uniforms: { uHorizon: { value: new Vector3() }, uZenith: { value: new Vector3() } },
+    side: BackSide,
+    depthWrite: false,
+    fog: false,
+  }), [])
+  useLayoutEffect(() => {
+    material.uniforms.uHorizon!.value.copy(srgb(sky.horizon))
+    material.uniforms.uZenith!.value.copy(srgb(sky.zenith))
+  }, [material, sky.horizon, sky.zenith])
+  useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
+  return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={1} />
+}
+
+/**
+ * The ground past the layout edge. It uses the prop palette shader, so it gets the same lights as the
+ * floor tiles and compiles no new shader program. The fog hides its outer edge.
+ */
+function GroundApron({ apron }: { apron: RouteAtmosphere['apron'] }) {
+  const { hole, reach, color } = apron
+  const geometry = useMemo(() => {
+    const { positions, indices } = apronMesh(hole, reach, APRON_HEIGHT)
+    const count = positions.length / 3
+    const result = new BufferGeometry()
+    result.setAttribute('position', new BufferAttribute(positions, 3))
+    result.setAttribute('normal', new BufferAttribute(new Float32Array(count * 3).map((_, i) => i % 3 === 1 ? 1 : 0), 3))
+    const u = PALETTE_REGION_U.primary
+    const { uvMin, uvMax } = COLOR_DIRECTION.shade
+    const v = uvMin + APRON_SHADE * (uvMax - uvMin)
+    result.setAttribute('uv', new BufferAttribute(new Float32Array(count * 2).map((_, i) => i % 2 === 0 ? u : v), 2))
+    result.setIndex(new BufferAttribute(indices, 1))
+    result.computeBoundingSphere()
+    return result
+  }, [hole, reach])
+  const material = useMemo(() => {
+    const palette = Object.fromEntries(PALETTE_REGIONS.map((region) => [region, color])) as PaletteColors
+    return createPolyMaterial(palette)
+  }, [color])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  useEffect(() => () => material.dispose(), [material])
+  return <mesh geometry={geometry} material={material} />
+}
+
+/** The eye-level atmosphere of a construction-kit layout: a ground apron and a gradient sky. Use it with the route fog. */
+export function RouteAtmosphereSet({ atmosphere }: { atmosphere: RouteAtmosphere }) {
+  return (
+    <>
+      <GroundApron apron={atmosphere.apron} />
+      <RouteSky sky={atmosphere.sky} />
+    </>
+  )
+}

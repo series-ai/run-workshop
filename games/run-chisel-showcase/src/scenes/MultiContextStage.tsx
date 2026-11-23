@@ -18,6 +18,9 @@ import { StageTileBatch } from './StageTileBatch'
 import { StagePropShadows } from './StagePropShadows'
 import { COLOR_DIRECTION, propPaletteFor } from '@chisel/contracts/colorDirection'
 import { isLargeLayout, type routeView } from './routeView'
+import { groupStagePlacements, type StageBatchRule } from './stageBatches'
+import { layoutGroundRect, NO_FOG, routeAtmosphere, type StageFogSettings } from './stageAtmosphere'
+import { RouteAtmosphereSet, StageFog } from './AtmosphereSet'
 
 export interface MultiContextStageProps {
   catalogs: PackCatalog[]
@@ -31,8 +34,11 @@ export interface MultiContextStageProps {
 }
 
 const AMBIENT_CLIP_ORDER = ['Idle', 'Hover', 'Spin', 'Sweep', 'Swing', 'Loop', 'Pulse', 'Active', 'Open', 'Closed', 'Down', 'Armed']
-// Bound each batch so the camera can cull tiles beyond its view.
-const TILE_BATCH_SPAN = 6
+// A construction-kit layout draws each static prop in one batch. Its whole layout is in the overview,
+// and culling cells at eye level would save triangles but cost many more draw calls.
+// A showcase scene batches its floor tiles per cell, so the close camera culls the cells beyond its view.
+const KIT_BATCHES: StageBatchRule = { kind: 'layout' }
+const SCENE_BATCHES: StageBatchRule = { kind: 'cell', span: 6 }
 const STAGE_OPTICS: Readonly<Partial<Record<string, PolyOptics>>> = {
   prop_city_bus: { glass: 0.75 },
   prop_corner_bistro: { glass: 0.42 },
@@ -131,29 +137,14 @@ function Diorama({
   }, [context, layout.props.length, kitLayout, placements])
   useEffect(() => () => Object.values(materials).forEach((material) => material.dispose()), [materials])
 
-  const propGroups = useMemo(() => {
-    const groups = new Map<string, {
-      item: WorldPropEntry
-      material: ReturnType<typeof createPolyMaterial>
-      firstIndex: number
-      placements: PropPlacement[]
-    }>()
-    placements.forEach((placement, i) => {
-      const item = propById.get(placement.id)
-      if (!item) throw new Error(`Missing prop "${placement.id}" in "${context}" catalog.`)
-      const floor = isFloorTileId(item.id)
-      const materialKey = i >= layout.props.length ? `backdrop:${item.id}`
-        : materials[item.id] ? item.id : kitLayout ? 'base' : stagePropKind(item.id, floor)
-      const [x, , z] = placement.position
-      const column = Math.floor(x / TILE_BATCH_SPAN)
-      const row = Math.floor(z / TILE_BATCH_SPAN)
-      const key = (floor || kitLayout) && !item.clips?.length && !placement.clip ? `${materialKey}/${item.id}/${column}/${row}` : String(i)
-      const group = groups.get(key)
-      if (group) group.placements.push(placement)
-      else groups.set(key, { item, material: materials[materialKey]!, firstIndex: i, placements: [placement] })
-    })
-    return groups
-  }, [context, kitLayout, layout.props.length, materials, placements, propById])
+  const propGroups = useMemo(() => groupStagePlacements({
+    placements,
+    props: propById,
+    rule: kitLayout ? KIT_BATCHES : SCENE_BATCHES,
+    isFloorTile: isFloorTileId,
+    materialKeyFor: (item, i) => i >= layout.props.length ? `backdrop:${item.id}`
+      : materials[item.id] ? item.id : kitLayout ? 'base' : stagePropKind(item.id, isFloorTileId(item.id)),
+  }), [kitLayout, layout.props.length, materials, placements, propById])
 
   return (
     <group>
@@ -179,7 +170,9 @@ function Diorama({
           holdPhase={slot.holdPhase}
         />
       ))}
-      {Array.from(propGroups, ([key, { item, material, firstIndex, placements: tiles }]) => {
+      {propGroups.map(({ key, item, materialKey, firstIndex, placements: tiles }) => {
+        const material = materials[materialKey]
+        if (!material) throw new Error(`Missing stage material "${materialKey}" for "${item.id}".`)
         if (tiles.length > 1) return <StageTileBatch key={key} item={item} material={material} tiles={tiles} />
         const placement = tiles[0]!
         return (
@@ -189,7 +182,8 @@ function Diorama({
             material={material}
             position={[placement.position[0], placement.position[1], placement.position[2]]}
             rotation={[0, placement.rotationY ?? 0, 0]}
-            scale={placement.scale && [...placement.scale]}
+            // Always set the scale. A reused element keeps an old scale when the prop is undefined.
+            scale={placement.scale ? [...placement.scale] : [1, 1, 1]}
             clip={placement.clip ?? pickAmbientClip(item)}
             timeOffset={placement.timeOffset ?? firstIndex * 0.45}
           />
@@ -374,12 +368,23 @@ export function MultiContextStage({
   const columns = width < 710 ? 2 : 3
   const rows = Math.ceil(shown.length / columns)
   const environment = activeContext === 'all' ? undefined : COLOR_DIRECTION.packs[activeContext].stage.environment
+  const look = STAGE_LOOK[activeContext]
+  const kitCatalog = kitLayout && catalogs.find((item) => item.pack === activeContext)
+  const atmosphere = useMemo(() => {
+    if (!kitLayout || !environment) return null
+    if (!kitCatalog) throw new Error(`The "${activeContext}" pack catalog is missing.`)
+    const props = new Map(kitCatalog.props.map((prop) => [prop.id, prop]))
+    return routeAtmosphere(look, environment.groundPatch, layoutGroundRect(kitLayout.props, props))
+  }, [activeContext, environment, kitCatalog, kitLayout, look])
+  // A kit layout keeps a fog with no effect in the overview, so the route view compiles no shader.
+  const fog: StageFogSettings | null = closeView && environment ? { color: look.glow, near: environment.fog[0], far: environment.fog[1] }
+    : atmosphere ? (preview ? atmosphere.fog : NO_FOG(look.glow))
+      : null
 
   return (
     <>
-      {closeView && environment && (
-        <fog attach="fog" args={[STAGE_LOOK[activeContext].glow, ...environment.fog]} />
-      )}
+      <StageFog fog={fog} />
+      {preview && atmosphere && <RouteAtmosphereSet atmosphere={atmosphere} />}
       <StageLights context={activeContext} large={isLargeLayout(kitLayout)} />
       {preview ? <RouteCamera {...preview} /> : (
         <StageCamera
