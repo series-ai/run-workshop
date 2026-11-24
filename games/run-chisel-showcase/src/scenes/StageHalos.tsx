@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
-  AdditiveBlending, Color, InstancedBufferAttribute, Object3D, PlaneGeometry, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils,
+  AddEquation, Color, CustomBlending, InstancedBufferAttribute, OneFactor, ZeroFactor, Object3D, PlaneGeometry, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils,
   type InstancedMesh, type RGB,
 } from 'three'
 import type { HaloKind } from '@chisel/contracts/lightMap'
@@ -68,7 +68,14 @@ function createHaloMaterial(): ShaderMaterial {
     vertexShader: HALO_VERTEX,
     fragmentShader: HALO_FRAGMENT,
     uniforms: UniformsUtils.clone(UniformsLib.fog),
-    blending: AdditiveBlending,
+    // Add the halo color but keep the destination alpha. Plain additive blending writes alpha 1, which
+    // stamps a dark disc wherever a halo covers the transparent page behind the overview.
+    blending: CustomBlending,
+    blendEquation: AddEquation,
+    blendSrc: OneFactor,
+    blendDst: OneFactor,
+    blendSrcAlpha: ZeroFactor,
+    blendDstAlpha: OneFactor,
     transparent: true,
     depthWrite: false,
     toneMapped: false,
