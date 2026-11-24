@@ -1,10 +1,12 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo } from 'react'
-import { BackSide, BufferAttribute, BufferGeometry, Fog, ShaderMaterial, SphereGeometry, Vector3 } from 'three'
+import { BackSide, BufferAttribute, BufferGeometry, Euler, Fog, FrontSide, IcosahedronGeometry, Matrix4, Quaternion, ShaderMaterial, SphereGeometry, Vector3 } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { COLOR_DIRECTION } from '@chisel/contracts/colorDirection'
 import { PALETTE_REGION_U, PALETTE_REGIONS, type PaletteColors } from '@chisel/contracts/palette'
-import { createPolyMaterial } from '../avatar/polyMaterial'
-import { apronMesh, type RouteAtmosphere, type StageFogSettings } from './stageAtmosphere'
+import { createPolyMaterial, setPolyMaterialSpecular } from '../avatar/polyMaterial'
+import { apronMesh, cloudPuffs, type RouteAtmosphere, type StageFogSettings } from './stageAtmosphere'
+import type { CloudLayer } from './stageLighting'
 
 /** Below the floor tiles, so the apron never covers a tile top. */
 const APRON_HEIGHT = -0.02
@@ -86,7 +88,7 @@ function RouteSky({ sky }: { sky: RouteAtmosphere['sky'] }) {
  * The ground past the layout edge. It uses the prop palette shader, so it gets the same lights as the
  * floor tiles and compiles no new shader program. The fog hides its outer edge.
  */
-function GroundApron({ apron }: { apron: RouteAtmosphere['apron'] }) {
+function GroundApron({ apron, specular }: { apron: RouteAtmosphere['apron']; specular: number }) {
   const { hole, reach, color } = apron
   const geometry = useMemo(() => {
     const { positions, indices } = apronMesh(hole, reach, APRON_HEIGHT)
@@ -106,17 +108,89 @@ function GroundApron({ apron }: { apron: RouteAtmosphere['apron'] }) {
     const palette = Object.fromEntries(PALETTE_REGIONS.map((region) => [region, color])) as PaletteColors
     return createPolyMaterial(palette)
   }, [color])
+  useLayoutEffect(() => setPolyMaterialSpecular(material, specular), [material, specular])
   useEffect(() => () => geometry.dispose(), [geometry])
   useEffect(() => () => material.dispose(), [material])
   return <mesh geometry={geometry} material={material} />
 }
 
-/** The eye-level atmosphere of a construction-kit layout: a ground apron and a gradient sky. Use it with the route fog. */
-export function RouteAtmosphereSet({ atmosphere }: { atmosphere: RouteAtmosphere }) {
+const CLOUD_VERTEX = /* glsl */ `
+  varying vec3 vCloudNormal;
+  void main() {
+    vCloudNormal = normal;
+    gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.0);
+    // On the far plane, as the sky: the stage hides the clouds with the depth test.
+    gl_Position.z = gl_Position.w;
+  }
+`
+
+// Two tones and the facet normal give a faceted cumulus: the top and the sun side take the light
+// color, the underside takes the shade color. The colors are sRGB, as the sky colors.
+const CLOUD_FRAGMENT = /* glsl */ `
+  uniform vec3 uLight;
+  uniform vec3 uShade;
+  uniform vec3 uSun;
+  varying vec3 vCloudNormal;
+  void main() {
+    vec3 n = normalize(vCloudNormal);
+    float lit = clamp(0.5 + 0.45 * n.y + 0.35 * dot(n, uSun), 0.0, 1.0);
+    gl_FragColor = vec4(mix(uShade, uLight, lit), 1.0);
+  }
+`
+
+/**
+ * A ring of faceted low-poly clouds around the eye. All puffs are in one flat-shaded mesh, so the
+ * clouds add one draw call and about 20 triangles per puff. They draw after the sky and before the halos.
+ */
+function RouteClouds({ layer, sun }: { layer: CloudLayer; sun: readonly [number, number, number] }) {
+  const { count, elevation, seed } = layer
+  const [low, high] = elevation
+  const geometry = useMemo(() => {
+    const transform = new Matrix4()
+    const pieces = cloudPuffs({ count, elevation: [low, high], seed }).map(({ center, radii, turn }) => {
+      const puff = new IcosahedronGeometry(1, 0)
+      transform.compose(new Vector3(...center), new Quaternion().setFromEuler(new Euler(0, turn, 0)), new Vector3(...radii))
+      return puff.applyMatrix4(transform)
+    })
+    const merged = mergeGeometries(pieces)
+    pieces.forEach((piece) => piece.dispose())
+    if (!merged) throw new Error('The cloud puffs did not merge into one mesh.')
+    merged.computeVertexNormals()
+    return merged
+  }, [count, low, high, seed])
+  const material = useMemo(() => new ShaderMaterial({
+    vertexShader: CLOUD_VERTEX,
+    fragmentShader: CLOUD_FRAGMENT,
+    uniforms: { uLight: { value: new Vector3() }, uShade: { value: new Vector3() }, uSun: { value: new Vector3() } },
+    side: FrontSide,
+    depthWrite: false,
+    fog: false,
+  }), [])
+  useLayoutEffect(() => {
+    material.uniforms.uLight!.value.copy(srgb(layer.light))
+    material.uniforms.uShade!.value.copy(srgb(layer.shade))
+    material.uniforms.uSun!.value.set(...sun).normalize()
+  }, [layer.light, layer.shade, material, sun])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  useEffect(() => () => material.dispose(), [material])
+  return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={1.5} />
+}
+
+/**
+ * The eye-level atmosphere of a construction-kit layout: a ground apron, a gradient sky and, for a
+ * day sky, a ring of clouds. Use it with the route fog. `sun` is the key light position, so the
+ * clouds take the light from the same side as the stage.
+ */
+export function RouteAtmosphereSet({ atmosphere, specular, sun }: {
+  atmosphere: RouteAtmosphere
+  specular: number
+  sun: readonly [number, number, number]
+}) {
   return (
     <>
-      <GroundApron apron={atmosphere.apron} />
+      <GroundApron apron={atmosphere.apron} specular={specular} />
       <RouteSky sky={atmosphere.sky} />
+      {atmosphere.clouds && <RouteClouds layer={atmosphere.clouds} sun={sun} />}
     </>
   )
 }

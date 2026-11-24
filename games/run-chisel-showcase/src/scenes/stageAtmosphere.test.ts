@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorldPropEntry } from '@chisel/contracts/catalog'
-import { apronMesh, layoutGroundRect, NO_FOG, routeAtmosphere } from './stageAtmosphere'
+import { apronMesh, CLOUD_DISTANCE, cloudPuffs, layoutGroundRect, NO_FOG, routeAtmosphere } from './stageAtmosphere'
 import type { PropPlacement } from './sceneLayouts'
 
 const prop = (id: string, min: [number, number, number], max: [number, number, number]) =>
@@ -36,12 +36,14 @@ describe('layoutGroundRect', () => {
 })
 
 describe('routeAtmosphere', () => {
-  const look = { horizon: '#c9d6d6', zenith: '#5f93c4' }
+  const sky = { horizon: '#c9d6d6', zenith: '#5f93c4' }
+  const look = { sky, clouds: null }
 
   it('matches the fog color to the sky horizon', () => {
     const atmosphere = routeAtmosphere(look, '#666b58', { minX: -20, maxX: 20, minZ: -15, maxZ: 15 })
-    expect(atmosphere.fog.color).toBe(look.horizon)
-    expect(atmosphere.sky).toEqual(look)
+    expect(atmosphere.fog.color).toBe(sky.horizon)
+    expect(atmosphere.sky).toEqual(sky)
+    expect(atmosphere.clouds).toBeNull()
   })
 
   it('scales the fog with the layout span and takes the apron past the opaque fog', () => {
@@ -87,5 +89,30 @@ describe('apronMesh', () => {
 
   it('rejects an empty hole', () => {
     expect(() => apronMesh({ minX: 0, maxX: 0, minZ: 0, maxZ: 1 }, 5, 0)).toThrow(/non-empty hole/)
+  })
+})
+
+describe('cloudPuffs', () => {
+  const layer = { count: 9, elevation: [6, 20] as const, seed: 11 }
+
+  it('gives the same sky for the same seed and a different sky for another seed', () => {
+    expect(cloudPuffs(layer)).toEqual(cloudPuffs(layer))
+    expect(cloudPuffs({ ...layer, seed: 12 })).not.toEqual(cloudPuffs(layer))
+  })
+
+  it('keeps every cluster above the horizon, in its band and around the full ring', () => {
+    const puffs = cloudPuffs(layer)
+    expect(puffs.length).toBeGreaterThanOrEqual(layer.count * 3)
+    expect(puffs.length).toBeLessThanOrEqual(layer.count * 5)
+    const azimuths = new Set<number>()
+    for (const { center, radii } of puffs) {
+      const elevation = Math.asin(center[1] / CLOUD_DISTANCE) * 180 / Math.PI
+      expect(elevation).toBeGreaterThanOrEqual(layer.elevation[0])
+      expect(elevation).toBeLessThan(layer.elevation[1] + 3)
+      // The bottom of the puff stays above the horizon.
+      expect(center[1] - radii[1]).toBeGreaterThan(0)
+      azimuths.add(Math.floor((Math.atan2(center[0], -center[2]) + Math.PI) / (Math.PI / 2)))
+    }
+    expect(azimuths.size).toBe(4)
   })
 })

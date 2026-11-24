@@ -9,9 +9,10 @@ import { CONTEXT_PACK_KEYS, type ContextPackKey } from '@chisel/contracts/packs'
 import { PALETTE_REGIONS } from '@chisel/contracts/palette'
 import { PolyAvatar, PolyProp } from '../avatar/PolyAvatar'
 import { selectionFromPreset, type PolyPartIndex } from '../avatar/composePolyAvatar'
-import { createPolyMaterial, type PolyOptics } from '../avatar/polyMaterial'
+import { createPolyMaterial, setPolyMaterialSpecular, type PolyOptics } from '../avatar/polyMaterial'
 import { DIORAMA_SPACING, isFloorTileId, SCENE_BACKDROPS, SCENE_DEPTH, SCENE_LAYOUTS, SCENE_WIDTH, type ContextSceneLayout, type PropPlacement } from './sceneLayouts'
-import { ROUTE_SKIES, SCENE_CAMERAS, stagePropKind, stagePropPalette, STAGE_LOOK, type StageContext } from './stageLook'
+import { SCENE_CAMERAS, stagePropKind, stagePropPalette, STAGE_LOOK, type StageContext } from './stageLook'
+import { packLookFor, stageLightingFor, type StageLighting } from './stageLighting'
 import { ContextTerrain } from './sceneTerrain'
 import { CornerCafeSkyline } from './CornerCafeSkyline'
 import { StageTileBatch } from './StageTileBatch'
@@ -72,6 +73,7 @@ function Diorama({
   showBackdrop,
   kitLayout,
   showRoofs,
+  specular,
 }: {
   catalog: PackCatalog
   index: PolyPartIndex
@@ -80,6 +82,8 @@ function Diorama({
   showBackdrop: boolean
   kitLayout?: ConstructionLayout
   showRoofs?: boolean
+  /** Specular scale of every prop material of the diorama (see `StageLighting.specular`). */
+  specular: number
 }) {
   const context = catalog.pack as ContextPackKey
   const layout = useMemo<ContextSceneLayout>(
@@ -143,6 +147,10 @@ function Diorama({
     }
     return result
   }, [context, layout.props, kitLayout, placements])
+  // A uniform, so a look change compiles no shader and keeps the materials.
+  useLayoutEffect(() => {
+    for (const material of Object.values(materials)) setPolyMaterialSpecular(material, specular)
+  }, [materials, specular])
   useEffect(() => () => Object.values(materials).forEach((material) => material.dispose()), [materials])
   // The halos of the layout props. The tinted backdrop pieces have none.
   const halos = useMemo(() => layoutHalos(layout.props, LIGHT_MAPS[context]), [context, layout.props])
@@ -209,31 +217,29 @@ function Diorama({
   )
 }
 
-function StageLights({ context, large }: { context: StageContext; large: boolean }) {
-  if (large && context === 'cyberpunk') {
-    return <>
-      <hemisphereLight args={['#e0efff', '#c6a7b8', 2.25]} />
-      <directionalLight position={[-5, 9, 4]} color="#fff0db" intensity={3.1} />
-      <directionalLight position={[5, 5, -7]} color="#a6caff" intensity={1.5} />
-    </>
-  }
-  const look = STAGE_LOOK[context]
-  const night = context === 'cyberpunk' || context === 'monsters'
-  const practicals = context === 'all' ? [] : COLOR_DIRECTION.packs[context].stage.practicals
+/** The lights of the stage, from the look data. The key is the first directional light, so the palette shader reads it as the sun. */
+function StageLights({ context, lighting }: { context: StageContext; lighting: StageLighting }) {
+  const { hemisphere, key, directionals } = lighting
+  const practicals = context === 'all' || !lighting.practicals ? [] : COLOR_DIRECTION.packs[context].stage.practicals
   return (
     <>
-      <hemisphereLight args={[look.fill, COLOR_DIRECTION.ambientGround, night ? 0.82 : 1.15]} />
-      <directionalLight position={[-5, 9, 4]} intensity={night ? 1.65 : 2.9} color={look.key} />
+      <hemisphereLight args={[hemisphere.sky, hemisphere.ground, hemisphere.intensity]} />
+      <directionalLight position={[...key.position]} intensity={key.intensity} color={key.color} />
       {practicals.map((light) => <pointLight key={light.position.join(',')} {...light} />)}
-      {context === 'monsters' && <directionalLight position={[4, 6, -6]} intensity={1.35} color={look.rim} />}
-      {!night && (
-        <>
-          <directionalLight position={[4, 3, 3]} intensity={0.56} color={look.fill} />
-          <directionalLight position={[4, 6, -6]} intensity={1.4} color={look.rim} />
-        </>
-      )}
+      {directionals.map((light) => <directionalLight key={light.position.join(',')} position={[...light.position]} intensity={light.intensity} color={light.color} />)}
     </>
   )
+}
+
+/** The only writer of the tone-mapping exposure of the stage canvas. It restores the old value on unmount. */
+function StageExposure({ exposure }: { exposure: number }) {
+  const gl = useThree((state) => state.gl)
+  useLayoutEffect(() => {
+    const previous = gl.toneMappingExposure
+    gl.toneMappingExposure = exposure
+    return () => { gl.toneMappingExposure = previous }
+  }, [exposure, gl])
+  return null
 }
 
 const ROW_GAP = SCENE_DEPTH + 5
@@ -381,11 +387,12 @@ export function MultiContextStage({
   const environment = activeContext === 'all' ? undefined : COLOR_DIRECTION.packs[activeContext].stage.environment
   const look = STAGE_LOOK[activeContext]
   const kitCatalog = kitLayout && catalogs.find((item) => item.pack === activeContext)
+  const lighting = useMemo(() => stageLightingFor(activeContext, kitLayout), [activeContext, kitLayout])
   const atmosphere = useMemo(() => {
     if (!kitLayout || !environment || activeContext === 'all') return null
     if (!kitCatalog) throw new Error(`The "${activeContext}" pack catalog is missing.`)
     const props = new Map(kitCatalog.props.map((prop) => [prop.id, prop]))
-    return routeAtmosphere(ROUTE_SKIES[activeContext], environment.groundPatch, layoutGroundRect(kitLayout.props, props))
+    return routeAtmosphere(packLookFor(activeContext, kitLayout).route, environment.groundPatch, layoutGroundRect(kitLayout.props, props))
   }, [activeContext, environment, kitCatalog, kitLayout])
   // A kit layout keeps a fog with no effect in the overview, so the route view compiles no shader.
   const fog: StageFogSettings | null = closeView && environment ? { color: look.glow, near: environment.fog[0], far: environment.fog[1] }
@@ -395,8 +402,9 @@ export function MultiContextStage({
   return (
     <>
       <StageFog fog={fog} />
-      {preview && atmosphere && <RouteAtmosphereSet atmosphere={atmosphere} />}
-      <StageLights context={activeContext} large={isLargeLayout(kitLayout)} />
+      <StageExposure exposure={lighting.exposure} />
+      {preview && atmosphere && <RouteAtmosphereSet atmosphere={atmosphere} specular={lighting.specular} sun={lighting.key.position} />}
+      <StageLights context={activeContext} lighting={lighting} />
       {preview ? <RouteCamera {...preview} /> : (
         <StageCamera
           context={activeContext}
@@ -416,7 +424,7 @@ export function MultiContextStage({
         const z = (row - (rows - 1) / 2) * ROW_GAP
         return (
           <group key={key} position={[x, 0, z]}>
-            <Diorama catalog={catalog} index={index} blobShadow={shadowMode === 'blob'} label={shown.length > 1} showBackdrop={closeView && activeContext !== 'all'} kitLayout={kitLayout} showRoofs={showRoofs} />
+            <Diorama catalog={catalog} index={index} blobShadow={shadowMode === 'blob'} label={shown.length > 1} showBackdrop={closeView && activeContext !== 'all'} kitLayout={kitLayout} showRoofs={showRoofs} specular={lighting.specular} />
           </group>
         )
       })}

@@ -1,0 +1,266 @@
+import { z } from 'zod'
+import { COLOR_DIRECTION } from '@chisel/contracts/colorDirection'
+import { CONTEXT_PACK_KEYS, type ContextPackKey } from '@chisel/contracts/packs'
+import { isLargeLayout } from '@chisel/contracts/routeView'
+import type { StageContext } from './stageLook'
+
+/**
+ * The light, exposure and route sky of the Context Stage, as data.
+ *
+ * Each pack has a `base` look. A pack can patch it for every large layout (`large`) and for one
+ * layout (`layouts`, by layout id). A patch replaces only the fields it names; a layout patch goes
+ * on top of the large patch. The base values of a pack with no patch give the stage its old look.
+ *
+ * The data is parsed once at module load, so a bad color, a negative intensity or an unknown field
+ * fails at start, not as a wrong look.
+ */
+
+const hex = z.string().regex(/^#[0-9a-f]{6}$/i, 'Use a #rrggbb color.')
+const vec3 = z.tuple([z.number(), z.number(), z.number()])
+const intensity = z.number().nonnegative()
+
+const directional = z.strictObject({ position: vec3, color: hex, intensity })
+const hemisphere = z.strictObject({ sky: hex, ground: hex, intensity })
+
+const lighting = z.strictObject({
+  hemisphere,
+  /** The sun. It is the first directional light, so the palette shader reads it as the key. */
+  key: directional,
+  /** Fill and rim lights after the key, in draw order. */
+  directionals: z.array(directional).max(3).refine(
+    (lights) => new Set(lights.map(({ position }) => position.join(','))).size === lights.length,
+    'Two lights at one position are one light twice.',
+  ),
+  /** Draw the pack practicals of `color-direction.json` (point lights of the small scenes). */
+  practicals: z.boolean(),
+  /** Tone-mapping exposure of the stage canvas. Emissive regions and halos skip tone mapping, so it moves lit surfaces only. */
+  exposure: z.number().min(0.5).max(2),
+  /**
+   * Scale of the direct specular light on the prop palette material (1 is the plain finish). A matte
+   * value stops the white sheen of the sun and rim lights on large flat roofs at a grazing view.
+   */
+  specular: z.number().min(0).max(1),
+})
+
+/** A ring of faceted low-poly clouds in the route sky. */
+const clouds = z.strictObject({
+  /** Number of cloud clusters around the horizon. */
+  count: z.number().int().min(1).max(24),
+  /** Sunlit top and shaded underside colors (sRGB). */
+  light: hex,
+  shade: hex,
+  /** Elevation band of the cluster centers, in degrees above the horizon. */
+  elevation: z.tuple([z.number().min(2).max(60), z.number().min(2).max(60)]).refine(([low, high]) => low <= high, 'Elevation must be [low, high].'),
+  /** Seed of the cluster layout, so a pack has the same sky on every load. */
+  seed: z.number().int().nonnegative(),
+})
+
+const route = z.strictObject({
+  /** sRGB sky colors. The fog has the horizon color, so the far ground meets the sky without a seam. */
+  sky: z.strictObject({ horizon: hex, zenith: hex }),
+  clouds: clouds.nullable(),
+})
+
+const look = z.strictObject({ lighting, route })
+
+const patch = z.strictObject({
+  lighting: z.strictObject({
+    hemisphere: hemisphere.partial().optional(),
+    key: directional.partial().optional(),
+    directionals: lighting.shape.directionals.optional(),
+    practicals: z.boolean().optional(),
+    exposure: lighting.shape.exposure.optional(),
+    specular: lighting.shape.specular.optional(),
+  }).optional(),
+  route: z.strictObject({
+    sky: route.shape.sky.optional(),
+    clouds: clouds.nullable().optional(),
+  }).optional(),
+})
+
+const packLook = z.strictObject({
+  base: look,
+  large: patch.optional(),
+  layouts: z.record(z.string().regex(/^[a-z0-9_-]+$/), patch).optional(),
+})
+
+export type StageLighting = z.infer<typeof lighting>
+export type DirectionalLight = z.infer<typeof directional>
+export type CloudLayer = z.infer<typeof clouds>
+export type RouteLook = z.infer<typeof route>
+export type StageLookSpec = z.infer<typeof look>
+export type StageLookPatch = z.infer<typeof patch>
+export type PackLook = z.infer<typeof packLook>
+
+const { packs, ambientGround, overview } = COLOR_DIRECTION
+const pack = (key: ContextPackKey) => packs[key].stage.look
+
+/** Parses the look of every pack. It throws on a missing pack, a bad value or an unknown field. */
+export function parsePackLooks(raw: unknown): Record<ContextPackKey, PackLook> {
+  return z.record(z.enum(CONTEXT_PACK_KEYS), packLook).parse(raw)
+}
+
+/** The old shared light rig: a day rig and a night rig, with the pack key, fill and rim colors. */
+const SUN = [-5, 9, 4] as const
+const RIM = [4, 6, -6] as const
+const FILL = [4, 3, 3] as const
+function dayLighting(colors: { key: string; fill: string; rim: string }): StageLighting {
+  return {
+    hemisphere: { sky: colors.fill, ground: ambientGround, intensity: 1.15 },
+    key: { position: [...SUN], color: colors.key, intensity: 2.9 },
+    directionals: [
+      { position: [...FILL], color: colors.fill, intensity: 0.56 },
+      { position: [...RIM], color: colors.rim, intensity: 1.4 },
+    ],
+    practicals: true,
+    exposure: 1,
+    specular: 1,
+  }
+}
+function nightLighting(colors: { key: string; fill: string }): StageLighting {
+  return {
+    hemisphere: { sky: colors.fill, ground: ambientGround, intensity: 0.82 },
+    key: { position: [...SUN], color: colors.key, intensity: 1.65 },
+    directionals: [],
+    practicals: true,
+    exposure: 1,
+    specular: 1,
+  }
+}
+
+/** Faceted cumulus for the day packs: a warm white top and a cool blue-grey underside. */
+const DAY_CLOUDS = { count: 9, light: '#fbf6ea', shade: '#a9bccf', elevation: [6, 20] } as const
+
+/**
+ * Round-nine parity look. The day packs (Medieval, WW2, Sim) get a stronger warm sun against a weaker
+ * cool sky fill, so lit and shaded faces separate, a matte finish against roof glare, and clouds.
+ * Cyberpunk gets a purple city haze and a magenta and cyan rim on its large layouts. The Monsters
+ * Skullgate canyon gets a dusty day sky and a warm sun.
+ */
+export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackLooks({
+  medieval: {
+    base: {
+      lighting: {
+        ...dayLighting(pack('medieval')),
+        hemisphere: { sky: pack('medieval').fill, ground: '#6b5f55', intensity: 0.95 },
+        key: { position: [-5, 8, 5], color: pack('medieval').key, intensity: 3.3 },
+        specular: 0,
+      },
+      route: {
+        sky: { horizon: '#cfdcdc', zenith: '#4f88c6' },
+        clouds: { ...DAY_CLOUDS, seed: 11 },
+      },
+    },
+  },
+  ww2: {
+    base: {
+      lighting: {
+        ...dayLighting(pack('ww2')),
+        hemisphere: { sky: pack('ww2').fill, ground: '#6e6452', intensity: 0.85 },
+        key: { position: [-6, 7, 5], color: pack('ww2').key, intensity: 3.6 },
+        directionals: [
+          { position: [...FILL], color: pack('ww2').fill, intensity: 0.56 },
+          { position: [...RIM], color: pack('ww2').rim, intensity: 1.0 },
+        ],
+        specular: 0,
+      },
+      route: {
+        sky: { horizon: '#c6d0d2', zenith: '#6790b6' },
+        clouds: { ...DAY_CLOUDS, count: 11, light: '#f4efe4', shade: '#9fadb8', seed: 23 },
+      },
+    },
+  },
+  sim: {
+    base: {
+      lighting: {
+        ...dayLighting(pack('sim')),
+        hemisphere: { sky: pack('sim').fill, ground: ambientGround, intensity: 1.0 },
+        key: { position: [...SUN], color: pack('sim').key, intensity: 3.3 },
+        specular: 0,
+      },
+      route: {
+        sky: { horizon: '#b4d4ec', zenith: '#3a7fd0' },
+        clouds: { ...DAY_CLOUDS, seed: 37 },
+      },
+    },
+  },
+  cyberpunk: {
+    base: {
+      lighting: nightLighting(pack('cyberpunk')),
+      route: { sky: { horizon: '#5a2f78', zenith: '#120a2c' }, clouds: null },
+    },
+    large: {
+      lighting: {
+        hemisphere: { sky: '#e6d6ff', ground: '#8a4f9a', intensity: 2.5 },
+        key: { color: '#ffd9ef', intensity: 2.9 },
+        directionals: [
+          { position: [5, 5, -7], color: '#7fdcff', intensity: 2.2 },
+          { position: [6, 4, 6], color: '#ff6ad5', intensity: 1.0 },
+        ],
+        practicals: false,
+      },
+    },
+  },
+  monsters: {
+    base: {
+      lighting: {
+        ...nightLighting(pack('monsters')),
+        directionals: [{ position: [...RIM], color: pack('monsters').rim, intensity: 1.35 }],
+      },
+      route: { sky: { horizon: '#2b2630', zenith: '#0f0c13' }, clouds: null },
+    },
+    layouts: {
+      'skullgate-ossuary': {
+        lighting: {
+          hemisphere: { sky: '#cdc6bb', ground: '#6a5546', intensity: 0.95 },
+          key: { position: [-6, 7, 3], color: '#ffdcb0', intensity: 2.2 },
+          directionals: [{ position: [...RIM], color: '#c3cde0', intensity: 1.1 }],
+          specular: 0.2,
+        },
+        route: {
+          sky: { horizon: '#c99a70', zenith: '#5a6f8f' },
+          clouds: { count: 7, light: '#f2dcc0', shade: '#9a8072', elevation: [5, 16], seed: 5 },
+        },
+      },
+    },
+  },
+})
+
+/** The light of the five-pack overview. It keeps the old day rig with the overview colors. */
+const OVERVIEW_LIGHTING: StageLighting = lighting.parse({ ...dayLighting(overview), practicals: false })
+
+function applyPatch(base: StageLookSpec, change: StageLookPatch | undefined): StageLookSpec {
+  if (!change) return base
+  const light = change.lighting ?? {}
+  return {
+    lighting: {
+      hemisphere: { ...base.lighting.hemisphere, ...light.hemisphere },
+      key: { ...base.lighting.key, ...light.key },
+      directionals: light.directionals ?? base.lighting.directionals,
+      practicals: light.practicals ?? base.lighting.practicals,
+      exposure: light.exposure ?? base.lighting.exposure,
+      specular: light.specular ?? base.lighting.specular,
+    },
+    route: {
+      sky: change.route?.sky ?? base.route.sky,
+      clouds: change.route?.clouds !== undefined ? change.route.clouds : base.route.clouds,
+    },
+  }
+}
+
+/** The look of a pack and layout: the base, then the large patch for a large layout, then the layout patch. */
+export function packLookFor(packKey: ContextPackKey, layout?: { id: string; width: number; depth: number }): StageLookSpec {
+  const entry = PACK_LOOKS[packKey]
+  const large = isLargeLayout(layout) ? entry.large : undefined
+  return applyPatch(applyPatch(entry.base, large), layout ? entry.layouts?.[layout.id] : undefined)
+}
+
+/** The stage light of a context. The five-pack overview has no route look. */
+export function stageLightingFor(context: StageContext, layout?: { id: string; width: number; depth: number }): StageLighting {
+  return context === 'all' ? OVERVIEW_LIGHTING : packLookFor(context, layout).lighting
+}
+
+/** Every layout id that a pack look patches. The tests check that each one is a real layout. */
+export function patchedLayoutIds(packKey: ContextPackKey): string[] {
+  return Object.keys(PACK_LOOKS[packKey].layouts ?? {})
+}

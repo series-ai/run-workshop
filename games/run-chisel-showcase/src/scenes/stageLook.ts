@@ -67,23 +67,3 @@ export const SCENE_CAMERAS: Record<ContextPackKey, SceneCamera> = {
     portrait: { position: [0.64, 2.74, 7.55], target: [0.42, 1.17, -0.83], halfAngle: 25 },
   },
 }
-
-/** sRGB sky colors of the route preview. The fog has the horizon color, so the far ground meets the sky without a seam. */
-export interface RouteSky {
-  horizon: string
-  zenith: string
-}
-
-/**
- * The eye-level sky of each pack. Medieval, WW2 and Sim have a clear day sky: a pale haze at the
- * horizon and a saturated blue at the zenith, so the lit fronts of the buildings keep their contrast.
- * Cyberpunk has a night sky with a little city light at the horizon. Monsters has a dark cave.
- * The overview keeps the pack glow color as its background.
- */
-export const ROUTE_SKIES: Record<ContextPackKey, RouteSky> = {
-  medieval: { horizon: '#c9d6d6', zenith: '#5f93c4' },
-  ww2: { horizon: '#bfcdd3', zenith: '#6790b6' },
-  sim: { horizon: '#c3dcea', zenith: '#4d8ccf' },
-  cyberpunk: { horizon: '#1f2433', zenith: '#070b13' },
-  monsters: { horizon: '#2b2630', zenith: '#0f0c13' },
-}

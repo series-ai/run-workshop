@@ -75,6 +75,8 @@ const SHADE = COLOR_DIRECTION.shade
 
 interface PolyUniforms {
   uPolyPalette: { value: Color[] }
+  /** Scale of the direct specular light. 1 is the plain finish; a lower value is a matte finish. */
+  uPolySpecular: { value: number }
 }
 
 export interface PolyOptics {
@@ -102,6 +104,7 @@ function inject(source: string, chunk: string, replacement: string): string {
 export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics): MeshStandardMaterial {
   const uniforms: PolyUniforms = {
     uPolyPalette: { value: PALETTE_REGIONS.map((region) => new Color(palette[region] ?? '#1f2634')) },
+    uPolySpecular: { value: 1 },
   }
   const material = new MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.82, side: FrontSide })
   material.name = 'Poly_Atlas_Mat'
@@ -111,6 +114,7 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPolyPalette = uniforms.uPolyPalette
     shader.uniforms.uPolyOptics = { value: polyOptics }
+    shader.uniforms.uPolySpecular = uniforms.uPolySpecular
     let vertex = inject(shader.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vPolyUv;')
     vertex = inject(vertex, '#include <begin_vertex>', '#include <begin_vertex>\nvPolyUv = uv;')
     shader.vertexShader = vertex
@@ -118,7 +122,15 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
     let fragment = inject(
       shader.fragmentShader,
       '#include <common>',
-      '#include <common>\nuniform vec3 uPolyPalette[7];\nuniform vec3 uPolyOptics;\nvarying vec2 vPolyUv;',
+      '#include <common>\nuniform vec3 uPolyPalette[7];\nuniform vec3 uPolyOptics;\nuniform float uPolySpecular;\nvarying vec2 vPolyUv;',
+    )
+    // The sun and rim lights make a white sheen on a large flat face at a grazing view. A matte
+    // finish scales the direct specular down. It is a uniform, so every finish shares one program.
+    fragment = inject(
+      fragment,
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+        reflectedLight.directSpecular *= uPolySpecular;`,
     )
     fragment = inject(
       fragment,
@@ -172,6 +184,12 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
   }
   material.customProgramCacheKey = () => LIGHTWEIGHT_LIGHTING ? `${PROGRAM_KEY}-fast` : PROGRAM_KEY
   return material
+}
+
+/** Set the scale of the direct specular light (1 is the plain finish, 0 has no sun specular). No shader compile occurs. */
+export function setPolyMaterialSpecular(material: MeshStandardMaterial, specular: number): void {
+  if (!(specular >= 0 && specular <= 1)) throw new Error(`The specular scale must be in [0, 1], not ${specular}.`)
+  uniformsOf(material).uPolySpecular.value = specular
 }
 
 /** Change the palette colors in place. No shader compile occurs. */
