@@ -878,8 +878,8 @@ def crag(p):
         lobe(p, (x, y + r * sq * .45, z), r, 301 + k * 2.9, n=6, squash=sq, jitter=.28,
              base=0.0 if y == 0 else None,
              regions=('primary', 'skin', 'skin'), rows=((-.55, .85), (-.05, 1.0), (.40, .82), (.66, .45)))
-    for k, (x, y, z) in enumerate(((-.40, 2.35, .10), (.70, 2.85, .35), (-1.20, 2.55, .40), (.20, 3.45, .70))):
-        clump(p, x, y, z, .38, .42, 'hair', n=5, seed=331 + k)
+    for k, (x, y, z) in enumerate(((-.90, 2.15, .82), (.95, 2.35, .85), (0.05, 2.95, 1.05), (1.35, .55, -.40))):
+        clump(p, x, y, z, .36, .38, 'hair', n=5, seed=331 + k)
 
 
 def wattle_fence(p):
@@ -980,10 +980,10 @@ def distant_town(p):
 
     The near foot is on Z=-5 (the layout edge); the strip looks toward -Z.
     """
-    houses = ((-5.2, -2.6, 1.5, 2.0, 2.6, 1.3, 'eye'), (-3.7, -2.9, 1.3, 2.2, 3.3, 1.5, 'accent'),
-              (-2.3, -2.4, 1.6, 2.0, 2.4, 1.2, 'metal'), (.6, -2.7, 1.4, 2.0, 3.0, 1.4, 'accent'),
-              (2.0, -2.5, 1.5, 2.2, 2.7, 1.3, 'eye'), (3.5, -2.8, 1.3, 2.0, 3.4, 1.5, 'metal'),
-              (4.9, -2.4, 1.6, 2.0, 2.5, 1.2, 'accent'), (-4.4, -.4, 1.6, 2.0, 3.9, 1.3, 'metal'),
+    houses = ((-5.2, -2.6, 1.5, 2.0, 2.6, 1.3, 'hair'), (-3.7, -2.9, 1.3, 2.2, 3.3, 1.5, 'accent'),
+              (-2.3, -2.4, 1.6, 2.0, 2.4, 1.2, 'secondary'), (.6, -2.7, 1.4, 2.0, 3.0, 1.4, 'accent'),
+              (2.0, -2.5, 1.5, 2.2, 2.7, 1.3, 'hair'), (3.5, -2.8, 1.3, 2.0, 3.4, 1.5, 'secondary'),
+              (4.9, -2.4, 1.6, 2.0, 2.5, 1.2, 'accent'), (-4.4, -.4, 1.6, 2.0, 3.9, 1.3, 'secondary'),
               (2.8, -.2, 1.7, 2.0, 4.1, 1.3, 'accent'))
     for k, (x, z, w, d, h, pitch, roof) in enumerate(houses):
         gable_house(p, x, z, w, d, h, pitch, 'skin' if k % 3 else 'primary', roof, k, chimney=k % 2 == 0,
@@ -991,13 +991,13 @@ def distant_town(p):
     # Church tower with a broach spire.
     _block(p, -.85, -1.2, 0, 6.2, 1.5, 1.5, 'skin', ao=.02)
     _block(p, -.85, -1.2, 6.2, 6.45, 1.70, 1.70, 'primary')
-    p.lathe([(1.05, 6.45)], 8, 'eye', center=(-.85, 0, -1.2), phase=pi / 8, cap_start=True, tip_end=V(-.85, 10.3, -1.2))
+    p.lathe([(1.05, 6.45)], 8, 'secondary', center=(-.85, 0, -1.2), phase=pi / 8, cap_start=True, tip_end=V(-.85, 10.3, -1.2))
     _block(p, -.85, -1.96, 4.6, 5.3, .32, .02, 'secondary', ao=.12)
     # A keep with corner turrets on the ridge behind.
     _block(p, 3.2, 2.6, 0, 7.4, 3.0, 2.6, 'skin', ao=-.02)
     for x in (1.75, 4.65):
         p.lathe([(.55, 0), (.55, 8.4)], 7, 'skin', center=(x, 0, 1.4))
-        p.lathe([(.66, 8.4)], 7, 'metal', center=(x, 0, 1.4), cap_start=True, tip_end=V(x, 10.0, 1.4))
+        p.lathe([(.66, 8.4)], 7, 'hair', center=(x, 0, 1.4), cap_start=True, tip_end=V(x, 10.0, 1.4))
     for k in range(5):
         _block(p, 1.9 + k * .65, 1.32, 7.4, 7.75, .36, .30, 'skin')
 

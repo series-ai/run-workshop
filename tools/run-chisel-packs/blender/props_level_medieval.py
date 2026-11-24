@@ -17,6 +17,8 @@ from props_environment_medieval_grand import ANIMATED_PROPS as GRAND_ANIMATED
 from props_environment_medieval_grand import ENVIRONMENT_PROPS as GRAND_PROPS
 from props_environment_medieval_village import ENVIRONMENT_PROPS as VILLAGE_PROPS
 from props_environment_medieval_craft import ENVIRONMENT_PROPS as CRAFT_PROPS
+from props_environment_medieval_roofs import ENVIRONMENT_PROPS as ROOF_PROPS
+from props_environment_medieval_roofs import repaint_all
 from props_kit_medieval import KIT_PROPS
 from props_medieval_quay import QUAY_PROPS, prop_castle_keep_tower, prop_thatched_cottage
 import polykit as pk
@@ -428,6 +430,7 @@ MEDIEVAL_LEVEL_STATIC = [
     *GRAND_PROPS,
     *VILLAGE_PROPS,
     *CRAFT_PROPS,
+    *ROOF_PROPS,
     (prop_grass_tile, 'Meadow Grass Tile'),
     (prop_dirt_path_tile, 'Village Dirt Path Tile'),
     (prop_cobble_road_tile, 'Cobblestone Street Tile'),
@@ -462,3 +465,7 @@ MEDIEVAL_LEVEL_ANIMATED = [
     *COUNTRY_ANIMATED,
     *GRAND_ANIMATED,
 ]
+
+# Roofs painted with the glossy `eye` region move their slopes to a matte region.
+MEDIEVAL_LEVEL_STATIC = repaint_all(MEDIEVAL_LEVEL_STATIC)
+MEDIEVAL_LEVEL_ANIMATED = repaint_all(MEDIEVAL_LEVEL_ANIMATED)

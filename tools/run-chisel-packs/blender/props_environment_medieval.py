@@ -242,21 +242,18 @@ def _walk(p, edges, damaged=False):
     # An open undercroft carries the deck on four piers.
     for x in (-.81, .81):
         for z in (-.81, .81):
-            _block(p, x, z, 0, .22, .38, .38, 'primary', ao=-.12)
-            _block(p, x, z, .22, 1.76, .32, .32, 'skin')
-            _block(p, x, z, 1.76, 2.05, .38, .38, 'primary', ao=.14)
-            # Set the corbels inside the footprint and keep the edges flush.
-            _block(p, x * .88, z * .88, 1.85, 2.05, .54, .54,
-                   'skin', taper=1.06, ao=.09)
-    # A segmental arch springs between the piers on each side of the bay.
+            _block(p, x, z, 0, .22, .38, .38, 'primary', ao=-.12, cap_start=False)
+            _block(p, x, z, .22, 1.74, .32, .32, 'skin', cap_start=False, cap_end=False)
+            _block(p, x, z, 1.74, 1.84, .40, .40, 'primary', ao=.14)
+    # A segmental arch spandrel springs cleanly between the pier capitals on each side.
+    from props_environment_medieval_finish import _section
     for k in range(4):
         with p.placed(Matrix.Rotation(k * pi / 2, 4, 'Y')):
             pts = [(-.65 + 1.30 * t, 1.80 + .22 * sin(pi * t)) for t in (0, 1 / 3, 2 / 3, 1)]
             for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-                p.loft([[V(x0, y0, z), V(x1, y1, z), V(x1, 2.05, z), V(x0, 2.05, z)] for z in (-.96, -.66)],
-                       'skin', cap_start=True, cap_end=True, ao=.06)
+                _section(p, [(x0, y0), (x1, y1), (x1, 2.05), (x0, 2.05)], -.96, -.66, 'skin', ao=.04)
     _block(p, 0, 0, 2.05, 2.31, 2, 2, 'skin', ao=-.10)
-    _block(p, 0, 0, 2.31, 2.40, 2, 2, 'skin', ao=.12)
+    _block(p, 0, 0, 2.31, 2.40, 2, 2, 'skin', ao=.12, cap_start=False)
     # A weathered drip course marks the deck edge.
     _block(p, 0, 0, 2.20, 2.27, 2.04, 2.04, 'primary', ao=-.04, cap_start=False, cap_end=False)
     for edge in edges:

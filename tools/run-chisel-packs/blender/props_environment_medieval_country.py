@@ -149,25 +149,38 @@ def _wobble(z, a, b, phase=0.0):
 
 
 def _path(p, kind):
-    _block(p, 0, 0, 0, DIRT, 2, 2, 'primary', ao=-.06, cap_start=False)
+    _block(p, 0, 0, 0, DIRT - .025, 2, 2, 'primary', ao=-.06, cap_start=False)
     if kind == 'edge':
         # The dirt runs along the +X edge. A second tile completes it.
         left = [1 - PATH_HALF - _wobble(z, .10, .06, .8) for z in ROWS]
         _surface(p, [[(-1, SURF, z) for z in ROWS], [(x, SURF, z) for x, z in zip(left, ROWS)],
-                     [(x + .06, DIRT, z) for x, z in zip(left, ROWS)], [(1, DIRT, z) for z in ROWS]],
-                 ['hair', 'hair', 'primary'], [0, -.16, .02])
+                     [(x + .06, DIRT, z) for x, z in zip(left, ROWS)],
+                     [(x + .24, DIRT - .022, z) for x, z in zip(left, ROWS)],
+                     [(x + .42, DIRT - .022, z) for x, z in zip(left, ROWS)],
+                     [(1, DIRT + .012, z) for z in ROWS]],
+                 ['hair', 'hair', 'primary', 'secondary', 'primary'], [0, -.16, .02, -.12, .05])
     else:
+        # Sculpted wagon wheel ruts flanking a raised gravel/grassy centre crown.
         left = [-PATH_HALF - _wobble(z, .12, .05, .3) for z in ROWS]
         right = [PATH_HALF + _wobble(z, -.10, .07, 1.9) for z in ROWS]
-        _surface(p, [[(-1, SURF, z) for z in ROWS], [(x, SURF, z) for x, z in zip(left, ROWS)],
-                     [(x + .06, DIRT, z) for x, z in zip(left, ROWS)], [(x - .06, DIRT, z) for x, z in zip(right, ROWS)],
-                     [(x, SURF, z) for x, z in zip(right, ROWS)], [(1, SURF, z) for z in ROWS]],
-                 ['hair', 'hair', 'primary', 'hair', 'hair'], [0, -.16, .02, -.16, 0])
-        # Two wheel ruts follow the path.
-        for x in (-.30, .30):
-            _block(p, x + .04 * sin(x * 9), 0, DIRT - .004, DIRT + .002, .16, 1.90, 'secondary', ao=-.04)
-        # Routes can turn off a straight path anywhere, so its loose stones lie in the wheel ruts.
-        for x, z, s, t in ((-.30, -.50, .07, .6), (.30, .62, .06, 1.4)):
+        wob = [_wobble(z, .035, .015, 1.1) for z in ROWS]
+        cols = [
+            [(-1, SURF, z) for z in ROWS],
+            [(x, SURF, z) for x, z in zip(left, ROWS)],
+            [(x + .08, DIRT + .004, z) for x, z in zip(left, ROWS)],
+            [(-.44 + w, DIRT - .022, z) for w, z in zip(wob, ROWS)],
+            [(-.20 + w, DIRT - .022, z) for w, z in zip(wob, ROWS)],
+            [(0.0 + w, DIRT + .016, z) for w, z in zip(wob, ROWS)],
+            [(.20 + w, DIRT - .022, z) for w, z in zip(wob, ROWS)],
+            [(.44 + w, DIRT - .022, z) for w, z in zip(wob, ROWS)],
+            [(x - .08, DIRT + .004, z) for x, z in zip(right, ROWS)],
+            [(x, SURF, z) for x, z in zip(right, ROWS)],
+            [(1, SURF, z) for z in ROWS],
+        ]
+        _surface(p, cols,
+                 ['hair', 'hair', 'primary', 'secondary', 'primary', 'primary', 'secondary', 'primary', 'hair', 'hair'],
+                 [0, -.16, .02, -.14, .06, .06, -.14, .02, -.16, 0])
+        for x, z, s, t in ((-.32, -.52, .08, .6), (.32, .58, .07, 1.4), (.02, .05, .08, 2.2), (-.54, .38, .07, .9)):
             _pebble(p, x, z, s, t, base=DIRT)
 
 

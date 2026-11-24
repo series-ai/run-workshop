@@ -63,24 +63,24 @@ def _watch_roof(p):
 
 def _rampart(p, kind):
     # The stair landing opens toward -Z. The corner opens to +X and -Z.
-    _block(p, 0, 0, 0, 2.26, 1.93, 1.93, 'skin')
-    _block(p, 0, 0, 2.26, 2.40, 2, 2, 'primary')
+    _block(p, 0, 0, 0, 2.26, 1.93, 1.93, 'skin', cap_start=False, cap_end=False)
+    _block(p, 0, 0, 2.26, 2.40, 2, 2, 'primary', cap_start=False)
     if kind != 'landing':
-        _block(p, 0, .83, 2.4, 3.04, 2, .34, 'skin')
+        _block(p, 0, .83, 2.4, 3.04, 2, .34, 'skin', cap_start=False)
         for x in (-.76, 0, .76):
-            _block(p, x, .83, 3.04, 3.43, .40, .34, 'skin')
+            _block(p, x, .83, 3.04, 3.43, .40, .34, 'skin', cap_start=False)
     if kind != 'curtain':
-        _block(p, -.83, -.17, 2.4, 3.04, .34, 1.66, 'skin')
+        _block(p, -.83, -.17, 2.4, 3.04, .34, 1.66, 'skin', cap_start=False)
         for z in (-.77, .12):
-            _block(p, -.83, z, 3.04, 3.43, .34, .40, 'skin')
+            _block(p, -.83, z, 3.04, 3.43, .34, .40, 'skin', cap_start=False)
     for x in (-.68, .68):
-        _block(p, x, -.91, 0, 1.86, .40, .18, 'primary', taper=.62)
+        _block(p, x, -.91, 0, 1.86, .40, .18, 'primary', taper=.62, cap_start=False)
     _ashlar(p, kind)
 
 
 def _ashlar(p, kind):
     # A battered plinth, string courses and raised ashlar break both faces.
-    _block(p, 0, 0, 0, .44, 2, 2.06, 'primary', taper=(1, .97), ao=-.08)
+    _block(p, 0, 0, 0, .44, 2, 2.06, 'primary', taper=(1, .97), ao=-.08, cap_start=False)
     for side in (-1, 1):
         face = side * .965
         _block(p, 0, face + side * .02, 1.50, 1.60, 2, .06, 'primary', ao=.06)
@@ -92,11 +92,11 @@ def _ashlar(p, kind):
                 # Deep chamfered faces and a second stone tone make the joints read at street distance.
                 p.plate(V((a + b) / 2, (low + high) / 2, face), V(0, 0, side), Y, b - a - .03, high - low - .03,
                         .04, 'primary' if (k + 2 * row + (side > 0)) % 4 == 1 else 'skin', shrink=.84,
-                        ao=(.09, -.06, .04, -.10)[(k + row) % 4])
+                        back=False, ao=(.09, -.06, .04, -.10)[(k + row) % 4])
     if kind != 'landing':
         # Corbels carry the parapet over the field. A loop watches the ditch.
         for x in (-.66, 0, .66):
-            _block(p, x, .98, 2.04, 2.40, .22, .10, 'primary', ao=.05)
+            _block(p, x, .98, 2.04, 2.40, .22, .10, 'primary', ao=.05, cap_end=False)
         _block(p, .34, .985, .70, 1.30, .10, .04, 'eye', ao=.14)
 
 

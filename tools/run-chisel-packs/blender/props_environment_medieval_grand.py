@@ -223,31 +223,10 @@ def _feast_table(p):
             _rod(p, (x, .06, side * .34), (x, top - .06, side * .06), .04, 'secondary')
         _block(p, x, 0, 0, .08, .12, .80, 'secondary', cap_start=False)
     _block(p, 0, 0, .30, .38, 2.50, .08, 'secondary')
-    # A long runner of dyed cloth falls over both ends.
-    _block(p, 0, 0, top, top + .01, 3.42, .48, 'eye', cap_start=False)
+    # A long runner of dyed cloth falls over both ends (leaves the tabletop clean for craft_feast_setting).
+    _block(p, 0, 0, top, top + .01, 3.42, .48, 'accent', cap_start=False)
     for x in (-1.715, 1.715):
-        _block(p, x, 0, top - .26, top + .01, .02, .48, 'eye', cap_start=False, cap_end=False)
-    # A roast on a charger, bread, a fruit bowl, goblets and two candlesticks.
-    p.lathe([(.26, top + .01), (.30, top + .03)], 8, 'metal', cap_end=True)
-    with p.placed(Matrix.Translation((0, top + .10, 0)) @ Matrix.Rotation(pi / 2, 4, 'Z')):
-        p.lathe([(.03, -.24), (.09, -.16), (.11, 0), (.08, .16), (.03, .22)], 6, 'hair', scale_z=.8,
-                cap_start=True, cap_end=True, ao=.06)
-    p.lathe([(.03, top + .16), (.05, top + .20)], 4, 'accent', center=(-.24, 0, 0), cap_end=True)
-    for k, x in enumerate((-1.05, 1.0)):
-        p.lathe([(.17, top + .01), (.19, top + .03)], 6, 'metal', center=(x, 0, .06), cap_end=True)
-        for j in range(2):
-            _block(p, x - .06 + .12 * j, .06 + .04 * j, top + .03, top + .10, .16, .09, 'skin', cap_start=False)
-    p.lathe([(.07, top), (.15, top + .06), (.16, top + .10)], 6, 'metal', center=(.55, 0, -.14), cap_start=True)
-    for k, (dx, dz) in enumerate(((-.05, .02), (.05, -.03))):
-        p.lathe([(.045, top + .09), (.05, top + .13), (.02, top + .16)], 5, 'hair' if k % 2 else 'eye',
-                center=(.55 + dx, 0, -.14 + dz), cap_end=True)
-    for x, z in ((-.62, .28), (1.35, -.28)):
-        p.lathe([(.03, top), (.012, top + .05), (.035, top + .10), (.04, top + .15)], 4, 'metal',
-                center=(x, 0, z), cap_end=True)
-    for x in (-.70, .80):
-        p.lathe([(.06, top), (.02, top + .04), (.02, top + .16), (.045, top + .18)], 5, 'metal', center=(x, 0, -.05),
-                cap_start=True, cap_end=True)
-        _candle(p, x, top + .18, -.05, .16)
+        _block(p, x, 0, top - .26, top + .01, .02, .48, 'accent', cap_start=False, cap_end=False)
     # Benches on both long sides.
     for side in (-1, 1):
         _block(p, 0, side * .72, .40, .46, 3.0, .30, 'primary')
@@ -623,100 +602,113 @@ def _millrace(p):
 
 
 def _siege_tower(p):
+    from props_environment_medieval_castle import _spoked_wheel
     base, deck = .52, 6.80
     low, high = 1.30, 1.00
-    # A wheeled chassis.
+    # Heavy timber chassis on four spoked iron-rimmed wheels.
     for side in (-1, 1):
-        _block(p, 0, side * 1.05, .34, .54, 3.00, .26, 'secondary')
-        _block(p, side * 1.10, 0, .30, .52, .24, 2.70, 'secondary')
+        _block(p, 0, side * 1.05, .34, .56, 3.04, .26, 'secondary', cap_start=False)
+        _block(p, side * 1.10, 0, .30, .54, .24, 2.74, 'secondary', cap_start=False)
         for z in (-1.05, 1.05):
-            p.prism((side * 1.44, .45, z), (side * 1.62, .45, z), .45, .45, 8, 'primary', up=Y)
-    # Hide-covered walls taper to the fighting deck.
-    rings = []
-    for y, r in ((base, low), (2.60, low - .10), (4.70, low - .20), (deck, high)):
-        rings.append([V(x * r, y, z * r) for x, z in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
-    p.loft(rings, 'skin', band_regions=['primary', 'skin', 'primary'], band_ao=[-.04, .02, .04])
-    for y, r in ((2.60, low - .10), (4.70, low - .20), (deck - .06, high)):
-        ring = [V(x * (r + .05), y, z * (r + .05)) for x, z in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
-        p.loft([[v - V(0, .12, 0) for v in ring], ring], 'secondary', ao=.06)
-    for side in (-1, 1):
-        for face in range(4):
-            with _turned(p, face * pi / 2):
-                x = side * .60
-                _rod(p, (x, base + .10, -low - .02), (x * .2, 2.48, -low + .08), .05, 'secondary')
-    # Corner posts frame the tower.
+            _spoked_wheel(p, side * 1.54, .46, z, .46, .16, spokes=4, n=5)
+    # Staggered planked storey tiers tapering to the fighting deck.
+    tiers = ((base, 2.60, low, low - .10, 'primary'),
+             (2.60, 4.70, low - .10, low - .20, 'skin'),
+             (4.70, deck, low - .20, high, 'primary'))
+    for y0, y1, r0, r1, reg in tiers:
+        for k in range(2):
+            f0, f1 = k / 2, (k + 1) / 2
+            ya, yb = y0 + (y1 - y0) * f0, y0 + (y1 - y0) * f1
+            ra = r0 + (r1 - r0) * f0 + (.035 if k else 0)
+            rb = r0 + (r1 - r0) * f1 + (.035 if k else 0)
+            ring_a = [V(x * ra, ya, z * ra) for x, z in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
+            ring_b = [V(x * rb, yb, z * rb) for x, z in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
+            p.loft([ring_a, ring_b], reg, ao=.04 if k else -.04)
+    # Heavy projecting storey ledgers and chamfered lower X-bracing.
+    for y, r in ((2.60, low - .08), (4.70, low - .18), (deck - .06, high + .04)):
+        _block(p, 0, 0, y - .12, y + .02, 2 * r + .14, 2 * r + .14, 'secondary', cap_start=False, cap_end=False, ao=.04)
+    # Corner posts frame the tower from chassis to fighting hoarding.
     for sx in (-1, 1):
         for sz in (-1, 1):
-            _rod(p, (sx * (low + .04), 0.30, sz * (low + .04)), (sx * (high + .06), deck + .90, sz * (high + .06)),
-                 .08, 'secondary', caps=True)
-    # Arrow loops on the long faces.
+            _rod(p, (sx * (low + .06), .30, sz * (low + .06)), (sx * (high + .08), deck + .92, sz * (high + .08)),
+                 .09, 'secondary')
+    # Arrow loops on the upper faces.
     for face in range(4):
         with _turned(p, face * pi / 2):
-            for y, r in ((3.50, low - .15), (5.60, low - .26)):
-                _block(p, 0, -r - .02, y, y + .55, .12, .04, 'eye', ao=.14)
-    # The fighting deck and its hoarding.
-    _block(p, 0, 0, deck - .06, deck + .08, 2 * high + .28, 2 * high + .28, 'primary')
+            for y, r in ((3.50, low - .14), (5.55, low - .25)):
+                p.face([p.vert(V(x, yy, -r - .035)) for x, yy in
+                        ((-.06, y), (.06, y), (.06, y + .56), (-.06, y + .56))],
+                       'eye', toward=V(0, 0, -1), ao=.14)
+    # Fighting deck and staggered plank hoarding parapet.
+    _block(p, 0, 0, deck - .06, deck + .08, 2 * high + .34, 2 * high + .34, 'primary', cap_start=False)
     for face in range(4):
         with _turned(p, face * pi / 2):
-            for x in (-.62, .62):
-                _block(p, x, -high - .08, deck + .08, deck + .86, .44, .12, 'primary', cap_start=False)
-            _block(p, 0, -high - .08, deck + .08, deck + .40, .80, .12, 'primary', cap_start=False, cap_end=False)
-    # The boarding bridge stands raised on its chains.
-    with p.placed(Matrix.Translation((0, 4.95, -low - .02)) @ Matrix.Rotation(-.16, 4, 'X')):
-        _block(p, 0, -.06, 0, 2.10, 1.30, .10, 'primary', ao=.04)
-        for x in (-.40, .40):
-            _block(p, x, -.12, .10, 2.0, .06, .04, 'secondary', cap_start=False, cap_end=False)
-    for x in (-.55, .55):
-        _rod(p, (x, deck + .70, -high - .10), (x, 6.95, -low - .42), .015, 'metal', n=3)
-    p.prism((.95, deck + .86, .95), (.95, deck + 2.10, .95), .03, .025, 4, 'secondary', up=Z)
-    _flag(p, 1.25, deck + 2.05, .95, .60, .40, 'accent', near=.94, far=.96)
+            for x in (-.64, .64):
+                _block(p, x, -high - .10, deck + .08, deck + .90, .48, .10, 'primary', cap_start=False, ao=.03)
+            _block(p, 0, -high - .10, deck + .08, deck + .42, .80, .10, 'secondary', cap_start=False, cap_end=False)
+    # Hinged planked boarding ramp with iron hinges, cleats and draw chains.
+    with p.placed(Matrix.Translation((0, 4.95, -low - .04)) @ Matrix.Rotation(-.22, 4, 'X')):
+        for k, x in enumerate((-.38, 0.0, .38)):
+            _block(p, x, -.06, 0, 2.16 + .05 * (k % 2), .36, .09, 'primary', cap_start=False, ao=.04 * (k % 2) - .02)
+        for y in (.45, 1.55):
+            _block(p, 0, -.12, y, y + .08, 1.20, .04, 'secondary', cap_start=False)
+        for x in (-.44, .44):
+            _block(p, x, -.06, -.04, .22, .10, .16, 'metal', cap_start=False)
+    for x in (-.56, .56):
+        _rod(p, (x, deck + .72, -high - .12), (x, 6.95, -low - .54), .016, 'metal', n=3)
+    p.prism((.95, deck + .86, .95), (.95, deck + 2.12, .95), .03, .025, 3, 'secondary', up=Z, cap_start=False)
+    _flag(p, 1.25, deck + 2.08, .95, .62, .42, 'accent', near=.94, far=.96)
 
 
 def _trebuchet(p):
+    from props_environment_medieval_castle import _spoked_wheel
     pivot = V(0, 4.30, 0)
     for side in (-1, 1):
         x = side * .95
-        _block(p, x, -.20, 0, .26, .26, 5.00, 'secondary', ao=-.04)
+        _block(p, x, -.20, 0, .26, .26, 5.04, 'secondary', ao=-.04, cap_start=False)
         for z in (-1.60, 1.60):
-            _rod(p, (x, .24, z), (x, pivot.y - .06, 0), .10, 'primary', caps=True)
+            _rod(p, (x, .24, z), (x, pivot.y - .06, 0), .10, 'primary')
         _rod(p, (x, .24, 0), (x, pivot.y - .10, 0), .09, 'primary')
-        _rod(p, (x, .26, -2.40), (x, 2.20, -.80), .06, 'primary')
-        _rod(p, (x, .26, 2.30), (x, 2.20, .80), .06, 'primary')
-        _block(p, x, 0, pivot.y - .16, pivot.y + .12, .30, .40, 'secondary')
+        _rod(p, (x, .26, -2.40), (x, 2.25, -.80), .06, 'primary')
+        _rod(p, (x, .26, 2.30), (x, 2.25, .80), .06, 'primary')
+        _rod(p, (x, 1.55, -1.10), (x, 1.55, 1.10), .055, 'secondary')
+        _block(p, x, 0, pivot.y - .18, pivot.y + .14, .32, .42, 'metal')
     for z in (-2.40, -.40, 1.60):
-        _block(p, 0, z, .04, .26, 2.16, .24, 'secondary', cap_start=False)
-    p.prism((-1.18, pivot.y, 0), (1.18, pivot.y, 0), .10, .10, 6, 'metal', up=Y)
-    # The arm is cocked: the long end lies back over the trough, the weight hangs high.
-    long_end, short_end = V(0, .90, -5.0), V(0, 5.40, 1.25)
+        _block(p, 0, z, .04, .26, 2.18, .24, 'secondary', cap_start=False)
+    p.prism((-1.20, pivot.y, 0), (1.20, pivot.y, 0), .10, .10, 5, 'metal', up=Y)
+    # Cocked throwing arm with iron bands.
+    long_end, short_end = V(0, .90, -5.0), V(0, 5.42, 1.25)
     p.prism(short_end, long_end, .17, .08, 4, 'primary', up=X)
-    for t in (.20, .34, .62):
+    for t in (.18, .36, .62):
         q = short_end.lerp(long_end, t)
-        p.prism(q - V(0, 0, 0), q + (long_end - short_end).normalized() * .10, .21 - .10 * t, .21 - .10 * t, 4,
+        p.prism(q, q + (long_end - short_end).normalized() * .11, .21 - .10 * t, .21 - .10 * t, 4,
                 'metal', up=X, cap_start=False, cap_end=False)
     for side in (-1, 1):
-        _rod(p, (side * .20, short_end.y, short_end.z), (side * .42, 4.30, 1.45), .035, 'metal')
-    _block(p, 0, 1.45, 3.30, 4.30, 1.20, 1.00, 'primary', bevel=.03, ao=-.04)
-    for x, z in ((-.30, 1.30), (.28, 1.60), (0, 1.40)):
-        p.lathe([(.16, 4.30), (.20, 4.40), (.08, 4.52)], 5, 'skin', center=(x, 0, z), cap_end=True)
-    # A sling runs to a loaded pouch in the trough.
+        _rod(p, (side * .22, short_end.y, short_end.z), (side * .48, 4.30, 1.45), .038, 'metal')
+    # Staggered-plank trapezoidal counterweight box strapped with iron and heaped with stones.
+    for k in range(3):
+        y0, y1 = 3.24 + k * .35, 3.57 + k * .35
+        w = 1.34 - .11 * k + (.04 if k % 2 else 0)
+        d = 1.12 - .09 * k
+        _block(p, 0, 1.45, y0, y1, w, d, 'primary' if k % 2 else 'secondary',
+               cap_start=k == 0, cap_end=k == 2, ao=.04 * (k % 3) - .04)
+    for y in (3.36, 4.02):
+        _block(p, 0, 1.45, y, y + .065, 1.38, 1.16, 'metal', cap_start=False, cap_end=False)
+    for x, z, r in ((-.32, 1.32, .22), (.30, 1.56, .20), (.02, 1.44, .24), (-.10, 1.62, .18), (.22, 1.26, .17)):
+        p.lathe([(r * .85, 4.24), (r, 4.38)], 4, 'skin', center=(x, 0, z), tip_end=V(x, 4.54, z), ao=.04)
+    # Sling and loaded pouch in the planked launch trough.
     pouch = V(0, .40, -3.70)
     for side in (-1, 1):
-        _rod(p, long_end, pouch + V(side * .14, .10, 0), .012, 'secondary', n=3)
-    p.lathe([(.12, .30), (.20, .40), (.14, .52)], 5, 'skin', center=(pouch.x, 0, pouch.z), cap_start=True,
-            cap_end=True, ao=.04)
+        _rod(p, long_end, pouch + V(side * .14, .10, 0), .014, 'secondary', n=3)
+    p.lathe([(.13, .30), (.21, .42)], 5, 'skin', center=(pouch.x, 0, pouch.z), cap_start=True,
+            tip_end=V(pouch.x, .56, pouch.z), ao=.04)
     for x in (-.38, .38):
         _block(p, x, -3.70, 0, .30, .10, 3.00, 'secondary', cap_start=False)
-    # A windlass cocks the arm. Shot waits beside it.
-    p.prism((-.80, .90, 2.10), (.80, .90, 2.10), .09, .09, 6, 'primary', up=Y)
-    for x in (-.70, .70):
-        for k in range(2):
-            with _turned(p, 0, x, .90, 2.10):
-                with p.placed(Matrix.Rotation(k * pi / 2, 4, 'X')):
-                    _block(p, 0, 0, -.42, .42, .05, .07, 'secondary', cap_start=False, cap_end=False)
+    # Spoked windlass wheels cock the arm.
+    p.prism((-.92, .92, 2.10), (.92, .92, 2.10), .09, .09, 5, 'primary', up=Y)
+    for x in (-.78, .78):
+        _spoked_wheel(p, x, .92, 2.10, .48, .08, spokes=4, n=5)
         _block(p, x, 2.10, 0, .90, .14, .14, 'secondary', cap_start=False)
-    for x, z in ((1.50, -1.40), (1.70, -1.00), (1.40, -.95), (1.58, -1.20)):
-        p.lathe([(.14, 0), (.20, .14), (.12, .30)], 5, 'skin', center=(x, 0, z), cap_start=True, cap_end=True,
-                ao=.04 * (int(x * 10) % 3))
 
 
 

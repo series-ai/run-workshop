@@ -869,52 +869,52 @@ def _setts(p, x0, x1, z0, z1, cols, rows, top=.14):
             a, b = max(x, x0), min(x + w, x1)
             if b - a > .05:
                 _block(p, (a + b) / 2, z0 + (j + .5) * d, top - .025, top, b - a - .035, d - .035, 'skin',
-                       ao=.05 * ((j + round(x * 7)) % 3 - 1))
+                       cap_start=False, ao=.05 * ((j + round(x * 7)) % 3 - 1))
             x += w
 
 
 def _court(p, kind):
-    _block(p, 0, 0, 0, .115, 2, 2, 'primary')
+    _block(p, 0, 0, 0, .115, 2, 2, 'primary', cap_start=False)
     if kind == 'gutter':
         # A shallow stone channel drains along Z to a grate.
-        _setts(p, -1, -.18, -1, 1, 3, 5)
-        _setts(p, .18, 1, -1, 1, 3, 5)
+        _setts(p, -1, -.18, -1, 1, 2, 4)
+        _setts(p, .18, 1, -1, 1, 2, 4)
         for x in (-.16, .16):
-            _block(p, x, 0, .115, .135, .05, 2, 'secondary')
-        _block(p, 0, 0, .10, .118, .30, 2, 'secondary', ao=-.08)
-        _block(p, 0, .30, .118, .124, .28, .36, 'metal')
+            _block(p, x, 0, .115, .135, .05, 2, 'secondary', cap_start=False)
+        _block(p, 0, 0, .10, .118, .30, 2, 'secondary', ao=-.08, cap_start=False)
+        _block(p, 0, .30, .118, .124, .28, .36, 'metal', cap_start=False)
         for z in (.18, .26, .34, .42):
-            _block(p, 0, z, .124, .128, .26, .03, 'eye')
+            _block(p, 0, z, .124, .128, .26, .03, 'eye', cap_start=False)
     elif kind == 'flags':
         # Large flags with grass in the open joints.
         flags = [(-1, -.28, -1, -.22), (-.28, .46, -1, -.40), (.46, 1, -1, .10), (-.28, .46, -.40, .30),
                  (-1, -.28, -.22, .52), (-1, -.40, .52, 1), (-.40, .30, .30, 1), (.30, 1, .10, .62),
                  (.30, 1, .62, 1)]
-        _block(p, 0, 0, .115, .12, 2, 2, 'hair', ao=-.06)
+        _block(p, 0, 0, .115, .12, 2, 2, 'hair', ao=-.06, cap_start=False)
         for k, (a, b, c, d) in enumerate(flags):
             _block(p, (a + b) / 2, (c + d) / 2, .115, .14, b - a - .05, d - c - .05, 'skin',
-                   ao=.05 * (k % 3 - 1))
+                   cap_start=False, ao=.05 * (k % 3 - 1))
     elif kind == 'worn':
         # Lost setts leave a trodden patch and a puddle.
-        _setts(p, -1, 1, -1, -.10, 5, 2)
-        _setts(p, -1, -.10, -.10, 1, 2, 3)
-        _setts(p, .65, 1, -.10, 1, 1, 3)
-        _block(p, .275, .45, .115, .125, .75, 1.10, 'primary', ao=.08)
+        _setts(p, -1, 1, -1, -.10, 4, 2)
+        _setts(p, -1, -.10, -.10, 1, 2, 2)
+        _setts(p, .65, 1, -.10, 1, 1, 2)
+        _block(p, .275, .45, .115, .125, .75, 1.10, 'primary', ao=.08, cap_start=False)
         _wedge(p, [(.05, .126, .25), (.42, .126, .10), (.56, .126, .55), (.20, .126, .78)], 'eye', bottom=.12)
         for x, z in ((-.05, .05), (.60, -.02)):
-            p.lathe([(.05, .115), (.08, .16)], 4, 'hair', center=(x, 0, z), cap_start=True, tip_end=V(x, .22, z))
+            p.lathe([(.05, .115), (.08, .16)], 4, 'hair', center=(x, 0, z), cap_start=False, tip_end=V(x, .22, z))
     elif kind == 'kerb':
         # Setts toward -Z meet a grass verge behind a kerb.
-        _setts(p, -1, 1, -1, -.10, 5, 3)
-        _block(p, 0, -.02, .115, .15, 2, .16, 'skin', ao=.06)
+        _setts(p, -1, 1, -1, -.10, 4, 2)
+        _block(p, 0, -.02, .115, .15, 2, .16, 'skin', ao=.06, cap_start=False)
         for x in (-.66, 0, .66):
-            _block(p, x, -.02, .149, .151, .02, .16, 'primary')
-        _block(p, 0, .53, .115, .135, 2, .94, 'primary', ao=.06)
-        _block(p, 0, .80, .135, .14, 2, .40, 'hair')
+            _block(p, x, -.02, .149, .151, .02, .16, 'primary', cap_start=False)
+        _block(p, 0, .53, .115, .135, 2, .94, 'primary', ao=.06, cap_start=False)
+        _block(p, 0, .80, .135, .14, 2, .40, 'hair', cap_start=False)
         for x in (-.70, .10, .78):
-            p.lathe([(.06, .13), (.10, .18)], 4, 'hair', center=(x, 0, .78), cap_start=True, tip_end=V(x, .27, .78))
+            p.lathe([(.06, .13), (.10, .18)], 4, 'hair', center=(x, 0, .78), cap_start=False, tip_end=V(x, .27, .78))
         p.lathe([(.11, .115), (.10, .62), (.12, .70)], 6, 'skin', center=(.86, 0, .04),
-                cap_start=True, cap_end=True)
+                cap_start=False, cap_end=True)
 
 
 # ---- keep --------------------------------------------------------------------

@@ -266,19 +266,18 @@ def _stall(p):
         region = 'accent' if k % 2 == 0 else 'skin'
         _slab(p, [(x0, 2.36, -.82), (x1, 2.36, -.82), (x1, 2.70, .72), (x0, 2.70, .72)], .06, region)
         _quad(p, [(x0, 2.27, -.823), (x1, 2.27, -.823), ((x0 + x1) / 2, 2.06, -.823)], region, -Z)
-    # Goods: baskets of produce, a crate and a hanging string of onions.
-    for k, (x, z, region) in enumerate(((-.78, -.32, 'accent'), (-.22, -.40, 'hair'), (.38, -.30, 'metal'))):
-        p.lathe([(.16, .86), (.22, 1.04)], 7, 'primary', center=(x, 0, z), cap_start=True, ao=-.02)
-        for dx, dz, dy in ((-.07, -.05, 0), (.07, -.03, .02), (0, .07, .01), (-.02, 0, .08)):
-            p.lathe([(.06, 1.00 + dy)], 4, region, center=(x + dx, 0, z + dz), tip_start=V(x + dx, .95 + dy, z + dz),
-                    tip_end=V(x + dx, 1.11 + dy, z + dz))
-    _block(p, .86, -.10, .86, 1.20, .40, .40, 'primary', bevel=.015, ao=.04)
-    _block(p, .86, -.10, 1.20, 1.23, .36, .36, 'hair', cap_start=False)
-    for k in range(4):
-        y = 2.05 - k * .13
-        p.lathe([(.05, y)], 4, 'skin', center=(-1.05 + .02 * k, 0, -.48), tip_start=V(-1.05, y - .06, -.48),
-                tip_end=V(-1.05, y + .06, -.48))
-    _rope(p, (-1.05, 2.30, -.48), (-1.05, 1.66, -.48), .008, 'secondary')
+    # Goods: woven baskets of apples, cabbages and loaves, a jug crate, and a draped cloth bolt.
+    craft.basket(p, -.72, -.28, .86, .18, [('accent', .045)] * 5, 1, region='primary')
+    craft.basket(p, -.22, -.34, .86, .19, [('hair', .065)] * 4, 7, region='primary')
+    craft.basket(p, .28, -.28, .86, .17, [('skin', .055)] * 4, 13, region='primary')
+    _block(p, .82, -.16, .86, 1.08, .38, .34, 'primary', bevel=.012, ao=.04)
+    for dx in (-.09, .08):
+        craft.vessel(p, .82 + dx, -.16, 1.08, 'jug', .72, 'skin' if dx < 0 else 'accent', n=5)
+    for k in range(3):
+        y = 2.02 - k * .14
+        p.lathe([(.05, y)], 4, 'skin', center=(-1.04 + .02 * k, 0, -.48), tip_start=V(-1.04, y - .06, -.48),
+                tip_end=V(-1.04, y + .06, -.48))
+    _rope(p, (-1.04, 2.30, -.48), (-1.04, 1.72, -.48), .008, 'secondary')
 
 
 def _handcart(p):
@@ -472,11 +471,10 @@ def _quoins(p, height):
 
 
 def _siege_dress(p):
-    """Plank seams, iron straps, rope lashings and hide patches for the rolling siege tower."""
+    """Iron corner bands, boarding ladder, hanging shields, rope lashings and spare planks for the siege tower."""
     base, deck, low, high = .52, 6.80, 1.30, 1.00
 
     def half(y):
-        # The half width of the tower at height y, along the same taper as its walls.
         for (y0, r0), (y1, r1) in zip(((base, low), (2.60, low - .10), (4.70, low - .20), (deck, high)),
                                       ((2.60, low - .10), (4.70, low - .20), (deck, high), (deck + 1, high))):
             if y <= y1:
@@ -485,33 +483,41 @@ def _siege_dress(p):
 
     for face in range(4):
         with _turned(p, face * pi / 2):
-            # Horizontal plank seams on the hide-covered face.
-            for k in range(14):
-                y = base + .26 + k * .44
-                if y > deck - .30:
-                    break
-                r = half(y) + .012
-                _quad(p, [(-r + .10, y, -r), (r - .10, y, -r), (r - .10, y + .035, -r), (-r + .10, y + .035, -r)],
-                      'secondary', -Z, ao=-.04)
-            # Iron straps hug each corner and the deck edge.
-            for y in (1.20, 3.20, 5.40):
-                r = half(y) + .02
+            # Chamfered lower X-bracing on all four faces.
+            for side in (-1, 1):
+                x = side * .72
+                p.prism((x, base + .08, -low - .04), (-x * .15, 2.48, -low + .08), .055, .055, 4, 'secondary', up=Z,
+                        cap_start=False, cap_end=False)
+            # Iron corner straps and bolts bind each tier.
+            for y in (1.20, 3.25, 5.35):
+                r = half(y) + .05
                 _quad(p, [(-r, y, -r), (r, y, -r), (r, y + .09, -r), (-r, y + .09, -r)], 'metal', -Z)
-            for x in (-.40, .40):
-                for y in (1.20, 3.20, 5.40):
-                    r = half(y) + .025
-                    p.lathe([(.03, y + .045)], 4, 'metal', center=(x, 0, -r), cap_start=True,
-                            tip_end=V(x, y + .045, -r - .03))
+            # Round shields hang on the hoarding parapet.
+            if face in (1, 3):
+                for x in (-.55, .55):
+                    p.prism((x, deck + .48, -high - .16), (x, deck + .48, -high - .22), .26, .26, 6, 'accent', up=Y)
+                    p.prism((x, deck + .48, -high - .22), (x, deck + .48, -high - .26), .07, .07, 5, 'metal', up=Y)
+    # Exterior wooden boarding ladder climbs the rear (+Z) face.
+    for sx in (-.34, .34):
+        p.prism((sx, .54, low + .26), (sx, deck + .10, high + .22), .035, .035, 4, 'primary', up=X)
+    for k in range(11):
+        f = (k + .5) / 11
+        y = .65 + f * (deck - .65)
+        z = (low + .26) + f * (high - low - .04)
+        p.prism((-.34, y, z), (.34, y, z), .022, .022, 4, 'secondary', up=Y, cap_start=False, cap_end=False)
     # Rope lashings bind the corner posts at each storey.
     for sx in (-1, 1):
         for sz in (-1, 1):
             for y in (2.62, 4.72):
-                r = 1.34 + (1.06 - 1.34) * (y - .30) / 7.40
-                p.lathe([(.12, y - .06), (.12, y + .06)], 5, 'skin', center=(sx * r, 0, sz * r))
-    # A coil of rope and a pile of spare planks wait on the chassis.
-    p.lathe([(.22, .54), (.26, .62), (.22, .70)], 7, 'skin', center=(1.10, 0, -1.55), cap_end=True)
+                r = 1.36 + (1.08 - 1.36) * (y - .30) / 7.40
+                p.lathe([(.13, y - .06), (.13, y + .06)], 5, 'skin', center=(sx * r, 0, sz * r))
+    # Iron-shod bumper, rope coil and spare planks on the chassis.
+    _block(p, 0, -1.55, .52, .68, 2.30, .14, 'secondary')
+    for x in (-.80, 0, .80):
+        p.prism((x, .60, -1.62), (x, .60, -1.86), .05, .006, 4, 'metal', up=Y)
+    p.lathe([(.22, .54), (.26, .62), (.22, .70)], 6, 'skin', center=(1.10, 0, -1.35), cap_end=True)
     for k in range(3):
-        _block(p, -.95, -1.55, .54 + k * .06, .60 + k * .06, .26, 1.10 - .12 * k, 'primary', ao=.04 * k)
+        _block(p, -.95, -1.35, .54 + k * .06, .60 + k * .06, .26, 1.00 - .10 * k, 'primary', ao=.04 * k)
 
 
 def _trebuchet_dress(p):

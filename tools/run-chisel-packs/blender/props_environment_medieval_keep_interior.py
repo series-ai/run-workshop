@@ -258,9 +258,11 @@ def _vault_ribs(p, edges=(0, 1, 2, 3)):
     for k in edges:
         _edge_rib(p, k)
     for sign in (-1, 1):
-        # The rib ends inside the corner piers.
-        path = [V(u, _arch_y(u) - .06, sign * u) for u in [max(-1.84, min(1.84, u)) for u in U]]
-        p.tube(path, [.075] * len(path), 4, 'hair', up=Y, phase=pi / 4)
+        # Each diagonal rib springs cleanly from the corner pier capital (y = SPRING) to the central boss.
+        path = [V(-1.90, SPRING - .02, -sign * 1.90)]
+        path += [V(u, _arch_y(u) - .06, sign * u) for u in (-1.50, -1.00, -.50, 0.0, .50, 1.00, 1.50)]
+        path.append(V(1.90, SPRING - .02, sign * 1.90))
+        p.tube(path, [.072] * len(path), 4, 'hair', up=Y, phase=pi / 4, cap_start=True, cap_end=True)
     p.lathe([(.16, CROWN - .16), (.14, CROWN - .04)], 6, 'primary', cap_start=True, cap_end=True)
 
 
@@ -464,12 +466,13 @@ def _terrace_ramp(p):
             inner = [[V(x, y_at(x), z1) for x in xs], [V(x, y_at(x) + top, z1) for x in xs]]
             _quads(p, inner, 'primary', lambda c: V(0, 0, 1), ao=-.06)
     _rubble_face(p, -3.0, 3.6, -3.0, .30, .90, 5)
-    end = [V(-4.0, 0, -3.0), V(-4.0, .70, -3.0), V(-4.0, .70, -2.6), V(-4.0, 0, -2.6)]
+    # Inset end caps slightly inside the proud corner piers so their X faces never z-fight.
+    end = [V(-3.98, 0, -2.98), V(-3.98, .70, -2.98), V(-3.98, .70, -2.62), V(-3.98, 0, -2.62)]
     p.face([p.vert(v) for v in end], 'primary', toward=V(-1, 0, 0))
-    high = [V(4.0, 0, -3.0), V(4.0, LEVEL + .70, -3.0), V(4.0, LEVEL + .70, -.02), V(4.0, 0, -.02)]
+    high = [V(3.98, 0, -2.98), V(3.98, LEVEL + .70, -2.98), V(3.98, LEVEL + .70, -.02), V(3.98, 0, -.02)]
     p.face([p.vert(v) for v in high], 'primary', toward=V(1, 0, 0))
     for x in (-3.80, 3.80):
-        _block(p, x, -2.80, 0, y_at(x) + .92, .40, .44, 'skin', ao=.04)
+        _block(p, x, -2.80, 0, y_at(x) + .92, .44, .48, 'skin', ao=.04)
 
 
 def _crag_rows(top, seed, depth=.9):
@@ -625,8 +628,8 @@ def _horizon(p, kind):
         rows = _horizon_ground(p, 2.4, 3.1)
         from props_environment_medieval_craft import gable_house
         # Tall gabled houses of mixed height and roof colour, two turned end-on, with chimneys.
-        houses = ((-4.9, 1.5, 2.2, 1.4, 'eye'), (-3.6, 1.2, 2.9, 1.6, 'accent'), (-2.2, 1.6, 2.1, 1.2, 'metal'),
-                  (1.7, 1.4, 2.6, 1.5, 'accent'), (3.0, 1.3, 3.1, 1.5, 'eye'), (4.4, 1.6, 2.2, 1.2, 'metal'))
+        houses = ((-4.9, 1.5, 2.2, 1.4, 'primary'), (-3.6, 1.2, 2.9, 1.6, 'accent'), (-2.2, 1.6, 2.1, 1.2, 'secondary'),
+                  (1.7, 1.4, 2.6, 1.5, 'accent'), (3.0, 1.3, 3.1, 1.5, 'primary'), (4.4, 1.6, 2.2, 1.2, 'secondary'))
         for k, (x, w, h, pitch, roof) in enumerate(houses):
             y = _crest(x, 3.1, 2.4) - .40
             with p.placed(Matrix.Translation((0, y, 0))):
@@ -636,14 +639,14 @@ def _horizon(p, kind):
         x, y = -.55, _crest(-.55, 3.1, 2.4) - .4
         _block(p, x, .4, y, y + 5.2, 1.3, 1.3, 'skin', ao=.04)
         _block(p, x, .4, y + 5.2, y + 5.4, 1.46, 1.46, 'primary')
-        p.lathe([(.95, y + 5.4)], 8, 'eye', center=(x, 0, .4), phase=pi / 8, cap_start=True,
+        p.lathe([(.95, y + 5.4)], 8, 'secondary', center=(x, 0, .4), phase=pi / 8, cap_start=True,
                 tip_end=V(x, y + 8.4, .4))
         _block(p, x, -.27, y + 3.9, y + 4.5, .28, .03, 'secondary', ao=.12)
         x, y = 3.4, _crest(3.4, 3.1, 2.4) - .4
         _block(p, x, 1.6, y, y + 5.6, 2.6, 1.8, 'skin', ao=-.02)
         for dx in (-1.25, 1.25):
             p.lathe([(.45, y), (.45, y + 6.6)], 6, 'skin', center=(x + dx, 0, 1.0))
-            p.lathe([(.55, y + 6.6)], 6, 'metal', center=(x + dx, 0, 1.0), cap_start=True, tip_end=V(x + dx, y + 8.0, 1.0))
+            p.lathe([(.55, y + 6.6)], 6, 'accent', center=(x + dx, 0, 1.0), cap_start=True, tip_end=V(x + dx, y + 8.0, 1.0))
         for k in range(4):
             _block(p, x - .9 + k * .6, .74, y + 5.6, y + 5.9, .32, .26, 'skin')
     elif kind == 'peaks':

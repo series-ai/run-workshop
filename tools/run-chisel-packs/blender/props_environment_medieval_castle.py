@@ -36,7 +36,7 @@ from math import cos, pi, sin, tau
 from mathutils import Matrix
 import polykit as pk
 from build_props import make_contract, sample_prop_clip
-from polykit import V, Y, Z
+from polykit import V, X, Y, Z
 from props_environment_medieval import _beam, _block, _family, _wedge
 import props_environment_medieval_craft as craft
 from props_environment_medieval_finish import _section
@@ -513,7 +513,6 @@ def _loft_walls(p):
             else:
                 _beam(p, (-1.60, .30, -.095), (-.60, 2.20, -.095), .035)
                 _beam(p, (1.60, .30, -.095), (.60, 2.20, -.095), .035)
-    _sconce(p, -.40, 1.75, 1.86, -1)
 
 
 # ---- interior dressing --------------------------------------------------------------
@@ -783,48 +782,73 @@ def _pavilion(p):
 
 # ---- siege engines ----------------------------------------------------------------
 
+def _spoked_wheel(p, x, y, z, radius, width, spokes=4, n=6):
+    """A spoked siege wheel with an iron tire and hub, axle along X."""
+    def hoop(r, xx):
+        return [V(xx, y + r * cos(k * tau / n), z + r * sin(k * tau / n)) for k in range(n)]
+    r_in = radius * .72
+    rim = [hoop(r_in, x - width / 2), hoop(radius, x - width / 2),
+           hoop(radius, x + width / 2), hoop(r_in, x + width / 2)]
+    p.loft(rim + [rim[0]], 'primary', band_regions=['primary', 'metal', 'primary', 'secondary'])
+    for k in range(spokes // 2):
+        a = k * pi / (spokes // 2) + pi / 4
+        d = V(0, cos(a), sin(a)) * (r_in + .01)
+        p.prism(V(x, y, z) - d, V(x, y, z) + d, .024, .024, 3, 'secondary', up=X, cap_start=False, cap_end=False)
+    p.prism((x - width / 2 - .03, y, z), (x + width / 2 + .03, y, z), radius * .24, radius * .24, 4, 'metal', up=Y)
+
+
 def _trebuchet(p):
-    # The frame runs along Z. The arm is cocked: the counterweight is up toward -Z.
-    for x in (-.70, .70):
-        _block(p, x, .55, 0, .24, .24, 6.40, 'secondary')
+    # Chamfered braced timber A-frame; cocked arm holds a planked stone-filled counterweight box.
+    for x in (-.72, .72):
+        _block(p, x, .55, 0, .24, .24, 6.40, 'secondary', cap_start=False)
+        _block(p, x, 0, .24, 3.62, .18, .18, 'primary', cap_start=False)
+        for z in (-1.55, 1.55):
+            _beam(p, (x, .24, z), (x, 3.45, 0), .08, 'primary')
+        for z in (-2.25, 2.25):
+            _beam(p, (x, .24, z), (x, 1.65, z * .45), .055, 'secondary')
+        _block(p, x, 0, 3.45, 3.66, .24, .34, 'metal')
     for z in (-2.30, 0, 2.30, 3.50):
-        _block(p, 0, z, .24, .40, 1.64, .20, 'primary')
-    for x in (-.62, .62):
-        _block(p, x, 0, .30, 3.62, .18, .18, 'primary')
-        for z in (-1.45, 1.45):
-            _beam(p, (x, .32, z), (x, 3.40, 0), .08, 'primary')
-    p.prism((-.80, 3.55, 0), (.80, 3.55, 0), .09, .09, 6, 'metal', up=Y)
-    short, long_end = V(0, 4.46, -1.06), V(0, .62, 3.46)
-    p.prism(short, long_end, .13, .07, 4, 'primary', up=Y)
-    _block(p, 0, -1.06, 3.18, 4.06, 1.0, .90, 'secondary', ao=-.04)
-    for y in (3.34, 3.88):
-        _block(p, 0, -1.06, y, y + .07, 1.04, .94, 'metal')
-    _block(p, 0, -1.06, 4.06, 4.50, .14, .14, 'metal')
-    # The sling lies in the trough between the sills.
+        _block(p, 0, z, .20, .38, 1.68, .20, 'primary', cap_start=False)
+    p.prism((-.84, 3.56, 0), (.84, 3.56, 0), .09, .09, 5, 'metal', up=Y)
+    short, long_end = V(0, 4.48, -1.08), V(0, .64, 3.48)
+    p.prism(short, long_end, .13, .065, 4, 'primary', up=Y)
+    for t in (.18, .42):
+        q = short.lerp(long_end, t)
+        p.prism(q, q + (long_end - short).normalized() * .10, .15 - .04 * t, .15 - .04 * t, 4, 'metal', up=Y,
+                cap_start=False, cap_end=False)
+    # Tapered planked counterweight box suspended by iron hangers and packed with stones.
+    for side in (-1, 1):
+        _beam(p, (side * .20, 4.46, -1.08), (side * .38, 4.02, -1.08), .03, 'metal')
+    for k in range(3):
+        y0, y1 = 3.16 + k * .30, 3.44 + k * .30
+        w = 1.08 - .06 * k + (.04 if k % 2 else 0)
+        d = .96 - .05 * k
+        _block(p, 0, -1.08, y0, y1, w, d, 'primary' if k % 2 else 'secondary',
+               cap_start=k == 0, cap_end=k == 2, ao=.04 * (k - 1))
+    for y in (3.26, 3.84):
+        _block(p, 0, -1.08, y, y + .06, 1.12, 1.00, 'metal', cap_start=False, cap_end=False)
+    for dx, dz, s in ((-.24, -.16, .20), (.22, .14, .19), (.04, -.20, .17), (-.18, .20, .16), (.16, -.02, .22)):
+        p.lathe([(s, 4.02), (s * .78, 4.02 + s * .8)], 4, 'skin', center=(dx, 0, -1.08 + dz),
+                tip_end=V(dx, 4.02 + s * 1.4, -1.08 + dz), ao=.04)
+    # Sling, pouch and spoked windlass.
     _rope(p, long_end, (-.10, .44, 4.10))
     _rope(p, long_end, (.10, .44, 4.10))
-    _block(p, 0, 4.18, .40, .50, .30, .26, 'skin')
-    p.lathe([(.13, .46), (.15, .58), (.08, .70)], 6, 'skin', center=(0, 0, 4.18), cap_start=True, cap_end=True,
-            ao=.06)
-    # A winch at the rear pulls the arm down.
-    p.prism((-.80, .62, 2.70), (.80, .62, 2.70), .11, .11, 6, 'primary', up=Y)
-    for x in (-.86, .86):
-        _beam(p, (x, .30, 2.70), (x, .94, 2.70), .04)
-    # Shot stones wait beside the frame.
-    for k, (x, z) in enumerate(((-1.30, -2.30), (-1.10, -2.80), (-1.50, -2.70))):
-        p.lathe([(.16, 0), (.20, .18), (.10, .36)], 6, 'skin', center=(x, 0, z), cap_start=True, cap_end=True,
-                ao=.04 * k)
+    _block(p, 0, 4.18, .38, .46, .30, .26, 'secondary')
+    p.lathe([(.13, .46), (.16, .58), (.08, .70)], 5, 'skin', center=(0, 0, 4.18), cap_start=True, cap_end=True, ao=.06)
+    p.prism((-.88, .64, 2.72), (.88, .64, 2.72), .10, .10, 5, 'primary', up=Y)
+    for x in (-.88, .88):
+        _spoked_wheel(p, x, .64, 2.72, .38, .08, spokes=4, n=5)
 
 
 def _ballista(p):
-    # The carriage runs on four wheels. The bow looks toward -Z.
-    _block(p, 0, 0, .42, .56, .90, 1.80, 'secondary')
+    # The carriage runs on four spoked wheels. The bow looks toward -Z.
+    _block(p, 0, 0, .42, .56, .90, 1.80, 'secondary', bevel=.015)
     for z in (-.62, .62):
         p.prism((-.62, .30, z), (.62, .30, z), .05, .05, 4, 'metal', up=Y)
         for x in (-.54, .54):
-            _wheel(p, x, .30, z, .30, .10)
-    _block(p, 0, .10, .56, 1.04, .30, .30, 'primary')
-    _block(p, 0, -.20, 1.04, 1.20, .24, 2.30, 'primary')
+            _spoked_wheel(p, x, .30, z, .30, .10, spokes=4, n=6)
+    _block(p, 0, .10, .56, 1.04, .30, .30, 'primary', cap_start=False)
+    _block(p, 0, -.20, 1.04, 1.20, .24, 2.30, 'primary', bevel=.01)
     _block(p, 0, -1.18, .98, 1.30, .74, .26, 'secondary')
     for side in (-1, 1):
         _block(p, side * .30, -1.18, 1.30, 1.36, .16, .30, 'metal')
@@ -840,31 +864,41 @@ def _ballista(p):
 
 
 def _ram(p):
-    # A gabled shed on four wheels covers a slung ram. The head looks toward -Z.
-    for x in (-.95, .95):
-        _block(p, x, 0, .38, .56, .18, 3.70, 'secondary')
-        for z in (-1.70, 0, 1.70):
-            _block(p, x, z, .56, 1.86, .16, .16, 'primary')
-        _block(p, x, 0, 1.80, 1.94, .20, 3.70, 'primary')
+    # A planked gabled shed on four spoked iron-rimmed wheels covers a slung iron-capped ram.
+    for x in (-.96, .96):
+        _block(p, x, 0, .38, .56, .18, 3.74, 'secondary', cap_start=False)
+        for z in (-1.68, 0, 1.68):
+            _block(p, x, z, .56, 1.84, .16, .16, 'primary', cap_start=False, cap_end=False)
+        # Chamfered diagonal timber braces stiffen both sides.
+        for z0, z1 in ((-1.64, -.10), (1.64, .10)):
+            _beam(p, (x, .60, z0), (x, 1.78, z1), .05, 'secondary')
+        _block(p, x, 0, 1.78, 1.94, .20, 3.78, 'primary', cap_start=False)
         for z in (-1.20, 1.20):
-            _wheel(p, x * 1.08, .34, z, .34, .12)
-    for z in (-1.70, 1.70):
-        _block(p, 0, z, .38, .52, 1.90, .16, 'secondary')
-    half, rise, t = 1.18, .86, .10
+            _spoked_wheel(p, x * 1.10, .36, z, .36, .12, spokes=4, n=5)
+    for z in (-1.68, 1.68):
+        _block(p, 0, z, .38, .54, 1.92, .16, 'secondary', cap_start=False)
+        p.prism((-1.14, .36, z * .71), (1.14, .36, z * .71), .05, .05, 4, 'metal', up=Y, cap_start=False, cap_end=False)
+    # Overlapping staggered timber roof planks with proud rough ends.
+    half, rise = 1.24, .92
     for side in (-1, 1):
-        a0, b0 = V(side * half, 1.86 + t, -1.92), V(side * half, 1.86 + t, 1.92)
-        a1, b1 = V(0, 1.86 + rise + t, -1.92), V(0, 1.86 + rise + t, 1.92)
-        _slab(p, [a0, a1, b1, b0], t, 'hair', ao=-.02)
-        for f in (.30, .62):
-            p.prism(a0.lerp(a1, f) + V(0, .02, 0), b0.lerp(b1, f) + V(0, .02, 0), .04, .04, 4, 'secondary', up=Y)
-    _section(p, [(-1.0, 1.94), (1.0, 1.94), (0, 2.66)], 1.82, 1.88, 'primary')
-    p.prism((0, 2.68, -1.92), (0, 2.68, 1.92), .07, .07, 4, 'primary', up=Y)
-    # The ram log hangs from the ridge on two ropes.
-    p.prism((0, 1.12, 1.85), (0, 1.12, -2.20), .16, .15, 6, 'primary', up=Y)
-    p.prism((0, 1.12, -2.20), (0, 1.12, -2.56), .20, .09, 6, 'metal', up=Y)
-    for z in (-1.40, .90):
-        p.prism((0, 1.12, z - .05), (0, 1.12, z + .05), .175, .175, 6, 'metal', up=Y)
-        _rope(p, (0, 2.58, z), (0, 1.28, z), .022)
+        for k in range(4):
+            f0, f1 = k / 4, (k + 1.08) / 4
+            x0, y0 = side * half * (1 - f0), 1.84 + rise * f0 + .03
+            x1, y1 = side * half * (1 - f1), 1.84 + rise * f1
+            ext = .07 if k % 2 else -.03
+            z0, z1 = -1.96 - ext, 1.96 + (ext if k != 2 else -.04)
+            _slab(p, [(x0, y0 + .06, z0), (x1, y1 + .06, z0), (x1, y1 + .06, z1), (x0, y0 + .06, z1)],
+                  .05, 'hair' if k % 2 else 'primary', ao=.04 * (k % 3) - .04)
+    p.prism((0, 1.86 + rise + .08, -2.02), (0, 1.86 + rise + .08, 2.02), .08, .08, 4, 'secondary', up=Y)
+    # Iron-banded ram log with heavy faceted iron prow head suspended on twin ropes.
+    p.prism((0, 1.12, 1.85), (0, 1.12, -2.18), .17, .16, 5, 'primary', up=Y)
+    p.prism((0, 1.12, -2.18), (0, 1.12, -2.62), .22, .10, 5, 'metal', up=Y, cap_start=False)
+    for side in (-1, 1):
+        _beam(p, (side * .12, 1.22, -2.26), (side * .24, 1.34, -2.12), .035, 'metal')
+    for z in (-1.40, -.20, .95):
+        p.prism((0, 1.12, z - .05), (0, 1.12, z + .05), .19, .19, 5, 'metal', up=Y, cap_start=False, cap_end=False)
+    for z in (-1.35, .90):
+        _rope(p, (0, 2.68, z), (0, 1.28, z), .024, 'skin')
 
 
 def _well_house(p):
