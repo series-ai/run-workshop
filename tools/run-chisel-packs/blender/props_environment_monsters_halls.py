@@ -39,7 +39,7 @@ from props_environment_monsters_finish import strata
 from props_environment_monsters_vaults import arc_stations, hang
 from props_monsters_quarry import block, rock, spike, strut
 from props_environment_monsters_statuary import colossus, story_bone_pile as bone_pile
-from props_environment_monsters_statuary import hall_banner as banner
+from props_environment_monsters_statuary import cloth, hall_banner as banner
 
 DATUM = 1.6
 
@@ -384,7 +384,8 @@ def barricade(p):
     # Iron bands and a torn banner.
     for x in (-.68, .68):
         p.prism((x-.04, .52, 0), (x+.04, .52, 0), .15, .15, 6, 'metal', up=Y)
-    block(p, .10, .95, .05, .60, .44, .02, 'eye', right=V(1, 0, .2).normalized(), up=Y)
+    with p.placed(Matrix.Translation(V(.10, 0, .05)) @ Matrix.Rotation(-.2, 4, 'Y')):
+        cloth(p, .60, 1.17, .70, 77, 'primary', two_sided=True, folds=4, rows=3, tear=.18)
 
 
 def blade(p):

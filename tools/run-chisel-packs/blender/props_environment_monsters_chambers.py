@@ -42,6 +42,9 @@ def forge_roof(p):
             block(p,s*.47,1.27,z,.10,.56,.12,'metal')
     section(p,[(-.79,1.38),(0,1.72),(.79,1.38),(.79,1.54),(0,1.89),(-.79,1.54)],
             -2,2,'skin')
+    # Louvred cheeks close the slot between the slopes and the hood, so no sky shows through.
+    for s in (-1, 1):
+        section(p,[(s*.44,.86),(s*.56,.86),(s*.56,1.46),(s*.44,1.46)][::s],-2,2,'metal',-.10)
 
 
 def crypt_floor(p):
@@ -101,6 +104,10 @@ def crypt_roof(p):
             section(p,[(x,y),(u,v),(u,v+.21),(x,y+.21)],z-.115,z+.115,'skin')
     for z in (-.92,.92):
         block(p,0,1.72,z,.50,.30,.53,'metal',corner=.11)
+    # Gable walls close both ends above the wall head, so no void shows past the ribs.
+    gable = [(x, y+.12) for x, y in profile]
+    for z in (-1.99, 1.99):
+        section(p, gable, z-.01, z+.01, 'secondary', -.08)
 
 
 # Fractured flag floors. The joints on each edge sit at FLAG_JOINTS, the same on all four edges,

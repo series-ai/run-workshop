@@ -234,6 +234,8 @@ def cave(p, form):
             spike(p,-.54+i*.44,0,-.74,.22,.81+i*.36,.16,.08,'metal')
     elif form == 'shelf':
         rock(p,-.16,1.73,-.38,1.64,.60,1.14,56,'secondary')
+        # A rock pier carries the shelf, so it does not float.
+        rock(p,-.30,0,-.40,.80,1.85,.70,58,'skin',6)
     elif form == 'spring':
         drum(p,0,0,.18,[(1.22,0),(1.31,.14),(1.15,.29)],'skin')
         drum(p,0,.29,.18,[(.98,0),(.96,.015)],'hair')

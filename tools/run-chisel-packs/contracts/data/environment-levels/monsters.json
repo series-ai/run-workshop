@@ -305,7 +305,6 @@
       {"id": "prop_monsters_env_dress_candle_cluster", "position": [1.35, 0.16, 3.02], "rotationY": 2.18},
       {"id": "prop_monsters_env_dress_standing_torch", "position": [2.67, 0.11, 3.02], "rotationY": 3.53},
       {"id": "prop_monsters_env_dress_cobweb", "position": [-24.87, 1.06, 6.17], "rotationY": -1.571},
-      {"id": "prop_monsters_env_dress_shackle_wall", "position": [-23.8, 0, 8.64], "rotationY": 2.042},
       {"id": "prop_monsters_env_dress_wall_scree", "position": [-23.69, 0.16, 10.86], "rotationY": -0.785},
       {"id": "prop_monsters_env_dress_wall_scree", "position": [-19.21, 0.16, 12.98], "rotationY": 0},
       {"id": "prop_monsters_env_dress_tapestry_ember", "position": [-17.16, 0.6, -12.63], "rotationY": 0},
@@ -321,7 +320,8 @@
       {"id": "prop_monsters_env_dress_wall_scree", "position": [28.83, 1.6, 0.56], "rotationY": 0},
       {"id": "prop_lava_vent", "position": [15, -0.48, -5], "rotationY": 0.157079633},
       {"id": "prop_lava_vent", "position": [-7.35, -0.54, -0.65], "rotationY": 0.675442421},
-      {"id": "prop_lava_vent", "position": [-3.35, -0.54, -0.65], "rotationY": 0.675442421}
+      {"id": "prop_lava_vent", "position": [-3.35, -0.54, -0.65], "rotationY": 0.675442421},
+      {"id": "prop_monsters_env_smelter_tower", "position": [14, -0.55, -5.0]}
     ],
     "route": [
       [
@@ -924,10 +924,8 @@
       {"id": "prop_monsters_env_sump_frame", "position": [-8.0, -1, 0.0], "rotationY": 1.5707963267948966},
       {"id": "prop_monsters_env_cleft_pocket", "position": [-8.000000178813934, -1, 1.094919561577457e-23], "rotationY": -1.5707963267948966},
       {"id": "prop_monsters_env_cleft_soffit", "position": [-8.0, 1.4, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
-      {"id": "prop_monsters_env_rift_brazier_tall", "position": [-9.25, -0.85, -0.6]},
       {"id": "prop_monsters_env_rift_brazier_low", "position": [-8.6, -0.85, 1.15]},
       {"id": "prop_monsters_env_sump_raking_set", "position": [-4.0, -1, 0.0], "rotationY": 1.5707963267948966},
-      {"id": "prop_monsters_env_dress_wall_scree", "position": [8, 0.16, -8.88], "rotationY": 0},
       {"id": "prop_monsters_env_dress_wall_scree", "position": [-1.14, 0.49, 6.45], "rotationY": 1.571},
       {"id": "prop_monsters_env_dress_wall_scree", "position": [7.03, 0.16, -4.75], "rotationY": 1.571},
       {"id": "prop_monsters_env_dress_standing_torch", "position": [6.25, 0.15, -1.55], "rotationY": 2.92},
@@ -936,13 +934,13 @@
       {"id": "prop_monsters_env_dress_cobweb", "position": [0.67, 0.51, -2.07], "rotationY": 3.142},
       {"id": "prop_monsters_env_dress_wall_scree", "position": [2.38, 0.16, 6.57], "rotationY": 1.571},
       {"id": "prop_monsters_env_dress_standing_torch", "position": [7.53, 0.142, 0.76], "rotationY": 2.49},
-      {"id": "prop_monsters_env_dress_cobweb", "position": [10.07, 0.51, -2.72], "rotationY": 1.571}
+      {"id": "prop_monsters_env_cavern_ceiling", "position": [-9.4, 1.7, 0], "hideWithRoof": true}
     ],
     "route": [
       [
         0,
         0.16,
-        7.4
+        6.4
       ],
       [
         0,
@@ -1115,15 +1113,15 @@
       {"id": "prop_monsters_env_rift_pier_mid", "position": [22.0, -6.0, 6.0276]},
       {"id": "prop_monsters_env_cavern_recess", "position": [20.0715, 0.1316, 7.6231], "rotationY": 3.141593},
       {"id": "prop_monsters_env_rift_backdrop_crag", "position": [-18.0, -6.0, -18.35]},
-      {"id": "prop_monsters_env_rift_backdrop_spire", "position": [-10.0, -6.0, -18.35]},
-      {"id": "prop_monsters_env_rift_backdrop_crag", "position": [-2.5, -6.0, -18.35]},
-      {"id": "prop_monsters_env_rift_backdrop_crag", "position": [8.0, -6.0, -18.35]},
-      {"id": "prop_monsters_env_rift_backdrop_spire", "position": [16.0, -6.0, -18.35]},
-      {"id": "prop_monsters_env_rift_backdrop_crag", "position": [23.0, -6.0, -18.35]},
+      {"id": "prop_monsters_env_rift_backdrop_ledge", "position": [-10.0, -6.0, -18.35]},
+      {"id": "prop_monsters_env_rift_backdrop_spire", "position": [-2.5, -6.0, -18.35]},
+      {"id": "prop_monsters_env_rift_backdrop_fang", "position": [8.0, -6.0, -18.35]},
+      {"id": "prop_monsters_env_rift_backdrop_crag", "position": [16.0, -6.0, -18.35]},
+      {"id": "prop_monsters_env_rift_backdrop_ledge", "position": [23.0, -6.0, -18.35]},
       {"id": "prop_monsters_env_rift_backdrop_spire", "position": [0.0, -6.0, -10.55]},
-      {"id": "prop_monsters_env_rift_backdrop_spire", "position": [24.85, -6.0, -10.0], "rotationY": -1.570796},
+      {"id": "prop_monsters_env_rift_backdrop_fang", "position": [24.85, -6.0, -10.0], "rotationY": -1.570796},
       {"id": "prop_monsters_env_rift_backdrop_crag", "position": [24.85, -6.0, -2.0], "rotationY": -1.570796},
-      {"id": "prop_monsters_env_rift_backdrop_spire", "position": [24.85, -6.0, 6.0], "rotationY": -1.570796},
+      {"id": "prop_monsters_env_rift_backdrop_ledge", "position": [24.85, -6.0, 6.0], "rotationY": -1.570796},
       {"id": "prop_monsters_env_rift_wall_lavafall", "position": [-2.0, -6.0, -7.0128]},
       {"id": "prop_monsters_env_rift_wall_terrace", "position": [2.0, -6.0, -6.9986]},
       {"id": "prop_monsters_env_rift_wall_cove", "position": [-14.8, -6.0, -6.8]},
@@ -1276,7 +1274,8 @@
       {"id": "prop_monsters_env_dress_rock_column", "position": [-0.58, 0.16, -12.89], "rotationY": 0},
       {"id": "prop_monsters_env_dress_wall_stores", "position": [6.6, -1.28, 9.28], "rotationY": -3.142},
       {"id": "prop_monsters_env_dress_stalagmite_rust", "position": [9.47, 1.61, -11.33], "rotationY": 5.39},
-      {"id": "prop_monsters_env_dress_bone_pile", "position": [21.02, 3.051, -2.78], "rotationY": 2.86}
+      {"id": "prop_monsters_env_dress_bone_pile", "position": [21.02, 3.051, -2.78], "rotationY": 2.86},
+      {"id": "prop_monsters_env_smelter_tower", "position": [2, -6, 6.8], "rotationY": 3.141592654}
     ],
     "route": [
       [
@@ -1339,11 +1338,6 @@
         ]
       ],
       "mine-descent": [
-        [
-          -10,
-          0.16,
-          -10
-        ],
         [
           -10,
           0.16,
@@ -1450,11 +1444,11 @@
       {"id": "prop_monsters_env_rift_brazier_low", "position": [-3.2287, -1.28, -5.3]},
       {"id": "prop_stalagmite_cluster", "position": [-4.4072, 0.1, 8.8198], "rotationY": 1.2},
       {"id": "prop_monsters_env_rift_backdrop_crag", "position": [-10.0, -6.0, -8.35]},
-      {"id": "prop_monsters_env_rift_backdrop_spire", "position": [-2.0, -6.0, -8.35]},
-      {"id": "prop_monsters_env_rift_backdrop_crag", "position": [6.0, -6.0, -8.35]},
-      {"id": "prop_monsters_env_rift_backdrop_spire", "position": [14.0, -6.0, -8.35]},
+      {"id": "prop_monsters_env_rift_backdrop_ledge", "position": [-2.0, -6.0, -8.35]},
+      {"id": "prop_monsters_env_rift_backdrop_spire", "position": [6.0, -6.0, -8.35]},
+      {"id": "prop_monsters_env_rift_backdrop_fang", "position": [14.0, -6.0, -8.35]},
       {"id": "prop_monsters_env_rift_backdrop_crag", "position": [16.85, -6.0, -4.0], "rotationY": -1.570796},
-      {"id": "prop_monsters_env_rift_backdrop_spire", "position": [16.85, -6.0, 5.0], "rotationY": -1.570796},
+      {"id": "prop_monsters_env_rift_backdrop_ledge", "position": [16.85, -6.0, 5.0], "rotationY": -1.570796},
       {"id": "prop_monsters_env_rift_lift_headframe", "position": [11.0, -1.2918, -3.9348]},
       {"id": "prop_monsters_env_rift_wall_lavafall", "position": [2.0, -6.0, -7.0128]},
       {"id": "prop_monsters_env_rift_wall_cove", "position": [-6.8, -6.0, 6.8], "rotationY": 1.570796},
@@ -1549,11 +1543,12 @@
       {"id": "prop_monsters_env_dress_barrel_cluster", "position": [9.79, 3.05, -0.31], "rotationY": 2.84},
       {"id": "prop_monsters_env_dress_bone_pile", "position": [11.35, 3.05, 4.19], "rotationY": 2.07},
       {"id": "prop_monsters_env_dress_tapestry_ember", "position": [12.81, -0.68, -11.33], "rotationY": 0},
-      {"id": "prop_monsters_env_dress_weapon_heap", "position": [14.42, 3.04, -0.62], "rotationY": 0.53}
+      {"id": "prop_monsters_env_dress_weapon_heap", "position": [14.42, 3.04, -0.62], "rotationY": 0.53},
+      {"id": "prop_monsters_env_cavern_ceiling", "position": [7, 9.5, -3], "hideWithRoof": true}
     ],
     "route": [
       [
-        -11.5,
+        -9.7,
         0.16,
         0
       ],
@@ -1616,7 +1611,7 @@
       "alternates": {
         "ore-run": [
           11,
-          2.6,
+          0.9,
           -3.4
         ]
       }
@@ -1833,14 +1828,13 @@
       {"id": "prop_monsters_env_dress_barrel_cluster", "position": [-12.05, 0.143, -5.34], "rotationY": 1.53},
       {"id": "prop_monsters_env_carve_gargoyle", "position": [-8.45, 0.17, -5.02], "rotationY": 0.69},
       {"id": "prop_monsters_env_carve_pillar", "position": [-13.6, 0.144, -6.67], "rotationY": 0.93},
-      {"id": "prop_monsters_env_dress_rubble_pile", "position": [-6.4, 0.149, -6.56], "rotationY": 4.7},
+      {"id": "prop_monsters_env_ruin_wall_grey", "position": [-6.4, 0.149, -7.4]},
       {"id": "prop_monsters_env_carve_pillar", "position": [-12.35, 0.14, -7.47], "rotationY": 1.23},
       {"id": "prop_monsters_env_dress_barrel_cluster", "position": [-7.65, 0.144, -7.49], "rotationY": 0.6},
       {"id": "prop_monsters_env_dress_candle_cluster", "position": [-9.16, 0.145, -10.95], "rotationY": 3.1},
       {"id": "prop_monsters_env_dress_candle_cluster", "position": [-8.23, 0.14, -11.7], "rotationY": 2.95},
       {"id": "prop_monsters_env_dress_candle_cluster", "position": [-8.22, 0.146, -6.25], "rotationY": 1.36},
       {"id": "prop_monsters_env_dress_barrel_cluster", "position": [-7.26, 0.145, -11.3], "rotationY": 2.06},
-      {"id": "prop_monsters_env_dress_book_stack", "position": [-5.95, 0.138, -12.2], "rotationY": 1.39},
       {"id": "prop_monsters_env_dress_book_stack", "position": [-5.96, 0.148, -5], "rotationY": 2.56},
       {"id": "prop_monsters_env_dress_skull_heap", "position": [-5.21, 0.146, -10.95], "rotationY": 1.19},
       {"id": "prop_monsters_env_carve_gargoyle", "position": [-4.93, 0.11, -7.05], "rotationY": 5.94},
@@ -1852,37 +1846,27 @@
       {"id": "prop_monsters_env_dress_skull_heap", "position": [0.59, 0.143, -10.65], "rotationY": 5.92},
       {"id": "prop_monsters_env_dress_skull_heap", "position": [2.13, 0.148, -7.45], "rotationY": 6.02},
       {"id": "prop_monsters_env_dress_barrel_cluster", "position": [2.83, 0.146, -10.65], "rotationY": 1.49},
-      {"id": "prop_monsters_env_dress_cobweb", "position": [-17.67, 1.06, -7.29], "rotationY": -1.571},
       {"id": "prop_monsters_env_dress_wall_debris", "position": [-17.58, 0.16, -11.97], "rotationY": -2.042},
-      {"id": "prop_monsters_env_carve_rune_band", "position": [-17.05, 1.56, 6.05], "rotationY": -1.1},
-      {"id": "prop_monsters_env_dress_tapestry_torn", "position": [-16, 0.746, -13.61], "rotationY": 0.785},
       {"id": "prop_monsters_env_dress_book_stack", "position": [-13.46, 0.145, -10.38], "rotationY": 2.9},
       {"id": "prop_monsters_env_dress_coin_spill", "position": [-13.56, 0.141, -8.73], "rotationY": 1.15},
       {"id": "prop_monsters_env_carve_gargoyle", "position": [-11.58, 0.14, -8.56], "rotationY": 3.08},
-      {"id": "prop_monsters_env_carve_frieze_panel", "position": [-10.66, 1.3, -15.39], "rotationY": 0},
-      {"id": "prop_monsters_env_dress_book_stack", "position": [-10.29, 0.149, -10.53], "rotationY": 3.54},
       {"id": "prop_monsters_env_carve_rune_band", "position": [-9.27, 1.7, 9.11], "rotationY": -3.142},
       {"id": "prop_monsters_env_dress_cobweb", "position": [-3.62, 1.06, -2.87], "rotationY": 1.571},
       {"id": "prop_monsters_env_dress_cobweb", "position": [-1.77, 1.06, 5.62], "rotationY": -3.142},
       {"id": "prop_monsters_env_carve_guardian", "position": [1.28, 0.16, 4.49], "rotationY": 5.88},
-      {"id": "prop_monsters_env_dress_strata_ledge", "position": [2.79, 0, -14.96], "rotationY": 0},
-      {"id": "prop_monsters_env_dress_book_stack", "position": [4.14, 0.15, -9.89], "rotationY": 4.61},
       {"id": "prop_monsters_env_dress_barrel_cluster", "position": [5.68, 0.15, -9.94], "rotationY": 2.58},
       {"id": "prop_monsters_env_dress_coin_spill", "position": [5.31, 0.14, -7.62], "rotationY": 1.56},
       {"id": "prop_monsters_env_dress_coin_spill", "position": [5.31, 0.16, 2.81], "rotationY": 0.35},
       {"id": "prop_monsters_env_dress_shackle_wall", "position": [7.25, 0.145, -6.86], "rotationY": 3.142},
       {"id": "prop_monsters_env_dress_weapon_heap", "position": [6.79, 0.16, 4.52], "rotationY": 5.32},
-      {"id": "prop_monsters_env_dress_book_stack", "position": [8.54, 0.14, -8.71], "rotationY": 5.05},
-      {"id": "prop_monsters_env_dress_book_stack", "position": [10.04, 0.32, -11.38], "rotationY": 2.44},
-      {"id": "prop_monsters_env_carve_rune_band", "position": [10.01, 2.147, -6.43], "rotationY": 3.142},
-      {"id": "prop_monsters_env_dress_book_stack", "position": [10.01, 0.141, -8.5], "rotationY": 3.95},
       {"id": "prop_monsters_env_dress_barrel_cluster", "position": [10.04, 0.11, -4.36], "rotationY": 1.73},
       {"id": "prop_monsters_env_dress_bone_pile", "position": [9.87, 0.16, 4.45], "rotationY": 2.92},
-      {"id": "prop_monsters_env_dress_tapestry_torn", "position": [11.3, 0.76, 5.53], "rotationY": -3.142}
+      {"id": "prop_monsters_env_dress_tapestry_torn", "position": [11.3, 0.76, 5.53], "rotationY": -3.142},
+      {"id": "prop_monsters_env_trap_spike_grate", "position": [0, 0.16, 5.0]}
     ],
     "route": [
       [
-        -18.6,
+        -16.4,
         0.16,
         0
       ],
@@ -2066,7 +2050,6 @@
       {"id": "prop_monsters_env_fork_walls", "position": [0, 0, 12], "rotationY": -1.5708},
       {"id": "prop_monsters_env_fork_vault", "position": [0, 2.4, 12], "rotationY": -1.5708, "hideWithRoof": true},
       {"id": "prop_monsters_env_trap_pressure_plate", "position": [0, 0.16, 9.0]},
-      {"id": "prop_monsters_env_trap_barricade", "position": [3.6, 0.0, 15.2], "rotationY": 0.3},
       {"id": "prop_monsters_env_story_crate_smashed", "position": [-3.4, 0.0, 15.0], "rotationY": 2.6},
       {"id": "prop_monsters_env_catacomb_flooded_floor", "position": [-4, 0, 12], "rotationY": 1.5708},
       {"id": "prop_monsters_env_catacomb_niche_wall", "position": [-4, 0, 10.15]},
@@ -2127,7 +2110,6 @@
       {"id": "prop_monsters_env_dress_candle_cluster", "position": [-6.73, 0.16, 0.51], "rotationY": 5.85},
       {"id": "prop_monsters_env_carve_pillar", "position": [-6.2, 0.16, 2.3], "rotationY": 0.07},
       {"id": "prop_monsters_env_dress_weapon_heap", "position": [-6.14, 0.16, 5.16], "rotationY": 2.11},
-      {"id": "prop_monsters_env_dress_wall_debris", "position": [-6.55, 0.16, 16.54], "rotationY": 0},
       {"id": "prop_monsters_env_dress_bone_pile", "position": [-4.75, 0.16, -11.18], "rotationY": 5.75},
       {"id": "prop_monsters_env_dress_fallen_remains", "position": [-5.25, 0.16, -7.85], "rotationY": 2.02},
       {"id": "prop_monsters_env_dress_candle_cluster", "position": [-4.69, 0.16, -6.6], "rotationY": 3.67},
@@ -2153,7 +2135,8 @@
       {"id": "prop_monsters_env_dress_rubble_pile", "position": [6.74, 0.16, -0.38], "rotationY": 5.22},
       {"id": "prop_monsters_env_dress_skull_heap", "position": [6.67, 0.16, 3.72], "rotationY": 4.29},
       {"id": "prop_monsters_env_dress_skull_heap", "position": [8.06, 0.11, -8.22], "rotationY": 1.48},
-      {"id": "prop_monsters_env_trap_swing_blade", "position": [4, 0.16, 0], "rotationY": 1.5708}
+      {"id": "prop_monsters_env_trap_swing_blade", "position": [4, 0.16, 0], "rotationY": 1.5708},
+      {"id": "prop_monsters_env_cavern_ceiling", "position": [0, 8.3, -10.5], "hideWithRoof": true}
     ],
     "route": [
       [
@@ -2414,10 +2397,11 @@
       {"id": "prop_monsters_env_dress_stalagmite_field", "position": [12.22, 0.144, -8.78], "rotationY": 1},
       {"id": "prop_monsters_env_dress_floor_roots", "position": [11.79, 0.143, 5.45], "rotationY": 1.04},
       {"id": "prop_monsters_env_dress_stalagmite_field", "position": [13.35, 0.151, -7.24], "rotationY": 1.46},
-      {"id": "prop_monsters_env_dress_rubble_moss", "position": [13.52, 0.141, -4.56], "rotationY": 1.43},
+      {"id": "prop_monsters_env_ruin_wall_moss", "position": [14.2, 0.145, -4.56], "rotationY": -1.570796327},
       {"id": "prop_monsters_env_dress_rubble_moss", "position": [13.52, 0.15, 0.22], "rotationY": 1.76},
       {"id": "prop_monsters_env_dress_fallen_boulder", "position": [13.2, 0.143, 2.9], "rotationY": 2.5},
-      {"id": "prop_monsters_env_dress_stalagmite_field", "position": [14.54, 0.147, -2.66], "rotationY": 0.34}
+      {"id": "prop_monsters_env_dress_stalagmite_field", "position": [14.54, 0.147, -2.66], "rotationY": 0.34},
+      {"id": "prop_monsters_env_alchemy_bench", "position": [-7.8, 0.16, -10.9]}
     ],
     "route": [
       [
@@ -2665,10 +2649,10 @@
       {"id": "prop_monsters_env_canyon_obelisk", "position": [3.3, 2.4, 16.8]},
       {"id": "prop_monsters_env_canyon_column_broken", "position": [-5.598, 2.4, 12.44]},
       {"id": "prop_monsters_env_canyon_column_broken", "position": [5.598, 2.4, 12.56], "rotationY": 3.141593},
-      {"id": "prop_monsters_env_canyon_column_broken", "position": [-5.6457, 2.4, 20.1245], "rotationY": 0.4},
-      {"id": "prop_monsters_env_canyon_column_broken", "position": [5.8577, 2.4, 19.6937], "rotationY": 2.8},
-      {"id": "prop_monsters_env_canyon_dead_tree", "position": [-10.9243, 2.4, 20.5114], "rotationY": 0.7},
-      {"id": "prop_monsters_env_canyon_dead_tree", "position": [11.5255, 2.4, 10.3103], "rotationY": 2.1},
+      {"id": "prop_monsters_env_ruin_column_stump", "position": [-5.6457, 2.4, 20.1245], "rotationY": 0.4},
+      {"id": "prop_monsters_env_ruin_column_stump", "position": [5.8577, 2.4, 19.6937], "rotationY": 2.8},
+      {"id": "prop_monsters_env_gnarled_tree_a", "position": [-10.9243, 2.4, 20.5114], "rotationY": 0.7},
+      {"id": "prop_monsters_env_gnarled_tree_b", "position": [11.5255, 2.4, 10.3103], "rotationY": 2.1},
       {"id": "prop_fossil_tusk_marker", "position": [-9.5824, 2.4, 15.7904], "rotationY": 0.5},
       {"id": "prop_fossil_tusk_marker", "position": [10.3829, 2.4, 16.7897], "rotationY": 2.6},
       {"id": "prop_fossil_tusk_marker", "position": [-2.5928, 2.4, 22.9814], "rotationY": 1.2},
@@ -2701,14 +2685,12 @@
       {"id": "prop_monsters_env_dress_cobweb", "position": [4.75, 0.51, -9.37], "rotationY": 0},
       {"id": "prop_monsters_env_dress_cobweb", "position": [4.75, 0.51, -6.63], "rotationY": 3.142},
       {"id": "prop_monsters_env_dress_cobweb", "position": [6.65, 0.51, -6.63], "rotationY": 3.142},
-      {"id": "prop_monsters_env_dress_book_stack", "position": [-1.8, 2.393, 22.34], "rotationY": 1.34},
       {"id": "prop_monsters_env_dress_rubble_moss", "position": [3.6, 2.389, 21.63], "rotationY": 1.76},
       {"id": "prop_monsters_env_dress_fallen_remains", "position": [-3.6, 2.397, 21], "rotationY": 3.46},
       {"id": "prop_monsters_env_dress_fallen_remains", "position": [2.05, 2.398, 20.55], "rotationY": 3.47},
       {"id": "prop_monsters_env_dress_candle_cluster", "position": [-3.6, 2.403, 19.62], "rotationY": 2.75},
       {"id": "prop_monsters_env_dress_candle_cluster", "position": [3.6, 2.401, 19.91], "rotationY": 2.69},
       {"id": "prop_monsters_env_dress_candle_cluster", "position": [-1.55, 2.394, 18.84], "rotationY": 6.07},
-      {"id": "prop_monsters_env_dress_book_stack", "position": [1.55, 2.401, 18.85], "rotationY": 4.69},
       {"id": "prop_monsters_env_dress_candle_cluster", "position": [-1.55, 2.392, 16.42], "rotationY": 6.09},
       {"id": "prop_monsters_env_dress_candle_cluster", "position": [2.05, 2.393, 16.14], "rotationY": 1.41},
       {"id": "prop_monsters_env_dress_fallen_remains", "position": [-3.6, 2.398, 14.43], "rotationY": 4.53},
@@ -2731,7 +2713,7 @@
       {"id": "prop_monsters_env_dress_tapestry_torn", "position": [-6.07, 0.76, -16.35], "rotationY": -1.571},
       {"id": "prop_monsters_env_carve_rune_band", "position": [-8.97, 2.16, 1.17], "rotationY": -3.126},
       {"id": "prop_monsters_env_carve_pillar", "position": [-8.8, 2.397, 19.79], "rotationY": 2.6},
-      {"id": "prop_monsters_env_dress_rubble_moss", "position": [-8.72, 2.391, 22.67], "rotationY": 2.48},
+      {"id": "prop_monsters_env_ruin_wall_sand", "position": [-9.6, 2.4, 22.0], "rotationY": 1.570796327},
       {"id": "prop_monsters_env_dress_shackle_wall", "position": [-9.45, 0.16, 6.89], "rotationY": 1.558},
       {"id": "prop_monsters_env_dress_wall_debris", "position": [-6.35, 0.16, 8.06], "rotationY": -1.574},
       {"id": "prop_monsters_env_dress_shackle_wall", "position": [-7.28, 0.545, 11.04], "rotationY": 3.129},
@@ -2753,13 +2735,16 @@
       {"id": "prop_monsters_env_dress_skull_heap", "position": [5.8, 2.393, 21.37], "rotationY": 5.47},
       {"id": "prop_monsters_env_dress_tapestry_torn", "position": [6.07, 0.76, -19.26], "rotationY": 1.571},
       {"id": "prop_monsters_env_dress_wall_debris", "position": [9.43, 0.16, 4.1], "rotationY": -1.574},
-      {"id": "prop_monsters_env_dress_rubble_pile", "position": [7.07, 2.39, 17.06], "rotationY": 5.44},
-      {"id": "prop_monsters_env_dress_book_stack", "position": [8.37, 2.393, 15.84], "rotationY": 4.94},
+      {"id": "prop_monsters_env_ruin_wall_sand", "position": [9.4, 2.4, 17.06], "rotationY": -1.570796327},
+      {"id": "prop_monsters_env_gnarled_tree_b", "position": [8.37, 2.4, 15.84], "rotationY": 0.6},
       {"id": "prop_monsters_env_dress_skull_heap", "position": [8.77, 2.394, 18.15], "rotationY": 3.2},
       {"id": "prop_monsters_env_dress_fallen_remains", "position": [8.61, 2.398, 20.03], "rotationY": 4.02},
       {"id": "prop_monsters_env_dress_bone_pile", "position": [8.14, 2.393, 22.46], "rotationY": 5.3},
       {"id": "prop_monsters_env_trap_saw_wall", "position": [4.0, 0.16, -9.64]},
-      {"id": "prop_monsters_env_trap_saw_wall", "position": [8.0, 0.16, -6.36], "rotationY": 3.141593}
+      {"id": "prop_monsters_env_trap_saw_wall", "position": [8.0, 0.16, -6.36], "rotationY": 3.141593},
+      {"id": "prop_monsters_env_grand_stair", "position": [4, -0.16, 4.96], "rotationY": 3.141592654},
+      {"id": "prop_monsters_env_gnarled_tree_a", "position": [-10.2, 2.4, 15.0], "rotationY": 2.2},
+      {"id": "prop_monsters_env_gnarled_tree_b", "position": [10.4, 2.4, 18.6], "rotationY": 4.0}
     ],
     "route": [
       [
