@@ -14,6 +14,7 @@ from props_environment_cyberpunk_streets import ENVIRONMENT_PROPS as STREETS_PRO
 from props_environment_cyberpunk_canyon import ENVIRONMENT_PROPS as CANYON_PROPS
 from props_environment_cyberpunk_holo import ENVIRONMENT_PROPS as HOLO_PROPS
 from props_environment_cyberpunk_facade import ENVIRONMENT_PROPS as FACADE_PROPS
+from props_environment_cyberpunk_catalog import ENVIRONMENT_PROPS as CATALOG_PROPS
 from props_kit_cyberpunk import KIT_PROPS
 from props_environment_cyberpunk_holo import stroke, text
 import polykit as pk
@@ -329,6 +330,7 @@ CYBERPUNK_LEVEL_STATIC = [
     *CANYON_PROPS,
     *HOLO_PROPS,
     *FACADE_PROPS,
+    *CATALOG_PROPS,
     (prop_cyber_road_straight, 'Cyber Asphalt Straight Road'),
     (prop_cyber_road_corner, 'Cyber Asphalt Corner Road'),
     (prop_cyber_road_tsplit, 'Cyber Asphalt T-Intersection'),
