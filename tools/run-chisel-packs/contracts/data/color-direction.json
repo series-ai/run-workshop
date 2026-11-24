@@ -3916,6 +3916,141 @@
             "secondary": "#2f3437",
             "accent": "#5f8f87",
             "hair": "#4f8a57"
+          },
+          "prop_sim_env_power_pole": {
+            "primary": "#6d5a48",
+            "skin": "#d9d4c4",
+            "metal": "#7d878b",
+            "secondary": "#2c2f31"
+          },
+          "prop_sim_env_power_pole_end": {
+            "primary": "#6d5a48",
+            "skin": "#d9d4c4",
+            "metal": "#7d878b",
+            "secondary": "#2c2f31"
+          },
+          "prop_sim_env_laundry_line": {
+            "skin": "#eeeae0",
+            "primary": "#fb6655",
+            "accent": "#3348a1",
+            "hair": "#73b88a",
+            "secondary": "#4a5560",
+            "metal": "#8d969a"
+          },
+          "prop_sim_env_hospital_entry": {
+            "skin": "#eef0ec",
+            "primary": "#d8463c",
+            "secondary": "#3d4a50",
+            "accent": "#3c6fd6",
+            "metal": "#9aa7ad",
+            "eye": "#5a8293",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_icon_pizza": {
+            "skin": "#f2c75c",
+            "primary": "#c98a46",
+            "accent": "#c8382e",
+            "hair": "#4f8a57",
+            "metal": "#7d878b",
+            "secondary": "#3a3f42"
+          },
+          "prop_sim_env_icon_noodles": {
+            "skin": "#f3efe4",
+            "accent": "#c8382e",
+            "primary": "#f0d27a",
+            "secondary": "#3a3230",
+            "metal": "#7d878b"
+          },
+          "prop_sim_env_icon_burger": {
+            "primary": "#d99a4e",
+            "secondary": "#6b3f2a",
+            "skin": "#f2c14e",
+            "hair": "#6aa84f",
+            "accent": "#d8463c",
+            "metal": "#7d878b"
+          },
+          "prop_sim_env_icon_guitar": {
+            "primary": "#c8693a",
+            "secondary": "#2f2a28",
+            "accent": "#f2e6c8",
+            "metal": "#c9ccc6",
+            "skin": "#e6cfac"
+          },
+          "prop_sim_env_icon_ice_cream": {
+            "primary": "#d9a35a",
+            "secondary": "#a8743d",
+            "skin": "#f4c6d0",
+            "accent": "#9fdcc4",
+            "hair": "#c8382e",
+            "metal": "#7d878b"
+          },
+          "prop_sim_env_sash_lining": {
+            "skin": "#ece2cc",
+            "secondary": "#4a3d33",
+            "primary": "#8f6a4c",
+            "metal": "#f1ece0",
+            "accent": "#b9705a",
+            "eye": "#cfe4ea"
+          },
+          "prop_sim_env_corner_lining": {
+            "skin": "#ece2cc",
+            "secondary": "#4a3d33",
+            "primary": "#8f6a4c",
+            "metal": "#f1ece0",
+            "accent": "#b9705a",
+            "eye": "#cfe4ea"
+          },
+          "prop_sim_env_office_blinds": {
+            "eye": "#cfe4ea",
+            "skin": "#e8e6e0",
+            "metal": "#8d969a",
+            "primary": "#a8957a",
+            "secondary": "#4a4e50",
+            "accent": "#3348a1",
+            "hair": "#4f8a57"
+          },
+          "prop_vending_machine": {
+            "accent": "#3348a1",
+            "skin": "#f6f1e2",
+            "primary": "#fb6655",
+            "hair": "#73b88a",
+            "secondary": "#2c2c2e",
+            "metal": "#9aa7ad",
+            "eye": "#3d5966"
+          },
+          "prop_suburban_house": {
+            "skin": "#e6dcc6",
+            "primary": "#b5654a",
+            "secondary": "#56473c",
+            "accent": "#3a5a8c",
+            "metal": "#f1ece0",
+            "eye": "#5a8293",
+            "hair": "#4ca168"
+          },
+          "prop_convenience_store": {
+            "skin": "#e6dcc6",
+            "accent": "#3348a1",
+            "secondary": "#3d3a3c",
+            "metal": "#8da6b2",
+            "primary": "#fb6655",
+            "hair": "#73b88a",
+            "eye": "#5a8293"
+          },
+          "prop_sim_env_corner_lining_blank_x": {
+            "skin": "#ece2cc",
+            "secondary": "#4a3d33",
+            "primary": "#8f6a4c",
+            "metal": "#f1ece0",
+            "accent": "#b9705a",
+            "eye": "#cfe4ea"
+          },
+          "prop_sim_env_corner_lining_blank_z": {
+            "skin": "#ece2cc",
+            "secondary": "#4a3d33",
+            "primary": "#8f6a4c",
+            "metal": "#f1ece0",
+            "accent": "#b9705a",
+            "eye": "#cfe4ea"
           }
         }
       },

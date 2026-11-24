@@ -626,44 +626,78 @@ def prop_sim_env_police_car(p):
                'accent', toward=X * side, ao=0.06)
 
 
+def _decal(p, center, normal, w, h, region, ao=0.0, up=Y):
+    """A flat painted quad just off a surface. It costs two triangles."""
+    across = up.cross(normal).normalized() * (w / 2)
+    lift = up * (h / 2)
+    c = center + normal * 0.003
+    p.face([p.vert(c + du + dv) for du, dv in ((-across, -lift), (across, -lift), (across, lift), (-across, lift))],
+           region, toward=normal, ao=ao)
+
+
 def prop_sim_env_ambulance(p):
-    # A box ambulance on a van cab. The cab hood slopes to the windscreen. The body has chamfered edges.
-    L, half = 5.0, 2.5
+    # A box ambulance on a van cab. The hood slopes to a raked windscreen. The patient body has chamfered
+    # edges, wheel wells, a curb-side door, stripes, corner beacons and split rear doors on a step bumper.
     p.box((0, 0.36, -0.2), (1.8, 0.12, 4.4), 'secondary')
-    p.box((0, 1.6, -0.95), (2.04, 2.0, 3.1), 'skin', corner=0.12, bevel=0.08, cap_start=False)
+    p.box((0, 1.62, -0.95), (2.04, 1.96, 3.1), 'skin', corner=0.1, bevel=0.06, cap_start=False)
     for side in (-1, 1):
-        p.plate(V(side * 1.02, 1.3, -0.95), X * side, Y, 3.0, 0.22, 0.012, 'primary', shrink=0.99)
-        p.plate(V(side * 1.02, 2.22, -0.95), X * side, Y, 3.0, 0.1, 0.012, 'primary', shrink=0.99)
-        cx, cy = -0.4, 1.82
-        p.plate(V(side * 1.025, cy, cx), X * side, Y, 0.16, 0.48, 0.012, 'primary', shrink=1.0)
-        p.plate(V(side * 1.025, cy, cx), X * side, Y, 0.48, 0.16, 0.012, 'primary', shrink=1.0)
-        p.plate(V(side * 1.02, 1.85, -1.9), X * side, Y, 0.7, 0.42, 0.012, 'eye', shrink=0.92)
-        p.box((side * 0.98, 2.67, -2.3), (0.22, 0.1, 0.16), 'primary', ao=0.14)
-        p.box((side * 0.98, 2.67, 0.4), (0.22, 0.1, 0.16), 'accent', ao=0.14)
+        face = X * side
+        x = side * 1.02
+        _decal(p, V(x, 1.28, -0.95), face, 2.96, 0.22, 'primary')
+        _decal(p, V(x, 2.2, -0.95), face, 2.96, 0.08, 'primary')
+        _decal(p, V(x, 1.82, -0.35), face, 0.16, 0.48, 'primary', ao=0.04)
+        _decal(p, V(x + side * 0.001, 1.82, -0.35), face, 0.48, 0.16, 'primary', ao=0.04)
+        p.plate(V(x, 1.86, -1.95), face, Y, 0.62, 0.4, 0.012, 'eye', shrink=0.92, ao=0.1)
+        _decal(p, V(x, 0.74, -0.85), face, 1.6, 0.12, 'secondary', ao=-0.08)
+        # Corner beacons above the windscreen line and at the rear.
+        for z, region in ((0.52, 'accent'), (-2.42, 'primary')):
+            p.box((side * 0.94, 2.63, z), (0.18, 0.1, 0.14), region, ao=0.16)
         for z in (1.65, -1.75):
-            _arch(p, side * 1.03, z, 0.46, 0.36, side)
-            _wheel(p, side * 0.96, z, 0.37, 0.26, side)
-    stations = [(2.5, 0.42, 0.62, 0.9), (2.3, 0.36, 1.12, 0.96), (1.45, 0.36, 1.25, 0.98), (0.6, 0.36, 1.25, 0.98)]
+            _arch(p, side * 1.031, z, 0.47, 0.37, side)
+            _wheel(p, side * 0.97, z, 0.37, 0.26, side)
+    # The curb-side door: two seams and a handle.
+    for z in (-0.02, -0.98):
+        _decal(p, V(1.021, 1.5, z), X, 0.025, 1.7, 'secondary', ao=-0.2)
+    p.box((1.04, 1.45, -0.86), (0.03, 0.04, 0.16), 'metal')
+    # The cab: hood, wings and bumper wrap the front of the body.
+    stations = [(2.5, 0.42, 0.66, 0.9), (2.32, 0.34, 1.12, 0.97), (1.42, 0.34, 1.25, 0.99), (0.6, 0.34, 1.25, 0.99)]
     rings = [[V(-w * 0.95, b, z), V(w * 0.95, b, z), V(w, t, z), V(-w, t, z)] for z, b, t, w in stations]
     p.loft(rings, 'skin', cap_start=True)
-    cab = [(1.45, 1.25, 1.25, 0.96, 0.96), (0.95, 1.25, 2.12, 0.96, 0.92), (0.6, 1.25, 2.16, 0.96, 0.92)]
+    cab = [(1.42, 1.25, 1.25, 0.97, 0.97), (0.95, 1.25, 2.12, 0.97, 0.92), (0.6, 1.25, 2.16, 0.97, 0.92)]
     rings = [[V(-wb, yb, z), V(wb, yb, z), V(wt, yt, z), V(-wt, yt, z)] for z, yb, yt, wb, wt in cab]
     p.loft(rings, 'eye', ao=0.1)
-    p.box((0, 2.2, 0.8), (1.88, 0.08, 0.5), 'skin', corner=0.04)
+    p.box((0, 2.2, 0.8), (1.9, 0.08, 0.5), 'skin')
     for side in (-1, 1):
-        p.face([p.vert(V(side * 0.965, y, z)) for y, z in ((1.28, 0.62), (1.28, 0.9), (2.1, 0.9), (2.1, 0.62))],
+        # A door pillar, a door seam and a mirror on each side of the cab.
+        p.face([p.vert(V(side * 0.975, y, z)) for y, z in ((1.28, 0.62), (1.28, 0.86), (2.1, 0.86), (2.1, 0.62))],
                'skin', toward=X * side)
-        p.box((side * 1.06, 1.42, 1.32), (0.1, 0.14, 0.18), 'skin')
-        p.plate(V(side * 0.6, 0.86, 2.47), V(0, 0.2, 1), Y, 0.34, 0.14, 0.02, 'skin', shrink=0.9, ao=0.16)
-    p.box((0, 2.3, 0.85), (1.3, 0.1, 0.26), 'accent', ao=0.12)
-    p.box((-0.33, 2.38, 0.85), (0.5, 0.08, 0.22), 'primary', ao=0.14)
-    p.plate(V(0, 0.7, 2.5), V(0, 0.2, 1), Y, 0.8, 0.18, 0.02, 'secondary', shrink=0.9, ao=-0.1)
-    p.box((0, 0.48, 2.54), (1.86, 0.16, 0.12), 'metal', corner=0.04)
-    p.plate(V(0, 1.6, -L / 2), -Z, Y, 1.8, 1.8, 0.012, 'skin', shrink=0.98)
-    p.box((0, 1.6, -2.51), (0.04, 1.7, 0.02), 'secondary')
+        _decal(p, V(side * 0.99, 0.82, 0.64), X * side, 0.025, 0.9, 'secondary', ao=-0.2)
+        p.box((side * 1.08, 1.5, 1.34), (0.1, 0.2, 0.08), 'secondary', taper=(0.8, 1.0))
+        lamp = V(0, 0.18, 1).normalized()
+        p.plate(V(side * 0.6, 0.9, 2.47), lamp, Y, 0.44, 0.22, 0.012, 'secondary', shrink=1.0)
+        _decal(p, V(side * 0.6, 0.9, 2.47) + lamp * 0.012, lamp, 0.34, 0.15, 'skin', ao=0.18)
+    # A beacon bar over the windscreen.
+    p.box((0, 2.29, 0.85), (1.34, 0.1, 0.26), 'secondary')
+    p.box((-0.34, 2.38, 0.85), (0.6, 0.08, 0.22), 'primary', ao=0.16)
+    p.box((0.34, 2.38, 0.85), (0.6, 0.08, 0.22), 'accent', ao=0.16)
+    # Grille, bars and bumper.
+    grille = V(0, 0.2, 1).normalized()
+    p.plate(V(0, 0.7, 2.48), grille, Y, 0.66, 0.26, 0.02, 'secondary', shrink=0.9, ao=-0.12)
+    for y in (0.66, 0.74):
+        _decal(p, V(0, y, 2.5), grille, 0.58, 0.025, 'metal')
+    p.box((0, 0.46, 2.54), (1.9, 0.18, 0.14), 'secondary', corner=0.05)
+    p.box((0, 0.5, 2.62), (0.5, 0.1, 0.02), 'skin')
+    # Rear doors with a centre seam, windows, tail lights and a step bumper.
+    back = -Z
+    p.plate(V(0, 1.6, -2.5), back, Y, 1.8, 1.8, 0.012, 'skin', shrink=0.98)
+    rear = -2.512
+    _decal(p, V(0, 1.6, rear), back, 0.035, 1.72, 'secondary', ao=-0.2)
     for x in (-0.45, 0.45):
-        p.plate(V(x, 2.0, -2.52), -Z, Y, 0.5, 0.5, 0.01, 'eye', shrink=0.9)
-    p.box((0, 0.5, -2.52), (1.9, 0.18, 0.1), 'metal')
+        _decal(p, V(x, 2.0, rear), back, 0.46, 0.44, 'eye', ao=0.1)
+        _decal(p, V(x * 1.97, 1.05, rear), back, 0.1, 0.3, 'primary', ao=0.12)
+    _decal(p, V(0, 1.15, rear - 0.001), back, 1.4, 0.1, 'primary')
+    p.box((0, 0.5, -2.56), (1.94, 0.16, 0.16), 'secondary', corner=0.04)
+    p.box((0, 0.56, -2.66), (0.9, 0.04, 0.14), 'metal')
 
 
 def prop_sim_env_garbage_truck(p):

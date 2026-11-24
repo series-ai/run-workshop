@@ -254,6 +254,13 @@ def prop_sim_env_viaduct_gore(p):
     p.face([p.vert(V(gx + 0.03, y, z)) for y, z in ((4.85, 4.6), (4.85, 6.0), (4.55, 5.3))], 'skin', toward=X, ao=0.14)
     p.face([p.vert(V(gx + 0.03, y, z)) for y, z in ((5.05, 5.22), (5.05, 5.38), (4.85, 5.38), (4.85, 5.22))],
            'skin', toward=X, ao=0.14)
+    # The back face carries a border and a lane arrow for traffic that meets the gantry from the ramp.
+    bx = gx - 0.101
+    for y0, y1, z0, z1 in ((5.1, 5.16, 3.95, 6.65), (4.34, 4.4, 3.95, 6.65), (4.4, 5.1, 3.95, 4.01), (4.4, 5.1, 6.59, 6.65)):
+        p.face([p.vert(V(bx, y, z)) for y, z in ((y0, z0), (y0, z1), (y1, z1), (y1, z0))], 'skin', toward=-X, ao=0.1)
+    p.face([p.vert(V(bx, y, z)) for y, z in ((4.6, 4.6), (4.6, 6.0), (4.9, 5.3))], 'skin', toward=-X, ao=0.14)
+    p.face([p.vert(V(bx, y, z)) for y, z in ((4.9, 5.22), (4.9, 5.38), (5.04, 5.38), (5.04, 5.22))], 'skin', toward=-X,
+           ao=0.14)
 
 
 def _slip_ramp(p, a0, a1):
@@ -455,7 +462,9 @@ def car(p, paint, body, cabin, *, wheels, pillars, lower=None, trim='metal', roo
             tire(p, side * track, az, radius, width, side)
     # Glass house, roof and pillars.
     crings = [[V(-wb, yb, z), V(wb, yb, z), V(wt, yt, z), V(-wt, yt, z)] for z, yb, yt, wb, wt in cabin]
-    p.loft(crings, 'eye', ao=0.1)
+    # Close an end of the glass house when it stands above the body, so no end is open.
+    p.loft(crings, 'eye', ao=0.1, cap_start=cabin[0][2] - cabin[0][1] > 0.02,
+           cap_end=cabin[-1][2] - cabin[-1][1] > 0.02)
     if roof:
         z0, z1, y = roof
         wt = min(r[4] for r in cabin)
@@ -607,8 +616,8 @@ def prop_sim_env_utility_truck(p):
         p.box((0, 1.96, z), (1.5, 0.04, 0.05), 'metal')
     p.box((0, 0.84, -3.15), (2.0, 0.36, 0.06), 'hair')
     p.box((0, 0.5, -3.2), (1.9, 0.12, 0.1), 'secondary')
-    p.lathe([(0.1, 2.18), (0.08, 2.34), (0.03, 2.38)], 6, 'accent', center=(0, 0, 0.9), cap_start=True, cap_end=True,
-            ao=0.24)
+    # The beacon base sits on the cab roof, so its hidden bottom stays open.
+    p.lathe([(0.1, 2.18), (0.08, 2.34), (0.03, 2.38)], 6, 'accent', center=(0, 0, 0.9), cap_end=True, ao=0.24)
 
 
 # ---- Street food ------------------------------------------------------------------------
@@ -883,7 +892,8 @@ LETTERS = {
 
 
 def prop_sim_env_rooftop_letters(p):
-    # A steel frame on the roof carries five block letters, 1.3 m high, facing +Z.
+    # A steel frame on the roof carries a sign board with 1.3 m block letters on both faces, so the
+    # word reads correctly from the street (+Z) and from behind (-Z).
     word = 'HOTEL'
     span = len(word) * 1.0
     x0 = -span / 2 + 0.1
@@ -891,10 +901,16 @@ def prop_sim_env_rooftop_letters(p):
         p.prism((x, 0, -0.7), (x, 2.4, -0.15), 0.04, 0.04, 4, 'metal', up=X)
         _post(p, x, -0.15, 0, 2.4, 0.05, 0.05, 4, 'metal', cap_start=False)
         _box(p, x - 0.12, x + 0.12, 0, 0.06, -0.8, 0.0, 'secondary')
-    for y in (0.95, 2.35):
-        _box(p, -span / 2, span / 2, y - 0.04, y + 0.04, -0.2, -0.1, 'metal')
-    for i, ch in enumerate(word):
-        _letter(p, x0 + i * 1.0, LETTERS[ch], y0=1.0, h=1.3, w=0.8, z=0.0)
+    _box(p, -span / 2, span / 2, 0.92, 2.42, -0.11, -0.05, 'secondary', ao=-0.04)
+    for face in (1, -1):
+        z = -0.08 + face * 0.11
+        for i, ch in enumerate(word):
+            # From behind, the first letter is at the other end and each letter is mirrored.
+            x = x0 + i * 1.0 if face > 0 else -(x0 + i * 1.0) - 0.8
+            strokes = LETTERS[ch] if face > 0 else tuple((1 - u1, v0, 1 - u0, v1) for u0, v0, u1, v1 in LETTERS[ch])
+            for u0, v0, u1, v1 in strokes:
+                _box(p, x + u0 * 0.8, x + u1 * 0.8, 1.0 + v0 * 1.3, 1.0 + v1 * 1.3, z - 0.06, z + 0.06, 'accent',
+                     ao=0.12)
     for i in range(6):
         x = -span / 2 + 0.2 + i * (span - 0.4) / 5
         p.box((x, 0.9, 0.1), (0.08, 0.06, 0.16), 'skin', ao=0.2)
@@ -1072,8 +1088,9 @@ def prop_sim_env_living_room(p):
     _post(p, 1.2, -1.2, 0.02, 1.55, 0.02, 0.02, 4, 'metal', cap_start=False)
     p.lathe([(0.16, 0.0), (0.16, 0.03)], 6, 'metal', center=(1.2, 0, -1.2), cap_end=True)
     p.lathe([(0.12, 1.75), (0.2, 1.5)], 6, 'skin', center=(1.2, 0, -1.2), cap_start=True, cap_end=True, ao=0.24)
-    p.lathe([(0.13, 0.0), (0.16, 0.34)], 6, 'secondary', center=(1.25, 0, 1.25), cap_end=True)
-    blob(p, (1.25, 0.72, 1.25), 0.32, 0.42, 0.32, 'hair', 93, n=5)
+    # The plant stands beside the armchair, so the set leaves a doorway clear at its +X, +Z corner.
+    p.lathe([(0.13, 0.0), (0.16, 0.34)], 6, 'secondary', center=(-1.45, 0, 1.2), cap_end=True)
+    blob(p, (-1.45, 0.72, 1.2), 0.32, 0.42, 0.32, 'hair', 93, n=5)
 
 
 def prop_sim_env_kitchen_run(p):

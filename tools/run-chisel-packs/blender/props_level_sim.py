@@ -5,6 +5,7 @@ from mathutils import Matrix
 
 from props_environment_sim import ENVIRONMENT_PROPS
 from props_environment_sim_civic import ENVIRONMENT_PROPS as CIVIC_PROPS
+from props_environment_sim_civic_life import ENVIRONMENT_PROPS as CIVIC_LIFE_PROPS
 from props_environment_sim_district import ENVIRONMENT_PROPS as DISTRICT_PROPS
 from props_environment_sim_finish import ENVIRONMENT_PROPS as FINISH_PROPS
 from props_environment_sim_towers import ENVIRONMENT_PROPS as TOWER_PROPS
@@ -190,14 +191,58 @@ def prop_corner_bistro(part):
     part.box(emblem - Y * 0.18, (0.77, 0.07, 0.08), 'skin', right=tangent)
 
 
+def _framed_window(part, center, normal, w, h, *, shutters=False, frame='secondary', glass='eye'):
+    """A window with a frame, a glazing bar, a sill and optional shutters on a wall face."""
+    up = Y
+    across = up.cross(normal)
+    part.plate(center, normal, up, w + 0.1, h + 0.1, 0.035, frame, shrink=0.94, ao=-0.04)
+    part.plate(center + normal * 0.02, normal, up, w, h, 0.02, glass, shrink=0.96, ao=0.16)
+    part.box(center + normal * 0.05, (0.035, h, 0.02), frame, right=across, up=up)
+    part.box(center - up * (h / 2 + 0.07) + normal * 0.05, (w + 0.2, 0.05, 0.1), 'skin', right=across, up=up, ao=0.08)
+    if shutters:
+        for side in (-1, 1):
+            part.plate(center + across * side * (w / 2 + 0.16), normal, up, 0.22, h + 0.06, 0.025, 'accent',
+                       shrink=0.92, ao=-0.02)
+
+
 def prop_suburban_house(part):
-    part.box(V(0, 1.15, 0), (2.68, 2.30, 2.24), 'skin', bevel=0.02)
-    gable_roof(part, 0, 2.30, 0, 2.72, 2.28, 0.56, 'primary', overhang=0.14, along='x', ao=0.06)
-    part.box(V(-0.82, 2.32, -0.45), (0.34, 1.04, 0.34), 'secondary')
-    # Front porch canopy
-    part.box(V(-0.36, 0.10, 1.28), (1.16, 0.20, 0.56), 'secondary', bevel=0.01)
-    door_unit(part, (-0.36, 0.20, 1.12), 0.84, 2.04, 'secondary', 'accent', 'metal')
-    window_pane(part, V(0.68, 1.08, 1.13), Z, Y, 0.54, 0.54, 'secondary', 'eye')
+    # A gabled house: a plinth, lap siding, corner boards, framed windows with sills and shutters,
+    # a porch with posts and a hood, two roof slopes with a ridge cap, and a capped chimney.
+    W, D, H = 2.68, 2.24, 2.30
+    part.box(V(0, 0.09, 0), (W + 0.06, 0.18, D + 0.06), 'secondary', ao=-0.08)
+    part.box(V(0, 0.18 + (H - 0.18) / 2, 0), (W, H - 0.18, D), 'skin', cap_start=False)
+    for y in (0.75, 1.32, 1.89):
+        part.box(V(0, y, 0), (W + 0.016, 0.03, D + 0.016), 'skin', cap_start=False, cap_end=False, ao=-0.1)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            part.box(V(sx * (W / 2 - 0.03), 1.24, sz * (D / 2 - 0.03)), (0.1, 2.12, 0.1), 'metal',
+                     cap_start=False, cap_end=False)
+    # Gable walls and two roof slopes.
+    ridge = 0.56
+    rings = [[V(x, H, -D / 2), V(x, H, D / 2), V(x, H + ridge * D / 2.28, 0)] for x in (-W / 2, W / 2)]
+    part.loft(rings, 'skin', cap_start=True, cap_end=True, ao=0.04)
+    half, oh = 1.14, 0.14
+    run, rise = half + oh, ridge
+    length = math.hypot(run, rise)
+    for side in (-1, 1):
+        normal = V(0, run, side * rise) / length
+        mid = V(0, H + rise / 2, side * run / 2)
+        part.box(mid + normal * 0.04, (W + 0.32, 0.08, length + 0.02), 'primary', right=X, up=normal, ao=0.06)
+    part.box(V(0, H + rise + 0.07, 0), (W + 0.34, 0.07, 0.16), 'secondary', ao=0.04)
+    part.box(V(-0.82, 2.5, -0.45), (0.34, 1.1, 0.34), 'primary', cap_start=False)
+    part.box(V(-0.82, 3.08, -0.45), (0.42, 0.08, 0.42), 'secondary')
+    # Porch: a two-step stoop, two posts and a small gabled hood over the door.
+    part.box(V(-0.36, 0.1, 1.3), (1.2, 0.2, 0.42), 'secondary', bevel=0.01)
+    part.box(V(-0.36, 0.05, 1.58), (1.0, 0.1, 0.2), 'secondary')
+    door_unit(part, (-0.36, 0.20, 1.12), 0.84, 2.0, 'secondary', 'accent', 'metal')
+    for x in (-0.86, 0.14):
+        part.box(V(x, 1.18, 1.44), (0.08, 1.96, 0.08), 'metal', cap_start=False)
+    gable_roof(part, -0.36, 2.16, 1.3, 1.08, 0.36, 0.22, 'primary', overhang=0.06, along='z', ao=0.06)
+    _framed_window(part, V(0.68, 1.22, 1.12), Z, 0.56, 0.66, shutters=True)
+    for sx in (-1, 1):
+        _framed_window(part, V(sx * 1.34, 1.22, 0.1), X * sx, 0.6, 0.66)
+    for x in (-0.6, 0.6):
+        _framed_window(part, V(x, 1.22, -1.12), -Z, 0.5, 0.6)
 
 
 def prop_apartment_block(part):
@@ -220,21 +265,44 @@ def prop_apartment_block(part):
 
 
 def prop_convenience_store(part):
-    part.box(V(0, 1.16, 0), (2.66, 2.32, 2.12), 'skin', bevel=0.02)
-    part.box(V(0, 2.38, 0), (2.80, 0.20, 2.26), 'accent', bevel=0.02, ao=0.06)
-    part.box(V(0, 2.66, 0.92), (1.84, 0.38, 0.16), 'accent', bevel=0.01, ao=0.14)
-    door_unit(part, (-0.56, 0, 1.06), 0.86, 2.08, 'metal', 'eye', 'metal')
-    window_pane(part, V(0.54, 1.08, 1.07), Z, Y, 0.88, 0.84, 'metal', 'eye')
-    # Corner pilasters, a plinth, sills and side windows break up the flat walls.
+    # A corner shop: a plinth, corner pilasters, a glazed shopfront with mullions and posters, a glass door
+    # with a push bar, a lit fascia sign with block lettering, a parapet and a roof AC unit.
+    W, D = 2.66, 2.12
+    part.box(V(0, 0.1, 0), (W + 0.08, 0.2, D + 0.08), 'secondary', ao=-0.08)
+    part.box(V(0, 1.26, 0), (W, 2.12, D), 'skin', cap_start=False)
+    part.box(V(0, 2.4, 0), (W + 0.14, 0.18, D + 0.14), 'accent', bevel=0.02, ao=0.06)
+    part.box(V(0, 2.56, 0), (W + 0.04, 0.14, D + 0.04), 'skin', cap_start=False, ao=0.04)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            part.box(V(sx * 1.3, 1.14, sz * 1.03), (0.16, 2.28, 0.16), 'secondary', ao=-0.02)
-        for z in (-0.5, 0.45):
-            window_pane(part, V(sx * 1.335, 1.3, z), X * sx, Y, 0.62, 0.78, 'metal', 'eye')
-            part.box(V(sx * 1.37, 0.86, z), (0.1, 0.06, 0.72), 'secondary')
-    part.box(V(0, 0.1, 0), (2.74, 0.2, 2.2), 'secondary', ao=-0.08)
-    part.box(V(-0.56, 2.24, 1.2), (1.2, 0.07, 0.3), 'secondary', ao=0.04)
-    part.box(V(0.54, 0.6, 1.12), (1.0, 0.06, 0.12), 'secondary')
+            part.box(V(sx * 1.3, 1.2, sz * 1.03), (0.16, 2.0, 0.16), 'secondary', cap_start=False, ao=-0.02)
+    # Shopfront: a deep frame, three panes and two posters.
+    front = D / 2
+    part.box(V(0.56, 1.2, front + 0.03), (1.36, 1.5, 0.06), 'metal', ao=-0.04)
+    part.plate(V(0.56, 1.2, front + 0.06), Z, Y, 1.24, 1.38, 0.02, 'eye', shrink=0.97, ao=0.16)
+    for x in (0.16, 0.96):
+        part.box(V(x, 1.2, front + 0.085), (0.05, 1.38, 0.04), 'metal')
+    part.plate(V(0.32, 0.86, front + 0.08), Z, Y, 0.3, 0.38, 0.008, 'primary', shrink=0.96, ao=0.1)
+    part.plate(V(0.8, 1.5, front + 0.08), Z, Y, 0.28, 0.22, 0.008, 'hair', shrink=0.96, ao=0.1)
+    part.box(V(0.56, 0.42, front + 0.07), (1.4, 0.06, 0.16), 'secondary')
+    # Glass door with a push bar and a mat.
+    part.box(V(-0.62, 1.1, front + 0.03), (0.9, 2.0, 0.06), 'metal', ao=-0.04)
+    part.plate(V(-0.62, 1.12, front + 0.06), Z, Y, 0.72, 1.84, 0.02, 'eye', shrink=0.97, ao=0.16)
+    part.box(V(-0.62, 1.04, front + 0.1), (0.6, 0.04, 0.04), 'metal')
+    # Lit fascia sign with block lettering.
+    part.box(V(0, 2.4, front + 0.12), (1.9, 0.3, 0.1), 'skin', ao=0.2)
+    for i in range(6):
+        x = -0.7 + 0.28 * i
+        part.plate(V(x, 2.4, front + 0.17), Z, Y, 0.18, 0.18 if i % 2 else 0.14, 0.01, 'accent', shrink=0.9)
+    # Side windows and a back service door.
+    for sx in (-1, 1):
+        part.plate(V(sx * 1.335, 1.3, -0.1), X * sx, Y, 0.86, 0.82, 0.03, 'metal', shrink=0.94)
+        part.plate(V(sx * 1.35, 1.3, -0.1), X * sx, Y, 0.74, 0.7, 0.02, 'eye', shrink=0.96, ao=0.16)
+        part.box(V(sx * 1.37, 0.86, -0.1), (0.1, 0.05, 0.86), 'secondary')
+    part.plate(V(0.5, 1.15, -front), -Z, Y, 0.9, 1.9, 0.04, 'secondary', shrink=0.96, ao=-0.04)
+    part.plate(V(0.5, 1.12, -front - 0.04), -Z, Y, 0.78, 1.8, 0.02, 'metal', shrink=0.97)
+    # A roof AC unit.
+    part.box(V(0.6, 2.75, -0.4), (0.7, 0.36, 0.5), 'metal', cap_start=False)
+    part.plate(V(0.6, 2.75, -0.15), Z, Y, 0.3, 0.26, 0.01, 'secondary', shrink=0.9, ao=-0.1)
 
 
 def prop_park_gazebo(part):
@@ -337,8 +405,16 @@ def prop_city_bus(part):
         part.loft(rings, 'skin', cap_end=True,
                   omitted_cells={(row, 1) for row in range(5)},
                   band_regions=['primary', 'skin', 'accent', 'secondary', 'skin', 'skin'])
-        wheel_pair(part, -.96, .60, .28, .16)
-        wheel_pair(part, .88, .60, .28, .16)
+        # Lean wheels: the hidden inner faces stay open, which pays for the bumper and mirrors.
+        for z in (-.96, .88):
+            for sx in (-1, 1):
+                x0, x1 = sx * .52, sx * .68
+                part.prism((x0, .28, z), (x1, .28, z), .28, .28, 8, 'secondary', up=Y, cap_start=False)
+                part.prism((x1, .28, z), (x1 + sx * .012, .28, z), .15, .13, 6, 'metal', up=Y, cap_start=False)
+        # A wrap-round front bumper and two mirrors on stalks.
+        part.box((0, .30, 1.535), (1.12, .075, .07), 'secondary')
+        for sx in (-1, 1):
+            part.box((sx * .7, 1.26, 1.47), (.1, .17, .035), 'secondary', right=V(1, 0, -sx * .4))
         part.box((0, .29, 0), (1.30, .08, 3.00), 'secondary')
         part.box((.64, .167, 0), (.13, .038, .72), 'metal')
 
@@ -432,6 +508,7 @@ SIM_LEVEL_STATIC = [
     *DISTRICT_PROPS,
     *TOWER_PROPS,
     *CIVIC_PROPS,
+    *CIVIC_LIFE_PROPS,
     *STREET_PROPS,
     (prop_road_straight, 'Asphalt Straight Road'),
     (prop_road_corner, 'Asphalt Corner Road'),
