@@ -1468,67 +1468,67 @@
             "eye": "#476674"
           },
           "prop_ww2_env_gallery_turn": {
-            "skin": "#e2d1a6",
+            "skin": "#bdb08a",
             "hair": "#626454",
-            "primary": "#74928a",
+            "primary": "#5d6448",
             "secondary": "#795f4a",
-            "accent": "#d2a05e",
+            "accent": "#a8875a",
             "metal": "#586a74",
-            "eye": "#476674"
+            "eye": "#3a4a52"
           },
           "prop_ww2_env_gallery_grade": {
-            "skin": "#e2d1a6",
+            "skin": "#bdb08a",
             "hair": "#626454",
-            "primary": "#74928a",
+            "primary": "#5d6448",
             "secondary": "#795f4a",
-            "accent": "#d2a05e",
+            "accent": "#a8875a",
             "metal": "#586a74",
-            "eye": "#476674"
+            "eye": "#3a4a52"
           },
           "prop_ww2_env_gallery_entry": {
-            "skin": "#e2d1a6",
+            "skin": "#bdb08a",
             "hair": "#626454",
-            "primary": "#74928a",
+            "primary": "#5d6448",
             "secondary": "#795f4a",
-            "accent": "#d2a05e",
+            "accent": "#a8875a",
             "metal": "#586a74",
-            "eye": "#476674"
+            "eye": "#3a4a52"
           },
           "prop_ww2_env_airfield_hangar": {
-            "skin": "#e2d1a6",
+            "skin": "#bdb08a",
             "hair": "#626454",
-            "primary": "#74928a",
+            "primary": "#5d6448",
             "secondary": "#795f4a",
-            "accent": "#d2a05e",
+            "accent": "#a8875a",
             "metal": "#586a74",
-            "eye": "#476674"
+            "eye": "#3a4a52"
           },
           "prop_ww2_env_wind_cone": {
-            "skin": "#e2d1a6",
+            "skin": "#bdb08a",
             "hair": "#626454",
-            "primary": "#74928a",
+            "primary": "#5d6448",
             "secondary": "#795f4a",
-            "accent": "#d2a05e",
+            "accent": "#a8875a",
             "metal": "#586a74",
-            "eye": "#476674"
+            "eye": "#3a4a52"
           },
           "prop_ww2_env_rest_bay": {
-            "skin": "#e2d1a6",
+            "skin": "#bdb08a",
             "hair": "#626454",
-            "primary": "#74928a",
+            "primary": "#5d6448",
             "secondary": "#795f4a",
-            "accent": "#d2a05e",
+            "accent": "#a8875a",
             "metal": "#586a74",
-            "eye": "#476674"
+            "eye": "#3a4a52"
           },
           "prop_ww2_env_fruit_scale": {
-            "skin": "#e2d1a6",
+            "skin": "#bdb08a",
             "hair": "#626454",
-            "primary": "#74928a",
+            "primary": "#5d6448",
             "secondary": "#795f4a",
-            "accent": "#d2a05e",
+            "accent": "#a8875a",
             "metal": "#586a74",
-            "eye": "#476674"
+            "eye": "#3a4a52"
           },
           "prop_ww2_env_brick_spill": {
             "skin": "#d3c1a6",
@@ -1577,7 +1577,7 @@
           },
           "prop_ww2_env_tile_roof": {
             "skin": "#d3c1a6",
-            "hair": "#5b654b",
+            "hair": "#526574",
             "primary": "#b39975",
             "secondary": "#a26750",
             "accent": "#d9b586",
@@ -1586,7 +1586,7 @@
           },
           "prop_ww2_env_tile_roof_broken": {
             "skin": "#d3c1a6",
-            "hair": "#5b654b",
+            "hair": "#526574",
             "primary": "#b39975",
             "secondary": "#a26750",
             "accent": "#d9b586",
@@ -1623,7 +1623,7 @@
           },
           "prop_ww2_env_clock_hall": {
             "skin": "#d0bd94",
-            "primary": "#41695f",
+            "primary": "#4b5a46",
             "secondary": "#927661",
             "metal": "#596674",
             "accent": "#eee0b6",
@@ -1766,7 +1766,8 @@
           },
           "prop_village_slate_roof": {
             "metal": "#57616a",
-            "secondary": "#906b54"
+            "secondary": "#906b54",
+            "hair": "#57616a"
           },
           "prop_shelter_gallery": {
             "metal": "#697271"
@@ -1880,12 +1881,16 @@
             "secondary": "#5d4c38"
           },
           "prop_ww2_env_bridge_arch": {
-            "secondary": "#9b9482",
-            "skin": "#b9b19c"
+            "secondary": "#8c877c",
+            "skin": "#aba596",
+            "primary": "#6a665e",
+            "metal": "#5d5a54"
           },
           "prop_ww2_env_bridge_arch_broken": {
-            "secondary": "#9b9482",
-            "skin": "#b9b19c"
+            "secondary": "#8c877c",
+            "skin": "#aba596",
+            "primary": "#6a665e",
+            "metal": "#5d5a54"
           },
           "prop_ww2_env_runway_strip": {
             "metal": "#5d6158",
@@ -2085,7 +2090,7 @@
             "metal": "#4f575e",
             "eye": "#2c3640",
             "accent": "#d9b46a",
-            "hair": "#6c7a50"
+            "hair": "#4f575e"
           },
           "prop_ww2_env_church_pews": {
             "skin": "#d8cdb2",
@@ -2109,7 +2114,8 @@
             "metal": "#59616a",
             "secondary": "#8a5a47",
             "accent": "#b98f4e",
-            "eye": "#2b3640"
+            "eye": "#2b3640",
+            "hair": "#59616a"
           },
           "prop_ww2_env_school_desks": {
             "secondary": "#7b5b3f",
@@ -2139,7 +2145,8 @@
             "skin": "#d6cbb2",
             "secondary": "#9a6550",
             "accent": "#b9774f",
-            "eye": "#2b3640"
+            "eye": "#2b3640",
+            "hair": "#4f5a63"
           },
           "prop_ww2_env_medical_tent": {
             "skin": "#bcb393",
@@ -2199,10 +2206,12 @@
             "secondary": "#7a6a52"
           },
           "prop_ww2_env_coast_chalk": {
-            "metal": "#8f877a"
+            "metal": "#8f877a",
+            "secondary": "#8f877a"
           },
           "prop_ww2_env_coast_notch": {
-            "metal": "#8f877a"
+            "metal": "#8f877a",
+            "secondary": "#8f877a"
           },
           "prop_ww2_env_sunken_lane": {
             "primary": "#5a6844",
@@ -2236,40 +2245,40 @@
             "eye": "#2a3036"
           },
           "prop_ww2_env_hangar_body": {
-            "skin": "#e2d1a6",
+            "skin": "#bdb08a",
             "hair": "#626454",
-            "primary": "#74928a",
+            "primary": "#5d6448",
             "secondary": "#795f4a",
-            "accent": "#d2a05e",
+            "accent": "#a8875a",
             "metal": "#586a74",
-            "eye": "#476674"
+            "eye": "#3a4a52"
           },
           "prop_ww2_env_hangar_roof": {
-            "skin": "#e2d1a6",
+            "skin": "#bdb08a",
             "hair": "#626454",
-            "primary": "#74928a",
+            "primary": "#5d6448",
             "secondary": "#795f4a",
-            "accent": "#d2a05e",
+            "accent": "#a8875a",
             "metal": "#586a74",
-            "eye": "#476674"
+            "eye": "#3a4a52"
           },
           "prop_ww2_env_rest_bay_body": {
-            "skin": "#e2d1a6",
+            "skin": "#bdb08a",
             "hair": "#626454",
-            "primary": "#74928a",
+            "primary": "#5d6448",
             "secondary": "#795f4a",
-            "accent": "#d2a05e",
+            "accent": "#a8875a",
             "metal": "#586a74",
-            "eye": "#476674"
+            "eye": "#3a4a52"
           },
           "prop_ww2_env_rest_bay_roof": {
-            "skin": "#e2d1a6",
+            "skin": "#bdb08a",
             "hair": "#626454",
-            "primary": "#74928a",
+            "primary": "#5d6448",
             "secondary": "#795f4a",
-            "accent": "#d2a05e",
+            "accent": "#a8875a",
             "metal": "#586a74",
-            "eye": "#476674"
+            "eye": "#3a4a52"
           },
           "prop_ww2_env_fruit_barn_body": {
             "primary": "#a16448",
@@ -2310,7 +2319,7 @@
           },
           "prop_ww2_env_clock_hall_body": {
             "skin": "#d0bd94",
-            "primary": "#41695f",
+            "primary": "#4b5a46",
             "secondary": "#927661",
             "metal": "#596674",
             "accent": "#eee0b6",
@@ -2318,7 +2327,7 @@
           },
           "prop_ww2_env_clock_hall_roof": {
             "skin": "#d0bd94",
-            "primary": "#41695f",
+            "primary": "#4b5a46",
             "secondary": "#927661",
             "metal": "#596674",
             "accent": "#eee0b6",
@@ -2605,7 +2614,7 @@
             "skin": "#b9ae96",
             "accent": "#8c5a48",
             "primary": "#566045",
-            "hair": "#55683c",
+            "hair": "#4e5458",
             "eye": "#1f2634"
           },
           "prop_ww2_env_floor_ruined": {
@@ -2775,7 +2784,7 @@
           },
           "prop_ww2_env_cruiser": {
             "primary": "#8a9296",
-            "secondary": "#5f6669",
+            "secondary": "#82362d",
             "skin": "#9a8f7c",
             "hair": "#4d5b66",
             "accent": "#c9c6ba",
@@ -2877,28 +2886,32 @@
             "accent": "#a8603f",
             "skin": "#bdb29b",
             "eye": "#2b3640",
-            "metal": "#4f5962"
+            "metal": "#4f5962",
+            "hair": "#4f5962"
           },
           "prop_ww2_env_roof_gambrel": {
             "secondary": "#7a4a3a",
             "accent": "#a8603f",
             "skin": "#bdb29b",
             "eye": "#2b3640",
-            "metal": "#59636b"
+            "metal": "#59636b",
+            "hair": "#59636b"
           },
           "prop_ww2_env_roof_steep": {
             "secondary": "#7a4a3a",
             "accent": "#a8603f",
             "skin": "#c9bea4",
             "eye": "#2b3640",
-            "metal": "#7d4b3d"
+            "metal": "#7d4b3d",
+            "hair": "#7d4b3d"
           },
           "prop_ww2_env_roof_broken": {
             "secondary": "#7a4a3a",
             "accent": "#a8603f",
             "skin": "#bdb29b",
             "eye": "#2b3640",
-            "metal": "#4f5962"
+            "metal": "#4f5962",
+            "hair": "#4f5962"
           },
           "prop_ww2_env_roof_shed": {
             "secondary": "#7a4a3a",
@@ -2974,14 +2987,15 @@
           "prop_ww2_env_fire_wreck": {
             "accent": "#ff8a2a",
             "eye": "#ffd76a",
-            "skin": "#c2412a",
-            "hair": "#3a2a22",
+            "skin": "#d0472a",
+            "hair": "#2a211c",
             "metal": "#3a3836"
           },
           "prop_ww2_env_smoke_column": {
-            "metal": "#3d3b39",
-            "secondary": "#5d5a56",
-            "skin": "#857f78"
+            "hair": "#55524e",
+            "secondary": "#6c6965",
+            "skin": "#8a8782",
+            "primary": "#a9a6a0"
           },
           "prop_ww2_env_smoulder_rubble": {
             "hair": "#3b342e",
@@ -3040,10 +3054,6 @@
             "metal": "#a9a596",
             "primary": "#b7b1a0"
           },
-          "prop_ww2_env_tank_running_gear": {
-            "secondary": "#4f5a3e",
-            "metal": "#3a3e42"
-          },
           "prop_ww2_env_town_flats_open": {
             "skin": "#d8cfb8",
             "primary": "#4f6a80",
@@ -3072,6 +3082,255 @@
             "skin": "#c9bc9c",
             "secondary": "#6e5a46",
             "eye": "#2b3640"
+          },
+          "prop_ww2_env_townhouse_three": {
+            "secondary": "#6d5a48",
+            "primary": "#ddd3bf",
+            "eye": "#1c242c",
+            "accent": "#5b3a2c",
+            "hair": "#8a5442",
+            "metal": "#4a4f55",
+            "skin": "#cdbf9e"
+          },
+          "prop_ww2_env_townhouse_three_shop": {
+            "secondary": "#6d5a48",
+            "primary": "#ddd3bf",
+            "eye": "#1c242c",
+            "accent": "#3e4a5a",
+            "hair": "#8a5442",
+            "metal": "#4a4f55",
+            "skin": "#c4a36c"
+          },
+          "prop_ww2_env_townhouse_four": {
+            "secondary": "#6d5a48",
+            "primary": "#ddd3bf",
+            "eye": "#1c242c",
+            "accent": "#40503f",
+            "hair": "#8a5442",
+            "metal": "#4a4f55",
+            "skin": "#b5b1a6"
+          },
+          "prop_ww2_env_townhouse_four_shelled": {
+            "secondary": "#6d5a48",
+            "primary": "#ddd3bf",
+            "eye": "#1c242c",
+            "accent": "#5b3a2c",
+            "hair": "#8a5442",
+            "metal": "#4a4f55",
+            "skin": "#d4c6a2"
+          },
+          "prop_ww2_env_townhouse_three_shelled": {
+            "secondary": "#6d5a48",
+            "primary": "#ddd3bf",
+            "eye": "#1c242c",
+            "accent": "#5b3a2c",
+            "hair": "#7e4a3a",
+            "metal": "#4a4f55",
+            "skin": "#b88a6a"
+          },
+          "prop_ww2_env_trim_three": {
+            "skin": "#e0d6c0",
+            "secondary": "#7a7166",
+            "accent": "#3f4f3e",
+            "eye": "#d8c68c",
+            "hair": "#8a3b30",
+            "metal": "#3e4246",
+            "primary": "#4f6b5c"
+          },
+          "prop_ww2_env_trim_three_shop": {
+            "skin": "#e0d6c0",
+            "secondary": "#7a7166",
+            "accent": "#6e3029",
+            "eye": "#d8c68c",
+            "hair": "#8a3b30",
+            "metal": "#3e4246",
+            "primary": "#5b6e85"
+          },
+          "prop_ww2_env_trim_four": {
+            "skin": "#d9d4c8",
+            "secondary": "#7a7166",
+            "accent": "#3f4f3e",
+            "eye": "#d8c68c",
+            "hair": "#8a3b30",
+            "metal": "#3e4246",
+            "primary": "#7a3b32"
+          },
+          "prop_ww2_env_trim_four_shelled": {
+            "skin": "#e0d6c0",
+            "secondary": "#7a7166",
+            "accent": "#3f4f3e",
+            "eye": "#d8c68c",
+            "hair": "#8a3b30",
+            "metal": "#3e4246",
+            "primary": "#5b6e85"
+          },
+          "prop_ww2_env_trim_three_shop_shelled": {
+            "skin": "#e6dcc4",
+            "secondary": "#7a7166",
+            "accent": "#2f3b46",
+            "eye": "#d8c68c",
+            "hair": "#8a3b30",
+            "metal": "#3e4246",
+            "primary": "#4f6b5c"
+          },
+          "prop_ww2_env_street_crater": {
+            "secondary": "#5d5850",
+            "primary": "#7d776c",
+            "hair": "#4a4038",
+            "metal": "#26221f",
+            "skin": "#968c7c"
+          },
+          "prop_ww2_env_debris_litter": {
+            "primary": "#8c5240",
+            "skin": "#b7ad99",
+            "secondary": "#6e5a44",
+            "eye": "#c9d6d8",
+            "accent": "#e4dcc8",
+            "hair": "#4c5257",
+            "metal": "#4a4744"
+          },
+          "prop_ww2_env_debris_litter_b": {
+            "primary": "#7a7469",
+            "skin": "#9a5a45",
+            "secondary": "#5f4c3a",
+            "eye": "#b8c7ca",
+            "accent": "#ddd2b9",
+            "hair": "#5b4a3c",
+            "metal": "#4a4744"
+          },
+          "prop_ww2_env_rubble_drift": {
+            "secondary": "#8d8274",
+            "primary": "#8a5644",
+            "skin": "#c4b8a2",
+            "hair": "#5c4836",
+            "metal": "#45423f"
+          },
+          "prop_ww2_env_tree_oak": {
+            "secondary": "#5a4a3a",
+            "hair": "#4a5a33",
+            "primary": "#66753f",
+            "skin": "#8a9152"
+          },
+          "prop_ww2_env_tree_autumn": {
+            "secondary": "#5e4c3c",
+            "hair": "#7a5a2c",
+            "accent": "#b9832f",
+            "skin": "#cfa548",
+            "primary": "#8c7a3a"
+          },
+          "prop_ww2_env_tree_poplar": {
+            "secondary": "#5e5040",
+            "hair": "#46553a",
+            "primary": "#6a7a45"
+          },
+          "prop_ww2_env_tree_dead": {
+            "secondary": "#4f4339",
+            "hair": "#2e2925"
+          },
+          "prop_ww2_env_treeline_backdrop": {
+            "secondary": "#5d5444",
+            "hair": "#46553a",
+            "primary": "#5d6c40",
+            "skin": "#7a8350",
+            "accent": "#9a7a3c"
+          },
+          "prop_ww2_env_town_backdrop": {
+            "skin": "#a9a295",
+            "primary": "#b8a688",
+            "accent": "#9c8a78",
+            "metal": "#5d636a",
+            "secondary": "#7a5444",
+            "eye": "#3a3f45",
+            "hair": "#4a4038"
+          },
+          "prop_ww2_env_signpost_cluster": {
+            "secondary": "#5c4a38",
+            "skin": "#d8cfb4",
+            "accent": "#a8452f",
+            "primary": "#3d4a36",
+            "hair": "#2f3438",
+            "eye": "#1e2124"
+          },
+          "prop_ww2_env_poster_wall": {
+            "secondary": "#6a5642",
+            "accent": "#a63e2e",
+            "skin": "#dccfae",
+            "primary": "#3e5468",
+            "hair": "#c9a046",
+            "eye": "#22262b"
+          },
+          "prop_ww2_env_banner_pair": {
+            "accent": "#8e2a24",
+            "skin": "#e0d6bf",
+            "eye": "#1e1f22",
+            "metal": "#34383c"
+          },
+          "prop_ww2_env_checkpoint_post": {
+            "skin": "#b3a47c",
+            "primary": "#566045",
+            "accent": "#b83a2c",
+            "secondary": "#5a4834",
+            "eye": "#ffd27a"
+          },
+          "prop_ww2_env_sandbag_revetment": {
+            "skin": "#a8986e",
+            "secondary": "#5f4d38"
+          },
+          "prop_ww2_env_lattice_mast": {
+            "skin": "#a39f92",
+            "metal": "#4a4e52",
+            "secondary": "#3b3d3f",
+            "accent": "#c0392b"
+          },
+          "prop_armored_tank": {
+            "primary": "#56603f",
+            "secondary": "#454d34",
+            "hair": "#2c2d2a",
+            "skin": "#3b3f37",
+            "metal": "#3f4448",
+            "accent": "#76694a",
+            "eye": "#d9d2b0"
+          },
+          "prop_ww2_env_utility_car": {
+            "primary": "#56603f",
+            "secondary": "#454d34",
+            "hair": "#26272a",
+            "metal": "#4b5054",
+            "eye": "#33414a",
+            "skin": "#7d6e4f",
+            "accent": "#d8d2bc"
+          },
+          "prop_ww2_env_motorcycle_combo": {
+            "primary": "#4e5640",
+            "secondary": "#5a6345",
+            "hair": "#26272a",
+            "metal": "#5a5f63",
+            "eye": "#33414a",
+            "skin": "#6e5a3e",
+            "accent": "#e6d8a8"
+          },
+          "prop_ww2_env_coast_descent": {
+            "secondary": "#9a8f78"
+          },
+          "prop_ww2_env_coast_dune": {
+            "secondary": "#9a8f78"
+          },
+          "prop_ww2_env_coast_spit": {
+            "secondary": "#9a8f78"
+          },
+          "prop_ww2_env_coast_beach": {
+            "secondary": "#9a8f78"
+          },
+          "prop_ww2_env_coast_outcrop": {
+            "secondary": "#9a8f78"
+          },
+          "prop_ww2_env_room_wreckage": {
+            "skin": "#d9cfba",
+            "primary": "#a99c84",
+            "secondary": "#6a4c36",
+            "accent": "#8a6a3a",
+            "eye": "#5d6f78",
+            "hair": "#e8e2d2"
           }
         }
       },
