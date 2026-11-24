@@ -367,7 +367,7 @@ def portcullis(p):
         block(p, 0, y, .41, 1.98, .08, .06, 'metal')
     # The windlass chain shows on the lintel face.
     for s in (-1, 1):
-        strut(p, (s*.72, 3.90, .20), (s*.72, 3.42, .14), .02, 'metal')
+        strut(p, (s*.72, 3.90, .37), (s*.72, 3.42, .37), .02, 'metal')
 
 
 def barricade(p):

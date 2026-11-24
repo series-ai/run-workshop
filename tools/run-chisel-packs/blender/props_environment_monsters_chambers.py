@@ -1,6 +1,7 @@
 """Chamber bays use a 4 m grid. Floors meet at 0.16 m. Roofs sit at 2.4 m."""
 
 import math
+import random
 
 from polykit import V, Z
 from props_environment_monsters import drum, section, turn
@@ -50,7 +51,7 @@ def forge_roof(p):
         section(p, [(2*s,0),(2*s,.26),(.49*s,1.14),(.49*s,.89)], -2, 2, 'metal')
         for z in (-1.79, 0, 1.79):
             strut(p,(s*1.92,.10,z),(s*.44,1.03,z),.095,'primary')
-            block(p,s*.47,1.21,z,.10,.44,.12,'metal')
+            block(p,s*.47,1.27,z,.10,.56,.12,'metal')
     section(p,[(-.79,1.38),(0,1.72),(.79,1.38),(.79,1.54),(0,1.89),(-.79,1.54)],
             -2,2,'skin')
 
@@ -75,12 +76,33 @@ def crypt_wall(p):
             block(p,x+s*.55,.82,1.7,.13,1.64,.26,'skin')
             strut(p,(x+s*.55,1.59,1.69),(x,2.26,1.69),.1,'skin')
         block(p,x,.38,1.64,1.12,.22,.56,'primary')
-        # Each bust has a turned socle, sloped shoulders and a hooded head.
-        p.lathe([(.15,0),(.10,.12),(.30,.42),(.33,.62),(.13,.74)],6,'primary',
-                center=(x,.49,1.66),scale_z=.56,cap_start=True,cap_end=True)
-        p.lathe([(.07,0),(.14,.08),(.15,.24),(.11,.34),(.03,.40)],6,'skin',
-                center=(x,1.21,1.67),scale_z=.92,cap_start=True,cap_end=True)
+        if x:
+            amphora(p,x,.49,1.66)
+        else:
+            canopic_jar(p,x,.49,1.66)
         drum(p,x-.36,.49,1.56,[(.06,0),(.05,.14)],'eye',5)
+
+
+def amphora(p, x, y, z):
+    # A slim funerary amphora, 0.86 m high: a ring foot, a tall body with a painted band, a long
+    # neck, a rolled lip and two loop handles from shoulder to neck. The foot stands on the shelf.
+    p.lathe([(.08,0),(.05,.07),(.15,.20),(.19,.36),(.16,.52),(.07,.66),(.055,.80),(.085,.86)],6,'accent',
+            center=(x,y,z),cap_end=True,band_regions=['metal','accent','primary','accent','accent','accent','metal'])
+    for s in (-1,1):
+        p.tube([V(x+s*.13,y+.56,z),V(x+s*.19,y+.70,z),V(x+s*.05,y+.78,z)],[.018,.018,.018],3,'accent',up=Z)
+
+
+def canopic_jar(p, x, y, z):
+    # A canopic jar, 0.80 m high: a straight shouldered body with an inscribed band and a lid
+    # carved as a jackal head with a long snout and two upright ears. The niche opens to -Z, so the
+    # head faces -Z.
+    p.lathe([(.12,0),(.16,.10),(.17,.36),(.13,.48),(.12,.53)],6,'accent',center=(x,y,z),cap_end=True,
+            band_regions=['metal','primary','accent','metal'])
+    p.lathe([(.10,.53),(.11,.60),(.08,.68)],6,'primary',center=(x,y,z),cap_end=True)
+    block(p,x,y+.61,z-.11,.07,.06,.14,'primary',taper=.7,cap_start=False)
+    for s in (-1,1):
+        p.tube([V(x+s*.045,y+.66,z-.01),V(x+s*.055,y+.72,z)],[.03,.02],3,'primary',up=Z,
+               tip_end=V(x+s*.06,y+.80,z+.01))
 
 
 def crypt_roof(p):
@@ -93,17 +115,60 @@ def crypt_roof(p):
         block(p,0,1.72,z,.50,.30,.53,'metal',corner=.11)
 
 
+# Fractured flag floors. The joints on each edge sit at FLAG_JOINTS, the same on all four edges,
+# so tiles join in any rotation. Inner joints move off the grid, so no point gathers many joints.
+FLAG_JOINTS = (-2.0, -.95, 0.0, .95, 2.0)
+
+
+def flag_nodes(seed, jitter=.30):
+    rng = random.Random(seed)
+    n = len(FLAG_JOINTS)
+    nodes = []
+    for i, x in enumerate(FLAG_JOINTS):
+        row = []
+        for j, z in enumerate(FLAG_JOINTS):
+            inner_x = 0 < i < n-1
+            inner_z = 0 < j < n-1
+            dx = rng.uniform(-jitter, jitter) if inner_x and inner_z else 0.0
+            dz = rng.uniform(-jitter, jitter) if inner_x and inner_z else 0.0
+            # An edge joint keeps its place along the edge so neighbours meet it.
+            row.append((x+dx, z+dz))
+        nodes.append(row)
+    return nodes
+
+
+def fractured_floor(p, seed, regions=('skin', 'skin', 'primary', 'skin', 'hair'), top=.152, nodes=None):
+    """A 4 x 4 m floor of irregular flags on a 0.11 m bed. The walking surface is at `top`."""
+    rng = random.Random(seed+1)
+    # The bed overlaps its neighbours by 0.01 m, so a ray on a tile edge always meets a bed.
+    block(p, 0, .055, 0, 4.02, .11, 4.02, 'secondary')
+    nodes = nodes or flag_nodes(seed)
+    n = len(FLAG_JOINTS)-1
+    for i in range(n):
+        for j in range(n):
+            a, b, c, d = nodes[i][j], nodes[i+1][j], nodes[i+1][j+1], nodes[i][j+1]
+            cut = rng.random()
+            if cut < .30:
+                pieces = [(a, b, c), (a, c, d)]
+            elif cut < .55:
+                pieces = [(a, b, d), (b, c, d)]
+            else:
+                pieces = [(a, b, c, d)]
+            for outline in pieces:
+                cx = sum(q[0] for q in outline)/len(outline)
+                cz = sum(q[1] for q in outline)/len(outline)
+                shrink = rng.uniform(.93, .965)
+                height = top-rng.uniform(0, .012)
+                tilt = (rng.uniform(-.006, .006), rng.uniform(-.006, .006))
+                ring_low = [V(cx+(x-cx)*shrink, .11, cz+(z-cz)*shrink) for x, z in outline]
+                ring_top = [V(cx+(x-cx)*shrink*.97, height+tilt[0]*(x-cx)+tilt[1]*(z-cz), cz+(z-cz)*shrink*.97)
+                            for x, z in outline]
+                p.loft([ring_low, ring_top], rng.choice(regions), cap_end=True, ao=rng.uniform(-.06, .04))
+    return nodes
+
+
 def cave_floor(p):
-    block(p,0,.055,0,4,.11,4,'secondary')
-    # Five fracture planes meet at an off-centre mineral seam.
-    rim=[(-2,-2),(.56,-2),(2,-2),(2,.9),(2,2),(-.78,2),(-2,2),(-2,-.42)]
-    for i,a in enumerate(rim):
-        b=rim[(i+1)%len(rim)]
-        points=[a,b,(-.28,.36)]
-        cx=sum(x for x,z in points)/3
-        cz=sum(z for x,z in points)/3
-        slab(p,[(cx+(x-cx)*.98,cz+(z-cz)*.98) for x,z in points],
-             .11,.152+.004*(i%3),'skin' if i%3 else 'primary')
+    fractured_floor(p, 431)
 
 
 def cave_bank(p, start, end):

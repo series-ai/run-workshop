@@ -182,9 +182,20 @@ def ceiling(p):
         mid = p.pos[a]
         p.face((a, b, c, d), 'secondary', toward=V(mid.x, 0, mid.z))
     # Hanging cones break the underside. The longest tip sets Y = 0.
+    # Each cone roots 0.12 m above the underside at its place, so it never hangs free.
+    step = size/n
+
+    def underside(x, z):
+        fi, fj = (x+size/2)/step, (z+size/2)/step
+        i, j = min(int(fi), n-1), min(int(fj), n-1)
+        u, w = fi-i, fj-j
+        a, b = p.pos[under[i][j]].y, p.pos[under[i+1][j]].y
+        c, d = p.pos[under[i][j+1]].y, p.pos[under[i+1][j+1]].y
+        return (a*(1-u)+b*u)*(1-w)+(c*(1-u)+d*u)*w
     for x, z, length, r in ((-2.4, -1.8, 1.92, .30), (1.6, -3.0, 1.20, .24), (2.8, 2.2, 1.60, .28),
                             (-3.4, 3.0, 1.00, .22), (.2, .6, 1.36, .26), (-.8, 4.2, .80, .20)):
-        hang(p, x, 1.92, z, r, length, 6)
+        root = underside(x, z)+.02
+        hang(p, x, root, z, r, length+root-1.92, 6)
 
 
 def hang(p, x, root, z, r, length, sides=5, region='secondary'):
@@ -357,7 +368,11 @@ def rune_floor(p):
         x, z = math.cos(a)*1.30, math.sin(a)*1.30
         block(p, x, .163, z, .26 if i % 3 else .14, .008, .07, 'eye',
               right=V(-math.sin(a), 0, math.cos(a)), up=Y)
-    drum(p, 0, .16, 0, [(.40, 0), (.38, .006)], 'accent', 8)
+    # A sunk iron seal with a dark cross replaces a bright pad at the centre.
+    p.lathe([(.46, .155), (.44, .163)], 8, 'metal', cap_end=True)
+    p.lathe([(.30, .163), (.29, .166)], 8, 'secondary', cap_end=True)
+    for a in (.35, .35+math.pi/2):
+        block(p, 0, .167, 0, .52, .006, .06, 'metal', right=V(math.cos(a), 0, math.sin(a)), up=Y, cap_start=False)
 
 
 def rubble_floor(p):
@@ -376,7 +391,7 @@ def rubble(p):
                                      (-.36, -.56, .32, .30, 215, 'hair')):
         rock(p, x, 0, z, w, h, w*.8, seed, region, 5)
     # A broken column drum lies in the heap.
-    axle(p, -.20, .30, .80, [(.26, 0), (.26, .62)], 'accent', 8)
+    axle(p, -.20, .20, .80, [(.26, 0), (.26, .62)], 'accent', 8)
 
 
 # ---- Statuary --------------------------------------------------------------------
@@ -593,21 +608,14 @@ def crystals(p, form):
 
 
 def crystal_floor(p):
-    block(p, 0, .055, 0, 4, .11, 4, 'secondary')
-    rim = [(-2, -2), (.4, -2), (2, -2), (2, .6), (2, 2), (-.9, 2), (-2, 2), (-2, -.3)]
-    for i, a in enumerate(rim):
-        b = rim[(i+1) % len(rim)]
-        pts = [a, b, (.20, -.30)]
-        cx = sum(q[0] for q in pts)/3
-        cz = sum(q[1] for q in pts)/3
-        outline = [V(cx+(x-cx)*.97, 0, cz+(z-cz)*.97) for x, z in pts]
-        rings = [[V(q.x, y, q.z) for q in outline] for y in (.11, .152+.004*(i % 3))]
-        p.loft(rings, 'skin' if i % 3 else 'primary', cap_start=True, cap_end=True)
-    # Glowing veins fill two of the cracks. Shards grow at two corners.
-    for (x0, z0), (x1, z1) in (((.20, -.30), (1.93, .57)), ((.20, -.30), (-1.95, -.30))):
-        dx, dz = x1-x0, z1-z0
-        n = math.hypot(dx, dz)
-        block(p, (x0+x1)/2, .14, (z0+z1)/2, n, .03, .07, 'eye', right=V(dx/n, 0, dz/n), up=Y)
+    from props_environment_monsters_chambers import fractured_floor
+    nodes = fractured_floor(p, 617, regions=('skin', 'skin', 'primary', 'skin', 'secondary'))
+    # Glowing veins fill two joint lines. Shards grow at two corners.
+    for path in ([nodes[i][2] for i in range(1, 4)], [nodes[1][j] for j in range(0, 3)]):
+        for (x0, z0), (x1, z1) in zip(path, path[1:]):
+            dx, dz = x1-x0, z1-z0
+            n = math.hypot(dx, dz)
+            block(p, (x0+x1)/2, .13, (z0+z1)/2, n, .03, .07, 'eye', right=V(dx/n, 0, dz/n), up=Y)
     for x, z, h, t in ((1.56, -1.56, .42, -.8), (1.44, -1.70, .26, -1.2), (-1.60, 1.56, .36, 2.4)):
         crystal(p, x, z, .08, h, .06, t, .12)
 
@@ -725,7 +733,8 @@ def hoard(p, big):
                 cap_start=True, band_regions=['metal', 'metal', 'accent', 'accent'])
         gems = ((.05, .30, .10, 'eye'), (.40, .10, -.30, 'hair'))
     for x, y, z, region in gems:
-        gem(p, x, y+.06, z, .07, region)
+        # The gem sinks into the coins.
+        gem(p, x, y-.04, z, .07, region)
     for k in range(3 if big else 2):
         a = k*1.9+.4
         r = (1.55 if big else .85)+rng.uniform(0, .2)
