@@ -36,7 +36,7 @@ from math import cos, pi, sin
 from mathutils import Matrix
 from polykit import V, X, Y, Z
 from props_environment_sim_civic_life import LINE, _box, _garment, _post, _rod, _shirt, _wire
-from props_environment_sim_streets import car, prop_sim_env_hatchback, tire
+from props_environment_sim_streets import _lens, car, prop_sim_env_hatchback, tire
 from props_environment_sim_towers import _brick_upper
 
 
@@ -87,11 +87,11 @@ def prop_sim_env_panel_van(p):
     for side in (-1, 1):
         p.plate(V(side * 0.95, 1.36, -1.15), X * side, Y, 2.8, 0.14, 0.006, 'primary', shrink=1)
         for z in (0.1, -1.06):
-            p.plate(V(side * 0.95, 1.6, z), X * side, Y, 0.03, 0.86, 0.004, 'secondary', shrink=1, ao=-0.2)
+            _lens(p, V(side * 0.954, 1.6, z), X * side, 0.03, 0.86, 'secondary', -0.2)
         p.box((side * 0.99, 1.78, -0.5), (0.03, 0.04, 1.2), 'metal')
     p.plate(V(0, 1.58, -2.6), -Z, Y, 0.03, 0.88, 0.006, 'secondary', shrink=1, ao=-0.2)
     for side in (-1, 1):
-        p.plate(V(side * 0.82, 1.6, -2.6), -Z, Y, 0.12, 0.5, 0.012, 'hair', shrink=0.9, ao=0.1)
+        _lens(p, V(side * 0.82, 1.6, -2.604), -Z, 0.12, 0.5, 'hair', 0.1)
     p.box((0, 0.36, -2.72), (1.0, 0.06, 0.26), 'metal')
 
 
@@ -243,6 +243,12 @@ def _meter_head(p, x, region):
 
 def prop_sim_env_meter_pair(p):
     # A twin parking meter: two heads on a yoke over one post, readable from the curb and the walk.
+    # It is drawn at 62 % width and 80 % height, so it stands 1.33 m high: chest height on the 1.80 m adult.
+    with p.placed(Matrix.Diagonal((0.62, 0.8, 0.62, 1.0))):
+        _meter_pair(p)
+
+
+def _meter_pair(p):
     p.lathe([(0.16, 0), (0.14, 0.08), (0.05, 0.12)], 6, 'metal', cap_start=False, cap_end=True)
     _post(p, 0, 0, 0.08, 1.06, 0.045, 0.04, 6, 'metal', cap_start=False)
     _box(p, -0.22, 0.22, 1.06, 1.18, -0.06, 0.06, 'metal', ao=-0.04)

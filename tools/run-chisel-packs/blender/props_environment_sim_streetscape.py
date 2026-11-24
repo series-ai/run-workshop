@@ -204,38 +204,78 @@ def prop_sim_env_roof_sign_frame(p):
 
 # ---- Low skyline row -------------------------------------------------------------------------
 
-def _low_block(p, x0, x1, z1, height, body, trim, depth=4.0):
-    """A short city block. The front at Z = z1 has a shopfront, window rows and a cornice."""
+def _low_block(p, x0, x1, z1, height, body, trim, depth=4.0, rows=None):
+    """A short city block. The front at Z = z1 has a recessed shopfront and rows of recessed windows
+    with light reveals, sills and mullions, under a projecting cornice. The back has flat window rows."""
     z0 = z1 - depth
-    p.box(((x0 + x1) / 2, height / 2, (z0 + z1) / 2), (x1 - x0, height, depth), body, cap_start=False)
+    f = z1
+
+    def quad(points, region, toward, ao=0.0):
+        _quad(p, points, region, toward, ao=ao)
+
+    # The shell: both ends, the roof and the back. The front is built from bands and piers below.
+    for x, side in ((x0, -1), (x1, 1)):
+        quad([(x, 0, z0), (x, 0, z1), (x, height, z1), (x, height, z0)], body, (side, 0, 0))
+    quad([(x0, height, z0), (x1, height, z0), (x1, height, z1), (x0, height, z1)], body, Y, ao=0.06)
+    quad([(x0, 0, z0), (x1, 0, z0), (x1, height, z0), (x0, height, z0)], body, -Z)
     _box(p, x0 - 0.06, x1 + 0.06, height - 0.12, height + 0.22, z0 - 0.06, z1 + 0.26, trim, ao=0.08)
-    _box(p, x0 + 0.1, x1 - 0.1, 2.5, 2.75, z1, z1 + 0.5, 'secondary', ao=0.04)
-    f = z1 + 0.012
-    n = max(2, int((x1 - x0) / 0.95))
-    # The shopfront: tall panes over a stall riser, one dark door and a pale sign band.
-    for i in range(n):
-        c = x0 + (x1 - x0) * (i + 0.5) / n
-        half = (x1 - x0) / n / 2 - 0.08
-        if i == n // 2:
-            _quad(p, [(c - 0.42, 0.02, f), (c + 0.42, 0.02, f), (c + 0.42, 2.1, f), (c - 0.42, 2.1, f)], 'secondary', Z,
-                  ao=-0.1)
-        else:
-            _quad(p, [(c - half, 0.55, f), (c + half, 0.55, f), (c + half, 2.2, f), (c - half, 2.2, f)], 'eye', Z,
-                  ao=-0.12)
-    _quad(p, [(x0 + 0.3, 2.82, f), (x1 - 0.3, 2.82, f), (x1 - 0.3, 3.12, f), (x0 + 0.3, 3.12, f)], trim, Z, ao=0.1)
-    rows = int((height - 3.2) / 2.6) + 1
+    quad([(x0, height - 0.46, f + 0.006), (x1, height - 0.46, f + 0.006), (x1, height - 0.3, f + 0.006),
+          (x0, height - 0.3, f + 0.006)], trim, Z, ao=0.04)
+
+    # The shopfront: two piers, a header and a 0.22 m deep opening with glass, a stall riser and a door.
+    a, b, top, inset = x0 + 0.3, x1 - 0.3, 2.5, 0.22
+    quad([(x0, 0, f), (a, 0, f), (a, top, f), (x0, top, f)], body, Z)
+    quad([(b, 0, f), (x1, 0, f), (x1, top, f), (b, top, f)], body, Z)
+    quad([(x0, top, f), (x1, top, f), (x1, 3.2, f), (x0, 3.2, f)], body, Z)
+    quad([(a, 0, f - inset), (a, 0, f), (a, top, f), (a, top, f - inset)], trim, X, ao=-0.12)
+    quad([(b, 0, f), (b, 0, f - inset), (b, top, f - inset), (b, top, f)], trim, -X, ao=-0.12)
+    quad([(a, top, f), (b, top, f), (b, top, f - inset), (a, top, f - inset)], trim, -Y, ao=-0.16)
+    g = f - inset
+    quad([(a, 0.5, g), (b, 0.5, g), (b, top, g), (a, top, g)], 'eye', Z, ao=-0.1)
+    quad([(a, 0, g), (b, 0, g), (b, 0.5, g), (a, 0.5, g)], 'secondary', Z, ao=-0.08)
+    c = (a + b) / 2
+    quad([(c - 0.42, 0.02, g + 0.006), (c + 0.42, 0.02, g + 0.006), (c + 0.42, 2.2, g + 0.006),
+          (c - 0.42, 2.2, g + 0.006)], 'secondary', Z, ao=-0.12)
+    for m in ((a + c - 0.42) / 2, (b + c + 0.42) / 2):
+        quad([(m - 0.03, 0.5, g + 0.004), (m + 0.03, 0.5, g + 0.004), (m + 0.03, top, g + 0.004),
+              (m - 0.03, top, g + 0.004)], trim, Z)
+    _box(p, x0 + 0.1, x1 - 0.1, 2.52, 2.72, z1, z1 + 0.5, 'secondary', ao=0.04, cap_start=False, taper=(1, 0.9))
+    quad([(x0 + 0.3, 2.82, f + 0.012), (x1 - 0.3, 2.82, f + 0.012), (x1 - 0.3, 3.12, f + 0.012),
+          (x0 + 0.3, 3.12, f + 0.012)], trim, Z, ao=0.1)
+
+    # Upper storeys: full-width bands between the window rows and piers between the windows.
+    rows = int((height - 3.2) / 2.6) + 1 if rows is None else rows
+    n = 2
+    half = 0.32
+    deep = 0.16
+    centres = [x0 + (x1 - x0) * (i + 0.5) / n for i in range(n)]
+    y_prev = 3.2
     for r in range(rows):
         y = 3.4 + 2.6 * r
-        for i in range(n):
-            c = x0 + (x1 - x0) * (i + 0.5) / n
-            _quad(p, [(c - 0.3, y, f), (c + 0.3, y, f), (c + 0.3, y + 1.4, f), (c - 0.3, y + 1.4, f)], 'eye', Z)
-        _quad(p, [(x0 + 0.1, y - 0.12, f), (x1 - 0.1, y - 0.12, f), (x1 - 0.1, y - 0.02, f), (x0 + 0.1, y - 0.02, f)],
-              trim, Z, ao=0.06)
-        # The back faces the overview camera, so it has windows too.
-        b = z0 - 0.012
-        for i in range(n):
-            c = x0 + (x1 - x0) * (i + 0.5) / n
-            _quad(p, [(c - 0.3, y, b), (c + 0.3, y, b), (c + 0.3, y + 1.4, b), (c - 0.3, y + 1.4, b)], 'eye', -Z)
+        y1 = y + 1.4
+        quad([(x0, y_prev, f), (x1, y_prev, f), (x1, y, f), (x0, y, f)], body, Z)
+        edges = [x0] + [e for cx in centres for e in (cx - half, cx + half)] + [x1]
+        for e0, e1 in zip(edges[0::2], edges[1::2]):
+            quad([(e0, y, f), (e1, y, f), (e1, y1, f), (e0, y1, f)], body, Z)
+        for cx in centres:
+            l, rr = cx - half, cx + half
+            quad([(l, y, f - deep), (l, y, f), (l, y1, f), (l, y1, f - deep)], trim, X, ao=-0.14)
+            quad([(rr, y, f), (rr, y, f - deep), (rr, y1, f - deep), (rr, y1, f)], trim, -X, ao=-0.14)
+            quad([(l, y1, f), (rr, y1, f), (rr, y1, f - deep), (l, y1, f - deep)], trim, -Y, ao=-0.18)
+            quad([(l, y, f - deep), (rr, y, f - deep), (rr, y, f), (l, y, f)], trim, Y, ao=0.04)
+            quad([(l, y, f - deep), (rr, y, f - deep), (rr, y1, f - deep), (l, y1, f - deep)], 'eye', Z, ao=-0.08)
+            quad([(cx - 0.025, y, f - deep + 0.004), (cx + 0.025, y, f - deep + 0.004), (cx + 0.025, y1, f - deep + 0.004),
+                  (cx - 0.025, y1, f - deep + 0.004)], trim, Z)
+            # A projecting sill: its top and its front face.
+            quad([(l - 0.06, y, f), (rr + 0.06, y, f), (rr + 0.06, y, f + 0.09), (l - 0.06, y, f + 0.09)], trim, Y, ao=0.1)
+            quad([(l - 0.06, y - 0.08, f + 0.09), (rr + 0.06, y - 0.08, f + 0.09), (rr + 0.06, y, f + 0.09),
+                  (l - 0.06, y, f + 0.09)], trim, Z, ao=0.02)
+        y_prev = y1
+        # The back faces the overview camera, so it has flat window rows.
+        bk = z0 - 0.012
+        for cx in centres:
+            quad([(cx + half, y, bk), (cx - half, y, bk), (cx - half, y1, bk), (cx + half, y1, bk)], 'eye', -Z)
+    quad([(x0, y_prev, f), (x1, y_prev, f), (x1, height, f), (x0, height, f)], body, Z)
 
 
 def _low_row(p, bodies):

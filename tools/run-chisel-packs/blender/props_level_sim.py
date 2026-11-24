@@ -8,10 +8,11 @@ from props_environment_sim_civic import ENVIRONMENT_PROPS as CIVIC_PROPS
 from props_environment_sim_civic_life import ENVIRONMENT_PROPS as CIVIC_LIFE_PROPS
 from props_environment_sim_district import ENVIRONMENT_PROPS as DISTRICT_PROPS
 from props_environment_sim_finish import ENVIRONMENT_PROPS as FINISH_PROPS
+from props_environment_sim_fleet import ENVIRONMENT_PROPS as FLEET_PROPS
 from props_environment_sim_parity import ENVIRONMENT_PROPS as PARITY_PROPS
 from props_environment_sim_streetscape import ENVIRONMENT_PROPS as STREETSCAPE_PROPS
 from props_environment_sim_towers import ENVIRONMENT_PROPS as TOWER_PROPS
-from props_environment_sim_streets import ENVIRONMENT_PROPS as STREET_PROPS, faceted_sedan
+from props_environment_sim_streets import ENVIRONMENT_PROPS as STREET_PROPS, blob, faceted_sedan
 from props_kit_sim import SIM_KIT_STATIC
 from props_sim_market import SIM_MARKET_STATIC
 from props_sim_separate import separated
@@ -373,10 +374,14 @@ def prop_cafe_chair(part):
 
 
 def prop_flower_bed(part):
+    # A boxed bed with a coping, low faceted shrubs and flower clusters in two colours.
     part.box(V(0, 0.18, 0), (1.42, 0.36, 0.68), 'primary', bevel=0.02)
     part.box(V(0, 0.34, 0), (1.26, 0.08, 0.54), 'hair', ao=0.04)
-    for x, z in ((-0.42, 0.08), (-0.10, -0.10), (0.22, 0.10), (0.46, -0.06)):
-        part.box(V(x, 0.44, z), (0.16, 0.12, 0.16), 'accent', ao=0.14)
+    for i, (x, z, r) in enumerate(((-0.44, 0.02, 0.2), (0.06, -0.06, 0.24), (0.46, 0.04, 0.19))):
+        blob(part, (x, 0.42 + r * 0.5, z), r, r * 0.8, r * 0.75, 'hair', 180 + i, ao=0.02)
+    for i, (x, z) in enumerate(((-0.2, 0.18), (0.28, 0.17), (-0.56, -0.16), (0.56, -0.14))):
+        blob(part, (x, 0.52, z), 0.1, 0.08, 0.1, 'accent', 190 + i, n=5, heights=(-0.4, 0.4), radii=(1.0, 0.8),
+             ao=0.14)
 
 
 def prop_park_slide(part):
@@ -515,6 +520,7 @@ _SIM_LEVEL_BUILDERS = [
     *STREET_PROPS,
     *PARITY_PROPS,
     *STREETSCAPE_PROPS,
+    *FLEET_PROPS,
     (prop_road_straight, 'Asphalt Straight Road'),
     (prop_road_corner, 'Asphalt Corner Road'),
     (prop_road_tsplit, 'Asphalt T-Intersection'),

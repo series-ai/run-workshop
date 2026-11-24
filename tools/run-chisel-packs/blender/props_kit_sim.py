@@ -211,10 +211,14 @@ def prop_bread_hutch(p):
         p.box((x, .83, 0), (.09, 1.66, .52), 'primary')
     for y in (.18, .81, 1.43):
         p.box((0, y, 0), (1.36, .06, .50), 'secondary')
-        for x in (-.42, 0, .42):
-            p.box((x, y + .13, .015), (.36, .20, .31), 'primary',
-                  corner=.08, taper=(.76, .70))
-            p.box((x - .03, y + .231, .015), (.03, .005, .15), 'skin')
+        for i, x in enumerate((-.42, 0, .42)):
+            # A faceted oval loaf with two scored slashes on its crust.
+            loaf = [(0.0, y + .03), (.15, y + .04), (.16, y + .1), (.11, y + .18), (.0, y + .2)]
+            p.lathe(loaf, 7, 'primary', center=(x, 0, .015), scale_z=.62 if i != 1 else .8, cap_start=False,
+                    phase=.3 * i)
+            for dx in (-.05, .05):
+                p.face([p.vert(V(x + dx + u, y + .19, .015 + w)) for u, w in ((-.012, -.06), (.012, -.06), (.03, .05),
+                                                                              (.006, .05))], 'skin', toward=Y, ao=.1)
     p.box((0, 1.68, 0), (1.56, .10, .58), 'eye')
 
 

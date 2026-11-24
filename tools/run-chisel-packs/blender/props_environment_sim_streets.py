@@ -279,6 +279,13 @@ def _slip_ramp(p, a0, a1):
             _sloped(p, x - 0.14, x + 0.14, z0, z1, 0, top - 0.02, top - 0.02, 'skin', ao=0.06)
         z0, z1 = sorted((side * 1.95, side * 1.99))
         _sloped(p, -4, 4, z0, z1, 0, 0.3, 0.3, 'primary', caps=False, ao=-0.1)
+        # Recessed panels between the pilasters break up the long outer wall.
+        zf = side * 1.954
+        for u0, u1 in ((-3.86, -2.24), (-1.76, 1.76), (2.24, 3.86)):
+            t0 = a0 + (a1 - a0) * (u0 + 4) / 8 + CURB + 1.0 - 0.32
+            t1 = a0 + (a1 - a0) * (u1 + 4) / 8 + CURB + 1.0 - 0.32
+            p.face([p.vert(V(u, y, zf)) for u, y in ((u0, 0.46), (u1, 0.46), (u1, t1), (u0, t0))], 'skin',
+                   toward=Z * side, ao=-0.16)
     slope = (a1 - a0) / 8
     normal = V(-slope, 1, 0).normalized()
     along = V(1, slope, 0).normalized()
@@ -419,9 +426,36 @@ def prop_sim_env_street_tree_locust(p):
 # ---- Cars and vans ----------------------------------------------------------------------
 
 def tire(p, x, z, r, w, side, n=10):
-    """A round tire with a rim. `side` is -1 or 1. The outer face is at `x`."""
-    p.prism((x - side * w, r, z), (x, r, z), r, r, n, 'secondary', up=Y)
-    p.prism((x, r, z), (x + side * 0.014, r, z), r * 0.6, r * 0.52, 6, 'metal', up=Y, cap_start=False)
+    """A round tire with an alloy rim. `side` is -1 or 1. The outer tire face is at `x`.
+    The rim is a light dished disc that stands 0.024 m proud of the tire with a dark hub nut, so the
+    wheel reads as a silver alloy inside a black tire, not as a black disc."""
+    p.prism((x - side * w, r, z), (x, r, z), r, r, n, 'secondary', up=Y, cap_start=False)
+    p.prism((x, r, z), (x + side * 0.024, r, z), r * 0.72, r * 0.6, 8, 'metal', up=Y, cap_start=False, phase=0.39)
+    hub = [V(x + side * 0.026, r + r * 0.17 * sin(a), z + r * 0.17 * cos(a)) for a in (i * 2 * pi / 5 for i in range(5))]
+    p.face([p.vert(v) for v in hub], 'secondary', toward=X * side, ao=-0.1)
+
+
+def wheel_arch(p, x, z, r, side, paint, y=None, well=True):
+    """A dark wheel well and a body-colour flare lip around a wheel whose outer face is near `x`.
+    `x` is the body side. The lip stands 0.05 m proud of the side so the wheel sits inside an arch."""
+    yc = r if y is None else y
+    well_pts = [(z + (r + 0.07) * cos(a), yc + (r + 0.07) * sin(a)) for a in (0, pi / 5, 2 * pi / 5, 3 * pi / 5, 4 * pi / 5, pi)]
+    if well:
+        p.face([p.vert(V(x + side * 0.002, h, u)) for u, h in well_pts], 'secondary', toward=X * side, ao=-0.3)
+    angles = [i * pi / 5 for i in range(6)]
+    inner = [V(x + side * 0.05, yc + (r + 0.06) * sin(a), z + (r + 0.06) * cos(a)) for a in angles]
+    outer = [V(x, yc + (r + 0.15) * sin(a), z + (r + 0.15) * cos(a)) for a in angles]
+    for a in range(5):
+        quad = [inner[a], inner[a + 1], outer[a + 1], outer[a]]
+        p.face([p.vert(v) for v in quad], paint, toward=V(side, 0.6, 0), ao=0.06)
+
+
+def _lens(p, center, normal, w, h, region, ao=0.0):
+    """A flat lamp lens quad facing `normal`. It costs two triangles."""
+    across = Y.cross(normal).normalized() * (w / 2)
+    up = normal.cross(across).normalized() * (h / 2)
+    p.face([p.vert(center + a + b) for a, b in ((-across, -up), (across, -up), (across, up), (-across, up))], region,
+           toward=normal, ao=ao)
 
 
 def _lerp_table(table, z, column):
@@ -456,10 +490,9 @@ def car(p, paint, body, cabin, *, wheels, pillars, lower=None, trim='metal', roo
             p.face([p.vert(V(x, y, z)) for y, z in ((sill, z0), (sill, z1), (sill + 0.16, z1), (sill + 0.16, z0))],
                    lower, toward=X * side, ao=-0.04)
         for az in axles:
-            arch = [(az + (radius + 0.08) * cos(a), radius * 0.95 + (radius + 0.08) * sin(a))
-                    for a in (0, pi / 5, 2 * pi / 5, 3 * pi / 5, 4 * pi / 5, pi)]
-            p.face([p.vert(V(x + side * 0.002, y, u)) for u, y in arch], 'secondary', toward=X * side, ao=-0.3)
-            tire(p, side * track, az, radius, width, side)
+            wheel_arch(p, x, az, radius, side, paint)
+            # The tire face sits just outside the body side, inside the flare lip.
+            tire(p, side * max(track, w_side + 0.012), az, radius, width, side)
     # Glass house, roof and pillars.
     crings = [[V(-wb, yb, z), V(wb, yb, z), V(wt, yt, z), V(-wt, yt, z)] for z, yb, yt, wb, wt in cabin]
     # Close an end of the glass house when it stands above the body, so no end is open.
@@ -483,7 +516,9 @@ def car(p, paint, body, cabin, *, wheels, pillars, lower=None, trim='metal', roo
                 ((sill + 0.04, zs + 0.02), (sill + 0.04, zs - 0.02), (belt + 0.2, zs - 0.02), (belt + 0.2, zs + 0.02))],
                'secondary', toward=X * side, ao=-0.2)
         if handles:
-            p.box((side * (w_side + 0.01), belt - 0.06, zs - 0.25), (0.02, 0.035, 0.14), trim)
+            p.face([p.vert(V(side * (w_side + 0.008), y, z)) for y, z in
+                    ((belt - 0.08, zs - 0.18), (belt - 0.08, zs - 0.32), (belt - 0.045, zs - 0.32), (belt - 0.045, zs - 0.18))],
+                   trim, toward=X * side, ao=0.1)
         if mirror_z is not None:
             yb = _lerp_table(cabin, mirror_z, 1)
             xb = _lerp_table(cabin, mirror_z, 3)
@@ -492,19 +527,34 @@ def car(p, paint, body, cabin, *, wheels, pillars, lower=None, trim='metal', roo
     if lights:
         zf, bf, sf, mf, tf, wf = front
         zr, br, sr, mr, tr, wr = rear
+        lamp_y = (mf + tf) / 2
+        lamp_h = (tf - mf) * 0.78
         for side in (-1, 1):
-            hx = side * wf * 0.62
-            p.plate(V(hx, (mf + tf) / 2, zf + 0.002), Z, Y, wf * 0.5, (tf - mf) * 0.72, 0.014, 'secondary', shrink=1)
-            p.plate(V(hx + side * 0.04, (mf + tf) / 2, zf + 0.016), Z, Y, wf * 0.32, (tf - mf) * 0.5, 0.01, 'skin',
-                    shrink=0.86, ao=0.16)
-            p.plate(V(side * wr * 0.66, (mr + tr) / 2, zr - 0.002), -Z, Y, wr * 0.48, (tr - mr) * 0.6, 0.014, tail,
-                    shrink=0.9, ao=0.08)
-        p.plate(V(0, (bf + mf) / 2 + 0.03, zf + 0.002), Z, Y, wf * 0.62, (mf - bf) * 0.5, 0.012, 'secondary',
-                shrink=0.92, ao=-0.1)
-        p.box((0, bf + 0.06, zf + 0.04), (wf * 2.06, 0.13, 0.12), trim, taper=(0.96, 0.9))
-        p.box((0, br + 0.06, zr - 0.04), (wr * 2.06, 0.13, 0.12), trim, taper=(0.96, 0.9))
-        p.plate(V(0, (br + mr) / 2 + 0.02, zr - 0.002), -Z, Y, 0.42, 0.11, 0.008, 'skin', shrink=0.95)
-
+            # Headlight housings wrap round the front corners; a pale lens sits inside each one.
+            wrap = V(side * 0.42, 0.05, 1).normalized()
+            hx = side * wf * 0.66
+            p.plate(V(hx, lamp_y, zf - 0.012), wrap, Y, wf * 0.52, lamp_h, 0.018, 'secondary', shrink=0.96)
+            _lens(p, V(hx, lamp_y + 0.005, zf - 0.012) + wrap * 0.021, wrap, wf * 0.36, lamp_h * 0.56, 'skin', 0.2)
+            back = V(side * 0.35, 0, -1).normalized()
+            p.plate(V(side * wr * 0.66, (mr + tr) / 2, zr + 0.01), back, Y, wr * 0.5, (tr - mr) * 0.66, 0.016, 'secondary',
+                    shrink=0.96)
+            _lens(p, V(side * wr * 0.66, (mr + tr) / 2, zr + 0.01) + back * 0.019, back, wr * 0.42, (tr - mr) * 0.5, tail,
+                  0.12)
+        # A recessed grille between the lamps with two bright slats.
+        p.plate(V(0, lamp_y - 0.01, zf - 0.006), Z, Y, wf * 0.66, lamp_h * 0.9, 0.012, 'secondary', shrink=0.9, ao=-0.16)
+        for y in (lamp_y - 0.035, lamp_y + 0.02):
+            p.face([p.vert(V(x, y + dy, zf + 0.008)) for x, dy in ((-wf * 0.28, 0), (wf * 0.28, 0), (wf * 0.28, 0.018),
+                                                                    (-wf * 0.28, 0.018))], trim, toward=Z, ao=0.1)
+        # Body-colour bumpers wrap the nose and the tail. A dark intake and a plate sit on each.
+        p.box((0, bf + 0.075, zf + 0.03), (wf * 2.08, 0.16, 0.13), paint, taper=(0.97, 0.92))
+        p.face([p.vert(V(x, y, zf + 0.097)) for x, y in ((-wf * 0.7, bf + 0.03), (wf * 0.7, bf + 0.03),
+                                                         (wf * 0.7, bf + 0.08), (-wf * 0.7, bf + 0.08))],
+               'secondary', toward=Z, ao=-0.2)
+        p.face([p.vert(V(x, y, zf + 0.1)) for x, y in ((-0.16, bf + 0.09), (0.16, bf + 0.09), (0.16, bf + 0.15),
+                                                       (-0.16, bf + 0.15))], 'skin', toward=Z, ao=0.12)
+        p.box((0, br + 0.075, zr - 0.03), (wr * 2.08, 0.16, 0.13), paint, taper=(0.97, 0.92))
+        p.face([p.vert(V(x, y, zr - 0.097)) for x, y in ((0.18, br + 0.17), (-0.18, br + 0.17), (-0.18, br + 0.25),
+                                                         (0.18, br + 0.25))], 'skin', toward=-Z, ao=0.12)
 
 SEDAN_BODY = [(2.02, 0.32, 0.42, 0.52, 0.66, 0.76), (1.86, 0.25, 0.38, 0.58, 0.77, 0.86), (1.0, 0.25, 0.36, 0.62, 0.86, 0.88),
               (0.52, 0.25, 0.36, 0.62, 0.92, 0.88), (-0.95, 0.25, 0.36, 0.62, 0.93, 0.88), (-1.62, 0.25, 0.36, 0.62, 0.9, 0.87),
@@ -608,7 +658,7 @@ def prop_sim_env_utility_truck(p):
     for side in (-1, 1):
         p.box((side * 0.8, 1.04, -1.7), (0.4, 0.66, 2.9), 'accent')
         for z in (-0.7, -1.7, -2.7):
-            p.plate(V(side * 1.0, 1.04, z), X * side, Y, 0.9, 0.56, 0.01, 'accent', shrink=0.94, ao=0.08)
+            _lens(p, V(side * 1.004, 1.04, z), X * side, 0.86, 0.52, 'accent', 0.1)
         p.box((side * 0.75, 1.92, -1.5), (0.06, 0.06, 3.2), 'metal')
         for z in (-0.2, -2.9):
             p.box((side * 0.75, 1.54, z), (0.06, 0.7, 0.06), 'metal', cap_start=False)
