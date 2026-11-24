@@ -1,13 +1,6 @@
-import type { WorldPropEntry } from '@chisel/contracts/catalog'
-import type { PropPlacement } from './sceneLayouts'
+import { layoutGroundRect, routeFogRange, type GroundRect } from '@chisel/contracts/routeView'
 
-/** Axis-aligned rectangle on the ground plane, in meters. */
-export interface GroundRect {
-  minX: number
-  maxX: number
-  minZ: number
-  maxZ: number
-}
+export { layoutGroundRect, type GroundRect }
 
 /** Linear fog. `color` is a CSS hex color. Three.js mixes it in the output (sRGB) color space. */
 export interface StageFogSettings {
@@ -25,13 +18,6 @@ export interface RouteAtmosphere {
   apron: { color: string; hole: GroundRect; reach: number }
 }
 
-/** A piece whose top is at or below this height is ground: a floor tile, a road, water or a pit. */
-const GROUND_TOP = 0.35
-/** Fog starts at this fraction of the layout span and is opaque at FOG_FAR of the span. */
-const FOG_NEAR = 0.3
-const FOG_FAR = 1.1
-const MIN_FOG_NEAR = 8
-const MIN_FOG_DEPTH = 16
 /** The apron goes past the opaque fog distance by this margin, so its outer edge is never visible. */
 const APRON_MARGIN = 12
 
@@ -43,47 +29,12 @@ const APRON_MARGIN = 12
 export const NO_FOG = (color: string): StageFogSettings => ({ color, near: 10_000, far: 10_001 })
 
 /**
- * The ground rectangle of a layout: the rotated bounds of its ground pieces on the XZ plane.
- * A layout without ground pieces uses the bounds of all its pieces.
- */
-export function layoutGroundRect(placements: readonly PropPlacement[], props: ReadonlyMap<string, WorldPropEntry>): GroundRect {
-  const bounded = placements.map((placement) => {
-    const item = props.get(placement.id)
-    if (!item) throw new Error(`Missing prop "${placement.id}" in the stage catalog.`)
-    return { placement, bounds: item.bounds }
-  })
-  const ground = bounded.filter(({ placement, bounds }) => placement.position[1] + bounds.max[1] <= GROUND_TOP)
-  const pieces = ground.length > 0 ? ground : bounded
-  if (pieces.length === 0) throw new Error('A layout without pieces has no ground rectangle.')
-  const rect: GroundRect = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }
-  for (const { placement, bounds } of pieces) {
-    const [px, , pz] = placement.position
-    const [sx, , sz] = placement.scale ?? [1, 1, 1]
-    const sin = Math.sin(placement.rotationY ?? 0)
-    const cos = Math.cos(placement.rotationY ?? 0)
-    for (const x of [bounds.min[0] * sx, bounds.max[0] * sx]) {
-      for (const z of [bounds.min[2] * sz, bounds.max[2] * sz]) {
-        const wx = px + cos * x + sin * z
-        const wz = pz - sin * x + cos * z
-        rect.minX = Math.min(rect.minX, wx)
-        rect.maxX = Math.max(rect.maxX, wx)
-        rect.minZ = Math.min(rect.minZ, wz)
-        rect.maxZ = Math.max(rect.maxZ, wz)
-      }
-    }
-  }
-  return rect
-}
-
-/**
  * The eye-level atmosphere of a layout. The fog has the sky horizon color, so the fogged ground meets
  * the sky without a seam. The fog scales with the layout span: the far layout edge fades, and the
  * apron past it is opaque fog before the horizon.
  */
 export function routeAtmosphere(sky: RouteAtmosphere['sky'], groundColor: string, hole: GroundRect): RouteAtmosphere {
-  const span = Math.max(hole.maxX - hole.minX, hole.maxZ - hole.minZ)
-  const near = Math.max(MIN_FOG_NEAR, span * FOG_NEAR)
-  const far = Math.max(near + MIN_FOG_DEPTH, span * FOG_FAR)
+  const { near, far } = routeFogRange(hole)
   return {
     fog: { color: sky.horizon, near, far },
     sky: { horizon: sky.horizon, zenith: sky.zenith },

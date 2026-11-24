@@ -1,6 +1,6 @@
 import { BoxGeometry, DoubleSide, Mesh, MeshBasicMaterial, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { FRAMING_RULES, measureRouteFraming, rayCone, roofTaggedWalls } from './routeFraming'
+import { EDGE_VOID_RULES, FRAMING_RULES, measureEdgeVoid, measureRouteFraming, rayCone, roofTaggedWalls } from './routeFraming'
 
 const material = new MeshBasicMaterial({ side: DoubleSide })
 function box(label: string, size: [number, number, number], at: [number, number, number], hideWithRoof = false) {
@@ -54,6 +54,46 @@ describe('measureRouteFraming', () => {
     const result = measureRouteFraming(view, [box('prop_wall#2', [40, 20, 0.2], [0, 1.6, 1.8])])
     expect(result.medianM).toBeGreaterThan(FRAMING_RULES.minMedianM)
     expect(result.problems.map(({ kind }) => kind)).toEqual(['one near surface'])
+  })
+})
+
+describe('measureEdgeVoid', () => {
+  // A 20 m square floor around the eye. The view looks level along +Z, so 13 of the 25 cone rays are at or below the horizon.
+  const bounds = { minX: -10, maxX: 10, minZ: -10, maxZ: 10 }
+  const floor = box('prop_floor#0', [20, 0.1, 20], [0, -0.05, 0])
+
+  it('counts the rays below the horizon that pass the map edge without a hit as void', () => {
+    const result = measureEdgeVoid(view, [floor], bounds, 60)
+    expect(result.rays).toBe(25)
+    // The level rays and the rays 6° down pass the edge. The rays 12° and 18° down hit the floor inside the bounds.
+    expect(result.voidRays).toBeGreaterThan(0)
+    expect(result.share).toBeGreaterThan(EDGE_VOID_RULES.maxVoidShare)
+    expect(result.problem).toEqual({ kind: 'edge void', share: result.share })
+  })
+
+  it('passes a view whose rays past the edge stop on a backdrop outside the bounds', () => {
+    const backdrop = box('prop_ridge_backdrop#1', [80, 16, 1], [0, -2, 30])
+    expect(measureEdgeVoid(view, [floor, backdrop], bounds, 60)).toMatchObject({ voidRays: 0, problem: null })
+  })
+
+  it('counts a backdrop past the opaque fog as void, because the view shows only fog there', () => {
+    const backdrop = box('prop_ridge_backdrop#1', [80, 16, 1], [0, -2, 30])
+    expect(measureEdgeVoid(view, [floor, backdrop], bounds, 20).problem?.kind).toBe('edge void')
+  })
+
+  it('ignores open sky above the horizon', () => {
+    const wall = box('prop_wall#2', [40, 1.6, 0.2], [0, 0.8, 6])
+    expect(measureEdgeVoid(view, [floor, wall], bounds, 60)).toMatchObject({ voidRays: 0, problem: null })
+  })
+
+  it('does not count a ray that drops into a pit inside the bounds', () => {
+    const pit = { position: [0, 1.6, 0] as [number, number, number], target: [0, -4, 6] as [number, number, number] }
+    expect(measureEdgeVoid(pit, [], bounds, 60).voidRays).toBe(0)
+  })
+
+  it('counts every ray below the horizon as void for an eye outside the bounds with nothing in view', () => {
+    const outside = { position: [0, 1.6, 30] as [number, number, number], target: [0, 1.6, 40] as [number, number, number] }
+    expect(measureEdgeVoid(outside, [floor], bounds, 60).voidRays).toBe(rayCone(new Vector3(0, 0, 1), FRAMING_RULES.ringsDeg, FRAMING_RULES.raysPerRing).filter(({ y }) => y <= 0).length)
   })
 })
 

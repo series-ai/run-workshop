@@ -20,7 +20,8 @@
     "verify:kits": "node --import tsx scripts/verify-construction-kits.ts",
     "meter:layouts": "node scripts/meter-layouts.mjs",
     "verify:framing": "node --import tsx scripts/verify-route-framing.ts",
-    "verify:routes": "node scripts/verify-routes.mjs"
+    "verify:routes": "node scripts/verify-routes.mjs",
+    "lights:probe": "node --import tsx scripts/probe-lights.ts"
   },
   "dependencies": {
     "@gltf-transform/core": "^4.5.0",

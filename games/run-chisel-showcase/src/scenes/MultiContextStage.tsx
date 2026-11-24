@@ -21,6 +21,9 @@ import { isLargeLayout, ROUTE_FOV_DEG, type routeView } from '@chisel/contracts/
 import { groupStagePlacements, type StageBatchRule } from './stageBatches'
 import { layoutGroundRect, NO_FOG, routeAtmosphere, type StageFogSettings } from './stageAtmosphere'
 import { RouteAtmosphereSet, StageFog } from './AtmosphereSet'
+import { LIGHT_MAPS } from '@chisel/contracts/lightMap'
+import { layoutHalos, propEmissive } from './stageLightMap'
+import { StageHalos } from './StageHalos'
 
 export interface MultiContextStageProps {
   catalogs: PackCatalog[]
@@ -39,12 +42,17 @@ const AMBIENT_CLIP_ORDER = ['Idle', 'Hover', 'Spin', 'Sweep', 'Swing', 'Loop', '
 // A showcase scene batches its floor tiles per cell, so the close camera culls the cells beyond its view.
 const KIT_BATCHES: StageBatchRule = { kind: 'layout' }
 const SCENE_BATCHES: StageBatchRule = { kind: 'cell', span: 6 }
-const STAGE_OPTICS: Readonly<Partial<Record<string, PolyOptics>>> = {
-  prop_city_bus: { glass: 0.75 },
-  prop_corner_bistro: { glass: 0.42 },
-  prop_market_bakery: { glass: 0.40 },
-  prop_lantern_span: { glow: { region: 'accent', strength: 0.36 } },
-  prop_arcade_cabinet: { glow: { region: 'eye', strength: 0.19 } },
+/** Glazing of the props with large windows. The pack light maps set the emissive regions. */
+const STAGE_GLASS: Readonly<Partial<Record<string, number>>> = {
+  prop_city_bus: 0.75,
+  prop_corner_bistro: 0.42,
+  prop_market_bakery: 0.40,
+}
+
+function stageOptics(context: ContextPackKey, id: string): PolyOptics | undefined {
+  const glass = STAGE_GLASS[id]
+  const glow = propEmissive(LIGHT_MAPS[context], id)
+  return glass === undefined && !glow ? undefined : { glass, glow }
 }
 
 function pickAmbientClip(prop: WorldPropEntry): string | undefined {
@@ -112,9 +120,9 @@ function Diorama({
       life: createPolyMaterial(stagePropPalette(context, 'life')),
     }
     const overrides = COLOR_DIRECTION.packs[context].props.overrides
-    for (const { id } of placements) {
+    for (const { id } of layout.props) {
       const palette = overrides[id]
-      const optics = STAGE_OPTICS[id]
+      const optics = stageOptics(context, id)
       if ((palette || optics) && !result[id]) {
         const colors = palette || kitLayout ? propPaletteFor(context, id) : stagePropPalette(context, stagePropKind(id, isFloorTileId(id)))
         result[id] = createPolyMaterial(colors, optics)
@@ -134,8 +142,10 @@ function Diorama({
       result[key] = createPolyMaterial(palette)
     }
     return result
-  }, [context, layout.props.length, kitLayout, placements])
+  }, [context, layout.props, kitLayout, placements])
   useEffect(() => () => Object.values(materials).forEach((material) => material.dispose()), [materials])
+  // The halos of the layout props. The tinted backdrop pieces have none.
+  const halos = useMemo(() => layoutHalos(layout.props, LIGHT_MAPS[context]), [context, layout.props])
 
   const propGroups = useMemo(() => groupStagePlacements({
     placements,
@@ -189,6 +199,7 @@ function Diorama({
           />
         )
       })}
+      <StageHalos halos={halos} />
       {label && (
         <Html position={[0, -0.45, layout.depth / 2 + 0.45]} center className="stage-scene-label" style={{ pointerEvents: 'none' }}>
           {catalog.label}

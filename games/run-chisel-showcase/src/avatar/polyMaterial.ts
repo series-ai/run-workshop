@@ -10,7 +10,7 @@ import { PALETTE_REGIONS, type PaletteColors } from '@chisel/contracts/palette'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v3'
+const PROGRAM_KEY = 'run-chisel-atlas-v4'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 const DIFFUSE_LIGHTING = `#include <lights_physical_pars_fragment>
@@ -45,8 +45,7 @@ const SIMPLE_FINISH = `
   float reflectedSky = smoothstep(-0.16, 0.58, dot(reflect(-polyView, normal), viewMatrix[1].xyz));
   outgoingLight += polyEye * vec3(0.09, 0.15, 0.18)
     * (0.08 + reflectedSky * (0.32 + 0.68 * edge * edge)) * uPolyOptics.x;
-  float emits = 1.0 - step(0.5, abs(float(polyRegion) - uPolyOptics.z));
-  outgoingLight += polyBase * emits * uPolyOptics.y;
+  outgoingLight += polyBase * polyEmits * uPolyOptics.y;
   #include <opaque_fragment>
 `
 
@@ -81,7 +80,10 @@ interface PolyUniforms {
 export interface PolyOptics {
   /** Use the eye region for glazing on this prop. */
   glass?: number
-  /** Palette region that emits light on a fixture. */
+  /**
+   * Palette region that emits light on a fixture. The shader adds `strength` times the region color
+   * to the lit color, and the region skips tone mapping, so a saturated sign keeps its hue.
+   */
   glow?: { region: keyof PaletteColors; strength: number }
 }
 
@@ -104,8 +106,11 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
   const material = new MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.82, side: FrontSide })
   material.name = 'Poly_Atlas_Mat'
   material.userData.polyUniforms = uniforms
+  const glowRegion = optics?.glow ? PALETTE_REGIONS.indexOf(optics.glow.region) : -1
+  const polyOptics = new Vector3(optics?.glass ?? 0, optics?.glow?.strength ?? 0, glowRegion)
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPolyPalette = uniforms.uPolyPalette
+    shader.uniforms.uPolyOptics = { value: polyOptics }
     let vertex = inject(shader.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vPolyUv;')
     vertex = inject(vertex, '#include <begin_vertex>', '#include <begin_vertex>\nvPolyUv = uv;')
     shader.vertexShader = vertex
@@ -113,7 +118,7 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
     let fragment = inject(
       shader.fragmentShader,
       '#include <common>',
-      '#include <common>\nuniform vec3 uPolyPalette[7];\nvarying vec2 vPolyUv;',
+      '#include <common>\nuniform vec3 uPolyPalette[7];\nuniform vec3 uPolyOptics;\nvarying vec2 vPolyUv;',
     )
     fragment = inject(
       fragment,
@@ -123,6 +128,8 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         float polyRamp = clamp((vPolyUv.y - ${glsl(SHADE.uvMin)}) / ${glsl(SHADE.uvMax - SHADE.uvMin)}, 0.0, 1.0);
         float polyMetal = polyRegion == 5 ? 1.0 : 0.0;
         float polyEye = polyRegion == 6 ? 1.0 : 0.0;
+        // 1 on the emissive region of a fixture. uPolyOptics.z is -1 when the material emits no light.
+        float polyEmits = (1.0 - step(0.5, abs(float(polyRegion) - uPolyOptics.z))) * step(0.0001, uPolyOptics.y);
         vec3 polyBase = uPolyPalette[polyRegion];
         float polyLuma = dot(polyBase, vec3(0.2126, 0.7152, 0.0722));
         polyBase += ${LOOK.darkFloor} * (1.0 - smoothstep(0.0, ${glsl(LOOK.darkFloorLuma)}, polyLuma));
@@ -135,12 +142,17 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         roughnessFactor = mix(mix(roughnessFactor, ${glsl(LOOK.metalRoughness)}, polyMetal), ${glsl(LOOK.eyeRoughness)}, polyEye);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
+    // The emissive region skips tone mapping: neutral tone mapping turns a bright saturated color to white.
+    fragment = inject(
+      fragment,
+      '#include <tonemapping_fragment>',
+      `vec3 polyUntoned = gl_FragColor.rgb;
+        #include <tonemapping_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, min(polyUntoned, vec3(1.0)), polyEmits);`,
+    )
     if (LIGHTWEIGHT_LIGHTING) {
-      const glowRegion = optics?.glow ? PALETTE_REGIONS.indexOf(optics.glow.region) : -1
-      shader.uniforms.uPolyOptics = { value: new Vector3(optics?.glass ?? 0, optics?.glow?.strength ?? 0, glowRegion) }
       fragment = inject(fragment, '#include <lights_physical_pars_fragment>', DIFFUSE_LIGHTING)
-      fragment = inject(fragment, '#include <opaque_fragment>', SIMPLE_FINISH)
-      shader.fragmentShader = inject(fragment, '#include <common>', '#include <common>\nuniform vec3 uPolyOptics;')
+      shader.fragmentShader = inject(fragment, '#include <opaque_fragment>', SIMPLE_FINISH)
       return
     }
 
@@ -153,6 +165,7 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         outgoingLight += (diffuseColor.rgb * 0.75 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)};
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
+        outgoingLight += polyBase * polyEmits * uPolyOptics.y;
         #include <opaque_fragment>`,
     )
     shader.fragmentShader = fragment

@@ -86,13 +86,17 @@ Use metres and the 1.80 m adult reference. Check the working height of seats and
    npm run meter:layouts
    # Start and end of every kit route at desktop and 390 px, roofs on:
    npm run verify:routes -- --port 4198 --out /tmp/chisel-routes
-   # Fail route ends that look at a near wall (no browser):
+   # Fail route ends that look at a near wall or past the map edge (no browser):
    npm run verify:framing
    ```
 
-   Review the route end captures before you hand off a layout. A route end must show its destination, not a wall 1 m away. `verify:framing` fails a route end when the median ray distance is under 1.5 m or when one piece within 2 m fills more than half of the view. Tag only roofs and ceilings with `hideWithRoof`, never a wall that stands on a walking floor.
+   Review the route end captures before you hand off a layout. A route end must show its destination, not a wall 1 m away and not the empty ground past the map edge. `verify:framing` fails a route end when the median ray distance is under 1.5 m, when one piece within 2 m fills more than half of the view, or when more than 35% of the rays are edge void: at or below the horizon, out of the layout bounds, with no hit before the fog is opaque. Tag only roofs and ceilings with `hideWithRoof`, never a wall that stands on a walking floor.
 
    Check the intended action at desktop, 390 px, and 320 px. Keep faces, hands, and working parts visible. In grayscale, check the actor and working prop against the surface behind them. In color, keep the strongest contrast at the action. Use the full scene view to check the layout. Rebuild and render thumbnails again after a prop palette change. Staging rejects GLBs with stale baked colors.
+
+### Light sources
+
+A prop that gives light (a lamp, sign, screen, flame, lava, crystal, or glowing fungus) needs an entry in the pack light map, `tools/run-chisel-packs/contracts/data/lights/<pack>.json`. The entry names the emissive palette region and up to 4 soft halos (`glow`, `floor`, or `wall`) in prop space. Run `npm run lights:probe -- <pack> <prop id>` to find where the glowing region is. Every placement of the prop then gets its halos on the Context Stage, in one additive draw call per layout. Keep day-pack lights subtle with the pack `gain`. See [Light maps](../../../tools/run-chisel-packs/README.md#light-maps).
 
 ## 4. Publishing to `jam-ready-assets` & Pinning Production Builds
 

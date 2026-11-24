@@ -15,7 +15,8 @@ npm run lineup -- --out out/review/scale.png monster_warhorse  # Side-by-side sc
 npm run verify:visual -- --only '^(09|10)'                     # Capture the scenes and crowd bench after build:local
 npm run meter:layouts                                          # Draw calls and triangles of each kit layout; fails over 200 calls or 150,000 tris
 npm run verify:routes -- --port 4198                           # Capture the start and end of every kit route at desktop and 390 px after build:local
-npm run verify:framing                                         # Fail each kit route end that looks at a near wall
+npm run verify:framing                                         # Fail each kit route end that looks at a near wall or past the map edge
+npm run lights:probe -- cyberpunk prop_arc_lamp                # Print where each palette region of a prop is, to place light-map halos
 npm run stage -- --target ~/dev/jam-ready-assets               # Stage packs, License.txt, scripts/preview-inputs grids, preview-sources.json
 npm run sync-pins -- --target ~/dev/jam-ready-assets           # Sync published leaf pins into games/run-chisel-showcase/src/pins.ts
 npm test
@@ -86,10 +87,28 @@ Build the showcase with `npm run build:local`, then run `npm run verify:routes -
 
 Run `npm run verify:framing` after `npm run build` to check the route ends without a browser. For the last stop of every route, the check uses the same eye and look target as **Preview route** (`contracts/routeView.ts`). It casts 25 rays from the eye: one toward the look target and rings of 8 rays at 6°, 12°, and 18° around it. It uses the exported meshes with every roof piece in place. A route end fails when:
 
-- the median hit distance is under 1.5 m (a ray that hits nothing within 200 m sees sky), or
-- one piece within 2 m takes more than half of the rays.
+- the median hit distance is under 1.5 m (a ray that hits nothing within 200 m sees sky),
+- one piece within 2 m takes more than half of the rays, or
+- more than 35% of the rays are edge void. A ray is edge void when it points at or below the horizon, leaves the layout ground rectangle, and hits no geometry before the route fog is opaque. Such a ray shows the ground apron and the fog past the map edge. A ray into a pit or water inside the layout is not void. Geometry outside the ground rectangle, such as a backdrop ridge, stops a ray, so a backdrop fixes an edge-void view.
 
-The report names each failing route as `<pack>/<layout>/<route>` and the piece that fills the view. Move the last route point back from the wall, or set `routeEndTargets` to aim at the destination. The check also prints a `WARN` line for each roof-tagged piece that stands as a wall at eye level beside a route. Pass a pack name to check one pack. The script writes `out/route-framing.json`.
+The report names each failing route as `<pack>/<layout>/<route>` and the piece that fills the view. For an edge-void end, aim the last stop into the layout with `routeEndTargets`, or put a backdrop past the edge. Move the last route point back from the wall, or set `routeEndTargets` to aim at the destination. The check also prints a `WARN` line for each roof-tagged piece that stands as a wall at eye level beside a route. Pass a pack name to check one pack. The script writes `out/route-framing.json`.
+
+### Light maps
+
+Each pack has a light map in `contracts/data/lights/<pack>.json` (schema: `contracts/lightMap.ts`). It names the props that are light sources. Every placement of a mapped prop gets its light on the Context Stage, in the overview and in the route view, so a layout needs no light entries.
+
+- `emissive`: the palette region that emits light (for example `eye` on a sign face) and its `strength`. The shader adds the region color times the strength to the lit color. The region also skips tone mapping, so a saturated sign keeps its hue.
+- `halos`: up to 4 soft halos. Each has a `kind`, an `offset` in prop space (meters, +Y up, the prop faces +Z), an sRGB `color`, a `radius` in meters, and a peak `intensity`. A `glow` halo turns to face the camera: use it for a lamp, flame, sign, or crystal. A `floor` halo is a pool of light that faces up: put it 0.02 m above the floor it lights. A `wall` halo is a pool in the prop XY plane that faces the prop +Z direction.
+- `gain`: multiplies every halo intensity and emissive strength of the pack. The day packs (Medieval, WW2, Sim) keep it low, so the lights tint a sunlit scene and do not wash it out. The night packs (Cyberpunk, Monsters) keep it near 1 or higher.
+
+To add a light:
+
+1. Run `npm run build`, then `npm run lights:probe -- <pack> <prop id>`. It prints the vertex count, center, and bounds of each palette region of the prop, and its current light-map entry.
+2. Add an entry under `props` with the region that glows and one or more halos. Put a `glow` halo at the center of the glowing part. Give a lamp on a post a `floor` pool below it. Keep the radius near the size of the light, and start with an intensity near 0.5.
+3. Run `npm test`. The test fails when a mapped prop is not in the pack catalog, or when a halo offset is more than 1.5 m outside the prop bounds.
+4. Build the showcase with `npm run build:local` and capture a layout that uses the prop with `npm run verify:routes -- --only '<pack>/<layout>/main'`. Check a day pack and a night pack at desktop and 390 px. A halo must not show a hard edge or turn a lit surface white.
+
+The stage draws all halos of a layout in one instanced additive draw call. A halo is two triangles, so the light map adds one draw call per layout view and very few triangles. Large halos cost fill rate on the phone, so keep the radius small near the route.
 
 To check the mobile budget, build the showcase with `npm run build:local` and run `npm run meter:layouts` in this directory. The script uses a 384 x 854 px viewport at DPR 3 and counts the WebGL draw calls and triangles of each frame. It measures the overview of each layout, the overview with roofs on, and the first stop of the main route with roofs on. It writes `out/layout-meter.json`. It fails when an overview has more than 200 draw calls or more than 150,000 triangles. The route view is for information only. Use `--only '<pack>/<layout id regex>'` for one layout, and `--max-calls` or `--max-tris` to test a different budget.
 

@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "pack": "sim",
+  "gain": { "halo": 0.4, "emissive": 0.5 },
+  "props": {
+    "prop_streetlamp": {
+      "emissive": { "region": "skin", "strength": 0.6 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 2.6, 0.23], "color": "#ffe2a8", "radius": 0.46, "intensity": 0.55 },
+        { "kind": "floor", "offset": [0, 0.02, 0.23], "color": "#ffe2a8", "radius": 1.8, "intensity": 0.32 }
+      ]
+    },
+    "prop_sim_env_traffic_light": {
+      "emissive": { "region": "primary", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0.18, 4.98, 1.69], "color": "#e5483d", "radius": 0.4, "intensity": 0.5 },
+        { "kind": "glow", "offset": [0.18, 5.03, 0.29], "color": "#e5483d", "radius": 0.4, "intensity": 0.5 }
+      ]
+    },
+    "prop_traffic_light": {
+      "emissive": { "region": "hair", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.94, 0.12], "color": "#4ca168", "radius": 0.35, "intensity": 0.5 }
+      ]
+    },
+    "prop_sim_env_crossing_signal": {
+      "emissive": { "region": "accent", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 3.26, 0.14], "color": "#e7684d", "radius": 0.4, "intensity": 0.5 }
+      ]
+    },
+    "prop_sim_env_orchard_sign": {
+      "emissive": { "region": "primary", "strength": 0.4 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.36, 0], "color": "#e7c795", "radius": 1.02, "intensity": 0.3 }
+      ]
+    },
+    "prop_sim_env_bakers_sign": {
+      "emissive": { "region": "skin", "strength": 0.5 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.38, 0], "color": "#ffe0a0", "radius": 0.65, "intensity": 0.3 }
+      ]
+    },
+    "prop_sim_env_blossom_sign": {
+      "emissive": { "region": "skin", "strength": 0.5 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.36, 0], "color": "#f4bd58", "radius": 0.42, "intensity": 0.3 }
+      ]
+    },
+    "prop_sim_env_preserve_sign": {
+      "emissive": { "region": "skin", "strength": 0.5 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.32, 0], "color": "#f6dda9", "radius": 0.45, "intensity": 0.3 }
+      ]
+    },
+    "prop_sim_env_lantern_roof": {
+      "emissive": { "region": "eye", "strength": 0.6 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.37, 0], "color": "#ffe2a8", "radius": 1.16, "intensity": 0.35 }
+      ]
+    },
+    "prop_vending_machine": {
+      "emissive": { "region": "skin", "strength": 0.7 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.08, 1.12, 0.28], "color": "#c9c4b8", "radius": 0.74, "intensity": 0.4 },
+        { "kind": "floor", "offset": [-0.08, 0.02, 0.7], "color": "#c9c4b8", "radius": 1.2, "intensity": 0.25 }
+      ]
+    }
+  }
+}

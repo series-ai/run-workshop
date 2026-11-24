@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "pack": "monsters",
+  "gain": { "halo": 1.4, "emissive": 1.1 },
+  "props": {
+    "prop_monsters_env_rift_brazier_tall": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.17, 0], "color": "#f2642a", "radius": 1.3, "intensity": 0.55 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#f2642a", "radius": 2.4, "intensity": 0.35 }
+      ]
+    },
+    "prop_monsters_env_rift_brazier_low": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.63, 0], "color": "#f2642a", "radius": 1.1, "intensity": 0.5 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#f2642a", "radius": 2, "intensity": 0.35 }
+      ]
+    },
+    "prop_skull_brazier": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.02, 1.17, 0.01], "color": "#f2642a", "radius": 0.51, "intensity": 0.55 },
+        { "kind": "floor", "offset": [-0.02, 0.02, 0.01], "color": "#f2642a", "radius": 1.6, "intensity": 0.32 }
+      ]
+    },
+    "prop_shrine_tusk_lamp": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.04, 0], "color": "#f2642a", "radius": 0.58, "intensity": 0.55 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#f2642a", "radius": 1.5, "intensity": 0.32 }
+      ]
+    },
+    "prop_mine_lamp_post": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0.3, 1.31, 0], "color": "#ffad67", "radius": 0.43, "intensity": 0.55 },
+        { "kind": "floor", "offset": [0.3, 0.02, 0], "color": "#ffad67", "radius": 1.6, "intensity": 0.32 }
+      ]
+    },
+    "prop_pit_lamp_bench": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.46, 1.07, 0], "color": "#f2642a", "radius": 0.43, "intensity": 0.55 },
+        { "kind": "floor", "offset": [-0.46, 0.02, 0], "color": "#f2642a", "radius": 1.4, "intensity": 0.32 }
+      ]
+    },
+    "prop_monsters_env_beacon": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 2.8, 0], "color": "#f2642a", "radius": 0.69, "intensity": 0.6 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#f2642a", "radius": 2.4, "intensity": 0.32 }
+      ]
+    },
+    "prop_monsters_env_hall_chandelier": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.14, 0], "color": "#ffb35c", "radius": 1.4, "intensity": 0.45 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#ffb35c", "radius": 2.6, "intensity": 0.35 }
+      ]
+    },
+    "prop_lava_vent": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.72, 0], "color": "#f2642a", "radius": 0.76, "intensity": 0.55 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#f2642a", "radius": 1.6, "intensity": 0.32 }
+      ]
+    },
+    "prop_lava_pool_tile": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "floor", "offset": [0, 0.07, 0], "color": "#f2642a", "radius": 1.5, "intensity": 0.3 }
+      ]
+    },
+    "prop_lava_shore_tile": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "floor", "offset": [0, 0.07, 0], "color": "#f2642a", "radius": 1.3, "intensity": 0.25 }
+      ]
+    },
+    "prop_monsters_env_rift_wall_lavafall": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0.05, 3.12, 0.58], "color": "#ff7a2c", "radius": 2.4, "intensity": 0.45 },
+        { "kind": "floor", "offset": [0.05, 0.02, 1.6], "color": "#ff7a2c", "radius": 2.8, "intensity": 0.4 }
+      ]
+    },
+    "prop_monsters_env_machine_lava_duct": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.65, 0], "color": "#f2642a", "radius": 1.6, "intensity": 0.35 }
+      ]
+    },
+    "prop_monsters_env_abyss_pool": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "floor", "offset": [0.61, 0.11, 0], "color": "#ff7a2c", "radius": 3, "intensity": 0.35 }
+      ]
+    },
+    "prop_monsters_env_pouring_run": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.05, 0.45, 0], "color": "#ffbd59", "radius": 1.2, "intensity": 0.4 },
+        { "kind": "floor", "offset": [-0.05, 0.02, 0], "color": "#ffbd59", "radius": 1.6, "intensity": 0.32 }
+      ]
+    },
+    "prop_monsters_env_forge_flue": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.7, 0.88], "color": "#f2642a", "radius": 0.6, "intensity": 0.5 },
+        { "kind": "floor", "offset": [0, 0.02, 1.3], "color": "#f2642a", "radius": 1.6, "intensity": 0.32 }
+      ]
+    },
+    "prop_monsters_env_forge_bellows_furnace": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [1.32, 0.57, 1.17], "color": "#ffa040", "radius": 0.68, "intensity": 0.45 },
+        { "kind": "glow", "offset": [0.41, 7.46, -0.1], "color": "#ffa040", "radius": 0.75, "intensity": 0.45 }
+      ]
+    },
+    "prop_monsters_env_kiln_firewall": {
+      "emissive": { "region": "accent", "strength": 0.8 },
+      "halos": []
+    },
+    "prop_monsters_env_kiln_grating": {
+      "emissive": { "region": "accent", "strength": 0.8 },
+      "halos": [
+        { "kind": "floor", "offset": [0, 0.13, 0], "color": "#ff803a", "radius": 1.2, "intensity": 0.2 }
+      ]
+    },
+    "prop_monsters_env_vault_rune_wall": {
+      "emissive": { "region": "eye", "strength": 0.7 },
+      "halos": [
+        { "kind": "glow", "offset": [0.02, 2.74, 0], "color": "#ff8a3a", "radius": 1.6, "intensity": 0.25 }
+      ]
+    },
+    "prop_monsters_env_vault_rune_floor": {
+      "emissive": { "region": "eye", "strength": 0.7 },
+      "halos": [
+        { "kind": "floor", "offset": [0, 0.19, 0], "color": "#ff8a3a", "radius": 1.9, "intensity": 0.25 }
+      ]
+    },
+    "prop_monsters_env_vault_rune_door": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.12, 3.4, 0.76], "color": "#ff8a3a", "radius": 1.6, "intensity": 0.35 }
+      ]
+    },
+    "prop_monsters_env_crystal_cluster_large": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.01, 1.27, 0.01], "color": "#86e8ff", "radius": 1.6, "intensity": 0.4 },
+        { "kind": "floor", "offset": [-0.01, 0.02, 0.01], "color": "#86e8ff", "radius": 2.2, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_crystal_cluster_small": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.62, 0], "color": "#86e8ff", "radius": 0.9, "intensity": 0.4 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#86e8ff", "radius": 1.4, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_crystal_spire": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.82, 0], "color": "#86e8ff", "radius": 1.6, "intensity": 0.4 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#86e8ff", "radius": 2.2, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_crystal_floor": {
+      "emissive": { "region": "eye", "strength": 0.7 },
+      "halos": [
+        { "kind": "floor", "offset": [0, 0.56, -0.07], "color": "#86e8ff", "radius": 1.6, "intensity": 0.2 }
+      ]
+    },
+    "prop_quarry_crystal_seam": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.74, -0.01], "color": "#f2642a", "radius": 1.11, "intensity": 0.45 },
+        { "kind": "floor", "offset": [0, 0.02, -0.01], "color": "#f2642a", "radius": 1.4, "intensity": 0.32 }
+      ]
+    },
+    "prop_monsters_env_catacomb_fungus_glow": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.02, 0.74, -0.04], "color": "#9dffb0", "radius": 1.1, "intensity": 0.4 },
+        { "kind": "floor", "offset": [-0.02, 0.02, -0.04], "color": "#9dffb0", "radius": 1.6, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_glow_pool_crystal": {
+      "emissive": { "region": "eye", "strength": 0.45 },
+      "halos": [
+        { "kind": "floor", "offset": [0.01, 0.03, -0.03], "color": "#aef4ff", "radius": 1.17, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_glow_pool_ember": {
+      "emissive": { "region": "eye", "strength": 0.45 },
+      "halos": [
+        { "kind": "floor", "offset": [-0.01, 0.03, 0.01], "color": "#ffb35c", "radius": 1.28, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_glow_card_crystal": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "wall", "offset": [-0.02, 1.25, 0.06], "color": "#aef4ff", "radius": 1.01, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_glow_card_ember": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "wall", "offset": [-0.01, 1.49, 0.06], "color": "#ffb35c", "radius": 1.1, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_hall_colonnade_bay": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [1.3, 3.25, -0.85], "color": "#ff8a3a", "radius": 0.6, "intensity": 0.55 }
+      ]
+    }
+  }
+}
