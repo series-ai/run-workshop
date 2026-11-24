@@ -86,6 +86,7 @@
         {"id": "prop_sim_env_lane_straight", "position": [3, 0, 4]},
         {"id": "prop_sim_env_lane_loading", "position": [6, 0, 4]},
         {"id": "prop_sim_env_skyline_near", "position": [-1, 0, -8.6]},
+        {"id": "prop_sim_env_skyline_near", "position": [8.6, -1.0, 0], "rotationY": -1.570796327},
         {"id": "prop_sim_env_street_tree_round", "position": [-6, 0.128, -1]},
         {"id": "prop_fire_hydrant", "position": [5.6, 0.128, 2.6]}
       ],
@@ -224,7 +225,7 @@
         [5, 3.388, 1.5],
         [4.6, 3.388, 1.5]
       ],
-      "routeEndTargets": {"main": [2.2, 3.9, 4.8]},
+      "routeEndTargets": {"main": [3.4, 3.4, 6.5]},
       "view": [0.95, 0.9, 1]
     }
   ]

@@ -2340,11 +2340,11 @@
         "rotationY": -1.570796327
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_awning",
         "position": [
           -11.0,
           2.958,
-          -10.02
+          -9.79
         ]
       },
       {
@@ -2950,11 +2950,11 @@
         "rotationY": -1.570796327
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_ac",
         "position": [
           23.0,
           2.958,
-          -10.02
+          -9.79
         ]
       },
       {
@@ -4375,7 +4375,7 @@
       {
         "id": "prop_sim_env_skyline_near",
         "position": [
-          30.01,
+          28.61,
           -1.5,
           -7.985
         ],
@@ -4384,7 +4384,7 @@
       {
         "id": "prop_sim_env_skyline_near",
         "position": [
-          30.01,
+          28.61,
           -2.5,
           4.015
         ],
@@ -4393,11 +4393,74 @@
       {
         "id": "prop_sim_env_skyline_far",
         "position": [
-          34.985,
+          33.985,
           -3.0,
           -1.985
         ],
         "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -20.015,
+          -1.6,
+          16.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -8.015,
+          -0.8,
+          16.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          3.985,
+          -2.4,
+          16.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          15.985,
+          -1.2,
+          16.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_far",
+        "position": [
+          -6.015,
+          -3.0,
+          21.985
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -28.61,
+          -1.2,
+          -6.015
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -28.61,
+          -2.2,
+          5.985
+        ],
+        "rotationY": 1.570796327
       }
     ],
     "view": [
@@ -7657,6 +7720,69 @@
           15.56
         ],
         "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          20.61,
+          -1.8,
+          -11.985
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          20.61,
+          -0.8,
+          0.015
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          20.61,
+          -2.2,
+          12.015
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -12.015,
+          -1.2,
+          22.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -0.015,
+          -2.4,
+          22.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          11.985,
+          -0.6,
+          22.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_far",
+        "position": [
+          -0.015,
+          -3.0,
+          27.985
+        ],
+        "rotationY": 3.141592654
       }
     ],
     "view": [
@@ -8435,11 +8561,11 @@
         "rotationY": -1.570796327
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_awning",
         "position": [
           -11.0,
           5.916,
-          -2.02
+          -1.79
         ]
       },
       {
@@ -12347,7 +12473,7 @@
       {
         "id": "prop_sim_env_skyline_near",
         "position": [
-          18.01,
+          16.61,
           -1.5,
           6.015
         ],
@@ -12356,7 +12482,7 @@
       {
         "id": "prop_sim_env_skyline_near",
         "position": [
-          18.01,
+          16.61,
           -2.5,
           -5.985
         ],
@@ -12365,7 +12491,7 @@
       {
         "id": "prop_sim_env_skyline_far",
         "position": [
-          22.985,
+          21.985,
           -3.0,
           0.015
         ],
@@ -15032,11 +15158,11 @@
         "rotationY": -1.570796327
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_awning",
         "position": [
           -12.0,
           2.958,
-          -5.02
+          -4.79
         ]
       },
       {
@@ -15048,11 +15174,11 @@
         ]
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_awning",
         "position": [
           -8.0,
           2.958,
-          -5.02
+          -4.79
         ]
       },
       {
@@ -15240,11 +15366,11 @@
         "rotationY": -1.570796327
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_ac",
         "position": [
           -12.0,
           8.874,
-          -5.02
+          -4.79
         ]
       },
       {
@@ -15256,11 +15382,11 @@
         ]
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_ac",
         "position": [
           -8.0,
           8.874,
-          -5.02
+          -4.79
         ]
       },
       {
@@ -15923,11 +16049,11 @@
         "rotationY": 3.141592654
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_ac",
         "position": [
           -18.0,
           2.958,
-          -10.98
+          -11.21
         ],
         "rotationY": 3.141592654
       },
@@ -17388,9 +17514,9 @@
         "hideWithRoof": true
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_awning",
         "position": [
-          -5.02,
+          -4.79,
           5.916,
           16.0
         ],
@@ -19745,9 +19871,9 @@
       {
         "id": "prop_sim_env_brick_corner_lining",
         "position": [
-          -13.94,
+          -13.92,
           0.158,
-          -9.94
+          -9.92
         ]
       },
       {
@@ -19770,17 +19896,17 @@
       {
         "id": "prop_sim_env_brick_corner_lining",
         "position": [
-          -9.94,
+          -9.92,
           0.158,
-          12.06
+          12.08
         ]
       },
       {
         "id": "prop_sim_env_brick_corner_lining",
         "position": [
-          -9.94,
+          -9.92,
           0.158,
-          17.94
+          17.92
         ],
         "rotationY": 1.570796327
       },
@@ -19809,6 +19935,40 @@
           -8.0
         ],
         "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_blinds",
+        "position": [
+          6.1,
+          0.158,
+          -10.674
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_blinds",
+        "position": [
+          5.326,
+          0.158,
+          -10.1
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_blinds",
+        "position": [
+          10.674,
+          0.158,
+          -9.9
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_blinds",
+        "position": [
+          10.1,
+          0.158,
+          -10.674
+        ]
       },
       {
         "id": "prop_sim_env_office_chair",
@@ -19899,6 +20059,78 @@
           0.16,
           13.5
         ]
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -17.015,
+          -1.4,
+          21.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -5.015,
+          -2.4,
+          21.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          6.985,
+          -0.8,
+          21.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          18.985,
+          -1.8,
+          21.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_far",
+        "position": [
+          -6.015,
+          -3.0,
+          26.985
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          25.61,
+          -1.0,
+          -11.985
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          25.61,
+          -2.0,
+          0.015
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          25.61,
+          -1.5,
+          12.015
+        ],
+        "rotationY": -1.570796327
       }
     ],
     "view": [
@@ -22271,11 +22503,11 @@
         "hideWithRoof": true
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_ac",
         "position": [
           -18.0,
           2.958,
-          6.98
+          7.21
         ],
         "hideWithRoof": true
       },
@@ -24315,9 +24547,9 @@
         "rotationY": -1.570796327
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_awning",
         "position": [
-          26.98,
+          27.21,
           2.958,
           -24.0
         ],
@@ -24333,9 +24565,9 @@
         "rotationY": 1.570796327
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_ac",
         "position": [
-          26.98,
+          27.21,
           2.958,
           -20.0
         ],
@@ -24474,18 +24706,18 @@
         "rotationY": -1.570796327
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_ac",
         "position": [
-          26.98,
+          27.21,
           5.916,
           -24.0
         ],
         "rotationY": 1.570796327
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_awning",
         "position": [
-          26.98,
+          27.21,
           5.916,
           -22.0
         ],
@@ -24510,9 +24742,9 @@
         "rotationY": 1.570796327
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_awning",
         "position": [
-          26.98,
+          27.21,
           5.916,
           -16.0
         ],
@@ -27968,7 +28200,7 @@
       {
         "id": "prop_sim_env_skyline_near",
         "position": [
-          31.01,
+          29.61,
           -1.5,
           4.015
         ],
@@ -27977,7 +28209,7 @@
       {
         "id": "prop_sim_env_skyline_near",
         "position": [
-          31.01,
+          29.61,
           -2.5,
           -7.985
         ],
@@ -27986,7 +28218,7 @@
       {
         "id": "prop_sim_env_skyline_near",
         "position": [
-          31.01,
+          29.61,
           -1.0,
           -19.985
         ],
@@ -27995,11 +28227,56 @@
       {
         "id": "prop_sim_env_skyline_far",
         "position": [
-          36.485,
+          34.985,
           -3.0,
           -5.985
         ],
         "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -20.015,
+          -1.0,
+          29.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -8.015,
+          -2.2,
+          29.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          3.985,
+          -0.6,
+          29.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          15.985,
+          -1.8,
+          29.61
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_far",
+        "position": [
+          -4.015,
+          -3.0,
+          34.985
+        ],
+        "rotationY": 3.141592654
       }
     ],
     "route": [
@@ -30946,11 +31223,11 @@
         "rotationY": 3.141592654
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_ac",
         "position": [
           -17.5,
           2.958,
-          15.92
+          15.69
         ],
         "hideWithRoof": true,
         "rotationY": 3.141592654
@@ -30966,11 +31243,11 @@
         "rotationY": 3.141592654
       },
       {
-        "id": "prop_sim_env_brick_upper",
+        "id": "prop_sim_env_brick_upper_awning",
         "position": [
           -21.5,
           2.958,
-          15.92
+          15.69
         ],
         "hideWithRoof": true,
         "rotationY": 3.141592654

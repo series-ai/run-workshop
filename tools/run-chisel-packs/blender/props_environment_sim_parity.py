@@ -20,11 +20,15 @@ join at X = +/-1. The end pier closes a run at X = +1 of the last bay.
 Shop icon bracket. A wall arm with a shelf. The wall is at Z = 0. The shelf top is 0.42 m
 above the base and runs 0.04..1.0 m out from the wall. Stand a shop icon on it 0.55 m out.
 
+Brick storey variants. They have the axes and joins of prop_sim_env_brick_upper. Swap them in
+for street bays of a brick building.
+
 Room linings. The room is at +Z and the lining face is at Z = 0. The rear lining lines the
 room face of a brick service storey (prop_sim_env_brick_rear). Its window reveal is at
 X = -0.55..-0.05 and Y = 1.042..2.042 above the floor. The corner lining lines a brick
 corner storey (prop_sim_env_brick_corner_upper) in the same axes as that storey. Its faces
-are at X = -0.8 and Z = -0.8. Put a lining at the floor height, 0.158 m above the storey base.
+are at X = -0.76 and Z = -0.76, 0.04 m in front of the brick. Put a lining at the floor height,
+0.158 m above the storey base.
 """
 
 from math import cos, pi, sin
@@ -33,6 +37,7 @@ from mathutils import Matrix
 from polykit import V, X, Y, Z
 from props_environment_sim_civic_life import LINE, _box, _garment, _post, _rod, _shirt, _wire
 from props_environment_sim_streets import car, prop_sim_env_hatchback, tire
+from props_environment_sim_towers import _brick_upper
 
 
 # ---- Hatchback liveries ----------------------------------------------------------------------
@@ -415,10 +420,11 @@ def prop_sim_env_rear_lining(p):
 
 def prop_sim_env_brick_corner_lining(p):
     # Lines both room faces of a brick corner storey. Each arm has a window reveal and a radiator.
-    # Arm X lies along X at Z = -0.8 and arm Z lies along Z at X = -0.8. The windows of the corner
-    # storey are at X = -0.22..0.42 and Z = -0.42..0.22.
-    arms = ((Matrix.Translation((0.1, 0, -0.8)), (-0.32, 0.32)),
-            (Matrix.Translation((-0.8, 0, 0.1)) @ Matrix.Rotation(pi / 2, 4, 'Y'), (-0.12, 0.52)))
+    # The brick faces are at X = -0.8 and Z = -0.8. The plaster stands 0.04 m proud of them, so arm X
+    # lies along X at Z = -0.76 and arm Z lies along Z at X = -0.76. The windows of the corner storey
+    # are at X = -0.22..0.42 and Z = -0.42..0.22.
+    arms = ((Matrix.Translation((0.1, 0, -0.76)), (-0.32, 0.32)),
+            (Matrix.Translation((-0.76, 0, 0.1)) @ Matrix.Rotation(pi / 2, 4, 'Y'), (-0.12, 0.52)))
     for matrix, (ox0, ox1) in arms:
         with p.placed(matrix):
             _lined_bay(p, -0.9, 0.9, ox0, ox1, 0.792, 2.192, 0.08)
@@ -468,6 +474,52 @@ def prop_sim_env_poster_cases(p):
         _box(p, x - 0.16, x + 0.16, 1.385, 1.39, 0.22, 0.3, 'eye', ao=0.3, cap_end=False)
 
 
+# ---- Brick storey variants with street dressing --------------------------------------------
+
+def _awning(p, c, stripes=('accent', 'skin')):
+    """A striped canvas awning over the window at X = c of a brick storey. The wall face is at Z = 0.1."""
+    top, low, out = 2.52, 2.16, 0.74
+    run = V(0, low - top, out - 0.1)
+    length = run.length
+    run = run.normalized()
+    normal = V(0, out - 0.1, top - low).normalized()
+    for i in range(4):
+        x = c - 0.3 + 0.2 * i
+        p.plate(V(x, (top + low) / 2, (0.1 + out) / 2), normal, run, 0.2, length, 0.02, stripes[i % 2],
+                shrink=1.0, back=True, ao=0.04)
+    _box(p, c - 0.4, c + 0.4, low - 0.12, low, out - 0.01, out + 0.01, stripes[0], ao=-0.02)
+    for side in (-1, 1):
+        x = c + side * 0.4
+        for face in (1, -1):
+            p.face([p.vert(V(x, top, 0.1)), p.vert(V(x, low, out)), p.vert(V(x, low - 0.12, out)),
+                    p.vert(V(x, low - 0.12, 0.1))], stripes[0], toward=V(face, 0, 0), ao=-0.06)
+
+
+def _window_ac(p, c):
+    """A window air conditioner in the lower sash at X = c, on two brackets."""
+    p.box((c, 1.2, 0.28), (0.5, 0.34, 0.4), 'skin', ao=0.02)
+    p.plate(V(c, 1.2, 0.48), Z, Y, 0.42, 0.26, 0.008, 'metal', shrink=0.92, ao=-0.06)
+    for x in (c - 0.18, c + 0.18):
+        _rod(p, (x, 0.98, 0.1), (x, 1.03, 0.42), 0.015, 4, 'metal')
+
+
+def prop_sim_env_brick_upper_awning(p):
+    # A brick apartment storey with a striped awning over each window and a window box.
+    _brick_upper(p, -1, 1)
+    for c in (-0.5, 0.5):
+        _awning(p, c)
+    p.box((0.5, 1.02, 0.2), (0.62, 0.14, 0.18), 'secondary')
+    for x in (0.32, 0.5, 0.68):
+        p.box((x, 1.17, 0.2), (0.16, 0.16, 0.14), 'hair', corner=0.04)
+
+
+def prop_sim_env_brick_upper_ac(p):
+    # A brick apartment storey with a window air conditioner and an awning over the other window.
+    _brick_upper(p, -1, 1)
+    _window_ac(p, -0.5)
+    _awning(p, 0.5)
+
+
 ENVIRONMENT_PROPS = [
     (prop_sim_env_hatchback_cherry, 'Cherry Hatchback'),
     (prop_sim_env_hatchback_mustard, 'Mustard Hatchback with Roof Box'),
@@ -491,4 +543,6 @@ ENVIRONMENT_PROPS = [
     (prop_sim_env_office_chair, 'Office Task Chair'),
     (prop_sim_env_office_cooler, 'Water Cooler and Fig'),
     (prop_sim_env_poster_cases, 'Lit Poster Cases'),
+    (prop_sim_env_brick_upper_awning, 'Brick Storey with Awnings'),
+    (prop_sim_env_brick_upper_ac, 'Brick Storey with Window AC'),
 ]

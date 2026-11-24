@@ -4413,6 +4413,24 @@
             "accent": "#2f5fa8",
             "secondary": "#2b3033",
             "eye": "#fff1c2"
+          },
+          "prop_sim_env_brick_upper_awning": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#3d3a3c",
+            "eye": "#4f7383",
+            "metal": "#5f6e73",
+            "accent": "#c8382e",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_brick_upper_ac": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#3d3a3c",
+            "eye": "#4f7383",
+            "metal": "#5f6e73",
+            "accent": "#2f7d74",
+            "hair": "#4f8a57"
           }
         }
       },
