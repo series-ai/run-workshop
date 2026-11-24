@@ -5585,14 +5585,18 @@
             "secondary": "#2f2925",
             "accent": "#e2b13c",
             "metal": "#9a7430",
-            "eye": "#d23a52"
+            "eye": "#d23a52",
+            "hair": "#2fa37a",
+            "skin": "#4a78d0"
           },
           "prop_monsters_env_treasure_pile": {
             "primary": "#5c402c",
             "secondary": "#2f2925",
             "accent": "#e2b13c",
             "metal": "#9a7430",
-            "eye": "#d23a52"
+            "eye": "#d23a52",
+            "hair": "#2fa37a",
+            "skin": "#4a78d0"
           },
           "prop_monsters_env_treasure_chest_open": {
             "primary": "#5c402c",
@@ -5607,6 +5611,174 @@
             "accent": "#e2b13c",
             "metal": "#9a7430",
             "eye": "#d23a52"
+          },
+          "prop_monsters_env_cavern_roof_mound": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_cavern_roof_drip": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_cavern_roof_knoll": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_cavern_roof_rim": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_cavern_roof_corner": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_rift_rim_low": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_rift_rim_low_cove": {
+            "skin": "#7a776f",
+            "hair": "#474d57",
+            "primary": "#5b4b40",
+            "secondary": "#2f2c2e",
+            "accent": "#cdbd94",
+            "metal": "#5b626b",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_glow_pool_ember": {
+            "skin": "#5f5650",
+            "primary": "#8a5a3e",
+            "accent": "#d8813f",
+            "eye": "#ffb35c"
+          },
+          "prop_monsters_env_glow_card_ember": {
+            "skin": "#5f5650",
+            "primary": "#8a5a3e",
+            "accent": "#d8813f",
+            "eye": "#ffb35c"
+          },
+          "prop_monsters_env_glow_pool_crystal": {
+            "skin": "#4f4c62",
+            "primary": "#4f5a8a",
+            "accent": "#6fb6e0",
+            "eye": "#aef4ff"
+          },
+          "prop_monsters_env_glow_card_crystal": {
+            "skin": "#4f4c62",
+            "primary": "#4f5a8a",
+            "accent": "#6fb6e0",
+            "eye": "#aef4ff"
+          },
+          "prop_monsters_env_trap_portcullis": {
+            "skin": "#7f796e",
+            "hair": "#4f5560",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#ff8a3a"
+          },
+          "prop_monsters_env_trap_pressure_plate": {
+            "skin": "#7f796e",
+            "hair": "#4f5560",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#ff8a3a"
+          },
+          "prop_monsters_env_hall_pillar_carved": {
+            "skin": "#7f796e",
+            "hair": "#4f5560",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#ff8a3a"
+          },
+          "prop_monsters_env_hall_colonnade_bay": {
+            "skin": "#7f796e",
+            "hair": "#4f5560",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#ff8a3a"
+          },
+          "prop_monsters_env_hall_colossus": {
+            "skin": "#7f796e",
+            "hair": "#4f5560",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#ff8a3a"
+          },
+          "prop_monsters_env_catacomb_niche_wall": {
+            "skin": "#7f796e",
+            "hair": "#2f4a42",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#8dffb0"
+          },
+          "prop_monsters_env_catacomb_fungus_glow": {
+            "skin": "#4e5a52",
+            "hair": "#3f6a5a",
+            "primary": "#3d5a4c",
+            "accent": "#cfc6a6",
+            "eye": "#9dffb0"
+          },
+          "prop_monsters_env_catacomb_flooded_floor": {
+            "skin": "#7f796e",
+            "hair": "#2c4a58",
+            "primary": "#615a52",
+            "secondary": "#3a3634",
+            "accent": "#bdb091",
+            "metal": "#6a6e72",
+            "eye": "#7fe0c8"
+          },
+          "prop_monsters_env_hall_banner": {
+            "primary": "#7a2a2a",
+            "accent": "#d9b25a",
+            "metal": "#5a636c",
+            "eye": "#ff7a2c"
+          },
+          "prop_monsters_env_hall_chandelier": {
+            "accent": "#e6dcc0",
+            "metal": "#4c535b",
+            "eye": "#ffb35c"
           }
         }
       },

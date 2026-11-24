@@ -9,7 +9,7 @@ Bridge decks run along Z. Their walking surface is at 1.60 m.
 import math
 
 from mathutils import Matrix
-from polykit import V, Y
+from polykit import V, Y, Z
 from props_monsters_quarry import block, lamp, rail, rock, spike, strut
 
 
@@ -293,19 +293,31 @@ def sarcophagus(p):
     for y,h,w,d,region in ((.14,.10,1.30,2.44,'secondary'),(.24,.52,1.14,2.22,'skin'),
                             (.76,.17,1.34,2.48,'metal'),(.93,.16,1.11,2.16,'skin')):
         block(p,0,y+h/2,0,w,h,d,region,corner=.21)
-    # Carved panels break the long sides.
+    # Carved panels with ward roundels break the long sides.
     for s in (-1,1):
         for z in (-.56,.56):
             block(p,s*.575,.50,z,.03,.32,.84,'accent')
+            p.prism((s*.59,.50,z),(s*.62,.50,z),.12,.10,6,'secondary',up=Y)
+        block(p,0,.50,s*1.115,.70,.30,.03,'accent')
+    # The lid edge carries a carved border. A cracked corner shows the dark inside.
+    for s in (-1,1):
+        block(p,s*.53,1.05,0,.06,.06,2.00,'accent')
+    block(p,.40,.98,1.02,.34,.10,.32,'secondary',ao=-.30)
     # A knight effigy lies on the lid with a sword on its chest.
     p.tube([V(0,1.09,.94),V(0,1.16,.46),V(0,1.20,-.16),V(0,1.18,-.54)],
            [(.18,.05),(.22,.09),(.29,.13),(.27,.11)],6,'accent',up=Y,cap_start=True,cap_end=True)
     block(p,0,1.12,-.86,.46,.06,.32,'skin')
     p.lathe([(.07,0),(.13,.05),(.12,.18),(.04,.24)],6,'accent',center=(0,1.08,-.80),cap_start=True,cap_end=True)
+    block(p,0,1.33,-.80,.03,.06,.22,'accent')
     for s in (-1,1):
         block(p,s*.08,1.12,.98,.08,.10,.07,'accent')
+        block(p,s*.10,1.33,-.08,.09,.06,.14,'accent')
     block(p,0,1.34,.14,.07,.035,.96,'metal')
     block(p,0,1.35,-.32,.32,.04,.06,'metal')
+    # Grave candles burn at the foot.
+    for x,h in ((-.36,.20),(.30,.14)):
+        drum(p,x,.24,1.12,[(.05,0),(.05,h)],'accent',5)
+        p.tube([V(x,.24+h,1.12),V(x,.29+h,1.12)],[.035,.03],4,'eye',up=Z,cap_start=True,tip_end=V(x,.36+h,1.12))
 
 
 def gong(p):
@@ -340,9 +352,19 @@ def ossuary(p):
         block(p,x,1, .16,.15,2,.38,'skin')
     for y in (.12,.97,1.89):
         block(p,0,y,.19,2.38,.18,.48,'skin')
+    block(p,0,2.04,.16,2.20,.12,.40,'accent')
     for x in (-.55,.54):
         for y in (.22,1.08):
-            drum(p,x,y,.26,[(.19,0),(.27,.23),(.15,.43),(.18,.48)],'accent',6)
+            # A lidded funerary urn with a neck, two lugs and a band of incised ware.
+            p.lathe([(.12,0),(.20,.06),(.27,.24),(.13,.46),(.17,.56)],6,'accent',center=(x,y,.26),cap_start=True,
+                    cap_end=True,band_regions=['accent','primary','accent','accent'])
+            p.lathe([(.15,0),(.04,.10)],6,'primary',center=(x,y+.56,.26),cap_end=True)
+            for s in (-1,1):
+                block(p,x+s*.27,y+.40,.26,.06,.10,.05,'accent')
+    # Skulls fill the outer cells.
+    for x,y in ((-.92,1.22),(.90,.36)):
+        drum(p,x,y,.30,[(.08,0),(.12,.08),(.08,.18)],'accent',5)
+        block(p,x,y+.09,.41,.10,.04,.02,'secondary',ao=-.20)
 
 
 def seam_beacon(p):

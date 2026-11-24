@@ -158,7 +158,8 @@ def rift_wall(p, form):
                       'primary', 'skin', 'skin'])
     if form == 'drop':
         rock(p, -.84, 0, 1.02, .62, 1.10, .42, 11, 'skin', 6)
-        rock(p, 1.10, 3.06, .70, .44, .52, .34, 12, 'primary', 5)
+        # The ledge rock sits on the face where the face leans back, so the wall backs it.
+        rock(p, 1.10, 2.10, .80, .44, .52, .34, 12, 'primary', 5)
     elif form == 'buttress':
         # A shelf at mid height steps the face forward.
         rock(p, -.08, 2.64, .92, 1.20, .62, .52, 21, 'secondary', 6)
@@ -391,7 +392,7 @@ def trip_hammer(p):
 
 # ---- Lift and lights ----------------------------------------------------------------
 
-def sheave(p, x, y, z, radius, sides=8):
+def sheave(p, x, y, z, radius, sides=6):
     # A spoked pulley wheel that turns about X.
     with p.placed(Matrix.Translation(V(x, y, z)) @ Matrix.Rotation(-math.pi/2, 4, 'Z')):
         drum(p, 0, -.07, 0, [(radius, 0), (radius*.86, .035), (radius*.86, .105), (radius, .14)], 'metal', sides)
@@ -410,8 +411,10 @@ def lift_headframe(p):
     for y, inset in ((2.70, .84), (5.30, .66)):
         for s in (-1, 1):
             block(p, 0, y, s*1.30*inset, 2.80*inset, .16, .16, 'primary')
-    strut(p, (-1.40, .30, 1.30), (1.10, 2.62, 1.10), .05, 'primary')
-    strut(p, (1.12, 2.80, -1.10), (-.88, 5.20, -.86), .05, 'primary')
+    # Knee braces stiffen the crown and the girts.
+    for x in (-1, 1):
+        strut(p, (x*.70, height-1.30, 1.10*.56), (x*.30, height-.70, .70), .04, 'primary')
+        strut(p, (x*.70, height-1.30, -1.10*.56), (x*.30, height-.70, -.70), .04, 'primary')
     # The crown deck carries two sheaves in bearing blocks.
     block(p, 0, height-.62, 0, 1.70, .20, 1.70, 'primary')
     for x in (-.40, .40):
@@ -425,6 +428,10 @@ def lift_headframe(p):
         for z in (-.64, .64):
             block(p, x, 1.18, z, .08, 2.04, .08, 'metal')
     block(p, 0, 2.24, 0, 1.46, .12, 1.46, 'metal')
+    # A mesh gate closes the cage front.
+    for x in (-.22, .22):
+        strut(p, (x, .18, .66), (x, 2.18, .66), .016, 'metal')
+    strut(p, (-.64, 1.20, .66), (.64, 1.20, .66), .016, 'metal')
     # Hoist rope, counterweight rope and the back stay rope to the drum.
     strut(p, (0, 2.30, .36), (0, height-.50, .36), .03, 'metal')
     strut(p, (0, height+.30, -.36), (0, 4.10, -.36), .03, 'metal')
@@ -439,7 +446,21 @@ def lift_headframe(p):
     strut(p, (1.00, 1.10, -2.20), (1.30, 1.70, -2.20), .04, 'metal')
 
 
+def floor_glow(p, inner, outer, seed):
+    # Light from the fire stains the floor round the foot. Bands fade from orange to dark.
+    rng = random.Random(seed)
+    n = 9
+    shape = [rng.uniform(.86, 1.0) for _ in range(n)]
+    rings = [[p.vert(V(math.cos(i*math.tau/n)*r*shape[i], y, math.sin(i*math.tau/n)*r*shape[i])) for i in range(n)]
+             for r, y in ((inner, .012), (inner+(outer-inner)*.45, .008), (outer, 0))]
+    for k, ao in ((0, -.14), (1, -.36)):
+        for i in range(n):
+            j = (i+1) % n
+            p.face((rings[k][i], rings[k+1][i], rings[k+1][j], rings[k][j]), 'eye', ao=ao, toward=Y)
+
+
 def brazier(p, tall):
+    floor_glow(p, .56 if tall else .58, 1.30, 451 if tall else 452)
     if tall:
         for i in range(3):
             a = i*math.tau/3

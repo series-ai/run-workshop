@@ -20,6 +20,7 @@ centres it on X and Z. The notes below give the native frame before that move.
 import math
 import random
 
+from mathutils import Matrix
 from polykit import V, X, Y, Z
 from props_environment_monsters import drum, section
 from props_environment_monsters_chasm import WALL_END, axle, ember
@@ -127,6 +128,22 @@ def wall_lavafall(p):
     p.tube(path, [(.46, .10), (.50, .12), (.44, .14), (.40, .16), (.42, .16), (.50, .14), (.56, .10)],
            6, 'eye', up=Z, cap_start=True, cap_end=True)
     drum(p, 0, 0, 2.20, [(1.30, 0), (1.22, .09)], 'eye', 9)
+    # The glow pool spreads on the floor and the light washes the rock beside the fall.
+    glow = [[V(math.cos(i*math.tau/9)*r, y, 2.20+math.sin(i*math.tau/9)*r*.88) for i in range(9)]
+            for r, y in ((1.30, .02), (1.42, .015), (1.55, 0))]
+    ids = [[p.vert(q) for q in row] for row in glow]
+    for k, ao in ((0, -.10), (1, -.32)):
+        for i in range(9):
+            j = (i+1) % 9
+            p.face((ids[k][i], ids[k+1][i], ids[k+1][j], ids[k][j]), 'eye', ao=ao, toward=Y)
+    for s in (-1, 1):
+        wash = [V(s*.50, 4.6, .62), V(s*1.05, 4.0, .70), V(s*1.20, 2.2, 1.10), V(s*.60, 1.2, 1.46)]
+        mid = [V(s*.46, 3.2, .98), V(s*.52, 2.0, 1.26)]
+        a = [p.vert(q) for q in wash]
+        m = [p.vert(q) for q in mid]
+        p.face((a[0], a[1], m[0]), 'eye', ao=-.36, toward=V(0, 0, 1))
+        p.face((a[1], a[2], m[1], m[0]), 'eye', ao=-.42, toward=V(0, 0, 1))
+        p.face((a[2], a[3], m[1]), 'eye', ao=-.38, toward=V(0, 0, 1))
     for x, z, size, seed in ((-1.20, 2.6, .36, 142), (1.24, 2.2, .44, 143), (.40, 3.34, .30, 144)):
         rock(p, x, 0, z, size, size*1.1, size*.8, seed, 'secondary', 5)
     for s in (-1, 1):
@@ -260,20 +277,47 @@ def rune_band(p, x0, x1, y, z, seed):
         x += w+rng.uniform(.10, .18)
 
 
+def rune_face(p, seed):
+    # One carved face toward +Z: two arched niches with relief wardens, a glyph frieze in a dark
+    # channel and a glowing ward disc between the niches.
+    for x in (-.92, .92):
+        section(p, [(x-.62, .62), (x+.62, .62), (x+.62, 2.50), (x, 3.02), (x-.62, 2.50)], .21, .25, 'hair', -.10)
+        block(p, x, .58, .26, 1.34, .10, .12, 'accent')
+        # A hooded warden in low relief holds a staff.
+        section(p, [(x-.30, .66), (x+.30, .66), (x+.22, 1.70), (x+.28, 2.06), (x+.12, 2.40), (x, 2.56),
+                    (x-.12, 2.40), (x-.28, 2.06), (x-.22, 1.70)], .25, .31, 'skin', .04)
+        block(p, x, 2.22, .31, .16, .04, .03, 'eye')
+    # The frieze: a dark channel with glowing glyph insets.
+    block(p, 0, 3.36, .22, 3.40, .34, .06, 'hair', ao=-.12)
+    rng = random.Random(seed)
+    x = -1.52
+    while x < 1.40:
+        # Each glyph is a stroke and a cross bar set flush in the channel.
+        w = rng.choice((.12, .18, .24))
+        h = rng.choice((.20, .16, .24))
+        y = 3.36+rng.uniform(-.03, .03)
+        for x0, x1, y0, y1 in ((x+w*.35, x+w*.65, y-h/2, y+h/2), (x, x+w, y+h*rng.choice((-.3, .1, .3))-.025,
+                                                                   y+h*rng.choice((-.3, .1, .3))+.025)):
+            quad = [p.vert(V(x0, y0, .253)), p.vert(V(x1, y0, .253)), p.vert(V(x1, y1, .253)), p.vert(V(x0, y1, .253))]
+            p.face(quad, 'eye', ao=.10, toward=Z)
+        x += w+rng.uniform(.12, .20)
+    for y in (3.14, 3.58):
+        block(p, 0, y, .25, 3.44, .06, .07, 'accent')
+    p.prism((0, 2.10, .25), (0, 2.10, .31), .34, .30, 8, 'accent', up=Y)
+    p.prism((0, 2.10, .31), (0, 2.10, .34), .15, .12, 6, 'eye', up=Y)
+
+
 def rune_wall(p):
+    # Both faces are carved, so the wall can close a room from either side.
     block(p, 0, .20, 0, 4.0, .40, .70, 'secondary')
-    block(p, 0, 2.15, 0, 3.84, 3.70, .50, 'skin')
+    block(p, 0, 2.15, 0, 3.84, 3.70, .44, 'skin')
     block(p, 0, 4.10, 0, 4.0, .20, .66, 'secondary')
+    block(p, 0, 3.86, 0, 3.92, .12, .56, 'accent')
     for s in (-1, 1):
-        block(p, s*1.80, 2.15, .04, .40, 3.70, .58, 'secondary', corner=.06)
-    # Two carved courses frame the glowing script.
-    for y in (1.62, 2.66):
-        block(p, 0, y, .27, 3.20, .10, .06, 'accent')
-    section(p, [(-1.48, 1.76), (1.48, 1.76), (1.48, 2.52), (-1.48, 2.52)], .25, .27, 'secondary')
-    rune_band(p, -1.40, 1.40, 2.14, .29, 181)
-    # A carved ward disc above the script.
-    p.prism((0, 3.32, .25), (0, 3.32, .31), .40, .36, 8, 'accent', up=Y)
-    p.prism((0, 3.32, .31), (0, 3.32, .33), .16, .14, 6, 'eye', up=Y)
+        block(p, s*1.80, 2.15, 0, .40, 3.70, .58, 'secondary', corner=.06)
+    rune_face(p, 181)
+    with p.placed(Matrix.Rotation(math.pi, 4, 'Y')):
+        rune_face(p, 182)
 
 
 def rune_door(p):
@@ -476,31 +520,76 @@ def duct(p):
 
 # ---- Crystal cavern --------------------------------------------------------------
 
-def crystal(p, x, z, r, h, lean, turn, base=0.0):
+def crystal(p, x, z, r, h, lean, turn, base=0.0, sides=6):
+    # A faceted crystal: a hexagonal shaft and a pointed termination. The lower facets glow from
+    # inside. The other facets alternate between violet and pale lilac.
     dx, dz = math.cos(turn)*lean, math.sin(turn)*lean
-    p.tube([V(x, base, z), V(x+dx*.55, base+h*.58, z+dz*.55), V(x+dx*.78, base+h*.80, z+dz*.78)],
-           [r, r*1.04, r*.92], 6, 'eye', up=Z, cap_start=True, tip_end=V(x+dx, base+h, z+dz),
-           band_regions=['hair', 'eye'])
+    axis = V(dx, h, dz).normalized()
+    side = axis.cross(Y if abs(axis.y) < .99 else X).normalized() if abs(axis.y) < .99 else X
+    if side.length < .5:
+        side = X
+    side = (side - axis*side.dot(axis)).normalized()
+    other = axis.cross(side)
+    phase = turn*.7
+    def ring(c, rad):
+        return [p.vert(c + (side*math.cos(phase+i*math.tau/sides) + other*math.sin(phase+i*math.tau/sides))*rad)
+                for i in range(sides)]
+    foot = V(x, base, z)
+    glow = foot + V(dx, h, dz)*.22
+    shoulder = foot + V(dx, h, dz)*.72
+    a = ring(foot, r)
+    b = ring(glow, r*1.04)
+    c = ring(shoulder, r*.94)
+    tip = p.vert(foot + V(dx, h, dz))
+    centre = foot + V(dx, h, dz)*.5
+    for i in range(sides):
+        j = (i+1) % sides
+        p.face((a[i], a[j], b[j], b[i]), 'eye', ao=.06, away_from=centre)
+        p.face((b[i], b[j], c[j], c[i]), 'hair' if i % 2 else 'accent', ao=-.04 if i % 3 else .04, away_from=centre)
+        p.face((c[i], c[j], tip), 'accent' if i % 2 else 'eye', ao=.10 if i % 2 else -.02, away_from=centre)
+    p.face(a, 'hair', away_from=centre)
+
+
+def crystal_pool(p, radius, seed):
+    # A glowing ring on the rock round the cluster foot.
+    rng = random.Random(seed)
+    n = 9
+    shape = [rng.uniform(.84, 1.0) for _ in range(n)]
+    rings = []
+    for k, (s, y) in enumerate(((.55, .03), (.80, .02), (1.0, 0))):
+        rings.append([p.vert(V(math.cos(i*math.tau/n)*radius*s*shape[i], y, math.sin(i*math.tau/n)*radius*s*shape[i]))
+                      for i in range(n)])
+    for k, (region, ao) in enumerate((('eye', -.02), ('hair', -.06))):
+        for i in range(n):
+            j = (i+1) % n
+            p.face((rings[k][i], rings[k+1][i], rings[k+1][j], rings[k][j]), region, ao=ao, toward=Y)
 
 
 def crystals(p, form):
     rng = random.Random({'large': 221, 'small': 222, 'spire': 223}[form])
     if form == 'spire':
+        crystal_pool(p, 1.30, 227)
         rock(p, 0, 0, 0, .86, .36, .70, 224, 'secondary', 6)
         crystal(p, 0, 0, .34, 3.60, .18, .4)
-        parts = ((.52, .22, .16, 1.40), (-.40, -.30, .14, 1.10), (-.20, .46, .12, .80))
+        crystal(p, .10, .06, .20, 2.30, -.30, 1.4)
+        parts = ((.52, .22, .16, 1.40), (-.40, -.30, .14, 1.10), (-.20, .46, .12, .80), (.36, -.40, .10, .62),
+                 (-.56, .10, .09, .50))
     elif form == 'large':
+        crystal_pool(p, 1.70, 228)
         rock(p, 0, 0, 0, 1.10, .40, .90, 225, 'secondary', 6)
-        crystal(p, 0, 0, .28, 2.50, .14, 1.2)
-        parts = ((.56, .20, .20, 1.70), (-.50, .30, .19, 1.50), (.30, -.50, .16, 1.20),
-                 (-.30, -.46, .16, 1.10), (.80, -.20, .12, .80), (-.84, -.12, .12, .70), (.04, .70, .13, .90))
+        crystal(p, 0, 0, .30, 2.50, .14, 1.2)
+        crystal(p, -.14, .10, .20, 1.86, -.40, 2.6)
+        parts = ((.56, .20, .20, 1.70), (-.50, .30, .19, 1.30), (.30, -.50, .16, 1.04),
+                 (-.30, -.46, .16, .86), (.80, -.20, .12, .66), (-.84, -.12, .12, .52), (.04, .70, .13, .92),
+                 (.62, .56, .09, .44), (-.62, .62, .08, .36))
     else:
+        crystal_pool(p, .80, 229)
         rock(p, 0, 0, 0, .56, .24, .46, 226, 'secondary', 5)
         crystal(p, 0, 0, .16, 1.20, .10, 2.2)
-        parts = ((.30, .12, .11, .76), (-.28, .14, .10, .64), (.06, -.30, .09, .54))
+        parts = ((.30, .12, .11, .76), (-.28, .14, .10, .54), (.06, -.30, .09, .42), (-.12, .32, .07, .30))
     for x, z, r, h in parts:
         turn = math.atan2(z, x)
-        crystal(p, x, z, r, h, h*rng.uniform(.18, .30), turn+rng.uniform(-.3, .3))
+        crystal(p, x, z, r, h, h*rng.uniform(.22, .36), turn+rng.uniform(-.3, .3))
 
 
 def crystal_floor(p):
@@ -525,30 +614,81 @@ def crystal_floor(p):
 
 # ---- Treasure room ---------------------------------------------------------------
 
+def heap(p, radius, height, seed, sides=10):
+    # An irregular heap of coins. Uneven rings and stepped bands read as loose metal, not a dome.
+    rng = random.Random(seed)
+    shape = [rng.uniform(.84, 1.06) for _ in range(sides)]
+    rings = []
+    for k, (s, y) in enumerate(((1.0, 0), (.86, .24), (.62, .56), (.34, .84))):
+        rings.append([V(math.cos(i*math.tau/sides)*radius*s*shape[i]*(1+rng.uniform(-.06, .06)),
+                        height*y+rng.uniform(-.03, .05)*k,
+                        math.sin(i*math.tau/sides)*radius*s*shape[(i+2) % sides]*.82) for i in range(sides)])
+    p.loft(rings, 'accent', band_regions=['metal', 'accent', 'accent'], band_ao=[-.02, .04, .10], cap_start=True,
+           tip_end=V(.06, height, .02))
+    return rings
+
+
+def coin(p, x, y, z, tilt, turn, r=.11):
+    up = V(math.sin(tilt)*math.cos(turn), math.cos(tilt), math.sin(tilt)*math.sin(turn))
+    right = up.cross(Z if abs(up.z) < .9 else X).normalized()
+    p.prism((x, y, z), (x+up.x*.025, y+up.y*.025, z+up.z*.025), r, r, 6, 'accent', up=right)
+
+
+def coin_stack(p, x, y, z, count, r=.13):
+    profile = []
+    for k in range(count):
+        rr = r*(1.0 if k % 2 else .93)
+        profile += [(rr, y+k*.05), (rr, y+k*.05+.045)]
+    p.lathe(profile[:2*count], 6, 'accent', center=(x, 0, z), cap_start=True, cap_end=True,
+            band_regions=['accent' if k % 2 == 0 else 'metal' for k in range(2*count-1)])
+
+
+def gem(p, x, y, z, r, region):
+    p.lathe([(r, 0)], 4, region, center=(x, y, z), tip_start=V(x, y-r*.9, z), tip_end=V(x, y+r*1.2, z))
+
+
+def goblet(p, x, y, z, lean=0.0):
+    with p.placed(Matrix.Translation(V(x, y, z)) @ Matrix.Rotation(lean, 4, 'Z')):
+        p.lathe([(.10, 0), (.03, .04), (.03, .16), (.12, .24), (.11, .34)], 6, 'metal', cap_start=True,
+                band_regions=['metal', 'metal', 'accent', 'accent'])
+        gem(p, .03, .27, .11, .035, 'eye')
+
+
 def hoard(p, big):
     if big:
-        p.lathe([(1.60, 0), (1.44, .26), (1.00, .62), (.50, .90), (.10, 1.02)], 9, 'accent', cap_start=True,
-                cap_end=True, scale_z=.80)
-        coins = ((.90, .40, 3), (-1.04, -.10, 2), (.30, -.90, 3), (-.40, .86, 1))
-        for x, z, count in coins:
-            for k in range(count):
-                drum(p, x+k*.02, .20+k*.06, z, [(.20, 0), (.20, .05)], 'accent', 6)
-        # A cup, a crown and a ruby sit on the heap.
-        p.lathe([(.06, 0), (.12, .02), (.04, .08), (.05, .22), (.16, .38)], 6, 'metal', center=(.36, .66, .24),
-                cap_start=True)
-        p.lathe([(.22, 0), (.24, .16)], 8, 'metal', center=(-.30, .78, -.14), cap_start=True, cap_end=True)
+        heap(p, 1.56, 1.02, 231)
+        # Coins lie tilted across the slope and spill onto the floor.
+        rng = random.Random(232)
+        for i in range(6):
+            a = i*math.tau/6+rng.uniform(-.3, .3)
+            r = rng.uniform(.55, 1.10)
+            coin(p, math.cos(a)*r, .95-r*.62, math.sin(a)*r*.80, .5, a)
+        for x, z in ((1.70, .40), (.40, -1.30)):
+            coin(p, x, 0, z, .08, x)
+        coin_stack(p, 1.24, 0, .66, 4)
+        coin_stack(p, -1.10, 0, .74, 3)
+        goblet(p, .44, .64, .30, .30)
+        # A crown, a sword and loose gems top the heap.
+        p.lathe([(.20, 0), (.22, .12)], 8, 'metal', center=(-.30, .78, -.14), cap_start=True, cap_end=True)
         for i in range(5):
             a = i*math.tau/5
-            spike(p, -.30+math.cos(a)*.21, .92, -.14+math.sin(a)*.21, .05, .14, 0, 0, 'metal')
-        p.lathe([(.10, 0), (.16, .10), (.02, .26)], 6, 'eye', center=(.10, .96, .10), cap_start=True)
+            block(p, -.30+math.cos(a)*.21, .95, -.14+math.sin(a)*.21, .05, .12, .05, 'metal')
+        gem(p, -.30, .99, -.14, .06, 'eye')
+        for x, y, z, region in ((.20, .98, .14, 'eye'), (-.70, .56, .30, 'hair'), (.80, .48, -.40, 'skin'),
+                                (.10, .40, -.92, 'eye')):
+            gem(p, x, y, z, .07, region)
         block(p, .80, .90, -.20, .08, 1.20, .03, 'metal', right=V(.94, -.34, 0).normalized(), up=V(.34, .94, 0))
         block(p, .60, 1.40, -.20, .40, .06, .08, 'metal')
+        gem(p, .57, 1.52, -.20, .05, 'eye')
     else:
-        p.lathe([(.70, 0), (.58, .16), (.30, .36), (.06, .42)], 7, 'accent', cap_start=True, cap_end=True,
-                scale_z=.86)
-        for k in range(3):
-            drum(p, .58+k*.02, .03+k*.06, .20, [(.16, 0), (.16, .05)], 'accent', 7)
-        p.lathe([(.08, 0), (.12, .08), (.02, .20)], 6, 'eye', center=(-.10, .34, .06), cap_start=True)
+        heap(p, .72, .44, 233, 8)
+        coin_stack(p, .70, 0, .30, 4, .11)
+        for x, z, a in ((.30, .20, .4), (-.40, -.20, 2.0), (.10, -.40, 4.0)):
+            coin(p, x, .30, z, .5, a, .09)
+        coin(p, -.85, 0, .25, .1, 1.0, .09)
+        goblet(p, -.70, .02, -.40, 1.45)
+        gem(p, -.10, .44, .06, .06, 'eye')
+        gem(p, .30, .30, -.24, .05, 'hair')
 
 
 def chest(p, open_):
