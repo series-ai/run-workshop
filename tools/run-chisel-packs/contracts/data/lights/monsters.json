@@ -1,7 +1,7 @@
 {
   "version": 1,
   "pack": "monsters",
-  "gain": { "halo": 1.4, "emissive": 1.1 },
+  "gain": { "halo": 1.65, "emissive": 1.2 },
   "props": {
     "prop_monsters_env_rift_brazier_tall": {
       "emissive": { "region": "eye", "strength": 0.9 },
