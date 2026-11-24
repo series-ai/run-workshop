@@ -32,6 +32,7 @@ from polykit import V, X, Y, Z
 from props_cyber_district import box, rod, spindle
 from props_environment_cyberpunk import quad, window_grid
 from props_environment_cyberpunk_streets import face_strip, flat, outline_band, prism_mass
+from props_environment_cyberpunk_holo import text
 
 
 ENVIRONMENT_PROPS = []
@@ -102,8 +103,8 @@ def gallery_walk(p):
     front(p, 1.35, 1.05, face + .01, .90, 2.10, 'secondary')
     front(p, 1.35, 2.20, face + .02, .70, .08, 'eye', ao=.2)
     box(p, (-.20, 2.38, face + .10), (3.60, .30, .20), 'secondary')
-    for x, w, role in ((-1.45, .50, 'accent'), (-.85, .42, 'skin'), (-.30, .52, 'accent'), (.30, .36, 'skin')):
-        front(p, x, 2.38, face + .201, w, .18, role, ao=.2)
+    text(p, 'OPEN', -.75, 2.38, face + .201, .20, 'accent', weight=.24)
+    front(p, .75, 2.38, face + .201, .50, .14, 'skin', ao=.2)
     # The stall counter stands under the first deck.
     box(p, (-.55, .50, .55), (2.60, 1.0, .60), 'secondary')
     box(p, (-.55, 1.03, .62), (2.80, .06, .80), 'metal')
@@ -216,9 +217,9 @@ def portal_gate(p):
     # The header gantry carries a lit name band and two cameras.
     box(p, (0, H - .45, .05), (9.20, .90, 1.30), 'primary')
     box(p, (0, H - .45, .71), (7.20, .56, .04), 'hair')
-    for x, w, role in ((-2.6, 1.10, 'accent'), (-1.2, .70, 'eye'), (0, 1.30, 'accent'), (1.4, .80, 'eye'),
-                       (2.7, .90, 'accent')):
-        front(p, x, H - .45, .731, w, .26, role, ao=.25)
+    text(p, 'FLOODLINE', 0, H - .45, .731, .30, 'eye', weight=.22)
+    for x in (-3.15, 3.15):
+        front(p, x, H - .45, .731, .40, .26, 'accent', ao=.25)
     box(p, (0, H - .02, .70), (9.20, .05, .05), 'eye', ao=.2)
     for x in (-3.2, 3.2):
         box(p, (x, H - 1.05, .55), (.18, .18, .36), 'metal')
@@ -317,13 +318,24 @@ def steam_vent(p):
     box(p, (0, .04, 0), (1.10, .08, .80), 'secondary')
     for x in (-.36, -.18, 0, .18, .36):
         box(p, (x, .085, 0), (.08, .01, .70), 'metal')
-    # A short stack with a cowl stands at one end. Steam rises from the grate.
+    # A short stack with a cowl stands at one end.
     spindle(p, .70, -.10, [(.16, 0), (.16, .90), (.24, .96), (.24, 1.06), (.10, 1.12)], 'metal', 6)
     spindle(p, .70, -.10, [(.17, .40), (.17, .48)], 'accent', 6)
-    # Thin steam wisps twist up from the grate.
-    for (x, z, y, r) in ((0, 0, .40, .20), (.10, -.05, .85, .26), (-.06, .04, 1.35, .30), (.12, 0, 1.85, .22)):
-        p.lathe([(r * .30, y - r * .40), (r, y - r * .05), (r * .60, y + r * .35), (r * .10, y + r * .50)], 7, 'skin',
-                center=(x, 0, z), scale_z=.55, cap_start=True, cap_end=True)
+    # Soft plumes rise from the grate and the stack. Each plume is a column of overlapping
+    # puffs that grow and drift toward the stack as they rise. The low puffs are denser (skin), the high
+    # puffs thin out into the night air (hair).
+    plumes = (
+        ((0, 0), .09, ((.26, .22), (.34, .52), (.40, .86), (.44, 1.24), (.40, 1.62))),
+        ((.70, -.10), 1.10, ((.16, .16), (.22, .40), (.26, .66))),
+    )
+    for (x0, z0), y0, puffs in plumes:
+        for i, (r, dy) in enumerate(puffs):
+            drift = .03 * i * i
+            x, z, y = x0 + drift, z0 + .04 * sin(i * 1.9), y0 + dy
+            role = 'skin' if i < len(puffs) - 2 else 'hair'
+            p.lathe([(r * .55, y - r * .80), (r * .95, y - r * .40), (r, y), (r * .85, y + r * .45),
+                     (r * .40, y + r * .80)], 6, role, center=(x, 0, z), scale_z=.85, phase=i * .5,
+                    cap_start=True, cap_end=True)
 
 
 @asset('canyon_wall_conduit', 'Pipe and Conduit Wall Run')

@@ -202,7 +202,16 @@
       {"id": "prop_cyberpunk_env_canyon_holo_banner", "position": [4.0, 3.2, 14.45], "rotationY": 3.141592654},
       {"id": "prop_cyberpunk_env_canyon_steam_vent", "position": [-15.6, 0, 9.0]},
       {"id": "prop_cyberpunk_env_canyon_litter_drift", "position": [-15.5, 0, 14.0], "rotationY": 2.0},
-      {"id": "prop_cyberpunk_env_canyon_bollards", "position": [-8.0, 0, 13.4]}
+      {"id": "prop_cyberpunk_env_canyon_bollards", "position": [-8.0, 0, 13.4]},
+      {"id": "prop_cyberpunk_env_holo_tree", "position": [-16.5, 0, 3.5]},
+      {"id": "prop_cyberpunk_env_holo_tree", "position": [16.8, 0, -0.5], "rotationY": 1.2},
+      {"id": "prop_cyberpunk_env_sky_coupe", "position": [-6.0, 9.0, 4.0], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_sky_van", "position": [6.0, 11.0, 4.5], "rotationY": -1.570796327},
+      {"id": "prop_cyberpunk_env_sky_food_truck", "position": [0.0, 7.5, 11.0], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_sky_traffic_stream", "position": [0.0, 15.0, 4.0]},
+      {"id": "prop_cyberpunk_env_ad_sneaker", "position": [8, 5.6, -2.82]},
+      {"id": "prop_cyberpunk_env_ad_noodle_glyphs", "position": [-4, 5.6, -2.82]},
+      {"id": "prop_cyberpunk_env_ad_wayfinding", "position": [12, 5.6, -2.82]}
     ],
     "view": [
       0.72,
@@ -534,7 +543,17 @@
       {"id": "prop_cyberpunk_env_glow_pool_cyan", "position": [6.22, 0.004, 3.33]},
       {"id": "prop_cyberpunk_env_police_cruiser", "position": [-0.97, 7.4, 4.6], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_street_clutter", "position": [7.293, 0, 2.805], "rotationY": 0.4},
-      {"id": "prop_cyberpunk_env_canyon_clinic_wall", "position": [-3.0, 2.8, 7.71]}
+      {"id": "prop_cyberpunk_env_canyon_clinic_wall", "position": [-3.0, 2.8, 7.71]},
+      {"id": "prop_cyberpunk_env_ad_soda", "position": [0, 5.8, 0.985], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_ad_cinema", "position": [-4, 5.8, 7.015], "rotationY": 3.141592654, "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_holo_sail", "position": [-11.5, 0, 3.84], "rotationY": -1.570796327},
+      {"id": "prop_cyberpunk_env_holo_sail", "position": [3.5, 0, 3.84], "rotationY": -1.570796327},
+      {"id": "prop_cyberpunk_env_sky_food_truck", "position": [-10.0, 7.0, 4.0], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_sky_coupe", "position": [8.0, 10.5, 4.5], "rotationY": -1.570796327},
+      {"id": "prop_cyberpunk_env_sky_traffic_stream", "position": [0.0, 13.5, 4.0]},
+      {"id": "prop_cyberpunk_env_trim_grate_stair", "position": [2.8, 0, 11.4], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_trim_door_bevel", "position": [-7.38, 0.18, 10.735]},
+      {"id": "prop_cyberpunk_env_trim_airlock", "position": [-2.85, 0.18, 10.8]}
     ],
     "view": [
       0.78,
@@ -1239,7 +1258,9 @@
       {"id": "prop_cyberpunk_env_glow_pool_magenta", "position": [-0.88, 0.004, 6.72]},
       {"id": "prop_cyberpunk_env_glow_pool_magenta", "position": [0.72, 0.004, 2.82]},
       {"id": "prop_cyberpunk_env_glow_pool_amber", "position": [1.22, 0.004, 5.74]},
-      {"id": "prop_cyberpunk_env_edge_strip", "position": [3.2, 0, 11.8], "rotationY": 1.2}
+      {"id": "prop_cyberpunk_env_edge_strip", "position": [3.2, 0, 11.8], "rotationY": 1.2},
+      {"id": "prop_cyberpunk_env_tram_cabin_trim", "position": [-1, 0.375, 20.2], "rotationY": -3.141592654},
+      {"id": "prop_cyberpunk_env_trim_duct_panel", "position": [-7.755, 2.8, 4.6], "rotationY": -1.570796327}
     ],
     "view": [
       0.9,
@@ -1617,7 +1638,19 @@
       {"id": "prop_cyberpunk_env_canyon_lobby_seating", "position": [-13.2, 0.1, 10.3]},
       {"id": "prop_cyberpunk_env_canyon_lobby_screens", "position": [-11.0, 4.45, 11.2]},
       {"id": "prop_cyberpunk_env_canyon_tower_setback", "position": [-14.5, 0, -20.0]},
-      {"id": "prop_cyberpunk_env_canyon_tower_angled", "position": [15.1, 0, -18.08]}
+      {"id": "prop_cyberpunk_env_canyon_tower_angled", "position": [15.1, 0, -18.08]},
+      {"id": "prop_cyberpunk_env_holo_dragon", "position": [1.4, 2.8, 0.6]},
+      {"id": "prop_cyberpunk_env_holo_tree", "position": [-15.0, 0, 1.5]},
+      {"id": "prop_cyberpunk_env_holo_tree", "position": [14.5, 0, 6.0], "rotationY": 0.6},
+      {"id": "prop_cyberpunk_env_holo_sail", "position": [2.06, 0, 11.0], "rotationY": 3.141592654},
+      {"id": "prop_cyberpunk_env_holo_sail", "position": [2.06, 0, 15.5], "rotationY": 3.141592654},
+      {"id": "prop_cyberpunk_env_sky_coupe", "position": [0.5, 6.5, 12.0]},
+      {"id": "prop_cyberpunk_env_sky_van", "position": [-0.5, 8.6, 2.0], "rotationY": 3.141592654},
+      {"id": "prop_cyberpunk_env_sky_food_truck", "position": [-14.5, 0.3, 2.6], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_sky_traffic_stream", "position": [1.0, 15.0, 6.0], "rotationY": 1.570796327},
+      {"id": "prop_cyberpunk_env_sky_traffic_stream", "position": [0.0, 19.0, -6.0]},
+      {"id": "prop_cyberpunk_env_ad_cinema", "position": [-7.6, 13.4, -12.37]},
+      {"id": "prop_cyberpunk_env_ad_soda", "position": [7.6, 13.0, -12.37]}
     ],
     "view": [
       0.8,

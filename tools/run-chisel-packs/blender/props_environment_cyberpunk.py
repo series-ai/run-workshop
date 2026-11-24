@@ -207,6 +207,12 @@ def corridor(p, openings, service):
             else:
                 edge(p, side, 0, 2.29, .26, 3.15, 1.14, .12, 'hair')
                 edge(p, side, 0, 1.72, .31, 3.26, .13, .18, 'skin')
+                edge(p, side, 0, .62, .25, 3.30, .90, .03, 'secondary')
+                edge(p, side, 0, .20, .27, 3.30, .04, .05, 'eye')
+                for along in (-.85, .85):
+                    edge(p, side, along, 1.10, .265, .03, 1.10, .03, 'hair')
+                for h in (3.33, 3.47):
+                    edge(p, side, 0, h, .30, 3.30, .07, .07, 'metal')
         edge(p, side, 0, 4.03, .15, 4 if side in 'NS' else 3.4, .34, .30, 'secondary')
     for x in (-1.83, 1.83):
         for z in (-1.83, 1.83):

@@ -55,6 +55,12 @@ def both_faces(p, x, y, width, height, z, role):
     quad(p, (-x, y, -z), -X, Y, width, height, role)
 
 
+def two_faces(p, x, y, width, height, z, role):
+    """Put a flat mark at the same X on the +Z and -Z faces of a wall."""
+    quad(p, (x, y, z), X, Y, width, height, role)
+    quad(p, (x, y, -z), -X, Y, width, height, role)
+
+
 def wall(p, segments, length=4.0, role='primary'):
     """Build a wall along X. Each segment is (kind, x0, x1, sill)."""
     box(p, (0, (HEAD + WALL_H) / 2, 0), (length, WALL_H - HEAD, WALL_T), role)
@@ -64,6 +70,13 @@ def wall(p, segments, length=4.0, role='primary'):
         if kind == 'wall':
             box(p, (middle, HEAD / 2, 0), (width, HEAD, WALL_T), role)
             box(p, (middle, .07, 0), (width, .14, WALL_T + .04), 'secondary')
+            # Both faces: a darker dado, a rail, a lit base strip, and panel seams.
+            two_faces(p, middle, .58, width, .88, WALL_T / 2 + .002, 'secondary')
+            box(p, (middle, 1.04, 0), (width, .05, WALL_T + .04), 'metal')
+            box(p, (middle, .165, 0), (width - .06, .025, WALL_T + .03), 'eye')
+            for i in range(1, max(2, round(width))):
+                x = x0 + width * i / max(2, round(width))
+                two_faces(p, x, 1.62, .03, 1.10, WALL_T / 2 + .003, 'hair')
         elif kind == 'door':
             for x in (x0, x1):
                 box(p, (x, HEAD / 2, 0), (.08, HEAD, WALL_T + .06), 'metal')

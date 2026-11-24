@@ -273,7 +273,32 @@ def corner_round(p):
 @asset('cantilever_mega', 'Cantilevered Megastructure')
 def cantilever_mega(p):
     # A tall core carries a hammerhead block that cantilevers 6 m each side.
-    box(p, (0, 11, 0), (10, 22, 8), 'primary')
+    # A road tunnel 6.2 m wide and 2.6 m tall runs into the foot of the core.
+    T, TH, TD = 3.1, 2.6, 6.6
+    box(p, (0, 12.3, 0), (10, 19.4, 8), 'primary')
+    for side in (-1, 1):
+        box(p, (side * (T + 5) / 2, TH / 2, 0), (5 - T, TH, 8), 'primary')
+    box(p, (0, TH / 2, 4 - TD - .10), (2 * T, TH, .20), 'hair')
+    box(p, (0, .005, 4 - TD / 2), (2 * T, .01, TD), 'secondary')
+    # Inside: ribbed walls, ceiling light bars that recede, lane marks, and a lit turn sign.
+    for k in range(4):
+        z = 3.4 - k * 1.7
+        for side in (-1, 1):
+            box(p, (side * (T - .08), TH / 2, z), (.16, TH, .22), 'secondary')
+        quad(p, (0, TH - .01, z - .55), X, Z, 2 * T - .8, .14, 'eye', ao=.25)
+    for x in (-1.0, 1.0):
+        for k in range(3):
+            z = 3.2 - k * 2.1
+            quad(p, (x, .012, z), X, -Z, .10, 1.0, 'hair' if x < 0 else 'accent', ao=.15)
+    quad(p, (0, 1.55, 4 - TD + .002), X, Y, 1.40, .50, 'eye', ao=.2)
+    quad(p, (.45, 1.55, 4 - TD + .004), X, Y, .30, .26, 'secondary')
+    # A chamfered portal frame with hazard chevrons rings the mouth.
+    box(p, (0, TH + .22, 4.10), (2 * T + .80, .44, .20), 'secondary')
+    for side in (-1, 1):
+        box(p, (side * (T + .20), TH / 2, 4.10), (.40, TH, .20), 'secondary')
+        for k in range(3):
+            quad(p, (side * (T + .20), .40 + k * .70, 4.201), X, Y, .30, .22, 'skin' if k % 2 else 'accent', ao=.1)
+    quad(p, (0, TH + .22, 4.201), X, Y, 2 * T, .12, 'eye', ao=.2)
     box(p, (0, 14.4, .2), (22, 4.4, 6.4), 'secondary')
     box(p, (0, 12.05, .2), (21.6, .30, 6.0), 'primary')
     for side in (-1, 1):
@@ -290,10 +315,10 @@ def cantilever_mega(p):
     box(p, (0, 6.30, 4.08), (7.80, .20, .16), 'eye', ao=.2)
     box(p, (0, 6.95, 4.15), (5.0, .90, .30), 'secondary')
     quad(p, (0, 6.95, 4.302), X, Y, 4.6, .56, 'accent', ao=.2)
-    # Lit shop bays line the ground arcade under the portal.
-    for x in (-3.6, -1.2, 1.2, 3.6):
-        quad(p, (x, 1.10, 4.002), X, Y, 1.90, 1.50, 'hair', ao=-.1)
-        quad(p, (x, 1.98, 4.004), X, Y, 1.70, .16, 'skin' if x < 0 else 'eye', ao=.2)
+    # Lit shop bays flank the tunnel mouth.
+    for x in (-4.25, 4.25):
+        quad(p, (x, 1.10, 4.002), X, Y, 1.10, 1.50, 'hair', ao=-.1)
+        quad(p, (x, 1.98, 4.004), X, Y, 1.00, .16, 'skin' if x < 0 else 'eye', ao=.2)
     box(p, (0, 22.4, 0), (6, .8, 4), 'secondary')
     rod(p, (2.2, 22.8, 0), (2.2, 26.0, 0), .08, 'metal', 4)
     box(p, (2.2, 26.0, 0), (.24, .24, .24), 'accent')
@@ -636,13 +661,15 @@ def clutter(p):
 # ---- Ground light decals -----------------------------------------------------------------
 
 def light_pool(p, rx, rz):
-    """Three stacked rings: a dim wash, a mid ring, and a bright core."""
-    for scale, y, role, ao in ((1.0, .003, 'hair', 0.0), (.68, .006, 'accent', .1), (.36, .009, 'eye', .25)):
-        flat(p, ellipse(0, 0, rx * scale, rz * scale, y, 12, seed=scale * 3, wobble=.10), role, ao)
-    for i in range(3):
-        a = .6 + i * 2.1
-        c = V(rx * .55 * cos(a), .0095, rz * .55 * sin(a))
-        flat(p, ellipse(c.x, c.z, rx * .12, rz * .10, .0095, 6, wobble=0), 'eye', .2)
+    """A low, irregular pool of light that fades out from an off-centre core.
+
+    The tiers step up in value only a little (hair, then accent, then skin), and the
+    stage floor halo of the light map carries the glow. No tier is a regular ring.
+    """
+    tiers = ((1.0, .002, 'hair', .0, .0, .30, 0.0), (.70, .004, 'accent', .14, -.10, .34, 1.7),
+             (.42, .006, 'skin', .22, -.16, .40, 3.1))
+    for scale, y, role, dx, dz, wobble, seed in tiers:
+        flat(p, ellipse(rx * dx, rz * dz, rx * scale, rz * scale * .86, y, 14, seed=seed, wobble=wobble * .5), role)
 
 
 @asset('glow_pool_magenta', 'Magenta Neon Light Pool')
@@ -671,13 +698,10 @@ def edge_strip(p):
 @asset('puddle_neon', 'Neon-Lit Wet Puddles')
 def puddle_neon(p):
     for cx, cz, rx, rz, seed in ((-.90, -.30, .80, .50, 0), (.70, .35, .90, .55, 1), (.05, -.55, .40, .26, 2)):
-        flat(p, ellipse(cx, cz, rx, rz, .004, 9, seed=seed * 1.7, wobble=.18), 'hair', -.05)
-        # Reflections of nearby signs streak across the water.
-        for k, role in enumerate(('accent', 'eye', 'skin')):
-            x = cx - rx * .45 + k * rx * .42
-            flat(p, [(x, .006, cz - rz * .80), (x + .035, .006, cz - rz * .20),
-                     (x + .02, .006, cz + rz * .60), (x - .02, .006, cz + rz * .60), (x - .035, .006, cz - rz * .20)],
-                 role, .25)
+        flat(p, ellipse(cx, cz, rx, rz, .002, 11, seed=seed * 1.7, wobble=.22), 'hair')
+        # One soft reflection of a nearby sign lies in each puddle.
+        flat(p, ellipse(cx - rx * .15, cz + rz * .05, rx * .38, rz * .22, .004, 7, seed=seed, wobble=.25),
+             ('accent', 'skin', 'accent')[seed])
 
 
 # ---- Planting ------------------------------------------------------------------------------
