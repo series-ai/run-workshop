@@ -282,8 +282,11 @@ def _ivy_tall(p):
             (.10, 2.80, .44), (.65, 2.95, .40), (-.45, 3.35, .42), (.35, 3.45, .40), (-.80, 3.70, .34),
             (.65, 3.80, .32))
     for k, (x, y, s) in enumerate(pads):
-        p.plate(V(x, y, -.035), -Z, Y, s, s * .84, .08 + .03 * (k % 2), 'hair' if k % 3 else 'primary', shrink=.58,
-                back=True, ao=.04 * (k % 3) - .03)
+        # Turn each leaf mass a little so the pads do not read as a grid.
+        a = .55 * sin(k * 2.3)
+        x, y = x + .12 * sin(k * 1.7), y + .10 * cos(k * 2.9)
+        p.plate(V(x, y, -.035), -Z, V(sin(a), cos(a), 0), s * (.85 + .3 * ((k * 7) % 3) / 2), s * .80,
+                .08 + .03 * (k % 2), 'hair' if k % 3 else 'primary', shrink=.58, back=True, ao=.04 * (k % 3) - .03)
 
 
 def _tall_grass(p):

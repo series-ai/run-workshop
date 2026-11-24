@@ -747,8 +747,8 @@
       {"id": "prop_medieval_env_grand_oriel", "position": [0.675, 5.19, 13.0], "rotationY": 1.570796},
       {"id": "prop_medieval_env_village_oak", "position": [12.0, 0.14, -15.7]},
       {"id": "prop_medieval_env_village_oak", "position": [15.7385, 0.14, -16.29], "rotationY": 2.74},
-      {"id": "prop_medieval_env_village_lamp_post", "position": [-9.1302, 0.14, -9.6886], "rotationY": 3.141593},
-      {"id": "prop_medieval_env_village_lamp_post", "position": [-3.1302, 0.14, -9.6886], "rotationY": 3.141593},
+      {"id": "prop_medieval_env_village_lamp_post", "position": [-9.0, 0.14, -8.85], "rotationY": 3.141593},
+      {"id": "prop_medieval_env_village_lamp_post", "position": [-3.0, 0.14, -8.85], "rotationY": 3.141593},
       {"id": "prop_medieval_env_village_lamp_post", "position": [4.0, 0.14, -8.95], "rotationY": 3.141593},
       {"id": "prop_medieval_env_village_lamp_post", "position": [10.0, 0.14, -8.95], "rotationY": 3.141593},
       {"id": "prop_medieval_env_village_lily_reeds", "position": [-14, 0.058, -10], "rotationY": 2.766371},
@@ -2909,7 +2909,7 @@
       {"id": "prop_medieval_env_village_lamp_post", "position": [-6.0, 0.14, 1.75], "rotationY": 3.141593},
       {"id": "prop_medieval_env_village_lamp_post", "position": [0.0, 0.14, -1.75]},
       {"id": "prop_medieval_env_village_lamp_post", "position": [6.0, 0.14, 1.75], "rotationY": 3.141593},
-      {"id": "prop_medieval_env_village_stall", "position": [3.0412, 0.14, 0.3841], "rotationY": 3.141593},
+      {"id": "prop_medieval_env_village_stall", "position": [3.04, 0.14, 0.38], "rotationY": 3.141593},
       {"id": "prop_medieval_env_village_handcart", "position": [-3.4, 0.14, -1.4], "rotationY": -1.570796},
       {"id": "prop_medieval_env_village_sacks", "position": [-1.1, 0.14, 1.35], "rotationY": 3.141593},
       {"id": "prop_medieval_env_village_birch", "position": [-13.0, 0.14, -12.7]},
@@ -2925,7 +2925,11 @@
       {"id": "prop_medieval_env_village_bloom_bush", "position": [2.7385, 0.14, 8.71], "rotationY": 2.74},
       {"id": "prop_medieval_env_village_tall_grass", "position": [13.005, 0.14, -0.8866], "rotationY": 4.11},
       {"id": "prop_medieval_env_village_bloom_bush", "position": [13.2564, 0.14, 7.2608], "rotationY": 5.48},
-      {"id": "prop_medieval_env_village_bloom_bush", "position": [15.0101, 0.14, -1.2143], "rotationY": 1.936815}
+      {"id": "prop_medieval_env_village_bloom_bush", "position": [15.0101, 0.14, -1.2143], "rotationY": 1.936815},
+      {"id": "prop_medieval_env_village_sconce", "position": [-9.695, 3.94, 4.9], "rotationY": -1.570796},
+      {"id": "prop_medieval_env_village_sconce", "position": [-6.305, 3.94, 4.9], "rotationY": 1.570796},
+      {"id": "prop_medieval_env_village_sconce", "position": [-0.305, 3.94, -4.9], "rotationY": 1.570797},
+      {"id": "prop_medieval_env_village_sconce", "position": [-3.695, 3.94, -4.9], "rotationY": 4.712389}
     ]
   },
   {
@@ -3627,6 +3631,8 @@
       {"id": "prop_medieval_env_village_tall_grass", "position": [2.7361, 0.14, -11.1806], "rotationY": 0.566815},
       {"id": "prop_medieval_env_village_bloom_bush", "position": [3.0101, 0.14, -7.2143], "rotationY": 1.936815},
       {"id": "prop_medieval_env_village_tall_grass", "position": [11.2537, 0.14, -12.7642], "rotationY": 3.306815},
+      {"id": "prop_medieval_env_village_sconce", "position": [2.305, 3.94, 8.9], "rotationY": -1.570796},
+      {"id": "prop_medieval_env_village_sconce", "position": [5.695, 3.94, 8.9], "rotationY": 1.570796},
       {"id": "prop_medieval_env_village_bartizan_tile", "position": [-2.15, 3.09, -3.12]},
       {"id": "prop_medieval_env_village_bartizan_tile", "position": [2.15, 3.09, -3.12]}
     ]
