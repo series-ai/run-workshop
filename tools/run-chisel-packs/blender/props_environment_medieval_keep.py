@@ -1015,6 +1015,8 @@ def _keep(p, kind):
         r = [V(-2.0, rise + t, 0), V(2.0, rise + t, 0)]
         for outline in ([e[0], e[1], r[1], r[0]], [e[2], e[3], r[0], r[1]], [e[3], e[0], r[0]], [e[1], e[2], r[1]]):
             _slab(p, outline, t, 'eye', ao=-.02)
+            # A lime-plastered ceiling lines the underside of each slope above the trusses.
+            p.face([p.vert(v - V(0, t + .012, 0)) for v in outline], 'skin', ao=.10, toward=V(0, -1, 0))
         _courses(p, e[0], e[1], r[0], r[1], count=3)
         _courses(p, e[3], e[2], r[0], r[1], count=3)
         p.prism((-2.02, rise + t + .02, 0), (2.02, rise + t + .02, 0), .10, .10, 4, 'primary', up=Y)

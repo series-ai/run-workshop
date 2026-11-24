@@ -87,6 +87,30 @@
         { "kind": "glow", "offset": [-1.32, 1.78, -0.1], "color": "#ffcf7a", "radius": 0.45, "intensity": 0.45 },
         { "kind": "glow", "offset": [1.32, 1.78, -0.1], "color": "#ffcf7a", "radius": 0.45, "intensity": 0.45 }
       ]
+    },
+    "prop_medieval_env_grand_chandelier": {
+      "emissive": { "region": "accent", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.34, 0], "color": "#f2b04a", "radius": 1.1, "intensity": 0.55 },
+        { "kind": "glow", "offset": [0, 0.3, 0], "color": "#ffd9a0", "radius": 0.5, "intensity": 0.5 }
+      ]
+    },
+    "prop_medieval_env_grand_feast_table": {
+      "emissive": { "region": "accent", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.7, 1.14, -0.05], "color": "#f2b04a", "radius": 0.45, "intensity": 0.55 },
+        { "kind": "glow", "offset": [0.8, 1.14, -0.05], "color": "#f2b04a", "radius": 0.45, "intensity": 0.55 },
+        { "kind": "floor", "offset": [0, 0.8, 0], "color": "#f2b04a", "radius": 1.4, "intensity": 0.3 }
+      ]
+    },
+    "prop_medieval_env_grand_bookcase": {
+      "halos": [
+        { "kind": "glow", "offset": [0.69, 2.4, 0.05], "color": "#f2b04a", "radius": 0.35, "intensity": 0.5 }
+      ]
+    },
+    "prop_medieval_env_keep_roof": {
+      "emissive": { "region": "skin", "strength": 0.35 },
+      "halos": []
     }
   }
 }

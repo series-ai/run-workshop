@@ -756,8 +756,8 @@ def _stair_tower(p):
             _block(p, 0, (STAIR_IN + 2.22) / 2 - .02, PARAPET, PARAPET + .50, .78, 2.22 - STAIR_IN - .06, 'skin',
                    ao=.06, cap_end=False)
             # A weathered coping and a loop dress each merlon.
-            _block(p, 0, (STAIR_IN + 2.22) / 2 - .02, PARAPET + .50, PARAPET + .58, .86, 2.22 - STAIR_IN + .04,
-                   'primary', ao=.08, cap_start=False)
+            _block(p, 0, (STAIR_IN + 2.22) / 2 - .02, PARAPET + .50, PARAPET + .70, .88, 2.22 - STAIR_IN + .06,
+                   'primary', ao=.08, cap_start=False, taper=(.92, .22))
             _block(p, 0, 2.22 * cos(pi / n) - .02, PARAPET + .10, PARAPET + .42, .08, .05, 'eye', ao=.14)
     # Three loops light the stair.
     face = STAIR_OUT * cos(pi / n)

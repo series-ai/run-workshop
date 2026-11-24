@@ -27,6 +27,14 @@ def _block(p, x, z, bottom, top, width, depth, region, **options):
           region, **options)
 
 
+def _tile(p, x, z, bottom, top, width, depth, region, bevel, **options):
+    """A paving unit with a bevel on its top edge only. Its sides stand on a bed, so it has no bottom face."""
+    def ring(y, inset):
+        return [V(x + sx * (width / 2 - inset), y, z + sz * (depth / 2 - inset))
+                for sx, sz in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
+    p.loft([ring(bottom, 0), ring(top - bevel, 0), ring(top, bevel)], region, cap_end=True, **options)
+
+
 def _beam(p, start, end, radius, region='secondary'):
     p.prism(start, end, radius, radius, 4, region, up=Z)
 
@@ -55,15 +63,15 @@ def _grade(p, shape):
 
 def _paving(p, ports):
     # A 1 m band of setts meets the same band in the next tile.
-    _block(p, 0, 0, 0, .115, 2, 2, 'primary')
+    _block(p, 0, 0, 0, .115, 2, 2, 'primary', cap_start=False)
     for i in range(4):
         for j in range(4):
             x, z = (i - 1.5) / 2, (j - 1.5) / 2
             paved = (i in (1, 2) and j in (1, 2) or
                      i in (1, 2) and ('n' if z > 0 else 's') in ports or
                      j in (1, 2) and ('e' if x > 0 else 'w') in ports)
-            _block(p, x, z, .115, .14, .5, .5, 'skin' if paved else 'primary',
-                   bevel=.007, ao=.04 * ((i + 2 * j) % 3 - 1))
+            _tile(p, x, z, .115, .14, .5, .5, 'skin' if paved else 'primary', .007,
+                  ao=.04 * ((i + 2 * j) % 3 - 1))
 
 
 def _channel(p, ports, bridge=False):
@@ -90,18 +98,17 @@ def _channel(p, ports, bridge=False):
 def _floor(p, kind):
     if kind == 'boards':
         for i in range(8):
-            _block(p, (i - 3.5) / 4, 0, 0, .14, .25, 2, 'primary',
-                   bevel=.006, ao=.04 * (i % 3))
+            _tile(p, (i - 3.5) / 4, 0, 0, .14, .25, 2, 'primary', .006, ao=.04 * (i % 3))
     else:
         # Coursed flags of mixed length. Joints run through each course, not across the tile.
-        _block(p, 0, 0, 0, .115, 2, 2, 'primary', ao=-.10)
+        _block(p, 0, 0, 0, .115, 2, 2, 'primary', ao=-.10, cap_start=False)
         courses = ((-1, -.38, (-1, -.30, .45, 1)), (-.38, .30, (-1, .10, 1)),
                    (.30, 1, (-1, -.55, .20, 1)))
         for j, (z0, z1, joints) in enumerate(courses):
             for i, (a, b) in enumerate(zip(joints, joints[1:])):
-                _block(p, (a + b) / 2, (z0 + z1) / 2, .11, .14, b - a - .025, z1 - z0 - .025,
-                       'secondary' if (i + j) % 4 == 3 else 'skin', bevel=.01,
-                       ao=(.06, -.04, .02, -.07)[(i + 2 * j) % 4])
+                _tile(p, (a + b) / 2, (z0 + z1) / 2, .11, .14, b - a - .025, z1 - z0 - .025,
+                      'secondary' if (i + j) % 4 == 3 else 'skin', .01,
+                      ao=(.06, -.04, .02, -.07)[(i + 2 * j) % 4])
 
 
 def _room(p, use):

@@ -13,6 +13,8 @@ from props_environment_medieval_castle import ANIMATED_PROPS as CASTLE_ANIMATED
 from props_environment_medieval_castle import ENVIRONMENT_PROPS as CASTLE_PROPS
 from props_environment_medieval_country import ANIMATED_PROPS as COUNTRY_ANIMATED
 from props_environment_medieval_country import ENVIRONMENT_PROPS as COUNTRY_PROPS
+from props_environment_medieval_grand import ANIMATED_PROPS as GRAND_ANIMATED
+from props_environment_medieval_grand import ENVIRONMENT_PROPS as GRAND_PROPS
 from props_kit_medieval import KIT_PROPS
 from props_medieval_quay import QUAY_PROPS, prop_castle_keep_tower, prop_thatched_cottage
 import polykit as pk
@@ -92,6 +94,9 @@ def prop_dungeon_window_wall(part):
     part.box(V(0, 0.45, 0), (0.74, 0.90, 0.44), 'skin')
     part.box(V(0, 1.96, 0), (0.74, 0.50, 0.44), 'skin')
     part.box(V(0, 1.30, 0), (0.68, 0.82, 0.22), 'eye', ao=0.14)
+    # Leaded glazing bars read on both faces of the pale glass.
+    part.box(V(0, 1.30, 0), (0.045, 0.82, 0.25), 'secondary', cap_start=False, cap_end=False)
+    part.box(V(0, 1.42, 0), (0.68, 0.045, 0.25), 'secondary', cap_start=False, cap_end=False)
     for sx in (-0.64, 0.0, 0.64):
         part.box(V(sx, 2.34, 0), (0.42, 0.26, 0.46), 'skin', bevel=0.01)
 
@@ -415,6 +420,7 @@ MEDIEVAL_LEVEL_STATIC = [
     *KEEP_INTERIOR_PROPS,
     *CASTLE_PROPS,
     *COUNTRY_PROPS,
+    *GRAND_PROPS,
     (prop_grass_tile, 'Meadow Grass Tile'),
     (prop_dirt_path_tile, 'Village Dirt Path Tile'),
     (prop_cobble_road_tile, 'Cobblestone Street Tile'),
@@ -447,4 +453,5 @@ MEDIEVAL_LEVEL_ANIMATED = [
     (prop_windmill, _windmill_clips, 'Timber Grain Windmill'),
     *CASTLE_ANIMATED,
     *COUNTRY_ANIMATED,
+    *GRAND_ANIMATED,
 ]

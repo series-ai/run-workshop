@@ -644,11 +644,13 @@ def _horizon(p, kind):
             _quads(p, rows[r:r + 2], regions[r], lambda c: V(0, 1, 0), ao=-.08 + .04 * r)
         for i, sign in ((0, -1), (len(HX) - 1, 1)):
             p.face([p.vert(rows[r][i]) for r in range(len(rows))], 'primary', toward=V(sign, 0, 0))
-        # Two rock spurs break the long ridge.
+        # Two rock spurs break the long ridge. Each foot sinks below the
+        # slope on both sides of the crest, so no gap shows from below.
         for x, h in ((-2.6, 2.4), (2.9, 1.8)):
-            y = _crest(x, 4.4, 9.5) - .6
-            p.lathe([(1.1, y), (.7, y + h * .6)], 5, 'skin', center=(x, 0, .2), cap_start=True,
-                    tip_end=V(x + .2, y + h, .1), ao=.06)
+            crest = min(_crest(x + dx, 4.4, 9.5) for dx in (-1.4, 0, 1.4))
+            foot, y = crest * .70, crest - .15
+            p.lathe([(1.45, foot), (1.15, y), (.70, y + h * .6)], 5, 'skin', center=(x, 0, 0), cap_start=True,
+                    tip_end=V(x + .2, y + h, -.1), ao=.06)
 
 
 ENVIRONMENT_PROPS = (
