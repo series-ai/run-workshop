@@ -8,7 +8,7 @@
  * triangles per animation frame. It measures three views of each layout:
  *   overview        the whole layout with roofs off (the default view)
  *   roofs           the whole layout with roofs on (only layouts with removable roofs)
- *   route           the eye-level view at the first stop of the main route (large layouts only)
+ *   route           the eye-level view at the first stop of the main route, with roofs on (large layouts only)
  * The budget applies to the overview and roofs views. The route view is for information.
  * The run fails when a view is over budget, when a page error occurs, or when too few frames render.
  *
@@ -19,10 +19,9 @@
  *   --max-tris <n>      triangle budget (default: 150000)
  */
 
-import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { chromium } from 'playwright'
+import { catalogLayouts, launchChrome, openContextStage, selectLayout, startPreview } from './showcase-browser.mjs'
 
 const DEFAULT_BUDGET = { drawCalls: 200, triangles: 150_000 }
 const VIEWPORT = { width: 384, height: 854 }
@@ -58,14 +57,6 @@ function parseArgs(argv) {
   }
 }
 
-async function waitForServer(url, timeoutMs = 15000) {
-  const deadline = Date.now() + timeoutMs
-  while (!(await fetch(url).then((r) => r.ok).catch(() => false))) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for the preview server at ${url}.`)
-    await new Promise((r) => setTimeout(r, 200))
-  }
-}
-
 /** Runs in the page before the app. Counts every WebGL draw and its triangles per animation frame. */
 function probe() {
   const stats = { frames: [], current: { calls: 0, tris: 0 } }
@@ -93,46 +84,25 @@ function probe() {
 
 async function main() {
   const { outFile, port, only, budget } = parseArgs(process.argv.slice(2))
-  const repoRoot = resolve(dirname(new URL(import.meta.url).pathname), '../../..')
-  const packsDir = resolve(repoRoot, 'tools/run-chisel-packs')
-  const showcaseDir = resolve(repoRoot, 'games/run-chisel-showcase')
-  if (!existsSync(resolve(showcaseDir, 'dist/index.html'))) {
-    throw new Error('Missing games/run-chisel-showcase/dist. Run `npm run build:local` in games/run-chisel-showcase first.')
-  }
-
-  const contexts = Object.keys(JSON.parse(readFileSync(resolve(packsDir, 'contracts/data/color-direction.json'), 'utf8')).packs)
-  const layouts = contexts.flatMap((context) => {
-    const catalog = JSON.parse(readFileSync(resolve(showcaseDir, 'public/catalog', context, 'catalog.json'), 'utf8'))
-    return (catalog.constructionKit?.layouts ?? []).map((layout) => ({
-      context,
-      id: layout.id,
-      roofs: layout.props.some(({ hideWithRoof }) => hideWithRoof),
-      large: Math.max(layout.width, layout.depth) >= 24,
-    }))
-  }).filter(({ context, id }) => !only || only.test(`${context}/${id}`))
+  const layouts = catalogLayouts().map(({ context, layout }) => ({
+    context,
+    id: layout.id,
+    roofs: layout.props.some(({ hideWithRoof }) => hideWithRoof),
+    large: Math.max(layout.width, layout.depth) >= 24,
+  })).filter(({ context, id }) => !only || only.test(`${context}/${id}`))
   if (layouts.length === 0) throw new Error(`No layouts match ${only}.`)
 
-  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--mode', 'local-preview', '--port', String(port), '--strictPort'], {
-    cwd: showcaseDir,
-    stdio: 'ignore',
-  })
-  const url = `http://127.0.0.1:${port}/`
+  const preview = await startPreview(port)
   const pageErrors = []
   const results = []
   let browser
   try {
-    await waitForServer(url)
-    const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-    browser = await chromium.launch({
-      headless: true,
-      executablePath: existsSync(chrome) ? chrome : undefined,
-      args: ['--use-gl=angle', '--use-angle=metal', '--enable-webgl', '--ignore-gpu-blocklist'],
-    })
+    browser = await launchChrome()
     const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: DEVICE_SCALE })
     page.on('pageerror', (error) => pageErrors.push(String(error)))
     await page.addInitScript(probe)
-    await page.goto(url, { waitUntil: 'networkidle' })
-    await page.getByRole('navigation', { name: 'Workshop sections' }).getByRole('button', { name: /Context Stage/ }).click()
+    await page.goto(preview.url, { waitUntil: 'networkidle' })
+    await openContextStage(page)
 
     const sample = async (context, id, view) => {
       await page.waitForLoadState('networkidle')
@@ -158,10 +128,7 @@ async function main() {
     }
 
     for (const { context, id, roofs, large } of layouts) {
-      await page.getByRole('group', { name: 'Scene' }).getByRole('button', { name: new RegExp(`^${context}$`, 'i') }).click()
-      await page.getByRole('status').filter({ hasText: 'Loading scene' }).waitFor({ state: 'hidden' })
-      await page.getByLabel('Layout', { exact: true }).selectOption(id)
-      await page.getByRole('status').filter({ hasText: 'Loading scene' }).waitFor({ state: 'hidden' })
+      await selectLayout(page, context, id)
       await sample(context, id, 'overview')
       if (roofs) {
         await page.getByRole('button', { name: 'Roofs', pressed: false, exact: true }).click()
@@ -176,7 +143,7 @@ async function main() {
     }
   } finally {
     await browser?.close()
-    server.kill()
+    preview.stop()
   }
 
   mkdirSync(dirname(outFile), { recursive: true })

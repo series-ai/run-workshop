@@ -1,6 +1,6 @@
 import { Html } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
-import { Suspense, useState, type CSSProperties } from 'react'
+import { Suspense, useReducer, useState, type CSSProperties } from 'react'
 import { BUDGETS } from '@chisel/contracts/budgets'
 import type { PackCatalog } from '@chisel/contracts/catalog'
 import { CONTEXT_PACK_KEYS } from '@chisel/contracts/packs'
@@ -8,7 +8,8 @@ import type { PolyPartIndex } from '../avatar/composePolyAvatar'
 import { MultiContextStage } from '../scenes/MultiContextStage'
 import { STAGE_LOOK, type StageContext } from '../scenes/stageLook'
 import { STUDIO_GL } from '../scenes/studio'
-import { isLargeLayout, routeView } from '../scenes/routeView'
+import { routeView } from '@chisel/contracts/routeView'
+import { INITIAL_ROOFS, stageRoofs } from '../scenes/stageRoofs'
 
 const STAGE_CONTEXTS = [...CONTEXT_PACK_KEYS, 'all'] as const
 
@@ -18,7 +19,7 @@ export function ContextStageTab({ catalogs, index }: { catalogs: PackCatalog[]; 
   const [reset, setReset] = useState(0)
   const [closeView, setCloseView] = useState(true)
   const [layoutId, setLayoutId] = useState('')
-  const [showRoofs, setShowRoofs] = useState(false)
+  const [roofs, dispatchRoofs] = useReducer(stageRoofs, INITIAL_ROOFS)
   const [cursor, setCursor] = useState<{ name: string; stop: number } | null>(null)
   const look = STAGE_LOOK[activeContext]
   const packCatalog = catalogs.find(({ pack }) => pack === activeContext)
@@ -28,6 +29,8 @@ export function ContextStageTab({ catalogs, index }: { catalogs: PackCatalog[]; 
   const route = cursor && kitLayout && (cursor.name ? kitLayout.alternateRoutes?.[cursor.name] : kitLayout.route)
   const endTargets = kitLayout?.routeEndTargets
   const endTarget = cursor?.name ? endTargets?.alternates?.[cursor.name] : endTargets?.main
+  const roofView = cursor ? 'route' : 'overview'
+  const showRoofs = roofs[roofView]
   const showCloseView = closeView && activeContext !== 'all' && !kitLayout
   const style = {
     '--stage-glow': look.glow,
@@ -49,7 +52,7 @@ export function ContextStageTab({ catalogs, index }: { catalogs: PackCatalog[]; 
           {kitLayouts && (
             <div className="context-stage-layout">
               <label htmlFor="context-stage-layout">Layout</label>
-              <select id="context-stage-layout" value={layoutId} onChange={(event) => { setCursor(null); setShowRoofs(false); setLayoutId(event.target.value) }}>
+              <select id="context-stage-layout" value={layoutId} onChange={(event) => { setCursor(null); dispatchRoofs({ type: 'select-layout' }); setLayoutId(event.target.value) }}>
                 <option value="">Showcase scene</option>
                 {kitLayouts.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
               </select>
@@ -66,12 +69,18 @@ export function ContextStageTab({ catalogs, index }: { catalogs: PackCatalog[]; 
             </button>
           )}
           {kitLayout?.props.some(({ hideWithRoof }) => hideWithRoof) && (
-            <button className="pill-btn" aria-label="Roofs" aria-pressed={showRoofs} onClick={() => setShowRoofs((value) => !value)}>
+            <button className="pill-btn" aria-label="Roofs" aria-pressed={showRoofs} onClick={() => dispatchRoofs({ type: 'toggle', view: roofView })}>
               Roofs {showRoofs ? 'on' : 'off'}
             </button>
           )}
-          {isLargeLayout(kitLayout) && (
-            <button className="pill-btn" onClick={() => setCursor(cursor ? null : { name: '', stop: 0 })}>
+          {kitLayout && (
+            <button
+              className="pill-btn"
+              onClick={() => {
+                if (!cursor) dispatchRoofs({ type: 'open-route' })
+                setCursor(cursor ? null : { name: '', stop: 0 })
+              }}
+            >
               {cursor ? 'Overview' : 'Preview route'}
             </button>
           )}

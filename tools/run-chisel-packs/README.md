@@ -14,6 +14,8 @@ npm run snapshot -- --out out/review/knight.png --views medieval_knight # Multi-
 npm run lineup -- --out out/review/scale.png monster_warhorse  # Side-by-side scale check next to 1.80m human gauge
 npm run verify:visual -- --only '^(09|10)'                     # Capture the scenes and crowd bench after build:local
 npm run meter:layouts                                          # Draw calls and triangles of each kit layout; fails over 200 calls or 150,000 tris
+npm run verify:routes -- --port 4198                           # Capture the start and end of every kit route at desktop and 390 px after build:local
+npm run verify:framing                                         # Fail each kit route end that looks at a near wall
 npm run stage -- --target ~/dev/jam-ready-assets               # Stage packs, License.txt, scripts/preview-inputs grids, preview-sources.json
 npm run sync-pins -- --target ~/dev/jam-ready-assets           # Sync published leaf pins into games/run-chisel-showcase/src/pins.ts
 npm test
@@ -72,11 +74,24 @@ Use the native join planes for each family. The builder headers give the offsets
 
 Run `npm run build`, `npm run validate`, `npm run verify:kits`, and `npm run catalog` in this directory. Pass a pack after `--` to check its routes only. The route check samples the exported meshes for floor support, steps, obstructions, headroom, and width for the adult reference.
 
-In the showcase, open **Context Stage**, select the pack, and choose a **Layout**. The **Roofs** control shows removable roof pieces where the recipe has them. On a large layout, select **Preview route** for an eye-level view. Select the main or a named side route. Use **Back** and **Next** to move between authored stops. Select **Overview** to leave the route. Build the showcase with `npm run build:local`, then run `npm run verify:visual -- --only '^09-kit-'` in this directory to capture the desktop and 390 px views.
+In the showcase, open **Context Stage**, select the pack, and choose a **Layout**. The **Roofs** control shows removable roof pieces where the recipe has them. Select **Preview route** for an eye-level view. Select the main or a named side route. Use **Back** and **Next** to move between authored stops. Select **Overview** to leave the route. Build the showcase with `npm run build:local`, then run `npm run verify:visual -- --only '^09-kit-'` in this directory to capture the desktop and 390 px views.
 
-The route view adds a fog in the pack glow color, a gradient sky, and a ground plane past the layout edge. The fog scales with the layout size, so the far layout edge fades into the horizon. The overview has no fog. The stage draws each static prop of a layout in one instanced batch.
+The overview and the route preview keep separate roof settings. The overview starts with roofs off. The route preview starts with roofs on each time it opens, so houses, chapels, and cavern ceilings close the view at eye level. **Roofs** changes the setting of the current view. **Overview** restores the overview setting. Tag only roofs, ceilings, and the pieces on top of them with `hideWithRoof`. Do not tag a wall that stands on a walking floor: with roofs off, the route view looks through that wall into the fog.
 
-To check the mobile budget, build the showcase with `npm run build:local` and run `npm run meter:layouts` in this directory. The script uses a 384 x 854 px viewport at DPR 3 and counts the WebGL draw calls and triangles of each frame. It measures the overview of each layout, the overview with roofs on, and the first stop of the main route. It writes `out/layout-meter.json`. It fails when an overview has more than 200 draw calls or more than 150,000 triangles. The route view is for information only. Use `--only '<pack>/<layout id regex>'` for one layout, and `--max-calls` or `--max-tris` to test a different budget.
+The route view adds a gradient sky, a fog in the sky horizon color, and a ground plane past the layout edge. Each pack has its own sky in `ROUTE_SKIES` (`games/run-chisel-showcase/src/scenes/stageLook.ts`): a clear day for Medieval, WW2, and Sim, a night for Cyberpunk, and a dark cave for Monsters. The fog scales with the layout size, so the far layout edge fades into the horizon. The overview has no fog. The stage draws each static prop of a layout in one instanced batch.
+
+### Check the route views
+
+Build the showcase with `npm run build:local`, then run `npm run verify:routes -- --port <free port> --out <dir>` in this directory. For every layout and every route (main and alternates), the script captures the first and the last stop at 1280 x 800 and at 390 x 844, with roofs on. It writes `route-<pack>-<layout>-<route>-<start|end>-<desktop|390>.png` and `report.json`. It fails on a console or page error, when the route preview does not open with roofs on, when **Overview** does not restore the overview roof setting, or when the route controls clip at 390 px. Use `--only '<pack>/<layout>/<route regex>'` for some routes; the main route is `main`.
+
+Run `npm run verify:framing` after `npm run build` to check the route ends without a browser. For the last stop of every route, the check uses the same eye and look target as **Preview route** (`contracts/routeView.ts`). It casts 25 rays from the eye: one toward the look target and rings of 8 rays at 6°, 12°, and 18° around it. It uses the exported meshes with every roof piece in place. A route end fails when:
+
+- the median hit distance is under 1.5 m (a ray that hits nothing within 200 m sees sky), or
+- one piece within 2 m takes more than half of the rays.
+
+The report names each failing route as `<pack>/<layout>/<route>` and the piece that fills the view. Move the last route point back from the wall, or set `routeEndTargets` to aim at the destination. The check also prints a `WARN` line for each roof-tagged piece that stands as a wall at eye level beside a route. Pass a pack name to check one pack. The script writes `out/route-framing.json`.
+
+To check the mobile budget, build the showcase with `npm run build:local` and run `npm run meter:layouts` in this directory. The script uses a 384 x 854 px viewport at DPR 3 and counts the WebGL draw calls and triangles of each frame. It measures the overview of each layout, the overview with roofs on, and the first stop of the main route with roofs on. It writes `out/layout-meter.json`. It fails when an overview has more than 200 draw calls or more than 150,000 triangles. The route view is for information only. Use `--only '<pack>/<layout id regex>'` for one layout, and `--max-calls` or `--max-tris` to test a different budget.
 
 The build also writes each large environment to `level-kit/<layout-id>.glb` in its world leaf. The GLB shares mesh data between repeated props. It stores the main and alternate routes in the scene extras and the roof tags in the placement extras. Animated props use their authored default pose in the assembled GLB. The individual prop files retain their clips.
 

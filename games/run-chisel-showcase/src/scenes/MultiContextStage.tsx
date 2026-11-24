@@ -11,13 +11,13 @@ import { PolyAvatar, PolyProp } from '../avatar/PolyAvatar'
 import { selectionFromPreset, type PolyPartIndex } from '../avatar/composePolyAvatar'
 import { createPolyMaterial, type PolyOptics } from '../avatar/polyMaterial'
 import { DIORAMA_SPACING, isFloorTileId, SCENE_BACKDROPS, SCENE_DEPTH, SCENE_LAYOUTS, SCENE_WIDTH, type ContextSceneLayout, type PropPlacement } from './sceneLayouts'
-import { SCENE_CAMERAS, stagePropKind, stagePropPalette, STAGE_LOOK, type StageContext } from './stageLook'
+import { ROUTE_SKIES, SCENE_CAMERAS, stagePropKind, stagePropPalette, STAGE_LOOK, type StageContext } from './stageLook'
 import { ContextTerrain } from './sceneTerrain'
 import { CornerCafeSkyline } from './CornerCafeSkyline'
 import { StageTileBatch } from './StageTileBatch'
 import { StagePropShadows } from './StagePropShadows'
 import { COLOR_DIRECTION, propPaletteFor } from '@chisel/contracts/colorDirection'
-import { isLargeLayout, type routeView } from './routeView'
+import { isLargeLayout, ROUTE_FOV_DEG, type routeView } from '@chisel/contracts/routeView'
 import { groupStagePlacements, type StageBatchRule } from './stageBatches'
 import { layoutGroundRect, NO_FOG, routeAtmosphere, type StageFogSettings } from './stageAtmosphere'
 import { RouteAtmosphereSet, StageFog } from './AtmosphereSet'
@@ -349,7 +349,7 @@ function StageCamera({
 function RouteCamera({ position, target }: ReturnType<typeof routeView>) {
   const set = useThree((state) => state.set)
   const size = useThree((state) => state.size)
-  const camera = useMemo(() => new ThreePerspectiveCamera(68, 1, 0.04, 160), [])
+  const camera = useMemo(() => new ThreePerspectiveCamera(ROUTE_FOV_DEG, 1, 0.04, 160), [])
   useLayoutEffect(() => {
     camera.position.set(...position)
     camera.lookAt(...target)
@@ -371,11 +371,11 @@ export function MultiContextStage({
   const look = STAGE_LOOK[activeContext]
   const kitCatalog = kitLayout && catalogs.find((item) => item.pack === activeContext)
   const atmosphere = useMemo(() => {
-    if (!kitLayout || !environment) return null
+    if (!kitLayout || !environment || activeContext === 'all') return null
     if (!kitCatalog) throw new Error(`The "${activeContext}" pack catalog is missing.`)
     const props = new Map(kitCatalog.props.map((prop) => [prop.id, prop]))
-    return routeAtmosphere(look, environment.groundPatch, layoutGroundRect(kitLayout.props, props))
-  }, [activeContext, environment, kitCatalog, kitLayout, look])
+    return routeAtmosphere(ROUTE_SKIES[activeContext], environment.groundPatch, layoutGroundRect(kitLayout.props, props))
+  }, [activeContext, environment, kitCatalog, kitLayout])
   // A kit layout keeps a fog with no effect in the overview, so the route view compiles no shader.
   const fog: StageFogSettings | null = closeView && environment ? { color: look.glow, near: environment.fog[0], far: environment.fog[1] }
     : atmosphere ? (preview ? atmosphere.fog : NO_FOG(look.glow))

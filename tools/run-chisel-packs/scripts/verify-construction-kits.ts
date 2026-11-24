@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DoubleSide, Mesh, MeshBasicMaterial } from 'three'
+import { DoubleSide, MeshBasicMaterial } from 'three'
 import { buildManifestSchema } from '../contracts/catalog'
-import { CONTEXT_PACK_KEYS, leafFor } from '../contracts/packs'
-import { loadGlbHeadless } from '../src/animationAudit'
+import { CONTEXT_PACK_KEYS } from '../contracts/packs'
 import { withConstructionKit } from '../src/constructionKitCatalog'
+import { layoutMeshLoader } from '../src/constructionLayoutMeshes'
 import { measureConstructionRoute } from '../src/constructionRoute'
-import { META_DIR, STAGE_DIR } from '../src/paths'
+import { META_DIR } from '../src/paths'
 
 async function main() {
   const manifest = buildManifestSchema.parse(JSON.parse(readFileSync(join(META_DIR, 'manifest.json'), 'utf8')))
@@ -25,26 +25,9 @@ async function main() {
       failures.push(`Missing construction layouts for ${pack}.`)
       continue
     }
-    const props = new Map(entry.props.map((prop) => [prop.id, prop]))
-    const sources = new Map<string, Promise<Mesh>>()
+    const loadLayout = layoutMeshLoader(pack, entry, material)
     for (const layout of kit.layouts) {
-      const meshes = await Promise.all(layout.props.map(async (placement) => {
-        let source = sources.get(placement.id)
-        if (!source) {
-          const prop = props.get(placement.id)!
-          const path = join(STAGE_DIR, leafFor(pack, prop.leaf).id, prop.relativePath)
-          source = loadGlbHeadless(path).then((gltf) => {
-            const node = gltf.scene.getObjectByName(prop.nodeName)
-            if (!(node instanceof Mesh)) throw new Error(`Missing mesh "${prop.nodeName}" in ${path}`)
-            return node
-          })
-          sources.set(placement.id, source)
-        }
-        const mesh = new Mesh((await source).geometry, material)
-        mesh.position.set(...placement.position)
-        mesh.rotation.y = placement.rotationY ?? 0
-        return mesh
-      }))
+      const meshes = await loadLayout(layout)
       const routes = [['', layout.route] as const, ...Object.entries(layout.alternateRoutes ?? {})]
       for (const [name, route] of routes) {
         const path = [pack, layout.id, name].filter(Boolean).join('/')

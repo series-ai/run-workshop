@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorldPropEntry } from '@chisel/contracts/catalog'
-import { apronMesh, layoutGroundRect, mixSrgb, NO_FOG, routeAtmosphere } from './stageAtmosphere'
+import { apronMesh, layoutGroundRect, NO_FOG, routeAtmosphere } from './stageAtmosphere'
 import type { PropPlacement } from './sceneLayouts'
 
 const prop = (id: string, min: [number, number, number], max: [number, number, number]) =>
@@ -36,13 +36,12 @@ describe('layoutGroundRect', () => {
 })
 
 describe('routeAtmosphere', () => {
-  const look = { glow: '#606966', backdrop: '#202923' }
+  const look = { horizon: '#c9d6d6', zenith: '#5f93c4' }
 
-  it('matches the fog and the sky horizon to the pack glow color', () => {
+  it('matches the fog color to the sky horizon', () => {
     const atmosphere = routeAtmosphere(look, '#666b58', { minX: -20, maxX: 20, minZ: -15, maxZ: 15 })
-    expect(atmosphere.fog.color).toBe(look.glow)
-    expect(atmosphere.sky.horizon).toBe(look.glow)
-    expect(atmosphere.sky.zenith).toBe(mixSrgb(look.glow, look.backdrop, 0.38))
+    expect(atmosphere.fog.color).toBe(look.horizon)
+    expect(atmosphere.sky).toEqual(look)
   })
 
   it('scales the fog with the layout span and takes the apron past the opaque fog', () => {
@@ -59,14 +58,6 @@ describe('routeAtmosphere', () => {
 
   it('keeps the no-effect fog past every overview camera', () => {
     expect(NO_FOG('#000000').near).toBeGreaterThan(1000)
-  })
-})
-
-describe('mixSrgb', () => {
-  it('mixes the sRGB channels like CSS color-mix', () => {
-    expect(mixSrgb('#000000', '#ffffff', 0.5)).toBe('#808080')
-    expect(mixSrgb('#102030', '#102030', 0.7)).toBe('#102030')
-    expect(() => mixSrgb('red', '#000000', 0.5)).toThrow(/rrggbb/)
   })
 })
 

@@ -34,8 +34,6 @@ const MIN_FOG_NEAR = 8
 const MIN_FOG_DEPTH = 16
 /** The apron goes past the opaque fog distance by this margin, so its outer edge is never visible. */
 const APRON_MARGIN = 12
-/** Share of the backdrop color at the zenith. The close-view CSS sky uses the same mix. */
-const ZENITH_BACKDROP = 0.38
 
 /**
  * Fog that has no effect. The overview cameras are at most a few hundred meters from the layout,
@@ -77,31 +75,18 @@ export function layoutGroundRect(placements: readonly PropPlacement[], props: Re
   return rect
 }
 
-function hexChannels(hex: string): [number, number, number] {
-  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
-  if (!match) throw new Error(`"${hex}" is not a #rrggbb color.`)
-  return [parseInt(match[1]!, 16), parseInt(match[2]!, 16), parseInt(match[3]!, 16)]
-}
-
-/** Mixes two #rrggbb colors in sRGB, as CSS `color-mix(in srgb, ...)` does. */
-export function mixSrgb(from: string, to: string, amount: number): string {
-  const a = hexChannels(from)
-  const b = hexChannels(to)
-  return `#${a.map((x, i) => Math.round(x + (b[i]! - x) * amount).toString(16).padStart(2, '0')).join('')}`
-}
-
 /**
- * The eye-level atmosphere of a layout. The fog has the pack glow color, so it matches the stage
- * background. The fog scales with the layout span: the far layout edge fades, and the apron past it
- * is opaque fog before the horizon.
+ * The eye-level atmosphere of a layout. The fog has the sky horizon color, so the fogged ground meets
+ * the sky without a seam. The fog scales with the layout span: the far layout edge fades, and the
+ * apron past it is opaque fog before the horizon.
  */
-export function routeAtmosphere(look: { glow: string; backdrop: string }, groundColor: string, hole: GroundRect): RouteAtmosphere {
+export function routeAtmosphere(sky: RouteAtmosphere['sky'], groundColor: string, hole: GroundRect): RouteAtmosphere {
   const span = Math.max(hole.maxX - hole.minX, hole.maxZ - hole.minZ)
   const near = Math.max(MIN_FOG_NEAR, span * FOG_NEAR)
   const far = Math.max(near + MIN_FOG_DEPTH, span * FOG_FAR)
   return {
-    fog: { color: look.glow, near, far },
-    sky: { horizon: look.glow, zenith: mixSrgb(look.glow, look.backdrop, ZENITH_BACKDROP) },
+    fog: { color: sky.horizon, near, far },
+    sky: { horizon: sky.horizon, zenith: sky.zenith },
     apron: { color: groundColor, hole, reach: far + APRON_MARGIN },
   }
 }

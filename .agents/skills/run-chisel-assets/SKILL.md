@@ -84,7 +84,13 @@ Use metres and the 1.80 m adult reference. Check the working height of seats and
    npm run verify:visual -- --only '^(09|10)' --out /tmp/chisel-scene-review
    # Draw-call and triangle budget of every construction-kit layout:
    npm run meter:layouts
+   # Start and end of every kit route at desktop and 390 px, roofs on:
+   npm run verify:routes -- --port 4198 --out /tmp/chisel-routes
+   # Fail route ends that look at a near wall (no browser):
+   npm run verify:framing
    ```
+
+   Review the route end captures before you hand off a layout. A route end must show its destination, not a wall 1 m away. `verify:framing` fails a route end when the median ray distance is under 1.5 m or when one piece within 2 m fills more than half of the view. Tag only roofs and ceilings with `hideWithRoof`, never a wall that stands on a walking floor.
 
    Check the intended action at desktop, 390 px, and 320 px. Keep faces, hands, and working parts visible. In grayscale, check the actor and working prop against the surface behind them. In color, keep the strongest contrast at the action. Use the full scene view to check the layout. Rebuild and render thumbnails again after a prop palette change. Staging rejects GLBs with stale baked colors.
 
