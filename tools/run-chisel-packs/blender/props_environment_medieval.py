@@ -27,12 +27,16 @@ def _block(p, x, z, bottom, top, width, depth, region, **options):
           region, **options)
 
 
-def _tile(p, x, z, bottom, top, width, depth, region, bevel, **options):
-    """A paving unit with a bevel on its top edge only. Its sides stand on a bed, so it has no bottom face."""
+def _tile(p, x, z, bottom, top, width, depth, region, bevel, chamfer=False, **options):
+    """A paving unit with a bevel on its top edge only. Its sides stand on a bed, so it has no bottom face.
+
+    A `chamfer` unit is low enough that one sloped side reads as the bevel, so it has no upright band.
+    """
     def ring(y, inset):
         return [V(x + sx * (width / 2 - inset), y, z + sz * (depth / 2 - inset))
                 for sx, sz in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
-    p.loft([ring(bottom, 0), ring(top - bevel, 0), ring(top, bevel)], region, cap_end=True, **options)
+    rings = [ring(bottom, 0), ring(top, bevel)] if chamfer else [ring(bottom, 0), ring(top - bevel, 0), ring(top, bevel)]
+    p.loft(rings, region, cap_end=True, **options)
 
 
 def _beam(p, start, end, radius, region='secondary'):
@@ -70,7 +74,7 @@ def _paving(p, ports):
             paved = (i in (1, 2) and j in (1, 2) or
                      i in (1, 2) and ('n' if z > 0 else 's') in ports or
                      j in (1, 2) and ('e' if x > 0 else 'w') in ports)
-            _tile(p, x, z, .115, .14, .5, .5, 'skin' if paved else 'primary', .007,
+            _tile(p, x, z, .115, .14, .5, .5, 'skin' if paved else 'primary', .009, chamfer=True,
                   ao=.04 * ((i + 2 * j) % 3 - 1))
 
 
@@ -107,7 +111,7 @@ def _floor(p, kind):
         for j, (z0, z1, joints) in enumerate(courses):
             for i, (a, b) in enumerate(zip(joints, joints[1:])):
                 _tile(p, (a + b) / 2, (z0 + z1) / 2, .11, .14, b - a - .025, z1 - z0 - .025,
-                      'secondary' if (i + j) % 4 == 3 else 'skin', .01,
+                      'secondary' if (i + j) % 4 == 3 else 'skin', .012, chamfer=True,
                       ao=(.06, -.04, .02, -.07)[(i + 2 * j) % 4])
 
 

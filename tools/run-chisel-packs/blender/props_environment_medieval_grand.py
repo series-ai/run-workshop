@@ -470,9 +470,10 @@ def _oriel(p):
 def _bay_variant(p, kind):
     """The country bay roof in other coverings.
 
-    Slate, tile and shingle use a smooth hipped cover without stepped
-    courses or a dormer, so no upright face stands at eye level beside a
-    terrace walk. Slate adds ridge finials and tile a spirelet.
+    Slate, tile and shingle use a hipped cover with four lapped courses
+    and no dormer. A lap has only its sloped top face, so no upright face
+    stands at eye level beside a terrace walk. Slate adds ridge finials
+    and tile a spirelet.
     """
     if kind == 'thatch_aged':
         _bay_roof(p, 'thatch')
@@ -489,6 +490,15 @@ def _bay_variant(p, kind):
         lift = V(0, .012, 0)
         p.face([p.vert(v + lift) for v in (a, b, b.lerp(top_b, .18), a.lerp(top_a, .18))], 'hair',
                toward=V(0, 1, 0), ao=-.04)
+        # Each course is a lap whose lower edge stands proud of the slope. Only the top face is drawn,
+        # so no upright face stands at eye level beside a terrace walk.
+        for k, f in enumerate((.18, .36, .54, .72)):
+            g = f + .18
+            shade = (a.lerp(top_a, f - .035), b.lerp(top_b, f - .035), b.lerp(top_b, f), a.lerp(top_a, f))
+            p.face([p.vert(v + V(0, .008, 0)) for v in shade], 'hair', toward=V(0, 1, 0), ao=-.06)
+            lap = (a.lerp(top_a, f) + V(0, .045, 0), b.lerp(top_b, f) + V(0, .045, 0),
+                   b.lerp(top_b, g) + V(0, .006, 0), a.lerp(top_a, g) + V(0, .006, 0))
+            p.face([p.vert(v) for v in lap], 'eye', toward=V(0, 1, 0), ao=.05 - .03 * (k % 2))
     p.prism((-.74, rise + .02, 0), (.74, rise + .02, 0), .09, .09, 4, 'primary', up=Y)
     for z in (-.35, .35):
         _block(p, 0, z, 0, .14, 4.70, .14, 'secondary')

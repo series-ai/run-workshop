@@ -111,6 +111,48 @@
     "prop_medieval_env_keep_roof": {
       "emissive": { "region": "skin", "strength": 0.35 },
       "halos": []
+    },
+    "prop_medieval_env_village_jetty_dress": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "glow", "offset": [-1.01, 1.87, -0.03], "color": "#ffc46a", "radius": 0.55, "intensity": 0.35 },
+        { "kind": "glow", "offset": [1.01, 1.87, -0.03], "color": "#ffc46a", "radius": 0.55, "intensity": 0.35 }
+      ]
+    },
+    "prop_medieval_env_village_oriel_dress": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.98, -0.25], "color": "#ffc46a", "radius": 0.7, "intensity": 0.35 },
+        { "kind": "glow", "offset": [-1.25, 1.0, 0.15], "color": "#ffc46a", "radius": 0.4, "intensity": 0.3 },
+        { "kind": "glow", "offset": [1.25, 1.0, 0.15], "color": "#ffc46a", "radius": 0.4, "intensity": 0.3 }
+      ]
+    },
+    "prop_medieval_env_village_front_dress": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.75, 1.19, -0.16], "color": "#f2b04a", "radius": 0.42, "intensity": 0.6 },
+        { "kind": "glow", "offset": [-1.21, 0.68, 0.15], "color": "#ffc46a", "radius": 0.45, "intensity": 0.3 },
+        { "kind": "glow", "offset": [1.21, 0.68, 0.15], "color": "#ffc46a", "radius": 0.45, "intensity": 0.3 }
+      ]
+    },
+    "prop_medieval_env_village_lamp_post": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 2.24, -0.34], "color": "#f2b04a", "radius": 0.5, "intensity": 0.7 },
+        { "kind": "floor", "offset": [0, 0.02, -0.34], "color": "#f2b04a", "radius": 1.6, "intensity": 0.35 }
+      ]
+    },
+    "prop_medieval_env_village_wall_lantern": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.16, -0.15], "color": "#f2b04a", "radius": 0.45, "intensity": 0.65 }
+      ]
+    },
+    "prop_medieval_env_village_sconce": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.38, -0.04], "color": "#f08a3c", "radius": 0.35, "intensity": 0.6 }
+      ]
     }
   }
 }

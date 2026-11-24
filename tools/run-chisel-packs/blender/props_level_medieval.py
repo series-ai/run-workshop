@@ -15,6 +15,7 @@ from props_environment_medieval_country import ANIMATED_PROPS as COUNTRY_ANIMATE
 from props_environment_medieval_country import ENVIRONMENT_PROPS as COUNTRY_PROPS
 from props_environment_medieval_grand import ANIMATED_PROPS as GRAND_ANIMATED
 from props_environment_medieval_grand import ENVIRONMENT_PROPS as GRAND_PROPS
+from props_environment_medieval_village import ENVIRONMENT_PROPS as VILLAGE_PROPS
 from props_kit_medieval import KIT_PROPS
 from props_medieval_quay import QUAY_PROPS, prop_castle_keep_tower, prop_thatched_cottage
 import polykit as pk
@@ -421,6 +422,7 @@ MEDIEVAL_LEVEL_STATIC = [
     *CASTLE_PROPS,
     *COUNTRY_PROPS,
     *GRAND_PROPS,
+    *VILLAGE_PROPS,
     (prop_grass_tile, 'Meadow Grass Tile'),
     (prop_dirt_path_tile, 'Village Dirt Path Tile'),
     (prop_cobble_road_tile, 'Cobblestone Street Tile'),
