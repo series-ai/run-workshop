@@ -158,15 +158,21 @@ def bridge_landing(p, closed):
 
 
 def mine_lid(p):
-    for z,rise in [(-1.86,.035),(1.86,.965)]:
-        for x in (-1.76,1.76):
-            block(p,x,1.2+rise-.035,z,.22,2.4,.24,'primary')
+    # The roof is only the inclined arch. Its timber set is a separate wall piece.
+    # The arch starts 2.40 m above the set base, so place the roof 2.40 m higher than the set.
     for i,(x,u) in enumerate(zip(ARCH_EDGE, ARCH_EDGE[1:])):
         a=2.4+ARCH_RISE[i]
         b=2.4+ARCH_RISE[i+1]
         rings=[[V(px,y+h,z) for px,y in [(x,a),(u,b),(u,b+.47),(x,a+.47)]]
                for z,h in [(-2,0),(2,1)]]
         p.loft(rings,'skin',cap_start=True,cap_end=True)
+
+
+def mine_lid_set(p):
+    # Posts, cap beams, and braces stand on the gallery floor and carry the arch.
+    for z,rise in [(-1.86,.035),(1.86,.965)]:
+        for x in (-1.76,1.76):
+            block(p,x,1.2+rise-.035,z,.22,2.4,.24,'primary')
     for z,h in [(-1.86,.035),(1.86,.965)]:
         block(p,0,2.32+h,z,3.78,.24,.26,'metal')
         for side in (-1,1):
@@ -234,4 +240,5 @@ register('sump_grade','Drainage Gallery Incline',mine_way,1.00)
 register('sump_frame','Timbered Drainage Gallery',mine_way,0)
 register('kiln_bent','Open Furnace Roof Support',forge_bent)
 register('sump_raking_lid','Inclined Gallery Roof',mine_lid)
+register('sump_raking_set','Inclined Gallery Timber Set',mine_lid_set)
 register('sump_fall','Reverse Drainage Gallery Incline',mine_way,1.00,True)

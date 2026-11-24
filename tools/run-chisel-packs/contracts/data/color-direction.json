@@ -5323,6 +5323,15 @@
             "metal": "#525c60",
             "eye": "#ffd17c"
           },
+          "prop_monsters_env_sump_raking_set": {
+            "skin": "#826f5c",
+            "hair": "#414248",
+            "primary": "#70523e",
+            "secondary": "#414c50",
+            "accent": "#477f82",
+            "metal": "#525c60",
+            "eye": "#ffd17c"
+          },
           "prop_monsters_env_sump_fall": {
             "skin": "#826f5c",
             "hair": "#414248",

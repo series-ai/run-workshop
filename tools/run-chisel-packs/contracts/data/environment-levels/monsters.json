@@ -543,9 +543,9 @@
       {"id": "prop_monsters_env_talus_foot", "position": [11.1, -1.48, 6], "rotationY": -1.5707963267948966},
       {"id": "prop_monsters_env_talus_foot", "position": [11.1, -1.48, 12], "rotationY": -1.5707963267948966},
       {"id": "prop_monsters_env_sump_fall", "position": [-4.0, -1, 0.0], "rotationY": 1.5707963267948966},
-      {"id": "prop_monsters_env_sump_raking_lid", "position": [-4.0, -1, 0.0], "rotationY": -1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_sump_raking_lid", "position": [-4.0, 1.4, 0.0], "rotationY": -1.5707963267948966, "hideWithRoof": true},
       {"id": "prop_monsters_env_sump_grade", "position": [4.0, -1, 0.0], "rotationY": 1.5707963267948966},
-      {"id": "prop_monsters_env_sump_raking_lid", "position": [4.0, -1, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_sump_raking_lid", "position": [4.0, 1.4, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
       {"id": "prop_monsters_env_sump_frame", "position": [0.0, -1, 0.0], "rotationY": 1.5707963267948966},
       {"id": "prop_monsters_env_cleft_soffit", "position": [0.0, 1.4, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
       {"id": "prop_monsters_env_cleft_pavement", "position": [-8.0, 0, 0.0]},
@@ -612,7 +612,9 @@
       {"id": "prop_monsters_env_story_debris", "position": [9.7, 0.16, 2.6], "rotationY": 0.7},
       {"id": "prop_monsters_env_story_crate_smashed", "position": [-9.3, 0.16, -9.0], "rotationY": -0.4},
       {"id": "prop_monsters_env_story_barrel_broken", "position": [9.2, 0.16, 5.6], "rotationY": 1.9},
-      {"id": "prop_monsters_env_glow_pool_crystal", "position": [-6.0, 0.16, -12.2], "rotationY": 0.4}
+      {"id": "prop_monsters_env_glow_pool_crystal", "position": [-6.0, 0.16, -12.2], "rotationY": 0.4},
+      {"id": "prop_monsters_env_sump_raking_set", "position": [-4.0, -1, 0.0], "rotationY": -1.5707963267948966},
+      {"id": "prop_monsters_env_sump_raking_set", "position": [4.0, -1, 0.0], "rotationY": 1.5707963267948966}
     ],
     "route": [
       [
@@ -771,12 +773,13 @@
       {"id": "prop_monsters_env_kiln_monitor", "position": [8.0, 2.4, -8.0], "hideWithRoof": true},
       {"id": "prop_monsters_env_kiln_firewall", "position": [8.0, 0, -9.627499997615814], "rotationY": 3.141592653589793},
       {"id": "prop_monsters_env_sump_grade", "position": [-4.0, -1, 0.0], "rotationY": 1.5707963267948966},
-      {"id": "prop_monsters_env_sump_raking_lid", "position": [-4.0, -1, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_monsters_env_sump_raking_lid", "position": [-4.0, 1.4, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
       {"id": "prop_monsters_env_sump_frame", "position": [-8.0, -1, 0.0], "rotationY": 1.5707963267948966},
       {"id": "prop_monsters_env_cleft_pocket", "position": [-8.000000178813934, -1, 1.094919561577457e-23], "rotationY": -1.5707963267948966},
       {"id": "prop_monsters_env_cleft_soffit", "position": [-8.0, 1.4, 0.0], "rotationY": 1.5707963267948966, "hideWithRoof": true},
       {"id": "prop_monsters_env_rift_brazier_tall", "position": [-9.25, -0.85, -0.6]},
-      {"id": "prop_monsters_env_rift_brazier_low", "position": [-8.6, -0.85, 1.15]}
+      {"id": "prop_monsters_env_rift_brazier_low", "position": [-8.6, -0.85, 1.15]},
+      {"id": "prop_monsters_env_sump_raking_set", "position": [-4.0, -1, 0.0], "rotationY": 1.5707963267948966}
     ],
     "route": [
       [
