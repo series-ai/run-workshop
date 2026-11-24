@@ -37,6 +37,8 @@ from props_environment_monsters import drum, section, turn
 from props_environment_monsters_chambers import FLAG_JOINTS, flag_nodes
 from props_environment_monsters_vaults import hang
 from props_monsters_quarry import block, rock, strut
+from props_environment_monsters_statuary import skull as statuary_skull
+from props_environment_monsters_statuary import tomb_face
 
 
 # ---- Shared parts ------------------------------------------------------------------------
@@ -49,9 +51,8 @@ def plain_pier(p, x, z, h):
 
 
 def skull(p, x, y, z, s=1.0, face=-1):
-    # A skull block with dark sockets on the side that faces `face` along Z.
-    block(p, x, y+.09*s, z, .20*s, .18*s, .20*s, 'accent', taper=.82, cap_start=False)
-    block(p, x, y+.11*s, z+face*.10*s, .13*s, .045*s, .012, 'secondary', ao=-.30, cap_start=False)
+    # A faceted shelf skull with eye and nose cavities on the side that faces `face` along Z.
+    statuary_skull(p, x, y, z, s, face, detail=0)
 
 
 def bone_course(p, x0, x1, y, z, depth, face=-1):
@@ -74,7 +75,7 @@ def bay_walls(p, ports, h, face):
 
 def ossuary_face(p, h, skulls=(3, 3)):
     # A wall of bone niches. Two shelves hold courses of long bones topped by a row of skulls.
-    block(p, 0, h/2, 1.85, 3.00, h, .30, 'secondary')
+    block(p, 0, h/2, 1.85, 3.00, h, .30, 'secondary', cap_start=False)
     block(p, 0, .14, 1.62, 3.00, .28, .16, 'skin', cap_start=False)
     block(p, 0, h-.12, 1.62, 3.00, .24, .16, 'skin', ao=.04)
     for y, count in zip((.52, 1.40), skulls):
@@ -90,26 +91,6 @@ def ossuary_bay(p, ports, skulls):
 
 
 # ---- Tomb hall ---------------------------------------------------------------------------
-
-def tomb_face(p, h):
-    # A carved tomb wall: a stepped plinth, a knot panel between two pilasters, a burial niche
-    # with a sealed slab and a frieze band below the cornice.
-    block(p, 0, h/2, 1.85, 3.00, h, .30, 'secondary')
-    block(p, 0, .20, 1.60, 3.00, .40, .22, 'skin', cap_start=False)
-    block(p, 0, .48, 1.66, 3.00, .16, .14, 'skin', ao=.03, cap_start=False)
-    for x in (-1.18, 1.18):
-        block(p, x, 2.0, 1.64, .36, 3.0, .18, 'skin', taper=(.9, 1.0), cap_start=False)
-    # The burial niche with a sealed slab and a small lamp.
-    section(p, [(-.70, .56), (.70, .56), (.70, 1.70), (0, 2.08), (-.70, 1.70)], 1.66, 1.70, 'primary', -.20)
-    block(p, 0, 1.12, 1.62, 1.10, .96, .08, 'skin', ao=-.04, cap_start=False)
-    block(p, 0, 1.12, 1.575, .70, .10, .02, 'accent', cap_start=False)
-    # A knot panel: a raised lozenge with a crossed band.
-    block(p, 0, 2.86, 1.64, 1.60, .90, .16, 'skin', ao=.02, cap_start=False)
-    block(p, 0, 2.86, 1.555, .52, .52, .03, 'accent', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized())
-    block(p, 0, 2.86, 1.54, .22, .22, .03, 'metal', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized())
-    block(p, 0, 3.52, 1.64, 3.00, .14, .18, 'metal', ao=.04, cap_start=False)
-    block(p, 0, h-.16, 1.62, 3.00, .32, .22, 'skin', ao=.06)
-
 
 def tomb_bay(p, ports):
     bay_walls(p, ports, 4.20, tomb_face)

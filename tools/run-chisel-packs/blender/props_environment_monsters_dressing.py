@@ -23,9 +23,10 @@ from mathutils import Matrix
 import polykit as pk
 from polykit import V, X, Y, Z
 from props_environment_monsters import drum, section, turn
-from props_environment_monsters_crypt import skull
 from props_environment_monsters_vaults import hang
 from props_monsters_quarry import block, rock, strut
+from props_environment_monsters_statuary import bone_pile, guardian_statue, shackle_wall, skull, skull_heap
+from props_environment_monsters_statuary import tapestry
 
 
 # ---- Shared parts ------------------------------------------------------------------------
@@ -55,34 +56,6 @@ def flame(p, x, y, z, r=.03, h=.10):
 
 
 # ---- Floor dressing: bones, remains and loot ---------------------------------------------
-
-def bone_pile(p):
-    # A low heap of long bones and three skulls on a dark stain.
-    rng = random.Random(2101)
-    p.lathe([(.80, 0), (.78, .015)], 9, 'secondary', cap_end=True, ao=-.18)
-    rock(p, 0, 0, 0, .55, .24, .48, 2102, 'primary', 6)
-    for k in range(10):
-        a = k*math.tau/10+rng.uniform(-.2, .2)
-        r0, r1 = rng.uniform(.05, .25), rng.uniform(.45, .72)
-        y0 = .20-r0*.25
-        bone(p, (math.cos(a)*r0, y0, math.sin(a)*r0), (math.cos(a+.4)*r1, .03, math.sin(a+.4)*r1), .03)
-    scatter_bones(p, rng, 5, .75)
-    for x, y, z, s in ((-.12, .18, .08, 1.0), (.22, .10, -.18, .9), (-.45, .0, -.30, .85)):
-        skull(p, x, y, z, s, 1)
-
-
-def skull_heap(p):
-    # A stepped heap of skulls on a bed of bones, as heaped in an ossuary corner.
-    rng = random.Random(2111)
-    rock(p, 0, 0, 0, .62, .18, .54, 2112, 'secondary', 6)
-    tiers = ((.0, 8, .44), (.17, 5, .28), (.33, 2, .12))
-    for y, count, ring_r in tiers:
-        for k in range(count):
-            a = k*math.tau/count+y*3
-            skull(p, math.cos(a)*ring_r, y+.08, math.sin(a)*ring_r, rng.uniform(.9, 1.05), 1)
-    skull(p, 0, .50, 0, 1.0, 1)
-    scatter_bones(p, rng, 6, .70)
-
 
 def fallen_remains(p):
     # A fallen adventurer: a skeleton on its back, a rusted sword, a dented shield and a helm.
@@ -183,8 +156,10 @@ def book_stack(p):
 def candle_cluster(p):
     # A cluster of tallow candles on a pool of old wax. Their flames are the light.
     rng = random.Random(2161)
-    p.lathe([(.42, 0), (.40, .03), (.20, .05)], 8, 'accent', cap_start=False, cap_end=True, band_ao=[-.02, .06],
-            band_regions=['accent', 'accent'])
+    # Old wax spills in a low uneven pool: darker than the candles, so it does not read as a disc.
+    rng0 = random.Random(2160)
+    wax = [(math.cos(k*math.tau/7)*rng0.uniform(.24, .36), math.sin(k*math.tau/7)*rng0.uniform(.24, .36)) for k in range(7)]
+    p.loft([[V(x, 0, z) for x, z in wax], [V(x*.8, .03, z*.8) for x, z in wax]], 'primary', cap_end=True, ao=-.06)
     for k in range(8):
         a, d = k*math.tau/8+rng.uniform(-.3, .3), rng.uniform(.05, .30)
         x, z = math.cos(a)*d, math.sin(a)*d
@@ -371,55 +346,6 @@ def rock_column(p, seed=2251):
 
 
 # ---- Wall dressing -----------------------------------------------------------------------
-
-def shackle_wall(p):
-    # A wall plate with iron rings, hanging chains and open shackles, and remains slumped below.
-    # The back is at Z = 0.
-    block(p, 0, 1.30, .04, 1.80, 1.20, .08, 'skin', cap_start=False)
-    for s in (-1, 1):
-        x = s*.55
-        p.lathe([(.06, 1.70), (.06, 1.74)], 6, 'metal', center=(x, 0, .10), cap_end=True)
-        for k in range(6):
-            y = 1.66-k*.11
-            if k % 2:
-                block(p, x, y, .11, .03, .12, .07, 'metal', cap_start=False)
-            else:
-                block(p, x, y, .11, .07, .12, .03, 'metal', cap_start=False)
-        p.lathe([(.07, .92), (.08, 1.0), (.07, 1.04)], 6, 'metal', center=(x, 0, .13))
-    # Remains sit against the wall with the skull dropped forward.
-    skull(p, .04, .62, .30, 1.0, 1)
-    block(p, 0, .32, .18, .34, .50, .18, 'accent', taper=(.8, .9), cap_start=False)
-    for k in range(3):
-        bone(p, (-.17, .36+k*.10, .26), (.17, .36+k*.10, .26), .016)
-    for s in (-1, 1):
-        bone(p, (s*.12, .08, .25), (s*.18, .10, .70), .03)
-        bone(p, (s*.18, .10, .70), (s*.22, .03, .98), .025)
-        bone(p, (s*.20, .55, .20), (s*.42, .30, .42), .022)
-    block(p, 0, .05, .30, 1.40, .10, .50, 'secondary', ao=-.08)
-
-
-def tapestry(p, emblem='accent'):
-    # A torn tapestry on an iron rod. The strips end at different heights. The back is at Z = 0.
-    # The lowest strip tip is the lowest point; the rod is 2.2 m above it.
-    strut(p, (-.85, 2.20, .06), (.85, 2.20, .06), .025, 'metal')
-    for s in (-1, 1):
-        p.lathe([(.035, 2.17), (.05, 2.20), (.035, 2.23)], 5, 'metal', center=(s*.90, 0, .06))
-    rng = random.Random(2261)
-    xs = [-.75, -.45, -.15, .15, .45, .75]
-    for k in range(5):
-        x0, x1 = xs[k], xs[k+1]
-        low = (0.0 if k == 2 else rng.uniform(.10, .70))
-        block(p, (x0+x1)/2, (2.18+low)/2, .05, x1-x0+.002, 2.18-low, .02, 'primary', ao=-.02*(k % 2),
-              cap_start=False)
-        block(p, (x0+x1)/2, low+.03, .05, (x1-x0)*.5, .06, .024, 'primary', taper=(.3, 1.0), up=V(0, -1, 0),
-              cap_start=False)
-    block(p, 0, 2.02, .062, 1.50, .08, .01, 'metal', cap_start=False)
-    block(p, 0, 1.40, .065, .44, .44, .01, emblem, right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized(),
-          cap_start=False)
-    block(p, 0, 1.40, .072, .18, .18, .01, 'secondary', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized(),
-          cap_start=False)
-    block(p, 0, .70, .062, .90, .05, .01, 'metal', cap_start=False)
-
 
 def thread(p, a, b, r=.007):
     p.prism(a, b, r, r, 3, 'accent', up=Z, cap_start=False, cap_end=False)
@@ -632,42 +558,6 @@ def gargoyle(p):
         with p.placed(Matrix.Translation(V(s*.22, 1.12, -.08)) @ Matrix.Rotation(s*.25, 4, 'Z') @ Matrix.Rotation(math.pi/2, 4, 'Y')):
             section(p, [(0, 0), (.50, .10), (.62, .72), (.20, .50)], -.02, .02, 'primary')
     p.tube([V(0, .86, -.30), V(.10, .84, -.50)], [.05, .03], 4, 'skin', up=Y, tip_end=V(.20, .83, -.42))
-
-
-def guardian_statue(p, s=1.0):
-    # A stone guardian on a plinth with a great sword planted point down. 5.0 m high at s = 1.
-    with p.placed(Matrix.Scale(s, 4)):
-        block(p, 0, .45, 0, 1.80, .90, 1.80, 'secondary', cap_start=False)
-        block(p, 0, 1.00, 0, 1.55, .20, 1.55, 'skin', cap_start=False)
-        block(p, 0, .60, .905, 1.20, .40, .01, 'accent', cap_start=False)
-        for sx in (-1, 1):
-            block(p, sx*.26, 1.62, 0, .32, 1.04, .40, 'skin', taper=(1.15, 1.0), cap_start=False)
-            block(p, sx*.26, 1.18, .08, .36, .16, .58, 'primary', cap_start=False)
-        block(p, 0, 2.30, 0, .96, .56, .62, 'primary', taper=(.85, .9), cap_start=False)
-        block(p, 0, 2.62, 0, .86, .12, .52, 'metal', cap_start=False)
-        block(p, 0, 3.10, 0, .84, .90, .52, 'skin', taper=(1.22, 1.05), cap_start=False)
-        block(p, 0, 3.10, .27, .40, .50, .02, 'accent', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized(),
-              cap_start=False)
-        for sx in (-1, 1):
-            p.lathe([(.30, 3.38), (.30, 3.52), (.16, 3.70)], 6, 'primary', center=(sx*.62, 0, 0), cap_start=True,
-                    tip_end=V(sx*.62, 3.74, 0))
-            strut(p, (sx*.62, 3.40, 0), (sx*.50, 2.86, .30), .11, 'skin')
-            strut(p, (sx*.50, 2.86, .30), (sx*.14, 2.62, .52), .095, 'skin')
-            block(p, sx*.11, 2.62, .52, .16, .18, .18, 'skin', cap_start=False)
-        block(p, 0, 3.66, 0, .30, .14, .30, 'skin', cap_start=False)
-        block(p, 0, 3.92, .02, .40, .44, .44, 'primary', taper=(.9, .9), cap_start=False)
-        block(p, 0, 3.92, .245, .30, .05, .01, 'secondary', ao=-.30, cap_start=False)
-        block(p, 0, 4.18, 0, .08, .16, .40, 'metal', cap_start=False)
-        for sx in (-1, 1):
-            p.tube([V(sx*.20, 4.00, 0), V(sx*.42, 4.16, -.04), V(sx*.50, 4.42, -.10)], [.07, .05, .035], 5, 'accent',
-                   up=Z, tip_end=V(sx*.46, 4.66, -.12))
-        # The sword is planted point down on the plinth.
-        strut(p, (0, 2.82, .56), (0, 2.42, .56), .035, 'primary')
-        p.lathe([(.06, 2.84), (.07, 2.90)], 6, 'metal', center=(0, 0, .56), cap_start=True, cap_end=True)
-        block(p, 0, 2.38, .56, .80, .08, .10, 'metal', cap_start=False)
-        p.tube([V(0, 2.34, .56), V(0, 1.30, .56)], [(.10, .025), (.085, .022)], 4, 'metal', up=Z,
-               tip_end=V(0, 1.10, .56))
-        block(p, 0, 2.70, -.30, .90, 1.60, .08, 'primary', taper=(1.0, .9), cap_start=False)
 
 
 def temple_wing(p):

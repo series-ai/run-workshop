@@ -26,6 +26,8 @@ from props_environment_monsters import drum, section
 from props_environment_monsters_chasm import WALL_END, axle, ember
 from props_environment_monsters_finish import strata
 from props_monsters_quarry import block, rock, spike, strut
+from props_environment_monsters_statuary import vault_guardian as guardian
+from props_environment_monsters_statuary import gear_train
 
 WALL_REGIONS = ['secondary', 'secondary', 'primary', 'skin', 'hair', 'skin', 'primary', 'skin', 'skin']
 
@@ -125,8 +127,12 @@ def wall_lavafall(p):
     # A notch in the lip feeds a fall of lava into a pool at the foot.
     path = [V(0, 6.16, -.40), V(0, 6.02, .26), V(.04, 5.0, .52), V(-.04, 3.4, .86), V(.06, 1.8, 1.30),
             V(0, .40, 1.86), V(0, .06, 2.10)]
-    p.tube(path, [(.46, .10), (.50, .12), (.44, .14), (.40, .16), (.42, .16), (.50, .14), (.56, .10)],
-           6, 'eye', up=Z, cap_start=True, cap_end=True)
+    p.tube(path, [(.62, .14), (.70, .18), (.66, .22), (.62, .24), (.66, .24), (.74, .20), (.80, .14)],
+           6, 'eye', up=Z, cap_start=True, cap_end=True, band_ao=[.10, .05, .0, .0, .05, .10])
+    # Dark crust edges run down both sides of the fall.
+    for s in (-1, 1):
+        p.tube([q+V(s*.60, .0, .06) for q in path[1:-1]], [(.10, .10)]*5, 4, 'secondary', up=Z, cap_start=True,
+               cap_end=True)
     drum(p, 0, 0, 2.20, [(1.30, 0), (1.22, .09)], 'eye', 9)
     # The glow pool spreads on the floor and the light washes the rock beside the fall.
     glow = [[V(math.cos(i*math.tau/9)*r, y, 2.20+math.sin(i*math.tau/9)*r*.88) for i in range(9)]
@@ -396,42 +402,6 @@ def rubble(p):
 
 # ---- Statuary --------------------------------------------------------------------
 
-def guardian(p):
-    # A horned warden rests both hands on a sword. The figure faces +Z and is 4.3 m high.
-    block(p, 0, .26, 0, 1.90, .52, 1.90, 'secondary', corner=.10)
-    block(p, 0, .66, 0, 1.56, .28, 1.56, 'skin', corner=.08)
-    block(p, 0, .84, .74, 1.20, .08, .06, 'accent')
-    base = .80
-    for s in (-1, 1):
-        block(p, s*.24, base+.10, .10, .26, .20, .44, 'skin')
-        p.tube([V(s*.24, base+.18, .02), V(s*.25, base+.80, 0), V(s*.23, base+1.30, -.02)],
-               [.15, .17, .19], 6, 'skin', up=Z, cap_start=True, cap_end=True)
-    # The tasset and the cloak hang from the belt.
-    p.lathe([(.48, base+1.06), (.42, base+1.42), (.38, base+1.62)], 8, 'primary', cap_start=True, cap_end=True,
-            scale_z=.74)
-    section(p, [(-.50, base+.30), (.50, base+.30), (.56, base+2.40), (-.56, base+2.40)], -.40, -.30, 'secondary')
-    # The chest widens to the shoulders.
-    p.loft([pk_rect(base+1.58, .40, .26), pk_rect(base+2.10, .52, .30), pk_rect(base+2.52, .60, .30)],
-           'skin', cap_start=True, cap_end=True, band_regions=['skin', 'accent'])
-    for s in (-1, 1):
-        p.lathe([(.30, 0), (.32, .16), (.20, .30)], 6, 'accent', center=(s*.62, base+2.36, 0), cap_start=True,
-                cap_end=True)
-        p.tube([V(s*.64, base+2.36, .02), V(s*.58, base+1.86, .26), V(s*.18, base+1.62, .44)],
-               [.14, .13, .11], 5, 'skin', up=X, cap_start=True, cap_end=True)
-    # The helm has a dark visor slot and two swept horns.
-    p.lathe([(.18, base+2.50), (.27, base+2.66), (.26, base+2.96), (.16, base+3.12)], 7, 'skin',
-            cap_start=True, cap_end=True)
-    block(p, 0, base+2.86, .23, .28, .05, .06, 'eye')
-    for s in (-1, 1):
-        p.tube([V(s*.22, base+2.94, 0), V(s*.46, base+3.14, -.04), V(s*.56, base+3.46, -.10)],
-               [.08, .06, .035], 5, 'accent', up=Z, cap_start=True, tip_end=V(s*.50, base+3.70, -.14))
-    # The sword stands point down in front of the figure.
-    block(p, 0, base+1.66, .48, .12, .14, .12, 'metal')
-    block(p, 0, base+1.50, .48, .74, .08, .12, 'metal')
-    block(p, 0, base+.66, .48, .18, 1.62, .045, 'metal', taper=(1.0, 1.0))
-    p.lathe([(.07, 0), (.06, .10)], 6, 'accent', center=(0, base+1.73, .48), cap_start=True, cap_end=True)
-
-
 def pk_rect(y, hx, hz):
     return [V(-hx, y, -hz), V(hx, y, -hz), V(hx, y, hz), V(-hx, y, hz)]
 
@@ -446,25 +416,6 @@ def gear(p, x, y, z, radius, teeth, depth, region='metal'):
         block(p, x+math.cos(a)*radius, y+math.sin(a)*radius, z, .16, .14, depth*.9, region,
               right=V(math.cos(a), math.sin(a), 0), up=V(-math.sin(a), math.cos(a), 0))
     axle(p, x, y, z-depth/2-.06, [(radius*.24, 0), (radius*.24, depth+.12)], 'primary', 6)
-
-
-def gear_train(p):
-    # A great wheel drives a pinion. Both turn in the XY plane on a timber frame.
-    block(p, 0, .14, 0, 3.6, .28, 1.10, 'secondary', corner=.06)
-    for x in (-1.60, 1.60):
-        for z in (-.40, .40):
-            block(p, x, 1.84, z, .20, 3.40, .20, 'primary')
-    block(p, 0, 3.58, 0, 3.6, .22, 1.0, 'primary')
-    for z in (-.40, .40):
-        strut(p, (-1.60, .40, z), (-.50, 1.70, z), .07, 'primary')
-    gear(p, -.42, 1.80, 0, 1.10, 12, .20)
-    gear(p, 1.00, 2.42, 0, .52, 8, .22)
-    for a in (0, math.pi/2):
-        block(p, -.42, 1.80, .02, 1.92, .12, .10, 'primary', right=V(math.cos(a), math.sin(a), 0),
-              up=V(-math.sin(a), math.cos(a), 0))
-    strut(p, (1.00, 2.42, -.40), (1.00, 2.42, .40), .05, 'metal')
-    strut(p, (-.42, 1.80, -.40), (-.42, 1.80, .40), .07, 'metal')
-    block(p, 1.0, 1.20, 0, .40, .50, .40, 'skin', corner=.06)
 
 
 def crane(p):

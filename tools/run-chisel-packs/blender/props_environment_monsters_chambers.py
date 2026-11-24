@@ -6,6 +6,7 @@ import random
 from polykit import V, Z
 from props_environment_monsters import drum, section, turn
 from props_monsters_quarry import block, lamp, portal, spike, strut
+from props_environment_monsters_statuary import forge_wall
 
 
 def slab(p, outline, bottom, top, region):
@@ -21,19 +22,6 @@ def forge_floor(p):
     block(p, 0, .105, 0, .88, .01, 4, 'accent')
     for n in range(14):
         block(p, 0, .145, (n+.5)*4/14-2, .9, .03, .19, 'metal')
-
-
-def forge_wall(p):
-    # Three protected fire mouths share one stack.
-    block(p, 0, 1.2, 1.86, 4, 2.4, .28, 'primary')
-    for x in (-1.28, 0, 1.28):
-        section(p, [(x-.63,0),(x+.63,0),(x+.59,1.39),(x+.31,1.74),
-                    (x-.31,1.74),(x-.59,1.39)], 1.35, 1.76, 'skin')
-        section(p, [(x-.41,.36),(x+.41,.36),(x+.41,1.06),(x,1.37),
-                    (x-.41,1.06)], 1.32, 1.37, 'accent')
-        for dx in (-.24, 0, .24):
-            block(p, x+dx, .82, 1.30, .07, 1.04, .09, 'metal')
-        block(p, x, 1.98, 1.58, .46, .84, .44, 'metal', corner=.09)
 
 
 def forge_bent(p):

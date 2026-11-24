@@ -460,17 +460,21 @@ def floor_glow(p, inner, outer, seed):
 
 
 def brazier(p, tall):
-    floor_glow(p, .56 if tall else .58, 1.30, 451 if tall else 452)
+    # The fire lights the floor through the light map, so the prop carries no floor decal.
     if tall:
         for i in range(3):
             a = i*math.tau/3
             strut(p, (math.cos(a)*.52, 0, math.sin(a)*.52), (math.cos(a)*.16, 1.50, math.sin(a)*.16), .04, 'metal')
+            block(p, math.cos(a)*.52, .03, math.sin(a)*.52, .14, .06, .14, 'metal', cap_start=False)
         drum(p, 0, 1.44, 0, [(.14, 0), (.46, .20), (.50, .30), (.42, .30)], 'metal', 8)
         base = 1.70
     else:
-        drum(p, 0, 0, 0, [(.52, 0), (.54, .14), (.40, .38), (.58, .62), (.50, .66)], 'secondary', 7)
+        # A carved stone basin: an octagonal foot, a waisted stem and a bowl with a rolled rim.
+        block(p, 0, .07, 0, .96, .14, .96, 'secondary', corner=.14, cap_start=False)
+        p.lathe([(.36, .14), (.26, .26), (.24, .34), (.44, .52), (.56, .60), (.56, .66), (.46, .68)], 8, 'skin',
+                band_regions=['skin', 'secondary', 'skin', 'skin', 'primary', 'primary'], band_ao=[0, -.04, .02, .04, .06, .08])
         base = .64
-    drum(p, 0, base-.04, 0, [(.40, 0), (.30, .08)], 'eye', 7)
+    drum(p, 0, base-.04, 0, [(.46 if not tall else .40, 0), (.30, .08)], 'eye', 8)
     for i, (dx, dz, h) in enumerate(((0, 0, .62), (.18, .10, .40), (-.16, .12, .34), (.04, -.18, .46))):
         spike(p, dx, base, dz, .14 if i == 0 else .09, h, dx*.4, dz*.4, 'accent' if i == 1 else 'eye')
 

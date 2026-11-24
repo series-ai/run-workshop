@@ -6142,7 +6142,7 @@
             "secondary": "#47393a",
             "accent": "#ff803a",
             "metal": "#4e535b",
-            "eye": "#ffd782"
+            "eye": "#ffb048"
           },
           "prop_monsters_env_kiln_monitor": {
             "skin": "#9a6450",
@@ -7484,12 +7484,12 @@
             "eye": "#ff5a2a"
           },
           "prop_monsters_env_carve_guardian": {
-            "skin": "#6f7869",
+            "skin": "#7b8474",
             "hair": "#4d6a3a",
             "primary": "#5a6152",
             "secondary": "#2b2f2a",
-            "accent": "#c9a45a",
-            "metal": "#8a7040",
+            "accent": "#a8925e",
+            "metal": "#626a5c",
             "eye": "#6ef0a0"
           },
           "prop_monsters_env_canyon_guardian": {
@@ -7498,7 +7498,7 @@
             "primary": "#7d6552",
             "secondary": "#4b3c33",
             "accent": "#d3c3a0",
-            "metal": "#8a6a3a",
+            "metal": "#7a6450",
             "eye": "#ff6a2a"
           },
           "prop_monsters_env_canyon_temple_wing": {

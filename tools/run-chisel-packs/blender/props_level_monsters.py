@@ -15,6 +15,8 @@ from props_environment_monsters_grotto import ENVIRONMENT_PROPS as GROTTO_PROPS
 from props_environment_monsters_crypt import ANIMATED_PROPS as CRYPT_ANIMATED
 from props_environment_monsters_crypt import ENVIRONMENT_PROPS as CRYPT_PROPS
 from props_environment_monsters_dressing import ENVIRONMENT_PROPS as DRESSING_PROPS
+from props_environment_monsters_statuary import ENVIRONMENT_PROPS as STATUARY_PROPS
+from props_environment_monsters_statuary import carved_archway, shrine_altar
 from props_kit_monsters import KIT_PROPS
 from props_monsters_quarry import QUARRY_PROPS, prop_mine_tunnel_mouth, prop_basalt_cliff_block
 import polykit as pk
@@ -83,12 +85,6 @@ def prop_bone_fence(part):
         part.box(V(0, y, 0), (1.96, 0.10, 0.08), 'primary')
 
 
-def prop_cave_archway(part):
-    for sx in (-0.88, 0.88):
-        part.box(V(sx, 1.08, 0), (0.56, 2.16, 0.82), 'secondary', bevel=0.04, taper=0.86)
-    part.box(V(0, 2.22, 0), (2.32, 0.42, 0.84), 'secondary', bevel=0.04, taper=0.88, ao=0.04)
-
-
 def prop_spiked_gate(part):
     for sx in (-0.92, 0.92):
         part.box(V(sx, 1.24, 0), (0.36, 2.48, 0.46), 'primary', bevel=0.02)
@@ -113,16 +109,6 @@ def prop_ruined_keep_tower(part):
         part.box(V(x, 3.24 + h / 2.0, z), (0.54, h, 0.54), 'skin', bevel=0.015, ao=0.04)
     part.box(V(0, 2.55, 0.98), (0.28, 0.62, 0.10), 'secondary', ao=-0.12)
     door_unit(part, (0, 0, 1.02), 0.86, 2.04, 'secondary', 'primary', 'metal')
-
-
-def prop_shaman_shrine(part):
-    part.box(V(0, 0.18, 0), (2.22, 0.36, 2.02), 'secondary', bevel=0.02)
-    for sx in (-0.78, 0.78):
-        part.box(V(sx, 1.32, -0.58), (0.42, 1.96, 0.44), 'skin', bevel=0.02)
-    part.box(V(0, 2.28, -0.58), (2.16, 0.42, 0.56), 'secondary', bevel=0.02)
-    part.box(V(0, 0.76, 0.24), (0.94, 0.80, 0.64), 'skin', bevel=0.02)
-    part.box(V(0, 1.32, 0.24), (0.36, 0.36, 0.36), 'eye', ao=0.26)
-
 
 
 # ---- Vehicles & Siege -------------------------------------------------------
@@ -243,6 +229,14 @@ def prop_lava_bridge(part):
 
 
 
+def prop_cave_archway(part):
+    carved_archway(part)
+
+
+def prop_shaman_shrine(part):
+    shrine_altar(part)
+
+
 MONSTERS_LEVEL_STATIC = [
     *QUARRY_PROPS,
     *KIT_PROPS,
@@ -255,6 +249,7 @@ MONSTERS_LEVEL_STATIC = [
     *GROTTO_PROPS,
     *CRYPT_PROPS,
     *DRESSING_PROPS,
+    *STATUARY_PROPS,
     (prop_basalt_floor_tile, 'Cracked Basalt Floor Tile'),
     (prop_obsidian_dais_tile, 'Obsidian Dais Terrace Tile'),
     (prop_obsidian_stairs, 'Obsidian Temple Stairs'),
@@ -266,11 +261,11 @@ MONSTERS_LEVEL_STATIC = [
     (prop_ruin_wall_straight, 'Shattered Ruin Wall'),
     (prop_ruin_wall_corner, 'Shattered Ruin Corner'),
     (prop_bone_fence, 'Spiked Bone Fence'),
-    (prop_cave_archway, 'Jagged Cavern Archway'),
+    (prop_cave_archway, 'Carved Stone Portal Arch'),
     (prop_spiked_gate, 'Spiked Orc Fortress Gate'),
     (prop_orc_war_hut, 'Orc Hide War Pavilion'),
     (prop_ruined_keep_tower, 'Ruined Watchtower Keep'),
-    (prop_shaman_shrine, 'Horned Shaman Shrine'),
+    (prop_shaman_shrine, 'Horned Shaman Shrine Altar'),
     (prop_mine_tunnel_mouth, 'Cavern Mine Entrance'),
     (prop_bone_war_wagon, 'Spiked Orc War Wagon'),
     (prop_siege_ballista, 'Horned Siege Ballista'),

@@ -34,6 +34,7 @@ from props_environment_monsters_chasm import axle
 from props_environment_monsters_halls import stake
 from props_environment_monsters_vaults import coin, gem, hang
 from props_monsters_quarry import block, rock, spike, strut
+from props_environment_monsters_statuary import war_banner
 
 
 # ---- Cavern domes ------------------------------------------------------------------------
@@ -571,26 +572,6 @@ def fallen_warrior(p):
     block(p, 0, .01, .70, .70, .02, .70, 'primary', right=V(1, 0, -.15).normalized(), up=Y)
 
 
-def war_banner(p):
-    # A standing war banner on a cross-staff and a stone foot. The cloth faces +Z.
-    drum(p, 0, 0, 0, [(.34, 0), (.30, .16), (.16, .22)], 'secondary', 6)
-    strut(p, (0, .20, 0), (0, 3.10, 0), .045, 'primary')
-    p.tube([V(0, 3.10, 0), V(0, 3.20, 0)], [.06, .04], 5, 'metal', up=Z, cap_start=True, tip_end=V(0, 3.44, 0))
-    strut(p, (-.62, 2.90, .04), (.62, 2.90, .04), .03, 'primary')
-    rings = []
-    for y, w, dz in ((2.88, .58, 0), (2.10, .56, .05), (1.30, .52, -.03)):
-        rings.append([V(-w, y, dz+.04), V(w, y, dz+.04), V(w, y, dz+.08), V(-w, y, dz+.08)])
-    p.loft(rings, 'primary', cap_start=True, band_regions=['primary', 'primary'])
-    for s in (-1, 1):
-        p.tube([V(s*.26, 1.30, .03), V(s*.26, 1.10, .03)], [(.26, .02), (.18, .02)], 4, 'primary', up=Z,
-               cap_start=True, tip_end=V(s*.32, .86, .03))
-    block(p, 0, 2.20, .13, .44, .44, .02, 'accent', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized())
-    block(p, 0, 2.20, .145, .16, .16, .02, 'metal', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized())
-    block(p, 0, 2.74, .12, 1.14, .06, .03, 'accent')
-    for s in (-1, 1):
-        strut(p, (s*.60, 2.90, .04), (s*.62, 2.40, .06), .01, 'accent')
-
-
 # ---- Grotto set --------------------------------------------------------------------------
 
 GROTTO_H = 4.2
@@ -653,8 +634,11 @@ def rock_face(p, seed, length, height, depth, columns, rows, curve=None, regions
 
 def shelf_fungus(p, x, y, z, r, nx=0.0, nz=1.0):
     """A bracket fungus. (x, y, z) is a point on the surface that carries it and (nx, nz) the
-    outward normal. The back of the cap sinks into the surface."""
-    cx, cz = x+nx*(r*.35-.06), z+nz*(r*.35-.06)
+    outward normal. A tapered root runs from the cap 0.35 m back into the surface, so the cap
+    always meets the rock even where the face bulges or recedes."""
+    cx, cz = x+nx*(r*.20-.08), z+nz*(r*.20-.08)
+    p.tube([V(cx, y+.03, cz), V(x-nx*.35, y+.05, z-nz*.35)], [r*.45, r*.30], 5, 'hair', up=Y,
+           cap_start=False, cap_end=False)
     p.lathe([(r*.2, 0), (r, .05), (r*.3, .12)], 5, 'hair', center=(cx, y, cz), scale_z=.6,
             cap_start=True, cap_end=True)
     p.lathe([(r*.45, .02), (r*.45, .05)], 5, 'eye', center=(cx+nx*r*.1, y-.02, cz+nz*r*.1), scale_z=.5,
