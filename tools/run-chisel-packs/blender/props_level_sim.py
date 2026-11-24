@@ -8,10 +8,12 @@ from props_environment_sim_civic import ENVIRONMENT_PROPS as CIVIC_PROPS
 from props_environment_sim_civic_life import ENVIRONMENT_PROPS as CIVIC_LIFE_PROPS
 from props_environment_sim_district import ENVIRONMENT_PROPS as DISTRICT_PROPS
 from props_environment_sim_finish import ENVIRONMENT_PROPS as FINISH_PROPS
+from props_environment_sim_parity import ENVIRONMENT_PROPS as PARITY_PROPS
 from props_environment_sim_towers import ENVIRONMENT_PROPS as TOWER_PROPS
 from props_environment_sim_streets import ENVIRONMENT_PROPS as STREET_PROPS, faceted_sedan
 from props_kit_sim import SIM_KIT_STATIC
 from props_sim_market import SIM_MARKET_STATIC
+from props_sim_separate import separated
 
 import polykit as pk
 from polykit import X, Y, Z, V
@@ -500,7 +502,7 @@ def prop_city_bus(part):
         part.box((0, 1.618, -.42), (.72, .078, 1.03), 'skin', corner=.08)
 
 
-SIM_LEVEL_STATIC = [
+_SIM_LEVEL_BUILDERS = [
     *SIM_MARKET_STATIC,
     *SIM_KIT_STATIC,
     *ENVIRONMENT_PROPS,
@@ -510,6 +512,7 @@ SIM_LEVEL_STATIC = [
     *CIVIC_PROPS,
     *CIVIC_LIFE_PROPS,
     *STREET_PROPS,
+    *PARITY_PROPS,
     (prop_road_straight, 'Asphalt Straight Road'),
     (prop_road_corner, 'Asphalt Corner Road'),
     (prop_road_tsplit, 'Asphalt T-Intersection'),
@@ -538,5 +541,8 @@ SIM_LEVEL_STATIC = [
     (prop_pine_urban_tree, 'Park Conifer Tree'),
     (prop_newsstand, 'Corner Newsstand Kiosk'),
 ]
+
+# Every static Sim prop gets the coplanar face pass. See props_sim_separate.py.
+SIM_LEVEL_STATIC = [(separated(builder), label) for builder, label in _SIM_LEVEL_BUILDERS]
 
 SIM_LEVEL_ANIMATED = []

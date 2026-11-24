@@ -4249,6 +4249,170 @@
             "metal": "#f1ece0",
             "accent": "#b9705a",
             "eye": "#cfe4ea"
+          },
+          "prop_sim_env_hatchback_cherry": {
+            "eye": "#3d5966",
+            "secondary": "#2c2c2e",
+            "metal": "#9aa7ad",
+            "skin": "#eef0ee",
+            "hair": "#c8382e",
+            "accent": "#c23a32"
+          },
+          "prop_sim_env_hatchback_mustard": {
+            "eye": "#3d5966",
+            "secondary": "#2c2c2e",
+            "metal": "#9aa7ad",
+            "skin": "#eef0ee",
+            "hair": "#c8382e",
+            "accent": "#e2b23c"
+          },
+          "prop_sim_env_hatchback_sky": {
+            "eye": "#3d5966",
+            "secondary": "#2c2c2e",
+            "metal": "#9aa7ad",
+            "skin": "#f6f4ec",
+            "hair": "#c8382e",
+            "accent": "#6fa8d8"
+          },
+          "prop_sim_env_hatchback_pearl": {
+            "eye": "#3d5966",
+            "secondary": "#2c2c2e",
+            "metal": "#9aa7ad",
+            "skin": "#eef0ee",
+            "hair": "#c8382e",
+            "accent": "#ecebe6",
+            "primary": "#e07a3a"
+          },
+          "prop_sim_env_panel_van": {
+            "eye": "#3d5966",
+            "secondary": "#2c2c2e",
+            "metal": "#9aa7ad",
+            "skin": "#eef0ee",
+            "hair": "#c8382e",
+            "accent": "#4a5a78",
+            "primary": "#e07a3a"
+          },
+          "prop_sim_env_pickup": {
+            "eye": "#3d5966",
+            "secondary": "#2c2c2e",
+            "metal": "#9aa7ad",
+            "skin": "#eef0ee",
+            "hair": "#c8382e",
+            "accent": "#4d7a5a",
+            "primary": "#c98a46"
+          },
+          "prop_sim_env_roadworks_pit": {
+            "secondary": "#565e62",
+            "metal": "#94968e",
+            "skin": "#cdc9b8",
+            "primary": "#7f5d42",
+            "eye": "#b98b5a",
+            "hair": "#3c6fd6",
+            "accent": "#e5672f"
+          },
+          "prop_sim_env_curb_inlet": {
+            "metal": "#646c70",
+            "secondary": "#1f2224"
+          },
+          "prop_sim_env_cellar_doors": {
+            "metal": "#7d878b",
+            "secondary": "#3a3f42",
+            "accent": "#c8a23c"
+          },
+          "prop_sim_env_atm_kiosk": {
+            "accent": "#2f5fa8",
+            "skin": "#eef0ec",
+            "eye": "#cfeaff",
+            "primary": "#e0ad55",
+            "secondary": "#2b3033",
+            "metal": "#9aa7ad"
+          },
+          "prop_sim_env_meter_pair": {
+            "accent": "#5a6870",
+            "metal": "#8d969a",
+            "eye": "#cfe4ea",
+            "skin": "#f2efe6",
+            "secondary": "#2b3033"
+          },
+          "prop_sim_env_news_boxes": {
+            "primary": "#c8382e",
+            "accent": "#2f5fa8",
+            "hair": "#e2b23c",
+            "skin": "#f2efe6",
+            "eye": "#cfe4ea",
+            "metal": "#7d878b",
+            "secondary": "#2b3033"
+          },
+          "prop_sim_env_hospital_wing": {
+            "skin": "#eef0ec",
+            "primary": "#d8463c",
+            "secondary": "#3d4a50",
+            "accent": "#3c6fd6",
+            "metal": "#9aa7ad",
+            "eye": "#5a8293",
+            "hair": "#4f8a57"
+          },
+          "prop_sim_env_park_fence": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#2b3033"
+          },
+          "prop_sim_env_park_fence_end": {
+            "primary": "#a65a43",
+            "skin": "#e3d4b4",
+            "secondary": "#2b3033"
+          },
+          "prop_sim_env_laundry_line_wide": {
+            "skin": "#eeeae0",
+            "primary": "#fb6655",
+            "accent": "#3348a1",
+            "hair": "#e2b23c",
+            "secondary": "#4a5560",
+            "metal": "#8d969a"
+          },
+          "prop_sim_env_icon_bracket": {
+            "metal": "#59646a",
+            "secondary": "#2f3437"
+          },
+          "prop_sim_env_rear_lining": {
+            "skin": "#ece2cc",
+            "primary": "#8f6a4c",
+            "secondary": "#4a3d33",
+            "metal": "#c7b08a",
+            "accent": "#f0c46a",
+            "hair": "#6f9a72",
+            "eye": "#7fa7b1"
+          },
+          "prop_sim_env_brick_corner_lining": {
+            "skin": "#ece2cc",
+            "primary": "#8f6a4c",
+            "secondary": "#4a3d33",
+            "metal": "#c7b08a",
+            "accent": "#f0c46a",
+            "hair": "#6f9a72",
+            "eye": "#7fa7b1"
+          },
+          "prop_sim_env_office_chair": {
+            "primary": "#3b4148",
+            "secondary": "#2b3033",
+            "metal": "#9aa7ad"
+          },
+          "prop_sim_env_office_cooler": {
+            "skin": "#eef0ec",
+            "eye": "#8fc3e0",
+            "secondary": "#5a4a3e",
+            "primary": "#6b5038",
+            "hair": "#4f8a57",
+            "accent": "#3c6fd6"
+          },
+          "prop_sim_env_poster_cases": {
+            "metal": "#3a3f42",
+            "primary": "#c8382e",
+            "skin": "#f2efe6",
+            "hair": "#e2b23c",
+            "accent": "#2f5fa8",
+            "secondary": "#2b3033",
+            "eye": "#fff1c2"
           }
         }
       },

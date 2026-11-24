@@ -81,6 +81,23 @@
       "halos": [
         { "kind": "glow", "offset": [0, 1.65, 0.4], "color": "#ff8a72", "radius": 2.0, "intensity": 0.3 }
       ]
+    },
+    "prop_sim_env_atm_kiosk": {
+      "emissive": { "region": "eye", "strength": 0.6 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 2.12, 0.32], "color": "#cfeaff", "radius": 0.5, "intensity": 0.45 },
+        { "kind": "glow", "offset": [-0.06, 1.48, 0.36], "color": "#cfeaff", "radius": 0.3, "intensity": 0.35 },
+        { "kind": "floor", "offset": [0, 0.02, 0.7], "color": "#cfeaff", "radius": 0.8, "intensity": 0.25 }
+      ]
+    },
+    "prop_sim_env_poster_cases": {
+      "emissive": { "region": "eye", "strength": 0.7 },
+      "halos": [
+        { "kind": "wall", "offset": [-0.55, 0.75, -0.06], "color": "#fff1c2", "radius": 0.6, "intensity": 0.35 },
+        { "kind": "wall", "offset": [0.55, 0.75, -0.06], "color": "#fff1c2", "radius": 0.6, "intensity": 0.35 },
+        { "kind": "glow", "offset": [-0.55, 1.37, 0.1], "color": "#fff1c2", "radius": 0.25, "intensity": 0.4 },
+        { "kind": "glow", "offset": [0.55, 1.37, 0.1], "color": "#fff1c2", "radius": 0.25, "intensity": 0.4 }
+      ]
     }
   }
 }

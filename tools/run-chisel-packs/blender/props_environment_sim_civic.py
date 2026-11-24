@@ -532,9 +532,13 @@ def prop_sim_env_interior_wall(p):
 
 
 def prop_sim_env_interior_ceiling(p):
-    # A 2 m plaster ceiling tile with a coffer and a pendant lamp. The soffit is 0.25 m above the lamp.
-    _box(p, -1, 1, 0.25, 0.3, -1, 1, 'skin', ao=0.02)
-    _box(p, -0.62, 0.62, 0.24, 0.25, -0.62, 0.62, 'metal', cap_end=False, ao=0.06)
+    # A 2 m plaster ceiling tile with a pendant lamp. The coffer soffit is 0.25 m above the lamp.
+    # A 0.06 m half beam runs round each edge, so tiles side by side read as one coffered ceiling
+    # with 0.12 m beams, and a room edge gets a plain cornice.
+    _box(p, -1, 1, 0.25, 0.3, -1, 1, 'skin', ao=0.14)
+    for a, b, c, d in ((-1, 1, -1, -0.94), (-1, 1, 0.94, 1), (-1, -0.94, -0.94, 0.94), (0.94, 1, -0.94, 0.94)):
+        _box(p, a, b, 0.2, 0.25, c, d, 'skin', cap_end=False, ao=0.04)
+    p.lathe([(0.14, 0.248), (0.1, 0.236)], 8, 'metal', cap_start=False, cap_end=True, ao=0.1)
     _post(p, 0, 0, 0.12, 0.24, 0.008, 0.008, 4, 'secondary', cap_start=False, cap_end=False)
     p.lathe([(0.05, 0.12), (0.26, 0.0), (0.27, 0.02)], 8, 'accent', cap_start=False, cap_end=False, ao=0.2)
     p.lathe([(0.05, 0.12), (0.05, 0.14)], 8, 'accent', cap_end=True)
@@ -549,10 +553,9 @@ def prop_sim_env_wall_shelving(p):
     goods = ('accent', 'skin', 'hair', 'primary', 'metal', 'skin', 'accent', 'hair')
     for row, y in enumerate((0.12, 0.6, 1.08, 1.56)):
         _box(p, -1, 1, y - 0.03, y, -0.42, 0, 'secondary')
+        # Three goods per bay stay clear of the uprights at X = -0.98, 0 and 0.98.
         for i in range(6):
-            x = -0.84 + 0.33 * i + (0.08 if row % 2 else 0)
-            if abs(x) < 0.08:
-                continue
+            x = (-1 if i < 3 else 1) * (0.2 + 0.29 * (i % 3)) - (0.03 if row % 2 else 0)
             h = 0.22 + 0.06 * ((i * 3 + row) % 3)
             p.box((x, y + h / 2, -0.2), (0.24, h, 0.28), goods[(i + row * 3) % len(goods)], ao=0.04)
     _box(p, -1, 1, 2.2, 2.46, -0.44, 0.02, 'accent', ao=0.1)

@@ -195,7 +195,10 @@
         {"id": "prop_sim_env_lane_straight", "position": [-4, 0, 4]},
         {"id": "prop_sim_env_lane_straight", "position": [0, 0, 4]},
         {"id": "prop_sim_env_lane_straight", "position": [4, 0, 4]},
-        {"id": "prop_sim_env_skyline_near", "position": [1, 0, -8.6]}
+        {"id": "prop_sim_env_skyline_near", "position": [1, 0, -8.6]},
+        {"id": "prop_parasol_table", "position": [3.0, 3.388, 2.0]},
+        {"id": "prop_sim_env_hatchback_cherry", "position": [-3.7, 0.07, 4.0], "rotationY": 1.570796327},
+        {"id": "prop_sim_env_skyline_near", "position": [0.5, -0.5, 6.6], "rotationY": 3.141592654}
       ],
       "route": [
         [-0.96, 0.07, 4],
@@ -221,7 +224,7 @@
         [5, 3.388, 1.5],
         [4.6, 3.388, 1.5]
       ],
-      "routeEndTargets": {"main": [2, 4.3, 2.6]},
+      "routeEndTargets": {"main": [2.2, 3.9, 4.8]},
       "view": [0.95, 0.9, 1]
     }
   ]

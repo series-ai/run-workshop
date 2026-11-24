@@ -588,7 +588,8 @@ def prop_sim_env_box_truck(p):
     p.box((0, 0.5, -1.32), (2.2, 0.12, 4.3), 'secondary')
     for side in (-1, 1):
         p.plate(V(side * 1.17, 2.4, -1.2), X * side, Y, 3.6, 1.1, 0.012, 'accent', shrink=0.98, ao=0.06)
-        p.plate(V(side * 1.17, 2.4, -0.3), X * side, Y, 0.9, 0.9, 0.012, 'skin', corner=0.2, shrink=0.96, ao=0.1)
+        # The emblem sits on the top face of the livery panel, not on the box side.
+        p.plate(V(side * 1.182, 2.4, -0.3), X * side, Y, 0.9, 0.9, 0.012, 'skin', corner=0.2, shrink=0.96, ao=0.1)
         p.box((side * 0.9, 0.34, -1.3), (0.06, 0.16, 1.4), 'metal')
     p.plate(V(0, 1.98, -3.5), -Z, Y, 2.12, 2.6, 0.012, 'skin', shrink=0.99, ao=-0.04)
     for i in range(3):
@@ -931,7 +932,20 @@ def prop_sim_env_rooftop_disc(p):
     p.prism((0, 4.4, 0.1), (0, 4.4, 0.14), 1.0, 1.0, 12, 'skin', up=Y, cap_start=False)
     for pts in ([(-0.5, 4.0), (0.0, 4.75), (0.5, 4.0)], [(-0.15, 4.0), (0.2, 4.45), (0.55, 4.0)]):
         p.face([p.vert(V(x, y, 0.145)) for x, y in pts], 'accent', toward=Z, ao=0.1)
-    p.prism((0, 4.4, -0.1), (0, 4.4, -0.14), 1.0, 1.0, 12, 'primary', up=Y, cap_start=False)
+    # The back carries the same logo, mirrored so it reads from behind, inside a steel rim with
+    # bracing struts and two flood lamps on the lit band.
+    p.prism((0, 4.4, -0.1), (0, 4.4, -0.14), 1.0, 1.0, 12, 'skin', up=Y, cap_start=False, ao=0.06)
+    for pts in ([(0.5, 4.0), (0.0, 4.75), (-0.5, 4.0)], [(0.15, 4.0), (-0.2, 4.45), (-0.55, 4.0)]):
+        p.face([p.vert(V(x, y, -0.145)) for x, y in pts], 'accent', toward=-Z, ao=0.1)
+    for a in range(0, 12, 3):
+        t = 2 * pi * (a + 0.5) / 12
+        p.box((1.12 * cos(t), 4.4 + 1.12 * sin(t), -0.12), (0.2, 0.08, 0.08), 'metal', right=V(cos(t), sin(t), 0),
+              up=V(-sin(t), cos(t), 0))
+    for x in (-0.7, 0.7):
+        p.prism((x * 0.4, 3.0, -0.16), (x, 3.7, -0.16), 0.03, 0.03, 4, 'metal', up=Z)
+    for x in (-0.9, 0.9):
+        p.prism((x, 3.0, 0.14), (x * 0.8, 3.18, 0.4), 0.02, 0.02, 4, 'metal', up=X)
+        p.box((x * 0.8, 3.2, 0.42), (0.18, 0.1, 0.12), 'secondary', up=V(0, 0.6, -1), taper=(1.0, 0.7))
     for x in (-0.6, 0.0, 0.6):
         p.plate(V(x, 2.7, 0.145), Z, Y, 0.44, 0.14, 0.01, 'accent', shrink=0.9)
 
