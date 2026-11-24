@@ -157,7 +157,7 @@ export const SCENE_LAYOUTS: Readonly<Record<ContextPackKey, ContextSceneLayout>>
       { id: 'prop_bistro_menu', position: [-0.86, 0.158, -0.67], rotationY: 0.1 },
       { id: 'prop_planter', position: [-1.75, 0.158, -0.54] },
       { id: 'prop_streetlamp', position: [6.51, 0.158, 0.7] },
-      { id: 'prop_streetlamp', position: [-2.93, 0.158, 0.85], rotationY: Math.PI / 2 },
+      { id: 'prop_streetlamp', position: [-2.93, 0.158, 0.78], rotationY: Math.PI / 2 },
     ],
   },
   cyberpunk: {
