@@ -7783,6 +7783,24 @@
           27.985
         ],
         "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -20.61,
+          -1.4,
+          3.985
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -20.61,
+          -2.0,
+          15.985
+        ],
+        "rotationY": 1.570796327
       }
     ],
     "view": [
