@@ -45,6 +45,89 @@ def rod(p, a, b, radius, region, n=4, ao=0.0, caps=True):
 
 # ---- Trench line ------------------------------------------------------------
 
+def wall_boards(p, a, b, lane, kind='planks', seed=0, y0=0.24, y1=1.68, posts=True, top=None):
+    """Revet a vertical earth face from (x, z) `a` to `b`. `lane` is an (x, z) point in front of the face.
+
+    Boards stand 2 to 4 cm proud of the face and tuck 1 cm into the earth at their edges, so no board
+    shares the plane of the wall. Kinds: `planks` (horizontal timber), `wattle` (round woven withies) and
+    `sheet` (corrugated iron). `top(u)` gives the wall head along a sloped face (planks only).
+    """
+    a3, b3 = V(a[0], 0, a[1]), V(b[0], 0, b[1])
+    along = (b3 - a3).normalized()
+    normal = V(-along.z, 0, along.x)
+    if normal.dot(V(lane[0], 0, lane[1]) - (a3 + b3) / 2) < 0:
+        normal = -normal
+
+    def at(u, y, off):
+        return a3 + (b3 - a3) * u + Y * y + normal * off
+
+    height = y1 - y0
+    if kind == 'planks':
+        count = max(3, round(height / 0.29))
+        step = height / count
+        for j in range(count):
+            lo, hi = y0 + j * step + 0.004, y0 + (j + 1) * step - 0.004
+            u0 = 0.0
+            if top is not None:
+                # A sloped face rises toward u = 1. The board starts where the wall head clears it.
+                if top(1.0) < hi:
+                    continue
+                u0 = 0.0 if top(0.0) >= hi else (hi - top(0.0)) / (top(1.0) - top(0.0))
+            lean = 0.008 * jitter(seed + j)
+            profile = [(-0.01, lo), (0.028 + lean, lo + 0.016), (0.034 + lean, hi - 0.022), (-0.01, hi)]
+            rings = [[at(u0, y, off), at(1.0, y, off)] for off, y in profile]
+            shade = 0.07 * jitter(seed * 3 + j, 1)
+            p.loft(rings, 'skin' if (seed + j) % 4 else 'secondary', closed=False, toward=normal,
+                   band_ao=[shade - 0.08, shade + 0.04, shade - 0.12])
+    elif kind == 'wattle':
+        count = max(3, round(height / 0.18))
+        step = height / count
+        profile = []
+        for j in range(count):
+            lo, hi = y0 + j * step, y0 + (j + 1) * step
+            profile += [(-0.01, lo + 0.01), (0.04 + 0.01 * jitter(seed + j), (lo + hi) / 2), (-0.01, hi - 0.01)]
+        rings = [[at(0.0, y, off), at(1.0, y, off)] for off, y in profile]
+        bands = len(rings) - 1
+        ao = [(0.05 if k % 3 == 0 else -0.06) + 0.04 * jitter(seed + k, 1) for k in range(bands)]
+        region = ['primary' if (k // 3) % 2 else 'skin' for k in range(bands)]
+        p.loft(rings, region[0], closed=False, toward=normal, band_regions=region, band_ao=ao)
+    elif kind == 'sheet':
+        length = (b3 - a3).length
+        count = max(4, int(length / 0.14))
+        low = [at(k / count, y0 + 0.05, 0.03 if k % 2 == 0 else 0.065) for k in range(count + 1)]
+        high = [at(k / count, y1 - 0.12 - 0.08 * (k > count * 0.7), 0.03 if k % 2 == 0 else 0.065)
+                for k in range(count + 1)]
+        p.loft([low, high], 'metal', closed=False, toward=normal, ao=-0.04)
+    else:
+        raise ValueError(f'Unknown wall board kind "{kind}".')
+    if posts:
+        length = (b3 - a3).length
+        count = max(2, round(length / 1.3) + 1)
+        for k in range(count):
+            u = 0.04 + 0.92 * k / (count - 1)
+            head = y1 if top is None else min(y1, top(u))
+            rod(p, at(u, y0 - 0.02, 0.075), at(u, head + 0.08, 0.075), 0.055, 'secondary', n=4, caps=False,
+                ao=jitter(seed + k, 0.05))
+
+
+def bag_crest(p, a, b, lane, y, seed=0, courses=2):
+    """Courses of sandbags laid against the top of a face from (x, z) `a` to `b`, in a header and stretcher bond."""
+    a3, b3 = V(a[0], 0, a[1]), V(b[0], 0, b[1])
+    along = b3 - a3
+    length = along.length
+    along.normalize()
+    normal = V(-along.z, 0, along.x)
+    if normal.dot(V(lane[0], 0, lane[1]) - (a3 + b3) / 2) < 0:
+        normal = -normal
+    yaw = atan2(-along.z, along.x)
+    for row in range(courses):
+        count = int(length / 0.6)
+        shift = 0.3 * (row % 2)
+        for k in range(count - (row % 2)):
+            c = a3 + along * (shift + 0.3 + k * 0.6) + normal * (0.15 - 0.06 * row)
+            bag(p, c.x, y + row * 0.17, c.z, length=0.56, yaw=yaw, ao=jitter(seed + row * 17 + k, 0.07))
+
+
 def lip_bags(p, x, z0, z1, y=1.84, step=0.62):
     """A sandbag course along a trench lip that runs along Z."""
     count = int((z1 - z0) / step)
@@ -70,6 +153,53 @@ def duckboards(p, z0, z1):
         z = z0 + 0.06 + i * 0.5
         patch(p, [V(-0.58, 0.302, z), V(0.58, 0.302, z), V(0.58, 0.302, z + 0.36), V(-0.58, 0.302, z + 0.36)],
               'skin', ao=0.05 * (i % 3))
+
+
+# ---- Revetment overlays ------------------------------------------------------
+# Each lining fits its trench cell with the same position and yaw. The build drops the lowest point
+# (a post foot at Y = .22 in cell space) to Y = 0, so place a lining .22 m above its cell.
+
+def trench_lining(p):
+    """A 6 m straight cell: planks under a sandbag crest on the west face, wattle then sheet on the east face."""
+    wall_boards(p, (-1.2, -3), (-1.2, 3), (0, 0), 'planks', seed=3, y1=1.3)
+    bag_crest(p, (-1.2, -3), (-1.2, 3), (0, 0), 1.3, seed=5)
+    wall_boards(p, (1.2, -3), (1.2, -0.6), (0, 0), 'wattle', seed=7)
+    wall_boards(p, (1.2, -0.6), (1.2, 3), (0, 0), 'sheet', seed=9)
+
+
+def passage_lining(p):
+    """The eight corner faces of a passage cell (|X| or |Z| = 1.2, out to the cell edges)."""
+    kinds = ('planks', 'wattle', 'planks', 'sheet', 'planks', 'sheet', 'wattle', 'planks')
+    k = 0
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            wall_boards(p, (sx * 1.2, sz * 1.2), (sx * 1.2, sz * 3), (0, sz * 2.1), kinds[k], seed=11 + k)
+            wall_boards(p, (sx * 1.2, sz * 1.2), (sx * 3, sz * 1.2), (sx * 2.1, 0), kinds[k + 1], seed=17 + k)
+            k += 2
+
+
+def dugout_lining(p):
+    """The trench faces in front of the dugout door (Z = 0 to 3)."""
+    wall_boards(p, (-1.2, 0), (-1.2, 3), (0, 1.5), 'planks', seed=21)
+    wall_boards(p, (1.2, 0), (1.2, 3), (0, 1.5), 'sheet', seed=23)
+
+
+def pit_lining(p):
+    """The gun pit cell: lane faces, the shoulders at Z = .4, the pit sides and the parapet."""
+    wall_boards(p, (-1.2, 0.4), (-1.2, 3), (0, 1.5), 'planks', seed=31)
+    wall_boards(p, (1.2, 0.4), (1.2, 3), (0, 1.5), 'wattle', seed=33)
+    for sx in (-1, 1):
+        wall_boards(p, (sx * 1.2, 0.4), (sx * 2.3, 0.4), (sx * 1.75, -1), 'planks', seed=35 + sx, posts=False)
+    wall_boards(p, (-2.3, -3), (-2.3, 0.4), (0, -1), 'sheet', seed=37)
+    wall_boards(p, (2.3, -3), (2.3, 0.4), (0, -1), 'planks', seed=39)
+    wall_boards(p, (-2.3, -2.35), (2.3, -2.35), (0, 0), 'planks', seed=41, y1=1.12)
+
+
+def mouth_lining(p):
+    """Planks on the sloped faces of the trench mouth. The wall head climbs from Y = .26 at Z = -3 to 1.68."""
+    head = lambda u: 0.26 + 1.42 * u
+    wall_boards(p, (-1.2, -3), (-1.2, 3), (0, 0), 'planks', seed=43, top=head)
+    wall_boards(p, (1.2, -3), (1.2, 3), (0, 0), 'planks', seed=47, top=head)
 
 
 def trench_firestep(p):
@@ -399,7 +529,8 @@ def pillbox_hex(p):
     for theta in (0, pi / 3, -pi / 3):
         n = V(sin(theta), 0, cos(theta))
         t = V(cos(theta), 0, -sin(theta))
-        p.box(n * (HEX_R * cos(pi / 6) - HEX_T - 0.01) + Y * 1.06, (1.0, 0.08, 0.3), 'secondary', right=t)
+        # The reveal top sits 1.5 cm under the sill, so the two never share a plane.
+        p.box(n * (HEX_R * cos(pi / 6) - HEX_T - 0.01) + Y * 1.045, (1.0, 0.08, 0.3), 'secondary', right=t)
     # The machine gun sits on a low tripod behind the main slit.
     for a in (0, 2.2, 4.1):
         rod(p, (0, 0.98, 1.2), (0.42 * sin(a), 0.12, 1.2 - 0.42 * cos(a)), 0.025, 'metal', n=3)
@@ -432,24 +563,43 @@ def pillbox_hex(p):
 
 
 def pillbox_wear(p):
-    """Soot over the slits, spalled concrete, painted camouflage and a damp band on the outer faces."""
+    """Weathering painted on the concrete, 1.2 cm off the walls.
+
+    A damp band runs round all six faces. Soot rises from each slit and narrows. Camouflage blotches wrap
+    round alternate corners, so each blotch continues on the next face and reads as paint, not a loose panel.
+    """
     apothem = HEX_R * cos(pi / 6) + 0.012
-    for k, theta in enumerate((0, pi / 3, -pi / 3, 2 * pi / 3, -2 * pi / 3, pi)):
+    half = HEX_R / 2 - 0.006
+    thetas = [k * pi / 3 for k in range(6)]
+    # Each corner k joins face k (at u = +half) and face k + 1 (at u = -half).
+    corners = [(1.05 + 0.3 * jitter(k * 3 + 1), 0.28 + 0.08 * jitter(k * 7 + 2), 0.55 + 0.2 * jitter(k * 5 + 3))
+               for k in range(6)]
+    for k, theta in enumerate(thetas):
         n = V(sin(theta), 0, cos(theta))
         t = V(cos(theta), 0, -sin(theta))
 
         def at(u, y):
             return n * apothem + t * u + Y * y
 
-        patch(p, [at(-1.12, 0.12), at(1.12, 0.12), at(1.12, 0.42), at(-1.12, 0.5)], 'secondary', n, -0.14)
-        if k < 3:
-            patch(p, [at(-0.42, 1.4), at(0.42, 1.4), at(0.3, 1.95), at(-0.2, 1.85)], 'eye', n, 0.12)
-        u = jitter(k * 5, 0.5)
-        patch(p, [at(u - 0.45, 0.75 + 0.2 * (k % 2)), at(u + 0.3, 0.7), at(u + 0.4, 1.0), at(u - 0.3, 1.08)],
-              'hair', n, 0.04)
-        if k >= 3:
-            patch(p, [at(-0.6, 1.5), at(-0.05, 1.42), at(0.0, 1.85), at(-0.5, 1.9)], 'secondary', n, -0.06)
-            patch(p, [at(0.4, 0.9), at(0.9, 1.0), at(0.85, 1.6), at(0.35, 1.45)], 'hair', n, -0.02)
+        # The damp band has a ragged top in three spans.
+        heights = [0.36 + 0.1 * jitter(k * 11 + j, 1) for j in range(4)]
+        for j in range(3):
+            u0, u1 = -half + j * 2 * half / 3, -half + (j + 1) * 2 * half / 3
+            patch(p, [at(u0, 0.12), at(u1, 0.12), at(u1, heights[j + 1]), at(u0, heights[j])], 'secondary', n,
+                  -0.12 - 0.03 * (j % 2))
+        # Faces 0, 1 and 5 hold the slits (theta 0 and +/- 60 degrees).
+        if k in (0, 1, 5):
+            patch(p, [at(-0.45, 1.4), at(0.45, 1.4), at(0.2, 1.78), at(-0.1, 1.86)], 'secondary', n, -0.22)
+            patch(p, [at(-0.1, 1.86), at(0.2, 1.78), at(0.06, 2.12)], 'secondary', n, -0.18)
+        # Camouflage blotches wrap the even corners.
+        if k % 2 == 0:
+            y, h, reach = corners[k]
+            patch(p, [at(half - reach, y - h * 0.4), at(half, y - h), at(half, y + h), at(half - reach * 0.7, y + h * 0.8)],
+                  'hair', n, 0.04)
+        else:
+            y, h, reach = corners[k - 1]
+            patch(p, [at(-half, y - h), at(-half + reach * 0.8, y - h * 0.6), at(-half + reach, y + h * 0.5),
+                      at(-half, y + h)], 'hair', n, 0.04)
 
 
 def pillbox_roof(p):
@@ -1105,6 +1255,11 @@ def surf_edge(p, sign):
 
 ENVIRONMENT_PROPS = [
     entry('trench_firestep', 'Fire Step Trench', trench_firestep),
+    entry('trench_lining', 'Trench Revetment Lining', trench_lining),
+    entry('passage_lining', 'Passage Corner Revetment', passage_lining),
+    entry('dugout_lining', 'Dugout Approach Revetment', dugout_lining),
+    entry('pit_lining', 'Gun Pit Revetment', pit_lining),
+    entry('mouth_lining', 'Trench Mouth Revetment', mouth_lining),
     entry('trench_cross', 'Trench Crossroads', trench_cross),
     entry('trench_mouth', 'Trench Mouth', trench_mouth),
     entry('trench_dugout', 'Timbered Dugout', trench_dugout),

@@ -116,9 +116,10 @@ def facade(p, style, z=0):
             block(p, x - 0.04, x + 0.04, sill, head, z - 0.02, z + 0.05, wood)
             block(p, left, right, head - 0.39, head - 0.32, z - 0.02, z + 0.05, wood)
         if not farm:
-            block(p, x - 0.53, x + 0.53, 3.23, 4.66, z + 0.10, z + 0.13, 'eye')
+            # The glazing bars stand 1.3 cm in front of the glass, so they never share its plane.
+            block(p, x - 0.53, x + 0.53, 3.23, 4.66, z + 0.10, z + 0.115, 'eye')
             for a, b, c, d in ((-0.024, 0.024, 3.27, 4.66), (-0.53, 0.53, 4.16, 4.21)):
-                patch(p, [V(x + u, v, z + 0.132) for u, v in ((a, c), (b, c), (b, d), (a, d))], wood, Z, 0.16)
+                patch(p, [V(x + u, v, z + 0.128) for u, v in ((a, c), (b, c), (b, d), (a, d))], wood, Z, 0.16)
             for a in (x - 0.73, x + 0.53):
                 block(p, a, a + 0.20, 3.20, 4.69, z + 0.10, z + 0.15, 'primary')
             block(p, x - 0.58, x + 0.58, 3.17, 3.27, z + 0.10, z + 0.15, wood)
@@ -260,14 +261,18 @@ def building(p, front, cover, farm=False):
 
 
 def side_wear(p, height, front, end):
-    """Spalled render, quoins, a soot streak and a faded painted sign on both end walls."""
+    """Spalled render, quoins, a soot streak and a faded painted sign on both end walls.
+
+    Each layer has its own offset from the wall, at least 1 cm, so overlapping layers never share a plane.
+    """
     seed = len(front) * 13
+    grime, sign, spall, soot, bands = 0.010, 0.016, 0.022, 0.028, 0.034
     for side in (-1, 1):
-        x = side * 3.008
         toward = V(side, 0, 0)
 
-        def face(z0, z1, y0, y1, region, shade=0.0, skew=0.0):
+        def face(z0, z1, y0, y1, region, shade=0.0, skew=0.0, lift=spall):
             lo, hi = -1.96, end - 0.04
+            x = side * (3.0 + lift)
             pts = [(y0, z0), (y0, z1), (y1, z1 + skew), (y1, z0 + skew)]
             patch(p, [V(x, y, min(hi, max(lo, z))) for y, z in pts], region, toward, shade)
 
@@ -276,21 +281,23 @@ def side_wear(p, height, front, end):
                 continue
             z += wob(seed + side + k, 0.3)
             face(z - w / 2, z + w / 2, y, y + h, 'secondary', -0.08, wob(seed + k, 0.15))
+        # Quoins are thin stones proud of the render, with their own returns.
         for k in range(4):
             y = 0.7 + k * 1.15
             if y + 0.42 > height - 0.1:
                 continue
             w = 0.34 if k % 2 else 0.22
-            face(end - 0.06 - w, end - 0.06, y, y + 0.42, 'primary', 0.06)
-        face(-1.98, -1.62, 1.4, height - 0.1, 'secondary', -0.14, 0.12)
+            x0, x1 = sorted((side * 2.99, side * 3.04))
+            block(p, x0, x1, y, y + 0.42, end - 0.06 - w, end - 0.06, 'primary', 0.06)
+        face(-1.98, -1.62, 1.4, height - 0.1, 'secondary', -0.14, 0.12, soot)
         # The painted sign has faded to three bands.
-        face(-1.4, 0.9, height - 1.75, height - 0.55, 'accent', -0.1)
+        face(-1.4, 0.9, height - 1.75, height - 0.55, 'accent', -0.1, lift=sign)
         for y in (height - 1.45, height - 1.05):
-            face(-1.15, 0.6, y, y + 0.16, 'secondary', 0.04)
+            face(-1.15, 0.6, y, y + 0.16, 'secondary', 0.04, lift=bands)
         # Damp grime rises from the plinth.
-        face(-1.98, end - 0.04, 0.64, 1.0, 'secondary', -0.16, 0.0)
+        face(-1.98, end - 0.07, 0.64, 1.0, 'secondary', -0.16, 0.0, grime)
     # The back wall has a grime band, a soot run under the eaves and exposed brick.
-    back = -2.006
+    back = -2.012
     for x0, x1, y0, y1, region, shade in ((-2.98, 2.98, 0.64, 1.02, 'secondary', -0.16),
                                          (-0.6, 0.9, height - 0.9, height - 0.05, 'secondary', -0.22),
                                          (-2.3, -1.4, 1.6, 2.3, 'secondary', -0.06),

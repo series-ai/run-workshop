@@ -10,9 +10,10 @@ from props_environment_ww2_front import brick_chunks, jitter
 
 
 def sash(p, x, y, z, width, height):
+    # The bars stop 1 cm inside the glass edges, so their ends never share the glass end planes.
     p.box((x, y, z), (width, height, 0.12), 'eye')
-    p.box((x, y, z), (0.07, height, 0.15), 'accent')
-    p.box((x, y + 0.14 * height, z), (width, 0.07, 0.15), 'accent')
+    p.box((x, y, z), (0.07, height - 0.02, 0.15), 'accent')
+    p.box((x, y + 0.14 * height, z), (width - 0.02, 0.07, 0.15), 'accent')
     p.box((x, y - height / 2, z), (width + 0.16, 0.10, 0.22), 'skin')
 
 
@@ -20,13 +21,16 @@ def town_wall(p, broken):
     # Place the two fronts at Z = +/-1.88. Fit the roof at Y = 5.4.
     for side in (-1, 1):
         x = side * 2
+        # The end faces stop 1.5 cm short of X = +/-3, inside the party wall, so they never share its outer plane.
+        bay_x, bay_w = side * 1.9925, 1.985
         height = 2.14 if broken and side == 1 else 5.4
-        p.box((x, height / 2, 0), (2, height, 0.22), 'skin')
-        p.box((x, 0.25, 0), (2, 0.5, 0.24), 'secondary')
+        p.box((bay_x, height / 2, 0), (bay_w, height, 0.22), 'skin')
+        # The plinth and the string course stop 1.5 cm short of both wall ends, clear of the end planes.
+        p.box((bay_x, 0.25, 0), (bay_w - 0.03, 0.5, 0.24), 'secondary')
         sash(p, x, 1.43, 0.10, 1.22, 0.97)
         if height > 3:
             sash(p, x, 3.96, 0.10, 1.15, 1.28)
-            p.box((x, 2.86, 0), (2, 0.16, 0.28), 'secondary')
+            p.box((bay_x, 2.86, 0), (bay_w - 0.03, 0.16, 0.28), 'secondary')
     if broken:
         for i, height in enumerate((3.76, 3.29, 2.98, 2.71)):
             block(p, -1 + 0.22 * i, -0.78 + 0.22 * i, 2.46, height, -0.10, 0.10, 'secondary')

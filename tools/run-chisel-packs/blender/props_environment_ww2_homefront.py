@@ -241,11 +241,11 @@ def destroyer(p):
     block(p, -1.62, 1.62, 4.75, 5.15, 6.3, 7.22, 'eye', 0.06)
     block(p, -1.75, 1.75, 5.4, 5.6, 3.8, 7.4, 'secondary', 0.04)
     p.box((0, 6.05, 5.2), (1.4, 0.9, 1.4), 'skin', taper=0.85, ao=0.06)
-    # The tripod mast carries a yard and a flag halyard.
-    rod(p, (0, 5.6, 3.6), (0, 12.6, 3.2), 0.12, 'skin', n=5)
-    for x in (-1.1, 1.1):
-        rod(p, (x, 5.6, 2.6), (0, 10.4, 3.25), 0.08, 'skin', n=4)
-    rod(p, (-1.9, 10.2, 3.26), (1.9, 10.2, 3.26), 0.05, 'metal', n=3)
+    # The tripod mast stands on the bridge roof. Its two legs stand on the deck (Y = 3.0 at Z = 2.5).
+    rod(p, (0, 5.55, 4.1), (0, 12.6, 3.7), 0.12, 'skin', n=5)
+    for x in (-1.2, 1.2):
+        rod(p, (x, 2.95, 2.5), (0, 10.45, 3.83), 0.08, 'skin', n=4)
+    rod(p, (-1.9, 10.2, 3.84), (1.9, 10.2, 3.84), 0.05, 'metal', n=3)
     # The funnels rake aft and end in dark caps.
     for z, h in ((0.6, 7.6), (-4.4, 7.2)):
         p.prism(V(0, 2.9, z), V(0, h, z - 0.55), 0.85, 0.72, 7, 'skin', cap_start=False, ao=0.03)
@@ -844,11 +844,13 @@ def horizon_downs(p):
                 return V(x, f * downs_crest(x) + lift, z)
         raise ValueError(z)
 
-    # Hedgerows follow the slope.
+    # Hedgerows follow the ridge. Each span bends at every 2 m loft column, so its foot stays on the ground.
     for z in (0.6, -1.5):
         for x0, x1 in ((-11.5, -3.0), (-1.0, 6.5), (8.0, 11.5)):
-            a, b = ground(x0, z), ground(x1, z)
-            patch(p, [a, b, b + V(0, 0.45, 0.1), a + V(0, 0.45, 0.1)], 'secondary', V(0, 0.3, 1), -0.04)
+            stops = [x0] + [x for x in xs if x0 < x < x1] + [x1]
+            foot = [ground(x, z, -0.12) for x in stops]
+            crest = [ground(x, z, 0.45) + V(0, 0, 0.1) for x in stops]
+            p.loft([foot, crest], 'secondary', closed=False, toward=V(0, 0.3, 1), ao=-0.04)
     for i, (x, z, s) in enumerate(((-9.5, -1.2, 1.0), (-8.6, -1.9, 1.2), (-7.6, -1.4, 0.9), (2.5, -2.0, 1.1),
                                    (3.4, -1.6, 1.3), (4.4, -2.2, 1.0), (9.8, 0.9, 0.8), (-3.6, 1.5, 0.7))):
         g = ground(x, z, -0.2)

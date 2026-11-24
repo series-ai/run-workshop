@@ -241,7 +241,8 @@ def arcade(p, canvas, part='whole'):
         if canvas:
             for side in (-1, 1):
                 for z in (-2.18, 2.18):
-                    p.box((side * (width - 0.10), 1.37, z), (0.075, 1.90, 1.38), 'skin')
+                    # The canvas runs through the post centre line, so its faces stay inside the posts.
+                    p.box((side * (width - 0.13), 1.37, z), (0.05, 1.90, 1.38), 'skin')
         else:
             for z in (-2.75, 0, 2.75):
                 p.box((0, 2.45, z), (2 * width, 0.18, 0.17), 'secondary')
