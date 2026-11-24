@@ -334,6 +334,9 @@ def _chapel_nave(p):
             _block(p, 0, -.30, 0, 2.90, .40, .36, 'skin', taper=(1, .5))
             for x in (-1.90, 1.90):
                 _block(p, x, .17, 0, 3.60, .16, .10, 'primary')
+            # A boarded dado and a moulded sill course line the nave.
+            _block(p, 0, .14, 0, .96, 3.64, .04, 'secondary', ao=-.04, cap_start=False)
+            _block(p, 0, .15, .96, 1.04, 3.64, .07, 'primary', ao=.06, cap_start=False)
             _sconce(p, 0, 1.90, .12, 1)
 
 
@@ -485,6 +488,8 @@ def _loft_walls(p):
                 _block(p, (a + b) / 2, -.09, high, high + .08, b - a + .16, .06, 'secondary')
             _block(p, 0, -.095, 2.28, WALL, length, .05, 'secondary')
             if angle in (0, pi):
+                # A plank skirting runs below the sills inside.
+                _block(p, 0, .09, 0, .72, length - .30, .04, 'secondary', ao=-.04, cap_start=False)
                 for x in (-length / 2 + .07, length / 2 - .07):
                     _block(p, x, -.095, .14, WALL, .14, .05, 'secondary')
             else:

@@ -10,6 +10,8 @@ from props_environment_medieval_precinct import ENVIRONMENT_PROPS as PRECINCT_PR
 from props_environment_medieval_keep import ENVIRONMENT_PROPS as KEEP_PROPS
 from props_environment_medieval_castle import ANIMATED_PROPS as CASTLE_ANIMATED
 from props_environment_medieval_castle import ENVIRONMENT_PROPS as CASTLE_PROPS
+from props_environment_medieval_country import ANIMATED_PROPS as COUNTRY_ANIMATED
+from props_environment_medieval_country import ENVIRONMENT_PROPS as COUNTRY_PROPS
 from props_kit_medieval import KIT_PROPS
 from props_medieval_quay import QUAY_PROPS, prop_castle_keep_tower, prop_thatched_cottage
 import polykit as pk
@@ -410,6 +412,7 @@ MEDIEVAL_LEVEL_STATIC = [
     *PRECINCT_PROPS,
     *KEEP_PROPS,
     *CASTLE_PROPS,
+    *COUNTRY_PROPS,
     (prop_grass_tile, 'Meadow Grass Tile'),
     (prop_dirt_path_tile, 'Village Dirt Path Tile'),
     (prop_cobble_road_tile, 'Cobblestone Street Tile'),
@@ -441,4 +444,5 @@ MEDIEVAL_LEVEL_ANIMATED = [
     (prop_campfire, _campfire_clips, 'Blazing Campfire'),
     (prop_windmill, _windmill_clips, 'Timber Grain Windmill'),
     *CASTLE_ANIMATED,
+    *COUNTRY_ANIMATED,
 ]

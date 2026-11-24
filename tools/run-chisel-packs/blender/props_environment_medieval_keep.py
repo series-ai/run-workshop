@@ -857,17 +857,29 @@ def _keep_face(p, x0, x1, holes=(), trim=False):
     _openings(p, x0, wall_end, list(holes), KEEP_H, THICK, 'skin', z=z)
     _band(p, x0, wall_end, cuts, z - .10, 0, .70, THICK + .20, 'hair', taper=(1, .8), ao=-.08)
     high_cuts = [(a, b) for a, b, low, high in holes if high > 2.6]
-    _band(p, x0, wall_end, high_cuts, z - .02, 2.60, 2.72, THICK + .08, 'hair')
+    # The string course at the hall floor runs through the wall and stands proud of both faces.
+    _band(p, x0, wall_end, high_cuts, z, 2.60, 2.72, THICK + .10, 'hair')
     _block(p, (x0 + wall_end) / 2, z - .06, KEEP_H - .16, KEEP_H, wall_end - x0, THICK + .16, 'hair', ao=.06)
-    # Two shallow courses break the ashlar between the plinth and the cornice.
+    # Two shallow courses break the ashlar outside. They stop short of the hall face.
     for low in (1.62, 4.02):
-        _band(p, x0, wall_end, [(a - .04, b + .04) for a, b, lo, hi in holes if lo < low + .06 < hi], z - .02,
-              low, low + .06, THICK + .04, 'hair', ao=.04)
+        _band(p, x0, wall_end, [(a - .04, b + .04) for a, b, lo, hi in holes if lo < low + .06 < hi], z - .05,
+              low, low + .06, THICK, 'hair', ao=.04)
+    # Oak wainscot lines the hall below the string course.
+    _band(p, x0, wall_end, [(a, b) for a, b, lo, hi in holes if lo < 1.2], z + THICK / 2 + .02, 0, 1.18, .04,
+          'secondary', ao=-.04, cap_start=False)
     _block(p, (x0 + top_end) / 2, -1.80, KEEP_H, KEEP_H + .45, top_end - x0, .40, 'skin')
     n = max(2, round((top_end - x0) / .9))
     step = (top_end - x0) / n
     for k in range(n):
         _block(p, x0 + (k + .5) * step, -1.80, KEEP_H + .45, KEEP_H + .95, step * .56, .40, 'skin', ao=.05)
+
+
+def _hall_sconce(p, x, y, face):
+    """An iron cresset with a burning flame on the hall face, which looks toward +Z."""
+    _block(p, x, face + .02, y - .10, y + .16, .10, .04, 'metal')
+    _beam(p, (x, y, face + .03), (x, y - .02, face + .20), .016, 'metal')
+    p.lathe([(.05, y - .05), (.09, y + .04)], 5, 'metal', center=(x, 0, face + .22), cap_start=True, cap_end=True)
+    p.lathe([(.06, y + .04)], 4, 'accent', center=(x, 0, face + .22), tip_end=V(x, y + .26, face + .22), ao=.26)
 
 
 def _slit(p, x, low, high, face=-2.0):
@@ -917,6 +929,7 @@ def _keep(p, kind):
         _keep_face(p, -2, 2)
         for x in (-1.0, 1.0):
             _slit(p, x, 1.10, 2.0)
+            _hall_sconce(p, x, 1.85, -2 + THICK)
         for x in (-.60, .60):
             _arched_light(p, x, 3.30, 4.40, .26, -2.0)
         # A corbelled latrine turret and a pair of buttresses.
