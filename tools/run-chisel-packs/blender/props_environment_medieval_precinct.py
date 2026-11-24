@@ -10,7 +10,7 @@ from itertools import pairwise
 from math import atan2, hypot
 
 from mathutils import Matrix
-from polykit import V, Z
+from polykit import V, Y, Z
 from props_environment_medieval import _beam, _block, _family, _wedge
 from props_environment_medieval_finish import _section
 
@@ -148,6 +148,22 @@ def _pointed(p, width, spring, peak, top, depth):
             )
 
 
+def _courses_on(p, z, toward, low, high, x0=-2.0, x1=2.0, count=5, seed=0):
+    """One course of dressed blocks on a wall face at z. `toward` is +1 or -1 along Z."""
+    step = (x1 - x0) / count
+    for k in range(count):
+        cx = x0 + step * (k + .5) + (.12 if (k + seed) % 2 else -.08) * 0
+        p.plate(V(cx, (low + high) / 2, z), V(0, 0, toward), Y, step - .03, high - low - .03, .014, "skin",
+                shrink=.94, ao=(.05, -.03, .02, -.05)[(k + seed) % 4])
+
+
+def _cloister_wall(p, width):
+    """Relief and weathering on the back wall of a cloister walk (faces at z = 1.16 and 1.38)."""
+    _block(p, 0, 1.27, 1.96, 2.06, width, 0.30, "primary", ao=0.06)
+    _courses_on(p, 1.16, -1, 1.20, 1.66, -width / 2, width / 2, round(width * 1.25), 1)
+    _courses_on(p, 1.38, 1, 2.20, 2.70, -width / 2, width / 2, round(width * 1.25), 2)
+
+
 def _pier(p, x, height, depth):
     for low, high, w, d in (
         (0, 0.24, 0.44, depth + 0.12),
@@ -183,6 +199,7 @@ def _cloister(p, gate):
         for x in (-1.75, 0, 1.75):
             _block(p, x, 1.40, 0, 2.77, 0.35, 0.38, "primary", taper=(0.70, 0.30))
         _block(p, 0, 1.39, 0.48, 0.62, 4, 0.12, "primary")
+        _cloister_wall(p, 4)
         p.loft(
             [
                 [V(x, y, z) for y, z in ((2.63, -0.28), (3.18, 1.38), (3.34, 1.38), (2.79, -0.28))]
@@ -197,10 +214,22 @@ def _cloister(p, gate):
 def _chapel(p, roof):
     polygon = [(-2, -2), (2, -2), (2, 0.75), (1.24, 2), (-1.24, 2), (-2, 0.75)]
     if roof:
+        # A hollow roof: slopes, a fascia on each eave and an inner ceiling, open below.
+        ridge = V(0, 2.58, -0.65)
         for i, (x, z) in enumerate(polygon):
             nx, nz = polygon[(i + 1) % len(polygon)]
-            ridge = (0, 2.58, -0.65)
-            _wedge(p, [(x, 0.17, z), (nx, 0.17, nz), ridge], "eye")
+            a, b = V(x, 0.17, z), V(nx, 0.17, nz)
+            out = V((x + nx) / 2, 0, (z + nz) / 2 + 0.65)
+            p.face([p.vert(v) for v in (a, b, ridge)], "eye", toward=out + V(0, 1.5, 0))
+            p.face([p.vert(v) for v in (V(x, 0, z), V(nx, 0, nz), b, a)], "eye", ao=-0.06, toward=out)
+        # A light plaster ceiling with ribs closes the choir under the roof.
+        apex = V(0, 2.05, -0.65)
+        for i, (x, z) in enumerate(polygon):
+            nx, nz = polygon[(i + 1) % len(polygon)]
+            tri = [V(x, 0.02, z), V(nx, 0.02, nz), apex]
+            c = (tri[0] + tri[1] + tri[2]) / 3
+            p.face([p.vert(v) for v in tri], "skin", ao=0.10 + 0.04 * (i % 2), toward=apex - c + V(0, -3, 0))
+            p.prism((x * 0.97, 0.07, z * 0.97 - 0.02), apex - V(0, 0.06, 0), 0.06, 0.05, 4, "primary", up=Y)
         with p.placed(Matrix.Translation((0, 2.43, -0.65))):
             for x in (-0.30, 0.30):
                 for z in (-0.30, 0.30):
@@ -229,6 +258,15 @@ def _chapel(p, roof):
                 )
                 _block(p, 0, -0.048, 1.06, 2.79, 0.062, 0.052, "metal")
                 _block(p, 0, -0.05, 2.02, 2.10, 0.73, 0.052, "metal")
+                # The same light glows on the choir face, in a splayed stone reveal.
+                inward = p._matrix.to_3x3() @ Z if p._matrix is not None else Z
+                for z, region, h, base, top in ((0.245, "hair", 0.47, 0.94, 3.08), (0.25, "metal", 0.33, 1.06, 2.90)):
+                    outline = [(-h, base), (h, base), (h, top - h * 1.6), (0, top), (-h, top - h * 1.6)]
+                    p.face([p.vert(V(x, y, z)) for x, y in outline], region, ao=0.14 if region == "metal" else -0.02,
+                           toward=inward)
+                for x0, x1, y0, y1 in ((-0.02, 0.02, 1.06, 2.70), (-0.33, 0.33, 1.98, 2.02)):
+                    p.face([p.vert(V(x, y, 0.256)) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))],
+                           "secondary", toward=inward)
                 _block(p, -width * 0.43, 0.02, 0, 2.64, 0.26, 0.50, "primary", taper=(0.78, 0.36))
 
 
@@ -238,6 +276,7 @@ def _short_walk(p):
         _block(p, x, 0, 1.68, 2.63, 0.32, 0.36, "skin")
     _pointed(p, 1.38, 1.68, 2.46, 2.63, 0.36)
     _block(p, 0, 1.27, 0, 3.19, 2, 0.22, "skin")
+    _cloister_wall(p, 2)
     p.loft(
         [
             [V(x, y, z) for y, z in ((2.63, -0.28), (3.18, 1.38), (3.34, 1.38), (2.79, -0.28))]

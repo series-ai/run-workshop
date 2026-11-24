@@ -27,7 +27,7 @@ inside the parapets. Put it on the wall top (5.40 above the keep base).
 from math import cos, pi, sin
 
 from mathutils import Matrix
-from polykit import V, Y, Z
+from polykit import V, X, Y, Z
 from props_environment_medieval import _beam, _block, _family, _wedge
 from props_environment_medieval_finish import _section
 
@@ -80,9 +80,25 @@ def _openings(p, x0, x1, holes, top, depth, region, z=0, bottom=0):
             _block(p, (a + b) / 2, z, high, top, b - a, depth, region)
 
 
+def _glass(p, a, b, low, high, outer, inner, bars='secondary'):
+    """Dark glass toward -Z at `outer` and a daylit pane with a glazing cross toward +Z at `inner`."""
+    def quad(z, x0, x1, y0, y1, region, toward, ao=0.0):
+        # `face` compares with stored vertices, so turn the local direction with the current frame.
+        if p._matrix is not None:
+            toward = p._matrix.to_3x3() @ toward
+        p.face([p.vert(V(x, y, z)) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], region, ao=ao,
+               toward=toward)
+    quad(outer, a, b, low, high, 'eye', -Z, .10)
+    quad(inner, a, b, low, high, 'metal', Z, .34)
+    mid, w = (a + b) / 2, .018
+    quad(inner + .006, mid - w, mid + w, low, high, bars, Z)
+    y = low + (high - low) * .62
+    quad(inner + .007, a, b, y - w, y + w, bars, Z)
+
+
 def _glazed(p, a, b, low, high, face):
     """Glass, a mullion and a sill in a hole whose outer face is at `face`."""
-    _block(p, (a + b) / 2, face + .05, low, high, b - a, .04, 'eye', ao=.10)
+    _glass(p, a, b, low, high, face + .03, face + .07)
     _block(p, (a + b) / 2, face + .03, low, high, .05, .04, 'secondary')
     _block(p, (a + b) / 2, face - .04, low - .06, low, b - a + .14, .12, 'primary')
 
@@ -157,6 +173,9 @@ def _shell(p, kind):
             with _turned(p, -side * pi / 2, side * 2.0, 0, .55):
                 _arched_light(p, 0, .95, 1.62, .26, 0.0)
             _block(p, side * 2.12, -.85, 0, 1.15, .22, .44, 'hair', taper=(.4, 1))
+            # An oak dado and a moulded rail line the room face.
+            _block(p, side * 1.72, 0, 0, .92, .04, 3.48, 'primary', ao=-.06)
+            _block(p, side * 1.71, 0, .92, 1.0, .07, 3.48, 'secondary', ao=.04)
             continue
         _block(p, x, 0, 0, .55, .30, 4.0, 'hair', ao=-.06)
         if party:
@@ -176,6 +195,12 @@ def _shell(p, kind):
                 _openings(p, -2.0, 2.0, [(-.35, .35, .95, 1.75)], WALL, .26, 'skin', bottom=.55)
                 _glazed(p, -.35, .35, .95, 1.75, -.13)
                 _block(p, 0, -.12, 1.33, 1.37, .70, .03, 'secondary')
+        # Studs, a sill rail and a wall plate frame the plaster on the room face.
+        inner = side * 1.725
+        for z in ((-1.72, 0, 1.72) if party else (-1.72, -.55, .55, 1.72)):
+            _block(p, inner, z, .55, WALL - .14, .05, .14, 'secondary')
+        _block(p, inner, 0, WALL - .16, WALL, .07, 3.48, 'secondary', ao=.04)
+        _block(p, inner, 0, .50, .62, .06, 3.48, 'secondary', ao=-.04)
         # Posts, rails and braces on the outer face.
         face = side * 2.015
         for z in ((-1.88, 0, 1.88) if party else (-1.88, -.55, .55, 1.88)):
@@ -309,14 +334,23 @@ def _front(p, kind):
 
 # ---- upper storeys -----------------------------------------------------------
 
-def _upper(p, kind):
+def _upper_floor(p, kind):
+    """The boarded floor of an upper storey. It is the ceiling of the room below, so tag it with the roofs."""
     jetty = kind == 'jetty'
     front = -2.25 if jetty else -1.93
-    # A boarded floor closes the storey. Its joists carry the jetty.
     _block(p, 0, (front + 2.0) / 2, 0, .14, 4.0, 2.0 - front, 'primary')
+    for x in (-1.0, 0, 1.0):
+        _block(p, x, (front + 2.0) / 2, -.12, 0, .12, 2.0 - front, 'secondary')
     if jetty:
         for x in (-1.5, 0, 1.5):
             _block(p, x, -2.34, 0, .14, .16, .20, 'secondary')
+
+
+def _upper(p, kind):
+    """The walls of an upper storey. They stand on `_upper_floor` at the same origin."""
+    jetty = kind == 'jetty'
+    front = -2.25 if jetty else -1.93
+    if jetty:
         _block(p, 0, -2.31, .14, .30, 4.10, .16, 'secondary')
     walls = (((0, front + .07), 4.0, 0), ((0, 1.93), 4.0, pi),
              ((-1.93, (front + 1.86) / 2), 1.86 - front, pi / 2),
@@ -416,6 +450,35 @@ def _plates(p, heights):
         _block(p, 0, 1.93, 0, back, 4.0, .14, 'secondary')
 
 
+def _rafters(p, half_w, rise, z0, z1, along='z', count=4, x0=None, x1=None, wall=1.80):
+    """Exposed couples and a collar under two slopes. They start on the wall plates at +-`wall`.
+
+    With `along='z'` the ridge runs along Z over eaves at +-half_w. With `along='x'` it runs along X
+    from x0 to x1 over eaves at z0 and z1."""
+    if along == 'z':
+        def under(d):
+            return rise * (1 - d / half_w)
+        for k in range(count):
+            c = z0 + (z1 - z0) * (k + .5) / count
+            for side in (-1, 1):
+                p.prism((side * wall, under(wall) - .05, c), (side * .05, rise - .06, c), .045, .045, 4,
+                        'secondary', up=Z)
+            _block(p, 0, c, rise * .55 - .12, rise * .55 - .02, 2 * half_w * .45 - .10, .08, 'primary')
+        p.prism((0, rise - .06, z0 + .05), (0, rise - .06, z1 - .05), .06, .06, 4, 'primary', up=Y)
+        return
+    mid = (z0 + z1) / 2
+
+    def under(z):
+        return rise * ((z - z0) / (mid - z0) if z < mid else (z1 - z) / (z1 - mid))
+    for k in range(count):
+        c = x0 + (x1 - x0) * (k + .5) / count
+        for zs in (-wall, wall):
+            p.prism((c, under(zs) - .05, zs), (c, rise - .06, mid + (.05 if zs > mid else -.05)), .045, .045, 4,
+                    'secondary', up=X)
+        _block(p, c, mid, rise * .55 - .12, rise * .55 - .02, .08, (z1 - z0) * .45 - .10, 'primary')
+    p.prism((x0 + .05, rise - .06, mid), (x1 - .05, rise - .06, mid), .06, .06, 4, 'primary', up=Y)
+
+
 def _chimney(p, x, z, base, top, w=.56, d=.48):
     _block(p, x, z, base, top, w, d, 'hair', ao=-.02)
     _block(p, x, z, top, top + .12, w + .10, d + .10, 'hair', ao=.08)
@@ -431,6 +494,7 @@ def _roof(p, kind):
         def under(y):
             return hw * (1 - y / rise)
         _gable_pair(p, hw, rise, -2.62, 2.18)
+        _rafters(p, hw, rise, -1.90, 1.90, count=3)
         _plates(p, (0, 0, .22))
         _section(p, [(-2.0, 0), (2.0, 0), (2.0, .25), (-2.0, .25)], -2.40, -1.86, 'secondary')
         low = .95
@@ -455,6 +519,7 @@ def _roof(p, kind):
         rise, z0, z1 = 1.95, -2.55, 2.20
         mid = (z0 + z1) / 2
         _x_ridge(p, -2.08, 2.08, rise, z0, z1, count=3)
+        _rafters(p, 0, rise, z0, z1, along='x', count=3, x0=-1.90, x1=1.90)
         for x in (-1.93, 1.93):
             _x_gable(p, x, rise, z0, z1)
         _plates(p, (.26, .22, 0))
@@ -494,15 +559,16 @@ def _roof(p, kind):
         # Crow-stepped stone gables close both ends of a Z ridge.
         rise, hw = 2.0, 2.12
         _gable_pair(p, hw, rise, -2.0, 2.0)
+        _rafters(p, hw, rise, -1.90, 1.90, count=2)
         _plates(p, (0, 0, .22))
         for z in (-2.10, 2.10):
             _section(p, [(-2.06, 0), (2.06, 0), (0, rise + .06)], z - .16, z + .16, 'skin')
-            for k in range(4):
-                x = 1.80 - k * .44
-                y = T + rise * (1 - (x - .22) / hw) + .25
+            for k in range(3):
+                x = 1.80 - k * .54
+                y = T + rise * (1 - (x - .27) / hw) + .25
                 for side in (-1, 1):
-                    _block(p, side * x, z, 0, y, .44, .34, 'skin', ao=.03 * k)
-                    _block(p, side * x, z, y, y + .07, .50, .40, 'hair')
+                    _block(p, side * x, z, 0, y, .54, .34, 'skin', ao=.03 * k)
+                    _block(p, side * x, z, y, y + .07, .60, .40, 'hair')
             _block(p, 0, z, 0, rise + .70, .44, .34, 'skin')
             _block(p, 0, z, rise + .70, rise + .80, .54, .44, 'hair')
         p.prism((0, rise + .80, -2.10), (0, rise + 1.10, -2.10), .07, .02, 5, 'metal', up=Z)
@@ -515,6 +581,7 @@ def _roof(p, kind):
         mid = (z0 + z1) / 2
         _x_ridge(p, -2.08, .26, 2.10, z0, z1)
         _x_ridge(p, .14, 2.08, 1.45, z0, z1)
+        _rafters(p, 0, 2.10, z0, z1, along='x', count=2, x0=-1.90, x1=.10)
         _x_gable(p, -2.01, 2.10, z0, z1)
         _x_gable(p, .19, 2.10, z0, z1)
         _x_gable(p, 2.01, 1.45, z0, z1)
@@ -927,9 +994,10 @@ def _keep(p, kind):
             _arched_light(p, x, 4.0, 4.70, .22, -2.0)
     elif kind == 'wall':
         _keep_face(p, -2, 2)
+        # The keep stair climbs along the hall face, so the cressets stand on the hall floor above.
         for x in (-1.0, 1.0):
             _slit(p, x, 1.10, 2.0)
-            _hall_sconce(p, x, 1.85, -2 + THICK)
+            _hall_sconce(p, x, 4.30, -2 + THICK)
         for x in (-.60, .60):
             _arched_light(p, x, 3.30, 4.40, .26, -2.0)
         # A corbelled latrine turret and a pair of buttresses.
@@ -975,6 +1043,8 @@ ENVIRONMENT_PROPS = (
         ('back', 'Yard Back Wall and Log Store'))]),
     *_family(_upper, [(f'keep_upper_{k}', label, k) for k, label in (
         ('jetty', 'Jettied Upper Storey'), ('oriel', 'Oriel Upper Storey'))]),
+    *_family(_upper_floor, [(f'keep_upper_floor_{k}', label, k) for k, label in (
+        ('jetty', 'Jettied Upper Floor'), ('oriel', 'Upper Storey Floor'))]),
     *_family(_roof, [(f'keep_roof_{k}', label, k) for k, label in (
         ('jetty_gable', 'Jettied Gable Roof'), ('dormer', 'Dormer Eaves Roof'),
         ('hip', 'Twin Stack Hipped Roof'), ('stepped', 'Crow-Stepped Gable Roof'),

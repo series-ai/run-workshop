@@ -18,6 +18,7 @@ edge without a parapet. Start all modules at local Y=0.
 
 from math import cos, pi, sin
 
+from mathutils import Matrix
 from polykit import V, Z
 
 
@@ -92,11 +93,15 @@ def _floor(p, kind):
             _block(p, (i - 3.5) / 4, 0, 0, .14, .25, 2, 'primary',
                    bevel=.006, ao=.04 * (i % 3))
     else:
-        _block(p, 0, 0, 0, .11, 2, 2, 'skin')
-        for i in range(3):
-            for j in range(3):
-                _block(p, (i - 1) * 2 / 3, (j - 1) * 2 / 3, .11, .14,
-                       2 / 3, 2 / 3, 'skin', bevel=.012, ao=.06 * ((i + j) % 2))
+        # Coursed flags of mixed length. Joints run through each course, not across the tile.
+        _block(p, 0, 0, 0, .115, 2, 2, 'primary', ao=-.10)
+        courses = ((-1, -.38, (-1, -.30, .45, 1)), (-.38, .30, (-1, .10, 1)),
+                   (.30, 1, (-1, -.55, .20, 1)))
+        for j, (z0, z1, joints) in enumerate(courses):
+            for i, (a, b) in enumerate(zip(joints, joints[1:])):
+                _block(p, (a + b) / 2, (z0 + z1) / 2, .11, .14, b - a - .025, z1 - z0 - .025,
+                       'secondary' if (i + j) % 4 == 3 else 'skin', bevel=.01,
+                       ao=(.06, -.04, .02, -.07)[(i + 2 * j) % 4])
 
 
 def _room(p, use):
@@ -202,14 +207,23 @@ def _walk(p, edges, damaged=False):
     # An open undercroft carries the deck on four piers.
     for x in (-.81, .81):
         for z in (-.81, .81):
-            _block(p, x, z, 0, .22, .38, .38, 'skin', ao=-.12)
+            _block(p, x, z, 0, .22, .38, .38, 'primary', ao=-.12)
             _block(p, x, z, .22, 1.76, .32, .32, 'skin')
-            _block(p, x, z, 1.76, 2.05, .38, .38, 'skin', ao=.14)
+            _block(p, x, z, 1.76, 2.05, .38, .38, 'primary', ao=.14)
             # Set the corbels inside the footprint and keep the edges flush.
             _block(p, x * .88, z * .88, 1.85, 2.05, .54, .54,
                    'skin', taper=1.06, ao=.09)
+    # A segmental arch springs between the piers on each side of the bay.
+    for k in range(4):
+        with p.placed(Matrix.Rotation(k * pi / 2, 4, 'Y')):
+            pts = [(-.65 + 1.30 * t, 1.80 + .22 * sin(pi * t)) for t in (0, 1 / 3, 2 / 3, 1)]
+            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                p.loft([[V(x0, y0, z), V(x1, y1, z), V(x1, 2.05, z), V(x0, 2.05, z)] for z in (-.96, -.66)],
+                       'skin', cap_start=True, cap_end=True, ao=.06)
     _block(p, 0, 0, 2.05, 2.31, 2, 2, 'skin', ao=-.10)
     _block(p, 0, 0, 2.31, 2.40, 2, 2, 'skin', ao=.12)
+    # A weathered drip course marks the deck edge.
+    _block(p, 0, 0, 2.20, 2.27, 2.04, 2.04, 'primary', ao=-.04, cap_start=False, cap_end=False)
     for edge in edges:
         for i in range(3):
             u = (i - 1) * 2 / 3
@@ -229,9 +243,12 @@ def _stair(p, sidewall):
     for i in range(12):
         h = .2 * (i + 1)
         z = -2 + (i + .5) / 3
-        _block(p, 0, z, 0, h, 2, 1 / 3, 'skin', ao=.035 * (i % 2))
+        _block(p, 0, z, 0, h, 2, 1 / 3, 'skin', ao=.035 * (i % 2), cap_start=False)
+        # A worn nosing and a darker joint mark each tread.
+        _block(p, 0, z - 1 / 6 + .03, h - .03, h + .006, 1.96, .06, 'primary', ao=-.04 + .03 * (i % 3), cap_start=False)
         if sidewall:
-            _block(p, -.88, z, h, h + .54, .24, 1 / 3, 'skin')
+            _block(p, -.88, z, h, h + .54, .24, 1 / 3, 'skin', cap_start=False)
+            _block(p, -.88, z, h + .54, h + .60, .30, 1 / 3, 'primary', ao=.06, cap_start=False)
 
 
 def _roof(p, ports, damage=False):

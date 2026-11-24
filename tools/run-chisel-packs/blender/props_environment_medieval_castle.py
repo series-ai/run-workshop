@@ -39,7 +39,7 @@ from build_props import make_contract, sample_prop_clip
 from polykit import V, Y, Z
 from props_environment_medieval import _beam, _block, _family, _wedge
 from props_environment_medieval_finish import _section
-from props_environment_medieval_keep import _band, _courses, _leaf, _openings, _slab, _turned
+from props_environment_medieval_keep import _band, _courses, _glass, _leaf, _openings, _slab, _turned
 from props_environment_medieval_precinct import _pointed
 
 DECK = 2.40
@@ -159,32 +159,51 @@ def _drum_roof(p):
 
 
 def _drum_ruin(p):
+    """A drum whose upper courses fell away. The break steps down in courses toward the field side."""
     n = DRUM_N
-    tops = [4.7, 3.3, 3.9, 1.9, 2.7, 1.5, 3.5, 4.9, 4.1, 5.6]
-
-    def ring_at(r, heights):
-        return [V(r * cos(pi / n + k * tau / n), heights[k] if isinstance(heights, list) else heights,
-                  r * sin(pi / n + k * tau / n)) for k in range(n)]
-    p.loft([ring_at(2.10, 0), ring_at(1.90, 1.10), ring_at(1.90, tops), ring_at(1.42, [t - .12 for t in tops]),
-            ring_at(1.42, .14)], 'skin', cap_start=True,
-           band_regions=['primary', 'skin', 'primary', 'skin'], band_ao=[-.08, 0, .08, -.16])
+    # Full height stands on the curtain side (toward -X and -Z). The courses step down toward the field.
+    tops = [3.10, 2.45, 1.90, 2.30, 3.20, 4.10, 5.05, 5.60, 5.30, 4.20]
+    p.lathe([(2.10, 0), (1.90, 1.10)], n, 'primary', cap_start=True, ao=-.08)
+    outer, inner = 1.90, 1.42
+    chord = 2 * outer * sin(pi / n) + .02
+    for k in range(n):
+        t = (k + .5) * tau / n
+        top = tops[k]
+        with _radial(p, t):
+            _block(p, 0, (outer + inner) / 2, 1.10, top, chord, outer - inner, 'skin', ao=.02 * (k % 3))
+            # Broken courses: a short block and a loose stone on the top of each stretch.
+            _block(p, -.20 + .30 * (k % 2), (outer + inner) / 2, top, top + .26, chord * .48, outer - inner - .04,
+                    'primary', ao=.05)
+    # The inner face of the plinth course, seen over the broken top.
+    ring = [V(inner * cos(k * tau / n), 0, inner * sin(k * tau / n)) for k in range(n + 1)]
+    rows = [[v + V(0, .14, 0) for v in ring], [v + V(0, 1.12, 0) for v in ring]]
+    for r in range(1):
+        for k in range(n):
+            quad = [rows[0][k], rows[0][k + 1], rows[1][k + 1], rows[1][k]]
+            c = sum(quad, V(0, 0, 0)) / 4
+            p.face([p.vert(v) for v in quad], 'primary', ao=-.08, toward=V(-c.x, 0, -c.z))
     p.lathe([(1.42, .14)], n, 'primary', cap_end=True, ao=-.06)
     face = _apothem(1.90, n)
-    for k, low in ((6, 2.6), (7, 1.55), (8, 3.4), (9, 1.55), (0, 2.6)):
-        with _radial(p, k * tau / n):
-            _block(p, 0, face + .03, low, low + .78, .12, .08, 'eye', ao=.14)
+    for k, low in ((6, 2.6), (7, 1.55), (8, 3.4), (9, 1.55), (5, 2.2)):
+        with _radial(p, (k + .5) * tau / n):
+            _block(p, 0, face + .05, low, low + .78, .12, .06, 'eye', ao=.14)
     # Fallen ashlar lies below the low side of the break, inside and out.
-    for k, (t, r, size) in enumerate(((.62, 2.55, .42), (.72, 2.80, .32), (.80, 2.45, .36), (.55, 2.95, .26),
-                                      (.90, 2.70, .30), (.70, .55, .34), (.80, -.35, .28))):
+    for k, (t, r, size) in enumerate(((.12, 2.55, .42), (.22, 2.80, .32), (.30, 2.45, .36), (.05, 2.95, .26),
+                                      (.40, 2.70, .30), (.20, .55, .34), (.30, -.35, .28))):
         _stone(p, r * cos(t * pi), r * sin(t * pi), size, .7 * k, .22 * ((k % 3) - 1),
                'primary' if k % 2 else 'skin')
-    p.lathe([(1.05, 0), (.70, .38), (.20, .62)], 6, 'primary', center=(-1.55, 0, 2.05), scale_z=.7, cap_start=True,
+    p.lathe([(1.05, 0), (.70, .38), (.20, .62)], 6, 'primary', center=(2.05, 0, 1.25), scale_z=.7, cap_start=True,
             cap_end=True, ao=-.04)
-    # Ivy holds the tall side of the drum.
-    for k, (t, y, s) in enumerate(((1.42, 1.3, .62), (1.48, 2.1, .50), (1.36, 2.7, .44), (1.58, 1.0, .48),
-                                   (1.52, 3.3, .40), (1.64, 1.9, .42))):
+    # Ivy creeps flat over the low field side, clear of the curtain walks.
+    for k, (t, y, s) in enumerate(((.22, .9, .70), (.30, 1.5, .55), (.16, 1.6, .46), (.38, .8, .50),
+                                   (.46, 1.3, .44))):
         with _radial(p, t * pi):
-            p.plate(V(0, y, face + .01), Z, Y, s, s * 1.1, .07, 'hair', shrink=.62, ao=.05 * (k % 3))
+            p.plate(V(0, y, face + .02), Z, Y, s, s * 1.15, .025, 'hair', shrink=.86, ao=.05 * (k % 3) - .02)
+    # Turf and a sapling grow on the low broken top.
+    for k, (t, s) in enumerate(((.25, .30), (.10, .24))):
+        with _radial(p, (k * 1 + 2.5) * tau / n):
+            p.lathe([(s, tops[2 + k] + .02), (s * .8, tops[2 + k] + .14)], 5, 'hair', center=(0, 0, 1.66),
+                    cap_start=True, tip_end=V(0, tops[2 + k] + .30, 1.66), ao=.04)
 
 
 # ---- curtain variants ----------------------------------------------------------
@@ -325,7 +344,7 @@ def _chapel_nave(p):
             _openings(p, -2.0, 2.0, holes, 3.60, .24, 'skin')
             for a, b, low, high in holes:
                 mid = (a + b) / 2
-                _block(p, mid, 0, low, high, b - a, .04, 'eye', ao=.12)
+                _glass(p, a, b, low, high, -.02, .02)
                 for edge in (a, b):
                     _section(p, [(edge, high - .40), (edge, high), (mid, high)], -.12, .12, 'skin')
                 _block(p, mid, -.16, low - .08, low, b - a + .16, .10, 'primary')
@@ -483,7 +502,7 @@ def _loft_walls(p):
             # Local -Z is the outer face.
             _openings(p, -length / 2, length / 2, holes, WALL, .14, 'skin')
             for a, b, low, high in holes:
-                _block(p, (a + b) / 2, .0, low, high, b - a, .04, 'eye', ao=.10)
+                _glass(p, a, b, low, high, -.02, .02)
                 _block(p, (a + b) / 2, -.09, low - .06, low, b - a + .16, .08, 'primary')
                 _block(p, (a + b) / 2, -.09, high, high + .08, b - a + .16, .06, 'secondary')
             _block(p, 0, -.095, 2.28, WALL, length, .05, 'secondary')

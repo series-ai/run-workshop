@@ -8,6 +8,7 @@ from props_environment_medieval import ENVIRONMENT_PROPS
 from props_environment_medieval_finish import ENVIRONMENT_PROPS as FINISH_PROPS
 from props_environment_medieval_precinct import ENVIRONMENT_PROPS as PRECINCT_PROPS
 from props_environment_medieval_keep import ENVIRONMENT_PROPS as KEEP_PROPS
+from props_environment_medieval_keep_interior import ENVIRONMENT_PROPS as KEEP_INTERIOR_PROPS
 from props_environment_medieval_castle import ANIMATED_PROPS as CASTLE_ANIMATED
 from props_environment_medieval_castle import ENVIRONMENT_PROPS as CASTLE_PROPS
 from props_environment_medieval_country import ANIMATED_PROPS as COUNTRY_ANIMATED
@@ -411,6 +412,7 @@ MEDIEVAL_LEVEL_STATIC = [
     *FINISH_PROPS,
     *PRECINCT_PROPS,
     *KEEP_PROPS,
+    *KEEP_INTERIOR_PROPS,
     *CASTLE_PROPS,
     *COUNTRY_PROPS,
     (prop_grass_tile, 'Meadow Grass Tile'),

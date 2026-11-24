@@ -84,14 +84,13 @@ def _ashlar(p, kind):
     for side in (-1, 1):
         face = side * .965
         _block(p, 0, face + side * .02, 1.50, 1.60, 2, .06, 'primary', ao=.06)
+        # Full courses of dressed blocks with staggered joints. Each block stands slightly proud.
         for row, (low, high) in enumerate(((.44, .97), (.97, 1.50), (1.60, 2.10))):
-            offset = .34 if (row + (side > 0)) % 2 else 0
-            for k, (a, b) in enumerate(((-1.0 + offset, -.30 + offset), (.12 + offset, .78 + offset))):
-                a, b = max(a, -.98), min(b, .98)
-                if b - a < .2:
-                    continue
-                p.plate(V((a + b) / 2, (low + high) / 2, face), V(0, 0, side), Y, b - a - .06, high - low - .06,
-                        .03, 'skin', shrink=.88, ao=.07 if (k + row) % 2 else -.05)
+            offset = .33 if (row + (side > 0)) % 2 else 0
+            joints = [-1.0] + [x for x in (-.67 + offset, 0 + offset, .67 + offset) if -.9 < x < .9] + [1.0]
+            for k, (a, b) in enumerate(zip(joints, joints[1:])):
+                p.plate(V((a + b) / 2, (low + high) / 2, face), V(0, 0, side), Y, b - a - .025, high - low - .025,
+                        .012, 'skin', shrink=.94, ao=(.05, -.03, .02, -.05)[(k + row) % 4])
     if kind != 'landing':
         # Corbels carry the parapet over the field. A loop watches the ditch.
         for x in (-.66, 0, .66):

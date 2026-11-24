@@ -545,11 +545,25 @@ def _barn(p):
     _block(p, -2.30, -d / 2 - .55, 0, .48, .90, .56, 'accent', bevel=.03, ao=.04)
 
 
+def _couples(p, foot_x, foot_y, head_x, head_y):
+    """Two tie beams on the wall plates, each with a pair of rafters and a king post."""
+    for z in (-.35, .35):
+        _block(p, 0, z, 0, .14, 2 * foot_x + .10, .14, 'secondary')
+        for side in (-1, 1):
+            p.prism((side * foot_x, foot_y, z), (side * head_x, head_y, z), .045, .045, 4, 'secondary', up=Z)
+        _block(p, 0, z, .14, head_y, .10, .10, 'secondary')
+    _block(p, 0, 0, head_y - .10, head_y, 2 * head_x, .80, 'primary')
+
+
 def _bay_roof(p, kind):
     """A hipped roof for the 4 x 4 house bay. It sits on the 2.40 m wall plate."""
     if kind == 'thatch':
-        _block(p, 0, 0, 0, .20, 4.70, 4.70, 'accent', ao=-.12)
-        _block(p, 0, 0, .20, 2.12, 4.60, 4.60, 'accent', taper=(.36, .10), ao=.04)
+        # A hollow thatch: the room below sees its underside, the couples and the tie beams.
+        _block(p, 0, 0, 0, .20, 4.70, 4.70, 'accent', ao=-.12, cap_start=False, cap_end=False, two_sided=True,
+               thickness=.30, inner_region='secondary')
+        _block(p, 0, 0, .20, 2.12, 4.60, 4.60, 'accent', taper=(.36, .10), ao=.04, cap_start=False, two_sided=True,
+               thickness=.12, inner_region='primary', inner_ao=-.10)
+        _couples(p, 1.78, .14, .74, 1.86)
         p.prism((-.85, 2.14, 0), (.85, 2.14, 0), .17, .17, 6, 'accent', up=Y, ao=.12)
         for x in (-.55, .55):
             p.prism((x, 2.14, -.20), (x, 2.14, .20), .03, .03, 4, 'secondary', up=Y)
@@ -567,6 +581,7 @@ def _bay_roof(p, kind):
         _courses(p, e[0], e[1], r[0], r[1], count=3)
         _courses(p, e[2], e[3], r[1], r[0], count=3)
         p.prism((-.72, rise + .02, 0), (.72, rise + .02, 0), .08, .08, 4, 'primary', up=Y)
+        _couples(p, 1.78, .40, .70, 1.28)
         # A gabled dormer lights the front slope.
         dz, top = -1.45, 1.05
 
@@ -739,7 +754,11 @@ def _stair_tower(p):
         a = (k + .5) * tau / n
         with _turned(p, pi / 2 - a, 0, 0, 0):
             _block(p, 0, (STAIR_IN + 2.22) / 2 - .02, PARAPET, PARAPET + .50, .78, 2.22 - STAIR_IN - .06, 'skin',
-                   ao=.06)
+                   ao=.06, cap_end=False)
+            # A weathered coping and a loop dress each merlon.
+            _block(p, 0, (STAIR_IN + 2.22) / 2 - .02, PARAPET + .50, PARAPET + .58, .86, 2.22 - STAIR_IN + .04,
+                   'primary', ao=.08, cap_start=False)
+            _block(p, 0, 2.22 * cos(pi / n) - .02, PARAPET + .10, PARAPET + .42, .08, .05, 'eye', ao=.14)
     # Three loops light the stair.
     face = STAIR_OUT * cos(pi / n)
     for k, y in ((0, 1.10), (2, 1.70), (4, 1.30)):
