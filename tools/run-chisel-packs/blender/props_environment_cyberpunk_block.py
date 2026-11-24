@@ -99,22 +99,8 @@ def apartment(p):
 def noodle(p):
     loft_shell(p, [('wall', -2, -1.72, 0), ('hatch', -1.72, .40, 1.02),
                    ('wall', .40, .70, 0), ('open', .70, 1.70, 0), ('wall', 1.70, 2, 0)])
-    # The cook station fills the back wall. Three stools face the hatch.
-    box(p, (-.55, FLOOR+.45, -1.52), (2.40, .90, .56), 'secondary')
-    box(p, (-.55, FLOOR+.92, -1.50), (2.48, .06, .62), 'skin')
-    for x in (-1.30, -.70):
-        spindle(p, x, -1.50, [(.20, FLOOR+.95), (.22, FLOOR+1.26)], 'metal', 6)
-    for x in (-1.32, -.72):
-        spindle(p, x, -1.50, [(.10, FLOOR+1.30), (.02, FLOOR+1.70)], 'eye', 5)
-    box(p, (.15, FLOOR+1.10, -1.52), (.56, .30, .42), 'accent')
-    box(p, (-.55, FLOOR+1.95, -1.80), (2.10, .70, .04), 'hair')
-    for x, w in ((-1.15, .52), (-.50, .62), (.18, .44)):
-        box(p, (x, FLOOR+2.10, -1.77), (w, .08, .03), 'eye')
-        box(p, (x, FLOOR+1.86, -1.77), (w*.7, .06, .03), 'eye')
-    box(p, (-.55, FLOOR+2.55, -1.55), (2.20, .30, .46), 'metal')
-    for x in (-1.25, -.65, -.05):
-        spindle(p, x, .05, [(.16, FLOOR), (.05, FLOOR+.62)], 'metal', 5)
-        spindle(p, x, .05, [(.20, FLOOR+.62), (.20, FLOOR+.70)], 'accent', 6)
+    # The noodle bar set (cook line, ledge, and stools) furnishes the room.
+    box(p, (0, CEILING-.03, -.67), (3.64, .06, .20), 'eye')
     # Two paper lanterns hang over the gallery hatch.
     for x in (-1.30, -.10):
         rod(p, (x, CEILING-.02, FRONT_Z+.36), (x, CEILING-.32, FRONT_Z+.36), .02, 'metal', 4)
@@ -156,28 +142,10 @@ def workshop(p):
     rod(p, (-1.80, DOOR_HEAD-.13, FRONT_Z+.04), (.48, DOOR_HEAD-.13, FRONT_Z+.04), .14, 'accent', 6)
     for x in (-1.80, .48):
         box(p, (x, (FLOOR+DOOR_HEAD)/2, FRONT_Z+.10), (.06, 2.20, .06), 'metal')
-    # The bench runs along the back wall. A drone waits on it.
-    box(p, (-.10, FLOOR+.86, -1.45), (3.20, .08, .70), 'skin')
-    for x in (-1.60, 1.40):
-        box(p, (x, FLOOR+.41, -1.45), (.12, .82, .60), 'secondary')
-    box(p, (-.10, FLOOR+1.75, -1.79), (3.10, 1.10, .04), 'hair')
-    for x, y, h in ((-1.25, 1.85, .40), (-.95, 1.78, .28), (-.70, 1.90, .48), (.85, 1.80, .34), (1.10, 1.84, .42)):
-        box(p, (x, FLOOR+y, -1.75), (.07, h, .04), 'metal')
-    drone = (-.35, FLOOR+1.00, -1.40)
-    box(p, drone, (.42, .16, .42), 'accent')
-    box(p, (drone[0], drone[1]+.12, drone[2]), (.20, .08, .20), 'eye')
-    for dx, dz in ((-.36, -.36), (.36, -.36), (-.36, .36), (.36, .36)):
-        rod(p, drone, (drone[0]+dx, drone[1]+.04, drone[2]+dz), .025, 'metal', 4)
-        spindle(p, drone[0]+dx, drone[2]+dz, [(.17, drone[1]+.04), (.17, drone[1]+.07)], 'secondary', 6)
-    box(p, (.75, FLOOR+1.02, -1.45), (.36, .26, .30), 'metal')
-    spindle(p, .75, -1.45, [(.06, FLOOR+1.15), (.06, FLOOR+1.45)], 'metal', 4)
-    box(p, (.75, FLOOR+1.47, -1.36), (.20, .10, .30), 'eye')
-    # Parts racks and a battery cart fill the east side.
-    box(p, (1.58, FLOOR+.95, -.45), (.42, 1.90, .80), 'primary')
-    for y in (.45, .95, 1.45):
-        box(p, (1.40, FLOOR+y, -.45), (.10, .26, .64), 'accent')
-    box(p, (-1.38, FLOOR+.28, -.20), (.62, .56, .48), 'secondary')
-    box(p, (-1.38, FLOOR+.58, -.20), (.50, .04, .36), 'eye')
+    # The drone rack bay furnishes the room. Work lights hang from the ceiling.
+    for x in (-.90, .90):
+        rod(p, (x, CEILING, -1.10), (x, CEILING-.50, -1.10), .012, 'metal', 4)
+        box(p, (x, CEILING-.56, -1.10), (.70, .08, .20), 'eye')
 
 
 # ---- Street shops under the lofts --------------------------------------------

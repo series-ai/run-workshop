@@ -31,6 +31,7 @@ from math import cos, pi, sin
 from polykit import V, X, Y, Z
 from props_cyber_district import box, rod, spindle
 from props_environment_cyberpunk import guard, quad
+from props_environment_cyberpunk_streets import bio_tree
 
 
 ENVIRONMENT_PROPS = []
@@ -247,46 +248,85 @@ def console(p):
 GOODS = ('accent', 'skin', 'eye', 'hair', 'primary')
 
 
+def pack_row(p, x0, x1, y, z, depth, heights, roles, facing=1, gap=.016, label='skin'):
+    """Stand a row of separate packs on a shelf top at height y. Fronts face +Z * facing."""
+    n = len(heights)
+    w = (x1 - x0) / n
+    f = facing
+    for i, h in enumerate(heights):
+        a, b = x0 + i * w + gap / 2, x0 + (i + 1) * w - gap / 2
+        cx, role = (a + b) / 2, roles[i % len(roles)]
+        quad(p, (cx, y + h / 2, z + f * depth / 2), (f, 0, 0), Y, b - a, h, role)
+        quad(p, (cx, y + h, z), (f, 0, 0), (0, 0, -f), b - a, depth, role, ao=.06)
+        quad(p, (a, y + h / 2, z), (0, 0, f), Y, depth, h, role, ao=-.08)
+        quad(p, (b, y + h / 2, z), (0, 0, -f), Y, depth, h, role, ao=-.08)
+        if i % 2 == 0:
+            quad(p, (cx, y + h * .55, z + f * (depth / 2 + .002)), (f, 0, 0), Y, (b - a) * .70, h * .30, label, ao=.1)
+
+
+def bottle_row(p, x0, x1, y, z, count, height, radius, roles):
+    """Stand a row of square-shouldered bottles on a shelf top at height y."""
+    step = (x1 - x0) / count
+    for i in range(count):
+        x = x0 + step * (i + .5)
+        p.lathe([(radius, y), (radius, y + height * .64), (radius * .38, y + height)], 4,
+                roles[i % len(roles)], center=(x, 0, z), cap_start=False, cap_end=True)
+
+
 @asset('shelf_gondola', 'Grocery Gondola Shelf')
 def gondola(p):
     box(p, (0, .06, 0), (1.80, .12, .74), 'secondary')
     box(p, (0, .84, 0), (1.80, 1.44, .06), 'metal')
     box(p, (0, 1.58, 0), (1.84, .06, .30), 'eye')
-    for level, y in enumerate((.12, .52, .92)):
-        if level:
-            box(p, (0, y - .02, 0), (1.80, .04, .70), 'metal')
-        for side in (-1, 1):
-            for i, x in enumerate((-.58, 0, .58)):
-                h = (.26, .20, .30)[(i + level) % 3]
-                box(p, (x, y + h / 2, side * .20), (.50, h, .26), GOODS[(i + level * 2 + side) % 5])
+    for y in (.50, .90):
+        box(p, (0, y - .02, 0), (1.80, .04, .70), 'metal')
+    for side in (-1, 1):
+        # Cases on the base, drink bottles in the middle, and snack packs on top.
+        pack_row(p, -.86, .86, .12, side * .19, .28, (.30, .26, .30, .24), ('primary', 'accent'), facing=side)
+        bottle_row(p, -.84, .84, .50, side * .17, 6, .30, .06, ('hair', 'accent', 'eye'))
+        pack_row(p, -.86, .86, .90, side * .20, .22, (.20, .16, .22, .18, .20, .15, .21),
+                 ('accent', 'skin', 'primary', 'eye'), facing=side, label='hair')
+        for y in (.48, .88):
+            quad(p, (0, y - .02, side * .351), (side, 0, 0), Y, 1.70, .03, 'eye', ao=.2)
 
 
 @asset('cooler_bank', 'Glass Door Cooler Bank')
 def cooler(p):
-    box(p, (0, 1.00, -.30), (2.0, 2.0, .10), 'secondary')
+    # The carcass parts overlap without shared faces, so no faces fight.
+    box(p, (0, 1.00, -.30), (1.88, 1.96, .10), 'secondary')
     for x in (-.97, .97):
         box(p, (x, 1.00, 0), (.06, 2.0, .70), 'secondary')
-    box(p, (0, .10, 0), (2.0, .20, .70), 'secondary')
-    box(p, (0, 1.90, 0), (2.0, .20, .70), 'metal')
-    box(p, (0, 1.90, .36), (1.70, .10, .02), 'accent')
+    box(p, (0, .11, .01), (2.04, .22, .74), 'secondary')
+    box(p, (0, 1.92, .01), (2.06, .20, .74), 'metal')
+    box(p, (0, 1.92, .385), (1.70, .10, .02), 'accent', ao=.2)
     for y in (.62, 1.04, 1.46):
-        box(p, (0, y - .02, -.02), (1.88, .03, .52), 'eye')
-        for i, x in enumerate((-.70, -.35, 0, .35, .70)):
-            box(p, (x, y + .11, -.05), (.24, .22, .30), GOODS[(i + int(y * 10)) % 5])
+        box(p, (0, y - .02, -.04), (1.88, .03, .50), 'metal')
+        quad(p, (0, y - .02, .211), X, Y, 1.86, .03, 'eye', ao=.2)
+    # Cans fill the top shelf. Bottles fill the two shelves below.
+    pack_row(p, -.90, .90, 1.46, -.05, .26, (.14, .14, .16, .14, .14, .16, .14, .14, .16),
+             ('accent', 'skin', 'primary'), gap=.03, label='eye')
+    bottle_row(p, -.88, .88, 1.04, -.05, 7, .32, .06, ('hair', 'accent', 'skin', 'eye'))
+    bottle_row(p, -.88, .88, .62, -.05, 6, .36, .075, ('primary', 'hair', 'accent'))
+    bottle_row(p, -.88, .88, .22, -.05, 6, .34, .075, ('skin', 'primary'))
     for x in (-.32, .32):
-        box(p, (x, 1.04, .32), (.05, 1.62, .05), 'metal')
+        box(p, (x, 1.06, .33), (.05, 1.66, .05), 'metal')
+    for x in (-.40, .24, .88):
+        box(p, (x, 1.10, .37), (.03, .40, .03), 'skin')
 
 
 @asset('shelf_wall', 'Stocked Wall Shelving')
 def wall_shelf(p):
-    box(p, (0, 1.05, -.18), (1.80, 2.10, .04), 'secondary')
+    box(p, (0, 1.05, -.18), (1.76, 2.10, .04), 'secondary')
     for x in (-.88, .88):
         box(p, (x, 1.05, 0), (.04, 2.10, .40), 'metal')
-    for row, y in enumerate((.10, .55, 1.00, 1.45)):
+    for y in (.10, .55, 1.00, 1.45):
         box(p, (0, y, 0), (1.76, .04, .40), 'metal')
-        for i, x in enumerate((-.55, 0, .55)):
-            h = (.30, .22, .34, .26)[(i + row) % 4]
-            box(p, (x, y + .02 + h / 2, .02), (.46, h, .30), GOODS[(i + row) % 5])
+        quad(p, (0, y, .201), X, Y, 1.70, .03, 'eye', ao=.2)
+    # Pill packs, tall tonic bottles, boxed kits, and small vials.
+    pack_row(p, -.84, .84, .12, .01, .26, (.22, .18, .24, .18, .22, .16, .20, .18), ('accent', 'skin', 'primary'))
+    bottle_row(p, -.82, .82, .57, .01, 7, .30, .06, ('hair', 'accent', 'skin'))
+    pack_row(p, -.84, .84, 1.02, .01, .28, (.30, .24, .32, .26, .28, .22), ('skin', 'primary', 'accent'), label='eye')
+    bottle_row(p, -.82, .82, 1.47, .01, 7, .20, .045, ('accent', 'eye', 'skin', 'hair'))
     box(p, (0, 2.00, .05), (1.40, .18, .04), 'eye')
 
 
@@ -307,9 +347,9 @@ def ward_bed(p):
     box(p, (.62, 1.55, -.84), (.36, .28, .05), 'primary')
     box(p, (.62, 1.55, -.81), (.30, .22, .02), 'eye')
     box(p, (-.70, 2.25, 0), (.04, .04, 2.10), 'metal')
-    for i in range(4):
-        z = -.78 + i * .30
-        box(p, (-.70 + (.04 if i % 2 else 0), 1.30, z), (.05, 1.84, .32), 'hair')
+    # The curtain is drawn back to the head, so the bed is open to the aisle.
+    for i, z in enumerate((-.92, -.80, -.68)):
+        box(p, (-.70 + (.03 if i % 2 else -.02), 1.30, z), (.06, 1.84, .14), 'hair')
 
 
 @asset('med_cabinet', 'Ward Medicine Station')
@@ -333,17 +373,17 @@ def med_cabinet(p):
 def bed_platform(p):
     box(p, (0, .14, 0), (1.56, .28, 2.10), 'secondary')
     box(p, (0, .36, .03), (1.46, .18, 1.98), 'skin')
-    box(p, (.05, .50, .30), (1.50, .12, 1.36), 'accent', up=V(.03, 1, 0).normalized())
-    box(p, (-.20, .58, .50), (.70, .10, .50), 'accent')
+    # The duvet lies on the mattress. Its fold and the pillows rest on top.
+    box(p, (0, .49, .32), (1.48, .08, 1.40), 'accent')
+    box(p, (0, .55, -.30), (1.50, .05, .22), 'accent', ao=.08)
     for x in (-.38, .38):
-        box(p, (x, .54, -.76), (.58, .14, .34), 'skin')
+        box(p, (x, .52, -.72), (.58, .12, .34), 'skin')
     box(p, (0, .75, -1.02), (1.56, .90, .06), 'primary')
     box(p, (0, 1.12, -.98), (1.40, .03, .02), 'eye')
     box(p, (-1.08, .24, -.80), (.46, .48, .40), 'primary')
     spindle(p, -1.08, -.86, [(.10, .48), (.03, .52), (.03, .80)], 'metal', 5)
     spindle(p, -1.08, -.86, [(.06, .80), (.13, .96), (.07, 1.00)], 'eye', 6)
-    box(p, (-1.02, .50, -.68), (.18, .04, .12), 'hair')
-    box(p, (0, .14, 1.12), (1.40, .28, .14), 'primary')
+    box(p, (-1.02, .495, -.68), (.18, .03, .12), 'hair')
 
 
 @asset('bunk_capsule', 'Stacked Capsule Bunk')
@@ -704,8 +744,7 @@ def bench_planter(p):
     box(p, (0, .28, 0), (2.40, .56, .66), 'primary')
     box(p, (0, .57, 0), (2.44, .04, .70), 'skin')
     quad(p, (0, .58, 0), X, -Z, 2.20, .50, 'secondary')
-    rod(p, (0, .58, 0), (0, 1.60, 0), .07, 'secondary', 5)
-    spindle(p, 0, 0, [(.10, 1.40), (.70, 1.80), (.74, 2.30), (.40, 2.70), (.06, 2.80)], 'accent', 7)
+    bio_tree(p, 0, 0, .58, 2.30)
     for x in (-.80, .80):
         spindle(p, x, 0, [(.10, .58), (.26, .74), (.05, .90)], 'accent', 5)
     for side in (-1, 1):
@@ -911,10 +950,18 @@ def tram(p):
     for z in (-1.27, 1.27):
         box(p, (0, 2.60, z), (8.0, .05, .04), 'eye')
     quad(p, (0, 2.639, 0), X, Z, 7.20, .30, 'eye')
-    # Seats face the aisle. Grab rails run under the ceiling.
-    for x in (-2.80, -.90, .90, 2.80):
-        box(p, (x, .58, -.88), (1.50, .48, .44), 'accent')
-        box(p, (x, 1.02, -1.08), (1.50, .44, .06), 'accent')
-    box(p, (0, .58, .88), (2.0, .48, .44), 'accent')
+    # Window frames: a sill and a head rail on the closed side, sills between the doors.
+    box(p, (0, 1.09, -1.20), (8.0, .05, .16), 'metal')
+    box(p, (0, 2.29, -1.20), (8.0, .05, .16), 'metal')
+    for x0, x1 in ((-4.0, -2.40), (-1.20, 1.20), (2.40, 4.0)):
+        box(p, ((x0 + x1) / 2, 1.09, 1.20), (x1 - x0, .05, .16), 'metal')
+    # Seats face the aisle: a pan, a raked back, and a steel leg frame.
+    for x, z, w in ((-2.80, -1, 1.50), (-.90, -1, 1.50), (.90, -1, 1.50), (2.80, -1, 1.50), (0, 1, 2.0)):
+        box(p, (x, .43, z * .86), (w - .10, .30, .06), 'metal')
+        box(p, (x, .62, z * .90), (w, .08, .42), 'accent')
+        box(p, (x, .96, z * 1.07), (w, .48, .07), 'accent', up=V(0, 1, z * .22).normalized())
+    # Grab poles stand at the doors. Grab rails run under the ceiling.
+    for x in (-2.40, -1.20, 1.20, 2.40):
+        p.prism(V(x, .34, .70), V(x, 2.31, .70), .025, .025, 4, 'metal', up=Z, cap_start=False, cap_end=False)
     for z in (-.55, .55):
         box(p, (0, 2.30, z), (7.40, .04, .04), 'metal')
