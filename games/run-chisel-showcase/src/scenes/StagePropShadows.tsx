@@ -29,11 +29,13 @@ const WALK_IN_SPAN = 1.4
  * none, because a radial blob 1.5 times their size draws a dark smudge where people walk:
  * - a ground piece (a path, a pavement, a pool of light: its top is at or below `GROUND_TOP_M`);
  * - a walk-in structure (a pergola, a shelter, a doorway recess, a shop with an open front): the blob
- *   center is on the open floor under it.
+ *   center is on the open floor under it. Props with an explicit `CONTACT_FOOTPRINTS` entry keep
+ *   their authored contact pads instead of the default radial blob.
  */
 export function castsBlobShadow(placement: PropPlacement, item: Pick<WorldPropEntry, 'bounds'>): boolean {
   if (isFloorTileId(placement.id) || placement.position[1] >= 0.6) return false
   if (placement.position[1] + item.bounds.max[1] <= GROUND_TOP_M) return false
+  if (CONTACT_FOOTPRINTS[placement.id]) return true
   const [sx, , sz] = placement.scale ?? [1, 1, 1]
   const [width, height, depth] = item.bounds.size
   return !(height >= WALK_IN_HEIGHT && Math.min(width * sx, depth * sz) >= WALK_IN_SPAN)

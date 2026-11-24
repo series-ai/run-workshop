@@ -28,6 +28,11 @@ describe('castsBlobShadow', () => {
     expect(castsBlobShadow({ id: 'prop_sim_env_park_pergola', position: [0, 0, 0], scale: [0.6, 1, 1] }, box(2, 2.5, 2))).toBe(true)
   })
 
+  it('keeps explicit contact footprints for large solid props above the walk-in size threshold', () => {
+    expect(castsBlobShadow({ id: 'prop_city_bus', position: [0, 0.09, 0] }, box(2.85, 3.1, 6.4))).toBe(true)
+    expect(castsBlobShadow({ id: 'prop_lantern_noodle_bar', position: [0, 0.1, 0] }, box(3.8, 2.8, 2.0))).toBe(true)
+  })
+
   it('casts no blob from a floor tile or a raised prop', () => {
     expect(castsBlobShadow({ id: 'prop_crate', position: [0, 0.8, 0] }, bounds(0.6))).toBe(false)
   })
