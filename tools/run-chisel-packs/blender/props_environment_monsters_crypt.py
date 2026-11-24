@@ -10,7 +10,7 @@ centres it on X and Z. The notes below give the native frame before that move.
 - Hall bays are 4.20 m high and use the same piers and sides. Set a carved pillar on each inner
   grid node of a hall and an Ember Court vault on each bay at 4.20 m.
 - Wall traps mount on a wall face. They face +Z, their back is at Z = 0 and they stand on the
-  floor at Y = 0. The saw blade reaches 0.50 m from the wall and the dart panel 0.14 m. Set them
+  floor at Y = 0. The saw blade reaches 0.57 m from the wall and the dart panel 0.27 m. Set them
   0.01 m in front of a wall face (Z 1.69 m from a bay centre).
 - The collapsed floor fills a 4 x 4 m cell. Its rim is at 0.16 m and the pit is 1.16 m deep,
   so set its base at Y = -1.0. Keep routes off the 2.4 m hole in the middle.
@@ -209,31 +209,32 @@ def wall_torch(p):
 
 def saw_wall(p):
     contract = make_contract(['frame', 'blade'], {'frame': None, 'blade': 'frame'},
-                             {'frame': [0, 0, 0], 'blade': [0, .95, .05]})
+                             {'frame': [0, 0, 0], 'blade': [0, 1.05, .05]})
     with p.skinned(pk.rigid(frame=1.0)):
-        # A stone plate with a long slot and two warning skulls.
+        # A stone plate with a tall slot, iron guides and two warning skulls.
         block(p, 0, 1.0, .06, 1.90, 2.0, .12, 'skin', cap_start=False)
-        block(p, 0, .95, .125, 1.60, .10, .02, 'secondary', ao=-.30, cap_start=False)
+        block(p, 0, 1.05, .125, .10, 1.50, .02, 'secondary', ao=-.30, cap_start=False)
         for s in (-1, 1):
             block(p, s*.86, 1.0, .10, .18, 2.0, .08, 'metal', cap_start=False)
+            block(p, s*.14, 1.05, .14, .06, 1.56, .04, 'metal', cap_start=False)
             skull(p, s*.55, 1.62, .14, .9, 1)
         block(p, 0, 1.94, .11, 1.90, .12, .10, 'metal', cap_start=False)
     with p.skinned(pk.rigid(blade=1.0)):
-        # The blade lies flat at waist height and runs out of the slot into the passage.
+        # The blade stands across the passage and runs up and down the slot.
         teeth = 12
         rim = []
         for i in range(teeth*2):
             a = i*math.pi/teeth
-            r = .50 if i % 2 == 0 else .41
-            rim.append((math.cos(a)*r, .05+math.sin(a)*r))
-        p.loft([[V(x, .935, z) for x, z in rim], [V(x, .965, z) for x, z in rim]], 'metal', cap_start=True, cap_end=True)
-        p.prism((0, .90, .05), (0, 1.00, .05), .12, .12, 8, 'accent', up=Z)
+            r = .52 if i % 2 == 0 else .42
+            rim.append((1.05+math.sin(a)*r, .05+math.cos(a)*r))
+        p.loft([[V(-.025, y, z) for y, z in rim], [V(.025, y, z) for y, z in rim]], 'metal', cap_start=True, cap_end=True)
+        p.prism((-.05, 1.05, .05), (.05, 1.05, .05), .13, .13, 8, 'accent', up=Y)
     return contract
 
 
 def _saw_clips(contract):
     return [sample_prop_clip(contract, 'Idle', 1.2, 24, lambda u, _t: {
-        'blade': {'rot': (0.0, -u*math.tau*2, 0.0), 'pos': (.38*math.sin(u*math.tau), 0.0, 0.0)},
+        'blade': {'rot': (-u*math.tau*2, 0.0, 0.0), 'pos': (0.0, .30*math.sin(u*math.tau), 0.0)},
     })]
 
 
