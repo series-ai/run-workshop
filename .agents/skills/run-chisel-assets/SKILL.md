@@ -23,12 +23,13 @@ Use this skill whenever creating, modifying, validating, visually reviewing, or 
 
 Check exact numbers in `contracts/data/budgets.json`:
 - **Composed avatar**: `<= 2,200` tris total (worst cross-pack mix + 2 held items), `<= 3` draw calls (`1` merged skinned mesh + up to `2` held props), zero shadow maps (shared blob shadow).
-- **Slot triangle caps**: `body <= 1,100`, `head <= 280`, `hair <= 220`, `torso <= 700`, `legs <= 520`, `headwear <= 360`, `back <= 320`, `held <= 400`, `prop <= 650`.
+- **Slot triangle caps**: `body <= 1,100`, `head <= 280`, `hair <= 220`, `torso <= 700`, `legs <= 520`, `headwear <= 360`, `back <= 320`, `held <= 400`.
+- **World prop tiered caps** (by max bounding-box extent `max(dx, dy, dz)`): `small` (`< 2.0 m`) `<= 1,000` tris (`<= 128 KB`), `module` (`2.0..6.0 m`, walls/roofs/vehicles/trees) `<= 2,500` tris (`<= 320 KB`), `hero` (`>= 6.0 m`, keeps/buildings/landmarks) `<= 4,500` tris (`<= 576 KB`).
 - **Single material (`Poly_Atlas_Mat`)**: `FrontSide` only (`doubleSided: False`). Open cloth flaps/cloaks/skirts/trenchcoats MUST use `two_sided=True` (`thickness=0.004..0.006`, `inner_ao=-0.2`) so no backfaces disappear.
 - **7 Semantic UV Regions**: `u` selects `skin`, `hair`, `primary`, `secondary`, `accent`, `metal`, `eye`; `v ∈ [0.15, 0.85]` encodes subtle AO shading. Never set `ao < -0.12` on dark boots.
 - **Grounded props & bipeds**: Bind feet / lowest prop vertex cleanly at `y = 0.0` (glTF Y-up; Blender `Z = 0.0`).
 - **Held items (`hand_r` / `hand_l`)**: Local grip center `(0, 0, 0)`, handle along `+Y`, aim/blade forward along `+Z`.
-- **Construction-kit layout overview**: `<= 200` draw calls and `<= 150,000` triangles at 384 x 854 px, DPR 3, with roofs off and with roofs on. The Context Stage draws each static prop of a layout in one instanced batch, so the draw calls follow the number of distinct props and animated props, not the layout area. After `npm run build:local` in the showcase, run `npm run meter:layouts` in `tools/run-chisel-packs`. The command fails when a layout is over budget. It also reports the eye-level route view for information.
+- **Construction-kit layout overview**: `<= 60` draw calls (measured after static batching) and `<= 450,000` triangles at 384 x 854 px, DPR 3, with roofs off and with roofs on (`contracts/data/budgets.json`). The Context Stage merges static props into 24 m spatial chunks (base + roof layers) sharing one palette-baked material, so draw calls stay low regardless of distinct prop count while keeping animated props, halos, roof toggles, route frustum culling, and picking intact. After `npm run build:local` in the showcase, run `npm run meter:layouts` in `tools/run-chisel-packs`. The command fails when a layout is over budget. It also reports the eye-level route view for information.
 
 ## 3. Authoring a New Asset Step-by-Step
 

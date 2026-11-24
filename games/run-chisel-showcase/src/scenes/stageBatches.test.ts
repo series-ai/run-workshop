@@ -3,16 +3,28 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { PackCatalog, WorldPropEntry } from '@chisel/contracts/catalog'
 import { CONTEXT_PACK_KEYS } from '@chisel/contracts/packs'
-import { groupStagePlacements, type StageBatchRule } from './stageBatches'
+import {
+  groupStagePlacements,
+  partitionStagePlacements,
+  STATIC_CHUNK_SPAN_M,
+  type StageBatchRule,
+  type StagePropPlacement,
+} from './stageBatches'
+import { INITIAL_ROOFS, stageRoofs } from './stageRoofs'
 import type { PropPlacement } from './sceneLayouts'
 
 const item = (id: string, clips?: string[]) => ({ id, clips }) as unknown as WorldPropEntry
 const PROPS = new Map([
   item('prop_floor'),
   item('prop_crate'),
+  item('prop_roof'),
   item('prop_windmill', ['Spin']),
 ].map((entry) => [entry.id, entry]))
-const at = (id: string, x: number, z: number, extra: Partial<PropPlacement> = {}): PropPlacement => ({ id, position: [x, 0, z], ...extra })
+const at = (id: string, x: number, z: number, extra: Partial<StagePropPlacement> = {}): StagePropPlacement => ({
+  id,
+  position: [x, 0, z],
+  ...extra,
+})
 const group = (placements: PropPlacement[], rule: StageBatchRule, materialKeyFor: (entry: WorldPropEntry, index: number) => string = (entry) => entry.id === 'prop_floor' ? 'floor' : 'base') =>
   groupStagePlacements({ placements, props: PROPS, rule, materialKeyFor, isFloorTile: (id) => id === 'prop_floor' })
 
@@ -85,21 +97,110 @@ describe('cell batches', () => {
   })
 })
 
+describe('static spatial chunk partitioning', () => {
+  it('merges distinct static prop IDs in the same cell into one chunk and separates roofs and animated props', () => {
+    const placements: StagePropPlacement[] = [
+      at('prop_floor', -5, -5),
+      at('prop_crate', 5, 5),
+      at('prop_roof', 0, 0, { hideWithRoof: true }),
+      at('prop_windmill', 2, 2),
+      at('prop_crate', 3, 3, { clip: 'Open' }),
+      at('prop_windmill', 4, 4, { hideWithRoof: true }),
+      at('prop_crate', 20, 0), // outside [-12, +12) -> cell (1, 0)
+    ]
+    const { staticChunks, animated } = partitionStagePlacements({ placements, props: PROPS, layoutPropCount: 6 })
+
+    expect(staticChunks.map((c) => [c.key, c.layer, c.items.length])).toEqual([
+      ['base/0/0', 'base', 2],
+      ['roof/0/0', 'roof', 1],
+      ['base/1/0', 'base', 1],
+    ])
+    // The 7th placement is at index 6 >= layoutPropCount(6), so it is flagged as backdrop.
+    expect(staticChunks[2]!.items[0]!.isBackdrop).toBe(true)
+    expect(staticChunks[0]!.items.every((entry) => !entry.isBackdrop)).toBe(true)
+
+    // Animated props and placements with an explicit clip stay out of static chunks.
+    expect(animated.map((a) => [a.item.id, a.placementIndex, a.hideWithRoof])).toEqual([
+      ['prop_windmill', 3, false],
+      ['prop_crate', 4, false],
+      ['prop_windmill', 5, true],
+    ])
+  })
+
+  it('toggles roof chunks cleanly for overview and route preview without rebuilding base chunks', () => {
+    const placements: StagePropPlacement[] = [
+      at('prop_floor', 0, 0),
+      at('prop_crate', 2, 2),
+      at('prop_roof', 0, 0, { hideWithRoof: true }),
+      at('prop_roof', 2, 2, { hideWithRoof: true }),
+    ]
+    const { staticChunks } = partitionStagePlacements({ placements, props: PROPS })
+    const visibleFor = (showRoofs: boolean) => staticChunks.filter((c) => c.layer === 'base' || showRoofs)
+
+    // Overview starts with roofs off -> only base chunks visible.
+    let roofs = INITIAL_ROOFS
+    expect(visibleFor(roofs.overview).map((c) => c.key)).toEqual(['base/0/0'])
+
+    // Toggle roofs on in overview -> base + roof chunks visible.
+    roofs = stageRoofs(roofs, { type: 'toggle', view: 'overview' })
+    expect(visibleFor(roofs.overview).map((c) => c.key)).toEqual(['base/0/0', 'roof/0/0'])
+
+    // Reset to overview off, then enter route preview -> route opens with roofs revealed.
+    roofs = stageRoofs(roofs, { type: 'select-layout' })
+    expect(visibleFor(roofs.overview).map((c) => c.key)).toEqual(['base/0/0'])
+    roofs = stageRoofs(roofs, { type: 'open-route' })
+    expect(visibleFor(roofs.route).map((c) => c.key)).toEqual(['base/0/0', 'roof/0/0'])
+    // Leaving route preview restores overview roof state (off).
+    expect(visibleFor(roofs.overview).map((c) => c.key)).toEqual(['base/0/0'])
+  })
+
+  it('rejects unknown props and invalid chunk spans loudly', () => {
+    expect(() => partitionStagePlacements({ placements: [at('prop_missing', 0, 0)], props: PROPS })).toThrow(/prop_missing/)
+    expect(() => partitionStagePlacements({ placements: [], props: PROPS, chunkSpan: 0 })).toThrow(/chunk span/)
+  })
+})
+
 describe('construction-kit layouts', () => {
   const catalogs = CONTEXT_PACK_KEYS.map((pack) => JSON.parse(readFileSync(resolve(import.meta.dirname, '../../public/catalog', pack, 'catalog.json'), 'utf8')) as PackCatalog)
   const layouts = catalogs.flatMap((catalog) => (catalog.constructionKit?.layouts ?? []).map((layout) => ({ catalog, layout })))
 
   it.each(layouts.map(({ catalog, layout }) => [`${catalog.pack}/${layout.id}`, catalog, layout] as const))(
-    '%s keeps every placement in exactly one batch with roofs on and off',
+    '%s partitions every placement into static spatial chunks or animated entries cleanly',
     (_, catalog, layout) => {
       const props = new Map(catalog.props.map((prop) => [prop.id, prop]))
-      for (const placements of [layout.props, layout.props.filter(({ hideWithRoof }) => !hideWithRoof)] as readonly PropPlacement[][]) {
-        const batches = groupStagePlacements({ placements, props, rule: { kind: 'layout' }, materialKeyFor: () => 'base', isFloorTile: () => false })
-        expect(batches.flatMap((batch) => batch.placements).sort((a, b) => placements.indexOf(a) - placements.indexOf(b))).toEqual([...placements])
-        const staticIds = new Set(placements.filter(({ id, clip }) => !clip && !props.get(id)!.clips?.length).map(({ id }) => id))
-        const animated = placements.filter(({ id, clip }) => clip || props.get(id)!.clips?.length).length
-        expect(batches).toHaveLength(staticIds.size + animated)
+      const { staticChunks, animated } = partitionStagePlacements({
+        placements: layout.props,
+        props,
+        chunkSpan: STATIC_CHUNK_SPAN_M,
+      })
+
+      const staticEntries = staticChunks.flatMap((chunk) => chunk.items)
+      const totalAssigned = staticEntries.length + animated.length
+      expect(totalAssigned).toBe(layout.props.length)
+
+      // Every placement index appears exactly once.
+      const seenIndices = new Set([
+        ...staticEntries.map((entry) => entry.placementIndex),
+        ...animated.map((entry) => entry.placementIndex),
+      ])
+      expect(seenIndices.size).toBe(layout.props.length)
+
+      // Roof chunks hold only hideWithRoof placements; base chunks hold only non-roof placements.
+      for (const chunk of staticChunks) {
+        for (const entry of chunk.items) {
+          expect(Boolean(entry.placement.hideWithRoof)).toBe(chunk.layer === 'roof')
+          expect(entry.item.clips?.length ?? 0).toBe(0)
+          expect(entry.placement.clip).toBeUndefined()
+        }
       }
+
+      // Animated placements all carry clips (either on prop or placement).
+      for (const entry of animated) {
+        expect(Boolean(entry.item.clips?.length || entry.placement.clip)).toBe(true)
+      }
+
+      // Spatial chunking keeps static draw calls bounded well below the old per-prop-ID count.
+      expect(staticChunks.length).toBeLessThanOrEqual(24)
     },
   )
 })

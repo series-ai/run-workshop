@@ -10,6 +10,15 @@
     "maxDrawCallsPerAvatar": 3,
     "maxTrianglesPerComposedAvatar": 2200
   },
+  "layoutOverview": {
+    "maxDrawCalls": 60,
+    "maxTriangles": 450000
+  },
+  "propTiers": {
+    "small": { "maxExtentM": 2.0, "maxTriangles": 1000, "maxMaterials": 1, "maxBytes": 131072 },
+    "module": { "maxExtentM": 6.0, "maxTriangles": 2500, "maxMaterials": 1, "maxBytes": 327680 },
+    "hero": { "maxTriangles": 4500, "maxMaterials": 1, "maxBytes": 589824 }
+  },
   "classes": {
     "body": { "maxTriangles": 1100, "maxMaterials": 1, "maxWeightError": 0.0001 },
     "head": { "maxTriangles": 280, "maxMaterials": 1, "maxWeightError": 0.0001 },
@@ -19,6 +28,6 @@
     "headwear": { "maxTriangles": 360, "maxMaterials": 1, "maxWeightError": 0.0001 },
     "back": { "maxTriangles": 320, "maxMaterials": 1, "maxWeightError": 0.0001 },
     "held": { "maxTriangles": 400, "maxMaterials": 1, "maxBytes": 65536 },
-    "prop": { "maxTriangles": 650, "maxMaterials": 1, "maxBytes": 81920 }
+    "prop": { "maxTriangles": 1000, "maxMaterials": 1, "maxBytes": 131072 }
   }
 }

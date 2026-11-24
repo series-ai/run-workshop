@@ -44,9 +44,16 @@ function printTables(): void {
   console.log('=== RUN Chisel Asset Budgets (S23 Ultra 120 Hz Law) ===')
   console.log(`Composed Avatar Max Triangles : ${BUDGETS.mobilePolicy.maxTrianglesPerComposedAvatar}`)
   console.log(`Composed Avatar Max Draw Calls: ${BUDGETS.mobilePolicy.maxDrawCallsPerAvatar}`)
+  console.log(`Layout Overview Max Draw Calls: ${BUDGETS.layoutOverview.maxDrawCalls} (after static spatial-chunk batching)`)
+  console.log(`Layout Overview Max Triangles : ${BUDGETS.layoutOverview.maxTriangles}`)
   for (const [cls, b] of Object.entries(BUDGETS.classes)) {
     console.log(`  - ${cls.padEnd(10)} maxTriangles=${String(b.maxTriangles).padStart(4)}  maxMaterials=${b.maxMaterials}`)
   }
+  console.log('\n=== World Prop Tiers (by max bounding-box extent) ===')
+  const { small, module: mod, hero } = BUDGETS.propTiers
+  console.log(`  - small  (< ${small.maxExtentM.toFixed(1)} m)       maxTriangles=${String(small.maxTriangles).padStart(4)}  maxBytes=${small.maxBytes}`)
+  console.log(`  - module (${small.maxExtentM.toFixed(1)}..${mod.maxExtentM.toFixed(1)} m)   maxTriangles=${String(mod.maxTriangles).padStart(4)}  maxBytes=${mod.maxBytes}`)
+  console.log(`  - hero   (>= ${mod.maxExtentM.toFixed(1)} m)      maxTriangles=${String(hero.maxTriangles).padStart(4)}  maxBytes=${hero.maxBytes}`)
   console.log('\n=== Packs ===')
   for (const k of POLY_PACK_KEYS) {
     const p = POLY_PACKS[k]
@@ -113,9 +120,14 @@ function generatePython(opts: {
 }): string {
   const { kind, pack, id, label, slot, hand, rig } = opts
   const budget = BUDGETS.classes[kind === 'part' ? slot : kind === 'creature' ? 'body' : kind]
+  const propTiers = BUDGETS.propTiers
+  const budgetNote =
+    kind === 'prop'
+      ? `# Tiered prop budget by max extent: small (<${propTiers.small.maxExtentM}m) <= ${propTiers.small.maxTriangles}, module (<${propTiers.module.maxExtentM}m) <= ${propTiers.module.maxTriangles}, hero (>=${propTiers.module.maxExtentM}m) <= ${propTiers.hero.maxTriangles} tris; ${budget.maxMaterials} material.`
+      : `# Use at most ${budget.maxTriangles} triangles and ${budget.maxMaterials} material.`
   const header = [
     `# ${id} (${JSON.stringify(label)}) in ${POLY_PACKS[pack].dir}`,
-    `# Use at most ${budget.maxTriangles} triangles and ${budget.maxMaterials} material.`,
+    budgetNote,
     `# ${registration(kind, pack, slot, rig)}`,
     '# Adapt the shape and check fit before you register the asset.',
   ].join('\n')

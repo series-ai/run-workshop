@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUDGETS } from './budgets'
+import { BUDGETS, propTierForBounds } from './budgets'
 import { AVATAR_SLOTS, REQUIRED_SLOTS } from './catalog'
 import { leavesFor, POLY_PACK_KEYS } from './packs'
 import { PALETTE_REGIONS, PALETTE_REGION_U } from './palette'
@@ -95,6 +95,37 @@ describe('run-chisel-packs contracts', () => {
     expect(BUDGETS.mobilePolicy.maxTrianglesPerComposedAvatar).toBe(2200)
     expect(BUDGETS.mobilePolicy.shadowMaps).toBe(false)
     expect(BUDGETS.mobilePolicy.maxDpr).toBeLessThanOrEqual(1.5)
+  })
+
+  it('defines measured layout overview budgets and tiered world-prop caps', () => {
+    expect(BUDGETS.layoutOverview.maxDrawCalls).toBe(60)
+    expect(BUDGETS.layoutOverview.maxTriangles).toBe(450_000)
+
+    expect(propTierForBounds([0.8, 0.73, 0.8])).toEqual({
+      tier: 'small',
+      maxTriangles: 1000,
+      maxMaterials: 1,
+      maxBytes: 131_072,
+    })
+    expect(propTierForBounds([1.99, 1.5, 1.2])).toMatchObject({ tier: 'small', maxTriangles: 1000 })
+    expect(propTierForBounds([2.0, 1.0, 0.5])).toEqual({
+      tier: 'module',
+      maxTriangles: 2500,
+      maxMaterials: 1,
+      maxBytes: 327_680,
+    })
+    expect(propTierForBounds([4.4, 1.4, 4.0])).toMatchObject({ tier: 'module', maxTriangles: 2500 })
+    expect(propTierForBounds([5.99, 2.4, 4.0])).toMatchObject({ tier: 'module', maxTriangles: 2500 })
+    expect(propTierForBounds([4.63, 8.8, 4.63])).toEqual({
+      tier: 'hero',
+      maxTriangles: 4500,
+      maxMaterials: 1,
+      maxBytes: 589_824,
+    })
+    expect(propTierForBounds([6.0, 2.5, 4.0])).toMatchObject({ tier: 'hero', maxTriangles: 4500 })
+
+    expect(() => propTierForBounds([-1, 1, 1])).toThrow(/Invalid prop bounds/)
+    expect(() => propTierForBounds([Number.NaN, 1, 1])).toThrow(/Invalid prop bounds/)
   })
 
   it('defines distinct non-overlapping UV palette bands for all 7 regions', () => {

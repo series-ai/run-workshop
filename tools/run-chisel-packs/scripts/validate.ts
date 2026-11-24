@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { AnimationMixer, Euler, Matrix4, Mesh, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
 import { z } from 'zod'
-import { BUDGETS } from '../contracts/budgets'
+import { BUDGETS, propTierForBounds } from '../contracts/budgets'
 import { buildManifestSchema, type AvatarPartEntry, type AvatarProportions, type CharacterPreset, type HeldItemEntry, type PackCatalog } from '../contracts/catalog'
 import { propPaletteFor } from '../contracts/colorDirection'
 import { leavesFor, POLY_PACK_KEYS } from '../contracts/packs'
@@ -2406,12 +2406,13 @@ async function main(): Promise<void> {
       assertPropColors(glb, prop.nodeName, propPaletteFor(prop.pack, prop.id))
       assertPropScale(glb, prop)
       const tris = nodeTriangleCount(glb, node)
-      if (tris > BUDGETS.classes.prop.maxTriangles) {
-        throw new Error(`Prop "${prop.id}" has ${tris} tris > budget ${BUDGETS.classes.prop.maxTriangles}`)
+      const propBudget = propTierForBounds(prop.bounds.size)
+      if (tris > propBudget.maxTriangles) {
+        throw new Error(`Prop "${prop.id}" (${propBudget.tier} tier) has ${tris} tris > budget ${propBudget.maxTriangles}`)
       }
       const bytes = statSync(join(STAGE_DIR, leavesFor(cat.pack).find((l) => l.kind === prop.leaf)!.id, prop.relativePath)).size
-      if (bytes > (BUDGETS.classes.prop.maxBytes ?? Infinity)) {
-        throw new Error(`Prop "${prop.id}" is ${bytes} bytes > budget ${BUDGETS.classes.prop.maxBytes}`)
+      if (bytes > propBudget.maxBytes) {
+        throw new Error(`Prop "${prop.id}" (${propBudget.tier} tier) is ${bytes} bytes > budget ${propBudget.maxBytes}`)
       }
       if (isAnimated) {
         const animNames = new Set((glb.doc.animations ?? []).map((a) => a.name).filter((n): n is string => Boolean(n)))

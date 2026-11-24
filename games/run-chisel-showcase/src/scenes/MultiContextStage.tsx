@@ -9,17 +9,17 @@ import { CONTEXT_PACK_KEYS, type ContextPackKey } from '@chisel/contracts/packs'
 import { PALETTE_REGIONS } from '@chisel/contracts/palette'
 import { PolyAvatar, PolyProp } from '../avatar/PolyAvatar'
 import { selectionFromPreset, type PolyPartIndex } from '../avatar/composePolyAvatar'
-import { createPolyMaterial, setPolyMaterialSpecular, type PolyOptics } from '../avatar/polyMaterial'
+import { createMergedPolyMaterial, createPolyMaterial, setPolyMaterialSpecular, type PolyOptics } from '../avatar/polyMaterial'
 import { DIORAMA_SPACING, isFloorTileId, SCENE_BACKDROPS, SCENE_DEPTH, SCENE_LAYOUTS, SCENE_WIDTH, type ContextSceneLayout, type PropPlacement } from './sceneLayouts'
 import { SCENE_CAMERAS, stagePropKind, stagePropPalette, STAGE_LOOK, type StageContext } from './stageLook'
 import { packLookFor, stageLightingFor, type StageLighting } from './stageLighting'
 import { ContextTerrain } from './sceneTerrain'
 import { CornerCafeSkyline } from './CornerCafeSkyline'
-import { StageTileBatch } from './StageTileBatch'
+import { StageStaticChunks, type StaticChunkLook } from './StageStaticBatch'
 import { StagePropShadows } from './StagePropShadows'
 import { COLOR_DIRECTION, propPaletteFor } from '@chisel/contracts/colorDirection'
 import { isLargeLayout, ROUTE_FOV_DEG, type routeView } from '@chisel/contracts/routeView'
-import { groupStagePlacements, type StageBatchRule } from './stageBatches'
+import { partitionStagePlacements, type StagePropPlacement, type StaticChunkItem } from './stageBatches'
 import { layoutGroundRect, NO_FOG, routeAtmosphere, type StageFogSettings } from './stageAtmosphere'
 import { RouteAtmosphereSet, StageFog } from './AtmosphereSet'
 import { LIGHT_MAPS } from '@chisel/contracts/lightMap'
@@ -38,11 +38,6 @@ export interface MultiContextStageProps {
 }
 
 const AMBIENT_CLIP_ORDER = ['Idle', 'Hover', 'Spin', 'Sweep', 'Swing', 'Loop', 'Pulse', 'Active', 'Open', 'Closed', 'Down', 'Armed']
-// A construction-kit layout draws each static prop in one batch. Its whole layout is in the overview,
-// and culling cells at eye level would save triangles but cost many more draw calls.
-// A showcase scene batches its floor tiles per cell, so the close camera culls the cells beyond its view.
-const KIT_BATCHES: StageBatchRule = { kind: 'layout' }
-const SCENE_BATCHES: StageBatchRule = { kind: 'cell', span: 6 }
 /** Glazing of the props with large windows. The pack light maps set the emissive regions. */
 const STAGE_GLASS: Readonly<Partial<Record<string, number>>> = {
   prop_city_bus: 0.75,
@@ -86,15 +81,21 @@ function Diorama({
   specular: number
 }) {
   const context = catalog.pack as ContextPackKey
-  const layout = useMemo<ContextSceneLayout>(
-    () => kitLayout
-      ? { ...kitLayout, props: showRoofs ? kitLayout.props : kitLayout.props.filter(({ hideWithRoof }) => !hideWithRoof), avatars: [] }
-      : SCENE_LAYOUTS[context],
-    [context, kitLayout, showRoofs],
+  const allLayoutProps = useMemo<readonly StagePropPlacement[]>(
+    () => (kitLayout ? kitLayout.props : SCENE_LAYOUTS[context].props),
+    [context, kitLayout],
   )
-  const placements = useMemo(
-    () => showBackdrop ? [...layout.props, ...SCENE_BACKDROPS[context]] : layout.props,
-    [context, layout.props, showBackdrop],
+  const visibleLayoutProps = useMemo<readonly StagePropPlacement[]>(
+    () => (kitLayout && !showRoofs ? allLayoutProps.filter(({ hideWithRoof }) => !hideWithRoof) : allLayoutProps),
+    [allLayoutProps, kitLayout, showRoofs],
+  )
+  const layout = useMemo<ContextSceneLayout>(
+    () => (kitLayout ? { ...kitLayout, props: visibleLayoutProps, avatars: [] } : SCENE_LAYOUTS[context]),
+    [context, kitLayout, visibleLayoutProps],
+  )
+  const allPlacements = useMemo<readonly StagePropPlacement[]>(
+    () => (showBackdrop ? [...allLayoutProps, ...SCENE_BACKDROPS[context]] : allLayoutProps),
+    [allLayoutProps, context, showBackdrop],
   )
   const avatarPlans = useMemo(() => {
     const byId = new Map(catalog.presets.map((p) => [p.id, p]))
@@ -116,53 +117,58 @@ function Diorama({
     })
   }, [catalog, context, layout.avatars])
   const propById = useMemo(() => new Map(catalog.props.map((p) => [p.id, p])), [catalog.props])
-  const materials = useMemo(() => {
-    const result: Record<string, ReturnType<typeof createPolyMaterial>> = {
-      base: createPolyMaterial(kitLayout ? COLOR_DIRECTION.packs[context].props.default : stagePropPalette(context, 'base')),
-      floor: createPolyMaterial(stagePropPalette(context, 'floor')),
-      structure: createPolyMaterial(stagePropPalette(context, 'structure')),
-      life: createPolyMaterial(stagePropPalette(context, 'life')),
-    }
+  const partitioned = useMemo(
+    () => partitionStagePlacements({ placements: allPlacements, props: propById, layoutPropCount: allLayoutProps.length }),
+    [allLayoutProps.length, allPlacements, propById],
+  )
+  const lookFor = useMemo(() => {
     const overrides = COLOR_DIRECTION.packs[context].props.overrides
-    for (const { id } of layout.props) {
-      const palette = overrides[id]
-      const optics = stageOptics(context, id)
-      if ((palette || optics) && !result[id]) {
-        const colors = palette || kitLayout ? propPaletteFor(context, id) : stagePropPalette(context, stagePropKind(id, isFloorTileId(id)))
-        result[id] = createPolyMaterial(colors, optics)
-      }
-    }
     const tint = new Color(STAGE_LOOK[context].glow)
     const { backdropTint } = COLOR_DIRECTION.packs[context].stage.environment
-    for (const { id } of placements.slice(layout.props.length)) {
-      const key = `backdrop:${id}`
-      if (result[key]) continue
-      const kind = stagePropKind(id, isFloorTileId(id))
-      const source = overrides[id] ? propPaletteFor(context, id) : stagePropPalette(context, kind)
-      const palette = { ...source }
-      for (const role of PALETTE_REGIONS) {
-        palette[role] = `#${new Color(source[role]).lerp(tint, backdropTint).getHexString()}`
+    const cache = new Map<string, StaticChunkLook>()
+    return ({ item, isBackdrop }: Pick<StaticChunkItem, 'item' | 'isBackdrop'>): StaticChunkLook => {
+      const cacheKey = isBackdrop ? `backdrop:${item.id}` : item.id
+      const cached = cache.get(cacheKey)
+      if (cached) return cached
+      let look: StaticChunkLook
+      if (isBackdrop) {
+        const kind = stagePropKind(item.id, isFloorTileId(item.id))
+        const source = overrides[item.id] ? propPaletteFor(context, item.id) : stagePropPalette(context, kind)
+        const palette = { ...source }
+        for (const role of PALETTE_REGIONS) {
+          palette[role] = `#${new Color(source[role]).lerp(tint, backdropTint).getHexString()}`
+        }
+        look = { palette }
+      } else {
+        const palette = kitLayout || overrides[item.id]
+          ? propPaletteFor(context, item.id)
+          : stagePropPalette(context, stagePropKind(item.id, isFloorTileId(item.id)))
+        look = { palette, optics: stageOptics(context, item.id) }
       }
-      result[key] = createPolyMaterial(palette)
+      cache.set(cacheKey, look)
+      return look
+    }
+  }, [context, kitLayout])
+  const mergedMaterial = useMemo(() => createMergedPolyMaterial(), [])
+  useEffect(() => () => mergedMaterial.dispose(), [mergedMaterial])
+  const animatedMaterials = useMemo(() => {
+    const result: Record<string, ReturnType<typeof createPolyMaterial>> = {}
+    for (const entry of partitioned.animated) {
+      const key = entry.isBackdrop ? `backdrop:${entry.item.id}` : entry.item.id
+      if (result[key]) continue
+      const { palette, optics } = lookFor(entry)
+      result[key] = createPolyMaterial(palette, optics)
     }
     return result
-  }, [context, layout.props, kitLayout, placements])
+  }, [lookFor, partitioned.animated])
   // A uniform, so a look change compiles no shader and keeps the materials.
   useLayoutEffect(() => {
-    for (const material of Object.values(materials)) setPolyMaterialSpecular(material, specular)
-  }, [materials, specular])
-  useEffect(() => () => Object.values(materials).forEach((material) => material.dispose()), [materials])
-  // The halos of the layout props. The tinted backdrop pieces have none.
-  const halos = useMemo(() => layoutHalos(layout.props, LIGHT_MAPS[context]), [context, layout.props])
-
-  const propGroups = useMemo(() => groupStagePlacements({
-    placements,
-    props: propById,
-    rule: kitLayout ? KIT_BATCHES : SCENE_BATCHES,
-    isFloorTile: isFloorTileId,
-    materialKeyFor: (item, i) => i >= layout.props.length ? `backdrop:${item.id}`
-      : materials[item.id] ? item.id : kitLayout ? 'base' : stagePropKind(item.id, isFloorTileId(item.id)),
-  }), [kitLayout, layout.props.length, materials, placements, propById])
+    setPolyMaterialSpecular(mergedMaterial, specular)
+    for (const material of Object.values(animatedMaterials)) setPolyMaterialSpecular(material, specular)
+  }, [animatedMaterials, mergedMaterial, specular])
+  useEffect(() => () => Object.values(animatedMaterials).forEach((material) => material.dispose()), [animatedMaterials])
+  // The halos of the visible layout props. The tinted backdrop pieces have none.
+  const halos = useMemo(() => layoutHalos(visibleLayoutProps, LIGHT_MAPS[context]), [context, visibleLayoutProps])
 
   return (
     <group>
@@ -175,7 +181,7 @@ function Diorama({
       )}
       {context === 'cyberpunk' && showBackdrop && <LanternExchangeSet />}
       {context === 'sim' && showBackdrop && <CornerCafeSkyline />}
-      {blobShadow && <StagePropShadows placements={layout.props} props={propById} />}
+      {blobShadow && <StagePropShadows placements={visibleLayoutProps} props={propById} />}
       {avatarPlans.map(({ key, slot, selection }, i) => (
         <PolyAvatar
           key={key}
@@ -188,11 +194,17 @@ function Diorama({
           holdPhase={slot.holdPhase}
         />
       ))}
-      {propGroups.map(({ key, item, materialKey, firstIndex, placements: tiles }) => {
-        const material = materials[materialKey]
-        if (!material) throw new Error(`Missing stage material "${materialKey}" for "${item.id}".`)
-        if (tiles.length > 1) return <StageTileBatch key={key} item={item} material={material} tiles={tiles} />
-        const placement = tiles[0]!
+      <StageStaticChunks
+        chunks={partitioned.staticChunks}
+        material={mergedMaterial}
+        showRoofs={Boolean(showRoofs)}
+        lookFor={lookFor}
+      />
+      {partitioned.animated.map(({ key, item, placement, placementIndex, hideWithRoof, isBackdrop }) => {
+        if (kitLayout && hideWithRoof && !showRoofs) return null
+        const matKey = isBackdrop ? `backdrop:${item.id}` : item.id
+        const material = animatedMaterials[matKey]
+        if (!material) throw new Error(`Missing animated stage material "${matKey}" for "${item.id}".`)
         return (
           <PolyProp
             key={key}
@@ -203,7 +215,7 @@ function Diorama({
             // Always set the scale. A reused element keeps an old scale when the prop is undefined.
             scale={placement.scale ? [...placement.scale] : [1, 1, 1]}
             clip={placement.clip ?? pickAmbientClip(item)}
-            timeOffset={placement.timeOffset ?? firstIndex * 0.45}
+            timeOffset={placement.timeOffset ?? placementIndex * 0.45}
           />
         )
       })}

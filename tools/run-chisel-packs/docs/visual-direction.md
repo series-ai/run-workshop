@@ -95,11 +95,14 @@ The `stage.environment` entries set ground patch colors, fog distance, and the a
 | **Legs + Boots** | `<= 480` tris | `1` material | `<= 10` active | `<= 60 KB` |
 | **Headwear / Back** | `<= 320` tris | `1` material | `<= 4` active | `<= 40 KB` |
 | **Full Composed Avatar** | **`<= 2,200` tris** | **`1–3` draw calls** (1 base+outfit, 1 head/wear, 1 held) | `53` (finger bones optional in LOD) | — |
-| **Held Prop / Weapon** | `<= 350` tris | `1` material | `0` (bone-parented) | `<= 40 KB` |
-| **World Scene Prop** | `<= 600` tris | `1` material | `0` (or prop joints) | `<= 60 KB` |
+| **Held Prop / Weapon** | `<= 400` tris | `1` material | `0` (bone-parented) | `<= 64 KB` |
+| **World Prop — Small** (`maxExtent < 2.0 m`) | `<= 1,000` tris | `1` material | `0` (or prop joints) | `<= 128 KB` |
+| **World Prop — Module** (`2.0..6.0 m`, walls/roofs/vehicles) | `<= 2,500` tris | `1` material | `0` (or prop joints) | `<= 320 KB` |
+| **World Prop — Hero** (`>= 6.0 m`, buildings/keeps/landmarks) | `<= 4,500` tris | `1` material | `0` (or prop joints) | `<= 576 KB` |
+| **Construction-Kit Layout Overview** (roofs off & on) | **`<= 450,000` tris** | **`<= 60` draw calls** (after 24 m static chunk batching) | — | — |
 
-- **P1 — Hard Triangle & Draw Call Gates**: `npm run validate` rejects any GLB exceeding these limits.
-- **P2 — Zero Shadow Maps on Mobile Tier**: Use a single shared radial-gradient **blob shadow** (`PlaneGeometry` + shared `CanvasTexture`) beneath each character.
+- **P1 — Hard Triangle & Draw Call Gates**: `npm run validate` rejects any GLB exceeding its class or prop-tier limit (`contracts/data/budgets.json`), and `npm run meter:layouts` rejects any layout overview exceeding `60` draw calls or `450,000` triangles.
+- **P2 — Shadow Budget on Mobile Tier**: Default mobile tier keeps `shadowMaps: false` and uses a single shared radial-gradient **blob shadow** (`PlaneGeometry` + shared `CanvasTexture`, `1` instanced draw call) beneath characters and grounded props. Because static world props now merge into `~12–24` spatial chunks, a single directional sun shadow map adds negligible CPU overhead (`~0.1 ms` on M5 Max) but roughly doubles GPU vertex/depth work (`+0.25–0.47 ms` on M5 Max, est. `+1.5–3.5 ms` on Adreno 740 at `1024–2048 px`): keep dynamic sun shadow maps OFF for 120 Hz (`8.33 ms`) mobile targets at `450k` tris, or bake/cache static sun shadows (`shadowMap.autoUpdate = false` on static chunks) / limit dynamic sun shadows to `1024×1024` on 60 Hz or desktop tiers.
 - **P3 — Zero Per-Frame Allocations**: `AnimationMixer.update`, bone proportion scaling, and LOD throttling allocate zero `Vector3`/`Quaternion`/`Matrix4` objects inside `useFrame`.
 - **P4 — Shared Clip & Geometry Memory**: Geometries, textures, and `AnimationClip`s are loaded once per pack; instances clone skeletons via `SkeletonUtils.clone()` and share GPU vertex/index buffers.
 - **P5 — DPR & Post-Processing Discipline**: Cap `dpr={[1, 1.5]}` on mobile/S23 Ultra; disable expensive full-screen bloom/SSAO passes on mobile tier.

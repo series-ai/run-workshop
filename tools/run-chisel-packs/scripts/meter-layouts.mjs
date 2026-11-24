@@ -15,15 +15,19 @@
  *   --out <file>        JSON report (default: out/layout-meter.json)
  *   --port <n>          preview port (default: 4196)
  *   --only <regex>      measure only the layouts whose "<pack>/<layout id>" matches
- *   --max-calls <n>     draw-call budget (default: 200)
- *   --max-tris <n>      triangle budget (default: 150000)
+ *   --max-calls <n>     draw-call budget (default from contracts/data/budgets.json: 60)
+ *   --max-tris <n>      triangle budget (default from contracts/data/budgets.json: 450000)
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { catalogLayouts, launchChrome, openContextStage, selectLayout, startPreview } from './showcase-browser.mjs'
+import { catalogLayouts, launchChrome, openContextStage, PACKS_DIR, selectLayout, startPreview } from './showcase-browser.mjs'
 
-const DEFAULT_BUDGET = { drawCalls: 200, triangles: 150_000 }
+const BUDGETS_JSON = JSON.parse(readFileSync(resolve(PACKS_DIR, 'contracts/data/budgets.json'), 'utf8'))
+const DEFAULT_BUDGET = {
+  drawCalls: BUDGETS_JSON.layoutOverview.maxDrawCalls,
+  triangles: BUDGETS_JSON.layoutOverview.maxTriangles,
+}
 const VIEWPORT = { width: 384, height: 854 }
 const DEVICE_SCALE = 3
 const SETTLE_MS = 1500

@@ -42,7 +42,10 @@ Target: **Samsung Galaxy S23 Ultra @ 120 Hz (8.33 ms frame budget)**:
 | `headwear` slot | `<= 360` tris | `validate.ts` |
 | `back` slot | `<= 320` tris | `validate.ts` |
 | `held` item | `<= 400` tris, `<= 64 KB` | `validate.ts` |
-| `prop` item | `<= 650` tris, `<= 80 KB` | `validate.ts` |
+| `prop` — `small` (`maxExtent < 2.0 m`) | `<= 1,000` tris, `<= 128 KB` | `polykit.py`, `validate.ts` |
+| `prop` — `module` (`2.0..6.0 m`, walls/roofs/vehicles) | `<= 2,500` tris, `<= 320 KB` | `polykit.py`, `validate.ts` |
+| `prop` — `hero` (`>= 6.0 m`, buildings/keeps/landmarks) | `<= 4,500` tris, `<= 576 KB` | `polykit.py`, `validate.ts` |
+| Layout overview (roofs off & on) | `<= 60` draw calls, `<= 450,000` tris | `meter:layouts` |
 | Draw calls per avatar | `<= 3` (`1` merged body + up to `2` held) | Runtime `PolyAvatar.tsx` |
 | Shadow strategy | Shadow maps OFF, shared blob shadow (`1` instanced draw) | `PerfBenchStage.tsx` |
 

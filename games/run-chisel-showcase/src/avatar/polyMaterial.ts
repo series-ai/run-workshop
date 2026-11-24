@@ -44,8 +44,8 @@ const SIMPLE_FINISH = `
   #endif
   float reflectedSky = smoothstep(-0.16, 0.58, dot(reflect(-polyView, normal), viewMatrix[1].xyz));
   outgoingLight += polyEye * vec3(0.09, 0.15, 0.18)
-    * (0.08 + reflectedSky * (0.32 + 0.68 * edge * edge)) * uPolyOptics.x;
-  outgoingLight += polyBase * polyEmits * uPolyOptics.y;
+    * (0.08 + reflectedSky * (0.32 + 0.68 * edge * edge)) * polyGlass;
+  outgoingLight += polyBase * polyEmits * polyGlowStrength;
   #include <opaque_fragment>
 `
 
@@ -73,10 +73,13 @@ const LOOK = {
 const glsl = (value: number) => value.toFixed(8)
 const SHADE = COLOR_DIRECTION.shade
 
-interface PolyUniforms {
-  uPolyPalette: { value: Color[] }
+interface PolySpecularUniforms {
   /** Scale of the direct specular light. 1 is the plain finish; a lower value is a matte finish. */
   uPolySpecular: { value: number }
+}
+
+interface PolyUniforms extends PolySpecularUniforms {
+  uPolyPalette: { value: Color[] }
 }
 
 export interface PolyOptics {
@@ -90,9 +93,19 @@ export interface PolyOptics {
 }
 
 function uniformsOf(material: MeshStandardMaterial): PolyUniforms {
-  const uniforms = material.userData.polyUniforms as PolyUniforms | undefined
-  if (!uniforms) throw new Error('This material is not a poly palette material. Make it with createPolyMaterial().')
-  return uniforms
+  const uniforms = material.userData.polyUniforms as Partial<PolyUniforms> | undefined
+  if (!uniforms?.uPolyPalette || !uniforms.uPolySpecular) {
+    throw new Error('This material is not a poly palette material. Make it with createPolyMaterial().')
+  }
+  return uniforms as PolyUniforms
+}
+
+function specularUniformOf(material: MeshStandardMaterial): PolySpecularUniforms {
+  const uniforms = material.userData.polyUniforms as Partial<PolySpecularUniforms> | undefined
+  if (!uniforms?.uPolySpecular) {
+    throw new Error('This material is not a poly material. Make it with createPolyMaterial() or createMergedPolyMaterial().')
+  }
+  return uniforms as PolySpecularUniforms
 }
 
 /** Replace one shader chunk. A missing chunk is an error: a silent miss gives a wrong look. */
@@ -140,8 +153,10 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         float polyRamp = clamp((vPolyUv.y - ${glsl(SHADE.uvMin)}) / ${glsl(SHADE.uvMax - SHADE.uvMin)}, 0.0, 1.0);
         float polyMetal = polyRegion == 5 ? 1.0 : 0.0;
         float polyEye = polyRegion == 6 ? 1.0 : 0.0;
+        float polyGlass = uPolyOptics.x;
+        float polyGlowStrength = uPolyOptics.y;
         // 1 on the emissive region of a fixture. uPolyOptics.z is -1 when the material emits no light.
-        float polyEmits = (1.0 - step(0.5, abs(float(polyRegion) - uPolyOptics.z))) * step(0.0001, uPolyOptics.y);
+        float polyEmits = (1.0 - step(0.5, abs(float(polyRegion) - uPolyOptics.z))) * step(0.0001, polyGlowStrength);
         vec3 polyBase = uPolyPalette[polyRegion];
         float polyLuma = dot(polyBase, vec3(0.2126, 0.7152, 0.0722));
         polyBase += ${LOOK.darkFloor} * (1.0 - smoothstep(0.0, ${glsl(LOOK.darkFloorLuma)}, polyLuma));
@@ -177,7 +192,7 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         outgoingLight += (diffuseColor.rgb * 0.75 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)};
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
-        outgoingLight += polyBase * polyEmits * uPolyOptics.y;
+        outgoingLight += polyBase * polyEmits * polyGlowStrength;
         #include <opaque_fragment>`,
     )
     shader.fragmentShader = fragment
@@ -189,7 +204,97 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
 /** Set the scale of the direct specular light (1 is the plain finish, 0 has no sun specular). No shader compile occurs. */
 export function setPolyMaterialSpecular(material: MeshStandardMaterial, specular: number): void {
   if (!(specular >= 0 && specular <= 1)) throw new Error(`The specular scale must be in [0, 1], not ${specular}.`)
-  uniformsOf(material).uPolySpecular.value = specular
+  specularUniformOf(material).uPolySpecular.value = specular
+}
+
+/**
+ * Shared material for statically merged world props. Every lighting, rim, metal, glass, specular and
+ * emissive term matches `createPolyMaterial()`, except the resolved linear palette color and
+ * optics (`glass`, `glowStrength`) come from per-vertex attributes (`aPolyBase`, `aPolyOptics`)
+ * baked at merge time so props with different palettes share one material and one draw call.
+ */
+export function createMergedPolyMaterial(): MeshStandardMaterial {
+  const uniforms: PolySpecularUniforms = { uPolySpecular: { value: 1 } }
+  const material = new MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.82, side: FrontSide })
+  material.name = 'Poly_Atlas_Merged_Mat'
+  material.userData.polyUniforms = uniforms
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uPolySpecular = uniforms.uPolySpecular
+    let vertex = inject(
+      shader.vertexShader,
+      '#include <common>',
+      '#include <common>\nattribute vec3 aPolyBase;\nattribute vec2 aPolyOptics;\nvarying vec2 vPolyUv;\nvarying vec3 vPolyBase;\nvarying vec2 vPolyOptics;',
+    )
+    vertex = inject(
+      vertex,
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvPolyUv = uv;\nvPolyBase = aPolyBase;\nvPolyOptics = aPolyOptics;',
+    )
+    shader.vertexShader = vertex
+
+    let fragment = inject(
+      shader.fragmentShader,
+      '#include <common>',
+      '#include <common>\nuniform float uPolySpecular;\nvarying vec2 vPolyUv;\nvarying vec3 vPolyBase;\nvarying vec2 vPolyOptics;',
+    )
+    fragment = inject(
+      fragment,
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+        reflectedLight.directSpecular *= uPolySpecular;`,
+    )
+    fragment = inject(
+      fragment,
+      '#include <color_fragment>',
+      `#include <color_fragment>
+        int polyRegion = int(clamp(floor(vPolyUv.x * 7.0), 0.0, 6.0));
+        float polyRamp = clamp((vPolyUv.y - ${glsl(SHADE.uvMin)}) / ${glsl(SHADE.uvMax - SHADE.uvMin)}, 0.0, 1.0);
+        float polyMetal = polyRegion == 5 ? 1.0 : 0.0;
+        float polyEye = polyRegion == 6 ? 1.0 : 0.0;
+        float polyGlass = vPolyOptics.x;
+        float polyGlowStrength = vPolyOptics.y;
+        float polyEmits = step(0.0001, polyGlowStrength);
+        vec3 polyBase = vPolyBase;
+        float polyLuma = dot(polyBase, vec3(0.2126, 0.7152, 0.0722));
+        polyBase += ${LOOK.darkFloor} * (1.0 - smoothstep(0.0, ${glsl(LOOK.darkFloorLuma)}, polyLuma));
+        diffuseColor.rgb = polyBase * mix(${glsl(SHADE.dark)}, ${glsl(SHADE.bright)}, polyRamp) * mix(1.0, ${glsl(LOOK.metalBoost)}, polyMetal);`,
+    )
+    fragment = inject(
+      fragment,
+      '#include <metalnessmap_fragment>',
+      `#include <metalnessmap_fragment>
+        roughnessFactor = mix(mix(roughnessFactor, ${glsl(LOOK.metalRoughness)}, polyMetal), ${glsl(LOOK.eyeRoughness)}, polyEye);
+        metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
+    )
+    fragment = inject(
+      fragment,
+      '#include <tonemapping_fragment>',
+      `vec3 polyUntoned = gl_FragColor.rgb;
+        #include <tonemapping_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, min(polyUntoned, vec3(1.0)), polyEmits);`,
+    )
+    if (LIGHTWEIGHT_LIGHTING) {
+      fragment = inject(fragment, '#include <lights_physical_pars_fragment>', DIFFUSE_LIGHTING)
+      shader.fragmentShader = inject(fragment, '#include <opaque_fragment>', SIMPLE_FINISH)
+      return
+    }
+
+    fragment = inject(
+      fragment,
+      '#include <opaque_fragment>',
+      `vec3 polyView = normalize(vViewPosition);
+        vec3 polyNormal = normalize(normal);
+        float polyRim = pow(1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0), ${glsl(LOOK.rimPower)});
+        outgoingLight += (diffuseColor.rgb * 0.75 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)};
+        float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
+        outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
+        outgoingLight += polyBase * polyEmits * polyGlowStrength;
+        #include <opaque_fragment>`,
+    )
+    shader.fragmentShader = fragment
+  }
+  material.customProgramCacheKey = () => LIGHTWEIGHT_LIGHTING ? `${PROGRAM_KEY}-merged-fast` : `${PROGRAM_KEY}-merged`
+  return material
 }
 
 /** Change the palette colors in place. No shader compile occurs. */

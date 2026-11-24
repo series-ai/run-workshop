@@ -2053,12 +2053,28 @@ def held_entry(mesh, pack, label, hand, path, size):
             'label': label, 'hand': hand, 'triangles': mesh.triangles}
 
 
+def prop_budget_for_bounds(bounds):
+    size = bounds['size']
+    max_extent = max(size[0], size[1], size[2])
+    tiers = BUDGETS['propTiers']
+    if max_extent < tiers['small']['maxExtentM']:
+        return 'small', tiers['small']
+    if max_extent < tiers['module']['maxExtentM']:
+        return 'module', tiers['module']
+    return 'hero', tiers['hero']
+
+
 def prop_entry(mesh, pack, label, path, size, clips=None):
-    finish_budget('prop', mesh)
-    limit = BUDGETS['classes']['prop']['maxBytes']
-    if size > limit:
-        raise ValueError(f'{mesh.name}: {size} bytes exceed the prop budget ({limit}).')
     bounds = mesh.bounds()
+    tier, budget = prop_budget_for_bounds(bounds)
+    if mesh.triangles > budget['maxTriangles']:
+        raise ValueError(
+            f'{mesh.name}: {mesh.triangles} triangles exceed the {tier} prop budget ({budget["maxTriangles"]}).'
+        )
+    if size > budget['maxBytes']:
+        raise ValueError(
+            f'{mesh.name}: {size} bytes exceed the {tier} prop budget ({budget["maxBytes"]}).'
+        )
     if abs(bounds['min'][1]) > 0.001:
         raise ValueError(f'{mesh.name}: the prop is not on y = 0 (min y = {bounds["min"][1]}).')
     for axis in (0, 2):

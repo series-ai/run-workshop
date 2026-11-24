@@ -4,7 +4,7 @@ Every prop follows the RUN Chisel prop contract:
   - Single mesh & single material (Poly_Atlas_Mat)
   - Hard faceted normals, 7-region UV palette + AO ramp (color-direction.json)
   - Grounded at y = 0 and centered on X/Z
-  - <= 650 triangles and <= 81,920 bytes per GLB
+  - Tiered triangle & GLB byte caps by max extent (contracts/data/budgets.json: small <= 1,000, module <= 2,500, hero <= 4,500)
   - Animated props use PropWeightSolver + custom bone hierarchy + glTF LINEAR tracks
 """
 

@@ -13,7 +13,7 @@ npm run catalog                                                # Exports catalog
 npm run snapshot -- --out out/review/knight.png --views medieval_knight # Multi-angle Three.js contact sheet
 npm run lineup -- --out out/review/scale.png monster_warhorse  # Side-by-side scale check next to 1.80m human gauge
 npm run verify:visual -- --only '^(09|10)'                     # Capture the scenes and crowd bench after build:local
-npm run meter:layouts                                          # Draw calls and triangles of each kit layout; fails over 200 calls or 150,000 tris
+npm run meter:layouts                                          # Draw calls and triangles of each kit layout; fails over 60 calls or 450,000 tris
 npm run verify:routes -- --port 4198                           # Capture the start and end of every kit route at desktop and 390 px after build:local
 npm run verify:framing                                         # Fail each kit route end that looks at a near wall or past the map edge
 npm run lights:probe -- cyberpunk prop_arc_lamp                # Print where each palette region of a prop is, to place light-map halos
@@ -79,7 +79,7 @@ In the showcase, open **Context Stage**, select the pack, and choose a **Layout*
 
 The overview and the route preview keep separate roof settings. The overview starts with roofs off. The route preview starts with roofs on each time it opens, so houses, chapels, and cavern ceilings close the view at eye level. **Roofs** changes the setting of the current view. **Overview** restores the overview setting. Tag only roofs, ceilings, and the pieces on top of them with `hideWithRoof`. Do not tag a wall that stands on a walking floor: with roofs off, the route view looks through that wall into the fog.
 
-The route view adds a gradient sky, a fog in the sky horizon color, and a ground plane past the layout edge. Each pack has its own sky, clouds, lights, exposure, and specular finish in `PACK_LOOKS` (`games/run-chisel-showcase/src/scenes/stageLighting.ts`): a clear day with low-poly clouds for Medieval, WW2, and Sim, a purple city haze for Cyberpunk, and a dark cave for Monsters. A pack can patch its look for its large layouts or for one layout (the Skullgate canyon has a dusty day sky). The fog scales with the layout size, so the far layout edge fades into the horizon. The overview has no fog. The stage draws each static prop of a layout in one instanced batch.
+The route view adds a gradient sky, a fog in the sky horizon color, and a ground plane past the layout edge. Each pack has its own sky, clouds, lights, exposure, and specular finish in `PACK_LOOKS` (`games/run-chisel-showcase/src/scenes/stageLighting.ts`): a clear day with low-poly clouds for Medieval, WW2, and Sim, a purple city haze for Cyberpunk, and a dark cave for Monsters. A pack can patch its look for its large layouts or for one layout (the Skullgate canyon has a dusty day sky). The fog scales with the layout size, so the far layout edge fades into the horizon. The overview has no fog. The stage merges static props into 24 m spatial chunks (split into base and roof layers) sharing one palette-baked material, so draw calls follow spatial area rather than distinct prop count.
 
 ### Check the route views
 
@@ -110,7 +110,7 @@ To add a light:
 
 The stage draws all halos of a layout in one instanced additive draw call. A halo is two triangles, so the light map adds one draw call per layout view and very few triangles. Large halos cost fill rate on the phone, so keep the radius small near the route.
 
-To check the mobile budget, build the showcase with `npm run build:local` and run `npm run meter:layouts` in this directory. The script uses a 384 x 854 px viewport at DPR 3 and counts the WebGL draw calls and triangles of each frame. It measures the overview of each layout, the overview with roofs on, and the first stop of the main route with roofs on. It writes `out/layout-meter.json`. It fails when an overview has more than 200 draw calls or more than 150,000 triangles. The route view is for information only. Use `--only '<pack>/<layout id regex>'` for one layout, and `--max-calls` or `--max-tris` to test a different budget.
+To check the mobile budget, build the showcase with `npm run build:local` and run `npm run meter:layouts` in this directory. The script uses a 384 x 854 px viewport at DPR 3 and counts the WebGL draw calls and triangles of each frame. It measures the overview of each layout, the overview with roofs on, and the first stop of the main route with roofs on. It writes `out/layout-meter.json`. It fails when an overview has more than 60 draw calls (after static spatial-chunk batching) or more than 450,000 triangles (defaults read from `contracts/data/budgets.json`). The route view is for information only. Use `--only '<pack>/<layout id regex>'` for one layout, and `--max-calls` or `--max-tris` to test a different budget.
 
 The build also writes each large environment to `level-kit/<layout-id>.glb` in its world leaf. The GLB shares mesh data between repeated props. It stores the main and alternate routes in the scene extras and the roof tags in the placement extras. Animated props use their authored default pose in the assembled GLB. The individual prop files retain their clips.
 
