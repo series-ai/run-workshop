@@ -723,9 +723,9 @@
           9.0
         ],
         "grocery": [
-          -12.5,
+          -13.9,
           1.0,
-          -1.2
+          -0.3
         ],
         "pharmacy": [
           -11.6,
@@ -969,7 +969,7 @@
       [
         4,
         0,
-        -7.8
+        -6.6
       ]
     ],
     "alternateRoutes": {
@@ -1038,6 +1038,11 @@
       ]
     },
     "routeEndTargets": {
+      "main": [
+        3.6,
+        0.9,
+        -9.6
+      ],
       "alternates": {
         "repair_shop": [
           -3.0,
@@ -1332,14 +1337,14 @@
           1.23
         ],
         [
-          1.2,
+          1.6,
           2.8,
           1.23
         ],
         [
-          1.2,
+          1.6,
           2.8,
-          -0.2
+          0.9
         ]
       ],
       "drone_workshop": [
@@ -1351,7 +1356,7 @@
         [
           -4.66,
           2.8,
-          0.25
+          0.9
         ]
       ],
       "control_room": [
@@ -1399,9 +1404,9 @@
       ],
       "alternates": {
         "noodle_loft": [
-          -0.6,
-          3.55,
-          -1.55
+          -0.9,
+          3.5,
+          -1.3
         ],
         "drone_workshop": [
           -4.35,
@@ -1409,9 +1414,9 @@
           -1.4
         ],
         "control_room": [
-          -9.6,
-          3.6,
-          4.4
+          -8.6,
+          3.8,
+          5.9
         ],
         "apartment": [
           -9.5,
@@ -1672,6 +1677,20 @@
       {"id": "prop_cyberpunk_env_maintenance_compressor", "position": [4.95, 0, 1.02]},
       {"id": "prop_cyberpunk_env_roof_scoop", "position": [4, 2.68, 0], "hideWithRoof": true}
     ],
+    "routeEndTargets": {
+      "main": [
+        -5.8,
+        1.0,
+        0.6
+      ],
+      "alternates": {
+        "pump_shop": [
+          5.6,
+          0.85,
+          -0.3
+        ]
+      }
+    },
     "view": [
       0.8,
       0.6,
@@ -1689,7 +1708,7 @@
         0
       ],
       [
-        -4,
+        -2.4,
         0,
         0
       ]
@@ -1702,7 +1721,7 @@
           0
         ],
         [
-          4,
+          2.4,
           0,
           0
         ]
