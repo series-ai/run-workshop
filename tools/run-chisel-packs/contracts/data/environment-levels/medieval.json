@@ -782,6 +782,8 @@
       {"id": "prop_medieval_env_village_ivy_tall", "position": [19.035, 0.14, 4.2], "rotationY": 4.712389},
       {"id": "prop_medieval_env_village_bartizan_slate", "position": [-2.15, 3.09, -2.92]},
       {"id": "prop_medieval_env_village_bartizan_slate", "position": [2.15, 3.09, -2.92]},
+      {"id": "prop_medieval_env_village_quoins", "position": [-1.81, 0.14, -2.41]},
+      {"id": "prop_medieval_env_village_quoins", "position": [1.79, 0.14, -2.43], "rotationY": -1.570796},
       {"id": "prop_medieval_env_village_poplar", "position": [-14.0, 0.14, 2.3]},
       {"id": "prop_medieval_env_village_birch", "position": [-8.2615, 0.14, -14.29], "rotationY": 2.74},
       {"id": "prop_medieval_env_village_poplar", "position": [-3.995, 0.14, -15.8866], "rotationY": 4.11},
@@ -2408,6 +2410,8 @@
       {"id": "prop_medieval_env_village_sacks", "position": [5.3692, 0.14, -7.1451], "rotationY": 1.2},
       {"id": "prop_medieval_env_village_bartizan_slate", "position": [-2.15, 3.09, -15.12]},
       {"id": "prop_medieval_env_village_bartizan_slate", "position": [2.15, 3.09, -15.12]},
+      {"id": "prop_medieval_env_village_quoins", "position": [-1.81, 0.14, -14.61]},
+      {"id": "prop_medieval_env_village_quoins", "position": [1.79, 0.14, -14.63], "rotationY": -1.570796},
       {"id": "prop_medieval_env_village_bloom_bush", "position": [-12.0, 0.14, -18.7]},
       {"id": "prop_medieval_env_village_tall_grass", "position": [2.259, 0.14, -19.0387], "rotationY": 1.37},
       {"id": "prop_medieval_env_village_bloom_bush", "position": [12.7385, 0.14, -21.29], "rotationY": 2.74},
@@ -3634,7 +3638,9 @@
       {"id": "prop_medieval_env_village_sconce", "position": [2.305, 3.94, 8.9], "rotationY": -1.570796},
       {"id": "prop_medieval_env_village_sconce", "position": [5.695, 3.94, 8.9], "rotationY": 1.570796},
       {"id": "prop_medieval_env_village_bartizan_tile", "position": [-2.15, 3.09, -3.12]},
-      {"id": "prop_medieval_env_village_bartizan_tile", "position": [2.15, 3.09, -3.12]}
+      {"id": "prop_medieval_env_village_bartizan_tile", "position": [2.15, 3.09, -3.12]},
+      {"id": "prop_medieval_env_village_quoins", "position": [-1.81, 0.14, -2.61]},
+      {"id": "prop_medieval_env_village_quoins", "position": [1.79, 0.14, -2.63], "rotationY": -1.570796}
     ]
   },
   {
