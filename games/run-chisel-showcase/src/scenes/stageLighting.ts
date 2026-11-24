@@ -156,7 +156,7 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
     base: {
       lighting: {
         ...dayLighting(pack('ww2')),
-        hemisphere: { sky: pack('ww2').fill, ground: '#6e6452', intensity: 0.85 },
+        hemisphere: { sky: pack('ww2').fill, ground: '#6e6452', intensity: 0.95 },
         key: { position: [-6, 7, 5], color: pack('ww2').key, intensity: 3.6 },
         directionals: [
           { position: [...FILL], color: pack('ww2').fill, intensity: 0.56 },
@@ -191,7 +191,7 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
     },
     large: {
       lighting: {
-        hemisphere: { sky: '#e6d6ff', ground: '#8a4f9a', intensity: 2.5 },
+        hemisphere: { sky: '#e6d6ff', ground: '#8a4f9a', intensity: 2.25 },
         key: { color: '#ffd9ef', intensity: 2.9 },
         directionals: [
           { position: [5, 5, -7], color: '#7fdcff', intensity: 2.2 },

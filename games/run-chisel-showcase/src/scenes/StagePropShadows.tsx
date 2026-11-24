@@ -20,14 +20,23 @@ const CONTACT_FOOTPRINTS: Readonly<Partial<Record<string, readonly Footprint[]>>
   ],
 }
 
+/** A prop at least this tall (m) and at least `WALK_IN_SPAN` deep on both axes is a structure a person can walk into. */
+const WALK_IN_HEIGHT = 2.2
+const WALK_IN_SPAN = 1.4
+
 /**
- * A placement casts a blob shadow when it stands on the ground and rises above it. A ground piece
- * (a path, a pavement, a pool of light: its top is at or below `GROUND_TOP_M`) casts none: a blob
- * 1.5 times its size draws a dark radial smudge on the walkway it is.
+ * A placement casts a blob shadow when it stands on the ground and is a solid prop. Two kinds cast
+ * none, because a radial blob 1.5 times their size draws a dark smudge where people walk:
+ * - a ground piece (a path, a pavement, a pool of light: its top is at or below `GROUND_TOP_M`);
+ * - a walk-in structure (a pergola, a shelter, a doorway recess, a shop with an open front): the blob
+ *   center is on the open floor under it.
  */
 export function castsBlobShadow(placement: PropPlacement, item: Pick<WorldPropEntry, 'bounds'>): boolean {
   if (isFloorTileId(placement.id) || placement.position[1] >= 0.6) return false
-  return placement.position[1] + item.bounds.max[1] > GROUND_TOP_M
+  if (placement.position[1] + item.bounds.max[1] <= GROUND_TOP_M) return false
+  const [sx, , sz] = placement.scale ?? [1, 1, 1]
+  const [width, height, depth] = item.bounds.size
+  return !(height >= WALK_IN_HEIGHT && Math.min(width * sx, depth * sz) >= WALK_IN_SPAN)
 }
 
 export function StagePropShadows({ placements, props }: {
