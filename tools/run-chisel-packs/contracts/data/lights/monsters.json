@@ -3,6 +3,19 @@
   "pack": "monsters",
   "gain": { "halo": 1.65, "emissive": 1.2 },
   "props": {
+    "prop_monsters_env_alchemy_bench": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0.6, 1.2, 0.1], "color": "#7ef0c0", "radius": 1.1, "intensity": 0.4 }
+      ]
+    },
+    "prop_monsters_env_smelter_tower": {
+      "emissive": { "region": "eye", "strength": 1.0 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.5, 1.2], "color": "#ff8a3a", "radius": 1.6, "intensity": 0.5 },
+        { "kind": "floor", "offset": [0, 0.02, 1.6], "color": "#ff8a3a", "radius": 2.4, "intensity": 0.26 }
+      ]
+    },
     "prop_monsters_env_rift_bed": {
       "emissive": { "region": "eye", "strength": 0.9 },
       "halos": [

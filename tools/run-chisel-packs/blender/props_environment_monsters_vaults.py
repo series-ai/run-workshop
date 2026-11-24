@@ -219,14 +219,18 @@ def stalactites(p):
 
 
 def column(p):
-    # A stalactite and a stalagmite meet at a waist. The column is 6 m high.
-    p.lathe([(1.02, 0), (.86, .40), (.62, 1.50), (.40, 2.60), (.30, 3.20), (.36, 3.80), (.58, 4.80),
-             (.86, 5.60), (1.10, 6.0)], 7, 'skin', cap_start=True, cap_end=True,
-            band_regions=['secondary', 'skin', 'hair', 'skin', 'primary', 'skin', 'hair', 'secondary'])
+    # A stalagmite and a stalactite have grown into one leaning column, 6 m high. The waist sits
+    # off the axis and the section changes from foot to crown, so a row of columns does not
+    # repeat one shape. Flowstone drapes hang from the crown.
+    path = [V(0, 0, 0), V(.14, 1.30, .06), V(-.10, 2.50, -.04), V(.12, 3.40, .10), V(-.06, 4.60, .02),
+            V(.04, 6.0, -.06)]
+    radii = [(1.04, .90), (.74, .66), (.46, .52), (.50, .42), (.76, .70), (1.10, .96)]
+    p.tube(path, radii, 7, 'skin', up=Z, cap_start=True, cap_end=True, phase=.4,
+           band_regions=['secondary', 'skin', 'skin', 'hair', 'skin'], band_ao=[-.04, .02, .05, .02, -.02])
     for x, z, r, h in ((.92, .30, .22, .90), (-.80, -.50, .26, 1.24), (.20, -.96, .18, .70)):
         p.lathe([(r, 0), (r*.62, h*.5)], 5, 'secondary', center=(x, 0, z), cap_start=True, tip_end=V(x, h, z))
-    for x, z, length in ((.70, .40, .9), (-.60, -.30, 1.2)):
-        hang(p, x, 5.86, z, .20, length, 5, 'skin')
+    for x, z, length in ((.70, .40, .9), (-.60, -.30, 1.2), (.10, .82, 1.6)):
+        hang(p, x, 5.86, z, .22, length, 5, 'skin')
 
 
 def chains(p):

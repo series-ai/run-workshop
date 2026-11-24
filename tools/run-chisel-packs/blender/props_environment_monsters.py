@@ -287,33 +287,18 @@ def sarcophagus(p):
     block(p,0,.58,0,1.10,.58,2.18,'skin',taper=(1.05,1.03))
     block(p,0,.44,0,1.16,.05,2.24,'accent')
     block(p,0,.89,0,1.22,.07,2.30,'accent')
-    # Recessed panels with ward roundels on the long sides, and a crest panel on each end.
+    # Recessed panels with carved ward plates on the long sides, and a crest panel on each end.
     for s in (-1,1):
         for z in (-.56,.56):
             block(p,s*.56,.66,z,.02,.30,.78,'primary',ao=-.10)
-            p.prism((s*.57,.66,z),(s*.61,.66,z),.10,.08,6,'accent',up=Y)
+            p.plate(V(s*.575,.66,z),V(s,0,0),Y,.18,.18,.03,'accent',shrink=.6)
         block(p,0,.66,s*1.10,.62,.30,.02,'primary',ao=-.10)
-        # Ring handles hang from the top moulding.
-        for z in (-.86,.86):
-            p.tube([V(s*.62,.80,z-.11),V(s*.64,.68,z-.07),V(s*.64,.68,z+.07),V(s*.62,.80,z+.11)],
-                   [.02,.02,.02,.02],4,'metal',up=X,cap_start=True,cap_end=True)
-    # The gabled lid overhangs the chest.
+        p.tube([V(s*.62,.80,-.11),V(s*.64,.68,-.07),V(s*.64,.68,.07),V(s*.62,.80,.11)],
+               [.02,.02,.02,.02],4,'metal',up=X,cap_start=True,cap_end=True)
+    # The gabled lid overhangs the chest and carries a knight effigy.
     section(p,[(-.66,.92),(.66,.92),(.66,1.00),(.30,1.12),(-.30,1.12),(-.66,1.00)],-1.20,1.20,'skin')
-    block(p,0,1.13,0,.60,.03,2.30,'metal')
-    # A knight effigy lies on the lid with a sword on its chest.
-    p.tube([V(0,1.12,.94),V(0,1.18,.46),V(0,1.22,-.16),V(0,1.20,-.54)],
-           [(.18,.05),(.22,.09),(.27,.12),(.25,.10)],6,'accent',up=Y,cap_start=True,cap_end=True)
-    block(p,0,1.15,-.86,.46,.06,.32,'skin')
-    p.lathe([(.07,0),(.13,.05),(.12,.18),(.04,.24)],6,'accent',center=(0,1.10,-.80),cap_start=True,cap_end=True)
-    for s in (-1,1):
-        block(p,s*.08,1.15,.98,.08,.10,.07,'accent')
-    block(p,0,1.35,.14,.07,.035,.96,'metal')
-    block(p,0,1.36,-.32,.32,.04,.06,'metal')
-    block(p,0,1.36,-.08,.20,.06,.12,'accent')
-    # Grave candles burn at the foot.
-    for x,h in ((-.36,.20),(.30,.14)):
-        drum(p,x,.14,1.30,[(.05,0),(.05,h)],'accent',5)
-        p.tube([V(x,.14+h,1.30),V(x,.19+h,1.30)],[.035,.03],4,'eye',up=Z,cap_start=True,tip_end=V(x,.26+h,1.30))
+    from props_environment_monsters_statuary import effigy
+    effigy(p, 1.12, -1.02, .98)
 
 
 def gong(p):

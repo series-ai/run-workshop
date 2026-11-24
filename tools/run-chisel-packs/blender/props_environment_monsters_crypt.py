@@ -38,7 +38,7 @@ from props_environment_monsters_chambers import FLAG_JOINTS, flag_nodes
 from props_environment_monsters_vaults import hang
 from props_monsters_quarry import block, rock, strut
 from props_environment_monsters_statuary import skull as statuary_skull
-from props_environment_monsters_statuary import tomb_face
+from props_environment_monsters_statuary import skull_relief, tomb_face
 
 
 # ---- Shared parts ------------------------------------------------------------------------
@@ -366,13 +366,13 @@ def skull_portal(p):
         section(p, cheek[::s], *depth, 'skin')
     block(p, 0, 3.35, 0, 2*door+.02, .70, 1.60, 'skin', cap_start=True)
     # Brow ridge, eye sockets with ember eyes, and the nose.
-    block(p, 0, 6.60, .90, 5.60, .60, .40, 'primary', taper=(.9, 1.0))
     for s in (-1, 1):
         section(p, [(s*.60, 5.10), (s*2.40, 5.10), (s*2.60, 6.10), (s*1.80, 6.40), (s*.70, 6.10)][::s],
                 .80, .86, 'secondary', -.30)
         with p.placed(Matrix.Translation(V(s*1.55, 5.70, .86)) @ Matrix.Rotation(-math.pi/2, 4, 'X')):
             p.lathe([(.36, 0), (.22, .16)], 7, 'eye', cap_end=True)
     section(p, [(-.45, 4.10), (.45, 4.10), (0, 4.90)], .80, .86, 'secondary', -.30)
+    skull_relief(p)
     # Upper teeth line the passage head. Their tips stay above 2.6 m.
     for i in range(6):
         x = -1.00+i*.40

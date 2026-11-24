@@ -177,33 +177,50 @@ def rift_wall(p, form):
 def backdrop(p, form):
     # A cave wall for the far side of a chasm. It rises 16 m from its base and its top
     # leans 2.6 m out over its foot, so eye-level views meet rock and not open sky.
-    crests = {'crag': (15.8, 16.3, 15.9, 16.4, 16.0, 16.2, 15.8),
-              'spire': (16.2, 15.8, 16.4, 15.9, 16.3, 15.8, 16.1)}[form]
-    xs = (-4, -2.7, -1.3, 0, 1.3, 2.7, 4)
-    shift = {'crag': (0, .30, -.24, .18, -.30, .22, 0), 'spire': (0, -.26, .30, -.20, .26, -.18, 0)}[form]
+    # The ends keep one section, so any two forms join. Inside, each form has its own slow
+    # change of crest, ledge depth and overhang, so a row of walls does not repeat one pleat.
+    rng = random.Random({'crag': 611, 'spire': 613, 'ledge': 617, 'fang': 619}[form])
+    phase = {'crag': .3, 'spire': 2.1, 'ledge': 4.0, 'fang': 5.2}[form]
+    xs = (-4, -2.8, -1.5, -.2, 1.2, 2.6, 4)
     rings = []
-    for x, crest, w in zip(xs, crests, shift):
-        section_points = [(-1.4, 0), (2.0, 0), (1.50+w, 1.9), (1.84, 3.7+w), (1.10-w, 5.6), (1.56, 7.5+w),
-                          (1.16+w, 9.4), (1.90-w, 12.0), (4.40+w, 13.6), (4.20, 14.4+w), (.90, crest),
-                          (-1.4, crest-.4)]
+    for i, x in enumerate(xs):
+        inner = 0 < i < len(xs)-1
+        k = math.sin(x*.55+phase)
+        w = (.42*k+rng.uniform(-.10, .10)) if inner else 0
+        lean = (.55*math.sin(x*.35+phase*1.7)+rng.uniform(-.15, .15)) if inner else 0
+        crest = 16.0+((.9*math.sin(x*.42+phase)+rng.uniform(-.2, .2)) if inner else 0)
+        shelf = 13.6+(lean*.8 if inner else 0)
+        if form == 'ledge' and inner:
+            w *= .5
+            shelf -= 1.6
+        if form == 'fang' and inner and i in (2, 3):
+            crest += 2.2
+        section_points = [(-1.4, 0), (2.0, 0), (1.50+w, 1.9), (1.84+w*.4, 3.7+w), (1.10-w*.6+lean*.3, 5.6),
+                          (1.56+lean*.5, 7.5+w*.8), (1.16+w, 9.4), (1.90-w*.5+lean*.4, 12.0), (4.40+lean, shelf),
+                          (4.20+lean*.6, shelf+.8+w*.5), (.90, crest), (-1.4, crest-.4)]
         rings.append([V(x, y, z) for z, y in section_points])
     strata(p, rings, ['secondary', 'secondary', 'primary', 'skin', 'hair', 'skin', 'primary', 'skin',
                       'secondary', 'skin', 'skin', 'secondary'])
     # Hot seams run down the face and a glowing crack lights the overhang.
-    seams = {'crag': ((-1.9, 9.6), (2.3, 6.4)), 'spire': ((1.1, 9.8), (-2.6, 5.8))}[form]
+    seams = {'crag': ((-1.9, 9.6), (2.3, 6.4)), 'spire': ((1.1, 9.8), (-2.6, 5.8)), 'ledge': ((.4, 8.4),),
+             'fang': ((-2.2, 10.2),)}[form]
     for x, top in seams:
         path = [V(x, top, 1.30), V(x+.22, top*.70, 1.80), V(x-.16, top*.42, 1.40), V(x+.10, top*.16, 1.84),
                 V(x, .10, 2.10)]
         p.tube(path, [.09, .13, .11, .14, .12], 5, 'eye', up=Z, cap_start=True, cap_end=True)
         drum(p, x, 0, 2.40, [(.62, 0), (.56, .05)], 'eye', 7)
-    lip = [V(x, 13.52+(.10 if i % 2 else -.06), 4.10+(.12 if i % 2 else 0)) for i, x in enumerate((-3.6, -1.2, 1.2, 3.6))]
-    p.tube(lip, [.08, .10, .09, .08], 4, 'eye', up=Y, cap_start=True, cap_end=True)
     if form == 'spire':
         rock(p, -2.9, 0, 1.70, .90, 2.6, .62, 41, 'primary', 6)
         ember(p, 2.6, 0, 2.20, .80, .18, 42)
-    else:
+    elif form == 'crag':
         rock(p, 2.7, 0, 1.70, 1.0, 2.1, .58, 43, 'skin', 6)
         rock(p, -.6, 5.4, 1.30, .74, .66, .46, 44, 'primary', 5)
+    elif form == 'ledge':
+        rock(p, 1.6, 0, 1.80, 1.3, 1.6, .70, 45, 'secondary', 6)
+        rock(p, -2.4, 0, 1.70, .80, 3.2, .60, 46, 'skin', 6)
+    else:
+        rock(p, -.4, 0, 1.80, 1.2, 4.2, .70, 47, 'primary', 6)
+        rock(p, 2.9, 0, 1.70, .70, 1.3, .50, 48, 'skin', 5)
 
 
 def abyss(p, pool):
@@ -498,6 +515,8 @@ register('rift_wall_buttress', 'Rift Wall Buttress', rift_wall, 'buttress')
 register('rift_wall_seep', 'Rift Wall Lava Seep', rift_wall, 'seep')
 register('rift_backdrop_crag', 'Rift Cavern Overhang', backdrop, 'crag')
 register('rift_backdrop_spire', 'Rift Cavern Seam Wall', backdrop, 'spire')
+register('rift_backdrop_ledge', 'Rift Cavern Stepped Wall', backdrop, 'ledge')
+register('rift_backdrop_fang', 'Rift Cavern Fang Wall', backdrop, 'fang')
 register('abyss_bed', 'Abyss Ember Bed', abyss, False)
 register('abyss_pool', 'Abyss Melt Pool', abyss, True)
 register('rift_plank_span', 'Chain Plank Span', plank_span)

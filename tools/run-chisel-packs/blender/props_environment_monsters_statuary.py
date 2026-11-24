@@ -614,6 +614,244 @@ def rift_bed(p):
         rock(p, x, .01, z, w, h, w*.65, 47+i, 'skin', 5)
 
 
+# ---- Tomb effigy and the skull portal relief ---------------------------------------------
+
+def effigy(p, y, z_head, z_feet):
+    """A knight effigy lies on its back along Z on a lid top at height `y`: a visored helm on a
+    pillow, a keeled breastplate, pauldrons, gauntlets folded on a sword and upturned sabatons."""
+    length = z_feet-z_head
+    k = length/1.84
+    block(p, 0, y+.03, z_head+.18*k, .46, .06, .32*k, 'skin', cap_start=False)
+    lie = Matrix.Rotation(-math.pi/2, 4, 'X')
+    with p.placed(Matrix.Translation(V(0, y+.17, z_head+.42*k)) @ lie @ Matrix.Scale(k, 4)):
+        p.lathe([(.10, -.02), (.135, .08), (.125, .20)], 6, 'accent', phase=0.0, tip_end=V(0, .27, 0), cap_start=True)
+        quad(p, [(-.07, .10, .125), (.07, .10, .125), (.07, .125, .125), (-.07, .125, .125)], 'secondary', -.40)
+        quad(p, [(-.018, .03, .125), (.018, .03, .125), (.018, .10, .125), (-.018, .10, .125)], 'secondary', -.40)
+    with p.placed(Matrix.Translation(V(0, y+.13, z_head+.98*k)) @ lie @ Matrix.Scale(k*.50, 4)):
+        p.loft([_torso_ring(0, .46, .26), _torso_ring(.55, .62, .30), _torso_ring(1.00, .66, .28),
+                _torso_ring(1.12, .40, .22)], 'accent', cap_start=True, cap_end=True)
+        for sgn in (-1, 1):
+            p.lathe([(.26, -.02), (.28, .10), (.14, .22)], 5, 'metal', center=(sgn*.62, .95, 0), cap_end=True)
+    # Gauntlets fold over the grip of a sword that runs down the body.
+    block(p, 0, y+.31, z_head+.78*k, .22, .07, .14*k, 'metal', cap_start=False)
+    block(p, 0, y+.30, z_head+.88*k, .40, .04, .06, 'metal', cap_start=False)
+    block(p, 0, y+.28, z_head+1.30*k, .09, .03, .80*k, 'metal', taper=(.4, 1.0), cap_start=False)
+    p.lathe([(.26, 0), (.30, .14)], 6, 'accent', center=(0, y, z_head+1.18*k), scale_z=.8, cap_end=True)
+    for sgn in (-1, 1):
+        p.prism((sgn*.12, y+.11, z_head+1.20*k), (sgn*.11, y+.09, z_feet-.12*k), .10, .08, 5, 'accent', up=Y,
+                cap_start=False, cap_end=False)
+        block(p, sgn*.11, y+.14, z_feet-.06*k, .12, .20, .10, 'metal', taper=(.7, .6), cap_start=False)
+
+
+def skull_relief(p):
+    """Carved relief on the skull portal front (Z = 0.80): a frowning brow, cheekbones, a stepped
+    nose cavity and a ring of wedge stones round the mouth with a skull keystone."""
+    for s in (-1, 1):
+        section(p, [(s*.30, 6.30), (s*2.70, 6.70), (s*2.80, 7.10), (s*1.30, 7.00), (s*.20, 6.60)][::s], .80, 1.12,
+                'primary', .06)
+        section(p, [(s*1.40, 4.30), (s*3.00, 4.80), (s*3.10, 5.20), (s*2.20, 5.10), (s*1.20, 4.70)][::s], .80, 1.04,
+                'skin', .04)
+    section(p, [(-.60, 4.00), (.60, 4.00), (.30, 4.60), (0, 4.95), (-.30, 4.60)], .80, .92, 'skin', .02)
+    with p.placed(Matrix.Translation(V(0, 0, .86))):
+        voussoirs(p, 1.22, 1.70, 1.80, 7, .16, 'skin', 'secondary', key_out=.06)
+    skull(p, 0, 3.12, .98, 1.6, yaw=0.0, detail=1)
+
+
+# ---- New scope: traps, ruins, trees, stairs, smelter and alchemy --------------------------
+
+def spike_grate(p):
+    # A recessed floor-spike trap in a 2 x 2 m floor cell. The rim is at 0.16 m (the Ember Court
+    # floor level). Iron spikes rise through a bar grate from a dark pit; a pressure plate sits on
+    # the near edge.
+    for s in (-1, 1):
+        block(p, s*.90, .08, 0, .20, .16, 2.0, 'skin', cap_start=False)
+        block(p, 0, .08, s*.90, 1.60, .16, .20, 'skin', cap_start=False)
+    block(p, 0, .01, 0, 1.60, .02, 1.60, 'secondary', ao=-.35)
+    for i in range(5):
+        x = -.64+i*.32
+        block(p, x, .13, 0, .05, .04, 1.60, 'metal', cap_start=False)
+        block(p, 0, .13, x, 1.60, .04, .05, 'metal', cap_start=False)
+    rng = random.Random(5101)
+    for i in range(4):
+        for j in range(4):
+            x, z = -.48+i*.32, -.48+j*.32
+            h = rng.uniform(.30, .52)
+            p.prism((x, .02, z), (x, .02+h*.6, z), .045, .03, 4, 'metal', up=Z, cap_start=False, cap_end=False,
+                    tip_end=V(x, .02+h, z))
+    p.plate(V(0, .16, .96), Y, Z, .46, .10, .02, 'accent', shrink=.7)
+
+
+def ruined_wall(p, seed):
+    # A broken masonry wall 4 m long along X and 0.5 m thick on a plinth. The coursed top steps
+    # down where it broke, the face has a recessed panel and a pilaster, and fallen blocks lie at
+    # the foot on the +Z side. The base is at Y = 0 and the wall stands from Z = -0.25 to 0.25.
+    rng = random.Random(seed)
+    block(p, 0, .14, 0, 4.10, .28, .70, 'secondary', cap_start=False)
+    heights = [3.2, 3.0, 2.6, 1.9, 1.2, 1.5, .8]
+    if seed % 2:
+        heights = heights[::-1]
+    xs = [-2.0+i*4.0/len(heights) for i in range(len(heights)+1)]
+    for i, h in enumerate(heights):
+        h += rng.uniform(-.15, .15)
+        x0, x1 = xs[i], xs[i+1]
+        block(p, (x0+x1)/2, .28+(h-.28)/2, 0, x1-x0-.02, h-.28, .50, 'skin', ao=-.03*(i % 3), cap_start=False)
+        block(p, (x0+x1)/2+rng.uniform(-.05, .05), h+.09, rng.uniform(-.03, .03), x1-x0-.06, .18, .46,
+              'primary' if i % 2 else 'skin', ao=.04, cap_start=False)
+    for x in (-1.4, .6):
+        p.plate(V(x, 1.10, .251), Z, Y, .90, 1.10, .03, 'primary', shrink=.86)
+    block(p, -.40, 1.10, .27, .26, 1.60, .06, 'primary', cap_start=False)
+    for k in range(4):
+        x = rng.uniform(-1.6, 1.6)
+        block(p, x, .13, rng.uniform(.55, 1.15), rng.uniform(.38, .55), .26, rng.uniform(.30, .40),
+              ('skin', 'primary')[k % 2], right=V(math.cos(k), 0, math.sin(k)), cap_start=False)
+    rock(p, .9, 0, .8, .32, .18, .26, seed+5, 'secondary', 5)
+
+
+def fluted_stump(p):
+    # A broken fluted column on a square base, 2.4 m high, with two fallen drums beside it.
+    block(p, 0, .16, 0, 1.20, .32, 1.20, 'secondary', corner=.06, cap_start=False)
+    block(p, 0, .40, 0, 1.00, .16, 1.00, 'skin', cap_start=False)
+    p.lathe([(.42, .48), (.40, 1.50), (.38, 2.10)], 12, 'skin', phase=0.0, band_ao=[.02, .05],
+            band_regions=['skin', 'skin'])
+    rng = random.Random(5201)
+    top = []
+    for i in range(12):
+        a = i*math.tau/12
+        top.append(V(math.cos(a)*.38, 2.10+rng.uniform(-.18, .30)*(1 if i % 3 else .3), math.sin(a)*.38))
+    ring = [V(math.cos(i*math.tau/12)*.38, 2.10, math.sin(i*math.tau/12)*.38) for i in range(12)]
+    p.loft([ring, top], 'skin', cap_end=True, ao=.06)
+    for i in range(12):
+        a = (i+.5)*math.tau/12
+        quad(p, [(math.cos(a-.08)*.405, .55, math.sin(a-.08)*.405), (math.cos(a+.08)*.405, .55, math.sin(a+.08)*.405),
+                 (math.cos(a+.08)*.385, 2.02, math.sin(a+.08)*.385), (math.cos(a-.08)*.385, 2.02, math.sin(a-.08)*.385)],
+             'primary', -.20, toward=V(math.cos(a), 0, math.sin(a)))
+    for x, z, yaw in ((1.20, .40, .5), (-.60, 1.10, 1.9)):
+        with p.placed(yawed(x, .38, z, yaw) @ Matrix.Rotation(math.pi/2, 4, 'Z')):
+            p.lathe([(.38, -.32), (.38, .32)], 10, 'skin', phase=0.0, cap_start=True, cap_end=True, ao=-.02)
+
+
+def gnarled_tree(p, seed):
+    # A dead gnarled tree, about 5 m high, with a flared root foot, a twisting trunk and forked
+    # branches that end in points.
+    rng = random.Random(seed)
+    for k in range(5):
+        a = k*math.tau/5+rng.uniform(-.3, .3)
+        p.tube([V(math.cos(a)*.18, .30, math.sin(a)*.18), V(math.cos(a)*.62, .08, math.sin(a)*.62)],
+               [.14, .06], 4, 'primary', up=Y, tip_end=V(math.cos(a)*.95, 0, math.sin(a)*.95))
+    lean = rng.uniform(-.25, .25)
+    trunk = [V(0, 0, 0), V(.10+lean*.3, 1.0, .05), V(-.12+lean*.7, 2.0, -.06), V(.08+lean, 2.9, .10)]
+    p.tube(trunk, [.34, .26, .20, .15], 6, 'primary', up=Z, cap_start=True, band_ao=[-.04, .02, .04])
+
+    def branch(start, direction, length, radius, depth):
+        end = start+direction*length
+        mid = start+direction*length*.5+V(rng.uniform(-.15, .15), rng.uniform(.0, .2), rng.uniform(-.15, .15))
+        if depth == 0:
+            p.tube([start, mid], [radius, radius*.6], 4, 'primary', up=Y if abs(direction.y) < .9 else Z,
+                   tip_end=end)
+            return
+        p.tube([start, mid, end], [radius, radius*.78, radius*.6], 4, 'primary',
+               up=Y if abs(direction.y) < .9 else Z)
+        for turn in (-.55, .6):
+            d = Matrix.Rotation(turn, 3, 'Y') @ (direction+V(0, .35, 0))
+            d.normalize()
+            d = Matrix.Rotation(turn*.6, 3, 'Z') @ d
+            branch(end, d.normalized(), length*.62, radius*.6, depth-1)
+
+    spin = rng.uniform(0, math.tau)
+    for a, lift, length in ((.4, .7, 1.4), (2.6, .5, 1.2), (4.4, .9, 1.1)):
+        a += spin
+        d = V(math.cos(a), lift, math.sin(a)).normalized()
+        branch(V(lean*.7, 2.2+lift*.4, 0), d, length*(1.15 if seed % 2 else .9), .13, 2 if seed % 2 == 0 else 1)
+
+
+def grand_stair(p):
+    # A monumental stair 4.4 m wide that climbs 2.40 m along -Z in 12 rises of 0.20 m (0.36 m
+    # goings), from a floor at Y = 0.16 to a landing at 2.56. Balustrades with turned balusters
+    # and carved newel posts run along both sides; the clear width is 3.6 m.
+    rises = 12
+    for i in range(rises):
+        y = .16+(i+1)*.20
+        z = 2.16-i*.36
+        block(p, 0, (y-.16)/2+.16-.0, z, 3.84, y-.16, .36, 'skin' if i % 2 else 'secondary', cap_start=False)
+        quad(p, [(-1.92, y-.05, z+.181), (1.92, y-.05, z+.181), (1.92, y-.01, z+.181), (-1.92, y-.01, z+.181)], 'primary',
+             -.10)
+    block(p, 0, (2.56-.16)/2+.16, -2.62, 3.84, 2.40, .56, 'secondary', cap_start=False)
+    for s in (-1, 1):
+        x = s*2.05
+        rail = [(2.40, .16), (-2.20, 2.56), (-2.90, 2.56), (-2.90, .16)]
+        with p.placed(Matrix.Rotation(math.pi/2, 4, 'Y')):
+            section(p, [(-zz, y) for zz, y in rail][::s], x-.18, x+.18, 'secondary')
+        for zz, y in ((2.28, .16), (-2.80, 2.56)):
+            block(p, x, y+.55, zz, .40, 1.10, .40, 'skin', cap_start=False)
+            block(p, x, y+1.14, zz, .48, .10, .48, 'primary', bevel=.02)
+            p.lathe([(.10, y+1.19), (.14, y+1.28), (.04, y+1.40)], 5, 'accent', center=(x, 0, zz), cap_start=True,
+                    tip_end=V(x, y+1.46, zz))
+        for i in range(10):
+            zz = 1.80-i*.44
+            y = .16+(2.16-zz)/.36*.20+.20
+            p.lathe([(.06, y), (.04, y+.70)], 4, 'primary', center=(x, 0, zz), phase=0.0)
+        top = [V(x, .16+.20+(2.16-zz)/.36*.20+.78, zz) for zz in (2.10, -2.28)]
+        p.prism(top[0], top[1], .09, .09, 4, 'skin', phase=math.pi/4)
+
+
+def smelter_tower(p):
+    # A stone smelter 6.4 m high on a stepped base. A glowing mouth pours a stream of molten
+    # metal down a spout into a round trough ring at its foot. Iron bands bind the stack.
+    block(p, 0, .20, 0, 2.60, .40, 2.60, 'secondary', corner=.20, cap_start=False)
+    p.lathe([(1.10, .40), (1.18, 1.0), (1.00, 3.4), (.80, 5.2), (.86, 5.6), (.70, 6.4)], 8, 'skin', phase=0.0,
+            cap_end=True, band_regions=['secondary', 'skin', 'skin', 'metal', 'primary'], band_ao=[0, .02, .05, .04, .06])
+    for y, r in ((1.6, 1.13), (3.0, 1.04)):
+        p.lathe([(r+.03, y), (r+.03, y+.18)], 8, 'metal', phase=0.0)
+    # The mouth faces +Z with a glowing throat and a hood.
+    section(p, [(-.42, 1.20), (.42, 1.20), (.42, 1.80), (0, 2.08), (-.42, 1.80)], 1.06, 1.20, 'secondary', -.30)
+    section(p, [(-.30, 1.24), (.30, 1.24), (.30, 1.72), (0, 1.92), (-.30, 1.72)], 1.04, 1.05, 'eye', -.10)
+    block(p, 0, 2.20, 1.10, 1.10, .18, .40, 'metal', cap_start=False)
+    # The spout and the falling stream.
+    p.prism((0, 1.24, 1.10), (0, 1.00, 1.90), .16, .14, 5, 'metal', up=Y)
+    p.tube([V(0, 1.02, 1.96), V(0, .70, 2.10), V(0, .30, 2.16)], [.08, .10, .12], 5, 'eye', up=Z,
+           tip_end=V(0, .18, 2.18))
+    # The trough ring holds a pool of melt.
+    p.lathe([(.80, 0), (.86, .30), (.70, .34), (.62, .22)], 9, 'secondary', center=(0, 0, 2.30), cap_start=True,
+            band_regions=['secondary', 'skin', 'secondary'])
+    p.lathe([(.66, .22), (.30, .24)], 9, 'eye', center=(0, 0, 2.30), cap_end=True, band_ao=[.1])
+    for i, a in enumerate((.6, 2.2, 3.9, 5.3)):
+        rock(p, math.cos(a)*1.45, 0, math.sin(a)*1.45, .26, .22, .22, 5300+i, 'secondary', 5)
+
+
+def alchemy_bench(p):
+    # An alchemist's bench 2.2 m long against a wall (back at Z = 0): a timber table with flasks
+    # and an alembic, a glowing boiler vat on iron legs beside it and a shelf of jars above.
+    for x in (-1.0, .2):
+        for z in (.15, .75):
+            block(p, x, .42, z, .08, .84, .08, 'primary', cap_start=False)
+    block(p, -.4, .88, .45, 1.40, .08, .78, 'primary')
+    block(p, -.4, .30, .45, 1.30, .04, .70, 'primary', cap_start=False)
+    for x, z, r, h, region in ((-.9, .55, .09, .26, 'eye'), (-.6, .35, .07, .20, 'hair'), (-.25, .60, .10, .30, 'eye'),
+                               (.0, .30, .06, .18, 'accent')):
+        p.lathe([(r*.5, .92), (r, .96), (r, .92+h*.55), (r*.35, .92+h*.75), (r*.35, .92+h)], 6, region,
+                center=(x, 0, z), cap_start=True, cap_end=True, band_regions=['metal', region, region, 'metal'])
+    # The alembic: a pot, a neck and a pipe down to a receiver.
+    p.lathe([(.14, .92), (.20, 1.04), (.14, 1.20), (.05, 1.32)], 6, 'metal', center=(-.55, 0, .28), cap_start=True,
+            cap_end=True)
+    p.tube([V(-.55, 1.30, .28), V(-.30, 1.42, .30), V(.05, 1.10, .32)], [.025, .025, .025], 4, 'metal', up=Z)
+    # The boiler vat with a fire box.
+    for i in range(3):
+        a = i*math.tau/3+.5
+        strut(p, (.85+math.cos(a)*.40, 0, .50+math.sin(a)*.40), (.85+math.cos(a)*.30, .50, .50+math.sin(a)*.30), .03,
+              'metal')
+    p.lathe([(.30, .45), (.42, .60), (.44, 1.10), (.36, 1.24)], 8, 'metal', center=(.85, 0, .50), cap_start=True,
+            band_regions=['metal', 'accent', 'metal'])
+    p.lathe([(.36, 1.24), (.30, 1.26)], 8, 'eye', center=(.85, 0, .50), cap_end=True)
+    block(p, .85, .22, .50, .44, .30, .44, 'secondary', cap_start=False)
+    quad(p, [(.70, .12, .721), (1.0, .12, .721), (1.0, .30, .721), (.70, .30, .721)], 'eye', .05)
+    # A wall shelf of jars.
+    block(p, -.4, 1.80, .14, 1.60, .05, .26, 'primary')
+    for k in range(5):
+        x = -1.05+k*.32
+        p.lathe([(.06, 1.825), (.08, 1.88), (.05, 1.98)], 5, ('hair', 'accent', 'eye', 'metal', 'hair')[k],
+                center=(x, 0, .14), cap_end=True)
+
+
 # ---- Registration ------------------------------------------------------------------------
 
 ENVIRONMENT_PROPS = []
@@ -624,3 +862,15 @@ def register(name, label, build, *args):
         build(part, *args)
     builder.__name__ = 'prop_monsters_env_' + name
     ENVIRONMENT_PROPS.append((builder, label))
+
+
+register('trap_spike_grate', 'Iron Spike Grate Trap', spike_grate)
+register('ruin_wall_grey', 'Broken Grey Masonry Wall', ruined_wall, 5401)
+register('ruin_wall_sand', 'Broken Sandstone Masonry Wall', ruined_wall, 5402)
+register('ruin_wall_moss', 'Broken Mossy Masonry Wall', ruined_wall, 5403)
+register('ruin_column_stump', 'Broken Fluted Column', fluted_stump)
+register('gnarled_tree_a', 'Gnarled Dead Tree', gnarled_tree, 5501)
+register('gnarled_tree_b', 'Forked Dead Tree', gnarled_tree, 5502)
+register('grand_stair', 'Balustraded Grand Stair', grand_stair)
+register('smelter_tower', 'Pouring Smelter Tower', smelter_tower)
+register('alchemy_bench', 'Alchemist Bench and Boiler', alchemy_bench)
