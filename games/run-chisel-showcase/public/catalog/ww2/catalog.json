@@ -2712,22 +2712,22 @@
       "relativePath": "props/prop_ww2_env_town_flats_open.glb",
       "nodeName": "prop_ww2_env_town_flats_open",
       "label": "Shuttered Terrace House Body",
-      "triangles": 524,
+      "triangles": 536,
       "bounds": {
         "min": [
-          -3.004,
+          -3.008,
           0,
-          -2
+          -2.003
         ],
         "max": [
-          3.004,
+          3.008,
           5.4,
-          2
+          2.003
         ],
         "size": [
-          6.008,
+          6.016,
           5.4,
-          4
+          4.006
         ]
       }
     },
@@ -2738,22 +2738,22 @@
       "relativePath": "props/prop_ww2_env_town_flats_brick.glb",
       "nodeName": "prop_ww2_env_town_flats_brick",
       "label": "Brick Terrace House Body",
-      "triangles": 524,
+      "triangles": 536,
       "bounds": {
         "min": [
-          -3.004,
+          -3.008,
           0,
-          -2
+          -2.003
         ],
         "max": [
-          3.004,
+          3.008,
           5.4,
-          2
+          2.003
         ],
         "size": [
-          6.008,
+          6.016,
           5.4,
-          4
+          4.006
         ]
       }
     },
@@ -2764,22 +2764,22 @@
       "relativePath": "props/prop_ww2_env_town_shop_open.glb",
       "nodeName": "prop_ww2_env_town_shop_open",
       "label": "Market Street Shop Body",
-      "triangles": 536,
+      "triangles": 548,
       "bounds": {
         "min": [
-          -3.004,
+          -3.008,
           0,
-          -2
+          -2.003
         ],
         "max": [
-          3.004,
+          3.008,
           5.4,
-          2
+          2.003
         ],
         "size": [
-          6.008,
+          6.016,
           5.4,
-          4
+          4.006
         ]
       }
     },
@@ -2790,22 +2790,22 @@
       "relativePath": "props/prop_ww2_env_town_shop_plaster.glb",
       "nodeName": "prop_ww2_env_town_shop_plaster",
       "label": "Limewash Corner Shop Body",
-      "triangles": 536,
+      "triangles": 548,
       "bounds": {
         "min": [
-          -3.004,
+          -3.008,
           0,
-          -2
+          -2.003
         ],
         "max": [
-          3.004,
+          3.008,
           5.4,
-          2
+          2.003
         ],
         "size": [
-          6.008,
+          6.016,
           5.4,
-          4
+          4.006
         ]
       }
     },
@@ -2816,22 +2816,22 @@
       "relativePath": "props/prop_ww2_env_town_arcade_open.glb",
       "nodeName": "prop_ww2_env_town_arcade_open",
       "label": "Arcaded Guild House Body",
-      "triangles": 452,
+      "triangles": 464,
       "bounds": {
         "min": [
-          -3.004,
+          -3.008,
           0,
-          -2
+          -2.003
         ],
         "max": [
-          3.004,
+          3.008,
           5.4,
-          2
+          2.003
         ],
         "size": [
-          6.008,
+          6.016,
           5.4,
-          4
+          4.006
         ]
       }
     },
@@ -2868,22 +2868,22 @@
       "relativePath": "props/prop_ww2_env_farm_byre_open.glb",
       "nodeName": "prop_ww2_env_farm_byre_open",
       "label": "Dairy Byre Body",
-      "triangles": 384,
+      "triangles": 424,
       "bounds": {
         "min": [
-          -3,
+          -3.008,
           0,
-          -2
+          -2.003
         ],
         "max": [
-          3,
+          3.008,
           3.2,
-          2
+          2.003
         ],
         "size": [
-          6,
+          6.016,
           3.2,
-          4
+          4.006
         ]
       }
     },
@@ -2894,22 +2894,22 @@
       "relativePath": "props/prop_ww2_env_farm_hayloft_open.glb",
       "nodeName": "prop_ww2_env_farm_hayloft_open",
       "label": "Hay Barn Body",
-      "triangles": 312,
+      "triangles": 352,
       "bounds": {
         "min": [
-          -3,
+          -3.008,
           0,
-          -2.035
+          -2.038
         ],
         "max": [
-          3,
+          3.008,
           3.2,
-          2.035
+          2.038
         ],
         "size": [
-          6,
+          6.016,
           3.2,
-          4.07
+          4.076
         ]
       }
     },
@@ -4636,7 +4636,7 @@
       "relativePath": "props/prop_ww2_env_gallery_turn.glb",
       "nodeName": "prop_ww2_env_gallery_turn",
       "label": "Covered Corner Gallery",
-      "triangles": 336,
+      "triangles": 352,
       "bounds": {
         "min": [
           -3,
@@ -4662,7 +4662,7 @@
       "relativePath": "props/prop_ww2_env_gallery_grade.glb",
       "nodeName": "prop_ww2_env_gallery_grade",
       "label": "Rising Parcel Gallery",
-      "triangles": 216,
+      "triangles": 248,
       "bounds": {
         "min": [
           -3,
@@ -4688,7 +4688,7 @@
       "relativePath": "props/prop_ww2_env_gallery_entry.glb",
       "nodeName": "prop_ww2_env_gallery_entry",
       "label": "Fanlight Gallery Entrance",
-      "triangles": 304,
+      "triangles": 336,
       "bounds": {
         "min": [
           -3,
@@ -5494,7 +5494,7 @@
       "relativePath": "props/prop_ww2_env_pillbox_hex.glb",
       "nodeName": "prop_ww2_env_pillbox_hex",
       "label": "Hexagonal Pillbox",
-      "triangles": 552,
+      "triangles": 594,
       "bounds": {
         "min": [
           -2.42,
@@ -6430,22 +6430,22 @@
       "relativePath": "props/prop_ww2_env_room_furnish.glb",
       "nodeName": "prop_ww2_env_room_furnish",
       "label": "Parlour Furniture",
-      "triangles": 524,
+      "triangles": 428,
       "bounds": {
         "min": [
           -2.83,
           0,
-          -1.6
+          -1.575
         ],
         "max": [
           2.83,
           3.2,
-          1.6
+          1.575
         ],
         "size": [
           5.66,
           3.2,
-          3.2
+          3.15
         ]
       }
     },
@@ -6508,7 +6508,7 @@
       "relativePath": "props/prop_ww2_env_heavy_tank.glb",
       "nodeName": "prop_ww2_env_heavy_tank",
       "label": "Long Gun Heavy Tank",
-      "triangles": 640,
+      "triangles": 634,
       "bounds": {
         "min": [
           -1.82,
@@ -6534,7 +6534,7 @@
       "relativePath": "props/prop_ww2_env_half_track.glb",
       "nodeName": "prop_ww2_env_half_track",
       "label": "Armoured Half-Track",
-      "triangles": 538,
+      "triangles": 614,
       "bounds": {
         "min": [
           -1.155,
@@ -7860,7 +7860,7 @@
       "relativePath": "props/prop_ww2_env_tank_destroyer.glb",
       "nodeName": "prop_ww2_env_tank_destroyer",
       "label": "Casemate Tank Destroyer",
-      "triangles": 448,
+      "triangles": 556,
       "bounds": {
         "min": [
           -1.62,
@@ -7980,6 +7980,552 @@
           1.94,
           1.49184,
           4.85
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_trench_zigzag",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_trench_zigzag.glb",
+      "nodeName": "prop_ww2_env_trench_zigzag",
+      "label": "Zig-Zag Traverse Trench",
+      "triangles": 636,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3.0045
+        ],
+        "max": [
+          3,
+          2.17566,
+          3.0045
+        ],
+        "size": [
+          6,
+          2.17566,
+          6.009
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_trench_bend",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_trench_bend.glb",
+      "nodeName": "prop_ww2_env_trench_bend",
+      "label": "Curved Trench Bend",
+      "triangles": 540,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -3
+        ],
+        "max": [
+          3,
+          2.16542,
+          3
+        ],
+        "size": [
+          6,
+          2.16542,
+          6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_destroyer",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_destroyer.glb",
+      "nodeName": "prop_ww2_env_destroyer",
+      "label": "Escort Destroyer",
+      "triangles": 538,
+      "bounds": {
+        "min": [
+          -2.5,
+          0,
+          -18
+        ],
+        "max": [
+          2.5,
+          12.60685,
+          18
+        ],
+        "size": [
+          5,
+          12.60685,
+          36
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_grey_tank",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_grey_tank.glb",
+      "nodeName": "prop_ww2_env_grey_tank",
+      "label": "Grey Mottled Medium Tank",
+      "triangles": 641,
+      "bounds": {
+        "min": [
+          -1.68,
+          0,
+          -4.085
+        ],
+        "max": [
+          1.68,
+          2.84,
+          4.085
+        ],
+        "size": [
+          3.36,
+          2.84,
+          8.17
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_grey_fighter",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_grey_fighter.glb",
+      "nodeName": "prop_ww2_env_grey_fighter",
+      "label": "Grey Inline Fighter",
+      "triangles": 422,
+      "bounds": {
+        "min": [
+          -4.75,
+          0,
+          -4.69047
+        ],
+        "max": [
+          4.75,
+          3.34705,
+          4.69047
+        ],
+        "size": [
+          9.5,
+          3.34705,
+          9.38093
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_car_wreck",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_car_wreck.glb",
+      "nodeName": "prop_ww2_env_car_wreck",
+      "label": "Burnt-Out Saloon Wreck",
+      "triangles": 360,
+      "bounds": {
+        "min": [
+          -2.1736,
+          0,
+          -3.05
+        ],
+        "max": [
+          2.1736,
+          1.58781,
+          3.05
+        ],
+        "size": [
+          4.3472,
+          1.58781,
+          6.1
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_roof_collapsed",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_roof_collapsed.glb",
+      "nodeName": "prop_ww2_env_roof_collapsed",
+      "label": "Fallen-In Slate Roof",
+      "triangles": 296,
+      "bounds": {
+        "min": [
+          -2.99,
+          0,
+          -2.10285
+        ],
+        "max": [
+          2.99,
+          2.30356,
+          2.10285
+        ],
+        "size": [
+          5.98,
+          2.30356,
+          4.20569
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_floor_ruined",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_floor_ruined.glb",
+      "nodeName": "prop_ww2_env_floor_ruined",
+      "label": "Shell-Holed Upper Floor",
+      "triangles": 264,
+      "bounds": {
+        "min": [
+          -3,
+          0,
+          -2.01257
+        ],
+        "max": [
+          3,
+          1.3635,
+          2.01257
+        ],
+        "size": [
+          6,
+          1.3635,
+          4.02515
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_barn_ruined",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_barn_ruined.glb",
+      "nodeName": "prop_ww2_env_barn_ruined",
+      "label": "Burnt Timber Barn",
+      "triangles": 432,
+      "bounds": {
+        "min": [
+          -3.01316,
+          0,
+          -2
+        ],
+        "max": [
+          3.01316,
+          4.04941,
+          2
+        ],
+        "size": [
+          6.02633,
+          4.04941,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_hall_set",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_hall_set.glb",
+      "nodeName": "prop_ww2_env_hall_set",
+      "label": "Clock, Dresser and Gramophone",
+      "triangles": 397,
+      "bounds": {
+        "min": [
+          -1.515,
+          0,
+          -0.8
+        ],
+        "max": [
+          1.515,
+          2.08,
+          0.8
+        ],
+        "size": [
+          3.03,
+          2.08,
+          1.6
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_study_set",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_study_set.glb",
+      "nodeName": "prop_ww2_env_study_set",
+      "label": "Typewriter Desk and Wireless",
+      "triangles": 290,
+      "bounds": {
+        "min": [
+          -1.26,
+          0,
+          -0.63
+        ],
+        "max": [
+          1.26,
+          2.05,
+          0.63
+        ],
+        "size": [
+          2.52,
+          2.05,
+          1.26
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_signals_set",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_signals_set.glb",
+      "nodeName": "prop_ww2_env_signals_set",
+      "label": "Field Signals Table and Map Board",
+      "triangles": 238,
+      "bounds": {
+        "min": [
+          -1.15,
+          0,
+          -0.7999
+        ],
+        "max": [
+          1.15,
+          2.25403,
+          0.7999
+        ],
+        "size": [
+          2.3,
+          2.25403,
+          1.59979
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_kitchen_set",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_kitchen_set.glb",
+      "nodeName": "prop_ww2_env_kitchen_set",
+      "label": "Range Stove and Scullery",
+      "triangles": 377,
+      "bounds": {
+        "min": [
+          -1.55,
+          0,
+          -0.65332
+        ],
+        "max": [
+          1.55,
+          2.7,
+          0.65332
+        ],
+        "size": [
+          3.1,
+          2.7,
+          1.30663
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_dugout_dress",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_dugout_dress.glb",
+      "nodeName": "prop_ww2_env_dugout_dress",
+      "label": "Dugout Wireless, Stove and Banner",
+      "triangles": 259,
+      "bounds": {
+        "min": [
+          -1.17727,
+          0,
+          -0.7625
+        ],
+        "max": [
+          1.17727,
+          2.21,
+          0.7625
+        ],
+        "size": [
+          2.35454,
+          2.21,
+          1.525
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_church_chancel",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_church_chancel.glb",
+      "nodeName": "prop_ww2_env_church_chancel",
+      "label": "Chancel Glass, Stalls and Banners",
+      "triangles": 335,
+      "bounds": {
+        "min": [
+          -2.89,
+          0,
+          -3.3255
+        ],
+        "max": [
+          2.89,
+          4.2975,
+          3.3255
+        ],
+        "size": [
+          5.78,
+          4.2975,
+          6.651
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_laundry_line",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_laundry_line.glb",
+      "nodeName": "prop_ww2_env_laundry_line",
+      "label": "Washing Line",
+      "triangles": 180,
+      "bounds": {
+        "min": [
+          -2.15,
+          0,
+          -0.81038
+        ],
+        "max": [
+          2.15,
+          2.0553,
+          0.81038
+        ],
+        "size": [
+          4.3,
+          2.0553,
+          1.62077
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_horizon_downs",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_horizon_downs.glb",
+      "nodeName": "prop_ww2_env_horizon_downs",
+      "label": "Downland Horizon Strip",
+      "triangles": 192,
+      "bounds": {
+        "min": [
+          -12,
+          0,
+          -3.02798
+        ],
+        "max": [
+          12,
+          7.35232,
+          3.02798
+        ],
+        "size": [
+          24,
+          7.35232,
+          6.05595
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_horizon_town",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_horizon_town.glb",
+      "nodeName": "prop_ww2_env_horizon_town",
+      "label": "Distant Town Horizon Strip",
+      "triangles": 454,
+      "bounds": {
+        "min": [
+          -12.25181,
+          0,
+          -2.64355
+        ],
+        "max": [
+          12.25181,
+          13,
+          2.64355
+        ],
+        "size": [
+          24.50363,
+          13,
+          5.28711
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_horizon_hedge",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_horizon_hedge.glb",
+      "nodeName": "prop_ww2_env_horizon_hedge",
+      "label": "Hedge Bank Horizon Strip",
+      "triangles": 248,
+      "bounds": {
+        "min": [
+          -12,
+          0,
+          -2
+        ],
+        "max": [
+          12,
+          4.875,
+          2
+        ],
+        "size": [
+          24,
+          4.875,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_lane_short",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_lane_short.glb",
+      "nodeName": "prop_ww2_env_lane_short",
+      "label": "Short Rutted Lane",
+      "triangles": 52,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.144,
+          1
+        ],
+        "size": [
+          2,
+          0.144,
+          2
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_lane_short_tee",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_lane_short_tee.glb",
+      "nodeName": "prop_ww2_env_lane_short_tee",
+      "label": "Short Rutted Lane Junction",
+      "triangles": 66,
+      "bounds": {
+        "min": [
+          -1,
+          0,
+          -1
+        ],
+        "max": [
+          1,
+          0.144,
+          1
+        ],
+        "size": [
+          2,
+          0.144,
+          2
         ]
       }
     },
@@ -9025,7 +9571,7 @@
       "relativePath": "props/prop_armored_tank.glb",
       "nodeName": "prop_armored_tank",
       "label": "Armored Medium Tank",
-      "triangles": 180,
+      "triangles": 304,
       "bounds": {
         "min": [
           -1.3,
@@ -14048,9 +14594,21 @@
           [
             2,
             0.515,
-            -2.34
+            -0.8
+          ],
+          [
+            1.5,
+            0.515,
+            -1
           ]
         ],
+        "routeEndTargets": {
+          "main": [
+            3.3,
+            0.7,
+            -3
+          ]
+        },
         "view": [
           0.42,
           0.83,
@@ -14080,7 +14638,7 @@
             ]
           },
           {
-            "id": "prop_dirt_road_straight",
+            "id": "prop_ww2_env_lane_short",
             "position": [
               -3,
               -0.123,
@@ -14144,7 +14702,7 @@
             ]
           },
           {
-            "id": "prop_dirt_road_straight",
+            "id": "prop_ww2_env_lane_short",
             "position": [
               -3,
               -0.123,
@@ -14208,7 +14766,7 @@
             ]
           },
           {
-            "id": "prop_dirt_road_straight",
+            "id": "prop_ww2_env_lane_short",
             "position": [
               -3,
               -0.123,
@@ -14272,7 +14830,7 @@
             ]
           },
           {
-            "id": "prop_village_lane_tee",
+            "id": "prop_ww2_env_lane_short_tee",
             "position": [
               -3,
               -0.123,
@@ -14280,7 +14838,7 @@
             ]
           },
           {
-            "id": "prop_dirt_road_straight",
+            "id": "prop_ww2_env_lane_short",
             "position": [
               -1,
               -0.123,
@@ -14289,7 +14847,7 @@
             "rotationY": 1.57079633
           },
           {
-            "id": "prop_dirt_road_straight",
+            "id": "prop_ww2_env_lane_short",
             "position": [
               1,
               -0.123,
@@ -14298,7 +14856,7 @@
             "rotationY": 1.57079633
           },
           {
-            "id": "prop_dirt_road_straight",
+            "id": "prop_ww2_env_lane_short",
             "position": [
               3,
               -0.123,
@@ -14307,7 +14865,7 @@
             "rotationY": 1.57079633
           },
           {
-            "id": "prop_dirt_road_straight",
+            "id": "prop_ww2_env_lane_short",
             "position": [
               5,
               -0.123,
@@ -14340,7 +14898,7 @@
             ]
           },
           {
-            "id": "prop_dirt_road_straight",
+            "id": "prop_ww2_env_lane_short",
             "position": [
               -3,
               -0.123,
@@ -14404,7 +14962,7 @@
             ]
           },
           {
-            "id": "prop_dirt_road_straight",
+            "id": "prop_ww2_env_lane_short",
             "position": [
               -3,
               -0.123,
@@ -14468,7 +15026,7 @@
             ]
           },
           {
-            "id": "prop_dirt_road_straight",
+            "id": "prop_ww2_env_lane_short",
             "position": [
               -3,
               -0.123,
@@ -14681,11 +15239,23 @@
             0
           ],
           [
-            5.5,
+            5.6,
             0,
             0
+          ],
+          [
+            6.3,
+            0,
+            -0.4
           ]
         ],
+        "routeEndTargets": {
+          "main": [
+            5.2,
+            1.7,
+            -4.3
+          ]
+        },
         "view": [
           -0.64,
           0.87,
@@ -15754,7 +16324,7 @@
             "position": [
               -6.03,
               0.34,
-              -6.35
+              -6.325
             ]
           },
           {
@@ -16065,6 +16635,101 @@
               15.86
             ],
             "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_ww2_env_church_chancel",
+            "position": [
+              30,
+              0.38,
+              -11.025
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_town",
+            "position": [
+              -23.961,
+              0,
+              -20.644
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_town",
+            "position": [
+              0.039,
+              0,
+              -20.644
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              24,
+              0,
+              -21.028
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              -42.028,
+              0,
+              -6
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              -42.028,
+              0,
+              6
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              -26,
+              0,
+              20
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              0,
+              0,
+              20
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              26,
+              0,
+              20
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              41,
+              0,
+              -6
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              41,
+              0,
+              6
+            ],
+            "rotationY": -1.570796
           }
         ],
         "route": [
@@ -16239,9 +16904,9 @@
         },
         "routeEndTargets": {
           "main": [
-            20,
-            1.75,
-            13.9
+            28,
+            1.8,
+            8.5
           ],
           "alternates": {
             "market_square": [
@@ -17215,9 +17880,9 @@
             "rotationY": 1.570796
           },
           {
-            "id": "prop_ww2_env_trench_firestep",
+            "id": "prop_ww2_env_trench_zigzag",
             "position": [
-              -3,
+              -3.005,
               0,
               -18
             ],
@@ -17613,6 +18278,66 @@
             ],
             "rotationY": 1.5707963267948966,
             "hideWithRoof": true
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              -20,
+              0,
+              -27.028
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_town",
+            "position": [
+              0.039,
+              0,
+              -26.644
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              20,
+              0,
+              -27.028
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              -33.028,
+              0,
+              -12
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              -33.028,
+              0,
+              12
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              32,
+              0,
+              -12
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              32,
+              0,
+              4
+            ],
+            "rotationY": -1.570796
           }
         ],
         "route": [
@@ -17665,6 +18390,31 @@
               -18
             ],
             [
+              1.8,
+              0.24,
+              -18
+            ],
+            [
+              -1.2,
+              0.24,
+              -18
+            ],
+            [
+              -2.4,
+              0.24,
+              -18.75
+            ],
+            [
+              -3.6,
+              0.24,
+              -18.75
+            ],
+            [
+              -4.8,
+              0.24,
+              -18
+            ],
+            [
               -20,
               0.24,
               -18
@@ -17679,9 +18429,9 @@
           ],
           "alternates": {
             "trench_line": [
-              -27,
-              1,
-              -19
+              -28,
+              1.6,
+              -18.5
             ]
           }
         },
@@ -18510,7 +19260,24 @@
             "position": [
               0,
               0,
-              -19.6
+              -18.75
+            ]
+          },
+          {
+            "id": "prop_ww2_env_study_set",
+            "position": [
+              -14.17,
+              0.24,
+              -0.04
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_ww2_env_laundry_line",
+            "position": [
+              2.5,
+              0.235,
+              -5.769
             ]
           }
         ],
@@ -19340,6 +20107,92 @@
               -6.4
             ],
             "rotationY": 3.141592653589793
+          },
+          {
+            "id": "prop_ww2_env_grey_fighter",
+            "position": [
+              21,
+              0.257,
+              -9.538
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_ww2_env_study_set",
+            "position": [
+              -18.66,
+              0.24,
+              -8.97
+            ]
+          },
+          {
+            "id": "prop_ww2_env_signals_set",
+            "position": [
+              -6,
+              1.136,
+              12.995
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              -18.67,
+              0,
+              -18.028
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_town",
+            "position": [
+              0.039,
+              0,
+              -17.644
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              18.67,
+              0,
+              -18.028
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              -31.028,
+              0,
+              0
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              -14,
+              0,
+              17
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              10,
+              0,
+              17
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              30,
+              0,
+              0
+            ],
+            "rotationY": -1.570796
           }
         ],
         "route": [
@@ -19399,7 +20252,7 @@
             [
               -21,
               0.24,
-              -0.6
+              -1.8
             ]
           ]
         },
@@ -19411,9 +20264,9 @@
           ],
           "alternates": {
             "mail_shed": [
-              -21,
+              -18.6,
               1.2,
-              -6.4
+              -9
             ]
           }
         },
@@ -19609,12 +20462,13 @@
             ]
           },
           {
-            "id": "prop_ww2_env_passage_elbow",
+            "id": "prop_ww2_env_trench_bend",
             "position": [
               -15,
               0.9,
               -3
-            ]
+            ],
+            "rotationY": -1.570796
           },
           {
             "id": "prop_ww2_env_trench_mg_post",
@@ -19773,9 +20627,9 @@
             ]
           },
           {
-            "id": "prop_ww2_env_trench_firestep",
+            "id": "prop_ww2_env_trench_zigzag",
             "position": [
-              -3,
+              -3.005,
               0.9,
               -3
             ],
@@ -20102,20 +20956,21 @@
             ]
           },
           {
-            "id": "prop_ww2_env_field_high",
+            "id": "prop_ww2_env_mud_cratered",
             "position": [
               21,
-              0,
+              0.9,
               -3
             ]
           },
           {
-            "id": "prop_ww2_env_field_high",
+            "id": "prop_ww2_env_mud_cratered",
             "position": [
               21,
-              0,
+              0.9,
               3
-            ]
+            ],
+            "rotationY": 3.141593
           },
           {
             "id": "prop_ww2_env_river_valley",
@@ -20312,7 +21167,7 @@
             "position": [
               -27.03,
               0.34,
-              -26.35
+              -26.325
             ]
           },
           {
@@ -21142,8 +21997,104 @@
             "position": [
               0,
               0,
-              -34.4
+              -33.75
             ]
+          },
+          {
+            "id": "prop_ww2_env_hall_set",
+            "position": [
+              -27.235,
+              0.34,
+              -27.03
+            ]
+          },
+          {
+            "id": "prop_ww2_env_dugout_dress",
+            "position": [
+              -9.463,
+              1.14,
+              5.023
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_ww2_env_car_wreck",
+            "position": [
+              2.55,
+              0.24,
+              -19.386
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_ww2_env_grey_tank",
+            "position": [
+              -7.095,
+              0.2,
+              -15.173
+            ],
+            "rotationY": 2.6
+          },
+          {
+            "id": "prop_ww2_env_destroyer",
+            "position": [
+              12,
+              -1.38,
+              27.8
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              -22.5,
+              0,
+              -33.028
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              22.5,
+              0,
+              -33.028
+            ]
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              -33.028,
+              0,
+              -18
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_ww2_env_horizon_downs",
+            "position": [
+              -33.028,
+              0,
+              6
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              32,
+              0,
+              -18
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_ww2_env_horizon_hedge",
+            "position": [
+              32,
+              0,
+              6
+            ],
+            "rotationY": -1.570796
           }
         ],
         "route": [
@@ -21193,9 +22144,34 @@
             -3
           ],
           [
-            -15,
+            -1.2,
             1.14,
             -3
+          ],
+          [
+            -2.4,
+            1.14,
+            -3.75
+          ],
+          [
+            -3.6,
+            1.14,
+            -3.75
+          ],
+          [
+            -4.8,
+            1.14,
+            -3
+          ],
+          [
+            -12,
+            1.14,
+            -3
+          ],
+          [
+            -14.12,
+            1.14,
+            -2.12
           ],
           [
             -15,
@@ -21333,9 +22309,9 @@
           ],
           "alternates": {
             "village_house": [
-              -29.5,
-              1.2,
-              -27.2
+              -27.1,
+              1.5,
+              -27.7
             ],
             "blown_bridge": [
               -21,
