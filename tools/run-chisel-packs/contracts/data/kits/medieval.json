@@ -41,7 +41,7 @@
         {"id": "prop_medieval_env_grand_hanging", "position": [-2, 1.75, -7.44], "rotationY": 3.14159265},
         {"id": "prop_tavern_board", "position": [-0.34, 0, 0.88]},
         {"id": "prop_timber_gate", "position": [0, 0, 6]},
-        {"id": "prop_timber_gate_roof", "position": [0, 2.80, 6], "hideWithRoof": true},
+        {"id": "prop_timber_gate_roof", "position": [0, 2.8, 6], "hideWithRoof": true},
         {"id": "prop_palisade_wall", "position": [-4, 0, 6]},
         {"id": "prop_palisade_wall", "position": [-2, 0, 6]},
         {"id": "prop_palisade_wall", "position": [2, 0, 6]},
@@ -179,7 +179,12 @@
         {"id": "prop_medieval_env_craft_wattle_fence", "position": [7.0, 0.11, 6.0]},
         {"id": "prop_medieval_env_craft_wattle_fence", "position": [-9.0, 0.11, 6.0]},
         {"id": "prop_medieval_env_craft_wattle_fence", "position": [9.0, 0.11, 6.0]},
-        {"id": "prop_medieval_env_craft_crag", "position": [-8.0, 0.11, -1.0], "rotationY": 1.570796}
+        {"id": "prop_medieval_env_craft_crag", "position": [-8.0, 0.11, -1.0], "rotationY": 1.570796},
+        {"id": "prop_medieval_env_grand_barrels", "position": [-3.25, 1.0, -3.55]},
+        {"id": "prop_medieval_env_craft_market_goods", "position": [6.35, 0.485, 1.0]},
+        {"id": "prop_medieval_env_roofs_sign_chalice", "position": [-0.1, 2.56, 0.45], "rotationY": 1.570796},
+        {"id": "prop_medieval_env_craft_candle_stand", "position": [-3.35, 1.0, -5.0]},
+        {"id": "prop_medieval_env_craft_candle_stand", "position": [-0.65, 1.0, -6.95]}
       ],
       "route": [
         [0, 0.141, 9.2],
@@ -398,7 +403,11 @@
         {"id": "prop_medieval_env_village_tall_grass", "position": [-3.5, 0.11, 8.0]},
         {"id": "prop_medieval_env_village_tall_grass", "position": [5.0, 0.11, 8.4], "rotationY": 1.2},
         {"id": "prop_medieval_env_craft_wattle_fence", "position": [-2.0, 0.11, 7.6]},
-        {"id": "prop_medieval_env_craft_wattle_fence", "position": [4.2, 0.11, 8.0]}
+        {"id": "prop_medieval_env_craft_wattle_fence", "position": [4.2, 0.11, 8.0]},
+        {"id": "prop_medieval_env_grand_barrels", "position": [3.2, 1.0, -4.15]},
+        {"id": "prop_medieval_env_craft_scribe_desk", "position": [-0.2, 1.0, -1.85]},
+        {"id": "prop_medieval_env_craft_candle_stand", "position": [-1.55, 1.0, -4.35]},
+        {"id": "prop_medieval_env_craft_candle_stand", "position": [-1.55, 1.0, -1.65]}
       ],
       "route": [
         [1, 0.122, 8.2],
