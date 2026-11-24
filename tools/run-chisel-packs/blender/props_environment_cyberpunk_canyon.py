@@ -1,0 +1,807 @@
+"""Floodline street canyon: stacked walks, towers, overhead and grime kit, a vendor cart, and logo signs.
+
+Units are metres, Y up. Fronts face +Z. The build moves each piece so that its bounding box is
+centred on X and Z and its lowest point is at Y = 0. Each builder below keeps its box centred,
+so a placement position is the footprint centre.
+
+Street canyon.
+- The gallery walk is 4 m along X and 3.2 m deep. Its back wall is at Z = -1.6 and its open
+  front at Z = +1.6. The first walk deck is at Y = 2.80 and the second at Y = 5.60. Put units
+  side by side at 4 m centres. Turn a unit by +pi/2 to face +X or by -pi/2 to face -X.
+- The sky bridge is 11 m along X. Its floor top is at Y = 0.20 above the base. Put the base at
+  Y = 5.40 to meet the second gallery deck.
+- The sky lane gate is 8 m along X. Put it at Y = 9 or higher over a road.
+- The portal gate is 9.2 m wide and 1.4 m deep. Its back is at Z = -0.70. Put the base on the
+  elevated road deck (Y = 2.80) with the back on the face of the megastructure.
+
+Overhead and grime. Wall pieces have a flat back at their minimum Z. Put the centre at the wall
+face + depth / 2.
+- The cable bundle spans X = -4 to +4 with its brackets 1.62 m above its base.
+- The neon canopy has its back rail 0.98 m above its base.
+- The holo banner hangs 0.30 to 1.10 m out from the wall.
+
+Towers and backdrops stand on the street. The setback and angled towers fill 8 x 8 m. The backdrop
+block is 8 m wide and 2 m deep with its front at Z = +1.
+"""
+
+from math import cos, pi, sin
+
+from mathutils import Matrix
+
+from polykit import V, X, Y, Z
+from props_cyber_district import box, rod, spindle
+from props_environment_cyberpunk import quad, window_grid
+from props_environment_cyberpunk_streets import face_strip, flat, outline_band, prism_mass
+
+
+ENVIRONMENT_PROPS = []
+
+
+def asset(key, label):
+    def register(builder):
+        builder.__name__ = 'prop_cyberpunk_env_' + key
+        ENVIRONMENT_PROPS.append((builder, label))
+        return builder
+    return register
+
+
+def front(p, x, y, z, width, height, role, ao=0.0):
+    """A flat mark that faces +Z."""
+    quad(p, (x, y, z), X, Y, width, height, role, ao=ao)
+
+
+def side_mark(p, x, y, z, width, height, role, facing, ao=0.0):
+    """A flat mark that faces +X (facing = 1) or -X (facing = -1)."""
+    quad(p, (x, y, z), (0, 0, -facing), Y, width, height, role, ao=ao)
+
+
+def down(p, x, y, z, width, depth, role, ao=0.0):
+    """A flat mark that faces down."""
+    quad(p, (x, y, z), X, Z, width, depth, role, ao=ao)
+
+
+def disc(p, center, normal, radius, depth, role, sides=10, ao=0.0):
+    """A thin round plate. Its flat back is at `center` and its face looks along `normal`."""
+    n = V(*normal).normalized()
+    helper = Y if abs(n.y) < .9 else Z
+    u = helper.cross(n).normalized()
+    v = n.cross(u)
+    c = V(*center)
+    ring0 = [c + (u * cos(2 * pi * i / sides) + v * sin(2 * pi * i / sides)) * radius for i in range(sides)]
+    ring1 = [q + n * depth for q in ring0]
+    p.loft([ring0, ring1], role, cap_start=True, cap_end=True, ao=ao)
+
+
+def railing(p, x0, x1, y, z, height=1.0, glass='hair'):
+    """A glazed guard along X with a top rail and a lit kick strip."""
+    width = x1 - x0
+    box(p, ((x0 + x1) / 2, y + height, z), (width, .06, .08), 'metal')
+    box(p, ((x0 + x1) / 2, y + height * .52, z), (width, height * .88, .03), glass)
+    box(p, ((x0 + x1) / 2, y + .04, z + .02), (width, .04, .05), 'eye', ao=.2)
+
+
+def ac_unit(p, x, y, z, facing=1):
+    """A wall air conditioner. Its back is on the wall at z; it faces +Z (facing=1)."""
+    box(p, (x, y, z + facing * .22), (.80, .55, .44), 'metal')
+    disc(p, (x - .12, y, z + facing * .44), (0, 0, facing), .19, .01, 'secondary', 8)
+    if facing > 0:
+        front(p, x + .26, y, z + .441, .16, .40, 'secondary')
+
+
+# ---- Street canyon -------------------------------------------------------------------
+
+@asset('canyon_gallery_walk', 'Stacked Gallery Walk')
+def gallery_walk(p):
+    back, face = -1.6, -1.48
+    # The back wall carries the shop, the first floor rooms, and the upper flats.
+    box(p, (0, 4.32, back + .12), (4, 8.64, .24), 'primary')
+    # Ground: a lit shop window with a half shutter, a door, and a fascia sign.
+    front(p, -.55, 1.20, face + .01, 2.30, 1.55, 'hair')
+    front(p, -.55, 1.45, face + .02, 2.10, .90, 'eye', ao=.15)
+    box(p, (-.55, 1.88, face + .04), (2.40, .40, .06), 'metal')
+    front(p, 1.35, 1.05, face + .01, .90, 2.10, 'secondary')
+    front(p, 1.35, 2.20, face + .02, .70, .08, 'eye', ao=.2)
+    box(p, (-.20, 2.38, face + .10), (3.60, .30, .20), 'secondary')
+    for x, w, role in ((-1.45, .50, 'accent'), (-.85, .42, 'skin'), (-.30, .52, 'accent'), (.30, .36, 'skin')):
+        front(p, x, 2.38, face + .201, w, .18, role, ao=.2)
+    # The stall counter stands under the first deck.
+    box(p, (-.55, .50, .55), (2.60, 1.0, .60), 'secondary')
+    box(p, (-.55, 1.03, .62), (2.80, .06, .80), 'metal')
+    front(p, -.55, .70, .851, 2.40, .10, 'eye', ao=.2)
+    for x, role in ((-1.40, 'accent'), (-.80, 'skin'), (-.20, 'accent')):
+        spindle(p, x, .55, [(.10, 1.06), (.16, 1.12), (.17, 1.20)], role, 6)
+    for x in (-1.20, .10):
+        spindle(p, x, 1.25, [(.16, 0), (.04, .06), (.04, .62), (.18, .66), (.18, .72)], 'metal', 6)
+    # First walk deck on two columns, with a glass guard and soffit lights.
+    box(p, (0, 2.70, 0), (4, .20, 3.20), 'secondary')
+    down(p, 0, 2.599, .55, 3.60, .14, 'eye', ao=.2)
+    for x in (-1.86, 1.86):
+        box(p, (x, 1.30, 1.42), (.16, 2.60, .16), 'metal')
+    railing(p, -2, 2, 2.80, 1.50)
+    # First floor rooms: two windows, a door, and an air conditioner.
+    front(p, -1.05, 4.10, face + .01, 1.40, 1.10, 'hair')
+    front(p, -1.05, 4.05, face + .02, .60, .70, 'skin', ao=.15)
+    front(p, .45, 4.10, face + .01, 1.0, 1.10, 'hair')
+    front(p, 1.45, 3.85, face + .01, .80, 2.0, 'secondary')
+    front(p, 1.45, 4.90, face + .02, .60, .06, 'accent', ao=.2)
+    ac_unit(p, .40, 5.05, face)
+    # A blade sign hangs at the front corner between the decks.
+    box(p, (1.93, 4.20, 1.10), (.12, 2.0, .70), 'secondary')
+    for side in (-1, 1):
+        for i, (y, w) in enumerate(((4.85, .46), (4.40, .30), (3.95, .46), (3.50, .36))):
+            side_mark(p, 1.93 + side * .061, y, 1.10, w, .24, 'accent' if i % 2 else 'eye', side, ao=.2)
+    # Second walk deck on two brackets.
+    box(p, (0, 5.50, -.68), (4, .18, 1.84), 'secondary')
+    down(p, 0, 5.409, -.40, 3.60, .10, 'accent', ao=.2)
+    for x in (-1.6, 1.6):
+        rod(p, (x, 4.40, face + .02), (x, 5.41, .10), .06, 'metal', 4)
+    railing(p, -2, 2, 5.59, .20, .95)
+    # Upper flats: a ribbon window, lit panes, a small balcony, and a roof parapet.
+    front(p, -.20, 7.05, face + .01, 3.20, 1.0, 'hair')
+    for x, role in ((-1.30, 'eye'), (.40, 'skin'), (1.05, 'eye')):
+        front(p, x, 7.05, face + .02, .55, .60, role, ao=.15)
+    box(p, (-1.0, 7.95, face + .30), (1.20, .08, .56), 'metal')
+    ac_unit(p, 1.30, 8.0, face)
+    box(p, (0, 8.75, back + .20), (4.04, .22, .40), 'secondary')
+    # Two conduits climb the wall from the street to the roof.
+    for x in (-1.90, -1.76):
+        rod(p, (x, 0, face + .05), (x, 8.62, face + .05), .035, 'metal', 4)
+
+
+@asset('canyon_sky_bridge', 'Glazed Canyon Sky Bridge')
+def sky_bridge(p):
+    L = 11.0
+    box(p, (0, .10, 0), (L, .20, 2.40), 'secondary')
+    down(p, 0, -.001, 0, L - .4, .20, 'eye', ao=.2)
+    for side in (-1, 1):
+        box(p, (0, .45, side * 1.17), (L, .50, .06), 'primary')
+        box(p, (0, 1.45, side * 1.18), (L, 1.50, .03), 'hair')
+        box(p, (0, .72, side * 1.20), (L, .04, .04), 'eye', ao=.2)
+    # Portal ribs carry the roof. The middle rib holds a hanging sign.
+    for x in (-5.2, -2.6, 0, 2.6, 5.2):
+        for z in (-1.20, 1.20):
+            box(p, (x, 1.30, z), (.14, 2.20, .14), 'metal')
+    box(p, (0, 2.46, 0), (L + .20, .12, 2.70), 'primary')
+    for z in (-1.33, 1.33):
+        box(p, (0, 2.40, z), (L + .2, .05, .05), 'accent', ao=.2)
+    for side in (-1, 1):
+        box(p, (0, 3.10, side * 1.36), (2.80, .80, .08), 'secondary')
+        for x, w in ((-.90, .70), (-.10, .40), (.70, .80)):
+            quad(p, (side * x, 3.10, side * 1.401), (side, 0, 0), Y, w, .36, 'skin' if x < 0 else 'eye', ao=.2)
+    rod(p, (-1.0, 2.52, 1.36), (-1.0, 2.70, 1.36), .03, 'metal', 4)
+    rod(p, (1.0, 2.52, -1.36), (1.0, 2.70, -1.36), .03, 'metal', 4)
+
+
+@asset('canyon_sky_lane', 'Sky Lane Traffic Gate')
+def sky_lane(p):
+    # Two lit guide rails mark a flying lane. A hoop gate with chevrons stands at its middle.
+    for z in (-1.4, 1.4):
+        box(p, (0, 1.60, z), (8.0, .08, .10), 'eye', ao=.2)
+        for x in (-3.6, -1.2, 1.2, 3.6):
+            box(p, (x, 1.60, z), (.40, .14, .16), 'metal')
+    for z in (-1.75, 1.75):
+        box(p, (0, 1.60, z), (.24, 3.20, .24), 'secondary')
+        box(p, (0, 1.60, z * 1.03), (.08, 2.80, .04), 'accent', ao=.2)
+    box(p, (0, 3.20, 0), (.24, .24, 3.74), 'secondary')
+    box(p, (0, .01, 0), (.24, .02, 3.74), 'secondary')
+    for side in (-1, 1):
+        for i, y in enumerate((2.70, 2.25)):
+            a, b = V(side * .13, y, -.6), V(side * .13, y - .30, 0)
+            c = V(side * .13, y, .6)
+            for s, e in ((a, b), (b, c)):
+                w = V(0, 1, 0) * .06
+                ids = [p.vert(s - w), p.vert(e - w), p.vert(e + w), p.vert(s + w)]
+                p.face(ids, 'eye' if i == 0 else 'accent', ao=.2, toward=V(side, 0, 0))
+    box(p, (0, 3.48, 0), (.20, .32, .90), 'metal')
+    box(p, (0, 3.48, 0), (.22, .14, .70), 'skin', ao=.2)
+
+
+@asset('canyon_portal_gate', 'Megastructure Portal Gate')
+def portal_gate(p):
+    H = 5.40
+    # Stepped pylons stand on each side of the road.
+    for side in (-1, 1):
+        x = side * 4.20
+        box(p, (x, H / 2, 0), (.80, H, 1.40), 'primary')
+        box(p, (x + side * .30, H * .40, .10), (.40, H * .80, 1.20), 'secondary')
+        box(p, (x - side * .41, 2.20, .40), (.04, 3.60, .10), 'eye', ao=.2)
+        box(p, (x - side * .41, 2.20, -.30), (.04, 3.60, .10), 'eye', ao=.2)
+        # Hazard bands wrap the foot of each pylon.
+        for k in range(3):
+            front(p, x, .25 + k * .30, .701, .80, .14, 'skin' if k % 2 else 'accent', ao=.1)
+        # Lane signals face the approach.
+        for k, role in enumerate(('accent', 'eye')):
+            box(p, (x - side * .10, 3.90 - k * .36, .76), (.30, .28, .12), 'secondary')
+            front(p, x - side * .10, 3.90 - k * .36, .821, .18, .16, role, ao=.25)
+    # The header gantry carries a lit name band and two cameras.
+    box(p, (0, H - .45, .05), (9.20, .90, 1.30), 'primary')
+    box(p, (0, H - .45, .71), (7.20, .56, .04), 'hair')
+    for x, w, role in ((-2.6, 1.10, 'accent'), (-1.2, .70, 'eye'), (0, 1.30, 'accent'), (1.4, .80, 'eye'),
+                       (2.7, .90, 'accent')):
+        front(p, x, H - .45, .731, w, .26, role, ao=.25)
+    box(p, (0, H - .02, .70), (9.20, .05, .05), 'eye', ao=.2)
+    for x in (-3.2, 3.2):
+        box(p, (x, H - 1.05, .55), (.18, .18, .36), 'metal')
+        front(p, x, H - 1.05, .731, .10, .10, 'eye', ao=.25)
+    # Inside, ribbed tunnel walls and a dark throat lead into the block.
+    for side in (-1, 1):
+        side_mark(p, side * 3.79, 2.45, -.10, 1.20, 4.10, 'hair', -side)
+    for z in (-.50, .10):
+        box(p, (0, H - .96, z), (7.60, .14, .16), 'metal')
+        down(p, 0, H - 1.031, z + .25, 7.0, .06, 'eye', ao=.2)
+    front(p, 0, 2.30, -.68, 7.60, 4.20, 'hair', ao=-.2)
+    # Raised boom barriers rest on each side.
+    for side in (-1, 1):
+        start = V(side * 3.70, 1.10, .55)
+        end = start + V(-side * .80, 2.60, 0)
+        rod(p, start, end, .05, 'skin', 4)
+        box(p, (side * 3.70, .55, .55), (.30, 1.10, .30), 'secondary')
+
+
+@asset('canyon_cable_bundle', 'Sagging Cable Bundle')
+def cable_bundle(p):
+    half, top = 4.0, 1.62
+    for x in (-half, half):
+        box(p, (x * .995, top, 0), (.04, .26, .70), 'metal')
+    cables = ((-.26, top + .04, .70, 'hair'), (-.10, top - .02, .92, 'secondary'), (.08, top + .05, .55, 'primary'),
+              (.24, top - .04, .80, 'hair'))
+    for z, y, sag, role in cables:
+        points = [V(-half + 2 * half * i / 6, y - sag * sin(pi * i / 6), z) for i in range(7)]
+        p.tube(points, [.024] * 7, 4, role, up=Z)
+    # A junction box rides the bundle. Lit tags and a lantern hang from it.
+    sag_y = top - .02 - .92
+    box(p, (-1.30, sag_y + .30, -.05), (.30, .22, .40), 'metal')
+    for x, role in ((-2.6, 'accent'), (1.4, 'eye'), (2.8, 'accent')):
+        y = top - .02 - .92 * sin(pi * (x + half) / (2 * half))
+        rod(p, (x, y, -.10), (x, y - .22, -.10), .008, 'metal', 4)
+        spindle(p, x, -.10, [(.04, y - .22), (.12, y - .34), (.11, y - .50), (.04, y - .58)], role, 6)
+    y = sag_y
+    rod(p, (0, y, -.10), (0, y - .30, -.10), .008, 'metal', 4)
+    box(p, (0, y - .40 - .14, -.10), (.60, .28, .04), 'secondary')
+    front(p, 0, y - .54, -.079, .46, .12, 'eye', ao=.2)
+    quad(p, (0, y - .54, -.121), -X, Y, .46, .12, 'accent', ao=.2)
+
+
+@asset('canyon_holo_banner', 'Swallowtail Holo Banner')
+def holo_banner(p):
+    # Two brackets hold a blade banner out from the wall. Its glyphs read on both faces.
+    for y in (.55, 2.95):
+        rod(p, (0, y + .55, 0), (0, y + .55, 1.10), .03, 'metal', 4)
+    rod(p, (0, 3.60, .10), (0, 3.60, 1.05), .05, 'secondary', 4)
+    outline = [V(0, 3.50, .30), V(0, 3.50, 1.10), V(0, .60, 1.10), V(0, 0, .90), V(0, .60, .70), V(0, 0, .50),
+               V(0, .60, .30)]
+    # The swallowtail is concave, so build it from convex pieces.
+    for poly in ((outline[0], outline[1], outline[2], outline[6]), (outline[2], outline[3], outline[4]),
+                 (outline[4], outline[5], outline[6]), (outline[2], outline[4], outline[6])):
+        for side in (-1, 1):
+            ids = [p.vert(q + X * (side * .03)) for q in (poly if side > 0 else poly[::-1])]
+            p.face(ids, 'hair', toward=V(side, 0, 0))
+    box(p, (0, 2.05, .30), (.06, 2.90, .03), 'eye', ao=.2)
+    box(p, (0, 2.05, 1.10), (.06, 2.90, .03), 'eye', ao=.2)
+    box(p, (0, 3.50, .70), (.06, .04, .80), 'eye', ao=.2)
+    for side in (-1, 1):
+        x = side * .035
+        disc(p, (x, 3.0, .70), (side, 0, 0), .26, .005, 'accent', 8, ao=.2)
+        disc(p, (x + side * .005, 3.0, .70), (side, 0, 0), .12, .005, 'skin', 6, ao=.2)
+        for i, (y, w, dz) in enumerate(((2.45, .50, 0), (2.10, .30, -.08), (1.80, .50, 0), (1.45, .22, .10),
+                                        (1.15, .44, 0))):
+            side_mark(p, x, y, .70 + dz, w, .14 if i % 2 == 0 else .20, 'eye' if i % 2 == 0 else 'accent', side,
+                      ao=.2)
+
+
+@asset('canyon_neon_canopy', 'Holo Strip Canopy')
+def neon_canopy(p):
+    W, rail = 4.0, .98
+    box(p, (0, rail, .05), (W, .14, .10), 'metal')
+    # Arms tilt the canopy down and out from the wall.
+    tip_y, tip_z = rail - .42, 1.40
+    for x in (-1.90, 0, 1.90):
+        rod(p, (x, rail, .10), (x, tip_y, tip_z), .03, 'metal', 4)
+        rod(p, (x, rail + .55, .02), (x, tip_y + .04, tip_z - .10), .015, 'metal', 4)
+    box(p, (0, tip_y, tip_z), (W, .06, .08), 'eye', ao=.2)
+    # Striped panels alternate two lit colours.
+    n = 6
+    for i in range(n):
+        x0, x1 = -W / 2 + W * i / n + .02, -W / 2 + W * (i + 1) / n - .02
+        role = 'accent' if i % 2 else 'hair'
+        p.loft([[V(x0, rail + .02, .12), V(x1, rail + .02, .12)], [V(x0, tip_y + .03, tip_z), V(x1, tip_y + .03, tip_z)]],
+               role, closed=False, two_sided=True, thickness=.006)
+    # A fringe of light bars hangs from the front edge.
+    for i in range(7):
+        x = -1.80 + .60 * i
+        box(p, (x, tip_y - .30, tip_z), (.05, .52, .05), 'skin' if i % 2 else 'eye', ao=.2)
+
+
+@asset('canyon_steam_vent', 'Street Steam Vent')
+def steam_vent(p):
+    box(p, (0, .04, 0), (1.10, .08, .80), 'secondary')
+    for x in (-.36, -.18, 0, .18, .36):
+        box(p, (x, .085, 0), (.08, .01, .70), 'metal')
+    # A short stack with a cowl stands at one end. Steam rises from the grate.
+    spindle(p, .70, -.10, [(.16, 0), (.16, .90), (.24, .96), (.24, 1.06), (.10, 1.12)], 'metal', 6)
+    spindle(p, .70, -.10, [(.17, .40), (.17, .48)], 'accent', 6)
+    # Thin steam wisps twist up from the grate.
+    for (x, z, y, r) in ((0, 0, .40, .20), (.10, -.05, .85, .26), (-.06, .04, 1.35, .30), (.12, 0, 1.85, .22)):
+        p.lathe([(r * .30, y - r * .40), (r, y - r * .05), (r * .60, y + r * .35), (r * .10, y + r * .50)], 7, 'skin',
+                center=(x, 0, z), scale_z=.55, cap_start=True, cap_end=True)
+
+
+@asset('canyon_wall_conduit', 'Pipe and Conduit Wall Run')
+def wall_conduit(p):
+    # Brackets hold two long pipes. Conduits drop to boxes, a meter, and a fan unit.
+    for x in (-1.80, -.60, .60, 1.80):
+        box(p, (x, 2.55, .12), (.08, .40, .24), 'secondary')
+    p.tube([V(-2.0, 2.68, .16), V(2.0, 2.68, .16)], [.09, .09], 6, 'metal', cap_start=True, cap_end=True)
+    p.tube([V(-2.0, 2.42, .12), V(1.20, 2.42, .12), V(1.50, 2.12, .12), V(1.50, .20, .12)], [.06] * 4, 5, 'primary',
+           up=Z, cap_start=True, cap_end=True)
+    box(p, (1.50, .20, .12), (.22, .14, .22), 'metal')
+    for x in (-1.40, -1.30):
+        rod(p, (x, 2.42, .05), (x, .90, .05), .025, 'metal', 4)
+    box(p, (-1.35, .80, .09), (.46, .56, .18), 'secondary')
+    front(p, -1.35, .88, .181, .30, .14, 'eye', ao=.2)
+    front(p, -1.35, .66, .181, .12, .12, 'accent', ao=.2)
+    box(p, (-.30, 1.55, .08), (.40, .50, .16), 'metal')
+    front(p, -.30, 1.62, .161, .22, .10, 'accent', ao=.2)
+    rod(p, (-.30, 1.80, .06), (-.30, 2.42, .06), .02, 'metal', 4)
+    box(p, (.55, .95, .20), (.90, .70, .40), 'metal')
+    disc(p, (.40, .95, .40), (0, 0, 1), .26, .01, 'secondary', 8)
+    for x in (.84, .92):
+        front(p, x, .95, .401, .04, .54, 'secondary')
+    p.tube([V(-.80, 2.42, .14), V(-.62, 1.90, .26), V(-.20, 1.80, .26), V(0, 2.10, .14)], [.02] * 4, 4, 'hair',
+           up=Z)
+    for x in (-1.90, 1.90):
+        rod(p, (x, 0, .04), (x, 3.10, .04), .03, 'secondary', 4)
+
+
+@asset('canyon_ac_cluster', 'Wall Air Conditioner Cluster')
+def ac_cluster(p):
+    # Three units sit on a wall frame. Their drip pipes run down to the base.
+    box(p, (0, 1.30, .02), (1.90, .06, .04), 'metal')
+    box(p, (0, .40, .02), (1.90, .06, .04), 'metal')
+    for x in (-.88, .88):
+        box(p, (x, .90, .02), (.06, 1.80, .04), 'metal')
+    for x, y in ((-.45, .72), (.48, .72), (0, 1.56)):
+        box(p, (x, y, .26), (.80, .56, .44), 'metal')
+        disc(p, (x - .12, y, .48), (0, 0, 1), .19, .01, 'secondary', 8)
+        front(p, x + .26, y, .481, .16, .40, 'secondary')
+        front(p, x + .26, y + .23, .482, .06, .04, 'eye', ao=.25)
+    for x in (-.70, .70):
+        rod(p, (x, .44, .10), (x, 0, .10), .015, 'hair', 4)
+
+
+@asset('canyon_bollards', 'Lit Bollard Row')
+def bollards(p):
+    for x in (-1.2, 0, 1.2):
+        spindle(p, x, 0, [(.14, 0), (.12, .10), (.11, .78), (.13, .84), (.06, .92)], 'secondary', 6)
+        spindle(p, x, 0, [(.121, .58), (.121, .68)], 'eye', 6)
+    for x in (-.6, .6):
+        p.tube([V(x - .58, .66, 0), V(x, .46, 0), V(x + .58, .66, 0)], [.012] * 3, 3, 'metal', up=Z)
+
+
+@asset('canyon_litter_drift', 'Kerb Litter Drift')
+def litter(p):
+    # Two bin bags, a broken crate, flattened cardboard, cans, cups, and wet flyers.
+    for x, z, r, h in ((-.62, .05, .30, .50), (-.25, -.15, .26, .40)):
+        spindle(p, x, z, [(r * .60, 0), (r, h * .30), (r * .90, h * .70), (r * .30, h * .92), (.04, h)], 'hair', 6)
+        spindle(p, x, z, [(.05, h), (.02, h + .08)], 'secondary', 4)
+    box(p, (.30, .16, -.10), (.50, .32, .40), 'skin', right=V(cos(.3), 0, sin(.3)))
+    box(p, (.30, .33, -.10), (.46, .02, .36), 'primary', right=V(cos(.3), 0, sin(.3)))
+    box(p, (.55, .015, .32), (.70, .03, .46), 'primary', right=V(cos(-.4), 0, sin(-.4)))
+    for x, z, role in ((.05, .35, 'accent'), (.85, -.05, 'eye'), (-.95, -.25, 'accent')):
+        p.tube([V(x, .035, z), V(x + .10, .035, z + .06)], [.035, .035], 5, role, cap_start=True, cap_end=True)
+    for x, z in ((-.05, -.40), (.95, .30)):
+        spindle(p, x, z, [(.035, 0), (.05, .12), (.052, .13)], 'skin', 5)
+    for x, z, a, role in ((-.40, .40, .4, 'skin'), (.15, .10, -.6, 'accent'), (.70, -.45, 1.0, 'eye')):
+        r, f = V(cos(a), 0, sin(a)) * .12, V(-sin(a), 0, cos(a)) * .16
+        c = V(x, .004, z)
+        flat(p, [c - r - f, c + r - f, c + r + f, c - r + f], role, .1)
+
+
+# ---- Vendor cart and logo signs -------------------------------------------------------
+
+@asset('canyon_noodle_cart', 'Hover Noodle Cart')
+def noodle_cart(p):
+    # Two hover pods lift the cart. The counter faces +Z.
+    for x in (-.85, .85):
+        spindle(p, x, 0, [(.22, 0), (.30, .08), (.26, .18)], 'eye', 6)
+        spindle(p, x, 0, [(.30, .18), (.30, .26)], 'metal', 6)
+    box(p, (0, .32, 0), (2.50, .12, 1.10), 'secondary')
+    box(p, (0, .84, -.08), (2.40, .92, .90), 'primary')
+    for x in (-.80, 0, .80):
+        front(p, x, .82, .371, .66, .70, 'hair')
+    front(p, 0, .50, .372, 2.20, .06, 'eye', ao=.2)
+    # A wide wooden counter overhangs the front for customers.
+    box(p, (0, 1.33, .12), (2.60, .06, 1.10), 'skin')
+    box(p, (0, 1.20, .62), (2.60, .20, .06), 'skin')
+    # A pot, a lidded steamer, and bowls on the counter.
+    spindle(p, -.70, -.15, [(.22, 1.36), (.26, 1.72)], 'metal', 6)
+    spindle(p, .10, -.15, [(.20, 1.36), (.20, 1.66), (.06, 1.74)], 'skin', 6)
+    for x in (.60, .85):
+        spindle(p, x, .40, [(.05, 1.36), (.11, 1.44), (.12, 1.46)], 'accent', 6)
+    for (x, y, z, r) in ((-.70, 1.95, -.15, .14), (-.62, 2.20, -.12, .11)):
+        spindle(p, x, z, [(r * .5, y - r * .5), (r, y), (r * .4, y + r * .5)], 'skin', 5)
+    # Four posts carry a striped awning that slopes to the front.
+    for x in (-1.20, 1.20):
+        for z, h in ((-.50, 2.70), (.60, 2.40)):
+            rod(p, (x, 1.36, z), (x, h, z), .025, 'metal', 4)
+    n = 6
+    for i in range(n):
+        x0, x1 = -1.40 + 2.80 * i / n, -1.40 + 2.80 * (i + 1) / n
+        p.loft([[V(x0, 2.72, -.62), V(x1, 2.72, -.62)], [V(x0, 2.36, .86), V(x1, 2.36, .86)]],
+               'accent' if i % 2 else 'eye', closed=False, two_sided=True, thickness=.006)
+    # Short noren cloths hang from the awning edge.
+    for x in (-.94, 0, .94):
+        p.loft([[V(x - .42, 2.36, .86), V(x + .42, 2.36, .86)], [V(x - .42, 2.0, .86), V(x + .42, 2.0, .86)]],
+               'primary', closed=False, two_sided=True, thickness=.005)
+    # A menu board stands on the roof with a bowl glyph and three lit lines.
+    box(p, (0, 3.12, -.55), (1.80, .76, .08), 'secondary')
+    disc(p, (-.55, 3.12, -.50), (0, 0, 1), .26, .01, 'eye', 8, ao=.2)
+    front(p, -.55, 3.06, -.489, .40, .10, 'secondary')
+    for x in (-.62, -.48):
+        rod(p, (x, 3.18, -.48), (x + .20, 3.42, -.48), .012, 'secondary', 3)
+    for y, w in ((3.30, .80), (3.12, .60), (2.94, .70)):
+        front(p, .40, y, -.509, w, .08, 'skin', ao=.2)
+    for x in (-.80, .80):
+        rod(p, (x, 2.72, -.55), (x, 2.80, -.55), .03, 'metal', 4)
+    # Two paper lanterns hang at the front corners.
+    for x in (-1.30, 1.30):
+        rod(p, (x, 2.40, .84), (x, 2.20, .84), .008, 'metal', 3)
+        spindle(p, x, .84, [(.05, 2.20), (.15, 2.0), (.05, 1.80)], 'eye', 6)
+    # Two stools wait at the counter.
+    for x in (-.60, .60):
+        rod(p, (x, 0, 1.10), (x, .70, 1.10), .035, 'metal', 4)
+        spindle(p, x, 1.10, [(.18, .70), (.18, .76)], 'skin', 6)
+
+
+@asset('canyon_logo_eye', 'Watching Eye Roof Sign')
+def logo_eye(p):
+    # A truss frame lifts a round sign. The eye logo reads at street distance.
+    for x in (-1.2, 1.2):
+        for z in (-.50, .30):
+            box(p, (x, 1.0, z), (.10, 2.0, .10), 'metal')
+        rod(p, (x, .05, -.50), (x, 1.95, .30), .03, 'metal', 4)
+    box(p, (0, 2.0, -.10), (2.80, .10, .90), 'metal')
+    disc(p, (0, 3.70, -.10), (0, 0, 1), 1.70, .16, 'secondary', 14)
+    disc(p, (0, 3.70, .06), (0, 0, 1), 1.56, .01, 'hair', 14)
+    # The eye: an almond lid, a ring iris, a pupil, and three lashes.
+    lid = [V(-1.15, 3.70, .072), V(-.55, 4.18, .072), V(.55, 4.18, .072), V(1.15, 3.70, .072), V(.55, 3.22, .072),
+           V(-.55, 3.22, .072)]
+    p.face([p.vert(q) for q in lid], 'skin', ao=.2, toward=Z)
+    disc(p, (0, 3.70, .072), (0, 0, 1), .44, .01, 'accent', 10, ao=.2)
+    disc(p, (0, 3.70, .082), (0, 0, 1), .20, .01, 'hair', 8)
+    disc(p, (.12, 3.82, .092), (0, 0, 1), .06, .005, 'skin', 6, ao=.25)
+    for a in (.75, 1.57, 2.39):
+        s = V(cos(a) * .62, 3.70 + sin(a) * .62, .074)
+        e = V(cos(a) * .95, 3.70 + sin(a) * .95, .074)
+        rod(p, s, e, .04, 'eye', 4)
+    # A lit rim ring frames the disc.
+    ring = [V(1.64 * cos(2 * pi * i / 14), 3.70 + 1.64 * sin(2 * pi * i / 14), .08) for i in range(15)]
+    p.tube(ring, [.035] * 15, 3, 'eye', up=Z, ao=.2)
+
+
+@asset('canyon_logo_bolt', 'Charge Bolt Hex Sign')
+def logo_bolt(p):
+    # A hexagon sign hangs from two wall arms. A bolt and a can glyph fill it.
+    for x in (-.60, .60):
+        box(p, (x, 2.62, .30), (.08, .08, .60), 'metal')
+    hexagon = [V(1.10 * cos(pi / 6 + i * pi / 3), 1.40 + 1.10 * sin(pi / 6 + i * pi / 3), .40) for i in range(6)]
+    p.loft([hexagon, [q + Z * .14 for q in hexagon]], 'secondary', cap_start=True, cap_end=True)
+    inner = [V(.98 * cos(pi / 6 + i * pi / 3), 1.40 + .98 * sin(pi / 6 + i * pi / 3), .541) for i in range(6)]
+    p.face([p.vert(q) for q in inner], 'hair', toward=Z)
+    ring = [V(1.04 * cos(pi / 6 + i * pi / 3), 1.40 + 1.04 * sin(pi / 6 + i * pi / 3), .55) for i in range(7)]
+    p.tube(ring, [.03] * 7, 3, 'eye', up=Z, ao=.2)
+    # The bolt is two slanted bars that meet at a step.
+    z = .546
+    for poly in (((-.18, 2.10), (.22, 2.10), (.02, 1.45), (-.38, 1.45)),
+                 ((-.10, 1.52), (.36, 1.52), (.02, .72), (-.06, 1.20))):
+        p.face([p.vert(V(-.30 + x, y, z)) for x, y in poly], 'skin', ao=.25, toward=Z)
+    # A drink can stands beside the bolt.
+    front(p, .55, 1.40, z, .36, .70, 'accent', ao=.2)
+    front(p, .55, 1.78, z + .001, .30, .06, 'metal')
+    front(p, .55, 1.40, z + .001, .36, .10, 'eye', ao=.2)
+    for x in (-.60, .60):
+        rod(p, (x, 2.40, .47), (x, 2.62, .47), .02, 'metal', 3)
+        box(p, (x, 2.30, .47), (.10, .20, .10), 'metal')
+
+
+@asset('canyon_logo_cup', 'Giant Cup Roof Sign')
+def logo_cup(p):
+    # A rooftop frame holds a giant tea cup with a lid, a straw, and a lit band.
+    for x in (-.80, .80):
+        rod(p, (x, 0, -.40), (x, 1.10, -.40), .05, 'metal', 4)
+        rod(p, (x, 0, .40), (x, 1.10, .40), .05, 'metal', 4)
+    box(p, (0, 1.12, 0), (1.90, .10, 1.0), 'metal')
+    p.lathe([(.55, 1.17), (.74, 2.80), (.78, 2.86)], 10, 'skin', cap_start=True, cap_end=True)
+    p.lathe([(.66, 2.00), (.69, 2.34)], 10, 'accent', ao=.2)
+    p.lathe([(.82, 2.86), (.82, 2.96), (.55, 3.06), (.20, 3.10)], 10, 'primary', cap_end=True)
+    rod(p, (.10, 3.0, 0), (.36, 3.90, .10), .06, 'eye', 6)
+    box(p, (0, 2.17, .70), (.50, .16, .02), 'eye', up=Y, ao=.25)
+    for y in (1.40, 1.62):
+        spindle(p, 0, 0, [(.60 + (y - 1.17) * .11, y), (.61 + (y - 1.17) * .11, y + .05)], 'eye', 10)
+
+
+# ---- Towers and backdrops ------------------------------------------------------------
+
+@asset('canyon_tower_setback', 'Setback Spire Tower')
+def tower_setback(p):
+    # A podium with shops, a stepped shaft, a chamfered crown block, and a mast.
+    box(p, (0, 3.0, 0), (8, 6.0, 8), 'primary')
+    for face_x, facing in ((0, 1),):
+        front(p, -1.6, 1.40, 4.001, 4.0, 1.90, 'hair')
+        front(p, -1.6, 1.55, 4.002, 3.4, 1.10, 'eye', ao=.15)
+        front(p, 2.4, 1.20, 4.001, 1.6, 2.30, 'secondary')
+    side_mark(p, 4.001, 1.40, -1.0, 4.4, 1.90, 'hair', 1)
+    side_mark(p, 4.002, 1.50, -1.0, 3.8, 1.0, 'skin', 1, ao=.15)
+    outline_band(p, [(-4, -4), (4, -4), (4, 4), (-4, 4)], 2.60, .40, .10, 'secondary')
+    outline_band(p, [(-4, -4), (4, -4), (4, 4), (-4, 4)], 6.0, .30, .05, 'secondary')
+    window_grid(p, (0, 0, 4.001), X, 7.6, 3.0, 5.8, 1, 4, lit=((0, 1), (0, 3)))
+    # The shaft steps back to a cantilevered bay on its east side.
+    box(p, (-.5, 11.0, -.5), (7.0, 10.0, 7.0), 'primary')
+    window_grid(p, (-.5, 0, 3.001), X, 6.6, 6.6, 15.6, 4, 4, lit=((0, 1), (1, 3), (2, 0), (3, 2)))
+    window_grid(p, (3.001, 0, -.5), -Z, 6.6, 6.6, 15.6, 4, 3, lit=((1, 1), (3, 0)))
+    box(p, (3.5, 12.4, 1.0), (1.0, 3.6, 3.0), 'secondary')
+    quad(p, (4.001, 12.4, 1.0), (0, 0, -1), Y, 2.60, 2.80, 'hair')
+    quad(p, (4.002, 13.0, 1.0), (0, 0, -1), Y, 2.0, .30, 'eye', ao=.2)
+    for y in (10.6, 14.2):
+        rod(p, (3.0, y - 1.2, -.2), (4.0, y, -.2), .08, 'metal', 4)
+    # A chamfered crown with lit edge bands.
+    crown = [(-3.0, -3.5), (2.0, -3.5), (3.0, -2.5), (3.0, 1.5), (2.0, 2.5), (-3.0, 2.5)]
+    prism_mass(p, crown, 16.0, 22.0, 'secondary')
+    for y in (17.9, 19.9):
+        outline_band(p, crown, y, .12, .04, 'eye', .2)
+    face_strip(p, (2.0, 2.5), (3.0, 1.5), 16.4, 21.6, .02, 'hair')
+    face_strip(p, (-3.0, 2.5), (2.0, 2.5), 18.2, 19.6, .02, 'hair')
+    # Roof plant, a vertical sign, and an antenna mast.
+    box(p, (-1.0, 22.5, -1.0), (2.4, 1.0, 2.0), 'metal')
+    box(p, (-3.30, 18.0, 0), (.20, 5.0, 1.10), 'secondary')
+    for k, y in enumerate((16.6, 17.6, 18.6, 19.6)):
+        quad(p, (-3.401, y, 0), (0, 0, 1), Y, .70, .60, 'accent' if k % 2 else 'eye', ao=.2)
+    rod(p, (1.5, 22.0, -2.0), (1.5, 26.5, -2.0), .06, 'metal', 4)
+    box(p, (1.5, 26.6, -2.0), (.20, .20, .20), 'accent', ao=.2)
+
+
+@asset('canyon_tower_angled', 'Sawtooth Bay Tower')
+def tower_angled(p):
+    outline = [(-4, -4), (4, -4), (4, 1.6), (1.6, 4), (-4, 4)]
+    prism_mass(p, outline, 0, 18.0, 'primary')
+    for y in (5.6, 11.2, 16.8):
+        outline_band(p, outline, y - .10, .20, .08, 'secondary')
+    # Ground shops on both street faces and the cut corner entry.
+    front(p, -1.6, 1.40, 4.001, 4.2, 1.90, 'hair')
+    front(p, -1.6, 1.30, 4.002, 3.6, .70, 'eye', ao=.15)
+    side_mark(p, 4.001, 1.40, -1.4, 4.4, 1.90, 'hair', 1)
+    side_mark(p, 4.002, 1.60, -1.4, 3.6, .80, 'skin', 1, ao=.15)
+    face_strip(p, (4, 1.6), (1.6, 4), .20, 2.60, .02, 'accent', .1)
+    # Sawtooth bay windows step out of the +Z face on each storey.
+    for k in range(4):
+        y0 = 3.0 + k * 3.0
+        for x0 in (-3.8, -2.2, -.6):
+            tri = [V(x0, y0, 4.0), V(x0 + 1.5, y0, 4.0), V(x0, y0, 4.70)]
+            rings = [tri, [q + Y * 2.2 for q in tri]]
+            p.loft(rings, 'hair', cap_start=True, cap_end=True)
+            box(p, (x0 + .30, y0 + 2.26, 4.24), (.70, .12, .60), 'secondary')
+            if (k + int(x0)) % 2:
+                quad(p, (x0 + .02, y0 + 1.1, 4.35), (0, 0, -1), Y, .60, 1.40, 'eye', ao=.15)
+    # The east face has lit window ribbons and stacked balconies.
+    window_grid(p, (4.001, 0, -1.2), -Z, 5.2, 3.0, 15.6, 4, 3, lit=((0, 2), (2, 0), (3, 1)))
+    for k in range(3):
+        y = 4.4 + k * 3.4
+        box(p, (4.45, y, -1.2), (.90, .14, 2.20), 'secondary')
+        box(p, (4.86, y + .50, -1.2), (.06, .90, 2.20), 'hair')
+    # A hammerhead crown cantilevers past both sides.
+    box(p, (0, 20.0, -.4), (10.0, 4.0, 6.0), 'secondary')
+    front(p, 0, 20.0, 2.601, 9.2, .90, 'hair')
+    for x, role in ((-3.2, 'eye'), (-1.0, 'accent'), (2.2, 'eye')):
+        front(p, x, 20.0, 2.602, 1.2, .56, role, ao=.2)
+    for side in (-1, 1):
+        rod(p, (side * 3.6, 15.4, 0), (side * 4.9, 18.0, 0), .12, 'metal', 4)
+        quad(p, (side * 5.001, 20.0, -.4), (0, 0, -side), Y, 5.2, .20, 'eye', ao=.2)
+    box(p, (0, 22.3, -.4), (3.0, .6, 2.0), 'metal')
+    rod(p, (-1.0, 22.6, -.4), (-1.0, 25.2, -.4), .05, 'metal', 4)
+
+
+@asset('canyon_backdrop_block', 'Fire Escape Backdrop Block')
+def backdrop_block(p):
+    H = 12.0
+    box(p, (0, H / 2, 0), (8, H, 2), 'primary')
+    box(p, (0, H + .15, 0), (8.2, .30, 2.2), 'secondary')
+    # Shops at the street, then four storeys of windows.
+    for x, role in ((-2.4, 'eye'), (2.0, 'skin')):
+        front(p, x, 1.30, 1.001, 2.8, 1.70, 'hair')
+        front(p, x, 1.35, 1.002, 2.2, .90, role, ao=.15)
+        box(p, (x, 2.45, 1.10), (3.0, .32, .20), 'secondary')
+        front(p, x, 2.45, 1.201, 2.0, .16, 'accent' if x < 0 else 'eye', ao=.2)
+    window_grid(p, (0, 0, 1.001), X, 7.6, 3.2, 11.6, 4, 5, lit=((0, 1), (1, 3), (2, 0), (3, 2), (3, 4)))
+    # A zigzag fire escape and two air conditioners.
+    for k in range(3):
+        y = 4.2 + k * 2.4
+        box(p, (2.4, y, 1.40), (2.0, .08, .80), 'metal')
+        box(p, (2.4, y + .50, 1.78), (2.0, .04, .04), 'metal')
+        sx = 1 if k % 2 else -1
+        rod(p, (2.4 - sx * .8, y + .05, 1.30), (2.4 + sx * .8, y + 2.35, 1.30), .04, 'metal', 4)
+    for x in (2.4 - .98, 2.4 + .98):
+        rod(p, (x, 3.6, 1.78), (x, 9.4, 1.78), .025, 'metal', 4)
+    ac_unit(p, -2.6, 5.8, 1.0)
+    ac_unit(p, -1.2, 8.4, 1.0)
+    box(p, (-3.95, 7.0, 1.30), (.10, 4.0, .60), 'secondary')
+    for k, y in enumerate((5.6, 6.6, 7.6, 8.6)):
+        side_mark(p, -3.899, y, 1.30, .40, .60, 'accent' if k % 2 else 'eye', 1, ao=.2)
+    box(p, (1.6, H + .80, -.2), (2.0, 1.0, 1.2), 'metal')
+
+
+@asset('canyon_storefront_angled', 'Angled Bay Storefront')
+def storefront_angled(p):
+    # A two-storey front with a canted display bay and a folded canopy. Its back is at Z = -0.75.
+    box(p, (0, 2.80, -.55), (4, 5.60, .40), 'primary')
+    bay = [(-1.70, -.35), (1.20, -.35), (.80, .45), (-1.30, .45)]
+    prism_mass(p, bay, 0, .45, 'secondary')
+    rings = [[V(x, y, z) for x, z in bay] for y in (.45, 2.25)]
+    p.loft(rings, 'hair', cap_end=False)
+    # Two lit shelves and a row of goods show through the display glass.
+    for y in (.95, 1.55):
+        face_strip(p, (.80, .45), (-1.30, .45), y, y + .05, .01, 'eye', .2)
+    for i, x in enumerate((-1.0, -.62, -.24, .14, .52)):
+        front(p, x, 1.18, .461, .24, .30, ('skin', 'accent', 'skin', 'metal', 'accent')[i], ao=.1)
+        front(p, x + .1, 1.72, .461, .18, .20, ('accent', 'metal', 'skin', 'accent', 'skin')[i], ao=.1)
+    prism_mass(p, [(-1.80, -.35), (1.30, -.35), (.90, .55), (-1.40, .55)], 2.25, 2.45, 'secondary')
+    face_strip(p, (.90, .55), (-1.40, .55), 2.28, 2.42, .01, 'accent', .2)
+    front(p, 1.60, 1.10, -.349, .70, 2.20, 'secondary')
+    front(p, 1.60, 2.30, -.348, .60, .06, 'eye', ao=.2)
+    # A folded canopy angles out over the door.
+    p.loft([[V(1.10, 2.70, -.35), V(2.0, 2.70, -.35)], [V(1.10, 2.40, .70), V(2.0, 2.40, .70)]], 'accent',
+           closed=False, two_sided=True, thickness=.01)
+    # The upper storey has a canted oriel and a vertical sign.
+    oriel = [(-1.40, -.35), (.60, -.35), (.30, .30), (-1.10, .30)]
+    prism_mass(p, oriel, 3.10, 5.0, 'secondary')
+    face_strip(p, (.30, .30), (-1.10, .30), 3.40, 4.70, .01, 'hair')
+    face_strip(p, (.60, -.35), (.30, .30), 3.40, 4.70, .01, 'hair')
+    face_strip(p, (-1.10, .30), (-1.40, -.35), 3.40, 4.70, .01, 'hair')
+    front(p, -.40, 4.05, .311, .70, .70, 'skin', ao=.15)
+    box(p, (1.55, 4.20, -.05), (.12, 2.0, .60), 'secondary')
+    for k, y in enumerate((4.80, 4.20, 3.60)):
+        for s in (-1, 1):
+            side_mark(p, 1.55 + s * .061, y, -.05, .40, .40, 'eye' if k % 2 else 'accent', s, ao=.2)
+    box(p, (0, 5.70, -.55), (4.04, .20, .44), 'secondary')
+
+
+# ---- Atrium furniture ------------------------------------------------------------------
+
+@asset('canyon_lobby_escalator', 'Lobby Escalator')
+def lobby_escalator(p):
+    rise, run, w = 3.0, 4.0, 1.10
+    z0, z1 = run / 2, -run / 2
+    # Landing plates at each end and a sloped truss between them.
+    box(p, (0, .04, z0 + .25), (w + .30, .08, .50), 'metal')
+    box(p, (0, rise - .06, z1 - .30), (w + .30, .12, .60), 'metal')
+    truss = [[V(x, 0, z0), V(x, rise - .45, z1), V(x, rise, z1), V(x, .45, z0)] for x in (-w / 2 - .15, w / 2 + .15)]
+    p.loft(truss, 'secondary', cap_start=True, cap_end=True)
+    slope = V(0, rise, z1 - z0).normalized()
+    normal = slope.cross(X)
+    if normal.y < 0:
+        normal = -normal
+
+    def on(t, x, lift=0.0):
+        return V(x, .45 + (rise - .45) * t, z0 + (z1 - z0) * t) + normal * lift
+
+    # Tread stripes run up the slope.
+    for i in range(8):
+        t0, t1 = .04 + i * .12, .04 + i * .12 + .05
+        a, b, c, d = on(t0, -w / 2, .005), on(t0, w / 2, .005), on(t1, w / 2, .005), on(t1, -w / 2, .005)
+        p.face([p.vert(a), p.vert(b), p.vert(c), p.vert(d)], 'skin', ao=.1, toward=normal)
+    # Glass balustrades with lit handrails.
+    for side in (-1, 1):
+        x = side * (w / 2 + .10)
+        pane = [on(0, x, .10), on(1, x, .10), on(1, x, 1.0), on(0, x, 1.0)]
+        for s in (-1, 1):
+            p.face([p.vert(q + X * (s * .015)) for q in pane], 'hair', toward=X * s)
+        p.tube([on(-.08, x, .85), on(0, x, 1.02), on(1, x, 1.02), on(1.08, x, .85)], [.04] * 4, 4, 'eye', ao=.2)
+
+
+@asset('canyon_lobby_kiosk', 'Lobby Info Kiosk')
+def lobby_kiosk(p):
+    spindle(p, 0, 0, [(.45, 0), (.45, .08), (.18, .14), (.14, .90)], 'secondary', 8)
+    box(p, (0, 1.02, .05), (.70, .10, .50), 'primary', up=V(0, 1, .5).normalized())
+    box(p, (0, 1.08, .08), (.58, .02, .38), 'eye', up=V(0, 1, .5).normalized(), ao=.2)
+    # A tall ad screen stands behind the touch desk.
+    box(p, (0, 1.60, -.30), (.90, 2.10, .12), 'primary')
+    front(p, 0, 1.70, -.239, .76, 1.70, 'hair')
+    disc(p, (0, 2.05, -.238), (0, 0, 1), .26, .005, 'accent', 8, ao=.2)
+    for y, w in ((1.55, .56), (1.38, .40), (1.21, .50)):
+        front(p, 0, y, -.236, w, .08, 'eye', ao=.2)
+    box(p, (0, 2.70, -.30), (.96, .06, .16), 'eye', ao=.2)
+    # A small holo emitter on top.
+    spindle(p, 0, -.30, [(.10, 2.73), (.06, 2.80)], 'metal', 6)
+    spindle(p, 0, -.30, [(.02, 2.80), (.18, 3.20), (.02, 3.40)], 'eye', 6)
+
+
+@asset('canyon_lobby_seating', 'Ring Bench Planter')
+def lobby_seating(p):
+    n = 10
+    spindle(p, 0, 0, [(1.30, 0), (1.30, .42), (1.10, .46)], 'secondary', n)
+    spindle(p, 0, 0, [(1.31, .08), (1.31, .12)], 'eye', n)
+    spindle(p, 0, 0, [(1.40, .42), (1.40, .48), (.86, .48)], 'skin', n)
+    spindle(p, 0, 0, [(.80, .48), (.80, .80), (.72, .80)], 'primary', n)
+    # A slim tree with two lit canopy tiers.
+    p.tube([V(0, .78, 0), V(.10, 1.80, .05), V(-.06, 2.70, 0)], [.10, .07, .05], 5, 'metal', up=Z)
+    for y, r in ((2.10, .80), (2.70, .60)):
+        spindle(p, 0, 0, [(.10, y - .10), (r, y + .05), (r * .7, y + .20), (.06, y + .28)], 'accent', 7)
+
+
+@asset('canyon_lobby_screens', 'Hanging Screen Cluster')
+def lobby_screens(p):
+    # Four screens hang from a ring on two rods. Each screen shows a lit layout on both faces.
+    top = 1.35
+    spindle(p, 0, 0, [(.90, top - .12), (.90, top - .04)], 'metal', 8)
+    for x in (-.50, .50):
+        rod(p, (x, top - .08, 0), (x, top + .10, 0), .02, 'metal', 3)
+    for k in range(4):
+        a = k * pi / 2 + pi / 4
+        c = V(.70 * cos(a), top - 1.0, .70 * sin(a))
+        n = V(cos(a), 0, sin(a))
+        r = Y.cross(n).normalized()
+        box(p, c, (1.10, .70, .06), 'primary', right=r)
+        for s in (-1, 1):
+            nn = n * s
+            rr = r * s
+            quad(p, c + nn * .031, rr, Y, .96, .56, 'hair')
+            quad(p, c + nn * .032 + Y * .12 - rr * .15, rr, Y, .50, .12, 'eye' if k % 2 else 'accent', ao=.2)
+            quad(p, c + nn * .032 - Y * .10 + rr * .22, rr, Y, .30, .22, 'skin', ao=.15)
+        rod(p, c + Y * .35, V(c.x * .9, top - .10, c.z * .9), .008, 'metal', 3)
+
+
+# ---- Interior wall dressing ----------------------------------------------------------
+
+@asset('canyon_clinic_wall', 'Clinic Headwall Unit')
+def clinic_wall(p):
+    # A wall rail carries gas outlets, a monitor, gloves, and a sharps bin. A basin sits at one end.
+    box(p, (0, 1.10, .02), (2.0, 2.20, .04), 'skin')
+    box(p, (0, 1.35, .08), (1.90, .22, .12), 'primary')
+    for x, role in ((-.70, 'eye'), (-.52, 'accent'), (-.34, 'eye')):
+        box(p, (x, 1.35, .15), (.10, .12, .04), role, ao=.2)
+    box(p, (.05, 1.95, .10), (.62, .40, .10), 'secondary')
+    front(p, .05, 1.95, .151, .52, .30, 'eye', ao=.2)
+    for i, y in enumerate((1.94, 1.88, 2.02)):
+        front(p, -.05 + i * .10, y, .152, .08, .03, 'accent', ao=.2)
+    for i, x in enumerate((.58, .78, .98)):
+        box(p, (x - .12, 1.78, .08), (.16, .24, .08), 'primary')
+        front(p, x - .12, 1.82, .121, .12, .06, ('accent', 'eye', 'skin')[i])
+    box(p, (-.72, .98, .10), (.24, .30, .14), 'accent')
+    box(p, (-.72, 1.15, .10), (.20, .04, .10), 'secondary')
+    box(p, (.62, .78, .20), (.60, .14, .36), 'primary')
+    box(p, (.62, .80, .22), (.48, .04, .26), 'secondary')
+    rod(p, (.62, .85, .06), (.62, 1.0, .06), .015, 'metal', 3)
+    rod(p, (.62, 1.0, .06), (.62, 1.0, .18), .012, 'metal', 3)
+    box(p, (.62, .36, .10), (.20, .70, .16), 'metal')
+    front(p, -.25, .90, .041, .40, .56, 'hair')
+    for y in (1.04, .92, .80):
+        front(p, -.25, y, .042, .30, .04, 'skin')
+    box(p, (0, .14, .04), (2.0, .14, .08), 'secondary')
+
+
+@asset('canyon_workshop_wall', 'Workshop Pegboard Wall')
+def workshop_wall(p):
+    # A pegboard of tools above a parts shelf, a fuse box, and a hose reel.
+    box(p, (0, 1.40, .02), (2.40, 1.40, .04), 'skin')
+    for x in (-.95, -.75, -.55):
+        box(p, (x, 1.40, .07), (.05, .52, .04), 'metal')
+        box(p, (x, 1.70, .07), (.14, .08, .04), 'metal')
+    for x, h in ((-.20, .46), (.0, .36), (.18, .52)):
+        box(p, (x, 1.40, .06), (.06, h, .03), 'accent')
+        box(p, (x, 1.40 + h / 2 + .04, .06), (.12, .08, .03), 'metal')
+    p.tube([V(.55 + .22 * cos(2 * pi * i / 8), 1.45 + .22 * sin(2 * pi * i / 8), .08) for i in range(9)], [.03] * 9,
+           4, 'primary', up=Z)
+    box(p, (.90, 1.10, .06), (.30, .30, .02), 'eye', ao=.2)
+    # A parts shelf with bins.
+    box(p, (0, .62, .18), (2.40, .05, .36), 'metal')
+    for x in (-1.16, 1.16):
+        box(p, (x, .31, .18), (.05, .62, .36), 'metal')
+    for i, x in enumerate((-.90, -.54, -.18, .18, .54, .90)):
+        box(p, (x, .74, .20), (.30, .18, .30), ('accent', 'primary', 'secondary')[i % 3])
+        front(p, x, .74, .351, .14, .06, 'skin')
+    box(p, (-.40, .20, .18), (.80, .40, .30), 'secondary')
+    # A fuse box with a lit lamp and a poster.
+    box(p, (1.45, 1.50, .10), (.40, .60, .16), 'secondary')
+    front(p, 1.45, 1.68, .181, .08, .08, 'eye', ao=.25)
+    front(p, -1.55, 1.50, .041, .50, .70, 'accent', ao=.1)
+    front(p, -1.55, 1.62, .042, .36, .16, 'skin')
+    rod(p, (1.45, 1.80, .06), (1.45, 2.60, .06), .03, 'metal', 4)

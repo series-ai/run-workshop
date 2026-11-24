@@ -147,8 +147,13 @@ def wall_plain(p):
 def wall_door(p):
     wall(p, [('wall', -2, .70, 0), DOOR, ('wall', 1.70, 2, 0)])
     conduit(p, -1.30)
+    # A door panel with a small lit screen sits on each face. A conduit feeds it from the ceiling.
     for z in (-1, 1):
-        box(p, (.45, 1.50, z * (WALL_T / 2 + .015)), (.16, .12, .03), 'eye')
+        face = z * (WALL_T / 2 + .012)
+        box(p, (.45, 1.42, face), (.20, .30, .024), 'metal')
+        quad(p, (z * .45, 1.48, z * (WALL_T / 2 + .0245)), (z, 0, 0), Y, .12, .08, 'eye')
+        quad(p, (z * .45, 1.34, z * (WALL_T / 2 + .0245)), (z, 0, 0), Y, .05, .05, 'accent')
+        box(p, (.45, 2.18, z * (WALL_T / 2 + .015)), (.04, 1.22, .03), 'secondary')
         box(p, (1.86, 1.20, z * (WALL_T / 2 + .015)), (.10, .16, .03), 'accent')
 
 
@@ -273,21 +278,51 @@ def bottle_row(p, x0, x1, y, z, count, height, radius, roles):
                 roles[i % len(roles)], center=(x, 0, z), cap_start=False, cap_end=True)
 
 
+def cereal_row(p, x0, y, z, facing, items):
+    """Stand a row of printed boxes on a shelf. Each item is (width, height, depth, body, band)."""
+    f = facing
+    x = x0
+    for w, h, d, body, band in items:
+        cx = x + w / 2
+        zf = z + f * d / 2
+        quad(p, (cx, y + h / 2, zf), (f, 0, 0), Y, w - .012, h, body)
+        quad(p, (cx, y + h, z), (f, 0, 0), (0, 0, -f), w - .012, d, body, ao=.06)
+        for sx in (-1, 1):
+            quad(p, (cx + sx * (w / 2 - .006), y + h / 2, z), (0, 0, -f * sx), Y, d, h, body, ao=-.08)
+        quad(p, (cx, y + h * .62, zf + f * .002), (f, 0, 0), Y, w * .78, h * .26, band, ao=.1)
+        quad(p, (cx - f * w * .18, y + h * .30, zf + f * .002), (f, 0, 0), Y, w * .26, w * .26, 'eye', ao=.2)
+        x += w
+
+
+def sack_row(p, xs, y, z, facing, roles):
+    for x, role in zip(xs, roles):
+        p.lathe([(.12, y), (.17, y + .08), (.15, y + .26), (.05, y + .33)], 4, role, center=(x, 0, z),
+                scale_z=.62, phase=0, cap_start=False, cap_end=True)
+        quad(p, (x, y + .16, z + facing * .108), (facing, 0, 0), Y, .16, .10, 'accent', ao=.1)
+
+
 @asset('shelf_gondola', 'Grocery Gondola Shelf')
 def gondola(p):
     box(p, (0, .06, 0), (1.80, .12, .74), 'secondary')
     box(p, (0, .84, 0), (1.80, 1.44, .06), 'metal')
     box(p, (0, 1.58, 0), (1.84, .06, .30), 'eye')
+    for side in (-1, 1):
+        quad(p, (0, 1.58, side * .151), (side, 0, 0), Y, 1.40, .04, 'accent', ao=.2)
     for y in (.50, .90):
         box(p, (0, y - .02, 0), (1.80, .04, .70), 'metal')
     for side in (-1, 1):
-        # Cases on the base, drink bottles in the middle, and snack packs on top.
-        pack_row(p, -.86, .86, .12, side * .19, .28, (.30, .26, .30, .24), ('primary', 'accent'), facing=side)
-        bottle_row(p, -.84, .84, .50, side * .17, 6, .30, .06, ('hair', 'accent', 'eye'))
-        pack_row(p, -.86, .86, .90, side * .20, .22, (.20, .16, .22, .18, .20, .15, .21),
-                 ('accent', 'skin', 'primary', 'eye'), facing=side, label='hair')
+        # Rice sacks on the base, drink bottles in the middle, and printed boxes on top.
+        sack_row(p, (-.60, 0, .60), .12, side * .19, side, ('skin', 'primary', 'skin'))
+        bottle_row(p, -.84, .84, .50, side * .17, 5, .30, .06, ('hair', 'accent', 'eye'))
+        cereal_row(p, -.75, .90, side * .22, side, (
+            (.22, .32, .09, 'accent', 'skin'), (.18, .26, .08, 'primary', 'eye'), (.26, .30, .10, 'hair', 'accent'),
+            (.20, .22, .08, 'skin', 'primary'), (.24, .34, .09, 'accent', 'eye'), (.22, .28, .10, 'primary', 'skin'),
+            (.18, .24, .08, 'hair', 'eye'),
+        ))
         for y in (.48, .88):
             quad(p, (0, y - .02, side * .351), (side, 0, 0), Y, 1.70, .03, 'eye', ao=.2)
+            for x in (-.60, .10, .70):
+                quad(p, (x, y - .05, side * .353), (side, 0, 0), Y, .10, .05, 'skin', ao=.2)
 
 
 @asset('cooler_bank', 'Glass Door Cooler Bank')

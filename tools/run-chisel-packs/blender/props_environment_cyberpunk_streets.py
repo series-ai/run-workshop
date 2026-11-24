@@ -24,6 +24,8 @@ Put the back against the inner face of a loft back wall.
 
 from math import cos, pi, sin
 
+from mathutils import Matrix
+
 from polykit import V, X, Y, Z
 from props_cyber_district import box, rod, spindle
 from props_environment_cyberpunk import quad, window_grid
@@ -392,15 +394,10 @@ def atrium(p):
     box(p, (0, .55, -1.20), (2.80, .90, .60), 'secondary', corner=.20)
     box(p, (0, 1.03, -1.20), (2.90, .06, .66), 'skin', corner=.22)
     quad(p, (0, .70, -.899), X, Y, 2.30, .10, 'eye', ao=.2)
-    # A bio-lit tree grows in a planter on the east side of the hall.
-    tx, tz = 2.1, .6
-    spindle(p, tx, tz, [(.70, .10), (.74, .55), (.62, .60)], 'primary', 8)
-    p.tube([V(tx, .5, tz), V(tx + .15, 1.6, tz - .05), V(tx - .10, 2.6, tz + .05)], [.12, .09, .06], 5, 'metal', up=Z)
-    for x, y, z, r in ((-.10, 2.9, .05, .70), (.45, 2.4, -.2, .45), (-.5, 2.2, .3, .40)):
-        spindle(p, tx + x, tz + z, [(r * .3, y - r * .45), (r, y - r * .1), (r * .7, y + r * .35), (.04, y + r * .55)],
-                'accent', 6)
-    for x, z in ((.3, .3), (-.4, -.3), (.6, .05)):
-        box(p, (tx + x, 1.80, tz + z), (.08, .14, .08), 'eye', ao=.25)
+    # Side wall panels carry lit seams inside the hall.
+    for x in (-3.81, 3.81):
+        for z in (-1.6, .4):
+            quad(p, (x, 3.0, z), (0, 0, -1) if x < 0 else (0, 0, 1), Y, .06, 5.6, 'eye', ao=.2)
 
 
 # ---- Vehicles -------------------------------------------------------------------------
@@ -446,10 +443,55 @@ def light_bar(p, y, z, width):
 
 @asset('police_cruiser', 'Patrol Hover Cruiser')
 def police(p):
-    roof = cruiser(p, 4.40, 1.90, .48)
-    light_bar(p, roof, -.40, .90)
-    quad(p, (0, .58, 1.80), X, -Z, .80, .40, 'skin', ao=.15)
-    box(p, (0, .32, 2.22), (1.40, .16, .10), 'metal')
+    L, W = 4.40, 1.90
+    # Four hover pods carry the hull. Each pod glows underneath and at its nose.
+    for x in (-.80, .80):
+        for z in (-1.40, 1.40):
+            box(p, (x, .20, z), (.32, .24, .84), 'metal', corner=.06)
+            quad(p, (x, .079, z), X, Z, .24, .70, 'eye', ao=.25)
+            quad(p, (x, .22, z + .421), X, Y, .20, .10, 'eye', ao=.25)
+    box(p, (0, .36, 0), (1.60, .14, 4.10), 'secondary')
+    box(p, (0, .58, 0), (W, .36, L), 'primary', taper=(.94, .96), bevel=.05, corner=.16)
+    box(p, (0, .80, 1.50), (1.66, .10, 1.30), 'primary', up=V(0, 1, .18).normalized())
+    # A glass cabin with a white roof and dark pillars.
+    rings = []
+    for y, w, d, z in ((.76, 1.62, 2.10, -.25), (1.24, 1.26, 1.30, -.40)):
+        rings.append([V(sx * w / 2, y, z + sz * d / 2) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    p.loft(rings, 'hair')
+    box(p, (0, 1.27, -.40), (1.30, .06, 1.34), 'skin')
+    for sx in (-1, 1):
+        rod(p, (sx * .80, .78, .78), (sx * .62, 1.24, .25), .035, 'secondary', 4)
+        rod(p, (sx * .80, .78, -.25), (sx * .63, 1.24, -.40), .035, 'secondary', 4)
+        rod(p, (sx * .80, .78, -1.28), (sx * .62, 1.24, -1.04), .035, 'secondary', 4)
+    # A long light bar with red and blue segments and a white centre lamp.
+    box(p, (0, 1.33, -.30), (1.16, .06, .34), 'metal')
+    for x, role in ((-.43, 'accent'), (-.17, 'accent'), (.17, 'eye'), (.43, 'eye')):
+        box(p, (x, 1.42, -.30), (.24, .12, .28), role, ao=.25)
+    box(p, (0, 1.40, -.30), (.08, .08, .20), 'skin', ao=.25)
+    # Livery: white door panels, a red and a blue stripe, door seams, and a crest.
+    for side in (-1, 1):
+        x = side * (W * .47 + .001)
+        n = (0, 0, -side)
+        quad(p, (x, .62, -.20), n, Y, 2.10, .28, 'skin', ao=.1)
+        quad(p, (x * 1.001, .45, 0), n, Y, 3.80, .05, 'accent', ao=.2)
+        quad(p, (x * 1.001, .40, 0), n, Y, 3.80, .03, 'eye', ao=.2)
+        for z in (.85, -.25, -1.25):
+            quad(p, (x * 1.002, .60, z), n, Y, .025, .34, 'secondary')
+        quad(p, (x * 1.002, .62, .30), n, Y, .26, .20, 'secondary')
+        quad(p, (x * 1.003, .62, .30), n, Y, .14, .10, 'accent', ao=.2)
+        box(p, (side * .99, .36, 0), (.05, .05, 3.40), 'eye', ao=.2)
+    # A push bar, headlights, and a grille at the nose. Tail lights at the back.
+    for x in (-.55, .55):
+        box(p, (x, .55, 2.26), (.08, .40, .10), 'metal')
+        quad(p, (x * 1.25, .64, 2.181), X, Y, .30, .08, 'skin', ao=.25)
+        quad(p, (x * 1.25, .58, -2.191), -X, Y, .34, .10, 'accent', ao=.25)
+    box(p, (0, .66, 2.27), (1.20, .07, .08), 'metal')
+    box(p, (0, .46, 2.27), (1.20, .07, .08), 'metal')
+    quad(p, (0, .52, 2.181), X, Y, .70, .12, 'secondary')
+    quad(p, (0, .60, -2.191), -X, Y, .50, .10, 'eye', ao=.2)
+    # A spotlight and an antenna.
+    box(p, (.70, 1.02, .70), (.10, .10, .16), 'skin', ao=.2)
+    rod(p, (-.40, 1.30, -.95), (-.40, 1.80, -1.05), .01, 'metal', 3)
 
 
 @asset('medic_cruiser', 'Medic Hover Cruiser')
@@ -548,15 +590,19 @@ def holo_menu(p):
 
 @asset('clinic_scanner', 'Clinic Diagnostic Scanner')
 def clinic_scanner(p):
-    # A sliding bed passes through a lit scan ring.
+    # A sliding bed passes through a closed scan ring. Two feet join the ring to its plinth.
     box(p, (0, .30, .10), (.70, .60, 1.80), 'secondary', corner=.10)
     box(p, (0, .66, .18), (.62, .10, 1.60), 'skin')
     box(p, (0, .74, .82), (.46, .08, .26), 'skin')
-    ring_pts = [V(.82 * cos(2 * pi * i / 12), 1.02 + .82 * sin(2 * pi * i / 12), -.40) for i in range(13)]
-    p.tube(ring_pts, [(.20, .18)] * 13, 5, 'primary', up=Z)
-    ring_in = [V(.64 * cos(2 * pi * i / 12), 1.02 + .64 * sin(2 * pi * i / 12), -.27) for i in range(13)]
-    p.tube(ring_in, [.025] * 13, 3, 'eye', up=Z, ao=.25)
-    box(p, (0, .08, -.40), (1.90, .16, .60), 'secondary')
+    cy, cz = 1.08, -.40
+    box(p, (0, .10, cz), (2.10, .20, .70), 'secondary')
+    for x in (-.64, .64):
+        box(p, (x, .32, cz), (.30, .30, .40), 'primary')
+    with p.placed(Matrix.Translation(V(0, cy, cz)) @ Matrix.Rotation(pi / 2, 4, 'X')):
+        p.lathe([(.62, -.18), (.80, -.18), (.83, 0), (.80, .18), (.62, .18), (.62, -.18)], 12, 'primary')
+    ring = [V(.71 * cos(2 * pi * i / 12), cy + .71 * sin(2 * pi * i / 12), cz + .19) for i in range(13)]
+    p.tube(ring, [.035] * 13, 3, 'eye', up=Z, ao=.25)
+    box(p, (0, cy + .72, cz + .18), (.36, .12, .04), 'accent', ao=.2)
     # The control pedestal and a monitor on a jointed arm.
     box(p, (1.10, .50, .55), (.40, 1.0, .40), 'primary')
     box(p, (1.10, 1.02, .55), (.44, .04, .44), 'metal')
