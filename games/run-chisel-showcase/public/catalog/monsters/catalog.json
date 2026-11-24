@@ -6168,7 +6168,7 @@
       "relativePath": "props/prop_monsters_env_sarcophagus.glb",
       "nodeName": "prop_monsters_env_sarcophagus",
       "label": "Bound Stone Sarcophagus",
-      "triangles": 136,
+      "triangles": 356,
       "bounds": {
         "min": [
           -0.67,
@@ -6177,12 +6177,12 @@
         ],
         "max": [
           0.67,
-          1.13,
+          1.37,
           1.24
         ],
         "size": [
           1.34,
-          1.13,
+          1.37,
           2.48
         ]
       }
@@ -6974,7 +6974,7 @@
       "relativePath": "props/prop_monsters_env_crypt_votives.glb",
       "nodeName": "prop_monsters_env_crypt_votives",
       "label": "Votive Niches",
-      "triangles": 648,
+      "triangles": 624,
       "bounds": {
         "min": [
           -2,
@@ -7390,7 +7390,7 @@
       "relativePath": "props/prop_monsters_env_rift_pier_low.glb",
       "nodeName": "prop_monsters_env_rift_pier_low",
       "label": "Rift Pier Low Landing",
-      "triangles": 346,
+      "triangles": 526,
       "bounds": {
         "min": [
           -2,
@@ -7399,12 +7399,12 @@
         ],
         "max": [
           2,
-          4.73,
+          4.89979,
           2.0053
         ],
         "size": [
           4,
-          4.73,
+          4.89979,
           4.0106
         ]
       }
@@ -7416,7 +7416,7 @@
       "relativePath": "props/prop_monsters_env_rift_pier_mid.glb",
       "nodeName": "prop_monsters_env_rift_pier_mid",
       "label": "Rift Pier Rim Landing",
-      "triangles": 362,
+      "triangles": 542,
       "bounds": {
         "min": [
           -2,
@@ -7425,12 +7425,12 @@
         ],
         "max": [
           2,
-          6.17,
+          6.33746,
           2.02759
         ],
         "size": [
           4,
-          6.17,
+          6.33746,
           4.05518
         ]
       }
@@ -7442,7 +7442,7 @@
       "relativePath": "props/prop_monsters_env_rift_pier_high.glb",
       "nodeName": "prop_monsters_env_rift_pier_high",
       "label": "Rift Pier Bridge Landing",
-      "triangles": 312,
+      "triangles": 492,
       "bounds": {
         "min": [
           -2,
@@ -7451,12 +7451,12 @@
         ],
         "max": [
           2,
-          7.61,
+          7.77883,
           2
         ],
         "size": [
           4,
-          7.61,
+          7.77883,
           4
         ]
       }
@@ -7468,7 +7468,7 @@
       "relativePath": "props/prop_monsters_env_rift_pier_crown.glb",
       "nodeName": "prop_monsters_env_rift_pier_crown",
       "label": "Rift Pier Crown Landing",
-      "triangles": 312,
+      "triangles": 492,
       "bounds": {
         "min": [
           -2,
@@ -7477,12 +7477,12 @@
         ],
         "max": [
           2,
-          9.05,
+          9.21934,
           2
         ],
         "size": [
           4,
-          9.05,
+          9.21934,
           4
         ]
       }
@@ -7623,23 +7623,23 @@
       "leaf": "world",
       "relativePath": "props/prop_monsters_env_rift_backdrop_crag.glb",
       "nodeName": "prop_monsters_env_rift_backdrop_crag",
-      "label": "Rift Backdrop Crag",
-      "triangles": 166,
+      "label": "Rift Cavern Overhang",
+      "triangles": 412,
       "bounds": {
         "min": [
           -4,
           0,
-          -1.65
+          -3.05
         ],
         "max": [
           4,
-          12.2,
-          1.65
+          16.4,
+          3.05
         ],
         "size": [
           8,
-          12.2,
-          3.3
+          16.4,
+          6.1
         ]
       }
     },
@@ -7649,23 +7649,23 @@
       "leaf": "world",
       "relativePath": "props/prop_monsters_env_rift_backdrop_spire.glb",
       "nodeName": "prop_monsters_env_rift_backdrop_spire",
-      "label": "Rift Backdrop Spire",
-      "triangles": 232,
+      "label": "Rift Cavern Seam Wall",
+      "triangles": 478,
       "bounds": {
         "min": [
           -4,
           0,
-          -1.68759
+          -3.05
         ],
         "max": [
           4,
-          13.6,
-          1.68759
+          16.4,
+          3.05
         ],
         "size": [
           8,
-          13.6,
-          3.37519
+          16.4,
+          6.1
         ]
       }
     },
@@ -7884,22 +7884,22 @@
       "relativePath": "props/prop_monsters_env_rift_lift_headframe.glb",
       "nodeName": "prop_monsters_env_rift_lift_headframe",
       "label": "Cage Lift Headframe",
-      "triangles": 604,
+      "triangles": 612,
       "bounds": {
         "min": [
           -1.6,
           0,
-          -1.5
+          -2.03478
         ],
         "max": [
           1.6,
-          9.0266,
-          1.5
+          8.75832,
+          2.03478
         ],
         "size": [
           3.2,
-          9.0266,
-          3
+          8.75832,
+          4.06955
         ]
       }
     },
@@ -7952,6 +7952,786 @@
           1.10256,
           1.26,
           1.13092
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_rift_wall_round",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_rift_wall_round.glb",
+      "nodeName": "prop_monsters_env_rift_wall_round",
+      "label": "Rift Wall Round Corner",
+      "triangles": 176,
+      "bounds": {
+        "min": [
+          -2.75,
+          0,
+          -2.75
+        ],
+        "max": [
+          2.75,
+          6.1,
+          2.75
+        ],
+        "size": [
+          5.5,
+          6.1,
+          5.5
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_rift_wall_chamfer",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_rift_wall_chamfer.glb",
+      "nodeName": "prop_monsters_env_rift_wall_chamfer",
+      "label": "Rift Wall Chamfered Corner",
+      "triangles": 158,
+      "bounds": {
+        "min": [
+          -2.76499,
+          0,
+          -2.76499
+        ],
+        "max": [
+          2.76499,
+          6.1,
+          2.76499
+        ],
+        "size": [
+          5.52998,
+          6.1,
+          5.52998
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_rift_wall_cove",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_rift_wall_cove.glb",
+      "nodeName": "prop_monsters_env_rift_wall_cove",
+      "label": "Rift Wall Cove Corner",
+      "triangles": 278,
+      "bounds": {
+        "min": [
+          -2.8,
+          0,
+          -2.8
+        ],
+        "max": [
+          2.8,
+          6.1,
+          2.8
+        ],
+        "size": [
+          5.6,
+          6.1,
+          5.6
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_rift_wall_knuckle",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_rift_wall_knuckle.glb",
+      "nodeName": "prop_monsters_env_rift_wall_knuckle",
+      "label": "Rift Wall Knuckle Corner",
+      "triangles": 104,
+      "bounds": {
+        "min": [
+          -1.55,
+          0,
+          -1.55
+        ],
+        "max": [
+          1.55,
+          6.1,
+          1.55
+        ],
+        "size": [
+          3.1,
+          6.1,
+          3.1
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_rift_wall_terrace",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_rift_wall_terrace.glb",
+      "nodeName": "prop_monsters_env_rift_wall_terrace",
+      "label": "Terraced Rift Landing",
+      "triangles": 240,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2.60141
+        ],
+        "max": [
+          2,
+          6.1,
+          2.60141
+        ],
+        "size": [
+          4,
+          6.1,
+          5.20283
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_rift_wall_lavafall",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_rift_wall_lavafall.glb",
+      "nodeName": "prop_monsters_env_rift_wall_lavafall",
+      "label": "Rift Wall Lava Fall",
+      "triangles": 378,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2.58719
+        ],
+        "max": [
+          2,
+          6.31812,
+          2.58719
+        ],
+        "size": [
+          4,
+          6.31812,
+          5.17437
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cavern_ceiling",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cavern_ceiling.glb",
+      "nodeName": "prop_monsters_env_cavern_ceiling",
+      "label": "Cavern Ceiling Lid",
+      "triangles": 396,
+      "bounds": {
+        "min": [
+          -6,
+          0,
+          -6
+        ],
+        "max": [
+          6,
+          3.48498,
+          6
+        ],
+        "size": [
+          12,
+          3.48498,
+          12
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cavern_tunnel_mouth",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cavern_tunnel_mouth.glb",
+      "nodeName": "prop_monsters_env_cavern_tunnel_mouth",
+      "label": "Natural Tunnel Mouth",
+      "triangles": 590,
+      "bounds": {
+        "min": [
+          -3.06474,
+          0,
+          -2.03473
+        ],
+        "max": [
+          3.06474,
+          4.7775,
+          2.03473
+        ],
+        "size": [
+          6.12949,
+          4.7775,
+          4.06947
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cavern_stalactites",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cavern_stalactites.glb",
+      "nodeName": "prop_monsters_env_cavern_stalactites",
+      "label": "Hanging Stalactite Cluster",
+      "triangles": 214,
+      "bounds": {
+        "min": [
+          -0.7396,
+          0,
+          -0.5474
+        ],
+        "max": [
+          0.7396,
+          2.61479,
+          0.5474
+        ],
+        "size": [
+          1.47921,
+          2.61479,
+          1.09479
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_cavern_column",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_cavern_column.glb",
+      "nodeName": "prop_monsters_env_cavern_column",
+      "label": "Dripstone Column",
+      "triangles": 232,
+      "bounds": {
+        "min": [
+          -1.09899,
+          0,
+          -1.10181
+        ],
+        "max": [
+          1.09899,
+          6,
+          1.10181
+        ],
+        "size": [
+          2.19798,
+          6,
+          2.20361
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_vault_chains",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_vault_chains.glb",
+      "nodeName": "prop_monsters_env_vault_chains",
+      "label": "Hanging Vault Chains",
+      "triangles": 480,
+      "bounds": {
+        "min": [
+          -0.45,
+          0,
+          -0.22
+        ],
+        "max": [
+          0.45,
+          3.10647,
+          0.22
+        ],
+        "size": [
+          0.9,
+          3.10647,
+          0.44
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_vault_web",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_vault_web.glb",
+      "nodeName": "prop_monsters_env_vault_web",
+      "label": "Corner Spider Web",
+      "triangles": 488,
+      "bounds": {
+        "min": [
+          -1.2873,
+          0,
+          -0.13
+        ],
+        "max": [
+          1.2873,
+          2.70384,
+          0.13
+        ],
+        "size": [
+          2.57461,
+          2.70384,
+          0.26
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_vault_rune_wall",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_vault_rune_wall.glb",
+      "nodeName": "prop_monsters_env_vault_rune_wall",
+      "label": "Rune Carved Wall",
+      "triangles": 284,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -0.35
+        ],
+        "max": [
+          2,
+          4.2,
+          0.35
+        ],
+        "size": [
+          4,
+          4.2,
+          0.7
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_vault_rune_door",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_vault_rune_door.glb",
+      "nodeName": "prop_monsters_env_vault_rune_door",
+      "label": "Rune Seal Door",
+      "triangles": 280,
+      "bounds": {
+        "min": [
+          -2.03,
+          0,
+          -0.88824
+        ],
+        "max": [
+          2.03,
+          4.2,
+          0.88824
+        ],
+        "size": [
+          4.06,
+          4.2,
+          1.77648
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_vault_rune_floor",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_vault_rune_floor.glb",
+      "nodeName": "prop_monsters_env_vault_rune_floor",
+      "label": "Rune Circle Floor",
+      "triangles": 576,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.167,
+          2
+        ],
+        "size": [
+          4,
+          0.167,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_vault_rubble_floor",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_vault_rubble_floor.glb",
+      "nodeName": "prop_monsters_env_vault_rubble_floor",
+      "label": "Broken Flagstone Floor",
+      "triangles": 260,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.35265,
+          2
+        ],
+        "size": [
+          4,
+          0.35265,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_vault_rubble",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_vault_rubble.glb",
+      "nodeName": "prop_monsters_env_vault_rubble",
+      "label": "Rubble Heap",
+      "triangles": 208,
+      "bounds": {
+        "min": [
+          -1.07012,
+          0,
+          -1.10697
+        ],
+        "max": [
+          1.07012,
+          0.64662,
+          1.10697
+        ],
+        "size": [
+          2.14024,
+          0.64662,
+          2.21394
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_vault_guardian",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_vault_guardian.glb",
+      "nodeName": "prop_monsters_env_vault_guardian",
+      "label": "Horned Warden Statue",
+      "triangles": 524,
+      "bounds": {
+        "min": [
+          -0.95,
+          0,
+          -0.95
+        ],
+        "max": [
+          0.95,
+          4.5,
+          0.95
+        ],
+        "size": [
+          1.9,
+          4.5,
+          1.9
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_machine_gear_train",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_machine_gear_train.glb",
+      "nodeName": "prop_monsters_env_machine_gear_train",
+      "label": "Great Gear Train",
+      "triangles": 604,
+      "bounds": {
+        "min": [
+          -1.8,
+          0,
+          -0.55
+        ],
+        "max": [
+          1.8,
+          3.69,
+          0.55
+        ],
+        "size": [
+          3.6,
+          3.69,
+          1.1
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_machine_jib_crane",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_machine_jib_crane.glb",
+      "nodeName": "prop_monsters_env_machine_jib_crane",
+      "label": "Timber Jib Crane",
+      "triangles": 380,
+      "bounds": {
+        "min": [
+          -2.425,
+          0,
+          -1.3
+        ],
+        "max": [
+          2.425,
+          4.71729,
+          1.3
+        ],
+        "size": [
+          4.85,
+          4.71729,
+          2.6
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_machine_cart_hoist",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_machine_cart_hoist.glb",
+      "nodeName": "prop_monsters_env_machine_cart_hoist",
+      "label": "Mine Cart Hoist",
+      "triangles": 440,
+      "bounds": {
+        "min": [
+          -1.7,
+          0,
+          -1.02
+        ],
+        "max": [
+          1.7,
+          4.02,
+          1.02
+        ],
+        "size": [
+          3.4,
+          4.02,
+          2.04
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_machine_lava_duct",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_machine_lava_duct.glb",
+      "nodeName": "prop_monsters_env_machine_lava_duct",
+      "label": "Raised Lava Duct",
+      "triangles": 232,
+      "bounds": {
+        "min": [
+          -0.68,
+          0,
+          -2.04
+        ],
+        "max": [
+          0.68,
+          1.81,
+          2.04
+        ],
+        "size": [
+          1.36,
+          1.81,
+          4.08
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_crystal_cluster_large",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_crystal_cluster_large.glb",
+      "nodeName": "prop_monsters_env_crystal_cluster_large",
+      "label": "Great Crystal Cluster",
+      "triangles": 316,
+      "bounds": {
+        "min": [
+          -1.07426,
+          0,
+          -0.85975
+        ],
+        "max": [
+          1.07426,
+          2.53878,
+          0.85975
+        ],
+        "size": [
+          2.14853,
+          2.53878,
+          1.71949
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_crystal_cluster_small",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_crystal_cluster_small.glb",
+      "nodeName": "prop_monsters_env_crystal_cluster_small",
+      "label": "Small Crystal Cluster",
+      "triangles": 172,
+      "bounds": {
+        "min": [
+          -0.50291,
+          0,
+          -0.42531
+        ],
+        "max": [
+          0.50291,
+          1.22698,
+          0.42531
+        ],
+        "size": [
+          1.00582,
+          1.22698,
+          0.85063
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_crystal_spire",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_crystal_spire.glb",
+      "nodeName": "prop_monsters_env_crystal_spire",
+      "label": "Crystal Spire",
+      "triangles": 180,
+      "bounds": {
+        "min": [
+          -0.84627,
+          0,
+          -0.62062
+        ],
+        "max": [
+          0.84627,
+          3.63059,
+          0.62062
+        ],
+        "size": [
+          1.69254,
+          3.63059,
+          1.24124
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_crystal_floor",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_crystal_floor.glb",
+      "nodeName": "prop_monsters_env_crystal_floor",
+      "label": "Crystal Vein Floor",
+      "triangles": 202,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -2
+        ],
+        "max": [
+          2,
+          0.54,
+          2
+        ],
+        "size": [
+          4,
+          0.54,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_treasure_hoard",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_treasure_hoard.glb",
+      "nodeName": "prop_monsters_env_treasure_hoard",
+      "label": "Gold Hoard",
+      "triangles": 568,
+      "bounds": {
+        "min": [
+          -1.55175,
+          0,
+          -1.26055
+        ],
+        "max": [
+          1.55175,
+          1.47783,
+          1.26055
+        ],
+        "size": [
+          3.10351,
+          1.47783,
+          2.52111
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_treasure_pile",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_treasure_pile.glb",
+      "nodeName": "prop_monsters_env_treasure_pile",
+      "label": "Gold Pile",
+      "triangles": 152,
+      "bounds": {
+        "min": [
+          -0.73208,
+          0,
+          -0.58691
+        ],
+        "max": [
+          0.73208,
+          0.54,
+          0.58691
+        ],
+        "size": [
+          1.46416,
+          0.54,
+          1.17381
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_treasure_chest_open",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_treasure_chest_open.glb",
+      "nodeName": "prop_monsters_env_treasure_chest_open",
+      "label": "Open Treasure Chest",
+      "triangles": 197,
+      "bounds": {
+        "min": [
+          -0.70062,
+          0,
+          -0.59936
+        ],
+        "max": [
+          0.70062,
+          1.02067,
+          0.59936
+        ],
+        "size": [
+          1.40124,
+          1.02067,
+          1.19873
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_treasure_chest",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_treasure_chest.glb",
+      "nodeName": "prop_monsters_env_treasure_chest",
+      "label": "Banded Treasure Chest",
+      "triangles": 146,
+      "bounds": {
+        "min": [
+          -0.58,
+          0,
+          -0.38
+        ],
+        "max": [
+          0.58,
+          0.86,
+          0.38
+        ],
+        "size": [
+          1.16,
+          0.86,
+          0.76
         ]
       }
     },
@@ -24836,14 +25616,6 @@
             ]
           },
           {
-            "id": "prop_monsters_env_rift_wall_drop",
-            "position": [
-              -14,
-              -6,
-              -8.05
-            ]
-          },
-          {
             "id": "prop_monsters_env_rift_wall_buttress",
             "position": [
               -10,
@@ -24855,22 +25627,6 @@
             "id": "prop_monsters_env_rift_wall_drop",
             "position": [
               -6,
-              -6,
-              -8.05
-            ]
-          },
-          {
-            "id": "prop_monsters_env_rift_wall_seep",
-            "position": [
-              -2,
-              -6,
-              -8.0068
-            ]
-          },
-          {
-            "id": "prop_monsters_env_rift_wall_drop",
-            "position": [
-              2,
               -6,
               -8.05
             ]
@@ -24889,14 +25645,6 @@
               10,
               -6,
               -7.99
-            ]
-          },
-          {
-            "id": "prop_monsters_env_rift_wall_seep",
-            "position": [
-              14,
-              -6,
-              -8.0068
             ]
           },
           {
@@ -24994,24 +25742,6 @@
             "id": "prop_monsters_env_rift_wall_drop",
             "position": [
               -17.55,
-              -6,
-              6
-            ],
-            "rotationY": -1.570796
-          },
-          {
-            "id": "prop_monsters_env_rift_wall_buttress",
-            "position": [
-              15.99,
-              -6,
-              -6
-            ],
-            "rotationY": -1.570796
-          },
-          {
-            "id": "prop_monsters_env_rift_wall_drop",
-            "position": [
-              16.05,
               -6,
               6
             ],
@@ -25470,22 +26200,6 @@
             ]
           },
           {
-            "id": "prop_monsters_env_rift_brazier_low",
-            "position": [
-              -18.9287,
-              0.16,
-              -11.4
-            ]
-          },
-          {
-            "id": "prop_monsters_env_rift_backdrop_spire",
-            "position": [
-              0,
-              -6,
-              -12.3124
-            ]
-          },
-          {
             "id": "prop_monsters_env_cavern_recess",
             "position": [
               -2.0715,
@@ -25764,81 +26478,6 @@
             ]
           },
           {
-            "id": "prop_monsters_env_rift_backdrop_crag",
-            "position": [
-              -18,
-              -6,
-              -18.15
-            ]
-          },
-          {
-            "id": "prop_monsters_env_rift_backdrop_spire",
-            "position": [
-              -10,
-              -6,
-              -18.1124
-            ]
-          },
-          {
-            "id": "prop_monsters_env_rift_backdrop_crag",
-            "position": [
-              -2.5,
-              -6,
-              -18.15
-            ]
-          },
-          {
-            "id": "prop_monsters_env_rift_backdrop_crag",
-            "position": [
-              8,
-              -6,
-              -18.15
-            ]
-          },
-          {
-            "id": "prop_monsters_env_rift_backdrop_spire",
-            "position": [
-              16,
-              -6,
-              -18.1124
-            ]
-          },
-          {
-            "id": "prop_monsters_env_rift_backdrop_crag",
-            "position": [
-              23,
-              -6,
-              -18.15
-            ]
-          },
-          {
-            "id": "prop_monsters_env_rift_backdrop_spire",
-            "position": [
-              26.1124,
-              -6,
-              -10
-            ],
-            "rotationY": -1.570796
-          },
-          {
-            "id": "prop_monsters_env_rift_backdrop_crag",
-            "position": [
-              26.15,
-              -6,
-              -2
-            ],
-            "rotationY": -1.570796
-          },
-          {
-            "id": "prop_monsters_env_rift_backdrop_spire",
-            "position": [
-              26.1124,
-              -6,
-              6
-            ],
-            "rotationY": -1.570796
-          },
-          {
             "id": "prop_monsters_env_cleft_pavement",
             "position": [
               14,
@@ -25878,6 +26517,405 @@
               7.6231
             ],
             "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_crag",
+            "position": [
+              -18,
+              -6,
+              -18.35
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_spire",
+            "position": [
+              -10,
+              -6,
+              -18.35
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_crag",
+            "position": [
+              -2.5,
+              -6,
+              -18.35
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_crag",
+            "position": [
+              8,
+              -6,
+              -18.35
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_spire",
+            "position": [
+              16,
+              -6,
+              -18.35
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_crag",
+            "position": [
+              23,
+              -6,
+              -18.35
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_spire",
+            "position": [
+              0,
+              -6,
+              -10.55
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_spire",
+            "position": [
+              24.85,
+              -6,
+              -10
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_crag",
+            "position": [
+              24.85,
+              -6,
+              -2
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_spire",
+            "position": [
+              24.85,
+              -6,
+              6
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_lavafall",
+            "position": [
+              -2,
+              -6,
+              -7.0128
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_terrace",
+            "position": [
+              2,
+              -6,
+              -6.9986
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_cove",
+            "position": [
+              -14.8,
+              -6,
+              -6.8
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_cove",
+            "position": [
+              14.8,
+              -6,
+              -6.8
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_cove",
+            "position": [
+              14.8,
+              -6,
+              6.8
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_cove",
+            "position": [
+              -14.8,
+              -6,
+              6.8
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_buttress",
+            "position": [
+              -15.99,
+              -6,
+              -2
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_seep",
+            "position": [
+              -16.0068,
+              -6,
+              2
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              -10,
+              -6,
+              8.05
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_terrace",
+            "position": [
+              -6,
+              -6,
+              6.9986
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_buttress",
+            "position": [
+              -2,
+              -6,
+              7.99
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_seep",
+            "position": [
+              2,
+              -6,
+              8.0068
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_lavafall",
+            "position": [
+              6,
+              -6,
+              7.0128
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              10,
+              -6,
+              8.05
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_knuckle",
+            "position": [
+              -17.55,
+              -6,
+              9.55
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              -16,
+              8.4,
+              -14
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              -16,
+              8.4,
+              -2
+            ],
+            "rotationY": 1.570796,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              -16,
+              8.4,
+              10
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              -4,
+              8.4,
+              -14
+            ],
+            "rotationY": 1.570796,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              -4,
+              8.4,
+              -2
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              -4,
+              8.4,
+              10
+            ],
+            "rotationY": 4.712389,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              8,
+              8.4,
+              -14
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              8,
+              8.4,
+              -2
+            ],
+            "rotationY": 4.712389,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              8,
+              8.4,
+              10
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              20,
+              8.4,
+              -14
+            ],
+            "rotationY": 4.712389,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              20,
+              8.4,
+              -2
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              20,
+              8.4,
+              10
+            ],
+            "rotationY": 1.570796,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_stalactites",
+            "position": [
+              22.9288,
+              4.58,
+              -5.9703
+            ]
+          },
+          {
+            "id": "prop_monsters_env_cavern_stalactites",
+            "position": [
+              22.9288,
+              4.58,
+              6.5297
+            ]
+          },
+          {
+            "id": "prop_monsters_env_cavern_stalactites",
+            "position": [
+              -5.9712,
+              4.58,
+              -16.3703
+            ]
+          },
+          {
+            "id": "prop_monsters_env_cavern_stalactites",
+            "position": [
+              12.0288,
+              4.58,
+              -16.3703
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_guardian",
+            "position": [
+              -19,
+              0.16,
+              -12.3
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_brazier_low",
+            "position": [
+              -17.0287,
+              0.16,
+              -11.7
+            ]
+          },
+          {
+            "id": "prop_monsters_env_machine_jib_crane",
+            "position": [
+              2.275,
+              -1.28,
+              3.75
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_vault_rubble",
+            "position": [
+              8.5795,
+              1.6,
+              -14.7414
+            ],
+            "rotationY": 0.5
           }
         ],
         "route": [
@@ -26095,15 +27133,6 @@
             "rotationY": 1.570796
           },
           {
-            "id": "prop_monsters_env_rift_wall_drop",
-            "position": [
-              -8.05,
-              -6,
-              6
-            ],
-            "rotationY": 1.570796
-          },
-          {
             "id": "prop_monsters_env_rift_wall_seep",
             "position": [
               -6,
@@ -26117,14 +27146,6 @@
               -2,
               -6,
               -8.05
-            ]
-          },
-          {
-            "id": "prop_monsters_env_rift_wall_buttress",
-            "position": [
-              2,
-              -6,
-              -7.99
             ]
           },
           {
@@ -26191,15 +27212,6 @@
               -13.55,
               -6,
               4
-            ],
-            "rotationY": -1.570796
-          },
-          {
-            "id": "prop_monsters_env_rift_wall_drop",
-            "position": [
-              8.05,
-              -6,
-              6
             ],
             "rotationY": -1.570796
           },
@@ -26439,14 +27451,6 @@
             "rotationY": 1.570796
           },
           {
-            "id": "prop_monsters_env_rift_lift_headframe",
-            "position": [
-              11,
-              -1.2918,
-              -3.4
-            ]
-          },
-          {
             "id": "prop_monsters_env_rift_brazier_tall",
             "position": [
               -0.7572,
@@ -26463,11 +27467,20 @@
             ]
           },
           {
+            "id": "prop_stalagmite_cluster",
+            "position": [
+              -4.4072,
+              0.1,
+              8.8198
+            ],
+            "rotationY": 1.2
+          },
+          {
             "id": "prop_monsters_env_rift_backdrop_crag",
             "position": [
               -10,
               -6,
-              -10.15
+              -8.35
             ]
           },
           {
@@ -26475,7 +27488,7 @@
             "position": [
               -2,
               -6,
-              -10.1124
+              -8.35
             ]
           },
           {
@@ -26483,7 +27496,7 @@
             "position": [
               6,
               -6,
-              -10.15
+              -8.35
             ]
           },
           {
@@ -26491,13 +27504,13 @@
             "position": [
               14,
               -6,
-              -10.1124
+              -8.35
             ]
           },
           {
             "id": "prop_monsters_env_rift_backdrop_crag",
             "position": [
-              18.15,
+              16.85,
               -6,
               -4
             ],
@@ -26506,20 +27519,205 @@
           {
             "id": "prop_monsters_env_rift_backdrop_spire",
             "position": [
-              18.1124,
+              16.85,
               -6,
               5
             ],
             "rotationY": -1.570796
           },
           {
-            "id": "prop_stalagmite_cluster",
+            "id": "prop_monsters_env_rift_lift_headframe",
             "position": [
-              -4.4072,
-              0.1,
-              8.8198
+              11,
+              -1.2918,
+              -3.9348
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_lavafall",
+            "position": [
+              2,
+              -6,
+              -7.0128
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_cove",
+            "position": [
+              -6.8,
+              -6,
+              6.8
             ],
-            "rotationY": 1.2
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_cove",
+            "position": [
+              6.8,
+              -6,
+              6.8
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_seep",
+            "position": [
+              2,
+              -6,
+              8.0068
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              -10,
+              -6,
+              9.55
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_buttress",
+            "position": [
+              -13.61,
+              -6,
+              6
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_knuckle",
+            "position": [
+              -13.55,
+              -6,
+              9.55
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_cleft_pavement",
+            "position": [
+              -10,
+              0,
+              8
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              -13.55,
+              -6,
+              -6
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_cleft_pavement",
+            "position": [
+              -10,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              -10,
+              8.4,
+              -4
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              -10,
+              8.4,
+              8
+            ],
+            "rotationY": 1.570796,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              2,
+              8.4,
+              -4
+            ],
+            "rotationY": 1.570796,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              2,
+              8.4,
+              8
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              14,
+              8.4,
+              -4
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              14,
+              8.4,
+              8
+            ],
+            "rotationY": 4.712389,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_stalactites",
+            "position": [
+              14.9288,
+              4.58,
+              -3.9703
+            ]
+          },
+          {
+            "id": "prop_monsters_env_cavern_stalactites",
+            "position": [
+              -1.9712,
+              4.58,
+              -6.3703
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_guardian",
+            "position": [
+              12.4,
+              3.04,
+              -1
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_machine_jib_crane",
+            "position": [
+              -8.075,
+              0.16,
+              -5.6
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_brazier_tall",
+            "position": [
+              8.6428,
+              -1.289,
+              -5.4
+            ]
           }
         ],
         "route": [
@@ -26595,6 +27793,1109 @@
         "view": [
           -0.7,
           1.12,
+          1.3
+        ]
+      },
+      {
+        "id": "glimmerdeep-hoard",
+        "title": "Glimmerdeep Hoard",
+        "width": 40,
+        "depth": 28,
+        "props": [
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -18,
+              0,
+              0
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -14,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -14,
+              0,
+              -8
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -14,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -14,
+              0,
+              0
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -14,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -10,
+              0,
+              -12
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -10,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -10,
+              0,
+              -4
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -10,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -10,
+              0,
+              4
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -6,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -6,
+              0,
+              -8
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -6,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -6,
+              0,
+              0
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_crystal_floor",
+            "position": [
+              -6,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_floor",
+            "position": [
+              -2,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_rubble_floor",
+            "position": [
+              -2,
+              0,
+              -4
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_rubble_floor",
+            "position": [
+              -2,
+              0,
+              4
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_cleft_pavement",
+            "position": [
+              -2,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_monsters_env_cleft_pavement",
+            "position": [
+              -2,
+              0,
+              -12
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_floor",
+            "position": [
+              2,
+              0,
+              0
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_vault_rubble_floor",
+            "position": [
+              2,
+              0,
+              -4
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_vault_rubble_floor",
+            "position": [
+              2,
+              0,
+              4
+            ],
+            "rotationY": 4.712389
+          },
+          {
+            "id": "prop_monsters_env_cleft_pavement",
+            "position": [
+              2,
+              0,
+              -8
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_cleft_pavement",
+            "position": [
+              2,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_floor",
+            "position": [
+              6,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_rubble_floor",
+            "position": [
+              6,
+              0,
+              -4
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_vault_rubble_floor",
+            "position": [
+              6,
+              0,
+              4
+            ]
+          },
+          {
+            "id": "prop_monsters_env_cleft_pavement",
+            "position": [
+              6,
+              0,
+              -8
+            ]
+          },
+          {
+            "id": "prop_monsters_env_cleft_pavement",
+            "position": [
+              6,
+              0,
+              -12
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_floor",
+            "position": [
+              10,
+              0,
+              0
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_vault_rubble_floor",
+            "position": [
+              10,
+              0,
+              -4
+            ],
+            "rotationY": 4.712389
+          },
+          {
+            "id": "prop_monsters_env_vault_rubble_floor",
+            "position": [
+              10,
+              0,
+              4
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_cleft_pavement",
+            "position": [
+              10,
+              0,
+              -8
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_cleft_pavement",
+            "position": [
+              10,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_monsters_env_cavern_tunnel_mouth",
+            "position": [
+              -17.4153,
+              0,
+              0.0161
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_cove",
+            "position": [
+              -14.8,
+              0,
+              -12.8
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_cove",
+            "position": [
+              12.4,
+              0,
+              -12.8
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_cove",
+            "position": [
+              12.4,
+              0,
+              6.4
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_cove",
+            "position": [
+              -14.8,
+              0,
+              6.4
+            ],
+            "rotationY": 1.570796,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_buttress",
+            "position": [
+              -10,
+              0,
+              -13.99
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_seep",
+            "position": [
+              -6,
+              0,
+              -14.0068
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              2,
+              0,
+              -14.05
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_buttress",
+            "position": [
+              6,
+              0,
+              -13.99
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              7.6,
+              0,
+              -14.05
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_lavafall",
+            "position": [
+              -2,
+              0.08,
+              -13.0128
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              -16.05,
+              0,
+              -8
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_seep",
+            "position": [
+              -16.0068,
+              0,
+              -4
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              13.65,
+              0,
+              -8
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_buttress",
+            "position": [
+              13.59,
+              0,
+              -4
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              13.65,
+              0,
+              0
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_seep",
+            "position": [
+              13.6068,
+              0,
+              1.6
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              -10,
+              0,
+              7.65
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_terrace",
+            "position": [
+              -6,
+              0,
+              6.5986
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_buttress",
+            "position": [
+              -2,
+              0,
+              7.59
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              2,
+              0,
+              7.65
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_seep",
+            "position": [
+              6,
+              0,
+              7.6068
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_rift_wall_drop",
+            "position": [
+              7.6,
+              0,
+              7.65
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_door",
+            "position": [
+              -4.3782,
+              0.16,
+              0
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              -4,
+              0.16,
+              -4
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              -4,
+              0.16,
+              4
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              -2,
+              0.16,
+              -6
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              2,
+              0.16,
+              -6
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              6,
+              0.16,
+              -6
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              10,
+              0.16,
+              -6
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              -2,
+              0.16,
+              6
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              2,
+              0.16,
+              6
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              6,
+              0.16,
+              6
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              10,
+              0.16,
+              6
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              12,
+              0.16,
+              -4
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              12,
+              0.16,
+              0
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_vault_rune_wall",
+            "position": [
+              12,
+              0.16,
+              4
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_monsters_env_vault_guardian",
+            "position": [
+              0,
+              0.16,
+              -3
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_guardian",
+            "position": [
+              0,
+              0.16,
+              3
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_treasure_hoard",
+            "position": [
+              9.3518,
+              0.16,
+              0
+            ]
+          },
+          {
+            "id": "prop_monsters_env_treasure_pile",
+            "position": [
+              10.6265,
+              0.16,
+              -3.4181
+            ],
+            "rotationY": 0.6
+          },
+          {
+            "id": "prop_monsters_env_treasure_pile",
+            "position": [
+              10.7811,
+              0.16,
+              3.574
+            ],
+            "rotationY": 2.2
+          },
+          {
+            "id": "prop_monsters_env_treasure_pile",
+            "position": [
+              5.0146,
+              0.16,
+              -4.4286
+            ],
+            "rotationY": 1.1
+          },
+          {
+            "id": "prop_monsters_env_treasure_chest_open",
+            "position": [
+              7.8794,
+              0.16,
+              3.9594
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_treasure_chest",
+            "position": [
+              2.2,
+              0.18,
+              -4.6
+            ]
+          },
+          {
+            "id": "prop_monsters_env_treasure_chest",
+            "position": [
+              4.2,
+              0.18,
+              4.7
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_brazier_tall",
+            "position": [
+              2.6428,
+              0.151,
+              -2.2
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_brazier_tall",
+            "position": [
+              2.6428,
+              0.151,
+              2.2
+            ]
+          },
+          {
+            "id": "prop_monsters_env_vault_rubble",
+            "position": [
+              -2.0961,
+              0.16,
+              4.6822
+            ],
+            "rotationY": 1.2
+          },
+          {
+            "id": "prop_monsters_env_vault_web",
+            "position": [
+              10.8178,
+              1.2908,
+              -4.7856
+            ],
+            "rotationY": -0.785398
+          },
+          {
+            "id": "prop_monsters_env_vault_chains",
+            "position": [
+              0,
+              3.0935,
+              -1.2
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_vault_chains",
+            "position": [
+              5.6,
+              3.0935,
+              2.6
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_vault_chains",
+            "position": [
+              7.4,
+              3.0935,
+              -3.2
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_crystal_cluster_large",
+            "position": [
+              -14.5227,
+              0.1212,
+              -5.415
+            ]
+          },
+          {
+            "id": "prop_monsters_env_crystal_cluster_large",
+            "position": [
+              -6.9201,
+              0.1212,
+              4.6368
+            ],
+            "rotationY": 1.4
+          },
+          {
+            "id": "prop_monsters_env_crystal_cluster_large",
+            "position": [
+              -14.9367,
+              0.1212,
+              2.9389
+            ],
+            "rotationY": 2.6
+          },
+          {
+            "id": "prop_monsters_env_crystal_cluster_large",
+            "position": [
+              -12.9548,
+              0.1212,
+              -12.3245
+            ],
+            "rotationY": 0.8
+          },
+          {
+            "id": "prop_monsters_env_crystal_spire",
+            "position": [
+              -7.358,
+              0.1294,
+              -4.5367
+            ]
+          },
+          {
+            "id": "prop_monsters_env_crystal_spire",
+            "position": [
+              -9.524,
+              0.1294,
+              -12.0011
+            ],
+            "rotationY": 1
+          },
+          {
+            "id": "prop_monsters_env_crystal_spire",
+            "position": [
+              -12.5599,
+              0.1294,
+              4.3355
+            ],
+            "rotationY": 2
+          },
+          {
+            "id": "prop_monsters_env_crystal_cluster_small",
+            "position": [
+              -13.3473,
+              0.133,
+              -7.427
+            ]
+          },
+          {
+            "id": "prop_monsters_env_crystal_cluster_small",
+            "position": [
+              -5.5771,
+              0.133,
+              2.9454
+            ],
+            "rotationY": 0.7
+          },
+          {
+            "id": "prop_monsters_env_crystal_cluster_small",
+            "position": [
+              -6.4528,
+              0.133,
+              -9.8267
+            ],
+            "rotationY": 2.2
+          },
+          {
+            "id": "prop_monsters_env_crystal_cluster_small",
+            "position": [
+              -11.4538,
+              0.133,
+              2.6248
+            ],
+            "rotationY": 3.1
+          },
+          {
+            "id": "prop_monsters_env_cavern_column",
+            "position": [
+              -14.001,
+              0.16,
+              -2.6294
+            ]
+          },
+          {
+            "id": "prop_monsters_env_cavern_column",
+            "position": [
+              -9.4237,
+              0.16,
+              4.7825
+            ],
+            "rotationY": 0.9
+          },
+          {
+            "id": "prop_monsters_env_vault_web",
+            "position": [
+              -15.4122,
+              1.2908,
+              3.4444
+            ],
+            "rotationY": -0.785398
+          },
+          {
+            "id": "prop_monsters_env_cavern_stalactites",
+            "position": [
+              -7.9589,
+              3.74,
+              -2.4951
+            ],
+            "rotationY": -5.6,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_stalactites",
+            "position": [
+              -12.6406,
+              3.74,
+              1.5919
+            ],
+            "rotationY": -8.82,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_stalactites",
+            "position": [
+              -6.1828,
+              3.74,
+              -12.0376
+            ],
+            "rotationY": -4.34,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_stalactites",
+            "position": [
+              3.9828,
+              3.74,
+              -10.4376
+            ],
+            "rotationY": 2.8,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_machine_lava_duct",
+            "position": [
+              1.6,
+              0.16,
+              -11.8
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_monsters_env_machine_gear_train",
+            "position": [
+              6,
+              0.16,
+              -11.7
+            ]
+          },
+          {
+            "id": "prop_monsters_env_machine_cart_hoist",
+            "position": [
+              10.2,
+              0.16,
+              -11
+            ]
+          },
+          {
+            "id": "prop_monsters_env_rift_brazier_low",
+            "position": [
+              -1.0287,
+              0.16,
+              -7
+            ]
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              -10,
+              4.6,
+              -8
+            ],
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              -10,
+              4.6,
+              4
+            ],
+            "rotationY": 1.570796,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              2,
+              4.6,
+              -8
+            ],
+            "rotationY": 1.570796,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              2,
+              4.6,
+              4
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              14,
+              4.6,
+              -8
+            ],
+            "rotationY": 3.141593,
+            "hideWithRoof": true
+          },
+          {
+            "id": "prop_monsters_env_cavern_ceiling",
+            "position": [
+              14,
+              4.6,
+              4
+            ],
+            "rotationY": 4.712389,
+            "hideWithRoof": true
+          }
+        ],
+        "route": [
+          [
+            -18.6,
+            0.16,
+            0
+          ],
+          [
+            -10,
+            0.16,
+            0
+          ],
+          [
+            -4,
+            0.16,
+            0
+          ],
+          [
+            4.4,
+            0.16,
+            0
+          ]
+        ],
+        "alternateRoutes": {
+          "gear-gallery": [
+            [
+              -10,
+              0.16,
+              0
+            ],
+            [
+              -10,
+              0.16,
+              -8.6
+            ],
+            [
+              4,
+              0.16,
+              -8.6
+            ]
+          ]
+        },
+        "routeEndTargets": {
+          "main": [
+            9.4,
+            0.8,
+            0
+          ],
+          "alternates": {
+            "gear-gallery": [
+              8,
+              1.8,
+              -11.6
+            ]
+          }
+        },
+        "view": [
+          -0.7,
+          1.15,
           1.3
         ]
       }
