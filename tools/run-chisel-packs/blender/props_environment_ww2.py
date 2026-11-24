@@ -254,15 +254,16 @@ def building(p, front, cover, farm=False):
     if cover:
         with p.placed(Matrix.Translation(V(0, height, 0))):
             roof(p, cover, relief=False)
-    elif front and not farm and not ruined:
-        side_wear(p, height, front, 1.26 if front == 'shop' else 1.75)
+    elif front and not ruined:
+        # The shop front is recessed with side returns from Z = .965. Keep the wear clear of them.
+        side_wear(p, height, front, 0.92 if front == 'shop' else 1.75)
 
 
 def side_wear(p, height, front, end):
     """Spalled render, quoins, a soot streak and a faded painted sign on both end walls."""
     seed = len(front) * 13
     for side in (-1, 1):
-        x = side * 3.004
+        x = side * 3.008
         toward = V(side, 0, 0)
 
         def face(z0, z1, y0, y1, region, shade=0.0, skew=0.0):
@@ -271,10 +272,14 @@ def side_wear(p, height, front, end):
             patch(p, [V(x, y, min(hi, max(lo, z))) for y, z in pts], region, toward, shade)
 
         for k, (z, y, w, h) in enumerate(((-1.2, 1.1, 0.9, 0.6), (0.5, 2.9, 0.7, 0.45), (-0.4, 4.3, 1.1, 0.5))):
+            if y + h > height - 0.1:
+                continue
             z += wob(seed + side + k, 0.3)
             face(z - w / 2, z + w / 2, y, y + h, 'secondary', -0.08, wob(seed + k, 0.15))
         for k in range(4):
             y = 0.7 + k * 1.15
+            if y + 0.42 > height - 0.1:
+                continue
             w = 0.34 if k % 2 else 0.22
             face(end - 0.06 - w, end - 0.06, y, y + 0.42, 'primary', 0.06)
         face(-1.98, -1.62, 1.4, height - 0.1, 'secondary', -0.14, 0.12)
@@ -282,6 +287,15 @@ def side_wear(p, height, front, end):
         face(-1.4, 0.9, height - 1.75, height - 0.55, 'accent', -0.1)
         for y in (height - 1.45, height - 1.05):
             face(-1.15, 0.6, y, y + 0.16, 'secondary', 0.04)
+        # Damp grime rises from the plinth.
+        face(-1.98, end - 0.04, 0.64, 1.0, 'secondary', -0.16, 0.0)
+    # The back wall has a grime band, a soot run under the eaves and exposed brick.
+    back = -2.006
+    for x0, x1, y0, y1, region, shade in ((-2.98, 2.98, 0.64, 1.02, 'secondary', -0.16),
+                                         (-0.6, 0.9, height - 0.9, height - 0.05, 'secondary', -0.22),
+                                         (-2.3, -1.4, 1.6, 2.3, 'secondary', -0.06),
+                                         (1.5, 2.2, 2.7, 3.15, 'secondary', -0.04)):
+        patch(p, [V(x0, y0, back), V(x1, y0, back), V(x1, y1, back), V(x0, y1, back)], region, -Z, shade)
 
 
 # Cross sections run from turf to the wet sand. The exposed chalk band

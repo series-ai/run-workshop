@@ -428,6 +428,28 @@ def pillbox_hex(p):
     p.box((-0.9, 0.3, 0.6), (0.4, 0.3, 0.3), 'primary', right=V(0.87, 0, -0.5))
     p.box((0.95, 0.3, 0.55), (0.4, 0.3, 0.3), 'primary', right=V(0.87, 0, 0.5), ao=0.06)
     p.box((1.195, 0.34, -0.69), (1.2, 0.44, 0.36), 'secondary', right=V(-0.5, 0, -0.866))
+    pillbox_wear(p)
+
+
+def pillbox_wear(p):
+    """Soot over the slits, spalled concrete, painted camouflage and a damp band on the outer faces."""
+    apothem = HEX_R * cos(pi / 6) + 0.012
+    for k, theta in enumerate((0, pi / 3, -pi / 3, 2 * pi / 3, -2 * pi / 3, pi)):
+        n = V(sin(theta), 0, cos(theta))
+        t = V(cos(theta), 0, -sin(theta))
+
+        def at(u, y):
+            return n * apothem + t * u + Y * y
+
+        patch(p, [at(-1.12, 0.12), at(1.12, 0.12), at(1.12, 0.42), at(-1.12, 0.5)], 'secondary', n, -0.14)
+        if k < 3:
+            patch(p, [at(-0.42, 1.4), at(0.42, 1.4), at(0.3, 1.95), at(-0.2, 1.85)], 'eye', n, 0.12)
+        u = jitter(k * 5, 0.5)
+        patch(p, [at(u - 0.45, 0.75 + 0.2 * (k % 2)), at(u + 0.3, 0.7), at(u + 0.4, 1.0), at(u - 0.3, 1.08)],
+              'hair', n, 0.04)
+        if k >= 3:
+            patch(p, [at(-0.6, 1.5), at(-0.05, 1.42), at(0.0, 1.85), at(-0.5, 1.9)], 'secondary', n, -0.06)
+            patch(p, [at(0.4, 0.9), at(0.9, 1.0), at(0.85, 1.6), at(0.35, 1.45)], 'hair', n, -0.02)
 
 
 def pillbox_roof(p):
@@ -897,7 +919,8 @@ def setts(p, inside, y=0.24, depth=0.5, width=0.6):
             a, b = max(x, -3), min(x + width, 3)
             cx, cz = (a + b) / 2, z0 + depth / 2
             if inside(cx, cz):
-                patch(p, [V(a, y, z0), V(b, y, z0), V(b, y, z0 + depth), V(a, y, z0 + depth)], 'metal',
+                # Setts use the matte secondary region. The glossy metal region read as wet plastic.
+                patch(p, [V(a, y, z0), V(b, y, z0), V(b, y, z0 + depth), V(a, y, z0 + depth)], 'secondary',
                       ao=jitter(r * 31 + k, 0.12))
             x += width
             k += 1
@@ -943,7 +966,7 @@ def street(p, kind):
         setts(p, lambda x, z: abs(x) < 1.8 and z < 1.0)
         patch(p, [V(-1.8, 0.24, 1.0), V(1.8, 0.24, 1.0), V(1.8, 0.24, 3), V(-1.8, 0.24, 3)], 'skin')
         for x in (-1.04, 0.76):
-            patch(p, [V(x, 0.243, 1.6), V(x + 0.28, 0.243, 1.6), V(x + 0.28, 0.243, 3), V(x, 0.243, 3)], 'secondary')
+            patch(p, [V(x, 0.243, 1.6), V(x + 0.28, 0.243, 1.6), V(x + 0.28, 0.243, 3), V(x, 0.243, 3)], 'skin', ao=-0.2)
         for side in (-1, 1):
             a, b = sorted((side * 1.98, side * 3))
             pavement(p, a, b, -3, 0.6)
@@ -1025,10 +1048,7 @@ def room_furnish(p):
         d = V(cos(yaw), 0, -sin(yaw))
         p.box(V(x, 0.22, z), (0.42, 0.44, 0.42), 'secondary', right=d)
         p.box(V(x, 0.7, z) + V(-d.z, 0, d.x) * 0, (0.42, 0.52, 0.06), 'secondary', right=d)
-    block(p, -2.75, -1.25, 0, 0.95, -1.95, -1.6, 'secondary', -0.04)
-    block(p, -2.7, -1.3, 0.95, 1.85, -1.95, -1.82, 'secondary', 0.04)
-    for x in (-2.35, -1.65):
-        block(p, x - 0.22, x + 0.22, 1.2, 1.5, -1.84, -1.8, 'eye', 0.1)
+    # The clock and dresser set (homefront module) stands on the back wall.
     block(p, 1.3, 2.4, 0, 0.42, -1.9, 0.0, 'secondary')
     block(p, 1.36, 2.34, 0.42, 0.56, -1.86, -0.06, 'skin', 0.08)
     block(p, 1.4, 2.3, 0.56, 0.66, -1.84, -1.5, 'skin', 0.14)
@@ -1052,10 +1072,7 @@ def room_furnish(p):
     block(p, -1.3, -1.12, 0.42, 1.05, 0.45, 1.15, 'primary', -0.04)
     for z in (0.45, 1.09):
         block(p, -1.85, -1.2, 0.42, 0.62, z - 0.02, z + 0.06, 'primary', 0.08)
-    # Pictures hang on the papered walls. A cloth and lamp sit on the table.
-    for x, w in ((-0.7, 0.5), (0.55, 0.36)):
-        block(p, x - w / 2, x + w / 2, 1.55, 1.55 + w * 0.8, -1.81, -1.78, 'secondary', 0.04)
-        block(p, x - w / 2 + 0.05, x + w / 2 - 0.05, 1.6, 1.5 + w * 0.8, -1.78, -1.77, 'eye', 0.2)
+    # A cloth and lamp sit on the table. The clock and dresser set fills the back wall.
     block(p, -2.46, -1.24, 0.78, 0.8, -1.36, -0.14, 'skin', 0.12)
     p.lathe([(0.08, 0.8), (0.06, 1.0), (0.16, 1.05), (0.1, 1.2)], 5, 'accent', center=(-1.85, 0, -0.75),
             cap_start=True, cap_end=True, ao=0.15)

@@ -399,6 +399,23 @@ def tank_destroyer(p):
         quad(p, [V(x, 1.1, 0.2), V(x, 1.1, 0.8), V(x, 1.22, 0.8), V(x, 1.22, 0.2)], 'skin', V(0, 1.2, 0.5), 0.06)
     for x in (-1.1, 1.1):
         p.box((x, 1.0, 2.95), (0.2, 0.16, 0.12), 'accent', ao=0.12)
+    # Field stowage: jerrycans, packs and a rolled tarpaulin on the engine deck.
+    for x in (-1.25, -0.9):
+        p.box((x, 1.12, -2.35), (0.3, 0.42, 0.16), 'hair', bevel=0.02, ao=-0.04)
+    for x, z in ((-0.7, -2.2), (0.75, -1.95)):
+        p.box((x, 2.0, z), (0.42, 0.28, 0.34), 'secondary', taper=(0.9, 0.85), ao=0.08)
+    p.prism(V(-0.9, 1.98, -2.45), V(0.9, 1.98, -2.45), 0.13, 0.13, 5, 'skin', up=Y, ao=-0.06)
+    # Dark mottles break the casemate sides and roof.
+    for side in (-1, 1):
+        for z0, z1, y0, y1 in ((-2.2, -1.7, 1.0, 1.5), (0.9, 1.6, 0.95, 1.4)):
+            def at(z, y):
+                t = (y - 0.92) / 0.94
+                return V(side * (1.5 - 0.33 * t + 0.012), y, z * (1 - 0.14 * t) - 0.35 * t)
+            quad(p, [at(z0, y0), at(z1, y0 + 0.08), at(z1 - 0.1, y1), at(z0 + 0.15, y1 - 0.05)], 'secondary',
+                 V(0, 1.4, 0), -0.02)
+    for pts in (((-0.9, 1.875, -0.4), (-0.2, 1.875, -0.1), (-0.3, 1.875, 0.5), (-1.0, 1.875, 0.3)),
+                ((0.3, 1.875, 0.8), (0.95, 1.875, 0.6), (1.0, 1.875, 1.3), (0.4, 1.875, 1.4))):
+        quad(p, [V(*pt) for pt in pts], 'secondary', V(0, 0, 0), -0.02)
 
 
 BOMBER_RINGS = [(3.7, 0.5, 0.5, 2.05), (2.6, 0.62, 0.66, 2.1), (0.8, 0.6, 0.72, 2.2), (-1.2, 0.46, 0.62, 2.3),

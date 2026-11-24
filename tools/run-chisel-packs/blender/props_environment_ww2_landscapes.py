@@ -206,6 +206,24 @@ def net_rack(p):
         p.prism((x, 1.61, 0.14), (x, 1.78, 0.14), 0.12, 0.08, 6, 'accent', up=V(0, 0, 1))
 
 
+def gallery_wear(p, x, rise):
+    """Damp grime at the foot and chipped paint on both faces of a gallery parapet."""
+
+    def y_at(z, v):
+        return 0.24 + rise * (z + 3) / 6 + v
+
+    for face in (-1, 1):
+        fx = x + face * 0.074
+        out = V(face, 0, 0)
+        p.face([p.vert(V(fx, y_at(z, v), z)) for z, v in ((-2.95, 0.0), (2.95, 0.0), (2.95, 0.22), (-2.95, 0.3))],
+               'secondary', toward=out, ao=-0.12)
+        for k, (z, v, w, h) in enumerate(((-2.1, 0.55, 0.5, 0.22), (0.3, 0.42, 0.34, 0.3), (1.9, 0.62, 0.62, 0.16))):
+            z += 0.4 * face
+            p.face([p.vert(V(fx, y_at(zz, vv), zz)) for zz, vv in
+                    ((z, v), (z + w, v + 0.04), (z + w * 0.8, v + h), (z + 0.1, v + h - 0.03))],
+                   'skin', toward=out, ao=-0.04 * k)
+
+
 def gallery(p, style):
     turn = style == 'turn'
     rise = 0.9 if style == 'rise' else 0
@@ -220,6 +238,7 @@ def gallery(p, style):
             p.prism((x, y + 1.86, z), (x - side * 0.50, y + 2.58, z), 0.083, 0.083, 4, 'skin')
         if side == -1 or not turn:
             section(p, x - 0.07, x + 0.07, [(-3, 0.24), (3, 0.24 + rise), (3, 1.14 + rise), (-3, 1.14)], 'primary')
+            gallery_wear(p, x, rise)
     section(p, -1.88, 1.88, [(-3, 2.82), (3, 2.82 + rise), (3, 3.02 + rise), (-3, 3.02)], 'metal')
     for x in (-1.78, 1.78):
         section(p, x - 0.07, x + 0.07, [(-3, 2.61), (3, 2.61 + rise), (3, 2.84 + rise), (-3, 2.84)], 'skin')

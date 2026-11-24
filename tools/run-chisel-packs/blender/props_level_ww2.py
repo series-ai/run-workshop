@@ -10,6 +10,7 @@ from props_environment_ww2_armour import ENVIRONMENT_PROPS as ARMOUR_PROPS
 from props_environment_ww2_landmarks import ENVIRONMENT_PROPS as LANDMARK_PROPS
 from props_environment_ww2_finish import ENVIRONMENT_PROPS as FINISH_PROPS
 from props_environment_ww2_front import ENVIRONMENT_PROPS as FRONT_PROPS
+from props_environment_ww2_homefront import ENVIRONMENT_PROPS as HOMEFRONT_PROPS
 from props_environment_ww2_landscapes import ENVIRONMENT_PROPS as LANDSCAPE_PROPS
 from props_environment_ww2_ruins import ENVIRONMENT_PROPS as RUINS_PROPS
 from props_kit_ww2 import WW2_KIT_STATIC
@@ -178,10 +179,27 @@ def prop_armored_tank(part):
             part.box((sx, .47, 0), (.54, .94, 4.18), 'metal', bevel=.08, ao=-.06)
         part.box((0, 1.02, -.07), (2.12, .98, 3.98), 'primary', bevel=.06, taper=(.94, .90))
         part.box((0, .95, 1.84), (1.92, .58, .68), 'primary', taper=.75)
+        # Stowage: jerrycans and a tarpaulin roll on the rear deck, spare track on the glacis.
+        for x in (-.75, -.42):
+            part.box((x, 1.72, -1.75), (.3, .46, .16), 'secondary', bevel=.02, ao=-.04)
+        part.prism(V(-.15, 1.62, -1.6), V(.95, 1.62, -1.6), .14, .14, 5, 'accent', up=Y, ao=.04)
+        part.box((0, 1.27, 2.07), (1.2, .05, .4), 'metal', up=V(0, 1, .8).normalized(), ao=-.06)
+        # Dark mottles break the hull sides.
+        for side in (-1, 1):
+            def hull_x(y):
+                return side * (1.06 * (1 - .06 * (y - .53) / .98) + .012)
+            for z0, z1, y0 in ((-1.7, -.8, 1.0), (.3, 1.3, 1.02)):
+                part.face([part.vert(V(hull_x(y), y, z)) for y, z in
+                           ((y0, z0), (y0 - .03, z1), (y0 + .4, z1 - .2), (y0 + .42, z0 + .1))],
+                          'hair', toward=V(side, 0, 0), ao=-.02)
     with part.skinned(pk.rigid(turret=1.0)):
         part.box((0, 1.83, .08), (1.64, .86, 1.92), 'primary', bevel=.07, taper=.82, ao=.04)
         part.box((0, 1.88, 1.97), (.23, .23, 2.12), 'metal', bevel=.025, ao=.06)
         part.box((.35, 2.37, -.19), (.58, .26, .58), 'metal', bevel=.025)
+        part.box((0, 1.98, -.98), (1.3, .4, .3), 'secondary', bevel=.02, ao=-.04)
+        for x, z in ((-.35, .5), (.25, -.45)):
+            part.face([part.vert(V(x + dx, 2.262, z + dz)) for dx, dz in ((-.3, -.2), (.3, -.25), (.25, .2), (-.25, .25))],
+                      'hair', toward=Y, ao=-.02)
     return contract
 
 
@@ -299,6 +317,7 @@ WW2_LEVEL_STATIC = [
     *ARMOUR_PROPS,
     *LANDMARK_PROPS,
     *RUINS_PROPS,
+    *HOMEFRONT_PROPS,
     (prop_dirt_road_straight, 'Dirt Convoy Road'),
     (prop_dirt_road_corner, 'Dirt Road Corner'),
     (prop_dirt_road_crossroad, 'Dirt Road 4-Way Crossroad'),

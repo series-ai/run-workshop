@@ -73,10 +73,16 @@ def heavy_tank(p):
     p.box((0.52, 2.84, -1.0), (0.62, 0.1, 0.62), 'metal', ao=0.06)
     # A stowage bin hangs on the turret rear.
     p.box((0, 2.3, -2.3), (1.9, 0.6, 0.5), 'secondary', bevel=0.03, ao=-0.04)
-    # Camouflage bands break the turret and hull outline.
-    for x, z, w in ((-0.5, 0.2, 1.0), (0.55, -1.2, 0.8)):
-        p.box((x, 2.79, z), (w, 0.02, 0.45), 'skin', right=V(0.8, 0, 0.6), ao=0.04)
-    p.box((-0.9, 1.87, -0.4), (0.9, 0.02, 0.5), 'skin', right=V(0.6, 0, 0.8), ao=0.04)
+    # Camouflage mottles break the turret, deck and hull sides. A tarpaulin is rolled on the engine deck.
+    for pts in (((-1.0, 2.785, -0.1), (-0.1, 2.785, 0.4), (0.1, 2.785, 0.0), (-0.7, 2.785, -0.5)),
+                ((0.2, 2.785, -1.5), (0.9, 2.785, -1.1), (0.8, 2.785, -0.6), (0.1, 2.785, -0.9)),
+                ((-1.3, 1.865, -0.9), (-0.5, 1.865, -0.6), (-0.4, 1.865, 0.0), (-1.2, 1.865, -0.2))):
+        quad(p, [V(*pt) for pt in pts], 'skin', V(0, 0, 0), 0.04)
+    for side in (-1, 1):
+        x = side * 1.625
+        quad(p, [V(x, 1.2, 0.2), V(x, 1.15, 1.4), V(x, 1.7, 1.2), V(x, 1.75, 0.4)], 'skin', V(0, 1.4, 0.8), 0.03)
+        quad(p, [V(x, 1.2, -2.9), V(x, 1.25, -2.0), V(x, 1.7, -2.2), V(x, 1.72, -2.8)], 'skin', V(0, 1.4, -2.5), 0.03)
+    p.prism(V(-1.1, 2.0, -2.75), V(1.1, 2.0, -2.75), 0.15, 0.15, 5, 'secondary', up=Y, ao=0.06)
     for x in (-1.3, 1.3):
         p.box((x, 1.18, 3.05), (0.18, 0.16, 0.14), 'accent', ao=0.12)
     rod(p, (1.35, 1.12, -2.4), (1.35, 1.12, 1.6), 0.04, 'secondary')
@@ -122,6 +128,13 @@ def half_track(p):
     p.box((0.62, 1.55, -1.4), (0.36, 0.3, 0.5), 'skin', ao=0.04)
     p.box((-0.7, 1.05, -2.4), (0.5, 0.42, 0.4), 'accent', ao=-0.04)
     p.box((1.15, 1.4, -0.4), (0.03, 0.3, 0.5), 'skin', ao=0.1)
+    # Jerrycans ride on the rear plate. A bedroll lies on the side box. Mottles break the bonnet.
+    for x in (-0.3, 0.02):
+        p.box((x, 1.07, -2.85), (0.3, 0.46, 0.16), 'skin', bevel=0.02, ao=-0.06)
+    p.prism(V(-0.95, 2.05, -2.6), V(-0.95, 2.05, -1.2), 0.13, 0.13, 5, 'accent', up=Y, ao=0.04)
+    for pts in (((-0.6, 1.36, 1.4), (0.1, 1.31, 1.6), (0.0, 1.22, 2.2), (-0.65, 1.27, 1.9)),
+                ((0.2, 1.2, 2.4), (0.72, 1.16, 2.5), (0.72, 1.1, 2.9), (0.3, 1.1, 2.9))):
+        quad(p, [V(x, y + 0.012, z) for x, y, z in pts], 'skin', V(0, 0, 2.0), 0.04)
     # Unit and vehicle numbers mark both side boxes.
     for side in (-1, 1):
         x = side * 1.145
