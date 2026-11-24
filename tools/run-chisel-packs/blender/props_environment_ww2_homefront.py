@@ -716,13 +716,13 @@ def dugout_dress(p):
     for x in (0.45, 0.81):
         for z in (-2.12, -1.78):
             rod(p, (x, 0.24, z), (x, 0.66, z), 0.02, 'secondary', n=3, caps=False)
-    # A cast-iron stove warms the room. Its flue runs up through the roof logs.
-    p.lathe([(0.17, 0.24), (0.19, 0.3), (0.19, 0.7), (0.14, 0.76)], 6, 'eye', center=(-0.55, 0, -1.45), cap_end=True,
+    # A cast-iron stove warms the back-left corner, well clear of the doorway camera. Its flue runs through the roof.
+    p.lathe([(0.17, 0.24), (0.19, 0.3), (0.19, 0.7), (0.14, 0.76)], 6, 'eye', center=(-0.78, 0, -2.35), cap_end=True,
             ao=-0.04)
-    quad(p, [V(-0.65, 0.36, -1.27), V(-0.45, 0.36, -1.27), V(-0.45, 0.52, -1.27), V(-0.65, 0.52, -1.27)], 'accent',
-         V(-0.55, 0.45, -1.45), 0.3)
-    rod(p, (-0.55, 0.76, -1.45), (-0.55, 2.45, -1.45), 0.05, 'eye', n=4, caps=False)
-    p.lathe([(0.07, 0.76), (0.08, 0.86), (0.04, 0.9)], 5, 'metal', center=(-0.47, 0, -1.4), cap_end=True)
+    quad(p, [V(-0.88, 0.36, -2.17), V(-0.68, 0.36, -2.17), V(-0.68, 0.52, -2.17), V(-0.88, 0.52, -2.17)], 'accent',
+         V(-0.78, 0.45, -2.35), 0.3)
+    rod(p, (-0.78, 0.76, -2.35), (-0.78, 2.45, -2.35), 0.05, 'eye', n=4, caps=False)
+    p.lathe([(0.07, 0.76), (0.08, 0.86), (0.04, 0.9)], 5, 'metal', center=(-0.70, 0, -2.30), cap_end=True)
     # A unit banner hangs on the back wall.
     p.box((1.3, 1.62, -2.77), (0.56, 0.78, 0.012), 'accent', ao=-0.04)
     p.box((1.3, 1.66, -2.762), (0.26, 0.26, 0.012), 'skin', ao=0.08)

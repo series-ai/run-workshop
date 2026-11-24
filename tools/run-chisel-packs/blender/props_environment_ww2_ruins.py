@@ -21,6 +21,7 @@ from props_environment_ww2 import block, entry, road, section
 from props_environment_ww2_armour import disc, quad, track, wheel
 from props_environment_ww2_finish import extrusion
 from props_environment_ww2_front import bag, brick_chunks, jitter, rod
+from props_environment_ww2_townscape import smoke_plume, wreck_fire
 
 
 def patch(p, points, region, toward=Y, ao=0.0):
@@ -841,7 +842,7 @@ def rubble_street(p):
 
 
 def sandbag_curve(p):
-    """A three course sandbag breastwork on a 1.9 m arc. The open side is -Z. A stake braces each end."""
+    """A three course sandbag breastwork on a 1.9 m arc. The open side is -Z."""
     for course in range(3):
         n = 9 - course
         y = course * 0.17
@@ -853,9 +854,6 @@ def sandbag_curve(p):
             # Each bag sits 4 mm above or below its neighbours, so no two bag tops share a plane.
             bag(p, x, y + 0.004 * (k % 3), zz, 0.6, yaw=a - pi / 2, region='skin' if (k + course) % 3 else 'primary',
                 ao=0.02 * course + jitter(k + course * 9, 0.05))
-    for a in (0.12 * pi, 0.88 * pi):
-        x, zz = -2.05 * cos(a), 2.05 * sin(a) - 1.2
-        rod(p, (x, 0, zz), (x, 0.75, zz), 0.05, 'secondary', n=4)
 
 
 def flame(p, base, height, radius, lean, seed, region='accent', ao=0.1):
@@ -875,22 +873,6 @@ def ringy(c, r, n, seed):
               c.y, c.z + r * (1 + jitter(seed + k * 5, 0.15)) * sin(k * 2 * pi / n + seed)) for k in range(n)]
 
 
-def fire_wreck(p):
-    """Flames 2.4 m tall over a 1.6 m bed of glowing embers. Seat it on a wreck deck or a rubble heap."""
-    for i, (x, zz, h, r, lean) in enumerate(((0, 0, 2.3, 0.42, 0.25), (-0.45, 0.25, 1.6, 0.3, 0.15),
-                                             (0.5, -0.2, 1.75, 0.32, 0.3), (0.2, 0.45, 1.2, 0.26, 0.1),
-                                             (-0.3, -0.4, 1.3, 0.28, 0.22), (0.65, 0.35, 0.9, 0.2, 0.12))):
-        flame(p, (x, 0.05, zz), h, r, lean, i * 7 + 1, 'accent', 0.12 - 0.03 * i)
-    for i, (x, zz, h, r) in enumerate(((0.1, 0.05, 1.15, 0.34), (-0.25, -0.1, 0.8, 0.22), (0.35, 0.2, 0.7, 0.2))):
-        flame(p, (x, 0.05, zz), h, r, 0.12, i * 5 + 40, 'eye', 0.2)
-    for i, (x, zz, h, r) in enumerate(((-0.7, -0.1, 0.55, 0.2), (0.85, 0.0, 0.5, 0.18), (0.0, 0.7, 0.5, 0.2))):
-        flame(p, (x, 0.02, zz), h, r, 0.05, i * 3 + 60, 'skin', 0.0)
-    p.lathe([(0.82, 0.0), (0.6, 0.12), (0.2, 0.16)], 7, 'hair', ao=-0.06, cap_end=True, scale_z=0.8)
-    # Dark smoke rolls off the flame tips.
-    for i, (x, y, zz, r) in enumerate(((0.45, 2.5, 0.0, 0.42), (0.85, 2.95, 0.1, 0.5))):
-        puff(p, x, y, zz, r, 'metal', i + 3, ao=-0.06)
-
-
 def puff(p, x, y, zz, r, region, seed, squash=0.8, ao=0.0):
     """A soft faceted smoke puff: a squashed six sided ball with a darker underside and a lighter crown."""
     profile = [(r * 0.8, -r * squash * 0.5), (r, r * squash * 0.1), (r * 0.66, r * squash * 0.62)]
@@ -902,22 +884,6 @@ def puff(p, x, y, zz, r, region, seed, squash=0.8, ao=0.0):
 def ring_at(c, r, n, seed):
     return [V(c.x + r * (1 + jitter(seed * 3 + k, 0.1)) * cos(k * 2 * pi / n + seed * 0.7), c.y,
               c.z + r * (1 + jitter(seed * 7 + k, 0.1)) * sin(k * 2 * pi / n + seed * 0.7)) for k in range(n)]
-
-
-def smoke_column(p):
-    """A 10 m column of dark smoke that widens and leans downwind toward +X."""
-    for i in range(8):
-        t = i / 7
-        y = 0.7 + 8.2 * t ** 1.1
-        r = 0.78 + 1.05 * t
-        x = 2.8 * t ** 1.7
-        region = 'metal' if t < 0.3 else ('secondary' if t < 0.7 else 'skin')
-        # Two overlapping balls at each height, offset to alternate sides, fill the gaps between the levels.
-        side = 1 if i % 2 else -1
-        for k, (dx, dy, dz, s) in enumerate(((0, 0, 0, 1.0), (0.55 * side, 0.5, 0.4 * side, 0.78))):
-            puff(p, x + dx * r + jitter(i * 3 + k, 0.1), y + dy * r, dz * r + jitter(i * 5 + k, 0.12), r * s,
-                 region, i * 3 + k * 7 + 1, squash=1.0, ao=-0.06 + 0.08 * t + 0.05 * k)
-    puff(p, 3.3, 9.9, 0.2, 1.3, 'skin', 77, squash=0.8, ao=0.12)
 
 
 def smoulder_rubble(p):
@@ -1199,8 +1165,8 @@ ENVIRONMENT_PROPS = [
     entry('rubble_pile_brick', 'Brick Rubble Mound', rubble_pile_brick),
     entry('rubble_street', 'Street Edge Rubble Strip', rubble_street),
     entry('sandbag_curve', 'Curved Sandbag Breastwork', sandbag_curve),
-    entry('fire_wreck', 'Burning Wreck Fire', fire_wreck),
-    entry('smoke_column', 'Rising Smoke Column', smoke_column),
+    entry('fire_wreck', 'Burning Wreck Fire', wreck_fire),
+    entry('smoke_column', 'Rising Smoke Column', smoke_plume),
     entry('smoulder_rubble', 'Smouldering Rubble Heap', smoulder_rubble),
     entry('burnt_truck', 'Burnt-Out Lorry', burnt_truck),
     entry('tank_wreck', 'Knocked-Out Medium Tank', tank_wreck),
@@ -1209,5 +1175,4 @@ ENVIRONMENT_PROPS = [
     entry('beach_log_ramp', 'Mined Log Ramp Obstacle', beach_log_ramp),
     entry('sea_stack', 'Chalk Sea Stack', sea_stack),
     entry('cliff_scree', 'Fallen Chalk Scree', cliff_scree),
-    entry('tank_running_gear', 'Medium Tank Road Wheels and Treads', armoured_running_gear),
 ]

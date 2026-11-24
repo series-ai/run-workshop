@@ -3,6 +3,7 @@
 from math import cos, pi, sin
 
 from polykit import V, Y
+from props_environment_ww2 import lining
 
 
 def solid(p, outline, bottom, top, region):
@@ -257,6 +258,7 @@ def arcade(p, canvas, part='whole'):
     heights = [(-width, 2.36), (-width * 0.48, 2.69), (0, 3.17), (width * 0.48, 2.69), (width, 2.36)]
     for i, ((x, h), (u, k)) in enumerate(zip(heights, heights[1:])):
         extrusion(p, [(x, h), (u, k), (u, k + 0.11), (x, h + 0.11)], -3, 3, 'skin' if canvas else 'metal')
+        lining(p, (x, h - 0.015), (u, k - 0.015), -2.99, 2.99, V(0, -1, 0), 'skin', 0.3)
     for x in (-width, width):
         p.box((x, 2.30, 0), (0.10, 0.24, 5.98), 'primary')
     if canvas:
@@ -313,6 +315,10 @@ def fruit_barn(p, piece='all'):
             3,
             'primary' if i in (0, 7) else 'metal',
         )
+        if i not in (0, 7) and piece != 'body':
+            inward = V(-(k - h), u - x, 0)
+            lining(p, (x * 0.93, h * 0.96), (u * 0.93, k * 0.96), -2.99, 2.99, -inward if inward.y > 0 else inward,
+                   'skin', 0.3)
     if piece == 'roof':
         return
     # The back gable stops 1 cm inside the side walls and 5 mm inside their ends.

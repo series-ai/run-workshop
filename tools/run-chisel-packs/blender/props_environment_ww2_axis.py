@@ -293,8 +293,8 @@ def hull_fittings(p, hull, waterline, ports, drop, rail_z, size=0.34, region='ey
 def cruiser(p):
     """A heavy cruiser silhouette for the horizon: two forward and one after twin turrets, a tower bridge,
     two raked funnels, a tripod mast and an aircraft catapult."""
-    rings = [[V(-half, deck, z), V(-half * 0.95, CRUISER_WATERLINE, z), V(-keel, ky, z), V(keel, ky, z),
-              V(half * 0.95, CRUISER_WATERLINE, z), V(half, deck, z)] for z, half, deck, keel, ky in CRUISER_HULL]
+    rings = [[V(-half, deck, z), V(-half * 0.96, CRUISER_WATERLINE + 0.65, z), V(-keel, ky, z), V(keel, ky, z),
+              V(half * 0.96, CRUISER_WATERLINE + 0.65, z), V(half, deck, z)] for z, half, deck, keel, ky in CRUISER_HULL]
     p.loft(rings, 'primary', closed=False, cap_start=True, tip_end=V(0, 7.2, 29.6),
            band_regions=['primary', 'secondary', 'secondary', 'secondary', 'primary'],
            band_ao=[-0.04, -0.1, 0.0, -0.1, 0.04])

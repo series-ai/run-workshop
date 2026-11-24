@@ -20,7 +20,7 @@ from math import atan2, cos, pi, radians, sin, sqrt
 
 from mathutils import Matrix
 from polykit import V, X, Y, Z
-from props_environment_ww2 import block, entry, passage, section, spoil_crest
+from props_environment_ww2 import blades, block, entry, passage, section, spoil_crest
 from props_environment_ww2_finish import extrusion, pear_tree
 
 
@@ -285,8 +285,8 @@ def trench_dugout(p):
     block(p, -0.9, 0.9, 1.92, 1.98, -2.8, -2.52, 'secondary', 0.06)
     for i, x in enumerate((-0.75, -0.45, -0.1, 0.3, 0.62)):
         block(p, x - 0.1, x + 0.1, 1.98, 2.16 + 0.04 * (i % 2), -2.74, -2.56, ('accent', 'metal', 'primary')[i % 3], 0.1)
-    for x in (-0.05, 0.3):
-        rod(p, (x, 0.26, -2.62), (x + 0.12, 1.36, -2.76), 0.035, 'secondary', n=3, caps=False)
+    for x in (-1.34, -1.16):
+        rod(p, (x, 0.26, -2.62), (x + 0.06, 1.32, -2.76), 0.032, 'secondary', n=3, caps=False)
     for x, y, w in ((-0.5, 1.5, 0.3), (0.35, 1.25, 0.22)):
         block(p, x - w / 2, x + w / 2, y - 0.05, y + 0.05, -2.76, -2.74, 'accent', 0.1)
     for i, (x, z, h) in enumerate(((-0.5, -2.45, 0.42), (0.1, -2.35, 0.3), (-0.4, -1.95, 0.28))):
@@ -563,43 +563,24 @@ def pillbox_hex(p):
 
 
 def pillbox_wear(p):
-    """Weathering painted on the concrete, 1.2 cm off the walls.
-
-    A damp band runs round all six faces. Soot rises from each slit and narrows. Camouflage blotches wrap
-    round alternate corners, so each blotch continues on the next face and reads as paint, not a loose panel.
-    """
-    apothem = HEX_R * cos(pi / 6) + 0.012
-    half = HEX_R / 2 - 0.006
-    thetas = [k * pi / 3 for k in range(6)]
-    # Each corner k joins face k (at u = +half) and face k + 1 (at u = -half).
-    corners = [(1.05 + 0.3 * jitter(k * 3 + 1), 0.28 + 0.08 * jitter(k * 7 + 2), 0.55 + 0.2 * jitter(k * 5 + 3))
-               for k in range(6)]
-    for k, theta in enumerate(thetas):
+    """Architectural concrete detailing: grounded base plinth band, concrete drip hoods over the three embrasures
+    and three corner pilasters. No coplanar surface patches."""
+    apothem = HEX_R * cos(pi / 6)
+    p.lathe([(HEX_R + 0.05, 0.12), (HEX_R + 0.05, 0.32)], 6, 'secondary', phase=0, cap_start=False, cap_end=True,
+            ao=-0.06)
+    for k in range(6):
+        theta = k * pi / 3
         n = V(sin(theta), 0, cos(theta))
         t = V(cos(theta), 0, -sin(theta))
-
-        def at(u, y):
-            return n * apothem + t * u + Y * y
-
-        # The damp band has a ragged top in three spans.
-        heights = [0.36 + 0.1 * jitter(k * 11 + j, 1) for j in range(4)]
-        for j in range(3):
-            u0, u1 = -half + j * 2 * half / 3, -half + (j + 1) * 2 * half / 3
-            patch(p, [at(u0, 0.12), at(u1, 0.12), at(u1, heights[j + 1]), at(u0, heights[j])], 'secondary', n,
-                  -0.12 - 0.03 * (j % 2))
-        # Faces 0, 1 and 5 hold the slits (theta 0 and +/- 60 degrees).
+        # Concrete brow hood over each of the three firing slits (faces 0, 1, 5).
         if k in (0, 1, 5):
-            patch(p, [at(-0.45, 1.4), at(0.45, 1.4), at(0.2, 1.78), at(-0.1, 1.86)], 'secondary', n, -0.22)
-            patch(p, [at(-0.1, 1.86), at(0.2, 1.78), at(0.06, 2.12)], 'secondary', n, -0.18)
-        # Camouflage blotches wrap the even corners.
+            p.box(n * (apothem + 0.06) + Y * 1.47, (1.16, 0.14, 0.14), 'secondary', right=t, ao=0.04)
+        # Corner concrete pilaster at every alternate vertex.
         if k % 2 == 0:
-            y, h, reach = corners[k]
-            patch(p, [at(half - reach, y - h * 0.4), at(half, y - h), at(half, y + h), at(half - reach * 0.7, y + h * 0.8)],
-                  'hair', n, 0.04)
-        else:
-            y, h, reach = corners[k - 1]
-            patch(p, [at(-half, y - h), at(-half + reach * 0.8, y - h * 0.6), at(-half + reach, y + h * 0.5),
-                      at(-half, y + h)], 'hair', n, 0.04)
+            ca = theta + pi / 6
+            cn = V(sin(ca), 0, cos(ca))
+            ct = V(cos(ca), 0, -sin(ca))
+            p.box(cn * (HEX_R + 0.01) + Y * 1.25, (0.14, 2.06, 0.14), 'secondary', right=ct, ao=-0.02)
 
 
 def pillbox_roof(p):
@@ -664,20 +645,22 @@ def landing_craft(p):
 # ---- Raised fields, river and bridges ------------------------------------------
 
 def tufts(p, points, region='primary'):
-    for x, y, z, w in points:
-        p.box((x, y + 0.08, z), (w, 0.16, w * 0.62), region, corner=0.0, taper=0.62)
+    for n, (x, y, z, w) in enumerate(points):
+        blades(p, x, y, z, w, n, region)
 
 
-def field_high(p):
+def field_high(p, grass=True):
     block(p, -3, 3, 0, 1.06, -3, 3, 'secondary', -0.04)
     block(p, -3, 3, 1.06, 1.14, -3, 3, 'hair')
-    tufts(p, ((-1.2, 1.14, 0.9, 0.6), (1.4, 1.14, -1.3, 0.48), (0.2, 1.14, 2.1, 0.4)))
+    if grass:
+        tufts(p, ((-1.2, 1.14, 0.9, 0.6), (1.4, 1.14, -1.3, 0.48), (0.2, 1.14, 2.1, 0.4)))
 
 
-def field_rise(p):
+def field_rise(p, grass=True):
     section(p, -3, 3, [(-3, 0), (3, 0), (3, 1.06), (-3, 0.16)], 'secondary', -0.04)
     section(p, -3, 3, [(-3, 0.16), (3, 1.06), (3, 1.14), (-3, 0.24)], 'hair')
-    tufts(p, ((-1.6, 0.24 + 0.9 * 2.0 / 6, -1.0, 0.5), (1.2, 0.24 + 0.9 * 4.5 / 6, 1.5, 0.42)))
+    if grass:
+        tufts(p, ((-1.6, 0.24 + 0.9 * 2.0 / 6, -1.0, 0.5), (1.2, 0.24 + 0.9 * 4.5 / 6, 1.5, 0.42)))
 
 
 def ground_quad(p, corners):
@@ -692,10 +675,11 @@ def ground_quad(p, corners):
     patch(p, [V(x, 0, z) for x, z in ((-3, -3), (3, -3), (3, 3), (-3, 3))], 'secondary', -Y)
 
 
-def field_rise_corner(p):
+def field_rise_corner(p, grass=True):
     # The high corner is at +X +Z. Both raised edges match a rise.
     ground_quad(p, (0.24, 0.24, 1.14, 0.24))
-    tufts(p, ((1.3, 0.24 + 0.9 * 3.6 / 6, 1.8, 0.4),))
+    if grass:
+        tufts(p, ((1.3, 0.24 + 0.9 * 3.6 / 6, 1.8, 0.4),))
 
 
 def field_rise_inner(p):
@@ -746,6 +730,16 @@ def bridge_body(p, zs, ragged=None):
             top -= ragged[1]
         rings.append([V(-2.1, under, z), V(2.1, under, z), V(2.1, top, z), V(-2.1, top, z)])
     p.loft(rings, 'secondary', cap_start=True, cap_end=True)
+    # Two dark stone courses run along each spandrel wall, 6 mm proud of the face.
+    for side in (-1, 1):
+        x = side * 2.106
+        for a, b in zip(rings, rings[1:]):
+            for y in (0.62, 1.0):
+                if min(a[2].y, b[2].y) < y + 0.1 or max(arch_y(a[0].z) if abs(a[0].z) < 1.75 else 0,
+                                                      arch_y(b[0].z) if abs(b[0].z) < 1.75 else 0) > y - 0.05:
+                    continue
+                patch(p, [V(x, y, a[0].z), V(x, y, b[0].z), V(x, y + 0.07, b[0].z), V(x, y + 0.07, a[0].z)], 'primary',
+                      V(side, 0, 0), -0.1)
     for a, b in zip(rings, rings[1:]):
         patch(p, [V(-1.8, a[3].y + 0.006, a[3].z), V(1.8, a[2].y + 0.006, a[2].z),
                   V(1.8, b[2].y + 0.006, b[2].z), V(-1.8, b[3].y + 0.006, b[3].z)], 'skin',
@@ -753,19 +747,19 @@ def bridge_body(p, zs, ragged=None):
 
 
 def parapet(p, side, zs, gaps=()):
+    """A rubble parapet with a coping. At a gap the wall steps down and the coping follows the broken top."""
     x0, x1 = (1.8, 2.12) if side > 0 else (-2.12, -1.8)
-    for lo, hi, region in ((0.0, 0.66, 'secondary'), (0.66, 0.78, 'skin')):
+    tops = []
+    for z in zs:
+        drop = max((d for gz, d in gaps if abs(z - gz) < 1e-6), default=0.0)
+        tops.append(max(0.12, 0.66 - drop))
+    for region, lo_of, hi_of, flare in (('secondary', lambda t: 0.0, lambda t: t, 0.0),
+                                        ('skin', lambda t: t, lambda t: t + 0.12, 0.03)):
         rings = []
-        for z in zs:
+        for z, t in zip(zs, tops):
             base = deck_y(z)
-            h = hi
-            for gz, drop in gaps:
-                if abs(z - gz) < 1e-6:
-                    h = max(lo + 0.05, hi - drop)
-            rings.append([V(x0 - (0.03 if region == 'skin' else 0), base + lo, z),
-                          V(x0 - (0.03 if region == 'skin' else 0), base + h, z),
-                          V(x1 + (0.03 if region == 'skin' else 0), base + h, z),
-                          V(x1 + (0.03 if region == 'skin' else 0), base + lo, z)])
+            lo, hi = base + lo_of(t), base + hi_of(t)
+            rings.append([V(x0 - flare, lo, z), V(x0 - flare, hi, z), V(x1 + flare, hi, z), V(x1 + flare, lo, z)])
         p.loft(rings, region, closed=False, cap_start=True, cap_end=True, ao=0.04 if region == 'skin' else 0)
 
 
@@ -1284,6 +1278,10 @@ ENVIRONMENT_PROPS = [
     entry('field_rise', 'Field Rise', field_rise),
     entry('field_rise_corner', 'Field Rise Outer Corner', field_rise_corner),
     entry('field_rise_inner', 'Field Rise Inner Corner', field_rise_inner),
+    # Plain variants carry no grass clumps. Use them under buildings, so no blade pokes through a wall or floor.
+    entry('field_high_plain', 'Raised Field Under Building', field_high, False),
+    entry('field_rise_plain', 'Field Rise Under Building', field_rise, False),
+    entry('field_rise_corner_plain', 'Field Rise Corner Under Building', field_rise_corner, False),
     entry('river_valley', 'Stream Valley', river_valley),
     entry('bridge_arch', 'Stone Arch Bridge', bridge_arch),
     entry('bridge_arch_broken', 'Blown Stone Arch Bridge', bridge_arch_broken),

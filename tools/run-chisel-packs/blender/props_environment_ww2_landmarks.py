@@ -22,7 +22,7 @@ from math import cos, pi, sin
 
 from mathutils import Matrix
 from polykit import V, X, Y, Z
-from props_environment_ww2 import block, entry, section
+from props_environment_ww2 import block, entry, lining, section
 from props_environment_ww2_finish import extrusion
 from props_environment_ww2_front import brick_chunks, jitter, rod, sash_window, spread
 from props_level_common import gable_roof
@@ -305,18 +305,25 @@ def medical_tent(p, part='whole'):
     if part != 'roof':
         block(p, -2.37, 2.37, 0, 0.04, -3.1, 3.1, 'secondary', -0.04)
         block(p, -2.26, -2.2, 0.04, 1.46, -3.0, 3.0, 'skin', -0.04)
-        p.prism(V(2.24, 1.38, -3.0), V(2.24, 1.38, 3.0), 0.13, 0.13, 6, 'skin', up=Y, ao=0.05)
+        # The east wall is laced down under the rolled flap, so the ward is closed on both sides.
+        block(p, 2.2, 2.26, 0.04, 1.26, -3.0, 3.0, 'skin', -0.04)
+        p.prism(V(2.3, 1.36, -3.0), V(2.3, 1.36, 3.0), 0.12, 0.12, 6, 'skin', up=Y, ao=0.05)
         for z in (-2.7, 0.0, 2.7):
-            rod(p, (2.24, 0.04, z), (2.24, 1.42, z), 0.04, 'secondary')
+            rod(p, (2.32, 0.04, z), (2.32, 1.42, z), 0.04, 'secondary')
         rod(p, (0, 0.04, 0), (0, 3.0, 0), 0.05, 'secondary')
         extrusion(p, [(-2.2, 0.04), (2.2, 0.04), (2.2, 1.42), (0, 2.98), (-2.2, 1.42)], -3.04, -3.0, 'skin')
         extrusion(p, [(-2.2, 1.42), (2.2, 1.42), (0, 2.98)], 3.0, 3.04, 'skin')
+        # The door flaps close the front down to a 1.3 m doorway.
         for side in (-1, 1):
-            p.box((side * 1.7, 0.75, 3.06), (0.5, 1.42, 0.06), 'skin', ao=-0.08)
+            p.box((side * 1.43, 0.73, 3.02), (1.54, 1.38, 0.04), 'skin', ao=-0.08)
+        # Folding field cots: a canvas bed on crossed legs, with a folded blanket at the foot.
         for x in (-1.45, 1.35):
             for z in (-2.0, 0.0, 2.0):
-                block(p, x - 0.36, x + 0.36, 0.04, 0.48, z - 0.95, z + 0.95, 'secondary', -0.04)
-                block(p, x - 0.32, x + 0.32, 0.48, 0.6, z - 0.9, z + 0.5, 'primary', 0.06)
+                block(p, x - 0.34, x + 0.34, 0.42, 0.47, z - 0.95, z + 0.95, 'secondary', 0.04)
+                for zz in (z - 0.8, z + 0.8):
+                    rod(p, (x - 0.3, 0.04, zz), (x + 0.3, 0.42, zz), 0.022, 'metal', n=3, caps=False)
+                    rod(p, (x + 0.3, 0.04, zz), (x - 0.3, 0.42, zz), 0.022, 'metal', n=3, caps=False)
+                block(p, x - 0.32, x + 0.32, 0.47, 0.57, z + 0.35, z + 0.85, 'primary', 0.06)
         block(p, -0.5, 0.5, 0.04, 0.9, -2.9, -2.4, 'skin', 0.04)
         block(p, -0.2, 0.2, 0.62, 0.78, -2.39, -2.37, 'hair')
         p.box((0, 2.45, 0.2), (0.16, 0.24, 0.16), 'accent', ao=0.2)
@@ -325,6 +332,7 @@ def medical_tent(p, part='whole'):
     for side in (-1, 1):
         prof = [(side * 2.32, 1.42), (0, 3.0), (0, 3.06), (side * 2.32, 1.48)]
         extrusion(p, prof, -3.08, 3.08, 'skin')
+        lining(p, (side * 2.3, 1.405), (0, 2.985), -3.06, 3.06, V(0, -1, 0), 'skin', 0.3)
         # A cross panel lies on each pitch.
         mid = V(side * 1.15, 2.25 + 0.04, 0)
         slope = V(side * 2.32, -1.58, 0).normalized()
@@ -357,7 +365,10 @@ def camo_net(p):
         p.loft([top, low], 'primary', closed=False, two_sided=True, thickness=0.02, inner_ao=-0.12)
     for x, z in ((-2.95, -2.55), (2.95, -2.55), (-2.95, 2.55), (2.95, 2.55)):
         rod(p, (x, 0, z), (x, 2.5, z), 0.05, 'secondary')
-    rod(p, (0, 0, 0), (0, 2.92, 0), 0.06, 'secondary')
+    # Ridge posts at the two ends keep the central vehicle bay clear of any center pole.
+    for z in (-2.55, 2.55):
+        rod(p, (0, 0, z), (0, 2.86, z), 0.05, 'secondary')
+    rod(p, (0, 2.86, -2.55), (0, 2.86, 2.55), 0.045, 'secondary', n=4)
     for k in range(9):
         i, j = 1 + k % 3, 1 + k // 3
         v = rings[j][i]

@@ -39,6 +39,16 @@ def patch(p, points, region, direction, shade=0):
     p.face([p.vert(v) for v in points], region, toward=direction, ao=shade)
 
 
+def lining(p, a, b, z0, z1, toward, region='skin', ao=0.3):
+    """A pale ceiling face under a roof slope from (x, y) `a` to `b`, run from z0 to z1.
+
+    The underside of a roof faces the dark ground light, so a bare underside reads black at eye level.
+    The lining carries a lighter shade and sits 1.5 cm under the roof face.
+    """
+    p.face([p.vert(V(a[0], a[1], z0)), p.vert(V(b[0], b[1], z0)), p.vert(V(b[0], b[1], z1)), p.vert(V(a[0], a[1], z1))],
+           region, toward=toward, ao=ao)
+
+
 def wob(i, scale=1.0):
     """A repeatable value in [-scale, scale]. It gives the same values as jitter() in the front module."""
     return scale * (((i * 7919 + 104729) % 997) / 498.0 - 1.0)
@@ -427,9 +437,8 @@ def coast(p, start, middle, end):
     for x, key, warp in [(-3, start, 0), (-1.15, middle, 0.27), (1.22, middle, -0.21), (3, end, 0)]:
         rows.append([V(x, h, z + warp * sin(i * pi / 6)) for i, (z, h) in enumerate(COAST[key])])
     for j, (a, b) in enumerate(pairwise(rows)):
-        for i, role in enumerate(('hair', 'primary', 'skin', 'metal', 'skin', 'skin')):
-            if middle == 'beach' and i == 3:
-                role = 'secondary'
+        # Band 3 is damp shingle. It uses the matte secondary region: the glossy metal region read as asphalt.
+        for i, role in enumerate(('hair', 'primary', 'skin', 'secondary', 'skin', 'skin')):
             pts = [a[i], a[i + 1], b[i + 1], b[i]]
             for tri in (pts[:3], [pts[0], pts[2], pts[3]]):
                 patch(p, tri, role, Y, (0.05 * j - 0.08) if i == 4 else 0)
@@ -439,7 +448,7 @@ def coast(p, start, middle, end):
         p.box(
             (x, 0.25 + h * scale / 2, z),
             (w * scale, h * scale, w * 0.73 * scale),
-            'secondary' if middle == 'beach' else 'metal',
+            'secondary',
             corner=0.07,
             taper=0.63,
             right=V(0.94, 0, 0.34),
@@ -502,12 +511,12 @@ def road(p, style, wear=0):
             x = wob(seed + 3 * k, 0.1)
             patch(p, [at(x - w, z0 + 0.15), at(x + w * 0.5, z0), at(x + w, z1 - 0.2), at(x - w * 0.6, z1)], 'hair',
                   Y, -0.05)
-    # Puddles lie in the ruts.
-    puddles = {0: ((-0.9, -1.5, 0.7), (0.9, 1.3, 0.9)),
-               1: ((-0.9, -2.0, 1.1), (0.9, -0.4, 1.4), (-0.88, 1.5, 0.9), (0.25, 2.3, 0.5)),
-               2: ((-0.9, -2.2, 0.6), (0.9, 2.4, 0.5))}[wear]
+    # Puddles lie tidily inside the ruts.
+    puddles = {0: ((-0.9, -1.5, 0.55), (0.9, 1.3, 0.62)),
+               1: ((-0.9, -2.0, 0.68), (0.9, -0.4, 0.68), (-0.88, 1.5, 0.62), (0.25, 2.3, 0.42)),
+               2: ((-0.9, -2.2, 0.52), (0.9, 2.4, 0.46))}[wear]
     for k, (x, z, length) in enumerate(puddles):
-        w = 0.16 + 0.06 * wear
+        w = 0.13 + 0.03 * wear
         pts = [at(x + w * cos(a) * (1 + wob(seed + k * 6 + m, 0.25)), z + length / 2 * sin(a), 0.006)
                for m, a in enumerate(i * pi / 3 for i in range(6))]
         patch(p, pts, 'eye', Y, 0.06)
@@ -533,10 +542,30 @@ def road(p, style, wear=0):
             block(p, 2.36, 2.58, 0.72, 0.79, z - 0.12, z + 0.12, 'metal')
 
 
-def meadow(p):
+def blades(p, x, y, z, w, seed=0, region='primary', cap=None):
+    """A clump of six narrow grass blades that fan out from one root. The clump is `w` metres across."""
+    for k in range(6):
+        a = k * 2 * pi / 6 + seed * 0.7
+        lean = V(cos(a) * 0.5, 1, sin(a) * 0.5).normalized()
+        height = w * (0.7 + 0.3 * ((k + seed) % 3))
+        if cap:
+            height = min(height, cap)
+        root = V(x + cos(a) * w * 0.12, y - 0.01, z + sin(a) * w * 0.12)
+        side = V(-sin(a), 0, cos(a)) * w * 0.09
+        tip = root + lean * height
+        p.face([p.vert(root - side), p.vert(root + side), p.vert(tip)], region if k % 2 else 'hair',
+               toward=V(cos(a), 0.3, sin(a)), ao=0.03 * (k % 3) - 0.02)
+        p.face([p.vert(root + side), p.vert(root - side), p.vert(tip)], region, toward=V(-cos(a), 0.3, -sin(a)), ao=-0.06)
+
+
+def meadow(p, grass=True):
     block(p, -3, 3, 0, 0.24, -3, 3, 'hair')
-    for x, z, width in ((-0.9, 1, 0.68), (-0.52, 1.33, 0.51), (1.13, -1.1, 0.42)):
-        p.box((x, 0.32, z), (width, 0.16, width * 0.62), 'primary', corner=0.06, taper=0.62)
+    if not grass:
+        return
+    for n, (x, z, width) in enumerate(((-0.9, 1, 0.68), (-0.52, 1.33, 0.51), (1.13, -1.1, 0.42), (1.9, 1.8, 0.4),
+                                       (-2.1, -1.6, 0.46))):
+        # Walk-on pasture: the blades stay under the 0.3 m knee probe of the route check.
+        blades(p, x, 0.24, z, width, n, cap=0.27)
 
 
 def shore_lane(p):
@@ -708,6 +737,7 @@ def entry(key, label, draw, *args):
 ENVIRONMENT_PROPS = [
     entry('coast_cart_cut', 'Beach Cart Cut', shore_lane),
     entry('field_margin', 'Pasture Infill', meadow),
+    entry('field_margin_plain', 'Pasture Infill Under Building', meadow, False),
     entry('road_bend', 'Cart Road Bend', road_bend),
     entry('town_flats', 'Shuttered Terrace House', building, 'flats', 'gambrel'),
     entry('town_shop', 'Market Street Shop', building, 'shop', 'slate'),
