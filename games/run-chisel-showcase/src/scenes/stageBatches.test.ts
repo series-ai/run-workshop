@@ -29,7 +29,9 @@ describe('layout batches', () => {
       at('prop_windmill', 0, 0), at('prop_windmill', 1, 0),
       at('prop_crate', 0, 1, { clip: 'Open' }), at('prop_crate', 0, 2), at('prop_crate', 0, 3),
     ], { kind: 'layout' })
-    expect(batches.map(({ key, placements }) => [key, placements.length])).toEqual([['0', 1], ['1', 1], ['2', 1], ['base/prop_crate', 2]])
+    expect(batches.map(({ key, placements }) => [key, placements.length])).toEqual([
+      ['single:base/prop_windmill@0,0,0', 1], ['single:base/prop_windmill@1,0,0', 1], ['single:base/prop_crate@0,0,1', 1], ['base/prop_crate', 2],
+    ])
   })
 
   it('splits one prop into one batch per material', () => {
@@ -41,6 +43,28 @@ describe('layout batches', () => {
     const tilted = at('prop_crate', 4, 5, { rotationY: 1.2, scale: [2, 1, 3] })
     const [batch] = group([at('prop_crate', 0, 0), tilted], { kind: 'layout' })
     expect(batch!.placements[1]).toBe(tilted)
+  })
+
+  it('keys a single prop by its placement, not by its list index', () => {
+    // A roof toggle removes placements before the animated props. A key by list index then moves
+    // the element of one animated prop to another prop, and the reused element loads the wrong GLB.
+    const PROPS_WITH_LAMP = new Map([...PROPS, ['prop_lamp', item('prop_lamp', ['Flicker'])]])
+    const keys = (placements: PropPlacement[]) => new Map(groupStagePlacements({
+      placements, props: PROPS_WITH_LAMP, rule: { kind: 'layout' }, materialKeyFor: () => 'base', isFloorTile: () => false,
+    }).filter(({ placements: [first] }) => first!.id !== 'prop_crate').map(({ key, item: entry, placements: [first] }) => [key, `${entry.id}@${first!.position.join(',')}`]))
+    const roof = at('prop_crate', 0, 0)
+    const windmill = at('prop_windmill', 1, 0)
+    const lamp = at('prop_lamp', 2, 0)
+    const withRoof = keys([roof, windmill, lamp])
+    const withoutRoof = keys([windmill, lamp])
+    expect([...withoutRoof]).toEqual([...withRoof])
+    const swapped = keys([lamp, windmill])
+    for (const [key, prop] of swapped) expect(withRoof.get(key)).toBe(prop)
+  })
+
+  it('gives two single placements at the same spot their own keys', () => {
+    const batches = group([at('prop_windmill', 0, 0), at('prop_windmill', 0, 0)], { kind: 'layout' })
+    expect(new Set(batches.map(({ key }) => key)).size).toBe(2)
   })
 
   it('fails loudly on a prop that the catalog does not have', () => {
@@ -55,7 +79,8 @@ describe('cell batches', () => {
       at('prop_crate', 0.5, 0.5), at('prop_crate', 1.5, 0.5),
     ], { kind: 'cell', span: 6 })
     expect(batches.map(({ key, placements }) => [key, placements.length])).toEqual([
-      ['floor/prop_floor/0/0', 2], ['floor/prop_floor/1/0', 1], ['floor/prop_floor/-1/0', 1], ['4', 1], ['5', 1],
+      ['floor/prop_floor/0/0', 2], ['floor/prop_floor/1/0', 1], ['floor/prop_floor/-1/0', 1],
+      ['single:base/prop_crate@0.5,0,0.5', 1], ['single:base/prop_crate@1.5,0,0.5', 1],
     ])
   })
 })
