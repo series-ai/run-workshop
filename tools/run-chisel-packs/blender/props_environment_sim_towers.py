@@ -25,6 +25,7 @@ from math import atan2, cos, pi, sin, sqrt
 
 from mathutils import Matrix
 from polykit import V, X, Y, Z
+from props_environment_sim_streets import blob, faceted_sedan, limb, street_hornbeam, street_maple
 
 P = 2.958
 GROUND = 2.8
@@ -614,46 +615,6 @@ def _arch(p, x, z, radius, y, side, region='secondary'):
     p.face([p.vert(V(x, h, u)) for u, h in points], region, toward=X * side, ao=-0.3)
 
 
-def faceted_sedan(p, paint, lower=None, trim='metal'):
-    """A four-door saloon, 4.04 m long. The body is lofted, so the hood, cabin and deck slope."""
-    lower = lower or paint
-    stations = [  # z, bottom, waist, deck top, half width
-        (2.02, 0.32, 0.50, 0.64, 0.74), (1.86, 0.25, 0.56, 0.76, 0.86), (1.0, 0.25, 0.6, 0.86, 0.88),
-        (0.52, 0.25, 0.6, 0.92, 0.88), (-0.95, 0.25, 0.6, 0.93, 0.88), (-1.62, 0.25, 0.6, 0.9, 0.87),
-        (-1.94, 0.28, 0.57, 0.82, 0.84), (-2.02, 0.33, 0.52, 0.68, 0.74),
-    ]
-    rings = [[V(-w * 0.94, b, z), V(w * 0.94, b, z), V(w, m, z), V(w * 0.96, t, z), V(-w * 0.96, t, z), V(-w, m, z)]
-             for z, b, m, t, w in stations]
-    p.loft(rings, paint, cap_start=True, cap_end=True)
-    # The lower body band takes the door color.
-    for side in (-1, 1):
-        p.face([p.vert(V(side * w, h, z)) for w, h, z in
-                ((0.885, 0.27, 1.02), (0.885, 0.27, -1.6), (0.885, 0.6, -1.6), (0.885, 0.6, 1.02))],
-               lower, toward=X * side, ao=-0.04)
-        for z in (1.3, -1.3):
-            _arch(p, side * 0.895, z, 0.42, 0.3, side)
-    cabin = [(0.56, 0.9, 0.9, 0.78, 0.74), (0.02, 0.91, 1.44, 0.8, 0.64), (-0.72, 0.92, 1.45, 0.8, 0.64),
-             (-1.36, 0.9, 0.94, 0.78, 0.72)]
-    rings = [[V(-wb, yb, z), V(wb, yb, z), V(wt, yt, z), V(-wt, yt, z)] for z, yb, yt, wb, wt in cabin]
-    p.loft(rings, 'eye', ao=0.1)
-    p.box((0, 1.465, -0.35), (1.32, 0.05, 0.78), paint, corner=0.06)
-    for side in (-1, 1):
-        for z0, z1 in ((0.5, 0.0), (-0.3, -0.4), (-1.3, -0.74)):
-            p.face([p.vert(V(side * x, y, z)) for x, y, z in
-                    ((0.795, 0.92, z0 + 0.05), (0.795, 0.92, z0 - 0.07), (0.655, 1.44, z1 - 0.07), (0.655, 1.44, z1 + 0.05))],
-                   paint, toward=V(side, 0.3, 0))
-        p.box((side * 0.92, 0.98, 0.48), (0.12, 0.09, 0.16), paint)
-        p.box((side * 0.89, 0.7, -0.2), (0.02, 0.03, 0.14), trim)
-        _wheel(p, side * 0.83, 1.3, 0.33, 0.22, side)
-        _wheel(p, side * 0.83, -1.3, 0.33, 0.22, side)
-        p.plate(V(side * 0.56, 0.6, 1.95), V(0, 0.3, 1), Y, 0.34, 0.12, 0.02, 'skin', shrink=0.9, ao=0.16)
-        p.plate(V(side * 0.56, 0.7, -2.0), V(0, 0.2, -1), Y, 0.32, 0.12, 0.02, 'primary', shrink=0.9, ao=0.1)
-    p.plate(V(0, 0.52, 2.0), V(0, 0.2, 1), Y, 0.6, 0.14, 0.02, 'secondary', shrink=0.9, ao=-0.1)
-    for z, face in ((2.03, Z), (-2.03, -Z)):
-        p.box((0, 0.33, z), (1.5, 0.12, 0.1), trim, corner=0.03)
-    p.plate(V(0, 0.52, -2.02), -Z, Y, 0.42, 0.12, 0.01, 'skin', shrink=0.95)
-
-
 def prop_sim_env_police_car(p):
     faceted_sedan(p, 'skin', 'secondary')
     p.box((0, 1.51, -0.3), (1.0, 0.07, 0.24), 'secondary')
@@ -661,7 +622,7 @@ def prop_sim_env_police_car(p):
         p.box((side * 0.27, 1.58, -0.3), (0.42, 0.08, 0.2), region, ao=0.14)
     p.box((0, 0.42, 2.08), (1.2, 0.26, 0.08), 'secondary')
     for side in (-1, 1):
-        p.face([p.vert(V(side * 0.888, h, z)) for h, z in ((0.62, 1.0), (0.62, -1.55), (0.7, -1.55), (0.7, 1.0))],
+        p.face([p.vert(V(side * 0.884, h, z)) for h, z in ((0.6, 1.0), (0.6, -1.55), (0.66, -1.55), (0.66, 1.0))],
                'accent', toward=X * side, ao=0.06)
 
 
@@ -785,12 +746,28 @@ def prop_sim_env_billboard(p):
     p.box((0, 4.92, 0.42), (5.0, 0.05, 0.05), 'metal')
     p.box((0, 6.0, -0.1), (6.2, 2.9, 0.22), 'secondary')
     p.plate(V(0, 6.0, 0.01), Z, Y, 6.0, 2.7, 0.02, 'skin', shrink=0.99)
-    p.plate(V(-1.6, 5.95, 0.03), Z, Y, 2.6, 2.4, 0.02, 'primary', shrink=0.98)
-    p.plate(V(1.3, 6.65, 0.03), Z, Y, 2.8, 0.5, 0.02, 'accent', shrink=0.96)
-    p.plate(V(1.3, 5.9, 0.03), Z, Y, 2.0, 0.24, 0.02, 'accent', shrink=0.96)
-    p.plate(V(1.0, 5.4, 0.03), Z, Y, 1.4, 0.24, 0.02, 'secondary', shrink=0.96)
-    p.lathe([(0.5, 5.4), (0.62, 5.95), (0.5, 6.5)], 8, 'hair', center=(-1.6, 0, 0.08), scale_z=0.15,
-            cap_start=True, cap_end=True)
+    # The poster: a sun disc behind a soda bottle, a diagonal band and a block headline.
+    def poster(points, region, z=0.025, ao=0.06):
+        p.face([p.vert(V(x, y, z)) for x, y in points], region, toward=Z, ao=ao)
+
+    poster([(-3.0, 4.65), (-0.2, 4.65), (0.9, 7.35), (-1.9, 7.35)], 'primary', z=0.032, ao=0.0)
+    p.prism((-1.75, 6.1, 0.03), (-1.75, 6.1, 0.06), 1.0, 1.0, 12, 'accent', up=Y, cap_start=False, ao=0.1)
+    p.prism((-1.75, 6.1, 0.06), (-1.75, 6.1, 0.07), 0.62, 0.62, 12, 'skin', up=Y, cap_start=False, ao=0.18)
+    for pts in ([(-2.05, 4.75), (-1.45, 4.75), (-1.45, 5.95), (-2.05, 5.95)],
+                [(-2.05, 5.95), (-1.45, 5.95), (-1.62, 6.35), (-1.88, 6.35)],
+                [(-1.86, 6.35), (-1.64, 6.35), (-1.64, 6.9), (-1.86, 6.9)]):
+        poster(pts, 'hair', z=0.085, ao=0.04)
+    poster([(-1.9, 6.9), (-1.6, 6.9), (-1.6, 7.02), (-1.9, 7.02)], 'secondary', z=0.09)
+    poster([(-2.05, 5.2), (-1.45, 5.2), (-1.45, 5.6), (-2.05, 5.6)], 'skin', z=0.09, ao=0.12)
+    for x0, x1, y in ((0.2, 2.7, 6.75), (0.2, 2.1, 6.2), (0.2, 2.5, 5.65)):
+        p.plate(V((x0 + x1) / 2, y, 0.035), Z, Y, x1 - x0, 0.36, 0.02, 'secondary', shrink=0.96)
+        for i in range(int((x1 - x0) / 0.42)):
+            x = x0 + 0.18 + i * 0.42
+            poster([(x + 0.09, y - 0.18), (x + 0.13, y - 0.18), (x + 0.13, y + 0.18), (x + 0.09, y + 0.18)],
+                   'skin', z=0.056, ao=0.1)
+    p.prism((2.35, 5.05, 0.03), (2.35, 5.05, 0.06), 0.42, 0.38, 8, 'primary', up=Y, cap_start=False, ao=0.12)
+    poster([(2.2, 4.95), (2.5, 4.95), (2.5, 5.15), (2.2, 5.15)], 'skin', z=0.065, ao=0.16)
+    p.plate(V(0.9, 5.05, 0.035), Z, Y, 1.4, 0.2, 0.02, 'accent', shrink=0.96)
     for x in (-2, 0, 2):
         p.prism((x, 4.65, 0.4), (x, 4.95, 0.9), 0.03, 0.03, 4, 'metal', up=X)
         p.box((x, 4.98, 0.95), (0.3, 0.08, 0.14), 'secondary')
@@ -826,37 +803,14 @@ def prop_sim_env_pillar_hydrant(p):
 
 # ---- Trees and planters ---------------------------------------------------------------------
 
-def _trunk(p, height, radius):
-    _post(p, 0, 0, 0, height, radius, radius * 0.7, 6, 'secondary', cap_start=False)
-
-
-def _clusters(p, clusters, region, n=7):
-    """Faceted foliage clumps. Each clump is (x, y, z, radius, half height, ao)."""
-    for i, (cx, cy, cz, rx, ry, ao) in enumerate(clusters):
-        p.lathe([(rx * 0.5, cy - ry * 0.85), (rx, cy - ry * 0.2), (rx * 0.84, cy + ry * 0.42)], n, region,
-                center=(cx, 0, cz), cap_start=True, tip_end=V(cx, cy + ry, cz), phase=0.4 * i, ao=ao)
-
-
-def _limbs(p, base, tips, radius=0.07):
-    for x, y, z in tips:
-        p.prism(base, (x, y, z), radius, radius * 0.55, 4, 'secondary', up=V(0, 0, 1) if abs(z - base[2]) < 0.3 else Y)
-
-
 def prop_sim_env_street_tree_round(p):
-    # A broad street tree: five clumps of different size around a forked trunk.
-    _trunk(p, 2.3, 0.13)
-    _limbs(p, (0, 2.0, 0), ((-0.7, 2.9, 0.3), (0.65, 3.0, -0.3), (0.1, 3.4, 0.0)))
-    _clusters(p, ((0, 3.55, 0, 1.0, 0.9, 0.06), (-0.78, 3.0, 0.38, 0.62, 0.62, -0.04),
-                  (0.78, 3.1, -0.32, 0.6, 0.6, 0.0), (0.28, 4.05, 0.5, 0.52, 0.5, 0.12),
-                  (-0.2, 2.8, -0.72, 0.56, 0.5, -0.06)), 'hair')
+    # A street maple: seven uneven lobes over a trunk that forks into visible limbs.
+    street_maple(p)
 
 
 def prop_sim_env_street_tree_column(p):
-    # A columnar tree built from stacked clumps that narrow toward the top.
-    _trunk(p, 1.6, 0.12)
-    _clusters(p, ((0, 2.1, 0, 0.74, 0.8, -0.04), (0.12, 3.2, -0.08, 0.7, 0.85, 0.02),
-                  (-0.1, 4.3, 0.08, 0.6, 0.8, 0.06), (0.05, 5.3, 0, 0.44, 0.75, 0.12),
-                  (0.32, 2.9, 0.34, 0.4, 0.5, -0.02)), 'hair', n=6)
+    # A columnar hornbeam: one jagged flame-shaped mass with side lobes and a forked base.
+    street_hornbeam(p)
 
 
 def prop_sim_env_tree_planter(p):
@@ -865,10 +819,13 @@ def prop_sim_env_tree_planter(p):
     for x, z, w, d in ((0, 0.68, 1.6, 0.22), (0, -0.68, 1.6, 0.22), (0.68, 0, 0.22, 1.14), (-0.68, 0, 0.22, 1.14)):
         p.box((x, 0.51, z), (w, 0.06, d), 'primary')
     p.box((0, 0.46, 0), (1.14, 0.04, 1.14), 'secondary')
-    _post(p, 0, 0, 0.48, 1.9, 0.09, 0.07, 6, 'secondary')
-    _limbs(p, (0, 1.7, 0), ((-0.5, 2.3, 0.25), (0.5, 2.35, -0.2)), radius=0.05)
-    _clusters(p, ((0, 2.6, 0, 0.78, 0.6, 0.06), (-0.58, 2.3, 0.3, 0.5, 0.42, -0.02),
-                  (0.56, 2.36, -0.26, 0.5, 0.44, 0.0), (0.12, 3.05, 0.2, 0.42, 0.36, 0.12)), 'accent')
+    _post(p, 0, 0, 0.48, 1.85, 0.09, 0.07, 6, 'secondary')
+    for tip in ((-0.55, 2.35, 0.28), (0.55, 2.4, -0.22), (0.05, 2.75, -0.1)):
+        limb(p, (0, 1.75, 0), tip, 0.05, 0.03)
+    for i, (c, r, ao) in enumerate((((0.02, 2.75, 0.02), (0.74, 0.5, 0.7), 0.08), ((-0.62, 2.35, 0.32), (0.46, 0.36, 0.44), -0.02),
+                                    ((0.6, 2.42, -0.28), (0.48, 0.38, 0.44), 0.0), ((0.16, 3.12, 0.24), (0.38, 0.3, 0.36), 0.14),
+                                    ((-0.2, 2.5, -0.55), (0.36, 0.3, 0.34), -0.04))):
+        blob(p, c, *r, 'accent', 81 + i, ao=ao)
 
 
 def prop_sim_env_planter_long(p):

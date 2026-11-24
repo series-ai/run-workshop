@@ -418,6 +418,11 @@ def _bracket(p, x, y, reach=0.72):
     p.prism((x, y - 0.32, 0.14), (x, y - 0.02, reach * 0.7), 0.02, 0.02, 4, 'metal', up=X)
 
 
+def _bar_pts(u0, v0, u1, v1, w=0.018):
+    from props_environment_sim_streets import _bar
+    return _bar((u0, v0), (u1, v1), w)
+
+
 def prop_sim_env_storefront_pharmacy(p):
     _front_frame(p)
     _door(p, -0.78, 0.06)
@@ -493,9 +498,17 @@ def prop_sim_env_storefront_books(p):
             p.box((x, y + 0.03 + h / 2, -0.26), (0.08, h, 0.22), regions[(i + row * 2) % len(regions)])
     # An open book hangs from the bracket.
     _bracket(p, -0.9, 2.62, reach=0.8)
-    for s in (-1, 1):
-        p.box((-0.9 + s * 0.05, 2.28, 0.48), (0.08, 0.4, 0.5), 'skin', right=V(1, 0, 0), up=V(s * 0.3, 1, 0))
-        p.box((-0.9 + s * 0.09, 2.28, 0.48), (0.02, 0.36, 0.46), 'accent', right=V(1, 0, 0), up=V(s * 0.3, 1, 0))
+    # The board faces along the street and shows an open book on both faces.
+    from mathutils import Matrix
+    from props_environment_sim_streets import _glyph
+    _box(p, -0.935, -0.865, 1.98, 2.58, 0.2, 0.8, 'accent', corner=0.012)
+    with p.placed(Matrix.Translation((-0.9, 0, 0))):
+        _glyph(p, V(0, 2.28, 0.5), [([(-0.22, -0.12), (-0.01, -0.16), (-0.01, 0.12), (-0.22, 0.16)], 'skin', 0),
+                                    ([(0.01, -0.16), (0.22, -0.12), (0.22, 0.16), (0.01, 0.12)], 'skin', 0)]
+               + [(_bar_pts(-0.18, v + 0.02, -0.05, v), 'accent', 0.003) for v in (0.06, -0.02, -0.1)]
+               + [(_bar_pts(0.05, v, 0.18, v + 0.02), 'accent', 0.003) for v in (0.06, -0.02, -0.1)])
+    for z in (0.3, 0.7):
+        _box(p, -0.908, -0.892, 2.58, 2.62, z - 0.008, z + 0.008, 'metal', cap_start=False, cap_end=False)
     for x in (-0.4, 0.1, 0.5):
         p.box((x, 2.46, 0.15), (0.28, 0.14, 0.02), 'skin', ao=0.14)
 

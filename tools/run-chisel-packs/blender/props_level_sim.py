@@ -7,7 +7,8 @@ from props_environment_sim import ENVIRONMENT_PROPS
 from props_environment_sim_civic import ENVIRONMENT_PROPS as CIVIC_PROPS
 from props_environment_sim_district import ENVIRONMENT_PROPS as DISTRICT_PROPS
 from props_environment_sim_finish import ENVIRONMENT_PROPS as FINISH_PROPS
-from props_environment_sim_towers import ENVIRONMENT_PROPS as TOWER_PROPS, faceted_sedan
+from props_environment_sim_towers import ENVIRONMENT_PROPS as TOWER_PROPS
+from props_environment_sim_streets import ENVIRONMENT_PROPS as STREET_PROPS, faceted_sedan
 from props_kit_sim import SIM_KIT_STATIC
 from props_sim_market import SIM_MARKET_STATIC
 
@@ -224,6 +225,16 @@ def prop_convenience_store(part):
     part.box(V(0, 2.66, 0.92), (1.84, 0.38, 0.16), 'accent', bevel=0.01, ao=0.14)
     door_unit(part, (-0.56, 0, 1.06), 0.86, 2.08, 'metal', 'eye', 'metal')
     window_pane(part, V(0.54, 1.08, 1.07), Z, Y, 0.88, 0.84, 'metal', 'eye')
+    # Corner pilasters, a plinth, sills and side windows break up the flat walls.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            part.box(V(sx * 1.3, 1.14, sz * 1.03), (0.16, 2.28, 0.16), 'secondary', ao=-0.02)
+        for z in (-0.5, 0.45):
+            window_pane(part, V(sx * 1.335, 1.3, z), X * sx, Y, 0.62, 0.78, 'metal', 'eye')
+            part.box(V(sx * 1.37, 0.86, z), (0.1, 0.06, 0.72), 'secondary')
+    part.box(V(0, 0.1, 0), (2.74, 0.2, 2.2), 'secondary', ao=-0.08)
+    part.box(V(-0.56, 2.24, 1.2), (1.2, 0.07, 0.3), 'secondary', ao=0.04)
+    part.box(V(0.54, 0.6, 1.12), (1.0, 0.06, 0.12), 'secondary')
 
 
 def prop_park_gazebo(part):
@@ -244,7 +255,7 @@ def prop_city_taxi(part):
     faceted_sedan(part, 'primary')
     part.box((0, 1.53, -0.3), (.52, .1, .24), 'skin', bevel=.02, ao=.14)
     for side in (-1, 1):
-        part.face([part.vert(V(side * .888, h, z)) for h, z in ((.66, .95), (.66, -1.5), (.72, -1.5), (.72, .95))],
+        part.face([part.vert(V(side * .884, h, z)) for h, z in ((.6, .95), (.6, -1.5), (.66, -1.5), (.66, .95))],
                   'secondary', toward=X * side, ao=-.04)
 
 
@@ -421,6 +432,7 @@ SIM_LEVEL_STATIC = [
     *DISTRICT_PROPS,
     *TOWER_PROPS,
     *CIVIC_PROPS,
+    *STREET_PROPS,
     (prop_road_straight, 'Asphalt Straight Road'),
     (prop_road_corner, 'Asphalt Corner Road'),
     (prop_road_tsplit, 'Asphalt T-Intersection'),
