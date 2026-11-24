@@ -18,7 +18,7 @@ import { updateReturnsCameraNear } from './portalScene';
 import { cyclePlayTool, isGameKey, isThrusterHeld, toolForKey, type PlayTool, type UiTool } from './keyBindings';
 import { engageCall, inputLive } from '../game/playGate';
 import type { PlayGateApi } from '../ui/usePlayGate';
-import { applyLook, BUTTONS_UP, ignoreUntilRelease, pausedInput, pressButton } from './pointerMapping';
+import { applyLook, BUTTONS_UP, createLookFilter, ignoreUntilRelease, pausedInput, pressButton } from './pointerMapping';
 import { clearTouchInput, consumeTouchSample, syncTouchWeapon, touchPrimary, TOUCH_LOOK_SENSITIVITY, type TouchInput } from '../ui/touchInput';
 import { frameClockMs } from './frameClock';
 
@@ -109,10 +109,17 @@ export function PointerInput({
   const { port, onClearInput } = gate;
   useEffect(() => {
     if (!port.onPointer) return undefined;
+    const lookFilter = createLookFilter();
+    let capturing = false;
     return port.onPointer((input) => {
       const state = gateRef.current.state;
-      if (state.view !== 'playing' || state.look !== 'capture') return;
+      const live = state.view === 'playing' && state.look === 'capture';
+      // A new capture is a new lock: its first movement can be a spike.
+      if (live && !capturing) lookFilter.lockChanged();
+      capturing = live;
+      if (!live) return;
       if (input.type === 'move') {
+        if (!lookFilter.accept(input.movementX, input.movementY)) return;
         if (input.movementX !== 0 || input.movementY !== 0) lastLookMs.current = performance.now();
         const view = applyLook({ yaw: yaw.current, pitch: pitch.current }, input.movementX, input.movementY, LOOK_SENSITIVITY);
         yaw.current = view.yaw;
@@ -130,6 +137,9 @@ export function PointerInput({
     let isDragging = false;
     let lastX = 0;
     let lastY = 0;
+    const lookFilter = createLookFilter();
+    const onLockChange = () => lookFilter.lockChanged();
+    document.addEventListener('pointerlockchange', onLockChange);
 
     const onPointerDown = (event: MouseEvent) => {
       recordInputEvent();
@@ -158,6 +168,7 @@ export function PointerInput({
       recordInputEvent();
       if (tool === 'orbit') return;
       if (document.pointerLockElement === dom) {
+        if (!lookFilter.accept(event.movementX, event.movementY)) return;
         if (event.movementX !== 0 || event.movementY !== 0) lastLookMs.current = performance.now();
         const view = applyLook({ yaw: yaw.current, pitch: pitch.current }, event.movementX, event.movementY, LOOK_SENSITIVITY);
         yaw.current = view.yaw;
@@ -249,6 +260,7 @@ export function PointerInput({
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('mouseup', onPointerUp);
       document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('pointerlockchange', onLockChange);
       dom.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);

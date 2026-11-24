@@ -5,6 +5,29 @@ export interface LookAngles {
   readonly pitch: number;
 }
 
+/** Most movement (pixels) on one axis that one mouse event can carry from a hand. */
+export const LOOK_SPIKE_PX = 400;
+
+/**
+ * Chromium can report a very large movementX/Y on the first mouse events after
+ * a pointer lock starts, most of all while the window enters fullscreen. One
+ * such event turns the view to the pitch limit. The filter drops the first
+ * movement after each lock change and any event larger than LOOK_SPIKE_PX.
+ */
+export function createLookFilter() {
+  let skipNext = false;
+  return {
+    lockChanged(): void { skipNext = true; },
+    accept(movementX: number, movementY: number): boolean {
+      if (skipNext) {
+        skipNext = false;
+        return false;
+      }
+      return Math.abs(movementX) <= LOOK_SPIKE_PX && Math.abs(movementY) <= LOOK_SPIKE_PX;
+    },
+  };
+}
+
 /** Turns the view by a mouse motion (pixels × radians per pixel). */
 export function applyLook(view: LookAngles, movementX: number, movementY: number, sensitivity: number): LookAngles {
   return {

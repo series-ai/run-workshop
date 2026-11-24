@@ -355,7 +355,8 @@ describe('native returns doors', () => {
     expect(sim.state.players[0]!.ridingVehicle).toBe(true);
     sim.edit((physics) => setPhysicsBodyVelocity(physics, 'vehicle-chassis', [0, 0, -8 / TICK_RATE]));
     const setupTeleports = physicsStateBodyById(sim.state.world, 'vehicle-chassis')!.teleportCounter!;
-    step(sim, 25, { ...NEUTRAL_INPUT, moveZ: 1 });
+    // The chassis faces +z, so it reverses through the door; a forward stick would brake it.
+    step(sim, 25, { ...NEUTRAL_INPUT, moveZ: -1 });
     const chassis = physicsStateBodyById(sim.state.world, 'vehicle-chassis')!;
     const rider = sim.state.players[0]!;
     expect(chassis.teleportCounter).toBe(setupTeleports + 1);

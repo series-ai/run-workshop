@@ -45,6 +45,7 @@ import { nextSlowWindowCount, QUALITY_FALLBACK, type RenderQuality } from './ren
 import type { YardAudioControl } from '../audio/useYardAudio';
 import type { TouchInput } from '../ui/touchInput';
 import type { YardControllerInput } from '../ui/useControllerInput';
+import { ShaderWarmup } from './ShaderWarmup';
 
 /** Drops the automatic high tier to low when frames stay slow. */
 function QualityFallback({ onFallback }: { onFallback: () => void }) {
@@ -190,6 +191,7 @@ export function YardScene({ onAudioFrame, controller, tool, quality, onQualityFa
         minDpr={isMobile ? 0.85 : 1.0}
         maxDpr={isMobile ? 1.25 : 1.5}
       />
+      <ShaderWarmup />
       <SceneRoot onAudioFrame={onAudioFrame} controller={controller} tool={tool} quality={quality} onQualityFallback={onQualityFallback} onToolChange={onToolChange} bodies={bodies} renderRef={renderRef} onBodiesChange={setBodies} gate={gate} touchInput={touchInput} attractionInput={attractionInput} controllerInput={controllerInput} />
     </Canvas>
   );

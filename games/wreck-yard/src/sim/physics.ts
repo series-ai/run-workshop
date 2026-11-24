@@ -206,6 +206,13 @@ export function toChunk(voxels: Uint8Array, dims: VoxelDims) {
  * tiers still rest on each other. The render mesh keeps its full size.
  */
 export const STORAGE_COLLIDER_SIDE_INSET = 0.025;
+/**
+ * The buggy's center of mass sits this far (m) below the center of its voxel
+ * shape, near axle height. A high center of mass lifts the rear wheels under
+ * braking and the front wheels under throttle (the Jolt and ArcadeCar vehicle
+ * samples also put it at the bottom of the chassis).
+ */
+export const BUGGY_CENTER_OF_MASS_DROP = 0.6;
 
 function originOffset(dims: VoxelDims) {
   return vec3(meters, -(dims.x - 1) * 0.5 * VOXEL_SIZE, -(dims.y - 1) * 0.5 * VOXEL_SIZE, -(dims.z - 1) * 0.5 * VOXEL_SIZE);
@@ -284,7 +291,9 @@ export function makePhysicsBody(body: YardBody, pose: BodyPose): YardPhysicsBody
       angularVelocity: body.motion === 'fixed' ? vec3(radiansPerSecond, 0, 0, 0) : vec3(radiansPerSecond, pose.angularVelocity, TICK_RATE),
       mass: cooked.body.mass,
       inertia: cooked.body.inertia,
-      centerOfMass: cooked.body.centerOfMass,
+      centerOfMass: body.id === 'vehicle-chassis'
+        ? vec3(meters, cooked.body.centerOfMass.x, cooked.body.centerOfMass.y - BUGGY_CENTER_OF_MASS_DROP, cooked.body.centerOfMass.z)
+        : cooked.body.centerOfMass,
       sleeping: pose.sleeping ?? (fullCrate && pose.linearVelocity.every((v) => v === 0) && pose.angularVelocity.every((v) => v === 0)),
       // A whole loose tire keeps rolling: it has less damping than other bodies.
       linearDamping: perSecond(bodyLinearDamping(body)),
@@ -292,9 +301,9 @@ export function makePhysicsBody(body: YardBody, pose: BodyPose): YardPhysicsBody
       // Storage and returns crates and their fragments grip each other harder than wood (sim/materials.ts).
       material: body.storageBay ? STACK_CRATE_MATERIAL : body.material,
       filter: WORLD_FILTER,
-      // Syncplay rc.78 publishes contact events only for bodies that enable them. Impacts, drum
-      // dents, lamp hits and crate breaks read them (step.ts).
-      enableContactEvents: true,
+      // Impacts, drum dents, lamp hits and crate breaks read hit events (impacts.ts stepContacts).
+      // Begin events stay off: a settling pile fires one for every resting contact.
+      enableContactEvents: false,
       enableHitEvents: true,
     },
   };
@@ -573,6 +582,21 @@ export function removePhysicsBodies(open: OpenYardPhysicsWorld, ids: readonly st
   open.world.edit((edit) => { for (const id of ids) edit.removeBody(physicsBodyHandle(open, id)); });
   bodyTopologies.delete(open);
   for (const id of ids) open.bodyIds.delete(id);
+}
+
+/**
+ * Removes `removeIds` and creates `add` in one world edit. Each Syncplay edit has a large
+ * fixed cost (about 2.5 ms), so a blast that smashes six crates pays it once, not twelve times.
+ */
+export function swapPhysicsBodies(open: OpenYardPhysicsWorld, removeIds: readonly string[], add: readonly YardPhysicsBodyInput3D[]): void {
+  if (removeIds.length === 0 && add.length === 0) return;
+  const created = open.world.edit((edit) => {
+    for (const id of removeIds) edit.removeBody(physicsBodyHandle(open, id));
+    return add.map((entry) => ({ id: entry.id, body: edit.createBody({ ...entry.body, key: entry.id }) }));
+  }).created;
+  bodyTopologies.delete(open);
+  for (const id of removeIds) open.bodyIds.delete(id);
+  for (const entry of created) open.bodyIds.set(entry.id, entry.body.id);
 }
 
 export function removePhysicsBody(open: OpenYardPhysicsWorld, id: string): void {

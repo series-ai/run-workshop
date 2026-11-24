@@ -2,7 +2,11 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { ROBOT_SLOTS } from './avatars/robotSlots';
 import { Toon } from './style/toonMaterial';
 
-const HAMMER_HEAD = new RoundedBoxGeometry(0.214, 0.103, 0.105, 2, 0.012);
+/**
+ * The head runs along z, the plane of the swing: the swing turns the hammer about x, so a
+ * striking face (the steel plates at each end) leads into the target, not the flat side.
+ */
+const HAMMER_HEAD = new RoundedBoxGeometry(0.105, 0.103, 0.214, 2, 0.012);
 
 export function paintColor(slot: number): string {
   return ROBOT_SLOTS[slot]?.colors.paint ?? ROBOT_SLOTS[0].colors.paint;
@@ -28,9 +32,9 @@ export function HammerModel() {
       <mesh position={[0, 0.145, 0]} geometry={HAMMER_HEAD}>
         <Toon color="#4d5b66" />
       </mesh>
-      {[-0.105, 0.105].map(x => (
-        <mesh key={x} position={[x, 0.145, 0]}>
-          <boxGeometry args={[0.008, 0.076, 0.077]} />
+      {[-0.105, 0.105].map(z => (
+        <mesh key={z} position={[0, 0.145, z]}>
+          <boxGeometry args={[0.077, 0.076, 0.008]} />
           <Toon color="#9cabb2" />
         </mesh>
       ))}

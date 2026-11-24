@@ -59,12 +59,10 @@ describe('impacts from contacts', () => {
     expect(kept[1]).toBe(other);
   });
 
-  it('begins only with begin events, and touches with begin and hit events', () => {
+  it('reads only hit events: a begin event is not a hard contact', () => {
     const began = contact(drum.id, `${SHELL_PREFIX}floor`, 4, 'resolved', [1, 2]);
     const hit = contact(pallet.id, `${SHELL_PREFIX}floor`, 9, 'resolved', [1, 3]);
-    const contacts = stepContacts({ begin: [began], end: [], hit: [hit] });
-    expect(contacts.began).toEqual([began]);
-    expect(contacts.touching).toEqual([began, hit]);
+    expect(stepContacts({ begin: [began], end: [], hit: [hit] }).touching).toEqual([hit]);
   });
 
   it('sounds the lift deck as steel, and fails loudly when a side of a contact has no named material', () => {

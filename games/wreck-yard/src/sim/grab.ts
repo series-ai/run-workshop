@@ -48,7 +48,8 @@ export function advanceHoldPoint(hold: HoldPoint, aim: Vec3): HoldPoint {
  * Apply the SDK servo before the physics step. The saved hold point and the
  * restored body supply all state. No servo instance survives a rollback.
  */
-export function grabServo(world: PhysicsWorld3D, body: PhysicsBodyHandle3D, hold: HoldPoint): boolean {
+/** `localAnchor` is the body point (body coordinates) that the servo moves to the hold point. */
+export function grabServo(world: PhysicsWorld3D, body: PhysicsBodyHandle3D, hold: HoldPoint, localAnchor: Vec3 = [0, 0, 0]): boolean {
   const { mass } = world.readMotion(body);
   // Close the gap to the start position, then move with the hold point.
   const holdStart = sub(hold.point, hold.velocity);
@@ -58,7 +59,7 @@ export function grabServo(world: PhysicsWorld3D, body: PhysicsBodyHandle3D, hold
     body,
     targetWorldPosition: vec3(meters, holdStart),
     targetVelocity: vec3(metersPerSecond, hold.velocity, 1 / DT),
-    localAnchor: vec3(meters, 0, 0, 0),
+    localAnchor: vec3(meters, localAnchor),
     stiffness: newtonsPerMeter(mass / (GRAB_SERVO_TIME * DT)),
     damping: newtonSecondsPerMeter(mass / DT),
     angularDamping: perSecond((1 - GRAB_SPIN_KEEP) / DT),

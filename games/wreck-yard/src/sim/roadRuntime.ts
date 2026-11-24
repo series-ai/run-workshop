@@ -1,13 +1,24 @@
 import { createDeterministicBotBlackboard, tickDeterministicHfsm } from '@series-inc/rundot-syncplay/browser';
 import { meters, metersPerSecond, newtonMeters, newtons, ORIENTATION_HOLD_DEFAULT_GAINS, orientationHoldTorque3D, perSecond, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
-import { DT } from './constants';
+import { DT, VOXEL_SIZE } from './constants';
 import { fragmentVoxelBody } from './fracture';
 import { grabServo } from './grab';
 import { add, clamp, length, rotate, sub, type Vec3 } from './math';
 import { addPhysicsBodies, makePhysicsBody, physicsBodyById, physicsBodyHandle, poseOf, removePhysicsBodies, type OpenYardPhysicsWorld } from './physics';
 import { buggySpawn } from './presets';
 import { ROAD, ROAD_WORKER_FSM, roadBarrelSpawn, roadCarCarryPoint, roadMagnetPosition, roadResetActive } from './roadCourse';
+import { ROAD_WORKER_DIMS } from './roadWorker';
 import type { ContraptionState, PlayerState, YardBody, YardStats } from './state';
+
+let carCenterOfMassCache: Vec3 | null = null;
+/** The buggy's center of mass in body coordinates. Its voxel design fixes it, so it is cooked once. */
+function carCenterOfMass(): Vec3 {
+  if (carCenterOfMassCache) return carCenterOfMassCache;
+  const com = makePhysicsBody(buggySpawn().body, { position: [0, 0, 0], rotation: [0, 0, 0, 1], linearVelocity: [0, 0, 0], angularVelocity: [0, 0, 0] }).body.centerOfMass;
+  if (!com) throw new Error('WRECK_YARD_BUGGY_CENTER_OF_MASS_MISSING');
+  carCenterOfMassCache = [com.x, com.y, com.z];
+  return carCenterOfMassCache;
+}
 
 export interface RoadContext {
   readonly physics: OpenYardPhysicsWorld;
@@ -72,23 +83,55 @@ export function wreckRoadCar(w: RoadContext, at: Vec3): void {
   w.stats = { ...w.stats, fractures: w.stats.fractures + 1 };
 }
 
+/** Meters past the worker's bottom at which its treads still touch the ground. */
+const TREAD_REACH = 0.12;
+const WORKER_HALF_HEIGHT = ROAD_WORKER_DIMS.y * VOXEL_SIZE / 2;
+
+/** True when something other than the worker is under it: its treads can push. */
+function workerGrounded(w: RoadContext, position: { readonly x: number; readonly y: number; readonly z: number }): boolean {
+  return w.physics.world.raycast({
+    x: meters(position.x), y: meters(position.y), z: meters(position.z), dx: 0, dy: -1, dz: 0,
+    maxDistance: meters(WORKER_HALF_HEIGHT + TREAD_REACH), hitTriggers: false, hitSensors: false, maxPortalDepth: 0,
+  }).some((hit) => hit.bodyKey !== ROAD.workerId);
+}
+
+/** Heading (radians) of the worker's front, its local +z, as atan2(x, z). */
+function workerYaw(q: { readonly x: number; readonly y: number; readonly z: number; readonly w: number }): number {
+  return Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
+}
+
+/**
+ * Drives the worker like a tracked vehicle: on the ground it turns in place toward
+ * the heading, then moves only along its front, forward or back, and the treads
+ * stop any sideways slide. In the air it gets no force, so a thrown worker lands
+ * before it drives.
+ */
 function driveWorker(w: RoadContext, target: Vec3, facingYaw?: number): void {
   const handle = physicsBodyHandle(w.physics, ROAD.workerId);
   const motion = w.physics.world.readMotion(handle);
+  if (!workerGrounded(w, motion.position)) return;
   const dx = target[0] - motion.position.x;
   const dz = target[2] - motion.position.z;
   const distance = Math.hypot(dx, dz);
-  const yaw = facingYaw ?? (distance > 0.15 ? Math.atan2(dx, dz) : Math.PI / 2);
-  const q = motion.orientation;
-  const currentYaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
+  // Treads cannot slide sideways. A target off the required heading's line comes first: the worker
+  // turns toward it and drives there, then turns to the required heading for the last straight part.
+  const offLine = facingYaw === undefined ? 0 : Math.abs(dx * Math.cos(facingYaw) - dz * Math.sin(facingYaw));
+  const yaw = facingYaw !== undefined && (offLine < 0.15 || distance <= 0.15)
+    ? facingYaw
+    : distance > 0.15 ? Math.atan2(dx, dz) : Math.PI / 2;
+  const currentYaw = workerYaw(motion.orientation);
   const yawError = Math.atan2(Math.sin(yaw - currentYaw), Math.cos(yaw - currentYaw));
   const aligned = Math.abs(yawError) < 0.14;
   const speed = aligned ? Math.min(ROAD.workerSpeed, distance * 5) : 0;
-  const force = [dx, dz].map((value, axis) => {
-    const desired = distance > 0.12 ? value / distance * speed : 0;
-    const current = axis === 0 ? motion.linearVelocity.x : motion.linearVelocity.z;
-    return Math.max(-14, Math.min(14, (desired - current) / 0.07)) * motion.mass;
-  });
+  // Tread drive: speed along the front (back when the target is behind), no sideways speed.
+  const front = [Math.sin(currentYaw), Math.cos(currentYaw)] as const;
+  const behind = dx * front[0] + dz * front[1] < 0;
+  const desired = distance > 0.12 ? (behind ? -speed : speed) : 0;
+  const along = motion.linearVelocity.x * front[0] + motion.linearVelocity.z * front[1];
+  const sideways = motion.linearVelocity.x * front[1] - motion.linearVelocity.z * front[0];
+  const push = clamp((desired - along) / 0.07, -14, 14);
+  const grip = clamp(-sideways / 0.07, -14, 14);
+  const force = [(front[0] * push + front[1] * grip) * motion.mass, (front[1] * push - front[0] * grip) * motion.mass];
   const targetYaw = currentYaw + clamp(yawError, -0.35, 0.35);
   // Scale torque gains to the remaining native body after a cut or blast.
   const inertia = Math.min(motion.inertia.xx, motion.inertia.yy, motion.inertia.zz);
@@ -160,7 +203,9 @@ function stepWorker(w: RoadContext): void {
     grabServo(w.physics.world, physicsBodyHandle(w.physics, job.bodyId), { point: carry, velocity: [worker.vx, worker.vy, worker.vz] });
   } else if (agent.state === 'return' && worker.x < ROAD.laneX - 0.3) {
     target = [ROAD.laneX, worker.y, worker.z];
-    facingYaw = -Math.PI / 2;
+    // After a delivery it faces the slots (-x) and backs out to its lane. Thrown anywhere else, it turns and drives forward.
+    const facingSlots = Math.abs(Math.atan2(Math.sin(workerYaw(worker.orientation) + Math.PI / 2), Math.cos(workerYaw(worker.orientation) + Math.PI / 2))) < Math.PI / 4;
+    facingYaw = facingSlots ? -Math.PI / 2 : undefined;
   }
   driveWorker(w, target, facingYaw);
 }
@@ -175,9 +220,11 @@ export function stepRoadCourse(w: RoadContext): void {
   w.physics.world.setLinearVelocity(physicsBodyHandle(w.physics, ROAD.magnetId), vec3(metersPerSecond, velocity, 1 / DT));
   const age = w.frame - resetFrame;
   if (age >= 0 && age < ROAD.releaseTick && w.physics.bodyIds.has('vehicle-chassis') && !heldByPlayer(w, 'vehicle-chassis')) {
-    const point = roadCarCarryPoint(magnet);
-    grabServo(w.physics.world, physicsBodyHandle(w.physics, 'vehicle-chassis'), { point, velocity });
     const car = w.physics.world.readMotion(physicsBodyHandle(w.physics, 'vehicle-chassis'));
+    // Hold the car at its center of mass, which sits low in the chassis: an anchor above it swings the car.
+    const anchor = carCenterOfMass();
+    const point = add(roadCarCarryPoint(magnet), rotate(anchor, [car.orientation.x, car.orientation.y, car.orientation.z, car.orientation.w]));
+    grabServo(w.physics.world, physicsBodyHandle(w.physics, 'vehicle-chassis'), { point, velocity }, anchor);
     const hold = orientationHoldTorque3D(car.orientation, car.angularVelocity, { x: 0, y: 1, z: 0, w: 0 }, ORIENTATION_HOLD_DEFAULT_GAINS);
     w.physics.world.applyForce(physicsBodyHandle(w.physics, 'vehicle-chassis'), vec3(newtons, 0, 0, 0), hold.torque);
   }

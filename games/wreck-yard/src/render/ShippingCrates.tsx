@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject } fr
 import * as THREE from 'three';
 import { portalExitClipPlane3D, portalTransformMatrix3D, type PortalRenderEndName } from '@series-inc/rundot-syncplay/physics/3d';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { VOXEL_SIZE } from '../sim/constants';
+import { SCORCH_MATERIAL, VOXEL_SIZE } from '../sim/constants';
+import { CRATE_BREAK } from '../sim/crateBreak';
+import { crateArtGeometry, type CrateArtCells } from './crateArtMesh';
 import { crateTone, toneOfFaces } from '../sim/crateArt';
 import { voxelStats } from '../sim/physics';
 import type { CrateArrow, CrateFace, YardBody } from '../sim/state';
@@ -114,7 +116,13 @@ function drawCrateCell(context: CanvasRenderingContext2D, { boards, marking }: C
   context.fillStyle = boards.wood;
   context.fillRect(0, 0, CELL_PX, CELL_PX);
   context.fillStyle = boards.seam;
-  for (let y = 102; y < CELL_PX; y += 102) context.fillRect(0, y, CELL_PX, 3);
+  // One seam between each pair of boards, on the voxel rows where a smashed face splits
+  // (sim/crateBreak.ts). The canvas top is the top of the texture (V = 1).
+  const boards6 = CRATE_VOXELS / CRATE_BREAK.boardVoxels;
+  for (let board = 1; board < boards6; board += 1) {
+    const v = CELL_V_RANGE[0] + (CELL_V_RANGE[1] - CELL_V_RANGE[0]) * board / boards6;
+    context.fillRect(0, (1 - v) * CELL_PX - 1.5, CELL_PX, 3);
+  }
   context.globalAlpha = 0.12;
   context.fillStyle = boards.grain;
   for (let y = 10; y < CELL_PX; y += 24) context.fillRect(0, y, CELL_PX, 2);
@@ -184,6 +192,8 @@ function crateAtlasTexture(): THREE.CanvasTexture {
 interface CrateMaterials {
   readonly atlas: THREE.CanvasTexture;
   readonly body: THREE.MeshToonMaterial;
+  /** Smashed pieces: the atlas, darkened per vertex on inside and broken faces. */
+  readonly piece: THREE.MeshToonMaterial;
   readonly frame: Record<'light' | 'dark', THREE.MeshToonMaterial>;
 }
 
@@ -192,6 +202,7 @@ function createCrateMaterials(): CrateMaterials {
   return {
     atlas,
     body: new THREE.MeshToonMaterial({ color: '#ffffff', map: atlas, gradientMap: getToonGradientMap() }),
+    piece: new THREE.MeshToonMaterial({ color: '#ffffff', map: atlas, vertexColors: true, gradientMap: getToonGradientMap() }),
     frame: {
       light: new THREE.MeshToonMaterial({ color: CRATE_APPEARANCE.frame, gradientMap: getToonGradientMap() }),
       dark: new THREE.MeshToonMaterial({ color: CRATE_APPEARANCE.darkFrame, gradientMap: getToonGradientMap() }),
@@ -316,6 +327,7 @@ export function ShippingCrates({ bodies, renderRef }: {
     frameGeometry.dispose();
     materials.atlas.dispose();
     materials.body.dispose();
+    materials.piece.dispose();
     materials.frame.light.dispose();
     materials.frame.dark.dispose();
     for (const geometry of skinGeometries.values()) geometry.dispose();
@@ -331,6 +343,7 @@ export function ShippingCrates({ bodies, renderRef }: {
       })}
       <PortalCrateCopies crates={crates} renderRef={renderRef} skinGeometries={skinGeometries}
         frameGeometry={frameGeometry} materials={materials} />
+      <CratePieces bodies={bodies} renderRef={renderRef} material={materials.piece} />
     </group>
   );
 }
@@ -596,4 +609,119 @@ function PortalCrateCopies({ crates, renderRef, skinGeometries, frameGeometry, m
   });
 
   return <group ref={root} name="PortalCrateCopies" />;
+}
+
+/**
+ * A smashed crate's piece (sim/crateBreak.ts) is drawn with the crate art. A piece that the
+ * torch scorched goes to the voxel renderer, which draws the heat glow.
+ */
+export function isCrateArtPiece(body: YardBody): boolean {
+  return body.crateOrigin !== undefined && body.crateFaces !== undefined && !body.voxels.includes(SCORCH_MATERIAL);
+}
+
+/** The atlas ranges for a piece: each outside face takes the art that the whole crate shows there. */
+function pieceCells(body: YardBody): CrateArtCells {
+  const skin = crateSkin(body);
+  return {
+    outside: ({ axis, side }) => cellUv(side > 0 && axis === 0 ? skin.east : side > 0 && axis === 2 ? skin.south : skin.rest),
+    inside: cellUv(skin.rest),
+    v: CELL_V_RANGE,
+  };
+}
+
+function CratePieces({ bodies, renderRef, material }: {
+  bodies: readonly YardBody[];
+  renderRef: MutableRefObject<YardRender | null>;
+  material: THREE.MeshToonMaterial;
+}) {
+  const pieces = useMemo(() => bodies.filter(isCrateArtPiece), [bodies]);
+  const portalPieces = useMemo(() => new Map((['A', 'B'] as const).map((end) => {
+    const entry = portalEndClipPlane(end);
+    const exit = portalExitClipPlane3D(RETURNS_PAIR, end);
+    return [end, {
+      entry: new THREE.Plane(new THREE.Vector3(entry[0], entry[1], entry[2]), entry[3]),
+      exit: new THREE.Plane(new THREE.Vector3(exit[0], exit[1], exit[2]), exit[3]),
+      transform: new THREE.Matrix4().fromArray(portalTransformMatrix3D(RETURNS_PAIR, end)),
+    }] as const;
+  })), []);
+  // A hidden piece with the piece material, so ShaderWarmup compiles its shader before the first smash.
+  const warmup = useMemo(() => {
+    const gravity = createGravitySurfaceUniforms();
+    const geometry = crateArtGeometry({ x: 1, y: 1, z: 1 }, new Uint8Array([2]), [0, 0, 0], VOXEL_SIZE,
+      { outside: () => cellUv('plain-light'), inside: cellUv('plain-light'), v: CELL_V_RANGE });
+    return { geometry, material: createGravityToonMaterial(material, gravity) };
+  }, [material]);
+  useEffect(() => () => { warmup.geometry.dispose(); warmup.material.dispose(); }, [warmup]);
+  return (
+    <group name="CratePieces">
+      <mesh name="crate-piece-shader-warmup" geometry={warmup.geometry} material={warmup.material} visible={false} raycast={noRaycast} />
+      {pieces.map((body) => <CratePiece key={body.id} body={body} renderRef={renderRef} baseMaterial={material} portalPieces={portalPieces} />)}
+    </group>
+  );
+}
+
+function CratePiece({ body, renderRef, baseMaterial, portalPieces }: {
+  body: YardBody;
+  renderRef: MutableRefObject<YardRender | null>;
+  baseMaterial: THREE.MeshToonMaterial;
+  portalPieces: ReadonlyMap<PortalRenderEndName, { readonly entry: THREE.Plane; readonly exit: THREE.Plane; readonly transform: THREE.Matrix4 }>;
+}) {
+  const reducedMotion = useReducedMotionRef();
+  const geometry = useMemo(
+    () => crateArtGeometry(body.dims, body.voxels, body.crateOrigin!, VOXEL_SIZE, pieceCells(body)),
+    [body],
+  );
+  const gravity = useMemo(createGravitySurfaceUniforms, []);
+  // The second material draws the copy past a portal, with its own clip plane.
+  const [material, copyMaterial] = useMemo(() => {
+    const tint = crateTint(body);
+    const make = () => {
+      const made = createGravityToonMaterial(baseMaterial, gravity);
+      made.color.multiply(tint);
+      made.clipShadows = true;
+      return made;
+    };
+    return [make(), make()] as const;
+  }, [baseMaterial, gravity, body]);
+  const planes = useMemo(() => ({ entry: new THREE.Plane(), exit: new THREE.Plane() }), []);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => { material.dispose(); copyMaterial.dispose(); }, [material, copyMaterial]);
+  const group = useRef<THREE.Group>(null);
+  const copy = useRef<THREE.Mesh>(null);
+
+  useFrame(({ clock }) => {
+    const render = renderRef.current;
+    const pose = render?.poses.get(body.id);
+    if (!group.current || !copy.current) return;
+    group.current.visible = Boolean(pose);
+    if (!render || !pose) { copy.current.visible = false; return; }
+    group.current.position.fromArray(pose.position);
+    group.current.quaternion.fromArray(pose.rotation);
+    group.current.updateMatrix();
+    gravity.uGravityHeld.value = render.players.some((player) => player.grabbing === body.id) ? 1 : 0;
+    gravity.uGravityTime.value = reducedMotion.current ? 0 : clock.elapsedTime;
+    const straddler = render.portalStraddlers?.find((entry) => entry.bodyId === body.id && entry.pairId === RETURNS_PAIR.id);
+    const portal = straddler ? portalPieces.get(straddler.end) : undefined;
+    if (portal) {
+      planes.entry.copy(portal.entry);
+      planes.exit.copy(portal.exit);
+      if (material.clippingPlanes?.length !== 1) material.clippingPlanes = [planes.entry];
+      if (copyMaterial.clippingPlanes?.length !== 1) copyMaterial.clippingPlanes = [planes.exit];
+      copy.current.matrix.copy(portal.transform).multiply(group.current.matrix);
+      copy.current.matrixWorldNeedsUpdate = true;
+      copy.current.visible = true;
+    } else {
+      if (material.clippingPlanes?.length) material.clippingPlanes = [];
+      copy.current.visible = false;
+    }
+  });
+
+  return (
+    <>
+      <group ref={group} name={`crate-piece-${body.id}`}>
+        <mesh geometry={geometry} material={material} castShadow receiveShadow raycast={noRaycast} />
+      </group>
+      <mesh ref={copy} geometry={geometry} material={copyMaterial} matrixAutoUpdate={false} visible={false} castShadow raycast={noRaycast} />
+    </>
+  );
 }

@@ -104,8 +104,42 @@ function isCrateFaces(value: unknown): value is CrateFaces {
 
 /** The crate fields of a decoded body, after the check has passed. */
 export type CheckedCrateFields =
-  | { readonly storageBay: 'storage' | 'returns'; readonly crateFaces: CrateFaces; readonly renderModel?: 'shipping-crate' }
-  | { readonly storageBay?: undefined; readonly crateFaces?: undefined; readonly renderModel?: undefined };
+  | {
+    readonly storageBay: 'storage' | 'returns'; readonly crateFaces: CrateFaces; readonly renderModel?: 'shipping-crate';
+    readonly crateOrigin?: readonly [number, number, number]; readonly crateShell?: true;
+  }
+  | {
+    readonly storageBay?: undefined; readonly crateFaces?: undefined; readonly renderModel?: undefined;
+    readonly crateOrigin?: undefined; readonly crateShell?: undefined;
+  };
+
+/** Voxels along each side of a whole crate. A smashed piece lies inside one. */
+const CRATE_CELLS = 12;
+
+/**
+ * Checks the piece fields of a smashed crate (sim/crateBreak.ts). A piece has a bay,
+ * is not a whole crate, and sits inside its crate. Only a piece can be a shell.
+ */
+function assertCratePieceFields(body: object, id: string): void {
+  const origin = 'crateOrigin' in body ? body.crateOrigin : undefined;
+  const shell = 'crateShell' in body ? body.crateShell : undefined;
+  const bay = 'storageBay' in body ? body.storageBay : undefined;
+  const renderModel = 'renderModel' in body ? body.renderModel : undefined;
+  if (origin !== undefined) {
+    const dims = 'dims' in body && typeof body.dims === 'object' && body.dims !== null ? body.dims : {};
+    const extent = ['x', 'y', 'z'].map((axis) => (axis in dims ? (dims as Record<string, unknown>)[axis] : undefined));
+    const inside = Array.isArray(origin) && origin.length === 3 && origin.every((cell, axis) => {
+      const size = extent[axis];
+      return Number.isInteger(cell) && cell >= 0 && Number.isInteger(size) && cell + (size as number) <= CRATE_CELLS;
+    });
+    if (!inside || bay === undefined || renderModel !== undefined) {
+      throw new Error(`WRECK_YARD_STATE_BYTES_INVALID: crate origin ${JSON.stringify(origin)} of ${id}`);
+    }
+  }
+  if (shell !== undefined && (shell !== true || origin === undefined)) {
+    throw new Error(`WRECK_YARD_STATE_BYTES_INVALID: crate shell ${String(shell)} of ${id}`);
+  }
+}
 
 /**
  * Checks the crate fields of one decoded body. The body is untrusted until this runs.
@@ -120,6 +154,7 @@ export function assertCrateBodyFields(body: unknown): asserts body is CheckedCra
   if (renderModel !== undefined && renderModel !== 'shipping-crate') {
     throw new Error(`WRECK_YARD_STATE_BYTES_INVALID: render model ${String(renderModel)} of ${id}`);
   }
+  assertCratePieceFields(body, id);
   if (bay === undefined && faces === undefined) {
     if (renderModel === 'shipping-crate') throw new Error(`WRECK_YARD_STATE_BYTES_INVALID: shipping crate ${id} has no bay`);
     return;

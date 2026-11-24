@@ -43,19 +43,18 @@ export function onePerBodyPair(events: readonly PhysicsContactData3D[]): Physics
 }
 
 /**
- * The contacts of one step, one per body pair. `began` replaces the rc.77 'enter' contacts.
- * `touching` replaces 'enter' and 'stay': the pairs that began, and the pairs that touch with
- * a hit event (approach speed above the world hit threshold, 1 m/s). Yard bodies enable both
- * events (physics.ts makePhysicsBody). A sensor pair never has contact events.
+ * The hard contacts of one step, one per body pair: the hit events (approach speed above the
+ * world hit threshold, 1 m/s). Every reader (impacts, drum dents, lamp hits, crate breaks) needs
+ * a faster hit than that. Yard bodies enable hit events only (physics.ts makePhysicsBody): begin
+ * events also fire for every resting contact of a settling pile, and reading them cost about
+ * 70 ms per second after a blast. A sensor pair never has contact events.
  */
 export interface StepContacts {
-  readonly began: readonly PhysicsContactData3D[];
   readonly touching: readonly PhysicsContactData3D[];
 }
 
 export function stepContacts(events: PhysicsContactEvents3D): StepContacts {
-  const began = onePerBodyPair(events.begin);
-  return { began, touching: [...began, ...onePerBodyPair(events.hit)] };
+  return { touching: onePerBodyPair(events.hit) };
 }
 
 /**

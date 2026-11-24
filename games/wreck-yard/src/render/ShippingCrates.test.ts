@@ -33,7 +33,7 @@ describe('crateSkin', () => {
   });
 
   it('refuses a body that has no faces', () => {
-    const bare: YardBody = { ...returnsCrate(), renderModel: undefined, storageBay: undefined, crateFaces: undefined };
+    const bare: YardBody = { ...returnsCrate(), renderModel: undefined, storageBay: undefined, crateFaces: undefined, crateOrigin: undefined, crateShell: undefined };
     expect(() => crateSkin(bare)).toThrow('WRECK_YARD_CRATE_FACES_MISSING');
   });
 });

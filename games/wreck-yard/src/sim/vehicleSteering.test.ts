@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { meters, metersPerSecond, vec3, type DeterministicVehicleState3D, type PhysicsBodyMotion3D } from '@series-inc/rundot-syncplay/physics/3d';
-import { FLOOR_Y } from './constants';
+import { FLOOR_Y, TICK_RATE } from './constants';
 import { NEUTRAL_INPUT, type YardInput } from './input';
 import { addPhysicsBodies, makePhysicsBody, makeWorld, physicsBodyHandle, physicsStateBodyById, type OpenYardPhysicsWorld } from './physics';
 import { buggySpawn } from './presets';
@@ -59,20 +59,25 @@ describe('native buggy steering', () => {
 
   it.each([{ amount: 0.05, units: 1 }, { amount: 0.25, units: 3 }])(
     'gives both directions equal native input and wheel response at $amount input', ({ amount, units }) => {
-      const left = steeringFixture();
-      const right = steeringFixture();
+      // From rest: a stick against the motion would brake instead of driving.
+      const left = steeringFixture(0);
+      const right = steeringFixture(0);
       const a = left.step({ ...NEUTRAL_INPUT, moveX: -amount, moveZ: -amount });
       const b = right.step({ ...NEUTRAL_INPUT, moveX: amount, moveZ: amount });
       expect(a.vehicle.lastInput.steer).toBe(units);
       expect(b.vehicle.lastInput.steer).toBe(-units);
       expect(a.vehicle.lastInput.throttle).toBe(units);
       expect(b.vehicle.lastInput.throttle).toBe(-units);
-      const leftWheels = front(a.wheels);
+      // Reverse has its own wheel angle limit, so the wheel check mirrors a forward left turn onto b.
+      const forwardLeft = steeringFixture(0).step({ ...NEUTRAL_INPUT, moveX: -amount, moveZ: amount });
+      const leftWheels = front(forwardLeft.wheels);
       const rightWheels = front(b.wheels);
+      // Ackermann: the inside wheel turns more, so a turn mirrors onto the wheel on the other side.
       for (let index = 0; index < leftWheels.length; index++) {
+        const mirrored = rightWheels[rightWheels.length - 1 - index]!;
         expect(leftWheels[index]!.steerAngleTurns).toBeGreaterThan(0);
-        expect(rightWheels[index]!.steerAngleTurns).toBeLessThan(0);
-        expect(leftWheels[index]!.steerAngleTurns).toBeCloseTo(-rightWheels[index]!.steerAngleTurns, 8);
+        expect(mirrored.steerAngleTurns).toBeLessThan(0);
+        expect(leftWheels[index]!.steerAngleTurns).toBeCloseTo(-mirrored.steerAngleTurns, 8);
       }
     },
   );
@@ -94,9 +99,11 @@ describe('native buggy steering', () => {
       const car = steeringFixture(speed);
       let lowestUp = 1;
       let groundedTicks = 0;
+      let travelled = 0;
       for (let tick = 0; tick < 150; tick++) {
         const result = car.step({ ...NEUTRAL_INPUT, moveZ: 1, moveX });
         const body = car.read();
+        travelled += Math.hypot(body.linearVelocity.x, body.linearVelocity.z) / TICK_RATE;
         const q = body.orientation;
         lowestUp = Math.min(lowestUp, 1 - 2 * (q.x * q.x + q.z * q.z));
         if (result.wheels.some((wheel) => wheel.grounded)) groundedTicks++;
@@ -105,8 +112,8 @@ describe('native buggy steering', () => {
       }
       expect(lowestUp).toBeGreaterThan(0.95);
       expect(groundedTicks).toBeGreaterThan(140);
-      const end = car.read().position;
-      expect(Math.hypot(end.x, end.z)).toBeGreaterThan(5);
+      // A full-lock turn can close its circle in five seconds, so the check is the path, not the end point.
+      expect(travelled).toBeGreaterThan(5);
     },
   );
 

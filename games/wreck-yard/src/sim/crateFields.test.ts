@@ -63,6 +63,29 @@ describe('assertCrateBodyFields', () => {
   });
 });
 
+describe('smashed crate piece fields', () => {
+  const board = { renderModel: undefined, dims: { x: 1, y: 2, z: 12 }, crateOrigin: [11, 4, 0] };
+
+  it('accepts a board and a shell that sit inside their crate', () => {
+    expect(() => assertCrateBodyFields(decoded(board))).not.toThrow();
+    expect(() => assertCrateBodyFields(decoded({ renderModel: undefined, crateOrigin: [0, 0, 0], crateShell: true }))).not.toThrow();
+  });
+
+  it('rejects a piece that reaches past its crate, or an origin that is not three whole cells', () => {
+    expect(() => assertCrateBodyFields(decoded({ ...board, crateOrigin: [11, 11, 0] }))).toThrow('crate origin');
+    expect(() => assertCrateBodyFields(decoded({ ...board, crateOrigin: [0.5, 0, 0] }))).toThrow('crate origin');
+    expect(() => assertCrateBodyFields(decoded({ ...board, crateOrigin: [-1, 0, 0] }))).toThrow('crate origin');
+    expect(() => assertCrateBodyFields(decoded({ ...board, crateOrigin: [0, 0] }))).toThrow('crate origin');
+  });
+
+  it('rejects piece fields on a whole crate, on a body with no bay, and a shell flag that is not true', () => {
+    expect(() => assertCrateBodyFields(decoded({ crateOrigin: [0, 0, 0] }))).toThrow('crate origin');
+    expect(() => assertCrateBodyFields(decoded({ ...board, storageBay: undefined, crateFaces: undefined }))).toThrow('crate origin');
+    expect(() => assertCrateBodyFields(decoded({ ...board, crateShell: false }))).toThrow('shell');
+    expect(() => assertCrateBodyFields(decoded({ renderModel: undefined, crateShell: true }))).toThrow('shell');
+  });
+});
+
 describe('assertBodyMaterial', () => {
   it('accepts a body with a yard material', () => {
     expect(() => assertBodyMaterial(decoded({ material: 'rubber' }))).not.toThrow();

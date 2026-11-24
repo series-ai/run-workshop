@@ -87,6 +87,7 @@ import {
   bodyNameOf,
   poseOf,
   removePhysicsBody,
+  swapPhysicsBodies,
   replacePhysicsBody,
   setPhysicsBodyMotion,
   shellBody,
@@ -96,6 +97,7 @@ import {
   readDynamicBodyCenters,
   type OpenYardPhysicsWorld,
   type YardPhysicsBody3D,
+  type YardPhysicsBodyInput3D,
 } from './physics';
 import {
   createInitialPlayer,
@@ -853,32 +855,49 @@ function relightFloodlights(w: Working, frame: number): void {
  * and none break while the world is near its body budget.
  */
 function breakCrates(w: Working, contacts: readonly PhysicsContactData3D[], frame: number): void {
-  let broken = 0;
+  const targets: { readonly body: YardBody; readonly at: Vec3 }[] = [];
   for (const contact of contacts) {
-    if (broken >= CRATE_BREAK.maxPerTick) return;
     if (contact.approachSpeed < CRATE_BREAK.speed) continue;
     for (const key of [contact.bodyKeyA, contact.bodyKeyB]) {
-      if (broken >= CRATE_BREAK.maxPerTick || w.physics.bodyIds.size >= CRATE_BREAK.bodyBudget) return;
+      if (targets.length >= CRATE_BREAK.maxPerTick) break;
       const body = key === undefined ? undefined : findBody(w.bodies, bodyNameOf(key));
-      const view = body ? physicsBodyById(w.physics, body.id) : undefined;
-      if (!body || !view || !isBreakableCrate(body) || w.fractures.some((pending) => pending.bodyId === body.id)) continue;
-      const at: Vec3 = [contact.point.x, contact.point.y, contact.point.z];
-      const result = breakCrate(body, poseOf(view), worldToVoxel(body, view, at), w.nextSerial, frame);
-      w.contraptions = { ...w.contraptions, crateBreaks: [...w.contraptions.crateBreaks, { crateId: body.id, at, frame }] };
-      w.nextSerial = result.nextSerial;
-      const index = w.bodies.findIndex((entry) => entry.id === body.id);
-      w.bodies = [...w.bodies.slice(0, index), ...result.fragments.map((fragment) => fragment.body), ...w.bodies.slice(index + 1)];
-      removePhysicsBody(w.physics, body.id);
-      addPhysicsBodies(w.physics, result.fragments.map((fragment) => fragment.physics));
-      w.stats = { ...w.stats, fractures: w.stats.fractures + 1 };
-      w.players = w.players.map((player) => ({
-        ...player,
-        grab: player.grab?.bodyId === body.id ? null : player.grab,
-        torch: player.torch?.bodyId === body.id ? null : player.torch,
-      }));
-      broken += 1;
+      if (!body || !isBreakableCrate(body, frame) || targets.some((target) => target.body.id === body.id)
+        || w.fractures.some((pending) => pending.bodyId === body.id)) continue;
+      targets.push({ body, at: [contact.point.x, contact.point.y, contact.point.z] });
     }
   }
+  smashCrates(w, targets, frame);
+}
+
+/**
+ * Smashes breakable crates (sim/crateBreak.ts): a whole crate caves in at the face nearest
+ * its `at` (world), and a shell bursts into its walls. Every piece enters the physics world
+ * in one edit. No crate smashes while the world is at its body budget.
+ */
+function smashCrates(w: Working, targets: readonly { readonly body: YardBody; readonly at: Vec3 }[], frame: number): void {
+  const removed: string[] = [];
+  const added: YardPhysicsBodyInput3D[] = [];
+  let bodies = w.physics.bodyIds.size;
+  for (const { body, at } of targets) {
+    if (bodies >= CRATE_BREAK.bodyBudget) break;
+    const view = physicsBodyById(w.physics, body.id);
+    if (!view) continue;
+    const result = breakCrate(body, poseOf(view), worldToVoxel(body, view, at), w.nextSerial, frame);
+    w.contraptions = { ...w.contraptions, crateBreaks: [...w.contraptions.crateBreaks, { crateId: body.id, at, frame }] };
+    w.nextSerial = result.nextSerial;
+    const index = w.bodies.findIndex((entry) => entry.id === body.id);
+    w.bodies = [...w.bodies.slice(0, index), ...result.fragments.map((fragment) => fragment.body), ...w.bodies.slice(index + 1)];
+    removed.push(body.id);
+    added.push(...result.fragments.map((fragment) => fragment.physics));
+    bodies += result.fragments.length - 1;
+    w.stats = { ...w.stats, fractures: w.stats.fractures + 1 };
+    w.players = w.players.map((player) => ({
+      ...player,
+      grab: player.grab?.bodyId === body.id ? null : player.grab,
+      torch: player.torch?.bodyId === body.id ? null : player.torch,
+    }));
+  }
+  swapPhysicsBodies(w.physics, removed, added);
 }
 
 /** Meters around the flame point that stay hot: the torch carve radius plus one voxel. */
@@ -1094,6 +1113,7 @@ function explodeDrum(w: Working, id: string): void {
     if (falloff > 0) hurtLamp(w, lens.lampId, FLOODLIGHT.blastDamage * falloff, w.frame - 1);
   }
 
+  const crates: { readonly body: YardBody; readonly reach: number }[] = [];
   for (const body of w.bodies) {
     if (body.motion !== 'dynamic') continue;
     const view = physicsBodyById(w.physics, body.id);
@@ -1111,8 +1131,15 @@ function explodeDrum(w: Working, id: string): void {
     // Tumble about the horizontal axis across the push.
     const spin = scale([direction[2], 0, -direction[0]], speed * BLAST.spinPerSpeed * DT);
     setPhysicsBodyMotion(w.physics, body.id, add([view.vx, view.vy, view.vz], push), add([view.angularVel.x, view.angularVel.y, view.angularVel.z], spin));
-    if (reach < BLAST.radius * BLAST.shatterShare && !drumOf(w, body.id) && body.id !== 'vehicle-chassis') queueBlastBreak(w, body, at);
+    const shatters = reach < BLAST.radius * BLAST.shatterShare && !drumOf(w, body.id) && body.id !== 'vehicle-chassis';
+    // A crate smashes like a crate (below). A crate piece only flies. Any other body gets a voxel crater.
+    if (shatters && body.storageBay) { if (isBreakableCrate(body, w.frame)) crates.push({ body, reach }); }
+    else if (shatters) queueBlastBreak(w, body, at);
   }
+
+  // The nearest crates smash, up to BLAST.crateSmashes, so one blast adds a bounded number of
+  // bodies. They smash after the push, so their pieces fly with it. The rest only fly.
+  smashCrates(w, [...crates].sort((a, b) => a.reach - b.reach).slice(0, BLAST.crateSmashes).map(({ body }) => ({ body, at })), w.frame);
 
   w.players = w.players.map((player) => {
     if (!player.active || player.ridingVehicle) return player;
@@ -1347,9 +1374,9 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
 
   // Impacts name the bodies as the contacts saw them, before any of them breaks this tick.
   const impactsStart = beginPhase('sim.impacts');
-  const impacts = collectImpacts(contacts.began, (key) => (key === undefined ? undefined : findBody(w.bodies, key)), state.frame);
+  const impacts = collectImpacts(contacts.touching, (key) => (key === undefined ? undefined : findBody(w.bodies, key)), state.frame);
   queueDrumHits(w, contacts.touching, state.frame);
-  hitFloodlights(w, contacts.began, state.frame);
+  hitFloodlights(w, contacts.touching, state.frame);
   relightFloodlights(w, state.frame);
   endPhase('sim.impacts', impactsStart);
   perfCount('sim.impacts', impacts.length);

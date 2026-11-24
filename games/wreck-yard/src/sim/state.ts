@@ -54,6 +54,13 @@ interface YardBodyFields {
 interface StorageBayFields {
   readonly storageBay: 'storage' | 'returns';
   readonly crateFaces: CrateFaces;
+  /**
+   * A smashed crate's piece: the voxel offset of this body's grid inside the 12-cubed crate
+   * it came from. The renderer draws the crate art that was there.
+   */
+  readonly crateOrigin?: readonly [number, number, number];
+  /** The open five-sided shell that a cave-in leaves. Another hard hit bursts it into its walls. */
+  readonly crateShell?: true;
 }
 
 /**
@@ -62,7 +69,7 @@ interface StorageBayFields {
  */
 export type YardBody = YardBodyFields & (
   | ({ readonly renderModel?: 'shipping-crate' } & StorageBayFields)
-  | { readonly renderModel?: undefined; readonly storageBay?: undefined; readonly crateFaces?: undefined }
+  | { readonly renderModel?: undefined; readonly storageBay?: undefined; readonly crateFaces?: undefined; readonly crateOrigin?: undefined; readonly crateShell?: undefined }
 );
 
 export interface BodyHeat {

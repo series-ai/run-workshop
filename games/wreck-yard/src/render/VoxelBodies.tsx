@@ -22,7 +22,7 @@ import { portalEndClipPlane } from './portalScene';
 import type { VoxelPortalCopy } from './VoxelVolumeRenderer';
 import { CRATE_APPEARANCE } from './crateAppearance';
 import { crateTone } from '../sim/crateArt';
-import { instancedShippingCrateIds } from './ShippingCrates';
+import { instancedShippingCrateIds, isCrateArtPiece } from './ShippingCrates';
 import { useReducedMotionRef } from './reducedMotion';
 import { ROAD_WORKER_LABEL, ROAD_WORKER_PARTS } from '../sim/roadWorker';
 import { RoadWorkerBot, ROAD_WORKER_COLORS, roadWorkerLook } from './avatars/RoadWorkerBot';
@@ -210,7 +210,7 @@ export function VoxelBodies({ bodies, renderRef, worldOcclusion }: {
   return (
     <>
       <HeatLights renderRef={renderRef} />
-      {bodies.map((body) => crateIds.has(body.id)
+      {bodies.map((body) => crateIds.has(body.id) || isCrateArtPiece(body)
         ? null
         : (
           <VoxelBody

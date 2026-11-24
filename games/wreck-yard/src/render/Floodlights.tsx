@@ -19,6 +19,18 @@ const FLOODLIGHT_LENS = new THREE.Color(FLOODLIGHT_COLOR).multiplyScalar(3);
 /** The dark glass that stays in a broken lamp. */
 const BROKEN_LENS = '#1b1f22';
 
+/** The tilted lamp housings on the mast head, and the gap between a housing face and its lens. */
+export const LAMP_HOUSING = {
+  size: [0.55, 0.3, 0.2] as const,
+  /** Tilt about x (radians): the housings face down into the yard. */
+  tilt: 0.45,
+  z: 0.32,
+  columns: [-0.8, 0, 0.8] as const,
+  rows: [0.15, -0.15] as const,
+  /** The lens sits this far (m) in front of the housing face, along the face normal. Closer, it z-fights. */
+  lensGap: 0.006,
+} as const;
+
 function createMastSteelGeometry(): THREE.BufferGeometry {
   const geoms: THREE.BufferGeometry[] = [];
   const mast = new THREE.CylinderGeometry(0.2, 0.35, 11, 8);
@@ -29,16 +41,13 @@ function createMastSteelGeometry(): THREE.BufferGeometry {
   head.translate(0, MAST_LAMP_HEIGHT, 0);
   geoms.push(head);
 
-  for (const lx of [-0.8, 0, 0.8]) {
-    const b1 = new THREE.BoxGeometry(0.55, 0.3, 0.2);
-    b1.rotateX(0.45);
-    b1.translate(lx, MAST_LAMP_HEIGHT + 0.15, 0.32);
-    geoms.push(b1);
-
-    const b2 = new THREE.BoxGeometry(0.55, 0.3, 0.2);
-    b2.rotateX(0.45);
-    b2.translate(lx, MAST_LAMP_HEIGHT - 0.15, 0.32);
-    geoms.push(b2);
+  for (const lx of LAMP_HOUSING.columns) {
+    for (const ly of LAMP_HOUSING.rows) {
+      const housing = new THREE.BoxGeometry(...LAMP_HOUSING.size);
+      housing.rotateX(LAMP_HOUSING.tilt);
+      housing.translate(lx, MAST_LAMP_HEIGHT + ly, LAMP_HOUSING.z);
+      geoms.push(housing);
+    }
   }
   const merged = BufferGeometryUtils.mergeGeometries(geoms);
   geoms.forEach((g) => g.dispose());
@@ -47,16 +56,16 @@ function createMastSteelGeometry(): THREE.BufferGeometry {
 
 function createMastLensesGeometry(): THREE.BufferGeometry {
   const geoms: THREE.BufferGeometry[] = [];
-  for (const lx of [-0.8, 0, 0.8]) {
-    const l1 = new THREE.PlaneGeometry(0.5, 0.24);
-    l1.rotateX(0.45);
-    l1.translate(lx, MAST_LAMP_HEIGHT + 0.15, 0.32 + 0.11);
-    geoms.push(l1);
-
-    const l2 = new THREE.PlaneGeometry(0.5, 0.24);
-    l2.rotateX(0.45);
-    l2.translate(lx, MAST_LAMP_HEIGHT - 0.15, 0.32 + 0.11);
-    geoms.push(l2);
+  // Out of the housing along its tilted face normal, past the face by the lens gap.
+  const out = LAMP_HOUSING.size[2] / 2 + LAMP_HOUSING.lensGap;
+  const normal = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(1, 0, 0), LAMP_HOUSING.tilt);
+  for (const lx of LAMP_HOUSING.columns) {
+    for (const ly of LAMP_HOUSING.rows) {
+      const lens = new THREE.PlaneGeometry(0.5, 0.24);
+      lens.rotateX(LAMP_HOUSING.tilt);
+      lens.translate(lx, MAST_LAMP_HEIGHT + ly + normal.y * out, LAMP_HOUSING.z + normal.z * out);
+      geoms.push(lens);
+    }
   }
   const merged = BufferGeometryUtils.mergeGeometries(geoms);
   geoms.forEach((g) => g.dispose());
@@ -64,7 +73,7 @@ function createMastLensesGeometry(): THREE.BufferGeometry {
 }
 
 const MAST_STEEL_GEOM = createMastSteelGeometry();
-const MAST_LENSES_GEOM = createMastLensesGeometry();
+export const MAST_LENSES_GEOM = createMastLensesGeometry();
 
 interface LampParts {
   lens: THREE.Mesh | null;

@@ -50,6 +50,11 @@ export const BLAST = {
   spinPerSpeed: 0.5,
   /** Bodies closer than this part of the radius also break. */
   shatterShare: 0.4,
+  /**
+   * Most crates that one blast smashes (sim/crateBreak.ts), nearest first. Each adds up to
+   * six bodies; the rest only fly.
+   */
+  crateSmashes: 6,
   /** Damage to another drum at the center. */
   drumDamage: 220,
 } as const;
