@@ -5,7 +5,7 @@ import random
 
 from polykit import V, Z
 from props_environment_monsters import drum, section, turn
-from props_monsters_quarry import block, lamp, portal, spike, strut
+from props_monsters_quarry import block, lamp, portal, rock, spike, strut
 from props_environment_monsters_statuary import forge_wall
 
 
@@ -42,9 +42,11 @@ def forge_roof(p):
             block(p,s*.47,1.27,z,.10,.56,.12,'metal')
     section(p,[(-.79,1.38),(0,1.72),(.79,1.38),(.79,1.54),(0,1.89),(-.79,1.54)],
             -2,2,'skin')
-    # Louvred cheeks close the slot between the slopes and the hood, so no sky shows through.
+    # Louvred cheeks and gable end plates close the hood so no sky slit shows from any angle.
     for s in (-1, 1):
         section(p,[(s*.44,.86),(s*.56,.86),(s*.56,1.46),(s*.44,1.46)][::s],-2,2,'metal',-.10)
+    for z in (-1.97, 1.97):
+        section(p,[(-.54,.84),(.54,.84),(.54,1.46),(0,1.72),(-.54,1.46)],z-.03,z+.03,'secondary',-.08)
 
 
 def crypt_floor(p):
@@ -59,10 +61,12 @@ def crypt_floor(p):
 
 
 def crypt_wall(p):
-    block(p,0,1.2,1.92,4,2.4,.16,'secondary')
+    # Solid carved stone backing behind the votive arches so alcoves never read as dark void.
+    block(p,0,1.2,1.92,4,2.4,.16,'primary',ao=-.04)
+    block(p,0,1.46,1.83,4,.10,.08,'skin',ao=-.02)
     for x in (-1.32,0,1.32):
         section(p, [(x-.53,.25),(x+.53,.25),(x+.48,1.45),(x,2.14),(x-.48,1.45)],
-                1.79,1.87,'hair')
+                1.79,1.87,'skin',-.08)
         for s in (-1,1):
             block(p,x+s*.55,.82,1.7,.13,1.64,.26,'skin')
             strut(p,(x+s*.55,1.59,1.69),(x,2.26,1.69),.1,'skin')
@@ -174,8 +178,8 @@ def cave_bank(p, start, end):
                     (1.71-reach,1.19+rise),(1.81,1.54+rise),(1.74-reach,2.08+rise),
                     (1.58,2.40),(2,2.4)]])
     p.loft(rings,'primary',cap_start=True,cap_end=True)
-    section(p,[(start+.14,.30),(end-.15,.41),(end-.39,.57),
-               (start+.66,.51)],1.23,1.55,'skin')
+    # Grounded rock foot boulder at Y = 0 so no wedge floats above the crystal seam.
+    rock(p, (start+end)*.5, 0, 1.50, (end-start)*.36, .46, .34, 907, 'skin', 6)
     spike(p,start+.32,.15,1.25,.22,.82,.16,-.10,'accent')
     spike(p,start+.56,.08,1.24,.12,.4,.10,.03,'eye')
 
@@ -204,12 +208,18 @@ def cave_roof(p, ports):
 
 
 def bridge_landing(p, closed):
-    block(p,0,1.43,0,4,.34,4,'skin',corner=.12)
+    block(p,0,1.43,0,4,.34,4,'secondary',corner=.12)
+    # Flagstone paving and coping curbs break up the 4 x 4 m landing deck.
+    for ix, x in enumerate((-1.28, 0.0, 1.28)):
+        for iz, z in enumerate((-1.28, 0.0, 1.28)):
+            block(p, x, 1.602, z, 1.18, .024, 1.18, 'skin' if (ix+iz) % 2 == 0 else 'primary',
+                  ao=-.02*((ix+iz) % 3), cap_start=False)
     for x in (-1.6,1.6):
         for z in (-1.6,1.6):
             block(p,x,.63,z,.52,1.26,.52,'primary',taper=.82)
     for side in closed:
         with p.placed(turn(side)):
+            block(p, 0, 1.64, 1.84, 3.84, .08, .32, 'skin', cap_start=False)
             for x in (-1.60,0,1.60):
                 block(p,x,1.94,1.84,.23,.68,.26,'primary',corner=.03)
             block(p,0,2.26,1.84,3.68,.16,.21,'metal')

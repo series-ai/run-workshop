@@ -170,12 +170,13 @@ def soul_brazier(p):
     block(p, 0, .12, 0, 1.10, .24, 1.10, 'secondary', corner=.10, cap_start=False)
     block(p, 0, .32, 0, .86, .16, .86, 'skin', corner=.08)
     p.lathe([(.22, .40), (.18, .70), (.18, 1.00), (.26, 1.10)], 8, 'skin', band_regions=['skin', 'primary', 'skin'])
-    p.lathe([(.26, 1.10), (.58, 1.24), (.66, 1.40), (.60, 1.44)], 10, 'metal', band_regions=['metal', 'accent', 'metal'])
-    p.lathe([(.56, 1.40), (.56, 1.42)], 10, 'secondary', cap_end=True)
+    p.lathe([(.26, 1.10), (.58, 1.24), (.66, 1.40), (.60, 1.45)], 10, 'metal', cap_end=True,
+            band_regions=['metal', 'accent', 'metal'])
+    p.lathe([(.50, 1.45), (.48, 1.47)], 10, 'secondary', cap_end=True)
     for k, (dx, dz, h, r) in enumerate(((0, 0, .95, .30), (.22, .10, .62, .20), (-.20, -.14, .70, .22),
                                         (.05, -.26, .52, .16))):
-        p.lathe([(r, 1.40), (r*.7, 1.40+h*.45)], 6, 'eye', center=(dx, 0, dz), phase=k*.4,
-                tip_end=V(dx+.04, 1.40+h, dz-.02))
+        p.lathe([(r, 1.45), (r*.7, 1.45+h*.45)], 6, 'eye', center=(dx, 0, dz), phase=k*.4,
+                tip_end=V(dx+.04, 1.45+h, dz-.02))
 
 
 def wall_torch(p):
@@ -383,7 +384,7 @@ def skull_portal(p):
         p.tube([V(s*3.50, 6.20, 0), V(s*4.50, 7.40, .20), V(s*4.70, 8.90, .10), V(s*4.30, 9.60, -.10)],
                [.55, .42, .26, .12], 6, 'accent', up=Z, tip_end=V(s*3.90, 10.0, -.20),
                band_regions=['accent', 'primary', 'accent'])
-    block(p, -.90, 8.30, .30, 2.20, .14, 1.20, 'secondary', ao=-.20, right=V(1, -.3, 0).normalized(), up=Z,
+    block(p, -.72, 8.00, .25, 1.75, .14, .85, 'secondary', ao=-.20, right=V(1, -.3, 0).normalized(), up=Z,
           cap_start=False)
     # Stepped threshold slabs in the mouth.
     block(p, 0, .08, 0, 2*door, .16, 1.62, 'secondary', cap_start=False)

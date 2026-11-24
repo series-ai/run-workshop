@@ -579,10 +579,6 @@ def catacomb_wall(p):
             else:
                 block(p, x, y+.10, .19, .82, .18, .12, 'primary', corner=.03)
         block(p, 0, y-.06, .19, 4.0, .10, .12, 'skin')
-    for x, y, r in ((-1.70, 1.40, .30), (1.74, 2.50, .26), (.62, 3.60, .28)):
-        p.lathe([(r*.2, 0), (r, .05), (r*.3, .12)], 5, 'hair', center=(x, y, .20), scale_z=.6,
-                cap_start=True, cap_end=True)
-        p.lathe([(r*.5, .03), (r*.5, .06)], 5, 'eye', center=(x, y, .26), scale_z=.5, cap_start=True, cap_end=True)
 
 
 def flooded_floor(p):

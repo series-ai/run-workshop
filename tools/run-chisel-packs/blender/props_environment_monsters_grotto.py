@@ -608,15 +608,16 @@ def rock_face(p, seed, length, height, depth, columns, rows, curve=None, regions
 
 
 def shelf_fungus(p, x, y, z, r, nx=0.0, nz=1.0):
-    """A bracket fungus. (x, y, z) is a point on the surface that carries it and (nx, nz) the
-    outward normal. A tapered root runs from the cap 0.35 m back into the surface, so the cap
-    always meets the rock even where the face bulges or recedes."""
-    cx, cz = x+nx*(r*.20-.08), z+nz*(r*.20-.08)
-    p.tube([V(cx, y+.03, cz), V(x-nx*.35, y+.05, z-nz*.35)], [r*.45, r*.30], 5, 'hair', up=Y,
-           cap_start=False, cap_end=False)
-    p.lathe([(r*.2, 0), (r, .05), (r*.3, .12)], 5, 'hair', center=(cx, y, cz), scale_z=.6,
+    """A half-moon bracket fungus whose centre sits inside the host rock, so the shelf emerges
+    directly from the stone with zero air gap from any viewing angle."""
+    cx, cz = x-nx*(r*.35), z-nz*(r*.35)
+    # Thick flared woody bracket base anchored deep inside the rock face.
+    p.tube([V(cx+nx*r*.15, y-.02, cz+nz*r*.15), V(x-nx*.60, y-.14, z-nz*.60)], [r*.62, r*.48], 5, 'primary', up=Y,
+           cap_start=True, cap_end=False)
+    p.lathe([(r*.40, -.04), (r*.95, .04), (r*.45, .14)], 6, 'hair', center=(cx, y, cz), scale_z=.65,
             cap_start=True, cap_end=True)
-    p.lathe([(r*.45, .02), (r*.45, .05)], 5, 'eye', center=(cx+nx*r*.1, y-.02, cz+nz*r*.1), scale_z=.5,
+    # Subtle glowing gill lip nested tightly inside the shelf underside.
+    p.lathe([(r*.55, -.005), (r*.45, .025)], 6, 'eye', center=(cx+nx*r*.08, y, cz+nz*r*.08), scale_z=.55,
             cap_start=True, cap_end=True)
 
 
@@ -626,10 +627,10 @@ def seat_fungus(p, surface, u, y, r):
 
 
 def seat_boulder(p, surface, u, y, size, seed, region, sides=6):
-    # A boulder juts from the face. Its centre sits behind the surface so the back is buried.
+    # A rock outcrop embedded deeply into the cliff face so no underside gap shows.
     point, (nx, nz) = surface(u, y+size*.45)
-    d = size*.8
-    rock(p, point.x-nx*d*.35, y, point.z-nz*d*.35, size, size*.9, d, seed, region, sides)
+    d = size*1.05
+    rock(p, point.x-nx*d*.62, y, point.z-nz*d*.62, size, size*.95, d, seed, region, sides)
 
 
 def grotto_wall(p):
@@ -638,13 +639,11 @@ def grotto_wall(p):
 
     def u(x):
         return (x+length/2)/length
-    for x, y, r in ((-1.2, 1.50, .40), (1.0, 2.60, .46), (.1, .90, .32)):
+    # Seat compact bracket fungi on the lower/mid bulging strata (never hovering on the receding top).
+    for x, y, r in ((-1.15, .95, .28), (.95, 1.55, .30), (.05, .58, .24)):
         seat_fungus(p, surface, u(x), y, r)
-    for x, size, seed in ((-1.5, .42, 802), (1.4, .36, 803)):
-        rock(p, x, 0, .45, size, size*.8, size*.7, seed, 'secondary', 5)
-    # Two jutting boulders break the face.
-    for x, y, size, seed in ((-.6, 2.0, .62, 804), (1.3, 3.1, .52, 805)):
-        seat_boulder(p, surface, u(x), y, size, seed, 'primary')
+    for x, size, seed in ((-1.5, .48, 802), (1.4, .42, 803), (-.35, .36, 804)):
+        rock(p, x, 0, .40, size, size*.9, size*.75, seed, 'secondary', 5)
 
 
 def grotto_cove(p):
@@ -653,7 +652,7 @@ def grotto_cove(p):
         a = math.radians(270-90*u)
         return 2+4*math.cos(a), 2+4*math.sin(a), -math.cos(a), -math.sin(a)
     surface = rock_face(p, 811, 0, GROTTO_H, .90, 8, 6, curve=curve)
-    for u, y, r in ((.30, 1.70, .42), (.70, 2.80, .38)):
+    for u, y, r in ((.30, 1.05, .28), (.70, 1.55, .26)):
         seat_fungus(p, surface, u, y, r)
 
 
@@ -705,8 +704,8 @@ def grotto_alcove(p):
     for x, h in ((.38, .40), (.52, .26), (.28, .22)):
         p.lathe([(.03, 0), (.03, h*.8)], 4, 'accent', center=(x, .42, -.60), cap_start=True)
         p.lathe([(.04, h*.8), (.10, h*.82)], 6, 'eye', center=(x, .42, -.60), tip_end=V(x, .42+h, -.60))
-    # The alcove front is at Z = 0.10.
-    shelf_fungus(p, -1.40, 1.80, .10, .24)
+    # Grounded bracket fungus at the lower side rock, not floating on the flat pier.
+    shelf_fungus(p, -1.42, .74, .10, .24)
 
 
 def grotto_floor(p, kind):
