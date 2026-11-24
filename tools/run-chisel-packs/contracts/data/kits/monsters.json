@@ -104,7 +104,8 @@
         {"id": "prop_shrine_tusk_lamp", "position": [-1.12, 0.94, -4.49]},
         {"id": "prop_shrine_tusk_lamp", "position": [1.12, 0.94, -4.49]},
         {"id": "prop_shrine_ward_stone", "position": [2, 0.94, -5.75]},
-        {"id": "prop_shrine_bone_chimes", "position": [-1.89, 0.94, -5.72], "rotationY": 1.570796327}
+        {"id": "prop_shrine_bone_chimes", "position": [-1.89, 0.94, -5.72], "rotationY": 1.570796327},
+        {"id": "prop_monsters_env_rift_backdrop_crag", "position": [0, -4.0, -11.2]}
       ],
       "route": [
         [0, 0.14, 6.6],

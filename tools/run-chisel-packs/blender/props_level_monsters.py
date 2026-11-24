@@ -12,6 +12,8 @@ from props_environment_monsters_vaults import ENVIRONMENT_PROPS as VAULTS_PROPS
 from props_environment_monsters_halls import ANIMATED_PROPS as HALLS_ANIMATED
 from props_environment_monsters_halls import ENVIRONMENT_PROPS as HALLS_PROPS
 from props_environment_monsters_grotto import ENVIRONMENT_PROPS as GROTTO_PROPS
+from props_environment_monsters_crypt import ANIMATED_PROPS as CRYPT_ANIMATED
+from props_environment_monsters_crypt import ENVIRONMENT_PROPS as CRYPT_PROPS
 from props_kit_monsters import KIT_PROPS
 from props_monsters_quarry import QUARRY_PROPS, prop_mine_tunnel_mouth, prop_basalt_cliff_block
 import polykit as pk
@@ -250,6 +252,7 @@ MONSTERS_LEVEL_STATIC = [
     *VAULTS_PROPS,
     *HALLS_PROPS,
     *GROTTO_PROPS,
+    *CRYPT_PROPS,
     (prop_basalt_floor_tile, 'Cracked Basalt Floor Tile'),
     (prop_obsidian_dais_tile, 'Obsidian Dais Terrace Tile'),
     (prop_obsidian_stairs, 'Obsidian Temple Stairs'),
@@ -278,4 +281,5 @@ MONSTERS_LEVEL_ANIMATED = [
     (prop_bubbling_cauldron, _cauldron_clips, 'Bubbling Witch Cauldron'),
     (prop_hanging_cage, _cage_clips, 'Iron Hanging Gibbet Cage'),
     *HALLS_ANIMATED,
+    *CRYPT_ANIMATED,
 ]
