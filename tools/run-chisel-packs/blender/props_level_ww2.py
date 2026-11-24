@@ -139,7 +139,9 @@ def prop_supply_truck(part):
     rings = [[V(x if y <= 1.40 else x * width, y - sag, z) for x, y in bow]
              for z, width, sag in [(-2.43, 1, 0), (-1.12, .94, .13), (.19, 1, 0)]]
     part.loft(rings, 'skin', closed=False, two_sided=True, thickness=.006, ao=-.13)
-    part.slab([V(x, y, .18) for x, y in bow], .012, 'skin', normal=Z, shrink=1, back=True)
+    # The front panel sits 1 cm behind the canvas edge, so its faces do not meet the canvas ends.
+    # The panel outline starts at the ridge. The cap fan from that point does not fold over the waist of the bow.
+    part.slab([V(x, y, .17) for x, y in bow[5:] + bow[:5]], .012, 'skin', normal=Z, shrink=1, back=True)
 
     # The bench leaves a footwell between the cushion and the windscreen.
     part.box((0, 1.51, .29), (1.82, 1.66, .10), 'primary')

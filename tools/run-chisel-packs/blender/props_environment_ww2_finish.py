@@ -84,7 +84,8 @@ def shop_front(p):
 
             left, right = at((i + 0.09) / count), at((i + 0.91) / count)
             panel(p, left, right, 0.53 if count > 1 else 0.12, 2.29, 0.12, 'eye')
-            panel(p, left, right, 1.97, 2.04, 0.14, 'accent')
+            # The transom bar stops about 7 mm inside the window ends.
+            panel(p, at((i + 0.095) / count), at((i + 0.905) / count), 1.97, 2.04, 0.14, 'accent')
             panel(p, at((i + 0.20) / count), at((i + 0.80) / count), 3.15, 4.30, 0.07, 'eye')
             panel(p, at((i + 0.13) / count), at((i + 0.87) / count), 3.08, 3.18, 0.13, 'accent')
 
@@ -106,7 +107,9 @@ def open_bindery(p):
         (1.22, 1.36, 0.69),
         (2.45, 1.10, 2.40),
     ]:
-        p.box((x, 0.10 + height / 2, -1.88), (width, height, 0.24), 'skin')
+        # Each wall piece stops 1 cm inside the end walls and sinks 5 mm into the floor.
+        left, right = max(x - width / 2, -2.99), min(x + width / 2, 2.99)
+        p.box(((left + right) / 2, 0.095 + (height + 0.005) / 2, -1.88), (right - left, height + 0.005, 0.24), 'skin')
         p.box((x, height + 0.17, -1.88), (width * 0.97, 0.14, 0.25), 'secondary')
     p.box((-2.86, 2.03, 0), (0.28, 3.86, 4), 'skin')
     for x, width, height in [
@@ -116,7 +119,8 @@ def open_bindery(p):
         (2.71, 0.58, 1.32),
         (2.23, 0.38, 0.83),
     ]:
-        p.box((x, 0.10 + height / 2, 1.82), (width, height, 0.30), 'skin')
+        left, right = max(x - width / 2, -2.99), min(x + width / 2, 2.99)
+        p.box(((left + right) / 2, 0.095 + (height + 0.005) / 2, 1.82), (right - left, height + 0.005, 0.30), 'skin')
         for row in range(3):
             p.box(
                 (x + (0.035 if row % 2 else -0.035), height + 0.16 - row * 0.15, 1.86),
@@ -125,7 +129,8 @@ def open_bindery(p):
             )
     for z, height in [(-1.27, 3.12), (-0.40, 2.34), (0.48, 1.36), (1.36, 0.81)]:
         p.box((2.86, 0.10 + height / 2, z), (0.28, height, 0.88), 'secondary')
-    extrusion(p, [(-3, 3.90), (-0.91, 4.93), (-0.91, 5.08), (-3, 4.05)], -2, 2, 'metal')
+    # The lean-to roof stops 1 cm inside the west wall face.
+    extrusion(p, [(-2.99, 3.90), (-0.91, 4.93), (-0.91, 5.08), (-2.99, 4.05)], -2, 2, 'metal')
     for z in (-1.71, -0.33, 1.46):
         p.prism((-0.96, 4.93, z), (0.93, 4.0, z), 0.12, 0.10, 4, 'hair')
     for x, z, r in [
@@ -245,17 +250,18 @@ def arcade(p, canvas, part='whole'):
                     p.box((side * (width - 0.13), 1.37, z), (0.05, 1.90, 1.38), 'skin')
         else:
             for z in (-2.75, 0, 2.75):
-                p.box((0, 2.45, z), (2 * width, 0.18, 0.17), 'secondary')
+                # The tie beams stop 1 cm inside the roof edge, so their ends stay off the roof end plane.
+                p.box((0, 2.45, z), (2 * width - 0.02, 0.18, 0.17), 'secondary')
     if part == 'body':
         return
     heights = [(-width, 2.36), (-width * 0.48, 2.69), (0, 3.17), (width * 0.48, 2.69), (width, 2.36)]
     for i, ((x, h), (u, k)) in enumerate(zip(heights, heights[1:])):
         extrusion(p, [(x, h), (u, k), (u, k + 0.11), (x, h + 0.11)], -3, 3, 'skin' if canvas else 'metal')
     for x in (-width, width):
-        p.box((x, 2.30, 0), (0.10, 0.24, 6), 'primary')
+        p.box((x, 2.30, 0), (0.10, 0.24, 5.98), 'primary')
     if canvas:
         for z in (-2.85, 2.85):
-            p.box((0, 2.42, z), (width * 2, 0.24, 0.11), 'accent')
+            p.box((0, 2.42, z), (width * 2 - 0.02, 0.24, 0.11), 'accent')
 
 
 def strand_porch(p):
@@ -309,7 +315,8 @@ def fruit_barn(p, piece='all'):
         )
     if piece == 'roof':
         return
-    extrusion(p, arch, -3, -2.84, 'primary')
+    # The back gable stops 1 cm inside the side walls and 5 mm inside their ends.
+    extrusion(p, [(max(-2.99, min(2.99, x)), h) for x, h in arch], -2.995, -2.84, 'primary')
     for x in (-2.13, 2.13):
         p.box((x, 1.19, 2.9), (1.60, 2.38, 0.17), 'secondary')
         for dx in (-0.47, 0, 0.47):

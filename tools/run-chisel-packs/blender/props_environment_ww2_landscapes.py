@@ -87,7 +87,8 @@ def party_wall(p, broken):
         z = -1.77 + 0.4425 * i
         block(p, -0.11, 0.11, 0, height, z, z + 0.4425, 'skin')
         if broken:
-            block(p, -0.12, 0.12, height - 0.17, height, z, z + 0.4425, 'secondary')
+            # The broken head is 5 mm narrower than its pier and 1 cm higher, so no face is shared.
+            block(p, -0.12, 0.12, height - 0.17, height + 0.01, z + 0.005, z + 0.4375, 'secondary')
 
 
 def fallen_bricks(p):
@@ -238,7 +239,8 @@ def gallery(p, style):
             if turn and side == 1 and z == 0:
                 continue
             y = 0.24 + rise * (z + 3) / 6
-            block(p, x - 0.10, x + 0.10, y, y + 2.58, z - 0.11, z + 0.11, 'secondary')
+            # The posts sink 5 mm into the floor, below the parapet foot.
+            block(p, x - 0.10, x + 0.10, y - 0.005, y + 2.58, z - 0.11, z + 0.11, 'secondary')
             p.prism((x, y + 1.86, z), (x - side * 0.50, y + 2.58, z), 0.083, 0.083, 4, 'skin')
         if side == -1 or not turn:
             section(p, x - 0.07, x + 0.07, [(-3, 0.24), (3, 0.24 + rise), (3, 1.14 + rise), (-3, 1.14)], 'primary')
@@ -257,7 +259,8 @@ def gallery(p, style):
             for y in (1.43, 1.58, 1.81):
                 p.box((x, y, 2.61), (0.51, 0.045, 0.04), 'metal')
     if style == 'entry':
-        extrusion(p, [(-1.92, 2.82), (1.92, 2.82), (1.52, 3.22), (0, 3.63), (-1.52, 3.22)], 2.70, 2.96, 'primary')
+        # The fanlight foot starts 5 mm above the roof soffit.
+        extrusion(p, [(-1.92, 2.825), (1.92, 2.825), (1.52, 3.22), (0, 3.63), (-1.52, 3.22)], 2.70, 2.96, 'primary')
         sash(p, 0, 3.05, 2.97, 1.58, 0.26)
         for x in (-1.66, 1.66):
             p.box((x, 1.72, 2.96), (0.34, 0.52, 0.07), 'accent')
@@ -352,8 +355,9 @@ def grading_scale(p):
         for z in (-0.42, 0.42):
             p.box((x, 0.45, z), (0.15, 0.9, 0.15), 'secondary')
     p.box((0, 0.91, 0), (2.34, 0.16, 1.10), 'skin')
+    # The rails stop 1 cm inside the tray ends.
     for x in (-1.1, 1.1):
-        p.box((x, 1.10, 0), (0.12, 0.31, 1.10), 'secondary')
+        p.box((x, 1.10, 0), (0.12, 0.31, 1.08), 'secondary')
     block(p, -1.11, 1.11, 0.99, 1.19, -0.55, -0.43, 'secondary')
     p.box((0.56, 1.51, -0.31), (0.19, 1.04, 0.16), 'metal')
     for z, r, role in [(-0.29, 0.49, 'metal'), (-0.18, 0.41, 'skin')]:

@@ -266,6 +266,30 @@ CRUISER_HULL = [(-30.0, 3.4, 5.2, 0.8, 1.4), (-24.0, 4.2, 5.0, 0.6, 0.4), (-8.0,
                 (10.0, 4.5, 5.4, 0.5, 0.0), (22.0, 3.4, 6.0, 0.3, 0.3), (28.6, 0.8, 6.8, 0.06, 1.6)]
 
 
+def hull_fittings(p, hull, waterline, ports, drop, rail_z, size=0.34, region='eye'):
+    """Portholes below the deck edge and a guard rail along it on both sides of a lofted hull."""
+    def side_at(z, t):
+        for (za, ha, da, *_), (zb, hb, db, *_) in zip(hull, hull[1:]):
+            if za <= z <= zb:
+                f = (z - za) / (zb - za)
+                half, deck = ha + (hb - ha) * f, da + (db - da) * f
+                y = deck - t
+                x = half - (half * 0.05) * (t / max(deck - waterline, 0.1))
+                return x, y, deck, half
+        raise ValueError(z)
+
+    for side in (-1, 1):
+        for z in ports:
+            x, y, _, _ = side_at(z, drop)
+            p.plate(V(side * (x + 0.005), y, z), V(side, 0, 0), Y, size, size, size * 0.12, region, shrink=0.7, ao=-0.06)
+        pts = []
+        for z in rail_z:
+            _, _, deck, half = side_at(z, 0.0)
+            pts.append(V(side * (half - 0.08), deck + 0.55 * (size / 0.34) ** 0.5, z))
+        for a, b in zip(pts, pts[1:]):
+            p.prism(a, b, 0.035, 0.035, 3, 'metal', up=Y, cap_start=False, cap_end=False)
+
+
 def cruiser(p):
     """A heavy cruiser silhouette for the horizon: two forward and one after twin turrets, a tower bridge,
     two raked funnels, a tripod mast and an aircraft catapult."""
@@ -325,6 +349,8 @@ def cruiser(p):
             pts.append(V(side * (half * 0.95 + 0.04), CRUISER_WATERLINE + 0.35, z))
         for a, b in zip(pts, pts[1:]):
             patch(p, [a, b, b + V(0, 0.3, 0), a + V(0, 0.3, 0)], 'accent', V(side, 0, 0), 0.02)
+    hull_fittings(p, CRUISER_HULL, CRUISER_WATERLINE, (-16.0, -10.0, -4.0, 2.0, 8.0, 14.0), 1.0,
+                  (-23.0, -8.0, 10.0, 21.0), size=0.42)
 
 
 # ---- Period lights ----------------------------------------------------------------------
@@ -414,7 +440,8 @@ def street_debris(p):
     for k, (x, z, yaw) in enumerate(((0.2, -1.2, 0.3), (-0.8, 1.1, 1.0), (1.4, -0.2, 2.2), (-1.7, 0.9, 0.7))):
         p.box((x, 0.03, z), (0.3, 0.02, 0.2), 'metal', right=V(cos(yaw), 0.1, -sin(yaw)), ao=jitter(k + 4, 0.1))
     # A fallen shutter and a chair on its back.
-    p.box((0.9, 0.06, -0.6), (0.5, 0.05, 1.1), 'hair', right=V(cos(0.5), 0.08, -sin(0.5)), ao=0.04)
+    # The shutter top stands 6 mm above the brick tops under it.
+    p.box((0.9, 0.066, -0.6), (0.5, 0.05, 1.1), 'hair', right=V(cos(0.5), 0.08, -sin(0.5)), ao=0.04)
     for k in range(3):
         p.box((0.9, 0.09, -0.9 + k * 0.3), (0.46, 0.02, 0.06), 'secondary', right=V(cos(0.5), 0.08, -sin(0.5)))
     p.box((-1.5, 0.05, 1.3), (0.42, 0.05, 0.42), 'primary', ao=0.04)

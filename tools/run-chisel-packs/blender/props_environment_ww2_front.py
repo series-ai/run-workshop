@@ -632,14 +632,16 @@ def pillbox_cliff(p):
 
 def landing_craft(p):
     # The bow ramp is down and faces +Z. The well deck is at Y = .47.
-    block(p, -1.6, 1.6, 0.04, 0.35, -5.2, 4.0, 'metal', -0.06)
+    # The hull floor fills only the space between the side walls, so it shares no face with them.
+    block(p, -1.45, 1.45, 0.04, 0.35, -5.2, 4.0, 'metal', -0.06)
     p.box((0, 0.02, -0.6), (2.8, 0.04, 8.8), 'metal')
     for side in (-1, 1):
         block(p, *sorted((side * 1.45, side * 1.6)), 0.04, 1.9, -5.2, 4.0, 'primary')
         block(p, *sorted((side * 1.4, side * 1.66)), 1.9, 1.98, -5.2, 4.0, 'metal', 0.08)
         block(p, *sorted((side * 1.6, side * 1.68)), 0.5, 0.66, -5.0, 3.8, 'secondary')
         p.box(V(side * 1.52, 0.97, 4.12), (0.26, 1.86, 0.24), 'primary', taper=(1.0, 0.6))
-    block(p, -1.45, 1.45, 0.35, 2.15, -5.2, -3.5, 'primary', 0.04)
+    # The stern house stands 1 cm forward of the gunwale ends.
+    block(p, -1.45, 1.45, 0.35, 2.15, -5.19, -3.5, 'primary', 0.04)
     for x in (-0.8, 0.8):
         block(p, x - 0.42, x + 0.42, 2.15, 2.75, -4.3, -4.18, 'metal', 0.06)
         rod(p, (x * 1.35, 2.15, -4.9), (x * 1.35, 2.9, -4.9), 0.08, 'metal', n=6)
@@ -1139,9 +1141,11 @@ def road_ruts(p, both):
 # ---- Rear elevations and rooms --------------------------------------------------------
 
 def sash_window(p, x, y0, y1, w, z=0.0):
+    # The bars stop 6 mm short of the pane edges, so their ends never share a plane with the pane sides.
     block(p, x - w / 2, x + w / 2, y0, y1, z - 0.05, z, 'eye')
-    block(p, x - 0.04, x + 0.04, y0, y1, z - 0.07, z, 'secondary')
-    block(p, x - w / 2, x + w / 2, (y0 + y1) / 2 - 0.035, (y0 + y1) / 2 + 0.035, z - 0.07, z, 'secondary')
+    block(p, x - 0.04, x + 0.04, y0 + 0.006, y1 - 0.006, z - 0.07, z, 'secondary')
+    block(p, x - w / 2 + 0.006, x + w / 2 - 0.006, (y0 + y1) / 2 - 0.035, (y0 + y1) / 2 + 0.035, z - 0.07, z,
+          'secondary')
     block(p, x - w / 2 - 0.08, x + w / 2 + 0.08, y0 - 0.1, y0, z - 0.14, z, 'metal', 0.06)
 
 
@@ -1159,7 +1163,7 @@ def rear_town(p):
     rod(p, (2.8, 0.1, -0.12), (2.8, 5.3, -0.12), 0.05, 'metal')
     # A lean-to scullery has its own small window and flue.
     block(p, -2.9, -0.5, 0.1, 2.45, -1.6, 0, 'skin', -0.04)
-    block(p, -2.9, -0.5, 0.1, 0.5, -1.62, 0, 'secondary')
+    block(p, -2.91, -0.49, 0.1, 0.5, -1.62, 0, 'secondary')
     p.box((-1.7, 2.62, -0.86), (2.7, 0.1, 1.95), 'metal', up=V(0, 1, -0.34).normalized(), ao=0.04)
     sash_window(p, -1.7, 1.1, 1.85, 0.8, -1.6)
     rod(p, (-0.85, 2.4, -0.4), (-0.85, 3.2, -0.4), 0.09, 'secondary', n=6)
