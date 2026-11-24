@@ -38,6 +38,7 @@ from math import cos, pi, sin, tau
 from mathutils import Matrix, Vector
 from polykit import V, X, Y, Z
 from props_environment_medieval import _block, _family, _wedge
+import props_environment_medieval_craft as craft
 from props_environment_medieval_castle import _bloom, _clump, _rope
 from props_environment_medieval_finish import _section
 from props_environment_medieval_keep import _front, _shell, _slab, _turned, _upper
@@ -205,100 +206,32 @@ def _front_dress(p):
 # ---- foliage --------------------------------------------------------------------------
 
 def _oak(p):
-    """A broad oak with a forked trunk and five leaf masses."""
-    p.lathe([(.46, 0), (.30, .36), (.24, 1.70), (.21, 2.30)], 6, 'secondary', cap_start=False,
-            band_ao=[-.08, 0, .04])
-    for (x, y, z), r in (((-1.05, 3.55, .30), .13), ((1.10, 3.70, -.25), .13), ((.15, 3.90, .95), .11)):
-        p.prism((0, 2.15, 0), (x, y, z), r, r * .55, 5, 'secondary', up=Y, cap_start=False, cap_end=False)
-    for k, (x, y, z, r, h) in enumerate(((0, 3.05, 0, 2.05, 2.40), (-1.30, 2.85, .35, 1.30, 1.70),
-                                         (1.35, 2.95, -.30, 1.30, 1.70), (.20, 4.15, .45, 1.40, 1.75),
-                                         (-.25, 3.10, -1.10, 1.10, 1.40))):
-        _crown(p, x, y, z, r, h, ao=.02 * (k % 3), squash=.92)
+    craft.oak(p)
 
 
 def _birch(p):
-    """A slender pale birch with dark bark marks and an open crown."""
-    p.prism((0, 0, 0), (.10, 5.10, .05), .16, .07, 5, 'skin', up=Z, cap_start=False)
-    for k, y in enumerate((.55, 1.35, 2.20, 3.10)):
-        r = .16 - .09 * y / 5.1 + .012
-        t = y / 5.1
-        p.lathe([(r, y), (r, y + .10 + .04 * (k % 2))], 5, 'secondary', center=(.10 * t, 0, .05 * t))
-    for (x, y, z) in ((-.75, 4.20, .20), (.80, 4.55, -.25), (.10, 5.20, .60)):
-        p.prism((.06, 2.90, .03), (x, y, z), .06, .03, 4, 'skin', up=Y, cap_start=False, cap_end=False)
-    for k, (x, y, z, r, h) in enumerate(((.05, 3.10, 0, 1.15, 2.70), (-.80, 3.60, .25, .80, 1.70),
-                                         (.85, 3.90, -.25, .80, 1.70), (.10, 5.10, .55, .70, 1.40))):
-        _crown(p, x, y, z, r, h, 'primary', n=6, top='accent', ao=.02 * (k % 2))
+    craft.birch(p)
 
 
 def _fruit(p):
-    """A low orchard tree with a rounded crown hung with fruit."""
-    p.lathe([(.26, 0), (.18, .30), (.16, 1.25)], 6, 'secondary', cap_start=False)
-    for (x, y, z) in ((-.70, 1.95, .20), (.70, 2.00, -.15), (0, 2.25, .65)):
-        p.prism((0, 1.15, 0), (x, y, z), .10, .06, 5, 'secondary', up=Y, cap_start=False, cap_end=False)
-    for k, (x, y, z, r, h) in enumerate(((0, 1.65, 0, 1.55, 1.95), (-.95, 1.70, .30, .95, 1.25),
-                                         (.95, 1.75, -.25, .95, 1.25))):
-        _crown(p, x, y, z, r, h, ao=.03 * k, squash=.95)
-    # Fruit hangs just proud of the crown, most of it on the street side (-Z).
-    fruit = [(1.62, 2.20, a) for a in (-2.6, -2.0, -1.5, -1.0, -.4, .5, 1.6, 2.6)]
-    fruit += [(1.42, 2.95, a) for a in (-2.2, -1.3, -.6, 1.0)]
-    fruit = [(r * cos(a), y + .06 * (k % 3), r * .95 * sin(a)) for k, (r, y, a) in enumerate(fruit)]
-    for x, y, z in fruit:
-        p.lathe([(.075, y)], 4, 'accent', center=(x, 0, z), tip_start=V(x, y - .075, z), tip_end=V(x, y + .08, z))
+    craft.fruit_tree(p)
 
 
 def _poplar(p):
-    """A tall column of leaves. It gives the skyline a narrow upright accent."""
-    p.lathe([(.22, 0), (.16, 1.30)], 5, 'secondary', cap_start=False)
-    # Alternate swelling tiers break the column into leaf masses.
-    profile = [(.60, 1.00), (1.00, 1.90), (.86, 2.70), (1.10, 3.70), (.92, 4.70), (1.02, 5.70), (.72, 6.80),
-               (.30, 8.10)]
-    p.lathe(profile, 7, 'hair', cap_start=True, tip_end=V(0, 8.60, 0),
-            band_regions=['hair', 'primary', 'hair', 'primary', 'hair', 'primary', 'primary'],
-            band_ao=[-.06, -.02, 0, .02, .04, .06, .08])
+    craft.poplar(p)
 
 
 def _bloom_bush(p):
-    """A flowering shrub of three leaf mounds with pink and white blossom."""
-    for k, (x, z, r, h) in enumerate(((0, 0, .62, .95), (-.55, .25, .44, .70), (.52, -.18, .46, .72))):
-        p.lathe([(r * .60, 0), (r, h * .38), (r * .80, h * .78), (r * .30, h)], 6, 'hair', center=(x, 0, z),
-                cap_end=True, band_regions=['hair', 'hair', 'primary'], band_ao=[-.06, .02, .06])
-    blossom = ((-.30, .88, -.30), (.10, .96, -.40), (.40, .70, -.48), (-.62, .62, -.12), (.70, .55, -.30),
-               (-.10, .70, -.58), (.25, .92, .20), (-.40, .80, .30), (.62, .62, .20), (0, 1.0, .05),
-               (-.75, .45, .45), (.30, .45, -.62), (-.48, .35, -.42), (.85, .40, -.05))
-    for k, (x, y, z) in enumerate(blossom):
-        _bloom(p, x * 1.06, y + .02, z * 1.06, .11, ('accent', 'skin', 'accent', 'metal')[k % 4])
+    craft.bloom_bush(p)
 
 
 def _ivy_tall(p):
     """Ivy that climbs a curtain wall and spills over its parapet. The wall face is Z=0, toward -Z."""
-    stems = (((-.60, 0), (-.85, 1.30), (-.40, 2.40), (-.70, 3.60)), ((.30, 0), (.70, 1.50), (.20, 2.80), (.55, 3.80)))
-    for path in stems:
-        for a, b in zip(path, path[1:]):
-            p.prism((a[0], a[1], -.04), (b[0], b[1], -.04), .03, .03, 3, 'primary', up=Z, cap_start=False,
-                    cap_end=False)
-    pads = ((-1.05, .35, .52), (-.55, .25, .48), (.10, .30, .50), (.70, .40, .46), (1.05, .65, .40),
-            (-.95, .95, .50), (-.30, .85, .44), (.45, .95, .50), (-.70, 1.50, .52), (.05, 1.45, .46),
-            (.80, 1.55, .44), (-1.00, 2.05, .40), (-.35, 2.10, .50), (.40, 2.20, .46), (-.70, 2.70, .46),
-            (.10, 2.80, .44), (.65, 2.95, .40), (-.45, 3.35, .42), (.35, 3.45, .40), (-.80, 3.70, .34),
-            (.65, 3.80, .32))
-    for k, (x, y, s) in enumerate(pads):
-        # Turn each leaf mass a little so the pads do not read as a grid.
-        a = .55 * sin(k * 2.3)
-        x, y = x + .12 * sin(k * 1.7), y + .10 * cos(k * 2.9)
-        p.plate(V(x, y, -.035), -Z, V(sin(a), cos(a), 0), s * (.85 + .3 * ((k * 7) % 3) / 2), s * .80,
-                .08 + .03 * (k % 2), 'hair' if k % 3 else 'primary', shrink=.58, back=True, ao=.04 * (k % 3) - .03)
+    craft.ivy_curtain(p)
 
 
 def _tall_grass(p):
-    """Clumps of tall seeding grass for verges and banks."""
-    for k, (x, z, h) in enumerate(((-.42, .10, .78), (-.10, -.22, .92), (.30, .05, .70), (.05, .36, .64),
-                                   (-.48, -.38, .58), (.52, -.32, .82), (.40, .44, .60))):
-        for j in range(3):
-            a = k * 1.3 + j * tau / 3
-            tip = V(x + .20 * cos(a), h * (.82 + .1 * j), z + .20 * sin(a))
-            p.prism((x, 0, z), tip, .035, .004, 3, 'hair' if j else 'primary', up=Y, cap_start=False,
-                    cap_end=False, ao=.04 * j)
-        p.lathe([(.022, h * .92)], 4, 'skin', center=(x, 0, z), cap_start=True, tip_end=V(x, h * 1.10, z))
+    craft.tall_grass(p)
 
 
 def _lily_reeds(p):
@@ -406,17 +339,8 @@ def _sconce(p):
 
 
 def _picket_fence(p):
-    """A 2 m painted picket fence between two posts. Pickets face -Z."""
-    for x in (-.96, .96):
-        _block(p, x, 0, 0, 1.00, .10, .10, 'secondary', cap_start=False)
-        p.lathe([(.07, 1.00)], 4, 'secondary', center=(x, 0, 0), phase=pi / 4, cap_start=True, tip_end=V(x, 1.10, 0))
-    for y in (.28, .70):
-        _block(p, 0, .07, y, y + .07, 1.92, .04, 'primary', cap_start=False, cap_end=False)
-    for k in range(9):
-        x = -.80 + k * .20
-        h = .86 + .03 * (k % 2)
-        _section(p, [(x - .04, .06), (x + .04, .06), (x + .04, h), (x, h + .08), (x - .04, h)], .095, .12, 'skin',
-                 ao=.02 * (k % 3))
+    """A 2 m woven wattle hurdle between split stakes. It replaces the painted pickets. Its face looks toward -Z."""
+    craft.wattle_fence(p)
 
 
 def _sacks(p):
@@ -647,7 +571,7 @@ ENVIRONMENT_PROPS = (
     *_family(_lamp_post, [('village_lamp_post', 'Street Lamp Post')]),
     *_family(_wall_lantern, [('village_wall_lantern', 'Wall Bracket Lantern')]),
     *_family(_sconce, [('village_sconce', 'Two Candle Wall Sconce')]),
-    *_family(_picket_fence, [('village_picket_fence', 'Painted Picket Fence')]),
+    *_family(_picket_fence, [('village_picket_fence', 'Woven Wattle Fence')]),
     *_family(_sacks, [('village_sacks', 'Grain Sacks and Apples')]),
     *_family(_shop_sign, [(f'village_sign_{k}', label, k) for k, label in (
         ('ale', 'Alehouse Tankard Sign'), ('loaf', 'Baker Loaf Sign'), ('shears', 'Tailor Shears Sign'))]),

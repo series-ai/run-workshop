@@ -51,18 +51,16 @@ def _wedge(p, footprint, region, bottom=0):
 
 
 def _grade(p, shape):
-    # Split at the centre to support the diagonal and the saddle of the cut.
+    # Corner heights. Edges stay straight so tiles join; the inside rolls a little.
+    from props_environment_medieval_craft import terrain_tile
     heights = {
         'meadow': (0, 0, 0, 0), 'bank': (0, 0, 1, 1),
         'spur': (0, 0, 1, 0), 'hollow': (0, 1, 1, 1),
         'crest': (1, 1, 1, 1),
     }[shape]
-    corners = list(zip(((-1, -1), (1, -1), (1, 1), (-1, 1)), heights))
-    mid = sum(heights) / 4
-    for i, ((x, z), h) in enumerate(corners):
-        (nx, nz), nh = corners[(i + 1) % 4]
-        _wedge(p, [(x, .14 + h, z), (nx, .14 + nh, nz), (0, .14 + mid, 0)],
-               'hair')
+    seed = {'meadow': 1, 'bank': 2, 'spur': 3, 'hollow': 4, 'crest': 5}[shape]
+    terrain_tile(p, heights, seed=seed,
+                 regions=('hair', 'hair', 'primary', 'hair', 'skin', 'hair', 'primary', 'hair', 'hair'))
 
 
 def _paving(p, ports):
@@ -139,6 +137,19 @@ def _room(p, use):
         if use == 'chapter':
             for z in (-1.54, 1.54):
                 _beam(p, (x, 1.68, z), (side * 1.34, 2.33, z), .11, 'skin')
+        # Infill the upper bays: lime plaster between the timbers, or dressed stone in the stone halls,
+        # each with a recessed leaded light.
+        from props_environment_medieval_craft import infill_x
+        for z0, z1 in ((-post_z + .13, -.94 - .04), (.94 + .04, post_z - .13)):
+            if stone:
+                infill_x(p, x, z0, z1, .99, 2.19, side, plaster='skin', frame='primary', window=(.20, .42),
+                         sill='primary')
+            else:
+                infill_x(p, x, z0, z1, .99, 2.19, side, plaster='hair', frame='secondary', window=(.26, .34),
+                         sill='primary', shutters='accent' if use != 'draper' else None)
+        # The inner bays either side of the centre post close with blind panels.
+        for z0, z1 in ((-.90, -.13), (.13, .90)):
+            infill_x(p, x, z0, z1, .99, 2.19, side, plaster='skin' if stone else 'hair', window=None)
     # Keep a clear centre aisle. Fit each work station against a long wall.
     if use == 'draper':
         _block(p, 1.43, 0, 0, .85, .52, 2.80, 'secondary')
@@ -212,6 +223,19 @@ def _closure(p, kind):
         _block(p, 0, 0, 0, 1.04, gap, .20, 'skin')
         for x in (-.44, 0, .44):
             _block(p, x, 0, 1.04, 2.12, .07, .12, 'primary')
+    # A stone plinth course and a mid rail run across both wall leaves on each face.
+    for s in (-1, 1):
+        width = (3.48 - gap) / 2
+        x = s * (1.74 - width / 2)
+        h = 1.26 + .32 * s if kind == 'breach' else 2.40
+        for face in (-1, 1):
+            _block(p, x, face * .115, 0, .42, width, .03, 'primary', ao=-.04)
+            if h > 1.3:
+                _block(p, x, face * .115, 1.20, 1.28, width, .03, 'secondary')
+                for u in (-.30, .30):
+                    if width > .5:
+                        _block(p, x + u * width, face * .115, 1.28, h - .05, .08, .03, 'secondary',
+                               cap_start=False)
 
 
 def _walk(p, edges, damaged=False):
@@ -308,22 +332,8 @@ def _spire(p, kind):
 
 
 def _willow(p, kind):
-    crowns = {'pollard': (1.48, 4), 'sapling': (.86, 3),
-              'snag': (1.74, 3), 'stool': (.32, 5)}
-    height, arms = crowns[kind]
-    p.lathe([(.30, 0), (.18, height * .53), (.24, height)], 7,
-            'secondary', cap_start=True, cap_end=True)
-    for i in range(arms):
-        a = 2 * pi * i / arms + .28
-        x, z = cos(a), sin(a)
-        tip = (.68 * x, height + .48 + .18 * (i % 2), .68 * z)
-        p.prism((0, height * .82, 0), tip, .13, .065, 5, 'primary')
-        if kind == 'snag':
-            p.prism(tip, (.81 * x, tip[1] + .36, .83 * z), .066, .022, 5, 'primary')
-        else:
-            r = .40 if kind in ('sapling', 'stool') else .77
-            p.lathe([(r * .43, -.28), (r, .10), (r * .83, .41), (r * .34, .67)],
-                    7, 'hair', center=tip, cap_start=True, cap_end=True, ao=.05 * (i % 3))
+    from props_environment_medieval_craft import willow
+    willow(p, kind)
 
 
 def _reedbed(p):
@@ -340,16 +350,8 @@ def _reedbed(p):
 
 
 def _hedge(p):
-    for x in (-.64, 0, .64):
-        _block(p, x, 0, 0, .57, .14, .15, 'secondary')
-        p.lathe([(.29, .26), (.46, .48), (.40, .82), (.23, .98)],
-                6, 'hair', center=(x, 0, 0), scale_z=.72,
-                cap_start=True, cap_end=True)
-    for z in (-.34, .34):
-        for x in (-.90, .90):
-            _block(p, x, z, 0, .69, .10, .09, 'primary')
-        for h in (.19, .43):
-            _block(p, 0, z, h, h + .07, 2, .055, 'secondary')
+    from props_environment_medieval_craft import hedge
+    hedge(p)
 
 
 def _family(builder, variants):

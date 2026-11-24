@@ -38,6 +38,7 @@ import polykit as pk
 from build_props import make_contract, sample_prop_clip
 from polykit import V, Y, Z
 from props_environment_medieval import _beam, _block, _family, _wedge
+import props_environment_medieval_craft as craft
 from props_environment_medieval_finish import _section
 from props_environment_medieval_keep import _band, _courses, _glass, _leaf, _openings, _slab, _turned
 from props_environment_medieval_precinct import _pointed
@@ -71,13 +72,11 @@ def _wheel(p, x, y, z, radius, width, region='primary', hub='metal', n=8):
 
 
 def _clump(p, x, y, z, radius, height, region='hair', n=5, ao=.04):
-    p.lathe([(radius * .55, y), (radius, y + height * .45), (radius * .45, y + height * .9)], n, region,
-            center=(x, 0, z), cap_start=True, cap_end=True, ao=ao)
+    craft.clump(p, x, y, z, radius, height, region, n=n, ao=ao)
 
 
 def _bloom(p, x, y, z, radius, region):
-    p.lathe([(radius * .4, y), (radius, y + radius * .5)], 4, region, center=(x, 0, z), cap_start=True,
-            tip_end=V(x, y + radius * 1.4, z), ao=.08)
+    craft.flower_head(p, x, y + radius * .5, z, radius * 1.05, region)
 
 
 def _rope(p, start, end, radius=.012, region='secondary'):
@@ -660,17 +659,8 @@ def _town(p):
 
 
 def _ivy(p):
-    # Stems climb the wall face at z = 0. Leaf pads stand off the wall toward -Z.
-    _block(p, 0, -.06, 0, .08, 1.20, .14, 'primary', ao=-.06)
-    for path in (((-.30, .04), (-.55, 1.0), (-.20, 1.95), (-.45, 2.60)), ((.25, .04), (.52, 1.20), (.12, 2.25))):
-        for a, b in pairwise(path):
-            _beam(p, (a[0], a[1], -.04), (b[0], b[1], -.04), .026)
-    pads = ((-.62, .45, .46), (-.20, .30, .40), (.30, .40, .44), (.70, .70, .36), (-.48, 1.00, .50), (.05, .95, .42),
-            (.52, 1.25, .46), (-.70, 1.55, .40), (-.20, 1.62, .48), (.30, 1.80, .40), (-.45, 2.15, .44), (.10, 2.30, .36),
-            (-.30, 2.62, .34), (.62, 2.05, .30))
-    for k, (x, y, s) in enumerate(pads):
-        p.plate(V(x, y, -.03), -Z, Y, s, s * .82, .07 + .03 * (k % 2), 'hair' if k % 3 else 'primary', shrink=.58,
-                back=True, ao=.04 * (k % 3) - .03)
+    # Stems climb the wall face at z = 0. Leaf sprays stand off the wall toward -Z.
+    craft.ivy_low(p)
 
 
 def _flowerbed(p):

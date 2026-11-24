@@ -254,6 +254,11 @@ def _front(p, kind):
         _beam(p, (1.21, 1.80, -.12), (1.21, 2.02, -.55), .025, 'metal')
         _block(p, 1.21, -.52, 1.50, 1.96, .05, .52, 'accent', ao=.04)
         _block(p, 1.21, -.52, 1.58, 1.88, .07, .30, 'primary')
+        # A tankard silhouette stands proud of both faces of the board.
+        with p.placed(Matrix.Translation((1.21, 0, 0)) @ Matrix.Rotation(pi / 2, 4, 'Y')):
+            _section(p, [(.44, 1.61), (.60, 1.61), (.60, 1.83), (.44, 1.83)], -.05, .05, 'skin')
+            _section(p, [(.60, 1.65), (.67, 1.67), (.67, 1.79), (.60, 1.81)], -.05, .05, 'skin')
+            _section(p, [(.42, 1.83), (.62, 1.83), (.59, 1.89), (.45, 1.89)], -.055, .055, 'metal')
     elif kind == 'counter':
         holes = [(-1.56, .36, .92, 2.02), (.62, 1.52, 0, 2.10)]
         _openings(p, -HALF, HALF, holes, WALL, .20, 'skin')
@@ -801,9 +806,12 @@ def _goods(p, kind):
         for x in (-.48, .48):
             for dx in (-.16, .16):
                 _beam(p, (x + dx, .03, 0), (x, .74, 0), .03, 'secondary')
-        for k, (x, region) in enumerate(((-.42, 'accent'), (-.10, 'metal'), (.22, 'eye'), (.06, 'accent'))):
-            y = .92 + (.22 if k == 3 else 0)
-            p.prism((x if k < 3 else -.26, y, -.26), (x if k < 3 else -.26, y, .26), .12, .12, 6, region, up=Y)
+        # Folded lengths of cloth in short stacks, each fold a little proud of the one below.
+        for k, (x, regions) in enumerate(((-.40, ('accent', 'metal', 'accent')), (-.06, ('eye', 'skin')),
+                                          (.24, ('metal', 'eye', 'accent')))):
+            for j, region in enumerate(regions):
+                p.box((x + .01 * (j % 2), .83 + .065 * j, .02 * (j - 1)), (.30 - .02 * j, .06, .46), region,
+                      bevel=.018, ao=.04 * j - .02)
         _slab(p, [(.40, .80, -.30), (.58, .80, -.30), (.62, .30, -.32), (.38, .30, -.32)], .02, 'accent')
         p.lathe([(.18, 0), (.22, .24)], 7, 'secondary', center=(.30, 0, .52), cap_start=True, cap_end=True)
         for k, (dx, dz) in enumerate(((-.06, -.04), (.07, .05))):

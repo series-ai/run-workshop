@@ -89,8 +89,10 @@ def _ashlar(p, kind):
             offset = .33 if (row + (side > 0)) % 2 else 0
             joints = [-1.0] + [x for x in (-.67 + offset, 0 + offset, .67 + offset) if -.9 < x < .9] + [1.0]
             for k, (a, b) in enumerate(zip(joints, joints[1:])):
-                p.plate(V((a + b) / 2, (low + high) / 2, face), V(0, 0, side), Y, b - a - .025, high - low - .025,
-                        .012, 'skin', shrink=.94, ao=(.05, -.03, .02, -.05)[(k + row) % 4])
+                # Deep chamfered faces and a second stone tone make the joints read at street distance.
+                p.plate(V((a + b) / 2, (low + high) / 2, face), V(0, 0, side), Y, b - a - .03, high - low - .03,
+                        .04, 'primary' if (k + 2 * row + (side > 0)) % 4 == 1 else 'skin', shrink=.84,
+                        ao=(.09, -.06, .04, -.10)[(k + row) % 4])
     if kind != 'landing':
         # Corbels carry the parapet over the field. A loop watches the ditch.
         for x in (-.66, 0, .66):
@@ -112,7 +114,7 @@ def _shop(p, draper):
             # A short roll feeds a length of dyed cloth over each sill.
             color = 'accent' if side < 0 else 'metal'
             p.prism((x - .36, 1.54, -.17), (x + .36, 1.54, -.17),
-                    .13, .13, 8, color)
+                    .07, .07, 7, color)
             _section(p, [(x - .33, 1.54), (x + .33, 1.54),
                          (x + .33, 1.04), (x, .98), (x - .33, 1.07)],
                      -.25, -.22, color)
@@ -125,10 +127,11 @@ def _shop(p, draper):
         else:
             # Inclined bread peel and loaves on the serving shelf.
             if side < 0:
-                _beam(p, (x - .22, 1.03, -.17), (x + .22, 1.95, -.17), .038)
-                _section(p, [(x-.30,1.0),(x-.03,1.0),(x+.07,1.29),(x-.16,1.4)],
-                         -.21, -.16, 'primary')
-            for dx in (-.24, .22):
+                # The peel leans in the window jamb, clear of the counter and the loaves.
+                _beam(p, (x - .38, 1.27, -.07), (x - .31, 1.97, -.07), .030)
+                _section(p, [(x-.46,.97),(x-.33,.97),(x-.31,1.25),(x-.44,1.29)],
+                         -.10, -.05, 'primary')
+            for dx in ((-.02, .27) if side < 0 else (-.24, .22)):
                 p.lathe([(.11, 0), (.21, .05), (.18, .12), (.09, .16)],
                         7, 'accent', center=(x + dx, .95, -.30),
                         scale_z=.68, cap_start=True, cap_end=True)
