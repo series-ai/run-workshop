@@ -199,9 +199,9 @@
         {"id": "prop_sim_env_skyline_near", "position": [1, 0, -8.6]},
         {"id": "prop_parasol_table", "position": [3.0, 3.388, 2.0]},
         {"id": "prop_sim_env_hatchback_cherry", "position": [-3.7, 0.07, 4.0], "rotationY": 1.570796327},
-        {"id": "prop_sim_env_skyline_near", "position": [0.5, -0.5, 6.6], "rotationY": 3.141592654},
-        {"id": "prop_sim_env_skyline_near", "position": [12.5, -1.6, 6.6], "rotationY": 3.141592654},
-        {"id": "prop_sim_env_skyline_near", "position": [9.0, -1.0, -1.0], "rotationY": -1.570796327},
+        {"id": "prop_sim_env_skyline_low", "position": [0.515, 0.0, 7.38], "rotationY": 3.141592654},
+        {"id": "prop_sim_env_skyline_low_b", "position": [12.515, 0.0, 7.38], "rotationY": 3.141592654},
+        {"id": "prop_sim_env_skyline_low", "position": [8.38, 0.0, -1.015], "rotationY": -1.570796327},
         {"id": "prop_sim_env_skyline_near", "position": [-9.0, -2.0, -1.0], "rotationY": 1.570796327}
       ],
       "route": [

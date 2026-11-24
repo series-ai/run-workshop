@@ -89,6 +89,10 @@ def _brick_shop_window(p, x0, x1):
     _span(p, (a + b) / 2 - 0.03, (a + b) / 2 + 0.03, 0.57, 2.2, 'metal', depth=0.1)
     _span(p, x0, x1, 2.2, 2.72, 'accent', depth=0.26, z=0.02)
     _span(p, x0, x1, 2.72, GROUND, 'skin', depth=0.34, z=0.03)
+    # Plaster facings on the room side of the piers and the fascia, so a shop interior shows no brick.
+    for a, b in ((x0, x0 + 0.22), (x1 - 0.22, x1)):
+        _span(p, a, b, 0.012, 2.2, 'skin', depth=0.012, z=-0.128, cap_start=False)
+    _span(p, x0, x1, 2.2, GROUND, 'skin', depth=0.012, z=-0.142, cap_start=False)
 
 
 def prop_sim_env_brick_shopfront(p):

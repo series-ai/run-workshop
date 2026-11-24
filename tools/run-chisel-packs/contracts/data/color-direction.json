@@ -5278,9 +5278,9 @@
             "#6c7169",
             "#515854"
           ],
-          "key": "#fff0d9",
-          "fill": "#daefff",
-          "rim": "#f5ffeb"
+          "key": "#ffe4bf",
+          "fill": "#d2e5fb",
+          "rim": "#fff0d8"
         },
         "groups": {
           "floor": {
@@ -5308,7 +5308,7 @@
         },
         "practicals": [],
         "environment": {
-          "groundPatch": "#747d70",
+          "groundPatch": "#a8a69c",
           "fog": [
             12,
             34

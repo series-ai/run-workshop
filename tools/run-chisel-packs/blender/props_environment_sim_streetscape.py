@@ -29,8 +29,9 @@ HVAC unit with a duct, an antenna mast with a dish, a vent stack group and a sig
 railing bay is 2 m long and stands on a coping.
 
 Low skyline row. A 12 m row of four short city blocks, 5.6 to 8.6 m high, with cornices, window
-rows and shopfronts. Use it at the layout edges that face the overview camera, so the edge
-closes the street view and does not hide the layout. Two colourways.
+rows and shopfronts. A 1 m pavement strip in front ends at Z = 1: put that line on the layout
+edge. Use the row at the layout edges that face the overview camera, so the edge closes the
+street view and does not hide the layout. Two colourways.
 """
 
 from math import cos, sin
@@ -210,9 +211,18 @@ def _low_block(p, x0, x1, z1, height, body, trim, depth=4.0):
     _box(p, x0 - 0.06, x1 + 0.06, height - 0.12, height + 0.22, z0 - 0.06, z1 + 0.26, trim, ao=0.08)
     _box(p, x0 + 0.1, x1 - 0.1, 2.5, 2.75, z1, z1 + 0.5, 'secondary', ao=0.04)
     f = z1 + 0.012
-    _quad(p, [(x0 + 0.2, 0.3, f), (x1 - 0.2, 0.3, f), (x1 - 0.2, 2.3, f), (x0 + 0.2, 2.3, f)], 'eye', Z,
-          ao=-0.16)
     n = max(2, int((x1 - x0) / 0.95))
+    # The shopfront: tall panes over a stall riser, one dark door and a pale sign band.
+    for i in range(n):
+        c = x0 + (x1 - x0) * (i + 0.5) / n
+        half = (x1 - x0) / n / 2 - 0.08
+        if i == n // 2:
+            _quad(p, [(c - 0.42, 0.02, f), (c + 0.42, 0.02, f), (c + 0.42, 2.1, f), (c - 0.42, 2.1, f)], 'secondary', Z,
+                  ao=-0.1)
+        else:
+            _quad(p, [(c - half, 0.55, f), (c + half, 0.55, f), (c + half, 2.2, f), (c - half, 2.2, f)], 'eye', Z,
+                  ao=-0.12)
+    _quad(p, [(x0 + 0.3, 2.82, f), (x1 - 0.3, 2.82, f), (x1 - 0.3, 3.12, f), (x0 + 0.3, 3.12, f)], trim, Z, ao=0.1)
     rows = int((height - 3.2) / 2.6) + 1
     for r in range(rows):
         y = 3.4 + 2.6 * r
@@ -231,9 +241,11 @@ def _low_block(p, x0, x1, z1, height, body, trim, depth=4.0):
 def _low_row(p, bodies):
     spans = ((-6, -3.1), (-3.1, -0.3), (-0.3, 2.9), (2.9, 6))
     heights = (6.6, 8.6, 5.6, 7.6)
-    fronts = (0.4, -0.2, 0.6, 0.0)
+    fronts = (0.5, 0.2, 0.6, 0.35)
     for (x0, x1), h, z1, body in zip(spans, heights, fronts, bodies):
         _low_block(p, x0, x1, z1, h, body, 'skin')
+    # A pavement strip runs in front of the blocks to Z = 1, where the row meets the layout edge.
+    _box(p, -6.06, 6.06, 0, 0.155, -0.2, 1.0, 'skin', ao=-0.14, cap_start=False)
     _box(p, -5.4, -4.4, 6.6, 7.6, -2.6, -1.6, 'secondary', cap_start=False)
     _box(p, 3.6, 5.0, 7.6, 8.2, -2.6, -1.6, 'secondary', cap_start=False)
 
