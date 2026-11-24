@@ -51,7 +51,14 @@
         {"id": "prop_market_cloth_booth", "position": [6.35, 0, 1]},
         {"id": "prop_cooper_casks", "position": [-5.4, 0, -2.2]},
         {"id": "prop_pine_tree", "position": [6.6, 0, -6.5]},
-        {"id": "prop_herb_planter", "position": [0.67, 0, -0.8]}
+        {"id": "prop_herb_planter", "position": [0.67, 0, -0.8]},
+        {"id": "prop_medieval_env_rug", "position": [-2.0, 1, -5.3]},
+        {"id": "prop_medieval_env_grand_chandelier", "position": [-2.0, 2.84, -5.4], "hideWithRoof": true},
+        {"id": "prop_medieval_env_village_sconce", "position": [-3.7, 2.55, -7.395], "rotationY": 3.141593},
+        {"id": "prop_medieval_env_village_sconce", "position": [-0.3, 2.55, -7.395], "rotationY": 3.141593},
+        {"id": "prop_medieval_env_village_lamp_post", "position": [1.7, 0, 4.95], "rotationY": 3.141593},
+        {"id": "prop_medieval_env_village_bloom_bush", "position": [-4.3, 0, 4.9]},
+        {"id": "prop_medieval_env_village_oak", "position": [-6.6, 0, 6.8], "rotationY": 0.7}
       ],
       "route": [
         [0, 0.141, 7],
@@ -142,7 +149,14 @@
         {"id": "prop_bake_oven", "position": [-4.45, 0, 0.12]},
         {"id": "prop_cooper_casks", "position": [-4.2, 0, 2.05]},
         {"id": "prop_market_apple_bin", "position": [-2.35, 0, 0.42]},
-        {"id": "prop_herb_planter", "position": [5.74, 0, 0.41]}
+        {"id": "prop_herb_planter", "position": [5.74, 0, 0.41]},
+        {"id": "prop_medieval_env_rug", "position": [-1.8, 1, -3.0], "rotationY": 1.570796},
+        {"id": "prop_medieval_env_grand_chandelier", "position": [-2.0, 2.84, -3.0], "hideWithRoof": true},
+        {"id": "prop_medieval_env_village_sconce", "position": [-3.415, 2.55, -4.55], "rotationY": -1.570796},
+        {"id": "prop_medieval_env_village_sconce", "position": [-3.415, 2.55, -1.45], "rotationY": -1.570796},
+        {"id": "prop_medieval_env_village_bartizan_slate", "position": [-5.35, 3.45, -5.615]},
+        {"id": "prop_medieval_env_village_bartizan_tile", "position": [4.85, 3.45, -5.615]},
+        {"id": "prop_medieval_env_village_wall_lantern", "position": [1.0, 1.9, 4.485]}
       ],
       "route": [
         [1, 0.122, 6],
