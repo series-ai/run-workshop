@@ -319,6 +319,64 @@
       "halos": [
         { "kind": "glow", "offset": [2.82, 2.8, 0], "color": "#ff7a2c", "radius": 1.0, "intensity": 0.4 }
       ]
+    },
+    "prop_monsters_env_dress_candle_cluster": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.42, 0.02], "color": "#ffb54a", "radius": 0.7, "intensity": 0.5 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#ffb54a", "radius": 1.5, "intensity": 0.32 }
+      ]
+    },
+    "prop_monsters_env_dress_standing_torch": {
+      "emissive": { "region": "eye", "strength": 1.0 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.05, 2.1, 0], "color": "#ffa040", "radius": 0.6, "intensity": 0.55 },
+        { "kind": "floor", "offset": [-0.05, 0.02, 0], "color": "#ffa040", "radius": 2.0, "intensity": 0.32 }
+      ]
+    },
+    "prop_monsters_env_dress_ember_brazier": {
+      "emissive": { "region": "eye", "strength": 1.0 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.12, 0], "color": "#ff8a3a", "radius": 0.9, "intensity": 0.55 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#ff8a3a", "radius": 2.2, "intensity": 0.35 }
+      ]
+    },
+    "prop_monsters_env_dress_crystal_blue": {
+      "emissive": { "region": "eye", "strength": 0.6 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.65, 0], "color": "#5ab0e6", "radius": 0.8, "intensity": 0.35 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#5ab0e6", "radius": 1.6, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_carve_rune_band": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "wall", "offset": [-1.0, 0.25, 0.08], "color": "#6ef0a0", "radius": 0.9, "intensity": 0.3 },
+        { "kind": "wall", "offset": [1.0, 0.25, 0.08], "color": "#6ef0a0", "radius": 0.9, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_carve_sealed_door": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.04, 2.24, -0.28], "color": "#6ef0a0", "radius": 0.7, "intensity": 0.45 },
+        { "kind": "wall", "offset": [0, 2.2, -0.29], "color": "#6ef0a0", "radius": 1.4, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_carve_pillar": {
+      "emissive": { "region": "eye", "strength": 0.7 },
+      "halos": [
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#6ef0a0", "radius": 1.0, "intensity": 0.22 }
+      ]
+    },
+    "prop_monsters_env_dress_tapestry_ember": {
+      "emissive": { "region": "eye", "strength": 0.7 },
+      "halos": []
+    },
+    "prop_monsters_env_carve_gargoyle": {
+      "emissive": { "region": "eye", "strength": 1.0 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.56, 0.6], "color": "#ff5a2a", "radius": 0.3, "intensity": 0.45 }
+      ]
     }
   }
 }

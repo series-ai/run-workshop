@@ -50,7 +50,15 @@
         {"id": "prop_quarry_drill_rack", "position": [2.5, 0.14, 4.26]},
         {"id": "prop_mine_winding_drum", "position": [-2, 0.14, 0.34]},
         {"id": "prop_mine_lamp_post", "position": [1.72, 0.14, 3.15]},
-        {"id": "prop_mine_ore_skip", "position": [2, 0.3325, 0], "rotationY": 1.570796327}
+        {"id": "prop_mine_ore_skip", "position": [2, 0.3325, 0], "rotationY": 1.570796327},
+        {"id": "prop_monsters_env_dress_standing_torch", "position": [3.58, 0.142, -0.75], "rotationY": 3.82},
+        {"id": "prop_monsters_env_dress_standing_torch", "position": [0.99, 0.14, 0.94], "rotationY": 3.36},
+        {"id": "prop_monsters_env_dress_standing_torch", "position": [-0.75, 0.14, -1.02], "rotationY": 2.45},
+        {"id": "prop_monsters_env_dress_standing_torch", "position": [1.29, 0.142, 4.43], "rotationY": 0.91},
+        {"id": "prop_monsters_env_dress_standing_torch", "position": [2.56, 0.14, -1.02], "rotationY": 3.82},
+        {"id": "prop_monsters_env_dress_barrel_cluster", "position": [2.54, 0.142, 3.43], "rotationY": 4.51},
+        {"id": "prop_monsters_env_dress_barrel_cluster", "position": [3.78, 0.14, 4.13], "rotationY": 5.27},
+        {"id": "prop_monsters_env_dress_standing_torch", "position": [0.02, 0.14, 4.42], "rotationY": 2.36}
       ],
       "route": [
         [-4.6, 0.14, -1.7],
@@ -105,7 +113,11 @@
         {"id": "prop_shrine_tusk_lamp", "position": [1.12, 0.94, -4.49]},
         {"id": "prop_shrine_ward_stone", "position": [2, 0.94, -5.75]},
         {"id": "prop_shrine_bone_chimes", "position": [-1.89, 0.94, -5.72], "rotationY": 1.570796327},
-        {"id": "prop_monsters_env_rift_backdrop_crag", "position": [0, -4.0, -11.2]}
+        {"id": "prop_monsters_env_rift_backdrop_crag", "position": [0, -4.0, -11.2]},
+        {"id": "prop_monsters_env_dress_moss_mound", "position": [-2.05, 0.14, 4.56], "rotationY": 4.21},
+        {"id": "prop_monsters_env_dress_crystal_blue", "position": [2.7, 0.14, 3.99], "rotationY": 2.45},
+        {"id": "prop_monsters_env_dress_crystal_blue", "position": [1.15, 0.14, 2.64], "rotationY": 2.58},
+        {"id": "prop_monsters_env_dress_moss_mound", "position": [2.09, 0.94, -3.88], "rotationY": 2.82}
       ],
       "route": [
         [0, 0.14, 6.6],
