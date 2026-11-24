@@ -126,7 +126,7 @@
       {"id": "prop_cyberpunk_env_clinic_infusion", "position": [-13.35, 5.72, 9.35]},
       {"id": "prop_cyberpunk_env_clinic_seal", "position": [-10, 5.72, 8], "rotationY": 1.5707963267948966},
       {"id": "prop_cyberpunk_env_roof_lantern", "position": [-12, 8.4, 8], "hideWithRoof": true},
-      {"id": "prop_cyberpunk_env_roof_scoop", "position": [-8, 8.4, 8], "rotationY": -1.5707963267948966, "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_roof_lantern", "position": [-8, 8.4, 8], "hideWithRoof": true},
       {"id": "prop_cyberpunk_env_clinic_landing", "position": [-12, 5.32, 12]},
       {"id": "prop_cyberpunk_env_support_fork", "position": [-12, 0, 12]},
       {"id": "prop_cyberpunk_env_support_fork", "position": [-12, 2.8, 12]},
@@ -487,7 +487,7 @@
       {"id": "prop_cyberpunk_env_room_ceiling", "position": [-12.0, 2.4, -0.67], "hideWithRoof": true},
       {"id": "prop_cyberpunk_env_room_return", "position": [-13.91, 0.12, -0.67], "rotationY": -1.570796327},
       {"id": "prop_cyberpunk_env_room_return", "position": [-10.09, 0.12, -0.67], "rotationY": -1.570796327},
-      {"id": "prop_cyberpunk_env_roof_plant", "position": [-12, 2.92, 0], "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_roof_lantern", "position": [-12, 2.92, 0], "rotationY": -1.5707963267948966, "hideWithRoof": true},
       {"id": "prop_cyberpunk_env_cooler_bank", "position": [-12.82, 0.12, -1.46]},
       {"id": "prop_cyberpunk_env_shelf_gondola", "position": [-12.48, 0.12, -0.55]},
       {"id": "prop_cyberpunk_env_counter_till", "position": [-10.56, 0.12, -1.0], "rotationY": -1.570796327},
@@ -498,7 +498,7 @@
       {"id": "prop_cyberpunk_env_room_ceiling", "position": [-12.0, 2.4, 8.67], "rotationY": -3.141592654, "hideWithRoof": true},
       {"id": "prop_cyberpunk_env_room_return", "position": [-10.09, 0.12, 8.67], "rotationY": 1.570796327},
       {"id": "prop_cyberpunk_env_room_return", "position": [-13.91, 0.12, 8.67], "rotationY": 1.570796327},
-      {"id": "prop_cyberpunk_env_roof_plant", "position": [-12, 2.92, 8], "rotationY": -3.141592654, "hideWithRoof": true},
+      {"id": "prop_cyberpunk_env_roof_lantern", "position": [-12, 2.92, 8], "rotationY": -1.5707963267948966, "hideWithRoof": true},
       {"id": "prop_cyberpunk_env_shelf_wall", "position": [-11.08, 0.12, 9.62], "rotationY": -3.141592654},
       {"id": "prop_cyberpunk_env_med_cabinet", "position": [-12.72, 0.12, 9.57], "rotationY": -3.141592654},
       {"id": "prop_cyberpunk_env_counter_till", "position": [-11.05, 0.12, 8.25], "rotationY": -3.141592654},
@@ -723,9 +723,9 @@
           9.0
         ],
         "grocery": [
-          -13.9,
-          1.0,
-          -0.3
+          -13.7,
+          1.15,
+          -0.5
         ],
         "pharmacy": [
           -11.6,
