@@ -406,24 +406,24 @@ def noodle_cart(p):
         spindle(p, x, 0, [(.22, 0), (.30, .08), (.26, .18)], 'eye', 6)
         spindle(p, x, 0, [(.30, .18), (.30, .26)], 'metal', 6)
     box(p, (0, .32, 0), (2.50, .12, 1.10), 'secondary')
-    box(p, (0, .84, -.08), (2.40, .92, .90), 'primary')
+    box(p, (0, .72, -.08), (2.40, .70, .90), 'primary')
     for x in (-.80, 0, .80):
-        front(p, x, .82, .371, .66, .70, 'hair')
-    front(p, 0, .50, .372, 2.20, .06, 'eye', ao=.2)
+        front(p, x, .72, .371, .66, .52, 'hair')
+    front(p, 0, .44, .372, 2.20, .06, 'eye', ao=.2)
     # A wide wooden counter overhangs the front for customers.
-    box(p, (0, 1.33, .12), (2.60, .06, 1.10), 'skin')
-    box(p, (0, 1.20, .62), (2.60, .20, .06), 'skin')
+    box(p, (0, 1.10, .12), (2.60, .06, 1.10), 'skin')
+    box(p, (0, .97, .62), (2.60, .20, .06), 'skin')
     # A pot, a lidded steamer, and bowls on the counter.
-    spindle(p, -.70, -.15, [(.22, 1.36), (.26, 1.72)], 'metal', 6)
-    spindle(p, .10, -.15, [(.20, 1.36), (.20, 1.66), (.06, 1.74)], 'skin', 6)
+    spindle(p, -.70, -.15, [(.22, 1.13), (.26, 1.49)], 'metal', 6)
+    spindle(p, .10, -.15, [(.20, 1.13), (.20, 1.43), (.06, 1.51)], 'skin', 6)
     for x in (.60, .85):
-        spindle(p, x, .40, [(.05, 1.36), (.11, 1.44), (.12, 1.46)], 'accent', 6)
-    for (x, y, z, r) in ((-.70, 1.95, -.15, .14), (-.62, 2.20, -.12, .11)):
+        spindle(p, x, .40, [(.05, 1.13), (.11, 1.21), (.12, 1.23)], 'accent', 6)
+    for (x, y, z, r) in ((-.70, 1.72, -.15, .14), (-.62, 1.97, -.12, .11)):
         spindle(p, x, z, [(r * .5, y - r * .5), (r, y), (r * .4, y + r * .5)], 'skin', 5)
     # Four posts carry a striped awning that slopes to the front.
     for x in (-1.20, 1.20):
         for z, h in ((-.50, 2.70), (.60, 2.40)):
-            rod(p, (x, 1.36, z), (x, h, z), .025, 'metal', 4)
+            rod(p, (x, 1.13, z), (x, h, z), .025, 'metal', 4)
     n = 6
     for i in range(n):
         x0, x1 = -1.40 + 2.80 * i / n, -1.40 + 2.80 * (i + 1) / n
@@ -627,6 +627,14 @@ def backdrop_block(p):
     for k, y in enumerate((5.6, 6.6, 7.6, 8.6)):
         side_mark(p, -3.899, y, 1.30, .40, .60, 'accent' if k % 2 else 'eye', 1, ao=.2)
     box(p, (1.6, H + .80, -.2), (2.0, 1.0, 1.2), 'metal')
+    # The rear face has its own windows, a service band, and a lit sign, so either side can face a street.
+    window_grid(p, (0, 0, -1.001), -X, 7.6, 3.2, 11.6, 4, 4, lit=((0, 2), (1, 0), (2, 3), (3, 1)))
+    quad(p, (0, 1.40, -1.001), -X, Y, 7.0, 1.60, 'secondary')
+    for x, role in ((-2.2, 'eye'), (1.8, 'skin')):
+        quad(p, (x, 1.40, -1.002), -X, Y, 2.4, .90, role, ao=.15)
+    box(p, (3.95, 7.0, -1.15), (.10, 4.0, .30), 'secondary')
+    for k, y in enumerate((5.6, 6.6, 7.6, 8.6)):
+        side_mark(p, 3.899, y, -1.15, .22, .60, 'eye' if k % 2 else 'accent', -1, ao=.2)
 
 
 @asset('canyon_storefront_angled', 'Angled Bay Storefront')
