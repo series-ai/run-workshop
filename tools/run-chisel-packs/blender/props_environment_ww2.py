@@ -21,7 +21,7 @@ from itertools import pairwise
 from math import cos, pi, sin
 
 from mathutils import Matrix
-from polykit import V, Y, Z
+from polykit import V, X, Y, Z
 
 
 def block(p, x0, x1, y0, y1, z0, z1, region, ao=0):
@@ -36,6 +36,39 @@ def section(p, x0, x1, profile, region, ao=0):
 
 def patch(p, points, region, direction, shade=0):
     p.face([p.vert(v) for v in points], region, toward=direction, ao=shade)
+
+
+def wob(i, scale=1.0):
+    """A repeatable value in [-scale, scale]. It gives the same values as jitter() in the front module."""
+    return scale * (((i * 7919 + 104729) % 997) / 498.0 - 1.0)
+
+
+CREST = ((0.0, 0.0), (0.14, 0.2), (0.46, 0.34), (0.8, 0.15), (1.0, 0.0))
+
+
+def spoil_crest(p, a0, a1, lip, back, y, seed, along_z=True, rows=4):
+    """An uneven earth crest on a bank top. The bank runs from a0 to a1. The lip is at `lip`, the back at `back`."""
+
+    def at(a, b, h):
+        return V(b, h, a) if along_z else V(a, h, b)
+
+    width = back - lip
+    ends = []
+    rings = []
+    for k, (t, h) in enumerate(CREST):
+        line = []
+        for r in range(rows):
+            a = a0 + (a1 - a0) * r / (rows - 1)
+            fixed = r in (0, rows - 1) or k in (0, len(CREST) - 1)
+            dt = 0 if fixed else wob(seed + r * 7 + k, 0.06)
+            dh = 0 if fixed else wob(seed + r * 3 + k * 5, 0.5)
+            line.append(at(a, lip + width * (t + dt), y + h * (1 + dh)))
+        rings.append(line)
+    p.loft(rings, 'secondary', closed=False, toward=Y, band_regions=['secondary', 'primary', 'hair', 'primary'],
+           band_ao=[-0.06, 0.02, 0.06, -0.02])
+    for r, sign in ((0, -1), (rows - 1, 1)):
+        ends = [ring[r] for ring in rings]
+        p.face([p.vert(v) for v in ends], 'secondary', toward=(Z if along_z else X) * sign, ao=-0.06)
 
 
 def facade(p, style, z=0):
@@ -110,7 +143,7 @@ def facade(p, style, z=0):
         block(p, -0.67, 0.67, 2.29, 2.38, z + 0.10, z + 0.22, 'metal')
 
 
-def roof(p, style):
+def roof(p, style, relief=True):
     profiles = {
         'slate': [(-2, 0.12), (0, 1.65), (2, 0.12)],
         'gambrel': [(-2, 0.12), (-1.45, 1.38), (0, 1.95), (1.45, 1.38), (2, 0.12)],
@@ -145,6 +178,16 @@ def roof(p, style):
                 -0.18,
             )
         # Fill the end gables behind the slate.
+        # Tile courses stand proud of the slope.
+        if relief and style in ('slate', 'gambrel', 'broken') and high != low:
+            normal = V(0, abs(b - a), -(high - low) * (1 if b > a else -1)).normalized()
+            if normal.y < 0:
+                normal = -normal
+            for t in (0.36, 0.52, 0.68, 0.84):
+                if style == 'broken' and i == 1 and t > 0.6:
+                    continue
+                c = V((edge - 3) / 2, low + (high - low) * t, a + (b - a) * t) + normal * 0.012
+                p.box(c, (edge + 3, 0.035, 0.07), 'metal', right=X, up=normal, ao=-0.1 + 0.04 * (t > 0.6))
         if max(low, high) > 0.12:
             for x in (-2.98, 2.86):
                 if x > edge:
@@ -210,7 +253,35 @@ def building(p, front, cover, farm=False):
             )
     if cover:
         with p.placed(Matrix.Translation(V(0, height, 0))):
-            roof(p, cover)
+            roof(p, cover, relief=False)
+    elif front and not farm and not ruined:
+        side_wear(p, height, front, 1.26 if front == 'shop' else 1.75)
+
+
+def side_wear(p, height, front, end):
+    """Spalled render, quoins, a soot streak and a faded painted sign on both end walls."""
+    seed = len(front) * 13
+    for side in (-1, 1):
+        x = side * 3.004
+        toward = V(side, 0, 0)
+
+        def face(z0, z1, y0, y1, region, shade=0.0, skew=0.0):
+            lo, hi = -1.96, end - 0.04
+            pts = [(y0, z0), (y0, z1), (y1, z1 + skew), (y1, z0 + skew)]
+            patch(p, [V(x, y, min(hi, max(lo, z))) for y, z in pts], region, toward, shade)
+
+        for k, (z, y, w, h) in enumerate(((-1.2, 1.1, 0.9, 0.6), (0.5, 2.9, 0.7, 0.45), (-0.4, 4.3, 1.1, 0.5))):
+            z += wob(seed + side + k, 0.3)
+            face(z - w / 2, z + w / 2, y, y + h, 'secondary', -0.08, wob(seed + k, 0.15))
+        for k in range(4):
+            y = 0.7 + k * 1.15
+            w = 0.34 if k % 2 else 0.22
+            face(end - 0.06 - w, end - 0.06, y, y + 0.42, 'primary', 0.06)
+        face(-1.98, -1.62, 1.4, height - 0.1, 'secondary', -0.14, 0.12)
+        # The painted sign has faded to three bands.
+        face(-1.4, 0.9, height - 1.75, height - 0.55, 'accent', -0.1)
+        for y in (height - 1.45, height - 1.05):
+            face(-1.15, 0.6, y, y + 0.16, 'secondary', 0.04)
 
 
 # Cross sections run from turf to the wet sand. The exposed chalk band
@@ -259,35 +330,40 @@ def coast(p, start, middle, end):
     patch(p, [V(x, 0, z) for x, z in ((-3, -3), (3, -3), (3, 3), (-3, 3))], 'secondary', -Y)
 
 
-def road(p, style):
-    # Bands carry the wheel ruts through the grade and the passing bay.
-    for j, (a, b) in enumerate(zip((-3, -1.8, 0, 1.8), (-1.8, 0, 1.8, 3))):
+ROAD_SEED = {'lane': 0, 'grade': 7, 'tee': 13, 'cross': 19, 'layby': 23, 'verge': 29}
 
-        def row(z):
-            y = 0.24 + (0.9 * (z + 3) / 6 if style == 'grade' else 0)
-            extra = 0.78 * (1 - abs(z) / 3) if style == 'layby' else 0
-            return [
-                V(x, y + dy, z)
-                for x, dy in (
-                    (-3, 0),
-                    (-1.8, 0),
-                    (-1.04, 0),
-                    (-0.76, 0),
-                    (0.76, 0),
-                    (1.04, 0),
-                    (1.8 + extra, 0),
-                    (3, 0),
-                )
-            ]
 
-        ra, rb = row(a), row(b)
+def road(p, style, wear=0):
+    """A dirt cart road. `wear` 0 is a used lane, 1 a muddy lane and 2 a shell-pocked lane."""
+    seed = ROAD_SEED[style] + 37 * wear
+    junction = style in ('tee', 'cross')
+
+    def lift(z):
+        return 0.9 * (z + 3) / 6 if style == 'grade' else 0
+
+    def bay(z):
+        return 0.78 * (1 - abs(z) / 3) if style == 'layby' else 0
+
+    def at(x, z, dy=0.004):
+        return V(x, 0.24 + lift(z) + dy, z)
+
+    # Bands carry the wheel ruts through the grade and the passing bay. The inner rows wander.
+    rows = []
+    for n, z in enumerate((-3, -1.8, 0, 1.8, 3)):
+        xs = [-3, -1.8, -1.04, -0.76, 0.76, 1.04, 1.8 + bay(z), 3]
+        if abs(z) < 3:
+            for k, s in ((1, 0.16), (2, 0.08), (3, 0.06), (4, 0.06), (5, 0.08), (6, 0.16)):
+                xs[k] += wob(seed + n * 11 + k * 5, s)
+        rows.append([V(x, 0.24 + lift(z), z) for x in xs])
+    for j, (ra, rb) in enumerate(pairwise(rows)):
         for i, role in enumerate(('hair', 'skin', 'secondary', 'skin', 'secondary', 'skin', 'hair')):
-            if 0 < j < 3 and ((i == 6 and style in ('tee', 'cross')) or (i == 0 and style == 'cross')):
+            if 0 < j < 3 and ((i == 6 and junction) or (i == 0 and style == 'cross')):
                 role = 'skin'
             # Flatten the rut tint at the junction.
-            if 0 < j < 3 and style in ('tee', 'cross') and i in (2, 4):
+            if 0 < j < 3 and junction and i in (2, 4):
                 role = 'skin'
-            patch(p, [ra[i], rb[i], rb[i + 1], ra[i + 1]], role, Y)
+            shade = wob(seed + j * 7 + i * 3, 0.06) if role != 'hair' else 0
+            patch(p, [ra[i], rb[i], rb[i + 1], ra[i + 1]], role, Y, shade)
         for index, outward in ((0, V(-1, 0, 0)), (-1, V(1, 0, 0))):
             c, d = ra[index], rb[index]
             patch(p, [c, d, V(d.x, 0, d.z), V(c.x, 0, c.z)], 'secondary', outward)
@@ -296,6 +372,40 @@ def road(p, style):
                 for c, d in pairwise(r):
                     patch(p, [c, d, V(d.x, 0, d.z), V(c.x, 0, c.z)], 'secondary', V(0, 0, sign))
     patch(p, [V(x, 0, z) for x, z in ((-3, -3), (3, -3), (3, 3), (-3, 3))], 'secondary', -Y)
+    # Grass grows on the crown between the ruts.
+    if not junction:
+        for k, (z0, z1) in enumerate(((-2.8, -1.3), (-0.7, 0.8), (1.4, 2.7))):
+            if wear == 2 and k == 1:
+                continue
+            w = 0.2 + wob(seed + k, 0.07)
+            x = wob(seed + 3 * k, 0.1)
+            patch(p, [at(x - w, z0 + 0.15), at(x + w * 0.5, z0), at(x + w, z1 - 0.2), at(x - w * 0.6, z1)], 'hair',
+                  Y, -0.05)
+    # Puddles lie in the ruts.
+    puddles = {0: ((-0.9, -1.5, 0.7), (0.9, 1.3, 0.9)),
+               1: ((-0.9, -2.0, 1.1), (0.9, -0.4, 1.4), (-0.88, 1.5, 0.9), (0.25, 2.3, 0.5)),
+               2: ((-0.9, -2.2, 0.6), (0.9, 2.4, 0.5))}[wear]
+    for k, (x, z, length) in enumerate(puddles):
+        w = 0.16 + 0.06 * wear
+        pts = [at(x + w * cos(a) * (1 + wob(seed + k * 6 + m, 0.25)), z + length / 2 * sin(a), 0.006)
+               for m, a in enumerate(i * pi / 3 for i in range(6))]
+        patch(p, pts, 'eye', Y, 0.06)
+    # Shell holes break the shelled lane. Spoil rims stand round dark water.
+    if wear == 2:
+        for k, (x, z, r) in enumerate(((0.3, -0.6, 0.62), (-1.6, 1.1, 0.48))):
+            y = 0.24 + lift(z)
+            p.lathe([(r * 1.5, y), (r * 1.18, y + 0.1), (r, y + 0.02)], 7, 'skin', center=(x, 0, z),
+                    phase=k, ao=0.06)
+            p.lathe([(r, y + 0.02)], 7, 'eye', center=(x, 0, z), phase=k, cap_end=True, ao=0.04)
+    # Tufts soften the verges. Junction exits stay clear.
+    for k in range(4 + 2 * wear):
+        side = -1 if k % 2 == 0 else 1
+        z = -2.5 + (k // 2) * (5.0 / max(1, (3 + 2 * wear) // 2)) + wob(seed + k, 0.25)
+        if junction and abs(z) < 1.9 and (style == 'cross' or side > 0):
+            z = 2.45 if z > 0 else -2.45
+        x = side * (1.84 + (bay(z) if side > 0 else 0) + wob(seed + 5 * k, 0.06))
+        p.box(at(x, z, 0.05), (0.5 + wob(seed + k * 3, 0.12), 0.16, 0.3), 'hair',
+              right=V(cos(k * 1.3), 0, sin(k * 1.3) * 0.3).normalized(), taper=0.5, ao=wob(seed + k, 0.06))
     if style == 'verge':
         for z in (-2, 0, 2):
             p.box((2.47, 0.54, z), (0.32, 0.60, 0.32), 'skin', taper=0.70)
@@ -413,13 +523,17 @@ def passage(p, ports, furnishing):
     for x in (-2.1, 2.1):
         for z in (-2.1, 2.1):
             p.box((x, 0.96, z), (1.80, 1.44, 1.80), 'secondary')
-            p.box((x, 1.76, z), (1.80, 0.16, 1.80), 'primary', ao=0.08)
+            p.box((x, 1.76, z), (1.80, 0.16, 1.80), 'primary', ao=0.08, taper=(0.86 if x * z > 0 else 0.8, 0.84))
     for side, x, z in [('W', -2.1, 0), ('E', 2.1, 0), ('S', 0, -2.1), ('N', 0, 2.1)]:
         if side in ports:
             continue
         w, d = (1.8, 2.40) if x else (2.40, 1.8)
         p.box((x, 1, z), (w, 1.52, d), 'secondary')
-        p.box((x, 1.80, z), (w, 0.08, d), 'primary')
+        inner = 1 if x + z > 0 else -1
+        if x:
+            spoil_crest(p, -1.2, 1.2, inner * 1.2, inner * 3, 1.76, int(x * 10) + len(ports), rows=3)
+        else:
+            spoil_crest(p, -1.2, 1.2, inner * 1.2, inner * 3, 1.76, int(z * 10) + 3 * len(ports), along_z=False, rows=3)
         # Boards line the exposed face. Stakes cross the board joints.
         inner = 1 if x + z > 0 else -1
         for level in range(3):
@@ -457,7 +571,6 @@ def passage(p, ports, furnishing):
     if furnishing == 'store':
         for x, z, h in ((-0.61, -1.25, 0.62), (-0.72, -0.44, 0.80), (0.64, -1.65, 0.52)):
             p.box((x, 0.24 + h / 2, z), (0.78, h, 0.74), 'skin')
-            p.box((x - 0.20, 0.25 + h, z), (0.11, 0.025, 0.74), 'metal')
 
 
 def entry(key, label, draw, *args):

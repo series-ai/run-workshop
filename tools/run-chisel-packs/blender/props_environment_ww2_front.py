@@ -20,7 +20,7 @@ from math import atan2, cos, pi, radians, sin, sqrt
 
 from mathutils import Matrix
 from polykit import V, X, Y, Z
-from props_environment_ww2 import block, entry, passage, section
+from props_environment_ww2 import block, entry, passage, section, spoil_crest
 from props_environment_ww2_finish import extrusion, pear_tree
 
 
@@ -57,11 +57,9 @@ def trench_walls(p, z0=-3, z1=3, height=1.68):
     block(p, -3, 3, 0, 0.24, -3, 3, 'secondary')
     for a, b in ((-3, -1.2), (1.2, 3)):
         block(p, a, b, 0.24, height, z0, z1, 'secondary')
-        # The spoil heap rounds the wall head behind the lip.
+        # Uneven spoil rounds the wall head behind the lip.
         inner, outer = (b, a) if a < 0 else (a, b)
-        mid = (inner + outer) / 2
-        extrusion(p, [(inner, height), (inner + (outer - inner) * 0.12, height + 0.2), (mid, height + 0.36),
-                      (outer, height + 0.1), (outer, height)], z0, z1, 'primary')
+        spoil_crest(p, z0, z1, inner, outer, height, int(inner * 10) + 5)
 
 
 def duckboards(p, z0, z1):
@@ -185,10 +183,12 @@ def trench_mg_post(p):
     block(p, -3, 3, 0, 0.24, -3, 3, 'secondary')
     for a, b in ((-3, -1.2), (1.2, 3)):
         block(p, a, b, 0.24, 1.68, 0.4, 3, 'secondary')
-        block(p, a, b, 1.68, 1.84, 0.4, 3, 'primary', 0.08)
+        lip, back = (b, a) if a < 0 else (a, b)
+        spoil_crest(p, 0.4, 3, lip, back, 1.68, int(lip * 10) + 21)
     for a, b in ((-3, -2.3), (2.3, 3)):
         block(p, a, b, 0.24, 1.68, -3, 0.4, 'secondary')
-        block(p, a, b, 1.68, 1.84, -3, 0.4, 'primary', 0.08)
+        lip, back = (b, a) if a < 0 else (a, b)
+        spoil_crest(p, -3, 0.4, lip, back, 1.68, int(lip * 10) + 33)
     block(p, -2.3, 2.3, 0.24, 1.12, -3, -2.35, 'secondary')
     block(p, -2.3, 2.3, 1.12, 1.2, -3, -2.35, 'primary', 0.08)
     for i in range(8):
@@ -211,6 +211,35 @@ def trench_mg_post(p):
 
 
 # ---- Craters, scorch and rubble -------------------------------------------
+
+def brick_chunks(p, seed, spots, regions=('secondary', 'secondary', 'skin'), ao=0.0):
+    """Broken brickwork and render. Each spot is (x, y, z, size). The chunk sits on y."""
+    for i, (x, y, z, s) in enumerate(spots):
+        k = seed + i
+        yaw = k * 2.39
+        tilt = V(jitter(k * 3, 0.4), 1, jitter(k * 5, 0.4)).normalized()
+        p.box((x, y + s * 0.18, z), (s, s * 0.42, s * 0.58), regions[k % len(regions)],
+              right=V(cos(yaw), 0, sin(yaw)), up=tilt, ao=ao + jitter(k, 0.07))
+
+
+def mound_height(profile, r):
+    """The height of a lathe profile [(radius, y) ...] at radius r."""
+    for (r0, y0), (r1, y1) in zip(profile, profile[1:]):
+        if r1 <= r <= r0:
+            return y0 + (y1 - y0) * (r0 - r) / (r0 - r1)
+    return profile[-1][1] if r < profile[-1][0] else 0.0
+
+
+def spread(seed, count, rx, rz, profile, size=0.3):
+    """Chunk spots over an elliptical mound."""
+    spots = []
+    for i in range(count):
+        a = (seed + i) * 2.4
+        t = ((i * 7 + seed) % 11) / 11.0
+        r = 0.15 + 0.85 * t ** 0.7
+        y = mound_height(profile, r * profile[0][0])
+        spots.append((r * rx * cos(a), max(0.0, y - 0.06), r * rz * sin(a), size * (0.8 + 0.5 * ((i * 5) % 7) / 7)))
+    return spots
 
 def crater_rings(radii, heights, irregular=0.0, n=8):
     rings = []
@@ -278,19 +307,20 @@ def scorch_mark(p):
 
 
 def rubble_heap(p):
-    profile = [(1.55, 0.0), (1.3, 0.34), (0.86, 0.66), (0.3, 0.86)]
+    """A heap of broken brickwork, render slabs and charred joists."""
+    profile = [(1.55, 0.0), (1.2, 0.3), (0.72, 0.52), (0.26, 0.66)]
     rings = []
     for j, (r, h) in enumerate(profile):
-        rings.append([V(r * (1 + jitter(j * 7 + k, 0.14)) * cos(k * pi / 3.5), h,
-                        r * 0.72 * (1 + jitter(j * 3 + k, 0.14)) * sin(k * pi / 3.5)) for k in range(7)])
-    p.loft(rings, 'skin', cap_end=True, band_regions=['skin', 'primary', 'skin'], ao=-0.02)
-    for i, (x, z, h, w) in enumerate(((1.1, 0.5, 0.42, 0.62), (-1.2, -0.3, 0.36, 0.55), (0.5, -0.8, 0.5, 0.46),
-                                     (-0.4, 0.82, 0.3, 0.5), (0.1, 0.2, 0.3, 0.44))):
-        p.box((x, h / 2 + 0.3 * (1 - abs(x) / 1.6), z), (w, h * 0.5, w * 0.6), 'secondary',
-              right=V(cos(i * 1.3), 0, sin(i * 1.3)), taper=0.82, ao=jitter(i, 0.08))
+        rings.append([V(r * (1 + jitter(j * 7 + k, 0.2)) * cos(k * pi / 3.5), h + jitter(j * 5 + k, 0.05 * j),
+                        r * 0.72 * (1 + jitter(j * 3 + k, 0.2)) * sin(k * pi / 3.5)) for k in range(7)])
+    p.loft(rings, 'primary', cap_end=True, band_regions=['secondary', 'primary', 'metal'], ao=-0.04)
+    brick_chunks(p, 3, spread(3, 14, 1.4, 1.0, profile, 0.32))
+    for i, (x, z, w, yaw, roll) in enumerate(((0.5, -0.3, 0.9, 0.4, 0.3), (-0.7, 0.4, 0.7, 2.1, -0.25))):
+        p.box((x, 0.5 - 0.1 * i, z), (w, 0.06, w * 0.6), 'skin', right=V(cos(yaw), roll, sin(yaw)).normalized(),
+              ao=0.06)
     rod(p, (-1.7, 0.05, 0.5), (0.6, 1.05, -0.25), 0.09, 'eye', n=4)
     rod(p, (1.6, 0.05, -0.6), (0.2, 0.7, 0.3), 0.07, 'eye', n=4)
-    p.box((-0.3, 0.84, -0.1), (0.9, 0.08, 0.5), 'metal', right=V(0.9, 0.3, 0.3), ao=0.08)
+    rod(p, (0.9, 0.05, 0.75), (-0.2, 0.62, -0.5), 0.06, 'secondary', n=4)
 
 
 # ---- Wire and beach obstacles -----------------------------------------------
@@ -640,14 +670,25 @@ def runway(p, threshold):
         p.box((side * 2.75, 0.36, 0), (0.18, 0.24, 0.5), 'accent', taper=0.7)
 
 
-def control_tower(p):
+def control_tower(p, part='whole'):
+    """The watch office. Fit the separate roof at Y = 5.6, offset by (-.3, -.55) in X and Z from the body."""
+    if part != 'roof':
+        control_tower_body(p)
+    if part == 'body':
+        return
+    block(p, -2.75, 2.75, 5.6, 5.76, -2.2, 2.2, 'metal')
+    for a, b, c, d in ((-2.75, 2.75, 2.0, 2.2), (-2.75, 2.75, -2.2, -2.0), (-2.75, -2.6, -2.0, 2.0),
+                       (2.6, 2.75, -2.0, 2.0)):
+        block(p, a, b, 5.76, 6.1, c, d, 'skin', 0.06)
+    rod(p, (-1.9, 6.1, -1.4), (-1.9, 8.2, -1.4), 0.05, 'metal')
+    rod(p, (-2.5, 7.7, -1.4), (-1.3, 7.7, -1.4), 0.03, 'metal')
+    block(p, -1.6, 1.6, 5.86, 6.08, 2.2, 2.24, 'accent', 0.1)
+
+
+def control_tower_body(p):
     block(p, -2.6, 2.6, 0, 3.0, -2.0, 2.0, 'skin')
     block(p, -2.6, 2.6, 3.0, 5.6, -2.0, 2.0, 'skin', 0.04)
     block(p, -2.7, 2.7, 2.9, 3.1, -2.1, 2.1, 'secondary')
-    block(p, -2.75, 2.75, 5.6, 5.76, -2.15, 2.15, 'metal')
-    for a, b, c, d in ((-2.75, 2.75, 2.0, 2.15), (-2.75, 2.75, -2.15, -2.0), (-2.75, -2.6, -2.0, 2.0),
-                       (2.6, 2.75, -2.0, 2.0)):
-        block(p, a, b, 5.76, 6.1, c, d, 'skin', 0.06)
     # The watch room has glazing on three sides.
     block(p, -2.4, 2.4, 3.7, 5.2, 2.0, 2.06, 'eye')
     for x in (-1.2, 0, 1.2):
@@ -668,9 +709,6 @@ def control_tower(p):
         z = -1.35 + i * 0.6
         y = 3.0 * (z + 1.35) / 4.2
         block(p, 2.6, 3.5, y + 0.06, y + 0.16, z, z + 0.3, 'skin', 0.05)
-    rod(p, (-1.9, 6.1, -1.4), (-1.9, 8.2, -1.4), 0.05, 'metal')
-    rod(p, (-2.5, 7.7, -1.4), (-1.3, 7.7, -1.4), 0.03, 'metal')
-    block(p, -1.6, 1.6, 5.86, 6.08, 2.16, 2.2, 'accent', 0.1)
 
 
 def fuel_bowser(p):
@@ -1076,6 +1114,8 @@ ENVIRONMENT_PROPS = [
     entry('runway_strip', 'Steel Plank Runway', runway, False),
     entry('runway_threshold', 'Runway Threshold', runway, True),
     entry('control_tower', 'Airfield Watch Office', control_tower),
+    entry('control_tower_body', 'Airfield Watch Office Body', control_tower, 'body'),
+    entry('control_tower_roof', 'Watch Office Roof and Mast', control_tower, 'roof'),
     entry('fuel_bowser', 'Airfield Fuel Bowser', fuel_bowser),
     entry('fighter_plane', 'Parked Fighter Monoplane', aircraft, False),
     entry('fighter_wreck', 'Crashed Fighter Wreck', aircraft, True),

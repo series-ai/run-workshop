@@ -6,6 +6,7 @@ from math import cos, pi, sin
 from polykit import V
 from props_environment_ww2 import block, entry, section
 from props_environment_ww2_finish import extrusion, solid
+from props_environment_ww2_front import brick_chunks, jitter
 
 
 def sash(p, x, y, z, width, height):
@@ -111,6 +112,9 @@ def fallen_bricks(p):
             right=V(cos(i), 0, sin(i)),
             taper=0.84,
         )
+    # Loose brickwork and a split render slab lie beyond the main fall.
+    brick_chunks(p, 57, [(-1.25 + 0.42 * i, 0.04, 0.5 * jitter(i * 7, 1.0), 0.22 + 0.04 * (i % 3)) for i in range(7)])
+    p.box((-0.2, 0.2, 0.45), (0.8, 0.05, 0.4), 'skin', right=V(0.9, 0.3, 0.3).normalized(), ao=0.08)
 
 
 def tide_edge(p, pools):

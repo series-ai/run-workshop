@@ -21,10 +21,17 @@ def panel(p, a, b, bottom, top, width, role):
     p.box(center, (direction.length, top - bottom, width), role, right=direction.normalized())
 
 
-def civic(p):
+def civic(p, part='whole'):
+    """The clock hall. Fit the separate roof at Y = 3.73 on the body."""
+    if part != 'roof':
+        civic_body(p)
+    if part != 'body':
+        civic_roof(p)
+
+
+def civic_body(p):
     p.box((0, 1.88, 0), (5.8, 3.76, 3.6), 'skin')
-    p.box((0, 0.23, 0), (6, 0.46, 3.8), 'secondary')
-    extrusion(p, [(-3, 3.73), (3, 3.73), (1.93, 4.66), (-1.93, 4.66)], -1.96, 1.96, 'metal')
+    p.box((0, 0.23, 0), (6, 0.46, 4.0), 'secondary')
     for side in (-1, 1):
         for x in (-2.03, -1.28, 1.28, 2.03):
             extrusion(
@@ -38,6 +45,10 @@ def civic(p):
             p.box((x, 1.93, side * 1.83), (0.23, 3.61, 0.14), 'accent')
     p.box((0, 1.18, 1.84), (1.36, 2.36, 0.15), 'primary')
     extrusion(p, [(-0.91, 2.35), (0.91, 2.35), (0, 3.04)], 1.8, 2.0, 'accent')
+
+
+def civic_roof(p):
+    extrusion(p, [(-3, 3.73), (3, 3.73), (1.93, 4.66), (-1.93, 4.66)], -1.96, 1.96, 'metal')
     p.box((0, 4.93, 0), (1.42, 1.50, 1.42), 'skin')
     for z in (-0.725, 0.725):
         p.prism((0, 5.04, z), (0, 5.04, z * 1.05), 0.50, 0.50, 12, 'accent')
@@ -215,28 +226,35 @@ def headland(p):
             )
 
 
-def arcade(p, canvas):
-    # End planes lie at Z = +/-3. The clear space between posts exceeds 2.8 m.
+def arcade(p, canvas, part='whole'):
+    """End planes lie at Z = +/-3. The clear space between posts exceeds 2.8 m.
+
+    Fit the separate canvas roof at Y = 2.18 on the frame.
+    """
     width = 2.03 if canvas else 1.67
-    for z in (-2.75, 0, 2.75):
-        for side in (-1, 1):
-            x = side * (width - 0.13)
-            p.box((x, 1.21, z), (0.15, 2.42, 0.17), 'secondary')
-            p.prism((x, 1.71, z), (x - side * 0.47, 2.42, z), 0.075, 0.075, 4, 'secondary')
+    if part != 'roof':
+        for z in (-2.75, 0, 2.75):
+            for side in (-1, 1):
+                x = side * (width - 0.13)
+                p.box((x, 1.21, z), (0.15, 2.42, 0.17), 'secondary')
+                p.prism((x, 1.71, z), (x - side * 0.47, 2.42, z), 0.075, 0.075, 4, 'secondary')
+        if canvas:
+            for side in (-1, 1):
+                for z in (-2.18, 2.18):
+                    p.box((side * (width - 0.10), 1.37, z), (0.075, 1.90, 1.38), 'skin')
+        else:
+            for z in (-2.75, 0, 2.75):
+                p.box((0, 2.45, z), (2 * width, 0.18, 0.17), 'secondary')
+    if part == 'body':
+        return
     heights = [(-width, 2.36), (-width * 0.48, 2.69), (0, 3.17), (width * 0.48, 2.69), (width, 2.36)]
     for i, ((x, h), (u, k)) in enumerate(zip(heights, heights[1:])):
         extrusion(p, [(x, h), (u, k), (u, k + 0.11), (x, h + 0.11)], -3, 3, 'skin' if canvas else 'metal')
     for x in (-width, width):
         p.box((x, 2.30, 0), (0.10, 0.24, 6), 'primary')
     if canvas:
-        for side in (-1, 1):
-            for z in (-2.18, 2.18):
-                p.box((side * (width - 0.10), 1.37, z), (0.075, 1.90, 1.38), 'skin')
         for z in (-2.85, 2.85):
             p.box((0, 2.42, z), (width * 2, 0.24, 0.11), 'accent')
-    else:
-        for z in (-2.75, 0, 2.75):
-            p.box((0, 2.45, z), (2 * width, 0.18, 0.17), 'secondary')
 
 
 def strand_porch(p):
@@ -362,6 +380,8 @@ ENVIRONMENT_PROPS = [
     entry('strand_porch', 'Sun Gable Waiting Porch', strand_porch),
     entry('gravel_yard', 'Gravel Parcel Yard', gravel_yard),
     entry('clock_hall', 'Alderwick Clock Hall', civic),
+    entry('clock_hall_body', 'Alderwick Clock Hall Body', civic, 'body'),
+    entry('clock_hall_roof', 'Clock Hall Hip Roof and Turret', civic, 'roof'),
     entry('corner_grocer', 'Five Sided Corner Grocer', corner_shop),
     entry('open_bindery', 'Open Brick Bindery', open_bindery),
     entry('wet_sand', 'Tidal Wash', tidal_flat, False),
@@ -370,6 +390,8 @@ ENVIRONMENT_PROPS = [
     entry('far_headland', 'Three Sisters Headland', headland),
     entry('parcel_gallery', 'Parcel Walkway Bay', arcade, False),
     entry('canvas_hall', 'Canvas Sorting Shelter', arcade, True),
+    entry('canvas_hall_frame', 'Canvas Sorting Shelter Frame', arcade, True, 'body'),
+    entry('canvas_hall_roof', 'Canvas Sorting Shelter Roof', arcade, True, 'roof'),
     entry('fruit_barn', 'Ribbed Orchard Barn', fruit_barn),
     entry('fruit_barn_body', 'Ribbed Orchard Barn Walls', fruit_barn, 'body'),
     entry('fruit_barn_roof', 'Ribbed Orchard Barn Vault', fruit_barn, 'roof'),

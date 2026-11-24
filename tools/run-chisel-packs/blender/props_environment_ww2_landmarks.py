@@ -24,7 +24,7 @@ from mathutils import Matrix
 from polykit import V, X, Y, Z
 from props_environment_ww2 import block, entry, section
 from props_environment_ww2_finish import extrusion
-from props_environment_ww2_front import jitter, rod, sash_window
+from props_environment_ww2_front import brick_chunks, jitter, rod, sash_window, spread
 from props_level_common import gable_roof
 
 
@@ -294,21 +294,31 @@ def townhouse_roof(p):
 
 # ---- Field hospital, camouflage net and flak bunker -----------------------------------
 
-def medical_tent(p):
-    """A ward tent with one side rolled up. Cots line both walls."""
-    block(p, -2.3, 2.3, 0, 0.04, -3.1, 3.1, 'secondary', -0.04)
+def medical_tent(p, part='whole'):
+    """A ward tent with one side rolled up. Cots line both walls. Fit the separate canvas roof at Y = 1.42."""
+    if part != 'roof':
+        block(p, -2.37, 2.37, 0, 0.04, -3.1, 3.1, 'secondary', -0.04)
+        block(p, -2.26, -2.2, 0.04, 1.46, -3.0, 3.0, 'skin', -0.04)
+        p.prism(V(2.24, 1.38, -3.0), V(2.24, 1.38, 3.0), 0.13, 0.13, 6, 'skin', up=Y, ao=0.05)
+        for z in (-2.7, 0.0, 2.7):
+            rod(p, (2.24, 0.04, z), (2.24, 1.42, z), 0.04, 'secondary')
+        rod(p, (0, 0.04, 0), (0, 3.0, 0), 0.05, 'secondary')
+        extrusion(p, [(-2.2, 0.04), (2.2, 0.04), (2.2, 1.42), (0, 2.98), (-2.2, 1.42)], -3.04, -3.0, 'skin')
+        extrusion(p, [(-2.2, 1.42), (2.2, 1.42), (0, 2.98)], 3.0, 3.04, 'skin')
+        for side in (-1, 1):
+            p.box((side * 1.7, 0.75, 3.06), (0.5, 1.42, 0.06), 'skin', ao=-0.08)
+        for x in (-1.45, 1.35):
+            for z in (-2.0, 0.0, 2.0):
+                block(p, x - 0.36, x + 0.36, 0.04, 0.48, z - 0.95, z + 0.95, 'secondary', -0.04)
+                block(p, x - 0.32, x + 0.32, 0.48, 0.6, z - 0.9, z + 0.5, 'primary', 0.06)
+        block(p, -0.5, 0.5, 0.04, 0.9, -2.9, -2.4, 'skin', 0.04)
+        block(p, -0.2, 0.2, 0.62, 0.78, -2.39, -2.37, 'hair')
+        p.box((0, 2.45, 0.2), (0.16, 0.24, 0.16), 'accent', ao=0.2)
+    if part == 'body':
+        return
     for side in (-1, 1):
         prof = [(side * 2.32, 1.42), (0, 3.0), (0, 3.06), (side * 2.32, 1.48)]
         extrusion(p, prof, -3.08, 3.08, 'skin')
-    block(p, -2.26, -2.2, 0.04, 1.46, -3.0, 3.0, 'skin', -0.04)
-    p.prism(V(2.24, 1.38, -3.0), V(2.24, 1.38, 3.0), 0.13, 0.13, 6, 'skin', up=Y, ao=0.05)
-    for z in (-2.7, 0.0, 2.7):
-        rod(p, (2.24, 0.04, z), (2.24, 1.42, z), 0.04, 'secondary')
-    rod(p, (0, 0.04, 0), (0, 3.0, 0), 0.05, 'secondary')
-    extrusion(p, [(-2.2, 0.04), (2.2, 0.04), (2.2, 1.42), (0, 2.98), (-2.2, 1.42)], -3.04, -3.0, 'skin')
-    extrusion(p, [(-2.2, 1.42), (2.2, 1.42), (0, 2.98)], 3.0, 3.04, 'skin')
-    for side in (-1, 1):
-        p.box((side * 1.7, 0.75, 3.06), (0.5, 1.42, 0.06), 'skin', ao=-0.08)
         # A cross panel lies on each pitch.
         mid = V(side * 1.15, 2.25 + 0.04, 0)
         slope = V(side * 2.32, -1.58, 0).normalized()
@@ -317,13 +327,6 @@ def medical_tent(p):
         p.box(mid, (1.3, 0.02, 1.3), 'accent', up=n, right=slope, ao=0.1)
         p.box(mid + n * 0.015, (0.9, 0.02, 0.28), 'hair', up=n, right=slope)
         p.box(mid + n * 0.015, (0.28, 0.02, 0.9), 'hair', up=n, right=slope)
-    for x in (-1.45, 1.35):
-        for z in (-2.0, 0.0, 2.0):
-            block(p, x - 0.36, x + 0.36, 0.04, 0.48, z - 0.95, z + 0.95, 'secondary', -0.04)
-            block(p, x - 0.32, x + 0.32, 0.48, 0.6, z - 0.9, z + 0.5, 'primary', 0.06)
-    block(p, -0.5, 0.5, 0.04, 0.9, -2.9, -2.4, 'skin', 0.04)
-    block(p, -0.2, 0.2, 0.62, 0.78, -2.39, -2.37, 'hair')
-    p.box((0, 2.45, 0.2), (0.16, 0.24, 0.16), 'accent', ao=0.2)
 
 
 NET_X = (-3.2, -1.6, 0.0, 1.6, 3.2)
@@ -532,12 +535,13 @@ def sunken_lane(p, rising):
 
 def rubble_dense(p):
     """A deep collapse of brick, plaster and charred beams. It fills a 3.8 x 3 m footprint."""
-    profile = [(1.9, 0.0), (1.55, 0.45), (1.0, 0.95), (0.4, 1.3)]
+    profile = [(1.9, 0.0), (1.5, 0.42), (0.95, 0.82), (0.4, 1.08)]
     rings = []
     for j, (r, h) in enumerate(profile):
-        rings.append([V(r * (1 + jitter(j * 7 + k, 0.16)) * cos(k * pi / 4), h + jitter(j + k * 3, 0.06 * j),
-                        r * 0.76 * (1 + jitter(j * 3 + k, 0.16)) * sin(k * pi / 4)) for k in range(8)])
-    p.loft(rings, 'primary', cap_end=True, band_regions=['secondary', 'primary', 'skin'], ao=-0.02)
+        rings.append([V(r * (1 + jitter(j * 7 + k, 0.22)) * cos(k * pi / 4), h + jitter(j + k * 3, 0.08 * j),
+                        r * 0.76 * (1 + jitter(j * 3 + k, 0.22)) * sin(k * pi / 4)) for k in range(8)])
+    p.loft(rings, 'primary', cap_end=True, band_regions=['secondary', 'primary', 'metal'], ao=-0.04)
+    brick_chunks(p, 11, spread(11, 14, 1.75, 1.3, profile, 0.36))
     for i in range(13):
         a = i * 2.4
         r = 0.4 + (i % 5) * 0.3
@@ -575,6 +579,9 @@ def rubble_spill(p):
         p.box((x, 0.32 + 0.1 * (i % 2), 0.15 + jitter(i, 0.4)), (s * 1.5, s * 0.6, s),
               ('secondary', 'skin', 'metal')[i % 3], right=V(cos(i * 2.1), 0, sin(i * 2.1)), taper=0.8)
     rod(p, (-1.8, 0.1, 0.6), (0.6, 0.7, -0.5), 0.07, 'eye', n=4)
+    brick_chunks(p, 41, [(-2.3 + 0.52 * i, 0.12 + 0.3 * (1 - abs(-2.3 + 0.52 * i) / 2.8), -0.3 + jitter(i * 3, 0.45),
+                          0.28 + 0.06 * (i % 3)) for i in range(10)])
+    p.box((0.9, 0.42, -0.2), (1.3, 0.07, 0.6), 'skin', right=V(0.95, 0.25, 0.2).normalized(), ao=0.06)
 
 
 def ruin_corner(p):
@@ -637,6 +644,8 @@ ENVIRONMENT_PROPS = [
     entry('townhouse_tall_broken', 'Shelled Three Storey Townhouse', townhouse, True),
     entry('townhouse_roof', 'Mansard Dormer Roof', townhouse_roof),
     entry('medical_tent', 'Field Hospital Ward Tent', medical_tent),
+    entry('medical_tent_body', 'Field Hospital Ward Tent Interior', medical_tent, 'body'),
+    entry('medical_tent_roof', 'Field Hospital Ward Tent Canvas', medical_tent, 'roof'),
     entry('camo_net', 'Camouflage Scrim Net', camo_net),
     entry('flak_bunker', 'Cliffside Flak Bunker', flak_bunker),
     entry('airstrip_runway', 'Wide Runway Half', airstrip, 'runway'),
