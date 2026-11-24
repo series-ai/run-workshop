@@ -7,6 +7,16 @@
           -20.55,
           4.1,
           11.95
+        ],
+        "north_lock": [
+          13.0,
+          1.4,
+          8.0
+        ],
+        "pergola_garden": [
+          6.0,
+          1.2,
+          3.0
         ]
       }
     },
@@ -527,7 +537,7 @@
         ]
       },
       {
-        "id": "prop_delivery_van",
+        "id": "prop_sim_env_box_truck",
         "position": [
           -15.4,
           0.07,
@@ -1552,7 +1562,8 @@
           -21,
           5.916,
           10.5
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_parquet_floor",
@@ -1568,7 +1579,8 @@
           -21,
           5.916,
           12.5
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_parquet_floor",
@@ -1584,7 +1596,8 @@
           -19,
           5.916,
           10.5
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_parquet_floor",
@@ -1600,7 +1613,8 @@
           -19,
           5.916,
           12.5
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_parquet_floor",
@@ -1616,7 +1630,8 @@
           -17,
           5.916,
           10.5
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_parquet_floor",
@@ -1632,7 +1647,8 @@
           -17,
           5.916,
           12.5
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_quoin_corner",
@@ -1805,8 +1821,9 @@
         "position": [
           -20.45,
           3.116,
-          12.4
-        ]
+          10.75
+        ],
+        "rotationY": 3.141592653589793
       },
       {
         "id": "prop_cafe_table",
@@ -1944,7 +1961,7 @@
         "rotationY": 1.570796327
       },
       {
-        "id": "prop_road_straight",
+        "id": "prop_sim_env_lane_loading",
         "position": [
           -13,
           0,
@@ -1952,7 +1969,7 @@
         ]
       },
       {
-        "id": "prop_road_straight",
+        "id": "prop_sim_env_lane_loading",
         "position": [
           -13,
           0,
@@ -1960,7 +1977,7 @@
         ]
       },
       {
-        "id": "prop_road_straight",
+        "id": "prop_sim_env_lane_loading",
         "position": [
           13,
           0,
@@ -1968,7 +1985,7 @@
         ]
       },
       {
-        "id": "prop_road_straight",
+        "id": "prop_sim_env_lane_loading",
         "position": [
           13,
           0,
@@ -2170,7 +2187,8 @@
           -25,
           8.874,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2178,7 +2196,8 @@
           -25,
           8.874,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2186,7 +2205,8 @@
           -23,
           8.874,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2194,7 +2214,8 @@
           -23,
           8.874,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2202,7 +2223,8 @@
           -21,
           8.874,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2210,7 +2232,8 @@
           -21,
           8.874,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_brick_parapet",
@@ -2408,7 +2431,8 @@
           -13,
           5.916,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2416,7 +2440,8 @@
           -13,
           5.916,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2424,7 +2449,8 @@
           -11,
           5.916,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2432,7 +2458,8 @@
           -11,
           5.916,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2440,7 +2467,8 @@
           -9,
           5.916,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2448,7 +2476,8 @@
           -9,
           5.916,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2456,7 +2485,8 @@
           -7,
           5.916,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2464,7 +2494,8 @@
           -7,
           5.916,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_brick_parapet",
@@ -2748,7 +2779,8 @@
           7,
           8.874,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2756,7 +2788,8 @@
           7,
           8.874,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2764,7 +2797,8 @@
           9,
           8.874,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2772,7 +2806,8 @@
           9,
           8.874,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2780,7 +2815,8 @@
           11,
           8.874,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2788,7 +2824,8 @@
           11,
           8.874,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2796,7 +2833,8 @@
           13,
           8.874,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2804,7 +2842,8 @@
           13,
           8.874,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_office_cornice",
@@ -2985,7 +3024,8 @@
           21,
           5.916,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -2993,7 +3033,8 @@
           21,
           5.916,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -3001,7 +3042,8 @@
           23,
           5.916,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -3009,7 +3051,8 @@
           23,
           5.916,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -3017,7 +3060,8 @@
           25,
           5.916,
           -13
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_field",
@@ -3025,7 +3069,8 @@
           25,
           5.916,
           -11
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_brick_parapet",
@@ -3085,7 +3130,8 @@
           -23,
           8.874,
           -12
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_condenser",
@@ -3093,7 +3139,8 @@
           -10,
           5.916,
           -12
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_roof_access",
@@ -3101,7 +3148,8 @@
           10,
           8.874,
           -12
-        ]
+        ],
+        "hideWithRoof": true
       },
       {
         "id": "prop_sim_env_street_tree_round",
@@ -4206,6 +4254,33 @@
           -5.0,
           -23
         ]
+      },
+      {
+        "id": "prop_sim_env_kitchen_run",
+        "position": [
+          -17.65,
+          3.116,
+          12.85
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_living_room",
+        "position": [
+          -19.0,
+          0.158,
+          11.7
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_hotdog_cart",
+        "position": [
+          7.0,
+          0.158,
+          6.0
+        ],
+        "rotationY": 0.4
       }
     ],
     "view": [
@@ -4382,8 +4457,18 @@
           8.65,
           4.12,
           18.7
+        ],
+        "flower_market": [
+          2.6,
+          1.1,
+          -19.4
         ]
-      }
+      },
+      "main": [
+        20.0,
+        1.5,
+        1.5
+      ]
     },
     "title": "Lantern Steps Flower Market",
     "width": 36,
@@ -5186,15 +5271,6 @@
         ]
       },
       {
-        "id": "prop_sim_env_ferry_board",
-        "position": [
-          10.7,
-          1.07,
-          1
-        ],
-        "rotationY": -1.570796327
-      },
-      {
         "id": "prop_sim_env_espalier_edge",
         "position": [
           9,
@@ -5736,150 +5812,6 @@
           11
         ],
         "rotationY": 3.141592654
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          -11,
-          0,
-          -7
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          -11,
-          0,
-          -5
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          -11,
-          0,
-          -3
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          -11,
-          0,
-          -1
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          -11,
-          0,
-          1
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          -11,
-          0,
-          3
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          -11,
-          0,
-          5
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          -11,
-          0,
-          7
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          11,
-          0,
-          -7
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          11,
-          0,
-          -5
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          11,
-          0,
-          -3
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          11,
-          0,
-          -1
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          11,
-          0,
-          1
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          11,
-          0,
-          3
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          11,
-          0,
-          5
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          11,
-          0,
-          7
-        ],
-        "rotationY": 1.570796327
       },
       {
         "id": "prop_sim_env_crossing_signal",
@@ -7383,6 +7315,113 @@
           5.916,
           18.4
         ]
+      },
+      {
+        "id": "prop_sim_env_lane_straight",
+        "position": [
+          -11,
+          0,
+          -6
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_lane_straight",
+        "position": [
+          -11,
+          0,
+          -2
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_lane_straight",
+        "position": [
+          -11,
+          0,
+          2
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_lane_straight",
+        "position": [
+          -11,
+          0,
+          6
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_lane_straight",
+        "position": [
+          11,
+          0,
+          -6
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_lane_straight",
+        "position": [
+          11,
+          0,
+          -2
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_lane_straight",
+        "position": [
+          11,
+          0,
+          6
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_refuge_crossing",
+        "position": [
+          11,
+          0,
+          1
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_lane_loading",
+        "position": [
+          11,
+          0,
+          3
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_cubicles",
+        "position": [
+          5.25,
+          3.116,
+          18.4
+        ]
+      },
+      {
+        "id": "prop_sim_env_reception_desk",
+        "position": [
+          7.0,
+          0.158,
+          18.5
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_coffee_cart",
+        "position": [
+          0.6,
+          0.158,
+          -4.4
+        ],
+        "rotationY": 3.141592654
       }
     ],
     "view": [
@@ -7417,7 +7456,7 @@
         1
       ],
       [
-        10.2,
+        9.4,
         1.07,
         1
       ]
@@ -7457,7 +7496,7 @@
         [
           5,
           0.158,
-          -18.5
+          -16.9
         ]
       ],
       "garden_arcade": [
@@ -7665,7 +7704,7 @@
         "rotationY": 1.570796327
       },
       {
-        "id": "prop_city_sedan",
+        "id": "prop_sim_env_muscle_car",
         "position": [
           -9.6,
           0.07,
@@ -10733,13 +10772,12 @@
         ]
       },
       {
-        "id": "prop_park_bench",
+        "id": "prop_sim_env_concourse_seats",
         "position": [
-          4.2,
+          -0.2,
           0.158,
-          -8.2
-        ],
-        "rotationY": 1.570796327
+          -9.5
+        ]
       },
       {
         "id": "prop_sim_env_planter_round",
@@ -10793,11 +10831,11 @@
         ]
       },
       {
-        "id": "prop_sim_env_dispatch_desk",
+        "id": "prop_sim_env_reception_desk",
         "position": [
           11.0,
           0.158,
-          -7.0
+          -6.7
         ]
       },
       {
@@ -12036,6 +12074,23 @@
           0.158,
           -11.8
         ]
+      },
+      {
+        "id": "prop_sim_env_concourse_kiosk",
+        "position": [
+          4.75,
+          0.158,
+          -7.6
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_blade_cup",
+        "position": [
+          -10.15,
+          2.158,
+          -1.485
+        ]
       }
     ],
     "view": [
@@ -12395,20 +12450,11 @@
         "rotationY": 1.570796327
       },
       {
-        "id": "prop_road_straight",
+        "id": "prop_sim_env_lane_straight",
         "position": [
-          0.0,
           0,
-          -16.0
-        ],
-        "rotationY": 1.570796327
-      },
-      {
-        "id": "prop_road_straight",
-        "position": [
-          0.0,
           0,
-          -18.0
+          -17
         ],
         "rotationY": 1.570796327
       },
@@ -12525,7 +12571,7 @@
         ]
       },
       {
-        "id": "prop_delivery_van",
+        "id": "prop_sim_env_utility_truck",
         "position": [
           -12.01,
           0.07,
@@ -12534,7 +12580,7 @@
         "rotationY": -1.570796327
       },
       {
-        "id": "prop_city_sedan",
+        "id": "prop_sim_env_suv",
         "position": [
           -8.483,
           0.07,
@@ -19299,6 +19345,55 @@
           0.158,
           -0.825
         ]
+      },
+      {
+        "id": "prop_sim_env_blade_scissors",
+        "position": [
+          -11.15,
+          2.158,
+          -4.45
+        ]
+      },
+      {
+        "id": "prop_sim_env_blade_key",
+        "position": [
+          -7.15,
+          2.158,
+          -4.45
+        ]
+      },
+      {
+        "id": "prop_sim_env_blade_shoe",
+        "position": [
+          -4.45,
+          2.158,
+          15.15
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_reception_desk",
+        "position": [
+          18.0,
+          0.158,
+          -7.4
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_cubicles",
+        "position": [
+          16.2,
+          0.158,
+          -10.8
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_cubicles",
+        "position": [
+          19.8,
+          0.158,
+          -10.8
+        ]
       }
     ],
     "view": [
@@ -19522,9 +19617,9 @@
     "id": "halden_viaduct",
     "routeEndTargets": {
       "main": [
-        -10,
-        5.9,
-        -21.2
+        -10.0,
+        4.0,
+        -2.0
       ],
       "alternates": {
         "viaduct": [
@@ -19543,9 +19638,9 @@
           6.2
         ],
         "tunnel": [
-          -1.0,
-          1.0,
-          -16.5
+          -1.2,
+          1.4,
+          -18.0
         ]
       }
     },
@@ -21529,7 +21624,7 @@
       {
         "id": "prop_sim_env_storefront_books",
         "position": [
-          -16.026,
+          -16.0,
           0.158,
           7.08
         ]
@@ -24734,7 +24829,7 @@
         ]
       },
       {
-        "id": "prop_city_sedan",
+        "id": "prop_sim_env_hatchback",
         "position": [
           -21,
           0.07,
@@ -24752,7 +24847,7 @@
         "rotationY": -1.570796327
       },
       {
-        "id": "prop_city_sedan",
+        "id": "prop_sim_env_muscle_car",
         "position": [
           2.5,
           3.03,
@@ -24763,7 +24858,7 @@
       {
         "id": "prop_delivery_van",
         "position": [
-          -17.0,
+          -24.0,
           0.07,
           13.4
         ],
@@ -24795,7 +24890,7 @@
         ]
       },
       {
-        "id": "prop_city_sedan",
+        "id": "prop_sim_env_hatchback",
         "position": [
           16,
           0.07,
@@ -24829,7 +24924,7 @@
         "rotationY": -1.570796327
       },
       {
-        "id": "prop_city_sedan",
+        "id": "prop_sim_env_suv",
         "position": [
           16,
           6.074,
@@ -27019,13 +27114,94 @@
           0.0,
           20
         ]
+      },
+      {
+        "id": "prop_sim_env_blade_film",
+        "position": [
+          -11.15,
+          2.158,
+          7.55
+        ]
+      },
+      {
+        "id": "prop_sim_env_blade_shoe",
+        "position": [
+          22.85,
+          2.158,
+          -12.45
+        ]
+      },
+      {
+        "id": "prop_sim_env_blade_scissors",
+        "position": [
+          24.85,
+          2.158,
+          -12.485
+        ]
+      },
+      {
+        "id": "prop_sim_env_rooftop_letters",
+        "position": [
+          -17.0,
+          6.08,
+          5.2
+        ]
+      },
+      {
+        "id": "prop_sim_env_rooftop_disc",
+        "position": [
+          10.4,
+          6.074,
+          -6.3
+        ]
+      },
+      {
+        "id": "prop_sim_env_roadworks_trench",
+        "position": [
+          -1.4,
+          0.07,
+          -8.4
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_work_barrier",
+        "position": [
+          -1.4,
+          0.07,
+          -5.75
+        ]
+      },
+      {
+        "id": "prop_sim_env_hotdog_cart",
+        "position": [
+          1.0,
+          3.116,
+          -13.4
+        ]
+      },
+      {
+        "id": "prop_sim_env_street_tree_birch",
+        "position": [
+          -21.0,
+          0.158,
+          8.4
+        ]
+      },
+      {
+        "id": "prop_sim_env_street_tree_locust",
+        "position": [
+          22.0,
+          0.158,
+          -11.0
+        ]
       }
     ],
     "route": [
       [
-        -16,
+        -19.0,
         0.158,
-        16.0
+        15.4
       ],
       [
         -9,
@@ -27096,11 +27272,6 @@
         -10,
         4.274,
         -18.0
-      ],
-      [
-        -10,
-        4.274,
-        -19.1
       ]
     ],
     "alternateRoutes": {
@@ -27156,11 +27327,6 @@
           9,
           3.116,
           -15.6
-        ],
-        [
-          9,
-          3.116,
-          -17.4
         ]
       ],
       "storefronts": [
@@ -27194,9 +27360,5844 @@
         [
           4.2,
           0.158,
-          -8.6
+          -7.0
         ]
       ]
+    }
+  },
+  {
+    "id": "marrow_interchange",
+    "title": "Marrow Interchange and Food Street",
+    "width": 50,
+    "depth": 46,
+    "props": [
+      {
+        "id": "prop_sim_env_viaduct_deck",
+        "position": [
+          -22.3,
+          2.428,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_deck",
+        "position": [
+          -18.3,
+          2.428,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_deck",
+        "position": [
+          -14.3,
+          2.428,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_deck",
+        "position": [
+          -10.3,
+          2.428,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_deck",
+        "position": [
+          8.3,
+          2.428,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_gore",
+        "position": [
+          -4.3,
+          2.428,
+          -10
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_tee",
+        "position": [
+          3.0,
+          2.428,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_curve",
+        "position": [
+          15.66,
+          2.428,
+          -14
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_deck",
+        "position": [
+          17.66,
+          2.428,
+          -21.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_viaduct_pier",
+        "position": [
+          -20.3,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_pier",
+        "position": [
+          -12.3,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_pier",
+        "position": [
+          -4.3,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_pier",
+        "position": [
+          -5.6,
+          0,
+          -6.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_pier",
+        "position": [
+          3.0,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_pier",
+        "position": [
+          8.3,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_viaduct_pier",
+        "position": [
+          15.5,
+          0,
+          -14.16
+        ],
+        "rotationY": 0.785398163
+      },
+      {
+        "id": "prop_sim_env_viaduct_pier",
+        "position": [
+          17.66,
+          0,
+          -21.4
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_slip_ramp_high",
+        "position": [
+          -12.3,
+          0,
+          -6.69
+        ]
+      },
+      {
+        "id": "prop_sim_env_slip_ramp_low",
+        "position": [
+          -20.3,
+          0,
+          -6.69
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_ramp_high",
+        "position": [
+          3.0,
+          0,
+          -4.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_avenue_ramp_low",
+        "position": [
+          3.0,
+          0,
+          3.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_avenue_junction",
+        "position": [
+          3.0,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          -22,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          -18,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          -14,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          -6,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          -2,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          8,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          12,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          16,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          20,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          24,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_crossing",
+        "position": [
+          -10,
+          0,
+          10.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_crossing",
+        "position": [
+          3.0,
+          0,
+          15.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          3.0,
+          0,
+          19.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          -22,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          -18,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          -14,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          -10,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          -6,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          -2,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          2,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          6,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          10,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          14,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          18,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_avenue_straight",
+        "position": [
+          22,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -23,
+          0,
+          6.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -21,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -19,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -17,
+          0,
+          6.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -15,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -13,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -11,
+          0,
+          6.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -9,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -7,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -5,
+          0,
+          6.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -3,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -1,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          7,
+          0,
+          6.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          9,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          11,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          13,
+          0,
+          6.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          15,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          17,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          19,
+          0,
+          6.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          21,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          23,
+          0,
+          6.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -23,
+          0,
+          14.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -21,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -19,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -17,
+          0,
+          14.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -15,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -13,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -11,
+          0,
+          14.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -9,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -7,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -5,
+          0,
+          14.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -3,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -1,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          7,
+          0,
+          14.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          9,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          11,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          13,
+          0,
+          14.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          15,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          17,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          19,
+          0,
+          14.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          21,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          23,
+          0,
+          14.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -23,
+          0,
+          4.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -23,
+          0,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -23,
+          0,
+          0.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -23,
+          0,
+          -1.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -23,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -21,
+          0,
+          4.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -21,
+          0,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -21,
+          0,
+          0.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -21,
+          0,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -21,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -19,
+          0,
+          4.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -19,
+          0,
+          2.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -19,
+          0,
+          0.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_tree_pit",
+        "position": [
+          -19,
+          0,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -19,
+          0,
+          -3.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -17,
+          0,
+          4.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -17,
+          0,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -17,
+          0,
+          0.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -17,
+          0,
+          -1.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -17,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_tree_pit",
+        "position": [
+          -15,
+          0,
+          4.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -15,
+          0,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -15,
+          0,
+          0.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -15,
+          0,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -15,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -13,
+          0,
+          4.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -13,
+          0,
+          2.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -13,
+          0,
+          0.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -13,
+          0,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -13,
+          0,
+          -3.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -11,
+          0,
+          4.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -11,
+          0,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -11,
+          0,
+          0.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_tree_pit",
+        "position": [
+          -11,
+          0,
+          -1.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -11,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -9,
+          0,
+          4.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -9,
+          0,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -9,
+          0,
+          0.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -9,
+          0,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -9,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -7,
+          0,
+          4.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -7,
+          0,
+          2.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -7,
+          0,
+          0.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -7,
+          0,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -7,
+          0,
+          -3.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -5,
+          0,
+          4.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -5,
+          0,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -5,
+          0,
+          0.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_manhole",
+        "position": [
+          -5,
+          0,
+          -1.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -5,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -3,
+          0,
+          4.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_tree_pit",
+        "position": [
+          -3,
+          0,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -3,
+          0,
+          0.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -3,
+          0,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -3,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_manhole",
+        "position": [
+          -1,
+          0,
+          4.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -1,
+          0,
+          2.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -1,
+          0,
+          0.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -1,
+          0,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -1,
+          0,
+          -3.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -7,
+          0,
+          -5.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -7,
+          0,
+          -7.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -5,
+          0,
+          -5.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -5,
+          0,
+          -7.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -3,
+          0,
+          -5.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -3,
+          0,
+          -7.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -1,
+          0,
+          -5.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -1,
+          0,
+          -7.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          7,
+          0,
+          4.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          7,
+          0,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          7,
+          0,
+          0.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          7,
+          0,
+          -1.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          7,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          7,
+          0,
+          -5.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          7,
+          0,
+          -7.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          9,
+          0,
+          4.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          9,
+          0,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          9,
+          0,
+          0.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          9,
+          0,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          9,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          9,
+          0,
+          -5.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          9,
+          0,
+          -7.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          21,
+          0,
+          4.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          21,
+          0,
+          2.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          21,
+          0,
+          0.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          21,
+          0,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          21,
+          0,
+          -3.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          21,
+          0,
+          -5.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          21,
+          0,
+          -7.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          23,
+          0,
+          4.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          23,
+          0,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          23,
+          0,
+          0.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          23,
+          0,
+          -1.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          23,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          23,
+          0,
+          -5.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          23,
+          0,
+          -7.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          11,
+          0,
+          -3.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          11,
+          0,
+          -5.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          11,
+          0,
+          -7.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          13,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          13,
+          0,
+          -5.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          13,
+          0,
+          -7.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          15,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          15,
+          0,
+          -5.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          15,
+          0,
+          -7.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          17,
+          0,
+          -3.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          17,
+          0,
+          -5.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          17,
+          0,
+          -7.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          19,
+          0,
+          -3.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          19,
+          0,
+          -5.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          19,
+          0,
+          -7.64
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -23,
+          0,
+          -16.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -21,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -19,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -17,
+          0,
+          -16.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -15,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -13,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -11,
+          0,
+          -16.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -9,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -7,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -5,
+          0,
+          -16.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -3,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          -1,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          1,
+          0,
+          -16.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          3,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          5,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          7,
+          0,
+          -16.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          9,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          11,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          13,
+          0,
+          -16.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          15,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          17,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          19,
+          0,
+          -16.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          21,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          23,
+          0,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -23,
+          0,
+          -18.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -23,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -23,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -21,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -21,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -21,
+          0,
+          -22.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -19,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -19,
+          0,
+          -20.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -19,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -17,
+          0,
+          -18.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -17,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -17,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -15,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -15,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -15,
+          0,
+          -22.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -13,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -13,
+          0,
+          -20.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -13,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -11,
+          0,
+          -18.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -11,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -11,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -9,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -9,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -9,
+          0,
+          -22.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -7,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -7,
+          0,
+          -20.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -7,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -5,
+          0,
+          -18.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -5,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -5,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -3,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -3,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -3,
+          0,
+          -22.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -1,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -1,
+          0,
+          -20.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          -1,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          1,
+          0,
+          -18.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          1,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          1,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          3,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          3,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          3,
+          0,
+          -22.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          5,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          5,
+          0,
+          -20.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          5,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          7,
+          0,
+          -18.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          7,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          7,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          9,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          9,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          9,
+          0,
+          -22.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          11,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          11,
+          0,
+          -20.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          11,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          13,
+          0,
+          -18.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          13,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          13,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          15,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          15,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          15,
+          0,
+          -22.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          17,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          17,
+          0,
+          -20.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          17,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          19,
+          0,
+          -18.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          19,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          19,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          21,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          21,
+          0,
+          -20.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          21,
+          0,
+          -22.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          23,
+          0,
+          -18.0
+        ]
+      },
+      {
+        "id": "prop_park_grass_tile",
+        "position": [
+          23,
+          0,
+          -20.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          23,
+          0,
+          -22.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -7,
+          0,
+          16.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -7,
+          0,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -7,
+          0,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -5,
+          0,
+          16.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -5,
+          0,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -5,
+          0,
+          20.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -3,
+          0,
+          16.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -3,
+          0,
+          18.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -3,
+          0,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -1,
+          0,
+          16.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -1,
+          0,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          -1,
+          0,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          7,
+          0,
+          18.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_ashlar",
+        "position": [
+          7,
+          0,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          16,
+          0,
+          16.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          16,
+          0,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_paving_slabs",
+        "position": [
+          16,
+          0,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_storefront_pharmacy",
+        "position": [
+          -11.5,
+          0.158,
+          15.85
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_shop_door",
+        "position": [
+          -13.5,
+          0.158,
+          16.335
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_storefront_barber",
+        "position": [
+          -15.5,
+          0.158,
+          16.255
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_storefront_books",
+        "position": [
+          -17.5,
+          0.158,
+          15.82
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_storefront_diner",
+        "position": [
+          -19.542,
+          0.158,
+          16.02
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_shopfront",
+        "position": [
+          -21.5,
+          0.158,
+          15.97
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -11.5,
+          0.0,
+          21.985
+        ]
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -13.5,
+          0.0,
+          21.985
+        ]
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -15.5,
+          0.0,
+          21.985
+        ]
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -17.5,
+          0.0,
+          21.985
+        ]
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -19.5,
+          0.0,
+          21.985
+        ]
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -21.5,
+          0.0,
+          21.985
+        ]
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -8.415,
+          0.0,
+          18.9
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_brick_corner_upper",
+        "position": [
+          -9.46,
+          0.0,
+          21.04
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_corner_shop",
+        "position": [
+          -9.35,
+          0.158,
+          16.85
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_cut_corner",
+        "position": [
+          -23.5,
+          0.158,
+          16.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_brick_corner_upper",
+        "position": [
+          -23.64,
+          0.0,
+          20.94
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_brick_upper",
+        "position": [
+          -11.5,
+          2.958,
+          15.92
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_balcony",
+        "position": [
+          -13.5,
+          2.958,
+          15.673
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_upper",
+        "position": [
+          -15.5,
+          2.958,
+          15.92
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_upper",
+        "position": [
+          -17.5,
+          2.958,
+          15.92
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_balcony",
+        "position": [
+          -19.5,
+          2.958,
+          15.673
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_upper",
+        "position": [
+          -21.5,
+          2.958,
+          15.92
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -11.5,
+          2.958,
+          21.985
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -13.5,
+          2.958,
+          21.985
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -15.5,
+          2.958,
+          21.985
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -17.5,
+          2.958,
+          21.985
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -19.5,
+          2.958,
+          21.985
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -21.5,
+          2.958,
+          21.985
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_rear",
+        "position": [
+          -8.415,
+          2.958,
+          18.9
+        ],
+        "rotationY": 1.570796327,
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_corner_upper",
+        "position": [
+          -9.46,
+          2.958,
+          21.04
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_corner_upper",
+        "position": [
+          -9.36,
+          2.958,
+          16.86
+        ],
+        "rotationY": -1.570796327,
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_corner_upper",
+        "position": [
+          -23.54,
+          2.958,
+          16.76
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_corner_upper",
+        "position": [
+          -23.64,
+          2.958,
+          20.94
+        ],
+        "rotationY": 1.570796327,
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -9.5,
+          0,
+          20.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -9.5,
+          0,
+          18.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -9.5,
+          0,
+          16.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -11.5,
+          0,
+          20.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -11.5,
+          0,
+          18.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -11.5,
+          0,
+          16.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -13.5,
+          0,
+          20.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -13.5,
+          0,
+          18.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -13.5,
+          0,
+          16.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -15.5,
+          0,
+          20.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -15.5,
+          0,
+          18.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -15.5,
+          0,
+          16.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -17.5,
+          0,
+          20.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -17.5,
+          0,
+          18.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -17.5,
+          0,
+          16.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -19.5,
+          0,
+          20.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -19.5,
+          0,
+          18.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -19.5,
+          0,
+          16.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -21.5,
+          0,
+          20.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -21.5,
+          0,
+          18.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -21.5,
+          0,
+          16.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -23.5,
+          0,
+          20.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -23.5,
+          0,
+          18.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          -23.5,
+          0,
+          16.9
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -9.5,
+          5.916,
+          20.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -9.5,
+          5.916,
+          18.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -9.5,
+          5.916,
+          16.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -11.5,
+          5.916,
+          20.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -11.5,
+          5.916,
+          18.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -11.5,
+          5.916,
+          16.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -13.5,
+          5.916,
+          20.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -13.5,
+          5.916,
+          18.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -13.5,
+          5.916,
+          16.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -15.5,
+          5.916,
+          20.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -15.5,
+          5.916,
+          18.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -15.5,
+          5.916,
+          16.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -17.5,
+          5.916,
+          20.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -17.5,
+          5.916,
+          18.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -17.5,
+          5.916,
+          16.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -19.5,
+          5.916,
+          20.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -19.5,
+          5.916,
+          18.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -19.5,
+          5.916,
+          16.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -21.5,
+          5.916,
+          20.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -21.5,
+          5.916,
+          18.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -21.5,
+          5.916,
+          16.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -23.5,
+          5.916,
+          20.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -23.5,
+          5.916,
+          18.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          -23.5,
+          5.916,
+          16.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -11.5,
+          5.916,
+          15.97
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -13.5,
+          5.916,
+          15.97
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -15.5,
+          5.916,
+          15.97
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -17.5,
+          5.916,
+          15.97
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -19.5,
+          5.916,
+          15.97
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -21.5,
+          5.916,
+          15.97
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -11.5,
+          5.916,
+          21.83
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -13.5,
+          5.916,
+          21.83
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -15.5,
+          5.916,
+          21.83
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -17.5,
+          5.916,
+          21.83
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -19.5,
+          5.916,
+          21.83
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -21.5,
+          5.916,
+          21.83
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -8.57,
+          5.916,
+          18.9
+        ],
+        "rotationY": 1.570796327,
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_parapet",
+        "position": [
+          -24.43,
+          5.916,
+          18.9
+        ],
+        "rotationY": -1.570796327,
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_parapet_corner",
+        "position": [
+          -9.45,
+          5.916,
+          21.05
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_brick_parapet_corner",
+        "position": [
+          -9.35,
+          5.916,
+          16.85
+        ],
+        "rotationY": -1.570796327,
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_parapet_corner",
+        "position": [
+          -23.55,
+          5.916,
+          16.75
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_brick_parapet_corner",
+        "position": [
+          -23.65,
+          5.916,
+          20.95
+        ],
+        "rotationY": 1.570796327,
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_roof_tank",
+        "position": [
+          -13.5,
+          5.916,
+          19.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_condenser",
+        "position": [
+          -20.5,
+          5.916,
+          19.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_wall_shelving",
+        "position": [
+          -11.5,
+          0.158,
+          21.4
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_display_counter",
+        "position": [
+          -19.5,
+          0.158,
+          18.7
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_wall_shelving",
+        "position": [
+          -17.5,
+          0.158,
+          21.4
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_interior_ceiling",
+        "position": [
+          -11.5,
+          2.65,
+          18.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_interior_ceiling",
+        "position": [
+          -15.5,
+          2.65,
+          18.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_interior_ceiling",
+        "position": [
+          -19.5,
+          2.65,
+          18.9
+        ],
+        "hideWithRoof": true,
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_shop_clock",
+        "position": [
+          -23.5,
+          0.158,
+          15.55
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_blade_film",
+        "position": [
+          -22.35,
+          2.158,
+          15.35
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_rooftop_letters",
+        "position": [
+          -16.5,
+          6.08,
+          17.7
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          11.0,
+          0,
+          -1.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          11.0,
+          0,
+          0.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          11.0,
+          0,
+          2.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          11.0,
+          0,
+          4.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          13.0,
+          0,
+          -1.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          13.0,
+          0,
+          0.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          13.0,
+          0,
+          2.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          13.0,
+          0,
+          4.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          15.0,
+          0,
+          -1.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          15.0,
+          0,
+          0.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          15.0,
+          0,
+          2.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          15.0,
+          0,
+          4.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          17.0,
+          0,
+          -1.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          17.0,
+          0,
+          0.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          17.0,
+          0,
+          2.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          17.0,
+          0,
+          4.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          19.0,
+          0,
+          -1.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          19.0,
+          0,
+          0.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          19.0,
+          0,
+          2.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_terrazzo_floor",
+        "position": [
+          19.0,
+          0,
+          4.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_corner_upper",
+        "position": [
+          10.975,
+          0.0,
+          -2.025
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_corner_base",
+        "position": [
+          10.86,
+          0.158,
+          4.14
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_corner_base",
+        "position": [
+          19.04,
+          0.158,
+          4.24
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_corner_base",
+        "position": [
+          19.14,
+          0.158,
+          -1.94
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_base",
+        "position": [
+          13.0,
+          0.158,
+          5.0175
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_entry",
+        "position": [
+          15.0,
+          0.158,
+          5.175
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_base",
+        "position": [
+          17.0,
+          0.158,
+          5.0175
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          13.0,
+          0.0,
+          -2.8
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          15.0,
+          0.0,
+          -2.8
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          17.0,
+          0.0,
+          -2.8
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_base",
+        "position": [
+          19.9175,
+          0.158,
+          0.1
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_base",
+        "position": [
+          19.9175,
+          0.158,
+          2.1
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          10.1,
+          0.0,
+          0.1
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          10.1,
+          0.0,
+          2.1
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_corner_upper",
+        "position": [
+          10.975,
+          2.958,
+          -2.025
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_corner_upper",
+        "position": [
+          10.875,
+          2.958,
+          4.125
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_corner_upper",
+        "position": [
+          19.025,
+          2.958,
+          4.225
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_corner_upper",
+        "position": [
+          19.125,
+          2.958,
+          -1.925
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          13.0,
+          2.958,
+          5.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          15.0,
+          2.958,
+          5.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          17.0,
+          2.958,
+          5.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          13.0,
+          2.958,
+          -2.8
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          15.0,
+          2.958,
+          -2.8
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          17.0,
+          2.958,
+          -2.8
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          19.9,
+          2.958,
+          0.1
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          19.9,
+          2.958,
+          2.1
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          10.1,
+          2.958,
+          0.1
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          10.1,
+          2.958,
+          2.1
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_corner_upper",
+        "position": [
+          10.975,
+          5.916,
+          -2.025
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_corner_upper",
+        "position": [
+          10.875,
+          5.916,
+          4.125
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_corner_upper",
+        "position": [
+          19.025,
+          5.916,
+          4.225
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_corner_upper",
+        "position": [
+          19.125,
+          5.916,
+          -1.925
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          13.0,
+          5.916,
+          5.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          15.0,
+          5.916,
+          5.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          17.0,
+          5.916,
+          5.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          13.0,
+          5.916,
+          -2.8
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          15.0,
+          5.916,
+          -2.8
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          17.0,
+          5.916,
+          -2.8
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          19.9,
+          5.916,
+          0.1
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          19.9,
+          5.916,
+          2.1
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          10.1,
+          5.916,
+          0.1
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_upper",
+        "position": [
+          10.1,
+          5.916,
+          2.1
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          11.0,
+          8.874,
+          -1.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          11.0,
+          8.874,
+          0.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          11.0,
+          8.874,
+          2.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          11.0,
+          8.874,
+          4.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          13.0,
+          8.874,
+          -1.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          13.0,
+          8.874,
+          0.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          13.0,
+          8.874,
+          2.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          13.0,
+          8.874,
+          4.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          15.0,
+          8.874,
+          -1.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          15.0,
+          8.874,
+          0.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          15.0,
+          8.874,
+          2.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          15.0,
+          8.874,
+          4.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          17.0,
+          8.874,
+          -1.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          17.0,
+          8.874,
+          0.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          17.0,
+          8.874,
+          2.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          17.0,
+          8.874,
+          4.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          19.0,
+          8.874,
+          -1.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          19.0,
+          8.874,
+          0.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          19.0,
+          8.874,
+          2.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          19.0,
+          8.874,
+          4.1
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_cornice_corner",
+        "position": [
+          10.85,
+          8.874,
+          -2.15
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_cornice_corner",
+        "position": [
+          10.75,
+          8.874,
+          4.25
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_cornice_corner",
+        "position": [
+          19.15,
+          8.874,
+          4.35
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_cornice_corner",
+        "position": [
+          19.25,
+          8.874,
+          -2.05
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_cornice",
+        "position": [
+          13.0,
+          8.874,
+          5.12
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_cornice",
+        "position": [
+          15.0,
+          8.874,
+          5.12
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_cornice",
+        "position": [
+          17.0,
+          8.874,
+          5.12
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_cornice",
+        "position": [
+          13.0,
+          8.874,
+          -2.92
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_cornice",
+        "position": [
+          15.0,
+          8.874,
+          -2.92
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_cornice",
+        "position": [
+          17.0,
+          8.874,
+          -2.92
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_office_cornice",
+        "position": [
+          20.02,
+          8.874,
+          0.1
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_cornice",
+        "position": [
+          20.02,
+          8.874,
+          2.1
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_cornice",
+        "position": [
+          9.98,
+          8.874,
+          0.1
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_office_cornice",
+        "position": [
+          9.98,
+          8.874,
+          2.1
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_condenser",
+        "position": [
+          12.5,
+          9.034,
+          -1.385
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_access",
+        "position": [
+          18.0,
+          9.034,
+          -1.25
+        ]
+      },
+      {
+        "id": "prop_sim_env_reception_desk",
+        "position": [
+          15.0,
+          0.158,
+          2.7
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_cubicles",
+        "position": [
+          13.2,
+          0.158,
+          -0.7
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_cubicles",
+        "position": [
+          16.8,
+          0.158,
+          -0.7
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          10,
+          0.0,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          10,
+          0.0,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          12,
+          0.0,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          12,
+          0.0,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          14,
+          0.0,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          14,
+          0.0,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_glass_return",
+        "position": [
+          10,
+          0.158,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_glass_return",
+        "position": [
+          14,
+          0.158,
+          18.36
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_glass_return",
+        "position": [
+          10,
+          0.158,
+          20.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_glass_return",
+        "position": [
+          14,
+          0.158,
+          20.36
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_curtain_door",
+        "position": [
+          12,
+          0.158,
+          17.46
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_curtain_bay",
+        "position": [
+          12,
+          0.158,
+          21.26
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          10,
+          2.958,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          10,
+          5.916,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          10,
+          2.958,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          10,
+          5.916,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          12,
+          2.958,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          12,
+          5.916,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          12,
+          2.958,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          12,
+          5.916,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          14,
+          2.958,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          14,
+          5.916,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_access_floor",
+        "position": [
+          14,
+          2.958,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_coping",
+        "position": [
+          14,
+          5.916,
+          20.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_glass_return",
+        "position": [
+          10,
+          3.116,
+          18.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_glass_return",
+        "position": [
+          14,
+          3.116,
+          18.36
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_glass_return",
+        "position": [
+          10,
+          3.116,
+          20.36
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_glass_return",
+        "position": [
+          14,
+          3.116,
+          20.36
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_curtain_door",
+        "position": [
+          12,
+          3.116,
+          17.46
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_curtain_bay",
+        "position": [
+          12,
+          3.116,
+          21.26
+        ]
+      },
+      {
+        "id": "prop_sim_env_steel_flight",
+        "position": [
+          9,
+          0.158,
+          16.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_office_landing",
+        "position": [
+          12,
+          2.958,
+          16.36
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_dispatch_desk",
+        "position": [
+          13.65,
+          3.116,
+          20.3
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_cafe_chair",
+        "position": [
+          13.65,
+          3.116,
+          19.48
+        ]
+      },
+      {
+        "id": "prop_sim_env_condenser",
+        "position": [
+          10,
+          6.076,
+          18.36
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_office_cubicles",
+        "position": [
+          10.25,
+          3.116,
+          19.76
+        ]
+      },
+      {
+        "id": "prop_sim_env_reception_desk",
+        "position": [
+          12.0,
+          0.158,
+          19.86
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          20,
+          0.0,
+          18.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          20,
+          0.0,
+          20.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          22,
+          0.0,
+          18.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          22,
+          0.0,
+          20.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          24,
+          0.0,
+          18.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          24,
+          0.0,
+          20.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_quoin_corner",
+        "position": [
+          20,
+          0.158,
+          18.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_quoin_corner",
+        "position": [
+          24,
+          0.158,
+          18.5
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_quoin_corner",
+        "position": [
+          20,
+          0.158,
+          20.5
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_quoin_corner",
+        "position": [
+          24,
+          0.158,
+          20.5
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_stone_portal",
+        "position": [
+          22,
+          0.158,
+          17.6
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_sash_bay",
+        "position": [
+          22,
+          0.158,
+          21.4
+        ]
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          20,
+          2.958,
+          18.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          20,
+          5.916,
+          18.5
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          20,
+          2.958,
+          20.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_mansard_tile",
+        "position": [
+          20,
+          5.916,
+          20.5
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          22,
+          2.958,
+          18.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_lantern_roof",
+        "position": [
+          22,
+          5.916,
+          18.5
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          22,
+          2.958,
+          20.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_scupper",
+        "position": [
+          22,
+          5.916,
+          20.5
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          24,
+          2.958,
+          18.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_roof_field",
+        "position": [
+          24,
+          5.916,
+          18.5
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_parquet_floor",
+        "position": [
+          24,
+          2.958,
+          20.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_mansard_tile",
+        "position": [
+          24,
+          5.916,
+          20.5
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_sim_env_quoin_corner",
+        "position": [
+          20,
+          3.116,
+          18.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_quoin_corner",
+        "position": [
+          24,
+          3.116,
+          18.5
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_quoin_corner",
+        "position": [
+          20,
+          3.116,
+          20.5
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_quoin_corner",
+        "position": [
+          24,
+          3.116,
+          20.5
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_stone_portal",
+        "position": [
+          22,
+          3.116,
+          17.6
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_sash_bay",
+        "position": [
+          22,
+          3.116,
+          21.4
+        ]
+      },
+      {
+        "id": "prop_sim_env_stone_flight",
+        "position": [
+          19,
+          0.158,
+          16.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_gallery_landing",
+        "position": [
+          22,
+          2.958,
+          16.5
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_cafe_chair",
+        "position": [
+          20.55,
+          3.116,
+          18.75
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_cafe_table",
+        "position": [
+          20.55,
+          3.116,
+          19.55
+        ]
+      },
+      {
+        "id": "prop_sim_env_kitchen_run",
+        "position": [
+          23.35,
+          3.116,
+          20.85
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_living_room",
+        "position": [
+          22.0,
+          0.158,
+          19.7
+        ],
+        "rotationY": -3.141592653
+      },
+      {
+        "id": "prop_sim_env_rooftop_disc",
+        "position": [
+          15.0,
+          9.034,
+          1.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_hotdog_cart",
+        "position": [
+          -15.0,
+          0.158,
+          2.5
+        ],
+        "rotationY": 0.3
+      },
+      {
+        "id": "prop_sim_env_coffee_cart",
+        "position": [
+          -7.4,
+          0.158,
+          2.6
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_parasol_table",
+        "position": [
+          -12.0,
+          0.158,
+          -1.0
+        ]
+      },
+      {
+        "id": "prop_parasol_table",
+        "position": [
+          -6.0,
+          0.158,
+          -0.6
+        ]
+      },
+      {
+        "id": "prop_cafe_chair",
+        "position": [
+          -12.0,
+          0.158,
+          -1.9
+        ]
+      },
+      {
+        "id": "prop_cafe_chair",
+        "position": [
+          -6.0,
+          0.158,
+          0.3
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_patio_screen",
+        "position": [
+          -9.0,
+          0.158,
+          -2.8
+        ]
+      },
+      {
+        "id": "prop_sim_env_street_tree_locust",
+        "position": [
+          -19,
+          0.158,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_street_tree_round",
+        "position": [
+          -11,
+          0.158,
+          -1.64
+        ]
+      },
+      {
+        "id": "prop_sim_env_street_tree_birch",
+        "position": [
+          -3,
+          0.158,
+          2.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_street_tree_column",
+        "position": [
+          -15,
+          0.158,
+          4.36
+        ]
+      },
+      {
+        "id": "prop_sim_env_street_tree_birch",
+        "position": [
+          -20,
+          0.158,
+          -19.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_street_tree_round",
+        "position": [
+          -8,
+          0.158,
+          -19.4
+        ]
+      },
+      {
+        "id": "prop_sim_env_street_tree_locust",
+        "position": [
+          6.0,
+          0.158,
+          -19.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_street_tree_column",
+        "position": [
+          22.0,
+          0.158,
+          4.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_park_seatwall",
+        "position": [
+          -16.0,
+          0.158,
+          -3.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_park_seatwall",
+        "position": [
+          -4.0,
+          0.158,
+          -3.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_litter_bin",
+        "position": [
+          -13.0,
+          0.158,
+          4.9
+        ]
+      },
+      {
+        "id": "prop_sim_env_cycle_stand",
+        "position": [
+          -21.5,
+          0.158,
+          4.6
+        ]
+      },
+      {
+        "id": "prop_sim_env_tree_planter",
+        "position": [
+          -22.5,
+          0.158,
+          -3.0
+        ]
+      },
+      {
+        "id": "prop_streetlamp",
+        "position": [
+          -20.0,
+          0.158,
+          7.0
+        ]
+      },
+      {
+        "id": "prop_streetlamp",
+        "position": [
+          -13.0,
+          0.158,
+          7.0
+        ]
+      },
+      {
+        "id": "prop_streetlamp",
+        "position": [
+          10.0,
+          0.158,
+          7.0
+        ]
+      },
+      {
+        "id": "prop_streetlamp",
+        "position": [
+          20.0,
+          0.158,
+          7.0
+        ]
+      },
+      {
+        "id": "prop_streetlamp",
+        "position": [
+          -14.0,
+          0.158,
+          13.7
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_streetlamp",
+        "position": [
+          18.0,
+          0.158,
+          13.7
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_traffic_light",
+        "position": [
+          -0.6,
+          0.158,
+          6.6
+        ]
+      },
+      {
+        "id": "prop_sim_env_traffic_light",
+        "position": [
+          6.6,
+          0.158,
+          14.1
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_pedestrian_island",
+        "position": [
+          3.0,
+          0.07,
+          18.8
+        ]
+      },
+      {
+        "id": "prop_sim_env_roadworks_trench",
+        "position": [
+          14.3,
+          0.07,
+          8.95
+        ]
+      },
+      {
+        "id": "prop_sim_env_work_barrier",
+        "position": [
+          18.4,
+          0.07,
+          9.0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_cone_line",
+        "position": [
+          9.2,
+          0.07,
+          9.3
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_road_plates",
+        "position": [
+          -6.0,
+          0.07,
+          11.8
+        ]
+      },
+      {
+        "id": "prop_sim_env_utility_truck",
+        "position": [
+          21.2,
+          0.07,
+          11.85
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_box_truck",
+        "position": [
+          -17.6,
+          0.07,
+          8.9
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_city_bus",
+        "position": [
+          -18.5,
+          0.07,
+          11.85
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_city_taxi",
+        "position": [
+          9.0,
+          0.07,
+          11.85
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_muscle_car",
+        "position": [
+          -15.0,
+          3.028,
+          -13.45
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_hatchback",
+        "position": [
+          8.3,
+          3.028,
+          -10.3
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_suv",
+        "position": [
+          -20.5,
+          3.028,
+          -10.55
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_city_sedan",
+        "position": [
+          14.0,
+          0.07,
+          -10.6
+        ],
+        "rotationY": -1.570796327
+      },
+      {
+        "id": "prop_sim_env_police_car",
+        "position": [
+          -8.0,
+          0.07,
+          -13.4
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_hatchback",
+        "position": [
+          20.0,
+          0.07,
+          -13.4
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_dumpster",
+        "position": [
+          -7.3,
+          0.158,
+          -8.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_wheelie_bins",
+        "position": [
+          -3.2,
+          0.158,
+          -7.6
+        ]
+      },
+      {
+        "id": "prop_sim_env_bollards",
+        "position": [
+          0.0,
+          0.158,
+          -16.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_tram_shelter",
+        "position": [
+          -14.0,
+          0.158,
+          -16.4
+        ],
+        "rotationY": 3.141592654
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -18,
+          0,
+          -29.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -6,
+          -2.0,
+          -28.5
+        ]
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          6,
+          -0.8,
+          -30.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          18,
+          -2.6,
+          -28.8
+        ]
+      },
+      {
+        "id": "prop_sim_env_skyline_far",
+        "position": [
+          -14,
+          -3.0,
+          -35.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_skyline_far",
+        "position": [
+          2,
+          0,
+          -36.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_skyline_far",
+        "position": [
+          18,
+          -4.5,
+          -35.0
+        ]
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -31,
+          -1.5,
+          -14
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_skyline_far",
+        "position": [
+          -36,
+          -5.0,
+          0
+        ],
+        "rotationY": 1.570796327
+      },
+      {
+        "id": "prop_sim_env_skyline_near",
+        "position": [
+          -31,
+          -3.0,
+          13
+        ],
+        "rotationY": 1.570796327
+      }
+    ],
+    "view": [
+      0.62,
+      0.86,
+      1.12
+    ],
+    "route": [
+      [
+        -20,
+        0.158,
+        1.0
+      ],
+      [
+        -10,
+        0.158,
+        1.0
+      ],
+      [
+        -1.4,
+        0.158,
+        1.0
+      ],
+      [
+        -1.4,
+        0.158,
+        6.36
+      ],
+      [
+        -1.4,
+        0.07,
+        8.6
+      ],
+      [
+        3.0,
+        0.07,
+        8.6
+      ],
+      [
+        3.0,
+        0.07,
+        7.36
+      ],
+      [
+        3.0,
+        1.549,
+        -0.64
+      ],
+      [
+        3.0,
+        3.028,
+        -8.64
+      ],
+      [
+        3.0,
+        3.028,
+        -10.6
+      ],
+      [
+        -4.3,
+        3.028,
+        -10.6
+      ],
+      [
+        -9.5,
+        3.028,
+        -10.6
+      ]
+    ],
+    "alternateRoutes": {
+      "slip_ramp": [
+        [
+          3.0,
+          3.028,
+          -10.6
+        ],
+        [
+          -3.0,
+          3.028,
+          -10.6
+        ],
+        [
+          -5.0,
+          3.028,
+          -7.6
+        ],
+        [
+          -8.3,
+          3.028,
+          -6.69
+        ],
+        [
+          -16.3,
+          1.549,
+          -6.69
+        ],
+        [
+          -22.0,
+          0.495,
+          -6.69
+        ]
+      ],
+      "east_curve": [
+        [
+          3.0,
+          3.028,
+          -12.0
+        ],
+        [
+          8.3,
+          3.028,
+          -12.0
+        ],
+        [
+          10.3,
+          3.028,
+          -12.0
+        ],
+        [
+          13.98,
+          3.028,
+          -12.99
+        ],
+        [
+          16.67,
+          3.028,
+          -15.68
+        ],
+        [
+          17.66,
+          3.028,
+          -19.36
+        ],
+        [
+          17.66,
+          3.028,
+          -21.0
+        ]
+      ],
+      "food_street": [
+        [
+          -6.0,
+          0.158,
+          18.4
+        ],
+        [
+          -6.0,
+          0.158,
+          14.36
+        ],
+        [
+          -10.0,
+          0.158,
+          14.36
+        ],
+        [
+          -10.0,
+          0.07,
+          12.6
+        ],
+        [
+          -10.0,
+          0.07,
+          8.2
+        ],
+        [
+          -10.0,
+          0.158,
+          6.36
+        ],
+        [
+          -10.0,
+          0.158,
+          3.8
+        ]
+      ],
+      "apartment": [
+        [
+          16.0,
+          0.158,
+          14.36
+        ],
+        [
+          16.0,
+          0.158,
+          16.5
+        ],
+        [
+          17.0,
+          0.158,
+          16.5
+        ],
+        [
+          21.0,
+          3.116,
+          16.5
+        ],
+        [
+          22.0,
+          3.116,
+          16.5
+        ],
+        [
+          22.0,
+          3.116,
+          19.5
+        ]
+      ]
+    },
+    "routeEndTargets": {
+      "main": [
+        -24.0,
+        2.6,
+        -7.5
+      ],
+      "alternates": {
+        "slip_ramp": [
+          -10.0,
+          1.6,
+          2.0
+        ],
+        "east_curve": [
+          8.0,
+          3.6,
+          -4.0
+        ],
+        "food_street": [
+          -15.0,
+          1.0,
+          1.6
+        ],
+        "apartment": [
+          20.4,
+          4.1,
+          20.4
+        ]
+      }
     }
   }
 ]
