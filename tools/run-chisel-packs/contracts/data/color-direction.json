@@ -7340,13 +7340,13 @@
             "eye": "#59c7ff"
           },
           "prop_monsters_env_dress_book_stack": {
-            "skin": "#6e6a60",
-            "hair": "#3e5b3a",
-            "primary": "#7a3328",
-            "secondary": "#2e2620",
-            "accent": "#e3d6b0",
-            "metal": "#4f466e",
-            "eye": "#f2642a"
+            "skin": "#6f7869",
+            "hair": "#5a4232",
+            "primary": "#6e3a2a",
+            "secondary": "#3e3430",
+            "accent": "#d8c8a0",
+            "metal": "#6a5a40",
+            "eye": "#6ef0a0"
           },
           "prop_monsters_env_dress_candle_cluster": {
             "skin": "#6e6a60",

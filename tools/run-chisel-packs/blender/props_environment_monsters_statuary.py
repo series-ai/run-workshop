@@ -852,6 +852,91 @@ def alchemy_bench(p):
                 center=(x, 0, .14), cap_end=True)
 
 
+# ---- Webs and quarters -------------------------------------------------------------------
+
+def corner_web(p, w, h, seed, region='accent', z=.03, mirror=False):
+    """A web draped from a top corner: threads fan from the corner to the far edges and ragged
+    cross threads sag between them; one broken strand hangs loose. It faces +Z in the plane
+    Z = `z`. The corner is at (-w/2, h) (or (w/2, h) when mirrored) and the lowest point is Y = 0."""
+    rng = random.Random(seed)
+    sx = -1 if mirror else 1
+    corner = V(-sx*w/2, h, z)
+    spokes = 6
+    ends = []
+    for i in range(spokes):
+        t = i/(spokes-1)
+        if t < .5:
+            e = V(-sx*w/2+sx*w*rng.uniform(.85, 1.0), h-h*t*2*rng.uniform(.85, 1.0), z)
+        else:
+            e = V(-sx*w/2+sx*w*(1-(t-.5)*2)*rng.uniform(.85, 1.0), max(0.0, h*rng.uniform(-.02, .12)), z)
+        if i == 0:
+            e = V(-sx*w/2+sx*w*rng.uniform(.80, .95), h, z)
+        if i == spokes-1:
+            e = V(-sx*w/2, h*rng.uniform(.0, .15), z)
+        ends.append(e)
+    for e in ends:
+        p.prism(tuple(corner), tuple(e), .009, .006, 3, region, up=Z, cap_start=False, cap_end=False)
+    for k, t in enumerate((.22, .42, .62, .82)):
+        pts = [corner.lerp(e, t*rng.uniform(.90, 1.08)) for e in ends]
+        for i, (a, b) in enumerate(zip(pts, pts[1:])):
+            if k == 3 and i == 2:
+                continue
+            mid = (a+b)/2+(corner-(a+b)/2).normalized()*(.06*t)
+            p.prism(tuple(a), tuple(mid), .006, .006, 3, region, up=Z, cap_start=False, cap_end=False)
+            p.prism(tuple(mid), tuple(b), .006, .006, 3, region, up=Z, cap_start=False, cap_end=False)
+    # A loose strand hangs from the broken cross thread, with a wrapped bundle.
+    a = corner.lerp(ends[3], .82)
+    p.prism(tuple(a), tuple(a-V(0, .30, 0)), .006, .006, 3, region, up=Z, cap_start=False, cap_end=False)
+    p.lathe([(.03, -.12), (.05, -.06), (.03, 0)], 5, region, center=tuple(a-V(0, .30, -.01)), cap_start=True,
+            cap_end=True)
+
+
+def recess_web(p):
+    # A web draped from the top left corner of a recess, 1.7 m wide and 1.5 m high. Back at Z = 0.
+    corner_web(p, 1.7, 1.5, 2271)
+
+
+def wide_web(p):
+    # A wide web from the top right corner, 2.6 m wide and 2.0 m high. Back at Z = 0.
+    corner_web(p, 2.6, 2.0, 2273, mirror=True)
+
+
+def vault_web(p):
+    # Two webs from the top corners of a 2.6 m bay with a gap between them.
+    with p.placed(Matrix.Translation(V(-.70, .30, 0))):
+        corner_web(p, 1.2, 2.2, 171, z=0.0)
+    with p.placed(Matrix.Translation(V(.75, .70, 0))):
+        corner_web(p, 1.1, 1.8, 173, z=0.0, mirror=True)
+
+
+def bunk(p):
+    # A rugged two-tier timber bunk 2.1 m long on Z. Adzed posts, crossed braces at the ends,
+    # straw ticks, a fur thrown over the edge, a ladder and a lantern hung on a post.
+    for x in (-.50, .50):
+        for z in (-1.0, 1.0):
+            block(p, x, .92, z, .14, 1.84, .14, 'primary', corner=.03, cap_start=False)
+    for y in (.36, 1.32):
+        for x in (-.50, .50):
+            block(p, x, y, 0, .10, .14, 2.14, 'primary')
+        block(p, 0, y+.02, 0, .92, .05, 1.96, 'secondary', cap_start=False)
+        block(p, 0, y+.11, 0, .86, .14, 1.88, 'accent', bevel=.04)
+        block(p, 0, y+.22, -.76, .60, .10, .28, 'accent', bevel=.03, ao=.06)
+        p.loft([[V(-.40, y+.19, z0), V(.44, y+.19, z0), V(.47, y+.05, z0), V(.47, y-.18, z0)] for z0 in (-.10, .80)],
+               'hair', closed=False, two_sided=True, cap_start=False)
+    for z in (-1.0, 1.0):
+        strut(p, (-.48, .44, z), (.48, 1.24, z), .035, 'primary')
+        strut(p, (.48, .44, z), (-.48, 1.24, z), .035, 'primary')
+    for z in (.62, .98):
+        block(p, .60, .95, z, .06, 1.70, .06, 'primary', cap_start=False)
+    for y in (.30, .70, 1.10, 1.50):
+        block(p, .60, y, .80, .05, .05, .40, 'primary', cap_start=False, cap_end=False)
+    for z in (-.30, -.08):
+        block(p, .74, .10, z, .14, .20, .26, 'secondary', cap_start=False)
+    strut(p, (-.20, 1.71, -1.0), (-.20, 1.62, -1.0), .015, 'metal')
+    p.lathe([(.06, 1.36), (.08, 1.42), (.06, 1.56)], 5, 'eye', center=(-.20, 0, -.98), cap_start=True)
+    p.lathe([(.07, 1.56), (.02, 1.62)], 5, 'metal', center=(-.20, 0, -.98), cap_end=True)
+
+
 # ---- Registration ------------------------------------------------------------------------
 
 ENVIRONMENT_PROPS = []

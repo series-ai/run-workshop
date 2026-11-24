@@ -26,7 +26,7 @@ from props_environment_monsters import drum, section, turn
 from props_environment_monsters_vaults import hang
 from props_monsters_quarry import block, rock, strut
 from props_environment_monsters_statuary import bone_pile, guardian_statue, shackle_wall, skull, skull_heap
-from props_environment_monsters_statuary import tapestry
+from props_environment_monsters_statuary import recess_web, tapestry, wide_web
 
 
 # ---- Shared parts ------------------------------------------------------------------------
@@ -346,30 +346,6 @@ def rock_column(p, seed=2251):
 
 
 # ---- Wall dressing -----------------------------------------------------------------------
-
-def thread(p, a, b, r=.007):
-    p.prism(a, b, r, r, 3, 'accent', up=Z, cap_start=False, cap_end=False)
-
-
-def web(p, spokes=7, rings=3, w=1.7, h=1.5):
-    # A spider web in a wall corner or across a recess: spokes from a hub and sagging rings. Its
-    # back is at Z = 0 and its lowest point is the lowest spoke end.
-    hub = V(0, h*.62, .06)
-    ends = []
-    for i in range(spokes):
-        a = math.pi*(i/(spokes-1))*1.25-math.pi*.125
-        ends.append(V(math.cos(a)*w/2, hub.y-math.sin(a)*h*.62+(h*.38 if i in (0, spokes-1) else 0), .04+.02*(i % 2)))
-    ends = [V(e.x, max(e.y, 0), e.z) for e in ends]
-    for e in ends:
-        thread(p, tuple(hub), tuple(e), .008)
-    for k in range(1, rings+1):
-        t = k/(rings+1)
-        pts = [hub.lerp(e, t)-V(0, .03*t, 0) for e in ends]
-        for a, b in zip(pts, pts[1:]):
-            thread(p, tuple(a), tuple(b))
-    p.lathe([(.035, hub.y-.05), (.05, hub.y), (.03, hub.y+.05)], 5, 'secondary', center=(hub.x+.10, 0, .08),
-            cap_start=True, cap_end=True)
-
 
 def frieze_panel(p):
     # A carved frieze: a framed band with a procession of four robed figures with spears between
@@ -705,8 +681,8 @@ register('dress_rock_column', 'Broken Rock Column', rock_column, 2251)
 register('dress_shackle_wall', 'Shackle Wall and Remains', shackle_wall)
 register('dress_tapestry_torn', 'Torn Crypt Tapestry', tapestry, 'accent')
 register('dress_tapestry_ember', 'Torn Forge Tapestry', tapestry, 'eye')
-register('dress_cobweb', 'Recess Cobweb', web)
-register('dress_cobweb_wide', 'Wide Corner Cobweb', web, 9, 4, 2.6, 2.0)
+register('dress_cobweb', 'Recess Cobweb', recess_web)
+register('dress_cobweb_wide', 'Wide Corner Cobweb', wide_web)
 register('dress_hanging_chains', 'Hanging Hook Chains', hanging_chains)
 register('dress_ember_brazier', 'Iron Tripod Brazier', ember_brazier)
 register('dress_standing_torch', 'Iron Standing Torch', standing_torch)

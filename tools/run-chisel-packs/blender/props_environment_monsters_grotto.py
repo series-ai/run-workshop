@@ -34,7 +34,7 @@ from props_environment_monsters_chasm import axle
 from props_environment_monsters_halls import stake
 from props_environment_monsters_vaults import coin, gem, hang
 from props_monsters_quarry import block, rock, spike, strut
-from props_environment_monsters_statuary import war_banner
+from props_environment_monsters_statuary import bunk, war_banner
 
 
 # ---- Cavern domes ------------------------------------------------------------------------
@@ -356,31 +356,6 @@ def roof_ridge(p):
 
 
 # ---- Furnishings ---------------------------------------------------------------------------
-
-def bunk(p):
-    # A two-tier timber bunk 2.1 m long on Z. The berths are at 0.42 m and 1.38 m.
-    for x in (-.50, .50):
-        for z in (-1.0, 1.0):
-            block(p, x, .90, z, .10, 1.80, .10, 'primary')
-    for y in (.36, 1.32):
-        for x in (-.50, .50):
-            block(p, x, y, 0, .08, .12, 2.10, 'primary')
-        block(p, 0, y+.02, 0, .92, .05, 1.96, 'secondary')
-        # A straw mattress, a rolled pillow and a fur blanket.
-        block(p, 0, y+.10, 0, .86, .12, 1.90, 'accent', bevel=.03)
-        block(p, 0, y+.20, -.78, .62, .10, .26, 'accent', bevel=.03, ao=.06)
-        block(p, .02, y+.18, .30, .90, .06, 1.10, 'hair', ao=-.02)
-    block(p, 0, 1.78, -1.0, 1.10, .14, .10, 'primary')
-    block(p, 0, 1.78, 1.0, 1.10, .14, .10, 'primary')
-    # A ladder on the open side and a boot pair on the floor.
-    for z in (.62, .98):
-        block(p, .58, .95, z, .05, 1.70, .05, 'primary')
-    for y in (.30, .70, 1.10, 1.50):
-        block(p, .58, y, .80, .05, .04, .40, 'primary')
-    for z in (-.30, -.08):
-        block(p, .72, .10, z, .14, .20, .26, 'secondary')
-    block(p, -.20, .52, -1.04, .40, .30, .03, 'metal')
-
 
 def cot(p):
     # A single fur-draped cot with a footlocker, 2.0 m long on Z.

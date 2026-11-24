@@ -28,6 +28,7 @@ from props_environment_monsters_finish import strata
 from props_monsters_quarry import block, rock, spike, strut
 from props_environment_monsters_statuary import vault_guardian as guardian
 from props_environment_monsters_statuary import gear_train
+from props_environment_monsters_statuary import vault_web as web
 
 WALL_REGIONS = ['secondary', 'secondary', 'primary', 'skin', 'hair', 'skin', 'primary', 'skin', 'skin']
 
@@ -247,27 +248,6 @@ def chains(p):
         strut(p, (cx, y+.02, cz), (cx+.10, y-.18, cz), .028, 'metal')
         strut(p, (cx+.10, y-.18, cz), (cx-.02, y-.26, cz), .028, 'metal')
     # The last hook sets Y = 0.
-
-
-def web(p):
-    # A web stretched across a corner. It stands in the XY plane, 2.6 m wide.
-    cx, cy = 0, 1.40
-    rng = random.Random(171)
-    spokes = 9
-    rim = []
-    for i in range(spokes):
-        a = i*math.tau/spokes + .2
-        r = rng.uniform(1.10, 1.40)
-        rim.append((math.cos(a), math.sin(a), r))
-    for dx, dy, r in rim:
-        strut(p, (cx, cy, 0), (cx+dx*r, cy+dy*r, 0), .016, 'accent')
-    for ring in (.30, .58, .86):
-        for (dx0, dy0, _), (dx1, dy1, _) in zip(rim, rim[1:]+rim[:1]):
-            sag = ring*.92
-            strut(p, (cx+dx0*ring, cy+dy0*ring, 0), (cx+dx1*sag, cy+dy1*sag, 0), .012, 'accent')
-    p.lathe([(.04, 0), (.13, .08), (.12, .26), (.03, .36)], 6, 'accent', center=(.42, cy-.80, .04),
-            cap_start=True, cap_end=True)
-    strut(p, (.42, cy-.44, .04), (.40, cy-.12, 0), .008, 'accent')
 
 
 # ---- Runes, doors and floors ------------------------------------------------------
