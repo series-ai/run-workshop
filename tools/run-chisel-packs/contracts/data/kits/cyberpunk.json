@@ -76,7 +76,19 @@
         {"id": "prop_cyber_apartment", "position": [4.65, 0, -4.15], "rotationY": -1.57079633},
         {"id": "prop_fish_display", "position": [4.6, 0, 0.3], "rotationY": -1.57079633},
         {"id": "prop_menu_easel", "position": [-2.6, 0, 1.1]},
-        {"id": "prop_herb_trough", "position": [-4.8, 0, -2.8], "rotationY": 1.57079633}
+        {"id": "prop_herb_trough", "position": [-4.8, 0, -2.8], "rotationY": 1.57079633},
+        {"id": "prop_cyberpunk_env_struct_block_mid", "position": [0.0, 0, -11.503]},
+        {"id": "prop_cyberpunk_env_struct_block_low", "position": [-11.301, 0, 0.0], "rotationY": 1.570796},
+        {"id": "prop_cyberpunk_env_struct_shop_row", "position": [0.0, 0, 11.301], "rotationY": 3.141593},
+        {"id": "prop_cyberpunk_env_struct_shop_row", "position": [11.301, 0, 0.0], "rotationY": -1.570796},
+        {"id": "prop_neon_vending_booth", "position": [-3.8, 0.0, -3.0], "rotationY": -1.570796},
+        {"id": "prop_arcade_cabinet", "position": [-3.8, 0.0, -1.95], "rotationY": -1.570796},
+        {"id": "prop_cyberpunk_env_trash_pile", "position": [-4.02, 0.0, -0.45], "rotationY": -1.570796},
+        {"id": "prop_cyber_crate", "position": [-3.7, 0.4, -3.95], "rotationY": -1.570796},
+        {"id": "prop_neon_vending_booth", "position": [1.0, 0.0, -4.8], "rotationY": 3.141593},
+        {"id": "prop_arcade_cabinet", "position": [-0.05, 0.0, -4.8], "rotationY": 3.141593},
+        {"id": "prop_cyberpunk_env_trash_pile", "position": [-1.55, 0.0, -5.02], "rotationY": 3.141593},
+        {"id": "prop_cyber_crate", "position": [1.95, 0.4, -4.7], "rotationY": 3.141593}
       ],
       "route": [
         [-1, 0, 5.6],
@@ -193,7 +205,10 @@
         {"id": "prop_service_meter", "position": [3.4, 0, -2.5]},
         {"id": "prop_delivery_handcart", "position": [-3.9, 0, -0.9]},
         {"id": "prop_channel_pavement", "position": [1, -0.128, 6]},
-        {"id": "prop_channel_pavement", "position": [3, -0.128, 6]}
+        {"id": "prop_channel_pavement", "position": [3, -0.128, 6]},
+        {"id": "prop_cyberpunk_env_struct_block_mid", "position": [0.0, 0, -12.503]},
+        {"id": "prop_cyberpunk_env_struct_block_low", "position": [-11.301, 0, 0.0], "rotationY": 1.570796},
+        {"id": "prop_cyberpunk_env_struct_shop_row", "position": [11.301, 0, 0.0], "rotationY": -1.570796}
       ],
       "route": [
         [-1.3, 0, 4.35],

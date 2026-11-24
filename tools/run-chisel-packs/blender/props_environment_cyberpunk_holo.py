@@ -3,8 +3,8 @@
 The build moves each piece so that its bounding box is centred on X and Z and its lowest
 point is at Y = 0. A placement position is the footprint centre.
 
-Holograms. Each hologram is an open lattice of thin lit lines (hoops, spines and scanlines),
-so the scene shows through it. The shader is opaque, so a closed hull would read as solid.
+Holograms. Each hologram is a sculpted faceted volume of light with glowing trim. Alternate scan
+bands use a darker glow tone, so the body reads as projected light and not as a painted solid.
 - The holo dragon coils 9.6 m up around a 2.4 m projector plinth. Put it in an open plaza.
 - The holo tree stands on a 1.6 m planter. Its canopy is 2.2 to 4.6 m above the base.
 - The holo sail mast is 5.0 m tall. The sail leans out 3.4 m to +X over a street.
@@ -24,6 +24,7 @@ depth / 2. The wall liner is 4.0 x 2.6 m and 0.14 m deep. The duct panel is 2.0 
 
 from math import atan2, cos, pi, sin
 
+import polykit as pk
 from polykit import V, X, Y, Z
 from props_cyber_district import box, rod, spindle
 from props_environment_cyberpunk import quad
@@ -131,6 +132,8 @@ def octagon(cx, cy, rx, ry):
 
 
 # ---- Holograms -------------------------------------------------------------------------------
+# Round 10: the holograms are sculpted faceted volumes with glowing trim. Alternate bands use the
+# darker glow region, so the bodies read as scanned light, not as plastic.
 
 def hoop(p, center, normal, radius, sides, role, thickness=.03, squash=1.0):
     """An open ring of light: a thin closed tube around `center` in the plane normal to `normal`."""
@@ -142,49 +145,92 @@ def hoop(p, center, normal, radius, sides, role, thickness=.03, squash=1.0):
     p.tube(pts + [pts[0]], [thickness] * (sides + 1), 3, role, up=n)
 
 
+def spike(p, base, tip, radius, role, sides=3, ao=0.0):
+    """A pointed faceted spike from `base` to `tip`."""
+    base, tip = V(*base), V(*tip)
+    right, up, _ = pk.frame_from(tip - base, Y if abs((tip - base).normalized().y) < .9 else Z)
+    p.loft([pk.ring(base, right, up, radius, radius, sides)], role, tip_end=tip, cap_start=True, ao=ao)
+
+
+def crystal(p, center, radius, glow='eye', shade='hair', phase=0.0, sides=5, stretch=1.0):
+    """A rounded faceted gem: a dark lower band, a lit crown, and points at both ends."""
+    c = V(*center)
+    r = radius
+    rings = [pk.ring(c + Y * (-.32 * r), X, Z, r * .78, r * .78, sides, phase=phase),
+             pk.ring(c + Y * (.12 * r * stretch), X, Z, r, r, sides, phase=phase + pi / sides),
+             pk.ring(c + Y * (.52 * r * stretch), X, Z, r * .66, r * .66, sides, phase=phase)]
+    p.loft(rings, glow, band_regions=[shade, glow], tip_start=c - Y * (.80 * r), tip_end=c + Y * (.88 * r * stretch))
+
+
+def crystal_canopy(p, clusters, glow='eye', shade='hair'):
+    """Clusters of faceted gems. Each cluster is (center, radius, count)."""
+    for k, (center, radius, count) in enumerate(clusters):
+        cx, cy, cz = center
+        for i in range(count):
+            a = k * 1.7 + i * 2 * pi / max(1, count)
+            off = 0 if i == 0 else radius * .62
+            r = radius * (1.0 if i == 0 else .62)
+            crystal(p, (cx + off * cos(a), cy + (0 if i == 0 else -.22 * radius), cz + off * sin(a)), r,
+                    glow if (i + k) % 3 else shade, shade if (i + k) % 3 else glow, phase=a)
+
+
 @asset('holo_dragon', 'Holo Dragon Landmark')
 def holo_dragon(p):
-    # A projector plinth with a lit emitter ring and a beam that feeds the hologram.
-    spindle(p, 0, 0, [(1.20, 0), (1.20, .36), (1.02, .46), (.86, .62), (.50, .70)], 'secondary', 8)
-    spindle(p, 0, 0, [(1.21, .20), (1.21, .28)], 'eye', 8)
-    p.prism(V(0, .70, 0), V(0, 2.40, 0), .16, .05, 4, 'hair', up=Z)
-    # The body is an open lattice: hoops of light around the coil, joined by two spine lines.
-    # The background shows through, so the dragon reads as a projection, not a solid model.
+    # A projector plinth with a lit emitter ring and a short beam that feeds the hologram.
+    spindle(p, 0, 0, [(1.20, 0), (1.20, .36), (.96, .52), (.50, .70)], 'secondary', 6)
+    spindle(p, 0, 0, [(1.21, .20), (1.21, .28)], 'eye', 6)
+    p.prism(V(0, .70, 0), V(0, 1.30, 0), .34, .10, 5, 'hair', up=Z)
+    # The body is a sculpted faceted tube that coils up and thins to the tail.
+    count = 14
     path, radii = [], []
-    count = 12
     for i in range(count):
         t = i / (count - 1)
-        a = -.55 + t * 8.4
-        r = .15 + 1.75 * min(1.0, t * 3.0) - .35 * t
-        path.append(V(r * cos(a), 1.0 + t * 7.0 + .25 * sin(i * 1.7), r * sin(a)))
-        radii.append(.10 + .48 * sin(pi * min(1.0, .15 + t * 1.1)) if t < .85 else .40)
-    for i in (1, 3, 4, 6, 7, 9, 10, 11):
-        tangent = path[min(i + 1, count - 1)] - path[i - 1]
-        hoop(p, path[i], tangent, radii[i], 5, 'eye' if i % 3 else 'skin', thickness=.055)
-    for offset, role in ((V(0, 1, 0), 'eye'), (V(0, -1, 0), 'accent')):
-        spine = [q + offset * (r * .95) for q, r in zip(path, radii)]
-        p.tube(spine, [.05] * count, 3, role, up=Z)
-    # The head: an open wire muzzle, lit eyes, swept horns and whiskers.
-    neck_top = path[-1] + V(.10, .95, .70)
-    p.tube([path[-1], neck_top], [.04, .04], 3, 'eye', up=Z)
-    hoop(p, neck_top, V(0, .3, 1), .34, 5, 'eye', thickness=.035)
-    head = neck_top + V(0, .12, .55)
-    hoop(p, head + V(0, 0, .45), V(0, 0, 1), .20, 4, 'eye', thickness=.03)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            p.tube([neck_top + V(sx * .24, sy * .20, 0), head + V(sx * .14, sy * .14, .45)], [.03, .03], 3, 'eye',
-                   up=Y)
-    box(p, head + V(0, -.20, .25), (.36, .06, .62), 'accent', taper=(.6, .4), up=Z, right=X)
-    for side in (-1, 1):
-        rod(p, head + V(side * .16, .18, -.10), head + V(side * .55, .95, -.75), .05, 'hair', 3)
-        box(p, head + V(side * .20, .12, .10), (.09, .08, .14), 'skin')
-    # Two clawed forelegs reach out as single strokes of light.
-    for i, reach in ((4, 1.0), (8, .8)):
+        a = -.6 + t * 7.4
+        r = .40 + 1.65 * min(1.0, t * 2.4) - .45 * t
+        path.append(V(r * cos(a), 1.05 + t * 6.9 + .30 * sin(i * 1.3), r * sin(a)))
+        radii.append(.07 + .50 * sin(pi * min(1.0, .06 + t * .80)) + (.06 if t > .9 else 0))
+    bands = ['eye' if i % 3 else 'hair' for i in range(count - 1)]
+    p.tube(path, [(r, r * .82) for r in radii], 6, 'eye', up=Y, band_regions=bands, cap_end=True,
+           tip_start=path[0] - (path[1] - path[0]).normalized() * .35)
+    # Dorsal spines of magenta light run along the back.
+    for i in range(2, count - 1):
+        tangent = (path[i + 1] - path[i - 1]).normalized()
+        up = (Y - tangent * Y.dot(tangent)).normalized()
+        base = path[i] + up * radii[i] * .78
+        spike(p, base, base + up * (.22 + radii[i] * .9) - tangent * .18, .07 + radii[i] * .15, 'skin')
+    # The head: a faceted skull and snout, an open jaw, horns, a mane and long whiskers.
+    neck, prev = path[-1], path[-2]
+    tangent = (neck - prev).normalized()
+    out = V(neck.x, 0, neck.z).normalized()
+    fwd = (tangent * .4 + out * 1.0 + V(0, -.15, 0)).normalized()
+    side = Y.cross(fwd).normalized()
+    up = fwd.cross(side).normalized()
+    rings = []
+    for d, w, h in ((0, .36, .32), (.40, .48, .40), (.82, .34, .26), (1.20, .22, .17)):
+        c = neck + fwd * d
+        rings.append([c + side * (w * cos(2 * pi * k / 6)) + up * (h * sin(2 * pi * k / 6)) for k in range(6)])
+    p.loft(rings, 'eye', band_regions=['eye', 'hair', 'eye'], cap_start=True, tip_end=neck + fwd * 1.38 + up * .02)
+    jaw = neck + fwd * .30 - up * .26
+    p.loft([[jaw + side * (.20 * cos(2 * pi * k / 4)) + up * (.06 * sin(2 * pi * k / 4)) for k in range(4)]], 'accent',
+           tip_end=jaw + fwd * .70 - up * .14, cap_start=True)
+    for s in (-1, 1):
+        spike(p, neck + fwd * .30 + side * (s * .18) + up * .22, neck - fwd * .55 + side * (s * .40) + up * .80, .07,
+              'skin')
+        p.tube([neck + fwd * .86 + side * (s * .12), neck + fwd * 1.15 + side * (s * .55) - up * .10,
+                neck + fwd * 1.10 + side * (s * .95) - up * .45, neck + fwd * .90 + side * (s * 1.15) - up * .85],
+               [.035, .03, .022, .012], 3, 'skin', up=up)
+        box(p, neck + fwd * .52 + side * (s * .24) + up * .14, (.10, .06, .10), 'accent', right=fwd, up=up)
+    for k in range(3):
+        spike(p, neck + up * .20 - fwd * (.05 + k * .14), neck + up * (.55 - k * .08) - fwd * (.40 + k * .22), .08, 'skin')
+    # Four clawed legs reach out from the coil.
+    for i in (3, 5, 9, 11):
         q = path[i]
-        out = V(q.x, 0, q.z).normalized()
-        knee = q + out * (.70 * reach) + V(0, -.30, 0)
-        foot = knee + out * .30 + V(0, -.40, 0)
-        p.tube([q, knee, foot], [.04, .035, .03], 3, 'eye', up=Y)
+        o = V(q.x, 0, q.z).normalized()
+        knee = q + o * (radii[i] + .45) + V(0, -.25, 0)
+        foot = knee + o * .35 + V(0, -.42, 0)
+        p.tube([q, knee, foot], [radii[i] * .45, .08, .05], 4, 'eye', up=Y, band_regions=['eye', 'hair'])
+        for c in (-1, 0, 1):
+            spike(p, foot, foot + o * .22 + Y.cross(o) * (c * .12) + V(0, -.10, 0), .035, 'skin')
 
 
 @asset('holo_tree', 'Holo Blossom Tree')
@@ -192,22 +238,18 @@ def holo_tree(p):
     # A planter with a lit projector rim.
     spindle(p, 0, 0, [(.80, 0), (.80, .50), (.70, .58), (.62, .58)], 'secondary', 8)
     spindle(p, 0, 0, [(.81, .38), (.81, .44)], 'eye', 8)
-    # A forked trunk of light.
-    trunk = [V(0, .58, 0), V(.08, 1.40, .02), V(-.05, 2.20, -.04)]
-    p.tube(trunk, [.07, .06, .05], 3, 'accent', up=Z)
-    for end in (V(.95, 3.10, .30), V(-.85, 3.00, -.35), V(.10, 3.50, -.70), V(-.20, 3.30, .80)):
-        p.tube([trunk[-1], (trunk[-1] + end) * .5 + V(0, .15, 0), end], [.045, .035, .025], 3, 'accent', up=Z)
-    # The canopy is a scanline globe: stacked rings of light with gaps, crossed by three meridians.
-    cy, rx = 3.35, 1.35
-    for k, (dy, role) in enumerate(((-.85, 'hair'), (-.45, 'eye'), (0, 'eye'), (.45, 'hair'), (.82, 'eye'))):
-        r = rx * (1 - (dy / 1.05) ** 2) ** .5
-        hoop(p, V(0, cy + dy, 0), Y, r, 8, role, thickness=.05)
-    for k in range(3):
-        a = k * pi / 3
-        hoop(p, V(0, cy, 0), V(cos(a), 0, sin(a)), 1.05, 8, 'eye' if k else 'hair', thickness=.045, squash=rx / 1.05)
+    # A forked faceted trunk of violet light.
+    trunk = [V(0, .58, 0), V(.10, 1.40, .02), V(-.06, 2.25, -.04)]
+    p.tube(trunk, [.13, .10, .08], 5, 'hair', up=Z, band_regions=['hair', 'accent'])
+    ends = (V(.95, 3.00, .30), V(-.85, 2.95, -.35), V(.10, 3.55, -.65), V(-.25, 3.30, .80), V(.70, 3.45, -.20))
+    for end in ends:
+        p.tube([trunk[-1], (trunk[-1] + end) * .5 + V(0, .12, 0), end], [.06, .045, .03], 4, 'hair', up=Z)
+    # The canopy is several clusters of faceted crystal blossoms.
+    crystal_canopy(p, [((e.x, e.y + .18, e.z), .44 if k < 2 else .38, 3 if k < 2 else 2) for k, e in enumerate(ends)]
+                   + [((0, 3.95, .05), .40, 1)], glow='eye', shade='accent')
     # Falling petals of light.
-    for (x, y, z) in ((1.30, 1.70, .40), (-1.10, 1.30, -.50), (.40, .95, 1.05), (-.60, 2.05, .90)):
-        box(p, (x, y, z), (.12, .12, .02), 'eye', right=V(cos(x * 3), 0, sin(x * 3)))
+    for (x, y, z) in ((1.25, 1.70, .40), (-1.05, 1.30, -.50), (.40, .95, 1.0)):
+        crystal(p, (x, y, z), .08, 'eye', 'accent', sides=3)
 
 
 @asset('holo_sail', 'Angled Holo Sail')
@@ -215,20 +257,26 @@ def holo_sail(p):
     box(p, (0, .08, 0), (.70, .16, .70), 'secondary', corner=.12)
     p.prism(V(0, .16, 0), V(0, 5.10, 0), .11, .08, 6, 'metal', up=Z)
     box(p, (0, 5.15, 0), (.26, .14, .26), 'secondary')
-    # Two sails lean out over the street. Each is an outline of light filled with scanlines,
-    # so the street and the sky show between the lines.
+    # Two filled sails of light lean out over the street. Scan bands alternate two glow tones.
+    # Dark anchor brackets hold each corner, and a pale trim of light runs round each edge.
     sails = (
-        ([V(.10, 4.90, 0), V(3.40, 3.60, .90), V(2.60, 3.30, -1.40)], 'eye', 6),
-        ([V(.10, 4.10, .20), V(2.10, 2.90, 1.40), V(1.60, 2.60, -.30)], 'accent', 4),
+        ([V(.10, 4.90, 0), V(3.40, 3.60, .90), V(2.60, 3.30, -1.40)], 'eye', 'hair'),
+        ([V(.10, 4.10, .20), V(2.10, 2.90, 1.40), V(1.60, 2.60, -.30)], 'accent', 'hair'),
     )
-    for outline, role, lines in sails:
+    for outline, role, band in sails:
         a, b, c = outline
+        n = (b - a).cross(c - a).normalized()
+        strips = 5
+        for k in range(strips):
+            t0, t1 = k / strips, (k + 1) / strips
+            pts = [a.lerp(b, t0), a.lerp(b, t1), a.lerp(c, t1), a.lerp(c, t0)] if k else [a, a.lerp(b, t1), a.lerp(c, t1)]
+            for s in (-1, 1):
+                p.face([p.vert(q + n * (s * .006)) for q in pts], role if k % 2 == 0 else band, ao=.15,
+                       toward=n * s)
         for q0, q1 in ((a, b), (b, c), (c, a)):
-            p.prism(q0, q1, .035, .035, 3, role, up=Y)
-        for k in range(1, lines):
-            t = k / lines
-            p.prism(a.lerp(b, t), a.lerp(c, t), .022, .022, 3, role, up=Y)
-        for q in outline[1:]:
+            p.prism(q0, q1, .035, .035, 4, 'skin', up=Y)
+        for q in (b, c):
+            box(p, q, (.20, .20, .20), 'secondary')
             rod(p, V(0, 5.05, 0), q, .012, 'metal', 3)
     p.prism(V(.10, 1.80, 0), V(.10, 2.60, 0), .14, .14, 6, 'hair', up=Z)
 

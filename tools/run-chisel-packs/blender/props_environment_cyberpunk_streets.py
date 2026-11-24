@@ -29,6 +29,7 @@ from mathutils import Matrix
 from polykit import V, X, Y, Z
 from props_cyber_district import box, rod, spindle
 from props_environment_cyberpunk import quad, window_grid
+from props_environment_cyberpunk_holo import crystal_canopy
 
 
 ENVIRONMENT_PROPS = []
@@ -132,7 +133,16 @@ def overpass(p):
     for x in (-3.55, 3.55):
         box(p, (x, (SOFFIT - .40) / 2, -3.55), (.56, SOFFIT - .40, .56), 'primary', corner=.10)
         box(p, (x, .10, -3.55), (.80, .20, .80), 'secondary', corner=.12)
+        box(p, (x, .34, -3.55), (.64, .18, .64), 'accent', corner=.11)
+        for s in (-1, 1):
+            quad(p, (x, 1.20, -3.55 + s * .281), (s, 0, 0), Y, .30, 1.10, 'hair', ao=-.1)
+            quad(p, (x, 1.62, -3.55 + s * .284), (s, 0, 0), Y, .18, .05, 'eye', ao=.2)
+        box(p, (x, SOFFIT - .60, -3.55), (.70, .16, .70), 'secondary', corner=.12)
     box(p, (0, SOFFIT - .22, -3.55), (8, .44, .66), 'primary')
+    # Cross girders and a cable tray ribbed under the deck.
+    for z in (-1.6, .6, 2.8):
+        box(p, (0, SOFFIT - .20, z), (6.4, .16, .20), 'secondary')
+    box(p, (2.9, SOFFIT - .28, .2), (.40, .10, 7.2), 'metal')
     # Soffit lights wash the road below.
     for x in (-1.9, 1.9):
         quad(p, (x, SOFFIT - .121, .2), X, Z, .24, 6.4, 'eye', ao=.25)
@@ -187,6 +197,23 @@ def ramp(p):
         a, b = on_ramp(x, 0), on_ramp(x, 1)
         w = X * .04
         p.face([p.vert(a - w), p.vert(a + w), p.vert(b + w), p.vert(b - w)], 'accent', ao=.1, toward=normal)
+    # Expansion joints cross the deck. Recessed panels sit between the pier ribs on the outside.
+    for t in (.17, .34, .51, .68, .85):
+        a, b = on_ramp(-3.70, t, .007), on_ramp(3.70, t, .007)
+        d = slope * .06
+        p.face([p.vert(a - d), p.vert(b - d), p.vert(b + d), p.vert(a + d)], 'metal', ao=-.05, toward=normal)
+    for side in (-1, 1):
+        for z0, z1 in ((-5.6, -3.8), (-3.2, -.3), (.3, 3.2)):
+            t0, t1 = (half - z0) / (2 * half), (half - z1) / (2 * half)
+            ids = [p.vert(V(side * 4.002, .25, z0)), p.vert(V(side * 4.002, .25, z1)),
+                   p.vert(V(side * 4.002, max(.30, top * t1 - .25), z1)), p.vert(V(side * 4.002, top * t0 - .25, z0))]
+            p.face(ids, 'hair', ao=-.1, toward=V(side, 0, 0))
+        # Hazard chevrons on the inner parapet face at the foot of the ramp.
+        for k in range(4):
+            z = half - .4 - k * .55
+            ids = [p.vert(V(side * 3.699, .20, z)), p.vert(V(side * 3.699, .20, z - .25)),
+                   p.vert(V(side * 3.699, .80, z - .55)), p.vert(V(side * 3.699, .80, z - .30))]
+            p.face(ids, 'accent', ao=.1, toward=V(-side, 0, 0))
     for t in (.25, .55, .85):
         for x in (-2.85, 2.85):
             tip, l, r = on_ramp(x, t + .05, .008), on_ramp(x - .45, t, .008), on_ramp(x + .45, t, .008)
@@ -290,8 +317,17 @@ def cantilever_mega(p):
         for k in range(3):
             z = 3.2 - k * 2.1
             quad(p, (x, .012, z), X, -Z, .10, 1.0, 'hair' if x < 0 else 'accent', ao=.15)
-    quad(p, (0, 1.55, 4 - TD + .002), X, Y, 1.40, .50, 'eye', ao=.2)
-    quad(p, (.45, 1.55, 4 - TD + .004), X, Y, .30, .26, 'secondary')
+    # The tunnel end turns: a dark end wall with lit chevrons and a lane signal reads as a bend.
+    quad(p, (0, TH / 2, 4 - TD + .003), X, Y, 2 * T - .2, TH - .1, 'secondary', ao=-.15)
+    for k in range(4):
+        x = -1.9 + k * .7
+        ids = [p.vert(V(x, 1.05, 4 - TD + .006)), p.vert(V(x + .22, 1.05, 4 - TD + .006)),
+               p.vert(V(x + .52, 1.40, 4 - TD + .006)), p.vert(V(x + .30, 1.40, 4 - TD + .006))]
+        p.face(ids, 'eye', ao=.25, toward=Z)
+        ids = [p.vert(V(x + .30, 1.40, 4 - TD + .006)), p.vert(V(x + .52, 1.40, 4 - TD + .006)),
+               p.vert(V(x + .22, 1.75, 4 - TD + .006)), p.vert(V(x, 1.75, 4 - TD + .006))]
+        p.face(ids, 'eye', ao=.25, toward=Z)
+    quad(p, (2.3, 2.15, 4 - TD + .006), X, Y, .70, .22, 'accent', ao=.2)
     # A chamfered portal frame with hazard chevrons rings the mouth.
     box(p, (0, TH + .22, 4.10), (2 * T + .80, .44, .20), 'secondary')
     for side in (-1, 1):
@@ -621,17 +657,19 @@ def clinic_scanner(p):
     box(p, (0, .74, .82), (.46, .08, .26), 'skin')
     cy, cz = 1.08, -.40
     box(p, (0, .10, cz), (2.10, .20, .70), 'secondary')
-    for x in (-.64, .64):
-        box(p, (x, .32, cz), (.30, .30, .40), 'primary')
+    for x in (-.50, .50):
+        box(p, (x, .36, cz), (.28, .32, .38), 'primary', corner=.04)
     with p.placed(Matrix.Translation(V(0, cy, cz)) @ Matrix.Rotation(pi / 2, 4, 'X')):
         p.lathe([(.62, -.18), (.80, -.18), (.83, 0), (.80, .18), (.62, .18), (.62, -.18)], 12, 'primary')
     ring = [V(.71 * cos(2 * pi * i / 12), cy + .71 * sin(2 * pi * i / 12), cz + .19) for i in range(13)]
     p.tube(ring, [.035] * 13, 3, 'eye', up=Z, ao=.25)
     box(p, (0, cy + .72, cz + .18), (.36, .12, .04), 'accent', ao=.2)
-    # The control pedestal and a monitor on a jointed arm.
-    box(p, (1.10, .50, .55), (.40, 1.0, .40), 'primary')
-    box(p, (1.10, 1.02, .55), (.44, .04, .44), 'metal')
-    box(p, (1.10, 1.14, .49), (.34, .20, .03), 'eye', up=V(0, 1, .5).normalized(), ao=.2)
+    # The control pedestal with a framed angled terminal on a stand neck (zero desk clipping) and a monitor arm.
+    box(p, (1.02, .48, .52), (.38, .96, .38), 'primary', corner=.04)
+    box(p, (1.02, .98, .52), (.42, .04, .42), 'metal')
+    box(p, (1.02, 1.05, .44), (.08, .10, .08), 'metal')
+    box(p, (1.02, 1.20, .44), (.36, .24, .05), 'secondary', right=V(.86, 0, -.51).normalized())
+    box(p, (1.035, 1.20, .465), (.30, .18, .02), 'eye', right=V(.86, 0, -.51).normalized(), ao=.2)
     rod(p, (-1.0, 0, -.60), (-1.0, 1.90, -.60), .04, 'metal', 4)
     rod(p, (-1.0, 1.90, -.60), (-.55, 1.80, -.35), .03, 'metal', 4)
     box(p, (-.50, 1.70, -.30), (.56, .36, .05), 'primary', right=V(1, 0, -1).normalized())
@@ -661,15 +699,22 @@ def clutter(p):
 # ---- Ground light decals -----------------------------------------------------------------
 
 def light_pool(p, rx, rz):
-    """A low, irregular pool of light that fades out from an off-centre core.
+    """Wet-floor reflections of a sign: tapered streaks that run out from the -Z edge.
 
-    The tiers step up in value only a little (hair, then accent, then skin), and the
-    stage floor halo of the light map carries the glow. No tier is a regular ring.
+    The streaks are long in Z, so the light reads as a directional bounce from the sign above the
+    -Z edge, not as a round spot. The value steps up a little toward the core (hair, accent, skin).
     """
-    tiers = ((1.0, .002, 'hair', .0, .0, .30, 0.0), (.70, .004, 'accent', .14, -.10, .34, 1.7),
-             (.42, .006, 'skin', .22, -.16, .40, 3.1))
-    for scale, y, role, dx, dz, wobble, seed in tiers:
-        flat(p, ellipse(rx * dx, rz * dz, rx * scale, rz * scale * .86, y, 14, seed=seed, wobble=wobble * .5), role)
+    streaks = ((-.62, .30, 1.00, 'hair'), (-.22, .22, .92, 'accent'), (.14, .26, 1.00, 'hair'),
+               (.48, .18, .80, 'accent'), (-.40, .10, .70, 'skin'), (.02, .12, .78, 'skin'), (.30, .08, .60, 'skin'))
+    for k, (u, w, length, role) in enumerate(streaks):
+        x0 = rx * u
+        top = -rz + 2 * rz * length
+        y = .002 + .002 * (k % 3)
+        pts = [(x0 - rx * w / 2, y, -rz), (x0 + rx * w / 2, y, -rz), (x0 + rx * w * .18, y, top),
+               (x0 - rx * w * .18, y, top)]
+        flat(p, pts, role)
+    # A thin lit edge under the sign line.
+    flat(p, [(-rx * .80, .008, -rz), (rx * .70, .008, -rz), (rx * .66, .008, -rz + .10), (-rx * .76, .008, -rz + .10)], 'skin')
 
 
 @asset('glow_pool_magenta', 'Magenta Neon Light Pool')
@@ -707,17 +752,17 @@ def puddle_neon(p):
 # ---- Planting ------------------------------------------------------------------------------
 
 def bio_tree(p, x, z, base_y, height):
-    """A twisted trunk with faceted canopy pads and glowing seed pods."""
+    """A twisted faceted trunk that carries clusters of faceted crystal blossoms and glowing seed pods."""
     s = height / 3.0
-    p.tube([V(x, base_y, z), V(x + .18 * s, base_y + 1.1 * s, z - .05 * s),
-            V(x - .12 * s, base_y + 2.0 * s, z + .10 * s), V(x + .05 * s, base_y + 2.6 * s, z)],
-           [.14 * s, .10 * s, .08 * s, .05 * s], 5, 'metal', up=Z)
-    for dx, dy, dz, r in ((0.05, 2.75, 0, .95), (.55, 2.20, .25, .62), (-.55, 2.05, -.20, .58), (-.15, 2.35, .55, .48)):
-        cx, cy, cz = x + dx * s, base_y + dy * s, z + dz * s
-        spindle(p, cx, cz, [(r * .35 * s, cy - .30 * s), (r * s, cy - .05 * s), (r * .75 * s, cy + .25 * s),
-                            (.05, cy + .42 * s)], 'accent', 6)
-        spindle(p, cx, cz, [(r * 1.01 * s, cy - .08 * s), (r * 1.01 * s, cy - .02 * s)], 'eye', 6)
-    for dx, dz, dy in ((.40, .30, 1.65), (-.45, -.10, 1.55), (.10, .62, 1.75), (-.20, -.50, 1.80)):
+    trunk = [V(x, base_y, z), V(x + .18 * s, base_y + 1.1 * s, z - .05 * s),
+             V(x - .12 * s, base_y + 2.0 * s, z + .10 * s), V(x + .05 * s, base_y + 2.5 * s, z)]
+    p.tube(trunk, [.14 * s, .10 * s, .08 * s, .05 * s], 5, 'metal', up=Z)
+    pads = ((0.05, 2.70, 0, .46), (.60, 2.25, .25, .36), (-.60, 2.10, -.20, .34), (-.15, 2.40, .60, .30))
+    for dx, dy, dz, r in pads[1:]:
+        p.tube([trunk[2], V(x + dx * s, base_y + (dy - .1) * s, z + dz * s)], [.05 * s, .03 * s], 4, 'metal', up=Z)
+    crystal_canopy(p, [((x + dx * s, base_y + dy * s, z + dz * s), r * s, 3 if k < 1 else 2)
+                       for k, (dx, dy, dz, r) in enumerate(pads)], glow='accent', shade='eye')
+    for dx, dz, dy in ((.40, .30, 1.65), (-.45, -.10, 1.55)):
         rod(p, (x + dx * s, base_y + (dy + .30) * s, z + dz * s), (x + dx * s, base_y + dy * s + .10, z + dz * s),
             .008, 'metal', 3)
         box(p, (x + dx * s, base_y + dy * s, z + dz * s), (.10, .18, .10), 'eye', ao=.25)

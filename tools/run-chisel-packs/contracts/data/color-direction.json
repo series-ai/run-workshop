@@ -4303,12 +4303,12 @@
     },
     "cyberpunk": {
       "brief": {
-        "relationship": "Saturated violet, teal and rust structure under magenta, cyan and amber neon. Warm amber service light marks the counters.",
-        "field": "Use blue-violet paving at mid value. Keep broad seam and drain contrast low so the neon reads on top.",
-        "support": "Vary tower hues by block: violet, teal, rust, cobalt and plum. Add narrow rust-orange and hazard trim.",
+        "relationship": "Charcoal steel, slate concrete and warm brick structure under magenta, cyan, violet and amber neon. Keep colour for light, signs, vehicles and trim.",
+        "field": "Use dark charcoal and slate paving and stairs at low chroma. Keep broad seam and drain contrast low so the neon reads on top.",
+        "support": "Vary blocks by material: gunmetal, weathered concrete, warm brick, teal-grey steel. Add hazard yellow and rust trim at feet, edges and plant floors.",
         "focus": "Place amber light on the service counter. Use magenta and cyan for signs and edge strips, mint for guide marks.",
         "characters": "Use a cool customer and warm vendor. Keep hands and bowls distinct against the counter.",
-        "avoid": "Grey or near-black walls, and the same hue on every tower. Do not flood a whole wall with full-bright neon.",
+        "avoid": "Saturated violet or blue on floors, stairs, pillars and trusses. The same hue on every tower. Do not flood a whole wall with full-bright neon.",
         "review": "Read the food exchange at 300 px. Keep the arcade separate from the counter and both gates visible at 390 px."
       },
       "avatar": {
@@ -4322,12 +4322,12 @@
       },
       "props": {
         "default": {
-          "skin": "#747e96",
-          "hair": "#329eca",
-          "primary": "#5953a6",
-          "secondary": "#383271",
+          "skin": "#8b867b",
+          "hair": "#2f6c86",
+          "primary": "#4f5764",
+          "secondary": "#2c3038",
           "accent": "#2cddc7",
-          "metal": "#889dca",
+          "metal": "#7a828e",
           "eye": "#40f5ce"
         },
         "overrides": {
@@ -4428,9 +4428,9 @@
             "eye": "#f5c282"
           },
           "prop_cyberpunk_env_tower_condenser": {
-            "primary": "#4258a8",
+            "primary": "#465262",
             "hair": "#4fa0c8",
-            "secondary": "#2a3672"
+            "secondary": "#2b313b"
           },
           "prop_cyberpunk_env_maintenance_reel": {
             "primary": "#4b9297",
@@ -4510,30 +4510,32 @@
             "secondary": "#135b6d"
           },
           "prop_cyberpunk_env_gallery_service_lid": {
-            "skin": "#798882",
-            "metal": "#5894a5",
+            "skin": "#8b867b",
+            "metal": "#7a828e",
             "eye": "#f0c991",
-            "primary": "#4b677e",
-            "secondary": "#455c6a"
+            "primary": "#4f5764",
+            "secondary": "#2f333b"
           },
           "prop_cyberpunk_env_route_inspection": {
-            "primary": "#608c9e",
-            "skin": "#6991a1",
-            "secondary": "#506784",
+            "primary": "#4f5764",
+            "skin": "#8b867b",
+            "secondary": "#2f333b",
             "accent": "#bc985f",
-            "hair": "#476e7b"
+            "hair": "#476e7b",
+            "metal": "#7a828e"
           },
           "prop_cyberpunk_env_receiving_stencil": {
             "skin": "#b0a389",
             "accent": "#cb9c55"
           },
           "prop_cyberpunk_env_dispatch_shutter": {
-            "secondary": "#35596f",
-            "skin": "#6692a1",
+            "secondary": "#2a2e35",
+            "skin": "#9a958a",
             "hair": "#536e86",
-            "metal": "#527486",
+            "metal": "#7d8692",
             "accent": "#dfa85e",
-            "eye": "#ffddb0"
+            "eye": "#ffddb0",
+            "primary": "#454c57"
           },
           "prop_cyberpunk_env_gallery_liner": {
             "primary": "#4f778b",
@@ -4879,27 +4881,27 @@
           "prop_cyberpunk_env_roof_plant": {
             "skin": "#8f98a3",
             "primary": "#5a6a96",
-            "secondary": "#3d4a6d",
+            "secondary": "#30343c",
             "accent": "#c9813f",
-            "metal": "#7d8696",
+            "metal": "#7d8692",
             "eye": "#ffcf86"
           },
           "prop_cyberpunk_env_stair_switchback": {
-            "skin": "#6272a7",
+            "skin": "#9a958a",
             "hair": "#268bae",
-            "primary": "#52609a",
-            "secondary": "#3a487a",
+            "primary": "#4f5764",
+            "secondary": "#2f333b",
             "accent": "#f0ad46",
-            "metal": "#8a93a8",
+            "metal": "#7a828e",
             "eye": "#ffd27a"
           },
           "prop_cyberpunk_env_skybridge": {
-            "skin": "#7d8aa5",
+            "skin": "#8b867b",
             "hair": "#38b3d1",
-            "primary": "#435c95",
-            "secondary": "#344275",
+            "primary": "#4f5764",
+            "secondary": "#2f333b",
             "accent": "#e2679a",
-            "metal": "#8b98b6",
+            "metal": "#7a828e",
             "eye": "#6ff3dc"
           },
           "prop_cyberpunk_env_sign_blade": {
@@ -4945,27 +4947,27 @@
             "eye": "#ffe2a6"
           },
           "prop_cyberpunk_env_skyline_far": {
-            "primary": "#3c3a70",
-            "secondary": "#2c2a54",
+            "primary": "#3c3f4f",
+            "secondary": "#2a2c38",
             "accent": "#c25b8f",
-            "metal": "#546597",
+            "metal": "#566070",
             "eye": "#8a74c9"
           },
           "prop_cyberpunk_env_skyline_billboard_block": {
-            "skin": "#52639a",
+            "skin": "#5a6274",
             "hair": "#4e87bb",
-            "primary": "#4a3c78",
-            "secondary": "#33295a",
+            "primary": "#47434f",
+            "secondary": "#2e2b35",
             "accent": "#c4508f",
-            "metal": "#6576a4",
+            "metal": "#68707f",
             "eye": "#ff7ab8"
           },
           "prop_cyberpunk_env_skyline_viaduct": {
-            "skin": "#6b7389",
-            "primary": "#485785",
-            "secondary": "#384770",
+            "skin": "#6c6f75",
+            "primary": "#4a4f5a",
+            "secondary": "#30343c",
             "accent": "#e3a04f",
-            "metal": "#6575a4",
+            "metal": "#68707f",
             "eye": "#79e8d8"
           },
           "prop_cyberpunk_env_room_ceiling": {
@@ -5089,12 +5091,12 @@
             "secondary": "#5a3a3a"
           },
           "prop_cyberpunk_env_bench_planter": {
-            "accent": "#20abb6",
+            "accent": "#6ff0ff",
             "primary": "#6c7385",
             "skin": "#9aa3b5",
             "secondary": "#5a3a3a",
-            "eye": "#ff7ad1",
-            "metal": "#82558a"
+            "eye": "#2aa7c8",
+            "metal": "#3a3a40"
           },
           "prop_cyberpunk_env_court_parapet": {
             "accent": "#5fa860",
@@ -5115,11 +5117,12 @@
             "secondary": "#4b3a6e"
           },
           "prop_cyberpunk_env_graffiti_shutter": {
-            "secondary": "#52609a",
-            "eye": "#ff5fa2",
-            "accent": "#ffd36e",
-            "hair": "#5ff0ff",
-            "metal": "#7d8598"
+            "secondary": "#4a505a",
+            "eye": "#ff5fc8",
+            "accent": "#ffd23a",
+            "hair": "#160f26",
+            "metal": "#7d8692",
+            "skin": "#f4ead8"
           },
           "prop_cyberpunk_env_trash_pile": {
             "hair": "#36594e",
@@ -5142,16 +5145,19 @@
           },
           "prop_cyberpunk_env_cable_span": {
             "hair": "#294064",
-            "secondary": "#222e53",
-            "primary": "#414d7c",
+            "secondary": "#22262c",
+            "primary": "#3a3f47",
             "accent": "#e0573f",
             "eye": "#ffd27a"
           },
           "prop_cyberpunk_env_holo_landmark": {
-            "eye": "#6ff7ff",
-            "hair": "#d07bff",
-            "accent": "#ff8fd0",
-            "secondary": "#2e3a6d"
+            "eye": "#6ff0ff",
+            "hair": "#14181f",
+            "accent": "#ff7a3d",
+            "secondary": "#2a2e36",
+            "skin": "#f4f0e8",
+            "metal": "#6e7684",
+            "primary": "#3a4058"
           },
           "prop_cyberpunk_env_billboard_wide": {
             "hair": "#113061",
@@ -5209,47 +5215,50 @@
           "prop_cyberpunk_env_transit_platform": {
             "accent": "#e0b03a",
             "eye": "#ffd27a",
-            "primary": "#3d618f"
+            "primary": "#4f5764",
+            "secondary": "#2f333b",
+            "metal": "#7a828e",
+            "skin": "#8b867b"
           },
           "prop_cyberpunk_env_road_lanes": {
-            "secondary": "#303955",
-            "skin": "#6d7488",
+            "secondary": "#2e3137",
+            "skin": "#6c6e72",
             "hair": "#c9cfdb",
             "accent": "#e3a64a",
-            "metal": "#526184",
+            "metal": "#5a5f68",
             "eye": "#5ff0ff",
-            "primary": "#3e4c6d"
+            "primary": "#41464f"
           },
           "prop_cyberpunk_env_underpass_junction": {
-            "secondary": "#303955",
-            "skin": "#6d7488",
+            "secondary": "#2e3137",
+            "skin": "#6c6e72",
             "hair": "#c9cfdb",
             "accent": "#ff5fa2",
-            "metal": "#526184",
+            "metal": "#5a5f68",
             "eye": "#5ff0ff",
-            "primary": "#3e4c6d"
+            "primary": "#41464f"
           },
           "prop_cyberpunk_env_road_overpass": {
-            "secondary": "#303955",
-            "skin": "#6d7488",
+            "secondary": "#2e3137",
+            "skin": "#6c6e72",
             "hair": "#c9cfdb",
             "accent": "#ff5fa2",
-            "metal": "#526184",
+            "metal": "#5a5f68",
             "eye": "#5ff0ff",
-            "primary": "#4a567c"
+            "primary": "#41464f"
           },
           "prop_cyberpunk_env_road_ramp": {
-            "secondary": "#303955",
-            "skin": "#6d7488",
+            "secondary": "#2e3137",
+            "skin": "#6c6e72",
             "hair": "#c9cfdb",
             "accent": "#e3a64a",
-            "metal": "#546182",
+            "metal": "#5a5f68",
             "eye": "#5ff0ff",
-            "primary": "#4a567c"
+            "primary": "#41464f"
           },
           "prop_cyberpunk_env_corner_chamfer": {
-            "primary": "#7a4290",
-            "secondary": "#4a275a",
+            "primary": "#6b4a52",
+            "secondary": "#3a2a30",
             "hair": "#37add2",
             "eye": "#ff7ab8",
             "skin": "#ffc66e",
@@ -5266,8 +5275,8 @@
             "metal": "#6576a4"
           },
           "prop_cyberpunk_env_cantilever_mega": {
-            "primary": "#4b4fa0",
-            "secondary": "#2f3168",
+            "primary": "#4a5160",
+            "secondary": "#2d3139",
             "hair": "#467dbc",
             "eye": "#6ff0ff",
             "accent": "#ff5fa2",
@@ -5275,8 +5284,8 @@
             "metal": "#6576a4"
           },
           "prop_cyberpunk_env_helipad_tower": {
-            "primary": "#4c5c98",
-            "secondary": "#30386a",
+            "primary": "#4b5361",
+            "secondary": "#2e333c",
             "hair": "#4c7fbd",
             "eye": "#ffcf79",
             "skin": "#e8eef7",
@@ -5284,22 +5293,22 @@
             "metal": "#6576a4"
           },
           "prop_cyberpunk_env_sky_lift": {
-            "primary": "#3f5491",
-            "secondary": "#303e6d",
+            "primary": "#4f5764",
+            "secondary": "#2f333b",
             "hair": "#3aadcf",
             "eye": "#6ff0ff",
-            "skin": "#5f75aa",
+            "skin": "#8b867b",
             "accent": "#ff7ab8",
-            "metal": "#7d88a3"
+            "metal": "#7a828e"
           },
           "prop_cyberpunk_env_atrium_lobby": {
-            "primary": "#414f85",
-            "secondary": "#344274",
+            "primary": "#454c57",
+            "secondary": "#2a2e35",
             "hair": "#38a4cc",
             "eye": "#7ff7e0",
-            "skin": "#b9c2d6",
+            "skin": "#b8b2a6",
             "accent": "#c4508f",
-            "metal": "#7d88a3"
+            "metal": "#7d8692"
           },
           "prop_cyberpunk_env_police_cruiser": {
             "primary": "#213257",
@@ -5387,7 +5396,7 @@
             "skin": "#7e6258"
           },
           "prop_cyberpunk_env_edge_strip": {
-            "metal": "#3e4c6d",
+            "metal": "#41464f",
             "eye": "#5ff0ff",
             "accent": "#ff5fa2"
           },
@@ -5397,11 +5406,11 @@
             "skin": "#726464"
           },
           "prop_cyberpunk_env_bio_planter": {
-            "primary": "#3f4d85",
-            "secondary": "#3a2f4b",
-            "accent": "#20abb6",
-            "metal": "#82558a",
-            "eye": "#8ff7e4"
+            "primary": "#4f5764",
+            "secondary": "#2c3038",
+            "accent": "#ff8fd6",
+            "metal": "#4a3a40",
+            "eye": "#9a6cff"
           },
           "prop_cyberpunk_env_noodle_bar_set": {
             "secondary": "#883e3e",
@@ -5422,28 +5431,28 @@
             "eye": "#5ff0ff"
           },
           "prop_cyberpunk_env_plaza_tile": {
-            "primary": "#3d4463",
-            "secondary": "#2a3149",
-            "metal": "#526184",
-            "skin": "#546382"
+            "primary": "#3f444c",
+            "secondary": "#2c3036",
+            "metal": "#565c66",
+            "skin": "#4d535c"
           },
           "prop_cyberpunk_env_canyon_gallery_walk": {
-            "primary": "#404c82",
-            "secondary": "#2e3867",
+            "primary": "#6e4a3e",
+            "secondary": "#3b3230",
             "hair": "#389acc",
             "eye": "#ffcf79",
-            "skin": "#ff7ab8",
+            "skin": "#a08f7a",
             "accent": "#6ff0ff",
-            "metal": "#6e7998"
+            "metal": "#7d7a78"
           },
           "prop_cyberpunk_env_canyon_sky_bridge": {
-            "primary": "#3a4882",
-            "secondary": "#2e3867",
+            "primary": "#4f5764",
+            "secondary": "#2f333b",
             "hair": "#4296c7",
             "eye": "#6ff0ff",
-            "skin": "#ffc66e",
+            "skin": "#8b867b",
             "accent": "#ff5fa2",
-            "metal": "#6576a4"
+            "metal": "#7a828e"
           },
           "prop_cyberpunk_env_canyon_sky_lane": {
             "secondary": "#2e3867",
@@ -5453,21 +5462,21 @@
             "skin": "#ffc66e"
           },
           "prop_cyberpunk_env_canyon_portal_gate": {
-            "primary": "#36477e",
-            "secondary": "#2e3a69",
+            "primary": "#454c57",
+            "secondary": "#2a2e35",
             "hair": "#161f42",
             "eye": "#6ff0ff",
             "accent": "#ff4f6a",
-            "skin": "#ffc66e",
-            "metal": "#6576a4"
+            "skin": "#9a958a",
+            "metal": "#7d8692"
           },
           "prop_cyberpunk_env_canyon_cable_bundle": {
             "hair": "#294064",
-            "secondary": "#222e53",
-            "primary": "#414d7c",
+            "secondary": "#22262c",
+            "primary": "#3a3f47",
             "accent": "#ff5fa2",
             "eye": "#ffd27a",
-            "metal": "#6576a4"
+            "metal": "#6e7680"
           },
           "prop_cyberpunk_env_canyon_holo_banner": {
             "hair": "#1f1a54",
@@ -5485,30 +5494,37 @@
             "metal": "#6576a4"
           },
           "prop_cyberpunk_env_canyon_steam_vent": {
-            "secondary": "#2e3867",
-            "metal": "#6576a4",
+            "secondary": "#3a3a3a",
+            "metal": "#80868e",
             "accent": "#d77d50",
-            "skin": "#7c8499",
-            "hair": "#6373a6"
+            "skin": "#f2fbff",
+            "hair": "#6373a6",
+            "primary": "#6a6862",
+            "eye": "#cfe6ee"
           },
           "prop_cyberpunk_env_canyon_wall_conduit": {
-            "metal": "#6e7998",
-            "primary": "#52609a",
-            "secondary": "#34406d",
+            "metal": "#80868e",
+            "primary": "#6a6862",
+            "secondary": "#3a3a3a",
             "eye": "#7ff7e0",
             "accent": "#ffb24a",
-            "hair": "#294064"
+            "hair": "#294064",
+            "skin": "#9b968a"
           },
           "prop_cyberpunk_env_canyon_ac_cluster": {
-            "metal": "#7d88a3",
-            "secondary": "#34406d",
+            "metal": "#80868e",
+            "secondary": "#3a3a3a",
             "eye": "#7ff7e0",
-            "hair": "#294064"
+            "hair": "#294064",
+            "primary": "#6a6862",
+            "skin": "#9b968a"
           },
           "prop_cyberpunk_env_canyon_bollards": {
-            "secondary": "#404c82",
+            "secondary": "#3a3a3a",
             "eye": "#ffc66e",
-            "metal": "#6e7998"
+            "metal": "#80868e",
+            "primary": "#6a6862",
+            "skin": "#9b968a"
           },
           "prop_cyberpunk_env_canyon_litter_drift": {
             "hair": "#202c4e",
@@ -5551,8 +5567,8 @@
             "metal": "#6576a4"
           },
           "prop_cyberpunk_env_canyon_tower_setback": {
-            "primary": "#6e4c88",
-            "secondary": "#45305a",
+            "primary": "#5a4d60",
+            "secondary": "#352e3a",
             "hair": "#4689c4",
             "eye": "#ffcf79",
             "skin": "#ff7ab8",
@@ -5578,28 +5594,30 @@
             "metal": "#6e7998"
           },
           "prop_cyberpunk_env_canyon_storefront_angled": {
-            "primary": "#515d9d",
-            "secondary": "#2f3870",
+            "primary": "#6e4a3e",
+            "secondary": "#3b3230",
             "hair": "#38a4cc",
             "eye": "#7ff7e0",
-            "skin": "#ffc66e",
+            "skin": "#a08f7a",
             "accent": "#ff5fa2",
-            "metal": "#6e7998"
+            "metal": "#7d7a78"
           },
           "prop_cyberpunk_env_canyon_lobby_escalator": {
-            "secondary": "#414f85",
-            "metal": "#7d88a3",
-            "skin": "#b9c2d6",
-            "hair": "#38a4cc",
-            "eye": "#7ff7e0"
+            "secondary": "#2a2e35",
+            "metal": "#7d8692",
+            "skin": "#b8b2a6",
+            "hair": "#2f6c86",
+            "eye": "#7ff7e0",
+            "primary": "#454c57"
           },
           "prop_cyberpunk_env_canyon_lobby_kiosk": {
-            "secondary": "#414f85",
-            "primary": "#344274",
+            "secondary": "#2a2e35",
+            "primary": "#454c57",
             "hair": "#173f6f",
             "eye": "#7ff7e0",
             "accent": "#c4508f",
-            "metal": "#7d88a3"
+            "metal": "#7d8692",
+            "skin": "#9a958a"
           },
           "prop_cyberpunk_env_canyon_lobby_seating": {
             "secondary": "#414f85",
@@ -5610,12 +5628,13 @@
             "accent": "#4fd18b"
           },
           "prop_cyberpunk_env_canyon_lobby_screens": {
-            "primary": "#344274",
+            "primary": "#454c57",
             "hair": "#173f6f",
             "eye": "#7ff7e0",
             "accent": "#c4508f",
-            "skin": "#ffc66e",
-            "metal": "#7d88a3"
+            "skin": "#9a958a",
+            "metal": "#7d8692",
+            "secondary": "#2a2e35"
           },
           "prop_cyberpunk_env_canyon_clinic_wall": {
             "skin": "#c9dbce",
@@ -5639,26 +5658,28 @@
             "eye": "#6ffcff",
             "skin": "#ff8fe6",
             "accent": "#b48cff",
-            "hair": "#ffe08a",
+            "hair": "#2aa7c8",
             "secondary": "#262b40",
             "metal": "#5c6479",
             "primary": "#3a4058"
           },
           "prop_cyberpunk_env_holo_tree": {
-            "eye": "#ff7ad8",
-            "hair": "#b98cff",
-            "accent": "#ff4fb0",
+            "eye": "#ff8fe0",
+            "hair": "#8a5cff",
+            "accent": "#d04aa8",
             "secondary": "#2a2e42",
             "metal": "#6e7998",
-            "primary": "#3a4058"
+            "primary": "#3a4058",
+            "skin": "#f4ead8"
           },
           "prop_cyberpunk_env_holo_sail": {
             "eye": "#5ff8ff",
             "accent": "#ff5fc8",
             "skin": "#fff2b0",
-            "hair": "#ffb36b",
+            "hair": "#4f74e8",
             "metal": "#5c6479",
-            "secondary": "#2a2e42"
+            "secondary": "#1f232c",
+            "primary": "#3a4058"
           },
           "prop_cyberpunk_env_ad_soda": {
             "hair": "#162c69",
@@ -5739,42 +5760,47 @@
             "metal": "#6576a4"
           },
           "prop_cyberpunk_env_trim_wall_liner": {
-            "secondary": "#30396d",
-            "primary": "#415191",
+            "secondary": "#2a2e35",
+            "primary": "#454c57",
             "hair": "#1f284f",
-            "metal": "#7d88a3",
+            "metal": "#7d8692",
             "accent": "#d27a34",
-            "eye": "#5ff0ff"
+            "eye": "#5ff0ff",
+            "skin": "#9a958a"
           },
           "prop_cyberpunk_env_trim_duct_panel": {
-            "secondary": "#30396d",
-            "primary": "#3f4d85",
-            "metal": "#6e7998",
+            "secondary": "#2f333b",
+            "primary": "#4f5764",
+            "metal": "#7a828e",
             "hair": "#1f284f",
             "accent": "#c9662f",
-            "eye": "#ffcb74"
+            "eye": "#ffcb74",
+            "skin": "#8b867b"
           },
           "prop_cyberpunk_env_trim_door_bevel": {
-            "metal": "#6e7998",
-            "primary": "#3f5c9b",
+            "metal": "#7a828e",
+            "primary": "#4f5764",
             "hair": "#19819b",
             "accent": "#ffc845",
             "eye": "#5ff0ff",
-            "secondary": "#2e3867"
+            "secondary": "#2f333b",
+            "skin": "#8b867b"
           },
           "prop_cyberpunk_env_trim_airlock": {
-            "metal": "#7d88a3",
-            "primary": "#4f66a7",
+            "metal": "#7d8692",
+            "primary": "#454c57",
             "eye": "#5ff0ff",
             "accent": "#ffc845",
-            "skin": "#2e3867",
-            "secondary": "#2e3867"
+            "skin": "#9a958a",
+            "secondary": "#2a2e35"
           },
           "prop_cyberpunk_env_trim_grate_stair": {
-            "metal": "#6576a4",
+            "metal": "#7a828e",
             "eye": "#5ff0ff",
-            "secondary": "#2e3867",
-            "accent": "#ffc845"
+            "secondary": "#2f333b",
+            "accent": "#ffc845",
+            "primary": "#4f5764",
+            "skin": "#8b867b"
           },
           "prop_cyberpunk_env_tram_cabin_trim": {
             "secondary": "#1f2d53",
@@ -5785,8 +5811,8 @@
             "metal": "#8fc4d0"
           },
           "prop_cyberpunk_env_tower_split": {
-            "primary": "#5d4c9e",
-            "secondary": "#3a2f6a",
+            "primary": "#555064",
+            "secondary": "#33303d",
             "hair": "#3f8fb0"
           },
           "prop_cyberpunk_env_tower_terrace": {
@@ -5800,27 +5826,27 @@
             "hair": "#4a8fb0"
           },
           "prop_cyberpunk_env_facade_balcony_stack": {
-            "secondary": "#3c3f6e",
-            "metal": "#8a96c0",
+            "secondary": "#30343c",
+            "metal": "#7d8692",
             "hair": "#2a5878",
             "eye": "#ffc477",
             "skin": "#e07ab0",
-            "primary": "#6a3f5e",
+            "primary": "#5a3f3a",
             "accent": "#ff6a8a"
           },
           "prop_cyberpunk_env_facade_grille_bay": {
-            "secondary": "#3a3d6a",
+            "secondary": "#30343c",
             "hair": "#244a66",
             "eye": "#ffcf86",
-            "primary": "#2f3a5c",
-            "metal": "#8a96c0",
+            "primary": "#2f3a44",
+            "metal": "#7d8692",
             "accent": "#d05a3a",
             "skin": "#7fd18b"
           },
           "prop_cyberpunk_env_facade_service_riser": {
-            "metal": "#8a96c0",
-            "secondary": "#3a3d6a",
-            "primary": "#4a4f7a",
+            "metal": "#7d8692",
+            "secondary": "#30343c",
+            "primary": "#4a505a",
             "eye": "#7ff6ff",
             "hair": "#1c2233",
             "accent": "#ffb24a",
@@ -5879,14 +5905,14 @@
           "prop_cyberpunk_env_roof_tank_cluster": {
             "primary": "#5a6b8a",
             "accent": "#d27a34",
-            "metal": "#7d88a3",
-            "secondary": "#363b55",
+            "metal": "#7d8692",
+            "secondary": "#30343c",
             "skin": "#9aa6c0",
             "eye": "#ff4f6a"
           },
           "prop_cyberpunk_env_roof_antenna_mast": {
-            "metal": "#8a96b0",
-            "secondary": "#363b55",
+            "metal": "#7d8692",
+            "secondary": "#30343c",
             "skin": "#c9d1e0",
             "eye": "#ff3b4a"
           },
@@ -5927,12 +5953,130 @@
             "metal": "#5c6479"
           },
           "prop_cyberpunk_env_underpass_soffit_lights": {
-            "secondary": "#2a2e48",
+            "secondary": "#2a2e35",
             "eye": "#bff8ff",
-            "metal": "#6e7998",
+            "metal": "#7d8692",
             "accent": "#ff5fa2",
             "hair": "#141c30",
-            "skin": "#ffd27a"
+            "skin": "#9a958a",
+            "primary": "#454c57"
+          },
+          "prop_cyberpunk_env_struct_wall_greeble_pipes": {
+            "primary": "#4a515c",
+            "secondary": "#262a31",
+            "metal": "#7c8590",
+            "skin": "#9a8f78",
+            "hair": "#1d2a33",
+            "accent": "#e2b23a",
+            "eye": "#5ff0ff"
+          },
+          "prop_cyberpunk_env_struct_wall_greeble_ribs": {
+            "primary": "#4a515c",
+            "secondary": "#262a31",
+            "metal": "#7c8590",
+            "skin": "#6b7680",
+            "hair": "#1d2a33",
+            "accent": "#e2b23a",
+            "eye": "#ff5fc8"
+          },
+          "prop_cyberpunk_env_struct_wall_greeble_low": {
+            "primary": "#4a515c",
+            "secondary": "#262a31",
+            "metal": "#7c8590",
+            "skin": "#9a8f78",
+            "hair": "#1d2a33",
+            "accent": "#e2b23a",
+            "eye": "#ffb340"
+          },
+          "prop_cyberpunk_env_struct_tower_stepped": {
+            "primary": "#4b5260",
+            "secondary": "#2c3039",
+            "skin": "#8c8a84",
+            "metal": "#6e7684",
+            "hair": "#1d2a36",
+            "accent": "#ff5fb8",
+            "eye": "#ffd27a"
+          },
+          "prop_cyberpunk_env_struct_tower_slab": {
+            "primary": "#5c4640",
+            "secondary": "#2f2a2b",
+            "skin": "#9a8a78",
+            "metal": "#6e7684",
+            "hair": "#1b2733",
+            "accent": "#ff4fd0",
+            "eye": "#7ff6ff"
+          },
+          "prop_cyberpunk_env_struct_tower_ring": {
+            "primary": "#3f5560",
+            "secondary": "#26323a",
+            "skin": "#8d9690",
+            "metal": "#6e7684",
+            "hair": "#18242e",
+            "accent": "#ff6a8a",
+            "eye": "#ffc477"
+          },
+          "prop_cyberpunk_env_struct_block_low": {
+            "primary": "#6e463a",
+            "secondary": "#32292a",
+            "skin": "#9b8a74",
+            "metal": "#727a84",
+            "hair": "#1d2630",
+            "accent": "#ff5fb8",
+            "eye": "#ffcf86"
+          },
+          "prop_cyberpunk_env_struct_block_mid": {
+            "primary": "#5e6064",
+            "secondary": "#2e3034",
+            "skin": "#a09a8c",
+            "metal": "#727a84",
+            "hair": "#1b2530",
+            "accent": "#5ff0ff",
+            "eye": "#ffc070"
+          },
+          "prop_cyberpunk_env_struct_elevated_rail": {
+            "primary": "#4f5662",
+            "secondary": "#2b2f36",
+            "skin": "#8a8f96",
+            "metal": "#6f7782",
+            "hair": "#1d2a33",
+            "accent": "#ff5fb8",
+            "eye": "#5ff0ff"
+          },
+          "prop_cyberpunk_env_struct_traffic_gantry": {
+            "primary": "#555c66",
+            "secondary": "#22262c",
+            "skin": "#8a8f96",
+            "metal": "#7a828c",
+            "hair": "#10161c",
+            "accent": "#ff4f5f",
+            "eye": "#6ff7a0"
+          },
+          "prop_cyberpunk_env_struct_jersey_barrier": {
+            "primary": "#8a8780",
+            "secondary": "#3a3a3a",
+            "skin": "#ff4f5f",
+            "metal": "#6f7782",
+            "hair": "#ff4f5f",
+            "accent": "#e2b23a",
+            "eye": "#ffd27a"
+          },
+          "prop_cyberpunk_env_struct_tunnel_bore": {
+            "primary": "#3e4550",
+            "secondary": "#262a30",
+            "skin": "#4f5864",
+            "metal": "#6f7782",
+            "hair": "#141a22",
+            "accent": "#e2b23a",
+            "eye": "#7ff6ff"
+          },
+          "prop_cyberpunk_env_struct_shop_row": {
+            "primary": "#5b4a44",
+            "secondary": "#2e2a2c",
+            "skin": "#8f877a",
+            "metal": "#727a84",
+            "hair": "#1d2630",
+            "accent": "#ff5fb8",
+            "eye": "#6ff0ff"
           }
         }
       },
@@ -5947,25 +6091,25 @@
             "#22282d"
           ],
           "key": "#e8d8ff",
-          "fill": "#9aa8ff",
+          "fill": "#6f78a8",
           "rim": "#c08aff"
         },
         "groups": {
           "floor": {
-            "skin": "#42425d",
-            "hair": "#3d435f",
-            "primary": "#343951",
-            "secondary": "#31334d",
-            "accent": "#443f5b",
-            "metal": "#414663",
+            "skin": "#3e4046",
+            "hair": "#3a3e45",
+            "primary": "#33363c",
+            "secondary": "#2d3035",
+            "accent": "#40434a",
+            "metal": "#43474e",
             "eye": "#57627f"
           },
           "structure": {
-            "skin": "#666886",
-            "primary": "#555875",
-            "secondary": "#35364f",
-            "accent": "#7c7293",
-            "metal": "#838799"
+            "skin": "#6a6862",
+            "primary": "#545a63",
+            "secondary": "#34373d",
+            "accent": "#7a6a5e",
+            "metal": "#80868e"
           },
           "life": {
             "skin": "#827299",
