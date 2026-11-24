@@ -1,7 +1,7 @@
 {
   "version": 1,
   "pack": "cyberpunk",
-  "gain": { "halo": 1, "emissive": 1 },
+  "gain": { "halo": 1.3, "emissive": 1.45 },
   "props": {
     "prop_cyberpunk_env_glow_pool_amber": {
       "halos": [
@@ -348,7 +348,7 @@
       ]
     },
     "prop_cyberpunk_env_holo_dragon": {
-      "emissive": { "region": "eye", "strength": 0.9 },
+      "emissive": { "region": "eye", "strength": 2.0 },
       "halos": [
         { "kind": "glow", "offset": [0, 4.5, 0], "color": "#6ff7ff", "radius": 3.6, "intensity": 0.32 },
         { "kind": "glow", "offset": [0.2, 9.1, 2.0], "color": "#b07bff", "radius": 1.6, "intensity": 0.35 },
@@ -356,14 +356,14 @@
       ]
     },
     "prop_cyberpunk_env_holo_tree": {
-      "emissive": { "region": "eye", "strength": 0.9 },
+      "emissive": { "region": "eye", "strength": 2.0 },
       "halos": [
         { "kind": "glow", "offset": [0.1, 3.4, 0.1], "color": "#ff8fd6", "radius": 2.2, "intensity": 0.38 },
         { "kind": "floor", "offset": [0, 0.03, 0], "color": "#ff8fd6", "radius": 2.2, "intensity": 0.32 }
       ]
     },
     "prop_cyberpunk_env_holo_sail": {
-      "emissive": { "region": "eye", "strength": 1.0 },
+      "emissive": { "region": "eye", "strength": 2.0 },
       "halos": [
         { "kind": "glow", "offset": [0.5, 3.95, -0.17], "color": "#6ff0ff", "radius": 1.8, "intensity": 0.32 },
         { "kind": "floor", "offset": [0.6, 0.03, 0], "color": "#6ff0ff", "radius": 2.4, "intensity": 0.22 }
@@ -449,6 +449,121 @@
     "prop_cyberpunk_env_tram_cabin_trim": {
       "emissive": { "region": "eye", "strength": 0.9 },
       "halos": []
+    },
+    "prop_cyberpunk_env_facade_balcony_stack": {
+      "emissive": { "region": "eye", "strength": 1.2 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.82, 1.6, -0.45], "color": "#ffc477", "radius": 0.9, "intensity": 0.35 },
+        { "kind": "glow", "offset": [-0.82, 7.2, -0.45], "color": "#ffc477", "radius": 0.9, "intensity": 0.35 }
+      ]
+    },
+    "prop_cyberpunk_env_facade_grille_bay": {
+      "emissive": { "region": "eye", "strength": 1.2 },
+      "halos": [
+        { "kind": "glow", "offset": [-1.0, 1.24, -0.3], "color": "#ffcf86", "radius": 0.9, "intensity": 0.35 }
+      ]
+    },
+    "prop_cyberpunk_env_facade_service_riser": {
+      "emissive": { "region": "eye", "strength": 1.4 },
+      "halos": []
+    },
+    "prop_cyberpunk_env_facade_sign_hotel": {
+      "emissive": { "region": "eye", "strength": 1.8 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 3.2, 0.12], "color": "#ff6fd8", "radius": 1.6, "intensity": 0.5 },
+        { "kind": "glow", "offset": [0, 3.2, 0.12], "color": "#ff6fd8", "radius": 0.7, "intensity": 0.4 }
+      ]
+    },
+    "prop_cyberpunk_env_facade_sign_bar": {
+      "emissive": { "region": "eye", "strength": 1.8 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 2.1, 0.1], "color": "#ffc860", "radius": 1.3, "intensity": 0.5 }
+      ]
+    },
+    "prop_cyberpunk_env_facade_neon_magenta": {
+      "emissive": { "region": "eye", "strength": 2.0 },
+      "halos": [
+        { "kind": "glow", "offset": [0.1, 1.5, 0.1], "color": "#ff4fd0", "radius": 1.1, "intensity": 0.45 },
+        { "kind": "glow", "offset": [0.1, 4.5, 0.1], "color": "#ff4fd0", "radius": 1.1, "intensity": 0.45 },
+        { "kind": "glow", "offset": [0.1, 7.5, 0.1], "color": "#ff4fd0", "radius": 1.1, "intensity": 0.45 }
+      ]
+    },
+    "prop_cyberpunk_env_facade_neon_cyan": {
+      "emissive": { "region": "eye", "strength": 2.0 },
+      "halos": [
+        { "kind": "glow", "offset": [-1.2, 0.25, 0.1], "color": "#4ff4ff", "radius": 1.0, "intensity": 0.45 },
+        { "kind": "glow", "offset": [1.2, 0.25, 0.1], "color": "#4ff4ff", "radius": 1.0, "intensity": 0.45 }
+      ]
+    },
+    "prop_cyberpunk_env_facade_neon_amber": {
+      "emissive": { "region": "eye", "strength": 2.0 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.5, 0.1], "color": "#ffb340", "radius": 1.0, "intensity": 0.45 },
+        { "kind": "glow", "offset": [0, 4.5, 0.1], "color": "#ffb340", "radius": 1.0, "intensity": 0.45 }
+      ]
+    },
+    "prop_cyberpunk_env_facade_awning_row": {
+      "emissive": { "region": "eye", "strength": 1.4 },
+      "halos": [
+        { "kind": "glow", "offset": [-1.2, 0.2, 0.6], "color": "#ffd27a", "radius": 0.6, "intensity": 0.5 },
+        { "kind": "glow", "offset": [1.2, 0.2, 0.6], "color": "#ffd27a", "radius": 0.6, "intensity": 0.5 },
+        { "kind": "glow", "offset": [0, 2.0, -0.6], "color": "#ffd27a", "radius": 0.9, "intensity": 0.4 }
+      ]
+    },
+    "prop_cyberpunk_env_facade_cable_swag": {
+      "emissive": { "region": "eye", "strength": 1.6 },
+      "halos": [
+        { "kind": "glow", "offset": [-2.8, 0.55, -0.11], "color": "#ff9a3c", "radius": 0.6, "intensity": 0.5 },
+        { "kind": "glow", "offset": [0, 0.2, -0.11], "color": "#ff9a3c", "radius": 0.6, "intensity": 0.5 },
+        { "kind": "glow", "offset": [2.8, 0.55, -0.11], "color": "#ff9a3c", "radius": 0.6, "intensity": 0.5 }
+      ]
+    },
+    "prop_cyberpunk_env_roof_tank_cluster": {
+      "emissive": { "region": "eye", "strength": 1.6 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.2, 0.38], "color": "#ff4f6a", "radius": 0.5, "intensity": 0.5 }
+      ]
+    },
+    "prop_cyberpunk_env_roof_antenna_mast": {
+      "emissive": { "region": "eye", "strength": 2.0 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 6.36, 0], "color": "#ff3b4a", "radius": 0.7, "intensity": 0.6 },
+        { "kind": "glow", "offset": [0, 3.4, 0], "color": "#ff3b4a", "radius": 0.5, "intensity": 0.45 }
+      ]
+    },
+    "prop_cyberpunk_env_ad_robot": {
+      "emissive": { "region": "eye", "strength": 1.6 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.04, 0.1], "color": "#6ff0ff", "radius": 1.8, "intensity": 0.4 }
+      ]
+    },
+    "prop_cyberpunk_env_ad_cocktail": {
+      "emissive": { "region": "eye", "strength": 1.6 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.3, 0.1], "color": "#ffd27a", "radius": 1.6, "intensity": 0.4 }
+      ]
+    },
+    "prop_cyberpunk_env_ad_koi": {
+      "emissive": { "region": "eye", "strength": 1.6 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.84, 0.1], "color": "#6ff0ff", "radius": 1.8, "intensity": 0.4 }
+      ]
+    },
+    "prop_cyberpunk_env_sky_traffic_near": {
+      "emissive": { "region": "eye", "strength": 1.8 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.2, -5.2], "color": "#7ff6ff", "radius": 0.9, "intensity": 0.5 },
+        { "kind": "glow", "offset": [0, 0.9, 0.4], "color": "#7ff6ff", "radius": 0.9, "intensity": 0.5 },
+        { "kind": "glow", "offset": [0, 0.45, 5.6], "color": "#7ff6ff", "radius": 0.9, "intensity": 0.5 }
+      ]
+    },
+    "prop_cyberpunk_env_underpass_soffit_lights": {
+      "emissive": { "region": "eye", "strength": 1.8 },
+      "halos": [
+        { "kind": "glow", "offset": [-2.4, 0.4, 0], "color": "#bff8ff", "radius": 1.4, "intensity": 0.4 },
+        { "kind": "glow", "offset": [0, 0.4, 0], "color": "#bff8ff", "radius": 1.4, "intensity": 0.4 },
+        { "kind": "glow", "offset": [2.4, 0.4, 0], "color": "#bff8ff", "radius": 1.4, "intensity": 0.4 }
+      ]
     }
   }
 }

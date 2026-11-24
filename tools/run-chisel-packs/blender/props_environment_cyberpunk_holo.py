@@ -3,7 +3,8 @@
 The build moves each piece so that its bounding box is centred on X and Z and its lowest
 point is at Y = 0. A placement position is the footprint centre.
 
-Holograms.
+Holograms. Each hologram is an open lattice of thin lit lines (hoops, spines and scanlines),
+so the scene shows through it. The shader is opaque, so a closed hull would read as solid.
 - The holo dragon coils 9.6 m up around a 2.4 m projector plinth. Put it in an open plaza.
 - The holo tree stands on a 1.6 m planter. Its canopy is 2.2 to 4.6 m above the base.
 - The holo sail mast is 5.0 m tall. The sail leans out 3.4 m to +X over a street.
@@ -131,14 +132,24 @@ def octagon(cx, cy, rx, ry):
 
 # ---- Holograms -------------------------------------------------------------------------------
 
+def hoop(p, center, normal, radius, sides, role, thickness=.03, squash=1.0):
+    """An open ring of light: a thin closed tube around `center` in the plane normal to `normal`."""
+    n = normal.normalized()
+    a = (Y if abs(n.y) < .9 else X).cross(n).normalized()
+    b = n.cross(a).normalized()
+    pts = [center + (a * cos(2 * pi * i / sides) * squash + b * sin(2 * pi * i / sides)) * radius
+           for i in range(sides)]
+    p.tube(pts + [pts[0]], [thickness] * (sides + 1), 3, role, up=n)
+
+
 @asset('holo_dragon', 'Holo Dragon Landmark')
 def holo_dragon(p):
     # A projector plinth with a lit emitter ring and a beam that feeds the hologram.
     spindle(p, 0, 0, [(1.20, 0), (1.20, .36), (1.02, .46), (.86, .62), (.50, .70)], 'secondary', 8)
     spindle(p, 0, 0, [(1.21, .20), (1.21, .28)], 'eye', 8)
-    spindle(p, 0, 0, [(.48, .70), (.48, .78), (.20, .86)], 'metal', 8)
-    p.prism(V(0, .86, 0), V(0, 2.40, 0), .16, .05, 5, 'hair', up=Z)
-    # The body rises out of the beam, coils one and a half turns, and lifts its head to +Z.
+    p.prism(V(0, .70, 0), V(0, 2.40, 0), .16, .05, 4, 'hair', up=Z)
+    # The body is an open lattice: hoops of light around the coil, joined by two spine lines.
+    # The background shows through, so the dragon reads as a projection, not a solid model.
     path, radii = [], []
     count = 12
     for i in range(count):
@@ -147,37 +158,33 @@ def holo_dragon(p):
         r = .15 + 1.75 * min(1.0, t * 3.0) - .35 * t
         path.append(V(r * cos(a), 1.0 + t * 7.0 + .25 * sin(i * 1.7), r * sin(a)))
         radii.append(.10 + .48 * sin(pi * min(1.0, .15 + t * 1.1)) if t < .85 else .40)
-    p.tube(path, radii, 6, 'eye', up=Y)
+    for i in (1, 3, 4, 6, 7, 9, 10, 11):
+        tangent = path[min(i + 1, count - 1)] - path[i - 1]
+        hoop(p, path[i], tangent, radii[i], 5, 'eye' if i % 3 else 'skin', thickness=.055)
+    for offset, role in ((V(0, 1, 0), 'eye'), (V(0, -1, 0), 'accent')):
+        spine = [q + offset * (r * .95) for q, r in zip(path, radii)]
+        p.tube(spine, [.05] * count, 3, role, up=Z)
+    # The head: an open wire muzzle, lit eyes, swept horns and whiskers.
     neck_top = path[-1] + V(.10, .95, .70)
-    p.tube([path[-1], neck_top], [radii[-1], .32], 6, 'eye', up=Z)
+    p.tube([path[-1], neck_top], [.04, .04], 3, 'eye', up=Z)
+    hoop(p, neck_top, V(0, .3, 1), .34, 5, 'eye', thickness=.035)
     head = neck_top + V(0, .12, .55)
-    box(p, head, (.62, .52, 1.10), 'eye', taper=(.55, .42), up=Z, right=X)
-    box(p, head + V(0, -.30, .20), (.44, .12, .86), 'accent', taper=(.6, .4), up=Z, right=X)
+    hoop(p, head + V(0, 0, .45), V(0, 0, 1), .20, 4, 'eye', thickness=.03)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.tube([neck_top + V(sx * .24, sy * .20, 0), head + V(sx * .14, sy * .14, .45)], [.03, .03], 3, 'eye',
+                   up=Y)
+    box(p, head + V(0, -.20, .25), (.36, .06, .62), 'accent', taper=(.6, .4), up=Z, right=X)
     for side in (-1, 1):
-        rod(p, head + V(side * .16, .18, -.38), head + V(side * .55, .95, -.95), .07, 'hair', 4)
-        box(p, head + V(side * .24, .12, .12), (.07, .08, .14), 'skin')
-        p.tube([head + V(side * .20, -.14, .52), head + V(side * .85, -.36, .85), head + V(side * 1.35, -.85, .70)],
-               [.035, .03, .012], 3, 'accent', up=Y)
-    # A crest of fins runs along the back.
-    for i in range(1, count - 1):
-        a, b = path[i - 1], path[i + 1]
-        tangent = (b - a).normalized()
-        out = V(path[i].x, 0, path[i].z)
-        out = out.normalized() if out.length > 1e-3 else X
-        up = (Y * .8 + out * .6).normalized()
-        base = path[i] + up * radii[i] * .85
-        tip = base + up * (.40 + .35 * radii[i]) - tangent * .35
-        tail = base - tangent * .45
-        side = tangent.cross(up).normalized()
-        p.slab([base + tangent * .12, tip, tail], .04, 'hair', normal=side, shrink=.8, back=True)
-    # Four clawed legs reach out from the body.
-    for i, reach in ((4, 1.0), (5, .9), (8, .8), (9, .7)):
+        rod(p, head + V(side * .16, .18, -.10), head + V(side * .55, .95, -.75), .05, 'hair', 3)
+        box(p, head + V(side * .20, .12, .10), (.09, .08, .14), 'skin')
+    # Two clawed forelegs reach out as single strokes of light.
+    for i, reach in ((4, 1.0), (8, .8)):
         q = path[i]
         out = V(q.x, 0, q.z).normalized()
         knee = q + out * (.70 * reach) + V(0, -.30, 0)
         foot = knee + out * .30 + V(0, -.40, 0)
-        p.tube([q, knee, foot], [.17, .11, .05], 4, 'eye', up=Y)
-        rod(p, foot, foot + out * .24 + V(0, -.12, 0), .03, 'accent', 3)
+        p.tube([q, knee, foot], [.04, .035, .03], 3, 'eye', up=Y)
 
 
 @asset('holo_tree', 'Holo Blossom Tree')
@@ -185,17 +192,19 @@ def holo_tree(p):
     # A planter with a lit projector rim.
     spindle(p, 0, 0, [(.80, 0), (.80, .50), (.70, .58), (.62, .58)], 'secondary', 8)
     spindle(p, 0, 0, [(.81, .38), (.81, .44)], 'eye', 8)
-    spindle(p, 0, 0, [(.60, .58), (.60, .60)], 'metal', 8)
     # A forked trunk of light.
     trunk = [V(0, .58, 0), V(.08, 1.40, .02), V(-.05, 2.20, -.04)]
-    p.tube(trunk, [.14, .10, .08], 5, 'accent', up=Z)
+    p.tube(trunk, [.07, .06, .05], 3, 'accent', up=Z)
     for end in (V(.95, 3.10, .30), V(-.85, 3.00, -.35), V(.10, 3.50, -.70), V(-.20, 3.30, .80)):
-        p.tube([trunk[-1], (trunk[-1] + end) * .5 + V(0, .15, 0), end], [.07, .05, .03], 4, 'accent', up=Z)
-    # A puffed blossom canopy in two tones.
-    for (x, y, z, r, role) in ((0, 3.55, 0, 1.15, 'eye'), (.95, 3.15, .35, .75, 'eye'), (-.90, 3.05, -.30, .80, 'eye'),
-                               (.15, 3.20, -.85, .70, 'hair'), (-.25, 3.15, .85, .72, 'hair'), (.45, 4.05, .15, .62, 'eye')):
-        spindle(p, x, z, [(r * .45, y - r * .62), (r, y - r * .18), (r * .88, y + r * .32), (r * .30, y + r * .62)],
-                role, 7)
+        p.tube([trunk[-1], (trunk[-1] + end) * .5 + V(0, .15, 0), end], [.045, .035, .025], 3, 'accent', up=Z)
+    # The canopy is a scanline globe: stacked rings of light with gaps, crossed by three meridians.
+    cy, rx = 3.35, 1.35
+    for k, (dy, role) in enumerate(((-.85, 'hair'), (-.45, 'eye'), (0, 'eye'), (.45, 'hair'), (.82, 'eye'))):
+        r = rx * (1 - (dy / 1.05) ** 2) ** .5
+        hoop(p, V(0, cy + dy, 0), Y, r, 8, role, thickness=.05)
+    for k in range(3):
+        a = k * pi / 3
+        hoop(p, V(0, cy, 0), V(cos(a), 0, sin(a)), 1.05, 8, 'eye' if k else 'hair', thickness=.045, squash=rx / 1.05)
     # Falling petals of light.
     for (x, y, z) in ((1.30, 1.70, .40), (-1.10, 1.30, -.50), (.40, .95, 1.05), (-.60, 2.05, .90)):
         box(p, (x, y, z), (.12, .12, .02), 'eye', right=V(cos(x * 3), 0, sin(x * 3)))
@@ -206,23 +215,21 @@ def holo_sail(p):
     box(p, (0, .08, 0), (.70, .16, .70), 'secondary', corner=.12)
     p.prism(V(0, .16, 0), V(0, 5.10, 0), .11, .08, 6, 'metal', up=Z)
     box(p, (0, 5.15, 0), (.26, .14, .26), 'secondary')
-    # Two layered sails lean out over the street from the mast.
+    # Two sails lean out over the street. Each is an outline of light filled with scanlines,
+    # so the street and the sky show between the lines.
     sails = (
-        ([V(.10, 4.90, 0), V(3.40, 3.60, .90), V(2.60, 3.30, -1.40)], 'eye'),
-        ([V(.10, 4.10, .20), V(2.10, 2.90, 1.40), V(1.60, 2.60, -.30)], 'accent'),
+        ([V(.10, 4.90, 0), V(3.40, 3.60, .90), V(2.60, 3.30, -1.40)], 'eye', 6),
+        ([V(.10, 4.10, .20), V(2.10, 2.90, 1.40), V(1.60, 2.60, -.30)], 'accent', 4),
     )
-    for outline, role in sails:
+    for outline, role, lines in sails:
         a, b, c = outline
-        normal = (b - a).cross(c - a).normalized()
-        if normal.y < 0:
-            normal = -normal
-            outline = [a, c, b]
-        p.slab(outline, .04, role, normal=normal, shrink=.92, back=True)
+        for q0, q1 in ((a, b), (b, c), (c, a)):
+            p.prism(q0, q1, .035, .035, 3, role, up=Y)
+        for k in range(1, lines):
+            t = k / lines
+            p.prism(a.lerp(b, t), a.lerp(c, t), .022, .022, 3, role, up=Y)
         for q in outline[1:]:
             rod(p, V(0, 5.05, 0), q, .012, 'metal', 3)
-    # A lit edge bar and a glyph band on the main sail.
-    a, b, c = sails[0][0]
-    p.prism(b, c, .04, .04, 4, 'skin', up=Y)
     p.prism(V(.10, 1.80, 0), V(.10, 2.60, 0), .14, .14, 6, 'hair', up=Z)
 
 
