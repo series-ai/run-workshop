@@ -9,7 +9,7 @@ Bridge decks run along Z. Their walking surface is at 1.60 m.
 import math
 
 from mathutils import Matrix
-from polykit import V, Y, Z
+from polykit import V, X, Y, Z
 from props_monsters_quarry import block, lamp, rail, rock, spike, strut
 
 
@@ -287,37 +287,43 @@ def tomb_gate(p):
 
 
 def sarcophagus(p):
-    for x in (-.50,.50):
-        for z in (-1.02,1.02):
-            block(p,x,.08,z,.30,.16,.30,'secondary')
-    for y,h,w,d,region in ((.14,.10,1.30,2.44,'secondary'),(.24,.52,1.14,2.22,'skin'),
-                            (.76,.17,1.34,2.48,'metal'),(.93,.16,1.11,2.16,'skin')):
-        block(p,0,y+h/2,0,w,h,d,region,corner=.21)
-    # Carved panels with ward roundels break the long sides.
+    # A plinth on four feet, a chest with carved mouldings and panels, iron ring handles, and a
+    # gabled lid that carries a knight effigy. The long side runs along Z.
+    block(p,0,.07,0,1.40,.14,2.56,'secondary')
+    for x in (-.52,.52):
+        for z in (-1.04,1.04):
+            block(p,x,.20,z,.26,.14,.26,'secondary',taper=.8)
+    block(p,0,.27,0,1.20,.08,2.28,'metal')
+    block(p,0,.58,0,1.10,.58,2.18,'skin',taper=(1.05,1.03))
+    block(p,0,.44,0,1.16,.05,2.24,'accent')
+    block(p,0,.89,0,1.22,.07,2.30,'accent')
+    # Recessed panels with ward roundels on the long sides, and a crest panel on each end.
     for s in (-1,1):
         for z in (-.56,.56):
-            block(p,s*.575,.50,z,.03,.32,.84,'accent')
-            p.prism((s*.59,.50,z),(s*.62,.50,z),.12,.10,6,'secondary',up=Y)
-        block(p,0,.50,s*1.115,.70,.30,.03,'accent')
-    # The lid edge carries a carved border. A cracked corner shows the dark inside.
-    for s in (-1,1):
-        block(p,s*.53,1.05,0,.06,.06,2.00,'accent')
-    block(p,.40,.98,1.02,.34,.10,.32,'secondary',ao=-.30)
+            block(p,s*.56,.66,z,.02,.30,.78,'primary',ao=-.10)
+            p.prism((s*.57,.66,z),(s*.61,.66,z),.10,.08,6,'accent',up=Y)
+        block(p,0,.66,s*1.10,.62,.30,.02,'primary',ao=-.10)
+        # Ring handles hang from the top moulding.
+        for z in (-.86,.86):
+            p.tube([V(s*.62,.80,z-.11),V(s*.64,.68,z-.07),V(s*.64,.68,z+.07),V(s*.62,.80,z+.11)],
+                   [.02,.02,.02,.02],4,'metal',up=X,cap_start=True,cap_end=True)
+    # The gabled lid overhangs the chest.
+    section(p,[(-.66,.92),(.66,.92),(.66,1.00),(.30,1.12),(-.30,1.12),(-.66,1.00)],-1.20,1.20,'skin')
+    block(p,0,1.13,0,.60,.03,2.30,'metal')
     # A knight effigy lies on the lid with a sword on its chest.
-    p.tube([V(0,1.09,.94),V(0,1.16,.46),V(0,1.20,-.16),V(0,1.18,-.54)],
-           [(.18,.05),(.22,.09),(.29,.13),(.27,.11)],6,'accent',up=Y,cap_start=True,cap_end=True)
-    block(p,0,1.12,-.86,.46,.06,.32,'skin')
-    p.lathe([(.07,0),(.13,.05),(.12,.18),(.04,.24)],6,'accent',center=(0,1.08,-.80),cap_start=True,cap_end=True)
-    block(p,0,1.33,-.80,.03,.06,.22,'accent')
+    p.tube([V(0,1.12,.94),V(0,1.18,.46),V(0,1.22,-.16),V(0,1.20,-.54)],
+           [(.18,.05),(.22,.09),(.27,.12),(.25,.10)],6,'accent',up=Y,cap_start=True,cap_end=True)
+    block(p,0,1.15,-.86,.46,.06,.32,'skin')
+    p.lathe([(.07,0),(.13,.05),(.12,.18),(.04,.24)],6,'accent',center=(0,1.10,-.80),cap_start=True,cap_end=True)
     for s in (-1,1):
-        block(p,s*.08,1.12,.98,.08,.10,.07,'accent')
-        block(p,s*.10,1.33,-.08,.09,.06,.14,'accent')
-    block(p,0,1.34,.14,.07,.035,.96,'metal')
-    block(p,0,1.35,-.32,.32,.04,.06,'metal')
+        block(p,s*.08,1.15,.98,.08,.10,.07,'accent')
+    block(p,0,1.35,.14,.07,.035,.96,'metal')
+    block(p,0,1.36,-.32,.32,.04,.06,'metal')
+    block(p,0,1.36,-.08,.20,.06,.12,'accent')
     # Grave candles burn at the foot.
     for x,h in ((-.36,.20),(.30,.14)):
-        drum(p,x,.24,1.12,[(.05,0),(.05,h)],'accent',5)
-        p.tube([V(x,.24+h,1.12),V(x,.29+h,1.12)],[.035,.03],4,'eye',up=Z,cap_start=True,tip_end=V(x,.36+h,1.12))
+        drum(p,x,.14,1.30,[(.05,0),(.05,h)],'accent',5)
+        p.tube([V(x,.14+h,1.30),V(x,.19+h,1.30)],[.035,.03],4,'eye',up=Z,cap_start=True,tip_end=V(x,.26+h,1.30))
 
 
 def gong(p):
@@ -355,12 +361,15 @@ def ossuary(p):
     block(p,0,2.04,.16,2.20,.12,.40,'accent')
     for x in (-.55,.54):
         for y in (.22,1.08):
-            # A lidded funerary urn with a neck, two lugs and a band of incised ware.
-            p.lathe([(.12,0),(.20,.06),(.27,.24),(.13,.46),(.17,.56)],6,'accent',center=(x,y,.26),cap_start=True,
-                    cap_end=True,band_regions=['accent','primary','accent','accent'])
-            p.lathe([(.15,0),(.04,.10)],6,'primary',center=(x,y+.56,.26),cap_end=True)
+            # A funerary urn: a foot ring, a swelling belly with carved bands, a neck, a lid with
+            # a knob, and two loop handles.
+            p.lathe([(.10,0),(.24,.18),(.26,.30),(.16,.44),(.12,.50),(.16,.54)],6,'accent',
+                    center=(x,y,.26),cap_start=True,cap_end=True,
+                    band_regions=['accent','metal','accent','primary','accent'])
+            p.lathe([(.15,0),(.06,.07)],6,'primary',center=(x,y+.54,.26),tip_end=V(x,y+.69,.26))
             for s in (-1,1):
-                block(p,x+s*.27,y+.40,.26,.06,.10,.05,'accent')
+                p.tube([V(x+s*.15,y+.46,.26),V(x+s*.27,y+.44,.26),V(x+s*.25,y+.30,.26)],[.022,.022,.022],3,
+                       'accent',up=Z,cap_start=True,cap_end=True)
     # Skulls fill the outer cells.
     for x,y in ((-.92,1.22),(.90,.36)):
         drum(p,x,y,.30,[(.08,0),(.12,.08),(.08,.18)],'accent',5)

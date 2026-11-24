@@ -654,41 +654,83 @@ def goblet(p, x, y, z, lean=0.0):
         gem(p, .03, .27, .11, .035, 'eye')
 
 
+def ingot(p, x, y, z, turn, region='accent'):
+    block(p, x, y+.04, z, .26, .08, .12, region, taper=(.80, .70), right=V(math.cos(turn), 0, math.sin(turn)), up=Y)
+
+
+def stack(p, x, z, y, height, r=.13):
+    # One coin stack: a short prism, a darker rim band and a top coin.
+    p.prism((x, y, z), (x, y+height, z), r, r*.96, 6, 'accent', up=Z, cap_start=False)
+    p.prism((x+.01, y+height, z), (x+.01, y+height+.03, z), r*.94, r*.94, 6, 'metal', up=Z, cap_start=False)
+
+
 def hoard(p, big):
+    """Layered loot instead of one dome: low coin beds, stacks, ingots, a chest, a crown and gems."""
+    rng = random.Random(901 if big else 903)
+    s = 1.0 if big else .55
+    # Two low coin beds with broken edges.
+    for cx, cz, rx, rz, h, n in ((0, 0, 1.45, 1.05, .30, 9), (-.35, -.20, .80, .60, .58, 7)):
+        if not big and h > .4:
+            continue
+        rings = []
+        shape = [rng.uniform(.72, 1.06) for _ in range(n)]
+        for t, y in ((1.0, 0), (.80, h*.55), (.42, h)):
+            rings.append([V(cx*s+math.cos(i*math.tau/n)*rx*s*t*shape[i], y*s+(rng.uniform(-.05, .06) if y else 0),
+                            cz*s+math.sin(i*math.tau/n)*rz*s*t*shape[(i+3) % n]) for i in range(n)])
+        p.loft(rings, 'accent', band_regions=['metal', 'accent'], band_ao=[-.04, .06], cap_start=True, cap_end=True)
+    # Coin stacks of uneven height round the beds.
+    stacks = (((1.30, .40, .0, .46), (-1.30, .62, .0, .38), (.55, -.92, .0, .52),
+               (-.70, .70, .14, .40), (.20, .30, .26, .34)) if big else
+              ((.62, .30, 0, .30), (-.55, .25, 0, .20), (.10, -.30, .12, .22)))
+    for x, z, y, h in stacks:
+        stack(p, x*s if big else x, z*s if big else z, y, h)
+    # Ingots stacked in a crossed pyramid.
+    ix, iz = (.95, -.40) if big else (-.20, .45)
+    for k, (dx, dz, dy, turn) in enumerate(((-.07, 0, 0, 0), (.07, 0, 0, 0), (0, -.08, .08, math.pi/2),
+                                             (0, .08, .08, math.pi/2), (0, 0, .16, .2))):
+        if not big and k > 2:
+            break
+        ingot(p, ix+dx, dy, iz+dz, turn, 'metal' if k % 2 else 'accent')
     if big:
-        heap(p, 1.56, 1.02, 231)
-        # Coins lie tilted across the slope and spill onto the floor.
-        rng = random.Random(232)
-        for i in range(6):
-            a = i*math.tau/6+rng.uniform(-.3, .3)
-            r = rng.uniform(.55, 1.10)
-            coin(p, math.cos(a)*r, .95-r*.62, math.sin(a)*r*.80, .5, a)
-        for x, z in ((1.70, .40), (.40, -1.30)):
-            coin(p, x, 0, z, .08, x)
-        coin_stack(p, 1.24, 0, .66, 4)
-        coin_stack(p, -1.10, 0, .74, 3)
-        goblet(p, .44, .64, .30, .30)
-        # A crown, a sword and loose gems top the heap.
-        p.lathe([(.20, 0), (.22, .12)], 8, 'metal', center=(-.30, .78, -.14), cap_start=True, cap_end=True)
+        # A spilled chest leans into the heap with its lid open.
+        with p.placed(Matrix.Translation(V(-1.05, .02, -.55)) @ Matrix.Rotation(.45, 4, 'Y') @
+                      Matrix.Rotation(-.18, 4, 'X')):
+            block(p, 0, .24, 0, .80, .44, .50, 'primary')
+            block(p, 0, .24, 0, .84, .08, .54, 'metal')
+            block(p, 0, .58, -.32, .80, .40, .10, 'primary', right=X, up=V(0, .5, -.87))
+            p.lathe([(.34, .40), (.18, .52)], 6, 'accent', cap_end=True, scale_z=.6)
+        # A crown tops the heap: a band and five points.
+        cx, cy, cz = -.30, .62, -.18
+        p.prism((cx, cy, cz), (cx, cy+.12, cz), .18, .20, 7, 'accent', up=Z, cap_start=False)
         for i in range(5):
             a = i*math.tau/5
-            block(p, -.30+math.cos(a)*.21, .95, -.14+math.sin(a)*.21, .05, .12, .05, 'metal')
-        gem(p, -.30, .99, -.14, .06, 'eye')
-        for x, y, z, region in ((.20, .98, .14, 'eye'), (-.70, .56, .30, 'hair'), (.80, .48, -.40, 'skin'),
-                                (.10, .40, -.92, 'eye')):
-            gem(p, x, y, z, .07, region)
-        block(p, .80, .90, -.20, .08, 1.20, .03, 'metal', right=V(.94, -.34, 0).normalized(), up=V(.34, .94, 0))
-        block(p, .60, 1.40, -.20, .40, .06, .08, 'metal')
-        gem(p, .57, 1.52, -.20, .05, 'eye')
+            x, z = cx+math.cos(a)*.19, cz+math.sin(a)*.19
+            p.tube([V(x, cy+.10, z), V(x, cy+.16, z)], [.045, .03], 3, 'accent', up=Z, cap_start=False,
+                   tip_end=V(x+math.cos(a)*.02, cy+.27, z+math.sin(a)*.02))
+        gem(p, cx, cy+.10, cz+.20, .05, 'eye')
+        # Goblets and a standing shield break the outline.
+        for x, z, y, lean in ((1.55, -.10, 0, 0),):
+            with p.placed(Matrix.Translation(V(x, y, z)) @ Matrix.Rotation(lean, 4, 'Z')):
+                p.lathe([(.10, 0), (.03, .05), (.03, .17), (.11, .25), (.10, .34)], 5, 'metal', cap_start=True,
+                        band_regions=['metal', 'metal', 'accent', 'accent'])
+        with p.placed(Matrix.Translation(V(.15, .38, -.95)) @ Matrix.Rotation(-1.15, 4, 'X')):
+            drum(p, 0, 0, 0, [(.36, 0), (.38, .04), (.12, .07)], 'skin', 7)
+        # A sword stands in the heap.
+        block(p, .70, .80, .05, .07, 1.00, .025, 'metal', taper=(.5, 1.0))
+        block(p, .70, 1.30, .05, .34, .05, .07, 'accent')
+        block(p, .70, 1.44, .05, .05, .22, .05, 'primary')
+        gems = ((.30, .34, .55, 'eye'), (-.60, .30, .35, 'hair'), (.95, .12, .80, 'skin'), (-.10, .62, .10, 'hair'))
     else:
-        heap(p, .72, .44, 233, 8)
-        coin_stack(p, .70, 0, .30, 4, .11)
-        for x, z, a in ((.30, .20, .4), (-.40, -.20, 2.0), (.10, -.40, 4.0)):
-            coin(p, x, .30, z, .5, a, .09)
-        coin(p, -.85, 0, .25, .1, 1.0, .09)
-        goblet(p, -.70, .02, -.40, 1.45)
-        gem(p, -.10, .44, .06, .06, 'eye')
-        gem(p, .30, .30, -.24, .05, 'hair')
+        p.lathe([(.10, 0), (.03, .05), (.03, .15), (.10, .22), (.09, .30)], 5, 'metal', center=(-.62, 0, -.30),
+                cap_start=True, band_regions=['metal', 'metal', 'accent', 'accent'])
+        gems = ((.05, .30, .10, 'eye'), (.40, .10, -.30, 'hair'))
+    for x, y, z, region in gems:
+        gem(p, x, y+.06, z, .07, region)
+    for k in range(3 if big else 2):
+        a = k*1.9+.4
+        r = (1.55 if big else .85)+rng.uniform(0, .2)
+        coin(p, math.cos(a)*r, 0, math.sin(a)*r*.8, .08, a, .09)
+
 
 
 def chest(p, open_):

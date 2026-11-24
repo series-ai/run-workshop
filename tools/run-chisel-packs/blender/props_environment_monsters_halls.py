@@ -205,35 +205,42 @@ def rim_low_cove(p):
 
 # ---- Local glow ------------------------------------------------------------------------
 
-GLOW_RINGS = (('eye', .10), ('eye', -.10), ('accent', -.02), ('primary', -.06), ('skin', -.10))
+GLOW_STEPS = (('eye', .12), ('eye', .02), ('accent', .04), ('accent', -.06), ('primary', -.02), ('primary', -.10),
+              ('skin', -.08))
 
 
-def glow_pool(p, seed, radius, stretch=1.0):
-    """Flat glow decal. Concentric ragged bands fade from the hot centre to the floor colour."""
+def glow_pool(p, seed, radius, stretch=1.0, n=11, bands=GLOW_STEPS):
+    """A stepped glow pool. Each ring is a terrace a few millimetres below the one inside it, so the
+    pool reads as a shallow rimstone basin. The value falls from a small hot core to the floor colour.
+    The core is 0.036 m above the floor and the outer riser meets the floor at Y = 0."""
     rng = random.Random(seed)
-    n = 11
     shape = [rng.uniform(.82, 1.0) for _ in range(n)]
-    steps = (.16, .34, .56, .78, 1.0)
-    rings = [[V(math.cos(i*math.tau/n)*radius*s*shape[i]*stretch, .014-.002*k,
-                math.sin(i*math.tau/n)*radius*s*shape[i]) for i in range(n)] for k, s in enumerate(steps)]
-    # The outer ring sits just under the inner rings so the bands step down to the floor.
-    rings.append([V(q.x*1.02, 0, q.z*1.02) for q in rings[-1]])
-    for k in range(len(steps)-1):
-        region, ao = GLOW_RINGS[k]
-        _band(p, rings[k], rings[k+1], region, ao)
-    _band(p, rings[-2], rings[-1], GLOW_RINGS[-1][0], GLOW_RINGS[-1][1])
-    centre = p.vert(V(0, .014, 0))
-    first = [p.vert(q) for q in rings[0]]
-    for i in range(n):
-        p.face((centre, first[i], first[(i+1) % n]), 'eye', ao=.22, toward=Y)
+    count = len(bands)
+    top = .036
+    heights = [top*(1-k/count) for k in range(count)]+[0.0]
+    rims = []
+    for k in range(count):
+        f = ((k+1)/count)**1.3
+        rims.append([(math.cos(i*math.tau/n)*radius*f*shape[i]*stretch*(1+rng.uniform(-.05, .05)),
+                      math.sin(i*math.tau/n)*radius*f*shape[i]*(1+rng.uniform(-.05, .05))) for i in range(n)])
 
+    def verts(k, y):
+        return [p.vert(V(x, y, z)) for x, z in rims[k]]
 
-def _band(p, inner, outer, region, ao):
-    a = [p.vert(q) for q in inner]
-    b = [p.vert(q) for q in outer]
-    n = len(a)
+    centre = p.vert(V(0, top, 0))
+    first = verts(0, top)
     for i in range(n):
-        p.face((a[i], b[i], b[(i+1) % n], a[(i+1) % n]), region, ao=ao, toward=Y)
+        p.face((centre, first[i], first[(i+1) % n]), bands[0][0], ao=bands[0][1], toward=Y)
+    for k in range(count):
+        region, ao = bands[k]
+        if k:
+            a, b = verts(k-1, heights[k]), verts(k, heights[k])
+            for i in range(n):
+                p.face((a[i], b[i], b[(i+1) % n], a[(i+1) % n]), region, ao=ao, toward=Y)
+        # The riser at the outer edge of this terrace steps down to the next one.
+        hi, lo = verts(k, heights[k]), verts(k, heights[k+1])
+        for i in range(n):
+            p.face((hi[i], lo[i], lo[(i+1) % n], hi[(i+1) % n]), region, ao=ao-.10, away_from=V(0, heights[k], 0))
 
 
 def light_card(p, seed, width, height):
@@ -457,40 +464,51 @@ def colonnade(p):
 
 def colossus(p):
     # A crowned ash king stands on a stepped plinth with a great hammer, head down.
-    # The figure faces +Z and the crown is 9.2 m high.
-    block(p, 0, .30, 0, 3.40, .60, 2.80, 'secondary', corner=.16)
-    block(p, 0, .84, 0, 2.90, .48, 2.40, 'skin', corner=.12)
-    block(p, 0, .88, 1.21, 2.40, .14, .04, 'accent')
-    p.prism((0, .80, 1.22), (0, .80, 1.26), .20, .18, 6, 'eye', up=Y)
+    # The figure faces +Z and the crown is 9.2 m high. Bevelled plates armour the chest, the
+    # shoulders and the hips. Thin raised strips carve filigree on the plates.
+    block(p, 0, .30, 0, 3.40, .60, 2.80, 'secondary')
+    block(p, 0, .84, 0, 2.90, .48, 2.40, 'skin', taper=(.94, .92))
+    block(p, 0, .88, 1.15, 2.30, .14, .04, 'accent')
     base = 1.08
-    # Robed legs and the hem.
-    p.lathe([(1.10, base), (1.00, base+.60), (.86, base+2.60), (.80, base+3.20)], 7, 'primary', cap_start=True,
+    # Robed legs, the hem and the sabatons.
+    p.lathe([(1.10, base), (1.00, base+.60), (.86, base+2.60), (.80, base+3.20)], 6, 'primary', cap_start=True,
             scale_z=.70, band_regions=['secondary', 'primary', 'primary'])
     for s in (-1, 1):
-        block(p, s*.40, base+.12, .66, .42, .24, .56, 'skin')
+        block(p, s*.40, base+.12, .66, .42, .24, .56, 'metal', bevel=.04)
+    # Hip plates hang over the robe.
+    for s in (-1, 1):
+        block(p, s*.48, base+2.86, .42, .62, .80, .10, 'metal', taper=(1.25, 1.0),
+              right=V(1, 0, -s*.35).normalized(), up=V(0, 1, .25).normalized())
     # The belt, the chest and the shoulders.
-    p.lathe([(.86, base+3.20), (.92, base+3.40), (1.04, base+4.60), (1.28, base+5.20), (.60, base+5.50)], 8, 'skin',
+    p.lathe([(.86, base+3.20), (.92, base+3.40), (1.04, base+4.60), (1.28, base+5.20), (.60, base+5.50)], 7, 'skin',
             scale_z=.62, cap_end=True, band_regions=['accent', 'skin', 'skin', 'metal'])
+    # A bevelled breastplate with a filigree chevron and a ward gem.
+    block(p, 0, base+4.46, .50, 1.36, 1.24, .20, 'metal', bevel=.05, taper=(1.16, 1.0), up=V(0, 1, -.16).normalized())
+    for s in (-1, 1):
+        block(p, s*.26, base+4.42, .62, .06, .62, .04, 'accent', right=V(1, s*.62, 0).normalized(),
+              up=V(-s*.62, 1, 0).normalized())
+    block(p, 0, base+4.98, .58, 1.10, .06, .05, 'accent')
+    p.prism((0, base+4.16, .62), (0, base+4.16, .68), .12, .10, 6, 'eye', up=Y)
     for s in (-1, 1):
         p.lathe([(.48, 0), (.56, .24), (.34, .50)], 6, 'metal', center=(s*1.18, base+5.02, 0), cap_start=True,
-                cap_end=True)
+                cap_end=True, band_regions=['accent', 'metal'])
         # Arms come down to the hammer haft.
         p.tube([V(s*1.24, base+5.00, 0), V(s*1.16, base+4.10, .40), V(s*.34, base+3.50, .92)],
-               [.30, .27, .22], 5, 'skin', up=Z, cap_start=True, cap_end=True)
-        block(p, s*.22, base+3.46, .96, .30, .34, .30, 'skin')
+               [.30, .27, .22], 4, 'skin', up=Z, cap_start=True, cap_end=True)
+        block(p, s*.22, base+3.46, .96, .30, .34, .30, 'metal')
     # The bearded head bows under a spiked crown.
-    p.lathe([(.30, base+5.40), (.42, base+5.70), (.40, base+6.20), (.28, base+6.44)], 7, 'skin', cap_start=True,
+    p.lathe([(.30, base+5.40), (.42, base+5.70), (.40, base+6.20), (.28, base+6.44)], 6, 'skin', cap_start=True,
             cap_end=True)
     p.tube([V(0, base+5.88, .30), V(0, base+5.40, .46), V(0, base+4.90, .40)], [(.30, .12), (.26, .14), (.10, .08)],
-           5, 'accent', up=Z, cap_start=True, cap_end=True)
+           4, 'accent', up=Z, cap_start=True, cap_end=True)
     block(p, 0, base+6.02, .38, .44, .06, .06, 'eye')
     p.lathe([(.44, base+6.30), (.46, base+6.56)], 8, 'metal', cap_start=True, cap_end=True)
-    for i in range(6):
-        a = i*math.tau/6+math.pi/6
+    for i in range(5):
+        a = i*math.tau/5+math.pi/2
         stake(p, math.cos(a)*.40, base+6.50, math.sin(a)*.40, .08, .46, 'metal', dx=math.cos(a)*.12, dz=math.sin(a)*.12)
     # The hammer stands head down in front of the figure.
     strut(p, (0, base+.30, 1.06), (0, base+3.90, .98), .08, 'primary')
-    block(p, 0, base+.40, 1.08, 1.10, .62, .62, 'metal', corner=.08)
+    block(p, 0, base+.40, 1.08, 1.10, .62, .62, 'metal', bevel=.06)
     block(p, 0, base+.40, 1.08, 1.16, .10, .66, 'accent')
 
 
@@ -684,7 +702,7 @@ def flooded_floor(p):
 
 def fungus_glow(p):
     # A cluster of glowing shelf fungi and tall caps. The glow pool lights the floor.
-    glow_pool(p, 491, 1.20)
+    glow_pool(p, 491, 1.10, n=8, bands=(('eye', .10), ('accent', .02), ('primary', -.04), ('skin', -.08)))
     for x, z, h, r, lean in ((0, 0, 1.70, .52, .10), (.48, .30, 1.06, .36, -.08), (-.42, .26, .78, .30, .06),
                              (.20, -.46, .56, .24, 0)):
         p.tube([V(x, 0, z), V(x+lean*.5, h*.5, z), V(x+lean, h*.92, z)], [r*.30, r*.22, r*.18], 6, 'accent',
