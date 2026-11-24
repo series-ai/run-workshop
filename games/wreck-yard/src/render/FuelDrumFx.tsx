@@ -7,9 +7,10 @@ import { FUEL_DRUM } from '../sim/fuelDrum';
 import type { YardRender } from './presentation';
 import { glowTexture, smokeTexture } from './style/glowTexture';
 
-/** Damage share from which a drum vents smoke, and from which it glows red hot. */
-const VENT_SHARE = 0.4;
+/** Damage share from which an unlit drum glows red hot. */
 const HOT_SHARE = 0.75;
+/** Smoke puffs per second from a lit drum. */
+const LIT_PUFFS_PER_SECOND = 18;
 const PUFFS = 140;
 const SPARKS = 160;
 /** Top of the drum above its center (the drum is 0.96 m tall). */
@@ -27,9 +28,17 @@ const particles = (count: number): Particle[] => Array.from({ length: count }, (
 }));
 
 /**
- * How close each fuel drum is to going off (sim/fuelDrum.ts): a damaged drum
- * vents smoke, a badly damaged one glows red hot, and a lit drum flashes
- * faster as its fuse runs out and throws sparks from its cap.
+ * Smoke means that the drum will explode: only a lit drum, whose fuse is
+ * running, vents it. A damaged drum that is not lit does not smoke.
+ */
+export function drumSmokePerSecond({ lit }: { readonly lit: boolean }): number {
+  return lit ? LIT_PUFFS_PER_SECOND : 0;
+}
+
+/**
+ * How close each fuel drum is to going off (sim/fuelDrum.ts): a badly damaged
+ * drum glows red hot, and a lit drum vents smoke, flashes faster as its fuse
+ * runs out, and throws sparks from its cap.
  */
 export function FuelDrumFx({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   const glows = useRef<(THREE.Sprite | null)[]>([]);
@@ -76,9 +85,9 @@ export function FuelDrumFx({ renderRef }: { renderRef: MutableRefObject<YardRend
       sprite.material.opacity = lit ? 0.45 + 0.55 * pulse : 0.25 + 0.2 * pulse;
     }
 
-    owed.current.puffs += emitters.reduce((sum, e) => sum + (e.share >= VENT_SHARE || e.lit ? (e.lit ? 18 : 3 + 8 * e.share) * delta : 0), 0);
+    owed.current.puffs += emitters.reduce((sum, e) => sum + drumSmokePerSecond(e) * delta, 0);
     owed.current.sparks += emitters.reduce((sum, e) => sum + (e.lit ? 70 * delta : 0), 0);
-    const venting = emitters.filter((e) => e.share >= VENT_SHARE || e.lit);
+    const venting = emitters.filter((e) => drumSmokePerSecond(e) > 0);
     const lit = emitters.filter((e) => e.lit);
 
     const puffMeshNow = puffMesh.current;
