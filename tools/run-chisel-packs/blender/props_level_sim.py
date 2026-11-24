@@ -9,6 +9,7 @@ from props_environment_sim_civic_life import ENVIRONMENT_PROPS as CIVIC_LIFE_PRO
 from props_environment_sim_district import ENVIRONMENT_PROPS as DISTRICT_PROPS
 from props_environment_sim_finish import ENVIRONMENT_PROPS as FINISH_PROPS
 from props_environment_sim_parity import ENVIRONMENT_PROPS as PARITY_PROPS
+from props_environment_sim_streetscape import ENVIRONMENT_PROPS as STREETSCAPE_PROPS
 from props_environment_sim_towers import ENVIRONMENT_PROPS as TOWER_PROPS
 from props_environment_sim_streets import ENVIRONMENT_PROPS as STREET_PROPS, faceted_sedan
 from props_kit_sim import SIM_KIT_STATIC
@@ -513,6 +514,7 @@ _SIM_LEVEL_BUILDERS = [
     *CIVIC_LIFE_PROPS,
     *STREET_PROPS,
     *PARITY_PROPS,
+    *STREETSCAPE_PROPS,
     (prop_road_straight, 'Asphalt Straight Road'),
     (prop_road_corner, 'Asphalt Corner Road'),
     (prop_road_tsplit, 'Asphalt T-Intersection'),

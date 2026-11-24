@@ -888,8 +888,11 @@ def _paving_base(p, top=0.148):
 
 
 def _slab(p, x0, x1, z0, z1, ao=0.0, region='skin', gap=0.012):
-    p.box(((x0 + x1) / 2, 0.153, (z0 + z1) / 2), (x1 - x0 - gap, 0.01, z1 - z0 - gap), region,
-          ao=ao, cap_start=False)
+    # One top face 10 mm above the base. The darker base shows in the joints. The 10 mm slab
+    # sides are too small to see, so a slab costs 2 triangles.
+    a, b, c, d = x0 + gap / 2, x1 - gap / 2, z0 + gap / 2, z1 - gap / 2
+    p.face([p.vert(V(a, 0.158, c)), p.vert(V(b, 0.158, c)), p.vert(V(b, 0.158, d)), p.vert(V(a, 0.158, d))],
+           region, toward=Y, ao=ao)
 
 
 def prop_sim_env_paving_slabs(p):
