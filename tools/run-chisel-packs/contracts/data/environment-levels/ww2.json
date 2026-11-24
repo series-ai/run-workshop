@@ -27,7 +27,7 @@
         ]
       },
       {
-        "id": "prop_ww2_env_road_lane",
+        "id": "prop_ww2_env_road_lane_mud",
         "position": [
           -36,
           0,
@@ -502,7 +502,7 @@
         "hideWithRoof": true
       },
       {
-        "id": "prop_ww2_env_clock_hall",
+        "id": "prop_ww2_env_clock_hall_body",
         "position": [
           -12,
           0.24,
@@ -1315,6 +1315,68 @@
           0.24,
           3.6
         ]
+      },
+      {
+        "id": "prop_ww2_env_clock_hall_roof",
+        "position": [
+          -12.0,
+          3.97,
+          -6.0
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_ww2_env_parlour_set",
+        "position": [
+          -14.0,
+          0.34,
+          6.0
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_shop_signs",
+        "position": [
+          -14.0,
+          1.24,
+          3.52
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_war_memorial",
+        "position": [
+          -21.0,
+          0.24,
+          7.0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_saloon_car",
+        "position": [
+          -27.0,
+          0.24,
+          2.6
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_tourer_car",
+        "position": [
+          6.2,
+          0.24,
+          -1.9
+        ],
+        "rotationY": -1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_rear_town",
+        "position": [
+          -11.975,
+          -0.03,
+          15.86
+        ],
+        "rotationY": 3.141592653589793
       }
     ],
     "route": [
@@ -1371,7 +1433,7 @@
       [
         18,
         0.98,
-        12.5
+        10.4
       ]
     ],
     "alternateRoutes": {
@@ -1449,9 +1511,9 @@
           10.5
         ],
         [
-          -3,
+          -0.6,
           0.24,
-          10.5
+          9.4
         ]
       ],
       "church": [
@@ -1489,9 +1551,9 @@
     },
     "routeEndTargets": {
       "main": [
-        18,
-        1.4,
-        15.0
+        20.0,
+        1.75,
+        13.9
       ],
       "alternates": {
         "market_square": [
@@ -1500,9 +1562,9 @@
           7
         ],
         "bindery": [
-          -11.5,
-          1.5,
-          11.5
+          -7.5,
+          1.4,
+          11.4
         ],
         "church": [
           30,
@@ -1524,7 +1586,7 @@
     ],
     "props": [
       {
-        "id": "prop_ww2_env_cliff_tall",
+        "id": "prop_ww2_env_cliff_tall_cave",
         "position": [
           -21,
           0,
@@ -1592,14 +1654,6 @@
         "position": [
           -21,
           0,
-          -12
-        ]
-      },
-      {
-        "id": "prop_ww2_env_field_margin",
-        "position": [
-          -21,
-          0,
           -6
         ]
       },
@@ -1633,14 +1687,6 @@
           -21,
           2.61,
           0
-        ]
-      },
-      {
-        "id": "prop_ww2_env_field_margin",
-        "position": [
-          -15,
-          0,
-          -12
         ]
       },
       {
@@ -1788,7 +1834,7 @@
         ]
       },
       {
-        "id": "prop_ww2_env_road_lane",
+        "id": "prop_ww2_env_road_lane_mud",
         "position": [
           9,
           0.9,
@@ -2155,7 +2201,7 @@
         "rotationY": 1.5707963267948966
       },
       {
-        "id": "prop_ww2_env_canvas_hall",
+        "id": "prop_ww2_env_canvas_hall_frame",
         "position": [
           -8,
           0.24,
@@ -2384,38 +2430,6 @@
           10.7
         ],
         "rotationY": -1.17
-      },
-      {
-        "id": "prop_ww2_env_field_margin",
-        "position": [
-          27.0,
-          0.0,
-          -18.0
-        ]
-      },
-      {
-        "id": "prop_ww2_env_field_margin",
-        "position": [
-          27.0,
-          0.0,
-          -12.0
-        ]
-      },
-      {
-        "id": "prop_ww2_env_field_margin",
-        "position": [
-          27.0,
-          0.0,
-          -6.0
-        ]
-      },
-      {
-        "id": "prop_ww2_env_field_margin",
-        "position": [
-          27.0,
-          0.0,
-          0.0
-        ]
       },
       {
         "id": "prop_ww2_env_coast_beach",
@@ -2673,19 +2687,20 @@
       {
         "id": "prop_ww2_env_flak_bunker",
         "position": [
-          -20.5,
+          -25.8,
           0.16,
-          9.4242
-        ]
+          9.6
+        ],
+        "rotationY": 1.5707963267948966
       },
       {
         "id": "prop_ww2_env_flak_gun",
         "position": [
-          -21.0,
+          -25.87,
           6.24,
-          9.35
+          10.1
         ],
-        "rotationY": 0.7853981633974483
+        "rotationY": 2.3608
       },
       {
         "id": "prop_ww2_env_pillbox_cliff",
@@ -2716,9 +2731,9 @@
       {
         "id": "prop_watchtower",
         "position": [
-          25.5,
+          19.6,
           0.24,
-          -14.5
+          -20.0
         ]
       },
       {
@@ -2806,6 +2821,110 @@
           -6.0
         ],
         "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_sunken_lane_end",
+        "position": [
+          27,
+          0,
+          -18
+        ]
+      },
+      {
+        "id": "prop_ww2_env_sunken_lane",
+        "position": [
+          27,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_sunken_lane",
+        "position": [
+          27,
+          0,
+          -6
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_sunken_lane_end",
+        "position": [
+          27,
+          0,
+          0
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_mud_cratered",
+        "position": [
+          -21,
+          0,
+          -12
+        ]
+      },
+      {
+        "id": "prop_ww2_env_mud_edge",
+        "position": [
+          -15,
+          0,
+          -12
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_battle_debris",
+        "position": [
+          -11.0,
+          0.24,
+          -15.3
+        ],
+        "rotationY": 0.3
+      },
+      {
+        "id": "prop_ww2_env_bunk_room",
+        "position": [
+          -9.0,
+          0.34,
+          -6.0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_submarine",
+        "position": [
+          -14.0,
+          -1.28,
+          24.2
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_ww2_env_war_memorial",
+        "position": [
+          15.0,
+          0.24,
+          -6.2
+        ]
+      },
+      {
+        "id": "prop_ww2_env_parachute",
+        "position": [
+          -3.0,
+          0.24,
+          -7.6
+        ],
+        "rotationY": 2.2
+      },
+      {
+        "id": "prop_ww2_env_canvas_hall_roof",
+        "position": [
+          -8.0,
+          2.42,
+          -12.0
+        ],
+        "rotationY": 1.5707963267948966,
+        "hideWithRoof": true
       }
     ],
     "route": [
@@ -2883,9 +3002,9 @@
     "id": "bramley-parcel-yard",
     "routeEndTargets": {
       "main": [
-        -12.24,
-        2.04,
-        -2.12
+        -14.5,
+        1.6,
+        -0.6
       ],
       "alternates": {
         "loading_yard": [
@@ -3090,7 +3209,7 @@
         "rotationY": 1.5707963267948966
       },
       {
-        "id": "prop_ww2_env_road_lane",
+        "id": "prop_ww2_env_road_lane_mud",
         "position": [
           12,
           0,
@@ -3098,7 +3217,7 @@
         ]
       },
       {
-        "id": "prop_ww2_env_road_tee",
+        "id": "prop_ww2_env_road_tee_mud",
         "position": [
           12,
           0,
@@ -3175,7 +3294,7 @@
         "rotationY": 1.5707963267948966
       },
       {
-        "id": "prop_ww2_env_canvas_hall",
+        "id": "prop_ww2_env_canvas_hall_frame",
         "position": [
           6,
           0.24,
@@ -3445,7 +3564,7 @@
         ]
       },
       {
-        "id": "prop_ww2_env_canvas_hall",
+        "id": "prop_ww2_env_canvas_hall_frame",
         "position": [
           -7,
           0.24,
@@ -3664,6 +3783,61 @@
           2.6
         ],
         "rotationY": 0.3
+      },
+      {
+        "id": "prop_ww2_env_canvas_hall_roof",
+        "position": [
+          6,
+          2.42,
+          0
+        ],
+        "rotationY": 1.5707963267948966,
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_ww2_env_canvas_hall_roof",
+        "position": [
+          -7,
+          2.42,
+          -9
+        ],
+        "rotationY": 1.5707963267948966,
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_ww2_env_tank_destroyer",
+        "position": [
+          16.4,
+          0.24,
+          -7.6
+        ],
+        "rotationY": -0.35
+      },
+      {
+        "id": "prop_ww2_env_tourer_car",
+        "position": [
+          8.6,
+          0.24,
+          6.6
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_parachute",
+        "position": [
+          -15.0,
+          0.24,
+          10.2
+        ],
+        "rotationY": 0.6
+      },
+      {
+        "id": "prop_ww2_env_ridge_backdrop",
+        "position": [
+          0.0,
+          0.0,
+          -19.6
+        ]
       }
     ],
     "route": [
@@ -3678,9 +3852,9 @@
         0
       ],
       [
-        -11.65,
+        -8.4,
         0.24,
-        0.34
+        0.3
       ]
     ],
     "alternateRoutes": {
@@ -4038,7 +4212,7 @@
         ]
       },
       {
-        "id": "prop_ww2_env_control_tower",
+        "id": "prop_ww2_env_control_tower_body",
         "position": [
           -5.475,
           0.175,
@@ -4371,8 +4545,9 @@
         "position": [
           9.0,
           0.26,
-          -5.2
-        ]
+          -6.0
+        ],
+        "rotationY": 1.5707963267948966
       },
       {
         "id": "prop_ww2_env_flak_gun",
@@ -4449,6 +4624,34 @@
           13.4
         ],
         "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_control_tower_roof",
+        "position": [
+          -6.005,
+          5.775,
+          -11.4
+        ],
+        "rotationY": 1.570796,
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_ww2_env_dive_bomber",
+        "position": [
+          -24.0,
+          0.24,
+          4.2
+        ],
+        "rotationY": 1.5707963267948966
+      },
+      {
+        "id": "prop_post_van",
+        "position": [
+          -21.0,
+          0.24,
+          -6.4
+        ],
+        "rotationY": 3.141592653589793
       }
     ],
     "route": [
@@ -4475,12 +4678,7 @@
       [
         -6,
         1.14,
-        9
-      ],
-      [
-        -6,
-        1.14,
-        11.8
+        9.0
       ]
     ],
     "alternateRoutes": {
@@ -4513,21 +4711,21 @@
         [
           -21,
           0.24,
-          -2.5
+          -0.6
         ]
       ]
     },
     "routeEndTargets": {
       "main": [
-        -6,
-        1.9,
-        13.6
+        -6.0,
+        1.7,
+        12.9
       ],
       "alternates": {
         "mail_shed": [
-          -21,
-          2.0,
-          -8.5
+          -21.0,
+          1.2,
+          -6.4
         ]
       }
     }
@@ -4574,22 +4772,6 @@
           -27.0,
           0.0,
           -9.0
-        ]
-      },
-      {
-        "id": "prop_ww2_env_field_high",
-        "position": [
-          -27.0,
-          0.0,
-          -3.0
-        ]
-      },
-      {
-        "id": "prop_ww2_env_field_high",
-        "position": [
-          -27.0,
-          0.0,
-          3.0
         ]
       },
       {
@@ -5158,7 +5340,7 @@
         ]
       },
       {
-        "id": "prop_ww2_env_road_lane",
+        "id": "prop_ww2_env_road_lane_shelled",
         "position": [
           15.0,
           0.9,
@@ -5313,22 +5495,6 @@
         ]
       },
       {
-        "id": "prop_ww2_env_field_high",
-        "position": [
-          27.0,
-          0.0,
-          -3.0
-        ]
-      },
-      {
-        "id": "prop_ww2_env_field_high",
-        "position": [
-          27.0,
-          0.0,
-          3.0
-        ]
-      },
-      {
         "id": "prop_ww2_env_river_valley",
         "position": [
           27.0,
@@ -5383,7 +5549,8 @@
           3.41,
           4.375
         ],
-        "rotationY": 3.141593
+        "rotationY": 3.141593,
+        "hideWithRoof": true
       },
       {
         "id": "prop_ww2_env_pillbox_hex",
@@ -5461,7 +5628,7 @@
         ]
       },
       {
-        "id": "prop_ww2_env_town_ruin_open",
+        "id": "prop_ww2_env_ruin_shell_two",
         "position": [
           -21.0,
           0.24,
@@ -5476,39 +5643,6 @@
           -26.0
         ],
         "hideWithRoof": true
-      },
-      {
-        "id": "prop_ww2_env_town_shell",
-        "position": [
-          -9.0,
-          0.24,
-          -26.0
-        ]
-      },
-      {
-        "id": "prop_ww2_env_facade_town_ruin",
-        "position": [
-          -9.0,
-          0.24,
-          -24.15
-        ]
-      },
-      {
-        "id": "prop_ww2_env_roof_broken",
-        "position": [
-          -9.0,
-          5.64,
-          -26.0
-        ],
-        "hideWithRoof": true
-      },
-      {
-        "id": "prop_ww2_env_deck_broken",
-        "position": [
-          -9.0,
-          2.9,
-          -26.0
-        ]
       },
       {
         "id": "prop_ww2_env_town_shell",
@@ -5536,11 +5670,11 @@
         "hideWithRoof": true
       },
       {
-        "id": "prop_ww2_env_room_furnish",
+        "id": "prop_ww2_env_parlour_set",
         "position": [
-          2.97,
+          3.0,
           0.34,
-          -26.35
+          -26.0
         ]
       },
       {
@@ -5608,11 +5742,11 @@
         "hideWithRoof": true
       },
       {
-        "id": "prop_ww2_env_room_furnish",
+        "id": "prop_ww2_env_bunk_room",
         "position": [
-          -14.97,
+          -15.0,
           0.34,
-          -15.65
+          -16.0
         ],
         "rotationY": 3.141593
       },
@@ -6075,14 +6209,6 @@
         "rotationY": 0.3
       },
       {
-        "id": "prop_ww2_env_ruin_corner",
-        "position": [
-          -10.105,
-          0.34,
-          -26.405
-        ]
-      },
-      {
         "id": "prop_ww2_env_rubble_spill",
         "position": [
           -9.0,
@@ -6092,7 +6218,7 @@
         "rotationY": 3.141592653589793
       },
       {
-        "id": "prop_ww2_env_medical_tent",
+        "id": "prop_ww2_env_medical_tent_body",
         "position": [
           27.0,
           1.14,
@@ -6200,6 +6326,136 @@
           -16.0
         ],
         "rotationY": 4.712389326794897
+      },
+      {
+        "id": "prop_ww2_env_medical_tent_roof",
+        "position": [
+          27.0,
+          2.56,
+          -23.2
+        ],
+        "hideWithRoof": true
+      },
+      {
+        "id": "prop_ww2_env_ruin_shell_three",
+        "position": [
+          -9.0,
+          0.24,
+          -26.0
+        ]
+      },
+      {
+        "id": "prop_ww2_env_shop_signs",
+        "position": [
+          -27.0,
+          1.24,
+          -23.52
+        ]
+      },
+      {
+        "id": "prop_ww2_env_battle_debris",
+        "position": [
+          -18.5,
+          0.24,
+          -23.1
+        ],
+        "rotationY": 0.2
+      },
+      {
+        "id": "prop_ww2_env_battle_debris",
+        "position": [
+          -3.5,
+          0.24,
+          -18.9
+        ],
+        "rotationY": 2.9
+      },
+      {
+        "id": "prop_ww2_env_battle_debris",
+        "position": [
+          7.5,
+          0.24,
+          -23.1
+        ],
+        "rotationY": -0.3
+      },
+      {
+        "id": "prop_ww2_env_battle_debris",
+        "position": [
+          -26.0,
+          0.24,
+          -18.9
+        ],
+        "rotationY": 3.3
+      },
+      {
+        "id": "prop_ww2_env_mud_churned",
+        "position": [
+          27,
+          0.9,
+          -3
+        ]
+      },
+      {
+        "id": "prop_ww2_env_mud_churned",
+        "position": [
+          27,
+          0.9,
+          3
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_mud_cratered",
+        "position": [
+          -27,
+          0.9,
+          -3
+        ]
+      },
+      {
+        "id": "prop_ww2_env_mud_edge",
+        "position": [
+          -27,
+          0.9,
+          3
+        ],
+        "rotationY": 3.141592653589793
+      },
+      {
+        "id": "prop_ww2_env_tank_destroyer",
+        "position": [
+          21.4,
+          1.14,
+          -10.4
+        ],
+        "rotationY": 0.4
+      },
+      {
+        "id": "prop_ww2_env_saloon_car",
+        "position": [
+          -6.2,
+          0.24,
+          -18.9
+        ],
+        "rotationY": 1.6907963267948967
+      },
+      {
+        "id": "prop_ww2_env_parachute",
+        "position": [
+          -25.5,
+          1.14,
+          0.4
+        ],
+        "rotationY": 1.0
+      },
+      {
+        "id": "prop_ww2_env_ridge_backdrop",
+        "position": [
+          0.0,
+          0.0,
+          -34.4
+        ]
       }
     ],
     "route": [
@@ -6261,7 +6517,7 @@
       [
         -15,
         1.14,
-        3.8
+        1.2
       ]
     ],
     "alternateRoutes": {
@@ -6350,22 +6606,7 @@
         [
           15,
           1.14,
-          0.6
-        ],
-        [
-          9,
-          1.14,
-          0.6
-        ],
-        [
-          9,
-          1.26,
-          1.8
-        ],
-        [
-          9,
-          1.26,
-          3.4
+          2.5
         ]
       ],
       "dune_overlook": [
@@ -6398,9 +6639,9 @@
     },
     "routeEndTargets": {
       "main": [
-        3,
-        1.2,
-        21
+        -15.0,
+        1.5,
+        14.0
       ],
       "alternates": {
         "village_house": [
@@ -6419,9 +6660,9 @@
           5.7
         ],
         "pillbox": [
-          9,
-          1.4,
-          21
+          9.4,
+          2.0,
+          3.6
         ],
         "dune_overlook": [
           3,
