@@ -216,6 +216,76 @@
       "halos": [
         { "kind": "glow", "offset": [1.3, 3.25, -0.85], "color": "#ff8a3a", "radius": 0.6, "intensity": 0.55 }
       ]
+    },
+    "prop_monsters_env_grotto_basin": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.09, 1.12, 0.11], "color": "#9dffb0", "radius": 1.81, "intensity": 0.5 },
+        { "kind": "floor", "offset": [-0.09, 0.02, 0.11], "color": "#9dffb0", "radius": 2.9, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_grotto_mushroom": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.03, 1.95, 0.0], "color": "#9dffb0", "radius": 1.78, "intensity": 0.5 },
+        { "kind": "floor", "offset": [-0.03, 0.02, 0.0], "color": "#9dffb0", "radius": 2.85, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_grotto_pool_floor": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0.23, 0.09, 0.13], "color": "#8dffb0", "radius": 0.81, "intensity": 0.5 },
+        { "kind": "floor", "offset": [0.23, 0.02, 0.13], "color": "#8dffb0", "radius": 1.3, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_grotto_bridge": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0.0, 0.81, 0.0], "color": "#8dffb0", "radius": 2.4, "intensity": 0.5 },
+        { "kind": "floor", "offset": [0.0, 0.02, 0.0], "color": "#8dffb0", "radius": 3.0, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_grotto_alcove": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0.05, 0.89, -0.22], "color": "#8dffb0", "radius": 1.27, "intensity": 0.5 },
+        { "kind": "floor", "offset": [0.05, 0.02, -0.22], "color": "#8dffb0", "radius": 2.03, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_grotto_wall": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.03, 1.68, 0.57], "color": "#8dffb0", "radius": 1.53, "intensity": 0.5 },
+        { "kind": "floor", "offset": [-0.03, 0.02, 0.57], "color": "#8dffb0", "radius": 2.45, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_grotto_cove": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.04, 2.26, -0.04], "color": "#8dffb0", "radius": 1.18, "intensity": 0.5 },
+        { "kind": "floor", "offset": [-0.04, 0.02, -0.04], "color": "#8dffb0", "radius": 1.89, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_cavern_dome_crown": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.38, 1.96, 0.22], "color": "#ff7a2c", "radius": 2.4, "intensity": 0.5 },
+        { "kind": "floor", "offset": [-0.38, 0.02, 0.22], "color": "#ff7a2c", "radius": 3.0, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_forge_table": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0.25, 1.01, 0.02], "color": "#ff8a3a", "radius": 0.5, "intensity": 0.5 },
+        { "kind": "floor", "offset": [0.25, 0.02, 0.02], "color": "#ff8a3a", "radius": 0.8, "intensity": 0.3 }
+      ]
+    },
+    "prop_monsters_env_forge_anvil": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.29, 0.9, -0.03], "color": "#ff8a3a", "radius": 0.5, "intensity": 0.5 },
+        { "kind": "floor", "offset": [-0.29, 0.02, -0.03], "color": "#ff8a3a", "radius": 0.8, "intensity": 0.3 }
+      ]
     }
   }
 }

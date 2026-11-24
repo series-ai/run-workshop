@@ -69,6 +69,24 @@
       "halos": [
         { "kind": "glow", "offset": [0.69, 1.62, 0.04], "color": "#f08a3c", "radius": 0.4, "intensity": 0.6 }
       ]
+    },
+    "prop_medieval_env_int_hearth": {
+      "emissive": { "region": "accent", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0.07, 0.72, 0.1], "color": "#f08a3c", "radius": 0.9, "intensity": 0.6 },
+        { "kind": "floor", "offset": [0.07, 0.02, 0.5], "color": "#f08a3c", "radius": 1.8, "intensity": 0.35 }
+      ]
+    },
+    "prop_medieval_env_int_lining_shelf": {
+      "halos": [
+        { "kind": "glow", "offset": [0.28, 1.78, -0.05], "color": "#ffcf7a", "radius": 0.45, "intensity": 0.45 }
+      ]
+    },
+    "prop_medieval_env_int_lining_tapestry": {
+      "halos": [
+        { "kind": "glow", "offset": [-1.32, 1.78, -0.1], "color": "#ffcf7a", "radius": 0.45, "intensity": 0.45 },
+        { "kind": "glow", "offset": [1.32, 1.78, -0.1], "color": "#ffcf7a", "radius": 0.45, "intensity": 0.45 }
+      ]
     }
   }
 }
