@@ -10,7 +10,8 @@ on centerlines Z = -0.90 and X = -0.90. Roof panels span 2 m square.
 The buildings occupy 6 x 4 m plots. Their front thresholds are at Z = 2.
 """
 
-from polykit import V, X, Z
+from polykit import V, X, Y, Z
+from props_environment_sim_streets import blob
 from props_level_common import gable_roof, tile_base
 
 
@@ -279,14 +280,19 @@ def prop_sim_env_park_pergola(p):
 
 
 def prop_sim_env_rain_bed(p):
-    tile_base(p, 2, 1, 0.16, 'eye')
+    # Raised stone curb planter bed with lush faceted shrubs and blossom clusters (replaces V-blades).
+    tile_base(p, 2.0, 1.0, 0.16, 'secondary', ao=-0.12)
     for z in (-0.44, 0.44):
-        p.box((0, 0.16, z), (2, 0.32, 0.12), 'skin')
+        p.box((0, 0.22, z), (2.0, 0.44, 0.13), 'skin', bevel=0.015)
     for x in (-0.94, 0.94):
-        p.box((x, 0.16, 0), (0.12, 0.32, 0.76), 'skin')
-    for x, h in ((-0.58, 0.54), (0.04, 0.82), (0.54, 0.64)):
-        for dx in (-0.19, 0.16):
-            p.prism((x, 0.16, 0), (x + dx, h, 0.08), 0.095, 0.018, 5, 'hair')
+        p.box((x, 0.22, 0), (0.13, 0.44, 0.76), 'skin', bevel=0.015)
+    p.box((0, 0.44, 0), (2.06, 0.05, 1.06), 'skin', ao=0.06)
+    p.box((0, 0.36, 0), (1.76, 0.06, 0.76), 'secondary', ao=-0.16)
+    for i, (x, z, r) in enumerate(((-0.62, 0.04, 0.32), (-0.02, -0.05, 0.38), (0.60, 0.03, 0.30))):
+        blob(p, (x, 0.44 + r * 0.65, z), r, r * 0.85, r * 0.82, 'hair', 240 + i, ao=0.02)
+    for i, (x, z) in enumerate(((-0.34, 0.22), (0.30, 0.20), (-0.78, -0.16), (0.76, -0.14), (0.04, 0.24))):
+        blob(p, (x, 0.56, z), 0.13, 0.10, 0.13, 'primary' if i % 2 else 'accent', 250 + i,
+             n=5, heights=(-0.4, 0.4), radii=(1.0, 0.8), ao=0.14)
 
 
 def prop_sim_env_lane_rise(p):
@@ -459,31 +465,66 @@ def prop_sim_env_water_tower(p):
 
 
 def prop_sim_env_exchange_tower(p):
-    # A 4 x 3.4 m exchange block with chamfered corners: three glazed floors with mullions between
-    # stone spandrels, a projecting cornice, a plant room and a glazed entrance with a canopy at +Z.
-    p.box((0, 3.6, 0), (4, 7.2, 3.4), 'skin', corner=0.34, cap_start=False)
-    faces = ((Z, 3.4 / 2, 4.0 - 0.8, X), (-Z, 3.4 / 2, 4.0 - 0.8, -X), (X, 2.0, 3.4 - 0.8, -Z), (-X, 2.0, 3.4 - 0.8, Z))
-    for normal, half_depth, width, across in faces:
-        plane = normal * (half_depth + 0.004)
-        rows = ((1.0, 2.3), (3.2, 4.5), (5.2, 6.5)) if normal.z <= 0.5 else ((3.2, 4.5), (5.2, 6.5))
-        for y0, y1 in rows:
-            c = plane + V(0, (y0 + y1) / 2, 0)
-            a, b = across * (width / 2), V(0, (y1 - y0) / 2, 0)
-            p.face([p.vert(c - a - b), p.vert(c + a - b), p.vert(c + a + b), p.vert(c - a + b)], 'eye', toward=normal,
-                   ao=0.06)
-        for k in (-1, 0, 1):
-            m = plane + normal * 0.012 + across * (k * width / 4)
-            w, b0, b1 = across * 0.05, V(0, 0.9, 0), V(0, 6.6, 0)
-            p.face([p.vert(m - w + b0), p.vert(m + w + b0), p.vert(m + w + b1), p.vert(m - w + b1)], 'metal', toward=normal)
-    # The entrance: glass doors in a dark frame under a projecting canopy.
-    p.face([p.vert(V(x, y, 1.704)) for x, y in ((-1.2, 0.0), (1.2, 0.0), (1.2, 2.5), (-1.2, 2.5))], 'metal', toward=Z)
-    p.face([p.vert(V(x, y, 1.712)) for x, y in ((-1.08, 0.06), (1.08, 0.06), (1.08, 2.36), (-1.08, 2.36))], 'eye',
-           toward=Z, ao=0.12)
-    p.face([p.vert(V(x, y, 1.72)) for x, y in ((-0.03, 0.06), (0.03, 0.06), (0.03, 2.36), (-0.03, 2.36))], 'metal', toward=Z)
-    p.box((0, 2.7, 2.2), (3.0, 0.16, 1.0), 'primary', cap_start=True, ao=0.04)
-    p.box((0, 7.36, 0), (4.24, 0.32, 3.64), 'metal', corner=0.4)
-    p.box((-0.4, 8.12, -0.22), (2.82, 1.2, 2.42), 'primary', corner=0.24, cap_start=False)
-    p.box((-0.62, 9.0, -0.28), (1.68, 0.56, 1.6), 'metal', corner=0.22, cap_start=False)
+    # A sculpted 3-storey modular glazed corner exchange building (4 x 3.4 m footprint):
+    # stone plinth, recessed ground-floor storefront windows with canopy on BOTH +Z and -X faces
+    # (the -X face greets the Lantern Steps bridge!), recessed upper window bays with stone pilasters,
+    # projecting sills, steel mullions, bracketed cornice, and a detailed mechanical penthouse.
+    W, D, H = 4.0, 3.4, 7.6
+    # Core recessed masonry shell.
+    p.box((0, H / 2, 0), (W - 0.16, H, D - 0.16), 'skin', cap_start=False)
+    # Ground-floor rusticated stone plinth + belt string courses between storeys.
+    p.box((0, 0.28, 0), (W + 0.08, 0.56, D + 0.08), 'primary', cap_start=False, ao=-0.04)
+    for sy in (2.82, 5.18):
+        p.box((0, sy, 0), (W + 0.14, 0.18, D + 0.14), 'skin', ao=0.06)
+        p.box((0, sy - 0.10, 0), (W + 0.08, 0.08, D + 0.08), 'primary', ao=-0.04)
+    # Corner stone piers with quoin blocks on all 4 corners.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            p.box((sx * (W / 2 - 0.22), H / 2, sz * (D / 2 - 0.22)), (0.48, H, 0.48), 'skin', cap_start=False)
+            for i in range(6):
+                qy = 0.90 + 1.05 * i
+                p.box((sx * (W / 2 - 0.18), qy, sz * (D / 2 - 0.18)), (0.54, 0.34, 0.54), 'skin', ao=0.04)
+    # Four articulated facades with recessed glazed bays, mullions, projecting sills & lintels.
+    faces = (
+        (Z, D / 2, W, X),
+        (-Z, D / 2, W, -X),
+        (X, W / 2, D, -Z),
+        (-X, W / 2, D, Z),
+    )
+    for normal, half_d, span, across in faces:
+        # Center pilaster dividing each facade into two crisp architectural bays.
+        p.box(normal * (half_d - 0.04) + V(0, H / 2, 0), (0.34, H, 0.24), 'skin', right=across, cap_start=False)
+        bay_w = (span - 1.24) / 2
+        for side in (-1, 1):
+            bx = across * (side * (0.17 + bay_w / 2))
+            # Ground-floor recessed storefront bay (0.56..2.52) with transom & canopy.
+            c_g = normal * (half_d - 0.12) + bx + V(0, 1.54, 0)
+            p.box(c_g, (bay_w - 0.06, 1.96, 0.08), 'eye', right=across, ao=-0.04)
+            p.box(normal * (half_d - 0.06) + bx + V(0, 2.08, 0), (bay_w, 0.08, 0.12), 'metal', right=across)
+            p.box(normal * (half_d - 0.06) + bx + V(0, 1.54, 0), (0.06, 1.96, 0.12), 'metal', right=across)
+            p.box(normal * (half_d + 0.04) + bx + V(0, 0.58, 0), (bay_w + 0.08, 0.10, 0.18), 'skin', right=across, ao=0.06)
+            # Two upper storeys of recessed windows with projecting sills, lintels & cross mullions.
+            for wy in (3.92, 6.26):
+                p.box(normal * (half_d - 0.10) + bx + V(0, wy, 0), (bay_w - 0.10, 1.46, 0.08), 'eye', right=across, ao=-0.02)
+                p.box(normal * (half_d - 0.04) + bx + V(0, wy, 0), (0.06, 1.46, 0.10), 'metal', right=across)
+                p.box(normal * (half_d - 0.04) + bx + V(0, wy + 0.18, 0), (bay_w - 0.10, 0.06, 0.10), 'metal', right=across)
+                p.box(normal * (half_d + 0.06) + bx + V(0, wy - 0.78, 0), (bay_w + 0.08, 0.10, 0.22), 'skin', right=across, ao=0.08)
+                p.box(normal * (half_d + 0.04) + bx + V(0, wy + 0.78, 0), (bay_w + 0.06, 0.14, 0.18), 'primary', right=across, ao=0.04)
+        # Striped entrance marquee canopy on BOTH -X (bridge view) and +Z (street view) facades.
+        if normal.x < -0.5 or normal.z > 0.5:
+            canopy_w = span - 0.70
+            p.box(normal * (half_d + 0.42) + V(0, 2.66, 0), (canopy_w, 0.16, 0.88), 'primary', right=across, ao=0.04)
+            p.box(normal * (half_d + 0.84) + V(0, 2.72, 0), (canopy_w + 0.08, 0.12, 0.08), 'skin', right=across, ao=0.10)
+            for rx in (-canopy_w * 0.36, canopy_w * 0.36):
+                p.prism(normal * half_d + across * rx + V(0, 3.16, 0),
+                        normal * (half_d + 0.76) + across * rx + V(0, 2.72, 0), 0.025, 0.025, 4, 'metal', up=Y)
+    # Bracketed projecting cornice, parapet coping & mechanical penthouse with skylight.
+    p.box((0, H + 0.16, 0), (W + 0.44, 0.28, D + 0.44), 'skin', bevel=0.03, ao=0.08)
+    p.box((0, H + 0.54, 0), (W + 0.06, 0.48, D + 0.06), 'primary', cap_start=False)
+    p.box((0, H + 0.82, 0), (W + 0.14, 0.10, D + 0.14), 'skin', ao=0.10)
+    p.box((-0.35, H + 1.38, -0.20), (2.40, 1.12, 2.00), 'primary', cap_start=False)
+    p.box((-0.35, H + 1.98, -0.20), (2.52, 0.12, 2.12), 'metal', ao=0.06)
+    p.box((0.95, H + 1.12, 0.55), (0.86, 0.62, 0.86), 'metal', cap_start=False)
 
 
 def prop_sim_env_kiln_stack(p):

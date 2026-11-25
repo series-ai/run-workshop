@@ -632,13 +632,20 @@ def _arch(p, x, z, radius, y, side, region='secondary'):
 
 def prop_sim_env_police_car(p):
     faceted_sedan(p, 'skin', 'secondary')
-    p.box((0, 1.51, -0.3), (1.0, 0.07, 0.24), 'secondary')
+    # Sleek roof lightbar on twin stanchions.
+    for sx in (-0.42, 0.42):
+        p.box((sx, 1.50, -0.32), (0.08, 0.06, 0.16), 'metal')
+    p.box((0, 1.55, -0.32), (1.06, 0.05, 0.24), 'secondary', bevel=0.01)
     for side, region in ((-1, 'primary'), (1, 'accent')):
-        p.box((side * 0.27, 1.58, -0.3), (0.42, 0.08, 0.2), region, ao=0.14)
-    p.box((0, 0.42, 2.08), (1.2, 0.26, 0.08), 'secondary')
+        p.box((side * 0.32, 1.61, -0.32), (0.40, 0.085, 0.20), region, bevel=0.02, ao=0.18)
+    p.box((0, 1.61, -0.32), (0.20, 0.085, 0.20), 'skin', ao=0.16)
+    # Heavy push bumper with vertical uprights + side patrol stripe.
+    p.box((0, 0.44, 2.16), (1.10, 0.08, 0.09), 'secondary')
+    p.box((0, 0.62, 2.15), (0.98, 0.07, 0.08), 'secondary')
+    for sx in (-0.42, 0.42):
+        p.box((sx, 0.50, 2.14), (0.08, 0.38, 0.12), 'secondary', bevel=0.015)
     for side in (-1, 1):
-        p.face([p.vert(V(side * 0.884, h, z)) for h, z in ((0.6, 1.0), (0.6, -1.55), (0.66, -1.55), (0.66, 1.0))],
-               'accent', toward=X * side, ao=0.06)
+        p.box((side * 0.90, 0.64, -0.25), (0.016, 0.07, 2.48), 'accent', ao=0.06)
 
 
 def _decal(p, center, normal, w, h, region, ao=0.0, up=Y):
@@ -651,112 +658,206 @@ def _decal(p, center, normal, w, h, region, ao=0.0, up=Y):
 
 
 def prop_sim_env_ambulance(p):
-    # A box ambulance on a van cab. The hood slopes to a raked windscreen. The patient body has chamfered
-    # edges, wheel wells, a curb-side door, stripes, corner beacons and split rear doors on a step bumper.
-    p.box((0, 0.36, -0.2), (1.8, 0.12, 4.4), 'secondary')
-    p.box((0, 1.62, -0.95), (2.04, 1.96, 3.1), 'skin', corner=0.1, bevel=0.06, cap_start=False)
+    # A sculpted modular box ambulance on a beveled van cab: tapered hood, chrome grille, angled
+    # headlight clusters, mirrors, framed compartment doors, roof lightbar + corner strobes, and alloy wheels.
+    p.box((0, 0.36, -0.20), (1.82, 0.12, 4.42), 'secondary')
+    p.box((0, 1.62, -0.95), (2.06, 1.96, 3.12), 'skin', corner=0.10, bevel=0.06, cap_start=False)
+    # Roof perimeter trim rail and low AC pod on the patient box.
+    p.box((0, 2.61, -0.95), (1.92, 0.05, 2.98), 'metal', ao=0.04)
+    p.box((0, 2.70, -1.25), (0.96, 0.14, 1.10), 'skin', bevel=0.03, taper=(0.90, 0.92))
     for side in (-1, 1):
         face = X * side
-        x = side * 1.02
-        _decal(p, V(x, 1.28, -0.95), face, 2.96, 0.22, 'primary')
-        _decal(p, V(x, 2.2, -0.95), face, 2.96, 0.08, 'primary')
-        _decal(p, V(x, 1.82, -0.35), face, 0.16, 0.48, 'primary', ao=0.04)
-        _decal(p, V(x + side * 0.001, 1.82, -0.35), face, 0.48, 0.16, 'primary', ao=0.04)
-        p.plate(V(x, 1.86, -1.95), face, Y, 0.62, 0.4, 0.012, 'eye', shrink=0.92, ao=0.1)
-        _decal(p, V(x, 0.74, -0.85), face, 1.6, 0.12, 'secondary', ao=-0.08)
-        # Corner beacons above the windscreen line and at the rear.
-        for z, region in ((0.52, 'accent'), (-2.42, 'primary')):
-            p.box((side * 0.94, 2.63, z), (0.18, 0.1, 0.14), region, ao=0.16, cap_start=False)
+        x = side * 1.03
+        # Emergency livery stripe, upper accent line, cross emblem & framed side window.
+        p.box((side * 1.038, 1.28, -0.95), (0.016, 0.22, 2.96), 'primary', ao=0.04)
+        p.box((side * 1.038, 2.22, -0.95), (0.016, 0.08, 2.96), 'primary', ao=0.04)
+        p.box((side * 1.044, 1.82, -0.35), (0.02, 0.50, 0.16), 'primary', ao=0.06)
+        p.box((side * 1.044, 1.82, -0.35), (0.02, 0.16, 0.50), 'primary', ao=0.06)
+        # Framed tinted side patient window.
+        p.box((side * 1.035, 1.86, -1.92), (0.03, 0.46, 0.72), 'secondary', ao=-0.06)
+        p.plate(V(side * 1.052, 1.86, -1.92), face, Y, 0.62, 0.36, 0.01, 'eye', shrink=0.96, ao=0.14)
+        # Lower equipment compartment doors with chrome latches & rub rail.
+        p.box((side * 1.04, 0.66, -0.78), (0.025, 0.10, 1.66), 'secondary', ao=-0.08)
+        for cz in (-0.30, -1.10):
+            p.plate(V(side * 1.035, 0.96, cz), face, Y, 0.68, 0.42, 0.012, 'skin', shrink=0.96, ao=-0.05)
+            p.box((side * 1.05, 1.06, cz), (0.024, 0.04, 0.10), 'metal', ao=0.10)
+        # Corner roof strobe beacons (front & rear).
+        for z, region in ((0.52, 'accent'), (-2.40, 'primary')):
+            p.box((side * 0.94, 2.66, z), (0.20, 0.11, 0.16), region, bevel=0.018, ao=0.20, cap_start=False)
         for z in (1.65, -1.75):
-            # The rear wheels sit under the 2.04 m patient body, the front wheels under the cab wings.
-            body_x = 1.02 if z < 0 else 0.99
-            _arch(p, side * (body_x + 0.011), z, 0.47, 0.37, side)
-            wheel_arch(p, side * body_x, z, 0.37, side, 'skin', well=False)
-            tire(p, side * (body_x + 0.012), z, 0.37, 0.26, side, n=8)
-    # The curb-side door: two seams and a handle.
-    for z in (-0.02, -0.98):
-        _decal(p, V(1.021, 1.5, z), X, 0.025, 1.7, 'secondary', ao=-0.2)
-    p.box((1.04, 1.45, -0.86), (0.03, 0.04, 0.16), 'metal')
-    # The cab: hood, wings and bumper wrap the front of the body.
-    stations = [(2.5, 0.42, 0.66, 0.9), (2.32, 0.34, 1.12, 0.97), (1.42, 0.34, 1.25, 0.99), (0.6, 0.34, 1.25, 0.99)]
-    rings = [[V(-w * 0.95, b, z), V(w * 0.95, b, z), V(w, t, z), V(-w, t, z)] for z, b, t, w in stations]
+            body_x = 1.03 if z < 0 else 0.99
+            wheel_arch(p, side * body_x, z, 0.38, side, 'skin', well=True)
+            tire(p, side * (body_x + 0.016), z, 0.38, 0.26, side, n=12)
+    # Curb-side entry door frame & handle.
+    p.box((1.04, 1.48, -0.02), (0.02, 1.72, 0.03), 'secondary', ao=-0.16)
+    p.box((1.04, 1.48, -0.96), (0.02, 1.72, 0.03), 'secondary', ao=-0.16)
+    p.box((1.055, 1.42, -0.84), (0.035, 0.045, 0.16), 'metal', ao=0.10)
+    # Sculpted van cab: beveled nose, tapered hood, raked windscreen, A/B pillars & mirrors.
+    stations = [
+        (2.52, 0.42, 0.56, 0.72, 0.88),
+        (2.34, 0.34, 0.50, 1.12, 0.97),
+        (1.44, 0.34, 0.48, 1.26, 0.99),
+        (0.60, 0.34, 0.48, 1.26, 0.99),
+    ]
+    rings = [[V(-w * 0.88, b, z), V(w * 0.88, b, z), V(w * 0.98, s, z), V(w, (s + t) * 0.58, z),
+              V(w * 0.92, t, z), V(-w * 0.92, t, z), V(-w, (s + t) * 0.58, z), V(-w * 0.98, s, z)]
+             for z, b, s, t, w in stations]
     p.loft(rings, 'skin', cap_start=True)
-    cab = [(1.42, 1.25, 1.25, 0.97, 0.97), (0.95, 1.25, 2.12, 0.97, 0.92), (0.6, 1.25, 2.16, 0.97, 0.92)]
+    cab = [(1.46, 1.25, 1.25, 0.96, 0.96), (0.96, 1.25, 2.12, 0.96, 0.90), (0.60, 1.25, 2.16, 0.96, 0.90)]
     rings = [[V(-wb, yb, z), V(wb, yb, z), V(wt, yt, z), V(-wt, yt, z)] for z, yb, yt, wb, wt in cab]
-    p.loft(rings, 'eye', ao=0.1)
-    p.box((0, 2.2, 0.8), (1.9, 0.08, 0.5), 'skin')
+    p.loft(rings, 'eye', ao=0.12)
+    p.box((0, 2.20, 0.80), (1.88, 0.09, 0.52), 'skin', bevel=0.025)
     for side in (-1, 1):
-        # A door pillar, a door seam and a mirror on each side of the cab.
-        p.face([p.vert(V(side * 0.975, y, z)) for y, z in ((1.28, 0.62), (1.28, 0.86), (2.1, 0.86), (2.1, 0.62))],
-               'skin', toward=X * side)
-        _decal(p, V(side * 0.99, 0.82, 0.64), X * side, 0.025, 0.9, 'secondary', ao=-0.2)
-        p.box((side * 1.08, 1.5, 1.34), (0.1, 0.2, 0.08), 'secondary', taper=(0.8, 1.0))
-        lamp = V(0, 0.18, 1).normalized()
-        p.plate(V(side * 0.6, 0.9, 2.47), lamp, Y, 0.44, 0.22, 0.012, 'secondary', shrink=1.0)
-        _decal(p, V(side * 0.6, 0.9, 2.47) + lamp * 0.012, lamp, 0.34, 0.15, 'skin', ao=0.18)
-    # A beacon bar over the windscreen.
-    p.box((0, 2.29, 0.85), (1.34, 0.1, 0.26), 'metal', cap_start=False)
-    for x, region in ((-0.48, 'primary'), (-0.16, 'accent'), (0.16, 'primary'), (0.48, 'accent')):
-        p.box((x, 2.38, 0.85), (0.28, 0.08, 0.22), region, ao=0.18, cap_start=False, taper=(0.86, 0.9))
-    # Grille, bars and bumper.
-    grille = V(0, 0.2, 1).normalized()
-    p.plate(V(0, 0.7, 2.48), grille, Y, 0.66, 0.26, 0.02, 'secondary', shrink=0.9, ao=-0.12)
-    for y in (0.66, 0.74):
-        _decal(p, V(0, y, 2.5), grille, 0.58, 0.025, 'metal')
-    p.box((0, 0.46, 2.54), (1.9, 0.18, 0.14), 'secondary', corner=0.05)
-    p.box((0, 0.5, 2.62), (0.5, 0.1, 0.02), 'skin')
-    # Rear doors with a centre seam, windows, tail lights and a step bumper.
+        # 3D A-pillar & B-pillar + side mirror on stalks + door handle.
+        p.prism((side * 0.96, 1.26, 1.44), (side * 0.90, 2.12, 0.96), 0.055, 0.05, 4, 'skin', up=Z)
+        p.box((side * 0.95, 1.69, 0.72), (0.06, 0.86, 0.22), 'skin')
+        p.box((side * 1.01, 1.06, 0.82), (0.035, 0.045, 0.14), 'metal')
+        for my in (1.42, 1.62):
+            p.prism((side * 0.96, my, 1.32), (side * 1.12, my, 1.36), 0.016, 0.016, 4, 'secondary', up=Y)
+        p.box((side * 1.14, 1.52, 1.36), (0.08, 0.26, 0.09), 'secondary', bevel=0.015)
+        # Angled wraparound headlights + amber turn signals.
+        lamp = V(side * 0.28, 0.14, 1).normalized()
+        p.plate(V(side * 0.62, 0.92, 2.47), lamp, Y, 0.46, 0.22, 0.022, 'secondary', shrink=0.96)
+        _decal(p, V(side * 0.58, 0.92, 2.48) + lamp * 0.02, lamp, 0.28, 0.15, 'skin', ao=0.20)
+        _decal(p, V(side * 0.78, 0.92, 2.44) + lamp * 0.02, lamp, 0.10, 0.15, 'primary', ao=0.14)
+    # Multi-lens roof lightbar over windscreen.
+    p.box((0, 2.30, 0.86), (1.42, 0.08, 0.26), 'metal', cap_start=False)
+    for x, region in ((-0.52, 'primary'), (-0.18, 'skin'), (0.18, 'primary'), (0.52, 'accent')):
+        p.box((x, 2.39, 0.86), (0.30, 0.095, 0.22), region, bevel=0.02, ao=0.20, cap_start=False)
+    # Recessed chrome slatted grille, front bumper & license plate.
+    grille = V(0, 0.18, 1).normalized()
+    p.plate(V(0, 0.76, 2.49), grille, Y, 0.74, 0.30, 0.024, 'secondary', shrink=0.92, ao=-0.16)
+    for y in (0.68, 0.76, 0.84):
+        p.box((0, y, 2.52), (0.64, 0.024, 0.02), 'metal', ao=0.12)
+    p.box((0, 0.46, 2.55), (1.94, 0.18, 0.16), 'secondary', bevel=0.025, corner=0.05)
+    p.box((0, 0.50, 2.64), (0.42, 0.10, 0.016), 'skin', ao=0.14)
+    # Rear split doors with framed tinted windows, taillights & step bumper.
     back = -Z
-    p.plate(V(0, 1.6, -2.5), back, Y, 1.8, 1.8, 0.012, 'skin', shrink=0.98)
-    rear = -2.512
-    _decal(p, V(0, 1.6, rear), back, 0.035, 1.72, 'secondary', ao=-0.2)
-    for x in (-0.45, 0.45):
-        _decal(p, V(x, 2.0, rear), back, 0.46, 0.44, 'eye', ao=0.1)
-        _decal(p, V(x * 1.97, 1.05, rear), back, 0.1, 0.3, 'primary', ao=0.12)
-    _decal(p, V(0, 1.15, rear - 0.001), back, 1.4, 0.1, 'primary')
-    p.box((0, 0.5, -2.56), (1.94, 0.16, 0.16), 'secondary', taper=(0.96, 0.9))
+    p.box((0, 1.60, -2.51), (1.84, 1.80, 0.03), 'skin')
+    p.box((0, 1.60, -2.53), (0.04, 1.76, 0.02), 'secondary', ao=-0.18)
+    for x in (-0.46, 0.46):
+        p.box((x, 2.00, -2.53), (0.54, 0.50, 0.025), 'secondary')
+        p.plate(V(x, 2.00, -2.545), back, Y, 0.46, 0.42, 0.01, 'eye', shrink=0.96, ao=0.14)
+        p.box((x * 1.94, 1.06, -2.53), (0.14, 0.34, 0.025), 'secondary')
+        p.box((x * 1.94, 1.08, -2.545), (0.10, 0.24, 0.014), 'primary', ao=0.16)
+    p.box((0, 1.24, -2.53), (1.50, 0.12, 0.016), 'primary', ao=0.04)
+    p.box((0, 0.48, -2.58), (1.98, 0.16, 0.18), 'metal', bevel=0.02, taper=(0.97, 0.92))
 
 
 def prop_sim_env_garbage_truck(p):
+    # Sculpted refuse compactor truck with beveled cab, mirrors, chrome grille, ribbed hopper,
+    # rear hydraulic loader chute, amber beacon and 6 recessed alloy wheels.
     half = 3.3
-    p.box((0, 0.3, 0), (1.9, 0.14, 6.6), 'secondary')
-    p.box((0, 1.0, half - 0.85), (2.1, 1.3, 1.7), 'skin', bevel=0.05)
-    p.box((0, 1.95, half - 0.95), (2.0, 0.66, 1.4), 'eye', taper=(1, 0.8))
-    p.box((0, 2.32, half - 0.95), (2.02, 0.06, 1.2), 'skin')
-    p.box((0, 1.85, -0.5), (2.2, 2.3, 3.6), 'primary', corner=0.12)
-    for z in (-1.6, -0.5, 0.6):
-        p.box((0, 2.98, z), (2.22, 0.08, 0.12), 'metal')
-    p.box((0, 1.75, -2.75), (2.1, 2.1, 1.3), 'primary', taper=(0.96, 0.7))
-    p.box((0, 0.95, -3.36), (1.9, 1.1, 0.14), 'secondary')
+    p.box((0, 0.34, 0), (1.92, 0.16, 6.56), 'secondary')
+    # Beveled forward-control cab.
+    p.box((0, 1.06, half - 0.85), (2.14, 1.36, 1.72), 'skin', bevel=0.06)
+    cab = [
+        [V(-1.02, 1.72, half - 0.06), V(1.02, 1.72, half - 0.06), V(1.02, 1.72, half - 1.66), V(-1.02, 1.72, half - 1.66)],
+        [V(-0.96, 2.34, half - 0.32), V(0.96, 2.34, half - 0.32), V(0.96, 2.34, half - 1.64), V(-0.96, 2.34, half - 1.64)],
+    ]
+    p.loft(cab, 'eye', ao=0.12)
+    p.box((0, 2.38, half - 0.98), (2.02, 0.09, 1.36), 'skin', bevel=0.025)
+    p.box((0, 2.48, half - 0.95), (0.78, 0.10, 0.22), 'accent', bevel=0.02, ao=0.20)
+    # Chrome grille, headlights & front bumper.
+    p.box((0, 0.94, half + 0.02), (1.16, 0.42, 0.04), 'secondary', ao=-0.14)
+    for gy in (0.82, 0.94, 1.06):
+        p.box((0, gy, half + 0.042), (1.04, 0.03, 0.02), 'metal', ao=0.10)
     for side in (-1, 1):
-        p.box((side * 1.06, 1.4, -3.1), (0.1, 1.8, 0.1), 'metal')
-        p.plate(V(side * 1.1, 1.9, -0.5), X * side, Y, 3.2, 0.16, 0.01, 'skin', shrink=0.95)
-    p.box((0, 2.4, half - 0.95), (0.6, 0.1, 0.2), 'accent')
-    for axle in (-2.0, -0.9, 2.15):
-        _wheels(p, axle, 0.95, 0.46, 0.3)
+        p.box((side * 0.78, 0.92, half + 0.02), (0.34, 0.18, 0.04), 'secondary')
+        p.box((side * 0.78, 0.92, half + 0.042), (0.26, 0.13, 0.015), 'skin', ao=0.20)
+        p.box((side * 1.18, 1.92, half - 0.22), (0.08, 0.34, 0.10), 'secondary', bevel=0.015)
+        p.prism((side * 1.02, 1.92, half - 0.26), (side * 1.15, 1.92, half - 0.22), 0.018, 0.018, 4, 'metal', up=Y)
+    p.box((0, 0.50, half + 0.06), (2.18, 0.20, 0.16), 'metal', bevel=0.02)
+    # Ribbed compactor body + rear loader hopper.
+    p.box((0, 1.88, -0.46), (2.22, 2.32, 3.64), 'primary', corner=0.12, bevel=0.04)
+    for z in (-1.75, -0.90, -0.05, 0.80):
+        p.box((0, 1.92, z), (2.30, 2.26, 0.10), 'primary', ao=-0.06)
+        p.box((0, 3.04, z), (2.26, 0.08, 0.12), 'metal')
+    p.box((0, 1.78, -2.74), (2.12, 2.12, 1.32), 'primary', bevel=0.04, taper=(0.95, 0.72))
+    p.box((0, 0.95, -3.36), (1.92, 1.12, 0.16), 'secondary', ao=-0.12)
+    for side in (-1, 1):
+        p.box((side * 1.08, 1.42, -3.08), (0.10, 1.80, 0.10), 'metal')
+        p.box((side * 1.13, 1.88, -0.46), (0.025, 0.18, 3.30), 'skin', ao=0.08)
+        p.box((side * 0.92, 0.66, -3.40), (0.24, 0.14, 0.04), 'accent', ao=0.14)
+        for axle in (-2.05, -0.95, 2.15):
+            wheel_arch(p, side * 1.04, axle, 0.46, side, 'secondary', well=False)
+            tire(p, side * 1.06, axle, 0.46, 0.30, side, n=12)
 
 
 def prop_sim_env_fire_engine(p):
+    # A full sculpted fire pumper: beveled crew cab with split raked windscreen, chrome grille & heavy
+    # bumper, twin-stalk mirrors, red/blue lightbar, 3 rolled aluminum equipment shutters per side,
+    # pump control bay, overhead extension ladder rack, rear hose deck & 6 recessed alloy wheels.
     half = 3.6
-    p.box((0, 0.32, 0), (2.0, 0.14, 7.2), 'secondary')
-    p.box((0, 1.15, half - 0.95), (2.3, 1.5, 1.9), 'primary', bevel=0.05)
-    p.box((0, 2.2, half - 1.1), (2.24, 0.64, 1.5), 'eye', taper=(1, 0.86))
-    p.box((0, 2.56, half - 1.1), (2.26, 0.08, 1.4), 'primary')
-    p.box((0, 1.5, -0.95), (2.4, 1.6, 5.3), 'primary')
+    p.box((0, 0.36, 0), (2.06, 0.16, 7.20), 'secondary')
+    # Sculpted crew cab with beveled nose and raked split windshield.
+    p.box((0, 1.18, half - 0.96), (2.32, 1.50, 1.94), 'primary', bevel=0.06)
+    cab = [
+        [V(-1.12, 1.90, half - 0.04), V(1.12, 1.90, half - 0.04), V(1.12, 1.90, half - 1.88), V(-1.12, 1.90, half - 1.88)],
+        [V(-1.06, 2.54, half - 0.28), V(1.06, 2.54, half - 0.28), V(1.06, 2.54, half - 1.86), V(-1.06, 2.54, half - 1.86)],
+    ]
+    p.loft(cab, 'eye', ao=0.12)
+    # Center windshield divider + A/B pillars + beveled cab roof.
+    p.prism((0, 1.90, half - 0.03), (0, 2.54, half - 0.27), 0.045, 0.045, 4, 'primary', up=X)
     for side in (-1, 1):
-        for z, w in ((-2.6, 1.4), (-1.0, 1.4), (0.6, 1.2)):
-            p.plate(V(side * 1.2, 1.55, z), X * side, Y, w, 1.2, 0.015, 'metal', shrink=0.96)
-        p.plate(V(side * 1.2, 0.82, -0.95), X * side, Y, 5.3, 0.12, 0.012, 'skin', shrink=0.98)
-    p.box((0, 2.3, -0.95), (2.3, 0.2, 5.2), 'metal')
+        p.prism((side * 1.11, 1.90, half - 0.05), (side * 1.05, 2.54, half - 0.28), 0.06, 0.055, 4, 'primary', up=Z)
+        p.box((side * 1.10, 2.22, half - 1.06), (0.07, 0.64, 0.14), 'primary')
+        # Twin-stalk mirrors & cab door handles.
+        for my in (2.05, 2.34):
+            p.prism((side * 1.10, my, half - 0.26), (side * 1.26, my, half - 0.20), 0.018, 0.018, 4, 'metal', up=Y)
+        p.box((side * 1.28, 2.20, half - 0.19), (0.08, 0.38, 0.10), 'metal', bevel=0.015)
+        p.box((side * 1.18, 1.46, half - 0.88), (0.04, 0.05, 0.16), 'metal')
+    p.box((0, 2.59, half - 1.06), (2.22, 0.10, 1.62), 'primary', bevel=0.03)
+    # Roof emergency lightbar (red / white / blue).
+    p.box((0, 2.68, half - 0.54), (1.76, 0.07, 0.28), 'metal')
+    for lx, reg in ((-0.62, 'primary'), (-0.22, 'skin'), (0.22, 'skin'), (0.62, 'accent')):
+        p.box((lx, 2.76, half - 0.54), (0.36, 0.11, 0.24), reg, bevel=0.02, ao=0.22)
+    # Chrome slatted front grille, quad headlights, heavy front bumper & tow hooks.
+    p.box((0, 1.20, half + 0.02), (1.36, 0.58, 0.05), 'metal', bevel=0.015, ao=0.06)
+    for gy in (1.02, 1.14, 1.26, 1.38):
+        p.box((0, gy, half + 0.05), (1.22, 0.04, 0.02), 'secondary', ao=-0.16)
+    for side in (-1, 1):
+        p.box((side * 0.88, 1.06, half + 0.02), (0.38, 0.22, 0.04), 'metal')
+        p.box((side * 0.88, 1.06, half + 0.045), (0.28, 0.14, 0.016), 'skin', ao=0.22)
+        p.box((side * 0.88, 1.32, half + 0.04), (0.22, 0.10, 0.02), 'accent', ao=0.18)
+        p.box((side * 0.56, 0.56, half + 0.22), (0.10, 0.08, 0.12), 'secondary')
+    p.box((0, 0.58, half + 0.12), (2.40, 0.24, 0.24), 'metal', bevel=0.025, ao=0.08)
+    # Main apparatus body with pump bay, 3 slatted roll-up equipment shutters & reflective stripe.
+    p.box((0, 1.54, -0.96), (2.40, 1.64, 5.28), 'primary', bevel=0.03)
+    p.box((0, 2.38, -0.96), (2.34, 0.12, 5.20), 'metal', ao=0.04)
+    for side in (-1, 1):
+        # White reflective livery stripe along cab & body.
+        p.box((side * 1.18, 0.84, half - 0.96), (0.02, 0.14, 1.88), 'skin', ao=0.10)
+        p.box((side * 1.21, 0.84, -0.96), (0.02, 0.14, 5.24), 'skin', ao=0.10)
+        # Central pump panel bay with control dials.
+        p.box((side * 1.21, 1.62, 1.10), (0.04, 1.18, 0.84), 'secondary', ao=-0.10)
+        for py in (1.36, 1.76):
+            for pz in (0.88, 1.10, 1.32):
+                p.prism((side * 1.23, py, pz), (side * 1.26, py, pz), 0.065, 0.065, 6, 'metal', up=Y, cap_start=False)
+        # Three rolled aluminum equipment shutters with horizontal slats & pull bars.
+        for sz, sw in ((-0.20, 1.30), (-1.62, 1.30), (-2.96, 1.06)):
+            p.box((side * 1.21, 1.62, sz), (0.035, 1.18, sw), 'metal', ao=-0.04)
+            for k in range(5):
+                p.box((side * 1.232, 1.18 + 0.21 * k, sz), (0.014, 0.024, sw - 0.08), 'secondary', ao=-0.12)
+            p.box((side * 1.24, 1.12, sz), (0.03, 0.035, sw * 0.65), 'secondary')
+        # Recessed alloy wheels & fender arches.
+        for axle in (-2.30, -1.18, 2.40):
+            body_x = 1.20 if axle < 0 else 1.16
+            wheel_arch(p, side * body_x, axle, 0.48, side, 'primary', well=False)
+            tire(p, side * (body_x + 0.016), axle, 0.48, 0.32, side, n=12)
+    # Overhead ladder turret + full multi-rung aluminum extension ladder.
+    p.box((0, 2.54, 1.35), (0.72, 0.24, 0.72), 'secondary', bevel=0.02)
     for x in (-0.42, 0.42):
-        p.box((x, 2.62, -1.2), (0.08, 0.1, 5.8), 'skin')
-    for i in range(7):
-        p.box((0, 2.62, -3.6 + 0.8 * i), (0.8, 0.06, 0.06), 'skin')
-    p.box((0, 2.5, 1.85), (0.5, 0.3, 0.5), 'secondary')
-    p.box((0, 2.66, half - 1.1), (1.4, 0.12, 0.26), 'accent')
-    p.plate(V(0, 0.7, half + 0.002), Z, Y, 1.8, 0.24, 0.012, 'skin', shrink=0.96)
-    for axle in (-2.3, -1.2, 2.4):
-        _wheels(p, axle, 1.03, 0.48, 0.32)
+        p.box((x, 2.72, -1.15), (0.085, 0.14, 5.70), 'skin', ao=0.10)
+    for i in range(11):
+        p.box((0, 2.72, -3.70 + 0.51 * i), (0.82, 0.05, 0.05), 'metal')
+    # Rear hose compartment, grab rails, taillights & step bumper.
+    p.box((0, 1.60, -3.60), (1.82, 1.24, 0.05), 'metal', ao=-0.04)
+    for side in (-1, 1):
+        p.box((side * 1.02, 1.60, -3.66), (0.05, 1.20, 0.05), 'metal')
+        p.box((side * 0.96, 0.88, -3.62), (0.28, 0.16, 0.04), 'secondary')
+        p.box((side * 0.96, 0.88, -3.645), (0.22, 0.11, 0.014), 'accent', ao=0.16)
+    p.box((0, 0.50, -3.68), (2.34, 0.16, 0.24), 'metal', bevel=0.02)
 
 
 # ---- Street furniture -----------------------------------------------------------------------
@@ -844,26 +945,37 @@ def prop_sim_env_billboard(p):
 
 
 def prop_sim_env_traffic_light(p):
-    # The mast arm reaches 3.4 m over the lane at +Z. Each signal head is a signal-yellow housing on
-    # a black backplate, with three lit lenses under black hood visors. The heads face +X.
-    p.box((0, 0.06, 0), (0.4, 0.12, 0.4), 'metal', cap_start=False)
-    _post(p, 0, 0, 0.12, 5.4, 0.09, 0.07, 6, 'secondary')
-    p.prism((0, 5.2, 0), (0, 5.3, 3.4), 0.06, 0.04, 4, 'secondary', up=Y)
-    for z, y in ((3.3, 4.7), (1.9, 4.75), (0.12, 2.75)):
-        p.box((-0.02, y, z), (0.04, 1.08, 0.44), 'secondary', cap_start=False)
-        p.box((0.1, y, z), (0.2, 0.92, 0.3), 'skin', cap_start=False, bevel=0.02)
+    # The mast arm reaches 3.4 m over the lane at +Z. Each signal head is a crisp 360-degree
+    # signal-yellow housing with hooded visors over three lit lenses, plus a pedestrian walk box.
+    p.box((0, 0.06, 0), (0.42, 0.12, 0.42), 'metal', cap_start=False)
+    _post(p, 0, 0, 0.12, 5.42, 0.095, 0.072, 8, 'secondary')
+    p.prism((0, 5.20, 0), (0, 5.30, 3.42), 0.062, 0.042, 6, 'secondary', up=Y)
+    # Bracing gusset & mast clamp.
+    p.prism((0, 4.78, 0.04), (0, 5.23, 0.72), 0.03, 0.03, 4, 'secondary', up=X)
+    for z, y in ((3.30, 4.70), (1.90, 4.75), (0.14, 2.75)):
+        # Signal-yellow 360-degree housing body + beveled yellow visor surround (no black back slab).
+        p.box((0.08, y, z), (0.28, 0.98, 0.36), 'skin', bevel=0.028, ao=0.04)
+        p.box((-0.07, y, z), (0.04, 0.84, 0.24), 'skin', ao=-0.04)
+        # Mounting bracket collar to mast arm / post.
+        p.box((0.0, y + 0.52, z), (0.08, 0.12, 0.08), 'metal')
         for i, region in enumerate(('primary', 'accent', 'hair')):
             ly = y + 0.29 - 0.29 * i
-            p.prism((0.2, ly, z), (0.215, ly, z), 0.095, 0.085, 6, region, up=Y, cap_start=False, ao=0.2)
-            # A hood visor: a top and two cheeks that stand 0.14 m out from the housing face.
-            hood = [V(0.2, ly + 0.12, z - 0.12), V(0.2, ly + 0.12, z + 0.12), V(0.34, ly + 0.1, z + 0.12),
-                    V(0.34, ly + 0.1, z - 0.12)]
-            p.face([p.vert(v) for v in hood], 'secondary', toward=V(0.2, 1, 0), ao=-0.04)
+            # Recessed dark lens socket + glowing colored lens.
+            p.prism((0.215, ly, z), (0.228, ly, z), 0.115, 0.115, 8, 'secondary', up=Y, cap_start=False, ao=-0.16)
+            p.prism((0.225, ly, z), (0.240, ly, z), 0.095, 0.088, 8, region, up=Y, cap_start=False, ao=0.22)
+            # Yellow-exterior / shaded-interior hood visor curving over each lens.
+            p.box((0.29, ly + 0.115, z), (0.16, 0.028, 0.24), 'skin', ao=0.02)
             for side in (-1, 1):
-                cheek = [V(0.2, ly + 0.12, z + side * 0.12), V(0.34, ly + 0.1, z + side * 0.12),
-                         V(0.24, ly - 0.02, z + side * 0.12)]
-                p.face([p.vert(v) for v in cheek], 'secondary', toward=V(0, 0, side), ao=-0.04)
-    p.box((0, 1.1, 0.12), (0.18, 0.18, 0.1), 'metal')
+                cheek = [V(0.22, ly + 0.12, z + side * 0.12), V(0.36, ly + 0.10, z + side * 0.12),
+                         V(0.25, ly - 0.03, z + side * 0.12)]
+                p.face([p.vert(v) for v in cheek], 'skin', toward=V(0, 0, side), ao=-0.04)
+    # Pedestrian WALK / DON'T WALK signal box mounted at eye height + push-button plate.
+    p.box((0.18, 2.02, 0.10), (0.24, 0.36, 0.30), 'skin', bevel=0.02, ao=0.02)
+    p.box((0.305, 2.02, 0.10), (0.02, 0.28, 0.22), 'secondary', ao=-0.12)
+    p.box((0.32, 2.08, 0.10), (0.012, 0.09, 0.14), 'primary', ao=0.18)
+    p.box((0.32, 1.95, 0.10), (0.012, 0.09, 0.10), 'hair', ao=0.18)
+    p.box((0.0, 1.12, 0.12), (0.16, 0.22, 0.10), 'metal')
+    p.box((0.0, 1.09, 0.175), (0.08, 0.08, 0.02), 'skin', ao=0.12)
 
 
 def prop_sim_env_bollards(p):

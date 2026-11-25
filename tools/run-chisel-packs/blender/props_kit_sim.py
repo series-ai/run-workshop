@@ -207,18 +207,38 @@ def prop_espresso_bar(p):
 
 
 def prop_bread_hutch(p):
+    # Bakery display hutch with varied pastries: bottom diagonal baguettes in trays, middle artisan
+    # scored boules, top frosted layer cakes and berry tarts.
     for x in (-.72, .72):
         p.box((x, .83, 0), (.09, 1.66, .52), 'primary')
-    for y in (.18, .81, 1.43):
-        p.box((0, y, 0), (1.36, .06, .50), 'secondary')
-        for i, x in enumerate((-.42, 0, .42)):
-            # A faceted oval loaf with two scored slashes on its crust.
-            loaf = [(0.0, y + .03), (.15, y + .04), (.16, y + .1), (.11, y + .18), (.0, y + .2)]
-            p.lathe(loaf, 7, 'primary', center=(x, 0, .015), scale_z=.62 if i != 1 else .8, cap_start=False,
-                    phase=.3 * i)
-            for dx in (-.05, .05):
-                p.face([p.vert(V(x + dx + u, y + .19, .015 + w)) for u, w in ((-.012, -.06), (.012, -.06), (.03, .05),
-                                                                              (.006, .05))], 'skin', toward=Y, ao=.1)
+    # Bottom shelf: woven bread trays holding angled French baguettes.
+    y0 = .18
+    p.box((0, y0, 0), (1.36, .06, .50), 'secondary')
+    for bx in (-.38, .38):
+        p.box((bx, y0 + .08, .02), (.54, .10, .38), 'secondary', ao=-.06)
+        for dx in (-.14, 0, .14):
+            p.box((bx + dx, y0 + .20, .02), (.085, .36, .10), 'primary',
+                  up=V(.16, 1, .18), bevel=.025, ao=.06)
+    # Middle shelf: three crusty artisan loaves (two oval boules + one braided rectangular loaf).
+    y1 = .81
+    p.box((0, y1, 0), (1.36, .06, .50), 'secondary')
+    for i, x in enumerate((-.44, .44)):
+        loaf = [(0.0, y1 + .03), (.16, y1 + .04), (.17, y1 + .11), (.12, y1 + .19), (.0, y1 + .21)]
+        p.lathe(loaf, 8, 'primary', center=(x, 0, .015), scale_z=.68, cap_start=False, phase=.3 * i)
+        for dx in (-.05, .05):
+            p.face([p.vert(V(x + dx + u, y1 + .20, .015 + w)) for u, w in ((-.012, -.06), (.012, -.06), (.03, .05),
+                                                                          (.006, .05))], 'skin', toward=Y, ao=.1)
+    p.box((0, y1 + .12, .01), (.32, .16, .20), 'primary', bevel=.04, ao=.04)
+    p.box((0, y1 + .205, .01), (.26, .025, .14), 'skin', ao=.10)
+    # Top shelf: frosted two-tier cake + glazed pastry tarts on pedestals.
+    y2 = 1.43
+    p.box((0, y2, 0), (1.36, .06, .50), 'secondary')
+    p.lathe([(.15, y2 + .03), (.15, y2 + .14), (.14, y2 + .15)], 10, 'skin', center=(0, 0, .02), cap_end=True, ao=.08)
+    p.lathe([(.155, y2 + .13), (.155, y2 + .16)], 10, 'eye', center=(0, 0, .02), cap_end=True, ao=.12)
+    p.lathe([(.09, y2 + .16), (.09, y2 + .24)], 8, 'skin', center=(0, 0, .02), cap_end=True, ao=.10)
+    for tx in (-.42, .42):
+        p.lathe([(.12, y2 + .03), (.13, y2 + .09), (.11, y2 + .10)], 8, 'primary', center=(tx, 0, .02), cap_end=True)
+        p.lathe([(.10, y2 + .095), (.08, y2 + .12)], 8, 'skin', center=(tx, 0, .02), cap_end=True, ao=.12)
     p.box((0, 1.68, 0), (1.56, .10, .58), 'eye')
 
 

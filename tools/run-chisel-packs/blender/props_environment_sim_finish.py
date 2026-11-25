@@ -186,27 +186,57 @@ def prop_sim_env_dispatch_station(p):
 
 
 def prop_sim_env_crossing_signal(p):
-    p.box((0, 0.1, 0), (0.34, 0.2, 0.34), 'metal', taper=0.8)
-    p.prism((0, 0.2, 0), (0, 3.25, 0), 0.085, 0.07, 8, 'metal', up=Z)
-    p.box((0, 2.97, 0.12), (0.36, 1.02, 0.28), 'secondary')
-    for y, role in ((2.68, 'hair'), (2.97, 'metal'), (3.26, 'accent')):
-        p.prism((0, y, 0.25), (0, y, 0.29), 0.115, 0.115, 10, role)
-        p.box((0, y + 0.13, 0.30), (0.32, 0.045, 0.24), 'secondary')
-    p.box((0, 1.07, 0.08), (0.18, 0.29, 0.16), 'primary')
+    # Signal-yellow 360-degree post traffic light with hooded visors and pedestrian walk box.
+    p.box((0, 0.1, 0), (0.36, 0.2, 0.36), 'metal', taper=0.8)
+    p.prism((0, 0.2, 0), (0, 3.32, 0), 0.085, 0.07, 8, 'metal', up=Z)
+    # Full 360-degree yellow signal housing ('primary' is signal yellow in color-direction.json).
+    p.box((0, 2.97, 0.13), (0.38, 1.04, 0.30), 'primary', bevel=0.025, ao=0.04)
+    for y, role in ((2.68, 'hair'), (2.97, 'primary'), (3.26, 'accent')):
+        p.prism((0, y, 0.275), (0, y, 0.292), 0.125, 0.125, 10, 'secondary', ao=-0.16)
+        p.prism((0, y, 0.288), (0, y, 0.312), 0.105, 0.10, 10, role, ao=0.22)
+        p.box((0, y + 0.125, 0.36), (0.30, 0.032, 0.18), 'primary', ao=0.02)
+        for sx in (-0.145, 0.145):
+            p.box((sx, y + 0.065, 0.33), (0.028, 0.12, 0.12), 'primary', ao=-0.04)
+    # Pedestrian WALK / DON'T WALK box at eye level + push-button unit.
+    p.box((0, 2.02, 0.13), (0.30, 0.36, 0.24), 'primary', bevel=0.02, ao=0.02)
+    p.box((0, 2.02, 0.255), (0.22, 0.28, 0.02), 'secondary', ao=-0.12)
+    p.box((0, 2.08, 0.27), (0.14, 0.08, 0.012), 'accent', ao=0.18)
+    p.box((0, 1.96, 0.27), (0.10, 0.08, 0.012), 'hair', ao=0.18)
+    p.box((0, 1.07, 0.09), (0.18, 0.28, 0.16), 'primary', bevel=0.015)
+    p.box((0, 1.05, 0.175), (0.08, 0.08, 0.02), 'metal', ao=0.10)
 
 
 def prop_sim_env_tram_shelter(p):
+    # Framed glazed transit shelter with perimeter mullions, roof fascia ribs, bench and route map.
     for x in (-1.65, 1.65):
         p.box((x, 1.23, -0.62), (0.16, 2.46, 0.17), 'metal')
-    p.box((0, 1.28, -0.62), (3.16, 1.7, 0.06), 'eye')
-    p.box((0, 2.51, 0), (3.7, 0.16, 1.62), 'primary')
-    p.box((0, 2.46, 0.77), (3.7, 0.25, 0.09), 'accent')
-    for x in (-0.9, 0.25):
+        p.box((x, 0.08, -0.62), (0.26, 0.16, 0.26), 'secondary')
+        # Side glass windbreak panels with framed mullions.
+        p.box((x, 1.24, -0.04), (0.05, 1.72, 1.00), 'eye', ao=0.08)
+        for y in (0.36, 2.12):
+            p.box((x, y, -0.04), (0.09, 0.07, 1.12), 'secondary')
+        p.box((x, 1.24, 0.50), (0.09, 1.84, 0.08), 'secondary')
+    # Back glazed screen divided into 3 framed bays with top/bottom rails and vertical mullions.
+    p.box((0, 1.26, -0.62), (3.16, 1.72, 0.05), 'eye', ao=0.06)
+    for y in (0.36, 1.26, 2.14):
+        p.box((0, y, -0.62), (3.24, 0.075, 0.11), 'secondary')
+    for x in (-0.56, 0.56):
+        p.box((x, 1.26, -0.62), (0.08, 1.86, 0.11), 'secondary')
+    # Cantilevered roof canopy with ribs and accent fascia.
+    p.box((0, 2.51, 0), (3.72, 0.15, 1.64), 'primary', bevel=0.02)
+    p.box((0, 2.46, 0.78), (3.74, 0.25, 0.10), 'accent', ao=0.06)
+    for x in (-1.56, -0.56, 0.56, 1.56):
+        p.box((x, 2.40, 0.04), (0.08, 0.09, 1.48), 'secondary')
+    # Bench & double-sided framed transit map display box.
+    for x in (-1.05, 0.15):
         p.box((x, 0.21, -0.24), (0.12, 0.42, 0.40), 'metal')
-    p.box((-0.33, 0.46, -0.24), (1.86, 0.08, 0.46), 'skin')
-    p.box((1.12, 1.48, -0.54), (0.72, 1.05, 0.09), 'skin')
-    for i in range(4):
-        p.box((1.08, 1.2 + 0.17 * i, -0.48), (0.47, 0.05, 0.04), 'primary')
+    p.box((-0.45, 0.46, -0.24), (1.86, 0.08, 0.46), 'skin', bevel=0.015)
+    p.box((1.12, 1.38, -0.62), (0.86, 1.24, 0.16), 'secondary', bevel=0.015)
+    for sz in (-0.705, -0.535):
+        p.box((1.12, 1.38, sz), (0.72, 1.06, 0.02), 'skin', ao=0.10)
+        for i in range(4):
+            p.box((1.08, 1.08 + 0.18 * i, sz + (0.014 if sz > -0.62 else -0.014)), (0.50, 0.05, 0.012),
+                  'accent' if i == 3 else 'primary')
 
 
 def prop_sim_env_ticket_validator(p):

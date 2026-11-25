@@ -12,7 +12,7 @@ from props_environment_sim_fleet import ENVIRONMENT_PROPS as FLEET_PROPS
 from props_environment_sim_parity import ENVIRONMENT_PROPS as PARITY_PROPS
 from props_environment_sim_streetscape import ENVIRONMENT_PROPS as STREETSCAPE_PROPS
 from props_environment_sim_towers import ENVIRONMENT_PROPS as TOWER_PROPS
-from props_environment_sim_streets import ENVIRONMENT_PROPS as STREET_PROPS, blob, faceted_sedan
+from props_environment_sim_streets import ENVIRONMENT_PROPS as STREET_PROPS, blob, car, faceted_sedan, tire, wheel_arch
 from props_kit_sim import SIM_KIT_STATIC
 from props_sim_market import SIM_MARKET_STATIC
 from props_sim_separate import separated
@@ -325,28 +325,55 @@ def prop_city_sedan(part):
 
 def prop_city_taxi(part):
     faceted_sedan(part, 'primary')
-    part.box((0, 1.53, -0.3), (.52, .1, .24), 'skin', bevel=.02, ao=.14)
+    # Sculpted illuminated taxi roof sign on dark mounting base + checkered waist trim.
+    part.box((0, 1.52, -0.32), (.56, .04, .24), 'secondary')
+    part.box((0, 1.58, -0.32), (.50, .10, .20), 'skin', bevel=.02, taper=(0.90, 0.88), ao=.16)
     for side in (-1, 1):
-        part.face([part.vert(V(side * .884, h, z)) for h, z in ((.6, .95), (.6, -1.5), (.66, -1.5), (.66, .95))],
-                  'secondary', toward=X * side, ao=-.04)
+        for i in range(7):
+            part.box((side * .90, .64, .78 - i * .34), (.016, .065, .15),
+                     'secondary' if i % 2 == 0 else 'skin', ao=-.02)
 
 
 def prop_delivery_van(part):
-    part.box((0, .20, 0), (1.68, .10, 3.60), 'secondary')
-    part.box((0, 1.31, -.74), (1.80, 1.52, 2.32), 'skin', bevel=.06)
+    # Sculpted commercial delivery van: sloped nose, chrome grille, angled headlights, raked
+    # windscreen with A-pillars, side mirrors, ribbed cargo walls, sliding door rail, rear split
+    # doors with framed windows & taillights, step bumper and 4 recessed alloy wheels with arches.
+    body = [
+        (1.94, 0.34, 0.44, 0.62, 0.82, 0.75),
+        (1.78, 0.28, 0.40, 0.70, 0.98, 0.83),
+        (1.22, 0.28, 0.40, 0.76, 1.08, 0.85),
+        (0.86, 0.28, 0.40, 0.78, 1.12, 0.85),
+        (-1.82, 0.28, 0.40, 0.78, 1.12, 0.85),
+        (-1.94, 0.34, 0.46, 0.76, 1.08, 0.81),
+    ]
+    cabin = [
+        (0.96, 1.11, 1.11, 0.82, 0.78),
+        (0.50, 1.12, 1.94, 0.82, 0.75),
+        (0.18, 1.12, 1.94, 0.82, 0.75),
+    ]
+    car(part, 'skin', body, cabin, wheels=(0.81, 0.36, 0.23, 1.24, -1.21),
+        pillars=((0.92, 0.50, 0.095), (0.24, 0.22, 0.10)), roof=(0.50, 0.18, 1.94),
+        mirror_z=0.86, handles=False)
+    # High-roof ribbed cargo box flush with cab.
+    part.box((0, 1.56, -0.88), (1.70, 0.92, 2.16), 'skin', bevel=0.04, cap_start=False)
+    # Roof stiffening ribs.
+    for rz in (-0.15, -0.65, -1.15, -1.65):
+        part.box((0, 2.03, rz), (1.38, 0.025, 0.06), 'metal', ao=-0.04)
     for side in (-1, 1):
-        part.plate(V(side*.90, 1.29, -.74), X*side, Y, 1.72, .43, .012, 'accent')
-        part.box((side*.84, .76, .92), (.10, .72, 1.03), 'skin')
-    part.box((0, .70, 1.71), (1.78, .82, .42), 'skin', bevel=.04)
-    cab = [pk.rect_ring(V(0, y, z), X, Z, w, d, .04)
-           for y,z,w,d in ((1.11,.94,.89,.54), (1.97,.80,.82,.40))]
-    part.loft(cab, 'eye', ao=.16)
-    part.box((0, 2.01, .80), (1.64, .08, .80), 'skin', corner=.04)
-    part.box((-.42, .52, .78), (.50, .54, .48), 'secondary')
-    part.box((-.42, 1.01, .54), (.50, .47, .08), 'secondary')
-    part.box((0,.40,-.74), (1.50,.30,2.30), 'secondary')
-    for axle in (-1.21, 1.24):
-        wheel_pair(part, axle, .81, .36, .19)
+        # Side livery stripe + vertical cargo stiffening ribs + sliding door track & handle.
+        part.plate(V(side * 0.855, 1.38, -0.88), X * side, Y, 1.96, 0.26, 0.014, 'accent', shrink=0.98, ao=0.06)
+        for rz in (0.04, -0.42, -0.88, -1.34, -1.78):
+            part.box((side * 0.862, 1.54, rz), (0.022, 0.82, 0.045), 'skin', ao=-0.05)
+        part.box((side * 0.87, 1.16, -0.60), (0.03, 0.04, 1.12), 'metal', ao=-0.06)
+        part.box((side * 0.87, 1.06, 0.02), (0.035, 0.045, 0.14), 'secondary')
+        part.box((side * 0.87, 1.02, 0.42), (0.035, 0.045, 0.14), 'secondary')
+    # Rear split cargo doors with seam, framed tinted windows, handles & rear step bumper.
+    part.box((0, 1.52, -1.96), (0.035, 1.44, 0.02), 'secondary', ao=-0.18)
+    for sx in (-0.42, 0.42):
+        part.box((sx, 1.68, -1.965), (0.62, 0.44, 0.025), 'secondary')
+        part.plate(V(sx, 1.68, -1.98), -Z, Y, 0.54, 0.36, 0.01, 'eye', shrink=0.96, ao=0.14)
+        part.box((sx * 0.28, 1.14, -1.97), (0.04, 0.14, 0.03), 'metal')
+    part.box((0, 0.34, -2.04), (1.36, 0.08, 0.20), 'metal', bevel=0.015)
 
 
 def prop_bicycle_rack(part):
@@ -413,16 +440,31 @@ def prop_city_bus(part):
         part.loft(rings, 'skin', cap_end=True,
                   omitted_cells={(row, 1) for row in range(5)},
                   band_regions=['primary', 'skin', 'accent', 'secondary', 'skin', 'skin'])
-        # Lean wheels: the hidden inner faces stay open, which pays for the bumper and mirrors.
+        # Sculpted beveled tires with recessed 5-spoke alloy rims.
         for z in (-.96, .88):
             for sx in (-1, 1):
-                x0, x1 = sx * .52, sx * .68
-                part.prism((x0, .28, z), (x1, .28, z), .28, .28, 8, 'secondary', up=Y, cap_start=False)
-                part.prism((x1, .28, z), (x1 + sx * .012, .28, z), .15, .13, 6, 'metal', up=Y, cap_start=False)
-        # A wrap-round front bumper and two mirrors on stalks.
-        part.box((0, .30, 1.535), (1.12, .075, .07), 'secondary')
+                tire(part, sx * .665, z, .28, .17, sx, n=12)
+        # Wrap-around sculpted front & rear bumpers + twin-stalk commercial mirrors.
+        part.box((0, .30, 1.56), (1.26, .095, .09), 'secondary', bevel=.015)
+        part.box((0, .30, -1.56), (1.26, .095, .09), 'secondary', bevel=.015)
         for sx in (-1, 1):
-            part.box((sx * .7, 1.26, 1.47), (.1, .17, .035), 'secondary', right=V(1, 0, -sx * .4))
+            for my in (1.16, 1.32):
+                part.prism((sx * .65, my, 1.46), (sx * .74, my, 1.54), .012, .012, 4, 'metal', up=Y)
+            part.box((sx * .75, 1.24, 1.55), (.085, .20, .055), 'secondary', bevel=.01, right=V(1, 0, -sx * .35))
+        # Wiper arms on windscreen + destination board bezel + roof HVAC pod & escape hatches.
+        for wx in (-.18, .22):
+            part.prism((wx, .94, 1.62), (wx + .16, 1.12, 1.57), .009, .009, 4, 'secondary', up=X)
+        part.box((0, 1.63, .62), (.56, .05, .42), 'metal', bevel=.01)
+        part.box((0, 1.63, -1.04), (.56, .05, .42), 'metal', bevel=.01)
+        for side in (-1, 1):
+            part.box((side * .48, .775, 1.645), (.22, .095, .02), 'secondary')
+            part.box((side * .44, .775, 1.658), (.13, .068, .012), 'skin', ao=.20)
+            part.box((side * .54, .775, 1.656), (.06, .068, .012), 'accent', ao=.16)
+            part.box((side * .46, .75, -1.64), (.16, .20, .025), 'secondary')
+            part.box((side * .46, .78, -1.655), (.12, .11, .012), 'accent', ao=.16)
+            part.box((side * .46, .69, -1.655), (.12, .05, .012), 'skin', ao=.14)
+        for ly in (.54, .60, .66):
+            part.box((0, ly, -1.635), (.56, .024, .014), 'secondary', ao=-.14)
         part.box((0, .29, 0), (1.30, .08, 3.00), 'secondary')
         part.box((.64, .167, 0), (.13, .038, .72), 'metal')
 
@@ -491,7 +533,6 @@ def prop_city_bus(part):
             # The rear glass sits above the engine cover.
             panel([(side*u, y, -(1.638 - .21*(y-.90))) for u, y in
                    ((.015,1.04),(.46,1.04),(.46,1.34),(.015,1.34))], -Z, 'eye')
-            part.plate(V(side*.44, .75, -1.635), -Z, Y, .10, .14, .008, 'accent')
         # A single windscreen tapers below the destination board.
         panel([(u, y, 1.640 - .21*(y-.90)) for u, y in
                ((-.49,.925),(.49,.925),(.525,1.385),(-.525,1.385))], Z, 'eye', .17)
@@ -500,8 +541,6 @@ def prop_city_bus(part):
         for y in (.732, .775):
             panel([(-.265, y, 1.640), (.265, y, 1.640),
                    (.265, y+.014, 1.640), (-.265, y+.014, 1.640)], Z, 'metal', -.26)
-        for x in (-.40, .40):
-            part.plate(V(x, .775, 1.641), Z, Y, .18, .077, .004, 'skin', shrink=.96)
         part.plate(V(0, 1.457, 1.529), Z, Y, .90, .112, .011, 'secondary', shrink=.98)
         for x, width in ((-.30,.10),(.07,.40)):
             part.plate(V(x, 1.457, 1.541), Z, Y, width, .041, .002, 'skin')

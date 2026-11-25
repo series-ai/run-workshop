@@ -158,12 +158,10 @@ def prop_sim_env_retaining_wall(p):
         _box(p, -2, 2, y - 0.02, y + 0.02, 0, 0.02, 'metal', ao=-0.1)
     for x in (-1.5, 0, 1.5):
         p.plate(V(x, 0.62, 0.002), Z, Y, 0.12, 0.12, 0.02, 'secondary', shrink=0.8, ao=-0.2)
-    # Recessed panels between the pilasters and ivy that spills over the coping.
+    # Recessed architectural concrete panels between the pilasters (no protruding foliage blobs).
     for u0, u1 in ((-1.92, -1.2), (-0.8, 0.8), (1.2, 1.92)):
         p.face([p.vert(V(u, y, 0.003)) for u, y in ((u0, 0.86), (u1, 0.86), (u1, 2.86), (u0, 2.86))], 'skin', toward=Z,
                ao=-0.16)
-    for i, (x, r) in enumerate(((-1.5, 0.42), (0.35, 0.5), (1.6, 0.36))):
-        blob(p, (x, 3.06, 0.02), r, r * 0.7, 0.08, 'hair', 300 + i, ao=0.02)
     _box(p, -2, 2, 3.04, 3.2, -0.45, 0.12, 'metal')
     for x in (-1.5, 0, 1.5):
         _box(p, x - 0.03, x + 0.03, 3.2, 4.12, -0.16, -0.1, 'metal', cap_start=False)
@@ -280,15 +278,23 @@ def prop_sim_env_round_tower_lobby(p):
     p.lathe([(2.7, 0.158), (2.7, 2.52)], N_ROUND, 'eye')
     _fins(p, 2.7, 0.158, 2.52, depth=0.22, width=0.09, phase=pi / N_ROUND)
     p.lathe([(3.0, 2.52), (3.08, 2.6), (3.08, GROUND)], N_ROUND, 'secondary', cap_start=True, cap_end=True)
-    # The revolving door drum stands on the facade at +Z under a long canopy.
+    # The revolving door drum stands on the facade at +Z under a radial curved canopy collar.
     p.lathe([(0.82, 0.158), (0.82, 2.2)], 8, 'eye', center=(0, 0, 2.72), ao=0.08)
     p.lathe([(0.9, 2.2), (0.9, 2.36)], 8, 'metal', center=(0, 0, 2.72), cap_end=True)
     for a in (0, pi / 2):
         p.box((0, 1.18, 2.72), (1.56, 2.0, 0.05), 'metal', right=V(cos(a), 0, sin(a)), cap_start=False)
-    _box(p, -1.6, 1.6, 2.6, 2.72, 2.6, 4.4, 'metal')
-    _box(p, -1.6, 1.6, 2.72, 2.9, 4.36, 4.44, 'accent', ao=0.14)
-    for x in (-1.5, 1.5):
-        _post(p, x, 4.3, 0.158, 2.6, 0.04, 0.04, 6, 'metal', cap_start=False)
+    # Curved radial canopy skirt wrapping seamlessly around the cylindrical glass drum.
+    p.lathe([(3.08, 2.58), (3.44, 2.60), (3.44, 2.74), (3.08, 2.74)], N_ROUND, 'metal', cap_start=True, cap_end=True)
+    p.lathe([(3.45, 2.70), (3.45, 2.82)], N_ROUND, 'accent', ao=0.12)
+    # Tapered trapezoidal portico awning projecting cleanly from the radial collar.
+    canopy_pts = [(-1.90, 2.52), (1.90, 2.52), (1.56, 4.38), (-1.56, 4.38)]
+    p.loft([[V(x, y, z) for x, z in canopy_pts] for y in (2.60, 2.74)], 'metal', cap_start=True, cap_end=True)
+    p.loft([[V(x * 0.88, y, z) for x, z in ((-1.75, 2.82), (1.75, 2.82), (1.42, 4.24), (-1.42, 4.24))]
+            for y in (2.74, 2.80)], 'eye', cap_start=False, cap_end=True, ao=0.14)
+    _box(p, -1.58, 1.58, 2.72, 2.88, 4.34, 4.42, 'accent', ao=0.14)
+    for x in (-1.48, 1.48):
+        _post(p, x, 4.28, 0.158, 2.60, 0.055, 0.05, 8, 'metal', cap_start=False)
+        p.lathe([(0.11, 0.158), (0.09, 0.34)], 8, 'secondary', center=(x, 0, 4.28), cap_end=True)
     for i, a in enumerate((pi * 0.25, pi * 0.75)):
         p.box((cos(a) * 3.3, 0.45, sin(a) * 3.3), (1.6, 0.6, 0.5), 'hair', bevel=0.06,
               right=V(-sin(a), 0, cos(a)), ao=0.04)

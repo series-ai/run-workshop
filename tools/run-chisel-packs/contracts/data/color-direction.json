@@ -4875,9 +4875,9 @@
           "prop_sim_env_crossing_signal": {
             "secondary": "#353e44",
             "accent": "#e7684d",
-            "hair": "#4a635c",
+            "hair": "#4fc07a",
             "metal": "#697577",
-            "primary": "#dca354"
+            "primary": "#e3b43c"
           },
           "prop_sim_env_florist_buckets": {
             "primary": "#825c43",
@@ -5744,7 +5744,7 @@
           "prop_sim_env_viaduct_gore": {
             "skin": "#bdb8ab",
             "primary": "#8f877a",
-            "secondary": "#2f3437",
+            "secondary": "#565e62",
             "metal": "#a3a59c",
             "accent": "#e2b74f",
             "hair": "#5e8f5a",

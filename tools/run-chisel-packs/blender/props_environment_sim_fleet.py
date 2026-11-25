@@ -178,18 +178,136 @@ def prop_sim_env_lobby_planter(p):
 
 # ---- Shop parade --------------------------------------------------------------------------------
 
+def _parade_shop(p, x0, x1, z1, h, body, trim, awning_style, sign_kind):
+    """One articulated single-storey shop bay: deep recessed glazed storefront, mullions, transom,
+    recessed paneled door, awning/marquee, bracketed cornice, stepped parapet, 3D signage, and
+    detailed rear service windows."""
+    depth = 4.0
+    z0 = z1 - depth
+    f = z1
+    cx = (x0 + x1) / 2
+    w = x1 - x0
+    recess = 0.28
+    g = f - recess
+
+    # Outer shell: side walls, roof slab, back wall with recessed service windows & door.
+    _box(p, x0, x1, 0, h, z0, g, body, cap_start=False)
+    # Front surround framing the deep storefront recess.
+    a, b = x0 + 0.28, x1 - 0.28
+    top = 2.48
+    _box(p, x0, a, 0, top, g, f, body, cap_start=False)
+    _box(p, b, x1, 0, top, g, f, body, cap_start=False)
+    _box(p, x0, x1, top, h, g, f, body, cap_start=False)
+    # Side pilasters with plinth bases framing each shop bay.
+    for px in (x0 + 0.14, x1 - 0.14):
+        _box(p, px - 0.11, px + 0.11, 0, 0.56, f, f + 0.08, 'secondary', cap_start=False, ao=-0.06)
+        _box(p, px - 0.09, px + 0.09, 0.56, h - 0.42, f, f + 0.06, trim, cap_start=False, ao=0.04)
+    # Recessed stall riser, glazed display panes, transom bar, mullions & recessed shop door.
+    _box(p, a, b, 0, 0.54, g, g + 0.08, 'secondary', cap_start=False, ao=-0.08)
+    _box(p, a - 0.02, b + 0.02, 0.54, 0.60, g, g + 0.12, trim, ao=0.06)
+    _box(p, a, b, 0.60, top, g, g + 0.03, 'eye', ao=-0.06)
+    # Transom beam & vertical mullions.
+    _box(p, a, b, 2.08, 2.14, g + 0.02, g + 0.09, trim, ao=0.04)
+    door_x = cx - 0.34 if sign_kind % 2 == 0 else cx + 0.34
+    dx0, dx1 = door_x - 0.40, door_x + 0.40
+    # Shop door frame, lower kickplate, glazed door panel, push handle & threshold.
+    _box(p, dx0, dx1, 0, 0.04, g, f, trim, cap_start=False, ao=-0.04)
+    _box(p, dx0, dx1, 0.04, 0.54, g + 0.03, g + 0.09, 'secondary', ao=-0.10)
+    for x in (dx0, dx1):
+        _box(p, x - 0.035, x + 0.035, 0.04, 2.14, g + 0.02, g + 0.10, trim)
+    _box(p, dx0 + 0.08, dx1 - 0.08, 0.54, 2.02, g + 0.04, g + 0.06, 'eye', ao=0.08)
+    _box(p, dx1 - 0.16, dx1 - 0.11, 1.02, 1.24, g + 0.09, g + 0.14, 'metal', ao=0.10)
+    # Window display mullion on the wide glass side.
+    win_mid = (b + dx1) / 2 if sign_kind % 2 == 0 else (a + dx0) / 2
+    _box(p, win_mid - 0.03, win_mid + 0.03, 0.60, top, g + 0.02, g + 0.08, trim)
+    # Recessed ceiling reveal under header.
+    _box(p, a, b, top - 0.04, top, g, f, trim, ao=-0.14)
+
+    # Distinct awning / marquee per shop bay.
+    if awning_style in ('striped', 'striped_b'):
+        stripes = ('secondary', trim) if awning_style == 'striped' else (body, trim)
+        n_str = 6
+        sw = (w - 0.36) / n_str
+        out = 0.72
+        for i in range(n_str):
+            sx0 = x0 + 0.18 + i * sw
+            sx1 = sx0 + sw
+            reg = stripes[i % 2]
+            rings = [[V(sx, 2.82, f), V(sx, 2.42, f + out), V(sx, 2.28, f + out), V(sx, 2.66, f)] for sx in (sx0, sx1)]
+            p.loft(rings, reg, cap_start=i == 0, cap_end=i == n_str - 1, ao=0.04)
+        for side in (-1, 1):
+            ex = x0 + 0.18 if side < 0 else x1 - 0.18
+            _box(p, ex - 0.015, ex + 0.015, 2.34, 2.66, f, f + out - 0.04, stripes[0], ao=-0.06)
+    elif awning_style == 'solid':
+        out = 0.68
+        rings = [[V(sx, 2.84, f), V(sx, 2.46, f + out), V(sx, 2.32, f + out), V(sx, 2.70, f)]
+                 for sx in (x0 + 0.18, x1 - 0.18)]
+        p.loft(rings, 'secondary', cap_start=True, cap_end=True, ao=0.02)
+        _box(p, x0 + 0.16, x1 - 0.16, 2.30, 2.46, f + out - 0.02, f + out + 0.03, trim, ao=0.08)
+    else:
+        # Flat metal marquee canopy with tension rods & fascia trim.
+        out = 0.76
+        _box(p, x0 + 0.16, x1 - 0.16, 2.54, 2.72, f, f + out, 'secondary', ao=0.02)
+        _box(p, x0 + 0.14, x1 - 0.14, 2.68, 2.76, f, f + out + 0.03, trim, ao=0.10)
+        for rx in (x0 + 0.36, x1 - 0.36):
+            p.prism((rx, 3.16, f), (rx, 2.72, f + out * 0.78), 0.022, 0.022, 4, 'metal', up=X)
+
+    # Fascia signboard with raised 3D lettering bars + projecting blade sign.
+    _box(p, x0 + 0.24, x1 - 0.24, 2.94, 3.44, f, f + 0.08, 'secondary', ao=-0.04)
+    _box(p, x0 + 0.30, x1 - 0.30, 3.00, 3.38, f + 0.08, f + 0.10, trim, ao=0.10)
+    for k in range(5):
+        lx = x0 + 0.48 + k * ((w - 0.96) / 4.2)
+        lh = 0.20 if k % 2 == 0 else 0.15
+        _box(p, lx - 0.08, lx + 0.08, 3.19 - lh / 2, 3.19 + lh / 2, f + 0.10, f + 0.135, body, ao=0.06)
+    if sign_kind in (0, 2):
+        # Projecting double-sided 3D blade sign on wrought bracket.
+        bx = x1 - 0.16 if sign_kind == 0 else x0 + 0.16
+        _box(p, bx - 0.025, bx + 0.025, 3.24, 3.30, f, f + 0.68, 'metal')
+        _box(p, bx - 0.04, bx + 0.04, 2.78, 3.22, f + 0.18, f + 0.64, body, ao=0.04)
+        _box(p, bx - 0.055, bx + 0.055, 2.86, 3.14, f + 0.26, f + 0.56, trim, ao=0.12)
+
+    # Projecting bracketed cornice molding, frieze band & stepped parapet coping.
+    _box(p, x0 - 0.04, x1 + 0.04, h - 0.36, h - 0.24, z0 - 0.04, f + 0.16, trim, ao=0.04)
+    for i in range(4):
+        kx = x0 + 0.28 + i * ((w - 0.56) / 3)
+        p.box((kx, h - 0.44, f + 0.09), (0.10, 0.18, 0.14), trim, taper=(1.0, 1.8), ao=0.02)
+    _box(p, x0 - 0.06, x1 + 0.06, h - 0.24, h - 0.06, z0 - 0.06, f + 0.28, trim, ao=0.08)
+    _box(p, x0 - 0.02, x1 + 0.02, h - 0.06, h + 0.22, z0 - 0.02, f + 0.04, body, ao=0.02)
+    _box(p, x0 - 0.04, x1 + 0.04, h + 0.22, h + 0.30, z0 - 0.05, f + 0.08, trim, ao=0.10)
+    # Raised center parapet tablet on alternate bays.
+    if sign_kind in (1, 3):
+        _box(p, cx - 0.72, cx + 0.72, h + 0.22, h + 0.56, f - 0.14, f + 0.06, body, ao=0.04)
+        _box(p, cx - 0.78, cx + 0.78, h + 0.56, h + 0.64, f - 0.18, f + 0.10, trim, ao=0.10)
+        _box(p, cx - 0.48, cx + 0.48, h + 0.30, h + 0.48, f + 0.06, f + 0.09, trim, ao=0.08)
+
+    # Rear elevation detail: framed service door & two upper transom windows so no face is blank.
+    _box(p, cx - 0.42, cx + 0.42, 0.02, 2.06, z0 - 0.05, z0, 'secondary', ao=-0.08)
+    _box(p, cx - 0.48, cx + 0.48, 2.06, 2.16, z0 - 0.09, z0, trim, ao=0.04)
+    for wx in (x0 + 0.70, x1 - 0.70):
+        _box(p, wx - 0.34, wx + 0.34, 2.48, 3.24, z0 - 0.04, z0, trim, ao=-0.04)
+        _box(p, wx - 0.28, wx + 0.28, 2.54, 3.18, z0 - 0.05, z0 - 0.03, 'eye', ao=-0.04)
+
+
 def _parade(p, bodies):
-    spans = ((-6, -3.1), (-3.1, -0.3), (-0.3, 2.9), (2.9, 6))
-    heights = (4.2, 4.6, 4.0, 4.4)
-    fronts = (0.5, 0.2, 0.6, 0.35)
-    for (x0, x1), h, z1, body in zip(spans, heights, fronts, bodies):
-        _low_block(p, x0, x1, z1, h, body, 'skin', rows=0)
+    spans = ((-6.0, -3.1), (-3.1, -0.3), (-0.3, 2.9), (2.9, 6.0))
+    heights = (4.15, 4.55, 3.95, 4.35)
+    fronts = (0.50, 0.24, 0.58, 0.36)
+    awnings = ('striped', 'solid', 'marquee', 'striped_b')
+    for idx, ((x0, x1), h, z1, body, aw) in enumerate(zip(spans, heights, fronts, bodies, awnings)):
+        _parade_shop(p, x0, x1, z1, h, body, 'skin', aw, idx)
+    # Continuous sidewalk apron to Z = 1.0.
     _box(p, -6.06, 6.06, 0, 0.155, -0.2, 1.0, 'skin', ao=-0.14, cap_start=False)
-    # Roof plant: a condenser, a vent box and a skylight on the flat roofs.
-    _box(p, -5.2, -4.3, 4.42, 4.9, -2.8, -2.0, 'metal', cap_start=False, ao=0.04)
-    _box(p, -1.8, -1.0, 4.82, 5.1, -2.4, -1.6, 'secondary', cap_start=False)
-    _box(p, 0.6, 2.0, 4.22, 4.42, -2.9, -1.7, 'eye', cap_start=False, taper=(0.8, 0.8), ao=0.1)
-    _box(p, 3.6, 4.6, 4.62, 5.0, -2.6, -1.8, 'metal', cap_start=False, ao=0.04)
+    # Detailed roof plant: louvered HVAC condenser, ducted fan unit, framed skylight & vent cowls.
+    _box(p, -5.2, -4.2, 4.15, 4.78, -2.8, -1.9, 'metal', cap_start=False, ao=0.04)
+    _box(p, -5.24, -4.16, 4.78, 4.86, -2.84, -1.86, 'secondary', ao=-0.06)
+    p.lathe([(0.24, 4.86), (0.24, 4.94)], 8, 'secondary', center=(-4.7, 0, -2.35), cap_end=True, ao=-0.12)
+    _box(p, -1.9, -1.0, 4.55, 5.02, -2.5, -1.6, 'secondary', cap_start=False)
+    _box(p, -1.85, -1.05, 5.02, 5.08, -2.45, -1.65, 'metal', ao=0.06)
+    _box(p, 0.5, 2.1, 3.95, 4.18, -2.9, -1.6, 'secondary', cap_start=False)
+    _box(p, 0.58, 2.02, 4.18, 4.38, -2.82, -1.68, 'eye', cap_start=False, taper=(0.82, 0.82), ao=0.12)
+    _box(p, 3.6, 4.7, 4.35, 4.90, -2.6, -1.7, 'metal', cap_start=False, ao=0.04)
+    _post(p, 5.1, -2.2, 4.35, 5.05, 0.08, 0.08, 6, 'metal', cap_start=False)
+    p.lathe([(0.14, 5.05), (0.04, 5.18)], 6, 'skin', center=(5.1, 0, -2.2), cap_start=True, cap_end=True)
 
 
 def prop_sim_env_parade_low(p):
