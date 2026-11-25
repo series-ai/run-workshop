@@ -46,8 +46,20 @@ export function layoutHalos(placements: readonly PropPlacement[], map: LightMap)
   return halos
 }
 
-/** The emissive region and strength of a mapped prop, with the pack gain applied. */
-export function propEmissive(map: LightMap, id: string): { region: PaletteRegion; strength: number } | undefined {
+/** All emissive regions and strengths of a mapped prop (0–2 slots), with the pack gain applied. */
+export function propEmissives(map: LightMap, id: string): readonly { region: PaletteRegion; strength: number }[] {
   const emissive = map.props[id]?.emissive
-  return emissive && { region: emissive.region, strength: emissive.strength * map.gain.emissive }
+  if (!emissive) return []
+  const list = Array.isArray(emissive) ? emissive : [emissive]
+  return list.map(({ region, strength }) => ({ region, strength: strength * map.gain.emissive }))
+}
+
+/** The primary emissive region and strength of a mapped prop, with the pack gain applied. */
+export function propEmissive(map: LightMap, id: string): { region: PaletteRegion; strength: number } | undefined {
+  return propEmissives(map, id)[0]
+}
+
+/** Optional translucent/hologram optics of a mapped prop. */
+export function propTranslucent(map: LightMap, id: string): LightMap['props'][string]['translucent'] {
+  return map.props[id]?.translucent
 }

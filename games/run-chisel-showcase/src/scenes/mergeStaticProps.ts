@@ -1,8 +1,9 @@
 import { BufferAttribute, BufferGeometry, Color, Euler, Matrix3, Matrix4, Quaternion, Vector3 } from 'three'
+import { COLOR_DIRECTION } from '@chisel/contracts/colorDirection'
 import type { WorldPropEntry } from '@chisel/contracts/catalog'
 import { PALETTE_REGIONS, type PaletteColors } from '@chisel/contracts/palette'
 import type { PolyOptics } from '../avatar/polyMaterial'
-import type { PropPlacement } from './sceneLayouts'
+import { isFloorTileId, type PropPlacement } from './sceneLayouts'
 
 export interface StaticMergeEntry {
   placementIndex: number
@@ -103,8 +104,21 @@ export function mergeStaticPlacements(entries: readonly StaticMergeEntry[]): Mer
       paletteColors[r]!.set(palette[PALETTE_REGIONS[r]!] ?? DEFAULT_FALLBACK_COLOR)
     }
     const glass = optics?.glass ?? 0
-    const glowStrength = optics?.glow?.strength ?? 0
-    const glowRegion = optics?.glow ? PALETTE_REGIONS.indexOf(optics.glow.region) : -1
+    const translucent = optics?.translucent
+    const glows = optics?.glows && optics.glows.length > 0
+      ? optics.glows
+      : optics?.glow
+        ? [optics.glow]
+        : []
+    const glowByRegion = new Float32Array(PALETTE_REGIONS.length)
+    for (const { region, strength } of glows) {
+      const idx = PALETTE_REGIONS.indexOf(region)
+      if (idx >= 0) glowByRegion[idx] = Math.max(glowByRegion[idx]!, strength)
+    }
+    const floorTile = isFloorTileId(item.id)
+    const propHeight = item.bounds ? item.bounds.size[1] : 0
+    const applySeamAo = !floorTile && !translucent && propHeight > 0.65
+    const uvMin = COLOR_DIRECTION.shade.uvMin
 
     for (let i = 0; i < pos.count; i++) {
       const dst = vertexOffset + i
@@ -119,18 +133,29 @@ export function mergeStaticPlacements(entries: readonly StaticMergeEntry[]): Mer
       normals[dst * 3 + 2] = normVec.z
 
       const u = uv.getX(i)
-      const v = uv.getY(i)
+      let v = uv.getY(i)
+      const region = regionIndexFromU(u)
+      const glowStrength = glowByRegion[region]!
+      // Ground-seam contact darkening where walls/columns/structures meet y = 0 tiles across separate modules.
+      if (applySeamAo && glowStrength === 0 && posVec.y >= -0.02 && posVec.y < 0.26 && Math.abs(normVec.y) < 0.65) {
+        const contact = 1 - posVec.y / 0.26
+        v = Math.max(uvMin, v - 0.065 * contact)
+      }
       uvs[dst * 2] = u
       uvs[dst * 2 + 1] = v
 
-      const region = regionIndexFromU(u)
       const color = paletteColors[region]!
       polyBase[dst * 3] = color.r
       polyBase[dst * 3 + 1] = color.g
       polyBase[dst * 3 + 2] = color.b
 
-      polyOptics[dst * 2] = glass
-      polyOptics[dst * 2 + 1] = region === glowRegion ? glowStrength : 0
+      if (translucent) {
+        polyOptics[dst * 2] = translucent.opacity
+        polyOptics[dst * 2 + 1] = translucent.fresnel ?? 0.85
+      } else {
+        polyOptics[dst * 2] = glass
+        polyOptics[dst * 2 + 1] = glowStrength
+      }
     }
 
     const startTri = indexOffset / 3

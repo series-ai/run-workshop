@@ -1,4 +1,4 @@
-import { CanvasTexture, Color, FrontSide, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three'
+import { AdditiveBlending, CanvasTexture, Color, DoubleSide, FrontSide, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Vector2, Vector3 } from 'three'
 import { COLOR_DIRECTION } from '@chisel/contracts/colorDirection'
 import { PALETTE_REGIONS, type PaletteColors } from '@chisel/contracts/palette'
 
@@ -10,8 +10,38 @@ import { PALETTE_REGIONS, type PaletteColors } from '@chisel/contracts/palette'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v4'
+const PROGRAM_KEY = 'run-chisel-atlas-v5'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
+
+export const MAX_INTERIOR_VOLUMES = 8
+
+export interface PolyGlow {
+  region: keyof PaletteColors
+  strength: number
+}
+
+export interface PolyTranslucentOptics {
+  opacity: number
+  additive?: boolean
+  fresnel?: number
+}
+
+export interface PolyInteriorVolume {
+  min: readonly [number, number, number]
+  max: readonly [number, number, number]
+  shade?: number
+}
+
+export interface PolyOptics {
+  /** Use the eye region for glazing on this prop. */
+  glass?: number
+  /** Single glowing palette region (legacy shorthand; `glows` supports 1–2 regions). */
+  glow?: PolyGlow
+  /** One or two palette regions that emit light without tone-mapping washout. */
+  glows?: readonly PolyGlow[]
+  /** Optional translucent/hologram pass parameters (used by merged translucent chunks). */
+  translucent?: PolyTranslucentOptics
+}
 
 const DIFFUSE_LIGHTING = `#include <lights_physical_pars_fragment>
   void RE_Direct_Chisel(
@@ -49,14 +79,6 @@ const SIMPLE_FINISH = `
   #include <opaque_fragment>
 `
 
-/**
- * Look constants of the shared program. Every value is a GLSL literal, so all materials compile
- * to one program.
- *   darkFloor:  linear RGB that the shader adds to very dark palette colors. Dark leather, fur and
- *               chitin then keep visible facets against a dark background.
- *   rim:        view-space rim. A facet that turns away from the camera gets a cool edge value.
- *   metal:      the metal region has lower roughness and a vertical studio reflection.
- */
 const LOOK = {
   darkFloor: 'vec3(0.020, 0.022, 0.030)',
   darkFloorLuma: 0.1,
@@ -73,23 +95,100 @@ const LOOK = {
 const glsl = (value: number) => value.toFixed(8)
 const SHADE = COLOR_DIRECTION.shade
 
-interface PolySpecularUniforms {
-  /** Scale of the direct specular light. 1 is the plain finish; a lower value is a matte finish. */
+/** Shared world-space 3D procedural micro-grain + interior volume attenuation GLSL helpers. */
+const STAGE_FRAGMENT_HELPERS = /* glsl */ `
+  uniform float uPolySpecular;
+  uniform float uPolyMetalRoughness;
+  uniform float uPolyGrain;
+  uniform int uInteriorCount;
+  uniform float uInteriorWeight;
+  uniform vec3 uInteriorMin[${MAX_INTERIOR_VOLUMES}];
+  uniform vec3 uInteriorMax[${MAX_INTERIOR_VOLUMES}];
+  uniform float uInteriorShade[${MAX_INTERIOR_VOLUMES}];
+  varying vec3 vPolyWorldPos;
+
+  float polyHash3(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+
+  float polyNoise3(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(polyHash3(i + vec3(0.0, 0.0, 0.0)), polyHash3(i + vec3(1.0, 0.0, 0.0)), f.x),
+          mix(polyHash3(i + vec3(0.0, 1.0, 0.0)), polyHash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+      mix(mix(polyHash3(i + vec3(0.0, 0.0, 1.0)), polyHash3(i + vec3(1.0, 0.0, 1.0)), f.x),
+          mix(polyHash3(i + vec3(0.0, 1.0, 1.0)), polyHash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+      f.z
+    );
+  }
+
+  float polyInteriorFactor(vec3 worldPos) {
+    float factor = 1.0;
+    for (int i = 0; i < ${MAX_INTERIOR_VOLUMES}; i++) {
+      if (i >= uInteriorCount) break;
+      vec3 dMin = smoothstep(vec3(0.0), vec3(0.35), worldPos - uInteriorMin[i]);
+      vec3 dMax = smoothstep(vec3(0.0), vec3(0.35), uInteriorMax[i] - worldPos);
+      float inside = dMin.x * dMin.y * dMin.z * dMax.x * dMax.y * dMax.z;
+      factor = min(factor, mix(1.0, uInteriorShade[i], inside * uInteriorWeight));
+    }
+    return factor;
+  }
+`
+
+const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
+  if (uPolyGrain > 0.001) {
+    float polyGrainFade = 1.0 - smoothstep(14.0, 34.0, length(vViewPosition));
+    float polyGrainFine = polyNoise3(vPolyWorldPos * 4.8);
+    float polyGrainBroad = polyNoise3(vPolyWorldPos * 0.95);
+    float polyGrainMod = ((polyGrainFine - 0.5) * 0.095 + (polyGrainBroad - 0.5) * 0.085)
+      * polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
+    diffuseColor.rgb *= (1.0 + polyGrainMod);
+  }
+`
+
+interface PolyStageUniforms {
   uPolySpecular: { value: number }
+  uPolyMetalRoughness: { value: number }
+  uPolyGrain: { value: number }
+  uInteriorCount: { value: number }
+  uInteriorWeight: { value: number }
+  uInteriorMin: { value: Vector3[] }
+  uInteriorMax: { value: Vector3[] }
+  uInteriorShade: { value: Float32Array }
 }
 
-interface PolyUniforms extends PolySpecularUniforms {
+interface PolyUniforms extends PolyStageUniforms {
   uPolyPalette: { value: Color[] }
 }
 
-export interface PolyOptics {
-  /** Use the eye region for glazing on this prop. */
-  glass?: number
-  /**
-   * Palette region that emits light on a fixture. The shader adds `strength` times the region color
-   * to the lit color, and the region skips tone mapping, so a saturated sign keeps its hue.
-   */
-  glow?: { region: keyof PaletteColors; strength: number }
+function makeStageUniforms(grainDefault: number): PolyStageUniforms {
+  const shade = new Float32Array(MAX_INTERIOR_VOLUMES)
+  shade.fill(0.48)
+  return {
+    uPolySpecular: { value: 1 },
+    uPolyMetalRoughness: { value: LOOK.metalRoughness },
+    uPolyGrain: { value: grainDefault },
+    uInteriorCount: { value: 0 },
+    uInteriorWeight: { value: 1 },
+    uInteriorMin: { value: Array.from({ length: MAX_INTERIOR_VOLUMES }, () => new Vector3()) },
+    uInteriorMax: { value: Array.from({ length: MAX_INTERIOR_VOLUMES }, () => new Vector3()) },
+    uInteriorShade: { value: shade },
+  }
+}
+
+function attachStageUniforms(target: Record<string, { value: unknown }>, uniforms: PolyStageUniforms): void {
+  target.uPolySpecular = uniforms.uPolySpecular
+  target.uPolyMetalRoughness = uniforms.uPolyMetalRoughness
+  target.uPolyGrain = uniforms.uPolyGrain
+  target.uInteriorCount = uniforms.uInteriorCount
+  target.uInteriorWeight = uniforms.uInteriorWeight
+  target.uInteriorMin = uniforms.uInteriorMin
+  target.uInteriorMax = uniforms.uInteriorMax
+  target.uInteriorShade = uniforms.uInteriorShade
 }
 
 function uniformsOf(material: MeshStandardMaterial): PolyUniforms {
@@ -100,12 +199,12 @@ function uniformsOf(material: MeshStandardMaterial): PolyUniforms {
   return uniforms as PolyUniforms
 }
 
-function specularUniformOf(material: MeshStandardMaterial): PolySpecularUniforms {
-  const uniforms = material.userData.polyUniforms as Partial<PolySpecularUniforms> | undefined
-  if (!uniforms?.uPolySpecular) {
+function stageUniformsOf(material: MeshStandardMaterial): PolyStageUniforms {
+  const uniforms = material.userData.polyUniforms as Partial<PolyStageUniforms> | undefined
+  if (!uniforms?.uPolySpecular || !uniforms.uPolyMetalRoughness || !uniforms.uInteriorCount) {
     throw new Error('This material is not a poly material. Make it with createPolyMaterial() or createMergedPolyMaterial().')
   }
-  return uniforms as PolySpecularUniforms
+  return uniforms as PolyStageUniforms
 }
 
 /** Replace one shader chunk. A missing chunk is an error: a silent miss gives a wrong look. */
@@ -114,36 +213,55 @@ function inject(source: string, chunk: string, replacement: string): string {
   return source.replace(chunk, replacement)
 }
 
+function resolveOpticsGlows(optics?: PolyOptics): readonly PolyGlow[] {
+  if (optics?.glows && optics.glows.length > 0) return optics.glows
+  if (optics?.glow) return [optics.glow]
+  return []
+}
+
 export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics): MeshStandardMaterial {
   const uniforms: PolyUniforms = {
+    ...makeStageUniforms(0),
     uPolyPalette: { value: PALETTE_REGIONS.map((region) => new Color(palette[region] ?? '#1f2634')) },
-    uPolySpecular: { value: 1 },
   }
   const material = new MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.82, side: FrontSide })
   material.name = 'Poly_Atlas_Mat'
   material.userData.polyUniforms = uniforms
-  const glowRegion = optics?.glow ? PALETTE_REGIONS.indexOf(optics.glow.region) : -1
-  const polyOptics = new Vector3(optics?.glass ?? 0, optics?.glow?.strength ?? 0, glowRegion)
+  const glows = resolveOpticsGlows(optics)
+  const glowRegion1 = glows[0] ? PALETTE_REGIONS.indexOf(glows[0].region) : -1
+  const glowRegion2 = glows[1] ? PALETTE_REGIONS.indexOf(glows[1].region) : -1
+  const polyOptics = new Vector3(optics?.glass ?? 0, glows[0]?.strength ?? 0, glowRegion1)
+  const polyOptics2 = new Vector2(glows[1]?.strength ?? 0, glowRegion2)
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPolyPalette = uniforms.uPolyPalette
     shader.uniforms.uPolyOptics = { value: polyOptics }
-    shader.uniforms.uPolySpecular = uniforms.uPolySpecular
-    let vertex = inject(shader.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vPolyUv;')
-    vertex = inject(vertex, '#include <begin_vertex>', '#include <begin_vertex>\nvPolyUv = uv;')
+    shader.uniforms.uPolyOptics2 = { value: polyOptics2 }
+    attachStageUniforms(shader.uniforms, uniforms)
+    let vertex = inject(
+      shader.vertexShader,
+      '#include <common>',
+      '#include <common>\nvarying vec2 vPolyUv;\nvarying vec3 vPolyWorldPos;',
+    )
+    vertex = inject(
+      vertex,
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvPolyUv = uv;\nvPolyWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+    )
     shader.vertexShader = vertex
 
     let fragment = inject(
       shader.fragmentShader,
       '#include <common>',
-      '#include <common>\nuniform vec3 uPolyPalette[7];\nuniform vec3 uPolyOptics;\nuniform float uPolySpecular;\nvarying vec2 vPolyUv;',
+      `#include <common>\nuniform vec3 uPolyPalette[7];\nuniform vec3 uPolyOptics;\nuniform vec2 uPolyOptics2;\nvarying vec2 vPolyUv;\n${STAGE_FRAGMENT_HELPERS}`,
     )
-    // The sun and rim lights make a white sheen on a large flat face at a grazing view. A matte
-    // finish scales the direct specular down. It is a uniform, so every finish shares one program.
     fragment = inject(
       fragment,
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
-        reflectedLight.directSpecular *= uPolySpecular;`,
+        float polyInterior = uInteriorCount > 0 ? polyInteriorFactor(vPolyWorldPos) : 1.0;
+        reflectedLight.directDiffuse *= polyInterior;
+        reflectedLight.indirectDiffuse *= polyInterior;
+        reflectedLight.directSpecular *= uPolySpecular * polyInterior;`,
     )
     fragment = inject(
       fragment,
@@ -154,22 +272,23 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         float polyMetal = polyRegion == 5 ? 1.0 : 0.0;
         float polyEye = polyRegion == 6 ? 1.0 : 0.0;
         float polyGlass = uPolyOptics.x;
-        float polyGlowStrength = uPolyOptics.y;
-        // 1 on the emissive region of a fixture. uPolyOptics.z is -1 when the material emits no light.
-        float polyEmits = (1.0 - step(0.5, abs(float(polyRegion) - uPolyOptics.z))) * step(0.0001, polyGlowStrength);
+        float polyEmit1 = (1.0 - step(0.5, abs(float(polyRegion) - uPolyOptics.z))) * step(0.0001, uPolyOptics.y);
+        float polyEmit2 = (1.0 - step(0.5, abs(float(polyRegion) - uPolyOptics2.y))) * step(0.0001, uPolyOptics2.x);
+        float polyGlowStrength = max(polyEmit1 * uPolyOptics.y, polyEmit2 * uPolyOptics2.x);
+        float polyEmits = step(0.0001, polyGlowStrength);
         vec3 polyBase = uPolyPalette[polyRegion];
         float polyLuma = dot(polyBase, vec3(0.2126, 0.7152, 0.0722));
         polyBase += ${LOOK.darkFloor} * (1.0 - smoothstep(0.0, ${glsl(LOOK.darkFloorLuma)}, polyLuma));
-        diffuseColor.rgb = polyBase * mix(${glsl(SHADE.dark)}, ${glsl(SHADE.bright)}, polyRamp) * mix(1.0, ${glsl(LOOK.metalBoost)}, polyMetal);`,
+        diffuseColor.rgb = polyBase * mix(${glsl(SHADE.dark)}, ${glsl(SHADE.bright)}, polyRamp) * mix(1.0, ${glsl(LOOK.metalBoost)}, polyMetal);
+        ${PROCEDURAL_GRAIN_SNIPPET}`,
     )
     fragment = inject(
       fragment,
       '#include <metalnessmap_fragment>',
       `#include <metalnessmap_fragment>
-        roughnessFactor = mix(mix(roughnessFactor, ${glsl(LOOK.metalRoughness)}, polyMetal), ${glsl(LOOK.eyeRoughness)}, polyEye);
+        roughnessFactor = mix(mix(roughnessFactor, uPolyMetalRoughness, polyMetal), ${glsl(LOOK.eyeRoughness)}, polyEye);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
-    // The emissive region skips tone mapping: neutral tone mapping turns a bright saturated color to white.
     fragment = inject(
       fragment,
       '#include <tonemapping_fragment>',
@@ -204,44 +323,78 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
 /** Set the scale of the direct specular light (1 is the plain finish, 0 has no sun specular). No shader compile occurs. */
 export function setPolyMaterialSpecular(material: MeshStandardMaterial, specular: number): void {
   if (!(specular >= 0 && specular <= 1)) throw new Error(`The specular scale must be in [0, 1], not ${specular}.`)
-  specularUniformOf(material).uPolySpecular.value = specular
+  stageUniformsOf(material).uPolySpecular.value = specular
+}
+
+/** Set metallic region roughness (0.08..1). No shader compile occurs. */
+export function setPolyMaterialMetalRoughness(material: MeshStandardMaterial, roughness: number): void {
+  if (!(roughness >= 0.08 && roughness <= 1)) throw new Error(`Metal roughness must be in [0.08, 1], not ${roughness}.`)
+  stageUniformsOf(material).uPolyMetalRoughness.value = roughness
+}
+
+/** Set world-space procedural micro-grain strength (0 = flat, 1 = standard patina). No shader compile occurs. */
+export function setPolyMaterialGrain(material: MeshStandardMaterial, strength: number): void {
+  if (!(strength >= 0 && strength <= 1)) throw new Error(`Grain strength must be in [0, 1], not ${strength}.`)
+  stageUniformsOf(material).uPolyGrain.value = strength
+}
+
+/** Set interior darkening AABB volumes and overall blend weight (1 = roofs on, ~0.35 = cutaway). No shader compile occurs. */
+export function setPolyMaterialInteriorVolumes(
+  material: MeshStandardMaterial,
+  volumes: readonly PolyInteriorVolume[] | undefined,
+  weight = 1,
+): void {
+  const uniforms = stageUniformsOf(material)
+  const list = volumes ?? []
+  const count = Math.min(list.length, MAX_INTERIOR_VOLUMES)
+  uniforms.uInteriorCount.value = count
+  uniforms.uInteriorWeight.value = Math.max(0, Math.min(1, weight))
+  for (let i = 0; i < count; i++) {
+    const vol = list[i]!
+    uniforms.uInteriorMin.value[i]!.set(...vol.min)
+    uniforms.uInteriorMax.value[i]!.set(...vol.max)
+    uniforms.uInteriorShade.value[i] = vol.shade ?? 0.48
+  }
 }
 
 /**
- * Shared material for statically merged world props. Every lighting, rim, metal, glass, specular and
- * emissive term matches `createPolyMaterial()`, except the resolved linear palette color and
- * optics (`glass`, `glowStrength`) come from per-vertex attributes (`aPolyBase`, `aPolyOptics`)
- * baked at merge time so props with different palettes share one material and one draw call.
+ * Shared material for statically merged world props. Every lighting, rim, metal, glass, specular,
+ * procedural grain, interior-volume, and emissive term matches `createPolyMaterial()`, except the
+ * resolved linear palette color and optics (`glass`, per-vertex `glowStrength`) come from baked
+ * vertex attributes (`aPolyBase`, `aPolyOptics`) so props with different palettes share one draw call.
  */
 export function createMergedPolyMaterial(): MeshStandardMaterial {
-  const uniforms: PolySpecularUniforms = { uPolySpecular: { value: 1 } }
+  const uniforms = makeStageUniforms(1)
   const material = new MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.82, side: FrontSide })
   material.name = 'Poly_Atlas_Merged_Mat'
   material.userData.polyUniforms = uniforms
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uPolySpecular = uniforms.uPolySpecular
+    attachStageUniforms(shader.uniforms, uniforms)
     let vertex = inject(
       shader.vertexShader,
       '#include <common>',
-      '#include <common>\nattribute vec3 aPolyBase;\nattribute vec2 aPolyOptics;\nvarying vec2 vPolyUv;\nvarying vec3 vPolyBase;\nvarying vec2 vPolyOptics;',
+      '#include <common>\nattribute vec3 aPolyBase;\nattribute vec2 aPolyOptics;\nvarying vec2 vPolyUv;\nvarying vec3 vPolyBase;\nvarying vec2 vPolyOptics;\nvarying vec3 vPolyWorldPos;',
     )
     vertex = inject(
       vertex,
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nvPolyUv = uv;\nvPolyBase = aPolyBase;\nvPolyOptics = aPolyOptics;',
+      '#include <begin_vertex>\nvPolyUv = uv;\nvPolyBase = aPolyBase;\nvPolyOptics = aPolyOptics;\nvPolyWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
     )
     shader.vertexShader = vertex
 
     let fragment = inject(
       shader.fragmentShader,
       '#include <common>',
-      '#include <common>\nuniform float uPolySpecular;\nvarying vec2 vPolyUv;\nvarying vec3 vPolyBase;\nvarying vec2 vPolyOptics;',
+      `#include <common>\nvarying vec2 vPolyUv;\nvarying vec3 vPolyBase;\nvarying vec2 vPolyOptics;\n${STAGE_FRAGMENT_HELPERS}`,
     )
     fragment = inject(
       fragment,
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
-        reflectedLight.directSpecular *= uPolySpecular;`,
+        float polyInterior = uInteriorCount > 0 ? polyInteriorFactor(vPolyWorldPos) : 1.0;
+        reflectedLight.directDiffuse *= polyInterior;
+        reflectedLight.indirectDiffuse *= polyInterior;
+        reflectedLight.directSpecular *= uPolySpecular * polyInterior;`,
     )
     fragment = inject(
       fragment,
@@ -257,13 +410,14 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
         vec3 polyBase = vPolyBase;
         float polyLuma = dot(polyBase, vec3(0.2126, 0.7152, 0.0722));
         polyBase += ${LOOK.darkFloor} * (1.0 - smoothstep(0.0, ${glsl(LOOK.darkFloorLuma)}, polyLuma));
-        diffuseColor.rgb = polyBase * mix(${glsl(SHADE.dark)}, ${glsl(SHADE.bright)}, polyRamp) * mix(1.0, ${glsl(LOOK.metalBoost)}, polyMetal);`,
+        diffuseColor.rgb = polyBase * mix(${glsl(SHADE.dark)}, ${glsl(SHADE.bright)}, polyRamp) * mix(1.0, ${glsl(LOOK.metalBoost)}, polyMetal);
+        ${PROCEDURAL_GRAIN_SNIPPET}`,
     )
     fragment = inject(
       fragment,
       '#include <metalnessmap_fragment>',
       `#include <metalnessmap_fragment>
-        roughnessFactor = mix(mix(roughnessFactor, ${glsl(LOOK.metalRoughness)}, polyMetal), ${glsl(LOOK.eyeRoughness)}, polyEye);
+        roughnessFactor = mix(mix(roughnessFactor, uPolyMetalRoughness, polyMetal), ${glsl(LOOK.eyeRoughness)}, polyEye);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
     fragment = inject(
@@ -297,6 +451,59 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
   return material
 }
 
+/**
+ * Shared additive translucent material for holograms, energy fields, and ritual flames merged
+ * into a single translucent static chunk (`+1` draw call per layout). Reads per-vertex `aPolyBase`
+ * and `aPolyOptics` (`x = opacity`, `y = fresnel boost`) with subtle horizontal scanlines and
+ * crisp Fresnel rim brightening.
+ */
+export function createMergedTranslucentPolyMaterial(): MeshBasicMaterial {
+  const material = new MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    toneMapped: false,
+  })
+  material.name = 'Poly_Atlas_Translucent_Mat'
+  material.onBeforeCompile = (shader) => {
+    let vertex = inject(
+      shader.vertexShader,
+      '#include <common>',
+      '#include <common>\nattribute vec3 aPolyBase;\nattribute vec2 aPolyOptics;\nvarying vec3 vPolyBase;\nvarying vec2 vPolyOptics;\nvarying vec3 vHoloViewNormal;\nvarying vec3 vHoloViewPos;\nvarying vec3 vHoloWorldPos;',
+    )
+    vertex = inject(
+      vertex,
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvPolyBase = aPolyBase;\nvPolyOptics = aPolyOptics;\nvHoloWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvHoloViewNormal = normalize(normalMatrix * objectNormal);\nvHoloViewPos = -(modelViewMatrix * vec4(transformed, 1.0)).xyz;',
+    )
+    shader.vertexShader = vertex
+
+    let fragment = inject(
+      shader.fragmentShader,
+      '#include <common>',
+      '#include <common>\nvarying vec3 vPolyBase;\nvarying vec2 vPolyOptics;\nvarying vec3 vHoloViewNormal;\nvarying vec3 vHoloViewPos;\nvarying vec3 vHoloWorldPos;',
+    )
+    fragment = inject(
+      fragment,
+      '#include <color_fragment>',
+      `#include <color_fragment>
+        vec3 holoN = normalize(vHoloViewNormal);
+        vec3 holoV = normalize(vHoloViewPos);
+        float holoRim = pow(1.0 - abs(dot(holoN, holoV)), 1.65);
+        float holoScan = 0.88 + 0.12 * sin(vHoloWorldPos.y * 34.0);
+        float holoOpacity = clamp(vPolyOptics.x, 0.1, 0.95);
+        float holoFresnel = vPolyOptics.y;
+        diffuseColor.rgb = vPolyBase * (0.85 + holoRim * holoFresnel) * holoScan;
+        diffuseColor.a = clamp(holoOpacity + holoRim * 0.35, 0.15, 0.98);`,
+    )
+    shader.fragmentShader = fragment
+  }
+  material.customProgramCacheKey = () => `${PROGRAM_KEY}-translucent`
+  return material
+}
+
 /** Change the palette colors in place. No shader compile occurs. */
 export function updatePolyMaterialPalette(material: MeshStandardMaterial, palette: PaletteColors): void {
   const colors = uniformsOf(material).uPolyPalette.value
@@ -318,22 +525,17 @@ export function getSharedBlobShadowResources(): BlobShadowResources {
   const canvas = document.createElement('canvas')
   canvas.width = size
   canvas.height = size
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('A 2D canvas is necessary for the blob shadow texture.')
-  const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-  gradient.addColorStop(0, 'rgba(0, 0, 0, 0.62)')
-  gradient.addColorStop(0.55, 'rgba(0, 0, 0, 0.3)')
-  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
+  const context = canvas.getContext('2d')!
+  const gradient = context.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2)
+  gradient.addColorStop(0, 'rgba(6, 9, 16, 0.50)')
+  gradient.addColorStop(0.55, 'rgba(6, 9, 16, 0.25)')
+  gradient.addColorStop(1, 'rgba(6, 9, 16, 0)')
   context.fillStyle = gradient
   context.fillRect(0, 0, size, size)
+  const texture = new CanvasTexture(canvas)
   const geometry = new PlaneGeometry(1, 1)
   geometry.rotateX(-Math.PI / 2)
-  const material = new MeshBasicMaterial({
-    map: new CanvasTexture(canvas),
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-  })
+  const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
   blobShadow = { geometry, material }
   return blobShadow
 }

@@ -154,6 +154,25 @@ describe('static spatial chunk partitioning', () => {
     expect(visibleFor(roofs.overview).map((c) => c.key)).toEqual(['base/0/0'])
   })
 
+  it('separates translucent props into a single chunk and layout backdrop props into backdrop chunks', () => {
+    const placements: StagePropPlacement[] = [
+      at('prop_floor', 0, 0),
+      at('prop_crate', 2, 0),
+      at('prop_crate', 30, 0),
+      at('prop_roof', 40, 0, { backdrop: true }),
+    ]
+    const { staticChunks } = partitionStagePlacements({
+      placements,
+      props: PROPS,
+      isTranslucent: (id) => id === 'prop_crate',
+    })
+    expect(staticChunks.map((c) => [c.key, c.layer, c.items.length])).toEqual([
+      ['base/0/0', 'base', 1],
+      ['translucent/0/0', 'translucent', 2],
+      ['backdrop/2/0', 'backdrop', 1],
+    ])
+  })
+
   it('rejects unknown props and invalid chunk spans loudly', () => {
     expect(() => partitionStagePlacements({ placements: [at('prop_missing', 0, 0)], props: PROPS })).toThrow(/prop_missing/)
     expect(() => partitionStagePlacements({ placements: [], props: PROPS, chunkSpan: 0 })).toThrow(/chunk span/)

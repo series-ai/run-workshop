@@ -89,7 +89,7 @@ export function ContextStageTab({ catalogs, index }: { catalogs: PackCatalog[]; 
       </header>
 
       <div className="context-stage-canvas">
-        <Canvas orthographic dpr={[1, BUDGETS.mobilePolicy.maxDpr]} gl={STUDIO_GL} camera={{ near: 0.1, far: 220, position: [0, 9, 14] }}>
+        <Canvas shadows="soft" orthographic dpr={[1, BUDGETS.mobilePolicy.maxDpr]} gl={STUDIO_GL} camera={{ near: 0.1, far: 220, position: [0, 9, 14] }}>
           <Suspense fallback={
             <Html fullscreen style={{ pointerEvents: 'none' }}>
               <div className="context-stage-status">

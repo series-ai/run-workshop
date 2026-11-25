@@ -46,4 +46,19 @@ describe('construction layouts in the pack catalog', () => {
     expect(() => parseKit([layout, layout])).toThrow('shop_block')
     expect(() => parseKit([layout, layoutB], 'medieval')).toThrow('medieval')
   })
+
+  it('accepts backdrop placements and interiorVolumes, and rejects inverted interiorVolumes', () => {
+    const rich = {
+      ...layout,
+      id: 'rich_block',
+      props: [
+        { id: 'prop_sidewalk_tile', position: [0, 0, 0] },
+        { id: 'prop_sidewalk_tile', position: [40, 0, 0], backdrop: true },
+      ],
+      interiorVolumes: [{ min: [-4, 0, -4], max: [4, 5, 4], shade: 0.45 }],
+    }
+    expect(parseKit([layout, layoutB, rich]).constructionKit?.layouts[2]).toEqual(rich)
+    const badVol = { ...rich, interiorVolumes: [{ min: [4, 0, -4], max: [-4, 5, 4] }] }
+    expect(() => parseKit([layout, layoutB, badVol])).toThrow(/strictly less than max/)
+  })
 })

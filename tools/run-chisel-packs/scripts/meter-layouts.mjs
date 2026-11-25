@@ -114,6 +114,10 @@ async function main() {
       await page.evaluate(() => { window.__meter.frames = [] })
       await page.waitForTimeout(SAMPLE_MS)
       const frames = await page.evaluate(() => window.__meter.frames)
+      const shadowState = await page.evaluate(() => window.__chiselShadowState ?? null)
+      if (shadowState && shadowState.enabled && shadowState.autoUpdate !== false) {
+        throw new Error(`${context}/${id} ${view}: static shadow map must keep gl.shadowMap.autoUpdate === false in steady state.`)
+      }
       if (frames.length < MIN_FRAMES) throw new Error(`${context}/${id} ${view}: only ${frames.length} frames rendered.`)
       const intervals = frames.slice(1).map((frame, i) => frame.t - frames[i].t).sort((a, b) => a - b)
       const pct = (p) => intervals[Math.min(intervals.length - 1, Math.floor(p * intervals.length))]
@@ -125,6 +129,8 @@ async function main() {
         triangles: Math.round(Math.max(...frames.map((frame) => frame.tris))),
         frameMsP50: +pct(0.5).toFixed(2),
         frameMsP95: +pct(0.95).toFixed(2),
+        shadowMapSize: shadowState?.enabled ? shadowState.mapSize : 0,
+        shadowAutoUpdate: shadowState?.autoUpdate ?? false,
       }
       row.overBudget = view !== 'route' && (row.drawCalls > budget.drawCalls || row.triangles > budget.triangles)
       results.push(row)

@@ -3,7 +3,8 @@
   "targetDevice": "Samsung Galaxy S23 Ultra (Adreno 740, 120Hz = 8.33ms budget)",
   "mobilePolicy": {
     "maxDpr": 1.5,
-    "shadowMaps": false,
+    "shadowMaps": true,
+    "staticShadowMapSize": 1024,
     "blobShadow": true,
     "postProcessing": false,
     "maxSimultaneousAvatars": 48,

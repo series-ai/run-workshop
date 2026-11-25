@@ -93,7 +93,8 @@ describe('run-chisel-packs contracts', () => {
       BUDGETS.classes.legs.maxTriangles
     expect(worstCase).toBeLessThanOrEqual(2600)
     expect(BUDGETS.mobilePolicy.maxTrianglesPerComposedAvatar).toBe(2200)
-    expect(BUDGETS.mobilePolicy.shadowMaps).toBe(false)
+    expect(BUDGETS.mobilePolicy.shadowMaps).toBe(true)
+    expect(BUDGETS.mobilePolicy.staticShadowMapSize).toBeLessThanOrEqual(1024)
     expect(BUDGETS.mobilePolicy.maxDpr).toBeLessThanOrEqual(1.5)
   })
 

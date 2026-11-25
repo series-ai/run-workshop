@@ -405,6 +405,116 @@ def write_static_glb(path, mesh):
     return builder.write(path)
 
 
+def _make_hemisphere_rays(count=12):
+    """Deterministic cosine-weighted golden-spiral hemisphere directions around +Z."""
+    rays = []
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    for i in range(count):
+        z = (i + 0.5) / count
+        r = math.sqrt(max(0.0, 1.0 - z * z))
+        theta = golden * i
+        rays.append((r * math.cos(theta), r * math.sin(theta), z))
+    return tuple(rays)
+
+
+_AO_HEMISPHERE_RAYS = _make_hemisphere_rays(12)
+
+
+def _bake_prop_bvh_ao(mesh):
+    """Bake local BVH hemisphere crevice AO + base contact darkening into mesh.uvs[:, 1].
+
+    Runs in Blender's C++ BVHTree on the finalized prop mesh before `_bake_prop_colors`, so both
+    the showcase UV shade channel and the baked `COLOR_0` vertex colors for RUN games receive
+    authentic self-occlusion in recessed eaves, wheel wells, arches, and wall-to-ground joints
+    at zero runtime GPU cost.
+    """
+    from mathutils.bvhtree import BVHTree
+
+    pos = mesh.positions
+    idx = mesh.indices
+    if len(pos) == 0 or len(idx) < 3:
+        return
+    tris = idx.reshape(-1, 3)
+    low = pos.min(axis=0)
+    high = pos.max(axis=0)
+    size = high - low
+    height = float(size[1])
+    diag = float(np.linalg.norm(size))
+    if diag < 1e-4:
+        return
+    is_flat_ground = float(high[1]) <= 0.35 and height <= 0.38
+    max_dist = min(1.35, max(0.32, diag * 0.34))
+    eps = max(0.008, min(0.025, diag * 0.004))
+
+    verts_list = pos.tolist()
+    tris_list = tris.tolist()
+    bvh = BVHTree.FromPolygons(verts_list, tris_list, all_triangles=True)
+
+    eye_u = REGION_U['eye']
+    ao_sum = np.zeros(len(pos), dtype=np.float64)
+    ao_cnt = np.zeros(len(pos), dtype=np.int32)
+    ray_count = float(len(_AO_HEMISPHERE_RAYS))
+
+    for t in tris_list:
+        i0, i1, i2 = t
+        p0, p1, p2 = pos[i0], pos[i1], pos[i2]
+        cx = (p0[0] + p1[0] + p2[0]) / 3.0
+        cy = (p0[1] + p1[1] + p2[1]) / 3.0
+        cz = (p0[2] + p1[2] + p2[2]) / 3.0
+        n = mesh.normals[i0]
+        nx, ny, nz = float(n[0]), float(n[1]), float(n[2])
+        if is_flat_ground and ny > 0.85:
+            continue
+
+        # Orthonormal tangent frame around face normal (nx, ny, nz)
+        if abs(ny) < 0.9:
+            tx, ty, tz = -nz, 0.0, nx
+        else:
+            tx, ty, tz = 1.0, 0.0, 0.0
+        tlen = math.sqrt(tx * tx + ty * ty + tz * tz)
+        if tlen < 1e-8:
+            continue
+        tx /= tlen
+        ty /= tlen
+        tz /= tlen
+        bx = ny * tz - nz * ty
+        by = nz * tx - nx * tz
+        bz = nx * ty - ny * tx
+
+        origin = Vector((cx + nx * eps, cy + ny * eps, cz + nz * eps))
+        occ = 0.0
+        for rx, ry, rz in _AO_HEMISPHERE_RAYS:
+            dx = tx * rx + bx * ry + nx * rz
+            dy = ty * rx + by * ry + ny * rz
+            dz = tz * rx + bz * ry + nz * rz
+            loc, _hn, _fi, dist = bvh.ray_cast(origin, Vector((dx, dy, dz)), max_dist)
+            if loc is not None and dist is not None:
+                occ += 1.0 - (dist / max_dist)
+        occ /= ray_count
+
+        # Ground-foot contact darkening on vertical/angled faces near y = 0 of standing props.
+        contact = 0.0
+        if height > 0.65 and low[1] <= 0.08 and ny < 0.72:
+            above = max(0.0, cy - float(low[1]))
+            if above < 0.34:
+                contact = 0.075 * (1.0 - above / 0.34)
+
+        delta = 0.24 * occ + contact
+        if abs(float(mesh.uvs[i0, 0]) - eye_u) < 0.05:
+            delta *= 0.35
+        if delta > 0.0:
+            ao_sum[i0] += delta
+            ao_sum[i1] += delta
+            ao_sum[i2] += delta
+        ao_cnt[i0] += 1
+        ao_cnt[i1] += 1
+        ao_cnt[i2] += 1
+
+    mask = ao_cnt > 0
+    if np.any(mask):
+        mesh.uvs[mask, 1] = np.clip(mesh.uvs[mask, 1] - (ao_sum[mask] / ao_cnt[mask]), V_MIN, V_MAX)
+
+
 def _bake_prop_colors(mesh, pack):
     prop_colors = COLOR_DIRECTION['packs'][pack]['props']
     palette = {**prop_colors['default'], **prop_colors['overrides'].get(mesh.name, {})}
@@ -418,6 +528,7 @@ def _bake_prop_colors(mesh, pack):
 
 
 def write_prop_glb(path, mesh, pack, *, contract=None, animations=None):
+    _bake_prop_bvh_ao(mesh)
     builder = GlbBuilder()
     if contract is not None:
         builder.add_custom_rig(contract, animations=animations, rig_name=f'{mesh.name}_Rig')

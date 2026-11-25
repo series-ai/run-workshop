@@ -60,15 +60,18 @@ export interface GroundPlacement {
   position: readonly [number, number, number]
   rotationY?: number
   scale?: readonly [number, number, number]
+  backdrop?: boolean
 }
 
 /**
  * The ground rectangle of a layout: the rotated bounds of its ground pieces on the XZ plane.
- * A layout without ground pieces uses the bounds of all its pieces. The route preview puts its ground
- * apron around this rectangle, and the edge-void check treats it as the layout bounds.
+ * Distant `backdrop` props are excluded so far skylines do not distort ground bounds or fog span.
+ * A layout without ground pieces uses the bounds of all its non-backdrop pieces.
  */
 export function layoutGroundRect(placements: readonly GroundPlacement[], props: ReadonlyMap<string, Pick<WorldPropEntry, 'bounds'>>): GroundRect {
-  const bounded = placements.map((placement) => {
+  const active = placements.filter((placement) => !placement.backdrop)
+  const source = active.length > 0 ? active : placements
+  const bounded = source.map((placement) => {
     const item = props.get(placement.id)
     if (!item) throw new Error(`Missing prop "${placement.id}" in the stage catalog.`)
     return { placement, bounds: item.bounds }

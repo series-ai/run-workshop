@@ -61,6 +61,19 @@ describe('routeAtmosphere', () => {
   it('keeps the no-effect fog past every overview camera', () => {
     expect(NO_FOG('#000000').near).toBeGreaterThan(1000)
   })
+
+  it('excludes backdrop placements from layoutGroundRect and applies route fog overrides', () => {
+    const rect = layoutGroundRect([at('tile', 0, 0), { ...at('tile', 60, 0), backdrop: true }], PROPS)
+    expect(rect).toEqual({ minX: -1, maxX: 1, minZ: -1, maxZ: 1 })
+    const atmosphere = routeAtmosphere({
+      sky: { horizon: '#2b2630', zenith: '#0f0c13' },
+      clouds: null,
+      fog: { color: '#1b3a32', near: 14, far: 48 },
+    }, '#222222', { minX: -20, maxX: 20, minZ: -15, maxZ: 15 })
+    expect(atmosphere.fog).toEqual({ color: '#1b3a32', near: 14, far: 48 })
+    expect(atmosphere.sky.horizon).toBe('#1b3a32')
+    expect(atmosphere.apron.reach).toBeGreaterThan(48)
+  })
 })
 
 describe('apronMesh', () => {

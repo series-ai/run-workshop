@@ -31,10 +31,29 @@ describe('light maps', () => {
 
   it('rejects an entry with no emissive region and no halo, and an unknown halo kind', () => {
     const base = { version: 1, pack: 'sim', gain: { halo: 0.4, emissive: 0.5 } }
-    expect(() => lightMapSchema.parse({ ...base, props: { prop_lamp: { halos: [] } } })).toThrow(/emissive region or at least one halo/)
+    expect(() => lightMapSchema.parse({ ...base, props: { prop_lamp: { halos: [] } } })).toThrow(/emissive region, translucent optics, or at least one halo/)
     expect(() => lightMapSchema.parse({
       ...base,
       props: { prop_lamp: { halos: [{ kind: 'spot', offset: [0, 1, 0], color: '#ffe2a8', radius: 1, intensity: 0.5 }] } },
     })).toThrow()
+  })
+
+  it('accepts 2-region emissive arrays and translucent hologram entries', () => {
+    const base = { version: 1, pack: 'cyberpunk', gain: { halo: 1, emissive: 1 } }
+    const parsed = lightMapSchema.parse({
+      ...base,
+      props: {
+        prop_neon_dual: {
+          emissive: [{ region: 'accent', strength: 1.4 }, { region: 'eye', strength: 1.2 }],
+          halos: [],
+        },
+        prop_holo_dragon: {
+          translucent: { opacity: 0.52, additive: true, fresnel: 1.1 },
+          halos: [],
+        },
+      },
+    })
+    expect(Array.isArray(parsed.props.prop_neon_dual?.emissive)).toBe(true)
+    expect(parsed.props.prop_holo_dragon?.translucent?.opacity).toBe(0.52)
   })
 })

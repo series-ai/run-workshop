@@ -40,6 +40,8 @@ const lighting = z.strictObject({
    * value stops the white sheen of the sun and rim lights on large flat roofs at a grazing view.
    */
   specular: z.number().min(0).max(1),
+  /** Optional roughness override for the `metal` palette region (default 0.34). */
+  metalRoughness: z.number().min(0.08).max(1).optional(),
 })
 
 /** A ring of faceted low-poly clouds in the route sky. */
@@ -55,10 +57,21 @@ const clouds = z.strictObject({
   seed: z.number().int().nonnegative(),
 })
 
+const fogOverride = z.strictObject({
+  color: hex.optional(),
+  near: z.number().positive().optional(),
+  far: z.number().positive().optional(),
+}).refine(
+  (f) => f.near === undefined || f.far === undefined || f.far > f.near,
+  'Fog far distance must exceed near distance.',
+)
+
 const route = z.strictObject({
-  /** sRGB sky colors. The fog has the horizon color, so the far ground meets the sky without a seam. */
+  /** sRGB sky colors. The fog defaults to the horizon color, so the far ground meets the sky without a seam. */
   sky: z.strictObject({ horizon: hex, zenith: hex }),
   clouds: clouds.nullable(),
+  /** Optional biome fog color/range override for this pack or layout. */
+  fog: fogOverride.optional(),
 })
 
 const look = z.strictObject({ lighting, route })
@@ -71,10 +84,12 @@ const patch = z.strictObject({
     practicals: z.boolean().optional(),
     exposure: lighting.shape.exposure.optional(),
     specular: lighting.shape.specular.optional(),
+    metalRoughness: lighting.shape.metalRoughness,
   }).optional(),
   route: z.strictObject({
     sky: route.shape.sky.optional(),
     clouds: clouds.nullable().optional(),
+    fog: fogOverride.optional(),
   }).optional(),
 })
 
@@ -145,6 +160,7 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
         hemisphere: { sky: pack('medieval').fill, ground: '#6b5f55', intensity: 0.95 },
         key: { position: [-5, 8, 5], color: pack('medieval').key, intensity: 3.3 },
         specular: 0,
+        metalRoughness: 0.36,
       },
       route: {
         sky: { horizon: '#cfdcdc', zenith: '#4f88c6' },
@@ -163,6 +179,7 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
           { position: [...RIM], color: pack('ww2').rim, intensity: 1.0 },
         ],
         specular: 0,
+        metalRoughness: 0.32,
       },
       route: {
         sky: { horizon: '#c6d0d2', zenith: '#6790b6' },
@@ -177,6 +194,7 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
         hemisphere: { sky: pack('sim').fill, ground: ambientGround, intensity: 1.0 },
         key: { position: [...SUN], color: pack('sim').key, intensity: 3.3 },
         specular: 0,
+        metalRoughness: 0.72,
       },
       route: {
         sky: { horizon: '#b4d4ec', zenith: '#3a7fd0' },
@@ -186,7 +204,7 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
   },
   cyberpunk: {
     base: {
-      lighting: nightLighting(pack('cyberpunk')),
+      lighting: { ...nightLighting(pack('cyberpunk')), metalRoughness: 0.24 },
       route: { sky: { horizon: '#5a2f78', zenith: '#120a2c' }, clouds: null },
     },
     large: {
@@ -206,6 +224,7 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
       lighting: {
         ...nightLighting(pack('monsters')),
         directionals: [{ position: [...RIM], color: pack('monsters').rim, intensity: 1.35 }],
+        metalRoughness: 0.30,
       },
       route: { sky: { horizon: '#2b2630', zenith: '#0f0c13' }, clouds: null },
     },
@@ -232,6 +251,8 @@ const OVERVIEW_LIGHTING: StageLighting = lighting.parse({ ...dayLighting(overvie
 function applyPatch(base: StageLookSpec, change: StageLookPatch | undefined): StageLookSpec {
   if (!change) return base
   const light = change.lighting ?? {}
+  const metalRoughness = light.metalRoughness ?? base.lighting.metalRoughness
+  const fog = change.route?.fog ? { ...base.route.fog, ...change.route.fog } : base.route.fog
   return {
     lighting: {
       hemisphere: { ...base.lighting.hemisphere, ...light.hemisphere },
@@ -240,10 +261,12 @@ function applyPatch(base: StageLookSpec, change: StageLookPatch | undefined): St
       practicals: light.practicals ?? base.lighting.practicals,
       exposure: light.exposure ?? base.lighting.exposure,
       specular: light.specular ?? base.lighting.specular,
+      ...(metalRoughness !== undefined ? { metalRoughness } : {}),
     },
     route: {
       sky: change.route?.sky ?? base.route.sky,
       clouds: change.route?.clouds !== undefined ? change.route.clouds : base.route.clouds,
+      ...(fog !== undefined ? { fog } : {}),
     },
   }
 }

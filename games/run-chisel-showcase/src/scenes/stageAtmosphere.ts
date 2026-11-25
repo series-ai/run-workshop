@@ -36,11 +36,14 @@ export const NO_FOG = (color: string): StageFogSettings => ({ color, near: 10_00
  * the sky without a seam. The fog scales with the layout span: the far layout edge fades, and the
  * apron past it is opaque fog before the horizon.
  */
-export function routeAtmosphere({ sky, clouds }: RouteLook, groundColor: string, hole: GroundRect): RouteAtmosphere {
-  const { near, far } = routeFogRange(hole)
+export function routeAtmosphere({ sky, clouds, fog: fogOverride }: RouteLook, groundColor: string, hole: GroundRect): RouteAtmosphere {
+  const range = routeFogRange(hole)
+  const near = fogOverride?.near ?? range.near
+  const far = Math.max(near + 1, fogOverride?.far ?? range.far)
+  const color = fogOverride?.color ?? sky.horizon
   return {
-    fog: { color: sky.horizon, near, far },
-    sky: { horizon: sky.horizon, zenith: sky.zenith },
+    fog: { color, near, far },
+    sky: { horizon: color, zenith: sky.zenith },
     clouds,
     apron: { color: groundColor, hole, reach: far + APRON_MARGIN },
   }

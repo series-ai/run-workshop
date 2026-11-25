@@ -21,6 +21,7 @@ const budgetsSchema = z.object({
   mobilePolicy: z.object({
     maxDpr: z.number().positive(),
     shadowMaps: z.boolean(),
+    staticShadowMapSize: z.number().int().positive().optional(),
     blobShadow: z.boolean(),
     postProcessing: z.boolean(),
     maxSimultaneousAvatars: z.number().int().positive(),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LIGHT_MAPS, type LightMap } from '@chisel/contracts/lightMap'
 import { CONTEXT_PACK_KEYS } from '@chisel/contracts/packs'
-import { layoutHalos, propEmissive } from './stageLightMap'
+import { layoutHalos, propEmissive, propEmissives, propTranslucent } from './stageLightMap'
 
 const MAP: LightMap = {
   version: 1,
@@ -45,6 +45,26 @@ describe('propEmissive', () => {
   it('applies the pack emissive gain and returns nothing for an unmapped prop', () => {
     expect(propEmissive(MAP, 'prop_lamp')).toEqual({ region: 'eye', strength: 0.8 })
     expect(propEmissive(MAP, 'prop_crate')).toBeUndefined()
+  })
+
+  it('returns 2-region emissives and translucent optics when configured', () => {
+    const dualMap: LightMap = {
+      ...MAP,
+      props: {
+        prop_sign: {
+          emissive: [{ region: 'accent', strength: 1.5 }, { region: 'eye', strength: 1 }],
+          translucent: { opacity: 0.55, fresnel: 1.0 },
+          halos: [],
+        },
+      },
+    }
+    const glows = propEmissives(dualMap, 'prop_sign')
+    expect(glows).toHaveLength(2)
+    expect(glows[0]?.region).toBe('accent')
+    expect(glows[0]?.strength).toBeCloseTo(1.2, 5)
+    expect(glows[1]?.region).toBe('eye')
+    expect(glows[1]?.strength).toBeCloseTo(0.8, 5)
+    expect(propTranslucent(dualMap, 'prop_sign')).toEqual({ opacity: 0.55, fresnel: 1.0 })
   })
 })
 

@@ -111,7 +111,7 @@ function GroundApron({ apron, specular }: { apron: RouteAtmosphere['apron']; spe
   useLayoutEffect(() => setPolyMaterialSpecular(material, specular), [material, specular])
   useEffect(() => () => geometry.dispose(), [geometry])
   useEffect(() => () => material.dispose(), [material])
-  return <mesh geometry={geometry} material={material} />
+  return <mesh geometry={geometry} material={material} receiveShadow />
 }
 
 const CLOUD_VERTEX = /* glsl */ `

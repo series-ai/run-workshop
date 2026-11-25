@@ -149,6 +149,52 @@ describe('mergeStaticPlacements', () => {
     }
   })
 
+  it('bakes 2-region emissives and translucent optics into aPolyOptics', () => {
+    const boxA = makeRegionBox('accent', 1)
+    const boxB = makeRegionBox('eye', 1)
+    const merged = mergeStaticPlacements([
+      {
+        placementIndex: 0,
+        placement: { id: 'prop_dual_a', position: [0, 2, 0] },
+        item: prop('prop_dual_a'),
+        geometry: boxA,
+        palette: PALETTE_A,
+        optics: { glows: [{ region: 'accent', strength: 1.4 }, { region: 'eye', strength: 0.9 }] },
+      },
+      {
+        placementIndex: 1,
+        placement: { id: 'prop_dual_b', position: [2, 2, 0] },
+        item: prop('prop_dual_b'),
+        geometry: boxB,
+        palette: PALETTE_B,
+        optics: { glows: [{ region: 'accent', strength: 1.4 }, { region: 'eye', strength: 0.9 }] },
+      },
+    ])
+    const holo = mergeStaticPlacements([
+      {
+        placementIndex: 2,
+        placement: { id: 'prop_holo', position: [0, 2, 0] },
+        item: prop('prop_holo'),
+        geometry: boxA,
+        palette: PALETTE_A,
+        optics: { translucent: { opacity: 0.55, fresnel: 1.1 } },
+      },
+    ])
+    try {
+      const opt = merged.geometry.getAttribute('aPolyOptics')
+      expect(opt.getY(0)).toBeCloseTo(1.4, 5)
+      expect(opt.getY(boxA.getAttribute('position').count)).toBeCloseTo(0.9, 5)
+      const hOpt = holo.geometry.getAttribute('aPolyOptics')
+      expect(hOpt.getX(0)).toBeCloseTo(0.55, 5)
+      expect(hOpt.getY(0)).toBeCloseTo(1.1, 5)
+    } finally {
+      merged.geometry.dispose()
+      holo.geometry.dispose()
+      boxA.dispose()
+      boxB.dispose()
+    }
+  })
+
   it('throws loudly on empty input or missing required attributes', () => {
     expect(() => mergeStaticPlacements([])).toThrow(/empty/i)
     const broken = new BufferGeometry()

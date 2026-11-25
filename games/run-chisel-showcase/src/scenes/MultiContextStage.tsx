@@ -1,15 +1,24 @@
 import { LanternExchangeSet } from './LanternExchangeSet'
 import { Html, OrbitControls } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo } from 'react'
-import { Color, MathUtils, OrthographicCamera, PerspectiveCamera as ThreePerspectiveCamera, Vector3 } from 'three'
-import type { ConstructionLayout } from '@chisel/contracts/constructionKit'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Color, DirectionalLight as ThreeDirectionalLight, MathUtils, OrthographicCamera, PerspectiveCamera as ThreePerspectiveCamera, Vector3 } from 'three'
+import { BUDGETS } from '@chisel/contracts/budgets'
+import type { ConstructionLayout, InteriorVolume } from '@chisel/contracts/constructionKit'
 import type { PackCatalog, WorldPropEntry } from '@chisel/contracts/catalog'
 import { CONTEXT_PACK_KEYS, type ContextPackKey } from '@chisel/contracts/packs'
 import { PALETTE_REGIONS } from '@chisel/contracts/palette'
 import { PolyAvatar, PolyProp } from '../avatar/PolyAvatar'
 import { selectionFromPreset, type PolyPartIndex } from '../avatar/composePolyAvatar'
-import { createMergedPolyMaterial, createPolyMaterial, setPolyMaterialSpecular, type PolyOptics } from '../avatar/polyMaterial'
+import {
+  createMergedPolyMaterial,
+  createMergedTranslucentPolyMaterial,
+  createPolyMaterial,
+  setPolyMaterialInteriorVolumes,
+  setPolyMaterialMetalRoughness,
+  setPolyMaterialSpecular,
+  type PolyOptics,
+} from '../avatar/polyMaterial'
 import { DIORAMA_SPACING, isFloorTileId, SCENE_BACKDROPS, SCENE_DEPTH, SCENE_LAYOUTS, SCENE_WIDTH, type ContextSceneLayout, type PropPlacement } from './sceneLayouts'
 import { SCENE_CAMERAS, stagePropKind, stagePropPalette, STAGE_LOOK, type StageContext } from './stageLook'
 import { packLookFor, stageLightingFor, type StageLighting } from './stageLighting'
@@ -23,7 +32,7 @@ import { partitionStagePlacements, type StagePropPlacement, type StaticChunkItem
 import { layoutGroundRect, NO_FOG, routeAtmosphere, type StageFogSettings } from './stageAtmosphere'
 import { RouteAtmosphereSet, StageFog } from './AtmosphereSet'
 import { LIGHT_MAPS } from '@chisel/contracts/lightMap'
-import { layoutHalos, propEmissive } from './stageLightMap'
+import { layoutHalos, propEmissives, propTranslucent } from './stageLightMap'
 import { StageHalos } from './StageHalos'
 
 export interface MultiContextStageProps {
@@ -37,6 +46,11 @@ export interface MultiContextStageProps {
   preview?: ReturnType<typeof routeView>
 }
 
+interface ShadowBounds {
+  center: readonly [number, number, number]
+  halfSpan: number
+}
+
 const AMBIENT_CLIP_ORDER = ['Idle', 'Hover', 'Spin', 'Sweep', 'Swing', 'Loop', 'Pulse', 'Active', 'Open', 'Closed', 'Down', 'Armed']
 /** Glazing of the props with large windows. The pack light maps set the emissive regions. */
 const STAGE_GLASS: Readonly<Partial<Record<string, number>>> = {
@@ -47,8 +61,15 @@ const STAGE_GLASS: Readonly<Partial<Record<string, number>>> = {
 
 function stageOptics(context: ContextPackKey, id: string): PolyOptics | undefined {
   const glass = STAGE_GLASS[id]
-  const glow = propEmissive(LIGHT_MAPS[context], id)
-  return glass === undefined && !glow ? undefined : { glass, glow }
+  const glows = propEmissives(LIGHT_MAPS[context], id)
+  const translucent = propTranslucent(LIGHT_MAPS[context], id)
+  return glass === undefined && glows.length === 0 && !translucent
+    ? undefined
+    : {
+        glass,
+        ...(glows.length > 0 ? { glows } : {}),
+        ...(translucent ? { translucent } : {}),
+      }
 }
 
 function pickAmbientClip(prop: WorldPropEntry): string | undefined {
@@ -64,21 +85,31 @@ function Diorama({
   catalog,
   index,
   blobShadow,
+  sunShadows,
   label,
   showBackdrop,
+  showBackdropLayer,
   kitLayout,
   showRoofs,
   specular,
+  metalRoughness,
+  interiorVolumes,
+  onChunksCommitted,
 }: {
   catalog: PackCatalog
   index: PolyPartIndex
   blobShadow: boolean
+  sunShadows: boolean
   label: boolean
   showBackdrop: boolean
+  showBackdropLayer: boolean
   kitLayout?: ConstructionLayout
   showRoofs?: boolean
   /** Specular scale of every prop material of the diorama (see `StageLighting.specular`). */
   specular: number
+  metalRoughness: number
+  interiorVolumes?: readonly InteriorVolume[]
+  onChunksCommitted?: () => void
 }) {
   const context = catalog.pack as ContextPackKey
   const allLayoutProps = useMemo<readonly StagePropPlacement[]>(
@@ -86,8 +117,12 @@ function Diorama({
     [context, kitLayout],
   )
   const visibleLayoutProps = useMemo<readonly StagePropPlacement[]>(
-    () => (kitLayout && !showRoofs ? allLayoutProps.filter(({ hideWithRoof }) => !hideWithRoof) : allLayoutProps),
-    [allLayoutProps, kitLayout, showRoofs],
+    () => allLayoutProps.filter((p) => {
+      if (kitLayout && !showRoofs && p.hideWithRoof) return false
+      if (kitLayout && !showBackdropLayer && p.backdrop) return false
+      return true
+    }),
+    [allLayoutProps, kitLayout, showRoofs, showBackdropLayer],
   )
   const layout = useMemo<ContextSceneLayout>(
     () => (kitLayout ? { ...kitLayout, props: visibleLayoutProps, avatars: [] } : SCENE_LAYOUTS[context]),
@@ -117,9 +152,18 @@ function Diorama({
     })
   }, [catalog, context, layout.avatars])
   const propById = useMemo(() => new Map(catalog.props.map((p) => [p.id, p])), [catalog.props])
+  const isTranslucent = useCallback(
+    (id: string) => Boolean(propTranslucent(LIGHT_MAPS[context], id)),
+    [context],
+  )
   const partitioned = useMemo(
-    () => partitionStagePlacements({ placements: allPlacements, props: propById, layoutPropCount: allLayoutProps.length }),
-    [allLayoutProps.length, allPlacements, propById],
+    () => partitionStagePlacements({
+      placements: allPlacements,
+      props: propById,
+      layoutPropCount: allLayoutProps.length,
+      isTranslucent,
+    }),
+    [allLayoutProps.length, allPlacements, isTranslucent, propById],
   )
   const lookFor = useMemo(() => {
     const overrides = COLOR_DIRECTION.packs[context].props.overrides
@@ -150,7 +194,11 @@ function Diorama({
     }
   }, [context, kitLayout])
   const mergedMaterial = useMemo(() => createMergedPolyMaterial(), [])
-  useEffect(() => () => mergedMaterial.dispose(), [mergedMaterial])
+  const translucentMaterial = useMemo(() => createMergedTranslucentPolyMaterial(), [])
+  useEffect(() => () => {
+    mergedMaterial.dispose()
+    translucentMaterial.dispose()
+  }, [mergedMaterial, translucentMaterial])
   const animatedMaterials = useMemo(() => {
     const result: Record<string, ReturnType<typeof createPolyMaterial>> = {}
     for (const entry of partitioned.animated) {
@@ -161,12 +209,26 @@ function Diorama({
     }
     return result
   }, [lookFor, partitioned.animated])
-  // A uniform, so a look change compiles no shader and keeps the materials.
+  const interiorWeight = !kitLayout || showRoofs ? 1 : 0.35
+  // Uniforms only, so a look or roof change compiles no shader and keeps the materials.
   useLayoutEffect(() => {
     setPolyMaterialSpecular(mergedMaterial, specular)
-    for (const material of Object.values(animatedMaterials)) setPolyMaterialSpecular(material, specular)
-  }, [animatedMaterials, mergedMaterial, specular])
+    setPolyMaterialMetalRoughness(mergedMaterial, metalRoughness)
+    setPolyMaterialInteriorVolumes(mergedMaterial, interiorVolumes, interiorWeight)
+    for (const material of Object.values(animatedMaterials)) {
+      setPolyMaterialSpecular(material, specular)
+      setPolyMaterialMetalRoughness(material, metalRoughness)
+      setPolyMaterialInteriorVolumes(material, interiorVolumes, interiorWeight)
+    }
+  }, [animatedMaterials, interiorVolumes, interiorWeight, mergedMaterial, metalRoughness, specular])
   useEffect(() => () => Object.values(animatedMaterials).forEach((material) => material.dispose()), [animatedMaterials])
+  // When sun shadows are active, static chunks cast true sun shadows, so blob discs render only for animated props.
+  const blobShadowPlacements = useMemo(
+    () => (sunShadows
+      ? partitioned.animated.filter((a) => !a.isBackdrop && (!kitLayout || showRoofs || !a.hideWithRoof)).map((a) => a.placement)
+      : visibleLayoutProps),
+    [kitLayout, partitioned.animated, showRoofs, sunShadows, visibleLayoutProps],
+  )
   // The halos of the visible layout props. The tinted backdrop pieces have none.
   const halos = useMemo(() => layoutHalos(visibleLayoutProps, LIGHT_MAPS[context]), [context, visibleLayoutProps])
 
@@ -174,14 +236,14 @@ function Diorama({
     <group>
       {!kitLayout && <ContextTerrain context={context} width={layout.width} depth={layout.depth} />}
       {showBackdrop && (
-        <mesh position={[0, -0.025, -50]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, -0.025, -50]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={sunShadows}>
           <planeGeometry args={[160, 160]} />
           <meshStandardMaterial color={STAGE_LOOK[context].ground[0]} roughness={1} />
         </mesh>
       )}
       {context === 'cyberpunk' && showBackdrop && <LanternExchangeSet />}
       {context === 'sim' && showBackdrop && <CornerCafeSkyline />}
-      {blobShadow && <StagePropShadows placements={visibleLayoutProps} props={propById} />}
+      {blobShadow && blobShadowPlacements.length > 0 && <StagePropShadows placements={blobShadowPlacements} props={propById} />}
       {avatarPlans.map(({ key, slot, selection }, i) => (
         <PolyAvatar
           key={key}
@@ -197,11 +259,17 @@ function Diorama({
       <StageStaticChunks
         chunks={partitioned.staticChunks}
         material={mergedMaterial}
+        translucentMaterial={translucentMaterial}
         showRoofs={Boolean(showRoofs)}
+        showBackdrop={showBackdropLayer}
+        castShadows={sunShadows}
+        receiveShadows={sunShadows}
         lookFor={lookFor}
+        onChunksCommitted={onChunksCommitted}
       />
       {partitioned.animated.map(({ key, item, placement, placementIndex, hideWithRoof, isBackdrop }) => {
         if (kitLayout && hideWithRoof && !showRoofs) return null
+        if (kitLayout && placement.backdrop && !showBackdropLayer) return null
         const matKey = isBackdrop ? `backdrop:${item.id}` : item.id
         const material = animatedMaterials[matKey]
         if (!material) throw new Error(`Missing animated stage material "${matKey}" for "${item.id}".`)
@@ -229,14 +297,104 @@ function Diorama({
   )
 }
 
-/** The lights of the stage, from the look data. The key is the first directional light, so the palette shader reads it as the sun. */
-function StageLights({ context, lighting }: { context: StageContext; lighting: StageLighting }) {
+/**
+ * The lights of the stage, from the look data, plus event-driven static-baked sun shadows.
+ * The key is the first directional light, so the palette shader reads it as the sun.
+ * `gl.shadowMap.autoUpdate` stays `false` so steady-state frames pay 0 shadow-pass draw calls;
+ * any terrain, chunk, or roof mutation bumps `shadowRevision` to trigger a single clean rebake.
+ */
+function StageLights({
+  context,
+  lighting,
+  sunShadows,
+  shadowBounds,
+  shadowRevision,
+}: {
+  context: StageContext
+  lighting: StageLighting
+  sunShadows: boolean
+  shadowBounds: ShadowBounds
+  shadowRevision: string
+}) {
   const { hemisphere, key, directionals } = lighting
   const practicals = context === 'all' || !lighting.practicals ? [] : COLOR_DIRECTION.packs[context].stage.practicals
+  const gl = useThree((state) => state.gl)
+  const size = useThree((state) => state.size)
+  const keyLightRef = useRef<ThreeDirectionalLight>(null)
+  const bakesRef = useRef(0)
+
+  const mobileMapSize = BUDGETS.mobilePolicy.staticShadowMapSize ?? 1024
+  const mapSize = size.width <= 640 ? mobileMapSize : 2048
+  const keyPosition = useMemo<[number, number, number]>(() => {
+    const dir = new Vector3(...key.position).normalize()
+    const dist = 48
+    return [
+      shadowBounds.center[0] + dir.x * dist,
+      shadowBounds.center[1] + dir.y * dist,
+      shadowBounds.center[2] + dir.z * dist,
+    ]
+  }, [key.position, shadowBounds.center])
+
+  const lightTarget = useMemo(() => new Vector3(), [])
+  useLayoutEffect(() => {
+    const prevAutoUpdate = gl.shadowMap.autoUpdate
+    const prevEnabled = gl.shadowMap.enabled
+    gl.shadowMap.enabled = sunShadows
+    gl.shadowMap.autoUpdate = false
+    const light = keyLightRef.current
+    if (light) {
+      if (light.parent && light.target.parent !== light.parent) {
+        light.parent.add(light.target)
+      }
+      lightTarget.set(...shadowBounds.center)
+      light.target.position.copy(lightTarget)
+      light.target.updateMatrixWorld(true)
+      light.updateMatrixWorld(true)
+      if (light.shadow.mapSize.width !== mapSize || light.shadow.mapSize.height !== mapSize) {
+        light.shadow.mapSize.set(mapSize, mapSize)
+        light.shadow.map?.dispose()
+        light.shadow.map = null
+      }
+      const cam = light.shadow.camera
+      cam.left = -shadowBounds.halfSpan
+      cam.right = shadowBounds.halfSpan
+      cam.top = shadowBounds.halfSpan
+      cam.bottom = -shadowBounds.halfSpan
+      cam.near = 2
+      cam.far = 140
+      cam.updateProjectionMatrix()
+    }
+    if (sunShadows) {
+      gl.shadowMap.needsUpdate = true
+      bakesRef.current += 1
+    }
+    ;(globalThis as unknown as { __chiselShadowState?: unknown }).__chiselShadowState = {
+      enabled: sunShadows,
+      autoUpdate: gl.shadowMap.autoUpdate,
+      mapSize,
+      bakes: bakesRef.current,
+    }
+    return () => {
+      gl.shadowMap.autoUpdate = prevAutoUpdate
+      gl.shadowMap.enabled = prevEnabled
+    }
+  }, [gl, lightTarget, mapSize, shadowBounds, shadowRevision, sunShadows, keyPosition])
+
   return (
     <>
       <hemisphereLight args={[hemisphere.sky, hemisphere.ground, hemisphere.intensity]} />
-      <directionalLight position={[...key.position]} intensity={key.intensity} color={key.color} />
+      <directionalLight
+        ref={keyLightRef}
+        position={keyPosition}
+        intensity={key.intensity}
+        color={key.color}
+        castShadow={sunShadows}
+        shadow-mapSize-width={mapSize}
+        shadow-mapSize-height={mapSize}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.04}
+        shadow-radius={2}
+      />
       {practicals.map((light) => <pointLight key={light.position.join(',')} {...light} />)}
       {directionals.map((light) => <directionalLight key={light.position.join(',')} position={[...light.position]} intensity={light.intensity} color={light.color} />)}
     </>
@@ -308,8 +466,10 @@ function stageFrame(context: StageContext, columns: number, catalog?: PackCatalo
       include([-x, STAGE_BOTTOM, -z], [x, 0, z])
     }
     const props = new Map(catalog?.props.map((prop) => [prop.id, prop.bounds]))
-    const placements: readonly PropPlacement[] = layout.props
+    const placements: readonly StagePropPlacement[] = layout.props
     for (const placement of placements) {
+      // Distant backdrop skyline pieces never shrink the overview camera framing.
+      if (placement.backdrop) continue
       const bounds = props.get(placement.id)
       if (bounds) include(bounds.min, bounds.max, placement.position, placement.rotationY, placement.scale)
     }
@@ -400,12 +560,39 @@ export function MultiContextStage({
   const look = STAGE_LOOK[activeContext]
   const kitCatalog = kitLayout && catalogs.find((item) => item.pack === activeContext)
   const lighting = useMemo(() => stageLightingFor(activeContext, kitLayout), [activeContext, kitLayout])
-  const atmosphere = useMemo(() => {
-    if (!kitLayout || !environment || activeContext === 'all') return null
-    if (!kitCatalog) throw new Error(`The "${activeContext}" pack catalog is missing.`)
+  const groundRect = useMemo(() => {
+    if (!kitLayout || !kitCatalog || activeContext === 'all') return null
     const props = new Map(kitCatalog.props.map((prop) => [prop.id, prop]))
-    return routeAtmosphere(packLookFor(activeContext, kitLayout).route, environment.groundPatch, layoutGroundRect(kitLayout.props, props))
-  }, [activeContext, environment, kitCatalog, kitLayout])
+    return layoutGroundRect(kitLayout.props, props)
+  }, [activeContext, kitCatalog, kitLayout])
+  const atmosphere = useMemo(() => {
+    if (!kitLayout || !environment || !groundRect || activeContext === 'all') return null
+    return routeAtmosphere(packLookFor(activeContext, kitLayout).route, environment.groundPatch, groundRect)
+  }, [activeContext, environment, groundRect, kitLayout])
+  const shadowBounds = useMemo<ShadowBounds>(() => {
+    // In route view, anchor a tight 64m shadow box around the active corridor (quantized to 4m steps
+    // to match our scrolling-world contract) so even 100m+ coastal maps keep crisp texel density.
+    if (preview) {
+      const dx = preview.target[0] - preview.position[0]
+      const dz = preview.target[2] - preview.position[2]
+      const len = Math.hypot(dx, dz) || 1
+      const focusX = preview.position[0] + (dx / len) * 14
+      const focusZ = preview.position[2] + (dz / len) * 14
+      const snap = (v: number) => Math.round(v / 4) * 4
+      return { center: [snap(focusX), 0, snap(focusZ)], halfSpan: 32 }
+    }
+    if (!groundRect) return { center: [0, 0, 0], halfSpan: 11 }
+    const cx = (groundRect.minX + groundRect.maxX) / 2
+    const cz = (groundRect.minZ + groundRect.maxZ) / 2
+    const halfW = (groundRect.maxX - groundRect.minX) / 2
+    const halfD = (groundRect.maxZ - groundRect.minZ) / 2
+    return {
+      center: [cx, 0, cz],
+      halfSpan: Math.min(56, Math.max(10, Math.max(halfW, halfD) + 5)),
+    }
+  }, [groundRect, preview])
+  const sunShadows = shadowMode !== 'none' && activeContext !== 'all' && BUDGETS.mobilePolicy.shadowMaps
+  const shadowRevision = `${activeContext}:${kitLayout?.id ?? 'default'}:${Boolean(showRoofs)}:${shadowBounds.center.join(',')}:${shadowBounds.halfSpan}`
   // A kit layout keeps a fog with no effect in the overview, so the route view compiles no shader.
   const fog: StageFogSettings | null = closeView && environment ? { color: look.glow, near: environment.fog[0], far: environment.fog[1] }
     : atmosphere ? (preview ? atmosphere.fog : NO_FOG(look.glow))
@@ -416,7 +603,13 @@ export function MultiContextStage({
       <StageFog fog={fog} />
       <StageExposure exposure={lighting.exposure} />
       {preview && atmosphere && <RouteAtmosphereSet atmosphere={atmosphere} specular={lighting.specular} sun={lighting.key.position} />}
-      <StageLights context={activeContext} lighting={lighting} />
+      <StageLights
+        context={activeContext}
+        lighting={lighting}
+        sunShadows={sunShadows}
+        shadowBounds={shadowBounds}
+        shadowRevision={shadowRevision}
+      />
       {preview ? <RouteCamera {...preview} /> : (
         <StageCamera
           context={activeContext}
@@ -436,7 +629,20 @@ export function MultiContextStage({
         const z = (row - (rows - 1) / 2) * ROW_GAP
         return (
           <group key={key} position={[x, 0, z]}>
-            <Diorama catalog={catalog} index={index} blobShadow={shadowMode === 'blob'} label={shown.length > 1} showBackdrop={closeView && activeContext !== 'all'} kitLayout={kitLayout} showRoofs={showRoofs} specular={lighting.specular} />
+            <Diorama
+              catalog={catalog}
+              index={index}
+              blobShadow={shadowMode === 'blob'}
+              sunShadows={sunShadows}
+              label={shown.length > 1}
+              showBackdrop={closeView && activeContext !== 'all'}
+              showBackdropLayer={Boolean(preview)}
+              kitLayout={kitLayout}
+              showRoofs={showRoofs}
+              specular={lighting.specular}
+              metalRoughness={lighting.metalRoughness ?? 0.34}
+              interiorVolumes={kitLayout?.interiorVolumes}
+            />
           </group>
         )
       })}

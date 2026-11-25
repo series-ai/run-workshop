@@ -33,9 +33,9 @@ export interface StageBatchInput {
   isFloorTile: (id: string) => boolean
 }
 
-export type StagePropPlacement = PropPlacement & { hideWithRoof?: boolean }
+export type StagePropPlacement = PropPlacement & { hideWithRoof?: boolean; backdrop?: boolean }
 
-export type StaticChunkLayer = 'base' | 'roof'
+export type StaticChunkLayer = 'base' | 'roof' | 'backdrop' | 'translucent'
 
 export interface StaticChunkItem {
   placementIndex: number
@@ -113,12 +113,15 @@ export function partitionStagePlacements({
   props,
   layoutPropCount = placements.length,
   chunkSpan = STATIC_CHUNK_SPAN_M,
+  isTranslucent,
 }: {
   placements: readonly StagePropPlacement[]
   props: ReadonlyMap<string, WorldPropEntry>
   /** Placements at index >= layoutPropCount are tinted backdrop props. */
   layoutPropCount?: number
   chunkSpan?: number
+  /** Returns true when a static prop renders in the merged additive translucent pass (e.g. holograms). */
+  isTranslucent?: (id: string) => boolean
 }): StagePlacementPartition {
   if (!Number.isFinite(chunkSpan) || chunkSpan <= 0) {
     throw new Error(`Invalid static chunk span ${chunkSpan}: expected a positive number.`)
@@ -132,6 +135,7 @@ export function partitionStagePlacements({
     const item = props.get(placement.id)
     if (!item) throw new Error(`Missing prop "${placement.id}" in the stage catalog.`)
     const isBackdrop = index >= layoutPropCount
+    const isLayoutBackdrop = Boolean(placement.backdrop)
     const hideWithRoof = Boolean(placement.hideWithRoof)
 
     if (!isStaticPlacement(item, placement)) {
@@ -148,7 +152,18 @@ export function partitionStagePlacements({
       return
     }
 
-    const layer: StaticChunkLayer = hideWithRoof ? 'roof' : 'base'
+    if (!isBackdrop && isTranslucent?.(item.id)) {
+      const key = 'translucent/0/0'
+      let chunk = chunks.get(key)
+      if (!chunk) {
+        chunk = { key, layer: 'translucent', cellX: 0, cellZ: 0, items: [] }
+        chunks.set(key, chunk)
+      }
+      chunk.items.push({ placementIndex: index, placement, item, isBackdrop })
+      return
+    }
+
+    const layer: StaticChunkLayer = isLayoutBackdrop ? 'backdrop' : hideWithRoof ? 'roof' : 'base'
     const [x, , z] = placement.position
     const cellX = Math.floor((x + halfSpan) / chunkSpan)
     const cellZ = Math.floor((z + halfSpan) / chunkSpan)

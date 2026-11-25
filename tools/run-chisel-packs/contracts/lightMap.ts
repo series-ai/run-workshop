@@ -38,14 +38,35 @@ export const haloSchema = z.strictObject({
 })
 export type Halo = z.infer<typeof haloSchema>
 
+export const emissiveSlotSchema = z.strictObject({
+  region: z.enum(PALETTE_REGIONS),
+  strength: z.number().positive().max(2),
+})
+export type EmissiveSlot = z.infer<typeof emissiveSlotSchema>
+
+export const translucentOpticsSchema = z.strictObject({
+  /** Base alpha of the translucent mesh (0.1..0.95). */
+  opacity: z.number().min(0.1).max(0.95),
+  /** Use additive blending (ideal for holograms, flames, energy beams). Default true. */
+  additive: z.boolean().optional(),
+  /** Fresnel edge glow boost (0..2, default 0.85). */
+  fresnel: z.number().min(0).max(2).optional(),
+})
+export type TranslucentOptics = z.infer<typeof translucentOpticsSchema>
+
 export const lightEntrySchema = z.strictObject({
   /**
-   * The palette region that emits light. The stage adds `strength` times the region color to the lit
-   * color, and the region skips tone mapping, so a saturated sign keeps its hue.
+   * One or two palette regions that emit light. The stage adds `strength` times the region color
+   * to the lit color, and the region skips tone mapping, so a saturated sign keeps its hue.
    */
-  emissive: z.strictObject({ region: z.enum(PALETTE_REGIONS), strength: z.number().positive().max(2) }).optional(),
+  emissive: z.union([emissiveSlotSchema, z.array(emissiveSlotSchema).min(1).max(2)]).optional(),
+  /** Optional translucent/hologram rendering mode for this prop (batched into one additive chunk). */
+  translucent: translucentOpticsSchema.optional(),
   halos: z.array(haloSchema).max(4),
-}).refine((entry) => entry.emissive || entry.halos.length > 0, 'A light-map entry needs an emissive region or at least one halo.')
+}).refine(
+  (entry) => Boolean(entry.emissive) || Boolean(entry.translucent) || entry.halos.length > 0,
+  'A light-map entry needs an emissive region, translucent optics, or at least one halo.',
+)
 export type LightEntry = z.infer<typeof lightEntrySchema>
 
 export const lightMapSchema = z.strictObject({

@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from 'react'
-import type { MeshStandardMaterial } from 'three'
+import { useThree } from '@react-three/fiber'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
+import type { Material, MeshStandardMaterial } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { PaletteColors } from '@chisel/contracts/palette'
 import type { AssetRef } from '../assetSource'
@@ -18,8 +19,13 @@ export interface StaticChunkLook {
 export interface StageStaticChunksProps {
   chunks: readonly StaticChunk[]
   material: MeshStandardMaterial
+  translucentMaterial?: Material
   showRoofs: boolean
+  showBackdrop?: boolean
+  castShadows?: boolean
+  receiveShadows?: boolean
   lookFor: (entry: StaticChunkItem) => StaticChunkLook
+  onChunksCommitted?: () => void
   onPick?: (hit: StaticBatchRange) => void
 }
 
@@ -71,12 +77,18 @@ export function StageStaticChunks(props: StageStaticChunksProps) {
 function LoadedStaticChunks({
   chunks,
   material,
+  translucentMaterial,
   showRoofs,
+  showBackdrop = false,
+  castShadows = false,
+  receiveShadows = false,
   lookFor,
+  onChunksCommitted,
   onPick,
   refs,
   urlOf,
 }: StageStaticChunksProps & { refs: readonly AssetRef[]; urlOf: ReadonlyMap<string, string> }) {
+  const gl = useThree((state) => state.gl)
   const loaded = loadGlbsInParallel(refs, urlOf)
 
   const built = useMemo(() => {
@@ -98,7 +110,16 @@ function LoadedStaticChunks({
       })
       return { key: chunk.key, layer: chunk.layer, merged: mergeStaticPlacements(entries) }
     })
-  }, [chunks, loaded, lookFor])
+    // `loaded` is resolved deterministically from `refs` and `urlOf`; keying on `urlOf` avoids rebuilding buffers on unrelated parent re-renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chunks, urlOf, lookFor])
+
+  useLayoutEffect(() => {
+    if (castShadows) {
+      gl.shadowMap.needsUpdate = true
+    }
+    onChunksCommitted?.()
+  }, [built, castShadows, gl, onChunksCommitted, showBackdrop, showRoofs])
 
   useEffect(() => () => {
     for (const { merged } of built) merged.geometry.dispose()
@@ -106,23 +127,32 @@ function LoadedStaticChunks({
 
   return (
     <>
-      {built.map(({ key, layer, merged }) => (
-        <mesh
-          key={key}
-          geometry={merged.geometry}
-          material={material}
-          visible={layer === 'base' || showRoofs}
-          userData={{ staticBatchRanges: merged.ranges }}
-          onClick={onPick ? (event) => {
-            if (event.faceIndex == null) return
-            const hit = pickStaticBatchPlacement(merged.ranges, event.faceIndex)
-            if (hit) {
-              event.stopPropagation()
-              onPick(hit)
-            }
-          } : undefined}
-        />
-      ))}
+      {built.map(({ key, layer, merged }) => {
+        const isTranslucent = layer === 'translucent'
+        const isBackdrop = layer === 'backdrop'
+        const visible = layer === 'roof' ? showRoofs : isBackdrop ? showBackdrop : true
+        const mat = isTranslucent && translucentMaterial ? translucentMaterial : material
+        return (
+          <mesh
+            key={key}
+            geometry={merged.geometry}
+            material={mat}
+            visible={visible}
+            castShadow={castShadows && !isTranslucent && !isBackdrop}
+            receiveShadow={receiveShadows && !isTranslucent && !isBackdrop}
+            renderOrder={isTranslucent ? 2 : 0}
+            userData={{ staticBatchRanges: merged.ranges }}
+            onClick={onPick ? (event) => {
+              if (event.faceIndex == null) return
+              const hit = pickStaticBatchPlacement(merged.ranges, event.faceIndex)
+              if (hit) {
+                event.stopPropagation()
+                onPick(hit)
+              }
+            } : undefined}
+          />
+        )
+      })}
     </>
   )
 }

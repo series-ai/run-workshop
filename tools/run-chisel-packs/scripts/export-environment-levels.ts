@@ -103,7 +103,7 @@ async function assembleEnvironmentLevels(toolRoot: string, out?: string) {
       const scene = doc.createScene(metadata.id).setExtras(metadata)
       doc.getRoot().setDefaultScene(scene)
       const instantiate = instanceFactory(doc)
-      for (const { id, position, rotationY = 0, hideWithRoof } of placements) {
+      for (const { id, position, rotationY = 0, hideWithRoof, backdrop } of placements) {
         let source = sources.get(id)
         if (!source) {
           const entry = props.get(id)
@@ -113,9 +113,12 @@ async function assembleEnvironmentLevels(toolRoot: string, out?: string) {
           source = await readProp(io, toolRoot, entry)
           sources.set(id, source)
         }
+        const extras: Record<string, unknown> = { id }
+        if (hideWithRoof) extras.hideWithRoof = true
+        if (backdrop) extras.backdrop = true
         const node = doc.createNode(id).setTranslation(position)
           .setRotation([0, Math.sin(rotationY / 2), 0, Math.cos(rotationY / 2)])
-          .setExtras(hideWithRoof ? { id, hideWithRoof } : { id })
+          .setExtras(extras)
         instantiate(source, node)
         scene.addChild(node)
       }
