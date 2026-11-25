@@ -1561,38 +1561,12 @@
         "rotationY": 0.5
       },
       {
-        "id": "prop_ww2_env_smoke_column",
-        "position": [
-          -27.107,
-          1.894,
-          -3.348
-        ]
-      },
-      {
-        "id": "prop_ww2_env_smoke_column",
-        "position": [
-          8.669,
-          4.394,
-          10.044
-        ],
-        "rotationY": 0.4
-      },
-      {
         "id": "prop_ww2_env_smoulder_rubble",
         "position": [
           -24.417,
           0.314,
           -10.171
         ]
-      },
-      {
-        "id": "prop_ww2_env_smoke_column",
-        "position": [
-          -21.18,
-          0.394,
-          -9.934
-        ],
-        "rotationY": -0.2
       },
       {
         "id": "prop_ww2_env_rubble_pile_brick",

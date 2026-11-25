@@ -7990,7 +7990,7 @@
       "relativePath": "props/prop_ww2_env_road_lane_mud.glb",
       "nodeName": "prop_ww2_env_road_lane_mud",
       "label": "Muddy Cart Road",
-      "triangles": 196,
+      "triangles": 192,
       "bounds": {
         "min": [
           -3,
@@ -8042,7 +8042,7 @@
       "relativePath": "props/prop_ww2_env_road_tee_mud.glb",
       "nodeName": "prop_ww2_env_road_tee_mud",
       "label": "Muddy Side Lane Junction",
-      "triangles": 190,
+      "triangles": 186,
       "bounds": {
         "min": [
           -3,
@@ -18814,38 +18814,12 @@
             "rotationY": 0.5
           },
           {
-            "id": "prop_ww2_env_smoke_column",
-            "position": [
-              -27.107,
-              1.894,
-              -3.348
-            ]
-          },
-          {
-            "id": "prop_ww2_env_smoke_column",
-            "position": [
-              8.669,
-              4.394,
-              10.044
-            ],
-            "rotationY": 0.4
-          },
-          {
             "id": "prop_ww2_env_smoulder_rubble",
             "position": [
               -24.417,
               0.314,
               -10.171
             ]
-          },
-          {
-            "id": "prop_ww2_env_smoke_column",
-            "position": [
-              -21.18,
-              0.394,
-              -9.934
-            ],
-            "rotationY": -0.2
           },
           {
             "id": "prop_ww2_env_rubble_pile_brick",

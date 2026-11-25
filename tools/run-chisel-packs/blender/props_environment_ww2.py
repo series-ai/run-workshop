@@ -506,24 +506,24 @@ def road(p, style, wear=0):
                 for c, d in pairwise(r):
                     patch(p, [c, d, V(d.x, 0, d.z), V(c.x, 0, c.z)], 'secondary', V(0, 0, sign))
     patch(p, [V(x, 0, z) for x, z in ((-3, -3), (3, -3), (3, 3), (-3, 3))], 'secondary', -Y)
-    # Grass grows on the crown between the ruts.
+    # Subtle gravel/earth crown variation between the wheel ruts (no jarring green blocks).
     if not junction:
-        for k, (z0, z1) in enumerate(((-2.8, -1.3), (-0.7, 0.8), (1.4, 2.7))):
+        for k, (z0, z1) in enumerate(((-2.6, -1.4), (-0.6, 0.7), (1.4, 2.5))):
             if wear == 2 and k == 1:
                 continue
-            w = 0.2 + wob(seed + k, 0.07)
-            x = wob(seed + 3 * k, 0.1)
-            patch(p, [at(x - w, z0 + 0.15), at(x + w * 0.5, z0), at(x + w, z1 - 0.2), at(x - w * 0.6, z1)], 'hair',
-                  Y, -0.05)
-    # Puddles lie tidily inside the ruts.
-    puddles = {0: ((-0.9, -1.5, 0.55), (0.9, 1.3, 0.62)),
-               1: ((-0.9, -2.0, 0.68), (0.9, -0.4, 0.68), (-0.88, 1.5, 0.62), (0.25, 2.3, 0.42)),
-               2: ((-0.9, -2.2, 0.52), (0.9, 2.4, 0.46))}[wear]
+            w = 0.14 + wob(seed + k, 0.04)
+            x = wob(seed + 3 * k, 0.08)
+            patch(p, [at(x - w, z0 + 0.15), at(x + w * 0.5, z0), at(x + w, z1 - 0.2), at(x - w * 0.6, z1)], 'skin',
+                  Y, -0.08)
+    # Shallow muddy puddles sit softly inside the ruts.
+    puddles = {0: ((-0.9, -1.5, 0.42), (0.9, 1.3, 0.46)),
+               1: ((-0.9, -2.0, 0.50), (0.9, -0.4, 0.50), (-0.88, 1.5, 0.46)),
+               2: ((-0.9, -2.2, 0.44), (0.9, 2.4, 0.40))}[wear]
     for k, (x, z, length) in enumerate(puddles):
-        w = 0.13 + 0.03 * wear
-        pts = [at(x + w * cos(a) * (1 + wob(seed + k * 6 + m, 0.25)), z + length / 2 * sin(a), 0.006)
+        w = 0.11 + 0.02 * wear
+        pts = [at(x + w * cos(a) * (1 + wob(seed + k * 6 + m, 0.2)), z + length / 2 * sin(a), 0.005)
                for m, a in enumerate(i * pi / 3 for i in range(6))]
-        patch(p, pts, 'eye', Y, 0.06)
+        patch(p, pts, 'secondary', Y, -0.10)
     # Shell holes break the shelled lane. Spoil rims stand round dark water.
     if wear == 2:
         for k, (x, z, r) in enumerate(((0.3, -0.6, 0.62), (-1.6, 1.1, 0.48))):

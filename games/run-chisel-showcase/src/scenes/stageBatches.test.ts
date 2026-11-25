@@ -169,7 +169,7 @@ describe('static spatial chunk partitioning', () => {
     expect(staticChunks.map((c) => [c.key, c.layer, c.items.length])).toEqual([
       ['base/0/0', 'base', 1],
       ['translucent/0/0', 'translucent', 2],
-      ['backdrop/2/0', 'backdrop', 1],
+      ['backdrop/0/0', 'backdrop', 1],
     ])
   })
 

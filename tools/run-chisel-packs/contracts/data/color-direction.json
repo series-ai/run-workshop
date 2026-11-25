@@ -7204,6 +7204,11 @@
             "eye": "#5d8fb3",
             "metal": "#3f4a50",
             "primary": "#9b7b6c"
+          },
+          "prop_glasshouse": {
+            "eye": "#6bb3c9",
+            "skin": "#eef2f4",
+            "primary": "#c27d53"
           }
         }
       },

@@ -44,6 +44,10 @@ describe('stage look data', () => {
         expect(look.lighting.key.intensity).toBeGreaterThan(base.lighting.key.intensity)
         // The patch names no exposure, so the base value stays.
         expect(look.lighting.exposure).toBe(base.lighting.exposure)
+      } else if (layout.id === 'ash-king-colonnade') {
+        expect(look.lighting.hemisphere.intensity).toBeGreaterThan(base.lighting.hemisphere.intensity)
+        expect(look.route.sky).toEqual(base.route.sky)
+        expect(look.route.clouds).toBeNull()
       } else {
         expect(look.lighting).toEqual(base.lighting)
         expect(look.route.sky).toEqual(base.route.sky)

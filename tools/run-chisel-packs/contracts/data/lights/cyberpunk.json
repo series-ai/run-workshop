@@ -1564,12 +1564,7 @@
           "radius": 2.4,
           "intensity": 0.143
         }
-      ],
-      "translucent": {
-        "opacity": 0.48,
-        "additive": true,
-        "fresnel": 1.15
-      }
+      ]
     },
     "prop_cyberpunk_env_ad_soda": {
       "emissive": [

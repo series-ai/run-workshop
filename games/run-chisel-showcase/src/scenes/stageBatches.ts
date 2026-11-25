@@ -163,7 +163,18 @@ export function partitionStagePlacements({
       return
     }
 
-    const layer: StaticChunkLayer = isLayoutBackdrop ? 'backdrop' : hideWithRoof ? 'roof' : 'base'
+    if (isLayoutBackdrop) {
+      const key = 'backdrop/0/0'
+      let chunk = chunks.get(key)
+      if (!chunk) {
+        chunk = { key, layer: 'backdrop', cellX: 0, cellZ: 0, items: [] }
+        chunks.set(key, chunk)
+      }
+      chunk.items.push({ placementIndex: index, placement, item, isBackdrop })
+      return
+    }
+
+    const layer: StaticChunkLayer = hideWithRoof ? 'roof' : 'base'
     const [x, , z] = placement.position
     const cellX = Math.floor((x + halfSpan) / chunkSpan)
     const cellZ = Math.floor((z + halfSpan) / chunkSpan)

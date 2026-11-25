@@ -1488,7 +1488,7 @@
       "relativePath": "props/prop_glasshouse.glb",
       "nodeName": "prop_glasshouse",
       "label": "Park Glasshouse",
-      "triangles": 248,
+      "triangles": 368,
       "bounds": {
         "min": [
           -1.25,
@@ -37324,7 +37324,7 @@
             "position": [
               6,
               0.158,
-              12.6
+              13.45
             ]
           },
           {
