@@ -632,6 +632,9 @@ function stepHammer(w: Working, input: YardInput, player: PlayerState, ray: Retu
   const handle = physicsBodyHandle(w.physics, aim.body.id);
   const { mass } = world.readMotion(handle);
   world.applyImpulse(handle, vec3(newtonSeconds, ray.direction, mass * HAMMER_SPEED), vec3(meters, aim.hit.point));
+  if (isBreakableCrate(aim.body, w.frame) && !w.fractures.some((pending) => pending.bodyId === aim.body.id)) {
+    smashCrates(w, [{ body: aim.body, at: aim.hit.point }], w.frame);
+  }
   return { ...next, feedback: toolFeedback(w, 'bash', aim.hit.point) };
 }
 

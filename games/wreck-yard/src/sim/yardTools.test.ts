@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
+import { FLOOR_Y, IMPACT_COOLDOWN_TICKS, PLAYER_EYE_OFFSET, PLAYER_RADIUS } from './constants';
+import { isBreakableCrate } from './crateBreak';
 import { decodeYardInput, encodeYardInput, NEUTRAL_INPUT, TOOL } from './input';
-import { physicsStateBodyById, } from './physics';
+import { physicsStateBodyById } from './physics';
 import { MAX_PAINT_MARKS, type PaintMark } from './state';
 import { replacePhysicsPose, aimFrom, patchState, testSim } from './testSim';
 
@@ -19,6 +21,44 @@ it('bashes a nearby movable box once per press', () => {
   sim.step([{ ...held, pressed: false }]);
   const far = { ...held, ...aimFrom([0, 2, 16], [0, 0, -1]) };
   expect(sim.step([far]).players[0]!.feedback?.result).toBe('miss');
+});
+
+it('caves in a fragile crate on the hammered side and bursts the shell on a second swing', () => {
+  const sim = testSim();
+  const crateId = sim.state.bodies.find((body) => body.storageBay === 'returns' && isBreakableCrate(body, sim.state.frame))!.id;
+  const targetY = FLOOR_Y + 0.48;
+  sim.edit((physics) => replacePhysicsPose(physics, crateId, { x: 4, y: targetY, z: 8, vx: 0, vy: 0, vz: 0 }));
+  const eyeY = FLOOR_Y + PLAYER_RADIUS + PLAYER_EYE_OFFSET;
+  const eye = [4, eyeY, 9.6] as const;
+  const { yaw, pitch } = aimFrom(eye, [0, targetY - eyeY, -1.6]);
+  const swing = { ...NEUTRAL_INPUT, tool: TOOL.hammer, pressed: true, yaw, pitch };
+  sim.placeEye(eye);
+  const afterFirst = sim.step([swing]);
+  expect(afterFirst.players[0]!.feedback?.result).toBe('bash');
+  expect(afterFirst.contraptions.crateBreaks.some((entry) => entry.crateId === crateId)).toBe(true);
+  const fragments = afterFirst.bodies.filter((body) => body.id.startsWith(`${crateId}-p`));
+  expect(fragments).toHaveLength(7);
+  const shell = fragments.find((body) => body.crateShell)!;
+  const boards = fragments.filter((body) => !body.crateShell);
+  expect(shell).toBeDefined();
+  expect(boards).toHaveLength(6);
+  // The hammered +Z side face caved in into 6 splintered boards.
+  expect(boards.every((board) => board.crateOrigin?.[2] === 11)).toBe(true);
+  const shellView = physicsStateBodyById(afterFirst.world, shell.id)!;
+  // The shell receives momentum in the direction of the hammer swing (-Z).
+  expect(shellView.vz).toBeLessThan(-0.03);
+
+  // Release and wait out the impact cooldown, then hammer the shell to burst it into its 5 walls.
+  sim.step([{ ...swing, pressed: false }]);
+  for (let i = 0; i < IMPACT_COOLDOWN_TICKS; i += 1) sim.step([NEUTRAL_INPUT]);
+  const settledShell = physicsStateBodyById(sim.state.world, shell.id)!;
+  const eye2 = [settledShell.x, eyeY, settledShell.z + 1.4] as const;
+  sim.placeEye(eye2);
+  const swing2 = { ...NEUTRAL_INPUT, tool: TOOL.hammer, pressed: true, ...aimFrom(eye2, [0, settledShell.y - eyeY, -1.4]) };
+  const afterSecond = sim.step([swing2]);
+  expect(afterSecond.players[0]!.feedback?.result).toBe('bash');
+  expect(afterSecond.bodies.some((body) => body.id === shell.id)).toBe(false);
+  expect(afterSecond.bodies.filter((body) => body.id.startsWith(`${shell.id}-p`))).toHaveLength(5);
 });
 
 it('paints static yard surfaces (walls and floor) and keeps marks through a snapshot restore', () => {
