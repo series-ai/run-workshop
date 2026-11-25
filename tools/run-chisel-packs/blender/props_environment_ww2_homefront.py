@@ -22,7 +22,7 @@ from mathutils import Matrix
 from polykit import V, X, Y, Z
 from props_environment_ww2 import CREST, block, entry, section, wob
 from props_environment_ww2_axis import hull_fittings
-from props_environment_ww2_armour import disc, quad, track, wheel
+from props_environment_ww2_armour import disc, quad, track, track_grousers, wheel
 from props_environment_ww2_finish import extrusion
 from props_environment_ww2_front import bag, jitter, patch, rod
 
@@ -285,33 +285,57 @@ def mottle(p, points, region, toward, ao=0.0):
 
 
 def grey_tank(p):
-    """A grey opposing-side medium tank with a faceted turret, side skirts, mottled paint and stowage."""
+    """A hero grey medium tank (Panzer IV style): 6 road wheels + 3 return rollers + toothed sprocket + track links,
+    spaced Schuerzen side skirts on brackets, glacis spare tracks & bow MG, sculpted turret with mantlet,
+    slotted muzzle brake, vision-block cupola, smoke dischargers, rear stowage bin, jerrycans and exhausts."""
     profile = [(-3.15, 0.42), (-2.9, 0.0), (2.65, 0.0), (3.1, 0.52), (2.9, 0.92), (-3.0, 0.92)]
     for side in (-1, 1):
         x0, x1 = sorted((side * 1.1, side * 1.6))
         track(p, x0, x1, profile)
-        for z in (-2.2, -0.6, 1.0):
-            disc(p, side * 1.6, 0.4, z, 0.34, side, 'secondary', n=5)
-        disc(p, side * 1.6, 0.56, 2.65, 0.26, side, 'metal', n=5)
-        # Two skirt plates hang from the guard. One is missing.
+        track_grousers(p, side * 1.35, 0.50, -2.80, 2.75, 0.92, count=15)
+        for i in range(6):
+            disc(p, side * 1.6, 0.36, -2.25 + i * 0.88, 0.31, side, 'secondary', n=8, depth=0.07)
+        disc(p, side * 1.6, 0.56, 2.68, 0.28, side, 'metal', n=8, depth=0.08)
+        disc(p, side * 1.6, 0.54, -2.82, 0.26, side, 'metal', n=8, depth=0.07)
+        for rz in (-1.65, -0.35, 0.95):
+            disc(p, side * 1.6, 0.78, rz, 0.10, side, 'metal', n=6, depth=0.05)
+        # Side skirt mounting rail + segmented Schuerzen plates (one missing for battle wear).
+        rod(p, (side * 1.62, 1.24, -2.75), (side * 1.62, 1.24, 2.45), 0.024, 'metal', n=4)
         for z0, z1 in (((-2.7, -0.85), (-0.75, 0.9)) if side > 0 else ((-2.7, -0.85), (0.95, 2.4))):
             p.box((side * 1.66, 0.98, (z0 + z1) / 2), (0.04, 0.58, z1 - z0), 'primary', ao=0.03 * side)
     section(p, -1.1, 1.1, [(-2.95, 0.3), (2.6, 0.3), (3.05, 0.92), (-3.0, 0.92)], 'primary', -0.05)
     section(p, -1.62, 1.62, [(-3.0, 0.92), (3.0, 0.92), (2.25, 1.72), (-2.95, 1.72)], 'primary')
-    block(p, 0.25, 0.95, 1.5, 1.66, 2.42, 2.5, 'metal', 0.06)
-    p.prism(V(-0.6, 1.4, 2.62), V(-0.6, 1.38, 3.0), 0.08, 0.05, 5, 'metal', cap_start=False)
-    # The turret has flat faces and a long gun with a muzzle brake.
+    # Driver visor hood, bow MG ball mount, Notek headlamp & engine deck cooling louvres.
+    block(p, 0.25, 0.95, 1.50, 1.68, 2.42, 2.52, 'metal', 0.06)
+    block(p, 0.36, 0.84, 1.56, 1.61, 2.51, 2.55, 'eye', -0.08)
+    p.prism(V(-0.6, 1.40, 2.52), V(-0.6, 1.40, 2.70), 0.12, 0.10, 6, 'metal')
+    p.prism(V(-0.6, 1.40, 2.68), V(-0.6, 1.38, 3.06), 0.038, 0.028, 5, 'metal', cap_start=False)
+    p.prism(V(-1.28, 1.06, 2.78), V(-1.28, 1.06, 2.98), 0.09, 0.08, 6, 'accent', up=Y, ao=0.18)
+    for lv in range(4):
+        block(p, -1.15, 1.15, 1.72, 1.76, -2.75 + lv * 0.22, -2.63 + lv * 0.22, 'metal', -0.06)
+    # Faceted turret with contoured mantlet, long 75mm gun, slotted double-baffle muzzle brake & vision-block cupola.
     outline = [(-1.05, -1.35), (1.05, -1.35), (1.22, 0.25), (0.78, 1.25), (-0.78, 1.25), (-1.22, 0.25)]
     p.loft([[V(x, 1.72, z - 0.3) for x, z in outline], [V(x * 0.9, 2.5, z * 0.92 - 0.3) for x, z in outline]],
            'primary', cap_end=True, ao=0.04)
-    p.box((0, 2.08, 1.02), (0.9, 0.56, 0.3), 'primary', bevel=0.04, ao=0.06)
-    p.prism(V(0, 2.1, 1.16), V(0, 2.1, 4.6), 0.085, 0.075, 6, 'primary', cap_start=False)
-    p.box((0, 2.1, 4.72), (0.24, 0.18, 0.3), 'metal', ao=0.08)
-    p.prism(V(-0.5, 2.48, -1.0), V(-0.5, 2.78, -1.0), 0.32, 0.3, 6, 'primary', up=X, cap_start=False, ao=0.05)
-    p.box((-0.5, 2.81, -1.0), (0.46, 0.06, 0.46), 'metal')
-    p.box((0.5, 2.53, -0.7), (0.5, 0.06, 0.6), 'metal', ao=0.06)
-    # Stowage: a turret bin, packs, jerrycans, spare track and a rolled tarpaulin.
-    p.box((0, 2.12, -1.95), (1.7, 0.55, 0.42), 'secondary', bevel=0.03, ao=-0.04)
+    p.box((0, 2.08, 1.04), (0.98, 0.58, 0.34), 'primary', bevel=0.06, ao=0.06)
+    p.prism(V(0, 2.10, 1.16), V(0, 2.10, 2.35), 0.13, 0.105, 8, 'primary', cap_start=False)
+    p.prism(V(0, 2.10, 2.35), V(0, 2.10, 4.60), 0.085, 0.075, 8, 'primary', cap_start=False)
+    p.prism(V(0, 2.10, 4.56), V(0, 2.10, 4.92), 0.15, 0.15, 8, 'metal', ao=0.08)
+    for sx in (-1, 1):
+        p.box((sx * 0.145, 2.10, 4.74), (0.04, 0.12, 0.16), 'eye', ao=-0.12)
+    p.prism(V(-0.5, 2.48, -1.0), V(-0.5, 2.82, -1.0), 0.34, 0.31, 8, 'primary', up=X, cap_start=False, ao=0.05)
+    for k in range(6):
+        a = k * 2 * pi / 6
+        p.box((-0.5 + 0.32 * cos(a), 2.68, -1.0 + 0.32 * sin(a)), (0.05, 0.07, 0.09), 'eye',
+              right=V(-sin(a), 0, cos(a)), ao=-0.08)
+    p.box((-0.5, 2.85, -1.0), (0.46, 0.06, 0.46), 'metal', bevel=0.01)
+    p.box((0.5, 2.53, -0.7), (0.50, 0.07, 0.60), 'metal', bevel=0.015, ao=0.06)
+    # Smoke dischargers, Rommelkiste stowage bin, packs, jerrycans, spare track & rear horizontal exhaust muffler.
+    for side in (-1, 1):
+        for k in range(3):
+            p.prism(V(side * 1.02, 2.14 + 0.04 * k, 0.35 + 0.15 * k),
+                    V(side * 1.15, 2.26 + 0.04 * k, 0.45 + 0.15 * k), 0.032, 0.032, 5, 'metal', up=Y)
+    p.box((0, 2.12, -1.95), (1.72, 0.56, 0.44), 'secondary', bevel=0.03, ao=-0.04)
     for side, z in ((-1, -0.7), (1, -0.2)):
         p.box((side * 1.2, 2.0, z), (0.18, 0.42, 0.5), 'secondary', taper=(0.9, 0.85), ao=jitter(int(z * 9), 0.06))
     for i, x in enumerate((-1.2, -0.85, -0.5)):
@@ -322,10 +346,10 @@ def grey_tank(p):
             p.box(V(x, 1.42, 2.65) + V(0, 0.65, -0.69) * k, (0.64, 0.07, 0.05), 'metal', up=V(0, 1, 0.94).normalized(),
                   right=X, ao=0.06)
     p.prism(V(-1.0, 1.85, -2.5), V(1.0, 1.85, -2.5), 0.16, 0.16, 6, 'skin', up=Y, ao=0.06)
-    rod(p, (1.64, 1.25, -2.6), (1.64, 1.25, 1.9), 0.035, 'metal', n=3)
+    rod(p, (1.64, 1.25, -2.6), (1.64, 1.25, 1.9), 0.035, 'metal', n=4)
+    p.prism(V(-0.92, 1.28, -3.14), V(0.92, 1.28, -3.14), 0.13, 0.13, 8, 'metal', up=Y, ao=-0.04)
     for x in (-0.55, 0.55):
-        p.prism(V(x, 1.3, -3.0), V(x, 1.3, -3.3), 0.1, 0.1, 5, 'metal', up=Y, cap_start=False)
-    # Ochre and olive mottling over the grey.
+        p.prism(V(x, 1.30, -3.0), V(x, 1.30, -3.32), 0.07, 0.07, 6, 'metal', up=Y, cap_start=False)
     for side in (-1, 1):
         x = side * 1.625
         mottle(p, [(x, 1.0, -2.4), (x, 1.05, -1.5), (x, 1.62, -1.3), (x, 1.6, -2.2)], 'skin', V(side, 0, 0), 0.03)
@@ -344,10 +368,12 @@ def grey_tank(p):
 
 
 def grey_fighter(p):
-    """A single-seat opposing fighter with an inline engine, squared wing tips and a yellow nose band."""
+    """A hero Bf-109-style single-seat fighter: 10-sided fuselage, chin oil cooler, 6 exhaust stubs per side,
+    3-blade prop + spinner, 4-frame angled greenhouse canopy, squared wings with cannon gondolas & radiator baths,
+    splayed main landing gear with gear doors & treaded wheels, braced tailplane and dorsal radio mast."""
 
     def ring_at(z, rx, ry, cy):
-        return [V(rx * cos(a), cy + ry * sin(a), z) for a in [pi / 8 + k * pi / 4 for k in range(8)]]
+        return [V(rx * cos(a), cy + ry * sin(a), z) for a in [pi / 10 + k * pi / 5 for k in range(10)]]
 
     sections = [(4.25, 0.36, 0.42, 1.8), (3.55, 0.5, 0.58, 1.82), (2.2, 0.52, 0.66, 1.88), (0.2, 0.5, 0.66, 1.95),
                 (-1.8, 0.36, 0.48, 2.04), (-3.7, 0.14, 0.24, 2.2), (-4.4, 0.05, 0.1, 2.3)]
@@ -355,17 +381,22 @@ def grey_fighter(p):
         p.loft([ring_at(*s) for s in sections], 'primary', cap_end=True,
                band_regions=['accent', 'primary', 'primary', 'primary', 'primary', 'primary'],
                band_ao=[0.06, 0.02, 0.0, 0.0, -0.02, -0.04])
-        p.prism(V(0, 1.8, 4.25), V(0, 1.8, 4.85), 0.36, 0.06, 6, 'metal', cap_start=False)
+        # Chin oil cooler scoop + tapered spinner + 3-blade prop with spinner cannon aperture.
+        p.box((0, 1.36, 3.40), (0.36, 0.28, 0.92), 'primary', taper=(0.8, 0.85), ao=-0.04)
+        p.box((0, 1.36, 3.88), (0.28, 0.20, 0.04), 'eye', ao=-0.12)
+        p.prism(V(0, 1.8, 4.25), V(0, 1.8, 4.88), 0.36, 0.06, 8, 'metal', cap_start=False)
         for k in range(3):
             a = k * 2 * pi / 3 + 0.3
             d = V(cos(a), sin(a), 0)
-            p.box(V(0, 1.8, 4.6) + d * 0.78, (0.14, 1.4, 0.04), 'metal', up=d, right=V(-d.y, d.x, 0))
-        # The canopy has a framed hood over the seat.
-        p.box((0, 2.66, 0.3), (0.62, 0.36, 1.5), 'eye', taper=(0.7, 0.8), bevel=0.04, ao=0.1)
-        for z in (-0.25, 0.45):
-            p.box((0, 2.68, z), (0.66, 0.38, 0.05), 'primary', taper=(0.7, 0.8))
+            p.box(V(0, 1.8, 4.60) + d * 0.78, (0.15, 1.42, 0.045), 'metal', up=d, right=V(-d.y, d.x, 0), ao=0.04)
+        # Angled framed greenhouse canopy with headrest armor & dorsal radio mast + aerial wire.
+        p.box((0, 2.66, 0.30), (0.64, 0.40, 1.56), 'eye', taper=(0.70, 0.80), bevel=0.04, ao=0.10)
+        for z in (-0.38, 0.10, 0.62, 0.96):
+            p.box((0, 2.68, z), (0.68, 0.41, 0.05), 'primary', taper=(0.70, 0.80))
+        p.box((0, 2.54, -0.04), (0.34, 0.30, 0.06), 'metal', ao=0.04)
+        rod(p, (0, 2.60, -0.58), (0, 3.36, -0.74), 0.024, 'metal', n=4)
+        rod(p, (0, 3.34, -0.74), (0, 3.44, -4.08), 0.012, 'metal', n=3, caps=False)
         for side in (-1, 1):
-            # Low wings with square tips: separate upper, lower, leading and trailing faces.
             r0, r1 = side * 0.45, side * 4.75
             le0, te0, le1, te1, y0, y1 = 1.55, -0.75, 0.85, -0.25, 1.45, 1.72
             top = [V(r0, y0 + 0.12, le0), V(r1, y1 + 0.06, le1), V(r1, y1 + 0.06, te1), V(r0, y0 + 0.1, te0)]
@@ -378,29 +409,35 @@ def grey_fighter(p):
             for pts, region in (([(side * 2.2, 0.7), (side * 3.1, 0.55), (side * 3.0, -0.1), (side * 2.1, 0.0)], 'skin'),):
                 mottle(p, [(x, y0 + 0.12 + (y1 - y0) * (abs(x) - 0.45) / 4.3 + 0.012, z) for x, z in pts], region, Y,
                        0.03)
-            p.box((side * 1.6, 1.32, 0.2), (0.32, 0.16, 0.9), 'secondary', ao=-0.06)
-            # Tailplane.
+            # Underwing radiator fairings + underwing 20mm cannon gondolas.
+            p.box((side * 1.60, 1.32, 0.20), (0.34, 0.18, 0.92), 'secondary', ao=-0.06)
+            p.box((side * 2.55, 1.38, 0.55), (0.20, 0.16, 0.90), 'primary', ao=-0.04)
+            p.prism(V(side * 2.55, 1.38, 1.00), V(side * 2.55, 1.38, 1.72), 0.032, 0.024, 5, 'metal')
+            # Braced horizontal tailplane.
             tp = [V(side * 0.12, 2.32, -3.55), V(side * 1.75, 2.38, -3.75), V(side * 1.75, 2.38, -4.3),
                   V(side * 0.12, 2.32, -4.4)]
             patch(p, [v + Y * 0.04 for v in tp], 'primary', Y)
             patch(p, tp, 'secondary', -Y)
             patch(p, [tp[1] + Y * 0.04, tp[2] + Y * 0.04, tp[2], tp[1]], 'primary', V(side, 0, 0))
-            # The main legs splay outward to the wheels.
+            rod(p, (side * 0.18, 1.98, -3.85), (side * 1.15, 2.34, -3.95), 0.026, 'metal', n=4)
+            # Splayed Bf-109 main landing gear struts, gear doors & treaded wheels.
             x = side * 1.25
-            p.box((side * 1.05, 1.0, 1.2), (0.12, 0.85, 0.2), 'secondary', up=V(side * 0.3, 1, 0).normalized())
-            wheel(p, x, 0.42, 1.2, 0.42, 0.16, 'eye', n=6)
-            # Exhaust stubs on the nose.
-            p.box((side * 0.5, 2.0, 3.0), (0.1, 0.1, 0.7), 'metal', ao=-0.06)
+            rod(p, (side * 0.86, 1.44, 1.20), (x, 0.42, 1.20), 0.055, 'metal', n=5)
+            p.box((side * 1.12, 0.96, 1.20), (0.04, 0.86, 0.28), 'secondary', up=V(side * 0.34, 1, 0).normalized(), ao=0.04)
+            wheel(p, x, 0.42, 1.20, 0.42, 0.17, 'eye', n=10, hub_side=side)
+            # Six individual nose exhaust stubs per side.
+            for k in range(6):
+                p.prism(V(side * 0.48, 2.02, 3.45 - k * 0.18), V(side * 0.60, 2.00, 3.38 - k * 0.18),
+                        0.028, 0.024, 4, 'metal', up=Y)
             mottle(p, [(side * 0.53, 1.75, 1.6), (side * 0.53, 1.7, 0.6), (side * 0.5, 2.25, 0.5),
                        (side * 0.5, 2.3, 1.4)], 'skin', V(side, 0, 0), 0.03)
-        # A fin with a squared rudder and a white rear band.
         extrusion(p, [(0, 2.3), (0, 2.45), (0, 3.45)], -3.6, -3.62, 'primary')
         p.loft([[V(-0.05, 2.3, -3.5), V(-0.05, 2.3, -4.45), V(-0.05, 3.45, -4.4), V(-0.05, 3.5, -3.95)],
                 [V(0.05, 2.3, -3.5), V(0.05, 2.3, -4.45), V(0.05, 3.45, -4.4), V(0.05, 3.5, -3.95)]],
                'primary', cap_start=True, cap_end=True)
-        p.prism(V(0, 2.1, -2.3), V(0, 2.13, -2.0), 0.33, 0.36, 8, 'accent', cap_start=False, cap_end=False)
+        p.prism(V(0, 2.1, -2.3), V(0, 2.13, -2.0), 0.33, 0.36, 10, 'accent', cap_start=False, cap_end=False)
         p.box((0, 2.0, -4.15), (0.06, 0.28, 0.12), 'secondary')
-    wheel(p, 0, 0.16, -4.35, 0.16, 0.08, 'eye', n=5)
+    wheel(p, 0, 0.16, -4.35, 0.16, 0.08, 'eye', n=8)
 
 
 # ---- Wrecks and ruins -------------------------------------------------------------------

@@ -1347,7 +1347,8 @@
           -24.0,
           0.0,
           -22.455
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_town_backdrop",
@@ -1355,7 +1356,8 @@
           -0.0,
           0.0,
           -22.455
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -1363,7 +1365,8 @@
           24.0,
           0.0,
           -18.028
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -1372,7 +1375,8 @@
           0.0,
           -6.0
         ],
-        "rotationY": 1.570796
+        "rotationY": 1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -1381,7 +1385,8 @@
           0.0,
           6.0
         ],
-        "rotationY": 1.570796
+        "rotationY": 1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -1390,7 +1395,8 @@
           0.0,
           17.0
         ],
-        "rotationY": 3.141593
+        "rotationY": 3.141593,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -1399,7 +1405,8 @@
           0.0,
           17.0
         ],
-        "rotationY": 3.141593
+        "rotationY": 3.141593,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -1408,7 +1415,8 @@
           0.0,
           17.0
         ],
-        "rotationY": 3.141593
+        "rotationY": 3.141593,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -1417,7 +1425,8 @@
           0.0,
           -6.0
         ],
-        "rotationY": -1.570796
+        "rotationY": -1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -1426,7 +1435,8 @@
           0.0,
           6.0
         ],
-        "rotationY": -1.570796
+        "rotationY": -1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_street_lamp",
@@ -1500,7 +1510,8 @@
           -45.0,
           0.0,
           -18.028
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -1508,7 +1519,8 @@
           45.0,
           0.0,
           -18.028
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -1517,7 +1529,8 @@
           0.0,
           17.0
         ],
-        "rotationY": 3.141593
+        "rotationY": 3.141593,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -1526,7 +1539,8 @@
           0.0,
           17.0
         ],
-        "rotationY": 3.141593
+        "rotationY": 3.141593,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_burnt_truck",
@@ -1803,7 +1817,8 @@
           0.0,
           24.494
         ],
-        "rotationY": 3.1416
+        "rotationY": 3.1416,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -1812,7 +1827,8 @@
           0.0,
           24.494
         ],
-        "rotationY": 3.1416
+        "rotationY": 3.1416,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -1821,7 +1837,8 @@
           0.0,
           24.494
         ],
-        "rotationY": 3.1416
+        "rotationY": 3.1416,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -1830,7 +1847,8 @@
           0.0,
           24.494
         ],
-        "rotationY": 3.1416
+        "rotationY": 3.1416,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -1839,7 +1857,8 @@
           0.0,
           4.845
         ],
-        "rotationY": -1.5708
+        "rotationY": -1.5708,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -1848,7 +1867,8 @@
           0.0,
           -15.155
         ],
-        "rotationY": -1.5708
+        "rotationY": -1.5708,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_utility_car",
@@ -2058,7 +2078,100 @@
           -13.8
         ]
       }
-    }
+    },
+    "interiorVolumes": [
+      {
+        "min": [
+          26.8,
+          0.0,
+          -14.4
+        ],
+        "max": [
+          33.2,
+          6.5,
+          -2.3
+        ],
+        "shade": 0.46
+      },
+      {
+        "min": [
+          27.0,
+          0.0,
+          4.8
+        ],
+        "max": [
+          39.0,
+          4.5,
+          10.8
+        ],
+        "shade": 0.48
+      },
+      {
+        "min": [
+          -15.0,
+          0.0,
+          -8.0
+        ],
+        "max": [
+          -9.0,
+          4.0,
+          -4.0
+        ],
+        "shade": 0.5
+      },
+      {
+        "min": [
+          -8.9,
+          0.0,
+          -7.9
+        ],
+        "max": [
+          -3.1,
+          8.4,
+          -3.8
+        ],
+        "shade": 0.5
+      },
+      {
+        "min": [
+          3.1,
+          0.0,
+          -8.0
+        ],
+        "max": [
+          8.9,
+          8.4,
+          -4.0
+        ],
+        "shade": 0.5
+      },
+      {
+        "min": [
+          -10.9,
+          0.0,
+          4.0
+        ],
+        "max": [
+          -5.1,
+          8.4,
+          8.0
+        ],
+        "shade": 0.5
+      },
+      {
+        "min": [
+          -9.0,
+          0.0,
+          11.0
+        ],
+        "max": [
+          -3.0,
+          5.6,
+          15.0
+        ],
+        "shade": 0.46
+      }
+    ]
   },
   {
     "id": "terncombe-strand",
@@ -3418,7 +3531,8 @@
           -20.0,
           0.0,
           -24.028
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_town_backdrop",
@@ -3426,7 +3540,8 @@
           -0.0,
           0.0,
           -37.455
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -3434,7 +3549,8 @@
           20.0,
           0.0,
           -24.028
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -3443,7 +3559,8 @@
           0.0,
           -12.0
         ],
-        "rotationY": 1.570796
+        "rotationY": 1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -3452,7 +3569,8 @@
           0.0,
           12.0
         ],
-        "rotationY": 1.570796
+        "rotationY": 1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -3461,7 +3579,8 @@
           0.0,
           -12.0
         ],
-        "rotationY": -1.570796
+        "rotationY": -1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -3470,7 +3589,8 @@
           0.0,
           4.0
         ],
-        "rotationY": -1.570796
+        "rotationY": -1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_mouth_lining",
@@ -3627,7 +3747,8 @@
           -25.155,
           0.0,
           -31.494
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -3635,7 +3756,8 @@
           -1.155,
           0.0,
           -31.494
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -3643,7 +3765,153 @@
           22.845,
           0.0,
           -31.494
-        ]
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          -48.0,
+          0.0,
+          39.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          -24.0,
+          0.0,
+          39.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          0.0,
+          0.0,
+          39.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          24.0,
+          0.0,
+          39.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          48.0,
+          0.0,
+          39.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          -48.0,
+          0.0,
+          63.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          -24.0,
+          0.0,
+          63.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          0.0,
+          0.0,
+          63.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          24.0,
+          0.0,
+          63.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          48.0,
+          0.0,
+          63.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          -48.0,
+          0.0,
+          87.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          -24.0,
+          0.0,
+          87.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          0.0,
+          0.0,
+          87.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          24.0,
+          0.0,
+          87.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          48.0,
+          0.0,
+          87.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_destroyer",
+        "position": [
+          22.0,
+          -1.38,
+          58.0
+        ],
+        "rotationY": 1.52,
+        "backdrop": true
       }
     ],
     "route": [
@@ -3740,7 +4008,74 @@
           -18
         ]
       ]
-    }
+    },
+    "interiorVolumes": [
+      {
+        "min": [
+          -15.2,
+          -0.2,
+          3.6
+        ],
+        "max": [
+          -11.2,
+          3.2,
+          6.2
+        ],
+        "shade": 0.44
+      },
+      {
+        "min": [
+          -29.0,
+          0.0,
+          5.2
+        ],
+        "max": [
+          -22.6,
+          5.0,
+          14.0
+        ],
+        "shade": 0.45
+      },
+      {
+        "min": [
+          -24.0,
+          -0.2,
+          3.0
+        ],
+        "max": [
+          -18.0,
+          3.8,
+          9.0
+        ],
+        "shade": 0.44
+      },
+      {
+        "min": [
+          19.0,
+          0.0,
+          -8.8
+        ],
+        "max": [
+          23.0,
+          3.0,
+          -3.2
+        ],
+        "shade": 0.5
+      },
+      {
+        "min": [
+          19.2,
+          0.0,
+          -3.0
+        ],
+        "max": [
+          22.8,
+          3.0,
+          3.0
+        ],
+        "shade": 0.52
+      }
+    ]
   },
   {
     "id": "bramley-parcel-yard",
@@ -4582,7 +4917,8 @@
           0.0,
           0.0,
           -18.75
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_study_set",
@@ -4651,7 +4987,8 @@
           0.0,
           22.494
         ],
-        "rotationY": 3.1416
+        "rotationY": 3.1416,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -4660,7 +4997,8 @@
           0.0,
           22.494
         ],
-        "rotationY": 3.1416
+        "rotationY": 3.1416,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -4669,7 +5007,8 @@
           0.0,
           -7.155
         ],
-        "rotationY": -1.5708
+        "rotationY": -1.5708,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -4678,7 +5017,8 @@
           0.0,
           -4.845
         ],
-        "rotationY": 1.5708
+        "rotationY": 1.5708,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -4687,7 +5027,8 @@
           0.0,
           10.845
         ],
-        "rotationY": -1.5708
+        "rotationY": -1.5708,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_treeline_backdrop",
@@ -4696,7 +5037,8 @@
           0.0,
           13.155
         ],
-        "rotationY": 1.5708
+        "rotationY": 1.5708,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_utility_car",
@@ -4758,7 +5100,35 @@
           -4
         ]
       ]
-    }
+    },
+    "interiorVolumes": [
+      {
+        "min": [
+          -15.0,
+          0.0,
+          -3.0
+        ],
+        "max": [
+          -9.0,
+          4.8,
+          3.0
+        ],
+        "shade": 0.46
+      },
+      {
+        "min": [
+          9.4,
+          0.0,
+          -10.9
+        ],
+        "max": [
+          14.6,
+          2.9,
+          -7.0
+        ],
+        "shade": 0.48
+      }
+    ]
   },
   {
     "id": "ashfold-mail-field",
@@ -5553,7 +5923,8 @@
           -18.67,
           0.0,
           -18.028
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_town_backdrop",
@@ -5561,7 +5932,8 @@
           -0.0,
           0.0,
           -22.455
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -5569,7 +5941,8 @@
           18.67,
           0.0,
           -18.028
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -5578,7 +5951,8 @@
           0.0,
           -12.0
         ],
-        "rotationY": 1.570796
+        "rotationY": 1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -5587,7 +5961,8 @@
           0.0,
           17.0
         ],
-        "rotationY": 3.141593
+        "rotationY": 3.141593,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -5596,7 +5971,8 @@
           0.0,
           17.0
         ],
-        "rotationY": 3.141593
+        "rotationY": 3.141593,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -5605,7 +5981,8 @@
           0.0,
           -12.0
         ],
-        "rotationY": -1.570796
+        "rotationY": -1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_grey_dive_bomber",
@@ -5623,7 +6000,8 @@
           0.0,
           12.0
         ],
-        "rotationY": 1.570796
+        "rotationY": 1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -5632,7 +6010,8 @@
           0.0,
           12.0
         ],
-        "rotationY": -1.570796
+        "rotationY": -1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -5641,7 +6020,8 @@
           0.0,
           17.0
         ],
-        "rotationY": 3.141593
+        "rotationY": 3.141593,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_pantry_shelves",
@@ -5771,7 +6151,35 @@
           -9.0
         ]
       }
-    }
+    },
+    "interiorVolumes": [
+      {
+        "min": [
+          -26.0,
+          0.0,
+          -9.8
+        ],
+        "max": [
+          -16.0,
+          5.2,
+          -0.2
+        ],
+        "shade": 0.46
+      },
+      {
+        "min": [
+          -8.6,
+          0.9,
+          10.0
+        ],
+        "max": [
+          -3.4,
+          3.8,
+          13.9
+        ],
+        "shade": 0.48
+      }
+    ]
   },
   {
     "id": "kestrel-head-front",
@@ -7436,7 +7844,8 @@
           0.0,
           0.0,
           -33.75
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_hall_set",
@@ -7480,7 +7889,8 @@
           -1.38,
           59.0
         ],
-        "rotationY": 1.570796
+        "rotationY": 1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -7488,7 +7898,8 @@
           -22.5,
           0.0,
           -33.028
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -7496,7 +7907,8 @@
           22.5,
           0.0,
           -33.028
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -7505,7 +7917,8 @@
           0.0,
           -18.0
         ],
-        "rotationY": 1.570796
+        "rotationY": 1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_downs",
@@ -7514,7 +7927,8 @@
           0.0,
           6.0
         ],
-        "rotationY": 1.570796
+        "rotationY": 1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -7523,7 +7937,8 @@
           0.0,
           -18.0
         ],
-        "rotationY": -1.570796
+        "rotationY": -1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_horizon_hedge",
@@ -7532,7 +7947,8 @@
           0.0,
           6.0
         ],
-        "rotationY": -1.570796
+        "rotationY": -1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_pit_lining",
@@ -7594,7 +8010,8 @@
           -36.0,
           0.0,
           42.0
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_sea_offshore",
@@ -7602,7 +8019,8 @@
           -12.0,
           0.0,
           42.0
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_sea_offshore",
@@ -7610,7 +8028,8 @@
           12.0,
           0.0,
           42.0
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_sea_offshore",
@@ -7618,7 +8037,8 @@
           36.0,
           0.0,
           42.0
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_cruiser",
@@ -7627,7 +8047,8 @@
           -2.13,
           70.0
         ],
-        "rotationY": 1.570796
+        "rotationY": 1.570796,
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_cliff_tall",
@@ -8318,7 +8739,8 @@
           -36.0,
           0.0,
           66.0
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_sea_offshore",
@@ -8326,7 +8748,8 @@
           -12.0,
           0.0,
           66.0
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_sea_offshore",
@@ -8334,7 +8757,8 @@
           12.0,
           0.0,
           66.0
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_sea_offshore",
@@ -8342,7 +8766,8 @@
           36.0,
           0.0,
           66.0
-        ]
+        ],
+        "backdrop": true
       },
       {
         "id": "prop_ww2_env_room_wreckage",
@@ -8369,6 +8794,96 @@
           -21.941
         ],
         "rotationY": 1.9
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          -60.0,
+          0.0,
+          42.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          60.0,
+          0.0,
+          42.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          -60.0,
+          0.0,
+          66.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          60.0,
+          0.0,
+          66.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          -60.0,
+          0.0,
+          90.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          -36.0,
+          0.0,
+          90.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          -12.0,
+          0.0,
+          90.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          12.0,
+          0.0,
+          90.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          36.0,
+          0.0,
+          90.0
+        ],
+        "backdrop": true
+      },
+      {
+        "id": "prop_ww2_env_sea_offshore",
+        "position": [
+          60.0,
+          0.0,
+          90.0
+        ],
+        "backdrop": true
       }
     ],
     "route": [
@@ -8608,6 +9123,99 @@
           21
         ]
       }
-    }
+    },
+    "interiorVolumes": [
+      {
+        "min": [
+          -10.9,
+          0.7,
+          2.9
+        ],
+        "max": [
+          -7.1,
+          3.6,
+          6.0
+        ],
+        "shade": 0.44
+      },
+      {
+        "min": [
+          7.65,
+          1.0,
+          1.78
+        ],
+        "max": [
+          10.35,
+          3.3,
+          4.28
+        ],
+        "shade": 0.45
+      },
+      {
+        "min": [
+          -28.05,
+          1.0,
+          -4.35
+        ],
+        "max": [
+          -25.95,
+          3.1,
+          -2.05
+        ],
+        "shade": 0.44
+      },
+      {
+        "min": [
+          -29.9,
+          0.0,
+          -28.0
+        ],
+        "max": [
+          -24.1,
+          5.5,
+          -24.0
+        ],
+        "shade": 0.48
+      },
+      {
+        "min": [
+          -29.9,
+          0.0,
+          -18.0
+        ],
+        "max": [
+          -24.1,
+          8.4,
+          -14.0
+        ],
+        "shade": 0.5
+      },
+      {
+        "min": [
+          0.1,
+          0.0,
+          -18.0
+        ],
+        "max": [
+          5.9,
+          11.0,
+          -14.0
+        ],
+        "shade": 0.5
+      },
+      {
+        "min": [
+          0.1,
+          0.0,
+          -27.9
+        ],
+        "max": [
+          5.9,
+          11.0,
+          -24.0
+        ],
+        "shade": 0.52
+      }
+    ]
   }
 ]

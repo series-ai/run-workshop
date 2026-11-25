@@ -612,34 +612,91 @@ def pillbox_cliff(p):
 # ---- Landing craft -------------------------------------------------------------
 
 def landing_craft(p):
-    # The bow ramp is down and faces +Z. The well deck is at Y = .47.
-    # The hull floor fills only the space between the side walls, so it shares no face with them.
+    """A hero Higgins-style LCVP landing craft: exterior rubbing strakes, interior vertical steel hull ribs,
+    timber duckboards, heavily ribbed bow ramp with twin ramp hoist chains/cables through bow gantry sheaves
+    to stern winch drums, armored coxswain wheelhouse with steering wheel, twin ring-mounted AA gun tubs,
+    louvered stern engine house, twin exhausts, tow bollards, life ring and deck stowage."""
+    # Hull floor fits between side walls, preserving exact bounds [-1.68, 1.68] x [-5.2, 6.2].
     block(p, -1.45, 1.45, 0.04, 0.35, -5.2, 4.0, 'metal', -0.06)
     p.box((0, 0.02, -0.6), (2.8, 0.04, 8.8), 'metal')
     for side in (-1, 1):
-        block(p, *sorted((side * 1.45, side * 1.6)), 0.04, 1.9, -5.2, 4.0, 'primary')
-        block(p, *sorted((side * 1.4, side * 1.66)), 1.9, 1.98, -5.2, 4.0, 'metal', 0.08)
-        block(p, *sorted((side * 1.6, side * 1.68)), 0.5, 0.66, -5.0, 3.8, 'secondary')
+        # Armored steel side bulwarks, gunwale capping rail, twin exterior rubbing strakes & mooring bollards.
+        block(p, *sorted((side * 1.45, side * 1.60)), 0.04, 1.90, -5.2, 4.0, 'primary')
+        block(p, *sorted((side * 1.40, side * 1.66)), 1.90, 1.99, -5.2, 4.0, 'metal', 0.08)
+        block(p, *sorted((side * 1.60, side * 1.68)), 0.52, 0.68, -5.0, 3.8, 'secondary', 0.02)
+        block(p, *sorted((side * 1.60, side * 1.67)), 1.46, 1.56, -5.0, 3.8, 'secondary', 0.04)
+        # Exterior hull side armor seams & interior vertical structural framing ribs (8 per side).
+        for k in range(8):
+            rz = -3.1 + k * 0.96
+            block(p, *sorted((side * 1.36, side * 1.45)), 0.47, 1.88, rz - 0.045, rz + 0.045, 'metal', -0.04)
+            if k % 2 == 0:
+                block(p, *sorted((side * 1.60, side * 1.63)), 0.70, 1.88, rz - 0.03, rz + 0.03, 'primary', 0.04)
+        # Bow cheek post & ramp hoist gantry pulley sheave housing.
         p.box(V(side * 1.52, 0.97, 4.12), (0.26, 1.86, 0.24), 'primary', taper=(1.0, 0.6))
-    # The stern house stands 1 cm forward of the gunwale ends.
+        p.box(V(side * 1.50, 2.08, 3.92), (0.20, 0.24, 0.30), 'metal', ao=0.06)
+        p.prism(V(side * 1.42, 2.10, 3.92), V(side * 1.58, 2.10, 3.92), 0.11, 0.11, 8, 'secondary', up=Y, ao=0.08)
+        # Mooring cleats/bollards along gunwale.
+        for bz in (-4.4, 2.9):
+            p.prism(V(side * 1.52, 1.99, bz), V(side * 1.52, 2.16, bz), 0.06, 0.055, 6, 'metal', up=X)
+            p.box((side * 1.52, 2.12, bz), (0.08, 0.05, 0.24), 'metal', ao=0.06)
+    # Armored stern house, raised engine casing with louvers, twin exhaust stacks & coxswain armored wheelhouse.
     block(p, -1.45, 1.45, 0.35, 2.15, -5.19, -3.5, 'primary', 0.04)
-    for x in (-0.8, 0.8):
-        block(p, x - 0.42, x + 0.42, 2.15, 2.75, -4.3, -4.18, 'metal', 0.06)
-        rod(p, (x * 1.35, 2.15, -4.9), (x * 1.35, 2.9, -4.9), 0.08, 'metal', n=6)
+    block(p, -0.78, 0.78, 0.47, 1.38, -3.50, -2.05, 'primary', 0.02)
+    for lv in range(4):
+        block(p, -0.62, 0.62, 1.38, 1.42, -3.28 + lv * 0.28, -3.14 + lv * 0.28, 'metal', -0.06)
+    # Coxswain armored bridge conning shield (starboard stern) with vision slit & spoked helm wheel.
+    block(p, 0.28, 1.36, 2.15, 2.86, -4.42, -3.56, 'primary', 0.06)
+    block(p, 0.42, 1.22, 2.58, 2.70, -3.56, -3.50, 'eye', -0.08)
+    block(p, 0.22, 1.40, 2.84, 2.92, -4.46, -3.48, 'metal', 0.08)
+    rod(p, (0.82, 2.15, -3.96), (0.82, 2.46, -3.96), 0.04, 'metal', n=5)
+    p.prism(V(0.82, 2.48, -3.94), V(0.82, 2.48, -4.02), 0.22, 0.22, 8, 'secondary', up=Y, ao=0.06)
+    # Stern twin exhaust pipes with rain caps + stern ramp winch drum assembly.
+    for x in (-1.08, 1.08):
+        rod(p, (x, 2.15, -4.92), (x, 2.94, -4.92), 0.08, 'metal', n=8)
+        p.box((x, 2.98, -4.92), (0.20, 0.04, 0.20), 'metal', ao=0.08)
+    p.prism(V(-0.92, 2.34, -4.65), V(0.18, 2.34, -4.65), 0.16, 0.16, 8, 'metal', up=Y, ao=-0.02)
+    # Port & starboard armored AA gun tubs with ring mounts & .30 cal machine guns.
+    for sx, gz in ((-0.92, -3.96), (1.12, -2.55)):
+        p.prism(V(sx, 2.00, gz), V(sx, 2.52, gz), 0.36, 0.36, 8, 'metal', up=X, ao=0.04)
+        rod(p, (sx, 2.30, gz), (sx, 2.74, gz), 0.032, 'metal', n=5)
+        p.box((sx, 2.76, gz + 0.14), (0.12, 0.14, 0.56), 'metal', ao=0.06)
+        rod(p, (sx, 2.78, gz + 0.42), (sx, 2.80, gz + 1.02), 0.024, 'metal', n=5)
+        p.box((sx, 2.76, gz + 0.36), (0.44, 0.32, 0.04), 'primary', ao=0.05)
+    # Life ring hung on stern bulkhead.
+    with p.placed(Matrix.Translation(V(-1.05, 1.48, -5.22)) @ Matrix.Rotation(pi / 2, 4, 'X')):
+        p.lathe([(0.24, -0.05), (0.30, 0.0), (0.24, 0.05)], 8, 'accent', cap_start=False, cap_end=False, ao=0.10)
+    # Well deck timber floor + longitudinal non-skid duckboard slats.
     block(p, -1.45, 1.45, 0.35, 0.47, -3.5, 4.0, 'skin', -0.04)
-    # The ramp runs from the deck edge at Z = 4 down to the sand.
+    for k in range(5):
+        dx = -1.04 + k * 0.52
+        block(p, dx - 0.16, dx + 0.16, 0.47, 0.50, -1.95, 3.85, 'secondary', jitter(k, 0.04))
+    # Ribbed armored bow ramp lowered to the sand with non-skid tread cleats, side flange rails & twin hoist chains!
     hinge, tip = V(0, 0.47, 4.0), V(0, 0.12, 6.2)
     run = (tip - hinge).normalized()
     up = V(0, run.z, -run.y)
+    ramp_len = (tip - hinge).length
     middle = (hinge + tip) / 2 - up * 0.06
-    p.box(middle, (2.9, 0.12, (tip - hinge).length), 'primary', up=up, right=X, ao=0.04)
-    for i in range(5):
-        p.box(hinge + run * (0.3 + i * 0.4) + up * 0.02, (2.6, 0.04, 0.06), 'metal', up=up, right=X)
-    for i, (x, z) in enumerate(((-0.6, -2.4), (0.55, -2.1), (-0.5, -1.4))):
-        p.box((x, 0.77, z), (0.8, 0.6, 0.6), 'secondary', ao=jitter(i, 0.06))
-    for x in (-1.2, 1.2):
-        rod(p, (x, 1.98, -2.6), (x, 2.4, -2.6), 0.04, 'metal')
-        p.box((x, 2.46, -2.5), (0.1, 0.12, 0.6), 'metal')
+    p.box(middle, (2.92, 0.12, ramp_len), 'primary', up=up, right=X, ao=0.04)
+    for side in (-1, 1):
+        p.box(middle + X * (side * 1.42) + up * 0.06, (0.10, 0.18, ramp_len), 'metal', up=up, right=X, ao=0.06)
+        # Twin taut steel hoist cables/chains from lowered ramp lugs up to bow gantry pulleys and back to stern winch!
+        ramp_lug = hinge + run * (ramp_len * 0.82) + X * (side * 1.42) + up * 0.12
+        sheave = V(side * 1.50, 2.12, 3.92)
+        stern_pt = V(side * 1.48, 2.08, -3.52)
+        rod(p, ramp_lug, sheave, 0.024, 'metal', n=4)
+        rod(p, sheave, stern_pt, 0.022, 'metal', n=4)
+        # Distinct chain-link bead segments along the diagonal ramp hoist span.
+        for c_idx in range(7):
+            t = (c_idx + 0.5) / 7.0
+            cp = ramp_lug.lerp(sheave, t)
+            p.box(cp, (0.065, 0.065, 0.065), 'metal', ao=0.08 if c_idx % 2 else -0.06)
+    for i in range(6):
+        p.box(hinge + run * (0.26 + i * 0.34) + up * 0.02, (2.68, 0.045, 0.065), 'metal', up=up, right=X, ao=0.04)
+    # Cargo crates & strapped jerrycans inside the troop well deck.
+    for i, (x, z) in enumerate(((-0.76, -1.60), (0.72, -1.45), (-0.72, -0.78), (0.82, -0.58))):
+        p.box((x, 0.77, z), (0.72, 0.56, 0.56), 'secondary', bevel=0.02, ao=jitter(i, 0.06))
+    for jx in (-0.98, -0.68):
+        p.box((jx, 0.72, 0.05), (0.26, 0.42, 0.16), 'accent', bevel=0.02, ao=0.04)
 
 
 # ---- Raised fields, river and bridges ------------------------------------------
@@ -904,50 +961,80 @@ def fuel_bowser(p):
 
 
 def aircraft(p, wrecked=False):
-    """A parked single-seat monoplane. The nose faces +Z."""
+    """A hero parked or crashed single-seat WW2 fighter monoplane (Spitfire/Mustang style): 10-sided fuselage,
+    chin/belly radiator scoops, 6 exhaust stubs per side, 3-blade prop + tapered spinner, multi-frame canopy
+    with armor headrest, wing cannons & nav lights, oleo landing gear with wheel well doors, and radio aerial."""
     tilt = Matrix.Identity(4) if wrecked else Matrix.Rotation(radians(-10), 4, 'X')
     lift = -0.78 if wrecked else 0.0
     rings = [(4.0, 0.42, 0.45, 1.9), (3.0, 0.55, 0.62, 1.9), (1.6, 0.58, 0.68, 1.92), (0.2, 0.55, 0.66, 1.92),
              (-1.6, 0.45, 0.55, 1.95), (-3.6, 0.30, 0.40, 2.0), (-5.6, 0.16, 0.24, 2.05), (-6.3, 0.06, 0.10, 2.08)]
 
     def ring_at(z, rx, ry, cy):
-        return [V(rx * cos(a), cy + lift + ry * sin(a), z) for a in [pi / 8 + k * pi / 4 for k in range(8)]]
+        return [V(rx * cos(a), cy + lift + ry * sin(a), z) for a in [pi / 10 + k * pi / 5 for k in range(10)]]
 
     with p.placed(tilt):
         front = rings if not wrecked else rings[:5]
         regions = ['primary', 'primary', 'primary', 'primary', 'skin', 'primary', 'primary'][:len(front) - 1]
         p.loft([ring_at(*r) for r in front], 'primary', band_regions=regions, cap_start=True, cap_end=True)
+        # Tapered nose spinner, 3-blade propeller with yellow tips, carburettor chin scoop & belly radiator.
         nose = V(0, 1.9 + lift, 4.0)
-        p.prism(nose, nose + V(0, 0, 0.5), 0.24, 0.03, 6, 'accent', ao=0.08)
-        hub = nose + V(0, 0, 0.18)
+        p.prism(nose, nose + V(0, 0, 0.62), 0.32, 0.03, 8, 'accent', ao=0.08)
+        hub = nose + V(0, 0, 0.22)
         for k in range(3):
             a = k * 2 * pi / 3 + (0.5 if wrecked else 0)
             d = V(cos(a), sin(a), 0)
             bend = V(0, 0, -0.35) if wrecked and k else V(0, 0, 0)
-            p.box(hub + d * 0.72 + bend * 0.5, (0.2, 1.3, 0.05), 'metal', up=(d + bend).normalized(),
+            p.box(hub + d * 0.72 + bend * 0.5, (0.20, 1.32, 0.05), 'metal', up=(d + bend).normalized(),
                   right=V(-d.y, d.x, 0), ao=0.06)
-        p.box(V(0, 2.55 + lift, 0.55), (0.62, 0.46, 1.5), 'eye', taper=(0.55, 0.72), ao=0.12)
-        p.box(V(0, 1.24 + lift, 0.9), (0.5, 0.28, 1.1), 'metal')
+            if not wrecked:
+                p.box(hub + d * 1.34, (0.19, 0.15, 0.055), 'accent', up=d, right=V(-d.y, d.x, 0), ao=0.16)
+        p.box(V(0, 1.38 + lift, 3.15), (0.32, 0.24, 0.95), 'primary', taper=(0.8, 0.8), ao=-0.04)
+        p.box(V(0, 1.38 + lift, 3.64), (0.26, 0.18, 0.05), 'eye', ao=-0.12)
+        # Multi-frame glazed cockpit canopy with windscreen hoops, armored headrest & dorsal radio mast.
+        p.box(V(0, 2.58 + lift, 0.55), (0.64, 0.50, 1.62), 'eye', taper=(0.56, 0.72), bevel=0.04, ao=0.12)
+        for cz in (-0.05, 0.55, 1.12):
+            p.box(V(0, 2.60 + lift, cz), (0.68, 0.50, 0.055), 'primary', taper=(0.56, 0.72))
+        p.box(V(0, 2.46 + lift, 0.12), (0.34, 0.34, 0.08), 'metal', ao=0.04)
+        rod(p, (0, 2.58 + lift, -0.75), (0, 3.35 + lift, -0.92), 0.024, 'metal', n=4)
+        # Under-belly radiator scoop with radiator matrix face.
+        p.box(V(0, 1.24 + lift, 0.85), (0.56, 0.32, 1.25), 'primary', taper=(0.86, 0.9), ao=-0.04)
+        p.box(V(0, 1.24 + lift, 1.48), (0.46, 0.22, 0.04), 'metal', ao=-0.10)
         for side in (-1, 1):
-            p.box(V(side * 0.5, 2.0 + lift, 3.3), (0.06, 0.1, 0.9), 'metal')
+            # Six individual exhaust stacks along each engine cowling cheek.
+            for k in range(6):
+                p.prism(V(side * 0.52, 2.02 + lift, 3.65 - k * 0.20),
+                        V(side * 0.64, 2.00 + lift, 3.57 - k * 0.20), 0.032, 0.026, 4, 'metal', up=Y)
             span = 2.6 if wrecked and side > 0 else 4.6
             p.box(V(side * (0.4 + span / 2), 1.42 + lift + 0.2 * span / 4.6, 0.55), (2.2, span, 0.28), 'primary',
                   up=V(side, 0.09, 0).normalized(), right=Z, taper=(0.52, 0.45), ao=0.03 * side)
+            # Wing leading-edge cannon barrels, wingtip nav light & wing roundel patch.
+            if not (wrecked and side > 0):
+                for cx in (1.75, 2.35):
+                    p.prism(V(side * cx, 1.50 + lift, 1.55), V(side * cx, 1.50 + lift, 2.22), 0.032, 0.024, 5, 'metal')
+                p.box(V(side * 4.98, 1.62 + lift, 0.62), (0.14, 0.09, 0.14), 'accent', ao=0.20)
+                p.prism(V(side * 3.10, 1.66 + lift, 0.50), V(side * 3.10, 1.69 + lift, 0.50), 0.52, 0.52, 10, 'accent',
+                        up=X, cap_start=False, ao=0.08)
+                p.prism(V(side * 3.10, 1.69 + lift, 0.50), V(side * 3.10, 1.71 + lift, 0.50), 0.26, 0.26, 8, 'skin',
+                        up=X, cap_start=False, ao=0.10)
             if not wrecked:
-                rod(p, (side * 1.4, 0.36, 0.0), (side * 1.32, 1.32, 0.3), 0.06, 'metal')
+                # Detailed oleo main landing gear strut, torque scissor link, outer gear door & treaded wheel.
+                rod(p, (side * 1.40, 0.36, 0.0), (side * 1.32, 1.36, 0.30), 0.06, 'metal', n=6)
+                rod(p, (side * 1.40, 0.72, 0.12), (side * 0.96, 1.34, 0.22), 0.032, 'metal', n=4)
+                p.box(V(side * 1.54, 0.86, 0.18), (0.04, 0.84, 0.34), 'secondary', up=V(-side * 0.08, 1, 0).normalized(), ao=0.04)
                 with p.placed(Matrix.Translation(V(side * 1.48, 0.36, 0.0)) @ Matrix.Rotation(pi / 2, 4, 'Z')):
-                    p.lathe([(0.36, -0.1), (0.36, 0.1)], 8, 'eye', cap_start=True, cap_end=True)
+                    p.lathe([(0.36, -0.11), (0.36, 0.11)], 10, 'eye', cap_start=True, cap_end=True)
+                    p.lathe([(0.19, 0.11 * side), (0.16, 0.13 * side)], 6, 'metal', cap_end=True, ao=0.08)
         if not wrecked:
             for side in (-1, 1):
                 p.box(V(side * 0.95, 2.08, -5.6), (1.0, 1.7, 0.1), 'primary', up=V(side, 0, 0), right=Z,
                       taper=(0.55, 0.6))
             p.box(V(0, 2.65, -5.75), (1.2, 1.15, 0.1), 'primary', up=Y, right=Z, taper=(0.55, 0.6))
             p.box(V(0, 2.95, -5.78), (0.7, 0.32, 0.12), 'skin', right=Z, ao=0.05)
-            rod(p, (0, 1.7, -6.0), (0, 1.29, -6.05), 0.04, 'metal')
+            rod(p, (0, 3.33, -0.92), (0, 3.16, -5.62), 0.012, 'metal', n=3, caps=False)
+            rod(p, (0, 1.7, -6.0), (0, 1.29, -6.05), 0.04, 'metal', n=5)
             with p.placed(Matrix.Translation(V(0, 1.30, -6.08)) @ Matrix.Rotation(pi / 2, 4, 'Z')):
-                p.lathe([(0.16, -0.05), (0.16, 0.05)], 6, 'eye', cap_start=True, cap_end=True)
+                p.lathe([(0.16, -0.05), (0.16, 0.05)], 8, 'eye', cap_start=True, cap_end=True)
     if wrecked:
-        # The tail lies apart from the fuselage. The wing tip rests on the ground.
         with p.placed(Matrix.Translation(V(1.6, 0, -1.8)) @ Matrix.Rotation(0.55, 4, 'Y') @
                       Matrix.Rotation(0.12, 4, 'Z')):
             tail = [ring_at(*r) for r in rings[5:]]

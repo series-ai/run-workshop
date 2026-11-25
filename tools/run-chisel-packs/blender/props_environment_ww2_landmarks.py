@@ -219,83 +219,170 @@ def school_desks(p):
 # ---- Tall townhouse -------------------------------------------------------------
 
 def _window(p, x, y0, y1, z, shutters, region='primary'):
-    block(p, x - 0.5, x + 0.5, y0, y1, z - 0.12, z + 0.12, 'eye', 0.1)
-    block(p, x - 0.58, x + 0.58, y0 - 0.1, y0, z + 0.1, z + 0.2, 'secondary', 0.04)
+    """A deeply framed casement window with glazing bars, corbelled sill, hooded lintel with keystone,
+    and real slatted wooden shutters."""
+    # Glazing & 6-pane mullion/transom grid recessed inside surround.
+    block(p, x - 0.50, x + 0.50, y0, y1, z - 0.12, z + 0.09, 'eye', 0.10)
+    block(p, x - 0.03, x + 0.03, y0, y1, z + 0.08, z + 0.13, 'skin', 0.08)
+    for frac in (0.34, 0.68):
+        ty = y0 + (y1 - y0) * frac
+        block(p, x - 0.48, x + 0.48, ty - 0.022, ty + 0.022, z + 0.08, z + 0.125, 'skin', 0.08)
+    # Stone sill with twin underside corbel brackets.
+    block(p, x - 0.60, x + 0.60, y0 - 0.10, y0, z + 0.10, z + 0.23, 'secondary', 0.06)
+    for cx in (x - 0.46, x + 0.46):
+        block(p, cx - 0.055, cx + 0.055, y0 - 0.20, y0 - 0.10, z + 0.10, z + 0.18, 'secondary', -0.02)
+    # Moulded stone lintel + keystone.
+    block(p, x - 0.60, x + 0.60, y1, y1 + 0.16, z + 0.10, z + 0.19, 'secondary', 0.06)
+    block(p, x - 0.10, x + 0.10, y1 - 0.04, y1 + 0.21, z + 0.15, z + 0.22, 'secondary', 0.12)
     if shutters:
+        h = y1 - y0
         for s in (-1, 1):
-            block(p, *sorted((x + s * 0.52, x + s * 1.0)), y0, y1, z + 0.1, z + 0.15, region, 0.05 * s)
+            x0, x1 = sorted((x + s * 0.52, x + s * 0.96))
+            # Outer stiles + top/mid/bottom rails + 5 angled wooden louvre slats + iron strap hinges.
+            block(p, x0, x0 + 0.055, y0, y1, z + 0.10, z + 0.155, region, 0.04 * s)
+            block(p, x1 - 0.055, x1, y0, y1, z + 0.10, z + 0.155, region, 0.04 * s)
+            block(p, x0 + 0.055, x1 - 0.055, y0, y0 + 0.08, z + 0.10, z + 0.155, region, 0.02)
+            block(p, x0 + 0.055, x1 - 0.055, y0 + h * 0.48, y0 + h * 0.54, z + 0.10, z + 0.155, region, 0.04)
+            block(p, x0 + 0.055, x1 - 0.055, y1 - 0.08, y1, z + 0.10, z + 0.155, region, 0.05)
+            block(p, x0 + 0.055, x1 - 0.055, y0 + 0.08, y1 - 0.08, z + 0.10, z + 0.118, region, -0.14)
+            for sl in range(5):
+                sy = y0 + 0.16 + sl * ((h - 0.32) / 4.0)
+                p.box(((x0 + x1) / 2, sy, z + 0.142), (x1 - x0 - 0.11, 0.024, 0.042), region,
+                      up=V(0, 0.86, 0.51).normalized(), right=X, ao=0.06)
+            hx0 = x0 if s > 0 else x1 - 0.16
+            hx1 = x0 + 0.16 if s > 0 else x1
+            for hy in (y0 + h * 0.22, y1 - h * 0.22):
+                block(p, hx0, hx1, hy - 0.02, hy + 0.02, z + 0.155, z + 0.168, 'metal', -0.04)
 
 
 def townhouse(p, broken):
     h, z = 8.2, 1.85
     block(p, -3, 3, 0, 0.10, -2, 2, 'metal')
     for side in (-1, 1):
-        x0, x1 = sorted((side * 3, side * 2.82))
+        x0, x1 = sorted((side * 3, side * 2.80))
         block(p, x0, x1, 0.10, 0.64, -2, 1.95, 'secondary')
         if broken and side > 0:
             for i, top in enumerate((8.2, 6.9, 5.2, 4.1, 3.2)):
                 z0 = -2 + i * 0.79
                 block(p, x0, x1, 0.64, top, z0, z0 + 0.79, 'skin' if i % 2 else 'primary')
+                block(p, x0 - 0.01, x1 + 0.01, top - 0.12, top + 0.02, z0 + 0.02, z0 + 0.77, 'secondary', 0.08)
         else:
             block(p, x0, x1, 0.64, h, -2, 1.95, 'skin')
-    block(p, -2.82, 2.82, 0.10, h, -2, -1.84, 'skin')
+    block(p, -2.80, 2.80, 0.10, h, -2, -1.80, 'skin')
     for x in (-1.4, 1.4):
         for y0 in (3.7, 6.3):
             block(p, x - 0.46, x + 0.46, y0, y0 + 1.25, -2.04, -1.8, 'eye', 0.1)
-    # The ground floor has a shop window, a door and a painted fascia.
-    for a, b in ((-2.82, -0.55), (0.55, 2.82)):
-        block(p, a, b, 0.10, 3.1, z - 0.1, z + 0.1, 'skin')
-    block(p, -0.55, 0.55, 2.35, 3.1, z - 0.1, z + 0.1, 'skin')
-    block(p, -2.4, -0.95, 0.6, 2.2, z - 0.12, z + 0.12, 'eye', 0.12)
-    block(p, 1.0, 2.4, 0.6, 2.2, z - 0.12, z + 0.12, 'eye', 0.12)
-    block(p, -2.9, 2.9, 2.45, 2.95, z + 0.1, z + 0.17, 'accent', 0.05)
+            block(p, x - 0.52, x + 0.52, y0 - 0.08, y0, -2.08, -2.0, 'secondary', 0.05)
+    # Alternating masonry quoins up both front corners.
+    for q in range(13):
+        qy = 0.66 + q * 0.55
+        qw = 0.38 if q % 2 == 0 else 0.24
+        for side in (-1, 1):
+            if broken and side > 0 and qy > 5.0:
+                continue
+            qx0, qx1 = sorted((side * 3.0, side * (3.0 - qw)))
+            block(p, qx0, qx1, qy + 0.03, qy + 0.51, z + 0.10, z + 0.15, 'primary', 0.04)
+    # The ground floor has a shopfront with recessed glazing, stallrisers, fascia brackets & recessed door.
+    for a, b in ((-2.80, -0.55), (0.55, 2.80)):
+        block(p, a, b, 0.10, 3.1, z - 0.12, z + 0.12, 'skin')
+    block(p, -0.55, 0.55, 2.35, 3.1, z - 0.12, z + 0.12, 'skin')
+    # Recessed doorway panel + fanlight.
+    block(p, -0.50, 0.50, 0.10, 1.92, z - 0.14, z - 0.06, 'secondary', -0.04)
+    block(p, -0.46, 0.46, 1.96, 2.32, z - 0.12, z - 0.04, 'eye', 0.10)
+    for sx0, sx1 in ((-2.42, -0.94), (0.98, 2.42)):
+        block(p, sx0, sx1, 0.62, 2.24, z - 0.12, z + 0.10, 'eye', 0.12)
+        sm = (sx0 + sx1) / 2
+        block(p, sm - 0.03, sm + 0.03, 0.62, 2.24, z + 0.09, z + 0.14, 'secondary', 0.06)
+        block(p, sx0, sx1, 1.80, 1.85, z + 0.09, z + 0.14, 'secondary', 0.06)
+        block(p, sx0 - 0.04, sx1 + 0.04, 0.14, 0.60, z + 0.10, z + 0.16, 'secondary', -0.02)
+    block(p, -2.92, 2.92, 2.45, 2.95, z + 0.10, z + 0.18, 'accent', 0.05)
+    for sx in (-2.82, 2.82):
+        block(p, sx - 0.09, sx + 0.09, 2.42, 3.04, z + 0.12, z + 0.25, 'primary', 0.06)
     for x in (() if broken else (-1.9, -1.3, -0.7)):
-        block(p, x - 0.18, x + 0.18, 2.58, 2.82, z + 0.17, z + 0.19, 'eye')
-    block(p, -2.9, 2.9, 3.1, 3.26, z - 0.1, z + 0.22, 'primary', 0.06)
+        block(p, x - 0.18, x + 0.18, 2.58, 2.82, z + 0.18, z + 0.20, 'eye')
+    block(p, -2.94, 2.94, 3.1, 3.26, z - 0.10, z + 0.24, 'primary', 0.06)
     if broken:
-        # The wall stops 1 cm below the cornice top.
-        block(p, -2.82, 0.3, 3.26, h - 0.01, z - 0.1, z + 0.1, 'skin')
-        for i, (x0, x1, top) in enumerate(((0.3, 1.0, 7.5), (1.0, 1.75, 6.4), (1.75, 2.82, 5.6))):
-            block(p, x0, x1, 3.26, top, z - 0.1, z + 0.1, 'skin')
-            # The coping stands 1 cm above and 1 cm past the broken wall step.
-            block(p, x0 - 0.01, x1 + 0.01, top - 0.14, top + 0.01, z - 0.11, z + 0.11, 'secondary', 0.1)
-        for i, x in enumerate((0.7, 1.3, 1.9, 2.5)):
-            rod(p, (x, 6.0, -1.7), (x, 6.0 + 0.05 * i, 0.9 - 0.4 * i), 0.07, 'secondary', n=4)
+        block(p, -2.80, 0.3, 3.26, h - 0.01, z - 0.12, z + 0.12, 'skin')
+        for i, (x0, x1, top) in enumerate(((0.3, 1.0, 7.5), (1.0, 1.75, 6.4), (1.75, 2.80, 5.6))):
+            block(p, x0, x1, 3.26, top, z - 0.12, z + 0.12, 'skin')
+            block(p, x0 - 0.01, x1 + 0.01, top - 0.14, top + 0.01, z - 0.13, z + 0.13, 'secondary', 0.10)
+            block(p, x0 + 0.10, x0 + 0.38, top + 0.01, top + 0.16, z - 0.10, z + 0.10, 'secondary', 0.06)
+        # Exposed interior wallpaper & floorboard deck + splintered joists sticking out of blast zone.
+        block(p, 0.2, 2.76, 5.88, 6.02, -1.78, 0.85, 'secondary', 0.02)
+        for i, x in enumerate((0.55, 1.05, 1.55, 2.05, 2.55)):
+            rod(p, (x, 5.95, -1.74), (x + 0.08 * (i % 2), 5.95 - 0.18 * (i % 3), 1.35 - 0.32 * i), 0.068, 'secondary', n=4)
+        p.face([p.vert(V(0.3, 3.3, -1.78)), p.vert(V(2.76, 3.3, -1.78)), p.vert(V(2.76, 7.2, -1.78)),
+                p.vert(V(0.3, 7.2, -1.78))], 'accent', toward=Z, ao=-0.08)
     else:
-        block(p, -2.82, 2.82, 3.26, h, z - 0.1, z + 0.1, 'skin')
-    block(p, -3.05, 3.05, 5.9, 6.0, z + 0.1, z + 0.16, 'primary', 0.05)
+        block(p, -2.80, 2.80, 3.26, h, z - 0.12, z + 0.12, 'skin')
+    block(p, -3.05, 3.05, 5.9, 6.02, z + 0.10, z + 0.18, 'primary', 0.05)
     if not broken:
-        block(p, -3.06, 3.06, h - 0.2, h, z - 0.1, z + 0.3, 'primary', 0.08)
+        block(p, -3.06, 3.06, h - 0.20, h, z - 0.10, z + 0.30, 'primary', 0.08)
+        for d_idx in range(14):
+            dx = -2.78 + d_idx * (5.56 / 13.0)
+            block(p, dx - 0.07, dx + 0.07, h - 0.34, h - 0.20, z + 0.12, z + 0.20, 'primary', -0.04)
     else:
-        # The cornice runs 1 cm past the broken wall end and stops 1 cm in front of the wall back.
-        block(p, -3.06, 0.31, h - 0.2, h, z - 0.09, z + 0.3, 'primary', 0.08)
+        block(p, -3.06, 0.31, h - 0.20, h, z - 0.09, z + 0.30, 'primary', 0.08)
+        for d_idx in range(8):
+            dx = -2.78 + d_idx * 0.42
+            block(p, dx - 0.07, dx + 0.07, h - 0.34, h - 0.20, z + 0.12, z + 0.20, 'primary', -0.04)
     for x in (-1.35, 1.35):
         _window(p, x, 3.7, 5.4, z, True)
         if not (broken and x > 0):
             _window(p, x, 6.3, 7.6, z, True)
-    # The first floor balcony runs across both windows.
-    block(p, -2.2, 2.2, 3.5, 3.6, z + 0.1, z + 0.75, 'primary', 0.04)
-    for y in ((4.45,) if broken else (3.95, 4.45)):
-        block(p, -2.2, 2.2, y, y + 0.05, z + 0.68, z + 0.73, 'metal')
-    for x in ((-2.18, 2.18) if broken else (-2.18, -0.7, 0.7, 2.18)):
-        block(p, x - 0.025, x + 0.025, 3.6, 4.5, z + 0.67, z + 0.73, 'metal')
-    block(p, -2.82, 2.82, 3.1, 3.22, -1.84, -0.2, 'secondary', 0.06)
+    # Full wrought-iron first-floor balcony across both bays: stone slab, corbels, rails & vertical balusters.
+    block(p, -2.24, 2.24, 3.48, 3.60, z + 0.10, z + 0.75, 'primary', 0.05)
+    for cx in (-2.05, -0.70, 0.70, 2.05):
+        block(p, cx - 0.08, cx + 0.08, 3.28, 3.48, z + 0.10, z + 0.56, 'primary', -0.03)
+    for y in ((3.68, 4.45) if broken else (3.68, 4.30, 4.45)):
+        block(p, -2.22, 2.22, y, y + 0.04, z + 0.68, z + 0.73, 'metal', 0.04)
+    for side in (-1, 1):
+        block(p, side * 2.20 - 0.02, side * 2.20 + 0.02, 4.45, 4.49, z + 0.10, z + 0.73, 'metal', 0.04)
+        block(p, side * 2.20 - 0.02, side * 2.20 + 0.02, 3.68, 3.72, z + 0.10, z + 0.73, 'metal', -0.02)
+    n_bal = 12 if broken else 17
+    for b_idx in range(n_bal):
+        bx = -2.18 + b_idx * (4.36 / (n_bal - 1))
+        if broken and 0.6 < bx < 1.5:
+            continue
+        block(p, bx - 0.015, bx + 0.015, 3.60, 4.48, z + 0.69, z + 0.72, 'metal', -0.02)
+    block(p, -2.80, 2.80, 3.1, 3.22, -1.80, -0.2, 'secondary', 0.06)
 
 
 def townhouse_roof(p):
-    # Fit at Y = 8.2. Two dormers face +Z. Chimney stacks rise from the party walls.
+    """A French mansard roof with two pitched tiled dormers (recessed 4-pane sashes, cheek walls, bargeboards),
+    raised slate courses, ridge roll and twin corbelled party-wall chimney stacks. Fit at Y = 8.2."""
     section(p, -3.05, 3.05, [(-2.08, 0), (2.08, 0), (1.55, 1.7), (0, 2.25), (-1.55, 1.7)], 'metal')
+    # Raised slate/tile step courses along both lower mansard slopes and upper pitches.
+    for side in (-1, 1):
+        for t in (0.28, 0.56, 0.82):
+            cz = side * (2.08 - 0.53 * t)
+            cy = 1.7 * t
+            p.box((0, cy, cz + side * 0.02), (6.08, 0.035, 0.055), 'metal', ao=-0.10)
+    # Ridge roll and front/back eaves gutters.
+    rod(p, (-3.06, 2.28, 0.0), (3.06, 2.28, 0.0), 0.065, 'secondary', n=5, ao=0.06)
+    for side in (-1, 1):
+        rod(p, (-3.05, 0.02, side * 2.11), (3.05, 0.02, side * 2.11), 0.04, 'secondary', n=4, ao=-0.06)
     p.face([p.vert(V(x, 0.02, 2.1)) for x in (-3.05, 3.05)] + [p.vert(V(x, 0.62, 1.92)) for x in (3.05, -3.05)],
            'metal', toward=V(0, 0.3, 1), ao=-0.16)
+    # Two detailed pitched dormers with pilasters, corbelled sills, recessed 4-pane windows, bargeboards & finials.
     for x in (-1.35, 1.35):
-        block(p, x - 0.48, x + 0.48, 0.4, 1.45, 1.05, 1.98, 'skin')
-        block(p, x - 0.34, x + 0.34, 0.6, 1.3, 1.98, 2.0, 'eye', 0.1)
-        gable_roof(p, x, 1.45, 1.5, 0.96, 0.95, 0.42, 'metal', overhang=0.06, along='z')
+        block(p, x - 0.52, x + 0.52, 0.38, 1.48, 1.02, 1.96, 'skin', 0.03)
+        for sx in (x - 0.52, x + 0.42):
+            block(p, sx, sx + 0.10, 0.44, 1.48, 1.96, 2.02, 'skin', 0.06)
+        block(p, x - 0.56, x + 0.56, 0.48, 0.58, 1.94, 2.08, 'secondary', 0.08)
+        block(p, x - 0.38, x + 0.38, 0.58, 1.36, 1.96, 1.99, 'eye', 0.10)
+        block(p, x - 0.025, x + 0.025, 0.58, 1.36, 1.99, 2.02, 'secondary', 0.10)
+        block(p, x - 0.38, x + 0.38, 0.96, 1.01, 1.99, 2.02, 'secondary', 0.10)
+        gable_roof(p, x, 1.48, 1.52, 1.08, 1.08, 0.52, 'metal', overhang=0.09, along='z')
+        rod(p, (x, 2.02, 1.02), (x, 2.02, 2.12), 0.035, 'secondary', n=4, ao=0.08)
+        p.prism(V(x, 2.02, 2.06), V(x, 2.26, 2.06), 0.032, 0.012, 4, 'accent', up=X, ao=0.10)
+    # Twin corbelled party-wall chimney stacks with terracotta chimney pots.
     for x in (-2.84, 2.84):
-        block(p, x - 0.2, x + 0.2, 1.4, 3.1, -0.5, 0.5, 'secondary', 0.04)
-        block(p, x - 0.25, x + 0.25, 3.1, 3.22, -0.55, 0.55, 'skin')
-        for zz in (-0.25, 0.25):
-            p.prism(V(x, 3.22, zz), V(x, 3.5, zz), 0.1, 0.09, 5, 'accent', up=X)
+        block(p, x - 0.22, x + 0.22, 1.35, 3.08, -0.52, 0.52, 'secondary', 0.04)
+        block(p, x - 0.25, x + 0.25, 2.88, 2.98, -0.56, 0.56, 'skin', 0.05)
+        block(p, x - 0.28, x + 0.28, 3.08, 3.22, -0.58, 0.58, 'skin', 0.09)
+        for zz in (-0.30, 0.0, 0.30):
+            p.prism(V(x, 3.22, zz), V(x, 3.50, zz), 0.095, 0.075, 6, 'accent', up=X, ao=0.06)
 
 
 # ---- Field hospital, camouflage net and flak bunker -----------------------------------
