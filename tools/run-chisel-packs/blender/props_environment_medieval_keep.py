@@ -254,6 +254,11 @@ def _front(p, kind):
         _beam(p, (1.21, 1.80, -.12), (1.21, 2.02, -.55), .025, 'metal')
         _block(p, 1.21, -.52, 1.50, 1.96, .05, .52, 'accent', ao=.04)
         _block(p, 1.21, -.52, 1.58, 1.88, .07, .30, 'primary')
+        # A tankard silhouette stands proud of both faces of the board.
+        with p.placed(Matrix.Translation((1.21, 0, 0)) @ Matrix.Rotation(pi / 2, 4, 'Y')):
+            _section(p, [(.44, 1.61), (.60, 1.61), (.60, 1.83), (.44, 1.83)], -.05, .05, 'skin')
+            _section(p, [(.60, 1.65), (.67, 1.67), (.67, 1.79), (.60, 1.81)], -.05, .05, 'skin')
+            _section(p, [(.42, 1.83), (.62, 1.83), (.59, 1.89), (.45, 1.89)], -.055, .055, 'metal')
     elif kind == 'counter':
         holes = [(-1.56, .36, .92, 2.02), (.62, 1.52, 0, 2.10)]
         _openings(p, -HALF, HALF, holes, WALL, .20, 'skin')
@@ -801,9 +806,12 @@ def _goods(p, kind):
         for x in (-.48, .48):
             for dx in (-.16, .16):
                 _beam(p, (x + dx, .03, 0), (x, .74, 0), .03, 'secondary')
-        for k, (x, region) in enumerate(((-.42, 'accent'), (-.10, 'metal'), (.22, 'eye'), (.06, 'accent'))):
-            y = .92 + (.22 if k == 3 else 0)
-            p.prism((x if k < 3 else -.26, y, -.26), (x if k < 3 else -.26, y, .26), .12, .12, 6, region, up=Y)
+        # Folded lengths of cloth in short stacks, each fold a little proud of the one below.
+        for k, (x, regions) in enumerate(((-.40, ('accent', 'metal', 'accent')), (-.06, ('eye', 'skin')),
+                                          (.24, ('metal', 'eye', 'accent')))):
+            for j, region in enumerate(regions):
+                p.box((x + .01 * (j % 2), .83 + .065 * j, .02 * (j - 1)), (.30 - .02 * j, .06, .46), region,
+                      bevel=.018, ao=.04 * j - .02)
         _slab(p, [(.40, .80, -.30), (.58, .80, -.30), (.62, .30, -.32), (.38, .30, -.32)], .02, 'accent')
         p.lathe([(.18, 0), (.22, .24)], 7, 'secondary', center=(.30, 0, .52), cap_start=True, cap_end=True)
         for k, (dx, dz) in enumerate(((-.06, -.04), (.07, .05))):
@@ -861,52 +869,52 @@ def _setts(p, x0, x1, z0, z1, cols, rows, top=.14):
             a, b = max(x, x0), min(x + w, x1)
             if b - a > .05:
                 _block(p, (a + b) / 2, z0 + (j + .5) * d, top - .025, top, b - a - .035, d - .035, 'skin',
-                       ao=.05 * ((j + round(x * 7)) % 3 - 1))
+                       cap_start=False, ao=.05 * ((j + round(x * 7)) % 3 - 1))
             x += w
 
 
 def _court(p, kind):
-    _block(p, 0, 0, 0, .115, 2, 2, 'primary')
+    _block(p, 0, 0, 0, .115, 2, 2, 'primary', cap_start=False)
     if kind == 'gutter':
         # A shallow stone channel drains along Z to a grate.
-        _setts(p, -1, -.18, -1, 1, 3, 5)
-        _setts(p, .18, 1, -1, 1, 3, 5)
+        _setts(p, -1, -.18, -1, 1, 2, 4)
+        _setts(p, .18, 1, -1, 1, 2, 4)
         for x in (-.16, .16):
-            _block(p, x, 0, .115, .135, .05, 2, 'secondary')
-        _block(p, 0, 0, .10, .118, .30, 2, 'secondary', ao=-.08)
-        _block(p, 0, .30, .118, .124, .28, .36, 'metal')
+            _block(p, x, 0, .115, .135, .05, 2, 'secondary', cap_start=False)
+        _block(p, 0, 0, .10, .118, .30, 2, 'secondary', ao=-.08, cap_start=False)
+        _block(p, 0, .30, .118, .124, .28, .36, 'metal', cap_start=False)
         for z in (.18, .26, .34, .42):
-            _block(p, 0, z, .124, .128, .26, .03, 'eye')
+            _block(p, 0, z, .124, .128, .26, .03, 'eye', cap_start=False)
     elif kind == 'flags':
         # Large flags with grass in the open joints.
         flags = [(-1, -.28, -1, -.22), (-.28, .46, -1, -.40), (.46, 1, -1, .10), (-.28, .46, -.40, .30),
                  (-1, -.28, -.22, .52), (-1, -.40, .52, 1), (-.40, .30, .30, 1), (.30, 1, .10, .62),
                  (.30, 1, .62, 1)]
-        _block(p, 0, 0, .115, .12, 2, 2, 'hair', ao=-.06)
+        _block(p, 0, 0, .115, .12, 2, 2, 'hair', ao=-.06, cap_start=False)
         for k, (a, b, c, d) in enumerate(flags):
             _block(p, (a + b) / 2, (c + d) / 2, .115, .14, b - a - .05, d - c - .05, 'skin',
-                   ao=.05 * (k % 3 - 1))
+                   cap_start=False, ao=.05 * (k % 3 - 1))
     elif kind == 'worn':
         # Lost setts leave a trodden patch and a puddle.
-        _setts(p, -1, 1, -1, -.10, 5, 2)
-        _setts(p, -1, -.10, -.10, 1, 2, 3)
-        _setts(p, .65, 1, -.10, 1, 1, 3)
-        _block(p, .275, .45, .115, .125, .75, 1.10, 'primary', ao=.08)
+        _setts(p, -1, 1, -1, -.10, 4, 2)
+        _setts(p, -1, -.10, -.10, 1, 2, 2)
+        _setts(p, .65, 1, -.10, 1, 1, 2)
+        _block(p, .275, .45, .115, .125, .75, 1.10, 'primary', ao=.08, cap_start=False)
         _wedge(p, [(.05, .126, .25), (.42, .126, .10), (.56, .126, .55), (.20, .126, .78)], 'eye', bottom=.12)
         for x, z in ((-.05, .05), (.60, -.02)):
-            p.lathe([(.05, .115), (.08, .16)], 4, 'hair', center=(x, 0, z), cap_start=True, tip_end=V(x, .22, z))
+            p.lathe([(.05, .115), (.08, .16)], 4, 'hair', center=(x, 0, z), cap_start=False, tip_end=V(x, .22, z))
     elif kind == 'kerb':
         # Setts toward -Z meet a grass verge behind a kerb.
-        _setts(p, -1, 1, -1, -.10, 5, 3)
-        _block(p, 0, -.02, .115, .15, 2, .16, 'skin', ao=.06)
+        _setts(p, -1, 1, -1, -.10, 4, 2)
+        _block(p, 0, -.02, .115, .15, 2, .16, 'skin', ao=.06, cap_start=False)
         for x in (-.66, 0, .66):
-            _block(p, x, -.02, .149, .151, .02, .16, 'primary')
-        _block(p, 0, .53, .115, .135, 2, .94, 'primary', ao=.06)
-        _block(p, 0, .80, .135, .14, 2, .40, 'hair')
+            _block(p, x, -.02, .149, .151, .02, .16, 'primary', cap_start=False)
+        _block(p, 0, .53, .115, .135, 2, .94, 'primary', ao=.06, cap_start=False)
+        _block(p, 0, .80, .135, .14, 2, .40, 'hair', cap_start=False)
         for x in (-.70, .10, .78):
-            p.lathe([(.06, .13), (.10, .18)], 4, 'hair', center=(x, 0, .78), cap_start=True, tip_end=V(x, .27, .78))
+            p.lathe([(.06, .13), (.10, .18)], 4, 'hair', center=(x, 0, .78), cap_start=False, tip_end=V(x, .27, .78))
         p.lathe([(.11, .115), (.10, .62), (.12, .70)], 6, 'skin', center=(.86, 0, .04),
-                cap_start=True, cap_end=True)
+                cap_start=False, cap_end=True)
 
 
 # ---- keep --------------------------------------------------------------------
@@ -1015,6 +1023,8 @@ def _keep(p, kind):
         r = [V(-2.0, rise + t, 0), V(2.0, rise + t, 0)]
         for outline in ([e[0], e[1], r[1], r[0]], [e[2], e[3], r[0], r[1]], [e[3], e[0], r[0]], [e[1], e[2], r[1]]):
             _slab(p, outline, t, 'eye', ao=-.02)
+            # A lime-plastered ceiling lines the underside of each slope above the trusses.
+            p.face([p.vert(v - V(0, t + .012, 0)) for v in outline], 'skin', ao=.10, toward=V(0, -1, 0))
         _courses(p, e[0], e[1], r[0], r[1], count=3)
         _courses(p, e[3], e[2], r[0], r[1], count=3)
         p.prism((-2.02, rise + t + .02, 0), (2.02, rise + t + .02, 0), .10, .10, 4, 'primary', up=Y)

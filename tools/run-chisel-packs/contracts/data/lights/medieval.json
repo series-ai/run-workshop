@@ -59,12 +59,6 @@
         { "kind": "glow", "offset": [1.57, 2.06, 0], "color": "#f08a3c", "radius": 0.45, "intensity": 0.6 }
       ]
     },
-    "prop_medieval_env_house_loft_walls": {
-      "emissive": { "region": "accent", "strength": 1 },
-      "halos": [
-        { "kind": "glow", "offset": [-0.4, 1.92, 1.67], "color": "#f08a3c", "radius": 0.4, "intensity": 0.6 }
-      ]
-    },
     "prop_medieval_env_dresser": {
       "halos": [
         { "kind": "glow", "offset": [0.69, 1.62, 0.04], "color": "#f08a3c", "radius": 0.4, "intensity": 0.6 }
@@ -86,6 +80,117 @@
       "halos": [
         { "kind": "glow", "offset": [-1.32, 1.78, -0.1], "color": "#ffcf7a", "radius": 0.45, "intensity": 0.45 },
         { "kind": "glow", "offset": [1.32, 1.78, -0.1], "color": "#ffcf7a", "radius": 0.45, "intensity": 0.45 }
+      ]
+    },
+    "prop_medieval_env_grand_chandelier": {
+      "emissive": { "region": "accent", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.34, 0], "color": "#f2b04a", "radius": 1.1, "intensity": 0.55 },
+        { "kind": "glow", "offset": [0, 0.3, 0], "color": "#ffd9a0", "radius": 0.5, "intensity": 0.5 }
+      ]
+    },
+    "prop_medieval_env_grand_bookcase": {
+      "halos": [
+        { "kind": "glow", "offset": [0.69, 2.4, 0.05], "color": "#f2b04a", "radius": 0.35, "intensity": 0.5 }
+      ]
+    },
+    "prop_medieval_env_keep_roof": {
+      "emissive": { "region": "skin", "strength": 0.35 },
+      "halos": []
+    },
+    "prop_medieval_env_village_jetty_dress": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "glow", "offset": [-1.01, 1.87, -0.03], "color": "#ffc46a", "radius": 0.55, "intensity": 0.35 },
+        { "kind": "glow", "offset": [1.01, 1.87, -0.03], "color": "#ffc46a", "radius": 0.55, "intensity": 0.35 }
+      ]
+    },
+    "prop_medieval_env_village_oriel_dress": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.98, -0.25], "color": "#ffc46a", "radius": 0.7, "intensity": 0.35 },
+        { "kind": "glow", "offset": [-1.25, 1.0, 0.15], "color": "#ffc46a", "radius": 0.4, "intensity": 0.3 },
+        { "kind": "glow", "offset": [1.25, 1.0, 0.15], "color": "#ffc46a", "radius": 0.4, "intensity": 0.3 }
+      ]
+    },
+    "prop_medieval_env_village_front_dress": {
+      "emissive": { "region": "eye", "strength": 0.8 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.75, 1.19, -0.16], "color": "#f2b04a", "radius": 0.42, "intensity": 0.6 },
+        { "kind": "glow", "offset": [-1.21, 0.68, 0.15], "color": "#ffc46a", "radius": 0.45, "intensity": 0.3 },
+        { "kind": "glow", "offset": [1.21, 0.68, 0.15], "color": "#ffc46a", "radius": 0.45, "intensity": 0.3 }
+      ]
+    },
+    "prop_medieval_env_village_lamp_post": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 2.24, -0.34], "color": "#f2b04a", "radius": 0.5, "intensity": 0.7 },
+        { "kind": "floor", "offset": [0, 0.02, -0.34], "color": "#f2b04a", "radius": 1.6, "intensity": 0.35 }
+      ]
+    },
+    "prop_medieval_env_village_wall_lantern": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.16, -0.15], "color": "#f2b04a", "radius": 0.45, "intensity": 0.65 }
+      ]
+    },
+    "prop_medieval_env_village_sconce": {
+      "emissive": { "region": "eye", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.38, -0.04], "color": "#f08a3c", "radius": 0.35, "intensity": 0.6 }
+      ]
+    },
+    "prop_medieval_env_craft_potter_kiln": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.02, 0.3, -0.78], "color": "#e8873a", "radius": 0.55, "intensity": 0.6 },
+        { "kind": "floor", "offset": [-0.02, 0.02, -1.2], "color": "#e8873a", "radius": 1.3, "intensity": 0.4 }
+      ]
+    },
+    "prop_medieval_env_craft_altar": {
+      "emissive": { "region": "eye", "strength": 1.0 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.66, 1.6, 0.35], "color": "#f4b25a", "radius": 0.32, "intensity": 0.6 },
+        { "kind": "glow", "offset": [0.66, 1.6, 0.35], "color": "#f4b25a", "radius": 0.32, "intensity": 0.6 },
+        { "kind": "wall", "offset": [0, 1.5, 0.8], "color": "#f4b25a", "radius": 1.3, "intensity": 0.35 },
+        { "kind": "floor", "offset": [0, 0.06, -0.55], "color": "#f4b25a", "radius": 1.4, "intensity": 0.3 }
+      ]
+    },
+    "prop_medieval_env_craft_candle_stand": {
+      "emissive": { "region": "eye", "strength": 1.0 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.02, 1.62, 0.04], "color": "#f4b25a", "radius": 0.34, "intensity": 0.6 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#f4b25a", "radius": 1.1, "intensity": 0.35 }
+      ]
+    },
+    "prop_medieval_env_craft_smithy_anvil": {
+      "emissive": { "region": "eye", "strength": 1.0 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.15, 0.9, -0.03], "color": "#e8873a", "radius": 0.3, "intensity": 0.5 }
+      ]
+    },
+    "prop_medieval_env_craft_hall_trophies": {
+      "emissive": { "region": "eye", "strength": 1.0 },
+      "halos": [
+        { "kind": "glow", "offset": [-1.45, 0.62, -0.04], "color": "#f4b25a", "radius": 0.26, "intensity": 0.6 },
+        { "kind": "glow", "offset": [1.45, 0.62, -0.04], "color": "#f4b25a", "radius": 0.26, "intensity": 0.6 },
+        { "kind": "wall", "offset": [-1.45, 0.6, 0.12], "color": "#f4b25a", "radius": 0.8, "intensity": 0.3 },
+        { "kind": "wall", "offset": [1.45, 0.6, 0.12], "color": "#f4b25a", "radius": 0.8, "intensity": 0.3 }
+      ]
+    },
+    "prop_medieval_env_craft_feast_setting": {
+      "emissive": { "region": "eye", "strength": 1.0 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.3, 0.3, 0], "color": "#f4b25a", "radius": 0.25, "intensity": 0.55 },
+        { "kind": "glow", "offset": [0.3, 0.3, 0], "color": "#f4b25a", "radius": 0.25, "intensity": 0.55 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#f4b25a", "radius": 1.2, "intensity": 0.3 }
+      ]
+    },
+    "prop_medieval_env_craft_scribe_desk": {
+      "emissive": { "region": "eye", "strength": 1.0 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.87, 1.25, 0.47], "color": "#f4b25a", "radius": 0.25, "intensity": 0.55 },
+        { "kind": "floor", "offset": [-0.6, 0.02, 0.1], "color": "#f4b25a", "radius": 1.0, "intensity": 0.3 }
       ]
     }
   }

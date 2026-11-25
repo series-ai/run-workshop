@@ -42,6 +42,7 @@ import polykit as pk
 from build_props import make_contract, sample_prop_clip
 from polykit import V, X, Y, Z
 from props_environment_medieval import _beam, _block, _family, _wedge
+import props_environment_medieval_craft as craft
 from props_environment_medieval_finish import _section
 from props_environment_medieval_keep import _courses, _setts, _slab, _turned
 
@@ -70,7 +71,8 @@ def _square(t):
 
 
 def _tuft(p, x, z, height, region='hair', base=SURF, ao=.06):
-    p.lathe([(.07, base - .01)], 3, region, center=(x, 0, z), phase=x * 3, tip_end=V(x, base + height, z), ao=ao)
+    craft.blade_tuft(p, x, z, height * 1.15, base, seed=x * 13 + z * 7, blades=3,
+                     regions=(region, 'hair'))
 
 
 def _pebble(p, x, z, size, turn, region='skin', base=SURF, ao=.04):
@@ -79,8 +81,11 @@ def _pebble(p, x, z, size, turn, region='skin', base=SURF, ao=.04):
 
 
 def _flower(p, x, z, region, base=SURF):
-    p.lathe([(.05, base - .005), (.07, base + .10)], 4, region, center=(x, 0, z), cap_start=False, cap_end=True,
-            ao=.12)
+    # Two heads on short stems. The stems are two-sided slivers: one face each.
+    for k, (dx, dz, h) in enumerate(((0, 0, .15), (.07, .05, .10))):
+        craft.quad(p, [(x + dx - .008, base, z + dz), (x + dx + .008, base, z + dz), (x + dx * 1.2, base + h, z + dz * 1.2)],
+                   'hair', (0, 0, -1))
+        craft.flower_head(p, x + dx * 1.2, base + h, z + dz * 1.2, .05 - .008 * k, region)
 
 
 def _hole(p, centre, radii, region='primary'):
@@ -114,11 +119,9 @@ def _meadow(p, kind):
         _block(p, 0, 0, 0, SURF, 2, 2, 'hair', cap_start=False)
         for x, z, w, d, ao in ((-.42, .30, .90, .70, .10), (.48, -.40, .70, .80, .06)):
             p.plate(V(x, SURF, z), Y, Z, w, d, .012, 'hair', shrink=.70, ao=ao)
-        for x, z, h in ((-.70, -.55, .32), (-.55, -.68, .26), (.70, .62, .30), (.58, .74, .22), (.05, .80, .24),
-                        (-.82, .35, .22), (.82, -.10, .28)):
+        for x, z, h in ((-.70, -.55, .32), (.70, .62, .30), (.05, .80, .24), (-.82, .35, .22), (.82, -.10, .28)):
             _tuft(p, x, z, h)
-        for x, z, region in ((-.30, -.20, 'accent'), (.20, .35, 'metal'), (.60, .15, 'accent'),
-                             (-.65, .65, 'metal')):
+        for x, z, region in ((-.30, -.20, 'accent'), (.20, .35, 'metal'), (.60, .15, 'accent')):
             _flower(p, x, z, region)
     else:
         # A field stone and its scattered pieces sit in the sward.
@@ -146,25 +149,38 @@ def _wobble(z, a, b, phase=0.0):
 
 
 def _path(p, kind):
-    _block(p, 0, 0, 0, DIRT, 2, 2, 'primary', ao=-.06, cap_start=False)
+    _block(p, 0, 0, 0, DIRT - .025, 2, 2, 'primary', ao=-.06, cap_start=False)
     if kind == 'edge':
         # The dirt runs along the +X edge. A second tile completes it.
         left = [1 - PATH_HALF - _wobble(z, .10, .06, .8) for z in ROWS]
         _surface(p, [[(-1, SURF, z) for z in ROWS], [(x, SURF, z) for x, z in zip(left, ROWS)],
-                     [(x + .06, DIRT, z) for x, z in zip(left, ROWS)], [(1, DIRT, z) for z in ROWS]],
-                 ['hair', 'hair', 'primary'], [0, -.16, .02])
+                     [(x + .06, DIRT, z) for x, z in zip(left, ROWS)],
+                     [(x + .24, DIRT - .022, z) for x, z in zip(left, ROWS)],
+                     [(x + .42, DIRT - .022, z) for x, z in zip(left, ROWS)],
+                     [(1, DIRT + .012, z) for z in ROWS]],
+                 ['hair', 'hair', 'primary', 'secondary', 'primary'], [0, -.16, .02, -.12, .05])
     else:
+        # Sculpted wagon wheel ruts flanking a raised gravel/grassy centre crown.
         left = [-PATH_HALF - _wobble(z, .12, .05, .3) for z in ROWS]
         right = [PATH_HALF + _wobble(z, -.10, .07, 1.9) for z in ROWS]
-        _surface(p, [[(-1, SURF, z) for z in ROWS], [(x, SURF, z) for x, z in zip(left, ROWS)],
-                     [(x + .06, DIRT, z) for x, z in zip(left, ROWS)], [(x - .06, DIRT, z) for x, z in zip(right, ROWS)],
-                     [(x, SURF, z) for x, z in zip(right, ROWS)], [(1, SURF, z) for z in ROWS]],
-                 ['hair', 'hair', 'primary', 'hair', 'hair'], [0, -.16, .02, -.16, 0])
-        # Two wheel ruts follow the path.
-        for x in (-.30, .30):
-            _block(p, x + .04 * sin(x * 9), 0, DIRT - .004, DIRT + .002, .16, 1.90, 'secondary', ao=-.04)
-        # Routes can turn off a straight path anywhere, so its loose stones lie in the wheel ruts.
-        for x, z, s, t in ((-.30, -.50, .07, .6), (.30, .62, .06, 1.4)):
+        wob = [_wobble(z, .035, .015, 1.1) for z in ROWS]
+        cols = [
+            [(-1, SURF, z) for z in ROWS],
+            [(x, SURF, z) for x, z in zip(left, ROWS)],
+            [(x + .08, DIRT + .004, z) for x, z in zip(left, ROWS)],
+            [(-.44 + w, DIRT - .022, z) for w, z in zip(wob, ROWS)],
+            [(-.20 + w, DIRT - .022, z) for w, z in zip(wob, ROWS)],
+            [(0.0 + w, DIRT + .016, z) for w, z in zip(wob, ROWS)],
+            [(.20 + w, DIRT - .022, z) for w, z in zip(wob, ROWS)],
+            [(.44 + w, DIRT - .022, z) for w, z in zip(wob, ROWS)],
+            [(x - .08, DIRT + .004, z) for x, z in zip(right, ROWS)],
+            [(x, SURF, z) for x, z in zip(right, ROWS)],
+            [(1, SURF, z) for z in ROWS],
+        ]
+        _surface(p, cols,
+                 ['hair', 'hair', 'primary', 'secondary', 'primary', 'primary', 'secondary', 'primary', 'hair', 'hair'],
+                 [0, -.16, .02, -.14, .06, .06, -.14, .02, -.16, 0])
+        for x, z, s, t in ((-.32, -.52, .08, .6), (.32, .58, .07, 1.4), (.02, .05, .08, 2.2), (-.54, .38, .07, .9)):
             _pebble(p, x, z, s, t, base=DIRT)
 
 
@@ -608,13 +624,13 @@ def _crops(p, kind):
         x = -.75 + k * .50
         _block(p, x, 0, .10, SURF, .38, 1.96, 'primary', bevel=.012, ao=.03 * (k % 2))
     if kind == 'wheat':
+        # Each ridge carries staggered bundles of stalks with ragged ears at different heights.
         for k in range(4):
             x = -.75 + k * .50
-            # Each row of standing wheat has a ragged ridge of ears over green stalks.
-            for j, (z, h) in enumerate(((-.66, .58), (-.02, .66), (.62, .54))):
-                _block(p, x + .02 * (j - 1), z, SURF, SURF + .22, .34, .62, 'hair', ao=-.08, cap_start=False)
-                _block(p, x + .02 * (j - 1), z, SURF + .22, SURF + h, .34, .62, 'accent', taper=(.30, .86),
-                       ao=.05 * ((k + j) % 3 - 1), cap_start=False)
+            for j in range(5):
+                z = -.78 + j * .39 + (.10 if k % 2 else -.04)
+                h = .62 + craft.jit(k * 5 + j, .10)
+                craft.sheaf(p, x + craft.jit(k * 7 + j, .07), z, SURF - .02, h, k * 5 + j + 1, spread=.15)
     else:
         for k in range(4):
             x = -.75 + k * .50
@@ -756,8 +772,8 @@ def _stair_tower(p):
             _block(p, 0, (STAIR_IN + 2.22) / 2 - .02, PARAPET, PARAPET + .50, .78, 2.22 - STAIR_IN - .06, 'skin',
                    ao=.06, cap_end=False)
             # A weathered coping and a loop dress each merlon.
-            _block(p, 0, (STAIR_IN + 2.22) / 2 - .02, PARAPET + .50, PARAPET + .58, .86, 2.22 - STAIR_IN + .04,
-                   'primary', ao=.08, cap_start=False)
+            _block(p, 0, (STAIR_IN + 2.22) / 2 - .02, PARAPET + .50, PARAPET + .70, .88, 2.22 - STAIR_IN + .06,
+                   'primary', ao=.08, cap_start=False, taper=(.92, .22))
             _block(p, 0, 2.22 * cos(pi / n) - .02, PARAPET + .10, PARAPET + .42, .08, .05, 'eye', ao=.14)
     # Three loops light the stair.
     face = STAIR_OUT * cos(pi / n)

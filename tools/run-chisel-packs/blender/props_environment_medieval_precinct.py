@@ -54,9 +54,16 @@ def _market(p, form, upper):
                 _block(p, 0, 0.09, 1.99, 2.14, width, 0.21, "secondary")
                 for x in (-width * 0.41, width * 0.41):
                     _block(p, x, 0.07, 0.16, 2.02, 0.13, 0.20, "secondary")
-                _block(p, 0, -0.025, 0.76, 1.69, width * 0.42, 0.08, "hair")
+                # A recessed leaded window: dark reveal, glass set back, a mullion and transom, shutters.
+                ww = width * 0.42
+                _block(p, 0, -0.012, 0.80, 1.69, ww + 0.10, 0.03, "secondary", cap_start=False)
+                _block(p, 0, 0.03, 0.85, 1.64, ww, 0.04, "hair", ao=0.10)
                 _block(p, 0, -0.075, 0.75, 0.85, width * 0.54, 0.16, "primary")
-                _block(p, 0, -0.069, 0.85, 1.69, 0.075, 0.06, "metal")
+                _block(p, 0, -0.03, 0.85, 1.64, 0.06, 0.07, "metal")
+                _block(p, 0, -0.03, 1.30, 1.36, ww, 0.07, "metal")
+                for sign in (-1, 1):
+                    _block(p, sign * (ww / 2 + 0.17), -0.05, 0.86, 1.66, 0.30, 0.04, "accent", ao=-0.04)
+                    _block(p, sign * (ww / 2 + 0.17), -0.075, 1.20, 1.26, 0.26, 0.012, "secondary")
                 for sign in (-1, 1):
                     _beam(p, (sign * 0.12, 0.21, 0.015), (sign * width * 0.39, 0.71, 0.015), 0.073)
             else:

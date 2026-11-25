@@ -13,6 +13,12 @@ from props_environment_medieval_castle import ANIMATED_PROPS as CASTLE_ANIMATED
 from props_environment_medieval_castle import ENVIRONMENT_PROPS as CASTLE_PROPS
 from props_environment_medieval_country import ANIMATED_PROPS as COUNTRY_ANIMATED
 from props_environment_medieval_country import ENVIRONMENT_PROPS as COUNTRY_PROPS
+from props_environment_medieval_grand import ANIMATED_PROPS as GRAND_ANIMATED
+from props_environment_medieval_grand import ENVIRONMENT_PROPS as GRAND_PROPS
+from props_environment_medieval_village import ENVIRONMENT_PROPS as VILLAGE_PROPS
+from props_environment_medieval_craft import ENVIRONMENT_PROPS as CRAFT_PROPS
+from props_environment_medieval_roofs import ENVIRONMENT_PROPS as ROOF_PROPS
+from props_environment_medieval_roofs import repaint_all
 from props_kit_medieval import KIT_PROPS
 from props_medieval_quay import QUAY_PROPS, prop_castle_keep_tower, prop_thatched_cottage
 import polykit as pk
@@ -92,6 +98,9 @@ def prop_dungeon_window_wall(part):
     part.box(V(0, 0.45, 0), (0.74, 0.90, 0.44), 'skin')
     part.box(V(0, 1.96, 0), (0.74, 0.50, 0.44), 'skin')
     part.box(V(0, 1.30, 0), (0.68, 0.82, 0.22), 'eye', ao=0.14)
+    # Leaded glazing bars read on both faces of the pale glass.
+    part.box(V(0, 1.30, 0), (0.045, 0.82, 0.25), 'secondary', cap_start=False, cap_end=False)
+    part.box(V(0, 1.42, 0), (0.68, 0.045, 0.25), 'secondary', cap_start=False, cap_end=False)
     for sx in (-0.64, 0.0, 0.64):
         part.box(V(sx, 2.34, 0), (0.42, 0.26, 0.46), 'skin', bevel=0.01)
 
@@ -146,8 +155,11 @@ def prop_market_stall(part):
         for k in range(5):
             cx = -0.76 + k * 0.38
             part.box(V(cx, 0, 0), (0.37, 0.08, 1.24), 'accent' if k % 2 == 0 else 'skin', ao=0.06)
-    for x in (-0.48, 0.0, 0.48):
-        part.box(V(x, 0.94, 0.22), (0.36, 0.20, 0.36), 'hair' if x == 0 else 'accent', ao=0.06)
+    # Baskets of apples, cabbages and loaves stand on the counter.
+    import props_environment_medieval_craft as craft
+    craft.basket(part, -0.48, 0.22, 0.84, 0.16, [('accent', 0.045)] * 6, 1, region='secondary')
+    craft.basket(part, 0.0, 0.18, 0.84, 0.18, [('hair', 0.065)] * 4, 7, region='secondary')
+    craft.basket(part, 0.48, 0.24, 0.84, 0.15, [('skin', 0.055)] * 4, 13, region='secondary')
 
 
 # ---- Vehicles & Siege -------------------------------------------------------
@@ -415,6 +427,10 @@ MEDIEVAL_LEVEL_STATIC = [
     *KEEP_INTERIOR_PROPS,
     *CASTLE_PROPS,
     *COUNTRY_PROPS,
+    *GRAND_PROPS,
+    *VILLAGE_PROPS,
+    *CRAFT_PROPS,
+    *ROOF_PROPS,
     (prop_grass_tile, 'Meadow Grass Tile'),
     (prop_dirt_path_tile, 'Village Dirt Path Tile'),
     (prop_cobble_road_tile, 'Cobblestone Street Tile'),
@@ -447,4 +463,9 @@ MEDIEVAL_LEVEL_ANIMATED = [
     (prop_windmill, _windmill_clips, 'Timber Grain Windmill'),
     *CASTLE_ANIMATED,
     *COUNTRY_ANIMATED,
+    *GRAND_ANIMATED,
 ]
+
+# Roofs painted with the glossy `eye` region move their slopes to a matte region.
+MEDIEVAL_LEVEL_STATIC = repaint_all(MEDIEVAL_LEVEL_STATIC)
+MEDIEVAL_LEVEL_ANIMATED = repaint_all(MEDIEVAL_LEVEL_ANIMATED)
