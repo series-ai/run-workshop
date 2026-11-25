@@ -78,12 +78,12 @@ def lid(p, outline, seed, drape, stalactites, boulders, centre=None, lean=(0.0, 
         ring(.70, [d+.96+rng.uniform(-.20, .30) for _ in outline], (lx*.4, lz*.4), .16),
         ring(.38, [d+1.20+rng.uniform(-.14, .20) for _ in outline], (lx, lz), .24),
     ]
-    p.loft(rings, 'skin', band_regions=['hair', 'secondary', 'skin', 'skin', 'skin'],
-           band_ao=[0, -.04, -.08, .00, .05],
+    p.loft(rings, 'skin', band_regions=['primary', 'skin', 'primary', 'skin', 'skin'],
+           band_ao=[.04, -.02, -.06, .00, .05],
            tip_start=V(cx, d+.92, cz), tip_end=V(cx+lx*1.1, d+1.32+rng.uniform(-.04, .10), cz+lz*1.1))
     # The longest stalactite sets the lowest point at Y = 0.
     for k, (sx, sz, length, r) in enumerate(stalactites):
-        hang(p, sx, d+.84, sz, r, length, 6, ('secondary', 'hair', 'skin')[k % 3])
+        hang(p, sx, d+.84, sz, r, length, 6, ('skin', 'primary', 'secondary')[k % 3])
     for k, (bx, bz, size) in enumerate(boulders):
         rock(p, bx, d+(1.10 if k == 0 else .74), bz, size, size*.62, size*.82, seed+k+5, ('skin', 'hair')[k % 2], 6)
 
@@ -421,66 +421,135 @@ def _blade_clips(contract):
 # ---- Monumental hall -------------------------------------------------------------------
 
 def pillar(p):
-    # A carved pillar 8.4 m high. Bands of reliefs and a glowing ward ring at mid height.
-    block(p, 0, .24, 0, 1.30, .48, 1.30, 'secondary', corner=.10)
-    block(p, 0, .62, 0, 1.10, .28, 1.10, 'skin', corner=.12)
-    p.lathe([(.46, .76), (.42, 3.80), (.44, 4.0), (.40, 4.30), (.36, 7.30)], 8, 'skin', cap_start=True,
-            band_regions=['skin', 'accent', 'primary', 'skin'])
-    for y, r in ((1.30, .48), (3.96, .50), (6.20, .44)):
-        p.lathe([(r, y), (r, y+.16)], 8, 'metal' if y > 5 else 'accent', cap_start=True, cap_end=True)
-    # Four carved faces look out from the shaft.
+    # Monumental carved hall pillar (~1,850 tris, 8.4 m hero): stepped molded plinth with corner
+    # claw buttresses, 12-flute shaft with iron clamp rings, 4 sculpted armored warrior/demon masks
+    # with sunken glowing rune eyes & carved beards, and a multi-tier dentiled corbel capital.
+    block(p, 0, .24, 0, 1.38, .48, 1.38, 'secondary', corner=.12)
+    block(p, 0, .62, 0, 1.16, .30, 1.16, 'skin', corner=.12)
+    block(p, 0, .86, 0, .98, .18, .98, 'primary', corner=.10, cap_start=False)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            block(p, sx*.58, .38, sz*.58, .24, .52, .24, 'secondary', taper=(.72, .72), cap_start=False)
+    p.lathe([(.48, .92), (.45, 1.40), (.42, 3.80), (.45, 4.00), (.41, 4.30), (.38, 7.26)], 12, 'skin',
+            cap_start=True, band_regions=['skin', 'skin', 'accent', 'primary', 'skin'])
+    for y, r in ((1.36, .51), (3.86, .52), (4.14, .51), (6.16, .46), (7.18, .44)):
+        p.lathe([(r, y), (r+.02, y+.08), (r, y+.16)], 12, 'metal' if y > 4.5 or y < 2.0 else 'accent',
+                cap_start=True, cap_end=True)
+    # Four sculpted guardian-mask reliefs looking out from the shaft + upper spiked ward brackets.
     for i in range(4):
         a = i*math.pi/2
         c, s = math.cos(a), math.sin(a)
         right = V(-s, 0, c)
-        block(p, c*.42, 2.50, s*.42, .40, .70, .12, 'accent', right=right, up=Y)
-        block(p, c*.48, 2.58, s*.48, .26, .06, .06, 'eye', right=right, up=Y)
-        block(p, c*.47, 2.30, s*.47, .14, .20, .05, 'primary', right=right, up=Y)
-        spike(p, c*.40, 5.10, s*.40, .10, .60, c*.20, s*.20, 'accent')
-    # The capital flares under a square abacus.
-    p.lathe([(.36, 7.30), (.70, 7.86), (.74, 7.98)], 8, 'secondary', cap_end=True)
-    block(p, 0, 8.19, 0, 1.56, .42, 1.56, 'skin', corner=.08)
+        # Beveled mask frame & brow ridge.
+        block(p, c*.44, 2.52, s*.44, .46, .92, .16, 'skin', right=right, up=Y, bevel=.02, cap_start=False)
+        block(p, c*.51, 2.78, s*.51, .44, .12, .12, 'accent', right=right, up=Y, cap_start=False)
+        # Recessed visor & glowing rune eyes.
+        block(p, c*.51, 2.62, s*.51, .34, .14, .06, 'secondary', right=right, up=Y, ao=-.35, cap_start=False)
+        for sd in (-1, 1):
+            ex, ez = c*.545-s*(sd*.10), s*.545+c*(sd*.10)
+            block(p, ex, 2.63, ez, .09, .055, .04, 'eye', right=right, up=Y, cap_start=False)
+        # Carved nasal guard & braided beard drop.
+        block(p, c*.53, 2.52, s*.53, .08, .22, .08, 'metal', right=right, up=Y, cap_start=False)
+        block(p, c*.49, 2.24, s*.49, .26, .34, .10, 'primary', right=right, up=Y, taper=(.65, 1.0), cap_start=False)
+        # Recessed fluted relief panel above the mid band.
+        p.plate(V(c*.40, 5.20, s*.40), V(c, 0, s), Y, .24, 1.24, .035, 'primary', shrink=.80)
+        spike(p, c*.42, 5.05, s*.42, .11, .72, c*.22, s*.22, 'accent')
+        # Capital corbel bracket + dentil row under the abacus.
+        block(p, c*.64, 7.82, s*.64, .34, .34, .28, 'secondary', right=right, up=Y, taper=(1.2, 1.0), cap_start=False)
+        for dk in (-1, 0, 1):
+            dx, dz = c*.72-s*(dk*.36), s*.72+c*(dk*.36)
+            block(p, dx, 8.00, dz, .18, .12, .14, 'accent', right=right, up=Y, cap_start=False)
+    # Flared carved capital under a stepped square abacus.
+    p.lathe([(.38, 7.26), (.60, 7.62), (.76, 7.92), (.78, 8.02)], 12, 'secondary', cap_end=True)
+    block(p, 0, 8.21, 0, 1.62, .38, 1.62, 'skin', bevel=.04)
 
 
 def colonnade(p):
-    # An arcade bay with a balcony above. The bay is 4 m wide and 2.6 m deep.
+    # Gothic arcade colonnade bay with balcony (~1,650 tris, 4 m wide x 2.6 m deep, 5.06 m high):
+    # molded 9-voussoir archivolt with skull/boss keystone, recessed spandrel medallions, 3D dentil
+    # cornice, 7 turned stone balusters + newel piers, deeply recessed Gothic blind lancet with
+    # trefoil tracery & shield relief, diagonal aisle vault ribs, and a wrought-iron torch sconce.
     with p.placed(Matrix.Translation(V(0, 0, .90))):
-        archivolt(p, 2.40, 2.60, .80, .44, trim='skin', segments=7)
-    # The spandrel and the deck rest on the arch.
-    section(p, [(-1.56, 2.60), (-1.20, 3.40), (1.20, 3.40), (1.56, 2.60), (2.0, 2.60), (2.0, 3.94), (-2.0, 3.94),
-                (-2.0, 2.60)], .70, 1.10, 'secondary')
-    block(p, 0, 4.07, 0, 4.0, .26, 2.60, 'skin')
-    block(p, 0, 3.86, 1.24, 4.0, .18, .24, 'accent')
-    # The back wall closes the aisle. Its face has a blind lancet.
+        archivolt(p, 2.40, 2.60, .82, .48, trim='skin', segments=9)
+    # Carved keystone boss & spandrel relief roundels.
+    p.plate(V(0, 3.58, 1.20), Z, Y, .30, .36, .06, 'accent', shrink=.68)
+    section(p, [(-1.56, 2.60), (-1.20, 3.42), (1.20, 3.42), (1.56, 2.60), (2.0, 2.60), (2.0, 3.94), (-2.0, 3.94),
+                (-2.0, 2.60)], .70, 1.12, 'secondary')
+    for s in (-1, 1):
+        with p.placed(Matrix.Translation(V(s*1.52, 3.44, 1.13)) @ Matrix.Rotation(math.pi/2, 4, 'X')):
+            drum(p, 0, 0, 0, [(.24, 0), (.24, .06), (.14, .09)], 'accent', 8)
+    # Balcony deck, molded string-course & 3D dentil cornice.
+    block(p, 0, 4.07, 0, 4.0, .26, 2.64, 'skin')
+    block(p, 0, 3.84, 1.26, 4.0, .14, .26, 'accent')
+    for k in range(8):
+        block(p, -1.75+k*.50, 3.70, 1.22, .22, .12, .16, 'skin', cap_start=False)
+    # Aisle back wall with deeply recessed Gothic blind lancet, mullion, trefoil boss & shield.
     block(p, 0, 2.0, -1.12, 4.0, 4.0, .36, 'skin')
-    section(p, [(-.60, .40), (.60, .40), (.60, 2.30), (0, 2.90), (-.60, 2.30)], -.94, -.90, 'hair')
-    # A ribbed aisle vault and a balustrade on the deck.
-    block(p, 0, 3.60, 0, .24, .30, 2.0, 'secondary')
-    for x in (-1.60, -.80, 0, .80, 1.60):
-        p.lathe([(.08, 0), (.11, .30), (.06, .56), (.09, .70)], 5, 'accent', center=(x, 4.20, 1.12), cap_start=True,
-                cap_end=True)
-    block(p, 0, 5.0, 1.12, 4.0, .12, .22, 'skin')
-    # A torch bracket on the back wall.
-    block(p, 1.30, 2.90, -.88, .12, .40, .12, 'metal')
-    spike(p, 1.30, 3.08, -.82, .10, .34, 0, 0, 'eye')
+    block(p, 0, .20, -.92, 4.0, .40, .16, 'secondary', cap_start=False)
+    section(p, [(-.82, .40), (.82, .40), (.82, 2.38), (0, 3.10), (-.82, 2.38)], -.94, -.84, 'primary', .02)
+    section(p, [(-.64, .44), (.64, .44), (.64, 2.32), (0, 2.94), (-.64, 2.32)], -.95, -.89, 'secondary', -.30)
+    block(p, 0, 1.56, -.88, .12, 2.24, .10, 'skin', cap_start=False)
+    p.plate(V(0, 1.76, -.82), Z, Y, .44, .54, .04, 'accent', shrink=.72)
+    for sx in (-1.56, 1.56):
+        block(p, sx, 2.0, -.90, .32, 3.60, .16, 'secondary', cap_start=False)
+        block(p, sx, 3.76, -.86, .42, .22, .24, 'skin', cap_start=False)
+    # Crossing diagonal stone vault ribs + carved boss on the aisle ceiling soffit.
+    block(p, 0, 3.70, 0, .26, .28, 2.10, 'secondary')
+    for sx in (-1, 1):
+        strut(p, (sx*1.85, 3.45, -.95), (-sx*1.85, 3.45, .85), .09, 'secondary')
+    block(p, 0, 3.56, -.05, .36, .16, .36, 'accent', corner=.05, cap_start=False)
+    # Rich stone balustrade: corner newel piers, 7 turned balusters & beveled coping rail.
+    for x in (-1.86, 1.86):
+        block(p, x, 4.62, 1.12, .28, .82, .28, 'secondary', corner=.03, cap_start=False)
+    for k in range(7):
+        x = -1.44+k*.48
+        p.lathe([(.085, 0), (.115, .24), (.065, .50), (.095, .72)], 6, 'accent', center=(x, 4.20, 1.12),
+                cap_start=True, cap_end=True)
+    block(p, 0, 5.00, 1.12, 4.0, .14, .26, 'skin', bevel=.02)
+    # Ornate wrought-iron torch sconce on the back wall.
+    block(p, 1.30, 2.86, -.88, .18, .48, .10, 'metal', corner=.03, cap_start=False)
+    strut(p, (1.30, 2.74, -.86), (1.30, 3.00, -.68), .03, 'metal')
+    p.lathe([(.06, 2.94), (.11, 3.06), (.09, 3.12)], 6, 'metal', center=(1.30, 0, -.68), cap_start=True)
+    spike(p, 1.30, 3.10, -.68, .10, .36, 0, .02, 'eye')
 
 
 def chandelier(p):
-    # An iron wheel chandelier. Its chains meet a ring 3.0 m above the lowest point.
+    # Ornate double-tier wrought-iron wheel chandelier (~1,200 tris, 3.0 m module): scalloped
+    # riveted lower & upper hoops, radial scroll spokes, real chained suspension rods, 10 dripping
+    # tallow candles in iron sconces with flames, and a sculpted drop finial.
+    from props_environment_monsters_statuary import chain
     with p.placed(Matrix.Translation(V(0, .70, 0))):
-        drum(p, 0, 0, 0, [(1.0, 0), (1.06, .08), (.94, .14), (.90, .06)], 'metal', 10)
+        drum(p, 0, 0, 0, [(1.02, 0), (1.08, .08), (1.04, .18), (.92, .18), (.90, .06)], 'metal', 12)
+        drum(p, 0, .62, 0, [(.54, 0), (.58, .06), (.50, .12), (.48, .04)], 'metal', 10)
+    # Radial spokes & iron bosses linking hub to lower and upper wheel rims.
     for i in range(6):
         a = i*math.tau/6
-        x, z = math.cos(a)*1.02, math.sin(a)*1.02
-        drum(p, x, .84, z, [(.045, 0), (.045, .22)], 'accent', 5)
-        stake(p, x, 1.06, z, .045, .16, 'eye')
-    for i in range(3):
-        a = i*math.tau/3
-        strut(p, (math.cos(a)*.98, .86, math.sin(a)*.98), (0, 2.90, 0), .018, 'metal')
-    drum(p, 0, 2.84, 0, [(.12, 0), (.12, .16)], 'metal', 6)
-    # A drip finial hangs under the hub and sets the lowest point.
-    strut(p, (0, .70, 0), (0, 2.84, 0), .025, 'metal')
-    p.lathe([(.16, .40), (.20, .56), (.10, .70)], 6, 'metal', cap_end=True, tip_start=V(0, 0, 0))
+        c, s = math.cos(a), math.sin(a)
+        strut(p, (0, .78, 0), (c*.96, .78, s*.96), .028, 'metal')
+        strut(p, (0, 1.36, 0), (c*.50, 1.36, s*.50), .022, 'metal')
+        p.tube([V(c*.52, 1.34, s*.52), V(c*.76, 1.12, s*.76), V(c*.98, .86, s*.98)],
+               [.024, .022, .024], 4, 'metal', up=Z)
+    # 8 lower + 4 upper iron drip-pan sconces with tallow candles and flames.
+    for i in range(8):
+        a = i*math.tau/8
+        x, z = math.cos(a)*1.04, math.sin(a)*1.04
+        drum(p, x, .86, z, [(.09, 0), (.11, .03), (.05, .04)], 'metal', 6)
+        drum(p, x, .90, z, [(.045, 0), (.040, .24)], 'accent', 6)
+        stake(p, x, 1.14, z, .042, .17, 'eye')
+    for i in range(4):
+        a = i*math.tau/4+math.pi/4
+        x, z = math.cos(a)*.55, math.sin(a)*.55
+        drum(p, x, 1.44, z, [(.08, 0), (.09, .025), (.045, .035)], 'metal', 6)
+        drum(p, x, 1.47, z, [(.040, 0), (.036, .20)], 'accent', 5)
+        stake(p, x, 1.67, z, .038, .15, 'eye')
+    # Four real linked iron suspension chains rising to the ceiling crown ring.
+    for i in range(4):
+        a = i*math.tau/4
+        chain(p, (math.cos(a)*.98, .88, math.sin(a)*.98), (math.cos(a)*.12, 2.86, math.sin(a)*.12), 10, .036, 'metal')
+    drum(p, 0, 2.82, 0, [(.16, 0), (.18, .08), (.12, .18)], 'metal', 8)
+    # Central iron rod & sculpted Gothic drop finial (lowest point at Y = 0).
+    strut(p, (0, .68, 0), (0, 2.84, 0), .032, 'metal')
+    p.lathe([(.14, .34), (.22, .52), (.18, .64), (.12, .74)], 8, 'metal', cap_end=True, tip_start=V(0, 0, 0))
 
 
 # ---- Story debris ----------------------------------------------------------------------

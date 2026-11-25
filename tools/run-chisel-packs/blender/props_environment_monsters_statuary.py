@@ -232,113 +232,302 @@ def shackle_wall(p):
 # ---- The armoured warden -----------------------------------------------------------------
 
 def _torso_ring(y, hx, hz):
-    return [V(hx, y, -hz), V(hx, y, hz*.45), V(hx*.42, y, hz), V(-hx*.42, y, hz), V(-hx, y, hz*.45), V(-hx, y, -hz)]
+    return [
+        V(hx*.95, y, -hz*.95), V(hx, y, -hz*.15), V(hx*.96, y, hz*.48),
+        V(hx*.42, y, hz), V(0, y, hz*1.08), V(-hx*.42, y, hz),
+        V(-hx*.96, y, hz*.48), V(-hx, y, -hz*.15), V(-hx*.95, y, -hz*.95),
+    ]
 
 
-def warden(p, weapon='sword', crown=False, robe=False):
-    """An armoured figure that faces +Z with its feet on Y = 0. The helm top is 3.3 m high."""
-    if robe:
-        p.lathe([(.56, 0), (.54, .40), (.46, 1.10), (.48, 1.44)], 6, 'primary', scale_z=.80, phase=0.0,
-                band_regions=['secondary', 'primary', 'primary'], cap_start=True)
-        for s in (-1, 1):
-            block(p, s*.22, .07, .38, .24, .14, .26, 'metal', cap_start=False)
-    else:
-        for s in (-1, 1):
-            block(p, s*.25, .09, .10, .30, .18, .46, 'metal', taper=(1.0, .8), cap_start=False)
-            p.prism((s*.25, .16, 0), (s*.26, .80, 0), .17, .20, 6, 'skin', up=Z, cap_start=False, cap_end=False)
-        p.lathe([(.46, .70), (.60, 1.05), (.55, 1.44)], 6, 'primary', scale_z=.80, phase=0.0,
-                band_regions=['metal', 'primary'])
-        for s in (-1, 1):
-            p.plate(V(s*.22, .98, .45), V(0, -.25, 1), Y, .34, .44, .035, 'metal', shrink=.82)
-    p.lathe([(.56, 1.40), (.56, 1.56)], 6, 'accent', scale_z=.78, phase=0.0)
-    block(p, 0, 1.48, .44, .18, .16, .05, 'accent', cap_start=False)
-    # The torso has a raised keel down the breastplate and a carved emblem.
-    p.loft([_torso_ring(1.54, .48, .30), _torso_ring(2.00, .60, .35), _torso_ring(2.40, .68, .34),
-            _torso_ring(2.60, .38, .26)], 'skin', cap_end=True, band_regions=['skin', 'skin', 'primary'])
-    for y, w in ((1.66, .62), (1.80, .68)):
-        p.plate(V(0, y, .32), V(0, -.1, 1), Y, w*1.12, .10, .025, 'metal', shrink=.86)
-    p.plate(V(0, 2.12, .36), V(0, .12, 1), Y, .34, .34, .035, 'accent', shrink=.70)
-    p.plate(V(0, 2.12, .395), V(0, .12, 1), V(1, 1, 0), .14, .14, .02, 'primary', shrink=.6)
-    # Stepped pauldrons over the arms.
+def _warden_cloak(p, hero=False):
+    """Draped tattered stone cloak sweeping behind the shoulders down to ankle height."""
+    folds = 8 if hero else 6
+    rows = 5 if hero else 4
+    top_y, bot_y = 2.48, 0.24
+    ring_rows = []
+    for r in range(rows):
+        t = r/(rows-1)
+        y = top_y+(bot_y-top_y)*t
+        half_w = 0.64+0.20*t
+        back_z = -0.30-0.24*t
+        row = []
+        for i in range(folds+1):
+            u = -1.0+2.0*i/folds
+            # Curve around shoulders at top, billow into deep pleats below.
+            edge_curve = 0.14*(1.0-u*u)
+            pleat = (0.045 if i % 2 else -0.045)*(0.35+0.65*t)
+            row.append(V(u*half_w, y, back_z-edge_curve+pleat))
+        ring_rows.append(row)
+    p.loft(ring_rows, 'primary', closed=False, toward=-Z, two_sided=True, thickness=.028,
+           inner_ao=-.16, band_ao=[-.02, -.04, -.06, -.08][:rows-1])
+    # Stepped notched tattered hem teeth along the bottom edge.
+    last = ring_rows[-1]
+    drops = (.16, .08, .22, .06, .20, .10, .18, .09)
+    for i in range(folds):
+        a, b = last[i], last[i+1]
+        drop = drops[i % len(drops)]
+        tip = V((a.x+b.x)*.5, bot_y-drop, (a.z+b.z)*.5-.02)
+        p.face([p.vert(a), p.vert(b), p.vert(tip)], 'primary', ao=-.08, toward=_toward(p, -Z))
+        back_off = V(0, 0, .028)
+        p.face([p.vert(a+back_off), p.vert(tip+back_off), p.vert(b+back_off)], 'secondary', ao=-.18,
+               toward=_toward(p, Z))
+
+
+def _warden_wings(p):
+    """Layered sculpted helm wings (four overlapping feather blades per side) for hero guardians."""
     for s in (-1, 1):
-        c = V(s*.66, 2.40, 0)
-        p.lathe([(.34, -.02), (.36, .12), (.19, .27)], 6, 'metal', center=c, scale_z=.92, cap_start=True,
-                cap_end=True, band_regions=['accent', 'metal'])
-        p.lathe([(.40, -.18), (.40, -.04)], 6, 'metal', center=c, scale_z=.94, ao=-.04)
-        p.tube([V(s*.70, 2.34, .02), V(s*.70, 1.92, .18)], [.16, .16], 5, 'skin', up=Z)
-        p.tube([V(s*.70, 1.95, .19), V(s*.22, 1.80, .50)], [.14, .18], 6, 'metal', up=Z, cap_start=True)
-    block(p, 0, 1.80, .55, .48, .22, .24, 'metal', cap_start=False)
-    quad(p, [(-.24, 1.76, .672), (.24, 1.76, .672), (.24, 1.775, .672), (-.24, 1.775, .672)], 'secondary', -.30)
-    # The gorget and the helm with a T visor.
-    p.lathe([(.30, 2.56), (.24, 2.70)], 6, 'metal', phase=0.0)
-    p.lathe([(.22, 2.64), (.30, 2.82), (.29, 3.08)], 6, 'skin', phase=0.0, scale_z=.98, tip_end=V(0, 3.30, -.02),
-            band_regions=['metal', 'skin'])
-    p.lathe([(.315, 2.95), (.315, 3.02)], 6, 'accent', phase=0.0, scale_z=.98)
-    fz = .27
-    quad(p, [(-.13, 2.88, fz), (.13, 2.88, fz), (.13, 2.93, fz), (-.13, 2.93, fz)], 'secondary', -.45)
-    quad(p, [(-.035, 2.72, fz), (.035, 2.72, fz), (.035, 2.88, fz), (-.035, 2.88, fz)], 'secondary', -.45)
+        for k, (dy, span, h, tilt) in enumerate(((.02, .44, .18, .22), (.12, .54, .18, .34),
+                                                 (.24, .60, .17, .46), (.36, .48, .15, .58))):
+            bx, by, bz = s*(.28+k*.03), 2.94+dy, -.04-k*.02
+            ex, ey, ez = s*(.28+span), 2.94+dy+span*tilt, -.14-k*.03
+            pts = [
+                V(bx, by, bz), V(ex, ey, ez),
+                V(ex-s*.06, ey+h*.82, ez-.02), V(bx, by+h, bz),
+            ]
+            # Front and back sculpted bevel faces for crisp stone wing feathers.
+            off = V(0, 0, -.045)
+            p.face([p.vert(q) for q in (pts if s > 0 else pts[::-1])], 'accent', ao=.06, toward=_toward(p, Z))
+            p.face([p.vert(q+off) for q in (pts[::-1] if s > 0 else pts)], 'skin', ao=-.06, toward=_toward(p, -Z))
+            for a, b in zip(pts, pts[1:]+pts[:1]):
+                p.face([p.vert(a), p.vert(b), p.vert(b+off), p.vert(a+off)], 'accent', ao=.02,
+                       toward=_toward(p, V(s, .5, 0)))
+
+
+def warden(p, weapon='sword', crown=False, robe=False, detail='module'):
+    """An armoured figure that faces +Z with its feet on Y = 0. The helm top is 3.3-3.6 m high.
+    `detail='module'` builds ~1,900 tris; `detail='hero'` builds ~2,700 tris for monumental statues."""
+    hero = detail == 'hero'
+    # ---- Lower body: sabatons, fluted greaves, poleyns & layered fauld (or pleated robe) ----
+    if robe:
+        sides = 12 if hero else 8
+        # Deeply fluted ceremonial stone robe with flared base and brocade hem.
+        rings = []
+        for y, r in ((0.0, .60), (.24, .58), (.68, .52), (1.14, .48), (1.44, .50)):
+            ring = []
+            for i in range(sides):
+                a = i*math.tau/sides
+                flute = 1.0+(0.055 if i % 2 == 0 else -0.045)*(1.0-y/1.6)
+                ring.append(V(math.cos(a)*r*flute, y, math.sin(a)*r*.82*flute))
+            rings.append(ring)
+        p.loft(rings, 'primary', cap_start=True, band_regions=['secondary', 'primary', 'primary', 'primary'],
+               band_ao=[-.08, -.02, .02, .04])
+        # Raised embroidered front stole panel down the robe.
+        p.plate(V(0, .74, .45), V(0, -.06, 1), Y, .30, 1.24, .035, 'accent', shrink=.86)
+        p.plate(V(0, .74, .485), V(0, -.06, 1), Y, .14, 1.06, .02, 'secondary', shrink=.82)
+        for s in (-1, 1):
+            block(p, s*.24, .09, .38, .26, .18, .32, 'metal', taper=(.9, .78), cap_start=False)
+            block(p, s*.24, .06, .52, .22, .12, .12, 'accent', taper=(.75, .65), cap_start=False)
+    else:
+        for s in (-1, 1):
+            # Articulated sabaton boot with armored toe cap and ankle collar.
+            block(p, s*.26, .08, .12, .30, .16, .48, 'metal', taper=(.96, .80), cap_start=False)
+            block(p, s*.26, .06, .34, .24, .12, .14, 'accent', taper=(.76, .68), cap_start=False)
+            block(p, s*.26, .19, .04, .26, .08, .30, 'secondary', cap_start=False)
+            # Fluted greave + sculpted knee poleyn + thigh cuisse.
+            p.prism((s*.26, .20, .02), (s*.27, .64, .02), .175, .205, 8 if hero else 6, 'skin', up=Z,
+                    cap_start=False, cap_end=False)
+            p.plate(V(s*.26, .66, .20), V(s*.10, .05, 1), Y, .24, .24, .045, 'metal', shrink=.72)
+            p.plate(V(s*.26, .66, .245), V(s*.10, .05, 1), Y, .10, .10, .02, 'accent', shrink=.65)
+            p.prism((s*.27, .66, .0), (s*.28, 1.06, .0), .20, .22, 6, 'skin', up=Z, cap_start=False, cap_end=False)
+        # Stepped armored fauld skirt (3 overlapping hip lames).
+        p.lathe([(.50, .78), (.58, 1.00), (.56, 1.22), (.54, 1.44)], 8, 'primary', scale_z=.80, phase=0.0,
+                band_regions=['metal', 'primary', 'primary'])
+        for y, r in ((.96, .59), (1.16, .57)):
+            p.lathe([(r, y-.03), (r, y+.03)], 8, 'accent', scale_z=.80, phase=0.0)
+        # Layered hanging armored tasset plates over the thighs.
+        for s in (-1, 1):
+            for k, (ty, tw, tz) in enumerate(((1.22, .36, .46), (1.02, .34, .47), (.84, .30, .46))):
+                p.plate(V(s*.25, ty, tz), V(s*.18, -.20, 1), Y, tw, .17, .035,
+                        'metal' if k % 2 == 0 else 'skin', shrink=.84)
+            p.plate(V(s*.52, 1.08, .08), V(s, -.15, .15), Y, .34, .46, .035, 'metal', shrink=.82)
+
+    # ---- Heavy war-belt & carved heraldic buckle ----
+    p.lathe([(.57, 1.39), (.58, 1.56)], 8, 'accent', scale_z=.78, phase=0.0)
+    block(p, 0, 1.48, .44, .24, .20, .06, 'metal', bevel=.015, cap_start=False)
+    p.plate(V(0, 1.48, .475), Z, Y, .14, .12, .025, 'accent', shrink=.72)
+    for s in (-1, 1):
+        for dx, dz in ((.28, .41), (.46, .30), (.54, .08)):
+            block(p, s*dx, 1.48, dz, .08, .12, .06, 'metal', cap_start=False)
+            block(p, s*dx, 1.48, dz+.025, .04, .04, .03, 'accent', cap_start=False)
+        # Raised shin-ridge & vambrace armor plates for crisp silhouette depth.
+        p.plate(V(s*.26, .42, .19), V(s*.10, 0, 1), Y, .14, .34, .03, 'metal', shrink=.78)
+        p.plate(V(s*.52, 1.88, .34), V(s*.5, .2, .85), Y, .22, .14, .03, 'accent', shrink=.78)
+
+    # ---- Sculpted keeled cuirass with laminar abdomen & chest emblem ----
+    p.loft([_torso_ring(1.54, .48, .31), _torso_ring(1.88, .58, .36), _torso_ring(2.26, .68, .36),
+            _torso_ring(2.50, .64, .33), _torso_ring(2.62, .38, .26)], 'skin', cap_end=True,
+           band_regions=['skin', 'skin', 'skin', 'primary'], band_ao=[-.04, .02, .06, .0])
+    # Abdominal laminar armor bands + beveled pectoral plates.
+    for y, w, z0 in ((1.64, .60, .33), (1.76, .66, .35), (1.88, .70, .37)):
+        p.plate(V(0, y, z0), V(0, -.08, 1), Y, w*1.08, .09, .028, 'metal', shrink=.88)
+    for s in (-1, 1):
+        p.plate(V(s*.26, 2.22, .36), V(s*.22, .12, 1), Y, .34, .32, .038, 'metal', shrink=.82)
+        block(p, s*.36, 2.52, .16, .12, .08, .34, 'accent', cap_start=False)
+    p.plate(V(0, 2.18, .39), V(0, .10, 1), Y, .36, .38, .042, 'accent', shrink=.72)
+    p.plate(V(0, 2.18, .432), V(0, .10, 1), V(1, 1, 0), .16, .16, .022, 'primary', shrink=.62)
+
+    # ---- 3-Tier layered shoulder pauldrons, articulated arms & gauntlets ----
+    p_sides = 8 if hero else 6
+    for s in (-1, 1):
+        c = V(s*.68, 2.40, 0)
+        # Upper dome pauldron with raised accent rim & boss medallion.
+        p.lathe([(.32, .04), (.36, .14), (.24, .26), (.12, .32)], p_sides, 'metal', center=c, scale_z=.92,
+                cap_start=True, cap_end=True, band_regions=['accent', 'metal', 'metal'])
+        # Mid and lower stepped laminar shoulder plates.
+        p.lathe([(.41, -.10), (.41, .03), (.34, .06)], p_sides, 'skin', center=c, scale_z=.94,
+                band_regions=['metal', 'accent'], ao=-.02)
+        p.lathe([(.45, -.24), (.44, -.12), (.38, -.09)], p_sides, 'metal', center=c, scale_z=.94,
+                band_regions=['metal', 'accent'], ao=-.05)
+        p.plate(V(s*.98, 2.48, .02), V(s, .25, 0), Y, .18, .18, .035, 'accent', shrink=.68)
+        # Upper arm rerebrace, elbow couter wing, fluted vambrace.
+        p.tube([V(s*.72, 2.28, .02), V(s*.73, 1.92, .18)], [.165, .155], 6, 'skin', up=Z)
+        p.plate(V(s*.84, 1.92, .16), V(s, -.1, -.2), Y, .20, .20, .04, 'metal', shrink=.70)
+        p.tube([V(s*.71, 1.94, .19), V(s*.24, 1.80, .50)], [.145, .185], 6, 'metal', up=Z, cap_start=True)
+        # Gauntlet flared cuff ring.
+        p.tube([V(s*.42, 1.86, .39), V(s*.32, 1.83, .45)], [.205, .195], 6, 'accent', up=Z)
+    # Articulated twin gauntlets gripping the weapon hilt with segmented finger knuckles.
+    block(p, 0, 1.80, .56, .50, .24, .25, 'metal', bevel=.02, cap_start=False)
+    for k in range(3):
+        y = 1.72+k*.075
+        block(p, 0, y, .68, .44, .045, .04, 'accent' if k == 1 else 'metal', cap_start=False)
+    quad(p, [(-.24, 1.755, .705), (.24, 1.755, .705), (.24, 1.772, .705), (-.24, 1.772, .705)], 'secondary', -.35)
+
+    # ---- Sculpted gorget, visored helm, crest/wings/crown & multi-strand braided beard ----
+    p.lathe([(.34, 2.54), (.26, 2.70)], 8, 'metal', phase=0.0)
+    p.lathe([(.35, 2.56), (.35, 2.61)], 8, 'accent', phase=0.0)
+    h_sides = 10 if hero else 8
+    p.lathe([(.23, 2.64), (.31, 2.80), (.315, 3.04), (.25, 3.22)], h_sides, 'skin', phase=0.0, scale_z=.98,
+            tip_end=V(0, 3.36, -.02), band_regions=['metal', 'skin', 'skin'])
+    # Molded brow fillet with rune studs and angled cheek guards.
+    p.lathe([(.335, 2.95), (.335, 3.03)], h_sides, 'accent', phase=0.0, scale_z=.98)
+    for s in (-1, 1):
+        p.plate(V(s*.24, 2.78, .18), V(s*.65, -.1, .75), Y, .20, .26, .035, 'metal', shrink=.82)
+    # Recessed dark T-visor framed by raised brow/nasal guard bars.
+    fz = .305
+    quad(p, [(-.15, 2.87, fz), (.15, 2.87, fz), (.15, 2.93, fz), (-.15, 2.93, fz)], 'secondary', -.50)
+    quad(p, [(-.04, 2.70, fz), (.04, 2.70, fz), (.04, 2.87, fz), (-.04, 2.87, fz)], 'secondary', -.50)
+    block(p, 0, 2.95, fz+.015, .34, .045, .045, 'metal', cap_start=False)
+    block(p, 0, 2.83, fz+.020, .045, .20, .035, 'accent', cap_start=False)
+
     if crown:
-        p.lathe([(.32, 3.04), (.34, 3.20)], 6, 'accent', phase=0.0)
-        for k in range(5):
-            a = math.pi/2+k*math.tau/5
-            x, z = math.cos(a)*.30, math.sin(a)*.30
-            p.tube([V(x, 3.18, z), V(x*1.08, 3.36, z*1.08)], [.07, .045], 4, 'accent', up=Z,
-                   tip_end=V(x*1.15, 3.52, z*1.15))
+        # Ash King multi-tiered battle crown with 7 beveled spires & brow gem.
+        p.lathe([(.33, 3.03), (.36, 3.22)], 10, 'accent', phase=0.0)
+        p.lathe([(.37, 3.05), (.37, 3.10)], 10, 'metal', phase=0.0)
+        spires = 7 if hero else 5
+        for k in range(spires):
+            a = math.pi/2+k*math.tau/spires
+            x, z = math.cos(a)*.32, math.sin(a)*.32
+            h_sp = 3.60 if k == 0 else (3.52 if k in (1, spires-1) else 3.44)
+            p.tube([V(x, 3.18, z), V(x*1.08, h_sp-.16, z*1.08)], [.075, .048], 4, 'accent', up=Z,
+                   tip_end=V(x*1.16, h_sp, z*1.16))
+        p.plate(V(0, 3.13, .36), Z, Y, .12, .14, .03, 'eye', shrink=.55)
     else:
+        # Tall crested sagittal comb + ribbed curved horns (+ sculpted wings on hero guardians).
         with p.placed(Matrix.Rotation(math.pi/2, 4, 'Y')):
-            section(p, [(-.30, 3.02), (.26, 3.04), (.30, 3.18), (0, 3.46), (-.32, 3.30)], -.025, .025, 'accent')
+            section(p, [(-.32, 3.02), (.28, 3.04), (.34, 3.22), (.04, 3.54), (-.36, 3.36)], -.032, .032, 'accent')
+            section(p, [(-.26, 3.08), (.22, 3.10), (.24, 3.20), (.02, 3.44), (-.28, 3.30)], -.045, .045, 'metal')
         for s in (-1, 1):
-            p.tube([V(s*.26, 2.98, 0), V(s*.46, 3.10, -.02), V(s*.58, 3.36, -.06)], [.07, .055, .035], 4, 'accent',
-                   up=Z, tip_end=V(s*.54, 3.58, -.10))
-    # The braided beard falls over the gorget.
-    p.tube([V(0, 2.78, .26), V(0, 2.44, .42), V(0, 2.20, .47)], [(.20, .07), (.16, .07), (.07, .05)], 4,
-           'primary', up=Z, cap_start=True, tip_end=V(0, 2.06, .48), band_regions=['primary', 'accent'])
+            p.tube([V(s*.27, 2.98, .02), V(s*.44, 3.08, .0), V(s*.56, 3.26, -.03), V(s*.60, 3.46, -.07)],
+                   [.082, .068, .050, .030], 5, 'accent', up=Z, tip_end=V(s*.52, 3.66, -.11),
+                   band_regions=['metal', 'accent', 'accent'])
+        if hero:
+            _warden_wings(p)
+
+    # Multi-strand braided beard with hammered clasp rings.
+    p.tube([V(0, 2.76, .27), V(0, 2.52, .38), V(0, 2.28, .45), V(0, 2.06, .48)],
+           [(.17, .07), (.15, .07), (.11, .06), (.06, .04)], 5, 'primary', up=Z, cap_start=True,
+           tip_end=V(0, 1.92, .48), band_regions=['primary', 'accent', 'primary'])
+    for y, z0, w in ((2.54, .38, .18), (2.28, .45, .14)):
+        block(p, 0, y, z0+.02, w, .055, .10, 'metal', cap_start=False)
+    for s in (-1, 1):
+        p.tube([V(s*.15, 2.74, .25), V(s*.18, 2.48, .36), V(s*.14, 2.24, .42)],
+               [(.065, .05), (.055, .045), (.035, .035)], 4, 'primary', up=Z, cap_start=True,
+               tip_end=V(s*.10, 2.10, .44))
+
+    # ---- Draped tattered cloak behind the figure ----
+    _warden_cloak(p, hero=hero)
+
+    # ---- Weapon: ornate greatsword or colossal dwarven warhammer ----
     if weapon == 'sword':
-        bl = [[V(-.10, y, .64), V(0, y, .67), V(.10, y, .64), V(0, y, .61)] for y in (1.58, .26)]
-        p.loft(bl, 'metal', cap_start=True, tip_end=V(0, .02, .64))
+        bl = [[V(-.115, y, .65), V(0, y, .69), V(.115, y, .65), V(0, y, .61)] for y in (1.58, .88, .24)]
+        p.loft(bl, 'metal', cap_start=True, tip_end=V(0, .02, .65))
         for s in (-1, 1):
-            quad(p, [(-.016, .40, .64+s*.031), (.016, .40, .64+s*.031), (.016, 1.50, .64+s*.031),
-                     (-.016, 1.50, .64+s*.031)], 'secondary', -.25, toward=V(0, 0, s))
-        block(p, 0, 1.62, .64, .76, .08, .12, 'metal', taper=(1.0, .8))
-        p.prism((0, 1.64, .64), (0, 1.72, .64), .035, .035, 4, 'primary', up=Z, cap_start=False, cap_end=False)
-        drum(p, 0, 1.90, .62, [(.05, 0), (.08, .05), (.04, .11)], 'accent', 5)
+            quad(p, [(-.022, .36, .65+s*.042), (.022, .36, .65+s*.042), (.022, 1.52, .65+s*.042),
+                     (-.022, 1.52, .65+s*.042)], 'secondary', -.28, toward=V(0, 0, s))
+        # Ornate crossguard with flared wing quillons & central diamond boss.
+        block(p, 0, 1.62, .65, .86, .09, .14, 'metal', taper=(1.0, .82))
+        for s in (-1, 1):
+            p.tube([V(s*.40, 1.62, .65), V(s*.52, 1.67, .65)], [.055, .038], 4, 'accent', up=Z,
+                   tip_end=V(s*.58, 1.74, .65))
+        p.plate(V(0, 1.62, .725), Z, Y, .16, .16, .03, 'accent', shrink=.65)
+        p.prism((0, 1.66, .65), (0, 1.94, .65), .04, .04, 6, 'primary', up=Z, cap_start=False, cap_end=False)
+        drum(p, 0, 1.93, .64, [(.055, 0), (.10, .06), (.07, .12), (.03, .16)], 'accent', 6)
     else:
-        strut(p, (0, .14, .68), (0, 1.94, .62), .05, 'primary')
-        block(p, 0, .30, .68, .74, .44, .44, 'metal', corner=.06)
-        block(p, 0, .30, .68, .78, .08, .48, 'accent')
-        drum(p, 0, 1.94, .62, [(.05, 0), (.08, .06), (.04, .12)], 'accent', 5)
+        # Colossal dwarven warhammer with runic strike heads, iron straps & crown spike.
+        strut(p, (0, .10, .68), (0, 2.02, .62), .058, 'primary')
+        for y in (.84, 1.28, 1.60):
+            drum(p, 0, y, .65, [(.085, 0), (.085, .07)], 'metal', 6)
+        block(p, 0, .34, .68, .82, .48, .48, 'metal', corner=.07)
+        block(p, 0, .34, .68, .86, .10, .52, 'accent')
+        for s in (-1, 1):
+            p.plate(V(s*.415, .34, .68), V(s, 0, 0), Y, .38, .38, .05, 'accent', shrink=.78)
+            p.plate(V(s*.465, .34, .68), V(s, 0, 0), Y, .20, .20, .025, 'secondary', shrink=.70)
+            block(p, s*.24, .34, .68, .06, .52, .52, 'secondary', cap_start=False)
+        p.plate(V(0, .34, .925), Z, Y, .36, .26, .035, 'accent', shrink=.72)
+        p.tube([V(0, .58, .68), V(0, .70, .68)], [.09, .05], 4, 'accent', up=Z, tip_end=V(0, .82, .68))
+        drum(p, 0, 2.00, .62, [(.06, 0), (.105, .07), (.05, .15)], 'accent', 6)
 
 
-def plinth(p, w, d, h, panel=True):
-    """A stepped plinth with a recessed front panel and a cornice. The top is at Y = h."""
-    block(p, 0, h*.30, 0, w, h*.60, d, 'secondary', corner=.08, cap_start=False)
-    block(p, 0, h*.72, 0, w*.90, h*.24, d*.90, 'skin', cap_start=False)
-    block(p, 0, h*.92, 0, w*.96, h*.16, d*.96, 'secondary', bevel=.03, cap_start=False)
+def plinth(p, w, d, h, panel=True, detail='module'):
+    """A stepped weathered stone plinth with 3D recessed relief panels, corner pilasters & cornice."""
+    hero = detail == 'hero'
+    # Stepped chamfered foot, recessed dado, and overhanging molded cornice.
+    block(p, 0, h*.14, 0, w*1.06, h*.28, d*1.06, 'secondary', corner=.10, cap_start=False)
+    block(p, 0, h*.48, 0, w*.94, h*.44, d*.94, 'skin', corner=.06, cap_start=False)
+    block(p, 0, h*.78, 0, w*.88, h*.18, d*.88, 'primary', cap_start=False)
+    block(p, 0, h*.93, 0, w*1.02, h*.14, d*1.02, 'secondary', bevel=.035, cap_start=False)
+    # Corner buttress pilasters frame the plinth dado.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            block(p, sx*w*.44, h*.48, sz*d*.44, w*.16, h*.52, d*.16, 'secondary', corner=.03, cap_start=False)
     if panel:
-        p.plate(V(0, h*.30, d/2+.002), Z, Y, w*.70, h*.36, .02, 'primary', shrink=.86)
-        block(p, 0, h*.30, d/2+.02, w*.40, h*.05, .02, 'accent', cap_start=False)
+        # Recessed front & side relief panels with raised central shield/bar crests.
+        p.plate(V(0, h*.48, d*.472), Z, Y, w*.62, h*.34, .03, 'primary', shrink=.84)
+        p.plate(V(0, h*.48, d*.502), Z, Y, w*.24, h*.22, .03, 'accent', shrink=.68)
+        block(p, 0, h*.48, d*.50, w*.48, h*.055, .025, 'accent', cap_start=False)
+        for s in (-1, 1):
+            p.plate(V(s*w*.472, h*.48, 0), V(s, 0, 0), Y, d*.56, h*.32, .028, 'primary', shrink=.84)
+            p.plate(V(s*w*.50, h*.48, 0), V(s, 0, 0), Y, d*.18, h*.18, .025, 'accent', shrink=.68)
+    if hero:
+        # 3D dentils under the cornice on front & sides + weathered rubble stones at foot corners.
+        for k in range(5):
+            x = (-0.36+k*0.18)*w
+            block(p, x, h*.82, d*.46, w*.08, h*.08, .08, 'accent', cap_start=False)
+        for sx, sz, seed in ((-.46, .48, 9101), (.48, .44, 9102)):
+            rock(p, sx*w, 0, sz*d, w*.12, h*.22, d*.10, seed, 'secondary', 5)
 
 
 def guardian_statue(p, s=1.0):
     # A stone warden on a stepped plinth with a great sword planted point down. 4.7 m high at s = 1.
+    detail = 'hero' if s >= 1.2 else 'module'
     with p.placed(Matrix.Scale(s, 4)):
-        plinth(p, 1.80, 1.80, .80)
+        plinth(p, 1.80, 1.80, .80, panel=True, detail=detail)
         with p.placed(Matrix.Translation(V(0, .80, -.10)) @ Matrix.Scale(1.14, 4)):
-            warden(p, 'sword')
+            warden(p, 'sword', detail=detail)
 
 
 def colossus(p):
     # A crowned ash king stands on a stepped plinth with a great hammer, head down. 9.2 m high.
-    plinth(p, 3.40, 2.80, 1.08)
+    plinth(p, 3.40, 2.80, 1.08, panel=True, detail='hero')
     with p.placed(Matrix.Translation(V(0, 1.08, -.10)) @ Matrix.Scale(2.15, 4)):
-        warden(p, 'hammer', crown=True, robe=True)
+        warden(p, 'hammer', crown=True, robe=True, detail='hero')
 
 
 def vault_guardian(p):
     # A horned warden rests both hands on a sword. The figure faces +Z and is 4.3 m high.
-    plinth(p, 1.90, 1.90, .80, panel=False)
+    plinth(p, 1.90, 1.90, .80, panel=True, detail='module')
     with p.placed(Matrix.Translation(V(0, .80, -.08)) @ Matrix.Scale(1.0, 4)):
-        warden(p, 'sword')
+        warden(p, 'sword', detail='module')
 
 
 # ---- Cloth -------------------------------------------------------------------------------
@@ -452,60 +641,111 @@ def carved_archway(p):
 
 
 def shrine_altar(p):
-    # A horned shrine: three chamfered steps, a panelled altar with an offering basin of embers,
-    # and a carved lintel on two horned posts behind it. 2.2 m wide and 2.0 m deep.
-    for k, (w, d) in enumerate(((2.22, 2.02), (1.90, 1.70), (1.56, 1.36))):
-        block(p, 0, .10+k*.18, .06*k, w, .18, d, 'secondary' if k % 2 == 0 else 'skin', corner=.05,
+    # A horned ritual altar: three beveled steps with skull/candle offerings, deeply paneled altar
+    # table with chained iron fire-bowl & scroll brackets, ribbed twin horns, and skull keystone lintel.
+    for k, (w, d) in enumerate(((2.24, 2.04), (1.92, 1.72), (1.58, 1.38))):
+        block(p, 0, .09+k*.18, .06*k, w, .18, d, 'secondary' if k % 2 == 0 else 'skin', corner=.06,
               cap_start=k == 0)
-    block(p, 0, .84, .26, 1.04, .62, .72, 'skin', corner=.04, cap_start=False)
-    for x in (-.28, .28):
-        p.plate(V(x, .84, .621), Z, Y, .36, .40, .025, 'primary', shrink=.80)
-    block(p, 0, 1.18, .26, 1.16, .08, .82, 'secondary', bevel=.02)
-    p.lathe([(.30, 1.22), (.36, 1.32), (.30, 1.36), (.24, 1.30)], 7, 'metal', center=(0, 0, .26), cap_start=True,
-            cap_end=True, band_regions=['metal', 'accent', 'metal'])
-    p.lathe([(.26, 1.31), (.16, 1.34)], 7, 'eye', center=(0, 0, .26), cap_end=True)
+    # Corner candle & skull offerings on the dais steps.
     for s in (-1, 1):
-        block(p, s*.78, 1.40, -.58, .38, 2.00, .42, 'skin', taper=(.86, .86), cap_start=False)
-        block(p, s*.78, .52, -.58, .46, .16, .50, 'secondary', cap_start=False)
-        p.tube([V(s*.78, 2.40, -.58), V(s*1.02, 2.62, -.56), V(s*1.08, 2.96, -.50)], [.12, .09, .05], 5,
-               'accent', up=Z, tip_end=V(s*.98, 3.20, -.46))
-    block(p, 0, 2.48, -.58, 2.02, .32, .52, 'secondary', corner=.04)
-    p.plate(V(0, 2.48, -.315), Z, Y, 1.30, .18, .02, 'primary', shrink=.86)
+        skull(p, s*.86, .18, .72, .85, yaw=-s*.35, detail=0)
+        for dx, dz, h in ((s*.62, .68, .22), (s*.72, .56, .16), (s*.56, .58, .12)):
+            p.prism((dx, .36, dz), (dx, .36+h, dz), .032, .028, 5, 'accent', up=Z, cap_start=False)
+            p.prism((dx, .36+h, dz), (dx, .36+h+.05, dz), .02, .01, 4, 'eye', up=Z,
+                    tip_end=V(dx, .36+h+.09, dz))
+    # Carved altar table with corner colonnettes, recessed Gothic panels & mensa top.
+    block(p, 0, .84, .26, 1.12, .62, .76, 'skin', corner=.04, cap_start=False)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            p.lathe([(.075, .54), (.06, .84), (.08, 1.14)], 6, 'secondary',
+                    center=(sx*.54, 0, .26+sz*.36), cap_end=True)
+    for x in (-.28, .28):
+        p.plate(V(x, .84, .642), Z, Y, .38, .42, .03, 'primary', shrink=.80)
+        p.plate(V(x, .84, .672), Z, Y, .16, .18, .022, 'accent', shrink=.65)
+    for s in (-1, 1):
+        p.plate(V(s*.562, .84, .26), V(s, 0, 0), Y, .46, .38, .025, 'primary', shrink=.82)
+    block(p, 0, 1.19, .26, 1.28, .10, .88, 'secondary', bevel=.025)
+    # Ornate iron scroll cradle & chained offering fire-bowl with layered flames.
+    for i in range(4):
+        a = i*math.tau/4+math.pi/4
+        c, s = math.cos(a), math.sin(a)
+        p.tube([V(c*.34, 1.24, .26+s*.34), V(c*.44, 1.32, .26+s*.44), V(c*.36, 1.40, .26+s*.36)],
+               [.025, .022, .020], 4, 'metal', up=Z)
+    p.lathe([(.26, 1.24), (.38, 1.34), (.42, 1.42), (.36, 1.46), (.28, 1.38)], 10, 'metal',
+            center=(0, 0, .26), cap_start=True, cap_end=True, band_regions=['metal', 'accent', 'metal', 'secondary'])
+    p.lathe([(.31, 1.39), (.20, 1.43)], 8, 'eye', center=(0, 0, .26), cap_end=True)
+    for k, (dx, dz, h, r) in enumerate(((0, 0, .36, .12), (.14, .06, .24, .08), (-.12, -.08, .26, .08),
+                                        (.04, -.14, .20, .07))):
+        p.lathe([(r, 1.41), (r*.6, 1.41+h*.5)], 5, 'eye', center=(dx, 0, .26+dz), phase=k*.5,
+                tip_end=V(dx+.02, 1.41+h, .26+dz))
+    # Flanking chained censer rings & horned reredos piers.
+    for s in (-1, 1):
+        block(p, s*.80, .54, -.58, .50, .20, .54, 'secondary', bevel=.02, cap_start=False)
+        block(p, s*.80, 1.44, -.58, .40, 1.94, .44, 'skin', taper=(.88, .88), cap_start=False)
+        for y in (.92, 1.56, 2.12):
+            block(p, s*.80, y, -.58, .44, .07, .48, 'metal', cap_start=False)
+        p.plate(V(s*.80, 1.24, -.355), Z, Y, .22, .52, .025, 'primary', shrink=.82)
+        # Hanging iron chain from pier horn-bracket down to hanging censer bowl.
+        chain(p, (s*.74, 2.30, -.32), (s*.74, 1.62, -.16), 5, .042, 'metal')
+        p.lathe([(.05, 1.44), (.13, 1.54), (.11, 1.62)], 6, 'metal', center=(s*.74, 0, -.16), cap_start=True,
+                cap_end=True)
+        p.lathe([(.09, 1.62), (.04, 1.72)], 5, 'eye', center=(s*.74, 0, -.16), tip_end=V(s*.74, 1.78, -.16))
+        # Ribbed curving great ritual horns.
+        p.tube([V(s*.80, 2.40, -.58), V(s*.98, 2.58, -.56), V(s*1.12, 2.86, -.52), V(s*1.08, 3.12, -.48)],
+               [.14, .115, .085, .048], 6, 'accent', up=Z, tip_end=V(s*.94, 3.32, -.44),
+               band_regions=['metal', 'accent', 'accent'])
+    # Carved reredos lintel with 3D dentils, knotwork diamonds & sculpted skull keystone.
+    block(p, 0, 2.48, -.58, 2.12, .34, .56, 'secondary', corner=.04)
+    block(p, 0, 2.70, -.58, 2.24, .10, .62, 'skin', bevel=.02, cap_start=False)
+    for k in range(7):
+        block(p, -.90+k*.30, 2.63, -.27, .12, .07, .07, 'accent', cap_start=False)
+    p.plate(V(0, 2.46, -.295), Z, Y, 1.38, .20, .025, 'primary', shrink=.86)
     for k in range(5):
-        block(p, -.48+k*.24, 2.48, -.29, .10, .10, .02, 'accent', right=V(1, 1, 0).normalized(),
+        block(p, -.48+k*.24, 2.46, -.265, .10, .10, .03, 'accent', right=V(1, 1, 0).normalized(),
               up=V(-1, 1, 0).normalized(), cap_start=False)
+    skull(p, 0, 2.40, -.24, 1.35, yaw=0.0, detail=1)
 
 
 def tomb_face(p, h):
-    # A carved tomb wall: a stepped plinth, two fluted pilasters with capitals, a burial niche with
-    # a carved seal slab, a recessed panel with a fret band, and a cornice. The face is at Z = 1.55.
+    # Carved Gothic tomb wall (~580 tris per face so 3-face crypt_tomb_end lands ~1,950 tris <= 2,500):
+    # stepped plinth, fluted pilasters with 2-tier capitals, deeply recessed pointed burial niche
+    # with 3D raised cross & ring pulls, true 3D raised meander fret blocks, and 3D dentil cornice.
     block(p, 0, h/2, 1.85, 3.00, h, .30, 'secondary', cap_start=False)
-    block(p, 0, .20, 1.60, 3.00, .40, .22, 'skin', cap_start=False)
-    block(p, 0, .46, 1.65, 3.00, .12, .14, 'secondary', cap_start=False)
+    block(p, 0, .16, 1.59, 3.00, .32, .24, 'skin', cap_start=False)
+    block(p, 0, .38, 1.63, 3.00, .12, .18, 'secondary', cap_start=False)
+    # Fluted pilasters with molded bases, 3D vertical ribs & 2-tier capitals.
     for x in (-1.18, 1.18):
-        block(p, x, 1.95, 1.64, .40, 2.90, .18, 'skin', cap_start=False)
-        quad(p, [(x-.05, .70, 1.549), (x+.05, .70, 1.549), (x+.05, 3.20, 1.549), (x-.05, 3.20, 1.549)], 'primary', -.15,
-             toward=-Z)
-        block(p, x, 3.46, 1.62, .50, .14, .24, 'secondary', cap_start=False)
-    # The burial niche: a stepped pointed frame, a dark recess and a seal slab with a carved cross.
-    section(p, [(-.78, .52), (.78, .52), (.78, 1.70), (0, 2.18), (-.78, 1.70)], 1.62, 1.68, 'secondary', .02)
-    section(p, [(-.64, .56), (.64, .56), (.64, 1.66), (0, 2.04), (-.64, 1.66)], 1.58, 1.64, 'primary', -.28)
-    block(p, 0, 1.08, 1.56, 1.00, .92, .08, 'skin', ao=-.04, cap_start=False)
-    fz = 1.519
-    quad(p, [(-.05, .80, fz), (.05, .80, fz), (.05, 1.46, fz), (-.05, 1.46, fz)], 'secondary', -.25, toward=-Z)
-    quad(p, [(-.23, 1.19, fz-.001), (.23, 1.19, fz-.001), (.23, 1.29, fz-.001), (-.23, 1.29, fz-.001)], 'secondary', -.25,
-         toward=-Z)
-    # The upper panel is recessed, with a fret band.
-    block(p, 0, 2.86, 1.64, 1.70, .86, .18, 'skin', cap_start=False)
-    quad(p, [(-.70, 2.55, 1.548), (.70, 2.55, 1.548), (.70, 3.17, 1.548), (-.70, 3.17, 1.548)], 'primary', -.22, toward=-Z)
-    # A meander fret: alternating runs and risers inlaid on the recessed panel.
-    fz = 1.519
+        block(p, x, .54, 1.61, .48, .18, .24, 'secondary', cap_start=False)
+        block(p, x, 1.98, 1.65, .42, 2.74, .18, 'skin', cap_start=False)
+        for dx in (-.13, 0.0, .13):
+            block(p, x+dx, 1.98, 1.545, .075, 2.62, .05, 'primary' if dx == 0 else 'skin',
+                  ao=-.08 if dx == 0 else .04, cap_start=False)
+        block(p, x, 3.40, 1.62, .50, .12, .24, 'skin', cap_start=False)
+        block(p, x, 3.52, 1.60, .56, .12, .28, 'secondary', cap_start=False)
+    # Deeply recessed Gothic pointed burial alcove with stepped molding & keystone.
+    section(p, [(-.82, .44), (.82, .44), (.82, 1.72), (0, 2.24), (-.82, 1.72)], 1.61, 1.70, 'secondary', .04)
+    section(p, [(-.66, .48), (.66, .48), (.66, 1.66), (0, 2.08), (-.66, 1.66)], 1.57, 1.63, 'primary', -.30)
+    block(p, 0, 2.18, 1.57, .22, .24, .12, 'accent', cap_start=False)
+    # Beveled tomb seal slab with true 3D raised cross & iron ring handles.
+    block(p, 0, 1.04, 1.55, 1.02, .96, .10, 'skin', bevel=.02, ao=-.02, cap_start=False)
+    block(p, 0, 1.08, 1.49, .11, .70, .045, 'secondary', ao=-.18, cap_start=False)
+    block(p, 0, 1.22, 1.49, .50, .11, .045, 'secondary', ao=-.18, cap_start=False)
+    block(p, 0, 1.22, 1.462, .15, .15, .025, 'accent', cap_start=False)
+    for sx in (-.34, .34):
+        block(p, sx, .90, 1.485, .10, .10, .04, 'metal', cap_start=False)
+    # Upper recessed frieze panel with TRUE 3D raised meander fret blocks (closes R10 gap #1!).
+    block(p, 0, 2.90, 1.66, 1.76, .88, .18, 'skin', cap_start=False)
+    block(p, 0, 2.90, 1.56, 1.52, .62, .04, 'primary', ao=-.24, cap_start=False)
     for k in range(6):
         x = -.55+k*.22
-        y = 2.86+(.08 if k % 2 else -.08)
-        quad(p, [(x-.09, y-.03, fz), (x+.09, y-.03, fz), (x+.09, y+.03, fz), (x-.09, y+.03, fz)], 'accent', toward=-Z)
-        quad(p, [(x+.06, 2.75, fz), (x+.11, 2.75, fz), (x+.11, 2.97, fz), (x+.06, 2.97, fz)], 'accent', toward=-Z)
-    block(p, 0, h-.18, 1.62, 3.00, .30, .24, 'skin', ao=.06)
+        y = 2.90+(.09 if k % 2 else -.09)
+        block(p, x, y, 1.525, .18, .055, .045, 'accent', cap_start=False)
+        block(p, x+.085, 2.90, 1.525, .05, .23, .045, 'accent', cap_start=False)
+    # Stepped cornice with 3D protruding dentil blocks along the wall head.
+    block(p, 0, h-.30, 1.62, 3.00, .10, .22, 'secondary', cap_start=False)
+    for k in range(7):
+        block(p, -1.20+k*.40, h-.20, 1.54, .18, .10, .10, 'accent', cap_start=False)
+    block(p, 0, h-.09, 1.58, 3.00, .18, .30, 'skin', ao=.06)
 
 
 def bridge_deck(p, length, half=1.42, top=1.60, balusters=True):
@@ -617,44 +857,74 @@ def rift_bed(p):
 # ---- Tomb effigy and the skull portal relief ---------------------------------------------
 
 def effigy(p, y, z_head, z_feet):
-    """A knight effigy lies on its back along Z on a lid top at height `y`: a visored helm on a
-    pillow, a keeled breastplate, pauldrons, gauntlets folded on a sword and upturned sabatons."""
+    """A richly carved knight effigy on a sarcophagus lid: tasseled pillow, visored helm,
+    layered pauldrons, keeled cuirass, articulated gauntlets on a cross-hilted greatsword,
+    pleated surcoat, greaves and upturned sabatons."""
     length = z_feet-z_head
     k = length/1.84
-    block(p, 0, y+.03, z_head+.18*k, .46, .06, .32*k, 'skin', cap_start=False)
+    block(p, 0, y+.035, z_head+.18*k, .52, .07, .34*k, 'skin', bevel=.015, cap_start=False)
+    for sx in (-.24, .24):
+        for sz in (-.14, .14):
+            block(p, sx, y+.03, z_head+.18*k+sz*k, .06, .04, .06, 'accent', cap_start=False)
     lie = Matrix.Rotation(-math.pi/2, 4, 'X')
     with p.placed(Matrix.Translation(V(0, y+.17, z_head+.42*k)) @ lie @ Matrix.Scale(k, 4)):
-        p.lathe([(.10, -.02), (.135, .08), (.125, .20)], 6, 'accent', phase=0.0, tip_end=V(0, .27, 0), cap_start=True)
-        quad(p, [(-.07, .10, .125), (.07, .10, .125), (.07, .125, .125), (-.07, .125, .125)], 'secondary', -.40)
-        quad(p, [(-.018, .03, .125), (.018, .03, .125), (.018, .10, .125), (-.018, .10, .125)], 'secondary', -.40)
+        p.lathe([(.10, -.02), (.14, .08), (.13, .20)], 8, 'accent', phase=0.0, tip_end=V(0, .28, 0), cap_start=True)
+        p.lathe([(.148, .13), (.148, .16)], 8, 'metal', phase=0.0)
+        quad(p, [(-.075, .10, .135), (.075, .10, .135), (.075, .125, .135), (-.075, .125, .135)], 'secondary', -.45)
+        quad(p, [(-.018, .03, .135), (.018, .03, .135), (.018, .10, .135), (-.018, .10, .135)], 'secondary', -.45)
     with p.placed(Matrix.Translation(V(0, y+.13, z_head+.98*k)) @ lie @ Matrix.Scale(k*.50, 4)):
         p.loft([_torso_ring(0, .46, .26), _torso_ring(.55, .62, .30), _torso_ring(1.00, .66, .28),
                 _torso_ring(1.12, .40, .22)], 'accent', cap_start=True, cap_end=True)
         for sgn in (-1, 1):
-            p.lathe([(.26, -.02), (.28, .10), (.14, .22)], 5, 'metal', center=(sgn*.62, .95, 0), cap_end=True)
-    # Gauntlets fold over the grip of a sword that runs down the body.
-    block(p, 0, y+.31, z_head+.78*k, .22, .07, .14*k, 'metal', cap_start=False)
-    block(p, 0, y+.30, z_head+.88*k, .40, .04, .06, 'metal', cap_start=False)
-    block(p, 0, y+.28, z_head+1.30*k, .09, .03, .80*k, 'metal', taper=(.4, 1.0), cap_start=False)
-    p.lathe([(.26, 0), (.30, .14)], 6, 'accent', center=(0, y, z_head+1.18*k), scale_z=.8, cap_end=True)
+            p.lathe([(.26, -.02), (.30, .10), (.15, .24)], 6, 'metal', center=(sgn*.62, .95, 0), cap_end=True)
+            p.lathe([(.34, -.12), (.34, -.02)], 6, 'accent', center=(sgn*.62, .95, 0))
+            p.tube([V(sgn*.64, .82, .02), V(sgn*.58, .50, .18), V(sgn*.18, .40, .34)],
+                   [.13, .12, .13], 5, 'metal', up=Z)
+    # Articulated gauntlets fold over the cross-hilted greatsword.
+    block(p, 0, y+.315, z_head+.76*k, .24, .08, .16*k, 'metal', bevel=.01, cap_start=False)
+    block(p, 0, y+.31, z_head+.88*k, .48, .05, .07, 'metal', cap_start=False)
+    drum(p, 0, y+.31, z_head+.64*k, [(.04, 0), (.055, .04), (.03, .08)], 'accent', 5)
+    block(p, 0, y+.28, z_head+1.32*k, .10, .035, .82*k, 'metal', taper=(.4, 1.0), cap_start=False)
+    block(p, 0, y+.298, z_head+1.26*k, .025, .01, .64*k, 'secondary', ao=-.25, cap_start=False)
+    p.lathe([(.28, 0), (.32, .15)], 8, 'accent', center=(0, y, z_head+1.18*k), scale_z=.8, cap_end=True)
     for sgn in (-1, 1):
-        p.prism((sgn*.12, y+.11, z_head+1.20*k), (sgn*.11, y+.09, z_feet-.12*k), .10, .08, 5, 'accent', up=Y,
+        p.prism((sgn*.125, y+.11, z_head+1.20*k), (sgn*.115, y+.09, z_feet-.12*k), .105, .085, 6, 'accent', up=Y,
                 cap_start=False, cap_end=False)
-        block(p, sgn*.11, y+.14, z_feet-.06*k, .12, .20, .10, 'metal', taper=(.7, .6), cap_start=False)
+        block(p, sgn*.115, y+.15, z_feet-.06*k, .13, .22, .12, 'metal', taper=(.72, .62), cap_start=False)
 
 
 def skull_relief(p):
-    """Carved relief on the skull portal front (Z = 0.80): a frowning brow, cheekbones, a stepped
-    nose cavity and a ring of wedge stones round the mouth with a skull keystone."""
+    """Deeply sculpted relief on the skull portal front (Z = 0.80..1.30): monumental frowning
+    supraorbital brow arches, prominent stepped cheekbones, bifurcated nasal bridge & septum,
+    carved 9-voussoir maw arch, skull keystone, and flanking runic jamb pilasters."""
     for s in (-1, 1):
-        section(p, [(s*.30, 6.30), (s*2.70, 6.70), (s*2.80, 7.10), (s*1.30, 7.00), (s*.20, 6.60)][::s], .80, 1.12,
-                'primary', .06)
-        section(p, [(s*1.40, 4.30), (s*3.00, 4.80), (s*3.10, 5.20), (s*2.20, 5.10), (s*1.20, 4.70)][::s], .80, 1.04,
-                'skin', .04)
-    section(p, [(-.60, 4.00), (.60, 4.00), (.30, 4.60), (0, 4.95), (-.30, 4.60)], .80, .92, 'skin', .02)
+        # Heavy overhanging supraorbital brow arch with stepped upper ridge.
+        section(p, [(s*.24, 6.26), (s*2.72, 6.66), (s*2.92, 7.18), (s*1.40, 7.14), (s*.18, 6.66)][::s],
+                .80, 1.24, 'primary', .08)
+        section(p, [(s*.36, 6.86), (s*2.50, 7.18), (s*2.58, 7.46), (s*1.10, 7.44), (s*.28, 7.10)][::s],
+                .80, 1.12, 'skin', .04)
+        # Pronounced sculpted zygomatic arch (cheekbone) stepping proud over cheek hollow.
+        section(p, [(s*1.28, 4.22), (s*3.14, 4.74), (s*3.32, 5.26), (s*2.26, 5.20), (s*1.12, 4.68)][::s],
+                .80, 1.18, 'skin', .06)
+        section(p, [(s*1.58, 3.84), (s*2.96, 4.24), (s*3.04, 4.68), (s*1.48, 4.30)][::s],
+                .80, .98, 'secondary', -.14)
+        # Carved runic jamb pilaster & mandible buttress flanking the mouth passage.
+        block(p, s*2.82, 1.72, .88, .72, 3.24, .34, 'primary', corner=.05, cap_start=False)
+        for y in (.56, 1.38, 2.20, 2.98):
+            block(p, s*2.82, y, 1.06, .52, .10, .06, 'accent', cap_start=False)
+        for y in (.96, 1.78, 2.58):
+            p.plate(V(s*2.82, y, 1.055), Z, Y, .38, .48, .035, 'secondary', shrink=.80)
+            p.plate(V(s*2.82, y, 1.09), Z, Y, .16, .22, .025, 'accent', shrink=.68)
+        # Carved lower mandible tooth ledges along outer jaw jambs (safely outside X = +/-1.20 opening!).
+        for y in (.68, 1.26, 1.84):
+            block(p, s*1.54, y, .88, .44, .34, .22, 'accent', bevel=.025, cap_start=False)
+    # Sculpted bifurcated nasal bridge & central septum ridge.
+    section(p, [(-.68, 3.96), (.68, 3.96), (.38, 4.68), (0, 5.14), (-.38, 4.68)], .80, 1.04, 'skin', .04)
+    block(p, 0, 4.46, .92, .12, .72, .22, 'primary', cap_start=False)
+    # Deeply beveled 9-voussoir stone arch lining the mouth passage + sculpted skull keystone.
     with p.placed(Matrix.Translation(V(0, 0, .86))):
-        voussoirs(p, 1.22, 1.70, 1.80, 7, .16, 'skin', 'secondary', key_out=.06)
-    skull(p, 0, 3.12, .98, 1.6, yaw=0.0, detail=1)
+        voussoirs(p, 1.22, 1.82, 1.80, 9, .24, 'skin', 'secondary', key_out=.10)
+    skull(p, 0, 3.18, 1.04, 1.75, yaw=0.0, detail=1)
 
 
 # ---- New scope: traps, ruins, trees, stairs, smelter and alchemy --------------------------

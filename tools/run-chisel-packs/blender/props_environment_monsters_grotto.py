@@ -223,8 +223,8 @@ def vault(p, seed, outer):
                 pick = rng.random()
                 region = 'hair' if pick < .06 and height < VAULT_JOIN_TOP else 'primary' if pick < .18 else 'skin'
                 p.face([top_id[k] for k in tri], region, toward=up, ao=(height-VAULT_JOIN_TOP)*.03+rng.uniform(-.03, .03))
-                p.face([under_id[k] for k in tri], rng.choice(('secondary', 'secondary', 'hair', 'skin')),
-                       toward=down, ao=rng.uniform(-.08, .03))
+                p.face([under_id[k] for k in tri], rng.choice(('primary', 'skin', 'secondary', 'skin')),
+                       toward=down, ao=rng.uniform(-.04, .05))
 
     # The broken rim and its hanging lip run along the outer sides.
     path = []

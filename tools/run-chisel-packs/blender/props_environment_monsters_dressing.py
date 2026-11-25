@@ -433,16 +433,32 @@ def hanging_chains(p):
 # ---- Lights ------------------------------------------------------------------------------
 
 def ember_brazier(p):
-    # An iron tripod brazier with a bowl of coals.
+    # Ornate forged-iron tripod brazier (~760 tris, 1.36 m small cap <= 1,000): curved iron scroll
+    # legs with claw feet, cross-stretcher ring, hanging chain swags, riveted fire cauldron,
+    # glowing coal bed and layered twisting flame tongues.
+    from props_environment_monsters_statuary import chain
     for i in range(3):
         a = i*math.tau/3
-        strut(p, (math.cos(a)*.40, 0, math.sin(a)*.40), (math.cos(a)*.20, .80, math.sin(a)*.20), .025, 'metal')
-    p.lathe([(.10, .74), (.34, .82), (.40, .98), (.36, 1.0)], 8, 'metal', cap_start=True,
-            band_regions=['metal', 'primary', 'metal'])
-    p.lathe([(.34, .96), (.30, 1.0)], 8, 'eye', cap_end=True)
-    for k, (dx, dz, h) in enumerate(((0, 0, .38), (.14, .08, .24), (-.12, -.10, .28), (.06, -.16, .20))):
-        p.lathe([(.12-k*.015, .98), (.07, .98+h*.45)], 5, 'eye', center=(dx, 0, dz), phase=k,
-                tip_end=V(dx+.02, .98+h, dz))
+        c, s = math.cos(a), math.sin(a)
+        p.tube([V(c*.44, .03, s*.44), V(c*.34, .34, s*.34), V(c*.22, .66, s*.22), V(c*.40, .96, s*.40)],
+               [.032, .028, .025, .028], 5, 'metal', up=Z, cap_start=True, cap_end=True)
+        block(p, c*.44, .03, s*.44, .12, .06, .12, 'metal', cap_start=False)
+        p.tube([V(c*.40, .96, s*.40), V(c*.46, 1.07, s*.46)], [.024, .015], 4, 'metal', up=Z,
+               tip_end=V(c*.38, 1.14, s*.38))
+        a2 = (i+1)*math.tau/3
+        c2, s2 = math.cos(a2), math.sin(a2)
+        am = a+math.pi/3
+        strut(p, (c*.28, .44, s*.28), (c2*.28, .44, s2*.28), .020, 'metal')
+        pm = V(math.cos(am)*.32, .72, math.sin(am)*.32)
+        chain(p, V(c*.38, .92, s*.38), pm, 3, .026, 'metal')
+        chain(p, pm, V(c2*.38, .92, s2*.38), 3, .026, 'metal')
+    p.lathe([(.10, .74), (.34, .82), (.42, .96), (.40, 1.02), (.34, 1.01)], 10, 'metal', cap_start=True,
+            cap_end=True, band_regions=['metal', 'primary', 'accent', 'metal'])
+    p.lathe([(.34, .97), (.28, 1.01)], 8, 'eye', cap_end=True)
+    for k, (dx, dz, h) in enumerate(((0, 0, .38), (.15, .08, .26), (-.14, -.10, .29),
+                                     (.06, -.16, .22), (-.10, .14, .20))):
+        p.lathe([(.12-k*.012, .99), (.07, .99+h*.46)], 5, 'eye', center=(dx, 0, dz), phase=k,
+                tip_end=V(dx+.025*math.cos(k), .99+h, dz+.02*math.sin(k)))
 
 
 def standing_torch(p):
@@ -537,44 +553,89 @@ def gargoyle(p):
 
 
 def temple_wing(p):
-    # The carved temple front beside the skull portal: a stepped plinth, three pilasters, two
-    # statue niches, a frieze with knot roundels, panels and a stepped crown with spikes.
+    # Monumental carved canyon temple wing (~2,050 tris, 11.2 m hero): stepped plinth with recessed
+    # panels, 3 fluted monumental pilasters with molded capitals, 2 tall pointed-arch statue niches
+    # housing sculpted armored warrior reliefs, 3D raised meander knotwork frieze, 3D dentil cornice,
+    # stepped battlement crown with carved finials, and weathered cracks/rubble.
     # 6.4 m wide, 11.2 m high, back at Z = 0, front at Z = 1.60.
-    block(p, 0, .35, .80, 6.40, .70, 1.60, 'secondary', cap_start=False)
-    block(p, 0, .90, .72, 6.00, .40, 1.40, 'skin', cap_start=False)
-    block(p, 0, 5.60, .45, 5.60, 9.40, .90, 'skin', cap_start=False)
+    block(p, 0, .35, .80, 6.40, .70, 1.60, 'secondary', bevel=.04, cap_start=False)
+    block(p, 0, .90, .72, 6.04, .42, 1.44, 'skin', bevel=.03, cap_start=False)
+    for x in (-1.28, 1.28):
+        p.plate(V(x, .35, 1.602), Z, Y, 1.90, .42, .035, 'primary', shrink=.86)
+        p.plate(V(x, .35, 1.635), Z, Y, .60, .22, .025, 'accent', shrink=.72)
+    block(p, 0, 5.60, .45, 5.64, 9.40, .90, 'skin', cap_start=False)
+    # Three monumental fluted pilasters with stepped bases, bronze bands & 2-tier corbel capitals.
     for x in (-2.55, 0, 2.55):
-        block(p, x, 1.30, 1.05, .80, .40, .50, 'secondary', cap_start=False)
-        block(p, x, 4.85, 1.05, .56, 6.70, .40, 'skin', taper=(.92, 1.0), cap_start=False, ao=.03)
-        block(p, x, 8.40, 1.10, .84, .40, .56, 'secondary', cap_start=False)
+        block(p, x, 1.32, 1.06, .86, .44, .54, 'secondary', bevel=.03, cap_start=False)
+        block(p, x, 4.86, 1.06, .62, 6.66, .42, 'skin', taper=(.94, 1.0), cap_start=False, ao=.03)
+        for dx in (-.16, 0.0, .16):
+            block(p, x+dx, 4.86, 1.275, .09, 6.20, .06, 'primary' if dx == 0 else 'skin',
+                  ao=-.10 if dx == 0 else .05, cap_start=False)
+        for y in (2.80, 5.40):
+            block(p, x, y, 1.08, .72, .16, .52, 'metal', cap_start=False)
+        block(p, x, 8.26, 1.08, .76, .22, .52, 'skin', cap_start=False)
+        block(p, x, 8.50, 1.12, .92, .28, .62, 'secondary', bevel=.03, cap_start=False)
+    # Two tall Gothic pointed statue niches with sculpted armored guardian reliefs.
     for x in (-1.28, 1.28):
-        # A tall niche with a carved guardian relief.
-        block(p, x, 3.70, .92, 1.50, 4.20, .04, 'secondary', ao=-.20, cap_start=False)
-        section(p, [(x-.75, 5.80), (x+.75, 5.80), (x, 6.50)], .90, .96, 'secondary', -.20)
-        block(p, x, 1.75, 1.10, 1.30, .30, .40, 'skin', cap_start=False)
-        block(p, x, 2.80, 1.02, .52, 1.80, .20, 'primary', taper=(.7, 1.0), cap_start=False)
-        block(p, x, 4.10, 1.02, .70, .80, .22, 'primary', taper=(1.2, 1.0), cap_start=False)
-        block(p, x, 4.70, 1.02, .30, .36, .22, 'primary', cap_start=False)
-        p.prism((x+.32, 2.00, 1.12), (x+.32, 4.80, 1.12), .04, .04, 4, 'metal', up=Z, cap_start=False,
-                tip_end=V(x+.32, 5.10, 1.12))
-    # The frieze, knot roundels, upper panels and the cornice.
-    block(p, 0, 7.30, .98, 5.80, .60, .20, 'accent', cap_start=False)
+        # Stepped outer Gothic arch molding + dark recessed interior.
+        section(p, [(x-.86, 1.60), (x+.86, 1.60), (x+.86, 5.76), (x, 6.64), (x-.86, 5.76)], .90, 1.04, 'primary', .02)
+        section(p, [(x-.72, 1.66), (x+.72, 1.66), (x+.72, 5.70), (x, 6.46), (x-.72, 5.70)], .88, .96, 'secondary', -.28)
+        block(p, x, 6.56, 1.04, .28, .32, .16, 'accent', cap_start=False)
+        # Bracketed stone corbel pedestal under the niche figure.
+        block(p, x, 1.78, 1.12, 1.38, .32, .44, 'skin', bevel=.03, cap_start=False)
+        block(p, x, 1.54, 1.06, 1.04, .22, .30, 'secondary', taper=(.75, .8), cap_start=False)
+        # Sculpted relief warrior: legs/robe, belt, cuirass, stepped pauldrons, visored helm, beard & halberd.
+        block(p, x, 2.74, 1.02, .56, 1.64, .24, 'primary', taper=(.78, 1.0), cap_start=False)
+        block(p, x, 3.58, 1.05, .64, .16, .26, 'accent', cap_start=False)
+        block(p, x, 4.08, 1.04, .74, .86, .28, 'skin', taper=(1.16, 1.0), cap_start=False)
+        p.plate(V(x, 4.14, 1.19), Z, Y, .28, .32, .035, 'accent', shrink=.68)
+        for s in (-1, 1):
+            p.lathe([(.18, 0), (.20, .14), (.10, .24)], 6, 'metal', center=(x+s*.42, 4.38, 1.04),
+                    cap_start=True, cap_end=True)
+            block(p, x+s*.42, 3.88, 1.08, .16, .70, .18, 'metal', cap_start=False)
+        p.lathe([(.18, 4.54), (.22, 4.74), (.20, 4.98)], 6, 'skin', center=(x, 0, 1.04),
+                tip_end=V(x, 5.18, 1.04))
+        block(p, x, 4.82, 1.24, .22, .06, .04, 'secondary', ao=-.35, cap_start=False)
+        block(p, x, 4.46, 1.20, .26, .42, .12, 'primary', taper=(.6, 1.0), cap_start=False)
+        for s in (-1, 1):
+            p.tube([V(x+s*.18, 4.94, 1.04), V(x+s*.36, 5.12, 1.04)], [.055, .032], 4, 'accent', up=Z,
+                   tip_end=V(x+s*.32, 5.34, 1.04))
+        # Halberd/spear upright beside the warrior.
+        p.prism((x+.38, 1.94, 1.16), (x+.38, 5.10, 1.16), .045, .045, 5, 'metal', up=Z, cap_start=False,
+                tip_end=V(x+.38, 5.56, 1.16))
+        block(p, x+.50, 4.92, 1.16, .24, .34, .05, 'metal', taper=(1.4, 1.0), cap_start=False)
+    # 3D raised meander knotwork frieze + sculpted bronze boss roundels.
+    block(p, 0, 7.32, .98, 5.84, .68, .24, 'primary', cap_start=False)
+    for y in (6.98, 7.66):
+        block(p, 0, y, 1.06, 5.92, .10, .28, 'secondary', cap_start=False)
+    for k in range(11):
+        mx = -2.50+k*.50
+        my = 7.32+(.11 if k % 2 else -.11)
+        block(p, mx, my, 1.12, .38, .08, .08, 'accent', cap_start=False)
+        block(p, mx+.22, 7.32, 1.12, .08, .30, .08, 'accent', cap_start=False)
     for x in (-2.0, -.65, .65, 2.0):
-        drum(p, x, 7.30, 1.06, [(.22, 0), (.22, .06)], 'metal', 6)
+        with p.placed(Matrix.Translation(V(x, 7.32, 1.14)) @ Matrix.Rotation(math.pi/2, 4, 'X')):
+            drum(p, 0, 0, 0, [(.24, 0), (.24, .07), (.14, .11)], 'metal', 6)
+    # Upper recessed diamond panels + 3D dentil cornice + stepped battlement crown & obelisk finials.
     for x in (-1.28, 1.28):
-        block(p, x, 8.40, .96, 1.40, .80, .12, 'skin', cap_start=False, ao=.03)
-        block(p, x, 8.40, 1.03, .44, .44, .02, 'accent', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized(),
+        block(p, x, 8.38, .98, 1.48, .86, .16, 'skin', cap_start=False, ao=.03)
+        p.plate(V(x, 8.38, 1.062), Z, Y, 1.16, .58, .03, 'primary', shrink=.84)
+        block(p, x, 8.38, 1.10, .48, .48, .04, 'accent', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized(),
               cap_start=False)
-    block(p, 0, 9.20, .80, 6.40, .44, 1.60, 'secondary', cap_start=False)
-    block(p, 0, 9.66, .70, 5.80, .50, 1.30, 'skin', taper=(.94, .9), cap_start=False)
-    block(p, 0, 10.10, .60, 4.60, .40, 1.00, 'skin', taper=(.9, .9), cap_start=False)
+    for k in range(11):
+        block(p, -2.75+k*.55, 8.94, 1.18, .26, .16, .20, 'accent', cap_start=False)
+    block(p, 0, 9.22, .80, 6.46, .44, 1.64, 'secondary', bevel=.04, cap_start=False)
+    block(p, 0, 9.68, .70, 5.84, .52, 1.34, 'skin', taper=(.94, .90), cap_start=False)
+    block(p, 0, 10.14, .60, 4.66, .44, 1.04, 'skin', taper=(.90, .90), cap_start=False)
     for x in (-2.8, -1.4, 0, 1.4, 2.8):
-        p.prism((x, 9.40 if abs(x) > 2 else 10.30, .80), (x, 9.80 if abs(x) > 2 else 10.60, .80), .16, .10, 4,
-                'accent', up=Z, cap_start=False, phase=math.pi/4, tip_end=V(x, 10.40 if abs(x) > 2 else 11.20, .80))
-    # Cracked corner and fallen chunks.
-    block(p, 2.60, 6.20, 1.24, .60, .04, .02, 'secondary', ao=-.30, right=V(.6, -1, 0).normalized(), cap_start=False)
+        y0 = 9.44 if abs(x) > 2 else 10.34
+        block(p, x, y0+.12, .80, .38, .24, .38, 'secondary', cap_start=False)
+        p.prism((x, y0+.24, .80), (x, y0+.62, .80), .18, .10, 4, 'accent', up=Z, cap_start=False,
+                phase=math.pi/4, tip_end=V(x, y0+1.10 if abs(x) <= 2 else y0+.98, .80))
+    # Cracked masonry corner & fallen stone rubble at foot.
+    block(p, 2.60, 6.20, 1.28, .66, .06, .04, 'secondary', ao=-.32, right=V(.6, -1, 0).normalized(), cap_start=False)
     for x, seed in ((-2.6, 2291), (2.9, 2292)):
-        rock(p, x, 0, 1.85, .45, .40, .40, seed, 'primary', 5)
+        rock(p, x, 0, 1.85, .48, .42, .42, seed, 'primary', 6)
 
 
 def tusk_pair(p):

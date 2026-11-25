@@ -3,7 +3,7 @@
   "layouts": [
     {
       "id": "mine_branch",
-      "title": "Lampwright\u2019s Siding",
+      "title": "Lampwright’s Siding",
       "width": 14,
       "depth": 10,
       "props": [
@@ -635,7 +635,7 @@
       ],
       "route": [
         [
-          -4.0,
+          -4,
           0.14,
           0.1
         ],
@@ -691,6 +691,21 @@
         -0.6,
         1.02,
         1
+      ],
+      "interiorVolumes": [
+        {
+          "min": [
+            -7.5,
+            -0.5,
+            -5.5
+          ],
+          "max": [
+            5.5,
+            4.5,
+            5.5
+          ],
+          "shade": 0.5
+        }
       ]
     },
     {
@@ -1051,7 +1066,7 @@
           "id": "prop_monsters_env_rift_backdrop_crag",
           "position": [
             0,
-            -2.0,
+            -2,
             -10.5
           ]
         },
@@ -1291,6 +1306,21 @@
         0.68,
         0.87,
         1
+      ],
+      "interiorVolumes": [
+        {
+          "min": [
+            -4.5,
+            -0.5,
+            -9.5
+          ],
+          "max": [
+            4.5,
+            4.5,
+            9.5
+          ],
+          "shade": 0.5
+        }
       ]
     }
   ]

@@ -279,33 +279,42 @@ def rune_band(p, x0, x1, y, z, seed):
 
 
 def rune_face(p, seed):
-    # One carved face toward +Z: two arched niches with relief wardens, a glyph frieze in a dark
-    # channel and a glowing ward disc between the niches.
-    for x in (-.92, .92):
-        section(p, [(x-.62, .62), (x+.62, .62), (x+.62, 2.50), (x, 3.02), (x-.62, 2.50)], .21, .25, 'hair', -.10)
-        block(p, x, .58, .26, 1.34, .10, .12, 'accent')
-        # A hooded warden in low relief holds a staff.
-        section(p, [(x-.30, .66), (x+.30, .66), (x+.22, 1.70), (x+.28, 2.06), (x+.12, 2.40), (x, 2.56),
-                    (x-.12, 2.40), (x-.28, 2.06), (x-.22, 1.70)], .25, .31, 'skin', .04)
-        block(p, x, 2.22, .31, .16, .04, .03, 'eye')
-    # The frieze: a dark channel with glowing glyph insets.
-    block(p, 0, 3.36, .22, 3.40, .34, .06, 'hair', ao=-.12)
+    # Deeply carved Gothic rune face toward +Z (~750 tris/face -> 2-sided vault_rune_wall ~1,650 tris):
+    # molded pointed-arch niches with keystones, sculpted armored warden reliefs, 3D raised glowing
+    # glyph frieze in a beveled channel, central carved ward medallion, and 3D dentil cornice.
+    for x in (-.94, .94):
+        # Stepped Gothic pointed-arch frame & dark recessed alcove.
+        section(p, [(x-.72, .56), (x+.72, .56), (x+.72, 2.54), (x, 3.12), (x-.72, 2.54)], .22, .29, 'primary', .02)
+        section(p, [(x-.60, .62), (x+.60, .62), (x+.60, 2.48), (x, 2.98), (x-.60, 2.48)], .21, .25, 'secondary', -.28)
+        block(p, x, 3.04, .29, .20, .22, .10, 'accent', cap_start=False)
+        block(p, x, .56, .28, 1.44, .12, .16, 'accent', bevel=.015)
+        # Sculpted relief hooded warden with pauldrons, helm visor & staff.
+        section(p, [(x-.32, .64), (x+.32, .64), (x+.24, 1.72), (x+.30, 2.08), (x+.14, 2.42), (x, 2.58),
+                    (x-.14, 2.42), (x-.30, 2.08), (x-.24, 1.72)], .25, .33, 'skin', .04)
+        block(p, x, 1.66, .34, .54, .09, .05, 'accent', cap_start=False)
+        for s in (-1, 1):
+            block(p, x+s*.28, 2.02, .33, .16, .20, .08, 'metal', corner=.02, cap_start=False)
+        block(p, x, 2.24, .34, .18, .055, .04, 'eye', cap_start=False)
+        strut(p, (x+.22, .68, .35), (x+.22, 2.54, .35), .024, 'metal')
+    # Beveled dark rune frieze channel with 3D protruding glowing glyph strokes.
+    block(p, 0, 3.38, .22, 3.44, .38, .06, 'hair', ao=-.16)
     rng = random.Random(seed)
     x = -1.52
-    while x < 1.40:
-        # Each glyph is a stroke and a cross bar set flush in the channel.
-        w = rng.choice((.12, .18, .24))
-        h = rng.choice((.20, .16, .24))
-        y = 3.36+rng.uniform(-.03, .03)
-        for x0, x1, y0, y1 in ((x+w*.35, x+w*.65, y-h/2, y+h/2), (x, x+w, y+h*rng.choice((-.3, .1, .3))-.025,
-                                                                   y+h*rng.choice((-.3, .1, .3))+.025)):
-            quad = [p.vert(V(x0, y0, .253)), p.vert(V(x1, y0, .253)), p.vert(V(x1, y1, .253)), p.vert(V(x0, y1, .253))]
-            p.face(quad, 'eye', ao=.10, toward=Z)
-        x += w+rng.uniform(.12, .20)
-    for y in (3.14, 3.58):
-        block(p, 0, y, .25, 3.44, .06, .07, 'accent')
-    p.prism((0, 2.10, .25), (0, 2.10, .31), .34, .30, 8, 'accent', up=Y)
-    p.prism((0, 2.10, .31), (0, 2.10, .34), .15, .12, 6, 'eye', up=Y)
+    while x < 1.38:
+        w = rng.choice((.14, .19, .24))
+        h = rng.choice((.20, .18, .24))
+        y = 3.38+rng.uniform(-.025, .025)
+        block(p, x+w*.50, y, .262, w*.30, h, .024, 'eye', cap_start=False)
+        block(p, x+w*.50, y+h*rng.choice((-.28, .08, .28)), .262, w, .05, .024, 'eye', cap_start=False)
+        x += w+rng.uniform(.14, .22)
+    for y in (3.14, 3.60):
+        block(p, 0, y, .26, 3.50, .07, .09, 'accent', cap_start=False)
+    # 3D dentil row under the cornice.
+    for k in range(7):
+        block(p, -1.35+k*.45, 3.74, .28, .20, .10, .10, 'skin', cap_start=False)
+    # Central carved octagonal ward medallion with glowing rune core.
+    p.prism((0, 2.06, .25), (0, 2.06, .33), .36, .31, 8, 'accent', up=Y)
+    p.prism((0, 2.06, .33), (0, 2.06, .365), .16, .13, 6, 'eye', up=Y)
 
 
 def rune_wall(p):

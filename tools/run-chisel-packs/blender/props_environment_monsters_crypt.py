@@ -37,6 +37,7 @@ from props_environment_monsters import drum, section, turn
 from props_environment_monsters_chambers import FLAG_JOINTS, flag_nodes
 from props_environment_monsters_vaults import hang
 from props_monsters_quarry import block, rock, strut
+from props_environment_monsters_statuary import chain, long_bone, rib_hoops
 from props_environment_monsters_statuary import skull as statuary_skull
 from props_environment_monsters_statuary import skull_relief, tomb_face
 
@@ -44,10 +45,10 @@ from props_environment_monsters_statuary import skull_relief, tomb_face
 # ---- Shared parts ------------------------------------------------------------------------
 
 def plain_pier(p, x, z, h):
-    # A square pier with a cap. It carries a corner of a bay.
-    block(p, x, (h-.26)/2, z, .50, h-.26, .50, 'skin', cap_start=False)
-    block(p, x, h-.13, z, .62, .26, .62, 'skin', ao=.05)
-    block(p, x, .14, z, .60, .28, .60, 'secondary', cap_start=False)
+    # A chamfered square pier with stepped plinth and molded capital.
+    block(p, x, (h-.28)/2, z, .50, h-.28, .50, 'skin', corner=.04, cap_start=False)
+    block(p, x, h-.14, z, .64, .28, .64, 'skin', ao=.05)
+    block(p, x, .15, z, .62, .30, .62, 'secondary', cap_start=False)
 
 
 def skull(p, x, y, z, s=1.0, face=-1):
@@ -56,9 +57,15 @@ def skull(p, x, y, z, s=1.0, face=-1):
 
 
 def bone_course(p, x0, x1, y, z, depth, face=-1):
-    # Long bones stacked end-on: a pale course with a darker seam line.
-    block(p, (x0+x1)/2, y+.13, z, x1-x0, .26, depth, 'accent', ao=.02)
-    block(p, (x0+x1)/2, y+.13, z+face*depth/2, x1-x0-.06, .03, .012, 'primary', ao=-.10, cap_start=False)
+    # Stacked individual long-bone ends + dark shadow backing inside an ossuary alcove.
+    block(p, (x0+x1)/2, y+.13, z-face*.04, x1-x0, .24, depth*.70, 'secondary', ao=-.22, cap_start=False)
+    n = max(3, int(round((x1-x0)/.34)))
+    step = (x1-x0)/n
+    for i in range(n):
+        cx = x0+(i+.5)*step
+        for dy in (.06, .18):
+            p.prism((cx-step*.42, y+dy, z+face*.02), (cx+step*.42, y+dy, z+face*.02), .042, .042, 4, 'accent', up=Z,
+                    ao=.04 if dy > .1 else -.04)
 
 
 def bay_walls(p, ports, h, face):
@@ -74,16 +81,36 @@ def bay_walls(p, ports, h, face):
 # ---- Ossuary corridors -------------------------------------------------------------------
 
 def ossuary_face(p, h, skulls=(3, 3)):
-    # A wall of bone niches. Two shelves hold courses of long bones topped by a row of skulls.
-    block(p, 0, h/2, 1.85, 3.00, h, .30, 'secondary', cap_start=False)
-    block(p, 0, .14, 1.62, 3.00, .28, .16, 'skin', cap_start=False)
-    block(p, 0, h-.12, 1.62, 3.00, .24, .16, 'skin', ao=.04)
-    for y, count in zip((.52, 1.40), skulls):
-        block(p, 0, y-.05, 1.59, 3.00, .10, .22, 'skin', ao=-.02)
-        bone_course(p, -1.40, 1.40, y, 1.62, .16)
+    # Deeply recessed Gothic ossuary alcoves (~580 tris/face -> 3-face apse ~1,980 tris <= 2,500):
+    # molded plinth, 3 arched bone-alcove bays with chamfered mullions, stacked 3D bone courses,
+    # faceted skulls, corbelled shelves, and a 3D dentil cornice.
+    block(p, 0, h/2, 1.88, 3.00, h, .24, 'secondary', ao=-.18, cap_start=False)
+    block(p, 0, .14, 1.60, 3.00, .28, .24, 'skin', cap_start=False)
+    block(p, 0, .32, 1.63, 3.00, .09, .18, 'secondary', cap_start=False)
+    # Vertical chamfered stone mullions divide the wall into two wide arched ossuary alcoves.
+    for x in (-1.38, 0.0, 1.38):
+        block(p, x, h*.50, 1.62, .22, h-.48, .26, 'skin', cap_start=False)
+        block(p, x, h-.32, 1.59, .28, .12, .30, 'secondary', cap_start=False)
+    # Pointed Gothic arch lintels over each alcove.
+    for cx in (-.69, .69):
+        for s in (-1, 1):
+            strut(p, (cx+s*.58, h-.68, 1.57), (cx, h-.36, 1.57), .08, 'skin')
+        block(p, cx, h-.38, 1.55, .16, .16, .12, 'accent', cap_start=False)
+    # Two tiered bone & skull shelves inside the recessed alcoves.
+    for row, (y, count) in enumerate(zip((.50, 1.34), skulls)):
+        block(p, 0, y-.05, 1.59, 2.94, .10, .28, 'skin', ao=-.02)
+        for cx in (-.69, .69):
+            bone_course(p, cx-.56, cx+.56, y, 1.64, .18)
         for k in range(count):
-            x = -1.0+2.0*k/(count-1) if count > 1 else .30
-            skull(p, x+(.08 if k % 2 else -.06), y+.26, 1.62, 1.0)
+            x = -1.04+2.08*k/(count-1) if count > 1 else .34
+            if abs(x) < .18:
+                x = .48 if row % 2 else -.48
+            yaw = math.pi+(.24 if k % 2 else -.20)
+            statuary_skull(p, x, y+.24, 1.61, 1.0, yaw=yaw, detail=0)
+    # 3D dentil cornice along the wall head.
+    for k in range(6):
+        block(p, -1.10+k*.44, h-.22, 1.53, .16, .09, .10, 'accent', cap_start=False)
+    block(p, 0, h-.10, 1.58, 3.00, .20, .30, 'skin', ao=.05)
 
 
 def ossuary_bay(p, ports, skulls):
@@ -114,30 +141,43 @@ def hall_pillar(p):
 
 
 def open_sarcophagus(p):
-    # A sarcophagus with its lid slid aside. A skeleton lies inside with its skull at -Z.
-    block(p, 0, .07, 0, 1.36, .14, 2.50, 'secondary', cap_start=False)
-    block(p, 0, .56, 0, 1.12, .84, 2.24, 'skin', taper=(1.04, 1.02), cap_start=False)
-    block(p, 0, .99, 0, 1.18, .06, 2.30, 'accent', cap_start=False)
+    # Plundered Gothic sarcophagus (~1,150 tris): molded feet, recessed pointed side arcades,
+    # iron ring handles, detailed skeleton inside, carved sword lid slid aside, and candle cluster.
+    block(p, 0, .07, 0, 1.40, .14, 2.54, 'secondary', bevel=.02, cap_start=False)
+    for x in (-.54, .54):
+        for z in (-1.06, 1.06):
+            block(p, x, .18, z, .24, .10, .24, 'secondary', taper=.82, cap_start=False)
+    block(p, 0, .58, 0, 1.14, .82, 2.26, 'skin', taper=(1.04, 1.02), cap_start=False)
+    block(p, 0, 1.00, 0, 1.22, .08, 2.34, 'accent', bevel=.015, cap_start=False)
     for s in (-1, 1):
-        for z in (-.56, .56):
-            block(p, s*.565, .56, z, .02, .40, .80, 'primary', ao=-.10, cap_start=False)
-            block(p, s*.585, .56, z, .02, .14, .14, 'accent', cap_start=False)
-    # The dark inside and the remains.
-    block(p, 0, 1.005, .25, .90, .01, 1.70, 'secondary', ao=-.30, cap_start=False)
-    skull(p, 0, 1.01, -.55, 1.0, -1)
-    for k in range(4):
-        strut(p, (-.20, 1.03, -.30+k*.12), (.20, 1.03, -.30+k*.12), .02, 'accent')
-    strut(p, (0, 1.03, -.40), (0, 1.03, .30), .025, 'accent')
+        for z in (-.68, 0.0, .68):
+            p.plate(V(s*.572, .58, z), V(s, 0, 0), Y, .52, .44, .025, 'primary', shrink=.82)
+            p.plate(V(s*.596, .58, z), V(s, 0, 0), Y, .18, .20, .022, 'accent', shrink=.68)
+        block(p, s*.59, .58, -.34, .06, .66, .08, 'secondary', cap_start=False)
+        block(p, s*.59, .58, .34, .06, .66, .08, 'secondary', cap_start=False)
+        p.tube([V(s*.62, .76, -.09), V(s*.65, .64, -.06), V(s*.65, .64, .06), V(s*.62, .76, .09)],
+               [.02, .02, .02, .02], 4, 'metal', up=X, cap_start=True, cap_end=True)
+    # Dark interior & detailed skeletal remains.
+    block(p, 0, 1.015, .20, .92, .02, 1.80, 'secondary', ao=-.32, cap_start=False)
+    statuary_skull(p, 0, 1.02, -.56, 1.05, yaw=math.pi+.18, detail=1)
+    strut(p, (0, 1.04, -.42), (0, 1.04, .32), .024, 'accent')
+    for k in range(5):
+        z = -.34+k*.11
+        long_bone(p, (-.22, 1.05, z), (.22, 1.05, z), .016, knobs=False)
+    block(p, 0, 1.05, .34, .28, .08, .16, 'accent', taper=.85, cap_start=False)
     for s in (-1, 1):
-        strut(p, (s*.10, 1.03, .35), (s*.14, 1.03, .95), .03, 'accent')
-    # The lid rests across one corner, half on the chest and half on the floor.
+        long_bone(p, (s*.12, 1.05, .38), (s*.16, 1.05, .98), .026)
+        long_bone(p, (s*.22, 1.05, -.36), (s*.30, 1.05, .18), .020)
+    # Slid-aside gabled lid with carved relief sword.
     with p.placed(Matrix.Translation(V(.70, .54, .30)) @ Matrix.Rotation(-.50, 4, 'Z') @ Matrix.Rotation(.18, 4, 'Y')):
-        section(p, [(-.62, -.06), (.62, -.06), (.62, .02), (.28, .12), (-.28, .12), (-.62, .02)], -1.15, 1.15, 'skin')
-        block(p, 0, .13, 0, .54, .03, 2.0, 'metal', cap_start=False)
-    # Candles at the foot.
-    for x, h in ((-.36, .22), (.32, .16)):
-        drum(p, x, .14, 1.36, [(.05, 0), (.05, h)], 'accent', 5)
-        p.tube([V(x, .14+h, 1.36), V(x, .19+h, 1.36)], [.035, .03], 4, 'eye', up=Z, tip_end=V(x, .27+h, 1.36))
+        section(p, [(-.64, -.06), (.64, -.06), (.64, .03), (.30, .14), (-.30, .14), (-.64, .03)], -1.16, 1.16, 'skin')
+        block(p, 0, .15, .12, .12, .04, 1.60, 'metal', taper=(.5, 1.0), cap_start=False)
+        block(p, 0, .16, -.54, .54, .05, .08, 'metal', cap_start=False)
+        block(p, 0, .16, -.74, .08, .04, .32, 'accent', cap_start=False)
+    # Clustered dripped candles at the foot.
+    for x, z, h in ((-.42, 1.38, .26), (-.30, 1.44, .18), (.28, 1.38, .22), (.40, 1.34, .14)):
+        drum(p, x, .14, z, [(.045, 0), (.042, h)], 'accent', 6)
+        p.tube([V(x, .14+h, z), V(x, .19+h, z)], [.03, .022], 4, 'eye', up=Z, tip_end=V(x, .27+h, z))
 
 
 def hanging_cage(p):
@@ -166,17 +206,51 @@ def hanging_cage(p):
 
 
 def soul_brazier(p):
-    # A stone brazier with a green soul fire: a stepped base, a fluted column and a wide bowl.
-    block(p, 0, .12, 0, 1.10, .24, 1.10, 'secondary', corner=.10, cap_start=False)
-    block(p, 0, .32, 0, .86, .16, .86, 'skin', corner=.08)
-    p.lathe([(.22, .40), (.18, .70), (.18, 1.00), (.26, 1.10)], 8, 'skin', band_regions=['skin', 'primary', 'skin'])
-    p.lathe([(.26, 1.10), (.58, 1.24), (.66, 1.40), (.60, 1.45)], 10, 'metal', cap_end=True,
-            band_regions=['metal', 'accent', 'metal'])
-    p.lathe([(.50, 1.45), (.48, 1.47)], 10, 'secondary', cap_end=True)
-    for k, (dx, dz, h, r) in enumerate(((0, 0, .95, .30), (.22, .10, .62, .20), (-.20, -.14, .70, .22),
-                                        (.05, -.26, .52, .16))):
-        p.lathe([(r, 1.45), (r*.7, 1.45+h*.45)], 6, 'eye', center=(dx, 0, dz), phase=k*.4,
-                tip_end=V(dx+.04, 1.45+h, dz-.02))
+    # Hero stone-and-iron soul brazier (~1,350 tris, 2.40 m module): stepped octagonal plinth with
+    # relief plaques & dripped candle clusters, fluted pedestal, 4 curved iron scroll brackets,
+    # chained riveted cauldron with corner skull bosses, and spiraling emerald soul-flame tongues.
+    block(p, 0, .10, 0, 1.18, .20, 1.18, 'secondary', corner=.16, cap_start=False)
+    block(p, 0, .28, 0, .94, .18, .94, 'skin', corner=.12, cap_start=False)
+    block(p, 0, .42, 0, .78, .10, .78, 'secondary', corner=.10, cap_start=False)
+    for side in range(4):
+        with p.placed(turn(side)):
+            p.plate(V(0, .28, .472), Z, Y, .44, .12, .025, 'primary', shrink=.82)
+            # Corner dripped candles on the stepped plinth.
+            for dx, h in ((.36, .16), (.43, .10)):
+                drum(p, dx, .20, .42, [(.032, 0), (.028, h)], 'accent', 5)
+                p.prism((dx, .20+h, .42), (dx, .20+h+.05, .42), .018, .008, 4, 'eye', up=Z,
+                        tip_end=V(dx, .20+h+.09, .42))
+    # Fluted column pedestal with iron collar rings.
+    p.lathe([(.26, .46), (.20, .64), (.19, .98), (.29, 1.10)], 10, 'skin',
+            band_regions=['secondary', 'skin', 'primary'])
+    for y, r in ((.62, .22), (.98, .22)):
+        p.lathe([(r, y), (r, y+.06)], 10, 'metal')
+    # Four ornate S-curve wrought-iron scroll brackets cradling the fire bowl + hanging chains.
+    for i in range(4):
+        a = i*math.tau/4+math.pi/4
+        c, s = math.cos(a), math.sin(a)
+        p.tube([V(c*.22, .56, s*.22), V(c*.44, .76, s*.44), V(c*.38, 1.02, s*.38), V(c*.62, 1.24, s*.62)],
+               [.034, .030, .028, .032], 5, 'metal', up=Z, cap_start=True, cap_end=True)
+        # Outward-facing iron skull boss on the rim.
+        statuary_skull(p, c*.64, 1.26, s*.64, .65, yaw=math.atan2(c, s), detail=0)
+        # Hanging chain swag looping from this corner to the next corner around the cauldron belly.
+        a2 = (i+1)*math.tau/4+math.pi/4
+        c2, s2 = math.cos(a2), math.sin(a2)
+        mid_a = a+math.pi/4
+        p1 = V(c*.62, 1.32, s*.62)
+        pm = V(math.cos(mid_a)*.56, 1.06, math.sin(mid_a)*.56)
+        p2 = V(c2*.62, 1.32, s2*.62)
+        chain(p, p1, pm, 4, .036, 'metal')
+        chain(p, pm, p2, 4, .036, 'metal')
+    # Wide riveted iron fire cauldron with closed rim & coal bed.
+    p.lathe([(.26, 1.10), (.56, 1.22), (.68, 1.36), (.66, 1.45), (.56, 1.46)], 12, 'metal',
+            cap_end=True, band_regions=['metal', 'primary', 'accent', 'metal'])
+    p.lathe([(.54, 1.45), (.48, 1.48)], 10, 'secondary', cap_end=True)
+    # Multi-layered spiraling emerald soul flames.
+    for k, (dx, dz, h, r) in enumerate(((0, 0, .94, .28), (.22, .12, .66, .19), (-.22, -.12, .72, .20),
+                                        (.08, -.24, .56, .16), (-.16, .20, .52, .15), (.24, -.08, .44, .13))):
+        p.lathe([(r, 1.46), (r*.72, 1.46+h*.42), (r*.36, 1.46+h*.76)], 6, 'eye', center=(dx, 0, dz),
+                phase=k*.45, tip_end=V(dx+.05*math.cos(k), 1.46+h, dz+.05*math.sin(k)))
 
 
 def wall_torch(p):
@@ -352,42 +426,104 @@ def ore_crane(p):
 # ---- Skull portal ------------------------------------------------------------------------
 
 def skull_portal(p):
+    # Colossal carved skull portal (~2,600 tris, 10.0 m hero): faceted sculpted cranium with
+    # parietal crest & temporal hollows, deeply sunken eye sockets with ember-eye cores,
+    # bifurcated nasal cavity, carved jawbone/teeth/fangs, cracked stonework, and ribbed horns
+    # with iron binding collars. Keeps exact 2.40 x 3.00 m clear mouth passage (Z -0.80..0.80).
     depth = (-.80, .80)
-    door, lintel = 1.20, 3.00
-    # The cranium: a rounded crown above the jaw line.
-    crown = [(-3.6, 3.60)]
+    door = 1.20
+    # Sculpted multi-ring cranium dome: projects forward in stepped organic brow/forehead facets.
+    crown_base = [(-3.65, 3.60)]
+    for i in range(1, 12):
+        a = math.pi*(1-i/12)
+        r_x = 3.85+(0.16 if i in (3, 9) else (-0.12 if i in (2, 10) else 0.0))
+        r_y = 4.05+(0.18 if i == 6 else 0.0)
+        crown_base.append((math.cos(a)*r_x, 5.42+math.sin(a)*r_y))
+    crown_base.append((3.65, 3.60))
+    section(p, crown_base, *depth, 'skin')
+    # Layered stepped forehead & parietal dome plates breaking up the flat front slab.
+    forehead = [(-3.10, 5.95)]
     for i in range(1, 10):
         a = math.pi*(1-i/10)
-        crown.append((math.cos(a)*3.8, 5.40+math.sin(a)*4.0))
-    crown.append((3.6, 3.60))
-    section(p, crown, *depth, 'skin')
-    # The cheeks frame the mouth. The passage keeps 2.4 x 3.0 m clear.
+        forehead.append((math.cos(a)*3.18, 6.20+math.sin(a)*2.85))
+    forehead.append((3.10, 5.95))
+    section(p, forehead, .80, 1.02, 'skin', .04)
+    # Sculpted parietal sagittal ridge & lateral brow-plate courses.
+    section(p, [(-.52, 6.90), (.52, 6.90), (.36, 9.30), (0, 9.52), (-.36, 9.30)], .80, 1.18, 'primary', .08)
     for s in (-1, 1):
-        cheek = [(s*door, 0), (s*3.20, 0), (s*3.60, 1.80), (s*3.70, 3.70), (s*door, 3.70)]
+        # Temporal hollows inset on each side of the cranium.
+        section(p, [(s*2.65, 5.40), (s*3.58, 5.60), (s*3.45, 7.20), (s*2.45, 7.00)][::s],
+                .72, .86, 'secondary', -.22)
+        # Cheeks framing the 2.4 x 3.0 m clear mouth passage.
+        cheek = [(s*door, 0), (s*3.30, 0), (s*3.72, 1.85), (s*3.78, 3.72), (s*door, 3.72)]
         section(p, cheek[::s], *depth, 'skin')
-    block(p, 0, 3.35, 0, 2*door+.02, .70, 1.60, 'skin', cap_start=True)
-    # Brow ridge, eye sockets with ember eyes, and the nose.
+        # Stepped ashlar stonework courses along outer temple-wall flanks.
+        for y in (.35, 1.15, 2.05, 2.95, 3.85):
+            block(p, s*3.48, y, .0, .56, .66, 1.72, 'primary' if int(y) % 2 else 'secondary',
+                  bevel=.025, cap_start=False)
+    block(p, 0, 3.36, 0, 2*door+.04, .72, 1.62, 'skin', cap_start=True)
+
+    # Deeply sunken multi-stepped eye sockets with dark orbit rings & faceted glowing ember cores.
     for s in (-1, 1):
-        section(p, [(s*.60, 5.10), (s*2.40, 5.10), (s*2.60, 6.10), (s*1.80, 6.40), (s*.70, 6.10)][::s],
-                .80, .86, 'secondary', -.30)
-        with p.placed(Matrix.Translation(V(s*1.55, 5.70, .86)) @ Matrix.Rotation(-math.pi/2, 4, 'X')):
-            p.lathe([(.36, 0), (.22, .16)], 7, 'eye', cap_end=True)
-    section(p, [(-.45, 4.10), (.45, 4.10), (0, 4.90)], .80, .86, 'secondary', -.30)
+        section(p, [(s*.52, 4.96), (s*2.52, 4.96), (s*2.72, 6.18), (s*1.82, 6.52), (s*.64, 6.18)][::s],
+                .80, .98, 'primary', -.14)
+        section(p, [(s*.66, 5.10), (s*2.38, 5.10), (s*2.54, 6.06), (s*1.80, 6.34), (s*.74, 6.06)][::s],
+                .80, .90, 'secondary', -.38)
+        with p.placed(Matrix.Translation(V(s*1.55, 5.68, .90)) @ Matrix.Rotation(-math.pi/2, 4, 'X')):
+            p.lathe([(.44, 0), (.36, .10), (.22, .24)], 8, 'eye', cap_end=True,
+                    band_regions=['eye', 'eye'], band_ao=[.05, .18])
+        # Sculpted orbital brow-spurs framing the eyes.
+        block(p, s*2.55, 5.62, 1.00, .28, .92, .22, 'skin', cap_start=False)
+        block(p, s*.58, 5.62, .98, .22, .86, .20, 'skin', cap_start=False)
+
+    # Recessed nasal cavity (dark interior behind the sculpted nasal bridge from skull_relief).
+    section(p, [(-.52, 4.02), (.52, 4.02), (.26, 4.66), (0, 4.98), (-.26, 4.66)], .80, .90, 'secondary', -.42)
     skull_relief(p)
-    # Upper teeth line the passage head. Their tips stay above 2.6 m.
+
+    # Sculpted faceted upper jaw teeth lining the passage lintel (tips safely >= 2.66 m!).
     for i in range(6):
         x = -1.00+i*.40
-        p.tube([V(x, 3.00, .70), V(x, 2.84, .72)], [.14, .10], 4, 'accent', up=Z, tip_end=V(x, 2.66, .74))
-    # Fangs at the outer corners and a cracked plate across the crown.
+        h_tip = 2.66 if i in (0, 5) else (2.72 if i in (1, 4) else 2.70)
+        block(p, x, 3.06, .74, .28, .16, .22, 'skin', cap_start=False)
+        p.tube([V(x, 3.00, .72), V(x, 2.86, .74)], [.15, .11], 5, 'accent', up=Z, tip_end=V(x, h_tip, .77))
+
+    # Massive curved outer fangs with beveled root sockets + iron-collared ribbed giant horns.
     for s in (-1, 1):
-        p.tube([V(s*2.10, 3.70, .82), V(s*2.15, 3.20, .86)], [.22, .14], 4, 'accent', up=Z, tip_end=V(s*2.20, 2.40, .90))
-        p.tube([V(s*3.50, 6.20, 0), V(s*4.50, 7.40, .20), V(s*4.70, 8.90, .10), V(s*4.30, 9.60, -.10)],
-               [.55, .42, .26, .12], 6, 'accent', up=Z, tip_end=V(s*3.90, 10.0, -.20),
-               band_regions=['accent', 'primary', 'accent'])
-    block(p, -.72, 8.00, .25, 1.75, .14, .85, 'secondary', ao=-.20, right=V(1, -.3, 0).normalized(), up=Z,
-          cap_start=False)
-    # Stepped threshold slabs in the mouth.
-    block(p, 0, .08, 0, 2*door, .16, 1.62, 'secondary', cap_start=False)
+        block(p, s*2.08, 3.74, .88, .54, .34, .32, 'primary', corner=.05, cap_start=False)
+        p.tube([V(s*2.08, 3.68, .86), V(s*2.14, 3.16, .92), V(s*2.18, 2.68, .96)],
+               [.24, .18, .11], 6, 'accent', up=Z, tip_end=V(s*2.10, 2.26, .94))
+        # Ribbed 8-station curved giant horns with iron binding bands.
+        horn_path = [
+            V(s*3.45, 6.18, 0.0), V(s*4.18, 6.72, .16), V(s*4.68, 7.56, .22),
+            V(s*4.82, 8.48, .16), V(s*4.62, 9.26, .02), V(s*4.24, 9.74, -.12),
+        ]
+        p.tube(horn_path, [.62, .52, .42, .30, .19, .10], 8, 'accent', up=Z,
+               tip_end=V(s*3.84, 10.02, -.24),
+               band_regions=['metal', 'accent', 'primary', 'accent', 'primary'])
+        # Iron collar rings at the horn root and mid-span.
+        for pt, r_ring in ((horn_path[1], .56), (horn_path[2], .46)):
+            p.lathe([(r_ring, -.09), (r_ring+.04, 0), (r_ring, .09)], 8, 'metal', center=tuple(pt))
+
+    # Deep weathered fissure cracks & sculpted cranium suture reliefs across the forehead & crown.
+    for cx, cy, w_cr, rot in ((-.82, 8.05, 1.85, -.34), (1.18, 7.45, 1.35, .42), (-.22, 6.55, .95, .18)):
+        block(p, cx, cy, 1.03, w_cr, .12, .12, 'secondary', ao=-.32,
+              right=V(math.cos(rot), math.sin(rot), 0), up=V(-math.sin(rot), math.cos(rot), 0), cap_start=False)
+    for s in (-1, 1):
+        # Stepped brow-boss studs & flanking carved temple corner buttresses at the cranium shoulders.
+        for bx, by in ((s*1.05, 7.12), (s*1.95, 7.22), (s*2.65, 6.96)):
+            p.plate(V(bx, by, 1.24), Z, Y, .28, .22, .055, 'accent', shrink=.68)
+        block(p, s*3.12, 7.62, .72, .56, 1.12, .62, 'primary', bevel=.04, cap_start=False)
+        block(p, s*2.42, 8.64, .78, .68, .44, .52, 'secondary', bevel=.03, cap_start=False)
+    # Central crown keystone boss crowning the parietal crest.
+    p.plate(V(0, 8.42, 1.18), Z, Y, .52, .64, .08, 'accent', shrink=.72)
+
+    # Stepped carved threshold sill + flanking rubble/skull cairns outside the passage.
+    block(p, 0, .08, 0, 2*door+.10, .16, 1.66, 'secondary', cap_start=False)
+    for x in (-.82, 0, .82):
+        block(p, x, .155, .74, .62, .02, .18, 'accent', cap_start=False)
+    for s, seed in ((-1, 1481), (1, 1482)):
+        rock(p, s*3.40, 0, .96, .52, .44, .46, seed, 'secondary', 6)
+        statuary_skull(p, s*3.20, .38, 1.04, 1.15, yaw=-s*.35, detail=0)
 
 
 # ---- Canyon threshold --------------------------------------------------------------------
@@ -435,54 +571,106 @@ def canyon_stair(p):
 
 
 def canyon_cliff(p, seed):
-    # Stacked columns of canyon rock with ledges, 8 m long and up to 12 m high. The front is at Z = 0.
-    # Each column is an irregular six-sided prism with a sloped, broken top and a set-back upper drum.
+    # Stepped faceted canyon mesas (~1,650 tris, 8 m wide, up to 12.6 m high, front near Z = 0):
+    # staggered sedimentary sandstone buttes, overhanging caprock strata shelves, eroded spires,
+    # terraced cliffside ledges/walkways, and talus scree boulders.
     rng = random.Random(seed)
     x = -4.0
+    col_idx = 0
     while x < 3.6:
-        w = min(rng.uniform(1.0, 1.7), 4.0-x)
-        h = rng.uniform(6.5, 12.0)
-        cx, cz = x+w/2, -rng.uniform(.7, 1.1)+rng.uniform(-.3, .3)
-        radii = [rng.uniform(.80, 1.0) for _ in range(6)]
+        w = min(rng.uniform(1.1, 1.85), 4.0-x)
+        # Dramatic stepped mesa silhouette: alternate towering buttes, mid terraces, and eroded spires.
+        tier = (col_idx + seed) % 3
+        h = rng.uniform(9.8, 12.6) if tier == 0 else (rng.uniform(6.8, 9.4) if tier == 1 else rng.uniform(8.2, 11.4))
+        cx, cz = x+w/2, -rng.uniform(.75, 1.18)+rng.uniform(-.25, .25)
+        sides = 7
+        radii = [rng.uniform(.78, 1.05) for _ in range(sides)]
         phase = rng.uniform(0, math.pi/3)
-        tilt = (rng.uniform(-.5, .5), rng.uniform(-.4, .4))
+        tilt = (rng.uniform(-.45, .45), rng.uniform(-.35, .35))
 
         def ring(y, scale, shift=0.0, slope=False):
             pts = []
-            for i in range(6):
-                a = phase+i*math.tau/6
-                px, pz = math.cos(a)*w*.55*radii[i]*scale, math.sin(a)*1.05*radii[i]*scale
+            for i in range(sides):
+                a = phase+i*math.tau/sides
+                px, pz = math.cos(a)*w*.58*radii[i]*scale, math.sin(a)*1.08*radii[i]*scale
                 py = y+(tilt[0]*px+tilt[1]*pz if slope else 0)
                 pts.append(V(cx+px, py, cz+pz+shift))
             return pts
-        split = h*rng.uniform(.45, .65)
+        s1 = h*rng.uniform(.28, .38)
+        s2 = h*rng.uniform(.58, .72)
         region = rng.choice(('skin', 'skin', 'primary'))
-        p.loft([ring(0, 1.08), ring(split, 1.0), ring(split+.25, .90, -.10), ring(h, .78, -.15, True)], region,
-               band_regions=[region, 'secondary', region], band_ao=[-.06, -.10, .03], cap_end=True)
-        x += w*.86
-    for k in range(3):
-        y = rng.uniform(2.0, 7.0)
-        x0 = rng.uniform(-3.4, 2.4)
-        block(p, x0+.5, y, -.10, rng.uniform(1.2, 2.2), .45, 1.30, 'secondary', taper=(1.0, .7), ao=-.04)
-    for k in range(3):
-        rock(p, rng.uniform(-3.2, 3.2), 0, rng.uniform(.10, .40), rng.uniform(.40, .70), rng.uniform(.5, .9),
-             rng.uniform(.35, .55), seed+k, 'primary', 6)
+        # 6-ring stepped sedimentary stratification with undercut shelves and overhanging caprock.
+        p.loft([
+            ring(0, 1.12),
+            ring(s1, 1.02, -.04),
+            ring(s1+.26, .92, -.12),
+            ring(s2, .96, -.08),
+            ring(s2+.24, .82, -.18),
+            ring(h-.55, .86, -.12),
+            ring(h, .76, -.16, True),
+        ], region, band_regions=[region, 'secondary', 'primary', 'secondary', region, 'accent'],
+               band_ao=[-.08, -.14, -.02, -.14, .02, .08], cap_end=True)
+        # Eroded spire pinnacle on select tall columns.
+        if tier == 2:
+            p.tube([V(cx, h-.3, cz-.15), V(cx+rng.uniform(-.15, .15), h+1.1, cz-.12)],
+                   [.38, .22], 5, 'skin', up=Z, tip_end=V(cx+rng.uniform(-.2, .2), h+2.1, cz-.10))
+        x += w*.84
+        col_idx += 1
+
+    # Stepped horizontal caprock ledges deeply rooted into the cliff columns with corbelled undersides.
+    for k, (lx, ly, lw, ld) in enumerate((
+        (-2.2+rng.uniform(-.25, .25), rng.uniform(2.6, 4.0), rng.uniform(1.6, 2.3), 1.40),
+        (.2+rng.uniform(-.3, .3), rng.uniform(4.8, 6.4), rng.uniform(1.8, 2.5), 1.35),
+        (2.1+rng.uniform(-.25, .25), rng.uniform(3.2, 4.8), rng.uniform(1.5, 2.1), 1.30),
+        (-1.0+rng.uniform(-.25, .25), rng.uniform(7.2, 8.6), rng.uniform(1.6, 2.2), 1.25),
+    )):
+        # Grounded corbel rock base welding the shelf into the main mesa mass.
+        block(p, lx, ly-.34, -.64, lw*.86, .42, ld*.92, 'primary', taper=(.72, .68), ao=-.12, cap_start=False)
+        block(p, lx, ly, -.54, lw, .44, ld, 'secondary' if k % 2 else 'primary',
+              taper=(1.0, .78), bevel=.05, ao=-.06)
+        block(p, lx+rng.uniform(-.15, .15), ly+.34, -.62, lw*.82, .28, ld*.78, 'skin',
+              bevel=.04, ao=.04, cap_start=False)
+
+    # Terraced cliffside timber-and-stone walkway / lookout ledge on cliff_b (breaks boxy rock walls!).
+    if seed % 2 == 1:
+        wy = 4.60 if seed == 1709 else 5.20
+        for px in (-1.65, -.55, .55, 1.65):
+            strut(p, (px, wy-1.35, -.35), (px, wy-.08, .32), .075, 'primary')
+        for k in range(8):
+            block(p, -1.75+k*.50, wy, .08, .46, .12, .92, 'primary' if k % 2 else 'secondary',
+                  ao=-.03*(k % 2), cap_start=False)
+        for px in (-1.80, 0.0, 1.80):
+            block(p, px, wy+.48, .48, .12, .86, .12, 'primary', cap_start=False)
+        strut(p, (-1.80, wy+.82, .48), (1.80, wy+.82, .48), .045, 'primary')
+        strut(p, (-1.80, wy+.44, .48), (1.80, wy+.44, .48), .032, 'primary')
+        block(p, -.95, wy+.28, .02, .46, .44, .44, 'secondary', corner=.03, cap_start=False)
+
+    # Angular talus scree boulders & eroded foot ribs (kept compact Z <= +0.52 so routes stay clear).
+    for k in range(5):
+        bx = -3.2+k*1.6+rng.uniform(-.25, .25)
+        rock(p, bx, 0, rng.uniform(.06, .34), rng.uniform(.42, .74), rng.uniform(.55, 1.15),
+             rng.uniform(.32, .52), seed+20+k, ('primary', 'skin', 'secondary')[k % 3], 6)
 
 
 def obelisk(p):
-    # A carved obelisk on a stepped base. Rune bands and a capped point.
-    block(p, 0, .20, 0, 1.70, .40, 1.70, 'secondary', bevel=.04, cap_start=False)
-    block(p, 0, .58, 0, 1.30, .36, 1.30, 'skin', bevel=.04)
-    block(p, 0, 3.66, 0, .84, 5.80, .84, 'skin', taper=.62, cap_start=False, cap_end=False)
-    p.prism((0, 6.56, 0), (0, 6.60, 0), .37, .37, 4, 'accent', up=Z, phase=math.pi/4, cap_start=False,
-            tip_end=V(0, 7.30, 0))
-    for y, w in ((1.50, .80), (4.40, .64)):
-        block(p, 0, y, 0, w+.06, .14, w+.06, 'metal', cap_start=False)
+    # A carved sandstone obelisk on a stepped bevelled plinth (~750 tris): corner bronze clamps,
+    # recessed rune glyph panels, skull relief medallion, and a metal-banded pyramidion point.
+    block(p, 0, .20, 0, 1.76, .40, 1.76, 'secondary', bevel=.05, cap_start=False)
+    block(p, 0, .58, 0, 1.36, .36, 1.36, 'skin', bevel=.04)
+    block(p, 0, .84, 0, 1.12, .16, 1.12, 'secondary', bevel=.03, cap_start=False)
+    block(p, 0, 3.74, 0, .86, 5.66, .86, 'skin', taper=.62, cap_start=False, cap_end=False)
+    p.prism((0, 6.56, 0), (0, 6.62, 0), .38, .38, 4, 'accent', up=Z, phase=math.pi/4, cap_start=False,
+            tip_end=V(0, 7.36, 0))
+    for y, w in ((1.48, .82), (3.10, .72), (4.72, .62), (6.48, .54)):
+        block(p, 0, y, 0, w+.08, .14, w+.08, 'metal', cap_start=False)
     for side in range(4):
         with p.placed(turn(side)):
-            for k, y in enumerate((2.10, 2.70, 3.30)):
-                w = .26-.02*k
-                block(p, 0, y, .37-.02*k, w, .40, .03, 'accent' if k != 1 else 'primary', cap_start=False)
+            p.plate(V(0, .58, .682), Z, Y, .80, .22, .025, 'primary', shrink=.82)
+            for k, y in enumerate((2.05, 2.55, 3.65, 4.15, 5.25, 5.75)):
+                z_face = .39-.024*k
+                w = .28-.018*k
+                block(p, 0, y, z_face, w, .36, .035, 'accent' if k % 2 == 0 else 'primary', cap_start=False)
+            statuary_skull(p, 0, 1.05, .46, .9, yaw=0.0, detail=0)
 
 
 def broken_column(p):
