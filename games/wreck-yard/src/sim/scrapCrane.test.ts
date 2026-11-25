@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'vitest';
-import { FLOOR_Y } from './constants';
+import { FLOOR_Y, VOXEL_SIZE } from './constants';
 import { NEUTRAL_INPUT } from './input';
+import { add, rotate, rotateInverse, sub, type Vec3 } from './math';
 import { addPhysicsBodies, makePhysicsBody, makeWorld, physicsBodyById, removePhysicsBody, shellBody, type OpenYardPhysicsWorld } from './physics';
 import { craneSpawns, INITIAL_CRANE, installCrane, pressCrane, stepCrane, type CraneState } from './scrapCrane';
 import { CRANE, CRANE_SOLIDS } from './scrapCraneSite';
@@ -37,15 +38,30 @@ test('the suspended magnet lifts a beam off center and lets it swing', () => {
   expect(fixture.state.phase).toBe('hoisting');
   let tilt = 0;
   let swing = 0;
+  let maxLocalY = -Infinity;
+  const beamBody = fixture.bodies.find((b) => b.id === 'crane-scrap-beam')!;
+  const half: Vec3 = [beamBody.dims.x * VOXEL_SIZE / 2, beamBody.dims.y * VOXEL_SIZE / 2, beamBody.dims.z * VOXEL_SIZE / 2];
   for (let frame = 0; frame < 150 && fixture.state.phase !== 'release'; frame++) {
     fixture.step();
-    tilt = Math.max(tilt, Math.abs(beam().orientation.x));
+    const b = beam();
+    tilt = Math.max(tilt, Math.abs(b.orientation.x));
     const magnet = physicsBodyById(fixture.physics, CRANE.magnetId)!;
     const anchor = physicsBodyById(fixture.physics, CRANE.anchorId)!;
     swing = Math.max(swing, Math.abs(magnet.x - anchor.x));
+    const mPos: Vec3 = [magnet.x, magnet.y, magnet.z];
+    const mRot = [magnet.orientation.x, magnet.orientation.y, magnet.orientation.z, magnet.orientation.w] as const;
+    const bPos: Vec3 = [b.x, b.y, b.z];
+    const bRot = [b.orientation.x, b.orientation.y, b.orientation.z, b.orientation.w] as const;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      const worldCorner = add(bPos, rotate([sx * half[0], sy * half[1], sz * half[2]], bRot));
+      const local = rotateInverse(sub(worldCorner, mPos), mRot);
+      maxLocalY = Math.max(maxLocalY, local[1]);
+    }
   }
   expect(tilt).toBeGreaterThan(0.15);
   expect(swing).toBeGreaterThan(0.15);
+  // No corner of the beam may ever pass upward through the magnet's bottom face.
+  expect(maxLocalY).toBeLessThanOrEqual(-CRANE.magnetHalfHeight + 0.015);
   expect(beam().y).toBeGreaterThan(initial.y + 1.3);
   expect(fixture.state.phase).toBe('release');
 });

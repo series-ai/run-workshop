@@ -10,10 +10,12 @@ import type { YardBody } from './state';
 import { BIN_X, CRANE, MAGNET_HALF_HEIGHT, MAGNET_RADIUS, PICKUP_X, RAIL_Y, TRACK_Z } from './scrapCraneSite';
 
 const ROPE_LENGTH = 1.15;
-const PARK_Y = FLOOR_Y + 0.62 + ROPE_LENGTH;
+const PARK_Y = FLOOR_Y + 0.62 + MAGNET_HALF_HEIGHT + ROPE_LENGTH;
 const TRAVEL_Y = RAIL_Y - 0.28;
 const MAX_LOAD_KG = 3;
 const MAX_MOVE_M_PER_S = 2.75;
+/** Small gap below the magnet face so the welded load sits flush without fighting contact resolution. */
+const MAGNET_LATCH_CLEARANCE = 0.008;
 
 type CraneCargo = {
   readonly name: string;
@@ -57,7 +59,7 @@ export function installCrane(physics: OpenYardPhysicsWorld): void {
       filter: { categoryBits: 1n, maskBits: 0n },
     } },
     { id: CRANE.magnetId, body: {
-      kind: 'dynamic', position: vec3(meters, PICKUP_X, PARK_Y - ROPE_LENGTH, TRACK_Z), material: 'steel',
+      kind: 'dynamic', position: vec3(meters, PICKUP_X, PARK_Y - ROPE_LENGTH - MAGNET_HALF_HEIGHT, TRACK_Z), material: 'steel',
       shape: { type: 'cylinder', radius: meters(MAGNET_RADIUS), halfHeight: meters(MAGNET_HALF_HEIGHT) },
       mass: kilograms(1.4), linearDamping: perSecond(0.95), angularDamping: perSecond(1.25), filter: WORLD_FILTER,
     } },
@@ -65,7 +67,9 @@ export function installCrane(physics: OpenYardPhysicsWorld): void {
   const bodyA = physicsBodyHandle(physics, CRANE.anchorId);
   const bodyB = physicsBodyHandle(physics, CRANE.magnetId);
   physics.world.edit((edit) => edit.createJoint({
-    type: 'distance', bodyA, bodyB, minLength: meters(ROPE_LENGTH), maxLength: meters(ROPE_LENGTH),
+    type: 'distance', bodyA, bodyB,
+    anchorB: vec3(meters, 0, MAGNET_HALF_HEIGHT, 0),
+    minLength: meters(ROPE_LENGTH), maxLength: meters(ROPE_LENGTH),
     restLength: meters(ROPE_LENGTH),
   }));
 }
@@ -82,10 +86,11 @@ function latch(physics: OpenYardPhysicsWorld, metal: readonly YardBody[], magnet
   if (!hit || !cargo || cargo.material !== 'steel' || cargo.motion !== 'dynamic') return null;
   const bodyB = physicsBodyHandle(physics, cargo.id);
   if (world.readBody(bodyB).mass > MAX_LOAD_KG) return null;
-  const anchorA = world.readBodyLocalPoint(magnet, hit.point);
+  const localHit = world.readBodyLocalPoint(magnet, hit.point);
+  const anchorA = vec3(meters, localHit.x, -MAGNET_HALF_HEIGHT - MAGNET_LATCH_CLEARANCE, localHit.z);
   const anchorB = world.readBodyLocalPoint(bodyB, hit.point);
   const joint = world.edit((edit) => edit.createJoint({
-    type: 'point', bodyA: magnet, bodyB, anchorA, anchorB, collideConnected: false,
+    type: 'weld', bodyA: magnet, bodyB, anchorA, anchorB, collideConnected: true,
   })).created;
   return { name: cargo.id, jointId: joint.id };
 }
