@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { ELEVATOR, STORAGE_SOLIDS, type AttractionState, type ElevatorFloor } from '../sim/attractions';
 import { FLOOR_Y } from '../sim/constants';
-import { STORAGE_ELEVATOR_CAR_FIXTURE, STORAGE_FIXTURE_SOLIDS, STORAGE_INFO_SIGN, STORAGE_LANDING_SIGN_X, STORAGE_SHAFT_TOP_Y } from '../sim/storageFixtures';
+import { STORAGE_ELEVATOR_CAR_FIXTURE, STORAGE_FIXTURE_SOLIDS, STORAGE_INFO_SIGN, STORAGE_LANDING_SIGN_X, STORAGE_RESTACK_SIGN, STORAGE_SHAFT_TOP_Y } from '../sim/storageFixtures';
 import type { YardRender } from './presentation';
 import { ART_STYLE } from './style/artStyle';
 import { Toon } from './style/toonMaterial';
@@ -267,7 +267,7 @@ function paintRestackPanel(context: CanvasRenderingContext2D, status: Attraction
 function RestackControl({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   const panel = useCanvasPanel(360, 176);
   const lastStatus = useRef<AttractionState['resetStatus'] | null>(null);
-  const [x, , z] = ELEVATOR.resetButton;
+  const [x, y, z] = STORAGE_RESTACK_SIGN.center;
 
   useFrame(() => {
     const status = renderRef.current?.attractions.resetStatus;
@@ -284,7 +284,7 @@ function RestackControl({ renderRef }: { renderRef: MutableRefObject<YardRender 
 
   return (
     <group name="RestackControl">
-      <mesh position={[x, FLOOR_Y + 1.38, z + 0.437]} material={panel.material} raycast={noRaycast}>
+      <mesh position={[x, y, z + STORAGE_RESTACK_SIGN.size[2] / 2 + 0.007]} material={panel.material} raycast={noRaycast}>
         <planeGeometry args={[1.39, 0.68]} />
       </mesh>
     </group>

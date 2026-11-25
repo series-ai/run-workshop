@@ -10,6 +10,10 @@ export const STORAGE_LANDING_SIGN_X = -8.83;
 export const STORAGE_INFO_SIGN = box('storage-info-sign',
   [STORAGE.center[0], FLOOR_Y + 2.2, STORAGE.center[2] + STORAGE.rows * STORAGE.spacing * 0.5 + 0.33],
   [3.2, 1, 0.18]);
+/** Mounted on the back (-Z) edge of the restack pedestal so it never covers the button from the yard (+Z). */
+export const STORAGE_RESTACK_SIGN = box('storage-restack-sign',
+  [ELEVATOR.resetButton[0], FLOOR_Y + 1.27, ELEVATOR.resetButton[2] - 0.37],
+  [1.55, 0.82, 0.12]);
 
 /** Fixed storage parts that need static physics boxes. STORAGE_SOLIDS stays in attractions.ts. */
 export const STORAGE_FIXTURE_SOLIDS: readonly ShellBox[] = ofMaterial('steel', [
@@ -23,7 +27,7 @@ export const STORAGE_FIXTURE_SOLIDS: readonly ShellBox[] = ofMaterial('steel', [
   box('storage-restack-pedestal', [ELEVATOR.resetButton[0], FLOOR_Y + 0.35, ELEVATOR.resetButton[2]], [0.62, 0.7, 0.62]),
   box('storage-restack-top', [ELEVATOR.resetButton[0], FLOOR_Y + 0.78, ELEVATOR.resetButton[2]], [0.74, 0.16, 0.74]),
   box('storage-restack-button', [ELEVATOR.resetButton[0], FLOOR_Y + 0.91, ELEVATOR.resetButton[2]], [0.5, 0.12, 0.5]),
-  box('storage-restack-sign', [ELEVATOR.resetButton[0], FLOOR_Y + 1.38, ELEVATOR.resetButton[2] + 0.37], [1.55, 0.82, 0.12]),
+  STORAGE_RESTACK_SIGN,
 ]);
 
 /** Center and size for the control panel, relative to the native elevator body center. */

@@ -5,6 +5,7 @@ import { NEUTRAL_INPUT, TOOL, type YardInput } from './input';
 import { makePhysicsBody, physicsStateBodyById, removePhysicsBody, replacePhysicsBody, setPhysicsBodyLinearDamping, setPhysicsBodyVelocity, voxelStats } from './physics';
 import { RETURNS_PAIR } from './returns';
 import { createCrateSpawns } from './storage';
+import { STORAGE_FIXTURE_SOLIDS, STORAGE_RESTACK_SIGN } from './storageFixtures';
 import { replacePhysicsPose, aimFrom, patchPlayer, patchState, testSim, type YardFixture } from './testSim';
 
 function step(sim: YardFixture, ticks = 1, input: YardInput = NEUTRAL_INPUT): void {
@@ -420,6 +421,15 @@ describe('native checkpoint checksum', () => {
       expect(sim.commitment({ ...saved, state: { ...saved.state, bodies } })).not.toEqual(before);
       expect(sim.commitment(saved)).toEqual(before);
     } finally { sim.release(saved); }
+  });
+
+  it('mounts the restack sign behind the button facing the yard without overlapping the button or bay', () => {
+    const button = STORAGE_FIXTURE_SOLIDS.find((solid) => solid.id === 'storage-restack-button')!;
+    const signFrontZ = STORAGE_RESTACK_SIGN.center[2] + STORAGE_RESTACK_SIGN.size[2] / 2;
+    const signBackZ = STORAGE_RESTACK_SIGN.center[2] - STORAGE_RESTACK_SIGN.size[2] / 2;
+    const buttonBackZ = button.center[2] - button.size[2] / 2;
+    expect(signFrontZ).toBeLessThan(buttonBackZ);
+    expect(signBackZ).toBeGreaterThan(STORAGE_BOUNDS.max[2]);
   });
 
   it('replays the moving lift checksum after native and serialized restore', () => {
