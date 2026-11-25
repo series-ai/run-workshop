@@ -110,12 +110,12 @@ def prop_sim_env_power_pole(p):
 
 
 def prop_sim_env_power_pole_end(p):
-    # The last pole of a line. A guy wire braces it along the line.
+    # The last pole of a line. The span arrives from -X. A timber push brace on the span side
+    # stays in the pole row on the sidewalk, so nothing reaches across the curb into the lane.
     _pole(p, 0)
-    _rod(p, (0, 6.8, 0), (0, 0.05, 0.9), 0.012, 3, 'metal', cap_start=False, cap_end=False)
-    _rod(p, (0, 6.8, 0), (0, 0.05, -0.9), 0.012, 3, 'metal', cap_start=False, cap_end=False)
-    for z in (-0.9, 0.9):
-        _box(p, -0.1, 0.1, 0, 0.06, z - 0.1, z + 0.1, 'secondary')
+    _rod(p, (-0.06, 5.0, 0), (-1.3, 0.06, 0), 0.075, 5, 'primary', cap_start=False, cap_end=False)
+    _box(p, -1.48, -1.1, 0, 0.06, -0.16, 0.16, 'metal', ao=-0.04)
+    _box(p, -0.16, 0.04, 4.86, 5.1, -0.1, 0.1, 'metal')
 
 
 # ---- Courtyard laundry ---------------------------------------------------------------------

@@ -25,10 +25,17 @@ from math import atan2, cos, pi, sin, sqrt
 
 from mathutils import Matrix
 from polykit import V, X, Y, Z
-from props_environment_sim_streets import blob, faceted_sedan, limb, street_hornbeam, street_maple
+from props_environment_sim_streets import blob, faceted_sedan, limb, street_hornbeam, street_maple, tire, wheel_arch
 
 P = 2.958
 GROUND = 2.8
+
+
+def _box(p, x0, x1, y0, y1, z0, z1, region, **options):
+    x0, x1 = sorted((x0, x1))
+    y0, y1 = sorted((y0, y1))
+    z0, z1 = sorted((z0, z1))
+    p.box(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), region, **options)
 
 
 def _span(p, x0, x1, y0, y1, role, depth=0.2, z=0.0, **options):
@@ -89,6 +96,10 @@ def _brick_shop_window(p, x0, x1):
     _span(p, (a + b) / 2 - 0.03, (a + b) / 2 + 0.03, 0.57, 2.2, 'metal', depth=0.1)
     _span(p, x0, x1, 2.2, 2.72, 'accent', depth=0.26, z=0.02)
     _span(p, x0, x1, 2.72, GROUND, 'skin', depth=0.34, z=0.03)
+    # Plaster facings on the room side of the piers and the fascia, so a shop interior shows no brick.
+    for a, b in ((x0, x0 + 0.22), (x1 - 0.22, x1)):
+        _span(p, a, b, 0.012, 2.2, 'skin', depth=0.012, z=-0.128, cap_start=False)
+    _span(p, x0, x1, 2.2, GROUND, 'skin', depth=0.012, z=-0.142, cap_start=False)
 
 
 def prop_sim_env_brick_shopfront(p):
@@ -555,8 +566,10 @@ def prop_sim_env_subway_entrance(p):
         p.box((x, 2.78, 0), (0.26, 0.06, 4.04), 'metal')
         inner = -0.795 if x < 0 else 0.795
         face = X if x < 0 else -X
-        p.plate(V(inner, 1.0, -0.6), face, Y, 2.4, 1.6, 0.008, 'skin', shrink=1.0, ao=0.08)
-        p.plate(V(inner, 1.12, -0.6), face, Y, 2.4, 0.14, 0.012, 'accent', shrink=1.0, ao=0.1)
+        # Flat tile panels: no edge faces, so no lit strip shows along the top of the wall.
+        for y0, y1, off, region, ao in ((0.2, 1.8, 0.004, 'skin', 0.08), (1.05, 1.19, 0.008, 'accent', 0.1)):
+            u = inner + face.x * off
+            p.face([p.vert(V(u, y, z)) for y, z in ((y0, 0.6), (y0, -1.8), (y1, -1.8), (y1, 0.6))], region, toward=face, ao=ao)
         p.prism((inner + face.x * 0.06, 2.75, 1.95), (inner + face.x * 0.06, 0.95, -0.62), 0.025, 0.025, 4,
                 'metal', up=X)
     for x0, x1 in ((-0.8, -0.6), (0.6, 0.8)):
@@ -579,8 +592,10 @@ def prop_sim_env_subway_entrance(p):
         p.box((x, 0.72, -1.3), (0.44, 0.5, 0.02), 'eye', ao=0.1)
     # The escalator falls past the opening into a lit concourse wall.
     for x in (-0.62, 0.62):
-        p.loft([[V(x - 0.1, y0, z), V(x + 0.1, y0, z), V(x + 0.1, y1, z), V(x - 0.1, y1, z)]
-                for z, y0, y1 in ((-2.0, -1.1, 1.64), (-3.1, -1.1, 0.7))], 'skin', ao=-0.12)
+        # The escalator side walls reach the opening jambs at X = +/-0.8, so no slit opens beside them.
+        a, b = sorted((x - 0.1 * (1 if x > 0 else -1), x + 0.2 * (1 if x > 0 else -1)))
+        p.loft([[V(a, y0, z), V(b, y0, z), V(b, y1, z), V(a, y1, z)]
+                for z, y0, y1 in ((-1.9, -1.1, 1.64), (-3.1, -1.1, 0.7))], 'skin', ao=-0.12)
     p.loft([[V(-0.72, y, z), V(0.72, y, z), V(0.72, y + 0.1, z), V(-0.72, y + 0.1, z)]
             for z, y in ((-2.0, 1.64), (-3.1, 0.7))], 'secondary', ao=-0.06)
     p.loft([[V(-0.5, y - 0.12, z), V(0.5, y - 0.12, z), V(0.5, y, z), V(-0.5, y, z)]
@@ -651,10 +666,13 @@ def prop_sim_env_ambulance(p):
         _decal(p, V(x, 0.74, -0.85), face, 1.6, 0.12, 'secondary', ao=-0.08)
         # Corner beacons above the windscreen line and at the rear.
         for z, region in ((0.52, 'accent'), (-2.42, 'primary')):
-            p.box((side * 0.94, 2.63, z), (0.18, 0.1, 0.14), region, ao=0.16)
+            p.box((side * 0.94, 2.63, z), (0.18, 0.1, 0.14), region, ao=0.16, cap_start=False)
         for z in (1.65, -1.75):
-            _arch(p, side * 1.031, z, 0.47, 0.37, side)
-            _wheel(p, side * 0.97, z, 0.37, 0.26, side)
+            # The rear wheels sit under the 2.04 m patient body, the front wheels under the cab wings.
+            body_x = 1.02 if z < 0 else 0.99
+            _arch(p, side * (body_x + 0.011), z, 0.47, 0.37, side)
+            wheel_arch(p, side * body_x, z, 0.37, side, 'skin', well=False)
+            tire(p, side * (body_x + 0.012), z, 0.37, 0.26, side, n=8)
     # The curb-side door: two seams and a handle.
     for z in (-0.02, -0.98):
         _decal(p, V(1.021, 1.5, z), X, 0.025, 1.7, 'secondary', ao=-0.2)
@@ -677,9 +695,9 @@ def prop_sim_env_ambulance(p):
         p.plate(V(side * 0.6, 0.9, 2.47), lamp, Y, 0.44, 0.22, 0.012, 'secondary', shrink=1.0)
         _decal(p, V(side * 0.6, 0.9, 2.47) + lamp * 0.012, lamp, 0.34, 0.15, 'skin', ao=0.18)
     # A beacon bar over the windscreen.
-    p.box((0, 2.29, 0.85), (1.34, 0.1, 0.26), 'secondary')
-    p.box((-0.34, 2.38, 0.85), (0.6, 0.08, 0.22), 'primary', ao=0.16)
-    p.box((0.34, 2.38, 0.85), (0.6, 0.08, 0.22), 'accent', ao=0.16)
+    p.box((0, 2.29, 0.85), (1.34, 0.1, 0.26), 'metal', cap_start=False)
+    for x, region in ((-0.48, 'primary'), (-0.16, 'accent'), (0.16, 'primary'), (0.48, 'accent')):
+        p.box((x, 2.38, 0.85), (0.28, 0.08, 0.22), region, ao=0.18, cap_start=False, taper=(0.86, 0.9))
     # Grille, bars and bumper.
     grille = V(0, 0.2, 1).normalized()
     p.plate(V(0, 0.7, 2.48), grille, Y, 0.66, 0.26, 0.02, 'secondary', shrink=0.9, ao=-0.12)
@@ -696,8 +714,7 @@ def prop_sim_env_ambulance(p):
         _decal(p, V(x, 2.0, rear), back, 0.46, 0.44, 'eye', ao=0.1)
         _decal(p, V(x * 1.97, 1.05, rear), back, 0.1, 0.3, 'primary', ao=0.12)
     _decal(p, V(0, 1.15, rear - 0.001), back, 1.4, 0.1, 'primary')
-    p.box((0, 0.5, -2.56), (1.94, 0.16, 0.16), 'secondary', corner=0.04)
-    p.box((0, 0.56, -2.66), (0.9, 0.04, 0.14), 'metal')
+    p.box((0, 0.5, -2.56), (1.94, 0.16, 0.16), 'secondary', taper=(0.96, 0.9))
 
 
 def prop_sim_env_garbage_truck(p):
@@ -745,22 +762,41 @@ def prop_sim_env_fire_engine(p):
 # ---- Street furniture -----------------------------------------------------------------------
 
 def prop_sim_env_dumpster(p):
-    p.box((0, 0.66, 0), (1.8, 1.0, 1.1), 'accent', taper=(1.06, 1.1), cap_start=False)
-    p.box((0, 1.19, -0.29), (1.92, 0.06, 0.66), 'secondary', right=X, up=V(0, 1, 0.12))
-    p.box((0, 1.22, 0.32), (1.92, 0.06, 0.58), 'secondary', right=X, up=V(0, 1, -0.06))
+    # A steel skip with a sloped front, stiffening ribs, lift pockets, two split lids and castors.
+    body = [(0.16, 0.9, 0.52), (1.16, 0.96, 0.62)]
+    rings = [[V(-w, y, -d), V(w, y, -d), V(w, y, d + (0.06 if y > 1 else 0)), V(-w, y, d + (0.06 if y > 1 else 0))]
+             for y, w, d in body]
+    p.loft(rings, 'accent', cap_end=False, cap_start=True, ao=0.02)
+    _box(p, -0.98, 0.98, 1.1, 1.2, -0.66, 0.72, 'accent', cap_start=False, ao=0.08)
+    for x in (-0.6, 0.0, 0.6):
+        p.face([p.vert(V(x + dx, y, z)) for dx, y, z in ((-0.05, 0.2, 0.535), (0.05, 0.2, 0.535), (0.05, 1.1, 0.635),
+                                                          (-0.05, 1.1, 0.635))], 'secondary', toward=V(0, -0.1, 1),
+               ao=-0.1)
+    p.box((-0.48, 1.25, 0.04), (0.94, 0.06, 1.42), 'secondary', right=X, up=V(0, 1, 0.08))
+    p.box((0.48, 1.25, 0.04), (0.94, 0.06, 1.42), 'secondary', right=X, up=V(0, 1, 0.08))
     for side in (-1, 1):
-        p.box((side * 0.98, 0.7, 0), (0.12, 0.2, 0.7), 'metal')
-    for x in (-0.7, 0.7):
+        _box(p, side * 0.92, side * 1.06, 0.58, 0.82, -0.36, 0.36, 'metal', ao=-0.04)
+        _box(p, side * 0.9, side * 0.98, 1.16, 1.24, -0.6, -0.5, 'metal')
+    for x in (-0.72, 0.72):
         for z in (-0.4, 0.4):
-            p.box((x, 0.08, z), (0.12, 0.16, 0.12), 'metal', cap_start=False)
-    p.plate(V(0, 0.7, 0.6), Z, Y, 1.2, 0.36, 0.01, 'skin', shrink=0.95)
+            _post(p, x, z, 0.1, 0.16, 0.05, 0.05, 4, 'metal', cap_start=False)
+            p.prism((x - 0.03, 0.06, z), (x + 0.03, 0.06, z), 0.06, 0.06, 6, 'secondary', up=Y)
+    p.plate(V(0, 0.74, 0.58), V(0, -0.1, 1).normalized(), Y, 0.9, 0.24, 0.01, 'skin', shrink=0.95, ao=0.06)
 
 
 def prop_sim_env_wheelie_bins(p):
+    # Three wheelie bins. Each has a tapered body with a moulded rim, a hinged lid that overhangs at
+    # the front, a handle bar at the back (-Z) and two wheels on an axle.
     for x, region in ((-0.66, 'hair'), (0, 'accent'), (0.66, 'secondary')):
-        p.box((x, 0.5, 0), (0.58, 0.92, 0.7), region, taper=(1.05, 1.08), cap_start=False)
-        p.box((x, 0.99, 0.02), (0.64, 0.06, 0.8), region)
-        p.box((x, 0.1, -0.3), (0.5, 0.2, 0.12), 'metal', cap_start=False)
+        p.box((x, 0.52, 0), (0.56, 0.86, 0.66), region, taper=(1.08, 1.1), cap_start=False)
+        p.box((x, 0.95, 0.0), (0.62, 0.06, 0.74), region, cap_start=False, ao=0.06)
+        p.box((x, 1.0, 0.04), (0.6, 0.05, 0.74), region, taper=(0.96, 0.94), ao=0.1)
+        p.face([p.vert(V(x + u, y, 0.363)) for u, y in ((-0.2, 0.62), (0.2, 0.62), (0.2, 0.8), (-0.2, 0.8))], 'skin',
+               toward=V(0, -0.05, 1), ao=0.04)
+        _box(p, x - 0.24, x + 0.24, 0.9, 0.95, -0.4, -0.36, 'metal')
+        for side in (-1, 1):
+            p.prism((x + side * 0.2, 0.1, -0.28), (x + side * 0.27, 0.1, -0.28), 0.1, 0.1, 6, 'metal', up=Y,
+                    cap_start=False)
 
 
 def prop_sim_env_road_barrier(p):
@@ -808,14 +844,25 @@ def prop_sim_env_billboard(p):
 
 
 def prop_sim_env_traffic_light(p):
-    # The mast arm reaches 3.4 m over the lane at +Z.
+    # The mast arm reaches 3.4 m over the lane at +Z. Each signal head is a signal-yellow housing on
+    # a black backplate, with three lit lenses under black hood visors. The heads face +X.
     p.box((0, 0.06, 0), (0.4, 0.12, 0.4), 'metal', cap_start=False)
     _post(p, 0, 0, 0.12, 5.4, 0.09, 0.07, 6, 'secondary')
     p.prism((0, 5.2, 0), (0, 5.3, 3.4), 0.06, 0.04, 4, 'secondary', up=Y)
     for z, y in ((3.3, 4.7), (1.9, 4.75), (0.12, 2.75)):
-        p.box((0, y, z), (0.32, 0.92, 0.26), 'secondary')
+        p.box((-0.02, y, z), (0.04, 1.08, 0.44), 'secondary', cap_start=False)
+        p.box((0.1, y, z), (0.2, 0.92, 0.3), 'skin', cap_start=False, bevel=0.02)
         for i, region in enumerate(('primary', 'accent', 'hair')):
-            p.plate(V(0.17, y + 0.28 - 0.28 * i, z), X, Y, 0.16, 0.16, 0.02, region, shrink=0.8)
+            ly = y + 0.29 - 0.29 * i
+            p.prism((0.2, ly, z), (0.215, ly, z), 0.095, 0.085, 6, region, up=Y, cap_start=False, ao=0.2)
+            # A hood visor: a top and two cheeks that stand 0.14 m out from the housing face.
+            hood = [V(0.2, ly + 0.12, z - 0.12), V(0.2, ly + 0.12, z + 0.12), V(0.34, ly + 0.1, z + 0.12),
+                    V(0.34, ly + 0.1, z - 0.12)]
+            p.face([p.vert(v) for v in hood], 'secondary', toward=V(0.2, 1, 0), ao=-0.04)
+            for side in (-1, 1):
+                cheek = [V(0.2, ly + 0.12, z + side * 0.12), V(0.34, ly + 0.1, z + side * 0.12),
+                         V(0.24, ly - 0.02, z + side * 0.12)]
+                p.face([p.vert(v) for v in cheek], 'secondary', toward=V(0, 0, side), ao=-0.04)
     p.box((0, 1.1, 0.12), (0.18, 0.18, 0.1), 'metal')
 
 
@@ -863,22 +910,25 @@ def prop_sim_env_tree_planter(p):
 
 
 def prop_sim_env_planter_long(p):
-    p.box((0, 0.25, 0), (2.0, 0.5, 0.62), 'skin', cap_start=False)
-    p.box((0, 0.52, 0), (2.04, 0.06, 0.66), 'metal')
-    for x, h in ((-0.62, 0.95), (0, 1.1), (0.62, 0.9)):
-        p.lathe([(0.12, 0.5), (0.36, 0.66), (0.3, h - 0.12)], 6, 'hair', center=(x, 0, 0), cap_start=True,
-                tip_end=V(x, h, 0), phase=0.2 * x)
-    for x in (-0.32, 0.3):
-        p.box((x, 0.62, 0.2), (0.16, 0.12, 0.16), 'primary', corner=0.04)
+    # A 2 m trough with a coping, three faceted shrubs and flower clusters that spill over the rim.
+    p.box((0, 0.25, 0), (2.0, 0.5, 0.62), 'skin', cap_start=False, taper=(0.96, 0.92))
+    p.box((0, 0.53, 0), (2.06, 0.06, 0.7), 'metal', cap_start=False)
+    p.box((0, 0.5, 0), (1.86, 0.04, 0.5), 'secondary', cap_start=False)
+    for i, (x, h, r) in enumerate(((-0.6, 0.94, 0.34), (0.02, 1.08, 0.4), (0.62, 0.9, 0.32))):
+        blob(p, (x, h - r * 0.6, 0.0), r, r * 0.85, r * 0.8, 'hair', 140 + i, ao=0.02)
+    for i, (x, z) in enumerate(((-0.32, 0.22), (0.3, 0.24), (-0.86, -0.12), (0.88, 0.1), (0.0, -0.24))):
+        blob(p, (x, 0.64, z), 0.13, 0.1, 0.12, 'primary', 150 + i, n=5, heights=(-0.4, 0.4), radii=(1.0, 0.8),
+             ao=0.12)
 
 
 def prop_sim_env_planter_round(p):
+    # A fluted round planter with a faceted shrub and a ring of flower clusters.
     p.lathe([(0.42, 0), (0.58, 0.5), (0.62, 0.56), (0.5, 0.56)], 8, 'skin', cap_start=False, cap_end=True)
-    p.lathe([(0.3, 0.56), (0.48, 0.74), (0.32, 0.98)], 7, 'hair', cap_start=False, tip_end=V(0, 1.1, 0))
+    blob(p, (0.0, 0.86, 0.0), 0.42, 0.34, 0.42, 'hair', 160, n=7, ao=0.04)
     for i in range(5):
-        a = 2 * pi * i / 5
-        p.box((0.42 * cos(a), 0.68, 0.42 * sin(a)), (0.14, 0.12, 0.14), 'primary' if i % 2 else 'accent',
-              corner=0.04)
+        a = 2 * pi * i / 5 + 0.3
+        blob(p, (0.44 * cos(a), 0.66, 0.44 * sin(a)), 0.13, 0.1, 0.13, 'primary' if i % 2 else 'accent', 170 + i,
+             n=5, heights=(-0.4, 0.4), radii=(1.0, 0.8), ao=0.12)
 
 
 # ---- Paving -------------------------------------------------------------------------------
@@ -888,8 +938,11 @@ def _paving_base(p, top=0.148):
 
 
 def _slab(p, x0, x1, z0, z1, ao=0.0, region='skin', gap=0.012):
-    p.box(((x0 + x1) / 2, 0.153, (z0 + z1) / 2), (x1 - x0 - gap, 0.01, z1 - z0 - gap), region,
-          ao=ao, cap_start=False)
+    # One top face 10 mm above the base. The darker base shows in the joints. The 10 mm slab
+    # sides are too small to see, so a slab costs 2 triangles.
+    a, b, c, d = x0 + gap / 2, x1 - gap / 2, z0 + gap / 2, z1 - gap / 2
+    p.face([p.vert(V(a, 0.158, c)), p.vert(V(b, 0.158, c)), p.vert(V(b, 0.158, d)), p.vert(V(a, 0.158, d))],
+           region, toward=Y, ao=ao)
 
 
 def prop_sim_env_paving_slabs(p):
@@ -972,30 +1025,31 @@ def _skyline_block(p, x0, x1, z0, z1, height, role, windows, top, exposed=0.0):
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
     p.box((cx, height / 2, cz), (w, height, d), role, cap_start=False)
 
-    def front(u, y, width, h):
-        p.plate(V(u, y, z1), Z, Y, width, h, 0.03, 'eye', shrink=0.97)
+    def curtain(axis, u0, u1, plane, normal, floor, band, mull, mull_w, y0=0.6):
+        """A glass curtain wall: one glass pane, floor spandrels in the body colour and steel mullions."""
+        def q(a0, a1, b0, b1, off, region, ao=0.0):
+            pts = [(a0, b0), (a1, b0), (a1, b1), (a0, b1)]
+            if axis == 'x':
+                verts = [V(a, b, plane + off) for a, b in pts]
+            else:
+                verts = [V(plane + off, b, a) for a, b in pts]
+            p.face([p.vert(v) for v in verts], region, toward=normal, ao=ao)
+        q(u0 + 0.12, u1 - 0.12, y0, height - 0.35, 0.02, 'eye', ao=0.06)
+        y = y0 + floor
+        while y < height - 0.6:
+            q(u0 + 0.1, u1 - 0.1, y - band / 2, y + band / 2, 0.04, role, ao=0.02)
+            y += floor
+        if mull:
+            n = max(1, int(round((u1 - u0) / mull)) - 1)
+            for i in range(1, n + 1):
+                u = u0 + (u1 - u0) * i / (n + 1)
+                q(u - mull_w / 2, u + mull_w / 2, y0, height - 0.35, 0.035, 'metal', ao=0.04)
 
-    def side(v, y, width, h):
-        if y - h / 2 > exposed:
-            p.plate(V(x1, y, v), X, Y, width, h, 0.03, 'eye', shrink=0.97)
-
-    if windows == 'columns':
-        n = max(2, int(w / 0.9))
-        for i in range(n):
-            front(x0 + w * (i + 0.5) / n, height * 0.52, w / n * 0.5, height * 0.84)
-        side(cz, height * 0.6, d * 0.5, height * 0.7)
-    elif windows == 'bands':
-        rows = max(3, int(height / 2.4))
-        for i in range(rows):
-            y = height * (0.12 + 0.8 * i / (rows - 1))
-            front(cx, y, w * 0.86, 0.55)
-            side(cz, y, d * 0.8, 0.55)
-    else:
-        rows = max(3, int(height / 3.0))
-        for i in range(rows):
-            y = height * (0.14 + 0.76 * i / (rows - 1))
-            for u in (x0 + w * 0.27, x1 - w * 0.27):
-                front(u, y, w * 0.36, 0.9)
+    style = {'grid': (3.0, 0.42, 1.3, 0.08), 'columns': (3.0, 0.5, 1.0, 0.18), 'bands': (2.4, 1.0, 2.4, 0.06)}[windows]
+    curtain('x', x0, x1, z1, Z, *style)
+    if exposed < height - 1.0:
+        y_side = max(exposed, 0.6)
+        curtain('z', z0, z1, x1, X, *style, y0=y_side)
     if top == 'setback':
         p.box((cx - w * 0.1, height + 0.9, cz - d * 0.15), (w * 0.6, 1.8, d * 0.6), role, cap_start=False)
         p.box((cx - w * 0.1, height + 1.86, cz - d * 0.15), (w * 0.64, 0.12, d * 0.64), 'metal', cap_start=False)

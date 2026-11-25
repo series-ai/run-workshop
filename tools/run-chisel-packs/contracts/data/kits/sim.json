@@ -86,8 +86,32 @@
         {"id": "prop_sim_env_lane_straight", "position": [3, 0, 4]},
         {"id": "prop_sim_env_lane_loading", "position": [6, 0, 4]},
         {"id": "prop_sim_env_skyline_near", "position": [-1, 0, -8.6]},
+        {"id": "prop_sim_env_skyline_near", "position": [8.6, -1.0, 0], "rotationY": -1.570796327},
         {"id": "prop_sim_env_street_tree_round", "position": [-6, 0.128, -1]},
-        {"id": "prop_fire_hydrant", "position": [5.6, 0.128, 2.6]}
+        {"id": "prop_fire_hydrant", "position": [5.6, 0.128, 2.6]},
+        {"id": "prop_sim_env_skyline_near", "position": [-13.0, 0, -8.6]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [5.5, 0.056, -4.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [5.5, 0.056, -3.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [5.5, 0.056, -2.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [5.5, 0.056, -1.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [5.5, 0.056, -0.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [5.5, 0.056, 0.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [5.5, 0.056, 1.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [5.5, 0.056, 2.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [6.5, 0.056, -4.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [6.5, 0.056, -3.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [6.5, 0.056, -2.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [6.5, 0.056, -1.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [6.5, 0.056, -0.5]},
+        {"id": "prop_sim_env_ground_tile_paving_1", "position": [6.5, 0.056, 0.5]},
+        {"id": "prop_sim_env_ground_tile_paving_05", "position": [6.25, 0.056, 1.25]},
+        {"id": "prop_sim_env_ground_tile_paving_05", "position": [6.25, 0.056, 1.75]},
+        {"id": "prop_sim_env_ground_tile_paving_05", "position": [6.25, 0.056, 2.25]},
+        {"id": "prop_sim_env_ground_tile_paving_05", "position": [6.25, 0.056, 2.75]},
+        {"id": "prop_sim_env_ground_tile_paving_05", "position": [6.75, 0.056, 1.25]},
+        {"id": "prop_sim_env_ground_tile_asphalt_05", "position": [6.75, -0.034, 1.75]},
+        {"id": "prop_sim_env_ground_tile_asphalt_05", "position": [6.75, -0.034, 2.25]},
+        {"id": "prop_sim_env_ground_tile_asphalt_05", "position": [6.75, -0.034, 2.75]}
       ],
       "route": [
         [0.04, 0.07, 4],
@@ -195,7 +219,13 @@
         {"id": "prop_sim_env_lane_straight", "position": [-4, 0, 4]},
         {"id": "prop_sim_env_lane_straight", "position": [0, 0, 4]},
         {"id": "prop_sim_env_lane_straight", "position": [4, 0, 4]},
-        {"id": "prop_sim_env_skyline_near", "position": [1, 0, -8.6]}
+        {"id": "prop_sim_env_skyline_near", "position": [1, 0, -8.6]},
+        {"id": "prop_parasol_table", "position": [3.0, 3.388, 2.0]},
+        {"id": "prop_sim_env_hatchback_cherry", "position": [-3.7, 0.07, 4.0], "rotationY": 1.570796327},
+        {"id": "prop_sim_env_parade_low", "position": [0.515, 0.0, 7.38], "rotationY": 3.141592654},
+        {"id": "prop_sim_env_parade_low_b", "position": [12.515, 0.0, 7.38], "rotationY": 3.141592654},
+        {"id": "prop_sim_env_parade_low", "position": [8.38, 0.0, -1.015], "rotationY": -1.570796327},
+        {"id": "prop_sim_env_skyline_near", "position": [-9.0, -2.0, -1.0], "rotationY": 1.570796327}
       ],
       "route": [
         [-0.96, 0.07, 4],
@@ -221,7 +251,7 @@
         [5, 3.388, 1.5],
         [4.6, 3.388, 1.5]
       ],
-      "routeEndTargets": {"main": [2, 4.3, 2.6]},
+      "routeEndTargets": {"main": [3.4, 3.4, 6.5]},
       "view": [0.95, 0.9, 1]
     }
   ]

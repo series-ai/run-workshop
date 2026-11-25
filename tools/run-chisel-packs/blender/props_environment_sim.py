@@ -459,17 +459,31 @@ def prop_sim_env_water_tower(p):
 
 
 def prop_sim_env_exchange_tower(p):
-    p.box((0, 3.6, 0), (4, 7.2, 3.4), 'skin', corner=0.34)
-    for y in (1.42, 3.35, 5.32):
-        p.box((0, y, 0), (4.04, 0.76, 3.44), 'metal', corner=0.37)
-    for x in (-1.50, -0.53, 0.53, 1.50):
-        for z in (-1.70, 1.70):
-            p.box((x, 3.69, z), (0.16, 6.78, 0.09), 'skin')
-    for x in (-2, 2):
-        for z in (-1, 0, 1):
-            p.box((x, 3.69, z), (0.09, 6.78, 0.13), 'skin')
-    p.box((-0.4, 8.02, -0.22), (2.82, 1.64, 2.42), 'primary', corner=0.24)
-    p.box((-0.62, 9.23, -0.28), (1.68, 0.78, 1.6), 'metal', corner=0.22)
+    # A 4 x 3.4 m exchange block with chamfered corners: three glazed floors with mullions between
+    # stone spandrels, a projecting cornice, a plant room and a glazed entrance with a canopy at +Z.
+    p.box((0, 3.6, 0), (4, 7.2, 3.4), 'skin', corner=0.34, cap_start=False)
+    faces = ((Z, 3.4 / 2, 4.0 - 0.8, X), (-Z, 3.4 / 2, 4.0 - 0.8, -X), (X, 2.0, 3.4 - 0.8, -Z), (-X, 2.0, 3.4 - 0.8, Z))
+    for normal, half_depth, width, across in faces:
+        plane = normal * (half_depth + 0.004)
+        rows = ((1.0, 2.3), (3.2, 4.5), (5.2, 6.5)) if normal.z <= 0.5 else ((3.2, 4.5), (5.2, 6.5))
+        for y0, y1 in rows:
+            c = plane + V(0, (y0 + y1) / 2, 0)
+            a, b = across * (width / 2), V(0, (y1 - y0) / 2, 0)
+            p.face([p.vert(c - a - b), p.vert(c + a - b), p.vert(c + a + b), p.vert(c - a + b)], 'eye', toward=normal,
+                   ao=0.06)
+        for k in (-1, 0, 1):
+            m = plane + normal * 0.012 + across * (k * width / 4)
+            w, b0, b1 = across * 0.05, V(0, 0.9, 0), V(0, 6.6, 0)
+            p.face([p.vert(m - w + b0), p.vert(m + w + b0), p.vert(m + w + b1), p.vert(m - w + b1)], 'metal', toward=normal)
+    # The entrance: glass doors in a dark frame under a projecting canopy.
+    p.face([p.vert(V(x, y, 1.704)) for x, y in ((-1.2, 0.0), (1.2, 0.0), (1.2, 2.5), (-1.2, 2.5))], 'metal', toward=Z)
+    p.face([p.vert(V(x, y, 1.712)) for x, y in ((-1.08, 0.06), (1.08, 0.06), (1.08, 2.36), (-1.08, 2.36))], 'eye',
+           toward=Z, ao=0.12)
+    p.face([p.vert(V(x, y, 1.72)) for x, y in ((-0.03, 0.06), (0.03, 0.06), (0.03, 2.36), (-0.03, 2.36))], 'metal', toward=Z)
+    p.box((0, 2.7, 2.2), (3.0, 0.16, 1.0), 'primary', cap_start=True, ao=0.04)
+    p.box((0, 7.36, 0), (4.24, 0.32, 3.64), 'metal', corner=0.4)
+    p.box((-0.4, 8.12, -0.22), (2.82, 1.2, 2.42), 'primary', corner=0.24, cap_start=False)
+    p.box((-0.62, 9.0, -0.28), (1.68, 0.56, 1.6), 'metal', corner=0.22, cap_start=False)
 
 
 def prop_sim_env_kiln_stack(p):

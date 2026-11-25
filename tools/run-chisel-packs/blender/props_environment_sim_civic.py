@@ -26,6 +26,7 @@ ceiling tile so that its plaster soffit is 2.75 m above the floor.
 from math import cos, pi, sin
 
 from polykit import V, X, Y, Z
+from props_environment_sim_streets import blob
 
 P = 2.958
 GROUND = 2.8
@@ -157,6 +158,12 @@ def prop_sim_env_retaining_wall(p):
         _box(p, -2, 2, y - 0.02, y + 0.02, 0, 0.02, 'metal', ao=-0.1)
     for x in (-1.5, 0, 1.5):
         p.plate(V(x, 0.62, 0.002), Z, Y, 0.12, 0.12, 0.02, 'secondary', shrink=0.8, ao=-0.2)
+    # Recessed panels between the pilasters and ivy that spills over the coping.
+    for u0, u1 in ((-1.92, -1.2), (-0.8, 0.8), (1.2, 1.92)):
+        p.face([p.vert(V(u, y, 0.003)) for u, y in ((u0, 0.86), (u1, 0.86), (u1, 2.86), (u0, 2.86))], 'skin', toward=Z,
+               ao=-0.16)
+    for i, (x, r) in enumerate(((-1.5, 0.42), (0.35, 0.5), (1.6, 0.36))):
+        blob(p, (x, 3.06, 0.02), r, r * 0.7, 0.08, 'hair', 300 + i, ao=0.02)
     _box(p, -2, 2, 3.04, 3.2, -0.45, 0.12, 'metal')
     for x in (-1.5, 0, 1.5):
         _box(p, x - 0.03, x + 0.03, 3.2, 4.12, -0.16, -0.1, 'metal', cap_start=False)
@@ -174,6 +181,11 @@ def prop_sim_env_tunnel_portal(p):
         _box(p, side * 3.4, side * 4.0, 0, 0.36, 0, 0.08, 'primary', cap_start=False, ao=-0.1)
     _box(p, -3.1, 3.1, 2.5, 3.116, -0.5, 0, 'skin', cap_start=False)
     _box(p, -3.4, 3.4, 2.5, 2.86, 0, 0.24, 'primary')
+    for side in (-1, 1):
+        # A recessed panel on each wing wall.
+        u0, u1 = sorted((side * 3.5, side * 3.92))
+        p.face([p.vert(V(u, y, 0.003)) for u, y in ((u0, 0.5), (u1, 0.5), (u1, 2.9), (u0, 2.9))], 'skin', toward=Z,
+               ao=-0.16)
     p.plate(V(0, 2.68, 0.24), Z, Y, 6.4, 0.24, 0.02, 'accent', shrink=0.98, ao=0.08)
     for i in range(7):
         x = -2.7 + 0.9 * i
@@ -532,9 +544,13 @@ def prop_sim_env_interior_wall(p):
 
 
 def prop_sim_env_interior_ceiling(p):
-    # A 2 m plaster ceiling tile with a coffer and a pendant lamp. The soffit is 0.25 m above the lamp.
-    _box(p, -1, 1, 0.25, 0.3, -1, 1, 'skin', ao=0.02)
-    _box(p, -0.62, 0.62, 0.24, 0.25, -0.62, 0.62, 'metal', cap_end=False, ao=0.06)
+    # A 2 m plaster ceiling tile with a pendant lamp. The coffer soffit is 0.25 m above the lamp.
+    # A 0.06 m half beam runs round each edge, so tiles side by side read as one coffered ceiling
+    # with 0.12 m beams, and a room edge gets a plain cornice.
+    _box(p, -1, 1, 0.25, 0.3, -1, 1, 'skin', ao=0.14)
+    for a, b, c, d in ((-1, 1, -1, -0.94), (-1, 1, 0.94, 1), (-1, -0.94, -0.94, 0.94), (0.94, 1, -0.94, 0.94)):
+        _box(p, a, b, 0.2, 0.25, c, d, 'skin', cap_end=False, ao=0.04)
+    p.lathe([(0.14, 0.248), (0.1, 0.236)], 8, 'metal', cap_start=False, cap_end=True, ao=0.1)
     _post(p, 0, 0, 0.12, 0.24, 0.008, 0.008, 4, 'secondary', cap_start=False, cap_end=False)
     p.lathe([(0.05, 0.12), (0.26, 0.0), (0.27, 0.02)], 8, 'accent', cap_start=False, cap_end=False, ao=0.2)
     p.lathe([(0.05, 0.12), (0.05, 0.14)], 8, 'accent', cap_end=True)
@@ -546,15 +562,34 @@ def prop_sim_env_wall_shelving(p):
     for x in (-0.98, 0, 0.98):
         _box(p, x - 0.03, x + 0.03, 0, 2.2, -0.42, 0, 'secondary', cap_start=False)
     _box(p, -1, 1, 0, 2.2, -0.44, -0.42, 'primary', cap_start=False, ao=-0.08)
-    goods = ('accent', 'skin', 'hair', 'primary', 'metal', 'skin', 'accent', 'hair')
+    # Each shelf row holds a different kind of stock, so the wall reads as goods and not as blocks:
+    # crates, bottles, jars with lids and tall cartons. Goods stay clear of the uprights.
     for row, y in enumerate((0.12, 0.6, 1.08, 1.56)):
         _box(p, -1, 1, y - 0.03, y, -0.42, 0, 'secondary')
-        for i in range(6):
-            x = -0.84 + 0.33 * i + (0.08 if row % 2 else 0)
-            if abs(x) < 0.08:
-                continue
-            h = 0.22 + 0.06 * ((i * 3 + row) % 3)
-            p.box((x, y + h / 2, -0.2), (0.24, h, 0.28), goods[(i + row * 3) % len(goods)], ao=0.04)
+        for bay in (-1, 1):
+            for i in range(3):
+                x = bay * (0.2 + 0.29 * i)
+                if row == 0:
+                    # A slatted crate of produce.
+                    _box(p, x - 0.12, x + 0.12, y, y + 0.2, -0.34, -0.06, 'primary', cap_start=False, ao=-0.02)
+                    p.face([p.vert(V(x + dx, y + 0.22, z)) for dx, z in ((-0.1, -0.32), (0.1, -0.32), (0.1, -0.08), (-0.1, -0.08))],
+                           ('hair', 'accent', 'skin')[i], toward=Y, ao=0.1)
+                    p.face([p.vert(V(x + dx, y + dy, -0.059)) for dx, dy in ((-0.11, 0.08), (0.11, 0.08), (0.11, 0.11),
+                                                                               (-0.11, 0.11))], 'secondary', toward=Z, ao=-0.1)
+                elif row == 1:
+                    # A bottle with a neck.
+                    _post(p, x, -0.18, y, y + 0.26, 0.055, 0.055, 5, ('hair', 'eye', 'accent')[i], cap_start=False)
+                    _post(p, x, -0.18, y + 0.26, y + 0.38, 0.04, 0.016, 4, 'skin', cap_start=False)
+                elif row == 2:
+                    # A jar with a lid and a label.
+                    _post(p, x, -0.2, y, y + 0.2, 0.08, 0.08, 5, ('accent', 'primary', 'hair')[i], cap_start=False)
+                    _post(p, x, -0.2, y + 0.2, y + 0.24, 0.085, 0.07, 5, 'metal', cap_start=False)
+                else:
+                    # Two tall cartons, one leaning.
+                    _box(p, x - 0.11, x - 0.005, y, y + 0.3, -0.3, -0.1, ('skin', 'accent', 'primary')[i], cap_start=False,
+                         ao=0.04)
+                    p.box((x + 0.06, y + 0.13, -0.2), (0.1, 0.26, 0.18), ('primary', 'skin', 'accent')[i], cap_start=False,
+                          up=V(0.18, 1, 0), ao=0.02)
     _box(p, -1, 1, 2.2, 2.46, -0.44, 0.02, 'accent', ao=0.1)
     for x in (-0.5, 0.0, 0.5):
         p.box((x, 2.33, 0.03), (0.3, 0.12, 0.02), 'skin', ao=0.14)
