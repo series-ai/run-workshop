@@ -176,109 +176,269 @@ def crystal_canopy(p, clusters, glow='eye', shade='hair'):
 
 @asset('holo_dragon', 'Holo Dragon Landmark')
 def holo_dragon(p):
-    # A projector plinth with a lit emitter ring and a short beam that feeds the hologram.
-    spindle(p, 0, 0, [(1.20, 0), (1.20, .36), (.96, .52), (.50, .70)], 'secondary', 6)
-    spindle(p, 0, 0, [(1.21, .20), (1.21, .28)], 'eye', 6)
-    p.prism(V(0, .70, 0), V(0, 1.30, 0), .34, .10, 5, 'hair', up=Z)
-    # The body is a sculpted faceted tube that coils up and thins to the tail.
-    count = 14
+    # Upgraded octagonal holographic emitter plinth with floating projection rings and light pylons.
+    spindle(p, 0, 0, [(1.38, 0), (1.38, .28), (1.22, .42), (.98, .56), (.58, .72)], 'secondary', 8)
+    spindle(p, 0, 0, [(1.40, .14), (1.40, .24)], 'eye', 8)
+    spindle(p, 0, 0, [(1.04, .48), (1.04, .54)], 'skin', 8)
+    hoop(p, V(0, .86, 0), Y, 1.35, 16, 'eye', thickness=.032)
+    hoop(p, V(0, 1.18, 0), Y, .95, 14, 'skin', thickness=.024)
+    p.prism(V(0, .72, 0), V(0, 1.48, 0), .44, .14, 8, 'hair', up=Z)
+    for k in range(6):
+        ang = k * pi / 3
+        a = V(1.12 * cos(ang), .46, 1.12 * sin(ang))
+        b = V(.55 * cos(ang), 1.38, .55 * sin(ang))
+        p.prism(a, b, .04, .018, 4, 'accent', up=Y)
+
+    # Richer coiled serpentine body: 30 segments, 8-sided oval loft with alternating scan bands.
+    count = 30
     path, radii = [], []
     for i in range(count):
         t = i / (count - 1)
-        a = -.6 + t * 7.4
-        r = .40 + 1.65 * min(1.0, t * 2.4) - .45 * t
-        path.append(V(r * cos(a), 1.05 + t * 6.9 + .30 * sin(i * 1.3), r * sin(a)))
-        radii.append(.07 + .50 * sin(pi * min(1.0, .06 + t * .80)) + (.06 if t > .9 else 0))
+        a = -.65 + t * 7.65
+        r = .42 + 1.68 * min(1.0, t * 2.2) - .46 * t
+        path.append(V(r * cos(a), 1.10 + t * 7.05 + .26 * sin(t * 14.0), r * sin(a)))
+        radii.append(.08 + .52 * sin(pi * min(1.0, .06 + t * .82)) + (.07 if t > .9 else 0))
     bands = ['eye' if i % 3 else 'hair' for i in range(count - 1)]
-    p.tube(path, [(r, r * .82) for r in radii], 6, 'eye', up=Y, band_regions=bands, cap_end=True,
-           tip_start=path[0] - (path[1] - path[0]).normalized() * .35)
-    # Dorsal spines of magenta light run along the back.
+    p.tube(path, [(r, r * .84) for r in radii], 8, 'eye', up=Y, band_regions=bands, cap_end=True,
+           tip_start=path[0] - (path[1] - path[0]).normalized() * .42)
+
+    # Overlapping belly scutes, flank scale plates, and sweeping dorsal fin crests along the coils.
     for i in range(2, count - 1):
         tangent = (path[i + 1] - path[i - 1]).normalized()
-        up = (Y - tangent * Y.dot(tangent)).normalized()
-        base = path[i] + up * radii[i] * .78
-        spike(p, base, base + up * (.22 + radii[i] * .9) - tangent * .18, .07 + radii[i] * .15, 'skin')
-    # The head: a faceted skull and snout, an open jaw, horns, a mane and long whiskers.
+        up_v = (Y - tangent * Y.dot(tangent)).normalized()
+        side_v = tangent.cross(up_v).normalized()
+        r = radii[i]
+        # Dorsal fin blade (tall curved magenta crest).
+        base = path[i] + up_v * (r * .78)
+        tip = base + up_v * (.26 + r * 1.05) - tangent * (.22 + r * .30)
+        spike(p, base, tip, .065 + r * .16, 'skin', sides=4)
+        # Secondary dorsal flank spines & armored scale plates every segment.
+        if i % 2 == 0:
+            for s in (-1, 1):
+                flank = path[i] + side_v * (s * r * .92) + up_v * (r * .22)
+                spike(p, flank, flank + side_v * (s * (.14 + r * .35)) + up_v * (.10 + r * .20) - tangent * .18,
+                      .04 + r * .09, 'accent', sides=3)
+        # Ventral belly armor scute plate.
+        belly = path[i] - up_v * (r * .80)
+        box(p, belly, (r * 1.15, .07 + r * .10, .24 + r * .32), 'accent' if i % 2 else 'hair',
+            right=side_v, up=up_v)
+
+    # Multi-lobed flaming tail plume at segment 0.
+    tail_dir = (path[0] - path[1]).normalized()
+    tail_side = Y.cross(tail_dir).normalized()
+    tail_up = tail_dir.cross(tail_side).normalized()
+    for s_ang, up_ang, ln, role in ((0, 0, .95, 'skin'), (.45, .25, .72, 'accent'), (-.45, .25, .72, 'accent'),
+                                    (.28, -.32, .64, 'eye'), (-.28, -.32, .64, 'eye')):
+        d = (tail_dir + tail_side * s_ang + tail_up * up_ang).normalized()
+        spike(p, path[0], path[0] + d * ln, .09, role, sides=4)
+
+    # Sculpted articulated dragon head: cranium, brow ridges, open jaws, fangs, horns, mane, whiskers.
     neck, prev = path[-1], path[-2]
     tangent = (neck - prev).normalized()
     out = V(neck.x, 0, neck.z).normalized()
-    fwd = (tangent * .4 + out * 1.0 + V(0, -.15, 0)).normalized()
+    fwd = (tangent * .42 + out * 1.0 + V(0, -.14, 0)).normalized()
     side = Y.cross(fwd).normalized()
     up = fwd.cross(side).normalized()
     rings = []
-    for d, w, h in ((0, .36, .32), (.40, .48, .40), (.82, .34, .26), (1.20, .22, .17)):
-        c = neck + fwd * d
-        rings.append([c + side * (w * cos(2 * pi * k / 6)) + up * (h * sin(2 * pi * k / 6)) for k in range(6)])
-    p.loft(rings, 'eye', band_regions=['eye', 'hair', 'eye'], cap_start=True, tip_end=neck + fwd * 1.38 + up * .02)
-    jaw = neck + fwd * .30 - up * .26
-    p.loft([[jaw + side * (.20 * cos(2 * pi * k / 4)) + up * (.06 * sin(2 * pi * k / 4)) for k in range(4)]], 'accent',
-           tip_end=jaw + fwd * .70 - up * .14, cap_start=True)
+    for d, w, h in ((0, .38, .34), (.30, .52, .44), (.65, .44, .34), (1.02, .30, .22), (1.36, .18, .13)):
+        c = neck + fwd * d + up * (.04 if d > .5 else 0)
+        rings.append([c + side * (w * cos(2 * pi * k / 8)) + up * (h * sin(2 * pi * k / 8)) for k in range(8)])
+    p.loft(rings, 'eye', band_regions=['eye', 'hair', 'eye', 'accent'], cap_start=True,
+           tip_end=neck + fwd * 1.56 + up * .07)
+    # Snout ridge horn and brow crests.
+    spike(p, neck + fwd * 1.18 + up * .18, neck + fwd * 1.38 + up * .46, .06, 'skin', sides=4)
+    # Open hinged lower jaw + glowing tongue flame.
+    jaw_root = neck + fwd * .26 - up * .26
+    jaw_rings = []
+    for d, w, h in ((0, .28, .10), (.42, .24, .09), (.84, .16, .07)):
+        c = jaw_root + fwd * d - up * (d * .22)
+        jaw_rings.append([c + side * (w * cos(2 * pi * k / 6)) + up * (h * sin(2 * pi * k / 6)) for k in range(6)])
+    p.loft(jaw_rings, 'accent', band_regions=['accent', 'hair'], cap_start=True,
+           tip_end=jaw_root + fwd * 1.05 - up * .20)
+    spike(p, jaw_root + fwd * .30 + up * .06, jaw_root + fwd * .95 - up * .04, .07, 'skin', sides=4)
+    # Upper and lower fangs.
     for s in (-1, 1):
-        spike(p, neck + fwd * .30 + side * (s * .18) + up * .22, neck - fwd * .55 + side * (s * .40) + up * .80, .07,
-              'skin')
-        p.tube([neck + fwd * .86 + side * (s * .12), neck + fwd * 1.15 + side * (s * .55) - up * .10,
-                neck + fwd * 1.10 + side * (s * .95) - up * .45, neck + fwd * .90 + side * (s * 1.15) - up * .85],
-               [.035, .03, .022, .012], 3, 'skin', up=up)
-        box(p, neck + fwd * .52 + side * (s * .24) + up * .14, (.10, .06, .10), 'accent', right=fwd, up=up)
-    for k in range(3):
-        spike(p, neck + up * .20 - fwd * (.05 + k * .14), neck + up * (.55 - k * .08) - fwd * (.40 + k * .22), .08, 'skin')
-    # Four clawed legs reach out from the coil.
-    for i in (3, 5, 9, 11):
+        for fd, sz in ((.62, .11), (.88, .14), (1.14, .16)):
+            u_base = neck + fwd * fd + side * (s * (.24 - fd * .08)) - up * .08
+            spike(p, u_base, u_base - up * sz + fwd * .04, .028, 'skin', sides=3)
+            l_base = jaw_root + fwd * (fd * .72) + side * (s * (.20 - fd * .07)) - up * (fd * .14)
+            spike(p, l_base, l_base + up * (sz * .85) + fwd * .03, .024, 'skin', sides=3)
+        # Glowing eyes + swept brow ridge.
+        box(p, neck + fwd * .56 + side * (s * .28) + up * .18, (.14, .08, .12), 'accent', right=fwd, up=up)
+        box(p, neck + fwd * .54 + side * (s * .30) + up * .28, (.26, .06, .08), 'skin', right=fwd, up=up)
+        # Branched antler horns (main tine + 2 forks).
+        h0 = neck + fwd * .28 + side * (s * .22) + up * .28
+        h1 = neck - fwd * .30 + side * (s * .44) + up * .72
+        h2 = neck - fwd * .88 + side * (s * .62) + up * 1.18
+        p.tube([h0, h1, h2], [.085, .055, .016], 5, 'skin', up=up, cap_start=True, tip_end=h2 - fwd * .15 + up * .12)
+        spike(p, h1, h1 + side * (s * .28) + up * .38, .042, 'accent', sides=4)
+        spike(p, h1 - fwd * .24 + up * .18, h1 - fwd * .12 + side * (s * .14) + up * .56, .035, 'skin', sides=4)
+        # Long flowing multi-segment whiskers.
+        w_pts = [
+            neck + fwd * 1.02 + side * (s * .14),
+            neck + fwd * 1.32 + side * (s * .48) - up * .08,
+            neck + fwd * 1.36 + side * (s * .92) - up * .34,
+            neck + fwd * 1.18 + side * (s * 1.24) - up * .68,
+            neck + fwd * .92 + side * (s * 1.42) - up * 1.08,
+            neck + fwd * .74 + side * (s * 1.28) - up * 1.45,
+        ]
+        p.tube(w_pts, [.040, .034, .028, .022, .015, .008], 4, 'skin', up=up, cap_end=True)
+        # Lower chin barbel.
+        spike(p, jaw_root + fwd * .70 + side * (s * .12) - up * .18,
+              jaw_root + fwd * .98 + side * (s * .30) - up * .52, .028, 'eye', sides=3)
+
+    # Layered mane frill spikes fanning behind the skull.
+    for k in range(7):
+        ang = -1.2 + k * .4
+        m_dir = (up * cos(ang) + side * sin(ang)).normalized()
+        m_base = neck - fwd * .06 + m_dir * .32
+        spike(p, m_base, m_base + m_dir * .52 - fwd * .62, .075, 'skin' if k % 2 == 0 else 'accent', sides=4)
+
+    # Four sculpted clawed legs with upper/lower limb segments, 3-talon claws, and wrist flame fins.
+    for i in (6, 11, 18, 23):
         q = path[i]
         o = V(q.x, 0, q.z).normalized()
-        knee = q + o * (radii[i] + .45) + V(0, -.25, 0)
-        foot = knee + o * .35 + V(0, -.42, 0)
-        p.tube([q, knee, foot], [radii[i] * .45, .08, .05], 4, 'eye', up=Y, band_regions=['eye', 'hair'])
+        lat = Y.cross(o).normalized()
+        shoulder = q + o * (radii[i] * .6)
+        elbow = q + o * (radii[i] + .55) + V(0, -.18, 0) + lat * (.18 if i % 2 else -.18)
+        wrist = elbow + o * .44 + V(0, -.42, 0)
+        p.tube([shoulder, elbow, wrist], [radii[i] * .44, .11, .065], 6, 'eye', up=Y, band_regions=['eye', 'hair'], cap_end=True)
+        spike(p, elbow, elbow - o * .18 + V(0, .28, 0), .055, 'accent', sides=3)
         for c in (-1, 0, 1):
-            spike(p, foot, foot + o * .22 + Y.cross(o) * (c * .12) + V(0, -.10, 0), .035, 'skin')
+            knuckle = wrist + o * .18 + lat * (c * .11) + V(0, -.06, 0)
+            p.prism(wrist, knuckle, .036, .024, 4, 'eye', up=Y)
+            spike(p, knuckle, knuckle + o * .20 + lat * (c * .09) + V(0, -.18, 0), .028, 'skin', sides=3)
+
+    # Floating holographic energy orb with dual tilted orbital rings near upper coil.
+    orb_c = V(0, 5.25, 0)
+    crystal(p, orb_c, .52, glow='eye', shade='skin', sides=6, stretch=1.0)
+    hoop(p, orb_c, V(.4, 1, .3), .92, 16, 'skin', thickness=.026)
+    hoop(p, orb_c, V(-.5, 1, -.4), 1.14, 16, 'accent', thickness=.022)
 
 
 @asset('holo_tree', 'Holo Blossom Tree')
 def holo_tree(p):
-    # A planter with a lit projector rim.
-    spindle(p, 0, 0, [(.80, 0), (.80, .50), (.70, .58), (.62, .58)], 'secondary', 8)
-    spindle(p, 0, 0, [(.81, .38), (.81, .44)], 'eye', 8)
-    # A forked faceted trunk of violet light.
-    trunk = [V(0, .58, 0), V(.10, 1.40, .02), V(-.06, 2.25, -.04)]
-    p.tube(trunk, [.13, .10, .08], 5, 'hair', up=Z, band_regions=['hair', 'accent'])
-    ends = (V(.95, 3.00, .30), V(-.85, 2.95, -.35), V(.10, 3.55, -.65), V(-.25, 3.30, .80), V(.70, 3.45, -.20))
-    for end in ends:
-        p.tube([trunk[-1], (trunk[-1] + end) * .5 + V(0, .12, 0), end], [.06, .045, .03], 4, 'hair', up=Z)
-    # The canopy is several clusters of faceted crystal blossoms.
-    crystal_canopy(p, [((e.x, e.y + .18, e.z), .44 if k < 2 else .38, 3 if k < 2 else 2) for k, e in enumerate(ends)]
-                   + [((0, 3.95, .05), .40, 1)], glow='eye', shade='accent')
-    # Falling petals of light.
-    for (x, y, z) in ((1.25, 1.70, .40), (-1.05, 1.30, -.50), (.40, .95, 1.0)):
-        crystal(p, (x, y, z), .08, 'eye', 'accent', sides=3)
+    # Upgraded octagonal holographic planter plinth with projector fins and floating emitter ring.
+    spindle(p, 0, 0, [(.88, 0), (.88, .44), (.78, .56), (.66, .60)], 'secondary', 8)
+    spindle(p, 0, 0, [(.90, .28), (.90, .38)], 'eye', 8)
+    spindle(p, 0, 0, [(.72, .56), (.72, .62)], 'accent', 8)
+    hoop(p, V(0, .74, 0), Y, .82, 16, 'eye', thickness=.024)
+    for k in range(4):
+        ang = k * pi / 2 + pi / 4
+        a = V(.74 * cos(ang), .52, .74 * sin(ang))
+        b = V(.42 * cos(ang), .84, .42 * sin(ang))
+        p.prism(a, b, .035, .016, 4, 'accent', up=Y)
+
+    # Gnarled twisted faceted trunk with flared root buttresses and layered branching limbs.
+    trunk = [V(0, .58, 0), V(.12, 1.15, .05), V(.04, 1.72, -.06), V(-.08, 2.28, .02), V(.02, 2.75, -.02)]
+    p.tube(trunk, [.18, .14, .115, .095, .072], 7, 'hair', up=Z, band_regions=['hair', 'accent', 'hair', 'eye'])
+    for k in range(4):
+        ang = k * pi / 2 + .3
+        root_pts = [V(.42 * cos(ang), .58, .42 * sin(ang)), V(.24 * cos(ang), .86, .24 * sin(ang)), trunk[1]]
+        p.tube(root_pts, [.065, .05, .04], 4, 'hair', up=Z)
+
+    branches = (
+        (trunk[2], V(.55, 2.25, .28), V(1.12, 2.88, .42)),
+        (trunk[2], V(-.50, 2.20, -.26), V(-1.05, 2.82, -.45)),
+        (trunk[3], V(.22, 2.82, -.48), V(.32, 3.45, -.88)),
+        (trunk[3], V(-.26, 2.72, .50), V(-.40, 3.24, .95)),
+        (trunk[3], V(.52, 2.95, -.22), V(.92, 3.42, -.38)),
+        (trunk[4], V(-.44, 3.12, .22), V(-.78, 3.60, .38)),
+        (trunk[4], V(.06, 3.35, .08), V(.04, 3.92, .05)),
+    )
+    for b0, bm, b1 in branches:
+        p.tube([b0, bm, b1], [.068, .048, .028], 5, 'hair', up=Z, band_regions=['hair', 'accent'], cap_end=True)
+        # Secondary fork twig from mid-branch.
+        side_t = (b1 - bm).cross(Y)
+        if side_t.length > 1e-4:
+            twig = bm + (b1 - bm) * .55 + side_t.normalized() * .34 + V(0, .22, 0)
+            p.tube([bm, twig], [.035, .016], 4, 'accent', up=Z, cap_end=True)
+
+    # Rich multi-tiered crystal blossom canopy (~28 faceted gems across lower, mid, and crown tiers).
+    clusters = [
+        ((branches[0][2].x, branches[0][2].y + .18, branches[0][2].z), .46, 4),
+        ((branches[1][2].x, branches[1][2].y + .18, branches[1][2].z), .44, 4),
+        ((branches[2][2].x, branches[2][2].y + .16, branches[2][2].z), .40, 3),
+        ((branches[3][2].x, branches[3][2].y + .16, branches[3][2].z), .40, 3),
+        ((branches[4][2].x, branches[4][2].y + .18, branches[4][2].z), .42, 3),
+        ((branches[5][2].x, branches[5][2].y + .16, branches[5][2].z), .38, 3),
+        ((0.04, 4.02, 0.05), .46, 4),
+    ]
+    for k, (center, radius, count) in enumerate(clusters):
+        cx, cy, cz = center
+        for i in range(count):
+            a = k * 1.45 + i * 2 * pi / max(1, count)
+            off = 0 if i == 0 else radius * .68
+            r = radius * (1.0 if i == 0 else .64)
+            dy = .12 * radius if i == 0 else -.18 * radius + .08 * sin(i * 2.1)
+            glow = 'eye' if (i + k) % 3 else 'accent'
+            shade = 'accent' if (i + k) % 2 else 'hair'
+            crystal(p, (cx + off * cos(a), cy + dy, cz + off * sin(a)), r, glow, shade,
+                    phase=a, sides=6 if i == 0 else 5, stretch=1.08)
+
+    # Hanging wisteria-like crystal light strands under the outer canopy.
+    for k, (x, y, z, ln) in enumerate(((1.05, 2.68, .40, .75), (-1.00, 2.62, -.42, .80),
+                                       (.35, 3.10, -.82, .70), (-.42, 2.95, .86, .68),
+                                       (.82, 3.12, -.32, .65), (-.72, 3.28, .35, .62))):
+        rod(p, (x, y, z), (x, y - ln, z), .012, 'hair', 3)
+        for j in range(3):
+            cy = y - (j + 1) * (ln / 3.2)
+            crystal(p, (x, cy, z), .075 - j * .012, 'eye' if (j + k) % 2 == 0 else 'accent', 'hair', sides=4, stretch=1.35)
+
+    # Drifting holographic blossom petals spiraling around the trunk.
+    for k, (x, y, z) in enumerate(((1.28, 1.85, .44), (-1.12, 1.42, -.52), (.48, 1.05, 1.04),
+                                   (-.65, 2.05, .72), (.85, 1.30, -.68), (-.32, .92, -.84))):
+        crystal(p, (x, y, z), .085, 'eye' if k % 2 == 0 else 'accent', 'hair', sides=4, stretch=1.15)
 
 
 @asset('holo_sail', 'Angled Holo Sail')
 def holo_sail(p):
-    box(p, (0, .08, 0), (.70, .16, .70), 'secondary', corner=.12)
-    p.prism(V(0, .16, 0), V(0, 5.10, 0), .11, .08, 6, 'metal', up=Z)
-    box(p, (0, 5.15, 0), (.26, .14, .26), 'secondary')
-    # Two filled sails of light lean out over the street. Scan bands alternate two glow tones.
-    # Dark anchor brackets hold each corner, and a pale trim of light runs round each edge.
+    # Chamfered projector base, ribbed mast, emitter collars, and top beacon.
+    box(p, (0, .09, 0), (.78, .18, .78), 'secondary', corner=.14)
+    spindle(p, 0, 0, [(.26, .18), (.20, .34)], 'metal', 8)
+    p.prism(V(0, .18, 0), V(0, 5.20, 0), .12, .085, 8, 'metal', up=Z)
+    for y in (1.55, 2.65, 4.05, 4.95):
+        spindle(p, 0, 0, [(.17, y), (.17, y + .14)], 'secondary', 8)
+        spindle(p, 0, 0, [(.18, y + .04), (.18, y + .10)], 'eye', 8)
+    box(p, (0, 5.26, 0), (.28, .14, .28), 'secondary', corner=.05)
+    crystal(p, (0, 5.56, 0), .16, 'eye', 'accent', sides=5, stretch=1.4)
+
+    # Three layered sweeping holographic sails with curved grid strips, glowing tubular frames, and anchor clamps.
     sails = (
-        ([V(.10, 4.90, 0), V(3.40, 3.60, .90), V(2.60, 3.30, -1.40)], 'eye', 'hair'),
-        ([V(.10, 4.10, .20), V(2.10, 2.90, 1.40), V(1.60, 2.60, -.30)], 'accent', 'hair'),
+        ([V(.12, 5.00, 0), V(3.55, 3.65, .95), V(2.70, 3.25, -1.45)], 'eye', 'hair', .26, 8),
+        ([V(.12, 4.15, .20), V(2.35, 2.85, 1.50), V(1.70, 2.50, -.35)], 'accent', 'hair', .20, 7),
+        ([V(.12, 3.25, -.15), V(1.90, 2.35, -.95), V(1.35, 2.05, .65)], 'eye', 'accent', .14, 6),
     )
-    for outline, role, band in sails:
+    for outline, role, band, billow, strips in sails:
         a, b, c = outline
         n = (b - a).cross(c - a).normalized()
-        strips = 5
         for k in range(strips):
             t0, t1 = k / strips, (k + 1) / strips
-            pts = [a.lerp(b, t0), a.lerp(b, t1), a.lerp(c, t1), a.lerp(c, t0)] if k else [a, a.lerp(b, t1), a.lerp(c, t1)]
+            # Subtle sail billow curve along the span.
+            b0, b1 = sin(pi * t0) * billow, sin(pi * t1) * billow
+            if k == 0:
+                pts = [a, a.lerp(b, t1) + n * b1, a.lerp(c, t1) + n * b1]
+            else:
+                pts = [a.lerp(b, t0) + n * b0, a.lerp(b, t1) + n * b1,
+                       a.lerp(c, t1) + n * b1, a.lerp(c, t0) + n * b0]
             for s in (-1, 1):
-                p.face([p.vert(q + n * (s * .006)) for q in pts], role if k % 2 == 0 else band, ao=.15,
+                p.face([p.vert(q + n * (s * .007)) for q in pts], role if k % 2 == 0 else band, ao=.15,
                        toward=n * s)
+        # Curved tubular edge borders around each sail.
         for q0, q1 in ((a, b), (b, c), (c, a)):
-            p.prism(q0, q1, .035, .035, 4, 'skin', up=Y)
+            mid = (q0 + q1) * .5 + (n * billow * .8 if q0 is a or q1 is a else V(0, 0, 0))
+            p.tube([q0, mid, q1], [.038, .042, .038], 5, 'skin', up=Y, cap_start=True, cap_end=True)
         for q in (b, c):
-            box(p, q, (.20, .20, .20), 'secondary')
-            rod(p, V(0, 5.05, 0), q, .012, 'metal', 3)
-    p.prism(V(.10, 1.80, 0), V(.10, 2.60, 0), .14, .14, 6, 'hair', up=Z)
+            box(p, q, (.22, .22, .22), 'secondary', corner=.04)
+            crystal(p, q + n * .12, .09, role, 'skin', sides=4)
+            rod(p, V(0, 5.15, 0), q, .014, 'metal', 4)
+            rod(p, V(0, 2.72, 0), q, .012, 'metal', 3)
+    # Floating holographic chevron shards trailing off the sail tips.
+    for x, y, z, role in ((3.75, 3.55, .92, 'eye'), (3.35, 3.40, .20, 'accent'),
+                          (2.85, 3.18, -1.55, 'skin'), (2.52, 2.75, 1.55, 'accent'),
+                          (2.05, 2.25, -.98, 'eye'), (1.60, 4.35, .10, 'skin')):
+        crystal(p, (x, y, z), .12, role, 'hair', sides=4, stretch=1.3)
+    p.prism(V(.12, 1.80, 0), V(.12, 2.62, 0), .15, .15, 8, 'hair', up=Z)
 
 
 # ---- Ad boards ------------------------------------------------------------------------------
@@ -395,23 +555,58 @@ def lift_pads(p, half_x, zs, radius=.20):
 
 @asset('sky_coupe', 'Sky Lane Hover Coupe')
 def sky_coupe(p):
-    lift_pads(p, .62, (-1.30, 1.25), .22)
-    # A long wedge hull with a raked nose and a teardrop canopy.
-    box(p, (0, .40, -.10), (1.86, .40, 3.80), 'primary', taper=(.90, .92), bevel=.06, corner=.22)
-    box(p, (0, .36, 2.00), (1.50, .28, .60), 'primary', taper=(.70, .50), up=V(0, .2, 1).normalized(), corner=.10)
-    box(p, (0, .20, -.10), (1.30, .10, 3.40), 'secondary')
+    # Four shrouded vectored thrust pods with intake vanes and glowing lift rings.
+    for x in (-.72, .72):
+        for z in (-1.35, 1.30):
+            spindle(p, x, z, [(.18, 0), (.26, .08), (.28, .18), (.22, .24)], 'metal', 8)
+            spindle(p, x, z, [(.16, 0), (.20, .06)], 'eye', 8)
+            box(p, (x, .24, z), (.40, .14, .68), 'secondary', corner=.06)
+            for k in range(3):
+                box(p, (x, .24, z - .18 + k * .18), (.42, .025, .04), 'metal')
+    # Sculpted multi-layered wedge hull with chamfered armor panels and raked splitter nose.
+    box(p, (0, .22, -.10), (1.42, .12, 3.60), 'secondary', corner=.08)
+    box(p, (0, .44, -.10), (1.92, .42, 3.85), 'primary', taper=(.90, .92), bevel=.06, corner=.22)
+    box(p, (0, .38, 2.02), (1.56, .28, .66), 'primary', taper=(.72, .50), up=V(0, .2, 1).normalized(), corner=.10)
+    box(p, (0, .22, 2.18), (1.68, .06, .34), 'metal', corner=.05)
+    # Recessed hood vents and front sensor bar.
+    for k in range(4):
+        box(p, (0, .63 - k * .02, 1.05 + k * .18), (.88 - k * .06, .03, .08), 'secondary')
+    # Multi-station faceted canopy with interior dash/seats and dark structural mullions.
     canopy = [[V(sx * w, y, z + sz * d) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-              for y, w, z, d in ((.60, .66, .10, 1.10), (1.02, .44, -.10, .65))]
+              for y, w, z, d in ((.62, .70, .12, 1.18), (.86, .58, .02, .92), (1.06, .44, -.10, .64))]
     p.loft(canopy, 'hair', cap_end=True)
-    # Side fins and twin rear thrusters.
+    for sx in (-1, 1):
+        rod(p, (sx * .68, .64, 1.24), (sx * .44, 1.04, .54), .028, 'secondary', 4)
+        rod(p, (sx * .68, .64, -.10), (sx * .45, 1.04, -.12), .028, 'secondary', 4)
+        rod(p, (sx * .68, .64, -1.04), (sx * .44, 1.04, -.72), .028, 'secondary', 4)
+    # Slatted rear engine deck louvres.
+    for k in range(5):
+        box(p, (0, .66 - k * .018, -.92 - k * .18), (1.06 - k * .05, .04, .11), 'metal', up=V(0, 1, .32).normalized())
+    # Layered side armor skirts, intake ducts, wing fins, and twin vectored afterburners.
     for side in (-1, 1):
-        p.slab([V(side * .93, .45, -1.90), V(side * 1.35, .62, -2.10), V(side * .93, .55, -.70)], .03, 'accent',
-               normal=V(0, 1, 0), shrink=.8, back=True)
-        p.prism(V(side * .55, .45, -1.60), V(side * .55, .45, -2.25), .20, .24, 6, 'metal', up=Y)
-        quad(p, (side * .55, .45, -2.251), -X, Y, .30, .30, 'skin')
-        box(p, (side * .94, .42, .30), (.03, .06, 2.60), 'eye')
-    box(p, (0, .52, -2.02), (1.40, .08, .05), 'skin')
-    box(p, (0, .42, 2.25), (1.10, .05, .05), 'eye')
+        box(p, (side * .96, .44, .15), (.16, .24, 2.75), 'secondary', corner=.05)
+        box(p, (side * 1.05, .44, .22), (.04, .07, 2.45), 'eye')
+        box(p, (side * .98, .50, 1.25), (.20, .18, .44), 'metal', corner=.04)
+        for k in range(3):
+            box(p, (side * 1.08, .44 + k * .05, 1.25), (.02, .02, .34), 'hair')
+        # Swept twin aero winglets + vertical endplates.
+        p.slab([V(side * .93, .45, -1.90), V(side * 1.42, .66, -2.14), V(side * .93, .56, -.65)], .04, 'accent',
+               normal=V(0, 1, 0), shrink=.85, back=True)
+        box(p, (side * 1.40, .72, -2.04), (.05, .30, .48), 'primary', corner=.04)
+        box(p, (side * 1.43, .72, -2.04), (.02, .06, .42), 'skin')
+        # Recessed rear thruster cowl with cooling fins and glowing exhaust core.
+        p.prism(V(side * .54, .46, -1.58), V(side * .54, .46, -2.28), .22, .25, 8, 'metal', up=Y)
+        p.prism(V(side * .54, .46, -2.18), V(side * .54, .46, -2.31), .16, .18, 8, 'secondary', up=Y)
+        quad(p, (side * .54, .46, -2.312), -X, Y, .26, .26, 'skin')
+        for k in range(4):
+            ang = k * pi / 2 + pi / 4
+            box(p, (side * .54 + .24 * cos(ang), .46 + .24 * sin(ang), -2.02), (.05, .05, .44), 'secondary')
+    # Rear diffuser strakes, taillight bar, and front headlamp blade.
+    for x in (-.24, 0, .24):
+        box(p, (x, .24, -2.06), (.04, .18, .30), 'metal')
+    box(p, (0, .54, -2.04), (1.46, .08, .06), 'skin')
+    box(p, (0, .42, 2.30), (1.18, .06, .06), 'eye')
+    rod(p, (-.42, 1.06, -.62), (-.42, 1.48, -.78), .012, 'metal', 4)
 
 
 @asset('sky_van', 'Sky Courier Van')

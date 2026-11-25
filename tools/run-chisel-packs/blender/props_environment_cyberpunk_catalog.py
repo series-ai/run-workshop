@@ -522,49 +522,93 @@ def ripper_chair(p):
 
 @asset('noodle_stall', 'Night Noodle Stall')
 def noodle_stall(p):
-    W, D = 2.40, .80
-    # The counter with a wood skirt, steel top and a step plinth.
-    box(p, (0, .50, 0), (W, 1.00, D), 'primary')
-    box(p, (0, 1.03, .04), (W + .06, .06, D + .10), 'metal')
-    f = front(p, D / 2)
+    W, D = 2.60, .86
+    # Layered timber & steel recessed counter with framed under-counter panels, kick plinth, and glowing neon trim.
+    box(p, (0, .07, 0), (W + .04, .14, D + .04), 'secondary')
+    box(p, (0, .54, -.04), (W, .88, D - .08), 'primary')
+    box(p, (0, 1.02, .08), (W + .10, .07, D + .22), 'metal', corner=.03)
+    # Recessed lower serving alcove & under-counter LED strip.
+    box(p, (0, .96, D / 2 + .08), (W - .06, .03, .03), 'eye')
+    for x in (-W / 2 + .04, W / 2 - .04):
+        box(p, (x, .54, .04), (.09, .90, D + .04), 'secondary')
+    f = front(p, D / 2 - .04)
     for i in range(4):
-        f.plate(-.87 + i * .58, .55, .50, .70, .02, 'hair', shrink=.94)
-    f.rect(0, .07, W, .14, 'secondary', lift=.002)
-    # Two stock pots, a bowl stack and a chopstick cup.
-    for x in (-.70, -.25):
-        p.lathe([(.19, 1.06), (.20, 1.36), (.15, 1.40)], 6, 'metal', center=(x, 0, -.10), cap_end=True)
-    for k in range(2):
-        p.lathe([(.06, 1.06 + k * .06), (.12, 1.11 + k * .06)], 6, 'skin', center=(.40, 0, .05), cap_start=True,
-                cap_end=True)
-    p.lathe([(.04, 1.06), (.04, 1.18)], 5, 'accent', center=(.80, 0, .10), cap_start=True)
+        cx = -.94 + i * .625
+        f.plate(cx, .54, .54, .68, .03, 'secondary', shrink=.95)
+        f.plate(cx, .54, .46, .58, .045, 'hair', shrink=.94)
+        f.rect(cx, .80, .38, .03, 'accent', lift=.05)
+    # Inner recessed prep shelf behind counter with bowls, spice jars, and bottles.
+    box(p, (0, .48, -.28), (W - .24, .04, .34), 'metal')
+    for k in range(5):
+        p.lathe([(.04, .50), (.05, .64), (.02, .68)], 6, 'accent' if k % 2 else 'skin',
+                center=(-.80 + k * .38, 0, -.26), cap_end=True)
+    # Twin steaming broth vats with ladles, noodle strainer rack, stacked bowls, and condiment tray.
+    for x in (-.78, -.26):
+        p.lathe([(.20, 1.06), (.22, 1.38), (.19, 1.44), (.14, 1.46)], 8, 'metal', center=(x, 0, -.08), cap_end=True)
+        p.lathe([(.23, 1.28), (.23, 1.32)], 8, 'secondary', center=(x, 0, -.08))
+        cyl(p, (x + .06, 1.32, -.08), (x + .14, 1.66, -.16), .012, 'metal', n=4)
+        # Rising sculpted steam wisps from each broth vat.
+        for dy, r, dx in ((1.62, .11, -.02), (1.84, .14, .04), (2.06, .10, -.03)):
+            p.lathe([(.02, dy - r), (r, dy), (.02, dy + r * .9)], 5, 'skin', center=(x + dx, 0, -.08), cap_end=True)
+    # Stacked ceramic ramen bowls with soup & chopsticks + condiment caddy.
     for k in range(3):
-        cyl(p, (.79 + k * .01, 1.15, .10), (.77 + k * .02, 1.32, .10 + k * .01), .006, 'skin', n=3)
-    # Posts, a slanted tin roof, a lit menu board and cloth strips.
-    for x in (-1.14, 1.14):
-        box(p, (x, 1.30, -.34), (.08, 2.60, .08), 'secondary')
-        box(p, (x, 1.15, .36), (.06, 2.30, .06), 'secondary')
-    box(p, (0, 2.42, -.02), (W + .40, .06, 1.20), 'metal', right=X, up=V(0, 1, .18))
-    box(p, (0, 2.32, .58), (W + .40, .12, .04), 'accent')
-    box(p, (0, 1.90, -.36), (1.70, .50, .06), 'secondary')
-    mb = front(p, -.32)
-    mb.rect(0, 1.90, 1.62, .42, 'eye', lift=.002)
-    for i in range(5):
-        mb.script(i * 3, -.66 + i * .26, 1.96, .14, 'secondary')
-        mb.rect(-.66 + i * .26, 1.76, .14, .04, 'primary', lift=.006)
-    nf = front(p, .39)
-    for i in range(7):
-        a = -.96 + i * .32
-        nf.rect(a, 2.06, .26, .40, 'hair', lift=0)
-        nf.script(i, a, 2.10, .12, 'skin', lift=.003)
-    for x in (-.90, .90):
-        p.lathe([(.03, 1.86), (.15, 1.96), (.13, 2.12), (.03, 2.18)], 6, 'eye', center=(x, 0, .55),
+        p.lathe([(.06, 1.06 + k * .065), (.13, 1.12 + k * .065)], 8, 'skin', center=(.36, 0, .06),
                 cap_start=True, cap_end=True)
-        cyl(p, (x, 2.20, .55), (x, 2.30, .55), .01, 'metal', n=3)
-    # Three stools in front.
-    for x in (-.70, 0, .70):
-        cyl(p, (x, .64, .78), (x, .72, .78), .17, 'accent', n=6)
-        cyl(p, (x, 0, .78), (x, .64, .78), .03, 'metal', n=4, caps=False)
-        cyl(p, (x - .12, .22, .78), (x + .12, .22, .78), .015, 'metal', n=3, caps=False)
+    for bx in (.68, 1.02):
+        p.lathe([(.06, 1.06), (.13, 1.14)], 8, 'skin', center=(bx, 0, .28), cap_start=True, cap_end=True)
+        p.lathe([(.11, 1.135), (.11, 1.14)], 8, 'accent', center=(bx, 0, .28), cap_end=True)
+        cyl(p, (bx - .02, 1.14, .30), (bx + .14, 1.24, .18), .007, 'metal', n=3)
+    box(p, (.86, 1.10, -.12), (.36, .08, .22), 'secondary')
+    for k, (dx, role) in enumerate(((-.10, 'accent'), (0, 'skin'), (.10, 'hair'))):
+        p.lathe([(.035, 1.14), (.035, 1.26), (.015, 1.30)], 6, role, center=(.86 + dx, 0, -.12), cap_end=True)
+    # Corner posts with diagonal awning struts & corrugated steel canopy roof.
+    for x in (-1.22, 1.22):
+        box(p, (x, 1.34, -.36), (.09, 2.68, .09), 'secondary')
+        box(p, (x, 1.20, .38), (.07, 2.40, .07), 'secondary')
+        cyl(p, (x, 1.92, -.34), (x, 2.44, .46), .026, 'metal', n=4)
+    box(p, (0, 2.48, .02), (W + .46, .06, 1.34), 'metal', right=X, up=V(0, 1, .18))
+    for k in range(9):
+        rx = -1.40 + k * .35
+        box(p, (rx, 2.52, .02), (.05, .04, 1.34), 'secondary', right=X, up=V(0, 1, .18))
+    box(p, (0, 2.35, .68), (W + .46, .14, .05), 'accent')
+    # Hanging stainless exhaust hood with slatted grease filters and ribbed rooftop exhaust vent duct.
+    box(p, (-.48, 2.18, -.08), (1.30, .28, .66), 'metal', taper=(.72, .72))
+    box(p, (-.48, 2.03, -.08), (1.16, .025, .06), 'eye')
+    for k in range(4):
+        box(p, (-.96 + k * .32, 2.05, -.12), (.24, .02, .42), 'secondary')
+    box(p, (-.48, 2.66, -.18), (.34, .66, .34), 'metal', corner=.03)
+    for y in (2.52, 2.74):
+        box(p, (-.48, y, -.18), (.38, .05, .38), 'secondary')
+    # Backlit glowing menu lightbox + side neon blade sign.
+    box(p, (.22, 1.88, -.38), (1.76, .54, .08), 'secondary')
+    mb = front(p, -.335)
+    mb.rect(.22, 1.88, 1.66, .46, 'eye', lift=.002)
+    for i in range(5):
+        mb.script(i * 3, -.46 + i * .30, 1.94, .15, 'secondary')
+        mb.rect(-.46 + i * .30, 1.73, .16, .045, 'accent', lift=.006)
+    # Swaying split noren curtains along front eaves.
+    nf = front(p, .42)
+    for i in range(7):
+        a = -1.02 + i * .34
+        nf.rect(a, 2.06, .28, .42, 'hair', lift=0)
+        nf.script(i, a, 2.10, .13, 'skin', lift=.003)
+    # Four glowing hanging paper lanterns with top/bottom caps, suspension cords, and tassels.
+    for x in (-1.12, -.38, .38, 1.12):
+        cyl(p, (x, 2.20, .62), (x, 2.34, .62), .012, 'metal', n=4)
+        p.lathe([(.05, 1.80), (.15, 1.90), (.16, 2.06), (.05, 2.18)], 8, 'eye', center=(x, 0, .62),
+                cap_start=True, cap_end=True)
+        for y in (1.79, 2.18):
+            p.lathe([(.07, y), (.07, y + .03)], 8, 'secondary', center=(x, 0, .62), cap_end=True)
+        cyl(p, (x, 1.66, .62), (x, 1.79, .62), .014, 'accent', n=4)
+    # Four detailed bar stools with cushioned seats, footrest rings, and low curved backrests.
+    for x in (-.96, -.32, .32, .96):
+        p.lathe([(.18, .66), (.19, .73)], 8, 'accent', center=(x, 0, .86), cap_start=True, cap_end=True)
+        p.lathe([(.19, 0), (.19, .03), (.05, .06)], 8, 'secondary', center=(x, 0, .86), cap_end=True)
+        cyl(p, (x, .04, .86), (x, .66, .86), .032, 'metal', n=6)
+        p.lathe([(.16, .22), (.16, .25)], 8, 'metal', center=(x, 0, .86))
+        box(p, (x, .86, 1.03), (.28, .18, .04), 'primary', corner=.02)
+        for dx in (-.09, .09):
+            cyl(p, (x + dx, .69, .99), (x + dx, .82, 1.02), .012, 'metal', n=4)
 
 
 @asset('cyber_desk', 'Netrunner Multi-Screen Desk')
@@ -1172,39 +1216,72 @@ def police_van(p):
 
 @asset('hover_coupe', 'Wedge Hover Coupe')
 def hover_coupe(p):
-    hull(p, [(-2.20, .40, .96, .78, .70, .10), (-2.06, .32, 1.02, .92, .80, .14), (-.60, .28, 1.04, .96, .84, .16),
-             (.80, .28, .82, .96, .86, .16), (1.90, .30, .60, .88, .78, .12), (2.24, .38, .50, .66, .56, .08)], 'primary')
-    p.loft([section(-1.40, .98, 1.00, .76, .72, .01), section(-.90, .98, 1.40, .78, .60, .14),
-            section(.10, .94, 1.38, .80, .60, .14), section(.95, .80, .84, .82, .76, .01)], 'hair',
+    # Upgraded hero spinner coupe: sculpted multi-station hull, armored fender pods, engine louvres,
+    # interior dash/canopy mullions, vectored thruster nacelles, rear diffuser fins, and twin afterburners.
+    hull(p, [(-2.22, .40, .98, .80, .72, .11), (-2.06, .30, 1.04, .96, .82, .15), (-1.20, .28, 1.06, .98, .84, .16),
+             (-.55, .28, 1.05, .98, .86, .16), (.80, .28, .84, .98, .88, .16), (1.88, .30, .62, .90, .80, .13),
+             (2.26, .38, .50, .68, .58, .08)], 'primary')
+    # Layered front splitter & recessed chin intake ducts.
+    box(p, (0, .26, 2.12), (1.74, .06, .40), 'metal', corner=.05)
+    for s in (-1, 1):
+        box(p, (s * .56, .38, 2.08), (.46, .14, .26), 'secondary', corner=.03)
+        for k in range(3):
+            box(p, (s * .56, .34 + k * .04, 2.21), (.38, .018, .03), 'metal')
+    # Multi-station faceted canopy with dark structural A/B/C pillars and roof scoop.
+    p.loft([section(-1.42, .98, 1.01, .78, .74, .02), section(-.90, .98, 1.42, .80, .62, .14),
+            section(.12, .94, 1.40, .82, .62, .14), section(.98, .80, .85, .84, .78, .02)], 'hair',
            cap_start=True, cap_end=True)
+    box(p, (0, 1.42, -.45), (.38, .09, .54), 'secondary', corner=.03)
+    front(p, -.18).rect(0, 1.42, .30, .05, 'hair')
     for s in (-1, 1):
-        cyl(p, (s * .68, 1.36, -.88), (s * .66, 1.02, -1.38), .03, 'primary', n=4)
-        cyl(p, (s * .68, 1.36, .08), (s * .74, .86, .92), .03, 'primary', n=4)
-        sd = side(p, s * .96, s)
-        sd.bar((-s * -1.90, .62), (-s * 1.90, .52), .07, 'accent')
-        sd.poly([(-s * .20, .40), (s * .70, .40), (s * .95, .72), (s * .10, .72)], 'secondary')
-        sd.bar((-s * -.85, .46), (-s * -.60, .70), .03, 'eye', lift=.008)
-    # Rear wing on two struts, tail lamps, twin nozzles and a front lamp strip.
+        cyl(p, (s * .70, 1.38, -.88), (s * .68, 1.02, -1.40), .035, 'primary', n=5)
+        cyl(p, (s * .70, 1.38, -.35), (s * .74, .98, -.38), .030, 'secondary', n=5)
+        cyl(p, (s * .70, 1.38, .08), (s * .76, .86, .94), .035, 'primary', n=5)
+        # Side mirrors, armored wheel-arch thruster shrouds, side air scoops & glowing sill trim.
+        box(p, (s * .96, .92, .48), (.16, .08, .14), 'secondary', corner=.02)
+        box(p, (s * 1.00, .46, 1.24), (.18, .28, .82), 'secondary', corner=.06)
+        box(p, (s * 1.00, .50, -1.32), (.20, .32, .88), 'secondary', corner=.06)
+        box(p, (s * .98, .56, -.22), (.16, .22, 1.10), 'metal', corner=.04)
+        for k in range(3):
+            box(p, (s * 1.07, .50 + k * .055, -.42), (.025, .02, .44), 'hair')
+        sd = side(p, s * .98, s)
+        sd.bar((-s * -1.90, .64), (-s * 1.90, .54), .07, 'accent')
+        sd.poly([(-s * .20, .40), (s * .70, .40), (s * .95, .74), (s * .10, .74)], 'secondary')
+        sd.bar((-s * -.85, .48), (-s * -.60, .72), .035, 'eye', lift=.008)
+        box(p, (s * 1.01, .34, 0), (.04, .05, 2.85), 'eye')
+    # Slatted rear engine deck louvres & recessed hood vents.
+    for k in range(5):
+        box(p, (0, 1.08 - k * .025, -1.05 - k * .18), (1.12 - k * .04, .04, .11), 'metal', right=X, up=V(0, 1, .35))
+    for k in range(4):
+        box(p, (0, .82 - k * .045, 1.02 + k * .20), (.78 - k * .06, .025, .08), 'secondary')
+    # Rear wing on dual struts with vertical endplates, tail lamps, diffuser strakes, and twin afterburners.
     for s in (-1, 1):
-        box(p, (s * .50, 1.10, -1.95), (.06, .22, .14), 'secondary')
-    box(p, (0, 1.22, -2.0), (1.80, .05, .36), 'primary', right=X, up=V(0, 1, -.12))
-    box(p, (0, 1.20, -2.18), (1.80, .10, .03), 'accent')
-    bk = back(p, -2.20)
-    bk.rect(0, .78, 1.30, .08, 'skin')
+        box(p, (s * .54, 1.12, -1.96), (.07, .24, .18), 'secondary')
+        box(p, (s * .94, 1.24, -2.02), (.05, .22, .42), 'accent', corner=.02)
+    box(p, (0, 1.25, -2.02), (1.88, .055, .38), 'primary', right=X, up=V(0, 1, -.14))
+    box(p, (0, 1.22, -2.21), (1.88, .10, .035), 'accent')
+    bk = back(p, -2.22)
+    bk.rect(0, .78, 1.40, .09, 'skin')
+    for x in (-.32, -.11, .11, .32):
+        box(p, (x, .32, -2.14), (.04, .18, .28), 'metal')
     for s in (-1, 1):
-        cyl(p, (s * .40, .52, -2.10), (s * .40, .52, -2.32), .12, 'metal', n=6)
-        back(p, -2.322).disc(s * -.40, .52, .09, 'eye', n=6, lift=0)
-    nf = front(p, 2.24)
-    nf.rect(0, .44, 1.0, .05, 'eye')
+        cyl(p, (s * .44, .54, -2.08), (s * .44, .54, -2.36), .14, 'metal', n=8)
+        cyl(p, (s * .44, .54, -2.26), (s * .44, .54, -2.38), .10, 'secondary', n=8)
+        back(p, -2.382).disc(s * -.44, .54, .095, 'eye', n=8, lift=0)
+        for k in range(4):
+            ang = k * pi / 2 + pi / 4
+            box(p, (s * .44 + .14 * cos(ang), .54 + .14 * sin(ang), -2.22), (.035, .035, .24), 'secondary')
+    nf = front(p, 2.26)
+    nf.rect(0, .44, 1.08, .055, 'eye')
     for s in (-1, 1):
-        nf.rect(s * .44, .42, .20, .05, 'skin', lift=.006)
-    sl = slope_face(p, .80, .82, 1.90, .60)
-    sl.rect(0, 0, .70, .60, 'secondary', lift=.004)
-    sl.bar((-.30, -.20), (.30, -.20), .03, 'accent', lift=.008)
+        nf.rect(s * .46, .42, .22, .055, 'skin', lift=.006)
+    sl = slope_face(p, .80, .84, 1.88, .62)
+    sl.rect(0, 0, .74, .62, 'secondary', lift=.004)
+    sl.bar((-.32, -.22), (.32, -.22), .035, 'accent', lift=.008)
     u = under(p, .278)
-    u.rect(0, 0, 1.50, 3.60, 'metal', lift=0)
-    u.rect(0, -1.6, 1.0, .20, 'eye', lift=.002)
-    hover_pads(p, (-.62, .62), (-1.35, 1.30), .04, .22, .30)
+    u.rect(0, 0, 1.56, 3.70, 'metal', lift=0)
+    u.rect(0, -1.62, 1.08, .22, 'eye', lift=.002)
+    hover_pads(p, (-.64, .64), (-1.36, 1.30), .04, .24, .30)
 
 
 @asset('hover_truck', 'Hover Cargo Truck')
