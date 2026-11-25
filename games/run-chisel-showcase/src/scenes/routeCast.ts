@@ -72,7 +72,53 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
   ],
 }
 
+export interface RoutePointLight {
+  position: readonly [number, number, number]
+  color: string
+  intensity: number
+  distance: number
+}
+
+/** Local colored practical PointLights placed on desktop hero routes for true normal-shaded bounce. */
+const ROUTE_LIGHTS: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonly RoutePointLight[]>>> = {
+  'cyberpunk/mercy_line': [
+    { position: [-8.6, 2.3, 6.2], color: '#ffaa44', intensity: 4.5, distance: 11 },
+    { position: [-8.0, 2.4, 8.2], color: '#38f6ff', intensity: 7.5, distance: 13 },
+    { position: [-5.4, 2.2, 9.6], color: '#ff4ad8', intensity: 7.0, distance: 13 },
+    { position: [-4.0, 2.2, 7.6], color: '#44e8ff', intensity: 6.5, distance: 13 },
+  ],
+  'cyberpunk/floodline_interchange': [
+    { position: [0.5, 4.8, 4.5], color: '#4ef6ff', intensity: 22, distance: 22 },
+    { position: [2.2, 3.2, 13.5], color: '#ff4ad8', intensity: 12, distance: 16 },
+    { position: [-4.2, 2.2, 14.8], color: '#ffaa48', intensity: 8, distance: 14 },
+  ],
+  'monsters/skullgate-ossuary': [
+    { position: [-2.6, 3.6, 19.4], color: '#ff8828', intensity: 16, distance: 14 },
+    { position: [2.6, 3.6, 19.4], color: '#ff8828', intensity: 16, distance: 14 },
+    { position: [0, 5.2, 10.6], color: '#ff621c', intensity: 18, distance: 18 },
+    { position: [0, 3.4, 7.2], color: '#38e880', intensity: 11, distance: 14 },
+  ],
+  'monsters/ash-king-colonnade': [
+    { position: [1.1, 1.4, 7.0], color: '#ffaa42', intensity: 9, distance: 12 },
+    { position: [-3.0, 2.4, 11.2], color: '#42d896', intensity: 8, distance: 14 },
+    { position: [0, 2.5, 1.5], color: '#ff6a38', intensity: 10, distance: 14 },
+  ],
+  'medieval/harrowgate': [
+    { position: [-2.0, 4.8, 10.0], color: '#ffb852', intensity: 10, distance: 13 },
+    { position: [1.8, 4.8, 10.0], color: '#ffb852', intensity: 10, distance: 13 },
+    { position: [-1.0, 3.7, 9.7], color: '#ff9b3c', intensity: 5.5, distance: 9 },
+  ],
+  'ww2/alderwick-exchange': [
+    { position: [-29.4, 1.9, -3.2], color: '#ff7a22', intensity: 18, distance: 14 },
+  ],
+}
+
 export function routeCastFor(context: ContextPackKey, layoutId?: string): readonly AvatarPlacement[] {
   if (!layoutId) return []
   return ROUTE_CAST[`${context}/${layoutId}`] ?? []
+}
+
+export function routeLightsFor(context: ContextPackKey, layoutId?: string): readonly RoutePointLight[] {
+  if (!layoutId) return []
+  return ROUTE_LIGHTS[`${context}/${layoutId}`] ?? []
 }

@@ -380,9 +380,20 @@ function LoadedAvatar({
       if (clip.duration > 0) next.time = timeOffset % clip.duration
     }
     next.play()
-    if (previous) next.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
+    if (previous) {
+      next.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
+    } else {
+      // Apply the first posed frame immediately so avatars never flash a bind T-pose on frame 0.
+      if (holdPhase !== null) {
+        next.paused = true
+        next.time = holdPhase * clip.duration
+      }
+      unscaleAnimatedPelvis(rig.pelvis, rig.restPelvis, pelvisScaleRef.current)
+      mixer.update(0)
+      scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+    }
     action.current = next
-  }, [mixer, core, plan.rigId, selection.clip, timeOffset])
+  }, [mixer, core, plan.rigId, selection.clip, timeOffset, holdPhase, rig])
   useEffect(
     () => () => {
       mixer.stopAllAction()

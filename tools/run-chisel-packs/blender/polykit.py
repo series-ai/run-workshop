@@ -1398,6 +1398,7 @@ def make_body(body_id, label, *, chest=1.0, waist=1.0, belly=1.0, hips=1.0, dept
     base_neck = 0.4 + 0.6 * neck
     top_neck = min(neck, top_neck_cap)
     sh_width = 0.4 * chest + 0.6 * shoulder
+    # Chunkier lower-leg/calf/ankle/boot silhouette tuned strictly inside UAL1 Dance_Loop/Walk_Loop/Sitting clearances.
     torso = {
         'crotch': Station(0.990, 0.050 * hips, 0.054 * depth, 0.056 * depth, -0.012),
         'hips': Station(1.045, 0.126 * hips, 0.090 * depth * belly, 0.084 * depth, -0.010),
@@ -1422,13 +1423,13 @@ def make_body(body_id, label, *, chest=1.0, waist=1.0, belly=1.0, hips=1.0, dept
         (1.060, 0.044 * leg, 0.049 * leg, 0.076, -0.018),
         (0.920, 0.046 * leg, 0.052 * leg, 0.084, -0.016),
         (0.685, 0.042 * leg, 0.047 * leg, 0.088, -0.018),
-        (0.585, 0.041 * leg, 0.046 * leg, 0.089, -0.026),
-        (0.430, 0.043 * leg, 0.049 * leg, 0.091, -0.038),
-        (0.215, 0.033 * leg, 0.038 * leg, ANKLE.x, -0.054),
-        (0.160, 0.029 * leg, 0.034 * leg, ANKLE.x, ANKLE.z),
-        (0.112, 0.021 * leg, 0.022 * leg, ANKLE.x, -0.046),
+        (0.585, 0.045 * leg, 0.051 * leg, 0.089, -0.026),
+        (0.430, 0.050 * leg, 0.056 * leg, 0.091, -0.038),
+        (0.215, 0.040 * leg, 0.046 * leg, ANKLE.x, -0.054),
+        (0.160, 0.036 * leg, 0.042 * leg, ANKLE.x, ANKLE.z),
+        (0.112, 0.028 * leg, 0.030 * leg, ANKLE.x, -0.046),
     )
-    return BodySpec(body_id, label, torso, arms, legs, hand=0.5 + 0.5 * arm, foot=0.5 + 0.5 * leg)
+    return BodySpec(body_id, label, torso, arms, legs, hand=0.5 + 0.5 * arm, foot=0.58 + 0.5 * leg)
 
 
 BODIES = {

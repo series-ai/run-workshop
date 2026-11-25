@@ -1,6 +1,7 @@
 import { AdditiveBlending, CanvasTexture, Color, DoubleSide, FrontSide, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Vector2, Vector3 } from 'three'
 import { COLOR_DIRECTION } from '@chisel/contracts/colorDirection'
 import { PALETTE_REGIONS, type PaletteColors } from '@chisel/contracts/palette'
+import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
 
 /**
  * 7-region UV palette shader (visual rule S3).
@@ -100,12 +101,14 @@ const STAGE_FRAGMENT_HELPERS = /* glsl */ `
   uniform float uPolySpecular;
   uniform float uPolyMetalRoughness;
   uniform float uPolyGrain;
+  uniform sampler2D uPolyDetailMap;
   uniform int uInteriorCount;
   uniform float uInteriorWeight;
   uniform vec3 uInteriorMin[${MAX_INTERIOR_VOLUMES}];
   uniform vec3 uInteriorMax[${MAX_INTERIOR_VOLUMES}];
   uniform float uInteriorShade[${MAX_INTERIOR_VOLUMES}];
   varying vec3 vPolyWorldPos;
+  varying vec3 vPolyWorldNormal;
 
   float polyHash3(vec3 p) {
     p = fract(p * 0.3183099 + 0.1);
@@ -141,19 +144,24 @@ const STAGE_FRAGMENT_HELPERS = /* glsl */ `
 
 const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
   if (uPolyGrain > 0.001) {
-    float polyGrainFade = 1.0 - smoothstep(18.0, 46.0, length(vViewPosition));
-    float polyGrainFine = polyNoise3(vPolyWorldPos * 6.4);
-    float polyGrainMid = polyNoise3(vPolyWorldPos * 2.1);
-    float polyGrainBroad = polyNoise3(vPolyWorldPos * 0.65);
-    // Subtle architectural coursing & weathering breakup (zero texture VRAM).
-    float polyCourse = sin(vPolyWorldPos.y * 12.566 + (polyGrainMid - 0.5) * 1.4) * 0.5 + 0.5;
-    float polyPatina = ((polyGrainFine - 0.5) * 0.12 + (polyGrainMid - 0.5) * 0.09 + (polyGrainBroad - 0.5) * 0.11
-      - (1.0 - smoothstep(0.0, 0.16, polyCourse)) * 0.032)
-      * polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
-    diffuseColor.rgb *= (1.0 + polyPatina);
-    // Subtle warm/cool mineral hue shift across broad world patches.
-    vec3 polyMineral = mix(vec3(0.97, 0.985, 1.03), vec3(1.03, 1.005, 0.96), polyGrainBroad);
-    diffuseColor.rgb *= mix(vec3(1.0), polyMineral, polyGrainFade * uPolyGrain * 0.55 * (1.0 - polyEmits) * (1.0 - polyEye));
+    float polyGrainFade = 1.0 - smoothstep(18.0, 48.0, length(vViewPosition));
+    vec3 polyWN = abs(normalize(vPolyWorldNormal));
+    // World-space triplanar sampling of the shared 256x256 procedural architectural detail map.
+    vec2 polyWallUv = (polyWN.x > polyWN.z ? vPolyWorldPos.zy : vPolyWorldPos.xy) * 0.42;
+    vec2 polyFlatUv = vPolyWorldPos.xz * 0.36;
+    vec4 polyWallTex = texture2D(uPolyDetailMap, polyWallUv);
+    vec4 polyFlatTex = texture2D(uPolyDetailMap, polyFlatUv);
+    float polyIsWall = 1.0 - smoothstep(0.32, 0.58, polyWN.y);
+    float polyIsRoof = smoothstep(0.28, 0.52, polyWN.y) * (1.0 - smoothstep(0.84, 0.96, polyWN.y));
+    float polyIsFlat = smoothstep(0.82, 0.96, polyWN.y);
+    float polyDetailVal = polyIsWall * (polyWallTex.r - 0.5) * 0.24
+      + polyIsRoof * (polyWallTex.g - 0.5) * 0.26
+      + polyIsFlat * (polyFlatTex.b - 0.5) * 0.20;
+    float polyWeath = (polyFlatTex.a - 0.5) * 0.11;
+    float polyMask = polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
+    diffuseColor.rgb *= (1.0 + (polyDetailVal + polyWeath) * polyMask);
+    vec3 polyMineral = mix(vec3(0.965, 0.985, 1.03), vec3(1.035, 1.005, 0.96), polyWallTex.a);
+    diffuseColor.rgb *= mix(vec3(1.0), polyMineral, polyMask * 0.55);
   }
 `
 
@@ -191,6 +199,7 @@ function attachStageUniforms(target: Record<string, { value: unknown }>, uniform
   target.uPolySpecular = uniforms.uPolySpecular
   target.uPolyMetalRoughness = uniforms.uPolyMetalRoughness
   target.uPolyGrain = uniforms.uPolyGrain
+  target.uPolyDetailMap = { value: getSharedArchitecturalDetailTexture() }
   target.uInteriorCount = uniforms.uInteriorCount
   target.uInteriorWeight = uniforms.uInteriorWeight
   target.uInteriorMin = uniforms.uInteriorMin
@@ -247,12 +256,12 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
     let vertex = inject(
       shader.vertexShader,
       '#include <common>',
-      '#include <common>\nvarying vec2 vPolyUv;\nvarying vec3 vPolyWorldPos;',
+      '#include <common>\nvarying vec2 vPolyUv;\nvarying vec3 vPolyWorldPos;\nvarying vec3 vPolyWorldNormal;',
     )
     vertex = inject(
       vertex,
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nvPolyUv = uv;\nvPolyWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+      '#include <begin_vertex>\nvPolyUv = uv;\nvPolyWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPolyWorldNormal = normalize(mat3(modelMatrix) * objectNormal);',
     )
     shader.vertexShader = vertex
 
@@ -395,12 +404,12 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
     let vertex = inject(
       shader.vertexShader,
       '#include <common>',
-      '#include <common>\nattribute vec3 aPolyBase;\nattribute vec2 aPolyOptics;\nvarying vec2 vPolyUv;\nvarying vec3 vPolyBase;\nvarying vec2 vPolyOptics;\nvarying vec3 vPolyWorldPos;',
+      '#include <common>\nattribute vec3 aPolyBase;\nattribute vec2 aPolyOptics;\nvarying vec2 vPolyUv;\nvarying vec3 vPolyBase;\nvarying vec2 vPolyOptics;\nvarying vec3 vPolyWorldPos;\nvarying vec3 vPolyWorldNormal;',
     )
     vertex = inject(
       vertex,
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nvPolyUv = uv;\nvPolyBase = aPolyBase;\nvPolyOptics = aPolyOptics;\nvPolyWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+      '#include <begin_vertex>\nvPolyUv = uv;\nvPolyBase = aPolyBase;\nvPolyOptics = aPolyOptics;\nvPolyWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvPolyWorldNormal = normalize(mat3(modelMatrix) * objectNormal);',
     )
     shader.vertexShader = vertex
 

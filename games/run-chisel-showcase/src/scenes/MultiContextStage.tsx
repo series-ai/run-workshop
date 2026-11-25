@@ -35,7 +35,9 @@ import { LIGHT_MAPS } from '@chisel/contracts/lightMap'
 import { layoutHalos, propEmissives, propTranslucent } from './stageLightMap'
 import { StageHalos } from './StageHalos'
 import { StagePostProcessing } from './StagePostProcessing'
-import { routeCastFor } from './routeCast'
+import { StageParticles } from './StageParticles'
+import { StageDecals } from './StageDecals'
+import { routeCastFor, routeLightsFor } from './routeCast'
 
 export interface MultiContextStageProps {
   catalogs: PackCatalog[]
@@ -145,11 +147,24 @@ function Diorama({
       const preset = slot.presetId !== undefined ? byId.get(slot.presetId) : catalog.presets[i]
       if (!preset) throw new Error(`Missing avatar preset "${slot.presetId ?? i}" in "${context}" catalog.`)
       const base = selectionFromPreset(preset)
+      const isHumanoidRouteCast = Boolean(kitLayout) && context !== 'monsters' && preset.rigId === 'ual1'
+      const proportions = isHumanoidRouteCast
+        ? {
+            ...base.proportions,
+            headScale: base.proportions.headScale * 1.07,
+            shoulderWidth: base.proportions.shoulderWidth * 1.07,
+            torsoBulk: base.proportions.torsoBulk * 1.08,
+            limbThickness: base.proportions.limbThickness * 1.14,
+            handScale: (base.proportions.handScale ?? 1) * 1.08,
+            footScale: (base.proportions.footScale ?? 1) * 1.08,
+          }
+        : base.proportions
       return {
         key: `${preset.id}-${i}`,
         slot,
         selection: {
           ...base,
+          proportions,
           clip: slot.clip ?? base.clip,
           palette: slot.palette ? { ...base.palette, ...slot.palette } : base.palette,
           heldRight: slot.unarmed ? null : base.heldRight,
@@ -157,7 +172,7 @@ function Diorama({
         },
       }
     })
-  }, [catalog, context, layout.avatars])
+  }, [catalog, context, kitLayout, layout.avatars])
   const propById = useMemo(() => new Map(catalog.props.map((p) => [p.id, p])), [catalog.props])
   const isTranslucent = useCallback(
     (id: string) => Boolean(propTranslucent(LIGHT_MAPS[context], id)),
@@ -606,12 +621,18 @@ export function MultiContextStage({
       : null
 
   const useDesktopPost = Boolean(preview) && width > 640
+  const routeLights = useDesktopPost && activeContext !== 'all' ? routeLightsFor(activeContext, kitLayout?.id) : []
 
   return (
     <>
       <StageFog fog={fog} />
       <StageExposure exposure={lighting.exposure} />
       {useDesktopPost && <StagePostProcessing context={activeContext} />}
+      {useDesktopPost && activeContext !== 'all' && <StageParticles context={activeContext} layoutId={kitLayout?.id} />}
+      {useDesktopPost && activeContext !== 'all' && <StageDecals context={activeContext} layoutId={kitLayout?.id} />}
+      {routeLights.map((pl, idx) => (
+        <pointLight key={`rpl-${idx}`} position={[...pl.position]} color={pl.color} intensity={pl.intensity} distance={pl.distance} decay={2} />
+      ))}
       {preview && atmosphere && <RouteAtmosphereSet atmosphere={atmosphere} specular={lighting.specular} sun={lighting.key.position} />}
       <StageLights
         context={activeContext}
