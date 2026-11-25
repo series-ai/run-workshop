@@ -3781,7 +3781,7 @@
       "relativePath": "props/prop_medieval_env_gatehouse.glb",
       "nodeName": "prop_medieval_env_gatehouse",
       "label": "Vaulted Toll Gate",
-      "triangles": 588,
+      "triangles": 1968,
       "bounds": {
         "min": [
           -2,
@@ -5627,7 +5627,7 @@
       "relativePath": "props/prop_medieval_env_keep_corner.glb",
       "nodeName": "prop_medieval_env_keep_corner",
       "label": "Keep Corner and Bartizan",
-      "triangles": 638,
+      "triangles": 2316,
       "bounds": {
         "min": [
           -2.31575,
@@ -5653,7 +5653,7 @@
       "relativePath": "props/prop_medieval_env_keep_portal.glb",
       "nodeName": "prop_medieval_env_keep_portal",
       "label": "Keep Portal and Arms",
-      "triangles": 616,
+      "triangles": 1944,
       "bounds": {
         "min": [
           -2,
@@ -5662,12 +5662,12 @@
         ],
         "max": [
           2,
-          6.35,
+          6.38,
           1.00444
         ],
         "size": [
           4,
-          6.35,
+          6.38,
           2.00887
         ]
       }
@@ -5679,22 +5679,22 @@
       "relativePath": "props/prop_medieval_env_keep_wall.glb",
       "nodeName": "prop_medieval_env_keep_wall",
       "label": "Keep Wall and Garderobe",
-      "triangles": 442,
+      "triangles": 1442,
       "bounds": {
         "min": [
           -2,
           0,
-          -0.8153
+          -0.8028
         ],
         "max": [
           2,
-          6.35,
-          0.8153
+          6.38,
+          0.8028
         ],
         "size": [
           4,
-          6.35,
-          1.6306
+          6.38,
+          1.60559
         ]
       }
     },
@@ -5705,22 +5705,22 @@
       "relativePath": "props/prop_medieval_env_keep_roof.glb",
       "nodeName": "prop_medieval_env_keep_roof",
       "label": "Keep Hall Roof",
-      "triangles": 362,
+      "triangles": 1644,
       "bounds": {
         "min": [
-          -5.4,
+          -5.44384,
           0,
-          -3.4
+          -3.44384
         ],
         "max": [
-          5.4,
-          4.112,
-          3.4
+          5.44384,
+          4.132,
+          3.44384
         ],
         "size": [
-          10.8,
-          4.112,
-          6.8
+          10.88768,
+          4.132,
+          6.88768
         ]
       }
     },
@@ -6303,20 +6303,20 @@
       "relativePath": "props/prop_medieval_env_castle_drum.glb",
       "nodeName": "prop_medieval_env_castle_drum",
       "label": "Drum Tower",
-      "triangles": 580,
+      "triangles": 1592,
       "bounds": {
         "min": [
-          -1.99722,
+          -2.00701,
           0,
           -2.1
         ],
         "max": [
-          1.99722,
+          2.00701,
           6.98,
           2.1
         ],
         "size": [
-          3.99444,
+          4.01401,
           6.98,
           4.2
         ]
@@ -7083,22 +7083,22 @@
       "relativePath": "props/prop_medieval_env_trebuchet.glb",
       "nodeName": "prop_medieval_env_trebuchet",
       "label": "Counterweight Trebuchet",
-      "triangles": 570,
+      "triangles": 1157,
       "bounds": {
         "min": [
-          -0.95,
+          -0.92,
           0,
-          -3.49108
+          -3.5
         ],
         "max": [
-          0.95,
-          4.57944,
-          3.49108
+          0.92,
+          4.58185,
+          3.5
         ],
         "size": [
-          1.9,
-          4.57944,
-          6.98217
+          1.84,
+          4.58185,
+          7
         ]
       }
     },
@@ -7109,22 +7109,22 @@
       "relativePath": "props/prop_medieval_env_ballista.glb",
       "nodeName": "prop_medieval_env_ballista",
       "label": "Wheeled Ballista",
-      "triangles": 538,
+      "triangles": 2100,
       "bounds": {
         "min": [
-          -1.00986,
+          -1.00369,
           0,
-          -1.29864
+          -1.301
         ],
         "max": [
-          1.00986,
-          1.37008,
-          1.29864
+          1.00369,
+          1.44,
+          1.301
         ],
         "size": [
-          2.01971,
-          1.37008,
-          2.59728
+          2.00739,
+          1.44,
+          2.602
         ]
       }
     },
@@ -7135,22 +7135,22 @@
       "relativePath": "props/prop_medieval_env_ram.glb",
       "nodeName": "prop_medieval_env_ram",
       "label": "Covered Battering Ram",
-      "triangles": 635,
+      "triangles": 2247,
       "bounds": {
         "min": [
           -1.24,
           0,
-          -2.325
+          -2.32
         ],
         "max": [
           1.24,
-          2.87125,
-          2.325
+          2.94084,
+          2.32
         ],
         "size": [
           2.48,
-          2.87125,
-          4.65
+          2.94084,
+          4.64
         ]
       }
     },
@@ -8617,21 +8617,21 @@
       "relativePath": "props/prop_medieval_env_grand_siege_tower.glb",
       "nodeName": "prop_medieval_env_grand_siege_tower",
       "label": "Rolling Siege Tower",
-      "triangles": 643,
+      "triangles": 2526,
       "bounds": {
         "min": [
-          -1.65,
+          -1.6488,
           0,
           -1.70612
         ],
         "max": [
-          1.65,
-          8.83215,
+          1.6488,
+          8.94,
           1.70612
         ],
         "size": [
-          3.3,
-          8.83215,
+          3.2976,
+          8.94,
           3.41224
         ]
       }
@@ -8643,7 +8643,7 @@
       "relativePath": "props/prop_medieval_env_grand_trebuchet.glb",
       "nodeName": "prop_medieval_env_grand_trebuchet",
       "label": "Great Trebuchet",
-      "triangles": 556,
+      "triangles": 1495,
       "bounds": {
         "min": [
           -1.2,
@@ -8652,12 +8652,12 @@
         ],
         "max": [
           1.2,
-          5.55775,
+          5.5618,
           3.87825
         ],
         "size": [
           2.4,
-          5.55775,
+          5.5618,
           7.75651
         ]
       }
@@ -9267,22 +9267,22 @@
       "relativePath": "props/prop_medieval_env_village_oak.glb",
       "nodeName": "prop_medieval_env_village_oak",
       "label": "Broad Village Oak",
-      "triangles": 470,
+      "triangles": 1163,
       "bounds": {
         "min": [
-          -2.61259,
+          -2.71205,
           0,
-          -1.91504
+          -1.85983
         ],
         "max": [
-          2.61259,
-          5.11771,
-          1.91504
+          2.71205,
+          5.29921,
+          1.85983
         ],
         "size": [
-          5.22519,
-          5.11771,
-          3.83008
+          5.42409,
+          5.29921,
+          3.71965
         ]
       }
     },
@@ -9475,22 +9475,22 @@
       "relativePath": "props/prop_medieval_env_village_stall.glb",
       "nodeName": "prop_medieval_env_village_stall",
       "label": "Striped Market Stall",
-      "triangles": 529,
+      "triangles": 1396,
       "bounds": {
         "min": [
           -1.32,
           0,
-          -0.7715
+          -0.772
         ],
         "max": [
           1.32,
-          2.7,
-          0.7715
+          2.70839,
+          0.772
         ],
         "size": [
           2.64,
-          2.7,
-          1.543
+          2.70839,
+          1.544
         ]
       }
     },
@@ -10593,22 +10593,22 @@
       "relativePath": "props/prop_medieval_env_roofs_steep_jetty_gable.glb",
       "nodeName": "prop_medieval_env_roofs_steep_jetty_gable",
       "label": "Steep Jettied Gable Roof",
-      "triangles": 638,
+      "triangles": 2350,
       "bounds": {
         "min": [
-          -2.39104,
+          -2.37124,
           0,
-          -2.4425
+          -2.46
         ],
         "max": [
-          2.39104,
-          3.80234,
-          2.4425
+          2.37124,
+          3.82018,
+          2.46
         ],
         "size": [
-          4.78209,
-          3.80234,
-          4.885
+          4.74247,
+          3.82018,
+          4.92
         ]
       }
     },
@@ -10619,22 +10619,22 @@
       "relativePath": "props/prop_medieval_env_roofs_steep_dormer.glb",
       "nodeName": "prop_medieval_env_roofs_steep_dormer",
       "label": "Steep Dormer Eaves Roof",
-      "triangles": 572,
+      "triangles": 1906,
       "bounds": {
         "min": [
-          -2.11,
+          -2.10194,
           0,
-          -2.54568
+          -2.52605
         ],
         "max": [
-          2.11,
-          4.06778,
-          2.54568
+          2.10194,
+          4.08578,
+          2.52605
         ],
         "size": [
-          4.22,
-          4.06778,
-          5.09135
+          4.20388,
+          4.08578,
+          5.05211
         ]
       }
     },
@@ -10645,22 +10645,22 @@
       "relativePath": "props/prop_medieval_env_roofs_steep_hip.glb",
       "nodeName": "prop_medieval_env_roofs_steep_hip",
       "label": "Steep Hipped Roof with Dormer",
-      "triangles": 591,
+      "triangles": 2458,
       "bounds": {
         "min": [
-          -2.24278,
+          -2.25242,
           0,
-          -2.46541
+          -2.46163
         ],
         "max": [
-          2.24278,
-          3.55994,
-          2.46541
+          2.25242,
+          3.58547,
+          2.46163
         ],
         "size": [
-          4.48557,
-          3.55994,
-          4.93081
+          4.50484,
+          3.58547,
+          4.92325
         ]
       }
     },
@@ -10671,22 +10671,22 @@
       "relativePath": "props/prop_medieval_env_roofs_steep_stepped.glb",
       "nodeName": "prop_medieval_env_roofs_steep_stepped",
       "label": "Steep Crow-Stepped Gable Roof",
-      "triangles": 621,
+      "triangles": 2064,
       "bounds": {
         "min": [
-          -2.29114,
+          -2.27128,
           0,
-          -2.335
+          -2.365
         ],
         "max": [
-          2.29114,
-          4.17351,
-          2.335
+          2.27128,
+          4.2313,
+          2.365
         ],
         "size": [
-          4.58227,
-          4.17351,
-          4.67
+          4.54257,
+          4.2313,
+          4.73
         ]
       }
     },
@@ -10697,22 +10697,22 @@
       "relativePath": "props/prop_medieval_env_roofs_steep_step_ridge.glb",
       "nodeName": "prop_medieval_env_roofs_steep_step_ridge",
       "label": "Steep Stepped Ridge Roof",
-      "triangles": 566,
+      "triangles": 1632,
       "bounds": {
         "min": [
-          -2.11,
+          -2.10205,
           0,
-          -2.54545
+          -2.52594
         ],
         "max": [
-          2.11,
-          3.7951,
-          2.54545
+          2.10205,
+          3.8332,
+          2.52594
         ],
         "size": [
-          4.22,
-          3.7951,
-          5.0909
+          4.20411,
+          3.8332,
+          5.05188
         ]
       }
     },
@@ -10723,22 +10723,22 @@
       "relativePath": "props/prop_medieval_env_roofs_steep_bay_tile.glb",
       "nodeName": "prop_medieval_env_roofs_steep_bay_tile",
       "label": "Steep Terracotta Bay Roof",
-      "triangles": 414,
+      "triangles": 1948,
       "bounds": {
         "min": [
-          -2.33795,
+          -2.3511,
           0,
-          -2.44214
+          -2.42576
         ],
         "max": [
-          2.33795,
-          3.62994,
-          2.44214
+          2.3511,
+          3.65547,
+          2.42576
         ],
         "size": [
-          4.6759,
-          3.62994,
-          4.88428
+          4.70221,
+          3.65547,
+          4.85152
         ]
       }
     },
@@ -10749,22 +10749,22 @@
       "relativePath": "props/prop_medieval_env_roofs_steep_bay_slate.glb",
       "nodeName": "prop_medieval_env_roofs_steep_bay_slate",
       "label": "Steep Slate Bay Roof",
-      "triangles": 434,
+      "triangles": 1948,
       "bounds": {
         "min": [
-          -2.33795,
+          -2.3511,
           0,
-          -2.44214
+          -2.42576
         ],
         "max": [
-          2.33795,
-          3.62994,
-          2.44214
+          2.3511,
+          3.65547,
+          2.42576
         ],
         "size": [
-          4.6759,
-          3.62994,
-          4.88428
+          4.70221,
+          3.65547,
+          4.85152
         ]
       }
     },
@@ -10775,22 +10775,22 @@
       "relativePath": "props/prop_medieval_env_roofs_steep_bay_shingle.glb",
       "nodeName": "prop_medieval_env_roofs_steep_bay_shingle",
       "label": "Steep Shingle Bay Roof",
-      "triangles": 381,
+      "triangles": 1960,
       "bounds": {
         "min": [
-          -2.33795,
+          -2.3511,
           0,
-          -2.44214
+          -2.42576
         ],
         "max": [
-          2.33795,
-          3.62994,
-          2.44214
+          2.3511,
+          3.65547,
+          2.42576
         ],
         "size": [
-          4.6759,
-          3.62994,
-          4.88428
+          4.70221,
+          3.65547,
+          4.85152
         ]
       }
     },
@@ -11295,22 +11295,22 @@
       "relativePath": "props/prop_market_stall.glb",
       "nodeName": "prop_market_stall",
       "label": "Cloth Market Stall",
-      "triangles": 375,
+      "triangles": 1152,
       "bounds": {
         "min": [
           -0.97,
           0,
-          -0.60923
+          -0.58961
         ],
         "max": [
           0.97,
-          2.1591,
-          0.60923
+          2.1491,
+          0.58961
         ],
         "size": [
           1.94,
-          2.1591,
-          1.21845
+          2.1491,
+          1.17922
         ]
       }
     },
@@ -11373,22 +11373,22 @@
       "relativePath": "props/prop_pine_tree.glb",
       "nodeName": "prop_pine_tree",
       "label": "Faceted Alpine Pine",
-      "triangles": 411,
+      "triangles": 932,
       "bounds": {
         "min": [
-          -0.66,
+          -0.7238,
           0,
-          -0.76
+          -0.8216
         ],
         "max": [
-          0.66,
-          3.2,
-          0.76
+          0.7238,
+          3.26,
+          0.8216
         ],
         "size": [
-          1.32,
-          3.2,
-          1.52
+          1.44759,
+          3.26,
+          1.6432
         ]
       }
     },
@@ -17651,7 +17651,8 @@
               -6,
               0,
               15
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -17660,7 +17661,8 @@
               0,
               -15
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -17668,7 +17670,8 @@
               6,
               0,
               15
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -17677,7 +17680,8 @@
               0,
               -15
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -17686,7 +17690,8 @@
               0,
               -6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -17695,7 +17700,8 @@
               0,
               -6
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -17704,7 +17710,8 @@
               0,
               6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -17713,7 +17720,8 @@
               0,
               6
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_cobble_road_tile",
@@ -17900,6 +17908,26 @@
               1,
               -6.95
             ]
+          },
+          {
+            "id": "prop_medieval_env_craft_distant_town",
+            "position": [
+              -4,
+              0,
+              -21
+            ],
+            "rotationY": 3.141593,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              6,
+              0,
+              -21
+            ],
+            "rotationY": 3.141593,
+            "backdrop": true
           }
         ],
         "route": [
@@ -17976,6 +18004,21 @@
             -7.6
           ]
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -3.88,
+              0.65,
+              -7.78
+            ],
+            "max": [
+              -0.12,
+              4.6,
+              0
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           0.82,
           0.77,
@@ -19400,7 +19443,8 @@
               -6,
               0,
               14
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -19409,7 +19453,8 @@
               0,
               -14
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -19417,7 +19462,8 @@
               6,
               0,
               14
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -19426,7 +19472,8 @@
               0,
               -14
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -19435,7 +19482,8 @@
               0,
               -6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -19444,7 +19492,8 @@
               0,
               -6
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -19453,7 +19502,8 @@
               0,
               6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -19462,7 +19512,8 @@
               0,
               6
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_stone_floor_tile",
@@ -19605,6 +19656,26 @@
               1,
               -1.65
             ]
+          },
+          {
+            "id": "prop_medieval_env_craft_distant_town",
+            "position": [
+              -4,
+              0,
+              -20
+            ],
+            "rotationY": 3.141593,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              6,
+              0,
+              -20
+            ],
+            "rotationY": 3.141593,
+            "backdrop": true
           }
         ],
         "route": [
@@ -19696,6 +19767,21 @@
             -3
           ]
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -3.8,
+              0.65,
+              -4.86
+            ],
+            "max": [
+              3.9,
+              3.55,
+              -1.14
+            ],
+            "shade": 0.46
+          }
+        ],
         "view": [
           0.9,
           0.82,
@@ -24321,7 +24407,8 @@
               -23.9649,
               0,
               22
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -24329,7 +24416,8 @@
               -12,
               0,
               22
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -24337,7 +24425,8 @@
               0.0351,
               0,
               22
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_distant_town",
@@ -24345,7 +24434,8 @@
               12,
               0,
               22
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -24353,7 +24443,8 @@
               24,
               0,
               22
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -24362,7 +24453,8 @@
               0,
               -22
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -24371,7 +24463,8 @@
               0,
               -22
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -24380,7 +24473,8 @@
               0,
               -22
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -24389,7 +24483,8 @@
               0,
               -22
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -24398,7 +24493,8 @@
               0,
               -22
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -24407,7 +24503,8 @@
               0,
               -18
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -24416,7 +24513,8 @@
               0,
               -6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -24425,7 +24523,8 @@
               0,
               6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -24434,7 +24533,8 @@
               0,
               18
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -24443,7 +24543,8 @@
               0,
               -17.9649
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_distant_town",
@@ -24452,7 +24553,8 @@
               0,
               -6
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -24461,7 +24563,8 @@
               0,
               6.0351
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -24470,7 +24573,8 @@
               0,
               18.0351
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_grand_bunting",
@@ -25341,6 +25445,36 @@
               0.625,
               -6.4
             ]
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              -6,
+              0,
+              28
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_craft_distant_town",
+            "position": [
+              6,
+              0,
+              27
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              0,
+              0,
+              -28
+            ],
+            "rotationY": 3.141593,
+            "backdrop": true
           }
         ],
         "route": [
@@ -25495,6 +25629,60 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -6.85,
+              -0.25,
+              -6.85
+            ],
+            "max": [
+              -3.15,
+              2.65,
+              8.85
+            ],
+            "shade": 0.48
+          },
+          {
+            "min": [
+              3.15,
+              -0.25,
+              -6.85
+            ],
+            "max": [
+              11.15,
+              4.75,
+              1.15
+            ],
+            "shade": 0.48
+          },
+          {
+            "min": [
+              3.15,
+              -0.25,
+              1.15
+            ],
+            "max": [
+              12.85,
+              2.65,
+              8.85
+            ],
+            "shade": 0.5
+          },
+          {
+            "min": [
+              -14.85,
+              2.25,
+              11.15
+            ],
+            "max": [
+              14.85,
+              7.45,
+              14.85
+            ],
+            "shade": 0.5
+          }
+        ],
         "view": [
           0.62,
           0.86,
@@ -28868,7 +29056,8 @@
               -17.9649,
               0,
               20
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -28876,7 +29065,8 @@
               -6,
               0,
               20
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -28884,7 +29074,8 @@
               6.0351,
               0,
               20
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -28892,7 +29083,8 @@
               18.0351,
               0,
               20
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -28901,7 +29093,8 @@
               0,
               -20
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -28910,7 +29103,8 @@
               0,
               -20
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -28919,7 +29113,8 @@
               0,
               -20
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -28928,7 +29123,8 @@
               0,
               -20
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -28937,7 +29133,8 @@
               0,
               -18.0351
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -28946,7 +29143,8 @@
               0,
               -6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -28955,7 +29153,8 @@
               0,
               5.9649
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -28964,7 +29163,8 @@
               0,
               17.9649
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -28973,7 +29173,8 @@
               0,
               -18
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -28982,7 +29183,8 @@
               0,
               -6
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -28991,7 +29193,8 @@
               0,
               6
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -29000,7 +29203,8 @@
               0,
               18
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_village_fruit",
@@ -29176,6 +29380,26 @@
               -9.067
             ],
             "rotationY": 1.1
+          },
+          {
+            "id": "prop_medieval_env_craft_distant_town",
+            "position": [
+              -6,
+              0,
+              25
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              6,
+              0,
+              25
+            ],
+            "rotationY": 0,
+            "backdrop": true
           }
         ],
         "route": [
@@ -29293,6 +29517,47 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -6.85,
+              1.8,
+              9.15
+            ],
+            "max": [
+              -3.15,
+              7.9,
+              13.05
+            ],
+            "shade": 0.45
+          },
+          {
+            "min": [
+              -6.85,
+              0.8,
+              -2.85
+            ],
+            "max": [
+              -3.15,
+              3.65,
+              0.85
+            ],
+            "shade": 0.48
+          },
+          {
+            "min": [
+              5.15,
+              1.8,
+              7.15
+            ],
+            "max": [
+              8.85,
+              4.65,
+              10.85
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           -0.82,
           0.86,
@@ -30209,7 +30474,8 @@
               -11.9649,
               0,
               14
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -30217,7 +30483,8 @@
               0,
               0,
               14
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -30225,7 +30492,8 @@
               12.0351,
               0,
               14
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -30234,7 +30502,8 @@
               0,
               -14
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -30243,7 +30512,8 @@
               0,
               -14
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -30252,7 +30522,8 @@
               0,
               -14
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -30261,7 +30532,8 @@
               0,
               -12.0351
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -30270,7 +30542,8 @@
               0,
               0
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -30279,7 +30552,8 @@
               0,
               11.9649
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -30288,7 +30562,8 @@
               0,
               -12
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -30297,7 +30572,8 @@
               0,
               0
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -30306,7 +30582,8 @@
               0,
               12
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_corner_post",
@@ -35602,7 +35879,8 @@
               -23.9649,
               0,
               27
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -35610,7 +35888,8 @@
               -12,
               0,
               27
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -35618,7 +35897,8 @@
               0.0351,
               0,
               27
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_distant_town",
@@ -35626,7 +35906,8 @@
               12,
               0,
               27
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -35634,7 +35915,8 @@
               24,
               0,
               27
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -35643,7 +35925,8 @@
               0,
               -33
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -35652,7 +35935,8 @@
               0,
               -37
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -35661,7 +35945,8 @@
               0,
               -37
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -35670,7 +35955,8 @@
               0,
               -37
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -35679,7 +35965,8 @@
               0,
               -33
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -35688,7 +35975,8 @@
               0,
               -24
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -35697,7 +35985,8 @@
               0,
               -12
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -35706,7 +35995,8 @@
               0,
               0
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -35715,7 +36005,8 @@
               0,
               12
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -35724,7 +36015,8 @@
               0,
               24
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -35733,7 +36025,8 @@
               0,
               -23.9649
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -35742,7 +36035,8 @@
               0,
               -12
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -35751,7 +36045,8 @@
               0,
               0.0351
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -35760,7 +36055,8 @@
               0,
               12.0351
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -35769,7 +36065,8 @@
               0,
               24
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_grand_gallery",
@@ -36716,7 +37013,8 @@
               0,
               -33
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -36725,7 +37023,8 @@
               0,
               -33
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_country_path",
@@ -37548,6 +37847,36 @@
               0,
               -31
             ]
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              -6,
+              0,
+              34
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              12,
+              0,
+              34
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_craft_distant_town",
+            "position": [
+              -18,
+              0,
+              31
+            ],
+            "rotationY": 0,
+            "backdrop": true
           }
         ],
         "route": [
@@ -37781,6 +38110,73 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -5.65,
+              -0.25,
+              6.35
+            ],
+            "max": [
+              5.65,
+              2.95,
+              13.65
+            ],
+            "shade": 0.44
+          },
+          {
+            "min": [
+              -5.65,
+              2.55,
+              6.35
+            ],
+            "max": [
+              5.65,
+              8.2,
+              13.65
+            ],
+            "shade": 0.48
+          },
+          {
+            "min": [
+              -10.85,
+              -0.25,
+              4.25
+            ],
+            "max": [
+              -7.15,
+              6.1,
+              11.85
+            ],
+            "shade": 0.46
+          },
+          {
+            "min": [
+              -9.85,
+              -0.25,
+              -9.85
+            ],
+            "max": [
+              -6.15,
+              2.65,
+              1.85
+            ],
+            "shade": 0.48
+          },
+          {
+            "min": [
+              6.15,
+              -0.25,
+              -9.85
+            ],
+            "max": [
+              9.85,
+              2.65,
+              1.85
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           0.62,
           0.86,
@@ -40457,7 +40853,8 @@
               -17.9649,
               0,
               19
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -40465,7 +40862,8 @@
               -6,
               0,
               19
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_distant_town",
@@ -40473,7 +40871,8 @@
               6,
               0,
               19
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -40481,7 +40880,8 @@
               18.0351,
               0,
               19
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -40490,7 +40890,8 @@
               0,
               -19
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -40499,7 +40900,8 @@
               0,
               -19
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -40508,7 +40910,8 @@
               0,
               -19
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -40517,7 +40920,8 @@
               0,
               -19
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -40526,7 +40930,8 @@
               0,
               -18
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_distant_town",
@@ -40535,7 +40940,8 @@
               0,
               -6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -40544,7 +40950,8 @@
               0,
               6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -40553,7 +40960,8 @@
               0,
               18
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -40562,7 +40970,8 @@
               0,
               -17.9649
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -40571,7 +40980,8 @@
               0,
               -6
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -40580,7 +40990,8 @@
               0,
               6.0351
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -40589,7 +41000,8 @@
               0,
               18.0351
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_grand_wall_shelf",
@@ -41015,6 +41427,36 @@
               3.85,
               5.82
             ]
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              0,
+              0,
+              24
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              -12,
+              0,
+              24
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_craft_distant_town",
+            "position": [
+              0,
+              0,
+              -23
+            ],
+            "rotationY": 3.141593,
+            "backdrop": true
           }
         ],
         "route": [
@@ -41139,6 +41581,60 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -9.85,
+              -0.25,
+              2.15
+            ],
+            "max": [
+              -6.15,
+              7.2,
+              5.85
+            ],
+            "shade": 0.46
+          },
+          {
+            "min": [
+              -5.85,
+              -0.25,
+              2.15
+            ],
+            "max": [
+              9.85,
+              2.65,
+              5.85
+            ],
+            "shade": 0.5
+          },
+          {
+            "min": [
+              -7.85,
+              -0.25,
+              -5.85
+            ],
+            "max": [
+              -4.15,
+              2.65,
+              -2.15
+            ],
+            "shade": 0.46
+          },
+          {
+            "min": [
+              -3.85,
+              -0.25,
+              -5.85
+            ],
+            "max": [
+              -0.15,
+              7.2,
+              -2.15
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           0.62,
           0.86,
@@ -44719,7 +45215,8 @@
               -23.9649,
               0,
               23
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -44727,7 +45224,8 @@
               -12,
               0,
               23
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -44735,7 +45233,8 @@
               0.0351,
               0,
               23
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_distant_town",
@@ -44743,7 +45242,8 @@
               12,
               0,
               23
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -44751,7 +45251,8 @@
               24,
               0,
               23
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -44760,7 +45261,8 @@
               0,
               -23
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -44769,7 +45271,8 @@
               0,
               -23
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -44778,7 +45281,8 @@
               0,
               -23
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -44787,7 +45291,8 @@
               0,
               -23
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -44796,7 +45301,8 @@
               0,
               -23
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -44805,7 +45311,8 @@
               0,
               -24
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -44814,7 +45321,8 @@
               0,
               -12
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -44823,7 +45331,8 @@
               0,
               0
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -44832,7 +45341,8 @@
               0,
               12
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -44841,7 +45351,8 @@
               0,
               24
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -44850,7 +45361,8 @@
               0,
               -23.9649
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -44859,7 +45371,8 @@
               0,
               -12
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -44868,7 +45381,8 @@
               0,
               0.0351
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_distant_town",
@@ -44877,7 +45391,8 @@
               0,
               12
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -44886,7 +45401,8 @@
               0,
               24
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_grand_wall_shelf",
@@ -45610,6 +46126,36 @@
               3.85,
               9.82
             ]
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              -6,
+              0,
+              28
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              6,
+              0,
+              28
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_craft_distant_town",
+            "position": [
+              -16,
+              0,
+              27
+            ],
+            "rotationY": 0,
+            "backdrop": true
           }
         ],
         "route": [
@@ -45821,6 +46367,34 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -7.85,
+              -0.25,
+              2.75
+            ],
+            "max": [
+              -4.15,
+              6.2,
+              10.95
+            ],
+            "shade": 0.45
+          },
+          {
+            "min": [
+              2.15,
+              -0.25,
+              6.15
+            ],
+            "max": [
+              5.85,
+              7.2,
+              9.85
+            ],
+            "shade": 0.46
+          }
+        ],
         "view": [
           0.62,
           0.86,
@@ -48458,7 +49032,8 @@
               -17.9649,
               0,
               21
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -48466,7 +49041,8 @@
               -6,
               0,
               21
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_distant_town",
@@ -48474,7 +49050,8 @@
               6,
               0,
               21
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -48482,7 +49059,8 @@
               18.0351,
               0,
               21
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -48491,7 +49069,8 @@
               0,
               -21
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -48500,7 +49079,8 @@
               0,
               -21
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -48509,7 +49089,8 @@
               0,
               -21
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -48518,7 +49099,8 @@
               0,
               -21
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -48527,7 +49109,8 @@
               0,
               -18
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_distant_town",
@@ -48536,7 +49119,8 @@
               0,
               -6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -48545,7 +49129,8 @@
               0,
               6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -48554,7 +49139,8 @@
               0,
               18
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -48563,7 +49149,8 @@
               0,
               -17.9649
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -48572,7 +49159,8 @@
               0,
               -6
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -48581,7 +49169,8 @@
               0,
               6.0351
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -48590,7 +49179,8 @@
               0,
               18.0351
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_grand_wall_shelf",
@@ -48936,6 +49526,26 @@
               13.8608
             ],
             "rotationY": 0.4
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              6,
+              0,
+              27
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              -6,
+              0,
+              -27
+            ],
+            "rotationY": 3.141593,
+            "backdrop": true
           }
         ],
         "route": [
@@ -49157,6 +49767,34 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              2.15,
+              -0.25,
+              -13.85
+            ],
+            "max": [
+              5.85,
+              3.8,
+              -10.15
+            ],
+            "shade": 0.48
+          },
+          {
+            "min": [
+              9.8,
+              -0.25,
+              -3.8
+            ],
+            "max": [
+              14,
+              4.2,
+              1.8
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           0.62,
           0.86,
@@ -51405,7 +52043,8 @@
               -18.9649,
               0,
               19
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -51413,7 +52052,8 @@
               -7,
               0,
               19
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_distant_town",
@@ -51421,7 +52061,8 @@
               5,
               0,
               19
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -51429,7 +52070,8 @@
               17.0351,
               0,
               19
-            ]
+            ],
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -51438,7 +52080,8 @@
               0,
               -19
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -51447,7 +52090,8 @@
               0,
               -19
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -51456,7 +52100,8 @@
               0,
               -19
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -51465,7 +52110,8 @@
               0,
               -19
             ],
-            "rotationY": 3.141593
+            "rotationY": 3.141593,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -51474,7 +52120,8 @@
               0,
               -18
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_craft_distant_town",
@@ -51483,7 +52130,8 @@
               0,
               -6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_village",
@@ -51492,7 +52140,8 @@
               0,
               6
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_downs",
@@ -51501,7 +52150,8 @@
               0,
               18
             ],
-            "rotationY": 1.570796
+            "rotationY": 1.570796,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -51510,7 +52160,8 @@
               0,
               -17.9649
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_peaks",
@@ -51519,7 +52170,8 @@
               0,
               -6
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -51528,7 +52180,8 @@
               0,
               6.0351
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_horizon_forest",
@@ -51537,7 +52190,8 @@
               0,
               18.0351
             ],
-            "rotationY": 4.712389
+            "rotationY": 4.712389,
+            "backdrop": true
           },
           {
             "id": "prop_medieval_env_grand_bunting",
@@ -51995,6 +52649,36 @@
               -12.6
             ],
             "rotationY": 0.5
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              -6,
+              0,
+              25
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_horizon_peaks",
+            "position": [
+              6,
+              0,
+              25
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_craft_distant_town",
+            "position": [
+              -6,
+              0,
+              -23
+            ],
+            "rotationY": 3.141593,
+            "backdrop": true
           }
         ],
         "route": [

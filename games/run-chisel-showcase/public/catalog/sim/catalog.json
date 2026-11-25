@@ -2684,7 +2684,7 @@
       "relativePath": "props/prop_bread_hutch.glb",
       "nodeName": "prop_bread_hutch",
       "label": "Bakery Loaf Hutch",
-      "triangles": 486,
+      "triangles": 626,
       "bounds": {
         "min": [
           -0.78,
@@ -3360,22 +3360,22 @@
       "relativePath": "props/prop_sim_env_rain_bed.glb",
       "nodeName": "prop_sim_env_rain_bed",
       "label": "Rain Bed",
-      "triangles": 156,
+      "triangles": 356,
       "bounds": {
         "min": [
-          -1,
+          -1.03,
           0,
-          -0.5
+          -0.53
         ],
         "max": [
-          1,
-          0.8251,
-          0.5
+          1.03,
+          1.01,
+          0.53
         ],
         "size": [
-          2,
-          0.8251,
-          1
+          2.06,
+          1.01,
+          1.06
         ]
       }
     },
@@ -3802,22 +3802,22 @@
       "relativePath": "props/prop_sim_env_exchange_tower.glb",
       "nodeName": "prop_sim_env_exchange_tower",
       "label": "Exchange Tower",
-      "triangles": 158,
+      "triangles": 1958,
       "bounds": {
         "min": [
-          -2.12,
+          -2.55,
           0,
-          -2.26
+          -2.25
         ],
         "max": [
-          2.12,
-          9.28,
-          2.26
+          2.55,
+          9.64,
+          2.25
         ],
         "size": [
-          4.24,
-          9.28,
-          4.52
+          5.1,
+          9.64,
+          4.5
         ]
       }
     },
@@ -4270,22 +4270,22 @@
       "relativePath": "props/prop_sim_env_crossing_signal.glb",
       "nodeName": "prop_sim_env_crossing_signal",
       "label": "Crossing Signal",
-      "triangles": 208,
+      "triangles": 496,
       "bounds": {
         "min": [
-          -0.18,
+          -0.19,
           0,
-          -0.295
+          -0.315
         ],
         "max": [
-          0.18,
-          3.48,
-          0.295
+          0.19,
+          3.49,
+          0.315
         ],
         "size": [
-          0.36,
-          3.48,
-          0.59
+          0.38,
+          3.49,
+          0.63
         ]
       }
     },
@@ -4296,22 +4296,22 @@
       "relativePath": "props/prop_sim_env_tram_shelter.glb",
       "nodeName": "prop_sim_env_tram_shelter",
       "label": "Tram Shelter",
-      "triangles": 156,
+      "triangles": 504,
       "bounds": {
         "min": [
-          -1.85,
+          -1.87,
           0,
-          -0.8125
+          -0.825
         ],
         "max": [
-          1.85,
-          2.59,
-          0.8125
+          1.87,
+          2.585,
+          0.825
         ],
         "size": [
-          3.7,
-          2.59,
-          1.625
+          3.74,
+          2.585,
+          1.65
         ]
       }
     },
@@ -5882,22 +5882,22 @@
       "relativePath": "props/prop_sim_env_police_car.glb",
       "nodeName": "prop_sim_env_police_car",
       "label": "Police Patrol Car",
-      "triangles": 646,
+      "triangles": 2068,
       "bounds": {
         "min": [
-          -1,
+          -1.03801,
           0,
-          -2.1185
+          -2.1875
         ],
         "max": [
-          1,
-          1.60385,
-          2.1185
+          1.03801,
+          1.63635,
+          2.1875
         ],
         "size": [
-          2,
-          1.60385,
-          4.237
+          2.07602,
+          1.63635,
+          4.375
         ]
       }
     },
@@ -5908,22 +5908,22 @@
       "relativePath": "props/prop_sim_env_ambulance.glb",
       "nodeName": "prop_sim_env_ambulance",
       "label": "Ambulance",
-      "triangles": 648,
+      "triangles": 2202,
       "bounds": {
         "min": [
-          -1.13,
+          -1.18,
           0,
-          -2.635
+          -2.65855
         ],
         "max": [
-          1.13,
-          2.68,
-          2.635
+          1.18,
+          2.7514,
+          2.65855
         ],
         "size": [
-          2.26,
-          2.68,
-          5.27
+          2.36,
+          2.7514,
+          5.3171
         ]
       }
     },
@@ -5934,22 +5934,22 @@
       "relativePath": "props/prop_sim_env_fire_engine.glb",
       "nodeName": "prop_sim_env_fire_engine",
       "label": "Fire Engine",
-      "triangles": 550,
+      "triangles": 3180,
       "bounds": {
         "min": [
-          -1.215,
+          -1.32,
           0,
-          -3.857
+          -3.94
         ],
         "max": [
-          1.215,
-          2.65569,
-          3.857
+          1.32,
+          2.79151,
+          3.94
         ],
         "size": [
-          2.43,
-          2.65569,
-          7.714
+          2.64,
+          2.79151,
+          7.88
         ]
       }
     },
@@ -5960,22 +5960,22 @@
       "relativePath": "props/prop_sim_env_garbage_truck.glb",
       "nodeName": "prop_sim_env_garbage_truck",
       "label": "Refuse Truck",
-      "triangles": 448,
+      "triangles": 2064,
       "bounds": {
         "min": [
-          -1.12,
+          -1.22,
           0,
-          -3.365
+          -3.44
         ],
         "max": [
-          1.12,
-          2.95837,
-          3.365
+          1.22,
+          3.05749,
+          3.44
         ],
         "size": [
-          2.24,
-          2.95837,
-          6.73
+          2.44,
+          3.05749,
+          6.88
         ]
       }
     },
@@ -6090,22 +6090,22 @@
       "relativePath": "props/prop_sim_env_traffic_light.glb",
       "nodeName": "prop_sim_env_traffic_light",
       "label": "Mast Arm Traffic Light",
-      "triangles": 342,
+      "triangles": 836,
       "bounds": {
         "min": [
-          -0.27,
+          -0.29,
           0,
-          -1.86
+          -1.845
         ],
         "max": [
-          0.27,
-          5.4,
-          1.86
+          0.29,
+          5.42,
+          1.845
         ],
         "size": [
-          0.54,
-          5.4,
-          3.72
+          0.58,
+          5.42,
+          3.69
         ]
       }
     },
@@ -6610,7 +6610,7 @@
       "relativePath": "props/prop_sim_env_retaining_wall.glb",
       "nodeName": "prop_sim_env_retaining_wall",
       "label": "Terrace Retaining Wall",
-      "triangles": 274,
+      "triangles": 166,
       "bounds": {
         "min": [
           -2,
@@ -6740,22 +6740,22 @@
       "relativePath": "props/prop_sim_env_round_tower_lobby.glb",
       "nodeName": "prop_sim_env_round_tower_lobby",
       "label": "Round Tower Lobby",
-      "triangles": 392,
+      "triangles": 574,
       "bounds": {
         "min": [
-          -3.07591,
+          -3.33244,
           0,
-          -3.70753
+          -3.87622
         ],
         "max": [
-          3.07591,
-          2.9,
-          3.70753
+          3.33244,
+          2.88,
+          3.87622
         ],
         "size": [
-          6.15183,
-          2.9,
-          7.41505
+          6.66489,
+          2.88,
+          7.75244
         ]
       }
     },
@@ -7208,7 +7208,7 @@
       "relativePath": "props/prop_sim_env_laundry_line.glb",
       "nodeName": "prop_sim_env_laundry_line",
       "label": "Courtyard Laundry Line",
-      "triangles": 412,
+      "triangles": 644,
       "bounds": {
         "min": [
           -2,
@@ -7754,22 +7754,22 @@
       "relativePath": "props/prop_sim_env_hatchback.glb",
       "nodeName": "prop_sim_env_hatchback",
       "label": "Hatchback",
-      "triangles": 586,
+      "triangles": 1864,
       "bounds": {
         "min": [
-          -1,
+          -1.02801,
           0,
-          -1.9485
+          -1.986
         ],
         "max": [
-          1,
-          1.49483,
-          1.9485
+          1.02801,
+          1.50883,
+          1.986
         ],
         "size": [
-          2,
-          1.49483,
-          3.897
+          2.05602,
+          1.50883,
+          3.972
         ]
       }
     },
@@ -7780,22 +7780,22 @@
       "relativePath": "props/prop_sim_env_suv.glb",
       "nodeName": "prop_sim_env_suv",
       "label": "Sport Utility Vehicle",
-      "triangles": 618,
+      "triangles": 1972,
       "bounds": {
         "min": [
-          -1.06,
+          -1.09801,
           0,
-          -2.3485
+          -2.39
         ],
         "max": [
-          1.06,
-          1.84591,
-          2.3485
+          1.09801,
+          1.86841,
+          2.39
         ],
         "size": [
-          2.12,
-          1.84591,
-          4.697
+          2.19602,
+          1.86841,
+          4.78
         ]
       }
     },
@@ -7806,22 +7806,22 @@
       "relativePath": "props/prop_sim_env_muscle_car.glb",
       "nodeName": "prop_sim_env_muscle_car",
       "label": "Muscle Car",
-      "triangles": 634,
+      "triangles": 1896,
       "bounds": {
         "min": [
-          -1.02,
+          -1.04801,
           0,
-          -2.3985
+          -2.446
         ],
         "max": [
-          1.02,
-          1.27936,
-          2.3985
+          1.04801,
+          1.29936,
+          2.446
         ],
         "size": [
-          2.04,
-          1.27936,
-          4.797
+          2.09602,
+          1.29936,
+          4.892
         ]
       }
     },
@@ -7832,22 +7832,22 @@
       "relativePath": "props/prop_sim_env_box_truck.glb",
       "nodeName": "prop_sim_env_box_truck",
       "label": "Box Truck",
-      "triangles": 608,
+      "triangles": 2172,
       "bounds": {
         "min": [
-          -1.24,
+          -1.2675,
           0,
-          -3.45
+          -3.49625
         ],
         "max": [
-          1.24,
-          3.37944,
-          3.45
+          1.2675,
+          3.40444,
+          3.49625
         ],
         "size": [
-          2.48,
-          3.37944,
-          6.9
+          2.535,
+          3.40444,
+          6.9925
         ]
       }
     },
@@ -7858,22 +7858,22 @@
       "relativePath": "props/prop_sim_env_utility_truck.glb",
       "nodeName": "prop_sim_env_utility_truck",
       "label": "Utility Crew Truck",
-      "triangles": 624,
+      "triangles": 2258,
       "bounds": {
         "min": [
-          -1.16,
+          -1.1875,
           0,
-          -3.06
+          -3.09625
         ],
         "max": [
-          1.16,
-          2.36042,
-          3.06
+          1.1875,
+          2.33542,
+          3.09625
         ],
         "size": [
-          2.32,
-          2.36042,
-          6.12
+          2.375,
+          2.33542,
+          6.1925
         ]
       }
     },
@@ -7884,7 +7884,7 @@
       "relativePath": "props/prop_sim_env_hotdog_cart.glb",
       "nodeName": "prop_sim_env_hotdog_cart",
       "label": "Hot Dog Cart",
-      "triangles": 340,
+      "triangles": 334,
       "bounds": {
         "min": [
           -1,
@@ -7910,20 +7910,20 @@
       "relativePath": "props/prop_sim_env_coffee_cart.glb",
       "nodeName": "prop_sim_env_coffee_cart",
       "label": "Coffee Tricycle",
-      "triangles": 406,
+      "triangles": 397,
       "bounds": {
         "min": [
-          -0.706,
+          -0.7,
           0,
           -0.80043
         ],
         "max": [
-          0.706,
+          0.7,
           2.2425,
           0.80043
         ],
         "size": [
-          1.412,
+          1.4,
           2.2425,
           1.60085
         ]
@@ -8456,22 +8456,22 @@
       "relativePath": "props/prop_sim_env_hatchback_cherry.glb",
       "nodeName": "prop_sim_env_hatchback_cherry",
       "label": "Cherry Hatchback",
-      "triangles": 598,
+      "triangles": 1876,
       "bounds": {
         "min": [
-          -1,
+          -1.02801,
           0,
-          -1.9485
+          -1.986
         ],
         "max": [
-          1,
+          1.02801,
           1.51983,
-          1.9485
+          1.986
         ],
         "size": [
-          2,
+          2.05602,
           1.51983,
-          3.897
+          3.972
         ]
       }
     },
@@ -8482,22 +8482,22 @@
       "relativePath": "props/prop_sim_env_hatchback_mustard.glb",
       "nodeName": "prop_sim_env_hatchback_mustard",
       "label": "Mustard Hatchback with Roof Box",
-      "triangles": 638,
+      "triangles": 1916,
       "bounds": {
         "min": [
-          -1,
+          -1.02801,
           0,
-          -1.9485
+          -1.986
         ],
         "max": [
-          1,
+          1.02801,
           1.72483,
-          1.9485
+          1.986
         ],
         "size": [
-          2,
+          2.05602,
           1.72483,
-          3.897
+          3.972
         ]
       }
     },
@@ -8508,22 +8508,22 @@
       "relativePath": "props/prop_sim_env_hatchback_sky.glb",
       "nodeName": "prop_sim_env_hatchback_sky",
       "label": "Sky Blue Striped Hatchback",
-      "triangles": 626,
+      "triangles": 1904,
       "bounds": {
         "min": [
-          -1,
+          -1.02801,
           0,
-          -1.9485
+          -1.986
         ],
         "max": [
-          1,
-          1.50183,
-          1.9485
+          1.02801,
+          1.50883,
+          1.986
         ],
         "size": [
-          2,
-          1.50183,
-          3.897
+          2.05602,
+          1.50883,
+          3.972
         ]
       }
     },
@@ -8534,22 +8534,22 @@
       "relativePath": "props/prop_sim_env_hatchback_pearl.glb",
       "nodeName": "prop_sim_env_hatchback_pearl",
       "label": "Pearl Hatchback",
-      "triangles": 606,
+      "triangles": 1884,
       "bounds": {
         "min": [
-          -1,
+          -1.02801,
           0,
-          -1.9485
+          -1.986
         ],
         "max": [
-          1,
-          1.49483,
-          1.9485
+          1.02801,
+          1.50883,
+          1.986
         ],
         "size": [
-          2,
-          1.49483,
-          3.897
+          2.05602,
+          1.50883,
+          3.972
         ]
       }
     },
@@ -8560,22 +8560,22 @@
       "relativePath": "props/prop_sim_env_panel_van.glb",
       "nodeName": "prop_sim_env_panel_van",
       "label": "High Roof Panel Van",
-      "triangles": 632,
+      "triangles": 2142,
       "bounds": {
         "min": [
-          -1.14,
+          -1.16801,
           0,
-          -2.775
+          -2.781
         ],
         "max": [
-          1.14,
-          2.0514,
-          2.775
+          1.16801,
+          2.2814,
+          2.781
         ],
         "size": [
-          2.28,
-          2.0514,
-          5.55
+          2.33602,
+          2.2814,
+          5.562
         ]
       }
     },
@@ -8586,22 +8586,22 @@
       "relativePath": "props/prop_sim_env_pickup.glb",
       "nodeName": "prop_sim_env_pickup",
       "label": "Crew Cab Pickup",
-      "triangles": 638,
+      "triangles": 2084,
       "bounds": {
         "min": [
-          -1.12,
+          -1.14801,
           0,
-          -2.71
+          -2.731
         ],
         "max": [
-          1.12,
-          1.81042,
-          2.71
+          1.14801,
+          1.83442,
+          2.731
         ],
         "size": [
-          2.24,
-          1.81042,
-          5.42
+          2.29602,
+          1.83442,
+          5.462
         ]
       }
     },
@@ -8846,7 +8846,7 @@
       "relativePath": "props/prop_sim_env_laundry_line_wide.glb",
       "nodeName": "prop_sim_env_laundry_line_wide",
       "label": "Courtyard Laundry Line with Sheets",
-      "triangles": 288,
+      "triangles": 556,
       "bounds": {
         "min": [
           -2,
@@ -11888,22 +11888,22 @@
       "relativePath": "props/prop_sim_env_parade_low.glb",
       "nodeName": "prop_sim_env_parade_low",
       "label": "Low Shop Parade",
-      "triangles": 282,
+      "triangles": 2398,
       "bounds": {
         "min": [
           -6.06,
           0,
-          -2.48
+          -2.61
         ],
         "max": [
           6.06,
-          5.1,
-          2.48
+          5.19,
+          2.61
         ],
         "size": [
           12.12,
-          5.1,
-          4.96
+          5.19,
+          5.22
         ]
       }
     },
@@ -11914,22 +11914,22 @@
       "relativePath": "props/prop_sim_env_parade_low_b.glb",
       "nodeName": "prop_sim_env_parade_low_b",
       "label": "Low Shop Parade B",
-      "triangles": 282,
+      "triangles": 2398,
       "bounds": {
         "min": [
           -6.06,
           0,
-          -2.48
+          -2.61
         ],
         "max": [
           6.06,
-          5.1,
-          2.48
+          5.19,
+          2.61
         ],
         "size": [
           12.12,
-          5.1,
-          4.96
+          5.19,
+          5.22
         ]
       }
     },
@@ -12356,22 +12356,22 @@
       "relativePath": "props/prop_city_sedan.glb",
       "nodeName": "prop_city_sedan",
       "label": "Commuter City Sedan",
-      "triangles": 590,
+      "triangles": 1844,
       "bounds": {
         "min": [
-          -1,
+          -1.03801,
           0,
-          -2.1185
+          -2.166
         ],
         "max": [
-          1,
-          1.47385,
-          2.1185
+          1.03801,
+          1.49785,
+          2.166
         ],
         "size": [
-          2,
-          1.47385,
-          4.237
+          2.07602,
+          1.49785,
+          4.332
         ]
       }
     },
@@ -12382,22 +12382,22 @@
       "relativePath": "props/prop_city_taxi.glb",
       "nodeName": "prop_city_taxi",
       "label": "Downtown Yellow Taxi",
-      "triangles": 622,
+      "triangles": 2052,
       "bounds": {
         "min": [
-          -1,
+          -1.03801,
           0,
-          -2.1185
+          -2.166
         ],
         "max": [
-          1,
-          1.56385,
-          2.1185
+          1.03801,
+          1.61385,
+          2.166
         ],
         "size": [
-          2,
-          1.56385,
-          4.237
+          2.07602,
+          1.61385,
+          4.332
         ]
       }
     },
@@ -12408,22 +12408,22 @@
       "relativePath": "props/prop_delivery_van.glb",
       "nodeName": "prop_delivery_van",
       "label": "Urban Delivery Van",
-      "triangles": 384,
+      "triangles": 2118,
       "bounds": {
         "min": [
-          -0.9164,
+          -1.04801,
           0,
-          -1.91
+          -2.101
         ],
         "max": [
-          0.9164,
-          2.0426,
-          1.91
+          1.04801,
+          2.22238,
+          2.101
         ],
         "size": [
-          1.8328,
-          2.0426,
-          3.82
+          2.09602,
+          2.22238,
+          4.202
         ]
       }
     },
@@ -12434,22 +12434,22 @@
       "relativePath": "props/prop_city_bus.glb",
       "nodeName": "prop_city_bus",
       "label": "Metro Transit City Bus",
-      "triangles": 642,
+      "triangles": 1610,
       "bounds": {
         "min": [
-          -1.18962,
+          -1.26273,
           0,
-          -2.72904
+          -2.75975
         ],
         "max": [
-          1.18962,
-          2.71748,
-          2.72904
+          1.26273,
+          2.69501,
+          2.75975
         ],
         "size": [
-          2.37924,
-          2.71748,
-          5.45808
+          2.52547,
+          2.69501,
+          5.5195
         ]
       }
     },
@@ -17814,7 +17814,7 @@
             "rotationY": -1.570796327
           },
           {
-            "id": "prop_sidewalk_tile",
+            "id": "prop_paving_service",
             "position": [
               4,
               0,
@@ -17850,7 +17850,7 @@
             "rotationY": -1.570796327
           },
           {
-            "id": "prop_sidewalk_tile",
+            "id": "prop_paving_service",
             "position": [
               4,
               0,
@@ -17987,7 +17987,7 @@
             "id": "prop_sim_env_skyline_near",
             "position": [
               8.6,
-              -1,
+              0,
               0
             ],
             "rotationY": -1.570796327
@@ -18191,6 +18191,98 @@
               -0.034,
               2.75
             ]
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              -13,
+              0,
+              2
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_parade_low",
+            "position": [
+              0,
+              0,
+              10.2
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              4
+            ]
           }
         ],
         "route": [
@@ -18262,6 +18354,21 @@
             -2.7
           ]
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -3.1,
+              0.35,
+              -5.1
+            ],
+            "max": [
+              3.1,
+              3.25,
+              1.1
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           -0.58,
           0.78,
@@ -18856,7 +18963,7 @@
             ]
           },
           {
-            "id": "prop_sidewalk_tile",
+            "id": "prop_paving_service",
             "position": [
               -5,
               0,
@@ -18883,7 +18990,7 @@
             "rotationY": 1.570796327
           },
           {
-            "id": "prop_sidewalk_tile",
+            "id": "prop_paving_service",
             "position": [
               -5,
               0,
@@ -18892,7 +18999,7 @@
             "rotationY": -1.570796327
           },
           {
-            "id": "prop_sidewalk_tile",
+            "id": "prop_paving_service",
             "position": [
               5,
               0,
@@ -18996,16 +19103,8 @@
               0,
               7.38
             ],
-            "rotationY": 3.141592654
-          },
-          {
-            "id": "prop_sim_env_parade_low_b",
-            "position": [
-              12.515,
-              0,
-              7.38
-            ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low",
@@ -19014,16 +19113,89 @@
               0,
               -1.015
             ],
-            "rotationY": -1.570796327
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_skyline_near",
             "position": [
               -9,
-              -2,
+              0,
               -1
             ],
             "rotationY": 1.570796327
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              4
+            ]
           }
         ],
         "route": [
@@ -19140,11 +19312,26 @@
         ],
         "routeEndTargets": {
           "main": [
-            3.4,
-            3.4,
-            6.5
+            1.6,
+            2.2,
+            4.2
           ]
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -4.1,
+              0.35,
+              -5.1
+            ],
+            "max": [
+              4.1,
+              3.25,
+              1.1
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           0.95,
           0.9,
@@ -22034,7 +22221,7 @@
           {
             "id": "prop_sim_env_storefront_diner",
             "position": [
-              23.042,
+              23,
               0.158,
               -10.12
             ]
@@ -22059,7 +22246,7 @@
           {
             "id": "prop_sim_env_brick_corner_shop",
             "position": [
-              20.85,
+              20.99,
               0.158,
               -10.95
             ],
@@ -22111,7 +22298,7 @@
           {
             "id": "prop_sim_env_sky_corner_upper",
             "position": [
-              20.86,
+              20.99,
               2.958,
               -10.96
             ],
@@ -22217,7 +22404,7 @@
           {
             "id": "prop_sim_env_sky_cornice_corner",
             "position": [
-              20.74,
+              20.87,
               5.916,
               -10.84
             ],
@@ -23540,7 +23727,8 @@
               0,
               16.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low_b",
@@ -23549,7 +23737,8 @@
               0,
               16.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low",
@@ -23558,7 +23747,8 @@
               0,
               16.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low_b",
@@ -23567,7 +23757,8 @@
               0,
               16.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_skyline_low",
@@ -23576,7 +23767,8 @@
               0,
               -6
             ],
-            "rotationY": 1.570796327
+            "rotationY": 1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_skyline_low_b",
@@ -23585,7 +23777,8 @@
               0,
               6
             ],
-            "rotationY": 1.570796327
+            "rotationY": 1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_brick_rear",
@@ -25164,6 +25357,586 @@
               0.056,
               -14.75
             ]
+          },
+          {
+            "id": "prop_sim_env_parade_low",
+            "position": [
+              26,
+              0,
+              16.38
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              28.61,
+              0,
+              14.5
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              7,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              7,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              7,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              7,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              7,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              7,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              7,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              11,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              11,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              11,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              11,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              11,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              11,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              11,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              15,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              15,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              15,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              15,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              15,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              15,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              15,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              19,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              19,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              19,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              19,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              19,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              19,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              19,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              23,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              23,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              23,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              23,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              23,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              23,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              23,
+              -0.05,
+              12
+            ]
           }
         ],
         "route": [
@@ -25350,6 +26123,21 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -22,
+              3.05,
+              9.4
+            ],
+            "max": [
+              -16,
+              5.95,
+              13.6
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           -0.58,
           0.8,
@@ -28423,7 +29211,8 @@
               0,
               -12
             ],
-            "rotationY": -1.570796327
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low_b",
@@ -28432,7 +29221,8 @@
               0,
               0
             ],
-            "rotationY": -1.570796327
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low",
@@ -28441,7 +29231,8 @@
               0,
               12
             ],
-            "rotationY": -1.570796327
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low_b",
@@ -28450,7 +29241,8 @@
               0,
               22.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low",
@@ -28459,7 +29251,8 @@
               0,
               22.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low_b",
@@ -28468,7 +29261,8 @@
               0,
               22.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_skyline_near",
@@ -30849,6 +31643,1398 @@
               0.056,
               7.75
             ]
+          },
+          {
+            "id": "prop_shop_post",
+            "position": [
+              6.12,
+              0.158,
+              14.12
+            ]
+          },
+          {
+            "id": "prop_shop_post",
+            "position": [
+              7.88,
+              0.158,
+              14.12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -8.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -8.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -8.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -8.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -7.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -7.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -7.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -7.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -6.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -6.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -6.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -6.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -5.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -5.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -5.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -5.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -19.5,
+              -0.034,
+              -13.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -19.5,
+              -0.034,
+              -12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -19.5,
+              -0.034,
+              -11.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -19.5,
+              -0.034,
+              -10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -19.5,
+              -0.034,
+              -9.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -19.5,
+              -0.034,
+              -8.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -18.5,
+              -0.034,
+              -13.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -18.5,
+              -0.034,
+              -12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -18.5,
+              -0.034,
+              -11.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -18.5,
+              -0.034,
+              -10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -18.5,
+              -0.034,
+              -9.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -18.5,
+              -0.034,
+              -8.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -17.5,
+              -0.034,
+              -13.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -17.5,
+              -0.034,
+              -12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -17.5,
+              -0.034,
+              -11.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -17.5,
+              -0.034,
+              -10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -17.5,
+              -0.034,
+              -9.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -17.5,
+              -0.034,
+              -8.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -16.5,
+              -0.034,
+              -13.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -16.5,
+              -0.034,
+              -12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -16.5,
+              -0.034,
+              -11.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -16.5,
+              -0.034,
+              -10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -16.5,
+              -0.034,
+              -9.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -16.5,
+              -0.034,
+              -8.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -15.5,
+              -0.034,
+              -13.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -15.5,
+              -0.034,
+              -12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -15.5,
+              -0.034,
+              -11.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -15.5,
+              -0.034,
+              -10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -15.5,
+              -0.034,
+              -9.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -15.5,
+              -0.034,
+              -8.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -14.5,
+              -0.034,
+              -13.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -14.5,
+              -0.034,
+              -12.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -14.5,
+              -0.034,
+              -11.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -14.5,
+              -0.034,
+              -10.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -14.5,
+              -0.034,
+              -9.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_asphalt_1",
+            "position": [
+              -14.5,
+              -0.034,
+              -8.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              13.5,
+              0.056,
+              -0.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              13.5,
+              0.056,
+              0.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              13.5,
+              0.056,
+              1.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              13.5,
+              0.056,
+              2.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              13.5,
+              0.056,
+              3.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              14.5,
+              0.056,
+              -0.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              14.5,
+              0.056,
+              0.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              14.5,
+              0.056,
+              1.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              14.5,
+              0.056,
+              2.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              14.5,
+              0.056,
+              3.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              15.5,
+              0.056,
+              -0.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              15.5,
+              0.056,
+              0.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              15.5,
+              0.056,
+              1.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              15.5,
+              0.056,
+              2.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              15.5,
+              0.056,
+              3.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              16.5,
+              0.056,
+              -0.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              16.5,
+              0.056,
+              0.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              16.5,
+              0.056,
+              1.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              16.5,
+              0.056,
+              2.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              16.5,
+              0.056,
+              3.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              17.5,
+              0.056,
+              -0.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              17.5,
+              0.056,
+              0.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              17.5,
+              0.056,
+              1.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              17.5,
+              0.056,
+              2.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              17.5,
+              0.056,
+              3.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -18,
+              -0.05,
+              -18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -18,
+              -0.05,
+              -14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -18,
+              -0.05,
+              -10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -18,
+              -0.05,
+              -6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -18,
+              -0.05,
+              -2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -18,
+              -0.05,
+              2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -18,
+              -0.05,
+              6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -18,
+              -0.05,
+              10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -18,
+              -0.05,
+              14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -18,
+              -0.05,
+              18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -14,
+              -0.05,
+              -18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -14,
+              -0.05,
+              -14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -14,
+              -0.05,
+              -10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -14,
+              -0.05,
+              -6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -14,
+              -0.05,
+              -2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -14,
+              -0.05,
+              2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -14,
+              -0.05,
+              6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -14,
+              -0.05,
+              10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -14,
+              -0.05,
+              14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -14,
+              -0.05,
+              18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -10,
+              -0.05,
+              -18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -10,
+              -0.05,
+              -14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -10,
+              -0.05,
+              -10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -10,
+              -0.05,
+              -6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -10,
+              -0.05,
+              -2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -10,
+              -0.05,
+              2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -10,
+              -0.05,
+              6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -10,
+              -0.05,
+              10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -10,
+              -0.05,
+              14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -10,
+              -0.05,
+              18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -6,
+              -0.05,
+              -18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -6,
+              -0.05,
+              -14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -6,
+              -0.05,
+              -10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -6,
+              -0.05,
+              -6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -6,
+              -0.05,
+              -2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -6,
+              -0.05,
+              2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -6,
+              -0.05,
+              6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -6,
+              -0.05,
+              10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -6,
+              -0.05,
+              14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -6,
+              -0.05,
+              18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -2,
+              -0.05,
+              -18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -2,
+              -0.05,
+              -14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -2,
+              -0.05,
+              -10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -2,
+              -0.05,
+              -6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -2,
+              -0.05,
+              -2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -2,
+              -0.05,
+              2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -2,
+              -0.05,
+              6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -2,
+              -0.05,
+              10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -2,
+              -0.05,
+              14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -2,
+              -0.05,
+              18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              2,
+              -0.05,
+              -18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              2,
+              -0.05,
+              -14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              2,
+              -0.05,
+              -10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              2,
+              -0.05,
+              -6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              2,
+              -0.05,
+              -2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              2,
+              -0.05,
+              2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              2,
+              -0.05,
+              6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              2,
+              -0.05,
+              10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              2,
+              -0.05,
+              14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              2,
+              -0.05,
+              18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              6,
+              -0.05,
+              -18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              6,
+              -0.05,
+              -14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              6,
+              -0.05,
+              -10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              6,
+              -0.05,
+              -6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              6,
+              -0.05,
+              -2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              6,
+              -0.05,
+              2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              6,
+              -0.05,
+              6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              6,
+              -0.05,
+              10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              6,
+              -0.05,
+              14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              6,
+              -0.05,
+              18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              10,
+              -0.05,
+              -18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              10,
+              -0.05,
+              -14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              10,
+              -0.05,
+              -10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              10,
+              -0.05,
+              -6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              10,
+              -0.05,
+              -2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              10,
+              -0.05,
+              2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              10,
+              -0.05,
+              6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              10,
+              -0.05,
+              10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              10,
+              -0.05,
+              14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              10,
+              -0.05,
+              18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              14,
+              -0.05,
+              -18
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              14,
+              -0.05,
+              -14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              14,
+              -0.05,
+              -10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              14,
+              -0.05,
+              -6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              14,
+              -0.05,
+              -2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              14,
+              -0.05,
+              2
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              14,
+              -0.05,
+              6
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              14,
+              -0.05,
+              10
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              14,
+              -0.05,
+              14
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              14,
+              -0.05,
+              18
+            ]
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              -23.5,
+              0,
+              -18.5
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_far",
+            "position": [
+              -28.5,
+              -1,
+              -13
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              22,
+              0,
+              22
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              -22,
+              0,
+              22.5
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
           }
         ],
         "route": [
@@ -30878,7 +33064,7 @@
             1
           ],
           [
-            9.4,
+            7.2,
             1.07,
             1
           ]
@@ -30998,9 +33184,9 @@
         },
         "routeEndTargets": {
           "main": [
-            20,
-            1.5,
-            1.5
+            16,
+            3,
+            1.2
           ],
           "alternates": {
             "upper_office": [
@@ -31015,6 +33201,34 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              4,
+              3.05,
+              16
+            ],
+            "max": [
+              10,
+              5.95,
+              20
+            ],
+            "shade": 0.48
+          },
+          {
+            "min": [
+              2.2,
+              0.1,
+              -19.8
+            ],
+            "max": [
+              7.8,
+              2.95,
+              -15.2
+            ],
+            "shade": 0.5
+          }
+        ],
         "view": [
           0.72,
           0.86,
@@ -31143,7 +33357,7 @@
           {
             "id": "prop_city_taxi",
             "position": [
-              -5.483,
+              -6.35,
               0.07,
               10.4
             ],
@@ -35533,7 +37747,7 @@
           {
             "id": "prop_sim_env_hatchback_mustard",
             "position": [
-              -1.36,
+              -0.95,
               0.07,
               10.4
             ],
@@ -35554,7 +37768,8 @@
               0,
               6
             ],
-            "rotationY": -1.570796327
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_skyline_low_b",
@@ -35563,7 +37778,8 @@
               0,
               -6
             ],
-            "rotationY": -1.570796327
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parapet_crest",
@@ -35824,6 +38040,390 @@
               0.158,
               -6.6
             ]
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              -19.2,
+              0,
+              -14.5
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              -19.2,
+              0,
+              8
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_parade_low",
+            "position": [
+              -8,
+              0,
+              18.5
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_parade_low_b",
+            "position": [
+              4,
+              0,
+              18.5
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              12
+            ]
           }
         ],
         "route": [
@@ -35969,12 +38569,7 @@
             [
               7,
               0.158,
-              -1.2
-            ],
-            [
-              7,
-              0.158,
-              -6.6
+              0.2
             ]
           ]
         },
@@ -36002,11 +38597,39 @@
             ],
             "service_alley": [
               7,
-              1.7,
-              -15
+              2,
+              -14
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -14,
+              0.1,
+              -12
+            ],
+            "max": [
+              -8,
+              2.95,
+              -2
+            ],
+            "shade": 0.48
+          },
+          {
+            "min": [
+              8,
+              0.1,
+              -8
+            ],
+            "max": [
+              14,
+              2.95,
+              -2
+            ],
+            "shade": 0.5
+          }
+        ],
         "view": [
           0.55,
           0.85,
@@ -41459,7 +44082,7 @@
             "rotationY": 3.141592654
           },
           {
-            "id": "prop_sim_env_corner_return",
+            "id": "prop_sim_env_quoin_corner",
             "position": [
               18,
               0.158,
@@ -41485,7 +44108,7 @@
             "rotationY": 3.141592654
           },
           {
-            "id": "prop_sim_env_corner_return",
+            "id": "prop_sim_env_quoin_corner",
             "position": [
               18,
               0.158,
@@ -43395,7 +46018,8 @@
               0,
               21.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low_b",
@@ -43404,7 +46028,8 @@
               0,
               21.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low",
@@ -43413,7 +46038,8 @@
               0,
               21.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low_b",
@@ -43422,7 +46048,8 @@
               0,
               21.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_skyline_low",
@@ -43431,7 +46058,8 @@
               0,
               -12
             ],
-            "rotationY": -1.570796327
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_skyline_low_b",
@@ -43440,7 +46068,8 @@
               0,
               0
             ],
-            "rotationY": -1.570796327
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_skyline_low",
@@ -43449,7 +46078,8 @@
               0,
               12
             ],
-            "rotationY": -1.570796327
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parapet_crest",
@@ -43719,7 +46349,7 @@
           {
             "id": "prop_sim_env_meter_pair",
             "position": [
-              6,
+              11.8,
               0.158,
               3.45
             ]
@@ -43791,6 +46421,797 @@
               1.5,
               -10.62
             ]
+          },
+          {
+            "id": "prop_bistro_menu",
+            "position": [
+              16.5,
+              0.158,
+              7.6
+            ],
+            "rotationY": -1.570796327
+          },
+          {
+            "id": "prop_sim_env_bistro_set",
+            "position": [
+              15.8,
+              0.158,
+              6.2
+            ]
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              -26.5,
+              0,
+              -14
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              -26.5,
+              0,
+              -2
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              -26.5,
+              0,
+              10
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              16
+            ]
           }
         ],
         "route": [
@@ -43858,9 +47279,9 @@
         "alternateRoutes": {
           "metro_stair": [
             [
-              5,
+              4.6,
               0.158,
-              4.4
+              4.6
             ],
             [
               6,
@@ -43880,14 +47301,14 @@
           ],
           "courtyard": [
             [
-              4.2,
+              3.6,
               0.158,
-              -5.2
+              -5
             ],
             [
-              3.4,
-              0.158,
-              -5.2
+              2.6,
+              0.07,
+              -5
             ],
             [
               2.4,
@@ -43949,9 +47370,9 @@
           ],
           "bakery": [
             [
-              -3.2,
+              -2.9,
               0.158,
-              5.6
+              4.8
             ],
             [
               -3.6,
@@ -43999,6 +47420,34 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -11,
+              0.1,
+              11
+            ],
+            "max": [
+              -5,
+              2.95,
+              19
+            ],
+            "shade": 0.48
+          },
+          {
+            "min": [
+              -15,
+              0.1,
+              -11
+            ],
+            "max": [
+              -7,
+              2.95,
+              -5
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           0.62,
           0.86,
@@ -48879,7 +52328,7 @@
           {
             "id": "prop_streetlamp",
             "position": [
-              -15,
+              -19.5,
               0.158,
               8.75
             ]
@@ -51448,9 +54897,9 @@
           {
             "id": "prop_sim_env_rooftop_letters",
             "position": [
-              -17,
-              9.038,
-              5.2
+              -16.4,
+              10.15,
+              5.45
             ]
           },
           {
@@ -51778,7 +55227,8 @@
               0,
               4
             ],
-            "rotationY": -1.570796327
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_skyline_low_b",
@@ -51787,7 +55237,8 @@
               0,
               -8
             ],
-            "rotationY": -1.570796327
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_skyline_low",
@@ -51796,43 +55247,8 @@
               0,
               -20
             ],
-            "rotationY": -1.570796327
-          },
-          {
-            "id": "prop_sim_env_parade_low_b",
-            "position": [
-              -20,
-              0,
-              29.38
-            ],
-            "rotationY": 3.141592654
-          },
-          {
-            "id": "prop_sim_env_parade_low",
-            "position": [
-              -8,
-              0,
-              29.38
-            ],
-            "rotationY": 3.141592654
-          },
-          {
-            "id": "prop_sim_env_parade_low_b",
-            "position": [
-              4,
-              0,
-              29.38
-            ],
-            "rotationY": 3.141592654
-          },
-          {
-            "id": "prop_sim_env_parade_low",
-            "position": [
-              16,
-              0,
-              29.38
-            ],
-            "rotationY": 3.141592654
+            "rotationY": -1.570796327,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parapet_crest",
@@ -52343,7 +55759,8 @@
               0,
               19.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_parade_low_b",
@@ -52352,7 +55769,8 @@
               0,
               19.38
             ],
-            "rotationY": 3.141592654
+            "rotationY": 3.141592654,
+            "backdrop": true
           },
           {
             "id": "prop_sim_env_ground_tile_paving_1",
@@ -53289,6 +56707,1172 @@
               0.056,
               22.75
             ]
+          },
+          {
+            "id": "prop_sim_env_parade_low",
+            "position": [
+              9,
+              0,
+              19.38
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_parade_low_b",
+            "position": [
+              21,
+              0,
+              19.38
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              -31,
+              0,
+              16
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_far",
+            "position": [
+              -36.5,
+              -1,
+              10
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              0,
+              0,
+              29.5
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              31,
+              0,
+              15
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_far",
+            "position": [
+              36,
+              -2,
+              -4
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -24,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -20,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -16,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -12,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -8,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -4,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              0,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              4,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              8,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              12,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              16,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              20,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              24,
+              -0.05,
+              -24
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              24,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              24,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              24,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              24,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              24,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              24,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              24,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              24,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              24,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              24,
+              -0.05,
+              16
+            ]
           }
         ],
         "route": [
@@ -53487,6 +58071,21 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -23,
+              0.1,
+              1
+            ],
+            "max": [
+              -11,
+              2.95,
+              7
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           0.62,
           0.86,
@@ -63194,6 +67793,1518 @@
               0.056,
               21.75
             ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              12.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              12.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              12.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              12.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              12.5,
+              0.056,
+              19.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              13.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              13.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              13.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              13.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              13.5,
+              0.056,
+              19.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              14.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              14.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              14.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              14.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              14.5,
+              0.056,
+              19.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              15.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              15.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              15.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              15.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              15.5,
+              0.056,
+              19.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              16.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              16.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              16.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              16.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              16.5,
+              0.056,
+              19.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              17.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              17.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              17.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              17.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              17.5,
+              0.056,
+              19.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              18.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              18.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              18.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              18.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              18.5,
+              0.056,
+              19.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              19.5,
+              0.056,
+              15.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              19.5,
+              0.056,
+              16.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              19.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              19.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              19.5,
+              0.056,
+              19.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -9.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -9.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -9.5,
+              0.056,
+              19.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -9.5,
+              0.056,
+              20.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -8.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -8.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -8.5,
+              0.056,
+              19.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -8.5,
+              0.056,
+              20.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -7.5,
+              0.056,
+              17.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -7.5,
+              0.056,
+              18.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -7.5,
+              0.056,
+              19.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_1",
+            "position": [
+              -7.5,
+              0.056,
+              20.5
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -23,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -23,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -23,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -23,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -23,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -23,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -23,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -23,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -23,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -23,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -23,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -19,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -19,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -19,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -19,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -19,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -19,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -19,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -19,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -19,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -19,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -19,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -15,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -15,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -15,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -15,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -15,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -15,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -15,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -15,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -15,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -15,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -15,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -11,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -11,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -11,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -11,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -11,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -11,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -11,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -11,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -11,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -11,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -11,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -7,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -7,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -7,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -7,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -7,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -7,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -7,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -7,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -7,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -7,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -7,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -3,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -3,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -3,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -3,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -3,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -3,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -3,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -3,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -3,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -3,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              -3,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              1,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              1,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              1,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              1,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              1,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              1,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              1,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              1,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              1,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              1,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              1,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              5,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              5,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              5,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              5,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              5,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              5,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              5,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              5,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              5,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              9,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              9,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              9,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              9,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              9,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              9,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              9,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              9,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              9,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              13,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              13,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              13,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              13,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              13,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              13,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              13,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              13,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              17,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              17,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              17,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              17,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              17,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              17,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              17,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              17,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              21,
+              -0.05,
+              -20
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              21,
+              -0.05,
+              -16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              21,
+              -0.05,
+              -12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              21,
+              -0.05,
+              -8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              21,
+              -0.05,
+              -4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              21,
+              -0.05,
+              0
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              21,
+              -0.05,
+              4
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              21,
+              -0.05,
+              8
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              21,
+              -0.05,
+              12
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              21,
+              -0.05,
+              16
+            ]
+          },
+          {
+            "id": "prop_sim_env_ground_tile_paving_4",
+            "position": [
+              21,
+              -0.05,
+              20
+            ]
+          },
+          {
+            "id": "prop_sim_env_parade_low",
+            "position": [
+              -18,
+              0,
+              26.5
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_parade_low",
+            "position": [
+              -6,
+              0,
+              26.5
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_parade_low",
+            "position": [
+              6,
+              0,
+              26.5
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_parade_low",
+            "position": [
+              18,
+              0,
+              26.5
+            ],
+            "rotationY": 3.141592654,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              29.5,
+              0,
+              -18
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              29.5,
+              0,
+              -6
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              29.5,
+              0,
+              6
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              29.5,
+              0,
+              18
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              -31,
+              0,
+              23
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_near",
+            "position": [
+              -31,
+              0,
+              -24
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_far",
+            "position": [
+              35,
+              -2,
+              -8
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_skyline_far",
+            "position": [
+              35,
+              -2,
+              10
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
           }
         ],
         "route": [
@@ -63427,6 +69538,34 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              19,
+              3.05,
+              17.4
+            ],
+            "max": [
+              25,
+              5.95,
+              21.6
+            ],
+            "shade": 0.48
+          },
+          {
+            "min": [
+              -20.6,
+              0.1,
+              17.8
+            ],
+            "max": [
+              -10.4,
+              2.95,
+              20
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           0.62,
           0.86,

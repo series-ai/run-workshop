@@ -5076,7 +5076,7 @@
       "relativePath": "props/prop_monsters_env_straight_vault.glb",
       "nodeName": "prop_monsters_env_straight_vault",
       "label": "Ember Court Straight Vault",
-      "triangles": 192,
+      "triangles": 468,
       "bounds": {
         "min": [
           -2,
@@ -5085,12 +5085,12 @@
         ],
         "max": [
           2,
-          1.43,
+          1.43373,
           2
         ],
         "size": [
           4,
-          1.43,
+          1.43373,
           4
         ]
       }
@@ -5154,22 +5154,22 @@
       "relativePath": "props/prop_monsters_env_elbow_vault.glb",
       "nodeName": "prop_monsters_env_elbow_vault",
       "label": "Ember Court Elbow Vault",
-      "triangles": 396,
+      "triangles": 622,
       "bounds": {
         "min": [
-          -2,
+          -2.00353,
           0,
-          -2
+          -2.00353
         ],
         "max": [
-          2,
-          1.42,
-          2
+          2.00353,
+          1.5,
+          2.00353
         ],
         "size": [
-          4,
-          1.42,
-          4
+          4.00706,
+          1.5,
+          4.00706
         ]
       }
     },
@@ -5232,22 +5232,22 @@
       "relativePath": "props/prop_monsters_env_fork_vault.glb",
       "nodeName": "prop_monsters_env_fork_vault",
       "label": "Ember Court Fork Vault",
-      "triangles": 396,
+      "triangles": 694,
       "bounds": {
         "min": [
-          -2,
+          -2.00353,
           0,
-          -2
+          -2.00353
         ],
         "max": [
-          2,
-          1.42,
-          2
+          2.00353,
+          1.5,
+          2.00353
         ],
         "size": [
-          4,
-          1.42,
-          4
+          4.00706,
+          1.5,
+          4.00706
         ]
       }
     },
@@ -5310,22 +5310,22 @@
       "relativePath": "props/prop_monsters_env_cross_vault.glb",
       "nodeName": "prop_monsters_env_cross_vault",
       "label": "Ember Court Cross Vault",
-      "triangles": 396,
+      "triangles": 766,
       "bounds": {
         "min": [
-          -2,
+          -2.00353,
           0,
-          -2
+          -2.00353
         ],
         "max": [
-          2,
-          1.42,
-          2
+          2.00353,
+          1.5,
+          2.00353
         ],
         "size": [
-          4,
-          1.42,
-          4
+          4.00706,
+          1.5,
+          4.00706
         ]
       }
     },
@@ -5388,22 +5388,22 @@
       "relativePath": "props/prop_monsters_env_apse_vault.glb",
       "nodeName": "prop_monsters_env_apse_vault",
       "label": "Ember Court Apse Vault",
-      "triangles": 396,
+      "triangles": 550,
       "bounds": {
         "min": [
-          -2,
+          -2.00353,
           0,
-          -2
+          -2.00353
         ],
         "max": [
-          2,
-          1.42,
-          2
+          2.00353,
+          1.5,
+          2.00353
         ],
         "size": [
-          4,
-          1.42,
-          4
+          4.00706,
+          1.5,
+          4.00706
         ]
       }
     },
@@ -6168,22 +6168,22 @@
       "relativePath": "props/prop_monsters_env_sarcophagus.glb",
       "nodeName": "prop_monsters_env_sarcophagus",
       "label": "Bound Stone Sarcophagus",
-      "triangles": 520,
+      "triangles": 1012,
       "bounds": {
         "min": [
-          -0.7,
+          -0.71,
           0,
-          -1.28
+          -1.29
         ],
         "max": [
-          0.7,
-          1.465,
-          1.28
+          0.71,
+          1.52,
+          1.29
         ],
         "size": [
-          1.4,
-          1.465,
-          2.56
+          1.42,
+          1.52,
+          2.58
         ]
       }
     },
@@ -6532,21 +6532,21 @@
       "relativePath": "props/prop_monsters_env_tomb_barrel.glb",
       "nodeName": "prop_monsters_env_tomb_barrel",
       "label": "Processional Rib Vault",
-      "triangles": 288,
+      "triangles": 702,
       "bounds": {
         "min": [
-          -2,
+          -2.02,
           0,
           -2
         ],
         "max": [
-          2,
-          2.05,
+          2.02,
+          2.09,
           2
         ],
         "size": [
-          4,
-          2.05,
+          4.04,
+          2.09,
           4
         ]
       }
@@ -6558,21 +6558,21 @@
       "relativePath": "props/prop_monsters_env_tomb_recess.glb",
       "nodeName": "prop_monsters_env_tomb_recess",
       "label": "Blind Rib Vault",
-      "triangles": 340,
+      "triangles": 792,
       "bounds": {
         "min": [
-          -2,
+          -2.02,
           0,
           -2
         ],
         "max": [
-          2,
-          2.05,
+          2.02,
+          2.09,
           2
         ],
         "size": [
-          4,
-          2.05,
+          4.04,
+          2.09,
           4
         ]
       }
@@ -6974,22 +6974,22 @@
       "relativePath": "props/prop_monsters_env_crypt_votives.glb",
       "nodeName": "prop_monsters_env_crypt_votives",
       "label": "Votive Niches",
-      "triangles": 632,
+      "triangles": 1312,
       "bounds": {
         "min": [
           -2,
           0,
-          -0.32
+          -0.34
         ],
         "max": [
           2,
-          2.4,
-          0.32
+          2.42,
+          0.34
         ],
         "size": [
           4,
-          2.4,
-          0.64
+          2.42,
+          0.68
         ]
       }
     },
@@ -7000,21 +7000,21 @@
       "relativePath": "props/prop_monsters_env_crypt_pointed_vault.glb",
       "nodeName": "prop_monsters_env_crypt_pointed_vault",
       "label": "Pointed Crypt Vault",
-      "triangles": 392,
+      "triangles": 986,
       "bounds": {
         "min": [
-          -2,
+          -2.06,
           0,
           -2
         ],
         "max": [
-          2,
-          2.14,
+          2.06,
+          2.21,
           2
         ],
         "size": [
-          4,
-          2.14,
+          4.12,
+          2.21,
           4
         ]
       }
@@ -7650,22 +7650,22 @@
       "relativePath": "props/prop_monsters_env_rift_backdrop_crag.glb",
       "nodeName": "prop_monsters_env_rift_backdrop_crag",
       "label": "Rift Cavern Overhang",
-      "triangles": 384,
+      "triangles": 948,
       "bounds": {
         "min": [
           -4,
           0,
-          -3.13412
+          -3.19004
         ],
         "max": [
           4,
-          16.77325,
-          3.13412
+          19,
+          3.19004
         ],
         "size": [
           8,
-          16.77325,
-          6.26823
+          19,
+          6.38007
         ]
       }
     },
@@ -7676,22 +7676,22 @@
       "relativePath": "props/prop_monsters_env_rift_backdrop_spire.glb",
       "nodeName": "prop_monsters_env_rift_backdrop_spire",
       "label": "Rift Cavern Seam Wall",
-      "triangles": 450,
+      "triangles": 1050,
       "bounds": {
         "min": [
           -4,
           0,
-          -3.08734
+          -3.18762
         ],
         "max": [
           4,
-          17.07687,
-          3.08734
+          19.14417,
+          3.18762
         ],
         "size": [
           8,
-          17.07687,
-          6.17468
+          19.14417,
+          6.37524
         ]
       }
     },
@@ -7702,22 +7702,22 @@
       "relativePath": "props/prop_monsters_env_rift_backdrop_ledge.glb",
       "nodeName": "prop_monsters_env_rift_backdrop_ledge",
       "label": "Rift Cavern Stepped Wall",
-      "triangles": 322,
+      "triangles": 948,
       "bounds": {
         "min": [
           -4,
           0,
-          -3.18973
+          -3.26258
         ],
         "max": [
           4,
-          16.18801,
-          3.18973
+          19,
+          3.26258
         ],
         "size": [
           8,
-          16.18801,
-          6.37946
+          19,
+          6.52515
         ]
       }
     },
@@ -7728,22 +7728,22 @@
       "relativePath": "props/prop_monsters_env_rift_backdrop_fang.glb",
       "nodeName": "prop_monsters_env_rift_backdrop_fang",
       "label": "Rift Cavern Fang Wall",
-      "triangles": 314,
+      "triangles": 1050,
       "bounds": {
         "min": [
           -4,
           0,
-          -3.21082
+          -3.29683
         ],
         "max": [
           4,
-          17.45724,
-          3.21082
+          19,
+          3.29683
         ],
         "size": [
           8,
-          17.45724,
-          6.42164
+          19,
+          6.59366
         ]
       }
     },
@@ -7988,22 +7988,22 @@
       "relativePath": "props/prop_monsters_env_rift_brazier_tall.glb",
       "nodeName": "prop_monsters_env_rift_brazier_tall",
       "label": "Tripod Ember Brazier",
-      "triangles": 290,
+      "triangles": 1123,
       "bounds": {
         "min": [
-          -0.52597,
+          -0.60593,
           0,
-          -0.52033
+          -0.57497
         ],
         "max": [
-          0.52597,
-          2.32905,
-          0.52033
+          0.60593,
+          2.34,
+          0.57497
         ],
         "size": [
-          1.05194,
-          2.32905,
-          1.04067
+          1.21186,
+          2.34,
+          1.14995
         ]
       }
     },
@@ -8014,22 +8014,22 @@
       "relativePath": "props/prop_monsters_env_rift_brazier_low.glb",
       "nodeName": "prop_monsters_env_rift_brazier_low",
       "label": "Stone Ember Basin",
-      "triangles": 282,
+      "triangles": 572,
       "bounds": {
         "min": [
-          -0.51737,
+          -0.638,
           0,
-          -0.51737
+          -0.638
         ],
         "max": [
-          0.51737,
-          1.26,
-          0.51737
+          0.638,
+          1.24,
+          0.638
         ],
         "size": [
-          1.03475,
-          1.26,
-          1.03475
+          1.276,
+          1.24,
+          1.276
         ]
       }
     },
@@ -8352,22 +8352,22 @@
       "relativePath": "props/prop_monsters_env_vault_rune_wall.glb",
       "nodeName": "prop_monsters_env_vault_rune_wall",
       "label": "Rune Carved Wall",
-      "triangles": 632,
+      "triangles": 1436,
       "bounds": {
         "min": [
           -2,
           0,
-          -0.35
+          -0.37
         ],
         "max": [
           2,
           4.2,
-          0.35
+          0.37
         ],
         "size": [
           4,
           4.2,
-          0.7
+          0.74
         ]
       }
     },
@@ -8482,22 +8482,22 @@
       "relativePath": "props/prop_monsters_env_vault_guardian.glb",
       "nodeName": "prop_monsters_env_vault_guardian",
       "label": "Horned Warden Statue",
-      "triangles": 600,
+      "triangles": 1853,
       "bounds": {
         "min": [
-          -1.00641,
+          -1.06971,
           0,
-          -0.95
+          -1.007
         ],
         "max": [
-          1.00641,
-          4.38,
-          0.95
+          1.06971,
+          4.46,
+          1.007
         ],
         "size": [
-          2.01282,
-          4.38,
-          1.9
+          2.13942,
+          4.46,
+          2.014
         ]
       }
     },
@@ -9262,22 +9262,22 @@
       "relativePath": "props/prop_monsters_env_hall_pillar_carved.glb",
       "nodeName": "prop_monsters_env_hall_pillar_carved",
       "label": "Carved Hall Pillar",
-      "triangles": 556,
+      "triangles": 1378,
       "bounds": {
         "min": [
-          -0.78,
+          -0.81,
           0,
-          -0.78
+          -0.81
         ],
         "max": [
-          0.78,
+          0.81,
           8.4,
-          0.78
+          0.81
         ],
         "size": [
-          1.56,
+          1.62,
           8.4,
-          1.56
+          1.62
         ]
       }
     },
@@ -9288,22 +9288,22 @@
       "relativePath": "props/prop_monsters_env_hall_colonnade_bay.glb",
       "nodeName": "prop_monsters_env_hall_colonnade_bay",
       "label": "Colonnade Balcony Bay",
-      "triangles": 460,
+      "triangles": 1032,
       "bounds": {
         "min": [
           -2,
           0,
-          -1.33
+          -1.355
         ],
         "max": [
           2,
-          5.06,
-          1.33
+          5.07,
+          1.355
         ],
         "size": [
           4,
-          5.06,
-          2.66
+          5.07,
+          2.71
         ]
       }
     },
@@ -9314,22 +9314,22 @@
       "relativePath": "props/prop_monsters_env_hall_colossus.glb",
       "nodeName": "prop_monsters_env_hall_colossus",
       "label": "Ash King Colossus",
-      "triangles": 622,
+      "triangles": 2105,
       "bounds": {
         "min": [
-          -2.16378,
+          -2.35585,
           0,
-          -1.639
+          -1.81138
         ],
         "max": [
-          2.16378,
-          8.648,
-          1.639
+          2.35585,
+          8.82,
+          1.81138
         ],
         "size": [
-          4.32756,
-          8.648,
-          3.278
+          4.71171,
+          8.82,
+          3.62275
         ]
       }
     },
@@ -9366,22 +9366,22 @@
       "relativePath": "props/prop_monsters_env_hall_chandelier.glb",
       "nodeName": "prop_monsters_env_hall_chandelier",
       "label": "Iron Wheel Chandelier",
-      "triangles": 346,
+      "triangles": 1622,
       "bounds": {
         "min": [
-          -1.065,
+          -1.13526,
           0,
-          -1.06
+          -1.15
         ],
         "max": [
-          1.065,
+          1.13526,
           3,
-          1.06
+          1.15
         ],
         "size": [
-          2.13,
+          2.27053,
           3,
-          2.12
+          2.3
         ]
       }
     },
@@ -10432,22 +10432,22 @@
       "relativePath": "props/prop_monsters_env_crypt_ossuary_straight.glb",
       "nodeName": "prop_monsters_env_crypt_ossuary_straight",
       "label": "Ossuary Corridor Walls",
-      "triangles": 616,
+      "triangles": 1628,
       "bounds": {
         "min": [
-          -2.06,
+          -2.07,
           0,
-          -2.06
+          -2.07
         ],
         "max": [
-          2.06,
+          2.07,
           2.4,
-          2.06
+          2.07
         ],
         "size": [
-          4.12,
+          4.14,
           2.4,
-          4.12
+          4.14
         ]
       }
     },
@@ -10458,22 +10458,22 @@
       "relativePath": "props/prop_monsters_env_crypt_ossuary_elbow.glb",
       "nodeName": "prop_monsters_env_crypt_ossuary_elbow",
       "label": "Ossuary Corridor Turn",
-      "triangles": 616,
+      "triangles": 1628,
       "bounds": {
         "min": [
-          -2.06,
+          -2.07,
           0,
-          -2.06
+          -2.07
         ],
         "max": [
-          2.06,
+          2.07,
           2.4,
-          2.06
+          2.07
         ],
         "size": [
-          4.12,
+          4.14,
           2.4,
-          4.12
+          4.14
         ]
       }
     },
@@ -10484,22 +10484,22 @@
       "relativePath": "props/prop_monsters_env_crypt_ossuary_fork.glb",
       "nodeName": "prop_monsters_env_crypt_ossuary_fork",
       "label": "Ossuary Corridor Junction",
-      "triangles": 372,
+      "triangles": 902,
       "bounds": {
         "min": [
-          -2.06,
+          -2.07,
           0,
-          -2.06
+          -2.07
         ],
         "max": [
-          2.06,
+          2.07,
           2.4,
-          2.06
+          2.07
         ],
         "size": [
-          4.12,
+          4.14,
           2.4,
-          4.12
+          4.14
         ]
       }
     },
@@ -10510,22 +10510,22 @@
       "relativePath": "props/prop_monsters_env_crypt_ossuary_apse.glb",
       "nodeName": "prop_monsters_env_crypt_ossuary_apse",
       "label": "Ossuary Corridor End",
-      "triangles": 644,
+      "triangles": 2138,
       "bounds": {
         "min": [
-          -2.06,
+          -2.07,
           0,
-          -2.06
+          -2.07
         ],
         "max": [
-          2.06,
+          2.07,
           2.4,
-          2.06
+          2.07
         ],
         "size": [
-          4.12,
+          4.14,
           2.4,
-          4.12
+          4.14
         ]
       }
     },
@@ -10536,22 +10536,22 @@
       "relativePath": "props/prop_monsters_env_crypt_ossuary_cross.glb",
       "nodeName": "prop_monsters_env_crypt_ossuary_cross",
       "label": "Ossuary Crossing Piers",
-      "triangles": 128,
+      "triangles": 176,
       "bounds": {
         "min": [
-          -2.06,
+          -2.07,
           0,
-          -2.06
+          -2.07
         ],
         "max": [
-          2.06,
+          2.07,
           2.4,
-          2.06
+          2.07
         ],
         "size": [
-          4.12,
+          4.14,
           2.4,
-          4.12
+          4.14
         ]
       }
     },
@@ -10562,22 +10562,22 @@
       "relativePath": "props/prop_monsters_env_crypt_tomb_side.glb",
       "nodeName": "prop_monsters_env_crypt_tomb_side",
       "label": "Tomb Hall Side Wall",
-      "triangles": 296,
+      "triangles": 696,
       "bounds": {
         "min": [
-          -2.06,
+          -2.07,
           0,
-          -2.06
+          -2.07
         ],
         "max": [
-          2.06,
+          2.07,
           4.2,
-          2.06
+          2.07
         ],
         "size": [
-          4.12,
+          4.14,
           4.2,
-          4.12
+          4.14
         ]
       }
     },
@@ -10588,22 +10588,22 @@
       "relativePath": "props/prop_monsters_env_crypt_tomb_corner.glb",
       "nodeName": "prop_monsters_env_crypt_tomb_corner",
       "label": "Tomb Hall Corner Walls",
-      "triangles": 464,
+      "triangles": 1216,
       "bounds": {
         "min": [
-          -2.06,
+          -2.07,
           0,
-          -2.06
+          -2.07
         ],
         "max": [
-          2.06,
+          2.07,
           4.2,
-          2.06
+          2.07
         ],
         "size": [
-          4.12,
+          4.14,
           4.2,
-          4.12
+          4.14
         ]
       }
     },
@@ -10614,22 +10614,22 @@
       "relativePath": "props/prop_monsters_env_crypt_tomb_end.glb",
       "nodeName": "prop_monsters_env_crypt_tomb_end",
       "label": "Tomb Hall End Walls",
-      "triangles": 632,
+      "triangles": 1736,
       "bounds": {
         "min": [
-          -2.06,
+          -2.07,
           0,
-          -2.06
+          -2.07
         ],
         "max": [
-          2.06,
+          2.07,
           4.2,
-          2.06
+          2.07
         ],
         "size": [
-          4.12,
+          4.14,
           4.2,
-          4.12
+          4.14
         ]
       }
     },
@@ -10640,22 +10640,22 @@
       "relativePath": "props/prop_monsters_env_crypt_tomb_passage.glb",
       "nodeName": "prop_monsters_env_crypt_tomb_passage",
       "label": "Tomb Hall Passage Walls",
-      "triangles": 464,
+      "triangles": 1216,
       "bounds": {
         "min": [
-          -2.06,
+          -2.07,
           0,
-          -2.06
+          -2.07
         ],
         "max": [
-          2.06,
+          2.07,
           4.2,
-          2.06
+          2.07
         ],
         "size": [
-          4.12,
+          4.14,
           4.2,
-          4.12
+          4.14
         ]
       }
     },
@@ -10666,22 +10666,22 @@
       "relativePath": "props/prop_monsters_env_crypt_tomb_open.glb",
       "nodeName": "prop_monsters_env_crypt_tomb_open",
       "label": "Tomb Hall Pier Set",
-      "triangles": 128,
+      "triangles": 176,
       "bounds": {
         "min": [
-          -2.06,
+          -2.07,
           0,
-          -2.06
+          -2.07
         ],
         "max": [
-          2.06,
+          2.07,
           4.2,
-          2.06
+          2.07
         ],
         "size": [
-          4.12,
+          4.14,
           4.2,
-          4.12
+          4.14
         ]
       }
     },
@@ -10718,22 +10718,22 @@
       "relativePath": "props/prop_monsters_env_crypt_sarcophagus_open.glb",
       "nodeName": "prop_monsters_env_crypt_sarcophagus_open",
       "label": "Plundered Sarcophagus",
-      "triangles": 314,
+      "triangles": 773,
       "bounds": {
         "min": [
-          -1.05279,
+          -1.07461,
           0,
-          -1.39621
+          -1.41292
         ],
         "max": [
-          1.05279,
-          1.225,
-          1.39621
+          1.07461,
+          1.27725,
+          1.41292
         ],
         "size": [
-          2.10558,
-          1.225,
-          2.79242
+          2.14921,
+          1.27725,
+          2.82584
         ]
       }
     },
@@ -10770,22 +10770,22 @@
       "relativePath": "props/prop_monsters_env_crypt_soul_brazier.glb",
       "nodeName": "prop_monsters_env_crypt_soul_brazier",
       "label": "Soul Fire Brazier",
-      "triangles": 266,
+      "triangles": 1272,
       "bounds": {
         "min": [
-          -0.6277,
+          -0.65683,
           0,
-          -0.66
+          -0.65683
         ],
         "max": [
-          0.6277,
+          0.65683,
           2.4,
-          0.66
+          0.65683
         ],
         "size": [
-          1.25539,
+          1.31366,
           2.4,
-          1.32
+          1.31366
         ]
       }
     },
@@ -10926,22 +10926,22 @@
       "relativePath": "props/prop_monsters_env_skull_portal.glb",
       "nodeName": "prop_monsters_env_skull_portal",
       "label": "Colossal Skull Portal",
-      "triangles": 599,
+      "triangles": 2293,
       "bounds": {
         "min": [
-          -4.95893,
+          -5.14194,
           0,
-          -0.9806
+          -1.1156
         ],
         "max": [
-          4.95893,
-          10,
-          0.9806
+          5.14194,
+          10.02,
+          1.1156
         ],
         "size": [
-          9.91786,
-          10,
-          1.9612
+          10.28388,
+          10.02,
+          2.2312
         ]
       }
     },
@@ -11030,22 +11030,22 @@
       "relativePath": "props/prop_monsters_env_canyon_cliff_a.glb",
       "nodeName": "prop_monsters_env_canyon_cliff_a",
       "label": "Canyon Column Cliff",
-      "triangles": 448,
+      "triangles": 1244,
       "bounds": {
         "min": [
-          -4.01556,
+          -4.08061,
           0,
-          -1.48175
+          -1.51495
         ],
         "max": [
-          4.01556,
-          11.7564,
-          1.48175
+          4.08061,
+          12.98488,
+          1.51495
         ],
         "size": [
-          8.03112,
-          11.7564,
-          2.96351
+          8.16123,
+          12.98488,
+          3.0299
         ]
       }
     },
@@ -11056,22 +11056,22 @@
       "relativePath": "props/prop_monsters_env_canyon_cliff_b.glb",
       "nodeName": "prop_monsters_env_canyon_cliff_b",
       "label": "Canyon Column Cliff Broken",
-      "triangles": 448,
+      "triangles": 1348,
       "bounds": {
         "min": [
-          -3.92428,
+          -4.15976,
           0,
-          -1.3576
+          -1.59536
         ],
         "max": [
-          3.92428,
-          11.87068,
-          1.3576
+          4.15976,
+          13.1153,
+          1.59536
         ],
         "size": [
-          7.84856,
-          11.87068,
-          2.71519
+          8.31953,
+          13.1153,
+          3.19072
         ]
       }
     },
@@ -11082,22 +11082,22 @@
       "relativePath": "props/prop_monsters_env_canyon_obelisk.glb",
       "nodeName": "prop_monsters_env_canyon_obelisk",
       "label": "Canyon Rune Obelisk",
-      "triangles": 216,
+      "triangles": 518,
       "bounds": {
         "min": [
-          -0.85,
+          -0.88,
           0,
-          -0.85
+          -0.88
         ],
         "max": [
-          0.85,
-          7.3,
-          0.85
+          0.88,
+          7.36,
+          0.88
         ],
         "size": [
-          1.7,
-          7.3,
-          1.7
+          1.76,
+          7.36,
+          1.76
         ]
       }
     },
@@ -11836,22 +11836,22 @@
       "relativePath": "props/prop_monsters_env_dress_ember_brazier.glb",
       "nodeName": "prop_monsters_env_dress_ember_brazier",
       "label": "Iron Tripod Brazier",
-      "triangles": 172,
+      "triangles": 547,
       "bounds": {
         "min": [
-          -0.39335,
+          -0.44972,
           0,
-          -0.36955
+          -0.44105
         ],
         "max": [
-          0.39335,
-          1.36,
-          0.36955
+          0.44972,
+          1.37,
+          0.44105
         ],
         "size": [
-          0.7867,
-          1.36,
-          0.7391
+          0.89944,
+          1.37,
+          0.8821
         ]
       }
     },
@@ -12174,22 +12174,22 @@
       "relativePath": "props/prop_monsters_env_carve_guardian.glb",
       "nodeName": "prop_monsters_env_carve_guardian",
       "label": "Stone Hall Guardian",
-      "triangles": 620,
+      "triangles": 1853,
       "bounds": {
         "min": [
-          -0.97521,
+          -1.03655,
           0,
-          -0.77775
+          -0.8109
         ],
         "max": [
-          0.97521,
-          4.14902,
-          0.77775
+          1.03655,
+          4.22654,
+          0.8109
         ],
         "size": [
-          1.95042,
-          4.14902,
-          1.5555
+          2.0731,
+          4.22654,
+          1.6218
         ]
       }
     },
@@ -12200,22 +12200,22 @@
       "relativePath": "props/prop_monsters_env_canyon_guardian.glb",
       "nodeName": "prop_monsters_env_canyon_guardian",
       "label": "Canyon Guardian Colossus",
-      "triangles": 620,
+      "triangles": 2221,
       "bounds": {
         "min": [
-          -1.83569,
+          -1.99864,
           0,
-          -1.464
+          -1.59133
         ],
         "max": [
-          1.83569,
-          7.80992,
-          1.464
+          1.99864,
+          8.03135,
+          1.59133
         ],
         "size": [
-          3.67138,
-          7.80992,
-          2.928
+          3.99728,
+          8.03135,
+          3.18266
         ]
       }
     },
@@ -12226,22 +12226,22 @@
       "relativePath": "props/prop_monsters_env_canyon_temple_wing.glb",
       "nodeName": "prop_monsters_env_canyon_temple_wing",
       "label": "Carved Temple Wing",
-      "triangles": 576,
+      "triangles": 1888,
       "bounds": {
         "min": [
-          -3.27352,
+          -3.30343,
           0,
-          -1.11094
+          -1.11301
         ],
         "max": [
-          3.27352,
-          11.2,
-          1.11094
+          3.30343,
+          11.44,
+          1.11301
         ],
         "size": [
-          6.54705,
-          11.2,
-          2.22188
+          6.60685,
+          11.44,
+          2.22602
         ]
       }
     },
@@ -12928,22 +12928,22 @@
       "relativePath": "props/prop_shaman_shrine.glb",
       "nodeName": "prop_shaman_shrine",
       "label": "Horned Shaman Shrine Altar",
-      "triangles": 391,
+      "triangles": 1425,
       "bounds": {
         "min": [
-          -1.12497,
+          -1.20358,
           0,
-          -1.01
+          -1.02
         ],
         "max": [
-          1.12497,
-          3.19,
-          1.01
+          1.20358,
+          3.32,
+          1.02
         ],
         "size": [
-          2.24995,
-          3.19,
-          2.02
+          2.40716,
+          3.32,
+          2.04
         ]
       }
     },
@@ -13032,22 +13032,22 @@
       "relativePath": "props/prop_obsidian_throne.glb",
       "nodeName": "prop_obsidian_throne",
       "label": "Obsidian Warlord Throne",
-      "triangles": 164,
+      "triangles": 1146,
       "bounds": {
         "min": [
-          -0.61,
+          -1.21439,
           0,
-          -0.51
+          -0.72
         ],
         "max": [
-          0.61,
-          2.05,
-          0.51
+          1.21439,
+          2.52,
+          0.72
         ],
         "size": [
-          1.22,
-          2.05,
-          1.02
+          2.42878,
+          2.52,
+          1.44
         ]
       }
     },
@@ -24943,6 +24943,21 @@
             -1.6
           ]
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -7.5,
+              -0.5,
+              -5.5
+            ],
+            "max": [
+              5.5,
+              4.5,
+              5.5
+            ],
+            "shade": 0.5
+          }
+        ],
         "view": [
           -0.6,
           1.02,
@@ -25543,6 +25558,21 @@
             -6.2
           ]
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -4.5,
+              -0.5,
+              -9.5
+            ],
+            "max": [
+              4.5,
+              4.5,
+              9.5
+            ],
+            "shade": 0.5
+          }
+        ],
         "view": [
           0.68,
           0.87,
@@ -28454,6 +28484,21 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -24.5,
+              -1,
+              -13.5
+            ],
+            "max": [
+              29.5,
+              8.5,
+              13
+            ],
+            "shade": 0.52
+          }
+        ],
         "view": [
           0.59,
           1.06,
@@ -30856,6 +30901,21 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -15.5,
+              -2,
+              -17.5
+            ],
+            "max": [
+              14.5,
+              8.8,
+              18.5
+            ],
+            "shade": 0.52
+          }
+        ],
         "view": [
           -0.84,
           1.05,
@@ -31310,6 +31370,21 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -9.5,
+              -1.5,
+              -10.5
+            ],
+            "max": [
+              10.5,
+              4.2,
+              9
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           1.08,
           1.23,
@@ -33882,6 +33957,76 @@
               -4
             ],
             "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_fang",
+            "position": [
+              -14,
+              -2,
+              -25.5
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_spire",
+            "position": [
+              -2,
+              -1.5,
+              -26
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_crag",
+            "position": [
+              10,
+              -1.5,
+              -26
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_fang",
+            "position": [
+              22,
+              -2,
+              -25.5
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_spire",
+            "position": [
+              31.5,
+              -2,
+              -12
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_fang",
+            "position": [
+              31.5,
+              -1.5,
+              -2
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_crag",
+            "position": [
+              31.5,
+              -2,
+              8
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
           }
         ],
         "route": [
@@ -33986,6 +34131,34 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              3.2,
+              0.8,
+              -16.5
+            ],
+            "max": [
+              9.8,
+              5.8,
+              -7.2
+            ],
+            "shade": 0.48
+          },
+          {
+            "min": [
+              -18.5,
+              -0.5,
+              -16.5
+            ],
+            "max": [
+              -3,
+              5.8,
+              -5.5
+            ],
+            "shade": 0.52
+          }
+        ],
         "view": [
           -0.62,
           1.08,
@@ -35426,6 +35599,56 @@
               10.4
             ],
             "rotationY": 3.141593
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_spire",
+            "position": [
+              -8,
+              -2,
+              -15.5
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_fang",
+            "position": [
+              2,
+              -1.5,
+              -16
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_crag",
+            "position": [
+              12,
+              -2,
+              -15.5
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_spire",
+            "position": [
+              23.5,
+              -2,
+              -4
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_rift_backdrop_fang",
+            "position": [
+              23.5,
+              -2,
+              5
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
           }
         ],
         "route": [
@@ -35498,6 +35721,21 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -14.5,
+              -0.5,
+              -5.5
+            ],
+            "max": [
+              -7.5,
+              5.5,
+              5.5
+            ],
+            "shade": 0.52
+          }
+        ],
         "view": [
           -0.7,
           1.12,
@@ -37656,6 +37894,21 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -16.5,
+              -0.5,
+              -13.5
+            ],
+            "max": [
+              13,
+              6.2,
+              7.5
+            ],
+            "shade": 0.48
+          }
+        ],
         "view": [
           -0.7,
           1.15,
@@ -39557,6 +39810,21 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -12.5,
+              -1.5,
+              -15.5
+            ],
+            "max": [
+              11,
+              9.2,
+              16.5
+            ],
+            "shade": 0.55
+          }
+        ],
         "view": [
           0.62,
           1.1,
@@ -41432,6 +41700,21 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -20.5,
+              -0.5,
+              -14.5
+            ],
+            "max": [
+              19,
+              5.8,
+              15
+            ],
+            "shade": 0.5
+          }
+        ],
         "view": [
           -0.7,
           1.12,
@@ -43572,6 +43855,126 @@
               18.6
             ],
             "rotationY": 4
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_a",
+            "position": [
+              -20,
+              4.2,
+              -25.5
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_b",
+            "position": [
+              -12,
+              4.8,
+              -26
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_a",
+            "position": [
+              -4,
+              5.2,
+              -26.5
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_b",
+            "position": [
+              4,
+              5,
+              -26.5
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_a",
+            "position": [
+              12,
+              4.6,
+              -26
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_b",
+            "position": [
+              20,
+              4.2,
+              -25.5
+            ],
+            "rotationY": 0,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_b",
+            "position": [
+              22.2,
+              3,
+              4
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_a",
+            "position": [
+              22.6,
+              3.4,
+              12
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_b",
+            "position": [
+              22.2,
+              2.8,
+              20
+            ],
+            "rotationY": -1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_a",
+            "position": [
+              -22.2,
+              3,
+              4
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_b",
+            "position": [
+              -22.6,
+              3.4,
+              12
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
+          },
+          {
+            "id": "prop_monsters_env_canyon_cliff_a",
+            "position": [
+              -22.2,
+              2.8,
+              20
+            ],
+            "rotationY": 1.570796327,
+            "backdrop": true
           }
         ],
         "route": [
@@ -43656,6 +44059,21 @@
             ]
           }
         },
+        "interiorVolumes": [
+          {
+            "min": [
+              -18.5,
+              -1.5,
+              -23
+            ],
+            "max": [
+              15.5,
+              5.8,
+              2.2
+            ],
+            "shade": 0.52
+          }
+        ],
         "view": [
           0.59,
           1.06,
