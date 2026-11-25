@@ -158,12 +158,12 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
       lighting: {
         ...dayLighting(pack('medieval')),
         hemisphere: { sky: pack('medieval').fill, ground: '#6b5f55', intensity: 0.95 },
-        key: { position: [-5, 8, 5], color: pack('medieval').key, intensity: 3.3 },
-        specular: 0,
-        metalRoughness: 0.36,
+        key: { position: [-5, 8, 5], color: pack('medieval').key, intensity: 3.35 },
+        specular: 0.45,
+        metalRoughness: 0.30,
       },
       route: {
-        sky: { horizon: '#cfdcdc', zenith: '#4f88c6' },
+        sky: { horizon: '#d6dfd8', zenith: '#4c86c6' },
         clouds: { ...DAY_CLOUDS, seed: 11 },
       },
     },
@@ -173,13 +173,13 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
       lighting: {
         ...dayLighting(pack('ww2')),
         hemisphere: { sky: pack('ww2').fill, ground: '#6e6452', intensity: 0.95 },
-        key: { position: [-6, 7, 5], color: pack('ww2').key, intensity: 3.6 },
+        key: { position: [-6, 7, 5], color: pack('ww2').key, intensity: 3.65 },
         directionals: [
           { position: [...FILL], color: pack('ww2').fill, intensity: 0.56 },
-          { position: [...RIM], color: pack('ww2').rim, intensity: 1.0 },
+          { position: [...RIM], color: pack('ww2').rim, intensity: 1.05 },
         ],
-        specular: 0,
-        metalRoughness: 0.32,
+        specular: 0.48,
+        metalRoughness: 0.28,
       },
       route: {
         sky: { horizon: '#c6d0d2', zenith: '#6790b6' },
@@ -200,12 +200,12 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
       lighting: {
         ...dayLighting(pack('sim')),
         hemisphere: { sky: pack('sim').fill, ground: ambientGround, intensity: 1.0 },
-        key: { position: [...SUN], color: pack('sim').key, intensity: 3.3 },
-        specular: 0,
-        metalRoughness: 0.72,
+        key: { position: [...SUN], color: pack('sim').key, intensity: 3.35 },
+        specular: 0.65,
+        metalRoughness: 0.28,
       },
       route: {
-        sky: { horizon: '#b4d4ec', zenith: '#3a7fd0' },
+        sky: { horizon: '#b8d7f0', zenith: '#3a7fd0' },
         clouds: { ...DAY_CLOUDS, seed: 37 },
       },
     },

@@ -141,12 +141,19 @@ const STAGE_FRAGMENT_HELPERS = /* glsl */ `
 
 const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
   if (uPolyGrain > 0.001) {
-    float polyGrainFade = 1.0 - smoothstep(14.0, 34.0, length(vViewPosition));
-    float polyGrainFine = polyNoise3(vPolyWorldPos * 4.8);
-    float polyGrainBroad = polyNoise3(vPolyWorldPos * 0.95);
-    float polyGrainMod = ((polyGrainFine - 0.5) * 0.095 + (polyGrainBroad - 0.5) * 0.085)
+    float polyGrainFade = 1.0 - smoothstep(18.0, 46.0, length(vViewPosition));
+    float polyGrainFine = polyNoise3(vPolyWorldPos * 6.4);
+    float polyGrainMid = polyNoise3(vPolyWorldPos * 2.1);
+    float polyGrainBroad = polyNoise3(vPolyWorldPos * 0.65);
+    // Subtle architectural coursing & weathering breakup (zero texture VRAM).
+    float polyCourse = sin(vPolyWorldPos.y * 12.566 + (polyGrainMid - 0.5) * 1.4) * 0.5 + 0.5;
+    float polyPatina = ((polyGrainFine - 0.5) * 0.12 + (polyGrainMid - 0.5) * 0.09 + (polyGrainBroad - 0.5) * 0.11
+      - (1.0 - smoothstep(0.0, 0.16, polyCourse)) * 0.032)
       * polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
-    diffuseColor.rgb *= (1.0 + polyGrainMod);
+    diffuseColor.rgb *= (1.0 + polyPatina);
+    // Subtle warm/cool mineral hue shift across broad world patches.
+    vec3 polyMineral = mix(vec3(0.97, 0.985, 1.03), vec3(1.03, 1.005, 0.96), polyGrainBroad);
+    diffuseColor.rgb *= mix(vec3(1.0), polyMineral, polyGrainFade * uPolyGrain * 0.55 * (1.0 - polyEmits) * (1.0 - polyEye));
   }
 `
 
@@ -286,7 +293,7 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
       fragment,
       '#include <metalnessmap_fragment>',
       `#include <metalnessmap_fragment>
-        roughnessFactor = mix(mix(roughnessFactor, uPolyMetalRoughness, polyMetal), ${glsl(LOOK.eyeRoughness)}, polyEye);
+        roughnessFactor = mix(mix(0.87, uPolyMetalRoughness, polyMetal), mix(${glsl(LOOK.eyeRoughness)}, 0.14, step(0.1, polyGlass)), polyEye);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
     fragment = inject(
@@ -311,10 +318,21 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         outgoingLight += (diffuseColor.rgb * 0.75 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)};
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
+        // Stylized low-poly edge bevel highlight (Synty-style crisp faceted corner catchlight).
+        float polyBevel = clamp(length(fwidth(polyNormal)) * 0.42, 0.0, 0.30) * (1.0 - polyEmits);
+        outgoingLight += (diffuseColor.rgb * 0.35 + vec3(0.06, 0.07, 0.085)) * polyBevel;
+        // Fresnel sky reflection + crisp sun glint on glazed windows & vehicle windshields.
         float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);
         float polyGlassSky = smoothstep(-0.18, 0.65, reflect(-polyView, polyNormal).y);
-        outgoingLight += polyEye * polyGlass * vec3(0.14, 0.21, 0.26)
-          * (0.12 + polyGlassSky * (0.42 + 0.58 * polyGlassEdge * polyGlassEdge));
+        float polyGlassGlint = 0.0;
+        #if NUM_DIR_LIGHTS > 0
+          vec3 polyHalf = normalize(directionalLights[0].direction + polyView);
+          polyGlassGlint = pow(saturate(dot(polyNormal, polyHalf)), 44.0) * 0.65;
+        #endif
+        outgoingLight += polyEye * polyGlass * (
+          vec3(0.18, 0.28, 0.36) * (0.14 + polyGlassSky * (0.48 + 0.52 * polyGlassEdge * polyGlassEdge))
+          + vec3(0.95, 0.97, 1.0) * polyGlassGlint
+        );
         outgoingLight += polyBase * polyEmits * polyGlowStrength;
         #include <opaque_fragment>`,
     )
@@ -421,7 +439,7 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
       fragment,
       '#include <metalnessmap_fragment>',
       `#include <metalnessmap_fragment>
-        roughnessFactor = mix(mix(roughnessFactor, uPolyMetalRoughness, polyMetal), ${glsl(LOOK.eyeRoughness)}, polyEye);
+        roughnessFactor = mix(mix(0.87, uPolyMetalRoughness, polyMetal), mix(${glsl(LOOK.eyeRoughness)}, 0.14, step(0.1, polyGlass)), polyEye);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
     fragment = inject(
@@ -446,10 +464,21 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
         outgoingLight += (diffuseColor.rgb * 0.75 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)};
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
+        // Stylized low-poly edge bevel highlight (Synty-style crisp faceted corner catchlight).
+        float polyBevel = clamp(length(fwidth(polyNormal)) * 0.42, 0.0, 0.30) * (1.0 - polyEmits);
+        outgoingLight += (diffuseColor.rgb * 0.35 + vec3(0.06, 0.07, 0.085)) * polyBevel;
+        // Fresnel sky reflection + crisp sun glint on glazed windows & vehicle windshields.
         float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);
         float polyGlassSky = smoothstep(-0.18, 0.65, reflect(-polyView, polyNormal).y);
-        outgoingLight += polyEye * polyGlass * vec3(0.14, 0.21, 0.26)
-          * (0.12 + polyGlassSky * (0.42 + 0.58 * polyGlassEdge * polyGlassEdge));
+        float polyGlassGlint = 0.0;
+        #if NUM_DIR_LIGHTS > 0
+          vec3 polyHalf = normalize(directionalLights[0].direction + polyView);
+          polyGlassGlint = pow(saturate(dot(polyNormal, polyHalf)), 44.0) * 0.65;
+        #endif
+        outgoingLight += polyEye * polyGlass * (
+          vec3(0.18, 0.28, 0.36) * (0.14 + polyGlassSky * (0.48 + 0.52 * polyGlassEdge * polyGlassEdge))
+          + vec3(0.95, 0.97, 1.0) * polyGlassGlint
+        );
         outgoingLight += polyBase * polyEmits * polyGlowStrength;
         #include <opaque_fragment>`,
     )

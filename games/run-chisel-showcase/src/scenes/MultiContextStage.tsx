@@ -34,6 +34,8 @@ import { RouteAtmosphereSet, StageFog } from './AtmosphereSet'
 import { LIGHT_MAPS } from '@chisel/contracts/lightMap'
 import { layoutHalos, propEmissives, propTranslucent } from './stageLightMap'
 import { StageHalos } from './StageHalos'
+import { StagePostProcessing } from './StagePostProcessing'
+import { routeCastFor } from './routeCast'
 
 export interface MultiContextStageProps {
   catalogs: PackCatalog[]
@@ -60,9 +62,12 @@ const STAGE_GLASS: Readonly<Partial<Record<string, number>>> = {
 }
 
 function stageOptics(context: ContextPackKey, id: string): PolyOptics | undefined {
-  const glass = STAGE_GLASS[id]
   const glows = propEmissives(LIGHT_MAPS[context], id)
   const translucent = propTranslucent(LIGHT_MAPS[context], id)
+  const eyeEmits = glows.some((g) => g.region === 'eye')
+  // Give every non-emissive glazed prop subtle Fresnel sky reflection by default so windshields,
+  // storefronts, conservatories, and casement windows catch crisp Synty-style highlights.
+  const glass = STAGE_GLASS[id] ?? (eyeEmits || translucent ? undefined : 0.68)
   return glass === undefined && glows.length === 0 && !translucent
     ? undefined
     : {
@@ -125,8 +130,10 @@ function Diorama({
     [allLayoutProps, kitLayout, showRoofs, showBackdropLayer],
   )
   const layout = useMemo<ContextSceneLayout>(
-    () => (kitLayout ? { ...kitLayout, props: visibleLayoutProps, avatars: [] } : SCENE_LAYOUTS[context]),
-    [context, kitLayout, visibleLayoutProps],
+    () => (kitLayout
+      ? { ...kitLayout, props: visibleLayoutProps, avatars: showBackdropLayer ? routeCastFor(context, kitLayout.id) : [] }
+      : SCENE_LAYOUTS[context]),
+    [context, kitLayout, showBackdropLayer, visibleLayoutProps],
   )
   const allPlacements = useMemo<readonly StagePropPlacement[]>(
     () => (showBackdrop ? [...allLayoutProps, ...SCENE_BACKDROPS[context]] : allLayoutProps),
@@ -598,10 +605,13 @@ export function MultiContextStage({
     : atmosphere ? (preview ? atmosphere.fog : NO_FOG(look.glow))
       : null
 
+  const useDesktopPost = Boolean(preview) && width > 640
+
   return (
     <>
       <StageFog fog={fog} />
       <StageExposure exposure={lighting.exposure} />
+      {useDesktopPost && <StagePostProcessing context={activeContext} />}
       {preview && atmosphere && <RouteAtmosphereSet atmosphere={atmosphere} specular={lighting.specular} sun={lighting.key.position} />}
       <StageLights
         context={activeContext}

@@ -46,14 +46,23 @@ const SKY_VERTEX = /* glsl */ `
 `
 
 // The colors are sRGB and go to the output without tone mapping. Three.js mixes the fog color in the
-// same way, so the fogged ground meets the horizon color exactly.
+// same way, so the fogged ground meets the horizon color exactly, while a soft solar scatter glow
+// warms daylight skies around the sun direction.
 const SKY_FRAGMENT = /* glsl */ `
   uniform vec3 uHorizon;
   uniform vec3 uZenith;
+  uniform vec3 uSun;
   varying vec3 vSkyDirection;
   void main() {
-    float height = clamp(normalize(vSkyDirection).y, 0.0, 1.0);
-    gl_FragColor = vec4(mix(uHorizon, uZenith, smoothstep(0.0, 0.6, height)), 1.0);
+    vec3 dir = normalize(vSkyDirection);
+    float height = clamp(dir.y, 0.0, 1.0);
+    vec3 sky = mix(uHorizon, uZenith, smoothstep(0.0, 0.58, height));
+    float horizonGlow = pow(1.0 - height, 4.5);
+    float sunDot = max(dot(dir, uSun), 0.0);
+    float sunHalo = pow(sunDot, 10.0) * 0.22 + pow(sunDot, 72.0) * 0.28;
+    float dayFactor = smoothstep(0.22, 0.55, dot(uHorizon, vec3(0.2126, 0.7152, 0.0722)));
+    sky += vec3(1.0, 0.88, 0.68) * (sunHalo + horizonGlow * 0.08 * sunDot) * dayFactor;
+    gl_FragColor = vec4(clamp(sky, 0.0, 1.0), 1.0);
   }
 `
 
@@ -66,12 +75,12 @@ const srgb = (hex: string) => {
  * A gradient sky around the route camera: the fog color at the horizon and a darker backdrop
  * color at the zenith. It draws after the opaque geometry, so it shades only the open sky pixels.
  */
-function RouteSky({ sky }: { sky: RouteAtmosphere['sky'] }) {
+function RouteSky({ sky, sun }: { sky: RouteAtmosphere['sky']; sun: readonly [number, number, number] }) {
   const geometry = useMemo(() => new SphereGeometry(1, 16, 8), [])
   const material = useMemo(() => new ShaderMaterial({
     vertexShader: SKY_VERTEX,
     fragmentShader: SKY_FRAGMENT,
-    uniforms: { uHorizon: { value: new Vector3() }, uZenith: { value: new Vector3() } },
+    uniforms: { uHorizon: { value: new Vector3() }, uZenith: { value: new Vector3() }, uSun: { value: new Vector3(0, 1, 0) } },
     side: BackSide,
     depthWrite: false,
     fog: false,
@@ -79,7 +88,8 @@ function RouteSky({ sky }: { sky: RouteAtmosphere['sky'] }) {
   useLayoutEffect(() => {
     material.uniforms.uHorizon!.value.copy(srgb(sky.horizon))
     material.uniforms.uZenith!.value.copy(srgb(sky.zenith))
-  }, [material, sky.horizon, sky.zenith])
+    material.uniforms.uSun!.value.set(...sun).normalize()
+  }, [material, sky.horizon, sky.zenith, sun])
   useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
   return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={1} />
 }
@@ -189,7 +199,7 @@ export function RouteAtmosphereSet({ atmosphere, specular, sun }: {
   return (
     <>
       <GroundApron apron={atmosphere.apron} specular={specular} />
-      <RouteSky sky={atmosphere.sky} />
+      <RouteSky sky={atmosphere.sky} sun={sun} />
       {atmosphere.clouds && <RouteClouds layer={atmosphere.clouds} sun={sun} />}
     </>
   )
