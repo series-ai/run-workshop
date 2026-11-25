@@ -59,8 +59,12 @@ def _grade(p, shape):
         'crest': (1, 1, 1, 1),
     }[shape]
     seed = {'meadow': 1, 'bank': 2, 'spur': 3, 'hollow': 4, 'crest': 5}[shape]
-    terrain_tile(p, heights, seed=seed,
-                 regions=('hair', 'hair', 'primary', 'hair', 'skin', 'hair', 'primary', 'hair', 'hair'))
+    regions = (
+        ('hair',) * 9
+        if shape == 'meadow'
+        else ('hair', 'hair', 'hair', 'hair', 'primary', 'hair', 'hair', 'hair', 'hair')
+    )
+    terrain_tile(p, heights, seed=seed, regions=regions)
 
 
 def _paving(p, ports):

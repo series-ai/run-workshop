@@ -339,6 +339,35 @@ def building(p, front, cover, farm=False):
         end = 0.4 if ruined and side > 0 else (1.26 if front == 'shop' else 1.75)
         block(p, x, x + 0.18, 0.10, 0.64, -2, end, 'secondary')
         block(p, x, x + 0.18, 0.64, height, -2, end, 'skin')
+        # Articulate exposed side walls with belt courses, shuttered side windows & weathered brick patches.
+        ox = -3.0 if side < 0 else 3.0
+        n_out = -X if side < 0 else X
+        sx0, sx1 = (ox - 0.03, ox) if side < 0 else (ox, ox + 0.03)
+        sx_gl0, sx_gl1 = (ox - 0.014, ox) if side < 0 else (ox, ox + 0.014)
+        if not farm and end > 0.8:
+            # Stone string-course belt at floor line + corner quoin pilasters.
+            block(p, sx0, sx1, 2.74, 2.88, -1.98, end - 0.02, 'secondary', 0.04)
+            for qz0, qz1 in ((-1.98, -1.78), (end - 0.22, end - 0.02)):
+                for qy in (0.76, 1.56, 2.36, 3.24, 4.04, 4.84):
+                    block(p, sx0, sx1, qy, qy + 0.34, qz0, qz1, 'skin', 0.08)
+            # Two shuttered upper-storey side casement windows + one ground-floor window.
+            win_specs = [(-0.85, 3.30, 4.54), (0.65, 3.30, 4.54), (-0.85, 1.05, 2.22)]
+            for wz, wy0, wy1 in win_specs:
+                if wz + 0.65 > end:
+                    continue
+                block(p, sx_gl0, sx_gl1, wy0, wy1, wz - 0.44, wz + 0.44, 'eye', 0.06)
+                block(p, sx0, sx1, wy0 - 0.07, wy0, wz - 0.50, wz + 0.50, 'secondary', 0.06)
+                block(p, sx0, sx1, wy1, wy1 + 0.09, wz - 0.50, wz + 0.50, 'secondary', 0.04)
+                block(p, sx0, sx1, wy0, wy1, wz - 0.025, wz + 0.025, 'primary', 0.08)
+                block(p, sx0, sx1, (wy0 + wy1) * 0.52 - 0.025, (wy0 + wy1) * 0.52 + 0.025, wz - 0.44, wz + 0.44, 'primary', 0.08)
+                for sh_s in (-1, 1):
+                    sz0 = wz + sh_s * 0.44
+                    sz1 = sz0 + sh_s * 0.18
+                    block(p, sx0, sx1, wy0, wy1, min(sz0, sz1), max(sz0, sz1), 'primary', -0.02)
+            # Exposed weathered brick plaster-peel patches & vertical downspout.
+            block(p, sx_gl0, sx_gl1, 1.30, 2.15, 0.25, 1.05, 'accent', -0.08)
+            block(p, sx_gl0, sx_gl1, 1.48, 1.98, 0.40, 0.92, 'secondary', -0.04)
+            p.prism(V(ox + side * 0.022, 0.12, -1.68), V(ox + side * 0.022, height - 0.10, -1.68), 0.026, 0.026, 4, 'metal', up=X)
         if end < 1:
             section(p, x, x + 0.18, [(end, 0.10), (1.72, 0.10), (1.72, 0.8), (end, 2.8)], 'skin')
     block(p, -2.82, 2.82, 0.10, height, -2, -1.84, 'skin')

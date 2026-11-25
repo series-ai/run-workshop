@@ -651,9 +651,15 @@ def catacomb_wall(p):
 
 
 def flooded_floor(p):
-    # Still water fills the cell. A raised causeway of flags runs along Z.
-    block(p, 0, .03, 0, 4, .06, 4, 'secondary')
-    block(p, 0, .085, 0, 3.98, .01, 3.98, 'hair', ao=.10)
+    # Sunken dark crypt drainage basin bordered by cracked weathered flagstones and raised central causeway.
+    block(p, 0, .03, 0, 4, .06, 4, 'secondary', ao=-.18)
+    # Recessed dark slate-water bed with subtle sunken channels (avoids harsh flat bright-teal floor rectangle).
+    block(p, 0, .068, 0, 3.88, .016, 3.88, 'secondary', ao=-.26)
+    # Outer weathered stone curb framing the sunken basin so it transitions cleanly into adjacent catacomb floors.
+    for sx in (-1, 1):
+        for row in range(4):
+            block(p, sx * 1.72, .10, row - 1.5, .54, .08, .94, 'primary' if row % 2 else 'skin',
+                  corner=.03, ao=-.08 - .04 * (row % 2))
     for row in range(4):
         widths = (.52, .56, .52) if row % 2 else (.80, .80)
         edge = -.80
@@ -661,13 +667,13 @@ def flooded_floor(p):
             block(p, edge+width/2, .12, row-1.5, width-.02, .08, .97, 'skin', corner=.03, ao=-.03*(row % 2))
             edge += width
     for s in (-1, 1):
-        block(p, s*.86, .10, 0, .10, .12, 4.0, 'primary')
-    # Stepping stones and drowned bones break the water.
-    for x, z, size, seed in ((-1.50, -1.10, .30, 481), (1.40, .80, .36, 482), (-1.30, 1.40, .24, 483)):
-        rock(p, x, .02, z, size, .16, size*.8, seed, 'skin', 5)
-    strut(p, (1.20, .09, -1.20), (1.70, .10, -.90), .03, 'accent')
-    for x, z in ((-1.4, .20), (1.5, -.30)):
-        drum(p, x, .088, z, [(.20, 0), (.18, .004)], 'eye', 6)
+        block(p, s*.86, .10, 0, .10, .12, 4.0, 'primary', ao=-.06)
+    # Cracked stepping stones, moss-rimmed seepage pools, and sunken bones break the dark basin.
+    for x, z, size, seed in ((-1.30, -1.10, .34, 481), (1.30, .80, .38, 482), (-1.22, 1.30, .28, 483), (1.28, -.95, .26, 484)):
+        rock(p, x, .02, z, size, .15, size*.82, seed, 'primary', 5)
+    for x, z, r in ((-1.26, .15, .28), (1.26, -.20, .26)):
+        drum(p, x, .078, z, [(r, 0), (r * .85, .006)], 'primary', 7)
+        drum(p, x, .082, z, [(r * .62, 0), (r * .50, .004)], 'hair', 7)
 
 
 def fungus_glow(p):

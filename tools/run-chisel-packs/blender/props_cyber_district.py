@@ -330,23 +330,31 @@ def prop_fish_display(p):
     for x in (-0.62, 0.62):
         box(p, (x, 0.36, 0), (0.16, 0.72, 0.67), 'metal')
     box(p, (0, 0.74, 0), (1.59, 0.18, 0.85), 'primary', taper=(1.07, 1.06))
-    for i in range(4):
-        x = -0.54 + i * 0.36
+    # Crushed-ice tray bed + varied angled fish + stacked market crate on right end (breaks 4-clone rhythm).
+    box(p, (-0.18, 0.84, 0.0), (1.06, 0.05, 0.66), 'skin', ao=0.10)
+    for x, z_off, yaw_dx, scale_r, col in (
+        (-0.52, -0.04, 0.06, 1.05, 'metal'),
+        (-0.18, 0.06, -0.05, 0.88, 'hair'),
+        (0.14, -0.05, 0.08, 1.12, 'metal'),
+    ):
         p.tube(
             [
-                V(x, 0.875, -0.20),
-                V(x, 0.90, -0.01),
-                V(x + 0.03, 0.91, 0.13),
-                V(x + 0.05, 0.90, 0.22),
+                V(x - yaw_dx, 0.885, -0.20 + z_off),
+                V(x, 0.91, -0.01 + z_off),
+                V(x + yaw_dx * 0.7, 0.92, 0.13 + z_off),
+                V(x + yaw_dx * 1.1, 0.90, 0.22 + z_off),
             ],
-            [0.029, 0.094, 0.075, 0.019],
+            [0.028 * scale_r, 0.090 * scale_r, 0.072 * scale_r, 0.018 * scale_r],
             6,
-            'metal',
+            col,
             cap_start=True,
             cap_end=True,
         )
-        p.prism((x, 0.86, -0.17), (x - 0.025, 0.85, -0.31), 0.026, 0.088, 3, 'accent')
-        box(p, (x + 0.05, 0.98, 0.10), (0.033, 0.025, 0.034), 'eye')
+        p.prism((x - yaw_dx, 0.87, -0.17 + z_off), (x - yaw_dx * 1.4, 0.86, -0.30 + z_off), 0.025, 0.082, 3, 'accent')
+        box(p, (x + yaw_dx * 0.8, 0.97, 0.10 + z_off), (0.030, 0.024, 0.032), 'eye')
+    # Side condiment basket & price board on the right end of the stall.
+    box(p, (0.55, 0.94, 0.04), (0.36, 0.22, 0.44), 'secondary', corner=0.03)
+    box(p, (0.55, 1.08, -0.10), (0.28, 0.18, 0.03), 'accent', ao=0.08)
 
 
 def prop_market_scale(p):

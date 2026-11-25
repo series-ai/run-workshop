@@ -1092,26 +1092,45 @@ def prop_medieval_env_mill(part):
     )
     p = part
     with part.skinned(pk.rigid(base=1.0)):
-        # The mill house stands beside the race toward -Z.
-        _block(p, 0, -2.0, 0, 1.60, 3.0, 2.0, 'skin', ao=-.04)
-        _block(p, 0, -2.0, 1.60, 2.80, 3.04, 2.04, 'skin', ao=.02)
-        _block(p, 0, -2.0, 1.56, 1.66, 3.10, 2.10, 'secondary')
-        for x in (-1.46, 0, 1.46):
-            _block(p, x, -.97, 1.66, 2.80, .12, .06, 'secondary')
-        _beam(p, (-1.40, 1.70, -.97), (-.10, 2.74, -.97), .04)
-        _block(p, .40, -3.01, 0, 1.40, .80, .06, 'primary')
-        _block(p, .40, -3.04, 1.40, 1.52, .96, .08, 'skin', ao=.06)
-        _block(p, -.75, -3.01, 1.95, 2.40, .50, .05, 'eye', ao=.12)
+        # The mill house stands beside the race toward -Z, dressed with stone plinth, timber framing & shutters.
+        _block(p, 0, -2.0, 0, 0.48, 3.08, 2.08, 'primary', ao=-.08)
+        _block(p, 0, -2.0, 0.48, 1.60, 3.0, 2.0, 'skin', ao=-.04)
+        _block(p, 0, -2.0, 1.60, 2.80, 3.06, 2.06, 'skin', ao=.02)
+        _block(p, 0, -2.0, 1.54, 1.68, 3.14, 2.14, 'secondary')
+        _block(p, 0, -2.0, 2.74, 2.84, 3.12, 2.12, 'secondary', ao=-.04)
+        # Half-timber framing on both long elevations (+Z wheel face and -Z approach face).
+        for zf in (-.97, -3.03):
+            for x in (-1.46, -0.48, 0.48, 1.46):
+                _block(p, x, zf, 0.48, 2.80, .12, .06, 'secondary')
+            _beam(p, (-1.42, 1.70, zf), (-.52, 2.72, zf), .04)
+            _beam(p, (1.42, 1.70, zf), (.52, 2.72, zf), .04)
+        # Side wall timber posts & gable framing.
+        for xf in (-1.53, 1.53):
+            for z in (-2.96, -2.0, -1.04):
+                _block(p, xf, z, 0.48, 2.80, .06, .12, 'secondary')
+            _block(p, xf, -2.0, 1.54, 1.68, .08, 2.10, 'secondary')
+        # Approach-face (-Z) timber plank door, stone lintel, and shuttered upper & lower casements.
+        _block(p, .42, -3.02, 0.04, 1.44, .82, .08, 'primary')
+        _block(p, .42, -3.05, 1.44, 1.56, .98, .10, 'secondary', ao=.04)
+        for wx, wy0, wy1 in ((-.95, 1.88, 2.48), (.95, 1.88, 2.48), (-.95, 0.78, 1.32)):
+            _block(p, wx, -3.03, wy0, wy1, .56, .06, 'eye', ao=.10)
+            _block(p, wx, -3.05, wy0 - .06, wy0, .68, .09, 'secondary', ao=.04)
+            _block(p, wx, -3.05, wy1, wy1 + .06, .66, .08, 'secondary', ao=.04)
+            _block(p, wx, -3.055, wy0, wy1, .04, .04, 'secondary')
+            _block(p, wx, -3.055, (wy0 + wy1) / 2 - .02, (wy0 + wy1) / 2 + .02, .56, .04, 'secondary')
+            for sx in (-1, 1):
+                _block(p, wx + sx * .35, -3.05, wy0, wy1, .16, .05, 'accent', ao=-.02)
         _block(p, 0, -.96, .86, 1.34, .52, .06, 'secondary')
         rise = 1.25
         for side in (-1, 1):
-            _slab(p, [(-1.70, 2.80 + .14, side * 1.24 - 2.0), (1.70, 2.80 + .14, side * 1.24 - 2.0),
-                      (1.70, 2.80 + rise + .14, -2.0), (-1.70, 2.80 + rise + .14, -2.0)], .14, 'eye')
+            _slab(p, [(-1.74, 2.80 + .14, side * 1.28 - 2.0), (1.74, 2.80 + .14, side * 1.28 - 2.0),
+                      (1.74, 2.80 + rise + .14, -2.0), (-1.74, 2.80 + rise + .14, -2.0)], .14, 'eye')
         for x in (-1.52, 1.52):
             with _turned(p, pi / 2, x, 0, -2.0):
-                _section(p, [(-1.02, 2.80), (1.02, 2.80), (0, 2.80 + rise)], -.06, .06, 'skin')
-        p.prism((-1.74, 2.80 + rise + .16, -2.0), (1.74, 2.80 + rise + .16, -2.0), .07, .07, 4, 'primary', up=Y)
-        _block(p, 1.05, -2.40, 2.90, 4.40, .40, .40, 'skin')
+                _section(p, [(-1.04, 2.80), (1.04, 2.80), (0, 2.80 + rise)], -.06, .06, 'skin')
+        p.prism((-1.78, 2.80 + rise + .16, -2.0), (1.78, 2.80 + rise + .16, -2.0), .08, .08, 4, 'primary', up=Y)
+        _block(p, 1.05, -2.40, 2.90, 4.40, .42, .42, 'primary')
+        _block(p, 1.05, -2.40, 4.38, 4.50, .50, .50, 'skin', ao=.04)
         _block(p, 0, -.88, MILL_AXLE - .20, MILL_AXLE + .20, .40, .18, 'primary')
     with part.skinned(pk.rigid(wheel=1.0)):
         with part.placed(Matrix.Translation((0, MILL_AXLE, 0)) @ Matrix.Rotation(pi / 2, 4, 'X')):

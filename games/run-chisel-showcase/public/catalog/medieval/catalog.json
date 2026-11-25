@@ -9345,22 +9345,22 @@
       "relativePath": "props/prop_medieval_env_village_poplar.glb",
       "nodeName": "prop_medieval_env_village_poplar",
       "label": "Lombardy Poplar",
-      "triangles": 335,
+      "triangles": 625,
       "bounds": {
         "min": [
-          -1.18276,
+          -1.38193,
           0,
-          -1.01511
+          -1.25667
         ],
         "max": [
-          1.18276,
-          7.75873,
-          1.01511
+          1.38193,
+          7.04797,
+          1.25667
         ],
         "size": [
-          2.36553,
-          7.75873,
-          2.03022
+          2.76386,
+          7.04797,
+          2.51333
         ]
       }
     },
@@ -12084,22 +12084,22 @@
       "relativePath": "props/prop_medieval_env_mill.glb",
       "nodeName": "prop_medieval_env_mill",
       "label": "Undershot Water Mill",
-      "triangles": 600,
+      "triangles": 1068,
       "bounds": {
         "min": [
-          -1.74,
+          -1.78,
           0,
-          -1.75
+          -1.77
         ],
         "max": [
-          1.74,
-          4.4,
-          1.75
+          1.78,
+          4.5,
+          1.77
         ],
         "size": [
-          3.48,
-          4.4,
-          3.5
+          3.56,
+          4.5,
+          3.54
         ]
       },
       "clips": [

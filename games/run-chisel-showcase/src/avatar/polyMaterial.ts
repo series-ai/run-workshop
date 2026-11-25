@@ -311,6 +311,10 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         outgoingLight += (diffuseColor.rgb * 0.75 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)};
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
+        float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);
+        float polyGlassSky = smoothstep(-0.18, 0.65, reflect(-polyView, polyNormal).y);
+        outgoingLight += polyEye * polyGlass * vec3(0.14, 0.21, 0.26)
+          * (0.12 + polyGlassSky * (0.42 + 0.58 * polyGlassEdge * polyGlassEdge));
         outgoingLight += polyBase * polyEmits * polyGlowStrength;
         #include <opaque_fragment>`,
     )
@@ -442,6 +446,10 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
         outgoingLight += (diffuseColor.rgb * 0.75 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)};
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
+        float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);
+        float polyGlassSky = smoothstep(-0.18, 0.65, reflect(-polyView, polyNormal).y);
+        outgoingLight += polyEye * polyGlass * vec3(0.14, 0.21, 0.26)
+          * (0.12 + polyGlassSky * (0.42 + 0.58 * polyGlassEdge * polyGlassEdge));
         outgoingLight += polyBase * polyEmits * polyGlowStrength;
         #include <opaque_fragment>`,
     )

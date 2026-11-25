@@ -321,9 +321,9 @@ def portal(p):
         for s in (-1, 1):
             quad(p, (x, 1.42, s * .343), (s, 0, 0), Y, .26, 1.10, 'hair', ao=-.1)
             quad(p, (x, 1.80, s * .346), (s, 0, 0), Y, .14, .05, 'eye', ao=.2)
-        # Gussets brace the cap beam.
+        # Gussets brace cleanly inside the pylon-lintel corner without protruding past the tapered pier edge.
         sx = 1 if x < 0 else -1
-        rod(p, (x + sx * .18, 1.70, 0), (x + sx * .62, 2.18, 0), .07, 'metal', 4)
+        rod(p, (x + sx * .10, 1.78, 0), (x + sx * .44, 2.22, 0), .055, 'metal', 4)
     box(p, (0, 2.36, 0), (3.91, .32, .96), 'skin', corner=.06)
     box(p, (0, 2.20, 0), (3.40, .06, .80), 'metal')
     for s in (-1, 1):

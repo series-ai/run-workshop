@@ -58,30 +58,31 @@ def flame(p, x, y, z, r=.03, h=.10):
 # ---- Floor dressing: bones, remains and loot ---------------------------------------------
 
 def fallen_remains(p):
-    # A fallen adventurer: a skeleton on its back, a rusted sword, a dented shield and a helm.
+    # A fallen adventurer: sculpted ribcage arch, skull, knuckled femurs, dented shield, helm & rubble bed.
+    from props_environment_monsters_statuary import long_bone, rib_hoops
     rng = random.Random(2121)
-    skull(p, 0, 0, -.72, 1.0, -1)
-    bone(p, (0, .05, -.60), (0, .05, .05), .035)
-    for k in range(4):
-        z = -.48+k*.10
-        bone(p, (-.17+k*.015, .06, z), (.17-k*.015, .06, z), .018)
-    block(p, 0, .06, .10, .30, .10, .14, 'accent', taper=.8, cap_start=False)
+    # Low weathered stone & dust mound grounding the remains so bones never read as floating sticks.
+    rock(p, -.06, 0, -.12, .48, .09, .54, 2122, 'secondary', 6)
+    rock(p, .22, 0, .32, .34, .07, .36, 2123, 'primary', 5)
+    skull(p, -.04, .04, -.64, 1.05, yaw=.35, pitch=-.18, detail=1)
+    # Sculpted curved ribcage hoops instead of straight flat bars.
+    rib_hoops(p, 0, .04, -.26, .18, .12, 4, .085, yaw=.08)
+    block(p, 0, .07, .12, .28, .11, .16, 'accent', taper=.82, cap_start=False)
     for s in (-1, 1):
-        bone(p, (s*.20, .05, -.50), (s*.34, .04, -.18), .025)
-        bone(p, (s*.34, .04, -.18), (s*.40, .03, .10), .022)
-        bone(p, (s*.10, .05, .14), (s*.16, .04, .55), .032)
-        bone(p, (s*.16, .04, .55), (s*.22, .04, .95), .026)
+        long_bone(p, (s*.18, .06, -.44), (s*.34, .05, -.14), .024)
+        long_bone(p, (s*.34, .05, -.14), (s*.42, .04, .12), .021)
+        long_bone(p, (s*.10, .06, .16), (s*.18, .05, .52), .029)
+        long_bone(p, (s*.18, .05, .52), (s*.26, .04, .82), .023)
     # The sword lies across the right hand.
-    block(p, .62, .025, .05, .06, .03, .90, 'metal', taper=(.5, 1.0), cap_start=False)
-    block(p, .62, .035, -.44, .28, .05, .05, 'primary', cap_start=False)
-    strut(p, (.62, .035, -.46), (.62, .035, -.66), .022, 'primary')
-    # The shield and helm lie beside the body.
-    with p.placed(Matrix.Translation(V(-.68, .05, -.20)) @ Matrix.Rotation(.18, 4, 'Z')):
+    block(p, .58, .03, .06, .065, .03, .84, 'metal', taper=(.5, 1.0), cap_start=False)
+    block(p, .58, .04, -.40, .28, .05, .05, 'primary', cap_start=False)
+    strut(p, (.58, .04, -.42), (.58, .04, -.62), .022, 'primary')
+    # The bossed shield and helm lie beside the body.
+    with p.placed(Matrix.Translation(V(-.62, .06, -.18)) @ Matrix.Rotation(.22, 4, 'Z')):
         p.lathe([(.36, -.03), (.36, .02), (.10, .07)], 8, 'primary', cap_start=True, tip_end=V(0, .09, 0),
                 band_regions=['metal', 'primary'])
-    p.lathe([(.15, 0), (.17, .10), (.12, .22)], 7, 'metal', center=(.38, 0, -.95), cap_start=True,
-            tip_end=V(.38, .26, -.95))
-    scatter_bones(p, rng, 3, .5, cx=.2, cz=.6)
+    p.lathe([(.15, 0), (.17, .10), (.12, .22)], 7, 'metal', center=(.36, 0, -.84), cap_start=True,
+            tip_end=V(.36, .26, -.84))
 
 
 def weapon_heap(p):

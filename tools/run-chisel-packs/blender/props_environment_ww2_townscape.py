@@ -80,6 +80,27 @@ def townhouse_body(p, storeys, kind='house', hole=None):
     block(p, -3, 3, 0, SLAB, -2, 2, 'secondary', -0.04)
     for x0, x1 in ((-3, -2.78), (2.78, 3)):
         block(p, x0, x1, SLAB, h, -2, zf0, 'skin', -0.02)
+        side = -1 if x0 < 0 else 1
+        ox = -3.0 if side < 0 else 3.0
+        sx0, sx1 = (ox - 0.026, ox) if side < 0 else (ox, ox + 0.026)
+        sx_gl0, sx_gl1 = (ox - 0.012, ox) if side < 0 else (ox, ox + 0.012)
+        # Belt courses & shuttered side windows so corner/end-of-terrace townhouses never show blank walls.
+        for k in range(1, storeys):
+            by = SLAB + STOREY * k
+            block(p, sx0, sx1, by - 0.06, by + 0.06, -1.96, zf0 - 0.04, 'secondary', 0.04)
+            wy = by + 0.86
+            for wz in (-0.82, 0.62):
+                block(p, sx_gl0, sx_gl1, wy, wy + 1.24, wz - 0.40, wz + 0.40, 'eye', 0.06)
+                block(p, sx0, sx1, wy - 0.07, wy, wz - 0.46, wz + 0.46, 'secondary', 0.06)
+                block(p, sx0, sx1, wy + 1.24, wy + 1.33, wz - 0.46, wz + 0.46, 'secondary', 0.04)
+                block(p, sx0, sx1, wy, wy + 1.24, wz - 0.022, wz + 0.022, 'primary', 0.08)
+                for sh_s in (-1, 1):
+                    sz0 = wz + sh_s * 0.40
+                    sz1 = sz0 + sh_s * 0.16
+                    block(p, sx0, sx1, wy, wy + 1.24, min(sz0, sz1), max(sz0, sz1), 'primary', -0.02)
+        # Weathered brick plaster-peel patch on ground-floor side wall.
+        block(p, sx_gl0, sx_gl1, SLAB + 0.90, SLAB + 1.85, -0.55, 0.45, 'accent', -0.08)
+        block(p, sx_gl0, sx_gl1, SLAB + 1.08, SLAB + 1.68, -0.35, 0.28, 'secondary', -0.04)
     block(p, -2.78, 2.78, SLAB, h, -2, -1.78, 'skin', -0.02)
     # Recessed back wall windows with sills, lintels and glazing bars so rear views read with architectural depth.
     for k in range(1, storeys):

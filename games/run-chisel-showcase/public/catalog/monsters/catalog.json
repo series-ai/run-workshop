@@ -9548,7 +9548,7 @@
       "relativePath": "props/prop_monsters_env_catacomb_flooded_floor.glb",
       "nodeName": "prop_monsters_env_catacomb_flooded_floor",
       "label": "Flooded Catacomb Floor",
-      "triangles": 488,
+      "triangles": 792,
       "bounds": {
         "min": [
           -2,
@@ -9557,12 +9557,12 @@
         ],
         "max": [
           2,
-          0.17973,
+          0.16975,
           2
         ],
         "size": [
           4,
-          0.17973,
+          0.16975,
           4
         ]
       }
@@ -11212,22 +11212,22 @@
       "relativePath": "props/prop_monsters_env_dress_fallen_remains.glb",
       "nodeName": "prop_monsters_env_dress_fallen_remains",
       "label": "Fallen Adventurer Remains",
-      "triangles": 393,
+      "triangles": 553,
       "bounds": {
         "min": [
-          -0.8854,
+          -0.83447,
           0,
-          -1.03423
+          -0.91698
         ],
         "max": [
-          0.8854,
-          0.26,
-          1.03423
+          0.83447,
+          0.34175,
+          0.91698
         ],
         "size": [
-          1.7708,
-          0.26,
-          2.06846
+          1.66894,
+          0.34175,
+          1.83396
         ]
       }
     },

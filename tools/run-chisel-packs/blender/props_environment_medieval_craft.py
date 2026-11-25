@@ -321,12 +321,24 @@ def fruit_tree(p):
 
 
 def poplar(p):
-    """A tall narrow tree of stacked lobes. It gives the skyline an upright accent."""
-    trunk(p, [(0, 0, 0), (.04, 1.4, .02)], [.22, .16], n=5, seed=5, roots=3)
-    for k, (y, r, dx) in enumerate(((1.9, .95, .05), (3.0, 1.05, -.12), (4.1, .98, .10), (5.2, .90, -.06),
-                                    (6.2, .75, .08), (7.2, .55, -.02))):
-        lobe(p, (dx, y, jit(k + 31, .12)), r, 81 + k * 2.1, n=6, squash=1.05, regions=LEAF, ao=.02 * (k % 3),
-             stretch=(1.0, .92))
+    """A tall sculpted broadleaf poplar with overlapping organic polyhedral foliage clusters."""
+    trunk(p, [(0, 0, 0), (.04, 1.35, .02), (-.02, 3.1, -.02)], [.22, .15, .09], n=5, seed=5, roots=4)
+    # Tightly overlapping asymmetric crown clusters tapering smoothly to a spire without horizontal pancake gaps.
+    clusters = (
+        (0.06, 1.95, 0.08, 1.02, 0.92),
+        (-0.42, 2.35, -0.22, 0.88, 0.95),
+        (0.40, 2.55, 0.24, 0.86, 0.98),
+        (-0.14, 3.10, 0.32, 0.98, 1.08),
+        (0.28, 3.35, -0.26, 0.90, 1.05),
+        (-0.28, 3.85, -0.10, 0.94, 1.12),
+        (0.18, 4.35, 0.14, 0.86, 1.15),
+        (-0.10, 5.00, -0.06, 0.78, 1.18),
+        (0.06, 5.75, 0.04, 0.64, 1.24),
+        (-0.02, 6.45, 0.00, 0.46, 1.32),
+    )
+    for k, (dx, y, dz, r, sq) in enumerate(clusters):
+        lobe(p, (dx, y, dz), r, 81 + k * 2.7, n=7, squash=sq, regions=LEAF, ao=.03 * ((k % 3) - 1),
+             stretch=(1.04 if k % 2 else 0.94, 0.94 if k % 2 else 1.04))
 
 
 def bloom_bush(p):

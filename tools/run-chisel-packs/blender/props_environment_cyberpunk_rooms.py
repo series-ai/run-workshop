@@ -850,15 +850,14 @@ def billboard_tower(p):
 
 @asset('puddle_set', 'Rain Puddle Set')
 def puddles(p):
-    for cx, cz, rx, rz, seed in ((-.90, -.40, .70, .45, 0), (.60, .30, .85, .50, 1),
-                                 (-.20, .70, .40, .28, 2), (1.10, -.60, .35, .25, 3)):
+    # Subtle dark damp-asphalt puddles with recessed drain grating (replaces harsh blue sticker slabs).
+    for cx, cz, rx, rz, seed in ((-.80, -.36, .52, .34, 0), (.56, .28, .62, .36, 1), (-.18, .62, .34, .24, 2)):
         outline = []
-        for i in range(7):
-            a = 2 * pi * i / 7
-            wobble = 1 + .16 * sin(3 * a + seed * 1.7)
+        for i in range(8):
+            a = 2 * pi * i / 8
+            wobble = 1 + .15 * sin(3 * a + seed * 1.7)
             outline.append(V(cx + rx * wobble * cos(a), 0, cz - rz * wobble * sin(a)))
-        p.slab(outline, .006, 'hair', normal=Y, shrink=.97)
-        quad(p, (cx - rx * .20, .0065, cz), X, -Z, rx * .70, .04, 'eye')
+        p.slab(outline, .004, 'secondary', normal=Y, shrink=.97, ao=-.22)
 
 
 @asset('market_stall', 'Produce Market Stall')

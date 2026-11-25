@@ -499,12 +499,12 @@ def roof_collapsed(p):
     for z in (-1.3, -0.6):
         rod(p, (1.1, 0.12 + 1.53 * (2 + z) / 2 + 0.06, z), (2.95, 0.12 + 1.53 * (2 + z) / 2 + 0.06, z), 0.035, 'skin',
             n=3)
-    # The ridge beam is broken. A slab of slates sags into the room.
+    # The ridge beam is broken. A slab of slates sags cleanly down onto the broken rafters inside the roofline.
     # The beam end stops 1 cm inside the slope end.
     rod(p, (-2.99, 1.66, 0.0), (0.9, 1.66, 0.0), 0.09, 'secondary', n=4)
     rod(p, (0.9, 1.66, 0.0), (1.8, 1.05, 0.25), 0.09, 'secondary', n=4)
-    p.box((0.6, 0.62, 1.35), (1.5, 0.1, 1.5), 'metal', up=V(0.25, 1, -0.55).normalized(), ao=-0.12)
-    p.box((2.35, 0.35, 1.6), (1.1, 0.08, 0.9), 'metal', up=V(-0.4, 1, -0.3).normalized(), ao=-0.06)
+    p.box((0.55, 0.54, 1.15), (1.35, 0.08, 1.25), 'metal', up=V(0.22, 1, -0.48).normalized(), ao=-0.12)
+    p.box((1.95, 0.22, 1.25), (0.95, 0.07, 0.78), 'metal', up=V(-0.25, 1, -0.25).normalized(), ao=-0.06)
     # Gable ends: one full, one broken down to a stepped edge.
     section(p, -2.98, -2.86, [(-2, 0), (2, 0), (0, 1.53)], 'skin')
     section(p, 2.86, 2.98, [(-2, 0), (2, 0), (2, 0.12), (0.4, 1.12), (-0.3, 1.32), (-2, 0.12)], 'skin')

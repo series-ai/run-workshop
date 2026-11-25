@@ -2504,20 +2504,20 @@
       "relativePath": "props/prop_ww2_env_town_flats.glb",
       "nodeName": "prop_ww2_env_town_flats",
       "label": "Shuttered Terrace House",
-      "triangles": 640,
+      "triangles": 1528,
       "bounds": {
         "min": [
-          -3,
+          -3.048,
           0,
           -2
         ],
         "max": [
-          3,
+          3.048,
           7.7,
           2
         ],
         "size": [
-          6,
+          6.096,
           7.7,
           4
         ]
@@ -2530,20 +2530,20 @@
       "relativePath": "props/prop_ww2_env_town_shop.glb",
       "nodeName": "prop_ww2_env_town_shop",
       "label": "Market Street Shop",
-      "triangles": 612,
+      "triangles": 1332,
       "bounds": {
         "min": [
-          -3,
+          -3.048,
           0,
           -2
         ],
         "max": [
-          3,
+          3.048,
           7.7,
           2
         ],
         "size": [
-          6,
+          6.096,
           7.7,
           4
         ]
@@ -2556,20 +2556,20 @@
       "relativePath": "props/prop_ww2_env_town_arcade.glb",
       "nodeName": "prop_ww2_env_town_arcade",
       "label": "Arcaded Guild House",
-      "triangles": 528,
+      "triangles": 1416,
       "bounds": {
         "min": [
-          -3,
+          -3.048,
           0,
           -2
         ],
         "max": [
-          3,
+          3.048,
           7.7,
           2
         ],
         "size": [
-          6,
+          6.096,
           7.7,
           4
         ]
@@ -2582,20 +2582,20 @@
       "relativePath": "props/prop_ww2_env_town_ruin.glb",
       "nodeName": "prop_ww2_env_town_ruin",
       "label": "Broken Party Wall House",
-      "triangles": 596,
+      "triangles": 1040,
       "bounds": {
         "min": [
-          -3,
+          -3.024,
           0,
           -2
         ],
         "max": [
-          3,
+          3.024,
           7.05,
           2
         ],
         "size": [
-          6,
+          6.048,
           7.05,
           4
         ]
@@ -2686,20 +2686,20 @@
       "relativePath": "props/prop_ww2_env_town_shell.glb",
       "nodeName": "prop_ww2_env_town_shell",
       "label": "Open Terrace Shell",
-      "triangles": 72,
+      "triangles": 960,
       "bounds": {
         "min": [
-          -3,
+          -3.048,
           0,
           -2
         ],
         "max": [
-          3,
+          3.048,
           5.4,
           2
         ],
         "size": [
-          6,
+          6.096,
           5.4,
           4
         ]
@@ -2738,20 +2738,20 @@
       "relativePath": "props/prop_ww2_env_town_flats_open.glb",
       "nodeName": "prop_ww2_env_town_flats_open",
       "label": "Shuttered Terrace House Body",
-      "triangles": 616,
+      "triangles": 1504,
       "bounds": {
         "min": [
-          -3.04,
+          -3.048,
           0,
           -2.006
         ],
         "max": [
-          3.04,
+          3.048,
           5.4,
           2.006
         ],
         "size": [
-          6.08,
+          6.096,
           5.4,
           4.012
         ]
@@ -2764,20 +2764,20 @@
       "relativePath": "props/prop_ww2_env_town_flats_brick.glb",
       "nodeName": "prop_ww2_env_town_flats_brick",
       "label": "Brick Terrace House Body",
-      "triangles": 616,
+      "triangles": 1504,
       "bounds": {
         "min": [
-          -3.04,
+          -3.048,
           0,
           -2.006
         ],
         "max": [
-          3.04,
+          3.048,
           5.4,
           2.006
         ],
         "size": [
-          6.08,
+          6.096,
           5.4,
           4.012
         ]
@@ -2790,20 +2790,20 @@
       "relativePath": "props/prop_ww2_env_town_shop_open.glb",
       "nodeName": "prop_ww2_env_town_shop_open",
       "label": "Market Street Shop Body",
-      "triangles": 628,
+      "triangles": 1348,
       "bounds": {
         "min": [
-          -3.04,
+          -3.048,
           0,
           -2.006
         ],
         "max": [
-          3.04,
+          3.048,
           5.4,
           2.006
         ],
         "size": [
-          6.08,
+          6.096,
           5.4,
           4.012
         ]
@@ -2816,20 +2816,20 @@
       "relativePath": "props/prop_ww2_env_town_shop_plaster.glb",
       "nodeName": "prop_ww2_env_town_shop_plaster",
       "label": "Limewash Corner Shop Body",
-      "triangles": 628,
+      "triangles": 1348,
       "bounds": {
         "min": [
-          -3.04,
+          -3.048,
           0,
           -2.006
         ],
         "max": [
-          3.04,
+          3.048,
           5.4,
           2.006
         ],
         "size": [
-          6.08,
+          6.096,
           5.4,
           4.012
         ]
@@ -2842,20 +2842,20 @@
       "relativePath": "props/prop_ww2_env_town_arcade_open.glb",
       "nodeName": "prop_ww2_env_town_arcade_open",
       "label": "Arcaded Guild House Body",
-      "triangles": 544,
+      "triangles": 1432,
       "bounds": {
         "min": [
-          -3.04,
+          -3.048,
           0,
           -2.006
         ],
         "max": [
-          3.04,
+          3.048,
           5.4,
           2.006
         ],
         "size": [
-          6.08,
+          6.096,
           5.4,
           4.012
         ]
@@ -2868,20 +2868,20 @@
       "relativePath": "props/prop_ww2_env_town_ruin_open.glb",
       "nodeName": "prop_ww2_env_town_ruin_open",
       "label": "Broken Party Wall House Body",
-      "triangles": 496,
+      "triangles": 940,
       "bounds": {
         "min": [
-          -3,
+          -3.024,
           0,
           -2
         ],
         "max": [
-          3,
+          3.024,
           5.9,
           2
         ],
         "size": [
-          6,
+          6.048,
           5.9,
           4
         ]
@@ -8883,12 +8883,12 @@
         ],
         "max": [
           2.99,
-          2.30356,
+          2.3162,
           2.10285
         ],
         "size": [
           5.98,
-          2.30356,
+          2.3162,
           4.20569
         ]
       }
@@ -9550,20 +9550,20 @@
       "relativePath": "props/prop_ww2_env_townhouse_three.glb",
       "nodeName": "prop_ww2_env_townhouse_three",
       "label": "Three Storey Terrace House Body",
-      "triangles": 1328,
+      "triangles": 2000,
       "bounds": {
         "min": [
-          -3,
+          -3.026,
           0,
           -2.025
         ],
         "max": [
-          3,
+          3.026,
           8.2,
           2.025
         ],
         "size": [
-          6,
+          6.052,
           8.2,
           4.05
         ]
@@ -9576,20 +9576,20 @@
       "relativePath": "props/prop_ww2_env_townhouse_three_shop.glb",
       "nodeName": "prop_ww2_env_townhouse_three_shop",
       "label": "Three Storey Shop House Body",
-      "triangles": 1248,
+      "triangles": 1920,
       "bounds": {
         "min": [
-          -3,
+          -3.026,
           0,
           -2.025
         ],
         "max": [
-          3,
+          3.026,
           8.2,
           2.025
         ],
         "size": [
-          6,
+          6.052,
           8.2,
           4.05
         ]
@@ -9602,20 +9602,20 @@
       "relativePath": "props/prop_ww2_env_townhouse_four.glb",
       "nodeName": "prop_ww2_env_townhouse_four",
       "label": "Four Storey Terrace House Body",
-      "triangles": 1748,
+      "triangles": 2732,
       "bounds": {
         "min": [
-          -3,
+          -3.026,
           0,
           -2.025
         ],
         "max": [
-          3,
+          3.026,
           10.9,
           2.025
         ],
         "size": [
-          6,
+          6.052,
           10.9,
           4.05
         ]
@@ -9628,20 +9628,20 @@
       "relativePath": "props/prop_ww2_env_townhouse_four_shelled.glb",
       "nodeName": "prop_ww2_env_townhouse_four_shelled",
       "label": "Shell Holed Four Storey House Body",
-      "triangles": 2138,
+      "triangles": 3122,
       "bounds": {
         "min": [
-          -3,
+          -3.026,
           0,
           -2.07143
         ],
         "max": [
-          3,
+          3.026,
           10.9,
           2.07143
         ],
         "size": [
-          6,
+          6.052,
           10.9,
           4.14287
         ]
@@ -9654,20 +9654,20 @@
       "relativePath": "props/prop_ww2_env_townhouse_three_shelled.glb",
       "nodeName": "prop_ww2_env_townhouse_three_shelled",
       "label": "Shell Holed Three Storey Shop Body",
-      "triangles": 1626,
+      "triangles": 2298,
       "bounds": {
         "min": [
-          -3,
+          -3.026,
           0,
           -2.07143
         ],
         "max": [
-          3,
+          3.026,
           8.2,
           2.07143
         ],
         "size": [
-          6,
+          6.052,
           8.2,
           4.14287
         ]
@@ -17960,9 +17960,9 @@
           {
             "id": "prop_goods_trailer",
             "position": [
-              -34,
+              -34.6,
               0.24,
-              -4.5
+              -6.2
             ],
             "rotationY": 1.5707963267948966
           },

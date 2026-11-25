@@ -160,16 +160,16 @@ def overpass(p):
 @asset('road_ramp', 'Vehicle Ramp to Upper Deck')
 def ramp(p):
     top, half = DECK, 6.0
-    # The solid wedge climbs from Z = +6 to the deck at Z = -6.
-    rings = [[V(x, 0, half), V(x, 0, -half), V(x, top, -half)] for x in (-3.70, 3.70)]
+    # The solid wedge climbs cleanly from the lower road deck surface (y = -0.12) at Z = +6 to the upper deck at Z = -6.
+    rings = [[V(x, -.12, half), V(x, -.12, -half), V(x, top, -half)] for x in (-3.70, 3.70)]
     p.loft(rings, 'secondary', cap_start=True, cap_end=True)
-    slope = V(0, top, -2 * half).normalized()
+    slope = V(0, top + .12, -2 * half).normalized()
     normal = slope.cross(X)
     if normal.y < 0:
         normal = -normal
 
     def on_ramp(x, t, lift=.006):
-        return V(x, top * t, half - 2 * half * t) + normal * lift
+        return V(x, -.12 + (top + .12) * t, half - 2 * half * t) + normal * lift
 
     # Parapet walls follow the slope. Their lit rails mark the edges.
     for side in (-1, 1):
@@ -197,11 +197,11 @@ def ramp(p):
         a, b = on_ramp(x, 0), on_ramp(x, 1)
         w = X * .04
         p.face([p.vert(a - w), p.vert(a + w), p.vert(b + w), p.vert(b - w)], 'accent', ao=.1, toward=normal)
-    # Expansion joints cross the deck. Recessed panels sit between the pier ribs on the outside.
-    for t in (.17, .34, .51, .68, .85):
-        a, b = on_ramp(-3.70, t, .007), on_ramp(3.70, t, .007)
-        d = slope * .06
-        p.face([p.vert(a - d), p.vert(b - d), p.vert(b + d), p.vert(a + d)], 'metal', ao=-.05, toward=normal)
+    # Subtle expansion joints cross the deck without creating harsh black horizontal slashes.
+    for t in (.22, .50, .78):
+        a, b = on_ramp(-3.70, t, .005), on_ramp(3.70, t, .005)
+        d = slope * .026
+        p.face([p.vert(a - d), p.vert(b - d), p.vert(b + d), p.vert(a + d)], 'secondary', ao=.06, toward=normal)
     for side in (-1, 1):
         for z0, z1 in ((-5.6, -3.8), (-3.2, -.3), (.3, 3.2)):
             t0, t1 = (half - z0) / (2 * half), (half - z1) / (2 * half)
@@ -719,17 +719,11 @@ def light_pool(p, rx, rz):
     The streaks are long in Z, so the light reads as a directional bounce from the sign above the
     -Z edge, not as a round spot. The value steps up a little toward the core (hair, accent, skin).
     """
-    streaks = ((-.62, .30, 1.00, 'hair'), (-.22, .22, .92, 'accent'), (.14, .26, 1.00, 'hair'),
-               (.48, .18, .80, 'accent'), (-.40, .10, .70, 'skin'), (.02, .12, .78, 'skin'), (.30, .08, .60, 'skin'))
-    for k, (u, w, length, role) in enumerate(streaks):
-        x0 = rx * u
-        top = -rz + 2 * rz * length
-        y = .002 + .002 * (k % 3)
-        pts = [(x0 - rx * w / 2, y, -rz), (x0 + rx * w / 2, y, -rz), (x0 + rx * w * .18, y, top),
-               (x0 - rx * w * .18, y, top)]
-        flat(p, pts, role)
-    # A thin lit edge under the sign line.
-    flat(p, [(-rx * .80, .008, -rz), (rx * .70, .008, -rz), (rx * .66, .008, -rz + .10), (-rx * .76, .008, -rz + .10)], 'skin')
+    # Subtle dark wet-asphalt sheen pad + low kerb drain grate; soft radial StageHalos provide the neon reflection.
+    box(p, (0, .004, -rz * .72), (min(rx * 1.1, 1.35), .008, .22), 'metal', ao=-.18)
+    for k in range(5):
+        gx = (-0.42 + k * 0.21) * min(rx, 1.2)
+        box(p, (gx, .009, -rz * .72), (.04, .006, .16), 'secondary', ao=-.24)
 
 
 @asset('glow_pool_magenta', 'Magenta Neon Light Pool')
@@ -757,11 +751,13 @@ def edge_strip(p):
 
 @asset('puddle_neon', 'Neon-Lit Wet Puddles')
 def puddle_neon(p):
-    for cx, cz, rx, rz, seed in ((-.90, -.30, .80, .50, 0), (.70, .35, .90, .55, 1), (.05, -.55, .40, .26, 2)):
-        flat(p, ellipse(cx, cz, rx, rz, .002, 11, seed=seed * 1.7, wobble=.22), 'hair')
-        # One soft reflection of a nearby sign lies in each puddle.
-        flat(p, ellipse(cx - rx * .15, cz + rz * .05, rx * .38, rz * .22, .004, 7, seed=seed, wobble=.25),
-             ('accent', 'skin', 'accent')[seed])
+    # Low-profile recessed dark storm drain + damp dark-asphalt patches (avoids bright blue/cyan sticker triangles).
+    box(p, (0, .005, 0), (0.86, .010, 0.44), 'secondary', ao=-.22)
+    for k in range(6):
+        gx = -0.32 + k * 0.128
+        box(p, (gx, .011, 0), (0.045, .008, 0.34), 'metal', ao=-.16)
+    for cx, cz, rx, rz, seed in ((-.75, -.28, .48, .32, 0), (.68, .30, .54, .34, 1)):
+        flat(p, ellipse(cx, cz, rx, rz, .002, 10, seed=seed * 1.7, wobble=.22), 'secondary', ao=-.20)
 
 
 # ---- Planting ------------------------------------------------------------------------------

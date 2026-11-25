@@ -245,12 +245,12 @@ def _parade_shop(p, x0, x1, z1, h, body, trim, awning_style, sign_kind):
         p.loft(rings, 'secondary', cap_start=True, cap_end=True, ao=0.02)
         _box(p, x0 + 0.16, x1 - 0.16, 2.30, 2.46, f + out - 0.02, f + out + 0.03, trim, ao=0.08)
     else:
-        # Flat metal marquee canopy with tension rods & fascia trim.
-        out = 0.76
-        _box(p, x0 + 0.16, x1 - 0.16, 2.54, 2.72, f, f + out, 'secondary', ao=0.02)
-        _box(p, x0 + 0.14, x1 - 0.14, 2.68, 2.76, f, f + out + 0.03, trim, ao=0.10)
-        for rx in (x0 + 0.36, x1 - 0.36):
-            p.prism((rx, 3.16, f), (rx, 2.72, f + out * 0.78), 0.022, 0.022, 4, 'metal', up=X)
+        # Sleek shallow metal marquee canopy aligned with neighboring striped awnings (no bulky overhang clash).
+        out = 0.44
+        _box(p, x0 + 0.22, x1 - 0.22, 2.66, 2.78, f, f + out, 'secondary', ao=0.02)
+        _box(p, x0 + 0.20, x1 - 0.20, 2.75, 2.81, f, f + out + 0.02, trim, ao=0.10)
+        for rx in (x0 + 0.40, x1 - 0.40):
+            p.prism((rx, 3.12, f), (rx, 2.78, f + out * 0.78), 0.020, 0.020, 4, 'metal', up=X)
 
     # Fascia signboard with raised 3D lettering bars + projecting blade sign.
     _box(p, x0 + 0.24, x1 - 0.24, 2.94, 3.44, f, f + 0.08, 'secondary', ao=-0.04)

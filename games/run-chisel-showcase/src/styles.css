@@ -893,7 +893,7 @@ input[type='range'] {
 
 .context-stage-layout select,
 .stage-route-controls select {
-  max-width: min(220px, 60vw);
+  max-width: min(310px, 68vw);
   min-height: 32px;
   border: 1px solid #ffffff35;
   border-radius: 7px;
@@ -901,6 +901,9 @@ input[type='range'] {
   background: var(--panel);
   color: var(--text);
   font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .stage-route-controls {
