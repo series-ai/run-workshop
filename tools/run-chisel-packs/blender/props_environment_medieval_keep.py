@@ -924,7 +924,7 @@ KEEP_H = 5.40
 
 
 def _keep_face(p, x0, x1, holes=(), trim=False):
-    """One straight outer wall along -Z between x0 and x1."""
+    """One straight outer wall along -Z between x0 and x1 with carved machicolations and coped merlons."""
     z = -2 + THICK / 2
     wall_end = x1 - THICK if trim else x1
     top_end = x1 - .40 if trim else x1
@@ -942,11 +942,28 @@ def _keep_face(p, x0, x1, holes=(), trim=False):
     # Oak wainscot lines the hall below the string course.
     _band(p, x0, wall_end, [(a, b) for a, b, lo, hi in holes if lo < 1.2], z + THICK / 2 + .02, 0, 1.18, .04,
           'secondary', ao=-.04, cap_start=False)
-    _block(p, (x0 + top_end) / 2, -1.80, KEEP_H, KEEP_H + .45, top_end - x0, .40, 'skin')
+    # Carved stone machicolations: stepped triple-tier corbels supporting a projected parapet lip.
+    mach_n = max(4, round((top_end - x0) / .64))
+    mach_step = (top_end - x0) / mach_n
+    for k in range(mach_n):
+        cx = x0 + (k + .5) * mach_step
+        _block(p, cx, -2.06, KEEP_H - .54, KEEP_H - .38, .18, .14, 'primary', ao=-.04, cap_start=False)
+        _block(p, cx, -2.10, KEEP_H - .38, KEEP_H - .22, .20, .20, 'skin', ao=.02, cap_start=False)
+        _block(p, cx, -2.13, KEEP_H - .22, KEEP_H - .04, .22, .26, 'hair', ao=.06, cap_start=False)
+        if k < mach_n - 1:
+            mx = cx + mach_step / 2
+            _block(p, mx, -2.12, KEEP_H - .18, KEEP_H - .06, mach_step * .48, .10, 'eye', ao=-.12)
+    # Slightly projecting machicolated parapet breastwork & coped merlons with cross-slits.
+    _block(p, (x0 + top_end) / 2, -1.90, KEEP_H, KEEP_H + .45, top_end - x0, .54, 'skin')
+    _block(p, (x0 + top_end) / 2, -1.90, KEEP_H + .43, KEEP_H + .50, top_end - x0, .58, 'hair', ao=.05)
     n = max(2, round((top_end - x0) / .9))
     step = (top_end - x0) / n
     for k in range(n):
-        _block(p, x0 + (k + .5) * step, -1.80, KEEP_H + .45, KEEP_H + .95, step * .56, .40, 'skin', ao=.05)
+        mx = x0 + (k + .5) * step
+        mw = step * .58
+        _block(p, mx, -1.90, KEEP_H + .45, KEEP_H + .90, mw, .44, 'skin', ao=.04)
+        _block(p, mx, -1.90, KEEP_H + .90, KEEP_H + .98, mw + .06, .50, 'hair', bevel=.012, ao=.08)
+        _block(p, mx, -2.125, KEEP_H + .54, KEEP_H + .84, .06, .03, 'eye', ao=.14)
 
 
 def _hall_sconce(p, x, y, face):
@@ -958,89 +975,196 @@ def _hall_sconce(p, x, y, face):
 
 
 def _slit(p, x, low, high, face=-2.0):
-    _block(p, x, face + .02, low, high, .12, .06, 'eye', ao=.14)
-    _block(p, x, face + .01, low - .06, low, .34, .08, 'hair')
+    """A dressed stone crosslet arrow loop with splayed sill and hood lintel."""
+    mid = (low + high) / 2 + .06
+    _block(p, x, face + .01, low - .08, high + .08, .36, .08, 'primary', ao=.02)
+    _block(p, x, face - .015, low, high, .09, .05, 'eye', ao=.16)
+    _block(p, x, face - .015, mid - .04, mid + .04, .26, .05, 'eye', ao=.16)
+    _block(p, x, face - .03, low - .08, low, .42, .10, 'hair', ao=.06)
+    _block(p, x, face - .03, high, high + .08, .42, .10, 'hair', ao=.06)
+
+
+def _gothic_light(p, cx, low, spring, half, face, frame='hair'):
+    """A Gothic pointed window with carved stone tracery, mullion, transom, trefoil cusp and hood mould."""
+    peak = spring + half * 1.45
+    def outline(r, base, apex):
+        return [(cx - r, base), (cx + r, base), (cx + r, spring),
+                (cx + r * .68, spring + (apex - spring) * .58), (cx, apex),
+                (cx - r * .68, spring + (apex - spring) * .58), (cx - r, spring)]
+    # Molded stone surround and proud drip hood mould.
+    _section(p, outline(half + .12, low - .08, peak + .14), face - .06, face + .02, frame, ao=.04)
+    _section(p, outline(half + .05, low - .02, peak + .06), face - .085, face - .04, 'primary', ao=.06)
+    # Recessed leaded dark glass sitting proud of the surround backing, behind the stone tracery.
+    _section(p, outline(half - .01, low, peak - .02), face - .10, face - .075, 'eye', ao=.14)
+    # Stone central mullion, transom bar, pointed tracery Y-ribs and oculus ring in the head.
+    _block(p, cx, face - .105, low, spring + half * .55, .048, .045, frame, cap_start=False)
+    transom_y = low + (spring - low) * .55
+    _block(p, cx, face - .105, transom_y - .022, transom_y + .022, half * 2, .045, frame)
+    for side in (-1, 1):
+        _beam(p, (cx, spring + half * .35, face - .105), (cx + side * half * .68, spring + half * .82, face - .105), .024, frame)
+        _beam(p, (cx + side * half * .42, low, face - .102), (cx + side * half * .42, spring, face - .102), .014, 'secondary')
+    # Trefoil tracery quatrefoil ring at the Gothic arch head.
+    oc_y = spring + half * .72
+    p.prism((cx, oc_y, face - .085), (cx, oc_y, face - .118), half * .34, half * .34, 6, frame, up=Y)
+    p.prism((cx, oc_y, face - .116), (cx, oc_y, face - .122), half * .20, half * .20, 6, 'eye', up=Y, ao=.16)
+    # Molded projecting window sill.
+    _block(p, cx, face - .09, low - .10, low - .01, (half + .18) * 2, .16, 'primary', bevel=.012, ao=.06)
 
 
 def _keep(p, kind):
     if kind == 'corner':
         _keep_face(p, -2, 2)
         _slit(p, .70, 1.20, 2.10)
-        _arched_light(p, -.40, 3.40, 4.30, .26, -2.0)
+        _gothic_light(p, -.40, 3.30, 4.18, .28, -2.0)
         with _turned(p, pi / 2):
             _keep_face(p, -2, 2, trim=True)
             _slit(p, -.30, 1.20, 2.10)
-            _arched_light(p, .70, 3.40, 4.30, .26, -2.0)
-        # Long and short quoins bond the outer corner.
+            _gothic_light(p, .70, 3.30, 4.18, .28, -2.0)
+        # Long and short chamfered quoins bond the outer corner.
         for k in range(7):
             low = .74 + k * .62
             long_x = k % 2 == 0
             sx, sz = (.66, .40) if long_x else (.40, .66)
-            _block(p, -2.0 + sx / 2 - .03, -2.0 + sz / 2 - .03, low, low + .56, sx, sz, 'primary', ao=.03 * (k % 2))
-        # A corbelled bartizan rises from the outer corner.
+            _block(p, -2.0 + sx / 2 - .03, -2.0 + sz / 2 - .03, low, low + .56, sx, sz, 'primary', bevel=.015, ao=.03 * (k % 2))
+        # A richly corbelled bartizan rises from the outer corner with stepped corbel rings,
+        # machicolated cornice, crosslet loops and lapped matte slate cone.
         c = -1.80
-        p.lathe([(.18, 3.80), (.78, 4.60), (.78, 6.80), (.86, 6.92)], 8, 'skin',
-                center=(c, 0, c), cap_start=True, cap_end=True, ao=.04)
-        p.lathe([(.90, 6.92), (.42, 7.70)], 8, 'eye', center=(c, 0, c), cap_start=True, tip_end=V(c, 8.40, c))
-        p.prism((c, 8.30, c), (c, 8.80, c), .03, .03, 4, 'metal', up=Z)
-        _block(p, c, c - .78, 5.60, 6.20, .12, .06, 'eye', ao=.14)
-        _block(p, c - .78, c, 5.60, 6.20, .06, .12, 'eye', ao=.14)
+        p.lathe([(.18, 3.72), (.36, 3.96), (.56, 4.24), (.76, 4.56), (.80, 4.64), (.76, 4.72),
+                 (.76, 6.56), (.84, 6.68), (.86, 6.92)], 8, 'skin',
+                center=(c, 0, c), cap_start=True, cap_end=True,
+                band_regions=['hair', 'primary', 'skin', 'hair', 'primary', 'skin', 'hair', 'primary'],
+                band_ao=[-.08, -.04, 0, .04, .02, 0, .06, .08])
+        # Machicolation brackets around the bartizan crown.
+        for k in range(8):
+            a = k * pi / 4 + pi / 8
+            bx, bz = c + .79 * cos(a), c + .79 * sin(a)
+            _block(p, bx, bz, 6.50, 6.72, .12, .12, 'primary', ao=.04)
+        # Lapped matte slate cone (`hair` region, strictly non-glossy) with 5 stepped shingle rings.
+        p.lathe([(.90, 6.92), (.74, 7.26), (.56, 7.62), (.38, 7.96), (.18, 8.26)], 8, 'hair',
+                center=(c, 0, c), cap_start=True, tip_end=V(c, 8.46, c),
+                band_regions=['hair', 'primary', 'hair', 'primary', 'hair'],
+                band_ao=[-.04, .04, -.02, .05, .08])
+        for y_ring, r_ring in ((7.26, .76), (7.62, .58), (7.96, .40)):
+            p.lathe([(r_ring + .02, y_ring - .03), (r_ring, y_ring + .04)], 8, 'primary', center=(c, 0, c), ao=.04)
+        p.prism((c, 8.34, c), (c, 8.80, c), .032, .024, 4, 'metal', up=Z)
+        p.lathe([(.07, 8.52)], 5, 'metal', center=(c, 0, c), tip_start=V(c, 8.44, c), tip_end=V(c, 8.60, c))
+        _section(p, [(c + .02, 8.78), (c + .52, 8.70), (c + .38, 8.62), (c + .50, 8.54), (c + .02, 8.52)],
+                 c - .015, c + .015, 'accent')
+        # Cross-shaped arrow loops on the bartizan outer faces.
+        for dx, dz, wx, wz in ((0, -.76, .10, .05), (-.76, 0, .05, .10), (-.54, -.54, .08, .08)):
+            _block(p, c + dx, c + dz, 5.45, 6.18, wx, wz, 'eye', ao=.14)
+            _block(p, c + dx, c + dz, 5.76, 5.84, max(wx, .24) if wz < wx else wx, max(wz, .24) if wx < wz else wz, 'eye', ao=.14)
     elif kind == 'portal':
         _keep_face(p, -2, 2, [(-.82, .82, 0, 3.10)])
-        _arch_ring(p, 0, 1.94, .82, .22, -2.18, -1.30, 'primary', top=3.10)
+        # Multi-order moulded arch ring with proud hood mould and carved keystone.
+        _arch_ring(p, 0, 1.94, .82, .22, -2.18, -1.30, 'primary', segments=8, top=3.10)
+        _arch_ring(p, 0, 1.94, 1.04, .10, -2.24, -2.02, 'hair', segments=8)
+        _block(p, 0, -2.20, 2.94, 3.24, .26, .18, 'skin', bevel=.015, ao=.08)
         for x in (-.94, .94):
             _block(p, x, -1.70, 0, 1.94, .24, .82, 'primary')
-        # A projecting porch carries the arms of the keep.
+            _block(p, x, -1.72, 1.84, 1.98, .32, .88, 'hair', ao=.06)
+        # Recessed raised iron portcullis grille inside the portal arch head (clear above y = 2.25).
+        zp = -1.96
+        for x in (-.64, -.32, 0.0, .32, .64):
+            crown = 1.94 + max(0.0, (.82 ** 2 - x ** 2)) ** .5 - .04
+            if crown > 2.38:
+                p.prism((x, 2.36, zp), (x, crown, zp), .024, .024, 4, 'metal', up=Z)
+                p.prism((x, 2.24, zp), (x, 2.36, zp), .004, .026, 4, 'metal', up=Z)
+        _block(p, 0, zp, 2.44, 2.50, 1.24, .05, 'metal')
+        # A projecting crenellated porch carries the sculpted arms of the keep.
         for x in (-1.30, 1.30):
             _block(p, x, -2.25, 0, 3.40, .44, .50, 'skin', taper=(1, .7))
-        _block(p, 0, -2.25, 3.40, 3.62, 3.04, .56, 'hair')
-        _section(p, [(-.36, 3.70), (.36, 3.70), (.36, 4.40), (0, 4.62), (-.36, 4.40)], -2.10, -2.0, 'accent')
-        _section(p, [(-.20, 3.90), (.20, 3.90), (.20, 4.30), (0, 4.42), (-.20, 4.30)], -2.13, -2.10, 'metal')
+            _block(p, x, -2.26, 0, .52, .50, .54, 'hair', ao=-.08)
+            for row_y in (1.05, 1.85, 2.65):
+                _block(p, x, -2.25, row_y, row_y + .09, .46, .48, 'primary', ao=.04)
+        _block(p, 0, -2.25, 3.40, 3.62, 3.04, .54, 'hair', bevel=.015, ao=.06)
+        for mx in (-1.20, -.40, .40, 1.20):
+            _block(p, mx, -2.44, 3.62, 3.84, .36, .16, 'skin', ao=.05)
+        # Sculpted heraldic coat-of-arms shield over the portal.
+        _section(p, [(-.42, 3.66), (.42, 3.66), (.42, 4.44), (0, 4.68), (-.42, 4.44)], -2.11, -2.0, 'hair', ao=.04)
+        _section(p, [(-.36, 3.70), (.36, 3.70), (.36, 4.40), (0, 4.62), (-.36, 4.40)], -2.14, -2.08, 'accent')
+        _section(p, [(-.20, 3.90), (.20, 3.90), (.20, 4.30), (0, 4.42), (-.20, 4.30)], -2.17, -2.13, 'metal')
         for sign in (-1, 1):
             _leaf(p, sign * .80, sign, .80, 1.92, 1.30, region='secondary', z=-1.30)
-        for x in (-1.10, 1.10):
-            _arched_light(p, x, 4.0, 4.70, .22, -2.0)
+            # Iron strap hinges on the open oak portal leaves.
+            with _turned(p, sign * 1.30, sign * .80, 0, -1.30):
+                for hy in (.45, 1.48):
+                    _block(p, -sign * .36, -.045, hy, hy + .07, .68, .025, 'metal')
+        for x in (-1.12, 1.12):
+            _gothic_light(p, x, 3.95, 4.56, .22, -2.0)
+        # Raised ashlar relief plates on the portal spandrels and upper wall.
+        for row, (lo, hi) in enumerate(((3.66, 4.18), (4.22, 4.74))):
+            for bx in (-1.70, 1.70):
+                p.plate(V(bx, (lo + hi) / 2, -2.005), -Z, Y, .52, hi - lo - .04, .03,
+                        'primary' if row % 2 else 'skin', shrink=.86, back=False, ao=.05 if row else -.04)
     elif kind == 'wall':
         _keep_face(p, -2, 2)
         # The keep stair climbs along the hall face, so the cressets stand on the hall floor above.
         for x in (-1.0, 1.0):
             _slit(p, x, 1.10, 2.0)
             _hall_sconce(p, x, 4.30, -2 + THICK)
-        for x in (-.60, .60):
-            _arched_light(p, x, 3.30, 4.40, .26, -2.0)
-        # A corbelled latrine turret and a pair of buttresses.
-        _block(p, 0, -2.30, 4.05, 4.95, .80, .60, 'skin')
-        for x in (-.28, .28):
-            _block(p, x, -2.25, 3.70, 4.05, .14, .50, 'skin', taper=(1, 1.5))
-        _wedge(p, [(-.46, 4.95, -2.62), (.46, 4.95, -2.62), (.46, 5.22, -2.0), (-.46, 5.22, -2.0)], 'eye',
+        for x in (-.72, .72):
+            _gothic_light(p, x, 3.24, 4.18, .26, -2.0)
+        # A richly corbelled garderobe/latrine turret with lapped matte slate hood and stepped buttresses.
+        _block(p, 0, -2.28, 4.05, 4.95, .82, .56, 'skin')
+        _block(p, 0, -2.57, 4.35, 4.72, .10, .04, 'eye', ao=.14)
+        _block(p, 0, -2.28, 4.02, 4.10, .88, .60, 'hair', ao=.04)
+        for x in (-.32, 0.0, .32):
+            _block(p, x, -2.14, 3.56, 3.74, .14, .26, 'primary', ao=-.04)
+            _block(p, x, -2.22, 3.74, 3.92, .15, .40, 'skin', ao=.02)
+            _block(p, x, -2.28, 3.92, 4.06, .16, .52, 'hair', ao=.06)
+        _wedge(p, [(-.46, 4.95, -2.60), (.46, 4.95, -2.60), (.46, 5.24, -2.0), (-.46, 5.24, -2.0)], 'hair',
                bottom=4.95)
+        for k in range(3):
+            f = (k + .5) / 3
+            y_c = 4.97 + .27 * f
+            z_c = -2.60 + .60 * f
+            _block(p, 0, z_c, y_c, y_c + .035, .94, .16, 'primary' if k % 2 else 'hair', ao=.04)
         for x in (-1.75, 1.75):
             _block(p, x, -2.20, 0, 2.60, .44, .44, 'skin', taper=(1, .35))
+            _block(p, x, -2.24, 0, .62, .50, .52, 'hair', ao=-.08)
+            _block(p, x, -2.18, 1.56, 1.66, .48, .44, 'primary', ao=.06)
     elif kind == 'roof':
-        # A 12 x 8 hip between the parapets, with two gabled louvres.
+        # A 12 x 8 matte-slate hip roof between the parapets with dense lapped courses, sculpted dormer
+        # louvres, ridge crests, finial weathervane and carved tie-beam trusses inside the hall.
+        from props_environment_medieval_roofs import hip_tiles, ridge_roll, tiled
         rise, t = 2.70, .16
         e = [V(-5.40, t, -3.40), V(5.40, t, -3.40), V(5.40, t, 3.40), V(-5.40, t, 3.40)]
         r = [V(-2.0, rise + t, 0), V(2.0, rise + t, 0)]
         for outline in ([e[0], e[1], r[1], r[0]], [e[2], e[3], r[0], r[1]], [e[3], e[0], r[0]], [e[1], e[2], r[1]]):
-            _slab(p, outline, t, 'eye', ao=-.02)
+            _slab(p, outline, t, 'hair', ao=-.04)
             # A lime-plastered ceiling lines the underside of each slope above the trusses.
             p.face([p.vert(v - V(0, t + .012, 0)) for v in outline], 'skin', ao=.10, toward=V(0, -1, 0))
-        _courses(p, e[0], e[1], r[0], r[1], count=3)
-        _courses(p, e[3], e[2], r[0], r[1], count=3)
-        p.prism((-2.02, rise + t + .02, 0), (2.02, rise + t + .02, 0), .10, .10, 4, 'primary', up=Y)
-        # Three tie-beam trusses span the hall below the boards.
+        tiled(p, e[0], e[1], r[0], r[1], 8, width=.72, seed=41, region='hair', alt='primary')
+        tiled(p, e[2], e[3], r[1], r[0], 8, width=.72, seed=42, region='hair', alt='primary')
+        tiled(p, e[3], e[0], r[0], r[0], 7, width=.72, seed=43, region='hair', alt='primary')
+        tiled(p, e[1], e[2], r[1], r[1], 7, width=.72, seed=44, region='hair', alt='primary')
+        ridge_roll(p, (-2.02, rise + t + .03, 0), (2.02, rise + t + .03, 0), r=.10)
+        for corner, top in zip(e, (r[0], r[1], r[1], r[0])):
+            hip_tiles(p, corner, top, count=7, region='primary')
+        for x in (-2.02, 2.02):
+            p.lathe([(.07, rise + t + .04), (.10, rise + t + .18), (.02, rise + t + .56)], 6, 'metal',
+                    center=(x, 0, 0), cap_start=True, cap_end=True, ao=.08)
+        # Three carved tie-beam trusses with knee braces and purlins span the hall below (minY = 0).
         for x in (-3.0, 0, 3.0):
-            _block(p, x, 0, 0, .26, .22, 6.80, 'secondary')
-            _block(p, x, 0, .26, min(rise, rise * (1 - (abs(x) - 2.0) / 3.4)) - .30, .18, .18, 'secondary')
+            _block(p, x, 0, 0, .26, .24, 6.80, 'secondary')
+            _block(p, x, 0, .26, min(rise, rise * (1 - (abs(x) - 2.0) / 3.4)) - .30, .20, .20, 'secondary')
             for side in (-1, 1):
-                _beam(p, (x, .30, side * 2.6), (x, 1.30, side * .10), .05, 'secondary')
-        for x in (-1.0, 1.0):
-            _block(p, x, -.95, 1.60, 2.50, .62, .50, 'secondary')
-            _block(p, x, -1.21, 2.05, 2.40, .40, .04, 'eye', ao=.14)
-            _wedge(p, [(x - .42, 2.50, -1.30), (x + .42, 2.50, -1.30), (x + .42, 2.70, -.60), (x - .42, 2.70, -.60)],
-                   'eye', bottom=2.50)
-        p.prism((0, rise + t, 0), (0, rise + 1.40, 0), .04, .04, 4, 'metal', up=Z)
-        _section(p, [(0, rise + .80), (.62, rise + .95), (.55, rise + 1.15), (0, rise + 1.30)], -.02, .02, 'accent')
+                _beam(p, (x, .30, side * 2.6), (x, 1.38, side * .10), .055, 'secondary')
+                _beam(p, (x, .24, side * 2.15), (x, .96, side * 1.45), .048, 'primary')
+        for side in (-1, 1):
+            _block(p, 0, side * 1.65, 1.26, 1.40, 7.60, .14, 'secondary')
+        # Two sculpted gabled roof louvres with mullions and matte tiled hoods.
+        for x in (-1.15, 1.15):
+            _block(p, x, -.95, 1.56, 2.52, .68, .56, 'secondary')
+            _block(p, x, -1.24, 1.96, 2.42, .44, .04, 'eye', ao=.14)
+            _block(p, x, -1.26, 1.96, 2.42, .04, .03, 'primary')
+            _block(p, x, -1.26, 2.18, 2.22, .44, .03, 'primary')
+            _section(p, [(x - .42, 2.50), (x + .42, 2.50), (x, 2.86)], -1.32, -.60, 'hair', ao=.04)
+            p.prism((x, 2.88, -1.34), (x, 2.88, -.60), .045, .045, 4, 'primary', up=Y)
+        p.prism((0, rise + t, 0), (0, rise + 1.42, 0), .045, .035, 5, 'metal', up=Z)
+        _section(p, [(0, rise + .80), (.68, rise + .95), (.56, rise + 1.08), (.64, rise + 1.18), (0, rise + 1.32)],
+                 -.02, .02, 'accent')
 
 
 ENVIRONMENT_PROPS = (

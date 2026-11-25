@@ -252,32 +252,74 @@ def _lily_reeds(p):
 # ---- street dressing ---------------------------------------------------------------------
 
 def _stall(p):
-    """A trestle market stall under a striped pitched canopy. Its counter faces -Z."""
+    """A hero trestle market stall with mortised timber framing, scalloped awning, lantern and overflowing wares."""
+    # Corner posts with chamfered feet, top rails and angled timber knee braces.
     for x in (-1.10, 1.10):
         for z in (-.55, .55):
             top = 2.30 if z < 0 else 2.55
-            _block(p, x, z, 0, top, .10, .10, 'secondary', cap_start=False)
-    _block(p, 0, -.18, .78, .86, 2.30, .90, 'primary', ao=.04)
-    _block(p, 0, -.18, .15, .78, 2.20, .80, 'secondary', cap_start=False, ao=-.08)
-    _quad(p, [(-1.15, .30, -.64), (1.15, .30, -.64), (1.15, .80, -.64), (-1.15, .80, -.64)], 'accent', -Z, ao=-.04)
-    # The canopy: alternating stripes on one long slope, with a pointed valance.
-    for k in range(6):
-        x0, x1 = -1.32 + k * .44, -1.32 + (k + 1) * .44
+            _block(p, x, z, 0, top, .11, .11, 'secondary', cap_start=False)
+            _block(p, x, z, 0, .14, .15, .15, 'primary', cap_start=False, ao=-.06)
+        # Side roof rafters and knee braces.
+        p.prism((x, 2.28, -.78), (x, 2.66, .68), .05, .05, 4, 'secondary', up=Y)
+        for sx_in in (-1 if x > 0 else 1,):
+            p.prism((x, 1.82, -.55), (x + sx_in * .42, 2.26, -.55), .036, .036, 4, 'secondary', up=Z)
+        p.prism((x, 1.86, -.55), (x, 2.34, -.10), .036, .036, 4, 'secondary', up=X)
+    # Front/rear purlins and intermediate canopy rafters.
+    _block(p, 0, -.55, 2.22, 2.32, 2.32, .09, 'secondary')
+    _block(p, 0, .55, 2.46, 2.56, 2.32, .09, 'secondary')
+    for rx in (-.55, 0.0, .55):
+        p.prism((rx, 2.30, -.76), (rx, 2.66, .68), .038, .038, 4, 'primary', up=Y)
+    # Planked counter, lower display shelf and battened front apron with draped cloth skirt.
+    _block(p, 0, -.18, .78, .86, 2.34, .92, 'primary', bevel=.012, ao=.04)
+    _block(p, 0, -.18, .16, .22, 2.22, .80, 'primary', cap_start=False, ao=-.04)
+    _block(p, 0, -.18, .22, .78, 2.18, .78, 'secondary', cap_start=False, ao=-.08)
+    for k in range(7):
+        bx = -.96 + k * .32
+        _block(p, bx, -.60, .18, .78, .06, .04, 'primary', ao=.02 * (k % 2))
+    _quad(p, [(-1.14, .32, -.645), (1.14, .32, -.645), (1.14, .78, -.645), (-1.14, .78, -.645)], 'accent', -Z, ao=-.02)
+    _quad(p, [(-1.14, .32, -.652), (1.14, .32, -.652), (1.14, .38, -.652), (-1.14, .38, -.652)], 'metal', -Z, ao=.06)
+    # 8-stripe pitched cloth awning with scalloped fringed front valance and side flaps.
+    for k in range(8):
+        x0, x1 = -1.32 + k * .33, -1.32 + (k + 1) * .33
         region = 'accent' if k % 2 == 0 else 'skin'
-        _slab(p, [(x0, 2.36, -.82), (x1, 2.36, -.82), (x1, 2.70, .72), (x0, 2.70, .72)], .06, region)
-        _quad(p, [(x0, 2.27, -.823), (x1, 2.27, -.823), ((x0 + x1) / 2, 2.06, -.823)], region, -Z)
-    # Goods: woven baskets of apples, cabbages and loaves, a jug crate, and a draped cloth bolt.
-    craft.basket(p, -.72, -.28, .86, .18, [('accent', .045)] * 5, 1, region='primary')
-    craft.basket(p, -.22, -.34, .86, .19, [('hair', .065)] * 4, 7, region='primary')
-    craft.basket(p, .28, -.28, .86, .17, [('skin', .055)] * 4, 13, region='primary')
-    _block(p, .82, -.16, .86, 1.08, .38, .34, 'primary', bevel=.012, ao=.04)
-    for dx in (-.09, .08):
-        craft.vessel(p, .82 + dx, -.16, 1.08, 'jug', .72, 'skin' if dx < 0 else 'accent', n=5)
-    for k in range(3):
-        y = 2.02 - k * .14
-        p.lathe([(.05, y)], 4, 'skin', center=(-1.04 + .02 * k, 0, -.48), tip_start=V(-1.04, y - .06, -.48),
-                tip_end=V(-1.04, y + .06, -.48))
-    _rope(p, (-1.04, 2.30, -.48), (-1.04, 1.72, -.48), .008, 'secondary')
+        _slab(p, [(x0, 2.36, -.82), (x1, 2.36, -.82), (x1, 2.70, .72), (x0, 2.70, .72)], .055, region, ao=.03 if k % 2 else -.02)
+        _quad(p, [(x0, 2.28, -.824), (x1, 2.28, -.824), ((x0 + x1) / 2, 2.04, -.824)], region, -Z)
+        _quad(p, [(x0, 2.28, -.824), ((x0 + x1) / 2, 2.04, -.824), (x1, 2.28, -.824)], region, Z)
+    # Rich stacked wares: 4 overflowing woven baskets, tilted produce crate, stoneware jugs & amphora, cloth bolts & scales.
+    craft.basket(p, -.82, -.28, .86, .18, [('accent', .045)] * 6, 1, region='primary')
+    craft.basket(p, -.36, -.34, .86, .19, [('hair', .065)] * 5, 7, region='primary')
+    craft.basket(p, .10, -.28, .86, .17, [('skin', .055)] * 5, 13, region='primary')
+    craft.basket(p, -.58, .08, .86, .15, [('accent', .042)] * 4, 19, region='secondary')
+    # Stacked bread loaves & cheese wheel on a wooden cutting board.
+    _block(p, .14, .06, .86, .89, .46, .30, 'secondary')
+    craft.loaf(p, .02, .89, .08, .26, .25, 'primary')
+    p.lathe([(.11, .89), (.11, .98)], 8, 'skin', center=(.26, 0, .06), cap_end=True, ao=.06)
+    # Raised ware crate with stoneware jugs and cups.
+    _block(p, .78, -.20, .86, 1.10, .46, .38, 'primary', bevel=.012, ao=.04)
+    for dx, reg, sc in ((-.13, 'skin', .78), (.0, 'accent', .88), (.13, 'skin', .68)):
+        craft.vessel(p, .78 + dx, -.20 + .03 * (dx == 0), 1.10, 'jug', sc, reg, n=6)
+    # Rolled bolts of dyed cloth stacked on the rear counter.
+    for j, (y_b, reg) in enumerate(((.93, 'accent'), (1.05, 'skin'))):
+        p.prism((.56, y_b, .14), (.98, y_b, .14), .062, .062, 6, reg, up=Y)
+    # Merchant balance scales standing on the counter front-right.
+    p.lathe([(.07, .86), (.02, .90), (.02, 1.24)], 5, 'metal', center=(.45, 0, -.36), cap_start=True, cap_end=True)
+    p.prism((.29, 1.22, -.36), (.61, 1.22, -.36), .012, .012, 4, 'metal', up=Y)
+    for dx in (-.15, .15):
+        _rope(p, (.45 + dx, 1.22, -.36), (.45 + dx, 1.02, -.36), .006, 'metal')
+        p.lathe([(.055, 1.00), (.065, 1.02)], 6, 'metal', center=(.45 + dx, 0, -.36), cap_start=True, cap_end=True)
+    # Hanging garlic/onion braids on the left post and a brass lantern on the right post.
+    for k in range(4):
+        y = 2.06 - k * .14
+        p.lathe([(.052, y)], 5, 'skin', center=(-1.04 + .02 * (k % 2), 0, -.48),
+                tip_start=V(-1.04, y - .06, -.48), tip_end=V(-1.04, y + .06, -.48))
+    _rope(p, (-1.04, 2.30, -.48), (-1.04, 1.56, -.48), .009, 'secondary')
+    # Hanging herb bunch & brass market lantern under the right eave.
+    _rope(p, (1.02, 2.26, -.54), (1.02, 2.08, -.54), .008, 'metal')
+    _lantern(p, 1.02, 1.66, -.54, .88)
+    # A coopered grain cask tucked under the rear shelf.
+    p.lathe([(.22, 0), (.26, .30), (.22, .62)], 8, 'primary', center=(-.62, 0, .26), cap_start=True, cap_end=True)
+    for hy in (.14, .48):
+        p.lathe([(.255, hy), (.255, hy + .04)], 8, 'metal', center=(-.62, 0, .26))
 
 
 def _handcart(p):
