@@ -33,10 +33,11 @@ describe('stage look data', () => {
     for (const id of patchedLayoutIds(pack)) expect(ids, `${pack} look patches unknown layout "${id}"`).toContain(id)
   })
 
-  it('patches the Skullgate canyon and no other Monsters layout', () => {
+  it('patches Skullgate canyon lighting and gives every Monsters layout its biome fog without altering other base lighting', () => {
     const base = PACK_LOOKS.monsters.base
     for (const layout of layoutsOf('monsters')) {
       const look = packLookFor('monsters', layout)
+      expect(look.route.fog).toBeDefined()
       if (layout.id === 'skullgate-ossuary') {
         expect(look.route.sky).not.toEqual(base.route.sky)
         expect(look.route.clouds).not.toBeNull()
@@ -44,7 +45,9 @@ describe('stage look data', () => {
         // The patch names no exposure, so the base value stays.
         expect(look.lighting.exposure).toBe(base.lighting.exposure)
       } else {
-        expect(look).toEqual(base)
+        expect(look.lighting).toEqual(base.lighting)
+        expect(look.route.sky).toEqual(base.route.sky)
+        expect(look.route.clouds).toBeNull()
       }
     }
   })

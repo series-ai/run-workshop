@@ -186,6 +186,14 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
         clouds: { ...DAY_CLOUDS, count: 11, light: '#f4efe4', shade: '#9fadb8', seed: 23 },
       },
     },
+    layouts: {
+      'kestrel-head-front': {
+        route: { fog: { color: '#c6d0d2', near: 42, far: 118 } },
+      },
+      'terncombe-strand': {
+        route: { fog: { color: '#c6d0d2', near: 36, far: 105 } },
+      },
+    },
   },
   sim: {
     base: {
@@ -239,7 +247,38 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
         route: {
           sky: { horizon: '#c99a70', zenith: '#5a6f8f' },
           clouds: { count: 7, light: '#f2dcc0', shade: '#9a8072', elevation: [5, 16], seed: 5 },
+          fog: { color: '#b88d65', near: 22, far: 74 },
         },
+      },
+      'ash-king-colonnade': {
+        route: { fog: { color: '#1b2b27', near: 12, far: 44 } },
+      },
+      'lanternroot-grotto': {
+        route: { fog: { color: '#162d26', near: 11, far: 40 } },
+      },
+      'glimmerdeep-hoard': {
+        route: { fog: { color: '#1c1b30', near: 12, far: 42 } },
+      },
+      'cinderfall-chasm': {
+        route: { fog: { color: '#3b2118', near: 14, far: 54 } },
+      },
+      'hammerfall-ledges': {
+        route: { fog: { color: '#3a2219', near: 12, far: 46 } },
+      },
+      'bellfounders-vigil': {
+        route: { fog: { color: '#2c2020', near: 12, far: 48 } },
+      },
+      'three-lamp-gallery': {
+        route: { fog: { color: '#2a1f1c', near: 9, far: 32 } },
+      },
+      'jawbone-sound': {
+        route: { fog: { color: '#212530', near: 12, far: 44 } },
+      },
+      'mine_branch': {
+        route: { fog: { color: '#232028', near: 8, far: 28 } },
+      },
+      'brood_shrine': {
+        route: { fog: { color: '#1e2824', near: 8, far: 28 } },
       },
     },
   },
