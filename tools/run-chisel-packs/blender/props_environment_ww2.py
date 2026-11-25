@@ -184,14 +184,18 @@ def chimney(p, x, z, base, top, pots=2, width=0.5, depth=0.62, broken=False):
 
 
 def dormer(p, x, z, sill, width=0.96, height=0.9, depth=1.2):
-    """A front dormer. Its face is at `z`. The cheeks run back into the slope."""
+    """A front pitched tiled dormer with side pilasters, corbelled sill, 4-pane window, gable roof & ridge cap."""
     hx = width / 2
     block(p, x - hx, x + hx, sill - 0.3, sill + height, z - depth, z, 'skin', 0.04)
-    block(p, x - hx + 0.12, x + hx - 0.12, sill + 0.1, sill + height - 0.12, z, z + 0.02, 'eye', 0.1)
-    block(p, x - 0.025, x + 0.025, sill + 0.1, sill + height - 0.12, z + 0.02, z + 0.045, 'secondary', 0.12)
-    block(p, x - hx + 0.06, x + hx - 0.06, sill + 0.02, sill + 0.1, z, z + 0.08, 'skin', 0.12)
-
-    gable_roof(p, x, sill + height, z - depth / 2 + 0.06, width, depth, 0.42, 'metal', overhang=0.07, along='z')
+    for sx in (x - hx, x + hx - 0.09):
+        block(p, sx, sx + 0.09, sill + 0.08, sill + height, z, z + 0.04, 'skin', 0.06)
+    block(p, x - hx + 0.10, x + hx - 0.10, sill + 0.10, sill + height - 0.10, z, z + 0.025, 'eye', 0.10)
+    block(p, x - 0.025, x + 0.025, sill + 0.10, sill + height - 0.10, z + 0.025, z + 0.05, 'secondary', 0.12)
+    mid_y = sill + 0.10 + (height - 0.20) * 0.52
+    block(p, x - hx + 0.10, x + hx - 0.10, mid_y - 0.02, mid_y + 0.02, z + 0.025, z + 0.048, 'secondary', 0.12)
+    block(p, x - hx - 0.04, x + hx + 0.04, sill + 0.01, sill + 0.10, z, z + 0.10, 'skin', 0.12)
+    gable_roof(p, x, sill + height, z - depth / 2 + 0.06, width + 0.06, depth + 0.08, 0.46, 'metal', overhang=0.08, along='z')
+    _rod(p, (x, sill + height + 0.47, z - depth), (x, sill + height + 0.47, z + 0.16), 0.032, 'secondary', n=4, ao=0.08)
 
 
 EAVE = 0.22

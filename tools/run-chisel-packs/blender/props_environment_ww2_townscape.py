@@ -69,23 +69,30 @@ def bay_edges(i):
 
 
 def townhouse_body(p, storeys, kind='house', hole=None):
-    """A terrace house with real window openings. The glass sits 0.17 m behind the wall face.
+    """A terrace house with deep 0.24 m masonry reveals, 6-pane casements, recessed shop/house doorways,
+    and thick double-wythe shell blast holes showing splintered joists and wallpapered interiors.
 
-    `kind` is 'house' (door in the middle bay) or 'shop' (three tall shop openings).
-    `hole` is (storey, bay) for a shell hole through the front wall. Floors and joists show through it.
+    `kind` is 'house' (recessed panelled door + fanlight in middle bay) or 'shop' (recessed shopfront).
+    `hole` is (storey, bay) for a shell hole through the front wall. Floors, joists and wallpaper show through it.
     """
     h = SLAB + STOREY * storeys
-    zf0, zf1 = FRONT - 0.2, FRONT
+    zf0, zf1 = FRONT - 0.24, FRONT
     block(p, -3, 3, 0, SLAB, -2, 2, 'secondary', -0.04)
-    for x0, x1 in ((-3, -2.82), (2.82, 3)):
+    for x0, x1 in ((-3, -2.78), (2.78, 3)):
         block(p, x0, x1, SLAB, h, -2, zf0, 'skin', -0.02)
-    block(p, -2.82, 2.82, SLAB, h, -2, -1.82, 'skin', -0.02)
-    # The back wall has windows too, so the rear of a street block does not read blank.
+    block(p, -2.78, 2.78, SLAB, h, -2, -1.78, 'skin', -0.02)
+    # Recessed back wall windows with sills, lintels and glazing bars so rear views read with architectural depth.
     for k in range(1, storeys):
-        for x in (-1.4, 1.4):
-            y = SLAB + STOREY * k + 0.9
-            quad(p, [V(x - 0.45, y, -2.004), V(x + 0.45, y, -2.004), V(x + 0.45, y + 1.2, -2.004),
-                     V(x - 0.45, y + 1.2, -2.004)], 'eye', -Z, 0.06)
+        for x in (-1.55, 0.0, 1.55):
+            y = SLAB + STOREY * k + 0.88
+            quad(p, [V(x - 0.44, y, -2.004), V(x + 0.44, y, -2.004), V(x + 0.44, y + 1.24, -2.004),
+                     V(x - 0.44, y + 1.24, -2.004)], 'eye', -Z, 0.06)
+            quad(p, [V(x - 0.025, y, -2.008), V(x + 0.025, y, -2.008), V(x + 0.025, y + 1.24, -2.008),
+                     V(x - 0.025, y + 1.24, -2.008)], 'primary', -Z, 0.08)
+            quad(p, [V(x - 0.44, y + 0.68, -2.008), V(x + 0.44, y + 0.68, -2.008), V(x + 0.44, y + 0.74, -2.008),
+                     V(x - 0.44, y + 0.74, -2.008)], 'primary', -Z, 0.08)
+            block(p, x - 0.50, x + 0.50, y - 0.08, y, -2.05, -2.0, 'secondary', 0.04)
+            block(p, x - 0.52, x + 0.52, y + 1.24, y + 1.36, -2.03, -2.0, 'secondary', 0.06)
     hole_box = None
     if hole:
         k, i = hole
@@ -94,7 +101,6 @@ def townhouse_body(p, storeys, kind='house', hole=None):
         hole_box = (a - 0.55, b + 0.5, y0 - 0.35, y0 + 2.35)
     for x0, x1 in PIERS:
         if hole_box and x0 < hole_box[1] and x1 > hole_box[0]:
-            # A pier crossed by the hole stops under it and starts again above it.
             block(p, x0, x1, SLAB, hole_box[2], zf0, zf1, 'skin')
             block(p, x0, x1, hole_box[3], h, zf0, zf1, 'skin')
             continue
@@ -104,13 +110,13 @@ def townhouse_body(p, storeys, kind='house', hole=None):
         for i in range(3):
             a, b = bay_edges(i)
             if k == 0 and kind == 'shop':
-                sill, head = 0.35, 2.55
+                sill, head = (0.0, 2.48) if i == 1 else (0.58, 2.48)
             elif k == 0 and i == 1:
-                sill, head = 0.0, 2.3
+                sill, head = 0.0, 2.36
             elif k == 0:
-                sill, head = 0.9, 2.3
+                sill, head = 0.88, 2.32
             else:
-                sill, head = 0.85, 2.25
+                sill, head = 0.84, 2.26
             top = y0 + STOREY if k < storeys - 1 else h
             spans = []
             if sill > 0:
@@ -128,99 +134,254 @@ def townhouse_body(p, storeys, kind='house', hole=None):
                 continue
             gz = zf0 + 0.03
             if k == 0 and i == 1 and kind == 'house':
-                quad(p, [V(a + 0.04, SLAB, gz), V(b - 0.04, SLAB, gz), V(b - 0.04, y0 + head, gz),
-                         V(a + 0.04, y0 + head, gz)], 'accent', Z, -0.02)
-                quad(p, [V(a + 0.25, y0 + 0.9, gz + 0.01), V(b - 0.25, y0 + 0.9, gz + 0.01),
-                         V(b - 0.25, y0 + 1.9, gz + 0.01), V(a + 0.25, y0 + 1.9, gz + 0.01)], 'accent', Z, 0.08)
+                # Deep recessed doorway alcove with panelled timber door, transom fanlight and stone step.
+                dz = zf0 - 0.18
+                for sx in (a, b - 0.06):
+                    block(p, sx, sx + 0.06, SLAB, y0 + head, dz, zf0, 'skin', -0.06)
+                block(p, a, b, y0 + head - 0.06, y0 + head, dz, zf0, 'skin', -0.08)
+                block(p, a, b, SLAB, SLAB + 0.05, dz, zf1, 'secondary', -0.04)
+                # Recessed 6-panel timber door below transom.
+                transom_y = y0 + 1.94
+                quad(p, [V(a + 0.04, SLAB + 0.05, dz), V(b - 0.04, SLAB + 0.05, dz),
+                         V(b - 0.04, transom_y, dz), V(a + 0.04, transom_y, dz)], 'accent', Z, -0.04)
+                m = (a + b) / 2
+                for px0, px1 in ((a + 0.12, m - 0.05), (m + 0.05, b - 0.12)):
+                    for py0, py1 in ((SLAB + 0.20, y0 + 0.82), (y0 + 0.96, y0 + 1.76)):
+                        proud(p, px0, px1, py0, py1, dz, dz + 0.035, 'accent', 0.08)
+                # Brass handle and knocker plate.
+                proud(p, b - 0.18, b - 0.11, y0 + 0.92, y0 + 1.08, dz, dz + 0.05, 'secondary', 0.14)
+                proud(p, m - 0.04, m + 0.04, y0 + 1.48, y0 + 1.58, dz, dz + 0.045, 'secondary', 0.14)
+                # Glazed transom fanlight with muntins.
+                block(p, a + 0.04, b - 0.04, transom_y, transom_y + 0.06, dz, dz + 0.06, 'primary', 0.06)
+                quad(p, [V(a + 0.06, transom_y + 0.06, dz + 0.01), V(b - 0.06, transom_y + 0.06, dz + 0.01),
+                         V(b - 0.06, y0 + head - 0.06, dz + 0.01), V(a + 0.06, y0 + head - 0.06, dz + 0.01)],
+                     'eye', Z, 0.10)
+                for mx in (m - 0.22, m, m + 0.22):
+                    block(p, mx - 0.018, mx + 0.018, transom_y + 0.06, y0 + head - 0.06, dz + 0.01, dz + 0.04,
+                          'primary', 0.10)
                 continue
+            if k == 0 and kind == 'shop':
+                # Deep recessed shopfront doorway (center bay) or panelled stallriser display window (side bays).
+                if i == 1:
+                    dz = zf0 - 0.30
+                    for sx in (a, b - 0.06):
+                        block(p, sx, sx + 0.06, SLAB, y0 + head, dz, zf0, 'secondary', -0.06)
+                    block(p, a, b, y0 + head - 0.06, y0 + head, dz, zf0, 'secondary', -0.08)
+                    block(p, a, b, SLAB, SLAB + 0.05, dz, zf1, 'secondary', 0.02)
+                    # Double glazed shop doors with kick panels and transom light.
+                    transom_y = y0 + 2.02
+                    m = (a + b) / 2
+                    quad(p, [V(a + 0.05, SLAB + 0.05, dz), V(b - 0.05, SLAB + 0.05, dz),
+                             V(b - 0.05, transom_y, dz), V(a + 0.05, transom_y, dz)], 'accent', Z, -0.04)
+                    for lx0, lx1 in ((a + 0.11, m - 0.04), (m + 0.04, b - 0.11)):
+                        proud(p, lx0, lx1, SLAB + 0.16, y0 + 0.78, dz, dz + 0.03, 'accent', 0.06)
+                        quad(p, [V(lx0, y0 + 0.90, dz + 0.015), V(lx1, y0 + 0.90, dz + 0.015),
+                                 V(lx1, transom_y - 0.08, dz + 0.015), V(lx0, transom_y - 0.08, dz + 0.015)],
+                             'eye', Z, 0.08)
+                    for hx in (m - 0.09, m + 0.05):
+                        proud(p, hx, hx + 0.04, y0 + 0.96, y0 + 1.14, dz, dz + 0.05, 'secondary', 0.14)
+                    block(p, a + 0.04, b - 0.04, transom_y, transom_y + 0.06, dz, dz + 0.06, 'primary', 0.08)
+                    quad(p, [V(a + 0.06, transom_y + 0.06, dz + 0.01), V(b - 0.06, transom_y + 0.06, dz + 0.01),
+                             V(b - 0.06, y0 + head - 0.06, dz + 0.01), V(a + 0.06, y0 + head - 0.06, dz + 0.01)],
+                         'eye', Z, 0.10)
+                    continue
+                # Side shop display windows: raised timber stallriser panels + multi-pane display glazing.
+                proud(p, a + 0.04, b - 0.04, SLAB + 0.08, y0 + sill - 0.04, zf1 - 0.01, zf1 + 0.025, 'secondary', 0.04)
+                quad(p, [V(a, y0 + sill, gz), V(b, y0 + sill, gz), V(b, y0 + head, gz), V(a, y0 + head, gz)],
+                     'eye', Z, 0.04)
+                m = (a + b) / 2
+                ty = y0 + head - 0.42
+                for mx in (a + 0.03, m, b - 0.03):
+                    block(p, mx - 0.03, mx + 0.03, y0 + sill, y0 + head, gz, gz + 0.04, 'primary', 0.08)
+                block(p, a, b, ty - 0.03, ty + 0.03, gz, gz + 0.04, 'primary', 0.08)
+                block(p, a, b, y0 + sill, y0 + sill + 0.05, gz, zf1, 'secondary', 0.06)
+                continue
+            # Recessed 6-pane French casement window with outer frame, meeting stile and horizontal muntins.
             quad(p, [V(a, y0 + sill, gz), V(b, y0 + sill, gz), V(b, y0 + head, gz), V(a, y0 + head, gz)], 'eye',
                  Z, 0.06 if k else 0.0)
-            # Glazing bars: one mullion and one transom stand 1 cm proud of the glass.
             m = (a + b) / 2
-            quad(p, [V(m - 0.03, y0 + sill, gz + 0.01), V(m + 0.03, y0 + sill, gz + 0.01),
-                     V(m + 0.03, y0 + head, gz + 0.01), V(m - 0.03, y0 + head, gz + 0.01)], 'primary', Z, 0.1)
-            t = y0 + head - (head - sill) * 0.32
-            quad(p, [V(a, t - 0.03, gz + 0.01), V(b, t - 0.03, gz + 0.01), V(b, t + 0.03, gz + 0.01),
-                     V(a, t + 0.03, gz + 0.01)], 'primary', Z, 0.1)
+            # Outer casement frame stiles & top/bottom rails.
+            for fx in (a + 0.025, b - 0.025):
+                block(p, fx - 0.025, fx + 0.025, y0 + sill, y0 + head, gz, gz + 0.045, 'primary', 0.08)
+            for fy in (y0 + sill + 0.025, y0 + head - 0.025):
+                block(p, a, b, fy - 0.025, fy + 0.025, gz, gz + 0.045, 'primary', 0.08)
+            # Central meeting stile + two horizontal glazing bars (6 panes).
+            block(p, m - 0.032, m + 0.032, y0 + sill, y0 + head, gz, gz + 0.05, 'primary', 0.10)
+            for frac in (0.35, 0.68):
+                t = y0 + sill + (head - sill) * frac
+                block(p, a + 0.04, b - 0.04, t - 0.02, t + 0.02, gz, gz + 0.035, 'primary', 0.10)
     if hole:
         k, i = hole
         x0, x1, y0, y1 = hole_box
-        # Floors and a back room show through the hole. Joists hang broken from the floor edge.
+        # Interior rooms, floorboards, wallpaper & dado rail, chimney breast and splintered joists show through the hole.
+        rx0, rx1 = max(x0 - 0.35, -2.76), min(x1 + 0.35, 2.76)
         for kk in (k, k + 1):
             if kk < storeys:
                 fy = SLAB + STOREY * kk
-                block(p, max(x0 - 0.2, -2.81), min(x1 + 0.2, 2.81), fy - 0.16, fy, -1.81, zf0, 'secondary', 0.04)
-        quad(p, [V(max(x0, -2.8), y0, -1.815), V(min(x1, 2.8), y0, -1.815), V(min(x1, 2.8), y1, -1.815), V(max(x0, -2.8), y1, -1.815)],
-             'hair', Z, -0.14)
-        fy = SLAB + STOREY * k
-        for n, x in enumerate((x0 + 0.3, x0 + 0.9, x1 - 0.5)):
-            rod(p, (x, fy - 0.08, zf0 - 0.6), (x + 0.12, fy - 0.5 - 0.2 * n, zf0 + 0.35), 0.05, 'secondary', n=4)
-        # Broken brick teeth step along the solid piers and top spandrel around the hole.
+                block(p, rx0, rx1, fy - 0.18, fy, -1.77, zf0, 'secondary', 0.04)
+                # Individual exposed floorboards sticking slightly past the sheared edge.
+                for b_idx in range(4):
+                    bx0 = rx0 + (rx1 - rx0) * (b_idx / 4.0)
+                    bx1 = bx0 + (rx1 - rx0) * 0.23
+                    proj = 0.08 + 0.16 * ((b_idx * 3 + k) % 3) / 2.0
+                    block(p, bx0, bx1, fy - 0.04, fy, zf0, min(FRONT + 0.02, zf0 + proj), 'primary', jitter(b_idx, 0.06))
+        # Wallpapered interior back wall with wainscot dado rail and dark fireplace flue.
+        quad(p, [V(rx0, y0, -1.77), V(rx1, y0, -1.77), V(rx1, y1, -1.77), V(rx0, y1, -1.77)],
+             'accent', Z, -0.10)
+        fy_base = SLAB + STOREY * k
+        quad(p, [V(rx0, fy_base, -1.76), V(rx1, fy_base, -1.76), V(rx1, fy_base + 0.92, -1.76), V(rx0, fy_base + 0.92, -1.76)],
+             'secondary', Z, -0.06)
+        block(p, rx0, rx1, fy_base + 0.90, fy_base + 0.97, -1.77, -1.72, 'primary', 0.02)
+        # Chimney breast + scorched hearth ghost on rear interior wall.
+        cx = (rx0 + rx1) / 2
+        block(p, cx - 0.55, cx + 0.55, y0, y1, -1.77, -1.52, 'skin', -0.08)
+        block(p, cx - 0.32, cx + 0.32, fy_base, fy_base + 0.82, -1.52, -1.49, 'hair', -0.16)
+        block(p, cx - 0.62, cx + 0.62, fy_base + 0.96, fy_base + 1.05, -1.56, -1.42, 'secondary', 0.04)
+        # Five splintered joists hang and jut from the sheared floor and upper ceiling.
+        for n, frac in enumerate((0.12, 0.30, 0.50, 0.70, 0.88)):
+            jx = x0 + (x1 - x0) * frac
+            drop = 0.22 + 0.22 * ((n * 2) % 3)
+            tip_z = min(FRONT + 0.14, zf0 + 0.22 + 0.14 * (n % 2))
+            rod(p, (jx, fy_base - 0.08, zf0 - 0.9), (jx + 0.10 * (1 if n % 2 else -1), fy_base - drop, tip_z),
+                0.055, 'secondary', n=4)
+        if k + 1 < storeys:
+            uy = SLAB + STOREY * (k + 1)
+            for n, frac in enumerate((0.20, 0.52, 0.82)):
+                jx = x0 + (x1 - x0) * frac
+                rod(p, (jx, uy - 0.10, zf0 - 0.8), (jx + 0.08, uy - 0.42 - 0.15 * n, zf0 + 0.24), 0.05, 'secondary', n=4)
+        # Thick double-wythe jagged broken brickwork teeth stepping around all four edges of the blast hole.
         teeth = [
-            (x0 - 0.04, y0 + 0.45, 0.42, 0.16), (x0 - 0.08, y0 + 1.15, 0.48, 0.18),
-            (x0 + 0.02, y0 + 1.85, 0.44, 0.16), (x1 + 0.04, y0 + 0.55, 0.44, 0.18),
-            (x1 + 0.06, y0 + 1.35, 0.46, 0.16), (x1 - 0.02, y0 + 2.0, 0.42, 0.16),
-            ((x0 + x1) / 2 - 0.45, y1 + 0.04, 0.52, 0.16), ((x0 + x1) / 2 + 0.35, y1 + 0.08, 0.48, 0.18),
+            (x0 - 0.02, y0 + 0.28, 0.44, 0.15), (x0 - 0.09, y0 + 0.72, 0.50, 0.16),
+            (x0 + 0.03, y0 + 1.18, 0.46, 0.15), (x0 - 0.06, y0 + 1.66, 0.48, 0.16),
+            (x0 + 0.02, y0 + 2.08, 0.42, 0.14),
+            (x1 + 0.03, y0 + 0.34, 0.46, 0.16), (x1 + 0.08, y0 + 0.84, 0.48, 0.15),
+            (x1 - 0.03, y0 + 1.36, 0.44, 0.16), (x1 + 0.05, y0 + 1.88, 0.46, 0.15),
+            ((x0 + x1) / 2 - 0.65, y1 + 0.05, 0.50, 0.16), ((x0 + x1) / 2, y1 + 0.10, 0.56, 0.17),
+            ((x0 + x1) / 2 + 0.60, y1 + 0.04, 0.48, 0.15),
+            ((x0 + x1) / 2 - 0.45, y0 - 0.05, 0.52, 0.14), ((x0 + x1) / 2 + 0.40, y0 - 0.08, 0.48, 0.14),
         ]
         for n, (cx, cy, w, hh) in enumerate(teeth):
             cx = min(2.74, max(-2.74, cx))
-            proud(p, cx - w / 2, cx + w / 2, cy - hh, cy + hh, zf1, zf1 + 0.04, 'hair', jitter(n, 0.06),
-                  sides=False, bottom=False)
+            # Thick through-wall broken masonry chunk + outer broken plaster lip.
+            block(p, cx - w / 2, cx + w / 2, cy - hh, cy + hh, zf0 - 0.02, zf1 + 0.035, 'hair', jitter(n, 0.06))
+            if n % 2 == 0:
+                proud(p, cx - w * 0.42, cx + w * 0.42, cy - hh * 0.7, cy + hh * 0.7, zf1 + 0.035, zf1 + 0.065,
+                      'secondary', jitter(n + 7, 0.06), sides=False, bottom=False)
 
 
-def window_dress(p, a, b, y0, sill, head, shutters, regions, open_side=0):
-    """A stone sill, a lintel with a keystone and a pair of side shutters around one opening."""
+def juliet_balcony(p, a, b, y_sill, depth=0.29):
+    """A French wrought-iron Juliet balcony (garde-corps) on stone corbels with vertical balusters and scroll bars."""
+    z0, z1 = FRONT, FRONT + depth
+    # Stone balcony ledge + twin sculpted corbel brackets below it.
+    proud(p, a - 0.14, b + 0.14, y_sill - 0.11, y_sill, z0, z1, 'skin', 0.05)
+    for cx in (a - 0.04, b + 0.04):
+        proud(p, cx - 0.06, cx + 0.06, y_sill - 0.28, y_sill - 0.11, z0, z0 + depth * 0.72, 'skin', -0.02)
+    # Wrought-iron bottom rail, top handrail, mid frieze bar, side return rails and 7 vertical balusters.
+    ry0, ry1 = y_sill + 0.08, y_sill + 0.86
+    rz = z1 - 0.03
+    block(p, a - 0.10, b + 0.10, ry0, ry0 + 0.032, rz - 0.02, rz + 0.02, 'metal', -0.04)
+    block(p, a - 0.11, b + 0.11, ry1 - 0.036, ry1, rz - 0.025, rz + 0.025, 'metal', 0.06)
+    block(p, a - 0.10, b + 0.10, ry1 - 0.16, ry1 - 0.132, rz - 0.018, rz + 0.018, 'metal', 0.02)
+    for sx in (a - 0.10, b + 0.10):
+        block(p, sx - 0.018, sx + 0.018, ry0, ry1, rz - 0.018, rz + 0.018, 'metal', 0.0)
+        block(p, sx - 0.016, sx + 0.016, ry1 - 0.036, ry1, z0, rz, 'metal', 0.04)
+        block(p, sx - 0.016, sx + 0.016, ry0, ry0 + 0.032, z0, rz, 'metal', -0.04)
+    n_bars = 7
+    for idx in range(1, n_bars):
+        bx = (a - 0.10) + ((b + 0.10) - (a - 0.10)) * idx / n_bars
+        block(p, bx - 0.013, bx + 0.013, ry0 + 0.03, ry1 - 0.03, rz - 0.013, rz + 0.013, 'metal', -0.02)
+    # Central iron medallion accent diamond between frieze and bottom rail.
+    mx = (a + b) / 2
+    my = (ry0 + ry1 - 0.16) / 2
+    p.box(V(mx, my, rz), (0.16, 0.16, 0.024), 'metal', right=V(0.707, 0.707, 0), up=V(-0.707, 0.707, 0), ao=0.06)
+
+
+def slatted_shutter(p, x0, x1, y_bot, y_top, side, region):
+    """A crisp 3D slatted wooden shutter leaf with frame, mid-rail, 5 angled louvre slats and iron hinges."""
+    z0, z1 = FRONT, FRONT + 0.052
+    h = y_top - y_bot
+    stile_w = 0.055
+    # Outer shutter frame box (no back face against wall).
+    proud(p, x0, x1, y_bot, y_top, z0, z1, region, 0.03)
+    # Dark recessed inner panel so angled slats cast strong contrast.
+    ix0, ix1 = x0 + stile_w, x1 - stile_w
+    iy0, iy1 = y_bot + 0.075, y_top - 0.075
+    quad(p, [V(ix0, iy0, z1 + 0.004), V(ix1, iy0, z1 + 0.004),
+             V(ix1, iy1, z1 + 0.004), V(ix0, iy1, z1 + 0.004)], region, Z, -0.18)
+    # Middle cross rail.
+    mid_y = y_bot + h * 0.50
+    proud(p, ix0, ix1, mid_y - 0.038, mid_y + 0.038, z1, z1 + 0.018, region, 0.05, sides=False)
+    # Five 3D angled wooden louvre slats (angled outward-downward face + dark underside lip, 4 tris each).
+    for span_lo, span_hi, count in ((iy0 + 0.03, mid_y - 0.05, 3), (mid_y + 0.05, iy1 - 0.03, 2)):
+        for s_idx in range(count):
+            sy = span_lo + (span_hi - span_lo) * (s_idx + 0.5) / count
+            zt, zb = z1 + 0.006, z1 + 0.032
+            quad(p, [V(ix0, sy - 0.032, zb), V(ix1, sy - 0.032, zb),
+                     V(ix1, sy + 0.032, zt), V(ix0, sy + 0.032, zt)], region, V(0, 0.5, 0.86), 0.09)
+            quad(p, [V(ix0, sy - 0.032, zt), V(ix1, sy - 0.032, zt),
+                     V(ix1, sy - 0.032, zb), V(ix0, sy - 0.032, zb)], region, -Y, -0.12)
+    # Twin forged iron strap hinges on the window-jamb side.
+    hx0 = x0 if side > 0 else x1 - 0.18
+    hx1 = x0 + 0.18 if side > 0 else x1
+    for hy in (y_bot + h * 0.22, y_top - h * 0.22):
+        quad(p, [V(hx0, hy - 0.022, z1 + 0.010), V(hx1, hy - 0.022, z1 + 0.010),
+                 V(hx1, hy + 0.022, z1 + 0.010), V(hx0, hy + 0.022, z1 + 0.010)], 'metal', Z, -0.04)
+
+
+def window_dress(p, a, b, y0, sill, head, shutters, regions, open_side=0, balcony_depth=0.0):
+    """A corbelled stone sill, hooded lintel with keystone, real slatted shutters, and optional Juliet balcony."""
     trim, shut = regions
-    proud(p, a - 0.1, b + 0.1, y0 + sill - 0.1, y0 + sill, FRONT, FRONT + 0.14, trim, 0.04)
-    proud(p, a - 0.14, b + 0.14, y0 + head, y0 + head + 0.2, FRONT, FRONT + 0.07, trim, 0.06, bottom=True)
+    if balcony_depth > 0.0:
+        juliet_balcony(p, a, b, y0 + sill, depth=balcony_depth)
+    else:
+        proud(p, a - 0.12, b + 0.12, y0 + sill - 0.11, y0 + sill, FRONT, FRONT + 0.16, trim, 0.05)
+        for cx in (a - 0.02, b + 0.02):
+            proud(p, cx - 0.05, cx + 0.05, y0 + sill - 0.21, y0 + sill - 0.11, FRONT, FRONT + 0.10, trim, -0.03)
+    # Hooded lintel with stepped cap moulding and sculpted keystone.
+    proud(p, a - 0.14, b + 0.14, y0 + head, y0 + head + 0.18, FRONT, FRONT + 0.08, trim, 0.06, bottom=True)
+    proud(p, a - 0.18, b + 0.18, y0 + head + 0.18, y0 + head + 0.24, FRONT, FRONT + 0.13, trim, 0.10, bottom=True)
     m = (a + b) / 2
-    proud(p, m - 0.09, m + 0.09, y0 + head - 0.06, y0 + head + 0.26, FRONT + 0.07, FRONT + 0.1, trim, 0.1,
-          sides=False, bottom=False)
+    proud(p, m - 0.095, m + 0.095, y0 + head - 0.05, y0 + head + 0.27, FRONT + 0.08, FRONT + 0.13, trim, 0.12)
     if shutters:
-        w = 0.38
+        w = 0.39
         for side, x in ((-1, a), (1, b)):
             if side == open_side:
                 continue
             x0, x1 = sorted((x, x + side * w))
-            # A louvred shutter folded back on the wall: a frame face and two dark louvre bands.
-            quad(p, [V(x0, y0 + sill, FRONT + 0.04), V(x1, y0 + sill, FRONT + 0.04), V(x1, y0 + head, FRONT + 0.04),
-                     V(x0, y0 + head, FRONT + 0.04)], shut, Z, 0.02)
-            outer = x1 if side > 0 else x0
-            quad(p, [V(outer, y0 + sill, FRONT), V(outer, y0 + head, FRONT), V(outer, y0 + head, FRONT + 0.04),
-                     V(outer, y0 + sill, FRONT + 0.04)], shut, X * side, -0.06)
-            ya, yb = y0 + sill + (head - sill) * 0.12, y0 + sill + (head - sill) * 0.88
-            quad(p, [V(x0 + 0.06, ya, FRONT + 0.045), V(x1 - 0.06, ya, FRONT + 0.045),
-                     V(x1 - 0.06, yb, FRONT + 0.045), V(x0 + 0.06, yb, FRONT + 0.045)], shut, Z, -0.12)
-            quad(p, [V(x0 + 0.06, (ya + yb) / 2 - 0.04, FRONT + 0.05), V(x1 - 0.06, (ya + yb) / 2 - 0.04, FRONT + 0.05),
-                     V(x1 - 0.06, (ya + yb) / 2 + 0.04, FRONT + 0.05), V(x0 + 0.06, (ya + yb) / 2 + 0.04, FRONT + 0.05)],
-                 shut, Z, 0.06)
+            slatted_shutter(p, x0, x1, y0 + sill, y0 + head, side, shut)
 
 
 def townhouse_trim(p, storeys, kind='house', skip=()):
-    """Quoins, a plinth, string courses, a cornice, window trim and shutters, or a shopfront."""
+    """Quoins, moulded plinth, stringcourses, dentil cornice, corbelled window trim, slatted shutters,
+    Juliet wrought-iron balconies, and a detailed shopfront or classical doorcase."""
     h = SLAB + STOREY * storeys
-    proud(p, -3.0, 3.0, 0.0, 0.62, FRONT, FRONT + 0.06, 'secondary', -0.04, sides=True)
+    # Stepped ashlar plinth with bevelled top cap.
+    proud(p, -3.0, 3.0, 0.0, 0.56, FRONT, FRONT + 0.07, 'secondary', -0.05, sides=True)
+    proud(p, -3.0, 3.0, 0.56, 0.65, FRONT, FRONT + 0.09, 'secondary', 0.04, sides=True)
+    # Moulded stringcourses between storeys.
     for k in range(1, storeys):
         y = SLAB + STOREY * k
-        proud(p, -3.0, 3.0, y - 0.1, y + 0.06, FRONT, FRONT + 0.09, 'skin', 0.04)
-    proud(p, -3.04, 3.04, h - 0.34, h - 0.2, FRONT, FRONT + 0.1, 'skin', 0.02)
-    proud(p, -3.06, 3.06, h - 0.2, h, FRONT, FRONT + 0.26, 'skin', 0.08)
-    # Long and short quoin blocks alternate up both corners.
-    y = 0.62
+        proud(p, -3.0, 3.0, y - 0.12, y - 0.02, FRONT, FRONT + 0.08, 'skin', 0.02)
+        proud(p, -3.02, 3.02, y - 0.02, y + 0.08, FRONT, FRONT + 0.13, 'skin', 0.08)
+    # Multi-stepped frieze, dentil course and overhanging crown cornice (max Z = FRONT + 0.28 <= 0.30).
+    proud(p, -3.02, 3.02, h - 0.40, h - 0.24, FRONT, FRONT + 0.09, 'skin', 0.01)
+    for d_idx in range(16):
+        dx = -2.80 + d_idx * (5.60 / 15.0)
+        proud(p, dx - 0.08, dx + 0.08, h - 0.36, h - 0.22, FRONT + 0.09, FRONT + 0.16, 'skin', -0.04)
+    proud(p, -3.06, 3.06, h - 0.22, h, FRONT, FRONT + 0.28, 'skin', 0.09)
+    # Alternating long-and-short stone quoins with recessed mortar shadow joints up both corners.
+    y = 0.65
     n = 0
-    while y < h - 0.6:
-        hgt = 0.56
-        w = 0.42 if n % 2 == 0 else 0.26
+    while y < h - 0.55:
+        hgt = 0.54
+        w = 0.44 if n % 2 == 0 else 0.28
         for side in (-1, 1):
             inner = side * (3.0 - w)
-            # Only the face and the inner edge show: the outer edge lies on the party wall line.
-            quad(p, [V(inner, y + 0.03, FRONT + 0.05), V(side * 3.0, y + 0.03, FRONT + 0.05),
-                     V(side * 3.0, y + hgt - 0.03, FRONT + 0.05), V(inner, y + hgt - 0.03, FRONT + 0.05)], 'skin', Z,
-                 0.04 + 0.03 * (n % 2))
-            quad(p, [V(inner, y + 0.03, FRONT), V(inner, y + hgt - 0.03, FRONT), V(inner, y + hgt - 0.03, FRONT + 0.05),
-                     V(inner, y + 0.03, FRONT + 0.05)], 'skin', -X * side, -0.06)
+            x0, x1 = sorted((inner, side * 3.0))
+            proud(p, x0, x1, y + 0.03, y + hgt - 0.03, FRONT, FRONT + 0.06, 'skin', 0.04 + 0.03 * (n % 2))
         y += hgt
         n += 1
+    balcony_d = 0.42 if kind == 'shop' else 0.29
     for k in range(1, storeys):
         y0 = SLAB + STOREY * k
         for i in range(3):
@@ -228,32 +389,47 @@ def townhouse_trim(p, storeys, kind='house', skip=()):
                 continue
             a, b = bay_edges(i)
             open_side = (-1, 0, 1)[(k + i) % 3] if k == storeys - 1 else 0
-            window_dress(p, a, b, y0, 0.85, 2.25, True, ('skin', 'primary'), open_side)
+            # Wrought-iron Juliet balconies on 1st floor (k==1) all bays, and center bay of 2nd floor on 4-storey houses.
+            has_balcony = (k == 1) or (storeys >= 4 and k == 2 and i == 1)
+            window_dress(p, a, b, y0, 0.84, 2.26, True, ('skin', 'primary'), open_side,
+                         balcony_depth=balcony_d if has_balcony else 0.0)
     if kind == 'shop':
-        # A shop fascia with a sign panel, pilasters and a striped canvas awning.
-        proud(p, -2.98, 2.98, 2.62, 3.0, FRONT, FRONT + 0.16, 'accent', 0.02)
-        proud(p, -2.2, 2.2, 2.68, 2.94, FRONT + 0.16, FRONT + 0.18, 'eye', 0.12, sides=False, bottom=False, top=False)
+        # Detailed shopfront fascia with cornice hood, console end brackets, fluted pilasters and striped awning.
+        proud(p, -2.98, 2.98, 2.58, 2.98, FRONT, FRONT + 0.16, 'accent', 0.02)
+        proud(p, -3.02, 3.02, 2.98, 3.08, FRONT, FRONT + 0.26, 'accent', 0.08)
+        proud(p, -2.2, 2.2, 2.66, 2.92, FRONT + 0.16, FRONT + 0.19, 'eye', 0.12, sides=False, bottom=False, top=False)
+        for sx in (-2.88, 2.88):
+            proud(p, sx - 0.10, sx + 0.10, 2.54, 3.04, FRONT + 0.10, FRONT + 0.28, 'skin', 0.08)
         for x in (-2.72, -0.92, 0.92, 2.72):
-            proud(p, x - 0.13, x + 0.13, 0.0, 2.62, FRONT, FRONT + 0.1, 'accent', -0.04, top=False)
-        for i in range(4):
-            x0 = -2.9 + i * 1.45
+            proud(p, x - 0.14, x + 0.14, 0.0, 2.58, FRONT, FRONT + 0.11, 'accent', -0.04, top=False)
+            proud(p, x - 0.17, x + 0.17, 0.0, 0.36, FRONT, FRONT + 0.15, 'secondary', -0.05)
+            proud(p, x - 0.17, x + 0.17, 2.42, 2.58, FRONT, FRONT + 0.15, 'skin', 0.06)
+        # Striped canvas awning with iron support arms and scalloped valance.
+        for i in range(6):
+            x0 = -2.94 + i * 0.98
             region = 'hair' if i % 2 == 0 else 'skin'
-            pts = [V(x0, 2.6, FRONT + 0.05), V(x0 + 1.45, 2.6, FRONT + 0.05), V(x0 + 1.45, 2.1, FRONT + 1.1),
-                   V(x0, 2.1, FRONT + 1.1)]
-            quad(p, pts, region, V(0, 1, 0.5), 0.04)
-            quad(p, list(reversed(pts)), region, V(0, -1, -0.5), -0.1)
-            quad(p, [V(x0, 2.1, FRONT + 1.1), V(x0 + 1.45, 2.1, FRONT + 1.1), V(x0 + 1.45, 1.92, FRONT + 1.1),
-                     V(x0, 1.92, FRONT + 1.1)], region, Z, 0.0)
+            pts = [V(x0, 2.58, FRONT + 0.06), V(x0 + 0.98, 2.58, FRONT + 0.06), V(x0 + 0.98, 2.08, FRONT + 1.10),
+                   V(x0, 2.08, FRONT + 1.10)]
+            quad(p, pts, region, V(0, 1, 0.5), 0.05)
+            quad(p, list(reversed(pts)), region, V(0, -1, -0.5), -0.10)
+            quad(p, [V(x0, 2.08, FRONT + 1.10), V(x0 + 0.98, 2.08, FRONT + 1.10), V(x0 + 0.98, 1.88, FRONT + 1.10),
+                     V(x0, 1.88, FRONT + 1.10)], region, Z, 0.02)
+            quad(p, [V(x0 + 0.98, 2.08, FRONT + 1.10), V(x0, 2.08, FRONT + 1.10), V(x0, 1.88, FRONT + 1.10),
+                     V(x0 + 0.98, 1.88, FRONT + 1.10)], region, -Z, -0.10)
+        for ax in (-2.88, 0.0, 2.88):
+            rod(p, (ax, 1.78, FRONT + 0.08), (ax, 2.06, FRONT + 1.06), 0.022, 'metal', n=4)
     else:
         for i in (0, 2):
             a, b = bay_edges(i)
-            window_dress(p, a, b, SLAB, 0.8, 2.2, False, ('skin', 'primary'))
+            window_dress(p, a, b, SLAB, 0.88, 2.32, True, ('skin', 'primary'))
         a, b = bay_edges(1)
-        # A doorcase: two pilasters and a cornice hood over a fanlight.
-        for x in (a - 0.16, b):
-            proud(p, x, x + 0.16, SLAB, 2.45, FRONT, FRONT + 0.1, 'skin', 0.04, top=False)
-        proud(p, a - 0.26, b + 0.26, 2.45, 2.62, FRONT, FRONT + 0.22, 'skin', 0.08)
-        proud(p, a - 0.1, b + 0.1, SLAB, SLAB + 0.16, FRONT, FRONT + 0.3, 'secondary', 0.0)
+        # Classical stone doorcase: moulded pilasters with plinths & capitals, corbelled pediment hood, and threshold steps.
+        for x in (a - 0.18, b):
+            proud(p, x, x + 0.18, SLAB, 2.48, FRONT, FRONT + 0.12, 'skin', 0.04, top=False)
+            proud(p, x - 0.02, x + 0.20, 2.34, 2.48, FRONT, FRONT + 0.16, 'skin', 0.08)
+        proud(p, a - 0.28, b + 0.28, 2.48, 2.66, FRONT, FRONT + 0.24, 'skin', 0.08)
+        proud(p, a - 0.32, b + 0.32, 2.66, 2.75, FRONT, FRONT + 0.29, 'skin', 0.12)
+        proud(p, a - 0.12, b + 0.12, SLAB, SLAB + 0.16, FRONT, FRONT + 0.30, 'secondary', 0.02)
 
 
 # ---- Street damage and debris ---------------------------------------------------------
@@ -704,54 +880,91 @@ def wreck_fire(p):
 # ---- Vehicles -----------------------------------------------------------------------------
 
 def tyre(p, x, y, z, r, w, side):
-    """A tyre with a dished hub. Its axle runs along X; `side` is the outer side."""
-    p.prism(V(x - side * w / 2, y, z), V(x + side * w / 2, y, z), r, r, 8, 'hair', up=Y, ao=-0.04)
-    p.prism(V(x + side * w / 2, y, z), V(x + side * (w / 2 + 0.02), y, z), r * 0.55, r * 0.45, 6, 'metal', up=Y,
-            cap_start=False, ao=0.06)
+    """A sculpted off-road tyre with a recessed rim dish and bolted hub. Its axle runs along X; `side` is outer."""
+    p.prism(V(x - side * w / 2, y, z), V(x + side * w / 2, y, z), r, r, 10, 'hair', up=Y, ao=-0.04)
+    p.prism(V(x + side * w / 2, y, z), V(x + side * (w / 2 + 0.018), y, z), r * 0.62, r * 0.52, 8, 'primary', up=Y,
+            cap_start=False, ao=0.04)
+    p.prism(V(x + side * (w / 2 + 0.016), y, z), V(x + side * (w / 2 + 0.042), y, z), r * 0.28, r * 0.22, 6, 'metal',
+            up=Y, cap_start=False, ao=0.08)
+    for k in range(5):
+        a = k * 2 * pi / 5
+        p.box(V(x + side * (w / 2 + 0.022), y + r * 0.42 * sin(a), z + r * 0.42 * cos(a)),
+              (0.018, 0.032, 0.032), 'metal', ao=0.06)
 
 
 def utility_car(p):
-    """An open four by four utility car: a flat bonnet, a fold-down screen frame, two seats, a rear bench and a
-    spare wheel on the tail. It faces +Z."""
+    """An open four by four utility car: slatted grille, brush-guarded headlamps, dual-pane screen with wipers,
+    bucket seats, steering wheel, pioneer tools, folded top bows, spare wheel and jerrycan. It faces +Z."""
     r = 0.36
     for x in (-0.68, 0.68):
         for z in (-1.05, 1.1):
             tyre(p, x, r, z, r, 0.24, 1 if x > 0 else -1)
-    # The tub, the scuttle and the bonnet.
-    p.box((0, 0.74, -0.55), (1.38, 0.5, 2.1), 'primary', bevel=0.04, ao=-0.02)
-    p.loft([[V(-0.6, 0.62, z), V(0.6, 0.62, z), V(0.6, 1.02 - 0.06 * (z > 1), z), V(-0.6, 1.02 - 0.06 * (z > 1), z)]
-            for z in (0.5, 1.62)], 'primary', cap_start=False, cap_end=True, ao=0.04)
-    # Grille slots and headlamps on the nose.
-    for x in (-0.3, -0.15, 0.0, 0.15, 0.3):
-        quad(p, [V(x - 0.04, 0.66, 1.625), V(x + 0.04, 0.66, 1.625), V(x + 0.04, 0.92, 1.625), V(x - 0.04, 0.92, 1.625)],
-             'eye', Z, 0.0)
+    # Chassis rails, axles & bumpers.
     for x in (-0.42, 0.42):
-        p.prism(V(x, 0.86, 1.6), V(x, 0.86, 1.7), 0.09, 0.09, 6, 'accent', up=Y, cap_start=False, ao=0.2)
-    # Flat wings over the wheels and a running board between them.
+        block(p, x - 0.05, x + 0.05, 0.36, 0.50, -1.55, 1.62, 'metal', -0.08)
+    for z in (-1.05, 1.1):
+        rod(p, (-0.64, r, z), (0.64, r, z), 0.045, 'metal', n=5)
+    p.box((0, 0.52, 1.70), (1.56, 0.11, 0.10), 'metal', ao=0.04)
+    for x in (-0.54, 0.54):
+        p.box((x, 0.52, 1.76), (0.06, 0.09, 0.08), 'metal', ao=0.08)
+        p.box((x, 0.52, -1.66), (0.28, 0.10, 0.08), 'metal', ao=0.02)
+    # The tub (hollowed passenger cockpit + side doorways), scuttle and contoured bonnet.
+    p.box((0, 0.58, -0.55), (1.36, 0.16, 2.1), 'primary', ao=-0.06)
     for side in (-1, 1):
-        p.box((side * 0.72, 0.8, 1.1), (0.3, 0.05, 0.95), 'secondary', ao=0.04)
-        p.box((side * 0.72, 0.8, -1.05), (0.3, 0.05, 0.9), 'secondary', ao=0.04)
-        p.box((side * 0.72, 0.5, 0.03), (0.28, 0.04, 1.2), 'secondary', ao=-0.04)
-    # The screen frame with a dark glass pane.
-    for x in (-0.62, 0.62):
-        rod(p, (x, 1.0, 0.45), (x, 1.62, 0.36), 0.03, 'secondary', n=4)
-    rod(p, (-0.64, 1.62, 0.36), (0.64, 1.62, 0.36), 0.03, 'secondary', n=4)
-    quad(p, [V(-0.58, 1.04, 0.44), V(0.58, 1.04, 0.44), V(0.58, 1.58, 0.37), V(-0.58, 1.58, 0.37)], 'eye', V(0, 0.15, 1),
-         0.1)
-    quad(p, [V(0.58, 1.04, 0.44), V(-0.58, 1.04, 0.44), V(-0.58, 1.58, 0.37), V(0.58, 1.58, 0.37)], 'eye', V(0, -0.15, -1),
+        p.box((side * 0.64, 0.84, -1.06), (0.10, 0.42, 1.08), 'primary', ao=0.02)
+        p.box((side * 0.64, 0.72, 0.02), (0.10, 0.18, 1.08), 'primary', ao=-0.02)
+    p.box((0, 0.84, -1.55), (1.38, 0.46, 0.10), 'primary', ao=0.0)
+    p.box((0, 0.84, 0.48), (1.36, 0.44, 0.16), 'primary', ao=0.02)
+    p.loft([[V(-0.58, 0.60, z), V(0.58, 0.60, z), V(0.56, 1.03 - 0.06 * (z > 1), z), V(-0.56, 1.03 - 0.06 * (z > 1), z)]
+            for z in (0.48, 1.62)], 'primary', cap_start=False, cap_end=True, ao=0.04)
+    # 7-slot radiator grille, brush-guarded headlamps and blackout marker light.
+    for k in range(7):
+        gx = -0.33 + k * 0.11
+        p.box((gx, 0.79, 1.63), (0.055, 0.25, 0.025), 'eye', ao=-0.08)
+    for x in (-0.45, 0.45):
+        p.prism(V(x, 0.86, 1.59), V(x, 0.86, 1.70), 0.095, 0.095, 8, 'accent', up=Y, cap_start=False, ao=0.20)
+        p.box((x, 0.96, 1.67), (0.20, 0.022, 0.08), 'metal', ao=0.04)
+    p.prism(V(-0.70, 0.90, 1.38), V(-0.70, 0.90, 1.50), 0.055, 0.05, 6, 'metal', up=Y, ao=0.06)
+    # Flat stepped wings over wheels, fender grab handles and running boards.
+    for side in (-1, 1):
+        p.box((side * 0.72, 0.82, 1.12), (0.30, 0.055, 0.96), 'secondary', ao=0.04)
+        p.box((side * 0.72, 0.72, 1.58), (0.28, 0.18, 0.05), 'secondary', up=V(0, 0.7, 0.7).normalized(), ao=0.02)
+        p.box((side * 0.72, 0.82, -1.05), (0.30, 0.055, 0.92), 'secondary', ao=0.04)
+        p.box((side * 0.72, 0.50, 0.03), (0.28, 0.04, 1.22), 'secondary', ao=-0.04)
+        rod(p, (side * 0.72, 0.98, -1.38), (side * 0.72, 0.98, -0.78), 0.018, 'metal', n=4)
+    # Pioneer shovel & axe strapped on the left hull side.
+    rod(p, (-0.72, 0.76, -0.52), (-0.72, 0.88, 0.34), 0.022, 'secondary', n=4)
+    p.box((-0.73, 0.75, -0.62), (0.04, 0.18, 0.24), 'metal', ao=0.04)
+    # Framed split windscreen with wipers and hood latches.
+    for x in (-0.63, 0.0, 0.63):
+        rod(p, (x, 1.0, 0.45), (x, 1.62, 0.36), 0.028 if x else 0.02, 'secondary', n=4)
+    for y, z in ((1.02, 0.45), (1.62, 0.36)):
+        rod(p, (-0.64, y, z), (0.64, y, z), 0.028, 'secondary', n=4)
+    quad(p, [V(-0.60, 1.04, 0.44), V(0.60, 1.04, 0.44), V(0.60, 1.58, 0.37), V(-0.60, 1.58, 0.37)], 'eye', V(0, 0.15, 1),
+         0.10)
+    quad(p, [V(0.60, 1.04, 0.44), V(-0.60, 1.04, 0.44), V(-0.60, 1.58, 0.37), V(0.60, 1.58, 0.37)], 'eye', V(0, -0.15, -1),
          0.0)
-    # Seats, a steering wheel and a rear bench.
-    for x in (-0.32, 0.32):
-        p.box((x, 1.04, -0.05), (0.46, 0.1, 0.46), 'skin', ao=0.04)
-        p.box((x, 1.3, -0.3), (0.46, 0.46, 0.08), 'skin', ao=0.02)
-    p.box((0, 1.04, -1.25), (1.16, 0.1, 0.5), 'skin', ao=0.04)
-    rod(p, (-0.32, 0.98, 0.32), (-0.32, 1.22, 0.16), 0.02, 'metal', n=3)
-    p.prism(V(-0.32, 1.22, 0.16), V(-0.32, 1.25, 0.12), 0.17, 0.17, 8, 'hair', up=Y, ao=0.04)
-    # A spare wheel and a jerrycan on the tail.
-    p.prism(V(0.32, 0.86, -1.63), V(0.32, 0.86, -1.83), 0.34, 0.34, 8, 'hair', up=Y, ao=0.0)
-    p.box((-0.36, 0.84, -1.72), (0.3, 0.42, 0.16), 'secondary', ao=0.02)
-    # A pale recognition disc on the bonnet.
-    disc = [V(0.22 * cos(k * pi / 4), 1.025, 1.05 + 0.22 * sin(k * pi / 4)) for k in range(8)]
+    for wx in (-0.30, 0.28):
+        rod(p, (wx, 1.54, 0.39), (wx + 0.14, 1.24, 0.43), 0.012, 'metal', n=3)
+    # Bucket seats, rear bench, spoked steering wheel, gear stick and dashboard gauges.
+    for x in (-0.33, 0.33):
+        p.box((x, 0.90, -0.05), (0.46, 0.12, 0.46), 'skin', bevel=0.02, ao=0.04)
+        p.box((x, 1.22, -0.28), (0.46, 0.50, 0.09), 'skin', bevel=0.02, ao=0.02)
+    p.box((0, 0.94, -1.22), (1.14, 0.12, 0.48), 'skin', bevel=0.02, ao=0.04)
+    p.box((0, 1.22, -1.44), (1.14, 0.44, 0.08), 'skin', ao=0.02)
+    rod(p, (-0.33, 0.88, 0.40), (-0.33, 1.22, 0.15), 0.022, 'metal', n=4)
+    p.prism(V(-0.33, 1.21, 0.16), V(-0.33, 1.25, 0.12), 0.18, 0.18, 10, 'hair', up=Y, ao=0.04)
+    rod(p, (-0.06, 0.66, 0.16), (-0.04, 1.02, 0.06), 0.015, 'metal', n=3)
+    # Folded canvas top bows on rear corners, spare wheel and strapped jerrycan on the tail.
+    for side in (-1, 1):
+        rod(p, (side * 0.68, 0.92, -1.52), (side * 0.68, 1.06, -0.96), 0.02, 'metal', n=4)
+    rod(p, (-0.68, 1.06, -1.52), (0.68, 1.06, -1.52), 0.02, 'metal', n=4)
+    p.prism(V(0.32, 0.88, -1.62), V(0.32, 0.88, -1.84), 0.35, 0.35, 10, 'hair', up=Y, ao=0.0)
+    p.prism(V(0.32, 0.88, -1.84), V(0.32, 0.88, -1.86), 0.18, 0.15, 6, 'primary', up=Y, cap_start=False, ao=0.06)
+    p.box((-0.36, 0.86, -1.72), (0.30, 0.44, 0.17), 'secondary', bevel=0.02, ao=0.02)
+    p.box((-0.36, 0.86, -1.72), (0.33, 0.06, 0.19), 'metal', ao=0.04)
+    # Pale recognition star disc on the bonnet.
+    disc = [V(0.22 * cos(k * pi / 4), 1.03, 1.05 + 0.22 * sin(k * pi / 4)) for k in range(8)]
     p.face([p.vert(v) for v in disc], 'accent', toward=Y, ao=0.1)
 
 

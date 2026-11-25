@@ -18,7 +18,7 @@ from math import cos, exp, hypot, pi, sin
 from mathutils import Matrix
 from polykit import V, X, Y, Z
 from props_environment_ww2 import block, entry, road, section
-from props_environment_ww2_armour import disc, quad, track, wheel
+from props_environment_ww2_armour import disc, quad, track, track_grousers, wheel
 from props_environment_ww2_finish import extrusion
 from props_environment_ww2_front import bag, brick_chunks, jitter, rod
 from props_environment_ww2_townscape import smoke_plume, wreck_fire
@@ -31,71 +31,118 @@ def patch(p, points, region, toward=Y, ao=0.0):
 # ---- Ruined multi-storey shells -------------------------------------------------------
 
 def ruin_shell(p, storeys):
-    """A blown-out terrace shell with exposed joists, a broken stair and shattered rafters."""
+    """A blown-out terrace shell with thick 0.26 m masonry walls, stepped brick crests, recessed window reveals,
+    crooked hanging shutters, exposed wallpapered chimney breasts, splintered joists, broken stair and shattered rafters."""
     h = 2.7 * storeys
     zf = 1.85
+    wt = 0.26
     block(p, -3, 3, 0, 0.10, -2, 2, 'metal')
-    # The left party wall stands almost to the eaves. Its broken head steps down.
-    for z0, z1, top in ((-2, -0.9, h), (-0.9, 0.2, h - 0.8), (0.2, 1.1, h - 2.0), (1.1, 1.95, h - 1.3)):
-        block(p, -3, -2.82, 0.10, top, z0, z1, 'skin')
-        block(p, -3.01, -2.81, top - 0.12, top + 0.01, z0 + 0.005, z1 - 0.005, 'secondary', 0.1)
-    # The right party wall has fallen into the next lot.
-    for z0, z1, top in ((-2, -1.0, h * 0.62), (-1.0, 0.2, h * 0.36), (0.2, 1.95, 1.2)):
-        block(p, 2.82, 3, 0.10, top, z0, z1, 'skin')
-    # The back wall keeps its piers. The window bays are blown open.
-    for x0, x1, top in ((-2.82, -2.05, h - 0.3), (-0.55, 0.55, h - 1.1), (2.05, 2.82, h * 0.55)):
-        block(p, x0, x1, 0.10, top, -2, -1.82, 'skin')
+    # Left party wall stands nearly to the eaves with thick masonry and staggered broken brick teeth.
+    for i, (z0, z1, top) in enumerate(((-2, -0.9, h), (-0.9, 0.2, h - 0.75), (0.2, 1.1, h - 1.95), (1.1, 1.95, h - 1.25))):
+        block(p, -3, -3 + wt, 0.10, top, z0, z1, 'skin', 0.02 * (i % 2))
+        block(p, -3.01, -3 + wt + 0.01, top - 0.14, top + 0.02, z0 + 0.005, z1 - 0.005, 'secondary', 0.08)
+        for b_idx in range(3):
+            bz = z0 + 0.14 + b_idx * ((z1 - z0 - 0.28) / 2.0)
+            bh = 0.08 + 0.12 * ((i + b_idx) % 3) / 2.0
+            block(p, -2.99, -3 + wt - 0.02, top + 0.02, top + 0.02 + bh, bz - 0.11, bz + 0.11, 'secondary',
+                  jitter(i * 5 + b_idx, 0.06))
+    # Right party wall has collapsed into the adjacent lot with stepped jagged masonry.
+    for i, (z0, z1, top) in enumerate(((-2, -1.0, h * 0.62), (-1.0, 0.2, h * 0.36), (0.2, 1.95, 1.25))):
+        block(p, 3 - wt, 3, 0.10, top, z0, z1, 'skin', -0.02 * (i % 2))
+        block(p, 3 - wt - 0.01, 3.01, top - 0.12, top + 0.02, z0 + 0.005, z1 - 0.005, 'secondary', 0.08)
+        for b_idx in range(2):
+            bz = z0 + 0.25 + b_idx * ((z1 - z0 - 0.5))
+            block(p, 3 - wt + 0.02, 2.98, top + 0.02, top + 0.14 + 0.06 * b_idx, bz - 0.12, bz + 0.12, 'secondary', 0.04)
+    # Thick back wall keeps piers and spandrels with stone sills & broken brick teeth.
+    for i, (x0, x1, top) in enumerate(((-3 + wt, -2.02, h - 0.28), (-0.58, 0.58, h - 1.08), (2.02, 3 - wt, h * 0.56))):
+        block(p, x0, x1, 0.10, top, -2, -2 + wt, 'skin')
+        block(p, x0 + 0.05, x1 - 0.05, top, top + 0.14, -1.98, -2 + wt - 0.02, 'secondary', 0.06)
     for k in range(storeys):
         y = 0.10 + 2.7 * k
-        for x0, x1 in ((-2.05, -0.55), (0.55, 2.05)):
+        for x0, x1 in ((-2.02, -0.58), (0.58, 2.02)):
             if k == storeys - 1 and x0 > 0:
                 continue
-            block(p, x0, x1, y, y + 0.85, -2, -1.82, 'skin' if k % 2 == 0 else 'primary', 0.04 * k)
-    # The front keeps a shop fascia and broken piers above it.
-    for x0, x1, top in ((-2.82, -2.1, h - 0.2), (-0.45, 0.45, h - 1.6), (2.1, 2.82, h * 0.48)):
-        block(p, x0, x1, 0.10, top, zf - 0.1, zf + 0.1, 'skin')
-    block(p, -2.81, 0.9, 2.45, 2.95, zf - 0.09, zf + 0.12, 'accent', 0.04)
-    block(p, -2.1, -0.45, 0.10, 0.6, zf - 0.1, zf + 0.1, 'skin')
+            block(p, x0, x1, y, y + 0.85, -2, -2 + wt, 'skin' if k % 2 == 0 else 'primary', 0.04 * k)
+            block(p, x0 - 0.06, x1 + 0.06, y + 0.85, y + 0.94, -2.04, -2 + wt + 0.04, 'secondary', 0.08)
+    # Thick front masonry piers, shop fascia, stone sills, lintels, quoins & crooked hanging shutter.
+    for x0, x1, top in ((-3 + wt, -2.08, h - 0.18), (-0.48, 0.48, h - 1.55), (2.08, 3 - wt, h * 0.48)):
+        block(p, x0, x1, 0.10, top, zf - 0.13, zf + 0.13, 'skin')
+        block(p, x0 + 0.06, x1 - 0.06, top, top + 0.15, zf - 0.11, zf + 0.11, 'secondary', 0.06)
+    # Alternating corner quoins on the standing left front pier.
+    for q in range(int((h - 0.8) / 0.54)):
+        qy = 0.55 + q * 0.54
+        qw = 0.36 if q % 2 == 0 else 0.24
+        block(p, -3.0, -3.0 + qw, qy + 0.03, qy + 0.50, zf + 0.12, zf + 0.16, 'skin', 0.06)
+    block(p, -2.81, 0.9, 2.45, 2.95, zf - 0.11, zf + 0.16, 'accent', 0.04)
+    block(p, -2.84, 0.92, 2.95, 3.04, zf - 0.10, zf + 0.21, 'secondary', 0.08)
+    block(p, -2.08, -0.48, 0.10, 0.62, zf - 0.13, zf + 0.13, 'skin')
     for k in range(1, storeys):
         y = 2.7 * k
-        block(p, -2.1, -0.45, y + 0.2, y + 1.0, zf - 0.1, zf + 0.1, 'skin')
+        block(p, -2.08, -0.48, y + 0.20, y + 1.0, zf - 0.13, zf + 0.13, 'skin')
+        block(p, -2.16, -0.40, y + 0.92, y + 1.02, zf - 0.13, zf + 0.22, 'secondary', 0.08)
         if k == 1:
-            block(p, 0.45, 1.6, y + 0.2, y + 0.75, zf - 0.1, zf + 0.1, 'skin')
-    # Wallpaper and the ghost of a fireplace mark each floor on the party wall.
+            block(p, 0.48, 1.62, y + 0.20, y + 0.78, zf - 0.13, zf + 0.13, 'skin')
+            # Crooked broken shutter hanging off the first-floor jamb.
+            p.box((-2.25, y + 1.56, zf + 0.18), (0.36, 1.08, 0.04), 'primary',
+                  right=V(0.92, -0.35, 0.18).normalized(), ao=0.04)
+            for sl in range(4):
+                p.box((-2.25, y + 1.22 + sl * 0.22, zf + 0.205), (0.28, 0.03, 0.03), 'secondary',
+                      right=V(0.92, -0.35, 0.18).normalized(), ao=-0.04)
+    # Multi-storey exposed wallpaper, wainscot dado rail & recessed chimney breast fireplaces on left party wall.
     for k in range(storeys):
         y = 0.10 + 2.7 * k
-        top = min(y + 2.5, h - 0.4 - 0.8 * (k == storeys - 1))
-        patch(p, [V(-2.817, y + 0.3, -1.8), V(-2.817, y + 0.3, 0.1), V(-2.817, top, 0.1), V(-2.817, top, -1.8)],
-              'primary', X, 0.04 * k)
-        patch(p, [V(-2.81, y + 0.1, -1.2), V(-2.81, y + 0.1, -0.5), V(-2.81, y + 1.1, -0.65),
-                  V(-2.81, y + 1.1, -1.05)], 'eye', X, 0.1)
-    # Joists span from the back wall. The right ends have snapped and hang down.
+        top = min(y + 2.52, h - 0.35 - 0.8 * (k == storeys - 1))
+        patch(p, [V(-3 + wt + 0.004, y + 0.88, -1.72), V(-3 + wt + 0.004, y + 0.88, 0.15),
+                  V(-3 + wt + 0.004, top, 0.15), V(-3 + wt + 0.004, top, -1.72)], 'primary', X, 0.04 * k)
+        patch(p, [V(-3 + wt + 0.004, y + 0.06, -1.72), V(-3 + wt + 0.004, y + 0.06, 0.15),
+                  V(-3 + wt + 0.004, y + 0.88, 0.15), V(-3 + wt + 0.004, y + 0.88, -1.72)], 'secondary', X, -0.05)
+        block(p, -3 + wt, -3 + wt + 0.05, y + 0.85, y + 0.91, -1.72, 0.15, 'skin', 0.04)
+        # Chimney breast + hearth opening + mantel shelf.
+        block(p, -3 + wt, -3 + wt + 0.24, y, top, -1.32, -0.38, 'skin', -0.04)
+        patch(p, [V(-3 + wt + 0.245, y + 0.08, -1.16), V(-3 + wt + 0.245, y + 0.08, -0.54),
+                  V(-3 + wt + 0.245, y + 0.98, -0.64), V(-3 + wt + 0.245, y + 0.98, -1.06)], 'eye', X, -0.10)
+        block(p, -3 + wt, -3 + wt + 0.32, y + 1.06, y + 1.14, -1.38, -0.32, 'secondary', 0.06)
+    # Dense timber floor joists + overhanging splintered floorboards + snapped hanging joists.
     for k in range(1, storeys):
         y = 2.7 * k
-        for i, x in enumerate((-2.55, -1.85, -1.15, -0.45, 0.25)):
-            if i < 3:
-                block(p, x - 0.05, x + 0.05, y - 0.1, y + 0.1, -1.82, 1.75, 'secondary', 0.04 * i)
+        for i, x in enumerate((-2.52, -2.02, -1.52, -1.02, -0.52, -0.02, 0.48)):
+            if i < 4:
+                block(p, x - 0.055, x + 0.055, y - 0.12, y + 0.10, -1.74, 1.72, 'secondary', 0.03 * (i % 3))
             else:
-                end = V(x + 0.25, y - 0.55 - 0.25 * (i - 3), 0.2 - 0.6 * (i - 3))
-                rod(p, (x, y, -1.82), end, 0.07, 'secondary', n=4)
-        block(p, -2.82, -1.0, y + 0.1, y + 0.14, -1.82, 0.9, 'secondary', -0.04)
-    # A broken stair climbs the party wall and stops short of the first floor.
+                end = V(x + 0.22, y - 0.45 - 0.28 * (i - 4), 0.35 - 0.55 * (i - 4))
+                rod(p, (x, y, -1.74), end, 0.065, 'secondary', n=4)
+        for b_idx in range(6):
+            bx0 = -2.74 + b_idx * 0.31
+            end_z = 1.15 - 0.18 * ((b_idx * 3 + k) % 4)
+            block(p, bx0, bx0 + 0.29, y + 0.10, y + 0.145, -1.74, end_z, 'secondary', jitter(b_idx + k * 7, 0.05))
+    # Broken wooden stair with stringer, risers, treads and snapped balustrade posts climbing the left wall.
     run = V(0, 2.1, -2.6)
-    p.box(V(-2.62, 0.10 + run.y / 2, 1.1 + run.z / 2) + V(0, 0, 0), (0.08, 0.26, run.length), 'secondary',
+    p.box(V(-2.60, 0.10 + run.y / 2, 1.1 + run.z / 2), (0.09, 0.28, run.length), 'secondary',
           up=V(0, 2.6, 2.1).normalized(), right=X)
-    for i in range(4):
-        t = (i + 0.5) / 5.4
-        block(p, -2.8, -2.05, 0.10 + run.y * t - 0.04, 0.10 + run.y * t, 1.1 + run.z * t - 0.14,
-              1.1 + run.z * t + 0.14, 'secondary', 0.06 - 0.03 * i)
-    # Rafters and a slab of roof hang from the high wall head.
+    p.box(V(-1.98, 0.10 + run.y / 2, 1.1 + run.z / 2), (0.08, 0.26, run.length), 'secondary',
+          up=V(0, 2.6, 2.1).normalized(), right=X)
+    for i in range(6):
+        t = (i + 0.5) / 6.4
+        ty = 0.10 + run.y * t
+        tz = 1.1 + run.z * t
+        block(p, -2.74, -1.96, ty - 0.045, ty, tz - 0.14, tz + 0.14, 'secondary', 0.06 - 0.02 * i)
+        if i in (0, 2, 4):
+            rod(p, (-1.98, ty, tz), (-1.98, ty + 0.72 - 0.12 * (i == 4), tz), 0.028, 'secondary', n=4)
+    # Shattered roof rafters, purlin, lath battens and sagging slate roof slab hanging from the high wall head.
     top = h
-    for i, z in enumerate((-1.7, -0.6)):
-        rod(p, (-2.85, top, z), (-0.6 + 0.5 * i, top - 1.6 - 0.5 * i, z + 0.4), 0.07, 'secondary', n=4)
-    p.box((-2.0, top - 0.55, -1.3), (1.6, 0.08, 1.2), 'metal', right=V(0.8, -0.55, 0).normalized(), ao=-0.04)
-    # Fallen masonry fills the ground floor.
-    brick_chunks(p, 71, [(1.4, 0.10, 0.4, 0.42), (0.6, 0.10, -1.2, 0.38), (2.4, 0.4, 0.7, 0.4), (-0.4, 0.10, 0.9, 0.3)])
-    p.box((1.7, 0.45, -0.2), (1.6, 0.7, 2.0), 'secondary', taper=(0.35, 0.6), right=V(1, 0, 0.3).normalized(),
+    for i, z in enumerate((-1.78, -1.18, -0.58, 0.05)):
+        rod(p, (-2.85, top, z), (-0.45 + 0.42 * i, top - 1.55 - 0.32 * i, z + 0.32), 0.07, 'secondary', n=4)
+    for l_idx in range(3):
+        rod(p, (-2.6 + l_idx * 0.55, top - 0.25 - l_idx * 0.36, -1.85),
+            (-2.6 + l_idx * 0.55, top - 0.25 - l_idx * 0.36, -0.25), 0.028, 'secondary', n=4)
+    p.box((-1.95, top - 0.52, -1.25), (1.7, 0.08, 1.35), 'metal', right=V(0.8, -0.55, 0).normalized(), ao=-0.04)
+    # Rich fallen masonry mound, timber beam and scattered bricks filling the ground floor.
+    brick_chunks(p, 71, [(1.4, 0.10, 0.4, 0.42), (0.6, 0.10, -1.2, 0.38), (2.4, 0.4, 0.7, 0.4),
+                         (-0.4, 0.10, 0.9, 0.3), (1.9, 0.55, -0.5, 0.36), (0.9, 0.32, 0.1, 0.32),
+                         (2.1, 0.25, 1.2, 0.30), (0.1, 0.10, -0.3, 0.28)])
+    p.box((1.7, 0.48, -0.2), (1.7, 0.76, 2.1), 'secondary', taper=(0.35, 0.6), right=V(1, 0, 0.3).normalized(),
           ao=-0.04)
+    rod(p, (0.4, 0.12, 1.2), (2.3, 0.92, -0.9), 0.075, 'secondary', n=4)
 
 
 # ---- Interiors ------------------------------------------------------------------------
@@ -366,47 +413,57 @@ def hill_backdrop(p):
 # ---- Vehicles -------------------------------------------------------------------------------
 
 def tank_destroyer(p):
-    """A low casemate tank destroyer with a long gun in a sloped front plate."""
+    """A hero low casemate tank destroyer (Jagdpanther/Jagdpanzer style): 6 road wheels + return rollers +
+    toothed sprocket + articulated track links, side skirts, sculpted sloped casemate, heavy mantlet & baffled
+    muzzle brake, vision cupola, engine deck louvres, twin exhausts, spare tracks and stowage."""
     profile = [(-2.9, 0.42), (-2.55, 0.0), (2.5, 0.0), (2.95, 0.5), (2.65, 0.86), (-2.7, 0.86)]
     for side in (-1, 1):
         x0, x1 = sorted((side * 0.95, side * 1.5))
         track(p, x0, x1, profile)
-        for i in range(4):
-            disc(p, side * 1.5, 0.42, -1.85 + i * 1.2, 0.38, side, 'secondary')
+        track_grousers(p, side * 1.225, 0.54, -2.55, 2.55, 0.86, count=14)
+        for i in range(6):
+            disc(p, side * 1.5, 0.36, -2.05 + i * 0.82, 0.32, side, 'secondary' if i % 2 else 'primary', n=8,
+                 depth=0.05 + 0.04 * (i % 2))
+        disc(p, side * 1.5, 0.52, 2.60, 0.27, side, 'metal', n=8, depth=0.08)
+        disc(p, side * 1.5, 0.50, -2.62, 0.25, side, 'metal', n=8, depth=0.07)
         block(p, *sorted((side * 0.9, side * 1.56)), 0.86, 0.92, -2.85, 2.85, 'primary', 0.04)
-        # Skirt plates hang over the upper run.
         p.box((side * 1.6, 0.92, -0.2), (0.04, 0.42, 4.2), 'primary', ao=-0.02 * side)
     section(p, -0.95, 0.95, [(-2.7, 0.3), (2.6, 0.3), (2.95, 0.86), (-2.8, 0.86)], 'primary', -0.04)
-    # The casemate slopes on all sides. The gun leaves through the front plate.
     outline = [(-1.5, -2.7), (1.5, -2.7), (1.5, 1.2), (1.1, 2.9), (-1.1, 2.9), (-1.5, 1.2)]
     rings = [[V(x, 0.92, z) for x, z in outline], [V(x * 0.78, 1.86, z * 0.86 - 0.35) for x, z in outline]]
     p.loft(rings, 'primary', cap_start=True, cap_end=True, ao=0.03)
-    p.box((0.18, 1.45, 2.18), (0.72, 0.62, 0.42), 'primary', bevel=0.04, up=V(0, 1, -0.45).normalized(), ao=0.06)
-    p.prism(V(0.18, 1.45, 2.4), V(0.18, 1.45, 5.6), 0.1, 0.085, 6, 'primary')
-    p.box((0.18, 1.45, 5.7), (0.26, 0.22, 0.34), 'metal', ao=0.06)
-    p.prism(V(-0.55, 1.86, -1.0), V(-0.55, 2.1, -1.0), 0.28, 0.24, 6, 'primary', up=X, ao=0.05)
-    p.box((0.45, 1.88, -1.2), (0.5, 0.06, 0.6), 'metal')
-    rod(p, (0.6, 1.88, -1.6), (0.6, 2.3, -1.6), 0.03, 'metal')
-    # Stowage, spare links and a towing cable.
-    p.box((0, 1.12, -3.0), (1.6, 0.4, 0.3), 'secondary', bevel=0.02, ao=-0.04)
+    # Contoured cast mantlet, stepped long barrel & baffled muzzle brake.
+    p.box((0.18, 1.45, 2.18), (0.78, 0.64, 0.46), 'primary', bevel=0.06, up=V(0, 1, -0.45).normalized(), ao=0.06)
+    p.prism(V(0.18, 1.45, 2.40), V(0.18, 1.45, 3.60), 0.13, 0.11, 8, 'primary', cap_start=False)
+    p.prism(V(0.18, 1.45, 3.60), V(0.18, 1.45, 5.60), 0.095, 0.085, 8, 'primary', cap_start=False)
+    p.prism(V(0.18, 1.45, 5.56), V(0.18, 1.45, 5.92), 0.16, 0.16, 8, 'metal', ao=0.06)
+    for sx in (-1, 1):
+        p.box((0.18 + sx * 0.15, 1.45, 5.74), (0.04, 0.12, 0.16), 'eye', ao=-0.12)
+    # Commander cupola, loader hatch, periscope, engine deck louvres & twin exhaust stacks.
+    p.prism(V(-0.55, 1.86, -1.0), V(-0.55, 2.16, -1.0), 0.30, 0.27, 8, 'primary', up=X, ao=0.05)
+    p.box((-0.55, 2.18, -1.0), (0.42, 0.05, 0.42), 'metal', ao=0.08)
+    p.box((0.45, 1.88, -1.2), (0.5, 0.07, 0.6), 'metal', bevel=0.015)
+    rod(p, (0.6, 1.88, -1.6), (0.6, 2.35, -1.6), 0.03, 'metal')
+    for lv in range(4):
+        block(p, -0.95, 0.95, 1.86, 1.90, -2.55 + lv * 0.20, -2.45 + lv * 0.20, 'metal', -0.06)
+    for ex in (-0.52, 0.52):
+        p.prism(V(ex, 0.95, -2.85), V(ex, 1.56, -2.92), 0.09, 0.085, 6, 'metal', up=X, ao=-0.04)
+    p.box((0, 1.12, -3.0), (1.6, 0.4, 0.3), 'secondary', bevel=0.03, ao=-0.04)
     for x in (-0.6, 0.6):
-        p.box((x, 1.32, 2.86), (0.5, 0.05, 0.42), 'metal', up=V(0, 1, 0.6).normalized(), ao=-0.04)
+        p.box((x, 1.32, 2.86), (0.5, 0.06, 0.44), 'metal', up=V(0, 1, 0.6).normalized(), ao=-0.04)
     rod(p, (1.25, 1.05, -2.3), (1.25, 1.05, 1.0), 0.035, 'secondary')
-    # Unit signs and a number sit on both casemate sides.
     for side in (-1, 1):
         x = side * 1.42
         quad(p, [V(x, 1.08, -1.6), V(x, 1.08, -1.0), V(x, 1.4, -1.0), V(x, 1.4, -1.6)], 'accent', V(0, 1.3, -1.3),
              0.04)
         quad(p, [V(x, 1.1, 0.2), V(x, 1.1, 0.8), V(x, 1.22, 0.8), V(x, 1.22, 0.2)], 'skin', V(0, 1.2, 0.5), 0.06)
     for x in (-1.1, 1.1):
-        p.box((x, 1.0, 2.95), (0.2, 0.16, 0.12), 'accent', ao=0.12)
-    # Field stowage: jerrycans, packs and a rolled tarpaulin on the engine deck.
+        p.prism(V(x, 1.02, 2.88), V(x, 1.02, 3.04), 0.09, 0.08, 6, 'accent', up=Y, ao=0.14)
     for x in (-1.25, -0.9):
         p.box((x, 1.12, -2.35), (0.3, 0.42, 0.16), 'hair', bevel=0.02, ao=-0.04)
     for x, z in ((-0.7, -2.2), (0.75, -1.95)):
         p.box((x, 2.0, z), (0.42, 0.28, 0.34), 'secondary', taper=(0.9, 0.85), ao=0.08)
-    p.prism(V(-0.9, 1.98, -2.45), V(0.9, 1.98, -2.45), 0.13, 0.13, 5, 'skin', up=Y, ao=-0.06)
-    # Dark mottles break the casemate sides and roof.
+    p.prism(V(-0.9, 1.98, -2.45), V(0.9, 1.98, -2.45), 0.13, 0.13, 6, 'skin', up=Y, ao=-0.06)
     for side in (-1, 1):
         for z0, z1, y0, y1 in ((-2.2, -1.7, 1.0, 1.5), (0.9, 1.6, 0.95, 1.4)):
             def at(z, y):
@@ -424,47 +481,61 @@ BOMBER_RINGS = [(3.7, 0.5, 0.5, 2.05), (2.6, 0.62, 0.66, 2.1), (0.8, 0.6, 0.72, 
 
 
 def dive_bomber(p):
-    """A two-seat dive bomber on fixed spatted gear with dive brakes under the wings. The nose faces +Z."""
+    """A hero two-seat radial-engine dive bomber (Dauntless/Val style): 10-sided fuselage, radial cowling with
+    exhaust collector stubs, 3-blade prop, 5-frame greenhouse canopy with rear twin MG, perforated dive brakes,
+    spatted landing gear, belly bomb on trapeze, underwing bombs and radio mast."""
 
     def ring_at(z, rx, ry, cy):
-        return [V(rx * cos(a), cy + ry * sin(a), z) for a in [pi / 8 + k * pi / 4 for k in range(8)]]
+        return [V(rx * cos(a), cy + ry * sin(a), z) for a in [pi / 10 + k * pi / 5 for k in range(10)]]
 
     with p.placed(Matrix.Rotation(-0.13, 4, 'X')):
         p.loft([ring_at(*r) for r in BOMBER_RINGS], 'primary',
                band_regions=['metal', 'primary', 'primary', 'primary', 'primary'], cap_start=True, cap_end=True)
-        p.prism(V(0, 2.05, 3.7), V(0, 2.05, 4.05), 0.5, 0.2, 8, 'metal', cap_start=False)
+        p.prism(V(0, 2.05, 3.68), V(0, 2.05, 4.12), 0.50, 0.20, 10, 'metal', cap_start=False)
+        p.prism(V(0, 2.05, 3.70), V(0, 2.05, 3.74), 0.42, 0.42, 8, 'eye', up=Y, ao=-0.12)
         for k in range(3):
             a = k * 2 * pi / 3 + 0.5
             d = V(cos(a), sin(a), 0)
-            p.box(V(0, 2.05, 4.1) + d * 0.85, (0.16, 1.5, 0.04), 'metal', up=d, right=V(-d.y, d.x, 0))
-        # A long glazed canopy covers both seats.
-        p.box((0, 2.82, 0.4), (0.82, 0.42, 2.6), 'eye', taper=(0.78, 0.9), bevel=0.05, ao=0.1)
-        for z in (-0.4, 0.4, 1.2):
-            p.box((0, 2.84, z), (0.86, 0.44, 0.05), 'primary', taper=(0.78, 0.9))
+            p.box(V(0, 2.05, 4.14) + d * 0.85, (0.17, 1.52, 0.045), 'metal', up=d, right=V(-d.y, d.x, 0), ao=0.04)
+            p.box(V(0, 2.05, 4.14) + d * 1.56, (0.16, 0.15, 0.05), 'accent', up=d, right=V(-d.y, d.x, 0), ao=0.16)
+        # Framed multi-pane greenhouse canopy + rear gunner MG + dorsal radio mast & wire.
+        p.box((0, 2.82, 0.4), (0.82, 0.44, 2.64), 'eye', taper=(0.78, 0.9), bevel=0.05, ao=0.10)
+        for z in (-0.80, -0.20, 0.40, 1.00, 1.55):
+            p.box((0, 2.84, z), (0.86, 0.46, 0.05), 'primary', taper=(0.78, 0.9))
+        for sx in (-0.06, 0.06):
+            p.prism(V(sx, 2.94, -0.82), V(sx, 3.16, -1.62), 0.024, 0.02, 5, 'metal')
+        rod(p, (0, 3.04, 1.62), (0, 3.74, 1.48), 0.024, 'metal', n=4)
+        rod(p, (0, 3.72, 1.48), (0, 4.02, -4.35), 0.012, 'metal', n=3, caps=False)
         for side in (-1, 1):
-            # The wings taper to rounded tips with a small dihedral.
+            # Side exhaust collector pipes on nose cowling.
+            p.prism(V(side * 0.54, 1.90, 3.25), V(side * 0.62, 1.85, 2.45), 0.045, 0.04, 5, 'metal')
             p.box((side * 3.4, 1.55, 0.6), (5.6, 0.18, 1.9), 'primary', right=V(side, 0.09, 0).normalized(), up=Y,
                   taper=(0.92, 0.95), ao=0.03 * side)
             p.box((side * 6.25, 1.83, 0.45), (0.3, 0.14, 1.2), 'primary', right=V(side, 0.09, 0).normalized())
-            p.box((side * 3.4, 1.38, 0.02), (2.6, 0.04, 0.32), 'metal', right=V(side, 0.09, 0).normalized(), ao=-0.06)
+            p.box((side * 6.38, 1.86, 0.68), (0.12, 0.08, 0.12), 'accent', ao=0.20)
+            # Underwing dive brakes + struts + underwing bombs.
+            p.box((side * 3.4, 1.38, 0.02), (2.6, 0.045, 0.34), 'metal', right=V(side, 0.09, 0).normalized(), ao=-0.06)
+            for s_x in (2.5, 4.2):
+                rod(p, (side * s_x, 1.46 + 0.07 * s_x, 0.02), (side * s_x, 1.30 + 0.07 * s_x, 0.02), 0.022, 'metal', n=4)
+                p.prism(V(side * s_x, 1.18 + 0.07 * s_x, 1.15), V(side * s_x, 1.18 + 0.07 * s_x, 0.42),
+                        0.09, 0.06, 6, 'secondary', ao=-0.04)
             quad(p, [V(side * 4.4, 1.648, 0.2), V(side * 5.2, 1.648, 0.25), V(side * 5.2, 1.648, 0.9),
                      V(side * 4.4, 1.648, 0.95)], 'accent', V(side * 4.8, 0.5, 0.6), 0.04)
-            # The fixed leg ends in a spat over the wheel.
             x = side * 1.55
-            p.box((x, 1.05, 1.25), (0.16, 0.95, 0.42), 'primary', up=V(0, 1, -0.12).normalized())
-            p.box((x, 0.42, 1.2), (0.3, 0.72, 0.9), 'primary', bevel=0.06, taper=(0.6, 0.85), ao=0.04)
-            wheel(p, x, 0.38, 1.2, 0.38, 0.14, 'eye', n=6)
+            p.box((x, 1.05, 1.25), (0.18, 0.95, 0.44), 'primary', bevel=0.03, up=V(0, 1, -0.12).normalized())
+            p.box((x, 0.42, 1.20), (0.32, 0.72, 0.96), 'primary', bevel=0.06, taper=(0.6, 0.85), ao=0.04)
+            wheel(p, x, 0.38, 1.20, 0.38, 0.15, 'eye', n=8)
             p.box((side * 1.5, 3.05, -4.25), (2.6, 0.1, 0.9), 'primary', right=V(side, 0, 0), taper=(0.6, 0.6))
-        p.box((0, 3.45, -4.45), (0.1, 1.6, 1.3), 'primary', taper=(0.6, 0.5), ao=0.04)
-        quad(p, [V(0.055, 3.0, -4.7), V(0.055, 3.0, -4.2), V(0.055, 3.4, -4.2), V(0.055, 3.4, -4.7)], 'accent',
+        p.box((0, 3.45, -4.45), (0.12, 1.6, 1.3), 'primary', taper=(0.6, 0.5), ao=0.04)
+        quad(p, [V(0.065, 3.0, -4.7), V(0.065, 3.0, -4.2), V(0.065, 3.4, -4.2), V(0.065, 3.4, -4.7)], 'accent',
              V(-1, 3.2, -4.45), 0.04)
-        # A bomb hangs on a swing crutch under the belly.
-        p.prism(V(0, 1.32, -0.6), V(0, 1.32, 1.1), 0.17, 0.17, 6, 'secondary', cap_start=False)
-        p.prism(V(0, 1.32, 1.1), V(0, 1.32, 1.4), 0.17, 0.02, 6, 'secondary', cap_start=False)
-        p.prism(V(0, 1.32, -0.6), V(0, 1.32, -0.95), 0.17, 0.12, 6, 'secondary')
-        p.box((0, 1.56, 0.25), (0.08, 0.3, 0.9), 'metal')
-        rod(p, (0, 2.3, -4.3), (0, 0.9, -4.4), 0.04, 'metal')
-        wheel(p, 0, 0.89, -4.4, 0.16, 0.08, 'eye', n=6)
+        p.prism(V(0, 1.32, -0.6), V(0, 1.32, 1.1), 0.18, 0.18, 8, 'secondary', cap_start=False)
+        p.prism(V(0, 1.32, 1.1), V(0, 1.32, 1.45), 0.18, 0.02, 8, 'secondary', cap_start=False)
+        p.prism(V(0, 1.32, -0.6), V(0, 1.32, -0.95), 0.18, 0.12, 8, 'secondary')
+        for sx in (-0.18, 0.18):
+            rod(p, (sx, 1.66, 0.65), (sx, 1.32, 0.25), 0.026, 'metal', n=4)
+        rod(p, (0, 2.3, -4.3), (0, 0.9, -4.4), 0.04, 'metal', n=5)
+        wheel(p, 0, 0.89, -4.4, 0.16, 0.08, 'eye', n=8)
 
 
 SUB_STATIONS = [(-17.0, 0.55, 1.0), (-12.0, 0.95, 1.2), (-4.0, 1.5, 1.35), (4.0, 1.5, 1.35), (11.0, 1.05, 1.3),
@@ -661,51 +732,74 @@ def wall_stump(p):
 def facade_collapsed(p):
     """A two storey front whose right bay has fallen. Fit at Z = 1.85 on a 6 x 4 m lot like the other fronts.
 
-    The first floor and its joists show behind the break. The fallen brick slopes forward to Z = +1.4.
+    Features thick 0.24 m masonry, recessed casements with slatted shutters, dentil cornice, stepped broken
+    brickwork, splintered floor joists, hanging wallpaper and rubble spill forward to Z = +1.4.
     """
     z = 0.0
     block(p, -2.99, 2.99, 0, 0.10, z - 0.15, z + 0.15, 'metal')
-    # The left bay stands to the eaves with two real window openings.
+    # The left bay stands to the eaves with two deep recessed casement openings, sills, lintels & slatted shutters.
     for x0, x1 in ((-3, -2.5), (-1.5, -1.0)):
-        block(p, x0, x1, 0, 5.4, z - 0.1, z + 0.1, 'skin')
+        block(p, x0, x1, 0, 5.4, z - 0.12, z + 0.12, 'skin')
     for y0, y1 in ((0, 0.85), (2.22, 3.23), (4.66, 5.4)):
-        block(p, -2.5, -1.5, y0, y1, z - 0.1, z + 0.1, 'skin')
-    for sill in (0.85, 3.23):
-        block(p, -2.57, -1.43, sill - 0.09, sill + 0.015, z - 0.09, z + 0.18, 'secondary', 0.06)
-    # A torn shutter hangs from one hinge.
-    p.box((-2.7, 3.78, z + 0.18), (0.42, 1.0, 0.04), 'primary', right=V(0.8, -0.3, 0.5).normalized(), ao=0.02)
-    block(p, -3.04, -0.96, 5.2, 5.41, z - 0.09, z + 0.22, 'skin', 0.08)
-    # The middle bay breaks at the first floor. A shell hole goes through its pier.
-    block(p, -1.0, 0.95, 0, 0.9, z - 0.1, z + 0.1, 'skin')
-    block(p, -1.0, -0.55, 0.9, 3.6, z - 0.1, z + 0.1, 'skin')
-    block(p, 0.45, 0.95, 0.9, 1.6, z - 0.1, z + 0.1, 'skin')
-    block(p, -0.55, 0.45, 1.85, 2.6, z - 0.1, z + 0.1, 'skin')
-    block(p, -0.55, 0.2, 2.6, 3.05, z - 0.1, z + 0.1, 'skin')
+        block(p, -2.5, -1.5, y0, y1, z - 0.12, z + 0.12, 'skin')
+    for sill, head in ((0.85, 2.22), (3.23, 4.66)):
+        block(p, -2.58, -1.42, sill - 0.09, sill + 0.015, z - 0.11, z + 0.20, 'secondary', 0.06)
+        block(p, -2.60, -1.40, head, head + 0.16, z + 0.10, z + 0.18, 'secondary', 0.08)
+        block(p, -2.08, -1.92, head - 0.04, head + 0.20, z + 0.16, z + 0.21, 'secondary', 0.12)
+        # Recessed casement frame & broken glass panes on ground floor.
+        block(p, -2.50, -2.44, sill, head, z - 0.08, z - 0.02, 'primary', 0.06)
+        block(p, -1.56, -1.50, sill, head, z - 0.08, z - 0.02, 'primary', 0.06)
+        block(p, -2.03, -1.97, sill, head, z - 0.08, z - 0.02, 'primary', 0.08)
+        block(p, -2.48, -1.52, (sill + head) / 2 - 0.025, (sill + head) / 2 + 0.025, z - 0.08, z - 0.02, 'primary', 0.08)
+    # Intact slatted shutter on the ground floor left & torn slatted shutter hanging from one hinge above.
+    block(p, -2.92, -2.52, 0.85, 2.22, z + 0.12, z + 0.17, 'primary', 0.04)
+    for sl in range(5):
+        p.box((-2.72, 1.04 + sl * 0.24, z + 0.178), (0.30, 0.028, 0.036), 'primary',
+              up=V(0, 0.86, 0.51).normalized(), ao=0.08)
+    p.box((-2.72, 3.78, z + 0.19), (0.42, 1.15, 0.045), 'primary', right=V(0.82, -0.32, 0.48).normalized(), ao=0.02)
+    for sl in range(4):
+        p.box((-2.72, 3.42 + sl * 0.22, z + 0.22), (0.32, 0.028, 0.034), 'secondary',
+              right=V(0.82, -0.32, 0.48).normalized(), ao=0.06)
+    # Moulded cornice with dentil blocks on surviving left bay.
+    block(p, -3.04, -0.96, 5.18, 5.41, z - 0.09, z + 0.24, 'skin', 0.08)
+    for d_idx in range(6):
+        dx = -2.86 + d_idx * 0.34
+        block(p, dx - 0.06, dx + 0.06, 5.06, 5.18, z + 0.12, z + 0.19, 'skin', -0.04)
+    # Middle bay breaks at the first floor with a shell hole and thick stepped brick courses.
+    block(p, -1.0, 0.95, 0, 0.9, z - 0.12, z + 0.12, 'skin')
+    block(p, -1.0, -0.55, 0.9, 3.6, z - 0.12, z + 0.12, 'skin')
+    block(p, 0.45, 0.95, 0.9, 1.6, z - 0.12, z + 0.12, 'skin')
+    block(p, -0.55, 0.45, 1.85, 2.6, z - 0.12, z + 0.12, 'skin')
+    block(p, -0.55, 0.2, 2.6, 3.05, z - 0.12, z + 0.12, 'skin')
     for i, (x0, x1, top) in enumerate(((-1.0, -0.6, 4.3), (-0.55, -0.1, 3.4), (-0.1, 0.2, 3.3))):
-        block(p, x0, x1, 3.05 if i else 3.6, top, z - 0.1, z + 0.1, 'secondary', 0.04 * i)
-    brick_face(p, -0.5, 0.42, 0.95, 1.8, z + 0.1, 21, skip=0.25)
-    # The right bay is a stump. Its bricks slope forward into the street.
+        block(p, x0, x1, 3.05 if i else 3.6, top, z - 0.12, z + 0.12, 'secondary', 0.04 * i)
+    brick_face(p, -0.5, 0.42, 0.95, 1.8, z + 0.12, 21, skip=0.25)
+    # Right bay is a ragged stump whose bricks slope forward into the street.
     for i, (x0, x1, top) in enumerate(((0.95, 1.7, 1.6), (1.7, 2.4, 0.95), (2.4, 3.0, 1.35))):
-        block(p, x0, x1, 0, top, z - 0.1, z + 0.1, 'secondary', jitter(i + 4, 0.05))
+        block(p, x0, x1, 0, top, z - 0.12, z + 0.12, 'secondary', jitter(i + 4, 0.05))
+        block(p, x0 + 0.08, x0 + 0.34, top, top + 0.14, z - 0.10, z + 0.10, 'secondary', 0.08)
     rows = [[V(x, 0, z + 1.4), V(x, h * 0.5, z + 0.8), V(x, h, z + 0.12), V(x, 0, z - 0.12)]
-            for x, h in ((0.7, 0.0), (1.4, 0.9), (2.2, 1.15), (2.98, 0.6))]
+            for x, h in ((0.7, 0.0), (1.4, 0.92), (2.2, 1.18), (2.98, 0.62))]
     for j in range(3):
         a, b = rows[j], rows[j + 1]
         for k, role in enumerate(('primary', 'secondary')):
             patch(p, [a[k], b[k], b[k + 1], a[k + 1]], role, V(0, 1, 0.5), 0.02 * j + jitter(j + k, 0.04))
     p.face([p.vert(v) for v in rows[-1][:3]], 'secondary', toward=X, ao=-0.06)
     brick_chunks(p, 23, [(1.3, 0.3, 0.75, 0.3), (2.0, 0.5, 0.5, 0.36), (2.6, 0.25, 0.9, 0.28), (1.0, 0.05, 1.2, 0.24),
-                         (1.8, 0.1, 1.25, 0.26)])
-    # The first floor shows behind the break: boards, a snapped joist and a hanging wallpapered panel.
-    block(p, -0.6, 2.9, 2.62, 2.72, z - 1.9, z - 0.12, 'primary', 0.02)
-    for x in (-0.3, 0.5, 1.3):
-        rod(p, (x, 2.58, z - 1.8), (x, 2.58, z - 0.13), 0.06, 'secondary', n=4)
-    rod(p, (2.1, 2.58, z - 1.8), (2.4, 1.5, z + 0.3), 0.06, 'secondary', n=4)
+                         (1.8, 0.1, 1.25, 0.26), (1.5, 0.7, 0.3, 0.28), (2.4, 0.4, 0.65, 0.24)])
+    # Exposed first floor behind the break: floorboards, splintered joists and interior wallpapered panel.
+    for b_idx in range(6):
+        bx0 = -0.6 + b_idx * 0.58
+        block(p, bx0, bx0 + 0.55, 2.62, 2.72, z - 1.9, z - 0.12 - 0.12 * (b_idx % 2), 'primary', 0.02 * (b_idx % 3))
+    for x in (-0.4, 0.2, 0.8, 1.4):
+        rod(p, (x, 2.58, z - 1.85), (x, 2.58, z - 0.04), 0.06, 'secondary', n=4)
+    rod(p, (2.0, 2.58, z - 1.85), (2.35, 1.48, z + 0.32), 0.06, 'secondary', n=4)
+    rod(p, (2.5, 2.58, z - 1.85), (2.75, 1.15, z + 0.18), 0.055, 'secondary', n=4)
     p.box((1.6, 2.2, z - 0.4), (1.1, 0.04, 1.2), 'primary', up=V(0.2, 1, 0.9).normalized(), ao=-0.04)
-    patch(p, [V(-1.0, 2.75, z - 0.112), V(-0.55, 2.75, z - 0.112), V(-0.55, 3.5, z - 0.112), V(-1.0, 4.1, z - 0.112)],
+    patch(p, [V(-1.0, 2.75, z - 0.125), V(-0.55, 2.75, z - 0.125), V(-0.55, 3.5, z - 0.125), V(-1.0, 4.1, z - 0.125)],
           'accent', -Z, 0.04)
-    # Cornice and fascia survive on the left.
-    block(p, -3, -0.6, 2.73, 2.88, z + 0.1, z + 0.2, 'secondary', 0.06)
+    # Moulded stringcourse survives on the left.
+    block(p, -3, -0.6, 2.73, 2.88, z + 0.12, z + 0.22, 'secondary', 0.06)
 
 
 def wall_scar_shell(p):
@@ -948,27 +1042,41 @@ def burnt_truck(p):
 
 
 def tank_wreck(p):
-    """A knocked-out tank. The blast has thrown the turret onto the deck. One track lies run out in front. It faces +Z."""
+    """A hero knocked-out tank: detailed dished road wheels, sprockets, articulated track links with broken left
+    track strewn forward, blown turret tilted onto the rear deck with open hatch, mantlet & barrel, engine deck
+    louvres, torn mudguard and blast scorch. It faces +Z."""
     for side in (-1, 1):
         x0, x1 = sorted((side * 1.0, side * 1.45))
         section(p, x0, x1, [(-2.3, 0.42), (-2.0, 0.0), (1.9, 0.0), (2.35, 0.48), (2.0, 0.86), (-2.15, 0.86)], 'metal',
                 -0.06)
+        track_grousers(p, side * 1.225, 0.44, -2.05, 1.90, 0.86, count=12)
         for i in range(5):
-            disc(p, side * 1.45, 0.4, -1.6 + i * 0.8, 0.34, side, 'secondary')
+            disc(p, side * 1.45, 0.40, -1.6 + i * 0.8, 0.34, side, 'secondary', n=8, depth=0.07)
+        disc(p, side * 1.45, 0.54, 2.08, 0.26, side, 'metal', n=8, depth=0.07)
+        disc(p, side * 1.45, 0.52, -2.10, 0.24, side, 'metal', n=8, depth=0.06)
         block(p, *sorted((side * 0.98, side * 1.5)), 0.86, 0.91, -2.25, 2.2, 'primary', 0.02)
     section(p, -1.0, 1.0, [(-2.2, 0.32), (2.1, 0.32), (2.4, 0.9), (-2.2, 0.9)], 'primary', -0.04)
     section(p, -1.3, 1.3, [(-2.25, 0.9), (2.3, 0.9), (1.5, 1.5), (-2.0, 1.5), (-2.25, 1.2)], 'primary', 0.02)
-    p.box((0, 1.55, -1.2), (1.6, 0.1, 1.2), 'metal', ao=-0.06)
-    # The turret ring is empty and scorched. The turret lies on the engine deck, tilted.
-    p.lathe([(0.75, 1.5), (0.75, 1.54), (0.55, 1.54)], 8, 'eye', cap_end=True, ao=-0.1)
+    for lv in range(4):
+        block(p, -0.95, 0.95, 1.50, 1.54, -2.05 + lv * 0.24, -1.93 + lv * 0.24, 'metal', -0.08)
+    for ex in (-0.48, 0.48):
+        p.prism(V(ex, 1.18, -2.25), V(ex, 1.18, -2.55), 0.09, 0.09, 6, 'metal', up=Y)
+    # Empty scorched turret ring + blasted-off turret resting tilted on the engine deck with open cupola hatch.
+    p.lathe([(0.78, 1.50), (0.78, 1.56), (0.58, 1.56)], 10, 'eye', cap_end=True, ao=-0.12)
     with p.placed(Matrix.Translation(V(-0.4, 1.95, -1.4)) @ Matrix.Rotation(0.35, 4, 'Z') @ Matrix.Rotation(2.4, 4, 'Y')):
-        p.box((0, 0, 0), (1.4, 0.7, 1.6), 'primary', taper=0.82, bevel=0.05, ao=0.02)
-        p.prism(V(0, 0.0, 0.8), V(0, 0.0, 2.6), 0.1, 0.08, 6, 'primary')
-        p.box((0, 0.02, 0.86), (0.6, 0.4, 0.2), 'metal', ao=0.04)
-    # The left track has run out over the road.
-    for i in range(7):
-        p.box((-1.25, 0.03, 2.55 + i * 0.32), (0.44, 0.06, 0.28), 'metal', right=V(1, 0, 0.04 * i).normalized(),
+        p.box((0, 0, 0), (1.44, 0.72, 1.66), 'primary', taper=0.82, bevel=0.07, ao=0.02)
+        p.box((0, 0.02, 0.86), (0.68, 0.44, 0.24), 'metal', bevel=0.03, ao=0.04)
+        p.prism(V(0, 0.0, 0.88), V(0, 0.0, 2.68), 0.10, 0.08, 8, 'primary', cap_start=False)
+        p.prism(V(0, 0.0, 2.64), V(0, 0.0, 2.92), 0.14, 0.14, 8, 'metal', ao=0.06)
+        p.prism(V(-0.36, 0.36, -0.30), V(-0.36, 0.62, -0.30), 0.26, 0.24, 8, 'primary', up=X, ao=0.04)
+        p.box((-0.14, 0.72, -0.30), (0.05, 0.36, 0.36), 'metal', up=V(0.5, 1, 0).normalized(), ao=0.06)
+        p.box((0, 0.06, -0.94), (1.16, 0.36, 0.32), 'secondary', bevel=0.02, ao=-0.04)
+    # Broken left track links with grouser teeth strewn out over the road.
+    for i in range(8):
+        p.box((-1.25, 0.03, 2.52 + i * 0.30), (0.46, 0.06, 0.24), 'metal', right=V(1, 0, 0.04 * i).normalized(),
               ao=jitter(i, 0.06))
+        p.box((-1.25, 0.075, 2.52 + i * 0.30), (0.44, 0.03, 0.07), 'secondary', right=V(1, 0, 0.04 * i).normalized(),
+              ao=0.04)
     patch(p, [V(-2.2, 0.005, -2.9), V(2.0, 0.005, -2.6), V(2.3, 0.005, 2.6), V(-1.9, 0.005, 2.8)], 'hair', Y, -0.1)
     p.box((1.15, 1.02, 1.7), (0.5, 0.05, 0.6), 'metal', right=V(1, 0.6, 0.1).normalized(), ao=0.04)
     for side in (-1, 1):
