@@ -476,7 +476,7 @@ export function createMergedTranslucentPolyMaterial(): MeshBasicMaterial {
     vertex = inject(
       vertex,
       '#include <begin_vertex>',
-      '#include <begin_vertex>\nvPolyBase = aPolyBase;\nvPolyOptics = aPolyOptics;\nvHoloWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvHoloViewNormal = normalize(normalMatrix * objectNormal);\nvHoloViewPos = -(modelViewMatrix * vec4(transformed, 1.0)).xyz;',
+      '#include <begin_vertex>\nvPolyBase = aPolyBase;\nvPolyOptics = aPolyOptics;\nvHoloWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvHoloViewNormal = normalize(normalMatrix * normal);\nvHoloViewPos = -(modelViewMatrix * vec4(transformed, 1.0)).xyz;',
     )
     shader.vertexShader = vertex
 
