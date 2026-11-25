@@ -4,15 +4,16 @@ from itertools import pairwise
 from math import cos, pi, sin
 
 from polykit import V
-from props_environment_ww2 import block, entry, section
+from props_environment_ww2 import block, entry, lining, section
 from props_environment_ww2_finish import extrusion, solid
 from props_environment_ww2_front import brick_chunks, jitter
 
 
 def sash(p, x, y, z, width, height):
+    # The bars stop 1 cm inside the glass edges, so their ends never share the glass end planes.
     p.box((x, y, z), (width, height, 0.12), 'eye')
-    p.box((x, y, z), (0.07, height, 0.15), 'accent')
-    p.box((x, y + 0.14 * height, z), (width, 0.07, 0.15), 'accent')
+    p.box((x, y, z), (0.07, height - 0.02, 0.15), 'accent')
+    p.box((x, y + 0.14 * height, z), (width - 0.02, 0.07, 0.15), 'accent')
     p.box((x, y - height / 2, z), (width + 0.16, 0.10, 0.22), 'skin')
 
 
@@ -20,13 +21,16 @@ def town_wall(p, broken):
     # Place the two fronts at Z = +/-1.88. Fit the roof at Y = 5.4.
     for side in (-1, 1):
         x = side * 2
+        # The end faces stop 1.5 cm short of X = +/-3, inside the party wall, so they never share its outer plane.
+        bay_x, bay_w = side * 1.9925, 1.985
         height = 2.14 if broken and side == 1 else 5.4
-        p.box((x, height / 2, 0), (2, height, 0.22), 'skin')
-        p.box((x, 0.25, 0), (2, 0.5, 0.24), 'secondary')
+        p.box((bay_x, height / 2, 0), (bay_w, height, 0.22), 'skin')
+        # The plinth and the string course stop 1.5 cm short of both wall ends, clear of the end planes.
+        p.box((bay_x, 0.25, 0), (bay_w - 0.03, 0.5, 0.24), 'secondary')
         sash(p, x, 1.43, 0.10, 1.22, 0.97)
         if height > 3:
             sash(p, x, 3.96, 0.10, 1.15, 1.28)
-            p.box((x, 2.86, 0), (2, 0.16, 0.28), 'secondary')
+            p.box((bay_x, 2.86, 0), (bay_w - 0.03, 0.16, 0.28), 'secondary')
     if broken:
         for i, height in enumerate((3.76, 3.29, 2.98, 2.71)):
             block(p, -1 + 0.22 * i, -0.78 + 0.22 * i, 2.46, height, -0.10, 0.10, 'secondary')
@@ -39,13 +43,15 @@ def town_wall(p, broken):
 
 
 def town_floor(p, broken):
-    # A missing strip of boards leaves the ends of the joists visible.
+    # A missing strip of boards leaves the ends of the joists visible. Stop 1.5 cm inside X = +/-3 so nothing
+    # clips coplanarly through the outer face of an adjacent party wall.
     for i in range(10):
-        x = -3 + 0.60 * i
+        x0 = max(-2.985, -3 + 0.60 * i)
+        x1 = min(2.985, -3 + 0.60 * i + 0.599)
         end = (2, 2, 2, 1.86, 1.32, 0.74, -0.32, -0.88, -0.62, -0.24)[i] if broken else 2
-        block(p, x, x + 0.599, 0.10, 0.18, -2, end, 'primary', 0.055 * (i % 3))
+        block(p, x0, x1, 0.10, 0.18, -2, end, 'primary', 0.055 * (i % 3))
     for i, z in enumerate((-1.85, -0.65, 0.65, 1.85)):
-        block(p, -3, (3, 3, 1.63, -0.26)[i] if broken else 3, 0, 0.10, z - 0.08, z + 0.08, 'secondary')
+        block(p, -2.985, (2.985, 2.985, 1.63, -0.26)[i] if broken else 2.985, 0, 0.10, z - 0.08, z + 0.08, 'secondary')
 
 
 def town_roof(p, broken):
@@ -62,6 +68,10 @@ def town_roof(p, broken):
                 'metal',
                 (i % 3) * 0.04,
             )
+            # A pale ceiling under the slope keeps the attic from reading black through a broken front.
+            y0, y1 = 1.425, 1.425 - 0.72 * end
+            p.face([p.vert(V(x + 0.005, y0, 0)), p.vert(V(x + 0.995, y0, 0)), p.vert(V(x + 0.995, y1, side * end)),
+                    p.vert(V(x + 0.005, y1, side * end))], 'skin', toward=V(0, -1, 0), ao=0.28)
             if end < 2:
                 section(p, x + 0.2, x + 0.32, [(0, 1.41), (1.93, 0.02), (1.93, 0.14), (0, 1.53)], 'secondary')
     for x in (-2.45, -1.98):
@@ -83,7 +93,8 @@ def party_wall(p, broken):
         z = -1.77 + 0.4425 * i
         block(p, -0.11, 0.11, 0, height, z, z + 0.4425, 'skin')
         if broken:
-            block(p, -0.12, 0.12, height - 0.17, height, z, z + 0.4425, 'secondary')
+            # The broken head is 5 mm narrower than its pier and 1 cm higher, so no face is shared.
+            block(p, -0.12, 0.12, height - 0.17, height + 0.01, z + 0.005, z + 0.4375, 'secondary')
 
 
 def fallen_bricks(p):
@@ -234,12 +245,22 @@ def gallery(p, style):
             if turn and side == 1 and z == 0:
                 continue
             y = 0.24 + rise * (z + 3) / 6
-            block(p, x - 0.10, x + 0.10, y, y + 2.58, z - 0.11, z + 0.11, 'secondary')
-            p.prism((x, y + 1.86, z), (x - side * 0.50, y + 2.58, z), 0.083, 0.083, 4, 'skin')
+            # The posts sink 5 mm into the floor, below the parapet foot.
+            block(p, x - 0.10, x + 0.10, y - 0.005, y + 2.58, z - 0.11, z + 0.11, 'secondary')
+            # Tuck knee braces cleanly under the cross-tie beam so they never poke above the roof soffit.
+            p.prism((x - side * 0.08, y + 2.04, z), (x - side * 0.44, y + 2.48, z), 0.045, 0.045, 4, 'skin')
         if side == -1 or not turn:
             section(p, x - 0.07, x + 0.07, [(-3, 0.24), (3, 0.24 + rise), (3, 1.14 + rise), (-3, 1.14)], 'primary')
             gallery_wear(p, x, rise)
+    for z in (-2.84, 0, 2.84):
+        if turn and z == 0:
+            continue
+        y = 0.24 + rise * (z + 3) / 6
+        block(p, -1.58, 1.58, y + 2.44, y + 2.55, z - 0.055, z + 0.055, 'secondary')
     section(p, -1.88, 1.88, [(-3, 2.82), (3, 2.82 + rise), (3, 3.02 + rise), (-3, 3.02)], 'metal')
+    # A pale boarded ceiling 1.5 cm under the soffit, so the covered walk is not black from inside.
+    p.face([p.vert(V(x, 2.805 + rise * (z + 3) / 6, z)) for x, z in ((-1.86, -2.99), (1.86, -2.99), (1.86, 2.99), (-1.86, 2.99))],
+           'skin', toward=V(0, -1, 0), ao=0.3)
     for x in (-1.78, 1.78):
         section(p, x - 0.07, x + 0.07, [(-3, 2.61), (3, 2.61 + rise), (3, 2.84 + rise), (-3, 2.84)], 'skin')
     if turn:
@@ -253,7 +274,8 @@ def gallery(p, style):
             for y in (1.43, 1.58, 1.81):
                 p.box((x, y, 2.61), (0.51, 0.045, 0.04), 'metal')
     if style == 'entry':
-        extrusion(p, [(-1.92, 2.82), (1.92, 2.82), (1.52, 3.22), (0, 3.63), (-1.52, 3.22)], 2.70, 2.96, 'primary')
+        # The fanlight foot starts 5 mm above the roof soffit.
+        extrusion(p, [(-1.92, 2.825), (1.92, 2.825), (1.52, 3.22), (0, 3.63), (-1.52, 3.22)], 2.70, 2.96, 'primary')
         sash(p, 0, 3.05, 2.97, 1.58, 0.26)
         for x in (-1.66, 1.66):
             p.box((x, 1.72, 2.96), (0.34, 0.52, 0.07), 'accent')
@@ -278,10 +300,16 @@ def hangar(p, piece='all'):
         if (body if i in (0, 8) else vault):
             profile = [(x, y), (u, h), (u * 0.96, h * 0.965), (x * 0.96, y * 0.965)]
             extrusion(p, profile, -4.8, 4.8, 'primary' if i in (0, 8) else 'metal')
+            if i not in (0, 8):
+                inward = V(-(h - y), u - x, 0)
+                lining(p, (x * 0.955, y * 0.955), (u * 0.955, h * 0.955), -4.79, 4.79, -inward if inward.y > 0 else inward,
+                       'skin', 0.32)
             for z in (-2.40, 2.40):
                 extrusion(p, [(a * 1.012, b * 1.012) for a, b in profile], z, z + 0.12, 'secondary')
     if not body:
         return
+    # A concrete floor slab keeps the field grass out of the hangar.
+    block(p, -4.79, 4.79, 0.0, 0.03, -4.61, 4.79, 'skin', -0.06)
     extrusion(p, arch, -4.8, -4.62, 'primary')
     for x in (-3.27, 3.27):
         p.box((x, 1.48, 4.69), (3.34, 2.96, 0.21), 'primary')
@@ -316,24 +344,32 @@ def rest_bay(p, piece='all'):
     if piece == 'roof':
         for side in (-1, 1):
             extrusion(p, [(0, 3.11), (side * 2.75, 2.39), (side * 2.75, 2.53), (0, 3.25)], -2, 2, 'primary')
+            lining(p, (0, 3.095), (side * 2.75, 2.375), -1.99, 1.99, V(0, -1, 0), 'skin', 0.3)
+        # Seal the rear gable triangle so no sky shows above the back canvas wall.
+        extrusion(p, [(-2.54, 2.38), (2.54, 2.38), (0, 3.12)], -1.87, -1.78, 'skin')
         return
     for x in (-2.5, 2.5):
         for z in (-1.81, 1.81):
             block(p, x - 0.08, x + 0.08, 0, 2.46, z - 0.08, z + 0.08, 'secondary')
-        for z in (-1.1, 0.1, 1.18):
-            p.box((x, 1.37, z), (0.07, 1.70, 0.98), 'skin', ao=0.05 * z)
+        # Continuous laced canvas side wall (no open vertical gaps to outside sky/ground).
+        block(p, x - 0.035, x + 0.035, 0.02, 2.42, -1.82, 1.82, 'skin', -0.04)
+        for z in (-0.6, 0.6):
+            block(p, x - 0.05, x + 0.05, 0.02, 2.40, z - 0.03, z + 0.03, 'secondary', -0.06)
     if piece == 'all':
         for side in (-1, 1):
             extrusion(p, [(0, 3.11), (side * 2.75, 2.39), (side * 2.75, 2.53), (0, 3.25)], -2, 2, 'primary')
+        extrusion(p, [(-2.54, 2.38), (2.54, 2.38), (0, 3.12)], -1.87, -1.78, 'skin')
     block(p, -2.61, 2.61, 2.27, 2.46, 1.77, 1.94, 'secondary')
+    # Legged canvas field cots instead of chunky solid blocks.
     for x in (-1.72, 1.72):
-        p.box((x, 0.65, -0.24), (0.85, 0.20, 2.26), 'accent', corner=0.06)
-        p.box((x, 0.81, -1.00), (0.69, 0.15, 0.51), 'skin', taper=0.83)
-        for z in (-1.09, 0.64):
-            p.box((x, 0.28, z), (0.68, 0.56, 0.14), 'secondary')
-        p.box((x, 0.755, 0.37), (0.87, 0.085, 0.52), 'primary')
-    for x in (-1.81, -0.61, 0.61, 1.81):
-        p.box((x, 1.37, -1.82), (1.22, 2.02, 0.08), 'skin', ao=0.044 * x)
+        p.box((x, 0.56, -0.24), (0.82, 0.11, 2.16), 'accent', corner=0.04)
+        p.box((x, 0.66, -1.00), (0.64, 0.11, 0.44), 'skin', taper=0.83)
+        for dx in (-0.34, 0.34):
+            for z in (-1.14, 0.66):
+                block(p, x + dx - 0.035, x + dx + 0.035, 0.0, 0.52, z - 0.035, z + 0.035, 'secondary')
+        p.box((x, 0.635, 0.37), (0.80, 0.06, 0.52), 'primary')
+    # Continuous back canvas wall.
+    block(p, -2.54, 2.54, 0.02, 2.42, -1.86, -1.78, 'skin', -0.02)
     p.box((0, 1.19, -1.61), (0.96, 0.57, 0.32), 'primary')
     p.box((0, 1.18, -1.44), (0.82, 0.42, 0.04), 'accent')
     for x in (-0.25, 0, 0.25):
@@ -348,8 +384,9 @@ def grading_scale(p):
         for z in (-0.42, 0.42):
             p.box((x, 0.45, z), (0.15, 0.9, 0.15), 'secondary')
     p.box((0, 0.91, 0), (2.34, 0.16, 1.10), 'skin')
+    # The rails stop 1 cm inside the tray ends.
     for x in (-1.1, 1.1):
-        p.box((x, 1.10, 0), (0.12, 0.31, 1.10), 'secondary')
+        p.box((x, 1.10, 0), (0.12, 0.31, 1.08), 'secondary')
     block(p, -1.11, 1.11, 0.99, 1.19, -0.55, -0.43, 'secondary')
     p.box((0.56, 1.51, -0.31), (0.19, 1.04, 0.16), 'metal')
     for z, r, role in [(-0.29, 0.49, 'metal'), (-0.18, 0.41, 'skin')]:

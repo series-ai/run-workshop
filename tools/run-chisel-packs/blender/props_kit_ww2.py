@@ -21,9 +21,11 @@ def _village_room(p, damaged):
         else:
             p.box((x, 1.30, 0), (.20, 2.60, 4), 'skin')
         for z in (-1.81, 0, 1.81):
-            height = 2.60 if not damaged or side > 0 or z < 0 else (1.62 if z == 0 else .62)
+            # Full posts stop 1 cm below the wall tops.
+            height = 2.59 if not damaged or side > 0 or z < 0 else (1.62 if z == 0 else .62)
             p.box((side * 1.80, height/2, z), (.08, height, .15), 'secondary')
-        p.box((side * 1.82, .16, 0), (.12, .32, 4), 'secondary')
+        # The plinth stops 1 cm inside the wall ends.
+        p.box((side * 1.82, .16, 0), (.12, .32, 3.98), 'secondary')
     for x in (-1.23, 1.23):
         p.box((x, 1.30, -1.90), (1.14, 2.60, .20), 'skin')
     p.box((0, .51, -1.90), (1.32, 1.02, .20), 'skin')
@@ -69,7 +71,8 @@ def prop_village_broken_wall(p):
 def _window_end_wall(p, damaged):
     # Both walls fit the 3.60 m bay. The door stays clear from x = -.56 to .76.
     p.box((-1.18, .44, 0), (1.24, .88, .20), 'skin')
-    p.box((-1.18, .89, 0), (1.24, .12, .28), 'secondary')
+    # The sill stops 1 cm inside the wall ends.
+    p.box((-1.18, .89, 0), (1.22, .12, .28), 'secondary')
     p.box((-1.69, 1.47, 0), (.22, 1.04, .20), 'skin')
     if damaged:
         # The sill and one jamb survive. Broken brick courses step down to the door.
@@ -103,8 +106,9 @@ def prop_village_slate_roof(p):
     gable_roof(p, 0, 0, 0, 4, 4, 1.20, 'metal', overhang=.18)
     for side in (-1, 1):
         for offset in (.57, 1.15, 1.73):
+            # The battens stop 1 cm inside the gable ends.
             p.box((0, 1.20 * (1 - offset / 2.18), side * offset),
-                  (4.36, .065, .12), 'metal', ao=-.15)
+                  (4.34, .065, .12), 'metal', ao=-.15)
     p.box((0, 1.20, 0), (4.36, .11, .16), 'metal')
     p.box((-1.15, 1.14, -.73), (.50, .86, .42), 'secondary')
     p.box((-1.15, 1.57, -.73), (.58, .12, .50), 'skin')
@@ -165,9 +169,11 @@ def prop_village_verge(p):
 def prop_parcel_sorter(p):
     for x in (-.74, .74):
         p.box((x, .94, 0), (.11, 1.88, .62), 'secondary')
-    p.box((0, 1.40, -.27), (1.48, .96, .08), 'primary')
+    # The back board and the shelves stop inside the side posts, so no face is shared with a post.
+    # The back board is 1 cm narrower than the shelves and stops 1 cm below the post tops.
+    p.box((0, 1.395, -.265), (1.46, .95, .08), 'primary')
     for y in (.92, 1.38, 1.85):
-        p.box((0, y, 0), (1.48, .07, .60), 'secondary')
+        p.box((0, y, 0), (1.47, .07, .60), 'secondary')
     p.box((0, 1.39, 0), (.06, .90, .54), 'secondary')
     for x, y, width in [(-.36, 1.09, .49), (.31, 1.51, .41), (.37, 1.05, .53)]:
         p.box((x, y, .04), (width, 2 * (y - (.955 if y < 1.38 else 1.415)), .38),

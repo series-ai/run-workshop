@@ -20,7 +20,8 @@ from polykit import V, X, Y, Z
 from props_environment_ww2 import block, entry, road, section
 from props_environment_ww2_armour import disc, quad, track, wheel
 from props_environment_ww2_finish import extrusion
-from props_environment_ww2_front import brick_chunks, jitter, rod
+from props_environment_ww2_front import bag, brick_chunks, jitter, rod
+from props_environment_ww2_townscape import smoke_plume, wreck_fire
 
 
 def patch(p, points, region, toward=Y, ao=0.0):
@@ -37,7 +38,7 @@ def ruin_shell(p, storeys):
     # The left party wall stands almost to the eaves. Its broken head steps down.
     for z0, z1, top in ((-2, -0.9, h), (-0.9, 0.2, h - 0.8), (0.2, 1.1, h - 2.0), (1.1, 1.95, h - 1.3)):
         block(p, -3, -2.82, 0.10, top, z0, z1, 'skin')
-        block(p, -3.01, -2.81, top - 0.12, top, z0, z1, 'secondary', 0.1)
+        block(p, -3.01, -2.81, top - 0.12, top + 0.01, z0 + 0.005, z1 - 0.005, 'secondary', 0.1)
     # The right party wall has fallen into the next lot.
     for z0, z1, top in ((-2, -1.0, h * 0.62), (-1.0, 0.2, h * 0.36), (0.2, 1.95, 1.2)):
         block(p, 2.82, 3, 0.10, top, z0, z1, 'skin')
@@ -53,7 +54,7 @@ def ruin_shell(p, storeys):
     # The front keeps a shop fascia and broken piers above it.
     for x0, x1, top in ((-2.82, -2.1, h - 0.2), (-0.45, 0.45, h - 1.6), (2.1, 2.82, h * 0.48)):
         block(p, x0, x1, 0.10, top, zf - 0.1, zf + 0.1, 'skin')
-    block(p, -2.82, 0.9, 2.45, 2.95, zf - 0.1, zf + 0.12, 'accent', 0.04)
+    block(p, -2.81, 0.9, 2.45, 2.95, zf - 0.09, zf + 0.12, 'accent', 0.04)
     block(p, -2.1, -0.45, 0.10, 0.6, zf - 0.1, zf + 0.1, 'skin')
     for k in range(1, storeys):
         y = 2.7 * k
@@ -64,10 +65,10 @@ def ruin_shell(p, storeys):
     for k in range(storeys):
         y = 0.10 + 2.7 * k
         top = min(y + 2.5, h - 0.4 - 0.8 * (k == storeys - 1))
-        patch(p, [V(-2.818, y + 0.3, -1.8), V(-2.818, y + 0.3, 0.1), V(-2.818, top, 0.1), V(-2.818, top, -1.8)],
+        patch(p, [V(-2.817, y + 0.3, -1.8), V(-2.817, y + 0.3, 0.1), V(-2.817, top, 0.1), V(-2.817, top, -1.8)],
               'primary', X, 0.04 * k)
-        patch(p, [V(-2.817, y + 0.1, -1.2), V(-2.817, y + 0.1, -0.5), V(-2.817, y + 1.1, -0.65),
-                  V(-2.817, y + 1.1, -1.05)], 'eye', X, 0.1)
+        patch(p, [V(-2.81, y + 0.1, -1.2), V(-2.81, y + 0.1, -0.5), V(-2.81, y + 1.1, -0.65),
+                  V(-2.81, y + 1.1, -1.05)], 'eye', X, 0.1)
     # Joists span from the back wall. The right ends have snapped and hang down.
     for k in range(1, storeys):
         y = 2.7 * k
@@ -563,7 +564,8 @@ def tourer_car(p):
     for x in (-0.2, 0.0, 0.2):
         block(p, x - 0.03, x + 0.03, 0.54, 0.98, 2.3, 2.32, 'eye')
     # Two bench seats sit in the open body. The rear seat sits higher.
-    for z, y in ((0.1, 0.98), (-1.15, 1.04)):
+    # The front seat stands 1.5 cm above the body floor, so the two tops do not share a plane.
+    for z, y in ((0.1, 0.995), (-1.15, 1.04)):
         block(p, -0.68, 0.68, 0.7, y, z - 0.38, z + 0.32, 'secondary', 0.04)
         block(p, -0.68, 0.68, y, y + 0.48, z - 0.4, z - 0.26, 'secondary', 0.06)
     p.box((0, 1.24, 0.86), (1.3, 0.48, 0.04), 'eye', up=V(0, 1, -0.2).normalized(), ao=0.1)
@@ -580,6 +582,555 @@ def tourer_car(p):
     p.box((0, 0.68, -2.1), (0.9, 0.42, 0.36), 'secondary', bevel=0.03, ao=-0.04)
     for z in (-2.36, 2.38):
         p.box((0, 0.46, z), (1.66, 0.08, 0.08), 'metal', ao=0.06)
+
+
+# ---- Round nine: broken walls, facade damage, rubble, fire, smoke, wrecks and dressing ----------------
+#
+# Wall pieces stand on Y = 0 and face +Z. Their back plane is Z = -0.15 and their front plane Z = 0.15.
+# Wall scars are overlays. Their base plane is Z = 0. Put it on a wall face and turn it to face out.
+# Fire and smoke stand on Y = 0. Put a fire on the deck of a wreck. Smoke drifts toward +X.
+
+def brick_face(p, x0, x1, y0, y1, z, seed, rows=None, skip=0.3, toward=1):
+    """Bevelled bricks in stretcher bond on the plane Z = z. Some bricks are missing."""
+    course = 0.078
+    rows = rows or max(1, int((y1 - y0) / course))
+    for r in range(rows):
+        y = y0 + course * (r + 0.5)
+        if y > y1:
+            break
+        offset = 0.12 * (r % 2)
+        x = x0 + offset
+        k = 0
+        while x + 0.2 < x1:
+            k += 1
+            if jitter(seed + r * 13 + k * 7, 0.5) + 0.5 > skip:
+                p.plate(V(x + 0.11, y, z), V(0, 0, toward), Y, 0.215, 0.066, 0.022, 'secondary', shrink=0.82,
+                        ao=jitter(seed + r * 5 + k, 0.08))
+            x += 0.24
+
+
+def jagged(cx, cy, rx, ry, n, seed, rough=0.28):
+    """An irregular closed outline around (cx, cy) in the XY plane."""
+    pts = []
+    for k in range(n):
+        a = k * 2 * pi / n + jitter(seed + k * 3, 0.18)
+        s = 1 + jitter(seed + k * 11, rough)
+        pts.append((cx + rx * s * cos(a), cy + ry * s * sin(a)))
+    return pts
+
+
+def chipped_rim(p, outline_in, outline_out, z, lip, region='skin', ao=0.06, toward=1):
+    """A broken render edge: a sloped band from the wall to a raised lip and a short drop inside it."""
+    n = len(outline_in)
+    inner_top = [V(x, y, z + toward * lip) for x, y in outline_in]
+    inner_low = [V(x * 0.97 + 0.03 * sum(q[0] for q in outline_in) / n,
+                   y * 0.97 + 0.03 * sum(q[1] for q in outline_in) / n, z + toward * 0.006) for x, y in outline_in]
+    outer = [V(x, y, z + toward * 0.003) for x, y in outline_out]
+    for k in range(n):
+        j = (k + 1) % n
+        patch(p, [outer[k], outer[j], inner_top[j], inner_top[k]], region, V(0, 0, toward), ao + jitter(k, 0.04))
+        patch(p, [inner_top[k], inner_top[j], inner_low[j], inner_low[k]], 'secondary', V(0, 0, toward),
+              -0.06 + jitter(k + 5, 0.03))
+
+
+def wall_stump(p):
+    """A 4 m brick wall run shot down to stepped stubs, with a blown window and render on the front."""
+    cols = [(-2.0, -1.35, 2.55), (-1.35, -0.75, 2.2), (-0.75, -0.05, 0.86), (0.75, 1.3, 1.85), (1.3, 2.0, 1.25)]
+    for i, (x0, x1, top) in enumerate(cols):
+        block(p, x0, x1, 0, top, -0.15, 0.15, 'secondary', jitter(i, 0.05))
+        # Broken bricks step down from each head.
+        block(p, x0 + 0.08, x0 + 0.34, top, top + 0.16, -0.12, 0.1, 'secondary', 0.08)
+    # The window lost its head. Its sill and one jamb remain.
+    block(p, -0.05, 0.75, 0, 0.82, -0.15, 0.15, 'secondary', -0.02)
+    block(p, -0.1, 0.8, 0.82, 0.9, -0.17, 0.2, 'skin', 0.1)
+    block(p, 0.65, 0.75, 0.9, 1.75, -0.08, 0.06, 'primary', 0.04)
+    rod(p, (0.02, 0.9, 0.0), (0.4, 1.55, 0.05), 0.03, 'primary', n=4)
+    # Render clings to the lower front in plates with bevelled broken edges.
+    for k, (x0, x1, y0, y1) in enumerate(((-2.0, -1.38, 0.3, 2.0), (-1.32, -0.78, 0.3, 1.5), (0.78, 1.95, 0.3, 1.0))):
+        outline = [V(x0, y0, 0.15), V(x1, y0, 0.15), V(x1, y1 - 0.25 * (k % 2), 0.15),
+                   V((x0 + x1) / 2 + 0.1, y1 + 0.12, 0.15), V(x0, y1 - 0.2, 0.15)]
+        p.slab(outline, 0.03, 'skin', normal=Z, shrink=0.94, ao=0.04 + jitter(k, 0.04))
+    block(p, -2.0, 2.0, 0, 0.3, 0.15, 0.2, 'metal', -0.06)
+    brick_face(p, -1.98, -1.4, 2.0, 2.5, 0.15, 3, skip=0.4)
+    brick_face(p, -1.3, -0.8, 1.52, 2.1, 0.15, 9, skip=0.45)
+    brick_face(p, 0.8, 1.28, 1.05, 1.8, 0.15, 17, skip=0.45)
+    brick_chunks(p, 41, [(-0.4, 0, 0.5, 0.3), (0.3, 0, 0.6, 0.26), (1.5, 0, 0.45, 0.32), (-1.6, 0, 0.42, 0.24),
+                         (0.9, 0, -0.45, 0.3)])
+
+
+def facade_collapsed(p):
+    """A two storey front whose right bay has fallen. Fit at Z = 1.85 on a 6 x 4 m lot like the other fronts.
+
+    The first floor and its joists show behind the break. The fallen brick slopes forward to Z = +1.4.
+    """
+    z = 0.0
+    block(p, -2.99, 2.99, 0, 0.10, z - 0.15, z + 0.15, 'metal')
+    # The left bay stands to the eaves with two real window openings.
+    for x0, x1 in ((-3, -2.5), (-1.5, -1.0)):
+        block(p, x0, x1, 0, 5.4, z - 0.1, z + 0.1, 'skin')
+    for y0, y1 in ((0, 0.85), (2.22, 3.23), (4.66, 5.4)):
+        block(p, -2.5, -1.5, y0, y1, z - 0.1, z + 0.1, 'skin')
+    for sill in (0.85, 3.23):
+        block(p, -2.57, -1.43, sill - 0.09, sill + 0.015, z - 0.09, z + 0.18, 'secondary', 0.06)
+    # A torn shutter hangs from one hinge.
+    p.box((-2.7, 3.78, z + 0.18), (0.42, 1.0, 0.04), 'primary', right=V(0.8, -0.3, 0.5).normalized(), ao=0.02)
+    block(p, -3.04, -0.96, 5.2, 5.41, z - 0.09, z + 0.22, 'skin', 0.08)
+    # The middle bay breaks at the first floor. A shell hole goes through its pier.
+    block(p, -1.0, 0.95, 0, 0.9, z - 0.1, z + 0.1, 'skin')
+    block(p, -1.0, -0.55, 0.9, 3.6, z - 0.1, z + 0.1, 'skin')
+    block(p, 0.45, 0.95, 0.9, 1.6, z - 0.1, z + 0.1, 'skin')
+    block(p, -0.55, 0.45, 1.85, 2.6, z - 0.1, z + 0.1, 'skin')
+    block(p, -0.55, 0.2, 2.6, 3.05, z - 0.1, z + 0.1, 'skin')
+    for i, (x0, x1, top) in enumerate(((-1.0, -0.6, 4.3), (-0.55, -0.1, 3.4), (-0.1, 0.2, 3.3))):
+        block(p, x0, x1, 3.05 if i else 3.6, top, z - 0.1, z + 0.1, 'secondary', 0.04 * i)
+    brick_face(p, -0.5, 0.42, 0.95, 1.8, z + 0.1, 21, skip=0.25)
+    # The right bay is a stump. Its bricks slope forward into the street.
+    for i, (x0, x1, top) in enumerate(((0.95, 1.7, 1.6), (1.7, 2.4, 0.95), (2.4, 3.0, 1.35))):
+        block(p, x0, x1, 0, top, z - 0.1, z + 0.1, 'secondary', jitter(i + 4, 0.05))
+    rows = [[V(x, 0, z + 1.4), V(x, h * 0.5, z + 0.8), V(x, h, z + 0.12), V(x, 0, z - 0.12)]
+            for x, h in ((0.7, 0.0), (1.4, 0.9), (2.2, 1.15), (2.98, 0.6))]
+    for j in range(3):
+        a, b = rows[j], rows[j + 1]
+        for k, role in enumerate(('primary', 'secondary')):
+            patch(p, [a[k], b[k], b[k + 1], a[k + 1]], role, V(0, 1, 0.5), 0.02 * j + jitter(j + k, 0.04))
+    p.face([p.vert(v) for v in rows[-1][:3]], 'secondary', toward=X, ao=-0.06)
+    brick_chunks(p, 23, [(1.3, 0.3, 0.75, 0.3), (2.0, 0.5, 0.5, 0.36), (2.6, 0.25, 0.9, 0.28), (1.0, 0.05, 1.2, 0.24),
+                         (1.8, 0.1, 1.25, 0.26)])
+    # The first floor shows behind the break: boards, a snapped joist and a hanging wallpapered panel.
+    block(p, -0.6, 2.9, 2.62, 2.72, z - 1.9, z - 0.12, 'primary', 0.02)
+    for x in (-0.3, 0.5, 1.3):
+        rod(p, (x, 2.58, z - 1.8), (x, 2.58, z - 0.13), 0.06, 'secondary', n=4)
+    rod(p, (2.1, 2.58, z - 1.8), (2.4, 1.5, z + 0.3), 0.06, 'secondary', n=4)
+    p.box((1.6, 2.2, z - 0.4), (1.1, 0.04, 1.2), 'primary', up=V(0.2, 1, 0.9).normalized(), ao=-0.04)
+    patch(p, [V(-1.0, 2.75, z - 0.112), V(-0.55, 2.75, z - 0.112), V(-0.55, 3.5, z - 0.112), V(-1.0, 4.1, z - 0.112)],
+          'accent', -Z, 0.04)
+    # Cornice and fascia survive on the left.
+    block(p, -3, -0.6, 2.73, 2.88, z + 0.1, z + 0.2, 'secondary', 0.06)
+
+
+def wall_scar_shell(p):
+    """A shell strike: a soot ring, a raised render lip, brick reveals and a dark hole through the wall."""
+    out = jagged(0, 0.9, 0.95, 0.8, 10, 5, 0.18)
+    rim = jagged(0, 0.9, 0.62, 0.55, 10, 9, 0.2)
+    hole = jagged(0, 0.88, 0.34, 0.3, 8, 13, 0.25)
+    soot = jagged(0.05, 0.95, 1.12, 0.94, 10, 17, 0.1)
+    for k in range(10):
+        j = (k + 1) % 10
+        patch(p, [V(soot[k][0], soot[k][1], 0.002), V(soot[j][0], soot[j][1], 0.002), V(out[j][0], out[j][1], 0.002),
+                  V(out[k][0], out[k][1], 0.002)], 'metal', Z, 0.06 + jitter(k, 0.06))
+    chipped_rim(p, rim, out, 0.0, 0.045)
+    # Bricks line the reveal between the render lip and the hole.
+    patch(p, [V(x, y, 0.004) for x, y in rim], 'primary', Z, -0.1)
+    for r_ in range(13):
+        y = 0.42 + r_ * 0.075
+        half = 0.56 * max(0.0, 1 - ((y - 0.9) / 0.5) ** 2) ** 0.5
+        hole_half = 0.3 * max(0.0, 1 - ((y - 0.88) / 0.3) ** 2) ** 0.5
+        x = -half + 0.12 * (r_ % 2)
+        k = 0
+        while x + 0.2 < half:
+            k += 1
+            inside = abs(x + 0.1) < hole_half + 0.05
+            if not inside and (r_ * 7 + k * 3) % 6:
+                p.plate(V(x + 0.1, y, 0.006), Z, Y, 0.2, 0.064, 0.022, 'secondary', shrink=0.84,
+                        ao=jitter(r_ * 9 + k, 0.09))
+            x += 0.23
+    patch(p, [V(x, y, 0.012) for x, y in hole], 'eye', Z, -0.12)
+    for k in range(8):
+        j = (k + 1) % 8
+        a, b = hole[k], hole[j]
+        patch(p, [V(a[0], a[1], 0.012), V(b[0], b[1], 0.012), V(b[0] * 1.25, 0.9 + (b[1] - 0.9) * 1.25, 0.006),
+                  V(a[0] * 1.25, 0.9 + (a[1] - 0.9) * 1.25, 0.006)], 'primary', Z, -0.08)
+
+
+def wall_scar_spall(p):
+    """Render blown off a 1.6 x 1.1 m patch. Brick courses and dark mortar show behind a broken lip."""
+    out = jagged(0, 0.6, 0.95, 0.66, 11, 23, 0.14)
+    rim = jagged(0, 0.6, 0.78, 0.52, 11, 29, 0.16)
+    chipped_rim(p, rim, out, 0.0, 0.035)
+    patch(p, [V(x, y, 0.004) for x, y in rim], 'primary', Z, -0.08)
+    for r in range(12):
+        y = 0.2 + r * 0.075
+        half = 0.62 * (1 - abs(y - 0.6) / 0.75) ** 0.5
+        x = -half + 0.12 * (r % 2)
+        k = 0
+        while x + 0.215 < half:
+            k += 1
+            if (r * 7 + k * 3) % 5:
+                p.plate(V(x + 0.11, y, 0.004), Z, Y, 0.215, 0.064, 0.02, 'secondary', shrink=0.84,
+                        ao=jitter(r * 9 + k, 0.09))
+            x += 0.24
+
+
+def wall_scar_courses(p):
+    """A storey-wide band of missing brick courses and chipped render along a floor line, 3 m long."""
+    out = [(-1.5, 0.0), (-0.8, -0.08), (0.2, 0.02), (1.1, -0.06), (1.5, 0.05), (1.45, 0.55), (0.6, 0.62),
+           (-0.3, 0.5), (-1.1, 0.6), (-1.52, 0.45)]
+    rim = [(x * 0.94, 0.27 + (y - 0.27) * 0.6) for x, y in out]
+    chipped_rim(p, rim, out, 0.0, 0.03)
+    patch(p, [V(x, y, 0.004) for x, y in rim], 'primary', Z, -0.1)
+    for r in range(3):
+        y = 0.16 + r * 0.075
+        x = -1.3 + 0.12 * (r % 2)
+        k = 0
+        while x + 0.215 < 1.32:
+            k += 1
+            if (r * 5 + k * 3) % 4:
+                p.plate(V(x + 0.11, y, 0.004), Z, Y, 0.215, 0.064, 0.02, 'secondary', shrink=0.84,
+                        ao=jitter(r * 7 + k, 0.09))
+            x += 0.24
+
+
+def rubble_pile_brick(p):
+    """A 3.2 x 2.6 m pile of brick, render slabs, a door and charred joists against a wall at -Z."""
+    profile = [(1.6, 0.0), (1.25, 0.38), (0.8, 0.78), (0.3, 1.05)]
+    rings = []
+    for j, (r, h) in enumerate(profile):
+        rings.append([V(r * (1 + jitter(j * 7 + k, 0.18)) * cos(k * pi / 4),
+                        h + jitter(j + k * 3, 0.06 * j),
+                        r * 0.8 * (1 + jitter(j * 3 + k, 0.18)) * sin(k * pi / 4) - 0.2 * (j / 3)) for k in range(8)])
+    p.loft(rings, 'primary', cap_end=True, band_regions=['primary', 'skin', 'primary'], ao=-0.04)
+    for i in range(34):
+        a = i * 2.39996
+        t = ((i * 7) % 11) / 11.0
+        r = 0.2 + 0.8 * t ** 0.8
+        x, zz = 1.5 * r * cos(a), 1.2 * r * sin(a) - 0.1
+        y = max(0.0, 1.02 * (1 - r ** 1.6)) + 0.02
+        yaw = a * 1.7
+        tilt = V(jitter(i * 3, 0.5), 1, jitter(i * 5, 0.5)).normalized()
+        p.box((x, y + 0.04, zz), (0.24, 0.08, 0.12), ('secondary', 'secondary', 'skin', 'secondary')[i % 4],
+              right=V(cos(yaw), 0, sin(yaw)), up=tilt, ao=jitter(i, 0.09))
+    for i, (x, zz, w, yaw, roll) in enumerate(((0.5, -0.4, 0.9, 0.4, 0.4), (-0.6, 0.3, 0.8, 2.0, -0.3))):
+        p.box((x, 0.62 - 0.12 * i, zz), (w, 0.05, w * 0.7), 'skin', right=V(cos(yaw), roll, sin(yaw)).normalized(),
+              ao=0.06)
+    rod(p, (-1.8, 0.04, 0.4), (0.3, 1.25, -0.3), 0.09, 'eye', n=4)
+    rod(p, (1.7, 0.04, -0.7), (0.0, 0.95, 0.4), 0.08, 'eye', n=4)
+    rod(p, (0.4, 0.06, 1.2), (-0.8, 0.9, -0.6), 0.06, 'metal', n=4)
+    # A panelled door lies on the slope.
+    p.box((-0.9, 0.55, 0.55), (0.8, 0.05, 1.7), 'accent', right=V(0.9, 0.35, 0.2).normalized(),
+          up=V(-0.3, 1, -0.45).normalized(), ao=0.02)
+
+
+def rubble_street(p):
+    """A 6 x 2.4 m strip of loose bricks, slates, laths, glass and a shutter along a street edge. +Z faces the road."""
+    rows = []
+    for c in range(6):
+        x = -3 + c * 1.2
+        h = 0.0 if c in (0, 5) else 0.18 + jitter(c + 2, 0.08)
+        rows.append([V(x, 0, -1.2), V(x, h, -0.9), V(x, h * 0.5, -0.1 + jitter(c, 0.2)), V(x, 0, 0.6)])
+    for j in range(5):
+        a, b = rows[j], rows[j + 1]
+        for k, role in enumerate(('primary', 'skin', 'primary')):
+            patch(p, [a[k], b[k], b[k + 1], a[k + 1]], role, Y, -0.04 + jitter(j * 3 + k, 0.04))
+    for i in range(36):
+        a = i * 2.39996
+        x = -2.7 + (i * 0.19) % 5.4
+        zz = -1.0 + ((i * 7) % 17) / 17 * 2.1
+        y = 0.12 if -0.9 < zz < -0.2 and 0 < (x + 3) % 1.2 else 0.02
+        tilt = V(jitter(i * 3, 0.35), 1, jitter(i * 5, 0.35)).normalized()
+        p.box((x, y + 0.04, zz), (0.23, 0.075, 0.11), 'secondary' if i % 4 else 'skin',
+              right=V(cos(a), 0, sin(a)), up=tilt, ao=jitter(i, 0.09))
+    for k, (x, zz, yaw, length) in enumerate(((-1.6, 0.2, 0.3, 1.7), (0.9, -0.3, 2.4, 1.3), (2.2, 0.4, 1.0, 1.0),
+                                              (-0.4, -0.8, 2.8, 1.5))):
+        d = V(cos(yaw), 0.08 * (k % 2), -sin(yaw)).normalized()
+        p.box((x, 0.06 + 0.05 * (k % 2), zz), (length, 0.045, 0.11), 'eye' if k == 3 else 'primary', right=d,
+              ao=jitter(k + 9, 0.08))
+    for k, (x, zz, yaw) in enumerate(((-2.3, -0.4, 0.3), (-0.9, 0.5, 1.0), (0.4, 0.1, 2.2), (1.6, -0.7, 0.7),
+                                      (2.6, -0.1, 1.9), (-0.2, -0.5, 0.1))):
+        p.box((x, 0.035, zz), (0.3, 0.02, 0.2), 'metal', right=V(cos(yaw), 0.12, -sin(yaw)).normalized(),
+              ao=jitter(k + 4, 0.1))
+    p.box((1.2, 0.08, 0.35), (0.48, 0.05, 1.0), 'hair', right=V(cos(0.6), 0.1, -sin(0.6)).normalized(), ao=0.04)
+
+
+def sandbag_curve(p):
+    """A three course sandbag breastwork on a 1.9 m arc. The open side is -Z."""
+    for course in range(3):
+        n = 9 - course
+        y = course * 0.17
+        for k in range(n):
+            t = (k + 0.5 * (course % 2) + 0.25) / 9.5
+            a = pi * (0.15 + 0.7 * t)
+            r = 1.9 - course * 0.05
+            x, zz = -r * cos(a), r * sin(a) - 1.2
+            # Each bag sits 4 mm above or below its neighbours, so no two bag tops share a plane.
+            bag(p, x, y + 0.004 * (k % 3), zz, 0.6, yaw=a - pi / 2, region='skin' if (k + course) % 3 else 'primary',
+                ao=0.02 * course + jitter(k + course * 9, 0.05))
+
+
+def flame(p, base, height, radius, lean, seed, region='accent', ao=0.1):
+    """A faceted flame tongue: a five sided column that twists and narrows to a point."""
+    b = V(*base)
+    pts = [b, b + V(lean * 0.12 + jitter(seed, 0.05), height * 0.28, jitter(seed + 3, 0.05)),
+           b + V(lean * 0.45 + jitter(seed + 5, 0.08), height * 0.62, jitter(seed + 9, 0.08)),
+           b + V(lean, height, jitter(seed + 7, 0.1))]
+    rings = [ringy(pts[0], radius * 0.85, 5, seed), ringy(pts[1], radius * 1.08, 5, seed + 1),
+             ringy(pts[2], radius * 0.55, 5, seed + 2)]
+    p.loft(rings, region, cap_start=True, tip_end=pts[3], band_regions=[region] * 3,
+           band_ao=[ao - 0.08, ao, ao + 0.1])
+
+
+def ringy(c, r, n, seed):
+    return [V(c.x + r * (1 + jitter(seed + k, 0.15)) * cos(k * 2 * pi / n + seed),
+              c.y, c.z + r * (1 + jitter(seed + k * 5, 0.15)) * sin(k * 2 * pi / n + seed)) for k in range(n)]
+
+
+def puff(p, x, y, zz, r, region, seed, squash=0.8, ao=0.0):
+    """A soft faceted smoke puff: a squashed six sided ball with a darker underside and a lighter crown."""
+    profile = [(r * 0.8, -r * squash * 0.5), (r, r * squash * 0.1), (r * 0.66, r * squash * 0.62)]
+    rings = [ring_at(V(x, y + h, zz), rr, 6, seed + j) for j, (rr, h) in enumerate(profile)]
+    p.loft(rings, region, tip_start=V(x, y - r * squash, zz), tip_end=V(x + 0.05 * r, y + r * squash, zz),
+           band_regions=[region] * 2, band_ao=[ao - 0.06, ao + 0.08])
+
+
+def ring_at(c, r, n, seed):
+    return [V(c.x + r * (1 + jitter(seed * 3 + k, 0.1)) * cos(k * 2 * pi / n + seed * 0.7), c.y,
+              c.z + r * (1 + jitter(seed * 7 + k, 0.1)) * sin(k * 2 * pi / n + seed * 0.7)) for k in range(n)]
+
+
+def smoulder_rubble(p):
+    """A low burnt heap with glowing embers and a thin curl of smoke. It fills a 2.2 x 1.8 m footprint."""
+    profile = [(1.1, 0.0), (0.8, 0.3), (0.35, 0.48)]
+    rings = [[V(r * (1 + jitter(j * 7 + k, 0.2)) * cos(k * pi / 3.5), h,
+                r * 0.8 * (1 + jitter(j * 3 + k, 0.2)) * sin(k * pi / 3.5)) for k in range(7)]
+             for j, (r, h) in enumerate(profile)]
+    p.loft(rings, 'hair', cap_end=True, band_regions=['hair', 'metal'], ao=-0.04)
+    for i in range(9):
+        a = i * 2.4
+        r = 0.25 + 0.6 * ((i * 5) % 7) / 7
+        x, zz = r * cos(a), r * 0.75 * sin(a)
+        y = max(0.0, 0.46 * (1 - (r / 1.1) ** 1.5))
+        p.box((x, y + 0.04, zz), (0.2, 0.08, 0.12), 'accent' if i % 3 == 0 else 'secondary',
+              right=V(cos(a * 1.3), 0.2, sin(a * 1.3)).normalized(), ao=jitter(i, 0.08))
+    rod(p, (-1.0, 0.04, 0.2), (0.4, 0.55, -0.1), 0.07, 'eye', n=4)
+    rod(p, (0.9, 0.04, -0.4), (-0.1, 0.45, 0.3), 0.06, 'eye', n=4)
+    flame(p, (0.1, 0.4, 0.0), 0.45, 0.12, 0.05, 71, 'accent', 0.1)
+    for i, (x, y, r) in enumerate(((0.15, 0.85, 0.3), (0.35, 1.25, 0.38), (0.65, 1.7, 0.46), (1.0, 2.2, 0.52))):
+        puff(p, x, y, jitter(i, 0.1), r, 'skin', i + 11, squash=1.0, ao=0.04 * i)
+
+
+def burnt_truck(p):
+    """A burnt-out lorry on its rims. The cab is open, the canopy hoops are bare and the bonnet is up. It faces +Z."""
+    # Chassis rails, a buckled bed and the cab shell.
+    for x in (-0.5, 0.5):
+        block(p, x - 0.08, x + 0.08, 0.42, 0.6, -2.9, 2.6, 'metal', -0.04)
+    with p.placed(Matrix.Rotation(0.04, 4, 'Z')):
+        block(p, -1.1, 1.1, 0.6, 0.68, -2.95, 0.55, 'secondary', -0.02)
+        for x in (-1.1, 1.1):
+            block(p, *sorted((x, x * 0.96)), 0.68, 1.12, -2.95, 0.55, 'secondary', 0.02)
+        block(p, -1.1, 1.1, 0.68, 1.12, -2.98, -2.9, 'secondary', 0.04)
+        for k, zz in enumerate((-2.7, -1.75, -0.8, 0.3)):
+            pts = [V(-1.06, 1.12, zz), V(-1.0, 2.0 - 0.1 * (k == 2), zz), V(0, 2.3 - 0.35 * (k == 2), zz),
+                   V(1.0, 2.0, zz), V(1.06, 1.12, zz)]
+            for a, b in zip(pts, pts[1:]):
+                rod(p, a, b, 0.035, 'metal', n=3, caps=False)
+    p.box((0, 1.15, 1.35), (1.86, 1.1, 1.3), 'primary', bevel=0.05, ao=-0.02)
+    block(p, -0.95, 0.95, 1.7, 1.78, 0.68, 1.95, 'primary', 0.04)
+    for x in (-0.93, 0.93):
+        block(p, *sorted((x, x * 0.9)), 0.7, 1.75, 0.72, 0.8, 'primary', 0.02)
+    p.box((0, 1.38, 2.0), (1.7, 0.6, 0.05), 'eye', ao=-0.1)
+    # The bonnet is open over a blackened engine.
+    p.box((0, 0.88, 2.55), (1.2, 0.5, 1.0), 'eye', ao=-0.12)
+    p.box((0.62, 1.4, 2.5), (0.05, 0.75, 0.95), 'primary', right=V(0.4, 1, 0).normalized(), up=V(-1, 0.4, 0).normalized(),
+          ao=0.02)
+    block(p, -0.66, 0.66, 0.5, 1.15, 3.05, 3.12, 'metal', 0.04)
+    for x in (-1.0, 1.0):
+        p.box((x, 0.95, 2.6), (0.42, 0.06, 1.1), 'primary', up=V(x * 0.25, 1, 0).normalized(), ao=0.04)
+    # Rims without tyres. One rear rim has dropped off its hub.
+    for zz in (-2.1, -1.1, 2.45):
+        for side in (-1, 1):
+            if side > 0 and zz == -1.1:
+                continue
+            wheel(p, side * 0.98, 0.36, zz, 0.36, 0.2, 'metal', n=7, hub_side=side)
+    p.lathe([(0.36, 0.0), (0.36, 0.18), (0.18, 0.18)], 7, 'metal', center=(1.65, 0, -0.6), cap_end=True)
+    # Scorch on the road and a spilt jerrycan.
+    patch(p, [V(-1.8, 0.005, -3.4), V(1.6, 0.005, -3.1), V(1.9, 0.005, 3.0), V(-1.5, 0.005, 3.3)], 'hair', Y, -0.1)
+    p.box((-1.45, 0.17, 1.0), (0.18, 0.34, 0.46), 'accent', right=V(0.2, 0, 1).normalized(), up=V(0.4, 1, 0).normalized(),
+          bevel=0.02)
+
+
+def tank_wreck(p):
+    """A knocked-out tank. The blast has thrown the turret onto the deck. One track lies run out in front. It faces +Z."""
+    for side in (-1, 1):
+        x0, x1 = sorted((side * 1.0, side * 1.45))
+        section(p, x0, x1, [(-2.3, 0.42), (-2.0, 0.0), (1.9, 0.0), (2.35, 0.48), (2.0, 0.86), (-2.15, 0.86)], 'metal',
+                -0.06)
+        for i in range(5):
+            disc(p, side * 1.45, 0.4, -1.6 + i * 0.8, 0.34, side, 'secondary')
+        block(p, *sorted((side * 0.98, side * 1.5)), 0.86, 0.91, -2.25, 2.2, 'primary', 0.02)
+    section(p, -1.0, 1.0, [(-2.2, 0.32), (2.1, 0.32), (2.4, 0.9), (-2.2, 0.9)], 'primary', -0.04)
+    section(p, -1.3, 1.3, [(-2.25, 0.9), (2.3, 0.9), (1.5, 1.5), (-2.0, 1.5), (-2.25, 1.2)], 'primary', 0.02)
+    p.box((0, 1.55, -1.2), (1.6, 0.1, 1.2), 'metal', ao=-0.06)
+    # The turret ring is empty and scorched. The turret lies on the engine deck, tilted.
+    p.lathe([(0.75, 1.5), (0.75, 1.54), (0.55, 1.54)], 8, 'eye', cap_end=True, ao=-0.1)
+    with p.placed(Matrix.Translation(V(-0.4, 1.95, -1.4)) @ Matrix.Rotation(0.35, 4, 'Z') @ Matrix.Rotation(2.4, 4, 'Y')):
+        p.box((0, 0, 0), (1.4, 0.7, 1.6), 'primary', taper=0.82, bevel=0.05, ao=0.02)
+        p.prism(V(0, 0.0, 0.8), V(0, 0.0, 2.6), 0.1, 0.08, 6, 'primary')
+        p.box((0, 0.02, 0.86), (0.6, 0.4, 0.2), 'metal', ao=0.04)
+    # The left track has run out over the road.
+    for i in range(7):
+        p.box((-1.25, 0.03, 2.55 + i * 0.32), (0.44, 0.06, 0.28), 'metal', right=V(1, 0, 0.04 * i).normalized(),
+              ao=jitter(i, 0.06))
+    patch(p, [V(-2.2, 0.005, -2.9), V(2.0, 0.005, -2.6), V(2.3, 0.005, 2.6), V(-1.9, 0.005, 2.8)], 'hair', Y, -0.1)
+    p.box((1.15, 1.02, 1.7), (0.5, 0.05, 0.6), 'metal', right=V(1, 0.6, 0.1).normalized(), ao=0.04)
+    for side in (-1, 1):
+        x = side * 1.305
+        patch(p, [V(x, 1.0, -1.6), V(x, 1.02, -0.4), V(x, 1.35, -0.6), V(x, 1.4, -1.4)], 'hair', V(side, 0, 0), -0.04)
+
+
+def ops_room(p):
+    """A signals and map room for a 6 x 4 m lot. Floor at Y = 0. The door lane at X = 0 stays clear.
+
+    A map table stands left, a radio desk and a shelf unit line the back wall, a wall map hangs right.
+    """
+    # The map table with a spread map, weights and a hanging lamp cord.
+    block(p, -2.6, -1.0, 0.78, 0.84, -0.6, 0.6, 'secondary', 0.04)
+    for x in (-2.5, -1.1):
+        for zz in (-0.5, 0.5):
+            block(p, x - 0.04, x + 0.04, 0, 0.78, zz - 0.04, zz + 0.04, 'secondary', -0.06)
+    block(p, -2.5, -1.1, 0.84, 0.846, -0.5, 0.48, 'skin', 0.12)
+    for x, zz, region in ((-2.1, -0.2, 'hair'), (-1.6, 0.15, 'primary'), (-1.9, 0.3, 'accent')):
+        patch(p, [V(x - 0.18, 0.848, zz - 0.12), V(x + 0.18, 0.848, zz - 0.12), V(x + 0.16, 0.848, zz + 0.12),
+                  V(x - 0.2, 0.848, zz + 0.1)], region, Y, 0.06)
+    for x, zz in ((-2.4, -0.4), (-1.2, 0.38)):
+        block(p, x - 0.04, x + 0.04, 0.846, 0.9, zz - 0.04, zz + 0.04, 'metal')
+    for x, zz in ((-1.8, 0.95),):
+        block(p, x - 0.2, x + 0.2, 0.44, 0.48, zz - 0.2, zz + 0.2, 'secondary', 0.02)
+        for dx in (-0.16, 0.16):
+            block(p, x + dx - 0.025, x + dx + 0.025, 0, 0.44, zz - 0.17, zz - 0.12, 'secondary', -0.06)
+            block(p, x + dx - 0.025, x + dx + 0.025, 0, 0.9, zz + 0.12, zz + 0.17, 'secondary', -0.06)
+        block(p, x - 0.2, x + 0.2, 0.62, 0.86, zz + 0.13, zz + 0.17, 'secondary', 0.04)
+    # The radio desk with a set, a field telephone and a headset.
+    block(p, 0.7, 2.1, 0.74, 0.8, -1.95, -1.35, 'secondary', 0.04)
+    for x in (0.75, 2.05):
+        block(p, x - 0.04, x + 0.04, 0, 0.74, -1.9, -1.4, 'secondary', -0.06)
+    block(p, 0.85, 1.65, 0.8, 1.28, -1.92, -1.58, 'hair', -0.02)
+    block(p, 0.9, 1.6, 0.86, 1.22, -1.58, -1.56, 'metal', 0.04)
+    for i, (x, y) in enumerate(((1.0, 1.1), (1.2, 1.1), (1.05, 0.95))):
+        p.prism(V(x, y, -1.56), V(x, y, -1.52), 0.035, 0.03, 5, 'skin' if i < 3 else 'accent', up=Y, ao=0.1)
+    block(p, 1.25, 1.55, 1.0, 1.08, -1.56, -1.555, 'eye', 0.2)
+    rod(p, (1.6, 1.28, -1.8), (1.75, 2.1, -1.85), 0.012, 'metal', n=3)
+    block(p, 1.75, 2.0, 0.8, 0.92, -1.7, -1.5, 'primary', 0.04)
+    p.prism(V(1.76, 0.95, -1.6), V(1.99, 0.95, -1.6), 0.035, 0.035, 5, 'metal', up=Y)
+    # Shelves with files, boxes and tins on the back wall.
+    block(p, 2.25, 2.95, 0, 2.1, -1.98, -1.62, 'secondary', -0.04)
+    for y in (0.45, 0.95, 1.45):
+        block(p, 2.28, 2.92, y, y + 0.04, -1.95, -1.62, 'secondary', 0.06)
+        for k in range(3):
+            x = 2.35 + k * 0.19
+            h = 0.22 + 0.08 * ((k + int(y * 10)) % 3)
+            block(p, x, x + 0.12, y + 0.04, y + 0.04 + h, -1.9, -1.66,
+                  ('primary', 'skin', 'accent', 'hair')[(k + int(y * 3)) % 4], jitter(k + int(y * 7), 0.08))
+    # A wall map and a plotting board on the right wall.
+    block(p, 2.9, 2.94, 1.2, 2.2, -0.6, 0.9, 'secondary', 0.04)
+    block(p, 2.886, 2.9, 1.25, 2.15, -0.55, 0.85, 'skin', 0.12)
+    for zz, y, region in ((-0.2, 1.5, 'hair'), (0.4, 1.8, 'primary'), (0.1, 1.95, 'accent')):
+        patch(p, [V(2.884, y - 0.16, zz - 0.2), V(2.884, y - 0.16, zz + 0.2), V(2.884, y + 0.14, zz + 0.18),
+                  V(2.884, y + 0.12, zz - 0.18)], region, -X, 0.06)
+    # A filing cabinet and a stack of ammunition boxes by the door.
+    block(p, -2.95, -2.45, 0, 1.3, -1.95, -1.4, 'metal', 0.02)
+    for y in (0.3, 0.72, 1.12):
+        block(p, -2.85, -2.55, y, y + 0.05, -1.4, -1.38, 'skin', 0.1)
+    for k, (x, y) in enumerate(((-1.6, 0.0), (-1.2, 0.0), (-1.4, 0.3))):
+        block(p, x - 0.19, x + 0.19, y, y + 0.3, -1.95, -1.55, 'primary', jitter(k, 0.06))
+
+
+def pantry_shelves(p):
+    """A 2.6 m wall of shelves, crates, sacks, coats on pegs and a broom. Its back is Z = 0 and it faces +Z."""
+    block(p, -1.3, 1.3, 0, 2.0, 0, 0.04, 'secondary', -0.06)
+    for x in (-1.28, 0.0, 1.28):
+        block(p, x - 0.03, x + 0.03, 0, 2.0, 0.04, 0.42, 'secondary', -0.02)
+    for y in (0.5, 1.0, 1.5, 1.96):
+        block(p, -1.3, 1.3, y, y + 0.04, 0.04, 0.42, 'secondary', 0.06)
+    for k in range(16):
+        shelf = (0.04, 0.54, 1.04, 1.54)[k % 4]
+        x = -1.15 + (k // 4) * 0.62 + jitter(k, 0.08)
+        if abs(x) < 0.12:
+            x += 0.2
+        h = 0.14 + 0.1 * ((k * 3) % 4)
+        region = ('accent', 'skin', 'primary', 'hair', 'metal')[k % 5]
+        if k % 3 == 0:
+            p.lathe([(0.07, shelf), (0.07, shelf + h), (0.05, shelf + h + 0.04)], 6, region, center=(x, 0, 0.22),
+                    cap_end=True, ao=jitter(k, 0.08))
+        else:
+            block(p, x - 0.13, x + 0.13, shelf, shelf + h, 0.1, 0.38, region, jitter(k, 0.08))
+    for k, (x, region) in enumerate(((-0.9, 'skin'), (0.6, 'primary'))):
+        p.lathe([(0.24, 0), (0.26, 0.4), (0.12, 0.58)], 6, region, center=(x, 0, 0.75), cap_end=True, ao=-0.02 + 0.04 * k)
+    block(p, 0.85, 1.35, 0, 0.42, 0.55, 1.0, 'secondary', 0.04)
+    rod(p, (-1.55, 0.0, 0.25), (-1.45, 1.4, 0.08), 0.02, 'secondary', n=3)
+    p.box((-1.56, 0.12, 0.27), (0.3, 0.22, 0.08), 'hair', ao=-0.04)
+    p.box((1.55, 1.25, 0.12), (0.4, 0.95, 0.14), 'primary', taper=(1.2, 1.0), ao=-0.04)
+    rod(p, (1.55, 1.75, 0.0), (1.55, 1.75, 0.2), 0.02, 'metal', n=3)
+
+
+def beach_log_ramp(p):
+    """A sloped log ramp on two props with a mine lashed to its top. The ramp faces the sea at +Z."""
+    rod(p, (0, 0, 1.8), (0, 2.1, -1.2), 0.15, 'secondary', n=6)
+    rod(p, (0.0, 0, -1.4), (0, 1.75, -0.8), 0.12, 'secondary', n=6)
+    rod(p, (-0.55, 0, -0.6), (0, 1.2, -0.2), 0.1, 'secondary', n=5)
+    rod(p, (0.55, 0, -0.6), (0, 1.2, -0.2), 0.1, 'secondary', n=5)
+    p.lathe([(0.16, 0.0), (0.18, 0.08), (0.06, 0.13)], 7, 'metal', center=(0, 2.06, -1.16), cap_start=True,
+            cap_end=True)
+    rod(p, (-0.14, 2.0, -1.0), (0.14, 2.0, -1.3), 0.015, 'skin', n=3)
+    for k, (x, zz) in enumerate(((0.3, 1.4), (-0.4, 0.6), (0.6, -1.2))):
+        p.box((x, 0.03, zz), (0.4, 0.06, 0.25), 'hair', right=V(cos(k), 0, sin(k)), taper=0.7, ao=0.04)
+
+
+def sea_stack(p):
+    """A chalk sea stack 6 m tall with fallen blocks and a green cap. It stands in the shallows."""
+    profile = [(1.7, 0.0), (1.55, 1.4), (1.25, 3.2), (1.05, 4.8), (1.1, 5.6), (0.55, 6.05)]
+    rings = []
+    for j, (r, h) in enumerate(profile):
+        rings.append([V(r * (1 + jitter(j * 7 + k, 0.2)) * cos(k * 2 * pi / 7), h + jitter(j * 3 + k, 0.12 * (0 < j < 5)),
+                        r * 0.85 * (1 + jitter(j * 5 + k, 0.2)) * sin(k * 2 * pi / 7)) for k in range(7)])
+    p.loft(rings, 'skin', cap_end=True, band_regions=['metal', 'skin', 'skin', 'primary', 'hair'],
+           band_ao=[-0.08, 0.0, 0.06, 0.04, 0.08])
+    for k in range(4):
+        y = 1.2 + k * 1.1
+        a = k * 1.9
+        r = profile[1][0] - 0.1 * k
+        p.box((r * cos(a), y, r * 0.85 * sin(a)), (0.7, 0.08, 0.5), 'metal', right=V(-sin(a), 0, cos(a)), ao=-0.06)
+    for i, (x, zz, s) in enumerate(((2.2, 0.8, 0.9), (-1.9, 1.4, 0.7), (1.0, -2.1, 0.6), (2.6, -0.9, 0.5),
+                                    (-2.4, -0.6, 0.55))):
+        p.box((x, s * 0.35, zz), (s, s * 0.7, s * 0.8), 'skin' if i % 2 else 'metal', right=V(cos(i * 1.3), 0.2, sin(i * 1.3)).normalized(),
+              taper=0.72, bevel=0.04, ao=jitter(i, 0.06))
+
+
+def cliff_scree(p):
+    """Fallen chalk blocks and flints that spread 6 m along a cliff foot. The cliff side is -Z."""
+    profile_rows = []
+    for c in range(5):
+        x = -3 + c * 1.5
+        h = 0.05 if c in (0, 4) else 0.55 + jitter(c, 0.2)
+        profile_rows.append([V(x, 0, -1.2), V(x, h + 0.4, -1.0), V(x, h * 0.6, 0.0), V(x, 0, 1.0)])
+    for j in range(4):
+        a, b = profile_rows[j], profile_rows[j + 1]
+        for k, role in enumerate(('skin', 'primary', 'metal')):
+            patch(p, [a[k], b[k], b[k + 1], a[k + 1]], role, V(0, 1, 0.4), jitter(j * 3 + k, 0.05))
+    for i in range(12):
+        x = -2.7 + (i * 0.47) % 5.4
+        zz = -0.6 + ((i * 5) % 9) / 9 * 1.6
+        s = 0.25 + 0.35 * ((i * 7) % 5) / 5
+        p.box((x, s * 0.3 + max(0.0, 0.35 - zz * 0.3), zz), (s * 1.2, s * 0.6, s), 'skin' if i % 3 else 'metal',
+              right=V(cos(i * 2.1), 0.2 * jitter(i), sin(i * 2.1)).normalized(), taper=0.75, bevel=0.03,
+              ao=jitter(i * 3, 0.07))
+
+
+def armoured_running_gear(p):
+    """Five road wheels, a sprocket, an idler, return rollers and a track tread a side for the medium tank.
+
+    It shares the tank origin: tracks centre at X = +/-1.03, Z = -2.09 .. 2.09.
+    """
+    for side in (-1, 1):
+        x = side * 1.31
+        for i in range(5):
+            disc(p, x, 0.34, -1.52 + i * 0.76, 0.3, side, 'secondary', n=7, depth=0.07)
+        disc(p, x, 0.62, 1.86, 0.27, side, 'metal', n=8, depth=0.06)
+        disc(p, x, 0.58, -1.9, 0.23, side, 'metal', n=7, depth=0.06)
+        for zz in (-0.8, 0.4):
+            disc(p, x, 0.86, zz, 0.08, side, 'metal', n=5, depth=0.04)
+        # Tread plates stand proud of the track top.
+        for k in range(12):
+            zz = -1.85 + k * 0.33
+            block(p, *sorted((side * 0.78, side * 1.28)), 0.94, 0.965, zz - 0.07, zz + 0.07, 'metal', -0.04)
 
 
 # ---- Catalogue --------------------------------------------------------------------------------
@@ -606,4 +1157,22 @@ ENVIRONMENT_PROPS = [
     entry('submarine', 'Coastal Submarine', submarine),
     entry('saloon_car', 'Family Saloon Car', saloon_car),
     entry('tourer_car', 'Open Tourer Car', tourer_car),
+    entry('wall_stump', 'Shot Down Brick Wall Run', wall_stump),
+    entry('facade_collapsed', 'Half Fallen Terrace Front', facade_collapsed),
+    entry('wall_scar_shell', 'Shell Hole Wall Scar', wall_scar_shell),
+    entry('wall_scar_spall', 'Spalled Render Brick Patch', wall_scar_spall),
+    entry('wall_scar_courses', 'Missing Brick Courses Band', wall_scar_courses),
+    entry('rubble_pile_brick', 'Brick Rubble Mound', rubble_pile_brick),
+    entry('rubble_street', 'Street Edge Rubble Strip', rubble_street),
+    entry('sandbag_curve', 'Curved Sandbag Breastwork', sandbag_curve),
+    entry('fire_wreck', 'Burning Wreck Fire', wreck_fire),
+    entry('smoke_column', 'Rising Smoke Column', smoke_plume),
+    entry('smoulder_rubble', 'Smouldering Rubble Heap', smoulder_rubble),
+    entry('burnt_truck', 'Burnt-Out Lorry', burnt_truck),
+    entry('tank_wreck', 'Knocked-Out Medium Tank', tank_wreck),
+    entry('ops_room', 'Signals and Map Room Set', ops_room),
+    entry('pantry_shelves', 'Pantry Shelves and Pegs', pantry_shelves),
+    entry('beach_log_ramp', 'Mined Log Ramp Obstacle', beach_log_ramp),
+    entry('sea_stack', 'Chalk Sea Stack', sea_stack),
+    entry('cliff_scree', 'Fallen Chalk Scree', cliff_scree),
 ]

@@ -20,7 +20,7 @@ from math import atan2, cos, pi, radians, sin, sqrt
 
 from mathutils import Matrix
 from polykit import V, X, Y, Z
-from props_environment_ww2 import block, entry, passage, section, spoil_crest
+from props_environment_ww2 import blades, block, entry, passage, section, spoil_crest
 from props_environment_ww2_finish import extrusion, pear_tree
 
 
@@ -44,6 +44,89 @@ def rod(p, a, b, radius, region, n=4, ao=0.0, caps=True):
 
 
 # ---- Trench line ------------------------------------------------------------
+
+def wall_boards(p, a, b, lane, kind='planks', seed=0, y0=0.24, y1=1.68, posts=True, top=None):
+    """Revet a vertical earth face from (x, z) `a` to `b`. `lane` is an (x, z) point in front of the face.
+
+    Boards stand 2 to 4 cm proud of the face and tuck 1 cm into the earth at their edges, so no board
+    shares the plane of the wall. Kinds: `planks` (horizontal timber), `wattle` (round woven withies) and
+    `sheet` (corrugated iron). `top(u)` gives the wall head along a sloped face (planks only).
+    """
+    a3, b3 = V(a[0], 0, a[1]), V(b[0], 0, b[1])
+    along = (b3 - a3).normalized()
+    normal = V(-along.z, 0, along.x)
+    if normal.dot(V(lane[0], 0, lane[1]) - (a3 + b3) / 2) < 0:
+        normal = -normal
+
+    def at(u, y, off):
+        return a3 + (b3 - a3) * u + Y * y + normal * off
+
+    height = y1 - y0
+    if kind == 'planks':
+        count = max(3, round(height / 0.29))
+        step = height / count
+        for j in range(count):
+            lo, hi = y0 + j * step + 0.004, y0 + (j + 1) * step - 0.004
+            u0 = 0.0
+            if top is not None:
+                # A sloped face rises toward u = 1. The board starts where the wall head clears it.
+                if top(1.0) < hi:
+                    continue
+                u0 = 0.0 if top(0.0) >= hi else (hi - top(0.0)) / (top(1.0) - top(0.0))
+            lean = 0.008 * jitter(seed + j)
+            profile = [(-0.01, lo), (0.028 + lean, lo + 0.016), (0.034 + lean, hi - 0.022), (-0.01, hi)]
+            rings = [[at(u0, y, off), at(1.0, y, off)] for off, y in profile]
+            shade = 0.07 * jitter(seed * 3 + j, 1)
+            p.loft(rings, 'skin' if (seed + j) % 4 else 'secondary', closed=False, toward=normal,
+                   band_ao=[shade - 0.08, shade + 0.04, shade - 0.12])
+    elif kind == 'wattle':
+        count = max(3, round(height / 0.18))
+        step = height / count
+        profile = []
+        for j in range(count):
+            lo, hi = y0 + j * step, y0 + (j + 1) * step
+            profile += [(-0.01, lo + 0.01), (0.04 + 0.01 * jitter(seed + j), (lo + hi) / 2), (-0.01, hi - 0.01)]
+        rings = [[at(0.0, y, off), at(1.0, y, off)] for off, y in profile]
+        bands = len(rings) - 1
+        ao = [(0.05 if k % 3 == 0 else -0.06) + 0.04 * jitter(seed + k, 1) for k in range(bands)]
+        region = ['primary' if (k // 3) % 2 else 'skin' for k in range(bands)]
+        p.loft(rings, region[0], closed=False, toward=normal, band_regions=region, band_ao=ao)
+    elif kind == 'sheet':
+        length = (b3 - a3).length
+        count = max(4, int(length / 0.14))
+        low = [at(k / count, y0 + 0.05, 0.03 if k % 2 == 0 else 0.065) for k in range(count + 1)]
+        high = [at(k / count, y1 - 0.12 - 0.08 * (k > count * 0.7), 0.03 if k % 2 == 0 else 0.065)
+                for k in range(count + 1)]
+        p.loft([low, high], 'metal', closed=False, toward=normal, ao=-0.04)
+    else:
+        raise ValueError(f'Unknown wall board kind "{kind}".')
+    if posts:
+        length = (b3 - a3).length
+        count = max(2, round(length / 1.3) + 1)
+        for k in range(count):
+            u = 0.04 + 0.92 * k / (count - 1)
+            head = y1 if top is None else min(y1, top(u))
+            rod(p, at(u, y0 - 0.02, 0.075), at(u, head + 0.08, 0.075), 0.055, 'secondary', n=4, caps=False,
+                ao=jitter(seed + k, 0.05))
+
+
+def bag_crest(p, a, b, lane, y, seed=0, courses=2):
+    """Courses of sandbags laid against the top of a face from (x, z) `a` to `b`, in a header and stretcher bond."""
+    a3, b3 = V(a[0], 0, a[1]), V(b[0], 0, b[1])
+    along = b3 - a3
+    length = along.length
+    along.normalize()
+    normal = V(-along.z, 0, along.x)
+    if normal.dot(V(lane[0], 0, lane[1]) - (a3 + b3) / 2) < 0:
+        normal = -normal
+    yaw = atan2(-along.z, along.x)
+    for row in range(courses):
+        count = int(length / 0.6)
+        shift = 0.3 * (row % 2)
+        for k in range(count - (row % 2)):
+            c = a3 + along * (shift + 0.3 + k * 0.6) + normal * (0.15 - 0.06 * row)
+            bag(p, c.x, y + row * 0.17, c.z, length=0.56, yaw=yaw, ao=jitter(seed + row * 17 + k, 0.07))
+
 
 def lip_bags(p, x, z0, z1, y=1.84, step=0.62):
     """A sandbag course along a trench lip that runs along Z."""
@@ -70,6 +153,53 @@ def duckboards(p, z0, z1):
         z = z0 + 0.06 + i * 0.5
         patch(p, [V(-0.58, 0.302, z), V(0.58, 0.302, z), V(0.58, 0.302, z + 0.36), V(-0.58, 0.302, z + 0.36)],
               'skin', ao=0.05 * (i % 3))
+
+
+# ---- Revetment overlays ------------------------------------------------------
+# Each lining fits its trench cell with the same position and yaw. The build drops the lowest point
+# (a post foot at Y = .22 in cell space) to Y = 0, so place a lining .22 m above its cell.
+
+def trench_lining(p):
+    """A 6 m straight cell: planks under a sandbag crest on the west face, wattle then sheet on the east face."""
+    wall_boards(p, (-1.2, -3), (-1.2, 3), (0, 0), 'planks', seed=3, y1=1.3)
+    bag_crest(p, (-1.2, -3), (-1.2, 3), (0, 0), 1.3, seed=5)
+    wall_boards(p, (1.2, -3), (1.2, -0.6), (0, 0), 'wattle', seed=7)
+    wall_boards(p, (1.2, -0.6), (1.2, 3), (0, 0), 'sheet', seed=9)
+
+
+def passage_lining(p):
+    """The eight corner faces of a passage cell (|X| or |Z| = 1.2, out to the cell edges)."""
+    kinds = ('planks', 'wattle', 'planks', 'sheet', 'planks', 'sheet', 'wattle', 'planks')
+    k = 0
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            wall_boards(p, (sx * 1.2, sz * 1.2), (sx * 1.2, sz * 3), (0, sz * 2.1), kinds[k], seed=11 + k)
+            wall_boards(p, (sx * 1.2, sz * 1.2), (sx * 3, sz * 1.2), (sx * 2.1, 0), kinds[k + 1], seed=17 + k)
+            k += 2
+
+
+def dugout_lining(p):
+    """The trench faces in front of the dugout door (Z = 0 to 3)."""
+    wall_boards(p, (-1.2, 0), (-1.2, 3), (0, 1.5), 'planks', seed=21)
+    wall_boards(p, (1.2, 0), (1.2, 3), (0, 1.5), 'sheet', seed=23)
+
+
+def pit_lining(p):
+    """The gun pit cell: lane faces, the shoulders at Z = .4, the pit sides and the parapet."""
+    wall_boards(p, (-1.2, 0.4), (-1.2, 3), (0, 1.5), 'planks', seed=31)
+    wall_boards(p, (1.2, 0.4), (1.2, 3), (0, 1.5), 'wattle', seed=33)
+    for sx in (-1, 1):
+        wall_boards(p, (sx * 1.2, 0.4), (sx * 2.3, 0.4), (sx * 1.75, -1), 'planks', seed=35 + sx, posts=False)
+    wall_boards(p, (-2.3, -3), (-2.3, 0.4), (0, -1), 'sheet', seed=37)
+    wall_boards(p, (2.3, -3), (2.3, 0.4), (0, -1), 'planks', seed=39)
+    wall_boards(p, (-2.3, -2.35), (2.3, -2.35), (0, 0), 'planks', seed=41, y1=1.12)
+
+
+def mouth_lining(p):
+    """Planks on the sloped faces of the trench mouth. The wall head climbs from Y = .26 at Z = -3 to 1.68."""
+    head = lambda u: 0.26 + 1.42 * u
+    wall_boards(p, (-1.2, -3), (-1.2, 3), (0, 0), 'planks', seed=43, top=head)
+    wall_boards(p, (1.2, -3), (1.2, 3), (0, 0), 'planks', seed=47, top=head)
 
 
 def trench_firestep(p):
@@ -155,8 +285,8 @@ def trench_dugout(p):
     block(p, -0.9, 0.9, 1.92, 1.98, -2.8, -2.52, 'secondary', 0.06)
     for i, x in enumerate((-0.75, -0.45, -0.1, 0.3, 0.62)):
         block(p, x - 0.1, x + 0.1, 1.98, 2.16 + 0.04 * (i % 2), -2.74, -2.56, ('accent', 'metal', 'primary')[i % 3], 0.1)
-    for x in (-0.05, 0.3):
-        rod(p, (x, 0.26, -2.62), (x + 0.12, 1.36, -2.76), 0.035, 'secondary', n=3, caps=False)
+    for x in (-1.34, -1.16):
+        rod(p, (x, 0.26, -2.62), (x + 0.06, 1.32, -2.76), 0.032, 'secondary', n=3, caps=False)
     for x, y, w in ((-0.5, 1.5, 0.3), (0.35, 1.25, 0.22)):
         block(p, x - w / 2, x + w / 2, y - 0.05, y + 0.05, -2.76, -2.74, 'accent', 0.1)
     for i, (x, z, h) in enumerate(((-0.5, -2.45, 0.42), (0.1, -2.35, 0.3), (-0.4, -1.95, 0.28))):
@@ -399,7 +529,8 @@ def pillbox_hex(p):
     for theta in (0, pi / 3, -pi / 3):
         n = V(sin(theta), 0, cos(theta))
         t = V(cos(theta), 0, -sin(theta))
-        p.box(n * (HEX_R * cos(pi / 6) - HEX_T - 0.01) + Y * 1.06, (1.0, 0.08, 0.3), 'secondary', right=t)
+        # The reveal top sits 1.5 cm under the sill, so the two never share a plane.
+        p.box(n * (HEX_R * cos(pi / 6) - HEX_T - 0.01) + Y * 1.045, (1.0, 0.08, 0.3), 'secondary', right=t)
     # The machine gun sits on a low tripod behind the main slit.
     for a in (0, 2.2, 4.1):
         rod(p, (0, 0.98, 1.2), (0.42 * sin(a), 0.12, 1.2 - 0.42 * cos(a)), 0.025, 'metal', n=3)
@@ -432,24 +563,24 @@ def pillbox_hex(p):
 
 
 def pillbox_wear(p):
-    """Soot over the slits, spalled concrete, painted camouflage and a damp band on the outer faces."""
-    apothem = HEX_R * cos(pi / 6) + 0.012
-    for k, theta in enumerate((0, pi / 3, -pi / 3, 2 * pi / 3, -2 * pi / 3, pi)):
+    """Architectural concrete detailing: grounded base plinth band, concrete drip hoods over the three embrasures
+    and three corner pilasters. No coplanar surface patches."""
+    apothem = HEX_R * cos(pi / 6)
+    p.lathe([(HEX_R + 0.05, 0.12), (HEX_R + 0.05, 0.32)], 6, 'secondary', phase=0, cap_start=False, cap_end=True,
+            ao=-0.06)
+    for k in range(6):
+        theta = k * pi / 3
         n = V(sin(theta), 0, cos(theta))
         t = V(cos(theta), 0, -sin(theta))
-
-        def at(u, y):
-            return n * apothem + t * u + Y * y
-
-        patch(p, [at(-1.12, 0.12), at(1.12, 0.12), at(1.12, 0.42), at(-1.12, 0.5)], 'secondary', n, -0.14)
-        if k < 3:
-            patch(p, [at(-0.42, 1.4), at(0.42, 1.4), at(0.3, 1.95), at(-0.2, 1.85)], 'eye', n, 0.12)
-        u = jitter(k * 5, 0.5)
-        patch(p, [at(u - 0.45, 0.75 + 0.2 * (k % 2)), at(u + 0.3, 0.7), at(u + 0.4, 1.0), at(u - 0.3, 1.08)],
-              'hair', n, 0.04)
-        if k >= 3:
-            patch(p, [at(-0.6, 1.5), at(-0.05, 1.42), at(0.0, 1.85), at(-0.5, 1.9)], 'secondary', n, -0.06)
-            patch(p, [at(0.4, 0.9), at(0.9, 1.0), at(0.85, 1.6), at(0.35, 1.45)], 'hair', n, -0.02)
+        # Concrete brow hood over each of the three firing slits (faces 0, 1, 5).
+        if k in (0, 1, 5):
+            p.box(n * (apothem + 0.06) + Y * 1.47, (1.16, 0.14, 0.14), 'secondary', right=t, ao=0.04)
+        # Corner concrete pilaster at every alternate vertex.
+        if k % 2 == 0:
+            ca = theta + pi / 6
+            cn = V(sin(ca), 0, cos(ca))
+            ct = V(cos(ca), 0, -sin(ca))
+            p.box(cn * (HEX_R + 0.01) + Y * 1.25, (0.14, 2.06, 0.14), 'secondary', right=ct, ao=-0.02)
 
 
 def pillbox_roof(p):
@@ -482,14 +613,16 @@ def pillbox_cliff(p):
 
 def landing_craft(p):
     # The bow ramp is down and faces +Z. The well deck is at Y = .47.
-    block(p, -1.6, 1.6, 0.04, 0.35, -5.2, 4.0, 'metal', -0.06)
+    # The hull floor fills only the space between the side walls, so it shares no face with them.
+    block(p, -1.45, 1.45, 0.04, 0.35, -5.2, 4.0, 'metal', -0.06)
     p.box((0, 0.02, -0.6), (2.8, 0.04, 8.8), 'metal')
     for side in (-1, 1):
         block(p, *sorted((side * 1.45, side * 1.6)), 0.04, 1.9, -5.2, 4.0, 'primary')
         block(p, *sorted((side * 1.4, side * 1.66)), 1.9, 1.98, -5.2, 4.0, 'metal', 0.08)
         block(p, *sorted((side * 1.6, side * 1.68)), 0.5, 0.66, -5.0, 3.8, 'secondary')
         p.box(V(side * 1.52, 0.97, 4.12), (0.26, 1.86, 0.24), 'primary', taper=(1.0, 0.6))
-    block(p, -1.45, 1.45, 0.35, 2.15, -5.2, -3.5, 'primary', 0.04)
+    # The stern house stands 1 cm forward of the gunwale ends.
+    block(p, -1.45, 1.45, 0.35, 2.15, -5.19, -3.5, 'primary', 0.04)
     for x in (-0.8, 0.8):
         block(p, x - 0.42, x + 0.42, 2.15, 2.75, -4.3, -4.18, 'metal', 0.06)
         rod(p, (x * 1.35, 2.15, -4.9), (x * 1.35, 2.9, -4.9), 0.08, 'metal', n=6)
@@ -512,20 +645,22 @@ def landing_craft(p):
 # ---- Raised fields, river and bridges ------------------------------------------
 
 def tufts(p, points, region='primary'):
-    for x, y, z, w in points:
-        p.box((x, y + 0.08, z), (w, 0.16, w * 0.62), region, corner=0.0, taper=0.62)
+    for n, (x, y, z, w) in enumerate(points):
+        blades(p, x, y, z, w, n, region)
 
 
-def field_high(p):
+def field_high(p, grass=True):
     block(p, -3, 3, 0, 1.06, -3, 3, 'secondary', -0.04)
     block(p, -3, 3, 1.06, 1.14, -3, 3, 'hair')
-    tufts(p, ((-1.2, 1.14, 0.9, 0.6), (1.4, 1.14, -1.3, 0.48), (0.2, 1.14, 2.1, 0.4)))
+    if grass:
+        tufts(p, ((-1.2, 1.14, 0.9, 0.6), (1.4, 1.14, -1.3, 0.48), (0.2, 1.14, 2.1, 0.4)))
 
 
-def field_rise(p):
+def field_rise(p, grass=True):
     section(p, -3, 3, [(-3, 0), (3, 0), (3, 1.06), (-3, 0.16)], 'secondary', -0.04)
     section(p, -3, 3, [(-3, 0.16), (3, 1.06), (3, 1.14), (-3, 0.24)], 'hair')
-    tufts(p, ((-1.6, 0.24 + 0.9 * 2.0 / 6, -1.0, 0.5), (1.2, 0.24 + 0.9 * 4.5 / 6, 1.5, 0.42)))
+    if grass:
+        tufts(p, ((-1.6, 0.24 + 0.9 * 2.0 / 6, -1.0, 0.5), (1.2, 0.24 + 0.9 * 4.5 / 6, 1.5, 0.42)))
 
 
 def ground_quad(p, corners):
@@ -540,10 +675,11 @@ def ground_quad(p, corners):
     patch(p, [V(x, 0, z) for x, z in ((-3, -3), (3, -3), (3, 3), (-3, 3))], 'secondary', -Y)
 
 
-def field_rise_corner(p):
+def field_rise_corner(p, grass=True):
     # The high corner is at +X +Z. Both raised edges match a rise.
     ground_quad(p, (0.24, 0.24, 1.14, 0.24))
-    tufts(p, ((1.3, 0.24 + 0.9 * 3.6 / 6, 1.8, 0.4),))
+    if grass:
+        tufts(p, ((1.3, 0.24 + 0.9 * 3.6 / 6, 1.8, 0.4),))
 
 
 def field_rise_inner(p):
@@ -594,6 +730,16 @@ def bridge_body(p, zs, ragged=None):
             top -= ragged[1]
         rings.append([V(-2.1, under, z), V(2.1, under, z), V(2.1, top, z), V(-2.1, top, z)])
     p.loft(rings, 'secondary', cap_start=True, cap_end=True)
+    # Two dark stone courses run along each spandrel wall, 6 mm proud of the face.
+    for side in (-1, 1):
+        x = side * 2.106
+        for a, b in zip(rings, rings[1:]):
+            for y in (0.62, 1.0):
+                if min(a[2].y, b[2].y) < y + 0.1 or max(arch_y(a[0].z) if abs(a[0].z) < 1.75 else 0,
+                                                      arch_y(b[0].z) if abs(b[0].z) < 1.75 else 0) > y - 0.05:
+                    continue
+                patch(p, [V(x, y, a[0].z), V(x, y, b[0].z), V(x, y + 0.07, b[0].z), V(x, y + 0.07, a[0].z)], 'primary',
+                      V(side, 0, 0), -0.1)
     for a, b in zip(rings, rings[1:]):
         patch(p, [V(-1.8, a[3].y + 0.006, a[3].z), V(1.8, a[2].y + 0.006, a[2].z),
                   V(1.8, b[2].y + 0.006, b[2].z), V(-1.8, b[3].y + 0.006, b[3].z)], 'skin',
@@ -601,19 +747,19 @@ def bridge_body(p, zs, ragged=None):
 
 
 def parapet(p, side, zs, gaps=()):
+    """A rubble parapet with a coping. At a gap the wall steps down and the coping follows the broken top."""
     x0, x1 = (1.8, 2.12) if side > 0 else (-2.12, -1.8)
-    for lo, hi, region in ((0.0, 0.66, 'secondary'), (0.66, 0.78, 'skin')):
+    tops = []
+    for z in zs:
+        drop = max((d for gz, d in gaps if abs(z - gz) < 1e-6), default=0.0)
+        tops.append(max(0.12, 0.66 - drop))
+    for region, lo_of, hi_of, flare in (('secondary', lambda t: 0.0, lambda t: t, 0.0),
+                                        ('skin', lambda t: t, lambda t: t + 0.12, 0.03)):
         rings = []
-        for z in zs:
+        for z, t in zip(zs, tops):
             base = deck_y(z)
-            h = hi
-            for gz, drop in gaps:
-                if abs(z - gz) < 1e-6:
-                    h = max(lo + 0.05, hi - drop)
-            rings.append([V(x0 - (0.03 if region == 'skin' else 0), base + lo, z),
-                          V(x0 - (0.03 if region == 'skin' else 0), base + h, z),
-                          V(x1 + (0.03 if region == 'skin' else 0), base + h, z),
-                          V(x1 + (0.03 if region == 'skin' else 0), base + lo, z)])
+            lo, hi = base + lo_of(t), base + hi_of(t)
+            rings.append([V(x0 - flare, lo, z), V(x0 - flare, hi, z), V(x1 + flare, hi, z), V(x1 + flare, lo, z)])
         p.loft(rings, region, closed=False, cap_start=True, cap_end=True, ao=0.04 if region == 'skin' else 0)
 
 
@@ -989,9 +1135,11 @@ def road_ruts(p, both):
 # ---- Rear elevations and rooms --------------------------------------------------------
 
 def sash_window(p, x, y0, y1, w, z=0.0):
+    # The bars stop 6 mm short of the pane edges, so their ends never share a plane with the pane sides.
     block(p, x - w / 2, x + w / 2, y0, y1, z - 0.05, z, 'eye')
-    block(p, x - 0.04, x + 0.04, y0, y1, z - 0.07, z, 'secondary')
-    block(p, x - w / 2, x + w / 2, (y0 + y1) / 2 - 0.035, (y0 + y1) / 2 + 0.035, z - 0.07, z, 'secondary')
+    block(p, x - 0.04, x + 0.04, y0 + 0.006, y1 - 0.006, z - 0.07, z, 'secondary')
+    block(p, x - w / 2 + 0.006, x + w / 2 - 0.006, (y0 + y1) / 2 - 0.035, (y0 + y1) / 2 + 0.035, z - 0.07, z,
+          'secondary')
     block(p, x - w / 2 - 0.08, x + w / 2 + 0.08, y0 - 0.1, y0, z - 0.14, z, 'metal', 0.06)
 
 
@@ -1009,7 +1157,7 @@ def rear_town(p):
     rod(p, (2.8, 0.1, -0.12), (2.8, 5.3, -0.12), 0.05, 'metal')
     # A lean-to scullery has its own small window and flue.
     block(p, -2.9, -0.5, 0.1, 2.45, -1.6, 0, 'skin', -0.04)
-    block(p, -2.9, -0.5, 0.1, 0.5, -1.62, 0, 'secondary')
+    block(p, -2.91, -0.49, 0.1, 0.5, -1.62, 0, 'secondary')
     p.box((-1.7, 2.62, -0.86), (2.7, 0.1, 1.95), 'metal', up=V(0, 1, -0.34).normalized(), ao=0.04)
     sash_window(p, -1.7, 1.1, 1.85, 0.8, -1.6)
     rod(p, (-0.85, 2.4, -0.4), (-0.85, 3.2, -0.4), 0.09, 'secondary', n=6)
@@ -1105,6 +1253,11 @@ def surf_edge(p, sign):
 
 ENVIRONMENT_PROPS = [
     entry('trench_firestep', 'Fire Step Trench', trench_firestep),
+    entry('trench_lining', 'Trench Revetment Lining', trench_lining),
+    entry('passage_lining', 'Passage Corner Revetment', passage_lining),
+    entry('dugout_lining', 'Dugout Approach Revetment', dugout_lining),
+    entry('pit_lining', 'Gun Pit Revetment', pit_lining),
+    entry('mouth_lining', 'Trench Mouth Revetment', mouth_lining),
     entry('trench_cross', 'Trench Crossroads', trench_cross),
     entry('trench_mouth', 'Trench Mouth', trench_mouth),
     entry('trench_dugout', 'Timbered Dugout', trench_dugout),
@@ -1125,6 +1278,10 @@ ENVIRONMENT_PROPS = [
     entry('field_rise', 'Field Rise', field_rise),
     entry('field_rise_corner', 'Field Rise Outer Corner', field_rise_corner),
     entry('field_rise_inner', 'Field Rise Inner Corner', field_rise_inner),
+    # Plain variants carry no grass clumps. Use them under buildings, so no blade pokes through a wall or floor.
+    entry('field_high_plain', 'Raised Field Under Building', field_high, False),
+    entry('field_rise_plain', 'Field Rise Under Building', field_rise, False),
+    entry('field_rise_corner_plain', 'Field Rise Corner Under Building', field_rise_corner, False),
     entry('river_valley', 'Stream Valley', river_valley),
     entry('bridge_arch', 'Stone Arch Bridge', bridge_arch),
     entry('bridge_arch_broken', 'Blown Stone Arch Bridge', bridge_arch_broken),

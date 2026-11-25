@@ -22,7 +22,7 @@ from math import cos, pi, sin
 
 from mathutils import Matrix
 from polykit import V, X, Y, Z
-from props_environment_ww2 import block, entry, section
+from props_environment_ww2 import block, entry, lining, section
 from props_environment_ww2_finish import extrusion
 from props_environment_ww2_front import brick_chunks, jitter, rod, sash_window, spread
 from props_level_common import gable_roof
@@ -112,8 +112,9 @@ def church_tower(p):
         n, t = V(sin(a), 0, cos(a)), V(cos(a), 0, -sin(a))
         with p.placed(Matrix.Translation(n * 1.95) @ Matrix.Rotation(a, 4, 'Y')):
             extrusion(p, lancet_xy(0, 11.1, 12.9, 0.5), -0.04, 0.05, 'eye')
+            # The louvres stop 1 cm inside the lancet sides.
             for y in (11.6, 12.2):
-                block(p, -0.5, 0.5, y, y + 0.1, 0.04, 0.12, 'secondary', 0.06)
+                block(p, -0.49, 0.49, y, y + 0.1, 0.04, 0.12, 'secondary', 0.06)
             if k % 2 == 0:
                 extrusion(p, lancet_xy(0, 7.2, 8.4, 0.14), 0.1, 0.16, 'eye')
         p.box(n * 1.9 + Y * 14.35, (3.9, 0.7, 0.24), 'skin', right=t, ao=0.05)
@@ -158,7 +159,8 @@ def school_hall(p):
     block(p, -6, 6, 0, 0.10, -3, 3, 'secondary', -0.04)
     for side in (-1, 1):
         block(p, *sorted((side * 6, side * 5.75)), 0.10, h, -3, 3, 'skin')
-        block(p, *sorted((side * 6, side * 6.06)), 0, 0.55, -3.06, 3.06, 'primary', -0.04)
+        # The side plinths stop at the wall line. The front and back plinths cover the corners.
+        block(p, *sorted((side * 6, side * 6.06)), 0, 0.55, -3, 3, 'primary', -0.04)
         block(p, *sorted((side * 5.73, side * 6.03)), 1.0, 3.3, -0.6, 0.6, 'eye', 0.1)
     block(p, -5.75, 5.75, 0.10, h, -3, -2.75, 'skin')
     block(p, -6.06, 6.06, 0, 0.55, -3.06, -3.0, 'primary', -0.04)
@@ -173,9 +175,10 @@ def school_hall(p):
         block(p, x - 0.6, x + 0.6, 1.0, 3.3, 2.73, 3.03, 'eye', 0.1)
         block(p, x - 0.68, x + 0.68, 0.9, 1.0, 3.0, 3.12, 'primary', 0.05)
         block(p, x - 0.68, x + 0.68, 3.3, 3.48, 3.0, 3.08, 'primary', 0.08)
-    block(p, -6.06, 6.06, h - 0.2, h, 2.98, 3.1, 'primary', 0.06)
-    # The entrance porch carries the school board.
-    block(p, -1.1, 1.1, 0, 0.10, 3, 4.3, 'primary')
+    # The cornice rises 1 cm above the wall tops into the roof skirt.
+    block(p, -6.06, 6.06, h - 0.2, h + 0.01, 2.98, 3.1, 'primary', 0.06)
+    # The entrance porch carries the school board. Its step starts 1 cm inside the plinth.
+    block(p, -1.1, 1.1, 0, 0.10, 3.01, 4.3, 'primary')
     for x in (-1.0, 1.0):
         block(p, x - 0.14, x + 0.14, 0.10, 2.75, 3.95, 4.25, 'skin')
     gable_roof(p, 0, 2.75, 3.65, 2.3, 1.2, 0.75, 'metal', overhang=0.1, along='z')
@@ -250,10 +253,12 @@ def townhouse(p, broken):
         block(p, x - 0.18, x + 0.18, 2.58, 2.82, z + 0.17, z + 0.19, 'eye')
     block(p, -2.9, 2.9, 3.1, 3.26, z - 0.1, z + 0.22, 'primary', 0.06)
     if broken:
-        block(p, -2.82, 0.3, 3.26, h, z - 0.1, z + 0.1, 'skin')
+        # The wall stops 1 cm below the cornice top.
+        block(p, -2.82, 0.3, 3.26, h - 0.01, z - 0.1, z + 0.1, 'skin')
         for i, (x0, x1, top) in enumerate(((0.3, 1.0, 7.5), (1.0, 1.75, 6.4), (1.75, 2.82, 5.6))):
             block(p, x0, x1, 3.26, top, z - 0.1, z + 0.1, 'skin')
-            block(p, x0, x1, top - 0.14, top, z - 0.11, z + 0.11, 'secondary', 0.1)
+            # The coping stands 1 cm above and 1 cm past the broken wall step.
+            block(p, x0 - 0.01, x1 + 0.01, top - 0.14, top + 0.01, z - 0.11, z + 0.11, 'secondary', 0.1)
         for i, x in enumerate((0.7, 1.3, 1.9, 2.5)):
             rod(p, (x, 6.0, -1.7), (x, 6.0 + 0.05 * i, 0.9 - 0.4 * i), 0.07, 'secondary', n=4)
     else:
@@ -262,7 +267,8 @@ def townhouse(p, broken):
     if not broken:
         block(p, -3.06, 3.06, h - 0.2, h, z - 0.1, z + 0.3, 'primary', 0.08)
     else:
-        block(p, -3.06, 0.3, h - 0.2, h, z - 0.1, z + 0.3, 'primary', 0.08)
+        # The cornice runs 1 cm past the broken wall end and stops 1 cm in front of the wall back.
+        block(p, -3.06, 0.31, h - 0.2, h, z - 0.09, z + 0.3, 'primary', 0.08)
     for x in (-1.35, 1.35):
         _window(p, x, 3.7, 5.4, z, True)
         if not (broken and x > 0):
@@ -285,7 +291,7 @@ def townhouse_roof(p):
         block(p, x - 0.48, x + 0.48, 0.4, 1.45, 1.05, 1.98, 'skin')
         block(p, x - 0.34, x + 0.34, 0.6, 1.3, 1.98, 2.0, 'eye', 0.1)
         gable_roof(p, x, 1.45, 1.5, 0.96, 0.95, 0.42, 'metal', overhang=0.06, along='z')
-    for x in (-2.85, 2.85):
+    for x in (-2.84, 2.84):
         block(p, x - 0.2, x + 0.2, 1.4, 3.1, -0.5, 0.5, 'secondary', 0.04)
         block(p, x - 0.25, x + 0.25, 3.1, 3.22, -0.55, 0.55, 'skin')
         for zz in (-0.25, 0.25):
@@ -299,18 +305,25 @@ def medical_tent(p, part='whole'):
     if part != 'roof':
         block(p, -2.37, 2.37, 0, 0.04, -3.1, 3.1, 'secondary', -0.04)
         block(p, -2.26, -2.2, 0.04, 1.46, -3.0, 3.0, 'skin', -0.04)
-        p.prism(V(2.24, 1.38, -3.0), V(2.24, 1.38, 3.0), 0.13, 0.13, 6, 'skin', up=Y, ao=0.05)
+        # The east wall is laced down under the rolled flap, so the ward is closed on both sides.
+        block(p, 2.2, 2.26, 0.04, 1.26, -3.0, 3.0, 'skin', -0.04)
+        p.prism(V(2.3, 1.36, -3.0), V(2.3, 1.36, 3.0), 0.12, 0.12, 6, 'skin', up=Y, ao=0.05)
         for z in (-2.7, 0.0, 2.7):
-            rod(p, (2.24, 0.04, z), (2.24, 1.42, z), 0.04, 'secondary')
+            rod(p, (2.32, 0.04, z), (2.32, 1.42, z), 0.04, 'secondary')
         rod(p, (0, 0.04, 0), (0, 3.0, 0), 0.05, 'secondary')
         extrusion(p, [(-2.2, 0.04), (2.2, 0.04), (2.2, 1.42), (0, 2.98), (-2.2, 1.42)], -3.04, -3.0, 'skin')
         extrusion(p, [(-2.2, 1.42), (2.2, 1.42), (0, 2.98)], 3.0, 3.04, 'skin')
+        # The door flaps close the front down to a 1.3 m doorway.
         for side in (-1, 1):
-            p.box((side * 1.7, 0.75, 3.06), (0.5, 1.42, 0.06), 'skin', ao=-0.08)
+            p.box((side * 1.43, 0.73, 3.02), (1.54, 1.38, 0.04), 'skin', ao=-0.08)
+        # Folding field cots: a canvas bed on crossed legs, with a folded blanket at the foot.
         for x in (-1.45, 1.35):
             for z in (-2.0, 0.0, 2.0):
-                block(p, x - 0.36, x + 0.36, 0.04, 0.48, z - 0.95, z + 0.95, 'secondary', -0.04)
-                block(p, x - 0.32, x + 0.32, 0.48, 0.6, z - 0.9, z + 0.5, 'primary', 0.06)
+                block(p, x - 0.34, x + 0.34, 0.42, 0.47, z - 0.95, z + 0.95, 'secondary', 0.04)
+                for zz in (z - 0.8, z + 0.8):
+                    rod(p, (x - 0.3, 0.04, zz), (x + 0.3, 0.42, zz), 0.022, 'metal', n=3, caps=False)
+                    rod(p, (x + 0.3, 0.04, zz), (x - 0.3, 0.42, zz), 0.022, 'metal', n=3, caps=False)
+                block(p, x - 0.32, x + 0.32, 0.47, 0.57, z + 0.35, z + 0.85, 'primary', 0.06)
         block(p, -0.5, 0.5, 0.04, 0.9, -2.9, -2.4, 'skin', 0.04)
         block(p, -0.2, 0.2, 0.62, 0.78, -2.39, -2.37, 'hair')
         p.box((0, 2.45, 0.2), (0.16, 0.24, 0.16), 'accent', ao=0.2)
@@ -319,6 +332,7 @@ def medical_tent(p, part='whole'):
     for side in (-1, 1):
         prof = [(side * 2.32, 1.42), (0, 3.0), (0, 3.06), (side * 2.32, 1.48)]
         extrusion(p, prof, -3.08, 3.08, 'skin')
+        lining(p, (side * 2.3, 1.405), (0, 2.985), -3.06, 3.06, V(0, -1, 0), 'skin', 0.3)
         # A cross panel lies on each pitch.
         mid = V(side * 1.15, 2.25 + 0.04, 0)
         slope = V(side * 2.32, -1.58, 0).normalized()
@@ -351,7 +365,10 @@ def camo_net(p):
         p.loft([top, low], 'primary', closed=False, two_sided=True, thickness=0.02, inner_ao=-0.12)
     for x, z in ((-2.95, -2.55), (2.95, -2.55), (-2.95, 2.55), (2.95, 2.55)):
         rod(p, (x, 0, z), (x, 2.5, z), 0.05, 'secondary')
-    rod(p, (0, 0, 0), (0, 2.92, 0), 0.06, 'secondary')
+    # Ridge posts at the two ends keep the central vehicle bay clear of any center pole.
+    for z in (-2.55, 2.55):
+        rod(p, (0, 0, z), (0, 2.86, z), 0.05, 'secondary')
+    rod(p, (0, 2.86, -2.55), (0, 2.86, 2.55), 0.045, 'secondary', n=4)
     for k in range(9):
         i, j = 1 + k % 3, 1 + k // 3
         v = rings[j][i]
@@ -408,16 +425,16 @@ def airstrip(p, kind):
         block(p, -3, 3, 0, 0.26, -3, 3, 'skin', -0.02)
         for c in (-1.5, 0, 1.5):
             flat(p, c - 0.03, c + 0.03, -3, 3, 0.262, 'secondary', -0.08)
-            flat(p, -3, 3, c - 0.03, c + 0.03, 0.262, 'secondary', -0.08)
+            flat(p, -3, 3, c - 0.03, c + 0.03, 0.2645, 'secondary', -0.08)
         for x, z, s in ((-1.0, 0.8, 0.9), (1.9, -1.6, 0.6)):
-            flat(p, x - s / 2, x + s / 2, z - s * 0.35, z + s * 0.35, 0.263, 'eye', 0.06)
+            flat(p, x - s / 2, x + s / 2, z - s * 0.35, z + s * 0.35, 0.267, 'eye', 0.06)
         for x, z in ((-2.25, -2.25), (2.25, 2.25), (2.25, -2.25), (-2.25, 2.25)):
             p.box((x, 0.29, z), (0.12, 0.06, 0.12), 'metal')
         return
     block(p, -3, 3, 0, 0.24, -3, 3, 'hair')
     if kind == 'taxiway':
         block(p, -1.8, 1.8, 0.24, 0.26, -3, 3, 'metal', -0.04)
-        flat(p, -0.07, 0.07, -3, 3, 0.262, 'accent', 0.08)
+        flat(p, -0.07, 0.07, -3, 3, 0.2645, 'accent', 0.08)
         for z in (-1.5, 1.5):
             flat(p, -1.8, 1.8, z - 0.03, z + 0.03, 0.262, 'secondary', -0.06)
             for x in (-2.35, 2.35):
@@ -426,17 +443,17 @@ def airstrip(p, kind):
     block(p, -3, 3, 0.24, 0.26, -3, 3, 'metal', -0.04)
     for z in (-2.25, -0.75, 0.75, 2.25):
         flat(p, -3, 3, z - 0.025, z + 0.025, 0.262, 'secondary', -0.06)
-    flat(p, 2.3, 2.55, -3, 3, 0.262, 'accent', 0.08)
+    flat(p, 2.3, 2.55, -3, 3, 0.2645, 'accent', 0.08)
     for z in (-2.0, 2.0):
         p.box((2.85, 0.34, z), (0.16, 0.16, 0.16), 'accent', taper=0.6, ao=0.1)
     if kind == 'runway_end':
         for i in range(4):
             x = -2.6 + i * 1.15
-            flat(p, x, x + 0.6, 0.6, 2.7, 0.263, 'accent', 0.08)
+            flat(p, x, x + 0.6, 0.6, 2.7, 0.267, 'accent', 0.08)
     else:
-        flat(p, -3, -2.85, -1.4, 1.4, 0.263, 'accent', 0.08)
+        flat(p, -3, -2.85, -1.4, 1.4, 0.267, 'accent', 0.08)
     for i, (x, z, l) in enumerate(((-0.8, -0.4, 2.6), (0.9, 0.9, 1.8), (-1.6, 1.8, 1.4))):
-        flat(p, x - 0.12, x + 0.12, z - l / 2, z + l / 2, 0.263, 'eye', 0.04 + 0.04 * i)
+        flat(p, x - 0.12, x + 0.12, z - l / 2, z + l / 2, 0.2695, 'eye', 0.04 + 0.04 * i)
 
 
 # ---- Tall chalk cliffs -----------------------------------------------------------------

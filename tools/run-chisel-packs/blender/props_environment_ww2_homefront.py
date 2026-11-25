@@ -21,6 +21,7 @@ from math import atan2, cos, pi, sin
 from mathutils import Matrix
 from polykit import V, X, Y, Z
 from props_environment_ww2 import CREST, block, entry, section, wob
+from props_environment_ww2_axis import hull_fittings
 from props_environment_ww2_armour import disc, quad, track, wheel
 from props_environment_ww2_finish import extrusion
 from props_environment_ww2_front import bag, jitter, patch, rod
@@ -102,14 +103,18 @@ def revet(p, kind, at, along, normal, seed):
         yaw = atan2(-along.z, along.x)
         for row, (v, us) in enumerate(((0.0, (0.2, 0.5, 0.8)), (0.13, (0.35, 0.65)))):
             for k, u in enumerate(us):
-                c = at(u, 0, 0.2)
+                # Neighbour bags overlap at their ends, so every second bag stands 8 mm further out.
+                c = at(u, 0, 0.2 + 0.008 * (k % 2))
                 bag(p, c.x, FLOOR + row * 0.18, c.z, length=0.56, yaw=yaw, ao=jitter(seed + row * 3 + k, 0.06))
     else:
         raise ValueError(f'Unknown revetment "{kind}".')
 
 
-def duck_run(p, a, b, step=0.3, trim=(0.0, 0.0)):
-    """A duckboard run from (x, z) a to b: a low bed and close slats. `trim` shortens the ends at a cell edge."""
+def duck_run(p, a, b, step=0.3, trim=(0.0, 0.0), lift=0.0):
+    """A duckboard run from (x, z) a to b: a low bed and close slats. `trim` shortens the ends at a cell edge.
+
+    `lift` raises the slats, so the slats of two runs that overlap at a bend do not share a plane.
+    """
     a, b = V(a[0], FLOOR, a[1]), V(b[0], FLOOR, b[1])
     unit = (b - a).normalized()
     a, b = a + unit * trim[0], b - unit * trim[1]
@@ -120,7 +125,7 @@ def duck_run(p, a, b, step=0.3, trim=(0.0, 0.0)):
     p.box((a + b) / 2 + Y * 0.01, (0.8, 0.02, length), 'secondary', right=across, cap_start=False, ao=-0.1)
     count = max(1, int(length / step))
     for i in range(count):
-        c = a + along * ((i + 0.5) / count) + Y * 0.024
+        c = a + along * ((i + 0.5) / count) + Y * (0.024 + lift)
         d = along.normalized() * 0.11
         w = across * 0.5
         patch(p, [c - w - d, c + w - d, c + w + d, c - w + d], 'skin', Y, 0.05 * (i % 3) - 0.04)
@@ -150,7 +155,8 @@ def trench_zigzag(p):
             at, along, normal = face_at(b0, b1, t0, t1, lane)
             revet(p, kind, at, along, normal, i * 11 + side)
     for i, ((z0, x0, _), (z1, x1, _)) in enumerate(zip(ZIG, ZIG[1:])):
-        duck_run(p, (x0, z0), (x1, z1), trim=(0.06 if i == 0 else 0.0, 0.06 if i == len(ZIG) - 2 else 0.0))
+        duck_run(p, (x0, z0), (x1, z1), trim=(0.06 if i == 0 else 0.0, 0.06 if i == len(ZIG) - 2 else 0.0),
+                 lift=0.005 * (i % 2))
     # Sandbags top both lips at the traverse.
     for i, (x, z) in enumerate(((-0.55, -0.3), (-0.55, 0.32), (2.15, 0.05))):
         bag(p, x, HEAD + 0.04, z, yaw=pi / 2, ao=jitter(i + 31, 0.06))
@@ -192,7 +198,7 @@ def trench_bend(p):
         revet(p, ('wattle', 'bags')[i], at, along, normal, 60 + i)
     for i in range(4):
         duck_run(p, arc_point(3, angles[2 * i]), arc_point(3, angles[2 * i + 2]),
-                 trim=(0.25 if i == 0 else 0.0, 0.25 if i == 3 else 0.0))
+                 trim=(0.25 if i == 0 else 0.0, 0.25 if i == 3 else 0.0), lift=0.005 * (i % 2))
     for i, a in enumerate((0.45, 1.1)):
         x, z = arc_point(4.55, a)
         bag(p, x, HEAD + 0.04, z, yaw=pi / 2 - a, ao=jitter(i + 40, 0.06))
@@ -241,11 +247,11 @@ def destroyer(p):
     block(p, -1.62, 1.62, 4.75, 5.15, 6.3, 7.22, 'eye', 0.06)
     block(p, -1.75, 1.75, 5.4, 5.6, 3.8, 7.4, 'secondary', 0.04)
     p.box((0, 6.05, 5.2), (1.4, 0.9, 1.4), 'skin', taper=0.85, ao=0.06)
-    # The tripod mast carries a yard and a flag halyard.
-    rod(p, (0, 5.6, 3.6), (0, 12.6, 3.2), 0.12, 'skin', n=5)
-    for x in (-1.1, 1.1):
-        rod(p, (x, 5.6, 2.6), (0, 10.4, 3.25), 0.08, 'skin', n=4)
-    rod(p, (-1.9, 10.2, 3.26), (1.9, 10.2, 3.26), 0.05, 'metal', n=3)
+    # The tripod mast stands on the bridge roof. Its two legs stand on the deck (Y = 3.0 at Z = 2.5).
+    rod(p, (0, 5.55, 4.1), (0, 12.6, 3.7), 0.12, 'skin', n=5)
+    for x in (-1.2, 1.2):
+        rod(p, (x, 2.95, 2.5), (0, 10.45, 3.83), 0.08, 'skin', n=4)
+    rod(p, (-1.9, 10.2, 3.84), (1.9, 10.2, 3.84), 0.05, 'metal', n=3)
     # The funnels rake aft and end in dark caps.
     for z, h in ((0.6, 7.6), (-4.4, 7.2)):
         p.prism(V(0, 2.9, z), V(0, h, z - 0.55), 0.85, 0.72, 7, 'skin', cap_start=False, ao=0.03)
@@ -265,6 +271,7 @@ def destroyer(p):
         for x in (-0.22, 0.22):
             p.prism(V(x, y + 0.5, z - 0.9), V(x, y + 0.48, z - 3.0), 0.09, 0.07, 4, 'metal', cap_start=False)
     block(p, -1.2, 1.2, 2.9, 3.35, -17.7, -16.9, 'metal', -0.04)
+    hull_fittings(p, HULL, WATERLINE, (-10.0, -6.0, 2.0, 6.0), 0.55, (-13.5, -4.0, 7.0), size=0.26)
     # Spray rises at the stem.
     for side in (-1, 1):
         p.box((side * 0.85, WATERLINE + 0.2, 16.2), (0.12, 0.42, 2.2), 'accent', right=V(side, 0, 0.35), taper=0.4,
@@ -456,7 +463,8 @@ def roof_collapsed(p):
         rod(p, (1.1, 0.12 + 1.53 * (2 + z) / 2 + 0.06, z), (2.95, 0.12 + 1.53 * (2 + z) / 2 + 0.06, z), 0.035, 'skin',
             n=3)
     # The ridge beam is broken. A slab of slates sags into the room.
-    rod(p, (-3, 1.66, 0.0), (0.9, 1.66, 0.0), 0.09, 'secondary', n=4)
+    # The beam end stops 1 cm inside the slope end.
+    rod(p, (-2.99, 1.66, 0.0), (0.9, 1.66, 0.0), 0.09, 'secondary', n=4)
     rod(p, (0.9, 1.66, 0.0), (1.8, 1.05, 0.25), 0.09, 'secondary', n=4)
     p.box((0.6, 0.62, 1.35), (1.5, 0.1, 1.5), 'metal', up=V(0.25, 1, -0.55).normalized(), ao=-0.12)
     p.box((2.35, 0.35, 1.6), (1.1, 0.08, 0.9), 'metal', up=V(-0.4, 1, -0.3).normalized(), ao=-0.06)
@@ -507,7 +515,8 @@ def floor_ruined(p):
 def barn_ruined(p):
     """A burnt timber barn on a stone plinth, with fallen sheets and scorched hay. It fills a 6 x 4 farm lot."""
     block(p, -3, 3, 0, 0.1, -2, 2, 'skin', -0.04)
-    for x0, x1, z0, z1, h in ((-3, 3, -2, -1.8, 0.62), (-3, -2.8, -2, 2, 0.62), (2.8, 3, -2, 0.6, 0.45),
+    # The end plinths stop at the back and front plinths, so no two plinths share an end face.
+    for x0, x1, z0, z1, h in ((-3, 3, -2, -1.8, 0.62), (-3, -2.8, -1.8, 1.8, 0.62), (2.8, 3, -1.8, 0.6, 0.45),
                               (-3, -1.0, 1.8, 2, 0.5), (1.6, 3, 1.8, 2, 0.3)):
         block(p, x0, x1, 0.1, h, z0, z1, 'primary', jitter(int(h * 40), 0.05))
     # Charred posts stand at uneven heights. A wall plate survives on the back.
@@ -580,11 +589,11 @@ def hall_set(p):
     # The dresser carries plates on its rack.
     block(p, -0.5, 0.8, 0, 0.86, 0, 0.48, 'secondary', -0.02)
     for x0, x1 in ((-0.44, 0.12), (0.18, 0.74)):
-        patch(p, [V(x0, 0.08, 0.481), V(x1, 0.08, 0.481), V(x1, 0.62, 0.481), V(x0, 0.62, 0.481)], 'primary', Z, 0.04)
+        patch(p, [V(x0, 0.08, 0.484), V(x1, 0.08, 0.484), V(x1, 0.62, 0.484), V(x0, 0.62, 0.484)], 'primary', Z, 0.04)
     block(p, -0.53, 0.83, 0.86, 0.9, 0, 0.52, 'secondary', 0.06)
     block(p, -0.5, 0.8, 0.9, 2.0, 0, 0.04, 'primary', -0.06)
     for x in (-0.5, 0.76):
-        block(p, x, x + 0.04, 0.9, 2.0, 0, 0.26, 'secondary')
+        block(p, x - 0.005, x + 0.045, 0.9, 2.01, 0.003, 0.26, 'secondary')
     for y in (1.2, 1.55, 1.9):
         block(p, -0.46, 0.76, y - 0.015, y + 0.015, 0.04, 0.26, 'secondary', 0.04)
     block(p, -0.56, 0.86, 2.0, 2.08, 0, 0.3, 'secondary', 0.06)
@@ -601,7 +610,7 @@ def hall_set(p):
     for x in (0.95, 1.43):
         block(p, x, x + 0.04, 0, 0.72, 0.04, 0.36, 'primary')
     block(p, 0.97, 1.45, 1.15, 2.0, 0, 0.04, 'primary', 0.04)
-    patch(p, [V(1.02, 1.21, 0.041), V(1.4, 1.21, 0.041), V(1.4, 1.94, 0.041), V(1.02, 1.94, 0.041)], 'metal', Z, 0.2)
+    patch(p, [V(1.02, 1.21, 0.044), V(1.4, 1.21, 0.044), V(1.4, 1.94, 0.044), V(1.02, 1.94, 0.044)], 'metal', Z, 0.2)
     block(p, 0.98, 1.28, 0.76, 0.9, 0.06, 0.36, 'primary', -0.02)
     p.prism(V(1.13, 0.9, 0.21), V(1.13, 0.915, 0.21), 0.13, 0.13, 8, 'eye', up=X, cap_start=False)
     rod(p, (1.25, 0.93, 0.08), (1.17, 0.93, 0.22), 0.01, 'metal', n=3, caps=False)
@@ -617,7 +626,7 @@ def study_set(p):
     block(p, -1.22, 0.22, 0.73, 0.78, 0, 0.72, 'secondary', 0.06)
     block(p, -1.2, -0.78, 0, 0.73, 0.02, 0.7, 'secondary', -0.02)
     for y in (0.22, 0.47):
-        patch(p, [V(-1.16, y, 0.701), V(-0.82, y, 0.701), V(-0.82, y + 0.2, 0.701), V(-1.16, y + 0.2, 0.701)], 'primary',
+        patch(p, [V(-1.16, y, 0.704), V(-0.82, y, 0.704), V(-0.82, y + 0.2, 0.704), V(-1.16, y + 0.2, 0.704)], 'primary',
               Z, 0.04)
     block(p, 0.14, 0.2, 0, 0.73, 0.04, 0.68, 'secondary', -0.04)
     # The typewriter, its paper and a desk lamp.
@@ -637,7 +646,7 @@ def study_set(p):
     # The wireless set sits on a cabinet. A shelf of files hangs above it.
     block(p, 0.55, 1.2, 0, 0.78, 0, 0.44, 'primary', -0.04)
     block(p, 0.62, 1.14, 0.78, 1.12, 0.04, 0.36, 'primary', 0.06)
-    patch(p, [V(0.66, 0.84, 0.361), V(0.86, 0.84, 0.361), V(0.86, 1.06, 0.361), V(0.66, 1.06, 0.361)], 'eye', Z, 0.06)
+    patch(p, [V(0.66, 0.84, 0.364), V(0.86, 0.84, 0.364), V(0.86, 1.06, 0.364), V(0.66, 1.06, 0.364)], 'eye', Z, 0.06)
     hexagon(p, V(1.0, 0.98, 0.362), 0.07, 'accent', Z, 0.12)
     block(p, 0.5, 1.3, 1.5, 1.53, 0, 0.26, 'secondary', 0.06)
     for i, x in enumerate((0.58, 0.7, 0.82, 0.98)):
@@ -655,11 +664,12 @@ def signals_set(p):
     """A crate table with a field radio, a telephone and a lamp, a map board on an easel and a unit banner."""
     block(p, -0.6, 0.6, 0, 0.72, 0.15, 0.75, 'secondary', 0.02)
     for y in (0.24, 0.48):
-        patch(p, [V(-0.6, y, 0.751), V(0.6, y, 0.751), V(0.6, y + 0.02, 0.751), V(-0.6, y + 0.02, 0.751)], 'eye', Z, 0.1)
+        patch(p, [V(-0.6, y, 0.754), V(0.6, y, 0.754), V(0.6, y + 0.02, 0.754), V(-0.6, y + 0.02, 0.754)], 'eye', Z, 0.1)
     block(p, -0.5, -0.04, 0.72, 1.04, 0.28, 0.6, 'hair', 0.02)
-    patch(p, [V(-0.46, 0.76, 0.601), V(-0.08, 0.76, 0.601), V(-0.08, 1.0, 0.601), V(-0.46, 1.0, 0.601)], 'eye', Z, 0.06)
+    patch(p, [V(-0.46, 0.76, 0.604), V(-0.08, 0.76, 0.604), V(-0.08, 1.0, 0.604), V(-0.46, 1.0, 0.604)], 'eye', Z, 0.06)
+    # The dials stand 4 mm proud of the dial plate.
     for x in (-0.38, -0.26, -0.14):
-        hexagon(p, V(x, 0.9, 0.603), 0.03, 'metal', Z, 0.1)
+        hexagon(p, V(x, 0.9, 0.608), 0.03, 'metal', Z, 0.1)
     rod(p, (-0.1, 1.04, 0.32), (-0.02, 2.05, 0.3), 0.008, 'metal', n=3, caps=False)
     block(p, 0.12, 0.34, 0.72, 0.86, 0.36, 0.6, 'primary', 0.04)
     p.box((0.23, 0.9, 0.48), (0.24, 0.05, 0.06), 'eye', ao=0.06)
@@ -670,9 +680,10 @@ def signals_set(p):
         rod(p, a, b, 0.02, 'secondary', n=3, caps=False)
     up = V(0, 1, 0.06).normalized()
     p.box((0.4, 1.32, 0.1), (0.9, 0.7, 0.03), 'skin', up=up, ao=0.04)
-    for x, y, w, h, region in ((0.15, 1.1, 0.3, 0.2, 'hair'), (0.48, 1.4, 0.28, 0.08, 'accent'),
-                               (0.32, 1.52, 0.06, 0.1, 'accent'), (0.62, 1.15, 0.12, 0.3, 'eye')):
-        c = V(x + w / 2, y + h / 2, 0.118)
+    # Each pin sits 3 mm in front of the last, so overlapping pins never share a plane.
+    for i, (x, y, w, h, region) in enumerate(((0.15, 1.1, 0.3, 0.2, 'hair'), (0.48, 1.4, 0.28, 0.08, 'accent'),
+                                              (0.32, 1.52, 0.06, 0.1, 'accent'), (0.62, 1.15, 0.12, 0.3, 'eye'))):
+        c = V(x + w / 2, y + h / 2, 0.118 + 0.003 * i)
         patch(p, [c + V(-w / 2, -h / 2, 0), c + V(w / 2, -h / 2, 0), c + V(w / 2, h / 2, 0), c + V(-w / 2, h / 2, 0)],
               region, Z, 0.06)
     # The banner hangs from a staff.
@@ -691,7 +702,8 @@ def dugout_dress(p):
     a chair, a stove and a unit banner on the back wall.
     """
     block(p, 1.08, 1.5, 0.84, 1.12, -2.55, -2.27, 'hair', 0.02)
-    quad(p, [V(1.079, 0.88, -2.5), V(1.079, 0.88, -2.32), V(1.079, 1.08, -2.32), V(1.079, 1.08, -2.5)], 'eye', V(1.3, 1.0, -2.4),
+    # The wireless panel stands 4 mm proud of the case.
+    quad(p, [V(1.076, 0.88, -2.5), V(1.076, 0.88, -2.32), V(1.076, 1.08, -2.32), V(1.076, 1.08, -2.5)], 'eye', V(1.3, 1.0, -2.4),
          0.06)
     rod(p, (1.45, 1.12, -2.5), (1.5, 2.2, -2.55), 0.008, 'metal', n=3, caps=False)
     block(p, 1.12, 1.42, 0.84, 0.96, -1.78, -1.48, 'primary', -0.02)
@@ -704,13 +716,13 @@ def dugout_dress(p):
     for x in (0.45, 0.81):
         for z in (-2.12, -1.78):
             rod(p, (x, 0.24, z), (x, 0.66, z), 0.02, 'secondary', n=3, caps=False)
-    # A cast-iron stove warms the room. Its flue runs up through the roof logs.
-    p.lathe([(0.17, 0.24), (0.19, 0.3), (0.19, 0.7), (0.14, 0.76)], 6, 'eye', center=(-0.55, 0, -1.45), cap_end=True,
+    # A cast-iron stove warms the back-left corner, well clear of the doorway camera. Its flue runs through the roof.
+    p.lathe([(0.17, 0.24), (0.19, 0.3), (0.19, 0.7), (0.14, 0.76)], 6, 'eye', center=(-0.78, 0, -2.35), cap_end=True,
             ao=-0.04)
-    quad(p, [V(-0.65, 0.36, -1.27), V(-0.45, 0.36, -1.27), V(-0.45, 0.52, -1.27), V(-0.65, 0.52, -1.27)], 'accent',
-         V(-0.55, 0.45, -1.45), 0.3)
-    rod(p, (-0.55, 0.76, -1.45), (-0.55, 2.45, -1.45), 0.05, 'eye', n=4, caps=False)
-    p.lathe([(0.07, 0.76), (0.08, 0.86), (0.04, 0.9)], 5, 'metal', center=(-0.47, 0, -1.4), cap_end=True)
+    quad(p, [V(-0.88, 0.36, -2.17), V(-0.68, 0.36, -2.17), V(-0.68, 0.52, -2.17), V(-0.88, 0.52, -2.17)], 'accent',
+         V(-0.78, 0.45, -2.35), 0.3)
+    rod(p, (-0.78, 0.76, -2.35), (-0.78, 2.45, -2.35), 0.05, 'eye', n=4, caps=False)
+    p.lathe([(0.07, 0.76), (0.08, 0.86), (0.04, 0.9)], 5, 'metal', center=(-0.70, 0, -2.30), cap_end=True)
     # A unit banner hangs on the back wall.
     p.box((1.3, 1.62, -2.77), (0.56, 0.78, 0.012), 'accent', ao=-0.04)
     p.box((1.3, 1.66, -2.762), (0.26, 0.26, 0.012), 'skin', ao=0.08)
@@ -721,7 +733,7 @@ def kitchen_set(p):
     """A range stove with a flue and kettle, a stone sink, shelves of tins and a laid table."""
     block(p, -1.3, -0.4, 0, 0.84, 0, 0.6, 'eye', -0.02)
     for x0, x1 in ((-1.24, -0.88), (-0.82, -0.46)):
-        patch(p, [V(x0, 0.12, 0.601), V(x1, 0.12, 0.601), V(x1, 0.52, 0.601), V(x0, 0.52, 0.601)], 'metal', Z, 0.04)
+        patch(p, [V(x0, 0.12, 0.604), V(x1, 0.12, 0.604), V(x1, 0.52, 0.604), V(x0, 0.52, 0.604)], 'metal', Z, 0.04)
     block(p, -1.34, -0.36, 0.84, 0.88, 0, 0.64, 'metal', 0.06)
     block(p, -1.3, -0.4, 0.88, 1.15, 0, 0.08, 'eye')
     rod(p, (-0.85, 1.15, 0.05), (-0.85, 2.7, 0.05), 0.07, 'eye', n=5, caps=False)
@@ -733,7 +745,7 @@ def kitchen_set(p):
     # The sink stands on a brick plinth under a shelf of tins.
     block(p, -0.2, 0.6, 0, 0.62, 0.04, 0.48, 'primary', -0.04)
     block(p, -0.25, 0.65, 0.62, 0.84, 0, 0.52, 'skin', 0.04)
-    block(p, -0.17, 0.57, 0.8, 0.841, 0.07, 0.45, 'eye', -0.2)
+    block(p, -0.17, 0.57, 0.8, 0.846, 0.07, 0.45, 'eye', -0.2)
     rod(p, (0.2, 0.84, 0.04), (0.2, 1.05, 0.04), 0.015, 'metal', n=3, caps=False)
     p.box((0.2, 1.03, 0.12), (0.03, 0.03, 0.18), 'metal')
     block(p, -0.3, 0.7, 1.4, 1.43, 0, 0.24, 'secondary', 0.06)
@@ -748,9 +760,10 @@ def kitchen_set(p):
     # A clothes horse dries towels by the stove.
     for x in (0.95, 1.55):
         rod(p, (x, 0, 0.12), (x, 1.3, 0.12), 0.02, 'secondary', n=3, caps=False)
-    for y, region in ((1.25, 'skin'), (0.85, 'hair')):
+    for i, (y, region) in enumerate(((1.25, 'skin'), (0.85, 'hair'))):
         rod(p, (0.95, y, 0.12), (1.55, y, 0.12), 0.015, 'secondary', n=3, caps=False)
-        p.box((1.25, y - 0.24, 0.13), (0.5, 0.48, 0.012), region, ao=-0.04)
+        # The lower cloth hangs 8 mm in front, where the two cloths overlap.
+        p.box((1.25, y - 0.24, 0.13 + 0.008 * i), (0.5 - 0.01 * i, 0.48, 0.012), region, ao=-0.04)
 
 
 def church_chancel(p):
@@ -792,8 +805,8 @@ def church_chancel(p):
         # Memorial tablets on the side walls.
         quad(p, [V(side * 2.89, 1.6, -1.0), V(side * 2.89, 1.6, -0.3), V(side * 2.89, 2.1, -0.3), V(side * 2.89, 2.1, -1.0)],
              'secondary', V(0, 1.8, -0.65), 0.06)
-    # A hymn board.
-    block(p, 2.4, 2.88, 1.5, 2.3, 0.9, 0.96, 'primary', 0.02)
+    # A hymn board. The board moves 5 mm back, so the number cards stand 6 mm proud and the prop depth stays the same.
+    block(p, 2.4, 2.88, 1.5, 2.3, 0.895, 0.955, 'primary', 0.02)
     for y in (1.65, 1.85, 2.05):
         patch(p, [V(2.45, y, 0.961), V(2.83, y, 0.961), V(2.83, y + 0.12, 0.961), V(2.45, y + 0.12, 0.961)], 'secondary', Z,
               0.1)
@@ -844,11 +857,13 @@ def horizon_downs(p):
                 return V(x, f * downs_crest(x) + lift, z)
         raise ValueError(z)
 
-    # Hedgerows follow the slope.
+    # Hedgerows follow the ridge. Each span bends at every 2 m loft column, so its foot stays on the ground.
     for z in (0.6, -1.5):
         for x0, x1 in ((-11.5, -3.0), (-1.0, 6.5), (8.0, 11.5)):
-            a, b = ground(x0, z), ground(x1, z)
-            patch(p, [a, b, b + V(0, 0.45, 0.1), a + V(0, 0.45, 0.1)], 'secondary', V(0, 0.3, 1), -0.04)
+            stops = [x0] + [x for x in xs if x0 < x < x1] + [x1]
+            foot = [ground(x, z, -0.12) for x in stops]
+            crest = [ground(x, z, 0.45) + V(0, 0, 0.1) for x in stops]
+            p.loft([foot, crest], 'secondary', closed=False, toward=V(0, 0.3, 1), ao=-0.04)
     for i, (x, z, s) in enumerate(((-9.5, -1.2, 1.0), (-8.6, -1.9, 1.2), (-7.6, -1.4, 0.9), (2.5, -2.0, 1.1),
                                    (3.4, -1.6, 1.3), (4.4, -2.2, 1.0), (9.8, 0.9, 0.8), (-3.6, 1.5, 0.7))):
         g = ground(x, z, -0.2)
@@ -903,7 +918,8 @@ def horizon_hedge(p):
 def lane_short(p, tee=False):
     """A 2 m dirt lane tile with wandering ruts. The tee opens to +X."""
     h = 0.123
-    block(p, -1, 1, 0, h, -1, 1, 'skin', -0.04)
+    # The lane bed stops at the verges, so its ends share no face with them.
+    block(p, -0.68, 1 if tee else 0.68, 0, h, -1, 1, 'skin', -0.04)
     p.box((-0.84, 0.072, 0), (0.32, 0.144, 2.0), 'hair')
     if tee:
         for z in (-0.84, 0.84):

@@ -7,12 +7,14 @@ from build_props import make_contract, sample_prop_clip
 from props_ww2_depot import WW2_DEPOT_STATIC
 from props_environment_ww2 import ENVIRONMENT_PROPS
 from props_environment_ww2_armour import ENVIRONMENT_PROPS as ARMOUR_PROPS
+from props_environment_ww2_axis import ENVIRONMENT_PROPS as AXIS_PROPS
 from props_environment_ww2_landmarks import ENVIRONMENT_PROPS as LANDMARK_PROPS
 from props_environment_ww2_finish import ENVIRONMENT_PROPS as FINISH_PROPS
 from props_environment_ww2_front import ENVIRONMENT_PROPS as FRONT_PROPS
 from props_environment_ww2_homefront import ENVIRONMENT_PROPS as HOMEFRONT_PROPS
 from props_environment_ww2_landscapes import ENVIRONMENT_PROPS as LANDSCAPE_PROPS
 from props_environment_ww2_ruins import ENVIRONMENT_PROPS as RUINS_PROPS
+from props_environment_ww2_townscape import ENVIRONMENT_PROPS as TOWNSCAPE_PROPS
 from props_kit_ww2 import WW2_KIT_STATIC
 
 import polykit as pk
@@ -138,7 +140,9 @@ def prop_supply_truck(part):
     rings = [[V(x if y <= 1.40 else x * width, y - sag, z) for x, y in bow]
              for z, width, sag in [(-2.43, 1, 0), (-1.12, .94, .13), (.19, 1, 0)]]
     part.loft(rings, 'skin', closed=False, two_sided=True, thickness=.006, ao=-.13)
-    part.slab([V(x, y, .18) for x, y in bow], .012, 'skin', normal=Z, shrink=1, back=True)
+    # The front panel sits 1 cm behind the canvas edge, so its faces do not meet the canvas ends.
+    # The panel outline starts at the ridge. The cap fan from that point does not fold over the waist of the bow.
+    part.slab([V(x, y, .17) for x, y in bow[5:] + bow[:5]], .012, 'skin', normal=Z, shrink=1, back=True)
 
     # The bench leaves a footwell between the cushion and the windscreen.
     part.box((0, 1.51, .29), (1.82, 1.66, .10), 'primary')
@@ -169,37 +173,45 @@ def prop_supply_truck(part):
 
 
 def prop_armored_tank(part):
+    """A medium tank with full running gear: track envelopes, five road wheels a side, a drive sprocket and an idler."""
     contract = make_contract(
         ['hull', 'turret'],
         {'hull': None, 'turret': 'hull'},
         {'hull': [0, 0, 0], 'turret': [0, 1.55, .08]},
     )
+    from props_environment_ww2 import section
     with part.skinned(pk.rigid(hull=1.0)):
-        for sx in (-1.03, 1.03):
-            part.box((sx, .47, 0), (.54, .94, 4.18), 'metal', bevel=.08, ao=-.06)
-        part.box((0, 1.02, -.07), (2.12, .98, 3.98), 'primary', bevel=.06, taper=(.94, .90))
-        part.box((0, .95, 1.84), (1.92, .58, .68), 'primary', taper=.75)
-        # Stowage: jerrycans and a tarpaulin roll on the rear deck, spare track on the glacis.
-        for x in (-.75, -.42):
-            part.box((x, 1.72, -1.75), (.3, .46, .16), 'secondary', bevel=.02, ao=-.04)
-        part.prism(V(-.15, 1.62, -1.6), V(.95, 1.62, -1.6), .14, .14, 5, 'accent', up=Y, ao=.04)
-        part.box((0, 1.27, 2.07), (1.2, .05, .4), 'metal', up=V(0, 1, .8).normalized(), ao=-.06)
-        # Dark mottles break the hull sides.
+        track = [(-2.05, 0.0), (2.0, 0.0), (2.55, .52), (2.38, .9), (-2.42, .9), (-2.62, .5)]
         for side in (-1, 1):
-            def hull_x(y):
-                return side * (1.06 * (1 - .06 * (y - .53) / .98) + .012)
-            for z0, z1, y0 in ((-1.7, -.8, 1.0), (.3, 1.3, 1.02)):
-                part.face([part.vert(V(hull_x(y), y, z)) for y, z in
-                           ((y0, z0), (y0 - .03, z1), (y0 + .4, z1 - .2), (y0 + .42, z0 + .1))],
-                          'hair', toward=V(side, 0, 0), ao=-.02)
+            x0, x1 = sorted((side * .78, side * 1.28))
+            section(part, x0, x1, track, 'hair', -.04)
+            xo = side * 1.28
+            # Road wheels stand 2 cm off the track face. Each is dished: a wide rim and a smaller hub face.
+            for z in (-1.68, -.84, 0.0, .84, 1.68):
+                part.prism(V(xo, .4, z), V(xo + side * .13, .4, z), .36, .3, 7, 'skin', up=Y, cap_start=False, ao=.02)
+            part.prism(V(xo, .58, 2.3), V(xo + side * .12, .58, 2.3), .27, .22, 6, 'metal', up=Y, cap_start=False, ao=.04)
+            part.prism(V(xo, .6, -2.38), V(xo + side * .12, .6, -2.38), .3, .2, 6, 'metal', up=Y, cap_start=False, ao=.0)
+            # The fender runs the length of the track. A tool box sits on it.
+            part.box((side * 1.14, .97, -.05), (.62, .05, 5.0), 'primary', ao=.04)
+            part.box((side * 1.12, 1.11, -1.2), (.42, .24, .9), 'accent', ao=-.02)
+        # Hull: a sloped glacis, a flat deck and a sloped tail.
+        section(part, -.8, .8, [(-2.5, .35), (2.05, .35), (2.62, .95), (1.55, 1.5), (-2.3, 1.5), (-2.58, 1.1)],
+                'primary', .0)
+        part.box((0, 1.24, 2.05), (1.22, .05, .38), 'secondary', up=V(0, 1, .52).normalized(), ao=-.06)
+        for side in (-1, 1):
+            part.prism(V(side * .52, 1.18, 2.38), V(side * .52, 1.24, 2.52), .09, .08, 5, 'eye', up=Y, ao=.3)
+            part.box((side * .5, 1.62, -2.0), (.28, .24, .5), 'metal')
+        part.box((0, 1.6, -1.45), (1.2, .2, .55), 'accent', ao=.0)
+        part.box((.38, 1.555, 1.35), (.42, .1, .42), 'secondary', ao=.04)
     with part.skinned(pk.rigid(turret=1.0)):
-        part.box((0, 1.83, .08), (1.64, .86, 1.92), 'primary', bevel=.07, taper=.82, ao=.04)
-        part.box((0, 1.88, 1.97), (.23, .23, 2.12), 'metal', bevel=.025, ao=.06)
-        part.box((.35, 2.37, -.19), (.58, .26, .58), 'metal', bevel=.025)
-        part.box((0, 1.98, -.98), (1.3, .4, .3), 'secondary', bevel=.02, ao=-.04)
-        for x, z in ((-.35, .5), (.25, -.45)):
-            part.face([part.vert(V(x + dx, 2.262, z + dz)) for dx, dz in ((-.3, -.2), (.3, -.25), (.25, .2), (-.25, .25))],
-                      'hair', toward=Y, ao=-.02)
+        part.box((0, 1.86, .1), (1.62, .72, 2.0), 'primary', bevel=.09, taper=(.84, .8), ao=.04)
+        part.box((0, 1.86, 1.12), (.62, .52, .3), 'secondary', ao=-.02)
+        part.prism(V(0, 1.86, 1.2), V(0, 1.86, 3.55), .085, .075, 6, 'metal', up=Y, cap_start=False, ao=.04)
+        part.prism(V(0, 1.86, 3.38), V(0, 1.86, 3.62), .13, .13, 6, 'metal', up=Y, ao=.0)
+        part.prism(V(.38, 2.2, -.25), V(.38, 2.48, -.25), .26, .22, 6, 'secondary', up=X, cap_start=False, ao=.04)
+        part.box((-.4, 2.25, -.4), (.46, .06, .5), 'secondary', ao=.08)
+        part.box((0, 1.98, -1.0), (1.36, .44, .34), 'accent', ao=-.04)
+        part.prism(V(-.62, 2.2, -.7), V(-.62, 3.05, -.73), .015, .01, 3, 'metal', up=X)
     return contract
 
 
@@ -318,6 +330,8 @@ WW2_LEVEL_STATIC = [
     *LANDMARK_PROPS,
     *RUINS_PROPS,
     *HOMEFRONT_PROPS,
+    *AXIS_PROPS,
+    *TOWNSCAPE_PROPS,
     (prop_dirt_road_straight, 'Dirt Convoy Road'),
     (prop_dirt_road_corner, 'Dirt Road Corner'),
     (prop_dirt_road_crossroad, 'Dirt Road 4-Way Crossroad'),
@@ -342,6 +356,26 @@ WW2_LEVEL_STATIC = [
     (prop_mortar_pit, 'Sandbagged Mortar Pit'),
     (prop_camo_barricade, 'Camo Timber Barricade'),
 ]
+
+# Slate and tile roofs use the matte hair region, not the glossy metal region. Their palettes give hair the slate colour.
+MATTE_ROOFS = {
+    'prop_village_slate_roof', 'prop_ww2_env_roof_slate', 'prop_ww2_env_roof_gambrel', 'prop_ww2_env_roof_steep',
+    'prop_ww2_env_roof_broken', 'prop_ww2_env_church_roof', 'prop_ww2_env_school_roof', 'prop_ww2_env_townhouse_roof',
+    'prop_ww2_env_roof_collapsed', 'prop_ww2_env_tile_roof', 'prop_ww2_env_tile_roof_broken',
+}
+
+
+def _matte(builder):
+    def wrapped(part):
+        result = builder(part)
+        part.faces[:] = [(ids, 'hair' if region == 'metal' else region, *rest) for ids, region, *rest in part.faces]
+        return result
+
+    wrapped.__name__ = builder.__name__
+    return wrapped
+
+
+WW2_LEVEL_STATIC = [(_matte(item[0]), *item[1:]) if item[0].__name__ in MATTE_ROOFS else item for item in WW2_LEVEL_STATIC]
 
 WW2_LEVEL_ANIMATED = [
     (prop_armored_tank, _tank_clips, 'Armored Medium Tank'),
