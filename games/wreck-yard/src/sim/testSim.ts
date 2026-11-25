@@ -56,7 +56,8 @@ export class YardFixture {
       if (testEye) this.placeEye(testEye, slot);
       return input;
     });
-    const { game: { bodyIds: _bodyIds, ...game }, latest } = stepYard(this.physics, gameState(this.state), controls, seats);
+    const { game: { bodyIds: _bodyIds, ...game } } = stepYard(this.physics, gameState(this.state), controls, seats);
+    const latest = this.physics.world.latest();
     this.state = { ...game, world: readWorldState(this.physics, latest.fluidInteractions, latest) };
     perfCount('sim.bodyCount', this.state.world.bodies.length);
     return this.state;

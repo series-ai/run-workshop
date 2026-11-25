@@ -10,6 +10,8 @@ import { Hud } from './ui/Hud';
 import { isMobileDevice } from './render/DynamicDpr';
 import { readRenderQuality, type RenderQuality } from './render/renderQuality';
 import { ErrorModal } from './ui/ErrorModal';
+import { LoadingScreen } from './ui/LoadingScreen';
+import { loadProgress, sceneProgress, INITIAL_SETTLE, type LoadProgress } from './ui/loadProgress';
 import { PlayGate } from './ui/PlayGate';
 import { usePlayGate } from './ui/usePlayGate';
 import { TouchControls } from './ui/TouchControls';
@@ -25,12 +27,21 @@ export interface CaptureSurface {
   readonly system: HostSystemLike | null;
 }
 
-export default function App({ capture }: { capture: CaptureSurface }) {
+export default function App({ capture, onFirstPaint }: {
+  capture: CaptureSurface;
+  /** Called once the loading screen has painted, so the host preloader can go. */
+  onFirstPaint: () => void;
+}) {
   const controller = useMemo(
     () => new MatchController({ createRoomTransport, quickMatchTransport, joinRoomTransport }),
     [],
   );
   const [snapshot, setSnapshot] = useState<MatchSnapshot>(() => controller.snapshot());
+  const [sceneLoad, setSceneLoad] = useState<LoadProgress>(() => sceneProgress(INITIAL_SETTLE, 0));
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+  const firstLoad = loadProgress(snapshot.status, sceneLoad);
+  const firstLoadFailed = snapshot.status === 'error';
+  useEffect(() => { if (firstLoad.stage === 'ready' || firstLoadFailed) setFirstLoadDone(true); }, [firstLoad.stage, firstLoadFailed]);
   const [tool, setTool] = useState<UiTool>('hand');
   const [touchControls, setTouchControls] = useState(usesTouchControls);
   const touchInput = useRef(neutralTouchInput());
@@ -124,6 +135,7 @@ export default function App({ capture }: { capture: CaptureSurface }) {
         touchInput={touchInput}
         attractionInput={attractionInput}
         onCanvas={(canvas) => { canvasRef.current = canvas; }}
+        onLoadProgress={firstLoadDone ? undefined : setSceneLoad}
       />
       <Hud
         snapshot={snapshot}
@@ -151,6 +163,7 @@ export default function App({ capture }: { capture: CaptureSurface }) {
         controllerActive={gamepad.active}
         controllerConnected={gamepad.connected}
       />
+      <LoadingScreen progress={firstLoad} failed={firstLoadFailed} onShown={onFirstPaint} />
       {snapshot.status === 'error' && snapshot.errorDetails ? (
         <ErrorModal
           details={snapshot.errorDetails}

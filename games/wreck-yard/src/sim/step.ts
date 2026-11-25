@@ -9,7 +9,7 @@ import type { KinetixSeatState } from '@series-inc/rundot-syncplay/core/runtime'
 import { applyPlayerSeats } from './playerSeats';
 import { applyAttractionRequests, startElevatorStep, finishElevatorStep, restackStorage } from './storageRuntime';
 import { resolveUseTarget, type UseTarget } from './useTarget';
-import { meters, newtonSeconds, vec3, type PhysicsContactData3D } from '@series-inc/rundot-syncplay/physics/3d';
+import { meters, metersPerSecond, newtonSeconds, vec3, type PhysicsContactData3D } from '@series-inc/rundot-syncplay/physics/3d';
 import {
   DT,
   FLOOR_Y,
@@ -63,7 +63,7 @@ import { BLAST, blastDirection, blastFalloff, damageDrum, dentVoxels, EXPLOSION_
 import { fuelDrumPreset } from './props';
 import { damageLamp, FLOODLIGHT, FLOODLIGHT_LENSES, floodlightLensByKey, lampHitDamage, lampsToRelight, LAMP_SHOW_TICKS, LIGHTS_OUT_TICKS, REPAIR_TICKS, wholeLamp } from './floodlights';
 import { breakCrate, CRATE_BREAK, CRATE_BREAK_SHOW_TICKS, isBreakableCrate } from './crateBreak';
-import { collectImpacts, keepImpacts, stepContacts } from './impacts';
+import { collectImpacts, IMPACT_MIN_SPEED, keepImpacts, stepContacts } from './impacts';
 import { SHELL_BOXES, shellBoxQuaternion } from './shell';
 import type { ShellBox } from './setPieces';
 import { stepBuggy } from './vehicle';
@@ -1322,9 +1322,16 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
   w.physics.world.step();
   endPhase('sim.physicsStep', stepStart);
   const latestStart = beginPhase('sim.physicsLatest');
-  const latest = w.physics.world.latest();
+  const minHitSpeed = Math.min(IMPACT_MIN_SPEED, FUEL_DRUM.minHitSpeed, FLOODLIGHT.minHitSpeed, CRATE_BREAK.speed);
+  const contactEvents = w.physics.world.readContactEvents({
+    begin: false,
+    end: false,
+    hit: true,
+    minApproachSpeed: metersPerSecond(minHitSpeed),
+    includeManifolds: false,
+  });
   endPhase('sim.physicsLatest', latestStart);
-  const contacts = stepContacts(latest.contactEvents);
+  const contacts = stepContacts(contactEvents);
   perfCount('sim.contacts', contacts.touching.length);
   if (perfActive()) {
     const profile = w.physics.world.readStepProfile();
@@ -1342,12 +1349,15 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
   stepContraptions(w, hoopBodies);
 
   // Release teleported holds and move riders to the post-step chassis position.
+  const needsPortalCrossings = w.players.some((player) => player.active && (player.grab !== null || player.ridingVehicle))
+    && (w.physics.world.portalPairs?.some((pair) => pair.open) ?? false);
+  const portalCrossings = needsPortalCrossings ? w.physics.world.latest().portalCrossings : undefined;
   for (let slot = 0; slot < w.players.length; slot += 1) {
     const p = w.players[slot];
     if (!p?.active) continue;
     if (p?.grab) {
       const heldId = w.physics.bodyIds.get(p.grab.bodyId);
-      const crossing = latest.portalCrossings?.find((entry) => entry.bodyId === heldId);
+      const crossing = portalCrossings?.find((entry) => entry.bodyId === heldId);
       if (crossing) {
         const pair = w.physics.world.portalPairs?.find((entry) => entry.id === crossing.portalId);
         const end = crossing.enteredEnd === 'A' ? pair?.portalA : pair?.portalB;
@@ -1360,7 +1370,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
       if (chassis) {
         w.players[slot] = {
           ...p,
-          portalTeleports: (p.portalTeleports + (latest.portalCrossings?.some((crossing) => crossing.bodyId === w.physics.bodyIds.get('vehicle-chassis')) ? 1 : 0)) >>> 0,
+          portalTeleports: (p.portalTeleports + (portalCrossings?.some((crossing) => crossing.bodyId === w.physics.bodyIds.get('vehicle-chassis')) ? 1 : 0)) >>> 0,
           x: chassis.x,
           y: chassis.y + 0.28,
           z: chassis.z + 0.12,
@@ -1415,5 +1425,5 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
     nextSerial: w.nextSerial,
   });
   endPhase('sim.gameAfter', phaseStart);
-  return { game, latest };
+  return { game };
 }

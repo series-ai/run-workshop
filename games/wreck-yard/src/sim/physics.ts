@@ -26,6 +26,7 @@ import {
   type PhysicsWorld3D,
   type PhysicsLatestOutputs3D,
   type PhysicsCheckpointView3D,
+  type PortalStraddler3D,
   type VoxelCompoundShape,
 } from '@series-inc/rundot-syncplay/physics/3d';
 import type { VoxelDims } from 'voxel-kit';
@@ -513,22 +514,33 @@ function waterInteractions(
 /** Read the solver outputs retained by Syncplay for this frame. */
 export function readCheckpointWorld(
   view: Pick<PhysicsCheckpointView3D, 'writeBodyMotionInto'> & {
-    latest(): Pick<PhysicsLatestOutputs3D, 'portalStraddlers' | 'fluidInteractions'>;
+    fluidInteractions?: () => readonly PhysicsFluidInteraction3D[];
+    portalStraddlers?: () => readonly PortalStraddler3D[];
+    latest?: () => Pick<PhysicsLatestOutputs3D, 'portalStraddlers' | 'fluidInteractions'>;
   },
   bodyIds: YardPhysicsWorldState['bodyIds'],
   waterFluidId: PhysicsFluidId3D | undefined,
 ): YardPhysicsWorldState {
   const { count, frame } = view.writeBodyMotionInto(MOTION_BATCH.poses, MOTION_BATCH.velocities, MOTION_BATCH.ids, MOTION_BATCH.status, MOTION_BATCH.teleports);
-  const latest = view.latest();
+  let fluidInteractionList: readonly PhysicsFluidInteraction3D[];
+  let portalStraddlerList: readonly PortalStraddler3D[] | undefined;
+  if (view.fluidInteractions && view.portalStraddlers) {
+    fluidInteractionList = view.fluidInteractions();
+    portalStraddlerList = view.portalStraddlers();
+  } else {
+    const latest = view.latest!();
+    fluidInteractionList = latest.fluidInteractions;
+    portalStraddlerList = latest.portalStraddlers;
+  }
   const names = new Map(bodyIds.map(([name, id]) => [BigInt(id), name] as const));
   const bodies = bodyIds.map(([name, id]) => batchBodyView(name, batchRow(BigInt(id) as PhysicsBodyId3D, count)));
-  const portalStraddlers = (latest.portalStraddlers ?? []).flatMap((entry) => {
+  const portalStraddlers = (portalStraddlerList ?? []).flatMap((entry) => {
     const bodyId = names.get(entry.bodyId);
     return bodyId === undefined ? [] : [{ bodyId, pairId: entry.pairId, end: entry.end }];
   });
   return {
     frame: Number(frame), bodies, bodyIds, portalStraddlers,
-    fluidInteractions: waterInteractions(latest.fluidInteractions, waterFluidId),
+    fluidInteractions: waterInteractions(fluidInteractionList, waterFluidId),
   };
 }
 

@@ -530,3 +530,62 @@
   .yard-plate--paused .yard-audio__mute,.yard-plate--paused .yard-audio__level input { min-height:44px; }
   .yard-plate--paused .yard-gate__hint { grid-column:1 / -1; margin:0; justify-content:center; }
 }
+
+/* --- First-load screen ---------------------------------------------------- */
+/* Above the gate and the HUD, below the error modal (z 1000). Opaque, so nothing under it shows. */
+.yard-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--yard-ink);
+  opacity: 1;
+  transition: opacity 450ms ease;
+  pointer-events: auto;
+}
+.yard-loading--out { opacity: 0; pointer-events: none; }
+.yard-loading__plate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, 100%);
+  padding: 34px 24px 24px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--yard-steel-hi), var(--yard-steel) 55%);
+  color: var(--yard-bone);
+  border: 3px solid var(--yard-ink);
+  border-radius: 4px;
+  box-shadow: 8px 8px 0 #0a0d11;
+}
+.yard-loading__bar {
+  height: 18px;
+  padding: 3px;
+  background: var(--yard-ink);
+  border: 3px solid var(--yard-ink);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.yard-loading__fill {
+  height: 100%;
+  background: var(--yard-hazard);
+  transition: width 300ms ease-out;
+  animation: yard-loading-crawl 900ms linear infinite;
+}
+/* One stripe period along x: 18px / sin(45deg). */
+@keyframes yard-loading-crawl { to { background-position: 25.456px 0; } }
+.yard-loading__stage {
+  margin: 0;
+  font: 400 15px/1 var(--yard-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--yard-bone-dim);
+}
+.yard-loading__dots::after { content: ''; animation: yard-loading-dots 1.2s steps(4) infinite; }
+@keyframes yard-loading-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+@media (prefers-reduced-motion: reduce) {
+  .yard-loading, .yard-loading__fill { transition: none; animation: none; }
+  .yard-loading__dots::after { animation: none; content: '...'; }
+}

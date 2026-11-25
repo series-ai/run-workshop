@@ -9,7 +9,10 @@ if (!rootElement) throw new Error('Root element not found');
 
 // The SDK initializes when the module loads.
 const sdkReady = Boolean(RundotAPI.context);
-if (sdkReady) {
+
+/** The host preloader stays up until the game's own loading screen has painted, so no blank frame shows between them. */
+function hideHostLoadScreen() {
+  if (!sdkReady) return;
   try {
     RundotAPI.preloader.hideLoadScreen();
   } catch {
@@ -25,6 +28,6 @@ const capture: CaptureSurface = {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App capture={capture} />
+    <App capture={capture} onFirstPaint={hideHostLoadScreen} />
   </StrictMode>,
 );

@@ -46,6 +46,8 @@ import type { YardAudioControl } from '../audio/useYardAudio';
 import type { TouchInput } from '../ui/touchInput';
 import type { YardControllerInput } from '../ui/useControllerInput';
 import { ShaderWarmup } from './ShaderWarmup';
+import { LoadSettle } from './LoadSettle';
+import type { LoadProgress } from '../ui/loadProgress';
 
 /** Drops the automatic high tier to low when frames stay slow. */
 function QualityFallback({ onFallback }: { onFallback: () => void }) {
@@ -132,7 +134,9 @@ function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback,
   );
 }
 
-export function YardScene({ onAudioFrame, controller, tool, quality, onQualityFallback, onToolChange, gate, onCanvas, touchInput, attractionInput, controllerInput }: {
+export function YardScene({ onAudioFrame, controller, tool, quality, onQualityFallback, onToolChange, gate, onCanvas, touchInput, attractionInput, controllerInput, onLoadProgress }: {
+  /** Set only during the first load: the scene reports how near it is to ready. */
+  onLoadProgress?: (progress: LoadProgress) => void;
   controllerInput?: YardControllerInput;
   attractionInput?: React.MutableRefObject<AttractionRequest>;
   onAudioFrame?: YardAudioControl['frame'];
@@ -192,6 +196,7 @@ export function YardScene({ onAudioFrame, controller, tool, quality, onQualityFa
         maxDpr={isMobile ? 1.25 : 1.5}
       />
       <ShaderWarmup />
+      {onLoadProgress ? <LoadSettle renderRef={renderRef} bodies={bodies.length} onProgress={onLoadProgress} /> : null}
       <SceneRoot onAudioFrame={onAudioFrame} controller={controller} tool={tool} quality={quality} onQualityFallback={onQualityFallback} onToolChange={onToolChange} bodies={bodies} renderRef={renderRef} onBodiesChange={setBodies} gate={gate} touchInput={touchInput} attractionInput={attractionInput} controllerInput={controllerInput} />
     </Canvas>
   );
