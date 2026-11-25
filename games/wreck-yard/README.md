@@ -1,7 +1,7 @@
 # Wreck Yard
 
 Wreck Yard is a multiplayer physics game on RUN. Grab and throw objects, cut
-voxel shapes, hit objects with the sledgehammer, and spray paint on the yard walls.
+voxel shapes, hit objects with the sledgehammer, and spray paint on yard surfaces.
 Drive the buggy and move through the portals.
 Each station shows a physics interaction.
 
@@ -43,7 +43,7 @@ At the freight lift panel, keys 1–3 select floors.
 
 On touch screens, use the left stick to move and drag the right side to
 look. Tap the tool selector to go to the next tool. Hold **Cut** to use the
-torch. Tap **Bash** to swing the sledgehammer. Hold **Spray** to paint a wall.
+torch. Tap **Bash** to swing the sledgehammer. Hold **Spray** to paint surfaces.
 Tap **Grab** to hold an object. Use
 **Throw** or **Drop** to release it. **Jet** provides thrust. **Use** appears
 near a machine or the buggy. The game targets landscape orientation.
@@ -85,7 +85,7 @@ not request public visibility. Initialize a RUN game with `rundot init` if
 its local production game binding is absent. Keep account bindings and
 credentials out of Git.
 
-`rundot/realtime.config.json` defines the room. The build copies it to
+`rundot/rooms.config.json` defines the room. The build copies it to
 `dist/rooms.config.json` with the generated Syncplay identity and four-player
 session config. Keep that file and `dist/thumbnail.jpg` in deployments.
 

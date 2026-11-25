@@ -26,7 +26,7 @@ export default defineConfig(({ mode, command }) => {
       react(), // Must come first - handles JSX transform
       rundotGameLibrariesPlugin(),
       rundotMultiplayerPlugin({
-        configPath: 'rundot/realtime.config.json',
+        configPath: 'rundot/rooms.config.json',
         devPort: roomPort,
         deterministicRoomClass: DevSyncplayAuthorityRoom,
         syncplayRuntime,

@@ -1,9 +1,12 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { rundotGameLibrariesPlugin, rundotMultiplayerPlugin } from '@series-inc/rundot-game-sdk/vite';
-import { DevSyncplayAuthorityRoom } from '@series-inc/rundot-syncplay/node';
+import { encodeKinetixSessionConfig, kinetixSessionConfigDigest } from '@series-inc/rundot-syncplay/core/runtime';
+import { createSyncplayRuntimePin, DevSyncplayAuthorityRoom } from '@series-inc/rundot-syncplay/node';
 
 function port(name, fallback) {
   const value = Number(process.env[name] ?? fallback);
@@ -16,6 +19,18 @@ const httpPort = port('WRECK_YARD_PORT', 4398);
 const roomPort = port('WRECK_YARD_ROOM_PORT', 4399);
 if (httpPort === roomPort) throw new Error('The game and room server need different ports.');
 
+const { runtimeIdentity } = JSON.parse(readFileSync(resolve(root, 'src/sim/identity.generated.json'), 'utf8'));
+const sessionConfigBytes = encodeKinetixSessionConfig(
+  { id: 'wreck-yard.session.v1', version: 1, maxBytes: 64, fields: { playerCount: { type: 'integer', min: 1, max: 4 } } },
+  { playerCount: 4 },
+);
+const syncplayRuntime = createSyncplayRuntimePin({
+  inputOwnership: 'copy',
+  runtimeIdentity,
+  sessionConfigBytes,
+  sessionConfigDigest: kinetixSessionConfigDigest(sessionConfigBytes),
+});
+
 // The local authority has no playground plugin or server upload path.
 const server = await createServer({
   root,
@@ -24,9 +39,10 @@ const server = await createServer({
     react(),
     rundotGameLibrariesPlugin(),
     rundotMultiplayerPlugin({
-      configPath: 'rundot/realtime.config.json',
+      configPath: 'rundot/rooms.config.json',
       devPort: roomPort,
       deterministicRoomClass: DevSyncplayAuthorityRoom,
+      syncplayRuntime,
     }),
   ],
   esbuild: { target: 'es2022' },

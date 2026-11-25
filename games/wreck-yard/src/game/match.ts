@@ -202,7 +202,8 @@ export class MatchController {
       YardInput,
       unknown,
       YardState,
-      YardRender
+      YardRender,
+      never
     >({
       inputOwnership: YARD_INPUT_OWNERSHIP,
       runtimeFactory: createYardRuntime,

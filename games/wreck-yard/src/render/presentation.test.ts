@@ -48,4 +48,12 @@ describe('presentation', () => {
     expect(wheel.spinTurns).toBeCloseTo(1.0);
   });
 
+  it('reuses current poses without copying when every body is stationary or alpha is 1', () => {
+    const state = initialState(1);
+    const a = projectYard(state, context);
+    const b = projectYard({ ...state, frame: 1 }, context);
+    expect(interpolateYard(a, b, 0.5).poses).toBe(b.poses);
+    expect(interpolateYard(a, b, 1)).toBe(b);
+  });
+
 });

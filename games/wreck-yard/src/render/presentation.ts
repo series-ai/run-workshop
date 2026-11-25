@@ -134,15 +134,20 @@ export function projectYard(state: YardState, context: { readonly localSlot: num
 export function interpolateYard(previous: YardRender, current: YardRender, alpha: number): YardRender {
   const phaseStart = beginPhase('render.interpolate');
   if (perfActive()) perfCount('render.interpolations', 1);
-  const poses = new Map<string, RenderPose>();
+  if (alpha === 1) {
+    endPhase('render.interpolate', phaseStart);
+    return current;
+  }
+  let poses: Map<string, RenderPose> | null = null;
   for (const [id, pose] of current.poses) {
     const before = previous.poses.get(id);
-    if (!before || before.teleportCounter !== pose.teleportCounter || alpha === 1
-      || (before.position.every((value, axis) => value === pose.position[axis])
-        && before.rotation.every((value, axis) => value === pose.rotation[axis]))) {
-      poses.set(id, pose);
+    if (!before || before.teleportCounter !== pose.teleportCounter
+      || (before.position[0] === pose.position[0] && before.position[1] === pose.position[1] && before.position[2] === pose.position[2]
+        && before.rotation[0] === pose.rotation[0] && before.rotation[1] === pose.rotation[1]
+        && before.rotation[2] === pose.rotation[2] && before.rotation[3] === pose.rotation[3])) {
       continue;
     }
+    if (!poses) poses = new Map(current.poses);
     poses.set(id, {
       position: [
         lerp(before.position[0], pose.position[0], alpha),
@@ -177,7 +182,7 @@ export function interpolateYard(previous: YardRender, current: YardRender, alpha
       spinTurns: lerp(before.spinTurns, wheel.spinTurns, alpha),
     } : wheel;
   });
-  const render = { ...current, poses, players, buggyWheels };
+  const render = { ...current, poses: poses ?? current.poses, players, buggyWheels };
   endPhase('render.interpolate', phaseStart);
   return render;
 }

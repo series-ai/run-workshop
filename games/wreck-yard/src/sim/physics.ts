@@ -116,16 +116,37 @@ interface BodyTopology {
   readonly ids: YardPhysicsWorldState['bodyIds'];
   readonly nativeNames: ReadonlyMap<PhysicsBodyId3D, string>;
 }
+interface ResolvedTopology {
+  readonly entries: readonly (readonly [string, PhysicsBodyId3D])[];
+  readonly nativeNames: ReadonlyMap<PhysicsBodyId3D, string>;
+}
 const bodyTopologies = new WeakMap<OpenYardPhysicsWorld, BodyTopology>();
+const resolvedTopologies = new WeakMap<YardPhysicsWorldState['bodyIds'], ResolvedTopology>();
+
+function resolvedTopology(bodyIds: YardPhysicsWorldState['bodyIds']): ResolvedTopology {
+  const cached = resolvedTopologies.get(bodyIds);
+  if (cached) return cached;
+  const entries: (readonly [string, PhysicsBodyId3D])[] = [];
+  const nativeNames = new Map<PhysicsBodyId3D, string>();
+  for (const [name, rawId] of bodyIds) {
+    const id = BigInt(rawId) as PhysicsBodyId3D;
+    entries.push([name, id]);
+    nativeNames.set(id, name);
+  }
+  const resolved: ResolvedTopology = { entries, nativeNames };
+  resolvedTopologies.set(bodyIds, resolved);
+  return resolved;
+}
 
 function bodyTopology(open: OpenYardPhysicsWorld): BodyTopology {
   const cached = bodyTopologies.get(open);
   if (cached) return cached;
   const names = [...open.bodyIds.keys()].sort();
-  const topology = {
-    ids: names.map((name) => [name, open.bodyIds.get(name)!.toString()] as const),
-    nativeNames: new Map([...open.bodyIds].map(([name, id]) => [id, name])),
-  };
+  const ids = names.map((name) => [name, open.bodyIds.get(name)!.toString()] as const);
+  const entries = names.map((name) => [name, open.bodyIds.get(name)!] as const);
+  const nativeNames = new Map(entries.map(([name, id]) => [id, name]));
+  resolvedTopologies.set(ids, { entries, nativeNames });
+  const topology = { ids, nativeNames };
   bodyTopologies.set(open, topology);
   return topology;
 }
@@ -431,7 +452,34 @@ export function createWorld(bodies: readonly YardPhysicsBodyInput3D[]) {
   let built = false;
   try {
     // The lift car is the one surface outside the yard materials: high friction and no bounce, so crates ride it.
-    addPhysicsBodies(open, [...shellBodies(), ...bodies, { id: ELEVATOR.id, body: { kind: 'kinematic', position: vec3(meters, ELEVATOR.x, ELEVATOR.floors[0] - ELEVATOR.size[1] / 2, ELEVATOR.z), shape: { type: 'compound', children: [{ shape: { type: 'box', halfX: meters(ELEVATOR.size[0] / 2), halfY: meters(ELEVATOR.size[1] / 2), halfZ: meters(ELEVATOR.size[2] / 2) }, offset: vec3(meters, 0, 0, 0) }, { shape: { type: 'box', halfX: meters(STORAGE_ELEVATOR_CAR_FIXTURE.size[0] / 2), halfY: meters(STORAGE_ELEVATOR_CAR_FIXTURE.size[1] / 2), halfZ: meters(STORAGE_ELEVATOR_CAR_FIXTURE.size[2] / 2) }, offset: vec3(meters, STORAGE_ELEVATOR_CAR_FIXTURE.center) }] }, material: LIFT_DECK_MATERIAL, filter: WORLD_FILTER } }]);
+    const elevatorBody: YardPhysicsBodyInput3D = {
+      id: ELEVATOR.id,
+      body: {
+        kind: 'kinematic',
+        position: vec3(meters, ELEVATOR.x, ELEVATOR.floors[0] - ELEVATOR.size[1] / 2, ELEVATOR.z),
+        shape: {
+          type: 'compound',
+          children: [
+            {
+              shape: { type: 'box', halfX: meters(ELEVATOR.size[0] / 2), halfY: meters(ELEVATOR.size[1] / 2), halfZ: meters(ELEVATOR.size[2] / 2) },
+              offset: vec3(meters, 0, 0, 0),
+            },
+            {
+              shape: {
+                type: 'box',
+                halfX: meters(STORAGE_ELEVATOR_CAR_FIXTURE.size[0] / 2),
+                halfY: meters(STORAGE_ELEVATOR_CAR_FIXTURE.size[1] / 2),
+                halfZ: meters(STORAGE_ELEVATOR_CAR_FIXTURE.size[2] / 2),
+              },
+              offset: vec3(meters, STORAGE_ELEVATOR_CAR_FIXTURE.center),
+            },
+          ],
+        },
+        material: LIFT_DECK_MATERIAL,
+        filter: WORLD_FILTER,
+      },
+    };
+    addPhysicsBodies(open, [...shellBodies(), ...bodies, elevatorBody]);
     createReturnsPair(open.world);
     // Syncplay retains conveyor surface velocity in its checkpoints.
     for (const box of SHELL_BOXES) {
@@ -457,12 +505,10 @@ export function createWorld(bodies: readonly YardPhysicsBodyInput3D[]) {
 /** After a restore: the body names must match the restored world. */
 export function setBodyNames(open: OpenYardPhysicsWorld, bodyIds: YardPhysicsWorldState['bodyIds']): void {
   if (bodyTopologies.get(open)?.ids === bodyIds) return;
+  const resolved = resolvedTopology(bodyIds);
   open.bodyIds.clear();
-  for (const [name, id] of bodyIds) open.bodyIds.set(name, BigInt(id) as PhysicsBodyId3D);
-  bodyTopologies.set(open, {
-    ids: bodyIds,
-    nativeNames: new Map([...open.bodyIds].map(([name, id]) => [id, name])),
-  });
+  for (const [name, id] of resolved.entries) open.bodyIds.set(name, id);
+  bodyTopologies.set(open, { ids: bodyIds, nativeNames: resolved.nativeNames });
 }
 
 export function physicsBodyIds(open: OpenYardPhysicsWorld): YardPhysicsWorldState['bodyIds'] {
@@ -532,10 +578,10 @@ export function readCheckpointWorld(
     fluidInteractionList = latest.fluidInteractions;
     portalStraddlerList = latest.portalStraddlers;
   }
-  const names = new Map(bodyIds.map(([name, id]) => [BigInt(id), name] as const));
-  const bodies = bodyIds.map(([name, id]) => batchBodyView(name, batchRow(BigInt(id) as PhysicsBodyId3D, count)));
+  const { entries, nativeNames } = resolvedTopology(bodyIds);
+  const bodies = entries.map(([name, id]) => batchBodyView(name, batchRow(id, count)));
   const portalStraddlers = (portalStraddlerList ?? []).flatMap((entry) => {
-    const bodyId = names.get(entry.bodyId);
+    const bodyId = nativeNames.get(entry.bodyId as PhysicsBodyId3D);
     return bodyId === undefined ? [] : [{ bodyId, pairId: entry.pairId, end: entry.end }];
   });
   return {
@@ -565,7 +611,6 @@ export function physicsBodyHandle(open: OpenYardPhysicsWorld, id: string): Physi
   return open.world.resolveBody(numericId);
 }
 
-/** Name of a body by id: a scan. Hits carry the name as bodyKey; contacts (untyped) and fluid interactions do not. */
 /** The yard name on a hit, a contact, or a fluid interaction: every body's Syncplay key is its name (addPhysicsBodies). */
 export function bodyNameOf(key: string | undefined): string {
   if (key === undefined) throw new Error('WRECK_YARD_BODY_KEY_MISSING');

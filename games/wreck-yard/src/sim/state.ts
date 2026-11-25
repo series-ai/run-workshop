@@ -102,7 +102,7 @@ export type PlayerTool = 'gravity' | 'torch' | 'hammer' | 'spray';
  * range. cut: the torch is cutting a body. scorch: the torch hits a surface it
  * cannot cut. quench: the flame met water (at the surface, or the nozzle is
  * under water) and goes out. press: the player pressed a contraption button.
- * bash: the hammer hit a movable body. paint: the spray hit a wall face.
+ * bash: the hammer hit a movable body. paint: the spray hit a static yard surface.
  */
 export type ToolResult = 'grab' | 'punt' | 'throw' | 'blocked' | 'miss' | 'cut' | 'scorch' | 'quench' | 'press' | 'bash' | 'paint';
 

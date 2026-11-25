@@ -6,7 +6,6 @@ export const DT2 = DT * DT;
 export const VOXEL_SIZE = 0.08;
 export const FLOOR_Y = -0.86;
 export const GRAVITY = 13.5;
-export const GRAVITY_PER_TICK2 = -GRAVITY * DT2;
 /**
  * Physics substeps in one tick. It is the Box3D default (Syncplay 6.0.0-rc.78), and
  * physics.ts makeWorld sets it. The damping rates and the catapult arc use it.
@@ -96,8 +95,6 @@ export const JETPACK_THRUST_Y = 19.5;
 export const JETPACK_THRUST_XZ = 7.0;
 export const JETPACK_FUEL_DRAIN = 0.6;
 export const JETPACK_FUEL_RECHARGE = 1.2;
-export const GRAVITY_GUN_RANGE = 30.0;
-export const GRAVITY_GUN_HOLD_DIST = 3.5;
 export const GRAVITY_GUN_PUNT_SPEED = 30.0;
 /** A punt only reaches dynamic bodies this close (m). */
 export const GRAVITY_GUN_PUNT_RANGE = 12;
@@ -119,23 +116,7 @@ export const VEHICLE_RAMP_PITCH = -0.14;
 export const TERRAIN_COLS = 17;
 export const TERRAIN_ROWS = 17;
 export const TERRAIN_SPACING = 3.2; // 16 * 3.2 = 51.2m arena extent
-export const TERRAIN_ORIGIN_X = -25.6;
-export const TERRAIN_ORIGIN_Z = -25.6;
 
 export function getTerrainHeightAt(_x: number, _z: number): number {
   return 0;
 }
-
-export function buildTerrainHeights(): readonly number[] {
-  const list: number[] = [];
-  for (let r = 0; r < TERRAIN_ROWS; r++) {
-    for (let c = 0; c < TERRAIN_COLS; c++) {
-      const x = TERRAIN_ORIGIN_X + c * TERRAIN_SPACING;
-      const z = TERRAIN_ORIGIN_Z + r * TERRAIN_SPACING;
-      list.push(getTerrainHeightAt(x, z));
-    }
-  }
-  return Object.freeze(list);
-}
-
-export const TERRAIN_HEIGHTS: readonly number[] = buildTerrainHeights();

@@ -18,7 +18,7 @@ const STEAM = '#e8e6e3';
  * - heat: the torch's glowing mark where it hits
  * - quench: the torch flame met water; TorchJet draws the steam
  * - impact: a short flash at the hammer hit
- * - paint: the can shows a puff and the wall shows the mark
+ * - paint: the can shows a puff and the surface shows the mark
  */
 export type FeedbackEffect =
   | { readonly kind: 'refusal'; readonly color: string; readonly flash: boolean; readonly recoil: number }
