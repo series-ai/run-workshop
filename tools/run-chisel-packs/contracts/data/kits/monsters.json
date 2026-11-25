@@ -3,69 +3,695 @@
   "layouts": [
     {
       "id": "mine_branch",
-      "title": "Lampwright’s Siding",
+      "title": "Lampwright\u2019s Siding",
       "width": 14,
       "depth": 10,
       "props": [
-        {"id": "prop_basalt_floor_tile", "position": [0, 0, -4]},
-        {"id": "prop_basalt_floor_tile", "position": [-2, 0, -2]},
-        {"id": "prop_basalt_floor_tile", "position": [0, 0, -2]},
-        {"id": "prop_basalt_floor_tile", "position": [2, 0, -2]},
-        {"id": "prop_basalt_floor_tile", "position": [-2, 0, 0]},
-        {"id": "prop_basalt_floor_tile", "position": [0, 0, 0]},
-        {"id": "prop_basalt_floor_tile", "position": [2, 0, 0]},
-        {"id": "prop_basalt_floor_tile", "position": [4, 0, 0]},
-        {"id": "prop_basalt_floor_tile", "position": [-4, 0, 2]},
-        {"id": "prop_basalt_floor_tile", "position": [-2, 0, 2]},
-        {"id": "prop_basalt_floor_tile", "position": [0, 0, 2]},
-        {"id": "prop_basalt_floor_tile", "position": [2, 0, 2]},
-        {"id": "prop_basalt_floor_tile", "position": [4, 0, 2]},
-        {"id": "prop_basalt_floor_tile", "position": [0, 0, 4]},
-        {"id": "prop_basalt_floor_tile", "position": [2, 0, 4]},
-        {"id": "prop_basalt_floor_tile", "position": [4, 0, 4]},
-        {"id": "prop_basalt_floor_tile", "position": [-4, 0, 0]},
-        {"id": "prop_basalt_floor_tile", "position": [-4, 0, -2]},
-        {"id": "prop_basalt_floor_tile", "position": [-6, 0, 0]},
-        {"id": "prop_basalt_floor_tile", "position": [-6, 0, -2]},
-        {"id": "prop_basalt_corner_bay", "position": [-6, 0.14, -2]},
-        {"id": "prop_basalt_corner_bay", "position": [-4, 0.14, -2], "rotationY": -1.570796327},
-        {"id": "prop_basalt_buttressed_bay", "position": [-4, 0.14, 0]},
-        {"id": "prop_brood_nest", "position": [-5.78, 0.14, -1.65]},
-        {"id": "prop_brood_husk", "position": [-6.24, 0.14, -0.35]},
-        {"id": "prop_mine_sill_stop", "position": [0, 0.14, -4], "rotationY": 3.141592654},
-        {"id": "prop_mine_track", "position": [0, 0.14, -2]},
-        {"id": "prop_mine_shoring", "position": [0, 0.14, -2]},
-        {"id": "prop_mine_turnout", "position": [0, 0.14, 0]},
-        {"id": "prop_mine_track", "position": [2, 0.14, 0], "rotationY": 1.570796327},
-        {"id": "prop_mine_sill_stop", "position": [4, 0.14, 0], "rotationY": 1.570796327},
-        {"id": "prop_mine_grade_crossing", "position": [0, 0.14, 2]},
-        {"id": "prop_mine_track", "position": [0, 0.14, 4]},
-        {"id": "prop_basalt_vault_bay", "position": [-2, 0.14, 2], "rotationY": 1.570796327},
-        {"id": "prop_basalt_ring_door", "position": [-3.23, 0.14, 2], "rotationY": 1.570796327},
-        {"id": "prop_basalt_corner_bay", "position": [-2, 0.14, -2]},
-        {"id": "prop_mine_lagging_wall", "position": [-2, 0.14, -0.66]},
-        {"id": "prop_quarry_crystal_seam", "position": [-1.82, 0.14, -1.96]},
-        {"id": "prop_mine_ore_chute", "position": [2, 0.14, -2]},
-        {"id": "prop_pit_lamp_bench", "position": [3.8, 0.14, 2.74]},
-        {"id": "prop_quarry_drill_rack", "position": [2.5, 0.14, 4.26]},
-        {"id": "prop_mine_winding_drum", "position": [-2, 0.14, 0.34]},
-        {"id": "prop_mine_lamp_post", "position": [1.72, 0.14, 3.15]},
-        {"id": "prop_mine_ore_skip", "position": [2, 0.3325, 0], "rotationY": 1.570796327}
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            0,
+            0,
+            -4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -2,
+            0,
+            -2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            0,
+            0,
+            -2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            2,
+            0,
+            -2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -2,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            2,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            4,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -4,
+            0,
+            2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -2,
+            0,
+            2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            0,
+            0,
+            2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            2,
+            0,
+            2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            4,
+            0,
+            2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            0,
+            0,
+            4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            2,
+            0,
+            4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            4,
+            0,
+            4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -4,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -4,
+            0,
+            -2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -6,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -6,
+            0,
+            -2
+          ]
+        },
+        {
+          "id": "prop_basalt_corner_bay",
+          "position": [
+            -6,
+            0.14,
+            -2
+          ]
+        },
+        {
+          "id": "prop_basalt_corner_bay",
+          "position": [
+            -4,
+            0.14,
+            -2
+          ],
+          "rotationY": -1.570796327
+        },
+        {
+          "id": "prop_basalt_buttressed_bay",
+          "position": [
+            -4,
+            0.14,
+            0
+          ]
+        },
+        {
+          "id": "prop_brood_nest",
+          "position": [
+            -5.78,
+            0.14,
+            -1.65
+          ]
+        },
+        {
+          "id": "prop_brood_husk",
+          "position": [
+            -6.24,
+            0.14,
+            -0.35
+          ]
+        },
+        {
+          "id": "prop_mine_sill_stop",
+          "position": [
+            0,
+            0.14,
+            -4
+          ],
+          "rotationY": 3.141592654
+        },
+        {
+          "id": "prop_mine_track",
+          "position": [
+            0,
+            0.14,
+            -2
+          ]
+        },
+        {
+          "id": "prop_mine_shoring",
+          "position": [
+            0,
+            0.14,
+            -2
+          ]
+        },
+        {
+          "id": "prop_mine_turnout",
+          "position": [
+            0,
+            0.14,
+            0
+          ]
+        },
+        {
+          "id": "prop_mine_track",
+          "position": [
+            2,
+            0.14,
+            0
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_mine_sill_stop",
+          "position": [
+            4,
+            0.14,
+            0
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_mine_grade_crossing",
+          "position": [
+            0,
+            0.14,
+            2
+          ]
+        },
+        {
+          "id": "prop_mine_track",
+          "position": [
+            0,
+            0.14,
+            4
+          ]
+        },
+        {
+          "id": "prop_basalt_vault_bay",
+          "position": [
+            -2,
+            0.14,
+            2
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_basalt_ring_door",
+          "position": [
+            -3.23,
+            0.14,
+            2
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_basalt_corner_bay",
+          "position": [
+            -2,
+            0.14,
+            -2
+          ]
+        },
+        {
+          "id": "prop_mine_lagging_wall",
+          "position": [
+            -2,
+            0.14,
+            -0.66
+          ]
+        },
+        {
+          "id": "prop_quarry_crystal_seam",
+          "position": [
+            -1.82,
+            0.14,
+            -1.96
+          ]
+        },
+        {
+          "id": "prop_mine_ore_chute",
+          "position": [
+            2,
+            0.14,
+            -2
+          ]
+        },
+        {
+          "id": "prop_pit_lamp_bench",
+          "position": [
+            3.8,
+            0.14,
+            2.74
+          ]
+        },
+        {
+          "id": "prop_quarry_drill_rack",
+          "position": [
+            2.5,
+            0.14,
+            4.26
+          ]
+        },
+        {
+          "id": "prop_mine_winding_drum",
+          "position": [
+            -2,
+            0.14,
+            0.34
+          ]
+        },
+        {
+          "id": "prop_mine_lamp_post",
+          "position": [
+            1.72,
+            0.14,
+            3.15
+          ]
+        },
+        {
+          "id": "prop_mine_ore_skip",
+          "position": [
+            2,
+            0.3325,
+            0
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_monsters_env_dress_standing_torch",
+          "position": [
+            3.58,
+            0.142,
+            -0.75
+          ],
+          "rotationY": 3.82
+        },
+        {
+          "id": "prop_monsters_env_dress_standing_torch",
+          "position": [
+            0.99,
+            0.14,
+            0.94
+          ],
+          "rotationY": 3.36
+        },
+        {
+          "id": "prop_monsters_env_dress_standing_torch",
+          "position": [
+            -0.75,
+            0.14,
+            -1.02
+          ],
+          "rotationY": 2.45
+        },
+        {
+          "id": "prop_monsters_env_dress_standing_torch",
+          "position": [
+            1.29,
+            0.142,
+            4.43
+          ],
+          "rotationY": 0.91
+        },
+        {
+          "id": "prop_monsters_env_dress_standing_torch",
+          "position": [
+            2.56,
+            0.14,
+            -1.02
+          ],
+          "rotationY": 3.82
+        },
+        {
+          "id": "prop_monsters_env_dress_barrel_cluster",
+          "position": [
+            2.54,
+            0.142,
+            3.43
+          ],
+          "rotationY": 4.51
+        },
+        {
+          "id": "prop_monsters_env_dress_barrel_cluster",
+          "position": [
+            3.78,
+            0.14,
+            4.13
+          ],
+          "rotationY": 5.27
+        },
+        {
+          "id": "prop_monsters_env_dress_standing_torch",
+          "position": [
+            0.02,
+            0.14,
+            4.42
+          ],
+          "rotationY": 2.36
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -6,
+            0,
+            -4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -6,
+            0,
+            2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -6,
+            0,
+            4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -4,
+            0,
+            -4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -4,
+            0,
+            4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -2,
+            0,
+            -4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -2,
+            0,
+            4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            2,
+            0,
+            -4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            4,
+            0,
+            -4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            4,
+            0,
+            -2
+          ]
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -5,
+            0,
+            -5.3
+          ]
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -5,
+            0,
+            5.3
+          ],
+          "rotationY": 3.141592654
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -1,
+            0,
+            -5.3
+          ]
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -1,
+            0,
+            5.3
+          ],
+          "rotationY": 3.141592654
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            3,
+            0,
+            -5.3
+          ]
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            3,
+            0,
+            5.3
+          ],
+          "rotationY": 3.141592654
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -7.3,
+            0,
+            -3.4
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            5.3,
+            0,
+            -3.4
+          ],
+          "rotationY": -1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -7.3,
+            0,
+            0
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            5.3,
+            0,
+            0
+          ],
+          "rotationY": -1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -7.3,
+            0,
+            3.4
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            5.3,
+            0,
+            3.4
+          ],
+          "rotationY": -1.570796327
+        },
+        {
+          "id": "prop_monsters_env_cavern_ceiling",
+          "position": [
+            -1,
+            2.85,
+            0
+          ],
+          "hideWithRoof": true
+        }
       ],
       "route": [
-        [-4.6, 0.14, -1.7],
-        [-4, 0.14, -1.2],
-        [-4, 0.14, 2.08],
-        [-1.01, 0.14, 2.08],
-        [-1, 0.158, 2.08],
-        [-0.62, 0.33, 2.08],
-        [0.62, 0.33, 2.08],
-        [1, 0.158, 2.08],
-        [1.03, 0.14, 2.08],
-        [4, 0.14, 2.08]
+        [
+          -4.0,
+          0.14,
+          0.1
+        ],
+        [
+          -4,
+          0.14,
+          2.08
+        ],
+        [
+          -1.01,
+          0.14,
+          2.08
+        ],
+        [
+          -1,
+          0.158,
+          2.08
+        ],
+        [
+          -0.62,
+          0.33,
+          2.08
+        ],
+        [
+          0.62,
+          0.33,
+          2.08
+        ],
+        [
+          1,
+          0.158,
+          2.08
+        ],
+        [
+          1.03,
+          0.14,
+          2.08
+        ],
+        [
+          4,
+          0.14,
+          2.08
+        ]
       ],
-      "routeEndTargets": {"main": [1.6, 1.1, -1.6]},
-      "view": [-0.60, 1.02, 1]
+      "routeEndTargets": {
+        "main": [
+          1.6,
+          1.1,
+          -1.6
+        ]
+      },
+      "view": [
+        -0.6,
+        1.02,
+        1
+      ]
     },
     {
       "id": "brood_shrine",
@@ -73,55 +699,599 @@
       "width": 6,
       "depth": 18,
       "props": [
-        {"id": "prop_basalt_floor_tile", "position": [0, 0, 6]},
-        {"id": "prop_basalt_floor_tile", "position": [-2, 0, 4]},
-        {"id": "prop_basalt_floor_tile", "position": [0, 0, 4]},
-        {"id": "prop_basalt_floor_tile", "position": [2, 0, 4]},
-        {"id": "prop_basalt_floor_tile", "position": [-2, 0, 2]},
-        {"id": "prop_basalt_floor_tile", "position": [0, 0, 2]},
-        {"id": "prop_basalt_floor_tile", "position": [2, 0, 2]},
-        {"id": "prop_basalt_floor_tile", "position": [0, 0, 0]},
-        {"id": "prop_basalt_high_landing", "position": [-2, 0, -4]},
-        {"id": "prop_basalt_high_landing", "position": [-2, 0, -6]},
-        {"id": "prop_basalt_high_landing", "position": [0, 0, -4]},
-        {"id": "prop_basalt_high_landing", "position": [0, 0, -6]},
-        {"id": "prop_basalt_high_landing", "position": [2, 0, -4]},
-        {"id": "prop_basalt_high_landing", "position": [2, 0, -6]},
-        {"id": "prop_basalt_processional_stair", "position": [0, 0, -2]},
-        {"id": "prop_basalt_ring_door", "position": [0, 0.14, 5.4]},
-        {"id": "prop_basalt_corner_bay", "position": [-2, 0.14, 2]},
-        {"id": "prop_basalt_corner_bay", "position": [2, 0.14, 2], "rotationY": -1.570796327},
-        {"id": "prop_basalt_vault_bay", "position": [0, 0.14, 0]},
-        {"id": "prop_brood_nest", "position": [-1.84, 0.14, 2.34]},
-        {"id": "prop_brood_husk", "position": [-1.63, 0.14, 3.61]},
-        {"id": "prop_brood_spore_log", "position": [2, 0.14, 2.54], "rotationY": 1.570796327},
-        {"id": "prop_mushroom_cluster", "position": [1.62, 0.14, 3.92]},
-        {"id": "prop_basalt_corner_bay", "position": [-2, 0.94, -6]},
-        {"id": "prop_basalt_corner_bay", "position": [2, 0.94, -6], "rotationY": -1.570796327},
-        {"id": "prop_basalt_high_landing", "position": [0, 0, -8]},
-        {"id": "prop_basalt_buttressed_bay", "position": [0, 0.94, -8]},
-        {"id": "prop_shaman_shrine", "position": [0, 0.94, -5.91]},
-        {"id": "prop_shrine_tusk_lamp", "position": [-1.12, 0.94, -4.49]},
-        {"id": "prop_shrine_tusk_lamp", "position": [1.12, 0.94, -4.49]},
-        {"id": "prop_shrine_ward_stone", "position": [2, 0.94, -5.75]},
-        {"id": "prop_shrine_bone_chimes", "position": [-1.89, 0.94, -5.72], "rotationY": 1.570796327}
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -2,
+            0,
+            8
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            0,
+            0,
+            8
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            2,
+            0,
+            8
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -2,
+            0,
+            6
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            2,
+            0,
+            6
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -2,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            2,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -2,
+            0,
+            -2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            2,
+            0,
+            -2
+          ]
+        },
+        {
+          "id": "prop_basalt_high_landing",
+          "position": [
+            -2,
+            0,
+            -8
+          ]
+        },
+        {
+          "id": "prop_basalt_high_landing",
+          "position": [
+            2,
+            0,
+            -8
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            0,
+            0,
+            6
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -2,
+            0,
+            4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            0,
+            0,
+            4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            2,
+            0,
+            4
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            -2,
+            0,
+            2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            0,
+            0,
+            2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            2,
+            0,
+            2
+          ]
+        },
+        {
+          "id": "prop_basalt_floor_tile",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "prop_basalt_high_landing",
+          "position": [
+            -2,
+            0,
+            -4
+          ]
+        },
+        {
+          "id": "prop_basalt_high_landing",
+          "position": [
+            -2,
+            0,
+            -6
+          ]
+        },
+        {
+          "id": "prop_basalt_high_landing",
+          "position": [
+            0,
+            0,
+            -4
+          ]
+        },
+        {
+          "id": "prop_basalt_high_landing",
+          "position": [
+            0,
+            0,
+            -6
+          ]
+        },
+        {
+          "id": "prop_basalt_high_landing",
+          "position": [
+            2,
+            0,
+            -4
+          ]
+        },
+        {
+          "id": "prop_basalt_high_landing",
+          "position": [
+            2,
+            0,
+            -6
+          ]
+        },
+        {
+          "id": "prop_basalt_processional_stair",
+          "position": [
+            0,
+            0,
+            -2
+          ]
+        },
+        {
+          "id": "prop_basalt_ring_door",
+          "position": [
+            0,
+            0.14,
+            5.4
+          ]
+        },
+        {
+          "id": "prop_basalt_corner_bay",
+          "position": [
+            -2,
+            0.14,
+            2
+          ]
+        },
+        {
+          "id": "prop_basalt_corner_bay",
+          "position": [
+            2,
+            0.14,
+            2
+          ],
+          "rotationY": -1.570796327
+        },
+        {
+          "id": "prop_basalt_vault_bay",
+          "position": [
+            0,
+            0.14,
+            0
+          ]
+        },
+        {
+          "id": "prop_brood_nest",
+          "position": [
+            -1.84,
+            0.14,
+            2.34
+          ]
+        },
+        {
+          "id": "prop_brood_husk",
+          "position": [
+            -1.63,
+            0.14,
+            3.61
+          ]
+        },
+        {
+          "id": "prop_brood_spore_log",
+          "position": [
+            2,
+            0.14,
+            2.54
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_mushroom_cluster",
+          "position": [
+            1.62,
+            0.14,
+            3.92
+          ]
+        },
+        {
+          "id": "prop_basalt_corner_bay",
+          "position": [
+            -2,
+            0.94,
+            -6
+          ]
+        },
+        {
+          "id": "prop_basalt_corner_bay",
+          "position": [
+            2,
+            0.94,
+            -6
+          ],
+          "rotationY": -1.570796327
+        },
+        {
+          "id": "prop_basalt_high_landing",
+          "position": [
+            0,
+            0,
+            -8
+          ]
+        },
+        {
+          "id": "prop_basalt_buttressed_bay",
+          "position": [
+            0,
+            0.94,
+            -8
+          ]
+        },
+        {
+          "id": "prop_shaman_shrine",
+          "position": [
+            0,
+            0.94,
+            -5.91
+          ]
+        },
+        {
+          "id": "prop_shrine_tusk_lamp",
+          "position": [
+            -1.12,
+            0.94,
+            -4.49
+          ]
+        },
+        {
+          "id": "prop_shrine_tusk_lamp",
+          "position": [
+            1.12,
+            0.94,
+            -4.49
+          ]
+        },
+        {
+          "id": "prop_shrine_ward_stone",
+          "position": [
+            2,
+            0.94,
+            -5.75
+          ]
+        },
+        {
+          "id": "prop_shrine_bone_chimes",
+          "position": [
+            -1.89,
+            0.94,
+            -5.72
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_monsters_env_rift_backdrop_crag",
+          "position": [
+            0,
+            -2.0,
+            -10.5
+          ]
+        },
+        {
+          "id": "prop_monsters_env_dress_moss_mound",
+          "position": [
+            -2.05,
+            0.14,
+            4.56
+          ],
+          "rotationY": 4.21
+        },
+        {
+          "id": "prop_monsters_env_dress_crystal_blue",
+          "position": [
+            2.7,
+            0.14,
+            3.99
+          ],
+          "rotationY": 2.45
+        },
+        {
+          "id": "prop_monsters_env_dress_crystal_blue",
+          "position": [
+            1.15,
+            0.14,
+            2.64
+          ],
+          "rotationY": 2.58
+        },
+        {
+          "id": "prop_monsters_env_dress_moss_mound",
+          "position": [
+            2.09,
+            0.94,
+            -3.88
+          ],
+          "rotationY": 2.82
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -3.3,
+            0,
+            -7.8
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            3.3,
+            0,
+            -7.8
+          ],
+          "rotationY": -1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -3.3,
+            0,
+            -3.9
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            3.3,
+            0,
+            -3.9
+          ],
+          "rotationY": -1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -3.3,
+            0,
+            0
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            3.3,
+            0,
+            0
+          ],
+          "rotationY": -1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -3.3,
+            0,
+            3.9
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            3.3,
+            0,
+            3.9
+          ],
+          "rotationY": -1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -3.3,
+            0,
+            7.8
+          ],
+          "rotationY": 1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            3.3,
+            0,
+            7.8
+          ],
+          "rotationY": -1.570796327
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            -1.6,
+            0,
+            9.3
+          ],
+          "rotationY": 3.141592654
+        },
+        {
+          "id": "prop_monsters_env_grotto_wall",
+          "position": [
+            1.6,
+            0,
+            9.3
+          ],
+          "rotationY": 3.141592654
+        },
+        {
+          "id": "prop_monsters_env_cavern_ceiling",
+          "position": [
+            0,
+            3.25,
+            -3.2
+          ],
+          "hideWithRoof": true
+        },
+        {
+          "id": "prop_monsters_env_cavern_ceiling",
+          "position": [
+            0,
+            3.25,
+            4.4
+          ],
+          "hideWithRoof": true
+        }
       ],
       "route": [
-        [0, 0.14, 6.6],
-        [0, 0.14, -0.999],
-        [0, 0.3, -1.001],
-        [0, 0.3, -1.399],
-        [0, 0.46, -1.401],
-        [0, 0.46, -1.799],
-        [0, 0.62, -1.801],
-        [0, 0.62, -2.199],
-        [0, 0.78, -2.201],
-        [0, 0.78, -2.599],
-        [0, 0.94, -2.601],
-        [0, 0.94, -2.999]
+        [
+          0,
+          0.14,
+          6.6
+        ],
+        [
+          0,
+          0.14,
+          -0.999
+        ],
+        [
+          0,
+          0.3,
+          -1.001
+        ],
+        [
+          0,
+          0.3,
+          -1.399
+        ],
+        [
+          0,
+          0.46,
+          -1.401
+        ],
+        [
+          0,
+          0.46,
+          -1.799
+        ],
+        [
+          0,
+          0.62,
+          -1.801
+        ],
+        [
+          0,
+          0.62,
+          -2.199
+        ],
+        [
+          0,
+          0.78,
+          -2.201
+        ],
+        [
+          0,
+          0.78,
+          -2.599
+        ],
+        [
+          0,
+          0.94,
+          -2.601
+        ],
+        [
+          0,
+          0.94,
+          -2.999
+        ]
       ],
-      "routeEndTargets": {"main": [0, 2.3, -6.2]},
-      "view": [0.68, 0.87, 1]
+      "routeEndTargets": {
+        "main": [
+          0,
+          2.3,
+          -6.2
+        ]
+      },
+      "view": [
+        0.68,
+        0.87,
+        1
+      ]
     }
   ]
 }

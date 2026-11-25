@@ -181,22 +181,17 @@ def stair(p, ramp):
 
 
 def bridge(p, bays, abutment=False):
+    # The deck carries flagstones, coping curbs and a balustrade (props_environment_monsters_statuary).
+    from props_environment_monsters_statuary import bridge_deck
     length = 4*bays
-    block(p,0,1.44,0,2.84,.32,length,'skin')
+    block(p,0,1.44,0,2.84,.32,length,'secondary')
     for s in (-1,1):
         x = s*1.31
         for bay in range(bays):
             z = -length/2+bay*4+2
             with p.placed(Matrix.Translation(V(x,0,z)) @ turn(1)):
                 archivolt(p,3.28,.34,.66,.25,segments=5)
-            for dz in (-1.86,1.86):
-                block(p,x,1.87,z+dz,.22,.54,.28,'secondary')
-            block(p,x,2.10,z,.16,.16,4,'metal')
-    # Expansion bands mark the crown of each span.
-    for bay in range(bays):
-        z = -length/2 + bay*4 + 2
-        for offset in (-.10,.10):
-            block(p,0,1.604,z+offset,2.46,.008,.055,'metal')
+    bridge_deck(p, length, balusters=bays == 1)
     if abutment:
         block(p,0,.64,1.60,2.84,1.28,.80,'secondary')
         for x in (-1.30,1.30):
@@ -219,14 +214,9 @@ def shoreline(p, heights):
 
 
 def rift_bed(p):
-    block(p,0,.025,0,4,.05,4,'secondary')
-    # A thin seam of hot rock crosses the tile at both side centres.
-    points = [(-2,0),(-1.32,.11),(-.78,-.36),(.18,-.17),(.82,.27),(1.49,-.12),(2,0)]
-    rings = [[V(x,y,z+offset) for y,offset in
-              ((.05,-.055),(.072,-.055),(.072,.055),(.05,.055))] for x,z in points]
-    p.loft(rings,'eye',cap_start=True,cap_end=True)
-    for i,(x,z,w,h) in enumerate(((-.74,.74,.65,.32),(.67,-.87,.79,.44),(.98,.93,.38,.28))):
-        rock(p,x,.05,z,w,h,w*.65,47+i,'skin',5)
+    # A molten channel across a chasm floor tile (props_environment_monsters_statuary).
+    from props_environment_monsters_statuary import rift_bed as molten_bed
+    molten_bed(p)
 
 
 def cave(p, form):
@@ -243,7 +233,9 @@ def cave(p, form):
         for i in range(3):
             spike(p,-.54+i*.44,0,-.74,.22,.81+i*.36,.16,.08,'metal')
     elif form == 'shelf':
-        rock(p,-.16,1.73,-.38,1.64,.60,1.14,56,'secondary')
+        # Grounded rock buttress and ledge integrated into the cave wall, never a floating slab.
+        rock(p,-.16,1.42,-.54,1.52,.62,1.02,56,'skin')
+        rock(p,-.22,0,-.54,1.18,1.62,.92,58,'secondary',6)
     elif form == 'spring':
         drum(p,0,0,.18,[(1.22,0),(1.31,.14),(1.15,.29)],'skin')
         drum(p,0,.29,.18,[(.98,0),(.96,.015)],'hair')
@@ -297,33 +289,18 @@ def sarcophagus(p):
     block(p,0,.58,0,1.10,.58,2.18,'skin',taper=(1.05,1.03))
     block(p,0,.44,0,1.16,.05,2.24,'accent')
     block(p,0,.89,0,1.22,.07,2.30,'accent')
-    # Recessed panels with ward roundels on the long sides, and a crest panel on each end.
+    # Recessed panels with carved ward plates on the long sides, and a crest panel on each end.
     for s in (-1,1):
         for z in (-.56,.56):
             block(p,s*.56,.66,z,.02,.30,.78,'primary',ao=-.10)
-            p.prism((s*.57,.66,z),(s*.61,.66,z),.10,.08,6,'accent',up=Y)
+            p.plate(V(s*.575,.66,z),V(s,0,0),Y,.18,.18,.03,'accent',shrink=.6)
         block(p,0,.66,s*1.10,.62,.30,.02,'primary',ao=-.10)
-        # Ring handles hang from the top moulding.
-        for z in (-.86,.86):
-            p.tube([V(s*.62,.80,z-.11),V(s*.64,.68,z-.07),V(s*.64,.68,z+.07),V(s*.62,.80,z+.11)],
-                   [.02,.02,.02,.02],4,'metal',up=X,cap_start=True,cap_end=True)
-    # The gabled lid overhangs the chest.
+        p.tube([V(s*.62,.80,-.11),V(s*.64,.68,-.07),V(s*.64,.68,.07),V(s*.62,.80,.11)],
+               [.02,.02,.02,.02],4,'metal',up=X,cap_start=True,cap_end=True)
+    # The gabled lid overhangs the chest and carries a knight effigy.
     section(p,[(-.66,.92),(.66,.92),(.66,1.00),(.30,1.12),(-.30,1.12),(-.66,1.00)],-1.20,1.20,'skin')
-    block(p,0,1.13,0,.60,.03,2.30,'metal')
-    # A knight effigy lies on the lid with a sword on its chest.
-    p.tube([V(0,1.12,.94),V(0,1.18,.46),V(0,1.22,-.16),V(0,1.20,-.54)],
-           [(.18,.05),(.22,.09),(.27,.12),(.25,.10)],6,'accent',up=Y,cap_start=True,cap_end=True)
-    block(p,0,1.15,-.86,.46,.06,.32,'skin')
-    p.lathe([(.07,0),(.13,.05),(.12,.18),(.04,.24)],6,'accent',center=(0,1.10,-.80),cap_start=True,cap_end=True)
-    for s in (-1,1):
-        block(p,s*.08,1.15,.98,.08,.10,.07,'accent')
-    block(p,0,1.35,.14,.07,.035,.96,'metal')
-    block(p,0,1.36,-.32,.32,.04,.06,'metal')
-    block(p,0,1.36,-.08,.20,.06,.12,'accent')
-    # Grave candles burn at the foot.
-    for x,h in ((-.36,.20),(.30,.14)):
-        drum(p,x,.14,1.30,[(.05,0),(.05,h)],'accent',5)
-        p.tube([V(x,.14+h,1.30),V(x,.19+h,1.30)],[.035,.03],4,'eye',up=Z,cap_start=True,tip_end=V(x,.26+h,1.30))
+    from props_environment_monsters_statuary import effigy
+    effigy(p, 1.12, -1.02, .98)
 
 
 def gong(p):

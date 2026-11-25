@@ -26,6 +26,9 @@ from props_environment_monsters import drum, section
 from props_environment_monsters_chasm import WALL_END, axle, ember
 from props_environment_monsters_finish import strata
 from props_monsters_quarry import block, rock, spike, strut
+from props_environment_monsters_statuary import vault_guardian as guardian
+from props_environment_monsters_statuary import gear_train
+from props_environment_monsters_statuary import vault_web as web
 
 WALL_REGIONS = ['secondary', 'secondary', 'primary', 'skin', 'hair', 'skin', 'primary', 'skin', 'skin']
 
@@ -125,8 +128,12 @@ def wall_lavafall(p):
     # A notch in the lip feeds a fall of lava into a pool at the foot.
     path = [V(0, 6.16, -.40), V(0, 6.02, .26), V(.04, 5.0, .52), V(-.04, 3.4, .86), V(.06, 1.8, 1.30),
             V(0, .40, 1.86), V(0, .06, 2.10)]
-    p.tube(path, [(.46, .10), (.50, .12), (.44, .14), (.40, .16), (.42, .16), (.50, .14), (.56, .10)],
-           6, 'eye', up=Z, cap_start=True, cap_end=True)
+    p.tube(path, [(.62, .14), (.70, .18), (.66, .22), (.62, .24), (.66, .24), (.74, .20), (.80, .14)],
+           6, 'eye', up=Z, cap_start=True, cap_end=True, band_ao=[.10, .05, .0, .0, .05, .10])
+    # Dark crust edges run down both sides of the fall.
+    for s in (-1, 1):
+        p.tube([q+V(s*.60, .0, .06) for q in path[1:-1]], [(.10, .10)]*5, 4, 'secondary', up=Z, cap_start=True,
+               cap_end=True)
     drum(p, 0, 0, 2.20, [(1.30, 0), (1.22, .09)], 'eye', 9)
     # The glow pool spreads on the floor and the light washes the rock beside the fall.
     glow = [[V(math.cos(i*math.tau/9)*r, y, 2.20+math.sin(i*math.tau/9)*r*.88) for i in range(9)]
@@ -182,9 +189,20 @@ def ceiling(p):
         mid = p.pos[a]
         p.face((a, b, c, d), 'secondary', toward=V(mid.x, 0, mid.z))
     # Hanging cones break the underside. The longest tip sets Y = 0.
+    # Each cone roots 0.12 m above the underside at its place, so it never hangs free.
+    step = size/n
+
+    def underside(x, z):
+        fi, fj = (x+size/2)/step, (z+size/2)/step
+        i, j = min(int(fi), n-1), min(int(fj), n-1)
+        u, w = fi-i, fj-j
+        a, b = p.pos[under[i][j]].y, p.pos[under[i+1][j]].y
+        c, d = p.pos[under[i][j+1]].y, p.pos[under[i+1][j+1]].y
+        return (a*(1-u)+b*u)*(1-w)+(c*(1-u)+d*u)*w
     for x, z, length, r in ((-2.4, -1.8, 1.92, .30), (1.6, -3.0, 1.20, .24), (2.8, 2.2, 1.60, .28),
                             (-3.4, 3.0, 1.00, .22), (.2, .6, 1.36, .26), (-.8, 4.2, .80, .20)):
-        hang(p, x, 1.92, z, r, length, 6)
+        root = underside(x, z)+.02
+        hang(p, x, root, z, r, length+root-1.92, 6)
 
 
 def hang(p, x, root, z, r, length, sides=5, region='secondary'):
@@ -202,14 +220,18 @@ def stalactites(p):
 
 
 def column(p):
-    # A stalactite and a stalagmite meet at a waist. The column is 6 m high.
-    p.lathe([(1.02, 0), (.86, .40), (.62, 1.50), (.40, 2.60), (.30, 3.20), (.36, 3.80), (.58, 4.80),
-             (.86, 5.60), (1.10, 6.0)], 7, 'skin', cap_start=True, cap_end=True,
-            band_regions=['secondary', 'skin', 'hair', 'skin', 'primary', 'skin', 'hair', 'secondary'])
+    # A stalagmite and a stalactite have grown into one leaning column, 6 m high. The waist sits
+    # off the axis and the section changes from foot to crown, so a row of columns does not
+    # repeat one shape. Flowstone drapes hang from the crown.
+    path = [V(0, 0, 0), V(.14, 1.30, .06), V(-.10, 2.50, -.04), V(.12, 3.40, .10), V(-.06, 4.60, .02),
+            V(.04, 6.0, -.06)]
+    radii = [(1.04, .90), (.74, .66), (.46, .52), (.50, .42), (.76, .70), (1.10, .96)]
+    p.tube(path, radii, 7, 'skin', up=Z, cap_start=True, cap_end=True, phase=.4,
+           band_regions=['secondary', 'skin', 'skin', 'hair', 'skin'], band_ao=[-.04, .02, .05, .02, -.02])
     for x, z, r, h in ((.92, .30, .22, .90), (-.80, -.50, .26, 1.24), (.20, -.96, .18, .70)):
         p.lathe([(r, 0), (r*.62, h*.5)], 5, 'secondary', center=(x, 0, z), cap_start=True, tip_end=V(x, h, z))
-    for x, z, length in ((.70, .40, .9), (-.60, -.30, 1.2)):
-        hang(p, x, 5.86, z, .20, length, 5, 'skin')
+    for x, z, length in ((.70, .40, .9), (-.60, -.30, 1.2), (.10, .82, 1.6)):
+        hang(p, x, 5.86, z, .22, length, 5, 'skin')
 
 
 def chains(p):
@@ -226,27 +248,6 @@ def chains(p):
         strut(p, (cx, y+.02, cz), (cx+.10, y-.18, cz), .028, 'metal')
         strut(p, (cx+.10, y-.18, cz), (cx-.02, y-.26, cz), .028, 'metal')
     # The last hook sets Y = 0.
-
-
-def web(p):
-    # A web stretched across a corner. It stands in the XY plane, 2.6 m wide.
-    cx, cy = 0, 1.40
-    rng = random.Random(171)
-    spokes = 9
-    rim = []
-    for i in range(spokes):
-        a = i*math.tau/spokes + .2
-        r = rng.uniform(1.10, 1.40)
-        rim.append((math.cos(a), math.sin(a), r))
-    for dx, dy, r in rim:
-        strut(p, (cx, cy, 0), (cx+dx*r, cy+dy*r, 0), .016, 'accent')
-    for ring in (.30, .58, .86):
-        for (dx0, dy0, _), (dx1, dy1, _) in zip(rim, rim[1:]+rim[:1]):
-            sag = ring*.92
-            strut(p, (cx+dx0*ring, cy+dy0*ring, 0), (cx+dx1*sag, cy+dy1*sag, 0), .012, 'accent')
-    p.lathe([(.04, 0), (.13, .08), (.12, .26), (.03, .36)], 6, 'accent', center=(.42, cy-.80, .04),
-            cap_start=True, cap_end=True)
-    strut(p, (.42, cy-.44, .04), (.40, cy-.12, 0), .008, 'accent')
 
 
 # ---- Runes, doors and floors ------------------------------------------------------
@@ -357,7 +358,11 @@ def rune_floor(p):
         x, z = math.cos(a)*1.30, math.sin(a)*1.30
         block(p, x, .163, z, .26 if i % 3 else .14, .008, .07, 'eye',
               right=V(-math.sin(a), 0, math.cos(a)), up=Y)
-    drum(p, 0, .16, 0, [(.40, 0), (.38, .006)], 'accent', 8)
+    # A sunk iron seal with a dark cross replaces a bright pad at the centre.
+    p.lathe([(.46, .155), (.44, .163)], 8, 'metal', cap_end=True)
+    p.lathe([(.30, .163), (.29, .166)], 8, 'secondary', cap_end=True)
+    for a in (.35, .35+math.pi/2):
+        block(p, 0, .167, 0, .52, .006, .06, 'metal', right=V(math.cos(a), 0, math.sin(a)), up=Y, cap_start=False)
 
 
 def rubble_floor(p):
@@ -376,46 +381,10 @@ def rubble(p):
                                      (-.36, -.56, .32, .30, 215, 'hair')):
         rock(p, x, 0, z, w, h, w*.8, seed, region, 5)
     # A broken column drum lies in the heap.
-    axle(p, -.20, .30, .80, [(.26, 0), (.26, .62)], 'accent', 8)
+    axle(p, -.20, .20, .80, [(.26, 0), (.26, .62)], 'accent', 8)
 
 
 # ---- Statuary --------------------------------------------------------------------
-
-def guardian(p):
-    # A horned warden rests both hands on a sword. The figure faces +Z and is 4.3 m high.
-    block(p, 0, .26, 0, 1.90, .52, 1.90, 'secondary', corner=.10)
-    block(p, 0, .66, 0, 1.56, .28, 1.56, 'skin', corner=.08)
-    block(p, 0, .84, .74, 1.20, .08, .06, 'accent')
-    base = .80
-    for s in (-1, 1):
-        block(p, s*.24, base+.10, .10, .26, .20, .44, 'skin')
-        p.tube([V(s*.24, base+.18, .02), V(s*.25, base+.80, 0), V(s*.23, base+1.30, -.02)],
-               [.15, .17, .19], 6, 'skin', up=Z, cap_start=True, cap_end=True)
-    # The tasset and the cloak hang from the belt.
-    p.lathe([(.48, base+1.06), (.42, base+1.42), (.38, base+1.62)], 8, 'primary', cap_start=True, cap_end=True,
-            scale_z=.74)
-    section(p, [(-.50, base+.30), (.50, base+.30), (.56, base+2.40), (-.56, base+2.40)], -.40, -.30, 'secondary')
-    # The chest widens to the shoulders.
-    p.loft([pk_rect(base+1.58, .40, .26), pk_rect(base+2.10, .52, .30), pk_rect(base+2.52, .60, .30)],
-           'skin', cap_start=True, cap_end=True, band_regions=['skin', 'accent'])
-    for s in (-1, 1):
-        p.lathe([(.30, 0), (.32, .16), (.20, .30)], 6, 'accent', center=(s*.62, base+2.36, 0), cap_start=True,
-                cap_end=True)
-        p.tube([V(s*.64, base+2.36, .02), V(s*.58, base+1.86, .26), V(s*.18, base+1.62, .44)],
-               [.14, .13, .11], 5, 'skin', up=X, cap_start=True, cap_end=True)
-    # The helm has a dark visor slot and two swept horns.
-    p.lathe([(.18, base+2.50), (.27, base+2.66), (.26, base+2.96), (.16, base+3.12)], 7, 'skin',
-            cap_start=True, cap_end=True)
-    block(p, 0, base+2.86, .23, .28, .05, .06, 'eye')
-    for s in (-1, 1):
-        p.tube([V(s*.22, base+2.94, 0), V(s*.46, base+3.14, -.04), V(s*.56, base+3.46, -.10)],
-               [.08, .06, .035], 5, 'accent', up=Z, cap_start=True, tip_end=V(s*.50, base+3.70, -.14))
-    # The sword stands point down in front of the figure.
-    block(p, 0, base+1.66, .48, .12, .14, .12, 'metal')
-    block(p, 0, base+1.50, .48, .74, .08, .12, 'metal')
-    block(p, 0, base+.66, .48, .18, 1.62, .045, 'metal', taper=(1.0, 1.0))
-    p.lathe([(.07, 0), (.06, .10)], 6, 'accent', center=(0, base+1.73, .48), cap_start=True, cap_end=True)
-
 
 def pk_rect(y, hx, hz):
     return [V(-hx, y, -hz), V(hx, y, -hz), V(hx, y, hz), V(-hx, y, hz)]
@@ -431,25 +400,6 @@ def gear(p, x, y, z, radius, teeth, depth, region='metal'):
         block(p, x+math.cos(a)*radius, y+math.sin(a)*radius, z, .16, .14, depth*.9, region,
               right=V(math.cos(a), math.sin(a), 0), up=V(-math.sin(a), math.cos(a), 0))
     axle(p, x, y, z-depth/2-.06, [(radius*.24, 0), (radius*.24, depth+.12)], 'primary', 6)
-
-
-def gear_train(p):
-    # A great wheel drives a pinion. Both turn in the XY plane on a timber frame.
-    block(p, 0, .14, 0, 3.6, .28, 1.10, 'secondary', corner=.06)
-    for x in (-1.60, 1.60):
-        for z in (-.40, .40):
-            block(p, x, 1.84, z, .20, 3.40, .20, 'primary')
-    block(p, 0, 3.58, 0, 3.6, .22, 1.0, 'primary')
-    for z in (-.40, .40):
-        strut(p, (-1.60, .40, z), (-.50, 1.70, z), .07, 'primary')
-    gear(p, -.42, 1.80, 0, 1.10, 12, .20)
-    gear(p, 1.00, 2.42, 0, .52, 8, .22)
-    for a in (0, math.pi/2):
-        block(p, -.42, 1.80, .02, 1.92, .12, .10, 'primary', right=V(math.cos(a), math.sin(a), 0),
-              up=V(-math.sin(a), math.cos(a), 0))
-    strut(p, (1.00, 2.42, -.40), (1.00, 2.42, .40), .05, 'metal')
-    strut(p, (-.42, 1.80, -.40), (-.42, 1.80, .40), .07, 'metal')
-    block(p, 1.0, 1.20, 0, .40, .50, .40, 'skin', corner=.06)
 
 
 def crane(p):
@@ -593,21 +543,14 @@ def crystals(p, form):
 
 
 def crystal_floor(p):
-    block(p, 0, .055, 0, 4, .11, 4, 'secondary')
-    rim = [(-2, -2), (.4, -2), (2, -2), (2, .6), (2, 2), (-.9, 2), (-2, 2), (-2, -.3)]
-    for i, a in enumerate(rim):
-        b = rim[(i+1) % len(rim)]
-        pts = [a, b, (.20, -.30)]
-        cx = sum(q[0] for q in pts)/3
-        cz = sum(q[1] for q in pts)/3
-        outline = [V(cx+(x-cx)*.97, 0, cz+(z-cz)*.97) for x, z in pts]
-        rings = [[V(q.x, y, q.z) for q in outline] for y in (.11, .152+.004*(i % 3))]
-        p.loft(rings, 'skin' if i % 3 else 'primary', cap_start=True, cap_end=True)
-    # Glowing veins fill two of the cracks. Shards grow at two corners.
-    for (x0, z0), (x1, z1) in (((.20, -.30), (1.93, .57)), ((.20, -.30), (-1.95, -.30))):
-        dx, dz = x1-x0, z1-z0
-        n = math.hypot(dx, dz)
-        block(p, (x0+x1)/2, .14, (z0+z1)/2, n, .03, .07, 'eye', right=V(dx/n, 0, dz/n), up=Y)
+    from props_environment_monsters_chambers import fractured_floor
+    nodes = fractured_floor(p, 617, regions=('skin', 'skin', 'primary', 'skin', 'secondary'))
+    # Glowing veins fill two joint lines. Shards grow at two corners.
+    for path in ([nodes[i][2] for i in range(1, 4)], [nodes[1][j] for j in range(0, 3)]):
+        for (x0, z0), (x1, z1) in zip(path, path[1:]):
+            dx, dz = x1-x0, z1-z0
+            n = math.hypot(dx, dz)
+            block(p, (x0+x1)/2, .13, (z0+z1)/2, n, .03, .07, 'eye', right=V(dx/n, 0, dz/n), up=Y)
     for x, z, h, t in ((1.56, -1.56, .42, -.8), (1.44, -1.70, .26, -1.2), (-1.60, 1.56, .36, 2.4)):
         crystal(p, x, z, .08, h, .06, t, .12)
 
@@ -725,7 +668,8 @@ def hoard(p, big):
                 cap_start=True, band_regions=['metal', 'metal', 'accent', 'accent'])
         gems = ((.05, .30, .10, 'eye'), (.40, .10, -.30, 'hair'))
     for x, y, z, region in gems:
-        gem(p, x, y+.06, z, .07, region)
+        # The gem sinks into the coins.
+        gem(p, x, y-.04, z, .07, region)
     for k in range(3 if big else 2):
         a = k*1.9+.4
         r = (1.55 if big else .85)+rng.uniform(0, .2)

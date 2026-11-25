@@ -38,6 +38,8 @@ from props_environment_monsters_chasm import axle, ember
 from props_environment_monsters_finish import strata
 from props_environment_monsters_vaults import arc_stations, hang
 from props_monsters_quarry import block, rock, spike, strut
+from props_environment_monsters_statuary import colossus, story_bone_pile as bone_pile
+from props_environment_monsters_statuary import cloth, hall_banner as banner
 
 DATUM = 1.6
 
@@ -367,7 +369,7 @@ def portcullis(p):
         block(p, 0, y, .41, 1.98, .08, .06, 'metal')
     # The windlass chain shows on the lintel face.
     for s in (-1, 1):
-        strut(p, (s*.72, 3.90, .20), (s*.72, 3.42, .14), .02, 'metal')
+        strut(p, (s*.72, 3.90, .37), (s*.72, 3.42, .37), .02, 'metal')
 
 
 def barricade(p):
@@ -382,7 +384,8 @@ def barricade(p):
     # Iron bands and a torn banner.
     for x in (-.68, .68):
         p.prism((x-.04, .52, 0), (x+.04, .52, 0), .15, .15, 6, 'metal', up=Y)
-    block(p, .10, .95, .05, .60, .44, .02, 'eye', right=V(1, 0, .2).normalized(), up=Y)
+    with p.placed(Matrix.Translation(V(.10, 0, .05)) @ Matrix.Rotation(-.2, 4, 'Y')):
+        cloth(p, .60, 1.17, .70, 77, 'primary', two_sided=True, folds=4, rows=3, tear=.18)
 
 
 def blade(p):
@@ -462,78 +465,6 @@ def colonnade(p):
     spike(p, 1.30, 3.08, -.82, .10, .34, 0, 0, 'eye')
 
 
-def colossus(p):
-    # A crowned ash king stands on a stepped plinth with a great hammer, head down.
-    # The figure faces +Z and the crown is 9.2 m high. Bevelled plates armour the chest, the
-    # shoulders and the hips. Thin raised strips carve filigree on the plates.
-    block(p, 0, .30, 0, 3.40, .60, 2.80, 'secondary')
-    block(p, 0, .84, 0, 2.90, .48, 2.40, 'skin', taper=(.94, .92))
-    block(p, 0, .88, 1.15, 2.30, .14, .04, 'accent')
-    base = 1.08
-    # Robed legs, the hem and the sabatons.
-    p.lathe([(1.10, base), (1.00, base+.60), (.86, base+2.60), (.80, base+3.20)], 6, 'primary', cap_start=True,
-            scale_z=.70, band_regions=['secondary', 'primary', 'primary'])
-    for s in (-1, 1):
-        block(p, s*.40, base+.12, .66, .42, .24, .56, 'metal', bevel=.04)
-    # Hip plates hang over the robe.
-    for s in (-1, 1):
-        block(p, s*.48, base+2.86, .42, .62, .80, .10, 'metal', taper=(1.25, 1.0),
-              right=V(1, 0, -s*.35).normalized(), up=V(0, 1, .25).normalized())
-    # The belt, the chest and the shoulders.
-    p.lathe([(.86, base+3.20), (.92, base+3.40), (1.04, base+4.60), (1.28, base+5.20), (.60, base+5.50)], 7, 'skin',
-            scale_z=.62, cap_end=True, band_regions=['accent', 'skin', 'skin', 'metal'])
-    # A bevelled breastplate with a filigree chevron and a ward gem.
-    block(p, 0, base+4.46, .50, 1.36, 1.24, .20, 'metal', bevel=.05, taper=(1.16, 1.0), up=V(0, 1, -.16).normalized())
-    for s in (-1, 1):
-        block(p, s*.26, base+4.42, .62, .06, .62, .04, 'accent', right=V(1, s*.62, 0).normalized(),
-              up=V(-s*.62, 1, 0).normalized())
-    block(p, 0, base+4.98, .58, 1.10, .06, .05, 'accent')
-    p.prism((0, base+4.16, .62), (0, base+4.16, .68), .12, .10, 6, 'eye', up=Y)
-    for s in (-1, 1):
-        p.lathe([(.48, 0), (.56, .24), (.34, .50)], 6, 'metal', center=(s*1.18, base+5.02, 0), cap_start=True,
-                cap_end=True, band_regions=['accent', 'metal'])
-        # Arms come down to the hammer haft.
-        p.tube([V(s*1.24, base+5.00, 0), V(s*1.16, base+4.10, .40), V(s*.34, base+3.50, .92)],
-               [.30, .27, .22], 4, 'skin', up=Z, cap_start=True, cap_end=True)
-        block(p, s*.22, base+3.46, .96, .30, .34, .30, 'metal')
-    # The bearded head bows under a spiked crown.
-    p.lathe([(.30, base+5.40), (.42, base+5.70), (.40, base+6.20), (.28, base+6.44)], 6, 'skin', cap_start=True,
-            cap_end=True)
-    p.tube([V(0, base+5.88, .30), V(0, base+5.40, .46), V(0, base+4.90, .40)], [(.30, .12), (.26, .14), (.10, .08)],
-           4, 'accent', up=Z, cap_start=True, cap_end=True)
-    block(p, 0, base+6.02, .38, .44, .06, .06, 'eye')
-    p.lathe([(.44, base+6.30), (.46, base+6.56)], 8, 'metal', cap_start=True, cap_end=True)
-    for i in range(5):
-        a = i*math.tau/5+math.pi/2
-        stake(p, math.cos(a)*.40, base+6.50, math.sin(a)*.40, .08, .46, 'metal', dx=math.cos(a)*.12, dz=math.sin(a)*.12)
-    # The hammer stands head down in front of the figure.
-    strut(p, (0, base+.30, 1.06), (0, base+3.90, .98), .08, 'primary')
-    block(p, 0, base+.40, 1.08, 1.10, .62, .62, 'metal', bevel=.06)
-    block(p, 0, base+.40, 1.08, 1.16, .10, .66, 'accent')
-
-
-def banner(p):
-    # A war banner hangs from an iron rod. It faces +Z, 1.1 m wide and 3.2 m long.
-    strut(p, (-.70, 3.30, 0), (.70, 3.30, 0), .035, 'metal')
-    for s in (-1, 1):
-        p.lathe([(.05, 0), (.07, .05), (.02, .14)], 5, 'metal', center=(s*.74, 3.26, 0), cap_start=True)
-    cloth = []
-    for y, w, dz in ((3.24, .55, 0), (2.40, .55, .04), (1.40, .52, -.02), (.40, .50, .03)):
-        cloth.append((y, w, dz))
-    rings = []
-    for y, w, dz in cloth:
-        rings.append([V(-w, y, dz-.02), V(w, y, dz-.02), V(w, y, dz+.02), V(-w, y, dz+.02)])
-    p.loft(rings, 'primary', cap_start=True, band_regions=['primary', 'primary', 'primary'])
-    # A swallowtail and an emblem.
-    for s in (-1, 1):
-        p.tube([V(s*.25, .40, .02), V(s*.25, .20, .02)], [(.25, .02), (.18, .02)], 4, 'primary', up=Z,
-               cap_start=True, tip_end=V(s*.30, 0, .02))
-    block(p, 0, 2.10, .05, .56, .56, .02, 'accent', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized())
-    block(p, 0, 2.10, .065, .22, .22, .02, 'eye', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized())
-    block(p, 0, 3.08, .05, 1.10, .08, .03, 'accent')
-    block(p, 0, .62, .05, 1.02, .06, .03, 'accent')
-
-
 def chandelier(p):
     # An iron wheel chandelier. Its chains meet a ring 3.0 m above the lowest point.
     with p.placed(Matrix.Translation(V(0, .70, 0))):
@@ -611,32 +542,6 @@ def weapon_rack(p):
         drum(p, 0, 0, 0, [(.34, 0), (.36, .04), (.12, .07)], 'primary', 8)
 
 
-def bone_pile(p):
-    rng = random.Random(461)
-    p.lathe([(.80, 0), (.62, .16), (.30, .30), (.06, .34)], 8, 'accent', cap_start=True, cap_end=True, scale_z=.80,
-            band_regions=['secondary', 'accent', 'accent'])
-    for i in range(9):
-        a = rng.uniform(0, math.tau)
-        r = rng.uniform(.10, .70)
-        x, z = math.cos(a)*r, math.sin(a)*r
-        y = .30-r*.32
-        b = rng.uniform(0, math.tau)
-        length = rng.uniform(.40, .70)
-        dx, dz = math.cos(b)*length/2, math.sin(b)*length/2
-        strut(p, (x-dx, y, z-dz), (x+dx, y+.05, z+dz), .035, 'accent')
-        drum(p, x+dx, y, z+dz, [(.06, -.03), (.06, .06)], 'accent', 4)
-    # Skulls with dark sockets sit on the heap.
-    for x, z, y, turn in ((0, .05, .30, 0), (.42, -.30, .14, 1.0), (-.46, .30, .12, -.6)):
-        p.lathe([(.08, 0), (.13, .05), (.14, .14), (.09, .22)], 6, 'accent', center=(x, y, z), cap_start=True,
-                cap_end=True)
-        c, s = math.cos(turn), math.sin(turn)
-        for side in (-1, 1):
-            block(p, x+s*.13+c*side*.05, y+.12, z+c*.13-s*side*.05, .05, .05, .02, 'secondary', ao=-.20,
-                  right=V(c, 0, -s), up=Y)
-    for x, z in ((.70, .40), (-.60, -.50)):
-        strut(p, (x-.18, .03, z), (x+.18, .03, z+.08), .03, 'accent')
-
-
 def debris(p):
     # Floor scatter for a 2.4 m patch: broken flags, splinters, a dropped helm and stones.
     rng = random.Random(471)
@@ -674,10 +579,6 @@ def catacomb_wall(p):
             else:
                 block(p, x, y+.10, .19, .82, .18, .12, 'primary', corner=.03)
         block(p, 0, y-.06, .19, 4.0, .10, .12, 'skin')
-    for x, y, r in ((-1.70, 1.40, .30), (1.74, 2.50, .26), (.62, 3.60, .28)):
-        p.lathe([(r*.2, 0), (r, .05), (r*.3, .12)], 5, 'hair', center=(x, y, .20), scale_z=.6,
-                cap_start=True, cap_end=True)
-        p.lathe([(r*.5, .03), (r*.5, .06)], 5, 'eye', center=(x, y, .26), scale_z=.5, cap_start=True, cap_end=True)
 
 
 def flooded_floor(p):

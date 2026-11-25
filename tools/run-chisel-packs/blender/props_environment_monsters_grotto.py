@@ -34,6 +34,7 @@ from props_environment_monsters_chasm import axle
 from props_environment_monsters_halls import stake
 from props_environment_monsters_vaults import coin, gem, hang
 from props_monsters_quarry import block, rock, spike, strut
+from props_environment_monsters_statuary import bunk, war_banner
 
 
 # ---- Cavern domes ------------------------------------------------------------------------
@@ -84,10 +85,12 @@ def dome(p, hx, hz, seed, stalactites, boulders, seep=False, crown=1.0, lean_ran
     # Stalactites hang from the underside. No tip reaches below the rim.
     for k, (sx, sz, length, r) in enumerate(stalactites):
         fx, fz = abs(sx)/hx, abs(sz)/hz
+        # The root sits inside the shell, so the cone never hangs free of the underside.
         root = 2.5-1.6*max(fx, fz)**1.4
-        hang(p, sx, root, sz, r, min(length, root-.30), 6, ('secondary', 'hair', 'skin')[k % 3])
+        hang(p, sx, root+.20, sz, r, min(length, root-.30)+.20, 6, ('secondary', 'hair', 'skin')[k % 3])
     for k, (bx, bz, size) in enumerate(boulders):
-        rock(p, bx+lean[0]*.5, 1.2+1.4*crown, bz+lean[1]*.5, size, size*.70, size*.85, seed+k+7, ('skin', 'hair')[k % 2], 6)
+        # The boulder base sinks into the crown.
+        rock(p, bx+lean[0]*.5, 1.2+1.4*crown-.30, bz+lean[1]*.5, size, size*.70+.30, size*.85, seed+k+7, ('skin', 'hair')[k % 2], 6)
     if seep:
         p.tube([V(-hx*.55, 1.70, -hz*.20), V(-hx*.10, 2.20, hz*.05), V(hx*.40, 1.90, hz*.30)],
                [.06, .08, .06], 4, 'eye', up=Y, cap_start=True, cap_end=True)
@@ -127,31 +130,201 @@ def dome_ridge(p):
          [(.2, -.6, .9)])
 
 
+# ---- Cavern vaults -----------------------------------------------------------------------
+#
+# A vault is a 12 x 12 m piece of one continuous cavern roof. Its grid runs from -6.2 to 6.2, so
+# neighbours on a 12 m grid overlap by 0.4 m. A joined side keeps one underside height (VAULT_JOIN_UNDER)
+# and one top height (VAULT_JOIN_TOP) over its full length, so the roof reads as one mass across the
+# seams. Inside, two or three broad off-centre swells lift the top and the underside. An outer side
+# drops to a broken rim: the underside comes down to the datum and a ragged lip hangs up to
+# VAULT_SKIRT below it. The lip reaches up to VAULT_LIP out from the grid edge, so it overhangs the
+# top of a closure curtain hung behind the wall line.
+#
+# Native frame: the datum (the lowest underside of the open roof) is at Y = VAULT_SKIRT and the
+# lowest lip point at Y = 0, so set the position Y to the datum height minus VAULT_SKIRT. A corner
+# piece has outer sides -X and -Z, and an edge piece has outer side -Z. The build centres each piece on
+# its bounds, so the centre moves VAULT_LIP / 2 (0.8 m) toward each outer side: add that to the
+# position.
+
+VAULT_HALF = 6.2
+VAULT_SKIRT = 1.6
+VAULT_JOIN_UNDER = 1.2
+VAULT_JOIN_TOP = 3.2
+VAULT_LIP = 1.6
+
+
+def vault(p, seed, outer):
+    rng = random.Random(seed)
+    n = 6
+    half = VAULT_HALF
+    step = 2*half/n
+    D = VAULT_SKIRT
+    open_nx, open_nz = 'nx' in outer, 'nz' in outer
+
+    def on_joined(i, j):
+        return (i == 0 and not open_nx) or i == n or (j == 0 and not open_nz) or j == n
+
+    def on_outer(i, j):
+        return (i == 0 and open_nx) or (j == 0 and open_nz)
+
+    def weight(x, z):
+        reach = [half-x, half-z]
+        if not open_nx:
+            reach.append(x+half)
+        if not open_nz:
+            reach.append(z+half)
+        return max(0.0, min(1.0, min(reach)/3.0))
+
+    # One large swell and two smaller ones, all off the centre.
+    angle = rng.uniform(0, math.tau)
+    swells = [(math.cos(angle)*rng.uniform(1.6, 3.2), math.sin(angle)*rng.uniform(1.6, 3.2),
+               rng.uniform(1.6, 2.6), rng.uniform(2.4, 3.4))]
+    swells += [(rng.uniform(-4, 4), rng.uniform(-4, 4), rng.uniform(-.5, 1.3), rng.uniform(1.6, 2.6))
+               for _ in range(2)]
+    hollows = [(swells[0][0]+rng.uniform(-1, 1), swells[0][1]+rng.uniform(-1, 1), rng.uniform(.9, 1.7),
+                rng.uniform(2.2, 3.2)),
+               (rng.uniform(-4, 4), rng.uniform(-4, 4), rng.uniform(-.8, .3), rng.uniform(1.6, 2.4))]
+
+    def field(bumps, x, z):
+        return sum(a*math.exp(-((x-bx)**2+(z-bz)**2)/s**2) for bx, bz, a, s in bumps)
+
+    pos, top, under = {}, {}, {}
+    for i in range(n+1):
+        for j in range(n+1):
+            x, z = -half+i*step, -half+j*step
+            if 0 < i < n and 0 < j < n:
+                x += rng.uniform(-.45, .45)
+                z += rng.uniform(-.45, .45)
+            if on_joined(i, j):
+                t, u = VAULT_JOIN_TOP, VAULT_JOIN_UNDER
+            elif on_outer(i, j):
+                t, u = rng.uniform(1.3, 3.0), rng.uniform(0.0, .40)
+            else:
+                w = weight(x, z)
+                t = VAULT_JOIN_TOP+w*(field(swells, x, z)+rng.uniform(-.35, .35))
+                u = VAULT_JOIN_UNDER+w*(field(hollows, x, z)+rng.uniform(-.25, .25))
+                u = max(.30, min(u, t-.85))
+            pos[i, j] = (x, z)
+            top[i, j] = D+t
+            under[i, j] = D+u
+
+    top_id = {k: p.vert(V(x, top[k], z)) for k, (x, z) in pos.items()}
+    under_id = {k: p.vert(V(x, under[k], z)) for k, (x, z) in pos.items()}
+    up, down = V(0, 1, 0), V(0, -1, 0)
+    for i in range(n):
+        for j in range(n):
+            quad = [(i, j), (i+1, j), (i+1, j+1), (i, j+1)]
+            if rng.random() < .5:
+                tris = [(quad[0], quad[1], quad[2]), (quad[0], quad[2], quad[3])]
+            else:
+                tris = [(quad[0], quad[1], quad[3]), (quad[1], quad[2], quad[3])]
+            for tri in tris:
+                height = sum(top[k] for k in tri)/3-D
+                pick = rng.random()
+                region = 'hair' if pick < .06 and height < VAULT_JOIN_TOP else 'primary' if pick < .18 else 'skin'
+                p.face([top_id[k] for k in tri], region, toward=up, ao=(height-VAULT_JOIN_TOP)*.03+rng.uniform(-.03, .03))
+                p.face([under_id[k] for k in tri], rng.choice(('secondary', 'secondary', 'hair', 'skin')),
+                       toward=down, ao=rng.uniform(-.08, .03))
+
+    # The broken rim and its hanging lip run along the outer sides.
+    path = []
+    if open_nz:
+        path += [((i, 0), (0.0, -1.0)) for i in range(n, -1, -1)]
+    if open_nx:
+        start = 1 if open_nz else 0
+        if open_nz:
+            path[-1] = ((0, 0), (-.7071, -.7071))
+        path += [((0, j), (-1.0, 0.0)) for j in range(start, n+1)]
+    rims = []
+    for k, (key, (dx, dz)) in enumerate(path):
+        x, z = pos[key]
+        end = k in (0, len(path)-1)
+        reach = VAULT_LIP if end else rng.uniform(.75, 1.0)*VAULT_LIP
+        bottom = 0.0 if end else D-VAULT_SKIRT*rng.uniform(.45, 1.0)
+        mid = D+(top[key]-D)*rng.uniform(.45, .70)
+        rims.append((
+            under_id[key],
+            p.vert(V(x+dx*reach*.85, bottom, z+dz*reach*.85)),
+            p.vert(V(x+dx*reach, mid, z+dz*reach)),
+            top_id[key],
+            (dx, dz)))
+    for a, b in zip(rims, rims[1:]):
+        dx, dz = (a[4][0]+b[4][0])/2, (a[4][1]+b[4][1])/2
+        outward = V(dx, 0, dz)
+        bands = ((0, 1, -outward, 'secondary'), (1, 2, outward, 'secondary'), (2, 3, outward+V(0, .6, 0), 'skin'))
+        for lo, hi, facing, region in bands:
+            p.face((a[lo], b[lo], b[hi]), region, toward=facing, ao=rng.uniform(-.08, .02))
+            p.face((a[lo], b[hi], a[hi]), region, toward=facing, ao=rng.uniform(-.08, .02))
+
+    # Dripstones hang from the underside. Each roots inside the shell, and no tip reaches the datum.
+    inner = [(i, j) for i in range(1, n) for j in range(1, n)]
+    rng.shuffle(inner)
+    for k, key in enumerate(inner[:7]):
+        x, z = pos[key]
+        room = under[key]-D-.15
+        if room < .5:
+            continue
+        hang(p, x, under[key]+.15, z, rng.uniform(.18, .32), min(rng.uniform(.6, 1.7), room)+.15, 5,
+             ('secondary', 'hair', 'skin')[k % 3])
+    # Two crags break the top.
+    for k, key in enumerate(inner[7:9]):
+        x, z = pos[key]
+        size = rng.uniform(.6, 1.1)
+        rock(p, x, top[key]-.35, z, size, size*.9+.35, size*.8, seed+40+k, ('skin', 'hair')[k], 6)
+
+
+def vault_corner_a(p):
+    vault(p, 1201, {'nx', 'nz'})
+
+
+def vault_corner_b(p):
+    vault(p, 1213, {'nx', 'nz'})
+
+
+def vault_edge_a(p):
+    vault(p, 1227, {'nz'})
+
+
+def vault_edge_b(p):
+    vault(p, 1231, {'nz'})
+
+
+def vault_inner(p):
+    vault(p, 1249, set())
+
+
 # ---- Closure curtains --------------------------------------------------------------------
 
 def curtain(p, seed, width, height, columns, rows, drips):
     """A hanging rock face. Rings run round the horizontal section at each height. The front faces
-    +Z and the back is flat. The bottom edge is ragged and is the lowest point."""
+    +Z. The back bulges out by up to 0.8 m between the ends, and the top edge is uneven, so the
+    back reads as rock from the roof view. The bottom edge is ragged and is the lowest point."""
     rng = random.Random(seed)
     half = width/2
     front_x = [-half+width*i/(columns-1) for i in range(columns)]
     bottoms = [rng.uniform(0, .35) for _ in front_x]
     bottoms[columns//2] = 0.0
+    crest = [0.0]+[rng.uniform(-.5, .2) for _ in front_x[1:-1]]+[0.0]
+    back_shape = [rng.uniform(.4, 1.0) for _ in front_x]
     rings = []
     for r in range(rows):
         t = r/(rows-1)
-        ring = []
+        front, back = [], []
         for i, x in enumerate(front_x):
             base = bottoms[i]*(1-t)
-            y = base+(height-base)*t+(rng.uniform(-.25, .25) if 0 < r < rows-1 else 0)
+            y = base+(height-base)*t+(rng.uniform(-.25, .25) if 0 < r < rows-1 else 0)+crest[i]*t*t
             bulge = .35*math.sin(t*math.pi)+rng.uniform(-.25, .30)
-            edge = 1 if 0 < i < columns-1 else .4
-            ring.append(V(x+rng.uniform(-.12, .12)*edge*(0 < i < columns-1), y, bulge*edge))
-        for x in (half, half*.33, -half*.33, -half):
-            ring.append(V(x, height*t+bottoms[0 if x < 0 else -1]*(1-t)*.5, -1.20))
-        rings.append(ring)
-    regions = ['secondary', 'hair', 'skin', 'skin', 'primary', 'skin', 'skin', 'skin'][:rows-1]
-    p.loft(rings, 'skin', band_regions=regions, band_ao=[-.08, -.04, .0, .02, .0, .03, .04, .05][:rows-1],
+            inner = 0 < i < columns-1
+            edge = 1 if inner else .4
+            dx = rng.uniform(-.12, .12)*edge*inner
+            front.append(V(x+dx, y, bulge*edge))
+            swell = (.55*math.sin(t*math.pi)*back_shape[i]+rng.uniform(-.10, .25))*inner
+            back.append(V(x+dx*.5, y if 0 < r < rows-1 else bottoms[i]*(1-t)*.5+(height+crest[i])*t,
+                          -1.20-swell))
+        rings.append(front+back[::-1])
+    # One rock colour with a darker foot; the shade ramp, not colour bands, carries the height.
+    regions = ['secondary']+['skin']*(rows-2)
+    p.loft(rings, 'skin', band_regions=regions, band_ao=[-.08, -.04, -.02, .0, .02, .03, .04, .05][:rows-1],
            cap_start=True, cap_end=True)
     for k, (x, length, r) in enumerate(drips):
         i = min(range(columns), key=lambda j: abs(front_x[j]-x))
@@ -183,31 +356,6 @@ def roof_ridge(p):
 
 
 # ---- Furnishings ---------------------------------------------------------------------------
-
-def bunk(p):
-    # A two-tier timber bunk 2.1 m long on Z. The berths are at 0.42 m and 1.38 m.
-    for x in (-.50, .50):
-        for z in (-1.0, 1.0):
-            block(p, x, .90, z, .10, 1.80, .10, 'primary')
-    for y in (.36, 1.32):
-        for x in (-.50, .50):
-            block(p, x, y, 0, .08, .12, 2.10, 'primary')
-        block(p, 0, y+.02, 0, .92, .05, 1.96, 'secondary')
-        # A straw mattress, a rolled pillow and a fur blanket.
-        block(p, 0, y+.10, 0, .86, .12, 1.90, 'accent', bevel=.03)
-        block(p, 0, y+.20, -.78, .62, .10, .26, 'accent', bevel=.03, ao=.06)
-        block(p, .02, y+.18, .30, .90, .06, 1.10, 'hair', ao=-.02)
-    block(p, 0, 1.78, -1.0, 1.10, .14, .10, 'primary')
-    block(p, 0, 1.78, 1.0, 1.10, .14, .10, 'primary')
-    # A ladder on the open side and a boot pair on the floor.
-    for z in (.62, .98):
-        block(p, .58, .95, z, .05, 1.70, .05, 'primary')
-    for y in (.30, .70, 1.10, 1.50):
-        block(p, .58, y, .80, .05, .04, .40, 'primary')
-    for z in (-.30, -.08):
-        block(p, .72, .10, z, .14, .20, .26, 'secondary')
-    block(p, -.20, .52, -1.04, .40, .30, .03, 'metal')
-
 
 def cot(p):
     # A single fur-draped cot with a footlocker, 2.0 m long on Z.
@@ -399,26 +547,6 @@ def fallen_warrior(p):
     block(p, 0, .01, .70, .70, .02, .70, 'primary', right=V(1, 0, -.15).normalized(), up=Y)
 
 
-def war_banner(p):
-    # A standing war banner on a cross-staff and a stone foot. The cloth faces +Z.
-    drum(p, 0, 0, 0, [(.34, 0), (.30, .16), (.16, .22)], 'secondary', 6)
-    strut(p, (0, .20, 0), (0, 3.10, 0), .045, 'primary')
-    p.tube([V(0, 3.10, 0), V(0, 3.20, 0)], [.06, .04], 5, 'metal', up=Z, cap_start=True, tip_end=V(0, 3.44, 0))
-    strut(p, (-.62, 2.90, .04), (.62, 2.90, .04), .03, 'primary')
-    rings = []
-    for y, w, dz in ((2.88, .58, 0), (2.10, .56, .05), (1.30, .52, -.03)):
-        rings.append([V(-w, y, dz+.04), V(w, y, dz+.04), V(w, y, dz+.08), V(-w, y, dz+.08)])
-    p.loft(rings, 'primary', cap_start=True, band_regions=['primary', 'primary'])
-    for s in (-1, 1):
-        p.tube([V(s*.26, 1.30, .03), V(s*.26, 1.10, .03)], [(.26, .02), (.18, .02)], 4, 'primary', up=Z,
-               cap_start=True, tip_end=V(s*.32, .86, .03))
-    block(p, 0, 2.20, .13, .44, .44, .02, 'accent', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized())
-    block(p, 0, 2.20, .145, .16, .16, .02, 'metal', right=V(1, 1, 0).normalized(), up=V(-1, 1, 0).normalized())
-    block(p, 0, 2.74, .12, 1.14, .06, .03, 'accent')
-    for s in (-1, 1):
-        strut(p, (s*.60, 2.90, .04), (s*.62, 2.40, .06), .01, 'accent')
-
-
 # ---- Grotto set --------------------------------------------------------------------------
 
 GROTTO_H = 4.2
@@ -426,13 +554,17 @@ GROTTO_H = 4.2
 
 def rock_face(p, seed, length, height, depth, columns, rows, curve=None, regions=None):
     """A closed rock wall. Rings run round the horizontal section at each height. The front faces
-    +Z along X from -length/2 to length/2. `curve(t)` returns (x, z, nx, nz) to bend the wall."""
+    +Z along X from -length/2 to length/2. `curve(t)` returns (x, z, nx, nz) to bend the wall.
+
+    Returns `surface(u, y)`: the front point (x, y, z) and the outward normal (nx, nz) at the wall
+    parameter u (0 to 1 along the wall) and height y. Seat attachments on this point."""
     rng = random.Random(seed)
     rings = []
+    fronts = []
     for r in range(rows):
         t = r/(rows-1)
         y = height*t+(rng.uniform(-.18, .18) if 0 < r < rows-1 else 0)
-        front, back = [], []
+        front, back, params = [], [], []
         for i in range(columns):
             u = i/(columns-1)
             if 0 < i < columns-1:
@@ -445,29 +577,73 @@ def rock_face(p, seed, length, height, depth, columns, rows, curve=None, regions
             # The top leans back so the crest reads as a rock lip.
             out -= .35*t*t
             front.append(V(x+nx*out, y, z+nz*out))
+            params.append(u)
             back.append(V(x-nx*depth, y if r < rows-1 else y-.10, z-nz*depth))
         rings.append(front+back[::-1])
+        fronts.append((y, params, front))
     regions = regions or ['secondary', 'primary', 'skin', 'primary', 'skin', 'skin'][:rows-1]
     p.loft(rings, 'skin', band_regions=regions, band_ao=[-.06, .0, -.02, .02, .03, .05][:rows-1],
            cap_start=True, cap_end=True)
 
+    def along(row, u):
+        _, params, front = row
+        for i in range(len(params)-1):
+            if params[i] <= u <= params[i+1] or i == len(params)-2:
+                k = (u-params[i])/max(params[i+1]-params[i], 1e-6)
+                k = min(max(k, 0.0), 1.0)
+                return front[i].lerp(front[i+1], k)
+
+    def surface(u, y):
+        for r in range(len(fronts)-1):
+            if fronts[r][0] <= y <= fronts[r+1][0] or r == len(fronts)-2:
+                k = (y-fronts[r][0])/max(fronts[r+1][0]-fronts[r][0], 1e-6)
+                k = min(max(k, 0.0), 1.0)
+                point = along(fronts[r], u).lerp(along(fronts[r+1], u), k)
+                if curve:
+                    _, _, nx, nz = curve(u)
+                else:
+                    nx, nz = 0.0, 1.0
+                return V(point.x, y, point.z), (nx, nz)
+    return surface
+
 
 def shelf_fungus(p, x, y, z, r, nx=0.0, nz=1.0):
-    p.lathe([(r*.2, 0), (r, .05), (r*.3, .12)], 5, 'hair', center=(x+nx*r*.4, y, z+nz*r*.4), scale_z=.6,
+    """A half-moon bracket fungus whose centre sits inside the host rock, so the shelf emerges
+    directly from the stone with zero air gap from any viewing angle."""
+    cx, cz = x-nx*(r*.35), z-nz*(r*.35)
+    # Thick flared woody bracket base anchored deep inside the rock face.
+    p.tube([V(cx+nx*r*.15, y-.02, cz+nz*r*.15), V(x-nx*.60, y-.14, z-nz*.60)], [r*.62, r*.48], 5, 'primary', up=Y,
+           cap_start=True, cap_end=False)
+    p.lathe([(r*.40, -.04), (r*.95, .04), (r*.45, .14)], 6, 'hair', center=(cx, y, cz), scale_z=.65,
             cap_start=True, cap_end=True)
-    p.lathe([(r*.45, .02), (r*.45, .05)], 5, 'eye', center=(x+nx*r*.5, y-.02, z+nz*r*.5), scale_z=.5,
+    # Subtle glowing gill lip nested tightly inside the shelf underside.
+    p.lathe([(r*.55, -.005), (r*.45, .025)], 6, 'eye', center=(cx+nx*r*.08, y, cz+nz*r*.08), scale_z=.55,
             cap_start=True, cap_end=True)
+
+
+def seat_fungus(p, surface, u, y, r):
+    point, (nx, nz) = surface(u, y)
+    shelf_fungus(p, point.x, y, point.z, r, nx, nz)
+
+
+def seat_boulder(p, surface, u, y, size, seed, region, sides=6):
+    # A rock outcrop embedded deeply into the cliff face so no underside gap shows.
+    point, (nx, nz) = surface(u, y+size*.45)
+    d = size*1.05
+    rock(p, point.x-nx*d*.62, y, point.z-nz*d*.62, size, size*.95, d, seed, region, sides)
 
 
 def grotto_wall(p):
-    rock_face(p, 801, 4.3, GROTTO_H, .90, 7, 6)
-    for x, y, r in ((-1.2, 1.50, .40), (1.0, 2.60, .46), (.1, .90, .32)):
-        shelf_fungus(p, x, y, .30, r)
-    for x, size, seed in ((-1.5, .42, 802), (1.4, .36, 803)):
-        rock(p, x, 0, .45, size, size*.8, size*.7, seed, 'secondary', 5)
-    # Two jutting boulders break the face.
-    for x, y, size, seed in ((-.6, 2.0, .62, 804), (1.3, 3.1, .52, 805)):
-        rock(p, x, y, .25, size, size*.9, size*.8, seed, 'primary', 6)
+    length = 4.3
+    surface = rock_face(p, 801, length, GROTTO_H, .90, 7, 6)
+
+    def u(x):
+        return (x+length/2)/length
+    # Seat compact bracket fungi on the lower/mid bulging strata (never hovering on the receding top).
+    for x, y, r in ((-1.15, .95, .28), (.95, 1.55, .30), (.05, .58, .24)):
+        seat_fungus(p, surface, u(x), y, r)
+    for x, size, seed in ((-1.5, .48, 802), (1.4, .42, 803), (-.35, .36, 804)):
+        rock(p, x, 0, .40, size, size*.9, size*.75, seed, 'secondary', 5)
 
 
 def grotto_cove(p):
@@ -475,10 +651,9 @@ def grotto_cove(p):
     def curve(u):
         a = math.radians(270-90*u)
         return 2+4*math.cos(a), 2+4*math.sin(a), -math.cos(a), -math.sin(a)
-    rock_face(p, 811, 0, GROTTO_H, .90, 8, 6, curve=curve)
-    for u, y, r in ((.30, 1.70, .42), (.70, 2.80, .38)):
-        x, z, nx, nz = curve(u)
-        shelf_fungus(p, x+nx*.10, y, z+nz*.10, r, nx, nz)
+    surface = rock_face(p, 811, 0, GROTTO_H, .90, 8, 6, curve=curve)
+    for u, y, r in ((.30, 1.05, .28), (.70, 1.55, .26)):
+        seat_fungus(p, surface, u, y, r)
 
 
 def grotto_arch(p):
@@ -497,8 +672,9 @@ def grotto_arch(p):
     block(p, 0, 3.95, 0, 3.0, .50, 1.20, 'skin', taper=(.85, .9))
     for x, length in ((-.5, .55), (.4, .80), (.05, .40)):
         hang(p, x, 3.30, .10, .10, length, 5, 'secondary')
-    shelf_fungus(p, -1.70, 2.40, .62, .22)
-    shelf_fungus(p, 1.66, 1.30, .62, .26)
+    # The pier faces are at Z = 0.60.
+    shelf_fungus(p, -1.70, 2.40, .60, .22)
+    shelf_fungus(p, 1.66, 1.30, .60, .26)
 
 
 def grotto_alcove(p):
@@ -510,13 +686,16 @@ def grotto_alcove(p):
     section(p, [(-.80, 2.0), (-.40, 2.30), (-.80, 2.30)], -.90, -.05, 'skin')
     section(p, [(.80, 2.0), (.80, 2.30), (.40, 2.30)], -.90, -.05, 'skin')
     block(p, 0, 0.05, -.45, 1.60, .10, .90, 'secondary')
-    block(p, 0, 2.15, -.85, 1.60, 2.10, .10, 'secondary', ao=-.10)
+    # The back panel runs down to the floor, so no gap opens behind the bench.
+    block(p, 0, 1.65, -.85, 1.60, 3.10, .10, 'secondary', ao=-.10)
     block(p, 0, .26, -.62, 1.40, .32, .46, 'primary')
     # The bones on the bench.
     drum(p, -.20, .42, -.66, [(.08, 0), (.12, .08), (.10, .18), (.04, .22)], 'accent', 6)
     strut(p, (-.20, .62, -.66), (-.22, .98, -.74), .05, 'accent')
     for k in range(3):
-        strut(p, (-.36, .70+k*.10, -.66), (-.06, .70+k*.10, -.66), .015, 'accent')
+        # The ribs cross the spine.
+        z = -.68-.02*k
+        strut(p, (-.36, .70+k*.10, z), (-.06, .70+k*.10, z), .015, 'accent')
     p.lathe([(.07, 0), (.10, .06), (.09, .14), (.04, .18)], 6, 'accent', center=(-.22, .98, -.72),
             cap_start=True, cap_end=True)
     strut(p, (-.30, .46, -.50), (-.25, .10, -.20), .025, 'accent')
@@ -525,7 +704,8 @@ def grotto_alcove(p):
     for x, h in ((.38, .40), (.52, .26), (.28, .22)):
         p.lathe([(.03, 0), (.03, h*.8)], 4, 'accent', center=(x, .42, -.60), cap_start=True)
         p.lathe([(.04, h*.8), (.10, h*.82)], 6, 'eye', center=(x, .42, -.60), tip_end=V(x, .42+h, -.60))
-    shelf_fungus(p, -1.40, 1.80, .30, .24)
+    # Grounded bracket fungus at the lower side rock, not floating on the flat pier.
+    shelf_fungus(p, -1.42, .74, .10, .24)
 
 
 def grotto_floor(p, kind):
@@ -605,7 +785,8 @@ def grotto_mushroom(p):
             cap_start=True, tip_end=V(.10, 3.92, 0), band_regions=['hair', 'primary', 'hair'])
     p.lathe([(1.50, 2.96), (1.10, 2.86)], 9, 'eye', center=(.10, 0, 0), cap_end=True)
     for y, a, r in ((1.0, .4, .26), (1.8, 2.6, .22), (1.4, 4.4, .20)):
-        shelf_fungus(p, math.cos(a)*.24, y, math.sin(a)*.24, r, math.cos(a), math.sin(a))
+        # The stem radius is about 0.27 m at these heights.
+        shelf_fungus(p, math.cos(a)*.27, y, math.sin(a)*.27, r, math.cos(a), math.sin(a))
     for x, z, size, seed in ((.5, .3, .34, 871), (-.4, -.4, .30, 872)):
         rock(p, x, 0, z, size, size*.6, size*.8, seed, 'secondary', 5)
 
@@ -627,6 +808,11 @@ register('cavern_dome_crown', 'Cavern Dome Seep Crown', dome_crown)
 register('cavern_dome_slump', 'Cavern Dome Slumped Crown', dome_slump)
 register('cavern_dome_spur', 'Cavern Dome Rock Spur', dome_spur)
 register('cavern_dome_ridge', 'Cavern Dome Ridge', dome_ridge)
+register('cavern_vault_corner_a', 'Cavern Vault Corner', vault_corner_a)
+register('cavern_vault_corner_b', 'Cavern Vault Slumped Corner', vault_corner_b)
+register('cavern_vault_edge_a', 'Cavern Vault Edge', vault_edge_a)
+register('cavern_vault_edge_b', 'Cavern Vault Broken Edge', vault_edge_b)
+register('cavern_vault_inner', 'Cavern Vault Swell', vault_inner)
 register('cavern_curtain_tall', 'Hanging Rock Curtain', curtain_tall)
 register('cavern_curtain_short', 'Short Rock Curtain', curtain_short)
 register('cavern_roof_ridge', 'Cavern Roof Ridge', roof_ridge)
