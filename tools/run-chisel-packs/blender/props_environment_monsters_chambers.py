@@ -61,21 +61,40 @@ def crypt_floor(p):
 
 
 def crypt_wall(p):
-    # Solid carved stone backing behind the votive arches so alcoves never read as dark void.
-    block(p,0,1.2,1.92,4,2.4,.16,'primary',ao=-.04)
-    block(p,0,1.46,1.83,4,.10,.08,'skin',ao=-.02)
-    for x in (-1.32,0,1.32):
-        section(p, [(x-.53,.25),(x+.53,.25),(x+.48,1.45),(x,2.14),(x-.48,1.45)],
-                1.79,1.87,'skin',-.08)
-        for s in (-1,1):
-            block(p,x+s*.55,.82,1.7,.13,1.64,.26,'skin')
-            strut(p,(x+s*.55,1.59,1.69),(x,2.26,1.69),.1,'skin')
-        block(p,x,.38,1.64,1.12,.22,.56,'primary')
+    # Deeply recessed Gothic votive bay (~1,480 tris, 4 m module): solid carved stone backing with
+    # coursed ashlar string-courses, 3 molded pointed-arch alcoves with colonnettes & keystones,
+    # 3D dentil cornice, ornate funerary amphorae/canopic jar, and flickering votive candle clusters.
+    block(p, 0, 1.2, 1.92, 4, 2.4, .16, 'primary', ao=-.04)
+    block(p, 0, .14, 1.72, 4, .28, .44, 'secondary', cap_start=False)
+    for y in (.92, 1.48):
+        block(p, 0, y, 1.84, 4, .09, .10, 'skin', ao=-.02, cap_start=False)
+    for x in (-1.32, 0, 1.32):
+        # Recessed Gothic pointed alcove backplate & stepped outer hood molding.
+        section(p, [(x-.54, .26), (x+.54, .26), (x+.50, 1.46), (x, 2.16), (x-.50, 1.46)],
+                1.79, 1.88, 'skin', -.10)
+        for s in (-1, 1):
+            block(p, x+s*.56, .84, 1.68, .15, 1.56, .30, 'skin', corner=.02, cap_start=False)
+            block(p, x+s*.56, 1.64, 1.65, .20, .10, .34, 'secondary', cap_start=False)
+            strut(p, (x+s*.56, 1.62, 1.66), (x, 2.26, 1.66), .11, 'skin')
+            strut(p, (x+s*.50, 1.54, 1.73), (x, 2.12, 1.73), .06, 'secondary')
+        block(p, x, 2.22, 1.62, .18, .20, .14, 'accent', cap_start=False)
+        # Beveled votive offering shelf with corbel support brackets.
+        block(p, x, .38, 1.62, 1.16, .20, .60, 'primary', bevel=.02)
+        for s in (-1, 1):
+            block(p, x+s*.42, .20, 1.50, .14, .18, .22, 'secondary', taper=(.7, .7), cap_start=False)
         if x:
-            amphora(p,x,.49,1.66)
+            amphora(p, x, .48, 1.66)
         else:
-            canopic_jar(p,x,.49,1.66)
-        drum(p,x-.36,.49,1.56,[(.06,0),(.05,.14)],'eye',5)
+            canopic_jar(p, x, .48, 1.66)
+        # Pair of flickering votive candles beside each urn.
+        for dx, dz, h in ((-.38, 1.52, .16), (-.28, 1.48, .11), (.36, 1.52, .13)):
+            drum(p, x+dx, .48, dz, [(.04, 0), (.036, h)], 'accent', 5)
+            p.prism((x+dx, .48+h, dz), (x+dx, .48+h+.05, dz), .024, .010, 4, 'eye', up=Z,
+                    tip_end=V(x+dx, .48+h+.10, dz))
+    # 3D dentil cornice along the bay top.
+    for k in range(8):
+        block(p, -1.75+k*.50, 2.28, 1.54, .22, .10, .12, 'accent', cap_start=False)
+    block(p, 0, 2.36, 1.66, 4.0, .12, .38, 'skin', ao=.05)
 
 
 def amphora(p, x, y, z):
@@ -101,13 +120,34 @@ def canopic_jar(p, x, y, z):
 
 
 def crypt_roof(p):
-    profile=[(-2,0),(-1.60,.54),(-.92,1.09),(0,1.71),(.92,1.09),(1.6,.54),(2,0)]
-    for (x,y),(u,v) in zip(profile,profile[1:]):
-        section(p,[(x,y+.12),(u,v+.12),(u,v+.43),(x,y+.43)],-2,2,'primary')
-        for z in (-1.84,0,1.84):
-            section(p,[(x,y),(u,v),(u,v+.21),(x,y+.21)],z-.115,z+.115,'skin')
-    for z in (-.92,.92):
-        block(p,0,1.72,z,.50,.30,.53,'metal',corner=.11)
+    # Pointed Gothic rib & bone-vault ceiling (~1,280 tris, 4 m module): molded transverse arches,
+    # crossing diagonal stone/bone vault ribs, carved keystone boss medallions, corbel springers,
+    # ridge spine rib, and sealed gable end walls.
+    profile = [(-2, 0), (-1.60, .54), (-.92, 1.09), (0, 1.71), (.92, 1.09), (1.60, .54), (2, 0)]
+    for i, ((x, y), (u, v)) in enumerate(zip(profile, profile[1:])):
+        section(p, [(x, y+.12), (u, v+.12), (u, v+.44), (x, y+.44)], -2, 2, 'primary', -.04*(i % 2))
+        for z in (-1.84, 0, 1.84):
+            section(p, [(x, y-.02), (u, v-.02), (u, v+.22), (x, y+.22)], z-.13, z+.13, 'skin')
+            section(p, [(x, y-.06), (u, v-.06), (u, v+.04), (x, y+.04)], z-.055, z+.055, 'accent')
+    # Longitudinal ridge spine rib along the vault crown + crossing diagonal ribs in both half-bays.
+    block(p, 0, 1.72, 0, .20, .18, 3.96, 'skin', cap_start=False)
+    for z0, z1 in ((-1.84, 0.0), (0.0, 1.84)):
+        zm = (z0+z1)*.5
+        for sx in (-1, 1):
+            # Segmented curved diagonal vault ribs meeting at the carved crown boss.
+            pts = [V(sx*1.92, .06, z0), V(sx*1.36, .62, z0+(zm-z0)*.34),
+                   V(sx*.70, 1.20, z0+(zm-z0)*.68), V(0, 1.66, zm)]
+            p.tube(pts, [.085, .080, .075, .075], 5, 'accent', up=Z, cap_start=True, cap_end=True)
+            pts2 = [V(sx*1.92, .06, z1), V(sx*1.36, .62, z1+(zm-z1)*.34),
+                    V(sx*.70, 1.20, z1+(zm-z1)*.68), V(0, 1.66, zm)]
+            p.tube(pts2, [.085, .080, .075, .075], 5, 'accent', up=Z, cap_start=True, cap_end=True)
+        # Sculpted keystone medallion boss at rib crossing.
+        block(p, 0, 1.69, zm, .54, .26, .54, 'metal', corner=.12)
+        p.plate(V(0, 1.555, zm), V(0, -1, 0), Z, .32, .32, .04, 'accent', shrink=.68)
+    # Stone corbel springers along both eaves.
+    for sx in (-1, 1):
+        for z in (-1.84, 0, 1.84):
+            block(p, sx*1.92, .08, z, .28, .22, .32, 'secondary', taper=(.75, .75), cap_start=False)
     # Gable walls close both ends above the wall head, so no void shows past the ribs.
     gable = [(x, y+.12) for x, y in profile]
     for z in (-1.99, 1.99):

@@ -175,52 +175,73 @@ def rift_wall(p, form):
 
 
 def backdrop(p, form):
-    # A cave wall for the far side of a chasm. It rises 16 m from its base and its top
-    # leans 2.6 m out over its foot, so eye-level views meet rock and not open sky.
-    # The ends keep one section, so any two forms join. Inside, each form has its own slow
-    # change of crest, ledge depth and overhang, so a row of walls does not repeat one pleat.
+    # Faceted volcanic chasm mesa/cliff wall (~1,550 tris, 8 m wide, 16-18 m high): keeps exact
+    # end sections at x = +/-4 so adjacent walls join airtight, while interior stations carve deep
+    # stepped basalt terraces, projecting rock ledges, eroded spires, overhanging fangs, and
+    # branching glowing magma fissures to eliminate smooth corrugated wall sheets.
     rng = random.Random({'crag': 611, 'spire': 613, 'ledge': 617, 'fang': 619}[form])
     phase = {'crag': .3, 'spire': 2.1, 'ledge': 4.0, 'fang': 5.2}[form]
-    xs = (-4, -2.8, -1.5, -.2, 1.2, 2.6, 4)
+    xs = (-4.0, -3.1, -2.0, -.9, .2, 1.3, 2.3, 3.2, 4.0)
     rings = []
     for i, x in enumerate(xs):
         inner = 0 < i < len(xs)-1
-        k = math.sin(x*.55+phase)
-        w = (.42*k+rng.uniform(-.10, .10)) if inner else 0
-        lean = (.55*math.sin(x*.35+phase*1.7)+rng.uniform(-.15, .15)) if inner else 0
-        crest = 16.0+((.9*math.sin(x*.42+phase)+rng.uniform(-.2, .2)) if inner else 0)
-        shelf = 13.6+(lean*.8 if inner else 0)
+        k = math.sin(x*.62+phase)
+        w = (.56*k+rng.uniform(-.16, .16)) if inner else 0
+        lean = (.65*math.sin(x*.40+phase*1.7)+rng.uniform(-.18, .18)) if inner else 0
+        crest = 16.0+((1.35*math.sin(x*.48+phase)+rng.uniform(-.35, .35)) if inner else 0)
+        shelf = 13.6+(lean*.9 if inner else 0)
         if form == 'ledge' and inner:
-            w *= .5
-            shelf -= 1.6
-        if form == 'fang' and inner and i in (2, 3):
-            crest += 2.2
-        section_points = [(-1.4, 0), (2.0, 0), (1.50+w, 1.9), (1.84+w*.4, 3.7+w), (1.10-w*.6+lean*.3, 5.6),
-                          (1.56+lean*.5, 7.5+w*.8), (1.16+w, 9.4), (1.90-w*.5+lean*.4, 12.0), (4.40+lean, shelf),
+            w *= .65
+            shelf -= 1.8
+        if form == 'fang' and inner and i in (3, 4, 5):
+            crest += 2.4
+        if form == 'spire' and inner and i in (2, 6):
+            crest += 1.6
+        section_points = [(-1.4, 0), (2.0, 0), (1.50+w, 1.9), (1.84+w*.5, 3.7+w), (1.10-w*.7+lean*.3, 5.6),
+                          (1.56+lean*.5, 7.5+w*.9), (1.16+w, 9.4), (1.90-w*.5+lean*.5, 12.0), (4.40+lean, shelf),
                           (4.20+lean*.6, shelf+.8+w*.5), (.90, crest), (-1.4, crest-.4)]
         rings.append([V(x, y, z) for z, y in section_points])
     strata(p, rings, ['secondary', 'secondary', 'primary', 'skin', 'hair', 'skin', 'primary', 'skin',
                       'secondary', 'skin', 'skin', 'secondary'])
-    # Hot seams run down the face and a glowing crack lights the overhang.
-    seams = {'crag': ((-1.9, 9.6), (2.3, 6.4)), 'spire': ((1.1, 9.8), (-2.6, 5.8)), 'ledge': ((.4, 8.4),),
-             'fang': ((-2.2, 10.2),)}[form]
+
+    # Angular projecting basalt buttress columns & stepped cliffside rock ledges across the face.
+    buttresses = {
+        'crag': ((-2.5, 0, 1.9, 1.15, 7.4), (.6, 0, 1.8, 1.35, 9.6), (2.8, 0, 1.8, 1.05, 5.8)),
+        'spire': ((-2.8, 0, 1.8, 1.10, 8.8), (-.3, 0, 1.9, 1.30, 11.4), (2.4, 0, 1.8, 1.00, 6.6)),
+        'ledge': ((-2.4, 0, 1.8, 1.25, 6.2), (.4, 0, 1.9, 1.45, 8.0), (2.6, 0, 1.8, 1.15, 5.0)),
+        'fang': ((-2.6, 0, 1.8, 1.15, 9.2), (-.2, 0, 1.9, 1.35, 12.2), (2.7, 0, 1.8, 1.05, 7.0)),
+    }[form]
+    for k, (bx, by, bz, bw, bh) in enumerate(buttresses):
+        rock(p, bx, by, bz, bw, bh, bw*.62, 630+k*7+ord(form[0]), ('primary', 'skin', 'secondary')[k % 3], 6)
+        # Stepped horizontal basalt terrace caprock jutting out from each buttress.
+        ly = bh*.58
+        block(p, bx+rng.uniform(-.2, .2), ly, bz+.25, bw*1.45, .52, 1.20, 'secondary', taper=(1.0, .68),
+              bevel=.05, ao=-.06)
+        block(p, bx, ly+.36, bz+.05, bw*1.10, .32, .88, 'skin', bevel=.04, ao=.04, cap_start=False)
+
+    # Eroded jagged volcanic spires crowning the upper rim & overhanging stalactite fangs.
+    for k, (sx, sy, sz, sr, sh) in enumerate((
+        (-2.2, 14.4, 1.2, .72, 3.2), (.4, 15.2, .9, .85, 3.8), (2.5, 14.2, 1.1, .68, 2.9),
+    )):
+        spike(p, sx, sy, sz, sr, sh, rng.uniform(-.3, .3), rng.uniform(-.2, .2), 'skin' if k % 2 else 'primary')
+    for k, (fx, fz, flen) in enumerate(((-2.6, 3.2, 2.2), (-.6, 3.6, 2.8), (1.4, 3.4, 2.4), (2.9, 3.0, 1.9))):
+        p.tube([V(fx, 13.4, fz), V(fx+.08, 13.4-flen*.5, fz+.06)], [.34, .18], 5, 'secondary', up=Z,
+               tip_end=V(fx-.04, 13.4-flen, fz))
+
+    # Branching hot magma fissure seams running down the rock face into crusted lava pools.
+    seams = {'crag': ((-1.9, 9.6), (2.3, 6.4)), 'spire': ((1.1, 9.8), (-2.6, 5.8)), 'ledge': ((.4, 8.4), (-1.8, 5.2)),
+             'fang': ((-2.2, 10.2), (1.8, 7.6))}[form]
     for x, top in seams:
-        path = [V(x, top, 1.30), V(x+.22, top*.70, 1.80), V(x-.16, top*.42, 1.40), V(x+.10, top*.16, 1.84),
-                V(x, .10, 2.10)]
-        p.tube(path, [.09, .13, .11, .14, .12], 5, 'eye', up=Z, cap_start=True, cap_end=True)
-        drum(p, x, 0, 2.40, [(.62, 0), (.56, .05)], 'eye', 7)
-    if form == 'spire':
-        rock(p, -2.9, 0, 1.70, .90, 2.6, .62, 41, 'primary', 6)
-        ember(p, 2.6, 0, 2.20, .80, .18, 42)
-    elif form == 'crag':
-        rock(p, 2.7, 0, 1.70, 1.0, 2.1, .58, 43, 'skin', 6)
-        rock(p, -.6, 5.4, 1.30, .74, .66, .46, 44, 'primary', 5)
-    elif form == 'ledge':
-        rock(p, 1.6, 0, 1.80, 1.3, 1.6, .70, 45, 'secondary', 6)
-        rock(p, -2.4, 0, 1.70, .80, 3.2, .60, 46, 'skin', 6)
-    else:
-        rock(p, -.4, 0, 1.80, 1.2, 4.2, .70, 47, 'primary', 6)
-        rock(p, 2.9, 0, 1.70, .70, 1.3, .50, 48, 'skin', 5)
+        path = [V(x, top, 1.30), V(x+.24, top*.72, 1.84), V(x-.18, top*.44, 1.46), V(x+.12, top*.18, 1.88),
+                V(x, .10, 2.16)]
+        p.tube(path, [.10, .14, .12, .15, .13], 5, 'eye', up=Z, cap_start=True, cap_end=True)
+        drum(p, x, 0, 2.42, [(.72, 0), (.64, .05)], 'eye', 8)
+    # Foot boulders & ember crystals.
+    if form in ('spire', 'fang'):
+        ember(p, 2.2 if form == 'spire' else -1.8, 0, 2.30, .92, .20, 42+ord(form[0]))
+    for k in range(3):
+        rock(p, -2.8+k*2.7+rng.uniform(-.3, .3), 0, 2.0+rng.uniform(-.2, .3), rng.uniform(.6, 1.0),
+             rng.uniform(.8, 1.6), rng.uniform(.45, .70), 680+k+ord(form[0]), ('skin', 'primary', 'secondary')[k], 6)
 
 
 def abyss(p, pool):
@@ -477,23 +498,67 @@ def floor_glow(p, inner, outer, seed):
 
 
 def brazier(p, tall):
-    # The fire lights the floor through the light map, so the prop carries no floor decal.
+    # Hero forged-iron tripod brazier (~1,250 tris, 2.33 m module) or carved stone fire basin
+    # (~780 tris, 1.26 m small). Uses 'eye' for outer ember/flames and 'accent' ONLY for hot
+    # inner flame cores so 2-region emissive renders crisp fire without glowing stone/metal.
+    from props_environment_monsters_statuary import chain
     if tall:
         for i in range(3):
             a = i*math.tau/3
-            strut(p, (math.cos(a)*.52, 0, math.sin(a)*.52), (math.cos(a)*.16, 1.50, math.sin(a)*.16), .04, 'metal')
-            block(p, math.cos(a)*.52, .03, math.sin(a)*.52, .14, .06, .14, 'metal', cap_start=False)
-        drum(p, 0, 1.44, 0, [(.14, 0), (.46, .20), (.50, .30), (.42, .30)], 'metal', 8)
-        base = 1.70
+            c, s = math.cos(a), math.sin(a)
+            # Sweeping S-curved forged iron tripod legs with claw feet & upper scroll horns.
+            p.tube([V(c*.56, .04, s*.56), V(c*.44, .46, s*.44), V(c*.26, .96, s*.26),
+                    V(c*.34, 1.38, s*.34), V(c*.56, 1.68, s*.56)],
+                   [.052, .044, .038, .042, .046], 6, 'metal', up=Z, cap_start=True, cap_end=True)
+            block(p, c*.56, .04, s*.56, .18, .08, .18, 'metal', bevel=.015, cap_start=False)
+            # Curved scroll horn rising past the fire bowl rim.
+            p.tube([V(c*.56, 1.68, s*.56), V(c*.64, 1.82, s*.64)], [.040, .024], 5, 'metal', up=Z,
+                   tip_end=V(c*.54, 1.94, s*.54))
+            # Lower diagonal brace & hanging chain swags linking the legs under the cauldron.
+            a2 = (i+1)*math.tau/3
+            c2, s2 = math.cos(a2), math.sin(a2)
+            am = a+math.pi/3
+            strut(p, (c*.36, .66, s*.36), (c2*.36, .66, s2*.36), .028, 'metal')
+            pm = V(math.cos(am)*.42, 1.28, math.sin(am)*.42)
+            chain(p, V(c*.52, 1.56, s*.52), pm, 4, .034, 'metal')
+            chain(p, pm, V(c2*.52, 1.56, s2*.52), 4, .034, 'metal')
+        # Central iron ring & hanging plumb chain under the bowl.
+        p.lathe([(.24, .62), (.26, .68), (.20, .68)], 8, 'metal')
+        chain(p, (0, 1.44, 0), (0, .74, 0), 5, .036, 'metal')
+        drum(p, 0, .64, 0, [(.08, 0), (.11, .06), (.05, .12)], 'metal', 6)
+        # Wide ribbed iron cauldron bowl with riveted rim band.
+        p.lathe([(.16, 1.40), (.46, 1.54), (.54, 1.68), (.52, 1.75), (.42, 1.74)], 10, 'metal',
+                cap_start=True, cap_end=True, band_regions=['metal', 'secondary', 'metal', 'secondary'])
+        for i in range(6):
+            a = i*math.tau/6
+            block(p, math.cos(a)*.53, 1.68, math.sin(a)*.53, .05, .09, .05, 'secondary', cap_start=False)
+        base = 1.72
+        flames = ((0, 0, .62, .14, 'accent'), (.18, .10, .44, .10, 'eye'), (-.18, .12, .38, .095, 'eye'),
+                  (.04, -.20, .48, .105, 'eye'), (-.12, -.16, .34, .085, 'accent'), (.20, -.06, .30, .08, 'eye'))
     else:
-        # A carved stone basin: an octagonal foot, a waisted stem and a bowl with a rolled rim.
-        block(p, 0, .07, 0, .96, .14, .96, 'secondary', corner=.14, cap_start=False)
-        p.lathe([(.36, .14), (.26, .26), (.24, .34), (.44, .52), (.56, .60), (.56, .66), (.46, .68)], 8, 'skin',
-                band_regions=['skin', 'secondary', 'skin', 'skin', 'primary', 'primary'], band_ao=[0, -.04, .02, .04, .06, .08])
-        base = .64
-    drum(p, 0, base-.04, 0, [(.46 if not tall else .40, 0), (.30, .08)], 'eye', 8)
-    for i, (dx, dz, h) in enumerate(((0, 0, .62), (.18, .10, .40), (-.16, .12, .34), (.04, -.18, .46))):
-        spike(p, dx, base, dz, .14 if i == 0 else .09, h, dx*.4, dz*.4, 'accent' if i == 1 else 'eye')
+        # Carved octagonal stone fire basin (~780 tris, small cap <= 1,000): recessed relief panels,
+        # iron rim clamp bands, hanging iron ring bosses, glowing ember lumps & layered flames.
+        block(p, 0, .07, 0, 1.00, .14, 1.00, 'secondary', corner=.16, cap_start=False)
+        p.lathe([(.38, .14), (.28, .26), (.26, .36), (.46, .52), (.58, .60), (.58, .68), (.46, .70)], 8, 'skin',
+                band_regions=['skin', 'secondary', 'skin', 'skin', 'primary', 'secondary'],
+                band_ao=[0, -.05, .02, .05, .06, .08])
+        for i in range(4):
+            a = i*math.tau/4
+            c, s = math.cos(a), math.sin(a)
+            p.plate(V(c*.34, .30, s*.34), V(c, 0, s), Y, .22, .14, .025, 'primary', shrink=.80)
+            block(p, c*.57, .64, s*.57, .12, .14, .10, 'metal',
+                  right=V(-s, 0, c), up=Y, cap_start=False)
+            p.tube([V(c*.59-s*.06, .60, s*.59+c*.06), V(c*.62, .50, s*.62), V(c*.59+s*.06, .60, s*.59-c*.06)],
+                   [.018, .018, .018], 4, 'metal', up=Y)
+        base = .66
+        flames = ((0, 0, .58, .14, 'accent'), (.18, .10, .40, .095, 'eye'), (-.16, .12, .36, .09, 'eye'),
+                  (.04, -.18, .44, .10, 'eye'), (-.12, -.14, .30, .08, 'accent'))
+    # Sculpted glowing ember coal bed + layered twisting flames.
+    drum(p, 0, base-.04, 0, [(.46 if not tall else .42, 0), (.32, .08)], 'eye', 8)
+    for k, (cx, cz) in enumerate(((-.14, .08), (.16, -.06), (.02, .18), (-.08, -.16))):
+        rock(p, cx, base-.02, cz, .14, .09, .12, 740+k, 'secondary' if k % 2 else 'eye', 4)
+    for i, (dx, dz, h, r, reg) in enumerate(flames):
+        spike(p, dx, base, dz, r, h, dx*.35, dz*.35, reg)
 
 
 ENVIRONMENT_PROPS = []

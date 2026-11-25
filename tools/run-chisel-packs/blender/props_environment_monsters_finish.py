@@ -77,20 +77,36 @@ def fossil(p, paired):
 
 
 def tomb_vault(p, blind):
-    # Transverse ribs bear on a continuous five-sided barrel.
-    profile = [(-2,0),(-1.72,.63),(-.95,1.29),(0,1.66),(.95,1.29),(1.72,.63),(2,0)]
+    # Deeply molded Gothic bone-rib barrel vault (~1,150 tris, 4 m module): five-sided stone barrel,
+    # transverse molded arches, crossing diagonal vault ribs, carved keystone bosses, and corbels.
+    profile = [(-2, 0), (-1.72, .63), (-.95, 1.29), (0, 1.66), (.95, 1.29), (1.72, .63), (2, 0)]
     for i in range(len(profile)-1):
-        a,b = profile[i:i+2]
-        for z, depth, offset, region in [(0,4,0,'secondary'),(-1.80,.30,-.12,'skin'),
-                                          (0,.32,-.12,'skin'),(1.80,.30,-.12,'skin')]:
+        a, b = profile[i:i+2]
+        for z, depth, offset, region in [(0, 4, 0, 'secondary'), (-1.80, .32, -.12, 'skin'),
+                                         (0, .34, -.12, 'skin'), (1.80, .32, -.12, 'skin')]:
             top = .39 if offset == 0 else .32
-            rings = [[V(x,y+offset+.12,end) for x,y in (a,b)] +
-                     [V(x,y+top,end) for x,y in (b,a)] for end in (z-depth/2,z+depth/2)]
-            p.loft(rings, region, cap_start=True, cap_end=True)
+            rings = [[V(x, y+offset+.12, end) for x, y in (a, b)] +
+                     [V(x, y+top, end) for x, y in (b, a)] for end in (z-depth/2, z+depth/2)]
+            p.loft(rings, region, cap_start=True, cap_end=True, ao=-.04*(i % 2) if offset == 0 else .04)
+    # Ridge rib + crossing diagonal bone/stone ribs + carved keystone bosses.
+    block(p, 0, 1.66, 0, .20, .18, 3.96, 'skin', cap_start=False)
+    for z0, z1 in ((-1.80, 0.0), (0.0, 1.80)):
+        zm = (z0+z1)*.5
+        for sx in (-1, 1):
+            for ze in (z0, z1):
+                pts = [V(sx*1.90, .06, ze), V(sx*1.32, .72, ze+(zm-ze)*.36),
+                       V(sx*.66, 1.28, ze+(zm-ze)*.70), V(0, 1.60, zm)]
+                p.tube(pts, [.08, .075, .07, .07], 5, 'skin', up=Z, cap_start=True, cap_end=True)
+        block(p, 0, 1.62, zm, .46, .22, .46, 'metal', corner=.10)
+    for sx in (-1, 1):
+        for z in (-1.80, 0, 1.80):
+            block(p, sx*1.90, .06, z, .24, .20, .30, 'primary', taper=(.75, .75), cap_start=False)
     if blind:
-        rings = [[V(x,h,z) for x,h in profile] for z in (1.79,2)]
+        rings = [[V(x, h, z) for x, h in profile] for z in (1.79, 2)]
         p.loft(rings, 'primary', cap_start=True, cap_end=True)
-        block(p,0,.88,1.76,.26,1.30,.14,'metal',corner=.035)
+        block(p, 0, .88, 1.75, .28, 1.32, .16, 'metal', corner=.035)
+        block(p, 0, 1.04, 1.75, .86, .18, .12, 'metal', corner=.025)
+        p.plate(V(0, 1.04, 1.685), V(0, 0, -1), V(0, 1, 0), .24, .24, .035, 'accent', shrink=.65)
 
 
 def crypt_front(p):

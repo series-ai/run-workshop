@@ -104,8 +104,15 @@ def roof(p, ports):
             panel = [(xs[j], rises[j]+shell) for j,shell in
                      ((i,0),(i+1,0),(i+1,.19),(i,.19))]
             section(p, panel, -2, 2, 'skin', -.045*(i%2))
-            rib = [(x, y+.01 if k >= 2 else max(0, y-.09)) for k,(x,y) in enumerate(panel)]
-            section(p, rib, -.12, .12, 'secondary')
+            for zrib in (-1.86, 0.0, 1.86):
+                rib = [(x, y+.01 if k >= 2 else max(0, y-.11)) for k,(x,y) in enumerate(panel)]
+                section(p, rib, zrib-.11, zrib+.11, 'secondary')
+        # Crossing diagonal stone groin ribs + carved boss at vault crown.
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                p.tube([V(sx*1.90, .06, sz*1.90), V(sx*1.12, .74, sz*1.08), V(0, 1.20, 0)],
+                       [.075, .070, .065], 5, 'secondary', up=Z, cap_start=True, cap_end=True)
+        block(p, 0, 1.24, 0, .38, .22, .38, 'metal', corner=.08)
         return
     for side in range(4):
         with p.placed(turn(side)):
@@ -118,9 +125,15 @@ def roof(p, ports):
                         points.append(V(xs[j]*scale, y*(1-blend)+1.23*blend+.19*shell, 2*scale))
                     rings.append(points)
                 p.loft(rings, 'skin', cap_start=True, cap_end=True, ao=-.045*(i%2))
-            # The underside ridge follows the hip to the crown.
-            strut(p, (1.94,.064,1.94), (.13,1.23,.13), .068, 'secondary')
-    block(p, 0, 1.32, 0, .26, .20, .26, 'metal')
+            # Molded diagonal hip rib + transverse arch rib on open ports.
+            p.tube([V(1.94, .06, 1.94), V(1.06, .70, 1.06), V(.12, 1.22, .12)],
+                   [.082, .078, .072], 5, 'secondary', up=Z, cap_start=True, cap_end=True)
+            if side in ports:
+                for i in range(6):
+                    rib = [(xs[j], rises[j]+s) for j, s in ((i, -.08), (i+1, -.08), (i+1, .16), (i, .16))]
+                    section(p, rib, 1.78, 1.98, 'secondary')
+    block(p, 0, 1.28, 0, .42, .24, .42, 'metal', corner=.09)
+    p.plate(V(0, 1.155, 0), V(0, -1, 0), Z, .24, .24, .035, 'accent', shrink=.65)
 
 
 def piled_wall(p, inside):
@@ -279,28 +292,32 @@ def tomb_gate(p):
 
 
 def sarcophagus(p):
-    # A plinth on four feet, a chest with carved mouldings and panels, iron ring handles, and a
-    # gabled lid that carries a knight effigy. The long side runs along Z.
-    block(p,0,.07,0,1.40,.14,2.56,'secondary')
-    for x in (-.52,.52):
-        for z in (-1.04,1.04):
-            block(p,x,.20,z,.26,.14,.26,'secondary',taper=.8)
-    block(p,0,.27,0,1.20,.08,2.28,'metal')
-    block(p,0,.58,0,1.10,.58,2.18,'skin',taper=(1.05,1.03))
-    block(p,0,.44,0,1.16,.05,2.24,'accent')
-    block(p,0,.89,0,1.22,.07,2.30,'accent')
-    # Recessed panels with carved ward plates on the long sides, and a crest panel on each end.
+    # Ornate Gothic tomb sarcophagus (~1,200 tris, 2.56 m module): beveled plinth, lion-paw feet,
+    # corner colonnettes, recessed Gothic arcade side panels, iron ring handles, and a gabled lid
+    # bearing a deeply sculpted knight effigy.
+    block(p,0,.07,0,1.42,.14,2.58,'secondary',bevel=.02)
+    for x in (-.54,.54):
+        for z in (-1.06,1.06):
+            block(p,x,.20,z,.28,.14,.28,'secondary',taper=.8)
+            p.lathe([(.075,.28),(.06,.58),(.08,.88)],6,'secondary',center=(x,0,z),cap_end=True)
+    block(p,0,.27,0,1.22,.08,2.30,'metal')
+    block(p,0,.58,0,1.12,.58,2.20,'skin',taper=(1.05,1.03))
+    block(p,0,.42,0,1.18,.06,2.26,'accent')
+    block(p,0,.89,0,1.24,.08,2.32,'accent',bevel=.015)
+    # Recessed Gothic panels with carved heraldic ward medallions & iron ring handles.
     for s in (-1,1):
-        for z in (-.56,.56):
-            block(p,s*.56,.66,z,.02,.30,.78,'primary',ao=-.10)
-            p.plate(V(s*.575,.66,z),V(s,0,0),Y,.18,.18,.03,'accent',shrink=.6)
-        block(p,0,.66,s*1.10,.62,.30,.02,'primary',ao=-.10)
-        p.tube([V(s*.62,.80,-.11),V(s*.64,.68,-.07),V(s*.64,.68,.07),V(s*.62,.80,.11)],
-               [.02,.02,.02,.02],4,'metal',up=X,cap_start=True,cap_end=True)
-    # The gabled lid overhangs the chest and carries a knight effigy.
-    section(p,[(-.66,.92),(.66,.92),(.66,1.00),(.30,1.12),(-.30,1.12),(-.66,1.00)],-1.20,1.20,'skin')
+        for z in (-.66, 0.0, .66):
+            p.plate(V(s*.562,.64,z),V(s,0,0),Y,.50,.34,.028,'primary',shrink=.82)
+            p.plate(V(s*.592,.64,z),V(s,0,0),Y,.18,.18,.03,'accent',shrink=.62)
+        p.plate(V(0,.64,s*1.105),V(0,0,s),Y,.66,.32,.028,'primary',shrink=.84)
+        p.plate(V(0,.64,s*1.132),V(0,0,s),Y,.22,.22,.028,'accent',shrink=.65)
+        for z in (-.33, .33):
+            p.tube([V(s*.62,.80,z-.08),V(s*.65,.68,z-.05),V(s*.65,.68,z+.05),V(s*.62,.80,z+.08)],
+                   [.02,.02,.02,.02],4,'metal',up=X,cap_start=True,cap_end=True)
+    # The gabled lid overhangs the chest and carries a sculpted knight effigy.
+    section(p,[(-.68,.92),(.68,.92),(.68,1.01),(.32,1.13),(-.32,1.13),(-.68,1.01)],-1.22,1.22,'skin')
     from props_environment_monsters_statuary import effigy
-    effigy(p, 1.12, -1.02, .98)
+    effigy(p, 1.13, -1.02, .98)
 
 
 def gong(p):
