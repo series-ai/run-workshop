@@ -4,15 +4,17 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject } fr
 import * as THREE from 'three';
 import { portalExitClipPlane3D, portalTransformMatrix3D, type PortalRenderEndName } from '@series-inc/rundot-syncplay/physics/3d';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SCORCH_MATERIAL, VOXEL_SIZE } from '../sim/constants';
+import { VOXEL_SIZE } from '../sim/constants';
 import { CRATE_BREAK } from '../sim/crateBreak';
 import { crateArtGeometry, type CrateArtCells } from './crateArtMesh';
 import { crateTone, toneOfFaces } from '../sim/crateArt';
 import { voxelStats } from '../sim/physics';
 import type { CrateArrow, CrateFace, YardBody } from '../sim/state';
 import type { YardRender } from './presentation';
+import { ART_STYLE } from './style/artStyle';
 import { getToonGradientMap } from './style/toonMaterial';
 import { CRATE_APPEARANCE } from './crateAppearance';
+import { COLD_AGE, HEAT_GLSL, heatAge, heatOfBody } from './heatLook';
 import { RETURNS_PAIR } from '../sim/returns';
 import { portalEndClipPlane } from './portalScene';
 import { createGravitySurfaceUniforms, createGravityToonMaterial, type GravitySurfaceUniforms } from './gravitySurface';
@@ -612,11 +614,83 @@ function PortalCrateCopies({ crates, renderRef, skinGeometries, frameGeometry, m
 }
 
 /**
- * A smashed crate's piece (sim/crateBreak.ts) is drawn with the crate art. A piece that the
- * torch scorched goes to the voxel renderer, which draws the heat glow.
+ * A broken or torched crate piece keeps its crate art (outside faces) and shaded plain
+ * wood inside, while scorched and burnt voxels along torch cuts glow and cool in place.
  */
 export function isCrateArtPiece(body: YardBody): boolean {
-  return body.crateOrigin !== undefined && body.crateFaces !== undefined && !body.voxels.includes(SCORCH_MATERIAL);
+  return body.crateOrigin !== undefined && body.crateFaces !== undefined;
+}
+
+interface CrateHeatUniforms {
+  readonly uHeatAge: THREE.IUniform<number>;
+  readonly uHeatAt: THREE.IUniform<THREE.Vector3>;
+  readonly uBurntColor: THREE.IUniform<THREE.Color>;
+}
+
+function createCrateHeatUniforms(): CrateHeatUniforms {
+  return {
+    uHeatAge: { value: COLD_AGE },
+    uHeatAt: { value: new THREE.Vector3() },
+    uBurntColor: { value: new THREE.Color(ART_STYLE.palette.burnt) },
+  };
+}
+
+/** Toon piece material with gravity-gun glow plus live scorch/burnt torch-cut shading. */
+function createCratePieceMaterial(
+  baseMaterial: THREE.MeshToonMaterial,
+  gravity: GravitySurfaceUniforms,
+  heat: CrateHeatUniforms,
+): THREE.MeshToonMaterial {
+  const material = createGravityToonMaterial(baseMaterial, gravity);
+  const gravityCompile = material.onBeforeCompile;
+  const gravityKey = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    gravityCompile.call(material, shader, renderer);
+    Object.assign(shader.uniforms, heat);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', /* glsl */ `
+        #include <common>
+        attribute float aHeat;
+        attribute vec3 aVoxelPos;
+        varying float vCrateHeat;
+        varying vec3 vCrateVoxelPos;
+      `)
+      .replace('#include <begin_vertex>', /* glsl */ `
+        #include <begin_vertex>
+        vCrateHeat = aHeat;
+        vCrateVoxelPos = aVoxelPos;
+      `);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', /* glsl */ `
+        #include <common>
+        uniform float uHeatAge;
+        uniform vec3 uHeatAt;
+        uniform vec3 uBurntColor;
+        varying float vCrateHeat;
+        varying vec3 vCrateVoxelPos;
+        ${HEAT_GLSL}
+      `)
+      .replace('#include <color_fragment>', /* glsl */ `
+        #include <color_fragment>
+        float crateHeatCells = 0.0;
+        float crateHeatAge = 0.0;
+        if (vCrateHeat > 1.5) {
+          diffuseColor.rgb = uBurntColor;
+        } else if (vCrateHeat > 0.5) {
+          crateHeatCells = distance(vCrateVoxelPos, uHeatAt);
+          crateHeatAge = heatAgeAt(uHeatAge, crateHeatCells);
+          diffuseColor.rgb = heatAlbedo(crateHeatAge, uBurntColor);
+        }
+      `)
+      .replace('#include <opaque_fragment>', /* glsl */ `
+        if (vCrateHeat > 0.5 && vCrateHeat < 1.5) {
+          outgoingLight += heatEmission(crateHeatAge, crateHeatCells);
+        }
+        #include <opaque_fragment>
+      `);
+  };
+  material.customProgramCacheKey = () => `${gravityKey}|crate-heat-v1`;
+  return material;
 }
 
 /** The atlas ranges for a piece: each outside face takes the art that the whole crate shows there. */
@@ -644,12 +718,13 @@ function CratePieces({ bodies, renderRef, material }: {
       transform: new THREE.Matrix4().fromArray(portalTransformMatrix3D(RETURNS_PAIR, end)),
     }] as const;
   })), []);
-  // A hidden piece with the piece material, so ShaderWarmup compiles its shader before the first smash.
+  // A hidden piece with the piece material, so ShaderWarmup compiles its shader before the first smash or cut.
   const warmup = useMemo(() => {
     const gravity = createGravitySurfaceUniforms();
+    const heat = createCrateHeatUniforms();
     const geometry = crateArtGeometry({ x: 1, y: 1, z: 1 }, new Uint8Array([2]), [0, 0, 0], VOXEL_SIZE,
       { outside: () => cellUv('plain-light'), inside: cellUv('plain-light'), v: CELL_V_RANGE });
-    return { geometry, material: createGravityToonMaterial(material, gravity) };
+    return { geometry, material: createCratePieceMaterial(material, gravity, heat) };
   }, [material]);
   useEffect(() => () => { warmup.geometry.dispose(); warmup.material.dispose(); }, [warmup]);
   return (
@@ -669,20 +744,21 @@ function CratePiece({ body, renderRef, baseMaterial, portalPieces }: {
   const reducedMotion = useReducedMotionRef();
   const geometry = useMemo(
     () => crateArtGeometry(body.dims, body.voxels, body.crateOrigin!, VOXEL_SIZE, pieceCells(body)),
-    [body],
+    [body.dims.x, body.dims.y, body.dims.z, body.voxels, body.crateOrigin, body.crateFaces],
   );
   const gravity = useMemo(createGravitySurfaceUniforms, []);
+  const heatUniforms = useMemo(createCrateHeatUniforms, []);
   // The second material draws the copy past a portal, with its own clip plane.
   const [material, copyMaterial] = useMemo(() => {
     const tint = crateTint(body);
     const make = () => {
-      const made = createGravityToonMaterial(baseMaterial, gravity);
+      const made = createCratePieceMaterial(baseMaterial, gravity, heatUniforms);
       made.color.multiply(tint);
       made.clipShadows = true;
       return made;
     };
     return [make(), make()] as const;
-  }, [baseMaterial, gravity, body]);
+  }, [baseMaterial, gravity, heatUniforms, body.id]);
   const planes = useMemo(() => ({ entry: new THREE.Plane(), exit: new THREE.Plane() }), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => { material.dispose(); copyMaterial.dispose(); }, [material, copyMaterial]);
@@ -700,6 +776,9 @@ function CratePiece({ body, renderRef, baseMaterial, portalPieces }: {
     group.current.updateMatrix();
     gravity.uGravityHeld.value = render.players.some((player) => player.grabbing === body.id) ? 1 : 0;
     gravity.uGravityTime.value = reducedMotion.current ? 0 : clock.elapsedTime;
+    const heat = heatOfBody(render.bodies, body.id);
+    heatUniforms.uHeatAge.value = heatAge(render.frame, heat);
+    if (heat) heatUniforms.uHeatAt.value.set(heat.at[0], heat.at[1], heat.at[2]);
     const straddler = render.portalStraddlers?.find((entry) => entry.bodyId === body.id && entry.pairId === RETURNS_PAIR.id);
     const portal = straddler ? portalPieces.get(straddler.end) : undefined;
     if (portal) {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { BURNT_MATERIAL, SCORCH_MATERIAL } from '../sim/constants';
 import { createCrateSpawns } from '../sim/storage';
 import type { CrateFaces, YardBody } from '../sim/state';
-import { cellUv, crateSkin, skinnedBox } from './ShippingCrates';
+import { cellUv, crateSkin, isCrateArtPiece, skinnedBox } from './ShippingCrates';
 
 function returnsCrate(): YardBody {
   const [spawn] = createCrateSpawns('returns');
@@ -56,5 +57,22 @@ describe('skinnedBox', () => {
       expect(uv.getY(index)).toBeGreaterThanOrEqual(inset);
       expect(uv.getY(index)).toBeLessThanOrEqual(1 - inset);
     }
+  });
+});
+
+describe('isCrateArtPiece', () => {
+  it('keeps scorched and burnt crate pieces on the crate art renderer instead of falling back to untextured voxels', () => {
+    const whole = returnsCrate();
+    if (!whole.storageBay) throw new Error('TEST_RETURNS_CRATE_HAS_NO_BAY');
+    expect(isCrateArtPiece(whole)).toBe(false);
+    const scorched: YardBody = {
+      ...whole,
+      renderModel: undefined,
+      crateOrigin: [0, 0, 0],
+      crateShell: true,
+      voxels: new Uint8Array([2, SCORCH_MATERIAL, BURNT_MATERIAL]),
+      dims: { x: 3, y: 1, z: 1 },
+    };
+    expect(isCrateArtPiece(scorched)).toBe(true);
   });
 });

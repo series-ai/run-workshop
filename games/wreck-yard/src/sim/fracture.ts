@@ -98,21 +98,49 @@ function launchDirection(worldOffset: Vec3, hitOffset: Vec3, index: number, coun
   return dir;
 }
 
+const CRATE_CELLS = 12;
+
+function isWholeShippingCrate(body: YardBody): boolean {
+  return body.renderModel === 'shipping-crate'
+    && body.dims.x === CRATE_CELLS && body.dims.y === CRATE_CELLS && body.dims.z === CRATE_CELLS
+    && body.voxels.length === CRATE_CELLS ** 3;
+}
+
+/** Keeps only the 1-voxel outer boundary of a shipping crate, turning the solid box into a hollow shell. */
+function hollowCrateVoxels(voxels: Uint8Array, dims: YardBody['dims']): Uint8Array {
+  const out = new Uint8Array(voxels.length);
+  for (let z = 0; z < dims.z; z += 1) {
+    for (let y = 0; y < dims.y; y += 1) {
+      for (let x = 0; x < dims.x; x += 1) {
+        if (x === 0 || x === dims.x - 1 || y === 0 || y === dims.y - 1 || z === 0 || z === dims.z - 1) {
+          const index = x + y * dims.x + z * dims.x * dims.y;
+          out[index] = voxels[index]!;
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Carves the contact out of the source body and returns the surviving
  * fragments as new yard bodies with physics bodies. The parent id is kept by
  * the anchored fragment of a fixed body, or by the largest fragment otherwise.
  * The carve scorches the voxels around it, so every fragment is hot from `frame`.
+ * A whole 12-cubed shipping crate hollows into its 1-voxel shell before the cut,
+ * matching how a smashed crate opens up.
  */
 export function fractureBody(source: YardBody, pose: BodyPose, contact: FractureContact, serial: number, frame: number): FractureResult {
   const cutsThrough = contact.through[0] !== contact.start[0]
     || contact.through[1] !== contact.start[1]
     || contact.through[2] !== contact.start[2];
+  const hollowed = isWholeShippingCrate(source);
+  const sourceVoxels = hollowed ? hollowCrateVoxels(source.voxels, source.dims) : source.voxels;
 
   const carveStart = beginPhase('fracture.carve');
   const heated = cutsThrough
     ? scorchParallelogramShell(
-      source.voxels,
+      sourceVoxels,
       source.dims,
       point(contact.start),
       point(contact.end),
@@ -123,7 +151,7 @@ export function fractureBody(source: YardBody, pose: BodyPose, contact: Fracture
       SCORCH_MATERIAL,
     )
     : scorchCapsuleShell(
-      source.voxels,
+      sourceVoxels,
       source.dims,
       point(contact.start),
       point(contact.end),
@@ -144,7 +172,7 @@ export function fractureBody(source: YardBody, pose: BodyPose, contact: Fracture
     )
     : carveContactCapsule(heated, source.dims, contact);
   endPhase('fracture.carve', carveStart);
-  return fragmentVoxelBody(source, pose, carved, contact, serial, frame);
+  return fragmentVoxelBody(source, pose, carved, contact, serial, frame, hollowed);
 }
 
 /** Rebuild the connected parts after a voxel edit. */
@@ -155,6 +183,7 @@ export function fragmentVoxelBody(
   contact: Pick<FractureContact, 'start' | 'end' | 'worldPoint' | 'impulseBoost'>,
   serial: number,
   frame: number,
+  hollowed = false,
 ): FractureResult {
   const splitStart = beginPhase('fracture.split');
   const parts = [...splitVoxelComponents(toChunk(voxels, source.dims), {
@@ -222,8 +251,28 @@ export function fragmentVoxelBody(
       impactCooldownUntil: source.impactCooldownUntil,
       heat: { frame, at: sub(heatAt, [entry.offsetCells.x, entry.offsetCells.y, entry.offsetCells.z]) },
     };
-    // A crate fragment keeps its bay and its faces. Any other body has neither.
-    const body: YardBody = source.crateFaces ? { ...shared, storageBay: source.storageBay, crateFaces: source.crateFaces } : shared;
+    // A crate fragment keeps its bay, faces, and position in the crate so it keeps its art.
+    // A multi-wall fragment from a hollowed crate or shell stays breakable as a shell.
+    const crateOriginBase = source.crateOrigin ?? (isWholeShippingCrate(source) ? ([0, 0, 0] as const) : undefined);
+    const crateOrigin = crateOriginBase
+      ? ([
+        crateOriginBase[0] + entry.offsetCells.x,
+        crateOriginBase[1] + entry.offsetCells.y,
+        crateOriginBase[2] + entry.offsetCells.z,
+      ] as const)
+      : undefined;
+    const crateShell = crateOrigin && (source.crateShell || hollowed) && dims.x > 1 && dims.y > 1 && dims.z > 1
+      ? (true as const)
+      : undefined;
+    const body: YardBody = source.crateFaces
+      ? {
+        ...shared,
+        storageBay: source.storageBay,
+        crateFaces: source.crateFaces,
+        ...(crateOrigin ? { crateOrigin } : {}),
+        ...(crateShell ? { crateShell } : {}),
+      }
+      : shared;
     const cookStart = beginPhase('fracture.cook');
     const physics = makePhysicsBody(body, { position, rotation: pose.rotation, linearVelocity, angularVelocity });
     endPhase('fracture.cook', cookStart);

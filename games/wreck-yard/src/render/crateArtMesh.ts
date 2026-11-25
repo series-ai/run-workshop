@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { VoxelDims } from 'voxel-kit';
+import { BURNT_MATERIAL, SCORCH_MATERIAL } from '../sim/constants';
 
 /** Voxels along each side of a whole crate. */
 export const CRATE_CELLS = 12;
@@ -46,10 +47,14 @@ export function crateArtGeometry(dims: VoxelDims, voxels: Uint8Array, origin: re
   const normals: number[] = [];
   const uvs: number[] = [];
   const colors: number[] = [];
+  const heats: number[] = [];
+  const voxelPositions: number[] = [];
   const indices: number[] = [];
   const cell = [0, 0, 0];
   for (let z = 0; z < dims.z; z++) for (let y = 0; y < dims.y; y++) for (let x = 0; x < dims.x; x++) {
-    if (!filled(x, y, z)) continue;
+    const material = voxels[x + y * dims.x + z * dims.x * dims.y]!;
+    if (material === 0) continue;
+    const heat = material === SCORCH_MATERIAL ? 1 : material === BURNT_MATERIAL ? 2 : 0;
     const local = [x, y, z] as const;
     for (const axis of [0, 1, 2] as const) for (const side of [-1, 1] as const) {
       const step = [0, 0, 0];
@@ -77,6 +82,8 @@ export function crateArtGeometry(dims: VoxelDims, voxels: Uint8Array, origin: re
         const [u, v] = boxFaceUv(face, p);
         uvs.push(u0 + (u1 - u0) * u, v0 + (v1 - v0) * v);
         colors.push(shade, shade, shade);
+        heats.push(heat);
+        voxelPositions.push(x, y, z);
       }
       indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
@@ -86,6 +93,8 @@ export function crateArtGeometry(dims: VoxelDims, voxels: Uint8Array, origin: re
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('aHeat', new THREE.Float32BufferAttribute(heats, 1));
+  geometry.setAttribute('aVoxelPos', new THREE.Float32BufferAttribute(voxelPositions, 3));
   geometry.setIndex(indices);
   geometry.computeBoundingSphere();
   return geometry;

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { makeEmptyVoxelField, stampBox } from 'voxel-kit';
+import { assertCrateBodyFields } from './codec';
 import { fractureBody, type FractureContact } from './fracture';
-import { TORCH_RADIUS } from './constants';
+import { SCORCH_MATERIAL, TORCH_RADIUS } from './constants';
 import { IDENTITY_QUAT } from './math';
 import type { YardBody } from './state';
+import { createCrateSpawns } from './storage';
 
 function bar(motion: 'dynamic' | 'fixed'): YardBody {
   // 30 long, 12 deep in y and z: thick enough that a cut must span a real
@@ -167,6 +169,44 @@ describe('fractureBody', () => {
       expect(fragment.body.material).toBe(crate.material);
       expect(fragment.body.storageBay).toBe('storage');
       expect(fragment.body.crateFaces).toEqual(crate.crateFaces);
+    }
+  });
+
+  it('hollows a whole shipping crate into a textured shell when torched and keeps crate origins when sliced apart', () => {
+    const whole = createCrateSpawns('storage')[0]!.body;
+    const faceCut: FractureContact = {
+      start: [6, 6, 11], end: [6, 6, 11], through: [6, 6, 11], throughEnd: [6, 6, 11],
+      radius: TORCH_RADIUS, worldPoint: [0, 1, 0.44], impulseBoost: 0,
+    };
+    const opened = fractureBody(whole, pose, faceCut, 1, 10);
+    expect(opened.fragments).toHaveLength(1);
+    const shell = opened.fragments[0]!.body;
+    expect(shell.renderModel).toBeUndefined();
+    expect(shell.storageBay).toBe('storage');
+    expect(shell.crateFaces).toEqual(whole.crateFaces);
+    expect(shell.crateOrigin).toEqual([0, 0, 0]);
+    expect(shell.crateShell).toBe(true);
+    expect(shell.dims).toEqual({ x: 12, y: 12, z: 12 });
+    // Interior is hollowed out, struck face has a cut hole + scorch rim, opposite wall stays intact.
+    const at = (body: YardBody, x: number, y: number, z: number) => body.voxels[x + y * body.dims.x + z * body.dims.x * body.dims.y]!;
+    expect(at(shell, 6, 6, 6)).toBe(0);
+    expect(at(shell, 6, 6, 11)).toBe(0);
+    expect(at(shell, 6, 6, 0)).toBeGreaterThan(0);
+    expect([...shell.voxels]).toContain(SCORCH_MATERIAL);
+    expect(() => assertCrateBodyFields(shell)).not.toThrow();
+
+    // Slicing completely across x = 6 splits the hollow shell into two valid textured halves.
+    const splitCut: FractureContact = {
+      start: [6, -1, 11], end: [6, 12, 11], through: [6, -1, 0], throughEnd: [6, 12, 0],
+      radius: TORCH_RADIUS, worldPoint: [0, 1, 0], impulseBoost: 0,
+    };
+    const halved = fractureBody(shell, pose, splitCut, opened.nextSerial, 15);
+    expect(halved.fragments).toHaveLength(2);
+    for (const { body } of halved.fragments) {
+      expect(body.crateOrigin).toBeDefined();
+      expect(body.crateFaces).toEqual(whole.crateFaces);
+      expect(body.crateShell).toBe(true);
+      expect(() => assertCrateBodyFields(body)).not.toThrow();
     }
   });
 });

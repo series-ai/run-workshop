@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { BURNT_MATERIAL, SCORCH_MATERIAL } from '../sim/constants';
 import { boxFaceUv, crateArtGeometry, INSIDE_SHADE, type CrateArtCells, type FaceDirection } from './crateArtMesh';
 
 const CELLS: CrateArtCells = { outside: ({ axis, side }) => [axis * 0.2 + (side > 0 ? 0.1 : 0), axis * 0.2 + (side > 0 ? 0.2 : 0.1)], inside: [0.9, 1], v: [0, 1] };
@@ -52,5 +53,28 @@ describe('crateArtGeometry', () => {
     expect(box.min.x).toBeCloseTo(-0.48, 6);
     expect(box.max.x).toBeCloseTo(0.48, 6);
     expect(box.max.y).toBeCloseTo(0.08, 6);
+  });
+
+  it('tags scorch and burnt voxels with heat markers and voxel coordinates without altering normal wood', () => {
+    const geometry = crateArtGeometry(
+      { x: 3, y: 1, z: 1 },
+      new Uint8Array([2, SCORCH_MATERIAL, BURNT_MATERIAL]),
+      [0, 0, 11],
+      0.08,
+      CELLS,
+    );
+    const heat = geometry.getAttribute('aHeat');
+    const voxelPos = geometry.getAttribute('aVoxelPos');
+    expect(heat.count).toBe(geometry.getAttribute('position').count);
+    const byX = new Map<number, Set<number>>();
+    for (let i = 0; i < heat.count; i += 1) {
+      const x = voxelPos.getX(i);
+      const set = byX.get(x) ?? new Set<number>();
+      set.add(heat.getX(i));
+      byX.set(x, set);
+    }
+    expect([...(byX.get(0) ?? [])]).toEqual([0]);
+    expect([...(byX.get(1) ?? [])]).toEqual([1]);
+    expect([...(byX.get(2) ?? [])]).toEqual([2]);
   });
 });

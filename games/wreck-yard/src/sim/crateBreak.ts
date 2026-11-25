@@ -214,7 +214,9 @@ export function breakCrate(source: YardBody, pose: BodyPose, hitVoxel: Vec3, ser
       buoyancy: source.buoyancy,
       anchorFaces: [],
       impactCooldownUntil: frame + IMPACT_COOLDOWN_TICKS,
-      heat: null,
+      heat: source.heat
+        ? { frame: source.heat.frame, at: [source.heat.at[0] - piece.min[0], source.heat.at[1] - piece.min[1], source.heat.at[2] - piece.min[2]] }
+        : null,
       storageBay: source.storageBay,
       crateFaces: source.crateFaces,
       crateOrigin: [origin[0] + piece.min[0], origin[1] + piece.min[1], origin[2] + piece.min[2]],
