@@ -35,9 +35,11 @@ export function mergeStaticBoxes(boxes: readonly StaticBoxSpec[]): readonly Merg
     }
     const part = new THREE.BoxGeometry(box.size[0], box.size[1], box.size[2]);
     if (box.rotation) {
-      part.rotateX(box.rotation[0]);
-      part.rotateY(box.rotation[1]);
-      part.rotateZ(box.rotation[2]);
+      // Match Three.js Object3D default 'XYZ' Euler order: M = Rx * Ry * Rz.
+      const mat = new THREE.Matrix4().makeRotationFromEuler(
+        new THREE.Euler(box.rotation[0], box.rotation[1], box.rotation[2], 'XYZ'),
+      );
+      part.applyMatrix4(mat);
     }
     part.translate(box.center[0], box.center[1], box.center[2]);
     bucket.parts.push(part);

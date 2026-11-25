@@ -176,9 +176,9 @@ interface SavedAlphaState {
 
 const savedAlphaPool = new Map<THREE.Material, SavedAlphaState>();
 
-function preservePortalAlpha(scene: THREE.Scene): () => void {
+function preservePortalAlpha(scene: THREE.Scene, portalObjects: readonly THREE.Object3D[]): () => void {
   savedAlphaPool.clear();
-  scene.traverseVisible((object) => {
+  const visit = (object: THREE.Object3D) => {
     if (!(object instanceof THREE.Mesh || object instanceof THREE.Sprite || object instanceof THREE.Points || object instanceof THREE.Line)) return;
     const mat = object.material;
     const count = Array.isArray(mat) ? mat.length : 1;
@@ -216,7 +216,15 @@ function preservePortalAlpha(scene: THREE.Scene): () => void {
       material.blendDstAlpha = THREE.OneFactor;
       material.blendEquationAlpha = THREE.AddEquation;
     }
-  });
+  };
+  scene.traverseVisible(visit);
+  // Local avatar is hidden in first-person main view but shown inside portal views; include its materials too.
+  for (let i = 0; i < portalObjects.length; i += 1) {
+    const root = portalObjects[i]!;
+    if (root.userData.portalLocalAvatar === true && !root.visible) {
+      root.traverse(visit);
+    }
+  }
   return () => {
     for (const [material, state] of savedAlphaPool) {
       material.blending = state.blending;
@@ -397,7 +405,7 @@ export function renderReturnsPortalViews({
       scene.updateMatrixWorld(false);
       scene.matrixWorldAutoUpdate = false;
       collectPortalViewObjects(scene, scratchPortalObjects);
-      restoreAlpha = preservePortalAlpha(scene);
+      restoreAlpha = preservePortalAlpha(scene, scratchPortalObjects);
       return renderPortalViews3D(options);
     }
     finally { endPhase('portal.plan', timing); }

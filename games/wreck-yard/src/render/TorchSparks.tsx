@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { UiTool } from './keyBindings';
 import type { YardRender } from './presentation';
@@ -39,6 +39,15 @@ export function TorchSparks({
     spawnDir: new THREE.Vector3(),
   }), []);
   const hadActiveRef = useRef(false);
+
+  // Allocate instanceColor buffer before ShaderWarmup so first torch cut never triggers a shader recompile.
+  useEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    mesh.setColorAt(0, sparkColorHot);
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.visible = false;
+  }, [sparkColorHot]);
 
   useFrame((_, delta) => {
     const mesh = meshRef.current;
