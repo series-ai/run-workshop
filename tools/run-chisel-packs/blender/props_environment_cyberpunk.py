@@ -207,6 +207,17 @@ def corridor(p, openings, service):
             else:
                 edge(p, side, 0, 2.29, .26, 3.15, 1.14, .12, 'hair')
                 edge(p, side, 0, 1.72, .31, 3.26, .13, .18, 'skin')
+                edge(p, side, 0, .62, .25, 3.30, .90, .03, 'secondary')
+                edge(p, side, 0, .20, .27, 3.30, .04, .05, 'eye')
+                for along in (-.85, .85):
+                    edge(p, side, along, 1.10, .265, .03, 1.10, .03, 'hair')
+                for h in (3.33, 3.47):
+                    edge(p, side, 0, h, .30, 3.30, .07, .07, 'metal')
+            # Armour ribs split each wall into bays. A breaker box sits in one bay.
+            for along in (-1.15, 0, 1.15):
+                edge(p, side, along, 1.95, .30, .16, 3.50, .14, 'skin' if service else 'metal')
+            edge(p, side, -.58, 1.45, .33, .44, .56, .14, 'accent')
+            edge(p, side, -.58, 1.58, .405, .26, .06, .01, 'eye')
         edge(p, side, 0, 4.03, .15, 4 if side in 'NS' else 3.4, .34, .30, 'secondary')
     for x in (-1.83, 1.83):
         for z in (-1.83, 1.83):
@@ -287,18 +298,38 @@ route_asset('route_lookout', 'Upper Route Lookout', 'NWE')
 @asset('support_fork', 'Forked Concrete Pier')
 def fork(p):
     box(p, (0, .14, 0), (1.80, .28, 1.64), 'secondary', corner=.18)
-    box(p, (0, .79, 0), (.87, 1.1, .87), 'primary', taper=.82)
+    box(p, (0, .38, 0), (1.04, .20, 1.04), 'accent', corner=.14)
+    box(p, (0, .84, 0), (.87, 1.0, .87), 'primary', taper=.82, corner=.12)
+    for s in (-1, 1):
+        quad(p, (0, .86, s * .40), (s, 0, 0), Y, .40, .60, 'hair', ao=-.1)
+        quad(p, (0, 1.10, s * .41), (s, 0, 0), Y, .26, .05, 'eye', ao=.2)
     for x in (-1.34, 1.34):
         rod(p, (0, 1.13, 0), (x, 2.19, 0), .36, 'skin', 4)
-    box(p, (0, 2.40, 0), (3.48, .24, .91), 'secondary')
+        rod(p, (0, 1.22, 0), (x * .96, 2.24, 0), .10, 'metal', 4)
+    box(p, (0, 2.40, 0), (3.48, .24, .91), 'secondary', corner=.06)
+    for s in (-1, 1):
+        quad(p, (0, 2.40, s * .456), (s, 0, 0), Y, 3.20, .06, 'eye', ao=.2)
 
 
 @asset('support_portal', 'Clearance Portal Pier')
 def portal(p):
     for x in (-1.64, 1.64):
         box(p, (x, .16, 0), (.72, .32, 1.22), 'secondary', corner=.07)
-        box(p, (x, 1.27, 0), (.42, 2.02, .70), 'primary', taper=.81)
-    box(p, (0, 2.36, 0), (3.91, .32, .96), 'skin')
+        box(p, (x, .40, 0), (.52, .16, .80), 'accent', corner=.08)
+        box(p, (x, 1.35, 0), (.42, 1.74, .70), 'primary', taper=.86, corner=.07)
+        # Recessed panels with a lit status slot on the faces along the street.
+        for s in (-1, 1):
+            quad(p, (x, 1.42, s * .343), (s, 0, 0), Y, .26, 1.10, 'hair', ao=-.1)
+            quad(p, (x, 1.80, s * .346), (s, 0, 0), Y, .14, .05, 'eye', ao=.2)
+        # Gussets brace the cap beam.
+        sx = 1 if x < 0 else -1
+        rod(p, (x + sx * .18, 1.70, 0), (x + sx * .62, 2.18, 0), .07, 'metal', 4)
+    box(p, (0, 2.36, 0), (3.91, .32, .96), 'skin', corner=.06)
+    box(p, (0, 2.20, 0), (3.40, .06, .80), 'metal')
+    for s in (-1, 1):
+        quad(p, (0, 2.36, s * .481), (s, 0, 0), Y, 3.30, .07, 'eye', ao=.2)
+    for x in (-.9, 0, .9):
+        box(p, (x, 2.30, 0), (.10, .26, .98), 'secondary')
 
 
 @asset('support_lattice', 'Cross-Braced Trestle')
@@ -348,6 +379,8 @@ def split(p):
     box(p, (0, 3.0, 0), (5.4, 6.0, 4), 'secondary', corner=.48)
     window_grid(p, (0, 0, 2.0), X, 4.2, .8, 5.6, 4, 6, lit=((0, 1), (1, 4), (2, 2), (3, 5)))
     window_grid(p, (2.70, 0, 0), -Z, 3.0, .8, 5.6, 4, 4, lit=((1, 1), (3, 2)))
+    window_grid(p, (0, 0, -2.0), -X, 4.2, .8, 5.6, 4, 6, lit=((0, 4), (1, 1), (2, 3), (3, 0)))
+    window_grid(p, (-2.70, 0, 0), Z, 3.0, .8, 5.6, 4, 4, lit=((0, 2), (2, 1)))
     for x, h in ((-1.30, 4.0), (1.18, 3.0)):
         box(p, (x, 6.0+h/2, 0), (2.06, h, 3.28), 'primary', taper=.79)
     box(p, (-.16, 6.0+4.0+.37, 0), (1.14, .74, 1.62), 'hair')
@@ -373,6 +406,11 @@ def terrace(p):
 @asset('tower_reservoir', 'Roof Reservoir Block')
 def reservoir(p):
     box(p, (0, 3.6, 0), (4.88, 7.2, 4.88), 'secondary', corner=.58)
+    # Window ribbons on all four faces and a recessed plant floor under the tank.
+    for c, r, lit in (((0, 0, 2.44), X, ((0, 1), (1, 3), (2, 0), (3, 2))), ((2.44, 0, 0), -Z, ((0, 2), (2, 1), (3, 3))),
+                      ((0, 0, -2.44), -X, ((1, 0), (2, 2), (3, 1))), ((-2.44, 0, 0), Z, ((0, 3), (1, 1), (3, 0)))):
+        window_grid(p, c, r, 3.6, .8, 6.0, 4, 4, lit=lit)
+    box(p, (0, 6.75, 0), (4.92, .35, 4.92), 'hair', corner=.58)
     spindle(p, 0, 0, [(1.45, 7.2), (2.72, 8.35), (2.72, 10.42),
                         (2.21, 10.75), (1.38, 10.98)], 'hair', 10)
     spindle(p, 0, 0, [(2.77, 9.84), (2.77, 10.09)], 'primary', 10)
@@ -466,6 +504,18 @@ def stair(p):
     for i in range(16):
         top = .175*(i+1)
         box(p, (0, top-.0875, 1.875-i*.25), (2.32, .175, .25), 'primary')
+        # A hazard nosing marks every second tread.
+        if i % 2 == 0:
+            quad(p, (0, top+.001, 1.765-i*.25), X, -Z, 2.0, .05, 'accent', ao=.1)
+    # Closed stringer plates with lit kick strips carry the flight.
+    for s in (-1, 1):
+        x = s * 1.17
+        ids = [p.vert(V(x, 0, 2.0)), p.vert(V(x, 2.45, -2.0)), p.vert(V(x, 2.98, -2.0)), p.vert(V(x, .35, 2.0))]
+        p.face(ids, 'secondary', toward=V(s, 0, 0))
+        a, b = V(x + s * .002, .32, 1.90), V(x + s * .002, 2.81, -1.90)
+        u = (b - a).normalized()
+        w = V(s, 0, 0).cross(u).normalized() * .025
+        p.face([p.vert(a - w), p.vert(b - w), p.vert(b + w), p.vert(a + w)], 'eye', ao=.2, toward=V(s, 0, 0))
     for x in (-1.10, 1.10):
         rod(p, (x, .10, 1.89), (x, 2.70, -1.88), .11, 'secondary', 4)
         for i in (0, 7, 15):

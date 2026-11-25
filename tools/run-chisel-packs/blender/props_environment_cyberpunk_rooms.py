@@ -32,6 +32,7 @@ from polykit import V, X, Y, Z
 from props_cyber_district import box, rod, spindle
 from props_environment_cyberpunk import guard, quad
 from props_environment_cyberpunk_streets import bio_tree
+from props_environment_cyberpunk_holo import stroke, text
 
 
 ENVIRONMENT_PROPS = []
@@ -55,6 +56,12 @@ def both_faces(p, x, y, width, height, z, role):
     quad(p, (-x, y, -z), -X, Y, width, height, role)
 
 
+def two_faces(p, x, y, width, height, z, role):
+    """Put a flat mark at the same X on the +Z and -Z faces of a wall."""
+    quad(p, (x, y, z), X, Y, width, height, role)
+    quad(p, (x, y, -z), -X, Y, width, height, role)
+
+
 def wall(p, segments, length=4.0, role='primary'):
     """Build a wall along X. Each segment is (kind, x0, x1, sill)."""
     box(p, (0, (HEAD + WALL_H) / 2, 0), (length, WALL_H - HEAD, WALL_T), role)
@@ -64,6 +71,29 @@ def wall(p, segments, length=4.0, role='primary'):
         if kind == 'wall':
             box(p, (middle, HEAD / 2, 0), (width, HEAD, WALL_T), role)
             box(p, (middle, .07, 0), (width, .14, WALL_T + .04), 'secondary')
+            # Both faces: a darker dado, a rail, a lit base strip, and panel seams.
+            two_faces(p, middle, .58, width, .88, WALL_T / 2 + .002, 'secondary')
+            box(p, (middle, 1.04, 0), (width, .05, WALL_T + .04), 'metal')
+            box(p, (middle, .165, 0), (width - .06, .025, WALL_T + .03), 'eye')
+            # Raised frames around recessed panels, ribs at the bay joints, and an LED crown strip.
+            # The frames pass through the wall, so both faces show them.
+            bays = max(1, round(width / 1.30))
+            bay = width / bays
+            if width >= .9:
+                for i in range(bays):
+                    cx = x0 + bay * (i + .5)
+                    for y, h in ((1.15, .06), (2.02, .06)):
+                        box(p, (cx, y, 0), (bay - .22, h, WALL_T + .05), 'metal')
+                    for sx in (-1, 1):
+                        box(p, (cx + sx * (bay / 2 - .14), 1.585, 0), (.06, .93, WALL_T + .05), 'metal')
+                for i in range(bays + 1):
+                    x = min(max(x0 + bay * i, x0 + .05), x1 - .05)
+                    box(p, (x, 1.10, 0), (.10, 2.0, WALL_T + .08), 'skin')
+            else:
+                for i in range(1, max(2, round(width))):
+                    x = x0 + width * i / max(2, round(width))
+                    two_faces(p, x, 1.62, .03, 1.10, WALL_T / 2 + .003, 'hair')
+            box(p, (middle, 2.32, 0), (width, .035, WALL_T + .05), 'eye')
         elif kind == 'door':
             for x in (x0, x1):
                 box(p, (x, HEAD / 2, 0), (.08, HEAD, WALL_T + .06), 'metal')
@@ -577,10 +607,9 @@ def posters(p):
     # A curled corner, a peeled strip, and two sprayed tags sit on top.
     p.slab([V(.98, 1.62, .03), V(.98, 1.38, .03), V(.80, 1.62, .03)], .02, 'skin', normal=Z, back=True)
     p.slab([V(-.97, .40, .03), V(-.80, .40, .03), V(-.97, .62, .03)], .02, 'hair', normal=Z, back=True)
-    tag = [(-.90, .95), (-.70, 1.18), (-.52, .92), (-.32, 1.20), (-.14, .96), (.06, 1.16)]
-    p.tube([V(x, y, .05) for x, y in tag], [.025] * len(tag), 4, 'eye', up=Z)
-    loop = [(.30, .20), (.55, .40), (.82, .22), (.95, .45)]
-    p.tube([V(x, y, .05) for x, y in loop], [.03] * len(loop), 4, 'accent', up=Z)
+    # A flat sprayed tag and an underline sit on top, so no stroke stands off the wall.
+    text(p, 'ZX', -.50, 1.06, .040, .30, 'eye', weight=.22)
+    stroke(p, (.30, .30), (.92, .36), .05, .041, 'accent')
 
 
 @asset('graffiti_shutter', 'Tagged Roller Shutter')
@@ -591,13 +620,16 @@ def shutter(p):
         box(p, (x, 1.15, .02), (.10, 2.30, .12), 'metal')
     for i in range(9):
         quad(p, (0, .14 + i * .25, .031), X, Y, 3.40, .03, 'metal')
-    # Two bubble letters and a sprayed crown read across the slats.
-    for x, w in ((-.95, .80), (-.10, .70)):
-        p.plate(V(x, 1.15, .032), Z, Y, w + .12, 1.02, .01, 'eye', corner=.18, shrink=.96)
-        p.plate(V(x, 1.15, .045), Z, Y, w, .90, .012, 'accent', corner=.16, shrink=.92)
-    crown = [(.55, .90), (.70, 1.55), (.90, 1.10), (1.10, 1.62), (1.30, 1.08), (1.48, 1.52), (1.55, .90)]
-    p.tube([V(x, y, .06) for x, y in crown], [.035] * len(crown), 4, 'hair', up=Z)
-    rod(p, (.50, .80, .06), (1.60, .80, .06), .03, 'hair', 4)
+    # A thick tag with a drop shadow, spray drips, a sprayed arrow, and sticker plates cover the slats.
+    text(p, 'HEX9', -.30, 1.20, .040, .74, 'hair', weight=.30)
+    text(p, 'HEX9', -.34, 1.24, .052, .74, 'eye', weight=.24)
+    for x, y0, y1 in ((-1.05, .62, .30), (-.52, .70, .44), (.20, .66, .22), (.62, .72, .50)):
+        stroke(p, (x, y0), (x, y1), .03, .050, 'eye')
+    stroke(p, (.95, 1.95), (1.50, 1.55), .08, .050, 'accent')
+    stroke(p, (1.50, 1.55), (1.30, 1.50), .08, .051, 'accent')
+    stroke(p, (1.50, 1.55), (1.42, 1.75), .08, .051, 'accent')
+    for x, y, w, h, role in ((1.20, .70, .30, .22, 'skin'), (1.45, .95, .18, .26, 'accent'), (-1.35, 1.95, .26, .18, 'skin')):
+        quad(p, (x, y, .045), X, Y, w, h, role, ao=.1)
     box(p, (0, .10, .07), (.12, .14, .06), 'accent')
 
 
@@ -677,29 +709,44 @@ def cable_span(p):
 
 @asset('holo_landmark', 'Koi Hologram Landmark')
 def holo(p):
+    # A pool plinth with a lit rim. Ripple rings of light spread on the water.
     spindle(p, 0, 0, [(1.20, 0), (1.20, .40), (1.0, .50), (1.0, .90), (1.10, 1.0)], 'secondary', 8)
     spindle(p, 0, 0, [(1.21, .28), (1.21, .34)], 'eye', 8)
-    spindle(p, 0, 0, [(.55, 1.0), (.32, 1.20), (.06, 1.26)], 'metal', 8)
-    rod(p, (0, 1.20, 0), (0, 7.40, 0), .05, 'eye', 6)
-    # Two rings tilt around the beam. Two koi chase each other between them.
-    for tilt, y0, r in ((.22, 3.0, 2.0), (-.18, 6.2, 1.5)):
-        ring = [V(r * cos(2 * pi * i / 10), y0 + r * tilt * sin(2 * pi * i / 10), r * sin(2 * pi * i / 10))
-                for i in range(11)]
-        p.tube(ring, [.05] * 11, 3, 'eye', up=Y)
-    for start, y0, role in ((0.0, 4.0, 'eye'), (pi, 5.0, 'hair')):
-        body = []
-        for i in range(6):
-            a = start + i * .34
-            body.append(V(1.35 * cos(a), y0 + .40 * sin(i * .9), 1.35 * sin(a)))
-        p.tube(body, [.12, .32, .36, .28, .16, .05], 5, role, up=Y)
-        tail = body[-1]
-        tangent = (body[-1] - body[-2]).normalized()
-        radial = V(tail.x, 0, tail.z).normalized()
-        p.slab([tail, tail + tangent * .55 + Y * .40, tail + tangent * .55 - Y * .40], .03, 'accent',
-               normal=radial, shrink=.9, back=True)
-        fin = body[2]
-        p.slab([fin, fin - tangent * .40 + Y * .38, fin + tangent * .10 + Y * .10], .03, 'accent',
-               normal=radial, shrink=.9, back=True)
+    spindle(p, 0, 0, [(.55, 1.0), (.32, 1.10), (.06, 1.14)], 'metal', 8)
+    for r, y in ((.70, 1.16), (1.25, 1.30), (1.75, 1.48)):
+        inner = [V(r * .86 * cos(2 * pi * i / 10), y, r * .86 * sin(2 * pi * i / 10)) for i in range(10)]
+        outer = [V(r * cos(2 * pi * i / 10), y, r * sin(2 * pi * i / 10)) for i in range(10)]
+        p.loft([inner, outer], 'eye', two_sided=True, thickness=.01, ao=.2)
+    # Two sculpted koi chase each other in a rising spiral. Each body is a faceted loft with
+    # colour bands, a flowing tail fan, a dorsal fin and two pectoral fins of light.
+    for start, y0, body_role, band_role in ((0.0, 3.0, 'skin', 'accent'), (pi, 4.6, 'accent', 'skin')):
+        path, radii = [], []
+        for i in range(7):
+            a = start + i * .30
+            path.append(V(1.45 * cos(a), y0 + i * .30 + .18 * sin(i * 1.1), 1.45 * sin(a)))
+            w = (.16, .38, .46, .42, .30, .18, .07)[i]
+            radii.append((w * .78, w))
+        bands = [band_role if i in (1, 3) else body_role for i in range(6)]
+        p.tube(path, radii, 6, body_role, up=Y, band_regions=bands, tip_start=path[0] - (path[1] - path[0]) * .6,
+               cap_end=True)
+        head = path[0]
+        fwd = (path[0] - path[1]).normalized()
+        side = Y.cross(fwd).normalized()
+        for s in (-1, 1):
+            box(p, head + fwd * .02 + side * (s * .13) + Y * .08, (.07, .07, .07), 'hair')
+            fin = path[2] + side * (s * .48) - Y * .16
+            p.loft([[path[2] + side * (s * .22) - Y * .05, path[2] - fwd * .22 + side * (s * .22) - Y * .08,
+                     fin - fwd * .30 + side * (s * .22)]], 'eye', two_sided=True, thickness=.01, closed=True,
+                   cap_start=True)
+        tail, back = path[-1], (path[-1] - path[-2]).normalized()
+        fan = [tail, tail + back * .95 + Y * .70, tail + back * .55 + Y * .05, tail + back * 1.0 - Y * .60]
+        p.loft([fan], 'eye', two_sided=True, thickness=.01, cap_start=True)
+        top = path[3] + Y * .30
+        p.loft([[path[2] + Y * .22, top + Y * .25 - fwd * .20, path[4] + Y * .18]], 'eye', two_sided=True,
+               thickness=.01, cap_start=True)
+    # Bubbles of light rise between the fish.
+    for x, y, z in ((.30, 2.4, .20), (-.25, 3.6, -.15), (.15, 5.0, -.30), (-.10, 6.2, .25)):
+        box(p, (x, y, z), (.12, .12, .12), 'eye', right=V(.7, 0, .7))
 
 
 @asset('billboard_wide', 'Roof Scaffold Billboard')
@@ -966,15 +1013,15 @@ def tram(p):
     side_bands = (('primary', .72, .76), ('primary', 2.46, .36))
     for role, y, h in side_bands:
         box(p, (0, y, -1.20), (8.0, h, .10), role)
-    box(p, (0, 1.69, -1.20), (8.0, 1.18, .04), 'hair', cap_start=False, cap_end=False)
-    for x in (-2.70, -.90, .90, 2.70):
+    # The window band is open glazing: only the frames and mullions stand, so the city shows through.
+    for x in (-3.0, -1.80, -.60, .60, 1.80, 3.0):
         box(p, (x, 1.69, -1.20), (.12, 1.18, .12), 'primary')
     box(p, (0, 2.46, 1.20), (8.0, .36, .10), 'primary')
     for x0, x1 in ((-4.0, -2.40), (-1.20, 1.20), (2.40, 4.0)):
         box(p, ((x0 + x1) / 2, .72, 1.20), (x1 - x0, .76, .10), 'primary')
-        box(p, ((x0 + x1) / 2, 1.69, 1.20), (x1 - x0, 1.18, .04), 'hair', cap_start=False, cap_end=False)
     for x in (-1.80, 1.80):
         box(p, (x, 2.25, 1.22), (1.28, .06, .14), 'eye')
+        quad(p, (x, 2.12, 1.139), (-1, 0, 0), Y, .90, .14, 'eye', ao=.25)
     for sx in (-1, 1):
         box(p, (sx * 4.0, 1.49, 0), (.40, 2.30, 2.50), 'primary', corner=.30)
         quad(p, (sx * 4.201, 1.75, 0), (0, 0, -sx), Y, 1.70, .90, 'hair')

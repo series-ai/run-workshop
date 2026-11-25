@@ -16,9 +16,10 @@ foundation, stacked at Y = 5.6, with no part in front of Z = +0.78.
 Wall signs have a flat back at Z = 0. Hanging signs hang from Y = 0.62.
 """
 
-from polykit import V, X, Z
+from polykit import V, X, Y, Z
 from props_cyber_district import box, inset, rod, spindle
-from props_environment_cyberpunk import guard, window_grid
+from props_environment_cyberpunk import guard, quad, window_grid
+from props_environment_cyberpunk_holo import stroke, text
 
 
 ENVIRONMENT_PROPS = []
@@ -58,7 +59,7 @@ def span_wall(p, segments, z, base, head, top, depth=FRONT_DEPTH, role='primary'
 
 # ---- Occupied lofts ---------------------------------------------------------
 
-def loft_shell(p, segments):
+def loft_shell(p, segments, ducts=True):
     box(p, (0, FLOOR/2, 0), (4, FLOOR, 4), 'secondary')
     box(p, (0, FLOOR/2, 1.99), (3.70, .05, .02), 'eye')
     box(p, (0, (FLOOR+CEILING)/2, -1.91), (4, 2.80, .18), 'primary')
@@ -66,6 +67,18 @@ def loft_shell(p, segments):
         box(p, (x, (FLOOR+CEILING)/2, -.67), (.18, 2.80, 2.30), 'primary')
     span_wall(p, segments, FRONT_Z, FLOOR, DOOR_HEAD, CEILING)
     guard(p, 'S')
+    # Inside, a dark dado, a lit step strip and panel seams break up the walls.
+    box(p, (0, FLOOR+.45, -1.80), (3.46, .90, .04), 'secondary')
+    for x in (-1.80, 1.80):
+        box(p, (x, FLOOR+.45, -.67), (.04, .90, 2.20), 'secondary')
+    box(p, (0, FLOOR+.03, -1.77), (3.40, .03, .03), 'eye')
+    for x in (-.60, .60):
+        quad(p, (x, FLOOR+1.80, -1.818), X, Y, .03, 1.60, 'hair')
+    # A duct runs under the ceiling and a conduit drops down each side wall.
+    if ducts:
+        for side in (-1, 1):
+            box(p, (side*1.74, FLOOR+2.45, -.67), (.12, .18, 2.20), 'metal')
+            box(p, (side*1.785, FLOOR+1.30, -.20), (.05, 2.0, .05), 'metal')
 
 
 @asset('loft_apartment', 'Capsule Apartment Loft')
@@ -112,7 +125,7 @@ def noodle(p):
 @asset('loft_office', 'Night Shift Office Loft')
 def office(p):
     loft_shell(p, [('wall', -2, -1.80, 0), ('glass', -1.80, .48, .88),
-                   ('wall', .48, .70, 0), ('open', .70, 1.70, 0), ('wall', 1.70, 2, 0)])
+                   ('wall', .48, .70, 0), ('open', .70, 1.70, 0), ('wall', 1.70, 2, 0)], ducts=False)
     # Two work stations face the room from the back wall.
     for x in (-1.12, .10):
         box(p, (x, FLOOR+.73, -1.40), (1.10, .06, .70), 'skin')
@@ -464,11 +477,13 @@ def billboard_block(p):
     # A tall blade and a roof screen light the front of the block.
     box(p, (3.10, 3.6, 2.90), (.40, 5.0, .80), 'secondary')
     box(p, (3.10, 3.6, 3.31), (.30, 4.6, .04), 'eye')
-    for y in (2.0, 3.4, 4.8):
-        box(p, (3.10, y, 3.34), (.34, .30, .02), 'accent')
+    for y, char in ((4.8, 'B'), (4.15, 'A'), (3.5, 'R')):
+        text(p, char, 3.10, y, 3.335, .40, 'accent', weight=.24)
     box(p, (-.8, 8.7, 1.55), (5.20, 2.0, .20), 'secondary')
     box(p, (-.8, 8.7, 1.66), (4.80, 1.70, .04), 'accent')
-    box(p, (-.8, 8.7, 1.69), (2.60, .80, .02), 'eye')
+    text(p, 'VOLT', -.20, 8.85, 1.69, .90, 'eye', weight=.22)
+    for a, b in (((-2.95, 9.35), (-2.55, 8.75)), ((-2.55, 8.75), (-2.85, 8.75)), ((-2.85, 8.75), (-2.45, 8.05))):
+        stroke(p, a, b, .12, 1.69, 'eye')
     spindle(p, -2.6, -1.6, [(.55, 9.8), (.55, 10.7), (.30, 10.9)], 'metal', 8)
     rod(p, (-.6, 9.8, -1.6), (-.6, 11.4, -1.6), .05, 'metal', 4)
     box(p, (-.6, 11.4, -1.6), (.14, .14, .14), 'accent')

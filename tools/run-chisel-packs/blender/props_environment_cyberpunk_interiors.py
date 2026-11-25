@@ -69,14 +69,27 @@ def infusion(p):
 def repair(p):
     room(p, 'NW')
     box(p, (0, 1.62, -1.61), (3.35, 1.43, .17), 'hair')
-    for x in (-1.35, 1.35):
-        box(p, (x, .58, -1.29), (.32, .92, .76), 'secondary')
-    box(p, (0, 1.09, -1.29), (3.40, .14, .92), 'skin')
+    # The bench stands on the floor (0.12) in front of the tool board: a top at 0.92 m
+    # on six legs, a low shelf, and a drawer cabinet under the left end.
+    floor, top, z0, z1 = .12, 1.04, -1.50, -.80
+    zc, depth = (z0 + z1) / 2, z1 - z0
+    box(p, (0, top - .05, zc), (3.20, .10, depth), 'skin', bevel=.015)
+    box(p, (0, top - .12, z1 - .02), (3.20, .06, .04), 'accent')
+    for x in (-1.54, 0, 1.54):
+        for z in (z0 + .05, z1 - .05):
+            box(p, (x, (floor + top - .10) / 2, z), (.07, top - .10 - floor, .07), 'metal')
+    box(p, (.55, floor + .22, zc), (2.0, .04, depth - .08), 'metal')
+    box(p, (-1.05, (floor + top - .10) / 2 + .03, zc), (.86, top - .16 - floor, depth - .06), 'secondary')
+    for y in (.38, .62, .82):
+        box(p, (-1.05, y, z1 - .01), (.70, .03, .03), 'metal')
     for x, h in ((-1.06, .65), (-.70, .47), (-.34, .34)):
         rod(p, (x, 2.13-h, -1.49), (x, 2.13, -1.49), .055, 'metal')
         box(p, (x, 2.14, -1.48), (.20, .14, .09), 'skin')
-    rod(p, (.70, 1.45, -1.47), (.70, 1.45, -1.04), .32, 'accent', 8)
-    rod(p, (.70, 1.45, -1.04), (.70, 1.45, -.94), .14, 'hair', 8)
+    # The impeller housing rests in two cradles on the bench top.
+    for z in (-1.36, -1.02):
+        box(p, (.70, top + .07, z), (.50, .14, .10), 'secondary')
+    rod(p, (.70, top + .30, -1.42), (.70, top + .30, -.98), .29, 'accent', 8)
+    rod(p, (.70, top + .30, -.98), (.70, top + .30, -.90), .13, 'hair', 8)
 
 
 @asset('maintenance_compressor', 'Belt Drive Air Receiver')

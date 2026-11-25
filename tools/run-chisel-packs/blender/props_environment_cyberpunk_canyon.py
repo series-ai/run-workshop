@@ -21,7 +21,7 @@ face + depth / 2.
 - The holo banner hangs 0.30 to 1.10 m out from the wall.
 
 Towers and backdrops stand on the street. The setback and angled towers fill 8 x 8 m. The backdrop
-block is 8 m wide and 2 m deep with its front at Z = +1.
+block is 8 m wide. Its front is at Z = +1 and a 5 m rear wing makes it 7 m deep.
 """
 
 from math import cos, pi, sin
@@ -32,6 +32,8 @@ from polykit import V, X, Y, Z
 from props_cyber_district import box, rod, spindle
 from props_environment_cyberpunk import quad, window_grid
 from props_environment_cyberpunk_streets import face_strip, flat, outline_band, prism_mass
+from props_environment_cyberpunk_holo import text
+from props_environment_cyberpunk_structure import strip_rows
 
 
 ENVIRONMENT_PROPS = []
@@ -102,8 +104,8 @@ def gallery_walk(p):
     front(p, 1.35, 1.05, face + .01, .90, 2.10, 'secondary')
     front(p, 1.35, 2.20, face + .02, .70, .08, 'eye', ao=.2)
     box(p, (-.20, 2.38, face + .10), (3.60, .30, .20), 'secondary')
-    for x, w, role in ((-1.45, .50, 'accent'), (-.85, .42, 'skin'), (-.30, .52, 'accent'), (.30, .36, 'skin')):
-        front(p, x, 2.38, face + .201, w, .18, role, ao=.2)
+    text(p, 'OPEN', -.75, 2.38, face + .201, .20, 'accent', weight=.24)
+    front(p, .75, 2.38, face + .201, .50, .14, 'skin', ao=.2)
     # The stall counter stands under the first deck.
     box(p, (-.55, .50, .55), (2.60, 1.0, .60), 'secondary')
     box(p, (-.55, 1.03, .62), (2.80, .06, .80), 'metal')
@@ -216,9 +218,9 @@ def portal_gate(p):
     # The header gantry carries a lit name band and two cameras.
     box(p, (0, H - .45, .05), (9.20, .90, 1.30), 'primary')
     box(p, (0, H - .45, .71), (7.20, .56, .04), 'hair')
-    for x, w, role in ((-2.6, 1.10, 'accent'), (-1.2, .70, 'eye'), (0, 1.30, 'accent'), (1.4, .80, 'eye'),
-                       (2.7, .90, 'accent')):
-        front(p, x, H - .45, .731, w, .26, role, ao=.25)
+    text(p, 'FLOODLINE', 0, H - .45, .731, .30, 'eye', weight=.22)
+    for x in (-3.15, 3.15):
+        front(p, x, H - .45, .731, .40, .26, 'accent', ao=.25)
     box(p, (0, H - .02, .70), (9.20, .05, .05), 'eye', ao=.2)
     for x in (-3.2, 3.2):
         box(p, (x, H - 1.05, .55), (.18, .18, .36), 'metal')
@@ -229,13 +231,24 @@ def portal_gate(p):
     for z in (-.50, .10):
         box(p, (0, H - .96, z), (7.60, .14, .16), 'metal')
         down(p, 0, H - 1.031, z + .25, 7.0, .06, 'eye', ao=.2)
-    front(p, 0, 2.30, -.68, 7.60, 4.20, 'hair', ao=-.2)
-    # Raised boom barriers rest on each side.
+    # Nested lit frames step back into the block, so the throat reads as a tunnel with depth.
+    for k in range(3):
+        z, hw, top = .28 - k * .33, 3.62 - k * .46, 4.40 - k * .36
+        for side in (-1, 1):
+            box(p, (side * (hw - .12), top / 2, z), (.24, top, .14), 'primary')
+            box(p, (side * (hw - .25), top / 2, z + .075), (.03, top - .3, .02), 'eye', ao=.2)
+        box(p, (0, top - .12, z), (2 * hw, .24, .14), 'primary')
+        box(p, (0, top - .25, z + .075), (2 * hw - .5, .03, .02), 'eye', ao=.2)
+    front(p, 0, 1.70, -.68, 4.40, 3.40, 'secondary', ao=-.15)
+    front(p, 0, 2.70, -.675, 2.6, .22, 'eye', ao=.25)
+    for x in (-.9, .9):
+        front(p, x, .55, -.675, .30, .14, 'skin', ao=.25)
+    # Raised boom barriers rest on each side, clear of the trim strips.
     for side in (-1, 1):
-        start = V(side * 3.70, 1.10, .55)
+        start = V(side * 3.35, 1.10, .55)
         end = start + V(-side * .80, 2.60, 0)
         rod(p, start, end, .05, 'skin', 4)
-        box(p, (side * 3.70, .55, .55), (.30, 1.10, .30), 'secondary')
+        box(p, (side * 3.35, .55, .55), (.30, 1.10, .30), 'secondary')
 
 
 @asset('canyon_cable_bundle', 'Sagging Cable Bundle')
@@ -317,13 +330,30 @@ def steam_vent(p):
     box(p, (0, .04, 0), (1.10, .08, .80), 'secondary')
     for x in (-.36, -.18, 0, .18, .36):
         box(p, (x, .085, 0), (.08, .01, .70), 'metal')
-    # A short stack with a cowl stands at one end. Steam rises from the grate.
+    # A short stack with a cowl stands at one end.
     spindle(p, .70, -.10, [(.16, 0), (.16, .90), (.24, .96), (.24, 1.06), (.10, 1.12)], 'metal', 6)
     spindle(p, .70, -.10, [(.17, .40), (.17, .48)], 'accent', 6)
-    # Thin steam wisps twist up from the grate.
-    for (x, z, y, r) in ((0, 0, .40, .20), (.10, -.05, .85, .26), (-.06, .04, 1.35, .30), (.12, 0, 1.85, .22)):
-        p.lathe([(r * .30, y - r * .40), (r, y - r * .05), (r * .60, y + r * .35), (r * .10, y + r * .50)], 7, 'skin',
-                center=(x, 0, z), scale_z=.55, cap_start=True, cap_end=True)
+    # A drain valve on the stack. It also keeps the footprint of the round-9 vent.
+    box(p, (.99, .60, -.10), (.18, .10, .10), 'accent')
+    # Tapered wisps rise from the grate and the stack. Each wisp is a thin twisted ribbon of
+    # light (eye) with a paler core (skin), so it reads as lit steam, not as solid balls.
+    wisps = (((-.30, .05), 1.55, .20, 0.0), ((.05, -.05), 1.90, .24, 1.6), ((.32, .10), 1.35, .17, 3.1),
+             ((.70, -.10), .90, .13, 4.4))
+    for (x0, z0), height, width, phase in wisps:
+        base = 1.12 if x0 > .6 else .09
+        pts, half = [], []
+        for i in range(6):
+            t = i / 5
+            a = phase + t * 2.4
+            pts.append(V(x0 + .10 * sin(a) + .10 * t, base + t * height, z0 + .08 * cos(a)))
+            half.append(width * (.35 + .65 * sin(pi * min(1.0, .2 + t * .9))) * (1 - .55 * t))
+        for k, role in ((0, 'eye'), (1, 'skin')):
+            turn = phase + k * pi / 2
+            u = V(cos(turn), 0, sin(turn))
+            scale = 1.0 if k == 0 else .55
+            left = [q - u * (h * scale) for q, h in zip(pts, half)]
+            right = [q + u * (h * scale) for q, h in zip(pts, half)]
+            p.loft([left, right], role, closed=False, two_sided=True, thickness=.006, ao=.15 if k else .05)
 
 
 @asset('canyon_wall_conduit', 'Pipe and Conduit Wall Run')
@@ -539,6 +569,11 @@ def tower_setback(p):
     box(p, (-.5, 11.0, -.5), (7.0, 10.0, 7.0), 'primary')
     window_grid(p, (-.5, 0, 3.001), X, 6.6, 6.6, 15.6, 4, 4, lit=((0, 1), (1, 3), (2, 0), (3, 2)))
     window_grid(p, (3.001, 0, -.5), -Z, 6.6, 6.6, 15.6, 4, 3, lit=((1, 1), (3, 0)))
+    strip_rows(p, (-.5, 0, -4.0), -Z, 6.4, 6.6, 15.6, 5, ((0, .1, .4), (1, .5, .8), (3, .2, .5), (4, .6, .9)), mullions=4)
+    strip_rows(p, (-4.0, 0, -.5), -X, 6.4, 6.6, 15.6, 5, ((1, .2, .5), (2, .6, .9), (4, .1, .3)), mullions=4)
+    for c, n in (((0, 0, -4.0), -Z), ((-4.0, 0, 0), -X)):
+        quad(p, V(*c) + Y * 2.4 + n * .01, Y.cross(n), Y, 6.8, 2.4, 'hair', ao=-.1)
+        quad(p, V(*c) + Y * 2.4 + n * .02, Y.cross(n), Y, 5.0, .9, 'skin', ao=.15)
     box(p, (3.5, 12.4, 1.0), (1.0, 3.6, 3.0), 'secondary')
     quad(p, (4.001, 12.4, 1.0), (0, 0, -1), Y, 2.60, 2.80, 'hair')
     quad(p, (4.002, 13.0, 1.0), (0, 0, -1), Y, 2.0, .30, 'eye', ao=.2)
@@ -627,14 +662,21 @@ def backdrop_block(p):
     for k, y in enumerate((5.6, 6.6, 7.6, 8.6)):
         side_mark(p, -3.899, y, 1.30, .40, .60, 'accent' if k % 2 else 'eye', 1, ao=.2)
     box(p, (1.6, H + .80, -.2), (2.0, 1.0, 1.2), 'metal')
-    # The rear face has its own windows, a service band, and a lit sign, so either side can face a street.
-    window_grid(p, (0, 0, -1.001), -X, 7.6, 3.2, 11.6, 4, 4, lit=((0, 2), (1, 0), (2, 3), (3, 1)))
-    quad(p, (0, 1.40, -1.001), -X, Y, 7.0, 1.60, 'secondary')
+    # A deep rear wing makes the block a volume, not a stage flat. It steps down 1.2 m and carries
+    # windows, a service band, and a lit sign on its rear and side faces.
+    box(p, (0, 5.4, -3.5), (7.6, 10.8, 5.0), 'primary', corner=.2)
+    box(p, (0, 10.95, -3.5), (7.8, .30, 5.2), 'secondary')
+    strip_rows(p, (0, 0, -6.0), -Z, 7.0, 3.2, 10.2, 4, ((0, .1, .4), (1, .5, .8), (2, .2, .5), (3, .6, .9)), mullions=4)
+    for sx in (-1, 1):
+        strip_rows(p, (sx * 3.8, 0, -3.5), X * sx, 4.4, 3.2, 10.2, 4, ((1, .2, .6), (3, .3, .7)), mullions=2)
+        quad(p, (sx * 3.801, 1.40, -3.5), (0, 0, -sx), Y, 4.2, 1.6, 'secondary')
+    quad(p, (0, 1.40, -6.001), -X, Y, 7.0, 1.60, 'secondary')
     for x, role in ((-2.2, 'eye'), (1.8, 'skin')):
-        quad(p, (x, 1.40, -1.002), -X, Y, 2.4, .90, role, ao=.15)
-    box(p, (3.95, 7.0, -1.15), (.10, 4.0, .30), 'secondary')
+        quad(p, (x, 1.40, -6.002), -X, Y, 2.4, .90, role, ao=.15)
+    box(p, (3.75, 7.0, -4.0), (.10, 4.0, .30), 'secondary')
     for k, y in enumerate((5.6, 6.6, 7.6, 8.6)):
-        side_mark(p, 3.899, y, -1.15, .22, .60, 'eye' if k % 2 else 'accent', -1, ao=.2)
+        side_mark(p, 3.801, y, -4.0, .22, .60, 'eye' if k % 2 else 'accent', 1, ao=.2)
+    box(p, (-1.6, 11.6, -3.8), (1.6, 1.0, 1.4), 'metal')
 
 
 @asset('canyon_storefront_angled', 'Angled Bay Storefront')
@@ -687,6 +729,23 @@ def lobby_escalator(p):
     normal = slope.cross(X)
     if normal.y < 0:
         normal = -normal
+    # The truss sides carry recessed panels between ribs, and a lit strip along the slope.
+    for s in (-1, 1):
+        x = s * (w / 2 + .151)
+        n = V(s, 0, 0)
+
+        def side(t, h):
+            return V(x, (rise - .45) * t + h, z0 + (z1 - z0) * t)
+
+        for t0 in (.06, .38, .70):
+            t1 = t0 + .26
+            p.face([p.vert(side(t0, .08)), p.vert(side(t1, .08)), p.vert(side(t1, .32)), p.vert(side(t0, .32))],
+                   'hair', ao=-.1, toward=n)
+        for t in (0.0, .32, .64, .96):
+            p.face([p.vert(side(t, 0) + n * .002), p.vert(side(t + .03, 0) + n * .002),
+                    p.vert(side(t + .03, .45) + n * .002), p.vert(side(t, .45) + n * .002)], 'metal', toward=n)
+        p.face([p.vert(side(0, .37) + n * .003), p.vert(side(1, .37) + n * .003), p.vert(side(1, .41) + n * .003),
+                p.vert(side(0, .41) + n * .003)], 'eye', ao=.2, toward=n)
 
     def on(t, x, lift=0.0):
         return V(x, .45 + (rise - .45) * t, z0 + (z1 - z0) * t) + normal * lift
