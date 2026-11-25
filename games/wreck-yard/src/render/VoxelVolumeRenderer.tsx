@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree, type ThreeElements } from '@react-three/fiber';
 import { buildMacroOccupancyVolume } from 'voxel-kit';
@@ -609,16 +609,18 @@ export function VoxelVolumeRenderer({
   }, [isWebGL2, worldOcclusion]);
 
   // Keep palette/materialParams uniforms bound without rebuilding materials.
-  for (const target of [material, portalMaterial]) {
-    if (target.uniforms.uPalette!.value !== paletteTex) {
-      target.uniforms.uPalette!.value = paletteTex;
-      target.uniformsNeedUpdate = true;
+  useLayoutEffect(() => {
+    for (const target of [material, portalMaterial]) {
+      if (target.uniforms.uPalette!.value !== paletteTex) {
+        target.uniforms.uPalette!.value = paletteTex;
+        target.uniformsNeedUpdate = true;
+      }
+      if (target.uniforms.uMaterialParams!.value !== materialParamsTex) {
+        target.uniforms.uMaterialParams!.value = materialParamsTex;
+        target.uniformsNeedUpdate = true;
+      }
     }
-    if (target.uniforms.uMaterialParams!.value !== materialParamsTex) {
-      target.uniforms.uMaterialParams!.value = materialParamsTex;
-      target.uniformsNeedUpdate = true;
-    }
-  }
+  }, [material, portalMaterial, paletteTex, materialParamsTex]);
 
   // Update 3D voxel + macro occupancy textures in place when dims are unchanged; only reallocate when dims change.
   const volumeState = useRef<{
@@ -629,22 +631,26 @@ export function VoxelVolumeRenderer({
     dimZ: number;
     voxels: Uint8Array | null;
     material: THREE.RawShaderMaterial | null;
-    disposed: THREE.Data3DTexture[];
   } | null>(null);
 
-  const current = volumeState.current;
-  if (
-    !current
-    || current.voxels !== voxels
-    || current.dimX !== dims.x
-    || current.dimY !== dims.y
-    || current.dimZ !== dims.z
-    || current.material !== material
-  ) {
+  useLayoutEffect(() => {
+    const current = volumeState.current;
+    if (
+      current
+      && current.voxels === voxels
+      && current.dimX === dims.x
+      && current.dimY === dims.y
+      && current.dimZ === dims.z
+      && current.material === material
+    ) {
+      return;
+    }
+
     const macroVolume = buildMacroOccupancyVolume(voxels, dims, 4);
     let voxelTex: THREE.Data3DTexture;
     let macroVoxelTex: THREE.Data3DTexture;
-    const disposed: THREE.Data3DTexture[] = current ? current.disposed : [];
+    let oldVoxelTex: THREE.Data3DTexture | null = null;
+    let oldMacroTex: THREE.Data3DTexture | null = null;
 
     if (
       current
@@ -660,7 +666,8 @@ export function VoxelVolumeRenderer({
       macroVoxelTex.needsUpdate = true;
     } else {
       if (current) {
-        disposed.push(current.voxelTex, current.macroVoxelTex);
+        oldVoxelTex = current.voxelTex;
+        oldMacroTex = current.macroVoxelTex;
       }
       voxelTex = makeVoxel3DTexture(voxels, dims.x, dims.y, dims.z);
       macroVoxelTex = makeVoxel3DTexture(
@@ -671,13 +678,17 @@ export function VoxelVolumeRenderer({
       );
     }
 
-    for (const target of [material, portalMaterial]) {
-      target.uniforms.uVoxels!.value = voxelTex;
-      target.uniforms.uMacroOcc!.value = macroVoxelTex;
-      (target.uniforms.uDims!.value as THREE.Vector3).set(dims.x, dims.y, dims.z);
-      target.uniforms.uMacroCellSize!.value = macroVolume.cellSize;
-      target.uniformsNeedUpdate = true;
-    }
+    material.uniforms.uVoxels!.value = voxelTex;
+    material.uniforms.uMacroOcc!.value = macroVoxelTex;
+    (material.uniforms.uDims!.value as THREE.Vector3).set(dims.x, dims.y, dims.z);
+    material.uniforms.uMacroCellSize!.value = macroVolume.cellSize;
+    material.uniformsNeedUpdate = true;
+
+    portalMaterial.uniforms.uVoxels!.value = voxelTex;
+    portalMaterial.uniforms.uMacroOcc!.value = macroVoxelTex;
+    (portalMaterial.uniforms.uDims!.value as THREE.Vector3).set(dims.x, dims.y, dims.z);
+    portalMaterial.uniforms.uMacroCellSize!.value = macroVolume.cellSize;
+    portalMaterial.uniformsNeedUpdate = true;
 
     volumeState.current = {
       voxelTex,
@@ -687,16 +698,11 @@ export function VoxelVolumeRenderer({
       dimZ: dims.z,
       voxels,
       material,
-      disposed,
     };
-  }
 
-  useEffect(() => {
-    const pending = volumeState.current?.disposed;
-    if (!pending || pending.length === 0) return;
-    for (const tex of pending) tex.dispose();
-    pending.length = 0;
-  }, [dims.x, dims.y, dims.z, voxels]);
+    oldVoxelTex?.dispose();
+    oldMacroTex?.dispose();
+  }, [dims.x, dims.y, dims.z, voxels, material, portalMaterial]);
 
   const scale = useMemo(
     () => new THREE.Vector3(dims.x * voxelSize, dims.y * voxelSize, dims.z * voxelSize),
@@ -704,13 +710,17 @@ export function VoxelVolumeRenderer({
   );
 
   useFrame(() => {
-    for (const target of [material, portalMaterial]) {
-      target.uniforms.uGravityHeld!.value = gravityRef?.current.held ? 1 : 0;
-      target.uniforms.uGravityTime!.value = gravityRef?.current.time ?? 0;
-    }
+    const held = gravityRef?.current.held ? 1 : 0;
+    const gTime = gravityRef?.current.time ?? 0;
+    material.uniforms.uGravityHeld!.value = held;
+    material.uniforms.uGravityTime!.value = gTime;
+    portalMaterial.uniforms.uGravityHeld!.value = held;
+    portalMaterial.uniforms.uGravityTime!.value = gTime;
+
     const heat = heatRef?.current;
-    material.uniforms.uHeatAge!.value = heat?.age ?? COLD_AGE;
-    portalMaterial.uniforms.uHeatAge!.value = heat?.age ?? COLD_AGE;
+    const heatAgeVal = heat?.age ?? COLD_AGE;
+    material.uniforms.uHeatAge!.value = heatAgeVal;
+    portalMaterial.uniforms.uHeatAge!.value = heatAgeVal;
     if (heat) {
       (material.uniforms.uHeatCenter!.value as THREE.Vector3).set(heat.at[0], heat.at[1], heat.at[2]);
       (portalMaterial.uniforms.uHeatCenter!.value as THREE.Vector3).set(heat.at[0], heat.at[1], heat.at[2]);
@@ -721,10 +731,10 @@ export function VoxelVolumeRenderer({
     const baseMesh = baseMeshRef.current;
     const copy = portalCopyRef?.current ?? null;
     if (copyMesh && baseMesh) {
-      baseMesh.updateWorldMatrix(true, false);
       copyMesh.visible = Boolean(copy);
       setObjectClip(portalMaterial, copy?.clipPlane ?? null);
       if (copy) {
+        baseMesh.updateWorldMatrix(true, false);
         copyMesh.matrix.copy(baseMesh.parent?.matrixWorld ?? new THREE.Matrix4()).invert()
           .multiply(copy.transform)
           .multiply(baseMesh.matrixWorld);
@@ -748,7 +758,6 @@ export function VoxelVolumeRenderer({
       if (!state) return;
       state.voxelTex.dispose();
       state.macroVoxelTex.dispose();
-      for (const tex of state.disposed) tex.dispose();
       volumeState.current = null;
     };
   }, []);

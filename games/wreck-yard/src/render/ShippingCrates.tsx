@@ -417,10 +417,13 @@ const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, f
     gravity.uGravityTime.value = reducedMotion.current ? 0 : clock.elapsedTime;
     gravity.uGravityHeldIndices.value.set(-1, -1, -1, -1);
     let heldCount = 0;
-    for (const player of render?.players ?? []) {
-      if (!player.grabbing || !render?.poses.has(player.grabbing)) continue;
-      const index = crateIndexById.get(player.grabbing);
-      if (index !== undefined && heldCount < 4) gravity.uGravityHeldIndices.value.setComponent(heldCount++, index);
+    if (render) {
+      for (let i = 0; i < render.players.length; i += 1) {
+        const player = render.players[i]!;
+        if (!player.grabbing || !render.poses.has(player.grabbing)) continue;
+        const index = crateIndexById.get(player.grabbing);
+        if (index !== undefined && heldCount < 4) gravity.uGravityHeldIndices.value.setComponent(heldCount++, index);
+      }
     }
     const bodyInstances = bodyMesh.current;
     const frameInstances = frameMesh.current;
@@ -615,7 +618,9 @@ function PortalCrateCopies({ crates, renderRef, skinGeometries, frameGeometry, m
   useFrame(({ clock }) => {
     const render = renderRef.current;
     if (!root.current) return;
-    const active = new Map((render?.portalStraddlers ?? [])
+    const straddlers = render?.portalStraddlers;
+    if ((!straddlers || straddlers.length === 0) && copies.size === 0) return;
+    const active = new Map((straddlers ?? [])
       .filter((entry) => entry.pairId === RETURNS_PAIR.id && crateById.has(entry.bodyId) && render?.poses.has(entry.bodyId))
       .map((entry) => [entry.bodyId, entry]));
     for (const [id, copy] of copies) {
