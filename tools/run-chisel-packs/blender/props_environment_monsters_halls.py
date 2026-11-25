@@ -465,25 +465,25 @@ def pillar(p):
 
 
 def colonnade(p):
-    # Gothic arcade colonnade bay with balcony (~1,650 tris, 4 m wide x 2.6 m deep, 5.06 m high):
-    # molded 9-voussoir archivolt with skull/boss keystone, recessed spandrel medallions, 3D dentil
-    # cornice, 7 turned stone balusters + newel piers, deeply recessed Gothic blind lancet with
-    # trefoil tracery & shield relief, diagonal aisle vault ribs, and a wrought-iron torch sconce.
+    # Grand Dwarven 2-story arcade & vaulted clerestory bay (~2,900 tris, 4 m wide x 2.64 m deep, 8.6 m hero):
+    # molded 9-voussoir archivolt, 3D Greek-key Dwarven fretwork entablature, turned stone balustrade,
+    # deeply recessed aisle Gothic blind lancet, AND upper Dwarven clerestory gallery with pointed
+    # blind arches, stepped bevel pilasters, diagonal vault springer ribs, and cornice frieze.
+    from props_environment_monsters_statuary import fretwork_band
     with p.placed(Matrix.Translation(V(0, 0, .90))):
         archivolt(p, 2.40, 2.60, .82, .48, trim='skin', segments=9)
-    # Carved keystone boss & spandrel relief roundels.
     p.plate(V(0, 3.58, 1.20), Z, Y, .30, .36, .06, 'accent', shrink=.68)
     section(p, [(-1.56, 2.60), (-1.20, 3.42), (1.20, 3.42), (1.56, 2.60), (2.0, 2.60), (2.0, 3.94), (-2.0, 3.94),
                 (-2.0, 2.60)], .70, 1.12, 'secondary')
     for s in (-1, 1):
-        with p.placed(Matrix.Translation(V(s*1.52, 3.44, 1.13)) @ Matrix.Rotation(math.pi/2, 4, 'X')):
+        with p.placed(Matrix.Translation(V(s * 1.52, 3.44, 1.13)) @ Matrix.Rotation(math.pi / 2, 4, 'X')):
             drum(p, 0, 0, 0, [(.24, 0), (.24, .06), (.14, .09)], 'accent', 8)
-    # Balcony deck, molded string-course & 3D dentil cornice.
+    # Balcony deck, 3D Dwarven fretwork entablature frieze & dentil cornice.
     block(p, 0, 4.07, 0, 4.0, .26, 2.64, 'skin')
-    block(p, 0, 3.84, 1.26, 4.0, .14, .26, 'accent')
+    fretwork_band(p, V(0, 3.84, 1.32), Z, Y, 3.84, .22, .05, cells=6, region='accent', inner='secondary')
     for k in range(8):
-        block(p, -1.75+k*.50, 3.70, 1.22, .22, .12, .16, 'skin', cap_start=False)
-    # Aisle back wall with deeply recessed Gothic blind lancet, mullion, trefoil boss & shield.
+        block(p, -1.75 + k * .50, 3.66, 1.22, .22, .11, .16, 'skin', cap_start=False)
+    # Aisle back wall with deeply recessed Gothic blind lancet, mullion & shield.
     block(p, 0, 2.0, -1.12, 4.0, 4.0, .36, 'skin')
     block(p, 0, .20, -.92, 4.0, .40, .16, 'secondary', cap_start=False)
     section(p, [(-.82, .40), (.82, .40), (.82, 2.38), (0, 3.10), (-.82, 2.38)], -.94, -.84, 'primary', .02)
@@ -496,60 +496,74 @@ def colonnade(p):
     # Crossing diagonal stone vault ribs + carved boss on the aisle ceiling soffit.
     block(p, 0, 3.70, 0, .26, .28, 2.10, 'secondary')
     for sx in (-1, 1):
-        strut(p, (sx*1.85, 3.45, -.95), (-sx*1.85, 3.45, .85), .09, 'secondary')
+        strut(p, (sx * 1.85, 3.45, -.95), (-sx * 1.85, 3.45, .85), .09, 'secondary')
     block(p, 0, 3.56, -.05, .36, .16, .36, 'accent', corner=.05, cap_start=False)
-    # Rich stone balustrade: corner newel piers, 7 turned balusters & beveled coping rail.
+    # Heavy Dwarven balustrade: chamfered corner piers, 7 turned balusters & beveled coping rail.
     for x in (-1.86, 1.86):
-        block(p, x, 4.62, 1.12, .28, .82, .28, 'secondary', corner=.03, cap_start=False)
+        block(p, x, 4.62, 1.12, .30, .84, .30, 'secondary', corner=.04, cap_start=False)
     for k in range(7):
-        x = -1.44+k*.48
+        x = -1.44 + k * .48
         p.lathe([(.085, 0), (.115, .24), (.065, .50), (.095, .72)], 6, 'accent', center=(x, 4.20, 1.12),
                 cap_start=True, cap_end=True)
-    block(p, 0, 5.00, 1.12, 4.0, .14, .26, 'skin', bevel=.02)
-    # Ornate wrought-iron torch sconce on the back wall.
+    block(p, 0, 5.02, 1.12, 4.0, .16, .28, 'skin', bevel=.025)
+    # Upper Dwarven clerestory wall (Y = 4.2..8.5 m) with twin recessed angular arches, stepped
+    # pilasters, fretwork cornice & angled roof-truss corbel ribs closing the upper hall cleanly!
+    block(p, 0, 6.35, -1.12, 4.0, 4.30, .36, 'skin')
+    for sx in (-1.78, 0.0, 1.78):
+        block(p, sx, 6.35, -.84, .42, 4.20, .32, 'secondary', corner=.04, cap_start=False)
+        block(p, sx, 8.20, -.64, .54, .42, .56, 'skin', corner=.05, cap_start=False)
+    for sx in (-.90, .90):
+        section(p, [(sx - .56, 4.45), (sx + .56, 4.45), (sx + .56, 6.85), (sx, 7.65), (sx - .56, 6.85)],
+                -.96, -.86, 'primary', .02)
+        section(p, [(sx - .42, 4.55), (sx + .42, 4.55), (sx + .42, 6.75), (sx, 7.45), (sx - .42, 6.75)],
+                -.98, -.92, 'secondary', -.32)
+    # Upper angled vaulted stone eaves + carved diagonal rafters rising toward the hall center.
+    block(p, 0, 8.48, -.20, 4.0, .28, 2.20, 'secondary', bevel=.03)
+    fretwork_band(p, V(0, 8.10, -.88), Z, Y, 3.60, .24, .045, cells=5, region='accent', inner='secondary')
+    for sx in (-1.68, 1.68):
+        strut(p, (sx, 5.65, -.74), (sx, 8.42, 1.18), .16, 'secondary')
+        strut(p, (sx, 7.10, -.74), (sx, 8.48, .65), .12, 'skin')
+    # Wrought-iron torch sconce on the aisle back wall.
     block(p, 1.30, 2.86, -.88, .18, .48, .10, 'metal', corner=.03, cap_start=False)
     strut(p, (1.30, 2.74, -.86), (1.30, 3.00, -.68), .03, 'metal')
     p.lathe([(.06, 2.94), (.11, 3.06), (.09, 3.12)], 6, 'metal', center=(1.30, 0, -.68), cap_start=True)
-    spike(p, 1.30, 3.10, -.68, .10, .36, 0, .02, 'eye')
+    stake(p, 1.30, 3.10, -.68, .10, .36, 'eye')
 
 
 def chandelier(p):
-    # Ornate double-tier wrought-iron wheel chandelier (~1,200 tris, 3.0 m module): scalloped
-    # riveted lower & upper hoops, radial scroll spokes, real chained suspension rods, 10 dripping
-    # tallow candles in iron sconces with flames, and a sculpted drop finial.
+    # Ornate Dwarven iron wheel fire-chandelier (~1,550 tris, 3.2 m module): heavy faceted octagonal
+    # riveted iron wheel, radial cross-spokes, 8 forged fire-baskets with multi-tongue jagged flames,
+    # real chained suspension rods, and sculpted iron drop finial.
     from props_environment_monsters_statuary import chain
     with p.placed(Matrix.Translation(V(0, .70, 0))):
-        drum(p, 0, 0, 0, [(1.02, 0), (1.08, .08), (1.04, .18), (.92, .18), (.90, .06)], 'metal', 12)
-        drum(p, 0, .62, 0, [(.54, 0), (.58, .06), (.50, .12), (.48, .04)], 'metal', 10)
-    # Radial spokes & iron bosses linking hub to lower and upper wheel rims.
-    for i in range(6):
-        a = i*math.tau/6
-        c, s = math.cos(a), math.sin(a)
-        strut(p, (0, .78, 0), (c*.96, .78, s*.96), .028, 'metal')
-        strut(p, (0, 1.36, 0), (c*.50, 1.36, s*.50), .022, 'metal')
-        p.tube([V(c*.52, 1.34, s*.52), V(c*.76, 1.12, s*.76), V(c*.98, .86, s*.98)],
-               [.024, .022, .024], 4, 'metal', up=Z)
-    # 8 lower + 4 upper iron drip-pan sconces with tallow candles and flames.
+        drum(p, 0, 0, 0, [(1.14, 0), (1.22, .10), (1.18, .24), (1.02, .24), (1.00, .08)], 'metal', 8)
+        drum(p, 0, .64, 0, [(.58, 0), (.64, .08), (.54, .16), (.52, .05)], 'metal', 8)
     for i in range(8):
-        a = i*math.tau/8
-        x, z = math.cos(a)*1.04, math.sin(a)*1.04
-        drum(p, x, .86, z, [(.09, 0), (.11, .03), (.05, .04)], 'metal', 6)
-        drum(p, x, .90, z, [(.045, 0), (.040, .24)], 'accent', 6)
-        stake(p, x, 1.14, z, .042, .17, 'eye')
+        a = i * math.tau / 8
+        c, s = math.cos(a), math.sin(a)
+        strut(p, (0, .82, 0), (c * 1.08, .82, s * 1.08), .032, 'metal')
+        if i % 2 == 0:
+            strut(p, (0, 1.40, 0), (c * .54, 1.40, s * .54), .024, 'metal')
+            p.tube([V(c * .56, 1.38, s * .56), V(c * .84, 1.14, s * .84), V(c * 1.10, .90, s * 1.10)],
+                   [.028, .024, .028], 4, 'metal', up=Z)
+        # Heavy riveted iron fire-basket + glowing ember bed + 3 jagged flame tongues per basket.
+        x, z = c * 1.18, s * 1.18
+        drum(p, x, .90, z, [(.10, 0), (.18, .10), (.20, .20), (.15, .21)], 'metal', 6)
+        stake(p, x, 1.06, z, .095, .42, 'eye', sides=4, dx=c * .03, dz=s * .03)
+        stake(p, x - s * .06, 1.06, z + c * .06, .065, .28, 'eye', sides=4, dx=-s * .04, dz=c * .04)
+        stake(p, x + s * .06, 1.06, z - c * .06, .06, .24, 'eye', sides=4, dx=s * .04, dz=-c * .04)
     for i in range(4):
-        a = i*math.tau/4+math.pi/4
-        x, z = math.cos(a)*.55, math.sin(a)*.55
-        drum(p, x, 1.44, z, [(.08, 0), (.09, .025), (.045, .035)], 'metal', 6)
-        drum(p, x, 1.47, z, [(.040, 0), (.036, .20)], 'accent', 5)
-        stake(p, x, 1.67, z, .038, .15, 'eye')
+        a = i * math.tau / 4 + math.pi / 4
+        x, z = math.cos(a) * .58, math.sin(a) * .58
+        drum(p, x, 1.48, z, [(.09, 0), (.13, .08), (.11, .14)], 'metal', 6)
+        stake(p, x, 1.58, z, .072, .30, 'eye', sides=4)
     # Four real linked iron suspension chains rising to the ceiling crown ring.
     for i in range(4):
-        a = i*math.tau/4
-        chain(p, (math.cos(a)*.98, .88, math.sin(a)*.98), (math.cos(a)*.12, 2.86, math.sin(a)*.12), 10, .036, 'metal')
-    drum(p, 0, 2.82, 0, [(.16, 0), (.18, .08), (.12, .18)], 'metal', 8)
-    # Central iron rod & sculpted Gothic drop finial (lowest point at Y = 0).
-    strut(p, (0, .68, 0), (0, 2.84, 0), .032, 'metal')
-    p.lathe([(.14, .34), (.22, .52), (.18, .64), (.12, .74)], 8, 'metal', cap_end=True, tip_start=V(0, 0, 0))
+        a = i * math.tau / 4
+        chain(p, (math.cos(a) * 1.08, .94, math.sin(a) * 1.08), (math.cos(a) * .14, 2.94, math.sin(a) * .14), 10, .040, 'metal')
+    drum(p, 0, 2.90, 0, [(.18, 0), (.22, .08), (.14, .20)], 'metal', 8)
+    strut(p, (0, .68, 0), (0, 2.92, 0), .036, 'metal')
+    p.lathe([(.16, .34), (.25, .54), (.20, .68), (.14, .78)], 8, 'metal', cap_end=True, tip_start=V(0, 0, 0))
 
 
 # ---- Story debris ----------------------------------------------------------------------

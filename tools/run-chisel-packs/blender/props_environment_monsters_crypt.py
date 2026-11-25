@@ -242,15 +242,38 @@ def soul_brazier(p):
         p2 = V(c2*.62, 1.32, s2*.62)
         chain(p, p1, pm, 4, .036, 'metal')
         chain(p, pm, p2, 4, .036, 'metal')
-    # Wide riveted iron fire cauldron with closed rim & coal bed.
-    p.lathe([(.26, 1.10), (.56, 1.22), (.68, 1.36), (.66, 1.45), (.56, 1.46)], 12, 'metal',
+    # Wide riveted iron fire cauldron with closed rim & glowing coal bed.
+    p.lathe([(.26, 1.10), (.58, 1.22), (.72, 1.36), (.70, 1.46), (.58, 1.48)], 8, 'metal',
             cap_end=True, band_regions=['metal', 'primary', 'accent', 'metal'])
-    p.lathe([(.54, 1.45), (.48, 1.48)], 10, 'secondary', cap_end=True)
-    # Multi-layered spiraling emerald soul flames.
-    for k, (dx, dz, h, r) in enumerate(((0, 0, .94, .28), (.22, .12, .66, .19), (-.22, -.12, .72, .20),
-                                        (.08, -.24, .56, .16), (-.16, .20, .52, .15), (.24, -.08, .44, .13))):
-        p.lathe([(r, 1.46), (r*.72, 1.46+h*.42), (r*.36, 1.46+h*.76)], 6, 'eye', center=(dx, 0, dz),
-                phase=k*.45, tip_end=V(dx+.05*math.cos(k), 1.46+h, dz+.05*math.sin(k)))
+    p.lathe([(.56, 1.46), (.50, 1.50)], 8, 'eye', cap_end=True)
+    # Multi-tier jagged spiraling faceted emerald soul-flame spire (crisp angular low-poly tongues!).
+    flame_blades = (
+        (0.0, 0.0, 1.85, .36, .06, .04),
+        (.22, .14, 1.42, .24, .14, -.06),
+        (-.24, -.12, 1.48, .25, -.14, .08),
+        (.10, -.26, 1.24, .21, -.06, -.12),
+        (-.18, .22, 1.18, .20, .08, .12),
+        (.32, -.12, .96, .17, .16, -.08),
+        (-.30, .14, .92, .16, -.16, .10),
+        (.04, .30, .86, .16, .04, .16),
+        (-.08, -.32, .82, .15, -.08, -.14),
+        (.24, .26, .72, .13, .14, .12),
+        (-.26, -.24, .70, .13, -.14, -.12),
+    )
+    for k, (dx, dz, h, r, lx, lz) in enumerate(flame_blades):
+        p.tube(
+            [
+                V(dx, 1.46, dz),
+                V(dx + lx * .35, 1.46 + h * .34, dz + lz * .35),
+                V(dx + lx * .80, 1.46 + h * .70, dz + lz * .80),
+            ],
+            [r, r * .76, r * .34],
+            4,
+            'eye',
+            up=Z,
+            phase=k * .55,
+            tip_end=V(dx + lx * 1.15, 1.46 + h, dz + lz * 1.15),
+        )
 
 
 def wall_torch(p):

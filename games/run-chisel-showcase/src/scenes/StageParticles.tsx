@@ -19,7 +19,7 @@ const ROUTE_PARTICLES: Readonly<Partial<Record<`${ContextPackKey}/${string}`, Pa
     center: [0, 3.8, 15.5], spread: [12, 3.5, 11], count: 85, color: '#ff9e3d', size: 9, opacity: 0.88, riseSpeed: 0.55, additive: true,
   },
   'monsters/ash-king-colonnade': {
-    center: [0, 1.8, 8.0], spread: [7, 2.2, 10], count: 65, color: '#58e8a8', size: 7, opacity: 0.65, riseSpeed: 0.25, additive: true,
+    center: [0, 3.3, -7.2], spread: [10.5, 4.8, 12], count: 95, color: '#6eff9e', size: 8, opacity: 0.72, riseSpeed: 0.30, additive: true,
   },
   'cyberpunk/mercy_line': {
     center: [-6.5, 1.9, 8.2], spread: [6, 2.4, 5], count: 70, color: '#7ff6ff', size: 8, opacity: 0.36, riseSpeed: 0.38, additive: true,

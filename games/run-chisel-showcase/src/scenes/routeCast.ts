@@ -99,9 +99,14 @@ const ROUTE_LIGHTS: Readonly<Partial<Record<`${ContextPackKey}/${string}`, reado
     { position: [0, 3.4, 7.2], color: '#38e880', intensity: 11, distance: 14 },
   ],
   'monsters/ash-king-colonnade': [
-    { position: [1.1, 1.4, 7.0], color: '#ffaa42', intensity: 9, distance: 12 },
-    { position: [-3.0, 2.4, 11.2], color: '#42d896', intensity: 8, distance: 14 },
-    { position: [0, 2.5, 1.5], color: '#ff6a38', intensity: 10, distance: 14 },
+    // Entry catacomb practicals (stop 1/4)
+    { position: [1.1, 1.4, 7.0], color: '#ffaa42', intensity: 8, distance: 12 },
+    { position: [-3.0, 2.4, 11.2], color: '#42d896', intensity: 7, distance: 14 },
+    // Grand Vaulted Hall practicals (stops 3/4 & 4/4 — crisp emerald altar + twin king uplight + warm chandeliers)
+    { position: [0.0, 2.9, -9.6], color: '#52ff8c', intensity: 24, distance: 22 },
+    { position: [0.0, 6.0, -10.8], color: '#4cf88a', intensity: 28, distance: 24 },
+    { position: [0.0, 7.1, -2.0], color: '#ff9634', intensity: 11, distance: 14 },
+    { position: [0.0, 7.3, -7.4], color: '#ff9836', intensity: 12, distance: 14 },
   ],
   'medieval/harrowgate': [
     { position: [-2.0, 4.8, 10.0], color: '#ffb852', intensity: 10, distance: 13 },

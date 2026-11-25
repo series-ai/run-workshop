@@ -417,16 +417,16 @@ def _make_hemisphere_rays(count=12):
     return tuple(rays)
 
 
-_AO_HEMISPHERE_RAYS = _make_hemisphere_rays(12)
+_AO_HEMISPHERE_RAYS = _make_hemisphere_rays(16)
 
 
 def _bake_prop_bvh_ao(mesh):
-    """Bake local BVH hemisphere crevice AO + base contact darkening into mesh.uvs[:, 1].
+    """Bake local BVH hemisphere crevice AO + dihedral edge-wear curvature + base contact darkening
+    into mesh.uvs[:, 1].
 
     Runs in Blender's C++ BVHTree on the finalized prop mesh before `_bake_prop_colors`, so both
     the showcase UV shade channel and the baked `COLOR_0` vertex colors for RUN games receive
-    authentic self-occlusion in recessed eaves, wheel wells, arches, and wall-to-ground joints
-    at zero runtime GPU cost.
+    authentic Synty-style dark crevices and bright chiseled bevel edges at zero runtime GPU cost.
     """
     from mathutils.bvhtree import BVHTree
 
@@ -443,7 +443,7 @@ def _bake_prop_bvh_ao(mesh):
     if diag < 1e-4:
         return
     is_flat_ground = float(high[1]) <= 0.35 and height <= 0.38
-    max_dist = min(1.35, max(0.32, diag * 0.34))
+    max_dist = min(1.65, max(0.38, diag * 0.38))
     eps = max(0.008, min(0.025, diag * 0.004))
 
     verts_list = pos.tolist()
@@ -453,9 +453,20 @@ def _bake_prop_bvh_ao(mesh):
     eye_u = REGION_U['eye']
     ao_sum = np.zeros(len(pos), dtype=np.float64)
     ao_cnt = np.zeros(len(pos), dtype=np.int32)
+    curv_sum = np.zeros(len(pos), dtype=np.float64)
+    curv_cnt = np.zeros(len(pos), dtype=np.int32)
     ray_count = float(len(_AO_HEMISPHERE_RAYS))
 
-    for t in tris_list:
+    # Build quantized-position edge map for faceted dihedral curvature (convex edge wear / concave creases).
+    qpos = [
+        (int(round(float(p[0]) * 1e4)), int(round(float(p[1]) * 1e4)), int(round(float(p[2]) * 1e4)))
+        for p in pos
+    ]
+    edge_faces = {}
+    face_norms = []
+    face_cents = []
+
+    for fi, t in enumerate(tris_list):
         i0, i1, i2 = t
         p0, p1, p2 = pos[i0], pos[i1], pos[i2]
         cx = (p0[0] + p1[0] + p2[0]) / 3.0
@@ -463,6 +474,20 @@ def _bake_prop_bvh_ao(mesh):
         cz = (p0[2] + p1[2] + p2[2]) / 3.0
         n = mesh.normals[i0]
         nx, ny, nz = float(n[0]), float(n[1]), float(n[2])
+        face_norms.append((nx, ny, nz))
+        face_cents.append((cx, cy, cz))
+
+        q0, q1, q2 = qpos[i0], qpos[i1], qpos[i2]
+        for (qa, qb, va, vb) in ((q0, q1, i0, i1), (q1, q2, i1, i2), (q2, q0, i2, i0)):
+            if qa == qb:
+                continue
+            ek = (qa, qb) if qa < qb else (qb, qa)
+            lst = edge_faces.get(ek)
+            if lst is None:
+                edge_faces[ek] = [(fi, va, vb)]
+            elif len(lst) < 2:
+                lst.append((fi, va, vb))
+
         if is_flat_ground and ny > 0.85:
             continue
 
@@ -496,12 +521,12 @@ def _bake_prop_bvh_ao(mesh):
         contact = 0.0
         if height > 0.65 and low[1] <= 0.08 and ny < 0.72:
             above = max(0.0, cy - float(low[1]))
-            if above < 0.34:
-                contact = 0.075 * (1.0 - above / 0.34)
+            if above < 0.42:
+                contact = 0.095 * (1.0 - above / 0.42)
 
-        delta = 0.24 * occ + contact
+        delta = 0.36 * occ + contact
         if abs(float(mesh.uvs[i0, 0]) - eye_u) < 0.05:
-            delta *= 0.35
+            delta *= 0.25
         if delta > 0.0:
             ao_sum[i0] += delta
             ao_sum[i1] += delta
@@ -510,9 +535,39 @@ def _bake_prop_bvh_ao(mesh):
         ao_cnt[i1] += 1
         ao_cnt[i2] += 1
 
+    # Dihedral curvature pass: convex bevels catch edge-wear light, concave grooves drop dark.
+    for lst in edge_faces.values():
+        if len(lst) != 2:
+            continue
+        (f1, a1, b1), (f2, a2, b2) = lst
+        n1 = face_norms[f1]
+        n2 = face_norms[f2]
+        dot = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]
+        if dot > 0.95:
+            continue
+        c1 = face_cents[f1]
+        c2 = face_cents[f2]
+        sgn = n1[0] * (c2[0] - c1[0]) + n1[1] * (c2[1] - c1[1]) + n1[2] * (c2[2] - c1[2])
+        sharp = min(1.0, max(0.0, (1.0 - dot) * 0.9))
+        if sgn < -1e-6:
+            shift = 0.078 * sharp
+        elif sgn > 1e-6:
+            shift = -0.105 * sharp
+        else:
+            continue
+        for vi in (a1, b1, a2, b2):
+            if abs(float(mesh.uvs[vi, 0]) - eye_u) < 0.05:
+                continue
+            curv_sum[vi] += shift
+            curv_cnt[vi] += 1
+
     mask = ao_cnt > 0
     if np.any(mask):
-        mesh.uvs[mask, 1] = np.clip(mesh.uvs[mask, 1] - (ao_sum[mask] / ao_cnt[mask]), V_MIN, V_MAX)
+        mesh.uvs[mask, 1] -= ao_sum[mask] / ao_cnt[mask]
+    cmask = curv_cnt > 0
+    if np.any(cmask):
+        mesh.uvs[cmask, 1] += curv_sum[cmask] / curv_cnt[cmask]
+    mesh.uvs[:, 1] = np.clip(mesh.uvs[:, 1], V_MIN, V_MAX)
 
 
 def _bake_prop_colors(mesh, pack):
