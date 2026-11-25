@@ -2,7 +2,7 @@ import type { ShowcaseState } from '../sim/showcase';
 import type { AttractionState } from '../sim/attractions';
 import type { SyncplayRunnerStatus } from '@series-inc/rundot-syncplay/browser';
 import { lerp, lerpAngle, quatNlerp, type Quat, type Vec3 } from '../sim/math';
-import { isShell } from '../sim/physics';
+import { isShell, type YardPhysicsBody3D } from '../sim/physics';
 import type { BuggyWheelState, ContraptionState, Impact, YardBody, YardState, YardStats, ToolFeedback } from '../sim/state';
 import { TANK_SPEC } from '../sim/constants';
 import type { SoundMotion } from '../audio/cues';
@@ -55,6 +55,30 @@ export interface YardRender {
   readonly floating: number;
 }
 
+interface CachedBodyRender {
+  readonly pose: RenderPose;
+  readonly soundDry: SoundMotion;
+  readonly soundWet: SoundMotion;
+}
+const BODY_RENDER_CACHE = new WeakMap<YardPhysicsBody3D, CachedBodyRender>();
+
+function cachedBodyRender(physics: YardPhysicsBody3D): CachedBodyRender {
+  const cached = BODY_RENDER_CACHE.get(physics);
+  if (cached) return cached;
+  const position: Vec3 = [physics.x, physics.y, physics.z];
+  const velocity: Vec3 = [physics.vx, physics.vy, physics.vz];
+  const rotation: Quat = physics.orientation
+    ? [physics.orientation.x, physics.orientation.y, physics.orientation.z, physics.orientation.w]
+    : [0, 0, 0, 1];
+  const entry: CachedBodyRender = {
+    pose: { teleportCounter: physics.teleportCounter, position, rotation },
+    soundDry: { position, velocity, submerged: false },
+    soundWet: { position, velocity, submerged: true },
+  };
+  BODY_RENDER_CACHE.set(physics, entry);
+  return entry;
+}
+
 export function projectYard(state: YardState, context: { readonly localSlot: number; readonly status: SyncplayRunnerStatus }): YardRender {
   const phaseStart = beginPhase('render.project');
   const poses = new Map<string, RenderPose>();
@@ -71,17 +95,12 @@ export function projectYard(state: YardState, context: { readonly localSlot: num
   let floating = 0;
   for (const physics of state.world.bodies) {
     if (isShell(physics.id)) continue;
-    const rotation: Quat = physics.orientation
-      ? [physics.orientation.x, physics.orientation.y, physics.orientation.z, physics.orientation.w]
-      : [0, 0, 0, 1];
-    poses.set(physics.id, { teleportCounter: physics.teleportCounter, position: [physics.x, physics.y, physics.z], rotation });
-    soundMotions.set(physics.id, {
-      position: [physics.x, physics.y, physics.z],
-      velocity: [physics.vx, physics.vy, physics.vz],
-      submerged: submergedBodyIds.has(physics.id),
-    });
+    const cached = cachedBodyRender(physics);
+    const submerged = submergedBodyIds.has(physics.id);
+    poses.set(physics.id, cached.pose);
+    soundMotions.set(physics.id, submerged ? cached.soundWet : cached.soundDry);
     const isSubmerged = submergedBodyIds.size > 0
-      ? submergedBodyIds.has(physics.id)
+      ? submerged
       : (physics.kind === 'dynamic' && physics.y < TANK_SPEC.surfaceY + 0.3 && physics.y > TANK_SPEC.bottomY
         && Math.abs(physics.x - TANK_SPEC.center[0]) < TANK_SPEC.innerSize[0] * 0.5
         && Math.abs(physics.z - TANK_SPEC.center[2]) < TANK_SPEC.innerSize[2] * 0.5);
@@ -141,7 +160,7 @@ export function interpolateYard(previous: YardRender, current: YardRender, alpha
   let poses: Map<string, RenderPose> | null = null;
   for (const [id, pose] of current.poses) {
     const before = previous.poses.get(id);
-    if (!before || before.teleportCounter !== pose.teleportCounter
+    if (!before || before === pose || before.teleportCounter !== pose.teleportCounter
       || (before.position[0] === pose.position[0] && before.position[1] === pose.position[1] && before.position[2] === pose.position[2]
         && before.rotation[0] === pose.rotation[0] && before.rotation[1] === pose.rotation[1]
         && before.rotation[2] === pose.rotation[2] && before.rotation[3] === pose.rotation[3])) {

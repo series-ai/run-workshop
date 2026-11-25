@@ -136,6 +136,24 @@ describe('native performance regressions', () => {
     expect(controller.getRender()!.players[0]!.position).not.toEqual(resumed.players[0]!.position);
   });
 
+  it('reuses immutable physics body objects across ticks for stationary bodies and captures Syncplay diagnostics', async () => {
+    const sim = testSim();
+    const firstRead = readWorldState(sim.physics);
+    const secondRead = readWorldState(sim.physics);
+    const stationaryFirst = firstRead.bodies.find((body) => body.id === 'ballast-box');
+    const stationarySecond = secondRead.bodies.find((body) => body.id === 'ballast-box');
+    expect(stationaryFirst).toBeDefined();
+    expect(stationarySecond).toBe(stationaryFirst);
+
+    const controller = await solo();
+    perfRecorder.start({ maxDurationMs: 60_000 });
+    controller.pump(0);
+    controller.pump(34);
+    controller.pump(68);
+    const report = perfRecorder.export();
+    expect(report.counterSummary['syncplay.projectionMs']?.count).toBeGreaterThanOrEqual(2);
+  });
+
   it('refreshes cached native IDs after same-count replacement and both restore paths', () => {
     const sim = testSim();
     const original = readWorldState(sim.physics);

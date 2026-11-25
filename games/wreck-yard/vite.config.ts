@@ -46,7 +46,20 @@ export default defineConfig(({ mode, command }) => {
       // Keep the external Syncplay WASM next to its module.
       exclude: ['@series-inc/rundot-game-sdk', '@series-inc/rundot-syncplay'],
     },
-    build: { target: 'es2022' }, // Support top-level await for embedded libraries
+    build: {
+      target: 'es2022', // Support top-level await for embedded libraries
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('/node_modules/three/')) return 'vendor-three';
+            if (id.includes('/node_modules/@react-three/') || id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/')) return 'vendor-react';
+            if (id.includes('/node_modules/@series-inc/rundot-syncplay/')) return 'vendor-syncplay';
+            if (id.includes('/node_modules/@series-inc/rundot-game-sdk/')) return 'vendor-rundot-sdk';
+            return undefined;
+          },
+        },
+      },
+    },
     // fs.allow: the voxel-kit file: dependency symlinks outside this
     // project's root; let the dev server serve its TypeScript source.
     // Setting `allow` replaces Vite's default list, so '.' (the project

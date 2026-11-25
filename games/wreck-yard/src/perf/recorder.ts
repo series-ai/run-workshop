@@ -80,6 +80,12 @@ export const COUNTER_LABELS = [
   'syncplay.resimulationMs',
   'syncplay.rollbacks',
   'syncplay.backlogTicks',
+  'syncplay.captureMs',
+  'syncplay.restoreMs',
+  'syncplay.checksumMs',
+  'syncplay.projectionMs',
+  'syncplay.predictedTicks',
+  'syncplay.replayedTicks',
 ] as const;
 
 export const INPUT_STAGES = ['event', 'sample', 'apply', 'renderSubmission'] as const;

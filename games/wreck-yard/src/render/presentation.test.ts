@@ -52,8 +52,27 @@ describe('presentation', () => {
     const state = initialState(1);
     const a = projectYard(state, context);
     const b = projectYard({ ...state, frame: 1 }, context);
+    expect(a.poses.get('ballast-box')).toBe(b.poses.get('ballast-box'));
     expect(interpolateYard(a, b, 0.5).poses).toBe(b.poses);
     expect(interpolateYard(a, b, 1)).toBe(b);
+  });
+
+  it('keeps stationary body pose references identical when another body moves', () => {
+    const state = initialState(1);
+    const moved = {
+      ...state,
+      frame: 1,
+      world: {
+        ...state.world,
+        bodies: state.world.bodies.map((b) => (b.id === 'ballast-box' ? { ...b, x: b.x + 1 } : b)),
+      },
+    };
+    const a = projectYard(state, context);
+    const b = projectYard(moved, context);
+    const mid = interpolateYard(a, b, 0.5);
+    expect(mid.poses.get('ballast-box')).not.toBe(b.poses.get('ballast-box'));
+    expect(mid.poses.get('steel-gantry')).toBe(b.poses.get('steel-gantry'));
+    expect(a.poses.get('steel-gantry')).toBe(b.poses.get('steel-gantry'));
   });
 
 });

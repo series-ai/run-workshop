@@ -10,7 +10,7 @@ import { crateArtGeometry, type CrateArtCells } from './crateArtMesh';
 import { crateTone, toneOfFaces } from '../sim/crateArt';
 import { voxelStats } from '../sim/physics';
 import type { CrateArrow, CrateFace, YardBody } from '../sim/state';
-import type { YardRender } from './presentation';
+import type { RenderPose, YardRender } from './presentation';
 import { ART_STYLE } from './style/artStyle';
 import { getToonGradientMap } from './style/toonMaterial';
 import { CRATE_APPEARANCE } from './crateAppearance';
@@ -371,7 +371,11 @@ function CrateBatch({ crates, renderRef, bodyGeometry, frameGeometry, bodyMateri
   const bodyMesh = useRef<THREE.InstancedMesh>(null);
   const frameMesh = useRef<THREE.InstancedMesh>(null);
   const transform = useMemo(() => new THREE.Object3D(), []);
-  const previousPoses = useMemo(() => new Float64Array(MAX_INSTANCED_CRATES * 8).fill(NaN), [crates]);
+  const crateIndexById = useMemo(() => new Map(crates.map((body, index) => [body.id, index])), [crates]);
+  const previousRender = useMemo(() => ({ current: null as YardRender | null }), [crates]);
+  const previousPoseRefs = useMemo(() => new Array<RenderPose | undefined>(MAX_INSTANCED_CRATES), [crates]);
+  const previousHidden = useMemo(() => new Uint8Array(MAX_INSTANCED_CRATES).fill(2), [crates]);
+  const previousPoses = useMemo(() => new Float64Array(MAX_INSTANCED_CRATES * 7).fill(NaN), [crates]);
   const previousMatrices = useMemo(() => new Float32Array(MAX_INSTANCED_CRATES * 16).fill(NaN), [crates]);
 
   useLayoutEffect(() => {
@@ -392,8 +396,8 @@ function CrateBatch({ crates, renderRef, bodyGeometry, frameGeometry, bodyMateri
     let heldCount = 0;
     for (const player of render?.players ?? []) {
       if (!player.grabbing || !render?.poses.has(player.grabbing)) continue;
-      const index = crates.findIndex((body) => body.id === player.grabbing);
-      if (index >= 0 && heldCount < 4) gravity.uGravityHeldIndices.value.setComponent(heldCount++, index);
+      const index = crateIndexById.get(player.grabbing);
+      if (index !== undefined && heldCount < 4) gravity.uGravityHeldIndices.value.setComponent(heldCount++, index);
     }
     const bodyInstances = bodyMesh.current;
     const frameInstances = frameMesh.current;
@@ -402,21 +406,46 @@ function CrateBatch({ crates, renderRef, bodyGeometry, frameGeometry, bodyMateri
     const timing = beginPhase('crates.upload');
     bodyInstances.count = crates.length;
     frameInstances.count = crates.length;
+    if (render && render === previousRender.current) {
+      perfCount('crates.instanceWrites', 0);
+      endPhase('crates.upload', timing);
+      return;
+    }
+    previousRender.current = render;
+    const straddlers = render?.portalStraddlers;
+    const hasReturnsStraddlers = Boolean(straddlers?.length && straddlers.some((entry) => entry.pairId === RETURNS_PAIR.id));
     let writes = 0;
     let firstChanged = crates.length;
     let lastChanged = -1;
     for (let index = 0; index < crates.length; index += 1) {
-      const pose = render?.poses.get(crates[index]!.id);
-      const straddlingPortal = render?.portalStraddlers?.some((entry) => entry.bodyId === crates[index]!.id && entry.pairId === RETURNS_PAIR.id) ?? false;
+      const crateId = crates[index]!.id;
+      const pose = render?.poses.get(crateId);
+      const straddlingPortal = hasReturnsStraddlers && straddlers!.some((entry) => entry.bodyId === crateId && entry.pairId === RETURNS_PAIR.id);
       const hidden = !pose || straddlingPortal;
-      const poseOffset = index * 8;
-      if (previousPoses[poseOffset + 7] === Number(hidden) && (hidden || (
-        pose!.position.every((value, axis) => value === previousPoses[poseOffset + axis])
-        && pose!.rotation.every((value, axis) => value === previousPoses[poseOffset + 3 + axis])))) continue;
-      previousPoses[poseOffset + 7] = Number(hidden);
+      const hiddenFlag = hidden ? 1 : 0;
+      if (previousHidden[index] === hiddenFlag && (hidden || pose === previousPoseRefs[index])) continue;
+      const poseOffset = index * 7;
+      if (previousHidden[index] === hiddenFlag && !hidden
+        && pose!.position[0] === previousPoses[poseOffset]
+        && pose!.position[1] === previousPoses[poseOffset + 1]
+        && pose!.position[2] === previousPoses[poseOffset + 2]
+        && pose!.rotation[0] === previousPoses[poseOffset + 3]
+        && pose!.rotation[1] === previousPoses[poseOffset + 4]
+        && pose!.rotation[2] === previousPoses[poseOffset + 5]
+        && pose!.rotation[3] === previousPoses[poseOffset + 6]) {
+        previousPoseRefs[index] = pose;
+        continue;
+      }
+      previousHidden[index] = hiddenFlag;
+      previousPoseRefs[index] = hidden ? undefined : pose;
       if (pose) {
-        previousPoses.set(pose.position, poseOffset);
-        previousPoses.set(pose.rotation, poseOffset + 3);
+        previousPoses[poseOffset] = pose.position[0];
+        previousPoses[poseOffset + 1] = pose.position[1];
+        previousPoses[poseOffset + 2] = pose.position[2];
+        previousPoses[poseOffset + 3] = pose.rotation[0];
+        previousPoses[poseOffset + 4] = pose.rotation[1];
+        previousPoses[poseOffset + 5] = pose.rotation[2];
+        previousPoses[poseOffset + 6] = pose.rotation[3];
       }
       if (hidden) {
         transform.position.set(0, -1000, 0);

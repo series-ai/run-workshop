@@ -401,10 +401,14 @@ const MOTION_BATCH = {
   ids: new BigUint64Array(PHYSICS_CAPACITY.bodies),
   status: new Uint8Array(PHYSICS_CAPACITY.bodies),
   teleports: new Uint32Array(PHYSICS_CAPACITY.bodies),
+  keys: new Array<string | undefined>(PHYSICS_CAPACITY.bodies),
 };
 
 /** Bits 0 and 1 of the batch status byte identify the body kind. */
 const BATCH_KINDS: readonly PhysicsBody3D['kind'][] = ['static', 'dynamic', 'kinematic'];
+
+/** Reuse deeply-immutable body views across ticks when a sleeping/stationary body's bits are unchanged. */
+const LAST_BATCH_VIEWS = new Map<string, YardPhysicsBody3D>();
 
 /** The batch row of a body id. The batch lists ids in ascending order. */
 function batchRow(id: PhysicsBodyId3D, count: number): number {
@@ -422,28 +426,50 @@ function batchRow(id: PhysicsBodyId3D, count: number): number {
 }
 
 function batchBodyView(name: string, row: number): YardPhysicsBody3D {
-  const { poses, velocities, status } = MOTION_BATCH;
+  const { poses, velocities, status, teleports } = MOTION_BATCH;
   const kind = BATCH_KINDS[status[row]! & 0b11];
   if (kind === undefined) throw new Error(`WRECK_YARD_MOTION_STATUS_UNKNOWN: ${status[row]} for ${name}`);
   const p = row * 7;
   const v = row * 6;
-  return {
+  const teleportCounter = teleports[row]!;
+  const x = poses[p]!;
+  const y = poses[p + 1]!;
+  const z = poses[p + 2]!;
+  const ox = poses[p + 3]!;
+  const oy = poses[p + 4]!;
+  const oz = poses[p + 5]!;
+  const ow = poses[p + 6]!;
+  const vx = velocities[v]! / TICK_RATE;
+  const vy = velocities[v + 1]! / TICK_RATE;
+  const vz = velocities[v + 2]! / TICK_RATE;
+  const ax = velocities[v + 3]! / TICK_RATE;
+  const ay = velocities[v + 4]! / TICK_RATE;
+  const az = velocities[v + 5]! / TICK_RATE;
+  const prev = LAST_BATCH_VIEWS.get(name);
+  if (prev
+    && prev.teleportCounter === teleportCounter && prev.kind === kind
+    && prev.x === x && prev.y === y && prev.z === z
+    && prev.vx === vx && prev.vy === vy && prev.vz === vz
+    && prev.orientation.x === ox && prev.orientation.y === oy && prev.orientation.z === oz && prev.orientation.w === ow
+    && prev.angularVel.x === ax && prev.angularVel.y === ay && prev.angularVel.z === az) {
+    return prev;
+  }
+  const view: YardPhysicsBody3D = {
     id: name,
-    teleportCounter: MOTION_BATCH.teleports[row]!,
+    teleportCounter,
     kind,
-    x: poses[p]!,
-    y: poses[p + 1]!,
-    z: poses[p + 2]!,
-    vx: velocities[v]! / TICK_RATE,
-    vy: velocities[v + 1]! / TICK_RATE,
-    vz: velocities[v + 2]! / TICK_RATE,
-    orientation: { x: poses[p + 3]!, y: poses[p + 4]!, z: poses[p + 5]!, w: poses[p + 6]! },
-    angularVel: {
-      x: velocities[v + 3]! / TICK_RATE,
-      y: velocities[v + 4]! / TICK_RATE,
-      z: velocities[v + 5]! / TICK_RATE,
-    },
+    x,
+    y,
+    z,
+    vx,
+    vy,
+    vz,
+    orientation: { x: ox, y: oy, z: oz, w: ow },
+    angularVel: { x: ax, y: ay, z: az },
   };
+  if (LAST_BATCH_VIEWS.size > PHYSICS_CAPACITY.bodies * 2) LAST_BATCH_VIEWS.clear();
+  LAST_BATCH_VIEWS.set(name, view);
+  return view;
 }
 
 /** Builds the live world: the shell, the cage, the water, and `bodies`. */
@@ -525,9 +551,8 @@ export function readDynamicBodyCenters(
   open: OpenYardPhysicsWorld,
   include: (x: number, y: number, z: number) => boolean,
 ): readonly BodyCenter[] {
-  const { poses, velocities, ids, status } = MOTION_BATCH;
-  const { count } = open.world.writeBodyMotionInto(poses, velocities, ids, status);
-  const { nativeNames } = bodyTopology(open);
+  const { poses, velocities, ids, status, teleports, keys } = MOTION_BATCH;
+  const { count } = open.world.writeBodyMotionInto(poses, velocities, ids, status, teleports, keys);
   const found: BodyCenter[] = [];
   for (let row = 0; row < count; row++) {
     if (BATCH_KINDS[status[row]! & 0b11] !== 'dynamic') continue;
@@ -536,7 +561,7 @@ export function readDynamicBodyCenters(
     const y = poses[offset + 1]!;
     const z = poses[offset + 2]!;
     if (!include(x, y, z)) continue;
-    const id = nativeNames.get(ids[row]! as PhysicsBodyId3D);
+    const id = keys[row];
     if (id !== undefined) found.push({ id, position: [x, y, z] });
   }
   return found;

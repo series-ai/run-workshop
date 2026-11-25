@@ -220,6 +220,17 @@ export class MatchController {
       maxOfflineStepsPerUpdate: 2,
       pacing: { targetLeadTicks: 2, maxStepsPerPump: 2 },
       inputDelay: { minTicks: 1, maxTicks: 3 },
+      performanceDiagnostics: {
+        onUpdate(sample) {
+          if (!perfActive()) return;
+          if (sample.captureMs > 0) perfCount("syncplay.captureMs", sample.captureMs);
+          if (sample.restoreMs > 0) perfCount("syncplay.restoreMs", sample.restoreMs);
+          if (sample.checksumMs > 0) perfCount("syncplay.checksumMs", sample.checksumMs);
+          if (sample.projectionMs > 0) perfCount("syncplay.projectionMs", sample.projectionMs);
+          if (sample.predictedTicks > 0) perfCount("syncplay.predictedTicks", sample.predictedTicks);
+          if (sample.replayedTicks > 0) perfCount("syncplay.replayedTicks", sample.replayedTicks);
+        },
+      },
     });
     let previousNetStats: NetStats = null;
     this.runner.subscribe((snapshot) => {

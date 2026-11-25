@@ -22,18 +22,15 @@ const modules = [
   ...sources('tools/voxel-kit/src').filter((path) => !path.endsWith('/voxelAcceleration.ts')),
 ];
 
+const sessionConfigSchema = JSON.parse(readFileSync(resolve(appRoot, 'src/sim/session-schema.json'), 'utf8'));
+
 const identity = deriveCustomRuntimeIdentity({
   tickRate: 30,
   inputSchema: { id: 'wreck-yard.input.v2' },
   stateSchema: { id: 'wreck-yard.game.v6' },
   runtimeModules: kinetixRuntimeModuleManifest(repoRoot, modules),
   deterministicVersion: `wreck-yard@1+syncplay@${syncplayVersion}`,
-  sessionConfigSchema: {
-    id: 'wreck-yard.session.v1',
-    version: 1,
-    maxBytes: 64,
-    fields: { playerCount: { type: 'integer', min: 1, max: 4 } },
-  },
+  sessionConfigSchema,
 });
 
 const output = `${JSON.stringify({ format: 'wreck-yard.identity.v1', runtimeIdentity: { ...identity, stateDigestDomain: "syncplay.state-report/2" } }, null, 2)}\n`;
