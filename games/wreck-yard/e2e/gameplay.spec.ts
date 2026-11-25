@@ -18,6 +18,7 @@ function watch(page: Page, errors: string[]) {
 
 async function touchLive(page: Page) {
   await expect(page.getByLabel('Move pad', { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator('.yard-loading')).toHaveCount(0, { timeout: 45_000 });
 }
 
 async function playerAvatarSlots(page: Page, visibleOnly = false): Promise<number[]> {
