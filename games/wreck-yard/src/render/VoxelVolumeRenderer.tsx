@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree, type ThreeElements } from '@react-three/fiber';
 import { buildMacroOccupancyVolume } from 'voxel-kit';
@@ -14,6 +14,12 @@ import { gravitySurfaceGlsl } from './gravitySurface';
 type MeshSurfaceProps = Omit<ThreeElements['mesh'], 'args' | 'material' | 'position' | 'scale'>;
 type VoxelDims = { x: number; y: number; z: number };
 
+const DEFAULT_MATERIAL_PARAMS = new Uint8Array(256 * 4);
+const PALETTE_TEX_CACHE = new WeakMap<Uint8Array, THREE.DataTexture>();
+const MATERIAL_PARAMS_TEX_CACHE = new WeakMap<Uint8Array, THREE.DataTexture>();
+let sharedUnitBoxGeometry: THREE.BoxGeometry | null = null;
+let sharedEmptyWorldTexture: THREE.Data3DTexture | null = null;
+
 function normalizeTextureBytes(data: Uint8Array): Uint8Array<ArrayBuffer> {
   if (data.buffer instanceof ArrayBuffer) {
     return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
@@ -22,6 +28,66 @@ function normalizeTextureBytes(data: Uint8Array): Uint8Array<ArrayBuffer> {
   const normalized = new Uint8Array(data.byteLength);
   normalized.set(data);
   return normalized;
+}
+
+function getSharedUnitBox(): THREE.BoxGeometry {
+  if (!sharedUnitBoxGeometry) sharedUnitBoxGeometry = new THREE.BoxGeometry(1, 1, 1);
+  return sharedUnitBoxGeometry;
+}
+
+function getSharedEmptyWorldTex(): THREE.Data3DTexture {
+  if (!sharedEmptyWorldTexture) {
+    const tex = new THREE.Data3DTexture(new Uint8Array([0]), 1, 1, 1);
+    tex.format = THREE.RedFormat;
+    tex.type = THREE.UnsignedByteType;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.unpackAlignment = 1;
+    tex.needsUpdate = true;
+    sharedEmptyWorldTexture = tex;
+  }
+  return sharedEmptyWorldTexture;
+}
+
+function getCachedPaletteTex(palette: Uint8Array): THREE.DataTexture {
+  let tex = PALETTE_TEX_CACHE.get(palette);
+  if (!tex) {
+    tex = new THREE.DataTexture(normalizeTextureBytes(palette), 256, 1, THREE.RGBAFormat);
+    tex.type = THREE.UnsignedByteType;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.needsUpdate = true;
+    PALETTE_TEX_CACHE.set(palette, tex);
+  }
+  return tex;
+}
+
+function getCachedMaterialParamsTex(params: Uint8Array): THREE.DataTexture {
+  let tex = MATERIAL_PARAMS_TEX_CACHE.get(params);
+  if (!tex) {
+    tex = new THREE.DataTexture(normalizeTextureBytes(params), 256, 1, THREE.RGBAFormat);
+    tex.type = THREE.UnsignedByteType;
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.needsUpdate = true;
+    MATERIAL_PARAMS_TEX_CACHE.set(params, tex);
+  }
+  return tex;
+}
+
+function makeVoxel3DTexture(data: Uint8Array, dimX: number, dimY: number, dimZ: number): THREE.Data3DTexture {
+  // Always own a mutable copy so future same-dimension updates can overwrite in place without mutating sim state.
+  const copy = new Uint8Array(data.length);
+  copy.set(data);
+  const tex = new THREE.Data3DTexture(copy, dimX, dimY, dimZ);
+  tex.format = THREE.RedFormat;
+  tex.type = THREE.UnsignedByteType;
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.unpackAlignment = 1;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 export type VoxelVolumeRendererProps = MeshSurfaceProps & {
@@ -91,59 +157,15 @@ export function VoxelVolumeRenderer({
   ...meshProps
 }: VoxelVolumeRendererProps) {
   const isWebGL2 = useThree((state) => state.gl.capabilities.isWebGL2);
+  const geometry = getSharedUnitBox();
+  const emptyWorldTex = getSharedEmptyWorldTex();
+  const paletteTex = getCachedPaletteTex(palette);
+  const materialParamsTex = getCachedMaterialParamsTex(materialParams ?? DEFAULT_MATERIAL_PARAMS);
 
-  const { emptyWorldTex, geometry, macroVoxelTex, material, materialParamsTex, paletteTex, portalMaterial, scale, voxelTex } = useMemo(() => {
+  const { material, portalMaterial } = useMemo(() => {
     if (!isWebGL2) {
       throw new Error('VoxelVolumeRenderer requires WebGL2 for Data3DTexture support.');
     }
-
-    const voxelTex = new THREE.Data3DTexture(normalizeTextureBytes(voxels), dims.x, dims.y, dims.z);
-    voxelTex.format = THREE.RedFormat;
-    voxelTex.type = THREE.UnsignedByteType;
-    voxelTex.minFilter = THREE.NearestFilter;
-    voxelTex.magFilter = THREE.NearestFilter;
-    voxelTex.unpackAlignment = 1;
-    voxelTex.needsUpdate = true;
-
-    const macroVolume = buildMacroOccupancyVolume(voxels, dims, 4);
-    const macroVoxelTex = new THREE.Data3DTexture(
-      normalizeTextureBytes(macroVolume.data),
-      macroVolume.dims.x,
-      macroVolume.dims.y,
-      macroVolume.dims.z,
-    );
-    macroVoxelTex.format = THREE.RedFormat;
-    macroVoxelTex.type = THREE.UnsignedByteType;
-    macroVoxelTex.minFilter = THREE.NearestFilter;
-    macroVoxelTex.magFilter = THREE.NearestFilter;
-    macroVoxelTex.unpackAlignment = 1;
-    macroVoxelTex.needsUpdate = true;
-
-    const paletteTex = new THREE.DataTexture(normalizeTextureBytes(palette), 256, 1, THREE.RGBAFormat);
-    paletteTex.type = THREE.UnsignedByteType;
-    paletteTex.colorSpace = THREE.SRGBColorSpace;
-    paletteTex.minFilter = THREE.NearestFilter;
-    paletteTex.magFilter = THREE.NearestFilter;
-    paletteTex.needsUpdate = true;
-
-    const materialParamsTex = new THREE.DataTexture(
-      normalizeTextureBytes(materialParams ?? new Uint8Array(256 * 4)),
-      256,
-      1,
-      THREE.RGBAFormat,
-    );
-    materialParamsTex.type = THREE.UnsignedByteType;
-    materialParamsTex.minFilter = THREE.NearestFilter;
-    materialParamsTex.magFilter = THREE.NearestFilter;
-    materialParamsTex.needsUpdate = true;
-
-    const emptyWorldTex = new THREE.Data3DTexture(normalizeTextureBytes(new Uint8Array([0])), 1, 1, 1);
-    emptyWorldTex.format = THREE.RedFormat;
-    emptyWorldTex.type = THREE.UnsignedByteType;
-    emptyWorldTex.minFilter = THREE.LinearFilter;
-    emptyWorldTex.magFilter = THREE.LinearFilter;
-    emptyWorldTex.unpackAlignment = 1;
-    emptyWorldTex.needsUpdate = true;
 
     const vertexShader = /* glsl */ `
     precision highp float;
@@ -522,13 +544,13 @@ export function VoxelVolumeRenderer({
       vertexShader,
       fragmentShader,
       uniforms: {
-        uVoxels: { value: voxelTex },
-        uMacroOcc: { value: macroVoxelTex },
+        uVoxels: { value: emptyWorldTex },
+        uMacroOcc: { value: emptyWorldTex },
         uPalette: { value: paletteTex },
         uMaterialParams: { value: materialParamsTex },
         uWorldOcc: { value: worldOcclusion?.texture ?? emptyWorldTex },
-        uDims: { value: new THREE.Vector3(dims.x, dims.y, dims.z) },
-        uMacroCellSize: { value: macroVolume.cellSize },
+        uDims: { value: new THREE.Vector3(1, 1, 1) },
+        uMacroCellSize: { value: 4 },
         uWorldMin: { value: new THREE.Vector3(...(worldOcclusion?.min ?? [0, 0, 0])) },
         uWorldMax: { value: new THREE.Vector3(...(worldOcclusion?.max ?? [1, 1, 1])) },
         uGravityHeld: { value: 0 },
@@ -582,30 +604,104 @@ export function VoxelVolumeRenderer({
     }
     portalMaterial.onBeforeRender = (renderer) => updateOutputColorSpace(portalMaterial, renderer);
     setViewClip(portalMaterial);
-    const geometry = new THREE.BoxGeometry(1, 1, 1);
 
-    return {
-      emptyWorldTex,
-      geometry,
-      macroVoxelTex,
-      material: shaderMaterial,
-      materialParamsTex,
-      paletteTex,
-      portalMaterial,
-      scale: new THREE.Vector3(dims.x * voxelSize, dims.y * voxelSize, dims.z * voxelSize),
+    return { material: shaderMaterial, portalMaterial };
+  }, [isWebGL2, worldOcclusion]);
+
+  // Keep palette/materialParams uniforms bound without rebuilding materials.
+  for (const target of [material, portalMaterial]) {
+    if (target.uniforms.uPalette!.value !== paletteTex) {
+      target.uniforms.uPalette!.value = paletteTex;
+      target.uniformsNeedUpdate = true;
+    }
+    if (target.uniforms.uMaterialParams!.value !== materialParamsTex) {
+      target.uniforms.uMaterialParams!.value = materialParamsTex;
+      target.uniformsNeedUpdate = true;
+    }
+  }
+
+  // Update 3D voxel + macro occupancy textures in place when dims are unchanged; only reallocate when dims change.
+  const volumeState = useRef<{
+    voxelTex: THREE.Data3DTexture;
+    macroVoxelTex: THREE.Data3DTexture;
+    dimX: number;
+    dimY: number;
+    dimZ: number;
+    voxels: Uint8Array | null;
+    material: THREE.RawShaderMaterial | null;
+    disposed: THREE.Data3DTexture[];
+  } | null>(null);
+
+  const current = volumeState.current;
+  if (
+    !current
+    || current.voxels !== voxels
+    || current.dimX !== dims.x
+    || current.dimY !== dims.y
+    || current.dimZ !== dims.z
+    || current.material !== material
+  ) {
+    const macroVolume = buildMacroOccupancyVolume(voxels, dims, 4);
+    let voxelTex: THREE.Data3DTexture;
+    let macroVoxelTex: THREE.Data3DTexture;
+    const disposed: THREE.Data3DTexture[] = current ? current.disposed : [];
+
+    if (
+      current
+      && current.dimX === dims.x
+      && current.dimY === dims.y
+      && current.dimZ === dims.z
+    ) {
+      voxelTex = current.voxelTex;
+      macroVoxelTex = current.macroVoxelTex;
+      (voxelTex.image.data as Uint8Array).set(voxels);
+      voxelTex.needsUpdate = true;
+      (macroVoxelTex.image.data as Uint8Array).set(macroVolume.data);
+      macroVoxelTex.needsUpdate = true;
+    } else {
+      if (current) {
+        disposed.push(current.voxelTex, current.macroVoxelTex);
+      }
+      voxelTex = makeVoxel3DTexture(voxels, dims.x, dims.y, dims.z);
+      macroVoxelTex = makeVoxel3DTexture(
+        macroVolume.data,
+        macroVolume.dims.x,
+        macroVolume.dims.y,
+        macroVolume.dims.z,
+      );
+    }
+
+    for (const target of [material, portalMaterial]) {
+      target.uniforms.uVoxels!.value = voxelTex;
+      target.uniforms.uMacroOcc!.value = macroVoxelTex;
+      (target.uniforms.uDims!.value as THREE.Vector3).set(dims.x, dims.y, dims.z);
+      target.uniforms.uMacroCellSize!.value = macroVolume.cellSize;
+      target.uniformsNeedUpdate = true;
+    }
+
+    volumeState.current = {
       voxelTex,
+      macroVoxelTex,
+      dimX: dims.x,
+      dimY: dims.y,
+      dimZ: dims.z,
+      voxels,
+      material,
+      disposed,
     };
-  }, [
-    dims.x,
-    dims.y,
-    dims.z,
-    isWebGL2,
-    materialParams,
-    palette,
-    voxelSize,
-    voxels,
-    worldOcclusion,
-  ]);
+  }
+
+  useEffect(() => {
+    const pending = volumeState.current?.disposed;
+    if (!pending || pending.length === 0) return;
+    for (const tex of pending) tex.dispose();
+    pending.length = 0;
+  }, [dims.x, dims.y, dims.z, voxels]);
+
+  const scale = useMemo(
+    () => new THREE.Vector3(dims.x * voxelSize, dims.y * voxelSize, dims.z * voxelSize),
+    [dims.x, dims.y, dims.z, voxelSize],
+  );
 
   useFrame(() => {
     for (const target of [material, portalMaterial]) {
@@ -641,16 +737,21 @@ export function VoxelVolumeRenderer({
 
   useEffect(() => {
     return () => {
-      emptyWorldTex.dispose();
-      macroVoxelTex.dispose();
       material.dispose();
       portalMaterial.dispose();
-      geometry.dispose();
-      materialParamsTex.dispose();
-      voxelTex.dispose();
-      paletteTex.dispose();
     };
-  }, [emptyWorldTex, geometry, macroVoxelTex, material, materialParamsTex, paletteTex, portalMaterial, voxelTex]);
+  }, [material, portalMaterial]);
+
+  useEffect(() => {
+    return () => {
+      const state = volumeState.current;
+      if (!state) return;
+      state.voxelTex.dispose();
+      state.macroVoxelTex.dispose();
+      for (const tex of state.disposed) tex.dispose();
+      volumeState.current = null;
+    };
+  }, []);
 
   const baseMeshRef = useMemo(() => ({ current: null as THREE.Mesh | null }), []);
   const portalCopyMesh = useMemo(() => ({ current: null as THREE.Mesh | null }), []);

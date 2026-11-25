@@ -91,5 +91,17 @@ describe('world occlusion volume', () => {
     const filled = target.reduce((sum, v) => sum + (v ? 1 : 0), 0);
     expect(filled).toBe(8 * 8);
   });
+
+  it('produces identical output when reusing a pre-baked static base buffer', () => {
+    const staticBoxes = [{ center: [0, -1, 0] as [number, number, number], size: [4, 1, 4] as [number, number, number] }];
+    const voxels = makeVoxelBox({ x: 4, y: 4, z: 8 }, { x: 0, y: 0, z: 0 }, { x: 3, y: 3, z: 7 }, 1);
+    const sin = Math.sin(0.37);
+    const cos = Math.cos(0.37);
+    const bodies = [{ dims: { x: 4, y: 4, z: 8 }, voxels, position: [0.6, 0.4, -0.5] as [number, number, number], rotation: [0, sin, 0, cos] as [number, number, number, number] }];
+    const full = buildWorldOcclusionVolume(spec, bodies, staticBoxes, 0.25);
+    const staticBase = buildWorldOcclusionVolume(spec, [], staticBoxes, 0.25);
+    const reused = fillWorldOcclusionVolume(new Uint8Array(full.length), spec, bodies, staticBoxes, 0.25, staticBase);
+    expect(reused).toEqual(full);
+  });
 });
 

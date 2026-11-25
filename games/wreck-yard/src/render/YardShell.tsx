@@ -1,6 +1,6 @@
 import { ART_STYLE, deriveLightRig, YARD_LIGHTING } from "./style/artStyle";
 import { Toon } from "./style/toonMaterial";
-import { useMemo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -260,10 +260,10 @@ function GravityHopper({ position }: { position: [number, number, number] }) {
   );
 }
 
-export function YardShell({ renderRef }: { renderRef?: React.MutableRefObject<YardRender | null> }) {
+export const YardShell = memo(function YardShell({ renderRef }: { renderRef?: React.MutableRefObject<YardRender | null> }) {
   const isMobile = isMobileDevice();
-  const waterLayout = computeWaterVisualLayout(TANK_SPEC);
-  const lightRig = deriveLightRig(ART_STYLE);
+  const waterLayout = useMemo(() => computeWaterVisualLayout(TANK_SPEC), []);
+  const lightRig = useMemo(() => deriveLightRig(ART_STYLE), []);
 
   const dirLightRef = useRef<THREE.DirectionalLight>(null);
   const skyLightRef = useRef<THREE.HemisphereLight>(null);
@@ -283,6 +283,8 @@ export function YardShell({ renderRef }: { renderRef?: React.MutableRefObject<Ya
   });
   const lastPoseBuffer = useRef<Float32Array>(new Float32Array(64 * 3));
   const lastBodyCount = useRef(-1);
+  const lastShadowFrame = useRef(-1);
+  const lastShadowRender = useRef<YardRender | null>(null);
   const framesSinceUpdate = useRef(0);
 
   useFrame(() => {
@@ -300,11 +302,19 @@ export function YardShell({ renderRef }: { renderRef?: React.MutableRefObject<Ya
       return;
     }
 
-    let needsUpdate = false;
-    if (lastBodyCount.current !== render.bodies.length) {
-      lastBodyCount.current = render.bodies.length;
-      needsUpdate = true;
+    const bodyCountChanged = lastBodyCount.current !== render.bodies.length;
+    if (!bodyCountChanged && render === lastShadowRender.current && framesSinceUpdate.current <= 60) {
+      framesSinceUpdate.current += 1;
+      return;
     }
+    // Cap dynamic shadow-map re-renders to the simulation rate (30 Hz) instead of 60-120 Hz display frames.
+    if (!bodyCountChanged && render.frame === lastShadowFrame.current && framesSinceUpdate.current <= 60) {
+      framesSinceUpdate.current += 1;
+      return;
+    }
+
+    let needsUpdate = bodyCountChanged;
+    if (bodyCountChanged) lastBodyCount.current = render.bodies.length;
 
     if (!needsUpdate) {
       const bodies = render.bodies;
@@ -317,9 +327,9 @@ export function YardShell({ renderRef }: { renderRef?: React.MutableRefObject<Ya
       for (let i = 0; i < bodies.length; i++) {
         const pose = render.poses.get(bodies[i]!.id);
         if (!pose) continue;
-        const dx = buf[offset] - pose.position[0];
-        const dy = buf[offset + 1] - pose.position[1];
-        const dz = buf[offset + 2] - pose.position[2];
+        const dx = buf[offset]! - pose.position[0];
+        const dy = buf[offset + 1]! - pose.position[1];
+        const dz = buf[offset + 2]! - pose.position[2];
         if (dx * dx + dy * dy + dz * dz > 0.0001) {
           needsUpdate = true;
           break;
@@ -328,8 +338,10 @@ export function YardShell({ renderRef }: { renderRef?: React.MutableRefObject<Ya
       }
     }
 
+    lastShadowRender.current = render;
     if (needsUpdate || framesSinceUpdate.current > 60) {
       shadow.needsUpdate = true;
+      lastShadowFrame.current = render.frame;
       framesSinceUpdate.current = 0;
       const bodies = render.bodies;
       const buf = lastPoseBuffer.current;
@@ -528,12 +540,10 @@ export function YardShell({ renderRef }: { renderRef?: React.MutableRefObject<Ya
       {/* Luminous Subsurface Water Mass */}
       <mesh position={[TANK.center[0], waterLayout.fillCenterY, TANK.center[2]]} raycast={noRaycast}>
         <boxGeometry args={waterLayout.fillSize} />
-        <meshPhysicalMaterial
+        <meshLambertMaterial
           color="#0d9488"
           transparent
           opacity={0.38}
-          roughness={0.12}
-          metalness={0.05}
           depthWrite={false}
         />
       </mesh>
@@ -541,4 +551,4 @@ export function YardShell({ renderRef }: { renderRef?: React.MutableRefObject<Ya
       <WaterSurface position={tuple3(TANK.center[0], waterLayout.surfaceY, TANK.center[2])} size={waterLayout.surfaceSize} />
     </>
   );
-}
+});

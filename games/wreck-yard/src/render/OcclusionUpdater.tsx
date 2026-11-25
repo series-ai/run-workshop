@@ -122,15 +122,21 @@ export function occlusionBodiesWithinVolume(bodies: readonly YardBody[], poses: 
 
 export function OcclusionUpdater({ renderRef, worldOcclusion }: { renderRef: MutableRefObject<YardRender | null>; worldOcclusion: WorldOcclusionRuntime }) {
   const lastUpdate = useRef(-Infinity);
+  const lastCheckedRender = useRef<YardRender | null>(null);
   const poseCache = useRef(new PoseCache());
+  const staticBase = useMemo(() => {
+    const { dims } = worldOcclusion.spec;
+    return fillWorldOcclusionVolume(new Uint8Array(dims.x * dims.y * dims.z), worldOcclusion.spec, [], staticOcclusionBounds, VOXEL_SIZE);
+  }, [worldOcclusion.spec]);
 
   useFrame(({ clock }) => {
     const render = renderRef.current;
-    if (!render) return;
+    if (!render || render === lastCheckedRender.current) return;
 
     const now = clock.elapsedTime;
     // Rebuild the shared volume at most five times per second.
     if (now - lastUpdate.current < 0.2) return;
+    lastCheckedRender.current = render;
 
     // Distant moving crates cannot change this local volume.
     const relevant = occlusionBodiesWithinVolume(render.bodies, render.poses, worldOcclusion.spec);
@@ -147,7 +153,7 @@ export function OcclusionUpdater({ renderRef, worldOcclusion }: { renderRef: Mut
       };
     });
 
-    fillWorldOcclusionVolume(worldOcclusion.data, worldOcclusion.spec, bodies, staticOcclusionBounds, VOXEL_SIZE);
+    fillWorldOcclusionVolume(worldOcclusion.data, worldOcclusion.spec, bodies, staticOcclusionBounds, VOXEL_SIZE, staticBase);
     worldOcclusion.texture.needsUpdate = true;
     lastUpdate.current = now;
     poseCache.current.update(relevant, render.poses);

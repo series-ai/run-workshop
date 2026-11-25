@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { BURNT_MATERIAL, SCORCH_MATERIAL } from '../sim/constants';
 import { createCrateSpawns } from '../sim/storage';
 import type { CrateFaces, YardBody } from '../sim/state';
-import { cellUv, crateSkin, isCrateArtPiece, skinnedBox } from './ShippingCrates';
+import { cellUv, crateSkin, groupCrates, isCrateArtPiece, skinnedBox, stabilizeCrateGroups } from './ShippingCrates';
 
 function returnsCrate(): YardBody {
   const [spawn] = createCrateSpawns('returns');
@@ -74,5 +74,22 @@ describe('isCrateArtPiece', () => {
       dims: { x: 3, y: 1, z: 1 },
     };
     expect(isCrateArtPiece(scorched)).toBe(true);
+  });
+});
+
+describe('stabilizeCrateGroups', () => {
+  it('reuses unchanged batch references across non-crate body updates and replaces only modified batches', () => {
+    const storage = createCrateSpawns('storage').map((spawn) => spawn.body);
+    const first = stabilizeCrateGroups([], groupCrates(storage));
+    const repeated = stabilizeCrateGroups(first, groupCrates(storage.slice()));
+    expect(repeated.length).toBe(first.length);
+    for (let i = 0; i < first.length; i += 1) {
+      expect(repeated[i]).toBe(first[i]);
+      expect(repeated[i]!.crates).toBe(first[i]!.crates);
+    }
+    const removedOne = storage.slice(1);
+    const afterRemove = stabilizeCrateGroups(first, groupCrates(removedOne));
+    const unchangedCount = afterRemove.filter((group) => first.includes(group)).length;
+    expect(unchangedCount).toBe(first.length - 1);
   });
 });

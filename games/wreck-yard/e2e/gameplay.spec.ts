@@ -48,15 +48,19 @@ async function liquidAssetsScene(page: Page) {
     if (!scene) throw new Error('The game scene is not mounted.');
     const basin = scene.getObjectByName('liquid-assets-lava');
     const hand = scene.getObjectByName('voxel-body-lava-hand');
-    const geometryIds: string[] = [];
-    hand?.traverse((object: { isMesh?: boolean; geometry?: { uuid: string } }) => {
-      if (object.isMesh && object.geometry) geometryIds.push(object.geometry.uuid);
+    const volumeVersions: string[] = [];
+    hand?.traverse((object: {
+      isMesh?: boolean;
+      material?: { uniforms?: { uVoxels?: { value?: { uuid?: string; version?: number } } } };
+    }) => {
+      const tex = object.isMesh ? object.material?.uniforms?.uVoxels?.value : undefined;
+      if (tex?.uuid) volumeVersions.push(`${tex.uuid}:${tex.version ?? 0}`);
     });
     return {
       basin: Boolean(basin),
       surface: Boolean(basin?.getObjectByName('lava-surface')),
       hand: Boolean(hand),
-      geometryIds: geometryIds.sort(),
+      volumeVersions: volumeVersions.sort(),
     };
   });
 }
@@ -112,17 +116,17 @@ test('Liquid Assets renders lava and updates the surviving hand during erosion',
   await expect(page.locator('[data-match-status="live"]')).toBeVisible({ timeout: 45_000 });
   await expect.poll(async () => {
     const scene = await liquidAssetsScene(page);
-    return { basin: scene.basin, surface: scene.surface, hand: scene.hand, mesh: scene.geometryIds.length > 0 };
+    return { basin: scene.basin, surface: scene.surface, hand: scene.hand, mesh: scene.volumeVersions.length > 0 };
   }).toEqual({ basin: true, surface: true, hand: true, mesh: true });
   const initial = await liquidAssetsScene(page);
   await expect.poll(async () => {
     const scene = await liquidAssetsScene(page);
-    return scene.hand && scene.geometryIds.length > 0
-      && scene.geometryIds.join(',') !== initial.geometryIds.join(',');
+    return scene.hand && scene.volumeVersions.length > 0
+      && scene.volumeVersions.join(',') !== initial.volumeVersions.join(',');
   }, { timeout: 15_000, intervals: [100, 250, 500] }).toBe(true);
   const surviving = await liquidAssetsScene(page);
   expect(surviving.hand).toBe(true);
-  expect(surviving.geometryIds.length).toBeGreaterThan(0);
+  expect(surviving.volumeVersions.length).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
 

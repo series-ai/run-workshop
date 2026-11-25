@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import {
   portalExitClipPlane3D,
@@ -14,7 +14,7 @@ import { rotate, type Vec3 } from '../sim/math';
 import { PROP_COLOR, type PropColor } from '../sim/props';
 import type { YardBody } from '../sim/state';
 import { VoxelVolumeRenderer } from './VoxelVolumeRenderer';
-import type { YardRender } from './presentation';
+import type { RenderPose, YardRender } from './presentation';
 import type { WorldOcclusionRuntime } from './OcclusionUpdater';
 import { COLD_AGE, heatAge, heatedBodies, heatGlow, heatOfBody, type BodyHeatLook } from './heatLook';
 import { RETURNS_PAIR } from '../sim/returns';
@@ -67,7 +67,7 @@ export function bodyPalette(body: YardBody): typeof palette {
   return crateTone(body.crateFaces) === 'dark' ? darkCratePalette : lightCratePalette;
 }
 // Scorch voxels (SCORCH_MATERIAL) take their color and glow from the heat age in the shader.
-function VoxelBody({ body, renderRef, worldOcclusion, reducedMotion }: {
+const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, reducedMotion }: {
   body: YardBody;
   renderRef: MutableRefObject<YardRender | null>;
   worldOcclusion: WorldOcclusionRuntime;
@@ -75,6 +75,7 @@ function VoxelBody({ body, renderRef, worldOcclusion, reducedMotion }: {
 }) {
   const group = useRef<THREE.Group>(null);
   const copiedWheels = useRef<THREE.Group>(null);
+  const lastPoseRef = useRef<RenderPose | undefined>(undefined);
   const heatRef = useRef<BodyHeatLook>({ age: COLD_AGE, at: [0, 0, 0] });
   const gravityRef = useRef({ held: false, time: 0 });
   const portalClipRef = useRef<PortalPlane4 | null>(null);
@@ -102,15 +103,23 @@ function VoxelBody({ body, renderRef, worldOcclusion, reducedMotion }: {
 
   useFrame(({ clock }) => {
     const render = renderRef.current;
-    gravityRef.current.held = render?.players.some((player) => player.grabbing === body.id && !player.ridingVehicle) ?? false;
-    gravityRef.current.time = reducedMotion.current ? 0 : clock.elapsedTime;
+    let held = false;
+    if (render) {
+      for (let i = 0; i < render.players.length; i += 1) {
+        const player = render.players[i]!;
+        if (player.grabbing === body.id && !player.ridingVehicle) { held = true; break; }
+      }
+    }
+    gravityRef.current.held = held;
+    gravityRef.current.time = held && !reducedMotion.current ? clock.elapsedTime : 0;
     const heat = render ? heatOfBody(render.bodies, body.id) : null;
     heatRef.current.age = render ? heatAge(render.frame, heat) : COLD_AGE;
     if (heat) heatRef.current.at = [heat.at[0], heat.at[1], heat.at[2]];
 
-    const straddler = render?.portalStraddlers?.find(
-      (entry) => entry.bodyId === body.id && entry.pairId === RETURNS_PAIR.id,
-    );
+    const straddlers = render?.portalStraddlers;
+    const straddler = straddlers && straddlers.length > 0
+      ? straddlers.find((entry) => entry.bodyId === body.id && entry.pairId === RETURNS_PAIR.id)
+      : undefined;
     const portalCopy = straddler ? portalPieces.copy[straddler.end] : null;
     portalClipRef.current = straddler ? portalPieces.entryClip[straddler.end] : null;
     portalCopyRef.current = portalCopy;
@@ -118,14 +127,18 @@ function VoxelBody({ body, renderRef, worldOcclusion, reducedMotion }: {
 
     const pose = render?.poses.get(body.id);
     if (!pose || !group.current) return;
-    group.current.position.set(pose.position[0], pose.position[1], pose.position[2]);
-    group.current.quaternion.set(pose.rotation[0], pose.rotation[1], pose.rotation[2], pose.rotation[3]);
-    group.current.updateMatrix();
-    group.current.updateWorldMatrix(true, true);
+    if (pose !== lastPoseRef.current) {
+      lastPoseRef.current = pose;
+      group.current.position.set(pose.position[0], pose.position[1], pose.position[2]);
+      group.current.quaternion.set(pose.rotation[0], pose.rotation[1], pose.rotation[2], pose.rotation[3]);
+      group.current.updateMatrix();
+      group.current.updateWorldMatrix(true, true);
+    }
 
     if (copiedWheels.current) {
-      copiedWheels.current.visible = Boolean(portalCopy && body.id === 'vehicle-chassis');
-      if (portalCopy) {
+      const showCopied = Boolean(portalCopy && body.id === 'vehicle-chassis');
+      copiedWheels.current.visible = showCopied;
+      if (showCopied && portalCopy) {
         copiedWheels.current.matrix.copy(group.current.matrixWorld).invert()
           .multiply(portalCopy.transform)
           .multiply(group.current.matrixWorld);
@@ -156,7 +169,18 @@ function VoxelBody({ body, renderRef, worldOcclusion, reducedMotion }: {
       />}
     </group>
   );
-}
+}, (prev, next) =>
+  prev.body.id === next.body.id
+  && prev.body.voxels === next.body.voxels
+  && prev.body.dims.x === next.body.dims.x
+  && prev.body.dims.y === next.body.dims.y
+  && prev.body.dims.z === next.body.dims.z
+  && prev.body.crateFaces === next.body.crateFaces
+  && prev.body.label === next.body.label
+  && prev.renderRef === next.renderRef
+  && prev.worldOcclusion === next.worldOcclusion
+  && prev.reducedMotion === next.reducedMotion,
+);
 
 /** Body-local position of a voxel-space point (voxel centers, as the collider and the volume use). */
 function voxelToLocal(at: Vec3, dims: YardBody['dims']): Vec3 {
@@ -199,7 +223,7 @@ function HeatLights({ renderRef }: { renderRef: MutableRefObject<YardRender | nu
   );
 }
 
-export function VoxelBodies({ bodies, renderRef, worldOcclusion }: {
+export const VoxelBodies = memo(function VoxelBodies({ bodies, renderRef, worldOcclusion }: {
   bodies: readonly YardBody[];
   renderRef: MutableRefObject<YardRender | null>;
   worldOcclusion: WorldOcclusionRuntime;
@@ -223,4 +247,4 @@ export function VoxelBodies({ bodies, renderRef, worldOcclusion }: {
         ))}
     </>
   );
-}
+});

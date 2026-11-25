@@ -76,7 +76,7 @@ export function WaterSurface({
 
   return (
     <mesh position={position} rotation={[-Math.PI * 0.5, 0, 0]} material={material} raycast={noRaycast}>
-      <planeGeometry args={[size[0], size[1], 96, 72]} />
+      <planeGeometry args={[size[0], size[1], 32, 24]} />
     </mesh>
   );
 }

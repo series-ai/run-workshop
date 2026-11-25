@@ -13,7 +13,7 @@ import { SortLine } from './SortLine';
 import { LavaPool } from './LavaPool';
 import { RoadCourse } from './RoadCourse';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { MatchController } from '../game/match';
 import { CAMERA_BASE } from './viewConstants';
@@ -76,7 +76,34 @@ function AudioFrame({ controller, renderRef, onFrame }: { controller: MatchContr
   return null;
 }
 
-function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback, onToolChange, bodies, renderRef, onBodiesChange, gate, touchInput, attractionInput, controllerInput }: {
+interface BodiesChannel {
+  get(): readonly YardBody[];
+  subscribe(listener: () => void): () => void;
+}
+
+/**
+ * Isolates React re-renders for voxel geometry changes (torch cuts, lava erosion, crate breaks,
+ * drum dents) so static scene siblings like YardShell, LavaPool, Contraptions, and InkComposer
+ * never re-render when bodies change.
+ */
+function DynamicBodies({ channel, renderRef, worldOcclusion, useOutlinesEnabled }: {
+  channel: BodiesChannel;
+  renderRef: React.MutableRefObject<YardRender | null>;
+  worldOcclusion: ReturnType<typeof useWorldOcclusion>;
+  useOutlinesEnabled: boolean;
+}) {
+  const [bodies, setBodies] = useState<readonly YardBody[]>(() => channel.get());
+  useEffect(() => channel.subscribe(() => setBodies(channel.get())), [channel]);
+  return (
+    <>
+      <ShippingCrates bodies={bodies} renderRef={renderRef} />
+      <VoxelBodies bodies={bodies} renderRef={renderRef} worldOcclusion={worldOcclusion} />
+      <UseOutlines renderRef={renderRef} enabled={useOutlinesEnabled} chassis={bodies.find((body) => body.id === 'vehicle-chassis')} />
+    </>
+  );
+}
+
+function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback, onToolChange, bodiesChannel, renderRef, onBodiesChange, gate, touchInput, attractionInput, controllerInput }: {
   controllerInput?: YardControllerInput;
   attractionInput?: React.MutableRefObject<AttractionRequest>;
   onAudioFrame?: YardAudioControl['frame'];
@@ -87,7 +114,7 @@ function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback,
   controller: MatchController;
   tool: UiTool;
   onToolChange?: (tool: UiTool) => void;
-  bodies: readonly YardBody[];
+  bodiesChannel: BodiesChannel;
   renderRef: React.MutableRefObject<YardRender | null>;
   onBodiesChange: (bodies: readonly YardBody[]) => void;
   gate: PlayGateApi;
@@ -103,7 +130,6 @@ function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback,
       <RoadCourse renderRef={renderRef} />
       <Contraptions renderRef={renderRef} />
       <StorageAttraction renderRef={renderRef} />
-      <ShippingCrates bodies={bodies} renderRef={renderRef} />
       <ReturnsDepartment />
       <YardDepartments renderRef={renderRef} />
       <LostPropertyBelt renderRef={renderRef} />
@@ -113,9 +139,8 @@ function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback,
       <SortLine renderRef={renderRef} />
       <PortalEffects renderRef={renderRef} />
       <ArenaCage renderRef={renderRef} />
-      <VoxelBodies bodies={bodies} renderRef={renderRef} worldOcclusion={worldOcclusion} />
+      <DynamicBodies channel={bodiesChannel} renderRef={renderRef} worldOcclusion={worldOcclusion} useOutlinesEnabled={inputLive(gate.state)} />
       <PaintMarks renderRef={renderRef} />
-      <UseOutlines renderRef={renderRef} enabled={inputLive(gate.state)} chassis={bodies.find((body) => body.id === 'vehicle-chassis')} />
       <PlayerAvatars renderRef={renderRef} tool={tool} />
       <group userData={{ portalViewHidden: true }}>
       <FirstPersonTool tool={tool} renderRef={renderRef} />
@@ -151,7 +176,21 @@ export function YardScene({ onAudioFrame, controller, tool, quality, onQualityFa
   onCanvas: (canvas: HTMLCanvasElement) => void;
 }) {
   const renderRef = useRef<YardRender | null>(null);
-  const [bodies, setBodies] = useState<readonly YardBody[]>([]);
+  const bodiesRef = useRef<readonly YardBody[]>([]);
+  const bodiesCountRef = useRef(0);
+  const bodiesListenersRef = useRef<Set<() => void>>(new Set());
+  const bodiesChannelRef = useRef<BodiesChannel>({
+    get: () => bodiesRef.current,
+    subscribe: (listener) => {
+      bodiesListenersRef.current.add(listener);
+      return () => { bodiesListenersRef.current.delete(listener); };
+    },
+  });
+  const publishBodies = useCallback((next: readonly YardBody[]) => {
+    bodiesRef.current = next;
+    bodiesCountRef.current = next.length;
+    for (const listener of bodiesListenersRef.current) listener();
+  }, []);
   const [dpr, setDpr] = useState(() => isMobileDevice() ? 1.0 : 1.25);
 
   useEffect(() => {
@@ -159,10 +198,10 @@ export function YardScene({ onAudioFrame, controller, tool, quality, onQualityFa
       renderRef.current = controller.getRender();
       if (controller.snapshot().status === 'idle') {
         renderRef.current = null;
-        setBodies([]);
+        publishBodies([]);
       }
     });
-  }, [controller]);
+  }, [controller, publishBodies]);
 
 
 
@@ -196,8 +235,8 @@ export function YardScene({ onAudioFrame, controller, tool, quality, onQualityFa
         maxDpr={isMobile ? 1.25 : 1.5}
       />
       <ShaderWarmup />
-      {onLoadProgress ? <LoadSettle renderRef={renderRef} bodies={bodies.length} onProgress={onLoadProgress} /> : null}
-      <SceneRoot onAudioFrame={onAudioFrame} controller={controller} tool={tool} quality={quality} onQualityFallback={onQualityFallback} onToolChange={onToolChange} bodies={bodies} renderRef={renderRef} onBodiesChange={setBodies} gate={gate} touchInput={touchInput} attractionInput={attractionInput} controllerInput={controllerInput} />
+      {onLoadProgress ? <LoadSettle renderRef={renderRef} bodiesCountRef={bodiesCountRef} onProgress={onLoadProgress} /> : null}
+      <SceneRoot onAudioFrame={onAudioFrame} controller={controller} tool={tool} quality={quality} onQualityFallback={onQualityFallback} onToolChange={onToolChange} bodiesChannel={bodiesChannelRef.current} renderRef={renderRef} onBodiesChange={publishBodies} gate={gate} touchInput={touchInput} attractionInput={attractionInput} controllerInput={controllerInput} />
     </Canvas>
   );
 }

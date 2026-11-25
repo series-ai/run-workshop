@@ -10,24 +10,42 @@ export interface BodyHeatLook {
   at: [number, number, number];
 }
 
-const HEAT_INDEX = new WeakMap<readonly YardBody[], ReadonlyMap<string, BodyHeat>>();
+interface HeatCacheEntry {
+  readonly byId: ReadonlyMap<string, BodyHeat>;
+  readonly bodies: readonly YardBody[];
+}
+
+const HEAT_INDEX = new WeakMap<readonly YardBody[], HeatCacheEntry>();
+
+function heatEntry(bodies: readonly YardBody[]): HeatCacheEntry {
+  let entry = HEAT_INDEX.get(bodies);
+  if (!entry) {
+    const byId = new Map<string, BodyHeat>();
+    const heated: YardBody[] = [];
+    for (let index = 0; index < bodies.length; index += 1) {
+      const body = bodies[index]!;
+      if (body.heat) {
+        byId.set(body.id, body.heat);
+        heated.push(body);
+      }
+    }
+    entry = { byId, bodies: heated };
+    HEAT_INDEX.set(bodies, entry);
+  }
+  return entry;
+}
 
 /**
  * The live heat of a body. Read it from the latest render bodies: the scene's
  * body list only changes with geometry, and a held torch refreshes heat alone.
  */
 export function heatOfBody(bodies: readonly YardBody[], id: string): BodyHeat | null {
-  let index = HEAT_INDEX.get(bodies);
-  if (!index) {
-    index = new Map(bodies.flatMap((body) => (body.heat ? [[body.id, body.heat] as const] : [])));
-    HEAT_INDEX.set(bodies, index);
-  }
-  return index.get(id) ?? null;
+  return heatEntry(bodies).byId.get(id) ?? null;
 }
 
-/** Bodies with heat in the latest render bodies (the same index). */
+/** Bodies with heat in the latest render bodies (cached per body list). */
 export function heatedBodies(bodies: readonly YardBody[]): readonly YardBody[] {
-  return bodies.filter((body) => heatOfBody(bodies, body.id) !== null);
+  return heatEntry(bodies).bodies;
 }
 
 /** Seconds since the body's last torch or blast heat. */

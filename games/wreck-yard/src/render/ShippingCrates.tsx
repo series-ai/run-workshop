@@ -1,6 +1,6 @@
 import { beginPhase, endPhase, perfCount } from '../perf/recorder';
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { portalExitClipPlane3D, portalTransformMatrix3D, type PortalRenderEndName } from '@series-inc/rundot-syncplay/physics/3d';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -297,11 +297,11 @@ function crateTint(body: YardBody): THREE.Color {
   return new THREE.Color(base).multiplyScalar(shade);
 }
 
-interface CrateGroup { readonly key: string; readonly skin: CrateSkin; readonly crates: YardBody[] }
+export interface CrateGroup { readonly key: string; readonly skin: CrateSkin; readonly crates: readonly YardBody[] }
 
 /** One batch per storage bay and skin. Each batch is two instanced meshes. */
-function groupCrates(crates: readonly YardBody[]): CrateGroup[] {
-  const groups = new Map<string, CrateGroup>();
+export function groupCrates(crates: readonly YardBody[]): CrateGroup[] {
+  const groups = new Map<string, { readonly key: string; readonly skin: CrateSkin; readonly crates: YardBody[] }>();
   for (const body of crates) {
     const skin = crateSkin(body);
     const bay = body.storageBay === 'returns' ? 'returns' : 'storage';
@@ -313,7 +313,25 @@ function groupCrates(crates: readonly YardBody[]): CrateGroup[] {
   return [...groups.values()];
 }
 
-export function ShippingCrates({ bodies, renderRef }: {
+/**
+ * Reuses each previous CrateGroup's `crates` array reference whenever its member IDs are unchanged,
+ * so non-crate voxel edits (torch cuts on steel props, lava erosion, drum dents) never invalidate
+ * CrateBatch instance caches or re-upload 400+ crate matrices.
+ */
+export function stabilizeCrateGroups(previous: readonly CrateGroup[], next: readonly CrateGroup[]): CrateGroup[] {
+  if (previous.length === 0) return [...next];
+  const prevByKey = new Map(previous.map((group) => [group.key, group]));
+  return next.map((group) => {
+    const prev = prevByKey.get(group.key);
+    if (!prev || prev.crates.length !== group.crates.length) return group;
+    for (let i = 0; i < prev.crates.length; i += 1) {
+      if (prev.crates[i]!.id !== group.crates[i]!.id) return group;
+    }
+    return prev;
+  });
+}
+
+export const ShippingCrates = memo(function ShippingCrates({ bodies, renderRef }: {
   bodies: readonly YardBody[];
   renderRef: MutableRefObject<YardRender | null>;
 }) {
@@ -323,7 +341,12 @@ export function ShippingCrates({ bodies, renderRef }: {
   const skinGeometries = useMemo(() => allSkinGeometries(boxGeometry), [boxGeometry]);
   const ids = useMemo(() => instancedShippingCrateIds(bodies), [bodies]);
   const crates = useMemo(() => bodies.filter((body) => ids.has(body.id)), [bodies, ids]);
-  const groups = useMemo(() => groupCrates(crates), [crates]);
+  const previousGroupsRef = useRef<readonly CrateGroup[]>([]);
+  const groups = useMemo(() => {
+    const stabilized = stabilizeCrateGroups(previousGroupsRef.current, groupCrates(crates));
+    previousGroupsRef.current = stabilized;
+    return stabilized;
+  }, [crates]);
   useEffect(() => () => {
     boxGeometry.dispose();
     frameGeometry.dispose();
@@ -348,9 +371,9 @@ export function ShippingCrates({ bodies, renderRef }: {
       <CratePieces bodies={bodies} renderRef={renderRef} material={materials.piece} />
     </group>
   );
-}
+});
 
-function CrateBatch({ crates, renderRef, bodyGeometry, frameGeometry, bodyMaterial, frameMaterial }: {
+const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, frameGeometry, bodyMaterial, frameMaterial }: {
   crates: readonly YardBody[];
   renderRef: MutableRefObject<YardRender | null>;
   bodyGeometry: THREE.BufferGeometry;
@@ -509,7 +532,7 @@ function CrateBatch({ crates, renderRef, bodyGeometry, frameGeometry, bodyMateri
       />
     </>
   );
-}
+});
 
 interface PortalCrateHalf {
   readonly group: THREE.Group;
@@ -764,7 +787,7 @@ function CratePieces({ bodies, renderRef, material }: {
   );
 }
 
-function CratePiece({ body, renderRef, baseMaterial, portalPieces }: {
+const CratePiece = memo(function CratePiece({ body, renderRef, baseMaterial, portalPieces }: {
   body: YardBody;
   renderRef: MutableRefObject<YardRender | null>;
   baseMaterial: THREE.MeshToonMaterial;
@@ -793,22 +816,33 @@ function CratePiece({ body, renderRef, baseMaterial, portalPieces }: {
   useEffect(() => () => { material.dispose(); copyMaterial.dispose(); }, [material, copyMaterial]);
   const group = useRef<THREE.Group>(null);
   const copy = useRef<THREE.Mesh>(null);
+  const lastPoseRef = useRef<RenderPose | undefined>(undefined);
 
   useFrame(({ clock }) => {
     const render = renderRef.current;
     const pose = render?.poses.get(body.id);
     if (!group.current || !copy.current) return;
     group.current.visible = Boolean(pose);
-    if (!render || !pose) { copy.current.visible = false; return; }
-    group.current.position.fromArray(pose.position);
-    group.current.quaternion.fromArray(pose.rotation);
-    group.current.updateMatrix();
-    gravity.uGravityHeld.value = render.players.some((player) => player.grabbing === body.id) ? 1 : 0;
-    gravity.uGravityTime.value = reducedMotion.current ? 0 : clock.elapsedTime;
+    if (!render || !pose) { lastPoseRef.current = undefined; copy.current.visible = false; return; }
+    if (pose !== lastPoseRef.current) {
+      lastPoseRef.current = pose;
+      group.current.position.fromArray(pose.position);
+      group.current.quaternion.fromArray(pose.rotation);
+      group.current.updateMatrix();
+    }
+    let held = false;
+    for (let i = 0; i < render.players.length; i += 1) {
+      if (render.players[i]!.grabbing === body.id) { held = true; break; }
+    }
+    gravity.uGravityHeld.value = held ? 1 : 0;
+    gravity.uGravityTime.value = held && !reducedMotion.current ? clock.elapsedTime : 0;
     const heat = heatOfBody(render.bodies, body.id);
     heatUniforms.uHeatAge.value = heatAge(render.frame, heat);
     if (heat) heatUniforms.uHeatAt.value.set(heat.at[0], heat.at[1], heat.at[2]);
-    const straddler = render.portalStraddlers?.find((entry) => entry.bodyId === body.id && entry.pairId === RETURNS_PAIR.id);
+    const straddlers = render.portalStraddlers;
+    const straddler = straddlers && straddlers.length > 0
+      ? straddlers.find((entry) => entry.bodyId === body.id && entry.pairId === RETURNS_PAIR.id)
+      : undefined;
     const portal = straddler ? portalPieces.get(straddler.end) : undefined;
     if (portal) {
       planes.entry.copy(portal.entry);
@@ -832,4 +866,15 @@ function CratePiece({ body, renderRef, baseMaterial, portalPieces }: {
       <mesh ref={copy} geometry={geometry} material={copyMaterial} matrixAutoUpdate={false} visible={false} castShadow raycast={noRaycast} />
     </>
   );
-}
+}, (prev, next) =>
+  prev.body.id === next.body.id
+  && prev.body.voxels === next.body.voxels
+  && prev.body.dims.x === next.body.dims.x
+  && prev.body.dims.y === next.body.dims.y
+  && prev.body.dims.z === next.body.dims.z
+  && prev.body.crateOrigin === next.body.crateOrigin
+  && prev.body.crateFaces === next.body.crateFaces
+  && prev.baseMaterial === next.baseMaterial
+  && prev.renderRef === next.renderRef
+  && prev.portalPieces === next.portalPieces,
+);

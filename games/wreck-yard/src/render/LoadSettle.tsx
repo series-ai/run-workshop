@@ -8,9 +8,9 @@ import { INITIAL_SETTLE, nextSettle, sceneProgress, type LoadProgress } from '..
  * is from ready. It reports only when the stage or the shown percent changes, and it stops at
  * 'ready', so it does not cause a React render each frame.
  */
-export function LoadSettle({ renderRef, bodies, onProgress }: {
+export function LoadSettle({ renderRef, bodiesCountRef, onProgress }: {
   renderRef: React.MutableRefObject<YardRender | null>;
-  bodies: number;
+  bodiesCountRef: React.MutableRefObject<number>;
   onProgress: (progress: LoadProgress) => void;
 }) {
   const state = useRef(INITIAL_SETTLE);
@@ -18,7 +18,7 @@ export function LoadSettle({ renderRef, bodies, onProgress }: {
   useFrame((_, delta) => {
     if (last.current.startsWith('ready')) return;
     const nowMs = performance.now();
-    state.current = nextSettle(state.current, { hasRender: renderRef.current !== null, bodies, deltaMs: delta * 1000, nowMs });
+    state.current = nextSettle(state.current, { hasRender: renderRef.current !== null, bodies: bodiesCountRef.current, deltaMs: delta * 1000, nowMs });
     const progress = sceneProgress(state.current, nowMs);
     const key = `${progress.stage}:${Math.round(progress.fraction * 100)}`;
     if (key === last.current) return;

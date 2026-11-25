@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HEAT, TICK_RATE } from '../sim/constants';
 import type { YardBody } from '../sim/state';
-import { COLD_AGE, heatAge, heatGlow, heatOfBody } from './heatLook';
+import { COLD_AGE, heatAge, heatedBodies, heatGlow, heatOfBody } from './heatLook';
 
 describe('heat look', () => {
   it('measures the age from the last heat, and a body with no heat is cold', () => {
@@ -22,6 +22,9 @@ describe('heat look', () => {
     expect(heatOfBody(after, 'a')?.frame).toBe(40);
     expect(heatOfBody(after, 'b')?.frame).toBe(41);
     expect(heatOfBody(after, 'missing')).toBeNull();
+    expect(heatedBodies(before)).toBe(heatedBodies(before));
+    expect(heatedBodies(before).map((entry) => entry.id)).toEqual(['a']);
+    expect(heatedBodies(after).map((entry) => entry.id)).toEqual(['a', 'b']);
   });
 
   it('glows fully when fresh, fades, and is dark from the glow time on', () => {
