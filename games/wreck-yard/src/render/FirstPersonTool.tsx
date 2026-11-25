@@ -10,7 +10,7 @@ import { HammerModel, paintColor, SprayCanModel } from './ToolModels';
 import { smokeTexture } from './style/glowTexture';
 
 const HAMMER_SWING_SECONDS = 0.3;
-const SPRAY_PUFF_SECONDS = 0.12;
+const SPRAY_PUFF_SECONDS = 0.14;
 
 export function FirstPersonTool({
   tool,
@@ -133,11 +133,11 @@ export function FirstPersonTool({
       const spraying = progress < 1;
       sprayPuff.current.visible = spraying;
       if (spraying) {
-        sprayPuff.current.position.set(0, 0.124, -0.05 - progress * 0.12);
-        sprayPuff.current.scale.setScalar(0.05 + progress * 0.12);
+        sprayPuff.current.position.set(0, 0.124, -0.05 - progress * 0.16);
+        sprayPuff.current.scale.setScalar(0.08 + progress * 0.16);
         const material = sprayPuff.current.material as THREE.SpriteMaterial;
         material.color.set(paintColor(render?.localSlot ?? 0));
-        material.opacity = (1 - progress) * 0.55;
+        material.opacity = (1 - progress) * 0.8;
         sprayAge.current = Math.min(SPRAY_PUFF_SECONDS, sprayAge.current + delta);
       }
     }

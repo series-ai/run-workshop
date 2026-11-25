@@ -172,7 +172,7 @@ const WALL_PILASTERS = Array.from({ length: 13 }, (_, i) => -24 + i * 4);
  * the wall box and runs a little past its ends, so no two faces share a plane
  * (coplanar faces z-fight). The pilasters stop under the cap.
  */
-const WALL_CAP = { height: 0.3, width: 0.7, lift: 0.03, overhang: 0.05 } as const;
+const WALL_CAP = { height: 0.3, width: 0.62, lift: 0.03, overhang: 0.05 } as const;
 const wallTrimCache = new Map<string, THREE.BufferGeometry>();
 
 /** One merged mesh per wall size: pilasters and a panel line on the local +x face. */

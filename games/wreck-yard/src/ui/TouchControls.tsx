@@ -270,7 +270,7 @@ export function TouchControls({ input, snapshot, tool, gate, onTool }: {
   const nextLabel = nextTool === 'torch' ? 'torch' : PLAY_TOOL_DETAILS[nextTool].name.toLowerCase();
   const action = tool === 'hand' && holding ? 'Throw' : PLAY_TOOL_DETAILS[tool].action;
   const actionCaption = tool === 'hand' && holding ? 'Release to throw'
-    : tool === 'spray' ? 'Paint walls' : PLAY_TOOL_DETAILS[tool].shortName;
+    : tool === 'spray' ? 'Paint' : PLAY_TOOL_DETAILS[tool].shortName;
   return (
     <div ref={root} className="yard-touch" aria-label="Touch controls">
       <div className="yard-touch-look" aria-label="Look pad"

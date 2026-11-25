@@ -21,7 +21,7 @@ it('bashes a nearby movable box once per press', () => {
   expect(sim.step([far]).players[0]!.feedback?.result).toBe('miss');
 });
 
-it('paints wall faces and keeps marks through a snapshot restore', () => {
+it('paints static yard surfaces (walls and floor) and keeps marks through a snapshot restore', () => {
   const sim = testSim();
   const eye = [24, 0.5, 4] as const;
   const { yaw, pitch } = aimFrom(eye, [1, 0, 0]);
@@ -35,14 +35,19 @@ it('paints wall faces and keeps marks through a snapshot restore', () => {
   for (let i = 0; i < 4; i += 1) sim.step([{ ...wall, testEye: eye }]);
   expect(sim.state.paint).toEqual(marks);
   const across = { ...wall, ...aimFrom([24, 0.5, 4.3], [1, 0, 0]) };
-  for (let i = 0; i < 3; i += 1) sim.step([across]);
+  sim.step([across]);
   expect(sim.state.paint).toHaveLength(2);
+  const floor = { ...wall, ...aimFrom([24, 0.5, 7], [0, -1, 0.14]) };
+  expect(sim.step([floor]).players[0]!.feedback?.result).toBe('paint');
+  expect(sim.state.paint).toHaveLength(3);
+  expect(sim.state.paint?.[2]?.normal).toEqual([0, 1, 0]);
   const save = sim.save();
   try {
     const packet = sim.snapshot(save);
     sim.step([NEUTRAL_INPUT]);
-    const floor = { ...wall, ...aimFrom([24, 0.5, 4], [0, -1, -0.14]) };
-    expect(sim.step([floor]).players[0]!.feedback?.result).toBe('blocked');
+    sim.edit((physics) => replacePhysicsPose(physics, 'ballast-box', { x: 0, y: 2, z: 10, vx: 0, vy: 0, vz: 0 }));
+    const dynamicBox = { ...wall, ...aimFrom([0, 2, 11.8], [0, 0, -1]) };
+    expect(sim.step([dynamicBox]).players[0]!.feedback?.result).toBe('blocked');
     expect(sim.state.paint).toEqual(save.state.paint);
     sim.restoreSnapshot(packet);
     expect(sim.state.paint).toEqual(save.state.paint);

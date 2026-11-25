@@ -125,8 +125,8 @@ interface Hit {
 
 const HAMMER_REACH = 2.6;
 const HAMMER_SPEED = 7;
-const SPRAY_REACH = 5;
-const SPRAY_PULSE_TICKS = 3;
+const SPRAY_REACH = 8;
+const SPRAY_PULSE_TICKS = 1;
 const PAINT_SPACING = 0.085;
 const ACTIVE_TOOL: Readonly<Record<Tool, PlayerTool>> = {
   [TOOL.hand]: 'gravity',
@@ -635,11 +635,18 @@ function stepHammer(w: Working, input: YardInput, player: PlayerState, ray: Retu
   return { ...next, feedback: toolFeedback(w, 'bash', aim.hit.point) };
 }
 
+function isPaintableSolid(bodyId: string): boolean {
+  if (!isShell(bodyId) || bodyId === ROAD.magnetId || floodlightLensByKey(bodyId)) return false;
+  const id = bodyId.slice(SHELL_PREFIX.length);
+  return !id.includes('belt')
+    && id !== 'tank-west' && id !== 'tank-east' && id !== 'tank-north' && id !== 'tank-south';
+}
+
 function stepSpray(w: Working, input: YardInput, player: PlayerState, ray: ReturnType<typeof getPlayerRay>): PlayerState {
   const next = clearToolActions(player, input);
   if (!input.pressed || (player.wasPressed && w.frame % SPRAY_PULSE_TICKS !== 0)) return next;
   const aim = aimRay(w, ray.origin, ray.direction, SPRAY_REACH);
-  if (aim.kind !== 'solid' || !aim.bodyId.startsWith(`${SHELL_PREFIX}wall-`) || Math.abs(aim.normal[1]) > 0.1) {
+  if (aim.kind !== 'solid' || !isPaintableSolid(aim.bodyId)) {
     return { ...next, feedback: refusal(w, aim) };
   }
 
@@ -648,7 +655,7 @@ function stepSpray(w: Working, input: YardInput, player: PlayerState, ray: Retur
     const mark = marks[index]!;
     if (mark.slot !== player.slot) continue;
     if (Math.hypot(...sub(mark.position, aim.point)) < PAINT_SPACING
-      && mark.normal.every((value, axis) => value === aim.normal[axis])) {
+      && mark.normal[0] * aim.normal[0] + mark.normal[1] * aim.normal[1] + mark.normal[2] * aim.normal[2] > 0.99) {
       return { ...next, feedback: toolFeedback(w, 'paint', aim.point) };
     }
     break;

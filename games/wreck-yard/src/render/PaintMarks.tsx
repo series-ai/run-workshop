@@ -6,7 +6,7 @@ import type { YardRender } from './presentation';
 import { paintColor } from './ToolModels';
 
 const NONE: readonly PaintMark[] = [];
-const WALL_OFFSET = 0.003;
+const WALL_OFFSET = 0.015;
 const MARK_SIZE = 0.34;
 const FORWARD = new THREE.Vector3(0, 0, 1);
 
@@ -67,7 +67,7 @@ export function PaintMarks({ renderRef }: { renderRef: MutableRefObject<YardRend
   return (
     <instancedMesh ref={mesh} name="wall-paint-marks" args={[undefined, undefined, MAX_PAINT_MARKS]} count={0} visible={false} frustumCulled={false}>
       <planeGeometry args={[MARK_SIZE, MARK_SIZE]} />
-      <meshBasicMaterial map={sprayStamp()} transparent depthWrite={false} toneMapped={false} />
+      <meshBasicMaterial map={sprayStamp()} transparent depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
     </instancedMesh>
   );
 }

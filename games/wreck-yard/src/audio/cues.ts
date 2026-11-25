@@ -138,7 +138,8 @@ export class YardCueTracker {
           case 'blocked': case 'miss':
             if (player.activeTool === 'gravity') emit(id, 'switch', player.position, 0.35, 0.7, 9);
             break;
-          case 'cut': case 'scorch': case 'paint': break;
+          case 'paint': emit(id, 'quench', feedback.point, 0.22, 1.55, 5); break;
+          case 'cut': case 'scorch': break;
         }
       }
       if (player.activeTool !== before.activeTool) emit(`${prefix}:switch@${render.frame}`, 'switch', player.position);

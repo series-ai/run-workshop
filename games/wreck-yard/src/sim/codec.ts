@@ -247,7 +247,7 @@ function assertPaintMarks(paint: unknown, playerCount: number): void {
   const isMark = (mark: unknown) => typeof mark === 'object' && mark !== null
     && hasKeys(mark, ['position', 'normal', 'slot'])
     && 'position' in mark && isPoint(mark.position)
-    && 'normal' in mark && isPoint(mark.normal) && Math.abs(mark.normal[1]) <= 0.1
+    && 'normal' in mark && isPoint(mark.normal)
     && Math.abs(Math.hypot(...mark.normal) - 1) < 1e-4
     && 'slot' in mark && typeof mark.slot === 'number' && Number.isInteger(mark.slot)
     && mark.slot >= 0 && mark.slot < playerCount;
