@@ -253,15 +253,37 @@ LEAF = ('primary', 'hair', 'skin')
 
 
 def oak(p):
-    """A broad oak: a bent, forked, root-flared trunk under seven overlapping lobes."""
-    trunk(p, [(0, 0, 0), (.10, .90, .04), (-.06, 1.75, .10), (.08, 2.35, -.02)], [.34, .26, .23, .19], n=6, seed=1)
-    for (x, y, z), r in (((-1.25, 3.45, .35), .14), ((1.30, 3.55, -.30), .14), ((.20, 3.95, .95), .11),
-                         ((-.30, 3.30, -1.05), .10), ((.55, 4.40, -.10), .10)):
-        limb(p, (.05, 2.10, 0), (x, y, z), r, r * .55)
-    lobes = ((0, 3.55, .05, 1.55), (-1.45, 3.20, .40, 1.15), (1.50, 3.35, -.30, 1.20), (.30, 4.35, .55, 1.15),
-             (-.40, 3.45, -1.15, 1.00), (.75, 4.05, -.85, .95), (-.85, 4.25, .05, .95))
+    """A hero village oak: gnarled buttress-rooted trunk, forked primary/secondary boughs and lush layered faceted canopy."""
+    trunk(p, [(0, 0, 0), (.12, .75, .05), (-.06, 1.50, .10), (.04, 2.10, .02), (.09, 2.55, -.04)],
+          [.38, .30, .25, .21, .17], n=7, seed=1, roots=6, root_reach=2.3)
+    # Gnarled secondary root elbows and mossy base grass tufts around the root flare.
+    for k in range(4):
+        a = k * tau / 4 + .45
+        stick(p, (.26 * cos(a), .26, .26 * sin(a)), (.74 * cos(a), .05, .74 * sin(a)), .095, .03, 5, 'secondary', ao=-.06)
+        blade_tuft(p, .58 * cos(a + .35), .58 * sin(a + .35), .32, 0.0, seed=70 + k, blades=4,
+                   regions=('hair', 'primary', 'skin'), width=.028)
+    # Forked primary boughs and upper secondary branches visible beneath the foliage skirt.
+    boughs = (
+        ((-1.25, 3.25, .38), .15, (-1.85, 3.75, .55)),
+        ((1.30, 3.35, -.32), .15, (1.88, 3.82, -.45)),
+        ((.20, 3.80, .98), .12, (.35, 4.30, 1.25)),
+        ((-.32, 3.20, -1.05), .12, (-.55, 3.70, -1.35)),
+        ((.65, 4.25, -.15), .11, (.95, 4.65, -.25)),
+        ((-.75, 4.10, -.05), .11, (-1.10, 4.55, .15)),
+    )
+    for mid, r, tip in boughs:
+        limb(p, (.04, 2.05, .02), mid, r, r * .62)
+        limb(p, mid, tip, r * .58, r * .28)
+    # Fourteen overlapping faceted 3-band leaf lobes building a full, asymmetrical Synty-style oak crown.
+    lobes = (
+        (0.0, 3.55, .05, 1.48), (-1.45, 3.15, .42, 1.12), (1.50, 3.30, -.30, 1.16),
+        (.28, 4.35, .52, 1.10), (-.42, 3.40, -1.05, .98), (.76, 4.00, -.82, .94),
+        (-.85, 4.22, .08, .96), (-1.82, 3.58, -.18, .78), (1.82, 3.72, .32, .80),
+        (.05, 4.72, -.12, .88), (-.92, 3.65, .92, .76), (.98, 3.48, .76, .78),
+        (.52, 3.22, -1.02, .72), (-.22, 4.48, -.68, .74),
+    )
     for k, (x, y, z, r) in enumerate(lobes):
-        lobe(p, (x, y, z), r, 11 + k * 3.7, n=6, squash=.78, regions=LEAF, ao=.02 * (k % 3))
+        lobe(p, (x, y, z), r, 11 + k * 3.7, n=7, squash=.76, regions=LEAF, ao=.025 * (k % 3) - .02)
 
 
 def birch(p):

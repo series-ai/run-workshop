@@ -605,110 +605,156 @@ def _siege_tower(p):
     from props_environment_medieval_castle import _spoked_wheel
     base, deck = .52, 6.80
     low, high = 1.30, 1.00
-    # Heavy timber chassis on four spoked iron-rimmed wheels.
+    # Heavy iron-bolted timber chassis on four 8-spoked iron-rimmed wheels.
     for side in (-1, 1):
-        _block(p, 0, side * 1.05, .34, .56, 3.04, .26, 'secondary', cap_start=False)
-        _block(p, side * 1.10, 0, .30, .54, .24, 2.74, 'secondary', cap_start=False)
+        _block(p, 0, side * 1.05, .34, .58, 3.04, .28, 'secondary', cap_start=False)
+        _block(p, side * 1.10, 0, .30, .56, .26, 2.74, 'secondary', cap_start=False)
+        p.prism((-1.58, .46, side * 1.05), (1.58, .46, side * 1.05), .07, .07, 6, 'metal', up=Y)
         for z in (-1.05, 1.05):
-            _spoked_wheel(p, side * 1.54, .46, z, .46, .16, spokes=4, n=5)
-    # Staggered planked storey tiers tapering to the fighting deck.
+            _spoked_wheel(p, side * 1.54, .46, z, .46, .16, spokes=8, n=10, bands=True)
+            _block(p, side * 1.10, z, .34, .60, .30, .32, 'metal', cap_start=False)
+    # Multi-plank horizontal staggered siding tiers tapering to the fighting deck.
     tiers = ((base, 2.60, low, low - .10, 'primary'),
              (2.60, 4.70, low - .10, low - .20, 'skin'),
              (4.70, deck, low - .20, high, 'primary'))
     for y0, y1, r0, r1, reg in tiers:
-        for k in range(2):
-            f0, f1 = k / 2, (k + 1) / 2
+        for k in range(4):
+            f0, f1 = k / 4, (k + 1) / 4
             ya, yb = y0 + (y1 - y0) * f0, y0 + (y1 - y0) * f1
-            ra = r0 + (r1 - r0) * f0 + (.035 if k else 0)
-            rb = r0 + (r1 - r0) * f1 + (.035 if k else 0)
+            ra = r0 + (r1 - r0) * f0 + (.032 if k % 2 else 0)
+            rb = r0 + (r1 - r0) * f1 + (.032 if k % 2 else 0)
             ring_a = [V(x * ra, ya, z * ra) for x, z in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
             ring_b = [V(x * rb, yb, z * rb) for x, z in ((1, -1), (1, 1), (-1, 1), (-1, -1))]
-            p.loft([ring_a, ring_b], reg, ao=.04 if k else -.04)
-    # Heavy projecting storey ledgers and chamfered lower X-bracing.
+            p.loft([ring_a, ring_b], reg, ao=.05 if k % 2 else -.05)
+    # Heavy projecting storey ledgers and iron corner reinforcement plates at every tier.
     for y, r in ((2.60, low - .08), (4.70, low - .18), (deck - .06, high + .04)):
-        _block(p, 0, 0, y - .12, y + .02, 2 * r + .14, 2 * r + .14, 'secondary', cap_start=False, cap_end=False, ao=.04)
-    # Corner posts frame the tower from chassis to fighting hoarding.
+        _block(p, 0, 0, y - .14, y + .02, 2 * r + .16, 2 * r + .16, 'secondary', cap_start=False, cap_end=False, ao=.04)
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                _block(p, sx * (r + .06), sz * (r + .06), y - .16, y + .04, .22, .22, 'metal', cap_start=False)
+    # Heavy chamfered corner posts and mid-tier diagonal X-bracing framing all four faces.
     for sx in (-1, 1):
         for sz in (-1, 1):
             _rod(p, (sx * (low + .06), .30, sz * (low + .06)), (sx * (high + .08), deck + .92, sz * (high + .08)),
-                 .09, 'secondary')
-    # Arrow loops on the upper faces.
+                 .095, 'secondary')
     for face in range(4):
         with _turned(p, face * pi / 2):
-            for y, r in ((3.50, low - .14), (5.55, low - .25)):
-                p.face([p.vert(V(x, yy, -r - .035)) for x, yy in
-                        ((-.06, y), (.06, y), (.06, y + .56), (-.06, y + .56))],
+            # Diagonal timber braces on middle and upper storeys.
+            for y0, y1, r0, r1 in ((2.64, 4.62, low - .07, low - .17), (4.74, deck - .12, low - .17, high + .02)):
+                for side in (-1, 1):
+                    _rod(p, (side * (r0 - .14), y0, -r0 - .03), (-side * (r1 - .14), y1, -r1 - .03), .042, 'secondary')
+            # Framed arrow loops with dark embrasures and iron crossbars on the upper faces.
+            for y, r in ((3.45, low - .14), (5.50, low - .24)):
+                _block(p, 0, -r - .03, y - .04, y + .62, .24, .06, 'secondary', ao=-.02)
+                p.face([p.vert(V(x, yy, -r - .062)) for x, yy in
+                        ((-.065, y), (.065, y), (.065, y + .56), (-.065, y + .56))],
                        'eye', toward=V(0, 0, -1), ao=.14)
-    # Fighting deck and staggered plank hoarding parapet.
-    _block(p, 0, 0, deck - .06, deck + .08, 2 * high + .34, 2 * high + .34, 'primary', cap_start=False)
+                _block(p, 0, -r - .065, y + .26, y + .30, .14, .02, 'metal')
+    # Fighting deck with overhanging corbel struts and staggered plank hoarding parapet.
+    _block(p, 0, 0, deck - .06, deck + .08, 2 * high + .36, 2 * high + .36, 'primary', cap_start=False)
     for face in range(4):
         with _turned(p, face * pi / 2):
+            for x in (-.72, 0.0, .72):
+                _rod(p, (x, deck - .62, -high + .02), (x, deck - .04, -high - .16), .045, 'secondary')
             for x in (-.64, .64):
-                _block(p, x, -high - .10, deck + .08, deck + .90, .48, .10, 'primary', cap_start=False, ao=.03)
-            _block(p, 0, -high - .10, deck + .08, deck + .42, .80, .10, 'secondary', cap_start=False, cap_end=False)
-    # Hinged planked boarding ramp with iron hinges, cleats and draw chains.
+                _block(p, x, -high - .10, deck + .08, deck + .92, .50, .11, 'primary', cap_start=False, ao=.03)
+                _block(p, x, -high - .12, deck + .88, deck + .95, .54, .14, 'secondary', ao=.06)
+            _block(p, 0, -high - .10, deck + .08, deck + .44, .80, .11, 'secondary', cap_start=False, cap_end=False)
+    # Hinged planked boarding drawbridge with iron hinges, horizontal cleats, iron-ring chains & upper winch drum.
     with p.placed(Matrix.Translation((0, 4.95, -low - .04)) @ Matrix.Rotation(-.22, 4, 'X')):
-        for k, x in enumerate((-.38, 0.0, .38)):
-            _block(p, x, -.06, 0, 2.16 + .05 * (k % 2), .36, .09, 'primary', cap_start=False, ao=.04 * (k % 2) - .02)
-        for y in (.45, 1.55):
-            _block(p, 0, -.12, y, y + .08, 1.20, .04, 'secondary', cap_start=False)
-        for x in (-.44, .44):
-            _block(p, x, -.06, -.04, .22, .10, .16, 'metal', cap_start=False)
+        for k, x in enumerate((-.42, -.14, .14, .42)):
+            _block(p, x, -.06, 0, 2.16 + .05 * (k % 2), .26, .09, 'primary' if k % 2 else 'hair',
+                   cap_start=False, ao=.04 * (k % 2) - .02)
+        for y in (.36, 1.06, 1.76):
+            _block(p, 0, -.12, y, y + .09, 1.20, .045, 'secondary', cap_start=False)
+            for bx in (-.46, 0.0, .46):
+                _block(p, bx, -.15, y + .02, y + .07, .06, .025, 'metal')
+        for x in (-.46, .46):
+            _block(p, x, -.06, -.04, .26, .11, .16, 'metal', cap_start=False)
+    # Upper bridge winch drum and iron draw chains with shackle links.
+    p.prism((-.72, deck + .72, -high - .08), (.72, deck + .72, -high - .08), .07, .07, 6, 'secondary', up=Y)
     for x in (-.56, .56):
-        _rod(p, (x, deck + .72, -high - .12), (x, 6.95, -low - .54), .016, 'metal', n=3)
-    p.prism((.95, deck + .86, .95), (.95, deck + 2.12, .95), .03, .025, 3, 'secondary', up=Z, cap_start=False)
-    _flag(p, 1.25, deck + 2.08, .95, .62, .42, 'accent', near=.94, far=.96)
+        a = V(x, deck + .72, -high - .12)
+        b = V(x, 6.95, -low - .54)
+        _rod(p, a, b, .018, 'metal', n=4)
+        for f in (.25, .55, .82):
+            q = a.lerp(b, f)
+            p.box(q, (.045, .045, .045), 'metal')
+    p.prism((.95, deck + .86, .95), (.95, deck + 2.14, .95), .032, .026, 4, 'secondary', up=Z, cap_start=False)
+    _flag(p, 1.25, deck + 2.10, .95, .64, .44, 'accent', near=.94, far=.96)
 
 
 def _trebuchet(p):
     from props_environment_medieval_castle import _spoked_wheel
     pivot = V(0, 4.30, 0)
+    # Heavy timber A-frame with iron gusset plates, bolted straps, diagonal knee braces and planked deck.
     for side in (-1, 1):
         x = side * .95
-        _block(p, x, -.20, 0, .26, .26, 5.04, 'secondary', ao=-.04, cap_start=False)
+        _block(p, x, -.20, 0, .28, .28, 5.04, 'secondary', ao=-.04, cap_start=False)
         for z in (-1.60, 1.60):
-            _rod(p, (x, .24, z), (x, pivot.y - .06, 0), .10, 'primary')
-        _rod(p, (x, .24, 0), (x, pivot.y - .10, 0), .09, 'primary')
-        _rod(p, (x, .26, -2.40), (x, 2.25, -.80), .06, 'primary')
-        _rod(p, (x, .26, 2.30), (x, 2.25, .80), .06, 'primary')
-        _rod(p, (x, 1.55, -1.10), (x, 1.55, 1.10), .055, 'secondary')
-        _block(p, x, 0, pivot.y - .18, pivot.y + .14, .32, .42, 'metal')
-    for z in (-2.40, -.40, 1.60):
+            _rod(p, (x, .24, z), (x, pivot.y - .06, 0), .105, 'primary')
+            _block(p, x, z, .24, .44, .32, .32, 'metal', cap_start=False)
+        _rod(p, (x, .24, 0), (x, pivot.y - .10, 0), .095, 'primary')
+        _rod(p, (x, .26, -2.40), (x, 2.25, -.80), .068, 'primary')
+        _rod(p, (x, .26, 2.30), (x, 2.25, .80), .068, 'primary')
+        _rod(p, (x, 1.55, -1.10), (x, 1.55, 1.10), .06, 'secondary')
+        _rod(p, (x, 2.85, -.62), (x, 2.85, .62), .05, 'secondary')
+        # Iron reinforcement bands along uprights and pivot bearing housing.
+        for sy in (1.10, 2.25, 3.35):
+            _block(p, x, 0, sy, sy + .10, .26, .26, 'metal', cap_start=False, cap_end=False)
+        _block(p, x, 0, pivot.y - .20, pivot.y + .16, .34, .46, 'metal')
+    for z in (-2.40, -1.20, -.40, .60, 1.60):
         _block(p, 0, z, .04, .26, 2.18, .24, 'secondary', cap_start=False)
-    p.prism((-1.20, pivot.y, 0), (1.20, pivot.y, 0), .10, .10, 5, 'metal', up=Y)
-    # Cocked throwing arm with iron bands.
+    # Planked walkway deck between the frame soles.
+    for k in range(6):
+        _block(p, 0, -.25 + k * .32, .26, .31, 1.68, .26, 'primary', cap_start=False, ao=.03 * (k % 2))
+    p.prism((-1.20, pivot.y, 0), (1.20, pivot.y, 0), .11, .11, 8, 'metal', up=Y)
+    # Cocked throwing arm with forged iron bands, collar straps and release prong.
     long_end, short_end = V(0, .90, -5.0), V(0, 5.42, 1.25)
-    p.prism(short_end, long_end, .17, .08, 4, 'primary', up=X)
-    for t in (.18, .36, .62):
+    p.prism(short_end, long_end, .175, .082, 5, 'primary', up=X)
+    for t in (.12, .24, .38, .54, .72):
         q = short_end.lerp(long_end, t)
-        p.prism(q, q + (long_end - short_end).normalized() * .11, .21 - .10 * t, .21 - .10 * t, 4,
+        p.prism(q, q + (long_end - short_end).normalized() * .11, .215 - .105 * t, .215 - .105 * t, 5,
                 'metal', up=X, cap_start=False, cap_end=False)
+    p.prism(long_end, long_end + V(0, -.06, -.16), .028, .012, 4, 'metal', up=Y)
     for side in (-1, 1):
-        _rod(p, (side * .22, short_end.y, short_end.z), (side * .48, 4.30, 1.45), .038, 'metal')
-    # Staggered-plank trapezoidal counterweight box strapped with iron and heaped with stones.
-    for k in range(3):
-        y0, y1 = 3.24 + k * .35, 3.57 + k * .35
-        w = 1.34 - .11 * k + (.04 if k % 2 else 0)
-        d = 1.12 - .09 * k
+        _rod(p, (side * .22, short_end.y, short_end.z), (side * .50, 4.30, 1.45), .042, 'metal')
+        _block(p, side * .22, short_end.z, short_end.y - .12, short_end.y + .12, .12, .22, 'metal')
+    # Staggered-plank trapezoidal counterweight hopper with iron corner angles, straps and stone heap.
+    for k in range(4):
+        y0, y1 = 3.20 + k * .27, 3.45 + k * .27
+        w = 1.38 - .09 * k + (.04 if k % 2 else 0)
+        d = 1.16 - .07 * k
         _block(p, 0, 1.45, y0, y1, w, d, 'primary' if k % 2 else 'secondary',
-               cap_start=k == 0, cap_end=k == 2, ao=.04 * (k % 3) - .04)
-    for y in (3.36, 4.02):
-        _block(p, 0, 1.45, y, y + .065, 1.38, 1.16, 'metal', cap_start=False, cap_end=False)
-    for x, z, r in ((-.32, 1.32, .22), (.30, 1.56, .20), (.02, 1.44, .24), (-.10, 1.62, .18), (.22, 1.26, .17)):
-        p.lathe([(r * .85, 4.24), (r, 4.38)], 4, 'skin', center=(x, 0, z), tip_end=V(x, 4.54, z), ao=.04)
-    # Sling and loaded pouch in the planked launch trough.
+               cap_start=k == 0, cap_end=k == 3, ao=.04 * (k % 3) - .04)
+    for y in (3.32, 3.68, 4.04):
+        _block(p, 0, 1.45, y, y + .06, 1.42, 1.20, 'metal', cap_start=False, cap_end=False)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            _block(p, sx * .64, 1.45 + sz * .54, 3.20, 4.28, .10, .10, 'metal')
+    for x, z, r in ((-.34, 1.30, .23), (.32, 1.58, .21), (.02, 1.44, .25), (-.12, 1.64, .19),
+                    (.24, 1.24, .18), (-.36, 1.56, .17), (.36, 1.34, .16)):
+        p.lathe([(r * .85, 4.24), (r, 4.40)], 5, 'skin', center=(x, 0, z), tip_end=V(x, 4.58, z), ao=.04)
+    # Multi-strand sling, leather pouch and iron-cleated planked launch trough.
     pouch = V(0, .40, -3.70)
     for side in (-1, 1):
-        _rod(p, long_end, pouch + V(side * .14, .10, 0), .014, 'secondary', n=3)
-    p.lathe([(.13, .30), (.21, .42)], 5, 'skin', center=(pouch.x, 0, pouch.z), cap_start=True,
-            tip_end=V(pouch.x, .56, pouch.z), ao=.04)
+        _rod(p, long_end, pouch + V(side * .15, .10, 0), .016, 'secondary', n=4)
+        _rod(p, long_end + V(0, .04, .10), pouch + V(side * .12, .05, -.05), .012, 'skin', n=3)
+    p.lathe([(.14, .30), (.22, .42)], 6, 'skin', center=(pouch.x, 0, pouch.z), cap_start=True,
+            tip_end=V(pouch.x, .58, pouch.z), ao=.04)
+    _block(p, 0, -3.70, 0, .08, .78, 3.00, 'primary', cap_start=False)
     for x in (-.38, .38):
-        _block(p, x, -3.70, 0, .30, .10, 3.00, 'secondary', cap_start=False)
-    # Spoked windlass wheels cock the arm.
-    p.prism((-.92, .92, 2.10), (.92, .92, 2.10), .09, .09, 5, 'primary', up=Y)
-    for x in (-.78, .78):
-        _spoked_wheel(p, x, .92, 2.10, .48, .08, spokes=4, n=5)
-        _block(p, x, 2.10, 0, .90, .14, .14, 'secondary', cap_start=False)
+        _block(p, x, -3.70, 0, .32, .11, 3.00, 'secondary', cap_start=False)
+    for zt in (-4.80, -3.70, -2.60):
+        _block(p, 0, zt, .06, .12, .90, .10, 'metal', cap_start=False)
+    # Twin 8-spoked windlass wheels with iron ratchet gear, pawl and haul rope.
+    p.prism((-.98, .92, 2.10), (.98, .92, 2.10), .10, .10, 6, 'primary', up=Y)
+    p.prism((-.45, .92, 2.10), (-.36, .92, 2.10), .18, .18, 8, 'metal', up=Y)
+    _rod(p, (0, .94, 2.10), (0, .96, -4.85), .020, 'skin', n=4)
+    for x in (-.80, .80):
+        _spoked_wheel(p, x, .92, 2.10, .48, .09, spokes=8, n=10, bands=True)
+        _block(p, x, 2.10, 0, .92, .15, .15, 'secondary', cap_start=False)
+        _block(p, x, 2.10, .84, .98, .19, .19, 'metal', cap_start=False)
 
 
 

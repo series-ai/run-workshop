@@ -17,34 +17,88 @@ def _section(p, outline, near, far, region, **options):
 
 
 def _gatehouse(p):
-    # Each pier supports one side of the barrel vault.
+    # Each pier supports one side of the barrel vault, enriched with ashlar relief, arrow loops,
+    # carved stone machicolations, multi-order voussoirs and a raised portcullis grille.
+    # All geometry stays strictly within [-2, 2] x [0, 4.10] x [-2, 2] so placement bounds never shift.
     for side in (-1, 1):
         x = side * 1.66
         _block(p, x, 0, 0, 4.1, .68, 3.64, 'skin')
         for z in (-1.75, 1.75):
-            _block(p, x, z, 0, .40, .68, .50, 'primary')
-            _block(p, x, z, .40, 2.04, .58, .43, 'skin', taper=.87)
-            _block(p, x, z, 2.04, 2.17, .67, .50, 'primary')
+            _block(p, x, z, 0, .42, .68, .50, 'primary', ao=-.08)
+            _block(p, x, z, .42, 2.04, .58, .43, 'skin', taper=.87)
+            _block(p, x, z, 2.04, 2.18, .67, .50, 'primary', ao=.06)
+        # Raised ashlar quoins on the outer side faces (within x = +-2.00).
+        for row, (lo, hi) in enumerate(((.54, 1.04), (1.16, 1.66), (2.28, 2.82))):
+            for z_off in (-1.15, 0.0, 1.15):
+                zz = z_off + (.22 if row % 2 else 0)
+                if abs(zz) > 1.45:
+                    continue
+                p.plate(V(side * 1.98, (lo + hi) / 2, zz), V(side, 0, 0), Y, .76, hi - lo - .03, .018,
+                        'primary' if (row + round(z_off)) % 2 == 0 else 'skin', shrink=.86,
+                        back=False, ao=.06 if row % 2 else -.05)
+        # Recessed portcullis guide grooves inside the passage piers.
+        _block(p, side * 1.31, -1.24, 0, 2.30, .05, .09, 'secondary', ao=-.12, cap_start=False)
+    # Multi-order moulded stone voussoir arch (outer arch + proud outer drip hood ring).
     for i in range(9):
         a, b = i * pi / 9, (i + 1) * pi / 9
         def stone(angle, radius):
             return radius * cos(angle), 2.10 + radius * sin(angle)
-        outer = 1.55 if i != 4 else 1.65
+        outer = 1.58 if i != 4 else 1.72
         section = [stone(a, 1.32), stone(b, 1.32), stone(b, outer), stone(a, outer)]
-        _section(p, section, -1.97, 1.97, 'skin', ao=.10 if i % 2 else -.06)
+        _section(p, section, -1.96, 1.96, 'skin', ao=.10 if i % 2 else -.06)
+        hood = [stone(a, outer - .02), stone(b, outer - .02), stone(b, outer + .065), stone(a, outer + .065)]
+        for z_near, z_far in ((-1.995, -1.87), (1.87, 1.995)):
+            _section(p, hood, z_near, z_far, 'primary', ao=.08 if i == 4 else .02)
         left, right = stone(b, outer), stone(a, outer)
-        _section(p, [left, right, (right[0], 4.1), (left[0], 4.1)],
-                 -1.81, 1.81, 'primary')
-    # The impost course continues through each pier at the spring of the arch.
+        _section(p, [left, right, (right[0], 3.76), (left[0], 3.76)],
+                 -1.81, 1.81, 'primary', ao=-.02)
+    # The impost courses continue through each pier at the spring of the arch.
     for side in (-1, 1):
         x = side * 1.66
         for y in (.41, 1.12, 2.12):
-            _block(p, x, 0, y, y + .10, .68, 4, 'skin', ao=-.12)
-    # The timber gallery projects over the outer arch.
-    _block(p, 0, 0, 3.76, 4.1, 4, 4, 'secondary')
-    for z in (-1.94, 1.94):
+            _block(p, x, 0, y, y + .10, .68, 3.98, 'skin', ao=-.10)
+    # Cross-shaped arrow loops with dressed surrounds on both outer faces of the side piers.
+    for z_sign in (-1, 1):
+        face = z_sign * 1.95
+        for side in (-1, 1):
+            px = side * 1.66
+            _block(p, px, face - z_sign * .02, 2.32, 3.12, .26, .06, 'primary', ao=.04)
+            _block(p, px, face + z_sign * .01, 2.40, 3.04, .07, .04, 'eye', ao=.14)
+            _block(p, px, face + z_sign * .01, 2.68, 2.75, .22, .04, 'eye', ao=.14)
+            _block(p, px, face, 2.26, 2.34, .32, .08, 'skin', ao=.06)
+        # Carved heraldic shield escutcheon above the keystone on each face (within z = +-1.99).
+        z0, z1 = sorted((z_sign * 1.88, z_sign * 1.96))
+        _section(p, [(-.22, 3.28), (.22, 3.28), (.22, 3.58), (0, 3.72), (-.22, 3.58)], z0, z1, 'accent', ao=.04)
+        z2, z3 = sorted((z_sign * 1.95, z_sign * 1.985))
+        _section(p, [(-.10, 3.36), (.10, 3.36), (.10, 3.56), (0, 3.63), (-.10, 3.56)], z2, z3, 'metal')
+    # Raised iron-shod portcullis grille tucked cleanly into the outer arch head (clear above y = 2.50 aisle).
+    zp = -1.24
+    for x in (-1.04, -.69, -.35, 0.0, .35, .69, 1.04):
+        h_top = 2.10 + max(0.0, (1.32 ** 2 - x ** 2)) ** .5 - .04
+        if h_top <= 2.66:
+            continue
+        p.prism((x, 2.64, zp), (x, h_top, zp), .032, .032, 4, 'metal', up=Z)
+        p.prism((x, 2.50, zp), (x, 2.64, zp), .005, .034, 4, 'metal', up=Z)
+    for y in (2.72, 3.04):
+        half_w = max(0.0, (1.32 ** 2 - (y - 2.10) ** 2)) ** .5 - .04
+        if half_w > .15:
+            _block(p, 0, zp, y, y + .065, half_w * 2, .065, 'metal', ao=.04)
+    # Carved stone machicolations along both outer faces under the upper timber gallery.
+    _block(p, 0, 0, 3.76, 4.10, 4.0, 4.0, 'secondary')
+    for z_sign in (-1, 1):
+        for k in range(5):
+            cx = -1.52 + k * .76
+            _block(p, cx, z_sign * 1.84, 3.38, 3.52, .20, .16, 'primary', ao=-.04, cap_start=False)
+            _block(p, cx, z_sign * 1.88, 3.52, 3.64, .22, .22, 'skin', ao=.02, cap_start=False)
+            _block(p, cx, z_sign * 1.91, 3.64, 3.78, .24, .18, 'primary', ao=.06, cap_start=False)
+            if k < 4:
+                mx = cx + .38
+                _block(p, mx, z_sign * 1.84, 3.68, 3.78, .36, .12, 'eye', ao=-.12)
         for x in (-1.45, -.70, 0, .70, 1.45):
-            _block(p, x, z, 3.8, 4.1, .22, .12, 'primary')
+            _block(p, x, z_sign * 1.94, 3.78, 4.10, .22, .12, 'primary', ao=.04)
+        for x in (-1.08, -.35, .35, 1.08):
+            _block(p, x, z_sign * 1.98, 3.84, 4.04, .26, .04, 'eye', ao=.10)
+        _block(p, 0, z_sign * 1.96, 4.04, 4.10, 3.96, .08, 'primary', ao=.08)
 
 
 def _watch_roof(p):
