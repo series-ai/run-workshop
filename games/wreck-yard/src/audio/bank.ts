@@ -1,7 +1,7 @@
 import RundotAPI from '@series-inc/rundot-game-sdk/api';
 
 export const AUDIO_BANK = {
-  ambient: { file: 'city-hum', loop: true, gain: 0.6 },
+  ambient: { file: 'city-hum', loop: true, gain: 0.6, cdn: true },
   distantDrill: { file: 'distant-drill', loop: false, gain: 0.3 },
   distantSteam: { file: 'distant-steam', loop: false, gain: 0.22 },
   torch: { file: 'torch', loop: true, gain: 0.38 },

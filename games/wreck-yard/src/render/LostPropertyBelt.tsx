@@ -1,11 +1,12 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LOST_PROPERTY_BELT } from '../sim/lostProperty';
 import { TICK_RATE } from '../sim/constants';
 import type { YardRender } from './presentation';
 import { ART_STYLE } from './style/artStyle';
+import { getToonGradientMap } from './style/toonMaterial';
 
 const noRaycast = () => null;
 /** Both the 0.23 m ribs and 1.1 m arrows repeat after this distance. */
@@ -26,7 +27,7 @@ function colorGeometry(geometry: THREE.BufferGeometry, value: string) {
 function createBeltAssets() {
   const [length, height, width] = LOST_PROPERTY_BELT.size;
   const shell = new THREE.BoxGeometry(length, height, width);
-  const shellMaterial = new THREE.MeshStandardMaterial({ color: '#263138', metalness: 0.52, roughness: 0.76 });
+  const shellMaterial = new THREE.MeshToonMaterial({ color: '#263138', gradientMap: getToonGradientMap() });
   const parts: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     const rail = colorGeometry(new THREE.BoxGeometry(length - 0.04, 0.1, 0.055), ART_STYLE.palette.teal);
@@ -56,7 +57,7 @@ function createBeltAssets() {
   parts.forEach((part) => part.dispose());
   if (!trim) throw new Error('WRECK_YARD_LOST_PROPERTY_GEOMETRY');
   trim.name = 'lost-property-contained-rails-rollers-and-vents';
-  const trimMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.56, roughness: 0.66 });
+  const trimMaterial = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradientMap() });
   const top = new THREE.PlaneGeometry(length - 0.28, width - 0.12);
   top.rotateX(-Math.PI / 2);
   top.translate(0, height / 2, 0);
@@ -102,7 +103,7 @@ function createBeltAssets() {
   return { shell, shellMaterial, trim, trimMaterial, top, topMaterial };
 }
 
-export function LostPropertyBelt({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+export const LostPropertyBelt = memo(function LostPropertyBelt({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   const assets = useMemo(createBeltAssets, []);
   useFrame(() => {
     const frame = renderRef.current?.frame ?? 0;
@@ -130,4 +131,4 @@ export function LostPropertyBelt({ renderRef }: { renderRef: MutableRefObject<Ya
       <mesh name="lost-property-belt-surface" geometry={assets.top} material={assets.topMaterial} raycast={noRaycast} userData={{ text: 'LOST PROPERTY', direction: '+X', simulationClock: true }} />
     </group>
   );
-}
+});

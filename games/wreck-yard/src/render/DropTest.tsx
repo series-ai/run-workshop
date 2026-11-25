@@ -1,10 +1,11 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { FLOOR_Y } from '../sim/constants';
 import type { DropState } from '../sim/dropTest';
 import { DROP_HEIGHT, DROP_LANES, DROP_PAD_SIZE, DROP_REST_Y, DROP_SOLIDS } from '../sim/dropTestSite';
 import type { YardRender } from './presentation';
+import { disposeStaticBatches, mergeStaticBoxes, type StaticBoxSpec } from './staticBatch';
 import { ART_STYLE } from './style/artStyle';
 import { Toon } from './style/toonMaterial';
 
@@ -29,12 +30,35 @@ function makeBoard() {
   return { ctx, texture };
 }
 
-export function DropTest({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+export const DropTest = memo(function DropTest({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   const board = useMemo(makeBoard, []);
   const observed = useRef<DropState | null | undefined>(null);
   const shown = useRef('');
   const bars = useRef<(THREE.Mesh | null)[]>([]);
-  useEffect(() => () => board.texture.dispose(), [board]);
+  const staticBatches = useMemo(() => {
+    const boxes: StaticBoxSpec[] = [
+      ...DROP_SOLIDS.flatMap((pad, index): StaticBoxSpec[] => [
+        { center: pad.center, size: pad.size, color: index === 0 ? ART_STYLE.palette.metal : ART_STYLE.palette.ink, castShadow: false, receiveShadow: true },
+        { center: [pad.center[0], pad.center[1], pad.center[2] - (DROP_PAD_SIZE + 0.01) / 2], size: [1.28, 0.06, 0.024], color: COLORS[index]!, castShadow: false, receiveShadow: false },
+      ]),
+      ...DROP_LANES.flatMap(({ x, z }, index): StaticBoxSpec[] => {
+        const railX = x + (index === 0 ? -0.62 : 0.62);
+        const railZ = z + 0.51;
+        return [
+          { center: [railX, DROP_REST_Y + DROP_HEIGHT / 2, railZ], size: [0.07, DROP_HEIGHT, 0.06], color: ART_STYLE.palette.concreteShade, castShadow: false, receiveShadow: false },
+          { center: [railX, DROP_REST_Y + DROP_HEIGHT, railZ], size: [0.31, 0.06, 0.07], color: ART_STYLE.palette.mustard, castShadow: false, receiveShadow: false },
+        ];
+      }),
+      { center: PANEL, size: [2.64, 0.97, 0.11], color: ART_STYLE.palette.ink, castShadow: false, receiveShadow: false },
+      { center: [PANEL[0] - 1.2, FLOOR_Y + 1.05, PANEL[2]], size: [0.1, 2.1, 0.1], color: ART_STYLE.palette.concreteShade, castShadow: false, receiveShadow: false },
+      { center: [PANEL[0] + 1.2, FLOOR_Y + 1.05, PANEL[2]], size: [0.1, 2.1, 0.1], color: ART_STYLE.palette.concreteShade, castShadow: false, receiveShadow: false },
+    ];
+    return mergeStaticBoxes(boxes);
+  }, []);
+  useEffect(() => () => {
+    board.texture.dispose();
+    disposeStaticBatches(staticBatches);
+  }, [board, staticBatches]);
 
   useFrame(() => {
     const drop = renderRef.current?.showcase?.drop;
@@ -90,45 +114,22 @@ export function DropTest({ renderRef }: { renderRef: MutableRefObject<YardRender
   });
 
   return <group name="showcase-drop-test">
-    {DROP_SOLIDS.map((pad, index) => <group key={pad.id}>
-      <mesh position={pad.center} receiveShadow>
-        <boxGeometry args={pad.size} />
-        <Toon color={index === 0 ? ART_STYLE.palette.metal : ART_STYLE.palette.ink} />
+    {staticBatches.map((batch) => (
+      <mesh key={batch.key} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow}>
+        <Toon color={batch.color} />
       </mesh>
-      <mesh position={[pad.center[0], pad.center[1], pad.center[2] - (DROP_PAD_SIZE + 0.01) / 2]}>
-        <boxGeometry args={[1.28, 0.06, 0.024]} />
-        <Toon color={COLORS[index]!} />
-      </mesh>
-    </group>)}
+    ))}
     {DROP_LANES.map(({ material, x, z }, index) => {
       const railX = x + (index === 0 ? -0.62 : 0.62);
       const railZ = z + 0.51;
-      return <group key={material}>
-        <mesh position={[railX, DROP_REST_Y + DROP_HEIGHT / 2, railZ]}>
-          <boxGeometry args={[0.07, DROP_HEIGHT, 0.06]} />
-          <Toon color={ART_STYLE.palette.concreteShade} />
-        </mesh>
-        <mesh position={[railX, DROP_REST_Y + DROP_HEIGHT, railZ]}>
-          <boxGeometry args={[0.31, 0.06, 0.07]} />
-          <Toon color={ART_STYLE.palette.mustard} />
-        </mesh>
-        <mesh ref={(mesh) => { bars.current[index] = mesh; }} visible={false} position={[railX, DROP_REST_Y, railZ - 0.06]}>
-          <boxGeometry args={[0.17, 1, 0.04]} />
-          <Toon color={COLORS[index]!} />
-        </mesh>
-      </group>;
+      return <mesh key={material} ref={(mesh) => { bars.current[index] = mesh; }} visible={false} position={[railX, DROP_REST_Y, railZ - 0.06]}>
+        <boxGeometry args={[0.17, 1, 0.04]} />
+        <Toon color={COLORS[index]!} />
+      </mesh>;
     })}
-    <mesh position={PANEL}>
-      <boxGeometry args={[2.64, 0.97, 0.11]} />
-      <Toon color={ART_STYLE.palette.ink} />
-    </mesh>
     <mesh name="drop-test-result-board" position={[PANEL[0], PANEL[1], PANEL[2] - 0.06]} rotation={[0, Math.PI, 0]}>
       <planeGeometry args={[2.56, 0.896]} />
       <meshBasicMaterial map={board.texture} toneMapped={false} />
     </mesh>
-    {[-1, 1].map((side) => <mesh key={side} position={[PANEL[0] + side * 1.2, FLOOR_Y + 1.05, PANEL[2]]}>
-      <boxGeometry args={[0.1, 2.1, 0.1]} />
-      <Toon color={ART_STYLE.palette.concreteShade} />
-    </mesh>)}
   </group>;
-}
+});

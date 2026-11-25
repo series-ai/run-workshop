@@ -1,9 +1,10 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { FLOOR_Y } from '../sim/constants';
 import { FEED_RACK, GATE_UP, SORT_BINS, SORT_GATE, SORT_SOLIDS, type SortLane } from '../sim/sortLineSite';
 import type { YardRender } from './presentation';
+import { disposeStaticBatches, mergeStaticBoxes, type StaticBoxSpec } from './staticBatch';
 import { ART_STYLE } from './style/artStyle';
 import { Toon } from './style/toonMaterial';
 
@@ -23,13 +24,27 @@ function makeBoard() {
   return { ctx, texture };
 }
 
-export function SortLine({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+export const SortLine = memo(function SortLine({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   const board = useMemo(makeBoard, []);
   const shown = useRef<SortLane | null>(null);
   const gate = useRef<THREE.Group>(null);
   const shaft = useRef<THREE.Mesh>(null);
   const material = useRef<THREE.MeshBasicMaterial>(null);
-  useEffect(() => () => board.texture.dispose(), [board]);
+  const staticBatches = useMemo(() => mergeStaticBoxes([
+    ...SORT_SOLIDS.map((part): StaticBoxSpec => ({
+      center: part.center,
+      size: part.size,
+      color: part === FEED_RACK ? ART_STYLE.palette.concreteShade : ART_STYLE.palette.metal,
+      castShadow: true,
+      receiveShadow: true,
+    })),
+    { center: [SORT_GATE.x, GATE_UP + 0.68, SORT_GATE.z + 0.49], size: [0.22, 0.19, 1.23], color: ART_STYLE.palette.concreteShade, castShadow: false, receiveShadow: false },
+    { center: [PANEL_X, PANEL_Y, PANEL_Z], size: [1.85, 0.66, 0.11], color: ART_STYLE.palette.ink, castShadow: false, receiveShadow: false },
+  ]), []);
+  useEffect(() => () => {
+    board.texture.dispose();
+    disposeStaticBatches(staticBatches);
+  }, [board, staticBatches]);
 
   useFrame(() => {
     const render = renderRef.current;
@@ -66,10 +81,11 @@ export function SortLine({ renderRef }: { renderRef: MutableRefObject<YardRender
 
   const [x, y, z] = SORT_GATE.size;
   return <group name="showcase-sort-line">
-    {SORT_SOLIDS.map((part) => <mesh key={part.id} position={part.center} castShadow receiveShadow>
-      <boxGeometry args={part.size} />
-      <Toon color={part === FEED_RACK ? ART_STYLE.palette.concreteShade : ART_STYLE.palette.metal} />
-    </mesh>)}
+    {staticBatches.map((batch) => (
+      <mesh key={batch.key} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow}>
+        <Toon color={batch.color} />
+      </mesh>
+    ))}
     {SORT_BINS.map(({ lane, x: binX, z: binZ }) => <group key={lane} name={`sort-${lane}-bin`}>
       <mesh position={[binX, FLOOR_Y + 0.063, binZ]}>
         <boxGeometry args={[1.85, 0.005, 1.04]} />
@@ -90,17 +106,9 @@ export function SortLine({ renderRef }: { renderRef: MutableRefObject<YardRender
       <cylinderGeometry args={[0.095, 0.095, 1, 10]} />
       <Toon color={ART_STYLE.palette.metal} />
     </mesh>
-    <mesh position={[SORT_GATE.x, GATE_UP + 0.68, SORT_GATE.z + 0.49]}>
-      <boxGeometry args={[0.22, 0.19, 1.23]} />
-      <Toon color={ART_STYLE.palette.concreteShade} />
-    </mesh>
-    <mesh position={[PANEL_X, PANEL_Y, PANEL_Z]}>
-      <boxGeometry args={[1.85, 0.66, 0.11]} />
-      <Toon color={ART_STYLE.palette.ink} />
-    </mesh>
     <mesh name="sort-line-status-board" position={[PANEL_X, PANEL_Y, PANEL_Z - 0.06]} rotation={[0, Math.PI, 0]}>
       <planeGeometry args={[1.78, 0.61]} />
       <meshBasicMaterial map={board.texture} toneMapped={false} />
     </mesh>
   </group>;
-}
+});

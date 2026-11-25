@@ -1,10 +1,11 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { ELEVATOR, STORAGE_SOLIDS, type AttractionState, type ElevatorFloor } from '../sim/attractions';
 import { FLOOR_Y } from '../sim/constants';
 import { STORAGE_ELEVATOR_CAR_FIXTURE, STORAGE_FIXTURE_SOLIDS, STORAGE_INFO_SIGN, STORAGE_LANDING_SIGN_X, STORAGE_RESTACK_SIGN, STORAGE_SHAFT_TOP_Y } from '../sim/storageFixtures';
 import type { YardRender } from './presentation';
+import { disposeStaticBatches, mergeStaticBoxes, type StaticBoxSpec } from './staticBatch';
 import { ART_STYLE } from './style/artStyle';
 import { Toon } from './style/toonMaterial';
 
@@ -311,6 +312,14 @@ function ElevatorCar({ renderRef }: { renderRef: MutableRefObject<YardRender | n
     });
   });
 
+  const deckTrimBatches = useMemo(() => mergeStaticBoxes([
+    { center: [-1.4, 0.009, 0], size: [0.16, 0.006, 2.75], color: ORANGE },
+    { center: [1.4, 0.009, 0], size: [0.16, 0.006, 2.75], color: ORANGE },
+    { center: [0, 0.009, -1.4], size: [2.75, 0.006, 0.16], color: ORANGE },
+    { center: [0, 0.009, 1.4], size: [2.75, 0.006, 0.16], color: ORANGE },
+  ]), []);
+  useEffect(() => () => disposeStaticBatches(deckTrimBatches), [deckTrimBatches]);
+
   return (
     <>
       {[0, 1].map((index) => (
@@ -325,7 +334,6 @@ function ElevatorCar({ renderRef }: { renderRef: MutableRefObject<YardRender | n
           </mesh>
         </group>
       ))}
-      <Block center={[ELEVATOR.x, TOP_Y, ELEVATOR.z]} size={[3.5, 0.18, 3.5]} color={DARK_STEEL} />
       <group ref={car} name="ElevatorPlatform" position={[ELEVATOR.x, ELEVATOR.floors[0], ELEVATOR.z]}>
         <Block center={[0, -ELEVATOR.size[1] / 2, 0]} size={[...ELEVATOR.size]} color={STEEL} />
         {/* Deck layers 4 mm apart: 1 mm gaps z-fight at a distance. */}
@@ -333,11 +341,10 @@ function ElevatorCar({ renderRef }: { renderRef: MutableRefObject<YardRender | n
           <planeGeometry args={[3.02, 3.02]} />
           <meshBasicMaterial color="#343d3e" toneMapped={false} />
         </mesh>
-        {[-1, 1].map((side) => (
-          <Block key={side} center={[side * 1.4, 0.009, 0]} size={[0.16, 0.006, 2.75]} color={ORANGE} />
-        ))}
-        {[-1, 1].map((side) => (
-          <Block key={`depth-${side}`} center={[0, 0.009, side * 1.4]} size={[2.75, 0.006, 0.16]} color={ORANGE} />
+        {deckTrimBatches.map((batch) => (
+          <mesh key={batch.key} geometry={batch.geometry} castShadow receiveShadow raycast={noRaycast}>
+            <Toon color={batch.color} />
+          </mesh>
         ))}
         <ElevatorControl renderRef={renderRef} />
       </group>
@@ -348,14 +355,6 @@ function ElevatorCar({ renderRef }: { renderRef: MutableRefObject<YardRender | n
 function ElevatorShaft({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   return (
     <group name="ElevatorShaft">
-      {STORAGE_SOLIDS.map((solid) => (
-        <Block
-          key={solid.id}
-          center={solid.center}
-          size={solid.size}
-          color={solid.id.startsWith('storage-guide') ? STEEL : '#756b57'}
-        />
-      ))}
       <LandingTop center={GROUND_LANDING.center} size={GROUND_LANDING.size} color="#756b57" />
       {[0, 1, 2, 3].map((floor) => <LandingSign key={floor} floor={floor as ElevatorFloor} />)}
       <ElevatorCar renderRef={renderRef} />
@@ -363,20 +362,39 @@ function ElevatorShaft({ renderRef }: { renderRef: MutableRefObject<YardRender |
   );
 }
 
-export function StorageAttraction({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
-  return (
-    <group name="StorageAttraction">
-      {STORAGE_FIXTURE_SOLIDS.map((solid) => {
-        const color = solid.id === 'storage-restack-button'
+export const StorageAttraction = memo(function StorageAttraction({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+  const staticBatches = useMemo(() => {
+    const boxes: StaticBoxSpec[] = [
+      ...STORAGE_SOLIDS.map((solid): StaticBoxSpec => ({
+        center: solid.center,
+        size: solid.size,
+        color: solid.id.startsWith('storage-guide') ? STEEL : '#756b57',
+      })),
+      { center: [ELEVATOR.x, TOP_Y, ELEVATOR.z], size: [3.5, 0.18, 3.5], color: DARK_STEEL },
+      ...STORAGE_FIXTURE_SOLIDS.map((solid): StaticBoxSpec => ({
+        center: solid.center,
+        size: solid.size,
+        color: solid.id === 'storage-restack-button'
           ? ORANGE
           : solid.id === 'storage-restack-pedestal'
             ? STEEL
-            : DARK_STEEL;
-        return <Block key={solid.id} center={solid.center} size={solid.size} color={color} />;
-      })}
+            : DARK_STEEL,
+      })),
+    ];
+    return mergeStaticBoxes(boxes);
+  }, []);
+  useEffect(() => () => disposeStaticBatches(staticBatches), [staticBatches]);
+
+  return (
+    <group name="StorageAttraction">
+      {staticBatches.map((batch) => (
+        <mesh key={batch.key} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow} raycast={noRaycast}>
+          <Toon color={batch.color} />
+        </mesh>
+      ))}
       <StorageInfoSign />
       <RestackControl renderRef={renderRef} />
       <ElevatorShaft renderRef={renderRef} />
     </group>
   );
-}
+});

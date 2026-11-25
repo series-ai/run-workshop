@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import {
   BUTTON_PEDESTAL,
@@ -14,6 +14,7 @@ import {
 } from '../sim/contraptions';
 import { drawLedText } from './pixelFont';
 import type { YardRender } from './presentation';
+import { disposeStaticBatches, mergeStaticBoxes, type StaticBoxSpec } from './staticBatch';
 import { ART_STYLE } from './style/artStyle';
 import { glowTexture } from './style/glowTexture';
 import { Toon } from './style/toonMaterial';
@@ -22,6 +23,26 @@ type V3 = readonly [number, number, number];
 const noRaycast = () => null;
 const palette = ART_STYLE.palette;
 const LED = { lit: '#ffb547', unlit: '#2b1b14', background: '#0b0c0f' } as const;
+
+function MergedBlocks({ boxes }: { boxes: readonly StaticBoxSpec[] }) {
+  const batches = useMemo(() => mergeStaticBoxes(boxes), [boxes]);
+  useEffect(() => () => disposeStaticBatches(batches), [batches]);
+  return (
+    <>
+      {batches.map((batch) => (
+        <mesh
+          key={batch.key}
+          geometry={batch.geometry}
+          castShadow={batch.castShadow}
+          receiveShadow={batch.receiveShadow}
+          raycast={noRaycast}
+        >
+          <Toon color={batch.color} />
+        </mesh>
+      ))}
+    </>
+  );
+}
 
 function Block({ center, size, color, rotation }: { center: V3; size: V3; color: string; rotation?: V3 }) {
   return (
@@ -119,6 +140,19 @@ function DunkHoop({ renderRef }: { renderRef: MutableRefObject<YardRender | null
   const [bx, by, bz] = HOOP.backboard.center;
   const front = bz + HOOP.backboard.size[2] / 2 + 0.01;
   const panel = DUNK_SIGN.panel;
+  const staticBlocks = useMemo<readonly StaticBoxSpec[]>(() => [
+    { center: [cx, cy, cz - HOOP.ringRadius - 0.25], size: [0.4, 0.16, 0.5], color: palette.signalOrange },
+    { center: HOOP.backboard.center, size: HOOP.backboard.size, color: palette.concreteLit },
+    { center: [bx, cy + 0.9, front], size: [1.3, 0.08, 0.02], color: palette.signalOrange },
+    { center: [bx, cy + 0.05, front], size: [1.3, 0.08, 0.02], color: palette.signalOrange },
+    { center: [bx - 0.61, cy + 0.475, front], size: [0.08, 0.93, 0.02], color: palette.signalOrange },
+    { center: [bx + 0.61, cy + 0.475, front], size: [0.08, 0.93, 0.02], color: palette.signalOrange },
+    { center: [bx, by + HOOP.backboard.size[1] / 2 - 0.06, front], size: [HOOP.backboard.size[0], 0.12, 0.02], color: palette.ink },
+    { center: HOOP.pole.center, size: HOOP.pole.size, color: palette.ink },
+    { center: [cx, by, -24.75], size: [0.3, 0.3, 0.8], color: palette.ink },
+    { center: panel.center, size: panel.size, color: palette.ink },
+    ...DUNK_SIGN.posts.map((post): StaticBoxSpec => ({ center: post.center, size: post.size, color: palette.ink })),
+  ], [bx, by, cx, cy, cz, front, panel.center, panel.size]);
   return (
     <group name="DunkHoop">
       <mesh ref={ring} position={[cx, cy, cz]} rotation={[Math.PI / 2, 0, 0]} castShadow raycast={noRaycast}>
@@ -128,22 +162,10 @@ function DunkHoop({ renderRef }: { renderRef: MutableRefObject<YardRender | null
       <lineSegments geometry={net} position={[cx, cy - HOOP.tube, cz]} raycast={noRaycast}>
         <lineBasicMaterial color={palette.concreteLit} />
       </lineSegments>
-      <Block center={[cx, cy, cz - HOOP.ringRadius - 0.25]} size={[0.4, 0.16, 0.5]} color={palette.signalOrange} />
-      <Block center={HOOP.backboard.center} size={HOOP.backboard.size} color={palette.concreteLit} />
-      {/* Shooter's square above the ring. */}
-      <Block center={[bx, cy + 0.9, front]} size={[1.3, 0.08, 0.02]} color={palette.signalOrange} />
-      <Block center={[bx, cy + 0.05, front]} size={[1.3, 0.08, 0.02]} color={palette.signalOrange} />
-      {[-1, 1].map((side) => <Block key={side} center={[bx + side * 0.61, cy + 0.475, front]} size={[0.08, 0.93, 0.02]} color={palette.signalOrange} />)}
-      <Block center={[bx, by + HOOP.backboard.size[1] / 2 - 0.06, front]} size={[HOOP.backboard.size[0], 0.12, 0.02]} color={palette.ink} />
-      <Block center={HOOP.pole.center} size={HOOP.pole.size} color={palette.ink} />
-      <Block center={[cx, by, -24.75]} size={[0.3, 0.3, 0.8]} color={palette.ink} />
-
-      {/* Score board: DUNKS over the count, on two posts. */}
-      <Block center={panel.center} size={panel.size} color={palette.ink} />
+      <MergedBlocks boxes={staticBlocks} />
       <mesh position={[panel.center[0], panel.center[1], panel.center[2] + panel.size[2] / 2 + 0.01]} material={sign.material} raycast={noRaycast}>
         <planeGeometry args={[4.4, 2.4]} />
       </mesh>
-      {DUNK_SIGN.posts.map((post, index) => <Block key={index} center={post.center} size={post.size} color={palette.ink} />)}
     </group>
   );
 }
@@ -191,9 +213,35 @@ function SkyConveyor({ renderRef }: { renderRef: MutableRefObject<YardRender | n
   const length = CONVEYOR.zEnd - CONVEYOR.zStart;
   const midZ = (CONVEYOR.zStart + CONVEYOR.zEnd) / 2;
   const { x, topY } = CONVEYOR;
+  const staticBlocks = useMemo<readonly StaticBoxSpec[]>(() => [
+    { center: [x, topY - 0.15, midZ], size: [CONVEYOR.width + 0.2, 0.3, length], color: palette.ink },
+    ...([-1, 1] as const).map((side): StaticBoxSpec => ({
+      center: [x + side * (CONVEYOR.width / 2 + 0.12), topY + 0.2, midZ],
+      size: [0.12, 0.5, length - 0.04],
+      color: palette.mustard,
+    })),
+    ...CONVEYOR.legZ.flatMap((z) => ([-1, 1] as const).map((side): StaticBoxSpec => ({
+      center: [x + side * 0.9, (-0.86 + topY - 0.3) / 2, z],
+      size: [0.28, topY - 0.3 + 0.86, 0.28],
+      color: palette.concreteShade,
+    }))),
+    ...CONVEYOR.legZ.map((z): StaticBoxSpec => ({
+      center: [x, topY - 0.45, z],
+      size: [2.1, 0.2, 0.3],
+      color: palette.concreteShade,
+    })),
+    { center: [x, topY + 2.1, -28], size: [2.4, 0.2, 2.2], color: palette.signalOrange },
+    ...([-1, 1] as const).map((side): StaticBoxSpec => ({
+      center: [x + side * 1.1, topY + 1.0, -28],
+      size: [0.2, 2.2, 2.2],
+      color: palette.signalOrange,
+    })),
+    { center: [x, topY + 1.9, -26.95], size: [1.98, 0.2, 0.1], color: palette.ink },
+    { center: [x, topY + 2.35, -28], size: [0.3, 0.3, 0.3], color: palette.mustard },
+  ], [length, midZ, topY, x]);
   return (
     <group name="SkyConveyor">
-      <Block center={[x, topY - 0.15, midZ]} size={[CONVEYOR.width + 0.2, 0.3, length]} color={palette.ink} />
+      <MergedBlocks boxes={staticBlocks} />
       <mesh position={[x, topY + 0.005, midZ]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
         <planeGeometry args={[CONVEYOR.width, length]} />
         <meshLambertMaterial map={texture} />
@@ -202,18 +250,6 @@ function SkyConveyor({ renderRef }: { renderRef: MutableRefObject<YardRender | n
         <cylinderGeometry args={[0.16, 0.16, CONVEYOR.width + 0.1, 12]} />
         <Toon color={palette.metal} />
       </mesh>
-      {[-1, 1].map((side) => (
-        <Block key={side} center={[x + side * (CONVEYOR.width / 2 + 0.12), topY + 0.2, midZ]} size={[0.12, 0.5, length - 0.04]} color={palette.mustard} />
-      ))}
-      {CONVEYOR.legZ.flatMap((z) => [-1, 1].map((side) => (
-        <Block key={`${z}${side}`} center={[x + side * 0.9, (-0.86 + topY - 0.3) / 2, z]} size={[0.28, topY - 0.3 + 0.86, 0.28]} color={palette.concreteShade} />
-      )))}
-      {CONVEYOR.legZ.map((z) => <Block key={z} center={[x, topY - 0.45, z]} size={[2.1, 0.2, 0.3]} color={palette.concreteShade} />)}
-      {/* Transfer housing above the belt outside the wall. */}
-      <Block center={[x, topY + 2.1, -28]} size={[2.4, 0.2, 2.2]} color={palette.signalOrange} />
-      {[-1, 1].map((side) => <Block key={side} center={[x + side * 1.1, topY + 1.0, -28]} size={[0.2, 2.2, 2.2]} color={palette.signalOrange} />)}
-      <Block center={[x, topY + 1.9, -26.95]} size={[1.98, 0.2, 0.1]} color={palette.ink} />
-      <Block center={[x, topY + 2.35, -28]} size={[0.3, 0.3, 0.3]} color={palette.mustard} />
       <sprite ref={beacon} position={[x, topY + 2.4, -28]} scale={[2.2, 2.2, 1]} visible={false}>
         <spriteMaterial map={glowTexture()} color={new THREE.Color(palette.glow).multiplyScalar(3)} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
       </sprite>
@@ -314,29 +350,35 @@ function Catapult({ renderRef }: { renderRef: MutableRefObject<YardRender | null
   const half = CATAPULT.bucketHalf;
   const outer = half * 2 + 0.2;
   const wall = CATAPULT.wallHeight;
+  const frameBlocks = useMemo<readonly StaticBoxSpec[]>(() => [
+    ...([-1, 1] as const).map((side): StaticBoxSpec => ({ center: [ax + side * 1.25, -0.86 + 0.15, 22.6], size: [0.3, 0.3, 5.4], color: palette.rust })),
+    ...([-1, 1] as const).map((side): StaticBoxSpec => ({ center: [ax + side * 1.25, (-0.86 + ay + 0.9) / 2, az], size: [0.26, ay + 0.9 + 0.86, 0.3], color: palette.ink })),
+    { center: [ax, ay + 0.75, az - 0.25], size: [2.7, 0.25, 0.25], color: palette.mustard },
+    { center: [ax, (-0.86 + by - 0.12) / 2, bz], size: [0.9, by - 0.12 + 0.86, 0.9], color: palette.concreteShade },
+  ], [ax, ay, az, by, bz]);
+  const bucketBlocks = useMemo<readonly StaticBoxSpec[]>(() => [
+    { center: [0, -0.06, 0], size: [outer, 0.12, outer], color: palette.rust },
+    ...([-1, 1] as const).map((side): StaticBoxSpec => ({ center: [side * (half + 0.05), wall / 2, 0], size: [0.1, wall, outer], color: palette.signalOrange })),
+    ...([-1, 1] as const).map((side): StaticBoxSpec => ({ center: [0, wall / 2, side * (half + 0.05)], size: [outer, wall, 0.1], color: palette.signalOrange })),
+  ], [half, outer, wall]);
   return (
     <group name="Catapult">
-      {[-1, 1].map((side) => <Block key={`rail${side}`} center={[ax + side * 1.25, -0.86 + 0.15, 22.6]} size={[0.3, 0.3, 5.4]} color={palette.rust} />)}
-      {[-1, 1].map((side) => <Block key={`up${side}`} center={[ax + side * 1.25, (-0.86 + ay + 0.9) / 2, az]} size={[0.26, ay + 0.9 + 0.86, 0.3]} color={palette.ink} />)}
-      <Block center={[ax, ay + 0.75, az - 0.25]} size={[2.7, 0.25, 0.25]} color={palette.mustard} />
+      <MergedBlocks boxes={frameBlocks} />
       <mesh position={[ax, ay, az]} rotation={[0, 0, Math.PI / 2]} raycast={noRaycast}>
         <cylinderGeometry args={[0.08, 0.08, 2.5, 10]} />
         <Toon color={palette.metal} />
       </mesh>
-      <Block center={[ax, (-0.86 + by - 0.12) / 2, bz]} size={[0.9, by - 0.12 + 0.86, 0.9]} color={palette.concreteShade} />
       <group ref={arm} position={[ax, ay, az]} rotation={[CATAPULT_ARM_REST.pitch, 0, 0]}>
         <Block center={[0, 0, reach / 2 - 0.075]} size={[0.3, 0.3, reach + 0.15]} color={palette.orangeShade} />
         <group position={bucketLocal} rotation={[-CATAPULT_ARM_REST.pitch, 0, 0]}>
-          <Block center={[0, -0.06, 0]} size={[outer, 0.12, outer]} color={palette.rust} />
-          {[-1, 1].map((side) => <Block key={`x${side}`} center={[side * (half + 0.05), wall / 2, 0]} size={[0.1, wall, outer]} color={palette.signalOrange} />)}
-          {[-1, 1].map((side) => <Block key={`z${side}`} center={[0, wall / 2, side * (half + 0.05)]} size={[outer, wall, 0.1]} color={palette.signalOrange} />)}
+          <MergedBlocks boxes={bucketBlocks} />
         </group>
       </group>
     </group>
   );
 }
 
-export function Contraptions({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+export const Contraptions = memo(function Contraptions({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   return (
     <group name="Contraptions">
       <DunkHoop renderRef={renderRef} />
@@ -345,4 +387,4 @@ export function Contraptions({ renderRef }: { renderRef: MutableRefObject<YardRe
       {BUTTONS.map((button) => <ContraptionButton key={button.id} id={button.id} label={button.label} base={button.base} renderRef={renderRef} />)}
     </group>
   );
-}
+});

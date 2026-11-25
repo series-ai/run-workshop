@@ -54,11 +54,11 @@ export const ROBOT_KIT = { ink: INK, steel: STEEL, steelDark: STEEL_DARK, bone: 
 // Kit
 
 const roundedCache = new Map<string, RoundedBoxGeometry>();
-export function roundedBox(size: V3, radius: number): RoundedBoxGeometry {
-  const key = `${size.join(',')}:${radius}`;
+export function roundedBox(size: V3, radius: number, segments = 3): RoundedBoxGeometry {
+  const key = `${size.join(',')}:${radius}:${segments}`;
   let geometry = roundedCache.get(key);
   if (!geometry) {
-    geometry = new RoundedBoxGeometry(size[0], size[1], size[2], 3, Math.min(radius, Math.min(...size) / 2 - 1e-4));
+    geometry = new RoundedBoxGeometry(size[0], size[1], size[2], segments, Math.min(radius, Math.min(...size) / 2 - 1e-4));
     roundedCache.set(key, geometry);
   }
   return geometry;

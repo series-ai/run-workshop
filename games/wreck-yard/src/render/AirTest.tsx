@@ -1,10 +1,12 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { INITIAL_FAN } from '../sim/airTest';
 import { AIR_TEST, FAN_SOLIDS } from '../sim/airTestSite';
 import type { YardRender } from './presentation';
 import { ART_STYLE } from './style/artStyle';
+import { Toon } from './style/toonMaterial';
 
 const { ink, metal, mustard, teal, signalOrange } = ART_STYLE.palette;
 const SOLID = FAN_SOLIDS[0]!;
@@ -49,7 +51,7 @@ function useFanPanel() {
   return panel;
 }
 
-export function AirTest({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+export const AirTest = memo(function AirTest({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   const rotor = useRef<THREE.Group>(null);
   const flow = useRef<THREE.InstancedMesh>(null);
   const ring = useRef<THREE.MeshBasicMaterial>(null);
@@ -58,6 +60,41 @@ export function AirTest({ renderRef }: { renderRef: MutableRefObject<YardRender 
   const time = useRef(0);
   const shownPasses = useRef(0);
   const flash = useRef(0);
+  const ringHeight = AIR_TEST.ringY - AIR_TEST.grilleY;
+  const merged = useMemo(() => {
+    const bladeParts = blades.map((angle) => {
+      const part = new THREE.BoxGeometry(0.83, 0.042, 0.23);
+      part.rotateZ(0.16);
+      part.rotateY(-0.24);
+      part.translate(0.54, 0, 0.08);
+      part.rotateY(angle);
+      return part;
+    });
+    const bladesGeom = mergeGeometries(bladeParts, false)!;
+    bladeParts.forEach((p) => p.dispose());
+
+    const grilleParts = grilleBars.map((offset) => {
+      const part = new THREE.BoxGeometry(0.037, 0.033, 2 * Math.sqrt(1.12 ** 2 - offset ** 2));
+      part.translate(offset, 0.085, 0);
+      return part;
+    });
+    const grilleGeom = mergeGeometries(grilleParts, false)!;
+    grilleParts.forEach((p) => p.dispose());
+
+    const postParts = ([-1, 1] as const).map((side) => {
+      const part = new THREE.BoxGeometry(0.09, ringHeight, 0.09);
+      part.translate(0, ringHeight / 2, side * 1.27);
+      return part;
+    });
+    const postsGeom = mergeGeometries(postParts, false)!;
+    postParts.forEach((p) => p.dispose());
+    return { bladesGeom, grilleGeom, postsGeom };
+  }, [ringHeight]);
+  useEffect(() => () => {
+    merged.bladesGeom.dispose();
+    merged.grilleGeom.dispose();
+    merged.postsGeom.dispose();
+  }, [merged]);
   useFrame((_, delta) => {
     const state = renderRef.current?.showcase?.fan ?? INITIAL_FAN;
     panel.draw(state.mode.toUpperCase(), state.passes);
@@ -84,47 +121,35 @@ export function AirTest({ renderRef }: { renderRef: MutableRefObject<YardRender 
     flow.current.instanceMatrix.needsUpdate = true;
   });
 
-  const ringHeight = AIR_TEST.ringY - AIR_TEST.grilleY;
   return (
     <group name="air-test" position={[AIR_TEST.x, AIR_TEST.grilleY, AIR_TEST.z]}>
       <mesh name="air-test-plinth" position={[0, -SOLID.size[1] / 2, 0]} raycast={noRaycast} castShadow receiveShadow>
         <boxGeometry args={SOLID.size} />
-        <meshStandardMaterial color="#35424a" metalness={0.54} roughness={0.66} />
+        <Toon color="#35424a" />
       </mesh>
       <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
         <circleGeometry args={[1.18, 48]} />
-        <meshStandardMaterial color={ink} />
+        <Toon color={ink} />
       </mesh>
       <group ref={rotor} position={[0, 0.025, 0]} name="air-test-rotor">
-        {blades.map((angle) => (
-          <group key={angle} rotation={[0, angle, 0]}>
-            <mesh position={[0.54, 0, 0.08]} rotation={[0, -0.24, 0.16]} raycast={noRaycast}>
-              <boxGeometry args={[0.83, 0.042, 0.23]} />
-              <meshStandardMaterial color={signalOrange} metalness={0.5} roughness={0.58} />
-            </mesh>
-          </group>
-        ))}
+        <mesh geometry={merged.bladesGeom} raycast={noRaycast}>
+          <Toon color={signalOrange} />
+        </mesh>
         <mesh raycast={noRaycast}>
           <cylinderGeometry args={[0.22, 0.22, 0.08, 18]} />
-          <meshStandardMaterial color={metal} metalness={0.55} roughness={0.62} />
+          <Toon color={metal} />
         </mesh>
       </group>
-      {grilleBars.map((offset) => (
-        <mesh key={offset} position={[offset, 0.085, 0]} raycast={noRaycast}>
-          <boxGeometry args={[0.037, 0.033, 2 * Math.sqrt(1.12 ** 2 - offset ** 2)]} />
-          <meshStandardMaterial color={metal} metalness={0.65} roughness={0.72} />
-        </mesh>
-      ))}
+      <mesh geometry={merged.grilleGeom} raycast={noRaycast}>
+        <Toon color={metal} />
+      </mesh>
       <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
         <torusGeometry args={[1.16, 0.075, 8, 48]} />
-        <meshStandardMaterial color={mustard} />
+        <Toon color={mustard} />
       </mesh>
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[0, ringHeight / 2, side * 1.27]} raycast={noRaycast}>
-          <boxGeometry args={[0.09, ringHeight, 0.09]} />
-          <meshStandardMaterial color="#495862" metalness={0.42} />
-        </mesh>
-      ))}
+      <mesh geometry={merged.postsGeom} raycast={noRaycast}>
+        <Toon color="#495862" />
+      </mesh>
       <mesh name="air-test-ring" position={[0, ringHeight, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
         <torusGeometry args={[AIR_TEST.ringRadius, 0.027, 8, 48]} />
         <meshBasicMaterial ref={ring} color={teal} toneMapped={false} />
@@ -139,4 +164,4 @@ export function AirTest({ renderRef }: { renderRef: MutableRefObject<YardRender 
       </instancedMesh>
     </group>
   );
-}
+});

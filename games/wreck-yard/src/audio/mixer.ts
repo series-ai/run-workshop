@@ -1,3 +1,4 @@
+import RundotAPI from '@series-inc/rundot-game-sdk/api';
 import { AUDIO_BANK, isAmbienceSound, soundFalloff, type AudioSettings, type SoundId } from './bank';
 import { YardCueTracker, type LoopCue, type ShotCue } from './cues';
 import type { YardRender } from '../render/presentation';
@@ -90,7 +91,17 @@ export class YardAudio {
     try {
       const ctx = this.context!;
       const entries = await Promise.all(Object.entries(AUDIO_BANK).map(async ([name, data]) => {
-        const response = await fetch(`${import.meta.env.BASE_URL}audio/${data.file}.mp3`, { signal: this.abort.signal });
+        const assetPath = `audio/${data.file}.mp3`;
+        let url = `${import.meta.env.BASE_URL}${assetPath}`;
+        if ('cdn' in data && data.cdn) {
+          const localFallback = `${import.meta.env.BASE_URL}cdn-assets/${assetPath}`;
+          try {
+            url = (await RundotAPI.cdn.resolveAssetUrl(assetPath)) || localFallback;
+          } catch {
+            url = localFallback;
+          }
+        }
+        const response = await fetch(url, { signal: this.abort.signal });
         if (!response.ok) throw new Error(`Audio asset ${response.status}`);
         const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
         return [name as SoundId, buffer] as const;

@@ -282,6 +282,8 @@ export const YardShell = memo(function YardShell({ renderRef }: { renderRef?: Re
     if (skyLightRef.current) skyLightRef.current.intensity = Math.PI * 0.5 * level.sky;
   });
   const lastPoseBuffer = useRef<Float32Array>(new Float32Array(64 * 3));
+  const lastVoxelsRef = useRef<Uint8Array[]>([]);
+  const lastBodiesRef = useRef<YardRender['bodies'] | null>(null);
   const lastBodyCount = useRef(-1);
   const lastShadowFrame = useRef(-1);
   const lastShadowRender = useRef<YardRender | null>(null);
@@ -316,6 +318,22 @@ export const YardShell = memo(function YardShell({ renderRef }: { renderRef?: Re
     let needsUpdate = bodyCountChanged;
     if (bodyCountChanged) lastBodyCount.current = render.bodies.length;
 
+    // Refresh immediately when any stationary body's voxels are carved or edited.
+    if (!needsUpdate && render.bodies !== lastBodiesRef.current) {
+      const prevVoxels = lastVoxelsRef.current;
+      const bodies = render.bodies;
+      if (prevVoxels.length !== bodies.length) {
+        needsUpdate = true;
+      } else {
+        for (let i = 0; i < bodies.length; i += 1) {
+          if (prevVoxels[i] !== bodies[i]!.voxels) {
+            needsUpdate = true;
+            break;
+          }
+        }
+      }
+    }
+
     if (!needsUpdate) {
       const bodies = render.bodies;
       if (lastPoseBuffer.current.length < bodies.length * 3) {
@@ -339,14 +357,21 @@ export const YardShell = memo(function YardShell({ renderRef }: { renderRef?: Re
     }
 
     lastShadowRender.current = render;
+    lastBodiesRef.current = render.bodies;
     if (needsUpdate || framesSinceUpdate.current > 60) {
       shadow.needsUpdate = true;
       lastShadowFrame.current = render.frame;
       framesSinceUpdate.current = 0;
       const bodies = render.bodies;
+      const prevVoxels = lastVoxelsRef.current;
+      prevVoxels.length = bodies.length;
+      if (lastPoseBuffer.current.length < bodies.length * 3) {
+        lastPoseBuffer.current = new Float32Array(bodies.length * 3);
+      }
       const buf = lastPoseBuffer.current;
       let offset = 0;
       for (let i = 0; i < bodies.length; i++) {
+        prevVoxels[i] = bodies[i]!.voxels;
         const pose = render.poses.get(bodies[i]!.id);
         if (!pose) continue;
         buf[offset] = pose.position[0];
@@ -532,7 +557,7 @@ export const YardShell = memo(function YardShell({ renderRef }: { renderRef?: Re
         <Toon color={ART_STYLE.palette.metal} />
       </mesh>
       <mesh name="aquarium-glass" geometry={TANK_WALL_GEOMETRY} raycast={noRaycast}>
-        <meshStandardMaterial color="#b8e1de" transparent opacity={0.24} roughness={0.18} metalness={0.05} depthWrite={false} />
+        <meshLambertMaterial color="#b8e1de" transparent opacity={0.24} depthWrite={false} />
       </mesh>
       <mesh name="aquarium-rim" geometry={TANK_RIM_GEOMETRY} castShadow receiveShadow raycast={noRaycast}>
         <Toon color={ART_STYLE.palette.metal} />

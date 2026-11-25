@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { RETURNS_FRAME, RETURNS_PAIR } from '../sim/returns';
 import { ART_STYLE } from './style/artStyle';
+import { getToonMaterial } from './style/toonMaterial';
 
 function signTexture(label: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -31,23 +32,14 @@ const END_CONFIG = [
   { id: 'B', label: 'RETURNS', end: RETURNS_PAIR.portalB },
 ] as const;
 
-export function ReturnsDepartment() {
+export const ReturnsDepartment = memo(function ReturnsDepartment() {
   const assets = useMemo(() => {
     // The drawn header is 2 cm wider and deeper than the jambs, so no faces share a plane (z-fighting). Physics uses part.size.
     const geometries = RETURNS_FRAME.parts.map((part) => (part.id === 'header'
       ? new THREE.BoxGeometry(part.size[0] + 0.04, part.size[1], part.size[2] + 0.02)
       : new THREE.BoxGeometry(...part.size)));
-    const frame = new THREE.MeshStandardMaterial({
-      color: ART_STYLE.palette.signalOrange,
-      emissive: '#351807',
-      metalness: 0.58,
-      roughness: 0.42,
-    });
-    const trim = new THREE.MeshStandardMaterial({
-      color: ART_STYLE.palette.metal,
-      metalness: 0.76,
-      roughness: 0.31,
-    });
+    const frame = getToonMaterial(ART_STYLE.palette.signalOrange, { emissive: '#351807' });
+    const trim = getToonMaterial(ART_STYLE.palette.metal);
     const signs = [signTexture('DELIVERY'), signTexture('RETURNS')];
     const signMaterials = signs.map((map) => new THREE.MeshBasicMaterial({ map, toneMapped: false }));
     return { geometries, frame, trim, signs, signMaterials };
@@ -55,8 +47,6 @@ export function ReturnsDepartment() {
 
   useEffect(() => () => {
     assets.geometries.forEach((geometry) => geometry.dispose());
-    assets.frame.dispose();
-    assets.trim.dispose();
     assets.signs.forEach((texture) => texture.dispose());
     assets.signMaterials.forEach((material) => material.dispose());
   }, [assets]);
@@ -96,4 +86,4 @@ export function ReturnsDepartment() {
       ))}
     </group>
   );
-}
+});

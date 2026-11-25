@@ -45,7 +45,6 @@ import { nextSlowWindowCount, QUALITY_FALLBACK, type RenderQuality } from './ren
 import type { YardAudioControl } from '../audio/useYardAudio';
 import type { TouchInput } from '../ui/touchInput';
 import type { YardControllerInput } from '../ui/useControllerInput';
-import { ShaderWarmup } from './ShaderWarmup';
 import { LoadSettle } from './LoadSettle';
 import type { LoadProgress } from '../ui/loadProgress';
 
@@ -234,7 +233,6 @@ export function YardScene({ onAudioFrame, controller, tool, quality, onQualityFa
         minDpr={isMobile ? 0.85 : 1.0}
         maxDpr={isMobile ? 1.25 : 1.5}
       />
-      <ShaderWarmup />
       {onLoadProgress ? <LoadSettle renderRef={renderRef} bodiesCountRef={bodiesCountRef} onProgress={onLoadProgress} /> : null}
       <SceneRoot onAudioFrame={onAudioFrame} controller={controller} tool={tool} quality={quality} onQualityFallback={onQualityFallback} onToolChange={onToolChange} bodiesChannel={bodiesChannelRef.current} renderRef={renderRef} onBodiesChange={publishBodies} gate={gate} touchInput={touchInput} attractionInput={attractionInput} controllerInput={controllerInput} />
     </Canvas>

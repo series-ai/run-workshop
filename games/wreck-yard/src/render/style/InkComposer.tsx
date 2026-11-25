@@ -15,6 +15,8 @@ import {
   createReturnsPortalSurfaces,
   renderReturnsPortalViews,
 } from '../portalScene';
+import { warmSceneShaders } from '../ShaderWarmup';
+import { RETURNS_PAIR } from '../../sim/returns';
 
 export interface InkComposerProps {
   enableInk?: boolean;
@@ -175,6 +177,7 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
   const { gl, scene, camera, size } = useThree();
   const reducedMotion = useReducedMotionRef();
   const transit = useRef({ slot: -1, counter: -1, frame: -1, startedAt: -Infinity });
+  const warmupFrames = useRef(0);
   const dpr = gl.getPixelRatio();
   const width = Math.max(1, Math.floor(size.width * dpr));
   const height = Math.max(1, Math.floor(size.height * dpr));
@@ -251,6 +254,10 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
 
   useFrame(({ gl, camera, clock }) => {
     try {
+    warmupFrames.current += 1;
+    if (warmupFrames.current === 2) {
+      warmSceneShaders(gl, scene, camera, pipeline.scene);
+    }
     perfCount('webgl.postTargetBytesEstimate', pipeline.targetBytesEstimate);
     const perspective = camera as THREE.PerspectiveCamera;
     const pass = (material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) => {
@@ -265,12 +272,18 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
     try {
       gl.localClippingEnabled = true;
       if (portalHooks && renderRef) {
+        // Keep full recursive depth near the Returns portals; cap distant views to depth 1.
+        const camPos = camera.position;
+        const { portalA, portalB } = RETURNS_PAIR;
+        const distASq = (camPos.x - portalA.position.x) ** 2 + (camPos.y - portalA.position.y) ** 2 + (camPos.z - portalA.position.z) ** 2;
+        const distBSq = (camPos.x - portalB.position.x) ** 2 + (camPos.y - portalB.position.y) ** 2 + (camPos.z - portalB.position.z) ** 2;
+        const nearPortal = Math.min(distASq, distBSq) < 18 * 18;
         renderReturnsPortalViews({
           renderer: gl,
           scene,
           eyeCamera: camera,
           hooks: portalHooks,
-          maxDepth: quality === 'low' ? 1 : 2,
+          maxDepth: quality === 'low' || !nearPortal ? 1 : 2,
         });
       } else {
         gl.clear(true, true, true);

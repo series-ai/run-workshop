@@ -7,27 +7,44 @@ const WARMUP_FRAME = 2;
 
 /**
  * Compiles every material in the scene once, hidden ones included. Three.js compiles a shader the
- * first time it draws a material, and `compile` visits visible objects only. The explosion pool and
- * the smashed-crate piece material stay hidden until a blast, so the first blast compiled them and
- * froze that frame (about 150 ms with a cold shader cache).
+ * first time it draws a material, and `compile` visits visible objects only. The explosion pool,
+ * torch jet/sparks, and smashed-crate piece material stay hidden until first use.
+ *
+ * Pass the HDR render target used by InkComposer (and enable local clipping) so Three.js compiles
+ * the exact `srgb-linear` shader variants used at runtime instead of duplicate default-FB variants.
  */
+export function warmSceneShaders(
+  gl: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  target: THREE.WebGLRenderTarget | null = null,
+): void {
+  const hidden: THREE.Object3D[] = [];
+  scene.traverse((object) => {
+    if (object.visible) return;
+    hidden.push(object);
+    object.visible = true;
+  });
+  const previousTarget = gl.getRenderTarget();
+  const previousLocalClipping = gl.localClippingEnabled;
+  try {
+    gl.setRenderTarget(target);
+    gl.localClippingEnabled = true;
+    gl.compile(scene, camera);
+  } finally {
+    gl.setRenderTarget(previousTarget);
+    gl.localClippingEnabled = previousLocalClipping;
+    for (const object of hidden) object.visible = false;
+  }
+}
+
 export function ShaderWarmup() {
   const { gl, scene, camera } = useThree();
   const frames = useRef(0);
   useFrame(() => {
     frames.current += 1;
     if (frames.current !== WARMUP_FRAME) return;
-    const hidden: THREE.Object3D[] = [];
-    scene.traverse((object) => {
-      if (object.visible) return;
-      hidden.push(object);
-      object.visible = true;
-    });
-    try {
-      gl.compile(scene, camera);
-    } finally {
-      for (const object of hidden) object.visible = false;
-    }
+    warmSceneShaders(gl, scene, camera, null);
   });
   return null;
 }

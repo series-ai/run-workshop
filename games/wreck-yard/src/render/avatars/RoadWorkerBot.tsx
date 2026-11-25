@@ -112,10 +112,10 @@ function skinGeometry(parts: readonly IntactPart[]): readonly { finish: Finish; 
       pieces[finish].push(geometry);
     };
     const panel = (finish: Finish, center: Vec3, size: [number, number, number], radius = 0.018) => {
-      add(finish, roundedBox(size, radius).clone().translate(...center));
+      add(finish, roundedBox(size, radius, 1).clone().translate(...center));
     };
     const disc = (finish: Finish, center: Vec3, radius: number, depth: number, axis: 'x' | 'z') => {
-      const geometry = new THREE.CylinderGeometry(radius, radius, depth, 16);
+      const geometry = new THREE.CylinderGeometry(radius, radius, depth, 10);
       if (axis === 'x') geometry.rotateZ(Math.PI / 2);
       else geometry.rotateX(Math.PI / 2);
       add(finish, geometry.translate(...center));

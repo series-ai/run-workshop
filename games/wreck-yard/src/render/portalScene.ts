@@ -128,42 +128,68 @@ export function setPortalViewClipOnScene(scene: THREE.Scene, plane: PortalPlane4
   }
 }
 
-function setPortalViewObjects(scene: THREE.Scene, inPortalView: boolean): () => void {
-  const changed: { object: THREE.Object3D; visible: boolean }[] = [];
-  if (!inPortalView) return () => {};
+function collectPortalViewObjects(scene: THREE.Scene, out: THREE.Object3D[]): void {
+  out.length = 0;
   scene.traverse((object) => {
     if (object.userData.portalViewHidden === true || object.userData.portalLocalAvatar === true) {
-      changed.push({ object, visible: object.visible });
-      object.visible = object.userData.portalLocalAvatar === true;
+      out.push(object);
     }
   });
-  return () => {
-    for (const entry of changed) entry.object.visible = entry.visible;
-  };
 }
+
+function applyPortalViewObjects(objects: readonly THREE.Object3D[], saved: boolean[]): void {
+  saved.length = objects.length;
+  for (let i = 0; i < objects.length; i += 1) {
+    const object = objects[i]!;
+    saved[i] = object.visible;
+    object.visible = object.userData.portalLocalAvatar === true;
+  }
+}
+
+function restorePortalViewObjects(objects: readonly THREE.Object3D[], saved: readonly boolean[]): void {
+  for (let i = 0; i < objects.length; i += 1) {
+    objects[i]!.visible = saved[i]!;
+  }
+}
+
+const scratchClipPlane = new THREE.Plane();
+const scratchPrevScissor = new THREE.Vector4();
+const scratchPrevViewport = new THREE.Vector4();
+const scratchPortalObjects: THREE.Object3D[] = [];
+const scratchPortalVisibility: boolean[] = [];
 
 function asThreePlane(plane: PortalPlane4): THREE.Plane {
-  return new THREE.Plane(new THREE.Vector3(plane[0], plane[1], plane[2]), plane[3]);
+  scratchClipPlane.normal.set(plane[0], plane[1], plane[2]);
+  scratchClipPlane.constant = plane[3];
+  return scratchClipPlane;
 }
 
+interface SavedAlphaState {
+  blending: THREE.Blending;
+  src: THREE.BlendingSrcFactor;
+  dst: THREE.BlendingDstFactor;
+  equation: THREE.BlendingEquation;
+  srcAlpha: THREE.BlendingSrcFactor | null;
+  dstAlpha: THREE.BlendingDstFactor | null;
+  equationAlpha: THREE.BlendingEquation | null;
+}
+
+const savedAlphaPool = new Map<THREE.Material, SavedAlphaState>();
+
 function preservePortalAlpha(scene: THREE.Scene): () => void {
-  const saved = new Map<THREE.Material, {
-    blending: THREE.Blending;
-    src: THREE.BlendingSrcFactor;
-    dst: THREE.BlendingDstFactor;
-    equation: THREE.BlendingEquation;
-    srcAlpha: THREE.BlendingSrcFactor | null;
-    dstAlpha: THREE.BlendingDstFactor | null;
-    equationAlpha: THREE.BlendingEquation | null;
-  }>();
+  savedAlphaPool.clear();
   scene.traverseVisible((object) => {
     if (!(object instanceof THREE.Mesh || object instanceof THREE.Sprite || object instanceof THREE.Points || object instanceof THREE.Line)) return;
-    const materials = Array.isArray(object.material) ? object.material : [object.material];
-    for (const material of materials) {
+    const mat = object.material;
+    const count = Array.isArray(mat) ? mat.length : 1;
+    for (let i = 0; i < count; i += 1) {
+      const material = Array.isArray(mat) ? mat[i]! : mat;
       if ((!material.transparent && material.blending === THREE.NormalBlending)
-        || material.blending === THREE.NoBlending || saved.has(material)) continue;
-      saved.set(material, { blending: material.blending, src: material.blendSrc, dst: material.blendDst, equation: material.blendEquation,
-        srcAlpha: material.blendSrcAlpha, dstAlpha: material.blendDstAlpha, equationAlpha: material.blendEquationAlpha });
+        || material.blending === THREE.NoBlending || savedAlphaPool.has(material)) continue;
+      savedAlphaPool.set(material, {
+        blending: material.blending, src: material.blendSrc, dst: material.blendDst, equation: material.blendEquation,
+        srcAlpha: material.blendSrcAlpha, dstAlpha: material.blendDstAlpha, equationAlpha: material.blendEquationAlpha,
+      });
       switch (material.blending) {
         case THREE.NormalBlending:
           material.blendSrc = material.premultipliedAlpha ? THREE.OneFactor : THREE.SrcAlphaFactor;
@@ -192,7 +218,7 @@ function preservePortalAlpha(scene: THREE.Scene): () => void {
     }
   });
   return () => {
-    for (const [material, state] of saved) {
+    for (const [material, state] of savedAlphaPool) {
       material.blending = state.blending;
       material.blendSrc = state.src;
       material.blendDst = state.dst;
@@ -201,6 +227,7 @@ function preservePortalAlpha(scene: THREE.Scene): () => void {
       material.blendDstAlpha = state.dstAlpha;
       material.blendEquationAlpha = state.equationAlpha;
     }
+    savedAlphaPool.clear();
   };
 }
 
@@ -284,14 +311,12 @@ export function createReturnsPortalHooks({
       const viewPlane = draw.view?.clipPlane ?? null;
       const shadowAutoUpdate = renderer.shadowMap.autoUpdate;
       const shadowNeedsUpdate = renderer.shadowMap.needsUpdate;
-      let restoreVisibility = () => {};
+      const isPortalView = draw.view !== undefined;
       let restoreCulling = () => {};
-      let restoreAlpha = () => {};
       const previousBeforeRender = scene.onBeforeRender;
       try {
-        restoreVisibility = setPortalViewObjects(scene, draw.view !== undefined);
-        restoreAlpha = preservePortalAlpha(scene);
-        if (draw.view) {
+        if (isPortalView) {
+          applyPortalViewObjects(scratchPortalObjects, scratchPortalVisibility);
           renderer.shadowMap.autoUpdate = false;
           renderer.shadowMap.needsUpdate = false;
           const cullTiming = beginPhase('portal.cull');
@@ -303,7 +328,7 @@ export function createReturnsPortalHooks({
         renderer.localClippingEnabled = true;
         renderer.clippingPlanes = viewPlane ? [asThreePlane(viewPlane)] : [];
         setPortalViewClipOnScene(scene, viewPlane);
-        const phase = draw.view ? 'portal.render' : 'render.main';
+        const phase = isPortalView ? 'portal.render' : 'render.main';
         const timing = beginPhase(phase);
         const gpu = beginGpu(renderer, phase);
         // The SDK locks the scene depth mask. Let each material keep its own
@@ -314,7 +339,7 @@ export function createReturnsPortalHooks({
         };
         try {
           base.drawScene(draw);
-          if (draw.view) afterView(draw);
+          if (isPortalView) afterView(draw);
         }
         finally { endGpu(renderer, gpu); endPhase(phase, timing); }
       } finally {
@@ -322,8 +347,7 @@ export function createReturnsPortalHooks({
         renderer.shadowMap.autoUpdate = shadowAutoUpdate;
         renderer.shadowMap.needsUpdate = shadowNeedsUpdate;
         restoreCulling();
-        restoreVisibility();
-        restoreAlpha();
+        if (isPortalView) restorePortalViewObjects(scratchPortalObjects, scratchPortalVisibility);
         scene.onBeforeRender = previousBeforeRender;
         renderer.clippingPlanes = oldClippingPlanes;
         renderer.localClippingEnabled = oldLocalClippingEnabled;
@@ -359,22 +383,28 @@ export function renderReturnsPortalViews({
 
   const previousAutoClear = renderer.autoClear;
   const previousTarget = renderer.getRenderTarget();
-  const previousScissor = renderer.getScissor(new THREE.Vector4());
+  const previousScissor = renderer.getScissor(scratchPrevScissor);
   const previousScissorTest = renderer.getScissorTest();
-  const previousViewport = renderer.getViewport(new THREE.Vector4());
+  const previousViewport = renderer.getViewport(scratchPrevViewport);
   const previousClippingPlanes = renderer.clippingPlanes;
   const previousLocalClippingEnabled = renderer.localClippingEnabled;
   const previousMatrixWorldAutoUpdate = scene.matrixWorldAutoUpdate;
+  let restoreAlpha = () => {};
   try {
     const timing = beginPhase('portal.plan');
     try {
       // All views in this frame use the same scene transforms.
-      scene.updateMatrixWorld(true);
+      scene.updateMatrixWorld(false);
       scene.matrixWorldAutoUpdate = false;
+      collectPortalViewObjects(scene, scratchPortalObjects);
+      restoreAlpha = preservePortalAlpha(scene);
       return renderPortalViews3D(options);
     }
     finally { endPhase('portal.plan', timing); }
   } finally {
+    restoreAlpha();
+    scratchPortalObjects.length = 0;
+    scratchPortalVisibility.length = 0;
     scene.matrixWorldAutoUpdate = previousMatrixWorldAutoUpdate;
     setPortalViewClipOnScene(scene, null);
     renderer.setRenderTarget(previousTarget);
