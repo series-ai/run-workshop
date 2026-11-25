@@ -112,6 +112,59 @@ test('the crane lifts steel, releases it into the bin, and returns', () => {
   expect(physicsBodyById(sim.physics, 'crane-magnet')!.x).toBeCloseTo(start.x, 0);
 });
 
+test('the crane completes repeated pickup and release cycles across off-center, thin, and tall steel loads', () => {
+  const sim = testSim();
+  patchPlayer(sim, { x: -12.1, y: FLOOR_Y + 0.4, z: -8.9 });
+
+  const deliver = (expectedId: string) => {
+    sim.step([{ ...NEUTRAL_INPUT, use: true }]);
+    expect(sim.state.showcase?.crane.phase, expectedId).toBe('hoisting');
+    if (sim.state.showcase?.crane.phase === 'hoisting') {
+      expect(sim.state.showcase.crane.cargo.name).toBe(expectedId);
+    }
+    for (let frame = 0; frame < 180 && sim.state.showcase?.crane.phase !== 'release'; frame++) {
+      sim.step([NEUTRAL_INPUT]);
+    }
+    expect(sim.state.showcase?.crane.phase, expectedId).toBe('release');
+    const magnetAtRelease = physicsBodyById(sim.physics, CRANE.magnetId)!;
+    const cargoAtRelease = physicsBodyById(sim.physics, expectedId)!;
+    expect(cargoAtRelease.y, `${expectedId} hangs below magnet`).toBeLessThan(magnetAtRelease.y);
+    expect(cargoAtRelease.x, `${expectedId} reaches bin`).toBeGreaterThan(CRANE.pickupX + 3.5);
+
+    sim.step([{ ...NEUTRAL_INPUT, use: true }]);
+    expect(sim.state.showcase?.crane.phase, expectedId).toBe('returning');
+    for (let frame = 0; frame < 220 && sim.state.showcase?.crane.phase !== 'pickup'; frame++) {
+      sim.step([NEUTRAL_INPUT]);
+    }
+    expect(sim.state.showcase?.crane.phase, expectedId).toBe('pickup');
+    const dropped = physicsBodyById(sim.physics, expectedId)!;
+    expect(dropped.x, `${expectedId} stays in bin after release`).toBeGreaterThan(CRANE.pickupX + 3.5);
+  };
+
+  // Cycle 1: default beam
+  deliver('crane-scrap-beam');
+
+  // Cycle 2: off-center scrap block overlapping the magnet face
+  replacePhysicsPose(sim.physics, 'crane-scrap-block', { x: CRANE.pickupX + 0.45, z: CRANE.trackZ });
+  sim.step([NEUTRAL_INPUT]);
+  deliver('crane-scrap-block');
+
+  // Cycle 3: thin 8cm steel scrap plate resting on the floor
+  replacePhysicsPose(sim.physics, 'scrap-2', { x: CRANE.pickupX, y: FLOOR_Y + 0.05, z: CRANE.trackZ });
+  sim.step([NEUTRAL_INPUT]);
+  deliver('scrap-2');
+
+  // Cycle 4: tall 96cm fuel drum (tests slack cable, leveling, and clean release into bin)
+  replacePhysicsPose(sim.physics, 'road-barrel-0', { x: CRANE.pickupX, y: FLOOR_Y + 0.49, z: CRANE.trackZ });
+  for (let frame = 0; frame < 30; frame++) sim.step([NEUTRAL_INPUT]);
+  deliver('road-barrel-0');
+
+  // Cycle 5: tall 88cm scrap bale placed off-center
+  replacePhysicsPose(sim.physics, 'bale-0', { x: CRANE.pickupX + 0.2, y: FLOOR_Y + 0.45, z: CRANE.trackZ + 0.1 });
+  for (let frame = 0; frame < 30; frame++) sim.step([NEUTRAL_INPUT]);
+  deliver('bale-0');
+});
+
 test('a room snapshot preserves the crane and its loaded joint', () => {
   const sim = testSim();
   patchPlayer(sim, { x: -12.1, y: FLOOR_Y + 0.4, z: -8.9 });
