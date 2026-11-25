@@ -124,9 +124,38 @@ LINE = 1.35
 
 
 def _garment(p, outline, z, region, ao=0.0):
-    """A flat cloth panel hung from the line. The outline is in the XY plane."""
-    pts = [V(x, y, z - 0.008) for x, y in outline]
-    p.slab(pts, 0.016, region, normal=Z, shrink=1.0, back=True, ao=ao)
+    """A gently billowing draped cloth panel hung from the line with clothespins.
+    `outline` is 4 corners [(x0, y0), (x1, y0), (x1, y1), (x0, y1)] in the XY plane."""
+    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = outline
+    # Subdivide into a 3x3 draped sheet with soft wind billow along Z so it reads as cloth, not cardboard.
+    cols = (0.0, 0.5, 1.0)
+    rows = (0.0, 0.5, 1.0)
+    grid = []
+    for rv in rows:
+        row_pts = []
+        for cu in cols:
+            xb = x0 + (x1 - x0) * cu
+            yb = y0 + (y1 - y0) * cu
+            xt = x3 + (x2 - x3) * cu
+            yt = y3 + (y2 - y3) * cu
+            x = xb + (xt - xb) * rv
+            y = yb + (yt - yb) * rv
+            # Wind billow peaks near lower middle, pinched straight along the top line (rv=1).
+            billow = (1.0 - rv) * (0.055 * sin(cu * pi) + 0.025 * (1.0 - rv))
+            row_pts.append(V(x, y, z + billow))
+        grid.append(row_pts)
+    thick = V(0, 0, 0.016)
+    for r in range(2):
+        for c in range(2):
+            a, b, d, e = grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c]
+            p.face([p.vert(v) for v in (a, b, d, e)], region, toward=Z, ao=ao + 0.03 * (r - 0.5))
+            p.face([p.vert(v - thick) for v in (e, d, b, a)], region, toward=-Z, ao=ao - 0.04)
+    # Two small wooden clothespins clipping the top corners to the line.
+    if abs(x2 - x3) > 0.16:
+        for cu in (0.14, 0.86):
+            px = x3 + (x2 - x3) * cu
+            py = y3 + (y2 - y3) * cu
+            p.box((px, py + 0.015, z), (0.024, 0.06, 0.028), 'primary', ao=0.06)
 
 
 def _shirt(p, x, z, region, size=1.0):

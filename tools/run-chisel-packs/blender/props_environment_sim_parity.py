@@ -36,7 +36,7 @@ from math import cos, pi, sin
 from mathutils import Matrix
 from polykit import V, X, Y, Z
 from props_environment_sim_civic_life import LINE, _box, _garment, _post, _rod, _shirt, _wire
-from props_environment_sim_streets import _lens, car, prop_sim_env_hatchback, tire
+from props_environment_sim_streets import _lens, car, prop_sim_env_hatchback, tire, wheel_arch
 from props_environment_sim_towers import _brick_upper
 
 
@@ -76,46 +76,63 @@ def prop_sim_env_hatchback_pearl(p):
 # ---- Panel van and pickup --------------------------------------------------------------------
 
 def prop_sim_env_panel_van(p):
-    # A high-roof panel van. The cargo box has no side windows, a sliding door at +X and twin rear doors.
-    body = [(2.6, 0.4, 0.5, 0.66, 0.86, 0.86), (2.44, 0.34, 0.46, 0.74, 1.0, 0.96), (1.7, 0.34, 0.46, 0.8, 1.1, 0.98),
-            (1.2, 0.34, 0.46, 0.82, 1.14, 0.98), (-2.46, 0.34, 0.46, 0.82, 1.14, 0.98), (-2.6, 0.38, 0.5, 0.8, 1.12, 0.94)]
-    cabin = [(1.3, 1.14, 1.14, 0.94, 0.9), (0.72, 1.15, 2.0, 0.94, 0.86), (0.3, 1.15, 2.0, 0.94, 0.86)]
-    car(p, 'accent', body, cabin, wheels=(0.86, 0.38, 0.24, 1.75, -1.75),
-        pillars=((1.26, 0.74, 0.12), (0.36, 0.34, 0.12)), roof=(0.74, 0.3, 2.0), mirror_z=1.18, handles=False)
-    p.box((0, 1.6, -1.15), (1.9, 0.94, 2.9), 'accent')
-    # A stripe runs along the cargo box. Door seams and a rear step show how it opens.
+    # A sculpted high-roof panel van with ribbed cargo walls, sliding door track, rear windows & alloy wheels.
+    body = [(2.60, 0.38, 0.48, 0.66, 0.86, 0.85), (2.42, 0.34, 0.46, 0.74, 1.00, 0.96), (1.70, 0.34, 0.46, 0.80, 1.10, 0.98),
+            (1.20, 0.34, 0.46, 0.82, 1.14, 0.98), (-2.46, 0.34, 0.46, 0.82, 1.14, 0.98), (-2.60, 0.38, 0.50, 0.80, 1.10, 0.93)]
+    cabin = [(1.30, 1.14, 1.14, 0.94, 0.90), (0.72, 1.15, 2.00, 0.94, 0.86), (0.30, 1.15, 2.00, 0.94, 0.86)]
+    car(p, 'accent', body, cabin, wheels=(0.88, 0.38, 0.25, 1.75, -1.75),
+        pillars=((1.26, 0.74, 0.10), (0.36, 0.34, 0.10)), roof=(0.74, 0.30, 2.00), mirror_z=1.18, handles=False)
+    p.box((0, 1.60, -1.15), (1.92, 0.94, 2.92), 'accent', bevel=0.04, cap_start=False)
+    for rz in (0.0, -0.75, -1.50, -2.25):
+        p.box((0, 2.08, rz), (1.56, 0.028, 0.06), 'metal', ao=-0.04)
+    # Side stripe, vertical cargo stiffening ribs, sliding door track & handle.
     for side in (-1, 1):
-        p.plate(V(side * 0.95, 1.36, -1.15), X * side, Y, 2.8, 0.14, 0.006, 'primary', shrink=1)
-        for z in (0.1, -1.06):
-            _lens(p, V(side * 0.954, 1.6, z), X * side, 0.03, 0.86, 'secondary', -0.2)
-        p.box((side * 0.99, 1.78, -0.5), (0.03, 0.04, 1.2), 'metal')
-    p.plate(V(0, 1.58, -2.6), -Z, Y, 0.03, 0.88, 0.006, 'secondary', shrink=1, ao=-0.2)
+        p.plate(V(side * 0.962, 1.36, -1.15), X * side, Y, 2.78, 0.18, 0.012, 'primary', shrink=0.98, ao=0.06)
+        for rz in (-0.05, -0.60, -1.15, -1.70, -2.25):
+            p.box((side * 0.97, 1.56, rz), (0.022, 0.82, 0.045), 'accent', ao=-0.05)
+        p.box((side * 0.98, 1.78, -0.52), (0.032, 0.04, 1.24), 'metal', ao=-0.06)
+        p.box((side * 0.99, 1.06, 0.04), (0.035, 0.045, 0.16), 'secondary')
+        p.box((side * 0.99, 1.04, 0.56), (0.035, 0.045, 0.16), 'secondary')
+    # Rear split doors with framed tinted windows, vertical taillights & step bumper.
+    p.box((0, 1.56, -2.61), (0.038, 1.48, 0.02), 'secondary', ao=-0.18)
     for side in (-1, 1):
-        _lens(p, V(side * 0.82, 1.6, -2.604), -Z, 0.12, 0.5, 'hair', 0.1)
-    p.box((0, 0.36, -2.72), (1.0, 0.06, 0.26), 'metal')
+        p.box((side * 0.44, 1.72, -2.615), (0.64, 0.46, 0.025), 'secondary')
+        p.plate(V(side * 0.44, 1.72, -2.63), -Z, Y, 0.56, 0.38, 0.01, 'eye', shrink=0.96, ao=0.14)
+        p.box((side * 0.84, 1.48, -2.615), (0.14, 0.54, 0.025), 'secondary')
+        p.box((side * 0.84, 1.52, -2.63), (0.10, 0.44, 0.014), 'hair', ao=0.14)
+    p.box((0, 0.36, -2.72), (1.24, 0.08, 0.24), 'metal', bevel=0.015)
 
 
 def prop_sim_env_pickup(p):
-    # A crew-cab pickup. The open bed carries a toolbox and a crate.
-    body = [(2.6, 0.44, 0.54, 0.72, 0.9, 0.86), (2.44, 0.38, 0.5, 0.78, 1.02, 0.96), (1.4, 0.38, 0.5, 0.82, 1.12, 0.97),
-            (0.9, 0.38, 0.5, 0.82, 1.14, 0.97), (-0.55, 0.38, 0.5, 0.82, 1.14, 0.97)]
-    cabin = [(0.95, 1.14, 1.14, 0.92, 0.86), (0.45, 1.15, 1.78, 0.92, 0.78), (-0.5, 1.15, 1.78, 0.92, 0.78)]
-    car(p, 'accent', body, cabin, wheels=(0.86, 0.4, 0.26, 1.7), lower='secondary',
-        pillars=((0.92, 0.45, 0.1), (-0.04, -0.06, 0.1), (-0.46, -0.48, 0.12)), roof=(0.45, -0.5, 1.78),
+    # A sculpted crew-cab pickup with framed bed rails, roll bar, toolbox, wheel arches & alloy wheels.
+    body = [(2.60, 0.42, 0.52, 0.72, 0.90, 0.85), (2.42, 0.38, 0.50, 0.78, 1.02, 0.96), (1.40, 0.38, 0.50, 0.82, 1.12, 0.97),
+            (0.90, 0.38, 0.50, 0.82, 1.14, 0.97), (-0.55, 0.38, 0.50, 0.82, 1.14, 0.97)]
+    cabin = [(0.95, 1.14, 1.14, 0.92, 0.86), (0.45, 1.15, 1.78, 0.92, 0.78), (-0.50, 1.15, 1.78, 0.92, 0.78)]
+    car(p, 'accent', body, cabin, wheels=(0.88, 0.40, 0.26, 1.70), lower='secondary',
+        pillars=((0.92, 0.45, 0.09), (-0.04, -0.06, 0.09), (-0.46, -0.48, 0.11)), roof=(0.45, -0.50, 1.78),
         mirror_z=0.86)
-    # The bed: chassis, floor, sides and a tailgate.
-    _box(p, -0.8, 0.8, 0.38, 0.62, -2.55, -0.55, 'secondary')
-    _box(p, -0.9, 0.9, 0.62, 0.7, -2.55, -0.55, 'metal', ao=-0.08)
+    # Bed floor, sculpted side panels with top rails, rear wheel arches & recessed alloy wheels.
+    _box(p, -0.82, 0.82, 0.38, 0.62, -2.55, -0.55, 'secondary')
+    _box(p, -0.90, 0.90, 0.62, 0.70, -2.55, -0.55, 'metal', ao=-0.08)
     for side in (-1, 1):
-        _box(p, side * 0.9, side * 0.97, 0.5, 1.14, -2.55, -0.55, 'accent')
-        tire(p, side * 0.86, -1.8, 0.4, 0.26, side)
-    _box(p, -0.97, 0.97, 0.5, 1.12, -2.62, -2.55, 'accent')
+        _box(p, side * 0.90, side * 0.97, 0.46, 1.14, -2.55, -0.55, 'accent')
+        _box(p, side * 0.89, side * 0.98, 1.14, 1.19, -2.56, -0.55, 'secondary')
+        p.box((side * 0.94, 0.50, -1.02), (0.08, 0.12, 0.86), 'secondary', ao=-0.10)
+        # Tubular chrome roll bar behind cab.
+        p.prism((side * 0.84, 1.18, -0.66), (side * 0.78, 1.74, -0.66), 0.042, 0.042, 6, 'metal', up=Z)
+        p.prism((side * 0.84, 1.18, -1.24), (side * 0.78, 1.70, -0.68), 0.036, 0.036, 6, 'metal', up=X)
+        wheel_arch(p, side * 0.97, -1.80, 0.40, side, 'accent', well=True)
+        tire(p, side * 0.98, -1.80, 0.40, 0.26, side, n=12)
+    p.prism((-0.78, 1.74, -0.66), (0.78, 1.74, -0.66), 0.042, 0.042, 6, 'metal', up=Y)
+    _box(p, -0.97, 0.97, 0.48, 1.14, -2.62, -2.55, 'accent')
+    _box(p, -0.22, 0.22, 0.94, 1.00, -2.64, -2.61, 'secondary')
     for side in (-1, 1):
-        p.plate(V(side * 0.84, 0.9, -2.62), -Z, Y, 0.16, 0.34, 0.012, 'hair', shrink=0.9, ao=0.1)
-    _box(p, -1.0, 1.0, 0.36, 0.48, -2.72, -2.6, 'metal')
-    _box(p, -0.88, 0.88, 0.7, 1.08, -0.86, -0.6, 'metal', ao=0.06)
-    _box(p, -0.84, 0.84, 1.08, 1.11, -0.86, -0.6, 'secondary')
-    p.box((0.38, 0.92, -1.9), (0.5, 0.44, 0.56), 'primary')
+        p.box((side * 0.86, 0.90, -2.625), (0.18, 0.36, 0.03), 'secondary')
+        p.box((side * 0.86, 0.92, -2.645), (0.13, 0.28, 0.012), 'hair', ao=0.14)
+    _box(p, -1.00, 1.00, 0.36, 0.48, -2.74, -2.60, 'metal')
+    _box(p, -0.88, 0.88, 0.70, 1.08, -0.92, -0.60, 'metal', ao=0.06)
+    _box(p, -0.85, 0.85, 1.08, 1.12, -0.92, -0.60, 'secondary')
+    p.box((0.38, 0.92, -1.90), (0.50, 0.44, 0.56), 'primary', bevel=0.02)
 
 
 # ---- Roadworks pit ---------------------------------------------------------------------------
