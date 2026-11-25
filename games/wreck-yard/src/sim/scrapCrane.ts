@@ -170,9 +170,12 @@ function latch(physics: OpenYardPhysicsWorld, metal: readonly YardBody[], magnet
   const minMagnetY = point.y + MAGNET_HALF_HEIGHT + MAGNET_LATCH_CLEARANCE;
   const upY = 1 - 2 * (orientation.x * orientation.x + orientation.z * orientation.z);
   const needsLevelOrLift = upY < 0.98 || position.y < minMagnetY;
-  if (needsLevelOrLift && world.setTransform) {
+  if (needsLevelOrLift) {
     const targetY = Math.min(anchorPos.y - MIN_ROPE_LENGTH - MAGNET_HALF_HEIGHT, Math.max(position.y, minMagnetY));
-    world.setTransform(magnet, vec3(meters, position.x, targetY, position.z), { x: 0, y: 0, z: 0, w: 1 });
+    world.setBodyTransform(magnet, {
+      position: vec3(meters, position.x, targetY, position.z),
+      orientation: { x: 0, y: 0, z: 0, w: 1 },
+    });
     world.setAngularVelocity(magnet, vec3(radiansPerSecond, 0, 0, 0));
   }
   const localHit = world.readBodyLocalPoint(magnet, point);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FLOOR_Y, IMPACT_COOLDOWN_TICKS, TICK_RATE } from './constants';
+import { FLOOR_Y, GRAVITY_GUN_PUNT_SPEED, IMPACT_COOLDOWN_TICKS, TICK_RATE, VOXEL_SIZE } from './constants';
 import { breakCrate, CRATE_BREAK, isBreakableCrate } from './crateBreak';
 import { NEUTRAL_INPUT } from './input';
-import { IDENTITY_QUAT } from './math';
+import { IDENTITY_QUAT, rotateInverse, sub, type Vec3 } from './math';
 import { physicsStateBodyById, setPhysicsBodyVelocity, voxelStats } from './physics';
 import type { YardBody, YardState } from './state';
 import { createCrateSpawns } from './storage';
@@ -129,5 +129,40 @@ describe('fragile crate break', () => {
     }
     expect(sim.state.stats.fractures).toBeGreaterThan(0);
     expect(most).toBeLessThanOrEqual(CRATE_BREAK.maxPerTick);
+  });
+
+  it('does not lodge crate splinters inside a hollow shipping container wall when punted at high speed', () => {
+    for (const distance of [1.8, 2.05, 2.35]) {
+      const sim = testSim(1);
+      const containerId = 'container-iso-east';
+      const containerBody = sim.state.bodies.find((body) => body.id === containerId)!;
+      const container = physicsStateBodyById(sim.state.world, containerId)!;
+      const crateId = sim.state.bodies.find((body) => body.storageBay === 'returns' && isBreakableCrate(body, sim.state.frame))!.id;
+      const halfX = containerBody.dims.x * VOXEL_SIZE / 2;
+      const halfY = containerBody.dims.y * VOXEL_SIZE / 2;
+      const halfZ = containerBody.dims.z * VOXEL_SIZE / 2;
+      // Place the crate west of the teal container and punt it straight into the side wall at 30 m/s.
+      const startX = container.x - halfZ - distance;
+      sim.edit((physics) => {
+        replacePhysicsPose(physics, crateId, { x: startX, y: FLOOR_Y + 1.4, z: container.z });
+        setPhysicsBodyVelocity(physics, crateId, [GRAVITY_GUN_PUNT_SPEED / TICK_RATE, 0, 0]);
+      });
+      const state = runTicks(sim, 90);
+      const nowContainer = physicsStateBodyById(state.world, containerId)!;
+      const cPos: Vec3 = [nowContainer.x, nowContainer.y, nowContainer.z];
+      const cRot = [nowContainer.orientation.x, nowContainer.orientation.y, nowContainer.orientation.z, nowContainer.orientation.w] as const;
+      const pieces = state.bodies.filter((body) => body.id.startsWith(`${crateId}-p`));
+      expect(pieces.length, `crate broke at distance ${distance}`).toBeGreaterThan(0);
+      for (const piece of pieces) {
+        const view = physicsStateBodyById(state.world, piece.id);
+        if (!view) continue;
+        const local = rotateInverse(sub([view.x, view.y, view.z], cPos), cRot);
+        const insideContainer = Math.abs(local[0]) < halfX && Math.abs(local[1]) < halfY && Math.abs(local[2]) < halfZ;
+        expect(insideContainer, `${piece.id} embedded in container at local=${JSON.stringify(local)}`).toBe(false);
+        // Also no splinter should hang stuck mid-wall off the floor after 3 seconds.
+        const stuckOnWall = view.y > FLOOR_Y + 0.9 && Math.abs(local[2]) < halfZ + 0.45 && Math.abs(local[0]) < halfX + 0.45;
+        expect(stuckOnWall, `${piece.id} stuck on container wall at y=${view.y.toFixed(2)}, local=${JSON.stringify(local)}`).toBe(false);
+      }
+    }
   });
 });

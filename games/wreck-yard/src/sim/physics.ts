@@ -302,6 +302,8 @@ export function makePhysicsBody(body: YardBody, pose: BodyPose): YardPhysicsBody
     centerOfMass: vec3(meters, 0, 0, 0),
   } } : body.collider === 'cylinder' ? tireCollider(mass, sx / 2, sy) : cookVoxelBody(toChunk(body.voxels, body.dims), kilograms(mass), { originOffset: originOffset(body.dims) });
   if (cooked.status !== 0) throw new Error(`WRECK_YARD_VOXEL_BODY_EMPTY: ${body.id}`);
+  const speedMps = Math.hypot(pose.linearVelocity[0], pose.linearVelocity[1], pose.linearVelocity[2]) * TICK_RATE;
+  const thinFragment = !fullCrate && (Boolean(body.crateShell) || Math.min(body.dims.x, body.dims.y, body.dims.z) <= 2);
   return {
     id: body.id,
     body: {
@@ -317,6 +319,7 @@ export function makePhysicsBody(body: YardBody, pose: BodyPose): YardPhysicsBody
         ? vec3(meters, cooked.body.centerOfMass.x, cooked.body.centerOfMass.y - BUGGY_CENTER_OF_MASS_DROP, cooked.body.centerOfMass.z)
         : cooked.body.centerOfMass,
       sleeping: pose.sleeping ?? (fullCrate && pose.linearVelocity.every((v) => v === 0) && pose.angularVelocity.every((v) => v === 0)),
+      ccd: body.motion !== 'fixed' && (thinFragment || speedMps >= 8),
       // A whole loose tire keeps rolling: it has less damping than other bodies.
       linearDamping: perSecond(bodyLinearDamping(body)),
       angularDamping: perSecond(bodyAngularDamping(body)),
@@ -699,13 +702,23 @@ export function replacePhysicsBody(
 }
 
 /** Sets linear velocity in meters per tick and wakes the body. */
+/** Speed (m/s) above which a dynamic body enables continuous collision to avoid tunneling into thin walls. */
+const CCD_SPEED_THRESHOLD = 8;
+
 export function setPhysicsBodyVelocity(open: OpenYardPhysicsWorld, id: string, velocity: Vec3): void {
-  open.world.setLinearVelocity(physicsBodyHandle(open, id), vec3(metersPerSecond, velocity, TICK_RATE));
+  const handle = physicsBodyHandle(open, id);
+  if (Math.hypot(velocity[0], velocity[1], velocity[2]) * TICK_RATE >= CCD_SPEED_THRESHOLD) {
+    open.world.setBodyCcd(handle, true);
+  }
+  open.world.setLinearVelocity(handle, vec3(metersPerSecond, velocity, TICK_RATE));
 }
 
 /** Sets linear (m/tick) and angular (rad/tick) velocity and wakes the body. */
 export function setPhysicsBodyMotion(open: OpenYardPhysicsWorld, id: string, linear: Vec3, angular: Vec3): void {
   const handle = physicsBodyHandle(open, id);
+  if (Math.hypot(linear[0], linear[1], linear[2]) * TICK_RATE >= CCD_SPEED_THRESHOLD) {
+    open.world.setBodyCcd(handle, true);
+  }
   open.world.setLinearVelocity(handle, vec3(metersPerSecond, linear, TICK_RATE));
   open.world.setAngularVelocity(handle, vec3(radiansPerSecond, angular, TICK_RATE));
 }
@@ -721,6 +734,9 @@ export function launchPhysicsBody(open: OpenYardPhysicsWorld, id: string, positi
     position: vec3(meters, position),
     orientation: body.orientation,
   });
+  if (Math.hypot(velocity[0], velocity[1], velocity[2]) >= CCD_SPEED_THRESHOLD) {
+    open.world.setBodyCcd(handle, true);
+  }
   open.world.setLinearVelocity(handle, vec3(metersPerSecond, velocity));
   open.world.setAngularVelocity(handle, vec3(radiansPerSecond, spin));
   open.world.setBodyLinearDamping(handle, perSecond(linearDamping));

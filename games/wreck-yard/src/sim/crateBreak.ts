@@ -1,5 +1,5 @@
 import { DT, IMPACT_COOLDOWN_TICKS, VOXEL_SIZE } from './constants';
-import { add, normalize, rotate, scale, type Vec3 } from './math';
+import { add, dot, normalize, rotate, scale, type Vec3 } from './math';
 import { makePhysicsBody, voxelStats, type BodyPose, type YardPhysicsBodyInput3D } from './physics';
 import type { YardBody } from './state';
 import type { VoxelDims } from 'voxel-kit';
@@ -181,27 +181,53 @@ function burst(source: YardBody): Piece[] {
   return pieces;
 }
 
+export interface CrateBreakImpact {
+  /** Unit vector pointing away from the struck surface toward the crate. */
+  readonly away: Vec3;
+  /** Overlap depth reported by the contact solver (m). */
+  readonly penetration: number;
+}
+
 /**
  * Breaks a whole crate (a cave-in at the face nearest `hitVoxel`, voxel space) or
  * a shell (a burst into its walls). Each piece keeps the crate's material, bay,
  * and faces, and records where it sat in the crate, so it keeps its art.
  */
-export function breakCrate(source: YardBody, pose: BodyPose, hitVoxel: Vec3, serial: number, frame: number): CrateBreakResult {
+export function breakCrate(
+  source: YardBody,
+  pose: BodyPose,
+  hitVoxel: Vec3,
+  serial: number,
+  frame: number,
+  impact?: CrateBreakImpact,
+): CrateBreakResult {
   const whole = source.renderModel === 'shipping-crate' && voxelStats(source.voxels).occupiedCount === source.voxels.length;
   if (!source.storageBay || (!whole && !source.crateShell)) throw new Error(`WRECK_YARD_CRATE_NOT_BREAKABLE: ${source.id}`);
   const pieces = whole ? caveIn(source, caveInFace(hitVoxel, source.dims, pose.rotation)) : burst(source);
   const origin = source.crateOrigin ?? [0, 0, 0];
   const size = sizeOf(source.dims);
+  const away = impact ? normalize(impact.away) : null;
+  const clearance = away ? scale(away, Math.min(Math.max(0, impact!.penetration) + 0.02, 0.14)) : [0, 0, 0] as Vec3;
   let nextSerial = serial;
   const fragments = pieces.map((piece, index) => {
     const pieceSize = sizeOf(piece.dims);
     const localCenter: Vec3 = [0, 1, 2].map((axis) => (piece.min[axis]! + pieceSize[axis]! / 2 - size[axis]! / 2) * VOXEL_SIZE) as unknown as Vec3;
-    const out = rotate(piece.out, pose.rotation);
+    let out = rotate(piece.out, pose.rotation);
+    if (away) {
+      const intoSurface = dot(out, away);
+      // Never drive splinter boards into the wall they just struck; rebound them outward instead.
+      if (intoSurface < 0) out = add(out, scale(away, -2 * intoSurface));
+    }
     const spread = (hash(`${source.id}:${index}:speed`) % 1000) / 1000;
     // The shell keeps its motion. Boards and walls leave outward and a little up, and tumble.
     const push = piece.shell ? 0 : CRATE_BREAK.burstSpeed * (0.8 + 0.4 * spread);
     const direction = normalize(add(out, [0, 0.25, 0]));
     const spin = piece.shell ? [0, 0, 0] as Vec3 : scale([direction[2] * 2.4, (spread - 0.5) * 3, -direction[0] * 2.4], DT);
+    let linearVelocity = add(pose.linearVelocity, scale(direction, push * DT));
+    if (away) {
+      const inward = dot(linearVelocity, away);
+      if (inward < 0) linearVelocity = add(linearVelocity, scale(away, -1.35 * inward));
+    }
     const id = `${source.id}-p${nextSerial}`;
     nextSerial += 1;
     const body: YardBody = {
@@ -223,9 +249,9 @@ export function breakCrate(source: YardBody, pose: BodyPose, hitVoxel: Vec3, ser
       ...(piece.shell ? { crateShell: true as const } : {}),
     };
     const physics = makePhysicsBody(body, {
-      position: add(pose.position, rotate(localCenter, pose.rotation)),
+      position: add(add(pose.position, rotate(localCenter, pose.rotation)), clearance),
       rotation: pose.rotation,
-      linearVelocity: add(pose.linearVelocity, scale(direction, push * DT)),
+      linearVelocity,
       angularVelocity: add(pose.angularVelocity, spin),
     });
     return { body, physics };

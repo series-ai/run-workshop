@@ -62,7 +62,7 @@ import { waterEntry } from './water';
 import { BLAST, blastDirection, blastFalloff, damageDrum, dentVoxels, EXPLOSION_SHOW_TICKS, FUEL_DRUM, hitDamage, scorchVoxels } from './fuelDrum';
 import { fuelDrumPreset } from './props';
 import { damageLamp, FLOODLIGHT, FLOODLIGHT_LENSES, floodlightLensByKey, lampHitDamage, lampsToRelight, LAMP_SHOW_TICKS, LIGHTS_OUT_TICKS, REPAIR_TICKS, wholeLamp } from './floodlights';
-import { breakCrate, CRATE_BREAK, CRATE_BREAK_SHOW_TICKS, isBreakableCrate } from './crateBreak';
+import { breakCrate, CRATE_BREAK, CRATE_BREAK_SHOW_TICKS, isBreakableCrate, type CrateBreakImpact } from './crateBreak';
 import { collectImpacts, IMPACT_MIN_SPEED, keepImpacts, stepContacts } from './impacts';
 import { SHELL_BOXES, shellBoxQuaternion } from './shell';
 import type { ShellBox } from './setPieces';
@@ -73,7 +73,7 @@ import { movePlayer } from './movement';
 import { toolPortalBlock } from './returns';
 import { ANGLE_SCALE, LOOK_PITCH_LIMIT, TOOL, type Tool, type YardInput } from './input';
 import { advanceHoldPoint, grabServo } from './grab';
-import { add, clamp, lerp, rotate, rotateInverse, scale, sub, type Vec3 } from './math';
+import { add, clamp, dot, lerp, normalize, rotate, rotateInverse, scale, sub, type Vec3 } from './math';
 import {
   addPhysicsBodies,
   halfExtents,
@@ -862,15 +862,23 @@ function relightFloodlights(w: Working, frame: number): void {
  * and none break while the world is near its body budget.
  */
 function breakCrates(w: Working, contacts: readonly PhysicsContactData3D[], frame: number): void {
-  const targets: { readonly body: YardBody; readonly at: Vec3 }[] = [];
+  const targets: { readonly body: YardBody; readonly at: Vec3; readonly impact: CrateBreakImpact }[] = [];
   for (const contact of contacts) {
     if (contact.approachSpeed < CRATE_BREAK.speed) continue;
+    const at: Vec3 = [contact.point.x, contact.point.y, contact.point.z];
+    const normal: Vec3 = [contact.normal.x, contact.normal.y, contact.normal.z];
+    const normalLen = Math.hypot(normal[0], normal[1], normal[2]);
     for (const key of [contact.bodyKeyA, contact.bodyKeyB]) {
       if (targets.length >= CRATE_BREAK.maxPerTick) break;
       const body = key === undefined ? undefined : findBody(w.bodies, bodyNameOf(key));
       if (!body || !isBreakableCrate(body, frame) || targets.some((target) => target.body.id === body.id)
         || w.fractures.some((pending) => pending.bodyId === body.id)) continue;
-      targets.push({ body, at: [contact.point.x, contact.point.y, contact.point.z] });
+      const view = physicsBodyById(w.physics, body.id);
+      if (!view) continue;
+      const toBody = sub([view.x, view.y, view.z], at);
+      const unitNormal = normalLen > 1e-6 ? scale(normal, 1 / normalLen) : normalize(toBody);
+      const away = dot(unitNormal, toBody) >= 0 ? unitNormal : scale(unitNormal, -1);
+      targets.push({ body, at, impact: { away, penetration: Math.max(0, contact.penetration) } });
     }
   }
   smashCrates(w, targets, frame);
@@ -881,15 +889,19 @@ function breakCrates(w: Working, contacts: readonly PhysicsContactData3D[], fram
  * its `at` (world), and a shell bursts into its walls. Every piece enters the physics world
  * in one edit. No crate smashes while the world is at its body budget.
  */
-function smashCrates(w: Working, targets: readonly { readonly body: YardBody; readonly at: Vec3 }[], frame: number): void {
+function smashCrates(
+  w: Working,
+  targets: readonly { readonly body: YardBody; readonly at: Vec3; readonly impact?: CrateBreakImpact }[],
+  frame: number,
+): void {
   const removed: string[] = [];
   const added: YardPhysicsBodyInput3D[] = [];
   let bodies = w.physics.bodyIds.size;
-  for (const { body, at } of targets) {
+  for (const { body, at, impact } of targets) {
     if (bodies >= CRATE_BREAK.bodyBudget) break;
     const view = physicsBodyById(w.physics, body.id);
     if (!view) continue;
-    const result = breakCrate(body, poseOf(view), worldToVoxel(body, view, at), w.nextSerial, frame);
+    const result = breakCrate(body, poseOf(view), worldToVoxel(body, view, at), w.nextSerial, frame, impact);
     w.contraptions = { ...w.contraptions, crateBreaks: [...w.contraptions.crateBreaks, { crateId: body.id, at, frame }] };
     w.nextSerial = result.nextSerial;
     const index = w.bodies.findIndex((entry) => entry.id === body.id);
