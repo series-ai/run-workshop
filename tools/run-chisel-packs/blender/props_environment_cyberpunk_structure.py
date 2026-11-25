@@ -218,85 +218,112 @@ def all_sides(p, w, d, y0, y1, rows, seed, mullions=4, lamp='eye'):
 
 @asset('struct_tower_stepped', 'Stepped Backdrop Tower')
 def tower_stepped(p):
-    # A lit podium, a shaft with a recessed plant floor, a set-back upper shaft, and a crown.
-    box(p, (0, 3.0, 0), (10, 6.0, 10), 'secondary', corner=.6)
-    box(p, (0, 6.2, 0), (10.4, .40, 10.4), 'primary', corner=.7)
+    # True 43 m cyber megastructure: podium, triple-stepped shafts, sky-deck overhangs, dual-color neon blades & twin spires.
+    box(p, (0, 3.2, 0), (11.0, 6.4, 11.0), 'secondary', corner=.65)
+    box(p, (0, 6.6, 0), (11.6, .45, 11.6), 'primary', corner=.75)
     for axis, s in FACES:
         n = axis * s
-        mark(p, n * 5.01 + Y * 2.2, n, 8.4, 2.6, 'hair', ao=-.1)
-        mark(p, n * 5.02 + Y * 3.75, n, 8.0, .26, 'eye', ao=.2)
-        mark(p, n * 5.02 + Y * 1.0, n, 2.2, 1.6, 'accent', ao=.1)
-    box(p, (0, 10.0, 0), (8, 7.2, 8), 'primary', corner=.5)
-    all_sides(p, 8, 8, 6.6, 13.4, 5, 1)
-    box(p, (0, 14.1, 0), (7.4, 1.0, 7.4), 'secondary', corner=.4)
+        mark(p, n * 5.51 + Y * 2.4, n, 9.2, 2.8, 'hair', ao=-.1)
+        mark(p, n * 5.52 + Y * 4.1, n, 8.8, .32, 'eye', ao=.2)
+        mark(p, n * 5.52 + Y * 1.1, n, 2.6, 1.8, 'accent', ao=.1)
+    box(p, (0, 11.4, 0), (9.0, 9.2, 9.0), 'primary', corner=.55)
+    all_sides(p, 9.0, 9.0, 7.0, 15.8, 6, 1, mullions=4)
+    box(p, (0, 16.5, 0), (8.4, 1.2, 8.4), 'secondary', corner=.45)
     for axis, s in FACES:
         n = axis * s
-        mark(p, n * 3.71 + Y * 14.1, n, 6.6, .70, 'metal', ao=-.05)
-    box(p, (0, 19.0, 0), (8, 8.8, 8), 'primary', corner=.5)
-    all_sides(p, 8, 8, 14.8, 23.2, 6, 2)
-    box(p, (0, 23.6, 0), (8.4, .4, 8.4), 'skin', corner=.55)
-    box(p, (0, 27.8, 0), (5.6, 8.0, 5.6), 'primary', corner=.4)
-    all_sides(p, 5.6, 5.6, 24.2, 31.4, 5, 3, mullions=3)
-    box(p, (0, 32.2, 0), (6.0, .8, 6.0), 'secondary', corner=.45)
-    box(p, (1.0, 33.2, -.8), (2.4, 1.2, 2.0), 'metal')
-    rod(p, (-1.2, 32.6, .8), (-1.2, 36.4, .8), .08, 'metal', 4)
-    box(p, (-1.2, 36.4, .8), (.30, .30, .30), 'eye')
-    # A vertical neon blade on one corner.
-    box(p, (4.25, 15.0, 4.25), (.30, 12.0, .30), 'secondary')
-    box(p, (4.42, 15.0, 4.42), (.08, 11.4, .08), 'eye', ao=.2)
+        mark(p, n * 4.21 + Y * 16.5, n, 7.4, .75, 'metal', ao=-.05)
+        mark(p, n * 4.22 + Y * 16.5, n, 6.2, .18, 'accent', ao=.2)
+    box(p, (0, 22.6, 0), (8.8, 11.0, 8.8), 'primary', corner=.55)
+    all_sides(p, 8.8, 8.8, 17.4, 27.8, 7, 2, mullions=4)
+    box(p, (0, 28.4, 0), (9.4, .55, 9.4), 'skin', corner=.6)
+    for axis, s in FACES:
+        n = axis * s
+        mark(p, n * 4.71 + Y * 28.4, n, 8.2, .22, 'eye', ao=.2)
+    box(p, (0, 33.4, 0), (6.4, 9.6, 6.4), 'primary', corner=.45)
+    all_sides(p, 6.4, 6.4, 29.0, 37.8, 6, 3, mullions=3)
+    box(p, (0, 38.6, 0), (6.8, .9, 6.8), 'secondary', corner=.5)
+    box(p, (1.2, 39.8, -.9), (2.8, 1.5, 2.4), 'metal')
+    # Twin rooftop comms spires rising to 43.2 m.
+    rod(p, (-1.4, 39.0, 1.0), (-1.4, 43.2, 1.0), .09, 'metal', 4)
+    box(p, (-1.4, 43.2, 1.0), (.36, .36, .36), 'eye')
+    rod(p, (1.4, 39.0, 1.2), (1.4, 41.8, 1.2), .07, 'metal', 4)
+    box(p, (1.4, 41.8, 1.2), (.28, .28, .28), 'accent')
+    # Two opposite corner vertical neon blades + high-rise billboard.
+    for sx, sz, role in ((1, 1, 'eye'), (-1, -1, 'accent')):
+        box(p, (sx * 4.65, 19.0, sz * 4.65), (.34, 18.0, .34), 'secondary')
+        box(p, (sx * 4.84, 19.0, sz * 4.84), (.10, 17.2, .10), role, ao=.2)
+    for axis, s in ((Z, 1), (X, 1)):
+        n = axis * s
+        box(p, n * 4.65 + Y * 23.0, (4.2 if axis is Z else .30, 6.2, .30 if axis is Z else 4.2), 'secondary')
+        mark(p, n * 4.82 + Y * 23.0, n, 3.7, 5.6, 'hair', ao=-.1)
+        for k in range(4):
+            mark(p, n * 4.84 + Y * (21.0 + k * 1.3), n, 3.1 - k * .35, .48, 'accent' if k % 2 else 'eye', ao=.2)
 
 
 @asset('struct_tower_slab', 'Cantilever Slab Backdrop Tower')
 def tower_slab(p):
-    box(p, (-1.0, 14.0, 0), (10, 28, 8), 'primary', corner=.35)
-    all_sides(p, 10, 8, 2.0, 26.0, 12, 4, mullions=5)
-    # A service core with louvres rises on the -X side.
-    box(p, (-6.5, 15.0, 0), (1.0, 30, 3.6), 'secondary', corner=.2)
-    for y in (6, 14, 22):
-        mark(p, (-7.01, y, 0), -X, 2.8, 1.6, 'metal', ao=-.05)
-    # A cantilever block juts out on the +X side with a lit underside.
-    box(p, (5.0, 17.0, 0), (2.0, 6.0, 6.0), 'secondary', corner=.3)
-    quad(p, (5.0, 13.99, 0), X, Z, 1.8, 5.6, 'eye', ao=.2)
-    strip_rows(p, (6.01, 0, 0), X, 5.4, 14.6, 19.6, 3, ((0, .1, .5), (2, .4, .9)), mullions=3)
-    # Recessed plant floors break the shaft.
-    for y in (9.0, 18.5):
-        box(p, (-1.0, y, 0), (10.3, .9, 8.3), 'secondary', corner=.4)
+    # True 39 m brutalist cyber slab megablock with dual cantilevers, illuminated bands, and stacked billboards.
+    box(p, (-1.0, 17.0, 0), (11.0, 34.0, 8.6), 'primary', corner=.40)
+    all_sides(p, 11.0, 8.6, 2.2, 32.0, 14, 4, mullions=5)
+    # Full-height external service core with louvres on -X.
+    box(p, (-7.0, 18.2, 0), (1.2, 36.4, 4.0), 'secondary', corner=.22)
+    for y in (7, 16, 25, 33):
+        mark(p, (-7.61, y, 0), -X, 3.2, 1.8, 'metal', ao=-.05)
+    # Two stepped cantilever sky-decks on +X with glowing undersides.
+    for cy, cw, ch in ((16.5, 2.6, 5.8), (27.5, 2.2, 5.0)):
+        box(p, (5.6, cy, 0), (cw, ch, 6.4), 'secondary', corner=.32)
+        quad(p, (5.6, cy - ch / 2 - .01, 0), X, Z, cw - .2, 6.0, 'eye' if cy < 20 else 'accent', ao=.2)
+        strip_rows(p, (5.6 + cw / 2 + .01, 0, 0), X, 5.8, cy - ch / 2 + .6, cy + ch / 2 - .5, 3,
+                   ((0, .1, .5), (2, .4, .9)), mullions=3)
+    # Recessed plant floors with neon bands break the 34 m shaft.
+    for y, role in ((10.5, 'accent'), (21.5, 'eye'), (30.5, 'accent')):
+        box(p, (-1.0, y, 0), (11.4, 1.0, 9.0), 'secondary', corner=.42)
         for axis, s in FACES:
             n = axis * s
-            half = 4.151 if axis is Z else 5.151
-            mark(p, V(-1.0, 0, 0) + n * half + Y * y, n, 3.0, .5, 'accent' if s > 0 else 'metal', ao=.1)
-    box(p, (-1.0, 28.4, 0), (10.4, .8, 8.4), 'skin', corner=.38)
-    box(p, (-2.5, 29.6, 1.0), (3.0, 1.6, 3.0), 'metal')
-    box(p, (1.5, 29.3, -1.5), (2.0, 1.0, 2.0), 'metal')
-    # A tall magenta billboard frame on the +Z face.
-    box(p, (2.0, 21.0, 4.15), (3.2, 5.0, .30), 'secondary')
-    quad(p, (2.0, 21.0, 4.31), X, Y, 2.8, 4.6, 'hair', ao=-.1)
-    for k in range(4):
-        quad(p, (2.0, 19.4 + k * 1.05, 4.32), X, Y, 2.4 - k * .35, .40, 'eye' if k % 2 else 'accent', ao=.2)
+            half = 4.51 if axis is Z else 5.71
+            mark(p, V(-1.0, 0, 0) + n * half + Y * y, n, 4.6, .34, role if s > 0 else 'eye', ao=.2)
+    box(p, (-1.0, 34.4, 0), (11.5, .9, 9.0), 'skin', corner=.42)
+    box(p, (-2.8, 35.8, 1.0), (3.4, 2.0, 3.2), 'metal')
+    box(p, (1.8, 35.5, -1.6), (2.4, 1.4, 2.4), 'metal')
+    rod(p, (-2.8, 36.8, 1.0), (-2.8, 39.2, 1.0), .09, 'metal', 4)
+    box(p, (-2.8, 39.2, 1.0), (.34, .34, .34), 'accent')
+    # Tall dual-sided magenta & cyan billboards on +Z and -Z faces.
+    for sz in (1, -1):
+        box(p, (1.8 * sz, 24.0, sz * 4.45), (3.8, 6.4, .32), 'secondary')
+        mark(p, (1.8 * sz, 24.0, sz * 4.62), Z * sz, 3.4, 5.8, 'hair', ao=-.1)
+        for k in range(5):
+            mark(p, (1.8 * sz, 21.8 + k * 1.10, sz * 4.64), Z * sz, 2.9 - k * .32, .46,
+                 'eye' if k % 2 else 'accent', ao=.2)
 
 
 @asset('struct_tower_ring', 'Ring Balcony Backdrop Tower')
 def tower_ring(p):
-    # An octagonal shaft with lit ring balconies and a tapered crown.
-    spindle(p, 0, 0, [(5.0, 0), (5.0, 4.0), (4.4, 4.4)], 'secondary', 8)
-    spindle(p, 0, 0, [(4.4, 4.4), (4.4, 27.0)], 'primary', 8)
-    spindle(p, 0, 0, [(5.02, 1.2), (5.02, 3.0)], 'hair', 8)
-    box(p, (0, 3.42, 5.03), (6.0, .25, .04), 'eye')
-    for k, y in enumerate((8.0, 12.6, 17.2, 21.8)):
-        spindle(p, 0, 0, [(4.45, y - 1.6), (4.45, y - .4)], 'hair', 8)
-        spindle(p, 0, 0, [(5.2, y - .25), (5.2, y), (4.4, y + .05)], 'skin', 8)
-        spindle(p, 0, 0, [(5.22, y - .18), (5.22, y - .08)], 'eye' if k % 2 else 'accent', 8)
-    spindle(p, 0, 0, [(4.6, 27.0), (4.6, 27.6), (3.0, 29.6), (1.2, 30.2)], 'secondary', 8)
-    rod(p, (0, 30.0, 0), (0, 34.0, 0), .10, 'metal', 4)
-    box(p, (0, 34.0, 0), (.32, .32, .32), 'eye')
-    # Two vertical lit ribs and a stack of lit panes face the street.
-    for a in (pi / 8, pi / 8 + pi):
-        x, z = 4.5 * cos(a), 4.5 * sin(a)
-        box(p, (x, 15.0, z), (.30, 22.0, .30), 'metal')
-    for y in (6.0, 10.6, 15.2, 24.4):
-        for a in (pi / 2, pi / 2 + pi / 4):
+    # True 41 m octagonal cyber spire with glowing ring balconies, fins, and sky beacon.
+    spindle(p, 0, 0, [(5.4, 0), (5.4, 4.4), (4.8, 5.0)], 'secondary', 8)
+    spindle(p, 0, 0, [(4.8, 5.0), (4.8, 33.0)], 'primary', 8)
+    spindle(p, 0, 0, [(5.42, 1.3), (5.42, 3.3)], 'hair', 8)
+    for axis, s in FACES:
+        n = axis * s
+        mark(p, n * 5.44 + Y * 3.8, n, 4.0, .28, 'eye', ao=.2)
+    for k, y in enumerate((9.0, 14.0, 19.0, 24.0, 29.0)):
+        spindle(p, 0, 0, [(4.85, y - 1.8), (4.85, y - .45)], 'hair', 8)
+        spindle(p, 0, 0, [(5.7, y - .28), (5.7, y), (4.8, y + .08)], 'skin', 8)
+        spindle(p, 0, 0, [(5.73, y - .20), (5.73, y - .07)], 'eye' if k % 2 else 'accent', 8)
+    spindle(p, 0, 0, [(5.0, 33.0), (5.0, 33.8), (3.4, 36.2), (1.4, 37.0)], 'secondary', 8)
+    spindle(p, 0, 0, [(3.5, 36.1), (3.5, 36.4)], 'accent', 8)
+    rod(p, (0, 36.8, 0), (0, 41.2, 0), .12, 'metal', 6)
+    box(p, (0, 41.2, 0), (.42, .42, .42), 'eye')
+    # Four full-height vertical steel buttress ribs + glowing strip accents around the octagon.
+    for k in range(4):
+        a = pi / 8 + k * pi / 2
+        x, z = 4.95 * cos(a), 4.95 * sin(a)
+        box(p, (x, 19.0, z), (.34, 28.0, .34), 'metal')
+        box(p, (5.14 * cos(a), 19.0, 5.14 * sin(a)), (.10, 26.0, .10), 'eye' if k % 2 else 'accent', ao=.2)
+    for y in (6.8, 11.8, 16.8, 21.8, 26.8, 31.2):
+        for k in range(4):
+            a = k * pi / 2 + pi / 4
             n = V(cos(a), 0, sin(a))
-            mark(p, n * 4.42 + Y * y, n, 2.4, .9, 'eye', ao=.2)
+            mark(p, n * 4.82 + Y * y, n, 2.6, .95, 'eye' if (k + int(y)) % 2 else 'accent', ao=.2)
 
 
 # ---- Backdrop blocks ------------------------------------------------------------------------

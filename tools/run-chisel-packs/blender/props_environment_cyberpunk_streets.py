@@ -504,55 +504,70 @@ def light_bar(p, y, z, width):
 
 @asset('police_cruiser', 'Patrol Hover Cruiser')
 def police(p):
-    L, W = 4.40, 1.90
-    # Four hover pods carry the hull. Each pod glows underneath and at its nose.
-    for x in (-.80, .80):
-        for z in (-1.40, 1.40):
-            box(p, (x, .20, z), (.32, .24, .84), 'metal', corner=.06)
-            quad(p, (x, .079, z), X, Z, .24, .70, 'eye', ao=.25)
-            quad(p, (x, .22, z + .421), X, Y, .20, .10, 'eye', ao=.25)
-    box(p, (0, .36, 0), (1.60, .14, 4.10), 'secondary')
-    box(p, (0, .58, 0), (W, .36, L), 'primary', taper=(.94, .96), bevel=.05, corner=.16)
-    box(p, (0, .80, 1.50), (1.66, .10, 1.30), 'primary', up=V(0, 1, .18).normalized())
-    # A glass cabin with a white roof and dark pillars.
+    L, W = 4.46, 1.94
+    # Four armored hover thruster pods with intake louvers, wheel-arch shrouds, and glowing bottom rings.
+    for x in (-.82, .82):
+        for z in (-1.42, 1.42):
+            box(p, (x, .20, z), (.36, .24, .88), 'metal', corner=.07)
+            box(p, (x, .36, z), (.40, .14, .94), 'secondary', corner=.06)
+            quad(p, (x, .079, z), X, Z, .26, .74, 'eye', ao=.25)
+            quad(p, (x, .22, z + .441), X, Y, .22, .10, 'eye', ao=.25)
+            for k in range(3):
+                box(p, (x + (.19 if x > 0 else -.19), .22, z - .20 + k * .20), (.02, .12, .05), 'secondary')
+    box(p, (0, .36, 0), (1.64, .14, 4.18), 'secondary')
+    box(p, (0, .58, 0), (W, .38, L), 'primary', taper=(.94, .96), bevel=.05, corner=.18)
+    box(p, (0, .81, 1.48), (1.70, .11, 1.36), 'primary', up=V(0, 1, .18).normalized(), corner=.08)
+    for k in range(4):
+        box(p, (0, .86 - k * .025, 1.15 + k * .18), (.86, .025, .06), 'secondary')
+    # Multi-tier armored glass cabin with white roof, dark pillars, and interior console silhouette.
     rings = []
-    for y, w, d, z in ((.76, 1.62, 2.10, -.25), (1.24, 1.26, 1.30, -.40)):
+    for y, w, d, z in ((.76, 1.66, 2.16, -.25), (1.02, 1.48, 1.74, -.32), (1.26, 1.28, 1.34, -.40)):
         rings.append([V(sx * w / 2, y, z + sz * d / 2) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
     p.loft(rings, 'hair')
-    box(p, (0, 1.27, -.40), (1.30, .06, 1.34), 'skin')
+    box(p, (0, 1.29, -.40), (1.32, .06, 1.38), 'skin', corner=.04)
     for sx in (-1, 1):
-        rod(p, (sx * .80, .78, .78), (sx * .62, 1.24, .25), .035, 'secondary', 4)
-        rod(p, (sx * .80, .78, -.25), (sx * .63, 1.24, -.40), .035, 'secondary', 4)
-        rod(p, (sx * .80, .78, -1.28), (sx * .62, 1.24, -1.04), .035, 'secondary', 4)
-    # A long light bar with red and blue segments and a white centre lamp.
-    box(p, (0, 1.33, -.30), (1.16, .06, .34), 'metal')
-    for x, role in ((-.43, 'accent'), (-.17, 'accent'), (.17, 'eye'), (.43, 'eye')):
-        box(p, (x, 1.42, -.30), (.24, .12, .28), role, ao=.25)
-    box(p, (0, 1.40, -.30), (.08, .08, .20), 'skin', ao=.25)
-    # Livery: white door panels, a red and a blue stripe, door seams, and a crest.
+        rod(p, (sx * .82, .78, .80), (sx * .64, 1.26, .26), .038, 'secondary', 5)
+        rod(p, (sx * .82, .78, -.25), (sx * .65, 1.26, -.40), .038, 'secondary', 5)
+        rod(p, (sx * .82, .78, -1.30), (sx * .64, 1.26, -1.06), .038, 'secondary', 5)
+        box(p, (sx * .98, .90, .62), (.14, .09, .14), 'secondary', corner=.02)
+    # Armored multi-lens rooftop lightbar housing with red/blue segments + side alley lamps.
+    box(p, (0, 1.35, -.30), (1.24, .07, .38), 'metal', corner=.03)
+    for x, role in ((-.46, 'accent'), (-.19, 'accent'), (.19, 'eye'), (.46, 'eye')):
+        box(p, (x, 1.45, -.30), (.24, .13, .30), role, ao=.25, corner=.02)
+    box(p, (0, 1.43, -.30), (.10, .10, .24), 'skin', ao=.25)
+    # Livery: white door panels, red/blue stripes, door seams, crest, and armored side skirts.
     for side in (-1, 1):
         x = side * (W * .47 + .001)
         n = (0, 0, -side)
-        quad(p, (x, .62, -.20), n, Y, 2.10, .28, 'skin', ao=.1)
-        quad(p, (x * 1.001, .45, 0), n, Y, 3.80, .05, 'accent', ao=.2)
-        quad(p, (x * 1.001, .40, 0), n, Y, 3.80, .03, 'eye', ao=.2)
+        quad(p, (x, .62, -.20), n, Y, 2.14, .28, 'skin', ao=.1)
+        quad(p, (x * 1.001, .45, 0), n, Y, 3.86, .055, 'accent', ao=.2)
+        quad(p, (x * 1.001, .40, 0), n, Y, 3.86, .035, 'eye', ao=.2)
         for z in (.85, -.25, -1.25):
-            quad(p, (x * 1.002, .60, z), n, Y, .025, .34, 'secondary')
-        quad(p, (x * 1.002, .62, .30), n, Y, .26, .20, 'secondary')
-        quad(p, (x * 1.003, .62, .30), n, Y, .14, .10, 'accent', ao=.2)
-        box(p, (side * .99, .36, 0), (.05, .05, 3.40), 'eye', ao=.2)
-    # A push bar, headlights, and a grille at the nose. Tail lights at the back.
-    for x in (-.55, .55):
-        box(p, (x, .55, 2.26), (.08, .40, .10), 'metal')
-        quad(p, (x * 1.25, .64, 2.181), X, Y, .30, .08, 'skin', ao=.25)
-        quad(p, (x * 1.25, .58, -2.191), -X, Y, .34, .10, 'accent', ao=.25)
-    box(p, (0, .66, 2.27), (1.20, .07, .08), 'metal')
-    box(p, (0, .46, 2.27), (1.20, .07, .08), 'metal')
-    quad(p, (0, .52, 2.181), X, Y, .70, .12, 'secondary')
-    quad(p, (0, .60, -2.191), -X, Y, .50, .10, 'eye', ao=.2)
-    # A spotlight and an antenna.
-    box(p, (.70, 1.02, .70), (.10, .10, .16), 'skin', ao=.2)
-    rod(p, (-.40, 1.30, -.95), (-.40, 1.80, -1.05), .01, 'metal', 3)
+            quad(p, (x * 1.002, .60, z), n, Y, .025, .36, 'secondary')
+        quad(p, (x * 1.002, .62, .30), n, Y, .28, .22, 'secondary')
+        quad(p, (x * 1.003, .62, .30), n, Y, .16, .12, 'accent', ao=.2)
+        box(p, (side * 1.01, .36, 0), (.06, .06, 3.50), 'eye', ao=.2)
+    # Heavy tubular push-bar with siren pods, slatted front grille, headlights, and rear exhaust thrusters.
+    for x in (-.58, .58):
+        box(p, (x, .56, 2.30), (.09, .44, .12), 'metal', corner=.02)
+        quad(p, (x * 1.24, .65, 2.215), X, Y, .34, .09, 'skin', ao=.25)
+        quad(p, (x * 1.24, .60, -2.225), -X, Y, .38, .11, 'accent', ao=.25)
+        p.prism(V(x * .72, .42, -2.14), V(x * .72, .42, -2.36), .14, .16, 8, 'metal', up=Y)
+        quad(p, (x * .72, .42, -2.362), -X, Y, .20, .20, 'eye', ao=.25)
+    for y in (.46, .68):
+        box(p, (0, y, 2.31), (1.28, .07, .09), 'metal')
+    for k in range(3):
+        box(p, (0, .48 + k * .065, 2.22), (.82, .025, .04), 'secondary')
+    quad(p, (0, .61, -2.225), -X, Y, .54, .10, 'eye', ao=.2)
+    # Rear louvered engine deck & spoiler bar.
+    for k in range(4):
+        box(p, (0, .82 - k * .02, -1.32 - k * .18), (1.16, .035, .09), 'metal', up=V(0, 1, .3).normalized())
+    box(p, (0, .84, -2.06), (1.66, .06, .22), 'secondary')
+    # Spotlight turret and twin comms antennas.
+    spindle(p, .74, .72, [(.07, .96), (.07, 1.06)], 'metal', 6)
+    box(p, (.74, 1.08, .74), (.12, .12, .18), 'skin', ao=.2, corner=.02)
+    for x in (-.42, .42):
+        rod(p, (x, 1.32, -.96), (x, 1.88, -1.08), .012, 'metal', 4)
 
 
 @asset('medic_cruiser', 'Medic Hover Cruiser')
@@ -792,35 +807,60 @@ def bowl_set(p, x, y, z, role='skin'):
 
 @asset('noodle_bar_set', 'Noodle Bar Cook Line and Stools')
 def noodle_bar(p):
-    # The cook line stands at the back. A serving ledge and stools face it.
-    box(p, (0, .45, -.68), (2.40, .90, .56), 'secondary')
-    box(p, (0, .92, -.66), (2.46, .06, .62), 'skin')
-    for x in (-.80, -.25):
-        spindle(p, x, -.68, [(.17, .95), (.19, 1.22), (.18, 1.26)], 'metal', 6)
-        spindle(p, x, -.68, [(.18, 1.24), (.10, 1.30)], 'primary', 6)
-        # Two soft puffs of steam rise from each pot toward the vent hood.
-        for dy, r, dx in ((1.42, .12, .03), (1.70, .15, -.04)):
-            spindle(p, x + dx, -.68, [(.03, dy - r), (r, dy), (.03, dy + r * .9)], 'hair', 4)
-    box(p, (.55, 1.00, -.70), (.70, .10, .44), 'metal')
-    box(p, (.55, 1.06, -.70), (.56, .02, .32), 'eye', ao=.2)
-    box(p, (-.20, 2.22, -.66), (1.90, .30, .58), 'metal', taper=(.80, .80))
-    quad(p, (-.20, 2.069, -.66), X, Z, 1.60, .10, 'eye', ao=.25)
-    box(p, (-.20, 2.57, -.86), (.30, .40, .30), 'metal')
-    # Menu screens hang on the back wall.
-    for i, x in enumerate((-.80, 0, .80)):
-        quad(p, (x, 1.62, -.949), X, Y, .70, .40, 'primary')
+    # Upgraded recessed cook line with under-counter cabinet doors, broth vats, ladles, exhaust hood,
+    # glowing hanging lanterns, condiment caddies, and 4 ringed bar stools with backrests.
+    box(p, (0, .45, -.68), (2.44, .90, .58), 'secondary')
+    box(p, (0, .92, -.66), (2.50, .06, .64), 'skin', corner=.02)
+    for x in (-.82, -.28, .28, .82):
+        box(p, (x, .45, -.38), (.50, .70, .03), 'primary')
+        box(p, (x + .16, .52, -.355), (.04, .14, .03), 'metal')
+    for x in (-.82, -.26):
+        spindle(p, x, -.68, [(.18, .95), (.20, 1.24), (.19, 1.29)], 'metal', 8)
+        spindle(p, x, -.68, [(.19, 1.26), (.11, 1.32)], 'primary', 8)
+        rod(p, (x + .06, 1.22, -.68), (x + .14, 1.54, -.74), .012, 'metal', 4)
+        for dy, r, dx in ((1.46, .12, .03), (1.72, .15, -.04), (1.94, .10, .02)):
+            spindle(p, x + dx, -.68, [(.03, dy - r), (r, dy), (.03, dy + r * .9)], 'hair', 5)
+    # Griddle plate, spice shelf, and slatted stainless exhaust hood with ribbed chimney duct.
+    box(p, (.58, 1.00, -.70), (.74, .10, .46), 'metal')
+    box(p, (.58, 1.06, -.70), (.60, .02, .34), 'eye', ao=.2)
+    box(p, (-.18, 2.24, -.66), (2.06, .32, .62), 'metal', taper=(.78, .78))
+    quad(p, (-.18, 2.075, -.66), X, Z, 1.76, .10, 'eye', ao=.25)
+    for k in range(4):
+        box(p, (-.78 + k * .40, 2.09, -.66), (.30, .02, .42), 'secondary')
+    box(p, (-.18, 2.58, -.84), (.34, .44, .34), 'metal')
+    for y in (2.46, 2.68):
+        box(p, (-.18, y, -.84), (.38, .04, .38), 'secondary')
+    # Backlit triptych menu boards with frame moldings.
+    for i, x in enumerate((-.82, 0, .82)):
+        box(p, (x, 1.62, -.96), (.76, .46, .04), 'secondary')
+        quad(p, (x, 1.62, -.938), X, Y, .70, .40, 'primary')
         for k in range(3):
-            quad(p, (x - .08, 1.72 - k * .10, -.947), X, Y, .44, .04, 'eye' if (i + k) % 2 else 'accent', ao=.2)
-    # The serving ledge carries bowls, chopsticks, and sauce bottles.
-    box(p, (0, .50, .32), (2.40, 1.0, .22), 'primary')
-    box(p, (0, 1.03, .30), (2.46, .06, .40), 'skin')
-    quad(p, (0, .82, .431), X, Y, 2.30, .05, 'eye', ao=.2)
-    for x in (-.80, 0, .80):
+            quad(p, (x - .08, 1.72 - k * .10, -.935), X, Y, .46, .045, 'eye' if (i + k) % 2 else 'accent', ao=.2)
+    # Overhead lantern beam with 3 glowing paper lanterns & noren valence.
+    for x in (-1.18, 1.18):
+        box(p, (x, 1.32, .32), (.07, 2.64, .07), 'secondary')
+    box(p, (0, 2.60, .32), (2.48, .08, .10), 'secondary')
+    for x in (-.78, 0, .78):
+        rod(p, (x, 2.56, .38), (x, 2.38, .38), .01, 'metal', 4)
+        spindle(p, x, .38, [(.05, 2.04), (.14, 2.14), (.14, 2.28), (.05, 2.38)], 'eye', 8)
+        spindle(p, x, .38, [(.06, 2.01), (.06, 2.04)], 'secondary', 6)
+    # Recessed serving ledge with framed panels, glowing under-bar neon, bowls, and condiment caddies.
+    box(p, (0, .50, .32), (2.44, 1.0, .24), 'primary')
+    for x in (-.82, 0, .82):
+        box(p, (x, .48, .445), (.68, .66, .03), 'secondary')
+    box(p, (0, 1.03, .30), (2.50, .06, .44), 'skin', corner=.02)
+    quad(p, (0, .85, .445), X, Y, 2.34, .055, 'eye', ao=.2)
+    for x in (-.88, -.30, .30, .88):
         bowl_set(p, x, 1.06, .32)
-    for x, role in ((-.40, 'accent'), (.40, 'primary')):
-        spindle(p, x, .26, [(.03, 1.06), (.03, 1.16), (.015, 1.20)], role, 4)
-    for x in (-.80, 0, .80):
-        stool(p, x, .78)
+    for x, role in ((-.58, 'accent'), (.02, 'primary'), (.58, 'accent')):
+        spindle(p, x, .24, [(.035, 1.06), (.035, 1.17), (.016, 1.22)], role, 6)
+    # Four detailed bar stools with footrest rings and low backrests.
+    for x in (-.90, -.30, .30, .90):
+        stool(p, x, .82)
+        spindle(p, x, .82, [(.16, .22), (.16, .25)], 'metal', 8)
+        box(p, (x, .88, .99), (.28, .18, .04), 'primary', corner=.02)
+        for dx in (-.09, .09):
+            rod(p, (x + dx, .72, .95), (x + dx, .84, .98), .012, 'metal', 4)
 
 
 @asset('drone_rack_bay', 'Drone Rack and Tool Bay')

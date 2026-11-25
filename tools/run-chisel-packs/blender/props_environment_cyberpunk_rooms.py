@@ -709,44 +709,102 @@ def cable_span(p):
 
 @asset('holo_landmark', 'Koi Hologram Landmark')
 def holo(p):
-    # A pool plinth with a lit rim. Ripple rings of light spread on the water.
-    spindle(p, 0, 0, [(1.20, 0), (1.20, .40), (1.0, .50), (1.0, .90), (1.10, 1.0)], 'secondary', 8)
-    spindle(p, 0, 0, [(1.21, .28), (1.21, .34)], 'eye', 8)
-    spindle(p, 0, 0, [(.55, 1.0), (.32, 1.10), (.06, 1.14)], 'metal', 8)
-    for r, y in ((.70, 1.16), (1.25, 1.30), (1.75, 1.48)):
-        inner = [V(r * .86 * cos(2 * pi * i / 10), y, r * .86 * sin(2 * pi * i / 10)) for i in range(10)]
-        outer = [V(r * cos(2 * pi * i / 10), y, r * sin(2 * pi * i / 10)) for i in range(10)]
-        p.loft([inner, outer], 'eye', two_sided=True, thickness=.01, ao=.2)
-    # Two sculpted koi chase each other in a rising spiral. Each body is a faceted loft with
-    # colour bands, a flowing tail fan, a dorsal fin and two pectoral fins of light.
-    for start, y0, body_role, band_role in ((0.0, 3.0, 'skin', 'accent'), (pi, 4.6, 'accent', 'skin')):
+    # Upgraded octagonal holographic pool plinth with projector fins and 5 concentric ripple rings.
+    spindle(p, 0, 0, [(1.30, 0), (1.30, .36), (1.12, .50), (1.04, .88), (1.16, 1.02)], 'secondary', 8)
+    spindle(p, 0, 0, [(1.32, .22), (1.32, .32)], 'eye', 8)
+    spindle(p, 0, 0, [(1.18, .92), (1.18, .99)], 'accent', 8)
+    spindle(p, 0, 0, [(.62, 1.02), (.36, 1.14), (.08, 1.20)], 'metal', 8)
+    for k in range(6):
+        ang = k * pi / 3
+        p.prism(V(.98 * cos(ang), 1.00, .98 * sin(ang)), V(.40 * cos(ang), 1.38, .40 * sin(ang)), .035, .016, 4, 'eye', up=Y)
+    for r, y, role in ((.65, 1.16, 'eye'), (1.05, 1.26, 'accent'), (1.45, 1.38, 'eye'),
+                       (1.82, 1.54, 'skin'), (1.28, 2.15, 'eye')):
+        n = 16
+        inner = [V(r * .88 * cos(2 * pi * i / n), y, r * .88 * sin(2 * pi * i / n)) for i in range(n)]
+        outer = [V(r * cos(2 * pi * i / n), y, r * sin(2 * pi * i / n)) for i in range(n)]
+        p.loft([inner, outer], role, two_sided=True, thickness=.014, ao=.2)
+
+    # Two rising holographic water-spiral ribbons framing the koi.
+    for phase, role in ((0.0, 'eye'), (pi, 'accent')):
+        r_pts = [V((1.65 - .30 * (i / 18)) * cos(phase + i * .36), 1.50 + i * .34,
+                   (1.65 - .30 * (i / 18)) * sin(phase + i * .36)) for i in range(19)]
+        p.tube(r_pts, [.045 - .022 * (i / 18) for i in range(19)], 4, role, up=Y, cap_start=True, cap_end=True)
+
+    # Detailed twin koi chasing in a rising double-helix spiral: 16 segments, 8-sided sculpted bodies,
+    # barbels, gill ridges, eyes, pleated dorsal/pectoral/pelvic fins, and dramatic forked ribbon tail fans.
+    profile = (.12, .26, .38, .46, .48, .46, .42, .37, .31, .25, .20, .15, .11, .08, .06)
+    for start, y0, body_role, band_role in ((0.0, 2.55, 'skin', 'accent'), (pi, 4.15, 'accent', 'skin')):
+        n_seg = len(profile)
         path, radii = [], []
-        for i in range(7):
-            a = start + i * .30
-            path.append(V(1.45 * cos(a), y0 + i * .30 + .18 * sin(i * 1.1), 1.45 * sin(a)))
-            w = (.16, .38, .46, .42, .30, .18, .07)[i]
-            radii.append((w * .78, w))
-        bands = [band_role if i in (1, 3) else body_role for i in range(6)]
-        p.tube(path, radii, 6, body_role, up=Y, band_regions=bands, tip_start=path[0] - (path[1] - path[0]) * .6,
-               cap_end=True)
+        for i in range(n_seg):
+            a = start + i * .20
+            rad_orbit = 1.46 - .06 * sin(i * .45)
+            path.append(V(rad_orbit * cos(a), y0 + i * .21 + .16 * sin(i * .65), rad_orbit * sin(a)))
+            w = profile[i]
+            radii.append((w * .74, w * 1.06))
+        bands = [band_role if i in (2, 3, 7, 8, 11) else ('eye' if i in (5, 13) else body_role) for i in range(n_seg - 1)]
+        p.tube(path, radii, 8, body_role, up=Y, band_regions=bands,
+               tip_start=path[0] - (path[1] - path[0]).normalized() * .38, cap_end=True)
+
         head = path[0]
         fwd = (path[0] - path[1]).normalized()
         side = Y.cross(fwd).normalized()
+        up_h = fwd.cross(side).normalized()
+        # Eyes, gill plates, and flowing twin koi barbels (whiskers).
         for s in (-1, 1):
-            box(p, head + fwd * .02 + side * (s * .13) + Y * .08, (.07, .07, .07), 'hair')
-            fin = path[2] + side * (s * .48) - Y * .16
-            p.loft([[path[2] + side * (s * .22) - Y * .05, path[2] - fwd * .22 + side * (s * .22) - Y * .08,
-                     fin - fwd * .30 + side * (s * .22)]], 'eye', two_sided=True, thickness=.01, closed=True,
-                   cap_start=True)
-        tail, back = path[-1], (path[-1] - path[-2]).normalized()
-        fan = [tail, tail + back * .95 + Y * .70, tail + back * .55 + Y * .05, tail + back * 1.0 - Y * .60]
-        p.loft([fan], 'eye', two_sided=True, thickness=.01, cap_start=True)
-        top = path[3] + Y * .30
-        p.loft([[path[2] + Y * .22, top + Y * .25 - fwd * .20, path[4] + Y * .18]], 'eye', two_sided=True,
-               thickness=.01, cap_start=True)
-    # Bubbles of light rise between the fish.
-    for x, y, z in ((.30, 2.4, .20), (-.25, 3.6, -.15), (.15, 5.0, -.30), (-.10, 6.2, .25)):
-        box(p, (x, y, z), (.12, .12, .12), 'eye', right=V(.7, 0, .7))
+            box(p, head + fwd * .04 + side * (s * .17) + up_h * .09, (.09, .09, .09), 'eye')
+            box(p, path[2] + side * (s * .30), (.05, .34, .22), 'eye', right=side, up=up_h)
+            barb = [
+                head + fwd * .26 + side * (s * .10) - up_h * .05,
+                head + fwd * .38 + side * (s * .34) - up_h * .12,
+                head + fwd * .24 + side * (s * .56) - up_h * .24,
+                head + fwd * .04 + side * (s * .68) - up_h * .36,
+            ]
+            p.tube(barb, [.024, .018, .013, .007], 4, 'eye', up=up_h, cap_end=True)
+
+            # Flared multi-strip pectoral fin.
+            p_root = path[4] + side * (s * .34) - up_h * .12
+            p_back = path[6] + side * (s * .30) - up_h * .14
+            p_mid1 = p_root + side * (s * .44) - fwd * .12 - up_h * .16
+            p_mid2 = p_back + side * (s * .52) - fwd * .28 - up_h * .20
+            p_tip1 = p_root + side * (s * .78) - fwd * .32 - up_h * .26
+            p_tip2 = p_back + side * (s * .74) - fwd * .58 - up_h * .30
+            p.loft([[p_root, p_back], [p_mid1, p_mid2], [p_tip1, p_tip2]], 'eye',
+                   band_regions=['eye', band_role], closed=False, two_sided=True, thickness=.012)
+            # Smaller pelvic fin.
+            v_root = path[8] + side * (s * .22) - up_h * .22
+            v_tip = v_root + side * (s * .32) - fwd * .36 - up_h * .24
+            p.loft([[v_root, path[9] + side * (s * .18) - up_h * .20],
+                    [v_tip, v_tip - fwd * .18 + side * (s * .06)]], 'eye',
+                   closed=False, two_sided=True, thickness=.01)
+
+        # Flowing pleated dorsal fin along segments 4..10.
+        d_base = [path[k] + Y * (profile[k] * .95) for k in range(4, 11)]
+        d_mid = [path[k] + Y * (profile[k] * 1.45 + .22 * sin((k - 4) * .55)) - fwd * .12 for k in range(4, 11)]
+        d_top = [path[k] + Y * (profile[k] * 1.85 + .42 * sin((k - 4) * .52)) - fwd * .28 for k in range(4, 11)]
+        p.loft([d_base, d_mid, d_top], 'eye', band_regions=[band_role, 'eye'], closed=False, two_sided=True, thickness=.012)
+
+        # Dramatic sweeping forked ribbon tail fan (upper and lower lobes).
+        tail = path[-1]
+        back = (path[-1] - path[-2]).normalized()
+        t_side = Y.cross(back).normalized()
+        for lobe in (1, -1):
+            r0 = [tail - Y * .03, tail + Y * (lobe * .06)]
+            r1 = [tail + back * .55 + Y * (lobe * .18) + t_side * (lobe * .10),
+                  tail + back * .52 + Y * (lobe * .52) + t_side * (lobe * .14)]
+            r2 = [tail + back * 1.18 + Y * (lobe * .34) - t_side * (lobe * .06),
+                  tail + back * 1.28 + Y * (lobe * .92) - t_side * (lobe * .10)]
+            r3 = [tail + back * 1.65 + Y * (lobe * .52) + t_side * (lobe * .08),
+                  tail + back * 1.72 + Y * (lobe * 1.05) + t_side * (lobe * .06)]
+            p.loft([r0, r1, r2, r3], 'eye', band_regions=[band_role, 'eye', 'skin'],
+                   closed=False, two_sided=True, thickness=.012)
+
+    # Rising holographic bubbles and tiny light orbs spiraling up the center.
+    bubbles = ((.34, 2.2, .22, .12), (-.28, 2.9, -.18, .09), (.18, 3.6, -.32, .14),
+               (-.14, 4.3, .28, .10), (.38, 5.0, -.12, .13), (-.30, 5.7, -.26, .09),
+               (.12, 6.4, .24, .15), (-.20, 7.0, -.10, .11), (.04, 7.5, .06, .16))
+    for k, (x, y, z, r) in enumerate(bubbles):
+        spindle(p, x, z, [(.01, y - r), (r, y), (.01, y + r)], 'eye' if k % 2 == 0 else 'accent', 6)
 
 
 @asset('billboard_wide', 'Roof Scaffold Billboard')
@@ -885,12 +943,55 @@ def sedan(p):
 
 @asset('hover_taxi', 'Hover Cab with Roof Light')
 def taxi(p):
-    hover_coupe(p, 3.80, 1.76, .62, -.10)
-    for side in (-1, 1):
-        quad(p, (side * .89, .38, 0), (0, 0, -side), Y, 2.80, .10, 'accent')
-    box(p, (0, 1.18, -.20), (.70, .10, .40), 'metal')
-    box(p, (0, 1.30, -.20), (.60, .16, .30), 'eye')
-    box(p, (0, 1.30, -.04), (.36, .08, .02), 'accent')
+    # Upgraded cyberpunk spinner taxi: shrouded thruster pods, layered armor fenders, grille, mirrors, light pod.
+    L, W = 3.86, 1.82
+    for x in (-.72, .72):
+        for z in (-1.22, 1.22):
+            spindle(p, x, z, [(.15, 0), (.22, .07), (.23, .16)], 'metal', 8)
+            spindle(p, x, z, [(.14, 0), (.18, .05)], 'eye', 8)
+            box(p, (x, .24, z), (.36, .18, .66), 'secondary', corner=.05)
+            for k in range(3):
+                box(p, (x + (.19 if x > 0 else -.19), .24, z - .16 + k * .16), (.02, .10, .05), 'metal')
+    box(p, (0, .18, 0), (W * .82, .12, L * .88), 'secondary')
+    box(p, (0, .42, 0), (W, .42, L), 'primary', taper=(.94, .96), bevel=.05, corner=.16)
+    box(p, (0, .64, 1.24), (W * .82, .10, 1.10), 'primary', up=V(0, 1, .14).normalized(), corner=.08)
+    for k in range(4):
+        box(p, (0, .66, 1.02 + k * .14), (.82, .025, .05), 'secondary')
+    # Wrap-around cabin with structural pillars and interior dash silhouette.
+    rings = []
+    for y, scale, z in ((.62, 1.0, -.10), (.92, .84, -.16), (1.20, .66, -.22)):
+        w, d = W * .80 * scale, L * .48 * scale
+        rings.append([V(sx * w / 2, y, z + sz * d / 2) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    p.loft(rings, 'hair', cap_end=True)
+    for sx in (-1, 1):
+        rod(p, (sx * .70, .64, .78), (sx * .47, 1.18, .36), .03, 'secondary', 4)
+        rod(p, (sx * .70, .64, -.10), (sx * .48, 1.18, -.20), .03, 'secondary', 4)
+        rod(p, (sx * .70, .64, -.98), (sx * .47, 1.18, -.78), .03, 'secondary', 4)
+        # Side armor skirts, checkered taxi stripe, mirrors, and door seams.
+        box(p, (sx * (W / 2 + .02), .36, -.02), (.08, .12, 2.95), 'secondary', corner=.03)
+        box(p, (sx * (W / 2 + .06), .74, .62), (.12, .08, .12), 'secondary')
+        quad(p, (sx * .915, .48, 0), (0, 0, -sx), Y, 2.90, .10, 'accent')
+        for k in range(10):
+            quad(p, (sx * .918, .48, -1.20 + k * .26), (0, 0, -sx), Y, .12, .08, 'secondary' if k % 2 else 'eye')
+    # Roof TAXI beacon housing, vent rack, and antennas.
+    box(p, (0, 1.24, -.20), (.82, .10, .44), 'metal', corner=.04)
+    box(p, (0, 1.37, -.20), (.68, .18, .32), 'eye', corner=.04)
+    box(p, (0, 1.37, -.03), (.44, .10, .02), 'accent')
+    box(p, (0, 1.37, -.37), (.44, .10, .02), 'accent')
+    for x in (-.28, .28):
+        rod(p, (x, 1.22, -.66), (x, 1.56, -.74), .012, 'metal', 4)
+    # Recessed front bumper, slatted grille, twin headlights, rear louvers and thrusters.
+    box(p, (0, .28, L / 2 + .04), (W * .94, .14, .14), 'metal', corner=.04)
+    for k in range(3):
+        box(p, (0, .38 + k * .06, L / 2 + .01), (.88, .025, .04), 'secondary')
+    for sx in (-1, 1):
+        box(p, (sx * .62, .48, L / 2 + .01), (.38, .10, .05), 'eye')
+        box(p, (sx * .62, .50, -L / 2 - .01), (.44, .10, .05), 'accent')
+        p.prism(V(sx * .46, .34, -L / 2 + .06), V(sx * .46, .34, -L / 2 - .14), .13, .15, 8, 'metal', up=Y)
+        quad(p, (sx * .46, .34, -L / 2 - .142), -X, Y, .18, .18, 'eye')
+    for k in range(4):
+        box(p, (0, .64 - k * .02, -1.16 - k * .16), (1.12, .035, .09), 'metal', up=V(0, 1, .3).normalized())
+    box(p, (0, .64, -1.80), (1.56, .06, .24), 'secondary', up=V(0, 1, -.25).normalized())
 
 
 @asset('hover_van', 'Boxy Hover Courier Van')
@@ -1006,44 +1107,97 @@ def track(p):
 
 @asset('tram_car', 'Floodline Tram Car')
 def tram(p):
+    # Detailed bogie trucks with wheelsets, axle boxes, sideframes, and magnetic track brakes.
     for x in (-2.60, 2.60):
-        box(p, (x, .05, 0), (1.80, .10, 1.90), 'secondary')
-    box(p, (0, .22, 0), (8.40, .24, 2.50), 'secondary')
-    # The -Z side is closed. The +Z side has two door openings.
-    side_bands = (('primary', .72, .76), ('primary', 2.46, .36))
-    for role, y, h in side_bands:
-        box(p, (0, y, -1.20), (8.0, h, .10), role)
-    # The window band is open glazing: only the frames and mullions stand, so the city shows through.
+        box(p, (x, .11, 0), (1.92, .12, 1.84), 'secondary', corner=.04)
+        for dx in (-.58, .58):
+            p.prism(V(x + dx, .14, -.86), V(x + dx, .14, .86), .05, .05, 6, 'metal', up=Y)
+            for sz in (-1, 1):
+                p.prism(V(x + dx, .14, sz * .72), V(x + dx, .14, sz * .86), .14, .14, 8, 'metal', up=Y)
+                box(p, (x + dx, .14, sz * .96), (.26, .18, .12), 'primary', corner=.03)
+        for sz in (-1, 1):
+            box(p, (x, .16, sz * .98), (1.76, .08, .08), 'metal')
+            box(p, (x, .04, sz * .78), (.76, .06, .10), 'accent')
+    # Chassis deck with side armor skirts and underframe equipment pods.
+    box(p, (0, .25, 0), (8.40, .22, 2.52), 'secondary', corner=.08)
+    for x in (-.80, .80):
+        box(p, (x, .12, -.88), (1.20, .16, .46), 'metal', corner=.03)
+        box(p, (x, .12, .88), (1.20, .16, .46), 'metal', corner=.03)
+    # The -Z side is closed. The +Z side has two wide door openings [-2.4..-1.2] and [1.2..2.4].
+    for role, y, h in (('primary', .72, .76), ('primary', 2.46, .36)):
+        box(p, (0, y, -1.20), (8.0, h, .12), role)
+    # Corrugated armor ribs along lower flanks.
+    for y in (.46, .64, .82):
+        box(p, (0, y, -1.27), (7.80, .035, .03), 'metal')
+        for x0, x1 in ((-3.90, -2.44), (-1.16, 1.16), (2.44, 3.90)):
+            box(p, ((x0 + x1) / 2, y, 1.27), (x1 - x0, .035, .03), 'metal')
+    # Open glazing window band with chamfered mullions and transom dividers.
     for x in (-3.0, -1.80, -.60, .60, 1.80, 3.0):
-        box(p, (x, 1.69, -1.20), (.12, 1.18, .12), 'primary')
-    box(p, (0, 2.46, 1.20), (8.0, .36, .10), 'primary')
+        box(p, (x, 1.69, -1.20), (.14, 1.18, .14), 'primary', corner=.03)
+        box(p, (x, 1.69, -1.27), (.04, 1.12, .03), 'metal')
+    box(p, (0, 2.02, -1.20), (7.90, .04, .12), 'metal')
+    box(p, (0, 2.46, 1.20), (8.0, .36, .12), 'primary')
     for x0, x1 in ((-4.0, -2.40), (-1.20, 1.20), (2.40, 4.0)):
-        box(p, ((x0 + x1) / 2, .72, 1.20), (x1 - x0, .76, .10), 'primary')
+        box(p, ((x0 + x1) / 2, .72, 1.20), (x1 - x0, .76, .12), 'primary')
+        box(p, ((x0 + x1) / 2, 1.09, 1.20), (x1 - x0, .06, .18), 'metal')
+        box(p, ((x0 + x1) / 2, 2.02, 1.20), (x1 - x0, .04, .12), 'metal')
+    for x in (-3.20, 0.0, 3.20):
+        box(p, (x, 1.69, 1.20), (.12, 1.18, .14), 'primary', corner=.03)
+    # Door pockets, headers, threshold hazard plates, and illuminated route headers.
     for x in (-1.80, 1.80):
-        box(p, (x, 2.25, 1.22), (1.28, .06, .14), 'eye')
-        quad(p, (x, 2.12, 1.139), (-1, 0, 0), Y, .90, .14, 'eye', ao=.25)
+        box(p, (x, 2.25, 1.23), (1.30, .07, .16), 'eye')
+        quad(p, (x, 2.12, 1.135), (-1, 0, 0), Y, .92, .14, 'eye', ao=.25)
+        box(p, (x, .365, 1.22), (1.18, .03, .16), 'accent')
+        for sx in (-1, 1):
+            box(p, (x + sx * .61, 1.32, 1.21), (.06, 1.88, .16), 'secondary')
+    # Aerodynamic sculpted nose & tail cabs with destination displays, headlights, bumpers & couplers.
     for sx in (-1, 1):
-        box(p, (sx * 4.0, 1.49, 0), (.40, 2.30, 2.50), 'primary', corner=.30)
-        quad(p, (sx * 4.201, 1.75, 0), (0, 0, -sx), Y, 1.70, .90, 'hair')
-        quad(p, (sx * 4.202, .75, 0), (0, 0, -sx), Y, 1.40, .10, 'eye' if sx > 0 else 'accent')
-    box(p, (0, 2.74, 0), (8.40, .20, 2.50), 'skin', corner=.12)
-    for x in (-1.80, 1.80):
-        box(p, (x, 2.96, 0), (1.60, .24, 1.40), 'metal')
+        box(p, (sx * 4.0, 1.49, 0), (.44, 2.30, 2.52), 'primary', corner=.30)
+        box(p, (sx * 4.18, .44, 0), (.18, .26, 2.34), 'secondary', corner=.08)
+        box(p, (sx * 4.28, .26, 0), (.16, .12, .52), 'metal', corner=.03)
+        quad(p, (sx * 4.222, 1.75, 0), (0, 0, -sx), Y, 1.74, .92, 'hair')
+        # Destination LED header sign above cab windshield.
+        box(p, (sx * 4.20, 2.40, 0), (.10, .24, 1.32), 'secondary')
+        quad(p, (sx * 4.252, 2.40, 0), (0, 0, -sx), Y, 1.14, .14, 'eye', ao=.25)
+        # Twin recessed headlight / taillight pods + center lightbar.
+        for sz in (-.74, .74):
+            box(p, (sx * 4.22, .78, sz), (.08, .18, .32), 'secondary')
+            quad(p, (sx * 4.262, .78, sz), (0, 0, -sx), Y, .24, .12, 'eye' if sx > 0 else 'accent', ao=.25)
+        quad(p, (sx * 4.224, .78, 0), (0, 0, -sx), Y, .90, .07, 'eye' if sx > 0 else 'accent')
+    # Roof shell, twin louvered HVAC pods with fan rings, and central scissor pantograph.
+    box(p, (0, 2.74, 0), (8.40, .20, 2.52), 'skin', corner=.14)
+    for x in (-2.10, 2.10):
+        box(p, (x, 2.96, 0), (1.76, .24, 1.48), 'metal', corner=.06)
+        for dx in (-.44, .44):
+            spindle(p, x + dx, 0, [(.32, 3.08), (.32, 3.13)], 'secondary', 8)
+            spindle(p, x + dx, 0, [(.24, 3.09), (.24, 3.12)], 'hair', 8)
+        for sz in (-1, 1):
+            for k in range(4):
+                box(p, (x - .54 + k * .36, 2.96, sz * .75), (.26, .12, .03), 'secondary')
+    # Central roof pantograph collector assembly.
+    box(p, (0, 2.88, 0), (1.05, .08, .92), 'secondary')
+    for sz in (-.32, .32):
+        rod(p, (-.36, 2.92, sz), (.36, 3.18, sz), .026, 'metal', 4)
+        rod(p, (.36, 3.18, sz), (-.18, 3.42, sz), .024, 'metal', 4)
+    box(p, (-.18, 3.44, 0), (.18, .05, 1.38), 'accent')
     for z in (-1.27, 1.27):
         box(p, (0, 2.60, z), (8.0, .05, .04), 'eye')
     quad(p, (0, 2.639, 0), X, Z, 7.20, .30, 'eye')
-    # Window frames: a sill and a head rail on the closed side, sills between the doors.
-    box(p, (0, 1.09, -1.20), (8.0, .05, .16), 'metal')
-    box(p, (0, 2.29, -1.20), (8.0, .05, .16), 'metal')
-    for x0, x1 in ((-4.0, -2.40), (-1.20, 1.20), (2.40, 4.0)):
-        box(p, ((x0 + x1) / 2, 1.09, 1.20), (x1 - x0, .05, .16), 'metal')
-    # Seats face the aisle: a pan, a raked back, and a steel leg frame.
+    # Window sills & head rails on closed side.
+    box(p, (0, 1.09, -1.20), (8.0, .06, .18), 'metal')
+    box(p, (0, 2.29, -1.20), (8.0, .06, .18), 'metal')
+    # Contoured interior seats with cushions, armrests, and steel leg frames.
     for x, z, w in ((-2.80, -1, 1.50), (-.90, -1, 1.50), (.90, -1, 1.50), (2.80, -1, 1.50), (0, 1, 2.0)):
         box(p, (x, .43, z * .86), (w - .10, .30, .06), 'metal')
-        box(p, (x, .62, z * .90), (w, .08, .42), 'accent')
-        box(p, (x, .96, z * 1.07), (w, .48, .07), 'accent', up=V(0, 1, z * .22).normalized())
-    # Grab poles stand at the doors. Grab rails run under the ceiling.
+        box(p, (x, .62, z * .90), (w, .09, .44), 'accent', corner=.02)
+        box(p, (x, .96, z * 1.07), (w, .48, .08), 'accent', up=V(0, 1, z * .22).normalized(), corner=.02)
+        for sx in (-1, 1):
+            box(p, (x + sx * (w / 2 - .04), .76, z * .90), (.05, .20, .42), 'metal')
+    # Door stanchion poles, ceiling grab rails, and hanging hand-straps.
     for x in (-2.40, -1.20, 1.20, 2.40):
-        p.prism(V(x, .34, .70), V(x, 2.31, .70), .025, .025, 4, 'metal', up=Z, cap_start=False, cap_end=False)
+        p.prism(V(x, .34, .70), V(x, 2.31, .70), .028, .028, 6, 'metal', up=Z, cap_start=False, cap_end=False)
     for z in (-.55, .55):
         box(p, (0, 2.30, z), (7.40, .04, .04), 'metal')
+        for hx in (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0):
+            rod(p, (hx, 2.28, z), (hx, 2.06, z), .012, 'secondary', 3)
+            box(p, (hx, 2.02, z), (.09, .09, .025), 'accent')
