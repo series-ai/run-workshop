@@ -115,10 +115,8 @@ def _meadow(p, kind):
         for x, z, h in ((-.72, -.70, .26), (-.62, .72, .20), (.80, .80, .24), (.86, -.78, .18)):
             _tuft(p, x, z, h)
     elif kind == 'tufts':
-        # Long grass, a lighter sward and a few field flowers.
+        # Seamless grass sward with long blade tufts and field flowers (world shader supplies macro variation).
         _block(p, 0, 0, 0, SURF, 2, 2, 'hair', cap_start=False)
-        for x, z, w, d, ao in ((-.42, .30, .90, .70, .10), (.48, -.40, .70, .80, .06)):
-            p.plate(V(x, SURF, z), Y, Z, w, d, .012, 'hair', shrink=.70, ao=ao)
         for x, z, h in ((-.70, -.55, .32), (.70, .62, .30), (.05, .80, .24), (-.82, .35, .22), (.82, -.10, .28)):
             _tuft(p, x, z, h)
         for x, z, region in ((-.30, -.20, 'accent'), (.20, .35, 'metal'), (.60, .15, 'accent')):

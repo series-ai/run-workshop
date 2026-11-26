@@ -71,7 +71,7 @@
         { "position": [3.8, 1.35, 8.0], "color": "#ff9234", "intensity": 14, "distance": 12 },
         { "position": [3.1, 1.95, 7.2], "color": "#ffc66a", "intensity": 3.4, "distance": 7.5 },
         { "position": [3.1, 1.95, 8.8], "color": "#ffc66a", "intensity": 3.4, "distance": 7.5 },
-        { "position": [2.45, 2.35, -25.4], "color": "#ffbd5c", "intensity": 6.5, "distance": 9 }
+        { "position": [3.42, 2.48, -25.95], "color": "#ffbd5c", "intensity": 3.8, "distance": 7.0 }
       ],
       "particles": {
         "center": [0.0, 2.5, -22.5], "spread": [16.0, 4.0, 14.0], "count": 84,

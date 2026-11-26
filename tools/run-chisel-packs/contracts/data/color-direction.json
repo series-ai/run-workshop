@@ -1878,9 +1878,9 @@
             "skin": "#ece4cf"
           },
           "prop_medieval_env_village_oak": {
-            "skin": "#a6a754",
-            "hair": "#7c8542",
-            "primary": "#49542e",
+            "skin": "#b0b35a",
+            "hair": "#849044",
+            "primary": "#586736",
             "secondary": "#523e2e",
             "accent": "#a64638",
             "metal": "#dfd7c4",
@@ -1905,21 +1905,21 @@
             "skin": "#a8a556"
           },
           "prop_medieval_env_village_poplar": {
-            "skin": "#a6a754",
-            "hair": "#7c8542",
-            "primary": "#49542e",
+            "skin": "#b0b35a",
+            "hair": "#849044",
+            "primary": "#586736",
             "secondary": "#523e2e",
             "accent": "#a64638",
             "metal": "#dfd7c4",
             "eye": "#435e78"
           },
           "prop_medieval_env_village_bloom_bush": {
-            "skin": "#a6a754",
-            "hair": "#7c8542",
-            "primary": "#49542e",
+            "skin": "#b0b35a",
+            "hair": "#849044",
+            "primary": "#586736",
             "secondary": "#523e2e",
-            "accent": "#a64638",
-            "metal": "#dfd7c4",
+            "accent": "#c44b66",
+            "metal": "#ece4cc",
             "eye": "#435e78"
           },
           "prop_medieval_env_village_ivy_tall": {
@@ -2707,6 +2707,15 @@
             "hair": "#5d6d38",
             "metal": "#7f8992",
             "eye": "#3e5d7e"
+          },
+          "prop_medieval_env_craft_chimney_smoke": {
+            "skin": "#ece6da",
+            "primary": "#c4bfc0",
+            "secondary": "#9a969a",
+            "accent": "#e5dccb",
+            "hair": "#dfd9ce",
+            "metal": "#d6d2d0",
+            "eye": "#a8a8b2"
           }
         }
       },

@@ -7265,7 +7265,7 @@
       "relativePath": "props/prop_medieval_env_country_meadow_tufts.glb",
       "nodeName": "prop_medieval_env_country_meadow_tufts",
       "label": "Long Grass Meadow",
-      "triangles": 186,
+      "triangles": 166,
       "bounds": {
         "min": [
           -1,
@@ -10827,7 +10827,7 @@
       "relativePath": "props/prop_medieval_env_craft_knight_statue.glb",
       "nodeName": "prop_medieval_env_craft_knight_statue",
       "label": "Carved Limestone Guardian Knight Statue",
-      "triangles": 714,
+      "triangles": 750,
       "bounds": {
         "min": [
           -0.64053,
@@ -10843,6 +10843,32 @@
           1.28107,
           3.16,
           1.21952
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_craft_chimney_smoke",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_craft_chimney_smoke.glb",
+      "nodeName": "prop_medieval_env_craft_chimney_smoke",
+      "label": "Curling Cottage Chimney Smoke Plume",
+      "triangles": 100,
+      "bounds": {
+        "min": [
+          -0.71358,
+          0,
+          -0.46392
+        ],
+        "max": [
+          0.71358,
+          2.41954,
+          0.46392
+        ],
+        "size": [
+          1.42715,
+          2.41954,
+          0.92784
         ]
       }
     },
@@ -38095,7 +38121,7 @@
             "id": "prop_medieval_env_craft_castle_banner",
             "position": [
               -2.85,
-              0.72,
+              1.68,
               -13.92
             ],
             "rotationY": 0
@@ -38104,7 +38130,7 @@
             "id": "prop_medieval_env_craft_castle_banner",
             "position": [
               2.85,
-              0.72,
+              1.68,
               -13.92
             ],
             "rotationY": 0
@@ -38113,7 +38139,7 @@
             "id": "prop_medieval_env_craft_castle_banner",
             "position": [
               -7,
-              0.72,
+              1.45,
               -13.92
             ],
             "rotationY": 0
@@ -38122,7 +38148,7 @@
             "id": "prop_medieval_env_craft_castle_banner",
             "position": [
               7,
-              0.72,
+              1.45,
               -13.92
             ],
             "rotationY": 0
@@ -38131,7 +38157,7 @@
             "id": "prop_medieval_env_craft_castle_banner",
             "position": [
               -13.4,
-              2.6,
+              3.7,
               -15.62
             ],
             "rotationY": 0
@@ -38697,11 +38723,11 @@
           {
             "id": "prop_medieval_env_craft_flowerbed",
             "position": [
-              2.65,
+              3.55,
               0.14,
-              -27.8
+              -27.9
             ],
-            "rotationY": -0.25
+            "rotationY": -0.52
           },
           {
             "id": "prop_medieval_env_craft_flowerbed",
@@ -38711,6 +38737,24 @@
               -28
             ],
             "rotationY": 0.35
+          },
+          {
+            "id": "prop_medieval_env_craft_rock_cluster",
+            "position": [
+              -8.6,
+              0.14,
+              -22.2
+            ],
+            "rotationY": 2.3
+          },
+          {
+            "id": "prop_medieval_env_craft_chimney_smoke",
+            "position": [
+              10.2,
+              4.95,
+              -20.8
+            ],
+            "rotationY": 0.15
           },
           {
             "id": "prop_medieval_env_craft_castle_crag",

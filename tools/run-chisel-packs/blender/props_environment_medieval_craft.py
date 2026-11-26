@@ -1227,11 +1227,13 @@ def knight_statue(p):
     # Layered armored tassets & belted waist
     _block(p, 0, .01, 1.64, 1.82, .44, .24, 'primary', taper=(1.08, .92), ao=-.04)
     _block(p, 0, .01, 1.80, 1.88, .42, .25, 'secondary')
-    # Broad faceted Gothic breastplate + bold shoulder pauldrons
-    _block(p, 0, .00, 1.88, 2.34, .52, .28, 'skin', taper=(.84, 1.08), bevel=.02, ao=.05)
-    _block(p, 0, -.14, 1.94, 2.30, .24, .07, 'primary', taper=(.75, 1.05), ao=.08)
+    # Broad faceted Gothic breastplate + bold shoulder pauldrons with chiseled shadow relief
+    _block(p, 0, .00, 1.88, 2.34, .52, .28, 'skin', taper=(.84, 1.08), bevel=.02, ao=.03)
+    _block(p, 0, -.145, 1.94, 2.30, .22, .08, 'primary', taper=(.72, 1.04), ao=.08)
+    _block(p, 0, -.155, 2.08, 2.14, .44, .05, 'secondary', ao=-.10)
     for sx in (-1, 1):
-        _block(p, sx * .34, .00, 2.16, 2.38, .22, .26, 'primary', taper=(1.05, .82), bevel=.02, ao=.06)
+        _block(p, sx * .34, .00, 2.16, 2.38, .23, .27, 'primary', taper=(1.06, .80), bevel=.02, ao=.06)
+        _block(p, sx * .34, -.04, 2.12, 2.17, .20, .20, 'secondary', ao=-.12)
         # Armored upper arms & gauntleted forearms converging onto the halberd/greatsword hilt
         stick(p, (sx * .34, 2.20, .00), (sx * .26, 1.92, -.12), .075, .062, 5, 'skin', cap_end=True)
         stick(p, (sx * .26, 1.92, -.12), (sx * .06, 1.84, -.26), .062, .052, 5, 'primary', cap_end=True)
@@ -1312,6 +1314,24 @@ def spire_turret(p):
             tip_end=V(0, 14.35, 0), band_regions=['eye', 'metal'])
     p.prism((0, 14.25, 0), (0, 15.25, 0), .035, .018, 4, 'metal', up=Z)
     streaming_pennant(p, (0, 14.95, 0), length=2.1, height=.36, direction=(1.0, 0.0, -.15), region='eye', trim='skin')
+
+
+def chimney_smoke(p):
+    """Graceful curling plume of low-poly faceted hearth smoke rising from a cottage chimney (`Y=0..2.6`)."""
+    faceted_foliage_cluster(
+        p,
+        (
+            (0.00, .24, .00, .22, .88),
+            (-.14, .64, .04, .30, .86),
+            (-.34, 1.12, .08, .38, .82),
+            (-.62, 1.66, .12, .44, .76),
+            (-.96, 2.24, .16, .34, .70),
+        ),
+        region='skin',
+        under_region='primary',
+        seed=151,
+        jitter=.20,
+    )
 
 
 def wattle_fence(p):
@@ -1522,4 +1542,5 @@ ENVIRONMENT_PROPS = (
     *_family(gable_dress, [('craft_gable_dress', 'Half-Timber Gable Wall Dressing')]),
     *_family(flowerbed, [('craft_flowerbed', 'Stone Cottage Flowerbed Planter')]),
     *_family(knight_statue, [('craft_knight_statue', 'Carved Limestone Guardian Knight Statue')]),
+    *_family(chimney_smoke, [('craft_chimney_smoke', 'Curling Cottage Chimney Smoke Plume')]),
 )

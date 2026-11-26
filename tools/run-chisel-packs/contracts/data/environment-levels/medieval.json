@@ -18282,7 +18282,7 @@
         "id": "prop_medieval_env_craft_castle_banner",
         "position": [
           -2.85,
-          0.72,
+          1.68,
           -13.92
         ],
         "rotationY": 0.0
@@ -18291,7 +18291,7 @@
         "id": "prop_medieval_env_craft_castle_banner",
         "position": [
           2.85,
-          0.72,
+          1.68,
           -13.92
         ],
         "rotationY": 0.0
@@ -18300,7 +18300,7 @@
         "id": "prop_medieval_env_craft_castle_banner",
         "position": [
           -7.0,
-          0.72,
+          1.45,
           -13.92
         ],
         "rotationY": 0.0
@@ -18309,7 +18309,7 @@
         "id": "prop_medieval_env_craft_castle_banner",
         "position": [
           7.0,
-          0.72,
+          1.45,
           -13.92
         ],
         "rotationY": 0.0
@@ -18318,7 +18318,7 @@
         "id": "prop_medieval_env_craft_castle_banner",
         "position": [
           -13.4,
-          2.6,
+          3.7,
           -15.62
         ],
         "rotationY": 0.0
@@ -18884,11 +18884,11 @@
       {
         "id": "prop_medieval_env_craft_flowerbed",
         "position": [
-          2.65,
+          3.55,
           0.14,
-          -27.8
+          -27.9
         ],
-        "rotationY": -0.25
+        "rotationY": -0.52
       },
       {
         "id": "prop_medieval_env_craft_flowerbed",
@@ -18898,6 +18898,24 @@
           -28.0
         ],
         "rotationY": 0.35
+      },
+      {
+        "id": "prop_medieval_env_craft_rock_cluster",
+        "position": [
+          -8.6,
+          0.14,
+          -22.2
+        ],
+        "rotationY": 2.3
+      },
+      {
+        "id": "prop_medieval_env_craft_chimney_smoke",
+        "position": [
+          10.2,
+          4.95,
+          -20.8
+        ],
+        "rotationY": 0.15
       },
       {
         "id": "prop_medieval_env_craft_castle_crag",
