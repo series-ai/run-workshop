@@ -99,6 +99,10 @@ def arm_stack(part, body, spec, region, *, armhole=None, **options):
 def _default_leg_skin(index):
     if index <= 0.01:
         return pk.SKIN_HIP_SOCKET_L
+    if 1.85 <= index <= 2.25:
+        return pk.SKIN_KNEE_HI_L
+    if 2.85 <= index <= 3.30:
+        return pk.SKIN_KNEE_LO_L
     if 4.8 <= index < 5.5:
         return pk.SKIN_ANKLE_HI_L
     if 5.5 <= index < 6.5:
@@ -247,7 +251,7 @@ def torso_medieval_knight(part, body):
                              ('waist', 0.017), ('ribs', 0.022, {'front': 0.009}),
                              ('chest', 0.030, {'front': 0.017}), ('shoulder', 0.020, {'front': 0.006}),
                              ('neck_base', 0.014),
-                             ('neck_base', 0.021, {'y': neck + 0.044, 'front': 0.008, 'back': 0.006, 'skin': SKIN_NECK})],
+                             ('neck_base', 0.021, {'y': neck + 0.056, 'front': 0.008, 'back': 0.006, 'skin': SKIN_NECK})],
                 'metal', sleeves=True,
                 band_regions=['secondary', 'metal', 'metal', 'metal', 'metal', 'accent'],
                 band_ao=[-0.08, 0.02, 0.07, 0.05, 0.0, 0.08])
@@ -285,12 +289,12 @@ def torso_medieval_knight(part, body):
                     dz = (p.z - pk.SHOULDER.z) * z_flare * upper
                     out.append(V(p.x + top_flare * upper, p.y + top_lift * upper, p.z + dz))
                 return out
-            r0 = winged(0.80, 0.028, 0.024, 0.004, 0.14)
+            r0 = winged(0.72, 0.024, 0.018, 0.002, 0.12)
             r1 = winged(1.16, 0.042, 0.042, 0.018, 0.24)
             r2 = winged(1.58, 0.022, 0.018, 0.024, 0.14)
             part.loft([r0, r1, r2], 'metal', cap_start=False,
                       band_regions=['metal', 'accent'], band_ao=[0.10, 0.10])
-        pk.build_hand(part, body, 'metal', grow=0.003)
+        pk.build_hand(part, body, 'metal', grow=0.004)
 
 
 def torso_medieval_tunic(part, body):
@@ -350,14 +354,14 @@ def legs_medieval_greaves(part, body):
     with part.mirrored():
         # Armored steel thigh cuisses with gold edge + flared shin greave cuffs (8 crisp rings, 0 extra tris!).
         leg_stack(part, body, [(0, 0.009), (1, 0.011), (2, 0.010), (3.15, 0.026), (4.0, 0.021), (5, 0.018),
-                               (6, 0.016), (7, 0.011)], 'metal',
+                               (6, 0.015), (7, 0.012)], 'metal',
                   band_regions=['metal', 'metal', 'accent', 'metal', 'metal', 'metal', 'metal'],
-                  band_ao=[-0.04, 0.04, 0.08, 0.06, 0.0, -0.02, -0.08])
+                  band_ao=[-0.04, 0.04, 0.08, 0.06, 0.0, 0.0, -0.01])
         # Bold faceted winged knee poleyn (knee cop).
         center, normal, _ = pk.facet(pk.leg_ring(body, 2.55, 0.017), 1)
         with part.skinned(pk.SKIN_LEG_L), part.anchored(pk.facet(pk.leg_ring(body, 2.55), 1)[0]):
             part.plate(center, normal, Y, 0.108, 0.132, 0.042, 'metal', shrink=0.48, ao=0.09)
-        pk.build_foot(part, body, 'metal', grow=0.013, top=1.08)
+        pk.build_foot(part, body, 'metal', grow=0.013, top=1.08, ao=0.0)
 
 
 def legs_medieval_breeches(part, body):
@@ -366,9 +370,9 @@ def legs_medieval_breeches(part, body):
     with part.mirrored():
         # Iconic Synty Fantasy Kingdom folded-cuff leather boots below fitted breeches!
         leg_stack(part, body, [(0, CLOTH), (1, 0.010), (2, 0.010), (3.15, 0.012), (3.25, 0.029),
-                               (3.75, 0.025), (5, 0.018), (6, 0.015), (7, 0.011)], 'secondary',
-                  band_ao=[0.06, 0.04, 0.0, -0.20, 0.08, -0.14, -0.16, -0.18])
-        pk.build_foot(part, body, 'secondary', grow=0.014, sole=0.016, ao=-0.14)
+                               (3.75, 0.025), (5, 0.018), (6, 0.014), (7, 0.012)], 'secondary',
+                  band_ao=[0.06, 0.04, 0.0, -0.20, 0.08, -0.08, -0.10, -0.10])
+        pk.build_foot(part, body, 'secondary', grow=0.014, sole=0.016, top=1.06, ao=-0.10)
 
 
 def headwear_great_helm(part, shape=ENVELOPE):
@@ -1021,8 +1025,9 @@ def legs_sim_shorts(part, body):
     part.covers = ['pelvis', 'thigh', 'foot']
     pelvis_shell(part, body, 'secondary')
     with part.mirrored():
-        leg_stack(part, body, [(0, 0.010), (1, 0.017), (1.82, 0.022), (1.92, 0.023)], 'secondary',
-                  band_regions=['secondary', 'secondary', 'accent'])
+        leg_stack(part, body, [(0, 0.010), (1, 0.017), (1.82, 0.022), (1.92, 0.023), (1.92, 0.000), (2.0, 0.000)],
+                  'secondary', band_regions=['secondary', 'secondary', 'accent', 'secondary', 'skin'],
+                  band_ao=[0.0, 0.0, 0.04, -0.18, 0.0])
         leg_stack(part, body, [(5.15, 0.008), (6.0, 0.009), (7.0, 0.005)], 'metal', ao=0.08)
         sneaker(part, body)
 
@@ -1474,7 +1479,7 @@ def torso_medieval_smith_apron(part, body):
     hole = torso_stack(part, body, [
         ('belt', .020, {'y': 1.142}), ('waist', .016), ('ribs', .014), ('chest', .016), ('shoulder', .014), ('neck_base', .007),
     ], 'secondary', sleeves=True)
-    sleeve_rows = [(0, .012), (1, .016), (2, .018), (3, .014), (3.05, .024), (3.28, .024), (3.30, .004)]
+    sleeve_rows = [(0, .012), (1, .016), (2, .016), (2.75, .013), (2.82, .021), (3.02, .021), (3.06, .004)]
     with part.mirrored():
         arm_stack(part, body, sleeve_rows, 'secondary', armhole=hole)
     # Heavy Synty Fantasy Kingdom blacksmith leather apron bib + dual straps + twin steel chest rivets!

@@ -64,8 +64,8 @@ def build_body(part, body):
             skins = [
                 pk.SKIN_HIP_SOCKET_L,
                 pk.SKIN_LEG_L,
-                pk.SKIN_LEG_L,
-                pk.SKIN_LEG_L,
+                pk.SKIN_KNEE_HI_L,
+                pk.SKIN_KNEE_LO_L,
                 pk.SKIN_LEG_L,
                 pk.SKIN_ANKLE_HI_L,
                 pk.SKIN_ANKLE_L,
@@ -341,21 +341,21 @@ def legs_core_shorts(part, body):
                   band_ao=[-0.06, -0.02, 0.04],
                   cell_tags=cell_tags, start_cap_tag=start_cap_tag)
 
-    shorts_spec = [(0, 0.003), (1, 0.004), (1.60, 0.005), (1.74, 0.005), (1.74, 0.001), (1.58, 0.001)]
-    shorts_skins = [pk.SKIN_HIP_SOCKET_L] + [pk.SKIN_LEG_L] * (len(shorts_spec) - 1)
+    shorts_spec = [(0, 0.003), (1, 0.004), (1.60, 0.005), (1.74, 0.005), (1.74, 0.000), (2.0, 0.000)]
+    shorts_skins = [pk.SKIN_HIP_SOCKET_L, pk.SKIN_LEG_L, pk.SKIN_LEG_L, pk.SKIN_LEG_L, pk.SKIN_LEG_L, pk.SKIN_KNEE_HI_L]
     with part.mirrored():
         with part.skinned(pk.SKIN_LEG_L):
             l_rings = [pk.leg_ring(body, index, grow) for index, grow in shorts_spec]
             l_refs = [pk.leg_ring(body, index, 0.0) for index, _ in shorts_spec]
             part.loft(l_rings, 'secondary', refs=l_refs, ring_skins=shorts_skins,
-                      band_regions=['secondary', 'secondary', 'accent', 'secondary', 'secondary'],
-                      band_ao=[0.0, 0.0, 0.04, -0.18, -0.18])
-            sock_spec = [(5.15, 0.006), (6.0, 0.007), (7.0, 0.003)]
+                      band_regions=['secondary', 'secondary', 'accent', 'secondary', 'skin'],
+                      band_ao=[0.0, 0.0, 0.04, -0.18, 0.0])
+            sock_spec = [(5.08, 0.008), (6.0, 0.007), (7.0, 0.006)]
             sock_rings = [pk.leg_ring(body, index, grow) for index, grow in sock_spec]
             sock_refs = [pk.leg_ring(body, index, 0.0) for index, _ in sock_spec]
             sock_skins = [pk.SKIN_ANKLE_HI_L, pk.SKIN_ANKLE_L, pk.SKIN_ANKLE_IN_L]
             part.loft(sock_rings, 'metal', refs=sock_refs, ring_skins=sock_skins, ao=0.10)
-        pk.build_foot(part, body, 'primary', grow=0.009, sole=0.016, sole_region='metal', ao=0.02)
+        pk.build_foot(part, body, 'primary', grow=0.009, sole=0.016, sole_region='metal', top=0.88, ao=0.02)
 
 
 # --------------------------------------------------------------------------
