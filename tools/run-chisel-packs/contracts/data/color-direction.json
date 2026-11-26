@@ -10969,10 +10969,11 @@
             "primary": "#5c402c"
           },
           "prop_monsters_env_armoury_cannon": {
-            "accent": "#a8743a",
-            "metal": "#4c535b",
-            "primary": "#5c402c",
-            "secondary": "#2a2522"
+            "skin": "#555b56",
+            "primary": "#46423c",
+            "secondary": "#262828",
+            "accent": "#6c6a58",
+            "metal": "#4a5352"
           },
           "prop_monsters_env_treasure_chest_ornate": {
             "primary": "#5c402c",
@@ -11127,13 +11128,11 @@
             "eye": "#6ef0a0"
           },
           "prop_monsters_env_dress_hanging_chains": {
-            "skin": "#6f7869",
-            "hair": "#4d6a3a",
-            "primary": "#4f4a3e",
-            "secondary": "#2b2f2a",
-            "accent": "#d9cfb0",
-            "metal": "#7a4b30",
-            "eye": "#6ef0a0"
+            "skin": "#4a5454",
+            "primary": "#3f4949",
+            "secondary": "#262e2e",
+            "accent": "#687370",
+            "metal": "#4c5657"
           },
           "prop_monsters_env_dress_cobweb": {
             "skin": "#6f7869",
@@ -11154,13 +11153,11 @@
             "eye": "#6ef0a0"
           },
           "prop_monsters_env_dress_weapon_heap": {
-            "skin": "#6e6a60",
-            "hair": "#3f5f7a",
-            "primary": "#5e4030",
-            "secondary": "#2f2925",
-            "accent": "#d8c9a4",
-            "metal": "#7d8890",
-            "eye": "#ff8a3a"
+            "skin": "#5c6466",
+            "primary": "#49453e",
+            "secondary": "#272a2c",
+            "accent": "#8c8870",
+            "metal": "#606b6e"
           },
           "prop_monsters_env_dress_coin_spill": {
             "skin": "#6e6a60",
@@ -11406,12 +11403,12 @@
             "eye": "#ff5a2a"
           },
           "prop_monsters_env_carve_guardian": {
-            "skin": "#64706d",
-            "hair": "#45514e",
-            "primary": "#4b5754",
-            "secondary": "#262f2f",
-            "accent": "#8d9993",
-            "metal": "#55615f",
+            "skin": "#72726d",
+            "hair": "#4e504e",
+            "primary": "#565754",
+            "secondary": "#2d3030",
+            "accent": "#9a9a92",
+            "metal": "#606362",
             "eye": "#5cff92"
           },
           "prop_monsters_env_canyon_guardian": {
@@ -11476,6 +11473,20 @@
             "accent": "#d8c9a4",
             "metal": "#5a636c",
             "eye": "#6ef0a0"
+          },
+          "prop_monsters_env_story_fallen_warrior": {
+            "skin": "#646d6d",
+            "primary": "#485254",
+            "secondary": "#262d2f",
+            "accent": "#8f8b70",
+            "metal": "#5b6668"
+          },
+          "prop_monsters_env_story_barrel_broken": {
+            "skin": "#544e46",
+            "primary": "#4b453d",
+            "secondary": "#292623",
+            "accent": "#7a7568",
+            "metal": "#424a4c"
           }
         }
       },

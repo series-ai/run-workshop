@@ -523,28 +523,33 @@ def barrel_rack(p):
 
 
 def fallen_warrior(p):
-    # The remains of an armoured warrior lie along Z, the helm at -Z. About 2.6 m long and 0.9 m wide.
-    block(p, 0, .07, -.10, .60, .14, .54, 'metal', bevel=.03)
-    for k in range(4):
-        strut(p, (-.24, .04, -.30+k*.10), (.24, .10, -.28+k*.10), .016, 'accent')
-    block(p, 0, .07, .32, .44, .12, .26, 'metal', taper=.85)
-    drum(p, -.04, 0, -.70, [(.16, 0), (.18, .10), (.15, .22), (.06, .27)], 'metal', 7)
-    block(p, -.04, .12, -.53, .14, .05, .03, 'secondary', ao=-.30)
-    stake(p, -.12, .20, -.70, .03, .18, 'accent', dx=-.10, dz=-.02)
-    stake(p, .04, .20, -.70, .03, .18, 'accent', dx=.10, dz=-.02)
+    # Sculpted fallen Dwarven knight lying on the stone bridge (~420 tris, 2.4 m x 0.9 m):
+    # keeled faceted cuirass, flared pauldrons, armored greaves & sabatons, angled visored helm,
+    # hammered round shield with boss, and fallen broadsword.
+    block(p, 0, .10, -.08, .58, .20, .58, 'metal', corner=.05, bevel=.025, taper=(.88, .92))
+    block(p, 0, .20, -.08, .44, .05, .44, 'skin', corner=.04, cap_start=False)
+    block(p, 0, .10, .34, .48, .16, .28, 'primary', corner=.04, taper=.86)
+    block(p, 0, .17, .24, .50, .06, .10, 'accent', cap_start=False)
+    # Tilted angular great-helm with brow bar & recessed dark visor slit.
+    block(p, -.04, .14, -.64, .30, .28, .32, 'metal', corner=.06, bevel=.02)
+    block(p, -.04, .22, -.50, .24, .06, .05, 'accent', cap_start=False)
+    block(p, -.04, .16, -.49, .20, .05, .03, 'secondary', ao=-.40, cap_start=False)
+    # Flared shoulder pauldrons, armored arms, thigh cuisses, knee poleyns & heavy sabatons.
     for s in (-1, 1):
-        strut(p, (s*.34, .05, -.18), (s*.44, .04, .30), .03, 'accent')
-        block(p, s*.36, .05, -.22, .14, .10, .14, 'metal')
-        strut(p, (s*.12, .05, .44), (s*.16, .05, 1.05), .035, 'accent')
-        block(p, s*.17, .07, 1.10, .14, .14, .24, 'metal')
-    # A split shield above the helm, a broken sword at the side and the torn cloak under the body.
-    # Nothing reaches more than 0.45 m from the body line, so the remains fit beside a walking line.
-    with p.placed(Matrix.Translation(V(0, .05, -1.20)) @ Matrix.Rotation(.20, 4, 'X')):
-        drum(p, 0, 0, 0, [(.34, 0), (.36, .04), (.10, .07)], 'primary', 8)
-    block(p, 0, .10, -1.20, .62, .04, .06, 'metal')
-    block(p, -.40, .015, .40, .06, .03, .70, 'metal', taper=(.4, 1.0))
-    block(p, -.40, .03, .02, .06, .05, .24, 'metal')
-    block(p, 0, .01, .70, .70, .02, .70, 'primary', right=V(1, 0, -.15).normalized(), up=Y)
+        block(p, s * .36, .14, -.24, .22, .18, .24, 'skin', corner=.04, cap_start=False)
+        p.tube([V(s * .38, .08, -.16), V(s * .44, .07, .34)], [.075, .065], 6, 'metal', up=Y, cap_end=True)
+        block(p, s * .44, .06, .40, .12, .10, .14, 'accent', corner=.02, cap_start=False)
+        p.tube([V(s * .16, .09, .46), V(s * .19, .08, 1.02)], [.095, .078], 6, 'skin', up=Y)
+        block(p, s * .18, .12, .74, .14, .10, .14, 'metal', corner=.02, cap_start=False)
+        block(p, s * .20, .08, 1.10, .16, .16, .26, 'metal', corner=.03, cap_start=False)
+    # Tilted round iron-rimmed Dwarven shield with raised boss + fallen broadsword.
+    with p.placed(Matrix.Translation(V(-.06, .07, -1.16)) @ Matrix.Rotation(.18, 4, 'X') @ Matrix.Rotation(.25, 4, 'Z')):
+        drum(p, 0, 0, 0, [(.38, 0), (.40, .04), (.34, .06), (.12, .09)], 'primary', 8)
+        drum(p, 0, .06, 0, [(.13, 0), (.07, .05)], 'accent', 6)
+        block(p, 0, .05, 0, .74, .03, .06, 'metal', cap_start=False)
+    block(p, -.42, .02, .42, .07, .03, .76, 'metal', taper=(.35, 1.0))
+    block(p, -.42, .035, .04, .26, .05, .06, 'accent', cap_start=False)
+    block(p, 0, .012, .68, .72, .02, .74, 'secondary', right=V(1, 0, -.15).normalized(), up=Y)
 
 
 # ---- Grotto set --------------------------------------------------------------------------

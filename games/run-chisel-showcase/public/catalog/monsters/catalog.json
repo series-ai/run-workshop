@@ -8482,20 +8482,20 @@
       "relativePath": "props/prop_monsters_env_vault_guardian.glb",
       "nodeName": "prop_monsters_env_vault_guardian",
       "label": "Horned Warden Statue",
-      "triangles": 2233,
+      "triangles": 2103,
       "bounds": {
         "min": [
-          -1.18,
+          -1.41607,
           0,
           -1.007
         ],
         "max": [
-          1.18,
+          1.41607,
           4.4,
           1.007
         ],
         "size": [
-          2.36,
+          2.83214,
           4.4,
           2.014
         ]
@@ -9314,20 +9314,20 @@
       "relativePath": "props/prop_monsters_env_hall_colossus.glb",
       "nodeName": "prop_monsters_env_hall_colossus",
       "label": "Ash King Colossus",
-      "triangles": 2837,
+      "triangles": 2603,
       "bounds": {
         "min": [
-          -2.537,
+          -3.04455,
           0,
           -1.935
         ],
         "max": [
-          2.537,
+          3.04455,
           9.379,
           1.935
         ],
         "size": [
-          5.074,
+          6.08909,
           9.379,
           3.87
         ]
@@ -10172,22 +10172,22 @@
       "relativePath": "props/prop_monsters_env_story_fallen_warrior.glb",
       "nodeName": "prop_monsters_env_story_fallen_warrior",
       "label": "Fallen Warrior Remains",
-      "triangles": 364,
+      "triangles": 556,
       "bounds": {
         "min": [
-          -0.46086,
+          -0.52727,
           0,
-          -1.36901
+          -1.37671
         ],
         "max": [
-          0.46086,
-          0.39241,
-          1.36901
+          0.52727,
+          0.32149,
+          1.37671
         ],
         "size": [
-          0.92171,
-          0.39241,
-          2.73802
+          1.05454,
+          0.32149,
+          2.75342
         ]
       }
     },
@@ -12174,20 +12174,20 @@
       "relativePath": "props/prop_monsters_env_carve_guardian.glb",
       "nodeName": "prop_monsters_env_carve_guardian",
       "label": "Stone Hall Guardian",
-      "triangles": 2233,
+      "triangles": 2103,
       "bounds": {
         "min": [
-          -1.14342,
+          -1.37217,
           0,
           -0.8109
         ],
         "max": [
-          1.14342,
+          1.37217,
           4.1684,
           0.8109
         ],
         "size": [
-          2.28684,
+          2.74434,
           4.1684,
           1.6218
         ]
@@ -12200,20 +12200,20 @@
       "relativePath": "props/prop_monsters_env_canyon_guardian.glb",
       "nodeName": "prop_monsters_env_canyon_guardian",
       "label": "Canyon Guardian Colossus",
-      "triangles": 2813,
+      "triangles": 2579,
       "bounds": {
         "min": [
-          -2.15232,
+          -2.58291,
           0,
           -1.59133
         ],
         "max": [
-          2.15232,
+          2.58291,
           8.03135,
           1.59133
         ],
         "size": [
-          4.30464,
+          5.16582,
           8.03135,
           3.18266
         ]
@@ -39767,6 +39767,87 @@
               -10.2
             ],
             "rotationY": -1.5707963267948966
+          },
+          {
+            "id": "prop_monsters_env_dress_hanging_chains",
+            "position": [
+              -5.8,
+              5.2,
+              -10.5
+            ],
+            "rotationY": 0.25
+          },
+          {
+            "id": "prop_monsters_env_dress_hanging_chains",
+            "position": [
+              5.8,
+              5.2,
+              -10.5
+            ],
+            "rotationY": -0.25
+          },
+          {
+            "id": "prop_monsters_env_dress_hanging_chains",
+            "position": [
+              -5.8,
+              5.2,
+              -6.5
+            ],
+            "rotationY": 0.25
+          },
+          {
+            "id": "prop_monsters_env_dress_hanging_chains",
+            "position": [
+              5.8,
+              5.2,
+              -6.5
+            ],
+            "rotationY": -0.25
+          },
+          {
+            "id": "prop_monsters_env_dress_hanging_chains",
+            "position": [
+              -5.8,
+              5.2,
+              -2.5
+            ],
+            "rotationY": 0.25
+          },
+          {
+            "id": "prop_monsters_env_dress_hanging_chains",
+            "position": [
+              5.8,
+              5.2,
+              -2.5
+            ],
+            "rotationY": -0.25
+          },
+          {
+            "id": "prop_monsters_env_story_fallen_warrior",
+            "position": [
+              -0.68,
+              0.16,
+              -1.45
+            ],
+            "rotationY": -0.45
+          },
+          {
+            "id": "prop_monsters_env_story_fallen_warrior",
+            "position": [
+              0.82,
+              0.16,
+              -1.85
+            ],
+            "rotationY": 1.65
+          },
+          {
+            "id": "prop_monsters_env_dress_fallen_boulder",
+            "position": [
+              1.75,
+              0.16,
+              -5.65
+            ],
+            "rotationY": 0.8
           }
         ],
         "route": [

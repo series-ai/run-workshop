@@ -14187,6 +14187,87 @@
           -10.2
         ],
         "rotationY": -1.5707963267948966
+      },
+      {
+        "id": "prop_monsters_env_dress_hanging_chains",
+        "position": [
+          -5.8,
+          5.2,
+          -10.5
+        ],
+        "rotationY": 0.25
+      },
+      {
+        "id": "prop_monsters_env_dress_hanging_chains",
+        "position": [
+          5.8,
+          5.2,
+          -10.5
+        ],
+        "rotationY": -0.25
+      },
+      {
+        "id": "prop_monsters_env_dress_hanging_chains",
+        "position": [
+          -5.8,
+          5.2,
+          -6.5
+        ],
+        "rotationY": 0.25
+      },
+      {
+        "id": "prop_monsters_env_dress_hanging_chains",
+        "position": [
+          5.8,
+          5.2,
+          -6.5
+        ],
+        "rotationY": -0.25
+      },
+      {
+        "id": "prop_monsters_env_dress_hanging_chains",
+        "position": [
+          -5.8,
+          5.2,
+          -2.5
+        ],
+        "rotationY": 0.25
+      },
+      {
+        "id": "prop_monsters_env_dress_hanging_chains",
+        "position": [
+          5.8,
+          5.2,
+          -2.5
+        ],
+        "rotationY": -0.25
+      },
+      {
+        "id": "prop_monsters_env_story_fallen_warrior",
+        "position": [
+          -0.68,
+          0.16,
+          -1.45
+        ],
+        "rotationY": -0.45
+      },
+      {
+        "id": "prop_monsters_env_story_fallen_warrior",
+        "position": [
+          0.82,
+          0.16,
+          -1.85
+        ],
+        "rotationY": 1.65
+      },
+      {
+        "id": "prop_monsters_env_dress_fallen_boulder",
+        "position": [
+          1.75,
+          0.16,
+          -5.65
+        ],
+        "rotationY": 0.8
       }
     ],
     "route": [

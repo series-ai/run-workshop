@@ -331,6 +331,72 @@ def scale_mail_patch(p, origin, right, down, normal, cols, rows, sw, sh, depth=.
             p.plate(c, sn, -d, sw * .86, sh * .92, depth, region if (row + col) % 2 == 0 else alt, shrink=.76)
 
 
+def _dwarven_pauldron(p, s, hero=False):
+    """Sculpted sloped faceted Dwarven shoulder mantle (lofted bevel arch, NOT stacked boxes)
+    with a 3D Greek-key fretwork relief band along the angled outer brow and flared lame skirt."""
+    cx, cz = s * .84, .02
+    # 4-ring beveled polygonal shell arching smoothly from wide flared skirt up to a ridged crest.
+    rings = []
+    for y, rx, rz, ox in (
+        (2.04, .34, .40, s * .14),
+        (2.26, .36, .42, s * .10),
+        (2.50, .30, .36, s * .02),
+        (2.68, .19, .24, -s * .06),
+    ):
+        # 6-point chamfered angular shoulder cross-section (flat armored planes catching bevel light).
+        ring = [
+            V(cx + ox + s * rx, y, cz - rz * .62),
+            V(cx + ox + s * rx * 1.06, y, cz),
+            V(cx + ox + s * rx, y, cz + rz * .62),
+            V(cx + ox - s * rx * .45, y, cz + rz * .88),
+            V(cx + ox - s * rx * .85, y, cz),
+            V(cx + ox - s * rx * .45, y, cz - rz * .88),
+        ]
+        rings.append(ring[::-1] if s < 0 else ring)
+    p.loft(rings, 'skin', cap_start=False, cap_end=True,
+           band_regions=['metal', 'skin', 'metal'], band_ao=[-.08, .02, .08])
+    # Raised outer chamfered crest rib arching over the pauldron top.
+    block(p, cx - s * .02, 2.72, cz, .30, .09, .42, 'accent', corner=.04, taper=(.72, .78), cap_start=False)
+    # 3D carved Dwarven Greek-key fretwork band seated proud on the sloped outer armor face!
+    fretwork_band(
+        p, V(cx + s * .51, 2.28, cz), V(s, .34, 0), Y,
+        .48, .20, .036, cells=3 if hero else 2, region='accent', inner='secondary',
+    )
+    # Lower overlapping flared armor shoulder lame + front collar guard plate.
+    p.plate(V(cx + s * .04, 2.38, .38), V(s * .20, .18, 1), Y, .38, .28, .04, 'accent', shrink=.76)
+
+
+def _dwarven_helm(p, hero=False):
+    """Sculpted faceted Dwarven Great-Helm: lofted chamfered brow, angular jaw cheek-plates,
+    recessed dark horizontal visor slit, riveted nasal guard, and ridged armored crown."""
+    rings = []
+    for y, hx, hz in (
+        (2.66, .31, .34),
+        (2.86, .35, .37),
+        (3.12, .34, .37),
+        (3.30, .27, .31),
+        (3.42, .16, .20),
+    ):
+        # 8-point chiseled octagonal helm section (broad brow, chamfered temples, faceted cheeks).
+        rings.append([
+            V(hx * .52, y, hz), V(hx, y, hz * .46), V(hx, y, -hz * .48), V(hx * .52, y, -hz),
+            V(-hx * .52, y, -hz), V(-hx, y, -hz * .48), V(-hx, y, hz * .46), V(-hx * .52, y, hz),
+        ])
+    p.loft(rings, 'skin', cap_start=False, cap_end=True,
+           band_regions=['metal', 'skin', 'skin', 'metal'], band_ao=[-.08, .02, .05, .08])
+    # Heavy overhanging angular stepped brow visor + cheek armor slabs.
+    block(p, 0, 3.07, .36, .62, .10, .13, 'metal', corner=.03, cap_start=False)
+    block(p, 0, 3.17, .33, .54, .065, .09, 'accent', corner=.02, cap_start=False)
+    for s in (-1, 1):
+        p.plate(V(s * .28, 2.84, .29), V(s * .55, -.08, .82), Y, .24, .30, .048, 'metal', shrink=.80)
+        p.plate(V(s * .35, 3.00, .0), V(s, .08, 0), Y, .38, .38, .042, 'metal', shrink=.78)
+    # Deeply recessed dark T-visor slit + vertical riveted nasal guard bar.
+    fz = .382
+    quad(p, [(-.21, 2.94, fz), (.21, 2.94, fz), (.21, 3.02, fz), (-.21, 3.02, fz)], 'secondary', -.58)
+    quad(p, [(-.05, 2.75, fz), (.05, 2.75, fz), (.05, 2.95, fz), (-.05, 2.95, fz)], 'secondary', -.58)
+    block(p, 0, 2.91, fz + .022, .06, .26, .048, 'accent', cap_start=False)
+
+
 def warden(p, weapon='sword', crown=False, robe=False, detail='module'):
     """Heroic heavy Dwarven Guardian statue facing +Z with feet on Y = 0 (helm top ~3.45 m at scale 1).
     Chiseled angular beveled pauldrons with 3D Greek-key fretwork, overlapping scale-mail sleeves
@@ -398,19 +464,9 @@ def warden(p, weapon='sword', crown=False, robe=False, detail='module'):
     p.plate(V(0, 2.20, .46), V(0, .10, 1), Y, .42, .44, .052, 'accent', shrink=.70)
     p.plate(V(0, 2.20, .512), V(0, .10, 1), V(1, 1, 0), .20, .20, .026, 'primary', shrink=.62)
 
-    # ---- Signature Angular Beveled Dwarven Pauldrons with 3D Greek-Key Fretwork + Scale Sleeves ----
+    # ---- Signature Sculpted Faceted Dwarven Pauldrons with 3D Greek-Key Fretwork + Scale Sleeves ----
     for s in (-1, 1):
-        # Massive angular chiseled upper pauldron hood (faceted blocky planes, NOT round domes!).
-        block(p, s * .84, 2.46, .02, .52, .38, .66, 'skin', corner=.08, bevel=.04 if hero else 0.0, taper=(.82, .86))
-        block(p, s * .80, 2.66, .02, .42, .14, .54, 'metal', corner=.05, taper=(.72, .78), cap_start=False)
-        # Mid & lower stepped beveled shoulder lames overhanging the arm.
-        block(p, s * .92, 2.22, .03, .48, .22, .62, 'metal', corner=.06, taper=(.94, .92), cap_start=False)
-        block(p, s * .96, 2.04, .04, .44, .16, .56, 'skin', corner=.05, cap_start=False)
-        # 3D carved Dwarven Greek-key fretwork band across the outer pauldron face (iconic Synty detail!).
-        fretwork_band(p, V(s * 1.10, 2.45, .02), V(s, .18, 0), Y, .52, .20, .032, cells=3 if hero else 2,
-                      region='accent', inner='secondary')
-        # Front pauldron brow plate + raised boss ridge.
-        p.plate(V(s * .84, 2.46, .35), V(s * .18, .12, 1), Y, .42, .28, .045, 'accent', shrink=.78)
+        _dwarven_pauldron(p, s, hero=hero)
         # Heavy upper arm + overlapping scale-mail sleeve plates + angled elbow couter + heavy vambrace.
         p.tube([V(s * .84, 2.24, .04), V(s * .82, 1.88, .22)], [.20, .19], 6, 'skin', up=Z)
         if hero:
@@ -418,7 +474,7 @@ def warden(p, weapon='sword', crown=False, robe=False, detail='module'):
                              cols=2, rows=3, sw=.15, sh=.13, depth=.022, region='metal', alt='primary')
         else:
             scale_mail_patch(p, V(s * 1.00, 2.02, .12), V(0, 0, -s), V(-.04, -1, .35), V(s, -.06, .18),
-                             cols=1, rows=2, sw=.24, sh=.14, depth=.022, region='metal', alt='primary')
+                             cols=2, rows=2, sw=.16, sh=.14, depth=.022, region='metal', alt='primary')
         p.plate(V(s * .96, 1.88, .20), V(s, -.1, -.2), Y, .26, .26, .05, 'metal', shrink=.68)
         p.tube([V(s * .80, 1.90, .24), V(s * .28, 1.78, .58)], [.18, .22], 6, 'metal', up=Z, cap_start=True)
         p.tube([V(s * .48, 1.84, .46), V(s * .36, 1.80, .52)], [.24, .23], 6, 'accent', up=Z)
@@ -430,23 +486,10 @@ def warden(p, weapon='sword', crown=False, robe=False, detail='module'):
         block(p, 0, y, .78, .50, .052, .048, 'accent' if k == 1 else 'metal', cap_start=False)
     quad(p, [(-.27, 1.73, .81), (.27, 1.73, .81), (.27, 1.752, .81), (-.27, 1.752, .81)], 'secondary', -.38)
 
-    # ---- Chiseled Angular Dwarven Great-Helm, Visor Slit, Winged Horns/Crown & Braided Beard ----
+    # ---- Sculpted Faceted Dwarven Great-Helm, Visor Slit, Winged Horns/Crown & Braided Beard ----
     p.lathe([(.40, 2.54), (.32, 2.74)], 8, 'metal', phase=math.pi / 8)
     p.lathe([(.42, 2.57), (.42, 2.63)], 8, 'accent', phase=math.pi / 8)
-    # Angular faceted Dwarven great-helm (distinct chamfered brow, flat crown, stepped ridge!).
-    block(p, 0, 2.98, .02, .68, .64, .70, 'skin', corner=.11, bevel=.04, taper=(.86, .88))
-    block(p, 0, 3.32, .0, .52, .16, .58, 'metal', corner=.07, bevel=.03, taper=(.68, .72))
-    # Heavy overhanging angular brow guard & cheek armor slabs.
-    block(p, 0, 3.06, .35, .64, .11, .14, 'metal', corner=.03, bevel=.02, cap_start=False)
-    block(p, 0, 3.16, .32, .58, .07, .10, 'accent', corner=.02, cap_start=False)
-    for s in (-1, 1):
-        p.plate(V(s * .28, 2.84, .28), V(s * .55, -.08, .82), Y, .24, .32, .05, 'metal', shrink=.82)
-        block(p, s * .34, 2.98, .02, .08, .44, .46, 'metal', corner=.02, cap_start=False)
-    # Deeply recessed T-visor dark slit + vertical riveted nasal guard.
-    fz = .372
-    quad(p, [(-.20, 2.93, fz), (.20, 2.93, fz), (.20, 3.01, fz), (-.20, 3.01, fz)], 'secondary', -.55)
-    quad(p, [(-.05, 2.74, fz), (.05, 2.74, fz), (.05, 2.94, fz), (-.05, 2.94, fz)], 'secondary', -.55)
-    block(p, 0, 2.90, fz + .022, .06, .26, .048, 'accent', cap_start=False)
+    _dwarven_helm(p, hero=hero)
 
     if crown:
         # Colossal Dwarf King: sweeping winged battle-helm + 5 crown spires + grand triple-braid beard.

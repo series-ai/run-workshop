@@ -72,6 +72,71 @@ const FRAGMENT = /* glsl */ `
   }
 `
 
+const MIST_VERT = /* glsl */ `
+  attribute float aScale;
+  uniform float uTime;
+  varying float vAlpha;
+  void main() {
+    vec3 pos = position;
+    pos.x += sin(uTime * 0.35 + position.y * 0.8) * 0.14;
+    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+    gl_PointSize = clamp((aScale * 72.0) / max(3.0, -mvPosition.z) * 5.2, 24.0, 220.0);
+    vAlpha = 1.0 - smoothstep(1.8, 7.6, position.y);
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`
+
+const MIST_FRAG = /* glsl */ `
+  uniform vec3 uColor;
+  varying float vAlpha;
+  void main() {
+    vec2 p = gl_PointCoord * 2.0 - 1.0;
+    float r2 = dot(p, p);
+    if (r2 > 1.0) discard;
+    float g = pow(1.0 - r2, 2.4);
+    gl_FragColor = vec4(uColor, g * (0.045 + 0.045 * vAlpha));
+  }
+`
+
+/** GTAO-safe Points-based volumetric emerald haze column rising from the central soul altar. */
+function EmeraldHallMist() {
+  const matRef = useRef<ShaderMaterial | null>(null)
+  const res = useMemo(() => {
+    const pts: number[] = []
+    const scales: number[] = []
+    for (let i = 0; i < 16; i++) {
+      const t = i / 15
+      const angle = i * 2.39996
+      const spread = 0.25 + t * 1.45
+      pts.push(Math.cos(angle) * spread, 2.2 + t * 5.0, -9.85 + Math.sin(angle) * spread * 0.45)
+      scales.push(0.9 + t * 0.9)
+    }
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(pts), 3))
+    geometry.setAttribute('aScale', new BufferAttribute(new Float32Array(scales), 1))
+    const material = new ShaderMaterial({
+      vertexShader: MIST_VERT,
+      fragmentShader: MIST_FRAG,
+      uniforms: { uTime: { value: 0 }, uColor: { value: new Color('#58ff96') } },
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    })
+    return { geometry, material }
+  }, [])
+  useEffect(() => {
+    matRef.current = res.material
+    return () => {
+      res.geometry.dispose()
+      res.material.dispose()
+    }
+  }, [res])
+  useFrame((_, delta) => {
+    if (matRef.current) matRef.current.uniforms.uTime!.value += Math.min(delta, 0.05)
+  })
+  return <points geometry={res.geometry} material={res.material} renderOrder={2.4} frustumCulled={false} />
+}
+
 /** One lightweight instanced Points draw call for atmospheric embers, steam, smoke wisps & dust motes. */
 export function StageParticles({ context, layoutId }: { context: ContextPackKey; layoutId?: string }) {
   const spec = layoutId ? ROUTE_PARTICLES[`${context}/${layoutId}`] : undefined
@@ -129,5 +194,10 @@ export function StageParticles({ context, layoutId }: { context: ContextPackKey;
   })
 
   if (!resources) return null
-  return <points geometry={resources.geometry} material={resources.material} renderOrder={2.5} frustumCulled={false} />
+  return (
+    <>
+      <points geometry={resources.geometry} material={resources.material} renderOrder={2.5} frustumCulled={false} />
+      {context === 'monsters' && layoutId === 'ash-king-colonnade' && <EmeraldHallMist />}
+    </>
+  )
 }
