@@ -19,10 +19,15 @@ function collectMaterialTextures(material: THREE.Material, out: Set<THREE.Textur
   }
 }
 
+const WARMUP_CLIP_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6);
+const scratchViewport = new THREE.Vector4();
+const scratchScissor = new THREE.Vector4();
+
 /**
  * Compiles every material in the scene once, hidden ones and zero-count InstancedMeshes included,
- * and pre-uploads all 2D/3D textures so frustum-culled bodies behind the spawn camera do not hitch
- * the GPU on the player's first turn.
+ * pre-uploads all 2D/3D textures and BufferGeometry VBOs, and warms both shadow-depth and
+ * portal-clipped (`NUM_CLIPPING_PLANES = 1`) shader variants so frustum-culled bodies, first
+ * camera turns, portal views, and first crate smashes do not hitch the GPU.
  *
  * Pass the HDR render target used by InkComposer (and enable local clipping) so Three.js compiles
  * the exact `srgb-linear` shader variants used at runtime instead of duplicate default-FB variants.
@@ -35,7 +40,9 @@ export function warmSceneShaders(
 ): void {
   const hidden: THREE.Object3D[] = [];
   const zeroInstanced: THREE.InstancedMesh[] = [];
+  const culled: THREE.Object3D[] = [];
   const textures = new Set<THREE.Texture>();
+  const uploadBuffers = target !== null;
   scene.traverse((object) => {
     if (!object.visible) {
       hidden.push(object);
@@ -46,6 +53,10 @@ export function warmSceneShaders(
       zeroInstanced.push(instanced);
       instanced.count = 1;
     }
+    if (uploadBuffers && object.frustumCulled) {
+      culled.push(object);
+      object.frustumCulled = false;
+    }
     const mat = (object as THREE.Mesh).material;
     if (Array.isArray(mat)) {
       for (const entry of mat) if (entry) collectMaterialTextures(entry, textures);
@@ -55,16 +66,51 @@ export function warmSceneShaders(
   });
   const previousTarget = gl.getRenderTarget();
   const previousLocalClipping = gl.localClippingEnabled;
+  const previousClippingPlanes = gl.clippingPlanes;
+  const previousAutoClear = gl.autoClear;
+  const previousShadowAutoUpdate = gl.shadowMap.autoUpdate;
+  const previousShadowNeedsUpdate = gl.shadowMap.needsUpdate;
+  gl.getViewport(scratchViewport);
+  gl.getScissor(scratchScissor);
+  const previousScissorTest = gl.getScissorTest();
   try {
     gl.setRenderTarget(target);
     gl.localClippingEnabled = true;
-    gl.compile(scene, camera);
+    gl.clippingPlanes = [];
+    if (uploadBuffers) {
+      // 1x1 offscreen draws compile shadow-map depth shaders, portal-clipped
+      // (NUM_CLIPPING_PLANES = 1) forward + shadow variants, and upload every
+      // geometry VBO/IBO (including objects behind the spawn camera) with
+      // negligible fragment work. gl.compile() skips clipping.init() and shadow
+      // depth passes, so gl.render() is required for both.
+      gl.setViewport(0, 0, 1, 1);
+      gl.setScissor(0, 0, 1, 1);
+      gl.setScissorTest(true);
+      gl.autoClear = false;
+      gl.shadowMap.autoUpdate = true;
+      gl.shadowMap.needsUpdate = true;
+      gl.render(scene, camera);
+
+      gl.clippingPlanes = [WARMUP_CLIP_PLANE];
+      gl.shadowMap.needsUpdate = true;
+      gl.render(scene, camera);
+    } else {
+      gl.compile(scene, camera);
+    }
     for (const tex of textures) {
       gl.initTexture(tex);
     }
   } finally {
     gl.setRenderTarget(previousTarget);
+    gl.setViewport(scratchViewport);
+    gl.setScissor(scratchScissor);
+    gl.setScissorTest(previousScissorTest);
+    gl.autoClear = previousAutoClear;
+    gl.shadowMap.autoUpdate = previousShadowAutoUpdate;
+    gl.shadowMap.needsUpdate = previousShadowNeedsUpdate || uploadBuffers;
+    gl.clippingPlanes = previousClippingPlanes;
     gl.localClippingEnabled = previousLocalClipping;
+    for (const object of culled) object.frustumCulled = true;
     for (const instanced of zeroInstanced) instanced.count = 0;
     for (const object of hidden) object.visible = false;
   }

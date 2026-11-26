@@ -330,11 +330,13 @@ function withBuggyWheelGuards(shape: VoxelCompoundShape): PhysicsShape3D {
 
 export function makePhysicsBody(body: YardBody, pose: BodyPose): YardPhysicsBodyInput3D {
   const mass = bodyMass(body);
-  const fullCrate = body.renderModel === 'shipping-crate' && voxelStats(body.voxels).occupiedCount === body.voxels.length;
+  const occupiedCount = voxelStats(body.voxels).occupiedCount;
+  const fullCrate = body.renderModel === 'shipping-crate' && occupiedCount === body.voxels.length;
+  const solidBox = occupiedCount === body.voxels.length && body.collider !== 'cylinder' && body.id !== 'vehicle-chassis';
   const [sx, sy, sz] = [body.dims.x * VOXEL_SIZE, body.dims.y * VOXEL_SIZE, body.dims.z * VOXEL_SIZE];
-  // An intact solid crate has the same surface as a primitive box. Cuts use voxel colliders.
-  const inset = body.storageBay === 'storage' ? STORAGE_COLLIDER_SIDE_INSET : 0;
-  const cooked = fullCrate ? { status: 0, body: {
+  // Any intact solid rectangular block has the same surface and inertia as a primitive box. Cuts use voxel colliders.
+  const inset = fullCrate && body.storageBay === 'storage' ? STORAGE_COLLIDER_SIDE_INSET : 0;
+  const cooked = solidBox ? { status: 0, body: {
     shape: { type: 'box' as const, halfX: meters(sx / 2 - inset), halfY: meters(sy / 2), halfZ: meters(sz / 2 - inset) },
     mass: kilograms(mass), inertia: { xx: kilogramMetersSquared(mass * (sy * sy + sz * sz) / 12), yy: kilogramMetersSquared(mass * (sx * sx + sz * sz) / 12), zz: kilogramMetersSquared(mass * (sx * sx + sy * sy) / 12) },
     centerOfMass: vec3(meters, 0, 0, 0),

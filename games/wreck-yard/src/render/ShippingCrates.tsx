@@ -783,7 +783,9 @@ function CratePieces({ bodies, renderRef, material }: {
     const heat = createCrateHeatUniforms();
     const geometry = crateArtGeometry({ x: 1, y: 1, z: 1 }, new Uint8Array([2]), [0, 0, 0], VOXEL_SIZE,
       { outside: () => cellUv('plain-light'), inside: cellUv('plain-light'), v: CELL_V_RANGE });
-    return { geometry, material: createCratePieceMaterial(material, gravity, heat) };
+    const warmupMaterial = createCratePieceMaterial(material, gravity, heat);
+    warmupMaterial.clipShadows = true;
+    return { geometry, material: warmupMaterial };
   }, [material]);
   useEffect(() => () => { warmup.geometry.dispose(); warmup.material.dispose(); }, [warmup]);
   return (
