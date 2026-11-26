@@ -14,10 +14,12 @@ type Vec3Tuple = [number, number, number];
 export const CAGE_TOP = FLOOR_Y + 25;
 /**
  * Collision categories (Box3D filter bits, Syncplay rc.78). Aim rays hit only WORLD_CATEGORY,
- * so the cage never blocks a tool. Every body collides with every category.
+ * so the cage and buggy wheel guards never block a tool. Every body collides with every category.
  */
 export const WORLD_CATEGORY = 1n;
 export const CAGE_CATEGORY = 2n;
+/** Solid wheel bump-stop colliders on the buggy chassis; ignored by wheel suspension rays and aim rays. */
+export const WHEEL_GUARD_CATEGORY = 4n;
 /** The fluid layer of the water tank (fluids keep a 32-bit layer and mask). */
 export const WORLD_LAYER = 1;
 const THICKNESS = 1;

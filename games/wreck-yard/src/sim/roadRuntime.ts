@@ -195,8 +195,11 @@ function stepWorker(w: RoadContext): void {
       job = { ...job, leg: 'slot' };
       w.contraptions = { ...w.contraptions, roadCourse: { ...road, worker: { agent, job } } };
     }
+    // Stay heading down-lane when bumped slightly west while catching off the supply belt,
+    // instead of turning back east and pinning a tipped barrel against the supply rail.
+    const offLane = worker.x < ROAD.laneX - 0.5 || worker.x > ROAD.laneX + 0.18;
     target = job.leg === 'lane'
-      ? [ROAD.laneX, worker.y, Math.abs(worker.x - ROAD.laneX) > 0.18 ? worker.z : z]
+      ? [ROAD.laneX, worker.y, offLane ? worker.z : z]
       : [x + 0.95, worker.y, z];
     facingYaw = job.leg === 'slot' ? -Math.PI / 2 : undefined;
     const carry = add([worker.x, worker.y, worker.z], rotate([0, 0.2, 1], [worker.orientation.x, worker.orientation.y, worker.orientation.z, worker.orientation.w]));

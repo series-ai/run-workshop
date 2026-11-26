@@ -104,6 +104,28 @@ export const ARENA_EXTENT = 26;
 /** A player mounts the buggy within this 3D distance of the chassis center (m). */
 export const BUGGY_MOUNT_RANGE = 3.6;
 
+/**
+ * Shared buggy wheel geometry (used by both the raycast suspension in vehicle.ts
+ * and the solid wheel guard colliders on vehicle-chassis in physics.ts).
+ */
+export const BUGGY_WHEEL_LAYOUT = {
+  x: [-0.84, 0.84] as const,
+  z: [-0.68, 0.84] as const,
+  anchorY: -0.30,
+  restLength: 0.90,
+  maxTravel: 0.20,
+  radius: 0.35,
+  /** Half-width of the rendered tire (m); matches BuggyWheels.tsx tread width (0.25 m). */
+  halfWidth: 0.125,
+  /**
+   * Solid wheel guard cylinder offset in suspension compression (m). At 0.19 m with radius 0.35 m,
+   * the guard sits ~13.5 cm clear of flat ground at rest (no flat-ground drag) while blocking
+   * side grazes and providing a high-angle circular tread to lift the wheel up and over obstacles.
+   */
+  guardCompression: 0.19,
+  guardRadius: 0.35,
+} as const;
+
 /** One rule for the sim and the HUD prompt. */
 export function withinBuggyMountRange(player: readonly [number, number, number], chassis: readonly [number, number, number]): boolean {
   return Math.hypot(player[0] - chassis[0], player[1] - chassis[1], player[2] - chassis[2]) < BUGGY_MOUNT_RANGE;

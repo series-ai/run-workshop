@@ -15,7 +15,8 @@ import type { BuggyWheelState } from './state';
 import { type YardInput } from './input';
 import { physicsBodyHandle, type OpenYardPhysicsWorld } from './physics';
 import { clamp } from './math';
-import { GRAVITY } from './constants';
+import { BUGGY_WHEEL_LAYOUT, GRAVITY } from './constants';
+import { CAGE_CATEGORY, WORLD_CATEGORY } from './cage';
 
 /** Tuned at chassis mass 3.614: stiffness 220, damping 24. */
 const SUSPENSION_STIFFNESS_PER_MASS = 220 / 3.614;
@@ -71,8 +72,8 @@ const HANDLING = {
   downforceAtTopSpeed: 0.5,
 } as const;
 
-const WHEEL_X = [-0.84, 0.84] as const;
-const WHEEL_Z = [-0.68, 0.84] as const;
+const WHEEL_X = BUGGY_WHEEL_LAYOUT.x;
+const WHEEL_Z = BUGGY_WHEEL_LAYOUT.z;
 /** Front to rear axle (m). */
 export const BUGGY_WHEELBASE = WHEEL_Z[1] - WHEEL_Z[0];
 
@@ -82,11 +83,11 @@ const BUGGY_TRACK = WHEEL_X[1] - WHEEL_X[0];
 export const BUGGY_WHEELS: readonly DeterministicVehicleWheelDefinition3D[] = WHEEL_X.flatMap((x) =>
   WHEEL_Z.map((z) => ({
     id: `wheel ${x} ${z}`,
-    localAnchor: { x: meters(x), y: meters(-0.30), z: meters(z) },
+    localAnchor: { x: meters(x), y: meters(BUGGY_WHEEL_LAYOUT.anchorY), z: meters(z) },
     suspensionDirection: { x: 0, y: -1, z: 0 },
-    suspensionRestLength: meters(0.9),
-    suspensionMaximumTravel: meters(0.2),
-    radius: meters(0.35),
+    suspensionRestLength: meters(BUGGY_WHEEL_LAYOUT.restLength),
+    suspensionMaximumTravel: meters(BUGGY_WHEEL_LAYOUT.maxTravel),
+    radius: meters(BUGGY_WHEEL_LAYOUT.radius),
     // Per unit of chassis mass; stepBuggy scales them, so ride height and
     // damping do not change when the chassis design changes its mass.
     stiffness: newtonsPerMeter(SUSPENSION_STIFFNESS_PER_MASS),
@@ -177,6 +178,8 @@ export function stepBuggy(physics: OpenYardPhysicsWorld, input?: YardInput, prev
     })),
     driveForce: newtons(body.mass * HANDLING.drivePerMass * driveFade * (1 - HANDLING.steerDriveCut * Math.abs(steer) / 10)),
     brakeForce: newtons(body.mass * HANDLING.brakePerMass),
+    // Wheel rays see real world bodies and the cage, but ignore the chassis's own wheel guard cylinders.
+    wheelCastFilter: { maskBits: WORLD_CATEGORY | CAGE_CATEGORY },
   };
   // A replaced chassis has a new id: its vehicle starts fresh.
   const state = previous?.chassisId === chassisId ? previous : createDeterministicVehicleState3D(definition, chassisId);

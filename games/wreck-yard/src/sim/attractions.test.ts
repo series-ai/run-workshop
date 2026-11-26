@@ -350,7 +350,7 @@ describe('native returns doors', () => {
 
   it('moves a buggy rider with the native chassis across a door', () => {
     const sim = testSim();
-    sim.edit((physics) => replacePhysicsPose(physics, 'vehicle-chassis', { x: 7, y: FLOOR_Y + 0.8, z: -19, vx: 0, vy: 0, vz: 0 }));
+    sim.edit((physics) => replacePhysicsPose(physics, 'vehicle-chassis', { x: 7, y: FLOOR_Y + 1.45, z: -19, vx: 0, vy: 0, vz: 0 }));
     patchPlayer(sim, { x: 8.2, y: FLOOR_Y + PLAYER_RADIUS + 0.01, z: -19, vx: 0, vy: 0, vz: 0 });
     step(sim, 1, { ...NEUTRAL_INPUT, use: true });
     expect(sim.state.players[0]!.ridingVehicle).toBe(true);

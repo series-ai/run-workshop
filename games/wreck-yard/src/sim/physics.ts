@@ -23,6 +23,8 @@ import {
   type PhysicsFluidInput3D,
   type PhysicsFluidInteraction3D,
   type PhysicsBodyMotion3D,
+  type PhysicsCompoundChild3D,
+  type PhysicsShape3D,
   type PhysicsWorld3D,
   type PhysicsLatestOutputs3D,
   type PhysicsCheckpointView3D,
@@ -32,6 +34,7 @@ import {
 import type { VoxelDims } from 'voxel-kit';
 import {
   ANGULAR_DAMPING,
+  BUGGY_WHEEL_LAYOUT,
   GRAVITY,
   LINEAR_DAMPING,
   PHYSICS_SUBSTEPS,
@@ -40,7 +43,7 @@ import {
   TICK_RATE,
   VOXEL_SIZE,
 } from './constants';
-import { CAGE_CATEGORY, CAGE_PANELS, WORLD_CATEGORY, WORLD_LAYER } from './cage';
+import { CAGE_CATEGORY, CAGE_PANELS, WHEEL_GUARD_CATEGORY, WORLD_CATEGORY, WORLD_LAYER } from './cage';
 import { LIFT_DECK_MATERIAL, PHYSICS_MATERIALS, STACK_CRATE_MATERIAL, type PhysicsMaterialName } from './materials';
 import { SHELL_BOXES, shellBoxQuaternion } from './shell';
 import type { ShellBox } from './setPieces';
@@ -290,6 +293,41 @@ function tireCollider(mass: number, radius: number, width: number) {
   } };
 }
 
+/**
+ * Attaches four low-friction, zero-mass wheel guard cylinders to the buggy chassis collider so
+ * wheels cannot ghost sideways through walls/props or sink deep into curbs/steps while driving.
+ * Wheel suspension rays and aim rays exclude WHEEL_GUARD_CATEGORY so handling and targeting stay untouched.
+ */
+function withBuggyWheelGuards(shape: VoxelCompoundShape): PhysicsShape3D {
+  const voxelChildren: PhysicsCompoundChild3D[] = shape.children.map((child) => ({
+    shape: child.shape,
+    offset: child.offset,
+    filter: WORLD_FILTER,
+  }));
+  const guardY = BUGGY_WHEEL_LAYOUT.anchorY - BUGGY_WHEEL_LAYOUT.restLength + BUGGY_WHEEL_LAYOUT.guardCompression;
+  // Rotate cylinder axis from local Y to local X (matching the wheel axle).
+  const axleOrientation = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 } as const;
+  const wheelChildren: PhysicsCompoundChild3D[] = BUGGY_WHEEL_LAYOUT.x.flatMap((x) =>
+    BUGGY_WHEEL_LAYOUT.z.map((z): PhysicsCompoundChild3D => ({
+      shape: {
+        type: 'cylinder' as const,
+        radius: meters(BUGGY_WHEEL_LAYOUT.guardRadius),
+        halfHeight: meters(BUGGY_WHEEL_LAYOUT.halfWidth),
+      },
+      offset: vec3(meters, x, guardY, z),
+      orientation: axleOrientation,
+      density: kilogramsPerCubicMeter(0),
+      material: { friction: 0.02, restitution: 0.05 },
+      filter: { categoryBits: WHEEL_GUARD_CATEGORY },
+      enableHitEvents: false,
+    })),
+  );
+  return {
+    type: 'compound',
+    children: [...voxelChildren, ...wheelChildren],
+  };
+}
+
 export function makePhysicsBody(body: YardBody, pose: BodyPose): YardPhysicsBodyInput3D {
   const mass = bodyMass(body);
   const fullCrate = body.renderModel === 'shipping-crate' && voxelStats(body.voxels).occupiedCount === body.voxels.length;
@@ -302,13 +340,16 @@ export function makePhysicsBody(body: YardBody, pose: BodyPose): YardPhysicsBody
     centerOfMass: vec3(meters, 0, 0, 0),
   } } : body.collider === 'cylinder' ? tireCollider(mass, sx / 2, sy) : cookVoxelBody(toChunk(body.voxels, body.dims), kilograms(mass), { originOffset: originOffset(body.dims) });
   if (cooked.status !== 0) throw new Error(`WRECK_YARD_VOXEL_BODY_EMPTY: ${body.id}`);
+  const shape: PhysicsShape3D = body.id === 'vehicle-chassis' && cooked.body.shape.type === 'voxel_compound'
+    ? withBuggyWheelGuards(cooked.body.shape)
+    : cooked.body.shape;
   const speedMps = Math.hypot(pose.linearVelocity[0], pose.linearVelocity[1], pose.linearVelocity[2]) * TICK_RATE;
   const thinFragment = !fullCrate && (Boolean(body.crateShell) || Math.min(body.dims.x, body.dims.y, body.dims.z) <= 2);
   return {
     id: body.id,
     body: {
       kind: body.motion === 'fixed' ? 'static' : 'dynamic',
-      shape: cooked.body.shape,
+      shape,
       position: vec3(meters, pose.position),
       linearVelocity: body.motion === 'fixed' ? vec3(metersPerSecond, 0, 0, 0) : vec3(metersPerSecond, pose.linearVelocity, TICK_RATE),
       orientation: { x: pose.rotation[0], y: pose.rotation[1], z: pose.rotation[2], w: pose.rotation[3] },
