@@ -16,8 +16,6 @@ export const InkShader = {
     uSilhouetteFade: { value: new THREE.Vector2(ART_STYLE.ink.silhouetteFade[0], ART_STYLE.ink.silhouetteFade[1]) },
     uEmissiveLumaCutoff: { value: ART_STYLE.ink.emissiveLumaCutoff },
     uInverseProjection: { value: new THREE.Matrix4() },
-    uCameraNear: { value: 0.1 },
-    uCameraFar: { value: 100.0 },
     uCavityStrength: { value: ART_STYLE.cavity.strength },
     uCavityBias: { value: ART_STYLE.cavity.bias },
     uCavityWidth: { value: ART_STYLE.cavity.width },
@@ -68,8 +66,6 @@ export const InkShader = {
     uniform vec2 uSilhouetteFade;
     uniform float uEmissiveLumaCutoff;
     uniform mat4 uInverseProjection;
-    uniform float uCameraNear;
-    uniform float uCameraFar;
     uniform float uCavityStrength;
     uniform float uCavityBias;
     uniform float uCavityWidth;

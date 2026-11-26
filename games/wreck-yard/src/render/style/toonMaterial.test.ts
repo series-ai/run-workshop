@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ART_STYLE } from './artStyle';
 import { getToonMaterial, getToonGradientMap } from './toonMaterial';
 
-describe('toonMaterial (T5, R3, R4)', () => {
+describe('toonMaterial', () => {
   it('creates and shares a single singleton gradient map', () => {
     const map1 = getToonGradientMap();
     const map2 = getToonGradientMap();

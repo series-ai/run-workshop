@@ -19,8 +19,6 @@ export const AmbientOcclusionShader = {
     uInverseProjection: { value: new THREE.Matrix4() },
     /** Pixels per view-space meter at distance 1: projectionMatrix[1][1] * 0.5 * height. */
     uProjScale: { value: 1 },
-    uCameraNear: { value: 0.1 },
-    uCameraFar: { value: 100 },
     uRadius: { value: 0.9 },
     uIntensity: { value: 1.0 },
     uBias: { value: 0.012 },
@@ -34,8 +32,6 @@ export const AmbientOcclusionShader = {
     uniform vec2 uResolution;
     uniform mat4 uInverseProjection;
     uniform float uProjScale;
-    uniform float uCameraNear;
-    uniform float uCameraFar;
     uniform float uRadius;
     uniform float uIntensity;
     uniform float uBias;

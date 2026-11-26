@@ -1,4 +1,4 @@
-import { ART_STYLE, deriveLightRig, YARD_LIGHTING } from "./style/artStyle";
+import { ART_STYLE, KEY_LIGHT_POSITION, YARD_LIGHTING } from "./style/artStyle";
 import { Toon } from "./style/toonMaterial";
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -243,7 +243,6 @@ function GravityHopper({ position }: { position: [number, number, number] }) {
 export const YardShell = memo(function YardShell({ renderRef }: { renderRef?: React.MutableRefObject<YardRender | null> }) {
   const isMobile = isMobileDevice();
   const waterLayout = useMemo(() => computeWaterVisualLayout(TANK_SPEC), []);
-  const lightRig = useMemo(() => deriveLightRig(ART_STYLE), []);
 
   const dirLightRef = useRef<THREE.DirectionalLight>(null);
   const skyLightRef = useRef<THREE.HemisphereLight>(null);
@@ -446,9 +445,8 @@ export const YardShell = memo(function YardShell({ renderRef }: { renderRef?: Re
       {/* Ambient atmospheric dust motes & diesel haze */}
       <AtmosphereDust />
 
-      {/* Retro-industrial cel light rig derived from ART_STYLE */}
       <fog attach="fog" args={[ART_STYLE.palette.haze, 30, 150]} />
-      {/* Astra Teardown Lighting Rig: Dual-Hemisphere Skylight & Ground Bounce + Low-Angle Sun */}
+      {/* Dual-hemisphere skylight, ground bounce, and low-angle directional sun */}
       <ambientLight
         intensity={Math.PI * 0.42}
         color={new THREE.Color(...YARD_LIGHTING.ambientFloor)}
@@ -464,7 +462,7 @@ export const YardShell = memo(function YardShell({ renderRef }: { renderRef?: Re
       />
       <directionalLight
         ref={dirLightRef}
-        position={[...lightRig.key.position]}
+        position={[...KEY_LIGHT_POSITION]}
         intensity={Math.PI * 1.05}
         color={new THREE.Color(...YARD_LIGHTING.sun)}
         castShadow={!isMobile}

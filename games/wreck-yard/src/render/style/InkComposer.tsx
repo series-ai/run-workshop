@@ -278,7 +278,6 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
       }
     }
     perfCount('webgl.postTargetBytesEstimate', pipeline.targetBytesEstimate);
-    const perspective = camera as THREE.PerspectiveCamera;
     const pass = (material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) => {
       pipeline.quad.material = material;
       gl.setRenderTarget(target);
@@ -321,8 +320,6 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
       (u.uResolution!.value as THREE.Vector2).set(pipeline.ao.width, pipeline.ao.height);
       (u.uInverseProjection!.value as THREE.Matrix4).copy(camera.projectionMatrixInverse);
       u.uProjScale!.value = camera.projectionMatrix.elements[5]! * 0.5 * pipeline.ao.height;
-      u.uCameraNear!.value = perspective.near;
-      u.uCameraFar!.value = perspective.far;
       const timing = beginPhase('post.ao');
       const gpu = beginGpu(gl, 'post.ao');
       try { pass(pipeline.aoMaterial, pipeline.ao); }
@@ -371,8 +368,6 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
     u.uPortalDistortion!.value = reducedMotion.current ? 0 : pulse * pulse;
     u.uPortalTime!.value = clock.elapsedTime;
     (u.uResolution!.value as THREE.Vector2).set(width, height);
-    u.uCameraNear!.value = perspective.near || 0.1;
-    u.uCameraFar!.value = perspective.far || 100.0;
     (u.uInverseProjection!.value as THREE.Matrix4).copy(camera.projectionMatrixInverse);
     (u.uCameraWorld!.value as THREE.Matrix4).copy(camera.matrixWorld);
     u.uEnableInk!.value = enableInk ? 1.0 : 0.0;

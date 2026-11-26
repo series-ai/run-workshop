@@ -32,9 +32,10 @@ const identity = deriveCustomRuntimeIdentity({
   runtimeModules: kinetixRuntimeModuleManifest(repoRoot, modules),
   deterministicVersion: `wreck-yard@1+syncplay@${syncplayVersion}`,
   sessionConfigSchema,
+  strongStateReport: true,
 });
 
-const output = `${JSON.stringify({ format: 'wreck-yard.identity.v1', runtimeIdentity: { ...identity, stateDigestDomain: "syncplay.state-report/2" } }, null, 2)}\n`;
+const output = `${JSON.stringify({ format: 'wreck-yard.identity.v1', runtimeIdentity: identity }, null, 2)}\n`;
 
 if (process.argv.includes('--check')) {
   let current = '';

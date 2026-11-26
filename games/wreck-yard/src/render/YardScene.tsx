@@ -202,8 +202,6 @@ export function YardScene({ onAudioFrame, controller, tool, quality, onQualityFa
     });
   }, [controller, publishBodies]);
 
-
-
   const isMobile = isMobileDevice();
 
   return (

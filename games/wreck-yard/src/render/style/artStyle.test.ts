@@ -2,12 +2,12 @@ import { SKYLINE_LAYERS } from './skylineShapes';
 import { describe, expect, it } from 'vitest';
 import {
   ART_STYLE,
-  deriveLightRig,
+  KEY_LIGHT_POSITION,
   type PaletteKey,
 } from './artStyle';
 import { WORLD_SUN_DIRECTION } from '../viewConstants';
 
-describe('ART_STYLE definitions & invariants (T1)', () => {
+describe('ART_STYLE definitions & invariants', () => {
   it('enforces toon ramp invariants', () => {
     const { ramp } = ART_STYLE;
     expect(ramp.edges[0]).toBeGreaterThan(0);
@@ -16,16 +16,6 @@ describe('ART_STYLE definitions & invariants (T1)', () => {
 
     expect(ramp.halfLevel).toBeGreaterThan(0);
     expect(ramp.halfLevel).toBeLessThan(1);
-
-    ramp.shadeTint.forEach((channel) => {
-      expect(channel).toBeGreaterThan(0);
-      expect(channel).toBeLessThan(1);
-    });
-
-    ramp.litTint.forEach((channel) => {
-      expect(channel).toBeGreaterThan(0);
-      expect(channel).toBeLessThanOrEqual(1.05);
-    });
   });
 
   it('enforces silhouetteFade[1] is less than the nearest skyline distance', () => {
@@ -79,29 +69,9 @@ describe('ART_STYLE definitions & invariants (T1)', () => {
     expect(cavity.fade[0]).toBeLessThan(cavity.fade[1]);
   });
 
-  it('deriveLightRig provides exact π-scaled irradiance for Three.js toon shading', () => {
-    const rig = deriveLightRig(ART_STYLE);
-    const { ramp } = ART_STYLE;
-
-    // Ambient light matches shadeTint * PI
-    for (let i = 0; i < 3; i++) {
-      expect(rig.ambient.color[i]).toBeCloseTo(ramp.shadeTint[i] * Math.PI, 4);
-    }
-
-    // Directional light matches (litTint - shadeTint) * PI
-    for (let i = 0; i < 3; i++) {
-      expect(rig.key.color[i]).toBeCloseTo((ramp.litTint[i] - ramp.shadeTint[i]) * Math.PI, 4);
-    }
-
-    // Sum of ambient + key on normal pointing directly at key light equals litTint * PI
-    for (let i = 0; i < 3; i++) {
-      const totalIrradiance = rig.ambient.color[i] + rig.key.color[i];
-      expect(totalIrradiance).toBeCloseTo(ramp.litTint[i] * Math.PI, 4);
-    }
-
-    // Key light position aligns with keyDirection
-    expect(rig.key.position[0] / 40).toBeCloseTo(ART_STYLE.keyDirection[0], 4);
-    expect(rig.key.position[1] / 40).toBeCloseTo(ART_STYLE.keyDirection[1], 4);
-    expect(rig.key.position[2] / 40).toBeCloseTo(ART_STYLE.keyDirection[2], 4);
+  it('aligns KEY_LIGHT_POSITION with ART_STYLE.keyDirection', () => {
+    expect(KEY_LIGHT_POSITION[0] / 40).toBeCloseTo(ART_STYLE.keyDirection[0], 4);
+    expect(KEY_LIGHT_POSITION[1] / 40).toBeCloseTo(ART_STYLE.keyDirection[1], 4);
+    expect(KEY_LIGHT_POSITION[2] / 40).toBeCloseTo(ART_STYLE.keyDirection[2], 4);
   });
 });

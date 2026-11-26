@@ -470,11 +470,11 @@ export function VoxelVolumeRenderer({
           float speckle = (vHash - 0.5) * 0.08;
           vec3 gritAlbedo = albedo.rgb * (1.0 + speckle);
 
-          // Astra Teardown Pass: Dual-Hemisphere Ambient Diffuse + Smooth Shadow Response
+          // Dual-hemisphere ambient diffuse + smooth shadow response
           float visibility = smoothstep(0.36, 1.0, shadow);
           shaded = gritAlbedo * yardDiffuse(worldNormal, lightDir, visibility);
 
-          // Astra Teardown Specular Glint & Glancing Fresnel Rim
+          // Metallic specular glint & grazing Fresnel rim
           shaded += yardMetal(worldNormal, viewDir, lightDir, metalness, visibility);
 
           // Torch and blast heat: a red glow that cools (heatLook.ts).
@@ -489,7 +489,7 @@ export function VoxelVolumeRenderer({
 
           shaded += gravitySurfaceLight(hitLS, worldNormal, viewDir, uGravityHeld, uGravityTime);
 
-          // Astra Teardown Height Fog (Industrial Ground Dust Haze)
+          // Height-attenuated industrial ground haze
           shaded = mix(shaded, uFogColor, yardFog(worldPos, cameraPosition, -0.86));
           // Linear into the ink composer's target; sRGB only straight to the screen.
           outColor = vec4(yardShoulder(shaded), 1.0);
@@ -559,9 +559,9 @@ export function VoxelVolumeRenderer({
         uRampEdges: { value: new THREE.Vector2(ART_STYLE.ramp.edges[0], ART_STYLE.ramp.edges[1]) },
         uHalfLevel: { value: ART_STYLE.ramp.halfLevel },
         uAmbientFloor: { value: new THREE.Color(...YARD_LIGHTING.ambientFloor) },
-        uSunColor: { value: new THREE.Color(...YARD_LIGHTING.sun) }, // Astra warm tungsten sun
-        uSkyColor: { value: new THREE.Color(...YARD_LIGHTING.sky) }, // Astra cool blue-slate sky fill
-        uGroundColor: { value: new THREE.Color(...YARD_LIGHTING.ground) }, // Astra warm concrete ground bounce
+        uSunColor: { value: new THREE.Color(...YARD_LIGHTING.sun) },
+        uSkyColor: { value: new THREE.Color(...YARD_LIGHTING.sky) },
+        uGroundColor: { value: new THREE.Color(...YARD_LIGHTING.ground) },
         uFogColor: { value: new THREE.Color(ART_STYLE.palette.haze) },
         uHasWorldOcc: { value: worldOcclusion ? 1 : 0 },
         uIsMobile: { value: isMobileDevice() ? 1.0 : 0.0 },

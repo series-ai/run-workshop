@@ -1,6 +1,6 @@
 import identity from '../sim/identity.generated.json';
 import { resetPerfInput } from './localInput';
-import type { GpuTimer } from './gpuTimer.js';
+import type { GpuTimer } from './gpuTimer';
 import {
   perfRecorder,
   type PerfRecorder,
@@ -8,7 +8,7 @@ import {
   type PerfStartOptions,
   type PerfCaptureContext,
   type PerfViewport,
-} from './recorder.js';
+} from './recorder';
 
 export interface PerfApi {
   isActive(): boolean;

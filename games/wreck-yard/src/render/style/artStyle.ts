@@ -30,10 +30,6 @@ export type PaletteKey =
 export type ToonRamp = {
   /** N·L values where the band changes. Invariant: 0 < edges[0] < edges[1] < 1. */
   readonly edges: readonly [number, number];
-  /** Multiplier on albedo in full shade. Cool slate tone. Each channel in (0, 1). */
-  readonly shadeTint: readonly [number, number, number];
-  /** Multiplier on albedo in full light. Warm golden tone. Each channel <= 1.05. */
-  readonly litTint: readonly [number, number, number];
   /** Position of the half-tone band between shade and lit. In (0, 1). */
   readonly halfLevel: number;
 };
@@ -59,11 +55,6 @@ export type CavityStyle = {
   readonly fade: readonly [number, number];
 };
 
-export type SkyStyle = {
-  readonly stops: readonly { readonly elevation: number; readonly color: Hex }[];
-  readonly steps: number;
-};
-
 export type PostStyle = {
   readonly ao: { readonly radius: number; readonly intensity: number; readonly bias: number; readonly fade: readonly [number, number]; readonly strength: number };
   /** Bloom gain for the 1/4-res glow (low) and the 5-level chain (high). */
@@ -85,15 +76,9 @@ export type ArtStyle = {
   readonly ramp: ToonRamp;
   readonly ink: InkStyle;
   readonly cavity: CavityStyle;
-  readonly sky: SkyStyle;
   readonly post: PostStyle;
   readonly keyDirection: readonly [number, number, number];
 };
-
-export interface RigLight {
-  readonly color: readonly [number, number, number];
-  readonly intensity: number;
-}
 
 export const ART_STYLE: ArtStyle = {
   palette: {
@@ -126,8 +111,6 @@ export const ART_STYLE: ArtStyle = {
   },
   ramp: {
     edges: [0.18, 0.60],
-    shadeTint: [0.28, 0.34, 0.46],
-    litTint: [1.04, 0.96, 0.82],
     halfLevel: 140 / 255,
   },
   ink: {
@@ -147,15 +130,6 @@ export const ART_STYLE: ArtStyle = {
     maxNeighborDistance: 0.18,
     fade: [8, 22],
   },
-  sky: {
-    stops: [
-      { elevation: 0.85, color: '#364958' },
-      { elevation: 0.35, color: '#364958' },
-      { elevation: 0.18, color: '#b87c58' },
-      { elevation: 0.04, color: '#cf986c' },
-    ],
-    steps: 12,
-  },
   post: {
     ao: { radius: 1.1, intensity: 2.2, bias: 0.03, fade: [30, 60], strength: 1.0 },
     bloom: { threshold: 1.25, gainLow: 0.18, gainHigh: 0.12 },
@@ -171,65 +145,21 @@ export const ART_STYLE: ArtStyle = {
   keyDirection: WORLD_SUN_DIRECTION,
 };
 
-/**
- * Pure function: derives π-scaled ambient and key directional light rig for Three.js toon shading.
- * In Three.js: diffuse is divided by π (RECIPROCAL_PI).
- * Ambient irradiance is ambientLightColor directly.
- * Therefore: ambient = shadeTint * π, key = (litTint - shadeTint) * π.
- */
-export function deriveLightRig(style: ArtStyle): {
-  ambient: RigLight;
-  key: RigLight & { position: readonly [number, number, number] };
-} {
-  const { ramp, keyDirection } = style;
-  const keyDist = 40;
+const KEY_LIGHT_DISTANCE = 40;
 
-  return {
-    ambient: {
-      color: [
-        ramp.shadeTint[0] * Math.PI,
-        ramp.shadeTint[1] * Math.PI,
-        ramp.shadeTint[2] * Math.PI,
-      ],
-      intensity: 1.0,
-    },
-    key: {
-      color: [
-        (ramp.litTint[0] - ramp.shadeTint[0]) * Math.PI,
-        (ramp.litTint[1] - ramp.shadeTint[1]) * Math.PI,
-        (ramp.litTint[2] - ramp.shadeTint[2]) * Math.PI,
-      ],
-      intensity: 1.0,
-      position: [
-        keyDirection[0] * keyDist,
-        keyDirection[1] * keyDist,
-        keyDirection[2] * keyDist,
-      ],
-    },
-  };
-}
+export const KEY_LIGHT_POSITION: readonly [number, number, number] = [
+  ART_STYLE.keyDirection[0] * KEY_LIGHT_DISTANCE,
+  ART_STYLE.keyDirection[1] * KEY_LIGHT_DISTANCE,
+  ART_STYLE.keyDirection[2] * KEY_LIGHT_DISTANCE,
+];
 
 /**
- * Astra Visual Pass: Shared linear lighting definition targeting Teardown aesthetic.
- * Linear irradiance values (not sRGB gamma) ensuring dual-hemisphere sky/ground balance.
+ * Shared linear irradiance values for the yard's dual-hemisphere sky/ground
+ * rig and the custom voxel shader.
  */
 export const YARD_LIGHTING = {
   ambientFloor: [0.025, 0.025, 0.025] as const,
-  sky: [0.30, 0.38, 0.50] as const,       // Crisp cool blue-slate sky fill
+  sky: [0.30, 0.38, 0.50] as const,       // Cool blue-slate sky fill
   ground: [0.12, 0.095, 0.075] as const,  // Warm dirt/concrete bounce
-  sun: [0.68, 0.52, 0.31] as const,       // Warm golden afternoon sun
-  rim: {
-    sky: 0.025,
-    sun: 0.08,
-    glint: 0.12,
-  },
-  fog: {
-    color: '#929b9b',
-    near: 6,
-    baseDensity: 0.004,
-    groundDensity: 0.014,
-    heightFalloff: 0.5,
-    maxMix: 0.38,
-  },
-  pool: [0.22, 0.105, 0.035] as const,
+  sun: [0.68, 0.52, 0.31] as const,       // Warm afternoon sun
 } as const;

@@ -462,7 +462,6 @@
 .yard-gate__hint span { display: inline-flex; align-items: center; gap: 6px; }
 .yard-button--big { padding: 16px 18px; font-size: 22px; }
 .yard-notice { padding: 8px 10px; border: 2px solid var(--yard-ink); border-radius: 3px; background: #3a2722; color: #ffcdbf; font: 600 13px/1.35 var(--yard-text); }
-.yard-notice--info { background: #22323a; color: #cfe7e2; }
 .yard-spinner {
   display: inline-block;
   width: 14px;

@@ -7,7 +7,7 @@ import {
   type SkylineProfileKind,
 } from './skylineShapes';
 
-describe('skylineShapes (T6, R5, A5)', () => {
+describe('skylineShapes', () => {
   const kinds: SkylineProfileKind[] = ['furnace', 'pressFrame', 'stack', 'shed', 'gasHolder'];
 
   it.each(kinds)('builds a closed shape with positive area for kind: %s', (kind) => {
