@@ -283,13 +283,19 @@ def oak(p):
     for mid, r, tip in boughs:
         limb(p, (.04, 2.05, .02), mid, r, r * .62)
         limb(p, mid, tip, r * .58, r * .28)
-    # Fourteen overlapping faceted cut-gem leaf lobes with unified whole-canopy vertical AO (no pancake stripes).
+    # Synty-style airy three-tiered flattened cushion pads (squash 0.56..0.64) revealing gnarled limbs underneath.
     lobes = (
-        (0.0, 3.55, .05, 1.48, .82), (-1.45, 3.15, .42, 1.12, .84), (1.50, 3.30, -.30, 1.16, .82),
-        (.28, 4.35, .52, 1.10, .86), (-.42, 3.40, -1.05, .98, .85), (.76, 4.00, -.82, .94, .86),
-        (-.85, 4.22, .08, .96, .85), (-1.82, 3.58, -.18, .78, .86), (1.82, 3.72, .32, .80, .86),
-        (.05, 4.72, -.12, .88, .88), (-.92, 3.65, .92, .76, .84), (.98, 3.48, .76, .78, .84),
-        (.52, 3.22, -1.02, .72, .85), (-.22, 4.48, -.68, .74, .88),
+        # Lower spreading bough cushions
+        (-1.62, 3.22, .45, .96, .58), (1.68, 3.36, -.35, .98, .56),
+        (.26, 3.55, 1.10, .86, .58), (-.52, 3.28, -1.12, .84, .60),
+        (-1.12, 3.32, -.72, .78, .58), (1.16, 3.24, .74, .80, .58),
+        # Mid-crown sculpted pads
+        (-.08, 3.92, .08, 1.04, .60), (-1.15, 4.10, .28, .86, .62),
+        (1.08, 4.18, -.22, .88, .60), (.42, 4.24, .64, .80, .62),
+        (-.48, 4.08, -.78, .78, .60), (-1.88, 3.66, -.12, .64, .60),
+        (1.92, 3.78, .28, .66, .60),
+        # Sunlit upper crown tuft
+        (.06, 4.78, -.06, .84, .64), (.62, 4.62, -.42, .64, .62),
     )
     faceted_foliage_cluster(p, lobes, region='hair', crown_region='skin', under_region='primary', seed=11, n=7, jitter=.20)
 
@@ -1316,6 +1322,26 @@ def spire_turret(p):
     streaming_pennant(p, (0, 14.95, 0), length=2.1, height=.36, direction=(1.0, 0.0, -.15), region='eye', trim='skin')
 
 
+def turf_berm(p):
+    """5.2 m low sculpted mossy turf bank dotted with embedded fieldstones & wildflowers.
+
+    Breaks flat ground planes gently along outer lawn flanks without encroaching on walkable routes.
+    """
+    mounds = (
+        (-1.45, 0.0, .10, 1.42, .36, True),
+        (.05, 0.0, -.06, 1.72, .40, True),
+        (1.52, 0.0, .14, 1.38, .34, True),
+    )
+    stratified_rock_cluster(p, mounds, region='hair', shade_region='primary', moss_region='skin', seed=511, n=6)
+    # Three weathered embedded limestone fieldstones & wildflowers tucked along the sunlit crest
+    for k, (sx, sy, sz, sw, sh, sd) in enumerate(((-.85, .36, -.22, .46, .20, .34), (.78, .34, -.28, .42, .18, .32), (.12, .48, .18, .38, .16, .30))):
+        _block(p, sx, sz, sy - .12, sy + sh, sw, sd, 'metal' if k % 2 == 0 else 'secondary', bevel=.025, ao=.04 if k % 2 else -.03)
+    for k, (fx, fy, fz, reg) in enumerate(((-1.12, .48, -.08, 'accent'), (-.28, .62, -.12, 'metal'), (.46, .56, .08, 'accent'), (1.24, .44, -.10, 'eye'))):
+        flower_head(p, fx, fy, fz, .085, reg)
+    for k, (gx, gz) in enumerate(((-1.75, -.52), (-.30, -.76), (1.15, -.62))):
+        blade_tuft(p, gx, gz, .30, .12, seed=181 + k, blades=4, regions=('hair', 'primary'), width=.026)
+
+
 def chimney_smoke(p):
     """Graceful curling plume of low-poly faceted hearth smoke rising from a cottage chimney (`Y=0..2.6`)."""
     faceted_foliage_cluster(
@@ -1543,4 +1569,5 @@ ENVIRONMENT_PROPS = (
     *_family(flowerbed, [('craft_flowerbed', 'Stone Cottage Flowerbed Planter')]),
     *_family(knight_statue, [('craft_knight_statue', 'Carved Limestone Guardian Knight Statue')]),
     *_family(chimney_smoke, [('craft_chimney_smoke', 'Curling Cottage Chimney Smoke Plume')]),
+    *_family(turf_berm, [('craft_turf_berm', 'Sculpted Mossy Turf Bank')]),
 )

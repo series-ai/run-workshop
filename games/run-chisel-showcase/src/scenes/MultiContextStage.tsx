@@ -346,7 +346,7 @@ function StageLights({
   const bakesRef = useRef(0)
 
   const mobileMapSize = BUDGETS.mobilePolicy.staticShadowMapSize ?? 1024
-  const mapSize = size.width <= 640 ? mobileMapSize : 2048
+  const mapSize = size.width <= 640 ? mobileMapSize : 3072
   const keyPosition = useMemo<[number, number, number]>(() => {
     const dir = new Vector3(...key.position).normalize()
     const dist = 48
@@ -413,9 +413,9 @@ function StageLights({
         castShadow={sunShadows}
         shadow-mapSize-width={mapSize}
         shadow-mapSize-height={mapSize}
-        shadow-bias={-0.0005}
-        shadow-normalBias={0.04}
-        shadow-radius={2}
+        shadow-bias={-0.00035}
+        shadow-normalBias={0.025}
+        shadow-radius={1.5}
       />
       {practicals.map((light) => <pointLight key={light.position.join(',')} {...light} />)}
       {directionals.map((light) => <directionalLight key={light.position.join(',')} position={[...light.position]} intensity={light.intensity} color={light.color} />)}
@@ -601,7 +601,7 @@ export function MultiContextStage({
       const focusX = preview.position[0] + (dx / len) * 14
       const focusZ = preview.position[2] + (dz / len) * 14
       const snap = (v: number) => Math.round(v / 4) * 4
-      return { center: [snap(focusX), 0, snap(focusZ)], halfSpan: 32 }
+      return { center: [snap(focusX), 0, snap(focusZ)], halfSpan: 24 }
     }
     if (!groundRect) return { center: [0, 0, 0], halfSpan: 11 }
     const cx = (groundRect.minX + groundRect.maxX) / 2

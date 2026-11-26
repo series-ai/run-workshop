@@ -18925,6 +18925,42 @@
           -17.8
         ],
         "rotationY": 0.15
+      },
+      {
+        "id": "prop_medieval_env_craft_turf_berm",
+        "position": [
+          6.8,
+          0.0,
+          -28.6
+        ],
+        "rotationY": -0.45
+      },
+      {
+        "id": "prop_medieval_env_craft_turf_berm",
+        "position": [
+          -6.8,
+          0.0,
+          -28.8
+        ],
+        "rotationY": 0.42
+      },
+      {
+        "id": "prop_medieval_env_craft_turf_berm",
+        "position": [
+          9.0,
+          0.0,
+          -25.4
+        ],
+        "rotationY": 1.15
+      },
+      {
+        "id": "prop_medieval_env_craft_turf_berm",
+        "position": [
+          -8.6,
+          0.0,
+          -25.0
+        ],
+        "rotationY": -1.1
       }
     ],
     "interiorVolumes": [

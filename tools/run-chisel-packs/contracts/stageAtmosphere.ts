@@ -45,6 +45,17 @@ export const routeVolumetricSchema = z.strictObject({
 })
 export type RouteVolumetricSpec = z.infer<typeof routeVolumetricSchema>
 
+export const routeSunbeamSchema = z.strictObject({
+  center: vec3,
+  spread: vec3,
+  count: z.number().int().min(1).max(16),
+  color: hex,
+  baseSize: z.number().positive().max(260),
+  opacity: z.number().positive().max(0.18),
+  angleDeg: z.number().min(-75).max(75),
+})
+export type RouteSunbeamSpec = z.infer<typeof routeSunbeamSchema>
+
 export const routeDecalSchema = z.strictObject({
   id: z.string().min(1),
   position: vec3,
@@ -63,6 +74,7 @@ export const routeAtmosphereEntrySchema = z.strictObject({
   lights: z.array(routePointLightSchema).max(12).optional(),
   particles: routeParticleSchema.optional(),
   volumetrics: routeVolumetricSchema.optional(),
+  sunbeams: routeSunbeamSchema.optional(),
   decals: z.array(routeDecalSchema).max(16).optional(),
 })
 export type RouteAtmosphereEntry = z.infer<typeof routeAtmosphereEntrySchema>
@@ -90,6 +102,10 @@ export function stageRouteParticlesFor(context: ContextPackKey, layoutId?: strin
 
 export function stageRouteVolumetricsFor(context: ContextPackKey, layoutId?: string): RouteVolumetricSpec | undefined {
   return stageAtmosphereFor(context, layoutId)?.volumetrics
+}
+
+export function stageRouteSunbeamsFor(context: ContextPackKey, layoutId?: string): RouteSunbeamSpec | undefined {
+  return stageAtmosphereFor(context, layoutId)?.sunbeams
 }
 
 export function stageRouteDecalsFor(context: ContextPackKey, layoutId?: string): readonly RouteDecalSpec[] {

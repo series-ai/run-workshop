@@ -11,7 +11,7 @@ import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v8'
+const PROGRAM_KEY = 'run-chisel-atlas-v9'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 export const MAX_INTERIOR_VOLUMES = 8
@@ -144,6 +144,9 @@ const STAGE_FRAGMENT_HELPERS = /* glsl */ `
 
 const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
   float polyDetailRough = 0.0;
+  float polyBumpH = 0.0;
+  float polyBumpStrength = 0.0;
+  float polyWallMask = 0.0;
   if (uPolyGrain > 0.001) {
     float polyGrainFade = 1.0 - smoothstep(36.0, 92.0, length(vViewPosition));
     vec3 polyWN = abs(normalize(vPolyWorldNormal));
@@ -155,8 +158,9 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
     vec4 polyRoofTex = texture2D(uPolyDetailMap, polyRoofUv);
     vec4 polyFlatTex = texture2D(uPolyDetailMap, polyFlatUv);
     float polyIsWall = 1.0 - smoothstep(0.30, 0.56, polyWN.y);
-    float polyIsRoof = smoothstep(0.24, 0.48, polyWN.y) * (1.0 - smoothstep(0.84, 0.96, polyWN.y));
+    float polyIsRoof = smoothstep(0.24, 0.48, vPolyWorldNormal.y) * (1.0 - smoothstep(0.84, 0.96, vPolyWorldNormal.y));
     float polyIsFlat = smoothstep(0.82, 0.96, polyWN.y);
+    polyWallMask = polyIsWall * uPolyGrain * (1.0 - polyEmits);
     float polyWeath = (polyFlatTex.a - 0.5) * 0.14;
     // Subtle wall-base grounding patina near y = 0..1.1 m so castle masonry & plaster sit naturally in earth/moss.
     float polyBasePatina = polyIsWall * (1.0 - smoothstep(0.05, 1.15, vPolyWorldPos.y)) * -0.10;
@@ -165,9 +169,12 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
     float polyGroundBreak = polyIsFlat * polyMacro * 0.22;
     float polyMask = polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
     float polyRoofMask = polyGrainFade * uPolyGrain * (1.0 - polyEmits);
-    // Roughness contrast: mortar & roof laps stay softly matte while dressed stone/slate shingles catch raking light.
+    // Roughness contrast + screen-space bump height from masonry courses & roof shingle laps.
     polyDetailRough = (polyIsWall * (0.5 - polyWallTex.r) * 0.24 + polyIsRoof * (0.5 - polyRoofTex.g) * 0.28)
       * polyGrainFade * uPolyGrain * (1.0 - polyEmits);
+    polyBumpH = polyIsWall * polyWallTex.r + polyIsRoof * polyRoofTex.g;
+    float polyBumpLuma = smoothstep(0.07, 0.24, dot(polyBase, vec3(0.2126, 0.7152, 0.0722)));
+    polyBumpStrength = (polyIsWall * 0.008 + polyIsRoof * 0.012) * polyBumpLuma * polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
     diffuseColor.rgb *= (1.0 + polyIsWall * (polyWallTex.r - 0.5) * 0.34 * polyMask
       + polyIsRoof * (polyRoofTex.g - 0.5) * 0.38 * polyRoofMask
       + polyIsFlat * (polyFlatTex.b - 0.5) * 0.20 * polyMask
@@ -177,6 +184,23 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
     vec3 polyMeadowShift = mix(vec3(0.94, 0.99, 0.96), vec3(1.06, 1.02, 0.92), polyMacro + 0.5);
     diffuseColor.rgb *= mix(vec3(1.0), polyMineral, polyMask * 0.65);
     diffuseColor.rgb *= mix(vec3(1.0), polyMeadowShift, polyIsFlat * uPolyGrain * 0.42 * (1.0 - polyEmits));
+  }
+`
+
+const BUMP_NORMAL_SNIPPET = /* glsl */ `
+  #include <normal_fragment_maps>
+  if (polyBumpStrength > 0.0001) {
+    vec3 polyDPosX = dFdx(-vViewPosition);
+    vec3 polyDPosY = dFdy(-vViewPosition);
+    vec3 polyR1 = cross(polyDPosY, normal);
+    vec3 polyR2 = cross(normal, polyDPosX);
+    float polyDet = dot(polyDPosX, polyR1);
+    if (abs(polyDet) > 1e-6) {
+      float polyDBx = clamp(dFdx(polyBumpH), -0.10, 0.10);
+      float polyDBy = clamp(dFdy(polyBumpH), -0.10, 0.10);
+      vec3 polySurfGrad = sign(polyDet) * (polyDBx * polyR1 + polyDBy * polyR2);
+      normal = normalize(abs(polyDet) * normal - polySurfGrad * polyBumpStrength);
+    }
   }
 `
 
@@ -306,10 +330,15 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
         float polyInterior = uInteriorCount > 0 ? polyInteriorFactor(vPolyWorldPos) : 1.0;
+        // Subtle baked-GI vertical gradient on outdoor walls (warm earth bounce near base, airy sky lift near crowns).
+        float polyWallH = smoothstep(0.4, 9.5, vPolyWorldPos.y);
+        vec3 polyWallBounce = mix(vec3(1.03, 1.00, 0.96), vec3(1.04, 1.05, 1.08), polyWallH);
+        reflectedLight.indirectDiffuse *= mix(vec3(1.0), polyWallBounce, polyWallMask * 0.65);
         reflectedLight.directDiffuse *= polyInterior;
         reflectedLight.indirectDiffuse *= polyInterior;
         reflectedLight.directSpecular *= uPolySpecular * polyInterior;`,
     )
+    fragment = inject(fragment, '#include <normal_fragment_maps>', BUMP_NORMAL_SNIPPET)
     fragment = inject(
       fragment,
       '#include <color_fragment>',
@@ -361,8 +390,8 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         outgoingLight += (diffuseColor.rgb * 0.68 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)} * polyRimMask;
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
-        // Stylized low-poly edge bevel highlight (Synty-style crisp faceted corner catchlight).
-        float polyBevel = clamp(length(fwidth(polyNormal)) * 0.42, 0.0, 0.30) * (1.0 - polyEmits);
+        // Stylized low-poly edge bevel highlight from geometric facet normal (never bump-map derivatives).
+        float polyBevel = clamp(length(fwidth(normalize(vPolyWorldNormal))) * 0.42, 0.0, 0.30) * (1.0 - polyEmits);
         outgoingLight += (diffuseColor.rgb * 0.35 + vec3(0.06, 0.07, 0.085)) * polyBevel;
         // Fresnel sky reflection + crisp sun glint on glazed windows & vehicle windshields.
         float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);
@@ -457,10 +486,15 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
         float polyInterior = uInteriorCount > 0 ? polyInteriorFactor(vPolyWorldPos) : 1.0;
+        // Subtle baked-GI vertical gradient on outdoor walls (warm earth bounce near base, airy sky lift near crowns).
+        float polyWallH = smoothstep(0.4, 9.5, vPolyWorldPos.y);
+        vec3 polyWallBounce = mix(vec3(1.03, 1.00, 0.96), vec3(1.04, 1.05, 1.08), polyWallH);
+        reflectedLight.indirectDiffuse *= mix(vec3(1.0), polyWallBounce, polyWallMask * 0.65);
         reflectedLight.directDiffuse *= polyInterior;
         reflectedLight.indirectDiffuse *= polyInterior;
         reflectedLight.directSpecular *= uPolySpecular * polyInterior;`,
     )
+    fragment = inject(fragment, '#include <normal_fragment_maps>', BUMP_NORMAL_SNIPPET)
     fragment = inject(
       fragment,
       '#include <color_fragment>',
@@ -510,8 +544,8 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
         outgoingLight += (diffuseColor.rgb * 0.68 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)} * polyRimMask;
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
-        // Stylized low-poly edge bevel highlight (Synty-style crisp faceted corner catchlight).
-        float polyBevel = clamp(length(fwidth(polyNormal)) * 0.42, 0.0, 0.30) * (1.0 - polyEmits);
+        // Stylized low-poly edge bevel highlight from geometric facet normal (never bump-map derivatives).
+        float polyBevel = clamp(length(fwidth(normalize(vPolyWorldNormal))) * 0.42, 0.0, 0.30) * (1.0 - polyEmits);
         outgoingLight += (diffuseColor.rgb * 0.35 + vec3(0.06, 0.07, 0.085)) * polyBevel;
         // Fresnel sky reflection + crisp sun glint on glazed windows & vehicle windshields.
         float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);

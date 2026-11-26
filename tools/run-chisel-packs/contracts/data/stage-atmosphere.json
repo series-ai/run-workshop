@@ -80,6 +80,10 @@
       "volumetrics": {
         "center": [0.0, 1.9, -16.2], "spread": [14.0, 4.4, 3.6], "count": 20,
         "color": "#ffe2ad", "baseSize": 96, "opacity": 0.048
+      },
+      "sunbeams": {
+        "center": [-1.2, 5.4, -15.5], "spread": [15.0, 2.2, 7.0], "count": 7,
+        "color": "#ffe7b3", "baseSize": 220, "opacity": 0.052, "angleDeg": -34
       }
     },
     "ww2/alderwick-exchange": {

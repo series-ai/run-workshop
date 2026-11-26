@@ -9267,22 +9267,22 @@
       "relativePath": "props/prop_medieval_env_village_oak.glb",
       "nodeName": "prop_medieval_env_village_oak",
       "label": "Broad Village Oak",
-      "triangles": 659,
+      "triangles": 679,
       "bounds": {
         "min": [
-          -2.65425,
+          -2.58249,
           0,
-          -1.87915
+          -1.99774
         ],
         "max": [
-          2.65425,
-          5.41887,
-          1.87915
+          2.58249,
+          5.29661,
+          1.99774
         ],
         "size": [
-          5.30849,
-          5.41887,
-          3.75829
+          5.16498,
+          5.29661,
+          3.99549
         ]
       }
     },
@@ -10869,6 +10869,32 @@
           1.42715,
           2.41954,
           0.92784
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_craft_turf_berm",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_craft_turf_berm.glb",
+      "nodeName": "prop_medieval_env_craft_turf_berm",
+      "label": "Sculpted Mossy Turf Bank",
+      "triangles": 231,
+      "bounds": {
+        "min": [
+          -2.89155,
+          0,
+          -1.4613
+        ],
+        "max": [
+          2.89155,
+          0.88744,
+          1.4613
+        ],
+        "size": [
+          5.7831,
+          0.88744,
+          2.92259
         ]
       }
     },
@@ -38764,6 +38790,42 @@
               -17.8
             ],
             "rotationY": 0.15
+          },
+          {
+            "id": "prop_medieval_env_craft_turf_berm",
+            "position": [
+              6.8,
+              0,
+              -28.6
+            ],
+            "rotationY": -0.45
+          },
+          {
+            "id": "prop_medieval_env_craft_turf_berm",
+            "position": [
+              -6.8,
+              0,
+              -28.8
+            ],
+            "rotationY": 0.42
+          },
+          {
+            "id": "prop_medieval_env_craft_turf_berm",
+            "position": [
+              9,
+              0,
+              -25.4
+            ],
+            "rotationY": 1.15
+          },
+          {
+            "id": "prop_medieval_env_craft_turf_berm",
+            "position": [
+              -8.6,
+              0,
+              -25
+            ],
+            "rotationY": -1.1
           }
         ],
         "route": [

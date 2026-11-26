@@ -2716,6 +2716,15 @@
             "hair": "#dfd9ce",
             "metal": "#d6d2d0",
             "eye": "#a8a8b2"
+          },
+          "prop_medieval_env_craft_turf_berm": {
+            "skin": "#647545",
+            "hair": "#576840",
+            "primary": "#4c5c39",
+            "secondary": "#a79d8c",
+            "metal": "#d4cab4",
+            "accent": "#d8c25a",
+            "eye": "#c44b66"
           }
         }
       },

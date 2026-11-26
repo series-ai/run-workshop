@@ -4,7 +4,9 @@ import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, NormalBlendin
 import type { ContextPackKey } from '@chisel/contracts/packs'
 import {
   stageRouteParticlesFor,
+  stageRouteSunbeamsFor,
   stageRouteVolumetricsFor,
+  type RouteSunbeamSpec,
   type RouteVolumetricSpec,
 } from '@chisel/contracts/stageAtmosphere'
 
@@ -123,6 +125,93 @@ function StageVolumetricMist({ spec }: { spec: RouteVolumetricSpec }) {
   return <points geometry={res.geometry} material={res.material} renderOrder={2.4} frustumCulled={false} />
 }
 
+const BEAM_VERT = /* glsl */ `
+  attribute float aScale;
+  attribute float aPhase;
+  uniform float uTime;
+  uniform float uBaseSize;
+  varying float vPhase;
+  void main() {
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = clamp((aScale * uBaseSize) / max(6.0, -mvPosition.z) * 14.0, 90.0, 420.0);
+    vPhase = aPhase + uTime * 0.22;
+    gl_Position = projectionMatrix * mvPosition;
+  }
+`
+
+const BEAM_FRAG = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  uniform float uCos;
+  uniform float uSin;
+  varying float vPhase;
+  void main() {
+    vec2 p = gl_PointCoord * 2.0 - 1.0;
+    // Rotate sprite into diagonal sun-ray space: narrow across beam width, long feathered shaft along ray axis.
+    vec2 r = vec2(p.x * uCos - p.y * uSin, p.x * uSin + p.y * uCos);
+    float across = exp(-r.x * r.x * 26.0);
+    float along = clamp(1.0 - r.y * r.y, 0.0, 1.0);
+    float fadeEnd = smoothstep(-1.0, -0.15, r.y) * smoothstep(1.0, 0.15, r.y);
+    float shimmer = 0.86 + 0.14 * sin(vPhase * 3.14159);
+    float alpha = across * along * fadeEnd * shimmer * uOpacity;
+    if (alpha < 0.001) discard;
+    gl_FragColor = vec4(uColor, alpha);
+  }
+`
+
+/** GTAO-safe single-draw-call Points diagonal crepuscular sunbeams for outdoor daylight routes. */
+function StageSunbeams({ spec }: { spec: RouteSunbeamSpec }) {
+  const matRef = useRef<ShaderMaterial | null>(null)
+  const res = useMemo(() => {
+    const pts: number[] = []
+    const scales: number[] = []
+    const phases: number[] = []
+    for (let i = 0; i < spec.count; i++) {
+      const t = spec.count > 1 ? i / (spec.count - 1) - 0.5 : 0
+      const jitter = Math.sin(i * 12.9898) * 0.5
+      pts.push(
+        spec.center[0] + t * spec.spread[0],
+        spec.center[1] + jitter * spec.spread[1] * 0.4,
+        spec.center[2] + Math.cos(i * 7.13) * spec.spread[2] * 0.5,
+      )
+      scales.push(0.85 + (i % 3) * 0.22)
+      phases.push(i * 0.37)
+    }
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(pts), 3))
+    geometry.setAttribute('aScale', new BufferAttribute(new Float32Array(scales), 1))
+    geometry.setAttribute('aPhase', new BufferAttribute(new Float32Array(phases), 1))
+    const rad = (spec.angleDeg * Math.PI) / 180
+    const material = new ShaderMaterial({
+      vertexShader: BEAM_VERT,
+      fragmentShader: BEAM_FRAG,
+      uniforms: {
+        uTime: { value: 0 },
+        uColor: { value: new Color(spec.color) },
+        uBaseSize: { value: spec.baseSize },
+        uOpacity: { value: spec.opacity },
+        uCos: { value: Math.cos(rad) },
+        uSin: { value: Math.sin(rad) },
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    })
+    return { geometry, material }
+  }, [spec])
+  useEffect(() => {
+    matRef.current = res.material
+    return () => {
+      res.geometry.dispose()
+      res.material.dispose()
+    }
+  }, [res])
+  useFrame((_, delta) => {
+    if (matRef.current) matRef.current.uniforms.uTime!.value += Math.min(delta, 0.05)
+  })
+  return <points geometry={res.geometry} material={res.material} renderOrder={2.35} frustumCulled={false} />
+}
+
 /** One lightweight instanced Points draw call for atmospheric embers, steam, smoke wisps & dust motes. */
 export function StageParticles({ context, layoutId }: { context: ContextPackKey; layoutId?: string }) {
   const spec = stageRouteParticlesFor(context, layoutId)
@@ -180,11 +269,13 @@ export function StageParticles({ context, layoutId }: { context: ContextPackKey;
   })
 
   const volSpec = stageRouteVolumetricsFor(context, layoutId)
-  if (!resources && !volSpec) return null
+  const beamSpec = stageRouteSunbeamsFor(context, layoutId)
+  if (!resources && !volSpec && !beamSpec) return null
   return (
     <>
       {resources && <points geometry={resources.geometry} material={resources.material} renderOrder={2.5} frustumCulled={false} />}
       {volSpec && <StageVolumetricMist spec={volSpec} />}
+      {beamSpec && <StageSunbeams spec={beamSpec} />}
     </>
   )
 }
