@@ -78,8 +78,7 @@ describe("vehicle driving", () => {
   });
 
   it('does not fling light scrap under its wheels, parked or driving off', () => {
-    // The scrap pose moves by k * 10 µm (k = 0 to 23): the outcome is chaotic,
-    // and one pose passed while 9 of these 24 stopped (rc.63, rc.64 candidate).
+    // Perturb scrap pose by k * 10 µm (k = 0..23) to cover chaotic tire-contact edge cases.
     const failures: string[] = [];
     for (let k = 0; k < 24; k++) {
       const shift = k * 0.00001;

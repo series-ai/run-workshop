@@ -11,12 +11,10 @@ export type YardMaterial = (typeof YARD_MATERIALS)[number];
 export const LIFT_DECK_MATERIAL = 'lift-deck';
 /**
  * The storage and returns crates. They look, sound, and break like wood. Their
- * friction is higher than the concrete floor's friction. Thus a crate grips the
+ * friction is higher than the concrete floor's friction, so a crate grips the
  * crate below it more than the floor grips the bottom crate. When a hit stops
- * the bottom layer, friction also stops the crates above it, so they do not
- * slide off and fall seconds later. Syncplay 6.0.0-rc.62 does not hold stacked
- * crates together, so this rule applies to the crates themselves. Fragments of
- * a cut crate keep it.
+ * the bottom layer, friction also stops the crates above it so they do not
+ * slide off and fall seconds later. Fragments of a cut crate keep this material.
  */
 export const STACK_CRATE_MATERIAL = 'stack-crate';
 /** Every world material name: the yard materials, the lift deck, and the stack crates. */
@@ -38,10 +36,9 @@ export const MATERIAL_COEFFICIENTS: Readonly<Record<PhysicsMaterialName, { reado
 };
 
 /**
- * The Syncplay world materials (rc.49 contact materials). A body names one of
- * these keys. The combine rules are the ones that inline bodies use: the
- * geometric mean of the two frictions, and the larger restitution and rolling
- * resistance. No pair rule changes them.
+ * Named Syncplay world contact materials. Each body references one of these keys.
+ * The combine rules match inline defaults: geometric mean for friction, maximum
+ * for restitution and rolling resistance.
  */
 export const PHYSICS_MATERIALS: readonly PhysicsMaterialInput3D[] = (Object.keys(MATERIAL_COEFFICIENTS) as PhysicsMaterialName[])
   .sort()

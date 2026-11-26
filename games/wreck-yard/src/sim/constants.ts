@@ -7,16 +7,15 @@ export const VOXEL_SIZE = 0.08;
 export const FLOOR_Y = -0.86;
 export const GRAVITY = 13.5;
 /**
- * Physics substeps in one tick. It is the Box3D default (Syncplay 6.0.0-rc.78), and
- * physics.ts makeWorld sets it. The damping rates and the catapult arc use it.
+ * Physics substeps per simulation tick (Box3D default, configured in physics.ts).
+ * The damping rates and the catapult arc depend on this value.
  */
 export const PHYSICS_SUBSTEPS = 4;
 /**
- * Syncplay rc.78 damping is a Box3D rate in 1/s: each substep of length h multiplies the
- * velocity by 1 / (1 + h * rate), and 0 is no damping. Up to rc.77 the yard set the fraction
- * of velocity that a body keeps each tick (0.98 linear, 0.945 angular). The rate that keeps
- * the same fraction k each tick is PHYSICS_SUBSTEPS * TICK_RATE * (k^(-1 / PHYSICS_SUBSTEPS) - 1).
- * The values are literals, so every peer has the same bits (physics.test.ts checks them).
+ * Box3D damping is a per-second rate (1/s): each substep of length h multiplies
+ * velocity by 1 / (1 + h * rate), where 0 means no damping. The rate that retains
+ * fraction k each tick is PHYSICS_SUBSTEPS * TICK_RATE * (k^(-1 / PHYSICS_SUBSTEPS) - 1).
+ * The values are literals so every peer shares exact bits (physics.test.ts checks them).
  */
 export const LINEAR_DAMPING = 0.607614; // keeps 0.98 per tick
 export const ANGULAR_DAMPING = 1.709168; // keeps 0.945 per tick

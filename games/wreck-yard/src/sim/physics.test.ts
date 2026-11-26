@@ -101,13 +101,13 @@ describe('body keys', () => {
   });
 });
 
-describe('Syncplay rc.78 conversions', () => {
+describe('Box3D damping and collider conversions', () => {
   const pose = (position: readonly [number, number, number], linear: readonly [number, number, number] = [0, 0, 0], angular: readonly [number, number, number] = [0, 0, 0]) => ({
     position: [...position] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number],
     linearVelocity: [...linear] as [number, number, number], angularVelocity: [...angular] as [number, number, number],
   });
 
-  it('gives damping rates that keep the rc.77 fraction of velocity each tick', () => {
+  it('gives damping rates that keep the target per-tick velocity fractions', () => {
     // rate = substeps * tickRate * (keep^(-1 / substeps) - 1); the literals are rounded to 6 decimals.
     const rate = (keep: number) => PHYSICS_SUBSTEPS * TICK_RATE * (keep ** (-1 / PHYSICS_SUBSTEPS) - 1);
     expect(LINEAR_DAMPING).toBeCloseTo(rate(0.98), 6);

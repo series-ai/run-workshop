@@ -78,7 +78,7 @@ export function ImpactEffects({ renderRef }: { renderRef: MutableRefObject<YardR
   const texture = useMemo(() => smokeTexture(), []);
   const chipsDirty = useRef(true);
 
-  // Pre-allocate instanceColor before ShaderWarmup so the first crate smash or impact never compiles a shader mid-frame.
+  // Pre-allocate instanceColor before warmSceneShaders so the first crate smash or impact never compiles a shader mid-frame.
   useLayoutEffect(() => {
     const target = mesh.current;
     if (!target) return;

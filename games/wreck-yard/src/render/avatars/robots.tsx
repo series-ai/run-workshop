@@ -739,5 +739,3 @@ export const ROBOT_DESIGNS = [
   { ...ROBOT_SLOTS[2], Component: TreadBot },
   { ...ROBOT_SLOTS[3], Component: HoverBot },
 ] as const;
-
-export const ROBOT_PALETTES = ROBOT_DESIGNS.map(design => design.colors);

@@ -95,7 +95,7 @@ describe('loose tires', () => {
     let damping = 0;
     sim.edit((physics) => { damping = physics.world.readBody(physicsBodyHandle(physics, 'loose-tire-4')).linearDamping; });
     expect(damping).toBe(bodyLinearDamping(sim.state.bodies.find((body) => body.id === 'loose-tire-4')!));
-    // A damping rate (1/s, Syncplay rc.78): a tire has a lower rate than other bodies, and more than 0 (none).
+    // Box3D per-second damping rate (1/s): a tire has a lower rate than other bodies, and more than 0 (none).
     expect(damping).toBeGreaterThan(0);
     expect(damping).toBeLessThan(LINEAR_DAMPING);
   });

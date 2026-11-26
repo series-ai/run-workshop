@@ -776,7 +776,7 @@ function CratePieces({ bodies, renderRef, material }: {
       transform: new THREE.Matrix4().fromArray(portalTransformMatrix3D(RETURNS_PAIR, end)),
     }] as const;
   })), []);
-  // A hidden piece with the piece material, so ShaderWarmup compiles its shader before the first smash or cut.
+  // A hidden piece with the piece material, so warmSceneShaders compiles its shader before the first smash or cut.
   const warmup = useMemo(() => {
     const gravity = createGravitySurfaceUniforms();
     const heat = createCrateHeatUniforms();

@@ -140,10 +140,10 @@ function noseSpeed(body: PhysicsBodyMotion3D): number {
 }
 
 /**
- * Steps the buggy with Syncplay's revision 2 vehicle (6.0.0-rc.20). Its tire
- * solve includes the body under each wheel, so a light prop there is not
- * flung, and an idle buggy parks (sleeps) until input or its support changes.
- * Tire forces apply only at ground contacts; airborne momentum stays intact.
+ * Steps the buggy with Syncplay's deterministic 3D vehicle solver. Its tire
+ * solve includes the body under each wheel so light props are not flung, and
+ * an idle buggy sleeps until input or its support changes. Tire forces apply
+ * only at ground contacts; airborne momentum stays intact.
  */
 export function stepBuggy(physics: OpenYardPhysicsWorld, input?: YardInput, previous?: DeterministicVehicleState3D): BuggyStep | undefined {
   const chassisId = physics.bodyIds.get('vehicle-chassis');

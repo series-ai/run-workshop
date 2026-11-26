@@ -1,9 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
-import { useRef } from 'react';
 import * as THREE from 'three';
-
-/** Frames to wait, so the scene has mounted its effect pools before the warm-up runs. */
-const WARMUP_FRAME = 2;
 
 function collectMaterialTextures(material: THREE.Material, out: Set<THREE.Texture>): void {
   const rec = material as unknown as Record<string, unknown>;
@@ -125,15 +120,4 @@ export function warmSceneShaders(
     for (const instanced of zeroInstanced) instanced.count = 0;
     for (const object of hidden) object.visible = false;
   }
-}
-
-export function ShaderWarmup() {
-  const { gl, scene, camera } = useThree();
-  const frames = useRef(0);
-  useFrame(() => {
-    frames.current += 1;
-    if (frames.current !== WARMUP_FRAME) return;
-    warmSceneShaders(gl, scene, camera, null);
-  });
-  return null;
 }

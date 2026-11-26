@@ -143,7 +143,7 @@ export function Explosions({ renderRef }: { renderRef: MutableRefObject<YardRend
   }), []);
   const sparksDirty = useRef(true);
 
-  // Pre-allocate instanceColor before ShaderWarmup so the first explosion never triggers a shader recompile.
+  // Pre-allocate instanceColor before warmSceneShaders so the first explosion never triggers a shader recompile.
   useLayoutEffect(() => {
     const mesh = sparkMesh.current;
     if (!mesh) return;

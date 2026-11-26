@@ -27,7 +27,7 @@ function snapshot(key: string | undefined) {
 
 /**
  * A contact event as the engine reports it. Only the fields that collectImpacts and
- * onePerBodyPair read matter. The material output names both sides, as Syncplay rc.49 does.
+ * onePerBodyPair read matter. The material output names both sides.
  */
 function contact(a: string | undefined, b: string | undefined, approachSpeed: number, response: 'resolved' | 'suppressed' = 'resolved', ids: readonly [number, number] = [1, 2]): PhysicsContactData3D {
   const material = { kind: response, materialA: snapshot(a), materialB: snapshot(b) };

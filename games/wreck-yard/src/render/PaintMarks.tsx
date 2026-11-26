@@ -53,7 +53,7 @@ export function PaintMarks({ renderRef }: { renderRef: MutableRefObject<YardRend
     color: new THREE.Color(),
   }), []);
 
-  // Pre-allocate instanceColor before ShaderWarmup so the first spray never triggers a shader recompile.
+  // Pre-allocate instanceColor before warmSceneShaders so the first spray never triggers a shader recompile.
   useLayoutEffect(() => {
     const current = mesh.current;
     if (!current) return;

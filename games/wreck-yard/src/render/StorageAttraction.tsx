@@ -5,7 +5,7 @@ import { ELEVATOR, STORAGE_SOLIDS, type AttractionState, type ElevatorFloor } fr
 import { FLOOR_Y } from '../sim/constants';
 import { STORAGE_ELEVATOR_CAR_FIXTURE, STORAGE_FIXTURE_SOLIDS, STORAGE_INFO_SIGN, STORAGE_LANDING_SIGN_X, STORAGE_RESTACK_SIGN, STORAGE_SHAFT_TOP_Y } from '../sim/storageFixtures';
 import type { YardRender } from './presentation';
-import { disposeStaticBatches, mergeStaticBoxes, type StaticBoxSpec } from './staticBatch';
+import { disposeStaticBatches, mergeColoredStaticBoxes, type StaticBoxSpec } from './staticBatch';
 import { ART_STYLE } from './style/artStyle';
 import { Toon } from './style/toonMaterial';
 
@@ -312,7 +312,7 @@ function ElevatorCar({ renderRef }: { renderRef: MutableRefObject<YardRender | n
     });
   });
 
-  const deckTrimBatches = useMemo(() => mergeStaticBoxes([
+  const deckTrimBatches = useMemo(() => mergeColoredStaticBoxes([
     { center: [-1.4, 0.009, 0], size: [0.16, 0.006, 2.75], color: ORANGE },
     { center: [1.4, 0.009, 0], size: [0.16, 0.006, 2.75], color: ORANGE },
     { center: [0, 0.009, -1.4], size: [2.75, 0.006, 0.16], color: ORANGE },
@@ -343,7 +343,7 @@ function ElevatorCar({ renderRef }: { renderRef: MutableRefObject<YardRender | n
         </mesh>
         {deckTrimBatches.map((batch) => (
           <mesh key={batch.key} geometry={batch.geometry} castShadow receiveShadow raycast={noRaycast}>
-            <Toon color={batch.color} />
+            <Toon color="#ffffff" vertexColors />
           </mesh>
         ))}
         <ElevatorControl renderRef={renderRef} />
@@ -381,7 +381,7 @@ export const StorageAttraction = memo(function StorageAttraction({ renderRef }: 
             : DARK_STEEL,
       })),
     ];
-    return mergeStaticBoxes(boxes);
+    return mergeColoredStaticBoxes(boxes);
   }, []);
   useEffect(() => () => disposeStaticBatches(staticBatches), [staticBatches]);
 
@@ -389,7 +389,7 @@ export const StorageAttraction = memo(function StorageAttraction({ renderRef }: 
     <group name="StorageAttraction">
       {staticBatches.map((batch) => (
         <mesh key={batch.key} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow} raycast={noRaycast}>
-          <Toon color={batch.color} />
+          <Toon color="#ffffff" vertexColors />
         </mesh>
       ))}
       <StorageInfoSign />

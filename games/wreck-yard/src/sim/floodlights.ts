@@ -43,11 +43,6 @@ const LENS_BY_KEY: ReadonlyMap<string, LensInfo> = new Map(FLOODLIGHT_MASTS.map(
 /** Every lens, in FLOODLIGHT_MASTS order. */
 export const FLOODLIGHT_LENSES: readonly LensInfo[] = [...LENS_BY_KEY.values()];
 
-/** True for the id of a corner floodlight lens. Saved bytes are checked with it. */
-export function isFloodlightLensId(id: unknown): id is string {
-  return typeof id === 'string' && LENS_BY_KEY.has(SHELL_PREFIX + id);
-}
-
 /** The lens that a physics key names, or undefined when the key names no lens. */
 export function floodlightLensByKey(key: string | undefined): LensInfo | undefined {
   return key === undefined ? undefined : LENS_BY_KEY.get(key);
@@ -74,13 +69,6 @@ export function wholeLamp(lampId: string): LampState {
 
 export function brokenLampIds(contraptions: Pick<ContraptionState, 'lamps'>): readonly string[] {
   return contraptions.lamps.filter((lamp) => lamp.brokenAt !== null).map((lamp) => lamp.lampId);
-}
-
-/** True while lamp `lampId` is broken. Throws for an id that is not a lamp. */
-export function isLampBroken(contraptions: Pick<ContraptionState, 'lamps'>, lampId: string): boolean {
-  const lamp = contraptions.lamps.find((entry) => entry.lampId === lampId);
-  if (!lamp) throw new Error(`WRECK_YARD_LAMP_UNKNOWN: ${lampId}`);
-  return lamp.brokenAt !== null;
 }
 
 /**

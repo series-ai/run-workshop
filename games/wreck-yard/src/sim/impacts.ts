@@ -23,11 +23,10 @@ function sideMaterial(snapshot: PhysicsMaterialSnapshot3D, key: string | undefin
 }
 
 /**
- * One contact for each body pair, as up to Syncplay rc.77. Syncplay rc.78 (Box3D) has one
- * event for each touching shape pair, so a voxel body with many child shapes would give
- * many events for one hit. The lists come in body pair order, so equal pairs are next to
- * each other. The event with the highest approach speed stands for the pair; a tie keeps
- * the first, so every client keeps the same event.
+ * Deduplicates Box3D per-shape contact events to one event per body pair, so a
+ * compound voxel body does not emit duplicate impacts for a single collision.
+ * Events arrive in body-pair order, so matching pairs are adjacent. Keeps the
+ * highest approach speed (ties keep the first) for deterministic parity across peers.
  */
 export function onePerBodyPair(events: readonly PhysicsContactData3D[]): PhysicsContactData3D[] {
   const out: PhysicsContactData3D[] = [];
@@ -59,9 +58,8 @@ export function stepContacts(events: PhysicsContactEvents3D): StepContacts {
 
 /**
  * The hard contacts that began this tick, strongest first and at most
- * MAX_IMPACTS_PER_TICK. Each one has a yard body. Syncplay reports the material
- * of both sides on the contact (rc.49 contact materials). A sensor pair has no
- * contact event, so it is never here.
+ * MAX_IMPACTS_PER_TICK. Each contact includes a yard body and both surface
+ * materials reported by Syncplay. Sensor pairs produce no contact events.
  */
 export function collectImpacts(contacts: readonly PhysicsContactData3D[], bodyOf: (key: string | undefined) => YardBody | undefined, frame: number): Impact[] {
   const found: Impact[] = [];

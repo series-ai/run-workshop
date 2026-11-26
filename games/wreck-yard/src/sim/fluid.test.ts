@@ -71,7 +71,7 @@ function makeBoxBody(options: {
   };
 }
 
-describe('Syncplay 6.0.0-rc.4 Native 3D Fluid Regression', () => {
+describe('Native 3D Fluid Regression', () => {
   it('1. Entry into and exit from water', () => {
     const world = createTestWorld();
     const {

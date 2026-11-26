@@ -1,47 +1,6 @@
 export const toonGlsl = /* glsl */ `
 uniform vec2 uRampEdges;
-uniform vec3 uShadeTint;
-uniform vec3 uLitTint;
 uniform float uHalfLevel;
-
-float bayer4x4(vec2 screenPos) {
-  mat4 bayer = mat4(
-     0.0/16.0, 12.0/16.0,  3.0/16.0, 15.0/16.0,
-     8.0/16.0,  4.0/16.0, 11.0/16.0,  7.0/16.0,
-     2.0/16.0, 14.0/16.0,  1.0/16.0, 13.0/16.0,
-    10.0/16.0,  6.0/16.0,  9.0/16.0,  5.0/16.0
-  );
-  ivec2 p = ivec2(mod(screenPos, 4.0));
-  return bayer[p.x][p.y];
-}
-
-vec3 toonTint(float nDotL, float visibility) {
-  float n = clamp(nDotL, 0.0, 1.0);
-  float band = step(uRampEdges.x, n) * uHalfLevel
-             + step(uRampEdges.y, n) * (1.0 - uHalfLevel);
-  return mix(uShadeTint, uLitTint, band * clamp(visibility, 0.0, 1.0));
-}
-
-vec3 toonTintDither(float nDotL, float visibility, vec2 screenPos) {
-  float n = clamp(nDotL, 0.0, 1.0);
-  float dither = (bayer4x4(screenPos) - 0.5) * 0.12;
-  float band = step(uRampEdges.x + dither, n) * uHalfLevel
-             + step(uRampEdges.y + dither, n) * (1.0 - uHalfLevel);
-  return mix(uShadeTint, uLitTint, band * clamp(visibility, 0.0, 1.0));
-}
-
-vec3 metallicRim(vec3 viewDir, vec3 normal, float metalness, vec3 sunDir) {
-  float fresnel = pow(1.0 - max(0.0, dot(viewDir, normal)), 3.5);
-  float rimStep = step(0.68, fresnel) * metalness;
-  float sunAlign = max(0.0, dot(normal, sunDir)) * 0.4 + 0.6;
-  vec3 warmTungsten = vec3(1.0, 0.88, 0.70);
-  return warmTungsten * (rimStep * sunAlign * 0.35);
-}
-
-// =========================================================================
-// Astra Teardown Visual Pass: Dual-Hemisphere, Specular Glint & Ground Haze
-// =========================================================================
-
 uniform vec3 uAmbientFloor;
 
 float yardBand(float nDotL) {

@@ -172,12 +172,13 @@ The step reads the positions of bodies near the hoop for scoring. The
 adapter reads the full render view from the retained checkpoint, including
 portal straddlers, teleport counters, and fluid output.
 
-`src/game/match.ts` supplies the runtime and room connection to the Syncplay
-runner. The runner owns startup, cancellation, and transport cleanup. The UI
-reads match status from the runner lifecycle. The runner uses copy-owned
-inputs, and the room applies the same session config on all peers.
-`src/sim/input.ts` uses Syncplay's input codec. Players send their controls
-and look angles. Each peer computes tool rays from the simulated avatar.
+`src/game/match.ts` supplies the runtime, room connection, and off-thread
+`src/game/checkpointArchive.worker.ts` archive worker to the Syncplay runner.
+The runner owns startup, cancellation, and transport cleanup. The UI reads match
+status from the runner lifecycle. The runner uses copy-owned inputs, and the
+room applies the same session config and `src/sim/input-schema.json` contract on
+all peers. `src/sim/input.ts` uses Syncplay's input codec. Players send their
+controls and look angles. Each peer computes tool rays from the simulated avatar.
 
 The checkpoint budget covers 256 history frames, up to 240 advances, and two
 import slots. The room config uses Syncplay's snapshot defaults.
@@ -198,8 +199,8 @@ physics tests place objects before a step.
 - `art`: source assets and generation records.
 
 Syncplay runs at 30 Hz with four Box3D substeps per tick. Rendering
-follows the display animation loop and interpolates poses between simulation ticks. The game uses the official
-`6.0.0-rc.118` package.
+follows the display animation loop and interpolates poses between simulation
+ticks. See `package.json` for the pinned `@series-inc/rundot-syncplay` version.
 
 To rebuild the sound bank, run `node scripts/prepare-audio.mjs`. This command
 needs FFmpeg with libmp3lame. Set `FFMPEG_BIN` to select its path. Source

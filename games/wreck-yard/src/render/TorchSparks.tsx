@@ -40,7 +40,7 @@ export function TorchSparks({
   }), []);
   const hadActiveRef = useRef(false);
 
-  // Allocate instanceColor buffer before ShaderWarmup so first torch cut never triggers a shader recompile.
+  // Allocate instanceColor buffer before warmSceneShaders so first torch cut never triggers a shader recompile.
   useEffect(() => {
     const mesh = meshRef.current;
     if (!mesh) return;

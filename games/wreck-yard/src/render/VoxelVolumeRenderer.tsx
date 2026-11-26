@@ -211,8 +211,6 @@ export function VoxelVolumeRenderer({
     uniform vec3 uSkyColor;
     uniform vec3 uGroundColor;
     uniform vec3 uFogColor;
-    uniform float uFogNear;
-    uniform float uFogFar;
     uniform float uHasWorldOcc;
     uniform float uIsMobile;
     uniform float uOutputSRGB;
@@ -559,16 +557,12 @@ export function VoxelVolumeRenderer({
           value: new THREE.Vector3(...(worldOcclusion?.sunDirection ?? [0.55, 0.82, 0.25])).normalize(),
         },
         uRampEdges: { value: new THREE.Vector2(ART_STYLE.ramp.edges[0], ART_STYLE.ramp.edges[1]) },
-        uShadeTint: { value: new THREE.Vector3(...ART_STYLE.ramp.shadeTint) },
-        uLitTint: { value: new THREE.Vector3(...ART_STYLE.ramp.litTint) },
         uHalfLevel: { value: ART_STYLE.ramp.halfLevel },
         uAmbientFloor: { value: new THREE.Color(...YARD_LIGHTING.ambientFloor) },
         uSunColor: { value: new THREE.Color(...YARD_LIGHTING.sun) }, // Astra warm tungsten sun
         uSkyColor: { value: new THREE.Color(...YARD_LIGHTING.sky) }, // Astra cool blue-slate sky fill
         uGroundColor: { value: new THREE.Color(...YARD_LIGHTING.ground) }, // Astra warm concrete ground bounce
         uFogColor: { value: new THREE.Color(ART_STYLE.palette.haze) },
-        uFogNear: { value: 35.0 },
-        uFogFar: { value: 110.0 },
         uHasWorldOcc: { value: worldOcclusion ? 1 : 0 },
         uIsMobile: { value: isMobileDevice() ? 1.0 : 0.0 },
         uOutputSRGB: { value: 1 },

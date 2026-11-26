@@ -5,7 +5,7 @@ import { FLOOR_Y } from '../sim/constants';
 import type { DropState } from '../sim/dropTest';
 import { DROP_HEIGHT, DROP_LANES, DROP_PAD_SIZE, DROP_REST_Y, DROP_SOLIDS } from '../sim/dropTestSite';
 import type { YardRender } from './presentation';
-import { disposeStaticBatches, mergeStaticBoxes, type StaticBoxSpec } from './staticBatch';
+import { disposeStaticBatches, mergeColoredStaticBoxes, type StaticBoxSpec } from './staticBatch';
 import { ART_STYLE } from './style/artStyle';
 import { Toon } from './style/toonMaterial';
 
@@ -53,7 +53,7 @@ export const DropTest = memo(function DropTest({ renderRef }: { renderRef: Mutab
       { center: [PANEL[0] - 1.2, FLOOR_Y + 1.05, PANEL[2]], size: [0.1, 2.1, 0.1], color: ART_STYLE.palette.concreteShade, castShadow: false, receiveShadow: false },
       { center: [PANEL[0] + 1.2, FLOOR_Y + 1.05, PANEL[2]], size: [0.1, 2.1, 0.1], color: ART_STYLE.palette.concreteShade, castShadow: false, receiveShadow: false },
     ];
-    return mergeStaticBoxes(boxes);
+    return mergeColoredStaticBoxes(boxes);
   }, []);
   useEffect(() => () => {
     board.texture.dispose();
@@ -116,7 +116,7 @@ export const DropTest = memo(function DropTest({ renderRef }: { renderRef: Mutab
   return <group name="showcase-drop-test">
     {staticBatches.map((batch) => (
       <mesh key={batch.key} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow}>
-        <Toon color={batch.color} />
+        <Toon color="#ffffff" vertexColors />
       </mesh>
     ))}
     {DROP_LANES.map(({ material, x, z }, index) => {

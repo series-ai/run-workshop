@@ -15,7 +15,7 @@ import {
   createReturnsPortalSurfaces,
   renderReturnsPortalViews,
 } from '../portalScene';
-import { warmSceneShaders } from '../ShaderWarmup';
+import { warmSceneShaders } from '../shaderWarmup';
 import { RETURNS_PAIR } from '../../sim/returns';
 
 export interface InkComposerProps {

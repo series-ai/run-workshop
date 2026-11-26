@@ -328,5 +328,3 @@ export function createInitialPlayer(slot = 0): PlayerState {
     feedback: null,
   };
 }
-
-export const EMPTY_PLAYER: PlayerState = createInitialPlayer(0);

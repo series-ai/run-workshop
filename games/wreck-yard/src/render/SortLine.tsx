@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { FLOOR_Y } from '../sim/constants';
 import { FEED_RACK, GATE_UP, SORT_BINS, SORT_GATE, SORT_SOLIDS, type SortLane } from '../sim/sortLineSite';
 import type { YardRender } from './presentation';
-import { disposeStaticBatches, mergeStaticBoxes, type StaticBoxSpec } from './staticBatch';
+import { disposeStaticBatches, mergeColoredStaticBoxes, type StaticBoxSpec } from './staticBatch';
 import { ART_STYLE } from './style/artStyle';
 import { Toon } from './style/toonMaterial';
 
@@ -30,7 +30,7 @@ export const SortLine = memo(function SortLine({ renderRef }: { renderRef: Mutab
   const gate = useRef<THREE.Group>(null);
   const shaft = useRef<THREE.Mesh>(null);
   const material = useRef<THREE.MeshBasicMaterial>(null);
-  const staticBatches = useMemo(() => mergeStaticBoxes([
+  const staticBatches = useMemo(() => mergeColoredStaticBoxes([
     ...SORT_SOLIDS.map((part): StaticBoxSpec => ({
       center: part.center,
       size: part.size,
@@ -83,7 +83,7 @@ export const SortLine = memo(function SortLine({ renderRef }: { renderRef: Mutab
   return <group name="showcase-sort-line">
     {staticBatches.map((batch) => (
       <mesh key={batch.key} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow}>
-        <Toon color={batch.color} />
+        <Toon color="#ffffff" vertexColors />
       </mesh>
     ))}
     {SORT_BINS.map(({ lane, x: binX, z: binZ }) => <group key={lane} name={`sort-${lane}-bin`}>

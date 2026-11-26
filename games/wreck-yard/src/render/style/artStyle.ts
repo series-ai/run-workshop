@@ -172,68 +172,6 @@ export const ART_STYLE: ArtStyle = {
 };
 
 /**
- * Pure function: maps N·L into a discrete band index (0 = shade, 1 = half-tone, 2 = lit).
- * If shadow scalar is provided (for legacy callers), scales nDotL by shadow.
- */
-export function toonBand(nDotL: number, shadowOrRamp?: number | ToonRamp, optionalRamp?: ToonRamp): 0 | 1 | 2 {
-  let v = nDotL;
-  let ramp: ToonRamp;
-  if (typeof shadowOrRamp === 'number') {
-    v = nDotL * shadowOrRamp;
-    ramp = optionalRamp ?? ART_STYLE.ramp;
-  } else {
-    ramp = shadowOrRamp ?? ART_STYLE.ramp;
-  }
-
-  if (v < ramp.edges[0]) return 0;
-  if (v < ramp.edges[1]) return 1;
-  return 2;
-}
-
-/**
- * Pure function: computes the multiplier color tint for a given band index and shadow visibility.
- */
-export function toonTint(
-  bandOrNdotL: (0 | 1 | 2) | number,
-  visibilityOrRamp?: number | ToonRamp,
-  optionalRamp?: ToonRamp,
-): readonly [number, number, number] {
-  let band: 0 | 1 | 2;
-  let visibility = 1.0;
-  let ramp: ToonRamp;
-
-  if (optionalRamp !== undefined) {
-    const nDotL = bandOrNdotL as number;
-    visibility = typeof visibilityOrRamp === 'number' ? visibilityOrRamp : 1.0;
-    ramp = optionalRamp;
-    band = toonBand(nDotL, ramp);
-  } else if (typeof visibilityOrRamp === 'object') {
-    band = bandOrNdotL as 0 | 1 | 2;
-    ramp = visibilityOrRamp as ToonRamp;
-    visibility = 1.0;
-  } else {
-    band = bandOrNdotL as 0 | 1 | 2;
-    ramp = ART_STYLE.ramp;
-    visibility = typeof visibilityOrRamp === 'number' ? visibilityOrRamp : 1.0;
-  }
-
-  const halfTint: [number, number, number] = [
-    ramp.shadeTint[0] + (ramp.litTint[0] - ramp.shadeTint[0]) * ramp.halfLevel,
-    ramp.shadeTint[1] + (ramp.litTint[1] - ramp.shadeTint[1]) * ramp.halfLevel,
-    ramp.shadeTint[2] + (ramp.litTint[2] - ramp.shadeTint[2]) * ramp.halfLevel,
-  ];
-
-  const target = band === 0 ? ramp.shadeTint : band === 1 ? halfTint : ramp.litTint;
-  const v = Math.max(0, Math.min(1, visibility));
-
-  return [
-    ramp.shadeTint[0] + (target[0] - ramp.shadeTint[0]) * v,
-    ramp.shadeTint[1] + (target[1] - ramp.shadeTint[1]) * v,
-    ramp.shadeTint[2] + (target[2] - ramp.shadeTint[2]) * v,
-  ];
-}
-
-/**
  * Pure function: derives π-scaled ambient and key directional light rig for Three.js toon shading.
  * In Three.js: diffuse is divided by π (RECIPROCAL_PI).
  * Ambient irradiance is ambientLightColor directly.

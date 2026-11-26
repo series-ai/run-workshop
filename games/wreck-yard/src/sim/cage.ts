@@ -13,7 +13,7 @@ type Vec3Tuple = [number, number, number];
 /** Top of the cage: above the catapult's arc (~16 m) and the floodlight masts (~11 m). */
 export const CAGE_TOP = FLOOR_Y + 25;
 /**
- * Collision categories (Box3D filter bits, Syncplay rc.78). Aim rays hit only WORLD_CATEGORY,
+ * Collision categories (Box3D 64-bit filter bits). Aim rays hit only WORLD_CATEGORY,
  * so the cage and buggy wheel guards never block a tool. Every body collides with every category.
  */
 export const WORLD_CATEGORY = 1n;

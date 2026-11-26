@@ -141,8 +141,8 @@ export const BALLISTIC_DAMPING = 0;
 // ---------------------------------------------------------------------------
 // Buttons: press E within reach, or click one with the gravity gun.
 
-type LegacyButtonId = 'dropper' | 'catapult' | 'reset-car';
-export type ButtonId = LegacyButtonId | 'crane' | 'fan' | 'drop-test' | 'sort-line' | 'reset-tower';
+type CooldownButtonId = 'dropper' | 'catapult' | 'reset-car';
+export type ButtonId = CooldownButtonId | 'crane' | 'fan' | 'drop-test' | 'sort-line' | 'reset-tower';
 
 export interface ButtonSpec {
   readonly id: ButtonId;
@@ -168,7 +168,7 @@ export const BUTTON_PEDESTAL = { size: [0.7, 1.0, 0.7] as Vec3Tuple, capRadius: 
 export const BUTTON_REACH = 2.6;
 
 /** Ticks a button stays down after a press: its contraption's reset time. */
-export const BUTTON_RESET_TICKS: Readonly<Record<LegacyButtonId, number>> = { dropper: DROP_COOLDOWN_TICKS, catapult: CATAPULT.cooldownTicks, 'reset-car': ROAD.resetTicks };
+export const BUTTON_RESET_TICKS: Readonly<Record<CooldownButtonId, number>> = { dropper: DROP_COOLDOWN_TICKS, catapult: CATAPULT.cooldownTicks, 'reset-car': ROAD.resetTicks };
 
 /**
  * Share of a button's reset time still to run: 1 on the press, 0 when it can
