@@ -788,7 +788,7 @@ function CratePieces({ bodies, renderRef, material }: {
   useEffect(() => () => { warmup.geometry.dispose(); warmup.material.dispose(); }, [warmup]);
   return (
     <group name="CratePieces">
-      <mesh name="crate-piece-shader-warmup" geometry={warmup.geometry} material={warmup.material} visible={false} raycast={noRaycast} />
+      <mesh name="crate-piece-shader-warmup" geometry={warmup.geometry} material={warmup.material} visible={false} castShadow receiveShadow raycast={noRaycast} />
       {pieces.map((body) => <CratePiece key={body.id} body={body} renderRef={renderRef} baseMaterial={material} portalPieces={portalPieces} />)}
     </group>
   );

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { FLOOR_Y } from '../sim/constants';
 import type { Explosion } from '../sim/state';
@@ -136,6 +136,29 @@ export function Explosions({ renderRef }: { renderRef: MutableRefObject<YardRend
   })), []);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const up = useMemo(() => new THREE.Vector3(0, 1, 0), []);
+  const scratch = useMemo(() => ({
+    flashAt: new THREE.Vector3(),
+    heading: new THREE.Vector3(),
+    dir: new THREE.Vector3(),
+  }), []);
+  const sparksDirty = useRef(true);
+
+  // Pre-allocate instanceColor before ShaderWarmup so the first explosion never triggers a shader recompile.
+  useLayoutEffect(() => {
+    const mesh = sparkMesh.current;
+    if (!mesh) return;
+    dummy.position.set(0, -100, 0);
+    dummy.scale.setScalar(0);
+    dummy.updateMatrix();
+    for (let index = 0; index < SPARKS; index += 1) {
+      mesh.setMatrixAt(index, dummy.matrix);
+      mesh.setColorAt(index, HOT);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.visible = false;
+    sparksDirty.current = false;
+  }, [dummy]);
 
   useEffect(() => {
     const group = root.current;
@@ -174,9 +197,10 @@ export function Explosions({ renderRef }: { renderRef: MutableRefObject<YardRend
       spark.maxLife = 0.55 + random() * 0.5;
       spark.life = spark.maxLife;
       spark.position.copy(slot.at);
-      const direction = new THREE.Vector3(random() * 2 - 1, random() * 1.4 - 0.15, random() * 2 - 1).normalize();
+      const direction = scratch.dir.set(random() * 2 - 1, random() * 1.4 - 0.15, random() * 2 - 1).normalize();
       spark.velocity.copy(direction).multiplyScalar(sparkSpeed(explosion.radius, spark.maxLife) * (0.75 + random() * 0.35));
     }
+    sparksDirty.current = true;
   }
 
   useFrame((_, delta) => {
@@ -195,7 +219,7 @@ export function Explosions({ renderRef }: { renderRef: MutableRefObject<YardRend
     }
 
     let flash = 0;
-    const flashAt = new THREE.Vector3();
+    const flashAt = scratch.flashAt.set(0, 0, 0);
     for (const slot of slots) {
       if (slot.key === null) continue;
       const seconds = now - slot.startedAt;
@@ -231,7 +255,8 @@ export function Explosions({ renderRef }: { renderRef: MutableRefObject<YardRend
         const outer = index >= 6;
         const size = frame.fireballRadius * (outer ? 0.95 : 0.8 + (index % 3) * 0.16);
         sprite.visible = frame.fireballOpacity > 0;
-        sprite.position.copy(offset).multiplyScalar(frame.fireballRadius * (outer ? 1.45 : 0.95)).add(new THREE.Vector3(0, seconds * 1.8, 0));
+        sprite.position.copy(offset).multiplyScalar(frame.fireballRadius * (outer ? 1.45 : 0.95));
+        sprite.position.y += seconds * 1.8;
         sprite.scale.setScalar(size * 2.2);
         sprite.material.color.copy(outer ? EMBER : FIRE).lerp(HOT, outer ? 0.25 * hot : hot).lerp(EMBER, Math.min(1, Math.max(0, seconds - 0.3) * 1.8));
         sprite.material.opacity = frame.fireballOpacity * (outer ? 0.72 : 0.95);
@@ -256,24 +281,31 @@ export function Explosions({ renderRef }: { renderRef: MutableRefObject<YardRend
     }
 
     const mesh = sparkMesh.current;
-    if (!mesh) return;
+    if (!mesh || !sparksDirty.current) return;
+    let alive = 0;
     for (let index = 0; index < SPARKS; index += 1) {
       const spark = sparks[index]!;
       if (spark.life > 0) {
         spark.life -= delta;
-        spark.position.addScaledVector(spark.velocity, delta);
-        spark.velocity.y -= 6 * delta;
-        spark.velocity.multiplyScalar(Math.max(0, 1 - 1.4 * delta));
-        if (spark.position.y < FLOOR_Y + 0.02) {
-          spark.position.y = FLOOR_Y + 0.02;
-          spark.velocity.y *= -0.35;
+        if (spark.life > 0) {
+          alive += 1;
+          spark.position.addScaledVector(spark.velocity, delta);
+          spark.velocity.y -= 6 * delta;
+          spark.velocity.multiplyScalar(Math.max(0, 1 - 1.4 * delta));
+          if (spark.position.y < FLOOR_Y + 0.02) {
+            spark.position.y = FLOOR_Y + 0.02;
+            spark.velocity.y *= -0.35;
+          }
+          const t = Math.max(0, spark.life / spark.maxLife);
+          const size = 0.12 * (0.45 + t * 0.65);
+          dummy.position.copy(spark.position);
+          dummy.quaternion.setFromUnitVectors(up, spark.velocity.lengthSq() > 1e-6 ? scratch.heading.copy(spark.velocity).normalize() : up);
+          dummy.scale.set(size, size * (1 + spark.velocity.length() * 0.16), size);
+          mesh.setColorAt(index, t > 0.65 ? HOT : t > 0.3 ? FIRE : EMBER);
+        } else {
+          dummy.position.set(0, -100, 0);
+          dummy.scale.setScalar(0);
         }
-        const t = Math.max(0, spark.life / spark.maxLife);
-        const size = 0.12 * (0.45 + t * 0.65);
-        dummy.position.copy(spark.position);
-        dummy.quaternion.setFromUnitVectors(up, spark.velocity.lengthSq() > 1e-6 ? spark.velocity.clone().normalize() : up);
-        dummy.scale.set(size, size * (1 + spark.velocity.length() * 0.16), size);
-        mesh.setColorAt(index, t > 0.65 ? HOT : t > 0.3 ? FIRE : EMBER);
       } else {
         dummy.position.set(0, -100, 0);
         dummy.scale.setScalar(0);
@@ -281,8 +313,10 @@ export function Explosions({ renderRef }: { renderRef: MutableRefObject<YardRend
       dummy.updateMatrix();
       mesh.setMatrixAt(index, dummy.matrix);
     }
+    mesh.visible = alive > 0;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    sparksDirty.current = alive > 0;
   });
 
   return (

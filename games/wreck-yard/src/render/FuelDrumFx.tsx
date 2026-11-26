@@ -48,50 +48,56 @@ export function FuelDrumFx({ renderRef }: { renderRef: MutableRefObject<YardRend
   const sparks = useMemo(() => particles(SPARKS), []);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const up = useMemo(() => new THREE.Vector3(0, 1, 0), []);
+  const heading = useMemo(() => new THREE.Vector3(), []);
   const owed = useRef({ puffs: 0, sparks: 0 });
   const clock = useRef(0);
+  const puffsDirty = useRef(true);
+  const sparksDirty = useRef(true);
   const sparkColor = useMemo(() => new THREE.Color(2.4, 1.2, 0.35), []);
 
   useFrame(({ camera }, delta) => {
     clock.current += delta;
     const render = renderRef.current;
     const drums = render?.contraptions.drums ?? [];
-    const emitters: { at: THREE.Vector3; share: number; lit: boolean }[] = [];
+    const venting: { x: number; y: number; z: number }[] = [];
+    const lit: { x: number; y: number; z: number }[] = [];
+    let glowSlot = 0;
 
-    for (let index = 0; index < MAX_DROPPED_DRUMS; index += 1) {
-      const sprite = glows.current[index];
-      if (!sprite) continue;
-      const drum = drums[index];
-      const pose = drum ? render?.poses.get(drum.bodyId) : undefined;
-      if (!drum || !pose || !render) {
-        sprite.visible = false;
-        continue;
-      }
+    // Inspect every drum (road barrels, hazard drums, and dropped drums) so drums past index 7 still glow, smoke, and spark.
+    for (let index = 0; index < drums.length; index += 1) {
+      const drum = drums[index]!;
+      const pose = render?.poses.get(drum.bodyId);
+      if (!pose || !render) continue;
       const share = drum.damage / FUEL_DRUM.maxDamage;
-      const at = new THREE.Vector3(pose.position[0], pose.position[1], pose.position[2]);
-      const lit = drum.detonateAt !== null;
-      emitters.push({ at, share, lit });
-      if (!lit && share < HOT_SHARE) {
-        sprite.visible = false;
-        continue;
-      }
+      const isLit = drum.detonateAt !== null;
+      if (drumSmokePerSecond({ lit: isLit }) > 0) venting.push({ x: pose.position[0], y: pose.position[1], z: pose.position[2] });
+      if (isLit) lit.push({ x: pose.position[0], y: pose.position[1], z: pose.position[2] });
+      if (!isLit && share < HOT_SHARE) continue;
+      const sprite = glows.current[glowSlot];
+      if (!sprite) continue;
+      glowSlot += 1;
       // Lit: the pulse speeds up from 3 Hz to 15 Hz as the fuse runs out.
-      const fuseLeft = lit ? Math.max(0, (drum.detonateAt! - render.frame) / TICK_RATE) : 0;
-      const hertz = lit ? 3 + 12 * (1 - Math.min(1, fuseLeft / (FUEL_DRUM.fuseTicks / TICK_RATE))) : 1.2;
+      const fuseLeft = isLit ? Math.max(0, (drum.detonateAt! - render.frame) / TICK_RATE) : 0;
+      const hertz = isLit ? 3 + 12 * (1 - Math.min(1, fuseLeft / (FUEL_DRUM.fuseTicks / TICK_RATE))) : 1.2;
       const pulse = 0.5 + 0.5 * Math.sin(clock.current * hertz * Math.PI * 2);
       sprite.visible = true;
-      sprite.position.copy(at);
-      sprite.scale.setScalar(lit ? 1.5 + pulse * 0.6 : 1.3);
-      sprite.material.opacity = lit ? 0.45 + 0.55 * pulse : 0.25 + 0.2 * pulse;
+      sprite.position.set(pose.position[0], pose.position[1], pose.position[2]);
+      sprite.scale.setScalar(isLit ? 1.5 + pulse * 0.6 : 1.3);
+      sprite.material.opacity = isLit ? 0.45 + 0.55 * pulse : 0.25 + 0.2 * pulse;
+    }
+    for (let index = glowSlot; index < MAX_DROPPED_DRUMS; index += 1) {
+      const sprite = glows.current[index];
+      if (sprite) sprite.visible = false;
     }
 
-    owed.current.puffs += emitters.reduce((sum, e) => sum + drumSmokePerSecond(e) * delta, 0);
-    owed.current.sparks += emitters.reduce((sum, e) => sum + (e.lit ? 70 * delta : 0), 0);
-    const venting = emitters.filter((e) => drumSmokePerSecond(e) > 0);
-    const lit = emitters.filter((e) => e.lit);
+    owed.current.puffs += venting.length * LIT_PUFFS_PER_SECOND * delta;
+    owed.current.sparks += lit.length * 70 * delta;
+    if (venting.length > 0 && owed.current.puffs >= 1) puffsDirty.current = true;
+    if (lit.length > 0 && owed.current.sparks >= 1) sparksDirty.current = true;
 
     const puffMeshNow = puffMesh.current;
-    if (puffMeshNow) {
+    if (puffMeshNow && puffsDirty.current) {
+      let alive = 0;
       for (let index = 0; index < PUFFS; index += 1) {
         const puff = puffs[index]!;
         if (puff.life <= 0 && owed.current.puffs >= 1 && venting.length > 0) {
@@ -99,16 +105,22 @@ export function FuelDrumFx({ renderRef }: { renderRef: MutableRefObject<YardRend
           const source = venting[Math.floor(Math.random() * venting.length)]!;
           puff.maxLife = 1.2 + Math.random() * 0.8;
           puff.life = puff.maxLife;
-          puff.position.copy(source.at).add(new THREE.Vector3((Math.random() - 0.5) * 0.3, CAP, (Math.random() - 0.5) * 0.3));
+          puff.position.set(source.x + (Math.random() - 0.5) * 0.3, source.y + CAP, source.z + (Math.random() - 0.5) * 0.3);
           puff.velocity.set((Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.6, (Math.random() - 0.5) * 0.4);
         }
         if (puff.life > 0) {
           puff.life -= delta;
-          puff.position.addScaledVector(puff.velocity, delta);
-          const t = 1 - Math.max(0, puff.life / puff.maxLife);
-          dummy.position.copy(puff.position);
-          dummy.quaternion.copy(camera.quaternion);
-          dummy.scale.setScalar(0.18 + t * 0.6);
+          if (puff.life > 0) {
+            alive += 1;
+            puff.position.addScaledVector(puff.velocity, delta);
+            const t = 1 - Math.max(0, puff.life / puff.maxLife);
+            dummy.position.copy(puff.position);
+            dummy.quaternion.copy(camera.quaternion);
+            dummy.scale.setScalar(0.18 + t * 0.6);
+          } else {
+            dummy.position.set(0, -100, 0);
+            dummy.scale.setScalar(0);
+          }
         } else {
           dummy.position.set(0, -100, 0);
           dummy.scale.setScalar(0);
@@ -116,12 +128,15 @@ export function FuelDrumFx({ renderRef }: { renderRef: MutableRefObject<YardRend
         dummy.updateMatrix();
         puffMeshNow.setMatrixAt(index, dummy.matrix);
       }
+      puffMeshNow.visible = alive > 0;
       puffMeshNow.instanceMatrix.needsUpdate = true;
+      puffsDirty.current = alive > 0;
     }
     owed.current.puffs = Math.min(owed.current.puffs, 4);
 
     const sparkMeshNow = sparkMesh.current;
-    if (sparkMeshNow) {
+    if (sparkMeshNow && sparksDirty.current) {
+      let alive = 0;
       for (let index = 0; index < SPARKS; index += 1) {
         const spark = sparks[index]!;
         if (spark.life <= 0 && owed.current.sparks >= 1 && lit.length > 0) {
@@ -129,17 +144,23 @@ export function FuelDrumFx({ renderRef }: { renderRef: MutableRefObject<YardRend
           const source = lit[Math.floor(Math.random() * lit.length)]!;
           spark.maxLife = 0.35 + Math.random() * 0.35;
           spark.life = spark.maxLife;
-          spark.position.copy(source.at).add(new THREE.Vector3(0, CAP, 0));
+          spark.position.set(source.x, source.y + CAP, source.z);
           spark.velocity.set((Math.random() - 0.5) * 3, 3 + Math.random() * 3, (Math.random() - 0.5) * 3);
         }
         if (spark.life > 0) {
           spark.life -= delta;
-          spark.position.addScaledVector(spark.velocity, delta);
-          spark.velocity.y -= 12 * delta;
-          const size = 0.05 * Math.max(0.2, spark.life / spark.maxLife);
-          dummy.position.copy(spark.position);
-          dummy.quaternion.setFromUnitVectors(up, spark.velocity.clone().normalize());
-          dummy.scale.set(size, size * 3, size);
+          if (spark.life > 0) {
+            alive += 1;
+            spark.position.addScaledVector(spark.velocity, delta);
+            spark.velocity.y -= 12 * delta;
+            const size = 0.05 * Math.max(0.2, spark.life / spark.maxLife);
+            dummy.position.copy(spark.position);
+            dummy.quaternion.setFromUnitVectors(up, spark.velocity.lengthSq() > 1e-6 ? heading.copy(spark.velocity).normalize() : up);
+            dummy.scale.set(size, size * 3, size);
+          } else {
+            dummy.position.set(0, -100, 0);
+            dummy.scale.setScalar(0);
+          }
         } else {
           dummy.position.set(0, -100, 0);
           dummy.scale.setScalar(0);
@@ -147,7 +168,9 @@ export function FuelDrumFx({ renderRef }: { renderRef: MutableRefObject<YardRend
         dummy.updateMatrix();
         sparkMeshNow.setMatrixAt(index, dummy.matrix);
       }
+      sparkMeshNow.visible = alive > 0;
       sparkMeshNow.instanceMatrix.needsUpdate = true;
+      sparksDirty.current = alive > 0;
     }
     owed.current.sparks = Math.min(owed.current.sparks, 6);
   });

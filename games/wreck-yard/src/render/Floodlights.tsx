@@ -256,7 +256,7 @@ function GlassShards({ renderRef }: { renderRef: MutableRefObject<YardRender | n
 
     const target = mesh.current;
     if (!target) return;
-    let index = 0;
+    let anyActive = false;
     for (const slot of slots) {
       const seconds = now - slot.startedAt;
       // A rollback can undo a smash. Its glass then stops at once, with the lens whole again.
@@ -265,6 +265,16 @@ function GlassShards({ renderRef }: { renderRef: MutableRefObject<YardRender | n
         slot.flash.visible = slot.key !== null && seconds < FLASH_SECONDS;
         slot.flash.material.opacity = Math.max(0, 1 - seconds / FLASH_SECONDS);
       }
+      if (slot.key !== null) anyActive = true;
+    }
+    if (!anyActive) {
+      target.visible = false;
+      return;
+    }
+    target.visible = true;
+    let index = 0;
+    for (const slot of slots) {
+      const seconds = now - slot.startedAt;
       for (const shard of slot.shards) {
         if (slot.key === null) {
           dummy.position.set(0, -100, 0);

@@ -62,6 +62,8 @@ export function BuggyWheels({ renderRef, clipPlaneRef }: {
 
   useEffect(() => () => materials.forEach((material) => material.dispose()), [materials]);
 
+  const prevWheelValues = useRef<Float64Array | null>(null);
+
   useFrame(() => {
     const plane = clipPlaneRef?.current;
     if (plane) {
@@ -73,6 +75,27 @@ export function BuggyWheels({ renderRef, clipPlaneRef }: {
     }
 
     const wheels = renderRef.current?.buggyWheels;
+    let buf = prevWheelValues.current;
+    let changed = buf === null;
+    if (!buf) {
+      buf = new Float64Array(BUGGY_WHEELS.length * 3).fill(NaN);
+      prevWheelValues.current = buf;
+    }
+    for (let index = 0; index < BUGGY_WHEELS.length; index += 1) {
+      const wheel = wheels?.[index];
+      const comp = wheel?.compression ?? 0;
+      const steer = wheel?.steerAngleTurns ?? 0;
+      const spin = wheel?.spinTurns ?? 0;
+      const o = index * 3;
+      if (buf[o] !== comp || buf[o + 1] !== steer || buf[o + 2] !== spin) {
+        buf[o] = comp;
+        buf[o + 1] = steer;
+        buf[o + 2] = spin;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+
     for (const [index, spec] of BUGGY_WHEELS.entries()) {
       const wheel = wheels?.[index];
       transform.position.set(spec.localAnchor.x, spec.localAnchor.y - spec.suspensionRestLength + (wheel?.compression ?? 0), spec.localAnchor.z);

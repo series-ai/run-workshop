@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef, type MutableRefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { FLOOR_Y } from '../sim/constants';
 import type { YardMaterial } from '../sim/materials';
@@ -76,6 +76,24 @@ export function ImpactEffects({ renderRef }: { renderRef: MutableRefObject<YardR
   const tint = useMemo(() => new THREE.Color(), []);
   // A shared texture (style/glowTexture.ts): other effects use it too, so this component does not dispose it.
   const texture = useMemo(() => smokeTexture(), []);
+  const chipsDirty = useRef(true);
+
+  // Pre-allocate instanceColor before ShaderWarmup so the first crate smash or impact never compiles a shader mid-frame.
+  useLayoutEffect(() => {
+    const target = mesh.current;
+    if (!target) return;
+    dummy.position.set(0, -100, 0);
+    dummy.scale.setScalar(0);
+    dummy.updateMatrix();
+    for (let index = 0; index < CHIPS; index += 1) {
+      target.setMatrixAt(index, dummy.matrix);
+      target.setColorAt(index, CHIP_STYLE.spark.color);
+    }
+    target.instanceMatrix.needsUpdate = true;
+    if (target.instanceColor) target.instanceColor.needsUpdate = true;
+    target.visible = false;
+    chipsDirty.current = false;
+  }, [dummy]);
 
   /** Starts `count` chips of one kind at `at`, from the free pool. A harder hit throws them faster. */
   const launch = (kind: keyof typeof CHIP_STYLE, count: number, at: readonly number[], speed: number, random: () => number) => {
@@ -92,6 +110,7 @@ export function ImpactEffects({ renderRef }: { renderRef: MutableRefObject<YardR
       chip.velocity.set(random() * 2 - 1, random() * 1.2 + 0.3, random() * 2 - 1).normalize()
         .multiplyScalar(style.speed * (0.5 + random() * 0.8) * Math.min(1.6, speed / 6 + 0.4));
     }
+    if (launched > 0) chipsDirty.current = true;
   };
   /** Starts a dust puff at `at`. The oldest puff gives way when all are in use. */
   const puff = (at: readonly number[], speed: number) => {
@@ -154,33 +173,43 @@ export function ImpactEffects({ renderRef }: { renderRef: MutableRefObject<YardR
     }
 
     const target = mesh.current;
-    if (!target) return;
-    chips.forEach((chip, index) => {
+    if (!target || !chipsDirty.current) return;
+    let alive = 0;
+    for (let index = 0; index < CHIPS; index += 1) {
+      const chip = chips[index]!;
       if (chip.life > 0) {
         const style = CHIP_STYLE[chip.kind];
         chip.life -= delta;
-        chip.velocity.y -= style.gravity * delta;
-        chip.position.addScaledVector(chip.velocity, delta);
-        if (chip.position.y < FLOOR_Y + 0.01) {
-          chip.position.y = FLOOR_Y + 0.01;
-          chip.velocity.set(chip.velocity.x * 0.4, Math.abs(chip.velocity.y) * 0.25, chip.velocity.z * 0.4);
+        if (chip.life > 0) {
+          alive += 1;
+          chip.velocity.y -= style.gravity * delta;
+          chip.position.addScaledVector(chip.velocity, delta);
+          if (chip.position.y < FLOOR_Y + 0.01) {
+            chip.position.y = FLOOR_Y + 0.01;
+            chip.velocity.set(chip.velocity.x * 0.4, Math.abs(chip.velocity.y) * 0.25, chip.velocity.z * 0.4);
+          }
+          const t = Math.max(0, chip.life / chip.maxLife);
+          const size = style.size * (0.4 + 0.6 * t);
+          dummy.position.copy(chip.position);
+          dummy.quaternion.setFromUnitVectors(up, chip.velocity.lengthSq() > 1e-6 ? heading.copy(chip.velocity).normalize() : up);
+          dummy.scale.set(size, size * (1 + style.stretch * Math.min(1, chip.velocity.length() / 4)), size);
+          // Sparks cool to dark red. Splinters and glass keep their color.
+          target.setColorAt(index, chip.kind === 'spark' ? tint.copy(CHIP_STYLE.spark.color).multiplyScalar(0.35 + 0.65 * t) : style.color);
+        } else {
+          dummy.position.set(0, -100, 0);
+          dummy.scale.setScalar(0);
         }
-        const t = Math.max(0, chip.life / chip.maxLife);
-        const size = style.size * (0.4 + 0.6 * t);
-        dummy.position.copy(chip.position);
-        dummy.quaternion.setFromUnitVectors(up, chip.velocity.lengthSq() > 1e-6 ? heading.copy(chip.velocity).normalize() : up);
-        dummy.scale.set(size, size * (1 + style.stretch * Math.min(1, chip.velocity.length() / 4)), size);
-        // Sparks cool to dark red. Splinters and glass keep their color.
-        target.setColorAt(index, chip.kind === 'spark' ? tint.copy(CHIP_STYLE.spark.color).multiplyScalar(0.35 + 0.65 * t) : style.color);
       } else {
         dummy.position.set(0, -100, 0);
         dummy.scale.setScalar(0);
       }
       dummy.updateMatrix();
       target.setMatrixAt(index, dummy.matrix);
-    });
+    }
+    target.visible = alive > 0;
     target.instanceMatrix.needsUpdate = true;
     if (target.instanceColor) target.instanceColor.needsUpdate = true;
+    chipsDirty.current = alive > 0;
   });
 
   return (
