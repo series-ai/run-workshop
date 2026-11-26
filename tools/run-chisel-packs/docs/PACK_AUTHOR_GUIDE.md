@@ -137,3 +137,22 @@ Use the pack's `props_collectibles_<pack>.py` module. Register loose world model
 Register hand models in `COLLECTIBLE_HELD` for the intended hand. Set the grip point at the origin. Match the outline and the main details when an item has both forms. The world model uses the prop palette. The held model uses the avatar palette.
 
 Check world pickups at native scale and at thumbnail size. Run `npm run validate` to check hand clearance and the cross-pack triangle budget. Search the Asset Gallery for `prop_pickup` to find the world models. Select the held items in the Avatar Lab to check their placement on the rig.
+
+---
+
+## 6. Pure Code-Gen Craft Primitives (`polycraft.py`) & Scene Execution Checklist
+
+Every prop written via `polykit.write_prop_glb()` automatically receives **16-ray BVH crevice AO + dihedral edge-wear curvature baking** into vertex colors (`0 KB` textures, `0` runtime cost). To maximize visual craft on new packs, compose hero assets from `tools/run-chisel-packs/blender/polycraft.py` (also re-exported on `polykit`) instead of stacking bare rectangular blocks:
+
+- `pk.faceted_arch_shell(p, cx, cz, stations, mirror_x=1, ...)` — multi-ring chamfered lofted shells for arched armor, domes, hoods, and curved masonry.
+- `pk.fretwork_band(p, center, normal, up, width, height, depth, cells, ...)` — 3D recessed/raised geometric friezes and armor borders.
+- `pk.scale_mail_patch(p, origin, right, down, normal, cols, rows, sw, sh, ...)` — staggered overlapping beveled scales, shingles, or armor lames.
+- `pk.jagged_flame_spire(p, base_y, blades, region='eye')` — multi-blade spiraling angular low-poly fire spires.
+- `pk.geometric_emblem(p, x, y, z, size, ...)` — chiseled concentric geometric heraldry for banners and shields.
+
+### Hero Scene Execution Checklist (New Packs & Layouts)
+
+1. **Composition**: Frame the hero route end with looming 3/4 foreground silhouettes, leading parapets/curbs, dense storytelling clutter, at least one deliberate asymmetric hero break (broken statue/rubble/sign), and overhead framing (vaults, trusses, chandeliers, awnings).
+2. **Color & Light Separation**: Keep architecture desaturated (`#55–#75` slate/stone/plaster tones); pair neutral foreground lighting against luminous colored depth fog (`stageLighting.ts`), 3–6 local practical `ROUTE_LIGHTS` (`routeCast.ts`), and `ROUTE_PARTICLES` + `ROUTE_VOLUMETRICS` (`StageParticles.tsx` — always `Points`, never transparent `Mesh` planes before `GTAOPass`).
+3. **Halo Discipline**: Keep `lights/<pack>.json` glow radii tight (`<= 1.6 m` fires, `<= 0.95 m` chandeliers) so sculpted silhouettes stay razor-sharp.
+4. **Iterate Visually**: Run fast `npm run catalog -- --pack <pack>` -> `build:local` -> `verify:routes -- --only '<layout>/main'` passes (~12 s) until renders hold up side-by-side against reference art, then run full `npm run build && npm run validate && npm run meter:layouts`.

@@ -72,44 +72,69 @@ const FRAGMENT = /* glsl */ `
   }
 `
 
+interface VolumetricMistSpec {
+  center: readonly [number, number, number]
+  spread: readonly [number, number, number]
+  count: number
+  color: string
+  baseSize: number
+  opacity: number
+}
+
+/** Data-driven GTAO-safe Points-based volumetric haze columns (never use transparent Mesh planes before GTAOPass). */
+const ROUTE_VOLUMETRICS: Readonly<Partial<Record<`${ContextPackKey}/${string}`, VolumetricMistSpec>>> = {
+  'monsters/ash-king-colonnade': {
+    center: [0, 2.2, -9.85], spread: [4.2, 5.4, 2.6], count: 24, color: '#58ff96', baseSize: 82, opacity: 0.068,
+  },
+}
+
 const MIST_VERT = /* glsl */ `
   attribute float aScale;
   uniform float uTime;
+  uniform float uBaseSize;
+  uniform float uBaseY;
+  uniform float uHeight;
   varying float vAlpha;
   void main() {
     vec3 pos = position;
     pos.x += sin(uTime * 0.35 + position.y * 0.8) * 0.14;
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-    gl_PointSize = clamp((aScale * 72.0) / max(3.0, -mvPosition.z) * 5.2, 24.0, 220.0);
-    vAlpha = 1.0 - smoothstep(1.8, 7.6, position.y);
+    gl_PointSize = clamp((aScale * uBaseSize) / max(3.0, -mvPosition.z) * 5.2, 24.0, 240.0);
+    vAlpha = 1.0 - smoothstep(uBaseY, uBaseY + uHeight, position.y);
     gl_Position = projectionMatrix * mvPosition;
   }
 `
 
 const MIST_FRAG = /* glsl */ `
   uniform vec3 uColor;
+  uniform float uOpacity;
   varying float vAlpha;
   void main() {
     vec2 p = gl_PointCoord * 2.0 - 1.0;
     float r2 = dot(p, p);
     if (r2 > 1.0) discard;
-    float g = pow(1.0 - r2, 2.4);
-    gl_FragColor = vec4(uColor, g * (0.045 + 0.045 * vAlpha));
+    float g = pow(1.0 - r2, 2.3);
+    gl_FragColor = vec4(uColor, g * uOpacity * (0.55 + 0.65 * vAlpha));
   }
 `
 
-/** GTAO-safe Points-based volumetric emerald haze column rising from the central soul altar. */
-function EmeraldHallMist() {
+/** GTAO-safe Points-based volumetric mist/light-haze column for any desktop hero route. */
+function StageVolumetricMist({ spec }: { spec: VolumetricMistSpec }) {
   const matRef = useRef<ShaderMaterial | null>(null)
   const res = useMemo(() => {
     const pts: number[] = []
     const scales: number[] = []
-    for (let i = 0; i < 16; i++) {
-      const t = i / 15
+    for (let i = 0; i < spec.count; i++) {
+      const t = spec.count > 1 ? i / (spec.count - 1) : 0
       const angle = i * 2.39996
-      const spread = 0.25 + t * 1.45
-      pts.push(Math.cos(angle) * spread, 2.2 + t * 5.0, -9.85 + Math.sin(angle) * spread * 0.45)
-      scales.push(0.9 + t * 0.9)
+      const rx = (0.18 + t * 0.82) * spec.spread[0] * 0.5
+      const rz = (0.18 + t * 0.82) * spec.spread[2] * 0.5
+      pts.push(
+        spec.center[0] + Math.cos(angle) * rx,
+        spec.center[1] + t * spec.spread[1],
+        spec.center[2] + Math.sin(angle) * rz,
+      )
+      scales.push(0.85 + t * 0.95)
     }
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(pts), 3))
@@ -117,13 +142,20 @@ function EmeraldHallMist() {
     const material = new ShaderMaterial({
       vertexShader: MIST_VERT,
       fragmentShader: MIST_FRAG,
-      uniforms: { uTime: { value: 0 }, uColor: { value: new Color('#58ff96') } },
+      uniforms: {
+        uTime: { value: 0 },
+        uColor: { value: new Color(spec.color) },
+        uBaseSize: { value: spec.baseSize },
+        uBaseY: { value: spec.center[1] },
+        uHeight: { value: spec.spread[1] },
+        uOpacity: { value: spec.opacity },
+      },
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
     })
     return { geometry, material }
-  }, [])
+  }, [spec])
   useEffect(() => {
     matRef.current = res.material
     return () => {
@@ -193,11 +225,12 @@ export function StageParticles({ context, layoutId }: { context: ContextPackKey;
     if (matRef.current) matRef.current.uniforms.uTime!.value += Math.min(delta, 0.05)
   })
 
-  if (!resources) return null
+  const volSpec = layoutId ? ROUTE_VOLUMETRICS[`${context}/${layoutId}`] : undefined
+  if (!resources && !volSpec) return null
   return (
     <>
-      <points geometry={resources.geometry} material={resources.material} renderOrder={2.5} frustumCulled={false} />
-      {context === 'monsters' && layoutId === 'ash-king-colonnade' && <EmeraldHallMist />}
+      {resources && <points geometry={resources.geometry} material={resources.material} renderOrder={2.5} frustumCulled={false} />}
+      {volSpec && <StageVolumetricMist spec={volSpec} />}
     </>
   )
 }

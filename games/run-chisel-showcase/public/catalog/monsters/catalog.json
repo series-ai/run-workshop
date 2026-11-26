@@ -8482,20 +8482,20 @@
       "relativePath": "props/prop_monsters_env_vault_guardian.glb",
       "nodeName": "prop_monsters_env_vault_guardian",
       "label": "Horned Warden Statue",
-      "triangles": 2103,
+      "triangles": 2163,
       "bounds": {
         "min": [
-          -1.41607,
+          -1.45682,
           0,
           -1.007
         ],
         "max": [
-          1.41607,
+          1.45682,
           4.4,
           1.007
         ],
         "size": [
-          2.83214,
+          2.91364,
           4.4,
           2.014
         ]
@@ -9317,17 +9317,17 @@
       "triangles": 2603,
       "bounds": {
         "min": [
-          -3.04455,
+          -3.13217,
           0,
           -1.935
         ],
         "max": [
-          3.04455,
+          3.13217,
           9.379,
           1.935
         ],
         "size": [
-          6.08909,
+          6.26433,
           9.379,
           3.87
         ]
@@ -12174,20 +12174,20 @@
       "relativePath": "props/prop_monsters_env_carve_guardian.glb",
       "nodeName": "prop_monsters_env_carve_guardian",
       "label": "Stone Hall Guardian",
-      "triangles": 2103,
+      "triangles": 2163,
       "bounds": {
         "min": [
-          -1.37217,
+          -1.41166,
           0,
           -0.8109
         ],
         "max": [
-          1.37217,
+          1.41166,
           4.1684,
           0.8109
         ],
         "size": [
-          2.74434,
+          2.82332,
           4.1684,
           1.6218
         ]
@@ -12203,17 +12203,17 @@
       "triangles": 2579,
       "bounds": {
         "min": [
-          -2.58291,
+          -2.65724,
           0,
           -1.59133
         ],
         "max": [
-          2.58291,
+          2.65724,
           8.03135,
           1.59133
         ],
         "size": [
-          5.16582,
+          5.31449,
           8.03135,
           3.18266
         ]
@@ -12528,6 +12528,58 @@
           2.45651,
           1.98571,
           0.89651
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_hall_guardian_broken",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_hall_guardian_broken.glb",
+      "nodeName": "prop_monsters_env_hall_guardian_broken",
+      "label": "Broken Dwarven Guardian Statue",
+      "triangles": 1969,
+      "bounds": {
+        "min": [
+          -1.66078,
+          0,
+          -0.954
+        ],
+        "max": [
+          1.66078,
+          4.09997,
+          0.954
+        ],
+        "size": [
+          3.32155,
+          4.09997,
+          1.908
+        ]
+      }
+    },
+    {
+      "id": "prop_monsters_env_hall_guardian_head",
+      "pack": "monsters",
+      "leaf": "world",
+      "relativePath": "props/prop_monsters_env_hall_guardian_head.glb",
+      "nodeName": "prop_monsters_env_hall_guardian_head",
+      "label": "Fallen Guardian Stone Head",
+      "triangles": 300,
+      "bounds": {
+        "min": [
+          -0.65756,
+          0,
+          -0.67271
+        ],
+        "max": [
+          0.65756,
+          1.43658,
+          0.67271
+        ],
+        "size": [
+          1.31512,
+          1.43658,
+          1.34543
         ]
       }
     },
@@ -39643,24 +39695,6 @@
             "rotationY": 0.39
           },
           {
-            "id": "prop_monsters_env_hall_chandelier",
-            "position": [
-              0,
-              6.2,
-              -2
-            ],
-            "rotationY": 0.39
-          },
-          {
-            "id": "prop_monsters_env_hall_chandelier",
-            "position": [
-              0,
-              6.45,
-              -7.4
-            ],
-            "rotationY": 0.78
-          },
-          {
             "id": "prop_monsters_env_carve_guardian",
             "position": [
               -2.85,
@@ -39686,15 +39720,6 @@
               -6.15
             ],
             "rotationY": 1.48
-          },
-          {
-            "id": "prop_monsters_env_carve_guardian",
-            "position": [
-              3.3,
-              0.16,
-              -6.15
-            ],
-            "rotationY": -1.48
           },
           {
             "id": "prop_monsters_env_hall_colossus",
@@ -39841,13 +39866,40 @@
             "rotationY": 1.65
           },
           {
-            "id": "prop_monsters_env_dress_fallen_boulder",
+            "id": "prop_monsters_env_hall_guardian_broken",
             "position": [
-              1.75,
+              3.3,
               0.16,
-              -5.65
+              -6.15
             ],
-            "rotationY": 0.8
+            "rotationY": -1.48
+          },
+          {
+            "id": "prop_monsters_env_hall_guardian_head",
+            "position": [
+              1.45,
+              0.16,
+              -5.45
+            ],
+            "rotationY": -2.35
+          },
+          {
+            "id": "prop_monsters_env_hall_chandelier",
+            "position": [
+              0,
+              5.78,
+              -2.2
+            ],
+            "rotationY": 0.39
+          },
+          {
+            "id": "prop_monsters_env_hall_chandelier",
+            "position": [
+              0,
+              6.2,
+              -7.1
+            ],
+            "rotationY": 0.78
           }
         ],
         "route": [

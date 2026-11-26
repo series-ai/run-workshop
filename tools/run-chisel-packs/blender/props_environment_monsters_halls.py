@@ -469,7 +469,7 @@ def colonnade(p):
     # molded 9-voussoir archivolt, 3D Greek-key Dwarven fretwork entablature, turned stone balustrade,
     # deeply recessed aisle Gothic blind lancet, AND upper Dwarven clerestory gallery with pointed
     # blind arches, stepped bevel pilasters, diagonal vault springer ribs, and cornice frieze.
-    from props_environment_monsters_statuary import fretwork_band
+    from polycraft import fretwork_band
     with p.placed(Matrix.Translation(V(0, 0, .90))):
         archivolt(p, 2.40, 2.60, .82, .48, trim='skin', segments=9)
     p.plate(V(0, 3.58, 1.20), Z, Y, .30, .36, .06, 'accent', shrink=.68)

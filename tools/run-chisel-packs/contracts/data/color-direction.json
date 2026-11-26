@@ -11487,6 +11487,24 @@
             "secondary": "#292623",
             "accent": "#7a7568",
             "metal": "#424a4c"
+          },
+          "prop_monsters_env_hall_guardian_broken": {
+            "skin": "#6e726e",
+            "hair": "#4b504e",
+            "primary": "#535855",
+            "secondary": "#2b3030",
+            "accent": "#969a92",
+            "metal": "#5c6261",
+            "eye": "#5cff92"
+          },
+          "prop_monsters_env_hall_guardian_head": {
+            "skin": "#6e726e",
+            "hair": "#4b504e",
+            "primary": "#535855",
+            "secondary": "#2b3030",
+            "accent": "#969a92",
+            "metal": "#5c6261",
+            "eye": "#5cff92"
           }
         }
       },

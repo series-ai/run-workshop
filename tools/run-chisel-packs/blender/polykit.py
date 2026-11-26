@@ -2278,3 +2278,13 @@ def script_args(description, *names):
     for name in names:
         parser.add_argument(f'--{name}', type=Path, required=True)
     return parser.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
+
+
+# Re-export canonical Synty-grade pure-code-gen sculpting primitives for all packs.
+from polycraft import (  # noqa: E402, F401
+    faceted_arch_shell,
+    fretwork_band,
+    geometric_emblem,
+    jagged_flame_spire,
+    scale_mail_patch,
+)

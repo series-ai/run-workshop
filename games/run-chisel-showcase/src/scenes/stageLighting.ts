@@ -253,14 +253,14 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
       'ash-king-colonnade': {
         lighting: {
           // Neutral graphite foreground illumination vs. luminous emerald mid/back mist & rim light
-          hemisphere: { sky: '#9cb3aa', ground: '#343638', intensity: 1.85 },
+          hemisphere: { sky: '#a2bcb2', ground: '#343739', intensity: 1.92 },
           key: { position: [-6, 10, 5], color: '#f2ece0', intensity: 2.05 },
-          directionals: [{ position: [0, 8, -14], color: '#5eff96', intensity: 2.25 }],
+          directionals: [{ position: [0, 8, -14], color: '#64ff9c', intensity: 2.35 }],
           specular: 0.62,
           metalRoughness: 0.32,
         },
         route: {
-          fog: { color: '#276649', near: 7.5, far: 28 },
+          fog: { color: '#2c6e4e', near: 7.0, far: 27 },
         },
       },
       'lanternroot-grotto': {

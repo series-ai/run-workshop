@@ -14063,24 +14063,6 @@
         "rotationY": 0.39
       },
       {
-        "id": "prop_monsters_env_hall_chandelier",
-        "position": [
-          0,
-          6.2,
-          -2
-        ],
-        "rotationY": 0.39
-      },
-      {
-        "id": "prop_monsters_env_hall_chandelier",
-        "position": [
-          0,
-          6.45,
-          -7.4
-        ],
-        "rotationY": 0.78
-      },
-      {
         "id": "prop_monsters_env_carve_guardian",
         "position": [
           -2.85,
@@ -14106,15 +14088,6 @@
           -6.15
         ],
         "rotationY": 1.48
-      },
-      {
-        "id": "prop_monsters_env_carve_guardian",
-        "position": [
-          3.3,
-          0.16,
-          -6.15
-        ],
-        "rotationY": -1.48
       },
       {
         "id": "prop_monsters_env_hall_colossus",
@@ -14261,13 +14234,40 @@
         "rotationY": 1.65
       },
       {
-        "id": "prop_monsters_env_dress_fallen_boulder",
+        "id": "prop_monsters_env_hall_guardian_broken",
         "position": [
-          1.75,
+          3.3,
           0.16,
-          -5.65
+          -6.15
         ],
-        "rotationY": 0.8
+        "rotationY": -1.48
+      },
+      {
+        "id": "prop_monsters_env_hall_guardian_head",
+        "position": [
+          1.45,
+          0.16,
+          -5.45
+        ],
+        "rotationY": -2.35
+      },
+      {
+        "id": "prop_monsters_env_hall_chandelier",
+        "position": [
+          0,
+          5.78,
+          -2.2
+        ],
+        "rotationY": 0.39
+      },
+      {
+        "id": "prop_monsters_env_hall_chandelier",
+        "position": [
+          0,
+          6.2,
+          -7.1
+        ],
+        "rotationY": 0.78
       }
     ],
     "route": [

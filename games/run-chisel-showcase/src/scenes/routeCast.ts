@@ -103,12 +103,12 @@ const ROUTE_LIGHTS: Readonly<Partial<Record<`${ContextPackKey}/${string}`, reado
     { position: [1.1, 1.4, 7.0], color: '#ffaa42', intensity: 8, distance: 12 },
     { position: [-3.0, 2.4, 11.2], color: '#42d896', intensity: 7, distance: 14 },
     // Grand Vaulted Hall practicals (neutral/warm foreground contrast + even luminous emerald mid/back hall)
-    { position: [0.0, 2.9, -9.6], color: '#54ff8e', intensity: 22, distance: 22 },
-    { position: [-2.2, 5.8, -9.2], color: '#4cf488', intensity: 9, distance: 22 },
-    { position: [2.2, 5.8, -9.2], color: '#4cf488', intensity: 9, distance: 22 },
+    { position: [0.0, 2.9, -9.6], color: '#54ff8e', intensity: 23, distance: 22 },
+    { position: [-2.4, 6.2, -9.0], color: '#50f88e', intensity: 14, distance: 24 },
+    { position: [2.4, 6.2, -9.0], color: '#50f88e', intensity: 14, distance: 24 },
     { position: [0.0, 3.6, -5.8], color: '#8ae8b8', intensity: 10, distance: 14 },
-    { position: [0.0, 7.0, -1.8], color: '#ff9634', intensity: 12, distance: 14 },
-    { position: [0.0, 7.3, -7.4], color: '#ff9836', intensity: 12, distance: 14 },
+    { position: [0.0, 6.6, -2.2], color: '#ff9634', intensity: 12, distance: 14 },
+    { position: [0.0, 7.0, -7.1], color: '#ff9836', intensity: 13, distance: 14 },
   ],
   'medieval/harrowgate': [
     { position: [-2.0, 4.8, 10.0], color: '#ffb852', intensity: 10, distance: 13 },
