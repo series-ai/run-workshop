@@ -1073,11 +1073,11 @@ def castle_crag(p):
         (-2.2, 0.0, .4, 2.4, 1.15, False),
         (1.8, 0.0, .6, 2.6, 1.25, False),
         (0.0, 0.0, -.5, 2.2, 1.05, False),
-        (-1.1, 2.1, .8, 2.0, 1.35, False),
-        (1.4, 2.5, .9, 1.9, 1.45, False),
-        (0.1, 3.8, 1.1, 1.65, 1.45, True),
-        (-2.8, 1.4, -.4, 1.35, 1.10, True),
-        (3.1, 1.2, -.2, 1.45, 1.05, True),
+        (-1.1, 2.0, .8, 2.0, 1.35, False),
+        (1.4, 2.4, .9, 1.9, 1.45, False),
+        (0.1, 3.6, 1.1, 1.65, 1.45, True),
+        (-2.6, 0.0, -.3, 1.50, 1.15, True),
+        (2.8, 0.0, -.2, 1.60, 1.10, True),
     )
     stratified_rock_cluster(p, boulders, region='skin', shade_region='primary', moss_region='hair', seed=411)
 
@@ -1110,43 +1110,161 @@ def cobbled_causeway(p):
 
 
 def gable_dress(p):
-    """Close-studded half-timber gable wall dressing with casement window, shutters, flowerbox & ivy.
+    """Close-studded half-timber gable wall dressing with elevated shuttered window, flowerbox, hoist & ivy.
 
     Mounts flush on a 4 m wide cottage side wall at Z=0 facing -Z (`Y=0..4.5` covers wall + gable peak).
     """
     # Vertical studs, horizontal bressumer beams, and herringbone diagonal timber braces on the upper gable
-    for y in (1.15, 2.32, 3.15):
-        span = 3.70 if y < 2.6 else 2.25
+    for y in (1.15, 2.02, 3.12):
+        span = 3.72 if y < 2.6 else 2.28
         _block(p, 0, -.035, y - .06, y + .06, span, .07, 'secondary', ao=-.02)
-    for x in (-1.75, -.86, .86, 1.75):
-        _block(p, x, -.035, .10, 2.34, .11, .07, 'secondary')
-    # Diagonal half-timber knee & gable braces
+    for x in (-1.75, -.94, .94, 1.75):
+        _block(p, x, -.035, .10, 2.04, .11, .07, 'secondary')
+    for x in (-1.45, 1.45):
+        _block(p, x, -.035, 2.04, 3.12, .10, .07, 'secondary')
+    # Diagonal half-timber knee & gable braces framing the elevated window
     for sx in (-1, 1):
-        stick(p, (sx * 1.65, 2.32, -.04), (sx * .78, 3.14, -.04), .055, .055, 4, 'secondary')
-        stick(p, (sx * .82, 3.15, -.04), (0.0, 4.10, -.04), .050, .050, 4, 'secondary')
-        stick(p, (sx * 1.68, 1.20, -.04), (sx * .92, 2.28, -.04), .048, .048, 4, 'secondary')
-    # Recessed upper-story leaded casement window with terracotta shutters & blooming window box
-    _block(p, 0, -.04, 1.32, 2.14, .88, .08, 'secondary', ao=-.04)
-    _block(p, 0, -.06, 1.40, 2.06, .74, .05, 'eye', ao=.10)
-    _block(p, 0, -.08, 1.40, 2.06, .045, .04, 'secondary')
-    _block(p, 0, -.08, 1.71, 1.75, .74, .04, 'secondary')
+        stick(p, (sx * 1.65, 2.04, -.04), (sx * .88, 3.10, -.04), .055, .055, 4, 'secondary')
+        stick(p, (sx * .86, 3.12, -.04), (0.0, 4.12, -.04), .052, .052, 4, 'secondary')
+        stick(p, (sx * 1.68, 1.18, -.04), (sx * .98, 2.00, -.04), .048, .048, 4, 'secondary')
+    # Elevated leaded casement window (`y = 2.08..2.98`, cleanly above foreground stone parapets)
+    _block(p, 0, -.04, 2.08, 2.98, .96, .08, 'secondary', ao=-.04)
+    _block(p, 0, -.06, 2.16, 2.90, .80, .05, 'eye', ao=.14)
+    _block(p, 0, -.08, 2.16, 2.90, .045, .04, 'secondary')
+    _block(p, 0, -.08, 2.51, 2.55, .80, .04, 'secondary')
     for sx in (-1, 1):
-        _block(p, sx * .58, -.07, 1.38, 2.08, .32, .05, 'accent', ao=.03)
-    # Stone sill + overflowing wooden flowerbox with leafy tufts & red/cream blossoms
-    _block(p, 0, -.14, 1.16, 1.34, 1.02, .22, 'primary', bevel=.012, ao=.02)
-    for k, fx in enumerate((-.34, -.12, .12, .34)):
-        clump(p, fx, 1.30, -.16, .16, .18, 'hair', n=5, seed=71 + k)
-        flower_head(p, fx, 1.48 + .02 * (k % 2), -.20, .065, 'accent' if k % 2 == 0 else 'skin')
-    # Upper gable loft shuttered light
-    _block(p, 0, -.04, 2.48, 3.06, .62, .08, 'secondary')
-    _block(p, 0, -.06, 2.54, 3.00, .48, .05, 'eye', ao=.10)
-    _block(p, 0, -.08, 2.54, 3.00, .04, .04, 'secondary')
-    # Creeping corner ivy climbing up the left timber post onto the bressumer
+        _block(p, sx * .62, -.07, 2.14, 2.92, .34, .05, 'accent', ao=.04)
+        _block(p, sx * .62, -.095, 2.34, 2.39, .30, .02, 'metal')
+        _block(p, sx * .62, -.095, 2.70, 2.75, .30, .02, 'metal')
+    # Molded sill + overflowing wooden flowerbox with leafy tufts & red/cream blossoms
+    _block(p, 0, -.15, 1.90, 2.10, 1.14, .24, 'primary', bevel=.014, ao=.02)
+    for k, fx in enumerate((-.38, -.13, .13, .38)):
+        clump(p, fx, 2.08, -.17, .17, .19, 'hair', n=5, seed=71 + k)
+        flower_head(p, fx, 2.26 + .03 * (k % 2), -.22, .075, 'accent' if k % 2 == 0 else 'skin')
+    # Projecting timber gable hoist beam + iron pulley wheel + hanging lantern under the gable peak
+    _block(p, 0, -.18, 3.68, 3.82, .14, .36, 'secondary', ao=.04)
+    stick(p, (0, 3.22, -.04), (0, 3.70, -.28), .04, .04, 4, 'secondary')
+    p.prism((-.05, 3.60, -.30), (.05, 3.60, -.30), .10, .10, 6, 'metal', up=Y)
+    stick(p, (0, 3.52, -.30), (0, 3.24, -.30), .012, .012, 3, 'metal')
+    _block(p, 0, -.30, 3.06, 3.24, .15, .15, 'eye', ao=.18)
+    _block(p, 0, -.30, 3.24, 3.30, .20, .20, 'metal', taper=.35)
+    # Creeping corner ivy climbing up both timber posts onto the bressumer
     stems = (
-        ((-1.62, 0.0), (-1.45, .85), (-1.58, 1.75), (-1.20, 2.38)),
-        ((-1.48, 1.10), (-1.05, 1.45), (-.80, 1.95)),
+        ((-1.62, 0.0), (-1.45, .85), (-1.58, 1.75), (-1.18, 2.28)),
+        ((-1.48, 1.10), (-1.05, 1.45), (-.82, 1.92)),
+        ((1.58, 0.0), (1.42, .90), (1.52, 1.68)),
     )
     ivy_spray(p, stems, 19, face=-.05, density=1.0, size=.22)
+
+
+def flowerbed(p):
+    """2.3 m raised dressed-stone cottage garden planter with lush shrubs, blossoms & stepping stones.
+
+    Faces -Z; stepping stones fan out in front (`z < 0`) to soften straight causeway edges.
+    """
+    # Low weathered limestone kerb surround filled with dark loam
+    _block(p, 0, .18, 0, .26, 2.18, .74, 'secondary', ao=-.08, cap_start=False)
+    for k in range(5):
+        cx = -.88 + k * .44
+        _block(p, cx, -.20, 0, .32 + jit(k * 7, .018), .41, .16, 'skin' if k % 2 == 0 else 'primary',
+               bevel=.014, ao=.04 if k % 2 else -.04, cap_start=False)
+        _block(p, cx, .56, 0, .32 + jit(k * 9 + 3, .016), .41, .16, 'primary' if k % 2 == 0 else 'skin',
+               bevel=.014, ao=-.03, cap_start=False)
+    for sx in (-1, 1):
+        _block(p, sx * 1.10, .18, 0, .33, .16, .88, 'primary', bevel=.014, cap_start=False)
+    # Sculpted angular geodesic foliage clusters tucked into the planter (matches Synty faceted bushes)
+    faceted_foliage_cluster(
+        p,
+        (
+            (-.64, .34, .16, .38, .72),
+            (-.16, .40, .20, .44, .76),
+            (.32, .38, .18, .42, .74),
+            (.70, .32, .15, .34, .70),
+        ),
+        region='hair',
+        seed=81,
+        jitter=.22,
+    )
+    # Vibrant multi-colored cottage blossom clusters perched across the faceted foliage
+    blooms = (
+        (-.74, .66, .04, .095, 'accent'), (-.50, .64, -.02, .085, 'metal'), (-.60, .74, .22, .085, 'skin'),
+        (-.18, .78, .06, .10, 'accent'), (.06, .82, .02, .095, 'metal'), (.24, .76, .18, .09, 'eye'),
+        (.00, .80, .30, .085, 'skin'), (.52, .68, .02, .095, 'accent'), (.74, .62, -.04, .085, 'metal'),
+        (.64, .70, .20, .085, 'eye'), (-.34, .64, -.06, .08, 'skin'), (.36, .62, -.06, .08, 'accent'),
+    )
+    for fx, fy, fz, fr, freg in blooms:
+        flower_head(p, fx, fy, fz, fr, freg)
+    # Soft blade tufts along the kerb & three irregular stepping stones fanning onto the lawn
+    for k, (gx, gz) in enumerate(((-.92, -.34), (.18, -.32), (.94, -.35))):
+        blade_tuft(p, gx, gz, .28, 0.0, seed=91 + k, blades=4, regions=('hair', 'primary'), width=.025)
+    for k, (sx, sz, sw, sd) in enumerate(((-.58, -.58, .52, .38), (.16, -.74, .58, .42), (.78, -.56, .46, .36))):
+        _block(p, sx, sz, 0, .055 + jit(k * 5, .008), sw, sd, 'skin' if k % 2 == 0 else 'primary',
+               bevel=.014, ao=.03 if k % 2 else -.03, cap_start=False)
+
+
+def knight_statue(p):
+    """Carved weathered-limestone guardian knight statue on a stepped octagonal pedestal.
+
+    Directly echoes Synty POLYGON Fantasy Kingdom's iconic flanking approach statues (`Y=0..2.95`, faces -Z).
+    """
+    # Stepped octagonal weathered stone pedestal with cornice moulding & mossy base
+    p.lathe([(.66, 0), (.62, .16), (.52, .24), (.44, .28), (.43, .76), (.56, .84), (.54, .94)],
+            8, 'skin', cap_start=True, cap_end=True,
+            band_regions=['primary', 'skin', 'primary', 'skin', 'primary', 'skin'],
+            band_ao=[-.08, 0, -.04, .02, .05, .04])
+    # Carved heraldic shield relief mounted on the front face of the pedestal
+    with p.placed(Matrix.Translation((0.0, .52, -.45)) @ Matrix.Rotation(pi, 4, 'Y')):
+        geometric_emblem(p, 0.0, 0.0, 0.0, .26, region='eye', inner='accent')
+    for k, (gx, gz) in enumerate(((-.56, -.36), (.52, -.34), (.48, .44))):
+        blade_tuft(p, gx, gz, .26, 0.0, seed=103 + k, blades=4, regions=('hair', 'primary'), width=.024)
+    # Heroic carved limestone knight figure standing on the plinth (`y = 0.94..2.72`)
+    for sx in (-1, 1):
+        # Armored sabatons, greaves & angular knee poleyns
+        _block(p, sx * .15, -.04, .94, 1.06, .16, .26, 'primary', bevel=.012, ao=-.04)
+        _block(p, sx * .14, .01, 1.06, 1.48, .15, .16, 'skin', taper=(.95, 1.05))
+        _block(p, sx * .14, -.07, 1.38, 1.50, .14, .09, 'primary', bevel=.015)
+        _block(p, sx * .13, .01, 1.48, 1.72, .16, .17, 'skin')
+    # Layered armored tassets & belted waist
+    _block(p, 0, .01, 1.64, 1.82, .44, .24, 'primary', taper=(1.08, .92), ao=-.04)
+    _block(p, 0, .01, 1.80, 1.88, .42, .25, 'secondary')
+    # Broad faceted Gothic breastplate + bold shoulder pauldrons
+    _block(p, 0, .00, 1.88, 2.34, .52, .28, 'skin', taper=(.84, 1.08), bevel=.02, ao=.05)
+    _block(p, 0, -.14, 1.94, 2.30, .24, .07, 'primary', taper=(.75, 1.05), ao=.08)
+    for sx in (-1, 1):
+        _block(p, sx * .34, .00, 2.16, 2.38, .22, .26, 'primary', taper=(1.05, .82), bevel=.02, ao=.06)
+        # Armored upper arms & gauntleted forearms converging onto the halberd/greatsword hilt
+        stick(p, (sx * .34, 2.20, .00), (sx * .26, 1.92, -.12), .075, .062, 5, 'skin', cap_end=True)
+        stick(p, (sx * .26, 1.92, -.12), (sx * .06, 1.84, -.26), .062, .052, 5, 'primary', cap_end=True)
+    # Sweeping carved stone cloak draped down the knight's back
+    p.loft([
+        [V(-.28, 2.32, .14), V(.28, 2.32, .14), V(.24, 2.32, .20), V(-.24, 2.32, .20)],
+        [V(-.36, 1.65, .20), V(.36, 1.65, .20), V(.32, 1.65, .26), V(-.32, 1.65, .26)],
+        [V(-.42, .96, .26), V(.42, .96, .26), V(.38, .96, .32), V(-.38, .96, .32)],
+    ], 'primary', cap_start=True, cap_end=True, ao=-.05)
+    # Crested tapered Gothic knightly helm with recessed dark visor slit & grounded heraldic heater shield
+    _block(p, 0, .00, 2.34, 2.42, .17, .17, 'secondary')
+    _block(p, 0, -.01, 2.40, 2.66, .25, .27, 'skin', taper=(.94, .82), bevel=.02, ao=.06)
+    _block(p, 0, -.01, 2.66, 2.78, .20, .22, 'primary', taper=(.95, .28), ao=.08)
+    _block(p, 0, -.145, 2.51, 2.56, .21, .04, 'secondary', ao=-.14)
+    _block(p, 0, -.145, 2.44, 2.65, .04, .05, 'primary', ao=.06)
+    _block(p, 0, .02, 2.74, 2.92, .06, .32, 'accent', taper=(1.0, .55), ao=.08)
+    # Carved heraldic heater shield resting upright beside the knight's left greave
+    p.loft([
+        [V(-.38, 1.56, -.12), V(-.12, 1.56, -.22), V(-.12, 1.56, -.16), V(-.38, 1.56, -.06)],
+        [V(-.36, 1.18, -.12), V(-.14, 1.18, -.22), V(-.14, 1.18, -.16), V(-.36, 1.18, -.06)],
+    ], 'eye', cap_start=True, tip_end=V(-.25, .94, -.16), ao=.04)
+    # Grounded ceremonial halberd / greatsword planted squarely in front of the knight (`y = 0.94..3.12`)
+    stick(p, (0, .94, -.27), (0, 2.86, -.27), .028, .024, 5, 'secondary', cap_start=True, cap_end=True)
+    _block(p, 0, -.27, 1.76, 1.84, .34, .06, 'accent', bevel=.01, ao=.08)
+    p.loft([
+        [V(-.06, 2.62, -.29), V(.06, 2.62, -.29), V(.06, 2.62, -.25), V(-.06, 2.62, -.25)],
+        [V(-.08, 2.86, -.29), V(.08, 2.86, -.29), V(.08, 2.86, -.25), V(-.08, 2.86, -.25)],
+    ], 'metal', cap_start=True, tip_end=V(0, 3.16, -.27), ao=.10)
+    # Halberd crescent axe-blade on the side
+    p.loft([
+        [V(.03, 2.66, -.29), V(.24, 2.58, -.28), V(.24, 2.58, -.26), V(.03, 2.66, -.25)],
+        [V(.03, 2.84, -.29), V(.26, 2.90, -.28), V(.26, 2.90, -.26), V(.03, 2.84, -.25)],
+    ], 'metal', cap_start=True, cap_end=True, ao=.08)
 
 
 def low_stone_wall(p):
@@ -1402,4 +1520,6 @@ ENVIRONMENT_PROPS = (
     *_family(low_stone_wall, [('craft_low_stone_wall', 'Weathered Stone Approach Parapet')]),
     *_family(spire_turret, [('craft_spire_turret', 'Slender Gothic Lookout Spire Turret')]),
     *_family(gable_dress, [('craft_gable_dress', 'Half-Timber Gable Wall Dressing')]),
+    *_family(flowerbed, [('craft_flowerbed', 'Stone Cottage Flowerbed Planter')]),
+    *_family(knight_statue, [('craft_knight_statue', 'Carved Limestone Guardian Knight Statue')]),
 )

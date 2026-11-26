@@ -983,13 +983,13 @@
             "eye": "#2e5d8c"
           },
           "prop_medieval_env_mill": {
-            "skin": "#d8ceb8",
-            "primary": "#9a8f7c",
-            "secondary": "#503b2c",
-            "accent": "#9e4438",
-            "metal": "#597490",
-            "eye": "#3e5c7a",
-            "hair": "#3e5c7a"
+            "skin": "#dfd3bc",
+            "primary": "#9c8f7a",
+            "secondary": "#4e3929",
+            "accent": "#3e5d7e",
+            "metal": "#b86842",
+            "eye": "#843e2b",
+            "hair": "#9c4e36"
           },
           "prop_medieval_env_race": {
             "eye": "#3d6b78"
@@ -2685,10 +2685,28 @@
             "skin": "#dfd5be",
             "primary": "#8c694a",
             "secondary": "#4e3829",
-            "accent": "#a24336",
+            "accent": "#a84436",
             "hair": "#5f7038",
             "metal": "#656c72",
-            "eye": "#3d546a"
+            "eye": "#e5b864"
+          },
+          "prop_medieval_env_craft_flowerbed": {
+            "skin": "#d9ceb6",
+            "primary": "#a89f8c",
+            "secondary": "#4d3a2c",
+            "accent": "#c44b66",
+            "hair": "#5d7335",
+            "metal": "#e5c14f",
+            "eye": "#6d7fb8"
+          },
+          "prop_medieval_env_craft_knight_statue": {
+            "skin": "#cfc5b0",
+            "primary": "#a39987",
+            "secondary": "#524b42",
+            "accent": "#b89448",
+            "hair": "#5d6d38",
+            "metal": "#7f8992",
+            "eye": "#3e5d7e"
           }
         }
       },

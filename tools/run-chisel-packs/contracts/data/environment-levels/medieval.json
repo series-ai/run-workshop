@@ -18145,9 +18145,9 @@
       {
         "id": "prop_medieval_env_village_oak",
         "position": [
-          -8.5,
+          -10.2,
           0.14,
-          -26.8
+          -26.5
         ],
         "rotationY": 1.1
       },
@@ -18848,7 +18848,7 @@
       {
         "id": "prop_medieval_env_craft_gable_dress",
         "position": [
-          7.36,
+          7.22,
           0.14,
           -20.6
         ],
@@ -18862,6 +18862,51 @@
           -26.4
         ],
         "rotationY": 1.48
+      },
+      {
+        "id": "prop_medieval_env_craft_knight_statue",
+        "position": [
+          2.85,
+          0.14,
+          -24.6
+        ],
+        "rotationY": -0.42
+      },
+      {
+        "id": "prop_medieval_env_craft_knight_statue",
+        "position": [
+          -2.95,
+          0.14,
+          -24.8
+        ],
+        "rotationY": 0.42
+      },
+      {
+        "id": "prop_medieval_env_craft_flowerbed",
+        "position": [
+          2.65,
+          0.14,
+          -27.8
+        ],
+        "rotationY": -0.25
+      },
+      {
+        "id": "prop_medieval_env_craft_flowerbed",
+        "position": [
+          -2.85,
+          0.14,
+          -28.0
+        ],
+        "rotationY": 0.35
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          -14.6,
+          0.0,
+          -17.8
+        ],
+        "rotationY": 0.15
       }
     ],
     "interiorVolumes": [

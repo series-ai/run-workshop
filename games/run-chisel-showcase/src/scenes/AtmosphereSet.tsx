@@ -61,7 +61,7 @@ const SKY_FRAGMENT = /* glsl */ `
     float sunDot = max(dot(dir, uSun), 0.0);
     float sunHalo = pow(sunDot, 10.0) * 0.24 + pow(sunDot, 72.0) * 0.30;
     float dayFactor = smoothstep(0.22, 0.55, dot(uHorizon, vec3(0.2126, 0.7152, 0.0722)));
-    sky += vec3(1.0, 0.89, 0.70) * (sunHalo + horizonGlow * (0.09 + 0.09 * sunDot)) * dayFactor;
+    sky += vec3(1.0, 0.89, 0.68) * (sunHalo + horizonGlow * (0.12 + 0.11 * sunDot)) * dayFactor;
     gl_FragColor = vec4(clamp(sky, 0.0, 1.0), 1.0);
   }
 `

@@ -10671,21 +10671,21 @@
       "relativePath": "props/prop_medieval_env_craft_castle_crag.glb",
       "nodeName": "prop_medieval_env_craft_castle_crag",
       "label": "Jagged Castle Cliff Crag",
-      "triangles": 134,
+      "triangles": 120,
       "bounds": {
         "min": [
-          -4.24131,
+          -4.14391,
           0,
           -3.28541
         ],
         "max": [
-          4.24131,
-          7.00423,
+          4.14391,
+          6.80423,
           3.28541
         ],
         "size": [
-          8.48261,
-          7.00423,
+          8.28782,
+          6.80423,
           6.57083
         ]
       }
@@ -10775,22 +10775,74 @@
       "relativePath": "props/prop_medieval_env_craft_gable_dress.glb",
       "nodeName": "prop_medieval_env_craft_gable_dress",
       "label": "Half-Timber Gable Wall Dressing",
-      "triangles": 574,
+      "triangles": 738,
       "bounds": {
         "min": [
-          -1.85,
+          -1.86,
           0,
-          -0.1656
+          -0.2075
         ],
         "max": [
-          1.85,
-          4.13483,
-          0.1656
+          1.86,
+          4.15776,
+          0.2075
         ],
         "size": [
-          3.7,
-          4.13483,
-          0.33119
+          3.72,
+          4.15776,
+          0.415
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_craft_flowerbed",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_craft_flowerbed.glb",
+      "nodeName": "prop_medieval_env_craft_flowerbed",
+      "label": "Stone Cottage Flowerbed Planter",
+      "triangles": 672,
+      "bounds": {
+        "min": [
+          -1.18,
+          0,
+          -0.795
+        ],
+        "max": [
+          1.18,
+          0.8485,
+          0.795
+        ],
+        "size": [
+          2.36,
+          0.8485,
+          1.59
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_craft_knight_statue",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_craft_knight_statue.glb",
+      "nodeName": "prop_medieval_env_craft_knight_statue",
+      "label": "Carved Limestone Guardian Knight Statue",
+      "triangles": 714,
+      "bounds": {
+        "min": [
+          -0.64053,
+          0,
+          -0.60976
+        ],
+        "max": [
+          0.64053,
+          3.16,
+          0.60976
+        ],
+        "size": [
+          1.28107,
+          3.16,
+          1.21952
         ]
       }
     },
@@ -37906,9 +37958,9 @@
           {
             "id": "prop_medieval_env_village_oak",
             "position": [
-              -8.5,
+              -10.2,
               0.14,
-              -26.8
+              -26.5
             ],
             "rotationY": 1.1
           },
@@ -38609,7 +38661,7 @@
           {
             "id": "prop_medieval_env_craft_gable_dress",
             "position": [
-              7.36,
+              7.22,
               0.14,
               -20.6
             ],
@@ -38623,6 +38675,51 @@
               -26.4
             ],
             "rotationY": 1.48
+          },
+          {
+            "id": "prop_medieval_env_craft_knight_statue",
+            "position": [
+              2.85,
+              0.14,
+              -24.6
+            ],
+            "rotationY": -0.42
+          },
+          {
+            "id": "prop_medieval_env_craft_knight_statue",
+            "position": [
+              -2.95,
+              0.14,
+              -24.8
+            ],
+            "rotationY": 0.42
+          },
+          {
+            "id": "prop_medieval_env_craft_flowerbed",
+            "position": [
+              2.65,
+              0.14,
+              -27.8
+            ],
+            "rotationY": -0.25
+          },
+          {
+            "id": "prop_medieval_env_craft_flowerbed",
+            "position": [
+              -2.85,
+              0.14,
+              -28
+            ],
+            "rotationY": 0.35
+          },
+          {
+            "id": "prop_medieval_env_craft_castle_crag",
+            "position": [
+              -14.6,
+              0,
+              -17.8
+            ],
+            "rotationY": 0.15
           }
         ],
         "route": [

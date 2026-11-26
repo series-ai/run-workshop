@@ -172,20 +172,20 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
         lighting: {
           // Front-left (+X) golden-hour 3/4 sun illuminating the waterwheel, mill, right drum tower & castle
           // while casting painterly cool sky-lavender shadows across the cottage gable & causeway.
-          hemisphere: { sky: '#a8cdf4', ground: '#6d6475', intensity: 1.14 },
-          key: { position: [8.5, 8.2, -10.5], color: '#ffe7be', intensity: 3.90 },
+          hemisphere: { sky: '#a2c8f4', ground: '#645c72', intensity: 1.12 },
+          key: { position: [8.5, 8.2, -10.5], color: '#ffe5b8', intensity: 4.05 },
           directionals: [
             { position: [-9, 4.8, -5], color: '#bed8f7', intensity: 0.72 },
-            { position: [-5, 7, 9], color: '#ffebc6', intensity: 1.25 },
+            { position: [-5, 7, 9], color: '#ffebc6', intensity: 1.28 },
           ],
           exposure: 1.07,
           specular: 0.38,
           metalRoughness: 0.30,
         },
         route: {
-          sky: { horizon: '#f0dcc2', zenith: '#4884c8' },
+          sky: { horizon: '#f4dfc0', zenith: '#427ec6' },
           clouds: { count: 24, light: '#fffdf5', shade: '#b5c4e0', elevation: [13, 25], seed: 12 },
-          fog: { color: '#e8dac8', near: 42, far: 124 },
+          fog: { color: '#ebdcc8', near: 42, far: 124 },
         },
       },
     },
