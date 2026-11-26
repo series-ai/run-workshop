@@ -167,6 +167,27 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
         clouds: { ...DAY_CLOUDS, seed: 11 },
       },
     },
+    layouts: {
+      harrowgate: {
+        lighting: {
+          // Front-left 3/4 golden-hour sunlight vs. cool sky-lavender shadow fill (Synty Fantasy Kingdom).
+          hemisphere: { sky: '#a2c6ef', ground: '#6c6372', intensity: 1.06 },
+          key: { position: [-9, 8.2, -7], color: '#ffe8c2', intensity: 3.95 },
+          directionals: [
+            { position: [7, 4, -5], color: '#bed8f6', intensity: 0.68 },
+            { position: [5, 7, 8], color: '#ffebc6', intensity: 1.25 },
+          ],
+          exposure: 1.08,
+          specular: 0.40,
+          metalRoughness: 0.30,
+        },
+        route: {
+          sky: { horizon: '#eedcc4', zenith: '#4a84c6' },
+          clouds: { count: 24, light: '#fffdf7', shade: '#b9c8e2', elevation: [13, 25], seed: 12 },
+          fog: { color: '#e6dacb', near: 40, far: 116 },
+        },
+      },
+    },
   },
   ww2: {
     base: {

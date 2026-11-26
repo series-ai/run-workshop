@@ -2287,8 +2287,10 @@ from polycraft import (  # noqa: E402, F401
     faceted_foliage_cluster,
     fretwork_band,
     geometric_emblem,
+    gothic_lancet_window,
     jagged_flame_spire,
     scale_mail_patch,
     shingled_roof_slope,
     stratified_rock_cluster,
+    streaming_pennant,
 )

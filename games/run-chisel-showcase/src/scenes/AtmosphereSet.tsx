@@ -159,7 +159,17 @@ function RouteClouds({ layer, sun }: { layer: CloudLayer; sun: readonly [number,
     const transform = new Matrix4()
     const pieces = cloudPuffs({ count, elevation: [low, high], seed }).map(({ center, radii, turn }) => {
       const puff = new IcosahedronGeometry(1, 0)
-      transform.compose(new Vector3(...center), new Quaternion().setFromEuler(new Euler(0, turn, 0)), new Vector3(...radii))
+      // Flatten cloud undersides slightly for Synty-style stylized flat-bottomed cumulus silhouettes.
+      const pos = puff.getAttribute('position')
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) < -0.32) pos.setY(i, -0.32)
+      }
+      pos.needsUpdate = true
+      transform.compose(
+        new Vector3(...center),
+        new Quaternion().setFromEuler(new Euler(0, turn, 0)),
+        new Vector3(radii[0] * 1.85, radii[1] * 1.05, radii[2] * 1.25),
+      )
       return puff.applyMatrix4(transform)
     })
     const merged = mergeGeometries(pieces)

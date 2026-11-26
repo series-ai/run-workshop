@@ -101,7 +101,7 @@ A prop that gives light (a lamp, sign, screen, flame, lava, crystal, or glowing 
 
 ## 3.5 Synty-Grade Pure Code-Gen Craft & Scene Execution System
 
-Proven on `monsters/ash-king-colonnade` (benchmarked 1:1 against Synty `POLYGON Dungeon Realms` at `0 KB` textures, 15 draw calls, 16.8 ms P95). Apply these seven rules whenever authoring new packs, hero props, or showcase levels:
+Proven on both **interior** (`monsters/ash-king-colonnade` vs. Synty `POLYGON Dungeon Realms`) and **exterior daylight** (`medieval/harrowgate` vs. Synty `POLYGON Fantasy Kingdom`) at `0 KB` textures and locked `16.7–16.8 ms` mobile P95. Apply these seven rules whenever authoring new packs, hero props, or showcase levels:
 
 1. **Build-time BVH AO + dihedral edge-wear curvature (`polykit.py`)**: `write_prop_glb()` automatically runs 16-ray BVH crevice occlusion (`0.36`) plus quantized-edge dihedral curvature baking (`+0.078` convex bevel edge-wear highlight, `-0.105` concave crease shadow) into `uv.y` and baked `COLOR_0`. Model intentional bevels, recesses, and overlapping plates so the baker carves crisp light/shadow relief at zero texture and zero runtime GPU cost.
 2. **Lofted faceted silhouettes & outdoor organic craft (`polycraft.py`)**: Import canonical sculpting helpers from `polycraft` (also re-exported on `polykit`):
@@ -109,12 +109,16 @@ Proven on `monsters/ash-king-colonnade` (benchmarked 1:1 against Synty `POLYGON 
    - `fretwork_band(...)` — 3D recessed/raised geometric Greek-key and stepped-frame architectural/armor reliefs.
    - `scale_mail_patch(...)` — staggered, slightly tilted overlapping shingle/scale/tile courses.
    - `shingled_roof_slope(...)` — staggered beveled slate/clay roof shingle courses with natural weathering jitter.
-   - `faceted_foliage_cluster(...)` — unified cut-gem polyhedral foliage crowns with whole-tree vertical AO (never stripe dark/light bands per sub-lobe).
-   - `stratified_rock_cluster(...)` — angular layered rocky crags & mossy boulder clusters.
+   - `faceted_foliage_cluster(...)` — true flat-shaded displaced geodesic icosahedra crowns with whole-tree vertical AO (zero horizontal lathe rings or pancake stripes).
+   - `stratified_rock_cluster(...)` — angular geodesic rocky crags & mossy boulders with automatic downward-face culling on grounded bases (zero dark underside artifacts).
+   - `gothic_lancet_window(...)` — pointed arch surround, sill, recessed dark glass, and mullion/transom relief for hero facades.
+   - `streaming_pennant(...)` — wind-swept twin-tailed forked spire pennants for towers and citadels.
    - `catenary_strand(...)` — mathematical parabolic sag curves for ropes, power cables, chains, and festival pennant bunting.
    - `jagged_flame_spire(...)` — multi-blade spiraling angular low-poly flame spires (never use smooth single-cone flames on hero braziers or hearths).
    - `geometric_emblem(...)` — chiseled concentric heraldic diamond-chevron relief for banners, hoods, and shields.
-3. **3-plane hero composition & asymmetric storytelling**: Frame hero routes from a slightly elevated vantage with (a) looming 3/4-profile foreground framing silhouettes left and right, (b) continuous leading rails/parapets channeling the eye down a cluttered central causeway, (c) at least one deliberate asymmetric hero break (e.g., decapitated guardian + fallen stone head on the bridge) to defeat procedural copy-paste symmetry, and (d) overhead architectural framing (vaulted ribs, beams, chandeliers, or signage) closing the top of the shot.
+3. **3-plane hero composition (Interior & Exterior Baselines)**:
+   - **Interior baseline (`monsters/ash-king-colonnade`):** Looming 3/4 foreground silhouettes, leading parapets, dense storytelling clutter, deliberate asymmetric hero break, overhead vaults/chandeliers, and neutral foreground lighting against luminous colored depth fog.
+   - **Exterior daylight baseline (`medieval/harrowgate`):** Front-3/4 golden-hour sunlight facing the hero façade (never backlit in shadow) paired with cool sky-lavender shadow fill, stylized flat-bottomed clouds tuned to the skyline's actual elevation band (`13°–25°`), layered multi-tier skyline silhouettes (foreground cottage/waterwheel -> mid curtain/gatehouse with climbing ivy & banners -> soaring citadel keep & jagged mountain crags), and continuous dressed causeways with world-space macro meadow breakup.
 4. **Value hierarchy & foreground/background color temperature separation**: Keep architectural stonework low-chroma (`#55–#75` range; banish saturated primary/toy colors on props and clutter). Light foreground framing silhouettes with a neutral/warm architectural key so they pop in dark, crisp contrast against luminous colored depth fog and practical back-lighting in the midground and background.
 5. **Contract-driven atmosphere, crisp halos & GTAO-safe volumetrics**:
    - Keep `lights/<pack>.json` emissive halos tight (`glow` radius `<= 3.5 m`, hero fires `<= 1.6 m`, intensity `<= 1.2`, enforced by `lightMap.test.ts`) so sculpted geometry stays sharp rather than washing out.

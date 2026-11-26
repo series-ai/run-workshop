@@ -151,23 +151,29 @@ def _drum(p):
 
 def _drum_roof(p):
     n = DRUM_N
-    p.lathe([(1.70, 0), (1.70, 1.0), (2.16, 1.10), (.16, 4.0)], n, 'eye', cap_start=True,
-            tip_end=V(0, 4.42, 0), band_regions=['skin', 'primary', 'eye'], band_ao=[-.04, .06, -.02])
+    p.lathe([(1.74, 0), (1.74, .95), (2.22, 1.12), (1.52, 2.25), (.78, 3.45), (.18, 4.40)], n, 'eye', cap_start=True,
+            tip_end=V(0, 4.86, 0), band_regions=['skin', 'primary', 'eye', 'eye', 'eye'],
+            band_ao=[-.04, .06, -.03, .02, .06])
 
     def cone(y):
-        return 2.16 - (y - 1.10) * (2.0 / 2.90)
-    for y in (1.85, 2.70):
-        p.lathe([(cone(y) + .045, y), (cone(y + .12), y + .12)], n, 'eye', ao=.06)
-    # Two dormer lights face the field.
-    for t in (.15 * pi, .55 * pi):
+        return max(.16, 2.22 - (y - 1.12) * (2.04 / 3.28))
+    # Stepped overlapping slate shingle courses around the conical spire.
+    for row, y in enumerate((1.55, 2.15, 2.80, 3.45)):
+        p.lathe([(cone(y) + .065, y), (cone(y + .14), y + .14)], n, 'metal' if row % 2 == 1 else 'eye',
+                ao=.06 if row % 2 else -.03)
+    # Three peaked stone & slate dormer lights around the drum cone.
+    for t in (.15 * pi, .55 * pi, 1.35 * pi):
         with _radial(p, t):
             r = cone(1.70)
-            _block(p, 0, r - .10, 1.22, 1.80, .46, .36, 'skin')
-            _block(p, 0, r + .09, 1.32, 1.68, .26, .03, 'eye', ao=.14)
-            _wedge(p, [(-.30, 1.80, r - .30), (.30, 1.80, r - .30), (.30, 2.02, r + .10), (-.30, 2.02, r + .10)], 'eye',
-                   bottom=1.80)
-    p.prism((0, 4.30, 0), (0, 4.95, 0), .03, .03, 4, 'metal', up=Z)
-    _section(p, [(0, 4.82), (.60, 4.72), (0, 4.60)], -.012, .012, 'accent')
+            _block(p, 0, r - .10, 1.24, 1.92, .52, .42, 'skin')
+            _block(p, 0, r + .11, 1.36, 1.78, .28, .04, 'secondary', ao=-.10)
+            _block(p, 0, r + .12, 1.30, 1.36, .36, .06, 'primary', ao=.06)
+            _wedge(p, [(-.34, 1.90, r - .34), (.34, 1.90, r - .34), (.34, 2.22, r + .14), (-.34, 2.22, r + .14)], 'eye',
+                   bottom=1.90)
+    # Gilded orb finial, tall iron spire, and wind-swept twin-tailed heraldic pennant (polycraft).
+    p.lathe([(.14, 4.78), (.17, 4.92), (.08, 5.04)], 6, 'accent', cap_start=True, cap_end=True, ao=.08)
+    p.prism((0, 4.95, 0), (0, 6.05, 0), .035, .022, 5, 'metal', up=Z)
+    pk.streaming_pennant(p, (0, 5.75, 0), length=2.45, height=.42, direction=(1.0, 0.0, -.22), region='eye', trim='skin')
 
 
 def _drum_ruin(p):

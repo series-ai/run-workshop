@@ -138,82 +138,196 @@ def geometric_emblem(p, x, y, z, size, region='accent', inner='secondary'):
         p.face([p.vert(pt) for pt in pts], region, ao=.04, toward=tw)
 
 
+def _icosahedron_mesh():
+    """Return unit icosahedron (vertices, faces) for true flat-faceted cut-gem polyhedra."""
+    t = (1.0 + math.sqrt(5.0)) * 0.5
+    raw = (
+        (-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0),
+        (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
+        (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1),
+    )
+    verts = [V(x, y, z).normalized() for x, y, z in raw]
+    faces = (
+        (0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11),
+        (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+        (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9),
+        (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1),
+    )
+    return verts, faces
+
+
+_ICO_VERTS, _ICO_FACES = _icosahedron_mesh()
+
+
+def _geodesic_polyhedron(p, center, rx, ry, rz, region, *, jitter=0.22, seed=1.0, ao=0.0,
+                         flat_base_y=None, top_region=None, under_region=None,
+                         top_threshold=0.45, under_threshold=-0.35):
+    """Build a true flat-faceted displaced icosahedron (20 crisp triangular facets, zero lathe rings)."""
+    cx, cy, cz = center
+    rot_y = seed * 1.37
+    rot_x = _jit(seed + 19.0, 0.42)
+    cy_r, sy_r = math.cos(rot_y), math.sin(rot_y)
+    cx_r, sx_r = math.cos(rot_x), math.sin(rot_x)
+    pts = []
+    for i, u in enumerate(_ICO_VERTS):
+        # Deterministic 3D rotation + organic radial facet displacement
+        x1 = u.x * cy_r - u.z * sy_r
+        z1 = u.x * sy_r + u.z * cy_r
+        y2 = u.y * cx_r - z1 * sx_r
+        z2 = u.y * sx_r + z1 * cx_r
+        scale = 1.0 + _jit(seed * 43.0 + i * 7.1, jitter)
+        px = cx + x1 * rx * scale
+        py = cy + y2 * ry * scale
+        pz = cz + z2 * rz * scale
+        if flat_base_y is not None and py < flat_base_y:
+            py = flat_base_y
+        pts.append(V(px, py, pz))
+    c_vec = V(cx, cy, cz)
+    for fi, (a, b, c) in enumerate(_ICO_FACES):
+        va, vb, vc = pts[a], pts[b], pts[c]
+        if flat_base_y is not None and va.y <= flat_base_y + 1e-4 and vb.y <= flat_base_y + 1e-4 and vc.y <= flat_base_y + 1e-4:
+            continue
+        fc = (va + vb + vc) / 3.0
+        n_est = (vb - va).cross(vc - va)
+        if n_est.length < 1e-6:
+            continue
+        if n_est.dot(fc - c_vec) < 0:
+            vb, vc = vc, vb
+            n_est = -n_est
+        n_dir = n_est.normalized()
+        # Cull pinched downward-pointing base faces on grounded boulders/crags (prevents dark underside artifacts).
+        if flat_base_y is not None and n_dir.y < -0.18:
+            continue
+        if top_region and n_dir.y > top_threshold:
+            reg = top_region
+        elif under_region and n_dir.y < under_threshold:
+            reg = under_region
+        else:
+            reg = region
+        f_ao = ao + max(-0.02, n_dir.y * 0.07) + _jit(seed * 17.0 + fi * 3.1, 0.022)
+        p.face([p.vert(va), p.vert(vb), p.vert(vc)], reg, ao=f_ao, away_from=c_vec)
+
+
 def faceted_foliage_cluster(p, lobes, *, region='hair', crown_region=None, under_region=None,
                             seed=1, n=7, jitter=0.22):
-    """Asymmetric multi-lobe cut-gem polyhedral foliage canopy with whole-tree vertical AO.
+    """Asymmetric multi-lobe true geodesic cut-gem foliage canopy with whole-tree vertical AO.
 
     `lobes` is a sequence of `(x, y, z, radius)` or `(x, y, z, radius, squash)` tuples.
-    Unlike per-lobe striped bands (which read as stacked horizontal "pancakes"), this shades
-    across the unified canopy height so faceted leaf clusters read like sculpted Synty crowns.
+    Builds true flat-shaded displaced icosahedra (zero horizontal lathe rings or pancake stripes)
+    so every triangular facet catches crisp Synty-style planar sunlight and shadow.
     """
     if not lobes:
         return
-    parsed = [(t[0], t[1], t[2], t[3], t[4] if len(t) > 4 else 0.88) for t in lobes]
+    parsed = [(t[0], t[1], t[2], t[3], t[4] if len(t) > 4 else 0.86) for t in lobes]
     y_min = min(y - r * sq for _, y, _, r, sq in parsed)
     y_max = max(y + r * sq for _, y, _, r, sq in parsed)
     span = max(0.25, y_max - y_min)
-    rows = ((-0.62, 0.56), (-0.16, 0.98), (0.30, 0.90), (0.68, 0.48))
     for k, (cx, cy, cz, r, sq) in enumerate(parsed):
         t_h = max(0.0, min(1.0, (cy - y_min) / span))
-        s = seed + k * 3.7
-        rings = []
-        for j, (fy, fr) in enumerate(rows):
-            ring = []
-            for i in range(n):
-                a = (i + 0.5 * (j % 2)) * math.tau / n + s * 0.7
-                kk = s * 37.0 + j * 7.3 + i * 1.9
-                rr = r * fr * (1.0 + _jit(kk, jitter))
-                yy = cy + r * sq * (fy + _jit(kk + 101.0, 0.11))
-                ring.append(V(cx + rr * math.cos(a), yy, cz + rr * math.sin(a)))
-            rings.append(ring)
-        low_reg = under_region if (under_region and t_h < 0.28) else region
-        top_reg = crown_region if (crown_region and t_h > 0.72) else region
-        base_ao = -0.11 + 0.17 * t_h
-        p.loft(
-            rings,
-            region,
-            band_regions=[low_reg, region, top_reg],
-            band_ao=[base_ao - 0.05, base_ao, base_ao + 0.05],
-            tip_start=V(cx + _jit(s + 3.0, r * 0.14), cy - r * sq * 0.78, cz + _jit(s + 4.0, r * 0.14)),
-            tip_end=V(cx + _jit(s + 5.0, r * 0.18), cy + r * sq * (0.90 + _jit(s + 9.0, 0.08)), cz + _jit(s + 7.0, r * 0.18)),
+        s = seed + k * 5.3
+        sx = 1.0 + _jit(s + 1.1, 0.14)
+        sz = 1.0 + _jit(s + 2.3, 0.14)
+        top_reg = crown_region if (crown_region and t_h > 0.62) else None
+        low_reg = under_region if (under_region and t_h < 0.34) else None
+        base_ao = -0.10 + 0.16 * t_h
+        _geodesic_polyhedron(
+            p, (cx, cy, cz), r * sx, r * sq, r * sz, region,
+            jitter=jitter, seed=s, ao=base_ao,
+            top_region=top_reg, under_region=low_reg,
+            top_threshold=0.52, under_threshold=-0.42,
         )
 
 
 def stratified_rock_cluster(p, boulders, *, region='skin', shade_region='primary', moss_region='hair',
                             seed=1, n=6):
-    """Angular stratified boulders and rocky crags with fractured facets and optional mossy caps.
+    """Angular geodesic rocky crags and mossy boulders with fractured flat facets.
 
     `boulders` is a sequence of `(x, y, z, radius, squash, mossy)` tuples (with `y=0` grounded).
     """
-    rows = ((-0.52, 0.86), (-0.04, 1.02), (0.42, 0.78), (0.72, 0.42))
     for k, b in enumerate(boulders):
         cx, by, cz, r = b[0], b[1], b[2], b[3]
         sq = b[4] if len(b) > 4 else 0.72
         mossy = b[5] if len(b) > 5 else True
-        s = seed + k * 4.3
-        cy = by + r * sq * 0.46
-        rings = []
-        for j, (fy, fr) in enumerate(rows):
-            ring = []
-            for i in range(n):
-                a = (i + 0.45 * (j % 2)) * math.tau / n + s * 0.65
-                kk = s * 41.0 + j * 9.7 + i * 2.3
-                rr = r * fr * (1.0 + _jit(kk, 0.30))
-                yy = cy + r * sq * (fy + _jit(kk + 53.0, 0.10))
-                if j == 0 and by <= 0.01:
-                    yy = by
-                ring.append(V(cx + rr * math.cos(a), yy, cz + rr * math.sin(a)))
-            rings.append(ring)
-        top_reg = moss_region if mossy else region
-        p.loft(
-            rings,
-            shade_region,
-            band_regions=[shade_region, region, top_reg],
-            band_ao=[-0.10, 0.01, 0.07],
-            cap_start=by <= 0.01,
-            tip_start=None if by <= 0.01 else V(cx, by - r * sq * 0.15, cz),
-            tip_end=V(cx + _jit(s + 2.0, r * 0.22), cy + r * sq * 0.88, cz + _jit(s + 6.0, r * 0.22)),
+        s = seed + k * 6.7
+        cy = by + r * sq * 0.44
+        sx = 1.0 + _jit(s + 3.0, 0.22)
+        sz = 1.0 + _jit(s + 8.0, 0.22)
+        _geodesic_polyhedron(
+            p, (cx, cy, cz), r * sx, r * sq, r * sz, region,
+            jitter=0.28, seed=s, ao=-0.02,
+            flat_base_y=by if by <= 0.02 else None,
+            top_region=moss_region if mossy else None,
+            under_region=shade_region,
+            top_threshold=0.58, under_threshold=-0.18,
         )
+
+
+def gothic_lancet_window(p, center, normal, up, width, height, *,
+                         frame='primary', glass='eye', sill='skin'):
+    """Pointed Gothic lancet window with beveled surround, sill, central mullion, and recessed glass."""
+    n = Vector(normal).normalized()
+    u = Vector(up).normalized()
+    r = u.cross(n).normalized()
+    u = n.cross(r).normalized()
+    c = Vector(center)
+    hw = width * 0.5
+    hh = height * 0.5
+    arch_y = hh * 0.32
+    # Beveled outer stone jambs + pointed arch hood
+    p.plate(c - r * (hw + 0.06) - u * (hh * 0.14), n, u, 0.13, height * 0.72, 0.08, frame, shrink=0.92)
+    p.plate(c + r * (hw + 0.06) - u * (hh * 0.14), n, u, 0.13, height * 0.72, 0.08, frame, shrink=0.92)
+    p.plate(c - u * (hh + 0.05) + n * 0.02, n, u, width + 0.24, 0.12, 0.12, sill, shrink=0.90)
+    # Recessed dark leaded glass (pointed pentagon)
+    g_pts = [
+        c - r * hw - u * hh + n * 0.015,
+        c + r * hw - u * hh + n * 0.015,
+        c + r * hw + u * arch_y + n * 0.015,
+        c + u * (hh + 0.04) + n * 0.015,
+        c - r * hw + u * arch_y + n * 0.015,
+    ]
+    p.face([p.vert(pt) for pt in g_pts], glass, ao=-0.12, toward=_toward(p, n))
+    # Pointed stone arch voussoirs (left & right angled hood bars)
+    apex = c + u * (hh + 0.11) + n * 0.04
+    for sx in (-1.0, 1.0):
+        spring = c + r * (sx * (hw + 0.08)) + u * arch_y + n * 0.04
+        p.prism(spring, apex, 0.065, 0.065, 4, frame, up=n)
+    # Slender stone mullion & transom bar
+    p.plate(c + n * 0.035, n, u, 0.05, height * 0.90, 0.035, frame, shrink=0.95)
+    p.plate(c + u * (arch_y * 0.35) + n * 0.035, n, u, width * 0.95, 0.045, 0.035, frame, shrink=0.95)
+
+
+def streaming_pennant(p, pole_top, length=2.4, height=0.38, direction=(1.0, 0.0, 0.0), *,
+                      region='eye', trim='skin'):
+    """Wind-swept forked twin-tail heraldic pennant rippling horizontally from a spire finial."""
+    o = Vector(pole_top)
+    d = Vector(direction)
+    d = V(d.x, 0.0, d.z)
+    if d.length < 1e-4:
+        d = V(1.0, 0.0, 0.0)
+    d = d.normalized()
+    side = d.cross(Y).normalized()
+    # 4 wave stations along the streaming cloth + forked twin tails
+    st = (0.0, 0.32, 0.65, 0.82, 1.0)
+    wav = (0.0, 0.07, -0.06, 0.04, -0.03)
+    h_scale = (1.0, 0.88, 0.72, 0.58, 0.38)
+    for k in range(3):
+        t0, t1 = st[k], st[k + 1]
+        a0 = o + d * (t0 * length) + side * wav[k]
+        a1 = o + d * (t1 * length) + side * wav[k + 1]
+        hh0, hh1 = height * 0.5 * h_scale[k], height * 0.5 * h_scale[k + 1]
+        reg = trim if k == 0 else region
+        q = [a0 - Y * hh0, a1 - Y * hh1, a1 + Y * hh1, a0 + Y * hh0]
+        p.face([p.vert(v) for v in q], reg, ao=0.05, toward=_toward(p, side))
+        p.face([p.vert(v) for v in reversed(q)], reg, ao=-0.04, toward=_toward(p, -side))
+    # Forked upper and lower tails (`t = 0.65 -> 1.0`)
+    base_pt = o + d * (st[2] * length) + side * wav[2]
+    hh_b = height * 0.5 * h_scale[2]
+    for sy in (-1.0, 1.0):
+        p0 = base_pt + Y * (sy * hh_b * 0.20)
+        p1 = base_pt + Y * (sy * hh_b)
+        tip = o + d * length + Y * (sy * height * 0.24) + side * (wav[4] * sy)
+        p.face([p.vert(p0), p.vert(p1), p.vert(tip)], region, ao=0.04, toward=_toward(p, side))
+        p.face([p.vert(p1), p.vert(p0), p.vert(tip)], region, ao=-0.04, toward=_toward(p, -side))
 
 
 def catenary_strand(p, start, end, sag, radius=0.018, segments=8, region='secondary', pennants=None):

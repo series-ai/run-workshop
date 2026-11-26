@@ -12838,14 +12838,6 @@
         ]
       },
       {
-        "id": "prop_medieval_env_country_path_edge",
-        "position": [
-          -1.0,
-          0.0,
-          -21.0
-        ]
-      },
-      {
         "id": "prop_medieval_env_flags",
         "position": [
           -1.0,
@@ -12991,12 +12983,13 @@
         ]
       },
       {
-        "id": "prop_medieval_env_country_path",
+        "id": "prop_medieval_env_craft_cobbled_causeway",
         "position": [
           0.0,
           0.0,
           -19.0
-        ]
+        ],
+        "rotationY": 0.0
       },
       {
         "id": "prop_medieval_env_race",
@@ -13013,15 +13006,6 @@
           0.0,
           -15.0
         ]
-      },
-      {
-        "id": "prop_medieval_env_country_path_edge",
-        "position": [
-          1.0,
-          0.0,
-          -21.0
-        ],
-        "rotationY": 3.141593
       },
       {
         "id": "prop_medieval_env_keep_court_worn",
@@ -14863,15 +14847,6 @@
         "rotationY": 1.570796
       },
       {
-        "id": "prop_medieval_env_village_front_door_rose",
-        "position": [
-          6.3497,
-          0.14,
-          -4.0
-        ],
-        "rotationY": 1.570796
-      },
-      {
         "id": "prop_medieval_env_village_front_back_rose",
         "position": [
           9.8033,
@@ -15919,15 +15894,6 @@
           0.0,
           -18.49
         ]
-      },
-      {
-        "id": "prop_medieval_env_craft_pavilion",
-        "position": [
-          8.6,
-          0.14,
-          -20.6
-        ],
-        "rotationY": 2.75
       },
       {
         "id": "prop_medieval_env_pollard",
@@ -17474,12 +17440,13 @@
         "backdrop": true
       },
       {
-        "id": "prop_medieval_env_country_path",
+        "id": "prop_medieval_env_craft_cobbled_causeway",
         "position": [
           0.0,
           0.0,
           -23.0
-        ]
+        ],
+        "rotationY": 0.0
       },
       {
         "id": "prop_medieval_env_meadow",
@@ -17610,12 +17577,13 @@
         ]
       },
       {
-        "id": "prop_medieval_env_country_path",
+        "id": "prop_medieval_env_craft_cobbled_causeway",
         "position": [
           0.0,
           0.0,
           -25.0
-        ]
+        ],
+        "rotationY": 0.0
       },
       {
         "id": "prop_medieval_env_meadow",
@@ -17746,12 +17714,13 @@
         ]
       },
       {
-        "id": "prop_medieval_env_country_path",
+        "id": "prop_medieval_env_craft_cobbled_causeway",
         "position": [
           0.0,
           0.0,
           -27.0
-        ]
+        ],
+        "rotationY": 0.0
       },
       {
         "id": "prop_medieval_env_meadow",
@@ -17882,12 +17851,13 @@
         ]
       },
       {
-        "id": "prop_medieval_env_country_path",
+        "id": "prop_medieval_env_craft_cobbled_causeway",
         "position": [
           0.0,
           0.0,
           -29.0
-        ]
+        ],
+        "rotationY": 0.0
       },
       {
         "id": "prop_medieval_env_meadow",
@@ -18018,12 +17988,13 @@
         ]
       },
       {
-        "id": "prop_medieval_env_country_path",
+        "id": "prop_medieval_env_craft_cobbled_causeway",
         "position": [
           0.0,
           0.0,
           -31.0
-        ]
+        ],
+        "rotationY": 0.0
       },
       {
         "id": "prop_medieval_env_meadow",
@@ -18486,6 +18457,357 @@
           8.0
         ],
         "rotationY": 1.5708
+      },
+      {
+        "id": "prop_medieval_env_craft_keep_citadel",
+        "position": [
+          0.6,
+          2.35,
+          2.8
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          -18.0,
+          0.0,
+          -14.5
+        ],
+        "rotationY": 0.35
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          18.2,
+          0.0,
+          -14.0
+        ],
+        "rotationY": -0.45
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          -15.5,
+          1.4,
+          -7.5
+        ],
+        "rotationY": 1.1
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          15.5,
+          1.4,
+          -7.8
+        ],
+        "rotationY": -1.05
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          -9.2,
+          1.2,
+          -4.0
+        ],
+        "rotationY": 2.05
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          9.6,
+          1.2,
+          -4.2
+        ],
+        "rotationY": -2.0
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          -23.5,
+          3.8,
+          -2.0
+        ],
+        "rotationY": 0.65
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          23.0,
+          3.8,
+          -2.5
+        ],
+        "rotationY": -0.7
+      },
+      {
+        "id": "prop_medieval_env_village_shell_timber_ochre",
+        "position": [
+          9.4,
+          0.14,
+          -20.6
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_village_front_door_rose",
+        "position": [
+          9.4,
+          0.14,
+          -22.45
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_village_front_dress",
+        "position": [
+          9.4,
+          0.14,
+          -22.45
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_roofs_steep_dormer",
+        "position": [
+          9.4,
+          2.54,
+          -20.6
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_grand_waterwheel",
+        "position": [
+          -9.4,
+          0.0,
+          -21.0
+        ],
+        "rotationY": 1.05
+      },
+      {
+        "id": "prop_medieval_env_village_oak",
+        "position": [
+          13.2,
+          0.14,
+          -25.2
+        ],
+        "rotationY": 2.3
+      },
+      {
+        "id": "prop_medieval_env_village_bloom_bush",
+        "position": [
+          8.2,
+          0.14,
+          -23.6
+        ],
+        "rotationY": 0.8
+      },
+      {
+        "id": "prop_medieval_env_village_bloom_bush",
+        "position": [
+          -8.2,
+          0.14,
+          -23.4
+        ],
+        "rotationY": 2.2
+      },
+      {
+        "id": "prop_medieval_env_village_ivy_tall",
+        "position": [
+          -2.05,
+          0.14,
+          -14.88
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_village_ivy_tall",
+        "position": [
+          2.05,
+          0.14,
+          -14.88
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_village_ivy_tall",
+        "position": [
+          5.3,
+          0.14,
+          -14.0
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_village_ivy_tall",
+        "position": [
+          9.3,
+          0.14,
+          -14.0
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_village_ivy_tall",
+        "position": [
+          -12.2,
+          0.14,
+          -15.3
+        ],
+        "rotationY": 0.35
+      },
+      {
+        "id": "prop_medieval_env_village_ivy_tall",
+        "position": [
+          12.2,
+          0.14,
+          -15.3
+        ],
+        "rotationY": -0.35
+      },
+      {
+        "id": "prop_medieval_env_village_lamp_post",
+        "position": [
+          2.85,
+          0.14,
+          -25.8
+        ],
+        "rotationY": -1.2
+      },
+      {
+        "id": "prop_medieval_env_village_sacks",
+        "position": [
+          3.45,
+          0.14,
+          -26.2
+        ],
+        "rotationY": 0.5
+      },
+      {
+        "id": "prop_medieval_env_grand_barrels",
+        "position": [
+          -4.1,
+          0.14,
+          -25.8
+        ],
+        "rotationY": 0.6
+      },
+      {
+        "id": "prop_medieval_env_reedbed",
+        "position": [
+          -8.2,
+          0.06,
+          -22.8
+        ],
+        "rotationY": 0.4
+      },
+      {
+        "id": "prop_medieval_env_village_tall_grass",
+        "position": [
+          4.1,
+          0.14,
+          -26.6
+        ],
+        "rotationY": 1.2
+      },
+      {
+        "id": "prop_medieval_env_village_tall_grass",
+        "position": [
+          -3.6,
+          0.14,
+          -27.2
+        ],
+        "rotationY": 2.5
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          -16.8,
+          2.6,
+          -12.0
+        ],
+        "rotationY": 0.55
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          17.2,
+          2.4,
+          -12.2
+        ],
+        "rotationY": -0.6
+      },
+      {
+        "id": "prop_medieval_env_craft_cobbled_causeway",
+        "position": [
+          0.0,
+          0.0,
+          -21.0
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_meadow",
+        "position": [
+          -2.0,
+          0.0,
+          -21.0
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_meadow",
+        "position": [
+          2.0,
+          0.0,
+          -21.0
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_crag",
+        "position": [
+          17.8,
+          0.0,
+          -19.5
+        ],
+        "rotationY": -0.75
+      },
+      {
+        "id": "prop_medieval_env_village_poplar",
+        "position": [
+          15.4,
+          0.14,
+          -22.2
+        ],
+        "rotationY": 0.8
+      },
+      {
+        "id": "prop_medieval_env_village_birch",
+        "position": [
+          13.8,
+          0.14,
+          -18.5
+        ],
+        "rotationY": 1.9
+      },
+      {
+        "id": "prop_medieval_env_village_bloom_bush",
+        "position": [
+          -5.2,
+          0.14,
+          -27.0
+        ],
+        "rotationY": 1.4
+      },
+      {
+        "id": "prop_medieval_env_village_bloom_bush",
+        "position": [
+          5.4,
+          0.14,
+          -27.2
+        ],
+        "rotationY": 0.3
       }
     ],
     "interiorVolumes": [

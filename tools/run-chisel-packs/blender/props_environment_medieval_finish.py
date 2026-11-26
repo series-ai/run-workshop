@@ -102,17 +102,24 @@ def _gatehouse(p):
 
 
 def _watch_roof(p):
-    # Two hip courses support an open watch lantern.
-    for y, w, d, rise, scale in ((0, 4.34, 4.35, .20, .96),
-                                 (.20, 4.26, 4.27, .88, .49)):
+    # Regal steep blue-slate hipped barbican roof with stone dormer lights, bell-lantern & streaming pennant.
+    from polykit import streaming_pennant
+    for y, w, d, rise, scale in ((0, 4.38, 4.38, .22, .96),
+                                 (.22, 4.28, 4.28, 1.25, .48)):
         _block(p, 0, 0, y, y + rise, w, d, 'eye', taper=scale)
-    _block(p, 0, 0, 1.08, 1.21, 2.1, 2.1, 'primary')
-    for x in (-.82, .82):
-        for z in (-.82, .82):
-            _block(p, x, z, 1.21, 1.91, .18, .18, 'secondary')
-    _block(p, 0, 0, 1.91, 2.06, 2.23, 2.23, 'metal')
-    _block(p, 0, 0, 2.06, 3.05, 2.23, 2.23, 'eye', taper=.09)
-    p.prism((0, 3.05, 0), (0, 3.41, 0), .08, .012, 6, 'metal', up=Z)
+    # Stone louver gallery & Gothic lancet openings
+    _block(p, 0, 0, 1.47, 1.62, 2.18, 2.18, 'primary', ao=.04)
+    _block(p, 0, 0, 1.62, 2.52, 1.94, 1.94, 'skin')
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            _block(p, sx * .90, sz * .90, 1.62, 2.52, .22, .22, 'primary', ao=.04)
+    for sz in (-1, 1):
+        for ox in (-.36, .36):
+            _block(p, ox, sz * .99, 1.78, 2.34, .26, .06, 'secondary', ao=-.12)
+    _block(p, 0, 0, 2.52, 2.68, 2.34, 2.34, 'primary', ao=.06)
+    _block(p, 0, 0, 2.68, 4.45, 2.34, 2.34, 'eye', taper=.07)
+    p.prism((0, 4.35, 0), (0, 5.25, 0), .05, .015, 6, 'metal', up=Z)
+    streaming_pennant(p, (0, 5.00, 0), length=1.85, height=.34, direction=(1.0, 0.0, -.2), region='eye', trim='skin')
 
 
 def _rampart(p, kind):

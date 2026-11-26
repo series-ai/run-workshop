@@ -32,7 +32,10 @@ from polykit import (
     catenary_strand,
     faceted_foliage_cluster,
     geometric_emblem,
+    gothic_lancet_window,
+    shingled_roof_slope,
     stratified_rock_cluster,
+    streaming_pennant,
 )
 from props_environment_medieval import _block, _family
 
@@ -975,6 +978,117 @@ def bunting_arch(p):
     )
 
 
+def keep_citadel(p):
+    """Soaring tiered Gothic Great Keep centerpiece (Synty POLYGON Fantasy Kingdom hero skyline).
+
+    Faces -Z; spans ~12 m wide x 15 m tall (`hero` budget tier <= 4,500 tris). Combines battered
+    limestone buttresses, Gothic lancet windows, steep shingled slate gables, octagonal corner
+    bell-turret spire, carved stone cross finial, and streaming twin-tail heraldic banners.
+    """
+    # Main Gothic chapel-keep hall body (x in [-3.4, 3.4], z in [-2.6, 2.6], y in [0, 8.8])
+    _block(p, 0, 0, 0, 1.4, 7.2, 5.6, 'primary', ao=-.08)
+    _block(p, 0, 0, 1.4, 8.6, 6.8, 5.2, 'skin')
+    for sy in (4.6, 8.4):
+        _block(p, 0, 0, sy, sy + .26, 7.1, 5.5, 'primary', ao=.06)
+    # Battered limestone corner & facade buttresses
+    for bx in (-3.3, -1.5, 1.5, 3.3):
+        _block(p, bx, -2.72, 0, 3.6, .62, .56, 'primary', taper=(.92, .82), ao=-.04)
+        _block(p, bx, -2.66, 3.6, 8.6, .52, .38, 'skin', ao=.04)
+        _block(p, bx, -2.66, 8.6, 9.05, .60, .44, 'primary', ao=.08)
+    # Steep front limestone gable wall (`y = 8.6 -> 12.6`) + coping + stone cross finial
+    p.loft([
+        [V(-3.4, 8.6, -2.65), V(3.4, 8.6, -2.65), V(0.0, 12.8, -2.65)],
+        [V(-3.4, 8.6, -2.15), V(3.4, 8.6, -2.15), V(0.0, 12.8, -2.15)],
+    ], 'skin', cap_start=True, cap_end=True)
+    # Carved stone cross finial crowning the gable peak (1:1 silhouette accent with Synty medieval_02)
+    _block(p, 0, -2.42, 12.7, 14.35, .28, .24, 'primary', ao=.06)
+    _block(p, 0, -2.42, 13.55, 13.85, 1.05, .24, 'primary', ao=.06)
+    # Steep royal slate-blue pitched keep roof (`z = -2.7 -> +2.7`) with staggered shingle courses
+    for sx in (-1, 1):
+        n_r = V(sx * 4.2, 3.6, 0.0).normalized()
+        p.loft([
+            [V(0, 12.8, -2.75), V(sx * 3.7, 8.5, -2.75), V(sx * 3.7, 8.2, -2.75), V(0, 12.5, -2.75)],
+            [V(0, 12.8, 2.75), V(sx * 3.7, 8.5, 2.75), V(sx * 3.7, 8.2, 2.75), V(0, 12.5, 2.75)],
+        ], 'eye', cap_start=True, cap_end=True)
+        shingled_roof_slope(
+            p, V(0, 12.82, 0), V(0, 0, 5.2), V(sx * 3.65, -4.3, 0), n_r,
+            cols=6, rows=5, region='eye', alt_region='metal', depth=.04, seed=21 + sx,
+        )
+    # Gothic lancet windows across the main facade & upper gable rose/lancet bay
+    for wx in (-2.4, 0.0, 2.4):
+        gothic_lancet_window(p, V(wx, 6.4, -2.62), -Z, Y, .78, 1.95, frame='primary', glass='secondary', sill='skin')
+    gothic_lancet_window(p, V(0.0, 10.1, -2.66), -Z, Y, 1.05, 2.05, frame='primary', glass='secondary', sill='skin')
+    # Central octagonal ridge bell-turret rising above the roof (`y = 11.2 -> 16.5`)
+    p.lathe([(1.15, 11.0), (1.15, 13.4), (1.32, 13.55)], 8, 'skin', cap_start=True, band_regions=['skin', 'primary'])
+    p.lathe([(1.42, 13.55), (.16, 16.25)], 8, 'eye', cap_start=True, tip_end=V(0, 16.65, 0))
+    p.prism((0, 16.55, 0), (0, 17.55, 0), .04, .02, 4, 'metal', up=Z)
+    streaming_pennant(p, (0, 17.30, 0), length=2.4, height=.42, direction=(1.0, 0.0, -.15), region='eye', trim='skin')
+    # Left crenelated square watchtower wing (`x = -5.2`, `y = 0 -> 11.4`)
+    _block(p, -5.2, -.4, 0, 1.4, 3.5, 3.5, 'primary', ao=-.08)
+    _block(p, -5.2, -.4, 1.4, 10.6, 3.2, 3.2, 'skin')
+    _block(p, -5.2, -.4, 10.4, 11.1, 3.6, 3.6, 'primary', ao=.04)
+    for mx in (-6.7, -5.7, -4.7, -3.7):
+        _block(p, mx, -2.02, 11.1, 11.75, .52, .36, 'skin', ao=.06)
+        _block(p, mx, 1.22, 11.1, 11.75, .52, .36, 'skin', ao=.06)
+    gothic_lancet_window(p, V(-5.2, 8.2, -2.02), -Z, Y, .74, 1.65, frame='primary', glass='secondary', sill='skin')
+    gothic_lancet_window(p, V(-5.2, 5.2, -2.02), -Z, Y, .74, 1.65, frame='primary', glass='secondary', sill='skin')
+    # Right cylindrical turret spire wing (`x = +5.3`, `y = 0 -> 14.2`)
+    p.lathe([(1.65, 0), (1.50, 1.4), (1.50, 9.6), (1.72, 9.9), (1.72, 10.45)], 10, 'skin',
+            center=(5.3, 0, -.3), cap_start=True, band_regions=['primary', 'skin', 'primary', 'skin'])
+    p.lathe([(1.86, 10.45), (.18, 13.75)], 10, 'eye', center=(5.3, 0, -.3), cap_start=True, tip_end=V(5.3, 14.15, -.3))
+    p.prism((5.3, 14.05, -.3), (5.3, 15.10, -.3), .035, .02, 4, 'metal', up=Z)
+    streaming_pennant(p, (5.3, 14.85, -.3), length=2.2, height=.38, direction=(1.0, 0.0, -.15), region='eye', trim='skin')
+    # Tall heraldic slate-blue & cream swallowtail banners hung on both keep wings
+    for bx, by, bz in ((0.0, 2.2, -2.64), (-5.2, 5.8, -2.04), (5.3, 5.2, -1.90)):
+        with p.placed(Matrix.Translation((bx, by, bz))):
+            _block(p, 0, -.08, 2.90, 2.98, 1.15, .06, 'metal')
+            _block(p, 0, -.10, .35, 2.92, .90, .035, 'eye', ao=.04)
+            for sx in (-1, 1):
+                _block(p, sx * .42, -.11, .35, 2.92, .09, .025, 'skin', ao=.06)
+            with p.placed(Matrix.Translation((0.0, 1.85, -.13)) @ Matrix.Rotation(pi, 4, 'Y')):
+                geometric_emblem(p, 0.0, 0.0, 0.0, .44, region='skin', inner='accent')
+
+
+def castle_crag(p):
+    """Dramatic angular geodesic rocky cliff formation (6.5 m tall) for castle foundations & skylines."""
+    boulders = (
+        (-2.2, 0.0, .4, 2.4, 1.15, False),
+        (1.8, 0.0, .6, 2.6, 1.25, False),
+        (0.0, 0.0, -.5, 2.2, 1.05, False),
+        (-1.1, 2.1, .8, 2.0, 1.35, False),
+        (1.4, 2.5, .9, 1.9, 1.45, False),
+        (0.1, 3.8, 1.1, 1.65, 1.45, True),
+        (-2.8, 1.4, -.4, 1.35, 1.10, True),
+        (3.1, 1.2, -.2, 1.45, 1.05, True),
+    )
+    stratified_rock_cluster(p, boulders, region='skin', shade_region='primary', moss_region='hair', seed=411)
+
+
+def cobbled_causeway(p):
+    """2 x 2 m dressed medieval cobblestone road flanked by low stone curbs & mossy verges."""
+    _block(p, 0, 0, 0, .115, 2.0, 2.0, 'hair', cap_start=False)
+    # Soft turf verges at outer edges (matching meadow height 0.14 m)
+    for sx in (-1, 1):
+        _block(p, sx * .88, 0, .115, .142, .26, 2.0, 'hair', cap_start=False)
+        # Beveled weathered stone curb blocks edging the causeway
+        for j in range(4):
+            cz = -.75 + j * .50
+            _block(p, sx * .70, cz, .10, .175 + jit(j + sx * 3, .012), .16, .46, 'primary', bevel=.012,
+                   ao=.04 * ((j + int(sx > 0)) % 3 - 1), cap_start=False)
+    # Irregular beveled flagstones spanning the 1.26 m central causeway
+    rows = ((-.96, -.48, (-.58, -.10, .30, .58)),
+            (-.46, .04, (-.58, -.28, .18, .58)),
+            (.06, .52, (-.58, .02, .36, .58)),
+            (.54, .98, (-.58, -.22, .22, .58)))
+    for r_i, (z0, z1, xs) in enumerate(rows):
+        for c_i, (x0, x1) in enumerate(zip(xs, xs[1:])):
+            cx = (x0 + x1) * .5
+            cz = (z0 + z1) * .5
+            reg = 'primary' if (r_i + c_i * 2) % 4 == 1 else 'skin'
+            _block(p, cx, cz, .115, .148 + jit(r_i * 7 + c_i, .008), (x1 - x0) - .03, (z1 - z0) - .03,
+                   reg, bevel=.010, ao=(.06, -.05, .03, -.06)[(r_i + c_i) % 4], cap_start=False)
+
+
 def wattle_fence(p):
     """A woven hazel hurdle between split stakes, 2 m long along X."""
     for k, x in enumerate((-.96, -.48, 0, .48, .96)):
@@ -1175,4 +1289,7 @@ ENVIRONMENT_PROPS = (
     *_family(distant_town, [('craft_distant_town', 'Distant Gabled Town')]),
     *_family(castle_banner, [('craft_castle_banner', 'Heraldic Castle Wall Banner')]),
     *_family(bunting_arch, [('craft_bunting_arch', 'Festival Pennant Bunting Arch')]),
+    *_family(keep_citadel, [('craft_keep_citadel', 'Gothic Great Keep Citadel')]),
+    *_family(castle_crag, [('craft_castle_crag', 'Jagged Castle Cliff Crag')]),
+    *_family(cobbled_causeway, [('craft_cobbled_causeway', 'Cobbled Castle Causeway')]),
 )

@@ -148,8 +148,10 @@ Every prop written via `polykit.write_prop_glb()` automatically receives **16-ra
 - `pk.fretwork_band(p, center, normal, up, width, height, depth, cells, ...)` — 3D recessed/raised geometric friezes and armor borders.
 - `pk.scale_mail_patch(p, origin, right, down, normal, cols, rows, sw, sh, ...)` — staggered overlapping beveled scales, shingles, or armor lames.
 - `pk.shingled_roof_slope(p, origin, across, down, normal, cols, rows, ...)` — staggered beveled slate/clay roof shingle courses with natural jitter.
-- `pk.faceted_foliage_cluster(p, lobes, region='hair', crown_region=..., under_region=...)` — unified cut-gem polyhedral foliage crowns with whole-tree vertical AO (no pancake striping).
-- `pk.stratified_rock_cluster(p, boulders, ...)` — angular layered boulders and mossy rocky crags.
+- `pk.faceted_foliage_cluster(p, lobes, region='hair', crown_region=..., under_region=...)` — true flat-shaded displaced geodesic icosahedra crowns with whole-tree vertical AO (zero horizontal lathe rings).
+- `pk.stratified_rock_cluster(p, boulders, ...)` — angular geodesic boulders and mossy crags with grounded downward-face culling.
+- `pk.gothic_lancet_window(p, center, normal, up, width, height, ...)` — pointed Gothic arch window with surround, sill, and mullions.
+- `pk.streaming_pennant(p, pole_top, length, height, direction, ...)` — wind-swept forked twin-tail heraldic spire flags.
 - `pk.catenary_strand(p, start, end, sag, radius, segments, region, pennants=...)` — mathematical sag curves for ropes, cables, chains, and festive pennant garlands.
 - `pk.jagged_flame_spire(p, base_y, blades, region='eye')` — multi-blade spiraling angular low-poly fire spires.
 - `pk.geometric_emblem(p, x, y, z, size, ...)` — chiseled concentric geometric heraldry for banners, chimney hoods, and shields.

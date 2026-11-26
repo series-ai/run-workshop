@@ -258,9 +258,13 @@
             "eye": "#4c6067"
           },
           "prop_medieval_env_gatehouse": {
-            "skin": "#a29984",
-            "primary": "#857c69",
-            "secondary": "#594334"
+            "skin": "#cfc4ae",
+            "primary": "#a19582",
+            "secondary": "#534338",
+            "accent": "#b89448",
+            "metal": "#5a6e82",
+            "eye": "#3d5c7c",
+            "hair": "#6e7946"
           },
           "prop_medieval_env_retaining_return": {
             "skin": "#a29984",
@@ -298,9 +302,13 @@
             "secondary": "#594334"
           },
           "prop_medieval_env_ashlar_curtain": {
-            "skin": "#a29984",
-            "primary": "#857c69",
-            "secondary": "#594334"
+            "skin": "#cfc4ae",
+            "primary": "#a19582",
+            "secondary": "#534338",
+            "accent": "#b89448",
+            "metal": "#5a6e82",
+            "eye": "#3d5c7c",
+            "hair": "#6e7946"
           },
           "prop_medieval_env_stair_landing": {
             "skin": "#a29984",
@@ -308,11 +316,13 @@
             "secondary": "#594334"
           },
           "prop_medieval_env_watch_roof": {
-            "eye": "#506679",
-            "primary": "#86664b",
-            "secondary": "#503f31",
-            "metal": "#a89266",
-            "hair": "#506679"
+            "skin": "#cfc4ae",
+            "primary": "#a19582",
+            "secondary": "#534338",
+            "accent": "#b89448",
+            "metal": "#57799c",
+            "eye": "#3d5d7e",
+            "hair": "#3d5d7e"
           },
           "prop_medieval_env_cloth_front": {
             "skin": "#d2be97",
@@ -738,18 +748,22 @@
             "eye": "#5d6b70"
           },
           "prop_medieval_env_castle_drum": {
-            "skin": "#a29984",
-            "primary": "#857c69",
-            "hair": "#5d7442",
-            "eye": "#2f3742",
-            "metal": "#6d7480"
+            "skin": "#cfc4ae",
+            "primary": "#a19582",
+            "secondary": "#534338",
+            "accent": "#b89448",
+            "metal": "#5a6e82",
+            "eye": "#3d5c7c",
+            "hair": "#6e7946"
           },
           "prop_medieval_env_castle_drum_roof": {
-            "skin": "#a29984",
-            "primary": "#857c69",
-            "hair": "#2f3742",
-            "eye": "#2f3742",
-            "metal": "#6d7480"
+            "skin": "#cfc4ae",
+            "primary": "#a19582",
+            "secondary": "#534338",
+            "accent": "#b89448",
+            "metal": "#57799c",
+            "eye": "#3d5d7e",
+            "hair": "#3d5d7e"
           },
           "prop_medieval_env_castle_drum_ruin": {
             "skin": "#a29984",
@@ -969,13 +983,13 @@
             "eye": "#2e5d8c"
           },
           "prop_medieval_env_mill": {
-            "skin": "#d4cab3",
-            "primary": "#827868",
-            "secondary": "#4f3a2c",
-            "accent": "#9e4134",
-            "metal": "#637586",
-            "eye": "#435568",
-            "hair": "#435568"
+            "skin": "#d8ceb8",
+            "primary": "#9a8f7c",
+            "secondary": "#503b2c",
+            "accent": "#9e4438",
+            "metal": "#597490",
+            "eye": "#3e5c7a",
+            "hair": "#3e5c7a"
           },
           "prop_medieval_env_race": {
             "eye": "#3d6b78"
@@ -1021,7 +1035,7 @@
           },
           "prop_medieval_env_country_path": {
             "skin": "#a39c8c",
-            "hair": "#66753c",
+            "hair": "#5e6b3a",
             "primary": "#846e52",
             "secondary": "#5e4b38",
             "accent": "#d8c25a",
@@ -1030,7 +1044,7 @@
           },
           "prop_medieval_env_country_path_edge": {
             "skin": "#a39c8c",
-            "hair": "#66753c",
+            "hair": "#5e6b3a",
             "primary": "#846e52",
             "secondary": "#5e4b38",
             "accent": "#d8c25a",
@@ -1594,13 +1608,13 @@
             "skin": "#a39c8c"
           },
           "prop_medieval_env_grand_drum_roof_copper": {
-            "accent": "#9e332d",
-            "eye": "#5e9a86",
-            "hair": "#5e9a86",
-            "metal": "#c9a646",
-            "primary": "#857c69",
-            "secondary": "#4e3524",
-            "skin": "#a29984"
+            "skin": "#cfc4ae",
+            "primary": "#a19582",
+            "secondary": "#534338",
+            "accent": "#b89448",
+            "metal": "#57799c",
+            "eye": "#456788",
+            "hair": "#456788"
           },
           "prop_medieval_env_grand_millrace": {
             "accent": "#9e332d",
@@ -1684,13 +1698,13 @@
             "skin": "#dcb877"
           },
           "prop_medieval_env_village_shell_timber_ochre": {
-            "accent": "#b8863b",
+            "accent": "#9a4236",
             "eye": "#2a3440",
             "hair": "#8f897b",
             "metal": "#a3bcc8",
-            "primary": "#8a5a35",
-            "secondary": "#4a3021",
-            "skin": "#dcb877"
+            "primary": "#8c694a",
+            "secondary": "#523b2c",
+            "skin": "#ddd2ba"
           },
           "prop_medieval_env_village_shell_party_ochre": {
             "accent": "#b8863b",
@@ -1756,13 +1770,13 @@
             "skin": "#d9a896"
           },
           "prop_medieval_env_village_front_door_rose": {
-            "accent": "#b8863b",
+            "accent": "#9a4236",
             "eye": "#2a3440",
             "hair": "#8f897b",
             "metal": "#a3bcc8",
-            "primary": "#7e5236",
-            "secondary": "#3f2c24",
-            "skin": "#d9a896"
+            "primary": "#8c694a",
+            "secondary": "#523b2c",
+            "skin": "#ddd2ba"
           },
           "prop_medieval_env_village_front_back_rose": {
             "accent": "#b8863b",
@@ -1864,13 +1878,13 @@
             "skin": "#ece4cf"
           },
           "prop_medieval_env_village_oak": {
-            "accent": "#b4463a",
-            "eye": "#8467ad",
-            "hair": "#6b7a38",
-            "metal": "#ece6d4",
-            "primary": "#4c5a2e",
-            "secondary": "#59473a",
-            "skin": "#a29f4f"
+            "skin": "#a6a754",
+            "hair": "#7c8542",
+            "primary": "#49542e",
+            "secondary": "#523e2e",
+            "accent": "#a64638",
+            "metal": "#dfd7c4",
+            "eye": "#435e78"
           },
           "prop_medieval_env_village_birch": {
             "accent": "#b3ad5c",
@@ -1891,22 +1905,22 @@
             "skin": "#a8a556"
           },
           "prop_medieval_env_village_poplar": {
-            "accent": "#b4463a",
-            "eye": "#8467ad",
-            "hair": "#5f6f35",
-            "metal": "#ece6d4",
-            "primary": "#44532c",
-            "secondary": "#59473a",
-            "skin": "#8f9447"
+            "skin": "#a6a754",
+            "hair": "#7c8542",
+            "primary": "#49542e",
+            "secondary": "#523e2e",
+            "accent": "#a64638",
+            "metal": "#dfd7c4",
+            "eye": "#435e78"
           },
           "prop_medieval_env_village_bloom_bush": {
-            "accent": "#c9667f",
-            "eye": "#8a6cb0",
-            "hair": "#6b7a38",
-            "metal": "#efe9dc",
-            "primary": "#4c5a2e",
-            "secondary": "#59473a",
-            "skin": "#a29f4f"
+            "skin": "#a6a754",
+            "hair": "#7c8542",
+            "primary": "#49542e",
+            "secondary": "#523e2e",
+            "accent": "#a64638",
+            "metal": "#dfd7c4",
+            "eye": "#435e78"
           },
           "prop_medieval_env_village_ivy_tall": {
             "accent": "#9e332d",
@@ -2026,13 +2040,13 @@
             "skin": "#e3c48c"
           },
           "prop_medieval_env_village_bartizan_slate": {
-            "accent": "#9e332d",
-            "eye": "#4f6b88",
-            "hair": "#4f6b88",
-            "metal": "#c9a646",
-            "primary": "#8f866f",
-            "secondary": "#4e3524",
-            "skin": "#b3aa94"
+            "skin": "#cfc4ae",
+            "primary": "#a19582",
+            "secondary": "#534338",
+            "accent": "#b89448",
+            "metal": "#57799c",
+            "eye": "#3d5d7e",
+            "hair": "#3d5d7e"
           },
           "prop_medieval_env_village_bartizan_tile": {
             "accent": "#2e5d8c",
@@ -2062,22 +2076,22 @@
             "skin": "#b3aa94"
           },
           "prop_medieval_env_village_curtain_dress": {
-            "accent": "#9e332d",
-            "eye": "#1f2226",
-            "hair": "#5b7a3a",
-            "metal": "#8a94a0",
-            "primary": "#8a8170",
-            "secondary": "#594334",
-            "skin": "#a29984"
+            "skin": "#cfc4ae",
+            "primary": "#a19582",
+            "secondary": "#534338",
+            "accent": "#b89448",
+            "metal": "#5a6e82",
+            "eye": "#3d5c7c",
+            "hair": "#6e7946"
           },
           "prop_medieval_env_village_quoins": {
-            "accent": "#9e332d",
-            "eye": "#2a3440",
-            "hair": "#5b7a3a",
-            "metal": "#c9a646",
-            "primary": "#c2b89e",
-            "secondary": "#4e3524",
-            "skin": "#b3aa94"
+            "skin": "#cfc4ae",
+            "primary": "#a19582",
+            "secondary": "#534338",
+            "accent": "#b89448",
+            "metal": "#5a6e82",
+            "eye": "#3d5c7c",
+            "hair": "#6e7946"
           },
           "prop_medieval_env_village_quoins_tall": {
             "accent": "#9e332d",
@@ -2107,22 +2121,22 @@
             "skin": "#b39a6a"
           },
           "prop_medieval_env_pollard": {
-            "accent": "#b4463a",
-            "eye": "#8467ad",
-            "hair": "#707c3c",
-            "metal": "#ece6d4",
-            "primary": "#4f5d30",
-            "secondary": "#5d4a3a",
-            "skin": "#a3a052"
+            "skin": "#a6a754",
+            "hair": "#7c8542",
+            "primary": "#49542e",
+            "secondary": "#523e2e",
+            "accent": "#a64638",
+            "metal": "#dfd7c4",
+            "eye": "#435e78"
           },
           "prop_medieval_env_sapling": {
-            "accent": "#b4463a",
-            "eye": "#8467ad",
-            "hair": "#707c3c",
-            "metal": "#ece6d4",
-            "primary": "#4f5d30",
-            "secondary": "#5d4a3a",
-            "skin": "#a3a052"
+            "skin": "#a6a754",
+            "hair": "#7c8542",
+            "primary": "#49542e",
+            "secondary": "#523e2e",
+            "accent": "#a64638",
+            "metal": "#dfd7c4",
+            "eye": "#435e78"
           },
           "prop_medieval_env_snag": {
             "accent": "#b4463a",
@@ -2154,11 +2168,11 @@
           "prop_medieval_env_meadow": {
             "accent": "#c9a94a",
             "eye": "#1f2634",
-            "hair": "#66753c",
+            "hair": "#5e6b3a",
             "metal": "#ddd7c6",
-            "primary": "#737a3e",
+            "primary": "#67703d",
             "secondary": "#6b5740",
-            "skin": "#6f803f"
+            "skin": "#65723e"
           },
           "prop_medieval_env_bank": {
             "accent": "#c9a94a",
@@ -2332,13 +2346,13 @@
             "skin": "#a39c8c"
           },
           "prop_medieval_env_craft_rock_cluster": {
-            "accent": "#9e332d",
-            "eye": "#1f2634",
-            "hair": "#66753c",
-            "metal": "#8a94a0",
-            "primary": "#6f6a5e",
-            "secondary": "#5a4632",
-            "skin": "#9a9385"
+            "skin": "#aba396",
+            "primary": "#8c847a",
+            "secondary": "#736c64",
+            "hair": "#69753e",
+            "accent": "#b8ab96",
+            "metal": "#918c88",
+            "eye": "#626f7a"
           },
           "prop_medieval_env_craft_crag": {
             "accent": "#9e332d",
@@ -2507,30 +2521,30 @@
           },
           "prop_medieval_env_roofs_steep_dormer": {
             "skin": "#dccdab",
-            "hair": "#8f897b",
+            "hair": "#3d5d7e",
             "primary": "#425261",
             "secondary": "#46322a",
             "accent": "#55687a",
-            "metal": "#6d7480",
-            "eye": "#2a3440"
+            "metal": "#57799c",
+            "eye": "#3d5d7e"
           },
           "prop_medieval_env_roofs_steep_hip": {
             "skin": "#dccdab",
-            "hair": "#8f897b",
+            "hair": "#3d5d7e",
             "primary": "#5f4b3a",
             "secondary": "#46322a",
             "accent": "#7a614a",
-            "metal": "#6d7480",
-            "eye": "#2a3440"
+            "metal": "#57799c",
+            "eye": "#3d5d7e"
           },
           "prop_medieval_env_roofs_steep_stepped": {
             "skin": "#b5b0a2",
-            "hair": "#7e7a6e",
+            "hair": "#3d5d7e",
             "primary": "#3c4856",
             "secondary": "#46322a",
             "accent": "#4d5d6e",
-            "metal": "#6d7480",
-            "eye": "#2a3440"
+            "metal": "#57799c",
+            "eye": "#3d5d7e"
           },
           "prop_medieval_env_roofs_steep_step_ridge": {
             "skin": "#dccdab",
@@ -2605,22 +2619,49 @@
             "eye": "#f2c46a"
           },
           "prop_medieval_env_craft_castle_banner": {
-            "skin": "#e2d9c2",
-            "primary": "#6e665a",
+            "skin": "#ebe2cc",
+            "primary": "#736b5f",
             "secondary": "#3b3733",
             "accent": "#c49b44",
             "metal": "#4b525a",
-            "eye": "#3e647c",
+            "eye": "#45738c",
             "hair": "#4c6d82"
           },
           "prop_medieval_env_craft_bunting_arch": {
-            "skin": "#e5dcc4",
-            "primary": "#7d5a3b",
-            "secondary": "#513928",
-            "accent": "#a83c32",
+            "skin": "#ece3cc",
+            "primary": "#74563b",
+            "secondary": "#4d3726",
+            "accent": "#a24338",
             "metal": "#5a6068",
-            "eye": "#3d637c",
-            "hair": "#66753c"
+            "eye": "#45738c",
+            "hair": "#6f7942"
+          },
+          "prop_medieval_env_craft_keep_citadel": {
+            "skin": "#cfc4ae",
+            "primary": "#a19582",
+            "secondary": "#534338",
+            "accent": "#b89448",
+            "metal": "#57799c",
+            "eye": "#3d5d7e",
+            "hair": "#3d5d7e"
+          },
+          "prop_medieval_env_craft_castle_crag": {
+            "skin": "#9c9397",
+            "primary": "#847b82",
+            "secondary": "#6a626b",
+            "hair": "#64703c",
+            "accent": "#afa391",
+            "metal": "#8d8890",
+            "eye": "#5e6b78"
+          },
+          "prop_medieval_env_craft_cobbled_causeway": {
+            "skin": "#b4aa96",
+            "primary": "#8d8372",
+            "secondary": "#5f564a",
+            "hair": "#5e6b3a",
+            "accent": "#9d8c73",
+            "metal": "#7a8086",
+            "eye": "#44586a"
           }
         }
       },
