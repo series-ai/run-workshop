@@ -20,6 +20,7 @@ const roomPort = port('WRECK_YARD_ROOM_PORT', 4399);
 if (httpPort === roomPort) throw new Error('The game and room server need different ports.');
 
 const { runtimeIdentity } = JSON.parse(readFileSync(resolve(root, 'src/sim/identity.generated.json'), 'utf8'));
+const inputSchema = JSON.parse(readFileSync(resolve(root, 'src/sim/input-schema.json'), 'utf8'));
 const sessionConfigSchema = JSON.parse(readFileSync(resolve(root, 'src/sim/session-schema.json'), 'utf8'));
 const sessionConfigBytes = encodeKinetixSessionConfig(
   sessionConfigSchema,
@@ -27,6 +28,7 @@ const sessionConfigBytes = encodeKinetixSessionConfig(
 );
 const syncplayRuntime = createSyncplayRuntimePin({
   inputOwnership: 'copy',
+  inputSchema,
   runtimeIdentity,
   sessionConfigBytes,
   sessionConfigDigest: kinetixSessionConfigDigest(sessionConfigBytes),

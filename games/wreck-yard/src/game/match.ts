@@ -217,6 +217,9 @@ export class MatchController {
       },
       presentation: { project: projectYard, interpolate: interpolateYard },
       retainConfirmedPresentation: false,
+      checkpointArchiveWorker: typeof Worker === "function"
+        ? () => new Worker(new URL("./checkpointArchive.worker.ts", import.meta.url), { type: "module" })
+        : undefined,
       maxOfflineStepsPerUpdate: 2,
       pacing: { targetLeadTicks: 2, maxStepsPerPump: 2 },
       inputDelay: { minTicks: 1, maxTicks: 3 },

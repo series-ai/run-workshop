@@ -41,6 +41,7 @@ export default defineConfig(({ mode, command }) => {
     // Vite uses esbuild both for transforms and (in dev) dependency prebundling.
     // RUN.game SDK includes top-level await, so we must target an environment that supports it.
     esbuild: { target: 'es2022' },
+    worker: { format: 'es' },
     optimizeDeps: {
       esbuildOptions: { target: 'es2022' },
       // Keep the external Syncplay WASM next to its module.
