@@ -11,7 +11,7 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     // Gatehouse approach guards & torchbearer flanking the cobbled causeway naturally off-center.
     { presetId: 'medieval_knight', position: [-2.15, 0.14, -21.4], rotationY: 2.65, clip: 'Sword_Idle', holdPhase: 0.25 },
     { presetId: 'medieval_squire', position: [2.25, 0.14, -20.8], rotationY: -2.45, clip: 'Idle_Torch_Loop', holdPhase: 0.4 },
-    { presetId: 'medieval_guard', position: [4.85, 0.14, -22.6], rotationY: -2.15, clip: 'Sword_Idle', holdPhase: 0.6 },
+    { presetId: 'medieval_guard', position: [2.85, 0.14, -23.1], rotationY: -2.35, clip: 'Sword_Idle', holdPhase: 0.6 },
     // Keep Solar banquet hall guests standing naturally beside the feast table & dais.
     { presetId: 'medieval_innkeeper', position: [-0.35, 2.86, 8.9], rotationY: 0.45, clip: 'Idle_Talking_Loop', holdPhase: 0.3, unarmed: true },
     { presetId: 'medieval_knight', position: [1.55, 2.86, 9.8], rotationY: -0.65, clip: 'Sword_Idle', holdPhase: 0.15 },

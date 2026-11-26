@@ -170,21 +170,21 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
     layouts: {
       harrowgate: {
         lighting: {
-          // Front-left 3/4 golden-hour sunlight vs. cool sky-lavender shadow fill (Synty Fantasy Kingdom).
-          hemisphere: { sky: '#a2c6ef', ground: '#6c6372', intensity: 1.06 },
-          key: { position: [-9, 8.2, -7], color: '#ffe8c2', intensity: 3.95 },
+          // Dramatic raking side-front golden-hour cross-light casting diagonal shadows across the causeway & castle.
+          hemisphere: { sky: '#9ec4ef', ground: '#5a5368', intensity: 0.96 },
+          key: { position: [-14, 7.2, -3.5], color: '#ffe6bc', intensity: 4.10 },
           directionals: [
-            { position: [7, 4, -5], color: '#bed8f6', intensity: 0.68 },
-            { position: [5, 7, 8], color: '#ffebc6', intensity: 1.25 },
+            { position: [8, 4.5, -6], color: '#b4d0f4', intensity: 0.62 },
+            { position: [5, 7, 9], color: '#ffebc6', intensity: 1.30 },
           ],
-          exposure: 1.08,
-          specular: 0.40,
+          exposure: 1.07,
+          specular: 0.38,
           metalRoughness: 0.30,
         },
         route: {
-          sky: { horizon: '#eedcc4', zenith: '#4a84c6' },
-          clouds: { count: 24, light: '#fffdf7', shade: '#b9c8e2', elevation: [13, 25], seed: 12 },
-          fog: { color: '#e6dacb', near: 40, far: 116 },
+          sky: { horizon: '#efd9be', zenith: '#4882c4' },
+          clouds: { count: 24, light: '#fffcf2', shade: '#b2c2df', elevation: [13, 25], seed: 12 },
+          fog: { color: '#e6d8c6', near: 42, far: 122 },
         },
       },
     },

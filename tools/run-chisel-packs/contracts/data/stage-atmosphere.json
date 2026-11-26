@@ -74,12 +74,12 @@
         { "position": [2.45, 2.35, -25.4], "color": "#ffbd5c", "intensity": 6.5, "distance": 9 }
       ],
       "particles": {
-        "center": [3.9, 1.4, 8.0], "spread": [3.2, 2.0, 3.4], "count": 65,
-        "color": "#ffb854", "size": 6.5, "opacity": 0.62, "riseSpeed": 0.28, "additive": true
+        "center": [0.0, 2.8, -19.5], "spread": [16.0, 4.2, 12.0], "count": 72,
+        "color": "#ffe8a6", "size": 5.5, "opacity": 0.44, "riseSpeed": 0.14, "additive": true
       },
       "volumetrics": {
-        "center": [4.1, 0.9, 8.0], "spread": [1.4, 1.5, 1.4], "count": 14,
-        "color": "#ff9e3c", "baseSize": 56, "opacity": 0.055
+        "center": [0.0, 1.8, -16.2], "spread": [14.0, 4.4, 3.6], "count": 20,
+        "color": "#ffe2ad", "baseSize": 96, "opacity": 0.042
       }
     },
     "ww2/alderwick-exchange": {

@@ -47,28 +47,28 @@ export function getSharedArchitecturalDetailTexture(): DataTexture {
     for (let px = 0; px < size; px++) {
       const u = px / size
 
-      // R: Ashlar / brick masonry courses with staggered joints + per-block value shift.
+      // R: Ashlar / brick masonry courses with staggered joints + strong per-block limestone value shift.
       const row = Math.floor(v * rows)
       const rv = (v * rows) - row
       const su = (u * cols + (row % 2) * 0.5) % cols
       const col = Math.floor(su)
       const cu = su - col
-      const blockTone = 0.42 + hash2(col * 13 + 3, row * 29 + 7) * 0.24
+      const blockTone = 0.40 + hash2(col * 13 + 3, row * 29 + 7) * 0.34
       const hJoint = Math.min(rv, 1 - rv)
       const vJoint = Math.min(cu, 1 - cu)
-      const mortar = (hJoint < 0.065 || vJoint < 0.032) ? 0.16 : 1.0
-      const grit = (tileNoise(u, v, 32) - 0.5) * 0.14
-      const rVal = Math.max(0, Math.min(1, blockTone * mortar + grit + (mortar < 0.5 ? 0.12 : 0.0)))
+      const mortar = (hJoint < 0.075 || vJoint < 0.038) ? 0.10 : 1.0
+      const grit = (tileNoise(u, v, 32) - 0.5) * 0.16
+      const rVal = Math.max(0, Math.min(1, blockTone * mortar + grit + (mortar < 0.5 ? 0.06 : 0.0)))
 
-      // G: Overlapping roof shingle courses with subtle vertical runoff weathering.
+      // G: Overlapping slate roof shingle courses with distinct per-tile tone & crisp lap shadow.
       const sRow = Math.floor(v * shingleRows)
       const srv = (v * shingleRows) - sRow
       const ssu = (u * shingleCols + (sRow % 2) * 0.5) % shingleCols
       const sCol = Math.floor(ssu)
       const scu = ssu - sCol
-      const shingleTone = 0.44 + hash2(sCol * 19 + 5, sRow * 37 + 11) * 0.20 + srv * 0.12
-      const sSeam = (srv < 0.08 || scu < 0.045) ? 0.25 : 1.0
-      const gVal = Math.max(0, Math.min(1, shingleTone * sSeam + (tileNoise(u, v, 24) - 0.5) * 0.10))
+      const shingleTone = 0.36 + hash2(sCol * 19 + 5, sRow * 37 + 11) * 0.32 + srv * 0.16
+      const sSeam = (srv < 0.10 || scu < 0.055) ? 0.16 : 1.0
+      const gVal = Math.max(0, Math.min(1, shingleTone * sSeam + (tileNoise(u, v, 24) - 0.5) * 0.12))
 
       // B: Fine stone/asphalt aggregate + subtle wood-plank grain.
       const fine = tileNoise(u, v, 48)

@@ -10645,21 +10645,21 @@
       "relativePath": "props/prop_medieval_env_craft_keep_citadel.glb",
       "nodeName": "prop_medieval_env_craft_keep_citadel",
       "label": "Gothic Great Keep Citadel",
-      "triangles": 1866,
+      "triangles": 2306,
       "bounds": {
         "min": [
-          -7.24006,
+          -7.25506,
           0,
           -2.9
         ],
         "max": [
-          7.24006,
-          17.55,
+          7.25506,
+          17.65,
           2.9
         ],
         "size": [
-          14.48011,
-          17.55,
+          14.51011,
+          17.65,
           5.8
         ]
       }
@@ -10697,7 +10697,7 @@
       "relativePath": "props/prop_medieval_env_craft_cobbled_causeway.glb",
       "nodeName": "prop_medieval_env_craft_cobbled_causeway",
       "label": "Cobbled Castle Causeway",
-      "triangles": 550,
+      "triangles": 586,
       "bounds": {
         "min": [
           -1.01,
@@ -10706,13 +10706,65 @@
         ],
         "max": [
           1.01,
-          0.18276,
+          0.36862,
           1
         ],
         "size": [
           2.02,
-          0.18276,
+          0.36862,
           2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_craft_low_stone_wall",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_craft_low_stone_wall.glb",
+      "nodeName": "prop_medieval_env_craft_low_stone_wall",
+      "label": "Weathered Stone Approach Parapet",
+      "triangles": 390,
+      "bounds": {
+        "min": [
+          -2.06,
+          0,
+          -0.34548
+        ],
+        "max": [
+          2.06,
+          1.32,
+          0.34548
+        ],
+        "size": [
+          4.12,
+          1.32,
+          0.69095
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_craft_spire_turret",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_craft_spire_turret.glb",
+      "nodeName": "prop_medieval_env_craft_spire_turret",
+      "label": "Slender Gothic Lookout Spire Turret",
+      "triangles": 494,
+      "bounds": {
+        "min": [
+          -1.76341,
+          0,
+          -1.52
+        ],
+        "max": [
+          1.76341,
+          15.25,
+          1.52
+        ],
+        "size": [
+          3.52682,
+          15.25,
+          3.04
         ]
       }
     },
@@ -37808,24 +37860,6 @@
             ]
           },
           {
-            "id": "prop_medieval_env_craft_wattle_fence",
-            "position": [
-              -3.6,
-              0.14,
-              -23.5
-            ],
-            "rotationY": 1.570796
-          },
-          {
-            "id": "prop_medieval_env_craft_wattle_fence",
-            "position": [
-              3.6,
-              0.14,
-              -23.5
-            ],
-            "rotationY": 1.570796
-          },
-          {
             "id": "prop_medieval_env_craft_rock_cluster",
             "position": [
               -5.4,
@@ -38144,9 +38178,9 @@
           {
             "id": "prop_medieval_env_craft_keep_citadel",
             "position": [
-              0.6,
-              2.35,
-              2.8
+              1.5,
+              2.55,
+              2.6
             ],
             "rotationY": 0
           },
@@ -38491,6 +38525,78 @@
               -27.2
             ],
             "rotationY": 0.3
+          },
+          {
+            "id": "prop_medieval_env_craft_low_stone_wall",
+            "position": [
+              3.9,
+              0.14,
+              -24.1
+            ],
+            "rotationY": 1.38
+          },
+          {
+            "id": "prop_medieval_env_craft_low_stone_wall",
+            "position": [
+              -4.4,
+              0.14,
+              -24.6
+            ],
+            "rotationY": 1.72
+          },
+          {
+            "id": "prop_medieval_env_craft_spire_turret",
+            "position": [
+              -20.4,
+              1.2,
+              -9.8
+            ],
+            "rotationY": 0.25
+          },
+          {
+            "id": "prop_medieval_env_village_oak",
+            "position": [
+              9.6,
+              0.14,
+              -28.4
+            ],
+            "rotationY": 1.9
+          },
+          {
+            "id": "prop_medieval_env_craft_rock_cluster",
+            "position": [
+              4.8,
+              0.14,
+              -29.2
+            ],
+            "rotationY": 1.7
+          },
+          {
+            "id": "prop_medieval_env_craft_rock_cluster",
+            "position": [
+              -5.2,
+              0.14,
+              -29.4
+            ],
+            "rotationY": 0.5
+          },
+          {
+            "id": "prop_medieval_env_village_tall_grass",
+            "position": [
+              2.2,
+              0.14,
+              -29.1
+            ],
+            "rotationY": 0.9
+          },
+          {
+            "id": "prop_medieval_env_village_tall_grass",
+            "position": [
+              -2.3,
+              0.14,
+              -29.3
+            ],
+            "rotationY": 2.1
           }
         ],
         "route": [

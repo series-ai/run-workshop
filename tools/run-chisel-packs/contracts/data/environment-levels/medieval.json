@@ -18125,24 +18125,6 @@
         ]
       },
       {
-        "id": "prop_medieval_env_craft_wattle_fence",
-        "position": [
-          -3.6,
-          0.14,
-          -23.5
-        ],
-        "rotationY": 1.570796
-      },
-      {
-        "id": "prop_medieval_env_craft_wattle_fence",
-        "position": [
-          3.6,
-          0.14,
-          -23.5
-        ],
-        "rotationY": 1.570796
-      },
-      {
         "id": "prop_medieval_env_craft_rock_cluster",
         "position": [
           -5.4,
@@ -18461,9 +18443,9 @@
       {
         "id": "prop_medieval_env_craft_keep_citadel",
         "position": [
-          0.6,
-          2.35,
-          2.8
+          1.5,
+          2.55,
+          2.6
         ],
         "rotationY": 0.0
       },
@@ -18808,6 +18790,78 @@
           -27.2
         ],
         "rotationY": 0.3
+      },
+      {
+        "id": "prop_medieval_env_craft_low_stone_wall",
+        "position": [
+          3.9,
+          0.14,
+          -24.1
+        ],
+        "rotationY": 1.38
+      },
+      {
+        "id": "prop_medieval_env_craft_low_stone_wall",
+        "position": [
+          -4.4,
+          0.14,
+          -24.6
+        ],
+        "rotationY": 1.72
+      },
+      {
+        "id": "prop_medieval_env_craft_spire_turret",
+        "position": [
+          -20.4,
+          1.2,
+          -9.8
+        ],
+        "rotationY": 0.25
+      },
+      {
+        "id": "prop_medieval_env_village_oak",
+        "position": [
+          9.6,
+          0.14,
+          -28.4
+        ],
+        "rotationY": 1.9
+      },
+      {
+        "id": "prop_medieval_env_craft_rock_cluster",
+        "position": [
+          4.8,
+          0.14,
+          -29.2
+        ],
+        "rotationY": 1.7
+      },
+      {
+        "id": "prop_medieval_env_craft_rock_cluster",
+        "position": [
+          -5.2,
+          0.14,
+          -29.4
+        ],
+        "rotationY": 0.5
+      },
+      {
+        "id": "prop_medieval_env_village_tall_grass",
+        "position": [
+          2.2,
+          0.14,
+          -29.1
+        ],
+        "rotationY": 0.9
+      },
+      {
+        "id": "prop_medieval_env_village_tall_grass",
+        "position": [
+          -2.3,
+          0.14,
+          -29.3
+        ],
+        "rotationY": 2.1
       }
     ],
     "interiorVolumes": [

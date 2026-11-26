@@ -11,7 +11,7 @@ import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v6'
+const PROGRAM_KEY = 'run-chisel-atlas-v7'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 export const MAX_INTERIOR_VOLUMES = 8
@@ -144,29 +144,38 @@ const STAGE_FRAGMENT_HELPERS = /* glsl */ `
 
 const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
   if (uPolyGrain > 0.001) {
-    float polyGrainFade = 1.0 - smoothstep(18.0, 48.0, length(vViewPosition));
+    float polyGrainFade = 1.0 - smoothstep(36.0, 92.0, length(vViewPosition));
     vec3 polyWN = abs(normalize(vPolyWorldNormal));
     // World-space triplanar sampling of the shared 256x256 procedural architectural detail map.
-    vec2 polyWallUv = (polyWN.x > polyWN.z ? vPolyWorldPos.zy : vPolyWorldPos.xy) * 0.42;
-    vec2 polyFlatUv = vPolyWorldPos.xz * 0.36;
+    vec2 polyWallUv = (polyWN.x > polyWN.z ? vPolyWorldPos.zy : vPolyWorldPos.xy) * 0.64;
+    vec2 polyRoofUv = (polyWN.x > polyWN.z ? vPolyWorldPos.zy : vPolyWorldPos.xy) * 0.74;
+    vec2 polyFlatUv = vPolyWorldPos.xz * 0.42;
     vec4 polyWallTex = texture2D(uPolyDetailMap, polyWallUv);
+    vec4 polyRoofTex = texture2D(uPolyDetailMap, polyRoofUv);
     vec4 polyFlatTex = texture2D(uPolyDetailMap, polyFlatUv);
-    float polyIsWall = 1.0 - smoothstep(0.32, 0.58, polyWN.y);
-    float polyIsRoof = smoothstep(0.28, 0.52, polyWN.y) * (1.0 - smoothstep(0.84, 0.96, polyWN.y));
+    float polyIsWall = 1.0 - smoothstep(0.30, 0.56, polyWN.y);
+    float polyIsRoof = smoothstep(0.24, 0.48, polyWN.y) * (1.0 - smoothstep(0.84, 0.96, polyWN.y));
     float polyIsFlat = smoothstep(0.82, 0.96, polyWN.y);
-    float polyDetailVal = polyIsWall * (polyWallTex.r - 0.5) * 0.24
-      + polyIsRoof * (polyWallTex.g - 0.5) * 0.26
-      + polyIsFlat * (polyFlatTex.b - 0.5) * 0.20;
-    float polyWeath = (polyFlatTex.a - 0.5) * 0.11;
+    float polyDetailVal = polyIsWall * (polyWallTex.r - 0.5) * 0.34
+      + polyIsRoof * (polyRoofTex.g - 0.5) * 0.38
+      + polyIsFlat * (polyFlatTex.b - 0.5) * 0.22;
+    float polyWeath = (polyFlatTex.a - 0.5) * 0.14;
+    // Subtle wall-base grounding patina near y = 0..1.1 m so castle masonry & plaster sit naturally in earth/moss.
+    float polyBasePatina = polyIsWall * (1.0 - smoothstep(0.05, 1.15, vPolyWorldPos.y)) * -0.10;
     // Low-frequency world-space macro breakup on ground/meadows to dissolve 2 m tile grids across outdoor packs.
     float polyMacro = (polyNoise3(vPolyWorldPos * 0.13) * 0.65 + polyNoise3(vPolyWorldPos * 0.29 + 7.3) * 0.35) - 0.5;
-    float polyGroundBreak = polyIsFlat * polyMacro * 0.22;
+    float polyGroundBreak = polyIsFlat * polyMacro * 0.24;
     float polyMask = polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
-    diffuseColor.rgb *= (1.0 + (polyDetailVal + polyWeath) * polyMask + polyGroundBreak * uPolyGrain * (1.0 - polyEmits));
-    vec3 polyMineral = mix(vec3(0.965, 0.985, 1.03), vec3(1.035, 1.005, 0.96), polyWallTex.a);
-    vec3 polyMeadowShift = mix(vec3(0.94, 0.99, 0.95), vec3(1.06, 1.02, 0.92), polyMacro + 0.5);
-    diffuseColor.rgb *= mix(vec3(1.0), polyMineral, polyMask * 0.55);
-    diffuseColor.rgb *= mix(vec3(1.0), polyMeadowShift, polyIsFlat * uPolyGrain * 0.42 * (1.0 - polyEmits));
+    float polyRoofMask = polyGrainFade * uPolyGrain * (1.0 - polyEmits);
+    diffuseColor.rgb *= (1.0 + polyIsWall * (polyWallTex.r - 0.5) * 0.34 * polyMask
+      + polyIsRoof * (polyRoofTex.g - 0.5) * 0.38 * polyRoofMask
+      + polyIsFlat * (polyFlatTex.b - 0.5) * 0.22 * polyMask
+      + (polyWeath + polyBasePatina) * polyMask
+      + polyGroundBreak * uPolyGrain * (1.0 - polyEmits));
+    vec3 polyMineral = mix(vec3(0.955, 0.980, 1.035), vec3(1.045, 1.008, 0.945), polyWallTex.a);
+    vec3 polyMeadowShift = mix(vec3(0.93, 0.99, 0.94), vec3(1.07, 1.02, 0.91), polyMacro + 0.5);
+    diffuseColor.rgb *= mix(vec3(1.0), polyMineral, polyMask * 0.65);
+    diffuseColor.rgb *= mix(vec3(1.0), polyMeadowShift, polyIsFlat * uPolyGrain * 0.45 * (1.0 - polyEmits));
   }
 `
 

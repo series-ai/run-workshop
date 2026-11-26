@@ -1035,7 +1035,7 @@
           },
           "prop_medieval_env_country_path": {
             "skin": "#a39c8c",
-            "hair": "#5e6b3a",
+            "hair": "#556235",
             "primary": "#846e52",
             "secondary": "#5e4b38",
             "accent": "#d8c25a",
@@ -1044,7 +1044,7 @@
           },
           "prop_medieval_env_country_path_edge": {
             "skin": "#a39c8c",
-            "hair": "#5e6b3a",
+            "hair": "#556235",
             "primary": "#846e52",
             "secondary": "#5e4b38",
             "accent": "#d8c25a",
@@ -2168,11 +2168,11 @@
           "prop_medieval_env_meadow": {
             "accent": "#c9a94a",
             "eye": "#1f2634",
-            "hair": "#5e6b3a",
+            "hair": "#556235",
             "metal": "#ddd7c6",
-            "primary": "#67703d",
+            "primary": "#5e6839",
             "secondary": "#6b5740",
-            "skin": "#65723e"
+            "skin": "#5c6a39"
           },
           "prop_medieval_env_bank": {
             "accent": "#c9a94a",
@@ -2655,13 +2655,31 @@
             "eye": "#5e6b78"
           },
           "prop_medieval_env_craft_cobbled_causeway": {
-            "skin": "#b4aa96",
-            "primary": "#8d8372",
-            "secondary": "#5f564a",
-            "hair": "#5e6b3a",
-            "accent": "#9d8c73",
+            "skin": "#a49b8c",
+            "primary": "#847c70",
+            "secondary": "#59534b",
+            "hair": "#556235",
+            "accent": "#988870",
             "metal": "#7a8086",
             "eye": "#44586a"
+          },
+          "prop_medieval_env_craft_low_stone_wall": {
+            "skin": "#beb4a0",
+            "primary": "#948a79",
+            "secondary": "#61584c",
+            "hair": "#5c6938",
+            "accent": "#a6967a",
+            "metal": "#6d737a",
+            "eye": "#3d5c7c"
+          },
+          "prop_medieval_env_craft_spire_turret": {
+            "skin": "#cfc4ae",
+            "primary": "#a19582",
+            "secondary": "#534338",
+            "accent": "#b89448",
+            "metal": "#57799c",
+            "eye": "#3d5d7e",
+            "hair": "#3d5d7e"
           }
         }
       },

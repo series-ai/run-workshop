@@ -159,16 +159,16 @@ function RouteClouds({ layer, sun }: { layer: CloudLayer; sun: readonly [number,
     const transform = new Matrix4()
     const pieces = cloudPuffs({ count, elevation: [low, high], seed }).map(({ center, radii, turn }) => {
       const puff = new IcosahedronGeometry(1, 0)
-      // Flatten cloud undersides slightly for Synty-style stylized flat-bottomed cumulus silhouettes.
+      // Flatten cloud undersides cleanly for Synty-style sleek wind-swept cumulus silhouettes.
       const pos = puff.getAttribute('position')
       for (let i = 0; i < pos.count; i++) {
-        if (pos.getY(i) < -0.32) pos.setY(i, -0.32)
+        if (pos.getY(i) < -0.24) pos.setY(i, -0.24)
       }
       pos.needsUpdate = true
       transform.compose(
         new Vector3(...center),
         new Quaternion().setFromEuler(new Euler(0, turn, 0)),
-        new Vector3(radii[0] * 1.85, radii[1] * 1.05, radii[2] * 1.25),
+        new Vector3(radii[0] * 2.15, radii[1] * 0.72, radii[2] * 1.20),
       )
       return puff.applyMatrix4(transform)
     })
