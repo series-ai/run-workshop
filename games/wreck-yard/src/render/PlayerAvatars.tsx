@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef, type MutableRefObject } from 'react';
+import { useMemo, useRef, useState, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import type { YardRender, PlayerRenderPose } from './presentation';
 import { showsLocalAvatar } from './chaseCamera';
@@ -70,8 +70,28 @@ function PlayerAvatar({ player, renderRef, tool }: { player: PlayerRenderPose; r
   );
 }
 
+function rosterKey(render: YardRender | null): string {
+  if (!render || render.players.length === 0) return '';
+  let key = '';
+  for (let i = 0; i < render.players.length; i += 1) {
+    const p = render.players[i]!;
+    if (i > 0) key += '|';
+    key += `${p.slot}:${p.controlEpoch ?? 'solo'}`;
+  }
+  return key;
+}
+
 export function PlayerAvatars({ renderRef, tool }: { renderRef: MutableRefObject<YardRender | null>; tool: UiTool }) {
+  const [roster, setRoster] = useState<string>(() => rosterKey(renderRef.current));
+  const rosterRef = useRef(roster);
+  useFrame(() => {
+    const next = rosterKey(renderRef.current);
+    if (next !== rosterRef.current) {
+      rosterRef.current = next;
+      setRoster(next);
+    }
+  });
   const render = renderRef.current;
-  if (!render) return null;
+  if (!render || roster === '') return null;
   return <>{render.players.map(player => <PlayerAvatar key={`${player.slot}:${player.controlEpoch ?? 'solo'}`} player={player} renderRef={renderRef} tool={tool} />)}</>;
 }

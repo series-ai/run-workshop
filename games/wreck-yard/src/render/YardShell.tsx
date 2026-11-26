@@ -1,6 +1,6 @@
 import { ART_STYLE, deriveLightRig, YARD_LIGHTING } from "./style/artStyle";
 import { Toon } from "./style/toonMaterial";
-import { memo, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -9,6 +9,7 @@ import { FLOOR_Y, getTerrainHeightAt, TANK, TANK_SPEC, TERRAIN_COLS, TERRAIN_ROW
 import { SHELL_BOXES } from '../sim/shell';
 import { openTankFrameBoxes, TANK_RIM, VEHICLE_RAMP } from '../sim/setPieces';
 import { RAMP_PARTS } from './rampParts';
+import { disposeStaticBatches, mergeColoredStaticBoxes, mergeColoredStaticGeometries, type StaticBoxSpec, type StaticGeometrySpec } from './staticBatch';
 import { SkyDome } from './SkyDome';
 import { Skyline } from './Skyline';
 import { AtmosphereDust } from './AtmosphereDust';
@@ -191,71 +192,50 @@ function wallTrimGeometry(size: readonly [number, number, number]): THREE.Buffer
 }
 
 function GravityHopper({ position }: { position: [number, number, number] }) {
+  const frameBatches = useMemo(() => mergeColoredStaticBoxes([
+    ...([
+      [-1.8, -1.8],
+      [-1.8, 1.8],
+      [1.8, -1.8],
+      [1.8, 1.8],
+    ] as const).map(([lx, lz]): StaticBoxSpec => ({
+      center: [lx, 0, lz], size: [0.3, 5.0, 0.3], color: ART_STYLE.palette.ink, castShadow: false, receiveShadow: false,
+    })),
+    ...([-1.5, 0.5] as const).flatMap((yOffset): StaticBoxSpec[] => [
+      { center: [0, yOffset, 1.8], size: [3.8, 0.16, 0.16], color: ART_STYLE.palette.ink, castShadow: false, receiveShadow: false },
+      { center: [0, yOffset, -1.8], size: [3.8, 0.16, 0.16], color: ART_STYLE.palette.ink, castShadow: false, receiveShadow: false },
+      { center: [1.8, yOffset, 0], size: [3.8, 0.16, 0.16], rotation: [0, Math.PI / 2, 0], color: ART_STYLE.palette.ink, castShadow: false, receiveShadow: false },
+      { center: [-1.8, yOffset, 0], size: [3.8, 0.16, 0.16], rotation: [0, Math.PI / 2, 0], color: ART_STYLE.palette.ink, castShadow: false, receiveShadow: false },
+    ]),
+    { center: [0, 2.45, 0], size: [4.1, 0.22, 4.1], color: ART_STYLE.palette.rust, castShadow: true, receiveShadow: true },
+    { center: [0, 2.9, 1.95], size: [3.9, 0.8, 0.1], rotation: [-0.25, 0, 0], color: ART_STYLE.palette.signalOrange, castShadow: false, receiveShadow: false },
+    { center: [0, 2.9, -1.95], size: [3.9, 0.8, 0.1], rotation: [0.25, 0, 0], color: ART_STYLE.palette.signalOrange, castShadow: false, receiveShadow: false },
+    { center: [-1.95, 2.9, 0], size: [0.1, 0.8, 3.9], rotation: [0, 0, 0.25], color: ART_STYLE.palette.signalOrange, castShadow: false, receiveShadow: false },
+    { center: [-0.8, 2.85, 2.0], size: [2.4, 0.55, 0.08], color: ART_STYLE.palette.mustard, castShadow: false, receiveShadow: false },
+  ]), []);
+  const chuteBatches = useMemo(() => mergeColoredStaticBoxes([
+    { center: [0, 0, 0], size: [2.8, 0.12, 1.4], color: ART_STYLE.palette.concreteShade, castShadow: false, receiveShadow: true },
+    { center: [0, 0.22, -0.65], size: [2.8, 0.32, 0.08], color: ART_STYLE.palette.mustard, castShadow: false, receiveShadow: false },
+    { center: [0, 0.22, 0.65], size: [2.8, 0.32, 0.08], color: ART_STYLE.palette.mustard, castShadow: false, receiveShadow: false },
+  ]), []);
+  useEffect(() => () => {
+    disposeStaticBatches(frameBatches);
+    disposeStaticBatches(chuteBatches);
+  }, [frameBatches, chuteBatches]);
   return (
     <group position={position}>
-      {[
-        [-1.8, -1.8],
-        [-1.8, 1.8],
-        [1.8, -1.8],
-        [1.8, 1.8],
-      ].map(([lx, lz], idx) => (
-        <mesh key={`leg-${idx}`} position={[lx, 0, lz]} raycast={noRaycast}>
-          <boxGeometry args={[0.3, 5.0, 0.3]} />
-          <Toon color={ART_STYLE.palette.ink} />
+      {frameBatches.map((batch) => (
+        <mesh key={batch.key} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow} raycast={noRaycast}>
+          <Toon color="#ffffff" vertexColors />
         </mesh>
       ))}
-      {[-1.5, 0.5].map((yOffset, yIdx) => (
-        <group key={`tier-${yIdx}`} position={[0, yOffset, 0]}>
-          <mesh position={[0, 0, 1.8]} raycast={noRaycast}>
-            <boxGeometry args={[3.8, 0.16, 0.16]} />
-            <Toon color={ART_STYLE.palette.ink} />
-          </mesh>
-          <mesh position={[0, 0, -1.8]} raycast={noRaycast}>
-            <boxGeometry args={[3.8, 0.16, 0.16]} />
-            <Toon color={ART_STYLE.palette.ink} />
-          </mesh>
-          <mesh position={[1.8, 0, 0]} rotation={[0, Math.PI / 2, 0]} raycast={noRaycast}>
-            <boxGeometry args={[3.8, 0.16, 0.16]} />
-            <Toon color={ART_STYLE.palette.ink} />
-          </mesh>
-          <mesh position={[-1.8, 0, 0]} rotation={[0, Math.PI / 2, 0]} raycast={noRaycast}>
-            <boxGeometry args={[3.8, 0.16, 0.16]} />
-            <Toon color={ART_STYLE.palette.ink} />
-          </mesh>
-        </group>
-      ))}
-      <mesh position={[0, 2.45, 0]} castShadow receiveShadow raycast={noRaycast}>
-        <boxGeometry args={[4.1, 0.22, 4.1]} />
-        <Toon color={ART_STYLE.palette.rust} />
-      </mesh>
-      <mesh position={[0, 2.9, 1.95]} rotation={[-0.25, 0, 0]} raycast={noRaycast}>
-        <boxGeometry args={[3.9, 0.8, 0.1]} />
-        <Toon color={ART_STYLE.palette.signalOrange} />
-      </mesh>
-      <mesh position={[0, 2.9, -1.95]} rotation={[0.25, 0, 0]} raycast={noRaycast}>
-        <boxGeometry args={[3.9, 0.8, 0.1]} />
-        <Toon color={ART_STYLE.palette.signalOrange} />
-      </mesh>
-      <mesh position={[-1.95, 2.9, 0]} rotation={[0, 0, 0.25]} raycast={noRaycast}>
-        <boxGeometry args={[0.1, 0.8, 3.9]} />
-        <Toon color={ART_STYLE.palette.signalOrange} />
-      </mesh>
       <group position={[2.5, 1.4, 0]} rotation={[0, 0, -0.42]}>
-        <mesh receiveShadow raycast={noRaycast}>
-          <boxGeometry args={[2.8, 0.12, 1.4]} />
-          <Toon color={ART_STYLE.palette.concreteShade} />
-        </mesh>
-        {[-0.65, 0.65].map((rz, idx) => (
-          <mesh key={`chute-rail-${idx}`} position={[0, 0.22, rz]} raycast={noRaycast}>
-            <boxGeometry args={[2.8, 0.32, 0.08]} />
-            <Toon color={ART_STYLE.palette.mustard} />
+        {chuteBatches.map((batch) => (
+          <mesh key={batch.key} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow} raycast={noRaycast}>
+            <Toon color="#ffffff" vertexColors />
           </mesh>
         ))}
       </group>
-      <mesh position={[-0.8, 2.85, 2.0]} raycast={noRaycast}>
-        <boxGeometry args={[2.4, 0.55, 0.08]} />
-        <Toon color={ART_STYLE.palette.mustard} />
-      </mesh>
     </group>
   );
 }
@@ -384,6 +364,77 @@ export const YardShell = memo(function YardShell({ renderRef }: { renderRef?: Re
     }
   });
 
+  const { staticShellBatches, wallTrimBatches, rampBatches } = useMemo(() => {
+    const walls = SHELL_BOXES.filter((box) => box.id.startsWith('wall-')).map((box) => {
+      const alongX = box.size[0] > box.size[2];
+      // Local +x is the wall normal. Turn it so +x faces the yard.
+      const inward = alongX ? -Math.sign(box.center[2]) : -Math.sign(box.center[0]);
+      return {
+        pos: box.center as readonly [number, number, number],
+        rot: alongX ? (inward > 0 ? -Math.PI / 2 : Math.PI / 2) : (inward > 0 ? 0 : Math.PI),
+        size: tuple3(alongX ? box.size[2] : box.size[0], box.size[1], alongX ? box.size[0] : box.size[2]),
+      };
+    });
+    const shellBoxes: StaticBoxSpec[] = [
+      // Demolition Yard Sub-Base: Cool Blue-Charcoal Asphalt
+      { center: [0, FLOOR_Y - 0.25, 0], size: [52.4, 0.2, 52.4], color: ART_STYLE.palette.ink, castShadow: false, receiveShadow: true },
+      // Plinths
+      ...SHELL_BOXES.filter((box) => box.id.startsWith('plinth-')).map((box): StaticBoxSpec => ({
+        center: box.center, size: box.size, rotation: box.rotation, color: ART_STYLE.palette.concreteLit, castShadow: true, receiveShadow: true,
+      })),
+      // Elevated Concrete Loading Deck & Yellow Retaining Curb
+      { center: [-21, FLOOR_Y + 0.5, 0], size: [6, 1.0, 30], color: ART_STYLE.palette.concreteLit, castShadow: true, receiveShadow: true },
+      { center: [-21 + 3.02, FLOOR_Y + 0.5 + 0.35, 0], size: [0.04, 0.3, 30], color: ART_STYLE.palette.mustard, castShadow: false, receiveShadow: false },
+      // Perimeter Concrete Retaining Divider Bays
+      ...([-12, -4, 4, 12] as const).map((bz): StaticBoxSpec => ({
+        center: [-19.5, FLOOR_Y + 0.6, bz], size: [5.0, 1.2, 0.4], color: ART_STYLE.palette.concreteLit, castShadow: true, receiveShadow: true,
+      })),
+      // Concrete Retaining Walls & Cap Bands
+      ...walls.flatMap((wall): StaticBoxSpec[] => [
+        { center: wall.pos, size: wall.size, rotation: [0, wall.rot, 0], color: ART_STYLE.palette.concreteLit, castShadow: true, receiveShadow: true },
+        {
+          center: [wall.pos[0], wall.pos[1] + wall.size[1] / 2 + WALL_CAP.lift - WALL_CAP.height / 2, wall.pos[2]],
+          size: [WALL_CAP.width, WALL_CAP.height, wall.size[2] + WALL_CAP.overhang * 2],
+          rotation: [0, wall.rot, 0],
+          color: ART_STYLE.palette.concreteShade,
+          castShadow: true,
+          receiveShadow: false,
+        },
+      ]),
+      // Seesaw Fulcrum Pivot Base
+      { center: [-14, FLOOR_Y + 0.45, -6], size: [1.2, 0.9, 1.2], color: ART_STYLE.palette.concreteShade, castShadow: true, receiveShadow: true },
+      // Vehicle Test Staging Slab
+      { center: [12, FLOOR_Y + 0.02, 12], size: [5.2, 0.04, 7.2], color: ART_STYLE.palette.concreteShade, castShadow: true, receiveShadow: true },
+      // Aquarium Base
+      { center: TANK_FLOOR_BOX.center, size: TANK_FLOOR_BOX.size, color: ART_STYLE.palette.concreteLit, castShadow: true, receiveShadow: true },
+    ];
+    const trimSpecs: StaticGeometrySpec[] = walls.map((wall) => ({
+      geometry: wallTrimGeometry(wall.size),
+      color: ART_STYLE.palette.concreteShade,
+      position: wall.pos,
+      rotation: [0, wall.rot, 0],
+      castShadow: false,
+      receiveShadow: false,
+    }));
+    const rampSpecs: StaticBoxSpec[] = RAMP_PARTS.map((part) => ({
+      center: part.center,
+      size: part.size,
+      color: ART_STYLE.palette[part.color],
+      castShadow: part.name === 'deck',
+      receiveShadow: true,
+    }));
+    return {
+      staticShellBatches: mergeColoredStaticBoxes(shellBoxes),
+      wallTrimBatches: mergeColoredStaticGeometries(trimSpecs),
+      rampBatches: mergeColoredStaticBoxes(rampSpecs),
+    };
+  }, []);
+  useEffect(() => () => {
+    disposeStaticBatches(staticShellBatches);
+    disposeStaticBatches(wallTrimBatches);
+    disposeStaticBatches(rampBatches);
+  }, [staticShellBatches, wallTrimBatches, rampBatches]);
+
   return (
     <>
       {/* Retro-industrial stepped Sky Dome */}
@@ -428,131 +479,49 @@ export const YardShell = memo(function YardShell({ renderRef }: { renderRef?: Re
         shadow-normalBias={0.035}
       />
 
-
-      {/* ========================================================================= */}
-      {/* DEMOLITION YARD TERRAIN: Syncplay Heightfield Topography                  */}
-      {/* ========================================================================= */}
+      {/* DEMOLITION YARD TERRAIN: Syncplay Heightfield Topography */}
       <DemolitionTerrainMesh />
 
-      {/* Demolition Yard Sub-Base: Cool Blue-Charcoal Asphalt (Astra Round 7: #3A464C) */}
-      <mesh position={[0, FLOOR_Y - 0.25, 0]} receiveShadow raycast={noRaycast}>
-        <boxGeometry args={[52.4, 0.2, 52.4]} />
-        <Toon color={ART_STYLE.palette.ink} />
-      </mesh>
-
-      {SHELL_BOXES.filter((box) => box.id.startsWith('plinth-')).map((box) => (
-        <mesh key={box.id} name={box.id} position={[...box.center]} rotation={box.rotation ? [...box.rotation] : undefined} castShadow receiveShadow raycast={noRaycast}>
-          <boxGeometry args={[...box.size]} />
-          <Toon color={ART_STYLE.palette.concreteLit} />
+      {/* Merged static concrete shell: sub-base, plinths, loading deck, divider bays, walls, caps, bases */}
+      {staticShellBatches.map((batch) => (
+        <mesh key={`shell-${batch.key}`} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow} raycast={noRaycast}>
+          <Toon color="#ffffff" vertexColors />
         </mesh>
       ))}
-
-      {/* Elevated Concrete Loading Deck & Retaining Wall (Astra Round 8 Warm Gray #A69F8B) */}
-      <group position={[-21, FLOOR_Y + 0.5, 0]}>
-        <mesh receiveShadow castShadow raycast={noRaycast}>
-          <boxGeometry args={[6, 1.0, 30]} />
-          <Toon color={ART_STYLE.palette.concreteLit} />
+      {wallTrimBatches.map((batch) => (
+        <mesh key={`trim-${batch.key}`} geometry={batch.geometry} raycast={noRaycast}>
+          <Toon color="#ffffff" vertexColors />
         </mesh>
-        {/* Retaining Wall Face Curb with Yellow Stripes */}
-        <mesh position={[3.02, 0.35, 0]} raycast={noRaycast}>
-          <boxGeometry args={[0.04, 0.3, 30]} />
-          <Toon color={ART_STYLE.palette.mustard} />
-        </mesh>
-      </group>
-
-      {/* Perimeter Concrete Retaining Divider Bays (Astra Warm Gray #A69F8B) */}
-      {[-12, -4, 4, 12].map((bz, bidx) => (
-        <group key={`bay-${bidx}`} position={[-19.5, FLOOR_Y + 0.6, bz]}>
-          <mesh receiveShadow castShadow raycast={noRaycast}>
-            <boxGeometry args={[5.0, 1.2, 0.4]} />
-            <Toon color={ART_STYLE.palette.concreteLit} />
-          </mesh>
-        </group>
       ))}
 
       {/* High-mast floodlights at the four corners. A hit can break each lens. */}
       <FloodlightMasts renderRef={renderRef} />
 
-      {/* ========================================================================= */}
-      {/* CONCRETE RETAINING WALLS & SLAB JOINTS (D6 SPEC)                          */}
-      {/* ========================================================================= */}
-      {SHELL_BOXES.filter((box) => box.id.startsWith('wall-')).map((box) => {
-        const alongX = box.size[0] > box.size[2];
-        // Local +x is the wall normal. Turn it so +x faces the yard.
-        const inward = alongX ? -Math.sign(box.center[2]) : -Math.sign(box.center[0]);
-        return {
-          pos: [...box.center] as [number, number, number],
-          rot: alongX ? (inward > 0 ? -Math.PI / 2 : Math.PI / 2) : (inward > 0 ? 0 : Math.PI),
-          size: tuple3(alongX ? box.size[2] : box.size[0], box.size[1], alongX ? box.size[0] : box.size[2]),
-        };
-      }).map((wall, idx) => (
-        <group key={`wall-${idx}`} position={wall.pos as [number, number, number]} rotation={[0, wall.rot, 0]}>
-          {/* Main Concrete Retaining Wall */}
-          <mesh receiveShadow castShadow raycast={noRaycast}>
-            <boxGeometry args={wall.size as [number, number, number]} />
-            <Toon color={ART_STYLE.palette.concreteLit} />
-          </mesh>
-          {/* Panel pilasters every 4 m and a panel line, on the yard face */}
-          <mesh geometry={wallTrimGeometry(wall.size)} raycast={noRaycast}>
-            <Toon color={ART_STYLE.palette.concreteShade} />
-          </mesh>
-          {/* Concrete cap band, the wall's only top surface (see WALL_CAP) */}
-          <mesh position={[0, wall.size[1] / 2 + WALL_CAP.lift - WALL_CAP.height / 2, 0]} castShadow raycast={noRaycast}>
-            <boxGeometry args={[WALL_CAP.width, WALL_CAP.height, wall.size[2] + WALL_CAP.overhang * 2]} />
-            <Toon color={ART_STYLE.palette.concreteShade} />
-          </mesh>
-        </group>
-      ))}
-
-
       {/* Stunt launch ramp: safety-orange deck with inset hazard curbs */}
       <group position={[...VEHICLE_RAMP.center]} rotation={[VEHICLE_RAMP.pitch, 0, 0]}>
-        {RAMP_PARTS.map((part) => (
-          <mesh key={part.name} position={[...part.center]} castShadow={part.name === 'deck'} receiveShadow raycast={noRaycast}>
-            <boxGeometry args={[...part.size]} />
-            <Toon color={ART_STYLE.palette[part.color]} />
+        {rampBatches.map((batch) => (
+          <mesh key={`ramp-${batch.key}`} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow} raycast={noRaycast}>
+            <Toon color="#ffffff" vertexColors />
           </mesh>
         ))}
       </group>
 
-      {/* Seesaw Fulcrum Pivot Stand */}
-      <group position={[-14, FLOOR_Y + 0.45, -6]}>
-        <mesh castShadow receiveShadow raycast={noRaycast}>
-          <boxGeometry args={[1.2, 0.9, 1.2]} />
-          <Toon color={ART_STYLE.palette.concreteShade} />
-        </mesh>
-        <mesh position={[0, 0.48, 0]} rotation={[0, 0, Math.PI / 2]} raycast={noRaycast}>
-          <cylinderGeometry args={[0.12, 0.12, 1.3, 12]} />
-          <Toon color={ART_STYLE.palette.ink} />
-        </mesh>
-      </group>
+      {/* Seesaw Fulcrum Pivot Cylinder */}
+      <mesh position={[-14, FLOOR_Y + 0.93, -6]} rotation={[0, 0, Math.PI / 2]} raycast={noRaycast}>
+        <cylinderGeometry args={[0.12, 0.12, 1.3, 12]} />
+        <Toon color={ART_STYLE.palette.ink} />
+      </mesh>
 
-      {/* ========================================================================= */}
       {/* SECTOR C: OPEN GRAVITY BALL HOPPER & ROLLER CHUTE [-12, FLOOR_Y + 2.5, 12] */}
-      {/* ========================================================================= */}
       <GravityHopper position={[-12, FLOOR_Y + 2.5, 12]} />
 
-      {/* ========================================================================= */}
-      {/* SECTOR D: VEHICLE TEST STAGING SLAB & PAD [12, FLOOR_Y + 0.02, 12]        */}
-      {/* ========================================================================= */}
-      <group position={[12, FLOOR_Y + 0.02, 12]}>
-        <mesh castShadow receiveShadow raycast={noRaycast}>
-          <boxGeometry args={[5.2, 0.04, 7.2]} />
-          <Toon color={ART_STYLE.palette.concreteShade} />
-        </mesh>
-        {/* Yellow Chevron Staging Pad Border Stripes */}
-        <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
-          <planeGeometry args={[5.0, 0.25]} />
-          <Toon color={ART_STYLE.palette.mustard} />
-        </mesh>
-      </group>
-      {/* ========================================================================= */}
-      {/* Open aquarium tank with a solid base and clear side panels. */}
-      {/* ========================================================================= */}
-      <mesh name="aquarium-base" position={[...TANK_FLOOR_BOX.center]} castShadow receiveShadow raycast={noRaycast}>
-        <boxGeometry args={[...TANK_FLOOR_BOX.size]} />
-        <Toon color={ART_STYLE.palette.concreteLit} />
+      {/* Yellow Chevron Staging Pad Border Stripe */}
+      <mesh position={[12, FLOOR_Y + 0.045, 12]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
+        <planeGeometry args={[5.0, 0.25]} />
+        <Toon color={ART_STYLE.palette.mustard} />
       </mesh>
+
+      {/* Open aquarium tank with a solid base (in staticShellBatches) and clear side panels. */}
       <mesh name="aquarium-frame" geometry={AQUARIUM_FRAME_GEOMETRY} castShadow receiveShadow raycast={noRaycast}>
         <Toon color={ART_STYLE.palette.metal} />
       </mesh>

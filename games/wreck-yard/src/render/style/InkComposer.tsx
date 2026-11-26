@@ -254,21 +254,27 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
 
   useFrame(({ gl, camera, clock }) => {
     try {
-    warmupFrames.current += 1;
-    if (warmupFrames.current === 2) {
-      warmSceneShaders(gl, scene, camera, pipeline.scene);
-      const prevQuadMat = pipeline.quad.material;
-      const prevTarget = gl.getRenderTarget();
-      try {
-        pipeline.quad.material = pipeline.portalPost;
-        gl.setRenderTarget(pipeline.portalScratch);
-        gl.compile(pipeline.passScene, pipeline.passCamera);
-        pipeline.quad.material = pipeline.copyPortal;
-        gl.setRenderTarget(pipeline.scene);
-        gl.compile(pipeline.passScene, pipeline.passCamera);
-      } finally {
-        pipeline.quad.material = prevQuadMat;
-        gl.setRenderTarget(prevTarget);
+    const renderReady = !renderRef || (
+      renderRef.current !== null
+      && (renderRef.current.players.length === 0 || scene.getObjectByName(`player-robot-${renderRef.current.players[0]!.slot}`) !== undefined)
+    );
+    if (warmupFrames.current < 2 && renderReady) {
+      warmupFrames.current += 1;
+      if (warmupFrames.current === 2) {
+        warmSceneShaders(gl, scene, camera, pipeline.scene);
+        const prevQuadMat = pipeline.quad.material;
+        const prevTarget = gl.getRenderTarget();
+        try {
+          pipeline.quad.material = pipeline.portalPost;
+          gl.setRenderTarget(pipeline.portalScratch);
+          gl.compile(pipeline.passScene, pipeline.passCamera);
+          pipeline.quad.material = pipeline.copyPortal;
+          gl.setRenderTarget(pipeline.scene);
+          gl.compile(pipeline.passScene, pipeline.passCamera);
+        } finally {
+          pipeline.quad.material = prevQuadMat;
+          gl.setRenderTarget(prevTarget);
+        }
       }
     }
     perfCount('webgl.postTargetBytesEstimate', pipeline.targetBytesEstimate);

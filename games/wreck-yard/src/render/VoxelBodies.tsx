@@ -101,7 +101,7 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
     return { copy, entryClip };
   }, []);
 
-  const syncGroupPose = () => {
+  const syncGroupPose = (syncWorldMatrix: boolean) => {
     const pose = renderRef.current?.poses.get(body.id);
     if (!pose || !group.current) return false;
     // Wait for React to commit matching cropped dims before moving the group to a re-centered pose.
@@ -113,14 +113,14 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
       group.current.position.set(pose.position[0], pose.position[1], pose.position[2]);
       group.current.quaternion.set(pose.rotation[0], pose.rotation[1], pose.rotation[2], pose.rotation[3]);
       group.current.updateMatrix();
-      group.current.updateWorldMatrix(true, true);
+      if (syncWorldMatrix) group.current.updateWorldMatrix(true, true);
     }
     return true;
   };
 
   // Position newly spawned fragments and re-centered fractured bodies atomically with their voxel dims.
   useLayoutEffect(() => {
-    syncGroupPose();
+    syncGroupPose(true);
   }, [body.id, body.dims.x, body.dims.y, body.dims.z]);
 
   useFrame(({ clock }) => {
@@ -147,12 +147,13 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
     portalCopyRef.current = portalCopy;
     wheelCopyClipRef.current = portalCopy?.clipPlane ?? null;
 
-    if (!syncGroupPose() || !group.current) return;
+    if (!syncGroupPose(false) || !group.current) return;
 
     if (copiedWheels.current) {
       const showCopied = Boolean(portalCopy && body.id === 'vehicle-chassis');
       copiedWheels.current.visible = showCopied;
       if (showCopied && portalCopy) {
+        group.current.updateWorldMatrix(true, false);
         copiedWheels.current.matrix.copy(group.current.matrixWorld).invert()
           .multiply(portalCopy.transform)
           .multiply(group.current.matrixWorld);

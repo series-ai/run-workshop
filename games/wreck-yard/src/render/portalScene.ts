@@ -232,18 +232,17 @@ function preserveMaterialAlpha(material: THREE.Material): void {
  */
 function preparePortalScene(object: THREE.Object3D, parentVisible: boolean, inPortalAvatar: boolean): void {
   const isPortalAvatar = inPortalAvatar || object.userData.portalLocalAvatar === true;
+  const visible = parentVisible && object.visible;
+  if (!visible && !isPortalAvatar) return;
   if (object.userData.portalViewHidden === true || object.userData.portalLocalAvatar === true) {
     scratchPortalObjects.push(object);
   }
-  const visible = parentVisible && object.visible;
-  if (visible || isPortalAvatar) {
-    if (object instanceof THREE.Mesh || object instanceof THREE.Sprite || object instanceof THREE.Points || object instanceof THREE.Line) {
-      const mat = object.material;
-      if (Array.isArray(mat)) {
-        for (let i = 0; i < mat.length; i += 1) preserveMaterialAlpha(mat[i]!);
-      } else if (mat) {
-        preserveMaterialAlpha(mat);
-      }
+  if (object instanceof THREE.Mesh || object instanceof THREE.Sprite || object instanceof THREE.Points || object instanceof THREE.Line) {
+    const mat = object.material;
+    if (Array.isArray(mat)) {
+      for (let i = 0; i < mat.length; i += 1) preserveMaterialAlpha(mat[i]!);
+    } else if (mat) {
+      preserveMaterialAlpha(mat);
     }
   }
   const children = object.children;

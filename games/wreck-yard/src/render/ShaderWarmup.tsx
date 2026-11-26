@@ -41,8 +41,17 @@ export function warmSceneShaders(
   const hidden: THREE.Object3D[] = [];
   const zeroInstanced: THREE.InstancedMesh[] = [];
   const culled: THREE.Object3D[] = [];
+  const clipShadowMats: { material: THREE.Material; previous: THREE.Plane[] | null }[] = [];
+  const seenClipShadowMats = new Set<THREE.Material>();
   const textures = new Set<THREE.Texture>();
   const uploadBuffers = target !== null;
+  const trackMaterial = (entry: THREE.Material) => {
+    collectMaterialTextures(entry, textures);
+    if (entry.clipShadows && !seenClipShadowMats.has(entry) && (!entry.clippingPlanes || entry.clippingPlanes.length === 0)) {
+      seenClipShadowMats.add(entry);
+      clipShadowMats.push({ material: entry, previous: entry.clippingPlanes });
+    }
+  };
   scene.traverse((object) => {
     if (!object.visible) {
       hidden.push(object);
@@ -59,9 +68,9 @@ export function warmSceneShaders(
     }
     const mat = (object as THREE.Mesh).material;
     if (Array.isArray(mat)) {
-      for (const entry of mat) if (entry) collectMaterialTextures(entry, textures);
+      for (const entry of mat) if (entry) trackMaterial(entry);
     } else if (mat) {
-      collectMaterialTextures(mat, textures);
+      trackMaterial(mat);
     }
   });
   const previousTarget = gl.getRenderTarget();
@@ -79,10 +88,10 @@ export function warmSceneShaders(
     gl.clippingPlanes = [];
     if (uploadBuffers) {
       // 1x1 offscreen draws compile shadow-map depth shaders, portal-clipped
-      // (NUM_CLIPPING_PLANES = 1) forward + shadow variants, and upload every
-      // geometry VBO/IBO (including objects behind the spawn camera) with
-      // negligible fragment work. gl.compile() skips clipping.init() and shadow
-      // depth passes, so gl.render() is required for both.
+      // (NUM_CLIPPING_PLANES = 1) forward + local-clipped shadow variants, and
+      // upload every geometry VBO/IBO (including objects behind the spawn camera)
+      // with negligible fragment work. gl.compile() skips clipping.init() and
+      // shadow depth passes, so gl.render() is required for both.
       gl.setViewport(0, 0, 1, 1);
       gl.setScissor(0, 0, 1, 1);
       gl.setScissorTest(true);
@@ -91,6 +100,7 @@ export function warmSceneShaders(
       gl.shadowMap.needsUpdate = true;
       gl.render(scene, camera);
 
+      for (const entry of clipShadowMats) entry.material.clippingPlanes = [WARMUP_CLIP_PLANE];
       gl.clippingPlanes = [WARMUP_CLIP_PLANE];
       gl.shadowMap.needsUpdate = true;
       gl.render(scene, camera);
@@ -101,6 +111,7 @@ export function warmSceneShaders(
       gl.initTexture(tex);
     }
   } finally {
+    for (const entry of clipShadowMats) entry.material.clippingPlanes = entry.previous;
     gl.setRenderTarget(previousTarget);
     gl.setViewport(scratchViewport);
     gl.setScissor(scratchScissor);

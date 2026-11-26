@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FLOOR_Y } from '../sim/constants';
@@ -8,6 +8,7 @@ import { FLOODLIGHT_MASTS, floodlightLensId, MAST_LAMP_HEIGHT, mastYaw } from '.
 import type { LampSmash } from '../sim/state';
 import type { YardRender } from './presentation';
 import { useReducedMotionRef } from './reducedMotion';
+import { disposeStaticBatches, mergeColoredStaticGeometries, type StaticGeometrySpec } from './staticBatch';
 import { ART_STYLE } from './style/artStyle';
 import { glowTexture } from './style/glowTexture';
 import { Toon } from './style/toonMaterial';
@@ -134,19 +135,33 @@ export function FloodlightMasts({ renderRef }: { renderRef?: MutableRefObject<Ya
     }
   });
 
+  const staticMastBatches = useMemo(() => {
+    const baseGeom = new THREE.BoxGeometry(2.0, 1.2, 2.0);
+    baseGeom.translate(0, 0.6, 0);
+    const specs: StaticGeometrySpec[] = FLOODLIGHT_MASTS.flatMap(([x, z]): StaticGeometrySpec[] => {
+      const yaw = mastYaw(x, z);
+      return [
+        { geometry: baseGeom, color: ART_STYLE.palette.concreteShade, position: [x, FLOOR_Y, z], rotation: [0, yaw, 0], castShadow: true, receiveShadow: true },
+        { geometry: MAST_STEEL_GEOM, color: ART_STYLE.palette.ink, position: [x, FLOOR_Y, z], rotation: [0, yaw, 0], castShadow: true, receiveShadow: false },
+      ];
+    });
+    const merged = mergeColoredStaticGeometries(specs);
+    baseGeom.dispose();
+    return merged;
+  }, []);
+  useEffect(() => () => disposeStaticBatches(staticMastBatches), [staticMastBatches]);
+
   return (
     <group name="FloodlightMasts">
+      {staticMastBatches.map((batch) => (
+        <mesh key={batch.key} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow} raycast={noRaycast}>
+          <Toon color="#ffffff" vertexColors />
+        </mesh>
+      ))}
       {FLOODLIGHT_MASTS.map(([x, z]) => {
         const lamp = partsOf(floodlightLensId(x, z));
         return (
           <group key={`mast-${x}-${z}`} position={[x, FLOOR_Y, z]} rotation={[0, mastYaw(x, z), 0]}>
-            <mesh position={[0, 0.6, 0]} castShadow receiveShadow raycast={noRaycast}>
-              <boxGeometry args={[2.0, 1.2, 2.0]} />
-              <Toon color={ART_STYLE.palette.concreteShade} />
-            </mesh>
-            <mesh geometry={MAST_STEEL_GEOM} castShadow raycast={noRaycast}>
-              <Toon color={ART_STYLE.palette.ink} />
-            </mesh>
             <mesh ref={(mesh) => { lamp.lens = mesh; }} geometry={MAST_LENSES_GEOM} raycast={noRaycast}>
               <meshBasicMaterial color={FLOODLIGHT_LENS} toneMapped={false} />
             </mesh>

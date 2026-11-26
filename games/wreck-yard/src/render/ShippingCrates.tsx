@@ -530,7 +530,6 @@ const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, f
         ref={frameMesh}
         args={[frameGeometry, heldMaterials.frame, MAX_INSTANCED_CRATES]}
         count={crates.length}
-        castShadow
         receiveShadow
         frustumCulled
         raycast={noRaycast}

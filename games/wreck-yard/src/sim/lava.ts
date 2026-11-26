@@ -19,42 +19,71 @@ export interface LavaErosion extends ErodedVoxels {
 /** Find exposed cell centers inside the lava. Sealed air cells stay dry. */
 function erodeVoxels(body: YardBody, pose: BodyPose): ErodedVoxels | null {
   const { dims, voxels } = body;
-  const layer = dims.x * dims.y;
+  const dx = dims.x;
+  const dy = dims.y;
+  const dz = dims.z;
+  const layer = dx * dy;
   const inside = new Uint8Array(voxels.length);
   const exterior = new Uint8Array(voxels.length);
   const worldY = new Float64Array(voxels.length);
   const basisX = rotate([VOXEL_SIZE, 0, 0], pose.rotation);
   const basisY = rotate([0, VOXEL_SIZE, 0], pose.rotation);
   const basisZ = rotate([0, 0, VOXEL_SIZE], pose.rotation);
-  const origin = pose.position.map((value, axis) => value
-    - basisX[axis]! * (dims.x - 1) / 2
-    - basisY[axis]! * (dims.y - 1) / 2
-    - basisZ[axis]! * (dims.z - 1) / 2);
-  const inLava = (x: number, y: number, z: number): boolean => {
-    for (let axis = 0; axis < 3; axis++) {
-      const value = origin[axis]! + basisX[axis]! * x + basisY[axis]! * y + basisZ[axis]! * z;
-      if (value < LAVA_BOUNDS.min[axis]! || value > LAVA_BOUNDS.max[axis]!) return false;
-    }
-    return true;
-  };
-  const outsideAccess = (x: number, y: number, z: number): boolean =>
-    (x === 0 && inLava(-1, y, z)) || (x === dims.x - 1 && inLava(dims.x, y, z))
-    || (y === 0 && inLava(x, -1, z)) || (y === dims.y - 1 && inLava(x, dims.y, z))
-    || (z === 0 && inLava(x, y, -1)) || (z === dims.z - 1 && inLava(x, y, dims.z));
+  const bxx = basisX[0], bxy = basisX[1], bxz = basisX[2];
+  const byx = basisY[0], byy = basisY[1], byz = basisY[2];
+  const bzx = basisZ[0], bzy = basisZ[1], bzz = basisZ[2];
+  const hx = (dx - 1) * 0.5;
+  const hy = (dy - 1) * 0.5;
+  const hz = (dz - 1) * 0.5;
+  const ox = pose.position[0] - bxx * hx - byx * hy - bzx * hz;
+  const oy = pose.position[1] - bxy * hx - byy * hy - bzy * hz;
+  const oz = pose.position[2] - bxz * hx - byz * hy - bzz * hz;
+  const minX = LAVA_BOUNDS.min[0]!, minY = LAVA_BOUNDS.min[1]!, minZ = LAVA_BOUNDS.min[2]!;
+  const maxX = LAVA_BOUNDS.max[0]!, maxY = LAVA_BOUNDS.max[1]!, maxZ = LAVA_BOUNDS.max[2]!;
+
+  const pointInLava = (wx: number, wy: number, wz: number): boolean =>
+    wx >= minX && wx <= maxX && wy >= minY && wy <= maxY && wz >= minZ && wz <= maxZ;
+
+  const outsideAccess = (x: number, y: number, z: number, wx: number, wy: number, wz: number): boolean =>
+    (x === 0 && pointInLava(wx - bxx, wy - bxy, wz - bxz))
+    || (x === dx - 1 && pointInLava(wx + bxx, wy + bxy, wz + bxz))
+    || (y === 0 && pointInLava(wx - byx, wy - byy, wz - byz))
+    || (y === dy - 1 && pointInLava(wx + byx, wy + byy, wz + byz))
+    || (z === 0 && pointInLava(wx - bzx, wy - bzy, wz - bzz))
+    || (z === dz - 1 && pointInLava(wx + bzx, wy + bzy, wz + bzz));
 
   const queue = new Int32Array(voxels.length);
   let head = 0;
   let tail = 0;
-  for (let z = 0; z < dims.z; z++) for (let y = 0; y < dims.y; y++) for (let x = 0; x < dims.x; x++) {
-    const index = x + y * dims.x + z * layer;
-    if (!inLava(x, y, z)) continue;
-    inside[index] = 1;
-    worldY[index] = origin[1]! + basisX[1] * x + basisY[1] * y + basisZ[1] * z;
-    if (voxels[index] === 0 && outsideAccess(x, y, z)) {
-      exterior[index] = 1;
-      queue[tail++] = index;
+  let anyInside = false;
+  for (let z = 0; z < dz; z += 1) {
+    const zOff = z * layer;
+    const zBaseX = ox + bzx * z;
+    const zBaseY = oy + bzy * z;
+    const zBaseZ = oz + bzz * z;
+    for (let y = 0; y < dy; y += 1) {
+      const rowOff = zOff + y * dx;
+      const yBaseX = zBaseX + byx * y;
+      const yBaseY = zBaseY + byy * y;
+      const yBaseZ = zBaseZ + byz * y;
+      for (let x = 0; x < dx; x += 1) {
+        const wx = yBaseX + bxx * x;
+        const wy = yBaseY + bxy * x;
+        const wz = yBaseZ + bxz * x;
+        if (!pointInLava(wx, wy, wz)) continue;
+        const index = rowOff + x;
+        inside[index] = 1;
+        anyInside = true;
+        worldY[index] = wy;
+        if (voxels[index] === 0 && (x === 0 || x === dx - 1 || y === 0 || y === dy - 1 || z === 0 || z === dz - 1)
+          && outsideAccess(x, y, z, wx, wy, wz)) {
+          exterior[index] = 1;
+          queue[tail++] = index;
+        }
+      }
     }
   }
+  if (!anyInside) return null;
   const visit = (index: number) => {
     if (inside[index] && voxels[index] === 0 && exterior[index] === 0) {
       exterior[index] = 1;
@@ -63,27 +92,35 @@ function erodeVoxels(body: YardBody, pose: BodyPose): ErodedVoxels | null {
   };
   while (head < tail) {
     const index = queue[head++]!;
-    const x = index % dims.x;
-    const y = Math.floor(index / dims.x) % dims.y;
+    const x = index % dx;
+    const y = Math.floor(index / dx) % dy;
     const z = Math.floor(index / layer);
     if (x > 0) visit(index - 1);
-    if (x + 1 < dims.x) visit(index + 1);
-    if (y > 0) visit(index - dims.x);
-    if (y + 1 < dims.y) visit(index + dims.x);
+    if (x + 1 < dx) visit(index + 1);
+    if (y > 0) visit(index - dx);
+    if (y + 1 < dy) visit(index + dx);
     if (z > 0) visit(index - layer);
-    if (z + 1 < dims.z) visit(index + layer);
+    if (z + 1 < dz) visit(index + layer);
   }
 
   const exposed: number[] = [];
-  for (let index = 0; index < voxels.length; index++) {
+  for (let index = 0; index < voxels.length; index += 1) {
     if (!inside[index] || voxels[index] === 0) continue;
-    const x = index % dims.x;
-    const y = Math.floor(index / dims.x) % dims.y;
+    const x = index % dx;
+    const y = Math.floor(index / dx) % dy;
     const z = Math.floor(index / layer);
-    if (outsideAccess(x, y, z)
-      || (x > 0 && exterior[index - 1]) || (x + 1 < dims.x && exterior[index + 1])
-      || (y > 0 && exterior[index - dims.x]) || (y + 1 < dims.y && exterior[index + dims.x])
-      || (z > 0 && exterior[index - layer]) || (z + 1 < dims.z && exterior[index + layer])) exposed.push(index);
+    if ((x > 0 && exterior[index - 1]) || (x + 1 < dx && exterior[index + 1])
+      || (y > 0 && exterior[index - dx]) || (y + 1 < dy && exterior[index + dx])
+      || (z > 0 && exterior[index - layer]) || (z + 1 < dz && exterior[index + layer])) {
+      exposed.push(index);
+      continue;
+    }
+    if (x === 0 || x === dx - 1 || y === 0 || y === dy - 1 || z === 0 || z === dz - 1) {
+      const wx = ox + bxx * x + byx * y + bzx * z;
+      const wy = oy + bxy * x + byy * y + bzy * z;
+      const wz = oz + bxz * x + byz * y + bzz * z;
+      if (outsideAccess(x, y, z, wx, wy, wz)) exposed.push(index);
+    }
   }
   if (exposed.length === 0) return null;
   exposed.sort((a, b) => worldY[a]! - worldY[b]! || a - b);
@@ -91,22 +128,24 @@ function erodeVoxels(body: YardBody, pose: BodyPose): ErodedVoxels | null {
   const next = voxels.slice();
   for (const index of removed) next[index] = 0;
   const scorch = (index: number) => { if (next[index]) next[index] = SCORCH_MATERIAL; };
-  const sum = [0, 0, 0];
+  let sumX = 0;
+  let sumY = 0;
+  let sumZ = 0;
   for (const index of removed) {
-    const x = index % dims.x;
-    const y = Math.floor(index / dims.x) % dims.y;
+    const x = index % dx;
+    const y = Math.floor(index / dx) % dy;
     const z = Math.floor(index / layer);
-    sum[0]! += x;
-    sum[1]! += y;
-    sum[2]! += z;
+    sumX += x;
+    sumY += y;
+    sumZ += z;
     if (x > 0) scorch(index - 1);
-    if (x + 1 < dims.x) scorch(index + 1);
-    if (y > 0) scorch(index - dims.x);
-    if (y + 1 < dims.y) scorch(index + dims.x);
+    if (x + 1 < dx) scorch(index + 1);
+    if (y > 0) scorch(index - dx);
+    if (y + 1 < dy) scorch(index + dx);
     if (z > 0) scorch(index - layer);
-    if (z + 1 < dims.z) scorch(index + layer);
+    if (z + 1 < dz) scorch(index + layer);
   }
-  return { voxels: next, at: [sum[0]! / removed.length, sum[1]! / removed.length, sum[2]! / removed.length], removed: removed.length };
+  return { voxels: next, at: [sumX / removed.length, sumY / removed.length, sumZ / removed.length], removed: removed.length };
 }
 
 /** Select at most one source body per saved-frame pulse. */

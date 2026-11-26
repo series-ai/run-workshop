@@ -14,7 +14,7 @@ import {
 } from '../sim/contraptions';
 import { drawLedText } from './pixelFont';
 import type { YardRender } from './presentation';
-import { disposeStaticBatches, mergeStaticBoxes, type StaticBoxSpec } from './staticBatch';
+import { disposeStaticBatches, mergeColoredStaticBoxes, type StaticBoxSpec } from './staticBatch';
 import { ART_STYLE } from './style/artStyle';
 import { glowTexture } from './style/glowTexture';
 import { Toon } from './style/toonMaterial';
@@ -25,7 +25,7 @@ const palette = ART_STYLE.palette;
 const LED = { lit: '#ffb547', unlit: '#2b1b14', background: '#0b0c0f' } as const;
 
 function MergedBlocks({ boxes }: { boxes: readonly StaticBoxSpec[] }) {
-  const batches = useMemo(() => mergeStaticBoxes(boxes), [boxes]);
+  const batches = useMemo(() => mergeColoredStaticBoxes(boxes), [boxes]);
   useEffect(() => () => disposeStaticBatches(batches), [batches]);
   return (
     <>
@@ -37,7 +37,7 @@ function MergedBlocks({ boxes }: { boxes: readonly StaticBoxSpec[] }) {
           receiveShadow={batch.receiveShadow}
           raycast={noRaycast}
         >
-          <Toon color={batch.color} />
+          <Toon color="#ffffff" vertexColors />
         </mesh>
       ))}
     </>
@@ -300,9 +300,6 @@ function ContraptionButton({ id, label, base, renderRef }: { id: ButtonId; label
   });
   return (
     <group name={`Button-${id}`}>
-      <Block center={[base[0], base[1] + sy / 2, base[2]]} size={BUTTON_PEDESTAL.size} color={palette.concreteShade} />
-      {/* The trim top sits 3 mm under the pedestal top. Equal tops z-fight. */}
-      <Block center={[base[0], base[1] + sy - 0.033, base[2]]} size={[sx + 0.04, 0.06, sz + 0.04]} color={palette.mustard} />
       <mesh ref={cap} position={[base[0], capY, base[2]]} castShadow raycast={noRaycast}>
         <cylinderGeometry args={[BUTTON_PEDESTAL.capRadius, BUTTON_PEDESTAL.capRadius, BUTTON_PEDESTAL.capHeight, 20]} />
         <meshBasicMaterial ref={capMaterial} color={BUTTON_READY} toneMapped={false} />
@@ -379,11 +376,20 @@ function Catapult({ renderRef }: { renderRef: MutableRefObject<YardRender | null
 }
 
 export const Contraptions = memo(function Contraptions({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+  const buttonPedestalBlocks = useMemo<readonly StaticBoxSpec[]>(() => {
+    const [sx, sy, sz] = BUTTON_PEDESTAL.size;
+    return BUTTONS.flatMap((button): StaticBoxSpec[] => [
+      { center: [button.base[0], button.base[1] + sy / 2, button.base[2]], size: BUTTON_PEDESTAL.size, color: palette.concreteShade },
+      // The trim top sits 3 mm under the pedestal top. Equal tops z-fight.
+      { center: [button.base[0], button.base[1] + sy - 0.033, button.base[2]], size: [sx + 0.04, 0.06, sz + 0.04], color: palette.mustard },
+    ]);
+  }, []);
   return (
     <group name="Contraptions">
       <DunkHoop renderRef={renderRef} />
       <SkyConveyor renderRef={renderRef} />
       <Catapult renderRef={renderRef} />
+      <MergedBlocks boxes={buttonPedestalBlocks} />
       {BUTTONS.map((button) => <ContraptionButton key={button.id} id={button.id} label={button.label} base={button.base} renderRef={renderRef} />)}
     </group>
   );
