@@ -75,4 +75,22 @@ describe('presentation', () => {
     expect(a.poses.get('steel-gantry')).toBe(b.poses.get('steel-gantry'));
   });
 
+  it('snaps a body that keeps its id after a voxel crop instead of lerping across its re-centered origin', () => {
+    const state = initialState(1);
+    const cropped = {
+      ...state,
+      frame: 1,
+      bodies: state.bodies.map((b) => (b.id === 'steel-gantry' ? { ...b, dims: { x: 13, y: b.dims.y, z: b.dims.z } } : b)),
+      world: {
+        ...state.world,
+        bodies: state.world.bodies.map((b) => (b.id === 'steel-gantry' ? { ...b, x: b.x - 0.44 } : b)),
+      },
+    };
+    const before = projectYard(state, context);
+    const after = projectYard(cropped, context);
+    const mid = interpolateYard(before, after, 0.5);
+    expect(mid.poses.get('steel-gantry')).toBe(after.poses.get('steel-gantry'));
+    expect(mid.poses.get('steel-gantry')!.position[0]).toBeCloseTo(after.poses.get('steel-gantry')!.position[0], 9);
+  });
+
 });

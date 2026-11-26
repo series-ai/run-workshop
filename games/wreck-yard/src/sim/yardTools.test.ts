@@ -87,8 +87,36 @@ it('paints static yard surfaces (walls and floor) and keeps marks through a snap
     sim.step([NEUTRAL_INPUT]);
     sim.edit((physics) => replacePhysicsPose(physics, 'ballast-box', { x: 0, y: 2, z: 10, vx: 0, vy: 0, vz: 0 }));
     const dynamicBox = { ...wall, ...aimFrom([0, 2, 11.8], [0, 0, -1]) };
-    expect(sim.step([dynamicBox]).players[0]!.feedback?.result).toBe('blocked');
-    expect(sim.state.paint).toEqual(save.state.paint);
+    expect(sim.step([dynamicBox]).players[0]!.feedback?.result).toBe('paint');
+    const attached = sim.state.paint?.at(-1);
+    expect(attached?.bodyId).toBe('ballast-box');
+    expect(attached?.normal[0]).toBeCloseTo(0, 6);
+    expect(attached?.normal[1]).toBeCloseTo(0, 6);
+    expect(attached?.normal[2]).toBeCloseTo(1, 6);
+    const crateBody = sim.state.bodies.find((body) => body.renderModel === 'shipping-crate' && body.storageBay === 'storage' && isBreakableCrate(body, sim.state.frame))!;
+    const crateId = crateBody.id;
+    sim.edit((physics) => replacePhysicsPose(physics, crateId, { x: 4, y: 2, z: 10, vx: 0, vy: 0, vz: 0 }));
+    const onCrate = { ...wall, ...aimFrom([4, 2, 12.2], [0, 0, -1]) };
+    expect(sim.step([onCrate]).players[0]!.feedback?.result).toBe('paint');
+    const crateMark = sim.state.paint?.at(-1);
+    expect(crateMark?.bodyId).toBe(crateId);
+    // Side mark on an intact storage crate is pushed out from the inset box collider to the visible crate face.
+    expect(crateMark?.position[2]).toBeCloseTo(crateBody.dims.z * 0.08 / 2, 3);
+    const attachedSave = sim.save();
+    try {
+      const attachedPacket = sim.snapshot(attachedSave);
+      sim.restoreSnapshot(attachedPacket);
+      expect(sim.state.paint).toEqual(attachedSave.state.paint);
+    } finally {
+      sim.release(attachedSave);
+    }
+    // Smashing a painted crate prunes its attached paint marks instead of leaving them floating.
+    sim.step([NEUTRAL_INPUT]);
+    const cratePose = physicsStateBodyById(sim.state.world, crateId)!;
+    const smash = { ...NEUTRAL_INPUT, tool: TOOL.hammer, pressed: true, ...aimFrom([cratePose.x, cratePose.y, cratePose.z + 1.5], [0, 0, -1]) };
+    expect(sim.step([smash]).players[0]!.feedback?.result).toBe('bash');
+    expect(sim.state.bodies.some((body) => body.id === crateId)).toBe(false);
+    expect(sim.state.paint?.some((mark) => mark.bodyId === crateId)).toBe(false);
     sim.restoreSnapshot(packet);
     expect(sim.state.paint).toEqual(save.state.paint);
     expect(sim.state.frame).toBe(save.state.frame);

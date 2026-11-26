@@ -92,10 +92,12 @@ export function FirstPersonTool({
     const feedback = localPlayer?.feedback;
     if (feedback && feedback.frame !== lastKickFrame.current) {
       lastKickFrame.current = feedback.frame;
-      recoil.current = Math.max(recoil.current, feedbackEffect(feedback.result).recoil);
+      if (tool !== 'spray') recoil.current = Math.max(recoil.current, feedbackEffect(feedback.result).recoil);
       const refused = feedback.result === 'miss' || feedback.result === 'blocked';
       if (tool === 'hammer' && localPlayer.activeTool === 'hammer' && (feedback.result === 'bash' || refused)) hammerAge.current = 0;
-      if (tool === 'spray' && localPlayer.activeTool === 'spray' && (feedback.result === 'paint' || refused)) sprayAge.current = 0;
+      if (tool === 'spray' && localPlayer.activeTool === 'spray' && (feedback.result === 'paint' || refused) && sprayAge.current >= SPRAY_PUFF_SECONDS) {
+        sprayAge.current = 0;
+      }
     }
     // Spring recoil recovery
     recoil.current = THREE.MathUtils.lerp(recoil.current, 0, recover);

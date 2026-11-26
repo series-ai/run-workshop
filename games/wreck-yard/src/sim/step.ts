@@ -92,6 +92,7 @@ import {
   setPhysicsBodyMotion,
   shellBody,
   setPhysicsBodyLinearDamping,
+  STORAGE_COLLIDER_SIDE_INSET,
   bodyLinearDamping,
   setPhysicsBodyVelocity,
   readDynamicBodyCenters,
@@ -649,7 +650,39 @@ function stepSpray(w: Working, input: YardInput, player: PlayerState, ray: Retur
   const next = clearToolActions(player, input);
   if (!input.pressed || (player.wasPressed && w.frame % SPRAY_PULSE_TICKS !== 0)) return next;
   const aim = aimRay(w, ray.origin, ray.direction, SPRAY_REACH);
-  if (aim.kind !== 'solid' || !isPaintableSolid(aim.bodyId)) {
+
+  let targetBodyId: string | undefined;
+  let position: Vec3;
+  let normal: Vec3;
+  let feedbackPoint: Vec3;
+
+  if (aim.kind === 'solid' && isPaintableSolid(aim.bodyId)) {
+    position = aim.point;
+    normal = normalize(aim.normal);
+    feedbackPoint = aim.point;
+  } else if (aim.kind === 'body') {
+    const view = physicsBodyById(w.physics, aim.body.id);
+    if (!view) return { ...next, feedback: refusal(w, aim) };
+    const pose = poseOf(view);
+    const localNormal = normalize(rotateInverse(aim.hit.normal, pose.rotation));
+    let localPos = rotateInverse(sub(aim.hit.point, pose.position), pose.rotation);
+    // Intact storage crates have an inset X/Z box collider while rendering at full size;
+    // push side marks outward to the visible crate face so they are never buried inside the mesh.
+    const insetStorageCrate = aim.body.renderModel === 'shipping-crate'
+      && aim.body.storageBay === 'storage'
+      && voxelStats(aim.body.voxels).occupiedCount === aim.body.voxels.length;
+    if (insetStorageCrate) {
+      localPos = [
+        localPos[0] + localNormal[0] * STORAGE_COLLIDER_SIDE_INSET,
+        localPos[1],
+        localPos[2] + localNormal[2] * STORAGE_COLLIDER_SIDE_INSET,
+      ];
+    }
+    targetBodyId = aim.body.id;
+    position = localPos;
+    normal = localNormal;
+    feedbackPoint = aim.hit.point;
+  } else {
     return { ...next, feedback: refusal(w, aim) };
   }
 
@@ -657,14 +690,49 @@ function stepSpray(w: Working, input: YardInput, player: PlayerState, ray: Retur
   for (let index = marks.length - 1; index >= 0; index -= 1) {
     const mark = marks[index]!;
     if (mark.slot !== player.slot) continue;
-    if (Math.hypot(...sub(mark.position, aim.point)) < PAINT_SPACING
-      && mark.normal[0] * aim.normal[0] + mark.normal[1] * aim.normal[1] + mark.normal[2] * aim.normal[2] > 0.99) {
-      return { ...next, feedback: toolFeedback(w, 'paint', aim.point) };
+    if (mark.bodyId === targetBodyId
+      && Math.hypot(...sub(mark.position, position)) < PAINT_SPACING
+      && mark.normal[0] * normal[0] + mark.normal[1] * normal[1] + mark.normal[2] * normal[2] > 0.99) {
+      return { ...next, feedback: toolFeedback(w, 'paint', feedbackPoint) };
     }
     break;
   }
-  w.paint = [...marks.slice(1 - MAX_PAINT_MARKS), { position: aim.point, normal: aim.normal, slot: player.slot }];
-  return { ...next, feedback: toolFeedback(w, 'paint', aim.point) };
+  const nextMark: PaintMark = targetBodyId === undefined
+    ? { position, normal, slot: player.slot }
+    : { position, normal, slot: player.slot, bodyId: targetBodyId };
+  w.paint = [...marks.slice(1 - MAX_PAINT_MARKS), nextMark];
+  return { ...next, feedback: toolFeedback(w, 'paint', feedbackPoint) };
+}
+
+function prunePaintMarks(
+  paint: readonly PaintMark[] | undefined,
+  previousBodies: readonly YardBody[],
+  currentBodies: readonly YardBody[],
+  bodyIds: ReadonlyMap<string, unknown>,
+): readonly PaintMark[] | undefined {
+  if (!paint || paint.length === 0) return paint;
+  let hasAttached = false;
+  for (let i = 0; i < paint.length; i += 1) {
+    if (paint[i]!.bodyId !== undefined) { hasAttached = true; break; }
+  }
+  if (!hasAttached) return paint;
+  let changed = false;
+  const kept: PaintMark[] = [];
+  for (let i = 0; i < paint.length; i += 1) {
+    const mark = paint[i]!;
+    if (mark.bodyId === undefined) { kept.push(mark); continue; }
+    if (!bodyIds.has(mark.bodyId)) { changed = true; continue; }
+    if (previousBodies !== currentBodies) {
+      const prev = previousBodies.find((b) => b.id === mark.bodyId);
+      const curr = currentBodies.find((b) => b.id === mark.bodyId);
+      if (!curr || (prev && (prev.dims.x !== curr.dims.x || prev.dims.y !== curr.dims.y || prev.dims.z !== curr.dims.z))) {
+        changed = true;
+        continue;
+      }
+    }
+    kept.push(mark);
+  }
+  return changed ? kept : paint;
 }
 
 function stepPlayer(w: Working, slot: number, input: YardInput): PlayerState {
@@ -1431,6 +1499,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
     perfCount('sim.sleepingBodies', sleeping);
   }
 
+  const paint = prunePaintMarks(w.paint, state.bodies, w.bodies, physics.bodyIds);
   const game: YardGameState = Object.freeze({
     showcase: w.showcase,
     frame: state.frame + 1,
@@ -1442,7 +1511,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
     stats: w.stats,
     contraptions: w.contraptions,
     impacts: keepImpacts(state.impacts, impacts, state.frame),
-    ...(w.paint === undefined ? {} : { paint: w.paint }),
+    ...(paint === undefined ? {} : { paint }),
     attractions: w.attractions,
     nextSerial: w.nextSerial,
   });

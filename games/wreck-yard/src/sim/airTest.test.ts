@@ -19,13 +19,24 @@ function simulateFan(active: boolean) {
     let state = active ? pressFan(pressFan(INITIAL_FAN)) : INITIAL_FAN;
     let ballPeak = -Infinity;
     let steelPeak = -Infinity;
+    const stats = Object.fromEntries(samples.map((s) => [s.body.id, { maxDv: 0, prevV: [0, 0, 0] as [number, number, number], flipSigns: 0, prevVy: 0 }]));
     for (let frame = 1; frame <= 120; frame += 1) {
       state = stepFan(physics, bodies, state, frame);
       world.step();
+      for (const s of samples) {
+        const b = physicsBodyById(physics, s.body.id)!;
+        const st = stats[s.body.id]!;
+        const vx = b.vx * 30, vy = b.vy * 30, vz = b.vz * 30;
+        const dv = Math.hypot(vx - st.prevV[0], vy - st.prevV[1], vz - st.prevV[2]);
+        st.maxDv = Math.max(st.maxDv, dv);
+        if (frame > 2 && Math.sign(vy) !== 0 && Math.sign(st.prevVy) !== 0 && Math.sign(vy) !== Math.sign(st.prevVy)) st.flipSigns += 1;
+        st.prevV = [vx, vy, vz];
+        st.prevVy = vy;
+      }
       ballPeak = Math.max(ballPeak, physicsBodyById(physics, AIR_TEST.ballId)!.y);
       steelPeak = Math.max(steelPeak, physicsBodyById(physics, AIR_TEST.blockId)!.y);
     }
-    return { ballPeak, steelPeak, passes: state.passes };
+    return { ballPeak, steelPeak, passes: state.passes, stats };
   } finally {
     world.dispose();
   }
@@ -39,6 +50,11 @@ it('uses wind to lift the foam ball through the ring while the steel block stays
   expect(high.ballPeak).toBeGreaterThan(AIR_TEST.ringY);
   expect(high.passes).toBeGreaterThan(0);
   expect(high.steelPeak - off.steelPeak).toBeLessThan(0.12);
+  // Explicit-Euler wind must stay smooth at high speed without 15 Hz sign-flipping chatter.
+  for (const [id, st] of Object.entries(high.stats)) {
+    expect(st.maxDv, `${id} maxDv`).toBeLessThan(4.5);
+    expect(st.flipSigns, `${id} flipSigns`).toBeLessThan(12);
+  }
 });
 
 it('keeps the current ring pass when the fan speed changes', () => {

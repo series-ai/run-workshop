@@ -444,8 +444,10 @@ const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, f
     let firstChanged = crates.length;
     let lastChanged = -1;
     for (let index = 0; index < crates.length; index += 1) {
-      const crateId = crates[index]!.id;
+      const crate = crates[index]!;
+      const crateId = crate.id;
       const pose = render?.poses.get(crateId);
+      if (pose?.dims && (pose.dims.x !== crate.dims.x || pose.dims.y !== crate.dims.y || pose.dims.z !== crate.dims.z)) continue;
       const straddlingPortal = hasReturnsStraddlers && straddlers!.some((entry) => entry.bodyId === crateId && entry.pairId === RETURNS_PAIR.id);
       const hidden = !pose || straddlingPortal;
       const hiddenFlag = hidden ? 1 : 0;
@@ -823,18 +825,36 @@ const CratePiece = memo(function CratePiece({ body, renderRef, baseMaterial, por
   const copy = useRef<THREE.Mesh>(null);
   const lastPoseRef = useRef<RenderPose | undefined>(undefined);
 
-  useFrame(({ clock }) => {
-    const render = renderRef.current;
-    const pose = render?.poses.get(body.id);
-    if (!group.current || !copy.current) return;
-    group.current.visible = Boolean(pose);
-    if (!render || !pose) { lastPoseRef.current = undefined; copy.current.visible = false; return; }
+  const syncPiecePose = () => {
+    const pose = renderRef.current?.poses.get(body.id);
+    if (!group.current) return false;
+    if (!pose) {
+      group.current.visible = false;
+      lastPoseRef.current = undefined;
+      if (copy.current) copy.current.visible = false;
+      return false;
+    }
+    if (pose.dims && (pose.dims.x !== body.dims.x || pose.dims.y !== body.dims.y || pose.dims.z !== body.dims.z)) {
+      return false;
+    }
+    group.current.visible = true;
     if (pose !== lastPoseRef.current) {
       lastPoseRef.current = pose;
       group.current.position.fromArray(pose.position);
       group.current.quaternion.fromArray(pose.rotation);
       group.current.updateMatrix();
     }
+    return true;
+  };
+
+  useLayoutEffect(() => {
+    syncPiecePose();
+  }, [body.id, body.dims.x, body.dims.y, body.dims.z]);
+
+  useFrame(({ clock }) => {
+    const render = renderRef.current;
+    if (!render || !group.current || !copy.current) return;
+    if (!syncPiecePose()) return;
     let held = false;
     for (let i = 0; i < render.players.length; i += 1) {
       if (render.players[i]!.grabbing === body.id) { held = true; break; }

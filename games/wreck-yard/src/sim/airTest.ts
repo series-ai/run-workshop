@@ -1,9 +1,9 @@
 import { meters, metersPerSecond, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
 import { makeVoxelSphere, type VoxelDims } from 'voxel-kit';
-import { VOXEL_SIZE } from './constants';
+import { DT, VOXEL_SIZE } from './constants';
 import { AIR_TEST } from './airTestSite';
 import { clamp } from './math';
-import { physicsBodyById, type OpenYardPhysicsWorld } from './physics';
+import { physicsBodyById, voxelStats, type OpenYardPhysicsWorld } from './physics';
 import type { Spawn } from './presets';
 import type { YardBody } from './state';
 
@@ -18,7 +18,31 @@ const WIND_SPEED: Readonly<Record<FanState['mode'], number>> = { off: 0, low: 3.
 const BODY_LIMIT = 12;
 /** The largest sideways headwind (m/s) that the column puts on a moving body. */
 const SIDE_DRAG_SPEED = 0.25;
+/** Air density (kg/m^3) used by Syncplay's applyBodyWind (windForce3). */
+const AIR_DENSITY = 1.225;
+/** Max wind acceleration (m/s^2) and explicit-Euler per-tick damping share so light voxel compounds never oscillate. */
+const MAX_WIND_ACCEL = 35;
+const WIND_EULER_DAMPING_LIMIT = 0.55;
 const NEXT_MODE: Readonly<Record<FanState['mode'], FanState['mode']>> = { off: 'low', low: 'high', high: 'off' };
+
+/**
+ * Estimates effective wind-catching area across a body's collider leaves (accounting for multi-box
+ * voxel compounds whose stacked boxes sum drag across internal layers) and returns an explicit-Euler-safe
+ * `maxSpeed` for `applyBodyWind`.
+ */
+function stableWindMaxSpeed(body: YardBody, mass: number): number {
+  const sx = body.dims.x * VOXEL_SIZE;
+  const sy = body.dims.y * VOXEL_SIZE;
+  const sz = body.dims.z * VOXEL_SIZE;
+  const boxFace = Math.max(sx * sy, sy * sz, sz * sx, 0.01);
+  const fullBox = voxelStats(body.voxels).occupiedCount === body.voxels.length;
+  const layerFactor = fullBox ? 1 : 2;
+  const effectiveArea = boxFace * layerFactor;
+  const dragCoeff = (0.5 * AIR_DENSITY * effectiveArea * DT) / Math.max(mass, 1e-4);
+  const stabilityCap = WIND_EULER_DAMPING_LIMIT / dragCoeff;
+  const accelCap = Math.sqrt((MAX_WIND_ACCEL * DT) / dragCoeff);
+  return clamp(Math.min(10, stabilityCap, accelCap), 0.8, 10);
+}
 
 export function pressFan(state: FanState): FanState {
   return { ...state, mode: NEXT_MODE[state.mode] };
@@ -64,11 +88,12 @@ export function stepFan(physics: OpenYardPhysicsWorld, bodies: readonly YardBody
   for (const hit of hits) {
     const key = hit.bodyKey;
     if (key === undefined || handled.has(key)) continue;
-    if (!bodies.some((body) => body.id === key && body.motion === 'dynamic')) continue;
+    const body = bodies.find((entry) => entry.id === key && entry.motion === 'dynamic');
+    if (!body) continue;
     const id = physics.bodyIds.get(key);
     if (id === undefined) continue;
     handled.add(key);
-    const { position, linearVelocity } = physics.world.readMotion(physics.world.resolveBody(id));
+    const { position, linearVelocity, mass } = physics.world.readMotion(physics.world.resolveBody(id));
     const dx = position.x - AIR_TEST.x;
     const dz = position.z - AIR_TEST.z;
     const radial = Math.hypot(dx, dz) / AIR_TEST.fieldRadius;
@@ -83,7 +108,7 @@ export function stepFan(physics: OpenYardPhysicsWorld, bodies: readonly YardBody
       const sideways = Math.hypot(linearVelocity.x, linearVelocity.z);
       const carried = sideways > SIDE_DRAG_SPEED ? (sideways - SIDE_DRAG_SPEED) / sideways : 0;
       const wind = vec3(metersPerSecond, linearVelocity.x * carried - 0.35 * dz, speed, linearVelocity.z * carried + 0.35 * dx);
-      physics.world.applyBodyWind(id, { wind, lift: 0.2, maxSpeed: metersPerSecond(10) });
+      physics.world.applyBodyWind(id, { wind, lift: 0.2, maxSpeed: metersPerSecond(stableWindMaxSpeed(body, mass)) });
     }
     if (handled.size >= BODY_LIMIT) break;
   }

@@ -245,7 +245,9 @@ function assertPlayerSeatFields(players: unknown): void {
 function assertPaintMarks(paint: unknown, playerCount: number): void {
   if (paint === undefined) return;
   const isMark = (mark: unknown) => typeof mark === 'object' && mark !== null
-    && hasKeys(mark, ['position', 'normal', 'slot'])
+    && (hasKeys(mark, ['position', 'normal', 'slot'])
+      || (hasKeys(mark, ['position', 'normal', 'slot', 'bodyId'])
+        && 'bodyId' in mark && typeof mark.bodyId === 'string' && mark.bodyId.length > 0))
     && 'position' in mark && isPoint(mark.position)
     && 'normal' in mark && isPoint(mark.normal)
     && Math.abs(Math.hypot(...mark.normal) - 1) < 1e-4

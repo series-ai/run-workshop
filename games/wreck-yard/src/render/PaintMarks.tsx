@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef, type MutableRefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { MAX_PAINT_MARKS, type PaintMark } from '../sim/state';
 import type { YardRender } from './presentation';
@@ -7,6 +7,7 @@ import { paintColor } from './ToolModels';
 
 const NONE: readonly PaintMark[] = [];
 const WALL_OFFSET = 0.015;
+const LAYER_STEP = 0.00018;
 const MARK_SIZE = 0.34;
 const FORWARD = new THREE.Vector3(0, 0, 1);
 
@@ -38,30 +39,81 @@ function sprayStamp(): THREE.DataTexture {
   return sharedStamp;
 }
 
-/** Replace the draw data only when the simulation publishes a new list of marks. */
+/** Replace static marks when the list changes, and track body-attached marks as their bodies move. */
 export function PaintMarks({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const shown = useRef<readonly PaintMark[]>(NONE);
-  const scratch = useMemo(() => ({ transform: new THREE.Object3D(), normal: new THREE.Vector3(), color: new THREE.Color() }), []);
+  const prevRender = useRef<YardRender | null>(null);
+  const hasDynamicMarks = useRef(false);
+  const scratch = useMemo(() => ({
+    transform: new THREE.Object3D(),
+    position: new THREE.Vector3(),
+    normal: new THREE.Vector3(),
+    quat: new THREE.Quaternion(),
+    color: new THREE.Color(),
+  }), []);
+
+  // Pre-allocate instanceColor before ShaderWarmup so the first spray never triggers a shader recompile.
+  useLayoutEffect(() => {
+    const current = mesh.current;
+    if (!current) return;
+    const white = scratch.color.set('#ffffff');
+    for (let index = 0; index < MAX_PAINT_MARKS; index += 1) {
+      current.setColorAt(index, white);
+    }
+    if (current.instanceColor) current.instanceColor.needsUpdate = true;
+  }, [scratch]);
+
   useFrame(() => {
     const current = mesh.current;
-    const marks = renderRef.current?.paint ?? NONE;
-    if (!current || marks === shown.current) return;
+    const render = renderRef.current;
+    const marks = render?.paint ?? NONE;
+    if (!current) return;
+    const marksChanged = marks !== shown.current;
+    if (!marksChanged && (!hasDynamicMarks.current || render === prevRender.current)) return;
     shown.current = marks;
-    const { transform, normal, color } = scratch;
+    prevRender.current = render;
+
+    const { transform, position, normal, quat, color } = scratch;
+    let dynamicCount = 0;
     for (let index = 0; index < marks.length; index += 1) {
       const mark = marks[index]!;
-      normal.set(...mark.normal).normalize();
-      transform.position.set(...mark.position).addScaledVector(normal, WALL_OFFSET);
-      transform.quaternion.setFromUnitVectors(FORWARD, normal);
+      const offset = WALL_OFFSET + (index % 64) * LAYER_STEP;
+      if (mark.bodyId !== undefined) {
+        dynamicCount += 1;
+        const pose = render?.poses.get(mark.bodyId);
+        if (!pose) {
+          transform.position.set(0, -1000, 0);
+          transform.quaternion.identity();
+          transform.scale.setScalar(0);
+          transform.updateMatrix();
+          current.setMatrixAt(index, transform.matrix);
+          if (marksChanged) current.setColorAt(index, color.set(paintColor(mark.slot)));
+          continue;
+        }
+        quat.set(pose.rotation[0], pose.rotation[1], pose.rotation[2], pose.rotation[3]);
+        normal.set(mark.normal[0], mark.normal[1], mark.normal[2]).applyQuaternion(quat).normalize();
+        position.set(mark.position[0], mark.position[1], mark.position[2])
+          .applyQuaternion(quat)
+          .add({ x: pose.position[0], y: pose.position[1], z: pose.position[2] });
+        transform.position.copy(position).addScaledVector(normal, offset);
+        transform.quaternion.setFromUnitVectors(FORWARD, normal);
+        transform.scale.setScalar(1);
+      } else {
+        normal.set(mark.normal[0], mark.normal[1], mark.normal[2]).normalize();
+        transform.position.set(mark.position[0], mark.position[1], mark.position[2]).addScaledVector(normal, offset);
+        transform.quaternion.setFromUnitVectors(FORWARD, normal);
+        transform.scale.setScalar(1);
+      }
       transform.updateMatrix();
       current.setMatrixAt(index, transform.matrix);
-      current.setColorAt(index, color.set(paintColor(mark.slot)));
+      if (marksChanged) current.setColorAt(index, color.set(paintColor(mark.slot)));
     }
+    hasDynamicMarks.current = dynamicCount > 0;
     current.count = marks.length;
     current.visible = marks.length > 0;
     current.instanceMatrix.needsUpdate = true;
-    if (current.instanceColor) current.instanceColor.needsUpdate = true;
+    if (marksChanged && current.instanceColor) current.instanceColor.needsUpdate = true;
   });
 
   return (

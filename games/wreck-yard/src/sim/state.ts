@@ -112,6 +112,8 @@ export interface PaintMark {
   readonly position: Vec3;
   readonly normal: Vec3;
   readonly slot: number;
+  /** When set, position and normal are in this body's local frame so the mark moves with it. */
+  readonly bodyId?: string;
 }
 
 export interface ToolFeedback {

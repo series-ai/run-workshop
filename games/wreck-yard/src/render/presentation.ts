@@ -12,6 +12,7 @@ import type { PaintMark } from '../sim/state';
 
 export interface RenderPose {
   readonly teleportCounter?: number;
+  readonly dims?: YardBody['dims'];
   readonly position: Vec3;
   readonly rotation: Quat;
 }
@@ -56,22 +57,41 @@ export interface YardRender {
 }
 
 interface CachedBodyRender {
+  readonly dims?: YardBody['dims'];
   readonly pose: RenderPose;
   readonly soundDry: SoundMotion;
   readonly soundWet: SoundMotion;
 }
 const BODY_RENDER_CACHE = new WeakMap<YardPhysicsBody3D, CachedBodyRender>();
+const BODY_DIMS_CACHE = new WeakMap<readonly YardBody[], ReadonlyMap<string, YardBody['dims']>>();
 
-function cachedBodyRender(physics: YardPhysicsBody3D): CachedBodyRender {
-  const cached = BODY_RENDER_CACHE.get(physics);
+function sameDims(a?: YardBody['dims'], b?: YardBody['dims']): boolean {
+  return a === b || (a !== undefined && b !== undefined && a.x === b.x && a.y === b.y && a.z === b.z);
+}
+
+function bodyDimsMap(bodies: readonly YardBody[]): ReadonlyMap<string, YardBody['dims']> {
+  const cached = BODY_DIMS_CACHE.get(bodies);
   if (cached) return cached;
+  const map = new Map<string, YardBody['dims']>();
+  for (let i = 0; i < bodies.length; i += 1) {
+    const body = bodies[i]!;
+    map.set(body.id, body.dims);
+  }
+  BODY_DIMS_CACHE.set(bodies, map);
+  return map;
+}
+
+function cachedBodyRender(physics: YardPhysicsBody3D, dims?: YardBody['dims']): CachedBodyRender {
+  const cached = BODY_RENDER_CACHE.get(physics);
+  if (cached && sameDims(cached.dims, dims)) return cached;
   const position: Vec3 = [physics.x, physics.y, physics.z];
   const velocity: Vec3 = [physics.vx, physics.vy, physics.vz];
   const rotation: Quat = physics.orientation
     ? [physics.orientation.x, physics.orientation.y, physics.orientation.z, physics.orientation.w]
     : [0, 0, 0, 1];
   const entry: CachedBodyRender = {
-    pose: { teleportCounter: physics.teleportCounter, position, rotation },
+    dims,
+    pose: { teleportCounter: physics.teleportCounter, dims, position, rotation },
     soundDry: { position, velocity, submerged: false },
     soundWet: { position, velocity, submerged: true },
   };
@@ -83,6 +103,7 @@ export function projectYard(state: YardState, context: { readonly localSlot: num
   const phaseStart = beginPhase('render.project');
   const poses = new Map<string, RenderPose>();
   const soundMotions = new Map<string, SoundMotion>();
+  const dimsById = bodyDimsMap(state.bodies);
   const submergedBodyIds = new Set<string>();
   if (state.world.fluidInteractions) {
     for (const interaction of state.world.fluidInteractions) {
@@ -95,7 +116,7 @@ export function projectYard(state: YardState, context: { readonly localSlot: num
   let floating = 0;
   for (const physics of state.world.bodies) {
     if (isShell(physics.id)) continue;
-    const cached = cachedBodyRender(physics);
+    const cached = cachedBodyRender(physics, dimsById.get(physics.id));
     const submerged = submergedBodyIds.has(physics.id);
     poses.set(physics.id, cached.pose);
     soundMotions.set(physics.id, submerged ? cached.soundWet : cached.soundDry);
@@ -161,6 +182,7 @@ export function interpolateYard(previous: YardRender, current: YardRender, alpha
   for (const [id, pose] of current.poses) {
     const before = previous.poses.get(id);
     if (!before || before === pose || before.teleportCounter !== pose.teleportCounter
+      || !sameDims(before.dims, pose.dims)
       || (before.position[0] === pose.position[0] && before.position[1] === pose.position[1] && before.position[2] === pose.position[2]
         && before.rotation[0] === pose.rotation[0] && before.rotation[1] === pose.rotation[1]
         && before.rotation[2] === pose.rotation[2] && before.rotation[3] === pose.rotation[3])) {
@@ -175,6 +197,7 @@ export function interpolateYard(previous: YardRender, current: YardRender, alpha
       ],
       rotation: quatNlerp(before.rotation, pose.rotation, alpha),
       teleportCounter: pose.teleportCounter,
+      dims: pose.dims,
     });
   }
   const players = current.players.map((curr) => {

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { memo, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import {
   portalExitClipPlane3D,
@@ -101,6 +101,28 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
     return { copy, entryClip };
   }, []);
 
+  const syncGroupPose = () => {
+    const pose = renderRef.current?.poses.get(body.id);
+    if (!pose || !group.current) return false;
+    // Wait for React to commit matching cropped dims before moving the group to a re-centered pose.
+    if (pose.dims && (pose.dims.x !== body.dims.x || pose.dims.y !== body.dims.y || pose.dims.z !== body.dims.z)) {
+      return false;
+    }
+    if (pose !== lastPoseRef.current) {
+      lastPoseRef.current = pose;
+      group.current.position.set(pose.position[0], pose.position[1], pose.position[2]);
+      group.current.quaternion.set(pose.rotation[0], pose.rotation[1], pose.rotation[2], pose.rotation[3]);
+      group.current.updateMatrix();
+      group.current.updateWorldMatrix(true, true);
+    }
+    return true;
+  };
+
+  // Position newly spawned fragments and re-centered fractured bodies atomically with their voxel dims.
+  useLayoutEffect(() => {
+    syncGroupPose();
+  }, [body.id, body.dims.x, body.dims.y, body.dims.z]);
+
   useFrame(({ clock }) => {
     const render = renderRef.current;
     let held = false;
@@ -125,15 +147,7 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
     portalCopyRef.current = portalCopy;
     wheelCopyClipRef.current = portalCopy?.clipPlane ?? null;
 
-    const pose = render?.poses.get(body.id);
-    if (!pose || !group.current) return;
-    if (pose !== lastPoseRef.current) {
-      lastPoseRef.current = pose;
-      group.current.position.set(pose.position[0], pose.position[1], pose.position[2]);
-      group.current.quaternion.set(pose.rotation[0], pose.rotation[1], pose.rotation[2], pose.rotation[3]);
-      group.current.updateMatrix();
-      group.current.updateWorldMatrix(true, true);
-    }
+    if (!syncGroupPose() || !group.current) return;
 
     if (copiedWheels.current) {
       const showCopied = Boolean(portalCopy && body.id === 'vehicle-chassis');
