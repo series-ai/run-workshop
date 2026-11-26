@@ -1449,25 +1449,24 @@ class BodySpec:
 
 def make_body(body_id, label, *, chest=1.0, waist=1.0, belly=1.0, hips=1.0, depth=1.0, arm=1.0, leg=1.0, neck=1.0,
               shoulder=1.0, top_neck_cap=1.0):
-    """Heroic base body. The factors bend the athletic baseline into other archetypes."""
-    base_neck = 0.4 + 0.6 * neck
+    """Heroic Synty-proportioned base body: deep chiseled chest, squared shoulders, seated neck, strictly inside UAL1 clearances."""
+    base_neck = 0.45 + 0.55 * neck
     top_neck = min(neck, top_neck_cap)
     sh_width = 0.4 * chest + 0.6 * shoulder
-    # Chunkier lower-leg/calf/ankle/boot silhouette tuned strictly inside UAL1 Dance_Loop/Walk_Loop/Sitting clearances.
     torso = {
-        'crotch': Station(0.990, 0.050 * hips, 0.054 * depth, 0.056 * depth, -0.012),
+        'crotch': Station(0.990, 0.050 * hips, 0.055 * depth, 0.057 * depth, -0.012),
         'hips': Station(1.045, 0.126 * hips, 0.090 * depth * belly, 0.084 * depth, -0.010),
         'belt': Station(1.135, 0.103 * waist, 0.080 * depth * belly, 0.074 * depth, 0.000),
-        'waist': Station(1.235, 0.088 * waist, 0.074 * depth * belly, 0.051 * depth, 0.016),
-        'ribs': Station(1.355, 0.077 * chest, 0.066 * depth, 0.035 * depth, 0.028),
-        'chest': Station(1.488, 0.092 * chest, 0.0715 * depth, 0.042 * depth, 0.032),
-        'shoulder': Station(1.594, 0.098 * sh_width, 0.060 * depth, 0.042 * depth, 0.035),
-        'neck_base': Station(1.615, 0.052 * base_neck, 0.048 * base_neck, 0.046 * base_neck, 0.026),
+        'waist': Station(1.235, 0.088 * waist, 0.074 * depth * belly, 0.052 * depth, 0.016),
+        'ribs': Station(1.355, 0.077 * chest, 0.072 * depth, 0.036 * depth, 0.028),
+        'chest': Station(1.488, 0.092 * chest, 0.080 * depth, 0.043 * depth, 0.032),
+        'shoulder': Station(1.598, 0.102 * sh_width, 0.065 * depth, 0.045 * depth, 0.034),
+        'neck_base': Station(1.616, 0.053 * base_neck, 0.049 * base_neck, 0.046 * base_neck, 0.026),
         'neck_top': Station(1.696, 0.044 * top_neck, 0.042 * top_neck, 0.040 * top_neck, HEAD_Z),
     }
     arms = (
         (0.082, 0.030 * arm, 0.027 * arm, 0.003),
-        (SHOULDER.x + 0.030, 0.039 * arm * shoulder, 0.039 * max(arm * shoulder, depth), 0.021),
+        (SHOULDER.x + 0.031, 0.039 * arm * shoulder, 0.040 * max(arm * shoulder, depth), 0.021),
         (0.255, 0.028 * arm, 0.0295 * arm, 0.0165),
         (0.392, 0.030 * arm, 0.031 * arm, 0.002),
         (0.448, 0.034 * arm, 0.035 * arm, 0.001),
@@ -1484,14 +1483,14 @@ def make_body(body_id, label, *, chest=1.0, waist=1.0, belly=1.0, hips=1.0, dept
         (0.160, 0.036 * leg, 0.042 * leg, ANKLE.x, ANKLE.z),
         (0.112, 0.028 * leg, 0.030 * leg, ANKLE.x, -0.046),
     )
-    return BodySpec(body_id, label, torso, arms, legs, hand=0.5 + 0.5 * arm, foot=0.58 + 0.5 * leg)
+    return BodySpec(body_id, label, torso, arms, legs, hand=0.50 + 0.5 * arm, foot=0.64 + 0.5 * leg)
 
 
 BODIES = {
     'body_athletic': make_body('body_athletic', 'Athletic'),
     'body_heavy': make_body('body_heavy', 'Heavy', chest=1.04, waist=1.12, belly=1.22, hips=1.03, depth=1.14, arm=1.02,
                             leg=1.02, neck=1.12, shoulder=1.07),
-    'body_slim': make_body('body_slim', 'Slim', chest=0.90, waist=0.86, belly=0.90, hips=0.92, depth=0.84, arm=0.86,
+    'body_slim': make_body('body_slim', 'Slim', chest=0.90, waist=0.86, belly=0.90, hips=0.92, depth=0.86, arm=0.86,
                            leg=0.88, neck=0.90, shoulder=0.94),
 }
 
@@ -1964,11 +1963,11 @@ def build_hand(part, body, region='skin', grow=0.0, *, cap_start=True):
                     half_z * target.hand + g, half_y * target.hand + g, ARM_SIDES)
 
     specs = (
-        (0.660, 0.016, 0.021, 0.000),
-        (0.688, 0.020, 0.029, 0.002),
-        (0.785, 0.021, 0.042, 0.004),
-        (0.840, 0.016, 0.038, 0.004),
-        (0.890, 0.011, 0.029, 0.002),
+        (0.660, 0.015, 0.019, 0.000),
+        (0.690, 0.020, 0.029, 0.002),
+        (0.785, 0.022, 0.044, 0.004),
+        (0.845, 0.017, 0.040, 0.004),
+        (0.896, 0.012, 0.030, 0.002),
     )
     with part.tagged('hand'):
         rings = [section(body, x, hy, hz, lift, grow) for x, hy, hz, lift in specs]
@@ -1981,7 +1980,7 @@ def build_hand(part, body, region='skin', grow=0.0, *, cap_start=True):
                 Vector((0.752, 1.505, 0.124)),
                 Vector((0.808, 1.474, 0.154)),
             ]
-            part.tube(path, [0.015 + grow, 0.012 + grow, 0.008 + grow], 4, region, up=Y,
+            part.tube(path, [0.014 + grow, 0.011 + grow, 0.008 + grow], 4, region, up=Y,
                       cap_end=True, phase=math.pi / 4)
 
 
@@ -1989,21 +1988,21 @@ SKIN_FOOT_L = Skin(allowed=('foot_l', 'ball_l', 'calf_l'))
 
 
 def build_foot(part, body, region='skin', grow=0.0, *, sole=0.0, toe=0.0, sole_region=None, top=1.0, ao=0.0):
-    """Left foot or shoe as a tapered wedge. `sole` adds a sole slab, `toe` adds toe length, `top` scales the height."""
-    width = 0.046 * body.foot + grow
+    """Left foot or shoe as a sturdy Synty tapered wedge. `sole` adds a sole slab, `toe` adds toe length, `top` scales the height."""
+    width = 0.048 * body.foot + grow
     cx = ANKLE.x
     base_low = max(sole - 0.007, 0.0)
 
     # The shoe body starts inside the sole slab, so no two faces share a plane (rule F4).
     def section(z, half_w, height, low=base_low):
         return [Vector((cx - half_w, low, z)), Vector((cx + half_w, low, z)),
-                Vector((cx + half_w * 0.84, low + height, z)), Vector((cx - half_w * 0.84, low + height, z))]
+                Vector((cx + half_w * 0.86, low + height, z)), Vector((cx - half_w * 0.86, low + height, z))]
 
     stations = (
-        (-0.096 - grow * 0.6, 0.64, 0.072 * top + grow, 0.005),
-        (-0.046, 0.76, 0.122 * top + grow, 0.006),
-        (0.096, 0.92, 0.058 * top + grow, 0.002),
-        (0.156 + grow + toe, 0.68, 0.036 * top + grow * 0.4, 0.013),
+        (-0.096 - grow * 0.6, 0.66, 0.076 * top + grow, 0.005),
+        (-0.046, 0.78, 0.124 * top + grow, 0.006),
+        (0.088, 0.94, 0.064 * top + grow, 0.002),
+        (0.138 + grow + toe, 0.72, 0.042 * top + grow * 0.4, 0.012),
     )
     # A value step from heel to toe keeps the planes of a dark boot apart: the toe cap is the brightest band.
     bands = [ao - 0.05, ao + 0.02, ao + 0.09]
@@ -2014,7 +2013,7 @@ def build_foot(part, body, region='skin', grow=0.0, *, sole=0.0, toe=0.0, sole_r
             rim = 0.004
             slab = [[Vector((cx - width * scale - rim, lift, z)), Vector((cx + width * scale + rim, lift, z)),
                      Vector((cx + width * scale + rim, sole + lift, z)), Vector((cx - width * scale - rim, sole + lift, z))]
-                    for z, scale, lift in ((stations[0][0] - rim, 0.64, 0.005), (stations[2][0], 0.92, 0.002), (stations[3][0] + rim, 0.68, 0.013))]
+                    for z, scale, lift in ((stations[0][0] - rim, 0.66, 0.005), (stations[2][0], 0.94, 0.002), (stations[3][0] + rim, 0.72, 0.012))]
             # A sole in the boot region needs its own value step.
             part.loft(slab, sole_region or region, cap_start=True, cap_end=True, ao=-0.1 if sole_region else ao - 0.16)
 
@@ -2022,9 +2021,9 @@ def build_foot(part, body, region='skin', grow=0.0, *, sole=0.0, toe=0.0, sole_r
 # ---- head -------------------------------------------------------------------
 
 HEAD_SIDES = 8
-HEAD_SQUARENESS = 0.88
+HEAD_SQUARENESS = 0.68
 HEAD_STATION_KEYS = ('plug', 'chin', 'jaw', 'cheek', 'brow', 'upper', 'crown')
-HEAD_Y = {'plug': 1.684, 'chin': 1.700, 'jaw': 1.760, 'cheek': 1.842, 'brow': 1.906, 'upper': 1.956, 'crown': 1.984}
+HEAD_Y = {'plug': 1.684, 'chin': 1.700, 'jaw': 1.758, 'cheek': 1.840, 'brow': 1.904, 'upper': 1.958, 'crown': 1.988}
 # Fraction of the half width / depth where the flat side and front planes sit.
 HEAD_PLANE = math.cos(math.pi / HEAD_SIDES) ** HEAD_SQUARENESS
 
@@ -2042,26 +2041,26 @@ class HeadSpec:
 
 
 def _head_shape(**changes):
-    shape = {'plug': (0.053, 0.053, 0.053), 'chin': (0.058, 0.084, 0.054), 'jaw': (0.088, 0.098, 0.086),
-             'cheek': (0.098, 0.104, 0.098), 'brow': (0.100, 0.108, 0.102), 'upper': (0.086, 0.088, 0.092),
-             'crown': (0.050, 0.048, 0.054)}
+    shape = {'plug': (0.056, 0.055, 0.054), 'chin': (0.066, 0.096, 0.060), 'jaw': (0.092, 0.104, 0.090),
+             'cheek': (0.099, 0.106, 0.100), 'brow': (0.103, 0.112, 0.104), 'upper': (0.090, 0.094, 0.096),
+             'crown': (0.054, 0.052, 0.058)}
     shape.update(changes)
     return shape
 
 
 HEADS = {
-    'head_hero': HeadSpec('head_hero', 'Hero', _head_shape(), nose=(0.032, 0.015, 0.068), eye=(0.028, 0.018, 0.036, 1.864),
-                          brow=(0.038, 0.012, 0.010, 0.10), mouth=(0.044, 0.010, 0.002)),
+    'head_hero': HeadSpec('head_hero', 'Hero', _head_shape(), nose=(0.006, 0.012, 0.048), eye=(0.024, 0.010, 0.037, 1.864),
+                          brow=(0.044, 0.016, 0.014, 0.05), mouth=(0.030, 0.005, 0.001)),
     'head_stern': HeadSpec('head_stern', 'Stern',
-                           _head_shape(chin=(0.056, 0.084, 0.054), jaw=(0.084, 0.096, 0.084), cheek=(0.094, 0.102, 0.096),
-                                       brow=(0.099, 0.112, 0.102)),
-                           nose=(0.038, 0.015, 0.076), eye=(0.026, 0.013, 0.034, 1.862), brow=(0.040, 0.015, 0.014, -0.22),
-                           mouth=(0.036, 0.009, 0.0), beard=True),
+                           _head_shape(chin=(0.068, 0.098, 0.060), jaw=(0.094, 0.106, 0.090), cheek=(0.100, 0.106, 0.100),
+                                       brow=(0.105, 0.116, 0.104)),
+                           nose=(0.007, 0.012, 0.050), eye=(0.023, 0.010, 0.036, 1.864), brow=(0.048, 0.018, 0.016, -0.14),
+                           mouth=(0.030, 0.005, 0.0), beard=True),
     'head_cheerful': HeadSpec('head_cheerful', 'Cheerful',
-                              _head_shape(chin=(0.062, 0.080, 0.054), jaw=(0.093, 0.098, 0.088), cheek=(0.103, 0.106, 0.099),
-                                          brow=(0.101, 0.105, 0.102)),
-                              nose=(0.026, 0.015, 0.052), eye=(0.031, 0.023, 0.038, 1.864), brow=(0.035, 0.010, 0.009, 0.28),
-                              mouth=(0.054, 0.012, 0.010)),
+                              _head_shape(chin=(0.062, 0.092, 0.058), jaw=(0.088, 0.100, 0.088), cheek=(0.097, 0.104, 0.098),
+                                          brow=(0.100, 0.108, 0.102)),
+                              nose=(0.005, 0.011, 0.042), eye=(0.025, 0.012, 0.036, 1.864), brow=(0.040, 0.014, 0.012, 0.14),
+                              mouth=(0.032, 0.005, 0.004)),
 }
 HEAD_ENVELOPE = {key: tuple(max(spec.shape[key][axis] for spec in HEADS.values()) for axis in range(3))
                  for key in HEAD_STATION_KEYS}

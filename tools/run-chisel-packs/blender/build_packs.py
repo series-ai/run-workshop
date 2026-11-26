@@ -881,7 +881,7 @@ def torso_sim_blazer(part, body):
     with part.skinned(pk.SKIN_TORSO), part.anchored(pk.torso_point(body, 1.20, 0.0)):
         for height in (1.150, 1.235):
             part.plate(pk.torso_point(body, height, 0.012, 0.019), Z, Y, 0.024, 0.024, 0.008, 'metal', corner=0.007)
-    torso_plate(part, body, 1.448, 1, 0.024, 0.050, 0.020, 0.008, 'accent', shrink=0.9)
+    torso_plate(part, body, 1.448, 1, 0.028, 0.050, 0.020, 0.008, 'accent', shrink=0.9)
     with part.mirrored():
         arm_stack(part, body, [(0, 0.011), (1, 0.012), (2, 0.012), (3, 0.011), (4, 0.013), (5.6, 0.014), (5.6, 0.008),
                                (6.0, 0.009), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
@@ -899,7 +899,7 @@ def torso_sim_varsity(part, body):
     front_strip(part, body, [(1.085, 0.014, 0.023), (1.135, 0.014, 0.019), (1.235, 0.014, 0.017),
                              (1.355, 0.014, 0.018), (body.torso['chest'].y, 0.014, 0.019), (body.torso['shoulder'].y, 0.014, 0.018),
                              (body.torso['shoulder'].y + 0.008, 0.014, 0.016)], 'metal', ao=0.08)
-    torso_plate(part, body, 1.440, 1, 0.025, 0.064, 0.078, 0.009, 'accent', shrink=0.8, corner=0.014)
+    torso_plate(part, body, 1.440, 1, 0.029, 0.064, 0.078, 0.009, 'accent', shrink=0.8, corner=0.014)
     with part.mirrored():
         arm_stack(part, body, [(0, 0.010), (1, 0.011), (2, 0.011), (3, 0.009), (4, 0.010), (5.5, 0.010), (5.6, 0.008),
                                (6.0, 0.009), (6.0, 0.000, 0.654)], 'metal', armhole=armhole,
@@ -1064,8 +1064,8 @@ def torso_cyber_edgerunner(part, body):
     front_strip(part, body, [(1.170, 0.011, 0.019), (1.235, 0.011, 0.018), (1.355, 0.012, 0.020),
                              (body.torso['chest'].y, 0.012, 0.022), (body.torso['shoulder'].y, 0.012, 0.021), (neck - 0.004, 0.011, 0.017)],
                 'accent', ao=0.14)
-    torso_plate(part, body, 1.445, 1, 0.026, 0.058, 0.066, 0.010, 'secondary', shrink=0.84, ao=0.02)
-    torso_plate(part, body, 1.445, 1, 0.034, 0.042, 0.020, 0.008, 'metal', shrink=0.88)
+    torso_plate(part, body, 1.445, 1, 0.034, 0.058, 0.066, 0.010, 'secondary', shrink=0.84, ao=0.02)
+    torso_plate(part, body, 1.445, 1, 0.042, 0.042, 0.020, 0.008, 'metal', shrink=0.88)
     with part.mirrored():
         arm_stack(part, body, [(0, 0.011), (1, 0.013), (2, 0.012), (2.9, 0.013), (3.1, 0.009), (4, 0.010),
                                (5.45, 0.011), (5.65, 0.013), (6.0, 0.010), (6.0, 0.000, 0.654)],
@@ -1410,12 +1410,12 @@ def torso_ww2_orderly_wrap(part, body):
     work_shirt(part, body, rolled=True, sleeve='primary')
     # The overlap crosses from the left collar to the opposite waist tie.
     wrap_panel(part, body, [
-        (1.082, .099, -.071, .024, .034), (1.135, .094, -.072, .024, .034),
-        (1.215, .090, -.067, .021, .030), (1.38, .104, -.009, .021, .030),
-        (1.465, .089, .026, .021, .030), (1.538, .069, .044, .021, .030),
+        (1.082, .099, -.071, .026, .036), (1.135, .094, -.072, .026, .036),
+        (1.215, .090, -.067, .024, .033), (1.38, .104, -.009, .025, .035),
+        (1.465, .089, .026, .026, .036), (1.538, .069, .044, .026, .036),
     ], 'primary', inset=.007, cap_start=True)
     belt(part, body, 1.214, .032, .038, 'secondary', flat=False)
-    torso_plate(part, body, 1.411, 3, .028, .058, .072, .010, 'secondary', corner=.009)
+    torso_plate(part, body, 1.411, 3, .033, .058, .072, .010, 'secondary', corner=.009)
 
 
 def headwear_rail_flatcap(part, shape=ENVELOPE):
