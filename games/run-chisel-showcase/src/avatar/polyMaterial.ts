@@ -11,7 +11,7 @@ import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v7'
+const PROGRAM_KEY = 'run-chisel-atlas-v8'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 export const MAX_INTERIOR_VOLUMES = 8
@@ -83,9 +83,9 @@ const SIMPLE_FINISH = `
 const LOOK = {
   darkFloor: 'vec3(0.020, 0.022, 0.030)',
   darkFloorLuma: 0.1,
-  rimStrength: 0.62,
+  rimStrength: 0.48,
   rimPower: 2.6,
-  rimTint: 'vec3(0.030, 0.040, 0.060)',
+  rimTint: 'vec3(0.026, 0.036, 0.056)',
   metalBoost: 1.18,
   metalRoughness: 0.34,
   metalness: 0.25,
@@ -143,6 +143,7 @@ const STAGE_FRAGMENT_HELPERS = /* glsl */ `
 `
 
 const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
+  float polyDetailRough = 0.0;
   if (uPolyGrain > 0.001) {
     float polyGrainFade = 1.0 - smoothstep(36.0, 92.0, length(vViewPosition));
     vec3 polyWN = abs(normalize(vPolyWorldNormal));
@@ -156,27 +157,43 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
     float polyIsWall = 1.0 - smoothstep(0.30, 0.56, polyWN.y);
     float polyIsRoof = smoothstep(0.24, 0.48, polyWN.y) * (1.0 - smoothstep(0.84, 0.96, polyWN.y));
     float polyIsFlat = smoothstep(0.82, 0.96, polyWN.y);
-    float polyDetailVal = polyIsWall * (polyWallTex.r - 0.5) * 0.34
-      + polyIsRoof * (polyRoofTex.g - 0.5) * 0.38
-      + polyIsFlat * (polyFlatTex.b - 0.5) * 0.22;
     float polyWeath = (polyFlatTex.a - 0.5) * 0.14;
     // Subtle wall-base grounding patina near y = 0..1.1 m so castle masonry & plaster sit naturally in earth/moss.
     float polyBasePatina = polyIsWall * (1.0 - smoothstep(0.05, 1.15, vPolyWorldPos.y)) * -0.10;
     // Low-frequency world-space macro breakup on ground/meadows to dissolve 2 m tile grids across outdoor packs.
     float polyMacro = (polyNoise3(vPolyWorldPos * 0.13) * 0.65 + polyNoise3(vPolyWorldPos * 0.29 + 7.3) * 0.35) - 0.5;
-    float polyGroundBreak = polyIsFlat * polyMacro * 0.24;
+    float polyGroundBreak = polyIsFlat * polyMacro * 0.22;
     float polyMask = polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
     float polyRoofMask = polyGrainFade * uPolyGrain * (1.0 - polyEmits);
+    // Roughness contrast: mortar & roof laps stay softly matte while dressed stone/slate shingles catch raking light.
+    polyDetailRough = (polyIsWall * (0.5 - polyWallTex.r) * 0.24 + polyIsRoof * (0.5 - polyRoofTex.g) * 0.28)
+      * polyGrainFade * uPolyGrain * (1.0 - polyEmits);
     diffuseColor.rgb *= (1.0 + polyIsWall * (polyWallTex.r - 0.5) * 0.34 * polyMask
       + polyIsRoof * (polyRoofTex.g - 0.5) * 0.38 * polyRoofMask
-      + polyIsFlat * (polyFlatTex.b - 0.5) * 0.22 * polyMask
+      + polyIsFlat * (polyFlatTex.b - 0.5) * 0.20 * polyMask
       + (polyWeath + polyBasePatina) * polyMask
       + polyGroundBreak * uPolyGrain * (1.0 - polyEmits));
     vec3 polyMineral = mix(vec3(0.955, 0.980, 1.035), vec3(1.045, 1.008, 0.945), polyWallTex.a);
-    vec3 polyMeadowShift = mix(vec3(0.93, 0.99, 0.94), vec3(1.07, 1.02, 0.91), polyMacro + 0.5);
+    vec3 polyMeadowShift = mix(vec3(0.94, 0.99, 0.96), vec3(1.06, 1.02, 0.92), polyMacro + 0.5);
     diffuseColor.rgb *= mix(vec3(1.0), polyMineral, polyMask * 0.65);
-    diffuseColor.rgb *= mix(vec3(1.0), polyMeadowShift, polyIsFlat * uPolyGrain * 0.45 * (1.0 - polyEmits));
+    diffuseColor.rgb *= mix(vec3(1.0), polyMeadowShift, polyIsFlat * uPolyGrain * 0.42 * (1.0 - polyEmits));
   }
+`
+
+const AERIAL_FOG_SNIPPET = /* glsl */ `
+  #include <fog_fragment>
+  #if defined(USE_FOG) && !defined(FOG_EXP2) && NUM_DIR_LIGHTS > 0
+    float polyDayFog = smoothstep(0.32, 0.62, dot(fogColor, vec3(0.2126, 0.7152, 0.0722)));
+    if (polyDayFog > 0.001) {
+      vec3 polyFogViewDir = normalize(vPolyWorldPos - cameraPosition);
+      vec3 polySunWorldDir = normalize((vec4(directionalLights[0].direction, 0.0) * viewMatrix).xyz);
+      float polyMie = pow(max(dot(polyFogViewDir, polySunWorldDir), 0.0), 4.0);
+      float polyHeightDamp = mix(1.0, 0.68, smoothstep(2.0, 22.0, vPolyWorldPos.y));
+      float polyFogDist = smoothstep(fogNear, fogFar, vFogDepth) * polyHeightDamp;
+      vec3 polyAerial = mix(fogColor, vec3(1.0, 0.89, 0.72), polyMie * 0.38);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, polyAerial, polyFogDist * 0.24 * polyDayFog);
+    }
+  #endif
 `
 
 interface PolyStageUniforms {
@@ -317,8 +334,10 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
       '#include <metalnessmap_fragment>',
       `#include <metalnessmap_fragment>
         roughnessFactor = mix(mix(0.87, uPolyMetalRoughness, polyMetal), mix(${glsl(LOOK.eyeRoughness)}, 0.14, step(0.1, polyGlass)), polyEye);
+        roughnessFactor = clamp(roughnessFactor + polyDetailRough * (1.0 - polyMetal) * (1.0 - polyEye), 0.52, 0.98);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
+    fragment = inject(fragment, '#include <fog_fragment>', AERIAL_FOG_SNIPPET)
     fragment = inject(
       fragment,
       '#include <tonemapping_fragment>',
@@ -338,7 +357,8 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
       `vec3 polyView = normalize(vViewPosition);
         vec3 polyNormal = normalize(normal);
         float polyRim = pow(1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0), ${glsl(LOOK.rimPower)});
-        outgoingLight += (diffuseColor.rgb * 0.75 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)};
+        float polyRimMask = mix(0.42, 1.0, smoothstep(-0.35, 0.65, vPolyWorldNormal.y));
+        outgoingLight += (diffuseColor.rgb * 0.68 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)} * polyRimMask;
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
         // Stylized low-poly edge bevel highlight (Synty-style crisp faceted corner catchlight).
@@ -463,8 +483,10 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
       '#include <metalnessmap_fragment>',
       `#include <metalnessmap_fragment>
         roughnessFactor = mix(mix(0.87, uPolyMetalRoughness, polyMetal), mix(${glsl(LOOK.eyeRoughness)}, 0.14, step(0.1, polyGlass)), polyEye);
+        roughnessFactor = clamp(roughnessFactor + polyDetailRough * (1.0 - polyMetal) * (1.0 - polyEye), 0.52, 0.98);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
+    fragment = inject(fragment, '#include <fog_fragment>', AERIAL_FOG_SNIPPET)
     fragment = inject(
       fragment,
       '#include <tonemapping_fragment>',
@@ -484,7 +506,8 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
       `vec3 polyView = normalize(vViewPosition);
         vec3 polyNormal = normalize(normal);
         float polyRim = pow(1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0), ${glsl(LOOK.rimPower)});
-        outgoingLight += (diffuseColor.rgb * 0.75 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)};
+        float polyRimMask = mix(0.42, 1.0, smoothstep(-0.35, 0.65, vPolyWorldNormal.y));
+        outgoingLight += (diffuseColor.rgb * 0.68 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)} * polyRimMask;
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
         // Stylized low-poly edge bevel highlight (Synty-style crisp faceted corner catchlight).

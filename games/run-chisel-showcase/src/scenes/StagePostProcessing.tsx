@@ -16,27 +16,31 @@ interface PackPostConfig {
   bloomThreshold: number
   contrast: number
   saturation: number
+  vibrance: number
   vignette: number
   warmth: number
+  shadowLift: number
 }
 
-// Tuned for TRUE LINEAR HDR input (GTAO contact crevices -> UnrealBloom -> OutputPass -> sRGB grade).
+// Tuned for TRUE LINEAR HDR input (GTAO contact crevices -> UnrealBloom -> OutputPass -> sRGB filmic grade).
 const POST_CONFIG: Record<StageContext, PackPostConfig> = {
-  medieval: { aoIntensity: 0.56, bloomStrength: 0.34, bloomRadius: 0.54, bloomThreshold: 0.86, contrast: 1.04, saturation: 1.09, vignette: 0.14, warmth: 0.036 },
-  ww2: { aoIntensity: 0.62, bloomStrength: 0.22, bloomRadius: 0.40, bloomThreshold: 0.95, contrast: 1.05, saturation: 1.04, vignette: 0.16, warmth: 0.020 },
-  sim: { aoIntensity: 0.52, bloomStrength: 0.18, bloomRadius: 0.36, bloomThreshold: 1.02, contrast: 1.04, saturation: 1.08, vignette: 0.10, warmth: 0.015 },
-  cyberpunk: { aoIntensity: 0.55, bloomStrength: 0.56, bloomRadius: 0.55, bloomThreshold: 0.72, contrast: 1.06, saturation: 1.14, vignette: 0.20, warmth: -0.010 },
-  monsters: { aoIntensity: 0.64, bloomStrength: 0.46, bloomRadius: 0.50, bloomThreshold: 0.78, contrast: 1.06, saturation: 1.08, vignette: 0.20, warmth: 0.012 },
-  all: { aoIntensity: 0.40, bloomStrength: 0.15, bloomRadius: 0.35, bloomThreshold: 1.05, contrast: 1.03, saturation: 1.04, vignette: 0.08, warmth: 0.0 },
+  medieval: { aoIntensity: 0.62, bloomStrength: 0.28, bloomRadius: 0.68, bloomThreshold: 0.98, contrast: 1.05, saturation: 1.03, vibrance: 0.14, vignette: 0.13, warmth: 0.042, shadowLift: 0.014 },
+  ww2: { aoIntensity: 0.62, bloomStrength: 0.22, bloomRadius: 0.42, bloomThreshold: 0.96, contrast: 1.05, saturation: 1.03, vibrance: 0.06, vignette: 0.16, warmth: 0.022, shadowLift: 0.006 },
+  sim: { aoIntensity: 0.54, bloomStrength: 0.18, bloomRadius: 0.38, bloomThreshold: 1.02, contrast: 1.04, saturation: 1.05, vibrance: 0.08, vignette: 0.10, warmth: 0.015, shadowLift: 0.008 },
+  cyberpunk: { aoIntensity: 0.55, bloomStrength: 0.56, bloomRadius: 0.55, bloomThreshold: 0.72, contrast: 1.06, saturation: 1.12, vibrance: 0.06, vignette: 0.20, warmth: -0.010, shadowLift: 0.004 },
+  monsters: { aoIntensity: 0.64, bloomStrength: 0.46, bloomRadius: 0.50, bloomThreshold: 0.78, contrast: 1.06, saturation: 1.06, vibrance: 0.05, vignette: 0.20, warmth: 0.012, shadowLift: 0.004 },
+  all: { aoIntensity: 0.42, bloomStrength: 0.15, bloomRadius: 0.35, bloomThreshold: 1.05, contrast: 1.03, saturation: 1.03, vibrance: 0.05, vignette: 0.08, warmth: 0.0, shadowLift: 0.004 },
 }
 
 const GRADE_SHADER = {
   uniforms: {
     tDiffuse: { value: null },
     uContrast: { value: 1.04 },
-    uSaturation: { value: 1.08 },
+    uSaturation: { value: 1.04 },
+    uVibrance: { value: 0.08 },
     uVignette: { value: 0.14 },
     uWarmth: { value: 0.02 },
+    uShadowLift: { value: 0.008 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -49,23 +53,36 @@ const GRADE_SHADER = {
     uniform sampler2D tDiffuse;
     uniform float uContrast;
     uniform float uSaturation;
+    uniform float uVibrance;
     uniform float uVignette;
     uniform float uWarmth;
+    uniform float uShadowLift;
     varying vec2 vUv;
 
     void main() {
       vec4 tex = texture2D(tDiffuse, vUv);
       vec3 c = tex.rgb;
-      c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
+      // Soft filmic contrast with highlight shoulder rolloff (keeps sunlit limestone creamy, never hard-clipped).
+      vec3 sCurve = c * c * (3.0 - 2.0 * c);
+      c = mix(c, sCurve, clamp((uContrast - 1.0) * 3.0, 0.0, 0.45));
+      // Subtle painterly cool lavender-mauve shadow lift so deep shadows read airy like Synty rather than muddy black.
       float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      vec3 warmTint = vec3(1.0 + uWarmth, 1.0 + uWarmth * 0.35, 1.0 - uWarmth * 0.65);
-      vec3 coolTint = vec3(1.0 - abs(uWarmth) * 0.3, 1.0, 1.0 + abs(uWarmth) * 0.5);
-      c *= mix(coolTint, warmTint, smoothstep(0.20, 0.80, luma));
+      float shadowMask = pow(1.0 - clamp(luma, 0.0, 1.0), 2.4);
+      c += vec3(0.96, 0.84, 1.24) * uShadowLift * shadowMask;
+      // Split-tone grade: warm golden-apricot highlights against soft lavender-slate shadows.
+      vec3 warmTint = vec3(1.0 + uWarmth, 1.0 + uWarmth * 0.34, 1.0 - uWarmth * 0.62);
+      vec3 coolTint = vec3(1.0 - abs(uWarmth) * 0.18, 1.0 - abs(uWarmth) * 0.10, 1.0 + abs(uWarmth) * 0.44);
+      c *= mix(coolTint, warmTint, smoothstep(0.18, 0.78, luma));
+      // Perceptual vibrance + gentle saturation (lifts muted limestone & sky without oversaturating green lawns).
+      float cMax = max(c.r, max(c.g, c.b));
+      float cMin = min(c.r, min(c.g, c.b));
+      float sat = cMax - cMin;
       float luma2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(luma2), c, uSaturation);
+      float vibAmt = uSaturation + uVibrance * (1.0 - clamp(sat * 1.6, 0.0, 1.0));
+      c = mix(vec3(luma2), c, vibAmt);
       vec2 d = vUv - 0.5;
-      float vig = 1.0 - dot(d, d) * uVignette * 1.8;
-      c *= clamp(vig, 0.80, 1.0);
+      float vig = 1.0 - dot(d, d) * uVignette * 1.75;
+      c *= clamp(vig, 0.82, 1.0);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), tex.a);
     }
   `,
@@ -99,12 +116,12 @@ export function StagePostProcessing({ context }: { context: StageContext }) {
     const gtaoPass = new GTAOPass(scene, camera, w, h)
     gtaoPass.output = GTAOPass.OUTPUT.Default
     gtaoPass.updateGtaoMaterial({
-      radius: 0.45,
-      distanceExponent: 1.8,
-      thickness: 1.1,
-      scale: 1.05,
+      radius: 0.95,
+      distanceExponent: 1.6,
+      thickness: 1.25,
+      scale: 1.08,
       samples: 16,
-      distanceFallOff: 0.85,
+      distanceFallOff: 0.90,
     })
     gtaoPass.updatePdMaterial({
       lumaPhi: 10,
@@ -154,8 +171,10 @@ export function StagePostProcessing({ context }: { context: StageContext }) {
     pipeline.bloomPass.threshold = cfg.bloomThreshold
     pipeline.gradePass.uniforms.uContrast!.value = cfg.contrast
     pipeline.gradePass.uniforms.uSaturation!.value = cfg.saturation
+    pipeline.gradePass.uniforms.uVibrance!.value = cfg.vibrance
     pipeline.gradePass.uniforms.uVignette!.value = cfg.vignette
     pipeline.gradePass.uniforms.uWarmth!.value = cfg.warmth
+    pipeline.gradePass.uniforms.uShadowLift!.value = cfg.shadowLift
   }, [pipeline, cfg])
 
   useEffect(() => () => {
