@@ -125,10 +125,10 @@ def build_head(part, spec, *, jaw=0.0, nose=0.0, brow=0.0, smile=0.0, blink=0.0)
     brow_y = eye_y + eye_h / 2 + brow_h / 2 + 0.005 + 0.004 * brow
     brow_z = pk.head_front_z(shape, brow_y) - 0.001
     with part.mirrored():
-        # Minimal dark recessed Synty eye-slits tucked right under the projecting brow shelf.
-        part.plate(V(spacing, eye_y_eff, eye_z), Z, Y, eye_w, eye_h_eff, 0.003, 'eye', shrink=0.86, ao=-0.26)
+        # Crisp dark Synty rectangular eye-dots tucked cleanly under bold overhanging brow bars.
+        part.plate(V(spacing, eye_y_eff, eye_z), Z, Y, eye_w, eye_h_eff, 0.003, 'eye', shrink=0.88, ao=-0.36)
         up = V(-math.sin(tilt_eff), math.cos(tilt_eff), 0)
-        part.plate(V(spacing + 0.001, brow_y, brow_z), Z, up, brow_w, brow_h, brow_d, 'hair', shrink=0.84, ao=-0.08)
+        part.plate(V(spacing + 0.001, brow_y, brow_z), Z, up, brow_w, brow_h, brow_d, 'hair', shrink=0.86, ao=-0.16)
         ear_y = pk.HEAD_Y['cheek'] + 0.002
         part.plate(V(pk.head_side_x(shape, ear_y) - 0.002, ear_y, pk.HEAD_Z - 0.004), X, Y, 0.034, 0.052, 0.017, 'skin',
                    shrink=0.66)
@@ -136,42 +136,41 @@ def build_head(part, spec, *, jaw=0.0, nose=0.0, brow=0.0, smile=0.0, blink=0.0)
     mouth_y = pk.HEAD_Y['jaw'] - 0.002
     mouth_z = pk.head_front_z(shape, mouth_y) - 0.001
     if spec.beard:
-        # Sculpted Synty blacksmith/knight beard: open skin cheeks & nose, arched chevron mustache
-        # above a clean lip gap, and a bold faceted chin-spade hanging below the jaw.
+        # Full heroic Synty blacksmith/knight beard: jaw-wrapped side continuity, sculpted hanging
+        # faceted chin-spade, and chunky arched chevron mustache framing a clean warm lip gap.
         jaw_y = pk.HEAD_Y['jaw']
         chin_y = pk.HEAD_Y['chin']
         fz_jaw = pk.head_front_z(shape, jaw_y)
         fz_chin = pk.head_front_z(shape, chin_y)
-        # Faceted lower-jaw & chin beard spade (3-sided tapered prism tapering to a crisp hanging point)
         beard_rings = [
-            # Top edge along lower jaw — dips down in center to leave clean skin mouth gap below mustache!
-            [V(-0.074, jaw_y + 0.012, fz_jaw - 0.036), V(-0.044, jaw_y - 0.012, fz_jaw + 0.006),
-             V(0.044, jaw_y - 0.012, fz_jaw + 0.006), V(0.074, jaw_y + 0.012, fz_jaw - 0.036)],
-            # Chin fullness ring
-            [V(-0.058, chin_y + 0.006, fz_chin - 0.022), V(-0.036, chin_y - 0.004, fz_chin + 0.018),
-             V(0.036, chin_y - 0.004, fz_chin + 0.018), V(0.058, chin_y + 0.006, fz_chin - 0.022)],
+            # Top edge wraps cheeks/jaw cleanly (dips gently in center to leave clean skin mouth gap!)
+            [V(-0.084, jaw_y + 0.024, fz_jaw - 0.044), V(-0.048, jaw_y - 0.010, fz_jaw + 0.009),
+             V(0.048, jaw_y - 0.010, fz_jaw + 0.009), V(0.084, jaw_y + 0.024, fz_jaw - 0.044)],
+            # Full faceted chin mass projecting proudly forward & downward
+            [V(-0.064, chin_y + 0.004, fz_chin - 0.024), V(-0.038, chin_y - 0.012, fz_chin + 0.024),
+             V(0.038, chin_y - 0.012, fz_chin + 0.024), V(0.064, chin_y + 0.004, fz_chin - 0.024)],
         ]
-        tip = V(0.0, pk.HEAD_Y['plug'] - 0.026, fz_chin + 0.010)
-        part.loft(beard_rings, 'hair', closed=False, cap_start=False, tip_end=tip, toward=Z, ao=-0.04)
+        tip = V(0.0, pk.HEAD_Y['plug'] - 0.038, fz_chin + 0.016)
+        part.loft(beard_rings, 'hair', closed=False, cap_start=False, tip_end=tip, toward=Z, ao=0.02)
         # Close underside of beard spade cleanly under the chin so side/low views stay solid
-        back_chin = V(0.0, pk.HEAD_Y['plug'] + 0.006, pk.HEAD_Z + 0.018)
+        back_chin = V(0.0, pk.HEAD_Y['plug'] + 0.004, pk.HEAD_Z + 0.020)
         b_ring = beard_rings[1]
         inside_beard = V(0.0, chin_y + 0.010, fz_chin - 0.005)
         pa, pb, pt, pc = part.vert(b_ring[3]), part.vert(b_ring[0]), part.vert(tip), part.vert(back_chin)
         part.face((pa, pc, pt), 'hair', away_from=inside_beard, ao=-0.16)
         part.face((pc, pb, pt), 'hair', away_from=inside_beard, ao=-0.16)
-        # Sculpted arched Synty chevron mustache directly below the nose (leaves skin lip gap below!)
-        my = jaw_y + 0.018 + 0.003 * smile
-        mz = pk.head_front_z(shape, my) - 0.002
-        mw = 0.056 + 0.004 * smile
+        # Chunky arched Synty chevron mustache directly below the nose (leaves crisp skin lip below!)
+        my = jaw_y + 0.019 + 0.003 * smile
+        mz = pk.head_front_z(shape, my) - 0.001
+        mw = 0.062 + 0.004 * smile
         part.slab([
-            V(-mw, my - 0.016, mz - 0.012),
-            V(-mw * 0.42, my + 0.008, mz + 0.003),
-            V(mw * 0.42, my + 0.008, mz + 0.003),
-            V(mw, my - 0.016, mz - 0.012),
-            V(mw * 0.36, my - 0.005, mz + 0.002),
-            V(-mw * 0.36, my - 0.005, mz + 0.002),
-        ], 0.014, 'hair', normal=Z, shrink=0.78, ao=0.04)
+            V(-mw, my - 0.018, mz - 0.016),
+            V(-mw * 0.42, my + 0.010, mz + 0.004),
+            V(mw * 0.42, my + 0.010, mz + 0.004),
+            V(mw, my - 0.018, mz - 0.016),
+            V(mw * 0.36, my - 0.005, mz + 0.003),
+            V(-mw * 0.36, my - 0.005, mz + 0.003),
+        ], 0.016, 'hair', normal=Z, shrink=0.76, ao=0.05)
     else:
         # Subtle minimal recessed mouth crease (clean Synty facial minimalism, never a grey smudge).
         half = (mouth_w + 0.006 * smile) / 2
@@ -215,24 +214,24 @@ def hair_short_part(part, shape=pk.HEAD_ENVELOPE):
 def hair_swept(part, shape=pk.HEAD_ENVELOPE):
     part.skin = pk.SKIN_HEAD
     part.covers = ['hair']
-    pk.head_shell(part, 'hair', 0.015, front=_brow(0.016), temple=_brow(-0.034), side=_brow(-0.086), back=_brow(-0.142),
+    pk.head_shell(part, 'hair', 0.015, front=_brow(0.012), temple=_brow(-0.042), side=_brow(-0.088), back=_brow(-0.144),
                   top_lift=0.016, shape=shape)
-    # Sleek tapered Synty swept-back mane hugging the crown (no boxy floating wedge!).
-    front = pk.head_front_z(shape, _brow(0.022), 0.015)
+    # Asymmetric angled Synty swept side-part bang dipping cleanly across one brow + sleek crown sweep.
+    front = pk.head_front_z(shape, _brow(0.016), 0.015)
     top = pk.HEAD_Y['crown']
     rings = [
-        [V(0.074, _brow(0.014), front - 0.012), V(-0.074, _brow(0.014), front - 0.012),
-         V(-0.066, _brow(0.048), front - 0.026), V(0.066, _brow(0.048), front - 0.026)],
-        [V(0.076, top - 0.004, front - 0.004), V(-0.076, top - 0.004, front - 0.004),
-         V(-0.062, top + 0.026, front - 0.026), V(0.062, top + 0.026, front - 0.026)],
-        [V(0.064, top + 0.004, pk.HEAD_Z - 0.036), V(-0.064, top + 0.004, pk.HEAD_Z - 0.036),
-         V(-0.050, top + 0.028, pk.HEAD_Z - 0.056), V(0.050, top + 0.028, pk.HEAD_Z - 0.056)],
+        [V(0.078, _brow(-0.006), front - 0.014), V(-0.070, _brow(0.018), front - 0.012),
+         V(-0.062, _brow(0.052), front - 0.028), V(0.072, _brow(0.044), front - 0.028)],
+        [V(0.072, top - 0.008, front - 0.004), V(-0.068, top + 0.002, front - 0.004),
+         V(-0.058, top + 0.026, front - 0.026), V(0.060, top + 0.022, front - 0.026)],
+        [V(0.060, top + 0.002, pk.HEAD_Z - 0.040), V(-0.058, top + 0.006, pk.HEAD_Z - 0.040),
+         V(-0.046, top + 0.024, pk.HEAD_Z - 0.060), V(0.046, top + 0.022, pk.HEAD_Z - 0.060)],
     ]
-    part.loft(rings, 'hair', cap_start=True, tip_end=V(0, top - 0.008, -0.118), ao=0.03)
-    # Crisp angular back hair locks tucked neatly at the nape.
-    for x, drop, lean in ((0.0, 0.106, 0.0), (0.048, 0.092, 0.22), (-0.048, 0.092, -0.22)):
+    part.loft(rings, 'hair', cap_start=True, tip_end=V(0, top - 0.012, -0.114), ao=0.04)
+    # Sleek tapered nape locks tucked cleanly to the skull.
+    for x, drop, lean in ((0.0, 0.106, 0.0), (0.046, 0.092, 0.20), (-0.046, 0.092, -0.20)):
         base = V(x, _brow(-drop), _back_z(_brow(-drop), 0.012, shape=shape) + 0.014)
-        part.prism(base, base + V(lean * 0.04, -0.048, -0.022), 0.028, 0.006, 4, 'hair', up=X, cap_start=False)
+        part.prism(base, base + V(lean * 0.04, -0.044, -0.018), 0.026, 0.006, 4, 'hair', up=X, cap_start=False)
 
 
 def hair_ponytail(part, shape=pk.HEAD_ENVELOPE):
@@ -306,13 +305,13 @@ def torso_core_tee(part, body):
         t_refs.append(pk.torso_ring(body, key, 0.0, y=extra.get('y')))
     with part.skinned(pk.SKIN_TORSO):
         armhole = pk.loft_sleeved_torso(part, t_rings, t_refs, 4, 'primary',
-                  band_regions=['primary'] * 6 + ['accent'],
-                  band_ao=[-0.08, 0.0, 0.0, 0.02, 0.02, 0.0, 0.06])
+                  band_regions=['primary', 'primary', 'primary', 'primary', 'primary', 'secondary', 'accent'],
+                  band_ao=[-0.10, -0.02, 0.0, 0.04, 0.05, 0.04, 0.08])
         center, normal, _ = pk.facet(pk.torso_ring(body, 1.44, 0.022), 2)
         with part.anchored(pk.facet(pk.torso_ring(body, 1.44), 2)[0]):
-            part.plate(center, normal, Y, 0.050, 0.036, 0.005, 'accent', corner=0.008, ao=0.04)
+            part.plate(center, normal, Y, 0.056, 0.038, 0.006, 'accent', corner=0.008, ao=0.06)
 
-    sleeve_spec = [(0, 0.011), (1, 0.012), (2.0, 0.012), (2.08, 0.014), (2.08, 0.002), (1.90, 0.002)]
+    sleeve_spec = [(0, 0.011), (1, 0.014), (2.0, 0.013), (2.08, 0.016), (2.08, 0.002), (1.90, 0.002)]
     s_skins = [
         pk.SKIN_TORSO if index <= 0.05
         else (pk.SKIN_SHOULDER_CAP_L if index <= 1.05 else pk.SKIN_ARM_L)
