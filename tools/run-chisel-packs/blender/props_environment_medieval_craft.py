@@ -27,7 +27,13 @@ a wall face at Z=0 that looks toward -Z.
 from math import cos, floor, pi, sin, tau
 
 from mathutils import Matrix, Vector
-from polykit import V, X, Y, Z
+from polykit import (
+    V, X, Y, Z,
+    catenary_strand,
+    faceted_foliage_cluster,
+    geometric_emblem,
+    stratified_rock_cluster,
+)
 from props_environment_medieval import _block, _family
 
 
@@ -274,20 +280,19 @@ def oak(p):
     for mid, r, tip in boughs:
         limb(p, (.04, 2.05, .02), mid, r, r * .62)
         limb(p, mid, tip, r * .58, r * .28)
-    # Fourteen overlapping faceted 3-band leaf lobes building a full, asymmetrical Synty-style oak crown.
+    # Fourteen overlapping faceted cut-gem leaf lobes with unified whole-canopy vertical AO (no pancake stripes).
     lobes = (
-        (0.0, 3.55, .05, 1.48), (-1.45, 3.15, .42, 1.12), (1.50, 3.30, -.30, 1.16),
-        (.28, 4.35, .52, 1.10), (-.42, 3.40, -1.05, .98), (.76, 4.00, -.82, .94),
-        (-.85, 4.22, .08, .96), (-1.82, 3.58, -.18, .78), (1.82, 3.72, .32, .80),
-        (.05, 4.72, -.12, .88), (-.92, 3.65, .92, .76), (.98, 3.48, .76, .78),
-        (.52, 3.22, -1.02, .72), (-.22, 4.48, -.68, .74),
+        (0.0, 3.55, .05, 1.48, .82), (-1.45, 3.15, .42, 1.12, .84), (1.50, 3.30, -.30, 1.16, .82),
+        (.28, 4.35, .52, 1.10, .86), (-.42, 3.40, -1.05, .98, .85), (.76, 4.00, -.82, .94, .86),
+        (-.85, 4.22, .08, .96, .85), (-1.82, 3.58, -.18, .78, .86), (1.82, 3.72, .32, .80, .86),
+        (.05, 4.72, -.12, .88, .88), (-.92, 3.65, .92, .76, .84), (.98, 3.48, .76, .78, .84),
+        (.52, 3.22, -1.02, .72, .85), (-.22, 4.48, -.68, .74, .88),
     )
-    for k, (x, y, z, r) in enumerate(lobes):
-        lobe(p, (x, y, z), r, 11 + k * 3.7, n=7, squash=.76, regions=LEAF, ao=.025 * (k % 3) - .02)
+    faceted_foliage_cluster(p, lobes, region='hair', crown_region='skin', under_region='primary', seed=11, n=7, jitter=.20)
 
 
 def birch(p):
-    """A slender pale birch with a leaning, forked trunk and four light lobes."""
+    """A slender pale birch with a leaning, forked trunk and airy cut-gem foliage crown."""
     p.tube([V(0, 0, 0), V(0, .5, 0), V(.12, 1.8, .03), V(.02, 3.4, .08), V(.16, 4.9, .02)], [.16, .155, .13, .10, .06], 5, 'skin',
            up=Z, cap_start=False, cap_end=True, band_ao=[-.04, -.02, 0, .04])
     for k, y in enumerate((.55, 1.30, 2.10, 2.95)):
@@ -296,9 +301,11 @@ def birch(p):
                 center=(.12 * t, 0, .05 * t))
     for (x, y, z) in ((-.85, 3.90, .25), (.90, 4.30, -.25), (.15, 4.95, .55)):
         limb(p, (.08, 2.70, .05), (x, y, z), .06, .03, 'skin')
-    for k, (x, y, z, r) in enumerate(((.05, 3.55, 0, 1.00), (-.85, 4.00, .25, .78), (.90, 4.35, -.25, .80),
-                                      (.15, 5.15, .50, .72), (-.30, 4.80, -.55, .62))):
-        lobe(p, (x, y, z), r, 41 + k * 2.3, n=6, squash=.95, regions=('primary', 'hair', 'accent'), ao=.02 * (k % 2))
+    lobes = (
+        (.05, 3.55, 0, 1.02, .95), (-.85, 4.00, .25, .82, .94), (.90, 4.35, -.25, .84, .94),
+        (.15, 5.15, .50, .76, .98), (-.30, 4.80, -.55, .68, .96),
+    )
+    faceted_foliage_cluster(p, lobes, region='hair', crown_region='accent', under_region='primary', seed=41, n=6, jitter=.22)
 
 
 def fruit_tree(p):
@@ -306,13 +313,12 @@ def fruit_tree(p):
     trunk(p, [(0, 0, 0), (.08, .55, .02), (-.04, 1.10, .06)], [.24, .18, .15], n=6, seed=3, root_reach=1.8)
     for (x, y, z) in ((-.80, 1.85, .25), (.80, 1.95, -.15), (0, 2.20, .70), (.10, 2.35, -.60)):
         limb(p, (0, 1.0, 0), (x, y, z), .10, .06)
-    lobes = ((0, 2.00, 0, 1.15), (-.95, 1.85, .30, .85), (.95, 1.90, -.25, .88), (.15, 2.70, .30, .80),
-             (-.30, 2.05, -.80, .75))
-    for k, (x, y, z, r) in enumerate(lobes):
-        lobe(p, (x, y, z), r, 61 + k * 1.9, n=6, squash=.80, regions=LEAF, ao=.03 * (k % 3))
+    lobes = ((0, 2.00, 0, 1.15, .85), (-.95, 1.85, .30, .86, .85), (.95, 1.90, -.25, .88, .85),
+             (.15, 2.70, .30, .82, .88), (-.30, 2.05, -.80, .78, .85))
+    faceted_foliage_cluster(p, lobes, region='hair', crown_region='skin', under_region='primary', seed=61, n=6, jitter=.20)
     # Fruit is pressed into the lobe faces: each sits 0.06 m inside the lobe radius.
     for k in range(12):
-        x, y, z, r = lobes[k % len(lobes)]
+        x, y, z, r, _ = lobes[k % len(lobes)]
         a = rnd(k * 5.3) * tau
         el = -.15 + .45 * rnd(k * 2.9)
         rr = r * .86
@@ -321,36 +327,31 @@ def fruit_tree(p):
 
 
 def poplar(p):
-    """A tall sculpted broadleaf poplar with overlapping organic polyhedral foliage clusters."""
+    """A tall sculpted broadleaf poplar with organic staggered cut-gem foliage clusters."""
     trunk(p, [(0, 0, 0), (.04, 1.35, .02), (-.02, 3.1, -.02)], [.22, .15, .09], n=5, seed=5, roots=4)
-    # Tightly overlapping asymmetric crown clusters tapering smoothly to a spire without horizontal pancake gaps.
     clusters = (
-        (0.06, 1.95, 0.08, 1.02, 0.92),
-        (-0.42, 2.35, -0.22, 0.88, 0.95),
-        (0.40, 2.55, 0.24, 0.86, 0.98),
-        (-0.14, 3.10, 0.32, 0.98, 1.08),
-        (0.28, 3.35, -0.26, 0.90, 1.05),
-        (-0.28, 3.85, -0.10, 0.94, 1.12),
-        (0.18, 4.35, 0.14, 0.86, 1.15),
-        (-0.10, 5.00, -0.06, 0.78, 1.18),
-        (0.06, 5.75, 0.04, 0.64, 1.24),
-        (-0.02, 6.45, 0.00, 0.46, 1.32),
+        (-0.34, 2.15, 0.22, 0.94, 1.36),
+        (0.38, 2.55, -0.18, 0.92, 1.38),
+        (0.05, 2.95, 0.36, 0.98, 1.42),
+        (-0.32, 3.45, -0.28, 0.94, 1.44),
+        (0.30, 3.90, 0.24, 0.88, 1.46),
+        (-0.18, 4.45, 0.14, 0.84, 1.48),
+        (0.20, 4.95, -0.16, 0.76, 1.50),
+        (-0.08, 5.55, 0.08, 0.66, 1.52),
+        (0.04, 6.20, -0.04, 0.50, 1.56),
     )
-    for k, (dx, y, dz, r, sq) in enumerate(clusters):
-        lobe(p, (dx, y, dz), r, 81 + k * 2.7, n=7, squash=sq, regions=LEAF, ao=.03 * ((k % 3) - 1),
-             stretch=(1.04 if k % 2 else 0.94, 0.94 if k % 2 else 1.04))
+    faceted_foliage_cluster(p, clusters, region='hair', crown_region='hair', under_region='primary', seed=83, n=7, jitter=.26)
 
 
 def bloom_bush(p):
-    """A flowering shrub: five leaf lobes with clusters of five-petal flowers on its faces."""
-    lobes = ((0, .44, 0, .58), (-.58, .30, .25, .44), (.55, .32, -.18, .46), (.12, .72, .25, .40),
-             (-.25, .60, -.32, .40))
-    for k, (x, y, z, r) in enumerate(lobes):
-        lobe(p, (x, y, z), r, 101 + k * 3.1, n=6, squash=.85, regions=LEAF, ao=.02 * (k % 2))
+    """A flowering shrub: sculpted leaf clusters with five-petal blossoms nestled on top."""
+    lobes = ((0, .46, 0, .60, .86), (-.58, .32, .25, .46, .88), (.55, .34, -.18, .48, .88),
+             (.12, .74, .25, .42, .88), (-.25, .62, -.32, .42, .88))
+    faceted_foliage_cluster(p, lobes, region='hair', crown_region='hair', under_region='primary', seed=101, n=6, jitter=.22)
     for k, (x, z) in enumerate(((-.15, .05), (.20, -.05), (0, .18))):
         stick(p, (x, .035, z), (x * 2.2, .40, z * 2.0), .04, .025, 4, 'secondary', cap_start=True)
     for k in range(16):
-        x, y, z, r = lobes[k % len(lobes)]
+        x, y, z, r, _ = lobes[k % len(lobes)]
         a = rnd(k * 3.7 + 1) * tau
         el = .25 + .55 * rnd(k * 1.3 + 2)
         fx, fz = x + r * .82 * cos(a) * cos(el), z + r * .82 * sin(a) * cos(el)
@@ -385,10 +386,11 @@ def tall_grass(p):
 
 
 def willow(p, kind):
-    """A pollard, sapling, snag or coppice stool. Lobes sit on short arms over a bent trunk."""
+    """A pollard, sapling, snag or coppice stool. Sculpted foliage crowns sit on bent branches."""
     height, arms = {'pollard': (1.48, 4), 'sapling': (.86, 3), 'snag': (1.74, 3), 'stool': (.32, 5)}[kind]
     trunk(p, [(0, 0, 0), (.04 * height, height * .5, .02 * height), (0, height, 0)], [.30, .19, .24], n=6, seed=9, roots=4,
           root_reach=1.7)
+    crown = []
     for i in range(arms):
         a = 2 * pi * i / arms + .28
         tip = (.68 * cos(a), height + .48 + .18 * (i % 2), .68 * sin(a))
@@ -396,21 +398,23 @@ def willow(p, kind):
         if kind == 'snag':
             limb(p, tip, (.81 * cos(a), tip[1] + .36, .83 * sin(a)), .06, .02, 'primary')
         else:
-            r = .44 if kind in ('sapling', 'stool') else .80
-            lobe(p, (tip[0], tip[1] + r * .25, tip[2]), r, 121 + i * 2.7 + height, n=6, squash=.80, regions=LEAF,
-                 ao=.04 * (i % 3))
+            r = .48 if kind in ('sapling', 'stool') else .84
+            crown.append((tip[0], tip[1] + r * .28, tip[2], r, .88))
+    if crown:
+        crown.append((0.0, height + (0.95 if kind == 'pollard' else 0.72), 0.0, .62 if kind == 'pollard' else .44, .90))
+        faceted_foliage_cluster(p, crown, region='hair', crown_region='skin', under_region='primary', seed=121 + int(height * 10), n=6, jitter=.22)
 
 
 def hedge(p):
-    """A bound yard hedge: posts and rails half buried in five irregular lobes."""
+    """A bound yard hedge: posts and rails half buried in unified faceted foliage lobes."""
     for z in (-.34, .34):
         for x in (-.90, .90):
             _block(p, x, z, 0, .69, .10, .09, 'primary')
         for h in (.19, .43):
             _block(p, 0, z, h, h + .07, 2, .055, 'secondary')
-    for k, x in enumerate((-.72, -.30, .10, .50, .82)):
-        lobe(p, (x, .55 + jit(k, .06), jit(k + 3, .05)), .40, 141 + k * 2.3, n=6, squash=1.05, regions=LEAF,
-             stretch=(1.0, .72), ao=.02 * (k % 3))
+    lobes = [(-.72, .56, -.03, .42, 1.02), (-.30, .60, .04, .44, 1.02), (.10, .55, -.02, .42, 1.02),
+             (.50, .59, .03, .44, 1.02), (.82, .54, -.02, .40, 1.02)]
+    faceted_foliage_cluster(p, lobes, region='hair', crown_region='hair', under_region='primary', seed=141, n=6, jitter=.20)
 
 
 # ---- ground ----------------------------------------------------------------------------
@@ -442,7 +446,7 @@ def terrain_tile(p, heights, base=.14, bump=.035, seed=0, side='secondary', bott
         for j in range(n):
             a, b, c, d = grid[i, j], grid[i + 1, j], grid[i + 1, j + 1], grid[i, j + 1]
             k = i * n + j
-            shade = (.05, -.04, .02, -.06, .07, -.02, .03, -.07, .0)[(k + seed) % 9]
+            shade = (.018, -.016, .010, -.020, .022, -.010, .012, -.022, .0)[(k + seed) % 9]
             region = regs[k % len(regs)]
             if (i + j) % 2:
                 p.face([p.vert(a), p.vert(b), p.vert(c)], region, ao=shade, toward=Y)
@@ -896,24 +900,79 @@ def rock(p, x, z, r, seed, squash=.62, moss=True, n=6):
 
 
 def rock_cluster(p):
-    """Three boulders with a fern tuft and pebbles between them."""
-    for k, (x, z, r) in enumerate(((0, 0, .62), (.72, .30, .40), (-.55, .38, .32), (.30, -.55, .24))):
-        rock(p, x, z, r, 201 + k * 3.3, squash=.70 - .06 * k)
+    """Stratified mossy boulders with fern tufts between them (powered by polycraft)."""
+    boulders = (
+        (0.0, 0.0, 0.0, .66, .74, True),
+        (.72, 0.0, .30, .44, .66, True),
+        (-.56, 0.0, .38, .36, .62, True),
+        (.32, 0.0, -.54, .28, .58, False),
+    )
+    stratified_rock_cluster(p, boulders, region='skin', shade_region='primary', moss_region='hair', seed=201, n=6)
     for k, (x, z) in enumerate(((.35, .62), (-.85, -.15), (.95, -.25))):
         blade_tuft(p, x, z, .45, 0, seed=k + 21, blades=5, regions=('hair', 'primary'), width=.04)
 
 
 def crag(p):
-    """A tall stepped crag with ledges and scrub, 4 m wide. Its open face looks toward -Z."""
-    for k, (x, y, z, r, sq) in enumerate(((-1.10, 0, .20, 1.30, .95), (.90, 0, .40, 1.40, 1.1), (0, 1.30, .70, 1.15, .9),
-                                          (-.95, 1.80, .90, .85, .9), (1.10, 2.10, .95, .80, .8),
-                                          (.05, 2.70, 1.10, .70, .7), (1.50, .30, -.60, .55, .7),
-                                          (-1.55, .20, -.70, .50, .7))):
-        lobe(p, (x, y + r * sq * .45, z), r, 301 + k * 2.9, n=6, squash=sq, jitter=.28,
-             base=0.0 if y == 0 else None,
-             regions=('primary', 'skin', 'skin'), rows=((-.55, .85), (-.05, 1.0), (.40, .82), (.66, .45)))
+    """A tall stepped crag with stratified rocky ledges and scrub, 4 m wide. Open face looks toward -Z."""
+    boulders = (
+        (-1.10, 0.0, .20, 1.30, .95, False), (.90, 0.0, .40, 1.40, 1.10, False),
+        (0.0, 1.30, .70, 1.15, .90, False), (-.95, 1.80, .90, .85, .90, True),
+        (1.10, 2.10, .95, .80, .80, True), (.05, 2.70, 1.10, .70, .70, True),
+        (1.50, .30, -.60, .55, .70, True), (-1.55, .20, -.70, .50, .70, True),
+    )
+    stratified_rock_cluster(p, boulders, region='skin', shade_region='primary', moss_region='hair', seed=301, n=6)
     for k, (x, y, z) in enumerate(((-.90, 2.15, .82), (.95, 2.35, .85), (0.05, 2.95, 1.05), (1.35, .55, -.40))):
         clump(p, x, y, z, .36, .38, 'hair', n=5, seed=331 + k)
+
+
+def castle_banner(p):
+    """Tall wall-mounted heraldic swallowtail banner with wrought-iron bracket and carved emblem.
+
+    Mounts flush on a wall at Z=0 facing -Z (`Y=0` is the tail tip, bracket hangs at `Y=3.05`).
+    """
+    # Iron bracket bar, wall plates & spear-tip finials.
+    _block(p, 0, -.12, 2.92, 3.00, 1.18, .06, 'metal', ao=.04)
+    for sx in (-1, 1):
+        _block(p, sx * .56, -.06, 2.90, 3.02, .08, .18, 'metal')
+        p.lathe([(.05, 2.96)], 5, 'accent', center=(sx * .64, 0, -.12),
+                tip_start=V(sx * .59, 2.96, -.12), tip_end=V(sx * .74, 2.96, -.12))
+    # Subtle pleated vertical banner cloth with cream border and swallowtail notch.
+    zs = (-.13, -.15, -.12, -.15, -.13)
+    ys = (2.94, 2.25, 1.50, .75, .28)
+    for k in range(len(ys) - 1):
+        y0, y1, z0, z1 = ys[k], ys[k + 1], zs[k], zs[k + 1]
+        _block(p, 0, (z0 + z1) * .5, y1, y0, .92, .035, 'eye', ao=.04 if k % 2 == 0 else -.04)
+        for sx in (-1, 1):
+            _block(p, sx * .43, (z0 + z1) * .5 - .015, y1, y0, .09, .025, 'skin', ao=.06)
+    # Swallowtail twin points at bottom (`y = 0.28 -> 0.0`).
+    for sx in (-1, 1):
+        p.face([p.vert(V(sx * .46, .28, -.14)), p.vert(V(0.0, .28, -.14)), p.vert(V(sx * .26, 0.0, -.16))], 'eye', ao=-.02, toward=-Z)
+        p.face([p.vert(V(0.0, .28, -.12)), p.vert(V(sx * .46, .28, -.12)), p.vert(V(sx * .26, 0.0, -.14))], 'eye', ao=-.06, toward=Z)
+    # Raised geometric heraldic diamond-chevron emblem facing -Z.
+    with p.placed(Matrix.Translation((0.0, 1.90, -.16)) @ Matrix.Rotation(pi, 4, 'Y')):
+        geometric_emblem(p, 0.0, 0.0, 0.0, .48, region='skin', inner='accent')
+
+
+def bunting_arch(p):
+    """Pair of heraldic timber poles spanning 5.4 m with sagging festive pennant bunting overhead."""
+    span = 2.70
+    for sx in (-1, 1):
+        x = sx * span
+        _block(p, x, 0, 0, .42, .44, .44, 'primary', bevel=.03, ao=-.06)
+        _block(p, x, 0, .42, 3.85, .16, .16, 'secondary', cap_start=False)
+        _block(p, x, 0, 3.85, 3.96, .24, .24, 'metal', ao=.06)
+        p.lathe([(.07, 3.96)], 6, 'accent', center=(x, 0, 0), cap_start=True, tip_end=V(x, 4.30, 0))
+        # Short timber cross-arm & hanging mini-pennant on outer side of each pole.
+        p.prism((x, 3.40, 0), (x + sx * .52, 3.40, 0), .035, .028, 4, 'secondary', up=Y)
+        p.face([p.vert(V(x + sx * .10, 3.38, -.01)), p.vert(V(x + sx * .48, 3.38, -.01)), p.vert(V(x + sx * .29, 2.55, -.04))], 'accent', ao=.04, toward=-Z)
+        p.face([p.vert(V(x + sx * .48, 3.38, .01)), p.vert(V(x + sx * .10, 3.38, .01)), p.vert(V(x + sx * .29, 2.55, -.02))], 'accent', ao=-.04, toward=Z)
+    catenary_strand(
+        p, (-span, 3.72, 0.0), (span, 3.72, 0.0), sag=.56, radius=.020, segments=10, region='primary',
+        pennants={'count': 11, 'width': .32, 'drop': .42, 'regions': ('accent', 'skin', 'eye')},
+    )
+    catenary_strand(
+        p, (-span, 3.42, .12), (span, 3.42, -.12), sag=.40, radius=.014, segments=8, region='secondary',
+    )
 
 
 def wattle_fence(p):
@@ -1114,4 +1173,6 @@ ENVIRONMENT_PROPS = (
     *_family(quay_edge, [('craft_quay_edge', 'Dressed Quay Coping with Piles')]),
     *_family(market_goods, [('craft_market_goods', 'Market Basket Spread')]),
     *_family(distant_town, [('craft_distant_town', 'Distant Gabled Town')]),
+    *_family(castle_banner, [('craft_castle_banner', 'Heraldic Castle Wall Banner')]),
+    *_family(bunting_arch, [('craft_bunting_arch', 'Festival Pennant Bunting Arch')]),
 )

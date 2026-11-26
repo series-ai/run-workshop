@@ -1125,6 +1125,32 @@ def prop_medieval_env_mill(part):
         for side in (-1, 1):
             _slab(p, [(-1.74, 2.80 + .14, side * 1.28 - 2.0), (1.74, 2.80 + .14, side * 1.28 - 2.0),
                       (1.74, 2.80 + rise + .14, -2.0), (-1.74, 2.80 + rise + .14, -2.0)], .14, 'eye')
+            # Staggered beveled slate roof shingles (polycraft) catching crisp daylight bevel highlights.
+            n_roof = V(0.0, 1.28, side * rise).normalized()
+            pk.shingled_roof_slope(
+                p,
+                V(0.0, 2.80 + rise + .15, -2.0),
+                V(3.40, 0.0, 0.0),
+                V(0.0, -rise, side * 1.26),
+                n_roof,
+                cols=7,
+                rows=4,
+                region='eye',
+                alt_region='metal',
+                depth=.034,
+                seed=11 + side,
+            )
+            # Exposed timber eaves brackets beneath the roof overhang.
+            for bx in (-1.38, -.46, .46, 1.38):
+                _beam(p, (bx, 2.48, side * 1.02 - 2.0), (bx, 2.82, side * 1.24 - 2.0), .035)
+        # Cute pitched front dormer window on the approach roof slope (-Z).
+        _block(p, -.05, -2.76, 3.12, 3.74, .76, .58, 'skin', ao=.04)
+        _block(p, -.05, -3.06, 3.22, 3.66, .46, .05, 'eye', ao=.12)
+        _block(p, -.05, -3.08, 3.22, 3.66, .04, .04, 'secondary')
+        _block(p, -.05, -3.08, 3.42, 3.46, .46, .04, 'secondary')
+        for sx in (-1, 1):
+            _slab(p, [(-.05 + sx * .50, 3.68, -3.14), (-.05 + sx * .50, 3.68, -2.42),
+                      (-.05, 4.10, -2.42), (-.05, 4.10, -3.14)], .07, 'eye')
         for x in (-1.52, 1.52):
             with _turned(p, pi / 2, x, 0, -2.0):
                 _section(p, [(-1.04, 2.80), (1.04, 2.80), (0, 2.80 + rise)], -.06, .06, 'skin')

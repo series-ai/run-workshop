@@ -147,12 +147,16 @@ Every prop written via `polykit.write_prop_glb()` automatically receives **16-ra
 - `pk.faceted_arch_shell(p, cx, cz, stations, mirror_x=1, ...)` — multi-ring chamfered lofted shells for arched armor, domes, hoods, and curved masonry.
 - `pk.fretwork_band(p, center, normal, up, width, height, depth, cells, ...)` — 3D recessed/raised geometric friezes and armor borders.
 - `pk.scale_mail_patch(p, origin, right, down, normal, cols, rows, sw, sh, ...)` — staggered overlapping beveled scales, shingles, or armor lames.
+- `pk.shingled_roof_slope(p, origin, across, down, normal, cols, rows, ...)` — staggered beveled slate/clay roof shingle courses with natural jitter.
+- `pk.faceted_foliage_cluster(p, lobes, region='hair', crown_region=..., under_region=...)` — unified cut-gem polyhedral foliage crowns with whole-tree vertical AO (no pancake striping).
+- `pk.stratified_rock_cluster(p, boulders, ...)` — angular layered boulders and mossy rocky crags.
+- `pk.catenary_strand(p, start, end, sag, radius, segments, region, pennants=...)` — mathematical sag curves for ropes, cables, chains, and festive pennant garlands.
 - `pk.jagged_flame_spire(p, base_y, blades, region='eye')` — multi-blade spiraling angular low-poly fire spires.
-- `pk.geometric_emblem(p, x, y, z, size, ...)` — chiseled concentric geometric heraldry for banners and shields.
+- `pk.geometric_emblem(p, x, y, z, size, ...)` — chiseled concentric geometric heraldry for banners, chimney hoods, and shields.
 
 ### Hero Scene Execution Checklist (New Packs & Layouts)
 
-1. **Composition**: Frame the hero route end with looming 3/4 foreground silhouettes, leading parapets/curbs, dense storytelling clutter, at least one deliberate asymmetric hero break (broken statue/rubble/sign), and overhead framing (vaults, trusses, chandeliers, awnings).
-2. **Color & Light Separation**: Keep architecture desaturated (`#55–#75` slate/stone/plaster tones); pair neutral foreground lighting against luminous colored depth fog (`stageLighting.ts`), 3–6 local practical `ROUTE_LIGHTS` (`routeCast.ts`), and `ROUTE_PARTICLES` + `ROUTE_VOLUMETRICS` (`StageParticles.tsx` — always `Points`, never transparent `Mesh` planes before `GTAOPass`).
-3. **Halo Discipline**: Keep `lights/<pack>.json` glow radii tight (`<= 1.6 m` fires, `<= 0.95 m` chandeliers) so sculpted silhouettes stay razor-sharp.
-4. **Iterate Visually**: Run fast `npm run catalog -- --pack <pack>` -> `build:local` -> `verify:routes -- --only '<layout>/main'` passes (~12 s) until renders hold up side-by-side against reference art, then run full `npm run build && npm run validate && npm run meter:layouts`.
+1. **Composition**: Frame the hero route end with looming 3/4 foreground silhouettes, leading parapets/curbs, dense storytelling clutter, at least one deliberate asymmetric hero break (broken statue/rubble/sign), and overhead framing (vaults, trusses, chandeliers, pennant bunting, or signage).
+2. **Contract-Driven Color, Light & Atmosphere**: Keep architecture desaturated (`#55–#75` slate/stone/plaster tones); pair neutral foreground lighting against luminous depth fog (`stageLighting.ts`) and author per-route practical `lights`, `particles`, GTAO-safe `Points` `volumetrics`, and Canvas2D `decals` in `contracts/data/stage-atmosphere.json` (never transparent `Mesh` planes before `GTAOPass`).
+3. **Halo Discipline**: Keep `lights/<pack>.json` glow radii tight (`<= 1.6 m` fires, `<= 0.95 m` chandeliers; enforced ceilings in `lightMap.test.ts`) so sculpted silhouettes stay razor-sharp.
+4. **Iterate Visually (Desktop + 390 px Mobile)**: Run fast `npm run catalog -- --pack <pack>` -> `build:local` -> `verify:routes -- --only '<layout>/main'` passes (~12 s), generate a side-by-side Desktop + Mobile + Reference proof via `npm run compare:route`, and verify both viewports before running full `npm run build && npm run validate && npm run meter:layouts`.

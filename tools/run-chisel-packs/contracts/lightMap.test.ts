@@ -19,11 +19,15 @@ describe('light maps', () => {
       for (const [id, entry] of Object.entries(LIGHT_MAPS[pack].props)) {
         const prop = props.get(id)
         expect(prop, `${pack}/${id} is not in the ${pack} catalog`).toBeDefined()
-        for (const { offset } of entry.halos) {
-          offset.forEach((value, axis) => {
-            expect(value, `${pack}/${id} halo offset ${JSON.stringify(offset)}`).toBeGreaterThanOrEqual(prop!.bounds.min[axis]! - OFFSET_MARGIN_M)
-            expect(value, `${pack}/${id} halo offset ${JSON.stringify(offset)}`).toBeLessThanOrEqual(prop!.bounds.max[axis]! + OFFSET_MARGIN_M)
+        for (const halo of entry.halos) {
+          halo.offset.forEach((value, axis) => {
+            expect(value, `${pack}/${id} halo offset ${JSON.stringify(halo.offset)}`).toBeGreaterThanOrEqual(prop!.bounds.min[axis]! - OFFSET_MARGIN_M)
+            expect(value, `${pack}/${id} halo offset ${JSON.stringify(halo.offset)}`).toBeLessThanOrEqual(prop!.bounds.max[axis]! + OFFSET_MARGIN_M)
           })
+          // Halo-discipline guardrail: keep glow halos tight so sculpted geometry never washes out.
+          const maxRadius = halo.kind === 'glow' ? 3.5 : 4.5
+          expect(halo.radius, `${pack}/${id} ${halo.kind} halo radius`).toBeLessThanOrEqual(maxRadius)
+          expect(halo.intensity, `${pack}/${id} ${halo.kind} halo intensity`).toBeLessThanOrEqual(1.2)
         }
       }
     })

@@ -2,41 +2,11 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, NormalBlending, ShaderMaterial } from 'three'
 import type { ContextPackKey } from '@chisel/contracts/packs'
-
-interface ParticleSpec {
-  center: readonly [number, number, number]
-  spread: readonly [number, number, number]
-  count: number
-  color: string
-  size: number
-  opacity: number
-  riseSpeed: number
-  additive: boolean
-}
-
-const ROUTE_PARTICLES: Readonly<Partial<Record<`${ContextPackKey}/${string}`, ParticleSpec>>> = {
-  'monsters/skullgate-ossuary': {
-    center: [0, 3.8, 15.5], spread: [12, 3.5, 11], count: 85, color: '#ff9e3d', size: 9, opacity: 0.88, riseSpeed: 0.55, additive: true,
-  },
-  'monsters/ash-king-colonnade': {
-    center: [0, 3.3, -7.2], spread: [10.5, 4.8, 12], count: 95, color: '#6eff9e', size: 8, opacity: 0.72, riseSpeed: 0.30, additive: true,
-  },
-  'cyberpunk/mercy_line': {
-    center: [-6.5, 1.9, 8.2], spread: [6, 2.4, 5], count: 70, color: '#7ff6ff', size: 8, opacity: 0.36, riseSpeed: 0.38, additive: true,
-  },
-  'cyberpunk/floodline_interchange': {
-    center: [0, 3.2, 12.0], spread: [9, 3.5, 12], count: 75, color: '#ff7ee6', size: 9, opacity: 0.40, riseSpeed: 0.42, additive: true,
-  },
-  'ww2/alderwick-exchange': {
-    center: [-29.4, 2.4, -3.2], spread: [1.5, 2.2, 1.5], count: 32, color: '#8f8b84', size: 42, opacity: 0.20, riseSpeed: 0.65, additive: false,
-  },
-  'ww2/kestrel-head-front': {
-    center: [-16.0, 2.2, -21.0], spread: [14, 2.8, 5], count: 55, color: '#d8cbb8', size: 7, opacity: 0.30, riseSpeed: 0.22, additive: false,
-  },
-  'medieval/harrowgate': {
-    center: [-0.8, 4.2, 9.8], spread: [6.5, 2.2, 5.5], count: 55, color: '#ffe4a2', size: 6, opacity: 0.50, riseSpeed: 0.16, additive: true,
-  },
-}
+import {
+  stageRouteParticlesFor,
+  stageRouteVolumetricsFor,
+  type RouteVolumetricSpec,
+} from '@chisel/contracts/stageAtmosphere'
 
 const VERTEX = /* glsl */ `
   attribute float aPhase;
@@ -72,22 +42,6 @@ const FRAGMENT = /* glsl */ `
   }
 `
 
-interface VolumetricMistSpec {
-  center: readonly [number, number, number]
-  spread: readonly [number, number, number]
-  count: number
-  color: string
-  baseSize: number
-  opacity: number
-}
-
-/** Data-driven GTAO-safe Points-based volumetric haze columns (never use transparent Mesh planes before GTAOPass). */
-const ROUTE_VOLUMETRICS: Readonly<Partial<Record<`${ContextPackKey}/${string}`, VolumetricMistSpec>>> = {
-  'monsters/ash-king-colonnade': {
-    center: [0, 2.2, -9.85], spread: [4.2, 5.4, 2.6], count: 24, color: '#58ff96', baseSize: 82, opacity: 0.068,
-  },
-}
-
 const MIST_VERT = /* glsl */ `
   attribute float aScale;
   uniform float uTime;
@@ -119,7 +73,7 @@ const MIST_FRAG = /* glsl */ `
 `
 
 /** GTAO-safe Points-based volumetric mist/light-haze column for any desktop hero route. */
-function StageVolumetricMist({ spec }: { spec: VolumetricMistSpec }) {
+function StageVolumetricMist({ spec }: { spec: RouteVolumetricSpec }) {
   const matRef = useRef<ShaderMaterial | null>(null)
   const res = useMemo(() => {
     const pts: number[] = []
@@ -171,7 +125,7 @@ function StageVolumetricMist({ spec }: { spec: VolumetricMistSpec }) {
 
 /** One lightweight instanced Points draw call for atmospheric embers, steam, smoke wisps & dust motes. */
 export function StageParticles({ context, layoutId }: { context: ContextPackKey; layoutId?: string }) {
-  const spec = layoutId ? ROUTE_PARTICLES[`${context}/${layoutId}`] : undefined
+  const spec = stageRouteParticlesFor(context, layoutId)
   const matRef = useRef<ShaderMaterial | null>(null)
 
   const resources = useMemo(() => {
@@ -225,7 +179,7 @@ export function StageParticles({ context, layoutId }: { context: ContextPackKey;
     if (matRef.current) matRef.current.uniforms.uTime!.value += Math.min(delta, 0.05)
   })
 
-  const volSpec = layoutId ? ROUTE_VOLUMETRICS[`${context}/${layoutId}`] : undefined
+  const volSpec = stageRouteVolumetricsFor(context, layoutId)
   if (!resources && !volSpec) return null
   return (
     <>

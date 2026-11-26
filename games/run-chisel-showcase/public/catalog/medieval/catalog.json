@@ -3654,19 +3654,19 @@
       "triangles": 336,
       "bounds": {
         "min": [
-          -1.18363,
+          -1.14783,
           0,
-          -0.385
+          -0.47176
         ],
         "max": [
-          1.18363,
-          0.96199,
-          0.385
+          1.14783,
+          1.029,
+          0.47176
         ],
         "size": [
-          2.36726,
-          0.96199,
-          0.77
+          2.29566,
+          1.029,
+          0.94352
         ]
       }
     },
@@ -3677,22 +3677,22 @@
       "relativePath": "props/prop_medieval_env_pollard.glb",
       "nodeName": "prop_medieval_env_pollard",
       "label": "Pollard Willow",
-      "triangles": 304,
+      "triangles": 352,
       "bounds": {
         "min": [
-          -1.4102,
+          -1.52929,
           0,
-          -1.39711
+          -1.49781
         ],
         "max": [
-          1.4102,
-          2.9564,
-          1.39711
+          1.52929,
+          3.09738,
+          1.49781
         ],
         "size": [
-          2.8204,
-          2.9564,
-          2.79422
+          3.05858,
+          3.09738,
+          2.99562
         ]
       }
     },
@@ -3703,22 +3703,22 @@
       "relativePath": "props/prop_medieval_env_sapling.glb",
       "nodeName": "prop_medieval_env_sapling",
       "label": "Young Bank Willow",
-      "triangles": 246,
+      "triangles": 294,
       "bounds": {
         "min": [
-          -1.01717,
+          -1.03124,
           0,
-          -1.02924
+          -0.99169
         ],
         "max": [
-          1.01717,
-          1.95533,
-          1.02924
+          1.03124,
+          2.00209,
+          0.99169
         ],
         "size": [
-          2.03434,
-          1.95533,
-          2.05848
+          2.06248,
+          2.00209,
+          1.98338
         ]
       }
     },
@@ -3755,22 +3755,22 @@
       "relativePath": "props/prop_medieval_env_stool.glb",
       "nodeName": "prop_medieval_env_stool",
       "label": "Willow Coppice Stool",
-      "triangles": 362,
+      "triangles": 410,
       "bounds": {
         "min": [
-          -1.03109,
+          -1.15298,
           0,
-          -1.03949
+          -1.1136
         ],
         "max": [
-          1.03109,
-          1.43173,
-          1.03949
+          1.15298,
+          1.5176,
+          1.1136
         ],
         "size": [
-          2.06219,
-          1.43173,
-          2.07897
+          2.30596,
+          1.5176,
+          2.2272
         ]
       }
     },
@@ -5809,7 +5809,7 @@
       "relativePath": "props/prop_medieval_env_int_hearth.glb",
       "nodeName": "prop_medieval_env_int_hearth",
       "label": "Carved Stone Hearth with Fire",
-      "triangles": 384,
+      "triangles": 626,
       "bounds": {
         "min": [
           -1.02,
@@ -9272,17 +9272,17 @@
         "min": [
           -2.71205,
           0,
-          -1.85983
+          -1.85044
         ],
         "max": [
           2.71205,
-          5.29921,
-          1.85983
+          5.37518,
+          1.85044
         ],
         "size": [
           5.42409,
-          5.29921,
-          3.71965
+          5.37518,
+          3.70087
         ]
       }
     },
@@ -9296,19 +9296,19 @@
       "triangles": 353,
       "bounds": {
         "min": [
-          -1.76231,
+          -1.72795,
           0,
-          -1.19143
+          -1.18085
         ],
         "max": [
-          1.76231,
-          5.7956,
-          1.19143
+          1.72795,
+          5.85783,
+          1.18085
         ],
         "size": [
-          3.52461,
-          5.7956,
-          2.38287
+          3.45589,
+          5.85783,
+          2.3617
         ]
       }
     },
@@ -9322,19 +9322,19 @@
       "triangles": 448,
       "bounds": {
         "min": [
-          -1.74105,
+          -1.65471,
           0,
-          -1.30679
+          -1.41703
         ],
         "max": [
-          1.74105,
-          3.32145,
-          1.30679
+          1.65471,
+          3.31752,
+          1.41703
         ],
         "size": [
-          3.4821,
-          3.32145,
-          2.61358
+          3.30942,
+          3.31752,
+          2.83405
         ]
       }
     },
@@ -9345,22 +9345,22 @@
       "relativePath": "props/prop_medieval_env_village_poplar.glb",
       "nodeName": "prop_medieval_env_village_poplar",
       "label": "Lombardy Poplar",
-      "triangles": 625,
+      "triangles": 569,
       "bounds": {
         "min": [
-          -1.38193,
+          -1.36473,
           0,
-          -1.25667
+          -1.28975
         ],
         "max": [
-          1.38193,
-          7.04797,
-          1.25667
+          1.36473,
+          6.93525,
+          1.28975
         ],
         "size": [
-          2.76386,
-          7.04797,
-          2.51333
+          2.72946,
+          6.93525,
+          2.5795
         ]
       }
     },
@@ -9374,19 +9374,19 @@
       "triangles": 430,
       "bounds": {
         "min": [
-          -0.99922,
+          -1.0379,
           0,
-          -0.74291
+          -0.75062
         ],
         "max": [
-          0.99922,
-          1.03046,
-          0.74291
+          1.0379,
+          1.05791,
+          0.75062
         ],
         "size": [
-          1.99845,
-          1.03046,
-          1.48582
+          2.0758,
+          1.05791,
+          1.50124
         ]
       }
     },
@@ -10440,19 +10440,19 @@
       "triangles": 274,
       "bounds": {
         "min": [
-          -1.09662,
+          -1.1301,
           0,
-          -0.72317
+          -0.80297
         ],
         "max": [
-          1.09662,
-          0.56872,
-          0.72317
+          1.1301,
+          0.65446,
+          0.80297
         ],
         "size": [
-          2.19324,
-          0.56872,
-          1.44633
+          2.26021,
+          0.65446,
+          1.60594
         ]
       }
     },
@@ -10466,19 +10466,19 @@
       "triangles": 500,
       "bounds": {
         "min": [
-          -2.35246,
+          -2.32527,
           0,
-          -1.66439
+          -1.69942
         ],
         "max": [
-          2.35246,
-          3.34688,
-          1.66439
+          2.32527,
+          3.3566,
+          1.69942
         ],
         "size": [
-          4.70492,
-          3.34688,
-          3.32878
+          4.65055,
+          3.3566,
+          3.39883
         ]
       }
     },
@@ -10583,6 +10583,58 @@
           12.09,
           10.3,
           8.02
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_craft_castle_banner",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_craft_castle_banner.glb",
+      "nodeName": "prop_medieval_env_craft_castle_banner",
+      "label": "Heraldic Castle Wall Banner",
+      "triangles": 212,
+      "bounds": {
+        "min": [
+          -0.74,
+          0,
+          -0.1
+        ],
+        "max": [
+          0.74,
+          3.02,
+          0.1
+        ],
+        "size": [
+          1.48,
+          3.02,
+          0.2
+        ]
+      }
+    },
+    {
+      "id": "prop_medieval_env_craft_bunting_arch",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_craft_bunting_arch.glb",
+      "nodeName": "prop_medieval_env_craft_bunting_arch",
+      "label": "Festival Pennant Bunting Arch",
+      "triangles": 322,
+      "bounds": {
+        "min": [
+          -3.22,
+          0,
+          -0.22
+        ],
+        "max": [
+          3.22,
+          4.3,
+          0.22
+        ],
+        "size": [
+          6.44,
+          4.3,
+          0.44
         ]
       }
     },
@@ -12084,22 +12136,22 @@
       "relativePath": "props/prop_medieval_env_mill.glb",
       "nodeName": "prop_medieval_env_mill",
       "label": "Undershot Water Mill",
-      "triangles": 1068,
+      "triangles": 1796,
       "bounds": {
         "min": [
           -1.78,
           0,
-          -1.77
+          -1.77509
         ],
         "max": [
           1.78,
           4.5,
-          1.77
+          1.77509
         ],
         "size": [
           3.56,
           4.5,
-          3.54
+          3.55017
         ]
       },
       "clips": [
@@ -35474,13 +35526,13 @@
             ]
           },
           {
-            "id": "prop_medieval_env_tent",
+            "id": "prop_medieval_env_craft_pavilion",
             "position": [
-              9,
+              8.6,
               0.14,
-              -20.3
+              -20.6
             ],
-            "rotationY": 1.570796
+            "rotationY": 2.75
           },
           {
             "id": "prop_medieval_env_pollard",
@@ -37877,6 +37929,168 @@
             ],
             "rotationY": 0,
             "backdrop": true
+          },
+          {
+            "id": "prop_medieval_env_craft_castle_banner",
+            "position": [
+              -2.85,
+              0.72,
+              -13.92
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_medieval_env_craft_castle_banner",
+            "position": [
+              2.85,
+              0.72,
+              -13.92
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_medieval_env_craft_castle_banner",
+            "position": [
+              -7,
+              0.72,
+              -13.92
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_medieval_env_craft_castle_banner",
+            "position": [
+              7,
+              0.72,
+              -13.92
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_medieval_env_craft_castle_banner",
+            "position": [
+              -13.4,
+              2.6,
+              -15.62
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_medieval_env_craft_castle_banner",
+            "position": [
+              13.4,
+              2.6,
+              -15.62
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_medieval_env_craft_bunting_arch",
+            "position": [
+              0,
+              0.14,
+              -22.2
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_medieval_env_village_bloom_bush",
+            "position": [
+              6.3,
+              0.14,
+              -25.8
+            ],
+            "rotationY": 0.6
+          },
+          {
+            "id": "prop_medieval_env_village_bloom_bush",
+            "position": [
+              -4.4,
+              0.14,
+              -22
+            ],
+            "rotationY": 2.1
+          },
+          {
+            "id": "prop_medieval_env_village_tall_grass",
+            "position": [
+              -2.6,
+              0.14,
+              -26.5
+            ],
+            "rotationY": 0.4
+          },
+          {
+            "id": "prop_medieval_env_village_tall_grass",
+            "position": [
+              2.5,
+              0.14,
+              -27.2
+            ],
+            "rotationY": 1.8
+          },
+          {
+            "id": "prop_medieval_env_village_sacks",
+            "position": [
+              -6.1,
+              0.14,
+              -21.8
+            ],
+            "rotationY": 0.45
+          },
+          {
+            "id": "prop_medieval_env_village_handcart",
+            "position": [
+              5.8,
+              0.14,
+              -22.6
+            ],
+            "rotationY": 2.55
+          },
+          {
+            "id": "prop_medieval_env_grand_barrels",
+            "position": [
+              -5.6,
+              0.14,
+              -20.2
+            ],
+            "rotationY": 0.9
+          },
+          {
+            "id": "prop_medieval_env_grand_crates",
+            "position": [
+              6.6,
+              0.14,
+              -20.2
+            ],
+            "rotationY": -0.4
+          },
+          {
+            "id": "prop_medieval_env_craft_rock_cluster",
+            "position": [
+              -9.6,
+              0.14,
+              -23.6
+            ],
+            "rotationY": 1.2
+          },
+          {
+            "id": "prop_medieval_env_craft_rock_cluster",
+            "position": [
+              10.4,
+              0.14,
+              -24.2
+            ],
+            "rotationY": 2.7
+          },
+          {
+            "id": "prop_medieval_env_rug",
+            "position": [
+              2.8,
+              0.145,
+              8
+            ],
+            "rotationY": 1.5708
           }
         ],
         "route": [

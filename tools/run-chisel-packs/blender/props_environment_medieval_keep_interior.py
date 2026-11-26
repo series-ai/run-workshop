@@ -168,7 +168,8 @@ def _lining(p, kind):
 
 
 def _hearth(p):
-    """A carved stone fireplace with a hooded breast and a log fire."""
+    """A carved stone fireplace with Greek-key mantel frieze, heraldic hood crest, and jagged low-poly flames."""
+    from polykit import fretwork_band, geometric_emblem, jagged_flame_spire
     _block(p, 0, -.40, 0, .06, 1.90, .80, 'hair', ao=-.06)
     for side in (-1, 1):
         x = side * .78
@@ -178,23 +179,38 @@ def _hearth(p):
         p.plate(V(x, .58, -.535), -Z, Y, .16, .44, .02, 'primary', shrink=.7)
     _block(p, 0, -.30, 1.06, 1.34, 1.94, .62, 'primary', ao=.04)
     _block(p, 0, -.32, 1.06, 1.12, 1.30, .60, 'hair', ao=-.04)
-    for x in (-.52, 0, .52):
-        p.plate(V(x, 1.22, -.61), -Z, Y, .18, .16, .03, 'hair', shrink=.62, ao=.08)
+    # Chiseled 3D carved geometric mantel relief catching warm hearth light.
+    fretwork_band(p, V(0.0, 1.21, -.615), -Z, Y, 1.62, .20, depth=.032, cells=5, region='skin', inner='hair')
     _block(p, 0, -.24, 1.34, 2.02, 1.80, .48, 'skin', taper=(.62, .70))
     _block(p, 0, -.14, 2.02, 2.15, 1.20, .32, 'hair')
-    _section(p, [(-.18, 1.48), (.18, 1.48), (.18, 1.74), (0, 1.86), (-.18, 1.74)], -.49, -.465, 'accent')
+    # Carved heraldic diamond-chevron escutcheon centered on the chimney hood.
+    with p.placed(Matrix.Translation((0.0, 1.66, -.48)) @ Matrix.Rotation(pi, 4, 'Y')):
+        geometric_emblem(p, 0.0, 0.0, 0.0, .34, region='metal', inner='secondary')
     _block(p, 0, -.03, .06, 1.06, 1.20, .06, 'eye', ao=-.04)
     for side in (-1, 1):
         _block(p, side * .55, -.30, .06, .80, .06, .44, 'eye', ao=.02)
-    # Iron dogs carry three logs. The flames are the emissive accent.
+    # Glowing ember bed + iron dogs carrying charred logs.
+    _block(p, 0, -.36, .06, .13, .92, .42, 'accent', ao=.16)
     for x in (-.32, .32):
         _block(p, x, -.34, .06, .30, .04, .30, 'metal')
         _block(p, x, -.50, .06, .34, .05, .05, 'metal')
-    for k, (x0, x1, y, z) in enumerate(((-.42, .40, .32, -.30), (-.38, .44, .32, -.44), (-.30, .30, .46, -.37))):
+    for k, (x0, x1, y, z) in enumerate(((-.42, .40, .28, -.30), (-.38, .44, .28, -.44), (-.30, .30, .40, -.37))):
         p.prism((x0, y, z), (x1, y + .02 * k, z), .065, .065, 5, 'primary' if k % 2 else 'secondary', up=Y)
-    for x, r, h in ((-.18, .14, .62), (.12, .16, .74), (.30, .10, .48)):
-        p.lathe([(r, .36), (r * 1.1, .46)], 5, 'accent', center=(x, 0, -.38), cap_start=True,
-                tip_end=V(x + .03, .36 + h, -.36), ao=.24)
+    # 7-blade spiraling angular low-poly fire spire (polycraft.jagged_flame_spire).
+    jagged_flame_spire(
+        p,
+        .30,
+        (
+            (0.0, -.36, .76, .13, .05, -.02),
+            (-.18, -.35, .58, .10, -.08, .03),
+            (.18, -.37, .62, .11, .09, -.03),
+            (-.08, -.42, .50, .09, -.04, -.06),
+            (.09, -.30, .54, .09, .06, .05),
+            (-.30, -.36, .38, .07, -.06, .02),
+            (.29, -.38, .42, .08, .07, -.02),
+        ),
+        region='accent',
+    )
 
 
 def _embrasure(p):

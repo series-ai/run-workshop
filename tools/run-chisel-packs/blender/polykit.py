@@ -2282,9 +2282,13 @@ def script_args(description, *names):
 
 # Re-export canonical Synty-grade pure-code-gen sculpting primitives for all packs.
 from polycraft import (  # noqa: E402, F401
+    catenary_strand,
     faceted_arch_shell,
+    faceted_foliage_cluster,
     fretwork_band,
     geometric_emblem,
     jagged_flame_spire,
     scale_mail_patch,
+    shingled_roof_slope,
+    stratified_rock_cluster,
 )

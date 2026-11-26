@@ -21,6 +21,7 @@
     "meter:layouts": "node scripts/meter-layouts.mjs",
     "verify:framing": "node --import tsx scripts/verify-route-framing.ts",
     "verify:routes": "node scripts/verify-routes.mjs",
+    "compare:route": "node scripts/compare-route.mjs",
     "lights:probe": "node --import tsx scripts/probe-lights.ts"
   },
   "dependencies": {

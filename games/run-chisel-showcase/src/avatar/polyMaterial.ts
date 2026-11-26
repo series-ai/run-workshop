@@ -11,7 +11,7 @@ import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v5'
+const PROGRAM_KEY = 'run-chisel-atlas-v6'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 export const MAX_INTERIOR_VOLUMES = 8
@@ -158,10 +158,15 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
       + polyIsRoof * (polyWallTex.g - 0.5) * 0.26
       + polyIsFlat * (polyFlatTex.b - 0.5) * 0.20;
     float polyWeath = (polyFlatTex.a - 0.5) * 0.11;
+    // Low-frequency world-space macro breakup on ground/meadows to dissolve 2 m tile grids across outdoor packs.
+    float polyMacro = (polyNoise3(vPolyWorldPos * 0.13) * 0.65 + polyNoise3(vPolyWorldPos * 0.29 + 7.3) * 0.35) - 0.5;
+    float polyGroundBreak = polyIsFlat * polyMacro * 0.22;
     float polyMask = polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
-    diffuseColor.rgb *= (1.0 + (polyDetailVal + polyWeath) * polyMask);
+    diffuseColor.rgb *= (1.0 + (polyDetailVal + polyWeath) * polyMask + polyGroundBreak * uPolyGrain * (1.0 - polyEmits));
     vec3 polyMineral = mix(vec3(0.965, 0.985, 1.03), vec3(1.035, 1.005, 0.96), polyWallTex.a);
+    vec3 polyMeadowShift = mix(vec3(0.94, 0.99, 0.95), vec3(1.06, 1.02, 0.92), polyMacro + 0.5);
     diffuseColor.rgb *= mix(vec3(1.0), polyMineral, polyMask * 0.55);
+    diffuseColor.rgb *= mix(vec3(1.0), polyMeadowShift, polyIsFlat * uPolyGrain * 0.42 * (1.0 - polyEmits));
   }
 `
 

@@ -15921,13 +15921,13 @@
         ]
       },
       {
-        "id": "prop_medieval_env_tent",
+        "id": "prop_medieval_env_craft_pavilion",
         "position": [
-          9.0,
+          8.6,
           0.14,
-          -20.3
+          -20.6
         ],
-        "rotationY": 1.570796
+        "rotationY": 2.75
       },
       {
         "id": "prop_medieval_env_pollard",
@@ -18324,6 +18324,168 @@
         ],
         "rotationY": 0.0,
         "backdrop": true
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_banner",
+        "position": [
+          -2.85,
+          0.72,
+          -13.92
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_banner",
+        "position": [
+          2.85,
+          0.72,
+          -13.92
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_banner",
+        "position": [
+          -7.0,
+          0.72,
+          -13.92
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_banner",
+        "position": [
+          7.0,
+          0.72,
+          -13.92
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_banner",
+        "position": [
+          -13.4,
+          2.6,
+          -15.62
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_craft_castle_banner",
+        "position": [
+          13.4,
+          2.6,
+          -15.62
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_craft_bunting_arch",
+        "position": [
+          0.0,
+          0.14,
+          -22.2
+        ],
+        "rotationY": 0.0
+      },
+      {
+        "id": "prop_medieval_env_village_bloom_bush",
+        "position": [
+          6.3,
+          0.14,
+          -25.8
+        ],
+        "rotationY": 0.6
+      },
+      {
+        "id": "prop_medieval_env_village_bloom_bush",
+        "position": [
+          -4.4,
+          0.14,
+          -22.0
+        ],
+        "rotationY": 2.1
+      },
+      {
+        "id": "prop_medieval_env_village_tall_grass",
+        "position": [
+          -2.6,
+          0.14,
+          -26.5
+        ],
+        "rotationY": 0.4
+      },
+      {
+        "id": "prop_medieval_env_village_tall_grass",
+        "position": [
+          2.5,
+          0.14,
+          -27.2
+        ],
+        "rotationY": 1.8
+      },
+      {
+        "id": "prop_medieval_env_village_sacks",
+        "position": [
+          -6.1,
+          0.14,
+          -21.8
+        ],
+        "rotationY": 0.45
+      },
+      {
+        "id": "prop_medieval_env_village_handcart",
+        "position": [
+          5.8,
+          0.14,
+          -22.6
+        ],
+        "rotationY": 2.55
+      },
+      {
+        "id": "prop_medieval_env_grand_barrels",
+        "position": [
+          -5.6,
+          0.14,
+          -20.2
+        ],
+        "rotationY": 0.9
+      },
+      {
+        "id": "prop_medieval_env_grand_crates",
+        "position": [
+          6.6,
+          0.14,
+          -20.2
+        ],
+        "rotationY": -0.4
+      },
+      {
+        "id": "prop_medieval_env_craft_rock_cluster",
+        "position": [
+          -9.6,
+          0.14,
+          -23.6
+        ],
+        "rotationY": 1.2
+      },
+      {
+        "id": "prop_medieval_env_craft_rock_cluster",
+        "position": [
+          10.4,
+          0.14,
+          -24.2
+        ],
+        "rotationY": 2.7
+      },
+      {
+        "id": "prop_medieval_env_rug",
+        "position": [
+          2.8,
+          0.145,
+          8.0
+        ],
+        "rotationY": 1.5708
       }
     ],
     "interiorVolumes": [

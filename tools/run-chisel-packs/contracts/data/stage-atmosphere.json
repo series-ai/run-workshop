@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "routes": {
+    "cyberpunk/mercy_line": {
+      "lights": [
+        { "position": [-8.6, 2.3, 6.2], "color": "#ffaa44", "intensity": 4.5, "distance": 11 },
+        { "position": [-8.0, 2.4, 8.2], "color": "#38f6ff", "intensity": 7.5, "distance": 13 },
+        { "position": [-5.4, 2.2, 9.6], "color": "#ff4ad8", "intensity": 7.0, "distance": 13 },
+        { "position": [-4.0, 2.2, 7.6], "color": "#44e8ff", "intensity": 6.5, "distance": 13 }
+      ],
+      "particles": {
+        "center": [-6.5, 1.9, 8.2], "spread": [6, 2.4, 5], "count": 70,
+        "color": "#7ff6ff", "size": 8, "opacity": 0.36, "riseSpeed": 0.38, "additive": true
+      },
+      "decals": [
+        { "id": "ramen", "position": [-8.35, 2.02, 6.45], "rotationY": 0.15, "size": [1.35, 0.5], "bg": "#190a24", "border": "#ff52b8", "text": "ラーメン", "subtext": "CYBER RAMEN 24H", "fg": "#ffe86b", "emissive": true },
+        { "id": "neon-bar", "position": [-5.1, 2.75, 10.6], "rotationY": 3.02159, "size": [1.65, 0.54], "bg": "#0a1829", "border": "#3ef4ff", "text": "MERCY LINE", "subtext": "SYNTH MARKET", "fg": "#6ef8ff", "emissive": true }
+      ]
+    },
+    "cyberpunk/floodline_interchange": {
+      "lights": [
+        { "position": [0.5, 4.8, 4.5], "color": "#4ef6ff", "intensity": 22, "distance": 22 },
+        { "position": [2.2, 3.2, 13.5], "color": "#ff4ad8", "intensity": 12, "distance": 16 },
+        { "position": [-4.2, 2.2, 14.8], "color": "#ffaa48", "intensity": 8, "distance": 14 }
+      ],
+      "particles": {
+        "center": [0, 3.2, 12.0], "spread": [9, 3.5, 12], "count": 75,
+        "color": "#ff7ee6", "size": 9, "opacity": 0.4, "riseSpeed": 0.42, "additive": true
+      },
+      "decals": [
+        { "id": "noodle", "position": [-4.65, 2.38, 14.35], "rotationY": 1.5708, "size": [1.85, 0.54], "bg": "#1c0c2a", "border": "#ff4ad8", "text": "NOODLE 24H", "subtext": "電脳市場 · OPEN", "fg": "#78faff", "emissive": true }
+      ]
+    },
+    "monsters/skullgate-ossuary": {
+      "lights": [
+        { "position": [-2.6, 3.6, 19.4], "color": "#ff8828", "intensity": 16, "distance": 14 },
+        { "position": [2.6, 3.6, 19.4], "color": "#ff8828", "intensity": 16, "distance": 14 },
+        { "position": [0, 5.2, 10.6], "color": "#ff621c", "intensity": 18, "distance": 18 },
+        { "position": [0, 3.4, 7.2], "color": "#38e880", "intensity": 11, "distance": 14 }
+      ],
+      "particles": {
+        "center": [0, 3.8, 15.5], "spread": [12, 3.5, 11], "count": 85,
+        "color": "#ff9e3d", "size": 9, "opacity": 0.88, "riseSpeed": 0.55, "additive": true
+      }
+    },
+    "monsters/ash-king-colonnade": {
+      "lights": [
+        { "position": [1.1, 1.4, 7.0], "color": "#ffaa42", "intensity": 8, "distance": 12 },
+        { "position": [-3.0, 2.4, 11.2], "color": "#42d896", "intensity": 7, "distance": 14 },
+        { "position": [0.0, 2.9, -9.6], "color": "#54ff8e", "intensity": 23, "distance": 22 },
+        { "position": [-2.4, 6.2, -9.0], "color": "#50f88e", "intensity": 14, "distance": 24 },
+        { "position": [2.4, 6.2, -9.0], "color": "#50f88e", "intensity": 14, "distance": 24 },
+        { "position": [0.0, 3.6, -5.8], "color": "#8ae8b8", "intensity": 10, "distance": 14 },
+        { "position": [0.0, 6.6, -2.2], "color": "#ff9634", "intensity": 12, "distance": 14 },
+        { "position": [0.0, 7.0, -7.1], "color": "#ff9836", "intensity": 13, "distance": 14 }
+      ],
+      "particles": {
+        "center": [0, 3.3, -7.2], "spread": [10.5, 4.8, 12], "count": 95,
+        "color": "#6eff9e", "size": 8, "opacity": 0.72, "riseSpeed": 0.3, "additive": true
+      },
+      "volumetrics": {
+        "center": [0, 2.2, -9.85], "spread": [4.2, 5.4, 2.6], "count": 24,
+        "color": "#58ff96", "baseSize": 82, "opacity": 0.068
+      }
+    },
+    "medieval/harrowgate": {
+      "lights": [
+        { "position": [-2.0, 4.8, 10.0], "color": "#ffb852", "intensity": 10, "distance": 13 },
+        { "position": [1.8, 4.8, 10.0], "color": "#ffb852", "intensity": 10, "distance": 13 },
+        { "position": [-1.0, 3.7, 9.7], "color": "#ff9b3c", "intensity": 5.5, "distance": 9 },
+        { "position": [3.8, 1.35, 8.0], "color": "#ff9234", "intensity": 14, "distance": 12 },
+        { "position": [3.1, 1.95, 7.2], "color": "#ffc66a", "intensity": 3.4, "distance": 7.5 },
+        { "position": [3.1, 1.95, 8.8], "color": "#ffc66a", "intensity": 3.4, "distance": 7.5 }
+      ],
+      "particles": {
+        "center": [3.9, 1.4, 8.0], "spread": [3.2, 2.0, 3.4], "count": 65,
+        "color": "#ffb854", "size": 6.5, "opacity": 0.62, "riseSpeed": 0.28, "additive": true
+      },
+      "volumetrics": {
+        "center": [4.1, 0.9, 8.0], "spread": [1.4, 1.5, 1.4], "count": 14,
+        "color": "#ff9e3c", "baseSize": 56, "opacity": 0.055
+      }
+    },
+    "ww2/alderwick-exchange": {
+      "lights": [
+        { "position": [-29.4, 1.9, -3.2], "color": "#ff7a22", "intensity": 18, "distance": 14 }
+      ],
+      "particles": {
+        "center": [-29.4, 2.4, -3.2], "spread": [1.5, 2.2, 1.5], "count": 32,
+        "color": "#8f8b84", "size": 42, "opacity": 0.2, "riseSpeed": 0.65, "additive": false
+      },
+      "decals": [
+        { "id": "checkpoint", "position": [-32.5, 2.38, 5.15], "rotationY": 3.14159, "size": [2.05, 0.48], "bg": "#dcd2ba", "border": "#4a3c2c", "text": "ALDERWICK", "subtext": "SECTOR CHECKPOINT", "fg": "#231e18" }
+      ]
+    },
+    "ww2/kestrel-head-front": {
+      "particles": {
+        "center": [-16.0, 2.2, -21.0], "spread": [14, 2.8, 5], "count": 55,
+        "color": "#d8cbb8", "size": 7, "opacity": 0.3, "riseSpeed": 0.22, "additive": false
+      },
+      "decals": [
+        { "id": "boulangerie", "position": [-17.92, 3.02, -16.1], "rotationY": -1.5708, "size": [2.4, 0.56], "bg": "#c9a64b", "border": "#3e2d1a", "text": "BOULANGERIE", "subtext": "PAIN · PÂTISSERIE", "fg": "#1d222b" },
+        { "id": "cafe", "position": [-16.6, 2.74, -23.72], "rotationY": 0, "size": [2.1, 0.48], "bg": "#2c3d34", "border": "#d8ccb2", "text": "CAFÉ DU PORT", "fg": "#f2ead8" }
+      ]
+    },
+    "sim/alder_exchange": {
+      "decals": [
+        { "id": "subway", "position": [1.5, 2.38, 2.85], "rotationY": 0, "size": [1.9, 0.44], "bg": "#162842", "border": "#e8b93c", "text": "ALDER METRO", "fg": "#f8fafc" },
+        { "id": "walk", "position": [-1.18, 2.25, 13.8], "rotationY": 0, "size": [0.46, 0.46], "bg": "#181a1f", "border": "#f4c430", "text": "WALK", "fg": "#68ff96", "emissive": true }
+      ]
+    },
+    "sim/halden_viaduct": {
+      "decals": [
+        { "id": "bakery", "position": [-14.2, 3.16, 17.65], "rotationY": 3.14159, "size": [2.2, 0.44], "bg": "#1b3a2e", "border": "#f0e6d2", "text": "HALDEN BAKERY", "fg": "#fff8ea" },
+        { "id": "walk-hv", "position": [-9.2, 2.55, 14.72], "rotationY": -1.5708, "size": [0.46, 0.46], "bg": "#181a1f", "border": "#f4c430", "text": "WALK", "fg": "#68ff96", "emissive": true }
+      ]
+    }
+  }
+}

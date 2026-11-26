@@ -852,9 +852,13 @@
             "eye": "#2a3440"
           },
           "prop_medieval_env_rug": {
-            "accent": "#9e332d",
-            "eye": "#2e4a6b",
-            "skin": "#d8c79a"
+            "skin": "#cfc1a0",
+            "primary": "#6e5c48",
+            "secondary": "#45382e",
+            "accent": "#7e302a",
+            "metal": "#b89a58",
+            "eye": "#3b4f62",
+            "hair": "#4c5e44"
           },
           "prop_medieval_env_dresser": {
             "skin": "#d8cfb8",
@@ -965,9 +969,13 @@
             "eye": "#2e5d8c"
           },
           "prop_medieval_env_mill": {
-            "skin": "#c9bfa6",
-            "eye": "#4f5e6d",
-            "hair": "#4f5e6d"
+            "skin": "#d4cab3",
+            "primary": "#827868",
+            "secondary": "#4f3a2c",
+            "accent": "#9e4134",
+            "metal": "#637586",
+            "eye": "#435568",
+            "hair": "#435568"
           },
           "prop_medieval_env_race": {
             "eye": "#3d6b78"
@@ -1013,18 +1021,18 @@
           },
           "prop_medieval_env_country_path": {
             "skin": "#a39c8c",
-            "hair": "#5b7a3a",
-            "primary": "#8a6a44",
-            "secondary": "#5e4630",
+            "hair": "#66753c",
+            "primary": "#846e52",
+            "secondary": "#5e4b38",
             "accent": "#d8c25a",
             "metal": "#dcd6e6",
             "eye": "#3d6b78"
           },
           "prop_medieval_env_country_path_edge": {
             "skin": "#a39c8c",
-            "hair": "#5b7a3a",
-            "primary": "#8a6a44",
-            "secondary": "#5e4630",
+            "hair": "#66753c",
+            "primary": "#846e52",
+            "secondary": "#5e4b38",
             "accent": "#d8c25a",
             "metal": "#dcd6e6",
             "eye": "#3d6b78"
@@ -2595,6 +2603,24 @@
             "accent": "#4a3a64",
             "metal": "#3e3f44",
             "eye": "#f2c46a"
+          },
+          "prop_medieval_env_craft_castle_banner": {
+            "skin": "#e2d9c2",
+            "primary": "#6e665a",
+            "secondary": "#3b3733",
+            "accent": "#c49b44",
+            "metal": "#4b525a",
+            "eye": "#3e647c",
+            "hair": "#4c6d82"
+          },
+          "prop_medieval_env_craft_bunting_arch": {
+            "skin": "#e5dcc4",
+            "primary": "#7d5a3b",
+            "secondary": "#513928",
+            "accent": "#a83c32",
+            "metal": "#5a6068",
+            "eye": "#3d637c",
+            "hair": "#66753c"
           }
         }
       },
@@ -4635,7 +4661,7 @@
         "focus": "Use coral for one painted panel or garment. Reserve mint for small secondary details.",
         "characters": "Use one vivid garment block against a neutral second block. Compare it with the adjacent facade.",
         "avoid": "A different vivid hue on every storefront or street object.",
-        "review": "Follow the crossing from the curb to the café. Keep both people clear of the bus and the shop window."
+        "review": "Follow the crossing from the curb to the caf\u00e9. Keep both people clear of the bus and the shop window."
       },
       "avatar": {
         "skin": "#bc7751",

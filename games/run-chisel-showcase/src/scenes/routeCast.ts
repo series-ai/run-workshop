@@ -1,4 +1,5 @@
 import type { ContextPackKey } from '@chisel/contracts/packs'
+import { stageRouteLightsFor, type RoutePointLightSpec } from '@chisel/contracts/stageAtmosphere'
 import type { AvatarPlacement } from './sceneLayouts'
 
 /**
@@ -10,7 +11,7 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     // Gatehouse approach guards & torchbearer flanking the drawbridge road.
     { presetId: 'medieval_knight', position: [-1.45, 0.14, -22.4], rotationY: 2.85, clip: 'Sword_Idle', holdPhase: 0.25 },
     { presetId: 'medieval_squire', position: [1.55, 0.14, -21.8], rotationY: -2.65, clip: 'Idle_Torch_Loop', holdPhase: 0.4 },
-    { presetId: 'medieval_guard', position: [5.4, 0.14, -23.2], rotationY: -2.1, clip: 'Sword_Idle', holdPhase: 0.6 },
+    { presetId: 'medieval_guard', position: [4.75, 0.14, -22.2], rotationY: -2.25, clip: 'Sword_Idle', holdPhase: 0.6 },
     // Keep Solar banquet hall guests standing naturally beside the feast table & dais.
     { presetId: 'medieval_innkeeper', position: [-0.35, 2.86, 8.9], rotationY: 0.45, clip: 'Idle_Talking_Loop', holdPhase: 0.3, unarmed: true },
     { presetId: 'medieval_knight', position: [1.55, 2.86, 9.8], rotationY: -0.65, clip: 'Sword_Idle', holdPhase: 0.15 },
@@ -72,53 +73,7 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
   ],
 }
 
-export interface RoutePointLight {
-  position: readonly [number, number, number]
-  color: string
-  intensity: number
-  distance: number
-}
-
-/** Local colored practical PointLights placed on desktop hero routes for true normal-shaded bounce. */
-const ROUTE_LIGHTS: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonly RoutePointLight[]>>> = {
-  'cyberpunk/mercy_line': [
-    { position: [-8.6, 2.3, 6.2], color: '#ffaa44', intensity: 4.5, distance: 11 },
-    { position: [-8.0, 2.4, 8.2], color: '#38f6ff', intensity: 7.5, distance: 13 },
-    { position: [-5.4, 2.2, 9.6], color: '#ff4ad8', intensity: 7.0, distance: 13 },
-    { position: [-4.0, 2.2, 7.6], color: '#44e8ff', intensity: 6.5, distance: 13 },
-  ],
-  'cyberpunk/floodline_interchange': [
-    { position: [0.5, 4.8, 4.5], color: '#4ef6ff', intensity: 22, distance: 22 },
-    { position: [2.2, 3.2, 13.5], color: '#ff4ad8', intensity: 12, distance: 16 },
-    { position: [-4.2, 2.2, 14.8], color: '#ffaa48', intensity: 8, distance: 14 },
-  ],
-  'monsters/skullgate-ossuary': [
-    { position: [-2.6, 3.6, 19.4], color: '#ff8828', intensity: 16, distance: 14 },
-    { position: [2.6, 3.6, 19.4], color: '#ff8828', intensity: 16, distance: 14 },
-    { position: [0, 5.2, 10.6], color: '#ff621c', intensity: 18, distance: 18 },
-    { position: [0, 3.4, 7.2], color: '#38e880', intensity: 11, distance: 14 },
-  ],
-  'monsters/ash-king-colonnade': [
-    // Entry catacomb practicals (stop 1/4)
-    { position: [1.1, 1.4, 7.0], color: '#ffaa42', intensity: 8, distance: 12 },
-    { position: [-3.0, 2.4, 11.2], color: '#42d896', intensity: 7, distance: 14 },
-    // Grand Vaulted Hall practicals (neutral/warm foreground contrast + even luminous emerald mid/back hall)
-    { position: [0.0, 2.9, -9.6], color: '#54ff8e', intensity: 23, distance: 22 },
-    { position: [-2.4, 6.2, -9.0], color: '#50f88e', intensity: 14, distance: 24 },
-    { position: [2.4, 6.2, -9.0], color: '#50f88e', intensity: 14, distance: 24 },
-    { position: [0.0, 3.6, -5.8], color: '#8ae8b8', intensity: 10, distance: 14 },
-    { position: [0.0, 6.6, -2.2], color: '#ff9634', intensity: 12, distance: 14 },
-    { position: [0.0, 7.0, -7.1], color: '#ff9836', intensity: 13, distance: 14 },
-  ],
-  'medieval/harrowgate': [
-    { position: [-2.0, 4.8, 10.0], color: '#ffb852', intensity: 10, distance: 13 },
-    { position: [1.8, 4.8, 10.0], color: '#ffb852', intensity: 10, distance: 13 },
-    { position: [-1.0, 3.7, 9.7], color: '#ff9b3c', intensity: 5.5, distance: 9 },
-  ],
-  'ww2/alderwick-exchange': [
-    { position: [-29.4, 1.9, -3.2], color: '#ff7a22', intensity: 18, distance: 14 },
-  ],
-}
+export type RoutePointLight = RoutePointLightSpec
 
 export function routeCastFor(context: ContextPackKey, layoutId?: string): readonly AvatarPlacement[] {
   if (!layoutId) return []
@@ -126,6 +81,5 @@ export function routeCastFor(context: ContextPackKey, layoutId?: string): readon
 }
 
 export function routeLightsFor(context: ContextPackKey, layoutId?: string): readonly RoutePointLight[] {
-  if (!layoutId) return []
-  return ROUTE_LIGHTS[`${context}/${layoutId}`] ?? []
+  return stageRouteLightsFor(context, layoutId)
 }
