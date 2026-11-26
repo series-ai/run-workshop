@@ -22,7 +22,7 @@ interface PackPostConfig {
 
 // Tuned for TRUE LINEAR HDR input (GTAO contact crevices -> UnrealBloom -> OutputPass -> sRGB grade).
 const POST_CONFIG: Record<StageContext, PackPostConfig> = {
-  medieval: { aoIntensity: 0.56, bloomStrength: 0.28, bloomRadius: 0.45, bloomThreshold: 0.92, contrast: 1.04, saturation: 1.08, vignette: 0.14, warmth: 0.028 },
+  medieval: { aoIntensity: 0.56, bloomStrength: 0.34, bloomRadius: 0.54, bloomThreshold: 0.86, contrast: 1.04, saturation: 1.09, vignette: 0.14, warmth: 0.036 },
   ww2: { aoIntensity: 0.62, bloomStrength: 0.22, bloomRadius: 0.40, bloomThreshold: 0.95, contrast: 1.05, saturation: 1.04, vignette: 0.16, warmth: 0.020 },
   sim: { aoIntensity: 0.52, bloomStrength: 0.18, bloomRadius: 0.36, bloomThreshold: 1.02, contrast: 1.04, saturation: 1.08, vignette: 0.10, warmth: 0.015 },
   cyberpunk: { aoIntensity: 0.55, bloomStrength: 0.56, bloomRadius: 0.55, bloomThreshold: 0.72, contrast: 1.06, saturation: 1.14, vignette: 0.20, warmth: -0.010 },

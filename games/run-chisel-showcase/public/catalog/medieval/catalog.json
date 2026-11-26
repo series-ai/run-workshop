@@ -10769,6 +10769,32 @@
       }
     },
     {
+      "id": "prop_medieval_env_craft_gable_dress",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_medieval_env_craft_gable_dress.glb",
+      "nodeName": "prop_medieval_env_craft_gable_dress",
+      "label": "Half-Timber Gable Wall Dressing",
+      "triangles": 574,
+      "bounds": {
+        "min": [
+          -1.85,
+          0,
+          -0.1656
+        ],
+        "max": [
+          1.85,
+          4.13483,
+          0.1656
+        ],
+        "size": [
+          3.7,
+          4.13483,
+          0.33119
+        ]
+      }
+    },
+    {
       "id": "prop_medieval_env_roofs_steep_jetty_gable",
       "pack": "medieval",
       "leaf": "world",
@@ -37651,7 +37677,7 @@
             ]
           },
           {
-            "id": "prop_medieval_env_meadow",
+            "id": "prop_medieval_env_country_meadow_tufts",
             "position": [
               -2,
               0,
@@ -37659,7 +37685,7 @@
             ]
           },
           {
-            "id": "prop_medieval_env_meadow",
+            "id": "prop_medieval_env_country_meadow_tufts",
             "position": [
               2,
               0,
@@ -38179,8 +38205,8 @@
             "id": "prop_medieval_env_craft_keep_citadel",
             "position": [
               1.5,
-              2.55,
-              2.6
+              1.65,
+              3.2
             ],
             "rotationY": 0
           },
@@ -38548,7 +38574,7 @@
             "id": "prop_medieval_env_craft_spire_turret",
             "position": [
               -20.4,
-              1.2,
+              0.2,
               -9.8
             ],
             "rotationY": 0.25
@@ -38581,22 +38607,22 @@
             "rotationY": 0.5
           },
           {
-            "id": "prop_medieval_env_village_tall_grass",
+            "id": "prop_medieval_env_craft_gable_dress",
             "position": [
-              2.2,
+              7.36,
               0.14,
-              -29.1
+              -20.6
             ],
-            "rotationY": 0.9
+            "rotationY": 1.5708
           },
           {
-            "id": "prop_medieval_env_village_tall_grass",
+            "id": "prop_wooden_bench",
             "position": [
-              -2.3,
+              -3.35,
               0.14,
-              -29.3
+              -26.4
             ],
-            "rotationY": 2.1
+            "rotationY": 1.48
           }
         ],
         "route": [

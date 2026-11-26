@@ -170,21 +170,22 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
     layouts: {
       harrowgate: {
         lighting: {
-          // Dramatic raking side-front golden-hour cross-light casting diagonal shadows across the causeway & castle.
-          hemisphere: { sky: '#9ec4ef', ground: '#5a5368', intensity: 0.96 },
-          key: { position: [-14, 7.2, -3.5], color: '#ffe6bc', intensity: 4.10 },
+          // Front-left (+X) golden-hour 3/4 sun illuminating the waterwheel, mill, right drum tower & castle
+          // while casting painterly cool sky-lavender shadows across the cottage gable & causeway.
+          hemisphere: { sky: '#a8cdf4', ground: '#6d6475', intensity: 1.14 },
+          key: { position: [8.5, 8.2, -10.5], color: '#ffe7be', intensity: 3.90 },
           directionals: [
-            { position: [8, 4.5, -6], color: '#b4d0f4', intensity: 0.62 },
-            { position: [5, 7, 9], color: '#ffebc6', intensity: 1.30 },
+            { position: [-9, 4.8, -5], color: '#bed8f7', intensity: 0.72 },
+            { position: [-5, 7, 9], color: '#ffebc6', intensity: 1.25 },
           ],
           exposure: 1.07,
           specular: 0.38,
           metalRoughness: 0.30,
         },
         route: {
-          sky: { horizon: '#efd9be', zenith: '#4882c4' },
-          clouds: { count: 24, light: '#fffcf2', shade: '#b2c2df', elevation: [13, 25], seed: 12 },
-          fog: { color: '#e6d8c6', near: 42, far: 122 },
+          sky: { horizon: '#f0dcc2', zenith: '#4884c8' },
+          clouds: { count: 24, light: '#fffdf5', shade: '#b5c4e0', elevation: [13, 25], seed: 12 },
+          fog: { color: '#e8dac8', near: 42, far: 124 },
         },
       },
     },

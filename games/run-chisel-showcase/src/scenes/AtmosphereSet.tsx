@@ -57,11 +57,11 @@ const SKY_FRAGMENT = /* glsl */ `
     vec3 dir = normalize(vSkyDirection);
     float height = clamp(dir.y, 0.0, 1.0);
     vec3 sky = mix(uHorizon, uZenith, smoothstep(0.0, 0.58, height));
-    float horizonGlow = pow(1.0 - height, 4.5);
+    float horizonGlow = pow(1.0 - height, 3.2);
     float sunDot = max(dot(dir, uSun), 0.0);
-    float sunHalo = pow(sunDot, 10.0) * 0.22 + pow(sunDot, 72.0) * 0.28;
+    float sunHalo = pow(sunDot, 10.0) * 0.24 + pow(sunDot, 72.0) * 0.30;
     float dayFactor = smoothstep(0.22, 0.55, dot(uHorizon, vec3(0.2126, 0.7152, 0.0722)));
-    sky += vec3(1.0, 0.88, 0.68) * (sunHalo + horizonGlow * 0.08 * sunDot) * dayFactor;
+    sky += vec3(1.0, 0.89, 0.70) * (sunHalo + horizonGlow * (0.09 + 0.09 * sunDot)) * dayFactor;
     gl_FragColor = vec4(clamp(sky, 0.0, 1.0), 1.0);
   }
 `

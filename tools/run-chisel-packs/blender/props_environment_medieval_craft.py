@@ -1095,7 +1095,7 @@ def cobbled_causeway(p):
             _block(p, cx, cz, .10, .168 + jit(j + sx * 3, .016), .17, .42, 'primary', bevel=.014,
                    ao=.05 * ((j + int(sx > 0)) % 3 - 1), cap_start=False)
         blade_tuft(p, sx * .78, .35 * sx, .24, .13, seed=19 + sx * 7, blades=3, regions=('hair', 'primary'), width=.024)
-    # Irregular weathered limestone flagstones with deeper mortar joints and subtle organic tilt
+    # Irregular weathered limestone flagstones with cohesive warm sandstone tones & soft mortar seams
     rows = ((-.96, -.50, (-.58, -.16, .24, .58)),
             (-.46, .02, (-.56, -.30, .14, .58)),
             (.06, .50, (-.58, -.02, .34, .56)),
@@ -1104,9 +1104,49 @@ def cobbled_causeway(p):
         for c_i, (x0, x1) in enumerate(zip(xs, xs[1:])):
             cx = (x0 + x1) * .5 + jit(r_i * 13 + c_i * 5, .02)
             cz = (z0 + z1) * .5 + jit(r_i * 9 + c_i * 7, .018)
-            reg = ('primary', 'skin', 'primary', 'skin', 'secondary')[(r_i * 2 + c_i) % 5]
-            _block(p, cx, cz, .115, .148 + jit(r_i * 7 + c_i, .010), (x1 - x0) - .055, (z1 - z0) - .055,
-                   reg, bevel=.014, ao=(.05, -.06, .03, -.08)[(r_i + c_i) % 4], cap_start=False)
+            reg = 'primary' if (r_i * 2 + c_i) % 3 == 0 else 'skin'
+            _block(p, cx, cz, .115, .148 + jit(r_i * 7 + c_i, .010), (x1 - x0) - .048, (z1 - z0) - .048,
+                   reg, bevel=.014, ao=(.04, -.04, .02, -.05)[(r_i + c_i) % 4], cap_start=False)
+
+
+def gable_dress(p):
+    """Close-studded half-timber gable wall dressing with casement window, shutters, flowerbox & ivy.
+
+    Mounts flush on a 4 m wide cottage side wall at Z=0 facing -Z (`Y=0..4.5` covers wall + gable peak).
+    """
+    # Vertical studs, horizontal bressumer beams, and herringbone diagonal timber braces on the upper gable
+    for y in (1.15, 2.32, 3.15):
+        span = 3.70 if y < 2.6 else 2.25
+        _block(p, 0, -.035, y - .06, y + .06, span, .07, 'secondary', ao=-.02)
+    for x in (-1.75, -.86, .86, 1.75):
+        _block(p, x, -.035, .10, 2.34, .11, .07, 'secondary')
+    # Diagonal half-timber knee & gable braces
+    for sx in (-1, 1):
+        stick(p, (sx * 1.65, 2.32, -.04), (sx * .78, 3.14, -.04), .055, .055, 4, 'secondary')
+        stick(p, (sx * .82, 3.15, -.04), (0.0, 4.10, -.04), .050, .050, 4, 'secondary')
+        stick(p, (sx * 1.68, 1.20, -.04), (sx * .92, 2.28, -.04), .048, .048, 4, 'secondary')
+    # Recessed upper-story leaded casement window with terracotta shutters & blooming window box
+    _block(p, 0, -.04, 1.32, 2.14, .88, .08, 'secondary', ao=-.04)
+    _block(p, 0, -.06, 1.40, 2.06, .74, .05, 'eye', ao=.10)
+    _block(p, 0, -.08, 1.40, 2.06, .045, .04, 'secondary')
+    _block(p, 0, -.08, 1.71, 1.75, .74, .04, 'secondary')
+    for sx in (-1, 1):
+        _block(p, sx * .58, -.07, 1.38, 2.08, .32, .05, 'accent', ao=.03)
+    # Stone sill + overflowing wooden flowerbox with leafy tufts & red/cream blossoms
+    _block(p, 0, -.14, 1.16, 1.34, 1.02, .22, 'primary', bevel=.012, ao=.02)
+    for k, fx in enumerate((-.34, -.12, .12, .34)):
+        clump(p, fx, 1.30, -.16, .16, .18, 'hair', n=5, seed=71 + k)
+        flower_head(p, fx, 1.48 + .02 * (k % 2), -.20, .065, 'accent' if k % 2 == 0 else 'skin')
+    # Upper gable loft shuttered light
+    _block(p, 0, -.04, 2.48, 3.06, .62, .08, 'secondary')
+    _block(p, 0, -.06, 2.54, 3.00, .48, .05, 'eye', ao=.10)
+    _block(p, 0, -.08, 2.54, 3.00, .04, .04, 'secondary')
+    # Creeping corner ivy climbing up the left timber post onto the bressumer
+    stems = (
+        ((-1.62, 0.0), (-1.45, .85), (-1.58, 1.75), (-1.20, 2.38)),
+        ((-1.48, 1.10), (-1.05, 1.45), (-.80, 1.95)),
+    )
+    ivy_spray(p, stems, 19, face=-.05, density=1.0, size=.22)
 
 
 def low_stone_wall(p):
@@ -1361,4 +1401,5 @@ ENVIRONMENT_PROPS = (
     *_family(cobbled_causeway, [('craft_cobbled_causeway', 'Cobbled Castle Causeway')]),
     *_family(low_stone_wall, [('craft_low_stone_wall', 'Weathered Stone Approach Parapet')]),
     *_family(spire_turret, [('craft_spire_turret', 'Slender Gothic Lookout Spire Turret')]),
+    *_family(gable_dress, [('craft_gable_dress', 'Half-Timber Gable Wall Dressing')]),
 )
