@@ -49,7 +49,6 @@ export interface MatchSnapshot {
   readonly render: YardRender | null;
   readonly localSlot: number;
   readonly roomCode: string | null;
-  readonly rollbackCount: number;
   readonly crew: CrewPresence;
 }
 
@@ -186,7 +185,7 @@ export class MatchController {
   private sampled: { readonly input: YardInput; readonly frame: number } | null = null;
   private view: MatchSnapshot = {
     status: "idle", error: null, errorDetails: null, render: null, localSlot: 0,
-    roomCode: null, rollbackCount: 0, crew: { occupied: null, capacity: MAX_PLAYERS },
+    roomCode: null, crew: { occupied: null, capacity: MAX_PLAYERS },
   };
   private lastPumpMs: number | null = null;
   /** Solo only: the pause menu holds the yard still (src/game/playGate.ts soloPaused). */
@@ -255,7 +254,6 @@ export class MatchController {
 
       this.view = {
         status, render, roomCode, crew, localSlot: snapshot.localSlot,
-        rollbackCount: snapshot.rollbackCount,
         error: failure?.error ?? null,
         errorDetails: failure?.details ?? null,
       };

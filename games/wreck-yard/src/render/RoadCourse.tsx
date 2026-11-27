@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FLOOR_Y, TICK_RATE } from '../sim/constants';
@@ -127,7 +127,7 @@ function createRoadAssets() {
   };
 }
 
-export function RoadCourse({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+export const RoadCourse = memo(function RoadCourse({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   const assets = useMemo(createRoadAssets, []);
   const magnet = useRef<THREE.Group>(null);
   const sample = useRef({ frame: -1, receivedAt: 0 });
@@ -158,4 +158,4 @@ export function RoadCourse({ renderRef }: { renderRef: MutableRefObject<YardRend
       </group>
     </group>
   );
-}
+});

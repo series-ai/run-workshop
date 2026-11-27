@@ -1,10 +1,10 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FLOOR_Y } from '../sim/constants';
 import type { CraneState } from '../sim/scrapCrane';
 import { CRANE, CRANE_SOLIDS } from '../sim/scrapCraneSite';
+import { disposeStaticBatches, mergeColoredStaticBoxes, type StaticBoxSpec } from './staticBatch';
 import { ART_STYLE } from './style/artStyle';
 import { Toon } from './style/toonMaterial';
 import type { YardRender } from './presentation';
@@ -21,35 +21,23 @@ const STATUS: Readonly<Record<CraneState['phase'], string>> = {
   lowering: 'LOWERING',
 };
 
-function supportGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const color = new THREE.Color();
-  const box = (center: readonly [number, number, number], size: readonly [number, number, number], shade: string) => {
-    const geometry = new THREE.BoxGeometry(...size);
-    geometry.translate(...center);
-    color.set(shade);
-    const data = new Float32Array(geometry.attributes.position!.count * 3);
-    for (let index = 0; index < data.length; index += 3) color.toArray(data, index);
-    geometry.setAttribute('color', new THREE.BufferAttribute(data, 3));
-    parts.push(geometry);
-  };
-  for (const solid of CRANE_SOLIDS) {
-    const color = solid.id.includes('bin') ? COLORS.teal
-      : solid.id.endsWith('rail') ? COLORS.signalOrange : COLORS.ink;
-    box(solid.center, solid.size, color);
-  }
-  for (const { center: [x] } of CRANE_SOLIDS.filter((part) => part.id.startsWith('scrap-crane-post-'))) {
-    box([x, FLOOR_Y + 0.1, CRANE.trackZ], [0.78, 0.2, 0.82], COLORS.metal);
-    box([x, CRANE.railY - 0.47, CRANE.trackZ], [0.53, 0.16, 0.59], COLORS.mustard);
-  }
-  for (const side of [-1, 1]) {
-    box([CRANE.pickupX + side * 0.95, FLOOR_Y + 0.009, CRANE.trackZ], [0.06, 0.018, 2.65], COLORS.mustard);
-    box([CRANE.pickupX, FLOOR_Y + 0.009, CRANE.trackZ + side * 1.32], [1.96, 0.018, 0.06], COLORS.mustard);
-  }
-  const merged = mergeGeometries(parts);
-  for (const part of parts) part.dispose();
-  if (!merged) throw new Error('WRECK_YARD_CRANE_GEOMETRY');
-  return merged;
+function buildSupportBatches() {
+  const boxes: StaticBoxSpec[] = [
+    ...CRANE_SOLIDS.map((solid): StaticBoxSpec => ({
+      center: solid.center,
+      size: solid.size,
+      color: solid.id.includes('bin') ? COLORS.teal : solid.id.endsWith('rail') ? COLORS.signalOrange : COLORS.ink,
+    })),
+    ...CRANE_SOLIDS.filter((part) => part.id.startsWith('scrap-crane-post-')).flatMap(({ center: [x] }): StaticBoxSpec[] => [
+      { center: [x, FLOOR_Y + 0.1, CRANE.trackZ], size: [0.78, 0.2, 0.82], color: COLORS.metal },
+      { center: [x, CRANE.railY - 0.47, CRANE.trackZ], size: [0.53, 0.16, 0.59], color: COLORS.mustard },
+    ]),
+    ...([-1, 1] as const).flatMap((side): StaticBoxSpec[] => [
+      { center: [CRANE.pickupX + side * 0.95, FLOOR_Y + 0.009, CRANE.trackZ], size: [0.06, 0.018, 2.65], color: COLORS.mustard },
+      { center: [CRANE.pickupX, FLOOR_Y + 0.009, CRANE.trackZ + side * 1.32], size: [1.96, 0.018, 0.06], color: COLORS.mustard },
+    ]),
+  ];
+  return mergeColoredStaticBoxes(boxes);
 }
 
 function makeBoard() {
@@ -81,8 +69,8 @@ function makeBoard() {
   return { texture, material, update };
 }
 
-export function ScrapCrane({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
-  const support = useMemo(supportGeometry, []);
+export const ScrapCrane = memo(function ScrapCrane({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+  const supportBatches = useMemo(buildSupportBatches, []);
   const board = useMemo(makeBoard, []);
   const machine = useRef<THREE.Group>(null);
   const trolley = useRef<THREE.Mesh>(null);
@@ -94,10 +82,10 @@ export function ScrapCrane({ renderRef }: { renderRef: MutableRefObject<YardRend
     up: new THREE.Vector3(0, 1, 0),
   }), []);
   useEffect(() => () => {
-    support.dispose();
+    disposeStaticBatches(supportBatches);
     board.material.dispose();
     board.texture.dispose();
-  }, [board, support]);
+  }, [board, supportBatches]);
 
   useFrame(() => {
     const render = renderRef.current;
@@ -124,9 +112,11 @@ export function ScrapCrane({ renderRef }: { renderRef: MutableRefObject<YardRend
 
   return (
     <group name="scrap-crane" ref={machine}>
-      <mesh geometry={support} castShadow receiveShadow>
-        <Toon color="#ffffff" vertexColors />
-      </mesh>
+      {supportBatches.map((batch) => (
+        <mesh key={batch.key} geometry={batch.geometry} castShadow={batch.castShadow} receiveShadow={batch.receiveShadow}>
+          <Toon color="#ffffff" vertexColors />
+        </mesh>
+      ))}
       <mesh name="scrap-crane-trolley" ref={trolley} visible={false} castShadow>
         <boxGeometry args={[0.86, 0.28, 0.8]} />
         <Toon color={COLORS.mustard} />
@@ -154,4 +144,4 @@ export function ScrapCrane({ renderRef }: { renderRef: MutableRefObject<YardRend
       </mesh>
     </group>
   );
-}
+});

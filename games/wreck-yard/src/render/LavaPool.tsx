@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { LAVA, LAVA_BOUNDS, LAVA_SOLIDS } from '../sim/liquidAssets';
 import { useReducedMotionRef } from './reducedMotion';
+import { disposeStaticBatches, mergeColoredStaticBoxes } from './staticBatch';
 import { ART_STYLE } from './style/artStyle';
 import { Toon } from './style/toonMaterial';
 
@@ -74,10 +75,22 @@ function createLavaMaterial(): THREE.ShaderMaterial {
   });
 }
 
-export function LavaPool() {
+export const LavaPool = memo(function LavaPool() {
   const material = useMemo(createLavaMaterial, []);
+  const basinBatches = useMemo(() => mergeColoredStaticBoxes(
+    LAVA_SOLIDS.map((box) => ({
+      center: box.center,
+      size: box.size,
+      color: ART_STYLE.palette.concreteShade,
+      castShadow: false,
+      receiveShadow: false,
+    })),
+  ), []);
   const reducedMotion = useReducedMotionRef();
-  useEffect(() => () => material.dispose(), [material]);
+  useEffect(() => () => {
+    material.dispose();
+    disposeStaticBatches(basinBatches);
+  }, [material, basinBatches]);
 
   useFrame((_, delta) => {
     if (!reducedMotion.current) material.uniforms.time!.value += Math.min(delta, 0.1);
@@ -85,10 +98,9 @@ export function LavaPool() {
 
   return (
     <group name="liquid-assets-lava" userData={{ departmentId: 'float', bounds: LAVA_BOUNDS }}>
-      {LAVA_SOLIDS.map((box) => (
-        <mesh key={box.id} name={box.id} position={[...box.center]} raycast={noRaycast}>
-          <boxGeometry args={[...box.size]} />
-          <Toon color={ART_STYLE.palette.concreteShade} />
+      {basinBatches.map((batch) => (
+        <mesh key={batch.key} geometry={batch.geometry} raycast={noRaycast}>
+          <Toon color="#ffffff" vertexColors />
         </mesh>
       ))}
       <mesh
@@ -102,4 +114,4 @@ export function LavaPool() {
       </mesh>
     </group>
   );
-}
+});

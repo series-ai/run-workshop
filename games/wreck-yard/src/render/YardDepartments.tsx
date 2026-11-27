@@ -1,9 +1,8 @@
-import { useEffect, useMemo, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DEPARTMENTS, DEPARTMENT_RENDER_BUDGET, type Department, type DepartmentPoint } from '../scene/departments';
 import { FLOOR_Y, getTerrainHeightAt } from '../sim/constants';
-import type { YardRender } from './presentation';
 import { ART_STYLE } from './style/artStyle';
 
 const INK = ART_STYLE.palette.ink;
@@ -196,7 +195,7 @@ function createDepartmentAssets() {
   return { atlas, material, signs, floor, paint, paintMaterial };
 }
 
-export function YardDepartments({ renderRef: _renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+export const YardDepartments = memo(function YardDepartments() {
   const assets = useMemo(createDepartmentAssets, []);
   useEffect(() => () => {
     assets.atlas.dispose();
@@ -215,4 +214,4 @@ export function YardDepartments({ renderRef: _renderRef }: { renderRef: MutableR
       {DEPARTMENTS.map((department) => <group key={department.id} name={`yard-department-${department.id}`} position={[...department.sign.center]} userData={{ departmentId: department.id, text: department.title, department }} />)}
     </group>
   );
-}
+});

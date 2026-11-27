@@ -4,7 +4,6 @@ import type { SyncplayRunnerStatus } from '@series-inc/rundot-syncplay/browser';
 import { lerp, lerpAngle, quatNlerp, type Quat, type Vec3 } from '../sim/math';
 import { isShell, type YardPhysicsBody3D } from '../sim/physics';
 import type { BuggyWheelState, ContraptionState, Impact, YardBody, YardState, YardStats, ToolFeedback } from '../sim/state';
-import { TANK_SPEC } from '../sim/constants';
 import type { SoundMotion } from '../audio/cues';
 import { beginPhase, endPhase, perfActive, perfCount } from '../perf/recorder';
 import { resolveUseTarget, type UseTarget } from '../sim/useTarget';
@@ -53,7 +52,6 @@ export interface YardRender {
   readonly contraptions: ContraptionState;
   /** Hard contacts of the last few ticks (sim/impacts.ts): hit sounds and hit effects. */
   readonly impacts: readonly Impact[];
-  readonly floating: number;
 }
 
 interface CachedBodyRender {
@@ -113,21 +111,12 @@ export function projectYard(state: YardState, context: { readonly localSlot: num
     }
   }
 
-  let floating = 0;
   for (const physics of state.world.bodies) {
     if (isShell(physics.id)) continue;
     const cached = cachedBodyRender(physics, dimsById.get(physics.id));
     const submerged = submergedBodyIds.has(physics.id);
     poses.set(physics.id, cached.pose);
     soundMotions.set(physics.id, submerged ? cached.soundWet : cached.soundDry);
-    const isSubmerged = submergedBodyIds.size > 0
-      ? submerged
-      : (physics.kind === 'dynamic' && physics.y < TANK_SPEC.surfaceY + 0.3 && physics.y > TANK_SPEC.bottomY
-        && Math.abs(physics.x - TANK_SPEC.center[0]) < TANK_SPEC.innerSize[0] * 0.5
-        && Math.abs(physics.z - TANK_SPEC.center[2]) < TANK_SPEC.innerSize[2] * 0.5);
-    if (isSubmerged) {
-      floating += 1;
-    }
   }
 
   const players: PlayerRenderPose[] = state.players.filter((p) => p.active).map((p) => ({
@@ -165,7 +154,6 @@ export function projectYard(state: YardState, context: { readonly localSlot: num
     contraptions: state.contraptions,
     impacts: state.impacts,
     attractions: state.attractions,
-    floating,
   };
   endPhase('render.project', phaseStart);
   return render;

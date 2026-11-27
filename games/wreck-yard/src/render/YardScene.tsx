@@ -130,7 +130,7 @@ function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback,
       <Contraptions renderRef={renderRef} />
       <StorageAttraction renderRef={renderRef} />
       <ReturnsDepartment />
-      <YardDepartments renderRef={renderRef} />
+      <YardDepartments />
       <LostPropertyBelt renderRef={renderRef} />
       <ScrapCrane renderRef={renderRef} />
       <AirTest renderRef={renderRef} />
