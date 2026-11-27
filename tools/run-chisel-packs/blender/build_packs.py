@@ -27,6 +27,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 import polykit as pk  # noqa: E402
 from build_core import HUMAN_HEIGHT_MULTIPLIER  # noqa: E402
 import medieval_characters as mc  # noqa: E402
+import ww2_characters as wc  # noqa: E402
 from polykit import X, Y, Z, V  # noqa: E402
 
 SOURCE_RIG = pk.TOOL_ROOT / 'assets/source/ual1-base.glb'
@@ -1685,10 +1686,12 @@ PACK_TABLE = {
             ('torso', torso_ww2_rail_bibs, 'Railway Bib Overalls', {}),
             ('torso', torso_ww2_orderly_wrap, 'Wrap Work Smock', {}),
             ('headwear', headwear_rail_flatcap, 'Railway Flat Cap', {'hides_hair': True}),
+            *wc.WW2_EXTRA_PARTS,
         ],
         'held': [(held_rifle, 'Service Rifle', 'hand_r'), (held_smg, 'Submachine Gun', 'hand_r'),
                  (held_pistol, 'Service Pistol', 'hand_r'), (held_ammo_can, 'Ammo Can', 'hand_l'),
-                 (held_ww2_dispatch, 'Inspection Dispatch', 'hand_l')],
+                 (held_ww2_dispatch, 'Inspection Dispatch', 'hand_l'),
+                 *wc.WW2_EXTRA_HELD],
         'props': [(prop_sandbag_wall, 'Sandbag Wall'), (prop_jerrycan, 'Jerrycan'), (prop_ammo_crate, 'Ammo Crate'),
                   (prop_field_radio, 'Field Radio')],
         'presets': [
@@ -1718,6 +1721,7 @@ PACK_TABLE = {
                    dict(pk.COLOR_DIRECTION['packs']['ww2']['avatar'], primary='#dbd5bd', secondary='#6a796f', accent='#966652'),
                    body='body_slim', head='head_cheerful', hair='hair_short_part',
                    torso='torso_ww2_orderly_wrap', legs='legs_ww2_field_trousers', legRatio=0.88),
+            *wc.ww2_extra_presets(preset),
         ],
     },
     'sim': {

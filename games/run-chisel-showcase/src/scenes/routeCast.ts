@@ -19,16 +19,20 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'medieval_wizard', position: [1.95, 2.86, 10.1], rotationY: -0.85, clip: 'Idle_Loop', holdPhase: 0.15 },
   ],
   'ww2/kestrel-head-front': [
-    // Allied infantry advancing down the bombed French street.
+    // Allied squad advancing down the bombed French street (rifleman, officer, paratrooper, medic, radioman).
     { presetId: 'ww2_rifleman', position: [-19.4, 0.24, -22.3], rotationY: 1.48, clip: 'Ranged_2H_Aiming', holdPhase: 0.35 },
     { presetId: 'ww2_officer', position: [-17.4, 0.24, -19.8], rotationY: 1.95, clip: 'Pistol_Idle_Loop', holdPhase: 0.2 },
-    { presetId: 'ww2_sapper', position: [-11.8, 0.24, -21.4], rotationY: 1.52, clip: 'Walk_Loop', holdPhase: 0.55 },
+    { presetId: 'ww2_paratrooper', position: [-15.2, 0.24, -22.4], rotationY: 1.38, clip: 'Pistol_Idle_Loop', holdPhase: 0.5 },
+    { presetId: 'ww2_medic', position: [-13.6, 0.24, -19.9], rotationY: 1.72, clip: 'Idle_Loop', holdPhase: 0.4 },
+    { presetId: 'ww2_radioman', position: [-11.8, 0.24, -21.4], rotationY: 1.52, clip: 'Idle_Loop', holdPhase: 0.55 },
   ],
   'ww2/alderwick-exchange': [
-    // Checkpoint guards positioned cleanly behind the red-and-white barrier & beside the sandbags.
+    // Checkpoint & rail hub garrison (officer, Commonwealth tommy, British commando, field nurse, resistance partisan).
     { presetId: 'ww2_officer', position: [-30.6, 0.24, -1.1], rotationY: -1.42, clip: 'Pistol_Idle_Loop', holdPhase: 0.25 },
-    { presetId: 'ww2_rifleman', position: [-30.4, 0.24, 1.25], rotationY: -1.78, clip: 'Ranged_2H_Aiming', holdPhase: 0.45 },
-    { presetId: 'ww2_sapper', position: [-25.8, 0.24, -1.2], rotationY: -1.6, clip: 'Walk_Loop', holdPhase: 0.3 },
+    { presetId: 'ww2_tommy', position: [-30.4, 0.24, 1.25], rotationY: -1.78, clip: 'Ranged_2H_Aiming', holdPhase: 0.45 },
+    { presetId: 'ww2_commando', position: [-27.8, 0.24, -1.45], rotationY: -1.55, clip: 'Pistol_Idle_Loop', holdPhase: 0.35 },
+    { presetId: 'ww2_field_nurse', position: [-26.1, 0.24, 1.15], rotationY: -1.85, clip: 'Idle_Loop', holdPhase: 0.2 },
+    { presetId: 'ww2_resistance', position: [-25.2, 0.24, -1.2], rotationY: -1.6, clip: 'Pistol_Idle_Loop', holdPhase: 0.3 },
   ],
   'sim/kestrel_cross': [
     // Park jogger under the pergola and neighbors standing cleanly past the pergola posts.
