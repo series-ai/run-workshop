@@ -1,9 +1,21 @@
-"""Cyberpunk / Sci-Fi Cyber City character pack — sculpted to Synty Studios'
-POLYGON Sci-Fi Cyber City silhouette, helmet, weapon, and emissive neon standard!
+"""Cyberpunk / Sci-Fi Cyber City character pack — artist-sculpted to Synty Studios'
+POLYGON Sci-Fi Cyber City standard within RUN Chisel's S23 Ultra 120 Hz UAL1 contract!
 
-Every silhouette uses generous outerwear volume, crisp 3D beveled armor/lapel panels,
-chunky cargo pockets & shin guards, wide sculpted angular helmets (never narrow oval eggs),
-detailed sci-fi weapons, heroic proportions, and zero-draw-call `accent` emissive glow:
+Features:
+  - True sculpted angular Synty helmets (curved Halo/Cyber-Soldier shell w/ V-angled glowing
+    visor & armor cheeks; spaced 4-lens Quad-Optics riot helmet; flat-dome Cyber-Cat screen
+    helmet w/ expressive slanted glowing cat-eyes; chiseled metallic Cyber-Skull Cowboy;
+    layered jagged anime punk hair w/ hex dual-filter gas mask; street bucket hat w/ shades)
+  - Chunky layered outerwear (open 5-ring white-trimmed trenchcoat, open V-lapel cropped
+    techwear bomber, split-plate heavy exo-armor, tactical flak-vest w/ chrome cyber-arms,
+    oversized draped-hood streetwear hoodie, clean-plated segmented synthetic android chassis)
+  - Sculpted legs w/ 3D cargo pockets, thigh holsters, knee guards & sleek prosthetic shins
+  - Detailed glowing weapons (bezeled Energy Riot Shield, winged Cyber Greatsword, hand-caged
+    Shock Baton, two-tone Pulse Rifle w/ plasma core, heavy-shroud Rail Blaster)
+  - Synty cool blue-slate charcoal palettes (#2b3242..#363f52) so every facet catches rim light,
+    paired with zero-draw-call `accent` emissive glow in PolyAvatar.tsx.
+
+Slot ceilings:
   torso <= 516 | legs <= 420 | headwear <= 166 (hides_hair=True) | back <= 134 |
   held (hand_r) <= 192 | held (hand_l) <= 152.
 """
@@ -194,7 +206,7 @@ def _wide_head_ring(shape, height, grow, sx=1.10, sz=1.02, dz=0.0):
 # --------------------------------------------------------------------------
 
 def torso_cyber_trenchcoat(part, body):
-    """Synty Cyber Detective long open trenchcoat: broad shoulders, flared collar & bold white 3D lapels."""
+    """Synty Cyber Detective long open trenchcoat: flared upturned collar, bold white 3D lapels & coat-tail trim."""
     part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist', 'legs_seat_sides', 'legs_seat_back']
     neck = body.torso['neck_base'].y
     chest_y = body.torso['chest'].y
@@ -206,8 +218,8 @@ def torso_cyber_trenchcoat(part, body):
         ('chest', 0.023),
         ('shoulder', 0.020),
         ('neck_base', 0.012),
-    ], 'primary', sleeves=True, band_ao=[-0.04, 0.0, 0.02, 0.04, 0.02])
-    # Dramatic Synty 5-ring long open trenchcoat skirt (generous outer thigh clearance so even 3D cargo pockets clear with 0 clip!).
+    ], 'primary', sleeves=True, band_ao=[-0.04, 0.0, 0.02, 0.06, 0.04])
+    # Dramatic Synty 5-ring long open trenchcoat skirt (generous thigh clearance for 3D cargo pockets!).
     skirt_rings = pk.skirt_tail_rings(body, [
         {'y': 1.158, 'clearance': 0.004, 'back_x': 0.012, 'front_x': 0.048},
         {'y': 1.060, 'clearance': 0.024, 'back_x': 0.014, 'front_x': 0.064, 'front_pad': 0.028, 'back_pad': 0.026},
@@ -223,21 +235,21 @@ def torso_cyber_trenchcoat(part, body):
     )
     with part.mirrored():
         part.loft(skirt_rings, 'primary', cell_skins=skirt_cells, closed=False,
-                  band_ao=[0.0, 0.0, 0.0, -0.04],
-                  two_sided=True, thickness=0.004, inner_region='secondary', inner_ao=-0.22)
-        # Signature Synty BOLD BRIGHT WHITE vertical edge trim along the front coat-tail opening!
+                  band_ao=[0.0, 0.02, 0.02, -0.02],
+                  two_sided=True, thickness=0.004, inner_region='secondary', inner_ao=-0.20)
+        # Bold Synty ceramic-white vertical edge trim running continuously down the open coat front!
         t_skins = [pk.skirt_skin(1.0), pk.skirt_skin(0.35), pk.skirt_skin(0.06), pk.skirt_skin(0.0), pk.skirt_skin(0.0)]
         edge_rings = [
-            [r[-1] + V(0.002, 0.0, 0.005), r[-1] + V(0.022, 0.0, 0.003)]
+            [r[-1] + V(0.002, 0.0, 0.006), r[-1] + V(0.026, 0.0, 0.004)]
             for r in skirt_rings
         ]
         part.loft(edge_rings, 'metal', closed=False, toward=Z, ring_skins=t_skins, ao=0.18)
-    # High dramatic flared Blade Runner collar with bright ceramic rim!
+    # High flared Blade Runner standing collar with glowing cyan inner collar accent!
     _torso_stack(part, body, [
         ('neck_base', 0.013, {'y': neck - 0.004}),
         ('neck_base', 0.026, {'y': neck + 0.052, 'widen': 0.016, 'back': 0.028, 'skin': SKIN_NECK}),
-    ], 'primary', ao=0.06)
-    # Rich contrasting inner vest + chunky waist belt buckle!
+    ], 'primary', ao=0.08)
+    # Contrasting inner detective vest + metallic waist belt buckle + glowing cyan chest data pin!
     _front_strip(part, body, [
         (1.160, 0.038, 0.029),
         (1.265, 0.038, 0.028),
@@ -245,17 +257,18 @@ def torso_cyber_trenchcoat(part, body):
         (chest_y, 0.042, 0.032),
         (sh_y, 0.040, 0.030),
         (neck - 0.004, 0.028, 0.021),
-    ], 'secondary', ao=-0.04)
+    ], 'secondary', ao=0.02)
     _torso_plate(part, body, 1.195, 2, 0.034, 0.084, 0.042, 0.010, 'metal', shrink=0.86, ao=0.12)
-    # BOLD 3D sculpted white/ceramic coat lapels flanking the open chest!
+    _torso_plate(part, body, 1.440, 2, 0.036, 0.028, 0.016, 0.005, 'accent', shrink=0.90, ao=0.28)
+    # Bold sculpted ceramic-white coat lapels seamlessly connecting to the coat-tail edge trim!
     with part.mirrored():
         with part.skinned(pk.SKIN_TORSO):
             lp_rings, lp_refs = [], []
             for y, x0, x1, g in (
-                (1.160, 0.038, 0.068, 0.033),
-                (1.290, 0.040, 0.074, 0.033),
-                (chest_y, 0.042, 0.088, 0.036),
-                (sh_y, 0.038, 0.080, 0.034),
+                (1.160, 0.040, 0.072, 0.033),
+                (1.290, 0.042, 0.078, 0.033),
+                (chest_y, 0.044, 0.092, 0.036),
+                (sh_y, 0.040, 0.084, 0.034),
             ):
                 lim = pk.station_at(body, y).w * 0.84
                 lp_rings.append([pk.torso_point(body, y, min(x0, lim - 0.014), g),
@@ -264,22 +277,20 @@ def torso_cyber_trenchcoat(part, body):
                                 pk.torso_point(body, y, min(x1, lim))])
             part.loft(lp_rings, 'metal', refs=lp_refs, closed=False, toward=Z, ao=0.18)
     with part.mirrored():
-        # Chunky tailored trenchcoat sleeves with glowing wrist data bands!
         _arm_stack(part, body, [
             (0, 0.012), (1, 0.018), (2, 0.017), (3, 0.011),
             (4, 0.016), (5.45, 0.017), (5.75, 0.012), (6.0, 0.011), (6.0, 0.000, 0.654),
         ], 'primary', armhole=armhole,
             band_regions=['primary', 'primary', 'primary', 'primary', 'primary', 'accent', 'metal', 'metal'],
-            band_ao=[0.02, 0.04, 0.0, -0.04, 0.02, 0.24, 0.10, -0.22])
+            band_ao=[0.02, 0.06, 0.02, -0.04, 0.04, 0.26, 0.10, -0.22])
 
 
 def torso_cyber_cropped_tech(part, body):
-    """Synty Chunky Cropped Techwear Puffer/Bomber Jacket with flared collar, shoulder shells & fitted crop."""
+    """Synty Chunky Cropped Techwear Puffer Bomber with open V-front lapels, flared collar & shoulder shells."""
     part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
     neck = body.torso['neck_base'].y
     chest_y = body.torso['chest'].y
     sh_y = body.torso['shoulder'].y
-    # True bulky cropped Synty bomber silhouette stepping sharply in at the high waist!
     armhole = _torso_stack(part, body, [
         ('hips', 0.013, {'y': 1.074, 'hem': 0.010}),
         ('belt', 0.012),
@@ -289,36 +300,35 @@ def torso_cyber_cropped_tech(part, body):
         ('chest', 0.024),
         ('shoulder', 0.020),
         ('neck_base', 0.012),
-        ('neck_base', 0.024, {'y': neck + 0.050, 'widen': 0.012, 'back': 0.024, 'front': 0.008, 'skin': SKIN_NECK}),
+        ('neck_base', 0.025, {'y': neck + 0.050, 'widen': 0.014, 'back': 0.026, 'front': 0.008, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['secondary', 'metal', 'secondary', 'primary', 'primary', 'primary', 'primary', 'primary'],
-        band_ao=[-0.08, 0.08, -0.18, 0.04, 0.08, 0.08, 0.04, 0.10])
-    # Bold contrasting inner crop top visible inside the open bomber jacket (`metal` satin/white so it doesn't blow out)!
+        band_ao=[-0.08, 0.10, -0.18, 0.04, 0.08, 0.08, 0.04, 0.10])
+    # Wide vibrant open-front inner crop top (reads unmistakably as a full inner shirt, NOT a narrow tie!).
     _front_strip(part, body, [
-        (1.135, 0.036, 0.022),
-        (1.248, 0.038, 0.032),
-        (1.365, 0.040, 0.032),
-        (chest_y, 0.042, 0.033),
-        (sh_y, 0.038, 0.030),
-        (neck - 0.004, 0.026, 0.020),
-    ], 'metal', ao=0.12)
-    # Chunky 3D beveled bomber jacket lapels + waist utility buckle!
+        (1.135, 0.044, 0.022),
+        (1.248, 0.048, 0.032),
+        (1.365, 0.054, 0.032),
+        (chest_y, 0.058, 0.033),
+        (sh_y, 0.048, 0.030),
+        (neck - 0.004, 0.032, 0.020),
+    ], 'metal', ao=0.14)
+    # Chunky 3D open bomber jacket flaps framing the wide inner top!
     with part.mirrored():
         _front_bevel_panel(part, body, [
-            (1.255, 0.080, 0.040, 0.028, 0.039),
-            (chest_y, 0.088, 0.042, 0.029, 0.041),
-            (sh_y, 0.072, 0.038, 0.026, 0.036),
+            (1.255, 0.090, 0.050, 0.028, 0.039),
+            (chest_y, 0.102, 0.058, 0.029, 0.041),
+            (sh_y, 0.082, 0.048, 0.026, 0.036),
         ], 'primary', inset=0.005, ao=0.08)
     _belt(part, body, 1.138, 0.015, 0.042, 'secondary', bulge=0.009, ao=-0.06)
-    _torso_plate(part, body, 1.138, 2, 0.028, 0.052, 0.038, 0.010, 'accent', shrink=0.84, ao=0.24)
+    _torso_plate(part, body, 1.138, 2, 0.028, 0.054, 0.038, 0.010, 'accent', shrink=0.84, ao=0.26)
     with part.mirrored():
-        # Chunky puffer techwear sleeves (slim at armpit/elbow crease so zero clipping!) + sculpted shoulder shells!
         _arm_stack(part, body, [
             (0, 0.012), (1, 0.021), (2, 0.020), (3, 0.011),
             (4, 0.019), (5.45, 0.020), (5.75, 0.012), (6.0, 0.011), (6.0, 0.000, 0.654),
         ], 'primary', armhole=armhole,
             band_regions=['primary', 'primary', 'primary', 'secondary', 'primary', 'accent', 'secondary', 'secondary'],
-            band_ao=[0.04, 0.06, 0.02, -0.10, 0.06, 0.24, -0.06, -0.22])
+            band_ao=[0.04, 0.06, 0.02, -0.10, 0.06, 0.26, -0.06, -0.22])
         with part.skinned(SKIN_PAULDRON_L):
             part.loft([pk.arm_ring(body, 0.96, 0.027), pk.arm_ring(body, 1.24, 0.030), pk.arm_ring(body, 1.54, 0.021)],
                       'metal', cap_start=False, cap_end=True, band_regions=['metal', 'accent'], ao=0.10)
@@ -341,27 +351,24 @@ def torso_cyber_heavy_exo(part, body):
         ('neck_base', 0.021, {'y': neck + 0.046, 'widen': 0.006, 'back': 0.016, 'front': 0.010, 'skin': SKIN_NECK}),
     ], 'secondary', sleeves=True,
         band_regions=['secondary', 'primary', 'secondary', 'secondary', 'secondary', 'metal', 'secondary'],
-        band_ao=[-0.08, 0.06, -0.08, 0.02, 0.04, 0.10, -0.04])
-    # Sculpted SPLIT left/right beveled pectoral armor plates flanking a glowing sternum reactor core!
+        band_ao=[-0.06, 0.06, -0.06, 0.04, 0.06, 0.12, -0.02])
     with part.mirrored():
         _front_bevel_panel(part, body, [
             (1.320, 0.092, 0.018, 0.025, 0.039),
             (chest_y, 0.104, 0.020, 0.028, 0.043),
             (sh_y, 0.082, 0.018, 0.025, 0.037),
         ], 'primary', inset=0.006, ao=0.08)
-        # Side hip tactical ammo pouches on the heavy belt!
-        _torso_plate(part, body, 1.135, 1, 0.031, 0.064, 0.056, 0.016, 'secondary', shrink=0.84, ao=-0.04)
+        _torso_plate(part, body, 1.135, 1, 0.031, 0.064, 0.056, 0.016, 'secondary', shrink=0.84, ao=-0.02)
     _torso_plate(part, body, chest_y - 0.008, 2, 0.035, 0.034, 0.052, 0.008, 'accent', shrink=0.86, ao=0.28)
-    _belt(part, body, 1.135, 0.020, 0.056, 'primary', bulge=0.010, ao=0.04)
-    _torso_plate(part, body, 1.135, 2, 0.034, 0.064, 0.048, 0.014, 'metal', shrink=0.82, ao=0.12)
+    _belt(part, body, 1.135, 0.020, 0.056, 'primary', bulge=0.010, ao=0.06)
+    _torso_plate(part, body, 1.135, 2, 0.034, 0.064, 0.048, 0.014, 'metal', shrink=0.82, ao=0.14)
     with part.mirrored():
-        # Chunky armored sleeves + armored forearm gauntlets + MASSIVE Synty angled shoulder pauldrons!
         _arm_stack(part, body, [
             (0, 0.012), (1, 0.017), (2, 0.015), (3, 0.010),
             (4, 0.018), (5.45, 0.019), (5.75, 0.012), (6.0, 0.011), (6.0, 0.000, 0.654),
         ], 'secondary', armhole=armhole,
             band_regions=['secondary', 'secondary', 'metal', 'secondary', 'metal', 'accent', 'secondary', 'secondary'],
-            band_ao=[0.0, 0.02, 0.08, -0.08, 0.08, 0.26, -0.04, -0.22])
+            band_ao=[0.0, 0.04, 0.10, -0.06, 0.10, 0.28, -0.02, -0.22])
         with part.skinned(SKIN_PAULDRON_L):
             part.loft([pk.arm_ring(body, 0.94, 0.031), pk.arm_ring(body, 1.24, 0.035), pk.arm_ring(body, 1.56, 0.022)],
                       'secondary', cap_start=False, cap_end=True, band_regions=['primary', 'accent'], ao=0.10)
@@ -384,36 +391,33 @@ def torso_cyber_street_vest(part, body):
         ('neck_base', 0.022, {'y': neck + 0.046, 'widen': 0.010, 'back': 0.020, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['secondary', 'primary', 'primary', 'primary', 'primary', 'secondary', 'secondary'],
-        band_ao=[-0.08, 0.0, 0.02, 0.06, 0.06, -0.04, 0.06])
-    # Sculpted 3D vest chest armor panels + dual tactical chest pouches + glowing utility belt!
+        band_ao=[-0.06, 0.02, 0.04, 0.08, 0.08, -0.02, 0.08])
     with part.mirrored():
         _front_bevel_panel(part, body, [
             (1.240, 0.088, 0.016, 0.025, 0.036),
             (chest_y, 0.098, 0.018, 0.028, 0.040),
             (sh_y, 0.078, 0.016, 0.025, 0.035),
-        ], 'primary', inset=0.005, ao=0.06)
-        _torso_plate(part, body, 1.410, 1, 0.038, 0.062, 0.048, 0.014, 'secondary', shrink=0.82, ao=-0.04)
-        _torso_plate(part, body, 1.410, 1, 0.050, 0.036, 0.014, 0.005, 'metal', shrink=0.88, ao=0.14)
-    _belt(part, body, 1.135, 0.021, 0.054, 'accent', bulge=0.010, ao=0.16)
-    _torso_plate(part, body, 1.135, 2, 0.035, 0.060, 0.046, 0.013, 'metal', shrink=0.82, ao=0.14)
+        ], 'primary', inset=0.005, ao=0.08)
+        _torso_plate(part, body, 1.410, 1, 0.038, 0.062, 0.048, 0.014, 'secondary', shrink=0.82, ao=-0.02)
+        _torso_plate(part, body, 1.410, 1, 0.050, 0.036, 0.014, 0.005, 'metal', shrink=0.88, ao=0.16)
+    _belt(part, body, 1.135, 0.021, 0.054, 'accent', bulge=0.010, ao=0.18)
+    _torso_plate(part, body, 1.135, 2, 0.035, 0.060, 0.046, 0.013, 'metal', shrink=0.82, ao=0.16)
     with part.mirrored():
-        # Iconic Synty EXPOSED SCULPTED CHROME CYBERNETIC ARMS with mechanical shoulder caps & dark joints!
         _arm_stack(part, body, [
             (0, 0.011), (1, 0.017), (2, 0.012), (3, 0.006),
             (4, 0.016), (5.45, 0.017), (5.75, 0.010), (6.0, 0.011), (6.0, 0.000, 0.654),
         ], 'metal', armhole=armhole,
             band_regions=['metal', 'metal', 'secondary', 'metal', 'metal', 'accent', 'secondary', 'secondary'],
-            band_ao=[0.10, 0.08, -0.18, 0.08, 0.08, 0.24, -0.06, -0.22])
+            band_ao=[0.12, 0.10, -0.16, 0.10, 0.10, 0.26, -0.04, -0.22])
         with part.skinned(SKIN_PAULDRON_L):
             part.loft([pk.arm_ring(body, 0.94, 0.026), pk.arm_ring(body, 1.24, 0.028), pk.arm_ring(body, 1.52, 0.019)],
-                      'secondary', cap_start=False, cap_end=True, band_regions=['secondary', 'metal'], ao=0.04)
+                      'secondary', cap_start=False, cap_end=True, band_regions=['secondary', 'metal'], ao=0.06)
 
 
 def torso_cyber_street_hoodie(part, body):
-    """Synty Massive Oversized Streetwear Tech Hoodie with draped cowl hood & glowing layered hem."""
+    """Synty Massive Oversized Streetwear Tech Hoodie with draped dark cowl hood & glowing layered hem."""
     part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
     neck = body.torso['neck_base'].y
-    # True baggy oversized streetwear hoodie silhouette!
     armhole = _torso_stack(part, body, [
         ('hips', 0.021, {'y': 1.052, 'hem': 0.015}),
         ('belt', 0.026, {'y': 1.138}),
@@ -425,59 +429,57 @@ def torso_cyber_street_hoodie(part, body):
         ('neck_base', 0.029, {'y': neck + 0.050, 'widen': 0.018, 'back': 0.038, 'front': 0.014, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['accent', 'primary', 'primary', 'primary', 'primary', 'primary', 'secondary'],
-        band_ao=[0.16, -0.06, 0.02, 0.06, 0.06, 0.04, -0.06])
-    # Bold dark streetwear chest graphic + glowing tech bar + chunky kangaroo pocket!
-    _torso_plate(part, body, 1.405, 2, 0.034, 0.104, 0.064, 0.010, 'secondary', shrink=0.88, ao=-0.06)
-    _torso_plate(part, body, 1.405, 2, 0.043, 0.072, 0.020, 0.005, 'accent', shrink=0.90, ao=0.26)
-    _torso_plate(part, body, 1.210, 2, 0.033, 0.164, 0.082, 0.016, 'primary', shrink=0.84, ao=0.06)
+        band_ao=[0.18, -0.04, 0.04, 0.08, 0.08, 0.06, -0.04])
+    _torso_plate(part, body, 1.405, 2, 0.039, 0.108, 0.066, 0.010, 'secondary', shrink=0.88, ao=-0.04)
+    _torso_plate(part, body, 1.405, 2, 0.048, 0.074, 0.020, 0.005, 'accent', shrink=0.90, ao=0.28)
+    _torso_plate(part, body, 1.210, 2, 0.033, 0.168, 0.084, 0.016, 'primary', shrink=0.84, ao=0.08)
     with part.mirrored():
-        # Big baggy streetwear puffer sleeves tapering sharply into dark tech gloves!
         _arm_stack(part, body, [
             (0, 0.013), (1, 0.022), (2, 0.021), (3, 0.012),
             (4, 0.020), (5.45, 0.019), (5.75, 0.011), (6.0, 0.010), (6.0, 0.000, 0.654),
         ], 'primary', armhole=armhole,
             band_regions=['primary', 'primary', 'primary', 'primary', 'primary', 'secondary', 'secondary', 'secondary'],
-            band_ao=[0.04, 0.06, 0.02, -0.06, 0.04, -0.08, -0.08, -0.22])
+            band_ao=[0.04, 0.08, 0.04, -0.04, 0.06, -0.06, -0.06, -0.22])
         with part.skinned(SKIN_PAULDRON_L):
             part.loft([pk.arm_ring(body, 0.94, 0.027), pk.arm_ring(body, 1.20, 0.029), pk.arm_ring(body, 1.46, 0.021)],
-                      'secondary', cap_start=False, cap_end=True, band_regions=['secondary', 'accent'], ao=0.04)
+                      'secondary', cap_start=False, cap_end=True, band_regions=['secondary', 'accent'], ao=0.06)
 
 
 def torso_cyber_android_chassis(part, body):
-    """Synty Sculpted Synthetic Android Frame: broad beveled pectoral carapace + narrow skeletal waist & pauldrons."""
+    """Synty Clean-Plated Synthetic Android Frame: continuous sculpted armor shells + thin recessed joint seams."""
     part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
     neck = body.torso['neck_base'].y
     chest_y = body.torso['chest'].y
     sh_y = body.torso['shoulder'].y
-    # Dramatic Synty android silhouette: broad chest armor over deeply pinched dark mechanical waist!
+    # Clean robotic plates separated by ONE tight recessed mechanical waist seam (no bumblebee zebra stripes!).
     armhole = _torso_stack(part, body, [
         ('hips', 0.017, {'y': 1.074, 'hem': 0.011}),
-        ('belt', 0.008),
-        ('waist', 0.014),
-        ('ribs', 0.009),
-        ('chest', 0.023),
-        ('shoulder', 0.020),
-        ('neck_base', 0.008),
+        ('belt', 0.010, {'y': 1.145}),
+        ('waist', 0.011, {'y': 1.200}),
+        ('ribs', 0.018),
+        ('chest', 0.024),
+        ('shoulder', 0.021),
+        ('neck_base', 0.009),
         ('neck_base', 0.011, {'y': neck + 0.034, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
-        band_regions=['primary', 'secondary', 'primary', 'secondary', 'primary', 'secondary', 'secondary'],
-        band_ao=[0.02, -0.18, 0.04, -0.18, 0.10, -0.14, -0.10])
+        band_regions=['primary', 'secondary', 'primary', 'primary', 'primary', 'secondary', 'secondary'],
+        band_ao=[0.04, -0.18, 0.04, 0.08, 0.10, -0.14, -0.10])
     # Sculpted split robotic chest carapace plates + glowing sternum core bar!
     with part.mirrored():
         _front_bevel_panel(part, body, [
-            (1.335, 0.090, 0.018, 0.018, 0.033),
-            (chest_y, 0.102, 0.020, 0.026, 0.040),
-            (sh_y, 0.080, 0.018, 0.022, 0.034),
+            (1.335, 0.090, 0.018, 0.032, 0.043),
+            (chest_y, 0.102, 0.020, 0.033, 0.045),
+            (sh_y, 0.080, 0.018, 0.029, 0.039),
         ], 'primary', inset=0.006, ao=0.10)
-    _torso_plate(part, body, chest_y - 0.006, 2, 0.034, 0.038, 0.048, 0.008, 'accent', shrink=0.86, ao=0.28)
+    _torso_plate(part, body, chest_y - 0.006, 2, 0.035, 0.038, 0.048, 0.008, 'accent', shrink=0.86, ao=0.28)
     with part.mirrored():
-        # Articulated robotic arms with sculpted shoulder ball-pauldrons & pinched dark elbow pistons!
+        # Clean continuous armored robotic arms with a crisp dark elbow joint ring!
         _arm_stack(part, body, [
-            (0, 0.008), (1, 0.016), (2, 0.015), (3, 0.006),
-            (4, 0.018), (5.45, 0.017), (5.75, 0.008), (6.0, 0.010), (6.0, 0.000, 0.654),
+            (0, 0.008), (1, 0.017), (2, 0.016), (3, 0.007),
+            (4, 0.018), (5.45, 0.017), (5.75, 0.009), (6.0, 0.010), (6.0, 0.000, 0.654),
         ], 'primary', armhole=armhole,
-            band_regions=['secondary', 'primary', 'secondary', 'primary', 'primary', 'secondary', 'metal', 'metal'],
-            band_ao=[-0.18, 0.08, -0.18, 0.10, 0.08, -0.14, 0.08, -0.20])
+            band_regions=['secondary', 'primary', 'secondary', 'primary', 'primary', 'secondary', 'primary', 'secondary'],
+            band_ao=[-0.16, 0.10, -0.18, 0.10, 0.08, -0.14, 0.06, -0.20])
         with part.skinned(SKIN_PAULDRON_L):
             part.loft([pk.arm_ring(body, 0.94, 0.026), pk.arm_ring(body, 1.22, 0.028), pk.arm_ring(body, 1.50, 0.019)],
                       'primary', cap_start=False, cap_end=True, band_regions=['primary', 'metal'], ao=0.10)
@@ -490,58 +492,55 @@ def torso_cyber_android_chassis(part, body):
 def legs_cyber_exo_greaves(part, body):
     """Synty Heavy Armored Cyber Trooper Greaves: thick thigh/shin plates, outer holsters & projecting knee guards."""
     part.covers = ['pelvis', 'thigh', 'shin', 'foot']
-    _pelvis_shell(part, body, 'secondary', grow=0.012, ao=-0.06)
+    _pelvis_shell(part, body, 'secondary', grow=0.012, ao=-0.04)
     with part.mirrored():
         _leg_stack(part, body, [
             (0, 0.013), (2, 0.019), (3, 0.018), (4, 0.020),
             (5, 0.020), (6, 0.012), (7, 0.008),
         ], 'secondary',
-            band_regions=['primary', 'secondary', 'secondary', 'secondary', 'primary', 'secondary'],
-            band_ao=[0.06, -0.08, 0.02, 0.04, 0.08, -0.08])
-        # Chunky projecting beveled knee armor guard + outer thigh armor holster!
+            band_regions=['primary', 'secondary', 'primary', 'primary', 'primary', 'secondary'],
+            band_ao=[0.06, -0.12, 0.04, 0.06, 0.08, -0.06])
         center, normal, _ = pk.facet(pk.leg_ring(body, 2.5, 0.020), 1)
         with part.skinned(pk.SKIN_LEG_L), part.anchored(pk.facet(pk.leg_ring(body, 2.5), 1)[0]):
             part.plate(center, normal, Y, 0.078, 0.104, 0.024, 'metal', shrink=0.74, ao=0.12)
         c_side, n_side, _ = pk.facet(pk.leg_ring(body, 1.3, 0.018), 0)
         with part.skinned(pk.SKIN_LEG_L), part.anchored(pk.facet(pk.leg_ring(body, 1.3), 0)[0]):
-            part.plate(c_side, n_side, Y, 0.078, 0.112, 0.018, 'secondary', shrink=0.80, ao=-0.02)
+            part.plate(c_side, n_side, Y, 0.078, 0.112, 0.018, 'secondary', shrink=0.80, ao=0.0)
         pk.build_foot(part, body, 'primary', grow=0.012, sole=0.024, sole_region='secondary')
 
 
 def legs_cyber_shorts_prosthetics(part, body):
-    """Synty Baggy Flared Cargo Shorts over razor-sleek chrome cybernetic lower legs & chunky sneakers."""
+    """Synty Baggy Flared Cargo Shorts over sleek chrome/dark cybernetic lower legs w/ razor-thin neon joint ring."""
     part.covers = ['pelvis', 'thigh', 'shin', 'foot']
-    _pelvis_shell(part, body, 'secondary', grow=0.014, ao=-0.06)
+    _pelvis_shell(part, body, 'secondary', grow=0.014, ao=-0.04)
     with part.mirrored():
-        # Dramatic Synty silhouette contrast: REALLY baggy cargo shorts -> slender prosthetic shins -> chunky sneakers!
+        # Dramatic Synty silhouette: baggy dark cargo shorts -> slender prosthetic shins w/ crisp glowing ankle cuff -> chunky sneakers!
         _leg_stack(part, body, [
-            (0, 0.014), (1.0, 0.026), (1.85, 0.029), (2.10, 0.005),
-            (3.0, 0.007), (4.2, 0.005), (5.2, 0.008), (6.0, 0.008), (7.0, 0.007),
+            (0, 0.014), (1.0, 0.026), (1.85, 0.029), (2.10, 0.006),
+            (3.0, 0.007), (4.2, 0.006), (5.15, 0.008), (6.0, 0.008), (7.0, 0.007),
         ], 'secondary',
-            band_regions=['secondary', 'secondary', 'secondary', 'metal', 'accent', 'metal', 'secondary', 'secondary'],
-            band_ao=[0.0, 0.04, -0.22, 0.10, 0.26, 0.08, -0.04, -0.08])
-        # Chunky futuristic tech-sneakers with glowing accent sole!
+            band_regions=['secondary', 'secondary', 'secondary', 'metal', 'secondary', 'accent', 'metal', 'secondary'],
+            band_ao=[0.0, 0.04, -0.22, 0.10, -0.06, 0.28, 0.08, -0.06])
         pk.build_foot(part, body, 'primary', grow=0.012, sole=0.024, sole_region='accent')
 
 
 def legs_cyber_street_cargos(part, body):
     """Synty Tapered Techwear Cargo Pants with 3D outer cargo pockets, beveled metallic knee pads & boots."""
     part.covers = ['pelvis', 'thigh', 'shin', 'foot']
-    _pelvis_shell(part, body, 'secondary', grow=0.011, ao=-0.06)
+    _pelvis_shell(part, body, 'secondary', grow=0.011, ao=-0.04)
     with part.mirrored():
         _leg_stack(part, body, [
             (0, 0.012), (2, 0.017), (3, 0.014), (4, 0.014),
             (5, 0.015), (6, 0.012), (7, 0.008),
         ], 'secondary',
             band_regions=['secondary', 'secondary', 'secondary', 'secondary', 'metal', 'secondary'],
-            band_ao=[0.02, -0.02, 0.0, 0.02, 0.10, -0.08])
-        # Sculpted metallic knee guard + chunky outer thigh cargo pocket!
+            band_ao=[0.02, -0.02, 0.02, 0.04, 0.12, -0.06])
         center, normal, _ = pk.facet(pk.leg_ring(body, 2.5, 0.017), 1)
         with part.skinned(pk.SKIN_LEG_L), part.anchored(pk.facet(pk.leg_ring(body, 2.5), 1)[0]):
-            part.plate(center, normal, Y, 0.072, 0.096, 0.018, 'metal', shrink=0.76, ao=0.12)
+            part.plate(center, normal, Y, 0.072, 0.096, 0.018, 'metal', shrink=0.76, ao=0.14)
         c_side, n_side, _ = pk.facet(pk.leg_ring(body, 1.3, 0.016), 0)
         with part.skinned(pk.SKIN_LEG_L), part.anchored(pk.facet(pk.leg_ring(body, 1.3), 0)[0]):
-            part.plate(c_side, n_side, Y, 0.074, 0.108, 0.018, 'secondary', shrink=0.82, ao=-0.02)
+            part.plate(c_side, n_side, Y, 0.074, 0.108, 0.018, 'secondary', shrink=0.82, ao=0.02)
         pk.build_foot(part, body, 'secondary', grow=0.012, sole=0.022, sole_region='primary')
 
 
@@ -550,151 +549,155 @@ def legs_cyber_street_cargos(part, body):
 # --------------------------------------------------------------------------
 
 def headwear_cyber_cat_screen(part, shape=ENVELOPE):
-    """Synty Iconic Cyber-Cat Screen-Face Helmet: wide rounded-cube head, edge-to-edge black screen & wide cat ears."""
+    """Synty Iconic Cyber-Cat Screen-Face Helmet: flat-curved rounded dome, expressive slanted cat-eyes & wide cat ears."""
     part.skin = pk.SKIN_HEAD
     grow = 0.020
-    # Wide, compact rounded-cube helmet (NOT a tall narrow white egg!).
+    # Smooth rounded-cube dome (cap_end=True, NO pointy pyramid roof!).
     r_chin = _wide_head_ring(shape, pk.HEAD_Y['plug'] + 0.014, grow, sx=1.02, sz=1.02)
-    r_jaw = _wide_head_ring(shape, pk.HEAD_Y['jaw'] + 0.008, grow + 0.004, sx=1.12, sz=1.06)
-    r_brow = _wide_head_ring(shape, BROW + 0.010, grow + 0.006, sx=1.14, sz=1.08)
-    r_top = _wide_head_ring(shape, pk.HEAD_Y['crown'] + 0.006, grow, sx=0.92, sz=0.90)
+    r_jaw = _wide_head_ring(shape, pk.HEAD_Y['jaw'] + 0.008, grow + 0.004, sx=1.13, sz=1.06)
+    r_brow = _wide_head_ring(shape, BROW + 0.012, grow + 0.006, sx=1.15, sz=1.08)
+    r_top = _wide_head_ring(shape, pk.HEAD_Y['crown'] + 0.010, grow, sx=0.90, sz=0.88)
     part.loft([r_chin, r_jaw, r_brow, r_top], 'primary',
-              tip_end=V(0.0, pk.HEAD_Y['crown'] + 0.016, pk.HEAD_Z),
-              band_regions=['primary', 'primary', 'primary', 'primary'],
-              band_ao=[-0.04, 0.06, 0.10, 0.12])
-    # HUGE edge-to-edge glossy pitch-black face screen spanning the entire front!
+              cap_end=True,
+              band_regions=['primary', 'primary', 'primary'],
+              band_ao=[-0.04, 0.06, 0.12])
+    # Huge edge-to-edge curved glossy black face screen!
     eye_y = pk.HEAD_Y['cheek'] + 0.016
     front_z = pk.head_front_z(shape, eye_y, grow + 0.008)
-    part.plate(V(0.0, eye_y, front_z), Z, Y, 0.166, 0.132, 0.012, 'secondary', shrink=0.88, ao=-0.26)
-    # Emissive glowing cyan cat eyes + cute cat mouth on the glossy black screen!
+    part.plate(V(0.0, eye_y, front_z), Z, Y, 0.168, 0.134, 0.012, 'secondary', shrink=0.88, ao=-0.26)
+    # Expressive slanted glowing cyan cat-eyes (^ ^) + cute glowing cat nose/smile!
     with part.mirrored():
-        part.plate(V(0.038, eye_y + 0.016, front_z + 0.012), Z, Y, 0.034, 0.022, 0.004, 'accent', shrink=0.90, ao=0.28)
-    part.plate(V(0.0, eye_y - 0.024, front_z + 0.012), Z, Y, 0.042, 0.012, 0.004, 'accent', shrink=0.90, ao=0.28)
-    # BIG WIDE sculpted triangular cat ears with glowing cyan inner face + glowing-rimmed headphone pods!
-    top_y = pk.HEAD_Y['crown'] + 0.002
+        part.plate(V(0.039, eye_y + 0.018, front_z + 0.012), Z, V(-0.24, 0.97, 0.0),
+                   0.036, 0.020, 0.004, 'accent', shrink=0.86, ao=0.28)
+    part.plate(V(0.0, eye_y - 0.020, front_z + 0.012), Z, Y, 0.034, 0.012, 0.004, 'accent', shrink=0.65, ao=0.28)
+    # Big wide sculpted triangular cat ears w/ glowing cyan inner faces + side headphone pods!
+    top_y = pk.HEAD_Y['crown'] + 0.004
     with part.mirrored():
-        part.prism(V(0.064, top_y, pk.HEAD_Z + 0.004), V(0.102, top_y + 0.090, pk.HEAD_Z + 0.004),
+        part.prism(V(0.066, top_y, pk.HEAD_Z + 0.004), V(0.106, top_y + 0.092, pk.HEAD_Z + 0.004),
                    0.048, 0.007, 4, 'primary', up=Z, cap_start=False, ao=0.10)
-        part.prism(V(0.064, top_y + 0.008, pk.HEAD_Z + 0.024), V(0.094, top_y + 0.068, pk.HEAD_Z + 0.020),
+        part.prism(V(0.066, top_y + 0.008, pk.HEAD_Z + 0.024), V(0.098, top_y + 0.070, pk.HEAD_Z + 0.020),
                    0.026, 0.004, 4, 'accent', up=Z, cap_start=False, ao=0.28)
-        sx = pk.head_side_x(shape, 1.855, grow + 0.006) * 1.12
-        part.box(V(sx + 0.006, 1.855, pk.HEAD_Z - 0.004), (0.026, 0.078, 0.068), 'metal', ao=0.08)
+        sx = pk.head_side_x(shape, 1.855, grow + 0.006) * 1.13
+        part.box(V(sx + 0.006, 1.855, pk.HEAD_Z - 0.004), (0.026, 0.078, 0.068), 'metal', ao=0.10)
 
 
 def headwear_cyber_cowboy_mask(part, shape=ENVELOPE):
-    """Synty Cyber Cowboy Bounty Hunter: chiseled angular robo-skull + wide up-curled cyber-cowboy hat."""
+    """Synty Cyber Cowboy Bounty Hunter: chiseled metallic skull mask, visible crimson eyes & wide up-curled cowboy hat."""
     part.skin = pk.SKIN_HEAD
     grow = 0.022
-    # Chiseled dark robotic skull head (tapered metallic jaw, clear room for head_trimmed_beard).
     r_chin = [V(p.x * 0.96, pk.HEAD_Y['plug'] + 0.008, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 1.02)
               for p in pk.head_ring(shape, pk.HEAD_Y['chin'], grow)]
     r_jaw = pk.head_ring(shape, pk.HEAD_Y['jaw'] + 0.006, grow + 0.002)
     r_brow = pk.head_ring(shape, BROW + 0.006, grow + 0.003)
-    part.loft([r_chin, r_jaw, r_brow], 'secondary', band_ao=[-0.12, -0.08])
-    # Twin menacing glowing crimson cyber-eyes clearly visible below the cowboy brim!
+    part.loft([r_chin, r_jaw, r_brow], 'secondary', band_ao=[-0.12, -0.06])
+    # Chiseled metallic skull nose/cheekbone ridge + jaw respirator plate framing deep dark eye sockets!
     eye_y = pk.HEAD_Y['cheek'] + 0.012
     front_e = pk.head_front_z(shape, eye_y, grow + 0.003)
+    part.plate(V(0.0, eye_y - 0.004, front_e + 0.003), Z, Y, 0.020, 0.042, 0.010, 'metal', shrink=0.72, ao=0.12)
+    front_j = pk.head_front_z(shape, pk.HEAD_Y['jaw'] - 0.006, grow + 0.004)
+    part.plate(V(0.0, pk.HEAD_Y['jaw'] - 0.006, front_j + 0.003), Z, Y, 0.068, 0.044, 0.012, 'metal', shrink=0.74, ao=0.12)
+    # Menacing slanted V-shaped glowing crimson cyber-eyes clearly visible under the lifted front brim!
     with part.mirrored():
-        part.plate(V(0.036, eye_y, front_e + 0.003), Z, Y, 0.036, 0.020, 0.006, 'accent', shrink=0.80, ao=0.28)
-    # Sculpted metallic skull jaw respirator plate!
-    front_j = pk.head_front_z(shape, pk.HEAD_Y['jaw'] - 0.004, grow + 0.004)
-    part.plate(V(0.0, pk.HEAD_Y['jaw'] - 0.004, front_j + 0.003), Z, Y, 0.062, 0.048, 0.012, 'metal', shrink=0.72, ao=0.10)
-    # Dramatic wide-brimmed Synty cyber-cowboy hat (lower pinched crown + bold glowing hatband + wide curled brim!).
-    low = BROW + 0.008
+        part.plate(V(0.036, eye_y, front_e + 0.004), Z, V(0.24, 0.97, 0.0),
+                   0.034, 0.018, 0.006, 'accent', shrink=0.80, ao=0.28)
+    # Dramatic wide-brimmed Synty cyber-cowboy hat (front brim lifted cleanly so both red eyes gleam out!).
+    low = BROW + 0.010
     c0 = pk.head_ring(shape, low, 0.024)
     c1 = pk.head_ring(shape, low + 0.022, 0.025)
     c2 = [V(p.x * 0.66, pk.HEAD_Y['crown'] + 0.018, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 0.90)
           for p in pk.head_ring(shape, pk.HEAD_Y['upper'], 0.020)]
     part.loft([c0, c1, c2], 'primary', cap_end=True,
-              band_regions=['accent', 'primary'], band_ao=[0.26, 0.04])
+              band_regions=['accent', 'primary'], band_ao=[0.28, 0.06])
     brim_in = pk.head_ring(shape, low + 0.002, 0.022)
     brim_out = []
     for i, p in enumerate(brim_in):
-        dy = -0.016 if i in (1, 2) else (-0.006 if i in (5, 6) else 0.032)
+        dy = -0.004 if i in (1, 2) else (-0.002 if i in (5, 6) else 0.036)
         sx = 1.84 if i in (0, 3, 4, 7) else 1.44
-        sz = 1.62 if i in (1, 2, 5, 6) else 1.48
+        sz = 1.60 if i in (1, 2, 5, 6) else 1.48
         brim_out.append(V(p.x * sx, low + dy, pk.HEAD_Z + (p.z - pk.HEAD_Z) * sz))
-    part.loft([brim_in, brim_out], 'primary', two_sided=True, thickness=0.006, ao=0.04, inner_ao=-0.12)
+    part.loft([brim_in, brim_out], 'primary', two_sided=True, thickness=0.006, ao=0.06, inner_ao=-0.10)
 
 
 def headwear_cyber_quad_helm(part, shape=ENVELOPE):
-    """Synty Wide Armored Riot Trooper Helmet: chunky motorcycle shell, brow bumper & 4 glowing quad-optics!"""
+    """Synty Wide Armored Riot Helmet: smooth rounded dome, brow bumper & 4 CRISP SPACED glowing optic lenses!"""
     part.skin = pk.SKIN_HEAD
     grow = 0.022
-    # Wide, chunky, low-profile armored riot helmet (NOT a tall oval egg!).
     r_chin = _wide_head_ring(shape, pk.HEAD_Y['plug'] + 0.012, grow, sx=1.00, sz=1.04)
     r_jaw = _wide_head_ring(shape, pk.HEAD_Y['jaw'] + 0.008, grow + 0.003, sx=1.10, sz=1.08)
     r_brow = _wide_head_ring(shape, BROW + 0.012, grow + 0.006, sx=1.12, sz=1.10)
-    r_top = _wide_head_ring(shape, pk.HEAD_Y['crown'] + 0.008, grow, sx=0.90, sz=0.90)
+    r_top = _wide_head_ring(shape, pk.HEAD_Y['crown'] + 0.010, grow, sx=0.88, sz=0.88)
     part.loft([r_chin, r_jaw, r_brow, r_top], 'secondary',
-              tip_end=V(0.0, pk.HEAD_Y['crown'] + 0.020, pk.HEAD_Z),
-              band_regions=['primary', 'secondary', 'secondary', 'primary'],
-              band_ao=[-0.02, -0.20, -0.02, 0.08])
-    # Chunky forward-projecting primary brow visor bumper + wide recessed dark optic bay!
+              cap_end=True,
+              band_regions=['primary', 'secondary', 'primary'],
+              band_ao=[0.0, -0.22, 0.08])
+    # Projecting armored brow bumper + wide dark curved optic housing!
     eye_y = pk.HEAD_Y['cheek'] + 0.022
     front_v = pk.head_front_z(shape, eye_y, grow + 0.008)
-    part.plate(V(0.0, BROW + 0.016, front_v + 0.005), Z, Y, 0.162, 0.028, 0.018, 'primary', shrink=0.84, ao=0.12)
-    part.plate(V(0.0, eye_y, front_v + 0.001), Z, Y, 0.160, 0.058, 0.012, 'secondary', shrink=0.88, ao=-0.24)
-    # 4 BIG GLOWING QUAD-OPTIC LENSES (2 large outer + 2 inner)!
+    part.plate(V(0.0, BROW + 0.016, front_v + 0.005), Z, Y, 0.164, 0.026, 0.016, 'primary', shrink=0.84, ao=0.12)
+    part.plate(V(0.0, eye_y, front_v + 0.001), Z, Y, 0.168, 0.056, 0.012, 'secondary', shrink=0.88, ao=-0.26)
+    # 4 CRISP, DISTINCTLY SPACED GLOWING OPTIC LENSES ([o O O o] with clear dark gap between every lens!).
     with part.mirrored():
-        part.prism(V(0.050, eye_y + 0.002, front_v + 0.010), V(0.050, eye_y + 0.002, front_v + 0.026),
-                   0.020, 0.018, 4, 'accent', up=Y, cap_start=False, cap_end=True, ao=0.28)
-        part.prism(V(0.018, eye_y + 0.002, front_v + 0.010), V(0.018, eye_y + 0.002, front_v + 0.024),
-                   0.015, 0.013, 4, 'accent', up=Y, cap_start=False, cap_end=True, ao=0.28)
+        part.plate(V(0.056, eye_y + 0.002, front_v + 0.013), Z, Y, 0.024, 0.024, 0.010, 'accent', shrink=0.72, ao=0.28)
+        part.plate(V(0.019, eye_y + 0.002, front_v + 0.013), Z, Y, 0.020, 0.020, 0.009, 'accent', shrink=0.72, ao=0.28)
         sx = pk.head_side_x(shape, 1.860, grow + 0.005) * 1.10
         part.box(V(sx + 0.006, 1.860, pk.HEAD_Z - 0.004), (0.024, 0.064, 0.056), 'metal', ao=0.10)
 
 
 def headwear_cyber_soldier_helm(part, shape=ENVELOPE):
-    """Synty Heavy Cyber Soldier Helmet: overhanging V-brow, 3-facet wraparound glowing visor, chin snout & dorsal crest."""
+    """Synty Sleek Curved Cyber-Soldier Helmet: aerodynamic dome (NO mushroom rim!), angled V-visor & armor cheek wings."""
     part.skin = pk.SKIN_HEAD
     grow = 0.022
-    r_chin = _wide_head_ring(shape, pk.HEAD_Y['plug'] + 0.012, grow, sx=0.96, sz=1.08, dz=0.010)
-    r_jaw = _wide_head_ring(shape, pk.HEAD_Y['jaw'] + 0.006, grow + 0.003, sx=1.08, sz=1.10, dz=0.010)
-    r_eye = _wide_head_ring(shape, BROW - 0.018, grow, sx=1.02, sz=0.98)
-    r_brow = [V(p.x * 1.12, BROW + 0.008, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 1.12 + (0.024 if i in (1, 2) else 0.0))
-              for i, p in enumerate(pk.head_ring(shape, BROW, grow))]
-    r_top = _wide_head_ring(shape, pk.HEAD_Y['crown'] + 0.006, grow, sx=0.82, sz=0.86, dz=-0.012)
-    part.loft([r_chin, r_jaw, r_eye, r_brow, r_top], 'primary',
-              tip_end=V(0.0, pk.HEAD_Y['crown'] + 0.022, pk.HEAD_Z - 0.014),
-              band_regions=['primary', 'secondary', 'primary', 'primary', 'primary'],
-              band_ao=[-0.04, -0.22, 0.06, 0.10, 0.12])
-    # Wraparound 3-facet glowing tactical visor (center + angled cheek-visor wings — NOT 1 flat sticker!).
+    # Smooth curved Halo/Synty helmet dome — zero protruding mushroom-cap flange!
+    r_chin = _wide_head_ring(shape, pk.HEAD_Y['plug'] + 0.012, grow, sx=0.96, sz=1.06, dz=0.006)
+    r_jaw = _wide_head_ring(shape, pk.HEAD_Y['jaw'] + 0.008, grow + 0.004, sx=1.08, sz=1.10, dz=0.008)
+    r_brow = _wide_head_ring(shape, BROW + 0.006, grow + 0.005, sx=1.10, sz=1.10, dz=0.004)
+    r_upper = _wide_head_ring(shape, pk.HEAD_Y['upper'] + 0.006, grow + 0.002, sx=1.00, sz=1.00, dz=-0.004)
+    r_top = _wide_head_ring(shape, pk.HEAD_Y['crown'] + 0.012, grow, sx=0.76, sz=0.80, dz=-0.010)
+    part.loft([r_chin, r_jaw, r_brow, r_upper, r_top], 'primary',
+              cap_end=True,
+              band_regions=['primary', 'secondary', 'primary', 'primary'],
+              band_ao=[-0.02, -0.22, 0.08, 0.12])
+    # Sculpted V-ANGLED glowing tactical visor proud of the sz=1.10 helmet shell (2 sweeping wings meeting at nose bridge!).
     eye_y = pk.HEAD_Y['cheek'] + 0.022
-    front_v = pk.head_front_z(shape, eye_y, grow + 0.004)
-    part.plate(V(0.0, eye_y, front_v + 0.004), Z, Y, 0.132, 0.032, 0.012, 'accent', shrink=0.86, ao=0.28)
-    # Raised dorsal tactical crest ridge along helmet crown!
-    part.box(V(0.0, pk.HEAD_Y['crown'] + 0.018, pk.HEAD_Z - 0.004), (0.040, 0.026, 0.140), 'primary', taper=(0.76, 0.84), ao=0.12)
-    # Sculpted armored chin breather snout + twin angled cheek intake pods!
-    front_c = pk.head_front_z(shape, pk.HEAD_Y['jaw'] - 0.004, grow + 0.012)
-    part.plate(V(0.0, pk.HEAD_Y['jaw'] - 0.004, front_c + 0.006), Z, Y, 0.064, 0.050, 0.016, 'secondary', shrink=0.72, ao=-0.08)
+    front_v = pk.head_front_z(shape, eye_y, grow + 0.018)
     with part.mirrored():
-        part.plate(V(0.058, pk.HEAD_Y['jaw'] + 0.004, front_c - 0.008), V(0.55, 0.0, 0.84), Y,
-                   0.036, 0.034, 0.014, 'metal', shrink=0.78, ao=0.10)
+        part.plate(V(0.036, eye_y + 0.002, front_v + 0.004), V(0.36, 0.0, 0.93), Y,
+                   0.078, 0.030, 0.014, 'accent', shrink=0.86, ao=0.28)
+        # Sculpted armored cheek wings curving forward to frame the recessed central breather snout!
+        part.plate(V(0.066, pk.HEAD_Y['jaw'] + 0.006, front_v - 0.016), V(0.55, 0.0, 0.84), Y,
+                   0.058, 0.052, 0.016, 'primary', shrink=0.80, ao=0.10)
+    # Recessed dark metallic chin respirator grille + sleek dorsal crest ridge!
+    front_c = pk.head_front_z(shape, pk.HEAD_Y['jaw'] - 0.002, grow + 0.018)
+    part.plate(V(0.0, pk.HEAD_Y['jaw'] - 0.002, front_c + 0.002), Z, Y, 0.058, 0.046, 0.014, 'secondary', shrink=0.74, ao=-0.12)
+    part.box(V(0.0, pk.HEAD_Y['crown'] + 0.016, pk.HEAD_Z - 0.006), (0.036, 0.022, 0.136), 'primary', taper=(0.76, 0.86), ao=0.14)
 
 
 def headwear_cyber_breather_hair(part, shape=ENVELOPE):
-    """Synty Street Punk chunky layered swept hair + sculpted angular hex gas mask with glowing dual canisters."""
+    """Synty Street Punk stylized jagged anime swept hair (5 layered locks) + angular dual-filter gas mask."""
     part.skin = pk.SKIN_HEAD
-    # Chunky wide stylized hair volume + 4 overlapping angular swept hair wedges (Synty chars_2 #2!).
-    pk.head_shell(part, 'hair', 0.020, front=BROW + 0.004, temple=BROW - 0.036, side=BROW - 0.058,
-                  back=BROW - 0.132, top_lift=0.022, flare=0.018, shape=shape)
-    front_h = pk.head_front_z(shape, BROW + 0.022, 0.022)
-    # Chunky asymmetrical swept anime hair locks framing the forehead and temples!
-    part.prism(V(-0.034, BROW + 0.058, front_h - 0.008), V(0.032, BROW - 0.008, front_h + 0.034),
-               0.034, 0.007, 4, 'hair', up=Y, cap_start=False, ao=0.10)
-    part.prism(V(0.032, BROW + 0.056, front_h - 0.010), V(0.082, BROW - 0.018, front_h + 0.018),
-               0.030, 0.007, 4, 'hair', up=Y, cap_start=False, ao=0.08)
-    part.prism(V(-0.050, BROW + 0.052, front_h - 0.012), V(-0.086, BROW - 0.016, front_h + 0.016),
-               0.030, 0.007, 4, 'hair', up=Y, cap_start=False, ao=0.08)
-    # Sculpted angular stealth respirator mask wrapping tightly over nose bridge & jaw!
-    y_bot, y_mid, y_top = pk.HEAD_Y['chin'] + 0.006, pk.HEAD_Y['jaw'] + 0.014, pk.HEAD_Y['cheek'] + 0.008
+    # Base sculpted hair volume + 5 layered asymmetrical swept hair locks so silhouette is truly jagged & stylized!
+    pk.head_shell(part, 'hair', 0.019, front=BROW + 0.002, temple=BROW - 0.040, side=BROW - 0.064,
+                  back=BROW - 0.132, top_lift=0.020, flare=0.018, shape=shape)
+    front_h = pk.head_front_z(shape, BROW + 0.022, 0.021)
+    top_y = pk.HEAD_Y['crown'] + 0.008
+    # Layered forehead swept bangs + angled temple locks + swept crown crest locks!
+    part.prism(V(-0.032, BROW + 0.064, front_h - 0.010), V(0.038, BROW - 0.010, front_h + 0.036),
+               0.036, 0.006, 4, 'hair', up=Y, cap_start=False, ao=0.12)
+    part.prism(V(0.034, BROW + 0.060, front_h - 0.012), V(0.088, BROW - 0.024, front_h + 0.018),
+               0.032, 0.006, 4, 'hair', up=Y, cap_start=False, ao=0.10)
+    part.prism(V(-0.048, BROW + 0.056, front_h - 0.014), V(-0.090, BROW - 0.022, front_h + 0.016),
+               0.032, 0.006, 4, 'hair', up=Y, cap_start=False, ao=0.10)
+    part.prism(V(0.014, top_y + 0.004, pk.HEAD_Z + 0.010), V(0.072, top_y + 0.032, pk.HEAD_Z - 0.068),
+               0.036, 0.008, 4, 'hair', up=Y, cap_start=False, ao=0.12)
+    part.prism(V(-0.022, top_y + 0.002, pk.HEAD_Z + 0.004), V(-0.074, top_y + 0.026, pk.HEAD_Z - 0.072),
+               0.034, 0.008, 4, 'hair', up=Y, cap_start=False, ao=0.10)
+    # Sculpted angular stealth respirator mask wrapping nose bridge & jaw!
+    y_bot, y_mid, y_top = pk.HEAD_Y['chin'] + 0.006, pk.HEAD_Y['jaw'] + 0.014, pk.HEAD_Y['cheek'] + 0.010
     m_rings = []
     for y_val, g_val in ((y_bot, 0.016), (y_mid, 0.028), (y_top, 0.018)):
         r = pk.head_ring(shape, y_val, g_val)
         m_rings.append([r[0], r[1], r[2], r[3]])
     part.loft(m_rings, 'secondary', closed=False, toward=Z, ao=-0.10)
-    # Prominent chunky dual circular/hex gas-mask filter canisters with glowing cyan rings!
     front_m = pk.head_front_z(shape, y_mid, 0.024)
     with part.mirrored():
         part.prism(V(0.038, y_mid - 0.004, front_m - 0.002), V(0.068, y_mid - 0.008, front_m + 0.030),
@@ -704,22 +707,25 @@ def headwear_cyber_breather_hair(part, shape=ENVELOPE):
 
 
 def headwear_cyber_bucket_visor(part, shape=ENVELOPE):
-    """Synty Streetwear Tech Bucket Hat with bold glowing tactical strap band, buckle & sloped wide brim."""
+    """Synty Streetwear Tech Bucket Hat with glowing band, buckle & sleek cyber-shades tucked under the brim."""
     part.skin = pk.SKIN_HEAD
-    low = BROW + 0.004
+    low = BROW + 0.006
     base = pk.head_ring(shape, low, 0.018)
     band = pk.head_ring(shape, low + 0.030, 0.020)
     crown = [V(p.x * 0.90, pk.HEAD_Y['crown'] + 0.022, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 0.92)
              for p in pk.head_ring(shape, pk.HEAD_Y['upper'], 0.016)]
     part.loft([base, band, crown], 'secondary', cap_end=True,
-              band_regions=['accent', 'secondary'], band_ao=[0.26, -0.02])
-    # Metallic front tactical strap buckle on the glowing hatband!
+              band_regions=['accent', 'secondary'], band_ao=[0.28, 0.0])
     front_b = pk.head_front_z(shape, low + 0.015, 0.021)
-    part.plate(V(0.0, low + 0.015, front_b + 0.002), Z, Y, 0.048, 0.022, 0.008, 'metal', shrink=0.84, ao=0.10)
-    # Wide downward-sloped streetwear bucket brim (two-sided so underside never disappears!).
+    part.plate(V(0.0, low + 0.015, front_b + 0.002), Z, Y, 0.048, 0.022, 0.008, 'metal', shrink=0.84, ao=0.12)
+    # Sleek glowing amber cyber-shades clearly visible just below the sloped bucket brim!
+    eye_y = pk.HEAD_Y['cheek'] + 0.013
+    front_e = pk.head_front_z(shape, eye_y, 0.018)
+    part.plate(V(0.0, eye_y, front_e + 0.002), Z, Y, 0.120, 0.022, 0.009, 'accent', shrink=0.88, ao=0.28)
+    # Wide downward-sloped streetwear bucket brim (two-sided!).
     brim_in = pk.head_ring(shape, low + 0.002, 0.016)
-    brim_out = [V(p.x * 1.44, low - 0.030, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 1.44) for p in brim_in]
-    part.loft([brim_in, brim_out], 'secondary', two_sided=True, thickness=0.005, ao=-0.04, inner_ao=-0.16)
+    brim_out = [V(p.x * 1.44, low - 0.026, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 1.44) for p in brim_in]
+    part.loft([brim_in, brim_out], 'secondary', two_sided=True, thickness=0.005, ao=-0.02, inner_ao=-0.14)
     _hat_hair(part, shape, back=-0.112, grow=0.011)
 
 
@@ -734,10 +740,10 @@ def back_cyber_katana_sheath(part, body):
         p_bot = V(-0.165, 1.135, back - 0.046)
         p_top = V(0.120, 1.575, back - 0.048)
         p_hilt = V(0.215, 1.720, back - 0.050)
-        part.prism(p_bot, p_top, 0.024, 0.026, 4, 'secondary', up=Z, cap_start=True, cap_end=True, ao=-0.06)
+        part.prism(p_bot, p_top, 0.024, 0.026, 4, 'secondary', up=Z, cap_start=True, cap_end=True, ao=-0.04)
         part.prism(p_bot + V(0, 0, -0.022), p_top + V(0, 0, -0.022), 0.008, 0.008, 4, 'accent', up=Z, ao=0.28)
-        part.prism(p_top - V(0.007, 0.011, 0), p_top + V(0.011, 0.018, 0), 0.042, 0.042, 4, 'metal', up=Z, ao=0.12)
-        part.prism(p_top + V(0.011, 0.018, 0), p_hilt, 0.018, 0.017, 4, 'metal', up=Z, cap_end=True, ao=0.10)
+        part.prism(p_top - V(0.007, 0.011, 0), p_top + V(0.011, 0.018, 0), 0.042, 0.042, 4, 'metal', up=Z, ao=0.14)
+        part.prism(p_top + V(0.011, 0.018, 0), p_hilt, 0.018, 0.017, 4, 'metal', up=Z, cap_end=True, ao=0.12)
     with part.mirrored():
         _shoulder_strap(part, body, 'secondary', low_front=1.28)
 
@@ -746,13 +752,13 @@ def back_cyber_jet_thruster(part, body):
     """Compact dark charcoal & titanium twin exo-thrusters with glowing exhaust cones."""
     back = pk.torso_surface_z(body, 1.40, 0.0, 0.020, 'back')
     with part.skinned(SKIN_BACK), part.anchored(pk.torso_point(body, 1.40, 0.0, 0.0, 'back')):
-        part.box(V(0, 1.425, back - 0.048), (0.220, 0.265, 0.082), 'secondary', ao=-0.06)
+        part.box(V(0, 1.425, back - 0.048), (0.220, 0.265, 0.082), 'secondary', ao=-0.04)
         part.plate(V(0, 1.430, back - 0.090), -Z, Y, 0.104, 0.126, 0.010, 'accent', shrink=0.88, ao=0.28)
         for side in (-1, 1):
             part.tube([
                 V(side * 0.118, 1.545, back - 0.060),
                 V(side * 0.132, 1.295, back - 0.086),
-            ], [0.042, 0.052], 6, 'metal', up=Z, cap_start=True, cap_end=True, ao=0.10)
+            ], [0.042, 0.052], 6, 'metal', up=Z, cap_start=True, cap_end=True, ao=0.12)
             part.prism(V(side * 0.132, 1.295, back - 0.086), V(side * 0.136, 1.245, back - 0.094),
                        0.040, 0.026, 6, 'accent', up=Z, cap_start=False, cap_end=True, ao=0.28)
     with part.mirrored():
@@ -763,10 +769,10 @@ def back_cyber_data_rig(part, body):
     """Sleek spinal cyberdeck relay pack with glowing core bar & comms whip antenna."""
     back = pk.torso_surface_z(body, 1.40, 0.0, 0.020, 'back')
     with part.skinned(SKIN_BACK), part.anchored(pk.torso_point(body, 1.40, 0.0, 0.0, 'back')):
-        part.box(V(0, 1.390, back - 0.054), (0.185, 0.350, 0.092), 'secondary', taper=(0.86, 0.92), ao=-0.06)
+        part.box(V(0, 1.390, back - 0.054), (0.185, 0.350, 0.092), 'secondary', taper=(0.86, 0.92), ao=-0.04)
         part.plate(V(0, 1.395, back - 0.101), -Z, Y, 0.060, 0.250, 0.008, 'accent', shrink=0.88, ao=0.28)
         part.tube([V(0.068, 1.560, back - 0.054), V(0.076, 1.775, back - 0.066)],
-                  [0.008, 0.003], 4, 'metal', up=Z, cap_end=True, ao=0.10)
+                  [0.008, 0.003], 4, 'metal', up=Z, cap_end=True, ao=0.12)
     with part.mirrored():
         _shoulder_strap(part, body, 'secondary', low_front=1.28)
 
@@ -776,17 +782,19 @@ def back_cyber_data_rig(part, body):
 # --------------------------------------------------------------------------
 
 def held_cyber_riot_shield(part):
-    """Synty 'CEASE' Glowing Energy Riot Shield (hand_l arm-mounted): armored frame + huge emissive energy barrier."""
+    """Synty 'CEASE' Glowing Energy Riot Shield (hand_l arm-mounted): beveled steel bezel + blazing energy barrier."""
     offset, centre = 0.140, 0.045
     outline = [(-0.22, 0.36), (0.22, 0.36), (0.25, 0.29), (0.25, -0.29),
                (0.22, -0.36), (-0.22, -0.36), (-0.25, -0.29), (-0.25, 0.29)]
     part.slab([V(offset, y, centre + z) for z, y in outline], 0.018, 'accent', normal=X, shrink=0.96, back=True, ao=0.28)
-    # Heavy beveled dark steel top & bottom emitter rails + central armored emitter spine & core plate!
-    part.box(V(offset + 0.010, 0.335, centre), (0.042, 0.070, 0.460), 'secondary', taper=(0.90, 0.92), ao=-0.06)
-    part.box(V(offset + 0.010, -0.335, centre), (0.042, 0.070, 0.460), 'secondary', taper=(0.90, 0.92), ao=-0.06)
-    part.box(V(offset + 0.012, 0.0, centre), (0.028, 0.620, 0.048), 'metal', ao=0.08)
-    part.box(V(offset + 0.018, 0.0, centre), (0.038, 0.175, 0.190), 'metal', ao=0.10)
-    part.plate(V(offset + 0.038, 0.0, centre), X, Y, 0.115, 0.105, 0.008, 'secondary', shrink=0.86, ao=-0.12)
+    # Heavy beveled dark steel top & bottom emitter bumpers + metallic vertical corner rails & core emitter!
+    part.box(V(offset + 0.010, 0.335, centre), (0.044, 0.072, 0.465), 'secondary', taper=(0.88, 0.92), ao=-0.04)
+    part.box(V(offset + 0.010, -0.335, centre), (0.044, 0.072, 0.465), 'secondary', taper=(0.88, 0.92), ao=-0.04)
+    for sz in (-0.235, 0.235):
+        part.box(V(offset + 0.012, 0.0, centre + sz), (0.032, 0.590, 0.034), 'secondary', ao=-0.02)
+    part.box(V(offset + 0.012, 0.0, centre), (0.028, 0.620, 0.044), 'metal', ao=0.10)
+    part.box(V(offset + 0.018, 0.0, centre), (0.040, 0.180, 0.195), 'metal', ao=0.12)
+    part.plate(V(offset + 0.040, 0.0, centre), X, Y, 0.118, 0.108, 0.008, 'secondary', shrink=0.86, ao=-0.10)
     part.tube([V(0, -0.068, 0), V(0, 0.068, 0)], [0.015, 0.015], 4, 'secondary', up=Z)
     for height in (0.068, -0.068):
         part.tube([V(0.0, height, 0.0), V(offset + 0.004, height * 1.04, 0.010)], [0.012, 0.010], 4, 'secondary',
@@ -797,36 +805,31 @@ def held_cyber_energy_sword(part):
     """Synty Iconic Glowing Cyber Greatsword (hand_r): winged crossguard, dark-steel core & blazing energy edge."""
     part.tube([V(0, -0.110, 0), V(0, 0.0, 0), V(0, 0.110, 0)], [0.019, 0.021, 0.019], 6, 'secondary',
               up=Z, cap_start=True, cap_end=True)
-    part.box(V(0, -0.125, 0), (0.038, 0.036, 0.042), 'metal', ao=0.10)
-    # Dramatic winged angular Synty sci-fi crossguard + glowing core diamond!
-    part.box(V(0, 0.125, 0.0), (0.040, 0.036, 0.240), 'metal', taper=(0.86, 0.68), ao=0.12)
+    part.box(V(0, -0.125, 0), (0.038, 0.036, 0.042), 'metal', ao=0.12)
+    part.box(V(0, 0.125, 0.0), (0.040, 0.036, 0.240), 'metal', taper=(0.86, 0.68), ao=0.14)
     for sz in (-1, 1):
-        part.prism(V(0, 0.132, sz * 0.092), V(0, 0.195, sz * 0.145), 0.022, 0.006, 4, 'metal', up=X, cap_start=False, ao=0.10)
+        part.prism(V(0, 0.132, sz * 0.092), V(0, 0.195, sz * 0.145), 0.022, 0.006, 4, 'metal', up=X, cap_start=False, ao=0.12)
     part.plate(V(0, 0.125, 0.0), X, Y, 0.052, 0.052, 0.026, 'accent', shrink=0.70, ao=0.28)
-    # Broad blazing emissive energy perimeter blade!
     part.loft([
         [V(-0.008, 0.142, -0.056), V(0.008, 0.142, -0.056), V(0.008, 0.142, 0.056), V(-0.008, 0.142, 0.056)],
         [V(-0.007, 0.840, -0.068), V(0.007, 0.840, -0.068), V(0.007, 0.840, 0.068), V(-0.007, 0.840, 0.068)],
     ], 'accent', tip_end=V(0.0, 1.040, 0.0), ao=0.28)
-    # Chiseled dark-steel central blade spine + glowing center fuller slot!
     part.loft([
         [V(-0.011, 0.146, -0.030), V(0.011, 0.146, -0.030), V(0.011, 0.146, 0.030), V(-0.011, 0.146, 0.030)],
         [V(-0.009, 0.760, -0.032), V(0.009, 0.760, -0.032), V(0.009, 0.760, 0.032), V(-0.009, 0.760, 0.032)],
-    ], 'secondary', tip_end=V(0.0, 0.900, 0.0), ao=-0.06)
+    ], 'secondary', tip_end=V(0.0, 0.900, 0.0), ao=-0.04)
 
 
 def held_cyber_stun_baton(part):
     """Synty Riot Trooper Shock Stun Baton (hand_r): armored hand-cage, shock shaft & glowing high-voltage rod."""
     part.tube([V(0, -0.105, 0), V(0, 0.0, 0), V(0, 0.115, 0)], [0.019, 0.021, 0.020], 6, 'secondary',
-              up=Z, cap_start=True, cap_end=True, ao=-0.06)
-    part.box(V(0, 0.125, 0.0), (0.052, 0.030, 0.064), 'metal', ao=0.10)
-    # Armored side hand-guard rail!
-    part.box(V(0, 0.015, 0.046), (0.016, 0.185, 0.016), 'metal', ao=0.08)
-    part.tube([V(0, 0.135, 0), V(0, 0.320, 0)], [0.023, 0.026], 6, 'secondary', up=Z, cap_end=True, ao=-0.04)
-    # Blazing glowing high-voltage shock rod + twin metallic arc prongs!
+              up=Z, cap_start=True, cap_end=True, ao=-0.04)
+    part.box(V(0, 0.125, 0.0), (0.052, 0.030, 0.064), 'metal', ao=0.12)
+    part.box(V(0, 0.015, 0.046), (0.016, 0.185, 0.016), 'metal', ao=0.10)
+    part.tube([V(0, 0.135, 0), V(0, 0.320, 0)], [0.023, 0.026], 6, 'secondary', up=Z, cap_end=True, ao=-0.02)
     part.tube([V(0, 0.320, 0), V(0, 0.690, 0)], [0.025, 0.022], 6, 'accent', up=Z, cap_end=True, ao=0.28)
     for sz in (-0.022, 0.022):
-        part.box(V(0, 0.725, sz), (0.012, 0.072, 0.012), 'metal', ao=0.12)
+        part.box(V(0, 0.725, sz), (0.012, 0.072, 0.012), 'metal', ao=0.14)
 
 
 def held_cyber_plasma_rifle(part):
@@ -836,20 +839,16 @@ def held_cyber_plasma_rifle(part):
         grip = Matrix.Rotation(math.radians(-14), 4, 'X')
         with part.placed(Matrix.Translation(V(0, -0.016, -0.004)) @ grip):
             part.box(V(0, 0, 0), (0.022, 0.094, 0.044), 'secondary', taper=0.90)
-        # Chunky Synty white/ceramic upper shroud + dark chassis + front armored barrel shroud!
         part.box(V(0, 0.082, 0.305), (0.048, 0.052, 0.500), 'metal', taper=(0.88, 0.96), ao=0.12)
-        part.box(V(0, 0.038, 0.265), (0.038, 0.038, 0.390), 'secondary', ao=-0.08)
+        part.box(V(0, 0.038, 0.265), (0.038, 0.038, 0.390), 'secondary', ao=-0.06)
         part.box(V(0, 0.066, 0.610), (0.044, 0.068, 0.195), 'primary', taper=(0.86, 0.94), ao=0.08)
-        part.box(V(0, 0.068, 0.740), (0.028, 0.036, 0.085), 'secondary', ao=-0.06)
-        # Sculpted elevated sci-fi holo-scope housing + front muzzle lens!
-        part.box(V(0, 0.130, 0.250), (0.038, 0.046, 0.165), 'secondary', taper=(0.86, 0.90), ao=-0.04)
+        part.box(V(0, 0.068, 0.740), (0.028, 0.036, 0.085), 'secondary', ao=-0.04)
+        part.box(V(0, 0.130, 0.250), (0.038, 0.046, 0.165), 'secondary', taper=(0.86, 0.90), ao=-0.02)
         part.plate(V(0, 0.130, 0.334), Z, Y, 0.028, 0.030, 0.006, 'accent', ao=0.28)
-        # Bold glowing plasma core energy cells visible along BOTH sides of the receiver!
         for side in (-1, 1):
             part.box(V(side * 0.026, 0.072, 0.370), (0.012, 0.030, 0.360), 'accent', ao=0.28)
-            part.box(V(side * 0.025, 0.042, 0.490), (0.010, 0.016, 0.160), 'metal', ao=0.10)
-        # Compact Ranged_2H_Reload-safe magazine!
-        part.box(V(0, 0.016, 0.165), (0.024, 0.048, 0.054), 'secondary', ao=-0.08)
+            part.box(V(side * 0.025, 0.042, 0.490), (0.010, 0.016, 0.160), 'metal', ao=0.12)
+        part.box(V(0, 0.016, 0.165), (0.024, 0.048, 0.054), 'secondary', ao=-0.06)
 
 
 def held_cyber_energy_pistol(part):
@@ -859,13 +858,11 @@ def held_cyber_energy_pistol(part):
         grip = Matrix.Rotation(math.radians(-14), 4, 'X')
         with part.placed(Matrix.Translation(V(0, -0.014, 0.0)) @ grip):
             part.box(V(0, 0, 0), (0.022, 0.092, 0.040), 'secondary', taper=0.90)
-        # Chunky heavy forward-weighted Synty hand-cannon slide + lower receiver + front sight fin!
         part.box(V(0, 0.072, 0.115), (0.044, 0.048, 0.285), 'primary', taper=(0.88, 0.94), ao=0.10)
-        part.box(V(0, 0.036, 0.135), (0.034, 0.032, 0.220), 'secondary', ao=-0.08)
+        part.box(V(0, 0.036, 0.135), (0.034, 0.032, 0.220), 'secondary', ao=-0.06)
         part.box(V(0, 0.058, 0.270), (0.032, 0.046, 0.068), 'metal', ao=0.12)
-        part.box(V(0, 0.104, 0.065), (0.024, 0.022, 0.085), 'secondary', ao=-0.04)
-        # Angled sci-fi front trigger/handguard bar!
-        part.box(V(0, 0.008, 0.095), (0.022, 0.016, 0.090), 'metal', ao=0.08)
+        part.box(V(0, 0.104, 0.065), (0.024, 0.022, 0.085), 'secondary', ao=-0.02)
+        part.box(V(0, 0.008, 0.095), (0.022, 0.016, 0.090), 'metal', ao=0.10)
         for side in (-1, 1):
             part.box(V(side * 0.023, 0.068, 0.145), (0.009, 0.022, 0.185), 'accent', ao=0.28)
 
@@ -905,11 +902,11 @@ CYBERPUNK_EXTRA_HELD = [
 
 
 def cyberpunk_extra_presets(preset_fn):
-    """Build 12 named Synty POLYGON Sci-Fi Cyber City-benchmarked presets with heroic proportions & varied poses."""
+    """Build 12 named Synty POLYGON Sci-Fi Cyber City-benchmarked presets w/ blue-slate charcoal facet contrast."""
     return [
         # ---- Row 1: Trenchcoat Detective, Quad-Optic Riot Trooper, Lime Heavy Soldier, Crimson Cyber-Knight ----
         preset_fn('cyberpunk', 'cyber_corp_exec', 'Cyber Detective', 'Walk_Formal_Loop',
-                  {'skin': '#ecc4a8', 'hair': '#222026', 'primary': '#1d212c', 'secondary': '#323848',
+                  {'skin': '#ecc4a8', 'hair': '#26242c', 'primary': '#282f3e', 'secondary': '#3b4456',
                    'accent': '#38f5e8', 'metal': '#eef4fa', 'eye': '#38f5e8'},
                   body='body_athletic', head='head_angular', hair='hair_swept',
                   torso='torso_cyber_trenchcoat', legs='legs_cyber_street_cargos',
@@ -917,16 +914,16 @@ def cyberpunk_extra_presets(preset_fn):
                   height=1.05, legRatio=0.95, shoulderWidth=1.14, torsoBulk=1.08, waistScale=0.96, limbThickness=1.06, footScale=1.12,
                   faceJaw=0.25, faceNose=0.20, faceBrow=-0.35, faceSmile=-0.15),
         preset_fn('cyberpunk', 'cyber_heavy_trooper', 'Riot Quad-Trooper', 'Idle_Shield_Loop',
-                  {'skin': '#bc8358', 'hair': '#22242a', 'primary': '#e86f24', 'secondary': '#222630',
-                   'accent': '#ff3634', 'metal': '#8290a6', 'eye': '#ff3634'},
+                  {'skin': '#bc8358', 'hair': '#262830', 'primary': '#ec7424', 'secondary': '#2b3242',
+                   'accent': '#ff3634', 'metal': '#8d9cb4', 'eye': '#ff3634'},
                   body='body_athletic', head='head_trimmed_beard', hair='hair_short_part',
                   torso='torso_cyber_heavy_exo', legs='legs_cyber_exo_greaves',
                   headwear='headwear_cyber_quad_helm', right='held_cyber_stun_baton', left='held_cyber_riot_shield',
                   height=1.05, legRatio=0.95, shoulderWidth=1.16, torsoBulk=1.12, limbThickness=1.08, footScale=1.14,
                   faceJaw=0.55, faceBrow=-0.45),
         preset_fn('cyberpunk', 'cyber_corp_sec', 'Heavy Lime Soldier', 'Ranged_2H_Aiming',
-                  {'skin': '#d8a67e', 'hair': '#2e2a26', 'primary': '#384638', 'secondary': '#1e222a',
-                   'accent': '#68f538', 'metal': '#7c8a9c', 'eye': '#68f538'},
+                  {'skin': '#d8a67e', 'hair': '#2e2a26', 'primary': '#435842', 'secondary': '#2a313e',
+                   'accent': '#68f538', 'metal': '#8596aa', 'eye': '#68f538'},
                   body='body_athletic', head='head_hero', hair='hair_short_part',
                   torso='torso_cyber_heavy_exo', legs='legs_cyber_exo_greaves',
                   headwear='headwear_cyber_soldier_helm', back='back_cyber_jet_thruster',
@@ -934,8 +931,8 @@ def cyberpunk_extra_presets(preset_fn):
                   height=1.04, legRatio=0.96, shoulderWidth=1.02, torsoBulk=1.02, limbThickness=1.00, footScale=1.12,
                   faceJaw=0.40, faceBrow=-0.35),
         preset_fn('cyberpunk', 'cyber_street_samurai', 'Crimson Cyber-Knight', 'Idle_Shield_Loop',
-                  {'skin': '#e4b894', 'hair': '#1e2028', 'primary': '#c42c36', 'secondary': '#20232e',
-                   'accent': '#38f4ff', 'metal': '#e2eaf4', 'eye': '#38f4ff'},
+                  {'skin': '#e4b894', 'hair': '#22242e', 'primary': '#c8303a', 'secondary': '#2b3142',
+                   'accent': '#38f4ff', 'metal': '#e6eef6', 'eye': '#38f4ff'},
                   body='body_athletic', head='head_angular', hair='hair_swept',
                   torso='torso_cyber_heavy_exo', legs='legs_cyber_exo_greaves',
                   headwear='headwear_cyber_soldier_helm', right='held_cyber_energy_sword',
@@ -943,15 +940,15 @@ def cyberpunk_extra_presets(preset_fn):
                   faceJaw=0.35, faceBrow=-0.50, faceSmile=-0.30),
         # ---- Row 2: Cyber Cowboy Merc, Teal Techwear Merc, Breather Street Punk, Street Hoodie Runner ----
         preset_fn('cyberpunk', 'cyber_bounty_hunter', 'Cyber Cowboy Merc', 'Pistol_Idle_Loop',
-                  {'skin': '#945d3b', 'hair': '#25242a', 'primary': '#2c3140', 'secondary': '#1a1e28',
-                   'accent': '#ff3640', 'metal': '#9caac0', 'eye': '#ff3640'},
+                  {'skin': '#945d3b', 'hair': '#25242a', 'primary': '#363e50', 'secondary': '#262d3b',
+                   'accent': '#ff3640', 'metal': '#a4b4ca', 'eye': '#ff3640'},
                   body='body_heavy', head='head_trimmed_beard', hair='hair_short_part',
                   torso='torso_cyber_street_vest', legs='legs_cyber_exo_greaves',
                   headwear='headwear_cyber_cowboy_mask', right='held_cyber_energy_pistol',
                   height=1.06, legRatio=0.94, shoulderWidth=1.16, torsoBulk=1.12, limbThickness=1.08, footScale=1.14,
                   faceJaw=0.60, faceBrow=-0.45, faceSmile=-0.25),
         preset_fn('cyberpunk', 'cyber_bio_mechanic', 'Techwear Mercenary', 'Pistol_Idle_Loop',
-                  {'skin': '#f0cab0', 'hair': '#1e2028', 'primary': '#2e9282', 'secondary': '#1c202a',
+                  {'skin': '#f0cab0', 'hair': '#22242e', 'primary': '#309888', 'secondary': '#282f3d',
                    'accent': '#3ef5e8', 'metal': '#eef4fa', 'eye': '#3ef5e8'},
                   body='body_slim', head='head_cheerful', hair='hair_ponytail',
                   torso='torso_cyber_cropped_tech', legs='legs_cyber_shorts_prosthetics',
@@ -959,16 +956,16 @@ def cyberpunk_extra_presets(preset_fn):
                   height=0.97, legRatio=0.97, shoulderWidth=1.08, torsoBulk=1.04, waistScale=0.92, limbThickness=1.04, footScale=1.10,
                   faceJaw=-0.25, faceBrow=-0.20, faceSmile=0.15),
         preset_fn('cyberpunk', 'cyber_ripperdoc', 'Breather Street Punk', 'Idle_FoldArms_Loop',
-                  {'skin': '#e4b898', 'hair': '#eef4fc', 'primary': '#222632', 'secondary': '#1a1e28',
-                   'accent': '#3cf4ff', 'metal': '#e4ecf6', 'eye': '#3cf4ff'},
+                  {'skin': '#e4b898', 'hair': '#eef4fc', 'primary': '#2e3545', 'secondary': '#242a38',
+                   'accent': '#3cf4ff', 'metal': '#e6eef8', 'eye': '#3cf4ff'},
                   body='body_athletic', head='head_angular', hair='hair_short_part',
                   torso='torso_cyber_street_vest', legs='legs_cyber_street_cargos',
                   headwear='headwear_cyber_breather_hair', back='back_cyber_katana_sheath',
                   height=1.02, legRatio=0.95, shoulderWidth=1.12, torsoBulk=1.08, limbThickness=1.06, footScale=1.12,
                   faceJaw=-0.10, faceBrow=-0.35, faceSmile=0.10),
         preset_fn('cyberpunk', 'cyber_drone_rigger', 'Hoodie Tech Runner', 'Walk_Loop',
-                  {'skin': '#bc8358', 'hair': '#242028', 'primary': '#c0a286', 'secondary': '#20242e',
-                   'accent': '#ffa024', 'metal': '#92a0b6', 'eye': '#ffa024'},
+                  {'skin': '#8e5a3b', 'hair': '#242028', 'primary': '#d8d0c4', 'secondary': '#2b3242',
+                   'accent': '#ff9620', 'metal': '#9caac0', 'eye': '#ff9620'},
                   body='body_slim', head='head_hero', hair='hair_short_part',
                   torso='torso_cyber_street_hoodie', legs='legs_cyber_shorts_prosthetics',
                   headwear='headwear_cyber_bucket_visor',
@@ -976,8 +973,8 @@ def cyberpunk_extra_presets(preset_fn):
                   faceJaw=-0.15, faceBrow=0.15, faceSmile=0.35),
         # ---- Row 3: Wasteland Heavy Merc, Cyber-Cat Screen Idol, Golden Synth Android, Mint Helper Bot ----
         preset_fn('cyberpunk', 'cyber_nomad', 'Wasteland Heavy Merc', 'Ranged_2H_Aiming',
-                  {'skin': '#d8a67e', 'hair': '#4a3222', 'primary': '#4c5a44', 'secondary': '#22262e',
-                   'accent': '#ffbc2e', 'metal': '#a2aec0', 'eye': '#ffbc2e'},
+                  {'skin': '#d8a67e', 'hair': '#4a3222', 'primary': '#54664a', 'secondary': '#2b313e',
+                   'accent': '#ffbc2e', 'metal': '#a8b6c8', 'eye': '#ffbc2e'},
                   body='body_athletic', head='head_trimmed_beard', hair='hair_short_part',
                   torso='torso_cyber_street_vest', legs='legs_cyber_street_cargos',
                   headwear='headwear_cyber_visor', back='back_cyber_data_rig',
@@ -985,26 +982,26 @@ def cyberpunk_extra_presets(preset_fn):
                   height=1.03, legRatio=0.96, shoulderWidth=1.00, torsoBulk=1.00, limbThickness=1.00, footScale=1.12,
                   faceJaw=0.45, faceNose=0.30, faceBrow=-0.30),
         preset_fn('cyberpunk', 'cyber_synth_idol', 'Cyber-Cat Android', 'Dance_Loop',
-                  {'skin': '#f2d0ba', 'hair': '#dce4f0', 'primary': '#e8eef6', 'secondary': '#181c26',
-                   'accent': '#38f6ff', 'metal': '#e8348e', 'eye': '#38f6ff'},
+                  {'skin': '#f2d0ba', 'hair': '#dce4f0', 'primary': '#eaf0f8', 'secondary': '#232836',
+                   'accent': '#38f6ff', 'metal': '#ec3692', 'eye': '#38f6ff'},
                   body='body_slim', head='head_cheerful', hair='hair_bob',
                   torso='torso_cyber_cropped_tech', legs='legs_cyber_street_cargos',
                   headwear='headwear_cyber_cat_screen',
                   height=0.96, legRatio=0.97, shoulderWidth=1.08, torsoBulk=1.04, waistScale=0.92, limbThickness=1.04, footScale=1.10,
                   faceJaw=-0.35, faceNose=-0.25, faceBrow=0.30, faceSmile=0.75),
         preset_fn('cyberpunk', 'cyber_neon_hacker', 'Synth Android Unit', 'Idle_Loop',
-                  {'skin': '#e4b894', 'hair': '#22242a', 'primary': '#eba820', 'secondary': '#20242e',
-                   'accent': '#38f6ff', 'metal': '#c0cad8', 'eye': '#38f6ff'},
+                  {'skin': '#e4b894', 'hair': '#262830', 'primary': '#f0ac22', 'secondary': '#2b3242',
+                   'accent': '#38f6ff', 'metal': '#c8d4e4', 'eye': '#38f6ff'},
                   body='body_slim', head='head_angular', hair='hair_short_part',
                   torso='torso_cyber_android_chassis', legs='legs_cyber_exo_greaves',
                   headwear='headwear_cyber_soldier_helm', left='held_holo_deck',
                   height=1.00, legRatio=0.96, shoulderWidth=1.10, torsoBulk=1.06, waistScale=0.94, limbThickness=1.04, footScale=1.10,
                   faceJaw=-0.20, faceBrow=0.0, faceSmile=0.0),
         preset_fn('cyberpunk', 'cyber_street_vendor', 'Weathered Helper Bot', 'Idle_Talking_Loop',
-                  {'skin': '#bc8358', 'hair': '#22242a', 'primary': '#68a28e', 'secondary': '#222930',
-                   'accent': '#48f6e8', 'metal': '#98aca8', 'eye': '#48f6e8'},
+                  {'skin': '#bc8358', 'hair': '#262830', 'primary': '#6eaa96', 'secondary': '#2b343e',
+                   'accent': '#48f6e8', 'metal': '#9fb6b2', 'eye': '#48f6e8'},
                   body='body_athletic', head='head_stern', hair='hair_short_part',
-                  torso='torso_cyber_android_chassis', legs='legs_cyber_shorts_prosthetics',
+                  torso='torso_cyber_android_chassis', legs='legs_cyber_exo_greaves',
                   headwear='headwear_cyber_quad_helm', back='back_cyber_data_rig',
                   height=1.02, legRatio=0.95, shoulderWidth=1.12, torsoBulk=1.08, limbThickness=1.06, footScale=1.12,
                   faceJaw=0.20, faceBrow=0.0, faceSmile=0.0),

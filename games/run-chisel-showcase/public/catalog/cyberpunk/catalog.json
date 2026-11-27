@@ -981,7 +981,7 @@
       "nodeName": "torso_cyber_trenchcoat",
       "slot": "torso",
       "label": "Cyber Detective Trenchcoat",
-      "triangles": 480,
+      "triangles": 490,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -1005,16 +1005,16 @@
         "spine_03": {
           "type": "capsule",
           "a": [
-            -0.0414,
+            -0.0425,
             0.0096,
-            0.0317
+            0.0321
           ],
           "b": [
-            0.0414,
+            0.0425,
             0.0096,
-            0.0317
+            0.0321
           ],
-          "radius": 0.1299
+          "radius": 0.1282
         },
         "spine_01": {
           "type": "capsule",
@@ -1148,58 +1148,58 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.0275,
-            0.1417,
-            0.0219
+            -0.0312,
+            0.1409,
+            0.0188
           ],
           "b": [
-            0.0275,
-            0.1417,
-            0.0219
+            0.0312,
+            0.1409,
+            0.0188
           ],
-          "radius": 0.1217
+          "radius": 0.1175
         },
         "spine_03": {
           "type": "capsule",
           "a": [
             -0.0408,
             0.0095,
-            0.0337
+            0.0334
           ],
           "b": [
             0.0408,
             0.0095,
-            0.0337
+            0.0334
           ],
           "radius": 0.1309
         },
         "spine_01": {
           "type": "capsule",
           "a": [
-            -0.0005,
-            0.0867,
-            0.0211
+            0,
+            0.037,
+            0.0264
           ],
           "b": [
-            0.0005,
-            0.0867,
-            0.0211
+            0,
+            0.037,
+            0.0264
           ],
-          "radius": 0.0752
+          "radius": 0.0903
         },
         "Head": {
           "type": "capsule",
           "a": [
             0,
             -0.061,
-            -0.0042
+            -0.0052
           ],
           "b": [
             0,
             -0.061,
-            -0.0042
+            -0.0052
           ],
-          "radius": 0.0934
+          "radius": 0.0959
         },
         "upperarm_l": {
           "type": "capsule",
@@ -1535,16 +1535,16 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.0577,
-            0.1267,
-            0.0156
+            -0.0575,
+            0.1272,
+            0.0155
           ],
           "b": [
-            0.0577,
-            0.1267,
-            0.0156
+            0.0575,
+            0.1272,
+            0.0155
           ],
-          "radius": 0.1424
+          "radius": 0.1427
         },
         "spine_03": {
           "type": "capsule",
@@ -1564,15 +1564,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.1236,
-            0.0257
+            0.1244,
+            0.0281
           ],
           "b": [
             0,
-            0.1236,
-            0.0257
+            0.1244,
+            0.0281
           ],
-          "radius": 0.0882
+          "radius": 0.0904
         },
         "Head": {
           "type": "capsule",
@@ -1664,44 +1664,44 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.0306,
-            0.1287,
-            0.0113
+            -0.0381,
+            0.1114,
+            0.0143
           ],
           "b": [
-            0.0306,
-            0.1287,
-            0.0113
+            0.0381,
+            0.1114,
+            0.0143
           ],
-          "radius": 0.1194
+          "radius": 0.1108
         },
         "spine_03": {
           "type": "capsule",
           "a": [
-            -0.0372,
+            -0.0362,
             -0.0005,
-            0.0341
+            0.0353
           ],
           "b": [
-            0.0372,
+            0.0362,
             -0.0005,
-            0.0341
+            0.0353
           ],
-          "radius": 0.1368
+          "radius": 0.1401
         },
         "spine_01": {
           "type": "capsule",
           "a": [
-            -0.0045,
+            -0.0037,
             0.0813,
             0.0174
           ],
           "b": [
-            0.0045,
+            0.0037,
             0.0813,
             0.0174
           ],
-          "radius": 0.0573
+          "radius": 0.0655
         },
         "Head": {
           "type": "capsule",
@@ -1922,12 +1922,12 @@
         "thigh_l": {
           "type": "capsule",
           "a": [
-            -0.0093,
+            -0.0096,
             0.0871,
             -0.0027
           ],
           "b": [
-            -0.0093,
+            -0.0096,
             0.3525,
             -0.0046
           ],
@@ -1964,12 +1964,12 @@
         "thigh_r": {
           "type": "capsule",
           "a": [
-            0.0093,
+            0.0096,
             0.0871,
             -0.0027
           ],
           "b": [
-            0.0093,
+            0.0096,
             0.3525,
             -0.0046
           ],
@@ -2128,7 +2128,7 @@
       "nodeName": "headwear_cyber_cat_screen",
       "slot": "headwear",
       "label": "Cyber-Cat Screen Helmet",
-      "triangles": 160,
+      "triangles": 158,
       "rigId": "ual1",
       "rules": {
         "hidesHair": true,
@@ -2139,15 +2139,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.1226,
-            0.0101
+            0.122,
+            0.0103
           ],
           "b": [
             0,
-            0.2243,
+            0.2289,
             0.0068
           ],
-          "radius": 0.1478
+          "radius": 0.1471
         }
       }
     },
@@ -2159,7 +2159,7 @@
       "nodeName": "headwear_cyber_cowboy_mask",
       "slot": "headwear",
       "label": "Cyber Cowboy Skull Hat",
-      "triangles": 132,
+      "triangles": 142,
       "rigId": "ual1",
       "rules": {
         "hidesHair": true,
@@ -2170,15 +2170,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.1079,
-            0.0108
+            0.1065,
+            0.0101
           ],
           "b": [
             0,
-            0.1793,
-            0.0085
+            0.1807,
+            0.0077
           ],
-          "radius": 0.1378
+          "radius": 0.1362
         }
       }
     },
@@ -2190,68 +2190,6 @@
       "nodeName": "headwear_cyber_quad_helm",
       "slot": "headwear",
       "label": "Quad-Optics Riot Helmet",
-      "triangles": 140,
-      "rigId": "ual1",
-      "rules": {
-        "hidesHair": true,
-        "hidesLegsUpper": false
-      },
-      "ragdollColliders": {
-        "Head": {
-          "type": "capsule",
-          "a": [
-            0,
-            0.0838,
-            0.0156
-          ],
-          "b": [
-            0,
-            0.2096,
-            0.0115
-          ],
-          "radius": 0.1501
-        }
-      }
-    },
-    {
-      "id": "headwear_cyber_soldier_helm",
-      "pack": "cyberpunk",
-      "leaf": "characters",
-      "relativePath": "cyberpunk-parts.glb",
-      "nodeName": "headwear_cyber_soldier_helm",
-      "slot": "headwear",
-      "label": "Tactical Cyber Soldier Helm",
-      "triangles": 124,
-      "rigId": "ual1",
-      "rules": {
-        "hidesHair": true,
-        "hidesLegsUpper": false
-      },
-      "ragdollColliders": {
-        "Head": {
-          "type": "capsule",
-          "a": [
-            0,
-            0.1165,
-            0.0211
-          ],
-          "b": [
-            0,
-            0.1883,
-            0.0188
-          ],
-          "radius": 0.1427
-        }
-      }
-    },
-    {
-      "id": "headwear_cyber_breather_hair",
-      "pack": "cyberpunk",
-      "leaf": "characters",
-      "relativePath": "cyberpunk-parts.glb",
-      "nodeName": "headwear_cyber_breather_hair",
-      "slot": "headwear",
-      "label": "Spiky Hair & Dual Gas Mask",
       "triangles": 138,
       "rigId": "ual1",
       "rules": {
@@ -2263,15 +2201,77 @@
           "type": "capsule",
           "a": [
             0,
-            0.128,
-            0.0266
+            0.0842,
+            0.0141
           ],
           "b": [
             0,
-            0.1982,
-            0.0243
+            0.1991,
+            0.0104
           ],
-          "radius": 0.1442
+          "radius": 0.1509
+        }
+      }
+    },
+    {
+      "id": "headwear_cyber_soldier_helm",
+      "pack": "cyberpunk",
+      "leaf": "characters",
+      "relativePath": "cyberpunk-parts.glb",
+      "nodeName": "headwear_cyber_soldier_helm",
+      "slot": "headwear",
+      "label": "Tactical Cyber Soldier Helm",
+      "triangles": 132,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": true,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1176,
+            0.0229
+          ],
+          "b": [
+            0,
+            0.1834,
+            0.0207
+          ],
+          "radius": 0.1438
+        }
+      }
+    },
+    {
+      "id": "headwear_cyber_breather_hair",
+      "pack": "cyberpunk",
+      "leaf": "characters",
+      "relativePath": "cyberpunk-parts.glb",
+      "nodeName": "headwear_cyber_breather_hair",
+      "slot": "headwear",
+      "label": "Spiky Hair & Dual Gas Mask",
+      "triangles": 158,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": true,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1272,
+            0.0272
+          ],
+          "b": [
+            0,
+            0.2047,
+            0.0246
+          ],
+          "radius": 0.1433
         }
       }
     },
@@ -2283,7 +2283,7 @@
       "nodeName": "headwear_cyber_bucket_visor",
       "slot": "headwear",
       "label": "Techwear Bucket Hat",
-      "triangles": 136,
+      "triangles": 146,
       "rigId": "ual1",
       "rules": {
         "hidesHair": true,
@@ -2295,14 +2295,14 @@
           "a": [
             0,
             0.1955,
-            0.0075
+            0.0071
           ],
           "b": [
             0,
             0.1955,
-            0.0075
+            0.0071
           ],
-          "radius": 0.1803
+          "radius": 0.1784
         }
       }
     },
@@ -2523,7 +2523,7 @@
       "nodeName": "held_cyber_riot_shield",
       "label": "Energy Riot Shield",
       "hand": "hand_l",
-      "triangles": 110
+      "triangles": 134
     },
     {
       "id": "held_cyber_energy_sword",
@@ -18007,9 +18007,9 @@
       "heldLeft": null,
       "palette": {
         "skin": "#ecc4a8",
-        "hair": "#222026",
-        "primary": "#1d212c",
-        "secondary": "#323848",
+        "hair": "#26242c",
+        "primary": "#282f3e",
+        "secondary": "#3b4456",
         "accent": "#38f5e8",
         "metal": "#eef4fa",
         "eye": "#38f5e8"
@@ -18120,7 +18120,7 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0454,
+                -0.0466,
                 0.01,
                 0.0274
               ],
@@ -18866,11 +18866,11 @@
       "heldLeft": "held_cyber_riot_shield",
       "palette": {
         "skin": "#bc8358",
-        "hair": "#22242a",
-        "primary": "#e86f24",
-        "secondary": "#222630",
+        "hair": "#262830",
+        "primary": "#ec7424",
+        "secondary": "#2b3242",
         "accent": "#ff3634",
-        "metal": "#8290a6",
+        "metal": "#8d9cb4",
         "eye": "#ff3634"
       },
       "proportions": {
@@ -19031,10 +19031,10 @@
               ],
               "b": [
                 0,
-                0.1986,
-                -0.005
+                0.1887,
+                -0.0047
               ],
-              "radius": 0.1426
+              "radius": 0.1434
             },
             "joint": {
               "type": "cone_twist",
@@ -19724,10 +19724,10 @@
       "palette": {
         "skin": "#d8a67e",
         "hair": "#2e2a26",
-        "primary": "#384638",
-        "secondary": "#1e222a",
+        "primary": "#435842",
+        "secondary": "#2a313e",
         "accent": "#68f538",
-        "metal": "#7c8a9c",
+        "metal": "#8596aa",
         "eye": "#68f538"
       },
       "proportions": {
@@ -19888,10 +19888,10 @@
               ],
               "b": [
                 0,
-                0.1781,
-                -0.0043
+                0.1735,
+                -0.0041
               ],
-              "radius": 0.1356
+              "radius": 0.1366
             },
             "joint": {
               "type": "cone_twist",
@@ -20580,11 +20580,11 @@
       "heldLeft": null,
       "palette": {
         "skin": "#e4b894",
-        "hair": "#1e2028",
-        "primary": "#c42c36",
-        "secondary": "#20232e",
+        "hair": "#22242e",
+        "primary": "#c8303a",
+        "secondary": "#2b3142",
         "accent": "#38f4ff",
-        "metal": "#e2eaf4",
+        "metal": "#e6eef6",
         "eye": "#38f4ff"
       },
       "proportions": {
@@ -20746,10 +20746,10 @@
               ],
               "b": [
                 0,
-                0.1781,
-                -0.0043
+                0.1735,
+                -0.0042
               ],
-              "radius": 0.1356
+              "radius": 0.1366
             },
             "joint": {
               "type": "cone_twist",
@@ -21439,10 +21439,10 @@
       "palette": {
         "skin": "#945d3b",
         "hair": "#25242a",
-        "primary": "#2c3140",
-        "secondary": "#1a1e28",
+        "primary": "#363e50",
+        "secondary": "#262d3b",
         "accent": "#ff3640",
-        "metal": "#9caac0",
+        "metal": "#a4b4ca",
         "eye": "#ff3640"
       },
       "proportions": {
@@ -21604,10 +21604,10 @@
               ],
               "b": [
                 0,
-                0.17,
+                0.1713,
                 -0.0037
               ],
-              "radius": 0.1309
+              "radius": 0.1294
             },
             "joint": {
               "type": "cone_twist",
@@ -22296,9 +22296,9 @@
       "heldLeft": null,
       "palette": {
         "skin": "#f0cab0",
-        "hair": "#1e2028",
-        "primary": "#2e9282",
-        "secondary": "#1c202a",
+        "hair": "#22242e",
+        "primary": "#309888",
+        "secondary": "#282f3d",
         "accent": "#3ef5e8",
         "metal": "#eef4fa",
         "eye": "#3ef5e8"
@@ -22369,7 +22369,7 @@
                 0.0687,
                 0.0152
               ],
-              "radius": 0.067
+              "radius": 0.0805
             },
             "joint": {
               "type": "cone_twist",
@@ -23155,10 +23155,10 @@
       "palette": {
         "skin": "#e4b898",
         "hair": "#eef4fc",
-        "primary": "#222632",
-        "secondary": "#1a1e28",
+        "primary": "#2e3545",
+        "secondary": "#242a38",
         "accent": "#3cf4ff",
-        "metal": "#e4ecf6",
+        "metal": "#e6eef8",
         "eye": "#3cf4ff"
       },
       "proportions": {
@@ -23320,10 +23320,10 @@
               ],
               "b": [
                 0,
-                0.1874,
-                -0.0046
+                0.1935,
+                -0.0048
               ],
-              "radius": 0.137
+              "radius": 0.1361
             },
             "joint": {
               "type": "cone_twist",
@@ -24011,13 +24011,13 @@
       "heldRight": null,
       "heldLeft": null,
       "palette": {
-        "skin": "#bc8358",
+        "skin": "#8e5a3b",
         "hair": "#242028",
-        "primary": "#c0a286",
-        "secondary": "#20242e",
-        "accent": "#ffa024",
-        "metal": "#92a0b6",
-        "eye": "#ffa024"
+        "primary": "#d8d0c4",
+        "secondary": "#2b3242",
+        "accent": "#ff9620",
+        "metal": "#9caac0",
+        "eye": "#ff9620"
       },
       "proportions": {
         "height": 0.910812,
@@ -24050,16 +24050,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0577,
+                -0.0575,
                 0.0855,
                 0.0177
               ],
               "b": [
-                0.0577,
+                0.0575,
                 0.0855,
                 0.0177
               ],
-              "radius": 0.1419
+              "radius": 0.1422
             },
             "joint": null,
             "collisionGroup": 1
@@ -24085,7 +24085,7 @@
                 0.073,
                 0.0164
               ],
-              "radius": 0.0841
+              "radius": 0.0862
             },
             "joint": {
               "type": "cone_twist",
@@ -24178,10 +24178,10 @@
               ],
               "b": [
                 0,
-                0.1853,
+                0.1854,
                 -0.0041
               ],
-              "radius": 0.1713
+              "radius": 0.1695
             },
             "joint": {
               "type": "cone_twist",
@@ -24871,10 +24871,10 @@
       "palette": {
         "skin": "#d8a67e",
         "hair": "#4a3222",
-        "primary": "#4c5a44",
-        "secondary": "#22262e",
+        "primary": "#54664a",
+        "secondary": "#2b313e",
         "accent": "#ffbc2e",
-        "metal": "#a2aec0",
+        "metal": "#a8b6c8",
         "eye": "#ffbc2e"
       },
       "proportions": {
@@ -25729,10 +25729,10 @@
       "palette": {
         "skin": "#f2d0ba",
         "hair": "#dce4f0",
-        "primary": "#e8eef6",
-        "secondary": "#181c26",
+        "primary": "#eaf0f8",
+        "secondary": "#232836",
         "accent": "#38f6ff",
-        "metal": "#e8348e",
+        "metal": "#ec3692",
         "eye": "#38f6ff"
       },
       "proportions": {
@@ -25802,7 +25802,7 @@
                 0.0668,
                 0.0154
               ],
-              "radius": 0.0661
+              "radius": 0.0794
             },
             "joint": {
               "type": "cone_twist",
@@ -25890,15 +25890,15 @@
               "type": "capsule",
               "a": [
                 0,
-                -0.0578,
+                -0.0577,
                 0.0031
               ],
               "b": [
                 0,
-                0.2127,
-                -0.0049
+                0.2171,
+                -0.005
               ],
-              "radius": 0.1404
+              "radius": 0.1397
             },
             "joint": {
               "type": "cone_twist",
@@ -26587,11 +26587,11 @@
       "heldLeft": "held_holo_deck",
       "palette": {
         "skin": "#e4b894",
-        "hair": "#22242a",
-        "primary": "#eba820",
-        "secondary": "#20242e",
+        "hair": "#262830",
+        "primary": "#f0ac22",
+        "secondary": "#2b3242",
         "accent": "#38f6ff",
-        "metal": "#c0cad8",
+        "metal": "#c8d4e4",
         "eye": "#38f6ff"
       },
       "proportions": {
@@ -26660,7 +26660,7 @@
                 0.0767,
                 0.0147
               ],
-              "radius": 0.0546
+              "radius": 0.0624
             },
             "joint": {
               "type": "cone_twist",
@@ -26699,16 +26699,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0398,
+                -0.0387,
                 0.0097,
                 0.0245
               ],
               "b": [
-                0.0398,
+                0.0387,
                 0.0097,
                 0.0245
               ],
-              "radius": 0.1401
+              "radius": 0.1434
             },
             "joint": {
               "type": "cone_twist",
@@ -26753,10 +26753,10 @@
               ],
               "b": [
                 0,
-                0.1782,
-                -0.0039
+                0.1736,
+                -0.0037
               ],
-              "radius": 0.1356
+              "radius": 0.1366
             },
             "joint": {
               "type": "cone_twist",
@@ -27438,18 +27438,18 @@
       "head": "head_stern",
       "hair": "hair_short_part",
       "torso": "torso_cyber_android_chassis",
-      "legs": "legs_cyber_shorts_prosthetics",
+      "legs": "legs_cyber_exo_greaves",
       "headwear": "headwear_cyber_quad_helm",
       "back": "back_cyber_data_rig",
       "heldRight": null,
       "heldLeft": null,
       "palette": {
         "skin": "#bc8358",
-        "hair": "#22242a",
-        "primary": "#68a28e",
-        "secondary": "#222930",
+        "hair": "#262830",
+        "primary": "#6eaa96",
+        "secondary": "#2b343e",
         "accent": "#48f6e8",
-        "metal": "#98aca8",
+        "metal": "#9fb6b2",
         "eye": "#48f6e8"
       },
       "proportions": {
@@ -27518,7 +27518,7 @@
                 0.0834,
                 0.0176
               ],
-              "radius": 0.0584
+              "radius": 0.0668
             },
             "joint": {
               "type": "cone_twist",
@@ -27557,12 +27557,12 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0404,
+                -0.0393,
                 0.0098,
                 0.0274
               ],
               "b": [
-                0.0404,
+                0.0393,
                 0.0098,
                 0.0274
               ],
@@ -27611,10 +27611,10 @@
               ],
               "b": [
                 0,
-                0.1986,
-                -0.0049
+                0.1887,
+                -0.0047
               ],
-              "radius": 0.1426
+              "radius": 0.1434
             },
             "joint": {
               "type": "cone_twist",
@@ -27947,10 +27947,10 @@
               ],
               "b": [
                 -0.0118,
-                0.3199,
-                -0.0052
+                0.3654,
+                -0.0054
               ],
-              "radius": 0.0761
+              "radius": 0.1043
             },
             "joint": {
               "type": "cone_twist",
@@ -27998,7 +27998,7 @@
                 0.374,
                 -0.0154
               ],
-              "radius": 0.0569
+              "radius": 0.0703
             },
             "joint": {
               "type": "hinge",
@@ -28091,10 +28091,10 @@
               ],
               "b": [
                 0.0118,
-                0.3199,
-                -0.0052
+                0.3654,
+                -0.0054
               ],
-              "radius": 0.0761
+              "radius": 0.1043
             },
             "joint": {
               "type": "cone_twist",
@@ -28142,7 +28142,7 @@
                 0.374,
                 -0.0154
               ],
-              "radius": 0.0569
+              "radius": 0.0703
             },
             "joint": {
               "type": "hinge",
