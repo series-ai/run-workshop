@@ -11,7 +11,7 @@ import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v9'
+const PROGRAM_KEY = 'run-chisel-atlas-v10'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 export const MAX_INTERIOR_VOLUMES = 8
@@ -83,14 +83,22 @@ const SIMPLE_FINISH = `
 const LOOK = {
   darkFloor: 'vec3(0.020, 0.022, 0.030)',
   darkFloorLuma: 0.1,
-  rimStrength: 0.48,
-  rimPower: 2.6,
+  rimStrength: 0.50,
+  rimPower: 2.5,
   rimTint: 'vec3(0.026, 0.036, 0.056)',
-  metalBoost: 1.18,
-  metalRoughness: 0.34,
-  metalness: 0.25,
-  metalSky: 0.5,
-  eyeRoughness: 0.26,
+  metalBoost: 1.22,
+  metalRoughness: 0.32,
+  metalness: 0.42,
+  metalSky: 0.62,
+  metalGlint: 0.34,
+  accentRoughness: 0.48,
+  accentMetalness: 0.16,
+  accentGlint: 0.18,
+  leatherRoughness: 0.68,
+  hairRoughness: 0.78,
+  skinRoughness: 0.84,
+  clothRoughness: 0.88,
+  eyeRoughness: 0.22,
 } as const
 
 const glsl = (value: number) => value.toFixed(8)
@@ -345,8 +353,13 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
       `#include <color_fragment>
         int polyRegion = int(clamp(floor(vPolyUv.x * 7.0), 0.0, 6.0));
         float polyRamp = clamp((vPolyUv.y - ${glsl(SHADE.uvMin)}) / ${glsl(SHADE.uvMax - SHADE.uvMin)}, 0.0, 1.0);
+        float polySkin = polyRegion == 0 ? 1.0 : 0.0;
+        float polyHair = polyRegion == 1 ? 1.0 : 0.0;
+        float polyLeather = polyRegion == 3 ? 1.0 : 0.0;
+        float polyAccent = polyRegion == 4 ? 1.0 : 0.0;
         float polyMetal = polyRegion == 5 ? 1.0 : 0.0;
         float polyEye = polyRegion == 6 ? 1.0 : 0.0;
+        float polyAvatarMask = 1.0 - step(0.01, uPolyGrain);
         float polyGlass = uPolyOptics.x;
         float polyEmit1 = (1.0 - step(0.5, abs(float(polyRegion) - uPolyOptics.z))) * step(0.0001, uPolyOptics.y);
         float polyEmit2 = (1.0 - step(0.5, abs(float(polyRegion) - uPolyOptics2.y))) * step(0.0001, uPolyOptics2.x);
@@ -362,8 +375,16 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
       fragment,
       '#include <metalnessmap_fragment>',
       `#include <metalnessmap_fragment>
-        roughnessFactor = mix(mix(0.87, uPolyMetalRoughness, polyMetal), mix(${glsl(LOOK.eyeRoughness)}, 0.14, step(0.1, polyGlass)), polyEye);
-        roughnessFactor = clamp(roughnessFactor + polyDetailRough * (1.0 - polyMetal) * (1.0 - polyEye), 0.52, 0.98);
+        float polyBaseRough = ${glsl(LOOK.clothRoughness)};
+        polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.skinRoughness)}, polySkin * polyAvatarMask);
+        polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.hairRoughness)}, polyHair * polyAvatarMask);
+        polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.leatherRoughness)}, polyLeather * polyAvatarMask);
+        polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.accentRoughness)}, polyAccent * polyAvatarMask);
+        float polyNonMetalRough = clamp(polyBaseRough + polyDetailRough, 0.44, 0.98);
+        float polyMetalRough = clamp(uPolyMetalRoughness, 0.14, 0.96);
+        float polyEyeRough = mix(${glsl(LOOK.eyeRoughness)}, 0.12, step(0.1, polyGlass));
+        roughnessFactor = mix(mix(polyNonMetalRough, polyMetalRough, polyMetal), polyEyeRough, polyEye);
+        metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.accentMetalness)}, polyAccent * polyAvatarMask);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
     fragment = inject(fragment, '#include <fog_fragment>', AERIAL_FOG_SNIPPET)
@@ -390,9 +411,24 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         outgoingLight += (diffuseColor.rgb * 0.68 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)} * polyRimMask;
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
+        // Crisp stylized directional glint on forged steel & avatar brass/gold accents, plus warm skin terminator wrap.
+        #if NUM_DIR_LIGHTS > 0
+          vec3 polyKeyDir = directionalLights[0].direction;
+          vec3 polyHalfVec = normalize(polyKeyDir + polyView);
+          float polyKeyDot = saturate(dot(polyNormal, polyKeyDir));
+          float polySpecCore = pow(saturate(dot(polyNormal, polyHalfVec)), 28.0) * polyKeyDot;
+          float polyMetalSpec = polySpecCore * polyMetal * ${glsl(LOOK.metalGlint)};
+          float polyAccentSpec = pow(saturate(dot(polyNormal, polyHalfVec)), 18.0) * polyKeyDot * polyAccent * polyAvatarMask * ${glsl(LOOK.accentGlint)};
+          outgoingLight += directionalLights[0].color * (
+            mix(vec3(0.55), diffuseColor.rgb, 0.55) * polyMetalSpec
+            + mix(vec3(0.45), diffuseColor.rgb, 0.72) * polyAccentSpec
+          ) * mix(0.35, 1.0, polyRamp) * uPolySpecular;
+          float polySkinWrap = smoothstep(-0.25, 0.35, dot(polyNormal, polyKeyDir)) * (1.0 - polyKeyDot);
+          outgoingLight += diffuseColor.rgb * vec3(0.16, 0.08, 0.05) * polySkin * polyAvatarMask * polySkinWrap * 0.45;
+        #endif
         // Stylized low-poly edge bevel highlight from geometric facet normal (never bump-map derivatives).
         float polyBevel = clamp(length(fwidth(normalize(vPolyWorldNormal))) * 0.42, 0.0, 0.30) * (1.0 - polyEmits);
-        outgoingLight += (diffuseColor.rgb * 0.35 + vec3(0.06, 0.07, 0.085)) * polyBevel;
+        outgoingLight += (diffuseColor.rgb * mix(0.35, 0.52, polyMetal) + vec3(0.06, 0.07, 0.085)) * polyBevel;
         // Fresnel sky reflection + crisp sun glint on glazed windows & vehicle windshields.
         float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);
         float polyGlassSky = smoothstep(-0.18, 0.65, reflect(-polyView, polyNormal).y);
@@ -501,8 +537,13 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
       `#include <color_fragment>
         int polyRegion = int(clamp(floor(vPolyUv.x * 7.0), 0.0, 6.0));
         float polyRamp = clamp((vPolyUv.y - ${glsl(SHADE.uvMin)}) / ${glsl(SHADE.uvMax - SHADE.uvMin)}, 0.0, 1.0);
+        float polySkin = polyRegion == 0 ? 1.0 : 0.0;
+        float polyHair = polyRegion == 1 ? 1.0 : 0.0;
+        float polyLeather = polyRegion == 3 ? 1.0 : 0.0;
+        float polyAccent = polyRegion == 4 ? 1.0 : 0.0;
         float polyMetal = polyRegion == 5 ? 1.0 : 0.0;
         float polyEye = polyRegion == 6 ? 1.0 : 0.0;
+        float polyAvatarMask = 1.0 - step(0.01, uPolyGrain);
         float polyGlass = vPolyOptics.x;
         float polyGlowStrength = vPolyOptics.y;
         float polyEmits = step(0.0001, polyGlowStrength);
@@ -516,8 +557,16 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
       fragment,
       '#include <metalnessmap_fragment>',
       `#include <metalnessmap_fragment>
-        roughnessFactor = mix(mix(0.87, uPolyMetalRoughness, polyMetal), mix(${glsl(LOOK.eyeRoughness)}, 0.14, step(0.1, polyGlass)), polyEye);
-        roughnessFactor = clamp(roughnessFactor + polyDetailRough * (1.0 - polyMetal) * (1.0 - polyEye), 0.52, 0.98);
+        float polyBaseRough = ${glsl(LOOK.clothRoughness)};
+        polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.skinRoughness)}, polySkin * polyAvatarMask);
+        polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.hairRoughness)}, polyHair * polyAvatarMask);
+        polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.leatherRoughness)}, polyLeather * polyAvatarMask);
+        polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.accentRoughness)}, polyAccent * polyAvatarMask);
+        float polyNonMetalRough = clamp(polyBaseRough + polyDetailRough, 0.44, 0.98);
+        float polyMetalRough = clamp(uPolyMetalRoughness, 0.14, 0.96);
+        float polyEyeRough = mix(${glsl(LOOK.eyeRoughness)}, 0.12, step(0.1, polyGlass));
+        roughnessFactor = mix(mix(polyNonMetalRough, polyMetalRough, polyMetal), polyEyeRough, polyEye);
+        metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.accentMetalness)}, polyAccent * polyAvatarMask);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
     fragment = inject(fragment, '#include <fog_fragment>', AERIAL_FOG_SNIPPET)
@@ -544,9 +593,24 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
         outgoingLight += (diffuseColor.rgb * 0.68 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)} * polyRimMask;
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
+        // Crisp stylized directional glint on forged steel & avatar brass/gold accents, plus warm skin terminator wrap.
+        #if NUM_DIR_LIGHTS > 0
+          vec3 polyKeyDir = directionalLights[0].direction;
+          vec3 polyHalfVec = normalize(polyKeyDir + polyView);
+          float polyKeyDot = saturate(dot(polyNormal, polyKeyDir));
+          float polySpecCore = pow(saturate(dot(polyNormal, polyHalfVec)), 28.0) * polyKeyDot;
+          float polyMetalSpec = polySpecCore * polyMetal * ${glsl(LOOK.metalGlint)};
+          float polyAccentSpec = pow(saturate(dot(polyNormal, polyHalfVec)), 18.0) * polyKeyDot * polyAccent * polyAvatarMask * ${glsl(LOOK.accentGlint)};
+          outgoingLight += directionalLights[0].color * (
+            mix(vec3(0.55), diffuseColor.rgb, 0.55) * polyMetalSpec
+            + mix(vec3(0.45), diffuseColor.rgb, 0.72) * polyAccentSpec
+          ) * mix(0.35, 1.0, polyRamp) * uPolySpecular;
+          float polySkinWrap = smoothstep(-0.25, 0.35, dot(polyNormal, polyKeyDir)) * (1.0 - polyKeyDot);
+          outgoingLight += diffuseColor.rgb * vec3(0.16, 0.08, 0.05) * polySkin * polyAvatarMask * polySkinWrap * 0.45;
+        #endif
         // Stylized low-poly edge bevel highlight from geometric facet normal (never bump-map derivatives).
         float polyBevel = clamp(length(fwidth(normalize(vPolyWorldNormal))) * 0.42, 0.0, 0.30) * (1.0 - polyEmits);
-        outgoingLight += (diffuseColor.rgb * 0.35 + vec3(0.06, 0.07, 0.085)) * polyBevel;
+        outgoingLight += (diffuseColor.rgb * mix(0.35, 0.52, polyMetal) + vec3(0.06, 0.07, 0.085)) * polyBevel;
         // Fresnel sky reflection + crisp sun glint on glazed windows & vehicle windshields.
         float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);
         float polyGlassSky = smoothstep(-0.18, 0.65, reflect(-polyView, polyNormal).y);

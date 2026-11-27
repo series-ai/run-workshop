@@ -34,21 +34,22 @@ Every rule has a stable ID (`F1..F6`, `S1..S6`, `C1..C5`, `P1..P6`, `M1..M4`). F
 - **S1 — Crisp Split-Normal Faceting**:
   - All `run-chisel` meshes use **hard/flat face normals** (`sharp_edges` / per-face split normals) so every polygon catches light with crisp planar faceted shading.
   - Smooth shading is forbidden on exterior armor, cloth, hair, or props (it blurs low-poly planes into mush).
-- **S2 — Single Material Per Asset (`Poly_Atlas_Mat`)**:
-  - Every character part and prop uses **1 shared material** (`Poly_Atlas_Mat`, `metallic = 0.0` base, `roughness = 0.82` matte stylized finish, `metal` region modulated cleanly in shader).
-  - Zero per-part textures, zero normal maps, zero roughness maps on mobile tier.
+- **S2 — Single Material Per Asset (`Poly_Atlas_Mat`, `run-chisel-atlas-v10`)**:
+  - Every character part and prop uses **1 shared material** (`Poly_Atlas_Mat`) with zero per-part textures, zero normal maps, and zero roughness maps on mobile tier.
+  - Per-region PBR modulation in `polyMaterial.ts` separates finishes cleanly without extra draw calls: forged `metal` (`roughness = 0.32`, `metalness = 0.42`, directional sun glint + sky reflection), glossy `eye`/glazing (`roughness = 0.22` / `0.12`), and on avatars (`uPolyGrain < 0.01`): semi-gloss `accent` brass/gold trim (`roughness = 0.48`, `metalness = 0.16`), satin `secondary` leather/boots (`roughness = 0.68`), sculpted `hair` (`0.78`), warm-wrapped `skin` (`0.84`), and matte woven `primary` cloth (`0.88`). Never clamp `metal` or `eye` roughness up to the architectural matte floor (`0.52`).
 - **S3 — 7-Region Palette UV Encoding**:
   - Instead of UV-unwrapping photographic textures, every face's UVs map directly into **7 horizontal region bands (`u`) × vertical baked gradient/AO ramp (`v`)**:
-    - Band `0`: **Skin** (`skinColor`)
-    - Band `1`: **Hair** (`hairColor`)
-    - Band `2`: **Primary** (`primaryColor` — tunic, uniform, hoodie, main wood/hull)
-    - Band `3`: **Secondary** (`secondaryColor` — trousers, leather, webbing, trim)
-    - Band `4`: **Accent** (`accentColor` — faction banner, stripe, insignia, glow/scarf)
-    - Band `5`: **Metal / Hardware** (`metalColor` — steel plate, buckles, helmet rim, barrel)
-    - Band `6`: **Eye** (`eyeColor` — sclera/iris planes with crisp specular response)
+    - Band `0`: **Skin** (`skinColor` — warm matte skin with subtle terminator wrap on avatars)
+    - Band `1`: **Hair** (`hairColor` — crisp faceted hair & beard planes)
+    - Band `2`: **Primary** (`primaryColor` — matte tunic, uniform, hoodie, main wood/hull)
+    - Band `3`: **Secondary** (`secondaryColor` — satin leather boots, belts, bracers, trousers, webbing)
+    - Band `4`: **Accent** (`accentColor` — brass/gold buckles & trim, faction banner, stripe, insignia, glow)
+    - Band `5`: **Metal / Hardware** (`metalColor` — gleaming steel plate, helms, blades, buckles, rivets)
+    - Band `6`: **Eye** (`eyeColor` — deep dark eye planes / glossy glazing)
   - `v ∈ [0.15, 0.85]` encodes subtle **baked vertex/part shading gradient** (brighter top/facing surfaces `v ≈ 0.80`, darker undersides/creases/belts `v ≈ 0.25`) so assets have rich depth even under unshadowed mobile lighting!
-- **S4 — Clean Facial Planes Without Texture Bloat**:
-  - Faces use faceted geometry for nose bridge, brow ridge, eye sockets, and chin, plus crisp low-poly eye/brow wedges mapped to `Hair`/`Secondary` bands (`4–12` tris) — readable from 3rd-person distance without fragile alpha decals.
+- **S4 — Clean Facial Planes & Seamless Joints Without Texture Bloat**:
+  - Faces use crisp chiseled planar geometry (`HEAD_SQUARENESS = 0.64`) with a low-relief nose bridge, bold overhanging brow bars (`ao = -0.16`), recessed dark eye-dots (`ao = -0.36`), full jaw-wrapped sculpted beards with closed undersides, and generous hair silhouettes.
+  - Wrists, ankles, knees, and elbows must hold clean silhouettes under extreme animation bends (`Jog_Fwd_Loop`, `Sword_Idle`, `Sitting_Idle_Loop`, `Melee_Hook`) via blended wrist collars (`42/58`), concentric top-tapered boot/foot ankle sockets (`100% foot_l` heel/collar), balanced knee/elbow ring weights (`84/16`, `89/11`), and welded shorts-to-knee skin transitions — never exposed flat forearm end caps, hourglass ankle pinches, or missing thigh gaps.
 - **S5 — Dark Values Keep Their Facets**:
   - Dark leather, iron, fur and chitin must show each plane against a dark background. The shared shader lifts very dark palette colors, adds a view-space rim and gives the `metal` region a studio reflection (`polyMaterial.ts`).
   - Check dark values in the scene and in grayscale (rule C2). Do not use baked AO below `-0.2` on a large dark surface such as a boot.
