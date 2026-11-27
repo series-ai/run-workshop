@@ -78,7 +78,7 @@ export function armThicknessFactorFor(bodyId: string, build = 0): number {
   if (bodyId === 'body_troll') return 0.98
   const baseCoord = bodyId === 'body_slim' ? -1 : bodyId === 'body_heavy' ? 1 : 0
   const targetCoord = clamp(baseCoord + build, -1, 1)
-  return targetCoord < 0 ? 1 + (0.86 - 1) * -targetCoord : 1 + (1.02 - 1) * targetCoord
+  return targetCoord < 0 ? 1 + (0.88 - 1) * -targetCoord : 1 + (1.02 - 1) * targetCoord
 }
 
 /** Nominal palm half-thickness and palm surface offset (metres) in UAL1 `build_hand`. */

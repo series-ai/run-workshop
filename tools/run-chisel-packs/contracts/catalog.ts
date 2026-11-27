@@ -38,8 +38,10 @@ export const UAL1_STANDARD_PROPORTIONS = {
   height: HUMAN_SCALE.heightMultiplier,
   legRatio: 0.94,
   armLength: 0.96,
-  shoulderWidth: 1.04,
-  limbThickness: 1.02,
+  shoulderWidth: 1.10,
+  torsoBulk: 1.05,
+  headScale: 0.95,
+  limbThickness: 1.05,
 } as const
 
 export const proportionSchema = z.object({

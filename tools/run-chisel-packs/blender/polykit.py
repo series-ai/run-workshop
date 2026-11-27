@@ -1459,33 +1459,33 @@ def make_body(body_id, label, *, chest=1.0, waist=1.0, belly=1.0, hips=1.0, dept
     top_neck = min(neck, top_neck_cap)
     sh_width = 0.4 * chest + 0.6 * shoulder
     torso = {
-        'crotch': Station(0.990, 0.050 * hips, 0.055 * depth, 0.057 * depth, -0.012),
-        'hips': Station(1.045, 0.126 * hips, 0.090 * depth * belly, 0.084 * depth, -0.010),
-        'belt': Station(1.135, 0.103 * waist, 0.080 * depth * belly, 0.074 * depth, 0.000),
-        'waist': Station(1.235, 0.088 * waist, 0.074 * depth * belly, 0.052 * depth, 0.016),
+        'crotch': Station(0.990, 0.050 * hips, 0.056 * depth, 0.060 * depth, -0.012),
+        'hips': Station(1.045, 0.126 * hips, 0.090 * depth * belly, 0.088 * depth, -0.010),
+        'belt': Station(1.135, 0.103 * waist, 0.080 * depth * belly, 0.075 * depth, 0.000),
+        'waist': Station(1.235, 0.088 * waist, 0.074 * depth * belly, 0.054 * depth, 0.016),
         'ribs': Station(1.355, 0.077 * chest, 0.072 * depth, 0.036 * depth, 0.028),
         'chest': Station(1.488, 0.092 * chest, 0.080 * depth, 0.043 * depth, 0.032),
         'shoulder': Station(1.598, 0.102 * sh_width, 0.065 * depth, 0.045 * depth, 0.034),
-        'neck_base': Station(1.616, 0.053 * base_neck, 0.049 * base_neck, 0.046 * base_neck, 0.026),
-        'neck_top': Station(1.696, 0.044 * top_neck, 0.042 * top_neck, 0.040 * top_neck, HEAD_Z),
+        'neck_base': Station(1.622, 0.054 * base_neck, 0.050 * base_neck, 0.047 * base_neck, 0.025),
+        'neck_top': Station(1.696, 0.045 * top_neck, 0.043 * top_neck, 0.041 * top_neck, HEAD_Z),
     }
     arms = (
         (0.082, 0.030 * arm, 0.027 * arm, 0.003),
         (SHOULDER.x + 0.031, 0.039 * arm * shoulder, 0.040 * max(arm * shoulder, depth), 0.021),
-        (0.255, 0.028 * arm, 0.0295 * arm, 0.0165),
-        (0.396, 0.030 * arm, 0.031 * arm, 0.002),
-        (0.442, 0.0335 * arm, 0.0345 * arm, 0.001),
-        (0.565, 0.0295 * arm, 0.0315 * arm, 0.000),
+        (0.255, 0.0280 * arm, 0.0295 * arm, 0.0165),
+        (0.396, 0.0265 * arm, 0.0275 * arm, 0.002),
+        (0.442, 0.0270 * arm, 0.0280 * arm, 0.001),
+        (0.565, 0.0260 * arm, 0.0275 * arm, 0.000),
         (0.678, 0.025 * arm, 0.0285 * arm, 0.000),
     )
     legs = (
-        (1.060, 0.044 * leg, 0.049 * leg, 0.076, -0.018),
-        (0.920, 0.046 * leg, 0.052 * leg, 0.084, -0.016),
-        (0.676, 0.042 * leg, 0.047 * leg, 0.088, -0.018),
-        (0.590, 0.045 * leg, 0.051 * leg, 0.089, -0.025),
-        (0.430, 0.050 * leg, 0.055 * leg, 0.091, -0.037),
-        (0.215, 0.0395 * leg, 0.0445 * leg, ANKLE.x, -0.048),
-        (0.160, 0.036 * leg, 0.038 * leg, ANKLE.x, -0.048),
+        (1.060, 0.045 * leg, 0.050 * leg, 0.076, -0.018),
+        (0.920, 0.0465 * leg, 0.0525 * leg, 0.084, -0.016),
+        (0.676, 0.0405 * leg, 0.0455 * leg, 0.088, -0.018),
+        (0.590, 0.0400 * leg, 0.0445 * leg, 0.089, -0.025),
+        (0.430, 0.0425 * leg, 0.0475 * leg, 0.091, -0.037),
+        (0.215, 0.0380 * leg, 0.0430 * leg, ANKLE.x, -0.048),
+        (0.160, 0.0355 * leg, 0.0375 * leg, ANKLE.x, -0.048),
         (0.108, 0.0345 * leg, 0.035 * leg, ANKLE.x, -0.044),
     )
     return BodySpec(body_id, label, torso, arms, legs, hand=0.50 + 0.5 * arm, foot=0.64 + 0.5 * leg)
@@ -1495,8 +1495,8 @@ BODIES = {
     'body_athletic': make_body('body_athletic', 'Athletic'),
     'body_heavy': make_body('body_heavy', 'Heavy', chest=1.04, waist=1.12, belly=1.22, hips=1.03, depth=1.14, arm=1.02,
                             leg=1.02, neck=1.12, shoulder=1.07),
-    'body_slim': make_body('body_slim', 'Slim', chest=0.90, waist=0.86, belly=0.90, hips=0.92, depth=0.86, arm=0.86,
-                           leg=0.88, neck=0.90, shoulder=0.94),
+    'body_slim': make_body('body_slim', 'Slim', chest=0.90, waist=0.84, belly=0.88, hips=0.94, depth=0.87, arm=0.88,
+                           leg=0.90, neck=0.90, shoulder=0.94),
 }
 
 
@@ -2060,20 +2060,20 @@ def _head_shape(**changes):
 
 HEADS = {
     'head_hero': HeadSpec('head_hero', 'Hero',
-                          _head_shape(chin=(0.066, 0.097, 0.058), jaw=(0.097, 0.105, 0.088), cheek=(0.104, 0.108, 0.098),
-                                      brow=(0.107, 0.115, 0.104)),
-                          nose=(0.017, 0.015, 0.048), eye=(0.031, 0.012, 0.036, 1.850),
-                          brow=(0.048, 0.014, 0.009, 0.02), mouth=(0.030, 0.006, 0.001)),
+                          _head_shape(chin=(0.068, 0.097, 0.058), jaw=(0.099, 0.105, 0.088), cheek=(0.105, 0.108, 0.098),
+                                      brow=(0.108, 0.115, 0.104)),
+                          nose=(0.012, 0.014, 0.044), eye=(0.033, 0.014, 0.036, 1.848),
+                          brow=(0.047, 0.012, 0.007, 0.02), mouth=(0.030, 0.006, 0.001)),
     'head_stern': HeadSpec('head_stern', 'Stern',
-                           _head_shape(chin=(0.066, 0.098, 0.060), jaw=(0.098, 0.106, 0.090), cheek=(0.104, 0.108, 0.100),
-                                       brow=(0.108, 0.117, 0.104)),
-                           nose=(0.018, 0.016, 0.048), eye=(0.031, 0.010, 0.036, 1.850),
-                           brow=(0.052, 0.016, 0.011, -0.10), mouth=(0.030, 0.005, 0.0), beard=True),
+                           _head_shape(chin=(0.068, 0.098, 0.060), jaw=(0.100, 0.106, 0.090), cheek=(0.106, 0.108, 0.100),
+                                       brow=(0.109, 0.117, 0.104)),
+                           nose=(0.013, 0.015, 0.045), eye=(0.033, 0.012, 0.036, 1.848),
+                           brow=(0.050, 0.014, 0.008, -0.09), mouth=(0.030, 0.005, 0.0), beard=True),
     'head_cheerful': HeadSpec('head_cheerful', 'Cheerful',
-                              _head_shape(chin=(0.052, 0.090, 0.056), jaw=(0.083, 0.098, 0.085), cheek=(0.096, 0.104, 0.095),
-                                          brow=(0.100, 0.109, 0.100)),
-                              nose=(0.013, 0.012, 0.042), eye=(0.032, 0.014, 0.035, 1.850),
-                              brow=(0.042, 0.009, 0.006, 0.10), mouth=(0.028, 0.007, 0.003)),
+                              _head_shape(chin=(0.056, 0.091, 0.056), jaw=(0.088, 0.099, 0.086), cheek=(0.100, 0.105, 0.096),
+                                          brow=(0.102, 0.109, 0.100)),
+                              nose=(0.009, 0.011, 0.038), eye=(0.034, 0.016, 0.035, 1.848),
+                              brow=(0.041, 0.008, 0.005, 0.09), mouth=(0.032, 0.008, 0.002)),
 }
 HEAD_ENVELOPE = {key: tuple(max(spec.shape[key][axis] for spec in HEADS.values()) for axis in range(3))
                  for key in HEAD_STATION_KEYS}

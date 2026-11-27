@@ -1612,6 +1612,7 @@ def preset(pack, preset_id, label, clip, palette, *, body, head, hair, torso, le
            right=None, left=None, **scale):
     if pack in ('medieval', 'ww2', 'sim', 'cyberpunk'):
         scale['height'] = scale.get('height', 1.0) * HUMAN_HEIGHT_MULTIPLIER
+        scale.setdefault('headScale', 0.95)
     return {'id': preset_id, 'pack': pack, 'label': label, 'clip': clip, 'body': body, 'head': head, 'hair': hair,
             'torso': torso, 'legs': legs, 'headwear': headwear, 'back': back, 'heldRight': right, 'heldLeft': left,
             'palette': palette, 'proportions': proportions(**scale)}
