@@ -33086,6 +33086,33 @@
             ],
             "rotationY": 3.141593,
             "backdrop": true
+          },
+          {
+            "id": "prop_cyberpunk_env_cat_vending_snack",
+            "position": [
+              -8.6,
+              0,
+              10.7
+            ],
+            "rotationY": 3.141593
+          },
+          {
+            "id": "prop_cyberpunk_env_cat_lantern_spans",
+            "position": [
+              -5.8,
+              3.6,
+              8
+            ],
+            "rotationY": 1.570796
+          },
+          {
+            "id": "prop_cyberpunk_env_sky_coupe",
+            "position": [
+              3.5,
+              4.8,
+              8.2
+            ],
+            "rotationY": -1.570796
           }
         ],
         "route": [
@@ -39534,6 +39561,33 @@
             ],
             "rotationY": 3.141593,
             "backdrop": true
+          },
+          {
+            "id": "prop_cyberpunk_env_struct_tower_ring",
+            "position": [
+              14.5,
+              0,
+              -9.5
+            ],
+            "rotationY": -0.6
+          },
+          {
+            "id": "prop_cyberpunk_env_struct_tower_slab",
+            "position": [
+              16.5,
+              0,
+              1.5
+            ],
+            "rotationY": -1.570796
+          },
+          {
+            "id": "prop_cyberpunk_env_sky_coupe",
+            "position": [
+              4.2,
+              5.8,
+              1.8
+            ],
+            "rotationY": -2.2
           }
         ],
         "route": [
@@ -42225,6 +42279,33 @@
             ],
             "rotationY": 3.141593,
             "backdrop": true
+          },
+          {
+            "id": "prop_cyberpunk_env_sky_food_truck",
+            "position": [
+              3.2,
+              4.5,
+              11.4
+            ],
+            "rotationY": -2.45
+          },
+          {
+            "id": "prop_cyberpunk_env_sky_coupe",
+            "position": [
+              -1.4,
+              6.8,
+              2.2
+            ],
+            "rotationY": 0.18
+          },
+          {
+            "id": "prop_cyberpunk_env_cat_lantern_spans",
+            "position": [
+              -4.5,
+              2.8,
+              15.6
+            ],
+            "rotationY": 1.570796
           }
         ],
         "route": [
