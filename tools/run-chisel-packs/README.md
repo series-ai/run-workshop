@@ -11,6 +11,8 @@ npm run build                                                  # Headless Blende
 npm run validate                                               # Verifies rig parity, 89+ creature clips, S23 Ultra budgets, weights, UVs, bounds
 npm run catalog                                                # Exports catalog JSONs to ../../games/run-chisel-showcase/public/catalog/
 npm run snapshot -- --out out/review/knight.png --views medieval_knight             # Multi-angle Three.js contact sheet
+npm run snapshot -- --hero --out out/review/hero.png cyber_heavy_trooper medieval_king # Eye-level 3/4 hero framing (pitch 5°, catches neck/shoulder silhouette)
+npm run snapshot -- --turnaround --no-held --no-glow --out out/review/turn.png cyber_heavy_trooper # 4-angle unlit silhouette turnaround (0°/35°/90°/180°)
 npm run snapshot -- --out out/review/faces.png --views --focus head --size 768 core_athletic medieval_village_smith # Close-up face/joint review (--focus full|head|upper|lower)
 npm run lineup -- --out out/review/scale.png monster_warhorse  # Side-by-side scale check next to 1.80m human gauge
 npm run verify:visual -- --only '^(09|10)'                     # Capture the scenes and crowd bench after build:local
