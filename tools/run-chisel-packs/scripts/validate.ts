@@ -1636,12 +1636,12 @@ async function assertHeldBodyCollisionFree(
 
     const clipsForHeld = (heldId: string): Set<string> => {
       const set = new Set<string>([preset.clip])
-      if (isArmShieldHeldItem(heldId) || /sword|katana|cleaver|club|halberd|staff|hammer|wrench|axe|pan/.test(heldId)) {
+      if (isArmShieldHeldItem(heldId) || /sword|katana|cleaver|club|halberd|staff|hammer|wrench|axe|pan|blade/.test(heldId)) {
         set.add('Sword_Idle')
         set.add('Sword_Attack')
       } else if (heldId === 'held_torch') {
         set.add('Idle_Torch_Loop')
-      } else if (heldId === 'held_rifle' || heldId === 'held_sniper_rifle' || heldId === 'held_bazooka') {
+      } else if (heldId === 'held_rifle' || heldId === 'held_sniper_rifle' || heldId === 'held_bazooka' || heldId === 'held_cyber_plasma_rifle') {
         set.add('Idle_Loop')
         set.add('Walk_Loop')
         set.add('Ranged_2H_Aiming')
@@ -1650,7 +1650,14 @@ async function assertHeldBodyCollisionFree(
         set.add('Ranged_2H_Reload')
         set.add('Pistol_Idle_Loop')
         set.add('Pistol_Shoot')
-      } else if (heldId === 'held_smg' || heldId === 'held_smart_smg' || heldId === 'held_pistol' || heldId === 'held_sim_flashlight') {
+      } else if (
+        heldId === 'held_smg'
+        || heldId === 'held_smart_smg'
+        || heldId === 'held_pistol'
+        || heldId === 'held_sim_flashlight'
+        || heldId === 'held_cyber_energy_pistol'
+        || heldId === 'held_cyber_med_injector'
+      ) {
         set.add('Idle_Loop')
         set.add('Walk_Loop')
         set.add('Pistol_Idle_Loop')

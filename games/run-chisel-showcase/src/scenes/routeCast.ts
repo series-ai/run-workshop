@@ -56,16 +56,18 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'sim_paramedic', position: [2.4, 0.158, 12.1], rotationY: -0.4, clip: 'Idle_Loop', holdPhase: 0.35 },
   ],
   'cyberpunk/mercy_line': [
-    // Night-market cyber citizens & patrol beneath the glowing neon archway.
-    { presetId: 'cyber_edgerunner', position: [-7.0, 0, 8.35], rotationY: -1.42, clip: 'Sword_Idle', holdPhase: 0.3 },
-    { presetId: 'cyber_netrunner', position: [-5.2, 0, 7.35], rotationY: -1.8, clip: 'Jog_Fwd_Loop', holdPhase: 0.48 },
-    { presetId: 'cyber_bench_technician', position: [-8.6, 0, 6.2], rotationY: 0.35, clip: 'Idle_Loop', holdPhase: 0.2 },
-    { presetId: 'cyber_enforcer', position: [-6.1, 0, 9.75], rotationY: -2.15, clip: 'Pistol_Idle_Loop', holdPhase: 0.55 },
+    // Night-market cyber citizens, samurai, synth idol, rigger & heavy patrol beneath the glowing archway.
+    { presetId: 'cyber_street_samurai', position: [-7.0, 0, 8.35], rotationY: -1.42, clip: 'Idle_Shield_Loop', holdPhase: 0.3 },
+    { presetId: 'cyber_synth_idol', position: [-5.2, 0, 7.35], rotationY: -1.8, clip: 'Dance_Loop', holdPhase: 0.48 },
+    { presetId: 'cyber_drone_rigger', position: [-8.6, 0, 6.2], rotationY: 0.35, clip: 'Idle_Loop', holdPhase: 0.2 },
+    { presetId: 'cyber_heavy_trooper', position: [-6.1, 0, 9.75], rotationY: -2.15, clip: 'Ranged_2H_Aiming', holdPhase: 0.55 },
+    { presetId: 'cyber_ripperdoc', position: [-7.9, 0, 9.2], rotationY: -0.95, clip: 'Pistol_Idle_Loop', holdPhase: 0.4 },
   ],
   'cyberpunk/floodline_interchange': [
-    // Street ronin & edgerunner flanking the left neon noodle promenade (roadway kept clear for traffic).
-    { presetId: 'cyber_ronin', position: [-4.2, 0, 15.2], rotationY: 0.65, clip: 'Sword_Idle', holdPhase: 0.25 },
-    { presetId: 'cyber_edgerunner', position: [-4.15, 0, 12.2], rotationY: 0.35, clip: 'Sword_Idle', holdPhase: 0.6 },
+    // Street samurai, chrome punk, corp exec & bounty hunter flanking the left neon noodle promenade.
+    { presetId: 'cyber_bio_mechanic', position: [-4.2, 0, 15.2], rotationY: 0.65, clip: 'Idle_Shield_Loop', holdPhase: 0.25 },
+    { presetId: 'cyber_bounty_hunter', position: [-4.15, 0, 12.2], rotationY: 0.35, clip: 'Pistol_Idle_Loop', holdPhase: 0.6 },
+    { presetId: 'cyber_corp_exec', position: [-4.45, 0, 13.7], rotationY: 0.5, clip: 'Walk_Formal_Loop', holdPhase: 0.35 },
   ],
   'monsters/skullgate-ossuary': [
     // Orc warlord, troll sentinel, prowling dire wolf & soaring ember wyvern over the Skull Portal.
