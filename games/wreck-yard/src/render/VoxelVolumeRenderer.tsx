@@ -217,33 +217,74 @@ function setViewClip(material: THREE.RawShaderMaterial): PortalViewClipUniforms 
   return uniforms;
 }
 
-export function VoxelVolumeRenderer({
-  dims,
-  voxels,
-  palette,
-  materialParams,
-  voxelSize = 0.08,
-  position = [0, 0, 0],
-  heatRef,
-  gravityRef,
+export function voxelContentKey(voxels: Uint8Array, dims: VoxelDims): string {
+  return hashVoxelBytes(voxels, dims);
+}
+
+export function voxelBytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  return bytesEqual(a, b);
+}
+
+function createVoxelShaderMaterial({
+  instanced,
+  paletteTex,
+  materialParamsTex,
+  emptyWorldTex,
   worldOcclusion,
-  portalClipRef,
-  portalCopyRef,
-  portalStraddlerOnly = false,
-  ...meshProps
-}: VoxelVolumeRendererProps) {
-  const isWebGL2 = useThree((state) => state.gl.capabilities.isWebGL2);
-  const geometry = getSharedUnitBox();
-  const emptyWorldTex = getSharedEmptyWorldTex();
-  const paletteTex = getCachedPaletteTex(palette);
-  const materialParamsTex = getCachedMaterialParamsTex(materialParams ?? DEFAULT_MATERIAL_PARAMS);
+}: {
+  instanced: boolean;
+  paletteTex: THREE.DataTexture;
+  materialParamsTex: THREE.DataTexture;
+  emptyWorldTex: THREE.Data3DTexture;
+  worldOcclusion?: VoxelVolumeRendererProps['worldOcclusion'];
+}): THREE.RawShaderMaterial {
+  const vertexShader = instanced
+    ? /* glsl */ `
+    precision highp float;
+    in vec3 position;
+    in mat4 instanceMatrix;
+    in vec4 aHeat;
+    in vec2 aGravity;
+    in vec4 aObjectClip;
 
-  const { material, portalMaterial } = useMemo(() => {
-    if (!isWebGL2) {
-      throw new Error('VoxelVolumeRenderer requires WebGL2 for Data3DTexture support.');
+    uniform mat4 modelMatrix;
+    uniform mat4 viewMatrix;
+    uniform mat4 projectionMatrix;
+    uniform vec3 cameraPosition;
+
+    out vec3 vRayOriginLS;
+    out vec3 vRayDirLS;
+    flat out vec3 vM0;
+    flat out vec3 vM1;
+    flat out vec3 vM2;
+    flat out vec3 vM3;
+    flat out vec3 vRotCol0;
+    flat out vec3 vRotCol1;
+    flat out vec3 vRotCol2;
+    flat out vec4 vHeat;
+    flat out vec2 vGravity;
+    flat out vec4 vObjectClip;
+
+    void main() {
+      mat4 worldMat = modelMatrix * instanceMatrix;
+      mat4 invModel = inverse(worldMat);
+      vec3 originLS = (invModel * vec4(cameraPosition, 1.0)).xyz;
+      vRayOriginLS = originLS;
+      vRayDirLS = position - originLS;
+      vM0 = worldMat[0].xyz;
+      vM1 = worldMat[1].xyz;
+      vM2 = worldMat[2].xyz;
+      vM3 = worldMat[3].xyz;
+      vRotCol0 = normalize(vM0);
+      vRotCol1 = normalize(vM1);
+      vRotCol2 = normalize(vM2);
+      vHeat = aHeat;
+      vGravity = aGravity;
+      vObjectClip = aObjectClip;
+      gl_Position = projectionMatrix * viewMatrix * worldMat * vec4(position, 1.0);
     }
-
-    const vertexShader = /* glsl */ `
+    `
+    : /* glsl */ `
     precision highp float;
     in vec3 position;
 
@@ -270,15 +311,35 @@ export function VoxelVolumeRenderer({
     }
     `;
 
-    const fragmentShader = /* glsl */ `
+  const fragmentShader = /* glsl */ `
     precision highp float;
     precision highp sampler3D;
 
     in vec3 vRayOriginLS;
     in vec3 vRayDirLS;
+    ${instanced ? `
+    flat in vec3 vM0;
+    flat in vec3 vM1;
+    flat in vec3 vM2;
+    flat in vec3 vM3;
+    flat in vec3 vRotCol0;
+    flat in vec3 vRotCol1;
+    flat in vec3 vRotCol2;
+    flat in vec4 vHeat;
+    flat in vec2 vGravity;
+    flat in vec4 vObjectClip;
+    ` : `
     in vec3 vRotCol0;
     in vec3 vRotCol1;
     in vec3 vRotCol2;
+    uniform float uGravityHeld;
+    uniform float uGravityTime;
+    uniform float uHeatAge;
+    uniform vec3 uHeatCenter;
+    uniform float uObjectClipEnabled;
+    uniform vec4 uObjectClipPlane;
+    uniform mat4 modelMatrix;
+    `}
 
     uniform sampler3D uVoxels;
     uniform sampler3D uMacroOcc;
@@ -290,8 +351,6 @@ export function VoxelVolumeRenderer({
     uniform vec3 uWorldMin;
     uniform vec3 uWorldMax;
     uniform vec3 uSunDir;
-    uniform float uGravityHeld;
-    uniform float uGravityTime;
     uniform vec3 uSunColor;
     uniform vec3 uSkyColor;
     uniform vec3 uGroundColor;
@@ -300,15 +359,10 @@ export function VoxelVolumeRenderer({
     uniform float uIsMobile;
     uniform float uOutputSRGB;
     uniform int uHeatMaterial;
-    uniform float uHeatAge;
-    uniform vec3 uHeatCenter;
     uniform vec3 uBurntColor;
-    uniform float uObjectClipEnabled;
-    uniform vec4 uObjectClipPlane;
     uniform float uPortalViewClipEnabled;
     uniform vec4 uPortalViewClipPlane;
     uniform vec3 cameraPosition;
-    uniform mat4 modelMatrix;
     uniform mat4 viewMatrix;
     uniform mat4 projectionMatrix;
 
@@ -319,6 +373,14 @@ export function VoxelVolumeRenderer({
     ${gravitySurfaceGlsl}
 
     out vec4 outColor;
+
+    vec3 localToWorldPoint(vec3 p) {
+      ${instanced ? 'return vM0 * p.x + vM1 * p.y + vM2 * p.z + vM3;' : 'return (modelMatrix * vec4(p, 1.0)).xyz;'}
+    }
+
+    vec3 localToWorldDir(vec3 d) {
+      ${instanced ? 'return vM0 * d.x + vM1 * d.y + vM2 * d.z;' : 'return mat3(modelMatrix) * d;'}
+    }
 
     vec3 defaultSurfaceNormal(vec3 rd) {
       vec3 absDir = abs(rd);
@@ -354,8 +416,8 @@ export function VoxelVolumeRenderer({
     }
 
     bool clipRayInterval(inout float tStart, inout float tEnd, vec3 ro, vec3 rd, vec4 plane) {
-      vec3 worldOrigin = (modelMatrix * vec4(ro, 1.0)).xyz;
-      vec3 worldDirection = mat3(modelMatrix) * rd;
+      vec3 worldOrigin = localToWorldPoint(ro);
+      vec3 worldDirection = localToWorldDir(rd);
       float originDistance = dot(plane.xyz, worldOrigin) + plane.w;
       float directionDistance = dot(plane.xyz, worldDirection);
       if (abs(directionDistance) < 1e-7) return originDistance >= 0.0;
@@ -384,7 +446,6 @@ export function VoxelVolumeRenderer({
 
       vec3 start = worldPos + worldNormal * 0.18 + uSunDir * 0.12;
       vec3 invSize = 1.0 / max(uWorldMax - uWorldMin, vec3(1e-4));
-      // Early out if the starting point is already past the occlusion volume in the sun direction.
       vec3 startUvw = (start - uWorldMin) * invSize;
       if (startUvw.x > 1.0 || startUvw.y > 1.0 || startUvw.z > 1.0) {
         return 1.0;
@@ -421,15 +482,14 @@ export function VoxelVolumeRenderer({
 
       float tStart = max(0.0, tEntry);
       float tEnd = tExit;
-      if (uObjectClipEnabled > 0.5 && !clipRayInterval(tStart, tEnd, ro, rd, uObjectClipPlane)) {
-        discard;
-      }
+      ${instanced
+        ? 'if (dot(vObjectClip.xyz, vObjectClip.xyz) > 0.5 && !clipRayInterval(tStart, tEnd, ro, rd, vObjectClip)) { discard; }'
+        : 'if (uObjectClipEnabled > 0.5 && !clipRayInterval(tStart, tEnd, ro, rd, uObjectClipPlane)) { discard; }'}
       if (uPortalViewClipEnabled > 0.5 && !clipRayInterval(tStart, tEnd, ro, rd, uPortalViewClipPlane)) {
         discard;
       }
       if (tStart > tEnd) discard;
 
-      // Clip the raw voxel ray before DDA because this shader writes depth.
       vec3 roVox = (ro + 0.5) * uDims;
       vec3 rdVox = rd * uDims;
       vec3 p = roVox + rdVox * (tStart + 1e-5);
@@ -445,12 +505,15 @@ export function VoxelVolumeRenderer({
       tMax = mix(vec3(1e20), tMax, greaterThan(abs(rdVox), vec3(1e-7)));
 
       vec3 lightDir = normalize(uSunDir);
+      vec3 heatCenter = ${instanced ? 'vHeat.xyz' : 'uHeatCenter'};
+      float heatAgeVal = ${instanced ? 'vHeat.w' : 'uHeatAge'};
+      float gravityHeldVal = ${instanced ? 'vGravity.x' : 'uGravityHeld'};
+      float gravityTimeVal = ${instanced ? 'vGravity.y' : 'uGravityTime'};
 
       float tHit = tStart;
       const int MAX_STEPS = 96;
       for (int i = 0; i < MAX_STEPS; i++) {
         if (tHit > tEnd + 1e-5) break;
-        // Hierarchical macro-occupancy acceleration: leapfrog empty 4x4x4 voxel void blocks
         if (isMacroEmpty(cell)) {
           ivec3 macroIdx = cell / int(uMacroCellSize);
           vec3 nextMacroBoundary = mix(vec3(macroIdx) * uMacroCellSize, vec3(macroIdx + 1) * uMacroCellSize, step(vec3(0.0), rdVox));
@@ -483,12 +546,12 @@ export function VoxelVolumeRenderer({
           float u = (float(materialId) + 0.5) / 256.0;
           vec4 albedo = texture(uPalette, vec2(u, 0.5));
           bool heated = materialId == uHeatMaterial;
-          float heatCells = distance(vec3(cell), uHeatCenter);
-          float voxelHeatAge = heatAgeAt(uHeatAge, heatCells);
+          float heatCells = distance(vec3(cell), heatCenter);
+          float voxelHeatAge = heatAgeAt(heatAgeVal, heatCells);
           if (heated) albedo.rgb = heatAlbedo(voxelHeatAge, uBurntColor);
 
           vec3 hitLS = ro + rd * tHit;
-          vec3 worldPos = (modelMatrix * vec4(hitLS, 1.0)).xyz;
+          vec3 worldPos = localToWorldPoint(hitLS);
           vec3 worldNormal = mat3(vRotCol0, vRotCol1, vRotCol2) * faceNormal;
           vec3 viewDir = normalize(cameraPosition - worldPos);
           vec4 materialInfo = texture(uMaterialParams, vec2(u, 0.5));
@@ -498,19 +561,14 @@ export function VoxelVolumeRenderer({
 
           vec3 shaded = albedo.rgb;
 
-          // Keep texture variation fixed to each voxel as the camera moves.
           float vHash = fract(sin(dot(vec3(cell), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
           float speckle = (vHash - 0.5) * 0.08;
           vec3 gritAlbedo = albedo.rgb * (1.0 + speckle);
 
-          // Dual-hemisphere ambient diffuse + smooth shadow response
           float visibility = smoothstep(0.36, 1.0, shadow);
           shaded = gritAlbedo * yardDiffuse(worldNormal, lightDir, visibility);
-
-          // Metallic specular glint & grazing Fresnel rim
           shaded += yardMetal(worldNormal, viewDir, lightDir, metalness, visibility);
 
-          // Torch and blast heat: a red glow that cools (heatLook.ts).
           if (heated) {
             shaded += heatEmission(voxelHeatAge, heatCells);
           } else if (emissive > 0.01) {
@@ -520,14 +578,11 @@ export function VoxelVolumeRenderer({
             shaded += emissiveColor;
           }
 
-          shaded += gravitySurfaceLight(hitLS, worldNormal, viewDir, uGravityHeld, uGravityTime);
+          shaded += gravitySurfaceLight(hitLS, worldNormal, viewDir, gravityHeldVal, gravityTimeVal);
 
-          // Height-attenuated industrial ground haze
           shaded = mix(shaded, uFogColor, yardFog(worldPos, cameraPosition, -0.86));
-          // Linear into the ink composer's target; sRGB only straight to the screen.
           outColor = vec4(yardShoulder(shaded), 1.0);
           if (uOutputSRGB > 0.5) outColor = sRGBTransferOETF(outColor);
-
 
           vec4 clip = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
           float ndc = clip.z / clip.w;
@@ -568,68 +623,109 @@ export function VoxelVolumeRenderer({
 
       discard;
     }
-    `;
+  `;
 
-    const shaderMaterial = new THREE.RawShaderMaterial({
-      glslVersion: THREE.GLSL3,
-      vertexShader,
-      fragmentShader,
-      uniforms: {
-        uVoxels: { value: emptyWorldTex },
-        uMacroOcc: { value: emptyWorldTex },
-        uPalette: { value: paletteTex },
-        uMaterialParams: { value: materialParamsTex },
-        uWorldOcc: { value: worldOcclusion?.texture ?? emptyWorldTex },
-        uDims: { value: new THREE.Vector3(1, 1, 1) },
-        uMacroCellSize: { value: 4 },
-        uWorldMin: { value: new THREE.Vector3(...(worldOcclusion?.min ?? [0, 0, 0])) },
-        uWorldMax: { value: new THREE.Vector3(...(worldOcclusion?.max ?? [1, 1, 1])) },
-        uGravityHeld: { value: 0 },
-        uGravityTime: { value: 0 },
-        uSunDir: {
-          value: new THREE.Vector3(...(worldOcclusion?.sunDirection ?? [0.55, 0.82, 0.25])).normalize(),
-        },
-        uRampEdges: { value: new THREE.Vector2(ART_STYLE.ramp.edges[0], ART_STYLE.ramp.edges[1]) },
-        uHalfLevel: { value: ART_STYLE.ramp.halfLevel },
-        uAmbientFloor: { value: new THREE.Color(...YARD_LIGHTING.ambientFloor) },
-        uSunColor: { value: new THREE.Color(...YARD_LIGHTING.sun) },
-        uSkyColor: { value: new THREE.Color(...YARD_LIGHTING.sky) },
-        uGroundColor: { value: new THREE.Color(...YARD_LIGHTING.ground) },
-        uFogColor: { value: new THREE.Color(ART_STYLE.palette.haze) },
-        uHasWorldOcc: { value: worldOcclusion ? 1 : 0 },
-        uIsMobile: { value: isMobileDevice() ? 1.0 : 0.0 },
-        uOutputSRGB: { value: 1 },
-        uHeatMaterial: { value: SCORCH_MATERIAL },
-        uHeatAge: { value: COLD_AGE },
-        uHeatCenter: { value: new THREE.Vector3() },
-        uBurntColor: { value: new THREE.Color(ART_STYLE.palette.burnt) },
-        uObjectClipEnabled: { value: 0 },
-        uObjectClipPlane: { value: new THREE.Vector4() },
-        uPortalViewClipEnabled: { value: 0 },
-        uPortalViewClipPlane: { value: new THREE.Vector4() },
-      },
-      side: THREE.BackSide,
-      depthTest: true,
-      depthWrite: true,
+  const uniforms: Record<string, THREE.IUniform> = {
+    uVoxels: { value: emptyWorldTex },
+    uMacroOcc: { value: emptyWorldTex },
+    uPalette: { value: paletteTex },
+    uMaterialParams: { value: materialParamsTex },
+    uWorldOcc: { value: worldOcclusion?.texture ?? emptyWorldTex },
+    uDims: { value: new THREE.Vector3(1, 1, 1) },
+    uMacroCellSize: { value: 4 },
+    uWorldMin: { value: new THREE.Vector3(...(worldOcclusion?.min ?? [0, 0, 0])) },
+    uWorldMax: { value: new THREE.Vector3(...(worldOcclusion?.max ?? [1, 1, 1])) },
+    uSunDir: {
+      value: new THREE.Vector3(...(worldOcclusion?.sunDirection ?? [0.55, 0.82, 0.25])).normalize(),
+    },
+    uRampEdges: { value: new THREE.Vector2(ART_STYLE.ramp.edges[0], ART_STYLE.ramp.edges[1]) },
+    uHalfLevel: { value: ART_STYLE.ramp.halfLevel },
+    uAmbientFloor: { value: new THREE.Color(...YARD_LIGHTING.ambientFloor) },
+    uSunColor: { value: new THREE.Color(...YARD_LIGHTING.sun) },
+    uSkyColor: { value: new THREE.Color(...YARD_LIGHTING.sky) },
+    uGroundColor: { value: new THREE.Color(...YARD_LIGHTING.ground) },
+    uFogColor: { value: new THREE.Color(ART_STYLE.palette.haze) },
+    uHasWorldOcc: { value: worldOcclusion ? 1 : 0 },
+    uIsMobile: { value: isMobileDevice() ? 1.0 : 0.0 },
+    uOutputSRGB: { value: 1 },
+    uHeatMaterial: { value: SCORCH_MATERIAL },
+    uBurntColor: { value: new THREE.Color(ART_STYLE.palette.burnt) },
+    uPortalViewClipEnabled: { value: 0 },
+    uPortalViewClipPlane: { value: new THREE.Vector4() },
+  };
+  if (!instanced) {
+    uniforms.uGravityHeld = { value: 0 };
+    uniforms.uGravityTime = { value: 0 };
+    uniforms.uHeatAge = { value: COLD_AGE };
+    uniforms.uHeatCenter = { value: new THREE.Vector3() };
+    uniforms.uObjectClipEnabled = { value: 0 };
+    uniforms.uObjectClipPlane = { value: new THREE.Vector4() };
+  }
+
+  const shaderMaterial = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    vertexShader,
+    fragmentShader,
+    uniforms,
+    side: THREE.BackSide,
+    depthTest: true,
+    depthWrite: true,
+  });
+
+  shaderMaterial.onBeforeRender = (renderer) => {
+    const outputSRGB = renderer.getRenderTarget() === null ? 1 : 0;
+    if (shaderMaterial.uniforms.uOutputSRGB!.value !== outputSRGB) {
+      shaderMaterial.uniforms.uOutputSRGB!.value = outputSRGB;
+      shaderMaterial.uniformsNeedUpdate = true;
+    }
+  };
+  setViewClip(shaderMaterial);
+  return shaderMaterial;
+}
+
+export function VoxelVolumeRenderer({
+  dims,
+  voxels,
+  palette,
+  materialParams,
+  voxelSize = 0.08,
+  position = [0, 0, 0],
+  heatRef,
+  gravityRef,
+  worldOcclusion,
+  portalClipRef,
+  portalCopyRef,
+  portalStraddlerOnly = false,
+  ...meshProps
+}: VoxelVolumeRendererProps) {
+  const isWebGL2 = useThree((state) => state.gl.capabilities.isWebGL2);
+  const geometry = getSharedUnitBox();
+  const emptyWorldTex = getSharedEmptyWorldTex();
+  const paletteTex = getCachedPaletteTex(palette);
+  const materialParamsTex = getCachedMaterialParamsTex(materialParams ?? DEFAULT_MATERIAL_PARAMS);
+
+  const { material, portalMaterial } = useMemo(() => {
+    if (!isWebGL2) {
+      throw new Error('VoxelVolumeRenderer requires WebGL2 for Data3DTexture support.');
+    }
+    const shaderMaterial = createVoxelShaderMaterial({
+      instanced: false,
+      paletteTex,
+      materialParamsTex,
+      emptyWorldTex,
+      worldOcclusion,
     });
-
-    // Three.js encodes sRGB only for the default framebuffer. This raw shader must match it.
-    const updateOutputColorSpace = (target: THREE.RawShaderMaterial, renderer: THREE.WebGLRenderer) => {
-      const outputSRGB = renderer.getRenderTarget() === null ? 1 : 0;
-      if (target.uniforms.uOutputSRGB!.value !== outputSRGB) {
-        target.uniforms.uOutputSRGB!.value = outputSRGB;
-        target.uniformsNeedUpdate = true;
-      }
-    };
-    shaderMaterial.onBeforeRender = (renderer) => updateOutputColorSpace(shaderMaterial, renderer);
-    setViewClip(shaderMaterial);
-
     const portalMaterial = shaderMaterial.clone() as THREE.RawShaderMaterial;
-    // The two views share textures. Each view keeps its own scalar and clip uniforms.
     for (const [name, uniform] of Object.entries(shaderMaterial.uniforms)) {
       if (uniform.value instanceof THREE.Texture) portalMaterial.uniforms[name]!.value = uniform.value;
     }
-    portalMaterial.onBeforeRender = (renderer) => updateOutputColorSpace(portalMaterial, renderer);
+    portalMaterial.onBeforeRender = (renderer) => {
+      const outputSRGB = renderer.getRenderTarget() === null ? 1 : 0;
+      if (portalMaterial.uniforms.uOutputSRGB!.value !== outputSRGB) {
+        portalMaterial.uniforms.uOutputSRGB!.value = outputSRGB;
+        portalMaterial.uniformsNeedUpdate = true;
+      }
+    };
     setViewClip(portalMaterial);
 
     return { material: shaderMaterial, portalMaterial };
@@ -864,5 +960,229 @@ export function VoxelVolumeRenderer({
         visible={false}
       />
     </>
+  );
+}
+
+export interface InstancedVoxelEntry {
+  readonly id: string;
+  readonly dims: VoxelDims;
+}
+
+export interface InstancedVoxelSlotData {
+  readonly position: readonly [number, number, number];
+  readonly rotation: readonly [number, number, number, number];
+  readonly heatAge: number;
+  readonly heatAt: readonly [number, number, number];
+  readonly held: boolean;
+  readonly gravityTime: number;
+  readonly clipPlane: PortalPlane4 | null;
+  readonly portalCopy: VoxelPortalCopy | null;
+}
+
+export interface InstancedVoxelVolumeRendererProps {
+  readonly dims: VoxelDims;
+  readonly voxels: Uint8Array;
+  readonly palette: Uint8Array;
+  readonly materialParams?: Uint8Array;
+  readonly voxelSize?: number;
+  readonly capacity: number;
+  readonly worldOcclusion?: VoxelVolumeRendererProps['worldOcclusion'];
+  /** Called each frame; returns the number of active instances written, or -1 if unchanged. */
+  readonly fillFrame: (
+    write: (
+      slot: number,
+      pos: readonly [number, number, number],
+      rot: readonly [number, number, number, number],
+      heatX: number,
+      heatY: number,
+      heatZ: number,
+      heatAge: number,
+      held: number,
+      gravityTime: number,
+      clip: PortalPlane4 | null,
+      portalTransform: THREE.Matrix4 | null,
+    ) => void,
+    clockElapsed: number,
+  ) => number;
+}
+
+/**
+ * Renders multiple identical intact voxel bodies sharing the same 3D voxel texture & palette in a
+ * single instanced draw call (including any portal exit copies for straddling bodies).
+ */
+export function InstancedVoxelVolumeRenderer({
+  dims,
+  voxels,
+  palette,
+  materialParams,
+  voxelSize = 0.08,
+  capacity,
+  worldOcclusion,
+  fillFrame,
+}: InstancedVoxelVolumeRendererProps) {
+  const isWebGL2 = useThree((state) => state.gl.capabilities.isWebGL2);
+  const emptyWorldTex = getSharedEmptyWorldTex();
+  const paletteTex = getCachedPaletteTex(palette);
+  const materialParamsTex = getCachedMaterialParamsTex(materialParams ?? DEFAULT_MATERIAL_PARAMS);
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const maxInstances = Math.max(1, capacity);
+
+  const { geometry, heatAttr, gravityAttr, clipAttr } = useMemo(() => {
+    const geom = getSharedUnitBox().clone();
+    const heatArray = new Float32Array(maxInstances * 4);
+    for (let i = 0; i < maxInstances; i += 1) heatArray[i * 4 + 3] = COLD_AGE;
+    const gravityArray = new Float32Array(maxInstances * 2);
+    const clipArray = new Float32Array(maxInstances * 4);
+    const heatAttr = new THREE.InstancedBufferAttribute(heatArray, 4);
+    const gravityAttr = new THREE.InstancedBufferAttribute(gravityArray, 2);
+    const clipAttr = new THREE.InstancedBufferAttribute(clipArray, 4);
+    heatAttr.setUsage(THREE.DynamicDrawUsage);
+    gravityAttr.setUsage(THREE.DynamicDrawUsage);
+    clipAttr.setUsage(THREE.DynamicDrawUsage);
+    geom.setAttribute('aHeat', heatAttr);
+    geom.setAttribute('aGravity', gravityAttr);
+    geom.setAttribute('aObjectClip', clipAttr);
+    return { geometry: geom, heatAttr, gravityAttr, clipAttr };
+  }, [maxInstances]);
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
+
+  const material = useMemo(() => {
+    if (!isWebGL2) {
+      throw new Error('InstancedVoxelVolumeRenderer requires WebGL2 for Data3DTexture support.');
+    }
+    return createVoxelShaderMaterial({
+      instanced: true,
+      paletteTex,
+      materialParamsTex,
+      emptyWorldTex,
+      worldOcclusion,
+    });
+  }, [isWebGL2, worldOcclusion]);
+
+  useEffect(() => () => material.dispose(), [material]);
+
+  useLayoutEffect(() => {
+    if (material.uniforms.uPalette!.value !== paletteTex) {
+      material.uniforms.uPalette!.value = paletteTex;
+      material.uniformsNeedUpdate = true;
+    }
+    if (material.uniforms.uMaterialParams!.value !== materialParamsTex) {
+      material.uniforms.uMaterialParams!.value = materialParamsTex;
+      material.uniformsNeedUpdate = true;
+    }
+  }, [material, paletteTex, materialParamsTex]);
+
+  const sharedRef = useRef<SharedVolumeEntry | null>(null);
+  const privateTexRef = useRef<{ voxelTex: THREE.Data3DTexture; macroTex: THREE.Data3DTexture } | null>(null);
+
+  useLayoutEffect(() => {
+    const oldShared = sharedRef.current;
+    const oldPrivate = privateTexRef.current;
+    const acquired = acquireSharedVolume(voxels, dims);
+    let voxelTex: THREE.Data3DTexture;
+    let macroTex: THREE.Data3DTexture;
+    let macroCellSize = 4;
+    if (acquired) {
+      sharedRef.current = acquired;
+      privateTexRef.current = null;
+      voxelTex = acquired.voxelTex;
+      macroTex = acquired.macroVoxelTex;
+      macroCellSize = acquired.macroCellSize;
+    } else {
+      const macroVolume = buildMacroOccupancyVolume(voxels, dims, 4);
+      voxelTex = makeVoxel3DTexture(voxels, dims.x, dims.y, dims.z);
+      macroTex = makeVoxel3DTextureFromOwned(
+        macroVolume.data,
+        macroVolume.dims.x,
+        macroVolume.dims.y,
+        macroVolume.dims.z,
+      );
+      macroCellSize = macroVolume.cellSize;
+      sharedRef.current = null;
+      privateTexRef.current = { voxelTex, macroTex };
+    }
+    material.uniforms.uVoxels!.value = voxelTex;
+    material.uniforms.uMacroOcc!.value = macroTex;
+    (material.uniforms.uDims!.value as THREE.Vector3).set(dims.x, dims.y, dims.z);
+    material.uniforms.uMacroCellSize!.value = macroCellSize;
+    material.uniformsNeedUpdate = true;
+
+    if (oldShared) releaseSharedVolume(oldShared);
+    if (oldPrivate) {
+      oldPrivate.voxelTex.dispose();
+      oldPrivate.macroTex.dispose();
+    }
+  }, [dims.x, dims.y, dims.z, voxels, material]);
+
+  useEffect(() => () => {
+    if (sharedRef.current) {
+      releaseSharedVolume(sharedRef.current);
+      sharedRef.current = null;
+    }
+    if (privateTexRef.current) {
+      privateTexRef.current.voxelTex.dispose();
+      privateTexRef.current.macroTex.dispose();
+      privateTexRef.current = null;
+    }
+  }, []);
+
+  const scratch = useMemo(() => ({
+    pos: new THREE.Vector3(),
+    quat: new THREE.Quaternion(),
+    scale: new THREE.Vector3(dims.x * voxelSize, dims.y * voxelSize, dims.z * voxelSize),
+    mat: new THREE.Matrix4(),
+  }), [dims.x, dims.y, dims.z, voxelSize]);
+
+  useLayoutEffect(() => {
+    meshRef.current?.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  }, [maxInstances]);
+
+  useFrame(({ clock }) => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const write = (
+      slot: number,
+      pos: readonly [number, number, number],
+      rot: readonly [number, number, number, number],
+      heatX: number,
+      heatY: number,
+      heatZ: number,
+      heatAge: number,
+      held: number,
+      gravityTime: number,
+      clip: PortalPlane4 | null,
+      portalTransform: THREE.Matrix4 | null,
+    ) => {
+      scratch.pos.set(pos[0], pos[1], pos[2]);
+      scratch.quat.set(rot[0], rot[1], rot[2], rot[3]);
+      scratch.mat.compose(scratch.pos, scratch.quat, scratch.scale);
+      if (portalTransform) scratch.mat.premultiply(portalTransform);
+      mesh.setMatrixAt(slot, scratch.mat);
+      heatAttr.setXYZW(slot, heatX, heatY, heatZ, heatAge);
+      gravityAttr.setXY(slot, held, gravityTime);
+      if (clip) clipAttr.setXYZW(slot, clip[0], clip[1], clip[2], clip[3]);
+      else clipAttr.setXYZW(slot, 0, 0, 0, 0);
+    };
+    const written = fillFrame(write, clock.elapsedTime);
+    if (written >= 0) {
+      mesh.count = written;
+      mesh.visible = written > 0;
+      if (written > 0) {
+        mesh.instanceMatrix.needsUpdate = true;
+        heatAttr.needsUpdate = true;
+        gravityAttr.needsUpdate = true;
+        clipAttr.needsUpdate = true;
+      }
+    }
+  });
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[geometry, material, maxInstances]}
+      count={0}
+      frustumCulled={false}
+    />
   );
 }

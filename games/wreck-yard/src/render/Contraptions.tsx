@@ -277,47 +277,138 @@ const BUTTON_RISE = 0.15;
 const BUTTON_GLOW_LIFT = 0.3;
 
 const SHARED_BUTTON_CAP_GEOM = new THREE.CylinderGeometry(BUTTON_PEDESTAL.capRadius, BUTTON_PEDESTAL.capRadius, BUTTON_PEDESTAL.capHeight, 20);
-const SHARED_BUTTON_SIGN_GEOM = (() => {
-  const [sx, , sz] = BUTTON_PEDESTAL.size;
-  const w = sx * 0.9;
-  const h = w * (88 / 400);
-  const offset = sz / 2 + 0.01;
-  const front = new THREE.PlaneGeometry(w, h).translate(0, 0, offset);
-  const back = new THREE.PlaneGeometry(w, h).rotateY(Math.PI).translate(0, 0, -offset);
-  const merged = mergeGeometries([front, back], false)!;
-  front.dispose();
-  back.dispose();
-  return merged;
-})();
-let sharedButtonGlowMaterial: THREE.SpriteMaterial | null = null;
-function getButtonGlowMaterial(): THREE.SpriteMaterial {
-  if (!sharedButtonGlowMaterial) {
-    sharedButtonGlowMaterial = new THREE.SpriteMaterial({
-      map: glowTexture(),
-      color: new THREE.Color('#ff3b2f').multiplyScalar(2),
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
+const BUTTON_GLOW_COLOR = new THREE.Color('#ff3b2f').multiplyScalar(2);
+
+/** Packs all static button LED signs into one atlas texture and one merged mesh (8 draw calls + 8 textures -> 1). */
+function ButtonSignsMesh() {
+  const assets = useMemo(() => {
+    const cellW = 400;
+    const cellH = 88;
+    const cols = 2;
+    const rows = Math.ceil(BUTTONS.length / cols);
+    const canvas = document.createElement('canvas');
+    canvas.width = cellW * cols;
+    canvas.height = cellH * rows;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('WRECK_YARD_CANVAS_2D_UNAVAILABLE');
+    const subCanvas = document.createElement('canvas');
+    subCanvas.width = cellW;
+    subCanvas.height = cellH;
+    const subCtx = subCanvas.getContext('2d');
+    if (!subCtx) throw new Error('WRECK_YARD_CANVAS_2D_UNAVAILABLE');
+
+    const [sx, sy, sz] = BUTTON_PEDESTAL.size;
+    const w = sx * 0.9;
+    const h = w * (cellH / cellW);
+    const offset = sz / 2 + 0.01;
+    const parts: THREE.BufferGeometry[] = [];
+
+    BUTTONS.forEach((button, index) => {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      drawLedText(subCtx, [button.label], { cell: 8, lit: LED.lit, unlit: LED.unlit, background: LED.background, lineGap: 2 });
+      context.drawImage(subCanvas, col * cellW, row * cellH);
+
+      const uMin = col / cols;
+      const uMax = (col + 1) / cols;
+      // Canvas row 0 is at v=1 in WebGL Texture coordinates.
+      const vMax = 1 - row / rows;
+      const vMin = 1 - (row + 1) / rows;
+      const mapUv = (g: THREE.BufferGeometry) => {
+        const uv = g.getAttribute('uv');
+        for (let i = 0; i < uv.count; i += 1) {
+          uv.setXY(i, uMin + uv.getX(i) * (uMax - uMin), vMin + uv.getY(i) * (vMax - vMin));
+        }
+        return g;
+      };
+      const front = mapUv(new THREE.PlaneGeometry(w, h).translate(0, 0, offset));
+      const back = mapUv(new THREE.PlaneGeometry(w, h).rotateY(Math.PI).translate(0, 0, -offset));
+      const tx = button.base[0];
+      const ty = button.base[1] + sy * 0.62;
+      const tz = button.base[2];
+      front.translate(tx, ty, tz);
+      back.translate(tx, ty, tz);
+      parts.push(front, back);
     });
-  }
-  return sharedButtonGlowMaterial;
+
+    const geometry = mergeGeometries(parts, false)!;
+    parts.forEach((g) => g.dispose());
+    geometry.computeBoundingSphere();
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.magFilter = THREE.NearestFilter;
+    texture.minFilter = THREE.LinearFilter;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+    return { geometry, texture, material };
+  }, []);
+
+  useEffect(() => () => {
+    assets.geometry.dispose();
+    assets.texture.dispose();
+    assets.material.dispose();
+  }, [assets]);
+
+  return <mesh name="ButtonSigns" geometry={assets.geometry} material={assets.material} raycast={noRaycast} />;
 }
 
-function ContraptionButton({ id, label, base, renderRef }: { id: ButtonId; label: string; base: V3; renderRef: MutableRefObject<YardRender | null> }) {
-  const tag = useLedPanel(400, 88, 8);
-  const glowMaterial = useMemo(getButtonGlowMaterial, []);
-  useEffect(() => tag.draw([label]), [tag, label]);
+/** Draws all 8 contraption button glows in a single instanced billboard draw call (8 sprites -> 1). */
+function ButtonGlows({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const glowAt = useMemo(() => new THREE.Vector3(), []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const eventStates = useRef(BUTTONS.map(() => ({ frame: Number.NaN, at: -Infinity })));
+  const [, sy] = BUTTON_PEDESTAL.size;
+
+  useFrame(({ clock, camera }) => {
+    const mesh = meshRef.current;
+    const render = renderRef.current;
+    if (!mesh || !render) return;
+    for (let index = 0; index < BUTTONS.length; index += 1) {
+      const button = BUTTONS[index]!;
+      const left = buttonResetLeft(button.id, render.contraptions, render.frame);
+      const pressedAt = button.id === 'dropper' ? render.contraptions.lastDropFrame : render.contraptions.lastLaunchFrame;
+      const state = eventStates.current[index]!;
+      if (pressedAt !== state.frame) {
+        state.frame = pressedAt;
+        state.at = render.frame - pressedAt < 15 ? clock.elapsedTime : -Infinity;
+      }
+      const flash = left > 0 && (clock.elapsedTime - state.at) < 0.15;
+      const down = left <= 0 ? 0 : Math.min(1, left / BUTTON_RISE);
+      const capY = button.base[1] + sy + BUTTON_PEDESTAL.capHeight / 2 - BUTTON_TRAVEL * down;
+      const visible = left <= 0 || flash;
+      if (visible) {
+        glowAt.set(button.base[0], capY + BUTTON_PEDESTAL.capHeight / 2, button.base[2]);
+        dummy.position.copy(camera.position).sub(glowAt).setLength(BUTTON_GLOW_LIFT).add(glowAt);
+        dummy.quaternion.copy(camera.quaternion);
+        dummy.scale.setScalar(flash ? 1.6 : 0.55 + 0.25 * Math.sin(clock.elapsedTime * 3));
+      } else {
+        dummy.position.set(0, -100, 0);
+        dummy.scale.setScalar(0);
+      }
+      dummy.updateMatrix();
+      mesh.setMatrixAt(index, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <instancedMesh ref={meshRef} name="ButtonGlows" args={[undefined, undefined, BUTTONS.length]} frustumCulled={false} renderOrder={12} raycast={noRaycast}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={glowTexture()} color={BUTTON_GLOW_COLOR} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
+function ContraptionButton({ id, base, renderRef }: { id: ButtonId; base: V3; renderRef: MutableRefObject<YardRender | null> }) {
   const cap = useRef<THREE.Mesh>(null);
   const capMaterial = useRef<THREE.MeshBasicMaterial>(null);
-  const glow = useRef<THREE.Sprite>(null);
-  const glowAt = useMemo(() => new THREE.Vector3(), []);
   const since = useEventClock();
   const [, sy] = BUTTON_PEDESTAL.size;
   const capY = base[1] + sy + BUTTON_PEDESTAL.capHeight / 2;
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock }) => {
     const render = renderRef.current;
-    if (!render || !cap.current || !capMaterial.current || !glow.current) return;
+    if (!render || !cap.current || !capMaterial.current) return;
     // The sim refuses a press while the reset runs (sim/contraptions.ts buttonResetLeft).
     const left = buttonResetLeft(id, render.contraptions, render.frame);
     const pressedAt = id === 'dropper' ? render.contraptions.lastDropFrame : render.contraptions.lastLaunchFrame;
@@ -326,20 +417,12 @@ function ContraptionButton({ id, label, base, renderRef }: { id: ButtonId; label
     const down = left <= 0 ? 0 : Math.min(1, left / BUTTON_RISE);
     cap.current.position.y = capY - BUTTON_TRAVEL * down;
     capMaterial.current.color.copy(left > 0 ? (flash ? BUTTON_FLASH : BUTTON_RESETTING) : BUTTON_READY);
-    // A slow idle pulse invites a press; a press flashes bright, then the glow is off until it is ready.
-    glow.current.visible = left <= 0 || flash;
-    glow.current.scale.setScalar(flash ? 1.6 : 0.55 + 0.25 * Math.sin(clock.elapsedTime * 3));
-    // A glow centred on the cap top is cut in half by the cap. Move it toward the eye so the cap stays behind it.
-    glowAt.set(base[0], cap.current.position.y + BUTTON_PEDESTAL.capHeight / 2, base[2]);
-    glow.current.position.copy(camera.position).sub(glowAt).setLength(BUTTON_GLOW_LIFT).add(glowAt);
   });
   return (
     <group name={`Button-${id}`}>
       <mesh ref={cap} position={[base[0], capY, base[2]]} geometry={SHARED_BUTTON_CAP_GEOM} castShadow raycast={noRaycast}>
         <meshBasicMaterial ref={capMaterial} color={BUTTON_READY} toneMapped={false} />
       </mesh>
-      <sprite ref={glow} position={[base[0], capY + BUTTON_PEDESTAL.capHeight / 2, base[2]]} material={glowMaterial} renderOrder={12} />
-      <mesh position={[base[0], base[1] + sy * 0.62, base[2]]} geometry={SHARED_BUTTON_SIGN_GEOM} material={tag.material} raycast={noRaycast} />
     </group>
   );
 }
@@ -418,7 +501,9 @@ export const Contraptions = memo(function Contraptions({ renderRef }: { renderRe
       <SkyConveyor renderRef={renderRef} />
       <Catapult renderRef={renderRef} />
       <MergedBlocks boxes={buttonPedestalBlocks} />
-      {BUTTONS.map((button) => <ContraptionButton key={button.id} id={button.id} label={button.label} base={button.base} renderRef={renderRef} />)}
+      <ButtonSignsMesh />
+      <ButtonGlows renderRef={renderRef} />
+      {BUTTONS.map((button) => <ContraptionButton key={button.id} id={button.id} base={button.base} renderRef={renderRef} />)}
     </group>
   );
 });

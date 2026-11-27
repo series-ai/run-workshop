@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { memo, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import {
   portalExitClipPlane3D,
@@ -13,13 +13,19 @@ import { HEAT, VOXEL_SIZE } from '../sim/constants';
 import { rotate, type Vec3 } from '../sim/math';
 import { PROP_COLOR, type PropColor } from '../sim/props';
 import type { YardBody } from '../sim/state';
-import { VoxelVolumeRenderer } from './VoxelVolumeRenderer';
+import {
+  InstancedVoxelVolumeRenderer,
+  voxelBytesEqual,
+  voxelContentKey,
+  VoxelVolumeRenderer,
+  type InstancedVoxelVolumeRendererProps,
+  type VoxelPortalCopy,
+} from './VoxelVolumeRenderer';
 import type { RenderPose, YardRender } from './presentation';
 import type { WorldOcclusionRuntime } from './OcclusionUpdater';
 import { COLD_AGE, heatAge, heatedBodies, heatGlow, heatOfBody, type BodyHeatLook } from './heatLook';
 import { RETURNS_PAIR } from '../sim/returns';
 import { portalEndClipPlane } from './portalScene';
-import type { VoxelPortalCopy } from './VoxelVolumeRenderer';
 import { CRATE_APPEARANCE } from './crateAppearance';
 import { crateTone } from '../sim/crateArt';
 import { instancedShippingCrateIds, isCrateArtPiece } from './ShippingCrates';
@@ -244,6 +250,155 @@ function HeatLights({ renderRef }: { renderRef: MutableRefObject<YardRender | nu
   );
 }
 
+const PORTAL_PIECES = (() => {
+  const ends = ['A', 'B'] as const;
+  const entryClip: Record<(typeof ends)[number], PortalPlane4> = {
+    A: portalEndClipPlane('A'),
+    B: portalEndClipPlane('B'),
+  };
+  const copy: Record<(typeof ends)[number], VoxelPortalCopy> = {} as Record<(typeof ends)[number], VoxelPortalCopy>;
+  for (const end of ends) {
+    const exitPlane = portalExitClipPlane3D(RETURNS_PAIR, end);
+    copy[end] = {
+      transform: new THREE.Matrix4().fromArray(portalTransformMatrix3D(RETURNS_PAIR, end)),
+      clipPlane: exitPlane,
+    };
+  }
+  return { copy, entryClip };
+})();
+
+function paletteTag(body: YardBody): string {
+  if (!body.storageBay) return 'base';
+  return crateTone(body.crateFaces) === 'dark' ? 'dark' : 'light';
+}
+
+/** Bodies that keep dedicated scene nodes (wheels, robot skin, or direct E2E scene lookups). */
+function needsDedicatedBodyNode(body: YardBody): boolean {
+  return body.id === 'vehicle-chassis'
+    || body.id === 'lava-hand'
+    || body.label === ROAD_WORKER_LABEL;
+}
+
+interface VoxelInstanceGroupSpec {
+  readonly key: string;
+  readonly sample: YardBody;
+  readonly bodies: readonly YardBody[];
+}
+
+const InstancedVoxelGroup = memo(function InstancedVoxelGroup({
+  group,
+  renderRef,
+  worldOcclusion,
+  reducedMotion,
+}: {
+  group: VoxelInstanceGroupSpec;
+  renderRef: MutableRefObject<YardRender | null>;
+  worldOcclusion: WorldOcclusionRuntime;
+  reducedMotion: { readonly current: boolean };
+}) {
+  const lastPoses = useRef<(RenderPose | undefined)[]>([]);
+  const lastDynamic = useRef(true);
+  const bodies = group.bodies;
+  const bodyIdsKey = bodies.map((b) => b.id).join(',');
+
+  // Force a fresh upload whenever the membership changes.
+  useLayoutEffect(() => {
+    lastPoses.current = new Array(bodies.length);
+    lastDynamic.current = true;
+  }, [bodyIdsKey, bodies.length]);
+
+  const fillFrame = useCallback<InstancedVoxelVolumeRendererProps['fillFrame']>((write, clockElapsed) => {
+    const render = renderRef.current;
+    if (!render) return -1;
+
+    const prevPoses = lastPoses.current;
+    let dirty = lastDynamic.current || prevPoses.length !== bodies.length;
+    let hasDynamic = false;
+
+    for (let i = 0; i < bodies.length; i += 1) {
+      const body = bodies[i]!;
+      const pose = render.poses.get(body.id);
+      if (pose !== prevPoses[i]) dirty = true;
+      if (heatOfBody(render.bodies, body.id)) hasDynamic = true;
+    }
+    if (!hasDynamic) {
+      for (let i = 0; i < render.players.length; i += 1) {
+        const player = render.players[i]!;
+        if (!player.grabbing || player.ridingVehicle) continue;
+        for (let j = 0; j < bodies.length; j += 1) {
+          if (bodies[j]!.id === player.grabbing) { hasDynamic = true; break; }
+        }
+        if (hasDynamic) break;
+      }
+    }
+    const straddlers = render.portalStraddlers;
+    if (!hasDynamic && straddlers && straddlers.length > 0) {
+      for (let s = 0; s < straddlers.length; s += 1) {
+        if (straddlers[s]!.pairId !== RETURNS_PAIR.id) continue;
+        const sid = straddlers[s]!.bodyId;
+        for (let j = 0; j < bodies.length; j += 1) {
+          if (bodies[j]!.id === sid) { hasDynamic = true; break; }
+        }
+        if (hasDynamic) break;
+      }
+    }
+
+    if (!dirty && !hasDynamic) return -1;
+    lastDynamic.current = hasDynamic;
+
+    let slot = 0;
+    for (let i = 0; i < bodies.length; i += 1) {
+      const body = bodies[i]!;
+      const pose = render.poses.get(body.id);
+      prevPoses[i] = pose;
+      if (!pose) continue;
+      if (pose.dims && (pose.dims.x !== body.dims.x || pose.dims.y !== body.dims.y || pose.dims.z !== body.dims.z)) {
+        continue;
+      }
+
+      let held = 0;
+      for (let p = 0; p < render.players.length; p += 1) {
+        const player = render.players[p]!;
+        if (player.grabbing === body.id && !player.ridingVehicle) { held = 1; break; }
+      }
+      const gTime = held && !reducedMotion.current ? clockElapsed : 0;
+      const heat = heatOfBody(render.bodies, body.id);
+      const hAge = heatAge(render.frame, heat);
+      const hX = heat ? heat.at[0] : 0;
+      const hY = heat ? heat.at[1] : 0;
+      const hZ = heat ? heat.at[2] : 0;
+
+      const straddler = straddlers && straddlers.length > 0
+        ? straddlers.find((entry) => entry.bodyId === body.id && entry.pairId === RETURNS_PAIR.id)
+        : undefined;
+      const entryClip = straddler ? PORTAL_PIECES.entryClip[straddler.end] : null;
+      const portalCopy = straddler ? PORTAL_PIECES.copy[straddler.end] : null;
+
+      write(slot, pose.position, pose.rotation, hX, hY, hZ, hAge, held, gTime, entryClip, null);
+      slot += 1;
+
+      if (portalCopy) {
+        write(slot, pose.position, pose.rotation, hX, hY, hZ, hAge, held, gTime, portalCopy.clipPlane, portalCopy.transform);
+        slot += 1;
+      }
+    }
+    return slot;
+  }, [bodies, reducedMotion, renderRef]);
+
+  return (
+    <InstancedVoxelVolumeRenderer
+      dims={group.sample.dims}
+      voxels={group.sample.voxels}
+      palette={bodyPalette(group.sample)}
+      materialParams={materialParams}
+      voxelSize={VOXEL_SIZE}
+      capacity={bodies.length * 2}
+      worldOcclusion={worldOcclusion}
+      fillFrame={fillFrame}
+    />
+  );
+});
+
 export const VoxelBodies = memo(function VoxelBodies({ bodies, renderRef, worldOcclusion }: {
   bodies: readonly YardBody[];
   renderRef: MutableRefObject<YardRender | null>;
@@ -252,20 +407,72 @@ export const VoxelBodies = memo(function VoxelBodies({ bodies, renderRef, worldO
   const crateIds = useMemo(() => instancedShippingCrateIds(bodies), [bodies]);
   const reducedMotion = useReducedMotionRef();
 
+  const { singles, instancedGroups } = useMemo(() => {
+    const singles: YardBody[] = [];
+    const buckets = new Map<string, YardBody[][]>();
+    for (const body of bodies) {
+      if (crateIds.has(body.id) || isCrateArtPiece(body)) continue;
+      if (needsDedicatedBodyNode(body)) {
+        singles.push(body);
+        continue;
+      }
+      const key = `${voxelContentKey(body.voxels, body.dims)}|${paletteTag(body)}`;
+      let list = buckets.get(key);
+      if (!list) {
+        list = [[body]];
+        buckets.set(key, list);
+      } else {
+        // Verify exact byte equality in case of hash collision.
+        let matched = false;
+        for (const group of list) {
+          if (voxelBytesEqual(group[0]!.voxels, body.voxels)) {
+            group.push(body);
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) list.push([body]);
+      }
+    }
+
+    const instancedGroups: VoxelInstanceGroupSpec[] = [];
+    for (const [baseKey, subGroups] of buckets) {
+      subGroups.forEach((groupBodies, subIndex) => {
+        if (groupBodies.length >= 2) {
+          instancedGroups.push({
+            key: subIndex === 0 ? baseKey : `${baseKey}#${subIndex}`,
+            sample: groupBodies[0]!,
+            bodies: groupBodies,
+          });
+        } else {
+          singles.push(groupBodies[0]!);
+        }
+      });
+    }
+    return { singles, instancedGroups };
+  }, [bodies, crateIds]);
+
   return (
     <>
       <HeatLights renderRef={renderRef} />
-      {bodies.map((body) => crateIds.has(body.id) || isCrateArtPiece(body)
-        ? null
-        : (
-          <VoxelBody
-            key={body.id}
-            body={body}
-            renderRef={renderRef}
-            worldOcclusion={worldOcclusion}
-            reducedMotion={reducedMotion}
-          />
-        ))}
+      {instancedGroups.map((group) => (
+        <InstancedVoxelGroup
+          key={group.key}
+          group={group}
+          renderRef={renderRef}
+          worldOcclusion={worldOcclusion}
+          reducedMotion={reducedMotion}
+        />
+      ))}
+      {singles.map((body) => (
+        <VoxelBody
+          key={body.id}
+          body={body}
+          renderRef={renderRef}
+          worldOcclusion={worldOcclusion}
+          reducedMotion={reducedMotion}
+        />
+      ))}
     </>
   );
 });

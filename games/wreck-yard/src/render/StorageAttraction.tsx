@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
-import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ELEVATOR, STORAGE_SOLIDS, type AttractionState, type ElevatorFloor } from '../sim/attractions';
 import { FLOOR_Y } from '../sim/constants';
 import { STORAGE_ELEVATOR_CAR_FIXTURE, STORAGE_FIXTURE_SOLIDS, STORAGE_INFO_SIGN, STORAGE_LANDING_SIGN_X, STORAGE_RESTACK_SIGN, STORAGE_SHAFT_TOP_Y } from '../sim/storageFixtures';
@@ -15,15 +16,8 @@ const TOP_Y = STORAGE_SHAFT_TOP_Y;
 const STEEL = '#53636b';
 const DARK_STEEL = '#28343a';
 const ORANGE = ART_STYLE.palette.signalOrange;
-
-function Block({ center, size, color }: { center: V3; size: V3; color: string }) {
-  return (
-    <mesh position={[...center]} castShadow receiveShadow raycast={noRaycast}>
-      <boxGeometry args={[...size]} />
-      <Toon color={color} />
-    </mesh>
-  );
-}
+const FLOOR_BTN_ACTIVE = new THREE.Color('#f6a64f');
+const FLOOR_BTN_IDLE = new THREE.Color('#61757b');
 
 /**
  * The top of the ground landing, which sits level with the yard floor. The offset
@@ -124,21 +118,62 @@ function paintLanding(context: CanvasRenderingContext2D, floor: ElevatorFloor) {
   context.fillText(floor === 0 ? 'GROUND' : `FLOOR ${floor}`, width / 2, height * 0.88);
 }
 
-function LandingSign({ floor }: { floor: ElevatorFloor }) {
-  const panel = useCanvasPanel(256, 159);
-  useEffect(() => {
-    paintLanding(panel.context, floor);
-    panel.texture.needsUpdate = true;
-  }, [floor, panel]);
-  const y = ELEVATOR.floors[floor] + 0.92;
-  const z = ELEVATOR.z + 1.88;
-  return (
-    <group name={`ElevatorLanding${floor}`}>
-      <mesh position={[STORAGE_LANDING_SIGN_X, y, z + 0.006]} material={panel.material} raycast={noRaycast}>
-        <planeGeometry args={[0.74, 0.46]} />
-      </mesh>
-    </group>
-  );
+/** Packs all 4 static landing signs (G, 1, 2, 3) into one atlas texture and one draw call. */
+function LandingSignsMesh() {
+  const assets = useMemo(() => {
+    const cellW = 256;
+    const cellH = 159;
+    const floors: readonly ElevatorFloor[] = [0, 1, 2, 3];
+    const canvas = document.createElement('canvas');
+    canvas.width = cellW * 2;
+    canvas.height = cellH * 2;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('WRECK_YARD_STORAGE_PANEL_CONTEXT');
+    const sub = document.createElement('canvas');
+    sub.width = cellW;
+    sub.height = cellH;
+    const subCtx = sub.getContext('2d');
+    if (!subCtx) throw new Error('WRECK_YARD_STORAGE_PANEL_CONTEXT');
+
+    const z = ELEVATOR.z + 1.88 + 0.006;
+    const parts: THREE.BufferGeometry[] = [];
+    floors.forEach((floor, index) => {
+      paintLanding(subCtx, floor);
+      const col = index % 2;
+      const row = Math.floor(index / 2);
+      context.drawImage(sub, col * cellW, row * cellH);
+
+      const g = new THREE.PlaneGeometry(0.74, 0.46);
+      const uv = g.getAttribute('uv');
+      const uMin = col * 0.5;
+      const uMax = (col + 1) * 0.5;
+      const vMax = 1 - row * 0.5;
+      const vMin = 1 - (row + 1) * 0.5;
+      for (let i = 0; i < uv.count; i += 1) {
+        uv.setXY(i, uMin + uv.getX(i) * (uMax - uMin), vMin + uv.getY(i) * (vMax - vMin));
+      }
+      g.translate(STORAGE_LANDING_SIGN_X, ELEVATOR.floors[floor] + 0.92, z);
+      parts.push(g);
+    });
+
+    const geometry = mergeGeometries(parts, false)!;
+    parts.forEach((g) => g.dispose());
+    geometry.computeBoundingSphere();
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearFilter;
+    const material = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, side: THREE.DoubleSide });
+    return { geometry, texture, material };
+  }, []);
+
+  useEffect(() => () => {
+    assets.geometry.dispose();
+    assets.texture.dispose();
+    assets.material.dispose();
+  }, [assets]);
+
+  return <mesh name="ElevatorLandings" geometry={assets.geometry} material={assets.material} raycast={noRaycast} />;
 }
 
 function floorNumber(floor: ElevatorFloor): string {
@@ -192,13 +227,30 @@ function paintElevatorControl(context: CanvasRenderingContext2D, state: Attracti
 
 function ElevatorControl({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   const panel = useCanvasPanel(250, 700);
-  const buttonMaterials = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+  const buttonsRef = useRef<THREE.InstancedMesh>(null);
   const lastState = useRef('');
+  const lastTarget = useRef(-1);
   const position: V3 = [
     STORAGE_ELEVATOR_CAR_FIXTURE.center[0],
     STORAGE_ELEVATOR_CAR_FIXTURE.center[1] - ELEVATOR.size[1] / 2,
     STORAGE_ELEVATOR_CAR_FIXTURE.center[2],
   ];
+
+  useLayoutEffect(() => {
+    const mesh = buttonsRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    dummy.rotation.set(Math.PI / 2, 0, 0);
+    for (let floor = 0; floor < 4; floor += 1) {
+      const y = (0.5 - (260 + floor * 106) / 700) * 2.18;
+      dummy.position.set(0.37, y, 0.108);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(floor, dummy.matrix);
+      mesh.setColorAt(floor, floor === 0 ? FLOOR_BTN_ACTIVE : FLOOR_BTN_IDLE);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, []);
 
   useFrame(() => {
     const elevator = renderRef.current?.attractions.elevator;
@@ -209,9 +261,12 @@ function ElevatorControl({ renderRef }: { renderRef: MutableRefObject<YardRender
       paintElevatorControl(panel.context, elevator);
       panel.texture.needsUpdate = true;
     }
-    for (let index = 0; index < buttonMaterials.current.length; index += 1) {
-      const material = buttonMaterials.current[index];
-      if (material) material.color.set(index === elevator.target ? '#f6a64f' : '#61757b');
+    if (lastTarget.current !== elevator.target && buttonsRef.current) {
+      lastTarget.current = elevator.target;
+      for (let index = 0; index < 4; index += 1) {
+        buttonsRef.current.setColorAt(index, index === elevator.target ? FLOOR_BTN_ACTIVE : FLOOR_BTN_IDLE);
+      }
+      if (buttonsRef.current.instanceColor) buttonsRef.current.instanceColor.needsUpdate = true;
     }
   });
 
@@ -223,26 +278,13 @@ function ElevatorControl({ renderRef }: { renderRef: MutableRefObject<YardRender
   return (
     <group name="ElevatorControlPanel">
       <group position={[...position]}>
-        <Block center={[0, 0, 0]} size={[...STORAGE_ELEVATOR_CAR_FIXTURE.size]} color={DARK_STEEL} />
         <mesh position={[-0.12, 0, 0.086]} material={panel.material} raycast={noRaycast}>
           <planeGeometry args={[0.78, 2.18]} />
         </mesh>
-        {([0, 1, 2, 3] as const).map((floor) => {
-          const y = (0.5 - (260 + floor * 106) / 700) * 2.18;
-          return (
-            <mesh
-              key={floor}
-              ref={(mesh) => { buttonMaterials.current[floor] = mesh?.material as THREE.MeshBasicMaterial | null; }}
-              position={[0.37, y, 0.108]}
-              rotation={[Math.PI / 2, 0, 0]}
-              castShadow
-              raycast={noRaycast}
-            >
-              <cylinderGeometry args={[0.105, 0.105, 0.055, 16]} />
-              <meshBasicMaterial color="#61757b" toneMapped={false} />
-            </mesh>
-          );
-        })}
+        <instancedMesh ref={buttonsRef} args={[undefined, undefined, 4]} castShadow raycast={noRaycast}>
+          <cylinderGeometry args={[0.105, 0.105, 0.055, 16]} />
+          <meshBasicMaterial color="#ffffff" toneMapped={false} />
+        </instancedMesh>
       </group>
     </group>
   );
@@ -294,7 +336,7 @@ function RestackControl({ renderRef }: { renderRef: MutableRefObject<YardRender 
 
 function ElevatorCar({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   const car = useRef<THREE.Group>(null);
-  const cables = useRef<(THREE.Group | null)[]>([]);
+  const cables = useRef<THREE.Mesh>(null);
 
   useFrame(() => {
     const render = renderRef.current;
@@ -305,43 +347,58 @@ function ElevatorCar({ renderRef }: { renderRef: MutableRefObject<YardRender | n
     const roofBottomY = TOP_Y - 0.09;
     const cableLength = Math.max(0.04, roofBottomY - platformTopY - 0.02);
     const cableCenterY = platformTopY + cableLength / 2;
-    cables.current.forEach((cable) => {
-      if (!cable) return;
-      cable.position.y = cableCenterY;
-      cable.scale.y = cableLength;
-    });
+    if (cables.current) {
+      cables.current.position.y = cableCenterY;
+      cables.current.scale.y = cableLength;
+    }
   });
 
-  const deckTrimBatches = useMemo(() => mergeColoredStaticBoxes([
+  const cablesGeom = useMemo(() => {
+    const a = new THREE.CylinderGeometry(0.024, 0.024, 1, 8).translate(0, 0, -1.12);
+    const b = new THREE.CylinderGeometry(0.024, 0.024, 1, 8).translate(0, 0, 1.12);
+    const merged = mergeGeometries([a, b], false)!;
+    a.dispose();
+    b.dispose();
+    return merged;
+  }, []);
+  useEffect(() => () => cablesGeom.dispose(), [cablesGeom]);
+
+  const carToonBatches = useMemo(() => mergeColoredStaticBoxes([
+    { center: [0, -ELEVATOR.size[1] / 2, 0], size: [...ELEVATOR.size], color: STEEL },
     { center: [-1.4, 0.009, 0], size: [0.16, 0.006, 2.75], color: ORANGE },
     { center: [1.4, 0.009, 0], size: [0.16, 0.006, 2.75], color: ORANGE },
     { center: [0, 0.009, -1.4], size: [2.75, 0.006, 0.16], color: ORANGE },
     { center: [0, 0.009, 1.4], size: [2.75, 0.006, 0.16], color: ORANGE },
+    {
+      center: [
+        STORAGE_ELEVATOR_CAR_FIXTURE.center[0],
+        STORAGE_ELEVATOR_CAR_FIXTURE.center[1] - ELEVATOR.size[1] / 2,
+        STORAGE_ELEVATOR_CAR_FIXTURE.center[2],
+      ],
+      size: [...STORAGE_ELEVATOR_CAR_FIXTURE.size],
+      color: DARK_STEEL,
+    },
   ]), []);
-  useEffect(() => () => disposeStaticBatches(deckTrimBatches), [deckTrimBatches]);
+  useEffect(() => () => disposeStaticBatches(carToonBatches), [carToonBatches]);
 
   return (
     <>
-      {[0, 1].map((index) => (
-        <group
-          key={index}
-          ref={(group) => { cables.current[index] = group; }}
-          position={[ELEVATOR.x, TOP_Y / 2 + FLOOR_Y / 2, ELEVATOR.z + (index === 0 ? -1.12 : 1.12)]}
-        >
-          <mesh raycast={noRaycast} userData={{ nonSolidDecoration: true }}>
-            <cylinderGeometry args={[0.024, 0.024, 1, 8]} />
-            <Toon color={STEEL} />
-          </mesh>
-        </group>
-      ))}
+      <mesh
+        ref={cables}
+        position={[ELEVATOR.x, TOP_Y / 2 + FLOOR_Y / 2, ELEVATOR.z]}
+        geometry={cablesGeom}
+        raycast={noRaycast}
+        userData={{ nonSolidDecoration: true }}
+      >
+        <Toon color={STEEL} />
+      </mesh>
       <group ref={car} name="ElevatorPlatform" position={[ELEVATOR.x, ELEVATOR.floors[0], ELEVATOR.z]}>
-        <Block center={[0, -ELEVATOR.size[1] / 2, 0]} size={[...ELEVATOR.size]} color={STEEL} />
         {/* Deck layers 4 mm apart: 1 mm gaps z-fight at a distance. */}
         <mesh position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
           <planeGeometry args={[3.02, 3.02]} />
           <meshBasicMaterial color="#343d3e" toneMapped={false} />
         </mesh>
-        {deckTrimBatches.map((batch) => (
+        {carToonBatches.map((batch) => (
           <mesh key={batch.key} geometry={batch.geometry} castShadow receiveShadow raycast={noRaycast}>
             <Toon color="#ffffff" vertexColors />
           </mesh>
@@ -356,7 +413,7 @@ function ElevatorShaft({ renderRef }: { renderRef: MutableRefObject<YardRender |
   return (
     <group name="ElevatorShaft">
       <LandingTop center={GROUND_LANDING.center} size={GROUND_LANDING.size} color="#756b57" />
-      {[0, 1, 2, 3].map((floor) => <LandingSign key={floor} floor={floor as ElevatorFloor} />)}
+      <LandingSignsMesh />
       <ElevatorCar renderRef={renderRef} />
     </group>
   );

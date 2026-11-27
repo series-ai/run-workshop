@@ -151,22 +151,48 @@ export function Skyline() {
     return { mouth, halo };
   }, []);
 
+  const mergedSilhouettes = useMemo(() => {
+    const parts: THREE.BufferGeometry[] = [];
+    const addColored = (src: THREE.BufferGeometry, cssColor: string) => {
+      const pos = src.getAttribute('position');
+      if (!pos || pos.count === 0) return;
+      const g = src.clone();
+      // Ensure uniform attributes (position + color only) across ShapeGeometry batches.
+      if (g.getAttribute('normal')) g.deleteAttribute('normal');
+      if (g.getAttribute('uv')) g.deleteAttribute('uv');
+      const color = new THREE.Color(cssColor);
+      const colors = new Float32Array(pos.count * 3);
+      for (let i = 0; i < colors.length; i += 3) {
+        colors[i] = color.r;
+        colors[i + 1] = color.g;
+        colors[i + 2] = color.b;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      parts.push(g);
+    };
+    city.silhouettes.forEach((geom, idx) => addColored(geom, CITY_LAYERS[idx]!.color));
+    layerGeometries.forEach((geom, idx) => addColored(geom, SKYLINE_LAYERS[idx]!.color));
+    const merged = mergeGeometries(parts, false)!;
+    parts.forEach((g) => g.dispose());
+    merged.computeBoundingSphere();
+    return merged;
+  }, [city, layerGeometries]);
+
   useEffect(() => () => {
     city.silhouettes.forEach((g) => g.dispose());
     city.windows.dispose();
     layerGeometries.forEach((g) => g.dispose());
+    mergedSilhouettes.dispose();
     furnaceGlow.mouth.dispose();
     furnaceGlow.halo.dispose();
-  }, [city, layerGeometries, furnaceGlow]);
+  }, [city, layerGeometries, mergedSilhouettes, furnaceGlow]);
 
   return (
     <group name="SkylineBackdrop">
-      {/* The city: downtown towers and mid-rise blocks behind the factory rings. */}
-      {city.silhouettes.map((geom, idx) => (
-        <mesh key={`city-layer-${idx}`} geometry={geom} renderOrder={-520 + idx}>
-          <meshBasicMaterial color={CITY_LAYERS[idx]!.color} fog={false} toneMapped={false} side={THREE.DoubleSide} depthWrite={true} />
-        </mesh>
-      ))}
+      {/* All city & factory silhouette rings merged into 1 vertex-colored draw call. */}
+      <mesh geometry={mergedSilhouettes} renderOrder={-510}>
+        <meshBasicMaterial vertexColors fog={false} toneMapped={false} side={THREE.DoubleSide} depthWrite={true} />
+      </mesh>
       <mesh geometry={city.windows} renderOrder={-505}>
         <meshBasicMaterial vertexColors fog={false} toneMapped={false} side={THREE.DoubleSide} />
       </mesh>
@@ -176,17 +202,6 @@ export function Skyline() {
           <meshBasicMaterial map={glowTexture()} color={AVIATION_RED} transparent blending={THREE.AdditiveBlending} depthWrite={false} fog={false} toneMapped={false} />
         </instancedMesh>
       )}
-      {layerGeometries.map((geom, idx) => (
-        <mesh key={`skyline-layer-${idx}`} geometry={geom} renderOrder={-500}>
-          <meshBasicMaterial
-            color={SKYLINE_LAYERS[idx].color}
-            fog={false}
-            toneMapped={false}
-            side={THREE.DoubleSide}
-            depthWrite={true}
-          />
-        </mesh>
-      ))}
 
       {/* Molten blast furnace mouths with an additive halo */}
       <mesh geometry={furnaceGlow.mouth} renderOrder={-490}>
