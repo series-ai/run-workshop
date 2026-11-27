@@ -270,7 +270,10 @@ export function GalleryStageContent({
   resetSeq = 0,
   yawDeg = 36,
   pitchDeg = 18,
+  margin = 1.38,
   focus = 'full',
+  hideHeld = false,
+  disableGlow = false,
   onReady,
 }: {
   item: GalleryItem
@@ -282,15 +285,18 @@ export function GalleryStageContent({
   resetSeq?: number
   yawDeg?: number
   pitchDeg?: number
+  margin?: number
   focus?: CameraFocus
+  hideHeld?: boolean
+  disableGlow?: boolean
   onReady?: () => void
 }) {
   const groupRef = useRef<Group>(null)
 
   const fitKey =
     item.kind === 'preset'
-      ? `preset:${item.entry.id}:${clipOverride ?? item.entry.clip}:${yawDeg}:${pitchDeg}:${focus}:${resetSeq}`
-      : `${item.kind}:${item.entry.id}:${clipOverride ?? 'default'}:${yawDeg}:${pitchDeg}:${focus}:${resetSeq}`
+      ? `preset:${item.entry.id}:${clipOverride ?? item.entry.clip}:${yawDeg}:${pitchDeg}:${margin}:${focus}:${hideHeld ? 1 : 0}:${disableGlow ? 1 : 0}:${resetSeq}`
+      : `${item.kind}:${item.entry.id}:${clipOverride ?? 'default'}:${yawDeg}:${pitchDeg}:${margin}:${focus}:${resetSeq}`
 
   let content: React.ReactNode
   if (item.kind === 'preset') {
@@ -299,6 +305,7 @@ export function GalleryStageContent({
       <PolyAvatar
         index={index}
         holdPhase={holdPhase}
+        disableGlow={disableGlow}
         selection={{
           rigId: p.rigId,
           clip: clipOverride ?? p.clip,
@@ -309,8 +316,8 @@ export function GalleryStageContent({
           legs: p.legs,
           headwear: p.headwear,
           back: p.back,
-          heldRight: p.heldRight,
-          heldLeft: p.heldLeft,
+          heldRight: hideHeld ? null : p.heldRight,
+          heldLeft: hideHeld ? null : p.heldLeft,
           palette: p.palette,
           proportions: p.proportions,
         }}
@@ -369,7 +376,7 @@ export function GalleryStageContent({
   return (
     <>
       <group ref={groupRef}>{content}</group>
-      <FitItemCamera targetRef={groupRef} fitKey={fitKey} controlsRef={controlsRef} yawDeg={yawDeg} pitchDeg={pitchDeg} focus={focus} onReady={onReady} />
+      <FitItemCamera targetRef={groupRef} fitKey={fitKey} controlsRef={controlsRef} margin={margin} yawDeg={yawDeg} pitchDeg={pitchDeg} focus={focus} onReady={onReady} />
     </>
   )
 }

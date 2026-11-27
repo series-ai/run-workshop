@@ -62,6 +62,7 @@ export interface PolyAvatarProps extends Placement {
   index: PolyPartIndex
   blobShadow?: boolean
   castShadow?: boolean
+  disableGlow?: boolean
   onStats?: (stats: PolyAvatarStats) => void
   /** Shared material for crowds. The avatar then ignores `selection.palette`. */
   material?: MeshStandardMaterial
@@ -216,6 +217,7 @@ function LoadedAvatar({
   urlOf,
   blobShadow = false,
   castShadow = false,
+  disableGlow = false,
   onStats,
   material: sharedMaterial,
   lod,
@@ -232,7 +234,7 @@ function LoadedAvatar({
 
   // Material: own palette material, or the shared one of a crowd.
   // Cyberpunk avatars automatically emit subtle neon glow on their `accent` region (visors, energy blades, shields, optics) at zero extra draw calls.
-  const hasCyberGlow = plan.parts.some((p) => p.pack === 'cyberpunk') || plan.held.some((h) => h.entry.pack === 'cyberpunk')
+  const hasCyberGlow = !disableGlow && (plan.parts.some((p) => p.pack === 'cyberpunk') || plan.held.some((h) => h.entry.pack === 'cyberpunk'))
   const ownMaterial = useMemo(
     () => (sharedMaterial ? null : createPolyMaterial(selection.palette, hasCyberGlow ? { glow: { region: 'accent', strength: 0.56 } } : undefined)),
     [sharedMaterial, hasCyberGlow], // eslint-disable-line react-hooks/exhaustive-deps

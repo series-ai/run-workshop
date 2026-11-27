@@ -100,6 +100,10 @@ function ThumbApp() {
   const yawDeg = yawRaw !== null && Number.isFinite(Number(yawRaw)) ? Number(yawRaw) : 36
   const pitchRaw = params.get('pitch')
   const pitchDeg = pitchRaw !== null && Number.isFinite(Number(pitchRaw)) ? Number(pitchRaw) : 18
+  const marginRaw = params.get('margin')
+  const margin = marginRaw !== null && Number.isFinite(Number(marginRaw)) ? Number(marginRaw) : 1.38
+  const hideHeld = params.get('hideHeld') === '1'
+  const disableGlow = params.get('noGlow') === '1'
   const focusRaw = params.get('focus')
   const focus: CameraFocus =
     focusRaw === 'head' || focusRaw === 'upper' || focusRaw === 'lower' ? focusRaw : 'full'
@@ -178,7 +182,10 @@ function ThumbApp() {
               holdPhase={effectivePhase}
               yawDeg={yawDeg}
               pitchDeg={pitchDeg}
+              margin={margin}
               focus={focus}
+              hideHeld={hideHeld}
+              disableGlow={disableGlow}
               onReady={markReady}
             />
           )}
