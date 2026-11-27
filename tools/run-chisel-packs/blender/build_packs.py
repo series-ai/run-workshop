@@ -28,6 +28,7 @@ import polykit as pk  # noqa: E402
 from build_core import HUMAN_HEIGHT_MULTIPLIER  # noqa: E402
 import medieval_characters as mc  # noqa: E402
 import ww2_characters as wc  # noqa: E402
+import sim_characters as sc  # noqa: E402
 from polykit import X, Y, Z, V  # noqa: E402
 
 SOURCE_RIG = pk.TOOL_ROOT / 'assets/source/ual1-base.glb'
@@ -1742,9 +1743,10 @@ PACK_TABLE = {
             ('back', back_sim_daypack, 'Daypack', {}),
             ('torso', torso_sim_counter_apron, 'Counter Apron', {}),
             ('torso', torso_sim_road_vest, 'Reflective Road Vest', {}),
+            *sc.SIM_EXTRA_PARTS,
         ],
         'held': [(held_coffee_cup, 'Coffee Cup', 'hand_r'), (held_phone, 'Phone', 'hand_l'),
-                 (held_briefcase, 'Briefcase', 'hand_l')],
+                 (held_briefcase, 'Briefcase', 'hand_l'), *sc.SIM_EXTRA_HELD],
         'props': [(prop_cafe_table, 'Cafe Table'), (prop_park_bench, 'Park Bench'), (prop_street_bollard, 'Street Bollard'),
                   (prop_planter, 'Planter')],
         'presets': [
@@ -1753,25 +1755,31 @@ PACK_TABLE = {
                     'metal': '#a3bfca', 'eye': '#426757'},
                    body='body_slim', head='head_cheerful', hair='hair_bob', torso='torso_sim_hoodie', legs='legs_sim_jeans',
                    back='back_sim_daypack', right='held_coffee_cup', left='held_phone',
-                   height=0.96, legRatio=0.95, armLength=0.96, headScale=1.06, limbThickness=1.0),
+                   height=0.96, legRatio=0.95, armLength=0.96, headScale=1.02, limbThickness=1.0,
+                   faceJaw=-0.25, faceBrow=0.25, faceSmile=0.60),
             preset('sim', 'sim_executive', 'Executive', 'Walk_Formal_Loop',
                    {'skin': '#e9ad81', 'hair': '#693c39', 'primary': '#3348a1', 'secondary': '#d8e1eb', 'accent': '#fb6655',
                     'metal': '#b6ccda', 'eye': '#305774'},
-                   body='body_athletic', head='head_stern', hair='hair_short_part', torso='torso_sim_blazer',
-                   legs='legs_sim_jeans', left='held_briefcase', height=1.03, shoulderWidth=1.06),
+                   body='body_athletic', head='head_mustache', hair='hair_short_part', torso='torso_sim_blazer',
+                   legs='legs_sim_jeans', left='held_briefcase', height=1.03, shoulderWidth=1.06,
+                   faceJaw=0.30, faceNose=0.15, faceBrow=-0.15, faceSmile=0.15),
             preset('sim', 'sim_varsity', 'Varsity Dancer', 'Dance_Loop',
                    {'skin': '#895639', 'hair': '#514fa2', 'primary': '#2db58b', 'secondary': '#f2c56a', 'accent': '#fb6655',
                     'metal': '#e6ecef', 'eye': '#49352f'},
                    body='body_heavy', head='head_hero', hair='hair_ponytail', torso='torso_sim_varsity',
-                   legs='legs_sim_shorts', headwear='headwear_sim_beanie', legRatio=0.93, torsoBulk=1.06, limbThickness=1.04),
+                   legs='legs_sim_shorts', headwear='headwear_sim_beanie', legRatio=0.93, torsoBulk=1.06, limbThickness=1.04,
+                   faceJaw=0.25, faceBrow=0.20, faceSmile=0.65),
             preset('sim', 'sim_shopkeeper', 'Shopkeeper', 'Idle_Loop',
                    dict(pk.COLOR_DIRECTION['packs']['sim']['avatar'], primary='#eff0da', secondary='#34675f', accent='#ed855d'),
                    body='body_slim', head='head_cheerful', hair='hair_bob',
-                   torso='torso_sim_counter_apron', legs='legs_sim_jeans', legRatio=0.88),
+                   torso='torso_sim_counter_apron', legs='legs_sim_jeans', legRatio=0.88,
+                   faceJaw=-0.20, faceNose=-0.15, faceBrow=0.25, faceSmile=0.65),
             preset('sim', 'sim_street_worker', 'Street Service Worker', 'Walk_Loop',
                    dict(pk.COLOR_DIRECTION['packs']['sim']['avatar'], primary='#e99541', secondary='#344553', accent='#f1e9aa'),
-                   body='body_athletic', head='head_hero', hair='hair_short_part',
-                   torso='torso_sim_road_vest', legs='legs_sim_jeans', headwear='headwear_sim_cap', legRatio=0.88, shoulderWidth=0.96),
+                   body='body_athletic', head='head_trimmed_beard', hair='hair_short_part',
+                   torso='torso_sim_road_vest', legs='legs_sim_jeans', headwear='headwear_sim_cap', legRatio=0.88, shoulderWidth=0.96,
+                   faceJaw=0.40, faceNose=0.25, faceBrow=-0.15, faceSmile=0.20),
+            *sc.sim_extra_presets(preset),
         ],
     },
     'cyberpunk': {

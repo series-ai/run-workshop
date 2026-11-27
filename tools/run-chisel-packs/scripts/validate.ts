@@ -1636,7 +1636,7 @@ async function assertHeldBodyCollisionFree(
 
     const clipsForHeld = (heldId: string): Set<string> => {
       const set = new Set<string>([preset.clip])
-      if (isArmShieldHeldItem(heldId) || /sword|katana|cleaver|club|halberd|staff|hammer|wrench/.test(heldId)) {
+      if (isArmShieldHeldItem(heldId) || /sword|katana|cleaver|club|halberd|staff|hammer|wrench|axe|pan/.test(heldId)) {
         set.add('Sword_Idle')
         set.add('Sword_Attack')
       } else if (heldId === 'held_torch') {
@@ -1650,7 +1650,7 @@ async function assertHeldBodyCollisionFree(
         set.add('Ranged_2H_Reload')
         set.add('Pistol_Idle_Loop')
         set.add('Pistol_Shoot')
-      } else if (heldId === 'held_smg' || heldId === 'held_smart_smg' || heldId === 'held_pistol') {
+      } else if (heldId === 'held_smg' || heldId === 'held_smart_smg' || heldId === 'held_pistol' || heldId === 'held_sim_flashlight') {
         set.add('Idle_Loop')
         set.add('Walk_Loop')
         set.add('Pistol_Idle_Loop')

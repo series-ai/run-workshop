@@ -35,23 +35,25 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'ww2_resistance', position: [-25.2, 0.24, -1.2], rotationY: -1.6, clip: 'Pistol_Idle_Loop', holdPhase: 0.3 },
   ],
   'sim/kestrel_cross': [
-    // Park jogger under the pergola and neighbors standing cleanly past the pergola posts.
+    // Park jogger, courier, gardener, barista & neighbors standing cleanly past the pergola posts.
     { presetId: 'sim_student', position: [13.0, 0.158, 14.0], rotationY: 0.12, clip: 'Jog_Fwd_Loop', holdPhase: 0.22 },
-    { presetId: 'sim_executive', position: [12.15, 0.158, 12.6], rotationY: 0.85, clip: 'Idle_Talking_Loop', holdPhase: 0.4, unarmed: true },
-    { presetId: 'sim_shopkeeper', position: [13.9, 0.158, 12.4], rotationY: -0.95, clip: 'Idle_Loop', holdPhase: 0.5, unarmed: true },
+    { presetId: 'sim_gardener', position: [12.15, 0.158, 12.6], rotationY: 0.85, clip: 'Idle_Loop', holdPhase: 0.4 },
+    { presetId: 'sim_barista', position: [13.9, 0.158, 12.4], rotationY: -0.95, clip: 'Idle_Loop', holdPhase: 0.5 },
+    { presetId: 'sim_courier', position: [11.2, 0.158, 13.8], rotationY: 0.45, clip: 'Jog_Fwd_Loop', holdPhase: 0.35 },
   ],
   'sim/halden_viaduct': [
-    // Busy downtown sidewalk pedestrians & crossing worker.
-    { presetId: 'sim_executive', position: [-14.2, 0.158, 15.1], rotationY: -1.52, clip: 'Walk_Formal_Loop', holdPhase: 0.3, unarmed: true },
-    { presetId: 'sim_student', position: [-12.0, 0.158, 15.8], rotationY: -1.65, clip: 'Jog_Fwd_Loop', holdPhase: 0.55 },
-    { presetId: 'sim_shopkeeper', position: [-15.8, 0.158, 16.5], rotationY: 2.85, clip: 'Idle_Loop', holdPhase: 0.18, unarmed: true },
-    { presetId: 'sim_street_worker', position: [-10.4, 0.158, 13.0], rotationY: -0.25, clip: 'Walk_Loop', holdPhase: 0.42 },
+    // Busy downtown sidewalk: director, police officer, doctor, chef & site builder.
+    { presetId: 'sim_businesswoman', position: [-14.2, 0.158, 15.1], rotationY: -1.52, clip: 'Walk_Formal_Loop', holdPhase: 0.3 },
+    { presetId: 'sim_police', position: [-12.0, 0.158, 15.8], rotationY: -1.65, clip: 'Pistol_Idle_Loop', holdPhase: 0.55 },
+    { presetId: 'sim_chef', position: [-15.8, 0.158, 16.5], rotationY: 2.85, clip: 'Idle_Shield_Loop', holdPhase: 0.18 },
+    { presetId: 'sim_builder', position: [-10.4, 0.158, 13.0], rotationY: -0.25, clip: 'Idle_Loop', holdPhase: 0.42 },
   ],
   'sim/alder_exchange': [
-    // Commuters crossing the zebra crosswalk and standing clearly on the foreground sidewalk.
-    { presetId: 'sim_executive', position: [1.55, 0.158, 11.4], rotationY: 0.25, clip: 'Walk_Formal_Loop', holdPhase: 0.28, unarmed: true },
-    { presetId: 'sim_student', position: [3.2, 0.158, 13.2], rotationY: -0.85, clip: 'Jog_Fwd_Loop', holdPhase: 0.6 },
-    { presetId: 'sim_shopkeeper', position: [0.65, 0.158, 13.35], rotationY: 0.45, clip: 'Idle_Talking_Loop', holdPhase: 0.15, unarmed: true },
+    // Commuters & civic crew crossing the zebra crosswalk and foreground sidewalk.
+    { presetId: 'sim_doctor', position: [1.55, 0.158, 11.4], rotationY: 0.25, clip: 'Idle_Loop', holdPhase: 0.28 },
+    { presetId: 'sim_firefighter', position: [3.2, 0.158, 13.2], rotationY: -0.85, clip: 'Idle_Shield_Loop', holdPhase: 0.6 },
+    { presetId: 'sim_detective', position: [0.65, 0.158, 13.35], rotationY: 0.45, clip: 'Pistol_Idle_Loop', holdPhase: 0.15 },
+    { presetId: 'sim_paramedic', position: [2.4, 0.158, 12.1], rotationY: -0.4, clip: 'Idle_Loop', holdPhase: 0.35 },
   ],
   'cyberpunk/mercy_line': [
     // Night-market cyber citizens & patrol beneath the glowing neon archway.
