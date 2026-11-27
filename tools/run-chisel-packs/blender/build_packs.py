@@ -26,6 +26,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 import polykit as pk  # noqa: E402
 from build_core import HUMAN_HEIGHT_MULTIPLIER  # noqa: E402
+import medieval_characters as mc  # noqa: E402
 from polykit import X, Y, Z, V  # noqa: E402
 
 SOURCE_RIG = pk.TOOL_ROOT / 'assets/source/ual1-base.glb'
@@ -1631,9 +1632,10 @@ PACK_TABLE = {
             ('back', back_medieval_cloak, 'Travel Cloak', {}),
             ('torso', torso_medieval_inn_doublet, 'Inn Doublet', {}),
             ('torso', torso_medieval_smith_apron, 'Leather Smith Apron', {}),
+            *mc.MEDIEVAL_EXTRA_PARTS,
         ],
         'held': [(held_broadsword, 'Broadsword', 'hand_r'), (held_heater_shield, 'Heater Shield', 'hand_l'),
-                 (held_torch, 'Torch', 'hand_l')],
+                 (held_torch, 'Torch', 'hand_l'), *mc.MEDIEVAL_EXTRA_HELD],
         'props': [(prop_barrel, 'Oak Barrel'), (prop_crate, 'Supply Crate'), (prop_weapon_rack, 'Weapon Rack'),
                   (prop_war_banner, 'War Banner')],
         'presets': [
@@ -1662,11 +1664,13 @@ PACK_TABLE = {
                    body='body_athletic', head='head_cheerful', hair='hair_short_part',
                    torso='torso_medieval_inn_doublet', legs='legs_medieval_breeches', legRatio=0.92, shoulderWidth=1.08,
                    torsoBulk=1.06, limbThickness=1.06),
-            preset('medieval', 'medieval_village_smith', 'Village Smith', 'Idle_Loop',
+            preset('medieval', 'medieval_village_smith', 'Village Smith', 'Idle_Shield_Loop',
                    dict(pk.COLOR_DIRECTION['packs']['medieval']['avatar'], primary='#96542e', secondary='#665f57', accent='#3f2c1f'),
                    body='body_heavy', head='head_stern', hair='hair_swept',
                    torso='torso_medieval_smith_apron', legs='legs_medieval_breeches', headwear='headwear_smith_goggles',
-                   height=1.02, legRatio=0.92, shoulderWidth=1.18, torsoBulk=1.12, limbThickness=1.10),
+                   right='held_smith_hammer', height=1.02, legRatio=0.92, shoulderWidth=1.18, torsoBulk=1.12,
+                   limbThickness=1.10),
+            *mc.medieval_extra_presets(preset),
         ],
     },
     'ww2': {

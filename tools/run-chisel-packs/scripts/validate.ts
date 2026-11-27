@@ -1636,7 +1636,7 @@ async function assertHeldBodyCollisionFree(
 
     const clipsForHeld = (heldId: string): Set<string> => {
       const set = new Set<string>([preset.clip])
-      if (isArmShieldHeldItem(heldId) || /sword|katana|cleaver|club/.test(heldId)) {
+      if (isArmShieldHeldItem(heldId) || /sword|katana|cleaver|club|halberd|staff|hammer/.test(heldId)) {
         set.add('Sword_Idle')
         set.add('Sword_Attack')
       } else if (heldId === 'held_torch') {

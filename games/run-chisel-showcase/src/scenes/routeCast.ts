@@ -8,13 +8,15 @@ import type { AvatarPlacement } from './sceneLayouts'
  */
 const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonly AvatarPlacement[]>>> = {
   'medieval/harrowgate': [
-    // Gatehouse approach guards & torchbearer flanking the cobbled causeway naturally off-center.
+    // Gatehouse approach guards, halberdier, ranger & torchbearer flanking the cobbled causeway.
     { presetId: 'medieval_knight', position: [-2.15, 0.14, -21.4], rotationY: 2.65, clip: 'Sword_Idle', holdPhase: 0.25 },
+    { presetId: 'medieval_halberdier', position: [-2.85, 0.14, -23.4], rotationY: 2.35, clip: 'Sword_Idle', holdPhase: 0.45 },
     { presetId: 'medieval_squire', position: [2.25, 0.14, -20.8], rotationY: -2.45, clip: 'Idle_Torch_Loop', holdPhase: 0.4 },
-    { presetId: 'medieval_guard', position: [2.85, 0.14, -23.1], rotationY: -2.35, clip: 'Sword_Idle', holdPhase: 0.6 },
-    // Keep Solar banquet hall guests standing naturally beside the feast table & dais.
-    { presetId: 'medieval_innkeeper', position: [-0.35, 2.86, 8.9], rotationY: 0.45, clip: 'Idle_Talking_Loop', holdPhase: 0.3, unarmed: true },
-    { presetId: 'medieval_knight', position: [1.55, 2.86, 9.8], rotationY: -0.65, clip: 'Sword_Idle', holdPhase: 0.15 },
+    { presetId: 'medieval_ranger', position: [2.85, 0.14, -23.1], rotationY: -2.35, clip: 'Idle_Loop', holdPhase: 0.6 },
+    // Keep Solar royal court standing naturally beside the feast table & dais.
+    { presetId: 'medieval_king', position: [-0.35, 2.86, 8.9], rotationY: 0.35, clip: 'Idle_Loop', holdPhase: 0.3 },
+    { presetId: 'medieval_queen', position: [0.85, 2.86, 9.2], rotationY: -0.35, clip: 'Idle_Loop', holdPhase: 0.5 },
+    { presetId: 'medieval_wizard', position: [1.95, 2.86, 10.1], rotationY: -0.85, clip: 'Idle_Loop', holdPhase: 0.15 },
   ],
   'ww2/kestrel-head-front': [
     // Allied infantry advancing down the bombed French street.
