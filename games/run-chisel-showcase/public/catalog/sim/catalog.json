@@ -1239,7 +1239,7 @@
       "nodeName": "torso_sim_doctor_coat",
       "slot": "torso",
       "label": "Clinical Lab Coat",
-      "triangles": 356,
+      "triangles": 376,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -1249,16 +1249,16 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.0884,
-            0.1084,
-            0.0088
+            -0.0889,
+            0.1144,
+            0.014
           ],
           "b": [
-            0.0884,
-            0.1084,
-            0.0088
+            0.0889,
+            0.1144,
+            0.014
           ],
-          "radius": 0.1417
+          "radius": 0.1411
         },
         "spine_03": {
           "type": "capsule",
@@ -1277,12 +1277,12 @@
         "spine_01": {
           "type": "capsule",
           "a": [
-            0,
+            -0.0007,
             0.0724,
             0.027
           ],
           "b": [
-            0,
+            0.0007,
             0.0724,
             0.027
           ],
@@ -1497,7 +1497,7 @@
       "nodeName": "torso_sim_work_overalls",
       "slot": "torso",
       "label": "Work Bib Overalls",
-      "triangles": 350,
+      "triangles": 362,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -1521,44 +1521,44 @@
         "spine_03": {
           "type": "capsule",
           "a": [
-            -0.0364,
-            0.0248,
-            0.0259
+            -0.0388,
+            0.0097,
+            0.0278
           ],
           "b": [
-            0.0364,
-            0.0248,
-            0.0259
+            0.0388,
+            0.0097,
+            0.0278
           ],
-          "radius": 0.13
+          "radius": 0.1261
         },
         "spine_01": {
           "type": "capsule",
           "a": [
-            -0.0216,
+            0,
             0.1118,
             0.0278
           ],
           "b": [
-            0.0216,
+            0,
             0.1118,
             0.0278
           ],
-          "radius": 0.0797
+          "radius": 0.0799
         },
         "Head": {
           "type": "capsule",
           "a": [
             0,
-            -0.0807,
+            -0.0837,
             0.0042
           ],
           "b": [
             0,
-            -0.0807,
+            -0.0837,
             0.0042
           ],
-          "radius": 0.0632
+          "radius": 0.0633
         },
         "upperarm_l": {
           "type": "capsule",
@@ -1995,30 +1995,30 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.0331,
-            0.0118,
-            0.0016
+            -0.034,
+            0.0124,
+            0.0035
           ],
           "b": [
-            0.0331,
-            0.0118,
-            0.0016
+            0.034,
+            0.0124,
+            0.0035
           ],
-          "radius": 0.1659
+          "radius": 0.1645
         },
         "thigh_l": {
           "type": "capsule",
           "a": [
             0.0265,
-            0.161,
-            -0.025
+            0.1516,
+            -0.0249
           ],
           "b": [
             0.0265,
-            0.5812,
-            -0.0279
+            0.5206,
+            -0.0275
           ],
-          "radius": 0.1564
+          "radius": 0.1458
         },
         "calf_l": {
           "type": "capsule",
@@ -2052,15 +2052,15 @@
           "type": "capsule",
           "a": [
             -0.0265,
-            0.161,
-            -0.025
+            0.1516,
+            -0.0249
           ],
           "b": [
             -0.0265,
-            0.5812,
-            -0.0279
+            0.5206,
+            -0.0275
           ],
-          "radius": 0.1564
+          "radius": 0.1458
         },
         "calf_r": {
           "type": "capsule",
@@ -2173,15 +2173,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.1721,
-            0.0014
+            0.1744,
+            0.0001
           ],
           "b": [
             0,
-            0.2265,
-            -0.0004
+            0.2901,
+            -0.0037
           ],
-          "radius": 0.1319
+          "radius": 0.1356
         }
       }
     },
@@ -2193,7 +2193,7 @@
       "nodeName": "headwear_sim_hard_hat",
       "slot": "headwear",
       "label": "Safety Hard Hat",
-      "triangles": 120,
+      "triangles": 124,
       "rigId": "ual1",
       "rules": {
         "hidesHair": true,
@@ -2204,15 +2204,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.1812,
-            0.0328
+            0.1773,
+            0.0214
           ],
           "b": [
             0,
-            0.2385,
-            0.0309
+            0.2307,
+            0.0196
           ],
-          "radius": 0.1449
+          "radius": 0.1392
         }
       }
     },
@@ -2255,7 +2255,7 @@
       "nodeName": "headwear_sim_bike_helmet",
       "slot": "headwear",
       "label": "Urban Bike Helmet",
-      "triangles": 120,
+      "triangles": 124,
       "rigId": "ual1",
       "rules": {
         "hidesHair": true,
@@ -2266,15 +2266,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.1715,
-            0.0178
+            0.1692,
+            -0.0093
           ],
           "b": [
             0,
-            0.2312,
-            0.0159
+            0.2277,
+            -0.0112
           ],
-          "radius": 0.1414
+          "radius": 0.1391
         }
       }
     },
@@ -2286,7 +2286,7 @@
       "nodeName": "back_sim_scba_tank",
       "slot": "back",
       "label": "SCBA Air Tank",
-      "triangles": 104,
+      "triangles": 108,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -2297,43 +2297,43 @@
           "type": "capsule",
           "a": [
             0,
-            -0.0692,
-            -0.0519
+            -0.0679,
+            -0.0485
           ],
           "b": [
             0,
-            -0.0692,
-            -0.0519
+            -0.0679,
+            -0.0485
           ],
-          "radius": 0.198
+          "radius": 0.2033
         },
         "Head": {
           "type": "capsule",
           "a": [
             0,
-            -0.064,
-            0.0112
+            -0.0767,
+            -0.0257
           ],
           "b": [
             0,
-            -0.064,
-            0.0112
+            -0.0767,
+            -0.0257
           ],
-          "radius": 0.0714
+          "radius": 0.0847
         },
         "spine_01": {
           "type": "capsule",
           "a": [
-            -0.0259,
-            0.0552,
-            0.0917
+            -0.0251,
+            0.0561,
+            0.0991
           ],
           "b": [
-            0.0259,
-            0.0552,
-            0.0917
+            0.0251,
+            0.0561,
+            0.0991
           ],
-          "radius": 0.0569
+          "radius": 0.0567
         }
       }
     },
@@ -2345,7 +2345,7 @@
       "nodeName": "back_sim_delivery_bag",
       "slot": "back",
       "label": "Courier Delivery Pack",
-      "triangles": 58,
+      "triangles": 62,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -2355,44 +2355,44 @@
         "spine_03": {
           "type": "capsule",
           "a": [
-            -0.0642,
-            0.0298,
-            0.0251
+            -0.0312,
+            0.0109,
+            -0.0714
           ],
           "b": [
-            0.0642,
-            0.0298,
-            0.0251
+            0.0312,
+            0.0109,
+            -0.0714
           ],
-          "radius": 0.1293
+          "radius": 0.2012
         },
         "Head": {
           "type": "capsule",
           "a": [
             0,
-            -0.064,
-            0.0112
+            -0.0767,
+            -0.0257
           ],
           "b": [
             0,
-            -0.064,
-            0.0112
+            -0.0767,
+            -0.0257
           ],
-          "radius": 0.0714
+          "radius": 0.0847
         },
         "spine_01": {
           "type": "capsule",
           "a": [
-            -0.0259,
-            0.0552,
-            0.0917
+            -0.0251,
+            0.0561,
+            0.0991
           ],
           "b": [
-            0.0259,
-            0.0552,
-            0.0917
+            0.0251,
+            0.0561,
+            0.0991
           ],
-          "radius": 0.0569
+          "radius": 0.0567
         }
       }
     },
@@ -2404,7 +2404,7 @@
       "nodeName": "back_sim_hiking_pack",
       "slot": "back",
       "label": "Outdoor Rucksack",
-      "triangles": 66,
+      "triangles": 70,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -2414,44 +2414,44 @@
         "spine_03": {
           "type": "capsule",
           "a": [
-            -0.0493,
-            0.0191,
-            -0.0686
+            -0.0372,
+            0.019,
+            -0.0652
           ],
           "b": [
-            0.0493,
-            0.0191,
-            -0.0686
+            0.0372,
+            0.019,
+            -0.0652
           ],
-          "radius": 0.1704
+          "radius": 0.1899
         },
         "Head": {
           "type": "capsule",
           "a": [
             0,
-            -0.064,
-            0.0112
+            -0.0767,
+            -0.0257
           ],
           "b": [
             0,
-            -0.064,
-            0.0112
+            -0.0767,
+            -0.0257
           ],
-          "radius": 0.0714
+          "radius": 0.0847
         },
         "spine_01": {
           "type": "capsule",
           "a": [
-            -0.0259,
-            0.0552,
-            0.0917
+            -0.0251,
+            0.0561,
+            0.0991
           ],
           "b": [
-            0.0259,
-            0.0552,
-            0.0917
+            0.0251,
+            0.0561,
+            0.0991
           ],
-          "radius": 0.0569
+          "radius": 0.0567
         }
       }
     }
@@ -18842,7 +18842,7 @@
       "pack": "sim",
       "label": "City Officer",
       "rigId": "ual1",
-      "clip": "Pistol_Idle_Loop",
+      "clip": "Idle_Lantern_Loop",
       "body": "body_athletic",
       "head": "head_mustache",
       "hair": "hair_short_part",
@@ -19774,12 +19774,12 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0264,
+                -0.0256,
                 0.0926,
                 0.0191
               ],
               "b": [
-                0.0264,
+                0.0256,
                 0.0926,
                 0.0191
               ],
@@ -19831,7 +19831,7 @@
                 0.0099,
                 0.0313
               ],
-              "radius": 0.2131
+              "radius": 0.2188
             },
             "joint": {
               "type": "cone_twist",
@@ -19871,8 +19871,8 @@
               "type": "capsule",
               "a": [
                 0,
-                -0.061,
-                0.0034
+                -0.072,
+                0.0038
               ],
               "b": [
                 0,
@@ -20606,16 +20606,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0884,
+                -0.0889,
                 0.0876,
                 0.0199
               ],
               "b": [
-                0.0884,
+                0.0889,
                 0.0876,
                 0.0199
               ],
-              "radius": 0.1421
+              "radius": 0.1415
             },
             "joint": null,
             "collisionGroup": 1
@@ -21431,7 +21431,7 @@
         "secondary": "#243044",
         "accent": "#e65242",
         "metal": "#dce4ec",
-        "eye": "#2c221e"
+        "eye": "#3e78a8"
       },
       "proportions": {
         "height": 0.892224,
@@ -21489,12 +21489,12 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0245,
+                -0.0237,
                 0.069,
                 0.0153
               ],
               "b": [
-                0.0245,
+                0.0237,
                 0.069,
                 0.0153
               ],
@@ -21537,16 +21537,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0501,
+                -0.0428,
                 0.0095,
                 0.0226
               ],
               "b": [
-                0.0501,
+                0.0428,
                 0.0095,
                 0.0226
               ],
-              "radius": 0.1657
+              "radius": 0.1846
             },
             "joint": {
               "type": "cone_twist",
@@ -21586,8 +21586,8 @@
               "type": "capsule",
               "a": [
                 0,
-                -0.0662,
-                0.0034
+                -0.072,
+                0.0036
               ],
               "b": [
                 0,
@@ -22271,7 +22271,7 @@
       "pack": "sim",
       "label": "Head Chef",
       "rigId": "ual1",
-      "clip": "Idle_Shield_Loop",
+      "clip": "Idle_Lantern_Loop",
       "body": "body_heavy",
       "head": "head_mustache",
       "hair": "hair_short_part",
@@ -22449,10 +22449,10 @@
               ],
               "b": [
                 0,
-                0.215,
-                -0.0051
+                0.2755,
+                -0.007
               ],
-              "radius": 0.1253
+              "radius": 0.1288
             },
             "joint": {
               "type": "cone_twist",
@@ -23205,16 +23205,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0219,
+                -0.0026,
                 0.0906,
                 0.0192
               ],
               "b": [
-                0.0219,
+                0.0026,
                 0.0906,
                 0.0192
               ],
-              "radius": 0.0849
+              "radius": 0.0851
             },
             "joint": {
               "type": "cone_twist",
@@ -23253,16 +23253,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0401,
+                -0.0428,
                 0.0099,
                 0.0308
               ],
               "b": [
-                0.0401,
+                0.0428,
                 0.0099,
                 0.0308
               ],
-              "radius": 0.1382
+              "radius": 0.1341
             },
             "joint": {
               "type": "cone_twist",
@@ -23302,15 +23302,15 @@
               "type": "capsule",
               "a": [
                 0,
-                -0.0767,
-                0.004
+                -0.0795,
+                0.0041
               ],
               "b": [
                 0,
-                0.2255,
-                -0.0054
+                0.2184,
+                -0.0052
               ],
-              "radius": 0.1377
+              "radius": 0.1322
             },
             "joint": {
               "type": "cone_twist",
@@ -24062,12 +24062,12 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0258,
+                -0.025,
                 0.0711,
                 0.0163
               ],
               "b": [
-                0.0258,
+                0.025,
                 0.0711,
                 0.0163
               ],
@@ -24110,16 +24110,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0653,
+                -0.0407,
                 0.0096,
                 0.0226
               ],
               "b": [
-                0.0653,
+                0.0407,
                 0.0096,
                 0.0226
               ],
-              "radius": 0.1261
+              "radius": 0.1962
             },
             "joint": {
               "type": "cone_twist",
@@ -24159,15 +24159,15 @@
               "type": "capsule",
               "a": [
                 0,
-                -0.0662,
-                0.0034
+                -0.072,
+                0.0036
               ],
               "b": [
                 0,
-                0.2191,
-                -0.0051
+                0.2165,
+                -0.005
               ],
-              "radius": 0.1343
+              "radius": 0.1321
             },
             "joint": {
               "type": "cone_twist",
@@ -24844,7 +24844,7 @@
       "pack": "sim",
       "label": "City Detective",
       "rigId": "ual1",
-      "clip": "Pistol_Idle_Loop",
+      "clip": "Idle_Lantern_Loop",
       "body": "body_athletic",
       "head": "head_angular",
       "hair": "hair_short_part",
@@ -24861,7 +24861,7 @@
         "secondary": "#3b3228",
         "accent": "#a64234",
         "metal": "#dce2e8",
-        "eye": "#26384c"
+        "eye": "#385c7c"
       },
       "proportions": {
         "height": 0.9572820000000001,
@@ -25715,11 +25715,11 @@
       "palette": {
         "skin": "#f0ceb2",
         "hair": "#2a2224",
-        "primary": "#a83c54",
-        "secondary": "#eef0f4",
+        "primary": "#324a6e",
+        "secondary": "#283040",
         "accent": "#d9a441",
-        "metal": "#b8c4d0",
-        "eye": "#4c382c"
+        "metal": "#c8d2dc",
+        "eye": "#3a5a78"
       },
       "proportions": {
         "height": 0.892224,
@@ -25761,7 +25761,7 @@
                 0.0847,
                 0.0174
               ],
-              "radius": 0.1637
+              "radius": 0.1623
             },
             "joint": null,
             "collisionGroup": 1
@@ -26216,10 +26216,10 @@
               ],
               "b": [
                 -0.0114,
-                0.4733,
-                -0.0061
+                0.424,
+                -0.0058
               ],
-              "radius": 0.1564
+              "radius": 0.1458
             },
             "joint": {
               "type": "cone_twist",
@@ -26360,10 +26360,10 @@
               ],
               "b": [
                 0.0114,
-                0.4733,
-                -0.0061
+                0.424,
+                -0.0058
               ],
-              "radius": 0.1564
+              "radius": 0.1458
             },
             "joint": {
               "type": "cone_twist",
@@ -26636,16 +26636,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0261,
+                -0.0253,
                 0.0822,
                 0.0176
               ],
               "b": [
-                0.0261,
+                0.0253,
                 0.0822,
                 0.0176
               ],
-              "radius": 0.0805
+              "radius": 0.0807
             },
             "joint": {
               "type": "cone_twist",
@@ -26684,16 +26684,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0522,
+                -0.0411,
                 0.0098,
                 0.0269
               ],
               "b": [
-                0.0522,
+                0.0411,
                 0.0098,
                 0.0269
               ],
-              "radius": 0.1757
+              "radius": 0.1958
             },
             "joint": {
               "type": "cone_twist",
@@ -26733,13 +26733,13 @@
               "type": "capsule",
               "a": [
                 0,
-                -0.0767,
+                -0.0795,
                 0.004
               ],
               "b": [
                 0,
                 0.217,
-                -0.0056
+                -0.0055
               ],
               "radius": 0.1222
             },
@@ -27493,12 +27493,12 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0258,
+                -0.025,
                 0.0672,
                 0.0168
               ],
               "b": [
-                0.0258,
+                0.025,
                 0.0672,
                 0.0168
               ],
@@ -27541,16 +27541,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0501,
+                -0.045,
                 0.0095,
                 0.0226
               ],
               "b": [
-                0.0501,
+                0.045,
                 0.0095,
                 0.0226
               ],
-              "radius": 0.1652
+              "radius": 0.1841
             },
             "joint": {
               "type": "cone_twist",
@@ -27590,15 +27590,15 @@
               "type": "capsule",
               "a": [
                 0,
-                -0.061,
-                0.0032
+                -0.072,
+                0.0035
               ],
               "b": [
                 0,
-                0.2191,
-                -0.0051
+                0.2165,
+                -0.005
               ],
-              "radius": 0.1343
+              "radius": 0.1321
             },
             "joint": {
               "type": "cone_twist",

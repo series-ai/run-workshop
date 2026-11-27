@@ -128,16 +128,16 @@ def _torso_plate(part, body, height, facet_index, grow, width, tall, depth, regi
         part.plate(center, normal, Y, width, tall, depth, region, **options)
 
 
-def _shoulder_strap(part, body, region, *, x=0.062, half=0.014, grow=0.025, low_front=1.30, low_back=1.38):
-    """Left pack/overalls strap over the shoulder. Use inside `part.mirrored()`."""
+def _shoulder_strap(part, body, region, *, x=0.068, half=0.014, grow=0.032, low_front=1.30, low_back=1.36):
+    """Left pack strap clearing jacket shoulders smoothly with 3-segment normal alignment."""
     sh, nb = body.torso['shoulder'], body.torso['neck_base']
 
     def _top_y(px):
         t = max(0.0, min(1.0, (px - nb.w) / max(1e-4, sh.w - nb.w)))
-        return nb.y + t * (sh.y - nb.y) + grow
+        return nb.y + t * (sh.y - nb.y) + grow + 0.008
 
-    rows = [('back', low_back), ('back', 1.52), ('top', 0.0), ('front', 1.54), ('front', 1.465), ('front', 1.38),
-            ('front', low_front)]
+    rows = [('back', low_back), ('back', 1.49), ('back', sh.y), ('top', 0.0),
+            ('front', sh.y), ('front', 1.465), ('front', 1.38), ('front', low_front)]
     rings, refs = [], []
     for side, height in rows:
         if side == 'top':
@@ -146,14 +146,15 @@ def _shoulder_strap(part, body, region, *, x=0.062, half=0.014, grow=0.025, low_
             rings.append([V(x - half, y_in, center), V(x + half, y_out, center)])
             refs.append([V(x - half, y_in - grow, center), V(x + half, y_out - grow, center)])
         else:
-            limit = pk.station_at(body, height).w * 0.96
+            limit = pk.station_at(body, height).w * 0.94
             x_in = min(x - half, limit - half)
             x_out = min(x + half, limit)
             rings.append([pk.torso_point(body, height, x_in, grow, side), pk.torso_point(body, height, x_out, grow, side)])
             refs.append([pk.torso_point(body, height, x_in, 0.0, side), pk.torso_point(body, height, x_out, 0.0, side)])
     with part.skinned(pk.SKIN_TORSO):
         part.loft(rings[:3], region, refs=refs[:3], closed=False, toward=-Z, ao=-0.04)
-        part.loft(rings[2:], region, refs=refs[2:], closed=False, toward=Z, ao=0.02)
+        part.loft(rings[2:5], region, refs=refs[2:5], closed=False, toward=Y, ao=0.02)
+        part.loft(rings[4:], region, refs=refs[4:], closed=False, toward=Z, ao=0.02)
 
 
 def _hat_hair(part, shape, *, temple=-0.018, side=-0.026, back=-0.108, grow=0.013):
@@ -265,7 +266,7 @@ def torso_sim_doctor_coat(part, body):
     ], 'primary', sleeves=True,
         band_regions=['primary'] * 6 + ['secondary'],
         band_ao=[-0.06, -0.02, 0.0, 0.02, 0.04, 0.02, 0.06])
-    # Colored V-neck scrub shirt peeking cleanly through the open coat front.
+    # Colored V-neck scrub shirt peeking cleanly through the open coat front + sculpted coat lapels & pockets.
     _front_strip(part, body, [
         (1.050, 0.036, 0.027),
         (1.180, 0.038, 0.026),
@@ -274,22 +275,24 @@ def torso_sim_doctor_coat(part, body):
         (sh_y, 0.044, 0.026),
         (neck - 0.004, 0.028, 0.019),
     ], 'secondary', ao=0.04)
-    # Draped stethoscope tubing across collar & chest + metallic diaphragm chestpiece!
+    # 3D sculpted white lab-coat lapels + lower coat pockets + stethoscope chestpiece.
     _torso_plate(part, body, 1.445, 1, 0.030, 0.046, 0.052, 0.008, 'accent', shrink=0.84, ao=0.10)
-    with part.mirrored(), part.skinned(pk.SKIN_TORSO):
-        st_rows = [
-            (sh_y - 0.004, 0.048, 0.032),
-            (chest_y, 0.046, 0.033),
-            (1.380, 0.042, 0.032),
-            (1.310, 0.038, 0.030),
-        ]
-        s_rings, s_refs = [], []
-        for y, wx, g in st_rows:
-            lim = pk.station_at(body, y).w * 0.78
-            cx = min(wx, lim)
-            s_rings.append([pk.torso_point(body, y, cx - 0.007, g), pk.torso_point(body, y, cx + 0.007, g)])
-            s_refs.append([pk.torso_point(body, y, cx - 0.007), pk.torso_point(body, y, cx + 0.007)])
-        part.loft(s_rings, 'accent', refs=s_refs, closed=False, toward=Z, ao=-0.06)
+    with part.mirrored():
+        _torso_plate(part, body, 1.210, 1, 0.028, 0.064, 0.068, 0.009, 'primary', shrink=0.88, ao=0.06)
+        with part.skinned(pk.SKIN_TORSO):
+            st_rows = [
+                (sh_y - 0.004, 0.048, 0.032),
+                (chest_y, 0.046, 0.033),
+                (1.380, 0.042, 0.032),
+                (1.310, 0.038, 0.030),
+            ]
+            s_rings, s_refs = [], []
+            for y, wx, g in st_rows:
+                lim = pk.station_at(body, y).w * 0.78
+                cx = min(wx, lim)
+                s_rings.append([pk.torso_point(body, y, cx - 0.008, g), pk.torso_point(body, y, cx + 0.008, g)])
+                s_refs.append([pk.torso_point(body, y, cx - 0.008), pk.torso_point(body, y, cx + 0.008)])
+            part.loft(s_rings, 'accent', refs=s_refs, closed=False, toward=Z, ao=-0.06)
     with part.mirrored():
         _arm_stack(part, body, [
             (0, 0.011), (1, 0.013), (2, 0.012), (3, 0.011),
@@ -358,7 +361,7 @@ def torso_sim_work_overalls(part, body):
     ], 'secondary', sleeves=True,
         band_regions=['primary', 'primary', 'secondary', 'secondary', 'secondary', 'secondary'],
         band_ao=[-0.06, -0.02, 0.0, 0.02, 0.02, 0.0])
-    # Bold front overalls bib panel proud of the shirt + chest tool pocket.
+    # Bold front overalls bib panel proud of the shirt + chest tool pocket + clean brass clasp buttons (zero shoulder-crest pokes!).
     _front_strip(part, body, [
         (1.135, 0.044, 0.026),
         (1.245, 0.045, 0.025),
@@ -368,23 +371,26 @@ def torso_sim_work_overalls(part, body):
     ], 'primary', ao=0.04)
     _torso_plate(part, body, 1.385, 2, 0.032, 0.072, 0.056, 0.009, 'accent', shrink=0.88, ao=0.06)
     with part.mirrored():
-        # Overalls straps (exact 3-segment work_straps loft from build_packs.py: back -Z, top Y, front +Z).
-        s_heights = [1.220, 1.380, body.torso['chest'].y, body.torso['shoulder'].y]
-        s_rings, s_refs = [], []
-        for side_name, rows_y in [('back', s_heights), ('front', list(reversed(s_heights[1:])))]:
-            for y in rows_y:
-                outer = min(0.062 + 0.013, pk.station_at(body, y).w * 0.89)
-                xs = (outer - 0.026, outer)
-                s_rings.append([pk.torso_point(body, y, px, 0.029, side_name) for px in xs])
-                s_refs.append([pk.torso_point(body, y, px, 0.0, side_name) for px in xs])
-            if side_name == 'back':
-                mid = body.torso['shoulder']
-                s_rings.append([V(px, mid.y + 0.030, mid.zc) for px in xs])
-                s_refs.append([V(px, mid.y, mid.zc) for px in xs])
+        # Clean front suspender straps ending flush below the shoulder crest + brass bib buttons (zero shoulder-top clipping!).
         with part.skinned(pk.SKIN_TORSO):
-            sh_i = len(s_heights) - 1
-            for start, stop, direction in [(0, sh_i + 1, -Z), (sh_i, sh_i + 3, Y), (sh_i + 2, len(s_rings), Z)]:
-                part.loft(s_rings[start:stop], 'primary', refs=s_refs[start:stop], closed=False, toward=direction, ao=-0.04)
+            f_rows = [(sh_y - 0.008, 0.054, 0.027), (chest_y, 0.052, 0.029), (1.415, 0.048, 0.028)]
+            f_rings, f_refs = [], []
+            for y, wx, g in f_rows:
+                lim = pk.station_at(body, y).w * 0.84
+                ox = min(wx + 0.013, lim)
+                f_rings.append([pk.torso_point(body, y, ox - 0.024, g), pk.torso_point(body, y, ox, g)])
+                f_refs.append([pk.torso_point(body, y, ox - 0.024), pk.torso_point(body, y, ox)])
+            part.loft(f_rings, 'primary', refs=f_refs, closed=False, toward=Z, ao=0.02)
+            b_rows = [(1.210, 0.052, 0.026), (1.380, 0.054, 0.026), (chest_y, 0.054, 0.027), (sh_y - 0.008, 0.054, 0.026)]
+            b_rings, b_refs = [], []
+            for y, wx, g in b_rows:
+                lim = pk.station_at(body, y).w * 0.84
+                ox = min(wx + 0.013, lim)
+                b_rings.append([pk.torso_point(body, y, ox - 0.024, g, 'back'), pk.torso_point(body, y, ox, g, 'back')])
+                b_refs.append([pk.torso_point(body, y, ox - 0.024, 0.0, 'back'), pk.torso_point(body, y, ox, 0.0, 'back')])
+            part.loft(b_rings, 'primary', refs=b_refs, closed=False, toward=-Z, ao=-0.04)
+            with part.anchored(pk.torso_point(body, 1.430, 0.042)):
+                part.plate(pk.torso_point(body, 1.430, 0.042, 0.030), Z, Y, 0.016, 0.016, 0.007, 'metal', shrink=0.86, ao=0.14)
         _arm_stack(part, body, [
             (0, 0.010), (1, 0.012), (2, 0.011), (3, 0.010),
             (4, 0.010), (5.5, 0.011), (5.7, 0.009), (6.0, 0.009), (6.0, 0.000, 0.654),
@@ -466,20 +472,20 @@ def legs_sim_turnout_pants(part, body):
 
 
 def legs_sim_casual_skirt(part, body):
-    """Tailored knee-length A-line skirt (y >= 0.360) over clean legs and sleek shoes."""
+    """Sleek tailored knee-length pencil/A-line city skirt (y >= 0.430) over clean legs & heels."""
     part.covers = ['pelvis', 'thigh', 'shin', 'foot']
     _pelvis_shell(part, body, 'secondary', ao=-0.04)
-    # Hem at y=0.365 (above ankleHi [0.180..0.245] while covering [0.32..0.52] shin band!).
+    # Sleek knee-length hem at y=0.435 (covers [0.32..0.52] shin band cleanly without wide lampshade flare!).
     skirt_rings = pk.skirt_tail_rings(body, [
         {'y': 1.156, 'clearance': 0.004, 'back_x': 0.003, 'front_x': 0.003},
-        {'y': 0.920, 'clearance': 0.007, 'back_x': 0.004, 'front_x': 0.004, 'front_pad': 0.016, 'back_pad': 0.018},
-        {'y': 0.570, 'clearance': 0.016, 'back_x': 0.005, 'front_x': 0.005, 'front_pad': 0.022, 'back_pad': 0.024},
-        {'y': 0.365, 'clearance': 0.024, 'back_x': 0.006, 'front_x': 0.006, 'front_pad': 0.026, 'back_pad': 0.028},
+        {'y': 0.920, 'clearance': 0.007, 'back_x': 0.004, 'front_x': 0.004, 'front_pad': 0.012, 'back_pad': 0.014},
+        {'y': 0.640, 'clearance': 0.013, 'back_x': 0.005, 'front_x': 0.005, 'front_pad': 0.015, 'back_pad': 0.017},
+        {'y': 0.435, 'clearance': 0.017, 'back_x': 0.005, 'front_x': 0.005, 'front_pad': 0.017, 'back_pad': 0.019},
     ], two_sided_margin=0.005)
     skirt_cells = pk.skirt_cell_skins([1.0, 0.22, 0.04, 0.0], [1.0, 0.92, 0.96, 0.0], [1.0, 0.18, 0.04, 0.0])
     with part.mirrored():
         part.loft(skirt_rings, 'secondary', cell_skins=skirt_cells, closed=False,
-                  band_regions=['secondary', 'secondary', 'accent'], band_ao=[0.02, 0.04, 0.08],
+                  band_regions=['secondary', 'secondary', 'secondary'], band_ao=[0.02, 0.0, -0.04],
                   two_sided=True, thickness=0.004, inner_region='secondary', inner_ao=-0.20)
         _leg_stack(part, body, [(0, 0.003), (2, 0.004), (3, 0.004), (5, 0.005), (6, 0.006), (7, 0.006)],
                    'skin', band_ao=[-0.06, -0.04, -0.02, 0.0, -0.02])
@@ -537,35 +543,39 @@ def headwear_sim_fire_helmet(part, shape=ENVELOPE):
 
 
 def headwear_sim_chef_toque(part, shape=ENVELOPE):
-    """Tall iconic pleated white culinary chef toque hat."""
+    """Crisp white culinary chef toque hat with bright band & rounded pleated mushroom puff."""
     part.skin = pk.SKIN_HEAD
     low = BROW + 0.004
     base = pk.head_ring(shape, low, 0.018)
-    band = pk.head_ring(shape, low + 0.058, 0.020)
-    puff_lo = [V(p.x * 1.28, low + 0.106, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 1.24) for p in band]
-    puff_hi = [V(p.x * 1.20, low + 0.168, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 1.16) for p in band]
+    band = pk.head_ring(shape, low + 0.048, 0.020)
+    puff_lo = [V(p.x * 1.24, low + 0.092, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 1.20) for p in band]
+    puff_hi = [V(p.x * 1.06, low + 0.148, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 1.06) for p in band]
     part.loft([base, band, puff_lo, puff_hi], 'primary',
-              tip_end=V(0.0, low + 0.190, pk.HEAD_Z),
+              tip_end=V(0.0, low + 0.172, pk.HEAD_Z),
               band_regions=['primary', 'primary', 'primary', 'primary'],
-              band_ao=[-0.04, 0.06, 0.08, 0.10])
+              band_ao=[0.06, 0.08, 0.10, 0.12])
     _hat_hair(part, shape, grow=0.011)
 
 
 def headwear_sim_hard_hat(part, shape=ENVELOPE):
-    """Construction safety hard hat with central reinforcing crown rib and front peak."""
+    """Construction safety hard hat with low safety rib, wrap-around brim lip & front visor."""
     part.skin = pk.SKIN_HEAD
     low = BROW + 0.004
-    r0 = pk.head_ring(shape, low, 0.020)
-    r1 = pk.head_ring(shape, low + 0.048, 0.022)
-    r2 = pk.head_ring(shape, pk.HEAD_Y['crown'] + 0.012, 0.018)
-    part.loft([r0, r1, r2], 'accent', tip_end=V(0.0, pk.HEAD_Y['crown'] + 0.036, pk.HEAD_Z), ao=0.06)
-    # Compact central safety rib + short front visor peak.
-    part.box(V(0.0, pk.HEAD_Y['crown'] + 0.026, pk.HEAD_Z + 0.008), (0.042, 0.038, 0.132), 'accent', ao=0.10)
-    front = pk.head_front_z(shape, low, 0.020)
-    part.slab([V(0.078, low + 0.002, front - 0.022), V(0.062, low - 0.008, front + 0.054),
-               V(-0.062, low - 0.008, front + 0.054), V(-0.078, low + 0.002, front - 0.022)],
-              0.010, 'accent', normal=Y, back=True, ao=0.04)
-    _hat_hair(part, shape)
+    r0 = pk.head_ring(shape, low, 0.019)
+    r1 = pk.head_ring(shape, low + 0.046, 0.021)
+    r2 = pk.head_ring(shape, pk.HEAD_Y['crown'] + 0.012, 0.016)
+    part.loft([r0, r1, r2], 'accent', tip_end=V(0.0, pk.HEAD_Y['crown'] + 0.032, pk.HEAD_Z), ao=0.06)
+    # Continuous subtle safety brim lip around the shell + protruding front visor!
+    brim_in = pk.head_ring(shape, low + 0.002, 0.017)
+    brim_out = [
+        V(p.x * 1.12, low - (0.006 if i in (1, 2) else 0.002),
+          pk.HEAD_Z + (p.z - pk.HEAD_Z) * (1.36 if i in (1, 2) else 1.12))
+        for i, p in enumerate(brim_in)
+    ]
+    part.loft([brim_in, brim_out], 'accent', ao=0.04)
+    # Sleek low central reinforcing crown rib (reads like a real OSHA hard hat!).
+    part.box(V(0.0, pk.HEAD_Y['crown'] + 0.024, pk.HEAD_Z + 0.006), (0.044, 0.020, 0.126), 'accent', ao=0.10)
+    _hat_hair(part, shape, grow=0.011)
 
 
 def headwear_sim_fedora(part, shape=ENVELOPE):
@@ -586,25 +596,33 @@ def headwear_sim_fedora(part, shape=ENVELOPE):
         dy = -0.012 if i in (1, 2) else (0.004 if i in (5, 6) else -0.004)
         brim_out.append(V(p.x * 1.44, low + dy, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 1.44))
     part.loft([brim_in, brim_out], 'primary', ao=-0.04)
-    _hat_hair(part, shape)
+    _hat_hair(part, shape, grow=0.011)
 
 
 def headwear_sim_bike_helmet(part, shape=ENVELOPE):
-    """Aerodynamic rounded urban commuter / skater helmet with racing stripe & short visor."""
+    """True aerodynamic sloped urban bicycle helmet with swept rear tail & dark EPS liner."""
     part.skin = pk.SKIN_HEAD
     low = BROW + 0.002
-    r0 = pk.head_ring(shape, low, 0.022)
-    r1 = [V(p.x * 1.02, low + 0.044, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 1.08 - 0.008) for p in r0]
-    r2 = [V(p.x * 0.72, pk.HEAD_Y['crown'] + 0.016, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 0.90 - 0.016) for p in r0]
-    part.loft([r0, r1, r2], 'primary',
-              band_regions=['secondary', 'primary', 'primary'],
-              tip_end=V(0.0, pk.HEAD_Y['crown'] + 0.036, pk.HEAD_Z - 0.012), ao=0.05)
-    # Sleek dorsal stripe + short front aero visor.
-    part.box(V(0.0, pk.HEAD_Y['crown'] + 0.024, pk.HEAD_Z - 0.006), (0.032, 0.022, 0.132), 'accent', ao=0.10)
-    front = pk.head_front_z(shape, low + 0.004, 0.022)
-    part.slab([V(0.068, low + 0.004, front - 0.016), V(0.048, low - 0.006, front + 0.042),
-               V(-0.048, low - 0.006, front + 0.042), V(-0.068, low + 0.004, front - 0.016)],
-              0.008, 'secondary', normal=Y, back=True, ao=-0.06)
+    base_in = pk.head_ring(shape, low - 0.002, 0.018)
+    # Sweep rear columns (4,5,6,7) cleanly back into a tapered aero tail!
+    r0 = []
+    for i, p in enumerate(base_in):
+        is_back = i in (5, 6)
+        is_side_b = i in (4, 7)
+        dz_tail = -0.048 if is_back else (-0.022 if is_side_b else 0.016)
+        r0.append(V(p.x * (0.92 if is_back else 1.04), low + (0.012 if is_back else 0.0), p.z + dz_tail))
+    r1 = []
+    for i, p in enumerate(pk.head_ring(shape, low + 0.044, 0.022)):
+        is_back = i in (5, 6)
+        dz_tail = -0.042 if is_back else (-0.016 if i in (4, 7) else 0.004)
+        r1.append(V(p.x * (0.86 if is_back else 1.00), low + 0.046, p.z + dz_tail))
+    r2 = [V(p.x * 0.62, pk.HEAD_Y['crown'] + 0.018, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 0.80 - 0.016) for p in base_in]
+    part.loft([base_in, r0, r1, r2], 'primary',
+              band_regions=['secondary', 'primary', 'primary', 'primary'],
+              tip_end=V(0.0, pk.HEAD_Y['crown'] + 0.032, pk.HEAD_Z - 0.014),
+              band_ao=[-0.08, 0.04, 0.08, 0.10])
+    # Flush racing center vent stripe (sits cleanly on crown, no tall floating brick!).
+    part.box(V(0.0, pk.HEAD_Y['crown'] + 0.024, pk.HEAD_Z - 0.014), (0.026, 0.012, 0.120), 'accent', ao=0.12)
     _hat_hair(part, shape, back=-0.115, grow=0.011)
 
 
@@ -627,12 +645,12 @@ def back_sim_scba_tank(part, body):
 
 
 def back_sim_delivery_bag(part, body):
-    """Cube insulated food/parcel bike courier delivery backpack with reflective trim."""
+    """Sleek athletic insulated bike courier delivery backpack with lid & reflective stripe."""
     back = pk.torso_surface_z(body, 1.40, 0.0, 0.015, 'back')
     with part.skinned(SKIN_BACK), part.anchored(pk.torso_point(body, 1.40, 0.0, 0.0, 'back')):
-        part.box(V(0, 1.390, back - 0.145), (0.340, 0.380, 0.270), 'primary', ao=0.04)
-        part.box(V(0, 1.592, back - 0.145), (0.356, 0.042, 0.286), 'secondary', ao=0.02)
-        part.plate(V(0, 1.380, back - 0.280), -Z, Y, 0.260, 0.056, 0.008, 'accent', shrink=0.92, ao=0.16)
+        part.box(V(0, 1.385, back - 0.105), (0.300, 0.355, 0.195), 'primary', taper=(0.90, 0.96), ao=0.04)
+        part.box(V(0, 1.568, back - 0.102), (0.312, 0.036, 0.205), 'secondary', ao=0.02)
+        part.plate(V(0, 1.375, back - 0.202), -Z, Y, 0.220, 0.048, 0.008, 'accent', shrink=0.92, ao=0.16)
     with part.mirrored():
         _shoulder_strap(part, body, 'secondary', low_front=1.26)
 
@@ -760,7 +778,7 @@ def sim_extra_presets(preset_fn):
     """Build 12 named Synty POLYGON Town/City-benchmarked Sim citizen presets."""
     return [
         # ---- Civic & Emergency Services ----
-        preset_fn('sim', 'sim_police', 'City Officer', 'Pistol_Idle_Loop',
+        preset_fn('sim', 'sim_police', 'City Officer', 'Idle_Lantern_Loop',
                   {'skin': '#d8a67e', 'hair': '#3a281d', 'primary': '#2d4b7a', 'secondary': '#232b3a',
                    'accent': '#e5b842', 'metal': '#b8c4d0', 'eye': '#2a4d78'},
                   body='body_athletic', head='head_mustache', hair='hair_short_part',
@@ -787,14 +805,14 @@ def sim_extra_presets(preset_fn):
                   faceJaw=-0.15, faceNose=0.15, faceBrow=0.15, faceSmile=0.45),
         preset_fn('sim', 'sim_paramedic', 'EMS Paramedic', 'Idle_Loop',
                   {'skin': '#945d3b', 'hair': '#222026', 'primary': '#287a8c', 'secondary': '#243044',
-                   'accent': '#e65242', 'metal': '#dce4ec', 'eye': '#2c221e'},
+                   'accent': '#e65242', 'metal': '#dce4ec', 'eye': '#3e78a8'},
                   body='body_slim', head='head_cheerful', hair='hair_ponytail',
                   torso='torso_sim_police_uniform', legs='legs_sim_cargo_pants',
                   back='back_sim_hiking_pack', left='held_sim_clipboard',
                   height=0.96, legRatio=0.96, shoulderWidth=1.04, torsoBulk=0.98, waistScale=0.94, limbThickness=1.00,
                   faceJaw=-0.25, faceBrow=0.20, faceSmile=0.55),
         # ---- Culinary, Trades & Urban Commuters ----
-        preset_fn('sim', 'sim_chef', 'Head Chef', 'Idle_Shield_Loop',
+        preset_fn('sim', 'sim_chef', 'Head Chef', 'Idle_Lantern_Loop',
                   {'skin': '#e4b894', 'hair': '#442c20', 'primary': '#f0efe9', 'secondary': '#2f343e',
                    'accent': '#d9483b', 'metal': '#48505a', 'eye': '#5a3c28'},
                   body='body_heavy', head='head_mustache', hair='hair_short_part',
@@ -819,9 +837,9 @@ def sim_extra_presets(preset_fn):
                   left='held_phone',
                   height=0.97, legRatio=0.96, shoulderWidth=1.04, torsoBulk=0.98, limbThickness=1.00,
                   faceJaw=-0.15, faceBrow=0.25, faceSmile=0.60),
-        preset_fn('sim', 'sim_detective', 'City Detective', 'Pistol_Idle_Loop',
+        preset_fn('sim', 'sim_detective', 'City Detective', 'Idle_Lantern_Loop',
                   {'skin': '#d8a67e', 'hair': '#3c342e', 'primary': '#7c6b54', 'secondary': '#3b3228',
-                   'accent': '#a64234', 'metal': '#dce2e8', 'eye': '#26384c'},
+                   'accent': '#a64234', 'metal': '#dce2e8', 'eye': '#385c7c'},
                   body='body_athletic', head='head_angular', hair='hair_short_part',
                   torso='torso_sim_blazer', legs='legs_sim_jeans',
                   headwear='headwear_sim_fedora', right='held_sim_flashlight',
@@ -829,8 +847,8 @@ def sim_extra_presets(preset_fn):
                   faceJaw=0.25, faceNose=0.25, faceBrow=-0.45, faceSmile=-0.25),
         # ---- Neighborhood & Lifestyle ----
         preset_fn('sim', 'sim_businesswoman', 'City Director', 'Walk_Formal_Loop',
-                  {'skin': '#f0ceb2', 'hair': '#2a2224', 'primary': '#a83c54', 'secondary': '#eef0f4',
-                   'accent': '#d9a441', 'metal': '#b8c4d0', 'eye': '#4c382c'},
+                  {'skin': '#f0ceb2', 'hair': '#2a2224', 'primary': '#324a6e', 'secondary': '#283040',
+                   'accent': '#d9a441', 'metal': '#c8d2dc', 'eye': '#3a5a78'},
                   body='body_slim', head='head_angular', hair='hair_bob',
                   torso='torso_sim_cardigan_top', legs='legs_sim_casual_skirt',
                   height=0.96, legRatio=0.96, shoulderWidth=1.03, torsoBulk=0.96, waistScale=0.92, limbThickness=1.00,

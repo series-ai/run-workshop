@@ -293,7 +293,7 @@ def build_head(part, spec, *, jaw=0.0, nose=0.0, brow=0.0, smile=0.0, blink=0.0)
     eye_tilt = 0.05 if is_soft else (0.03 if is_angular else (-0.04 if is_stern else 0.0))
     with part.mirrored():
         eye_up = V(-math.sin(eye_tilt), math.cos(eye_tilt), 0)
-        _flush_quad(part, V(spacing, eye_y_eff, eye_z), Z, eye_up, eye_w, eye_h_eff, 0.0, 'eye', ao=-0.62)
+        _flush_quad(part, V(spacing, eye_y_eff, eye_z), Z, eye_up, eye_w, eye_h_eff, 0.0, 'eye', ao=-0.24)
         brow_up = V(-math.sin(tilt_eff), math.cos(tilt_eff), 0)
         _front_bar(part, V(spacing + 0.001, brow_y, brow_z), Z, brow_up, brow_w, brow_h, brow_d, 'hair',
                    shrink=0.82, ao=-0.16)
@@ -307,18 +307,18 @@ def build_head(part, spec, *, jaw=0.0, nose=0.0, brow=0.0, smile=0.0, blink=0.0)
         mouth_z = face_front_z(mouth_y) - 0.001
         half = (mouth_w + 0.012 * smile) * 0.5
         smile_eff = smile_base + 0.007 * smile
-        mz_flush = mouth_z + 0.0018
+        mz_flush = mouth_z + 0.0020
         pts_m = [
             V(-half, mouth_y + smile_eff, mz_flush),
-            V(-half * 0.45, mouth_y - mouth_h * 0.55, mz_flush),
-            V(half * 0.45, mouth_y - mouth_h * 0.55, mz_flush),
+            V(-half * 0.45, mouth_y - mouth_h * 0.65, mz_flush),
+            V(half * 0.45, mouth_y - mouth_h * 0.65, mz_flush),
             V(half, mouth_y + smile_eff, mz_flush),
-            V(half * 0.45, mouth_y + mouth_h * 0.45, mz_flush),
-            V(-half * 0.45, mouth_y + mouth_h * 0.45, mz_flush),
+            V(half * 0.45, mouth_y + mouth_h * 0.55, mz_flush),
+            V(-half * 0.45, mouth_y + mouth_h * 0.55, mz_flush),
         ]
         vm = [part.vert(p) for p in pts_m]
         inside_m = V(0.0, mouth_y, mouth_z - 0.03)
-        lip_ao = -0.10 if (is_soft or is_angular) else -0.05
+        lip_ao = -0.36 if (is_soft or is_angular) else -0.30
         part.face((vm[0], vm[1], vm[5]), 'skin', away_from=inside_m, ao=lip_ao)
         part.face((vm[1], vm[2], vm[4]), 'skin', away_from=inside_m, ao=lip_ao)
         part.face((vm[1], vm[4], vm[5]), 'skin', away_from=inside_m, ao=lip_ao)

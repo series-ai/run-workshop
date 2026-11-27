@@ -44,15 +44,15 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
   'sim/halden_viaduct': [
     // Busy downtown sidewalk: director, police officer, doctor, chef & site builder.
     { presetId: 'sim_businesswoman', position: [-14.2, 0.158, 15.1], rotationY: -1.52, clip: 'Walk_Formal_Loop', holdPhase: 0.3 },
-    { presetId: 'sim_police', position: [-12.0, 0.158, 15.8], rotationY: -1.65, clip: 'Pistol_Idle_Loop', holdPhase: 0.55 },
-    { presetId: 'sim_chef', position: [-15.8, 0.158, 16.5], rotationY: 2.85, clip: 'Idle_Shield_Loop', holdPhase: 0.18 },
+    { presetId: 'sim_police', position: [-12.0, 0.158, 15.8], rotationY: -1.65, clip: 'Idle_Lantern_Loop', holdPhase: 0.55 },
+    { presetId: 'sim_chef', position: [-15.8, 0.158, 16.5], rotationY: 2.85, clip: 'Idle_Lantern_Loop', holdPhase: 0.18 },
     { presetId: 'sim_builder', position: [-10.4, 0.158, 13.0], rotationY: -0.25, clip: 'Idle_Loop', holdPhase: 0.42 },
   ],
   'sim/alder_exchange': [
     // Commuters & civic crew crossing the zebra crosswalk and foreground sidewalk.
     { presetId: 'sim_doctor', position: [1.55, 0.158, 11.4], rotationY: 0.25, clip: 'Idle_Loop', holdPhase: 0.28 },
     { presetId: 'sim_firefighter', position: [3.2, 0.158, 13.2], rotationY: -0.85, clip: 'Idle_Shield_Loop', holdPhase: 0.6 },
-    { presetId: 'sim_detective', position: [0.65, 0.158, 13.35], rotationY: 0.45, clip: 'Pistol_Idle_Loop', holdPhase: 0.15 },
+    { presetId: 'sim_detective', position: [0.65, 0.158, 13.35], rotationY: 0.45, clip: 'Idle_Lantern_Loop', holdPhase: 0.15 },
     { presetId: 'sim_paramedic', position: [2.4, 0.158, 12.1], rotationY: -0.4, clip: 'Idle_Loop', holdPhase: 0.35 },
   ],
   'cyberpunk/mercy_line': [
@@ -61,7 +61,7 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'cyber_synth_idol', position: [-5.2, 0, 7.35], rotationY: -1.8, clip: 'Dance_Loop', holdPhase: 0.48 },
     { presetId: 'cyber_drone_rigger', position: [-8.6, 0, 6.2], rotationY: 0.35, clip: 'Idle_Loop', holdPhase: 0.2 },
     { presetId: 'cyber_heavy_trooper', position: [-6.1, 0, 9.75], rotationY: -2.15, clip: 'Ranged_2H_Aiming', holdPhase: 0.55 },
-    { presetId: 'cyber_ripperdoc', position: [-7.9, 0, 9.2], rotationY: -0.95, clip: 'Pistol_Idle_Loop', holdPhase: 0.4 },
+    { presetId: 'cyber_ripperdoc', position: [-7.9, 0, 9.2], rotationY: -0.95, clip: 'Idle_Lantern_Loop', holdPhase: 0.4 },
   ],
   'cyberpunk/floodline_interchange': [
     // Street samurai, chrome punk, corp exec & bounty hunter flanking the left neon noodle promenade.

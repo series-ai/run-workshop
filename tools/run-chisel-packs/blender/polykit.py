@@ -2077,7 +2077,7 @@ HEADS = {
                            brow=(0.050, 0.014, 0.008, -0.09), mouth=(0.030, 0.005, 0.0),
                            facial_hair='full_beard', style='stern'),
     'head_cheerful': HeadSpec('head_cheerful', 'Soft',
-                              _head_shape(chin=(0.056, 0.091, 0.056), jaw=(0.088, 0.099, 0.086), cheek=(0.100, 0.105, 0.096),
+                              _head_shape(chin=(0.059, 0.092, 0.056), jaw=(0.090, 0.100, 0.086), cheek=(0.101, 0.105, 0.096),
                                           brow=(0.102, 0.109, 0.100)),
                               nose=(0.009, 0.011, 0.038), eye=(0.034, 0.016, 0.035, 1.848),
                               brow=(0.041, 0.008, 0.005, 0.09), mouth=(0.032, 0.008, 0.002),
@@ -2095,10 +2095,10 @@ HEADS = {
                                    brow=(0.049, 0.013, 0.008, -0.06), mouth=(0.030, 0.005, 0.0),
                                    facial_hair='trimmed_beard', style='stern'),
     'head_angular': HeadSpec('head_angular', 'Angular',
-                             _head_shape(chin=(0.053, 0.096, 0.057), jaw=(0.085, 0.102, 0.086), cheek=(0.104, 0.109, 0.098),
+                             _head_shape(chin=(0.056, 0.096, 0.057), jaw=(0.088, 0.102, 0.086), cheek=(0.104, 0.109, 0.098),
                                          brow=(0.104, 0.114, 0.101)),
                              nose=(0.012, 0.010, 0.043), eye=(0.034, 0.013, 0.036, 1.849),
-                             brow=(0.046, 0.010, 0.006, 0.04), mouth=(0.029, 0.006, 0.001),
+                             brow=(0.046, 0.010, 0.006, 0.04), mouth=(0.030, 0.007, 0.001),
                              facial_hair='none', style='angular'),
 }
 HEAD_ENVELOPE = {key: tuple(max(spec.shape[key][axis] for spec in HEADS.values()) for axis in range(3))
