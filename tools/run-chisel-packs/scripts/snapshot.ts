@@ -57,6 +57,7 @@ async function main(): Promise<void> {
   let phases: number[] = [0.18]
   let views = false
   let size = 512
+  let focus: 'full' | 'head' | 'upper' | 'lower' = 'full'
   const tokens: string[] = []
 
   for (let i = 0; i < argv.length; i++) {
@@ -66,11 +67,19 @@ async function main(): Promise<void> {
     else if (a === '--phases') phases = (argv[++i] ?? '0.18').split(',').map((s) => Number(s.trim()))
     else if (a === '--views') views = true
     else if (a === '--size') size = Number(argv[++i] ?? 512)
-    else tokens.push(a)
+    else if (a === '--focus') {
+      const f = argv[++i] ?? 'full'
+      if (f !== 'full' && f !== 'head' && f !== 'upper' && f !== 'lower') {
+        throw new Error(`--focus must be one of full|head|upper|lower (got "${f}")`)
+      }
+      focus = f
+    } else tokens.push(a)
   }
 
   if (!out || tokens.length === 0) {
-    throw new Error('Usage: npm run snapshot -- --out <sheet.png> [--clip ClipName] [--phases 0,0.25,0.5,0.75] [--views] <id> [...]')
+    throw new Error(
+      'Usage: npm run snapshot -- --out <sheet.png> [--clip ClipName] [--phases 0,0.25,0.5,0.75] [--views] [--focus full|head|upper|lower] [--size 512] <id> [...]',
+    )
   }
 
   const magickBin = checkMagick()
@@ -119,6 +128,7 @@ async function main(): Promise<void> {
             phase: String(phase),
             yaw: String(ang.yaw),
             pitch: String(ang.pitch),
+            focus,
           })
           if (clip) qs.set('clip', clip)
           await page.goto(`http://localhost:${port}/thumb.html?${qs.toString()}`)

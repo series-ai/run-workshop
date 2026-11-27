@@ -10,7 +10,8 @@ npm run scaffold -- --list                                     # Print pack/budg
 npm run build                                                  # Headless Blender 5.1 -> out/jam-stage/ + out/meta/manifest.json
 npm run validate                                               # Verifies rig parity, 89+ creature clips, S23 Ultra budgets, weights, UVs, bounds
 npm run catalog                                                # Exports catalog JSONs to ../../games/run-chisel-showcase/public/catalog/
-npm run snapshot -- --out out/review/knight.png --views medieval_knight # Multi-angle Three.js contact sheet
+npm run snapshot -- --out out/review/knight.png --views medieval_knight             # Multi-angle Three.js contact sheet
+npm run snapshot -- --out out/review/faces.png --views --focus head --size 768 core_athletic medieval_village_smith # Close-up face/joint review (--focus full|head|upper|lower)
 npm run lineup -- --out out/review/scale.png monster_warhorse  # Side-by-side scale check next to 1.80m human gauge
 npm run verify:visual -- --only '^(09|10)'                     # Capture the scenes and crowd bench after build:local
 npm run meter:layouts                                          # Draw calls and triangles of each kit layout; fails over 60 calls or 450,000 tris

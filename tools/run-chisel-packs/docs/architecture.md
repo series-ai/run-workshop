@@ -16,7 +16,7 @@
 4. **Parametric at Build Time AND Runtime**:
    - **Build-time parametricity**: Blender Python generators accept silhouette parameters and transfer normalized 4-bone skin weights via `KDTree` from `tools/run-chisel-packs/assets/source/ual1-base.glb`, or bind directly via `SegmentWeightSolver` for creatures.
    - **Runtime parametricity**:
-     - **7-Region UV Palette Shader (`polyMaterial.ts`)**: `u` encodes material region (`skin`, `hair`, `primary`, `secondary`, `accent`, `metal`, `eye`), `v` encodes vertical AO/shading ramp (`0.15..0.85`).
+     - **7-Region UV Palette PBR Shader (`polyMaterial.ts`, `run-chisel-atlas-v10`)**: `u` encodes material region (`skin`, `hair`, `primary`, `secondary`, `accent`, `metal`, `eye`), `v` encodes vertical AO/shading ramp (`0.15..0.85`). At zero extra draw calls, the shader separates forged `metal` (`roughness=0.32`, `metalness=0.42`, directional glint + sky reflection), semi-gloss `accent` brass/gold on avatars (`roughness=0.48`, `metalness=0.16`), satin `secondary` leather (`0.68`), sculpted `hair` (`0.78`), warm-wrapped `skin` (`0.84`), matte woven `primary` cloth (`0.88`), and glossy `eye`/glass (`0.22`/`0.12`).
      - **Skeletal Proportion Rig (`proportionRig.ts`)**: Non-destructive local bone scaling with automatic root Y grounding compensation applied cleanly over clip playback.
 
 ---
@@ -123,8 +123,8 @@ These conventions connect `blender/*.py` to `games/run-chisel-showcase/src/avata
   The runtime leaves out the covered ranges, so the body cannot show through an outfit.
 - **One skinned draw for each avatar.** `polyRig.mergeParts` puts all visible parts into one geometry. This is
   possible because every part uses the UAL1 joint order. Held items add one draw each.
-- **Skin weights.** `polykit.WeightSolver` does a KDTree transfer from the UAL1 bind body. A `Skin` limits the
-  result to the bones of a chunk (for example one arm), or sets fixed weights (head parts are rigid on `Head`).
+- **Skin weights & joint seam invariants.** `polykit.WeightSolver` does a KDTree transfer from the UAL1 bind body. A `Skin` limits the
+  result to the bones of a chunk (for example one arm), or sets fixed weights (head parts are rigid on `Head`). Hinge joints use deterministic ring skins (`SKIN_ELBOW_HI_L`/`LO_L` 89/11, `SKIN_KNEE_HI_L`/`LO_L` 84/16, `SKIN_WRIST_HAND_L` 42/58, `SKIN_FOOT_BALL_L` 45/55) and concentric wrist/ankle collars so animated poses never crack or collapse (`minorRatio >= 0.75`). Close-up face and joint checks use `npm run snapshot -- --focus head|upper|lower --views`.
 - **Held items.** Author them in the canonical grip frame: origin at the palm centre, handle along `+Y`, aim or
   blade edge along `+Z`. For `hand_l`, `+X` is the back of the hand. For `hand_r`, `+X` is the palm side.
   `heldSockets` in `contracts/data/ual1-rig.json` puts this frame on the hand bones. `build_core.py` stops if the

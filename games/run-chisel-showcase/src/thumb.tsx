@@ -2,7 +2,7 @@ import { Canvas } from '@react-three/fiber'
 import { Component, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { PolyPartIndex } from './avatar/composePolyAvatar'
-import { GalleryStageContent, LineupStageContent, type GalleryItem } from './avatar/SinglePartPreview'
+import { GalleryStageContent, LineupStageContent, type CameraFocus, type GalleryItem } from './avatar/SinglePartPreview'
 import { loadAllCatalogs, type PolyCatalogBundle } from './catalog'
 import { STUDIO_GL, StudioLights } from './scenes/studio'
 
@@ -100,6 +100,9 @@ function ThumbApp() {
   const yawDeg = yawRaw !== null && Number.isFinite(Number(yawRaw)) ? Number(yawRaw) : 36
   const pitchRaw = params.get('pitch')
   const pitchDeg = pitchRaw !== null && Number.isFinite(Number(pitchRaw)) ? Number(pitchRaw) : 18
+  const focusRaw = params.get('focus')
+  const focus: CameraFocus =
+    focusRaw === 'head' || focusRaw === 'upper' || focusRaw === 'lower' ? focusRaw : 'full'
 
   useEffect(() => {
     window.__thumbReady = false
@@ -175,6 +178,7 @@ function ThumbApp() {
               holdPhase={effectivePhase}
               yawDeg={yawDeg}
               pitchDeg={pitchDeg}
+              focus={focus}
               onReady={markReady}
             />
           )}

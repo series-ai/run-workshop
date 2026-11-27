@@ -50,7 +50,7 @@ are `- [x]`. So:
 - Start with the [Chisel authoring skill](.agents/skills/run-chisel-assets/SKILL.md)
   and the [pack color briefs](tools/run-chisel-packs/contracts/data/color-direction.json).
   Start new assets with `npm run scaffold` in `tools/run-chisel-packs`.
-- Build, validate, and export the catalogs. Use `snapshot` to check the mesh
+- Build, validate, and export the catalogs. Use `snapshot` (including `--focus head|upper|lower` for close-up face and joint checks) to inspect the mesh
   and `lineup` to check its scale against the 1.80 m adult. For assets that
   interact, check the actual fit at the pose used in the scene.
 - Run `npm run verify:visual -- --only '^(09|10)'` from `tools/run-chisel-packs`

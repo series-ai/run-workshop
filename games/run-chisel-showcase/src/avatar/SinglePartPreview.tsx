@@ -80,6 +80,39 @@ function computeAccurateBounds(root: Group): Box3 {
   return box
 }
 
+export type CameraFocus = 'full' | 'head' | 'upper' | 'lower'
+
+function applyCameraFocus(root: Group, box: Box3, focus: CameraFocus): { center: Vector3; radius: number; marginScale: number } {
+  const center = box.getCenter(new Vector3())
+  const size = box.getSize(new Vector3())
+  if (focus === 'head') {
+    const headBone = root.getObjectByName('Head')
+    if (headBone) {
+      headBone.getWorldPosition(center)
+      center.y += 0.09
+      return { center, radius: 0.22, marginScale: 1.0 }
+    }
+    const headHeight = Math.max(0.28, size.y * 0.24)
+    center.y = box.max.y - headHeight * 0.48
+    return { center, radius: Math.max(0.18, headHeight * 0.68), marginScale: 1.0 }
+  }
+  if (focus === 'upper') {
+    const lowY = box.min.y + size.y * 0.46
+    const h = Math.max(0.4, box.max.y - lowY)
+    center.y = lowY + h * 0.5
+    const r = Math.max(0.18, Math.hypot(size.x * 0.5, h * 0.5, size.z * 0.5))
+    return { center, radius: r, marginScale: 0.95 }
+  }
+  if (focus === 'lower') {
+    const hiY = box.min.y + size.y * 0.54
+    const h = Math.max(0.4, hiY - box.min.y)
+    center.y = box.min.y + h * 0.5
+    const r = Math.max(0.18, Math.hypot(size.x * 0.5, h * 0.5, size.z * 0.5))
+    return { center, radius: r, marginScale: 0.95 }
+  }
+  return { center, radius: Math.max(0.16, size.length() * 0.5), marginScale: 1.0 }
+}
+
 /** Auto-frames any gallery item or thumbnail target once its geometry finishes loading and posing. */
 export function FitItemCamera({
   targetRef,
@@ -90,6 +123,7 @@ export function FitItemCamera({
   margin = 1.38,
   yawDeg = 36,
   pitchDeg = 18,
+  focus = 'full',
 }: {
   targetRef: React.RefObject<Group | null>
   fitKey: string
@@ -99,6 +133,7 @@ export function FitItemCamera({
   margin?: number
   yawDeg?: number
   pitchDeg?: number
+  focus?: CameraFocus
 }) {
   const { camera } = useThree()
   const fittedKey = useRef<string | null>(null)
@@ -125,11 +160,10 @@ export function FitItemCamera({
         return
       }
       const box = computeAccurateBounds(root)
-      const center = box.getCenter(new Vector3())
       const size = box.getSize(new Vector3())
-      const radius = Math.max(0.16, size.length() * 0.5)
+      const { center, radius, marginScale } = applyCameraFocus(root, box, focus)
       const fovRad = ((camera instanceof PerspectiveCamera ? camera.fov : 38) * Math.PI) / 180
-      const dist = (radius * margin) / Math.sin(fovRad / 2)
+      const dist = (radius * margin * marginScale) / Math.sin(fovRad / 2)
       const yaw = (yawDeg * Math.PI) / 180
       const pitch = (pitchDeg * Math.PI) / 180
       const cp = Math.cos(pitch)
@@ -236,6 +270,7 @@ export function GalleryStageContent({
   resetSeq = 0,
   yawDeg = 36,
   pitchDeg = 18,
+  focus = 'full',
   onReady,
 }: {
   item: GalleryItem
@@ -247,14 +282,15 @@ export function GalleryStageContent({
   resetSeq?: number
   yawDeg?: number
   pitchDeg?: number
+  focus?: CameraFocus
   onReady?: () => void
 }) {
   const groupRef = useRef<Group>(null)
 
   const fitKey =
     item.kind === 'preset'
-      ? `preset:${item.entry.id}:${clipOverride ?? item.entry.clip}:${yawDeg}:${pitchDeg}:${resetSeq}`
-      : `${item.kind}:${item.entry.id}:${clipOverride ?? 'default'}:${yawDeg}:${pitchDeg}:${resetSeq}`
+      ? `preset:${item.entry.id}:${clipOverride ?? item.entry.clip}:${yawDeg}:${pitchDeg}:${focus}:${resetSeq}`
+      : `${item.kind}:${item.entry.id}:${clipOverride ?? 'default'}:${yawDeg}:${pitchDeg}:${focus}:${resetSeq}`
 
   let content: React.ReactNode
   if (item.kind === 'preset') {
@@ -333,7 +369,7 @@ export function GalleryStageContent({
   return (
     <>
       <group ref={groupRef}>{content}</group>
-      <FitItemCamera targetRef={groupRef} fitKey={fitKey} controlsRef={controlsRef} yawDeg={yawDeg} pitchDeg={pitchDeg} onReady={onReady} />
+      <FitItemCamera targetRef={groupRef} fitKey={fitKey} controlsRef={controlsRef} yawDeg={yawDeg} pitchDeg={pitchDeg} focus={focus} onReady={onReady} />
     </>
   )
 }
