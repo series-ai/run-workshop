@@ -77,17 +77,25 @@ def asphalt(p, width, depth):
 
 @asset('road_lanes', 'Four-Lane Road Section')
 def road_lanes(p):
+    # Synty Cyber City panelized cyber highway deck: chamfered curb segments with glowing recessed strips,
+    # 3D slotted gutter drainage grates, expansion plate seams, and crisp inlaid lane markings.
     asphalt(p, 4, 8)
-    # The kerbs close each side. A lit strip runs along each kerb face.
     for side in (-1, 1):
-        box(p, (0, ROAD_Y + .04, side * 3.90), (4, .08, .20), 'skin')
-        ground_line(p, -2, side * 3.70, 2, side * 3.70, .06, MARK_Y, 'eye', .2)
+        # Segmented chamfered curbstone blocks with recessed glowing guide light channel.
+        for cx in (-1.0, 1.0):
+            box(p, (cx, ROAD_Y + .04, side * 3.90), (1.96, .08, .20), 'skin', corner=.02)
+            box(p, (cx, ROAD_Y + .04, side * 3.798), (1.68, .028, .02), 'eye', ao=.22)
+        ground_line(p, -2, side * 3.68, 2, side * 3.68, .055, MARK_Y, 'eye', .20)
         # Dashed lane lines split each carriageway into two lanes.
         for x in (-1.2, .8):
             ground_line(p, x, side * 1.90, x + 1.2, side * 1.90, .10, MARK_Y, 'hair', .2)
-        ground_line(p, -2, side * .10, 2, side * .10, .08, MARK_Y, 'accent', .1)
-        # A drain grate sits in the gutter.
-        ground_line(p, .9, side * 3.55, 1.5, side * 3.55, .22, MARK_Y, 'metal', -.05)
+        ground_line(p, -2, side * .10, 2, side * .10, .08, MARK_Y, 'accent', .15)
+        # Recessed 3D slotted metal drainage grate in the gutter.
+        box(p, (1.15, ROAD_Y + .002, side * 3.52), (.72, .005, .28), 'secondary', ao=-.18)
+        for k in range(5):
+            box(p, (.87 + k * .14, ROAD_Y + .005, side * 3.52), (.04, .005, .22), 'metal')
+    # Transverse recessed expansion joint seam plate.
+    ground_line(p, -.02, -3.72, -.02, 3.72, .04, MARK_Y, 'metal', -.12)
 
 
 @asset('plaza_tile', 'Plaza Paving Tile')
@@ -763,20 +771,48 @@ def puddle_neon(p):
 # ---- Planting ------------------------------------------------------------------------------
 
 def bio_tree(p, x, z, base_y, height):
-    """A twisted faceted trunk that carries clusters of faceted crystal blossoms and glowing seed pods."""
+    """Synty 03.png gnarled cyber cherry-blossom holo-tree: branching dark metallic trunk,
+    root buttresses, layered multi-size faceted holographic blossom clouds, and hanging petal wisps."""
     s = height / 3.0
-    trunk = [V(x, base_y, z), V(x + .18 * s, base_y + 1.1 * s, z - .05 * s),
-             V(x - .12 * s, base_y + 2.0 * s, z + .10 * s), V(x + .05 * s, base_y + 2.5 * s, z)]
-    p.tube(trunk, [.14 * s, .10 * s, .08 * s, .05 * s], 5, 'metal', up=Z)
-    pads = ((0.05, 2.70, 0, .46), (.60, 2.25, .25, .36), (-.60, 2.10, -.20, .34), (-.15, 2.40, .60, .30))
-    for dx, dy, dz, r in pads[1:]:
-        p.tube([trunk[2], V(x + dx * s, base_y + (dy - .1) * s, z + dz * s)], [.05 * s, .03 * s], 4, 'metal', up=Z)
-    crystal_canopy(p, [((x + dx * s, base_y + dy * s, z + dz * s), r * s, 3 if k < 1 else 2)
-                       for k, (dx, dy, dz, r) in enumerate(pads)], glow='accent', shade='eye')
-    for dx, dz, dy in ((.40, .30, 1.65), (-.45, -.10, 1.55)):
-        rod(p, (x + dx * s, base_y + (dy + .30) * s, z + dz * s), (x + dx * s, base_y + dy * s + .10, z + dz * s),
-            .008, 'metal', 3)
-        box(p, (x + dx * s, base_y + dy * s, z + dz * s), (.10, .18, .10), 'eye', ao=.25)
+    trunk = [V(x, base_y, z), V(x + .14 * s, base_y + .72 * s, z - .05 * s),
+             V(x - .08 * s, base_y + 1.48 * s, z + .08 * s), V(x + .06 * s, base_y + 2.22 * s, z - .04 * s),
+             V(x + .02 * s, base_y + 2.68 * s, z)]
+    p.tube(trunk, [.16 * s, .12 * s, .095 * s, .068 * s, .042 * s], 6, 'metal', up=Z, cap_end=True)
+    # Flared metallic root buttresses gripping the planter soil.
+    for k in range(4):
+        ang = k * pi / 2 + .35
+        r0 = V(x + .34 * s * cos(ang), base_y, z + .34 * s * sin(ang))
+        rm = V(x + .18 * s * cos(ang), base_y + .28 * s, z + .18 * s * sin(ang))
+        p.tube([r0, rm, trunk[1]], [.055 * s, .042 * s, .035 * s], 4, 'metal', up=Z)
+    # Six graceful sweeping primary branches + secondary forks.
+    boughs = (
+        (trunk[2], V(x + .44 * s, base_y + 1.88 * s, z + .20 * s), V(x + .86 * s, base_y + 2.34 * s, z + .36 * s)),
+        (trunk[2], V(x - .42 * s, base_y + 1.80 * s, z - .18 * s), V(x - .84 * s, base_y + 2.26 * s, z - .34 * s)),
+        (trunk[3], V(x + .18 * s, base_y + 2.48 * s, z - .38 * s), V(x + .30 * s, base_y + 2.86 * s, z - .72 * s)),
+        (trunk[3], V(x - .20 * s, base_y + 2.42 * s, z + .40 * s), V(x - .34 * s, base_y + 2.76 * s, z + .74 * s)),
+        (trunk[3], V(x + .42 * s, base_y + 2.60 * s, z - .16 * s), V(x + .72 * s, base_y + 2.94 * s, z - .26 * s)),
+        (trunk[4], V(x - .36 * s, base_y + 2.76 * s, z + .14 * s), V(x - .62 * s, base_y + 3.06 * s, z + .26 * s)),
+    )
+    for b0, bm, b1 in boughs:
+        p.tube([b0, bm, b1], [.058 * s, .038 * s, .022 * s], 5, 'metal', up=Z, cap_end=True)
+    # Multi-layered Synty 03.png glowing faceted holographic blossom clouds (dense varied clusters).
+    clusters = [
+        ((x + .02 * s, base_y + 3.08 * s, z), .40 * s, 4),
+        ((boughs[0][2].x, boughs[0][2].y + .14 * s, boughs[0][2].z), .36 * s, 3),
+        ((boughs[1][2].x, boughs[1][2].y + .14 * s, boughs[1][2].z), .36 * s, 3),
+        ((boughs[2][2].x, boughs[2][2].y + .12 * s, boughs[2][2].z), .32 * s, 3),
+        ((boughs[3][2].x, boughs[3][2].y + .12 * s, boughs[3][2].z), .32 * s, 3),
+        ((boughs[4][2].x, boughs[4][2].y + .12 * s, boughs[4][2].z), .32 * s, 3),
+        ((boughs[5][2].x, boughs[5][2].y + .12 * s, boughs[5][2].z), .30 * s, 3),
+    ]
+    crystal_canopy(p, clusters, glow='accent', shade='eye')
+    # Delicate hanging holographic lantern drops + drifting blossom shards.
+    for dx, dz, dy in ((.58, .26, 2.02), (-.58, -.24, 1.94), (.22, -.52, 2.42)):
+        rod(p, (x + dx * s, base_y + (dy + .26) * s, z + dz * s),
+            (x + dx * s, base_y + dy * s + .06 * s, z + dz * s), .008, 'metal', 3)
+        spindle(p, x + dx * s, z + dz * s,
+                [(.02 * s, base_y + (dy - .10) * s), (.06 * s, base_y + dy * s), (.02 * s, base_y + (dy + .08) * s)],
+                'eye', 6)
 
 
 @asset('bio_planter', 'Bio-Lit Tree Planter')

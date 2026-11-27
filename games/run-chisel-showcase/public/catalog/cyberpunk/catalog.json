@@ -3035,22 +3035,22 @@
       "relativePath": "props/prop_lantern_noodle_bar.glb",
       "nodeName": "prop_lantern_noodle_bar",
       "label": "Lantern Exchange Noodle Bar",
-      "triangles": 647,
+      "triangles": 1612,
       "bounds": {
         "min": [
           -1.43,
           0,
-          -0.785
+          -0.8
         ],
         "max": [
           1.43,
-          2.411,
-          0.785
+          2.41,
+          0.8
         ],
         "size": [
           2.86,
-          2.411,
-          1.57
+          2.41,
+          1.6
         ]
       }
     },
@@ -3165,22 +3165,22 @@
       "relativePath": "props/prop_fish_display.glb",
       "nodeName": "prop_fish_display",
       "label": "Fishmonger Display Table",
-      "triangles": 280,
+      "triangles": 576,
       "bounds": {
         "min": [
-          -0.85065,
+          -0.8505,
           0,
-          -0.4505
+          -0.4472
         ],
         "max": [
-          0.85065,
-          1.17,
-          0.4505
+          0.8505,
+          1.29,
+          0.4472
         ],
         "size": [
-          1.7013,
-          1.17,
-          0.901
+          1.701,
+          1.29,
+          0.8944
         ]
       }
     },
@@ -4699,7 +4699,7 @@
       "relativePath": "props/prop_cyberpunk_env_street_to_alley.glb",
       "nodeName": "prop_cyberpunk_env_street_to_alley",
       "label": "Street to Narrow Alley",
-      "triangles": 76,
+      "triangles": 464,
       "bounds": {
         "min": [
           -2,
@@ -4725,7 +4725,7 @@
       "relativePath": "props/prop_cyberpunk_env_alley_elbow.glb",
       "nodeName": "prop_cyberpunk_env_alley_elbow",
       "label": "Drain Lane Elbow",
-      "triangles": 88,
+      "triangles": 488,
       "bounds": {
         "min": [
           -2,
@@ -4734,12 +4734,12 @@
         ],
         "max": [
           2,
-          0.216,
+          0.212,
           2
         ],
         "size": [
           4,
-          0.216,
+          0.212,
           4
         ]
       }
@@ -4751,7 +4751,7 @@
       "relativePath": "props/prop_cyberpunk_env_alley_fork.glb",
       "nodeName": "prop_cyberpunk_env_alley_fork",
       "label": "Three-Way Drain Lane",
-      "triangles": 100,
+      "triangles": 512,
       "bounds": {
         "min": [
           -2,
@@ -4760,12 +4760,12 @@
         ],
         "max": [
           2,
-          0.216,
+          0.212,
           2
         ],
         "size": [
           4,
-          0.216,
+          0.212,
           4
         ]
       }
@@ -4777,7 +4777,7 @@
       "relativePath": "props/prop_cyberpunk_env_street_side_alley.glb",
       "nodeName": "prop_cyberpunk_env_street_side_alley",
       "label": "Street with Side Alley",
-      "triangles": 100,
+      "triangles": 512,
       "bounds": {
         "min": [
           -2,
@@ -4786,12 +4786,12 @@
         ],
         "max": [
           2,
-          0.216,
+          0.212,
           2
         ],
         "size": [
           4,
-          0.216,
+          0.212,
           4
         ]
       }
@@ -4803,7 +4803,7 @@
       "relativePath": "props/prop_cyberpunk_env_street_double_alley.glb",
       "nodeName": "prop_cyberpunk_env_street_double_alley",
       "label": "Street with Opposed Alleys",
-      "triangles": 124,
+      "triangles": 560,
       "bounds": {
         "min": [
           -2,
@@ -4812,12 +4812,12 @@
         ],
         "max": [
           2,
-          0.216,
+          0.212,
           2
         ],
         "size": [
           4,
-          0.216,
+          0.212,
           4
         ]
       }
@@ -4959,22 +4959,22 @@
       "relativePath": "props/prop_cyberpunk_env_support_portal.glb",
       "nodeName": "prop_cyberpunk_env_support_portal",
       "label": "Clearance Portal Pier",
-      "triangles": 288,
+      "triangles": 976,
       "bounds": {
         "min": [
-          -2,
+          -1.99,
           0,
-          -0.61
+          -0.602
         ],
         "max": [
-          2,
+          1.99,
           2.52,
-          0.61
+          0.602
         ],
         "size": [
-          4,
+          3.98,
           2.52,
-          1.22
+          1.204
         ]
       }
     },
@@ -5401,7 +5401,7 @@
       "relativePath": "props/prop_cyberpunk_env_route_stair.glb",
       "nodeName": "prop_cyberpunk_env_route_stair",
       "label": "Upper Route Stair Flight",
-      "triangles": 352,
+      "triangles": 432,
       "bounds": {
         "min": [
           -1.21,
@@ -5410,12 +5410,12 @@
         ],
         "max": [
           1.21,
-          3.76257,
+          3.75902,
           2
         ],
         "size": [
           2.42,
-          3.76257,
+          3.75902,
           4
         ]
       }
@@ -5739,7 +5739,7 @@
       "relativePath": "props/prop_cyberpunk_env_clinic_treatment.glb",
       "nodeName": "prop_cyberpunk_env_clinic_treatment",
       "label": "Sterile Treatment Bay",
-      "triangles": 346,
+      "triangles": 1054,
       "bounds": {
         "min": [
           -2,
@@ -5765,22 +5765,22 @@
       "relativePath": "props/prop_cyberpunk_env_clinic_couch.glb",
       "nodeName": "prop_cyberpunk_env_clinic_couch",
       "label": "Articulated Treatment Couch",
-      "triangles": 244,
+      "triangles": 520,
       "bounds": {
         "min": [
-          -0.415,
+          -0.68,
           0,
-          -0.84
+          -0.86
         ],
         "max": [
-          0.415,
-          1.34,
-          0.84
+          0.68,
+          1.44,
+          0.86
         ],
         "size": [
-          0.83,
-          1.34,
-          1.68
+          1.36,
+          1.44,
+          1.72
         ]
       }
     },
@@ -6467,7 +6467,7 @@
       "relativePath": "props/prop_cyberpunk_env_shop_projecting.glb",
       "nodeName": "prop_cyberpunk_env_shop_projecting",
       "label": "Projecting Kiosk Shopfront",
-      "triangles": 292,
+      "triangles": 640,
       "bounds": {
         "min": [
           -2,
@@ -6493,7 +6493,7 @@
       "relativePath": "props/prop_cyberpunk_env_shop_shutter.glb",
       "nodeName": "prop_cyberpunk_env_shop_shutter",
       "label": "Half-Shutter Parts Shopfront",
-      "triangles": 408,
+      "triangles": 856,
       "bounds": {
         "min": [
           -2,
@@ -7819,22 +7819,22 @@
       "relativePath": "props/prop_cyberpunk_env_bench_planter.glb",
       "nodeName": "prop_cyberpunk_env_bench_planter",
       "label": "Planter with Twin Benches",
-      "triangles": 518,
+      "triangles": 1720,
       "bounds": {
         "min": [
-          -1.22,
+          -1.23,
           0,
-          -0.72525
+          -0.81801
         ],
         "max": [
-          1.22,
-          2.96035,
-          0.72525
+          1.23,
+          3.33224,
+          0.81801
         ],
         "size": [
-          2.44,
-          2.96035,
-          1.45051
+          2.46,
+          3.33224,
+          1.63603
         ]
       }
     },
@@ -7897,22 +7897,22 @@
       "relativePath": "props/prop_cyberpunk_env_hover_taxi.glb",
       "nodeName": "prop_cyberpunk_env_hover_taxi",
       "label": "Hover Cab with Roof Light",
-      "triangles": 1242,
+      "triangles": 1290,
       "bounds": {
         "min": [
-          -1.03,
+          -1.01,
           0,
-          -2.056
+          -2.086
         ],
         "max": [
-          1.03,
-          1.56275,
-          2.056
+          1.01,
+          1.54283,
+          2.086
         ],
         "size": [
-          2.06,
-          1.56275,
-          4.112
+          2.02,
+          1.54283,
+          4.172
         ]
       }
     },
@@ -8079,7 +8079,7 @@
       "relativePath": "props/prop_cyberpunk_env_road_lanes.glb",
       "nodeName": "prop_cyberpunk_env_road_lanes",
       "label": "Four-Lane Road Section",
-      "triangles": 56,
+      "triangles": 334,
       "bounds": {
         "min": [
           -2,
@@ -8703,22 +8703,22 @@
       "relativePath": "props/prop_cyberpunk_env_bio_planter.glb",
       "nodeName": "prop_cyberpunk_env_bio_planter",
       "label": "Bio-Lit Tree Planter",
-      "triangles": 458,
+      "triangles": 1128,
       "bounds": {
         "min": [
-          -0.93543,
+          -1.22942,
           0,
-          -0.91988
+          -1.03111
         ],
         "max": [
-          0.93543,
-          3.6648,
-          0.91988
+          1.22942,
+          4.004,
+          1.03111
         ],
         "size": [
-          1.87086,
-          3.6648,
-          1.83976
+          2.45884,
+          4.004,
+          2.06222
         ]
       }
     },
@@ -8781,22 +8781,22 @@
       "relativePath": "props/prop_cyberpunk_env_canyon_gallery_walk.glb",
       "nodeName": "prop_cyberpunk_env_canyon_gallery_walk",
       "label": "Stacked Gallery Walk",
-      "triangles": 636,
+      "triangles": 2252,
       "bounds": {
         "min": [
           -2.02,
           0,
-          -1.6
+          -1.6225
         ],
         "max": [
           2.02,
           8.86,
-          1.6
+          1.6225
         ],
         "size": [
           4.04,
           8.86,
-          3.2
+          3.245
         ]
       }
     },
@@ -8859,22 +8859,22 @@
       "relativePath": "props/prop_cyberpunk_env_canyon_portal_gate.glb",
       "nodeName": "prop_cyberpunk_env_canyon_portal_gate",
       "label": "Megastructure Portal Gate",
-      "triangles": 598,
+      "triangles": 1708,
       "bounds": {
         "min": [
-          -4.7,
+          -4.7207,
           0,
-          -0.7605
+          -0.865
         ],
         "max": [
-          4.7,
-          5.405,
-          0.7605
+          4.7207,
+          5.41,
+          0.865
         ],
         "size": [
-          9.4,
-          5.405,
-          1.521
+          9.44141,
+          5.41,
+          1.73
         ]
       }
     },
@@ -9509,22 +9509,22 @@
       "relativePath": "props/prop_cyberpunk_env_holo_sail.glb",
       "nodeName": "prop_cyberpunk_env_holo_sail",
       "label": "Angled Holo Sail",
-      "triangles": 1282,
+      "triangles": 1286,
       "bounds": {
         "min": [
-          -2.1168,
+          -2.094,
           0,
-          -1.6436
+          -1.598
         ],
         "max": [
-          2.1168,
-          5.75712,
-          1.6436
+          2.094,
+          5.7448,
+          1.598
         ],
         "size": [
-          4.2336,
-          5.75712,
-          3.2872
+          4.188,
+          5.7448,
+          3.196
         ]
       }
     },
@@ -9717,22 +9717,22 @@
       "relativePath": "props/prop_cyberpunk_env_sky_food_truck.glb",
       "nodeName": "prop_cyberpunk_env_sky_food_truck",
       "label": "Flying Food Truck",
-      "triangles": 482,
+      "triangles": 1868,
       "bounds": {
         "min": [
-          -1.5,
+          -1.56206,
           0,
-          -2.52504
+          -2.59487
         ],
         "max": [
-          1.5,
-          3.55,
-          2.52504
+          1.56206,
+          3.56417,
+          2.59487
         ],
         "size": [
-          3,
-          3.55,
-          5.05007
+          3.12412,
+          3.56417,
+          5.18974
         ]
       }
     },
@@ -10783,22 +10783,22 @@
       "relativePath": "props/prop_cyberpunk_env_cat_vending_snack.glb",
       "nodeName": "prop_cyberpunk_env_cat_vending_snack",
       "label": "Snax Vending Machine",
-      "triangles": 324,
+      "triangles": 1492,
       "bounds": {
         "min": [
-          -0.49,
+          -0.515,
           0,
-          -0.41613
+          -0.434
         ],
         "max": [
-          0.49,
+          0.515,
           2.16,
-          0.41613
+          0.434
         ],
         "size": [
-          0.98,
+          1.03,
           2.16,
-          0.83226
+          0.868
         ]
       }
     },
@@ -42283,9 +42283,9 @@
           {
             "id": "prop_cyberpunk_env_sky_food_truck",
             "position": [
-              3.2,
-              4.5,
-              11.4
+              1.8,
+              5.4,
+              9.5
             ],
             "rotationY": -2.45
           },

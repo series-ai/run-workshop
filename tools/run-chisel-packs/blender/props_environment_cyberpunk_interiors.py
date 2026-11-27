@@ -21,37 +21,81 @@ def asset(key, label):
 
 @asset('clinic_treatment', 'Sterile Treatment Bay')
 def treatment(p):
-    # Leave the south and west ports open for the entry and recovery balcony.
+    # Synty Cyber City Ripperdoc Cyberware Bay: ribbed dark surgical steel wall panels,
+    # multi-screen holographic vitals console, glowing cryogenic bio-vial cabinet, overhead
+    # articulated surgical optical arm, and stocked stainless instrument counter.
     room(p, 'NE')
-    box(p, (0, 1.48, -1.70), (3.37, 1.55, .14), 'skin', corner=.08)
-    inset(p, -.73, 1.68, -1.62, 1.29, .72, 'hair')
-    pulse = [(-1.23, 1.62), (-1.00, 1.62), (-.90, 1.84), (-.77, 1.51),
-             (-.65, 1.70), (-.55, 1.62), (-.28, 1.62)]
+    # Dark ribbed surgical wall surround with horizontal conduit rail & glowing under-strip.
+    box(p, (0, 1.48, -1.70), (3.40, 1.58, .14), 'secondary', corner=.06)
+    for x in (-1.58, -.02, 1.58):
+        box(p, (x, 1.48, -1.61), (.10, 1.56, .08), 'metal')
+    box(p, (0, .68, -1.61), (3.36, .04, .05), 'eye')
+    # Chamfered multi-screen holographic vitals monitor console with glowing EKG waveform & telemetry bars.
+    box(p, (-.76, 1.66, -1.62), (1.42, .86, .08), 'secondary', corner=.05)
+    inset(p, -.76, 1.66, -1.58, 1.28, .72, 'hair')
+    pulse = [(-1.26, 1.66), (-1.04, 1.66), (-.94, 1.88), (-.82, 1.52),
+             (-.70, 1.74), (-.60, 1.66), (-.30, 1.66)]
     for (x, y), (end_x, end_y) in zip(pulse, pulse[1:]):
-        rod(p, (x, y, -1.55), (end_x, end_y, -1.55), .028, 'eye', 4)
-    box(p, (1.06, 1.77, -1.61), (.77, .80, .08), 'primary', corner=.06)
-    box(p, (1.06, 1.77, -1.55), (.18, .55, .06), 'skin')
-    for x in (.89, 1.23):
-        box(p, (x, 1.77, -1.55), (.16, .18, .06), 'skin')
-    for x in (.52, .98, 1.44):
-        box(p, (x, 1.06, -1.56), (.28, .28, .15), 'metal')
-    box(p, (1.60, .61, -.74), (.38, .98, 1.60), 'primary')
-    box(p, (1.55, 1.14, -.74), (.49, .08, 1.69), 'skin')
+        rod(p, (x, y, -1.53), (end_x, end_y, -1.53), .024, 'eye', 4)
+    for k, w in enumerate((.34, .48, .26)):
+        box(p, (-1.05 + k * .42, 1.40, -1.54), (w, .04, .02), 'accent' if k == 1 else 'eye')
+    # Illuminated medical emblem + recessed cryogenic bio-vial storage rack (replaces 3 plain cubes!).
+    box(p, (1.02, 1.82, -1.61), (.82, .74, .08), 'secondary', corner=.05)
+    box(p, (1.02, 1.82, -1.56), (.16, .48, .05), 'eye')
+    for x in (.86, 1.18):
+        box(p, (x, 1.82, -1.56), (.14, .16, .05), 'eye')
+    box(p, (.88, 1.06, -1.58), (1.28, .44, .16), 'secondary', corner=.03)
+    box(p, (.88, 1.06, -1.51), (1.16, .34, .04), 'hair')
+    for k in range(5):
+        vx = .42 + k * .23
+        spindle(p, vx, -1.50, [(.045, .92), (.05, 1.16), (.035, 1.20)], 'eye' if k % 2 == 0 else 'accent', 6)
+        box(p, (vx, .91, -1.50), (.11, .03, .10), 'metal')
+    # Overhead articulated robotic surgical lamp & scanner boom mounted to north wall.
+    box(p, (-.10, 2.38, -1.62), (.54, .18, .18), 'metal', corner=.03)
+    rod(p, (-.10, 2.38, -1.56), (-.24, 2.24, -.72), .045, 'metal', 5)
+    box(p, (-.24, 2.24, -.72), (.16, .14, .16), 'secondary', corner=.03)
+    rod(p, (-.24, 2.24, -.72), (-.42, 1.98, -.16), .036, 'metal', 5)
+    spindle(p, -.42, -.16, [(.28, 1.88), (.30, 1.94), (.12, 2.02)], 'secondary', 8)
+    spindle(p, -.42, -.16, [(.22, 1.87), (.02, 1.87)], 'eye', 8)
+    # Cluttered stainless surgical prep cabinet & tray counter along the east wall.
+    box(p, (1.58, .58, -.74), (.44, .92, 1.68), 'secondary', corner=.03)
+    for y in (.34, .60, .86):
+        box(p, (1.35, y, -.74), (.03, .20, 1.48), 'primary')
+        box(p, (1.33, y, -.74), (.02, .03, .42), 'metal')
+    box(p, (1.54, 1.08, -.74), (.54, .07, 1.76), 'metal', corner=.02)
+    box(p, (1.52, 1.13, -1.12), (.34, .03, .44), 'skin')
+    for k in range(3):
+        spindle(p, 1.54, -.42 + k * .18, [(.04, 1.12), (.045, 1.28), (.025, 1.32)], 'eye' if k != 1 else 'accent', 6)
 
 
 @asset('clinic_couch', 'Articulated Treatment Couch')
 def couch(p):
-    box(p, (0, .07, 0), (.76, .14, 1.45), 'secondary', corner=.11)
+    # Synty Cyber City articulated ripperdoc surgery rig: hydraulic scissor base, glowing chassis edge,
+    # contoured dark cyber-upholstery pads, chrome side armrests, and swing-out micro-vitals arm.
+    box(p, (0, .06, 0), (.84, .12, 1.52), 'secondary', corner=.10)
+    box(p, (0, .14, 0), (.68, .05, 1.32), 'metal', corner=.06)
     for side in (-1, 1):
-        rod(p, (side*.23, .14, .41), (side*.23, .68, -.38), .10, 'metal', 4)
-        rod(p, (side*.23, .14, -.41), (side*.23, .68, .38), .10, 'primary', 4)
-    box(p, (0, .71, 0), (.83, .14, 1.62), 'skin', corner=.10)
-    box(p, (0, .83, .37), (.78, .13, .80), 'accent', corner=.09)
-    rod(p, (-.39, .90, -.05), (.39, .90, -.05), .09, 'metal', 8)
-    # The back and head pads rise toward the head of the couch.
-    for y, z, w, d in ((.94, -.24, .77, .43), (1.09, -.56, .72, .35),
-                       (1.24, -.76, .52, .22)):
-        box(p, (0, y, z), (w, .20, d), 'skin', corner=.07)
+        rod(p, (side * .25, .14, .44), (side * .25, .68, -.40), .085, 'metal', 6)
+        rod(p, (side * .25, .14, -.44), (side * .25, .68, .40), .085, 'primary', 6)
+        rod(p, (side * .25, .16, 0), (side * .25, .68, 0), .055, 'secondary', 6)
+    # Chassis deck with glowing cyan perimeter strip.
+    box(p, (0, .71, 0), (.86, .12, 1.66), 'secondary', corner=.09)
+    box(p, (0, .72, 0), (.89, .035, 1.60), 'eye', corner=.08)
+    # Contoured surgical mattress cushions & restraint strap.
+    box(p, (0, .84, .34), (.78, .12, .84), 'primary', corner=.08)
+    box(p, (0, .91, .34), (.80, .03, .12), 'accent')
+    rod(p, (-.42, .88, -.08), (.42, .88, -.08), .075, 'metal', 8)
+    for y, z, w, d in ((.93, -.26, .76, .42), (1.08, -.58, .70, .34),
+                       (1.24, -.78, .46, .22)):
+        box(p, (0, y, z), (w, .16, d), 'primary', corner=.06)
+    box(p, (0, 1.15, -.64), (.72, .03, .10), 'accent')
+    # Articulated chrome side armrests & swing-out vitals monitor pad.
+    for side in (-1, 1):
+        rod(p, (side * .43, .74, -.12), (side * .48, .92, -.12), .03, 'metal', 4)
+        box(p, (side * .48, .94, .06), (.10, .05, .64), 'secondary', corner=.02)
+    rod(p, (-.44, .74, -.52), (-.66, 1.24, -.34), .024, 'metal', 4)
+    box(p, (-.66, 1.32, -.28), (.34, .24, .04), 'secondary', corner=.02)
+    box(p, (-.66, 1.32, -.255), (.28, .18, .01), 'eye')
 
 
 @asset('clinic_infusion', 'Twin Infusion Stand')

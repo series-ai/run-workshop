@@ -207,20 +207,28 @@ def shop_projecting(p):
     drain(p)
     span_wall(p, [('wall', -1.82, -1.60, 0), ('open', -1.60, .35, 0), ('wall', .35, .70, 0),
                   ('open', .70, 1.55, 0), ('wall', 1.55, 1.82, 0)], front, .12, 2.20, SHOP_TOP, depth=.14)
-    # The glazed kiosk box steps out under the gallery.
+    # Chamfered cyber kiosk booth stepping out under the gallery with framed awning, glowing fascia & goods.
     kx, kz = -.62, 1.02
-    box(p, (kx, .52, kz), (1.96, .80, .92), 'primary')
-    box(p, (kx, .96, kz+.06), (2.04, .08, 1.04), 'skin')
-    for x in (kx-.94, kx+.94):
-        box(p, (x, 1.50, kz+.40), (.08, 1.00, .08), 'metal')
-    box(p, (kx, 1.50, kz+.44), (1.80, .90, .03), 'hair')
-    box(p, (kx, 2.08, kz+.05), (2.12, .16, 1.02), 'accent')
-    box(p, (kx, 2.00, kz+.57), (1.70, .04, .03), 'eye')
-    for x in (kx-.45, kx+.10):
-        spindle(p, x, kz+.15, [(.10, 1.00), (.11, 1.24)], 'eye', 6)
-    box(p, (kx+.62, 1.13, kz+.10), (.30, .30, .26), 'secondary')
-    box(p, (1.12, 1.30, -1.60), (.90, 1.60, .40), 'secondary')
-    box(p, (1.12, 1.45, -1.39), (.70, .90, .03), 'eye')
+    box(p, (kx, .52, kz), (1.98, .80, .92), 'secondary', corner=.04)
+    for dx in (-.62, 0.0, .62):
+        box(p, (kx + dx, .52, kz + .47), (.54, .58, .03), 'primary')
+    box(p, (kx, .96, kz + .06), (2.08, .08, 1.06), 'metal', corner=.025)
+    box(p, (kx, .90, kz + .56), (1.94, .03, .03), 'eye')
+    for x in (kx - .94, kx + .94):
+        box(p, (x, 1.50, kz + .40), (.09, 1.02, .09), 'metal', corner=.02)
+    box(p, (kx, 1.50, kz + .44), (1.80, .90, .03), 'hair')
+    box(p, (kx, 2.08, kz + .05), (2.16, .18, 1.08), 'secondary', corner=.03)
+    box(p, (kx, 2.08, kz + .59), (2.04, .10, .04), 'accent')
+    box(p, (kx, 1.98, kz + .59), (1.84, .035, .03), 'eye')
+    # Countertop drink canisters, cyber bowls, cash terminal, and hanging lantern.
+    for x, role in ((kx - .56, 'eye'), (kx - .22, 'accent'), (kx + .10, 'skin')):
+        spindle(p, x, kz + .14, [(.08, 1.00), (.095, 1.22), (.07, 1.26)], role, 8)
+    box(p, (kx + .62, 1.13, kz + .10), (.32, .30, .26), 'secondary', corner=.02)
+    box(p, (kx + .62, 1.18, kz + .235), (.22, .14, .015), 'eye')
+    rod(p, (kx - .30, 1.98, kz + .36), (kx - .30, 1.80, kz + .36), .01, 'metal', 4)
+    spindle(p, kx - .30, kz + .36, [(.04, 1.58), (.11, 1.66), (.11, 1.74), (.04, 1.80)], 'eye', 8)
+    box(p, (1.12, 1.30, -1.60), (.92, 1.62, .42), 'secondary', corner=.03)
+    box(p, (1.12, 1.45, -1.38), (.74, .92, .03), 'eye')
 
 
 @asset('shop_shutter', 'Half-Shutter Parts Shopfront')
@@ -230,19 +238,32 @@ def shop_shutter(p):
     drain(p)
     span_wall(p, [('wall', -1.82, -1.55, 0), ('open', -1.55, 1.05, 0), ('wall', 1.05, 1.82, 0)],
               front, .12, 2.20, SHOP_TOP, depth=.16)
-    # The roller shutter stops at shoulder height over the parts counter.
-    for i in range(4):
-        box(p, (-.25, 2.10-i*.16, front+.09), (2.56, .14, .05), 'skin' if i % 2 else 'metal')
-    box(p, (-.25, 1.55, front+.12), (2.60, .05, .08), 'accent')
-    box(p, (-.25, .52, -.10), (2.40, .80, .46), 'secondary')
-    box(p, (-.25, .95, -.08), (2.48, .06, .54), 'skin')
-    for x, h in ((-1.10, .22), (-.70, .30), (.30, .18), (.60, .26)):
-        box(p, (x, .98+h/2, -.10), (.26, h, .24), 'accent')
+    # Corrugated armored roller shutter with side guide rails, glowing under-bar & rich parts counter clutter.
+    for sx in (-1.53, 1.03):
+        box(p, (sx, 1.84, front + .09), (.07, .74, .09), 'secondary')
+    for i in range(5):
+        box(p, (-.25, 2.14 - i * .13, front + .09), (2.56, .11, .05), 'metal' if i % 2 else 'secondary')
+    box(p, (-.25, 1.52, front + .12), (2.62, .06, .09), 'accent')
+    box(p, (-.25, 1.47, front + .12), (2.40, .028, .03), 'eye')
+    # Framed counter with glowing edge trim & varied cyber hardware (canisters, battery crates, terminal).
+    box(p, (-.25, .52, -.10), (2.44, .80, .48), 'secondary', corner=.03)
+    for dx in (-.78, 0.0, .78):
+        box(p, (-.25 + dx, .52, .15), (.68, .58, .03), 'primary')
+    box(p, (-.25, .95, -.08), (2.52, .07, .58), 'metal', corner=.02)
+    box(p, (-.25, .89, .21), (2.36, .028, .025), 'eye')
+    box(p, (-1.08, 1.10, -.08), (.34, .22, .26), 'secondary', corner=.02)
+    box(p, (-1.08, 1.10, .055), (.22, .08, .015), 'eye')
+    for dx, role in ((-.66, 'accent'), (-.48, 'skin')):
+        spindle(p, dx, -.06, [(.07, .98), (.075, 1.24), (.05, 1.28)], role, 8)
+    box(p, (.22, 1.09, -.08), (.38, .20, .28), 'accent', corner=.02)
+    box(p, (.64, 1.13, -.08), (.28, .28, .24), 'secondary', corner=.02)
+    box(p, (.64, 1.16, .045), (.18, .12, .015), 'eye')
     for y in (.60, 1.20, 1.80):
         box(p, (-.25, y, -1.62), (3.40, .06, .40), 'metal')
         for x in (-1.20, -.20, .80):
-            box(p, (x, y+.14, -1.62), (.36, .22, .30), 'primary')
-    box(p, (1.44, 1.70, front+.10), (.44, .44, .04), 'eye')
+            box(p, (x, y + .14, -1.62), (.36, .22, .30), 'primary', corner=.02)
+    box(p, (1.44, 1.70, front + .10), (.46, .46, .06), 'secondary', corner=.02)
+    box(p, (1.44, 1.70, front + .135), (.34, .34, .015), 'eye')
 
 
 # ---- Roof and links -----------------------------------------------------------

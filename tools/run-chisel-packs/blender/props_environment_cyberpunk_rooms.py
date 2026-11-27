@@ -880,17 +880,27 @@ def stall(p):
 
 @asset('bench_planter', 'Planter with Twin Benches')
 def bench_planter(p):
-    box(p, (0, .28, 0), (2.40, .56, .66), 'primary')
-    box(p, (0, .57, 0), (2.44, .04, .70), 'skin')
-    quad(p, (0, .58, 0), X, -Z, 2.20, .50, 'secondary')
-    bio_tree(p, 0, 0, .58, 2.30)
-    for x in (-.80, .80):
-        spindle(p, x, 0, [(.10, .58), (.26, .74), (.05, .90)], 'accent', 5)
+    # Synty Cyber City chamfered planter plinth with glowing accent reveal, slatted benches,
+    # holographic emitter ring, and sculpted cyber cherry-blossom tree.
+    box(p, (0, .06, 0), (2.46, .12, .72), 'secondary', corner=.05)
+    box(p, (0, .32, 0), (2.38, .44, .64), 'primary', corner=.06)
+    box(p, (0, .57, 0), (2.46, .06, .72), 'skin', corner=.04)
+    quad(p, (0, .602, 0), X, -Z, 2.22, .50, 'secondary')
+    # Glowing emitter ring cradling the trunk base.
+    spindle(p, 0, 0, [(.38, .59), (.38, .64)], 'eye', 8)
+    bio_tree(p, 0, 0, .60, 2.38)
+    # Flanked cyber-foliage crystal clusters at planter ends.
+    for x in (-.82, .82):
+        spindle(p, x, 0, [(.08, .60), (.24, .74), (.14, .88), (.03, .96)], 'accent', 6)
+        spindle(p, x + (.14 if x > 0 else -.14), .08, [(.05, .60), (.14, .72), (.02, .82)], 'eye', 5)
+    # Twin cantilevered slatted cyber benches with angled steel brackets & under-bench LED strip.
     for side in (-1, 1):
-        box(p, (0, .44, side * .55), (2.20, .06, .34), 'skin')
-        for x in (-.90, .90):
-            box(p, (x, .21, side * .55), (.08, .42, .28), 'metal')
-        quad(p, (0, .40, side * .72), (side, 0, 0), Y, 2.0, .03, 'eye')
+        for k in range(3):
+            box(p, (0, .44, side * (.44 + k * .11)), (2.22, .05, .085), 'skin', corner=.015)
+        for x in (-.92, 0.0, .92):
+            box(p, (x, .21, side * .55), (.08, .42, .28), 'metal', corner=.02)
+            rod(p, (x, .24, side * .32), (x, .40, side * .64), .024, 'secondary', 4)
+        box(p, (0, .38, side * .71), (2.06, .03, .02), 'eye')
 
 
 @asset('court_parapet', 'Court Edge Parapet Bench')
@@ -942,55 +952,76 @@ def sedan(p):
 
 @asset('hover_taxi', 'Hover Cab with Roof Light')
 def taxi(p):
-    # Upgraded cyberpunk spinner taxi: shrouded thruster pods, layered armor fenders, grille, mirrors, light pod.
-    L, W = 3.86, 1.82
-    for x in (-.72, .72):
-        for z in (-1.22, 1.22):
-            spindle(p, x, z, [(.15, 0), (.22, .07), (.23, .16)], 'metal', 8)
+    # Synty Cyber City sleek faceted spinner cab: sculpted multi-station wedge hull, flared shrouded
+    # thruster wheel-pods, louvered hood & rear engine deck, raked canopy with pillars, and glowing TAXI beacon.
+    L, W = 3.86, 1.84
+    # Four shrouded vectored hover-thruster wheel pods with glowing cyan core rings.
+    for x in (-.78, .78):
+        for z in (-1.24, 1.24):
+            spindle(p, x, z, [(.15, 0), (.23, .07), (.24, .16)], 'metal', 8)
             spindle(p, x, z, [(.14, 0), (.18, .05)], 'eye', 8)
-            box(p, (x, .24, z), (.36, .18, .66), 'secondary', corner=.05)
+            box(p, (x, .26, z), (.40, .24, .72), 'secondary', corner=.07)
             for k in range(3):
-                box(p, (x + (.19 if x > 0 else -.19), .24, z - .16 + k * .16), (.02, .10, .05), 'metal')
-    box(p, (0, .18, 0), (W * .82, .12, L * .88), 'secondary')
-    box(p, (0, .42, 0), (W, .42, L), 'primary', taper=(.94, .96), bevel=.05, corner=.16)
-    box(p, (0, .64, 1.24), (W * .82, .10, 1.10), 'primary', up=V(0, 1, .14).normalized(), corner=.08)
+                box(p, (x + (.21 if x > 0 else -.21), .26, z - .16 + k * .16), (.02, .12, .05), 'metal')
+    # Sculpted tapered multi-station hull (replaces flat boxy rectangle!).
+    hull_stations = (
+        (-1.93, .26, .66, .72, .64),
+        (-1.60, .20, .72, .88, .78),
+        (-.60, .20, .72, .92, .82),
+        (.65, .20, .64, .92, .80),
+        (1.55, .22, .52, .84, .70),
+        (1.94, .26, .42, .66, .54),
+    )
+    hull_rings = []
+    for z, y0, y1, wb, wt in hull_stations:
+        ym = y0 + (y1 - y0) * .52
+        hull_rings.append([
+            V(-wb * .88, y0, z), V(wb * .88, y0, z), V(wb, ym, z),
+            V(wt, y1, z), V(-wt, y1, z), V(-wb, ym, z),
+        ])
+    p.loft(hull_rings, 'primary', cap_start=True, cap_end=True)
+    # Recessed lower armored undertray & raked front chin splitter.
+    box(p, (0, .18, 0), (W * .78, .10, L * .86), 'secondary')
+    box(p, (0, .22, 1.92), (W * .84, .06, .34), 'metal', corner=.05)
+    # Sculpted twin hood vents + center ridge crest.
+    box(p, (0, .60, 1.18), (.42, .05, .96), 'secondary', up=V(0, 1, .16).normalized(), corner=.03)
     for k in range(4):
-        box(p, (0, .66, 1.02 + k * .14), (.82, .025, .05), 'secondary')
-    # Wrap-around cabin with structural pillars and interior dash silhouette.
+        box(p, (0, .61 - k * .02, 1.00 + k * .14), (.94 - k * .06, .025, .05), 'metal')
+    # Raked wrap-around faceted canopy with structural A/B/C pillars.
     rings = []
-    for y, scale, z in ((.62, 1.0, -.10), (.92, .84, -.16), (1.20, .66, -.22)):
-        w, d = W * .80 * scale, L * .48 * scale
+    for y, scale, z in ((.66, 1.0, -.12), (.96, .82, -.18), (1.20, .64, -.24)):
+        w, d = W * .78 * scale, L * .46 * scale
         rings.append([V(sx * w / 2, y, z + sz * d / 2) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
     p.loft(rings, 'hair', cap_end=True)
     for sx in (-1, 1):
-        rod(p, (sx * .70, .64, .78), (sx * .47, 1.18, .36), .03, 'secondary', 4)
-        rod(p, (sx * .70, .64, -.10), (sx * .48, 1.18, -.20), .03, 'secondary', 4)
-        rod(p, (sx * .70, .64, -.98), (sx * .47, 1.18, -.78), .03, 'secondary', 4)
-        # Side armor skirts, checkered taxi stripe, mirrors, and door seams.
-        box(p, (sx * (W / 2 + .02), .36, -.02), (.08, .12, 2.95), 'secondary', corner=.03)
-        box(p, (sx * (W / 2 + .06), .74, .62), (.12, .08, .12), 'secondary')
-        quad(p, (sx * .915, .48, 0), (0, 0, -sx), Y, 2.90, .10, 'accent')
-        for k in range(10):
-            quad(p, (sx * .918, .48, -1.20 + k * .26), (0, 0, -sx), Y, .12, .08, 'secondary' if k % 2 else 'eye')
-    # Roof TAXI beacon housing, vent rack, and antennas.
-    box(p, (0, 1.24, -.20), (.82, .10, .44), 'metal', corner=.04)
-    box(p, (0, 1.37, -.20), (.68, .18, .32), 'eye', corner=.04)
-    box(p, (0, 1.37, -.03), (.44, .10, .02), 'accent')
-    box(p, (0, 1.37, -.37), (.44, .10, .02), 'accent')
+        rod(p, (sx * .68, .66, .74), (sx * .46, 1.18, .32), .028, 'secondary', 4)
+        rod(p, (sx * .68, .66, -.12), (sx * .47, 1.18, -.22), .026, 'secondary', 4)
+        rod(p, (sx * .68, .66, -.96), (sx * .46, 1.18, -.78), .028, 'secondary', 4)
+        # Side armor skirts, glowing sill strip, aerodynamic side mirrors, and checkered taxi band.
+        box(p, (sx * .92, .34, -.02), (.08, .12, 2.75), 'secondary', corner=.03)
+        box(p, (sx * .96, .34, -.02), (.025, .04, 2.40), 'eye')
+        box(p, (sx * .94, .74, .60), (.14, .07, .12), 'secondary', corner=.02)
+        quad(p, (sx * .922, .48, 0), (0, 0, -sx), Y, 2.60, .09, 'accent')
+        for k in range(9):
+            quad(p, (sx * .926, .48, -1.04 + k * .26), (0, 0, -sx), Y, .12, .07, 'secondary' if k % 2 else 'eye')
+    # Roof TAXI beacon housing, cyber antenna rack, and twin radio masts.
+    box(p, (0, 1.24, -.22), (.82, .09, .44), 'metal', corner=.04)
+    box(p, (0, 1.36, -.22), (.68, .17, .32), 'eye', corner=.04)
+    box(p, (0, 1.36, -.055), (.44, .09, .02), 'accent')
+    box(p, (0, 1.36, -.385), (.44, .09, .02), 'accent')
     for x in (-.28, .28):
-        rod(p, (x, 1.22, -.66), (x, 1.56, -.74), .012, 'metal', 4)
-    # Recessed front bumper, slatted grille, twin headlights, rear louvers and thrusters.
-    box(p, (0, .28, L / 2 + .04), (W * .94, .14, .14), 'metal', corner=.04)
+        rod(p, (x, 1.21, -.66), (x, 1.54, -.74), .012, 'metal', 4)
+    # Recessed slatted nose intake grille, sleek wrap-around LED headlights, rear louvers & twin afterburners.
     for k in range(3):
-        box(p, (0, .38 + k * .06, L / 2 + .01), (.88, .025, .04), 'secondary')
+        box(p, (0, .32 + k * .045, 1.94), (.74, .02, .04), 'secondary')
+    box(p, (0, .42, 1.95), (1.16, .065, .045), 'eye')
     for sx in (-1, 1):
-        box(p, (sx * .62, .48, L / 2 + .01), (.38, .10, .05), 'eye')
-        box(p, (sx * .62, .50, -L / 2 - .01), (.44, .10, .05), 'accent')
-        p.prism(V(sx * .46, .34, -L / 2 + .06), V(sx * .46, .34, -L / 2 - .14), .13, .15, 8, 'metal', up=Y)
-        quad(p, (sx * .46, .34, -L / 2 - .142), -X, Y, .18, .18, 'eye')
+        box(p, (sx * .56, .52, -1.94), (.46, .085, .05), 'accent')
+        p.prism(V(sx * .44, .36, -1.86), V(sx * .44, .36, -2.08), .14, .16, 8, 'metal', up=Y)
+        quad(p, (sx * .44, .36, -2.082), -X, Y, .20, .20, 'eye')
     for k in range(4):
-        box(p, (0, .64 - k * .02, -1.16 - k * .16), (1.12, .035, .09), 'metal', up=V(0, 1, .3).normalized())
-    box(p, (0, .64, -1.80), (1.56, .06, .24), 'secondary', up=V(0, 1, -.25).normalized())
+        box(p, (0, .70 - k * .022, -1.10 - k * .17), (1.06, .035, .09), 'metal', up=V(0, 1, .3).normalized())
+    box(p, (0, .72, -1.78), (1.56, .055, .24), 'secondary', up=V(0, 1, -.25).normalized())
 
 
 @asset('hover_van', 'Boxy Hover Courier Van')

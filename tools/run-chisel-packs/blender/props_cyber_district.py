@@ -115,59 +115,82 @@ def window_strip(p, x, z, y, width, height, normal, panes):
 
 
 def prop_lantern_noodle_bar(p):
-    box(p, (0, 0.09, -0.02), (2.49, 0.18, 1.05), 'secondary', cap_end=False)
-    box(p, (0, 0.51, -0.02), (2.61, 0.72, 1.14), 'primary', corner=0.14, cap_end=False)
-    counter = [(0.85, 1.34, 0.65), (0.908, 1.34, 0.65),
-               (0.924, 1.40, 0.73), (0.96, 1.40, 0.73)]
-    p.loft([rect_ring(V(0, h, 0.01), X, Z, w, d, 0.12) for h, w, d in counter],
+    # Synty Cyber City street noodle counter: chamfered framed body, glowing under-bar LED strip,
+    # foot-rail, corrugated steel canopy with 3 staggered glowing lanterns, and rich ramen/condiment clutter.
+    box(p, (0, 0.08, -0.02), (2.52, 0.16, 1.06), 'secondary', cap_end=False)
+    box(p, (0, 0.51, -0.02), (2.60, 0.72, 1.12), 'primary', corner=0.10, cap_end=False)
+    # Corner armored bumper guards and tubular steel foot-rail along the customer side.
+    for sx in (-1, 1):
+        box(p, (sx * 1.26, 0.52, 0.52), (0.12, 0.76, 0.12), 'secondary', corner=0.02)
+    rod(p, (-1.18, 0.18, 0.66), (1.18, 0.18, 0.66), 0.022, 'metal', 6)
+    for x in (-1.04, 0.0, 1.04):
+        rod(p, (x, 0.18, 0.52), (x, 0.18, 0.66), 0.018, 'metal', 4)
+        rod(p, (x, 0.02, 0.66), (x, 0.18, 0.66), 0.018, 'metal', 4)
+    # Beveled counter top with recessed glowing under-bar neon strip.
+    counter = [(0.85, 1.33, 0.63), (0.905, 1.33, 0.63),
+               (0.922, 1.39, 0.72), (0.96, 1.39, 0.72)]
+    p.loft([rect_ring(V(0, h, 0.01), X, Z, w, d, 0.10) for h, w, d in counter],
            'metal', band_regions=['secondary', 'secondary', 'metal'], cap_start=True, cap_end=True)
-    p.face([p.vert(v) for v in rect_ring(V(0.29, 0.51, 0.553), X, Y, 0.90, 0.31)],
-           'secondary', toward=Z)
-    for x, pull in ((-0.14, 0.12), (0.72, 0.46)):
-        p.plate(V(x, 0.51, 0.554), Z, Y, 0.82, 0.55, 0.023, 'primary', shrink=0.94)
-        box(p, (pull, 0.705, 0.591), (0.14, 0.031, 0.043), 'metal')
-    for y in (0.39, 0.49, 0.59):
-        p.face([p.vert(v) for v in rect_ring(V(-0.85, y, 0.552), X, Y, 0.20, 0.021)],
-               'secondary', toward=Z)
+    box(p, (0, 0.885, 0.65), (2.46, 0.032, 0.032), 'eye')
+    # Framed recessed front cabinet bays with handles and louvered vent grille.
+    for x, pull in ((-0.78, -0.52), (0.0, 0.24), (0.78, 0.54)):
+        p.plate(V(x, 0.51, 0.545), Z, Y, 0.66, 0.54, 0.024, 'secondary', shrink=0.94)
+        p.plate(V(x, 0.51, 0.568), Z, Y, 0.56, 0.44, 0.014, 'hair', shrink=0.95)
+        box(p, (pull, 0.64, 0.592), (0.14, 0.028, 0.036), 'metal')
+    for y in (0.34, 0.44, 0.54):
+        box(p, (-0.78, y, 0.585), (0.42, 0.024, 0.018), 'metal')
+    # Corner rear steel stanchions with diagonal canopy braces and purlin ribs.
     for x, h in ((-1.19, 2.36), (1.15, 2.26)):
-        box(p, (x, (h + 0.96) / 2, -0.52), (0.12, h - 0.96, 0.14), 'hair',
-            cap_start=False)
-        rod(p, (x, h - 0.47, -0.51), (x, h - 0.034, 0.655), 0.037, 'metal', 4)
+        box(p, (x, (h + 0.96) / 2, -0.52), (0.12, h - 0.96, 0.14), 'secondary', cap_start=False)
+        box(p, (x, (h + 0.96) / 2, -0.44), (0.04, h - 1.12, 0.03), 'accent')
+        rod(p, (x, h - 0.52, -0.51), (x, h - 0.034, 0.66), 0.035, 'metal', 5)
+        rod(p, (x, h - 0.12, -0.51), (x, h - 0.04, 0.66), 0.026, 'secondary', 4)
+    # Corrugated folded steel roof with ribs and glowing front fascia bar.
     folded_roof(p, [(-1.43, 2.41), (-0.52, 2.41), (-0.29, 2.30),
-                    (0.50, 2.277), (1.43, 2.32)], -0.78, 0.78, 0.038)
-    paper_lamp(p, -0.65, 2.35, 0.62, 0.17)
-    rod(p, (0.58, 2.17, 0.655), (1.34, 2.205, 0.655), 0.037, 'metal', 5)
-    box(p, (1.00, 2.04, 0.655), (0.54, 0.31, 0.04), 'skin', taper=(1.08, 1))
-    exchange_stamp(p, 1.00, 2.03, 0.677, 0.21)
-    for x, h in ((-0.78, 2.41), (1.15, 2.307)):
-        p.face([p.vert(V(x + dx, h + dy, z)) for dx, dy, z in
-                ((-0.012, 0.001, -0.78), (0.012, 0.001, -0.78),
-                 (0.012, -0.059, 0.78), (-0.012, -0.059, 0.78))], 'metal', toward=Y)
+                    (0.50, 2.277), (1.43, 2.32)], -0.78, 0.78, 0.04)
+    for x in (-1.12, -0.60, -0.05, 0.52, 1.08):
+        box(p, (x, 2.38, 0.0), (0.045, 0.045, 1.54), 'metal')
+    box(p, (0, 2.26, 0.77), (2.78, 0.09, 0.045), 'secondary')
+    box(p, (0, 2.26, 0.796), (2.60, 0.036, 0.016), 'accent')
+    # Three staggered glowing paper lanterns suspended along the front awning rail.
+    rod(p, (-1.28, 2.22, 0.655), (1.28, 2.18, 0.655), 0.024, 'metal', 5)
+    for lx, ly, lr in ((-0.92, 2.20, 0.15), (-0.18, 2.16, 0.17), (0.52, 2.18, 0.14)):
+        paper_lamp(p, lx, ly, 0.65, lr)
+    # Hanging side neon sign plaque on the right end.
+    box(p, (1.06, 2.02, 0.655), (0.50, 0.30, 0.045), 'secondary', taper=(1.04, 1))
+    box(p, (1.06, 2.02, 0.680), (0.42, 0.22, 0.012), 'eye')
+    exchange_stamp(p, 1.06, 2.02, 0.690, 0.18)
     window_strip(p, 0, -0.59, 0.49, 2.14, 0.46, -Z, 3)
-    p.lathe([(0.115, 0.96), (0.13, 0.99), (0.26, 1.105), (0.29, 1.15),
-             (0.26, 1.15), (0.25, 1.135)], 9, 'accent', center=(0.03, 0, 0.34),
-            band_regions=['hair', 'skin', 'secondary', 'skin', 'hair'])
-    p.lathe([(0.25, 1.135)], 9, 'accent', center=(0.03, 0, 0.34), cap_end=True)
-    p.lathe([(0.085, 1.135), (0.081, 1.163), (0.044, 1.174), (0.034, 1.182)], 7, 'accent',
-            center=(0.115, 0, 0.39), scale_z=0.73, band_regions=['skin', 'skin', 'accent'],
-            cap_end=True)
-    for x, z in ((-0.075, 0.39), (-0.035, 0.34), (-0.10, 0.32)):
-        box(p, (x, 1.147, z), (0.053, 0.024, 0.028), 'eye', right=V(0.8, 0, 0.6),
-            cap_start=False)
-    for z in (0.43, 0.47):
-        points = [(-0.135, z), (-0.080, z + 0.014), (-0.03, z - 0.008), (0.022, z)]
-        for (x0, z0), (x1, z1) in zip(points, points[1:]):
-            p.face([p.vert(V(x, 1.14, depth)) for x, depth in
-                    ((x0, z0), (x0, z0 + 0.012), (x1, z1 + 0.012), (x1, z1))],
-                   'skin', toward=Y)
-    for offset in (0, 0.046):
-        p.prism((-0.31, 1.20, 0.16 + offset), (0.23, 1.154, 0.41 + offset),
-                0.014, 0.007, 4, 'hair')
-    dispenser_x = 1.19
-    p.lathe([(0.17, 0.96), (0.20, 1.00), (0.20, 1.21), (0.14, 1.27),
-             (0.06, 1.27), (0.06, 1.31)], 7, 'metal', center=(dispenser_x, 0, -0.24),
-            cap_end=True, band_regions=['hair', 'skin', 'accent', 'metal', 'hair'])
-    rod(p, (dispenser_x, 1.06, -0.06), (dispenser_x, 1.06, 0.08), 0.038, 'metal', 4)
+    # Realistic-scale counter storytelling: 3 ramen bowls with soup & chopsticks, stacked bowls,
+    # steaming broth cauldron with ladle, condiment bottle caddy, and tabletop menu stand.
+    for bx, bz, bowl_r in ((-0.72, 0.36, 'accent'), (-0.04, 0.38, 'skin'), (0.56, 0.34, 'accent')):
+        p.lathe([(0.065, 0.96), (0.075, 0.985), (0.145, 1.065), (0.155, 1.095),
+                 (0.140, 1.095), (0.135, 1.080)], 8, bowl_r, center=(bx, 0, bz),
+                band_regions=['secondary', bowl_r, 'secondary', bowl_r, 'hair'])
+        p.lathe([(0.135, 1.080)], 8, 'skin', center=(bx, 0, bz), cap_end=True)
+        for off in (0.0, 0.022):
+            p.prism((bx - 0.14, 1.12, bz - 0.07 + off), (bx + 0.13, 1.095, bz + 0.05 + off),
+                    0.008, 0.005, 4, 'hair')
+    # Stacked spare ceramic bowls + condiment caddy (soy, chili, sesame bottles + napkin box).
+    for k in range(3):
+        p.lathe([(0.06, 0.96 + k * 0.055), (0.12, 1.015 + k * 0.055)], 8, 'skin',
+                center=(-0.38, 0, 0.05), cap_start=True, cap_end=True)
+    box(p, (0.28, 0.995, 0.02), (0.34, 0.07, 0.20), 'secondary', corner=0.015)
+    for dx, role in ((-0.10, 'accent'), (0.0, 'eye'), (0.10, 'skin')):
+        p.lathe([(0.032, 1.03), (0.034, 1.15), (0.016, 1.20)], 6, role,
+                center=(0.28 + dx, 0, 0.02), cap_end=True)
+    box(p, (-1.06, 1.05, 0.18), (0.16, 0.18, 0.12), 'secondary', corner=0.015)
+    box(p, (-1.06, 1.08, 0.245), (0.12, 0.10, 0.01), 'eye')
+    # Steaming broth cauldron with ladle and subtle rising steam wisps on right rear.
+    dispenser_x = 1.06
+    p.lathe([(0.17, 0.96), (0.20, 1.00), (0.20, 1.24), (0.16, 1.29),
+             (0.08, 1.29), (0.08, 1.33)], 8, 'metal', center=(dispenser_x, 0, -0.22),
+            cap_end=True, band_regions=['secondary', 'metal', 'accent', 'metal', 'secondary'])
+    rod(p, (dispenser_x, 1.08, -0.04), (dispenser_x, 1.08, 0.08), 0.03, 'metal', 4)
+    rod(p, (dispenser_x - 0.06, 1.24, -0.22), (dispenser_x - 0.18, 1.54, -0.26), 0.012, 'metal', 4)
+    for dy, r, dx in ((1.46, 0.09, 0.02), (1.66, 0.11, -0.03)):
+        p.lathe([(0.02, dy - r), (r, dy), (0.02, dy + r * 0.85)], 5, 'skin',
+                center=(dispenser_x + dx, 0, -0.22), cap_end=True)
 
 
 def prop_cyber_apartment(p):
@@ -327,34 +350,51 @@ def prop_menu_easel(p):
 
 
 def prop_fish_display(p):
-    for x in (-0.62, 0.62):
-        box(p, (x, 0.36, 0), (0.16, 0.72, 0.67), 'metal')
-    box(p, (0, 0.74, 0), (1.59, 0.18, 0.85), 'primary', taper=(1.07, 1.06))
-    # Crushed-ice tray bed + varied angled fish + stacked market crate on right end (breaks 4-clone rhythm).
-    box(p, (-0.18, 0.84, 0.0), (1.06, 0.05, 0.66), 'skin', ao=0.10)
+    # Synty Cyber City night-market street-food & chilled seafood display counter:
+    # framed steel trestle base with lower crate shelf, glowing under-lip LED strip,
+    # chilled ice bed with sculpted cyber-fish, bento trays, condiment jars, and holo price sign.
+    for x in (-0.64, 0.64):
+        box(p, (x, 0.36, 0), (0.14, 0.72, 0.68), 'secondary', corner=0.02)
+        for sz in (-0.28, 0.28):
+            box(p, (x, 0.36, sz), (0.18, 0.72, 0.08), 'metal')
+    # Lower storage shelf with stacked supply crates.
+    box(p, (0, 0.20, 0), (1.18, 0.04, 0.58), 'metal')
+    box(p, (-0.28, 0.34, 0.02), (0.44, 0.24, 0.42), 'primary', corner=0.02)
+    box(p, (0.28, 0.32, -0.02), (0.38, 0.20, 0.38), 'accent', corner=0.02)
+    # Chamfered insulated tray body with glowing cyan under-lip neon bar.
+    box(p, (0, 0.74, 0), (1.62, 0.18, 0.86), 'secondary', taper=(1.05, 1.04), corner=0.03)
+    for sz in (-0.435, 0.435):
+        box(p, (0, 0.74, sz), (1.50, 0.032, 0.02), 'eye')
+    # Crushed-ice tray bed + sculpted chilled fish + bento trays & condiment jars.
+    box(p, (-0.18, 0.84, 0.0), (1.08, 0.05, 0.68), 'hair', ao=0.14)
     for x, z_off, yaw_dx, scale_r, col in (
-        (-0.52, -0.04, 0.06, 1.05, 'metal'),
-        (-0.18, 0.06, -0.05, 0.88, 'hair'),
-        (0.14, -0.05, 0.08, 1.12, 'metal'),
+        (-0.52, -0.05, 0.05, 0.92, 'metal'),
+        (-0.20, 0.06, -0.04, 0.84, 'skin'),
+        (0.10, -0.04, 0.06, 0.96, 'metal'),
     ):
         p.tube(
             [
-                V(x - yaw_dx, 0.885, -0.20 + z_off),
-                V(x, 0.91, -0.01 + z_off),
-                V(x + yaw_dx * 0.7, 0.92, 0.13 + z_off),
-                V(x + yaw_dx * 1.1, 0.90, 0.22 + z_off),
+                V(x - yaw_dx, 0.88, -0.18 + z_off),
+                V(x, 0.905, -0.01 + z_off),
+                V(x + yaw_dx * 0.7, 0.912, 0.12 + z_off),
+                V(x + yaw_dx * 1.1, 0.895, 0.20 + z_off),
             ],
-            [0.028 * scale_r, 0.090 * scale_r, 0.072 * scale_r, 0.018 * scale_r],
+            [0.024 * scale_r, 0.072 * scale_r, 0.058 * scale_r, 0.016 * scale_r],
             6,
             col,
             cap_start=True,
             cap_end=True,
         )
-        p.prism((x - yaw_dx, 0.87, -0.17 + z_off), (x - yaw_dx * 1.4, 0.86, -0.30 + z_off), 0.025, 0.082, 3, 'accent')
-        box(p, (x + yaw_dx * 0.8, 0.97, 0.10 + z_off), (0.030, 0.024, 0.032), 'eye')
-    # Side condiment basket & price board on the right end of the stall.
-    box(p, (0.55, 0.94, 0.04), (0.36, 0.22, 0.44), 'secondary', corner=0.03)
-    box(p, (0.55, 1.08, -0.10), (0.28, 0.18, 0.03), 'accent', ao=0.08)
+        p.prism((x - yaw_dx, 0.87, -0.16 + z_off), (x - yaw_dx * 1.35, 0.86, -0.27 + z_off), 0.022, 0.068, 3, 'accent')
+        box(p, (x + yaw_dx * 0.8, 0.945, 0.09 + z_off), (0.024, 0.020, 0.024), 'eye')
+    # Right-side bento stack, condiment bottles, and angled glowing holographic price plaque.
+    box(p, (0.55, 0.91, 0.10), (0.34, 0.14, 0.34), 'primary', corner=0.02)
+    box(p, (0.55, 0.99, 0.10), (0.28, 0.04, 0.28), 'skin')
+    for dz, role in ((-0.22, 'accent'), (-0.12, 'eye')):
+        spindle(p, 0.56, dz, [(0.032, 0.84), (0.034, 0.98), (0.016, 1.02)], role, 6)
+    rod(p, (0.55, 0.84, -0.34), (0.55, 1.12, -0.34), 0.016, 'metal', 4)
+    box(p, (0.55, 1.18, -0.34), (0.36, 0.22, 0.04), 'secondary', corner=0.02)
+    box(p, (0.55, 1.18, -0.315), (0.30, 0.15, 0.015), 'eye')
 
 
 def prop_market_scale(p):

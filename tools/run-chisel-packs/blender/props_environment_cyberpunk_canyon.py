@@ -94,60 +94,113 @@ def ac_unit(p, x, y, z, facing=1):
 
 @asset('canyon_gallery_walk', 'Stacked Gallery Walk')
 def gallery_walk(p):
+    # Synty Cyber City multi-tier noodle promenade: ribbed architectural wall paneling,
+    # cluttered street-food counter with stools & lanterns, chamfered steel columns, and dense upper detailing.
     back, face = -1.6, -1.48
-    # The back wall carries the shop, the first floor rooms, and the upper flats.
+    # Ribbed back wall carrying ground shop, first floor rooms, and upper flats.
     box(p, (0, 4.32, back + .12), (4, 8.64, .24), 'primary')
-    # Ground: a lit shop window with a half shutter, a door, and a fascia sign.
-    front(p, -.55, 1.20, face + .01, 2.30, 1.55, 'hair')
-    front(p, -.55, 1.45, face + .02, 2.10, .90, 'eye', ao=.15)
-    box(p, (-.55, 1.88, face + .04), (2.40, .40, .06), 'metal')
-    front(p, 1.35, 1.05, face + .01, .90, 2.10, 'secondary')
-    front(p, 1.35, 2.20, face + .02, .70, .08, 'eye', ao=.2)
-    box(p, (-.20, 2.38, face + .10), (3.60, .30, .20), 'secondary')
-    text(p, 'OPEN', -.75, 2.38, face + .201, .20, 'accent', weight=.24)
-    front(p, .75, 2.38, face + .201, .50, .14, 'skin', ao=.2)
-    # The stall counter stands under the first deck.
-    box(p, (-.55, .50, .55), (2.60, 1.0, .60), 'secondary')
-    box(p, (-.55, 1.03, .62), (2.80, .06, .80), 'metal')
-    front(p, -.55, .70, .851, 2.40, .10, 'eye', ao=.2)
-    for x, role in ((-1.40, 'accent'), (-.80, 'skin'), (-.20, 'accent')):
-        spindle(p, x, .55, [(.10, 1.06), (.16, 1.12), (.17, 1.20)], role, 6)
-    for x in (-1.20, .10):
-        spindle(p, x, 1.25, [(.16, 0), (.04, .06), (.04, .62), (.18, .66), (.18, .72)], 'metal', 6)
-    # First walk deck on two columns, with a glass guard and soffit lights.
+    # Vertical structural steel pilasters and horizontal cornice ledges break up the flat wall mass.
+    for x in (-1.94, -.04, 1.94):
+        box(p, (x, 4.32, face + .04), (.12, 8.58, .08), 'secondary')
+    for y in (2.68, 5.48, 8.54):
+        box(p, (0, y, face + .06), (4.0, .14, .12), 'metal')
+    # Ground shop: deeply framed illuminated window, corrugated half-shutter, steel door, and framed neon fascia.
+    box(p, (-.55, 1.24, face + .04), (2.42, 1.66, .08), 'secondary')
+    front(p, -.55, 1.24, face + .082, 2.26, 1.50, 'hair')
+    front(p, -.55, 1.42, face + .086, 2.08, .88, 'eye', ao=.16)
+    for k in range(3):
+        box(p, (-.55, 1.72 + k * .11, face + .095), (2.30, .08, .04), 'metal' if k % 2 == 0 else 'secondary')
+    box(p, (-.55, 1.66, face + .11), (2.34, .035, .04), 'accent')
+    box(p, (1.35, 1.06, face + .04), (.98, 2.12, .08), 'secondary')
+    front(p, 1.35, 1.06, face + .082, .82, 1.98, 'hair')
+    box(p, (1.04, 1.02, face + .10), (.05, .26, .05), 'metal')
+    box(p, (1.35, 2.20, face + .07), (.76, .09, .06), 'accent')
+    # Backlit fascia sign box with chamfered trim.
+    box(p, (-.18, 2.38, face + .12), (3.58, .32, .22), 'secondary', corner=.03)
+    box(p, (-.18, 2.53, face + .14), (3.62, .035, .24), 'metal')
+    text(p, 'OPEN', -.78, 2.38, face + .232, .20, 'accent', weight=.24)
+    front(p, .76, 2.38, face + .232, .64, .14, 'eye', ao=.22)
+    # Detailed street-food counter with recessed panels, foot-rail, glowing neon edge, bowls, condiments & stools.
+    box(p, (-.55, .08, .55), (2.64, .16, .64), 'secondary')
+    box(p, (-.55, .54, .55), (2.60, .86, .58), 'secondary', corner=.04)
+    for cx in (-1.36, -.55, .26):
+        box(p, (cx, .54, .85), (.72, .62, .03), 'primary')
+        box(p, (cx, .54, .87), (.60, .48, .02), 'hair')
+    box(p, (-.55, 1.02, .60), (2.82, .07, .82), 'metal', corner=.025)
+    box(p, (-.55, .95, .96), (2.66, .035, .035), 'accent')
+    rod(p, (-1.78, .18, .96), (.68, .18, .96), .02, 'metal', 5)
+    # Properly scaled ramen bowls with broth & chopsticks, stacked bowls, condiment bottles, and steaming broth pot.
+    for bx, role in ((-1.38, 'skin'), (-.86, 'accent'), (-.30, 'skin')):
+        spindle(p, bx, .62, [(.055, 1.06), (.115, 1.125), (.12, 1.145)], role, 8)
+        spindle(p, bx, .62, [(.10, 1.138), (.005, 1.14)], 'eye', 6)
+        rod(p, (bx - .11, 1.16, .58), (bx + .11, 1.14, .66), .007, 'metal', 3)
+    for k in range(3):
+        spindle(p, .16, .54, [(.05, 1.06 + k * .045), (.105, 1.105 + k * .045)], 'skin', 6)
+    for dx, role in ((.44, 'accent'), (.54, 'eye'), (.64, 'skin')):
+        spindle(p, dx, .52, [(.028, 1.06), (.03, 1.18), (.014, 1.22)], role, 6)
+    spindle(p, -1.66, .48, [(.14, 1.06), (.15, 1.26), (.12, 1.30)], 'metal', 8)
+    rod(p, (-1.62, 1.22, .48), (-1.54, 1.48, .42), .01, 'metal', 4)
+    # Three detailed bar stools with circular footrest rings and low backrests.
+    for x in (-1.34, -.55, .24):
+        spindle(p, x, 1.24, [(.17, 0), (.17, .03), (.035, .06), (.035, .64)], 'metal', 6)
+        spindle(p, x, 1.24, [(.14, .22), (.14, .25)], 'metal', 6)
+        spindle(p, x, 1.24, [(.17, .64), (.18, .72)], 'accent', 6)
+        box(p, (x, .84, 1.39), (.24, .14, .035), 'secondary', corner=.015)
+    # First walk deck on chamfered armored steel columns with diagonal gussets and hanging paper lanterns.
     box(p, (0, 2.70, 0), (4, .20, 3.20), 'secondary')
-    down(p, 0, 2.599, .55, 3.60, .14, 'eye', ao=.2)
-    for x in (-1.86, 1.86):
-        box(p, (x, 1.30, 1.42), (.16, 2.60, .16), 'metal')
+    box(p, (0, 2.72, 1.60), (4.0, .14, .06), 'metal')
+    box(p, (0, 2.66, 1.635), (3.80, .04, .02), 'accent')
+    down(p, 0, 2.599, .55, 3.60, .12, 'eye', ao=.2)
+    for x in (-1.84, 1.84):
+        box(p, (x, .16, 1.42), (.32, .32, .32), 'secondary', corner=.04)
+        box(p, (x, .36, 1.42), (.26, .08, .26), 'accent', corner=.03)
+        box(p, (x, 1.46, 1.42), (.20, 2.28, .20), 'metal', corner=.03)
+        box(p, (x, 1.56, 1.525), (.05, 1.60, .02), 'accent')
+        sx = 1 if x < 0 else -1
+        rod(p, (x, 2.04, 1.42), (x + sx * .44, 2.58, 1.42), .035, 'metal', 4)
+    # Three warm ribbed paper lanterns hanging under the first deck fascia.
+    for lx in (-1.15, 0.0, 1.15):
+        rod(p, (lx, 2.59, 1.22), (lx, 2.40, 1.22), .008, 'metal', 4)
+        spindle(p, lx, 1.22, [(.04, 2.04), (.13, 2.14), (.13, 2.28), (.04, 2.40)], 'eye', 8)
+        spindle(p, lx, 1.22, [(.05, 2.00), (.05, 2.04)], 'secondary', 6)
     railing(p, -2, 2, 2.80, 1.50)
-    # First floor rooms: two windows, a door, and an air conditioner.
-    front(p, -1.05, 4.10, face + .01, 1.40, 1.10, 'hair')
-    front(p, -1.05, 4.05, face + .02, .60, .70, 'skin', ao=.15)
-    front(p, .45, 4.10, face + .01, 1.0, 1.10, 'hair')
-    front(p, 1.45, 3.85, face + .01, .80, 2.0, 'secondary')
-    front(p, 1.45, 4.90, face + .02, .60, .06, 'accent', ao=.2)
-    ac_unit(p, .40, 5.05, face)
-    # A blade sign hangs at the front corner between the decks.
-    box(p, (1.93, 4.20, 1.10), (.12, 2.0, .70), 'secondary')
+    # First floor rooms: chamfered window hoods, mullioned panes, door, and louvered AC unit with pipe.
+    for wx, ww in ((-1.05, 1.44), (.45, 1.04)):
+        box(p, (wx, 4.10, face + .04), (ww + .12, 1.22, .08), 'secondary')
+        front(p, wx, 4.10, face + .082, ww, 1.10, 'hair')
+        box(p, (wx, 4.74, face + .18), (ww + .18, .07, .32), 'metal')
+    front(p, -1.05, 4.05, face + .086, .62, .72, 'eye', ao=.16)
+    box(p, (1.45, 3.85, face + .04), (.88, 2.04, .08), 'secondary')
+    front(p, 1.45, 3.85, face + .082, .76, 1.94, 'hair')
+    front(p, 1.45, 4.92, face + .082, .62, .07, 'accent', ao=.22)
+    ac_unit(p, .42, 5.06, face)
+    rod(p, (.82, 5.06, face + .18), (.82, 4.45, face + .18), .022, 'metal', 4)
+    # Framed neon blade sign cantilevered on steel brackets between decks.
+    for y in (3.45, 4.95):
+        rod(p, (1.93, y, .65), (1.93, y, 1.10), .025, 'metal', 4)
+    box(p, (1.93, 4.20, 1.10), (.14, 2.04, .74), 'secondary', corner=.03)
     for side in (-1, 1):
-        for i, (y, w) in enumerate(((4.85, .46), (4.40, .30), (3.95, .46), (3.50, .36))):
-            side_mark(p, 1.93 + side * .061, y, 1.10, w, .24, 'accent' if i % 2 else 'eye', side, ao=.2)
-    # Second walk deck on two brackets.
+        for i, (y, w) in enumerate(((4.85, .48), (4.40, .32), (3.95, .48), (3.50, .38))):
+            side_mark(p, 1.93 + side * .072, y, 1.10, w, .24, 'accent' if i % 2 else 'eye', side, ao=.2)
+    # Second walk deck on gusseted steel brackets.
     box(p, (0, 5.50, -.68), (4, .18, 1.84), 'secondary')
+    box(p, (0, 5.50, .24), (4.0, .12, .05), 'metal')
     down(p, 0, 5.409, -.40, 3.60, .10, 'accent', ao=.2)
-    for x in (-1.6, 1.6):
-        rod(p, (x, 4.40, face + .02), (x, 5.41, .10), .06, 'metal', 4)
+    for x in (-1.62, 0.0, 1.62):
+        rod(p, (x, 4.40, face + .04), (x, 5.41, .14), .055, 'metal', 4)
     railing(p, -2, 2, 5.59, .20, .95)
-    # Upper flats: a ribbon window, lit panes, a small balcony, and a roof parapet.
-    front(p, -.20, 7.05, face + .01, 3.20, 1.0, 'hair')
+    # Upper flats: framed ribbon window, lit panes, cantilevered steel awning, AC unit, roof parapet & pipes.
+    box(p, (-.20, 7.05, face + .04), (3.32, 1.12, .08), 'secondary')
+    front(p, -.20, 7.05, face + .082, 3.20, 1.0, 'hair')
     for x, role in ((-1.30, 'eye'), (.40, 'skin'), (1.05, 'eye')):
-        front(p, x, 7.05, face + .02, .55, .60, role, ao=.15)
-    box(p, (-1.0, 7.95, face + .30), (1.20, .08, .56), 'metal')
+        front(p, x, 7.05, face + .086, .55, .60, role, ao=.15)
+    box(p, (-1.0, 7.95, face + .30), (1.28, .08, .58), 'metal')
     ac_unit(p, 1.30, 8.0, face)
-    box(p, (0, 8.75, back + .20), (4.04, .22, .40), 'secondary')
-    # Two conduits climb the wall from the street to the roof.
+    box(p, (0, 8.75, back + .20), (4.04, .22, .40), 'secondary', corner=.04)
     for x in (-1.90, -1.76):
-        rod(p, (x, 0, face + .05), (x, 8.62, face + .05), .035, 'metal', 4)
+        rod(p, (x, 0, face + .07), (x, 8.62, face + .07), .038, 'metal', 5)
+        for y in (1.5, 3.8, 6.2):
+            box(p, (x, y, face + .07), (.11, .07, .10), 'secondary')
 
 
 @asset('canyon_sky_bridge', 'Glazed Canyon Sky Bridge')
@@ -200,55 +253,78 @@ def sky_lane(p):
 
 @asset('canyon_portal_gate', 'Megastructure Portal Gate')
 def portal_gate(p):
+    # Synty Cyber City megastructure checkpoint gantry: stepped chamfered armored pylons,
+    # diagonal steel buttresses, hooded signal stacks, ribbed overhead truss crest, and nested neon throat.
     H = 5.40
-    # Stepped pylons stand on each side of the road.
     for side in (-1, 1):
         x = side * 4.20
-        box(p, (x, H / 2, 0), (.80, H, 1.40), 'primary')
-        box(p, (x + side * .30, H * .40, .10), (.40, H * .80, 1.20), 'secondary')
-        box(p, (x - side * .41, 2.20, .40), (.04, 3.60, .10), 'eye', ao=.2)
-        box(p, (x - side * .41, 2.20, -.30), (.04, 3.60, .10), 'eye', ao=.2)
-        # Hazard bands wrap the foot of each pylon.
+        box(p, (x, .24, 0), (1.02, .48, 1.56), 'secondary', corner=.08)
+        box(p, (x, H / 2, 0), (.84, H, 1.40), 'primary', corner=.06)
+        box(p, (x + side * .30, H * .42, .08), (.42, H * .82, 1.22), 'secondary', corner=.05)
+        # Horizontal armored flange ribs and vertical conduit pipes on outer pylon faces.
+        for y in (1.35, 2.55, 3.75, 4.65):
+            box(p, (x, y, 0), (.92, .12, 1.48), 'metal', corner=.03)
+        for dz in (-.32, .32):
+            rod(p, (x + side * .48, .40, dz), (x + side * .48, H - .40, dz), .045, 'metal', 5)
+        # Diagonal inner buttress strut bracing the gantry header.
+        rod(p, (x - side * .34, 3.55, .42), (x - side * 1.18, 4.55, .42), .065, 'metal', 4)
+        box(p, (x - side * .43, 2.20, .40), (.045, 3.60, .10), 'eye', ao=.2)
+        box(p, (x - side * .43, 2.20, -.30), (.045, 3.60, .10), 'eye', ao=.2)
+        # Hazard bands wrapping pylon foot.
         for k in range(3):
-            front(p, x, .25 + k * .30, .701, .80, .14, 'skin' if k % 2 else 'accent', ao=.1)
-        # Lane signals face the approach.
-        for k, role in enumerate(('accent', 'eye')):
-            box(p, (x - side * .10, 3.90 - k * .36, .76), (.30, .28, .12), 'secondary')
-            front(p, x - side * .10, 3.90 - k * .36, .821, .18, .16, role, ao=.25)
-    # The header gantry carries a lit name band and two cameras.
-    box(p, (0, H - .45, .05), (9.20, .90, 1.30), 'primary')
-    box(p, (0, H - .45, .71), (7.20, .56, .04), 'hair')
-    text(p, 'FLOODLINE', 0, H - .45, .731, .30, 'eye', weight=.22)
+            front(p, x, .26 + k * .28, .705, .82, .13, 'skin' if k % 2 else 'accent', ao=.12)
+        # Hooded stacked lane signal housings facing approach.
+        for k, role in enumerate(('accent', 'eye', 'accent')):
+            sy = 4.02 - k * .36
+            box(p, (x - side * .10, sy, .78), (.34, .30, .16), 'secondary', corner=.03)
+            box(p, (x - side * .10, sy + .14, .88), (.36, .04, .14), 'metal')
+            front(p, x - side * .10, sy, .862, .20, .16, role, ao=.25)
+    # Chamfered armored header gantry with recessed backlit FLOODLINE marquee and upper rib crest.
+    box(p, (0, H - .46, .04), (9.24, .92, 1.32), 'primary', corner=.06)
+    box(p, (0, H - .94, .04), (8.90, .08, 1.24), 'metal')
+    for x in (-3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6):
+        box(p, (x, H - .46, .66), (.10, .86, .12), 'secondary')
+    box(p, (0, H - .46, .71), (7.28, .58, .05), 'hair')
+    text(p, 'FLOODLINE', 0, H - .46, .740, .30, 'eye', weight=.22)
+    for x in (-3.18, 3.18):
+        box(p, (x, H - .46, .725), (.46, .30, .05), 'secondary')
+        front(p, x, H - .46, .752, .38, .22, 'accent', ao=.25)
+    box(p, (0, H - .02, .70), (9.24, .06, .06), 'eye', ao=.2)
+    # Slim industrial truss crest along the top lip of the gantry (keeps height <= 5.41m!).
+    for x in (-3.4, -1.7, 0.0, 1.7, 3.4):
+        box(p, (x, H - .04, -.20), (.24, .08, .92), 'metal')
+    # Dual gimbal surveillance cameras and armored floodlights under header.
     for x in (-3.15, 3.15):
-        front(p, x, H - .45, .731, .40, .26, 'accent', ao=.25)
-    box(p, (0, H - .02, .70), (9.20, .05, .05), 'eye', ao=.2)
-    for x in (-3.2, 3.2):
-        box(p, (x, H - 1.05, .55), (.18, .18, .36), 'metal')
-        front(p, x, H - 1.05, .731, .10, .10, 'eye', ao=.25)
-    # Inside, ribbed tunnel walls and a dark throat lead into the block.
+        box(p, (x, H - 1.06, .52), (.22, .20, .42), 'metal', corner=.03)
+        box(p, (x, H - 1.06, .74), (.16, .14, .04), 'secondary')
+        front(p, x, H - 1.06, .762, .10, .10, 'eye', ao=.25)
+    for x in (-1.6, 0.0, 1.6):
+        box(p, (x, H - 1.02, .56), (.56, .10, .20), 'secondary')
+        down(p, x, H - 1.072, .56, .46, .12, 'eye', ao=.25)
+    # Ribbed tunnel walls and nested lit frames stepping back into the megastructure throat.
     for side in (-1, 1):
         side_mark(p, side * 3.79, 2.45, -.10, 1.20, 4.10, 'hair', -side)
     for z in (-.50, .10):
         box(p, (0, H - .96, z), (7.60, .14, .16), 'metal')
         down(p, 0, H - 1.031, z + .25, 7.0, .06, 'eye', ao=.2)
-    # Nested lit frames step back into the block, so the throat reads as a tunnel with depth.
     for k in range(3):
         z, hw, top = .28 - k * .33, 3.62 - k * .46, 4.40 - k * .36
         for side in (-1, 1):
-            box(p, (side * (hw - .12), top / 2, z), (.24, top, .14), 'primary')
-            box(p, (side * (hw - .25), top / 2, z + .075), (.03, top - .3, .02), 'eye', ao=.2)
-        box(p, (0, top - .12, z), (2 * hw, .24, .14), 'primary')
-        box(p, (0, top - .25, z + .075), (2 * hw - .5, .03, .02), 'eye', ao=.2)
+            box(p, (side * (hw - .12), top / 2, z), (.24, top, .14), 'primary', corner=.03)
+            box(p, (side * (hw - .25), top / 2, z + .075), (.035, top - .3, .025), 'eye', ao=.2)
+        box(p, (0, top - .12, z), (2 * hw, .24, .14), 'primary', corner=.03)
+        box(p, (0, top - .25, z + .075), (2 * hw - .5, .035, .025), 'eye', ao=.2)
     front(p, 0, 1.70, -.68, 4.40, 3.40, 'secondary', ao=-.15)
     front(p, 0, 2.70, -.675, 2.6, .22, 'eye', ao=.25)
     for x in (-.9, .9):
         front(p, x, .55, -.675, .30, .14, 'skin', ao=.25)
-    # Raised boom barriers rest on each side, clear of the trim strips.
+    # Raised boom barriers on armored control pedestals.
     for side in (-1, 1):
         start = V(side * 3.35, 1.10, .55)
         end = start + V(-side * .80, 2.60, 0)
-        rod(p, start, end, .05, 'skin', 4)
-        box(p, (side * 3.35, .55, .55), (.30, 1.10, .30), 'secondary')
+        rod(p, start, end, .05, 'skin', 5)
+        box(p, (side * 3.35, .55, .55), (.34, 1.10, .34), 'secondary', corner=.04)
+        front(p, side * 3.35, .86, .722, .18, .12, 'accent', ao=.2)
 
 
 @asset('canyon_cable_bundle', 'Sagging Cable Bundle')

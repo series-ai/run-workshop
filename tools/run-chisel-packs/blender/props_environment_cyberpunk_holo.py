@@ -393,28 +393,28 @@ def holo_tree(p):
 
 @asset('holo_sail', 'Angled Holo Sail')
 def holo_sail(p):
-    # Chamfered projector base, ribbed mast, emitter collars, and top beacon.
+    # Synty Cyber City sleek translucent-feel holographic energy sails on dark industrial rigging spars
+    # (replaces loud alternating zebra stripes with unified glowing cyan/magenta panels + crisp metal ribs).
     box(p, (0, .09, 0), (.78, .18, .78), 'secondary', corner=.14)
     spindle(p, 0, 0, [(.26, .18), (.20, .34)], 'metal', 8)
-    p.prism(V(0, .18, 0), V(0, 5.20, 0), .12, .085, 8, 'metal', up=Z)
+    p.prism(V(0, .18, 0), V(0, 5.20, 0), .11, .08, 8, 'secondary', up=Z)
     for y in (1.55, 2.65, 4.05, 4.95):
-        spindle(p, 0, 0, [(.17, y), (.17, y + .14)], 'secondary', 8)
-        spindle(p, 0, 0, [(.18, y + .04), (.18, y + .10)], 'eye', 8)
-    box(p, (0, 5.26, 0), (.28, .14, .28), 'secondary', corner=.05)
-    crystal(p, (0, 5.56, 0), .16, 'eye', 'accent', sides=5, stretch=1.4)
+        spindle(p, 0, 0, [(.16, y), (.16, y + .12)], 'metal', 8)
+        spindle(p, 0, 0, [(.17, y + .04), (.17, y + .08)], 'eye', 8)
+    box(p, (0, 5.26, 0), (.26, .14, .26), 'secondary', corner=.05)
+    crystal(p, (0, 5.56, 0), .15, 'eye', 'accent', sides=5, stretch=1.4)
 
-    # Three layered sweeping holographic sails with curved grid strips, glowing tubular frames, and anchor clamps.
+    # Three layered sweeping unified holographic canopies with slim structural rib seams & tension cables.
     sails = (
-        ([V(.12, 5.00, 0), V(3.55, 3.65, .95), V(2.70, 3.25, -1.45)], 'eye', 'hair', .26, 8),
-        ([V(.12, 4.15, .20), V(2.35, 2.85, 1.50), V(1.70, 2.50, -.35)], 'accent', 'hair', .20, 7),
-        ([V(.12, 3.25, -.15), V(1.90, 2.35, -.95), V(1.35, 2.05, .65)], 'eye', 'accent', .14, 6),
+        ([V(.12, 5.00, 0), V(3.55, 3.65, .95), V(2.70, 3.25, -1.45)], 'eye', 'metal', .24, 6),
+        ([V(.12, 4.18, .20), V(2.35, 2.95, 1.50), V(1.70, 2.65, -.35)], 'accent', 'metal', .18, 5),
+        ([V(.12, 3.48, -.15), V(1.90, 2.68, -.95), V(1.35, 2.48, .65)], 'eye', 'metal', .12, 5),
     )
-    for outline, role, band, billow, strips in sails:
+    for outline, role, frame_role, billow, strips in sails:
         a, b, c = outline
         n = (b - a).cross(c - a).normalized()
         for k in range(strips):
             t0, t1 = k / strips, (k + 1) / strips
-            # Subtle sail billow curve along the span.
             b0, b1 = sin(pi * t0) * billow, sin(pi * t1) * billow
             if k == 0:
                 pts = [a, a.lerp(b, t1) + n * b1, a.lerp(c, t1) + n * b1]
@@ -422,23 +422,25 @@ def holo_sail(p):
                 pts = [a.lerp(b, t0) + n * b0, a.lerp(b, t1) + n * b1,
                        a.lerp(c, t1) + n * b1, a.lerp(c, t0) + n * b0]
             for s in (-1, 1):
-                p.face([p.vert(q + n * (s * .007)) for q in pts], role if k % 2 == 0 else band, ao=.15,
-                       toward=n * s)
-        # Curved tubular edge borders around each sail.
+                p.face([p.vert(q + n * (s * .006)) for q in pts], role, ao=.18 - k * .02, toward=n * s)
+            # Subtle slim tension rib across the canopy every 2 panels.
+            if k in (2, 4):
+                p0, p1 = a.lerp(b, t0) + n * b0, a.lerp(c, t0) + n * b0
+                rod(p, p0, p1, .012, frame_role, 4)
+        # Slim dark-steel perimeter frame with glowing corner emitter clamps.
         for q0, q1 in ((a, b), (b, c), (c, a)):
             mid = (q0 + q1) * .5 + (n * billow * .8 if q0 is a or q1 is a else V(0, 0, 0))
-            p.tube([q0, mid, q1], [.038, .042, .038], 5, 'skin', up=Y, cap_start=True, cap_end=True)
+            p.tube([q0, mid, q1], [.024, .026, .024], 5, 'secondary', up=Y, cap_start=True, cap_end=True)
         for q in (b, c):
-            box(p, q, (.22, .22, .22), 'secondary', corner=.04)
-            crystal(p, q + n * .12, .09, role, 'skin', sides=4)
-            rod(p, V(0, 5.15, 0), q, .014, 'metal', 4)
-            rod(p, V(0, 2.72, 0), q, .012, 'metal', 3)
-    # Floating holographic chevron shards trailing off the sail tips.
-    for x, y, z, role in ((3.75, 3.55, .92, 'eye'), (3.35, 3.40, .20, 'accent'),
-                          (2.85, 3.18, -1.55, 'skin'), (2.52, 2.75, 1.55, 'accent'),
-                          (2.05, 2.25, -.98, 'eye'), (1.60, 4.35, .10, 'skin')):
-        crystal(p, (x, y, z), .12, role, 'hair', sides=4, stretch=1.3)
-    p.prism(V(.12, 1.80, 0), V(.12, 2.62, 0), .15, .15, 8, 'hair', up=Z)
+            box(p, q, (.18, .18, .18), 'secondary', corner=.04)
+            crystal(p, q + n * .10, .08, role, 'skin', sides=4)
+            rod(p, V(0, 5.15, 0), q, .012, 'metal', 4)
+            rod(p, V(0, 2.72, 0), q, .010, 'metal', 3)
+    # Floating holographic chevron emitters trailing off the sail tips (kept >= 2.55m for walk headroom).
+    for x, y, z, role in ((3.72, 3.55, .92, 'eye'), (2.82, 3.18, -1.52, 'accent'),
+                          (2.50, 2.85, 1.52, 'accent'), (2.02, 2.62, -.96, 'eye')):
+        crystal(p, (x, y, z), .10, role, 'skin', sides=4, stretch=1.35)
+    p.prism(V(.12, 1.80, 0), V(.12, 2.62, 0), .14, .14, 8, 'secondary', up=Z)
 
 
 # ---- Ad boards ------------------------------------------------------------------------------
@@ -639,52 +641,93 @@ def sky_van(p):
 
 @asset('sky_food_truck', 'Flying Food Truck')
 def sky_food_truck(p):
-    lift_pads(p, .85, (-1.70, 1.50), .28)
-    box(p, (0, .30, -.20), (2.20, .22, 4.80), 'secondary')
-    # The cab is at +Z. The kitchen box opens a serving hatch on +X under an awning.
-    box(p, (0, 1.25, 1.75), (2.10, 1.70, 1.10), 'primary', taper=(1.0, .72), corner=.14)
-    box(p, (0, 1.58, 2.22), (1.84, .60, .06), 'hair', up=V(0, 1, .6).normalized())
-    box(p, (-.55, 1.45, -.70), (1.10, 2.10, 3.80), 'primary', corner=.06)
-    box(p, (1.00, .85, -.70), (.20, .90, 3.80), 'primary')
-    box(p, (1.00, 2.35, -.70), (.20, .30, 3.80), 'primary')
-    box(p, (.45, 2.55, -.70), (2.20, .10, 3.90), 'skin')
-    for z in (-2.50, 1.10):
-        box(p, (1.00, 1.70, z), (.20, 1.0, .20), 'primary')
-    quad(p, (.002, 1.75, -.70), (0, 0, -1), Y, 3.40, .90, 'hair')
-    for z in (-1.60, .10):
-        quad(p, (.004, 2.0, z), (0, 0, -1), Y, .80, .30, 'eye')
-    box(p, (1.20, 1.32, -.70), (.36, .05, 3.40), 'skin')
-    p.loft([[V(1.10, 2.48, -2.55), V(1.10, 2.48, 1.15)], [V(1.85, 2.66, -2.55), V(1.85, 2.66, 1.15)]],
-           'accent', closed=False, two_sided=True, thickness=.01)
-    for k in range(4):
-        z = -2.20 + k * .95
-        p.prism(V(1.85, 2.60, z), V(1.85, 2.44, z), .05, .03, 4, 'eye', up=Z)
-    # Pots and a menu glow inside the hatch.
-    for z in (-1.60, -.90, -.20):
-        spindle(p, .55, z, [(.16, 1.38), (.17, 1.62)], 'metal', 6)
-    # A roof sign with a bowl icon and a wordmark faces both sides.
-    box(p, (0, 3.10, -.70), (.18, .90, 2.80), 'secondary')
+    # Synty Cyber City 04.png iconic hovering cyber noodle truck: shrouded thruster nacelles,
+    # armored cab with quad glowing headlights, open glowing serving bay + stools + lanterns,
+    # and a giant tilted steaming ramen cup with chopsticks on the roof next to the marquee!
+    for x in (-.90, .90):
+        for z in (-1.75, 1.50):
+            spindle(p, x, z, [(.22, 0), (.32, .10), (.34, .22), (.26, .28)], 'metal', 8)
+            spindle(p, x, z, [(.20, 0), (.24, .06)], 'eye', 8)
+            box(p, (x, .26, z), (.48, .18, .78), 'secondary', corner=.06)
+    # Armored lower chassis frame & bumper skirt.
+    box(p, (0, .32, -.20), (2.26, .24, 4.86), 'secondary', corner=.08)
     for side in (-1, 1):
-        quad(p, (side * .091, 3.10, -.70), (0, 0, -side), Y, 2.60, .74, 'hair')
-        quad(p, (side * .092, 3.10, -1.65), (0, 0, -side), Y, .50, .40, 'accent')
+        box(p, (side * 1.15, .36, -.20), (.06, .08, 4.50), 'accent')
+    # Chamfered armored cab at +Z with wrap-around raked windshield, grille, quad headlights & mirrors.
+    box(p, (0, 1.28, 1.76), (2.14, 1.72, 1.14), 'primary', taper=(.96, .76), corner=.14)
+    box(p, (0, 1.58, 2.26), (1.88, .66, .08), 'hair', up=V(0, 1, .52).normalized())
+    box(p, (0, 1.98, 1.92), (2.06, .12, .64), 'secondary', corner=.05)
+    box(p, (0, .54, 2.34), (2.02, .22, .18), 'secondary', corner=.04)
+    for k in range(3):
+        box(p, (0, .86 + k * .08, 2.34), (1.10, .035, .04), 'metal')
+    for sx in (-1, 1):
+        for dy in (.74, .92):
+            box(p, (sx * .78, dy, 2.34), (.36, .12, .06), 'accent')
+        box(p, (sx * 1.14, 1.52, 1.96), (.14, .22, .08), 'secondary')
+        rod(p, (sx * 1.04, 1.48, 1.96), (sx * 1.14, 1.48, 1.96), .02, 'metal', 4)
+    # Main kitchen box with deep open serving bay on +X.
+    box(p, (-.56, 1.48, -.70), (1.12, 2.12, 3.82), 'primary', corner=.06)
+    box(p, (1.02, .86, -.70), (.22, .90, 3.82), 'primary', corner=.03)
+    box(p, (1.02, 2.36, -.70), (.22, .32, 3.82), 'primary', corner=.03)
+    box(p, (0, 2.56, -.70), (2.30, .12, 3.92), 'secondary', corner=.04)
+    for z in (-2.50, 1.10):
+        box(p, (1.02, 1.66, z), (.22, 1.04, .22), 'secondary')
+    # Interior kitchen back wall, backlit menu screens, broth vats, stacked bowls, and glowing counter.
+    quad(p, (.01, 1.75, -.70), (0, 0, -1), Y, 3.40, .92, 'hair')
+    for z in (-1.65, -.65, .35):
+        box(p, (.03, 1.96, z), (.04, .34, .82), 'secondary')
+        quad(p, (.052, 1.96, z), (0, 0, -1), Y, .72, .26, 'eye' if z != -.65 else 'accent', ao=.22)
+    box(p, (1.22, 1.32, -.70), (.42, .06, 3.44), 'skin', corner=.02)
+    box(p, (1.42, 1.26, -.70), (.04, .035, 3.36), 'eye')
+    # Serving counter bowls & steaming broth pots inside the hatch.
+    for z in (-1.70, -.95, -.20):
+        spindle(p, .54, z, [(.15, 1.35), (.17, 1.60), (.14, 1.64)], 'metal', 8)
+    for z in (-1.20, -.40, .40):
+        spindle(p, 1.24, z, [(.05, 1.35), (.105, 1.42)], 'skin', 6)
+    # Three cantilevered counter stools tucked beneath the serving shelf.
+    for z in (-1.50, -.65, .20):
+        rod(p, (1.08, .78, z), (1.46, .78, z), .028, 'metal', 4)
+        spindle(p, 1.46, z, [(.15, .78), (.16, .85)], 'accent', 6)
+    # Corrugated awning with diagonal struts and 3 glowing cyan hanging lanterns.
+    p.loft([[V(1.10, 2.48, -2.55), V(1.10, 2.48, 1.15)], [V(1.88, 2.66, -2.55), V(1.88, 2.66, 1.15)]],
+           'secondary', closed=False, two_sided=True, thickness=.02)
+    box(p, (1.88, 2.66, -.70), (.06, .08, 3.74), 'accent')
+    for z in (-2.35, -1.25, -.15, .95):
+        rod(p, (1.10, 2.26, z), (1.85, 2.64, z), .022, 'metal', 4)
+    for z in (-1.95, -.70, .55):
+        rod(p, (1.76, 2.62, z), (1.76, 2.44, z), .01, 'metal', 4)
+        spindle(p, 1.76, z, [(.04, 2.16), (.11, 2.24), (.11, 2.36), (.04, 2.44)], 'eye', 8)
+    # Roof neon marquee box ("EAT") + ICONIC GIANT FACETED RAMEN CUP & CHOPSTICKS!
+    box(p, (-.10, 3.04, -1.15), (.20, .82, 2.15), 'secondary', corner=.03)
+    for side in (-1, 1):
+        quad(p, (-.10 + side * .102, 3.04, -1.15), (0, 0, -side), Y, 1.98, .66, 'accent', ao=.2)
     for side in (-1, 1):
         for i, char in enumerate('EAT'):
             for x0, y0, x1, y1 in FONT[char]:
-                # Mirror the word on the +X face so it reads left to right from both sides.
-                za = -1.05 + i * .62 + x0 * .13
-                zb = -1.05 + i * .62 + x1 * .13
+                za = -1.78 + i * .56 + x0 * .115
+                zb = -1.78 + i * .56 + x1 * .115
                 if side > 0:
-                    za, zb = -.60 - za, -.60 - zb
-                a = V(side * .094, 2.84 + y0 * .13, za)
-                b = V(side * .094, 2.84 + y1 * .13, zb)
+                    za, zb = -2.30 - za, -2.30 - zb
+                a = V(-.10 + side * .105, 2.82 + y0 * .115, za)
+                b = V(-.10 + side * .105, 2.82 + y1 * .115, zb)
                 d = (b - a)
                 d = d.normalized() if d.length > 1e-6 else V(0, 1, 0)
-                n = V(0, d.z, -d.y) * .05
-                a2, b2 = a - d * .05, b + d * .05
+                n = V(0, d.z, -d.y) * .045
+                a2, b2 = a - d * .04, b + d * .04
                 ids = [p.vert(a2 - n), p.vert(b2 - n), p.vert(b2 + n), p.vert(a2 + n)]
-                p.face(ids, 'eye', toward=V(side, 0, 0))
-    box(p, (0, .75, 2.33), (1.50, .07, .04), 'eye')
-    box(p, (0, 1.10, -2.62), (1.80, .10, .04), 'skin')
+                p.face(ids, 'hair', toward=V(side, 0, 0))
+    # Giant rooftop ramen noodle cup at front of kitchen roof + twin giant chopsticks!
+    cup_x, cup_z = .18, .62
+    spindle(p, cup_x, cup_z, [(.38, 2.60), (.46, 2.98), (.54, 3.38), (.56, 3.48), (.50, 3.48)], 'accent', 10)
+    spindle(p, cup_x, cup_z, [(.49, 2.96), (.52, 3.22)], 'skin', 10)
+    spindle(p, cup_x, cup_z, [(.51, 3.44), (.02, 3.45)], 'eye', 8)
+    p.prism(V(cup_x - .12, 3.32, cup_z - .05), V(cup_x + .32, 3.55, cup_z + .34), .032, .016, 5, 'secondary', up=Y)
+    p.prism(V(cup_x + .06, 3.32, cup_z - .14), V(cup_x + .46, 3.55, cup_z + .22), .032, .016, 5, 'secondary', up=Y)
+    # Rear twin exhaust thrusters and taillight bar.
+    for sx in (-.58, .58):
+        p.prism(V(sx, .86, -2.56), V(sx, .86, -2.74), .18, .20, 8, 'metal', up=Y)
+        quad(p, (sx, .86, -2.742), -X, Y, .24, .24, 'eye', ao=.2)
+    box(p, (0, 1.30, -2.63), (1.84, .10, .05), 'accent')
 
 
 @asset('sky_traffic_stream', 'Distant Sky Traffic Stream')

@@ -407,43 +407,75 @@ def server_racks(p):
 
 @asset('vending_snack', 'Snax Vending Machine')
 def vending_snack(p):
+    # Synty Cyber City armored cyber-vending machine: chamfered shell, angled marquee visor,
+    # recessed 3D stocked display bay, sculpted keypad console, and armored dispense chute.
     W, D, H = .96, .78, 1.94
-    box(p, (0, H / 2, 0), (W, H, D), 'primary', corner=.03)
     zf = D / 2
-    f = front(p, zf)
-    # The glass bay with five rows of goods on spiral shelves.
-    f.rect(-.12, 1.08, .64, 1.36, 'secondary', lift=.002)
-    goods = ('accent', 'skin', 'hair', 'eye', 'accent')
+    # Stepped dark kick-plinth with angled front bumper and hazard band.
+    box(p, (0, .06, -.01), (W - .02, .12, D - .04), 'secondary', corner=.03)
+    # Main chamfered armored body with recessed front frame surround.
+    box(p, (0, H / 2 + .04, -.04), (W, H - .08, D - .08), 'primary', corner=.06, bevel=.025)
+    # Front armored surround pillars, top fascia, and bottom armored apron framing a real recessed bay.
+    box(p, (-.43, 1.08, zf - .02), (.10, 1.48, .12), 'primary', corner=.02)
+    box(p, (.31, 1.08, zf - .02), (.34, 1.48, .12), 'primary', corner=.02)
+    box(p, (0, 1.85, zf - .01), (W, .18, .14), 'primary', corner=.03)
+    box(p, (0, .24, zf - .02), (W, .32, .12), 'primary', corner=.03)
+    # Deep recessed illuminated glass display bay with real 3D snacks, cans, and glowing inner LEDs.
+    f = front(p, zf - .08)
+    f.rect(-.12, 1.08, .64, 1.38, 'hair', lift=.002)
+    for sx in (-.42, .18):
+        box(p, (sx, 1.08, zf - .01), (.02, 1.36, .02), 'eye')
+    box(p, (-.12, 1.75, zf - .01), (.62, .02, .02), 'eye')
+    goods = ('accent', 'skin', 'eye', 'accent', 'skin')
     for k in range(5):
-        b = .52 + k * .26
-        box(p, (-.12, b - .07, zf - .03), (.60, .02, .06), 'metal')
-        for i in range(5):
+        b = .50 + k * .27
+        box(p, (-.12, b - .06, zf - .03), (.60, .022, .12), 'metal')
+        box(p, (-.12, b - .05, zf + .025), (.58, .018, .015), 'secondary')
+        for i in range(4):
+            gx = -.33 + i * .14
             role = goods[(i + k * 2) % 5]
-            f.rect(-.37 + i * .125, b + .01, .09, .13 if role != 'eye' else .09, role, lift=.006)
-    for a in (-.45, .21):
-        box(p, (a, 1.08, zf + .01), (.03, 1.38, .04), 'metal')
-    box(p, (-.12, 1.77, zf + .01), (.70, .03, .04), 'metal')
-    box(p, (-.12, .39, zf + .01), (.70, .03, .04), 'metal')
-    # Keypad column, coin slot and a card reader.
-    f.plate(.33, 1.20, .20, .56, .02, 'secondary', shrink=.95)
+            if (i + k) % 2 == 0:
+                p.lathe([(.032, b - .048), (.034, b + .072), (.026, b + .082)], 6, role,
+                        center=(gx, 0, zf - .02), cap_end=True)
+            else:
+                box(p, (gx, b + .02, zf - .02), (.085, .13, .065), role, corner=.01)
+    # Outer metallic bevel frame around display window.
+    for a in (-.43, .19):
+        box(p, (a, 1.08, zf + .035), (.03, 1.40, .035), 'metal')
+    for y in (.39, 1.77):
+        box(p, (-.12, y, zf + .035), (.66, .03, .035), 'metal')
+    # Sculpted keypad console column: glowing mini screen, 3D buttons, card tap, coin return.
+    fo = front(p, zf + .04)
+    fo.plate(.34, 1.18, .22, .66, .025, 'secondary', corner=.02, shrink=.94)
+    fo.rect(.34, 1.40, .16, .10, 'eye', lift=.028)
     for r in range(4):
         for c in range(3):
-            f.rect(.27 + c * .06, 1.32 - r * .07, .04, .04, 'skin' if r < 3 else 'accent', lift=.024)
-    f.rect(.33, 1.42, .14, .06, 'eye', lift=.024)
-    f.rect(.33, .98, .10, .06, 'eye', lift=.024)
-    f.rect(.33, .86, .04, .08, 'metal', lift=.006)
-    # The pickup flap and the lit header with the name.
-    f.plate(-.12, .24, .60, .16, .02, 'secondary', shrink=.95)
-    f.rect(-.12, .24, .52, .08, 'metal', lift=.024)
-    box(p, (0, H + .11, .03), (W + .02, .22, D - .04), 'secondary', corner=.02)
-    hf = front(p, .402)
-    hf.rect(0, H + .11, W - .08, .16, 'eye', lift=0)
-    hf.word('SNAX', 0, H + .11, .11, 'secondary', weight=.26)
-    f.stripes(0, .05, W - .04, .08)
+            box(p, (.28 + c * .055, 1.26 - r * .065, zf + .072), (.035, .035, .02),
+                'skin' if r < 3 else 'accent')
+    box(p, (.34, .95, zf + .068), (.12, .08, .025), 'metal')
+    fo.rect(.34, .95, .08, .04, 'eye', lift=.042)
+    box(p, (.34, .82, zf + .062), (.05, .09, .025), 'metal')
+    # Deep recessed armored dispense chute with hinged metal flap.
+    fo.plate(-.12, .24, .60, .18, .03, 'secondary', corner=.02, shrink=.94)
+    box(p, (-.12, .24, zf + .065), (.50, .10, .02), 'metal')
+    box(p, (-.12, .28, zf + .078), (.46, .025, .02), 'accent')
+    # Angled Synty top marquee visor hood with glowing header panel + cyber-cat / SNAX relief.
+    box(p, (0, H + .10, .02), (W + .04, .24, D - .02), 'secondary', corner=.04)
+    box(p, (0, H + .10, zf + .02), (W + .02, .22, .06), 'accent', corner=.03)
+    hf = front(p, zf + .052)
+    hf.rect(0, H + .10, W - .08, .16, 'hair', lift=0)
+    hf.rect(0, H + .17, W - .10, .02, 'eye', lift=.003)
+    hf.rect(0, H + .03, W - .10, .02, 'eye', lift=.003)
+    hf.word('SNAX', 0, H + .10, .105, 'eye', lift=.004, weight=.26)
+    # Side armored cheeks, diagonal glowing cyber stripes, and lower cooling louvres.
     for s in (-1, 1):
-        sd = side(p, s * W / 2, s)
-        sd.bar((-.35, .30), (.10, 1.80), .10, 'accent')
-        sd.bar((-.10, .30), (.32, 1.30), .05, 'skin')
+        box(p, (s * (W / 2 + .01), 1.06, -.02), (.03, 1.62, .62), 'secondary', corner=.04)
+        sd = side(p, s * (W / 2 + .025), s)
+        sd.bar((-.28, .36), (.14, 1.72), .10, 'accent')
+        sd.bar((-.08, .34), (.28, 1.36), .045, 'eye')
+        for k in range(5):
+            box(p, (s * (W / 2 + .025), .30 + k * .065, -.14), (.02, .025, .36), 'metal')
+    fo.stripes(0, .06, W - .06, .07)
 
 
 @asset('vending_drink', 'Kold Drink Vending Machine')
