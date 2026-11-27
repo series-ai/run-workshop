@@ -231,7 +231,12 @@ function LoadedAvatar({
   const rig = useMemo(() => createRigInstance(core, plan.rigId), [core, plan.rigId])
 
   // Material: own palette material, or the shared one of a crowd.
-  const ownMaterial = useMemo(() => (sharedMaterial ? null : createPolyMaterial(selection.palette)), [sharedMaterial]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Cyberpunk avatars automatically emit subtle neon glow on their `accent` region (visors, energy blades, shields, optics) at zero extra draw calls.
+  const hasCyberGlow = plan.parts.some((p) => p.pack === 'cyberpunk') || plan.held.some((h) => h.entry.pack === 'cyberpunk')
+  const ownMaterial = useMemo(
+    () => (sharedMaterial ? null : createPolyMaterial(selection.palette, hasCyberGlow ? { glow: { region: 'accent', strength: 0.56 } } : undefined)),
+    [sharedMaterial, hasCyberGlow], // eslint-disable-line react-hooks/exhaustive-deps
+  )
   const material = sharedMaterial ?? ownMaterial!
   const { skin, hair, primary, secondary, accent, metal, eye } = selection.palette
   useEffect(() => {
