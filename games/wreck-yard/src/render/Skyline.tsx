@@ -74,16 +74,23 @@ function buildCity() {
 
 export function Skyline() {
   const city = useMemo(buildCity, []);
-  useEffect(() => () => {
-    city.silhouettes.forEach((g) => g.dispose());
-    city.windows.dispose();
-  }, [city]);
-  const beaconRefs = useRef<(THREE.Sprite | null)[]>([]);
-  useFrame(({ clock }) => {
-    // Aviation lights blink slowly, each tower on its own phase.
-    beaconRefs.current.forEach((sprite, index) => {
-      if (sprite) sprite.visible = Math.sin(clock.elapsedTime * 2.2 + index * 1.7) > 0.2;
-    });
+  const beaconMesh = useRef<THREE.InstancedMesh>(null);
+  const beaconDummy = useMemo(() => new THREE.Object3D(), []);
+  useFrame(({ clock, camera }) => {
+    const mesh = beaconMesh.current;
+    if (!mesh) return;
+    // Aviation lights blink slowly, each tower on its own phase, rendered in one instanced draw call.
+    const t = clock.elapsedTime * 2.2;
+    const beacons = city.beacons;
+    for (let index = 0; index < beacons.length; index += 1) {
+      const lit = Math.sin(t + index * 1.7) > 0.2;
+      beaconDummy.position.copy(beacons[index]!);
+      beaconDummy.quaternion.copy(camera.quaternion);
+      beaconDummy.scale.setScalar(lit ? 5 : 0);
+      beaconDummy.updateMatrix();
+      mesh.setMatrixAt(index, beaconDummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
   });
   const layerGeometries = useMemo(() => {
     return SKYLINE_LAYERS.map((layer) => {
@@ -144,6 +151,14 @@ export function Skyline() {
     return { mouth, halo };
   }, []);
 
+  useEffect(() => () => {
+    city.silhouettes.forEach((g) => g.dispose());
+    city.windows.dispose();
+    layerGeometries.forEach((g) => g.dispose());
+    furnaceGlow.mouth.dispose();
+    furnaceGlow.halo.dispose();
+  }, [city, layerGeometries, furnaceGlow]);
+
   return (
     <group name="SkylineBackdrop">
       {/* The city: downtown towers and mid-rise blocks behind the factory rings. */}
@@ -155,11 +170,12 @@ export function Skyline() {
       <mesh geometry={city.windows} renderOrder={-505}>
         <meshBasicMaterial vertexColors fog={false} toneMapped={false} side={THREE.DoubleSide} />
       </mesh>
-      {city.beacons.map((position, index) => (
-        <sprite key={index} ref={(sprite) => { beaconRefs.current[index] = sprite; }} position={position} scale={[5, 5, 1]} renderOrder={-500}>
-          <spriteMaterial map={glowTexture()} color={AVIATION_RED} transparent blending={THREE.AdditiveBlending} depthWrite={false} fog={false} toneMapped={false} />
-        </sprite>
-      ))}
+      {city.beacons.length > 0 && (
+        <instancedMesh ref={beaconMesh} args={[undefined, undefined, city.beacons.length]} frustumCulled={false} renderOrder={-500}>
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial map={glowTexture()} color={AVIATION_RED} transparent blending={THREE.AdditiveBlending} depthWrite={false} fog={false} toneMapped={false} />
+        </instancedMesh>
+      )}
       {layerGeometries.map((geom, idx) => (
         <mesh key={`skyline-layer-${idx}`} geometry={geom} renderOrder={-500}>
           <meshBasicMaterial

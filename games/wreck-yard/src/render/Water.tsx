@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { isMobileDevice } from './DynamicDpr';
 
 type Vec3Tuple = [number, number, number];
 const noRaycast = () => null;
@@ -74,9 +75,10 @@ export function WaterSurface({
     material.uniforms['time']!.value = state.clock.elapsedTime;
   });
 
+  const segments: [number, number] = isMobileDevice() ? [16, 12] : [32, 24];
   return (
     <mesh position={position} rotation={[-Math.PI * 0.5, 0, 0]} material={material} raycast={noRaycast}>
-      <planeGeometry args={[size[0], size[1], 32, 24]} />
+      <planeGeometry args={[size[0], size[1], segments[0], segments[1]]} />
     </mesh>
   );
 }

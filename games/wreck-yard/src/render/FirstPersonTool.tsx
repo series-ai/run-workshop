@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { mergeColoredStaticGeometries, type StaticGeometrySpec } from './staticBatch';
 import { Toon } from './style/toonMaterial';
 import type { UiTool } from './keyBindings';
 import { feedbackEffect, torchVisual } from './toolFeedback';
@@ -12,6 +13,155 @@ import { smokeTexture } from './style/glowTexture';
 const HAMMER_SWING_SECONDS = 0.3;
 const SPRAY_PUFF_SECONDS = 0.14;
 
+interface ToolGeometries {
+  readonly handChassisToon: THREE.BufferGeometry;
+  readonly handDisplayBasic: THREE.BufferGeometry;
+  readonly handClawTopToon: THREE.BufferGeometry;
+  readonly handClawSideToon: THREE.BufferGeometry;
+  readonly handEmitterTip: THREE.BufferGeometry;
+  readonly handRotorRing: THREE.BufferGeometry;
+  readonly torchBodyToon: THREE.BufferGeometry;
+}
+
+function mergeColorParts(
+  parts: readonly (Omit<StaticGeometrySpec, 'castShadow' | 'receiveShadow'>)[],
+  disposeInputs: readonly THREE.BufferGeometry[],
+): THREE.BufferGeometry {
+  const batches = mergeColoredStaticGeometries(
+    parts.map((part) => ({ ...part, castShadow: false, receiveShadow: false })),
+  );
+  for (const geom of disposeInputs) geom.dispose();
+  return batches[0]!.geometry;
+}
+
+let cachedToolGeometries: ToolGeometries | null = null;
+
+function getToolGeometries(): ToolGeometries {
+  if (cachedToolGeometries) return cachedToolGeometries;
+
+  // --- Gravity Gun static Toon chassis (14 meshes -> 1 draw call) ---
+  const receiver = new THREE.BoxGeometry(0.096, 0.115, 0.34);
+  const fin = new THREE.BoxGeometry(0.088, 0.012, 0.018);
+  const sidePlate = new THREE.BoxGeometry(0.004, 0.07, 0.22);
+  const grip = new THREE.CylinderGeometry(0.022, 0.026, 0.15, 16);
+  const trigger = new THREE.BoxGeometry(0.008, 0.032, 0.012);
+  const triggerGuard = new THREE.TorusGeometry(0.028, 0.004, 8, 16, Math.PI);
+  const displayFrame = new THREE.BoxGeometry(0.065, 0.038, 0.008);
+  const coil = new THREE.CylinderGeometry(0.046, 0.046, 0.11, 20);
+  const handChassisToon = mergeColorParts(
+    [
+      { geometry: receiver, color: '#1e242b', position: [0, 0.01, -0.09] },
+      ...([-0.14, -0.10, -0.06, -0.02, 0.02] as const).map((z) => ({
+        geometry: fin, color: '#334155', position: [0, 0.072, z] as const,
+      })),
+      { geometry: sidePlate, color: '#ea580c', position: [0.05, 0.02, -0.08] },
+      { geometry: sidePlate, color: '#ea580c', position: [-0.05, 0.02, -0.08] },
+      { geometry: grip, color: '#0a0a0a', position: [0, -0.10, 0.05], rotation: [-0.26, 0, 0] },
+      { geometry: trigger, color: '#94a3b8', position: [0, -0.065, 0.01], rotation: [-0.3, 0, 0] },
+      { geometry: triggerGuard, color: '#1e293b', position: [0, -0.085, 0.0] },
+      { geometry: displayFrame, color: '#09090b', position: [0, 0.045, 0.082], rotation: [-0.2, 0, 0] },
+      { geometry: coil, color: '#b45309', position: [0, -0.015, -0.03], rotation: [0, 0, Math.PI / 2] },
+      { geometry: coil, color: '#b45309', position: [0, -0.015, -0.15], rotation: [0, 0, Math.PI / 2] },
+    ],
+    [receiver, fin, sidePlate, grip, trigger, triggerGuard, displayFrame, coil],
+  );
+
+  // --- Gravity Gun static Basic display (3 meshes -> 1 draw call) ---
+  const screen = new THREE.PlaneGeometry(0.055, 0.028);
+  const led = new THREE.SphereGeometry(0.003, 8, 8);
+  const handDisplayBasic = mergeColorParts(
+    [
+      { geometry: screen, color: '#f59e0b', position: [0, 0, 0.005] },
+      { geometry: led, color: '#22c55e', position: [-0.022, 0.012, 0.006] },
+      { geometry: led, color: '#ea580c', position: [0.022, 0.012, 0.006] },
+    ],
+    [screen, led],
+  );
+
+  // --- Gravity Gun claws (3 parts per claw -> 1 draw call each) ---
+  const piston = new THREE.CylinderGeometry(0.008, 0.008, 0.08, 12);
+  const knuckle = new THREE.SphereGeometry(0.014, 12, 12);
+  const talon = new THREE.BoxGeometry(0.024, 0.028, 0.12);
+  const handClawTopToon = mergeColorParts(
+    [
+      { geometry: piston, color: '#475569', position: [0, 0.02, -0.04] },
+      { geometry: knuckle, color: '#94a3b8', position: [0, 0.025, -0.08] },
+      { geometry: talon, color: '#1e293b', position: [0, 0.02, -0.13], rotation: [-0.15, 0, 0] },
+    ],
+    [],
+  );
+  const handClawSideToon = mergeColorParts(
+    [
+      { geometry: piston, color: '#475569', position: [0, 0.015, -0.04] },
+      { geometry: knuckle, color: '#94a3b8', position: [0, 0.02, -0.08] },
+      { geometry: talon, color: '#1e242b', position: [0, 0.015, -0.13], rotation: [-0.15, 0, 0] },
+    ],
+    [piston, knuckle, talon],
+  );
+  const handEmitterTip = new THREE.SphereGeometry(0.010, 10, 10);
+  const handRotorRing = new THREE.TorusGeometry(0.048, 0.005, 12, 24);
+
+  // --- Oxy-Acetylene Torch static Toon body (15 meshes -> 1 draw call) ---
+  const brassHandle = new THREE.CylinderGeometry(0.022, 0.025, 0.28, 24);
+  const coupling = new THREE.CylinderGeometry(0.027, 0.027, 0.03, 6);
+  const gaugeBody = new THREE.CylinderGeometry(0.022, 0.022, 0.014, 20);
+  const dialFace = new THREE.CircleGeometry(0.018, 16);
+  const dialNeedle = new THREE.BoxGeometry(0.014, 0.002, 0.001);
+  const valve = new THREE.CylinderGeometry(0.017, 0.017, 0.026, 16);
+  const hose = new THREE.CylinderGeometry(0.013, 0.013, 0.26, 12);
+  const neck = new THREE.CylinderGeometry(0.013, 0.017, 0.26, 20);
+  const temper1 = new THREE.CylinderGeometry(0.0145, 0.0145, 0.03, 16);
+  const temper2 = new THREE.CylinderGeometry(0.015, 0.015, 0.03, 16);
+  const gaugeMat = new THREE.Matrix4().makeTranslation(0, 0.015, 0.02)
+    .multiply(new THREE.Matrix4().makeRotationX(-0.35));
+  const bakedGaugeParts = ([-0.035, 0.035] as const).flatMap((gx, idx) => {
+    const localBase = new THREE.Matrix4().makeTranslation(gx, 0, 0);
+    const toWorld = new THREE.Matrix4().multiplyMatrices(gaugeMat, localBase);
+    const bake = (src: THREE.BufferGeometry, pos: [number, number, number], rot: [number, number, number]) => {
+      const g = src.clone();
+      g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rot[0], rot[1], rot[2], 'XYZ')));
+      g.translate(pos[0], pos[1], pos[2]);
+      g.applyMatrix4(toWorld);
+      return g;
+    };
+    return [
+      { geometry: bake(gaugeBody, [0, 0, 0], [Math.PI / 2, 0, 0]), color: '#b45309' },
+      { geometry: bake(dialFace, [0, 0.008, 0], [-Math.PI / 2, 0, 0]), color: '#f8fafc' },
+      { geometry: bake(dialNeedle, [0.004, 0.009, 0], [0, 0, idx === 0 ? 0.8 : 1.4]), color: idx === 0 ? '#dc2626' : '#0f172a' },
+    ];
+  });
+  const torchBodyToon = mergeColorParts(
+    [
+      { geometry: brassHandle, color: '#d97706', position: [0, -0.02, 0.02], rotation: [Math.PI / 2, 0, 0] },
+      { geometry: coupling, color: '#b45309', position: [0, -0.02, 0.15], rotation: [Math.PI / 2, 0, 0] },
+      { geometry: coupling, color: '#b45309', position: [0, -0.02, -0.11], rotation: [Math.PI / 2, 0, 0] },
+      ...bakedGaugeParts,
+      { geometry: valve, color: '#dc2626', position: [-0.042, -0.02, 0.09], rotation: [0, 0, Math.PI / 2] },
+      { geometry: valve, color: '#16a34a', position: [0.042, -0.02, 0.09], rotation: [0, 0, -Math.PI / 2] },
+      { geometry: hose, color: '#991b1b', position: [-0.018, -0.15, 0.18], rotation: [0.38, 0, 0.12] },
+      { geometry: hose, color: '#15803d', position: [0.018, -0.15, 0.18], rotation: [0.38, 0, -0.12] },
+      { geometry: neck, color: '#64748b', position: [0, -0.01, -0.20], rotation: [Math.PI / 2 - 0.08, 0, 0] },
+      { geometry: temper1, color: '#3b82f6', position: [0, 0.005, -0.28], rotation: [Math.PI / 2 - 0.08, 0, 0] },
+      { geometry: temper2, color: '#8b5cf6', position: [0, 0.008, -0.31], rotation: [Math.PI / 2 - 0.08, 0, 0] },
+    ],
+    [
+      brassHandle, coupling, gaugeBody, dialFace, dialNeedle, valve, hose, neck, temper1, temper2,
+      ...bakedGaugeParts.map((part) => part.geometry),
+    ],
+  );
+
+  cachedToolGeometries = {
+    handChassisToon,
+    handDisplayBasic,
+    handClawTopToon,
+    handClawSideToon,
+    handEmitterTip,
+    handRotorRing,
+    torchBodyToon,
+  };
+  return cachedToolGeometries;
+}
+
 export function FirstPersonTool({
   tool,
   renderRef,
@@ -21,6 +171,7 @@ export function FirstPersonTool({
 }) {
   const { camera } = useThree();
   const root = useRef<THREE.Group>(null);
+  const toolGeom = useMemo(getToolGeometries, []);
 
   // Gravity Gun Refs
   const coreInnerRef = useRef<THREE.Mesh>(null);
@@ -226,78 +377,14 @@ export function FirstPersonTool({
         // AAA TEARDOWN HEAVY INDUSTRIAL GRAVITY TRACTOR (GRAVITY GUN)
         // =========================================================================
         <group rotation={[0.07, -0.06, 0]}>
-          {/* Main Milled Titanium Receiver Chassis */}
-          <mesh castShadow position={[0, 0.01, -0.09]}>
-            <boxGeometry args={[0.096, 0.115, 0.34]} />
-            <Toon color="#1e242b" />
+          {/* Merged Milled Titanium Chassis, Cooling Fins, Plates, Grip, Trigger, Coils */}
+          <mesh castShadow geometry={toolGeom.handChassisToon}>
+            <Toon color="#ffffff" vertexColors />
           </mesh>
 
-          {/* Upper Heat-Sink Cooling Fins */}
-          {[-0.14, -0.10, -0.06, -0.02, 0.02].map((z, idx) => (
-            <mesh key={`fin-${idx}`} position={[0, 0.072, z]}>
-              <boxGeometry args={[0.088, 0.012, 0.018]} />
-              <Toon color="#334155" />
-            </mesh>
-          ))}
-
-          {/* Retro-Futuristic Signal Orange Hazard Plates */}
-          <mesh position={[0.05, 0.02, -0.08]}>
-            <boxGeometry args={[0.004, 0.07, 0.22]} />
-            <Toon color="#ea580c" />
-          </mesh>
-          <mesh position={[-0.05, 0.02, -0.08]}>
-            <boxGeometry args={[0.004, 0.07, 0.22]} />
-            <Toon color="#ea580c" />
-          </mesh>
-
-          {/* Ergonomic Molded Pistol Grip with Finger Grooves */}
-          <mesh position={[0, -0.10, 0.05]} rotation={[-0.26, 0, 0]}>
-            <cylinderGeometry args={[0.022, 0.026, 0.15, 16]} />
-            <Toon color="#0a0a0a" />
-          </mesh>
-          {/* Heavy Steel Trigger & Trigger Guard */}
-          <mesh position={[0, -0.065, 0.01]} rotation={[-0.3, 0, 0]}>
-            <boxGeometry args={[0.008, 0.032, 0.012]} />
-            <Toon color="#94a3b8" />
-          </mesh>
-          <mesh position={[0, -0.085, 0.0]}>
-            <torusGeometry args={[0.028, 0.004, 8, 16, Math.PI]} />
-            <Toon color="#1e293b" />
-          </mesh>
-
-          {/* Rear Digital Diagnostic Nixie / CRT Display (Faces Player) */}
-          <group position={[0, 0.045, 0.082]} rotation={[-0.2, 0, 0]}>
-            <mesh>
-              <boxGeometry args={[0.065, 0.038, 0.008]} />
-              <Toon color="#09090b" />
-            </mesh>
-            {/* Glowing Amber Nixie Screen */}
-            <mesh position={[0, 0, 0.005]}>
-              <planeGeometry args={[0.055, 0.028]} />
-              <meshBasicMaterial
-                color="#f59e0b"
-                toneMapped={false}
-              />
-            </mesh>
-            {/* Status Indicator LED Diodes */}
-            <mesh position={[-0.022, 0.012, 0.006]}>
-              <sphereGeometry args={[0.003, 8, 8]} />
-              <meshBasicMaterial color="#22c55e" toneMapped={false} />
-            </mesh>
-            <mesh position={[0.022, 0.012, 0.006]}>
-              <sphereGeometry args={[0.003, 8, 8]} />
-              <meshBasicMaterial color="#ea580c" toneMapped={false} />
-            </mesh>
-          </group>
-
-          {/* High-Current Braided Copper Induction Coils */}
-          <mesh position={[0, -0.015, -0.03]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.046, 0.046, 0.11, 20]} />
-            <Toon color="#b45309" />
-          </mesh>
-          <mesh position={[0, -0.015, -0.15]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.046, 0.046, 0.11, 20]} />
-            <Toon color="#b45309" />
+          {/* Merged Rear Digital Diagnostic Nixie Screen & LEDs */}
+          <mesh position={[0, 0.045, 0.082]} rotation={[-0.2, 0, 0]} geometry={toolGeom.handDisplayBasic}>
+            <meshBasicMaterial color="#ffffff" vertexColors toneMapped={false} />
           </mesh>
 
           {/* Toughened Quartz Glass Containment Chamber Tube */}
@@ -313,14 +400,12 @@ export function FirstPersonTool({
 
           {/* Dual Counter-Rotating Magnetic Resonance Rings */}
           <group ref={rotorRing1} position={[0, 0.01, -0.08]}>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.048, 0.005, 12, 24]} />
+            <mesh rotation={[Math.PI / 2, 0, 0]} geometry={toolGeom.handRotorRing}>
               <meshBasicMaterial color="#f97316" toneMapped={false} />
             </mesh>
           </group>
           <group ref={rotorRing2} position={[0, 0.01, -0.16]}>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.048, 0.005, 12, 24]} />
+            <mesh rotation={[Math.PI / 2, 0, 0]} geometry={toolGeom.handRotorRing}>
               <meshBasicMaterial color="#fef08a" toneMapped={false} />
             </mesh>
           </group>
@@ -328,10 +413,7 @@ export function FirstPersonTool({
           {/* Concentric Dual-Stage Glowing Plasma Core */}
           <mesh ref={coreInnerRef} position={[0, 0.01, -0.12]}>
             <sphereGeometry args={[0.024, 20, 20]} />
-            <meshBasicMaterial
-              color="#38bdf8"
-              toneMapped={false}
-            />
+            <meshBasicMaterial color="#38bdf8" toneMapped={false} />
           </mesh>
           <mesh ref={coreOuterRef} position={[0, 0.01, -0.12]}>
             <sphereGeometry args={[0.038, 20, 20]} />
@@ -346,66 +428,29 @@ export function FirstPersonTool({
 
           {/* 3 Heavy Articulating Industrial Claws with Hydraulic Cylinders */}
           <group ref={prongGroup} position={[0, 0.01, -0.27]}>
-            {/* Top Claw Assembly */}
             <group ref={clawTop} position={[0, 0.045, 0]} rotation={[-0.18, 0, 0]}>
-              {/* Hydraulic Piston Barrel */}
-              <mesh position={[0, 0.02, -0.04]}>
-                <cylinderGeometry args={[0.008, 0.008, 0.08, 12]} />
-                <Toon color="#475569" />
+              <mesh geometry={toolGeom.handClawTopToon}>
+                <Toon color="#ffffff" vertexColors />
               </mesh>
-              {/* Knuckle Joint */}
-              <mesh position={[0, 0.025, -0.08]}>
-                <sphereGeometry args={[0.014, 12, 12]} />
-                <Toon color="#94a3b8" />
-              </mesh>
-              {/* Beveled Titanium Talon */}
-              <mesh position={[0, 0.02, -0.13]} rotation={[-0.15, 0, 0]}>
-                <boxGeometry args={[0.024, 0.028, 0.12]} />
-                <Toon color="#1e293b" />
-              </mesh>
-              {/* Emitter Tip Lens */}
-              <mesh position={[0, 0.028, -0.19]}>
-                <sphereGeometry args={[0.010, 10, 10]} />
+              <mesh position={[0, 0.028, -0.19]} geometry={toolGeom.handEmitterTip}>
                 <meshBasicMaterial color="#f59e0b" toneMapped={false} />
               </mesh>
             </group>
 
-            {/* Bottom Left Claw Assembly */}
             <group ref={clawLeft} position={[-0.042, -0.035, 0]} rotation={[0.15, -0.15, -0.32]}>
-              <mesh position={[0, 0.015, -0.04]}>
-                <cylinderGeometry args={[0.008, 0.008, 0.08, 12]} />
-                <Toon color="#475569" />
+              <mesh geometry={toolGeom.handClawSideToon}>
+                <Toon color="#ffffff" vertexColors />
               </mesh>
-              <mesh position={[0, 0.02, -0.08]}>
-                <sphereGeometry args={[0.014, 12, 12]} />
-                <Toon color="#94a3b8" />
-              </mesh>
-              <mesh position={[0, 0.015, -0.13]} rotation={[-0.15, 0, 0]}>
-                <boxGeometry args={[0.024, 0.028, 0.12]} />
-                <Toon color="#1e242b" />
-              </mesh>
-              <mesh position={[0, 0.022, -0.19]}>
-                <sphereGeometry args={[0.010, 10, 10]} />
+              <mesh position={[0, 0.022, -0.19]} geometry={toolGeom.handEmitterTip}>
                 <meshBasicMaterial color="#f59e0b" toneMapped={false} />
               </mesh>
             </group>
 
-            {/* Bottom Right Claw Assembly */}
             <group ref={clawRight} position={[0.042, -0.035, 0]} rotation={[0.15, 0.15, 0.32]}>
-              <mesh position={[0, 0.015, -0.04]}>
-                <cylinderGeometry args={[0.008, 0.008, 0.08, 12]} />
-                <Toon color="#475569" />
+              <mesh geometry={toolGeom.handClawSideToon}>
+                <Toon color="#ffffff" vertexColors />
               </mesh>
-              <mesh position={[0, 0.02, -0.08]}>
-                <sphereGeometry args={[0.014, 12, 12]} />
-                <Toon color="#94a3b8" />
-              </mesh>
-              <mesh position={[0, 0.015, -0.13]} rotation={[-0.15, 0, 0]}>
-                <boxGeometry args={[0.024, 0.028, 0.12]} />
-                <Toon color="#1e242b" />
-              </mesh>
-              <mesh position={[0, 0.022, -0.19]}>
-                <sphereGeometry args={[0.010, 10, 10]} />
+              <mesh position={[0, 0.022, -0.19]} geometry={toolGeom.handEmitterTip}>
                 <meshBasicMaterial color="#f59e0b" toneMapped={false} />
               </mesh>
             </group>
@@ -416,103 +461,15 @@ export function FirstPersonTool({
         // AAA TEARDOWN HEAVY OXY-ACETYLENE CUTTING TORCH
         // =========================================================================
         <group rotation={[0.06, -0.08, 0]}>
-          {/* Heavy Machined Brass Handle with Diamond Knurling Texture */}
-          <mesh castShadow position={[0, -0.02, 0.02]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.022, 0.025, 0.28, 24]} />
-            <Toon color="#d97706" />
-          </mesh>
-          {/* Hexagonal Brass Connector Couplings */}
-          <mesh position={[0, -0.02, 0.15]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.027, 0.027, 0.03, 6]} />
-            <Toon color="#b45309" />
-          </mesh>
-          <mesh position={[0, -0.02, -0.11]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.027, 0.027, 0.03, 6]} />
-            <Toon color="#b45309" />
-          </mesh>
-
-          {/* Dual Analog Brass Pressure Gauges Facing First-Person View */}
-          <group position={[0, 0.015, 0.02]} rotation={[-0.35, 0, 0]}>
-            {/* Acetylene Gauge (Left) */}
-            <group position={[-0.035, 0, 0]}>
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.022, 0.022, 0.014, 20]} />
-                <Toon color="#b45309" />
-              </mesh>
-              {/* Dial Face */}
-              <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <circleGeometry args={[0.018, 16]} />
-                <Toon color="#f8fafc" />
-              </mesh>
-              {/* Red Dial Indicator Needle */}
-              <mesh position={[0.004, 0.009, 0]} rotation={[0, 0, 0.8]}>
-                <boxGeometry args={[0.014, 0.002, 0.001]} />
-                <Toon color="#dc2626" />
-              </mesh>
-            </group>
-
-            {/* Oxygen Gauge (Right) */}
-            <group position={[0.035, 0, 0]}>
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.022, 0.022, 0.014, 20]} />
-                <Toon color="#b45309" />
-              </mesh>
-              {/* Dial Face */}
-              <mesh position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <circleGeometry args={[0.018, 16]} />
-                <Toon color="#f8fafc" />
-              </mesh>
-              {/* Black Dial Indicator Needle */}
-              <mesh position={[0.004, 0.009, 0]} rotation={[0, 0, 1.4]}>
-                <boxGeometry args={[0.014, 0.002, 0.001]} />
-                <Toon color="#0f172a" />
-              </mesh>
-            </group>
-          </group>
-
-          {/* Knurled Gas Adjustment Valves (Red Acetylene / Green Oxygen) */}
-          <mesh position={[-0.042, -0.02, 0.09]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.017, 0.017, 0.026, 16]} />
-            <Toon color="#dc2626" />
-          </mesh>
-          <mesh position={[0.042, -0.02, 0.09]} rotation={[0, 0, -Math.PI / 2]}>
-            <cylinderGeometry args={[0.017, 0.017, 0.026, 16]} />
-            <Toon color="#16a34a" />
-          </mesh>
-
-          {/* Drooping Heavy Rubber Supply Hoses Curving Off-Screen */}
-          <mesh position={[-0.018, -0.15, 0.18]} rotation={[0.38, 0, 0.12]}>
-            <cylinderGeometry args={[0.013, 0.013, 0.26, 12]} />
-            <Toon color="#991b1b" />
-          </mesh>
-          <mesh position={[0.018, -0.15, 0.18]} rotation={[0.38, 0, -0.12]}>
-            <cylinderGeometry args={[0.013, 0.013, 0.26, 12]} />
-            <Toon color="#15803d" />
-          </mesh>
-
-          {/* Stainless Steel Curved Torch Neck */}
-          <mesh position={[0, -0.01, -0.20]} rotation={[Math.PI / 2 - 0.08, 0, 0]}>
-            <cylinderGeometry args={[0.013, 0.017, 0.26, 20]} />
-            <Toon color="#64748b" />
-          </mesh>
-
-          {/* Heat Temper Gradient Rings (Heat Discoloration Blue/Purple) */}
-          <mesh position={[0, 0.005, -0.28]} rotation={[Math.PI / 2 - 0.08, 0, 0]}>
-            <cylinderGeometry args={[0.0145, 0.0145, 0.03, 16]} />
-            <Toon color="#3b82f6" />
-          </mesh>
-          <mesh position={[0, 0.008, -0.31]} rotation={[Math.PI / 2 - 0.08, 0, 0]}>
-            <cylinderGeometry args={[0.015, 0.015, 0.03, 16]} />
-            <Toon color="#8b5cf6" />
+          {/* Merged Brass Handle, Couplings, Dual Gauges, Valves, Hoses, Neck & Temper Rings */}
+          <mesh castShadow geometry={toolGeom.torchBodyToon}>
+            <Toon color="#ffffff" vertexColors />
           </mesh>
 
           {/* Incandescent Ceramic Nozzle Collar (White/Cherry Red Heat) */}
           <mesh ref={nozzleGlowRef} position={[0, 0.014, -0.35]}>
             <cylinderGeometry args={[0.017, 0.022, 0.055, 20]} />
-            <meshBasicMaterial
-              color="#ea580c"
-              toneMapped={false}
-            />
+            <meshBasicMaterial color="#ea580c" toneMapped={false} />
           </mesh>
 
           {/* Idle Pilot Flame (Soft Blue Glow Bead) */}

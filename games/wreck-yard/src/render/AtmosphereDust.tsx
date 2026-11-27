@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { WORLD_SUN_DIRECTION } from './viewConstants';
 import { isMobileDevice } from './DynamicDpr';
@@ -24,10 +24,11 @@ interface DustParticle {
   phase: number;
 }
 
-export function AtmosphereDust() {
+export const AtmosphereDust = memo(function AtmosphereDust() {
   const isMobile = isMobileDevice();
   const dustCount = isMobile ? 24 : 64;
   const meshRef = useRef<THREE.InstancedMesh>(null);
+  const materialRef = useRef<THREE.MeshBasicMaterial>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
   // Sun direction for forward Mie scattering calculation
@@ -60,7 +61,6 @@ export function AtmosphereDust() {
   }, [dustCount]);
 
   const baseColor = useMemo(() => new THREE.Color('#ffdfa8'), []);
-  const instanceColor = useMemo(() => new THREE.Color(), []);
   const viewDir = useMemo(() => new THREE.Vector3(), []);
 
   useFrame(({ camera, clock }, delta) => {
@@ -72,6 +72,7 @@ export function AtmosphereDust() {
     // Forward scattering peak when looking toward the sun
     const sunDot = Math.max(0, viewDir.dot(sunDir));
     const mie = Math.pow(sunDot, 4.0) * 1.8 + 0.65;
+    if (materialRef.current) materialRef.current.color.copy(baseColor).multiplyScalar(mie);
 
     for (let i = 0; i < dustCount; i++) {
       const p = particles[i]!;
@@ -96,16 +97,9 @@ export function AtmosphereDust() {
       dummy.updateMatrix();
 
       meshRef.current.setMatrixAt(i, dummy.matrix);
-
-      // Modulate instance color with Mie sunlight
-      instanceColor.copy(baseColor).multiplyScalar(mie);
-      meshRef.current.setColorAt(i, instanceColor);
     }
 
     meshRef.current.instanceMatrix.needsUpdate = true;
-    if (meshRef.current.instanceColor) {
-      meshRef.current.instanceColor.needsUpdate = true;
-    }
   });
 
   return (
@@ -116,7 +110,8 @@ export function AtmosphereDust() {
     >
       <planeGeometry args={[1, 1]} />
       <meshBasicMaterial
-        color="#ffffff"
+        ref={materialRef}
+        color="#ffdfa8"
         transparent
         opacity={0.45}
         depthWrite={false}
@@ -124,4 +119,4 @@ export function AtmosphereDust() {
       />
     </instancedMesh>
   );
-}
+});

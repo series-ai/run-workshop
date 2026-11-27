@@ -17,8 +17,80 @@ type VoxelDims = { x: number; y: number; z: number };
 const DEFAULT_MATERIAL_PARAMS = new Uint8Array(256 * 4);
 const PALETTE_TEX_CACHE = new WeakMap<Uint8Array, THREE.DataTexture>();
 const MATERIAL_PARAMS_TEX_CACHE = new WeakMap<Uint8Array, THREE.DataTexture>();
+const IDENTITY_MATRIX = new THREE.Matrix4();
 let sharedUnitBoxGeometry: THREE.BoxGeometry | null = null;
 let sharedEmptyWorldTexture: THREE.Data3DTexture | null = null;
+
+interface SharedVolumeEntry {
+  readonly key: string;
+  readonly dims: VoxelDims;
+  readonly voxels: Uint8Array;
+  readonly voxelTex: THREE.Data3DTexture;
+  readonly macroVoxelTex: THREE.Data3DTexture;
+  readonly macroCellSize: number;
+  refs: number;
+}
+
+const SHARED_VOLUME_CACHE = new Map<string, SharedVolumeEntry>();
+
+function hashVoxelBytes(voxels: Uint8Array, dims: VoxelDims): string {
+  // FNV-1a 32-bit hash + length + dims; verified with byte-equality check on cache hit.
+  let h = 2166136261;
+  for (let i = 0; i < voxels.length; i += 1) {
+    h ^= voxels[i]!;
+    h = Math.imul(h, 16777619);
+  }
+  return `${dims.x}x${dims.y}x${dims.z}:${voxels.length}:${h >>> 0}`;
+}
+
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function acquireSharedVolume(voxels: Uint8Array, dims: VoxelDims): SharedVolumeEntry | null {
+  const key = hashVoxelBytes(voxels, dims);
+  const existing = SHARED_VOLUME_CACHE.get(key);
+  if (existing) {
+    if (!bytesEqual(existing.voxels, voxels)) return null;
+    existing.refs += 1;
+    return existing;
+  }
+  const macroVolume = buildMacroOccupancyVolume(voxels, dims, 4);
+  const copy = new Uint8Array(voxels.length);
+  copy.set(voxels);
+  const voxelTex = makeVoxel3DTextureFromOwned(copy, dims.x, dims.y, dims.z);
+  const macroVoxelTex = makeVoxel3DTextureFromOwned(
+    macroVolume.data,
+    macroVolume.dims.x,
+    macroVolume.dims.y,
+    macroVolume.dims.z,
+  );
+  const entry: SharedVolumeEntry = {
+    key,
+    dims: { x: dims.x, y: dims.y, z: dims.z },
+    voxels: copy,
+    voxelTex,
+    macroVoxelTex,
+    macroCellSize: macroVolume.cellSize,
+    refs: 1,
+  };
+  SHARED_VOLUME_CACHE.set(key, entry);
+  return entry;
+}
+
+function releaseSharedVolume(entry: SharedVolumeEntry): void {
+  entry.refs -= 1;
+  if (entry.refs <= 0) {
+    SHARED_VOLUME_CACHE.delete(entry.key);
+    entry.voxelTex.dispose();
+    entry.macroVoxelTex.dispose();
+  }
+}
 
 function normalizeTextureBytes(data: Uint8Array): Uint8Array<ArrayBuffer> {
   if (data.buffer instanceof ArrayBuffer) {
@@ -76,11 +148,8 @@ function getCachedMaterialParamsTex(params: Uint8Array): THREE.DataTexture {
   return tex;
 }
 
-function makeVoxel3DTexture(data: Uint8Array, dimX: number, dimY: number, dimZ: number): THREE.Data3DTexture {
-  // Always own a mutable copy so future same-dimension updates can overwrite in place without mutating sim state.
-  const copy = new Uint8Array(data.length);
-  copy.set(data);
-  const tex = new THREE.Data3DTexture(copy, dimX, dimY, dimZ);
+function makeVoxel3DTextureFromOwned(data: Uint8Array, dimX: number, dimY: number, dimZ: number): THREE.Data3DTexture {
+  const tex = new THREE.Data3DTexture(normalizeTextureBytes(data), dimX, dimY, dimZ);
   tex.format = THREE.RedFormat;
   tex.type = THREE.UnsignedByteType;
   tex.minFilter = THREE.NearestFilter;
@@ -88,6 +157,13 @@ function makeVoxel3DTexture(data: Uint8Array, dimX: number, dimY: number, dimZ: 
   tex.unpackAlignment = 1;
   tex.needsUpdate = true;
   return tex;
+}
+
+function makeVoxel3DTexture(data: Uint8Array, dimX: number, dimY: number, dimZ: number): THREE.Data3DTexture {
+  // Always own a mutable copy so future same-dimension updates can overwrite in place without mutating sim state.
+  const copy = new Uint8Array(data.length);
+  copy.set(data);
+  return makeVoxel3DTextureFromOwned(copy, dimX, dimY, dimZ);
 }
 
 export type VoxelVolumeRendererProps = MeshSurfaceProps & {
@@ -178,12 +254,18 @@ export function VoxelVolumeRenderer({
 
     out vec3 vRayOriginLS;
     out vec3 vRayDirLS;
+    out vec3 vRotCol0;
+    out vec3 vRotCol1;
+    out vec3 vRotCol2;
 
     void main() {
       mat4 invModel = inverse(modelMatrix);
       vec3 originLS = (invModel * vec4(cameraPosition, 1.0)).xyz;
       vRayOriginLS = originLS;
       vRayDirLS = position - originLS;
+      vRotCol0 = normalize(modelMatrix[0].xyz);
+      vRotCol1 = normalize(modelMatrix[1].xyz);
+      vRotCol2 = normalize(modelMatrix[2].xyz);
       gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
     }
     `;
@@ -194,6 +276,9 @@ export function VoxelVolumeRenderer({
 
     in vec3 vRayOriginLS;
     in vec3 vRayDirLS;
+    in vec3 vRotCol0;
+    in vec3 vRotCol1;
+    in vec3 vRotCol2;
 
     uniform sampler3D uVoxels;
     uniform sampler3D uMacroOcc;
@@ -292,81 +377,35 @@ export function VoxelVolumeRenderer({
       return int(round(texelFetch(uVoxels, c, 0).r * 255.0));
     }
 
-    int safeVoxelAt(ivec3 c) {
-      if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(uDims)))) {
-        return 0;
-      }
-      return voxelAt(c);
-    }
-
-    float surfaceExposure(ivec3 cell, vec3 faceNormal) {
-      ivec3 faceDir = ivec3(round(faceNormal));
-      ivec3 tangentA;
-      ivec3 tangentB;
-
-      if (abs(faceNormal.x) > 0.5) {
-        tangentA = ivec3(0, 1, 0);
-        tangentB = ivec3(0, 0, 1);
-      } else if (abs(faceNormal.y) > 0.5) {
-        tangentA = ivec3(1, 0, 0);
-        tangentB = ivec3(0, 0, 1);
-      } else {
-        tangentA = ivec3(1, 0, 0);
-        tangentB = ivec3(0, 1, 0);
-      }
-
-      float filled = 0.0;
-      filled += float(safeVoxelAt(cell - faceDir) != 0);
-      filled += float(safeVoxelAt(cell + tangentA) != 0);
-      filled += float(safeVoxelAt(cell - tangentA) != 0);
-      filled += float(safeVoxelAt(cell + tangentB) != 0);
-      filled += float(safeVoxelAt(cell - tangentB) != 0);
-      return clamp(1.0 - filled / 5.0, 0.0, 1.0);
-    }
-
-    float worldOccAt(vec3 worldPos) {
-      if (uHasWorldOcc < 0.5) {
-        return 0.0;
-      }
-
-      vec3 uvw = (worldPos - uWorldMin) / max(uWorldMax - uWorldMin, vec3(1e-4));
-      if (any(lessThan(uvw, vec3(0.0))) || any(greaterThan(uvw, vec3(1.0)))) {
-        return 0.0;
-      }
-      return texture(uWorldOcc, uvw).r;
-    }
-
     float shadowAlongSun(vec3 worldPos, vec3 worldNormal) {
       if (uHasWorldOcc < 0.5) {
         return 1.0;
       }
 
       vec3 start = worldPos + worldNormal * 0.18 + uSunDir * 0.12;
+      vec3 invSize = 1.0 / max(uWorldMax - uWorldMin, vec3(1e-4));
+      // Early out if the starting point is already past the occlusion volume in the sun direction.
+      vec3 startUvw = (start - uWorldMin) * invSize;
+      if (startUvw.x > 1.0 || startUvw.y > 1.0 || startUvw.z > 1.0) {
+        return 1.0;
+      }
       float shadow = 1.0;
       int maxProbes = uIsMobile > 0.5 ? 4 : 7;
       float stepDist = uIsMobile > 0.5 ? 0.60 : 0.40;
+      vec3 probeStep = uSunDir * stepDist * invSize;
+      vec3 uvw = startUvw + uSunDir * (0.12 * invSize);
       for (int i = 0; i < 7; i++) {
         if (i >= maxProbes) break;
-        vec3 probe = start + uSunDir * (0.12 + float(i) * stepDist);
-        float occ = worldOccAt(probe);
-        if (occ > 0.02) {
-          shadow = min(shadow, clamp(1.0 - occ * 0.85, 0.36, 1.0));
-          if (shadow <= 0.36) break;
+        if (!any(lessThan(uvw, vec3(0.0))) && !any(greaterThan(uvw, vec3(1.0)))) {
+          float occ = texture(uWorldOcc, uvw).r;
+          if (occ > 0.02) {
+            shadow = min(shadow, clamp(1.0 - occ * 0.85, 0.36, 1.0));
+            if (shadow <= 0.36) break;
+          }
         }
+        uvw += probeStep;
       }
       return shadow;
-    }
-
-    float ambientOcclusion(vec3 worldPos, vec3 worldNormal) {
-      if (uHasWorldOcc < 0.5) {
-        return 1.0;
-      }
-
-      float occ = 0.0;
-      for (int i = 1; i <= 4; i++) {
-        occ += worldOccAt(worldPos + worldNormal * (0.12 * float(i)));
-      }
-      return clamp(1.0 - occ * 0.18, 0.45, 1.0);
     }
 
     void main() {
@@ -406,11 +445,6 @@ export function VoxelVolumeRenderer({
       tMax = mix(vec3(1e20), tMax, greaterThan(abs(rdVox), vec3(1e-7)));
 
       vec3 lightDir = normalize(uSunDir);
-      mat3 rotMat = mat3(
-        normalize(modelMatrix[0].xyz),
-        normalize(modelMatrix[1].xyz),
-        normalize(modelMatrix[2].xyz)
-      );
 
       float tHit = tStart;
       const int MAX_STEPS = 96;
@@ -455,13 +489,12 @@ export function VoxelVolumeRenderer({
 
           vec3 hitLS = ro + rd * tHit;
           vec3 worldPos = (modelMatrix * vec4(hitLS, 1.0)).xyz;
-          vec3 worldNormal = rotMat * faceNormal;
+          vec3 worldNormal = mat3(vRotCol0, vRotCol1, vRotCol2) * faceNormal;
           vec3 viewDir = normalize(cameraPosition - worldPos);
           vec4 materialInfo = texture(uMaterialParams, vec2(u, 0.5));
           float metalness = materialInfo.g;
           float emissive = materialInfo.b;
           float shadow = shadowAlongSun(worldPos, worldNormal);
-          float NdotL = max(dot(worldNormal, lightDir), 0.0);
 
           vec3 shaded = albedo.rgb;
 
@@ -616,8 +649,10 @@ export function VoxelVolumeRenderer({
     }
   }, [material, portalMaterial, paletteTex, materialParamsTex]);
 
-  // Update 3D voxel + macro occupancy textures in place when dims are unchanged; only reallocate when dims change.
+  // Share immutable 3D voxel + macro occupancy textures across identical presets, and update
+  // privately-owned textures in place when a body is carved/eroded with unchanged dims.
   const volumeState = useRef<{
+    shared: SharedVolumeEntry | null;
     voxelTex: THREE.Data3DTexture;
     macroVoxelTex: THREE.Data3DTexture;
     dimX: number;
@@ -640,51 +675,74 @@ export function VoxelVolumeRenderer({
       return;
     }
 
-    const macroVolume = buildMacroOccupancyVolume(voxels, dims, 4);
+    let nextShared: SharedVolumeEntry | null = null;
     let voxelTex: THREE.Data3DTexture;
     let macroVoxelTex: THREE.Data3DTexture;
+    let macroCellSize = 4;
+    let oldShared: SharedVolumeEntry | null = null;
     let oldVoxelTex: THREE.Data3DTexture | null = null;
     let oldMacroTex: THREE.Data3DTexture | null = null;
 
+    // Fast in-place update when a body already owns a private texture of the same dims (e.g. active carving/erosion).
     if (
       current
+      && current.shared === null
       && current.dimX === dims.x
       && current.dimY === dims.y
       && current.dimZ === dims.z
     ) {
+      const macroVolume = buildMacroOccupancyVolume(voxels, dims, 4);
       voxelTex = current.voxelTex;
       macroVoxelTex = current.macroVoxelTex;
+      macroCellSize = macroVolume.cellSize;
       (voxelTex.image.data as Uint8Array).set(voxels);
       voxelTex.needsUpdate = true;
       (macroVoxelTex.image.data as Uint8Array).set(macroVolume.data);
       macroVoxelTex.needsUpdate = true;
     } else {
       if (current) {
-        oldVoxelTex = current.voxelTex;
-        oldMacroTex = current.macroVoxelTex;
+        if (current.shared) oldShared = current.shared;
+        else {
+          oldVoxelTex = current.voxelTex;
+          oldMacroTex = current.macroVoxelTex;
+        }
       }
-      voxelTex = makeVoxel3DTexture(voxels, dims.x, dims.y, dims.z);
-      macroVoxelTex = makeVoxel3DTexture(
-        macroVolume.data,
-        macroVolume.dims.x,
-        macroVolume.dims.y,
-        macroVolume.dims.z,
-      );
+      // On initial mount (or dims change), share immutable preset textures via content-addressed cache.
+      // If a body mutates with the same dims from a shared texture (e.g. lava erosion), give it a private
+      // mutable texture so subsequent edits update in place without churning cache entries.
+      const mutatedSameDims = Boolean(current && current.dimX === dims.x && current.dimY === dims.y && current.dimZ === dims.z);
+      nextShared = mutatedSameDims ? null : acquireSharedVolume(voxels, dims);
+      if (nextShared) {
+        voxelTex = nextShared.voxelTex;
+        macroVoxelTex = nextShared.macroVoxelTex;
+        macroCellSize = nextShared.macroCellSize;
+      } else {
+        const macroVolume = buildMacroOccupancyVolume(voxels, dims, 4);
+        voxelTex = makeVoxel3DTexture(voxels, dims.x, dims.y, dims.z);
+        macroVoxelTex = makeVoxel3DTextureFromOwned(
+          macroVolume.data,
+          macroVolume.dims.x,
+          macroVolume.dims.y,
+          macroVolume.dims.z,
+        );
+        macroCellSize = macroVolume.cellSize;
+      }
     }
 
     material.uniforms.uVoxels!.value = voxelTex;
     material.uniforms.uMacroOcc!.value = macroVoxelTex;
     (material.uniforms.uDims!.value as THREE.Vector3).set(dims.x, dims.y, dims.z);
-    material.uniforms.uMacroCellSize!.value = macroVolume.cellSize;
+    material.uniforms.uMacroCellSize!.value = macroCellSize;
     material.uniformsNeedUpdate = true;
 
     portalMaterial.uniforms.uVoxels!.value = voxelTex;
     portalMaterial.uniforms.uMacroOcc!.value = macroVoxelTex;
     (portalMaterial.uniforms.uDims!.value as THREE.Vector3).set(dims.x, dims.y, dims.z);
-    portalMaterial.uniforms.uMacroCellSize!.value = macroVolume.cellSize;
+    portalMaterial.uniforms.uMacroCellSize!.value = macroCellSize;
     portalMaterial.uniformsNeedUpdate = true;
 
     volumeState.current = {
+      shared: nextShared,
       voxelTex,
       macroVoxelTex,
       dimX: dims.x,
@@ -694,6 +752,7 @@ export function VoxelVolumeRenderer({
       material,
     };
 
+    if (oldShared) releaseSharedVolume(oldShared);
     oldVoxelTex?.dispose();
     oldMacroTex?.dispose();
   }, [dims.x, dims.y, dims.z, voxels, material, portalMaterial]);
@@ -702,40 +761,70 @@ export function VoxelVolumeRenderer({
     () => new THREE.Vector3(dims.x * voxelSize, dims.y * voxelSize, dims.z * voxelSize),
     [dims.x, dims.y, dims.z, voxelSize],
   );
+  const lastFrameState = useRef({
+    held: 0,
+    gTime: 0,
+    heatAge: COLD_AGE,
+    heatX: 0,
+    heatY: 0,
+    heatZ: 0,
+    clip: null as PortalPlane4 | null,
+    copy: null as VoxelPortalCopy | null,
+  });
 
   useFrame(() => {
+    const prev = lastFrameState.current;
     const held = gravityRef?.current.held ? 1 : 0;
-    const gTime = gravityRef?.current.time ?? 0;
-    material.uniforms.uGravityHeld!.value = held;
-    material.uniforms.uGravityTime!.value = gTime;
-    portalMaterial.uniforms.uGravityHeld!.value = held;
-    portalMaterial.uniforms.uGravityTime!.value = gTime;
-
+    const gTime = held ? (gravityRef?.current.time ?? 0) : 0;
     const heat = heatRef?.current;
     const heatAgeVal = heat?.age ?? COLD_AGE;
-    material.uniforms.uHeatAge!.value = heatAgeVal;
-    portalMaterial.uniforms.uHeatAge!.value = heatAgeVal;
-    if (heat) {
-      (material.uniforms.uHeatCenter!.value as THREE.Vector3).set(heat.at[0], heat.at[1], heat.at[2]);
-      (portalMaterial.uniforms.uHeatCenter!.value as THREE.Vector3).set(heat.at[0], heat.at[1], heat.at[2]);
+    const clip = portalClipRef?.current ?? null;
+    const copy = portalCopyRef?.current ?? null;
+
+    if (held !== prev.held || gTime !== prev.gTime) {
+      prev.held = held;
+      prev.gTime = gTime;
+      material.uniforms.uGravityHeld!.value = held;
+      material.uniforms.uGravityTime!.value = gTime;
+      portalMaterial.uniforms.uGravityHeld!.value = held;
+      portalMaterial.uniforms.uGravityTime!.value = gTime;
     }
-    setObjectClip(material, portalClipRef?.current ?? null);
+
+    if (heatAgeVal !== prev.heatAge) {
+      prev.heatAge = heatAgeVal;
+      material.uniforms.uHeatAge!.value = heatAgeVal;
+      portalMaterial.uniforms.uHeatAge!.value = heatAgeVal;
+    }
+    if (heat && (heat.at[0] !== prev.heatX || heat.at[1] !== prev.heatY || heat.at[2] !== prev.heatZ)) {
+      prev.heatX = heat.at[0];
+      prev.heatY = heat.at[1];
+      prev.heatZ = heat.at[2];
+      (material.uniforms.uHeatCenter!.value as THREE.Vector3).set(prev.heatX, prev.heatY, prev.heatZ);
+      (portalMaterial.uniforms.uHeatCenter!.value as THREE.Vector3).set(prev.heatX, prev.heatY, prev.heatZ);
+    }
+
+    if (clip !== prev.clip) {
+      prev.clip = clip;
+      setObjectClip(material, clip);
+    }
 
     const copyMesh = portalCopyMesh.current;
     const baseMesh = baseMeshRef.current;
-    const copy = portalCopyRef?.current ?? null;
-    if (copyMesh && baseMesh) {
-      copyMesh.visible = Boolean(copy);
-      setObjectClip(portalMaterial, copy?.clipPlane ?? null);
+    if (copyMesh && baseMesh && (copy !== null || prev.copy !== null)) {
+      if (copy !== prev.copy) {
+        prev.copy = copy;
+        copyMesh.visible = Boolean(copy);
+        setObjectClip(portalMaterial, copy?.clipPlane ?? null);
+      }
       if (copy) {
         baseMesh.updateWorldMatrix(true, false);
-        copyMesh.matrix.copy(baseMesh.parent?.matrixWorld ?? new THREE.Matrix4()).invert()
+        copyMesh.matrix.copy(baseMesh.parent?.matrixWorld ?? IDENTITY_MATRIX).invert()
           .multiply(copy.transform)
           .multiply(baseMesh.matrixWorld);
       }
     }
     if (portalStraddlerOnly && baseMesh) {
-      baseMesh.visible = (meshProps.visible ?? true) && Boolean(portalClipRef?.current);
+      baseMesh.visible = (meshProps.visible ?? true) && Boolean(clip);
     }
   });
 
@@ -750,8 +839,11 @@ export function VoxelVolumeRenderer({
     return () => {
       const state = volumeState.current;
       if (!state) return;
-      state.voxelTex.dispose();
-      state.macroVoxelTex.dispose();
+      if (state.shared) releaseSharedVolume(state.shared);
+      else {
+        state.voxelTex.dispose();
+        state.macroVoxelTex.dispose();
+      }
       volumeState.current = null;
     };
   }, []);

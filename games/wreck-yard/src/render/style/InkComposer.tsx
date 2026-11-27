@@ -53,7 +53,7 @@ function passMaterial(shader: { uniforms: Record<string, THREE.IUniform>; vertex
 }
 
 interface Pipeline {
-  readonly targetBytesEstimate: number;
+  targetBytesEstimate: number;
   readonly scene: THREE.WebGLRenderTarget;
   readonly depth: THREE.DepthTexture;
   /** Low: one 1/4 target. High: extract + 4 downsample levels, then 4 upsample levels. */
@@ -72,6 +72,7 @@ interface Pipeline {
   readonly portalPost: THREE.ShaderMaterial;
   readonly portalScratch: THREE.WebGLRenderTarget;
   readonly copyPortal: THREE.ShaderMaterial;
+  resize(width: number, height: number): void;
   dispose(): void;
 }
 
@@ -153,12 +154,37 @@ function createPipeline(width: number, height: number, samples: number, quality:
   const passScene = new THREE.Scene();
   passScene.add(quad);
   const materials = [extract, down, up, aoMaterial, composite, portalPost, copyPortal];
-  return {
-    targetBytesEstimate: width * height * (12 * (1 + samples) + 8)
-      + [...bloomDown, ...bloomUp].reduce((bytes, target) => bytes + target.width * target.height * 8, 0)
-      + (ao ? ao.width * ao.height * 4 : 0),
+  const estimateTargetBytes = (w: number, h: number) =>
+    w * h * (12 * (1 + samples) + 8)
+    + [...bloomDown, ...bloomUp].reduce((bytes, target) => bytes + target.width * target.height * 8, 0)
+    + (ao ? ao.width * ao.height * 4 : 0);
+
+  const pipeline: Pipeline = {
+    targetBytesEstimate: estimateTargetBytes(width, height),
     scene, depth, bloomDown, bloomUp, ao, white, passScene, passCamera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad,
     extract, down, up, aoMaterial, composite, portalPost, portalScratch, copyPortal,
+    resize(nextW: number, nextH: number) {
+      if (scene.width === nextW && scene.height === nextH) return;
+      scene.setSize(nextW, nextH);
+      portalScratch.setSize(nextW, nextH);
+      if (high) {
+        for (let level = 0; level < bloomDown.length; level += 1) {
+          const bw = Math.max(1, Math.ceil(nextW / 2 ** (level + 1)));
+          const bh = Math.max(1, Math.ceil(nextH / 2 ** (level + 1)));
+          bloomDown[level]!.setSize(bw, bh);
+          if (level < bloomUp.length) bloomUp[level]!.setSize(bw, bh);
+        }
+      } else {
+        bloomDown[0]!.setSize(Math.max(1, Math.ceil(nextW / 4)), Math.max(1, Math.ceil(nextH / 4)));
+      }
+      if (ao) {
+        ao.setSize(Math.max(1, Math.ceil(nextW / 2)), Math.max(1, Math.ceil(nextH / 2)));
+        (composite.uniforms.uAOTexel!.value as THREE.Vector2).set(1 / ao.width, 1 / ao.height);
+      }
+      const nextBloomResult = high ? bloomUp[0]! : bloomDown[0]!;
+      (composite.uniforms.uBloomTexel!.value as THREE.Vector2).set(1 / nextBloomResult.width, 1 / nextBloomResult.height);
+      pipeline.targetBytesEstimate = estimateTargetBytes(nextW, nextH);
+    },
     dispose() {
       [scene, portalScratch, ...bloomDown, ...bloomUp, ...(ao ? [ao] : [])].forEach((target) => target.dispose());
       depth.dispose();
@@ -167,6 +193,7 @@ function createPipeline(width: number, height: number, samples: number, quality:
       materials.forEach((material) => material.dispose());
     },
   };
+  return pipeline;
 }
 
 /**
@@ -182,13 +209,17 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
   const width = Math.max(1, Math.floor(size.width * dpr));
   const height = Math.max(1, Math.floor(size.height * dpr));
 
+  const hasPortals = Boolean(renderRef);
   const pipeline = useMemo(() => {
     try {
-      return createPipeline(width, height, samples, quality, Boolean(renderRef));
+      return createPipeline(width, height, samples, quality, hasPortals);
     } catch (err) {
       throw new Error(`InkComposer: Failed to create WebGL render target or depth texture: ${String(err)}`);
     }
-  }, [width, height, samples, quality, renderRef]);
+    // Width/height changes resize targets in place below without recompiling post shaders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [samples, quality, hasPortals]);
+  useEffect(() => { pipeline.resize(width, height); }, [pipeline, width, height]);
   useEffect(() => () => pipeline.dispose(), [pipeline]);
 
   const portalSurfaces = useMemo(() => renderRef ? createReturnsPortalSurfaces() : null, [renderRef]);
@@ -230,7 +261,7 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
             gl.render(pipeline.passScene, pipeline.passCamera);
           }
           const u = pipeline.portalPost.uniforms;
-          (u.uResolution!.value as THREE.Vector2).set(width, height);
+          (u.uResolution!.value as THREE.Vector2).set(pipeline.scene.width, pipeline.scene.height);
           (u.uInverseProjection!.value as THREE.Matrix4).copy(inverseViewProjection);
           (u.uCameraWorld!.value as THREE.Matrix4).fromArray(draw.cameraWorldMatrix);
           u.uEnableInk!.value = enableInk ? 1 : 0;
@@ -250,7 +281,7 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
         }
       },
     })
-    : null, [camera, enableInk, gl, height, inverseViewProjection, pipeline, portalCamera, portalRects, portalSurfaces, scene, width]);
+    : null, [camera, enableInk, gl, inverseViewProjection, pipeline, portalCamera, portalRects, portalSurfaces, scene]);
 
   useFrame(({ gl, camera, clock }) => {
     try {
@@ -367,7 +398,7 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
     u.uPortalTransit!.value = pulse * pulse * (reducedMotion.current ? 0.35 : 1);
     u.uPortalDistortion!.value = reducedMotion.current ? 0 : pulse * pulse;
     u.uPortalTime!.value = clock.elapsedTime;
-    (u.uResolution!.value as THREE.Vector2).set(width, height);
+    (u.uResolution!.value as THREE.Vector2).set(pipeline.scene.width, pipeline.scene.height);
     (u.uInverseProjection!.value as THREE.Matrix4).copy(camera.projectionMatrixInverse);
     (u.uCameraWorld!.value as THREE.Matrix4).copy(camera.matrixWorld);
     u.uEnableInk!.value = enableInk ? 1.0 : 0.0;

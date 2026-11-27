@@ -30,6 +30,8 @@ export interface DynamicDprProps {
   evalIntervalFrames?: number;
   /** Number of consecutive good evaluation intervals required before upscaling. Default is 3. */
   upscaleHysteresis?: number;
+  /** Frames to ignore after mount or a DPR change so warmup/resize spikes do not trigger false drops. */
+  settleFrames?: number;
 }
 
 /**
@@ -45,16 +47,30 @@ export function DynamicDpr({
   step = 0.25,
   evalIntervalFrames = 20,
   upscaleHysteresis = 3,
+  settleFrames = 30,
 }: DynamicDprProps) {
   const isMobile = isMobileDevice();
   const resolvedMinDpr = minDpr ?? (isMobile ? 0.75 : 1.0);
   const resolvedMaxDpr = maxDpr ?? (isMobile ? 1.25 : 1.5);
 
+  const settleRemaining = useRef(settleFrames);
+  const lastDpr = useRef(dpr);
   const frameCount = useRef(0);
   const frameTimeSum = useRef(0);
   const goodIntervals = useRef(0);
 
   useFrame((_, delta) => {
+    if (lastDpr.current !== dpr) {
+      lastDpr.current = dpr;
+      settleRemaining.current = settleFrames;
+      frameCount.current = 0;
+      frameTimeSum.current = 0;
+      goodIntervals.current = 0;
+    }
+    if (settleRemaining.current > 0) {
+      settleRemaining.current -= 1;
+      return;
+    }
     // Limit long frame times after a tab becomes active.
     const deltaMs = Math.min(delta * 1000, 100);
     frameCount.current += 1;

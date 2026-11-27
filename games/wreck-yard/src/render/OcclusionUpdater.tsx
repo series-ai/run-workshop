@@ -7,6 +7,7 @@ import { VOXEL_SIZE } from '../sim/constants';
 import { SHELL_BOXES, shellBoxBounds } from '../sim/shell';
 import type { YardBody } from '../sim/state';
 import { WORLD_OCCLUSION_SPEC, WORLD_SUN_DIRECTION } from './viewConstants';
+import { isMobileDevice } from './DynamicDpr';
 import type { RenderPose, YardRender } from './presentation';
 
 export interface WorldOcclusionRuntime {
@@ -129,13 +130,14 @@ export function OcclusionUpdater({ renderRef, worldOcclusion }: { renderRef: Mut
     return fillWorldOcclusionVolume(new Uint8Array(dims.x * dims.y * dims.z), worldOcclusion.spec, [], staticOcclusionBounds, VOXEL_SIZE);
   }, [worldOcclusion.spec]);
 
+  const updateInterval = isMobileDevice() ? 0.5 : 0.2;
   useFrame(({ clock }) => {
     const render = renderRef.current;
     if (!render || render === lastCheckedRender.current) return;
 
     const now = clock.elapsedTime;
-    // Rebuild the shared volume at most five times per second.
-    if (now - lastUpdate.current < 0.2) return;
+    // Rebuild the shared volume at most 5 Hz on desktop, 2 Hz on mobile.
+    if (now - lastUpdate.current < updateInterval) return;
     lastCheckedRender.current = render;
 
     // Distant moving crates cannot change this local volume.

@@ -18,6 +18,7 @@ import { COLD_AGE, HEAT_GLSL, heatAge, heatOfBody } from './heatLook';
 import { RETURNS_PAIR } from '../sim/returns';
 import { portalEndClipPlane } from './portalScene';
 import { createGravitySurfaceUniforms, createGravityToonMaterial, type GravitySurfaceUniforms } from './gravitySurface';
+import { isMobileDevice } from './DynamicDpr';
 import { useReducedMotionRef } from './reducedMotion';
 
 const CRATE_VOXELS = 12;
@@ -381,15 +382,16 @@ const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, f
   bodyMaterial: THREE.MeshToonMaterial;
   frameMaterial: THREE.MeshToonMaterial;
 }) {
+  const showFrames = !isMobileDevice();
   const reducedMotion = useReducedMotionRef();
   const gravity = useMemo(createGravitySurfaceUniforms, []);
   const heldMaterials = useMemo(() => ({
     body: createGravityToonMaterial(bodyMaterial, gravity),
-    frame: createGravityToonMaterial(frameMaterial, gravity),
-  }), [bodyMaterial, frameMaterial, gravity]);
+    frame: showFrames ? createGravityToonMaterial(frameMaterial, gravity) : null,
+  }), [bodyMaterial, frameMaterial, gravity, showFrames]);
   useEffect(() => () => {
     heldMaterials.body.dispose();
-    heldMaterials.frame.dispose();
+    heldMaterials.frame?.dispose();
   }, [heldMaterials]);
   const bodyMesh = useRef<THREE.InstancedMesh>(null);
   const frameMesh = useRef<THREE.InstancedMesh>(null);
@@ -402,14 +404,14 @@ const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, f
   const previousMatrices = useMemo(() => new Float32Array(MAX_INSTANCED_CRATES * 16).fill(NaN), [crates]);
 
   useLayoutEffect(() => {
-    if (!bodyMesh.current || !frameMesh.current) return;
+    if (!bodyMesh.current) return;
     crates.forEach((body, index) => {
       const color = crateTint(body);
       bodyMesh.current!.setColorAt(index, color);
-      frameMesh.current!.setColorAt(index, color);
+      frameMesh.current?.setColorAt(index, color);
     });
     if (bodyMesh.current.instanceColor) bodyMesh.current.instanceColor.needsUpdate = true;
-    if (frameMesh.current.instanceColor) frameMesh.current.instanceColor.needsUpdate = true;
+    if (frameMesh.current?.instanceColor) frameMesh.current.instanceColor.needsUpdate = true;
   }, [crates]);
 
   useFrame(({ clock }) => {
@@ -427,11 +429,11 @@ const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, f
     }
     const bodyInstances = bodyMesh.current;
     const frameInstances = frameMesh.current;
-    if (!bodyInstances || !frameInstances) return;
+    if (!bodyInstances) return;
 
     const timing = beginPhase('crates.upload');
     bodyInstances.count = crates.length;
-    frameInstances.count = crates.length;
+    if (frameInstances) frameInstances.count = crates.length;
     if (render && render === previousRender.current) {
       perfCount('crates.instanceWrites', 0);
       endPhase('crates.upload', timing);
@@ -494,13 +496,14 @@ const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, f
       if (!changed) continue;
       previousMatrices.set(elements, offset);
       bodyInstances.setMatrixAt(index, transform.matrix);
-      frameInstances.setMatrixAt(index, transform.matrix);
+      if (frameInstances) frameInstances.setMatrixAt(index, transform.matrix);
       firstChanged = Math.min(firstChanged, index);
       lastChanged = index;
-      writes += 2;
+      writes += frameInstances ? 2 : 1;
     }
     if (lastChanged >= 0) {
-      for (const mesh of [bodyInstances, frameInstances]) {
+      const meshes = frameInstances ? [bodyInstances, frameInstances] : [bodyInstances];
+      for (const mesh of meshes) {
         mesh.computeBoundingSphere();
         const pending = mesh.instanceMatrix.updateRanges[0];
         const start = Math.min(firstChanged * 16, pending?.start ?? Infinity);
@@ -526,14 +529,16 @@ const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, f
         frustumCulled
         raycast={noRaycast}
       />
-      <instancedMesh
-        ref={frameMesh}
-        args={[frameGeometry, heldMaterials.frame, MAX_INSTANCED_CRATES]}
-        count={crates.length}
-        receiveShadow
-        frustumCulled
-        raycast={noRaycast}
-      />
+      {heldMaterials.frame ? (
+        <instancedMesh
+          ref={frameMesh}
+          args={[frameGeometry, heldMaterials.frame, MAX_INSTANCED_CRATES]}
+          count={crates.length}
+          receiveShadow
+          frustumCulled
+          raycast={noRaycast}
+        />
+      ) : null}
     </>
   );
 });

@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   BUTTON_PEDESTAL,
   buttonResetLeft,
@@ -55,7 +56,7 @@ function Block({ center, size, color, rotation }: { center: V3; size: V3; color:
 
 /** An LED text panel: a canvas texture redrawn only when its lines change. */
 function useLedPanel(width: number, height: number, cell: number) {
-  return useMemo(() => {
+  const panel = useMemo(() => {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -76,6 +77,11 @@ function useLedPanel(width: number, height: number, cell: number) {
     };
     return { material, texture, draw };
   }, [width, height, cell]);
+  useEffect(() => () => {
+    panel.material.dispose();
+    panel.texture.dispose();
+  }, [panel]);
+  return panel;
 }
 
 /** Seconds since `frame` changed to a recent value; tracks sim events by the render clock so animations run smoothly. */
@@ -270,15 +276,44 @@ const BUTTON_RISE = 0.15;
 /** Distance (m) from the cap top toward the camera at which the button glow is drawn. */
 const BUTTON_GLOW_LIFT = 0.3;
 
+const SHARED_BUTTON_CAP_GEOM = new THREE.CylinderGeometry(BUTTON_PEDESTAL.capRadius, BUTTON_PEDESTAL.capRadius, BUTTON_PEDESTAL.capHeight, 20);
+const SHARED_BUTTON_SIGN_GEOM = (() => {
+  const [sx, , sz] = BUTTON_PEDESTAL.size;
+  const w = sx * 0.9;
+  const h = w * (88 / 400);
+  const offset = sz / 2 + 0.01;
+  const front = new THREE.PlaneGeometry(w, h).translate(0, 0, offset);
+  const back = new THREE.PlaneGeometry(w, h).rotateY(Math.PI).translate(0, 0, -offset);
+  const merged = mergeGeometries([front, back], false)!;
+  front.dispose();
+  back.dispose();
+  return merged;
+})();
+let sharedButtonGlowMaterial: THREE.SpriteMaterial | null = null;
+function getButtonGlowMaterial(): THREE.SpriteMaterial {
+  if (!sharedButtonGlowMaterial) {
+    sharedButtonGlowMaterial = new THREE.SpriteMaterial({
+      map: glowTexture(),
+      color: new THREE.Color('#ff3b2f').multiplyScalar(2),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+  }
+  return sharedButtonGlowMaterial;
+}
+
 function ContraptionButton({ id, label, base, renderRef }: { id: ButtonId; label: string; base: V3; renderRef: MutableRefObject<YardRender | null> }) {
   const tag = useLedPanel(400, 88, 8);
+  const glowMaterial = useMemo(getButtonGlowMaterial, []);
   useEffect(() => tag.draw([label]), [tag, label]);
   const cap = useRef<THREE.Mesh>(null);
   const capMaterial = useRef<THREE.MeshBasicMaterial>(null);
   const glow = useRef<THREE.Sprite>(null);
   const glowAt = useMemo(() => new THREE.Vector3(), []);
   const since = useEventClock();
-  const [sx, sy, sz] = BUTTON_PEDESTAL.size;
+  const [, sy] = BUTTON_PEDESTAL.size;
   const capY = base[1] + sy + BUTTON_PEDESTAL.capHeight / 2;
   useFrame(({ clock, camera }) => {
     const render = renderRef.current;
@@ -300,18 +335,11 @@ function ContraptionButton({ id, label, base, renderRef }: { id: ButtonId; label
   });
   return (
     <group name={`Button-${id}`}>
-      <mesh ref={cap} position={[base[0], capY, base[2]]} castShadow raycast={noRaycast}>
-        <cylinderGeometry args={[BUTTON_PEDESTAL.capRadius, BUTTON_PEDESTAL.capRadius, BUTTON_PEDESTAL.capHeight, 20]} />
+      <mesh ref={cap} position={[base[0], capY, base[2]]} geometry={SHARED_BUTTON_CAP_GEOM} castShadow raycast={noRaycast}>
         <meshBasicMaterial ref={capMaterial} color={BUTTON_READY} toneMapped={false} />
       </mesh>
-      <sprite ref={glow} position={[base[0], capY + BUTTON_PEDESTAL.capHeight / 2, base[2]]} renderOrder={12}>
-        <spriteMaterial map={glowTexture()} color={new THREE.Color('#ff3b2f').multiplyScalar(2)} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-      </sprite>
-      {[1, -1].map((side) => (
-        <mesh key={side} position={[base[0], base[1] + sy * 0.62, base[2] + side * (sz / 2 + 0.01)]} rotation={[0, side > 0 ? 0 : Math.PI, 0]} material={tag.material} raycast={noRaycast}>
-          <planeGeometry args={[sx * 0.9, sx * 0.9 * (88 / 400)]} />
-        </mesh>
-      ))}
+      <sprite ref={glow} position={[base[0], capY + BUTTON_PEDESTAL.capHeight / 2, base[2]]} material={glowMaterial} renderOrder={12} />
+      <mesh position={[base[0], base[1] + sy * 0.62, base[2]]} geometry={SHARED_BUTTON_SIGN_GEOM} material={tag.material} raycast={noRaycast} />
     </group>
   );
 }

@@ -208,17 +208,23 @@ function HeatLights({ renderRef }: { renderRef: MutableRefObject<YardRender | nu
 
   useFrame(() => {
     const render = renderRef.current;
-    const glowing = render
-      ? heatedBodies(render.bodies)
-        .map((body) => ({ body, age: heatAge(render.frame, body.heat) }))
-        .filter((entry) => entry.age < HEAT.glowSeconds)
-        .sort((a, b) => a.age - b.age)
-      : [];
+    const heated = render ? heatedBodies(render.bodies) : null;
+    if (!render || !heated || heated.length === 0) {
+      for (let index = 0; index < HEAT_LIGHTS; index += 1) {
+        const light = lights.current[index];
+        if (light && light.intensity !== 0) light.intensity = 0;
+      }
+      return;
+    }
+    const glowing = heated
+      .map((body) => ({ body, age: heatAge(render.frame, body.heat) }))
+      .filter((entry) => entry.age < HEAT.glowSeconds)
+      .sort((a, b) => a.age - b.age);
     for (let index = 0; index < HEAT_LIGHTS; index += 1) {
       const light = lights.current[index];
       if (!light) continue;
       const entry = glowing[index];
-      const pose = entry ? render?.poses.get(entry.body.id) : undefined;
+      const pose = entry ? render.poses.get(entry.body.id) : undefined;
       if (!entry || !pose) {
         light.intensity = 0;
         continue;
