@@ -56,7 +56,7 @@ export interface ReturnsPortalSurfaces {
 function makeSurface(endName: PortalRenderEndName): THREE.Mesh {
   const end = endName === 'A' ? RETURNS_PAIR.portalA : RETURNS_PAIR.portalB;
   const geometry = new THREE.PlaneGeometry(end.opening.width, end.opening.height);
-  const material = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.FrontSide });
+  const material = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.FrontSide, toneMapped: false });
   const surface = new THREE.Mesh(geometry, material);
   surface.name = `returns-portal-surface-${endName.toLowerCase()}`;
   surface.layers.set(PORTAL_SURFACE_LAYER);

@@ -67,7 +67,7 @@ export function SprayCanModel({ color }: { color: string }) {
       </mesh>
       <mesh position={[0, 0.124, -0.021]} rotation={[0, Math.PI, 0]}>
         <circleGeometry args={[0.008, 10]} />
-        <meshBasicMaterial color="#252a30" />
+        <meshBasicMaterial color="#252a30" toneMapped={false} />
       </mesh>
     </>
   );

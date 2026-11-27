@@ -11,7 +11,6 @@ import {
   CONVEYOR,
   DUNK_SIGN,
   HOOP,
-  type ButtonId,
 } from '../sim/contraptions';
 import { drawLedText } from './pixelFont';
 import type { YardRender } from './presentation';
@@ -352,18 +351,24 @@ function ButtonSignsMesh() {
   return <mesh name="ButtonSigns" geometry={assets.geometry} material={assets.material} raycast={noRaycast} />;
 }
 
-/** Draws all 8 contraption button glows in a single instanced billboard draw call (8 sprites -> 1). */
-function ButtonGlows({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
-  const meshRef = useRef<THREE.InstancedMesh>(null);
+/**
+ * Animates all 8 contraption button caps and their single instanced billboard glow mesh in ONE
+ * useFrame loop (instead of 9 separate R3F subscribers). Preserves `Button-${id}` with cap as
+ * `children[0]` for scene queries.
+ */
+function ContraptionButtons({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
+  const glowMeshRef = useRef<THREE.InstancedMesh>(null);
+  const caps = useRef<(THREE.Mesh | null)[]>([]);
+  const capMaterials = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
   const glowAt = useMemo(() => new THREE.Vector3(), []);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const eventStates = useRef(BUTTONS.map(() => ({ frame: Number.NaN, at: -Infinity })));
   const [, sy] = BUTTON_PEDESTAL.size;
 
   useFrame(({ clock, camera }) => {
-    const mesh = meshRef.current;
+    const glowMesh = glowMeshRef.current;
     const render = renderRef.current;
-    if (!mesh || !render) return;
+    if (!glowMesh || !render) return;
     for (let index = 0; index < BUTTONS.length; index += 1) {
       const button = BUTTONS[index]!;
       const left = buttonResetLeft(button.id, render.contraptions, render.frame);
@@ -376,6 +381,12 @@ function ButtonGlows({ renderRef }: { renderRef: MutableRefObject<YardRender | n
       const flash = left > 0 && (clock.elapsedTime - state.at) < 0.15;
       const down = left <= 0 ? 0 : Math.min(1, left / BUTTON_RISE);
       const capY = button.base[1] + sy + BUTTON_PEDESTAL.capHeight / 2 - BUTTON_TRAVEL * down;
+
+      const cap = caps.current[index];
+      if (cap) cap.position.y = capY;
+      const capMat = capMaterials.current[index];
+      if (capMat) capMat.color.copy(left > 0 ? (flash ? BUTTON_FLASH : BUTTON_RESETTING) : BUTTON_READY);
+
       const visible = left <= 0 || flash;
       if (visible) {
         glowAt.set(button.base[0], capY + BUTTON_PEDESTAL.capHeight / 2, button.base[2]);
@@ -387,43 +398,38 @@ function ButtonGlows({ renderRef }: { renderRef: MutableRefObject<YardRender | n
         dummy.scale.setScalar(0);
       }
       dummy.updateMatrix();
-      mesh.setMatrixAt(index, dummy.matrix);
+      glowMesh.setMatrixAt(index, dummy.matrix);
     }
-    mesh.instanceMatrix.needsUpdate = true;
+    glowMesh.instanceMatrix.needsUpdate = true;
   });
 
   return (
-    <instancedMesh ref={meshRef} name="ButtonGlows" args={[undefined, undefined, BUTTONS.length]} frustumCulled={false} renderOrder={12} raycast={noRaycast}>
-      <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial map={glowTexture()} color={BUTTON_GLOW_COLOR} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-    </instancedMesh>
-  );
-}
-
-function ContraptionButton({ id, base, renderRef }: { id: ButtonId; base: V3; renderRef: MutableRefObject<YardRender | null> }) {
-  const cap = useRef<THREE.Mesh>(null);
-  const capMaterial = useRef<THREE.MeshBasicMaterial>(null);
-  const since = useEventClock();
-  const [, sy] = BUTTON_PEDESTAL.size;
-  const capY = base[1] + sy + BUTTON_PEDESTAL.capHeight / 2;
-  useFrame(({ clock }) => {
-    const render = renderRef.current;
-    if (!render || !cap.current || !capMaterial.current) return;
-    // The sim refuses a press while the reset runs (sim/contraptions.ts buttonResetLeft).
-    const left = buttonResetLeft(id, render.contraptions, render.frame);
-    const pressedAt = id === 'dropper' ? render.contraptions.lastDropFrame : render.contraptions.lastLaunchFrame;
-    const flash = left > 0 && since(pressedAt, render.frame, clock.elapsedTime) < 0.15;
-    // Down for the whole reset; it rises back over the last BUTTON_RISE of it.
-    const down = left <= 0 ? 0 : Math.min(1, left / BUTTON_RISE);
-    cap.current.position.y = capY - BUTTON_TRAVEL * down;
-    capMaterial.current.color.copy(left > 0 ? (flash ? BUTTON_FLASH : BUTTON_RESETTING) : BUTTON_READY);
-  });
-  return (
-    <group name={`Button-${id}`}>
-      <mesh ref={cap} position={[base[0], capY, base[2]]} geometry={SHARED_BUTTON_CAP_GEOM} castShadow raycast={noRaycast}>
-        <meshBasicMaterial ref={capMaterial} color={BUTTON_READY} toneMapped={false} />
-      </mesh>
-    </group>
+    <>
+      <instancedMesh ref={glowMeshRef} name="ButtonGlows" args={[undefined, undefined, BUTTONS.length]} frustumCulled={false} renderOrder={12} raycast={noRaycast}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={glowTexture()} color={BUTTON_GLOW_COLOR} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      </instancedMesh>
+      {BUTTONS.map((button, index) => {
+        const capY = button.base[1] + sy + BUTTON_PEDESTAL.capHeight / 2;
+        return (
+          <group key={button.id} name={`Button-${button.id}`}>
+            <mesh
+              ref={(mesh) => { caps.current[index] = mesh; }}
+              position={[button.base[0], capY, button.base[2]]}
+              geometry={SHARED_BUTTON_CAP_GEOM}
+              castShadow
+              raycast={noRaycast}
+            >
+              <meshBasicMaterial
+                ref={(mat) => { capMaterials.current[index] = mat; }}
+                color={BUTTON_READY}
+                toneMapped={false}
+              />
+            </mesh>
+          </group>
+        );
+      })}
+    </>
   );
 }
 
@@ -502,8 +508,7 @@ export const Contraptions = memo(function Contraptions({ renderRef }: { renderRe
       <Catapult renderRef={renderRef} />
       <MergedBlocks boxes={buttonPedestalBlocks} />
       <ButtonSignsMesh />
-      <ButtonGlows renderRef={renderRef} />
-      {BUTTONS.map((button) => <ContraptionButton key={button.id} id={button.id} base={button.base} renderRef={renderRef} />)}
+      <ContraptionButtons renderRef={renderRef} />
     </group>
   );
 });

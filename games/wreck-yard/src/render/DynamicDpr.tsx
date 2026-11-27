@@ -47,7 +47,7 @@ export function DynamicDpr({
   step = 0.25,
   evalIntervalFrames = 20,
   upscaleHysteresis = 3,
-  settleFrames = 30,
+  settleFrames = 45,
 }: DynamicDprProps) {
   const isMobile = isMobileDevice();
   const resolvedMinDpr = minDpr ?? (isMobile ? 0.75 : 1.0);

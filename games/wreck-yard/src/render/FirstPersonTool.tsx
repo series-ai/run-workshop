@@ -395,6 +395,7 @@ export function FirstPersonTool({
               transparent
               opacity={0.35}
               depthWrite={false}
+              toneMapped={false}
             />
           </mesh>
 

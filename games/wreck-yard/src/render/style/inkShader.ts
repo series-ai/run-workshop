@@ -23,6 +23,7 @@ export const InkShader = {
     uCavityFade: { value: new THREE.Vector2(ART_STYLE.cavity.fade[0], ART_STYLE.cavity.fade[1]) },
     uEnableInk: { value: 0.0 }, // 0.0 for pass-through, 1.0 for ink & cavity
     uEnableBloom: { value: 1.0 },
+    uSimpleBloom: { value: 0.0 },
     uBloomGain: { value: ART_STYLE.post.bloom.gainLow },
     uBloomTexel: { value: new THREE.Vector2(1, 1) },
     tAO: { value: null as THREE.Texture | null },
@@ -73,6 +74,7 @@ export const InkShader = {
     uniform vec2 uCavityFade;
     uniform float uEnableInk;
     uniform float uEnableBloom;
+    uniform float uSimpleBloom;
     uniform float uBloomGain;
     uniform vec2 uBloomTexel;
     uniform sampler2D tAO;
@@ -115,15 +117,11 @@ export const InkShader = {
       );
     }
 
-    float linearizeDepth(vec2 uv, float d) {
-      vec4 h = uInverseProjection * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
-      return -h.z / h.w;
-    }
-
-    // Mathematically exact view-position reconstruction without extra homogeneous divide
-    vec3 reconstructViewPos(vec2 uv, float linearZ) {
-      vec4 h = uInverseProjection * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
-      return h.xyz * (linearZ / -h.z);
+    // Reconstruct exact view-space position (works for both standard and oblique portal projections)
+    // in a single inverse-projection multiply; linear depth is simply -pos.z.
+    vec3 reconstructViewPos(vec2 uv, float dRaw) {
+      vec4 h = uInverseProjection * vec4(uv * 2.0 - 1.0, dRaw * 2.0 - 1.0, 1.0);
+      return h.xyz / h.w;
     }
 
     // PairBend screen-space cavity detection reusing cardinal depth samples
@@ -157,34 +155,26 @@ export const InkShader = {
 
         // Skip sky (depth near 1.0)
         if (dCenterRaw < 0.9999) {
-          float dCenter = linearizeDepth(sceneUv, dCenterRaw);
+          vec3 pC = reconstructViewPos(sceneUv, dCenterRaw);
+          float dCenter = -pC.z;
           // Match the nearest-filtered depth samples to their pixel centers.
           float samplePixels = max(1.0, floor(uInkWidth * (uResolution.y / 1080.0) + 0.5));
           vec2 texel = samplePixels / uResolution;
 
-          // 4-point cardinal neighbor sampling for silhouettes & cavity
-          vec2 offsets[4];
-          offsets[0] = vec2(texel.x, 0.0);
-          offsets[1] = vec2(-texel.x, 0.0);
-          offsets[2] = vec2(0.0, texel.y);
-          offsets[3] = vec2(0.0, -texel.y);
+          // 4-point cardinal neighbor sampling for silhouettes & cavity (5 invProj multiplies total, down from 10).
+          vec2 uvR = sceneUv + vec2(texel.x, 0.0);
+          vec2 uvL = sceneUv - vec2(texel.x, 0.0);
+          vec2 uvU = sceneUv + vec2(0.0, texel.y);
+          vec2 uvD = sceneUv - vec2(0.0, texel.y);
 
-          float d[4];
-          for (int i = 0; i < 4; i++) {
-            float dRaw = texture2D(tDepth, sceneUv + offsets[i]).r;
-            d[i] = linearizeDepth(sceneUv + offsets[i], dRaw);
-          }
-
-          // Reconstruct view positions of center and 4 cardinal neighbors
-          vec3 pC = reconstructViewPos(sceneUv, dCenter);
-          vec3 pR = reconstructViewPos(sceneUv + offsets[0], d[0]);
-          vec3 pL = reconstructViewPos(sceneUv + offsets[1], d[1]);
-          vec3 pU = reconstructViewPos(sceneUv + offsets[2], d[2]);
-          vec3 pD = reconstructViewPos(sceneUv + offsets[3], d[3]);
+          vec3 pR = reconstructViewPos(uvR, texture2D(tDepth, uvR).r);
+          vec3 pL = reconstructViewPos(uvL, texture2D(tDepth, uvL).r);
+          vec3 pU = reconstructViewPos(uvU, texture2D(tDepth, uvU).r);
+          vec3 pD = reconstructViewPos(uvD, texture2D(tDepth, uvD).r);
 
           // Pick the smaller depth difference on each axis to avoid straddling depth discontinuities
-          vec3 dx = abs(d[0] - dCenter) < abs(d[1] - dCenter) ? (pR - pC) : (pC - pL);
-          vec3 dy = abs(d[2] - dCenter) < abs(d[3] - dCenter) ? (pU - pC) : (pC - pD);
+          vec3 dx = abs(-pR.z - dCenter) < abs(-pL.z - dCenter) ? (pR - pC) : (pC - pL);
+          vec3 dy = abs(-pU.z - dCenter) < abs(-pD.z - dCenter) ? (pU - pC) : (pC - pD);
           vec3 n = cross(dx, dy);
           float nLen = length(n);
           vec3 normal = nLen > 1e-6 ? (n / nLen) : vec3(0.0, 0.0, 1.0);
@@ -256,21 +246,26 @@ export const InkShader = {
         return;
       }
 
-      // Composite 1/4-resolution bloom with 4 diagonal taps
+      // Composite 1/4-resolution bloom: 1 bilinear tap on mobile low tier, 5 taps on desktop/high.
       if (uEnableBloom > 0.5) {
-        vec2 bloomTexel = uBloomTexel;
-        vec2 b0 = vec2(-1.0, -1.0) * bloomTexel;
-        vec2 b1 = vec2( 1.0, -1.0) * bloomTexel;
-        vec2 b2 = vec2(-1.0,  1.0) * bloomTexel;
-        vec2 b3 = vec2( 1.0,  1.0) * bloomTexel;
+        vec3 bloomSample;
+        if (uSimpleBloom > 0.5) {
+          bloomSample = texture2D(tBloom, vUv).rgb;
+        } else {
+          vec2 bloomTexel = uBloomTexel;
+          vec2 b0 = vec2(-1.0, -1.0) * bloomTexel;
+          vec2 b1 = vec2( 1.0, -1.0) * bloomTexel;
+          vec2 b2 = vec2(-1.0,  1.0) * bloomTexel;
+          vec2 b3 = vec2( 1.0,  1.0) * bloomTexel;
 
-        vec3 bloomSample = (
-          texture2D(tBloom, vUv).rgb * 0.4 +
-          (texture2D(tBloom, vUv + b0).rgb +
-           texture2D(tBloom, vUv + b1).rgb +
-           texture2D(tBloom, vUv + b2).rgb +
-           texture2D(tBloom, vUv + b3).rgb) * 0.15
-        );
+          bloomSample = (
+            texture2D(tBloom, vUv).rgb * 0.4 +
+            (texture2D(tBloom, vUv + b0).rgb +
+             texture2D(tBloom, vUv + b1).rgb +
+             texture2D(tBloom, vUv + b2).rgb +
+             texture2D(tBloom, vUv + b3).rgb) * 0.15
+          );
+        }
         color += bloomSample * uBloomGain;
       }
 

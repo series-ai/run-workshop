@@ -34,6 +34,7 @@ export function warmSceneShaders(
   target: THREE.WebGLRenderTarget | null = null,
 ): void {
   const hidden: THREE.Object3D[] = [];
+  const portalHidden: THREE.Object3D[] = [];
   const zeroInstanced: THREE.InstancedMesh[] = [];
   const culled: THREE.Object3D[] = [];
   const clipShadowMats: { material: THREE.Material; previous: THREE.Plane[] | null }[] = [];
@@ -48,6 +49,9 @@ export function warmSceneShaders(
     }
   };
   scene.traverse((object) => {
+    if (object.userData.portalViewHidden === true) {
+      portalHidden.push(object);
+    }
     if (!object.visible) {
       hidden.push(object);
       object.visible = true;
@@ -82,23 +86,27 @@ export function warmSceneShaders(
     gl.localClippingEnabled = true;
     gl.clippingPlanes = [];
     if (uploadBuffers) {
-      // 1x1 offscreen draws compile shadow-map depth shaders, portal-clipped
-      // (NUM_CLIPPING_PLANES = 1) forward + local-clipped shadow variants, and
-      // upload every geometry VBO/IBO (including objects behind the spawn camera)
-      // with negligible fragment work. gl.compile() skips clipping.init() and
-      // shadow depth passes, so gl.render() is required for both.
+      // 1x1 offscreen draws compile shadow-map depth shaders (when shadows are enabled),
+      // portal-clipped (NUM_CLIPPING_PLANES = 1) forward variants for portal-visible objects,
+      // and upload every geometry VBO/IBO with negligible fragment work.
       gl.setViewport(0, 0, 1, 1);
       gl.setScissor(0, 0, 1, 1);
       gl.setScissorTest(true);
       gl.autoClear = false;
-      gl.shadowMap.autoUpdate = true;
-      gl.shadowMap.needsUpdate = true;
+      if (gl.shadowMap.enabled) {
+        gl.shadowMap.autoUpdate = true;
+        gl.shadowMap.needsUpdate = true;
+      }
       gl.render(scene, camera);
 
+      // Objects marked portalViewHidden (first-person tool, beams, outlines) never render in portal
+      // views, so skip compiling redundant NUM_CLIPPING_PLANES=1 shader programs for them.
+      for (const object of portalHidden) object.visible = false;
       for (const entry of clipShadowMats) entry.material.clippingPlanes = [WARMUP_CLIP_PLANE];
       gl.clippingPlanes = [WARMUP_CLIP_PLANE];
-      gl.shadowMap.needsUpdate = true;
+      if (gl.shadowMap.enabled) gl.shadowMap.needsUpdate = true;
       gl.render(scene, camera);
+      for (const object of portalHidden) object.visible = true;
     } else {
       gl.compile(scene, camera);
     }

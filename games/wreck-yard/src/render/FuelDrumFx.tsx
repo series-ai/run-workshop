@@ -184,7 +184,7 @@ export function FuelDrumFx({ renderRef }: { renderRef: MutableRefObject<YardRend
       ))}
       <instancedMesh ref={puffMesh} args={[undefined, undefined, PUFFS]} frustumCulled={false}>
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={smokeTexture()} color="#a39c95" transparent opacity={0.55} depthWrite={false} />
+        <meshBasicMaterial map={smokeTexture()} color="#a39c95" transparent opacity={0.55} depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={sparkMesh} args={[undefined, undefined, SPARKS]} frustumCulled={false}>
         <coneGeometry args={[0.3, 1, 4]} />

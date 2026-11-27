@@ -15,6 +15,7 @@ import {
   createReturnsPortalSurfaces,
   renderReturnsPortalViews,
 } from '../portalScene';
+import { isMobileDevice } from '../DynamicDpr';
 import { warmSceneShaders } from '../shaderWarmup';
 import { RETURNS_PAIR } from '../../sim/returns';
 
@@ -123,6 +124,7 @@ function createPipeline(width: number, height: number, samples: number, quality:
   composite.uniforms.tBloom!.value = bloomResult.texture;
   (composite.uniforms.uBloomTexel!.value as THREE.Vector2).set(1 / bloomResult.width, 1 / bloomResult.height);
   composite.uniforms.uBloomGain!.value = high ? ART_STYLE.post.bloom.gainHigh : ART_STYLE.post.bloom.gainLow;
+  composite.uniforms.uSimpleBloom!.value = !high && isMobileDevice() ? 1 : 0;
   composite.uniforms.tAO!.value = ao ? ao.texture : white;
   if (ao) (composite.uniforms.uAOTexel!.value as THREE.Vector2).set(1 / ao.width, 1 / ao.height);
   composite.uniforms.uAOStrength!.value = ao ? post.strength : 0;

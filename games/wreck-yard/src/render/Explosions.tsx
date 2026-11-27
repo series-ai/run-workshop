@@ -113,7 +113,7 @@ export function Explosions({ renderRef }: { renderRef: MutableRefObject<YardRend
       ring.rotation.x = -Math.PI / 2;
       ring.renderOrder = 11;
       const scorch = new THREE.Mesh(scorchGeometry, new THREE.MeshBasicMaterial({
-        color: '#0b0908', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+        color: '#0b0908', transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
       }));
       scorch.rotation.x = -Math.PI / 2;
       const fireball = Array.from({ length: FIREBALL_PUFFS }, () => new THREE.Sprite(new THREE.SpriteMaterial({

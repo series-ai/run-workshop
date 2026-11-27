@@ -116,6 +116,7 @@ export const AtmosphereDust = memo(function AtmosphereDust() {
         opacity={0.45}
         depthWrite={false}
         blending={THREE.AdditiveBlending}
+        toneMapped={false}
       />
     </instancedMesh>
   );

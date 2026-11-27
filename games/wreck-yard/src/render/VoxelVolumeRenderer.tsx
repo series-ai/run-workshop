@@ -188,7 +188,15 @@ export type VoxelVolumeRendererProps = MeshSurfaceProps & {
   portalCopyRef?: { readonly current: VoxelPortalCopy | null };
   /** Hide the regular model outside a portal crossing. */
   portalStraddlerOnly?: boolean;
+  /** Optional external frame-sync handle; when provided, skips registering a per-body R3F useFrame. */
+  syncRef?: { current: (() => void) | null };
 };
+
+/** Fallback R3F frame driver mounted only when a voxel renderer is used without a parent frame registry. */
+function StandaloneFrameTick({ tickRef }: { tickRef: { readonly current: (elapsed: number) => void } }) {
+  useFrame(({ clock }) => tickRef.current(clock.elapsedTime));
+  return null;
+}
 
 export interface VoxelPortalCopy {
   readonly transform: THREE.Matrix4;
@@ -267,17 +275,25 @@ function createVoxelShaderMaterial({
 
     void main() {
       mat4 worldMat = modelMatrix * instanceMatrix;
-      mat4 invModel = inverse(worldMat);
-      vec3 originLS = (invModel * vec4(cameraPosition, 1.0)).xyz;
+      vec3 c0 = worldMat[0].xyz;
+      vec3 c1 = worldMat[1].xyz;
+      vec3 c2 = worldMat[2].xyz;
+      vec3 camDelta = cameraPosition - worldMat[3].xyz;
+      // Analytical inverse for orthogonal rigid + axis-aligned box scale (avoids 4x4 cofactor inversion).
+      vec3 originLS = vec3(
+        dot(c0, camDelta) / dot(c0, c0),
+        dot(c1, camDelta) / dot(c1, c1),
+        dot(c2, camDelta) / dot(c2, c2)
+      );
       vRayOriginLS = originLS;
       vRayDirLS = position - originLS;
-      vM0 = worldMat[0].xyz;
-      vM1 = worldMat[1].xyz;
-      vM2 = worldMat[2].xyz;
+      vM0 = c0;
+      vM1 = c1;
+      vM2 = c2;
       vM3 = worldMat[3].xyz;
-      vRotCol0 = normalize(vM0);
-      vRotCol1 = normalize(vM1);
-      vRotCol2 = normalize(vM2);
+      vRotCol0 = normalize(c0);
+      vRotCol1 = normalize(c1);
+      vRotCol2 = normalize(c2);
       vHeat = aHeat;
       vGravity = aGravity;
       vObjectClip = aObjectClip;
@@ -300,13 +316,20 @@ function createVoxelShaderMaterial({
     out vec3 vRotCol2;
 
     void main() {
-      mat4 invModel = inverse(modelMatrix);
-      vec3 originLS = (invModel * vec4(cameraPosition, 1.0)).xyz;
+      vec3 c0 = modelMatrix[0].xyz;
+      vec3 c1 = modelMatrix[1].xyz;
+      vec3 c2 = modelMatrix[2].xyz;
+      vec3 camDelta = cameraPosition - modelMatrix[3].xyz;
+      vec3 originLS = vec3(
+        dot(c0, camDelta) / dot(c0, c0),
+        dot(c1, camDelta) / dot(c1, c1),
+        dot(c2, camDelta) / dot(c2, c2)
+      );
       vRayOriginLS = originLS;
       vRayDirLS = position - originLS;
-      vRotCol0 = normalize(modelMatrix[0].xyz);
-      vRotCol1 = normalize(modelMatrix[1].xyz);
-      vRotCol2 = normalize(modelMatrix[2].xyz);
+      vRotCol0 = normalize(c0);
+      vRotCol1 = normalize(c1);
+      vRotCol2 = normalize(c2);
       gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
     }
     `;
@@ -451,8 +474,8 @@ function createVoxelShaderMaterial({
         return 1.0;
       }
       float shadow = 1.0;
-      int maxProbes = uIsMobile > 0.5 ? 4 : 7;
-      float stepDist = uIsMobile > 0.5 ? 0.60 : 0.40;
+      int maxProbes = uIsMobile > 0.5 ? 3 : 7;
+      float stepDist = uIsMobile > 0.5 ? 0.72 : 0.40;
       vec3 probeStep = uSunDir * stepDist * invSize;
       vec3 uvw = startUvw + uSunDir * (0.12 * invSize);
       for (int i = 0; i < 7; i++) {
@@ -511,9 +534,9 @@ function createVoxelShaderMaterial({
       float gravityTimeVal = ${instanced ? 'vGravity.y' : 'uGravityTime'};
 
       float tHit = tStart;
-      const int MAX_STEPS = 96;
-      for (int i = 0; i < MAX_STEPS; i++) {
-        if (tHit > tEnd + 1e-5) break;
+      int maxSteps = uIsMobile > 0.5 ? 56 : 96;
+      for (int i = 0; i < 96; i++) {
+        if (i >= maxSteps || tHit > tEnd + 1e-5) break;
         if (isMacroEmpty(cell)) {
           ivec3 macroIdx = cell / int(uMacroCellSize);
           vec3 nextMacroBoundary = mix(vec3(macroIdx) * uMacroCellSize, vec3(macroIdx + 1) * uMacroCellSize, step(vec3(0.0), rdVox));
@@ -546,9 +569,13 @@ function createVoxelShaderMaterial({
           float u = (float(materialId) + 0.5) / 256.0;
           vec4 albedo = texture(uPalette, vec2(u, 0.5));
           bool heated = materialId == uHeatMaterial;
-          float heatCells = distance(vec3(cell), heatCenter);
-          float voxelHeatAge = heatAgeAt(heatAgeVal, heatCells);
-          if (heated) albedo.rgb = heatAlbedo(voxelHeatAge, uBurntColor);
+          float heatCells = 0.0;
+          float voxelHeatAge = 0.0;
+          if (heated) {
+            heatCells = distance(vec3(cell), heatCenter);
+            voxelHeatAge = heatAgeAt(heatAgeVal, heatCells);
+            albedo.rgb = heatAlbedo(voxelHeatAge, uBurntColor);
+          }
 
           vec3 hitLS = ro + rd * tHit;
           vec3 worldPos = localToWorldPoint(hitLS);
@@ -696,6 +723,7 @@ export function VoxelVolumeRenderer({
   portalClipRef,
   portalCopyRef,
   portalStraddlerOnly = false,
+  syncRef,
   ...meshProps
 }: VoxelVolumeRendererProps) {
   const isWebGL2 = useThree((state) => state.gl.capabilities.isWebGL2);
@@ -868,7 +896,7 @@ export function VoxelVolumeRenderer({
     copy: null as VoxelPortalCopy | null,
   });
 
-  useFrame(() => {
+  const syncFrame = () => {
     const prev = lastFrameState.current;
     const held = gravityRef?.current.held ? 1 : 0;
     const gTime = held ? (gravityRef?.current.time ?? 0) : 0;
@@ -922,7 +950,15 @@ export function VoxelVolumeRenderer({
     if (portalStraddlerOnly && baseMesh) {
       baseMesh.visible = (meshProps.visible ?? true) && Boolean(clip);
     }
-  });
+  };
+  const syncFrameRef = useRef<(elapsed: number) => void>(syncFrame);
+  syncFrameRef.current = syncFrame;
+
+  useLayoutEffect(() => {
+    if (!syncRef) return;
+    syncRef.current = () => syncFrameRef.current(0);
+    return () => { syncRef.current = null; };
+  }, [syncRef]);
 
   useEffect(() => {
     return () => {
@@ -950,6 +986,7 @@ export function VoxelVolumeRenderer({
 
   return (
     <>
+      {!syncRef && <StandaloneFrameTick tickRef={syncFrameRef} />}
       <mesh ref={baseMeshRef} geometry={geometry} material={material} scale={scale} position={position} {...meshProps} visible={visible} />
       <mesh
         ref={portalCopyMesh}
@@ -987,6 +1024,8 @@ export interface InstancedVoxelVolumeRendererProps {
   readonly voxelSize?: number;
   readonly capacity: number;
   readonly worldOcclusion?: VoxelVolumeRendererProps['worldOcclusion'];
+  /** Optional parent frame registry; avoids registering one R3F useFrame per instanced group. */
+  readonly frameRegistry?: Set<(elapsed: number) => void>;
   /** Called each frame; returns the number of active instances written, or -1 if unchanged. */
   readonly fillFrame: (
     write: (
@@ -1018,6 +1057,7 @@ export function InstancedVoxelVolumeRenderer({
   voxelSize = 0.08,
   capacity,
   worldOcclusion,
+  frameRegistry,
   fillFrame,
 }: InstancedVoxelVolumeRendererProps) {
   const isWebGL2 = useThree((state) => state.gl.capabilities.isWebGL2);
@@ -1138,7 +1178,7 @@ export function InstancedVoxelVolumeRenderer({
     meshRef.current?.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   }, [maxInstances]);
 
-  useFrame(({ clock }) => {
+  const tickFrame = (elapsed: number) => {
     const mesh = meshRef.current;
     if (!mesh) return;
     const write = (
@@ -1164,7 +1204,7 @@ export function InstancedVoxelVolumeRenderer({
       if (clip) clipAttr.setXYZW(slot, clip[0], clip[1], clip[2], clip[3]);
       else clipAttr.setXYZW(slot, 0, 0, 0, 0);
     };
-    const written = fillFrame(write, clock.elapsedTime);
+    const written = fillFrame(write, elapsed);
     if (written >= 0) {
       mesh.count = written;
       mesh.visible = written > 0;
@@ -1175,14 +1215,26 @@ export function InstancedVoxelVolumeRenderer({
         clipAttr.needsUpdate = true;
       }
     }
-  });
+  };
+  const tickFrameRef = useRef(tickFrame);
+  tickFrameRef.current = tickFrame;
+
+  useLayoutEffect(() => {
+    if (!frameRegistry) return;
+    const runner = (elapsed: number) => tickFrameRef.current(elapsed);
+    frameRegistry.add(runner);
+    return () => { frameRegistry.delete(runner); };
+  }, [frameRegistry]);
 
   return (
-    <instancedMesh
-      ref={meshRef}
-      args={[geometry, material, maxInstances]}
-      count={0}
-      frustumCulled={false}
-    />
+    <>
+      {!frameRegistry && <StandaloneFrameTick tickRef={tickFrameRef} />}
+      <instancedMesh
+        ref={meshRef}
+        args={[geometry, material, maxInstances]}
+        count={0}
+        frustumCulled={false}
+      />
+    </>
   );
 }

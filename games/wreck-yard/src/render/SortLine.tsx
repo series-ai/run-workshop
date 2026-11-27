@@ -99,7 +99,7 @@ export const SortLine = memo(function SortLine({ renderRef }: { renderRef: Mutab
       </mesh>
       <mesh position={[0, y * 0.31, 0]}>
         <boxGeometry args={[x * 0.91, 0.08, z + 0.012]} />
-        <meshBasicMaterial ref={material} color={LANE_COLORS.open} />
+        <meshBasicMaterial ref={material} color={LANE_COLORS.open} toneMapped={false} />
       </mesh>
     </group>
     <mesh ref={shaft} position={[SORT_GATE.x, GATE_UP + 0.5, SORT_GATE.z]}>

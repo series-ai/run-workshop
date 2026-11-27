@@ -73,14 +73,16 @@ export function bodyPalette(body: YardBody): typeof palette {
   return crateTone(body.crateFaces) === 'dark' ? darkCratePalette : lightCratePalette;
 }
 // Scorch voxels (SCORCH_MATERIAL) take their color and glow from the heat age in the shader.
-const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, reducedMotion }: {
+const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, reducedMotion, frameRegistry }: {
   body: YardBody;
   renderRef: MutableRefObject<YardRender | null>;
   worldOcclusion: WorldOcclusionRuntime;
   reducedMotion: { readonly current: boolean };
+  frameRegistry: Set<(elapsed: number) => void>;
 }) {
   const group = useRef<THREE.Group>(null);
   const copiedWheels = useRef<THREE.Group>(null);
+  const volumeSyncRef = useRef<(() => void) | null>(null);
   const lastPoseRef = useRef<RenderPose | undefined>(undefined);
   const heatRef = useRef<BodyHeatLook>({ age: COLD_AGE, at: [0, 0, 0] });
   const gravityRef = useRef({ held: false, time: 0 });
@@ -89,23 +91,6 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
   const portalCopyRef = useRef<VoxelPortalCopy | null>(null);
   const workerLook = useMemo(() => body.label === ROAD_WORKER_LABEL ? roadWorkerLook(body) : null,
     [body.label, body.voxels, body.dims.x, body.dims.y, body.dims.z]);
-  const portalPieces = useMemo(() => {
-    const ends = ['A', 'B'] as const;
-    const entryClip: Record<(typeof ends)[number], PortalPlane4> = {
-      A: portalEndClipPlane('A'),
-      B: portalEndClipPlane('B'),
-    };
-    const copy: Record<(typeof ends)[number], VoxelPortalCopy> = {} as Record<(typeof ends)[number], VoxelPortalCopy>;
-    for (const end of ends) {
-      const exitPlane = portalExitClipPlane3D(RETURNS_PAIR, end);
-      copy[end] = {
-        transform: new THREE.Matrix4().fromArray(portalTransformMatrix3D(RETURNS_PAIR, end)),
-        // Show the source half that extends through the exit.
-        clipPlane: exitPlane,
-      };
-    }
-    return { copy, entryClip };
-  }, []);
 
   const syncGroupPose = (syncWorldMatrix: boolean) => {
     const pose = renderRef.current?.poses.get(body.id);
@@ -129,7 +114,7 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
     syncGroupPose(true);
   }, [body.id, body.dims.x, body.dims.y, body.dims.z]);
 
-  useFrame(({ clock }) => {
+  const tickBody = (elapsed: number) => {
     const render = renderRef.current;
     let held = false;
     if (render) {
@@ -139,7 +124,7 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
       }
     }
     gravityRef.current.held = held;
-    gravityRef.current.time = held && !reducedMotion.current ? clock.elapsedTime : 0;
+    gravityRef.current.time = held && !reducedMotion.current ? elapsed : 0;
     const heat = render ? heatOfBody(render.bodies, body.id) : null;
     heatRef.current.age = render ? heatAge(render.frame, heat) : COLD_AGE;
     if (heat) heatRef.current.at = [heat.at[0], heat.at[1], heat.at[2]];
@@ -148,14 +133,12 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
     const straddler = straddlers && straddlers.length > 0
       ? straddlers.find((entry) => entry.bodyId === body.id && entry.pairId === RETURNS_PAIR.id)
       : undefined;
-    const portalCopy = straddler ? portalPieces.copy[straddler.end] : null;
-    portalClipRef.current = straddler ? portalPieces.entryClip[straddler.end] : null;
+    const portalCopy = straddler ? PORTAL_PIECES.copy[straddler.end] : null;
+    portalClipRef.current = straddler ? PORTAL_PIECES.entryClip[straddler.end] : null;
     portalCopyRef.current = portalCopy;
     wheelCopyClipRef.current = portalCopy?.clipPlane ?? null;
 
-    if (!syncGroupPose(false) || !group.current) return;
-
-    if (copiedWheels.current) {
+    if (syncGroupPose(false) && group.current && copiedWheels.current) {
       const showCopied = Boolean(portalCopy && body.id === 'vehicle-chassis');
       copiedWheels.current.visible = showCopied;
       if (showCopied && portalCopy) {
@@ -165,7 +148,16 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
           .multiply(group.current.matrixWorld);
       }
     }
-  });
+    volumeSyncRef.current?.();
+  };
+  const tickBodyRef = useRef(tickBody);
+  tickBodyRef.current = tickBody;
+
+  useLayoutEffect(() => {
+    const runner = (elapsed: number) => tickBodyRef.current(elapsed);
+    frameRegistry.add(runner);
+    return () => { frameRegistry.delete(runner); };
+  }, [frameRegistry]);
 
   return (
     <group ref={group} name={`voxel-body-${body.id}`}>
@@ -187,6 +179,7 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
         worldOcclusion={worldOcclusion}
         portalClipRef={portalClipRef}
         portalCopyRef={portalCopyRef}
+        syncRef={volumeSyncRef}
       />}
     </group>
   );
@@ -200,7 +193,8 @@ const VoxelBody = memo(function VoxelBody({ body, renderRef, worldOcclusion, red
   && prev.body.label === next.body.label
   && prev.renderRef === next.renderRef
   && prev.worldOcclusion === next.worldOcclusion
-  && prev.reducedMotion === next.reducedMotion,
+  && prev.reducedMotion === next.reducedMotion
+  && prev.frameRegistry === next.frameRegistry,
 );
 
 /** Body-local position of a voxel-space point (voxel centers, as the collider and the volume use). */
@@ -290,11 +284,13 @@ const InstancedVoxelGroup = memo(function InstancedVoxelGroup({
   renderRef,
   worldOcclusion,
   reducedMotion,
+  frameRegistry,
 }: {
   group: VoxelInstanceGroupSpec;
   renderRef: MutableRefObject<YardRender | null>;
   worldOcclusion: WorldOcclusionRuntime;
   reducedMotion: { readonly current: boolean };
+  frameRegistry: Set<(elapsed: number) => void>;
 }) {
   const lastPoses = useRef<(RenderPose | undefined)[]>([]);
   const lastDynamic = useRef(true);
@@ -394,6 +390,7 @@ const InstancedVoxelGroup = memo(function InstancedVoxelGroup({
       voxelSize={VOXEL_SIZE}
       capacity={bodies.length * 2}
       worldOcclusion={worldOcclusion}
+      frameRegistry={frameRegistry}
       fillFrame={fillFrame}
     />
   );
@@ -406,6 +403,13 @@ export const VoxelBodies = memo(function VoxelBodies({ bodies, renderRef, worldO
 }) {
   const crateIds = useMemo(() => instancedShippingCrateIds(bodies), [bodies]);
   const reducedMotion = useReducedMotionRef();
+  const frameRegistry = useMemo(() => new Set<(elapsed: number) => void>(), []);
+
+  // Single centralized useFrame coordinator for all single + instanced voxel bodies.
+  useFrame(({ clock }) => {
+    const elapsed = clock.elapsedTime;
+    for (const tick of frameRegistry) tick(elapsed);
+  });
 
   const { singles, instancedGroups } = useMemo(() => {
     const singles: YardBody[] = [];
@@ -462,6 +466,7 @@ export const VoxelBodies = memo(function VoxelBodies({ bodies, renderRef, worldO
           renderRef={renderRef}
           worldOcclusion={worldOcclusion}
           reducedMotion={reducedMotion}
+          frameRegistry={frameRegistry}
         />
       ))}
       {singles.map((body) => (
@@ -471,6 +476,7 @@ export const VoxelBodies = memo(function VoxelBodies({ bodies, renderRef, worldO
           renderRef={renderRef}
           worldOcclusion={worldOcclusion}
           reducedMotion={reducedMotion}
+          frameRegistry={frameRegistry}
         />
       ))}
     </>

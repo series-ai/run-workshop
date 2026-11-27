@@ -136,7 +136,7 @@ export const ScrapCrane = memo(function ScrapCrane({ renderRef }: { renderRef: M
         </mesh>
         <mesh position={[0, 0.02, -CRANE.magnetRadius]}>
           <boxGeometry args={[0.18, 0.07, 0.04]} />
-          <meshBasicMaterial ref={lamp} color="#566875" />
+          <meshBasicMaterial ref={lamp} color="#566875" toneMapped={false} />
         </mesh>
       </group>
       <mesh name="scrap-crane-status" position={[(CRANE.pickupX + CRANE.binX) / 2, CRANE.railY + 0.06, CRANE.trackZ - 0.312]} rotation={[0, Math.PI, 0]} material={board.material}>
