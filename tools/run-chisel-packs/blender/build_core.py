@@ -196,36 +196,36 @@ def _back_z(height, grow=0.0, shape=pk.HEAD_ENVELOPE):
 def hair_short_part(part, shape=pk.HEAD_ENVELOPE):
     part.skin = pk.SKIN_HEAD
     part.covers = ['hair']
-    pk.head_shell(part, 'hair', 0.014, front=_brow(0.014), temple=_brow(-0.032), side=_brow(-0.080), back=_brow(-0.132),
-                  top_lift=0.016, shape=shape)
+    pk.head_shell(part, 'hair', 0.017, front=_brow(0.013), temple=_brow(-0.036), side=_brow(-0.084), back=_brow(-0.136),
+                  top_lift=0.020, shape=shape)
     # Integrated faceted Synty swept front quiff + clean side part hugging the skull contour.
-    front = pk.head_front_z(shape, _brow(0.018), 0.014)
+    front = pk.head_front_z(shape, _brow(0.018), 0.017)
     top = pk.HEAD_Y['crown']
     part.loft([
-        [V(-0.072, _brow(0.016), front - 0.014), V(0.078, _brow(0.002), front - 0.016),
-         V(0.070, _brow(0.050), front - 0.032), V(-0.064, _brow(0.058), front - 0.028)],
-        [V(-0.056, _brow(0.026), front + 0.008), V(0.068, _brow(0.008), front + 0.004),
-         V(0.060, top + 0.014, front - 0.022), V(-0.052, top + 0.024, front - 0.018)],
-        [V(-0.044, top + 0.012, pk.HEAD_Z - 0.040), V(0.048, top + 0.006, pk.HEAD_Z - 0.040),
-         V(0.040, top + 0.020, pk.HEAD_Z - 0.062), V(-0.038, top + 0.026, pk.HEAD_Z - 0.062)],
+        [V(-0.076, _brow(0.016), front - 0.014), V(0.082, _brow(0.000), front - 0.016),
+         V(0.074, _brow(0.052), front - 0.032), V(-0.068, _brow(0.060), front - 0.028)],
+        [V(-0.060, _brow(0.026), front + 0.010), V(0.072, _brow(0.006), front + 0.006),
+         V(0.064, top + 0.018, front - 0.022), V(-0.056, top + 0.028, front - 0.018)],
+        [V(-0.048, top + 0.014, pk.HEAD_Z - 0.040), V(0.052, top + 0.008, pk.HEAD_Z - 0.040),
+         V(0.044, top + 0.024, pk.HEAD_Z - 0.062), V(-0.042, top + 0.030, pk.HEAD_Z - 0.062)],
     ], 'hair', cap_start=True, cap_end=True, ao=0.04)
 
 
 def hair_swept(part, shape=pk.HEAD_ENVELOPE):
     part.skin = pk.SKIN_HEAD
     part.covers = ['hair']
-    pk.head_shell(part, 'hair', 0.015, front=_brow(0.012), temple=_brow(-0.042), side=_brow(-0.088), back=_brow(-0.144),
-                  top_lift=0.016, shape=shape)
+    pk.head_shell(part, 'hair', 0.018, front=_brow(0.011), temple=_brow(-0.046), side=_brow(-0.092), back=_brow(-0.148),
+                  top_lift=0.020, shape=shape)
     # Asymmetric angled Synty swept side-part bang dipping cleanly across one brow + sleek crown sweep.
-    front = pk.head_front_z(shape, _brow(0.016), 0.015)
+    front = pk.head_front_z(shape, _brow(0.016), 0.018)
     top = pk.HEAD_Y['crown']
     rings = [
-        [V(0.078, _brow(-0.006), front - 0.014), V(-0.070, _brow(0.018), front - 0.012),
-         V(-0.062, _brow(0.052), front - 0.028), V(0.072, _brow(0.044), front - 0.028)],
-        [V(0.072, top - 0.008, front - 0.004), V(-0.068, top + 0.002, front - 0.004),
-         V(-0.058, top + 0.026, front - 0.026), V(0.060, top + 0.022, front - 0.026)],
-        [V(0.060, top + 0.002, pk.HEAD_Z - 0.040), V(-0.058, top + 0.006, pk.HEAD_Z - 0.040),
-         V(-0.046, top + 0.024, pk.HEAD_Z - 0.060), V(0.046, top + 0.022, pk.HEAD_Z - 0.060)],
+        [V(0.082, _brow(-0.008), front - 0.014), V(-0.074, _brow(0.018), front - 0.012),
+         V(-0.066, _brow(0.054), front - 0.028), V(0.076, _brow(0.046), front - 0.028)],
+        [V(0.076, top - 0.006, front - 0.002), V(-0.072, top + 0.004, front - 0.002),
+         V(-0.062, top + 0.030, front - 0.026), V(0.064, top + 0.026, front - 0.026)],
+        [V(0.064, top + 0.004, pk.HEAD_Z - 0.040), V(-0.062, top + 0.008, pk.HEAD_Z - 0.040),
+         V(-0.050, top + 0.028, pk.HEAD_Z - 0.060), V(0.050, top + 0.026, pk.HEAD_Z - 0.060)],
     ]
     part.loft(rings, 'hair', cap_start=True, tip_end=V(0, top - 0.012, -0.114), ao=0.04)
     # Sleek tapered nape locks tucked cleanly to the skull.
@@ -528,7 +528,7 @@ def main():
     size = builder.write(path)
     verify_core(path, rig, all_clip_names, modified_clips=fixed_clips.keys())
 
-    default_props = {'height': HUMAN_HEIGHT_MULTIPLIER, 'legRatio': 0.94, 'armLength': 0.96, 'shoulderWidth': 1.04, 'torsoBulk': 1.0, 'waistScale': 1.0, 'headScale': 1.0, 'limbThickness': 1.02}
+    default_props = {'height': HUMAN_HEIGHT_MULTIPLIER, 'legRatio': 0.94, 'armLength': 0.96, 'shoulderWidth': 1.06, 'torsoBulk': 1.04, 'waistScale': 1.0, 'headScale': 1.0, 'limbThickness': 1.06}
     core_presets = [
         {
             'id': 'core_athletic', 'pack': PACK, 'label': 'Core Athletic', 'rigId': 'ual1', 'clip': 'Idle_Loop',

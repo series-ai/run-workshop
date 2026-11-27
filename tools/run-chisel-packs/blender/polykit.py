@@ -1476,7 +1476,7 @@ def make_body(body_id, label, *, chest=1.0, waist=1.0, belly=1.0, hips=1.0, dept
         (0.396, 0.030 * arm, 0.031 * arm, 0.002),
         (0.442, 0.0335 * arm, 0.0345 * arm, 0.001),
         (0.565, 0.0295 * arm, 0.0315 * arm, 0.000),
-        (0.678, 0.0245 * arm, 0.028 * arm, 0.000),
+        (0.678, 0.025 * arm, 0.0285 * arm, 0.000),
     )
     legs = (
         (1.060, 0.044 * leg, 0.049 * leg, 0.076, -0.018),
@@ -1484,9 +1484,9 @@ def make_body(body_id, label, *, chest=1.0, waist=1.0, belly=1.0, hips=1.0, dept
         (0.676, 0.042 * leg, 0.047 * leg, 0.088, -0.018),
         (0.590, 0.045 * leg, 0.051 * leg, 0.089, -0.025),
         (0.430, 0.050 * leg, 0.055 * leg, 0.091, -0.037),
-        (0.215, 0.039 * leg, 0.044 * leg, ANKLE.x, -0.048),
-        (0.160, 0.0355 * leg, 0.0375 * leg, ANKLE.x, -0.048),
-        (0.112, 0.0335 * leg, 0.035 * leg, ANKLE.x, -0.042),
+        (0.215, 0.0395 * leg, 0.0445 * leg, ANKLE.x, -0.048),
+        (0.160, 0.036 * leg, 0.038 * leg, ANKLE.x, -0.048),
+        (0.108, 0.0345 * leg, 0.035 * leg, ANKLE.x, -0.044),
     )
     return BodySpec(body_id, label, torso, arms, legs, hand=0.50 + 0.5 * arm, foot=0.64 + 0.5 * leg)
 
@@ -1968,8 +1968,8 @@ def build_hand(part, body, region='skin', grow=0.0, *, cap_start=True):
                     half_z * target.hand + g, half_y * target.hand + g, ARM_SIDES)
 
     specs = (
-        (0.660, 0.0175, 0.0205, 0.000),
-        (0.682, 0.024, 0.0285, 0.0005),
+        (0.660, 0.0185, 0.0215, 0.000),
+        (0.683, 0.0245, 0.0285, 0.0005),
         (0.782, 0.022, 0.044, 0.003),
         (0.845, 0.017, 0.040, 0.004),
         (0.896, 0.012, 0.030, 0.002),
@@ -1978,7 +1978,8 @@ def build_hand(part, body, region='skin', grow=0.0, *, cap_start=True):
         rings = [section(body, x, hy, hz, lift, grow) for x, hy, hz, lift in specs]
         refs = [section(ref_body, x, hy, hz, lift, 0.0) for x, hy, hz, lift in specs]
         part.loft(rings, region, refs=refs, cap_start=cap_start, cap_end=True,
-                  ring_skins=[SKIN_HAND_ROOT_L, SKIN_WRIST_HAND_L, SKIN_HAND_ROOT_L, SKIN_MITTEN_L, SKIN_MITTEN_L])
+                  ring_skins=[SKIN_HAND_ROOT_L, SKIN_WRIST_HAND_L, SKIN_HAND_ROOT_L, SKIN_MITTEN_L, SKIN_MITTEN_L],
+                  band_ao=[0.04, 0.0, 0.0, -0.03])
         with part.skinned(SKIN_THUMB_L):
             path = [
                 Vector((0.706, WRIST.y + 0.002, WRIST.z + 0.034)),
@@ -1999,27 +2000,28 @@ def build_foot(part, body, region='skin', grow=0.0, *, sole=0.0, toe=0.0, sole_r
     base_low = max(sole - 0.007, 0.0)
 
     # The shoe body starts inside the sole slab, so no two faces share a plane (rule F4).
-    def section(z, half_w, height, low=base_low):
+    # Per-station top taper seats the octagonal ankle seamlessly inside a chiseled Synty boot/shoe vamp.
+    def section(z, half_w, height, top_taper, low=base_low):
         return [Vector((cx - half_w, low, z)), Vector((cx + half_w, low, z)),
-                Vector((cx + half_w * 0.88, low + height, z)), Vector((cx - half_w * 0.88, low + height, z))]
+                Vector((cx + half_w * top_taper, low + height, z)), Vector((cx - half_w * top_taper, low + height, z))]
 
     stations = (
-        (-0.098 - grow * 0.6, 0.78, 0.071 * top + grow, 0.005),
-        (-0.050, 0.88, 0.144 * top + grow, 0.006),
-        (0.088, 0.94, 0.068 * top + grow, 0.002),
-        (0.138 + grow + toe, 0.72, 0.044 * top + grow * 0.4, 0.012),
+        (-0.097 - grow * 0.55, 0.76, 0.072 * top + grow, 0.80, 0.005),
+        (-0.047, 0.82, 0.132 * top + grow, 0.76, 0.006),
+        (0.084, 0.94, 0.072 * top + grow, 0.84, 0.002),
+        (0.138 + grow + toe, 0.72, 0.046 * top + grow * 0.4, 0.76, 0.012),
     )
     foot_skins = [SKIN_ANKLE_IN_L, SKIN_ANKLE_IN_L, SKIN_FOOT_BALL_L, SKIN_FOOT_TOE_L]
     # A value step from heel to toe keeps the planes of a dark boot apart: the toe cap is the brightest band.
-    bands = [ao - 0.03, ao + 0.02, ao + 0.09]
+    bands = [ao - 0.02, ao + 0.03, ao + 0.10]
     with part.tagged('foot'), part.skinned(SKIN_FOOT_L):
-        part.loft([section(z, width * scale, height, base_low + lift) for z, scale, height, lift in stations],
+        part.loft([section(z, width * scale, height, taper, base_low + lift) for z, scale, height, taper, lift in stations],
                   region, cap_start=True, cap_end=True, ring_skins=foot_skins, ao=ao, band_ao=bands)
         if sole > 0:
             rim = 0.004
             slab = [[Vector((cx - width * scale - rim, lift, z)), Vector((cx + width * scale + rim, lift, z)),
                      Vector((cx + width * scale + rim, sole + lift, z)), Vector((cx - width * scale - rim, sole + lift, z))]
-                    for z, scale, lift in ((stations[0][0] - rim, 0.78, 0.005), (stations[2][0], 0.94, 0.002), (stations[3][0] + rim, 0.72, 0.012))]
+                    for z, scale, lift in ((stations[0][0] - rim, 0.76, 0.005), (stations[2][0], 0.94, 0.002), (stations[3][0] + rim, 0.72, 0.012))]
             # A sole in the boot region needs its own value step.
             part.loft(slab, sole_region or region, cap_start=True, cap_end=True,
                       ring_skins=[SKIN_ANKLE_IN_L, SKIN_FOOT_BALL_L, SKIN_FOOT_TOE_L],
